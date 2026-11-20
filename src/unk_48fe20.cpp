@@ -223,12 +223,12 @@ struct OldScoreRecord {
 };
 
 // NONMATCHING: RALLYTROPHY 0x490470
-// 2026-11-17 (~30 compiles, 77 insns unchanged): Convert helper before/after count/index, count/index first, typed dst pointers, unsigned char index, row/base forms, record field orders. Orig keeps 230*(base+h) in ebp and 23*(base+h) in [esp+0x10] (ours reversed) and computes base*23 once per g.
-// 914 vs 929 bytes (86 insns differ, was 94). Structure, loops and frame are the same; the register assignment differs (this in ebp instead of ebx),
-// so the loop counters and several operands are swapped.
-// Tried 2026-10-30 night: OldScoreRecord needed pad25 (date at 0x28, 94->~92), `!g ? g : X` for the g loop base (94->86); folding the unk1f/+3 terms (c+1, old.unk24, base+h+3, count-counts), loop var declaration order and row hoisting leave 86; original keeps two induction values (230*(b+h) in ebp, 23*(b+h)+1 in a stack slot) and this in ebx.
-// Tried 2026-10-31 re-pass: two induction ints r230=230*base (+=230) and r23=23*base+1 (+=23) in the h for-increment, as the original keeps them in stack slots (86->143 insns, ~15 variants incl. volatile r230, decl order, old.unk24 for unk1f, row temp, counter hoisting); compiler then hoists a records+r230*0x60 pointer and still puts this in ebp not ebx.
-// 2026-11-16 r24: read the per-car counter before the first record store (as the original does): this lands in ebx now, 86 -> 77 insns, 914 -> 918 bytes.
+// 2026-11-20: 543 -> 2 differing bytes (929 = 929) by dropping every cached local: RT_REC(base + h, k, e) written out at each use
+// in the first format (no record pointer), RT_REC(base + h + 3, ...) in the second (no hoisted +3), c = unk1f - 1 with car c + 1,
+// and counts[c]++ (unsigned char) as the index. Residual: the 23*(base+h)+70 slot is loaded into esi in the original, ecx here
+// (`mov esi,[esp+0x10]; add eax,esi`). No change from ~45 variants + permute.py (30 rounds): operand orders, raw index expressions,
+// count pointer/reference, index/list/car locals (all worse), shared or unsigned loop variables, continue form, unk5c/time order.
+// Earlier history (cached-pointer forms, 914-918 bytes, 77-94 insns) is in git.
 // Loads the highscore file: the current format is the whole table, enciphered; the older formats are converted.
 void RecordTable::FUN_00490470(const char* file)
 {
@@ -249,7 +249,7 @@ void RecordTable::FUN_00490470(const char* file)
     } else if (magic == DAT_004ff348) {
         dirty = 1;
         for (int g = 0; g < 5; g++) {
-            int base = !g ? g : g * 11 + 2;
+            int base = !g ? 0 : g * 11 + 2;
             for (int h = 0; h < 13; h++) {
                 for (int k = 0; k < 23; k++) {
                     for (int e = 0; e < 10; e++) {
@@ -257,9 +257,8 @@ void RecordTable::FUN_00490470(const char* file)
                             ScoreRecord skipped;
                             stream.Read(&skipped, 0x60);
                         } else {
-                            ScoreRecord* record = (ScoreRecord*)(records + (((base + h) * 23 + k) * 10 + e) * 0x60);
-                            stream.Read(record, 0x60);
-                            record->unk1e = DAT_004ff354[(char)record->unk1e];
+                            stream.Read(RT_REC(base + h, k, e), 0x60);
+                            RT_REC(base + h, k, e)->unk1e = DAT_004ff354[(char)RT_REC(base + h, k, e)->unk1e];
                         }
                     }
                 }
@@ -268,9 +267,9 @@ void RecordTable::FUN_00490470(const char* file)
     } else if (magic == DAT_004ff344) {
         dirty = 1;
         for (int g = 0; g < 5; g++) {
-            int base = (!g ? 0 : g * 11 + 2) + 3;
+            int base = !g ? 0 : g * 11 + 2;
             for (int h = 0; h < 10; h++) {
-                char counts[22];
+                unsigned char counts[22];
                 memset(counts, 0, sizeof counts);
                 for (int e = 0; e < 10; e++) {
                     OldScoreRecord old;
@@ -284,11 +283,9 @@ void RecordTable::FUN_00490470(const char* file)
                         memcpy(record.splits, old.splits, sizeof(old.splits));
                         record.time = old.time;
                         record.unk5c = 0.0f;
-                        char* count = &counts[record.unk1f - 1];
-                        unsigned int index = (unsigned char)*count;
-                        *(ScoreRecord*)(records + (((base + h) * 23) * 10 + e) * 0x60) = record;
-                        *(ScoreRecord*)(records + (((base + h) * 23 + record.unk1f) * 10 + index) * 0x60) = record;
-                        *count = index + 1;
+                        *RT_REC(base + h + 3, 0, e) = record;
+                        int c = record.unk1f - 1;
+                        *RT_REC(base + h + 3, c + 1, counts[c]++) = record;
                     }
                 }
             }
