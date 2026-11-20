@@ -203,6 +203,7 @@ void AIDriver::FUN_0049ffa0()
 // Tried 2026-11-01 re-pass: 14 more variants (unused/dead-store/volatile/copy-init extra function-scope Vec3 at 6 positions, branchy `more` forms); best 250->243 insns (extra Vec3 pre with dead stores) but bytes grow and frame/EH states still differ; unreferenced Vec3 gets elided, and the 12-byte slot is still unidentified.
 // 2026-11-18 (lever8): first loop's dir init as x,z,y: 192 -> 187 differing bytes (size exact; raw 260 -> 276). Volatile vel.y: `*(int*)&vel.y = found` removes it at exact size but 313 bytes (zero register: ebx replaces ebp for the EH state store, i=0 sinks); pointer/inline-member/NormalizeXZ/Dot3 forms all fold ny*0. Dead: found/best store order (6 forms), operand swaps of k/k2, double k, extra car/rightSum decl moves.
 // 2026-11-18 (lever12): normalise products vel.z*k, axis.y*k2, axis.z*k2 as `{ float c = comp; comp = c * k; }` (plain-copy of the component) gives original's fld [comp]/fmul [k]: 187 -> 184 bytes, size exact. dotV1 plain-copy subsets (32) x term orders xyz/chain/zyx/yzx/xzy/yxz/zxy (224 compiles) and sqrt-sum term orders: no change at all (hunk 6 and the left-sum slot 0x20/0x1c unmoved).
+// 2026-11-20: second loop reads obstacles[i] directly (no Obstacle* local): 184 -> 173 bytes, size exact.
 void AIDriver::FUN_004a0420()
 {
     float best = 0.0f;
@@ -256,18 +257,17 @@ void AIDriver::FUN_004a0420()
     }
 
     for (i = 0; i < listeners.size(); i++) {
-        Obstacle* o = &obstacles[i];
-        if (o->valid && o->side != 1) {
+        if (obstacles[i].valid && obstacles[i].side != 1) {
             Vec3 p;
-            SubP(*(Vec3*)&o->unk0, ((CarBodyV*)car->body)->position, &rs);
+            SubP(*(Vec3*)&obstacles[i].unk0, ((CarBodyV*)car->body)->position, &rs);
             p.y = 0.0f;
             p.z = -unkd4.x;
             rs.y = 0.0f;
             p.x = unkd4.z;
             if (rs.z * p.z + rs.x * p.x < 0.0f) {
-                o->side = 2;
+                obstacles[i].side = 2;
             } else {
-                o->side = 3;
+                obstacles[i].side = 3;
             }
         }
     }
