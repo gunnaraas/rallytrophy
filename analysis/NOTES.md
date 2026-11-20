@@ -1002,3 +1002,12 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   function" audit tested the latter). Ten NONMATCHING functions follow a naked one (0x411600, 0x417ee0, 0x421e30,
   0x436250, 0x459910, 0x4693a0, 0x4746b0, 0x49ffa0, 0x4b59b0, 0x4b95b0, 0x4bbb30): when a variant of one of these
   comes out with duplicated epilogues, retry it with a compiled predecessor before discarding it.
+- **RecordTable inserts 0x490050/0x4901b0/0x490310 MATCHED (2026-11-20)**, the stuck sibling cluster twins.py lists as
+  `N` twins. Reading the original's address arithmetic showed every access is `records + ((list*23 + car)*10 + i)`
+  (the accessor 0x490010 with the group precomputed): the loop test, both sides of the shift and the final store are
+  that same expression, with `record->time` re-read in the compare and fresh `i`/`k` counters. Our hand-made `first`,
+  `p` (strength-reduced pointer) and `key` locals were the whole residual; three weeks of register-order variants
+  kept them. Rule: **when the original recomputes an address from its indices at the store, drop every cached
+  pointer/key local and write the indexed expression at each use.** 0x490310's list is `(!a ? 0 : a*11+2) + b` in
+  one expression (`list += b` as a statement: 337 vs 339 bytes).
+- 0x450be0 SlotMenu::Slot3 (twin 0x44cfb0): partial, title block exact, 272 -> 203 bytes; see its comment.

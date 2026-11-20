@@ -258,8 +258,8 @@
 <rect x="880.8" y="120" width="2.9" height="36" fill="#3fb950"/>
 <rect x="883.7" y="120" width="3.2" height="36" fill="#e3b341"/>
 <rect x="887.0" y="120" width="2.2" height="36" fill="#3fb950"/>
-<rect x="889.2" y="120" width="13.3" height="36" fill="#3fb950"/>
-<rect x="902.5" y="120" width="3.0" height="36" fill="#e3b341"/>
+<rect x="889.2" y="120" width="14.9" height="36" fill="#3fb950"/>
+<rect x="904.1" y="120" width="1.4" height="36" fill="#e3b341"/>
 <rect x="905.5" y="120" width="3.5" height="36" fill="#3fb950"/>
 <rect x="909.0" y="120" width="0.6" height="36" fill="#e3b341"/>
 <rect x="909.6" y="120" width="0.7" height="36" fill="#3fb950"/>
@@ -896,9 +896,9 @@
 <text x="1018" y="2086" fill="#e6edf3">100% exact / 100% written</text>
 <text x="260" y="2112" text-anchor="end" fill="#e6edf3">73. Record table (highscores)</text>
 <rect x="270" y="2098" width="740" height="18" rx="2" fill="#484f58"/>
-<rect x="270" y="2098" width="215.7" height="18" fill="#3fb950"/>
-<rect x="485.7" y="2098" width="524.3" height="18" fill="#e3b341"/>
-<text x="1018" y="2112" fill="#e6edf3">29% exact / 100% written</text>
+<rect x="270" y="2098" width="490.2" height="18" fill="#3fb950"/>
+<rect x="760.2" y="2098" width="249.8" height="18" fill="#e3b341"/>
+<text x="1018" y="2112" fill="#e6edf3">66% exact / 100% written</text>
 <text x="260" y="2138" text-anchor="end" fill="#e6edf3">74. Player</text>
 <rect x="270" y="2124" width="740" height="18" rx="2" fill="#484f58"/>
 <rect x="270" y="2124" width="579.7" height="18" fill="#3fb950"/>
