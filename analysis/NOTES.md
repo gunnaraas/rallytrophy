@@ -1038,3 +1038,9 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   - 0x401cf0 MeshSetLoader::Load: indexed `elems[j].a = new MV[frames]` loop compiles identically to the `q++`
     form. The open cause is unchanged: the original reloads `this->frames` at the allocation loop and at the frame
     loop, ours forwards it in ebx from the first statement (/Oa).
+  - RaceMode 0x48a920/0x48b080/0x48a070 (agent, light pass): no gain. 0x48b080: the original keeps the row counter
+    in ebp (`inc ebp; push ebp` for the rank) and a separate edi cursor over DAT_00565494; a do-while row loop with
+    `i` declared before the first Draw reproduces `xor ebp,ebp` and removes the duplicated guard (750 -> 732 bytes
+    differ, but size 1410 -> 1393 vs 1422, not kept). Untried: that form plus an explicit `Player**` cursor.
+    0x48a920: x184/x510 are moved to fresh slots before the row loop ([0x1c]->[0x30], [0x20]->[0x1c]); an inline
+    identity helper folds away; a two-float struct assignment is untested.
