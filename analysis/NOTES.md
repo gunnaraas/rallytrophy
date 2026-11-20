@@ -1011,3 +1011,15 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   pointer/key local and write the indexed expression at each use.** 0x490310's list is `(!a ? 0 : a*11+2) + b` in
   one expression (`list += b` as a statement: 337 vs 339 bytes).
 - 0x450be0 SlotMenu::Slot3 (twin 0x44cfb0): partial, title block exact, 272 -> 203 bytes; see its comment.
+- **0x490470 RecordTable load: 543 -> 2 differing bytes, size exact (2026-11-20)** with the same rule. What did it:
+  `RT_REC(base + h, k, e)` written out three times in the first old format (no `record` pointer: this alone moved
+  `this` to ebx and fixed the field-copy scheduling of the *second* format), `base + h + 3` left inside both
+  expressions of the second format (the compiler then folds `(base+h+3)*23 + c + 1` into the original's
+  `base*23 + 0x46` induction slot), `c = unk1f - 1` with car `c + 1`, and `counts[c]++` on an `unsigned char` array
+  as the index (gives the original's `xor edx,edx / mov dl / and ecx,0xff / inc dl`). Residual: one temp register
+  (the 23-slot is loaded into esi, ecx here); ~45 variants and permute.py did not move it.
+- Mechanical trial of the rule on the other stuck functions (inline each cached pointer local of the 28 NONMATCHING
+  functions that have one in a loop, score with match.py; 53 trials): no match. One kept gain (0x4a0420 side loop,
+  184 -> 173 bytes). 0x45e480's `row` looked good by size (gap 99 -> 11) but the original does keep that pointer in
+  a slot (`lea edx,[edx*4+0x4fb0f8]` at 0x45feaf): **size gap alone is not evidence, check the original's access
+  pattern first.** Small size-gap moves left unexamined: 0x401cf0 `a`/`b`, 0x419f30 `s`, 0x459910 last `r`.
