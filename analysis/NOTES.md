@@ -965,3 +965,40 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
 - A by-value 8-byte struct copy of two adjacent float fields loads high-then-low (`mov ecx,[m+4]; mov eax,[m]`), but
   the struct takes a different stack slot than two scalar floats (declaration position does not move it), and
   float arguments of a forceinline helper are loaded left to right, not right to left.
+
+## Compiler-build and renderer-DLL witness check (2026-11-19): both ruled out
+
+- **VC6 RTM compiler (cl 12.00.8168, the Rich header's "1 C, 14 C++" objects).** `RT_VC_BIN=bin_rtm tools/vc6.sh` selects
+  a side-by-side copy of `toolchain/vc98/bin` with `C1.DLL`, `C1XX.DLL`, `C2.DLL`, `CL.EXE` from `VC98/BIN` of the VS6
+  disc image (objects carry `@comp.id` 0x000B1FE8). A full `match.py` run under it gains no function and loses six
+  (0x42ddc0, 0x474c50, 0x483de0, 0x488690, 0x4a2440, 0x4a4170); of the 133 NONMATCHING only 0x40a850, 0x411600 and
+  0x41ef60 change at all. No game function wants the RTM code generator; the RTM objects are not in 0x401000-0x4bcfc6.
+- **`Device/bbdx8.dll` as a witness.** Game functions found byte-identical (relocations and external calls masked) in
+  the DLL: image conversion 0x4aafa0, 0x4ab010, 0x4ab910, 0x4ac920 (DLL 0x1001e7c0-0x1001fb38), transform math
+  0x4b5360/0x4b5430/0x4b5540, 0x4b73f0, 0x4bc680, 0x49b380, 0x49ad30, 0x472c90 and the small STL helpers. The three
+  NONMATCHING image functions are identical there, so the DLL adds no second form of any NONMATCHING function (no fuzzy
+  hit above 0.5 for the other 130).
+- **RecordTable inserts 0x490050/0x4901b0/0x490310.** An inline copy of the 0x48ffd0 accessor at every use is not the
+  source (group is recomputed per use: 545-567 bytes vs 341). `record->time` in the compares instead of a `key` local
+  does not give `record` a register (13 -> 14-19 insns; flat final store stays at 54-56).
+
+## Whole-function twins and the naked-predecessor effect (2026-11-20, 2 matches)
+
+- **`tools/twins.py`** (the similarity scheduling other AI decomp projects use: rank stuck functions by their nearest
+  matched function, here difflib ratio over instruction shapes of the ORIGINAL). Three NONMATCHING functions had a
+  matched twin above 0.99. Port the twin's source form and helper classes verbatim before trying anything else:
+  - 0x422fc0 StageScreen::LoadLayout MATCHED with the vector view of TrackSelectMenu::BuildRects 0x4451c0
+    (`PushBack` x7 + `PushBackExpanded`), which the hand-expanded eighth site never reached (stuck at 11 bytes).
+  - 0x437220 MATCHED as the same body as 0x437770 on the same class (the originals differ in one text id).
+  - 0x4b1af0 (twin 0x4b1ec0, 0.992): the twin's index-store form changes 604 -> 601 bytes only; ebx/ebp roles stay.
+- **A function compiled right after a `__declspec(naked)` function clones its epilogues**, like the first function of
+  a TU. 0x437220 with the correct source still failed (1384 vs 1346 bytes) until a compiled function preceded it; any
+  emitted non-naked function works (even `int f(int a) { return a + 1; }`), a declaration does not. Fix used: move the
+  naked transcription to the end of the file. This is why the 2026-10-30 and 2026-11-16 attempts with "the twin's
+  shape" were rejected as worse.
+- Sweep: a trivial function after each of the 338 naked functions (100 files) changes one byte count (0x411600,
+  493 -> 496) and no status. The effect only decides the match once the source is right, so **context levers must be
+  re-tested on the candidate source form, not only on the current NONMATCHING body** (the 2026-11-17 "previous
+  function" audit tested the latter). Ten NONMATCHING functions follow a naked one (0x411600, 0x417ee0, 0x421e30,
+  0x436250, 0x459910, 0x4693a0, 0x4746b0, 0x49ffa0, 0x4b59b0, 0x4b95b0, 0x4bbb30): when a variant of one of these
+  comes out with duplicated epilogues, retry it with a compiled predecessor before discarding it.

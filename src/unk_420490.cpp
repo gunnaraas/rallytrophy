@@ -1457,12 +1457,80 @@ static __forceinline void StageInsert(LLVec* v, int* P, unsigned int M, const in
         m_items.push_back(rect); \
     } while (0)
 
+// The vector view that matched the twin TrackSelectMenu::BuildRects 0x4451c0 (tools/twins.py): seven out-of-line
+// push_back calls, the eighth expanded.
+struct C_RectVector {
+    std::allocator<UIRect*> alloc;
+    UIRect** first;
+    UIRect** last;
+    UIRect** end;
+    void Insert(UIRect** pos, unsigned int n, UIRect* const& value); // 0x4bc680
+    void InsertOne(UIRect** pos, UIRect* const& value) { Insert(pos, 1, value); }
+    void PushBack(UIRect* const& value) { InsertOne(last, value); }
+    unsigned int Size() const { return first == 0 ? 0 : last - first; }
+    unsigned int SizeCall() const; // 0x414460
+    UIRect** Ucopy(UIRect* const* f, UIRect* const* l, UIRect** d); // 0x424320
+    void Ufill(UIRect** d, unsigned int n, UIRect* const& value); // 0x424350
+    void Destroy(UIRect** f, UIRect** l); // 0x403130
+    static void Construct(UIRect** p, UIRect* const& value); // 0x403140
+    UIRect** CopyInline(UIRect* const* from, UIRect* const* finish, UIRect** out)
+    {
+        for (; from != finish; ++out, ++from)
+            Construct(out, *from);
+        return out;
+    }
+    void FillInline(UIRect** out, unsigned int count, UIRect* const& value)
+    {
+        for (; 0 < count; --count, ++out)
+            Construct(out, value);
+    }
+    void PushBackExpanded(UIRect* const& value)
+    {
+        UIRect** pos = last;
+        if ((unsigned int)(end - last) < 1) {
+            unsigned int count = Size() + (1 < Size() ? Size() : 1);
+            UIRect** storage = alloc.allocate(count, (void*)0);
+            UIRect** out = CopyInline(first, pos, storage);
+            FillInline(out, 1, value);
+            Ucopy(pos, last, out + 1);
+            Destroy(first, last);
+            alloc.deallocate(first, end - first);
+            end = storage + count;
+            last = storage + SizeCall() + 1;
+            first = storage;
+        } else if ((unsigned int)(last - pos) < 1) {
+            Ucopy(pos, last, pos + 1);
+            Ufill(last, 1 - (last - pos), value);
+            for (UIRect** from = pos; from != last; ++from)
+                *from = value;
+            last += 1;
+        } else {
+            Ucopy(last - 1, last, last);
+            UIRect** to = last;
+            UIRect** from = last - 1;
+            while (pos != from)
+                *--to = *--from;
+            for (from = pos; from != pos + 1; ++from)
+                *from = value;
+            last += 1;
+        }
+    }
+};
+#pragma comment(linker, "/alternatename:?Insert@C_RectVector@@QAEXPAPAVUIRect@@IABQAV2@@Z=?insert@?$vector@PAXV?$allocator@PAX@std@@@std@@QAEXPAPAXIABQAX@Z")
+#pragma comment(linker, "/alternatename:?SizeCall@C_RectVector@@QBEIXZ=?size@?$vector@PAXV?$allocator@PAX@std@@@std@@QBEIXZ")
+#pragma comment(linker, "/alternatename:?Ucopy@C_RectVector@@QAEPAPAVUIRect@@PBQAV2@0PAPAV2@@Z=?_Ucopy@?$vector@PAXV?$allocator@PAX@std@@@std@@IAEPAPAXPBQAX0PAPAX@Z")
+#pragma comment(linker, "/alternatename:?Ufill@C_RectVector@@QAEXPAPAVUIRect@@IABQAV2@@Z=?_Ufill@?$vector@PAXV?$allocator@PAX@std@@@std@@IAEXPAPAXIABQAX@Z")
+#pragma comment(linker, "/alternatename:?Destroy@C_RectVector@@QAEXPAPAVUIRect@@0@Z=?_Destroy@?$vector@PAXV?$allocator@PAX@std@@@std@@IAEXPAPAX0@Z")
+#pragma comment(linker, "/alternatename:?Construct@C_RectVector@@SAXPAPAVUIRect@@ABQAV2@@Z=?_Construct@std@@YAXPAPAXABQAX@Z")
+typedef char C_RectVectorLayoutCheck[sizeof(C_RectVector) == sizeof(std::vector<UIRect*>) ? 1 : -1];
 #define C_ADDR(rect, ul, lr) \
     do { \
         rect = (UIRect*)new C_Rect(*(const C_Point*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
-        m_items.push_back(rect); \
+        ((C_RectVector*)&m_items)->PushBack(rect); \
     } while (0)
-// NONMATCHING: RALLYTROPHY 0x422fc0
+// FUNCTION: RALLYTROPHY 0x422fc0
+// Matched 2026-11-20 with the vector view of its twin TrackSelectMenu::BuildRects 0x4451c0 (found by tools/twins.py):
+// PushBack for sites 1-7, PushBackExpanded for the 8th, three rect locals. Earlier attempts kept below.
 // 2026-11-18: F9/lever10 pass (~35 compiles, all 11 B / 1700 or worse): direct sv->end = s + n / &s[n] / n+s / s+=n / (int)n / n cached again / e named twice / (char*) arith / m_items.end path / store through (int**) alias: n still lands in ecx (31 B when no named e). End-first-then-last reorders 26..324 B.
 // original: FUN_00422fc0. Loads the 8 hit-test rectangles from data/menu/carmenu.ini.
 // Tried 2026-10-30 night: three UIRect* locals (sites 5 and 6 use their own, as in the original) cut 158->62 insns; still differs: the 8th push_back is an inlined insert(end(),1,x) whose end() load is scheduled before the rect spill in the original, ours after (std::vector inline expansion; insert/end()/volatile/temp variants did not help).
@@ -1487,27 +1555,7 @@ void StageScreen::LoadLayout()
     C_ADDR(rc, "CarSelectionArrow2_UpperLeft", "CarSelectionArrow2_LowerRight");
     C_ADDR(ra, "TransmissionSelectionArrow1_UpperLeft", "TransmissionSelectionArrow1_LowerRight");
     ra = (UIRect*)new C_Rect(*(const C_Point*)&config.GetVector2("TransmissionSelectionArrow2_UpperLeft"), *(const HudPoint*)&config.GetVector2("TransmissionSelectionArrow2_LowerRight"));
-    LLVec* sv = (LLVec*)&m_items;
-    if ((unsigned int)(sv->end - sv->last) < 1u) {
-        int* P = sv->last;
-        int* f0 = sv->first;
-        unsigned int n = sv->Size() + (1u < sv->Size() ? sv->Size() : 1u);
-        int* s = sv->allocator.allocate(n, (void*)0);
-        int* q = s;
-        for (int* f = f0; f != P; ++f, ++q)
-            StageConstruct(q, *f);
-        StageConstruct(q, (int&)ra);
-        ++q;
-        sv->Ucopy(P, sv->last, q);
-        sv->Destroy(sv->first, sv->last);
-        StageFree(sv->first);
-        int* e = s + n;
-        sv->end = e;
-        sv->last = s + sv->SizeCall() + 1;
-        sv->first = s;
-    } else {
-        StageInsert(sv, sv->last, 1, (int&)ra);
-    }
+    ((C_RectVector*)&m_items)->PushBackExpanded(ra);
 }
 
 // A colour built from four float channels (each converted to a byte), with an empty destructor.

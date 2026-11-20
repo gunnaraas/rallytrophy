@@ -74,6 +74,10 @@ They expect locally supplied game files and toolchain components; see
   `[esp+X]` slots with the source local that lands there in our build (from a `/FAs` listing),
   with reference counts on both sides, and flags locals in a different slot. Use it on
   "frame/slot order differs" near misses together with the reference-count rule in NOTES.md.
+- [`twins.py`](twins.py): whole-function twins. Ranks, for every NONMATCHING function, the most similar functions of
+  the original exe by instruction shape (registers and numbers masked): a matched twin (`M`) is a worked example of
+  the source form to port, a NONMATCHING twin (`N`) is a sibling the same fix should carry. `--diff A B` prints the
+  shape diff of two originals. Run it after every wave: new matches become new references.
 - [`idiom.py`](idiom.py): ask the byte-exact corpus which source form produces an instruction idiom.
   `--build` indexes every matched function from `/FAcs` listings (original instruction -> source
   line); `idiom.py ADDRESS` looks up each differing hunk of a NONMATCHING function and prints the

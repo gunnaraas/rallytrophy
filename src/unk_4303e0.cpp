@@ -4053,114 +4053,6 @@ int G14_Game::FUN_004368a0(MenuScreen* screen)
 
 void __fastcall G17_437cc0(GameView* game, float x, float y, float size);
 
-__declspec(naked)
-// FUNCTION: RALLYTROPHY 0x436ed0
-// PE instruction transcription; preserve point-array lifetimes and x87 order.
-void __fastcall G17_436ed0(GameView* game, void* edx)
-{
-    extern void __stdcall FUN_004c11f4();
-    extern void __stdcall FUN_004c1116();
-    extern void __fastcall FUN_00490ad0();
-    extern void __cdecl FUN_00402c90();
-    extern float DAT_004e14e0;
-    extern float DAT_004e16d0;
-    extern float DAT_004e16d4;
-    extern float DAT_004e16d8;
-    extern float DAT_0056aea8;
-    extern float DAT_0056aeac;
-    __asm {
-        push   ebp
-        mov    ebp,esp
-        and    esp,0fffffff8h
-        push   0ffffffffh
-        push   04d817eh
-        mov    eax,dword ptr fs:[0]
-        push   eax
-        mov    dword ptr fs:[0],esp
-        sub    esp,048h
-        push   esi
-        push   edi
-        push offset FUN_00402c90
-        push offset FUN_00490ad0
-        push   04h
-        push   08h
-        lea    eax,[esp+040h]
-        push   eax
-        mov    esi,ecx
-        call FUN_004c11f4
-        push offset FUN_00402c90
-        push offset FUN_00490ad0
-        push   04h
-        push   08h
-        lea    ecx,[esp+020h]
-        push   ecx
-        mov    dword ptr [esp+06ch],00h
-        call FUN_004c11f4
-        fld    dword ptr [DAT_0056aea8]
-        fmul   dword ptr [DAT_004e14e0]
-        mov    ecx,dword ptr [DAT_0056b0ac]
-        mov    eax,dword ptr [esi+01390f4h]
-        mov    dword ptr [esp+048h],00h
-        fst    dword ptr [esp+028h]
-        mov    dword ptr [esp+030h],00h
-        fstp   dword ptr [esp+010h]
-        mov    dword ptr [esp+03ch],00h
-        fld    dword ptr [DAT_0056aeac]
-        mov    dword ptr [esp+034h],00h
-        fmul   dword ptr [DAT_004e16d8]
-        mov    dword ptr [esp+040h],03f800000h
-        mov    dword ptr [esp+038h],03f800000h
-        mov    dword ptr [esp+04ch],03f800000h
-        fst    dword ptr [esp+01ch]
-        mov    dword ptr [esp+044h],03f800000h
-        fstp   dword ptr [esp+014h]
-        or     edi,0ffffffffh
-        fld    dword ptr [DAT_0056aea8]
-        push   eax
-        fmul   dword ptr [DAT_004e16d4]
-        mov    byte ptr [esp+05ch],02h
-        mov    dword ptr [esp+010h],edi
-        fst    dword ptr [esp+024h]
-        fstp   dword ptr [esp+01ch]
-        fld    dword ptr [DAT_0056aeac]
-        fmul   dword ptr [DAT_004e16d0]
-        fst    dword ptr [esp+030h]
-        fstp   dword ptr [esp+028h]
-        mov    edx,dword ptr [ecx]
-        call   dword ptr [edx+08ch]
-        mov    ecx,dword ptr [DAT_0056b0ac]
-        mov    edx,dword ptr [ecx]
-        push   03f800000h
-        push   03f800000h
-        push   edi
-        lea    eax,[esp+03ch]
-        push   eax
-        lea    eax,[esp+020h]
-        push   eax
-        call   dword ptr [edx+0108h]
-        push offset FUN_00402c90
-        push   04h
-        push   08h
-        lea    ecx,[esp+01ch]
-        push   ecx
-        mov    byte ptr [esp+068h],00h
-        call FUN_004c1116
-        push offset FUN_00402c90
-        push   04h
-        push   08h
-        lea    edx,[esp+03ch]
-        push   edx
-        mov    dword ptr [esp+068h],edi
-        call FUN_004c1116
-        mov    ecx,dword ptr [esp+050h]
-        pop    edi
-        mov    dword ptr fs:[0],ecx
-        pop    esi
-        mov    esp,ebp
-        pop    ebp
-        ret
-    }
-}
 
 // ---- Group G15 (draft GF) ----
 
@@ -4237,83 +4129,6 @@ struct G15_Str {
     unsigned int res;
 };
 
-// NONMATCHING: RALLYTROPHY 0x437220
-// 2026-11-17 (16 tail shapes): the original duplicates the inline string release per branch (closed: mov eax,esi; jmp epi / else: or eax,-1) but shares ONE epilogue; every form gives either one shared cleanup (1309-1311 bytes) or fully cloned epilogues (1384). Also sel/this registers swapped (orig sel=esi, this=ebx).
-// Tried 2026-11-16 (r21, sibling 0x4309d0 pattern): early `if (closed) return v->confirmSel/sel; return -1;` plus the inline SetColorObj(Color(DAT_00508c04)) final store (as matched 0x437770) cuts it to 25 insns but still 1384 bytes: both returns get a full epilogue and `or eax,-1` is scheduled between pops (original shares one epilogue, `or` before it); also no v alias, no sel local, color/x order, !closed, ?: (1309 bytes, 23), if/else, goto, `r` var: no gain over 23 insns/1311.
-// Tried 2026-10-31 re-pass: 18 more tail shapes (ternary, switch, do/break, goto, nested-block returns, bit-mask select, volatile-free sel reuse); all 23 (single cleanup, 1309-1326 bytes) or 29-43 (duplicated epilogue); original shares one epilogue yet duplicates the string cleanup per return, still unreproduced.
-// Tried 2026-10-30 night: 14 return-shape variants (goto/result var/ternary/braced string scope); `int r = -1; if (closed) r = sel; return r;` gives 34->23 (single cleanup, 1311 vs 1346 bytes); original duplicates the string cleanup per return yet shares one epilogue, which no source shape reproduced. Retried with the twin's shape (early `if (closed) return sel/v->confirmSel; return -1;`, `!closed` form, ternary, no sel local, color/x order, decl order): 30-43 insns and 1384 bytes (cleanup and epilogue both duplicated), worse than 23.
-// original: FUN_00437220 (fastcall; confirmation dialog, -1 while open, else the chosen answer)
-int Game::FUN_00437220(int a)
-{
-    GameDlgView* v = (GameDlgView*)this;
-    int closed = 0;
-    Color color;
-    if (DAT_0057ba28[VK_LEFT] && v->confirmSel == 1) {
-        v->confirmSel = 0;
-        ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&G15_Point(DAT_0056aeac * 400.0f, DAT_0056aea8 * 496.0f));
-        DAT_0056b0bc->ClearKeys();
-    }
-    if (DAT_0057ba28[VK_RIGHT] && v->confirmSel == 0) {
-        v->confirmSel = 1;
-        ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&G15_Point(DAT_0056aeac * 400.0f, DAT_0056aea8 * 528.0f));
-        DAT_0056b0bc->ClearKeys();
-    }
-    if (v->yesRect->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
-        v->confirmSel = 0;
-    } else if (v->noRect->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
-        v->confirmSel = 1;
-    }
-    if (DAT_0057ba28[VK_RETURN] || DAT_0057ba20) {
-        DAT_0057ba20 = 0;
-        DAT_0057ba24 = 0;
-        DAT_0056b0bc->ClearKeys();
-        v->Play(1);
-        closed = 1;
-    }
-    if (DAT_0057ba28[VK_ESCAPE]) {
-        v->confirmSel = 1;
-        v->Play(1);
-        closed = 1;
-        DAT_0056b0bc->ClearKeys();
-    }
-    FUN_00436ed0();
-    TextRenderer* text = v->smallText;
-    float y = DAT_0056aeac * 350.0f;
-    color.value = DAT_00508c04;
-    text->color = color.value;
-    float x = DAT_0056aea8 * 512.0f;
-    x -= text->GetWidth(FUN_00405380(0x21), 0) * 0.5f;
-    text->Print(DAT_0056b0ac, x, y, FUN_00405380(0x21), 0, 1.0f, 1.0f);
-    G15_Str both(FUN_00405380(0x22));
-    both.Append("/");
-    both.Append(FUN_00405380(0x23));
-    y = DAT_0056aeac * 387.0f;
-    x = DAT_0056aea8 * 512.0f - text->GetWidth(both.c_str(), 0) * 0.5f;
-    int sel = v->confirmSel;
-    if (sel == 0) {
-        color.value = DAT_00508c0c;
-    }
-    text->color = color.value;
-    text->Print(DAT_0056b0ac, x, y, FUN_00405380(0x22), 0, 1.0f, 1.0f);
-    color.value = DAT_00508c04;
-    text->color = color.value;
-    x += text->GetWidth(FUN_00405380(0x22), 0);
-    text->Print(DAT_0056b0ac, x, y, "/", 0, 1.0f, 1.0f);
-    x += text->GetWidth("/", 0);
-    if (sel == 1) {
-        color.value = DAT_00508c0c;
-    }
-    text->color = color.value;
-    text->Print(DAT_0056b0ac, x, y, FUN_00405380(0x23), 0, 1.0f, 1.0f);
-    text->color = DAT_00508c04;
-
-    int r = -1;
-    if (closed) {
-        r = sel;
-    }
-    return r;
-}
-
 // ---- Group G16 (draft GG) ----
 
 extern unsigned char DAT_0057ba35, DAT_0057ba43, DAT_0057ba4d, DAT_0057ba4f;
@@ -4321,6 +4136,7 @@ extern unsigned char DAT_0057ba35, DAT_0057ba43, DAT_0057ba4d, DAT_0057ba4f;
 class G16_Game {
 public:
     void FUN_00436ed0();                // 0x436ed0
+    int FUN_00437220(int a);            // 0x437220: first modal confirmation, same body with title 0x21
     int FUN_00437770(int unused);       // 0x437770: second modal confirmation (returns the choice, -1 while open)
     void Play(int index) { ((GameSound*)((BYTE*)this + 0x139224 + index * 0x70))->FUN_0049b730(); }
 
@@ -4393,6 +4209,80 @@ public:
     unsigned int len;
     unsigned int reserve;
 };
+
+// FUNCTION: RALLYTROPHY 0x437220
+// 2026-11-20: twin of 0x437770 (tools/twins.py); the originals differ only in the title id and the EH table,
+// so this is the same body on the same class. Earlier attempts (on Game, through a view alias) kept below.
+// 2026-11-17 (16 tail shapes): the original duplicates the inline string release per branch (closed: mov eax,esi; jmp epi / else: or eax,-1) but shares ONE epilogue; every form gives either one shared cleanup (1309-1311 bytes) or fully cloned epilogues (1384). Also sel/this registers swapped (orig sel=esi, this=ebx).
+// Tried 2026-11-16 (r21, sibling 0x4309d0 pattern): early `if (closed) return v->confirmSel/sel; return -1;` plus the inline SetColorObj(Color(DAT_00508c04)) final store (as matched 0x437770) cuts it to 25 insns but still 1384 bytes: both returns get a full epilogue and `or eax,-1` is scheduled between pops (original shares one epilogue, `or` before it); also no v alias, no sel local, color/x order, !closed, ?: (1309 bytes, 23), if/else, goto, `r` var: no gain over 23 insns/1311.
+// Tried 2026-10-31 re-pass: 18 more tail shapes (ternary, switch, do/break, goto, nested-block returns, bit-mask select, volatile-free sel reuse); all 23 (single cleanup, 1309-1326 bytes) or 29-43 (duplicated epilogue); original shares one epilogue yet duplicates the string cleanup per return, still unreproduced.
+// Tried 2026-10-30 night: 14 return-shape variants (goto/result var/ternary/braced string scope); `int r = -1; if (closed) r = sel; return r;` gives 34->23 (single cleanup, 1311 vs 1346 bytes); original duplicates the string cleanup per return yet shares one epilogue, which no source shape reproduced. Retried with the twin's shape (early `if (closed) return sel/v->confirmSel; return -1;`, `!closed` form, ternary, no sel local, color/x order, decl order): 30-43 insns and 1384 bytes (cleanup and epilogue both duplicated), worse than 23.
+// original: FUN_00437220 (fastcall; confirmation dialog, -1 while open, else the chosen answer)
+int G16_Game::FUN_00437220(int a)
+{
+    int pressed = 0;
+    Color color;
+    if (DAT_0057ba4d && selected == 1) {
+        selected = 0;
+        ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&G16_WarpPoint(DAT_0056aeac * 400.0f, DAT_0056aea8 * 496.0f));
+        DAT_0056b0bc->ClearKeys();
+    }
+    if (DAT_0057ba4f && selected == 0) {
+        selected = 1;
+        ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&G16_WarpPoint(DAT_0056aeac * 400.0f, DAT_0056aea8 * 528.0f));
+        DAT_0056b0bc->ClearKeys();
+    }
+    if (yesRect->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
+        selected = 0;
+    } else if (noRect->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
+        selected = 1;
+    }
+    if (DAT_0057ba35 || DAT_0057ba20) {
+        DAT_0057ba20 = 0;
+        DAT_0057ba24 = 0;
+        DAT_0056b0bc->ClearKeys();
+        Play(1);
+        pressed = 1;
+    }
+    if (DAT_0057ba43) {
+        selected = 1;
+        Play(1);
+        pressed = 1;
+        DAT_0056b0bc->ClearKeys();
+    }
+    FUN_00436ed0();
+    TextRenderer* t = smallText;
+    float y = DAT_0056aeac * 350.0f;
+    color.value = DAT_00508c04;
+    float x = DAT_0056aea8 * 512.0f;
+    t->color = color.value;
+    x -= t->GetWidth(FUN_00405380(0x21), 0) * 0.5f;
+    t->Print(DAT_0056b0ac, x, y, FUN_00405380(0x21), 0, 1.0f, 1.0f);
+    G16_String text(FUN_00405380(0x22));
+    text.Append("/");
+    text.Append(FUN_00405380(0x23));
+    y = DAT_0056aeac * 387.0f;
+    x = DAT_0056aea8 * 512.0f - t->GetWidth(text.c_str(), 0) * 0.5f;
+    int sel = selected;
+    if (sel == 0) {
+        color.value = DAT_00508c0c;
+    }
+    t->color = color.value;
+    t->Print(DAT_0056b0ac, x, y, FUN_00405380(0x22), 0, 1.0f, 1.0f);
+    color.value = DAT_00508c04;
+    t->color = color.value;
+    x += t->GetWidth(FUN_00405380(0x22), 0);
+    t->Print(DAT_0056b0ac, x, y, "/", 0, 1.0f, 1.0f);
+    x += t->GetWidth("/", 0);
+    if (sel == 1) {
+        color.value = DAT_00508c0c;
+    }
+    t->color = color.value;
+    t->Print(DAT_0056b0ac, x, y, FUN_00405380(0x23), 0, 1.0f, 1.0f);
+    t->SetColorObj(Color(DAT_00508c04));
+    if (pressed) return selected;
+    return -1;
+}
 
 // FUNCTION: RALLYTROPHY 0x437770
 // Matched 2026-11-11: the colour store goes through the inline SetColorObj(Color(...)) setter (see NOTES).
@@ -4943,5 +4833,116 @@ void Game::FUN_00437040(int noPresent)
         pop    ebx
         add    esp,020h
         ret    04h
+    }
+}
+
+// Naked transcriptions sit at the end of the file: the function compiled right after a naked one clones its
+// epilogues like the first function of a TU (0x437220 needs a compiled predecessor; see NOTES).
+__declspec(naked)
+// FUNCTION: RALLYTROPHY 0x436ed0
+// PE instruction transcription; preserve point-array lifetimes and x87 order.
+void __fastcall G17_436ed0(GameView* game, void* edx)
+{
+    extern void __stdcall FUN_004c11f4();
+    extern void __stdcall FUN_004c1116();
+    extern void __fastcall FUN_00490ad0();
+    extern void __cdecl FUN_00402c90();
+    extern float DAT_004e14e0;
+    extern float DAT_004e16d0;
+    extern float DAT_004e16d4;
+    extern float DAT_004e16d8;
+    extern float DAT_0056aea8;
+    extern float DAT_0056aeac;
+    __asm {
+        push   ebp
+        mov    ebp,esp
+        and    esp,0fffffff8h
+        push   0ffffffffh
+        push   04d817eh
+        mov    eax,dword ptr fs:[0]
+        push   eax
+        mov    dword ptr fs:[0],esp
+        sub    esp,048h
+        push   esi
+        push   edi
+        push offset FUN_00402c90
+        push offset FUN_00490ad0
+        push   04h
+        push   08h
+        lea    eax,[esp+040h]
+        push   eax
+        mov    esi,ecx
+        call FUN_004c11f4
+        push offset FUN_00402c90
+        push offset FUN_00490ad0
+        push   04h
+        push   08h
+        lea    ecx,[esp+020h]
+        push   ecx
+        mov    dword ptr [esp+06ch],00h
+        call FUN_004c11f4
+        fld    dword ptr [DAT_0056aea8]
+        fmul   dword ptr [DAT_004e14e0]
+        mov    ecx,dword ptr [DAT_0056b0ac]
+        mov    eax,dword ptr [esi+01390f4h]
+        mov    dword ptr [esp+048h],00h
+        fst    dword ptr [esp+028h]
+        mov    dword ptr [esp+030h],00h
+        fstp   dword ptr [esp+010h]
+        mov    dword ptr [esp+03ch],00h
+        fld    dword ptr [DAT_0056aeac]
+        mov    dword ptr [esp+034h],00h
+        fmul   dword ptr [DAT_004e16d8]
+        mov    dword ptr [esp+040h],03f800000h
+        mov    dword ptr [esp+038h],03f800000h
+        mov    dword ptr [esp+04ch],03f800000h
+        fst    dword ptr [esp+01ch]
+        mov    dword ptr [esp+044h],03f800000h
+        fstp   dword ptr [esp+014h]
+        or     edi,0ffffffffh
+        fld    dword ptr [DAT_0056aea8]
+        push   eax
+        fmul   dword ptr [DAT_004e16d4]
+        mov    byte ptr [esp+05ch],02h
+        mov    dword ptr [esp+010h],edi
+        fst    dword ptr [esp+024h]
+        fstp   dword ptr [esp+01ch]
+        fld    dword ptr [DAT_0056aeac]
+        fmul   dword ptr [DAT_004e16d0]
+        fst    dword ptr [esp+030h]
+        fstp   dword ptr [esp+028h]
+        mov    edx,dword ptr [ecx]
+        call   dword ptr [edx+08ch]
+        mov    ecx,dword ptr [DAT_0056b0ac]
+        mov    edx,dword ptr [ecx]
+        push   03f800000h
+        push   03f800000h
+        push   edi
+        lea    eax,[esp+03ch]
+        push   eax
+        lea    eax,[esp+020h]
+        push   eax
+        call   dword ptr [edx+0108h]
+        push offset FUN_00402c90
+        push   04h
+        push   08h
+        lea    ecx,[esp+01ch]
+        push   ecx
+        mov    byte ptr [esp+068h],00h
+        call FUN_004c1116
+        push offset FUN_00402c90
+        push   04h
+        push   08h
+        lea    edx,[esp+03ch]
+        push   edx
+        mov    dword ptr [esp+068h],edi
+        call FUN_004c1116
+        mov    ecx,dword ptr [esp+050h]
+        pop    edi
+        mov    dword ptr fs:[0],ecx
+        pop    esi
+        mov    esp,ebp
+        pop    ebp
+        ret
     }
 }
