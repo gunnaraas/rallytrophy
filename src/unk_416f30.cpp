@@ -488,6 +488,13 @@ static inline void CopyProp(StageProp* d, const StageProp* src)
 // copies (the layout its _Construct/operator= helpers show) give calls at both fill sites here; {3-float, 2-float
 // sub-structs + singles} gives the original's pattern but different copy code. Not moved by: how the instance is
 // forced (address-of, push_back, insert, resize), earlier fill/copy_backward/operator= uses, ten operator= shapes.
+// 2026-11-20 (agent, ~33 compiles, not merged): real std::vector<Elem>::insert instance again. Only the element
+// `struct { P4 a; float v[3]; Pr pr; }` (P4 = float[4], Pr = {float; int}; 36 bytes) with
+// `operator=(o) { a = o.a; v[0..2] singly; pr = o.pr; }` gives the original's call pattern (N C C C D F C C C =,
+// operator= out of line at the last site only) and the +0x14 element base, but 830 bytes / 423 differing: its inlined
+// copy moves P4 through a pointer temp where the original loads the int pair first, then seven single floats. Nine
+// singles: 2 calls (754); implicit operator=: rep movs (714). A compiled predecessor or moving the instance changes
+// nothing for any shape. Next: an operator= spelling as cheap as that one that copies seven singles.
 void PropVec::Ins(StageProp* P, unsigned int M, const StageProp& X)
 {
     if ((unsigned int)(end - last) < M) {
