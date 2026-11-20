@@ -1023,3 +1023,18 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   184 -> 173 bytes). 0x45e480's `row` looked good by size (gap 99 -> 11) but the original does keep that pointer in
   a slot (`lea edx,[edx*4+0x4fb0f8]` at 0x45feaf): **size gap alone is not evidence, check the original's access
   pattern first.** Small size-gap moves left unexamined: 0x401cf0 `a`/`b`, 0x419f30 `s`, 0x459910 last `r`.
+- Sibling clusters from twins.py (2026-11-20, four Sonnet agents, one per file, plus own checks): no gain on
+  0x492e40/0x4921d0, 0x449860/0x44a420, 0x419be0/0x4193a0/0x419770. Findings worth keeping:
+  - 0x492e40 RunAttract rect hunk: in the original the local rect has **no EH state**; state 6 belongs to the by-value
+    argument temporary and drops back to 2 after `call [edx+0x58]`, and the four fields are stored as immediates and
+    reloaded for a memberwise copy. Tried: destructor-less `RectVals` local + `RectArg(const RectVals&)` converting
+    ctor (values forwarded, 303 bytes differ vs 264), `RectArg : RectVals` with base copy (reloads appear but in
+    ecx/edx pairs, 299), `int r[4]` forms (275/771). Open: a local type whose copy into the argument is the
+    compiler-generated one yet whose argument type has a destructor.
+  - 0x449860 DrawTune: original re-reads `unk28` after the colour store and spills `tuneTime[unk28]` before the
+    itoa call; `cost`/`row` placements give identical bytes; the SetColorObj setter is worse here (3000 bytes).
+  - 0x419be0 ContactList: original int-copies all three fields of e1/e2 before the fsub (ours fuses the z load),
+    copies `pos` field by field; ScenePoint(x,y,z) ctor, un-hoisted operands, dropping `ok` are all worse.
+  - 0x401cf0 MeshSetLoader::Load: indexed `elems[j].a = new MV[frames]` loop compiles identically to the `q++`
+    form. The open cause is unchanged: the original reloads `this->frames` at the allocation loop and at the frame
+    loop, ours forwards it in ebx from the first statement (/Oa).
