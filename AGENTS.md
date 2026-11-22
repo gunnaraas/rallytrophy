@@ -60,3 +60,27 @@ edit it from here. Source and tooling are GPL-3.0 (`LICENSE`).
 - Workspace edits by other workers are shared. Stage only your own verified
   files and preserve unrelated changes.
 - Commit messages are short and imperative ("Match <function> bytecode").
+
+## Source quality rules (2026-11-22)
+
+A function only counts as matched if it also follows these rules. Readability is
+the point of a matching decomp; the binary already exists.
+
+- **C++, not assembly.** `__declspec(naked)`, `__asm` blocks and `_emit` byte
+  dumps are not matches. `tools/progress.py` counts them separately as
+  "inline assembly (to convert)". When converting one, a C++ body marked
+  `NONMATCHING` with notes is better than the assembly. The only allowed
+  `__asm` is a one-instruction idiom the original also used through a helper
+  (for example a `fistp` float-to-int helper), never a function body.
+- **Typed members, never fixed offsets.** Write `obj->radius`, not
+  `*(float*)((char*)obj + 0x58)`. If a field is unknown, add it to the struct
+  with an offset comment (`float radius; // +0x58`), not a cast at the use site.
+- **Declare each type once,** in a shared header under `include/` (or the
+  module header), and include it everywhere. No per-file partial copies of
+  the same struct.
+- **No fakematches.** `volatile`, dummy padding statements or
+  reordered code that only exist to steer register allocation need a one-line
+  `// fakematch:` comment that says why. Prefer leaving a function `NONMATCHING`
+  over adding a hack you cannot explain.
+- **Names.** Rename a `FUN_xxxxxxxx` / `field_xx` as soon as its role is known;
+  keep the address in the marker comment.

@@ -17,7 +17,9 @@ Please read the project [README](README.md),
    and inferences clearly.
 3. Make one small source change at a time. A `FUNCTION` marker means that
    function passed the byte matcher; use `NONMATCHING` while it still differs.
-   Neither marker by itself certifies runtime behavior.
+   Neither marker by itself certifies runtime behavior. A `FUNCTION` marker also
+   requires the source quality rules in [`AGENTS.md`](AGENTS.md): C++ rather than
+   inline assembly, typed members instead of fixed offsets, each type declared once.
 4. Run a focused matcher check while iterating. Before recording a completed
    change, run the full matcher and refresh the generated progress report:
 

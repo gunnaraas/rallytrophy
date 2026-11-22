@@ -11,15 +11,18 @@ conventions are in [`NOTES.md`](NOTES.md); the work queue and log are in
 ## Progress
 
 <!-- progress:begin -->
-_Updated 2026-11-20 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
+_Updated 2026-11-22 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
 | Byte-exact | 1956 / 2084 (93.86%) | 467,424 / 742,276 (62.97%) |
+| &nbsp;&nbsp;of which C++ | 1606 / 2084 (77.06%) | 382,117 / 742,276 (51.48%) |
+| &nbsp;&nbsp;of which inline assembly (to convert) | 350 | 85,307 |
 | Written, not yet exact | 128 | 274,852 |
 | Written in total | 2084 / 2084 (100.00%) | 742,276 / 742,276 (100.00%) |
 
 ```
+C++     ███████████████░░░░░░░░░░░░░░░ 51.48% of code bytes
 exact   ███████████████████░░░░░░░░░░░ 62.97% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
