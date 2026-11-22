@@ -55,6 +55,12 @@ struct AxisRange {
     float scale; // 0x4
 };
 
+// Static axis calibration table entry (the globals have an empty constructor and destructor).
+struct AxisCalibration : AxisRange {
+    AxisCalibration() {}
+    ~AxisCalibration() {}
+};
+
 // One acquired controller (0x30 bytes).
 struct InputDevice {
     InputDevice()
@@ -144,8 +150,8 @@ extern bool DAT_00569e5b;             // OverrideRanges
 extern int DAT_005001a0;              // BufferSize (at most 32)
 extern int DAT_005001a4;              // AxisMinValue
 extern int DAT_005001a8;              // AxisMaxValue
-extern AxisRange DAT_00569e18[3];     // AnalogRX/RY/RZAxisRange
-extern AxisRange DAT_00569e30[3];     // AnalogX/Y/ZAxisRange
+extern AxisCalibration DAT_00569e18[3];     // AnalogRX/RY/RZAxisRange
+extern AxisCalibration DAT_00569e30[3];     // AnalogX/Y/ZAxisRange
 extern float DAT_00501488;            // SteeringExponent
 extern float DAT_0050148c;            // ThrottleExponent
 extern float DAT_00501490;            // BrakeExponent

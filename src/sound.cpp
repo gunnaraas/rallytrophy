@@ -261,7 +261,9 @@ void T_56b0b0::Stop3D(SoundSource* source)
     source->culled = 0;
 }
 
-// FUNCTION: RALLYTROPHY 0x499a10
+// NONMATCHING: RALLYTROPHY 0x499a10
+// The original clears the three flag groups with separate load/and/store steps; VC6 merges them into one
+// mask here (21 bytes shorter, otherwise identical).
 // original: FUN_00499a10
 // Pushes changed parameters of a playing 3D source to its voice.
 void T_56b0b0::Update3D(SoundSource* source)
@@ -298,7 +300,7 @@ void T_56b0b0::Update3D(SoundSource* source)
                 AIL_set_3D_velocity_vector((H3DSAMPLE)voice->handle, source->velocity.x * 0.001f,
                                            source->velocity.y * 0.001f, source->velocity.z * 0.001f);
                 AIL_start_3D_sample((H3DSAMPLE)voice->handle);
-                *(volatile int*)&source->playing = 1;
+                *(volatile int*)&source->playing = 1; // fakematch: keeps the store before the reload of this
             }
             if (m_volumeDirty) {
                 AIL_set_3D_sample_volume((H3DSAMPLE)voice->handle, m_volume);
@@ -327,17 +329,9 @@ void T_56b0b0::Update3D(SoundSource* source)
             AIL_update_3D_position((H3DSAMPLE)voice->handle, 0.0f);
         }
     }
-    __asm {
-        mov ecx, dword ptr [esi + 0x5c]
-        and ecx, 0xfffffeff
-        mov dword ptr [esi + 0x5c], ecx
-        mov edx, dword ptr [esi + 0x5c]
-        and edx, 0xffffffe3
-        mov dword ptr [esi + 0x5c], edx
-        mov eax, dword ptr [esi + 0x5c]
-        and eax, 0xffffff1f
-        mov dword ptr [esi + 0x5c], eax
-    }
+    source->flags.changedFile = 0;
+    source->flags.changed = 0;
+    source->flags.changed3D = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x499ce0
@@ -537,21 +531,25 @@ void T_56b0b0::PlayNextSpeech(int lock)
 // the exact COFF symbol, and the typedef under it only gives match.py a
 // definition line to anchor on.
 
-__declspec(naked)
+// Layout of the VC6 std::deque iterator (0x10 bytes); m_speechQueue starts with one.
+struct DequeIterator {
+    DequeIterator();
+    SpeechItem* first;  // 0x0
+    SpeechItem* last;   // 0x4
+    SpeechItem* next;   // 0x8
+    SpeechItem** map;   // 0xc
+};
+
 // FUNCTION: RALLYTROPHY 0x49b540
 // original: FUN_0049b540
-// Initialize the deque's first iterator pair to the empty state.
-void __fastcall FUN_0049b540(void*)
+// Default constructor of the deque iterator (VC6 std::deque<SpeechItem>::const_iterator) that the
+// T_56b0b0 constructor calls for m_speechQueue's first iterator.
+DequeIterator::DequeIterator()
 {
-    __asm {
-        mov eax, ecx
-        xor ecx, ecx
-        mov dword ptr [eax], ecx
-        mov dword ptr [eax + 4], ecx
-        mov dword ptr [eax + 8], ecx
-        mov dword ptr [eax + 12], ecx
-        ret
-    }
+    first = 0;
+    last = 0;
+    next = 0;
+    map = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x49ad00

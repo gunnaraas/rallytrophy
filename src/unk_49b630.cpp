@@ -10,47 +10,40 @@ SoundSource::SoundSource()
     Reset();
 }
 
-__declspec(naked)
-// FUNCTION: RALLYTROPHY 0x49b670
+// NONMATCHING: RALLYTROPHY 0x49b670
+// Same stores; the compiler schedules the 0.1f stores before the sample/flag stores (20 bytes differ).
 void SoundSource::Reset()
 {
-    __asm {
-        xor eax, eax
-        or edx, -1
-        mov dword ptr [ecx + 4], edx
-        mov dword ptr [ecx + 0x10], edx
-        mov edx, 0x3a83126f
-        mov dword ptr [ecx + 0x2c], edx
-        mov dword ptr [ecx + 0x34], edx
-        mov edx, 0x3dcccccd
-        mov dword ptr [ecx], eax
-        mov byte ptr [ecx + 8], al
-        mov byte ptr [ecx + 9], al
-        mov byte ptr [ecx + 0xa], al
-        mov dword ptr [ecx + 0x30], edx
-        mov dword ptr [ecx + 0x38], edx
-        mov edx, 0xbf800000
-        mov dword ptr [ecx + 0x44], eax
-        mov dword ptr [ecx + 0x40], eax
-        mov dword ptr [ecx + 0x3c], eax
-        mov dword ptr [ecx + 0xc], eax
-        mov dword ptr [ecx + 0x14], eax
-        mov dword ptr [ecx + 0x18], eax
-        mov dword ptr [ecx + 0x1c], 0x40
-        mov dword ptr [ecx + 0x20], eax
-        mov dword ptr [ecx + 0x24], edx
-        mov dword ptr [ecx + 0x28], edx
-        mov dword ptr [ecx + 0x50], eax
-        mov dword ptr [ecx + 0x4c], eax
-        mov dword ptr [ecx + 0x48], eax
-        mov dword ptr [ecx + 0x5c], eax
-        mov dword ptr [ecx + 0x60], eax
-        mov dword ptr [ecx + 0x64], eax
-        mov dword ptr [ecx + 0x68], eax
-        mov dword ptr [ecx + 0x58], eax
-        mov dword ptr [ecx + 0x54], eax
-        ret
-    }
+    sample = 0;
+    registered = false;
+    is3D = false;
+    loop = false;
+    voice = -1;
+    loopEnd = -1;
+    baseMinDistance = 0.001f;
+    nearDistance = 0.001f;
+    baseMaxDistance = 0.1f;
+    farDistance = 0.1f;
+    position.z = 0.0f;
+    position.y = 0.0f;
+    position.x = 0.0f;
+    loopStart = 0;
+    volume = 0;
+    rate = 0;
+    pan = 0x40;
+    rolloff = 0.0f;
+    minDistance = -1.0f;
+    maxDistance = -1.0f;
+    velocity.z = 0.0f;
+    velocity.y = 0.0f;
+    velocity.x = 0.0f;
+    SoundFlags none = {0, 0, 0, 0};
+    flags = none;
+    playing = 0;
+    culled = 0;
+    state = 0;
+    priorityClass = 0;
+    unk54 = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x49b6e0
