@@ -51,7 +51,7 @@ class SampleHolder {
 public:
     void* sample;
     SampleDt d0, d1, d2, d3, d4;
-    SampleHolder() : sample(0) {}  // 0x40c6f0
+    SampleHolder();                // 0x40c6f0
     ~SampleHolder();               // 0x40c700
 };
 #endif

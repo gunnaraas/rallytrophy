@@ -346,13 +346,6 @@ void __cdecl FUN_00403140(void*, const void*)
     }
 }
 
-struct Zeroed403190 {
-    int a;
-    int b[8];
-    int c[13];
-    int d[8][13];
-    Zeroed403190();
-};
 // FUNCTION: RALLYTROPHY 0x403190
 Zeroed403190::Zeroed403190()
 {

@@ -3,6 +3,7 @@
 #include <vector>
 #include <math.h>
 #include "unk_481390.h"
+#include "load_progress.h"
 #include "unk_40b560.h"
 #include "unk_40c280.h"
 #include "unk_40fcc0.h"
@@ -179,7 +180,6 @@ void StageGrid::FillCells()
 
 // Stage object-grid build (0x40fcc0).
 
-extern float DAT_00508460, DAT_00508464, DAT_00508468, DAT_0050846c;
 
 struct GridRefPad;
 struct ModelObj { void Refresh(); };               // original: FUN_004a6d30
@@ -317,7 +317,7 @@ void StageGrid::Build()
             r->Ins((GridRef**)r->last, 1, &made);
             allRefs.Ins((GridRef**)allRefs.last, 1, &made);
         }
-        label->SetProgress((float)(int)(i + 1) / (float)(unsigned int)(objFirst == 0 ? 0 : objLast - objFirst) * DAT_0050846c + DAT_00508468);
+        label->SetProgress((float)(int)(i + 1) / (float)(unsigned int)(objFirst == 0 ? 0 : objLast - objFirst) * DAT_00508468.span + DAT_00508468.start);
         }
         i++;
     }
@@ -326,7 +326,7 @@ void StageGrid::Build()
         if (nodeFirst == 0 || i >= (unsigned int)(nodeLast - nodeFirst))
             break;
         nodeFirst[i]->node->Slot3();
-        label->SetProgress((float)(int)++i / (float)(unsigned int)(nodeFirst == 0 ? 0 : nodeLast - nodeFirst) * DAT_00508464 + DAT_00508460);
+        label->SetProgress((float)(int)++i / (float)(unsigned int)(nodeFirst == 0 ? 0 : nodeLast - nodeFirst) * DAT_00508460.span + DAT_00508460.start);
     }
     for (int j = 0; j < count48; j++) {
         BYTE* rec = records48 + j * 0x48;

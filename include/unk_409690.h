@@ -24,6 +24,26 @@ public:
     int m_unk2c;
 };
 
+// The head of a Bink video handle (binkw32): size and playback position.
+struct BinkHandle {
+    int width;       // 0x00
+    int height;      // 0x04
+    int frames;      // 0x08
+    int frameNum;    // 0x0c
+};
+
+// Typed view of the BinkVideo data (0xac bytes); BinkVideo itself stays opaque in rallytrophy.h.
+class VidSurface;
+struct BinkVideoLayout {
+    char pad0[4];
+    int width;                // 0x04: video width (0x140 or 0x200)
+    char pad1[0x9c - 0x8];
+    BinkHandle* bink;         // 0x9c
+    VidSurface* surface;      // 0xa0: system-memory surface the frame is decoded into
+    int copyFlags;            // 0xa4: BinkCopyToBuffer flags
+    char pad2[4];
+};
+
 // Polymorphic part owned by a video quad holder; the holder's dtor 0x4a86d0 is called out of line.
 class VidPoly {
 public:

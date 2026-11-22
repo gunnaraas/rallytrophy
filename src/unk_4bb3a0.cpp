@@ -57,7 +57,7 @@ inline void Xform(float* o, const float* p, const float* m)
 __forceinline void AddTo(Vec3& a, const Vec3& b) { a.x = a.x + b.x; a.y = a.y + b.y; a.z = a.z + b.z; }
 struct GV3 { float v[3]; GV3() {} ~GV3() {} };
 struct TraceGuard { ~TraceGuard() {} };
-extern SegmentInfo DAT_00581de8;
+extern SegmentInfoGlobal DAT_00581de8;
 extern int DAT_00581e28;
 extern float DAT_00581e20;
 extern float DAT_004e134c, DAT_004e1348;

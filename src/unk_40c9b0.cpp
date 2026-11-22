@@ -9,6 +9,7 @@
 #include <string.h>
 #include <math.h>
 #include "stage.h"
+#include "load_progress.h"
 #include "unk_414330.h"
 #include "x87_cross.h"
 
@@ -20,8 +21,6 @@ public:
 
 extern float DAT_005012f8, DAT_004e13cc, DAT_004e139c, DAT_004e13c8, DAT_004e1348, DAT_004e134c;
 extern float DAT_004e13c4, DAT_004e1390, DAT_004e138c;
-extern float DAT_00508490, DAT_00508494, DAT_00508488, DAT_0050848c, DAT_00508480, DAT_00508484;
-extern float DAT_00508478, DAT_0050847c, DAT_00508470, DAT_00508474;
 extern char DAT_00508440[];            // _itoa scratch buffer
 extern int DAT_0050141c, DAT_00501458;
 extern class GameView* DAT_0056b0c8;
@@ -400,7 +399,7 @@ Stage::Stage(int a, int b, int c, int d)
         }
         VEC(0x28).PushBack(p);
         i++;
-        label->SetProgress(((float)i / (float)(int)mf1.v48.size()) * DAT_00508494 + DAT_00508490);
+        label->SetProgress(((float)i / (float)(int)mf1.v48.size()) * DAT_00508490.span + DAT_00508490.start);
     }
 
     // model 1 list at +0x38
@@ -412,7 +411,7 @@ Stage::Stage(int a, int b, int c, int d)
         ((StSceneObj2*)VEC(0x38)[i])->Refresh();
         IV(VEC(0x38)[i], 8) = 1;
         i++;
-        label->SetProgress(((float)i / (float)(int)mf1.v38.size()) * DAT_0050848c + DAT_00508488);
+        label->SetProgress(((float)i / (float)(int)mf1.v38.size()) * DAT_00508488.span + DAT_00508488.start);
     }
 
     // model 1 parts (+0x28): splits, starts, signs, checkpoints, plain objects
@@ -546,7 +545,7 @@ Stage::Stage(int a, int b, int c, int d)
         void* t3 = mf3.v38[i]; VEC(0x58).PushBack(t3);
         ((StVirt*)VEC(0x58)[i])->Prepare(1);
         i++;
-        label->SetProgress(((float)i / (float)(int)mf3.v38.size()) * DAT_00508484 + DAT_00508480);
+        label->SetProgress(((float)i / (float)(int)mf3.v38.size()) * DAT_00508480.span + DAT_00508480.start);
     }
     for (n = 0; AT(int, 0x5c) != 0 && n < (unsigned int)((AT(int, 0x60) - AT(int, 0x5c)) >> 2); ) {
         void* o = VEC(0x58)[n];
@@ -560,7 +559,7 @@ Stage::Stage(int a, int b, int c, int d)
             delete (StVirt*)o;
         int total = AT(int, 0x5c) == 0 ? 0 : (AT(int, 0x60) - AT(int, 0x5c)) >> 2;
         n++;
-        label->SetProgress(((float)(int)n / (float)total) * DAT_0050847c + DAT_00508478);
+        label->SetProgress(((float)(int)n / (float)total) * DAT_00508478.span + DAT_00508478.start);
     }
     for (i = 0; i < (int)mf3.v28.size(); ) {
         void* p = mf3.v28[i];
@@ -591,7 +590,7 @@ Stage::Stage(int a, int b, int c, int d)
         if (p)
             delete (StVirt*)p;
         i++;
-        label->SetProgress(((float)i / (float)(int)mf3.v28.size()) * DAT_00508474 + DAT_00508470);
+        label->SetProgress(((float)i / (float)(int)mf3.v28.size()) * DAT_00508470.span + DAT_00508470.start);
     }
 
     RAW->F414b20();

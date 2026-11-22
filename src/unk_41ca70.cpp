@@ -1,5 +1,6 @@
 // Car body vs. triangle-list collision.
 #include "unk_41ca70.h"
+#include "unk_402d70.h"
 
 extern float DAT_004e1348;
 
@@ -202,7 +203,7 @@ int ColBody::Collide(TriCollector* q, int unused)
             ColModel* model = box->model;
             model->Transform(&ax.x, &pos.x);
             model->ClearInts();
-            DAT_00508510_.Clear();
+            DAT_00508510.Init();
             Tri3 ta, tb;
             CHit* hit = hits;
             CTri* mt = (CTri*)model->tris;
@@ -254,24 +255,24 @@ int ColBody::Collide(TriCollector* q, int unused)
                                     cnt++;
                                 }
                                 tb.Init(w0, w1, w2, &m->n.x, m->d);
-                                if (DAT_00508510_.Has(m, t->e[0]) == 0 && tb.EdgeDist(v0, v1, &cp.x, &nrm.x) < DAT_004e1348) {
-                                    DAT_00508510_.Add(m, t->e[0]);
+                                if (DAT_00508510.Find((unsigned int)m, (int)t->e[0]) == 0 && tb.EdgeDist(v0, v1, &cp.x, &nrm.x) < DAT_004e1348) {
+                                    DAT_00508510.Insert((unsigned int)m, (int)t->e[0]);
                                     hit->tri = t;
                                     hit->pt = cp;
                                     hit->n = t->n;
                                     hit++;
                                     cnt++;
                                 }
-                                if (DAT_00508510_.Has(m, t->e[1]) == 0 && tb.EdgeDist(v1, v2, &cp.x, &nrm.x) < DAT_004e1348) {
-                                    DAT_00508510_.Add(m, t->e[1]);
+                                if (DAT_00508510.Find((unsigned int)m, (int)t->e[1]) == 0 && tb.EdgeDist(v1, v2, &cp.x, &nrm.x) < DAT_004e1348) {
+                                    DAT_00508510.Insert((unsigned int)m, (int)t->e[1]);
                                     hit->tri = t;
                                     hit->pt = cp;
                                     hit->n = t->n;
                                     hit++;
                                     cnt++;
                                 }
-                                if (DAT_00508510_.Has(m, t->e[2]) == 0 && tb.EdgeDist(v2, v0, &cp.x, &nrm.x) < DAT_004e1348) {
-                                    DAT_00508510_.Add(m, t->e[2]);
+                                if (DAT_00508510.Find((unsigned int)m, (int)t->e[2]) == 0 && tb.EdgeDist(v2, v0, &cp.x, &nrm.x) < DAT_004e1348) {
+                                    DAT_00508510.Insert((unsigned int)m, (int)t->e[2]);
                                     hit->tri = t;
                                     hit->pt = cp;
                                     hit->n = t->n;

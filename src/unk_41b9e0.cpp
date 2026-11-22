@@ -1,13 +1,19 @@
 // CarBody (Car+0x24 rigid body): lifecycle and integrator, 0x41b9e0-0x41c3?? Types: include/unk_41b9e0.h.
 #include "unk_41b9e0.h"
+#include "unk_402d70.h"
 
 extern float DAT_004e1348;
-struct StaticObj {
-    StaticObj();                        // 0x402ca0
-};
+
+// Compiler-generated $E initialiser and atexit registration of this global.
+HashMap DAT_00508510;
+
 // FUNCTION: RALLYTROPHY 0x41ba30
 // SYMBOL: _$E14
-StaticObj DAT_00508510;
+void Anchor41ba30();
+
+// FUNCTION: RALLYTROPHY 0x41ba40
+// SYMBOL: _$E16
+void Anchor41ba40();
 
 
 // FUNCTION: RALLYTROPHY 0x41b9e0

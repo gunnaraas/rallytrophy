@@ -34,6 +34,30 @@ ScreenPoint DAT_00565458(512.0f, 179.0f);
 ScreenPoint DAT_00565450(0.0f, 0.0f);
 ScreenPoint DAT_00565448(1024.0f, 768.0f);
 
+// Menu entry colours (0x565444, 0x56543c): static data members, hence the guarded destructors.
+struct MenuColors {
+    static Color selected;
+    static Color normal;
+};
+Color MenuColors::selected(0xffeaf1f7);
+Color MenuColors::normal(0xff000000);
+
+// FUNCTION: RALLYTROPHY 0x4859c0
+// SYMBOL: _$E65
+typedef void Generated_4859c0();
+
+// FUNCTION: RALLYTROPHY 0x4859d0
+// SYMBOL: _$E68
+typedef void Generated_4859d0();
+
+// FUNCTION: RALLYTROPHY 0x485a10
+// SYMBOL: _$E71
+typedef void Generated_485a10();
+
+// FUNCTION: RALLYTROPHY 0x485a20
+// SYMBOL: _$E73
+typedef void Generated_485a20();
+
 // Cursor position temporary of the race options menu: HudPoint with an inline (x, y) constructor. Kept local to
 // this file: adding the constructor to HudPoint itself changes SnowFall::SnowFall (0x474c50) by 4 bytes.
 class RM_Pt : public HudPoint {
@@ -2333,8 +2357,6 @@ class CaretDrawer {                    // DAT_0056b0c8 + 0x2008
 public:
     void FUN_00450a70(class RenderDevice* device, float x, float y, DWORD color);
 };
-extern DWORD DAT_00565444;             // menu colour of the selected entry
-extern DWORD DAT_0056543c;             // menu colour of the other entries
 extern char DAT_005070b0[];            // empty text
 extern int DAT_00501464;               // game mode (0..3)
 extern float DAT_0057ba00, DAT_0057ba04;   // mouse position
@@ -2479,7 +2501,7 @@ int RaceMode::PauseMenu(int reset, int noRestart)
         int sel = unk24c;
         for (int i = 0; i < 3; i++) {
             Color color;
-            color.value = (i == sel) ? DAT_00565444 : DAT_0056543c;
+            color.value = (i == sel) ? MenuColors::selected.value : MenuColors::normal.value;
             big->color = color.value;
             switch (i) {
             case 0:
@@ -2798,7 +2820,7 @@ int RaceMode::NameMenu(int reset)
     big->SetScale(DAT_0056aea8, DAT_0056aeac);
     for (int i = 0; i < 10; i++) {
         Color rowColor;
-        rowColor.value = (i == unk24c) ? DAT_00565444 : DAT_0056543c;
+        rowColor.value = (i == unk24c) ? MenuColors::selected.value : MenuColors::normal.value;
         big->color = rowColor.value;
         if (i == 0) {
             const char* label = FUN_00405380(0x19c);
@@ -3945,8 +3967,6 @@ int RaceMode::FUN_0048d7f0(bool init)
 extern int DAT_00501454;
 extern char DAT_00501472;
 extern int DAT_00501464;
-extern DWORD DAT_00565444;             // selected pause-menu entry colour
-extern DWORD DAT_0056543c;             // pause-menu entry colour
 
 // NONMATCHING: RALLYTROPHY 0x489300
 // 1644 vs 1636 bytes (+ switch tables). Control flow, EH states (HudPoint at state 0, Color at state 1),
@@ -4069,7 +4089,7 @@ menu:
         float step = DAT_0056aeac * 42.0f;
         for (int i = 0; i < 4; i++) {
             if (showRestart || i != 2) {
-                Color color(i == unk24c ? DAT_00565444 : DAT_0056543c);
+                Color color(i == unk24c ? MenuColors::selected.value : MenuColors::normal.value);
                 big->color = color.value;
                 switch (i) {
                 case 0:
@@ -4123,27 +4143,27 @@ done:
 // one per static in declaration order; the linker lays them out in reverse order after each function.
 
 // FUNCTION: RALLYTROPHY 0x48a060
-// SYMBOL: _$E64
+// SYMBOL: _$E77
 // Static destructor of FUN_004899a0
 typedef void Generated_48a060();
 
 // FUNCTION: RALLYTROPHY 0x48a910
-// SYMBOL: _$E66
+// SYMBOL: _$E79
 // Static destructor of FUN_0048a070
 typedef void Generated_48a910();
 
 // FUNCTION: RALLYTROPHY 0x48b070
-// SYMBOL: _$E68
+// SYMBOL: _$E81
 // Static destructor of FUN_0048a920 (first static)
 typedef void Generated_48b070();
 
 // FUNCTION: RALLYTROPHY 0x48b060
-// SYMBOL: _$E69
+// SYMBOL: _$E82
 // Static destructor of FUN_0048a920 (second static)
 typedef void Generated_48b060();
 
 // FUNCTION: RALLYTROPHY 0x48b050
-// SYMBOL: _$E70
+// SYMBOL: _$E83
 // Static destructor of FUN_0048a920 (third static)
 typedef void Generated_48b050();
 
@@ -4478,6 +4498,7 @@ skip:
 }
 
 // FUNCTION: RALLYTROPHY 0x48b610
-// SYMBOL: _$E64
+// SYMBOL: _$E85
 // Empty destructor thunk the function-local static `title` of 0x48b080 registers with atexit.
 typedef void Generated_48b610();
+

@@ -3,22 +3,6 @@
 // Keep the shared VC6 deque constructor out of the startup initializer.
 #pragma inline_depth(0)
 std::deque<unsigned char> g_keyboardCharacterQueue;
-extern "C" void __cdecl fun_004c0d01(void);
-
-__declspec(naked)
-// FUNCTION: RALLYTROPHY 0x4b6d60
-// original: FUN_004b6d60
-// Assembly and pseudocode: ev_457d029188a35a8813c62d1211f07ca4d9ea86bca20b9024e6d2c4c70f0361ce
-void __stdcall FUN_004b6d60(void)
-{
-    __asm {
-        push 04b6d70h
-        call fun_004c0d01
-        pop ecx
-        ret
-    }
-}
-
 // FUNCTION: RALLYTROPHY 0x4b6dd0
 // SYMBOL: _$E2
 // original: FUN_004b6dd0

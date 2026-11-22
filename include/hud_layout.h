@@ -9,5 +9,7 @@ struct HudVec2 {
 };
 
 extern HudVec2 DAT_005083d8;
+extern HudVec2 DAT_005083d0;
+extern HudVec2 DAT_005082d0[32]; // trail corner uv table
 
 #endif

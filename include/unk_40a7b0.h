@@ -1,15 +1,18 @@
 #ifndef UNK_40A7B0_H
 #define UNK_40A7B0_H
 // Types for 0x40a7b0-0x40b4e0 helpers (layouts inferred from pseudocode).
+struct U40Mat4 { float m[16]; };
 struct U40A7B0Target {
     virtual ~U40A7B0Target() {}
     char pad[0x10];
+    float pos[3];                // 0x14
+    U40Mat4 mat;                 // 0x20
     void Refresh(); // original: FUN_0041be00
 };
 struct U40Empty { ~U40Empty() {} };
 struct U40A7B0Owner {
     float pos[3];
-    float mat[16];               // 0x0c
+    U40Mat4 mat;                 // 0x0c
     char pad1[0x50 - 0x4c];
     U40A7B0Target* m_target;     // 0x50
     int m_54, m_58, m_5c, m_60, m_64;
@@ -21,13 +24,6 @@ struct U40A7B0Owner {
 };
 struct U40B4Elem4 { int v; U40B4Elem4(); ~U40B4Elem4(); };
 struct U40B4Elem8 { int v[2]; U40B4Elem8(); ~U40B4Elem8(); };
-struct U40B0F0 {
-    char flag; char pad[3];
-    int a, b, c;
-    char pad2[0x30 - 0x10];
-    int d;
-    U40B0F0(); // original: FUN_0040b0f0
-};
 struct U40B480 {
     char slot[4];
     U40Empty m_unw;

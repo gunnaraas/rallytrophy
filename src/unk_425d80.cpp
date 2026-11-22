@@ -40,15 +40,20 @@ extern void __fastcall FUN_004c1290(int);
 // SYMBOL: _$E18
 typedef void Generated_425d90();
 
+// FUNCTION: RALLYTROPHY 0x425db0
+// SYMBOL: _$E20
+typedef void Generated_425db0();
+
+// Credit text colours (compiler-generated $E initialiser and atexit registration).
+Color DAT_00508930[4] = { Color(0xffffffff), Color(0xff00c0ff), Color(0xffff0000), Color(0xfffbb44f) };
+
 // FUNCTION: RALLYTROPHY 0x425df0
-void SetCreditColors()
-{
-    extern DWORD DAT_00508930[4];
-    DAT_00508930[0] = 0xffffffff;
-    DAT_00508930[1] = 0xff00c0ff;
-    DAT_00508930[2] = 0xffff0000;
-    DAT_00508930[3] = 0xfffbb44f;
-}
+// SYMBOL: _$E23
+typedef void Generated_425df0();
+
+// FUNCTION: RALLYTROPHY 0x425e20
+// SYMBOL: _$E25
+typedef void Generated_425e20();
 
 // original: FUN_004263f0 (flush the parsed line into the credit-line vector)
 // FUNCTION: RALLYTROPHY 0x4263f0
@@ -405,7 +410,6 @@ inline int FloatToInt(float f)
     }
     return i;
 }
-extern DWORD DAT_00508930[4];
 extern unsigned char DAT_0057ba35, DAT_0057ba43, DAT_0057ba48;
 // 0x150-byte TextRenderer: ctor 0x4a9520 (device, font name, scale), dtor 0x4a95d0.
 class CreditText : public TextRenderer {
@@ -553,7 +557,7 @@ void __fastcall FUN_00425e50(MenuGame* game)
                 CreditLine* line = DAT_00508944[index % 25];
                 if (line && line->text) {
                     const char* s = line->text;
-                    unsigned c = DAT_00508930[line->color];
+                    unsigned c = DAT_00508930[line->color].value;
                     text->color = c;
                     text->Print(DAT_0056b0ac, x, y, s, 0, 1.0f, 1.0f);
                 }

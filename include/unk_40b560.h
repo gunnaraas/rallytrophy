@@ -2,6 +2,7 @@
 #ifndef UNK_40B560_H
 #define UNK_40B560_H
 #include <vector>
+#include <string.h>
 
 class TrailQueue {
 public:
@@ -28,6 +29,21 @@ struct GrowArray {
     int size;
     int cap;
     int grow;
+    // The game's growable array append (see Array<T>::Add in rallytrophy.h).
+    void Add(int item)
+    {
+        if (size == cap) {
+            int* data = (int*)operator new((cap + grow) * sizeof(int));
+            memcpy(data, begin, cap * sizeof(int));
+            cap += grow;
+            operator delete(begin);
+            begin = data;
+            end = begin + size;
+        }
+        *end = item;
+        size++;
+        end++;
+    }
 };
 
 class TimedLists {

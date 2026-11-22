@@ -5,8 +5,6 @@
 #include "unk_40b560.h"
 
 extern float DAT_004e13a4, DAT_004e13a8, DAT_004e13ac, DAT_004e13b0, DAT_004e1348, DAT_004e1354, DAT_004e1358, DAT_004e138c, DAT_004f2ffc;
-extern float DAT_005082d0[][2];
-extern float DAT_005083d0, DAT_005083d4;
 
 
 static inline int TrailFloatToInt(float value)
@@ -57,8 +55,8 @@ void TrailQueue::Push(int corner, int t)
     int i = head;
     time[i] = t;
     used[i] = 1;
-    quad[i][0] = quad[i][6] = DAT_005082d0[corner][0];
-    quad[i][1] = quad[i][3] = DAT_005082d0[corner][1];
+    quad[i][0] = quad[i][6] = DAT_005082d0[corner].x;
+    quad[i][1] = quad[i][3] = DAT_005082d0[corner].y;
     float dx = quad[i][0];
     quad[i][2] = quad[i][4] = dx + DAT_004e13a4;
     float dy = quad[i][1];
@@ -119,12 +117,12 @@ void TrailQueue::Draw(int now)
     dimension = width;
     float xs = (float)dimension * DAT_004e1354;
     uv[0].y = uv[1].y = DAT_005083d8.y * xs;
-    uv[2].y = uv[3].y = (DAT_005083d4 + DAT_005083d8.y) * xs;
+    uv[2].y = uv[3].y = (DAT_005083d0.y + DAT_005083d8.y) * xs;
     float fade = (s - DAT_004e1348) * DAT_004f2ffc;
-    float offset = (DAT_005083d0 * s + fade) * DAT_004e138c;
+    float offset = (DAT_005083d0.x * s + fade) * DAT_004e138c;
     float y = DAT_005083d8.x - offset;
     y *= ys;
-    h = DAT_005083d0 * ys;
+    h = DAT_005083d0.x * ys;
     step = DAT_004f2ffc * ys + h;
     DAT_0056b0ac->vf38(0);
     Sprite* spr = *(Sprite**)((BYTE*)DAT_0056b0c8 + 0x139488);

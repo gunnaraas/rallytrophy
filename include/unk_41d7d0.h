@@ -35,11 +35,6 @@ struct CShape {                       // 0x34-byte triangle shape helper
     int Test(float* a, float* b, float* c, float* n, float dd);      // 0x4b59b0
     float Edge(float* a, float* b, float* hit, float* tmp);          // 0x4b6800
 };
-struct CPairSet {                     // static pair set DAT_00508510
-    void Clear();                     // 0x402d70
-    int Test(unsigned a, int b);      // 0x402e40
-    void Set(unsigned a, int b);      // 0x402da0
-};
 struct CPointVel {                    // body seen through 0x4204f0
     Vec3 PointVel(const Vec3& p);     // 0x4204f0
 };

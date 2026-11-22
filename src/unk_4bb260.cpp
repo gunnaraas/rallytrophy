@@ -4,7 +4,7 @@
 #include "unk_4bb260.h"
 
 extern float DAT_004e1348, DAT_004e134c, DAT_004e138c, DAT_004e1ff4, DAT_004e2058;
-extern SegmentInfo DAT_00581de8;
+extern SegmentInfoGlobal DAT_00581de8;
 extern float DAT_00581e20;
 extern int DAT_00581e24, DAT_00581e28;
 float FUN_004bb3a0(int node);                                          // 0x4bb3a0

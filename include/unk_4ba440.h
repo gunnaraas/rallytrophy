@@ -144,3 +144,9 @@ struct SegmentInfo {
     float len;                         // 0x34
     void Update();                                  // original: FUN_004bb170
 };
+// The global at 0x581de8: its constructor (0x490ad0) and destructor (0x402c90) are empty and out of line. Locals of
+// SegmentInfo stay plain, so the constructor and destructor live on this derived type.
+struct SegmentInfoGlobal : SegmentInfo {
+    SegmentInfoGlobal();
+    ~SegmentInfoGlobal();
+};
