@@ -64,8 +64,7 @@ __int64 Timer::GetCycles()
     __int64 cycles;
     __asm {
         xor eax, eax
-        _emit 0x0f // rdtsc
-        _emit 0x31
+        rdtsc
         mov dword ptr [cycles], eax
         mov dword ptr [cycles + 4], edx
         xor edx, edx

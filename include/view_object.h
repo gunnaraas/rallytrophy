@@ -1,22 +1,7 @@
 #ifndef VIEW_OBJECT_H
 #define VIEW_OBJECT_H
 
-// Module-local layout of the scene-object base (constructor 0x4b2830,
-// destructor 0x4b29c0). Its implementation remains in the scene-object module.
-class ViewObjectBase {
-public:
-    ViewObjectBase();
-    virtual ~ViewObjectBase();
-    virtual void Slot1();
-    virtual void Slot2();
-    virtual void Slot3();
-    virtual void Slot4();
-    virtual void Slot5();
-    virtual void Slot6();
-    virtual void Slot7();
-    virtual int Slot8();
-    unsigned char data4[0x124 - 4];
-};
+#include "scene_object.h"
 
 struct ViewMatrix {
     void ClearOffDiagonal()
@@ -30,7 +15,7 @@ struct ViewMatrix {
     float m[16];
 };
 
-class ViewObject : public ViewObjectBase {
+class ViewObject : public SceneNode {
 public:
     ViewObject();
     virtual ~ViewObject();

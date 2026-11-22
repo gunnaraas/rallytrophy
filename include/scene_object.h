@@ -8,6 +8,7 @@ struct ScenePoint {
     ~ScenePoint() {}
     ScenePoint operator+(const ScenePoint& other) const; // original: FUN_00419f00
     ScenePoint operator*(float scale) const; // original: FUN_0040b0c0
+    ScenePoint operator-(const ScenePoint& other) const; // original: FUN_00414330
     ScenePoint& operator=(const ScenePoint& other)
     {
         x = other.x;
@@ -73,8 +74,9 @@ struct SceneBounds {
 };
 
 struct SceneVertex {
-    ScenePoint position;
-    unsigned char payload[0x2c - sizeof(ScenePoint)];
+    ScenePoint position;               // 0x00
+    ScenePoint normal;                 // 0x0c
+    unsigned char payload[0x2c - 2 * sizeof(ScenePoint)]; // 0x18: texture coordinates and colour
 };
 
 struct SceneSphere {
@@ -118,6 +120,7 @@ struct SceneName {
         return *this;
     }
     void Tidy(bool built); // original: FUN_00402700
+    void Assign(const std::string&, unsigned int, unsigned int); // original: FUN_004024f0
     std::allocator<char> alloc;
     char* ptr;
     unsigned int length, capacity;
@@ -133,7 +136,7 @@ public:
     virtual void Slot3();
     virtual void Slot4(void* context);
     virtual void Slot5(void* renderer, void* view);
-    virtual void Slot6();
+    virtual void Draw(class DrawDevice* device, void* view, class DrawQueue* queue); // vtable +0x18
     virtual void SetFlag04(int on);
     virtual int Slot8();
 

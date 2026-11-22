@@ -98,7 +98,7 @@ public:
     virtual void Slot84(int state, int value);
     virtual int Slot88(int what);
     virtual void Slot8c();
-    virtual void Slot90(int a, void* b, int c, int d, int e);
+    virtual void Slot90(int a, void* b, float c, float d, float e);
     virtual void Slot94();
     virtual void Slot98();
     virtual void Slot9c(void* a, int b);
@@ -146,6 +146,8 @@ extern DrawFill DAT_00581dc4;
 extern DrawFill DAT_00581dd4;
 extern DrawFrustum DAT_0057bc88;
 extern DrawQueue DAT_0057bda0;
+class DrawContext;
+extern DrawContext* DAT_00581de4;
 extern int DAT_00502470;
 extern int DAT_0057bdb0;
 
@@ -161,7 +163,7 @@ public:
     virtual ~DrawContext();                             // 0x4b7bd0 (scalar deleting), body 0x4b7bf0
     virtual void Slot1(void* view);                     // 0x4b8310
     void CullViews(DrawDevice* device, int unused);     // 0x4b7c80 (ret 8; the callers pass a second pointer it never reads)
-    void DrawViews(DrawDevice* device, int unused);                 // 0x4b8160
+    void DrawViews(DrawDevice* device, void* view);                 // 0x4b8160
     void BeginQueue(DrawDevice* device, int unused);    // 0x4b82f0
     void StampVisible();                                // 0x4b8340
     DrawArray<SceneNode*> roots;                        // 0x124
@@ -171,7 +173,7 @@ public:
     // Three destructible members (EH states 5-7 in the constructor; 0x184 is plain); their roles are unknown.
     ScenePoint unk174;                                  // 0x174
     DrawScalar unk180;                                  // 0x180
-    float unk184;                                       // 0x184
+    int unk184;                                         // 0x184
     ScenePoint unk188;                                  // 0x188
 };
 #endif
