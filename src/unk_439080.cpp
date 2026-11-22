@@ -6,35 +6,16 @@
 
 extern float DAT_004e1350;
 extern float DAT_004e16d4;
-extern float DAT_00579bd0;
-extern float DAT_00579bd4;
+extern HudPoint DAT_00579bd0;          // 0x579bd0: shared default point (x at +0, y at +4)
 
-__declspec(naked)
 // FUNCTION: RALLYTROPHY 0x439080
 // original: FUN_00439080
-// The target leaves ECX cleared and retains its otherwise-unused stack store.
+// Returns a copy of the shared default point through a hidden pointer (cdecl). The target also keeps a dead
+// zero store to its first stack slot, which the compiler emits for the by-value return of a HudPoint.
 // Assembly and pseudocode: ev_1c6681c51a0e8928003868b8f4dd18ed9b27f612f657bf5dd18d4854b99dec08
-void __cdecl HudPoint_Default(HudPoint* result)
+HudPoint FUN_00439080()
 {
-    __asm {
-        push ecx
-        mov eax, dword ptr [esp+8]
-        fld dword ptr [DAT_00579bd0]
-        mov ecx, dword ptr [DAT_00579bd4]
-        fstp dword ptr [eax]
-        // Preserve the original zero displacement; VC6 canonicalizes [esp+0].
-        _emit 0xc7
-        _emit 0x44
-        _emit 0x24
-        _emit 0x00
-        _emit 0x00
-        _emit 0x00
-        _emit 0x00
-        _emit 0x00
-        mov dword ptr [eax+4], ecx
-        pop ecx
-        ret
-    }
+    return DAT_00579bd0;
 }
 
 // The standalone copy of UIRect's constructor (callers elsewhere inline it from include/unk_450ee0.h), defined on a
@@ -59,9 +40,8 @@ A_Rect::A_Rect(HudPoint topLeft, HudPoint bottomRight)
 // FUNCTION: RALLYTROPHY 0x4390d0
 int UIRect::Contains(HudPoint point)
 {
-    BYTE* display = (BYTE*)DAT_0056b0ac;
-    point.x *= DAT_004e1350 / (float)*(int*)(display + 4);
-    point.y *= DAT_004e16d4 / (float)*(int*)(display + 8);
+    point.x *= DAT_004e1350 / (float)DAT_0056b0ac->m_width;
+    point.y *= DAT_004e16d4 / (float)DAT_0056b0ac->m_height;
     if (point.x <= left || point.y <= top || point.x >= right || point.y >= bottom)
         return 0;
     return 1;
