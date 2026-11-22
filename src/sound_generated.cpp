@@ -65,26 +65,3 @@ cleanup_49ad8f:
         ret
     }
 }
-
-__declspec(naked)
-// FUNCTION: RALLYTROPHY 0x49b570
-// original: FUN_0049b570
-void __fastcall SoundTranspose3x3(void*, void*)
-{
-    __asm {
-        fld float ptr [ecx + 0x4]
-        mov eax, dword ptr [ecx + 0x10]
-        mov edx, dword ptr [ecx + 0x20]
-        fstp float ptr [ecx + 0x10]
-        fld float ptr [ecx + 0x8]
-        mov dword ptr [ecx + 0x4], eax
-        mov eax, dword ptr [ecx + 0x24]
-        fstp float ptr [ecx + 0x20]
-        fld float ptr [ecx + 0x18]
-        mov dword ptr [ecx + 0x8], edx
-        fstp float ptr [ecx + 0x24]
-        mov dword ptr [ecx + 0x18], eax
-        ret
-    }
-}
-

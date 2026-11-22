@@ -88,6 +88,7 @@ extern "C" __declspec(dllimport) void* __stdcall BinkOpenMiles(unsigned long par
 extern "C" __declspec(dllimport) int __stdcall BinkSetSoundSystem(void* open, unsigned long param);
 
 void FUN_004a4ae0();
+int ComparePriority(const void* a, const void* b); // 0x498360, qsort comparator (descending priority)
 extern int DAT_00500478[]; // Miles speaker type per Settings::speakers
 struct SoundSource;
 extern int DAT_00501440;   // speech volume, percent
