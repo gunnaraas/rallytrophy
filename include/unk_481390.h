@@ -1479,11 +1479,7 @@ extern int DAT_004ffaac;               // next screenshot number
 extern int DAT_005654fc, DAT_00565500, DAT_00565504, DAT_00565508;
 extern int DAT_0056b0d0;               // accumulated race-loop time (ms)
 extern int DAT_004e2424[];             // lag limit (ms) per DAT_00501324 setting
-void FUN_0047f300(DWORD id);           // called when a player leaves a hosted game
-void FUN_0047ef80(const char* a, void* name, char* text); // GameSpy gcd_compute_response (gcdkeyc.c, third-party SDK; not decompiled, see analysis/range-47c460.md)
-void FUN_0047f1c0(DWORD id, unsigned long address, void* name, char* text, void (*callback)(int, int, int, Player*), Player* player);
-void FUN_0047f3b0();
-void ServiceCallback(int, int status, int, Player* player); // 0x483980
+void ServiceCallback(int, int status, const char*, void* instance); // 0x483980 (gcd_authenticate_user callback; instance is the Player)
 
 // A std::string (VC6 layout) of the camera whose _Grow and _Eos the original calls out of line.
 class CameraName {

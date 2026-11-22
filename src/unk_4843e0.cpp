@@ -1,5 +1,6 @@
 // Networking T_56b0b8 (0x4843e0-0x4856ef): DirectPlay 8.
 #include "unk_481390.h"
+#include "gamespy.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "dplay8.h"
@@ -255,7 +256,7 @@ void T_56b0b8::Close()
         }
         m_connected = 0;
         if (host) {
-            FUN_0047f1a0();
+            gcd_shutdown();
         }
     }
     Release();
@@ -566,7 +567,7 @@ HRESULT T_56b0b8::Start()
         cmp ebx, ebp
         je start_after_host_flag
         push 1F7h
-        call FUN_0047f090
+        call gcd_init
         add esp, 4
 
     start_after_host_flag:

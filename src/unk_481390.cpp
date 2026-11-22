@@ -1,5 +1,6 @@
 // Network race mode (0x481390-0x4843df): race-mode class for network games.
 #include "unk_481390.h"
+#include "gamespy.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "dplay8.h"
@@ -2181,7 +2182,7 @@ void NetRace::ServiceNetwork()
         message.sub = 6;
         Lock();
         Player* local = m_localPlayer;
-        FUN_0047ef80(FUN_004a1820(), &local->unk1830, message.text);
+        gcd_compute_response(FUN_004a1820(), (const char*)&local->unk1830, message.text);
         buffer.size = sizeof(message);
         buffer.data = &message;
         message.id = local->id;
@@ -2246,7 +2247,7 @@ void NetRace::ServiceNetwork()
                     }
                 }
                 unsigned long address_ = inet_addr(text.ansi);
-                FUN_0047f1c0(player->id, address_, &player->unk1830, player->unk1839, ServiceCallback, player);
+                gcd_authenticate_user(player->id, address_, (const char*)&player->unk1830, player->unk1839, ServiceCallback, player);
             } else if (flags & 8) {
                 IDirectPlay8Peer* peer = DAT_0056b0b8->m_peer;
                 player->unk182c = 0;
@@ -2260,7 +2261,7 @@ void NetRace::ServiceNetwork()
             }
         }
         Unlock();
-        FUN_0047f3b0();
+        gcd_think();
         IDirectPlay8Peer* peer = DAT_0056b0b8->m_peer;
         if (unk860) {
             MsgPlayerInfo messages[19];
@@ -2363,9 +2364,10 @@ char* NetRace::RandomName(int length)
 }
 
 // FUNCTION: RALLYTROPHY 0x483980
-// Completion callback of FUN_0047f1c0: flags the player when the check fails.
-void ServiceCallback(int, int status, int, Player* player)
+// Completion callback of gcd_authenticate_user: flags the player when the check fails.
+void ServiceCallback(int, int status, const char*, void* instance)
 {
+    Player* player = (Player*)instance;
     if (!status) {
         DAT_00501450->FUN_00482bf0(player);
     }
