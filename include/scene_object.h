@@ -46,6 +46,7 @@ struct SceneTransform {
         m[8] = m[9] = m[11] = 0;
         m[12] = m[13] = m[14] = 0;
     }
+    const ScenePoint& translation() const { return *(const ScenePoint*)&m[12]; } // row 3
     float m[16];
 };
 
@@ -74,9 +75,10 @@ struct SceneBounds {
 };
 
 struct SceneVertex {
-    ScenePoint position;               // 0x00
-    ScenePoint normal;                 // 0x0c
-    unsigned char payload[0x2c - 2 * sizeof(ScenePoint)]; // 0x18: texture coordinates and colour
+    ScenePoint position;                // 0x00
+    ScenePoint normal;                  // 0x0c
+    unsigned char blue, green, red, alpha; // 0x18: packed ARGB colour
+    unsigned char payload[0x2c - 2 * sizeof(ScenePoint) - 4];
 };
 
 struct SceneSphere {

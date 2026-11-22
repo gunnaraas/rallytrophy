@@ -693,7 +693,7 @@ void TrackSelectMenu::Setup(MenuGame* game)
                 sp->unk1c = 6;
                 sp->unk20 = 2;
                 sp->unk24 = 4;
-                *(int*)sp->unk34 = 1;
+                sp->unk34 = 1;
                 sp->unk98 = 0xf;
                 sp->unk50[0] = 0;
                 sp->unk50[1] = 0;
@@ -709,8 +709,8 @@ void TrackSelectMenu::Setup(MenuGame* game)
             sp->texture = new Texture(full.c_str(), 0x841, 0);
             sp->texture->Upload(DAT_0056b0ac);
             TC_S(full).AssignStr(*TC_STR(path) + "/textures/InfoPhotoFull.tga", 0, std::string::npos);
-            *(Texture**)sp->unk04 = new Texture(full.c_str(), 0x841, 0);
-            (*(Texture**)sp->unk04)->Upload(DAT_0056b0ac);
+            *(Texture**)&sp->unk04 = new Texture(full.c_str(), 0x841, 0);
+            (*(Texture**)&sp->unk04)->Upload(DAT_0056b0ac);
             sp->unk40[0] = 1.0f;
             sp->unk40[1] = 1.0f;
             sp->unk40[2] = 1.0f;

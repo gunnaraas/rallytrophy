@@ -601,7 +601,7 @@ void GlyphFont::Load(const char* name)
 {
     char path[256];
     sprintf(path, "%s%s", name, ".tga");
-    texture = new FontTexture(path);
+    texture = new VidImage(path);
     sprintf(path, "%s%s", name, ".inf");
     File* f = new File(name, 0x81);
     f->Read(&spaceW, 4);

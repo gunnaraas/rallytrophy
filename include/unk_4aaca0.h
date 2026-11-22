@@ -11,6 +11,13 @@ public:
     unsigned char* data;     // 0x18
     unsigned char* palette;  // 0x1c (0x300 bytes)
 
+    VidImage();                                   // 0x4aaca0
+    VidImage(const char* fileName);               // 0x4aacd0
+    VidImage(int w, int h, int fmt);              // 0x4aad10
+    VidImage(const VidImage* source, char convert); // 0x4aae80
+    ~VidImage();                                  // 0x4aafa0
+    void Convert(int format);                     // 0x4ab010
+
     void Sub4abf30(int a);
     void Base();                                  // 0x48e660 (empty, folded)
     VidImage* Init0();                            // 0x4aaca0

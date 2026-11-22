@@ -6,11 +6,16 @@
 class BitmapOps : public VidImage {
 public:
     void Downsample(int xShift, int yShift, int outputFormat); // 0x4acd60
+    void Resize(int width, int height, int outputFormat);      // 0x4ac920
     void Blit(VidImage* source, int x, int y, int sourceX, int sourceY, int w, int h); // 0x4ad110
 };
 class RenderDevice;
 class WrappedGlyphFont : public GlyphFont {
 public:
+    WrappedGlyphFont(RenderDevice* device, const char* fontName, float scaleX, float scaleY); // 0x4a9520
+    void CreateTexture(RenderDevice* device, VidImage* image);   // 0x4a9660
+    void Printf(RenderDevice* device, float x, float y, const char* format, ...); // 0x4a9740 (cdecl)
+    void Print(RenderDevice* device, float x, float y, const char* text, int flags, float sx, float sy); // 0x4a97a0
     void PrintWrapped(RenderDevice* device, float x, float y,
                       const unsigned short* text, int flags, float sx, float sy); // 0x4aa690
     void PrintWide(RenderDevice* device, float x, float y,

@@ -73,7 +73,7 @@ void WaterAnimator::Update()
     float t = (float)(DAT_0056b0d0 & 0xffff);
     int frame = FloatToInt(t * rate * 0.00048828125f) & 31;
     Texture* tex = owner->textures[frame];
-    *(Texture**)mesh->material->unk04 = tex;
+    *(Texture**)&mesh->material->unk04 = tex;
     Vec2 d1 = (velocity1 * (float)(DAT_0056b0d0 & 0xffff)) / 65536.0f;
     Vec2 d2 = (velocity2 * (float)(DAT_0056b0d0 & 0xffff)) / 65536.0f;
     EffectVertex* v = mesh->vertices;

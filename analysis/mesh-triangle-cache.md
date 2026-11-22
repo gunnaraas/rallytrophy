@@ -31,3 +31,12 @@ The pseudocode is Ghidra output used as a behavior reference, not original sourc
 - Function dossier `ev_7c687161d0a8c16b2fd6b6455f05d6b24ce9a29980974235a52934986ed7a047` observes `0x4a73d0` (396 bytes) updating object visibility/bounds, preparing renderer resources, and dispatching mesh operations through the device vtable. The body is byte-exact in `src/model_triangle_cache.cpp`.
 
 These entries use PE instruction bytes in naked inline assembly to preserve all observed instruction encodings and compiler-generated exception paths. The evidence is static disassembly; descriptive operation labels are summaries of the instruction flow, not recovered source names.
+
+### Source status (2026-11-22)
+
+The inline-assembly entries of `src/model_triangle_cache.cpp` are now C++ (`include/model_triangle_cache.h`):
+`MeshList` (`0x4a65c0`-`0x4a6840`, nodes are `MeshNode : MeshModel`, 0x70 bytes), `ModelObject : SceneNode`
+(`0x4a6890`-`0x4a7b80`; the `*Exact` names above map to `Copy`, `Insert`, `At`, `Count`, `CopyModel`, `CheckTriangles`, ...).
+Bit-exact: the list code, the constructors/destructor, `RebuildTriangleCache`, `CopyModel`, `UpdateBoundsFromMesh`, the copy
+constructor. NONMATCHING readable ports: `SetBaked` (inline x87 transform helper), `Draw`, `TintVertices`, `CheckTriangles` (4 bytes),
+the glow constructor (register allocation).

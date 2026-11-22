@@ -365,6 +365,7 @@ public:
     Vec3(const Vec3& o) { x = o.x; y = o.y; z = o.z; }
     ~Vec3() {}
     float Length() const { return (float)sqrt(x * x + y * y + z * z); }
+    float SquaredLength() const { return x * x + y * y + z * z; }
     float X() const { return x; }
     float Y() const { return y; }
     float Z() const { return z; }
@@ -638,24 +639,48 @@ inline void SetRect(Vec2* v, float x, float y, float w, float h)
     SetQuad(v, x, y, x + w, y + h);
 }
 
-// A texture loaded from a file (0x68 bytes; 0x4a8030 module).
-class Texture {
-public:
-    Texture(const char* file, int format, int mipmaps); // 0x4a8030
-    Texture(const char* name);         // 0x4a7fd0: empty texture with a name (ParallelShadow)
-    virtual ~Texture();
-    void Upload(class RenderDevice* device); // 0x4a8350
-    BYTE unk04[0x68 - 4];
+#include "texture.h"
+
+// A 2D sprite/material (0xd4 bytes; ctors 0x4a8580/0x4a85e0, dtor 0x4a86d0).
+#ifdef SPRITE_EH_LAYOUT
+// Four floats (colour or rectangle); indexable, copied as a 16-byte struct.
+struct SpriteColor {
+#ifdef SPRITE_EH_LAYOUT
+    SpriteColor() {}                   // empty ctor/dtor: each member is an EH unwind state of Sprite's ctor
+    ~SpriteColor() {}
+#endif
+    operator float*() { return v; }
+    operator const float*() const { return v; }
+    operator volatile float*() volatile { return v; }
+    float v[4];
 };
 
-// A 2D sprite/material (0xd4 bytes; ctor 0x4a85e0, dtor 0x4a86d0).
+// Empty base with an (empty) destructor: gives Sprite's constructor its sixth EH unwind state without changing the layout.
+// Only the translation unit that defines the Sprite constructor/destructor (define SPRITE_EH_LAYOUT) sees the
+// unwind states; elsewhere the extra destructors would change the callers' code.
+struct SpriteBase {
+    ~SpriteBase() {}
+};
+
+#endif
+
+#ifdef SPRITE_EH_LAYOUT
+class Sprite : public SpriteBase {
+#else
 class Sprite {
+#endif
 public:
     Sprite();                          // 0x4a8580
-    Sprite(const char* name);
-    ~Sprite();
+    Sprite(const char* name);          // 0x4a85e0
+    ~Sprite();                         // 0x4a86d0
+#ifdef SPRITE_EH_LAYOUT
+    void InitDefaults();               // 0x4a8710
+    void Assign(const Sprite* other);  // 0x4a87f0
+#endif
     Texture* texture;                  // 0x00
-    BYTE unk04[0x0c];
+    int unk04;                         // 0x04
+    int unk08;                         // 0x08
+    int unk0c;                         // 0x0c
     int unk10;                         // 0x10
     int unk14;                         // 0x14
     int unk18;                         // 0x18
@@ -665,20 +690,39 @@ public:
     int unk28;                         // 0x28
     int unk2c;
     int unk30;                         // 0x30
-    BYTE unk34[4];
+    int unk34;                         // 0x34
     int unk38;                         // 0x38
     int unk3c;                         // 0x3c
+#ifdef SPRITE_EH_LAYOUT
+    SpriteColor unk40;                 // 0x40
+    SpriteColor unk50;                 // 0x50
+    SpriteColor unk60;                 // 0x60
+    SpriteColor unk70;                 // 0x70
+#else
     float unk40[4];                    // 0x40
     float unk50[4];                    // 0x50
     float unk60[4];                    // 0x60
     float unk70[4];                    // 0x70
-    BYTE unk80[4];
+#endif
+    int unk80;                         // 0x80
     int unk84;                         // 0x84
-    BYTE unk88[0x10];
+#ifdef SPRITE_EH_LAYOUT
+    SpriteColor unk88;                 // 0x88
+#else
+    float unk88[4];                    // 0x88
+#endif
     int unk98;                         // 0x98
     int unk9c;                         // 0x9c
     int unka0;                         // 0xa0
-    BYTE unka4[0xd4 - 0xa4];
+    std::string name;                  // 0xa4
+    int unkb4;                         // 0xb4
+    int unkb8;                         // 0xb8
+    int unkbc;                         // 0xbc
+    int unkc0;                         // 0xc0
+    int unkc4;                         // 0xc4
+    int unkc8;                         // 0xc8
+    int unkcc;                         // 0xcc
+    int unkd0;                         // 0xd0
 };
 
 // The game's text renderer (another module).

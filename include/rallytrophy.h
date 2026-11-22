@@ -108,7 +108,7 @@ public:
     virtual void DrawMesh(class DynamicMesh* mesh, int flags); // 0x104: draw a dynamic mesh
     virtual void vf66(class HudPoint* positions, class HudPoint* uvs, DWORD color, float sx, float sy); // 0x108: textured quad
     virtual void vf67();
-    virtual void vf68();
+    virtual void vf68(class SpriteQuad* quad); // 0x110: draw one textured rectangle
     virtual void DrawQuad(class EffectVertex* quad, void* texture, float depth); // 0x114: sprite from 4 vertices
     virtual void vf70();
     virtual void vf71();
@@ -124,7 +124,14 @@ public:
     int m_width;   // 0x4
     int m_height;  // 0x8
     DWORD m_memory; // 0xc: video memory (MB)
+#ifdef RENDER_DEVICE_TEXTURES
+    // Typed view of the fields behind unk10 (defined by the model/texture module, include/texture.h).
+    char unk10[0x10];
+    class VidDevice* textures; // 0x20: texture/surface factory
+    int resourceVersion; // 0x24: compared with the chunk resources' version
+#else
     char unk10[0x18];
+#endif
     char m_active;  // 0x28: rendering possible (window active)
 };
 
@@ -423,7 +430,9 @@ private:
 };
 #endif
 
-// Full-screen image such as the loading screen (0x48 bytes).
+// Full-screen image such as the loading screen (0x48 bytes). The typed layout is include/loading_screen.h
+// (its TU defines LOADING_SCREEN_FULL_LAYOUT).
+#ifndef LOADING_SCREEN_FULL_LAYOUT
 class LoadingScreen {
 public:
     LoadingScreen(RenderDevice* device, const char* image, int unk1, int unk2); // 0x4a8ae0
@@ -433,6 +442,7 @@ public:
 private:
     char m_data[0x48];
 };
+#endif
 
 extern char DAT_0057b9f4; /* quit requested */
 
