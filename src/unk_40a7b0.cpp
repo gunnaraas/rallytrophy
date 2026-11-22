@@ -2,8 +2,9 @@
 #include "unk_40a7b0.h"
 #include "rallytrophy.h"
 #include "scene_object.h"
+#include "hud_layout.h"
 
-extern float DAT_005083d8, DAT_005083dc, DAT_005083d0, DAT_005083d4;
+extern float DAT_005083d0, DAT_005083d4;
 extern float DAT_005082d0[64];
 
 // FUNCTION: RALLYTROPHY 0x40a7b0
@@ -108,33 +109,16 @@ U40B0F0::U40B0F0()
     d = 0x11;
 }
 
-// FUNCTION: RALLYTROPHY 0x40b120
-void InitStatic40b120()
-{
-    *(unsigned*)&DAT_005083d8 = 0x44000000;
-    *(unsigned*)&DAT_005083dc = 0x42c80000;
-}
+// Compiler-generated $E initialiser and atexit registration of this global.
+HudVec2 DAT_005083d8(512.0f, 100.0f);
 
-__declspec(naked)
-// PE observation: 12-byte atexit registration thunk for the static object at 0x40b150.
+// FUNCTION: RALLYTROPHY 0x40b120
+// SYMBOL: _$E18
+void Anchor40b120();
+
 // FUNCTION: RALLYTROPHY 0x40b140
-void FUN_0040b140()
-{
-    __asm {
-        _emit 068h
-        _emit 050h
-        _emit 0b1h
-        _emit 040h
-        _emit 000h
-        _emit 0e8h
-        _emit 0b7h
-        _emit 05bh
-        _emit 00bh
-        _emit 000h
-        _emit 059h
-        _emit 0c3h
-    }
-}
+// SYMBOL: _$E20
+void Anchor40b140();
 
 // FUNCTION: RALLYTROPHY 0x40b170
 void InitStatic40b170()
