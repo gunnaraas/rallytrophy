@@ -3,6 +3,8 @@
 #include <math.h>
 #include "sound_transform.h"
 
+int ComparePriority(const void* a, const void* b); // 0x498360 (sound.cpp), qsort comparator, descending priority
+
 // A point in listener space (no destructor, unlike Vector3, so Update needs no EH frame).
 struct Point3 {
     float x, y, z;

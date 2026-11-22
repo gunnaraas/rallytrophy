@@ -257,6 +257,10 @@ Measured on `config.cpp` and small test files; this is what made `file_error::fi
   declared in rallytrophy.h changes by one (any declaration or typedef; comments do not count). Its match is tied to
   that count; four `language.cpp`-private externs were moved out of the header to keep it matching with the inline
   logger. Expect it to flip again when rallytrophy.h gains or loses a declaration.
+  2026-11-22: `SnowFall::SnowFall` (0x474c50, unk_474c50.cpp) has the same sensitivity, to declarations reached
+  through rallytrophy.h (sound.h included): one prototype added to sound.h, or four private `File` member
+  declarations, flipped it by 4 bytes. Keep module-private declarations in module headers (statement_reader.h)
+  or behind `RT_FILE_TYPED_LAYOUT`, and run both files after any change to rallytrophy.h or what it includes.
 - Where to look for this effect elsewhere: a late (header inline or template) function whose build has an EH state
   store in front of a call that the original lacks.
 
