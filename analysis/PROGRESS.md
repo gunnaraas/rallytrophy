@@ -32,6 +32,8 @@ file (queue and log), and leaves `python3 -I tools/match.py` fully passing.
 
 ## Log
 
+- 2026-12-03 (loop iteration 1, 6 Sonnet agents converting naked `_emit` bodies): 26 asm bodies -> typed C++ in unk_481390 (NetRace), unk_41b9e0 (CarBody), unk_411170 (RaceScene), unk_416f30 (PropStage/BoundsNode), unk_414750 (zones/checkpoints), unk_4aaca0 (VidImage); 8 exact (AddPlayer, RemovePlayer, SetHost, CarBody::Reset/0x41bed0/Damp, RaceScene 0x411170/0x411520), 18 NONMATCHING with notes. Renamed Stage::NearestCheckpoint, TrackOwner::AddPoint; S6Array folded into GrowArray. Ported MeshModel::Refresh 0x4b95b0 match from PR #88.
+
 - 2026-11-18 (loop iteration 17, second round on RefreshUnits + hand sweep on Car 0x465e90): no gain. RefreshUnits stays 35 bytes at exact size (~110 compiles): the Weight assign is already the real member; a hand Weight append with len read first fixes its lea but flips the Height lea (40 -> other hunks, not kept). Car 0x465e90: eight store forms, none below 4 bytes. Loop stopped here: two iterations in a row without gain and no untried concrete lead.
 
 - 2026-11-18 (loop iteration 16, real-member sweep on eight near misses that still call hand string twins): no gain. GameObj 0x436250 (4), TrackSelectMenu::Run (4), ReplayMenu::DrawField (13), ReplayHeader::Load (27), ReadMesh (74), ReadLight (80): the real member at the right trailing `Bal(1)` count compiles to the SAME bytes as the hand twin; StageScreen::Start and RaceMode::NameMenu have no twin sites. Hand round on Run: struct copy / inline-argument forms for the saved scale pair, none below 4 bytes. Not-kept notes in each source.

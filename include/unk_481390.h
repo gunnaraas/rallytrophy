@@ -445,7 +445,7 @@ public:
     void FUN_00416ec0(void* data);     // 0x416ec0
     void FUN_00416ef0(int mode);       // 0x416ef0
     void FUN_00417540(class Player* player, int time, int dt); // 0x417540
-    Checkpoint* FUN_00414dc0(Vec3* position, int flag); // nearest checkpoint
+    Checkpoint* NearestCheckpoint(Vec3* position, int flag); // nearest checkpoint
     void FUN_004112e0(int dt);
     void FUN_004160c0(int dt);         // 0x4160c0: advance the stage by dt ms
     void FUN_00416010();               // 0x416010: begin the race loop
@@ -984,6 +984,8 @@ public:
     unsigned int Size() const;
     iterator Erase(iterator first, iterator last);
     void Destroy(iterator first, iterator last);
+    void Insert(iterator pos, unsigned int n, Player* const& x); // the shared fill-insert instance (0x4bc680), out of line
+    void PushBack(Player* const& x) { Insert(end(), 1, x); }
     // resize(n) with size() inline: the default argument gives the zeroed stack slot before the erase.
     void ResizeA(unsigned int n, Player* const& x = (Player*)0)   // erase out of line (0x484380)
     {
@@ -1115,7 +1117,7 @@ public:
     virtual void SendState(int state); // slot 29
 
     PlayerVector m_players;            // 0x04
-    std::vector<Player*> m_localPlayers; // 0x14
+    PlayerVector m_localPlayers;       // 0x14
     Player* m_localPlayer;             // 0x24
     int unk28;                         // 0x28
     int unk2c;                         // 0x2c
@@ -1421,8 +1423,8 @@ public:
     int unk850;                        // 0x850
     int unk854;                        // 0x854
     int unk858;                        // 0x858
-    int unk85c;                        // 0x85c
-    int unk860;                        // 0x860
+    volatile int unk85c;               // 0x85c; fakematch: volatile, SetHost loads DAT_0056b0b8 after this store
+    volatile int unk860;               // 0x860; fakematch: volatile, AddPlayer stores it before the m_host load
     int unk864;                        // 0x864
     int unk868;                        // 0x868
     int unk86c;                        // 0x86c

@@ -2,6 +2,7 @@
 #define UNK_411170_H
 // Race scene (original class unknown) methods at 0x411170-0x411520. Layouts from pseudocode.
 #include "unk_40a7b0.h"
+#include "unk_40b560.h"
 #include "unk_468c40.h"
 
 class SkyDevice;
@@ -34,6 +35,8 @@ public:
     virtual void vcc(float a, float b, float c, float d, int e); // 0xcc
 };
 
+struct S6Int3 { int x, y, z; };
+
 // Object with slots 1 and 5 used.
 class S6Object {
 public:
@@ -41,6 +44,8 @@ public:
     virtual void v4(int a);                   // slot 1
     virtual void s2() {} virtual void s3() {} virtual void s4() {}
     virtual void v14(S6Device* dev, struct S6View* view); // slot 5
+    BYTE unk4[0x10];
+    int x, y, z;                              // 0x14 (copy of the view position)
 };
 
 // Slot 1 of the object at scene+0x6b0.
@@ -57,16 +62,12 @@ struct S6View {                               // draw context / view
     float unk124;
     float unk128;
     float unk12c;
+    float Get124() { return unk124; }
+    float Get128() { return unk128; }
+    float Get12c() { return unk12c; }
 };
 
-// Growable pointer array in the draw context (+0x124).
-struct S6Array {
-    int* data;                                // 0x124
-    int* cur;                                 // 0x128
-    int count;                                // 0x12c
-    int cap;                                  // 0x130
-    int grow;                                 // 0x134
-};
+struct S6Handle { BYTE unk0[0xc]; int value; };   // object at scene+0x13a4
 
 struct S6Item { int id; int pad[6]; float x; float y; float z; float r; };   // x at 0x1c, r at 0x28
 struct S6Inner {
@@ -74,6 +75,8 @@ struct S6Inner {
     S6Item** first;                           // cell+0x30
     S6Item** last;                            // cell+0x34
     int Size() { return first == 0 ? 0 : (last - first); }
+    // fakematch: volatile re-read keeps the original's indexed reload instead of a strength-reduced pointer walk
+    S6Item* Item(int i) { return (*(S6Item** volatile*)&first)[i]; }
 };
 struct S6Cell {
     BYTE unk0[0xc];
@@ -105,11 +108,10 @@ public:
     void Visit(S6Cell* cell, S6Ctx* ctx);     // original: FUN_00410f70
     void Refresh();                           // original: FUN_004149d0
     void Finish();                            // original: FUN_00417430
-    BYTE unk0[0x8c];
+    BYTE unk0[0x18];
+    S6Object* object;                         // 0x18
+    BYTE unk1c[0x8c - 0x1c];
     S6Vec elems;                              // 0x8c
 };
-struct S6Ctx {
-    BYTE unk0[0x124];
-    S6Array arr;
-};
+struct S6Ctx : GrowArray {};              // draw context: growable array at +0x124
 #endif

@@ -1282,7 +1282,7 @@ void Car::FUN_0045b390()
     FUN_00453940(dtSec);
     Stage* stage = v->stage;
     W4_Vec3* position = &v->body->pos;
-    Checkpoint* cp = stage->FUN_00414dc0((Vec3*)position, 0);
+    Checkpoint* cp = stage->NearestCheckpoint((Vec3*)position, 0);
     if (cp) {
         {
             StagePointCopy d(cp->position);

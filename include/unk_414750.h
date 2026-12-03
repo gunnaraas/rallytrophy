@@ -52,13 +52,22 @@ struct TrackPoint {
     TrackPoint() {}
     ~TrackPoint() {}
 };
+// vector<TrackPoint> as laid out by VC6 (allocator pad, first/last/end); insert is the 0x416a40 instance shared with S10Vec::Insert.
+struct TrackVec {
+    int pad0;
+    TrackPoint* first;                    // 4
+    TrackPoint* last;                     // 8
+    TrackPoint* end;                      // 0xc
+    unsigned Size() const { return first == 0 ? 0 : last - first; }
+    void Insert(TrackPoint* pos, unsigned n, const TrackPoint* val); // 0x416a40
+};
 struct TrackBody { BYTE unk0[0x60]; float m[16]; };
 struct TrackObj { BYTE unk0[0x24]; TrackBody* body; };
 struct TrackOwner {
     BYTE unk0[0x9ec];
     TrackObj* obj;                        // 0x9ec
-    std::vector<TrackPoint> pts;          // 0x9f0
-    void FUN_004149d0();
+    TrackVec pts;                         // 0x9f0
+    void AddPoint();                      // 0x4149d0
 };
 // Stage object: loads data/reset<stage id>.bin (count + 0x48-byte checkpoint records).
 class StageResetLoader {
