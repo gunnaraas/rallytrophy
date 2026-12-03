@@ -33,7 +33,7 @@ public:
 
     float GetWidth(const char* text, int raw);                 // 0x4aa430
     float GetWidthW(const unsigned short* text, int raw);      // 0x4aa460
-    void Measure(const unsigned short* text, float sx, float sy, float* out); // 0x4aa5a0
+    void Measure(float* out, const unsigned short* text, float sx, float sy); // 0x4aa5a0
     void Load(const char* name);                               // 0x4aa9c0
 };
 

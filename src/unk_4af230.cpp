@@ -1,136 +1,6 @@
+#define RT_FILE_CHUNK_HELPERS // File::Tell/Skip/AtEnd/Error (see rallytrophy.h)
 #include "unk_4af230.h"
 #include <string.h>
-
-// These file operations are absent from the shared File declaration.
-struct ModelFileOps {
-    bool Skip(int count); // 0x4a5f40
-    int AtEnd();          // 0x4a5f70 (returns a full int)
-};
-
-__declspec(naked)
-// PE observation: skip count buffered bytes and return false only for a negative count.
-// FUNCTION: RALLYTROPHY 0x4a5f40
-bool ModelFileOps::Skip(int)
-{
-    __asm {
-        _emit 08bh
-        _emit 044h
-        _emit 024h
-        _emit 004h
-        _emit 085h
-        _emit 0c0h
-        _emit 057h
-        _emit 08bh
-        _emit 0f9h
-        _emit 07dh
-        _emit 006h
-        _emit 032h
-        _emit 0c0h
-        _emit 05fh
-        _emit 0c2h
-        _emit 004h
-        _emit 000h
-        _emit 07eh
-        _emit 00eh
-        _emit 056h
-        _emit 08bh
-        _emit 0f0h
-        _emit 08bh
-        _emit 0cfh
-        _emit 0e8h
-        _emit 063h
-        _emit 0ffh
-        _emit 0ffh
-        _emit 0ffh
-        _emit 04eh
-        _emit 075h
-        _emit 0f6h
-        _emit 05eh
-        _emit 0b0h
-        _emit 001h
-        _emit 05fh
-        _emit 0c2h
-        _emit 004h
-        _emit 000h
-    }
-}
-
-__declspec(naked)
-// PE observation: report whether the current buffered position has reached the file end.
-// FUNCTION: RALLYTROPHY 0x4a5f70
-int ModelFileOps::AtEnd()
-{
-    __asm {
-        _emit 083h
-        _emit 039h
-        _emit 000h
-        _emit 075h
-        _emit 003h
-        _emit 033h
-        _emit 0c0h
-        _emit 0c3h
-        _emit 08bh
-        _emit 051h
-        _emit 074h
-        _emit 08bh
-        _emit 041h
-        _emit 070h
-        _emit 02bh
-        _emit 0c2h
-        _emit 003h
-        _emit 041h
-        _emit 01ch
-        _emit 08ah
-        _emit 051h
-        _emit 014h
-        _emit 084h
-        _emit 0d2h
-        _emit 074h
-        _emit 006h
-        _emit 02bh
-        _emit 005h
-        _emit 0b8h
-        _emit 0bbh
-        _emit 056h
-        _emit 000h
-        _emit 03bh
-        _emit 041h
-        _emit 018h
-        _emit 01bh
-        _emit 0c0h
-        _emit 040h
-        _emit 0c3h
-    }
-}
-
-__declspec(naked)
-// PE observation: read the low two status bits from the current buffered file handle.
-// FUNCTION: RALLYTROPHY 0x4a5fa0
-unsigned int __fastcall FUN_004a5fa0(void*)
-{
-    __asm {
-        _emit 08bh
-        _emit 001h
-        _emit 085h
-        _emit 0c0h
-        _emit 075h
-        _emit 001h
-        _emit 0c3h
-        _emit 08bh
-        _emit 008h
-        _emit 08bh
-        _emit 051h
-        _emit 004h
-        _emit 08bh
-        _emit 044h
-        _emit 002h
-        _emit 008h
-        _emit 083h
-        _emit 0e0h
-        _emit 006h
-        _emit 0c3h
-    }
-}
 
 // FUNCTION: RALLYTROPHY 0x4af230
 int __cdecl FUN_004af230(File* file)
@@ -152,7 +22,7 @@ std::string* __cdecl FUN_004af270(File* file)
     static std::string result;
     result = "";
     char c = FUN_004af250(file);
-    while (c && !((ModelFileOps*)file)->AtEnd()) {
+    while (c && !file->AtEnd()) {
         result += c;
         c = FUN_004af250(file);
     }
@@ -196,7 +66,7 @@ ModelNamedValue* __cdecl FUN_004af560(File* file)
 // FUNCTION: RALLYTROPHY 0x4af710
 void __cdecl FUN_004af710(File* file, ModelChunk* chunk)
 {
-    ((ModelFileOps*)file)->Skip(chunk->end - *(int*)((char*)chunk + 8) - 5);
+    file->Skip(chunk->end - *(int*)((char*)chunk + 8) - 5);
 }
 
 static __forceinline void CopyModelVector(Vector3& dest, const Vector3* src)

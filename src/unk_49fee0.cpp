@@ -26,61 +26,20 @@ struct MulPod { float x, y, z; };
 struct MulThis { MulPod* Mul(MulPod* out, const RotMatrix* m) const; };
 
 
-__declspec(naked)
-// FUNCTION: RALLYTROPHY 0x49fee0
+// NONMATCHING: RALLYTROPHY 0x49fee0
+// 2026-12-03: 191 vs 189 bytes, 114 differing bytes. Original copies vx as a dword, keeps z in st0 (fst to v.z, z*z, then x*x from memory) and compares with fcomp m32 (no fcompp, no spare st regs); ours reloads z into extra FPU slots and ends in fld/fcompp. ~25 variants: Vec3 ctor/copy/field-wise, int copy of vx (193 B, 112 diff), z local, (float)sqrt, double len, DAT < len, swapped sum order.
 void AIDriver::FUN_0049fee0()
 {
-    __asm {
-        push -1
-        push offset dat_004de1d8
-        mov eax, fs:[0]
-        push eax
-        mov dword ptr fs:[0], esp
-        sub esp, 0xc
-        push esi
-        mov esi, ecx
-        mov eax, dword ptr [esi + 0x110]
-        mov ecx, dword ptr [esi + 0x14]
-        mov dword ptr [esi + 0xb0], eax
-        mov eax, dword ptr [ecx + 0x28]
-        mov eax, dword ptr [eax + 0x24]
-        mov edx, dword ptr [eax + 0x1cc]
-        fld dword ptr [eax + 0x1d4]
-        fst dword ptr [esp + 0xc]
-        mov dword ptr [esi + 0x110], 0
-        mov dword ptr [esp + 4], edx
-        fld st(0)
-        fmulp st(1), st
-        mov dword ptr [esp + 0x18], 0
-        fld dword ptr [esp + 4]
-        mov dword ptr [esp + 8], 0
-        fmul dword ptr [esp + 4]
-        faddp st(1), st
-        fsqrt
-        fcomp dword ptr [DAT_004e134c]
-        fnstsw ax
-        test ah, 0x41
-        jne ai_driver_scan_done
-        mov ecx, esi
-        call fun_0049ffa0
-        mov eax, dword ptr [esi + 0x554]
-        test eax, eax
-        je ai_driver_no_obstacles
-        mov ecx, esi
-        call fun_004a0420
-        pop esi
-        mov ecx, dword ptr [esp + 0xc]
-        mov dword ptr fs:[0], ecx
-        add esp, 0x18
-        ret
-    ai_driver_no_obstacles:
-        mov dword ptr [esi + 0x164], 0
-    ai_driver_scan_done:
-        mov ecx, dword ptr [esp + 0x10]
-        pop esi
-        mov dword ptr fs:[0], ecx
-        add esp, 0x18
-        ret
+    unkb0 = unk110;
+    AiBody* body = (AiBody*)player->car->body;
+    Vec3 v(body->vx, 0, body->vz);
+    unk110 = 0;
+    if (sqrt(v.z * v.z + v.x * v.x) > DAT_004e134c) {
+        FUN_0049ffa0();
+        if (unk554)
+            FUN_004a0420();
+        else
+            unk164 = 0;
     }
 }
 
@@ -604,130 +563,36 @@ float AIDriver::FUN_004a1050(Obstacle* ob, Vec3* dir, int side)
 }
 
 // original: FUN_004a1390
-__declspec(naked)
-// FUNCTION: RALLYTROPHY 0x4a1390
-void __stdcall FUN_004a1390(Obstacle*, AiBody*)
+// In-place x87 transform of *point by the body matrix (TRANSFORM_IN_PLACE above); as an inline function its asm
+// forces the ebp frame and memory homes of the original.
+inline void XformInPlace(Vec3Slot* point, const float* matrix)
 {
-    __asm {
-        push ebp
-        mov ebp, esp
-        push ecx
-        push ebx
-        push esi
-        mov esi, dword ptr [ebp + 0xc]
-        xor edx, edx
-        push edi
-        mov dword ptr [ebp - 4], edx
-    obstacle_box_corner_layer:
-        xor edi, edi
-    obstacle_box_corner_row:
-        mov ebx, dword ptr [ebp + 8]
-        lea eax, [edx + edx*2 + 0x18]
-        xor ecx, ecx
-        lea eax, [ebx + eax*4]
-    obstacle_box_corner_column:
-        mov ebx, dword ptr [ebp - 4]
-        test ebx, ebx
-        jne obstacle_box_max_x
-        mov ebx, dword ptr [esi + 0xa0]
-        jmp obstacle_box_store_x
-    obstacle_box_max_x:
-        mov ebx, dword ptr [esi + 0xac]
-    obstacle_box_store_x:
-        test edi, edi
-        mov dword ptr [eax - 4], ebx
-        jne obstacle_box_max_y
-        mov ebx, dword ptr [esi + 0xa4]
-        jmp obstacle_box_store_y
-    obstacle_box_max_y:
-        mov ebx, dword ptr [esi + 0xb0]
-    obstacle_box_store_y:
-        test ecx, ecx
-        mov dword ptr [eax], ebx
-        jne obstacle_box_max_z
-        mov ebx, dword ptr [esi + 0xa8]
-        jmp obstacle_box_store_z
-    obstacle_box_max_z:
-        mov ebx, dword ptr [esi + 0xb4]
-    obstacle_box_store_z:
-        mov dword ptr [eax + 4], ebx
-        inc edx
-        add eax, 0xc
-        inc ecx
-        cmp ecx, 2
-        jl obstacle_box_corner_column
-        inc edi
-        cmp edi, 2
-        jl obstacle_box_corner_row
-        mov eax, dword ptr [ebp - 4]
-        inc eax
-        cmp eax, 2
-        mov dword ptr [ebp - 4], eax
-        jl obstacle_box_corner_layer
-        mov edx, dword ptr [ebp + 8]
-        lea ecx, [esi + 0x20]
-        mov dword ptr [ebp + 0xc], ecx
-        lea eax, [edx + 0x64]
-        mov ebx, 8
-    obstacle_box_transform_loop:
-        lea edi, [eax - 8]
-        mov dword ptr [ebp + 8], edi
-        mov ecx, dword ptr [ebp + 8]
-        mov edx, dword ptr [ebp + 0xc]
-        fld dword ptr [ecx]
-        fmul dword ptr [edx]
-        fld dword ptr [ecx]
-        fmul dword ptr [edx + 4]
-        fld dword ptr [ecx]
-        fmul dword ptr [edx + 8]
-        fld dword ptr [ecx + 4]
-        fmul dword ptr [edx + 0x10]
-        fld dword ptr [ecx + 4]
-        fmul dword ptr [edx + 0x14]
-        fld dword ptr [ecx + 4]
-        fmul dword ptr [edx + 0x18]
-        fxch st(2)
-        faddp st(5), st
-        faddp st(3), st
-        faddp st(1), st
-        fld dword ptr [ecx + 8]
-        fmul dword ptr [edx + 0x20]
-        fld dword ptr [ecx + 8]
-        fmul dword ptr [edx + 0x24]
-        fld dword ptr [ecx + 8]
-        fmul dword ptr [edx + 0x28]
-        fxch st(2)
-        faddp st(5), st
-        faddp st(3), st
-        faddp st(1), st
-        fxch st(2)
-        fadd dword ptr [edx + 0x30]
-        fxch st(1)
-        fadd dword ptr [edx + 0x34]
-        fxch st(2)
-        fadd dword ptr [edx + 0x38]
-        fxch st(1)
-        fstp dword ptr [ecx]
-        fstp dword ptr [ecx + 8]
-        fstp dword ptr [ecx + 4]
-        fld dword ptr [edi]
-        fadd dword ptr [esi + 0x14]
-        add eax, 0xc
-        dec ebx
-        fstp dword ptr [edi]
-        fld dword ptr [eax - 0x10]
-        fadd dword ptr [esi + 0x18]
-        fstp dword ptr [eax - 0x10]
-        fld dword ptr [esi + 0x1c]
-        fadd dword ptr [eax - 0xc]
-        fstp dword ptr [eax - 0xc]
-        jne obstacle_box_transform_loop
-        pop edi
-        pop esi
-        pop ebx
-        mov esp, ebp
-        pop ebp
-        ret 8
+    TRANSFORM_IN_PLACE();
+}
+
+// NONMATCHING: RALLYTROPHY 0x4a1390
+// 2026-12-03: 287 vs 286 bytes, 198 differing bytes (was 251 B / 266 before the changes below). Frame, ix slot, src in esi, dword copies via ternary on Pod ints and the in-place x87 helper (as an inline function it gives the ebp frame) match; the transform loop keeps its induction pointer in a slot. Left: corner-loop register picks (original n=edx, iy=edi, iz=ecx; ours n=edi, iy=ebx, iz=edx) and the transform-loop pointer/counter homes. No effect: declaration order of ix/iy/iz/n (4 variants), row-level c++ pointer, operand order of the position adds, pointer-compare loop (worse).
+void __stdcall FUN_004a1390(Obstacle* ob, AiBody* src)
+{
+    // The eight corners of the body's local bounding box, min/max picked per axis.
+    struct Pod { int x, y, z; };
+    int n = 0;
+    for (int ix = 0; ix < 2; ix++)
+        for (int iy = 0; iy < 2; iy++)
+            for (int iz = 0; iz < 2; iz++) {
+                Pod* c = (Pod*)&ob->corners[n];
+                c->x = !ix ? ((Pod*)src->boxMin)->x : ((Pod*)src->boxMax)->x;
+                c->y = !iy ? ((Pod*)src->boxMin)->y : ((Pod*)src->boxMax)->y;
+                c->z = !iz ? ((Pod*)src->boxMin)->z : ((Pod*)src->boxMax)->z;
+                n++;
+            }
+    // Into world space: rotate by the body matrix (translation = row 3), then add the position.
+    Vec3Slot* p = ob->corners;
+    for (int i = 8; i != 0; i--, p++) {
+        XformInPlace(p, src->matrix);
+        p->x = src->position.x + p->x;
+        p->y = src->position.y + p->y;
+        p->z = p->z + src->position.z;
     }
 }
 

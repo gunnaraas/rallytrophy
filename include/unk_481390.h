@@ -129,7 +129,7 @@ public:
     BYTE unka4[0xa8 - 0xa4];
     float throttle;                    // 0xa8
     float brake;                       // 0xac
-    int unkb0;                         // 0xb0
+    float unkb0;                       // 0xb0
     float unkb4, unkb8;                // 0xb4
     int unkbc, unkc0;                  // 0xbc
     int unkc4;                         // 0xc4

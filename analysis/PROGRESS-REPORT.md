@@ -15,15 +15,15 @@ _Updated 2026-12-03 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 1870 / 2085 (89.69%) | 429,137 / 742,384 (57.81%) |
-| &nbsp;&nbsp;of which C++ | 1788 / 2085 (85.76%) | 404,349 / 742,384 (54.47%) |
-| &nbsp;&nbsp;of which inline assembly (to convert) | 82 | 24,788 |
-| Written, not yet exact | 215 | 313,247 |
+| Byte-exact | 1861 / 2085 (89.26%) | 427,074 / 742,384 (57.53%) |
+| &nbsp;&nbsp;of which C++ | 1795 / 2085 (86.09%) | 405,365 / 742,384 (54.60%) |
+| &nbsp;&nbsp;of which inline assembly (to convert) | 66 | 21,709 |
+| Written, not yet exact | 224 | 315,310 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     ████████████████░░░░░░░░░░░░░░ 54.47% of code bytes
-exact   █████████████████░░░░░░░░░░░░░ 57.81% of code bytes
+C++     ████████████████░░░░░░░░░░░░░░ 54.60% of code bytes
+exact   █████████████████░░░░░░░░░░░░░ 57.53% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -37,7 +37,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Language / text table | `0x404d50`–`0x405580` | 11 / 13 / 13 | 51.2% | 100.0% | `████████████` |
 | Config files | `0x405580`–`0x409690` | 33 / 34 / 34 | 93.4% | 100.0% | `████████████` |
 | Stage scene and collision | `0x409690`–`0x420490` | 162 / 201 / 201 | 26.5% | 100.0% | `████████████` |
-| StageTable/control/credits screens | `0x420490`–`0x4266c0` | 35 / 39 / 39 | 57.3% | 100.0% | `████████████` |
+| StageTable/control/credits screens | `0x420490`–`0x4266c0` | 32 / 39 / 39 | 55.1% | 100.0% | `████████████` |
 | Mode select screen | `0x4266c0`–`0x427600` | 9 / 9 / 9 | 100.0% | 100.0% | `████████████` |
 | Game settings screen | `0x427600`–`0x4295c0` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |
 | Graphics options screen | `0x4295c0`–`0x42c2b0` | 12 / 12 / 12 | 100.0% | 100.0% | `████████████` |
@@ -102,7 +102,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Single-player race mode | `0x4807d0`–`0x481390` | 12 / 13 / 13 | 63.2% | 100.0% | `████████████` |
 | Network race mode | `0x481390`–`0x4843e0` | 48 / 53 / 53 | 71.2% | 100.0% | `████████████` |
 | Networking / DirectPlay | `0x4843e0`–`0x4856e0` | 19 / 19 / 19 | 100.0% | 100.0% | `████████████` |
-| Race-mode base class | `0x4856e0`–`0x48f130` | 117 / 124 / 124 | 64.1% | 100.0% | `████████████` |
+| Race-mode base class | `0x4856e0`–`0x48f130` | 115 / 124 / 124 | 62.6% | 100.0% | `████████████` |
 | Replay race mode | `0x48f130`–`0x48f670` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |
 | Ghost race mode | `0x48f670`–`0x48fe20` | 18 / 18 / 18 | 100.0% | 100.0% | `████████████` |
 | Record table (highscores) | `0x48fe20`–`0x490950` | 10 / 11 / 11 | 66.2% | 100.0% | `████████████` |
@@ -113,12 +113,12 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Sound sources | `0x49b630`–`0x49b8e0` | 11 / 12 / 12 | 81.1% | 100.0% | `████████████` |
 | AI driver | `0x49b8e0`–`0x49f910` | 20 / 28 / 28 | 21.1% | 100.0% | `████████████` |
 | AI path | `0x49f910`–`0x49fee0` | 8 / 8 / 8 | 100.0% | 100.0% | `████████████` |
-| AI driver opponents | `0x49fee0`–`0x4a14e0` | 5 / 8 / 8 | 18.0% | 100.0% | `████████████` |
+| AI driver opponents | `0x49fee0`–`0x4a14e0` | 3 / 8 / 8 | 9.5% | 100.0% | `████████████` |
 | AI path nodes | `0x4a14e0`–`0x4a16a0` | 7 / 7 / 7 | 100.0% | 100.0% | `████████████` |
 | Static-initialiser-only files | `0x4a16a0`–`0x4a1760` | 8 / 8 / 8 | 100.0% | 100.0% | `████████████` |
 | WinMain / setup | `0x4a1760`–`0x4a4b10` | 45 / 45 / 45 | 100.0% | 100.0% | `████████████` |
 | File / archive I/O | `0x4a4b10`–`0x4a6600` | 24 / 28 / 28 | 72.6% | 100.0% | `████████████` |
-| Engine image/font/model files | `0x4a9b60`–`0x4b2830` | 59 / 73 / 73 | 52.9% | 100.0% | `████████████` |
+| Engine image/font/model files | `0x4a9b60`–`0x4b2830` | 57 / 73 / 73 | 51.2% | 100.0% | `████████████` |
 | Scene-object base | `0x4b2830`–`0x4b3050` | 14 / 14 / 14 | 100.0% | 100.0% | `████████████` |
 | Collision geometry | `0x4b3050`–`0x4b44e0` | 0 / 6 / 6 | 0.0% | 100.0% | `████████████` |
 | Bounding-sphere geometry | `0x4b47e0`–`0x4b5110` | 10 / 11 / 11 | 81.1% | 100.0% | `████████████` |

@@ -896,7 +896,7 @@ void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const u
     quad.color = color;
     quad.scale = 1.0f;
     float size[2];
-    Measure(text, sx, sy, size);
+    Measure(size, text, sx, sy);
     float baseY = y;
     float penX;
     float penY;

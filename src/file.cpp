@@ -184,6 +184,20 @@ void File::Close()
     m_size = -1;
 }
 
+// FUNCTION: RALLYTROPHY 0x4a5fc0
+// Absolute logical position (-1 for a closed file); encrypted files subtract the signature length.
+int File::Tell()
+{
+    if (m_stream == 0) {
+        return -1;
+    }
+    int pos = m_cursor - m_windowSize + m_position;
+    if (m_encrypted) {
+        pos -= DAT_0056bbb8;
+    }
+    return pos;
+}
+
 // FUNCTION: RALLYTROPHY 0x4a5ff0
 // Return the cached size, populating it from the stored filename on first use.
 int File::GetSize()
@@ -247,6 +261,43 @@ int File::ReadLine(char* buffer, int size)
         out++;
     }
     return 1;
+}
+
+// FUNCTION: RALLYTROPHY 0x4a5f40
+// Skips count bytes by reading them; false only for a negative count.
+bool File::Skip(int count)
+{
+    if (count < 0) {
+        return false;
+    }
+    for (; count > 0; count--) {
+        FUN_004a5ec0(this);
+    }
+    return true;
+}
+
+// FUNCTION: RALLYTROPHY 0x4a5f70
+// True once the logical position (minus the archive signature when encrypted) reaches the size.
+int File::AtEnd()
+{
+    if (m_stream == 0) {
+        return 0;
+    }
+    int pos = m_position + (m_cursor - m_windowSize);
+    if (m_encrypted) {
+        pos -= DAT_0056bbb8;
+    }
+    return (unsigned int)pos >= (unsigned int)m_size;
+}
+
+// FUNCTION: RALLYTROPHY 0x4a5fa0
+// Stream failure bits (fail|bad); 0 when no stream is open.
+int File::Error()
+{
+    if (m_stream == 0) {
+        return 0;
+    }
+    return m_stream->fail();
 }
 
 // FUNCTION: RALLYTROPHY 0x4a6050

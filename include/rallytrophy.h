@@ -169,6 +169,13 @@ public:
     int Write(const void* data, int size); // 0x4a5e90
     int GetSize();                      // 0x4a5ff0
     int ReadLine(char* buffer, int size); // 0x4a5ee0
+#if defined(RT_FILE_TYPED_LAYOUT) || defined(RT_FILE_CHUNK_HELPERS)
+    // Declared only where used: more public declarations flip FUN_004a2440 (header-count effect, NOTES.md).
+    int Tell();                         // 0x4a5fc0
+    bool Skip(int count);               // 0x4a5f40
+    int AtEnd();                        // 0x4a5f70
+    int Error();                        // 0x4a5fa0
+#endif
 
 private:
     int OpenArchiveEntry(const char* name, int mode, int probe);
