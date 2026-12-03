@@ -9,7 +9,7 @@ extern const char* DAT_004fe7a0[8]; // command names (first: "connect")
 
 // FUNCTION: RALLYTROPHY 0x4843e0
 // original: FUN_004843e0
-// The inline store pins VC6's scheduling boundary before the first string copy.
+// The volatile m_joined store pins the scheduling boundary before the first string copy.
 // Assembly: ev_e7edf0c1386c788396302f812d79cb68be449215a9f3002adddd2dfbabb39df6
 // Pseudocode: ev_1afaf7da59c895b3f9bed067f57010ad1a993c52ce4efac8acc63aa16cd3d8f5
 T_56b0b8::T_56b0b8()
@@ -22,8 +22,7 @@ T_56b0b8::T_56b0b8()
     m_host = 0;
     m_lobbied = 0;
     unk18 = 0;
-    // Keep VC6 from scheduling the next string-copy arguments ahead of this store.
-    __asm mov dword ptr [esi+28h], edi
+    *(volatile int*)&m_joined = 0; // fakematch: scheduling barrier before the first string copy
     m_connected = 0;
     m_providerFound = 0;
     m_port = 0;
