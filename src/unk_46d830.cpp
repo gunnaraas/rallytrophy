@@ -267,189 +267,60 @@ void CarRain::Init(RainScene* scene)
     }
 }
 
-extern float DAT_004e13e4;
 
 // original: FUN_0046e1a0
-__declspec(naked)
-// FUNCTION: RALLYTROPHY 0x46e1a0
-void CarRain::SetBounds(CarBodyObject*, CarBodyObject*, CarBodyObject*)
+// NONMATCHING: RALLYTROPHY 0x46e1a0
+// 303 vs 303 bytes; ~122 differing bytes: same instructions, but the original keeps each fld/fmul/fstp scale spread across
+// the int copies (fstp c4 after two copies, fld a0 after the sixth) where we schedule the scale chains earlier.
+// Tried: struct copy (rep movs), K as global (K*x operand order; literal 1.1f gives x*K), statement interleavings.
+void CarRain::SetBounds(CarBodyObject* body, CarBodyObject* trunk, CarBodyObject* hood)
 {
-    __asm {
-        mov eax, dword ptr [esp + 4]
-        fld dword ptr [ecx + 0xc4]
-        mov edx, dword ptr [eax + 0xa0]
-        fmul dword ptr [DAT_004e13e4]
-        mov dword ptr [ecx + 0xa0], edx
-        mov edx, dword ptr [eax + 0xa4]
-        mov dword ptr [ecx + 0xa4], edx
-        fstp dword ptr [ecx + 0xc4]
-        mov edx, dword ptr [eax + 0xa8]
-        mov dword ptr [ecx + 0xa8], edx
-        mov edx, dword ptr [eax + 0xac]
-        mov dword ptr [ecx + 0xac], edx
-        mov edx, dword ptr [eax + 0xb0]
-        mov dword ptr [ecx + 0xb0], edx
-        mov edx, dword ptr [eax + 0xb4]
-        mov dword ptr [ecx + 0xb4], edx
-        mov edx, dword ptr [eax + 0xb8]
-        mov dword ptr [ecx + 0xb8], edx
-        fld dword ptr [ecx + 0xa0]
-        fmul dword ptr [DAT_004e13e4]
-        mov edx, dword ptr [eax + 0xbc]
-        mov dword ptr [ecx + 0xbc], edx
-        mov edx, dword ptr [eax + 0xc0]
-        fstp dword ptr [ecx + 0xa0]
-        mov dword ptr [ecx + 0xc0], edx
-        fld dword ptr [ecx + 0xa4]
-        mov edx, dword ptr [eax + 0xc4]
-        fmul dword ptr [DAT_004e13e4]
-        mov dword ptr [ecx + 0xc4], edx
-        mov edx, dword ptr [eax + 0xc8]
-        mov dword ptr [ecx + 0xc8], edx
-        fstp dword ptr [ecx + 0xa4]
-        mov dl, byte ptr [eax + 0xcc]
-        fld dword ptr [ecx + 0xa8]
-        mov byte ptr [ecx + 0xcc], dl
-        fmul dword ptr [DAT_004e13e4]
-        mov edx, dword ptr [esp + 0xc]
-        mov dword ptr [ecx + 0x2f4], eax
-        mov eax, dword ptr [esp + 8]
-        fstp dword ptr [ecx + 0xa8]
-        mov dword ptr [ecx + 0x2fc], eax
-        fld dword ptr [ecx + 0xac]
-        mov dword ptr [ecx + 0x2f8], edx
-        fmul dword ptr [DAT_004e13e4]
-        fstp dword ptr [ecx + 0xac]
-        fld dword ptr [ecx + 0xb0]
-        fmul dword ptr [DAT_004e13e4]
-        fstp dword ptr [ecx + 0xb0]
-        fld dword ptr [ecx + 0xb4]
-        fmul dword ptr [DAT_004e13e4]
-        fstp dword ptr [ecx + 0xb4]
-        ret 0xc
-    }
+    bounds.f[9] = bounds.f[9] * 1.1f;
+    bounds.w[0] = body->bounds.w[0];
+    bounds.w[1] = body->bounds.w[1];
+    bounds.w[2] = body->bounds.w[2];
+    bounds.w[3] = body->bounds.w[3];
+    bounds.w[4] = body->bounds.w[4];
+    bounds.w[5] = body->bounds.w[5];
+    bounds.w[6] = body->bounds.w[6];
+    bounds.w[7] = body->bounds.w[7];
+    bounds.w[8] = body->bounds.w[8];
+    bounds.w[9] = body->bounds.w[9];
+    bounds.w[10] = body->bounds.w[10];
+    flags = body->flags;
+    bounds.f[0] = bounds.f[0] * 1.1f;
+    bounds.f[1] = bounds.f[1] * 1.1f;
+    bounds.f[2] = bounds.f[2] * 1.1f;
+    bodyObject = body;
+    trunkObject = trunk;
+    hoodObject = hood;
+    bounds.f[3] = bounds.f[3] * 1.1f;
+    bounds.f[4] = bounds.f[4] * 1.1f;
+    bounds.f[5] = bounds.f[5] * 1.1f;
 }
 
 extern float DAT_004e1f38;
 extern float DAT_004e1348;
-extern float DAT_004e1f60;
-extern float DAT_004e1ebc;
-extern "C" double fun_004c1404();
 
 // original: FUN_0046e2d0
-__declspec(naked)
-// FUNCTION: RALLYTROPHY 0x46e2d0
-void CarRain::Update(float)
+// NONMATCHING: RALLYTROPHY 0x46e2d0
+// 345 vs 341 bytes; ~250 differing bytes. Same float-temp issue as WindowRain::Update (original: fst tmp; fstp [ebx]; fld tmp,
+// ours: fstp tmp + int-copy store), and the inlined Respawn vertex copies use different address-arithmetic order than the original.
+void CarRain::Update(float dt)
 {
-    __asm {
-        push ebp
-        mov ebp, esp
-        and esp, 0xfffffff8
-        sub esp, 0x14
-        fld dword ptr [ebp + 8]
-        push ebx
-        fdiv dword ptr [DAT_004e1f38]
-        push esi
-        push edi
-        mov edi, ecx
-        mov eax, dword ptr [edi + 0x12c]
-        test eax, eax
-        fstp dword ptr [esp + 0x1c]
-        jle car_rain_update_done
-        mov ebx, dword ptr [edi + 0x130]
-        mov dword ptr [esp + 0x14], ebx
-        lea esi, [ebx + 0x10]
-        mov dword ptr [esp + 0x18], eax
-    car_rain_update_loop:
-        fld dword ptr [esp + 0x1c]
-        fadd dword ptr [ebx]
-        fst dword ptr [esp + 0x10]
-        fstp dword ptr [ebx]
-        fld dword ptr [esp + 0x10]
-        fcomp dword ptr [DAT_004e1348]
-        fnstsw ax
-        test ah, 1
-        jne car_rain_update_next
-        fld dword ptr [esp + 0x10]
-        sub esp, 8
-        fstp qword ptr [esp]
-        call fun_004c1404
-        fsubr dword ptr [esp + 0x18]
-        add esp, 8
-        fstp dword ptr [ebx]
-        call rand
-        and eax, 0x3ff
-        mov dword ptr [esp + 0x10], eax
-        fild dword ptr [esp + 0x10]
-        fmul dword ptr [DAT_004e1f60]
-        fadd dword ptr [DAT_004e1ebc]
-        fstp dword ptr [esi - 0xc]
-        call rand
-        cdq
-        idiv dword ptr [edi + 0x14c]
-        mov eax, dword ptr [edi + 0x140]
-        cmp edx, eax
-        jge car_rain_update_high
-        mov ecx, dword ptr [edi + 0x134]
-        lea eax, [edx + edx*2]
-        mov edx, dword ptr [ecx + eax*4]
-        lea eax, [ecx + eax*4]
-        mov ecx, dword ptr [eax + 4]
-        mov dword ptr [esi - 8], edx
-        mov edx, dword ptr [eax + 8]
-        lea eax, [edi + 0x150]
-        mov dword ptr [esi - 4], ecx
-        mov dword ptr [esi], edx
-        mov dword ptr [esi + 4], eax
-        jmp car_rain_update_next
-    car_rain_update_high:
-        mov ecx, dword ptr [edi + 0x144]
-        lea ebx, [ecx + eax]
-        cmp edx, ebx
-        jge car_rain_update_highest
-        sub edx, eax
-        lea ecx, [edx + edx*2]
-        mov edx, dword ptr [edi + 0x138]
-        lea eax, [edx + ecx*4]
-        mov ecx, dword ptr [eax]
-        mov edx, dword ptr [eax + 4]
-        mov eax, dword ptr [eax + 8]
-        mov dword ptr [esi - 8], ecx
-        mov dword ptr [esi - 4], edx
-        mov dword ptr [esi], eax
-        lea ecx, [edi + 0x190]
-        jmp car_rain_update_set_mesh
-    car_rain_update_highest:
-        sub edx, ecx
-        sub edx, eax
-        mov eax, dword ptr [edi + 0x13c]
-        lea edx, [edx + edx*2]
-        mov ecx, dword ptr [eax + edx*4]
-        lea eax, [eax + edx*4]
-        mov edx, dword ptr [eax + 4]
-        mov eax, dword ptr [eax + 8]
-        mov dword ptr [esi - 8], ecx
-        mov dword ptr [esi - 4], edx
-        mov dword ptr [esi], eax
-        lea ecx, [edi + 0x1d0]
-    car_rain_update_set_mesh:
-        mov ebx, dword ptr [esp + 0x14]
-        mov dword ptr [esi + 4], ecx
-    car_rain_update_next:
-        mov eax, dword ptr [esp + 0x18]
-        add ebx, 0x18
-        add esi, 0x18
-        dec eax
-        mov dword ptr [esp + 0x14], ebx
-        mov dword ptr [esp + 0x18], eax
-        jne car_rain_update_loop
-    car_rain_update_done:
-        pop edi
-        pop esi
-        pop ebx
-        mov esp, ebp
-        pop ebp
-        ret 4
+    float step = dt / DAT_004e1f38;
+    int n = dropCount;
+    if (n > 0) {
+        CarDrop* d = drops;
+        do {
+            float phase = step + d->phase;
+            d->phase = phase;
+            if (!(phase < DAT_004e1348)) {
+                d->phase = phase - (float)floor(phase);
+                Respawn(d);
+            }
+            d++;
+        } while (--n);
     }
 }
 

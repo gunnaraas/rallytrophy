@@ -278,9 +278,9 @@ void NetRace::Update(int dt)
     }
 }
 
-// NONMATCHING: RALLYTROPHY 0x481860
-// Built 223 / original 223 bytes, 89 differing: same instructions, but the scheduler hoists the mode load, the
-// setne and the two "= 1" stores above the zero stores (tried statement order, state/flag locals, mode reuse).
+// FUNCTION: RALLYTROPHY 0x481860
+// 2026-12-03: exact with the volatile unk40 store the Replay/Ghost/Single Reset siblings use (was 89 differing bytes:
+// the scheduler hoisted the mode load, the setne and the two "= 1" stores above the zero stores).
 void NetRace::Reset(int mode)
 {
     unk868 = -5000;
@@ -291,7 +291,7 @@ void NetRace::Reset(int mode)
     m_time = -3000;
     unk874 = -4000;
     unk50 = 1;
-    unk40 = 0;
+    *(volatile int*)&unk40 = 0; // fakematch: scheduling barrier, keeps the mode load and "= 1" stores below the zero stores
     unk4c = 1;
     unk48 = mode;
     unk864 = 0;

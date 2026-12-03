@@ -297,7 +297,7 @@ public:
     void FUN_00468720(float dt);       // 0x468720: stuck detection
     void FUN_004689b0(int ms);         // 0x4689b0: checkpoint / lap tracking
     // work group S5 (unk_468c40.cpp, model parts)
-    void FUN_004691e0(int cockpit);    // 0x4691e0
+    void SetCockpitView(int cockpit);    // 0x4691e0
     // Work group S6/S8 (0x469630-0x46a89f): render transforms, lighting, shadow, surface mix, gauges.
     void FUN_004699d0(int a, int b);   // 0x4699d0
     void FUN_00469ea0(float k);        // 0x469ea0

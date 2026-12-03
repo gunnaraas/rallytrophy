@@ -124,6 +124,13 @@ struct LobbyConnectSettings {
     WCHAR* playerName;
 };
 
+// DPL_MESSAGE_CONNECT: a lobby launched the game.
+struct LobbyConnectMessage {
+    DWORD size;
+    DWORD connection;
+    LobbyConnectSettings* settings;
+};
+
 // DPN_SERVICE_PROVIDER_INFO (0x20 bytes).
 struct ServiceProviderInfo {
     DWORD flags;

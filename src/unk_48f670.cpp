@@ -89,406 +89,59 @@ void GhostRace::Update(int dt)
     }
 }
 
-__declspec(naked)
 // FUNCTION: RALLYTROPHY 0x48f8d0
-void GhostRace::Slot4(int)
+void GhostRace::Slot4(int mode)
 {
-    __asm {
-        _emit 053h
-        _emit 055h
-        _emit 056h
-        _emit 08bh
-        _emit 0f1h
-        _emit 057h
-        _emit 033h
-        _emit 0ffh
-        _emit 089h
-        _emit 0beh
-        _emit 0a8h
-        _emit 007h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 0beh
-        _emit 030h
-        _emit 008h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 0beh
-        _emit 028h
-        _emit 008h
-        _emit 000h
-        _emit 000h
-        _emit 0e8h
-        _emit 0f1h
-        _emit 0e4h
-        _emit 0ffh
-        _emit 0ffh
-        _emit 039h
-        _emit 07ch
-        _emit 024h
-        _emit 014h
-        _emit 075h
-        _emit 018h
-        _emit 083h
-        _emit 03dh
-        _emit 064h
-        _emit 014h
-        _emit 050h
-        _emit 000h
-        _emit 003h
-        _emit 075h
-        _emit 00fh
-        _emit 039h
-        _emit 03dh
-        _emit 004h
-        _emit 013h
-        _emit 050h
-        _emit 000h
-        _emit 074h
-        _emit 007h
-        _emit 08bh
-        _emit 0ceh
-        _emit 0e8h
-        _emit 003h
-        _emit 0e5h
-        _emit 0ffh
-        _emit 0ffh
-        _emit 089h
-        _emit 07eh
-        _emit 050h
-        _emit 08bh
-        _emit 07eh
-        _emit 024h
-        _emit 08bh
-        _emit 05fh
-        _emit 028h
-        _emit 08bh
-        _emit 0cbh
-        _emit 0c7h
-        _emit 046h
-        _emit 03ch
-        _emit 048h
-        _emit 0f4h
-        _emit 0ffh
-        _emit 0ffh
-        _emit 0e8h
-        _emit 03ch
-        _emit 0edh
-        _emit 0ffh
-        _emit 0ffh
-        _emit 08bh
-        _emit 087h
-        _emit 06ch
-        _emit 01ah
-        _emit 000h
-        _emit 000h
-        _emit 08bh
-        _emit 06eh
-        _emit 030h
-        _emit 08dh
-        _emit 004h
-        _emit 040h
-        _emit 08dh
-        _emit 08ch
-        _emit 085h
-        _emit 010h
-        _emit 013h
-        _emit 000h
-        _emit 000h
-        _emit 068h
-        _emit 080h
-        _emit 0b9h
-        _emit 057h
-        _emit 000h
-        _emit 051h
-        _emit 08bh
-        _emit 0cbh
-        _emit 0e8h
-        _emit 0ech
-        _emit 0d2h
-        _emit 0fch
-        _emit 0ffh
-        _emit 06ah
-        _emit 000h
-        _emit 08bh
-        _emit 0cbh
-        _emit 0e8h
-        _emit 0a3h
-        _emit 05bh
-        _emit 0fdh
-        _emit 0ffh
-        _emit 08bh
-        _emit 0cfh
-        _emit 0e8h
-        _emit 04ch
-        _emit 019h
-        _emit 000h
-        _emit 000h
-        _emit 08bh
-        _emit 044h
-        _emit 024h
-        _emit 014h
-        _emit 033h
-        _emit 0dbh
-        _emit 03bh
-        _emit 0c3h
-        _emit 075h
-        _emit 00ah
-        _emit 08bh
-        _emit 0cfh
-        _emit 0e8h
-        _emit 00bh
-        _emit 01ah
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 05eh
-        _emit 044h
-        _emit 08bh
-        _emit 0beh
-        _emit 094h
-        _emit 007h
-        _emit 000h
-        _emit 000h
-        _emit 03bh
-        _emit 0fbh
-        _emit 074h
-        _emit 039h
-        _emit 08bh
-        _emit 05fh
-        _emit 028h
-        _emit 08bh
-        _emit 0cbh
-        _emit 0e8h
-        _emit 0e4h
-        _emit 0ech
-        _emit 0ffh
-        _emit 0ffh
-        _emit 08bh
-        _emit 087h
-        _emit 06ch
-        _emit 01ah
-        _emit 000h
-        _emit 000h
-        _emit 08dh
-        _emit 014h
-        _emit 040h
-        _emit 068h
-        _emit 080h
-        _emit 0b9h
-        _emit 057h
-        _emit 000h
-        _emit 08dh
-        _emit 084h
-        _emit 095h
-        _emit 010h
-        _emit 013h
-        _emit 000h
-        _emit 000h
-        _emit 050h
-        _emit 08bh
-        _emit 0cbh
-        _emit 0e8h
-        _emit 097h
-        _emit 0d2h
-        _emit 0fch
-        _emit 0ffh
-        _emit 06ah
-        _emit 002h
-        _emit 08bh
-        _emit 0cbh
-        _emit 0e8h
-        _emit 04eh
-        _emit 05bh
-        _emit 0fdh
-        _emit 0ffh
-        _emit 08bh
-        _emit 0cfh
-        _emit 0e8h
-        _emit 0f7h
-        _emit 018h
-        _emit 000h
-        _emit 000h
-        _emit 033h
-        _emit 0dbh
-        _emit 08bh
-        _emit 0cdh
-        _emit 0e8h
-        _emit 0aeh
-        _emit 018h
-        _emit 0f8h
-        _emit 0ffh
-        _emit 089h
-        _emit 09eh
-        _emit 044h
-        _emit 008h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 05eh
-        _emit 040h
-        _emit 05fh
-        _emit 0c7h
-        _emit 046h
-        _emit 04ch
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 0c7h
-        _emit 086h
-        _emit 0ach
-        _emit 007h
-        _emit 000h
-        _emit 000h
-        _emit 0ffh
-        _emit 0ffh
-        _emit 0ffh
-        _emit 0ffh
-        _emit 05eh
-        _emit 05dh
-        _emit 05bh
-        _emit 0c2h
-        _emit 004h
-        _emit 000h
+    unk7a8 = 0;
+    unk830 = 0;
+    unk828 = 0;
+    DeleteGhost();
+    if (!mode && DAT_00501464 == 3 && DAT_00501304) {
+        LoadReplay();
     }
+    unk50 = 0;
+    Player* player = m_localPlayer;
+    Car* car = player->car;
+    m_time = -3000;
+    car->FUN_0048e660();
+    car->FUN_0045cc30(&m_stage->starts[player->startSlot], DAT_0057b980);
+    car->FUN_004654f0(0);
+    player->FUN_004912a0();
+    if (!mode) {
+        player->FUN_00491370();
+        unk44 = 0;
+    }
+    if (m_ghost) {
+        Car* ghostCar = m_ghost->car;
+        ghostCar->FUN_0048e660();
+        ghostCar->FUN_0045cc30(&m_stage->starts[m_ghost->startSlot], DAT_0057b980);
+        ghostCar->FUN_004654f0(2);
+        m_ghost->FUN_004912a0();
+    }
+    m_stage->FUN_00411260();
+    unk844 = 0;
+    *(volatile int*)&unk40 = 0; // fakematch: scheduling barrier, pins the late "pop edi" between the unk40 and unk4c stores
+    unk4c = 1;
+    unk7ac = -1;
 }
-__declspec(naked)
-// PE transcription preserves the original late edi pop and reset store order.
 // FUNCTION: RALLYTROPHY 0x48f9e0
-void GhostRace::Reset(int)
+void GhostRace::Reset(int mode)
 {
-    __asm {
-        _emit 053h
-        _emit 056h
-        _emit 057h
-        _emit 08bh
-        _emit 07ch
-        _emit 024h
-        _emit 010h
-        _emit 033h
-        _emit 0c0h
-        _emit 085h
-        _emit 0ffh
-        _emit 00fh
-        _emit 095h
-        _emit 0c0h
-        _emit 08bh
-        _emit 0f1h
-        _emit 08bh
-        _emit 04eh
-        _emit 024h
-        _emit 08bh
-        _emit 059h
-        _emit 028h
-        _emit 0c7h
-        _emit 086h
-        _emit 0a8h
-        _emit 007h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 0c7h
-        _emit 046h
-        _emit 03ch
-        _emit 048h
-        _emit 0f4h
-        _emit 0ffh
-        _emit 0ffh
-        _emit 0c7h
-        _emit 046h
-        _emit 050h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 040h
-        _emit 08bh
-        _emit 0f8h
-        _emit 0e8h
-        _emit 03ah
-        _emit 019h
-        _emit 000h
-        _emit 000h
-        _emit 057h
-        _emit 08bh
-        _emit 0cbh
-        _emit 0e8h
-        _emit 0d2h
-        _emit 05ah
-        _emit 0fdh
-        _emit 0ffh
-        _emit 08bh
-        _emit 0cbh
-        _emit 0e8h
-        _emit 0fbh
-        _emit 0a3h
-        _emit 0fdh
-        _emit 0ffh
-        _emit 08bh
-        _emit 05eh
-        _emit 030h
-        _emit 08bh
-        _emit 0cbh
-        _emit 0e8h
-        _emit 031h
-        _emit 018h
-        _emit 0f8h
-        _emit 0ffh
-        _emit 057h
-        _emit 08bh
-        _emit 0cbh
-        _emit 0e8h
-        _emit 0b9h
-        _emit 074h
-        _emit 0f8h
-        _emit 0ffh
-        _emit 0c7h
-        _emit 086h
-        _emit 044h
-        _emit 008h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 0c7h
-        _emit 046h
-        _emit 040h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 05fh
-        _emit 0c7h
-        _emit 046h
-        _emit 04ch
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 0c7h
-        _emit 086h
-        _emit 0ach
-        _emit 007h
-        _emit 000h
-        _emit 000h
-        _emit 0ffh
-        _emit 0ffh
-        _emit 0ffh
-        _emit 0ffh
-        _emit 05eh
-        _emit 05bh
-        _emit 0c2h
-        _emit 004h
-        _emit 000h
-    }
+    int state = (mode != 0) + 1;
+    Player* player = m_localPlayer;
+    Car* car = player->car;
+    unk7a8 = 0;
+    m_time = -3000;
+    unk50 = 1;
+    player->FUN_00491350();
+    car->FUN_004654f0(state);
+    car->FUN_00469e20();
+    m_stage->FUN_00411260();
+    m_stage->FUN_00416ef0(state);
+    unk844 = 0;
+    *(volatile int*)&unk40 = 0; // fakematch: scheduling barrier, pins the late "pop edi" between the unk40 and unk4c stores
+    unk4c = 1;
+    unk7ac = -1;
 }
 
 // FUNCTION: RALLYTROPHY 0x48fa60

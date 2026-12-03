@@ -177,55 +177,25 @@ void SkidMarks::Reset()
     id = 0;
 }
 
-__declspec(naked)
-// FUNCTION: RALLYTROPHY 0x474600
+// NONMATCHING: RALLYTROPHY 0x474600
+// built 157 vs original 165 bytes: the original keeps a zero in esi (xor esi,esi; cmp active/head against it, 3 stores,
+// prev = esi) with edi for the pointer temps; the compiler folds the constant. Tried zero locals/chained stores.
+// Drops the current segment from the ring when it is no longer than the minimum mark length, then clears the state.
 void SkidMarks::Expire()
 {
-    __asm {
-        mov eax, dword ptr [ecx + 0x130]
-        push esi
-        xor esi, esi
-        cmp eax, esi
-        je skid_expire_clear
-        fld dword ptr [ecx + 0x14c]
-        fcomp dword ptr [DAT_004e1b9c]
-        fnstsw ax
-        test ah, 0x41
-        je skid_expire_clear
-        mov edx, dword ptr [ecx + 0x13c]
-        mov eax, dword ptr [ecx + 0x138]
-        dec edx
-        push edi
-        mov edi, dword ptr [ecx + 0x150]
-        mov dword ptr [ecx + 0x13c], edx
-        mov edx, 0xffffff38
-        add edi, edx
-        mov dword ptr [ecx + 0x150], edi
-        mov edi, dword ptr [ecx + 0x154]
-        add edi, edx
-        dec eax
-        cmp eax, esi
-        mov dword ptr [ecx + 0x154], edi
-        mov dword ptr [ecx + 0x138], eax
-        pop edi
-        jge skid_expire_head_valid
-        mov eax, dword ptr [ecx + 0x124]
-        dec eax
-        mov dword ptr [ecx + 0x138], eax
-    skid_expire_head_valid:
-        mov eax, dword ptr [ecx + 0x138]
-        lea eax, [eax + eax * 4]
-        lea edx, [eax + eax * 4]
-        lea eax, [ecx + edx * 8 + 0x158]
-        mov dword ptr [ecx + 0x150], eax
-        mov dword ptr [ecx + 0x154], esi
-    skid_expire_clear:
-        mov dword ptr [ecx + 0x14c], esi
-        mov dword ptr [ecx + 0x130], esi
-        mov dword ptr [ecx + 0x134], esi
-        pop esi
-        ret
+    if (active != 0 && lastLength <= DAT_004e1b9c) {
+        count--;
+        cur--;
+        prev--;
+        head--;
+        if (head < 0)
+            head = capacity - 1;
+        cur = &seg[head];
+        prev = 0;
     }
+    lastLength = 0;
+    active = 0;
+    linked = 0;
 }
 
 // Cross product through pointers; inline assembler in the original (the pointers are spilled into the dead argument slots).
@@ -384,134 +354,32 @@ typedef void Generated_474c20();
 // SYMBOL: _$E22
 typedef void Generated_474c40();
 
-__declspec(naked)
-// FUNCTION: RALLYTROPHY 0x474a80
+// NONMATCHING: RALLYTROPHY 0x474a80
+// 401/401 bytes: depth sum terms load y,z,x where the original loads y,x,z (its induction pointer is the y field); ~20 association/order forms tried.
 // Evidence: ev_891367692d4806af0183bd305b094926435ef0d1cedc9f3f8ca0eb406ea0a6a6.
 // Cull each segment and submit its quad with depth accumulated in target y,x,z order.
-// Symbolic references preserve the original SEH handler and array cleanup calls.
 void SkidMarks::Render(RenderDevice* device, Camera* camera)
 {
-    extern unsigned char DAT_004dc562;
-    extern void FUN_00402c90();
-    extern void FUN_00490ad0();
-    extern void FUN_004c11f4();
-    extern void FUN_004c1116();
-    extern void FUN_004ba620();
-    extern void FUN_004ba9d0();
-    __asm {
-        push   0ffffffffh
-        push   offset DAT_004dc562
-        mov eax, fs:[0]
-        push   eax
-        mov    DWORD PTR fs:[0],esp
-        sub    esp,0154h
-        push   esi
-        mov    esi,ecx
-        mov    eax,DWORD PTR [esi+0128h]
-        test   eax,eax
-        mov    DWORD PTR [esp+08h],esi
-        je L_474bf9
-        mov    eax,DWORD PTR [esi+013ch]
-        push   ebx
-        push   ebp
-        mov    ebp,DWORD PTR [esi+0124h]
-        cmp    eax,ebp
-        push   edi
-        jge L_474ac5
-        mov    ebp,eax
-    L_474ac5:
-        mov    ebx,DWORD PTR [esp+0174h]
-        mov    eax,DWORD PTR [ebx]
-        mov    ecx,ebx
-        call   DWORD PTR [eax+0e4h]
-        push   offset FUN_00402c90
-        push   offset FUN_00490ad0
-        push   06h
-        push   010h
-        lea    ecx,[esp+05ch]
-        push   ecx
-        mov    edi,eax
-        call FUN_004c11f4
-        push   offset FUN_00402c90
-        push   offset FUN_00490ad0
-        push   06h
-        push   010h
-        lea    edx,[esp+0bch]
-        push   edx
-        mov    DWORD PTR [esp+0180h],00h
-        call FUN_004c11f4
-        push   ebx
-        lea    ecx,[esp+050h]
-        mov    DWORD PTR [esp+0170h],02h
-        mov    BYTE PTR [esp+04ch],01h
-        mov    DWORD PTR [esp+044h],03f400000h
-        call FUN_004ba620
-        test   ebp,ebp
-        jle L_474bb7
-        add    esi,0174h
-        mov    DWORD PTR [esp+010h],ebp
-    L_474b46:
-        mov    eax,DWORD PTR [esi-04h]
-        mov    ecx,DWORD PTR [esi]
-        mov    edx,DWORD PTR [esi+04h]
-        lea    ebp,[esi-04h]
-        mov    DWORD PTR [esp+034h],eax
-        lea    eax,[esp+01ch]
-        mov    DWORD PTR [esp+038h],ecx
-        push   eax
-        lea    ecx,[esp+050h]
-        mov    DWORD PTR [esp+040h],edx
-        call FUN_004ba9d0
-        test   eax,eax
-        je L_474ba6
-        fld    DWORD PTR [edi+018h]
-        mov    ecx,DWORD PTR [esp+014h]
-        fmul   DWORD PTR [esi]
-        mov    edx,DWORD PTR [ebx]
-        fld    DWORD PTR [edi+08h]
-        fmul   DWORD PTR [ebp+00h]
-        faddp  st(1),st
-        fld    DWORD PTR [edi+028h]
-        fmul   DWORD PTR [esi+04h]
-        faddp  st(1),st
-        fadd   DWORD PTR [edi+038h]
-        fstp   DWORD PTR [esp+018h]
-        mov    eax,DWORD PTR [esp+018h]
-        push   eax
-        mov    eax,DWORD PTR [ecx+012ch]
-        push   eax
-        push   ebp
-        mov    ecx,ebx
-        call   DWORD PTR [edx+0114h]
-    L_474ba6:
-        mov    eax,DWORD PTR [esp+010h]
-        add    esi,0c8h
-        dec    eax
-        mov    DWORD PTR [esp+010h],eax
-        jne L_474b46
-    L_474bb7:
-        push   offset FUN_00402c90
-        push   06h
-        push   010h
-        lea    ecx,[esp+0b8h]
-        push   ecx
-        mov    DWORD PTR [esp+017ch],03h
-        call FUN_004c1116
-        push   offset FUN_00402c90
-        push   06h
-        push   010h
-        lea    edx,[esp+058h]
-        push   edx
-        mov    DWORD PTR [esp+017ch],0ffffffffh
-        call FUN_004c1116
-        pop    edi
-        pop    ebp
-        pop    ebx
-    L_474bf9:
-        mov    ecx,DWORD PTR [esp+0158h]
-        pop    esi
-        mov    DWORD PTR fs:[0],ecx
-        add    esp,0160h
-        ret    08h
+    if (quality == 0)
+        return;
+    int n = capacity;
+    if (count < n)
+        n = count;
+    const float* view = device->GetViewMatrix();
+    SkidFrustum frustum;
+    SkidSphere sphere;
+    sphere.flag = 1;
+    sphere.radius = 0.75f;
+    frustum.Init(device);
+    SkidSeg* s = seg;
+    for (int i = 0; i < n; i++, s++) {
+        EffectVertex* quad = s->v;
+        sphere.center[0] = quad->position.x;
+        sphere.center[1] = quad->position.y;
+        sphere.center[2] = quad->position.z;
+        if (frustum.Test(&sphere)) {
+            float depth = (view[14] + view[2] * quad->position.x) + (view[6] * quad->position.y + view[10] * quad->position.z);
+            device->DrawQuad(quad, texture, depth);
+        }
     }
 }

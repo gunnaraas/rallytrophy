@@ -260,89 +260,32 @@ void WindowRain::Init(RainScene* scene)
 static const float kTwo = 2.0f; // 0x4e2064
 
 // original: FUN_00476fa0
-__declspec(naked)
-// FUNCTION: RALLYTROPHY 0x476fa0
+// NONMATCHING: RALLYTROPHY 0x476fa0
+// 215 vs 213 bytes; ~150 differing bytes. Original keeps the aged value as a float stack temp (fst tmp; fstp [esi]; fld tmp) and
+// loads count into eax then copies to ebx; we get fstp tmp + int-copy store. Tried: local/ref age forms, double age, d->age reread, nested/flat conditions.
 void WindowRain::Update(float dt, float xMin, float xMax, float yMin, float yMax)
 {
-    __asm {
-        push ebp
-        mov ebp, esp
-        and esp, 0xfffffff8
-        sub esp, 0xc
-        fld dword ptr [ebp + 8]
-        push ebx
-        fdiv dword ptr [kTwo]
-        push esi
-        push edi
-        mov edi, ecx
-        mov eax, dword ptr [edi + 0x230]
-        test eax, eax
-        fstp dword ptr [esp + 0x14]
-        jle window_rain_done
-        mov esi, dword ptr [edi + 0x238]
-        mov ebx, eax
-    window_rain_loop:
-        fld dword ptr [esp + 0x14]
-        fadd dword ptr [esi]
-        fst dword ptr [esp + 0x10]
-        fstp dword ptr [esi]
-        fld dword ptr [esp + 0x10]
-        fcomp dword ptr [DAT_004e1348]
-        fnstsw ax
-        test ah, 1
-        je window_rain_recycle
-        mov ecx, dword ptr [esi + 4]
-        fld dword ptr [ecx]
-        fcomp dword ptr [ebp + 0xc]
-        fnstsw ax
-        test ah, 1
-        jne window_rain_check_second_view
-        fld dword ptr [ecx]
-        fcomp dword ptr [ebp + 0x10]
-        fnstsw ax
-        test ah, 0x41
-        jne window_rain_recycle
-    window_rain_check_second_view:
-        cmp dword ptr [edi + 0x1f8], 2
-        jne window_rain_advance
-        fld dword ptr [ecx + 4]
-        fcomp dword ptr [ebp + 0x14]
-        fnstsw ax
-        test ah, 1
-        jne window_rain_advance
-        fld dword ptr [ecx + 4]
-        fcomp dword ptr [ebp + 0x18]
-        fnstsw ax
-        test ah, 0x41
-        je window_rain_advance
-    window_rain_recycle:
-        fld dword ptr [esp + 0x10]
-        sub esp, 8
-        fstp qword ptr [esp]
-        call fun_004c1404
-        fsubr dword ptr [esp + 0x18]
-        add esp, 8
-        fstp dword ptr [esi]
-        call fun_004c1998
-        cdq
-        idiv dword ptr [edi + 0x234]
-        lea eax, [edx + edx*4]
-        lea ecx, [edx + eax*2]
-        mov edx, dword ptr [edi + 0x23c]
-        lea eax, [edx + ecx*4]
-        mov dword ptr [esi + 4], eax
-    window_rain_advance:
-        add esi, 8
-        dec ebx
-        jne window_rain_loop
-    window_rain_done:
-        pop edi
-        pop esi
-        pop ebx
-        mov esp, ebp
-        pop ebp
-        ret 0x14
-        }
+    float step = dt / kTwo;
+    int n = dropCount;
+    if (n > 0) {
+        RainDrop* d = drops;
+        do {
+            float age = step + d->age;
+            d->age = age;
+            bool recycle = age >= DAT_004e1348;
+            if (!recycle) {
+                RainSpot* sp = d->spot;
+                recycle = (sp->angleA >= xMin && sp->angleA <= xMax)
+                    || (viewCount == 2 && sp->angleB >= yMin && sp->angleB <= yMax);
+            }
+            if (recycle) {
+                d->age = age - (float)floor(age);
+                int r = rand() % spotCount;
+                d->spot = &spots[r];
+            }
+            d++;
+        } while (--n);
+    }
 }
 
 // FUNCTION: RALLYTROPHY 0x4770a0

@@ -172,154 +172,73 @@ void Car::FUN_00468c70(int a)
     list->end++;
 }
 
-__declspec(naked)
-// FUNCTION: RALLYTROPHY 0x4691e0
+// NONMATCHING: RALLYTROPHY 0x4691e0
+// built 494 vs original 442 bytes: everything matches except the five effect flag bytes, where the original does
+// load/or/store for the first and last and `or [mem],cl` for the middle three (cl = 1 shared); we load/or/store all five
+// via dl/al. Tried |=, x = x | 1, a shared BYTE one, signed char fields.
 // original: FUN_004691e0
 // Evidence: ev_1d991568c7a83c95b1d5c586c6965d6bdba8cbe772e61940c40ab59c58b2061c.
-// Preserve the target's byte RMW operations and flag/view store scheduling.
-void Car::FUN_004691e0(int cockpit)
+// Switches between the outside and the cockpit camera: re-parents the interior effects, picks the cockpit variants
+// of the 0x200c / 0x2048 effects and flips the cockpit bit of the part flags and the wheel flags.
+void Car::SetCockpitView(int cockpit)
 {
-    __asm {
-        push esi
-        mov esi, ecx
-        mov eax, dword ptr [esi + 01eb4h]
-        push edi
-        mov edi, dword ptr [esp + 0ch]
-        cmp eax, edi
-        jz L469395
-        mov ecx, dword ptr [esi + 02018h]
-        test ecx, ecx
-        jz L469209
-        mov eax, dword ptr [esi + 024h]
-        push eax
-        call RT_SceneNode_AttachTo
-    L469209:
-        mov ecx, dword ptr [esi + 0201ch]
-        test ecx, ecx
-        jz L46921c
-        mov edx, dword ptr [esi + 024h]
-        push edx
-        call RT_SceneNode_AttachTo
-    L46921c:
-        mov ecx, dword ptr [esi + 02048h]
-        test ecx, ecx
-        jz L46922b
-        call RT_SceneNode_Detach
-    L46922b:
-        mov ecx, dword ptr [esi + 0200ch]
-        test ecx, ecx
-        jz L46923a
-        call RT_SceneNode_Detach
-    L46923a:
-        test edi, edi
-        jz L469248
-        mov eax, dword ptr [esi + 02014h]
-        test eax, eax
-        jnz L469252
-    L469248:
-        mov eax, dword ptr [esi + 02010h]
-        test eax, eax
-        jz L469258
-    L469252:
-        mov dword ptr [esi + 0200ch], eax
-    L469258:
-        test edi, edi
-        jz L469266
-        mov eax, dword ptr [esi + 02050h]
-        test eax, eax
-        jnz L469270
-    L469266:
-        mov eax, dword ptr [esi + 0204ch]
-        test eax, eax
-        jz L469276
-    L469270:
-        mov dword ptr [esi + 02048h], eax
-    L469276:
-        mov ecx, dword ptr [esi + 02048h]
-        test ecx, ecx
-        jz L469289
-        mov eax, dword ptr [esi + 024h]
-        push eax
-        call RT_SceneNode_AttachTo
-    L469289:
-        mov ecx, dword ptr [esi + 0200ch]
-        test ecx, ecx
-        jz L46929c
-        mov edx, dword ptr [esi + 024h]
-        push edx
-        call RT_SceneNode_AttachTo
-    L46929c:
-        test edi, edi
-        mov dword ptr [esi + 01eb4h], edi
-        jz L469312
-        mov al, byte ptr [esi + 0210ch]
-        mov cl, 01h
-        or al, cl
-        mov byte ptr [esi + 0210ch], al
-        or byte ptr [esi + 02238h], cl
-        or byte ptr [esi + 02364h], cl
-        or byte ptr [esi + 02494h], cl
-        mov al, byte ptr [esi + 025f4h]
-        mov edx, dword ptr [esi + 02094h]
-        or al, cl
-        mov ecx, dword ptr [esi + 0208ch]
-        mov byte ptr [esi + 025f4h], al
-        mov eax, dword ptr [esi + 02084h]
-        mov dword ptr [esi + 02074h], eax
-        mov dword ptr [esi + 02078h], ecx
-        mov dword ptr [esi + 0207ch], edx
-        lea eax, [esi + 034h]
-        mov ecx, 04h
-    L469302:
-        or byte ptr [eax], 02h
-        add eax, 0330h
-        dec ecx
-        jnz L469302
-        pop edi
-        pop esi
-        ret 04h
-    L469312:
-        mov eax, dword ptr [esi + 02054h]
-        test eax, eax
-        mov cl, 01h
-        jz L469321
-        or byte ptr [eax + 0ch], cl
-    L469321:
-        mov eax, dword ptr [esi + 02058h]
-        test eax, eax
-        jz L46932e
-        or byte ptr [eax + 0ch], cl
-    L46932e:
-        mov cl, byte ptr [esi + 0210ch]
-        mov al, 0feh
-        and cl, al
-        mov byte ptr [esi + 0210ch], cl
-        and byte ptr [esi + 02238h], al
-        and byte ptr [esi + 02364h], al
-        and byte ptr [esi + 02494h], al
-        mov cl, byte ptr [esi + 025f4h]
-        mov edx, dword ptr [esi + 02090h]
-        and cl, al
-        mov eax, dword ptr [esi + 02080h]
-        mov byte ptr [esi + 025f4h], cl
-        mov ecx, dword ptr [esi + 02088h]
-        mov dword ptr [esi + 02074h], eax
-        mov dword ptr [esi + 02078h], ecx
-        mov dword ptr [esi + 0207ch], edx
-        lea eax, [esi + 034h]
-        mov ecx, 04h
-    L46938a:
-        and byte ptr [eax], 0fdh
-        add eax, 0330h
-        dec ecx
-        jnz L46938a
-    L469395:
-        pop edi
-        pop esi
-        ret 04h
+    CarModelView* v = (CarModelView*)this;
+    if (v->cockpit == cockpit)
+        return;
+    if (v->eff2018)
+        v->eff2018->SetParent(v->body);
+    if (v->eff201c)
+        v->eff201c->SetParent(v->body);
+    if (v->eff2048)
+        v->eff2048->Show();
+    if (v->eff200c)
+        v->eff200c->Show();
+    ModelEffect* e;
+    if (cockpit && v->eff2014)
+        e = v->eff2014;
+    else
+        e = v->eff2010;
+    if (e)
+        v->eff200c = e;
+    if (cockpit && v->eff2050)
+        e = v->eff2050;
+    else
+        e = v->eff204c;
+    if (e)
+        v->eff2048 = e;
+    if (v->eff2048)
+        v->eff2048->SetParent(v->body);
+    if (v->eff200c)
+        v->eff200c->SetParent(v->body);
+    v->cockpit = cockpit;
+    if (cockpit) {
+        v->flag210c |= 1;
+        v->flag2238 |= 1;
+        v->flag2364 |= 1;
+        v->flag2494 |= 1;
+        v->flag25f4 |= 1;
+        v->view[0] = v->pair[0].b;
+        v->view[1] = v->pair[1].b;
+        v->view[2] = v->pair[2].b;
+        for (int i = 0; i < 4; i++)
+            v->wheel[i].flags |= 2;
+    } else {
+        if (v->part2054)
+            v->part2054->flags |= 1;
+        if (v->part2058)
+            v->part2058->flags |= 1;
+        v->flag210c &= 0xfe;
+        v->flag2238 &= 0xfe;
+        v->flag2364 &= 0xfe;
+        v->flag2494 &= 0xfe;
+        v->flag25f4 &= 0xfe;
+        v->view[0] = v->pair[0].a;
+        v->view[1] = v->pair[1].a;
+        v->view[2] = v->pair[2].a;
+        for (int i = 0; i < 4; i++)
+            v->wheel[i].flags &= 0xfd;
     }
 }
-
 
 // NONMATCHING: RALLYTROPHY 0x4693a0
 // Same size (543); restore branch and damaged-loop stores follow the target order. 18 register-assignment bytes remain.

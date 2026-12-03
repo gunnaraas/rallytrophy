@@ -3,6 +3,7 @@
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "unk_47c460.h"
+#include "unk_46a8a0.h"
 #include "unk_46c2c0.h"
 #include <math.h>
 #include <string.h>
@@ -10,20 +11,11 @@
 extern float DAT_004e1348;
 extern float DAT_004e134c;
 extern float DAT_004e138c;
-extern "C" float fun_0046aff0();
-extern "C" float fun_0046afb0();
-
-// The Car's drivetrain (Car+0xdb8); only the two torque getters IntegrateSpin calls.
-class WheelDrive {
-public:
-    float GetInertia(); // 0x46aff0: engine inertia reflected to the wheel
-    float GetTorque();  // 0x46afb0: drive torque
-};
 
 // The Car as IntegrateSpin sees it: the drivetrain at +0xdb8.
 struct WheelCar {
     BYTE unk0[0xdb8];
-    WheelDrive drive;
+    Drivetrain drive;
 };
 
 // From the tyre-force draft:
@@ -587,91 +579,31 @@ static float Pacejka(float x, float B, float C, float D, float E)
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
 // original: FUN_0046d5d0
-__declspec(naked)
-// FUNCTION: RALLYTROPHY 0x46d5d0
+// NONMATCHING: RALLYTROPHY 0x46d5d0
+// built 281 vs original 281 bytes, 22 differing: original reads car->0x130 before the fstp and keeps lea edi; the zero-spin
+// branch is emitted first in the original (here last); original copies inertia/extraTorque into locals up front.
 void Wheel::IntegrateSpin(float dt)
 {
-    __asm {
-        sub esp, 0xc
-        push esi
-        mov esi, ecx
-        fld dword ptr [esi + 0x2e0]
-        mov eax, dword ptr [esi + 0x280]
-        fadd dword ptr [esi + 0x2d4]
-        mov ecx, dword ptr [esi + 0x270]
-        mov dword ptr [esp + 0xc], eax
-        mov eax, dword ptr [esi + 0x29c]
-        test eax, eax
-        fmul dword ptr [esi + 0x268]
-        mov dword ptr [esp + 4], ecx
-        fchs
-        fstp dword ptr [esp + 8]
-        fld dword ptr [DAT_004e134c]
-        je wheel_spin_no_drive
-        mov eax, dword ptr [esi + 0x130]
-        fstp st(0)
-        push edi
-        lea edi, [eax + 0xdb8]
-        mov ecx, edi
-        call fun_0046aff0
-        fmul dword ptr [esi + 0x32c]
-        mov ecx, edi
-        fmul dword ptr [DAT_004e138c]
-        fadd dword ptr [esp + 8]
-        fstp dword ptr [esp + 8]
-        call fun_0046afb0
-        fmul dword ptr [esi + 0x32c]
-        pop edi
-        fmul dword ptr [DAT_004e138c]
-    wheel_spin_no_drive:
-        fld dword ptr [DAT_004e1348]
-        fdiv dword ptr [esp + 4]
-        fstp dword ptr [esp + 4]
-        fadd dword ptr [esp + 8]
-        fmul dword ptr [esp + 4]
-        fmul dword ptr [esp + 0x14]
-        fadd dword ptr [esi + 0x284]
-        fst dword ptr [esi + 0x284]
-        fld dword ptr [esi + 0x2e4]
-        fmul dword ptr [esi + 0x268]
-        fadd dword ptr [esp + 0xc]
-        fmul dword ptr [esp + 4]
-        fmul dword ptr [esp + 0x14]
-        fld st(0)
-        fabs
-        fld st(2)
-        fabs
-        fxch st(1)
-        fxch st(1)
-        fcompp
-        fnstsw ax
-        test ah, 1
-        je wheel_spin_clamp
-        fstp st(0)
-        mov dword ptr [esi + 0x284], 0
-        fstp st(0)
-        pop esi
-        add esp, 0xc
-        ret 4
-    wheel_spin_clamp:
-        mov eax, dword ptr [esi + 0x284]
-        fxch st(1)
-        test eax, 0x80000000
-        je wheel_spin_nonnegative
-        fadd st, st(1)
-        fstp dword ptr [esi + 0x284]
-        pop esi
-        fstp st(0)
-        add esp, 0xc
-        ret 4
-    wheel_spin_nonnegative:
-        fsub st, st(1)
-        fstp dword ptr [esi + 0x284]
-        pop esi
-        fstp st(0)
-        add esp, 0xc
-        ret 4
+    float brakeTorque = extraTorque;
+    float I = inertia;
+    float wheelTorque = -((torqueB.z + forceA.z) * unk268);
+    float driveTorque = 0.0f;
+    if (touching) {
+        WheelCar* wc = (WheelCar*)car;
+        Drivetrain& drive = wc->drive;
+        wheelTorque = drive.GetReactionTorque() * share * 0.5f + wheelTorque;
+        driveTorque = drive.GetDriveTorque() * share * 0.5f;
     }
+    float inv = 1.0f / I;
+    spin = (driveTorque + wheelTorque) * inv * dt + spin;
+    float f = (unk2e4 * unk268 + brakeTorque) * inv * dt;
+    float af = (float)fabs(f);
+    if (fabs(spin) < af)
+        spin = 0.0f;
+    else if (*(unsigned int*)&spin & 0x80000000)
+        spin = spin + f;
+    else
+        spin = spin - f;
 }
 
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.

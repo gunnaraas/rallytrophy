@@ -196,100 +196,35 @@ extern float DAT_004e13c4;
 extern float DAT_004e1348;
 
 // original: FUN_0046ae70
-__declspec(naked)
-// FUNCTION: RALLYTROPHY 0x46ae70
-float Drivetrain::TorqueAtRpm(float)
+static __forceinline void SetPowers(Vec3Slot& u, float x)
 {
-    __asm {
-        mov eax, dword ptr fs:[0]
-        push 0xffffffff
-        push 0x4dbc28
-        push eax
-        mov dword ptr fs:[0], esp
-        sub esp, 0xc
-        push esi
-        mov esi, ecx
-        mov edx, dword ptr [esi + 0x1ac]
-        dec edx
-        push edi
-        lea edi, [edx - 1]
-        xor ecx, ecx
-        test edi, edi
-        jle torque_at_rpm_first
-        push ebx
-        lea ebx, [esi + 0x114]
-    torque_at_rpm_scan:
-        fld dword ptr [ebx]
-        fcomp dword ptr [esp + 0x28]
-        fnstsw ax
-        test ah, 1
-        je torque_at_rpm_scan_done
-        inc ecx
-        add ebx, 8
-        cmp ecx, edi
-        jl torque_at_rpm_scan
-    torque_at_rpm_scan_done:
-        test ecx, ecx
-        pop ebx
-        jne torque_at_rpm_nonfirst
-    torque_at_rpm_first:
-        fld dword ptr [esp + 0x24]
-        fdiv dword ptr [esi + 0x114]
-        fld dword ptr [esi + 0x118]
-        fsub dword ptr [esi + 0x110]
-        fmulp st(1), st
-        fadd dword ptr [esi + 0x110]
-        jmp torque_at_rpm_adjust
-    torque_at_rpm_nonfirst:
-        cmp ecx, edi
-        fld dword ptr [esp + 0x24]
-        jl torque_at_rpm_interior
-        fsub dword ptr [esi + edx*8 + 0x104]
-        fld dword ptr [esi + edx*8 + 0x10c]
-        fsub dword ptr [esi + edx*8 + 0x104]
-        fdivp st(1), st
-        fld dword ptr [esi + edx*8 + 0x110]
-        fsub dword ptr [esi + edx*8 + 0x108]
-        fmulp st(1), st
-        fadd dword ptr [esi + edx*8 + 0x108]
-        jmp torque_at_rpm_adjust
-    torque_at_rpm_interior:
-        fsub dword ptr [esi + ecx*8 + 0x10c]
-        fld dword ptr [esi + ecx*8 + 0x114]
-        fsub dword ptr [esi + ecx*8 + 0x10c]
-        fdivp st(1), st
-        fst dword ptr [esp + 8]
-        fld st(0)
-        fmul st, st(1)
-        fst dword ptr [esp + 0xc]
-        fmul st, st(1)
-        fstp dword ptr [esp + 0x10]
-        fstp st(0)
-        mov eax, dword ptr [esi + ecx*8 + 0x120]
-        mov edx, dword ptr [esi + ecx*8 + 0x118]
-        push eax
-        mov eax, dword ptr [esi + ecx*8 + 0x110]
-        mov ecx, dword ptr [esi + ecx*8 + 0x108]
-        push edx
-        push eax
-        push ecx
-        lea ecx, [esp + 0x18]
-        mov dword ptr [esp + 0x2c], 0
-        call fun_004a7f30
-    torque_at_rpm_adjust:
-        mov edx, dword ptr [esi]
-        fld dword ptr [edx + 0x1c750]
-        mov ecx, dword ptr [esp + 0x14]
-        fmul dword ptr [DAT_004e13c4]
-        pop edi
-        mov dword ptr fs:[0], ecx
-        fsubr dword ptr [DAT_004e1348]
-        fmulp st(1), st
-        fmul dword ptr [esi + 0x108]
-        pop esi
-        add esp, 0x18
-        ret 4
+    u.x = x;
+    u.y = x * x;
+    u.z = x * x * x;
+}
+
+// NONMATCHING: RALLYTROPHY 0x46ae70
+// built 311 vs original 307 bytes: the shared `fld rpm` before the branch is not hoisted and the Spline argument loads interleave with the t/t^2/t^3 stores. Tried d-local, swapped branches, p0..p3 locals, SetPowers helper.
+float Drivetrain::TorqueAtRpm(float rpm)
+{
+    int last = curvePoints - 1;
+    int i = 0;
+    while (i < last - 1 && curve[i + 1].rpm < rpm)
+        i++;
+    float t;
+    if (i == 0) {
+        t = rpm / curve[1].rpm * (curve[1].torque - curve[0].torque) + curve[0].torque;
+    } else {
+        if (i >= last - 1) {
+            t = (rpm - curve[last - 1].rpm) / (curve[last].rpm - curve[last - 1].rpm) * (curve[last].torque - curve[last - 1].torque) + curve[last - 1].torque;
+        } else {
+            Vec3Slot u;
+            SetPowers(u, (rpm - curve[i].rpm) / (curve[i + 1].rpm - curve[i].rpm));
+            t = u.Spline(curve[i - 1].torque, curve[i].torque, curve[i + 1].torque, curve[i + 2].torque);
+        }
     }
+    t = (1.0f - car->damage[1] * 0.2f) * t;
+    return t * torqueMax;
 }
 
 // original: FUN_0046afb0

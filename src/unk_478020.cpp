@@ -5,6 +5,7 @@
 #include "rallytrophy.h"
 #include "unk_47c460.h"
 #include "unk_478020.h"
+#include "scene_object.h"
 #include <math.h>
 #include <stdlib.h>
 
@@ -201,127 +202,42 @@ extern "C" void __cdecl RT_Smoke_Scale(void);
 #pragma comment(linker, "/alternatename:_RT_Smoke_CIpow=__CIpow")
 #pragma comment(linker, "/alternatename:_RT_Smoke_Scale=??DScenePoint@@QBE?AU0@M@Z")
 
-__declspec(naked)
-// FUNCTION: RALLYTROPHY 0x4786a0
+// NONMATCHING: RALLYTROPHY 0x4786a0
+// 415 vs 405 bytes; ~260 differing bytes. Original scales velocity as `fld st0; fmul [edi]` (drag kept on the x87 stack as an
+// expression temp) and interleaves the pos/vel int copies differently; we reload velocity first and use an extra ebp.
+// Tried: ScenePoint copies (fld/fst), Vec3 copies, Vec3* v cursor, drag*v / v*drag, pow() repeated per component, double drag.
 // original: FUN_004786a0
 // Evidence: ev_645f0c500e94a3a1dd5ead843a64dde8d1dbb78f7bd7634c30af2623f8e75716.
-// Preserve x87 intermediates and argument scheduling across the vector-scale call.
 void ExhaustSmoke::Emit(const Vec3* pos, const Vec3* vel, float throttle, float step, float age)
 {
-    __asm {
-        mov eax, [DAT_0056ae90]
-        sub esp, 018h
-        test eax, eax
-        push ebx
-        push esi
-        push edi
-        mov ebx, ecx
-        jnz L4786bb
-        mov ecx, offset DAT_0056ae90
-        call RT_Smoke_Grow
-    L4786bb:
-        mov esi, dword ptr [DAT_0056ae90]
-        mov eax, dword ptr [esi + 040h]
-        mov [DAT_0056ae90], eax
-        call rand
-        mov dword ptr [esp + 0ch], eax
-        fild dword ptr [esp + 0ch]
-        fmul dword ptr [kInv32767]
-        fstp dword ptr [esp + 010h]
-        call rand
-        mov dword ptr [esp + 0ch], eax
-        fild dword ptr [esp + 0ch]
-        fmul dword ptr [kInv32767]
-        fstp dword ptr [esp + 014h]
-        call rand
-        mov dword ptr [esp + 0ch], eax
-        fild dword ptr [esp + 0ch]
-        mov eax, dword ptr [esp + 028h]
-        mov edx, dword ptr [eax]
-        mov ecx, dword ptr [esp + 038h]
-        fmul dword ptr [kInv32767]
-        mov dword ptr [esi + 08h], ecx
-        mov ecx, dword ptr [eax + 04h]
-        mov dword ptr [esi + 010h], edx
-        fstp dword ptr [esp + 0ch]
-        mov edx, dword ptr [eax + 08h]
-        fld dword ptr [esp + 010h]
-        mov eax, dword ptr [esp + 02ch]
-        fadd dword ptr [kSmokeOne]
-        mov dword ptr [esi + 014h], ecx
-        mov ecx, dword ptr [eax]
-        mov dword ptr [esi + 018h], edx
-        fmul dword ptr [kSmokeSize]
-        mov edx, dword ptr [eax + 04h]
-        mov eax, dword ptr [eax + 08h]
-        lea edi, [esi + 01ch]
-        fstp dword ptr [esi + 030h]
-        mov dword ptr [esi + 0ch], 03f800000h
-        fld dword ptr [esp + 014h]
-        mov dword ptr [edi], ecx
-        fmul dword ptr [kSmokeGravityRange]
-        mov dword ptr [edi + 04h], edx
-        mov dword ptr [edi + 08h], eax
-        fadd dword ptr [kSmokeGravityBase]
-        fstp dword ptr [esi + 034h]
-        fld dword ptr [esp + 030h]
-        fmul dword ptr [kSmokeAlphaRange]
-        fadd dword ptr [kDamp]
-        fstp dword ptr [esi + 03ch]
-        call rand
-        and eax, 03h
-        or eax, 0100h
-        mov dword ptr [esi + 04h], eax
-        mov dword ptr [esi + 038h], 0ffffffffh
-        call rand
-        and eax, 03ffh
-        mov dword ptr [esp + 028h], eax
-        fild dword ptr [esp + 028h]
-        fstp dword ptr [esi + 028h]
-        fld dword ptr [esp + 0ch]
-        fadd st(0), st(0)
-        fsubr dword ptr [kSmokeOne]
-        fmul dword ptr [kSmokeSpinRange]
-        fstp dword ptr [esi + 02ch]
-        fld dword ptr [kDamp]
-        fld dword ptr [esp + 038h]
-        call RT_Smoke_CIpow
-        fld st(0)
-        fmul dword ptr [edi]
-        mov ecx, dword ptr [esp + 034h]
-        push ecx
-        lea edx, [esp + 01ch]
-        fstp dword ptr [edi]
-        push edx
-        mov ecx, edi
-        fld st(0)
-        fmul dword ptr [edi + 04h]
-        fstp dword ptr [edi + 04h]
-        fmul dword ptr [edi + 08h]
-        fstp dword ptr [edi + 08h]
-        call RT_Smoke_Scale
-        fld dword ptr [esi + 010h]
-        pop edi
-        fsub dword ptr [eax]
-        fstp dword ptr [esi + 010h]
-        fld dword ptr [esi + 014h]
-        fsub dword ptr [eax + 04h]
-        fstp dword ptr [esi + 014h]
-        fld dword ptr [esi + 018h]
-        fsub dword ptr [eax + 08h]
-        mov eax, dword ptr [ebx + 0128h]
-        mov dword ptr [ebx + 0128h], esi
-        mov dword ptr [esi + 040h], eax
-        fstp dword ptr [esi + 018h]
-        fld dword ptr [esp + 030h]
-        fmul dword ptr [esi + 034h]
-        fsubr dword ptr [esi + 030h]
-        fstp dword ptr [esi + 030h]
-        pop esi
-        pop ebx
-        add esp, 018h
-        ret 014h
+    if (!DAT_0056ae90.head) {
+        DAT_0056ae90.Grow();
     }
+    Particle* p = DAT_0056ae90.head;
+    DAT_0056ae90.head = p->next;
+    float r1 = rand() * kInv32767;
+    float r2 = rand() * kInv32767;
+    float r3 = rand() * kInv32767;
+    p->age = age;
+    p->position = *pos;
+    Vec3* v = &p->velocity;
+    *v = *vel;
+    p->size = (r1 + kSmokeOne) * kSmokeSize;
+    p->lifetime = 1.0f;
+    p->gravity = r2 * kSmokeGravityRange + kSmokeGravityBase;
+    p->alphaScale = throttle * kSmokeAlphaRange + kDamp;
+    p->frame = (rand() & 3) | 0x100;
+    p->color = 0xffffffff;
+    p->rotation = (float)(rand() & 0x3ff);
+    p->spin = (kSmokeOne - (r3 + r3)) * kSmokeSpinRange;
+    double drag = pow(kDamp, age);
+    v->x *= drag;
+    v->y *= drag;
+    v->z *= drag;
+    *(ScenePoint*)&p->position -= *(ScenePoint*)v * step;
+    p->next = particles;
+    particles = p;
+    p->size -= step * p->gravity;
 }
 
 // Module end: the STL header statics guard and its atexit registration.

@@ -413,60 +413,24 @@ static inline void SetRate(float* dst, float rate)
     *dst = rate;
 }
 
-// FUNCTION: RALLYTROPHY 0x466520
+// NONMATCHING: RALLYTROPHY 0x466520
+// built 100 vs original 111 bytes: the original re-reads setup.value[2] from [this+8] before the 2nd..4th table loads; we keep it
+// in eax. Tried plain stores (int copies), SetRate helper, inline getter for the index.
 // SYMBOL: ?FUN_00466520@Car@@QAEXH@Z
 // original: FUN_00466520
-// Plain binary observation: the four setup-derived values are stored before the four ApplyWheel calls.
-// Raw call displacements target ApplyWheel at 0x45a7a0 in the fixed-address reference image.
-__declspec(naked) void Car::FUN_00466520(int value)
+// Suspension preset: the four setup-derived values are stored before the four ApplyWheel calls.
+void Car::FUN_00466520(int value)
 {
-    __asm {
-        mov eax, dword ptr [esp+4]
-        push esi
-        mov esi, ecx
-        mov dword ptr [esi+8], eax
-        fld dword ptr [esi+eax*4+1138h]
-        fstp dword ptr [esi+0d00h]
-        mov eax, dword ptr [esi+8]
-        fld dword ptr [esi+eax*4+1138h]
-        push 0
-        fstp dword ptr [esi+0d34h]
-        mov ecx, dword ptr [esi+8]
-        fld dword ptr [esi+ecx*4+11fch]
-        mov ecx, esi
-        fstp dword ptr [esi+0d68h]
-        mov edx, dword ptr [esi+8]
-        fld dword ptr [esi+edx*4+11fch]
-        fstp dword ptr [esi+0d9ch]
-        __emit 0xe8
-        __emit 0x30
-        __emit 0x42
-        __emit 0xff
-        __emit 0xff
-        push 1
-        mov ecx, esi
-        __emit 0xe8
-        __emit 0x27
-        __emit 0x42
-        __emit 0xff
-        __emit 0xff
-        push 2
-        mov ecx, esi
-        __emit 0xe8
-        __emit 0x1e
-        __emit 0x42
-        __emit 0xff
-        __emit 0xff
-        push 3
-        mov ecx, esi
-        __emit 0xe8
-        __emit 0x15
-        __emit 0x42
-        __emit 0xff
-        __emit 0xff
-        pop esi
-        ret 4
-    }
+    CarSetupView* v = (CarSetupView*)this;
+    v->setup.value[2] = value;
+    SetRate(&v->spring0, v->springTable[v->setup.value[2]]);
+    SetRate(&v->spring1, v->springTable[v->setup.value[2]]);
+    SetRate(&v->damper0, v->damperTable[v->setup.value[2]]);
+    SetRate(&v->damper1, v->damperTable[v->setup.value[2]]);
+    v->ApplyWheel(0);
+    v->ApplyWheel(1);
+    v->ApplyWheel(2);
+    v->ApplyWheel(3);
 }
 
 // original: FUN_00466590

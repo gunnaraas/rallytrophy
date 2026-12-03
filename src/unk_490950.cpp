@@ -11,106 +11,23 @@ extern char DAT_004ff5d0[];            // "Track1Rate1" (digits patched)
 extern int DAT_00501460;
 extern int DAT_0050132c;
 
-__declspec(naked)
-// PE transcription preserves the original constant-load scheduling and 32-entry loop.
-// FUNCTION: RALLYTROPHY 0x490950
+// NONMATCHING: RALLYTROPHY 0x490950
+// built 0x5f vs orig 0x5e bytes: original keeps -5000 in edx with immediate zero stores and walks the loop from
+// received[0] (+0xb9c for pending); VC6 re-materialises -5000, xors a zero register and walks from pending[0].
 void SampleBuffer::Reset()
 {
-    __asm {
-        _emit 0b8h
-        _emit 090h
-        _emit 0e8h
-        _emit 0ffh
-        _emit 0ffh
-        _emit 0bah
-        _emit 078h
-        _emit 0ech
-        _emit 0ffh
-        _emit 0ffh
-        _emit 089h
-        _emit 081h
-        _emit 03ch
-        _emit 017h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 081h
-        _emit 038h
-        _emit 017h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 081h
-        _emit 08ch
-        _emit 00bh
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 081h
-        _emit 024h
-        _emit 017h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 051h
-        _emit 004h
-        _emit 089h
-        _emit 091h
-        _emit 088h
-        _emit 00bh
-        _emit 000h
-        _emit 000h
-        _emit 0c7h
-        _emit 081h
-        _emit 0a0h
-        _emit 00bh
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 0c7h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 0c6h
-        _emit 081h
-        _emit 068h
-        _emit 017h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 08dh
-        _emit 041h
-        _emit 008h
-        _emit 0b9h
-        _emit 020h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 0bah
-        _emit 048h
-        _emit 0f4h
-        _emit 0ffh
-        _emit 0ffh
-        _emit 089h
-        _emit 090h
-        _emit 09ch
-        _emit 00bh
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 010h
-        _emit 083h
-        _emit 0c0h
-        _emit 05ch
-        _emit 049h
-        _emit 075h
-        _emit 0f2h
-        _emit 0c3h
+    unk173c = -6000;
+    unk1738 = -6000;
+    unkb8c.value[0] = -6000;
+    unk1724.value[0] = -6000;
+    time = -5000;
+    unkb88 = -5000;
+    unkba0 = 0;
+    count = 0;
+    unk1768 = 0;
+    for (int i = 0; i < 32; i++) {
+        pending[i].time = -3000;
+        received[i].time = -3000;
     }
 }
 

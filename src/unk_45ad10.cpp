@@ -28,7 +28,6 @@ struct StagePointCopy {
 
 // ---- W3 helpers ----
 extern float DAT_004e1c28;
-extern "C" void fun_004569e0();
 // 1 / g; nothing reads it (dead global). The compiler makes two functions of the dynamic initialiser: the init-table
 // entry (a jmp, 0x45ad10) and its body (0x45ad20).
 static const float W3_kGravity = 9.81f;
@@ -193,6 +192,12 @@ struct W3_Camera {
 struct W4_Vec3 {
     W4_Vec3() {}
     W4_Vec3(const W4_Vec3& o) { x = o.x; y = o.y; z = o.z; }
+    void Zero()
+    {
+        z = 0;
+        y = 0;
+        x = 0;
+    }
     void SetBits(const W4_Vec3& o)
     {
         *(int*)&x = *(const int*)&o.x;
@@ -227,6 +232,7 @@ class W4_Camera {
 public:
     void Update(float dt);             // 0x456820
     void Tick(float dt);               // 0x456b10
+    void Attach();                     // 0x4569e0
 };
 
 // The recorder at Car+0x1bed0.
@@ -242,7 +248,9 @@ struct W4_Body {
     float m[3][4];                     // 0x20: rotation rows
     BYTE unk50[0x1cc - 0x50];
     W4_Vec3 velocity;                  // 0x1cc
-    BYTE unk1d8[0x240 - 0x1d8];
+    BYTE unk1d8[0x1e4 - 0x1d8];
+    W4_Vec3 accum[4];                  // 0x1e4: force/torque accumulators, cleared every step
+    BYTE unk214[0x240 - 0x214];
     int unk240;                        // 0x240
     BYTE unk244[0x268 - 0x244];
     int unk268;                        // 0x268
@@ -289,7 +297,8 @@ struct W4_CarView {
     float timer1414;                   // 0x1414
     float timer1418;                   // 0x1418
     float timer141c;                   // 0x141c
-    BYTE unk1420[0x14fc - 0x1420];
+    BYTE unk1420[0x14f8 - 0x1420];
+    int applied;                       // 0x14f8: contacts already applied to the body
     Stage* stage;                      // 0x14fc
     BYTE unk1500[0x1eb8 - 0x1500];
     int damaged;                       // 0x1eb8
@@ -313,7 +322,8 @@ struct W4_CarView {
     BYTE latch[8];                     // 0x1c900
     int messageId;                     // 0x1c908
     int messageTime;                   // 0x1c90c
-    BYTE unk1c910[0x1f114 - 0x1c910];
+    float maxStrength;                 // 0x1c910: strongest contact of the step
+    BYTE unk1c914[0x1f114 - 0x1c914];
     int contactCount;                  // 0x1f114
     BYTE unk1f118[0x1f120 - 0x1f118];
     int stageSlice;                    // 0x1f120
@@ -1192,55 +1202,30 @@ void Car::UpdateSteering(float dt)
 
 
 // original: FUN_0045b2c0
-__declspec(naked)
-// FUNCTION: RALLYTROPHY 0x45b2c0
+// NONMATCHING: RALLYTROPHY 0x45b2c0 (198 vs 198 bytes, 79 differ: original loads time/dt/camera into eax/edx/ecx before the first store and schedules the velocity copy and accumulator clears interleaved; tried camera/dt locals, camera store order, velocity copy placement)
 void Car::FUN_0045b2c0(void* camera, int time, int dt)
 {
-    __asm {
-        mov eax, dword ptr [esp + 8]
-        fild dword ptr [esp + 0xc]
-        mov edx, dword ptr [esp + 0xc]
-        push esi
-        fmul dword ptr [DAT_004e1c28]
-        mov esi, ecx
-        mov ecx, dword ptr [esp + 8]
-        mov dword ptr [esi + 0x1f148], eax
-        mov dword ptr [esi + 0x1f14c], edx
-        fstp dword ptr [esi + 0x1f150]
-        mov dword ptr [esi + 0x1f154], eax
-        mov eax, dword ptr [esi + 0x24]
-        mov edx, dword ptr [eax + 0x1cc]
-        mov dword ptr [esi + 0x1390], edx
-        mov edx, dword ptr [eax + 0x1d0]
-        push edi
-        xor edi, edi
-        cmp ecx, edi
-        mov dword ptr [esi + 0x1394], edx
-        mov edx, dword ptr [eax + 0x1d4]
-        mov dword ptr [eax + 0x1ec], edi
-        mov dword ptr [eax + 0x1e8], edi
-        mov dword ptr [eax + 0x1e4], edi
-        mov dword ptr [eax + 0x1f8], edi
-        mov dword ptr [eax + 0x1f4], edi
-        mov dword ptr [eax + 0x1f0], edi
-        mov dword ptr [eax + 0x204], edi
-        mov dword ptr [eax + 0x200], edi
-        mov dword ptr [eax + 0x1fc], edi
-        mov dword ptr [esi + 0x20], ecx
-        mov dword ptr [esi + 0x1398], edx
-        mov dword ptr [eax + 0x210], edi
-        mov dword ptr [eax + 0x20c], edi
-        mov dword ptr [eax + 0x208], edi
-        mov dword ptr [esi + 0x1bca8], edi
-        je car_begin_timing_no_camera
-        call fun_004569e0
-    car_begin_timing_no_camera:
-        mov dword ptr [esi + 0x1c910], edi
-        mov dword ptr [esi + 0x14f8], edi
-        pop edi
-        pop esi
-        ret 0xc
+    W4_CarView* v = (W4_CarView*)this;
+    v->clock = time;
+    v->dtMs = dt;
+    v->dtClock = dt * DAT_004e1c28;
+    v->prevClock = time;
+    W4_Body* b = v->body;
+    *(int*)&v->prevVel.x = *(int*)&b->velocity.x;
+    *(int*)&v->prevVel.y = *(int*)&b->velocity.y;
+    int z = *(int*)&b->velocity.z;
+    b->accum[0].Zero();
+    b->accum[1].Zero();
+    b->accum[2].Zero();
+    v->camera = (W4_Camera*)camera;
+    *(int*)&v->prevVel.z = z;
+    b->accum[3].Zero();
+    v->unk1bca8 = 0;
+    if (camera) {
+        ((W4_Camera*)camera)->Attach();
     }
+    v->maxStrength = 0;
+    v->applied = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x45b390

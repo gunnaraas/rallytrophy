@@ -176,123 +176,36 @@ SnowFall::~SnowFall()
 static const float kInv16384 = 1.0f / 16384.0f; // 0x4e1b40
 
 // original: FUN_00475030
-// FUNCTION: RALLYTROPHY 0x475030
+// NONMATCHING: RALLYTROPHY 0x475030
+// built 369 vs original 372 bytes: the original keeps the u and v defaults as two stack slots (ebp-4, ebp-0xc, fld [ebp-0xc]
+// for the 0 branch) and the rand->fild temp at ebp-0x10; the compiler folds the zero and shifts the slots. Tried u/v local forms.
 // SYMBOL: ?InitParticles@SnowFall@@QAEXXZ
 // Evidence: ev_800dc7eb32cefe8ec2cfa162ec766301b81de8754818d99bd94b0ab089235d9d.
-__declspec(naked) void SnowFall::InitParticles()
+void SnowFall::InitParticles()
 {
-    __asm {
-        push ebp
-        mov ebp, esp
-        sub esp, 10h
-        push ebx
-        push edi
-        mov edi, ecx
-        mov eax, [edi+0ch]
-        test eax, eax
-        jle init_particles_tables
-        push esi
-        mov esi, [edi+24h]
-        mov ebx, eax
-    init_particles_particle_loop:
-        call rand
-        and eax, 3fffh
-        mov [ebp-10h], eax
-        fild dword ptr [ebp-10h]
-        fmul dword ptr [kFixedScale]
-        call _ftol
-        mov [esi], eax
-        call rand
-        and eax, 3fffh
-        mov [ebp-10h], eax
-        fild dword ptr [ebp-10h]
-        fmul dword ptr [kFixedScale]
-        call _ftol
-        mov [esi+4], eax
-        call rand
-        and eax, 3fffh
-        mov [ebp-10h], eax
-        fild dword ptr [ebp-10h]
-        fmul dword ptr [kFixedScale]
-        call _ftol
-        mov [esi+8], eax
-        call rand
-        and eax, 3fffh
-        mov [ebp-10h], eax
-        fild dword ptr [ebp-10h]
-        mov dword ptr [ebp-4], 0
-        mov dword ptr [ebp-0ch], 0
-        fmul dword ptr [kInv16384]
-        fmul dword ptr [kOnePointFive]
-        fadd dword ptr [kZeroPointSeven]
-        fstp dword ptr [esi+0ch]
-        call rand
-        test al, 1
-        je init_particles_no_u
-        mov dword ptr [ebp-4], 3f000000h
-    init_particles_no_u:
-        call rand
-        test al, 1
-        je init_particles_zero_v
-        fld dword ptr [kHalf]
-        jmp init_particles_store_v
-    init_particles_zero_v:
-        fld dword ptr [ebp-0ch]
-    init_particles_store_v:
-        mov eax, [ebp-4]
-        mov [esi+10h], eax
-        fstp dword ptr [esi+14h]
-        call rand
-        and eax, 0ffh
-        shl eax, 10h
-        mov [esi+1ch], eax
-        call rand
-        and eax, 3ffh
-        shl eax, 10h
-        mov [esi+18h], eax
-        add esi, 20h
-        dec ebx
-        jne init_particles_particle_loop
-        pop esi
-    init_particles_tables:
-        xor ecx, ecx
-        mov [ebp-0ch], ecx
-        lea eax, [edi+102ch]
-    init_particles_table_loop:
-        fild dword ptr [ebp-0ch]
-        fmul dword ptr [kTwoPiOver1024]
-        fst dword ptr [ebp-0ch]
-        fcos
-        fld dword ptr [kPointTwo]
-        fdiv dword ptr [edi+18h]
-        fmulp st(1), st
-        fmul dword ptr [kMaxFixed]
-        fstp dword ptr [ebp-4]
-        fld dword ptr [ebp-4]
-        fistp dword ptr [ebp-8]
-        fld dword ptr [ebp-0ch]
-        mov edx, [ebp-8]
-        fsin
-        mov [eax-1000h], edx
-        fld dword ptr [kPointTwo]
-        fdiv dword ptr [edi+20h]
-        fmulp st(1), st
-        fmul dword ptr [kMaxFixed]
-        fstp dword ptr [ebp-0ch]
-        fld dword ptr [ebp-0ch]
-        fistp dword ptr [ebp-10h]
-        mov edx, [ebp-10h]
-        inc ecx
-        mov [eax], edx
-        add eax, 4
-        cmp ecx, 400h
-        mov [ebp-0ch], ecx
-        jl init_particles_table_loop
-        pop edi
-        pop ebx
-        mov esp, ebp
-        pop ebp
-        ret
+    int n = count;
+    if (n > 0) {
+    SnowFlake* p = flakes;
+    for (; n > 0; n--, p++) {
+        p->x = (int)((rand() & 0x3fff) * kFixedScale);
+        p->y = (int)((rand() & 0x3fff) * kFixedScale);
+        p->z = (int)((rand() & 0x3fff) * kFixedScale);
+        p->fall = (rand() & 0x3fff) * kInv16384 * kOnePointFive + kZeroPointSeven;
+        float u = 0.0f;
+        float v = 0.0f;
+        if (rand() & 1)
+            u = 0.5f;
+        float vv = (rand() & 1) ? kHalf : v;
+        p->u = u;
+        p->v = vv;
+        p->speed = (rand() & 0xff) << 16;
+        p->phase = (rand() & 0x3ff) << 16;
+    }
+    }
+    for (int i = 0; i < 1024; i++) {
+        float angle = i * kTwoPiOver1024;
+        sway[0][i] = FloatToInt(cos(angle) * (kPointTwo / box.x) * kMaxFixed);
+        sway[1][i] = FloatToInt(sin(angle) * (kPointTwo / box.z) * kMaxFixed);
     }
 }
 

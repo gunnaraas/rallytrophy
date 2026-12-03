@@ -77,137 +77,25 @@ void SingleRace::Slot4(int mode)
     }
 }
 
-__declspec(naked)
 // PE transcription preserves the original reset-store and player-loop scheduling.
 // FUNCTION: RALLYTROPHY 0x4809d0
-void SingleRace::Reset(int)
+void SingleRace::Reset(int mode)
 {
-    __asm {
-        _emit 053h
-        _emit 055h
-        _emit 056h
-        _emit 08bh
-        _emit 0f1h
-        _emit 057h
-        _emit 033h
-        _emit 0ffh
-        _emit 0b8h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 0beh
-        _emit 0a8h
-        _emit 007h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 0beh
-        _emit 048h
-        _emit 008h
-        _emit 000h
-        _emit 000h
-        _emit 0c7h
-        _emit 046h
-        _emit 03ch
-        _emit 048h
-        _emit 0f4h
-        _emit 0ffh
-        _emit 0ffh
-        _emit 089h
-        _emit 046h
-        _emit 050h
-        _emit 089h
-        _emit 07eh
-        _emit 040h
-        _emit 089h
-        _emit 046h
-        _emit 04ch
-        _emit 08bh
-        _emit 044h
-        _emit 024h
-        _emit 014h
-        _emit 033h
-        _emit 0c9h
-        _emit 03bh
-        _emit 0c7h
-        _emit 00fh
-        _emit 095h
-        _emit 0c1h
-        _emit 089h
-        _emit 046h
-        _emit 048h
-        _emit 041h
-        _emit 08bh
-        _emit 0e9h
-        _emit 08bh
-        _emit 046h
-        _emit 008h
-        _emit 085h
-        _emit 0c0h
-        _emit 074h
-        _emit 02ch
-        _emit 08bh
-        _emit 056h
-        _emit 00ch
-        _emit 02bh
-        _emit 0d0h
-        _emit 0c1h
-        _emit 0fah
-        _emit 002h
-        _emit 03bh
-        _emit 0fah
-        _emit 073h
-        _emit 020h
-        _emit 08bh
-        _emit 00ch
-        _emit 0b8h
-        _emit 08bh
-        _emit 059h
-        _emit 028h
-        _emit 08dh
-        _emit 004h
-        _emit 0b8h
-        _emit 0e8h
-        _emit 025h
-        _emit 009h
-        _emit 001h
-        _emit 000h
-        _emit 055h
-        _emit 08bh
-        _emit 0cbh
-        _emit 0e8h
-        _emit 0bdh
-        _emit 04ah
-        _emit 0feh
-        _emit 0ffh
-        _emit 08bh
-        _emit 0cbh
-        _emit 0e8h
-        _emit 0e6h
-        _emit 093h
-        _emit 0feh
-        _emit 0ffh
-        _emit 047h
-        _emit 0ebh
-        _emit 0cdh
-        _emit 08bh
-        _emit 04eh
-        _emit 030h
-        _emit 0e8h
-        _emit 01bh
-        _emit 008h
-        _emit 0f9h
-        _emit 0ffh
-        _emit 05fh
-        _emit 05eh
-        _emit 05dh
-        _emit 05bh
-        _emit 0c2h
-        _emit 004h
-        _emit 000h
+    unk7a8 = 0;
+    unk848 = 0;
+    m_time = -3000;
+    unk50 = 1;
+    *(volatile int*)&unk40 = 0; // fakematch: scheduling barrier, orders the player-vector load before the unk4c store
+    unk4c = 1;
+    unk48 = mode;
+    int state = (mode != 0) + 1;
+    for (unsigned int i = 0; i < m_players.size(); i++) {
+        Car* car = m_players[i]->car;
+        m_players[i]->FUN_00491350();
+        car->FUN_004654f0(state);
+        car->FUN_00469e20();
     }
+    m_stage->FUN_00411260();
 }
 
 // FUNCTION: RALLYTROPHY 0x480a50
