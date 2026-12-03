@@ -32,6 +32,7 @@ typedef void Generated_46e8c0();
 // NONMATCHING: RALLYTROPHY 0x46e8e0
 // 229 vs 239 bytes, 83 differing: the original clears flags bit 1 first and keeps -1 in ecx (colour stores last); ours schedules flags/colour differently. Tried flags|=1 placement x2, colour local, loops (168 B).
 // Also resets the shared glow quad (zero normals/second uv set, white colour).
+// 2nd pass: no EH frame in the original (ehmap), so no hidden members. Also tried flags local/single store/(flags&~2)|1, flags|=1 and unkc0/unk8 moves, __forceinline quad-reset helper at several positions, 0xfd mask forms: best 64 differing at 227 B (flags|=1 after the quad), none restores the original double flags byte store/ecx colour. Bitfield union (enabled:1, glow:1) with `glow = 0` first and `enabled = 1` at 10 positions: same 64/83 bytes, compiler merges the RMW, no gain.
 CarLight::CarLight()
 {
     flags &= ~2;

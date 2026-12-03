@@ -44,8 +44,16 @@ CarEmitterC::~CarEmitterC()
 {
 }
 
-// NONMATCHING: RALLYTROPHY 0x47b560
-// The original adds x as position.x + delta.x (x87: fld position, fadd delta); the compiler emits delta first here (4 bytes).
+// position += delta with the x87 operand order of the original (position loaded first).
+static __forceinline void AddTo(Vec3& a, const Vec3& b)
+{
+    float x = a.x;
+    a.x = x + b.x;
+    a.y = a.y + b.y;
+    a.z = a.z + b.z;
+}
+
+// FUNCTION: RALLYTROPHY 0x47b560
 // original: FUN_0047b560
 // Evidence: ev_27a2d8ad32636283d00b95ea2b308f322150e36a81c01426369e98981315993d
 // Ages, moves and recycles the particles under gravity; keeps their bounding box.
@@ -70,7 +78,7 @@ void CarEmitterC::Update(float dt)
         if (*(int*)&p->age < *(int*)&p->lifetime) {
             ((BYTE*)&p->color)[3] = (BYTE)FloatToInt((1.0f - p->age / p->lifetime) * p->alphaScale * 255.0f);
             p->age = dt + p->age;
-            p->position += p->velocity * dt;
+            AddTo(p->position, p->velocity * dt);
             if (p->position.x > boxMax[0]) {
                 boxMax[0] = p->position.x;
             } else if (p->position.x < boxMin[0]) {

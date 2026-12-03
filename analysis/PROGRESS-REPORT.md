@@ -15,15 +15,15 @@ _Updated 2026-12-03 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 1827 / 2085 (87.63%) | 412,880 / 742,384 (55.62%) |
-| &nbsp;&nbsp;of which C++ | 1816 / 2085 (87.10%) | 408,892 / 742,384 (55.08%) |
+| Byte-exact | 1833 / 2085 (87.91%) | 414,612 / 742,384 (55.85%) |
+| &nbsp;&nbsp;of which C++ | 1822 / 2085 (87.39%) | 410,624 / 742,384 (55.31%) |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 11 | 3,988 |
-| Written, not yet exact | 258 | 329,504 |
+| Written, not yet exact | 252 | 327,772 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     █████████████████░░░░░░░░░░░░░ 55.08% of code bytes
-exact   █████████████████░░░░░░░░░░░░░ 55.62% of code bytes
+C++     █████████████████░░░░░░░░░░░░░ 55.31% of code bytes
+exact   █████████████████░░░░░░░░░░░░░ 55.85% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -95,7 +95,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Particle pool | `0x478870`–`0x478be0` | 6 / 6 / 6 | 100.0% | 100.0% | `████████████` |
 | Effect base and sprite tables | `0x478be0`–`0x479170` | 31 / 31 / 31 | 100.0% | 100.0% | `████████████` |
 | Car emitter B | `0x479170`–`0x47b4c0` | 13 / 13 / 13 | 100.0% | 100.0% | `████████████` |
-| Car emitter C | `0x47b4c0`–`0x47c3d0` | 6 / 9 / 9 | 18.9% | 100.0% | `████████████` |
+| Car emitter C | `0x47b4c0`–`0x47c3d0` | 7 / 9 / 9 | 31.1% | 100.0% | `████████████` |
 | Emitter constants | `0x47c3d0`–`0x47c460` | 6 / 6 / 6 | 100.0% | 100.0% | `████████████` |
 | Car particle emitter | `0x47c460`–`0x47ef80` | 23 / 24 / 24 | 89.6% | 100.0% | `████████████` |
 | GameSpy SDK (third-party; out of scope) | `0x47ef80`–`0x4807d0` | 31 / 33 / 33 | 90.7% | 100.0% | `████████████` |
@@ -118,19 +118,19 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Static-initialiser-only files | `0x4a16a0`–`0x4a1760` | 8 / 8 / 8 | 100.0% | 100.0% | `████████████` |
 | WinMain / setup | `0x4a1760`–`0x4a4b10` | 43 / 45 / 45 | 94.0% | 100.0% | `████████████` |
 | File / archive I/O | `0x4a4b10`–`0x4a6600` | 24 / 28 / 28 | 72.6% | 100.0% | `████████████` |
-| Engine image/font/model files | `0x4a9b60`–`0x4b2830` | 57 / 73 / 73 | 51.2% | 100.0% | `████████████` |
+| Engine image/font/model files | `0x4a9b60`–`0x4b2830` | 59 / 73 / 73 | 52.3% | 100.0% | `████████████` |
 | Scene-object base | `0x4b2830`–`0x4b3050` | 14 / 14 / 14 | 100.0% | 100.0% | `████████████` |
 | Collision geometry | `0x4b3050`–`0x4b44e0` | 0 / 6 / 6 | 0.0% | 100.0% | `████████████` |
-| Bounding-sphere geometry | `0x4b47e0`–`0x4b5110` | 10 / 11 / 11 | 81.1% | 100.0% | `████████████` |
+| Bounding-sphere geometry | `0x4b47e0`–`0x4b5110` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |
 | Transform math and message pump | `0x4b5140`–`0x4b6ac0` | 11 / 18 / 18 | 59.0% | 100.0% | `████████████` |
 | Keyboard/mouse input hooks | `0x4b6ac0`–`0x4b7390` | 12 / 13 / 13 | 57.3% | 100.0% | `████████████` |
 | Timer / string / registry helpers | `0x4b7390`–`0x4b7790` | 15 / 15 / 15 | 100.0% | 100.0% | `████████████` |
 | View object | `0x4b77b0`–`0x4b7a40` | 7 / 7 / 7 | 100.0% | 100.0% | `████████████` |
-| Draw context, mesh, shadow and sky | `0x4b7a40`–`0x4bbdf0` | 48 / 54 / 54 | 69.4% | 100.0% | `████████████` |
+| Draw context, mesh, shadow and sky | `0x4b7a40`–`0x4bbdf0` | 49 / 54 / 54 | 71.1% | 100.0% | `████████████` |
 | Renderer plugin loader | `0x4bbdf0`–`0x4bc210` | 5 / 5 / 5 | 100.0% | 100.0% | `████████████` |
 | Command line | `0x4bc210`–`0x4bc360` | 3 / 3 / 3 | 100.0% | 100.0% | `████████████` |
 | Draw queue and vector helpers | `0x4bc360`–`0x4bcfc7` | 9 / 10 / 10 | 78.5% | 100.0% | `████████████` |
-| Outside mapped modules |  | 47 / 60 / 60 | 42.1% | 100.0% | `████████████` |
+| Outside mapped modules |  | 48 / 60 / 60 | 43.6% | 100.0% | `████████████` |
 <!-- progress:end -->
 
 `// FUNCTION:` marks a function that has passed the byte matcher;

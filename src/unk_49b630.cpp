@@ -12,6 +12,7 @@ SoundSource::SoundSource()
 
 // NONMATCHING: RALLYTROPHY 0x49b670
 // Same stores; the compiler schedules the 0.1f stores before the sample/flag stores (20 bytes differ).
+// 2026-12-03 tried: group reorders (46 worse), chained assigns, float lo/hi locals, __forceinline store-group helpers (no change), volatile barriers (25-71 worse).
 void SoundSource::Reset()
 {
     sample = 0;

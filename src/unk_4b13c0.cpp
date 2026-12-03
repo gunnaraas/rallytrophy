@@ -125,14 +125,16 @@ void ModelLoader::ReadLight(File* file)
 }
 
 // NONMATCHING: RALLYTROPHY 0x4b18b0
-// 243/243 bytes, 24 differ: VC6 stores fov after loading npos, and issues the position y store earlier; source order variants did not move them.
+// 243/243 bytes, 16 differ: VC6 issues the first position y store before the Attach arg setup (built: after the zero stores); source order variants did not move it.
+// 2026-12-03: plain float fov local fixed the fov store (24 -> 16); ~30 variants of position/memcpy/zero order, ScenePoint temps, early value load left the y store unchanged.
 void ModelLoader::ReadView(File* file)
 {
     ModelPartRecord* rec = FUN_004af730(file);
     ViewObject* view = new ViewObject;
     view->nearPlane = FUN_004af490(file);
     view->farPlane = FUN_004af490(file);
-    view->fov = FUN_004af490(file);
+    float fov = FUN_004af490(file);
+    view->fov = fov;
     view->name.Assign(*(std::string*)&rec->name, 0, std::string::npos);
     view->position = *(ScenePoint*)&rec->first;
     memcpy(&view->local, &rec->transform, sizeof(view->local));

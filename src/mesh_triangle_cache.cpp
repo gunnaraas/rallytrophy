@@ -40,9 +40,9 @@ struct MeshTriangleCache {
     ~MeshTriangleCache();                            // 0x4bc5d0
 };
 
-// NONMATCHING: RALLYTROPHY 0x4b4cd0
+// FUNCTION: RALLYTROPHY 0x4b4cd0
 // Circumcenter and radius of a triangle; unchanged when degenerate.
-// 4 bytes differ: the original sums the z term as p1*w1 + p2*w2 + p0*w0 (fld order), VC6 emits p2 first.
+// The z term is accumulated into a double temp in the original's fld order (p1, p2, p0); a single expression made VC6 emit p2 first.
 void TriangleCircumcircle::Calculate(const float* p0, const float* p1, const float* p2)
 {
     double a[3], b[3], d[3];
@@ -66,7 +66,10 @@ void TriangleCircumcircle::Calculate(const float* p0, const float* p1, const flo
         d[2] = w0 * a[2] + w1 * b[2];
         center_radius[0] = (float)(p0[0] * w0 + p1[0] * w1 + p2[0] * w2);
         center_radius[1] = (float)(p1[1] * w1 + (p0[1] * w0 + p2[1] * w2));
-        center_radius[2] = (float)(p0[2] * w0 + p1[2] * w1 + p2[2] * w2);
+        double z = p1[2] * w1;
+        z += p2[2] * w2;
+        z += p0[2] * w0;
+        center_radius[2] = (float)z;
         center_radius[3] = (float)sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
     }
 }

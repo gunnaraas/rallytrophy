@@ -351,6 +351,8 @@ void ModelObject::UpdateBoundsFromMesh()
 
 // NONMATCHING: RALLYTROPHY 0x4a7920
 // 4 bytes differ: after the vertex loop the original reloads the mesh counter after the mesh pointer (mov order).
+// Tried (no change, 4 bytes): ++j, j+=1, while forms, int j, size() cached, chunk pointer local (worse), operand
+// orders, loop-var declaration placement, split index loads.
 // Returns 0 when any triangle repeats a vertex index or has a zero-length edge.
 int ModelObject::CheckTriangles()
 {
@@ -847,13 +849,15 @@ WrappedGlyphFont::~WrappedGlyphFont()
     delete texture;
 }
 
-// NONMATCHING: RALLYTROPHY 0x4a9660
-// Same size; the original loads sprite.unk9c into eax before the zero stores and or's it later.
+// FUNCTION: RALLYTROPHY 0x4a9660
+// History: sprite.unk9c |= 2 differed (original loads unk9c before the zero stores); a local read right after
+// the texture store matches.
 // Uploads the font image as the glyph atlas texture and sets up the atlas material.
 void WrappedGlyphFont::CreateTexture(RenderDevice* device, VidImage* image)
 {
     VidDevice* textures = device->textures;
     sprite.texture = textures->MakeTextureFromImage(new Texture("font"), image, 0x840, 0);
+    int unk9c = sprite.unk9c;
     sprite.unk60[0] = 0;
     sprite.unk60[1] = 0;
     sprite.unk60[2] = 0;
@@ -867,7 +871,7 @@ void WrappedGlyphFont::CreateTexture(RenderDevice* device, VidImage* image)
     sprite.unk98 = 13;
     sprite.unk18 = 5;
     sprite.unk1c = 6;
-    sprite.unk9c |= 2;
+    sprite.unk9c = unk9c | 2;
     sprite.unk24 = 4;
 }
 

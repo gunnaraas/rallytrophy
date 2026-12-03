@@ -190,13 +190,15 @@ static __forceinline void Normalize(Vec3Slot& v)
 }
 
 // NONMATCHING: RALLYTROPHY 0x49bfa0
-// Same instructions; the original loads the x component into edx before z (register choice, 6 bytes differ).
+// Same instructions; the original chains player->car->body through eax only (ours alternates edx/eax: 2 bytes differ).
+// 2026-12-03: CarBody* local + x-then-z member order 6 -> 2 bytes; raw float locals, float* local, Car* local, helper forms, store orders did not move the chain register.
 // Heading of the car: its forward vector flattened to the ground and normalised.
 void AIDriver::FUN_0049bfa0()
 {
-    forward.z = player->car->body->forward[2];
+    CarBody* b = player->car->body;
+    forward.x = b->forward[0];
     forward.y = 0;
-    forward.x = player->car->body->forward[0];
+    forward.z = b->forward[2];
     Normalize(forward);
 }
 

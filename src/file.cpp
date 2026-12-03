@@ -170,6 +170,7 @@ void File::Refill()
 // NONMATCHING: RALLYTROPHY 0x4a5d00
 // original: FUN_004a5d00
 // Same instructions and size (241); only ebx/ebp are swapped (original keeps npos in ebp, the name in ebx).
+// 2026-12-03: ~25 helper/caller variants (count uses, n/ptr temps, compare forms, explicit npos, reorder) all stay at 17 differing bytes; also ptr[n] store is [esi+edx] vs original [edx+esi].
 void File::Close()
 {
     if (m_stream) {

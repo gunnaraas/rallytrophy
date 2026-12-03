@@ -63,15 +63,12 @@ VidImage* VidImage::Create(int w, int h, int fmt)
     return this;
 }
 
-// NONMATCHING: RALLYTROPHY 0x4aae80
-// builds larger; register allocation differs (width/height cached in edi/ecx, format select via setl/lea instead of branch); tried local/member variants
+// FUNCTION: RALLYTROPHY 0x4aae80
 VidImage* VidImage::Copy(VidImage* src, char convert)
 {
     Base();
-    int w = src->width;
-    int rows = src->height;
-    width = w;
-    height = rows;
+    width = src->width;
+    height = src->height;
     palette = 0;
     if (convert) {
         data = (unsigned char*)fun_004ab910(src);
@@ -81,9 +78,11 @@ VidImage* VidImage::Copy(VidImage* src, char convert)
         if (src->format >= 5)
             format = 7;
         else
-            format = bpp;
+            format = 4;
         return this;
     }
+    int w = width;
+    int rows = height;
     int px = src->bpp;
     bpp = px;
     bits = src->bits;
@@ -95,8 +94,8 @@ VidImage* VidImage::Copy(VidImage* src, char convert)
     unsigned char* to = data;
     for (int y = rows; y > 0; y--) {
         memcpy(to, from, rowBytes);
-        from += src->pitch;
         to += rowBytes;
+        from += src->pitch;
     }
     if (src->palette) {
         palette = (unsigned char*)fun_004c1276(0x300);
@@ -112,15 +111,13 @@ void VidImage::Free()
     fun_004bd000(palette);
 }
 
-// NONMATCHING: RALLYTROPHY 0x4aafc0
-// register allocation differs (original tests data first into esi; built hoists into edx, extra push/pop order); tried row/rows locals
+// FUNCTION: RALLYTROPHY 0x4aafc0
 void VidImage::Clear()
 {
-    unsigned char* row = data;
-    if (row != 0) {
+    if (data != 0) {
+        unsigned char* row = data;
         int rowBytes = bpp * width;
-        int rows = height;
-        for (int y = rows; y > 0; y--) {
+        for (int y = height; y > 0; y--) {
             memset(row, 0, rowBytes);
             row += pitch;
         }

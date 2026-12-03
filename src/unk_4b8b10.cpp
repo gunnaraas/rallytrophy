@@ -14,43 +14,39 @@ struct PointCopy {
     __forceinline PointCopy(const float* p) { x=p[0]; y=p[1]; z=p[2]; }
 };
 
-// NONMATCHING: RALLYTROPHY 0x4b8b10
-// 274/274 bytes, 26 differ: the original reserves a sixth frame slot (sub esp,0x18) for the max.z register value and
-// stores it (fstp) after the three min stores; declaration and store orders (all 20 valid) did not change it.
+// FUNCTION: RALLYTROPHY 0x4b8b10
+// ScenePoint min/max locals with whole-point stores (a = minP, b = maxP) reproduce the extra frame slot and the fstp order.
 // Axis-aligned bounds (bounds.a = min, bounds.b = max) of all chunk vertices.
 void MeshModel::ComputeBounds()
 {
-    float minX = 1000000.0f, minY = 1000000.0f, minZ = 1000000.0f;
-    float maxX = -1000000.0f, maxY = -1000000.0f, maxZ = -1000000.0f;
+    ScenePoint minP(1000000.0f,1000000.0f,1000000.0f);
+    ScenePoint maxP(-1000000.0f,-1000000.0f,-1000000.0f);
     for (unsigned i = 0; i < chunks.size(); i++) {
         MeshChunk* c = chunks[i];
         SceneVertex* v = c->vertices;
         for (int n = c->count; n > 0; n--, v++) {
-            if (v->position.x < minX)
-                minX = v->position.x;
-            if (v->position.x > maxX)
-                maxX = v->position.x;
-            if (v->position.y < minY)
-                minY = v->position.y;
-            if (v->position.y > maxY)
-                maxY = v->position.y;
-            if (v->position.z < minZ)
-                minZ = v->position.z;
-            if (v->position.z > maxZ)
-                maxZ = v->position.z;
+            if (v->position.x < minP.x)
+                minP.x = v->position.x;
+            if (v->position.x > maxP.x)
+                maxP.x = v->position.x;
+            if (v->position.y < minP.y)
+                minP.y = v->position.y;
+            if (v->position.y > maxP.y)
+                maxP.y = v->position.y;
+            if (v->position.z < minP.z)
+                minP.z = v->position.z;
+            if (v->position.z > maxP.z)
+                maxP.z = v->position.z;
         }
     }
-    bounds.a.x = minX;
-    bounds.a.y = minY;
-    bounds.a.z = minZ;
-    bounds.b.x = maxX;
-    bounds.b.y = maxY;
-    bounds.b.z = maxZ;
+    bounds.a = minP;
+    bounds.b = maxP;
 }
 
 // NONMATCHING: RALLYTROPHY 0x4b8c30
 // 529/529 bytes, one instruction displaced: the original moves the saved control word into ebp after the three min
-// stores, VC6 does it right after the call.
+// stores, VC6 does it right after the call. Tried 2026-12-03: decl orders of cw/min/max/dist, int vs unsigned, split
+// declare/assign, copy local: no change (only worse).
 // Axis-aligned bounds, radius around the origin and the bounding sphere of all chunk vertices.
 void MeshModel::ComputeBoundsAndSphere()
 {

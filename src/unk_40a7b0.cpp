@@ -14,6 +14,7 @@ U40A7B0Owner::~U40A7B0Owner()
 
 // NONMATCHING: RALLYTROPHY 0x40a7f0
 // Only the scheduling of the y store differs (original stores z before y; 4 bytes reordered).
+// 2026-12-03: 25+ forms (local temps, order permutations, __forceinline setter, pos as a 3-float struct copy) all worse than 9 bytes.
 void U40A7B0Owner::Sync()
 {
     m_target->pos[0] = pos[0];
