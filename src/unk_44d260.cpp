@@ -9,7 +9,7 @@
 #include "unk_44ea60.h"
 #include "unk_44d260.h"
 
-extern void (__cdecl *DAT_0059b2f8)();
+extern void (__stdcall *DAT_0059b2f8)(SYSTEMTIME*); // GetLocalTime
 #include <string.h>
 #include <stdlib.h>
 #include <vector>
@@ -716,94 +716,26 @@ struct FB1_GameView {
 };
 #define FB1_GAME ((FB1_GameView*)DAT_0056b0c8)
 
+// std::vector::size() as the original expands it inline (null begin -> 0).
+inline int FB1_Count(const PlayerVector& v) { return v.begin() == 0 ? 0 : (int)(v.end() - v.begin()); }
+
 // original: FUN_0044e960
-__declspec(naked)
-// FUNCTION: RALLYTROPHY 0x44e960
+// NONMATCHING: RALLYTROPHY 0x44e960 -- 195/195 bytes, 22 differ: original keeps the game pointer in esi (loaded before the localPlayers branch) and stores +0x28 before +0x24; built reloads it into ecx.
 void SaveGame::FillHeader()
 {
-    __asm {
-        push ebx
-        mov ebx, dword ptr [DAT_00501450]
-        mov edx, ecx
-        mov ecx, dword ptr [ebx + 0x18]
-        test ecx, ecx
-        push esi
-        mov esi, dword ptr [DAT_0056b0c8]
-        jne save_header_local_players_nonempty
-        xor eax, eax
-        jmp save_header_local_players_size
-    save_header_local_players_nonempty:
-        mov eax, dword ptr [ebx + 0x1c]
-        sub eax, ecx
-        sar eax, 2
-    save_header_local_players_size:
-        mov ecx, dword ptr [esi + 0xd44]
-        mov dword ptr [edx + 0x20], eax
-        mov eax, dword ptr [esi + 0xd40]
-        inc eax
-        inc ecx
-        mov dword ptr [edx + 0x28], ecx
-        mov dword ptr [edx + 0x24], eax
-        mov eax, dword ptr [DAT_0050132c]
-        push ebp
-        push edi
-        mov edi, dword ptr [ebx + 0x24]
-        mov ecx, dword ptr [edi + 0x1a5c]
-        mov dword ptr [edx + 0x40], ecx
-        or ecx, -1
-        mov dword ptr [edx + 0x2c], eax
-        mov eax, dword ptr [edi + 0x1a60]
-        mov dword ptr [edx + 0x44], eax
-        xor eax, eax
-        repnz scasb
-        not ecx
-        sub edi, ecx
-        mov eax, ecx
-        shr ecx, 2
-        mov esi, edi
-        lea ebp, [edx + 0x48]
-        mov edi, ebp
-        rep movsd
-        mov ecx, eax
-        and ecx, 3
-        rep movsb
-        mov ecx, dword ptr [ebx + 8]
-        test ecx, ecx
-        pop edi
-        pop ebp
-        jne save_header_players_nonempty
-        xor eax, eax
-        jmp save_header_remaining
-    save_header_players_nonempty:
-        mov eax, dword ptr [ebx + 0xc]
-        sub eax, ecx
-        sar eax, 2
-    save_header_remaining:
-        mov ecx, dword ptr [ebx + 0x18]
-        test ecx, ecx
-        jne save_header_local_remaining_nonempty
-        xor ebx, ebx
-        sub eax, ebx
-        mov dword ptr [edx + 0x68], eax
-        add edx, 0x30
-        push edx
-        call dword ptr [DAT_0059b2f8]
-        pop esi
-        pop ebx
-        ret
-    save_header_local_remaining_nonempty:
-        mov ebx, dword ptr [ebx + 0x1c]
-        sub ebx, ecx
-        sar ebx, 2
-        sub eax, ebx
-        mov dword ptr [edx + 0x68], eax
-        add edx, 0x30
-        push edx
-        call dword ptr [DAT_0059b2f8]
-        pop esi
-        pop ebx
-        ret
-    }
+    RaceMode* race = (RaceMode*)DAT_00501450;
+    FB1_GameView* game = FB1_GAME;
+    int count = FB1_Count(race->m_localPlayers);
+    kind = count;
+    value = game->unkd44 + 1;
+    index = game->unkd40 + 1;
+    pad2c = DAT_0050132c;
+    Player* local = race->m_localPlayer;
+    count1 = local->unk1a5c;
+    count2 = local->unk1a60;
+    strcpy(text, (const char*)local);
+    remaining = FB1_Count(race->m_players) - FB1_Count(race->m_localPlayers);
+    DAT_0059b2f8(&when);
 }
 
 // FUNCTION: RALLYTROPHY 0x44ea30

@@ -78,47 +78,15 @@ BOOL RecList::ReadFrom(RecFile* f)
     return FALSE;
 }
 
-__declspec(naked)
-// PE transcription preserves the original saved pointer slot before deletion.
-// FUNCTION: RALLYTROPHY 0x401bb0
+// NONMATCHING: RALLYTROPHY 0x401bb0
+// vector-style release (delete storage, clear first/last/end); 0x1c vs 0x20 bytes: the original also parks the
+// pointer in a dead stack slot after pushing it (a volatile copy is scheduled before the push instead).
 void PtrHolder::Release()
 {
-    __asm {
-        _emit 051h
-        _emit 056h
-        _emit 08bh
-        _emit 0f1h
-        _emit 08bh
-        _emit 046h
-        _emit 004h
-        _emit 050h
-        _emit 089h
-        _emit 044h
-        _emit 024h
-        _emit 008h
-        _emit 0e8h
-        _emit 03fh
-        _emit 0b4h
-        _emit 00bh
-        _emit 000h
-        _emit 083h
-        _emit 0c4h
-        _emit 004h
-        _emit 033h
-        _emit 0c0h
-        _emit 089h
-        _emit 046h
-        _emit 004h
-        _emit 089h
-        _emit 046h
-        _emit 008h
-        _emit 089h
-        _emit 046h
-        _emit 00ch
-        _emit 05eh
-        _emit 059h
-        _emit 0c3h
-    }
+    operator delete(p);
+    p = 0;
+    b = 0;
+    c = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x401c10

@@ -29,58 +29,14 @@ struct Holder6b0 {
     int Func414360(); // 0x414360
 };
 
-__declspec(naked)
-// PE transcription preserves the original stack-local zero store and x87 order.
-// FUNCTION: RALLYTROPHY 0x414330
-void S414Vec3::Sub(float*, const float*) const
+// NONMATCHING: RALLYTROPHY 0x414330
+// Built 0x1d vs original 0x2b bytes: the original has a dead zero-initialised stack local (push ecx; mov [esp],0) between
+// the first load and store; unused locals are dropped and a volatile one is scheduled before the first fld (not kept).
+void S414Vec3::Sub(float* out, const float* other) const
 {
-    __asm {
-        _emit 051h
-        _emit 08bh
-        _emit 054h
-        _emit 024h
-        _emit 00ch
-        _emit 0d9h
-        _emit 001h
-        _emit 0d8h
-        _emit 022h
-        _emit 08bh
-        _emit 044h
-        _emit 024h
-        _emit 008h
-        _emit 0c7h
-        _emit 044h
-        _emit 024h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 0d9h
-        _emit 018h
-        _emit 0d9h
-        _emit 041h
-        _emit 004h
-        _emit 0d8h
-        _emit 062h
-        _emit 004h
-        _emit 0d9h
-        _emit 058h
-        _emit 004h
-        _emit 0d9h
-        _emit 041h
-        _emit 008h
-        _emit 0d8h
-        _emit 062h
-        _emit 008h
-        _emit 0d9h
-        _emit 058h
-        _emit 008h
-        _emit 059h
-        _emit 0c2h
-        _emit 008h
-        _emit 000h
-    }
+    out[0] = x - other[0];
+    out[1] = y - other[1];
+    out[2] = z - other[2];
 }
 
 // FUNCTION: RALLYTROPHY 0x414360

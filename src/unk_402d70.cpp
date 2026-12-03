@@ -24,200 +24,32 @@ void HashMap::Init()
     Reset();
 }
 
-__declspec(naked)
-// PE transcription preserves the original bucket-head test/register order.
+// Adds (key, val): a new key heads its bucket chain, an equal key joins the dup chain of its first node.
 // FUNCTION: RALLYTROPHY 0x402da0
-void HashMap::Insert(unsigned int, int)
+void HashMap::Insert(unsigned int key, int val)
 {
-    __asm {
-        _emit 053h
-        _emit 08bh
-        _emit 05ch
-        _emit 024h
-        _emit 008h
-
-        _emit 08bh
-        _emit 0c3h
-        _emit 0c1h
-        _emit 0e8h
-        _emit 006h
-
-        _emit 056h
-        _emit 08bh
-        _emit 0f1h
-        _emit 08bh
-        _emit 056h
-
-        _emit 004h
-        _emit 057h
-        _emit 08bh
-        _emit 0c8h
-        _emit 08bh
-
-        _emit 0f8h
-        _emit 0c1h
-        _emit 0e9h
-        _emit 010h
-        _emit 0c1h
-
-        _emit 0efh
-        _emit 008h
-        _emit 003h
-        _emit 0c1h
-        _emit 003h
-
-        _emit 0f8h
-        _emit 08bh
-        _emit 086h
-        _emit 008h
-        _emit 004h
-
-        _emit 000h
-        _emit 000h
-        _emit 042h
-        _emit 081h
-        _emit 0e7h
-
-        _emit 0ffh
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 085h
-
-        _emit 0c0h
-        _emit 089h
-        _emit 056h
-        _emit 004h
-        _emit 075h
-
-        _emit 007h
-        _emit 08bh
-        _emit 0ceh
-        _emit 0e8h
-        _emit 056h
-
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 08bh
-        _emit 086h
-
-        _emit 008h
-        _emit 004h
-        _emit 000h
-        _emit 000h
-        _emit 08bh
-
-        _emit 010h
-        _emit 089h
-        _emit 096h
-        _emit 008h
-        _emit 004h
-
-        _emit 000h
-        _emit 000h
-        _emit 08bh
-        _emit 054h
-        _emit 0beh
-
-        _emit 008h
-        _emit 08bh
-        _emit 0cah
-        _emit 085h
-        _emit 0c9h
-
-        _emit 074h
-        _emit 00bh
-        _emit 039h
-        _emit 059h
-        _emit 008h
-
-        _emit 074h
-        _emit 023h
-        _emit 08bh
-        _emit 009h
-        _emit 085h
-
-        _emit 0c9h
-        _emit 075h
-        _emit 0f5h
-        _emit 089h
-        _emit 044h
-
-        _emit 0beh
-        _emit 008h
-        _emit 05fh
-        _emit 05eh
-        _emit 089h
-
-        _emit 010h
-        _emit 08bh
-        _emit 054h
-        _emit 024h
-        _emit 00ch
-
-        _emit 089h
-        _emit 058h
-        _emit 008h
-        _emit 0c7h
-        _emit 040h
-
-        _emit 004h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-
-        _emit 089h
-        _emit 050h
-        _emit 00ch
-        _emit 05bh
-        _emit 0c2h
-
-        _emit 008h
-        _emit 000h
-        _emit 085h
-        _emit 0c9h
-        _emit 074h
-
-        _emit 0dfh
-        _emit 08bh
-        _emit 051h
-        _emit 004h
-        _emit 05fh
-
-        _emit 05eh
-        _emit 089h
-        _emit 050h
-        _emit 004h
-        _emit 089h
-
-        _emit 041h
-        _emit 004h
-        _emit 08bh
-        _emit 04ch
-        _emit 024h
-
-        _emit 00ch
-        _emit 089h
-        _emit 058h
-        _emit 008h
-        _emit 0c7h
-
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-
-        _emit 089h
-        _emit 048h
-        _emit 00ch
-        _emit 05bh
-        _emit 0c2h
-
-        _emit 008h
-        _emit 000h
+    count++;
+    unsigned int h = HASH(key);
+    if (freelist == 0)
+        Grow();
+    HashNode* node = freelist;
+    freelist = node->next;
+    HashNode* found = bucket[h];
+    HashNode* head = bucket[h];
+    while (found != 0 && found->key != key)
+        found = found->next;
+    if (found != 0) {
+        node->dup = found->dup;
+        found->dup = node;
+        node->key = key;
+        node->next = 0;
+        node->val = val;
+    } else {
+        bucket[h] = node;
+        node->next = head;
+        node->key = key;
+        node->dup = 0;
+        node->val = val;
     }
 }
 
@@ -320,29 +152,12 @@ void __stdcall Noop403130(int, int)
 {
 }
 
-__declspec(naked)
-// PE observation: VC6 std::_Construct helper; copy one dword when the destination is non-null.
+// VC6 std::_Construct helper for pointer elements: copy one pointer when the destination is non-null.
 // FUNCTION: RALLYTROPHY 0x403140
-void __cdecl FUN_00403140(void*, const void*)
+void __cdecl FUN_00403140(void** dest, void* const* value)
 {
-    __asm {
-        _emit 08bh
-        _emit 044h
-        _emit 024h
-        _emit 004h
-        _emit 085h
-        _emit 0c0h
-        _emit 074h
-        _emit 008h
-        _emit 08bh
-        _emit 04ch
-        _emit 024h
-        _emit 008h
-        _emit 08bh
-        _emit 011h
-        _emit 089h
-        _emit 010h
-        _emit 0c3h
+    if (dest) {
+        *dest = *value;
     }
 }
 

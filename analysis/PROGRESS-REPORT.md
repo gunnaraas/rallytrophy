@@ -15,15 +15,15 @@ _Updated 2026-12-03 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 1841 / 2085 (88.30%) | 420,860 / 742,384 (56.69%) |
-| &nbsp;&nbsp;of which C++ | 1802 / 2085 (86.43%) | 406,701 / 742,384 (54.78%) |
-| &nbsp;&nbsp;of which inline assembly (to convert) | 39 | 14,159 |
-| Written, not yet exact | 244 | 321,524 |
+| Byte-exact | 1824 / 2085 (87.48%) | 412,077 / 742,384 (55.51%) |
+| &nbsp;&nbsp;of which C++ | 1811 / 2085 (86.86%) | 407,745 / 742,384 (54.92%) |
+| &nbsp;&nbsp;of which inline assembly (to convert) | 13 | 4,332 |
+| Written, not yet exact | 261 | 330,307 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     ████████████████░░░░░░░░░░░░░░ 54.78% of code bytes
-exact   █████████████████░░░░░░░░░░░░░ 56.69% of code bytes
+C++     ████████████████░░░░░░░░░░░░░░ 54.92% of code bytes
+exact   █████████████████░░░░░░░░░░░░░ 55.51% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -33,10 +33,10 @@ Progress by module (ranges in `analysis/modules.csv`):
 
 | Module | Range | Exact / written / total | % exact | % written | |
 |---|---|---|---|---|---|
-| Startup helpers | `0x401000`–`0x404d50` | 62 / 66 / 66 | 74.4% | 100.0% | `████████████` |
+| Startup helpers | `0x401000`–`0x404d50` | 61 / 66 / 66 | 74.2% | 100.0% | `████████████` |
 | Language / text table | `0x404d50`–`0x405580` | 11 / 13 / 13 | 51.2% | 100.0% | `████████████` |
-| Config files | `0x405580`–`0x409690` | 33 / 34 / 34 | 93.4% | 100.0% | `████████████` |
-| Stage scene and collision | `0x409690`–`0x420490` | 162 / 201 / 201 | 26.5% | 100.0% | `████████████` |
+| Config files | `0x405580`–`0x409690` | 31 / 34 / 34 | 87.0% | 100.0% | `████████████` |
+| Stage scene and collision | `0x409690`–`0x420490` | 157 / 201 / 201 | 25.6% | 100.0% | `████████████` |
 | StageTable/control/credits screens | `0x420490`–`0x4266c0` | 32 / 39 / 39 | 55.1% | 100.0% | `████████████` |
 | Mode select screen | `0x4266c0`–`0x427600` | 9 / 9 / 9 | 100.0% | 100.0% | `████████████` |
 | Game settings screen | `0x427600`–`0x4295c0` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |
@@ -51,10 +51,10 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Menu manager | `0x43c590`–`0x43d770` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |
 | Player-name screen | `0x43d770`–`0x43f9e0` | 15 / 16 / 16 | 56.3% | 100.0% | `████████████` |
 | Race options screen | `0x43f9e0`–`0x441370` | 10 / 10 / 10 | 100.0% | 100.0% | `████████████` |
-| Track-selection screen | `0x441370`–`0x445e80` | 23 / 25 / 25 | 47.6% | 100.0% | `████████████` |
+| Track-selection screen | `0x441370`–`0x445e80` | 22 / 25 / 25 | 35.0% | 100.0% | `████████████` |
 | Service-area screen | `0x445e80`–`0x44b930` | 19 / 22 / 22 | 65.1% | 100.0% | `████████████` |
 | Replay menu | `0x44b930`–`0x44d260` | 11 / 12 / 12 | 59.7% | 100.0% | `████████████` |
-| Save-game files | `0x44d260`–`0x44ea60` | 7 / 9 / 9 | 68.0% | 100.0% | `████████████` |
+| Save-game files | `0x44d260`–`0x44ea60` | 6 / 9 / 9 | 64.8% | 100.0% | `████████████` |
 | Slot menu | `0x44ea60`–`0x450ee0` | 11 / 13 / 13 | 55.8% | 100.0% | `████████████` |
 | Sound menu | `0x450ee0`–`0x452380` | 9 / 9 / 9 | 100.0% | 100.0% | `████████████` |
 | Bonus unlocks | `0x452380`–`0x452530` | 5 / 5 / 5 | 100.0% | 100.0% | `████████████` |
@@ -81,7 +81,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Wheel and tyre forces | `0x46c2c0`–`0x46d720` | 8 / 11 / 11 | 18.9% | 100.0% | `████████████` |
 | Spring follower | `0x46d720`–`0x46d830` | 5 / 5 / 5 | 100.0% | 100.0% | `████████████` |
 | Car rain | `0x46d830`–`0x46e850` | 6 / 9 / 9 | 58.4% | 100.0% | `████████████` |
-| Car light glows | `0x46e850`–`0x46eec0` | 12 / 13 / 13 | 28.5% | 100.0% | `████████████` |
+| Car light glows | `0x46e850`–`0x46eec0` | 11 / 13 / 13 | 13.3% | 100.0% | `████████████` |
 | City lens flares | `0x46eec0`–`0x46fa80` | 4 / 6 / 6 | 5.4% | 100.0% | `████████████` |
 | Water animator | `0x46fa80`–`0x46fdf0` | 6 / 6 / 6 | 100.0% | 100.0% | `████████████` |
 | Car shadows (ParallelShadow) | `0x46fdf0`–`0x472c90` | 64 / 69 / 69 | 32.3% | 100.0% | `████████████` |
@@ -116,21 +116,21 @@ Progress by module (ranges in `analysis/modules.csv`):
 | AI driver opponents | `0x49fee0`–`0x4a14e0` | 3 / 8 / 8 | 9.5% | 100.0% | `████████████` |
 | AI path nodes | `0x4a14e0`–`0x4a16a0` | 7 / 7 / 7 | 100.0% | 100.0% | `████████████` |
 | Static-initialiser-only files | `0x4a16a0`–`0x4a1760` | 8 / 8 / 8 | 100.0% | 100.0% | `████████████` |
-| WinMain / setup | `0x4a1760`–`0x4a4b10` | 45 / 45 / 45 | 100.0% | 100.0% | `████████████` |
+| WinMain / setup | `0x4a1760`–`0x4a4b10` | 43 / 45 / 45 | 94.0% | 100.0% | `████████████` |
 | File / archive I/O | `0x4a4b10`–`0x4a6600` | 24 / 28 / 28 | 72.6% | 100.0% | `████████████` |
 | Engine image/font/model files | `0x4a9b60`–`0x4b2830` | 57 / 73 / 73 | 51.2% | 100.0% | `████████████` |
 | Scene-object base | `0x4b2830`–`0x4b3050` | 14 / 14 / 14 | 100.0% | 100.0% | `████████████` |
 | Collision geometry | `0x4b3050`–`0x4b44e0` | 0 / 6 / 6 | 0.0% | 100.0% | `████████████` |
 | Bounding-sphere geometry | `0x4b47e0`–`0x4b5110` | 10 / 11 / 11 | 81.1% | 100.0% | `████████████` |
 | Transform math and message pump | `0x4b5140`–`0x4b6ac0` | 11 / 18 / 18 | 59.0% | 100.0% | `████████████` |
-| Keyboard/mouse input hooks | `0x4b6ac0`–`0x4b7390` | 13 / 13 / 13 | 100.0% | 100.0% | `████████████` |
+| Keyboard/mouse input hooks | `0x4b6ac0`–`0x4b7390` | 12 / 13 / 13 | 57.3% | 100.0% | `████████████` |
 | Timer / string / registry helpers | `0x4b7390`–`0x4b7790` | 15 / 15 / 15 | 100.0% | 100.0% | `████████████` |
 | View object | `0x4b77b0`–`0x4b7a40` | 7 / 7 / 7 | 100.0% | 100.0% | `████████████` |
 | Draw context, mesh, shadow and sky | `0x4b7a40`–`0x4bbdf0` | 48 / 54 / 54 | 69.4% | 100.0% | `████████████` |
 | Renderer plugin loader | `0x4bbdf0`–`0x4bc210` | 5 / 5 / 5 | 100.0% | 100.0% | `████████████` |
 | Command line | `0x4bc210`–`0x4bc360` | 3 / 3 / 3 | 100.0% | 100.0% | `████████████` |
 | Draw queue and vector helpers | `0x4bc360`–`0x4bcfc7` | 9 / 10 / 10 | 78.5% | 100.0% | `████████████` |
-| Outside mapped modules |  | 48 / 60 / 60 | 57.4% | 100.0% | `████████████` |
+| Outside mapped modules |  | 45 / 60 / 60 | 39.9% | 100.0% | `████████████` |
 <!-- progress:end -->
 
 `// FUNCTION:` marks a function that has passed the byte matcher;

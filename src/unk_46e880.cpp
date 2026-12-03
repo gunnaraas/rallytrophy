@@ -9,12 +9,6 @@
 
 // The quad every light draws (original: 0x509420, 0x2c bytes per vertex).
 static EffectVertex s_quad[4];
-extern "C" void CarLightBaseCtorAlias();
-extern "C" char CarLightVftableAlias;
-extern "C" void CarLightCtorAlias();
-#pragma comment(linker, "/alternatename:_CarLightBaseCtorAlias=??0EffectBase@@QAE@XZ")
-#pragma comment(linker, "/alternatename:_CarLightVftableAlias=??_7CarLight@@6B@")
-#pragma comment(linker, "/alternatename:??0CarLight@@QAE@XZ=_CarLightCtorAlias")
 
 // Static initialiser of s_quad: wrapper (CRT table entry), vector constructor, atexit registration
 // and vector destructor thunk.
@@ -35,66 +29,48 @@ typedef void Generated_46e8b0();
 // SYMBOL: _$E19
 typedef void Generated_46e8c0();
 
-extern "C" {
-__declspec(naked)
-// FUNCTION: RALLYTROPHY 0x46e8e0
-// SYMBOL: CarLightCtorAlias
-// Assembly and 239-byte body extent: REA Evidence ev_2fcd008b5b236b178b7a656af7a693903afcc6f3db4ce24f4b73a94d12479368.
-void CarLightCtorAlias()
+// NONMATCHING: RALLYTROPHY 0x46e8e0
+// 229 vs 239 bytes, 83 differing: the original clears flags bit 1 first and keeps -1 in ecx (colour stores last); ours schedules flags/colour differently. Tried flags|=1 placement x2, colour local, loops (168 B).
+// Also resets the shared glow quad (zero normals/second uv set, white colour).
+CarLight::CarLight()
 {
-    __asm {
-        push esi
-        mov esi, ecx
-        call CarLightBaseCtorAlias
-        mov dl, byte ptr [esi+0cch]
-        xor eax, eax
-        mov ecx, 03f800000h
-        and dl, 0fdh
-        mov byte ptr [esi+0cch], dl
-        mov dword ptr [esi+0c0h], eax
-        mov dword ptr [esi], offset CarLightVftableAlias
-        mov dword ptr [esi+128h], ecx
-        mov dword ptr [esi+12ch], ecx
-        mov dword ptr [esi+130h], ecx
-        mov dword ptr [esi+0c4h], ecx
-        mov dword ptr [esi+0c8h], ecx
-        or ecx, 0ffffffffh
-        mov dword ptr [esi+124h], eax
-        mov dword ptr [esi+138h], eax
-        mov dword ptr [esi+0b8h], eax
-        mov dword ptr [esi+0bch], eax
-        or dl, 1
-        mov dword ptr [esi+8], eax
-        mov dword ptr [s_quad+0ch], eax
-        mov dword ptr [s_quad+10h], eax
-        mov dword ptr [s_quad+14h], eax
-        mov dword ptr [s_quad+38h], eax
-        mov dword ptr [s_quad+3ch], eax
-        mov dword ptr [s_quad+40h], eax
-        mov dword ptr [s_quad+64h], eax
-        mov dword ptr [s_quad+68h], eax
-        mov dword ptr [s_quad+6ch], eax
-        mov dword ptr [s_quad+90h], eax
-        mov dword ptr [s_quad+94h], eax
-        mov dword ptr [s_quad+98h], eax
-        mov dword ptr [s_quad+28h], eax
-        mov dword ptr [s_quad+24h], eax
-        mov dword ptr [s_quad+54h], eax
-        mov dword ptr [s_quad+50h], eax
-        mov dword ptr [s_quad+80h], eax
-        mov dword ptr [s_quad+7ch], eax
-        mov dword ptr [s_quad+0ach], eax
-        mov dword ptr [s_quad+0a8h], eax
-        mov byte ptr [esi+0cch], dl
-        mov eax, esi
-        mov dword ptr [s_quad+18h], ecx
-        mov dword ptr [s_quad+44h], ecx
-        mov dword ptr [s_quad+70h], ecx
-        mov dword ptr [s_quad+9ch], ecx
-        pop esi
-        ret
-    }
-}
+    flags &= ~2;
+    unkc0 = 0;
+    exponent = 1.0f;
+    size = 1.0f;
+    scale = 1.0f;
+    radiusA = 1.0f;
+    radiusB = 1.0f;
+    texture = 0;
+    mirror = 0;
+    unkb8 = 0;
+    unkbc = 0;
+    flags |= 1;
+    unk8 = 0;
+    s_quad[0].normal.x = 0.0f;
+    s_quad[0].normal.y = 0.0f;
+    s_quad[0].normal.z = 0.0f;
+    s_quad[1].normal.x = 0.0f;
+    s_quad[1].normal.y = 0.0f;
+    s_quad[1].normal.z = 0.0f;
+    s_quad[2].normal.x = 0.0f;
+    s_quad[2].normal.y = 0.0f;
+    s_quad[2].normal.z = 0.0f;
+    s_quad[3].normal.x = 0.0f;
+    s_quad[3].normal.y = 0.0f;
+    s_quad[3].normal.z = 0.0f;
+    s_quad[0].v2 = 0.0f;
+    s_quad[0].u2 = 0.0f;
+    s_quad[1].v2 = 0.0f;
+    s_quad[1].u2 = 0.0f;
+    s_quad[2].v2 = 0.0f;
+    s_quad[2].u2 = 0.0f;
+    s_quad[3].v2 = 0.0f;
+    s_quad[3].u2 = 0.0f;
+    s_quad[0].color = 0xffffffff;
+    s_quad[1].color = 0xffffffff;
+    s_quad[2].color = 0xffffffff;
+    s_quad[3].color = 0xffffffff;
 }
 
 // FUNCTION: RALLYTROPHY 0x46e9d0

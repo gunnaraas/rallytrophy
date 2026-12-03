@@ -37,6 +37,8 @@ class StageSounds {
 public:
     BYTE unk0[0xa0c];
     float placed[0x48 / 4];            // 0xa0c: 0x48-byte records
+    BYTE unk1[0x1310 - 0xa0c - 0x48];
+    Vector3 slots[8];                  // 0x1310: checkpoint positions, indexed by the digit in the name
     void FUN_00414fe0(PlaceObj* o);    // 0x414fe0
     void FUN_004150b0(PlaceObj* o);    // 0x4150b0
     void FUN_00416010();               // 0x416010

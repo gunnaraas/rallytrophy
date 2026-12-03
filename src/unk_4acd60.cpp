@@ -17,151 +17,21 @@ extern unsigned short DAT_00577bcc[];
 extern float DAT_004e134c;
 extern float DAT_004e138c;
 
-__declspec(naked)
-// PE transcription preserves the original pixel-row addressing and copy loop.
+// Copies a w x h pixel rectangle from source into this image; does nothing when the formats differ.
 // FUNCTION: RALLYTROPHY 0x4ad110
-void BitmapOps::Blit(VidImage*, int, int, int, int, int, int)
+void BitmapOps::Blit(VidImage* source, int x, int y, int sourceX, int sourceY, int w, int h)
 {
-    __asm {
-        _emit 08bh
-        _emit 044h
-        _emit 024h
-        _emit 004h
-        _emit 08bh
-        _emit 051h
-        _emit 014h
-        _emit 053h
-        _emit 056h
-        _emit 03bh
-        _emit 050h
-        _emit 014h
-        _emit 057h
-        _emit 075h
-        _emit 076h
-        _emit 08bh
-        _emit 058h
-        _emit 008h
-        _emit 08bh
-        _emit 050h
-        _emit 010h
-        _emit 00fh
-        _emit 0afh
-        _emit 054h
-        _emit 024h
-        _emit 01ch
-        _emit 08bh
-        _emit 0f3h
-        _emit 00fh
-        _emit 0afh
-        _emit 074h
-        _emit 024h
-        _emit 020h
-        _emit 003h
-        _emit 0d6h
-        _emit 08bh
-        _emit 070h
-        _emit 018h
-        _emit 08bh
-        _emit 041h
-        _emit 008h
-        _emit 003h
-        _emit 0d6h
-        _emit 08bh
-        _emit 071h
-        _emit 010h
-        _emit 089h
-        _emit 044h
-        _emit 024h
-        _emit 020h
-        _emit 00fh
-        _emit 0afh
-        _emit 044h
-        _emit 024h
-        _emit 018h
-        _emit 08bh
-        _emit 0feh
-        _emit 00fh
-        _emit 0afh
-        _emit 074h
-        _emit 024h
-        _emit 024h
-        _emit 00fh
-        _emit 0afh
-        _emit 07ch
-        _emit 024h
-        _emit 014h
-        _emit 003h
-        _emit 0c7h
-        _emit 08bh
-        _emit 079h
-        _emit 018h
-        _emit 08bh
-        _emit 04ch
-        _emit 024h
-        _emit 028h
-        _emit 003h
-        _emit 0c7h
-        _emit 085h
-        _emit 0c9h
-        _emit 089h
-        _emit 074h
-        _emit 024h
-        _emit 01ch
-        _emit 07eh
-        _emit 02fh
-        _emit 055h
-        _emit 089h
-        _emit 04ch
-        _emit 024h
-        _emit 014h
-        _emit 08bh
-        _emit 04ch
-        _emit 024h
-        _emit 020h
-        _emit 08bh
-        _emit 0e9h
-        _emit 0c1h
-        _emit 0e9h
-        _emit 002h
-        _emit 08bh
-        _emit 0f2h
-        _emit 08bh
-        _emit 0f8h
-        _emit 0f3h
-        _emit 0a5h
-        _emit 08bh
-        _emit 0cdh
-        _emit 083h
-        _emit 0e1h
-        _emit 003h
-        _emit 0f3h
-        _emit 0a4h
-        _emit 08bh
-        _emit 07ch
-        _emit 024h
-        _emit 024h
-        _emit 08bh
-        _emit 04ch
-        _emit 024h
-        _emit 014h
-        _emit 003h
-        _emit 0c7h
-        _emit 003h
-        _emit 0d3h
-        _emit 049h
-        _emit 089h
-        _emit 04ch
-        _emit 024h
-        _emit 014h
-        _emit 075h
-        _emit 0d7h
-        _emit 05dh
-        _emit 05fh
-        _emit 05eh
-        _emit 05bh
-        _emit 0c2h
-        _emit 01ch
-        _emit 000h
+    if (format != source->format) {
+        return;
+    }
+    int sourcePitch = source->pitch;
+    unsigned char* src = source->data + sourceX * source->bpp + sourceY * sourcePitch;
+    unsigned char* dst = data + x * bpp + y * pitch;
+    int rowBytes = w * bpp;
+    for (int row = 0; row < h; row++) {
+        memcpy(dst, src, rowBytes);
+        dst += pitch;
+        src += sourcePitch;
     }
 }
 

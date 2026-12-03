@@ -3,117 +3,32 @@
 
 typedef List<Texture*> TextureList;
 
-__declspec(naked)
-// PE transcription preserves the original free-list and successor-link update order.
+// Allocates (or recycles) a node and links it after `previous` (never null).
 // FUNCTION: RALLYTROPHY 0x4aed60
-void TextureInsertList::InsertAfter(Node*, Texture*)
+void TextureInsertList::InsertAfter(Node* previous, Texture* texture)
 {
-    __asm {
-        _emit 056h
-        _emit 08bh
-        _emit 0f1h
-        _emit 08bh
-        _emit 046h
-        _emit 008h
-        _emit 085h
-        _emit 0c0h
-        _emit 075h
-        _emit 028h
-        _emit 06ah
-        _emit 00ch
-        _emit 0e8h
-        _emit 005h
-        _emit 025h
-        _emit 001h
-        _emit 000h
-        _emit 083h
-        _emit 0c4h
-        _emit 004h
-        _emit 085h
-        _emit 0c0h
-        _emit 074h
-        _emit 016h
-        _emit 0c7h
-        _emit 040h
-        _emit 004h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 0c7h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 0c7h
-        _emit 040h
-        _emit 008h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 0ebh
-        _emit 00ch
-        _emit 033h
-        _emit 0c0h
-        _emit 0ebh
-        _emit 008h
-        _emit 08bh
-        _emit 008h
-        _emit 089h
-        _emit 04eh
-        _emit 008h
-        _emit 0ffh
-        _emit 04eh
-        _emit 010h
-        _emit 08bh
-        _emit 04ch
-        _emit 024h
-        _emit 008h
-        _emit 08bh
-        _emit 054h
-        _emit 024h
-        _emit 00ch
-        _emit 089h
-        _emit 050h
-        _emit 008h
-        _emit 08bh
-        _emit 011h
-        _emit 089h
-        _emit 048h
-        _emit 004h
-        _emit 089h
-        _emit 001h
-        _emit 08bh
-        _emit 0cah
-        _emit 085h
-        _emit 0c9h
-        _emit 089h
-        _emit 010h
-        _emit 074h
-        _emit 00ah
-        _emit 089h
-        _emit 041h
-        _emit 004h
-        _emit 0ffh
-        _emit 046h
-        _emit 00ch
-        _emit 05eh
-        _emit 0c2h
-        _emit 008h
-        _emit 000h
-        _emit 089h
-        _emit 046h
-        _emit 004h
-        _emit 0ffh
-        _emit 046h
-        _emit 00ch
-        _emit 05eh
-        _emit 0c2h
-        _emit 008h
-        _emit 000h
+    Node* node = m_free;
+    if (!node) {
+        node = (Node*)operator new(sizeof(Node));
+        if (node) {
+            node->prev = 0;
+            node->next = 0;
+            node->data = 0;
+        } else node = 0;
+    } else {
+        m_free = node->next;
+        m_freeCount--;
     }
+    node->data = texture;
+    node->prev = previous;
+    node->next = previous->next;
+    previous->next = node;
+    if (node->next) {
+        node->next->prev = node;
+    } else {
+        m_tail = node;
+    }
+    m_count++;
 }
 
 // FUNCTION: RALLYTROPHY 0x4aee00

@@ -26,254 +26,38 @@ void TriNode::FitAll(TriMesh* m)
     } while (n != 0);
 }
 
-__declspec(naked)
+// Fits the node box around the vertices of the triangles in its index list.
 // FUNCTION: RALLYTROPHY 0x4185b0
-void TriNode::FitBox(TriMesh*)
+void TriNode::FitBox(TriMesh* m)
 {
-    __asm {
-        _emit 08bh
-        _emit 044h
-        _emit 024h
-        _emit 004h
-        _emit 08bh
-        _emit 051h
-        _emit 024h
-        _emit 055h
-        _emit 08bh
-        _emit 068h
-        _emit 018h
-        _emit 00fh
-        _emit 0bfh
-        _emit 002h
-        _emit 0c1h
-        _emit 0e0h
-        _emit 006h
-        _emit 08bh
-        _emit 044h
-        _emit 028h
-        _emit 028h
-        _emit 056h
-        _emit 08bh
-        _emit 070h
-        _emit 004h
-        _emit 089h
-        _emit 031h
-        _emit 08bh
-        _emit 070h
-        _emit 008h
-        _emit 089h
-        _emit 071h
-        _emit 004h
-        _emit 08bh
-        _emit 070h
-        _emit 00ch
-        _emit 089h
-        _emit 071h
-        _emit 008h
-        _emit 08bh
-        _emit 070h
-        _emit 004h
-        _emit 089h
-        _emit 071h
-        _emit 00ch
-        _emit 08bh
-        _emit 070h
-        _emit 008h
-        _emit 08bh
-        _emit 040h
-        _emit 00ch
-        _emit 089h
-        _emit 041h
-        _emit 014h
-        _emit 08bh
-        _emit 041h
-        _emit 020h
-        _emit 085h
-        _emit 0c0h
-        _emit 089h
-        _emit 071h
-        _emit 010h
-        _emit 00fh
-        _emit 08eh
-        _emit 0aah
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 053h
-        _emit 057h
-        _emit 08bh
-        _emit 0dah
-        _emit 089h
-        _emit 044h
-        _emit 024h
-        _emit 014h
-        _emit 00fh
-        _emit 0bfh
-        _emit 003h
-        _emit 0c1h
-        _emit 0e0h
-        _emit 006h
-        _emit 003h
-        _emit 0c5h
-        _emit 08dh
-        _emit 070h
-        _emit 028h
-        _emit 0bfh
-        _emit 003h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 08bh
-        _emit 016h
-        _emit 0d9h
-        _emit 042h
-        _emit 004h
-        _emit 0d8h
-        _emit 019h
-        _emit 0dfh
-        _emit 0e0h
-        _emit 0f6h
-        _emit 0c4h
-        _emit 001h
-        _emit 074h
-        _emit 007h
-        _emit 08bh
-        _emit 042h
-        _emit 004h
-        _emit 089h
-        _emit 001h
-        _emit 0ebh
-        _emit 013h
-        _emit 0d9h
-        _emit 042h
-        _emit 004h
-        _emit 0d8h
-        _emit 059h
-        _emit 00ch
-        _emit 0dfh
-        _emit 0e0h
-        _emit 0f6h
-        _emit 0c4h
-        _emit 041h
-        _emit 075h
-        _emit 006h
-        _emit 08bh
-        _emit 042h
-        _emit 004h
-        _emit 089h
-        _emit 041h
-        _emit 00ch
-        _emit 0d9h
-        _emit 042h
-        _emit 008h
-        _emit 0d8h
-        _emit 059h
-        _emit 004h
-        _emit 0dfh
-        _emit 0e0h
-        _emit 0f6h
-        _emit 0c4h
-        _emit 001h
-        _emit 074h
-        _emit 008h
-        _emit 08bh
-        _emit 042h
-        _emit 008h
-        _emit 089h
-        _emit 041h
-        _emit 004h
-        _emit 0ebh
-        _emit 013h
-        _emit 0d9h
-        _emit 042h
-        _emit 008h
-        _emit 0d8h
-        _emit 059h
-        _emit 010h
-        _emit 0dfh
-        _emit 0e0h
-        _emit 0f6h
-        _emit 0c4h
-        _emit 041h
-        _emit 075h
-        _emit 006h
-        _emit 08bh
-        _emit 042h
-        _emit 008h
-        _emit 089h
-        _emit 041h
-        _emit 010h
-        _emit 0d9h
-        _emit 042h
-        _emit 00ch
-        _emit 0d8h
-        _emit 059h
-        _emit 008h
-        _emit 0dfh
-        _emit 0e0h
-        _emit 0f6h
-        _emit 0c4h
-        _emit 001h
-        _emit 074h
-        _emit 008h
-        _emit 08bh
-        _emit 052h
-        _emit 00ch
-        _emit 089h
-        _emit 051h
-        _emit 008h
-        _emit 0ebh
-        _emit 013h
-        _emit 0d9h
-        _emit 042h
-        _emit 00ch
-        _emit 0d8h
-        _emit 059h
-        _emit 014h
-        _emit 0dfh
-        _emit 0e0h
-        _emit 0f6h
-        _emit 0c4h
-        _emit 041h
-        _emit 075h
-        _emit 006h
-        _emit 08bh
-        _emit 042h
-        _emit 00ch
-        _emit 089h
-        _emit 041h
-        _emit 014h
-        _emit 083h
-        _emit 0c6h
-        _emit 004h
-        _emit 04fh
-        _emit 075h
-        _emit 082h
-        _emit 08bh
-        _emit 044h
-        _emit 024h
-        _emit 014h
-        _emit 083h
-        _emit 0c3h
-        _emit 002h
-        _emit 048h
-        _emit 089h
-        _emit 044h
-        _emit 024h
-        _emit 014h
-        _emit 00fh
-        _emit 085h
-        _emit 060h
-        _emit 0ffh
-        _emit 0ffh
-        _emit 0ffh
-        _emit 05fh
-        _emit 05bh
-        _emit 05eh
-        _emit 05dh
-        _emit 0c2h
-        _emit 004h
-        _emit 000h
+    Tri* tris = m->tris;
+    TVert* first = tris[idx[0]].v[0];
+    mn[0] = first->x;
+    mn[1] = first->y;
+    mn[2] = first->z;
+    mx[0] = first->x;
+    mx[1] = first->y;
+    mx[2] = first->z;
+    for (int i = 0; i < count; i++) {
+        Tri* t = &tris[idx[i]];
+        for (int k = 0; k < 3; k++) {
+            TVert* v = t->v[k];
+            if (v->x < mn[0]) {
+                mn[0] = v->x;
+            } else if (v->x > mx[0]) {
+                mx[0] = v->x;
+            }
+            if (v->y < mn[1]) {
+                mn[1] = v->y;
+            } else if (v->y > mx[1]) {
+                mx[1] = v->y;
+            }
+            if (v->z < mn[2]) {
+                mn[2] = v->z;
+            } else if (v->z > mx[2]) {
+                mx[2] = v->z;
+            }
+        }
     }
 }
 

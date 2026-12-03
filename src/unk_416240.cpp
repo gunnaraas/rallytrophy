@@ -16,201 +16,29 @@ void* S10Stage::SoundForRoll(int i)
     return r;
 }
 
-__declspec(naked)
-// FUNCTION: RALLYTROPHY 0x416980
-int* S10Stage::FindZone(float*)
+// NONMATCHING: RALLYTROPHY 0x416980
+// Nearest zone (XZ distance squared < 1e6) of the stage cell under p, or null. Built 165 vs original 189 bytes: the original
+// re-reads last/first from the cell vector each iteration (guard's last-first is not CSE'd into the loop bound, p[2] is
+// spilled to the stack) while we keep them in registers. Tried: index/iterator/Size() forms, F3 copy of p, dz-first order.
+S10Zone* S10Stage::FindZone(float* p)
 {
-    __asm {
-        _emit 083h
-        _emit 0ech
-        _emit 00ch
-        _emit 055h
-        _emit 056h
-        _emit 057h
-        _emit 08bh
-        _emit 07ch
-        _emit 024h
-        _emit 01ch
-        _emit 08bh
-        _emit 0f1h
-        _emit 057h
-        _emit 033h
-        _emit 0edh
-        _emit 0e8h
-        _emit 0ech
-        _emit 0a6h
-        _emit 0ffh
-        _emit 0ffh
-        _emit 08bh
-        _emit 0c8h
-        _emit 08bh
-        _emit 086h
-        _emit 0cch
-        _emit 024h
-        _emit 000h
-        _emit 000h
-        _emit 083h
-        _emit 0c1h
-        _emit 00ch
-        _emit 085h
-        _emit 0c0h
-        _emit 00fh
-        _emit 084h
-        _emit 08bh
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 08bh
-        _emit 041h
-        _emit 044h
-        _emit 085h
-        _emit 0c0h
-        _emit 00fh
-        _emit 084h
-        _emit 080h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 08bh
-        _emit 051h
-        _emit 048h
-        _emit 02bh
-        _emit 0d0h
-        _emit 0f7h
-        _emit 0c2h
-        _emit 0fch
-        _emit 0ffh
-        _emit 0ffh
-        _emit 0ffh
-        _emit 074h
-        _emit 073h
-        _emit 053h
-        _emit 0c7h
-        _emit 044h
-        _emit 024h
-        _emit 020h
-        _emit 000h
-        _emit 024h
-        _emit 074h
-        _emit 049h
-        _emit 033h
-        _emit 0f6h
-        _emit 08bh
-        _emit 0d8h
-        _emit 085h
-        _emit 0dbh
-        _emit 075h
-        _emit 004h
-        _emit 033h
-        _emit 0c0h
-        _emit 0ebh
-        _emit 008h
-        _emit 08bh
-        _emit 041h
-        _emit 048h
-        _emit 02bh
-        _emit 0c3h
-        _emit 0c1h
-        _emit 0f8h
-        _emit 002h
-        _emit 03bh
-        _emit 0f0h
-        _emit 07dh
-        _emit 046h
-        _emit 08bh
-        _emit 047h
-        _emit 008h
-        _emit 0d9h
-        _emit 007h
-        _emit 08bh
-        _emit 051h
-        _emit 044h
-        _emit 089h
-        _emit 044h
-        _emit 024h
-        _emit 018h
-        _emit 08bh
-        _emit 004h
-        _emit 0b2h
-        _emit 0d8h
-        _emit 060h
-        _emit 014h
-        _emit 08dh
-        _emit 014h
-        _emit 0b2h
-        _emit 0d9h
-        _emit 044h
-        _emit 024h
-        _emit 018h
-        _emit 083h
-        _emit 0c0h
-        _emit 014h
-        _emit 0d8h
-        _emit 060h
-        _emit 008h
-        _emit 0d9h
-        _emit 0c0h
-        _emit 0d8h
-        _emit 0c9h
-        _emit 0d9h
-        _emit 0c2h
-        _emit 0d8h
-        _emit 0cbh
-        _emit 0deh
-        _emit 0c1h
-        _emit 0ddh
-        _emit 0dah
-        _emit 0ddh
-        _emit 0d8h
-        _emit 0d8h
-        _emit 054h
-        _emit 024h
-        _emit 020h
-        _emit 0dfh
-        _emit 0e0h
-        _emit 0f6h
-        _emit 0c4h
-        _emit 001h
-        _emit 074h
-        _emit 009h
-        _emit 08bh
-        _emit 02ah
-        _emit 0d9h
-        _emit 05ch
-        _emit 024h
-        _emit 020h
-        _emit 046h
-        _emit 0ebh
-        _emit 0abh
-        _emit 0ddh
-        _emit 0d8h
-        _emit 046h
-        _emit 0ebh
-        _emit 0a6h
-        _emit 05bh
-        _emit 05fh
-        _emit 05eh
-        _emit 08bh
-        _emit 0c5h
-        _emit 05dh
-        _emit 083h
-        _emit 0c4h
-        _emit 00ch
-        _emit 0c2h
-        _emit 004h
-        _emit 000h
-        _emit 05fh
-        _emit 05eh
-        _emit 08bh
-        _emit 0c5h
-        _emit 05dh
-        _emit 083h
-        _emit 0c4h
-        _emit 00ch
-        _emit 0c2h
-        _emit 004h
-        _emit 000h
+    S10Zone* found = 0;
+    S10CellSub* zones = &Cell(p)->sub;
+    if (soundPointCount != 0 && zones->first != 0 && (zones->last - zones->first)) {
+        float best = 1000000.0f;
+        for (int i = 0; i < (int)zones->Size(); i++) {
+            S10Zone** it = &zones->first[i];
+            float dz = p[2];
+            float dx = p[0] - (*it)->pos[0];
+            dz -= (*it)->pos[2];
+            float d2 = dz * dz + dx * dx;
+            if (d2 < best) {
+                found = *it;
+                best = d2;
+            }
+        }
     }
+    return found;
 }
 
 struct S10Raw { int d[16]; int a; int b; };

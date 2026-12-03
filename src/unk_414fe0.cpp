@@ -25,17 +25,16 @@ __forceinline const char* PlaceStr::Chars6()
     if (ptr[-1] != 0 && ptr[-1] != (char)0xff) {
         if (MaxSize() < n)
             Xlen();
-        char* p = ptr;
-        if (p == 0 || (c = p[-1]) == 0 || c == (char)0xff) {
+        if (ptr != 0 && (c = ptr[-1]) != 0 && c != (char)0xff) {
             if (n == 0) {
-                if (ptr != 0)
-                    Eos(0);
-            } else if (res < n)
+                ptr[-1] = c - 1;
+                Tidy(0);
+            } else
                 Copy(n);
         } else if (n == 0) {
-            p[-1] = c - 1;
-            Tidy(0);
-        } else
+            if (ptr != 0)
+                Eos(0);
+        } else if (res < n)
             Copy(n);
     }
     if (ptr != 0)
@@ -43,218 +42,20 @@ __forceinline const char* PlaceStr::Chars6()
     return ptr + 6;
 }
 
-__declspec(naked)
-// PE transcription preserves the original inlined name-string access and slot indexing.
-// FUNCTION: RALLYTROPHY 0x414fe0
-void StageSounds::FUN_00414fe0(PlaceObj*)
+// NONMATCHING: RALLYTROPHY 0x414fe0
+// Built 204 vs original 205 bytes: in the inlined Chars6 the original keeps the buffer pointer in eax and the character in cl
+// (cmp cl,0xff = 3 bytes); we get ecx/al. Tried ~15 forms (p vs ptr locals, c scope/type, branch order).
+// Stores the placement's position (f[5..7]) into the checkpoint slot numbered by the 7th character of its 7-character
+// name ('0'-based digit; slot 0 for other names).
+void StageSounds::FUN_00414fe0(PlaceObj* o)
 {
-    __asm {
-        _emit 053h
-        _emit 08bh
-        _emit 05ch
-        _emit 024h
-        _emit 008h
-        _emit 055h
-        _emit 08bh
-        _emit 0e9h
-        _emit 08bh
-        _emit 08bh
-        _emit 01ch
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 033h
-        _emit 0c0h
-        _emit 083h
-        _emit 0f9h
-        _emit 007h
-        _emit 00fh
-        _emit 085h
-        _emit 094h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 056h
-        _emit 08dh
-        _emit 0b3h
-        _emit 014h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 057h
-        _emit 08bh
-        _emit 07eh
-        _emit 008h
-        _emit 083h
-        _emit 0ffh
-        _emit 006h
-        _emit 072h
-        _emit 077h
-        _emit 08bh
-        _emit 046h
-        _emit 004h
-        _emit 085h
-        _emit 0c0h
-        _emit 074h
-        _emit 070h
-        _emit 08ah
-        _emit 040h
-        _emit 0ffh
-        _emit 084h
-        _emit 0c0h
-        _emit 074h
-        _emit 059h
-        _emit 03ch
-        _emit 0ffh
-        _emit 074h
-        _emit 055h
-        _emit 08bh
-        _emit 0ceh
-        _emit 0e8h
-        _emit 07eh
-        _emit 0dah
-        _emit 0feh
-        _emit 0ffh
-        _emit 03bh
-        _emit 0c7h
-        _emit 073h
-        _emit 005h
-        _emit 0e8h
-        _emit 0e0h
-        _emit 07fh
-        _emit 00ah
-        _emit 000h
-        _emit 08bh
-        _emit 046h
-        _emit 004h
-        _emit 085h
-        _emit 0c0h
-        _emit 074h
-        _emit 01fh
-        _emit 08ah
-        _emit 048h
-        _emit 0ffh
-        _emit 084h
-        _emit 0c9h
-        _emit 074h
-        _emit 018h
-        _emit 080h
-        _emit 0f9h
-        _emit 0ffh
-        _emit 074h
-        _emit 013h
-        _emit 085h
-        _emit 0ffh
-        _emit 075h
-        _emit 026h
-        _emit 0feh
-        _emit 0c9h
-        _emit 088h
-        _emit 048h
-        _emit 0ffh
-        _emit 057h
-        _emit 08bh
-        _emit 0ceh
-        _emit 0e8h
-        _emit 0b1h
-        _emit 0d6h
-        _emit 0feh
-        _emit 0ffh
-        _emit 0ebh
-        _emit 01fh
-        _emit 085h
-        _emit 0ffh
-        _emit 075h
-        _emit 00eh
-        _emit 085h
-        _emit 0c0h
-        _emit 074h
-        _emit 017h
-        _emit 057h
-        _emit 08bh
-        _emit 0ceh
-        _emit 0e8h
-        _emit 0ffh
-        _emit 0d8h
-        _emit 0feh
-        _emit 0ffh
-        _emit 0ebh
-        _emit 00dh
-        _emit 039h
-        _emit 07eh
-        _emit 00ch
-        _emit 073h
-        _emit 008h
-        _emit 057h
-        _emit 08bh
-        _emit 0ceh
-        _emit 0e8h
-        _emit 040h
-        _emit 0dah
-        _emit 0feh
-        _emit 0ffh
-        _emit 08bh
-        _emit 076h
-        _emit 004h
-        _emit 085h
-        _emit 0f6h
-        _emit 074h
-        _emit 004h
-        _emit 0c6h
-        _emit 046h
-        _emit 0ffh
-        _emit 0ffh
-        _emit 08dh
-        _emit 046h
-        _emit 006h
-        _emit 0ebh
-        _emit 005h
-        _emit 0b8h
-        _emit 044h
-        _emit 013h
-        _emit 04eh
-        _emit 000h
-        _emit 00fh
-        _emit 0beh
-        _emit 000h
-        _emit 05fh
-        _emit 083h
-        _emit 0e8h
-        _emit 030h
-        _emit 05eh
-        _emit 08bh
-        _emit 04bh
-        _emit 014h
-        _emit 08bh
-        _emit 053h
-        _emit 018h
-        _emit 08dh
-        _emit 004h
-        _emit 040h
-        _emit 08dh
-        _emit 084h
-        _emit 085h
-        _emit 010h
-        _emit 013h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 008h
-        _emit 08bh
-        _emit 04bh
-        _emit 01ch
-        _emit 05dh
-        _emit 089h
-        _emit 050h
-        _emit 004h
-        _emit 089h
-        _emit 048h
-        _emit 008h
-        _emit 05bh
-        _emit 0c2h
-        _emit 004h
-        _emit 000h
-    }
+    int n = 0;
+    if (o->name.len == 7)
+        n = *o->name.Chars6() - '0';
+    Vector3* slot = &slots[n];
+    slot->x = o->f[5];
+    slot->y = o->f[6];
+    slot->z = o->f[7];
 }
 
 // point * rotation rows (stride 16) + trans into result, a hand-written x87 block in the original

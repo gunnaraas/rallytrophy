@@ -836,6 +836,18 @@ WrappedGlyphFont::WrappedGlyphFont(RenderDevice* device, const char* fontName, f
     texture = 0;
 }
 
+// NONMATCHING: RALLYTROPHY 0x4a95d0
+// Same size (141 bytes), 1 differing byte: the original's unwind state for the body is 2 (built 0); like the constructor
+// at 0x4a9520 it needs two more EH states before the Sprite member (empty-dtor bases on GlyphFont gave 1/1 and broke the ctor).
+WrappedGlyphFont::~WrappedGlyphFont()
+{
+    delete map;
+    delete glyphs;
+    delete ids;
+    delete sprite.texture;
+    delete texture;
+}
+
 // NONMATCHING: RALLYTROPHY 0x4a9660
 // Same size; the original loads sprite.unk9c into eax before the zero stores and or's it later.
 // Uploads the font image as the glyph atlas texture and sets up the atlas material.

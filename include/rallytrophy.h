@@ -74,7 +74,7 @@ public:
     virtual void vf31();
     virtual void vf32();
     virtual void SetRenderState(int state, int value); // 0x84
-    virtual void vf34();
+    virtual int GetRenderState(int state); // 0x88
     virtual void vf35(class Sprite* material); // 0x8c: select the material
     virtual void vf36();
     virtual void vf37();
