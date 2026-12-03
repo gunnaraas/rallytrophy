@@ -849,29 +849,32 @@ int FUN_00487b30(const char* format, ...)
     return vsprintf(DAT_0056541c, format, args);
 }
 
-// NONMATCHING: RALLYTROPHY 0x4885a0
-// Built 236 / original 236 bytes: only the schedule differs, the original stores the two ':' and the terminator in
-// source order between the divisions, ours hoists the constant stores to the top (tried colon locals, reorderings).
+// FUNCTION: RALLYTROPHY 0x4885a0
+// Formats a split difference as "+MM:SS:hh". Written with a running index: with constant offsets the compiler hoists
+// the ':' and terminator stores to the top (the original stores them in place between the divisions).
 void FormatSplitTime(int time, char* text)
 {
+    int i = 1;
     text[0] = time >= 0 ? '+' : '-';
     if (time < 0)
         time = -time;
     int minutes = time / 60000;
-    text[1] = minutes / 10 % 10 + '0';
-    text[2] = minutes % 10 + '0';
-    text[3] = ':';
-    text[4] = time / 10000 % 6 + '0';
-    text[5] = time / 1000 % 10 + '0';
-    text[6] = ':';
-    text[7] = time / 100 % 10 + '0';
-    text[8] = time / 10 % 10 + '0';
-    text[9] = 0;
+    text[i++] = minutes / 10 % 10 + '0';
+    text[i++] = minutes % 10 + '0';
+    text[i++] = ':';
+    text[i++] = time / 10000 % 6 + '0';
+    text[i++] = time / 1000 % 10 + '0';
+    text[i++] = ':';
+    text[i++] = time / 100 % 10 + '0';
+    text[i++] = time / 10 % 10 + '0';
+    text[i++] = 0;
 }
 
 // NONMATCHING: RALLYTROPHY 0x486be0
 // Built 320 / original 320 bytes: the original computes minutes / 10 right after minutes and keeps it in ebx, ours
 // does the ones-digit division first (same family as FormatTimeDelta 0x4822b0; tried reorderings, minutes - q * 10).
+// Also tried: ones/tens declaration order, q hoisted via comma/tens %= 10/char temps/register/array, minutes %= 10 (all
+// 36 or worse; tens-first gives the magic multiply first but then idiv(tens) before idiv(ones)).
 void FormatSessionTime(int time, char* text)
 {
     int i = 1;

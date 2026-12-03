@@ -19,11 +19,12 @@ void RaceScene::FUN_00411170(float* view, S6Ctx* ctx)
     if (F(0x9e8, int) != 0)
         Refresh();
 }
-// NONMATCHING: RALLYTROPHY 0x411260
-// built 54 vs original 60 bytes: the original hoists elems.first into ebx once (loop tests ebx, never reloads) yet re-reads this->first for the index; ours keeps it in eax. Tried a hoisted local, F() index, manual break loop (strength-reduces or spills).
+// FUNCTION: RALLYTROPHY 0x411260
+// History: plain elems.Has(i) kept first in eax (54 bytes); tried hoisted local, F() index, break loop. Exact via a pointer-to-vector alias (v->Has(i)) for the test while the index reads elems.first.
 void RaceScene::FUN_00411260()
 {
-    for (unsigned int i = 0; elems.Has(i); i++)
+    S6Vec* v = &elems;
+    for (unsigned int i = 0; v->Has(i); i++)
         elems.first[i]->Sync();
     Finish();
 }
@@ -35,11 +36,12 @@ void RaceScene::FUN_004112a0(void* race)
         elems.first[i]->Set58((int)race, (int)this);
 }
 
-// NONMATCHING: RALLYTROPHY 0x4112e0
-// built 56 vs original 62 bytes: same elems.first hoist-into-ebx pattern as 0x411260 (ebp holds the arg, ebx the hoisted first).
+// FUNCTION: RALLYTROPHY 0x4112e0
+// History: elems.Has(i) built 56 vs 62; fixed by the same v->Has(i) alias as 0x411260.
 void RaceScene::FUN_004112e0(int a)
 {
-    for (unsigned int i = 0; elems.Has(i); i++)
+    S6Vec* v = &elems;
+    for (unsigned int i = 0; v->Has(i); i++)
         ((S6Elem*)elems.first[i])->Fn(a);
 }
 

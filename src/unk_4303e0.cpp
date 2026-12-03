@@ -3135,10 +3135,10 @@ int Game::FUN_00437770(int unused)
 }
 
 // ---- Group G17 (draft GH, continued) ----
-// NONMATCHING: RALLYTROPHY 0x437cc0
-// The original adds `fld size; fadd x` (and schedules a few stores differently); VC6 always emits `fld x; fadd size`
-// here, whatever the operand order (42 bytes).
+// FUNCTION: RALLYTROPHY 0x437cc0
 // Draws a size x 32 slice (u 0.2-0.3 of the full height) of the sprite at 0x1390dc at (x, y): one step of a bar.
+// History: VC6 emits `fld x; fadd size` for `size + x` in any operand order; computing the right edge as
+// `right = size; right += x` gives the original `fld size; fadd x`.
 void Game::FUN_00437cc0(float x, float y, float size)
 {
     Vec2 uvs[4], positions[4];
@@ -3149,9 +3149,11 @@ void Game::FUN_00437cc0(float x, float y, float size)
     uvs[1].x = uvs[2].x = 0.3f;
     uvs[2].y = uvs[3].y = 1.0f;
     color.value = 0xffffffff;
+    float right = size;
+    right += x;
     positions[0].x = positions[3].x = x;
     positions[0].y = positions[1].y = y;
-    positions[1].x = positions[2].x = size + x;
+    positions[1].x = positions[2].x = right;
     positions[2].y = positions[3].y = h + y;
     DAT_0056b0ac->vf35(sprite1390dc);
     ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
@@ -3233,24 +3235,24 @@ void Game::FUN_00435f50(float x, float y)
     ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
 }
 
-// NONMATCHING: RALLYTROPHY 0x4360c0
-// Same instructions and order; the original stack frame is 8 bytes larger (two more dword temps), so every local
-// offset differs by 8 (33 bytes). Not reproduced by extra locals.
+// FUNCTION: RALLYTROPHY 0x4360c0
 // Draws one cell of the flags atlas (sprite 0x1390f8: 4 columns x 16 rows) at (x, y), size (w, h) scaled to the screen.
+// History: the frame was 8 bytes too small until the colour was initialised before the column/row temps (so they
+// no longer share its slot); the x stores of vertices 1/2 are written 2-then-1 to match the original store order.
 void Game::FUN_004360c0(float x, float y, float w, float h, int flag)
 {
     Vec2 uvs[4], positions[4];
     Color color;
+    color.value = 0xffffffff;
     int column = flag & 3;
     int row = flag >> 2;
     uvs[0].x = uvs[3].x = column * 0.25f;
     uvs[0].y = uvs[1].y = row * 0.0625f;
-    uvs[1].x = uvs[2].x = (column + 1.0f) * 0.25f;
+    uvs[2].x = uvs[1].x = (column + 1.0f) * 0.25f;
     uvs[2].y = uvs[3].y = (row + 1.0f) * 0.0625f;
-    color.value = 0xffffffff;
     positions[0].x = positions[3].x = x;
     positions[0].y = positions[1].y = y;
-    positions[1].x = positions[2].x = DAT_0056aea8 * w + x;
+    positions[2].x = positions[1].x = DAT_0056aea8 * w + x;
     positions[2].y = positions[3].y = DAT_0056aeac * h + y;
     DAT_0056b0ac->vf35(flags);
     ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);

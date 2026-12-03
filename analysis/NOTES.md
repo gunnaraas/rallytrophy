@@ -1048,3 +1048,29 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
     differ, but size 1410 -> 1393 vs 1422, not kept). Untried: that form plus an explicit `Player**` cursor.
     0x48a920: x184/x510 are moved to fresh slots before the row loop ([0x1c]->[0x30], [0x20]->[0x1c]); an inline
     identity helper folds away; a two-float struct assignment is untested.
+
+## Levers from 2026-12-03 (asm -> C++ conversion day, ~20 near misses matched)
+- **Unwind map shows extra destructible members.** If `tools/ehmap.py` lists objects destroyed with a shared empty dtor
+  (0x402c90) that our class lacks, add them as typed members with an inline empty `~T(){}` (same layout). Matched
+  WrappedGlyphFont ctor/dtor (GlyphColor at +0x120, GlyphTail at +0x148). Out-of-line dtors add calls; keep them inline.
+- **Reference local for a dead arg slot.** `GrowArray& o = *out;` puts the loop iterator in the original's dead
+  argument slot (TimedLists::Collect).
+- **Pointer alias in a loop test.** `S6Vec* v = &elems; for (i = 0; v->Has(i); i++) elems.first[i]->F();` hoists
+  `first` into ebx for the test while the body re-reads `this->first` (RaceScene 0x411260 / 0x4112e0).
+- **`double` accumulator over separate statements** in the original's fld order: `double z = a*w1; z += b*w2; ...`
+  (TriangleCircumcircle::Calculate). Single expressions are reordered by VC6.
+- **Accumulator to fix fld/fadd operand order:** `float right = size; right += x;` gives `fld size; fadd x` where
+  `size + x` / `x + size` both give `fld x` (Game 0x437cc0).
+- **Chained assignment order** sets fst/fstp order: `a[2].x = a[1].x = v;` (Game 0x4360c0).
+- **Running index for byte stores:** `text[i++] = ':'` keeps colon/terminator stores in place; constant offsets get
+  hoisted (FormatSplitTime).
+- **Read a member into a local right after a store** to move its load earlier (`int u = sprite.unk9c;`,
+  WrappedGlyphFont::CreateTexture).
+- **Plain-copy float local inside a forceinline helper** pins one component's load order (CarEmitterC::AddTo).
+- **Volatile store barrier (fakematch).** `*(volatile int*)&unk40 = 0;` orders the race-mode Reset stores
+  (Replay/Ghost/Single/NetRace::Reset); a volatile reference to bitfield flags gives one load/and/store per clear
+  (T_56b0b0::Update3D). Use only when it makes the function exact, with a `// fakematch:` comment.
+- **Naked-predecessor effect, again.** Converting a naked asm body can flip the NEXT function (string operator+
+  0x408fd0 after Config::Validate) - that match was an artefact of the asm predecessor.
+- **Header-count effect, again.** Four more public declarations in `File` flipped FUN_004a2440; the methods are now
+  declared only under RT_FILE_TYPED_LAYOUT / RT_FILE_CHUNK_HELPERS.

@@ -208,6 +208,7 @@ void gcd_disconnect_all(void)
 
 // NONMATCHING: RALLYTROPHY 0x47f3b0
 // Only the scheduling of one store differs: the original writes req->state = DONE before loading req->sendBuf.
+// 2026-12-03: local for sendBuf, if/else callback split, comma-free assignment order, volatile-free reorders: all 11 or worse.
 void gcd_think(void)
 {
     int fromlen;
@@ -429,6 +430,7 @@ void gcd_encrypt(char* buf, int len)
 
 // NONMATCHING: RALLYTROPHY 0x47faa0
 // The original re-reads the saddr argument from the stack for *result instead of reusing the register copy (21 bytes).
+// 2026-12-03: found/else-branch/hent-ternary/early-return forms give 173 bytes (else path uses edi, not the stack arg); none reload saddr.
 int get_sockaddr(const char* host, unsigned short port, struct sockaddr_in* saddr, void** result)
 {
     void* found = saddr;

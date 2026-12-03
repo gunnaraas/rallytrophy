@@ -148,6 +148,8 @@ extern int DAT_00502418[3][2]; // {2,1}, {0,2}, {1,0}: the two axes kept when pr
 // NONMATCHING: RALLYTROPHY 0x4b3ee0
 // 429/429 bytes, one instruction displaced: the original loads ecx = 2 (default axis) after the third fabs/fstp, VC6 hoists it
 // above the first fabs for every source form tried.
+// 2026-12-03: ~25 more forms (ternary/nested/else-assigned axis, axis declared before/between the nx/ny/nz lines, unsigned axis,
+// float locals for the fabs results, reordered compares/locals) all keep 37 bytes or get worse.
 // Point-in-triangle test: drops the axis of the largest normal component and solves p - a = s (b - a) + t (c - a) in 2D.
 char __cdecl fun_004b3ee0(float* p, float* n, float* a, float* b, float* c)
 {

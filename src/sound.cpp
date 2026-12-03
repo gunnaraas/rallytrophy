@@ -261,9 +261,9 @@ void T_56b0b0::Stop3D(SoundSource* source)
     source->culled = 0;
 }
 
-// NONMATCHING: RALLYTROPHY 0x499a10
+// FUNCTION: RALLYTROPHY 0x499a10
 // The original clears the three flag groups with separate load/and/store steps; VC6 merges them into one
-// mask here (21 bytes shorter, otherwise identical).
+// mask unless the flags are written through a volatile reference (2026-12-03: exact that way).
 // original: FUN_00499a10
 // Pushes changed parameters of a playing 3D source to its voice.
 void T_56b0b0::Update3D(SoundSource* source)
@@ -329,9 +329,10 @@ void T_56b0b0::Update3D(SoundSource* source)
             AIL_update_3D_position((H3DSAMPLE)voice->handle, 0.0f);
         }
     }
-    source->flags.changedFile = 0;
-    source->flags.changed = 0;
-    source->flags.changed3D = 0;
+    volatile SoundFlags& clear = source->flags; // fakematch: the original clears each group with its own load/and/store
+    clear.changedFile = 0;
+    clear.changed = 0;
+    clear.changed3D = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x499ce0

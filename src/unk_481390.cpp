@@ -381,6 +381,7 @@ void FormatTime(int time, char* text)
 // NONMATCHING: RALLYTROPHY 0x4822b0
 // Built 306 / original 309 bytes: the original computes minutes / 10 right after minutes and keeps it in ebp for the
 // tens digit; ours defers that division (tried declaration order, started = i, locals for every digit).
+// Same lever as FormatSessionTime 0x486be0: the deferred q = minutes / 10 survives every declaration-order/temp form tried.
 void FormatTimeDelta(int time, char* text)
 {
     int minutes = time / 60000;
