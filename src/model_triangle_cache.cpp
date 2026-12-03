@@ -819,9 +819,10 @@ void LoadingScreen::Draw(RenderDevice* screen, int unused)
 // Compiler-generated SpriteQuad destructor (vector destructors of both vertex arrays), called by Draw's EH unwind.
 typedef void Generated_4a94c0();
 
-// NONMATCHING: RALLYTROPHY 0x4a9520
-// 166 vs 170 bytes: the original's constructor has two more EH unwind states before the Sprite member
-// (state 2 at the Sprite constructor); the font base's members that carry them are unknown.
+
+// FUNCTION: RALLYTROPHY 0x4a9520
+// The two EH states before the Sprite unwinds come from the GlyphColor (0x120) and GlyphTail (0x148) members
+// with empty inline destructors (original calls the shared empty dtor 0x402c90).
 WrappedGlyphFont::WrappedGlyphFont(RenderDevice* device, const char* fontName, float sx, float sy)
 {
     texture = 0;
@@ -836,9 +837,7 @@ WrappedGlyphFont::WrappedGlyphFont(RenderDevice* device, const char* fontName, f
     texture = 0;
 }
 
-// NONMATCHING: RALLYTROPHY 0x4a95d0
-// Same size (141 bytes), 1 differing byte: the original's unwind state for the body is 2 (built 0); like the constructor
-// at 0x4a9520 it needs two more EH states before the Sprite member (empty-dtor bases on GlyphFont gave 1/1 and broke the ctor).
+// FUNCTION: RALLYTROPHY 0x4a95d0
 WrappedGlyphFont::~WrappedGlyphFont()
 {
     delete map;

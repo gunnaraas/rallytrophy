@@ -582,6 +582,7 @@ static float Pacejka(float x, float B, float C, float D, float E)
 // NONMATCHING: RALLYTROPHY 0x46d5d0
 // built 281 vs original 281 bytes, 22 differing: original reads car->0x130 before the fstp and keeps lea edi; the zero-spin
 // branch is emitted first in the original (here last); original copies inertia/extraTorque into locals up front.
+// 2026-12-03: tried fabs(f) inline/af/as temps, !(>=)/swapped compares, declaration orders of I/wheelTorque/brake, Drivetrain* instead of reference: all >= 22 bytes.
 void Wheel::IntegrateSpin(float dt)
 {
     float brakeTorque = extraTorque;

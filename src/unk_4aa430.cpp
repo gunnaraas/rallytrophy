@@ -21,31 +21,36 @@ float GlyphFont::GetWidth(const char* text, int raw)
 }
 
 // NONMATCHING: RALLYTROPHY 0x4aa460
-// built 306 / orig 306 bytes, 25 differ: original stores the text cursor to its stack slot after the first length test (we do it before the call) and sums glyph b+w+a as (b+w)+a (we emit b+a+w); tried cursor/decl/sum reorderings
+// built 306 / orig 306 bytes, 2 differ (1 insn): original sums glyph b+w+a as (b+w)+a (add ebp,ecx; add ebp,[eax]); we emit b+a+w (memory operand first). tried cursor/decl/sum reorderings
+// 2026-12-03: guarded do-while (if (i < len) { p = text; do {...; i++; p++;} while (i < len); }) fixed the cursor-store placement and the p++ tail (27 -> 2 bytes); ~60 sum spellings (locals, grouping, commuted, const/ref glyph, unsigned gw) all compile to the same b+a+w
 float GlyphFont::GetWidthW(const unsigned short* text, int raw)
 {
     float maxW = 0.0f;
     float w = 0.0f;
-    const unsigned short* p = text;
-    for (unsigned i = 0; i < FUN_004c2414(text); i++) {
-        int notLast = i < FUN_004c2414(text) - 1;
-        unsigned short c = *p;
-        if (c == ' ') {
-            w += spaceW;
-        } else if (c == '\n') {
-            if (w > maxW) maxW = w;
-            w = 0.0f;
-        } else {
-            int idx = c - firstChar;
-            if (idx < 0 || idx >= mapCount) idx = 5;
-            FontGlyph* g = &glyphs[map[idx]];
-            int gw = g->w;
-            if (gw) {
-                w += g->b + gw + g->a;
-                if (notLast) w += spacing;
+    unsigned i = 0;
+    if (i < FUN_004c2414(text)) {
+        const unsigned short* p = text;
+        do {
+            int notLast = i < FUN_004c2414(text) - 1;
+            unsigned short c = *p;
+            if (c == ' ') {
+                w += spaceW;
+            } else if (c == '\n') {
+                if (w > maxW) maxW = w;
+                w = 0.0f;
+            } else {
+                int idx = c - firstChar;
+                if (idx < 0 || idx >= mapCount) idx = 5;
+                FontGlyph* g = &glyphs[map[idx]];
+                int gw = g->w;
+                if (gw) {
+                    w += g->b + gw + g->a;
+                    if (notLast) w += spacing;
+                }
             }
-        }
-        p++;
+            i++;
+            p++;
+        } while (i < FUN_004c2414(text));
     }
     if (w > maxW) maxW = w;
     if (raw == 0) return maxW * scaleX;

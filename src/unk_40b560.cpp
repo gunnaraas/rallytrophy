@@ -137,13 +137,14 @@ static __forceinline void AddHandles(std::vector<TimedEntry>& v, GrowArray* out)
         out->Add(((TimedItem*)it->ptr)->handle);
 }
 
-// NONMATCHING: RALLYTROPHY 0x40b9b0
-// Same size (399 bytes), 9 differing bytes: only the stack slots of the loop temporaries differ in the second (a) loop;
-// tried one loop pair, a __forceinline helper per vector, separate iterator variables.
+// FUNCTION: RALLYTROPHY 0x40b9b0
+// History: second loop's slots drifted (9 bytes) with a pointer param; a reference local `o` for the second loop matches.
 void TimedLists::Collect(GrowArray* out)
 {
     AddHandles(b, out);
-    AddHandles(a, out);
+    GrowArray& o = *out;
+    for (std::vector<TimedEntry>::iterator it = a.begin(); it != a.end(); ++it)
+        o.Add(((TimedItem*)it->ptr)->handle);
 }
 
 // FUNCTION: RALLYTROPHY 0x40bb40

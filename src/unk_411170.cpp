@@ -50,17 +50,16 @@ void RaceScene::FUN_00411320(int a)
     ((ModelTextures*)((BYTE*)this + 0xd4))->Upload(a);
 }
 
-// NONMATCHING: RALLYTROPHY 0x411350
-// built 258 vs original 258 bytes, 22 differing: only the x87/store scheduling of the first vcc call (fstp/fld and the obj->x/y/z stores interleave differently). Tried statement orders of the pos copies and saved/3000 stores (all 60 permutations), struct copy.
+// FUNCTION: RALLYTROPHY 0x411350
 void RaceScene::FUN_00411350(S6Device* dev, S6View* view)
 {
-    S6Object* obj = object;
-    obj->x = view->x;
-    obj->y = view->y;
-    obj->z = view->z;
+    object->x = view->x;
+    object->y = view->y;
+    object->z = view->z;
     float saved = view->unk128;
     view->unk128 = 3000.0f;
     dev->vcc(view->Get12c(), 1.0f, view->Get124(), view->Get128(), 1);
+    S6Object* obj = object;
     dev->v84(5, 0);
     dev->va8(8);
     obj->v4(0);

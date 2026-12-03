@@ -51,8 +51,7 @@ VidImage* VidImage::Create(int w, int h, int fmt)
         int rowBytes = bpp * w;
         data = (unsigned char*)fun_004c1276(rowBytes * h);
         if (!data) {
-            std::string msg(PTR_s_Out_of_memory_0050216c);
-            throw std::logic_error(msg);
+            throw std::logic_error(std::string(PTR_s_Out_of_memory_0050216c));
         }
         palette = 0;
         width = w;

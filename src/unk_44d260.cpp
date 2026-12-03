@@ -721,6 +721,7 @@ inline int FB1_Count(const PlayerVector& v) { return v.begin() == 0 ? 0 : (int)(
 
 // original: FUN_0044e960
 // NONMATCHING: RALLYTROPHY 0x44e960 -- 195/195 bytes, 22 differ: original keeps the game pointer in esi (loaded before the localPlayers branch) and stores +0x28 before +0x24; built reloads it into ecx.
+// 2026-12-03: tried game declared before/after count, temps for the two +1 values, 1+x, FB1_GAME inline, open-coded count: all 22 bytes.
 void SaveGame::FillHeader()
 {
     RaceMode* race = (RaceMode*)DAT_00501450;

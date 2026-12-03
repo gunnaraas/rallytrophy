@@ -355,7 +355,8 @@ typedef void Generated_474c20();
 typedef void Generated_474c40();
 
 // NONMATCHING: RALLYTROPHY 0x474a80
-// 401/401 bytes: depth sum terms load y,z,x where the original loads y,x,z (its induction pointer is the y field); ~20 association/order forms tried.
+// 401/401 bytes, 13 differing: depth sum terms load z,y,x where the original loads y,x,z (its induction pointer is the y field); ~20 association/order forms tried.
+// 2026-12-03: `const Vec3& q = quad->position` for the sphere copy fixes the induction pointer (18 -> 13); float locals/double temps/p[-1] pointer/+= chains tried, none fix the term order.
 // Evidence: ev_891367692d4806af0183bd305b094926435ef0d1cedc9f3f8ca0eb406ea0a6a6.
 // Cull each segment and submit its quad with depth accumulated in target y,x,z order.
 void SkidMarks::Render(RenderDevice* device, Camera* camera)
@@ -374,11 +375,12 @@ void SkidMarks::Render(RenderDevice* device, Camera* camera)
     SkidSeg* s = seg;
     for (int i = 0; i < n; i++, s++) {
         EffectVertex* quad = s->v;
-        sphere.center[0] = quad->position.x;
-        sphere.center[1] = quad->position.y;
-        sphere.center[2] = quad->position.z;
+        const Vec3& q = quad->position;
+        sphere.center[0] = q.x;
+        sphere.center[1] = q.y;
+        sphere.center[2] = q.z;
         if (frustum.Test(&sphere)) {
-            float depth = (view[14] + view[2] * quad->position.x) + (view[6] * quad->position.y + view[10] * quad->position.z);
+            float depth = view[6] * quad->position.y + view[2] * quad->position.x + view[10] * quad->position.z + view[14];
             device->DrawQuad(quad, texture, depth);
         }
     }

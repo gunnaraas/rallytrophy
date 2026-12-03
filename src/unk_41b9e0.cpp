@@ -28,6 +28,7 @@ static __forceinline void Z3(ScenePoint& v){ v.z = 0; v.y = 0; v.x = 0; }
 
 // NONMATCHING: RALLYTROPHY 0x41ba60
 // 75/75 bytes, 6 differ: plane term p[1]*q[0] loads in the other fld/fmul order and the sign temp sits in the planes slot (esp+0xc) instead of esp+0x10; ~12 source shapes tried.
+// Today: 24 operand-order/accumulate forms are all identical (6 bytes); a dummy `const float* r = p;` with `r[1] * q[0]` fixes the fmul order (2 bytes left, only the sign temp slot esp+0xc vs 0x10) but is a steering copy, not kept; decl-order/loop-form/planes++ variants leave the slot unchanged.
 // Bit i is set when p lies on the negative side of plane i (6 planes of a,b,c,d).
 unsigned int CarBody::PlaneMask(const float* planes, const float* p)
 {

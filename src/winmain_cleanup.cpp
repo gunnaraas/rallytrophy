@@ -4,6 +4,7 @@
 // NONMATCHING: RALLYTROPHY 0x4a3a00
 // 266/266 bytes; the renderer-loader pointer lands in esi instead of ecx (mov ecx,[0x56b980]; cmp ecx,edi; mov esi,ecx).
 // Tried local copies, if-init, for-once, explicit dtor + operator delete, store before delete.
+// 2026-12-03: also tried ~20 more forms (global-first store, loop-once, Release-block reorder/local device, tail variants); all stay at 3 bytes.
 // original: FUN_004a3a00
 void FUN_004a3a00(void)
 {
