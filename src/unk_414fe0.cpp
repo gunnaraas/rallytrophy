@@ -46,6 +46,8 @@ __forceinline const char* PlaceStr::Chars6()
 // Built 204 vs original 205 bytes: in the inlined Chars6 the original keeps the buffer pointer in eax and the character in cl
 // (cmp cl,0xff = 3 bytes); we get ecx/al. Tried ~15 forms (p vs ptr locals, c scope/type, branch order).
 // 2026-12-03: also tried unsigned c, p/q pointer locals, c in first test, split c reads, swapped Copy/Tidy branches, register c: no change.
+// 2026-12-03 (rung 2): ~45 more variants (RC refcount macro/unsigned char, Shared() helper, c scope/init/int, ptr locals, MaxSize forms, branch order): all 204 bytes; only n!=0-first else-if reaches 205 but changes layout (worse).
+// 2026-12-03: real std::string (name[6], at(6), c_str, begin) inlines _Tidy/_Copy: 148-165 bytes, no use. Faithful VC6 _Grow(n,trim)/_Freeze inline members: 204 again (identical code).
 // Stores the placement's position (f[5..7]) into the checkpoint slot numbered by the 7th character of its 7-character
 // name ('0'-based digit; slot 0 for other names).
 void StageSounds::FUN_00414fe0(PlaceObj* o)

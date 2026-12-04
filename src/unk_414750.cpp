@@ -58,20 +58,20 @@ ZoneInfo* ZoneStage::FindZone(const float* p)
 struct TrkVec { float x, y, z; ~TrkVec() {} TrkVec operator-(const TrkVec& o) const; };
 
 // Appends a track point at the body's current position once it is more than 10 units from the last one.
-// NONMATCHING: RALLYTROPHY 0x4149d0 (built ~300 vs orig 324 bytes; orig keeps obj/body in edi/eax and x*x live on the x87 stack across the sqrt, built folds differently and picks other registers; tried local refs, Size() helper, repeated sum expressions, xx temp; 12-03: all 36 term-order permutations of the len2/sqrt expressions, body/m local (shrinks to 313-316), obj alias, TrackPoint* last: no change)
+// NONMATCHING: RALLYTROPHY 0x4149d0 (built ~300 vs orig 324 bytes; orig keeps obj/body in edi/eax and x*x live on the x87 stack across the sqrt, built folds differently and picks other registers; tried local refs, Size() helper, repeated sum expressions, xx temp; 12-03: all 36 term-order permutations of the len2/sqrt expressions, body/m local (shrinks to 313-316), obj alias, TrackPoint* last: no change; 12-03b: size gap closed (322 -> 324) by `100.0f < expr` inside an if-block with the sum written twice (no len2 local, no early return), 261 -> 248 differing bytes; the orig still keeps x*x live across the sqrt and the Size() inline/regalloc differs; also tried 36 compare/sqrt term-order pairs, L2() forceinline helper, double len2; round 2: float/double xx temp with 4 compare x 2 sqrt groupings, !(.. <= 100.0f) form (322), TrackVec& pts ref (300), obj local (251), both (302): none below 248)
 void TrackOwner::AddPoint()
 {
     int n = pts.Size();
     TrkVec pos = {obj->body->m[12], obj->body->m[13], obj->body->m[14]};
     TrackPoint& last = pts.first[n - 1];
     TrkVec d = pos - *(TrkVec*)last.pos;
-    float len2 = d.y * d.y + d.z * d.z + d.x * d.x;
-    if (len2 <= 100.0f) return;
-    TrackPoint tp;
-    memcpy(&tp, obj->body->m, 0x40);
-    tp.distance = (float)sqrt(len2) + last.distance;
-    tp.index = n;
-    pts.Insert(pts.last, 1, &tp);
+    if (100.0f < d.x * d.x + d.y * d.y + d.z * d.z) {
+        TrackPoint tp;
+        memcpy(&tp, obj->body->m, 0x40);
+        tp.distance = (float)sqrt(d.x * d.x + d.y * d.y + d.z * d.z) + last.distance;
+        tp.index = n;
+        pts.Insert(pts.last, 1, &tp);
+    }
 }
 
 struct CpVec {                            // vector<Checkpoint*> as laid out by VC6

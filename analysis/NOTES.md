@@ -1092,3 +1092,12 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
 - **Parenthesised assignment chain for `fst tmp; fstp [mem]`:** `d->age = (age = step + d->age);` (age used later)
   matched WindowRain::Update and fixed CarRain::Update; a separate `int left = n; do {...} while (--left);` counter
   gives the original's `mov ebx,eax` loop counter.
+
+## Levers from the overnight loop (2026-12-03/04)
+- Re-read a global instead of copying it into a second local (`int i = G; if (G >= end) return 0; p = &buf[G];`):
+  a copy `i = pos` merges both into one register and moves the pushes; re-reading keeps them apart
+  (FUN_004054f0 matched, 129 -> 130 bytes).
+- `if (100.0f < expr) { ... }` around the body, with the sum written again inside `sqrt`, instead of a `len2` local
+  and an early return (TrackOwner::AddPoint 322 -> 324, size exact).
+- Counted array walk as `for (int k = 8; k; k--) { T* p = &arr[8 - k]; ... }` instead of `p++` (one byte shorter
+  loop head; FUN_004a1390 287 -> 286, size exact).

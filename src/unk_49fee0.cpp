@@ -573,6 +573,7 @@ inline void XformInPlace(Vec3Slot* point, const float* matrix)
 
 // NONMATCHING: RALLYTROPHY 0x4a1390
 // 2026-12-03: 287 vs 286 bytes, 198 differing bytes (was 251 B / 266 before the changes below). Frame, ix slot, src in esi, dword copies via ternary on Pod ints and the in-place x87 helper (as an inline function it gives the ebp frame) match; the transform loop keeps its induction pointer in a slot. Left: corner-loop register picks (original n=edx, iy=edi, iz=ecx; ours n=edi, iy=ebx, iz=edx) and the transform-loop pointer/counter homes. No effect: declaration order of ix/iy/iz/n (4 variants), row-level c++ pointer, operand order of the position adds, pointer-compare loop (worse).
+// 2026-12-03 (rung 2, size gap): transform loop as for (k = 8; k; k--) with Vec3Slot* p = &ob->corners[8 - k] and p->x/y/z += position gives 286 B (size exact), 54 differing bytes (the plain i<8 index loop gives 58; the counted p++ loop was 287 B). No effect: do-while/--left, k-- with p++, operand-order adds, i down, pointer compare (297 B), copied position (300 B), bare corners[i] (284 B); corner loop n in for-init / n++ in index / computed index (57, 302, 292 B). tools/permute.py, 168 rounds (~2400 variants), no improvement on 54 B.
 // 2026-12-03 (later): also no effect: ix/iy/iz declared up front, running Pod* c++, n++ in the for header, n declared in for-init, swapped ternary arms, != loop tests (285 B, 209 diff), hoisted min/max Pod pointers.
 void __stdcall FUN_004a1390(Obstacle* ob, AiBody* src)
 {
@@ -589,12 +590,12 @@ void __stdcall FUN_004a1390(Obstacle* ob, AiBody* src)
                 n++;
             }
     // Into world space: rotate by the body matrix (translation = row 3), then add the position.
-    Vec3Slot* p = ob->corners;
-    for (int i = 8; i != 0; i--, p++) {
+    for (int k = 8; k; k--) {
+        Vec3Slot* p = &ob->corners[8 - k];
         XformInPlace(p, src->matrix);
-        p->x = src->position.x + p->x;
-        p->y = src->position.y + p->y;
-        p->z = p->z + src->position.z;
+        p->x += src->position.x;
+        p->y += src->position.y;
+        p->z += src->position.z;
     }
 }
 

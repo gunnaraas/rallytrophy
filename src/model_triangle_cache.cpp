@@ -30,6 +30,10 @@ typedef void Generated_4a66a0();
 // 308 vs 309 bytes: same control flow and calls; the register assignment is rotated (original keeps the device
 // factory in ebp, the image in ebx, the flags in edi; ebp-based [ebp+0] costs the extra byte). Declaration order
 // permutations make no difference. 2026-12-03: ~30 variants (late textures, direct device->textures, copies, order) 83 -> 79 bytes best.
+// 2026-12-03 (rung 2): ~40 more variants, all 79 or worse at 308 bytes: textures/source/flags declaration order and
+// deferred assignment, const/register qualifiers, reading width/height from locals or image, textures after Load
+// (gives 309 bytes but 189 diff: textures then lives in ebx via [edi+N]), direct device->textures. Allocation is by
+// weight, not order: built ranks textures>image>flags, original image>flags>textures.
 void Texture::Upload(RenderDevice* device)
 {
     if (uploaded & 1)

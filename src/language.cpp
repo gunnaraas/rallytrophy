@@ -168,35 +168,37 @@ done:
     return length;
 }
 
-// NONMATCHING: RALLYTROPHY 0x4054f0
-// Same loop as the original; differs only in where edi/ebx are pushed and the early-out epilogue (129 vs 130 bytes).
+// FUNCTION: RALLYTROPHY 0x4054f0
+// Before 2026-12-03: same loop as the original, differing only in where edi/ebx are pushed and the early-out epilogue (129 vs 130 bytes).
 // 2026-12-03 tried: early return, i = pos before/inside the test, p before the test, for/pre-increment loop forms:
 // any form that assigns i before the test merges i with pos in edi (120 bytes, no lea), so the base form stays.
+// 2026-12-03 (rung 2): exact with early return, `i` read from the global before the test (so edi is pushed before the
+// jl) and the test/base re-reading DAT_00507e7c; `char c` declared at function scope.
 // original: FUN_004054f0
 // Copies the next word of the current statement into `word`; returns its length.
 int __cdecl FUN_004054f0(char* word)
 {
     int length = 0;
     int started = 0;
-    int pos = DAT_00507e7c;
+    char c;
+    int i = DAT_00507e7c;
     int end = DAT_00507e80;
-    if (pos < end) {
-        int i = pos;
-        char* p = &DAT_00507e84[pos];
-        while (*p) {
-            char c = *p;
-            i++;
-            if (!FUN_004053e0(c)) {
-                word[length++] = c;
-                started = 1;
-            } else if (started) {
-                break;
-            }
-            p = &DAT_00507e84[i];
-        }
-        DAT_00507e7c = i;
-        word[length] = 0;
-        return length;
+    if (DAT_00507e7c >= end) {
+        return 0;
     }
-    return 0;
+    char* p = &DAT_00507e84[DAT_00507e7c];
+    while (*p) {
+        c = *p;
+        i++;
+        if (!FUN_004053e0(c)) {
+            word[length++] = c;
+            started = 1;
+        } else if (started) {
+            break;
+        }
+        p = &DAT_00507e84[i];
+    }
+    DAT_00507e7c = i;
+    word[length] = 0;
+    return length;
 }
