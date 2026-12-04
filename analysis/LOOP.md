@@ -1,50 +1,72 @@
-# Overnight decomp loop
+# Autonomous decomp loop
 
-The autonomous loop runs from this file. Read it again at the start of every iteration.
-Repo: this checkout, branch `loop-overnight` (from main). PR: one open PR from `loop-overnight` to main.
-Scratch: `$S` = the session scratchpad; workspaces live under `$S/ws/`, the attempt ledger is `$S/tried.txt`.
+The loop runs from this file. Read it again at the start of every iteration.
+Goal: 100% byte-exact, readable C++ for every function. The loop does not stop before that.
+Repo: this checkout, working branch `loop-overnight` (from main), one open PR from it to main.
+Scratch: `$S` = the session scratchpad; workspaces live under `$S/ws/`.
+Ledger: `analysis/loop-tried.txt`, one line per attempt: `<rung> <address>` (committed, survives restarts).
 Rules: AGENTS.md "Source quality rules". Typed C++ only. Asm bodies are not matches. No raw offsets. A `volatile` or
-steering alias is allowed only with `// fakematch:` and only when it makes the function exact.
+steering alias is allowed only with `// fakematch:` and only when it makes the function exact. These rules hold at
+every rung; creativity goes into how the C++ is written and built, never into dropping them.
 
-## Run without interruption
-- Never ask the user anything and never stop to wait for them. When something is ambiguous, take the conservative
-  choice (keep NONMATCHING, drop the doubtful edit) and write it into the iteration's log line.
+## Never stop
+- There is no stop condition except 100%. Running out of ideas is not one: climb to the next rung of the ladder.
+- Never ask the user anything and never wait for them. When something is ambiguous, take the conservative choice
+  (keep NONMATCHING, drop the doubtful edit) and write it into the iteration's log line.
 - Never launch the game.
-- A failure in one iteration does not end the loop: revert that iteration's files (`git checkout -- <paths>`),
-  log the failure, go on to the next iteration.
-- Hard stop: the first iteration that ends after 07:30 local time, or when the build cannot be brought back to
-  `DIFF 0 / COMPILE FAILED 0` after a revert to the last commit. The loop never stops because matches dry up; it
-  moves to the next tier instead.
+- A failed iteration (bad merge, broken build, crashed agent) is reverted (`git checkout -- <paths>`, or
+  `git reset --hard` to the last pushed commit if needed), logged, and the loop goes on.
+- Daily checkpoint: the first iteration that ends after 07:30 local time writes a summary line to
+  analysis/PROGRESS.md, updates the PR description with totals, and merges the PR if its checks pass and the last
+  full match run was clean. Then it branches `loop-<YYYYMMDD>` from the new main, opens a new draft PR, and goes on.
 
-## Target tiers (rotate; never pick a function already in `$S/tried.txt` twice tonight)
+## The ladder
+Pick targets from the lowest rung that still has an untried function (no ledger line at that rung). When a rung
+has gone a full iteration with no exact match and no byte gain, move up. After the top rung, start again at rung 1
+(ledger lines from earlier passes no longer block a function; each pass uses the new knowledge in NOTES.md).
 1. Near misses: NONMATCHING at the original size, fewest differing bytes first (`analysis/nonmatching-triage.md`,
    Built == Orig).
-2. Size gaps: smallest |Built - Orig| first. Agent brief also gets the "Size gaps" section below.
+2. Size gaps: smallest |Built - Orig| first. The agent brief adds the "Size gaps" section.
 3. Least-tried: NONMATCHING whose `// NONMATCHING:` note has the fewest dated attempt lines.
-4. Readability: in matched files, replace remaining unnamed fields, `field_xx`/`unk` members and casts through
-   `char*` with typed members. Every function must stay exact. Counts as progress for the log, not as a match.
-Use tier 1 until an iteration from it yields nothing, then tier 2, and so on; after tier 4, go back to tier 1.
-Skip third-party code (Miles, Bink, GameSpy) and anything marked "deferred" in analysis/PROGRESS.md.
+4. Readability: in matched files, replace unnamed fields, `field_xx`/`unk` members and casts through `char*` with
+   typed members. Every function must stay exact.
+5. Brute force: after the agent has made the structure right, run `tools/permute.py`, `tools/try_variants.py`,
+   `tools/declorder.py` and `tools/reorder.py` for hours, not minutes, in the background. Write new generators
+   when the existing ones don't cover a hunk (expression reassociation, temp introduction/elimination,
+   statement order, `if`/`?:`/`switch` forms, loop shapes, signed/unsigned, `int`/`short`/`char`/`bool`, enum vs int).
+6. Context: the code around a function changes its bytes. Move it between translation units, change its
+   neighbours, its position in the file, header and include order, inline definition order, which helpers are
+   inline members vs free functions vs macros, template vs plain code (naked-predecessor effect, twins.py).
+7. Types and layout: re-derive the class from all its uses (ehmap.py for destructor/EH states, calls.py for
+   call shapes): bases, empty members, unions, bitfields, member order, by-value vs by-reference returns, operator
+   overloads, std::string/vector from the VC6 headers vs hand-written.
+8. Build side: check per object whether the original used other switches (`/Og`, `/Ob1`, `/Oy-`, `/GX-`, `/Gy`,
+   `/Op`), per-function `#pragma optimize`, `#pragma pack`, `#pragma inline_depth`, or another VC6 service pack
+   (`tools/flag_sweep.py`, `tools/vc6.sh`). A change is kept only if it is per file or per function, documented in
+   NOTES.md with the evidence, and matches more without breaking anything.
+9. Evidence from outside: the 1.00 build (`tools/v100.py`), the same function in other builds or the same
+   middleware in other games, Ghidra (`tools/ghidra/`) and REA decompiles, strings and asserts near the function.
+10. Fresh eyes: a stronger agent (Opus) per function with a 100+ compile budget, told what every earlier rung found,
+    asked for a new hypothesis before any edit. Includes third-party code (Miles, Bink, GameSpy) and functions
+    marked "deferred".
+Each new lever that works goes into analysis/NOTES.md under a dated heading, and the next iterations use it.
 
 ## One iteration
-1. `git status` must be clean. Pick 4-6 targets from the current tier, one per source file (two agents never share
-   a file or a header they would edit). Append them to `$S/tried.txt`.
-2. Per target: `tools/mkws.sh $S/ws/<name>`; spawn one Sonnet agent in the background with: the workspace path,
-   the file, the function addresses, "read analysis/LOOP.md section Agent brief", and "never touch the main repo,
-   never run git". Launch all of an iteration's agents in one message, then end the turn and wait for their
-   notifications (no polling).
+1. `git status` must be clean. Pick 4-6 targets from the current rung, one per source file (two agents never share
+   a file or a header they would edit). Append `<rung> <address>` lines to the ledger.
+2. Per target: `tools/mkws.sh $S/ws/<name>`; spawn one agent in the background (Sonnet for rungs 1-7, Opus for
+   8-10) with: the workspace path, the file, the function addresses, the rung, "read analysis/LOOP.md sections
+   Agent brief and rung <n>", and "never touch the main repo, never run git". Launch all of an iteration's agents
+   in one message, then end the turn and wait for their notifications (no polling).
 3. Merge each workspace: `diff -ruN src $S/ws/<name>/src` and the same for `include`. Reject new raw offsets,
    new asm, volatiles or aliases without `// fakematch:` or kept for a partial gain, deleted history notes, and
    behaviour changes. Copy accepted files in; run `python3 -I tools/match.py --quiet <file>` for each one.
 4. Full `python3 -I tools/match.py --quiet` in the background (about 8 minutes); it must end
    `DIFF 0 / COMPILE FAILED 0` with MATCH not lower than before. If not, drop the file that caused it and rerun.
    Then `python3 -I tools/progress.py`. Every third iteration also run `python3 -I tools/triage.py`.
-5. Append one log line to analysis/PROGRESS.md (tier, targets, results). `git add` only the paths you changed;
-   commit with no co-author line; `git push`. Then `rm -rf $S/ws/*`.
+5. Append one log line to analysis/PROGRESS.md (rung, targets, results). `git add` only the paths you changed plus
+   the ledger; commit with no co-author line; `git push`. Then `rm -rf $S/ws/*`.
 6. Schedule the next iteration about one minute out.
-
-At the hard stop: write the summary line to analysis/PROGRESS.md, push, and update the PR description with the
-night's totals. Merge the PR only if its checks pass and the last full match run was clean.
 
 ## Agent brief
 You work ONLY inside your workspace directory. Never touch the main repo, never run git.
