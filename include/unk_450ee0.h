@@ -52,7 +52,9 @@ public:
     void FUN_00435f50(float a, float b); // 0x435f50
     void FUN_00435b60(int a, int b, int c, int d, int e, float f); // 0x435b60 (on DAT_0056b0c8)
     void FUN_00435430(HudPoint position); // 0x435430: draw the cursor at a point
-    BYTE unk0[0x1390c4];
+    BYTE unk0[0x1390bc];
+    TextRenderer* rankText;            // 0x1390bc: ranking / name text
+    BYTE unk1390c0[4];
     TextRenderer* text;                // 0x1390c4
     // The sound sources start at +0x139224 with a stride of 0x70: [0] move, [1] select, [2] back, [3] limit.
     void Play(int index) { ((GameSound*)((BYTE*)this + 0x139224 + index * 0x70))->FUN_0049b730(); }

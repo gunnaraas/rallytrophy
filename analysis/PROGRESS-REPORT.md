@@ -15,15 +15,15 @@ _Updated 2026-12-04 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 1871 / 2085 (89.74%) | 431,712 / 742,384 (58.15%) |
-| &nbsp;&nbsp;of which C++ | 1860 / 2085 (89.21%) | 427,724 / 742,384 (57.61%) |
+| Byte-exact | 1872 / 2085 (89.78%) | 432,409 / 742,384 (58.25%) |
+| &nbsp;&nbsp;of which C++ | 1861 / 2085 (89.26%) | 428,421 / 742,384 (57.71%) |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 11 | 3,988 |
-| Written, not yet exact | 214 | 310,672 |
+| Written, not yet exact | 213 | 309,975 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     █████████████████░░░░░░░░░░░░░ 57.61% of code bytes
-exact   █████████████████░░░░░░░░░░░░░ 58.15% of code bytes
+C++     █████████████████░░░░░░░░░░░░░ 57.71% of code bytes
+exact   █████████████████░░░░░░░░░░░░░ 58.25% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -36,7 +36,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Startup helpers | `0x401000`–`0x404d50` | 61 / 66 / 66 | 74.2% | 100.0% | `████████████` |
 | Language / text table | `0x404d50`–`0x405580` | 12 / 13 / 13 | 57.8% | 100.0% | `████████████` |
 | Config files | `0x405580`–`0x409690` | 31 / 34 / 34 | 87.0% | 100.0% | `████████████` |
-| Stage scene and collision | `0x409690`–`0x420490` | 167 / 201 / 201 | 27.4% | 100.0% | `████████████` |
+| Stage scene and collision | `0x409690`–`0x420490` | 168 / 201 / 201 | 28.2% | 100.0% | `████████████` |
 | StageTable/control/credits screens | `0x420490`–`0x4266c0` | 34 / 39 / 39 | 55.9% | 100.0% | `████████████` |
 | Mode select screen | `0x4266c0`–`0x427600` | 9 / 9 / 9 | 100.0% | 100.0% | `████████████` |
 | Game settings screen | `0x427600`–`0x4295c0` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |

@@ -109,29 +109,8 @@ inline void ColCross(const float* ca, const float* cb, float* cresult)
     __asm fstp dword ptr [eax+8]
 }
 
-struct ColVec {
-    float x, y, z;
-    void operator-=(const ColVec& v)
-    {
-        x -= v.x;
-        y -= v.y;
-        z -= v.z;
-    }
-    void operator*=(float k)
-    {
-        x = k * x;
-        y = k * y;
-        z = k * z;
-    }
-    float Length() const
-    {
-        float a = x, b = y, c = z;
-        return (float)sqrt(a * a + b * b + c * c);
-    }
-    float Dot(const ColVec& v) const { return x * v.x + y * v.y + z * v.z; }
-};
-
-// NONMATCHING: RALLYTROPHY 0x41b270
+// FUNCTION: RALLYTROPHY 0x41b270
+// 2026-12-04 (rung 7): raw offsets replaced by typed ColTri members (v, n, d, c); the dec-before-spills diff stayed until the sqrt result got a named float `len` (~45 variants total), then exact.
 // 2026-11-16 (Kimi, 2 rounds, 24 candidates): end-pointer, centre-pointer and index induction, counter recomputed from pointers, aggregate loop state, inline-helper body, scope destructors, first-loop local reuse, counter types and guard forms. Best was 6 insns at 695 bytes; nothing beat 1 insn.
 // Tried 2026-10-31 re-pass (11->1 insn): vertex loop as plain `for (k = n; k != 0; k--)` (fixes je/setup), Dot arg v[0] re-derived from tr+0x28,
 // Length as local c=z,b=y,a=x via `ColVec* q`, e1 from `float* p1 = &v[1]->x` (reproduces the dead add eax,4); only `dec ebx` still sits
@@ -159,20 +138,21 @@ void ColModel::Transform(float* m, float* t)
     ColTri* tr = tris;
     ColLocal* c = centers;
     for (int i = nTris; i != 0; i--) {
-        ColVert** v = (ColVert**)((char*)tr + 0x28);
+        ColVert** v = tr->v;
         float* p1 = &v[1]->x;
         ColVec e1 = { p1[0], p1[1], p1[2] };
         e1 -= *(ColVec*)&v[0]->x;
         ColVec e2 = *(ColVec*)&v[2]->x;
         e2 -= *(ColVec*)&v[0]->x;
-        ColCross(&e1.x, &e2.x, &tr->c[0] + 6);
-        ColVec* q = (ColVec*)tr + 2;
+        ColCross(&e1.x, &e2.x, &tr->n.x);
+        ColVec* q = &tr->n;
         {
             float c = q->z, b = q->y, a = q->x;
-            *q *= DAT_004e1348 / (float)sqrt(a * a + b * b + c * c);
+            float len = (float)sqrt(a * a + b * b + c * c);
+            *q *= DAT_004e1348 / len;
         }
-        ((float*)tr)[9] = (*((ColVec*)tr + 2)).Dot(*(ColVec*)&((ColVert**)((char*)tr + 0x28))[0]->x);
-        ColTransform((float*)tr, &c->x, M);
+        tr->d = tr->n.Dot(*(ColVec*)&tr->v[0]->x);
+        ColTransform(tr->c, &c->x, M);
         tr++;
         c++;
     }

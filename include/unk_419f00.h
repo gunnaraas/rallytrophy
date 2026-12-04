@@ -1,12 +1,42 @@
 // Collision model (0x419f30 ctor family) and its helpers 0x41b190-0x41b990. Layout inferred from pseudocode.
 #ifndef UNK_419F00_H
 #define UNK_419F00_H
+#include <math.h>
 #include "scene_object.h"
 #include "unk_418570.h"
 
 // Array element types (each has the empty dtor that the vector-deleting calls reference, 0x402c90).
 struct ColVert { int pad; float x, y, z; ~ColVert() {} };            // 0x10
-struct ColTri { float c[4]; char pad[0x30]; ~ColTri() {} };          // 0x40
+struct ColVec {
+    float x, y, z;
+    void operator-=(const ColVec& v)
+    {
+        x -= v.x;
+        y -= v.y;
+        z -= v.z;
+    }
+    void operator*=(float k)
+    {
+        x = k * x;
+        y = k * y;
+        z = k * z;
+    }
+    float Length() const
+    {
+        float a = x, b = y, c = z;
+        return (float)sqrt(a * a + b * b + c * c);
+    }
+    float Dot(const ColVec& v) const { return x * v.x + y * v.y + z * v.z; }
+};
+struct ColTri {                                                      // 0x40
+    float c[3], radius;          // 0x00 centre, bounding radius
+    short id; short pad12; int pad14;
+    ColVec n;                    // 0x18 normal
+    float d;                     // 0x24 plane distance
+    ColVert* v[3];               // 0x28
+    int e[3];                    // 0x34
+    ~ColTri() {}
+};
 struct ColLocal { float x, y, z; ~ColLocal() {} };                   // 0xc
 
 struct ColModel {

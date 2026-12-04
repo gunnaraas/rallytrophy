@@ -2,6 +2,15 @@
 #define UNK_4ADE80_H
 #include "unk_45e480.h"
 #include "unk_401cf0.h"
+// Typed view of one mesh entry held by the cache (an MSSub).
+struct CacheMesh {
+    int* material;               // 0x00
+    int unk04, unk08;
+    unsigned short vertexCount;  // 0x0c
+    unsigned short triCount;     // 0x0e
+    int unk10, unk14, unk18;
+    unsigned flags;              // 0x1c
+};
 // Typed view of CarModelCache's opaque storage; same 0x3c-byte layout.
 class ModelCacheState {
 public:

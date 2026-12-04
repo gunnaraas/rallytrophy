@@ -1191,3 +1191,9 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
     allocator tie-break in five passes) went exact when `((BYTE*)o)[0x9d] & 0x40` became `o->unk9c & 0x4000`, the
     same `test byte [reg+0x9d],0x40`. Removing raw-offset casts is a matching lever, not only cleanup: 32 NONMATCHING
     functions still have them (iteration 19 targets the closest).
+- Rung 7, iteration 19 (2026-12-04), raw offsets to typed members on six near misses: one match (ColModel::Transform,
+  which also needed the sqrt in a named `float len`), one gain (ReadMesh 74 -> 58), three readability-only. The
+  lever is real but not universal: typing the fields did not move Reload (store/cmp order), LoadRelay (frame size)
+  or DrawField (rally index register). A typed `MenuGame::stages[]` at +0x3680 broke the matched SaveGame::LoadSlot
+  (2059 vs 2053 bytes): splitting MenuGame's `unk0` pad changes LoadSlot; keep that access raw until a spelling
+  that keeps LoadSlot is found.

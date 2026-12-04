@@ -48,6 +48,7 @@ struct InsStr : std::string {
 };
 #pragma comment(linker, "/alternatename:?Eos@InsStr@@QAEXI@Z=?_Eos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")
 #pragma comment(linker, "/alternatename:?Grow@InsStr@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
+static __forceinline void Cp(ScenePoint& d, const Vector3& s) { d.x = s.x; d.y = s.y; d.z = s.z; }
 struct MatView { char pad[0xa4]; std::string name; };
 static __forceinline void Set3(float* d, float x, float y, float z) { d[0] = x; d[1] = y; d[2] = z; }
 static __forceinline void Set4(float* d, float x, float y, float z, float w) { d[0] = x; d[1] = y; d[2] = z; d[3] = w; }
@@ -294,6 +295,7 @@ void ModelFile::ReadBlock(File* file, unsigned int* size)
 // 2026-11-18: forceinline helpers around the position copy (ptr/ref/by-value/int forms, x,z,y or x,y,z store order, one or both sites, only-y or only-xz store split) all raise raw insdiff 14 -> 240-460; unchanged at 14.
 // 2026-11-18 (helper x Bal sweep 0-10): any new PosCopy helper needs Bal>=6 (Bal 0-5 give 240-344 raw); at Bal 6-10 x,y,z/assign helper = 14 (same as baseline, y store still sunk), x,z,y direct helper both sites = 26 (loads z before y), single site 46; y/z-split, zy, local-first forms 44-300. No variant below 14.
 // 2026-11-18: real std::string assign on a derived AsgStr (assign(x,0,npos), assign(x), c_str forms; Bal 0-14) for the object->name Assign: same 1328 B / 74 differing bytes at Bal 5-7,9-14 (1414/1368/1362 elsewhere; c_str forms 1380-1477); no change to the position-copy hunk, reverted. The other "Insert" is meshes.Insert (vector, not a string).
+// 2026-12-04 rung 7: all raw offsets (w[0x14..0x31], WORD(record,n), record+0x54/+0x60) replaced by typed members (record->first/second/third/fourth/fifth/scalar, local.m[12..14], boundsA.a/b/c/d) through a file-local Cp(ScenePoint&, const Vector3&) helper: 74 -> 58 differing bytes (still 1328 B). ~40 compile cycles: Cp field order xzy 71, pointer/ctor/ref-local/by-value forms 898+, reordering the position/matrix/bounds statements 115-955, matrix copy as memcpy/SceneTransform cast unchanged, name-ref local unchanged. Remaining diff is still the deferred y store of the first position copy.
 void ModelFile::ReadMesh(File* file)
 {
     ModelPartRecord* record = FUN_004af730(file);
@@ -301,16 +303,14 @@ void ModelFile::ReadMesh(File* file)
     BmfObject* object = new BmfObject;
     ((ModelRecordString*)&object->name)->Assign(*(std::string*)record, 0, std::string::npos);
     object->flags |= (unsigned char)FUN_004af890(*(std::string*)record);
-    unsigned int* w = (unsigned int*)object;
-    object->position = *(ScenePoint*)((char*)record + 0x54);
+    Cp(object->position, record->first);
     *(Matrix*)&object->local = record->transform;
-    w[0x14] = w[0x15] = w[0x16] = 0;
-    object->position = *(ScenePoint*)((char*)record + 0x54);
-    w[0x28] = WORD(record,0x20); w[0x29] = WORD(record,0x21);
-    w[0x2a] = WORD(record,0x22); w[0x2b] = WORD(record,0x23);
-    w[0x2c] = WORD(record,0x24); w[0x2d] = WORD(record,0x25);
-    w[0x2e] = WORD(record,0x1c); w[0x2f] = WORD(record,0x1d);
-    w[0x30] = WORD(record,0x1e); w[0x31] = WORD(record,0x1f);
+    object->local.m[12] = object->local.m[13] = object->local.m[14] = 0;
+    Cp(object->position, record->first);
+    Cp(object->boundsA.a, record->fourth);
+    Cp(object->boundsA.b, record->fifth);
+    Cp(object->boundsA.c, record->third);
+    object->boundsA.d = record->scalar;
     if (record->flags & 1) object->boundsA.flags |= 1;
     if (record->flags & 2) object->boundsA.flags |= 2;
     EntryVec3 scale;
@@ -334,7 +334,7 @@ void ModelFile::ReadMesh(File* file)
     }
     tag.value += start - FUN_004a5fc0(file);
     SceneEntry* entry = ((ModelLoader*)this)->ReadMesh(file, tag.value);
-    ((MeshModel*)entry)->Translate((float*)((char*)record + 0x60));
+    ((MeshModel*)entry)->Translate(&record->second.x);
     ((MeshModel*)entry)->Scale(&scale.x);
     if (!(object->boundsA.flags & 3)) ((MeshModel*)entry)->ComputeBoundsAndSphere();
     object->meshes.Insert(entry, 0.0f);
