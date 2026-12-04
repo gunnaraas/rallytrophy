@@ -5,6 +5,9 @@
 // NONMATCHING: RALLYTROPHY 0x499770
 // Register allocation only: the original (ebp frame from the inline x87 transform) keeps this in [ebp-4], the
 // source in esi and i/offset in ebx/edi and spills the voice index into the argument slot; ours keeps this in ebx.
+// 2026-12-04: ~40 compiles. `bool free` local (as in Play) is worse here (563 -> 572, sete); a local volatile SoundFlags& for the three flag clears (not kept, not exact) gives 583 bytes/409
+// differing; the same via volatile bitfields in sound.h also gives 583/409 but breaks Update3D (712 bytes, 462 differing),
+// and a volatile member breaks sound.cpp/unk_49b630.cpp compiles; `point` declared before `matrix` helps (439 -> ~436). Ref/ptr/size-local/int-i loop shapes and flag orders were worse.
 // Plays a 3D source on its voice or on a free 3D voice, positioned in
 // listener space (m_view) by an inline x87 transform.
 // original: T_56b0b0::Play3D
@@ -47,8 +50,8 @@ void T_56b0b0::Play3D(SoundSource* source)
         loops = 0;
     }
     Vector3 position;
-    const Matrix* matrix = &m_view;
     const Vector3* point = &source->position;
+    const Matrix* matrix = &m_view;
     Vector3* result = &position;
     TRANSFORM_POINT();
     AIL_set_3D_sample_playback_rate((H3DSAMPLE)voice->handle, rate);

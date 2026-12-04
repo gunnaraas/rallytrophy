@@ -40,14 +40,20 @@ struct ConfigStringErase {
 // Parses one quoted string: the text between the first two '"' characters of the statement.
 // Both throws expand file_error inline like the original (1109 vs 1069 bytes); the original runs out of inline
 // budget just before the second throw's filename string and calls assign() there.
+// 2026-12-04 (rung 3): reading DAT_00507e7c into a local `pos` once (p computed after the erase) 440 -> 413 differing
+// (1109 -> 1103). Tried without gain: bool inQuote, inQuote++, declaration order of pos/inQuote, a `value` reference,
+// do-while with a pre-test, c-first vs inQuote-first branch order (407 but different layout), twin Assign() for the
+// literal -> string of either throw (size 1051/1064, wrong half: the original's call is the m_message copy inside
+// file_error's ctor, which a twin cannot reach). Left: inQuote lands in ebx/string in edi (swapped), 18-byte copy.
 void Config::ParseString(ConfigStringEntry* entry)
 {
     int inQuote = 0;
-    if (DAT_00507e7c >= DAT_00507e80) {
+    int pos = DAT_00507e7c;
+    if (pos >= DAT_00507e80) {
         throw file_error(m_filename, "missing string\n");
     }
     ((ConfigStringErase*)&entry->m_value)->Erase(0, std::string::npos);
-    const char* p = &DAT_00507e84[DAT_00507e7c];
+    const char* p = &DAT_00507e84[pos];
     while (*p) {
         char c = *p++;
         if (c == '"') {

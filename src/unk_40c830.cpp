@@ -53,15 +53,16 @@ void StageScene::ScanEffects()
     }
 }
 
-// NONMATCHING: RALLYTROPHY 0x410f70
-// Appends the handle of every owner (plus the stage's timed lists) to `out`. 240 vs 258 bytes: the original re-reads
-// the owner vector each iteration and keeps `first` in an extra stack temporary; ours hoists it.
+// FUNCTION: RALLYTROPHY 0x410f70
+// Appends the handle of every owner (plus the stage's timed lists) to `out`.
+// 2026-12-04: was 240 vs 258 bytes (ours hoisted the vector's `first` into a register). Indexing through a reference
+// to the member (`first[i]`) keeps the original's per-iteration re-read of `first` and its extra stack temporary.
 void StageScene::CollectHandles(SceneStage* s, GrowArray* out)
 {
     s->lists.Collect(out);
+    SceneHandleOwner**& first = vecH.first;
     for (unsigned int i = 0; i < vecH.Size(); i++) {
-        SceneHandleOwner* owner = vecH[i];
-        int handle = owner->handle;
+        int handle = first[i]->handle;
         if (handle != 0)
             out->Add(handle);
     }

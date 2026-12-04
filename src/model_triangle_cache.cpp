@@ -291,18 +291,6 @@ MeshNode* MeshList::FindByRadius(float radius)
     return found;
 }
 
-// FUNCTION: RALLYTROPHY 0x4a67d0
-MeshNode* MeshList::FindByRadiusSquared(float radiusSquared)
-{
-    MeshNode* found = head;
-    if (!found)
-        return found;
-    int bits = *(int*)&radiusSquared;
-    while (found->next && *(int*)&found->next->radiusSquared < bits)
-        found = found->next;
-    return found;
-}
-
 // FUNCTION: RALLYTROPHY 0x4a6800
 MeshNode* MeshList::At(int index)
 {
@@ -1063,9 +1051,11 @@ ModelObject::ModelObject(ModelObject* source, const MeshMaterial* material, floa
     delete glow;
 }
 
-// NONMATCHING: RALLYTROPHY 0x4a73d0
-// 340 vs 396 bytes: the original has an EH frame (a destructible Vec3 temp) and a different spill layout;
-// call order, vtable slots and branches follow the original.
+// FUNCTION: RALLYTROPHY 0x4a73d0
+// 2026-12-04: exact. The EH frame (two ScenePoint temps, one per branch) only appears if FindByRadiusSquared is not
+// yet defined in this unit (VC6 /GX treats an earlier-defined function that cannot throw as nothrow), so its
+// definition sits at the end of the file. Named block-local ScenePoints (not unnamed temps, not one function-scope
+// variable), begin() before end(), and the lightState store before the transformOwner store fix the rest.
 // Draws the mesh whose radius band contains the camera distance (squared), through the device.
 void ModelObject::Draw(RenderDevice* device, Camera* camera)
 {
@@ -1074,23 +1064,24 @@ void ModelObject::Draw(RenderDevice* device, Camera* camera)
     void* owner;
     if (baked) {
         device->vf44(1);
-        Vec3 offset = AsVec3(boundsA.c) - camera->eyePosition;
+        ScenePoint offset = boundsA.c - (const ScenePoint&)camera->eyePosition;
         mesh = meshes.FindByRadiusSquared(offset.SquaredLength());
         owner = 0;
     } else {
         device->vf46(world.m, 1);
-        Vec3 offset = AsVec3(world.translation()) - camera->eyePosition;
+        ScenePoint offset = world.translation() - (const ScenePoint&)camera->eyePosition;
         mesh = meshes.FindByRadiusSquared(offset.SquaredLength());
         owner = this;
     }
     int lightState = GetLightState();
     if (mesh) {
+        std::vector<MeshChunk*>::iterator it = mesh->chunks.begin();
         std::vector<MeshChunk*>::iterator end = mesh->chunks.end();
-        for (std::vector<MeshChunk*>::iterator it = mesh->chunks.begin(); it != end; ++it) {
+        for (; it != end; ++it) {
             MeshChunk* chunk = *it;
             MeshMaterial* material = chunk->material;
-            chunk->transformOwner = owner;
             chunk->lightState = lightState;
+            chunk->transformOwner = owner;
             if (chunk->resource && chunk->resource->version != device->resourceVersion)
                 chunk->resource->Reload();
             // MeshMaterial is the Sprite of unk_481390.h; chunks are the renderer's mesh objects
@@ -1103,3 +1094,17 @@ void ModelObject::Draw(RenderDevice* device, Camera* camera)
         }
     }
 }
+
+// FUNCTION: RALLYTROPHY 0x4a67d0
+// Defined after ModelObject::Draw on purpose: see the 0x4a73d0 note (nothrow deduction removes Draw's EH frame).
+MeshNode* MeshList::FindByRadiusSquared(float radiusSquared)
+{
+    MeshNode* found = head;
+    if (!found)
+        return found;
+    int bits = *(int*)&radiusSquared;
+    while (found->next && *(int*)&found->next->radiusSquared < bits)
+        found = found->next;
+    return found;
+}
+

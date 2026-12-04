@@ -15,15 +15,15 @@ _Updated 2026-12-04 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 1861 / 2085 (89.26%) | 422,887 / 742,384 (56.96%) |
-| &nbsp;&nbsp;of which C++ | 1850 / 2085 (88.73%) | 418,899 / 742,384 (56.43%) |
+| Byte-exact | 1863 / 2085 (89.35%) | 423,541 / 742,384 (57.05%) |
+| &nbsp;&nbsp;of which C++ | 1852 / 2085 (88.82%) | 419,553 / 742,384 (56.51%) |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 11 | 3,988 |
-| Written, not yet exact | 224 | 319,497 |
+| Written, not yet exact | 222 | 318,843 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     █████████████████░░░░░░░░░░░░░ 56.43% of code bytes
-exact   █████████████████░░░░░░░░░░░░░ 56.96% of code bytes
+C++     █████████████████░░░░░░░░░░░░░ 56.51% of code bytes
+exact   █████████████████░░░░░░░░░░░░░ 57.05% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -36,7 +36,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Startup helpers | `0x401000`–`0x404d50` | 61 / 66 / 66 | 74.2% | 100.0% | `████████████` |
 | Language / text table | `0x404d50`–`0x405580` | 12 / 13 / 13 | 57.8% | 100.0% | `████████████` |
 | Config files | `0x405580`–`0x409690` | 31 / 34 / 34 | 87.0% | 100.0% | `████████████` |
-| Stage scene and collision | `0x409690`–`0x420490` | 165 / 201 / 201 | 27.1% | 100.0% | `████████████` |
+| Stage scene and collision | `0x409690`–`0x420490` | 166 / 201 / 201 | 27.4% | 100.0% | `████████████` |
 | StageTable/control/credits screens | `0x420490`–`0x4266c0` | 34 / 39 / 39 | 55.9% | 100.0% | `████████████` |
 | Mode select screen | `0x4266c0`–`0x427600` | 9 / 9 / 9 | 100.0% | 100.0% | `████████████` |
 | Game settings screen | `0x427600`–`0x4295c0` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |
@@ -130,7 +130,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Renderer plugin loader | `0x4bbdf0`–`0x4bc210` | 5 / 5 / 5 | 100.0% | 100.0% | `████████████` |
 | Command line | `0x4bc210`–`0x4bc360` | 3 / 3 / 3 | 100.0% | 100.0% | `████████████` |
 | Draw queue and vector helpers | `0x4bc360`–`0x4bcfc7` | 9 / 10 / 10 | 78.5% | 100.0% | `████████████` |
-| Outside mapped modules |  | 49 / 60 / 60 | 46.2% | 100.0% | `████████████` |
+| Outside mapped modules |  | 50 / 60 / 60 | 49.0% | 100.0% | `████████████` |
 <!-- progress:end -->
 
 `// FUNCTION:` marks a function that has passed the byte matcher;

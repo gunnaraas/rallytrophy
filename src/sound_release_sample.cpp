@@ -4,6 +4,11 @@
 // NONMATCHING: RALLYTROPHY 0x499340
 // Original keeps the sample in ebp for the first voice loop (offset spilled) and caches m_samples.m_head in
 // ebp for Remove's head test; ours keeps neither in a register (385 vs 402 bytes, same logic).
+// 2026-12-04 loop rung 3, ~40 compiles, no gain (best stays 385 bytes): local copy of sample for the first
+// part (copy-propagated), forceinline helpers for the 2D loop/ref drop (same 385 or 378), loop forms (pointer,
+// reference, int, while, reversed compare) x find forms (385-388), address-taken sample, head cached in a local
+// with Remove expanded (383, tail closer but 368 differing). Original seems to hold a separate register copy of
+// sample (ebp) only until the first voice loop and read the argument slot afterwards.
 // Drops one reference; frees the sample when none remain. Returns the sample
 // if it is still referenced, otherwise 0.
 // original: T_56b0b0::ReleaseSample

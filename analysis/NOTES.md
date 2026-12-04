@@ -1130,3 +1130,11 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   (TintVertices matched only with red, green, blue for both). A clamp helper with a result local (`int r = v; if
   (v < 0) r = 0; else if (v > 255) r = 255; return r;`) gives the original's `mov ebx,ecx` before the compare.
 - "Recompute after the compare" (`if (d.Length() < best) best = d.Length();`) when the original calls sqrt twice.
+- Missing EH frame with a destructible temp present: VC6 /GX drops the frame when every callee is already known not
+  to throw, i.e. defined earlier in the same TU. Defining that callee after the function restores the frame
+  (ModelObject::Draw, FindByRadiusSquared moved to the end of model_triangle_cache.cpp). Check `calls.py` callees
+  defined above the target before anything else when the original has an EH frame and ours doesn't.
+- The original re-reading a vector's `first` every pass (plus a stack temp): index through a reference to the
+  member, `T**& first = v.first; ... first[i]` (StageScene::CollectHandles).
+- Not a lever: `volatile` bitfields in SoundFlags reproduce Play3D's separate load/and/store clears but break
+  Update3D's read-side copy; a volatile member breaks compiles. The local volatile in Update3D stays.
