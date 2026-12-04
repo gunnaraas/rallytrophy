@@ -44,6 +44,7 @@ VidImage* VidImage::Init1(int a)
 // NONMATCHING: RALLYTROPHY 0x4aad10
 // same size; only the throw path swaps esi/edi (string pointer vs strlen register); tried msg local
 // 2026-12-03: ~40 variants stuck at 2 bytes: early-return form, int b local, self return, string m local/assign/two-arg ctor, const char* msg local, extern char*, logic_error local, == 0 compares, store order
+// 2026-12-04 (rung 5): permute.py 6 seeds x 60 rounds x 24 (360 rounds, ~70 min) never beat 2 bytes; reorder.py exhausted the store block; ~20 more hand forms (b local, guard order/!(..) early return, store orders, NULL compare, total local, <<3) all 2 bytes or worse; string ctor forms (m local, copy-init, const, direct logic_error(char*), cast) all 2 bytes
 VidImage* VidImage::Create(int w, int h, int fmt)
 {
     Base();

@@ -1164,3 +1164,10 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
 - Not a lever: the FormatTimeDelta digit-chain order does not carry over to FormatSessionTime (0x486be0).
 - StageScreen::Free: an indexed loop gives the ebp zero; the original's redundant inner `h != 0` check is still
   unexplained (an `s[0]` re-read reproduces it, steering only; inline delete helpers fold it).
+- Rung 5 (brute force, 2026-12-04): both matches came from hand structure, not from permute.py (six 60+ minute runs
+  found nothing). PlaneMask: index `planes + 4 * i` instead of advancing the pointer. AIDriver 0x49bfa0: a `Car*` local
+  with `c->body` re-read per statement instead of one `CarBody*` local. A tiny standalone .cpp with the same flags
+  compiles in ~2 s and is the fastest way to probe a register tie-break.
+- Left as allocator tie-breaks no source spelling reached (permuter 60+ min each): VidImage::Create (esi/edi on the
+  throw path), RecordTable 0x490470 (esi/ecx temp), GlyphFont::GetWidthW and Measure (b+a+w vs b+w+a, the source
+  already reads b+w+a), LoadRallyData (AssignC terminator base/index). Candidates for rung 6 (context/TU).

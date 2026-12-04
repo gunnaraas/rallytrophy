@@ -15,15 +15,15 @@ _Updated 2026-12-04 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 1866 / 2085 (89.50%) | 424,867 / 742,384 (57.23%) |
-| &nbsp;&nbsp;of which C++ | 1855 / 2085 (88.97%) | 420,879 / 742,384 (56.69%) |
+| Byte-exact | 1868 / 2085 (89.59%) | 425,068 / 742,384 (57.26%) |
+| &nbsp;&nbsp;of which C++ | 1857 / 2085 (89.06%) | 421,080 / 742,384 (56.72%) |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 11 | 3,988 |
-| Written, not yet exact | 219 | 317,517 |
+| Written, not yet exact | 217 | 317,316 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     █████████████████░░░░░░░░░░░░░ 56.69% of code bytes
-exact   █████████████████░░░░░░░░░░░░░ 57.23% of code bytes
+C++     █████████████████░░░░░░░░░░░░░ 56.72% of code bytes
+exact   █████████████████░░░░░░░░░░░░░ 57.26% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -36,7 +36,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Startup helpers | `0x401000`–`0x404d50` | 61 / 66 / 66 | 74.2% | 100.0% | `████████████` |
 | Language / text table | `0x404d50`–`0x405580` | 12 / 13 / 13 | 57.8% | 100.0% | `████████████` |
 | Config files | `0x405580`–`0x409690` | 31 / 34 / 34 | 87.0% | 100.0% | `████████████` |
-| Stage scene and collision | `0x409690`–`0x420490` | 166 / 201 / 201 | 27.4% | 100.0% | `████████████` |
+| Stage scene and collision | `0x409690`–`0x420490` | 167 / 201 / 201 | 27.4% | 100.0% | `████████████` |
 | StageTable/control/credits screens | `0x420490`–`0x4266c0` | 34 / 39 / 39 | 55.9% | 100.0% | `████████████` |
 | Mode select screen | `0x4266c0`–`0x427600` | 9 / 9 / 9 | 100.0% | 100.0% | `████████████` |
 | Game settings screen | `0x427600`–`0x4295c0` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |
@@ -111,7 +111,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Game controllers / DirectInput | `0x4952e0`–`0x498360` | 48 / 51 / 51 | 80.6% | 100.0% | `████████████` |
 | Sound (Miles) | `0x498360`–`0x49b630` | 42 / 49 / 49 | 58.9% | 100.0% | `████████████` |
 | Sound sources | `0x49b630`–`0x49b8e0` | 11 / 12 / 12 | 81.1% | 100.0% | `████████████` |
-| AI driver | `0x49b8e0`–`0x49f910` | 21 / 28 / 28 | 23.7% | 100.0% | `████████████` |
+| AI driver | `0x49b8e0`–`0x49f910` | 22 / 28 / 28 | 24.5% | 100.0% | `████████████` |
 | AI path | `0x49f910`–`0x49fee0` | 8 / 8 / 8 | 100.0% | 100.0% | `████████████` |
 | AI driver opponents | `0x49fee0`–`0x4a14e0` | 3 / 8 / 8 | 9.5% | 100.0% | `████████████` |
 | AI path nodes | `0x4a14e0`–`0x4a16a0` | 7 / 7 / 7 | 100.0% | 100.0% | `████████████` |

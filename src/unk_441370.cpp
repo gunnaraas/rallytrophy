@@ -768,6 +768,7 @@ void TrackSelectMenu::Setup(MenuGame* game)
 // `[ebx+eax*1]` (base/index swap, a register-class effect; source operand order never changes it).
 // 2026-12-04 (loop, rung 3): the speed division is now `float speed = info->length[k]; speed /= time * TD_MsPerHour;`
 // (plain-copy float local then `/=`: original's fld length / fild / fmul / fdivp; 2393 -> 2395, 2 bytes differ).
+// 2026-12-04 (loop, rung 5): permute.py ~65 min (6 seeds, ~240 rounds x ~30 variants), reorder.py on the body (exhausted) and ~24 AssignC body forms (int/size_t/const n, early return, ok bool, local p, AssignN(s, n) helper plain/forceinline/swapped, `len + ptr`, `n + ptr` end pointer, `i = len = n`): all still 2 bytes, nothing better.
 // Also tried: len local, ms local, double promotion, `TD_MsPerHour * time`, `(float)` casts, `* 1.0f` (same 2 bytes or
 // worse), and ~20 terminator forms (`len = n; ptr[n]`, `n[ptr]`, `*(ptr+len)`, local `d`/`e` pointers, `ptr[e]`; and `traits::assign(ptr[len = n], char())`, `len = n; ptr[len]`, `*(n + ptr)`, `(n + ptr)[0]`, `end[n]`): no change. Per rally: re-reads data/tracks/track<n>/data/info.ini and fills
 // the per-stage texts (length "N.N", record time with " (speed unit)", speed, top speed text, record car class).

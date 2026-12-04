@@ -25,6 +25,8 @@ float GlyphFont::GetWidth(const char* text, int raw)
 // 2026-12-03: guarded do-while (if (i < len) { p = text; do {...; i++; p++;} while (i < len); }) fixed the cursor-store placement and the p++ tail (27 -> 2 bytes); ~60 sum spellings (locals, grouping, commuted, const/ref glyph, unsigned gw) all compile to the same b+a+w
 // 2026-12-03 (agent): 14 more sum spellings (int temp chains, += per term, (float) cast of int sum, if (g->w) without gw local, gw-first, nested grouping) -> still b+a+w, 2 bytes
 // 2026-12-03 (agent, round 2): FontGlyph::Extent()/static __forceinline Extent(const FontGlyph&) helpers, w-zero test inside helper, Total() member, const FontGlyph& local, field types (unsigned/long) in the struct, 40-round permute.py run: all still b+a+w, 2 bytes
+// 2026-12-04 (rung 5): ~60 more compiles (all 6 term orders x grouping x w+=/w=w+/(float) wrappers, int ext temps, a-first locals, glyphs[gi] indexing, const/ref/deref spellings): all 2 bytes or worse; permute.py 320 rounds x10 (60+ min, seed 7) and reorder.py found no improvement; the compiler canonicalises b+w+a to b+a+w whatever the source spelling
+// 2026-12-04 (loop): an inline/forceinline Advance(g, gw) / Advance(b, w, a) helper for the sum gives the same 2 bytes; Measure 0x4aa5a0 has the same b,a,w vs b,w,a sum order.
 float GlyphFont::GetWidthW(const unsigned short* text, int raw)
 {
     float maxW = 0.0f;

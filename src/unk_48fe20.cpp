@@ -223,6 +223,7 @@ struct OldScoreRecord {
 };
 
 // NONMATCHING: RALLYTROPHY 0x490470
+// 2026-12-04 (rung 5): permute.py 3 seeds x ~95 rounds x ~15 variants (about 4000 compiles, 63 min), reorder.py on the store block (search space exhausted), 54 base/h/e/c type combinations, counts temp/split/post-increment forms, h+base+3 and 3+base+h orders, record fields re-read from the slot, unk5c order: all still 2 bytes (esi vs ecx).
 // 2026-12-03 (agent): ~45 more (store order, c as int/unsigned/char/pre-decrement, counts[c] split or via temp, base+h+3 permutations in either or both stores, h from 3, record at e-loop scope, memset size, ternary form, field assignment order): still 2 bytes.
 // 2026-12-03: ~14 more (counts[c] split/temp/commuted forms, record/old declared at h/g/function scope, c from old.unk24, loop h from 3, store order): still 2 bytes (esi vs ecx).
 // 2026-11-20: 543 -> 2 differing bytes (929 = 929) by dropping every cached local: RT_REC(base + h, k, e) written out at each use
