@@ -82,7 +82,9 @@ Tools (from the workspace):
   (set `RT_TRY_DIR` inside the workspace), `tools/idiom.py`: see tools/README.md.
 
 Method: find the first differing hunk, form a hypothesis from the levers, test it, keep what lowers the differing
-bytes at the original size. At least 25 compile cycles per function unless it goes exact.
+bytes at the original size. At least 25 NEW compile cycles per function unless it goes exact; earlier
+attempts in the notes do not count, and "every variant gave the same diff" is a reason to change the structure
+(helpers, types, context, permuter), not to report early.
 
 Rules: typed C++ only; no new raw offsets or `__asm`; behaviour unchanged; keep every history note and append one
 dated line with what you tried. Steering-only code (`volatile`, dummy copies, aliases) needs `// fakematch:` and is
