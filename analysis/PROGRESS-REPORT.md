@@ -15,15 +15,15 @@ _Updated 2026-12-04 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 1900 / 2085 (91.13%) | 450,682 / 742,384 (60.71%) |
-| &nbsp;&nbsp;of which C++ | 1889 / 2085 (90.60%) | 446,694 / 742,384 (60.17%) |
+| Byte-exact | 1905 / 2085 (91.37%) | 453,297 / 742,384 (61.06%) |
+| &nbsp;&nbsp;of which C++ | 1894 / 2085 (90.84%) | 449,309 / 742,384 (60.52%) |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 11 | 3,988 |
-| Written, not yet exact | 185 | 291,702 |
+| Written, not yet exact | 180 | 289,087 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     ██████████████████░░░░░░░░░░░░ 60.17% of code bytes
-exact   ██████████████████░░░░░░░░░░░░ 60.71% of code bytes
+C++     ██████████████████░░░░░░░░░░░░ 60.52% of code bytes
+exact   ██████████████████░░░░░░░░░░░░ 61.06% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -36,8 +36,8 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Startup helpers | `0x401000`–`0x404d50` | 61 / 66 / 66 | 74.2% | 100.0% | `████████████` |
 | Language / text table | `0x404d50`–`0x405580` | 13 / 13 / 13 | 100.0% | 100.0% | `████████████` |
 | Config files | `0x405580`–`0x409690` | 31 / 34 / 34 | 87.0% | 100.0% | `████████████` |
-| Stage scene and collision | `0x409690`–`0x420490` | 171 / 201 / 201 | 28.8% | 100.0% | `████████████` |
-| StageTable/control/credits screens | `0x420490`–`0x4266c0` | 34 / 39 / 39 | 72.9% | 100.0% | `████████████` |
+| Stage scene and collision | `0x409690`–`0x420490` | 172 / 201 / 201 | 29.2% | 100.0% | `████████████` |
+| StageTable/control/credits screens | `0x420490`–`0x4266c0` | 37 / 39 / 39 | 80.3% | 100.0% | `████████████` |
 | Mode select screen | `0x4266c0`–`0x427600` | 9 / 9 / 9 | 100.0% | 100.0% | `████████████` |
 | Game settings screen | `0x427600`–`0x4295c0` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |
 | Graphics options screen | `0x4295c0`–`0x42c2b0` | 11 / 12 / 12 | 98.5% | 100.0% | `████████████` |
@@ -54,7 +54,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Track-selection screen | `0x441370`–`0x445e80` | 24 / 25 / 25 | 75.4% | 100.0% | `████████████` |
 | Service-area screen | `0x445e80`–`0x44b930` | 19 / 22 / 22 | 65.1% | 100.0% | `████████████` |
 | Replay menu | `0x44b930`–`0x44d260` | 11 / 12 / 12 | 59.7% | 100.0% | `████████████` |
-| Save-game files | `0x44d260`–`0x44ea60` | 7 / 9 / 9 | 68.0% | 100.0% | `████████████` |
+| Save-game files | `0x44d260`–`0x44ea60` | 8 / 9 / 9 | 78.3% | 100.0% | `████████████` |
 | Slot menu | `0x44ea60`–`0x450ee0` | 11 / 13 / 13 | 55.8% | 100.0% | `████████████` |
 | Sound menu | `0x450ee0`–`0x452380` | 9 / 9 / 9 | 100.0% | 100.0% | `████████████` |
 | Bonus unlocks | `0x452380`–`0x452530` | 5 / 5 / 5 | 100.0% | 100.0% | `████████████` |

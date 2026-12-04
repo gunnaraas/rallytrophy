@@ -1301,3 +1301,15 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
     (model in unk_474c50.cpp history), decided before register allocation.
   - SoundSource::Reset: the /G6 scheduler issues constant-load chains first and successor-less stores in source order;
     a real basic-block boundary reproduces the original. Bench: scratchpad keep/p1_bench.
+- Rung 10, iteration 33 (2026-12-04):
+  - Callee-saved swap between a result variable and a hoisted loop bound: `continue` exits vs nested positive ifs
+    (FindZone; the `always` case in an else arm duplicating the update).
+  - Dot-product term order inside ONE expression is canonical: write the sum as statements (`t = a; t += b; t += c;`)
+    to set it (FindZone, also d2-style sums).
+  - Addresses holding round numbers shared across files (0x4e14e0 = 256.0, 0x4e14e4 = 417.0, 0x4e14e8 = 512.0) are
+    pooled `__real@` literals: write the literal, it is loaded second (DrawPhoto/DrawBook).
+  - A hand-written down-counter loop vs `for (int k = 0; k < n; k++)`: VC6 makes its own down-counter for the `for`
+    with a different register/guard layout (StageScreen::Start). Prefer the plain counted loop.
+  - Struct copy through a temp optimised away: fill the temp with an element loop (VC6 still emits rep movs) and
+    memcpy it out (SaveRelay).
+  - A value VC6 computes early may be its own statement in the original (SaveRelay `int words = slot * 35;`).

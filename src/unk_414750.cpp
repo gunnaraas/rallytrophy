@@ -28,7 +28,9 @@ StageDerived::~StageDerived()
 struct F3 { float x, y, z; };
 extern float DAT_004e13e0;
 
-// NONMATCHING: RALLYTROPHY 0x414870 (nearest-zone scan; orig keeps best in an FPU register and spills d2 into the arg slot, built differs in regalloc/prologue; tried F3 copy, d2 hoist, compare order; 12-04: 317 -> 36 differing bytes at the original size 337 with per-component d.x=p[0].. copies (no F3 cast), d2 summed in three statements, `double best` seeded from the .rdata float DAT_004e13e0 (a double-typed 1e6f literal loads as QWORD); only the found/last register swap (edi/ebx) is left, ~25 variants of decl order, end/first locals, loop form, return var did not move it)
+// FUNCTION: RALLYTROPHY 0x414870
+// Was: NONMATCHING (nearest-zone scan; orig keeps best in an FPU register and spills d2 into the arg slot, built differs in regalloc/prologue; tried F3 copy, d2 hoist, compare order; 12-04: 317 -> 36 differing bytes at the original size 337 with per-component d.x=p[0].. copies (no F3 cast), d2 summed in three statements, `double best` seeded from the .rdata float DAT_004e13e0 (a double-typed 1e6f literal loads as QWORD); only the found/last register swap (edi/ebx) is left, ~25 variants of decl order, end/first locals, loop form, return var did not move it)
+// 12-04 rung 10: exact (36 -> 0). The edi/ebx found/last swap came from the `continue` exits: nested ifs with the `always` case in an else arm (two best/found updates) give the original registers; each dot product then has to be summed in three statements like d2 (as one expression VC6 emits the z term first whatever the source order, all 6 orders and an inline Dot helper tried).
 ZoneInfo* ZoneStage::FindZone(const float* p)
 {
     ZoneInfo* found = 0;
@@ -48,13 +50,27 @@ ZoneInfo* ZoneStage::FindZone(const float* p)
         d2 += d.x * d.x;
         if (d2 < best && d2 < z->radius * z->radius) {
             if (!z->always) {
-                float t = d.y * z->axisC[1] + d.z * z->axisC[2] + d.x * z->axisC[0];
-                if (*(unsigned*)&t & 0x80000000) continue;
-                if (!(fabsf(d.y * z->axisA[1] + d.z * z->axisA[2] + d.x * z->axisA[0]) - 3.0f < t)) continue;
-                if (!(fabsf(d.y * z->axisB[1] + d.z * z->axisB[2] + d.x * z->axisB[0]) - 3.0f < t)) continue;
+                float t = d.y * z->axisC[1];
+                t += d.z * z->axisC[2];
+                t += d.x * z->axisC[0];
+                if (!(*(unsigned*)&t & 0x80000000)) {
+                    float a = d.y * z->axisA[1];
+                    a += d.z * z->axisA[2];
+                    a += d.x * z->axisA[0];
+                    if (fabsf(a) - 3.0f < t) {
+                        float b = d.y * z->axisB[1];
+                        b += d.z * z->axisB[2];
+                        b += d.x * z->axisB[0];
+                        if (fabsf(b) - 3.0f < t) {
+                            best = d2;
+                            found = z;
+                        }
+                    }
+                }
+            } else {
+                best = d2;
+                found = z;
             }
-            best = d2;
-            found = z;
         }
     }
     return found;

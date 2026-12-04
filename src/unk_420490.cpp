@@ -213,7 +213,9 @@ extern int DAT_00501458, DAT_00501454, DAT_00501464, DAT_0050132c, DAT_00501320;
 extern char DAT_005014c8;
 extern int DAT_004f6150[];
 
-// NONMATCHING: RALLYTROPHY 0x421e30
+// FUNCTION: RALLYTROPHY 0x421e30
+// Was: NONMATCHING (364/364, 36 differing).
+// 2026-12-04 rung 10: exact. The shift loop is a counted `for (k = 0; k < car; k++)` (VC6 makes the down-counter, k=car only inside the guard, so sel stays in edx); the head reads the globals directly with an else-if chain (mode != 3 first).
 // 2026-11-18: LEVER10 F8/F9/F10 (~30 compiles): inline d reads (head order g,sel,d then matches but 368 bytes), g==0?d=..:{d=..;test} head (363 bytes, head insns match, sel still ecx), m temp at join (spills sel, 374-384 bytes), goto/else-if forms: none beat 364 bytes/39.
 // 365 vs 364 bytes, 230 differing bytes. Target assembly Evidence ev_a3f0f27b75ef6e88dbce2684f5a3cd4d41bc5620d3f3edfe7926bc80f165d91f
 // loads 0x501458 before 0x5014cc and keeps the mask in edx; volatile sequencing, a register sel hint, and their combination
@@ -229,19 +231,14 @@ void StageScreen::Start(DWORD mask, int a, int b)
     unk248 = b;
     Setup((MenuGame*)mask);
     int i = 0;
-    int g = DAT_00501458;
-    DWORD sel;
-    int d = DAT_00501454;
-    sel = DAT_005014cc;
-    if (g != 0 && d == 0) sel = DAT_005014d0;
-    if (d == 0) {
-        if (DAT_00501464 == 3) {
-            if (DAT_005014c8 == 0) sel &= DAT_005014d8;
-        } else {
-            sel &= DAT_005014d4[DAT_0050132c];
-        }
-    } else {
+    DWORD sel = DAT_005014cc;
+    if (DAT_00501458 != 0 && DAT_00501454 == 0) sel = DAT_005014d0;
+    if (DAT_00501454 != 0) {
         sel &= DAT_005014e0[DAT_00501320];
+    } else if (DAT_00501464 != 3) {
+        sel &= DAT_005014d4[DAT_0050132c];
+    } else if (!DAT_005014c8) {
+        sel &= DAT_005014d8;
     }
     unk124[1] = 0;
     if (0 < count) {
@@ -249,13 +246,7 @@ void StageScreen::Start(DWORD mask, int a, int b)
         do {
             int car = *p;
             DWORD bit = 1;
-            int k = car;
-            if (0 < car) {
-                do {
-                    bit = bit * 2;
-                    k--;
-                } while (k != 0);
-            }
+            for (int k = 0; k < car; k++) bit *= 2;
             if ((sel & bit) != 0) {
                 list[unk124[1]].car = car;
                 list[unk124[1]].flag = 1;
@@ -890,7 +881,7 @@ int StageScreen::Layout()
 #include <mmsystem.h>
 extern ConfigKey DAT_004f60d0[];   // carmenu.ini key table (16 keys)
 extern DWORD (__stdcall *DAT_0059b2f8)(void);
-extern float DAT_004e1488, DAT_004e148c, DAT_004e14e4, DAT_004e14e0, DAT_004e1490, DAT_004e1494, DAT_004e14e8;
+extern float DAT_004e1488, DAT_004e148c, DAT_004e1490, DAT_004e1494;  // photo/book quad top-left (the sizes 417/256/512 are literals)
 extern float DAT_004e14a8, DAT_004e14a4, DAT_004e134c, DAT_004e13ac;
 
 struct C_Point {
@@ -1100,7 +1091,9 @@ struct FColor {
     ~FColor() {}
 };
 
-// NONMATCHING: RALLYTROPHY 0x423670 bytes match, but the quad right/bottom sums load the wrong global first (built fld 14e4; fadd 1488 (and 14e0 vs 148c), original the reverse). 2026-12-04 rung 0: fixed the 56aea8/56aeac operand swaps (x*scale); sums: source order, temps, distribution, double casts, extern order do not change the operand order; local + += does (0 findings) but shifts the schedule of the second sum (DIFF: fmul before the lea/push), tried compound *=, hoisting, reusing one local.
+// FUNCTION: RALLYTROPHY 0x423670
+// Was: NONMATCHING: bytes match, but the quad right/bottom sums load the wrong global first (built fld 14e4; fadd 1488 (and 14e0 vs 148c), original the reverse). 2026-12-04 rung 0: fixed the 56aea8/56aeac operand swaps (x*scale); sums: source order, temps, distribution, double casts, extern order do not change the operand order; local + += does (0 findings) but shifts the schedule of the second sum (DIFF: fmul before the lea/push), tried compound *=, hoisting, reusing one local.
+// 2026-12-04 rung 10: exact, 0 reloccheck findings: the widths/heights (0x4e14e0 256.0, 0x4e14e4 417.0, 0x4e14e8 512.0) are float literals, pooled __real constants shared with unk_4303e0; a literal is loaded second, so `left + 417.0f`.
 // original: FUN_00423670 (thiscall, ret 8). Draws the car photo: the placeholder (+0x234) when flag is 0, else the
 // entry's wire photo (+0xa0) faded in over 800 ms starting 500 ms after the selection time stamp (+0x244).
 // Each branch has its own FColor and quad, as in the original. The time call must be the real timeGetTime import
@@ -1121,11 +1114,11 @@ void StageScreen::DrawPhoto(StageEntry* e, int flag)
         DAT_0056b0ac->vf35((Sprite*)e->h0);
         pos[0].x = x = DAT_004e1488 * DAT_0056aea8;
         pos[0].y = y = DAT_004e148c * DAT_0056aeac;
-        c = (DAT_004e1488 + DAT_004e14e4) * DAT_0056aea8;
+        c = (DAT_004e1488 + 417.0f) * DAT_0056aea8;
         ic = *(int*)&c;
         pos[1].x = c; *(int*)&pos[2].x = ic;
         pos[1].y = y;
-        d = (DAT_004e148c + DAT_004e14e0) * DAT_0056aeac;
+        d = (DAT_004e148c + 256.0f) * DAT_0056aeac;
         id = *(int*)&d;
         pos[2].y = d; *(int*)&pos[3].y = id;
         pos[3].x = x;
@@ -1137,11 +1130,11 @@ void StageScreen::DrawPhoto(StageEntry* e, int flag)
         DAT_0056b0ac->vf35((Sprite*)unk234);
         pos[0].x = x = DAT_004e1488 * DAT_0056aea8;
         pos[0].y = y = DAT_004e148c * DAT_0056aeac;
-        c = (DAT_004e1488 + DAT_004e14e4) * DAT_0056aea8;
+        c = (DAT_004e1488 + 417.0f) * DAT_0056aea8;
         ic = *(int*)&c;
         pos[1].x = c; *(int*)&pos[2].x = ic;
         pos[1].y = y;
-        d = (DAT_004e148c + DAT_004e14e0) * DAT_0056aeac;
+        d = (DAT_004e148c + 256.0f) * DAT_0056aeac;
         id = *(int*)&d;
         pos[2].y = d; *(int*)&pos[3].y = id;
         pos[3].x = x;
@@ -1152,7 +1145,9 @@ void StageScreen::DrawPhoto(StageEntry* e, int flag)
 }
 
 
-// NONMATCHING: RALLYTROPHY 0x4239c0 bytes match, but the quad right/bottom sums load the wrong global first (built fld 14e8; fadd 1490 (and 14e0 vs 1494), original the reverse). 2026-12-04 rung 0: fixed the 56aea8/56aeac operand swaps (x*scale); sums: source order, temps, distribution, double casts, extern order do not change the operand order; local + += does (0 findings) but shifts the schedule of the second sum (DIFF: fmul before the lea/push), tried compound *=, hoisting, reusing one local.
+// FUNCTION: RALLYTROPHY 0x4239c0
+// Was: NONMATCHING: bytes match, but the quad right/bottom sums load the wrong global first (built fld 14e8; fadd 1490 (and 14e0 vs 1494), original the reverse). 2026-12-04 rung 0: fixed the 56aea8/56aeac operand swaps (x*scale); sums: source order, temps, distribution, double casts, extern order do not change the operand order; local + += does (0 findings) but shifts the schedule of the second sum (DIFF: fmul before the lea/push), tried compound *=, hoisting, reusing one local.
+// 2026-12-04 rung 10: exact, 0 reloccheck findings: the widths/heights (0x4e14e0 256.0, 0x4e14e4 417.0, 0x4e14e8 512.0) are float literals, pooled __real constants shared with unk_4303e0; a literal is loaded second, so `left + 417.0f`.
 void StageScreen::DrawBook(StageEntry* e, int flag)
 {
     Vec2 pos[4];
@@ -1163,11 +1158,11 @@ void StageScreen::DrawBook(StageEntry* e, int flag)
     float x, y;
     pos[0].x = x = DAT_004e1490 * DAT_0056aea8;
     pos[0].y = y = DAT_004e1494 * DAT_0056aeac;
-    float c = (DAT_004e1490 + DAT_004e14e8) * DAT_0056aea8;
+    float c = (DAT_004e1490 + 512.0f) * DAT_0056aea8;
     int ic = *(int*)&c;
     pos[1].x = c; *(int*)&pos[2].x = ic;
     pos[1].y = y;
-    float d = (DAT_004e1494 + DAT_004e14e0) * DAT_0056aeac;
+    float d = (DAT_004e1494 + 256.0f) * DAT_0056aeac;
     int id = *(int*)&d;
     pos[2].y = d; *(int*)&pos[3].y = id;
     pos[3].x = x;
