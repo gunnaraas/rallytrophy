@@ -875,6 +875,9 @@ void FormatSplitTime(int time, char* text)
 // does the ones-digit division first (same family as FormatTimeDelta 0x4822b0; tried reorderings, minutes - q * 10).
 // Also tried: ones/tens declaration order, q hoisted via comma/tens %= 10/char temps/register/array, minutes %= 10 (all
 // 36 or worse; tens-first gives the magic multiply first but then idiv(tens) before idiv(ones)).
+// 2026-12-04 overnight (rung 3): ~22 more variants of the FormatTimeDelta chain order (q/tens/ones, q first then ones moved
+// below the digits, block-scoped q, minutes - q*10, unsigned q, digit order reversed, dummy uses of q): q, ones, tens stays
+// at 36 differing; q, tens, ones is 323 bytes / 249; nothing beat 36.
 void FormatSessionTime(int time, char* text)
 {
     int i = 1;

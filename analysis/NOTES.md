@@ -1153,3 +1153,14 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   int-typed ternary constants (`upper ? int('A') : int('a')`) give `and -32; add imm` where char constants give movsx.
 - Independent float scale statements: their order alone decides the x87 schedule; sweep permutations (SetBounds
   122 -> 70) before trying temps or helpers.
+- Squared-distance sums: `d2 = y*y; d2 += z*z; d2 += x*x;` in three statements (and per-component copies instead of
+  a struct cast) fixed FindZone's store/reload pair and kept `best` on the FPU (317 -> 36). A 1e6 bound compared as
+  double came from the .rdata float (`double best = DAT_004e13e0;`), not a double literal (QWORD load).
+- `x = drag * x` with a float `drag` (left operand) gives `fld st0; fmul [mem]` (drag kept on the x87 stack);
+  `x *= drag` and `x * drag` do not (ExhaustSmoke::Emit). Per-component Vec3 copies instead of `p->pos = *pos` drop
+  an extra lea/ebx/ebp.
+- Each sqrt in its own named float statement (`lf = sqrt(..); lc = sqrt(..); r = lf / lc;`) restored the call order
+  and size of FUN_004b3470 (770 -> 489).
+- Not a lever: the FormatTimeDelta digit-chain order does not carry over to FormatSessionTime (0x486be0).
+- StageScreen::Free: an indexed loop gives the ebp zero; the original's redundant inner `h != 0` check is still
+  unexplained (an `s[0]` re-read reproduces it, steering only; inline delete helpers fold it).

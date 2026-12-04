@@ -26,20 +26,26 @@ StageDerived::~StageDerived()
 }
 
 struct F3 { float x, y, z; };
+extern float DAT_004e13e0;
 
-// NONMATCHING: RALLYTROPHY 0x414870 (nearest-zone scan; orig keeps best in an FPU register and spills d2 into the arg slot, built differs in regalloc/prologue; tried F3 copy, d2 hoist, compare order)
+// NONMATCHING: RALLYTROPHY 0x414870 (nearest-zone scan; orig keeps best in an FPU register and spills d2 into the arg slot, built differs in regalloc/prologue; tried F3 copy, d2 hoist, compare order; 12-04: 317 -> 36 differing bytes at the original size 337 with per-component d.x=p[0].. copies (no F3 cast), d2 summed in three statements, `double best` seeded from the .rdata float DAT_004e13e0 (a double-typed 1e6f literal loads as QWORD); only the found/last register swap (edi/ebx) is left, ~25 variants of decl order, end/first locals, loop form, return var did not move it)
 ZoneInfo* ZoneStage::FindZone(const float* p)
 {
     ZoneInfo* found = 0;
-    float best = 1000000.0f;
+    double best = DAT_004e13e0;
     float d2;
     for (ZoneInfo** it = first; it != last; ++it) {
         ZoneInfo* z = *it;
-        F3 d = *(const F3*)p;
+        F3 d;
+        d.x = p[0];
+        d.y = p[1];
+        d.z = p[2];
         d.x -= z->pos[0];
         d.y -= z->pos[1];
         d.z -= z->pos[2];
-        d2 = d.y * d.y + d.z * d.z + d.x * d.x;
+        d2 = d.y * d.y;
+        d2 += d.z * d.z;
+        d2 += d.x * d.x;
         if (d2 < best && d2 < z->radius * z->radius) {
             if (!z->always) {
                 float t = d.y * z->axisC[1] + d.z * z->axisC[2] + d.x * z->axisC[0];

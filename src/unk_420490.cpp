@@ -164,32 +164,28 @@ StageEntry::~StageEntry()
 }
 
 // NONMATCHING: RALLYTROPHY 0x421d00 built 284 vs orig 298 bytes: original keeps a zero in ebp for every null compare/store (cmp reg,ebp) and the loop count on the stack; tried cached/uncached entries pointer, slot-pointer walk
+// 2026-12-04: indexed for (i < count) loop with Holder2** s = &entries[i].h0 (s[0], s[1]) gives the zero in ebp + stack count: kept at 294 bytes / 170 differing (was 284 / 245). Left: the original keeps the redundant inner `h != 0` check (je after `h == 0` goes to the redundant check instead of straight to the Holder1 part). Delete-and-null helpers, `int zero`/`none` locals (constant-folded), extra zero stores, split/goto/h2 copies of the second `if (h != 0)` all left it at 170 bytes (check folded) or worse. An `s[0] != 0` re-read for the inner check reaches 298 bytes / 1 differing but is steering only (not kept); an inline FreeHolder(Holder2*/Holder2*&) helper also folds the check. ~45 compiles.
 void StageScreen::Free()
 {
     if (m_state == 0)
         return;
-    int n = count;
-    if (n > 0) {
-        Holder2** slot = &entries->h0;
-        do {
-            Holder2* h = slot[0];
+    for (int i = 0; i < count; i++) {
+        Holder2** s = &entries[i].h0;
+        Holder2* h = s[0];
+        if (h != 0) {
+            delete h->a;
+            delete h->b;
             if (h != 0) {
-                delete h->a;
-                delete h->b;
-                if (h != 0) {
-                    h->BaseDtor();
-                    operator delete(h);
-                }
+                h->BaseDtor();
+                operator delete(h);
             }
-            Holder1* g = (Holder1*)slot[1];
-            delete g->a;
-            if (g != 0) {
-                g->BaseDtor();
-                operator delete(g);
-            }
-            slot = (Holder2**)((BYTE*)slot + sizeof(StageEntry));
-            n--;
-        } while (n != 0);
+        }
+        Holder1* g = (Holder1*)s[1];
+        delete g->a;
+        if (g != 0) {
+            g->BaseDtor();
+            operator delete(g);
+        }
     }
     if (entries != 0)
         delete[] entries;

@@ -200,6 +200,9 @@ char __cdecl fun_004b3ee0(float* p, float* n, float* a, float* b, float* c)
 // 899 vs 902 bytes, frame 0xa0 vs 0x98. The original's EH states are 0,3,4,5,6,8,10,11,13 (ours add 12 and 14): its
 // `along` vector is built straight into a named slot and the sums sit in different stack slots; x87 order of the
 // length sums and call sequence already agree. Not resolved in ~8 variants of the tail (onAC named/inline, ratio split).
+// 2026-12-04: ~40 more forms. Named tc/lf/lc/num float locals (each sqrt in its own statement, `along` named) took it from
+// 899/770 differing to 902 (size exact)/489; extra states 12 and 14 remain (the `+` result and the vp-onBC temp). No
+// gain: operator- for ab/ap/ac, ab*inv, unnamed along, DivF helper, onBC/along operand swaps (size exact, 498-513).
 // Barycentric weights (out->x, y, z for a, b, c) of the point p inside triangle (a, b, c).
 void __cdecl FUN_004b3470(float* a, float* b, float* c, float* p, Vec3Slot* out)
 {
@@ -221,12 +224,16 @@ void __cdecl FUN_004b3470(float* a, float* b, float* c, float* p, Vec3Slot* out)
     f -= u * t;
     ScenePoint ac = vc;
     ac -= va;
-    ac -= u * (ac.z * u.z + ac.y * u.y + u.x * ac.x);
-    float r = (float)sqrt(f.SquaredLength()) / (float)sqrt(ac.SquaredLength());
+    float tc = ac.z * u.z + ac.y * u.y + u.x * ac.x;
+    ac -= u * tc;
+    float lf = (float)sqrt(f.SquaredLength());
+    float lc = (float)sqrt(ac.SquaredLength());
+    float r = lf / lc;
     float q = 1.0f - r;
     ScenePoint onBC = r * vc + q * vb;
     ScenePoint along = (r * vc + q * va) - onBC;
-    float ratio = (float)sqrt((vp - onBC).SquaredLength()) / (float)sqrt(along.SquaredLength());
+    float num = (float)sqrt((vp - onBC).SquaredLength());
+    float ratio = num / (float)sqrt(along.SquaredLength());
     out->x = q * ratio;
     out->y = (1.0f - ratio) * q;
     out->z = r;
