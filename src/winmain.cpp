@@ -1039,6 +1039,11 @@ void FUN_004a49b0(void)
 // NONMATCHING: RALLYTROPHY 0x4a7d30
 // 83/87 bytes: the original keeps the control word in an 8-byte frame (dword load, 16-bit ops reloaded from memory);
 // ours folds them into registers. fstcw/fldcw are the only inline asm (no C equivalent, as in model_triangle_cache.cpp).
+// 2026-12-04 (loop rung 3): ~27 compiles all 83/87 (55 differ): control as ushort/uint/union/array/struct, forced via fstcw/pointer/
+// volatile/goto/reordered tests, short return type (needs header change, symbol mismatch). Pointer escapes only grew it to 89.
+// 2026-12-04 follow-up: tried return type unsigned short (header + SYMBOL ?FUN_004a7d30@@YGGXZ; callers still exact) plus ~17 more variants
+// (saved as ushort/int/uint, early flag read, byte low-test, reordered if): saved stays in eax with a dword store of forced; the original keeps
+// saved in ecx and does the word ops from memory. No gain, reverted to unsigned int.
 // SYMBOL: ?FUN_004a7d30@@YGIXZ
 // original: FUN_004a7d30
 unsigned int __stdcall FUN_004a7d30(void)

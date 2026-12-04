@@ -17,7 +17,7 @@ static char g_lookupPath[0x104]; // 0x56b9a0: scratch path of FUN_004a5920
 static char g_openPath[0x200];   // 0x56baa4: scratch path of File::OpenArchiveEntry
 
 // Compiler-generated initialiser, atexit registration and destructor thunk of the global.
-std::vector<FileArchiveCache*> g_archiveCaches;
+static std::vector<FileArchiveCache*> g_archiveCaches;
 
 // FUNCTION: RALLYTROPHY 0x4a4c60
 // SYMBOL: _$E34
@@ -27,8 +27,9 @@ void Generated_4a4c60();
 // SYMBOL: _$E36
 void Generated_4a4c80();
 
-// NONMATCHING: RALLYTROPHY 0x4a4c90
-// Generated vector destructor thunk: ours keeps a dead stack slot for the inlined empty _Destroy loop (5 bytes longer).
+// FUNCTION: RALLYTROPHY 0x4a4c90
+// Generated vector destructor thunk. Was 37 bytes (dead stack slot for the empty _Destroy) while the vector had
+// external linkage; a file-static vector gives the original's 32 bytes. 2026-12-04: matched by making it static.
 // SYMBOL: _$E35
 void Generated_4a4c90();
 

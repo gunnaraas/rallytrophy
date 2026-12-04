@@ -28,7 +28,9 @@ void Fun_004205b0()
     DAT_0050892c = 0xff000000;
 }
 
-// NONMATCHING: RALLYTROPHY 0x4242a0 body identical (35 bytes); match.py cannot compare the 21-byte index table + 2-entry jump table that follow (not a pure pointer table)
+// FUNCTION: RALLYTROPHY 0x4242a0
+// 2026-12-04: exact once tools/objcmp.py accepted a pointer table followed by a byte index table. Before: body identical (35 bytes); match.py could not compare the 21-byte index table + 2-entry jump table that follow (not a pure pointer table)
+// 2026-12-03 size-gap check: insdiff --norm shows all 35 body bytes identical; the 30-byte surplus is only the switch index/jump tables the compiler emits after the function (original has them too, outside its 35), so no source change can close it.
 int StageScreen::Fun_004242a0(int car)
 {
     int available = 0;

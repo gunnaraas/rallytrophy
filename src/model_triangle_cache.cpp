@@ -1027,6 +1027,9 @@ ModelObject::ModelObject(const ModelObject* source)
 
 // NONMATCHING: RALLYTROPHY 0x4a6ac0
 // Same size; the register assignment differs (glow mesh in ebp/edi swapped with the vertex pointer).
+// 2026-12-03 (rung 3): the inflate loop counter must be `unsigned` (original: unsigned compare, count reloaded
+// each pass, no countdown); ~35 variants (decl order, helper, aliases, loop forms, permute) left glow/vertex
+// registers swapped, 104 bytes.
 // SYMBOL: ??0ModelObject@@QAE@PAV0@PBUMeshMaterial@@M@Z
 // Glow object: a copy of the source's first mesh in which the chunk drawn with `material` is
 // pushed out along its vertex normals by `size`.
@@ -1046,7 +1049,7 @@ ModelObject::ModelObject(ModelObject* source, const MeshMaterial* material, floa
     MeshModel* glow = new MeshModel;
     MeshChunk* chunk = new MeshChunk(*found);
     SceneVertex* vertex = chunk->vertices;
-    for (i = 0; i < chunk->count; i++) {
+    for (unsigned u = 0; u < chunk->count; u++) {
         vertex->position += vertex->normal * size;
         vertex++;
     }

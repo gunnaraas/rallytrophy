@@ -81,6 +81,10 @@ BOOL RecList::ReadFrom(RecFile* f)
 // NONMATCHING: RALLYTROPHY 0x401bb0
 // vector-style release (delete storage, clear first/last/end); 0x1c vs 0x20 bytes: the original also parks the
 // pointer in a dead stack slot after pushing it (a volatile copy is scheduled before the push instead).
+// 2026-12-03 overnight (rung 3, ~90 variants): a `void* volatile q = p;` copy reaches 34 = 34 bytes but 5 differ (store
+// before the push) and is not exact, so it was dropped. Non-volatile locals, forceinline helpers, wrapper structs, arrays,
+// by-value return of a class with a dtor (helper/temp), `void**`/`void*&`/`const&` helpers taking the address, and
+// holder objects with an empty dtor all give 25-45 bytes, none the original's slot.
 void PtrHolder::Release()
 {
     operator delete(p);

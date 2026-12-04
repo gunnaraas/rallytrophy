@@ -15,15 +15,15 @@ _Updated 2026-12-03 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 1853 / 2085 (88.87%) | 420,829 / 742,384 (56.69%) |
-| &nbsp;&nbsp;of which C++ | 1842 / 2085 (88.35%) | 416,841 / 742,384 (56.15%) |
+| Byte-exact | 1855 / 2085 (88.97%) | 420,896 / 742,384 (56.70%) |
+| &nbsp;&nbsp;of which C++ | 1844 / 2085 (88.44%) | 416,908 / 742,384 (56.16%) |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 11 | 3,988 |
-| Written, not yet exact | 232 | 321,555 |
+| Written, not yet exact | 230 | 321,488 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     █████████████████░░░░░░░░░░░░░ 56.15% of code bytes
-exact   █████████████████░░░░░░░░░░░░░ 56.69% of code bytes
+C++     █████████████████░░░░░░░░░░░░░ 56.16% of code bytes
+exact   █████████████████░░░░░░░░░░░░░ 56.70% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -37,7 +37,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Language / text table | `0x404d50`–`0x405580` | 12 / 13 / 13 | 57.8% | 100.0% | `████████████` |
 | Config files | `0x405580`–`0x409690` | 31 / 34 / 34 | 87.0% | 100.0% | `████████████` |
 | Stage scene and collision | `0x409690`–`0x420490` | 164 / 201 / 201 | 26.8% | 100.0% | `████████████` |
-| StageTable/control/credits screens | `0x420490`–`0x4266c0` | 33 / 39 / 39 | 55.8% | 100.0% | `████████████` |
+| StageTable/control/credits screens | `0x420490`–`0x4266c0` | 34 / 39 / 39 | 55.9% | 100.0% | `████████████` |
 | Mode select screen | `0x4266c0`–`0x427600` | 9 / 9 / 9 | 100.0% | 100.0% | `████████████` |
 | Game settings screen | `0x427600`–`0x4295c0` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |
 | Graphics options screen | `0x4295c0`–`0x42c2b0` | 11 / 12 / 12 | 98.5% | 100.0% | `████████████` |
@@ -117,7 +117,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | AI path nodes | `0x4a14e0`–`0x4a16a0` | 7 / 7 / 7 | 100.0% | 100.0% | `████████████` |
 | Static-initialiser-only files | `0x4a16a0`–`0x4a1760` | 8 / 8 / 8 | 100.0% | 100.0% | `████████████` |
 | WinMain / setup | `0x4a1760`–`0x4a4b10` | 43 / 45 / 45 | 94.0% | 100.0% | `████████████` |
-| File / archive I/O | `0x4a4b10`–`0x4a6600` | 24 / 28 / 28 | 72.6% | 100.0% | `████████████` |
+| File / archive I/O | `0x4a4b10`–`0x4a6600` | 25 / 28 / 28 | 73.1% | 100.0% | `████████████` |
 | Engine image/font/model files | `0x4a9b60`–`0x4b2830` | 59 / 73 / 73 | 52.3% | 100.0% | `████████████` |
 | Scene-object base | `0x4b2830`–`0x4b3050` | 14 / 14 / 14 | 100.0% | 100.0% | `████████████` |
 | Collision geometry | `0x4b3050`–`0x4b44e0` | 0 / 6 / 6 | 0.0% | 100.0% | `████████████` |

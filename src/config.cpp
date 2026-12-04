@@ -392,6 +392,9 @@ typedef void Inst_408ef0();
 // NONMATCHING: RALLYTROPHY 0x408fd0
 // Built 328 vs original 347 bytes: epilogues are not cloned any more. This instance matched only while Validate was a
 // naked body (a function after a naked one clones epilogues, see analysis/NOTES.md); with Validate in C++ it does not.
+// 2026-12-03 (cf, ~50 compiles, no gain): trivial/naked-asm function before the use site, use site moved to file top/end or
+// between every function, explicit instantiation, address-of operator+ (g_plus) at three spots, optimize/inline pragmas
+// (file-level and around the use): still 328; the late instance ignores pragmas and ordering. 0x409130/0x409260 clone fine.
 // SYMBOL: ??Hstd@@YA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@0@PBDABV10@@Z
 // operator+(const char*, const string&)
 typedef void Inst_408fd0();

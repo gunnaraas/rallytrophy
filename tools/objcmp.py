@@ -116,10 +116,12 @@ def aligned_relocation_table(built, image, size, limit, targets, original_relocs
     padding = built[size:first]
     if padding != image[size:first] or any(c not in (0x90, 0xCC) for c in padding):
         return False
-    if (len(built) - first) % 4:
-        return False
-    return all(off in targets and address + off in original_relocs
-               for off in range(first, len(built), 4))
+    # A run of relocated pointers, optionally followed by a byte index table
+    # (`switch` with sparse cases: movzx idx,[bytes+x]; jmp [ptrs+idx*4]).
+    end = first
+    while end + 4 <= len(built) and end in targets and address + end in original_relocs:
+        end += 4
+    return end > first and not any(off >= end for off in targets)
 
 
 def main(obj, symbol, exe, address, size, limit=None):

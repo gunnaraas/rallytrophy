@@ -1109,3 +1109,7 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   source decides whether it becomes an immediate or a register (Sprite::InitDefaults 216 -> 219).
 - Declare a float temp before a struct local and write the struct's members inline, rather than through a
   forceinline setter (Drivetrain::TorqueAtRpm 311 -> 307).
+- Linkage of a global changes its compiler-generated destructor thunk: an external `std::vector` global keeps a
+  dead stack slot for the inlined empty `_Destroy`; a file-static one does not (`_$E35` 0x4a4c90 matched).
+- tools/objcmp.py now accepts a relocated pointer table followed by a byte index table after the body (sparse
+  `switch`); the table bytes are still compared exactly (StageScreen::Fun_004242a0 matched with no source change).
