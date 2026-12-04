@@ -1202,7 +1202,9 @@ void Car::UpdateSteering(float dt)
 
 
 // original: FUN_0045b2c0
-// NONMATCHING: RALLYTROPHY 0x45b2c0 (198 vs 198 bytes, 79 differ: original loads time/dt/camera into eax/edx/ecx before the first store and schedules the velocity copy and accumulator clears interleaved; tried camera/dt locals, camera store order, velocity copy placement; 2026-12-04 rung3: store order permuted over all 120 (clock,dtMs,dtClock,prevClock,camera) orders: 79 -> 13 differing)
+// FUNCTION: RALLYTROPHY 0x45b2c0
+// Was: 198 vs 198 bytes, 79 differ: original loads time/dt/camera into eax/edx/ecx before the first store and schedules the velocity copy and accumulator clears interleaved; tried camera/dt locals, camera store order, velocity copy placement.
+// History: 2026-12-04 rung3 store order permuted over 120 orders (79 -> 13 differing); rung7 prevVel.SetBits(body velocity) (typed helper, no raw int casts) made it exact.
 void Car::FUN_0045b2c0(void* camera, int time, int dt)
 {
     W4_CarView* v = (W4_CarView*)this;
@@ -1212,13 +1214,10 @@ void Car::FUN_0045b2c0(void* camera, int time, int dt)
     v->dtMs = dt;
     v->prevClock = time;
     W4_Body* b = v->body;
-    *(int*)&v->prevVel.x = *(int*)&b->velocity.x;
-    *(int*)&v->prevVel.y = *(int*)&b->velocity.y;
-    int z = *(int*)&b->velocity.z;
+    v->prevVel.SetBits(b->velocity);
     b->accum[0].Zero();
     b->accum[1].Zero();
     b->accum[2].Zero();
-    *(int*)&v->prevVel.z = z;
     b->accum[3].Zero();
     v->unk1bca8 = 0;
     if (camera) {

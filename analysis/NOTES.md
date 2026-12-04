@@ -1206,3 +1206,9 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   pair also works): the second time tonight that a view over adjacent members moved a store/load past a neighbour
   (TrackSelectMenu::Run was the first). If cx/cy/cz become a real Vec3 member in unk_416f30.h the view can go.
   SkidMarks::Render: splitting the last term off a float sum (`d += view[14];`) fixed the sum's schedule (13 -> 6).
+- Rung 7, iteration 23 (2026-12-04): reading two adjacent ints through one `int*` (typed as `int position[2]`) moved
+  a base pointer into esi (SaveGame::FillHeader exact); replacing raw `*(int*)&` member copies with the existing
+  typed `SetBits` helper matched Car 0x45b2c0. A reference local to a sub-object (`Drivetrain& drive = wc->drive`)
+  changed the load schedule; using `((WheelCar*)car)->drive.` at each call fixed it (IntegrateSpin 18 -> 2), and
+  reusing a local (`I = 1.0f / I`) instead of a new `inv` fixed a spill slot. The counted `left` loop fixed a
+  register swap in PartitionAxis (18 -> 8), its second success tonight.

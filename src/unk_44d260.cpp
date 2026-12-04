@@ -721,8 +721,7 @@ void SlotStore::GetSlotInfo(int index, SlotRecord* record)
 // The game object's career position (Game+0xd40, +0xd44).
 struct FB1_GameView {
     BYTE unk0[0xd40];
-    int unkd40;
-    int unkd44;
+    int position[2];                   // 0xd40: index, value (read as a pair)
 };
 #define FB1_GAME ((FB1_GameView*)DAT_0056b0c8)
 
@@ -730,17 +729,19 @@ struct FB1_GameView {
 inline int FB1_Count(const PlayerVector& v) { return v.begin() == 0 ? 0 : (int)(v.end() - v.begin()); }
 
 // original: FUN_0044e960
-// NONMATCHING: RALLYTROPHY 0x44e960 -- 195/195 bytes, 22 differ: original keeps the game pointer in esi (loaded before the localPlayers branch) and stores +0x28 before +0x24; built reloads it into ecx.
+// FUNCTION: RALLYTROPHY 0x44e960
+// Was: 195/195 bytes, 22 differ: original keeps the game pointer in esi (loaded before the localPlayers branch) and stores +0x28 before +0x24; built reloads it into ecx.
 // 2026-12-03: tried game declared before/after count, temps for the two +1 values, 1+x, FB1_GAME inline, open-coded count: all 22 bytes.
 // 2026-12-03b: 28 more forms (game declared before race/after kind, v/i locals loaded first, CSE'd FB1_GAME->, value/index store order, ternary count): best 21 bytes; the orig game=esi/begin=ecx register split never appears (we put begin in esi).
+// 2026-12-04 (rung 7): exact. Reading the two career counters through one int* (position[0], position[1]) moves the game
+// pointer into esi; the member-by-member form left it in ecx (22 bytes).
 void SaveGame::FillHeader()
 {
     RaceMode* race = (RaceMode*)DAT_00501450;
-    FB1_GameView* game = FB1_GAME;
-    int count = FB1_Count(race->m_localPlayers);
-    kind = count;
-    value = game->unkd44 + 1;
-    index = game->unkd40 + 1;
+    int* position = FB1_GAME->position;
+    kind = FB1_Count(race->m_localPlayers);
+    index = position[0] + 1;
+    value = position[1] + 1;
     pad2c = DAT_0050132c;
     Player* local = race->m_localPlayer;
     count1 = local->unk1a5c;

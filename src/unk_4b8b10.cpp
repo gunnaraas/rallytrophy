@@ -47,6 +47,7 @@ void MeshModel::ComputeBounds()
 // 529/529 bytes, one instruction displaced: the original moves the saved control word into ebp after the three min
 // stores, VC6 does it right after the call. Tried 2026-12-03: decl orders of cw/min/max/dist, int vs unsigned, split
 // declare/assign, copy local: no change (only worse).
+// 2026-12-04 (rung 7): ~35 more variants, no gain (26 bytes): cw declared after min/max/maxDistSq (call moves after stores, 37-448 bytes), const/int/register/short cw, comma-style, sphere hoisted, per-member min/max inits, left-counter loop.
 // Axis-aligned bounds, radius around the origin and the bounding sphere of all chunk vertices.
 void MeshModel::ComputeBoundsAndSphere()
 {

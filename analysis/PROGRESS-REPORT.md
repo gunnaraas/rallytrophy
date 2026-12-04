@@ -15,15 +15,15 @@ _Updated 2026-12-04 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 1874 / 2085 (89.88%) | 433,015 / 742,384 (58.33%) |
-| &nbsp;&nbsp;of which C++ | 1863 / 2085 (89.35%) | 429,027 / 742,384 (57.79%) |
+| Byte-exact | 1876 / 2085 (89.98%) | 433,408 / 742,384 (58.38%) |
+| &nbsp;&nbsp;of which C++ | 1865 / 2085 (89.45%) | 429,420 / 742,384 (57.84%) |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 11 | 3,988 |
-| Written, not yet exact | 211 | 309,369 |
+| Written, not yet exact | 209 | 308,976 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     █████████████████░░░░░░░░░░░░░ 57.79% of code bytes
-exact   █████████████████░░░░░░░░░░░░░ 58.33% of code bytes
+C++     █████████████████░░░░░░░░░░░░░ 57.84% of code bytes
+exact   ██████████████████░░░░░░░░░░░░ 58.38% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -54,7 +54,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Track-selection screen | `0x441370`–`0x445e80` | 23 / 25 / 25 | 62.8% | 100.0% | `████████████` |
 | Service-area screen | `0x445e80`–`0x44b930` | 19 / 22 / 22 | 65.1% | 100.0% | `████████████` |
 | Replay menu | `0x44b930`–`0x44d260` | 11 / 12 / 12 | 59.7% | 100.0% | `████████████` |
-| Save-game files | `0x44d260`–`0x44ea60` | 6 / 9 / 9 | 64.8% | 100.0% | `████████████` |
+| Save-game files | `0x44d260`–`0x44ea60` | 7 / 9 / 9 | 68.0% | 100.0% | `████████████` |
 | Slot menu | `0x44ea60`–`0x450ee0` | 11 / 13 / 13 | 55.8% | 100.0% | `████████████` |
 | Sound menu | `0x450ee0`–`0x452380` | 9 / 9 / 9 | 100.0% | 100.0% | `████████████` |
 | Bonus unlocks | `0x452380`–`0x452530` | 5 / 5 / 5 | 100.0% | 100.0% | `████████████` |
@@ -65,7 +65,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Car input | `0x458700`–`0x459230` | 27 / 28 / 28 | 46.7% | 100.0% | `████████████` |
 | Car environment map | `0x459230`–`0x459890` | 7 / 7 / 7 | 100.0% | 100.0% | `████████████` |
 | Car damage and contacts | `0x459890`–`0x45ad10` | 15 / 17 / 17 | 25.1% | 100.0% | `████████████` |
-| Car update and physics | `0x45ad10`–`0x45dac0` | 8 / 14 / 14 | 21.1% | 100.0% | `████████████` |
+| Car update and physics | `0x45ad10`–`0x45dac0` | 9 / 14 / 14 | 22.8% | 100.0% | `████████████` |
 | Car sun factor | `0x45dac0`–`0x45de90` | 2 / 3 / 3 | 3.9% | 100.0% | `████████████` |
 | Car lights update | `0x45de90`–`0x45e480` | 3 / 3 / 3 | 100.0% | 100.0% | `████████████` |
 | Car constructor file | `0x45e480`–`0x464ab0` | 19 / 24 / 24 | 8.8% | 100.0% | `████████████` |
