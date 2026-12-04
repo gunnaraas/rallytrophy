@@ -43,6 +43,7 @@ VidImage* VidImage::Init1(int a)
 // PE transcription: the source form differed in two register choices around string initialization.
 // NONMATCHING: RALLYTROPHY 0x4aad10
 // same size; only the throw path swaps esi/edi (string pointer vs strlen register); tried msg local
+// 2026-12-03: ~40 variants stuck at 2 bytes: early-return form, int b local, self return, string m local/assign/two-arg ctor, const char* msg local, extern char*, logic_error local, == 0 compares, store order
 VidImage* VidImage::Create(int w, int h, int fmt)
 {
     Base();

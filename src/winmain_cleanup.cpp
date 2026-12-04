@@ -5,6 +5,7 @@
 // 266/266 bytes; the renderer-loader pointer lands in esi instead of ecx (mov ecx,[0x56b980]; cmp ecx,edi; mov esi,ecx).
 // Tried local copies, if-init, for-once, explicit dtor + operator delete, store before delete.
 // 2026-12-03: also tried ~20 more forms (global-first store, loop-once, Release-block reorder/local device, tail variants); all stay at 3 bytes.
+// 2026-12-03 (agent): ~34 more forms: typed ref/pointer to the global, forceinline Kill(T*&)/Kill(T**) helpers, local read before the loop, local device in the Release block, block reordering, explicit dtor; all 3 bytes or worse.
 // original: FUN_004a3a00
 void FUN_004a3a00(void)
 {

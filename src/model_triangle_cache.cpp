@@ -354,6 +354,8 @@ void ModelObject::UpdateBoundsFromMesh()
 // 4 bytes differ: after the vertex loop the original reloads the mesh counter after the mesh pointer (mov order).
 // Tried (no change, 4 bytes): ++j, j+=1, while forms, int j, size() cached, chunk pointer local (worse), operand
 // orders, loop-var declaration placement, split index loads.
+// 2026-12-03: also no change (4 bytes): reversed j test, !=, MeshChunkVec& local, size() hoisted, j declared at
+// function/mesh scope, i declared outside, const count, bool ok/good, index load orders, return via temp.
 // Returns 0 when any triangle repeats a vertex index or has a zero-length edge.
 int ModelObject::CheckTriangles()
 {
