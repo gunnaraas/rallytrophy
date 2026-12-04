@@ -769,6 +769,7 @@ void TrackSelectMenu::Setup(MenuGame* game)
 // 2026-12-04 (loop, rung 3): the speed division is now `float speed = info->length[k]; speed /= time * TD_MsPerHour;`
 // (plain-copy float local then `/=`: original's fld length / fild / fmul / fdivp; 2393 -> 2395, 2 bytes differ).
 // 2026-12-04 (loop, rung 5): permute.py ~65 min (6 seeds, ~240 rounds x ~30 variants), reorder.py on the body (exhausted) and ~24 AssignC body forms (int/size_t/const n, early return, ok bool, local p, AssignN(s, n) helper plain/forceinline/swapped, `len + ptr`, `n + ptr` end pointer, `i = len = n`): all still 2 bytes, nothing better.
+// 2026-12-04 (rung 6): real std::string::assign for both sites (calls _Eos out of line: 2392 bytes, 366 differ); ~15 more terminator forms (`(len = n)[ptr]`, `*((len = n) + ptr)`, unsigned/int pointer arithmetic, `&ptr[n]`, `ptr += n`): still the same 2 bytes.
 // Also tried: len local, ms local, double promotion, `TD_MsPerHour * time`, `(float)` casts, `* 1.0f` (same 2 bytes or
 // worse), and ~20 terminator forms (`len = n; ptr[n]`, `n[ptr]`, `*(ptr+len)`, local `d`/`e` pointers, `ptr[e]`; and `traits::assign(ptr[len = n], char())`, `len = n; ptr[len]`, `*(n + ptr)`, `(n + ptr)[0]`, `end[n]`): no change. Per rally: re-reads data/tracks/track<n>/data/info.ini and fills
 // the per-stage texts (length "N.N", record time with " (speed unit)", speed, top speed text, record car class).
@@ -1020,7 +1021,8 @@ public:
 
 // Inlining depth 2: depth 1 kept the by-value RallyInfo name/description copies out of line (nested copy ctor = depth 2).
 #pragma inline_depth(2)
-// NONMATCHING: RALLYTROPHY 0x443790
+// FUNCTION: RALLYTROPHY 0x443790
+// 2026-12-04 (rung 6): EXACT via a float* pair over scaleX/scaleY (fakematch in the name-print block); earlier history below.
 // 2026-12-04 (rung 5, ~45 compiles + 20 permuter rounds): oldY-first loads give ecx=X/eax=Y (stack slots 0x64/0x68 swap too: 4 insns); declared-then-assigned, ny-first, colour store at 5 positions, restore order swapped, in-place `x * 0.85f` forms: none below the current 4 bytes; permuter stayed at (1, 4).
 // 2026-12-03: float& aliases for scaleX/scaleY (37 bytes), oldY-first with grouped stores (8), mixed-order products (19), ny declared before oldY read (4): no gain.
 // 2026-11-18 iteration 16: (a) all six buf sites + TSE_StrCp as REAL std::string members on a derived class, trailing Bal(1) 5..14: exact size, same 4 bytes (partial conversions 8). (b) `TSE_Scale old = *(TSE_Scale*)&text->scaleX` (one 8-byte struct copy) gives the original y-then-x load pair only with plain `old.x * 0.85f` products (fmul placement then wrong) and always 5292 bytes (struct takes another slot; declaration position irrelevant): 206-243 bytes. (c) forceinline helpers taking (text->scaleX, text->scaleY) as float args: loads stay x-then-y (4 bytes; 69 with Print folded in), float& out-params 3000+. The saved pair is two scalar floats.
@@ -1295,14 +1297,13 @@ int TrackSelectMenu::Run()
                 y = TSE_STEP * sy + y;
             }
             text->color = DAT_00508c14.value;
-            float oldX = text->scaleX;
-            float nx = oldX;
-            nx *= 0.85f;
-            text->scaleX = nx;
-            float oldY = text->scaleY;
-            float ny = 0.85f;
-            ny *= oldY;
-            text->scaleY = ny;
+            // fakematch: scaleX/scaleY are adjacent floats; reading and writing them through a pointer pair gives the
+            // original's scaleY-then-scaleX load order and slot layout (member reads in either order do not).
+            float* scale = &text->scaleX;
+            float oldX = scale[0];
+            float oldY = scale[1];
+            scale[0] = oldX * 0.85f;
+            scale[1] = 0.85f * oldY;
             text->Print(DAT_0056b0ac, TSE_NAMEX * sx, TSE_NAMEY * sy, rally[curRally].name.c_str(), 0, 1.0f, 1.0f);
             text->scaleX = oldX;
             text->scaleY = oldY;

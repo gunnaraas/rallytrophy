@@ -233,6 +233,7 @@ struct OldScoreRecord {
 // count pointer/reference, index/list/car locals (all worse), shared or unsigned loop variables, continue form, unk5c/time order.
 // Earlier history (cached-pointer forms, 914-918 bytes, 77-94 insns) is in git.
 // Loads the highscore file: the current format is the whole table, enciphered; the older formats are converted.
+// 2026-12-04 rung 6 (agent, ~65 compiles): RT_REC as byte-arithmetic/&arr macro, free or member Rec() accessor (worse: 913 bytes), h-loop body as forceinline/inline helper (all 24 parameter orders: same 2 bytes), trivial predecessor, load after save, counts at function/g scope: no change; the esi/ecx pick looks independent of context.
 void RecordTable::FUN_00490470(const char* file)
 {
     if (!File::Exists(file)) {

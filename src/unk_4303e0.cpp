@@ -2581,6 +2581,7 @@ struct G13_WarpPoint {
 // 2026-12-04 (rung 5, ~45 compiles + permute 12-wide ~180 rounds, best stayed 1 insn): 24 more init/decl spellings (comma/chained/derived-from-other-local, wait!=choice-1, for-init, register, unsigned, extra TextRenderer*/c_str locals declared early or late) all keep 4 bytes (prologue wait/choice store swap) or 5-8; back-edge reload order and prologue store order both follow the init-statement order, so no spelling decouples them.
 // Modal "question / Yes / No" dialog: Left/Right or the mouse pick the answer, Enter or a click confirms, Esc cancels.
 // Returns 1 for Yes (class Game in the merged header). original: FUN_00436250
+// 2026-12-04 rung 6 (agent, 50 compiles): placement (end of file, after G14, trivial predecessor), class/string-class layout, forceinline string members, x both init orders: no change. The file has no naked function; twin 0x4368a0 uses an out-of-line string ctor, so its form does not port.
 int GameObj::FUN_00436250(MenuScreen* screen)
 {
     float x, y;

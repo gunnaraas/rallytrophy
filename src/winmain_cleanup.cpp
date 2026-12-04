@@ -8,6 +8,7 @@
 // 2026-12-03 (agent): ~34 more forms: typed ref/pointer to the global, forceinline Kill(T*&)/Kill(T**) helpers, local read before the loop, local device in the Release block, block reordering, explicit dtor; all 3 bytes or worse.
 // 2026-12-04 (rung 5): ~30 more forms (loader in local before/after/inside the if, both locals at top in either order, if-init, for-once, explicit dtor, chained/hoisted stores, goto skip, release block variants) plus permute.py (~20 min); all 3 bytes or worse.
 // original: FUN_004a3a00
+// 2026-12-04 rung 6 (agent ~70 compiles + own 3): the original loads the loader pointer into ecx (as a `this` for ~T_56b980) and copies it to esi for operator delete; ours loads esi and copies to ecx. Moving the function into winmain.cpp at its address position (between 0x4a3930 and 0x4a3b10, its real TU), Release return types, bare deletes, explicit dtor + operator delete (270 bytes), an inline `Delete() { delete this; }` member called directly / through a local / an if-init local: same 3 bytes.
 void FUN_004a3a00(void)
 {
     for (int i = 0; i < 0x40; i++) {

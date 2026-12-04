@@ -45,6 +45,7 @@ VidImage* VidImage::Init1(int a)
 // same size; only the throw path swaps esi/edi (string pointer vs strlen register); tried msg local
 // 2026-12-03: ~40 variants stuck at 2 bytes: early-return form, int b local, self return, string m local/assign/two-arg ctor, const char* msg local, extern char*, logic_error local, == 0 compares, store order
 // 2026-12-04 (rung 5): permute.py 6 seeds x 60 rounds x 24 (360 rounds, ~70 min) never beat 2 bytes; reorder.py exhausted the store block; ~20 more hand forms (b local, guard order/!(..) early return, store orders, NULL compare, total local, <<3) all 2 bytes or worse; string ctor forms (m local, copy-init, const, direct logic_error(char*), cast) all 2 bytes
+// 2026-12-04 rung 6 (agent, ~45 compiles): extern char* message (as unk_4ab910.cpp), include order, Create last / after a throwing or trivial function, named std::string, ThrowLE/ThrowOOM helpers (noreturn outlines the string: worse), discarded Bal(1) inline-budget calls, self local, early returns: same 2 bytes. The original seems to keep `this` live across the throw so the message gets edi.
 VidImage* VidImage::Create(int w, int h, int fmt)
 {
     Base();

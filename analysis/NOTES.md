@@ -1176,3 +1176,10 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   prologue stores and the loop back-edge reloads both follow the local init order, in opposite directions. It also
   follows a naked function (see "naked-predecessor effect"). 0x4a3a00: only the delete block right after the
   `Release()` block gets the ecx temp; every other delete block in the function already matches.
+- Rung 6, iteration 17 (2026-12-04): TrackSelectMenu::Run 0x443790 matched with a `float*` pair over two adjacent
+  members (`float* scale = &text->scaleX; oldX = scale[0]; oldY = scale[1]`), marked `// fakematch:`: member reads
+  in either order, float& aliases and an 8-byte struct copy all failed. Same-shape loads in the wrong order after
+  every member spelling are a sign the original indexed the pair.
+- Context levers that changed nothing on 2-4 byte tie-breaks: function position in file, a trivial or throwing
+  predecessor, moving into the real TU at its address (0x4a3a00 into winmain.cpp), include order, helper vs inline
+  forms. Note: 0x436250's file has no naked function; its "naked predecessor" listing above was by address only.
