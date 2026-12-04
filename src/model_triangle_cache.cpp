@@ -351,6 +351,9 @@ void ModelObject::UpdateBoundsFromMesh()
 // orders, loop-var declaration placement, split index loads.
 // 2026-12-03: also no change (4 bytes): reversed j test, !=, MeshChunkVec& local, size() hoisted, j declared at
 // function/mesh scope, i declared outside, const count, bool ok/good, index load orders, return via temp.
+// 2026-12-04 (rung 5, ~50 compiles + ~95 permuter rounds, all still 4 bytes): chunk/MeshChunk& locals, triangle count first,
+// index-array walk, size() hoisted, ok/count order, i/j/mesh declared outside, const mesh, MeshModel*, unsigned count,
+// forceinline triangle helper (425 bytes, wrong). The edi/edx/ecx reload order at the j-loop back-edge never moved.
 // Returns 0 when any triangle repeats a vertex index or has a zero-length edge.
 int ModelObject::CheckTriangles()
 {

@@ -1171,3 +1171,8 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
 - Left as allocator tie-breaks no source spelling reached (permuter 60+ min each): VidImage::Create (esi/edi on the
   throw path), RecordTable 0x490470 (esi/ecx temp), GlyphFont::GetWidthW and Measure (b+a+w vs b+w+a, the source
   already reads b+w+a), LoadRallyData (AssignC terminator base/index). Candidates for rung 6 (context/TU).
+- Rung 5, iteration 16 (2026-12-04): six more 3-4 byte tie-breaks (0x4a3a00, 0x436250, 0x443790, 0x456820, 0x474c50,
+  0x4a7920) did not move under 30-150 hand forms plus permute.py each. 0x436250 is a two-sided bind: the
+  prologue stores and the loop back-edge reloads both follow the local init order, in opposite directions. It also
+  follows a naked function (see "naked-predecessor effect"). 0x4a3a00: only the delete block right after the
+  `Release()` block gets the ecx temp; every other delete block in the function already matches.

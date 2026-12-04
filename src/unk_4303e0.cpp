@@ -2578,6 +2578,7 @@ struct G13_WarpPoint {
 // 2026-11-18: real std::string members (class derived from std::string for the whole line: dtor becomes an out-of-line _Tidy(true) call, 1594 bytes/606 diff; cast view with real append() for the '/' and/or text(0x23) sites + Bal(1) padding N=8..10: exact size, same 4 differing bytes, N<=6 1608, N=14 1529): the string twins are not the cause of the prologue store swap.
 // 2026-12-03: volatile stores of wait/choice/first after the declarations (6 variants): 18-19 bytes or 622 (size 1589); no gain.
 // 2026-12-03 (agent, 12 compiles): chained choice=first=1, first=choice / choice=first inits, all-in-one decl, do/while, first!=0, duplicate wait=0 / ClearKeys-before-wait, 4 more decl orders: all keep the same 4 bytes.
+// 2026-12-04 (rung 5, ~45 compiles + permute 12-wide ~180 rounds, best stayed 1 insn): 24 more init/decl spellings (comma/chained/derived-from-other-local, wait!=choice-1, for-init, register, unsigned, extra TextRenderer*/c_str locals declared early or late) all keep 4 bytes (prologue wait/choice store swap) or 5-8; back-edge reload order and prologue store order both follow the init-statement order, so no spelling decouples them.
 // Modal "question / Yes / No" dialog: Left/Right or the mouse pick the answer, Enter or a click confirms, Esc cancels.
 // Returns 1 for Yes (class Game in the merged header). original: FUN_00436250
 int GameObj::FUN_00436250(MenuScreen* screen)

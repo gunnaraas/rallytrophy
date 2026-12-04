@@ -31,6 +31,7 @@ extern "C" long __cdecl _ftol(void);
 // both array pointers are read back through this->mesh (no volatile reloads), and the vertex loop is
 // `if (n > 0) { ...; int j = n; while (j--) {...} }`, which puts the cursor setup after the guard and reloads n
 // before this at the loop exit.
+// 2026-12-04 (rung 5): still 4 bytes. ~40 hand variants (tail size from n/count_/count/drawCount/sizeof, `<< 5`, size temp, flakes via temp, new SnowFlake[n], threshold/size stores before the new, m-> vs mesh-> reads, count/drawCount order) did not flip the ebp/ebx reload order before the flakes new; permute.py 370 rounds (25 min) found nothing better.
 SnowFall::SnowFall(TextureLoader* loader, int count_)
 {
     if (DAT_00501428 == 2) {
