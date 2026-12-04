@@ -336,9 +336,7 @@
 <rect x="951.7" y="120" width="1.3" height="36" fill="#3fb950"/>
 <rect x="953.1" y="120" width="0.6" height="36" fill="#3fb950"/>
 <rect x="953.2" y="120" width="0.8" height="36" fill="#e3b341"/>
-<rect x="954.0" y="120" width="0.6" height="36" fill="#3fb950"/>
-<rect x="954.2" y="120" width="0.8" height="36" fill="#e3b341"/>
-<rect x="955.0" y="120" width="2.4" height="36" fill="#3fb950"/>
+<rect x="954.0" y="120" width="3.5" height="36" fill="#3fb950"/>
 <rect x="957.5" y="120" width="2.3" height="36" fill="#e3b341"/>
 <rect x="959.8" y="120" width="0.6" height="36" fill="#3fb950"/>
 <rect x="960.2" y="120" width="0.6" height="36" fill="#e3b341"/>
@@ -355,8 +353,8 @@
 <rect x="976.3" y="120" width="0.6" height="36" fill="#e3b341"/>
 <rect x="976.5" y="120" width="0.6" height="36" fill="#3fb950"/>
 <rect x="976.9" y="120" width="7.4" height="36" fill="#e3b341"/>
-<rect x="984.4" y="120" width="0.6" height="36" fill="#3fb950"/>
-<rect x="984.7" y="120" width="1.5" height="36" fill="#e3b341"/>
+<rect x="984.4" y="120" width="1.0" height="36" fill="#3fb950"/>
+<rect x="985.4" y="120" width="0.8" height="36" fill="#e3b341"/>
 <rect x="986.2" y="120" width="0.6" height="36" fill="#3fb950"/>
 <rect x="986.3" y="120" width="4.0" height="36" fill="#e3b341"/>
 <rect x="990.3" y="120" width="5.4" height="36" fill="#e3b341"/>
@@ -449,7 +447,8 @@
 <rect x="1132.5" y="120" width="0.7" height="36" fill="#e3b341"/>
 <rect x="1133.2" y="120" width="0.7" height="36" fill="#3fb950"/>
 <rect x="1133.9" y="120" width="0.6" height="36" fill="#e3b341"/>
-<rect x="1134.2" y="120" width="2.5" height="36" fill="#e3b341"/>
+<rect x="1134.2" y="120" width="0.6" height="36" fill="#3fb950"/>
+<rect x="1134.5" y="120" width="2.3" height="36" fill="#e3b341"/>
 <rect x="1136.8" y="120" width="3.9" height="36" fill="#3fb950"/>
 <rect x="1140.7" y="120" width="0.6" height="36" fill="#3fb950"/>
 <rect x="1141.0" y="120" width="0.8" height="36" fill="#3fb950"/>
@@ -1039,9 +1038,9 @@
 <text x="1018" y="2190" fill="#e6edf3">81% exact / 100% written</text>
 <text x="260" y="2216" text-anchor="end" fill="#e6edf3">77. Sound (Miles)</text>
 <rect x="270" y="2202" width="740" height="18" rx="2" fill="#484f58"/>
-<rect x="270" y="2202" width="404.8" height="18" fill="#3fb950"/>
-<rect x="674.8" y="2202" width="335.2" height="18" fill="#e3b341"/>
-<text x="1018" y="2216" fill="#e6edf3">55% exact / 100% written</text>
+<rect x="270" y="2202" width="435.6" height="18" fill="#3fb950"/>
+<rect x="705.6" y="2202" width="304.4" height="18" fill="#e3b341"/>
+<text x="1018" y="2216" fill="#e6edf3">59% exact / 100% written</text>
 <text x="260" y="2242" text-anchor="end" fill="#e6edf3">78. Sound sources</text>
 <rect x="270" y="2228" width="740" height="18" rx="2" fill="#484f58"/>
 <rect x="270" y="2228" width="599.8" height="18" fill="#3fb950"/>
@@ -1049,9 +1048,9 @@
 <text x="1018" y="2242" fill="#e6edf3">81% exact / 100% written</text>
 <text x="260" y="2268" text-anchor="end" fill="#e6edf3">79. AI driver</text>
 <rect x="270" y="2254" width="740" height="18" rx="2" fill="#484f58"/>
-<rect x="270" y="2254" width="155.8" height="18" fill="#3fb950"/>
-<rect x="425.8" y="2254" width="584.2" height="18" fill="#e3b341"/>
-<text x="1018" y="2268" fill="#e6edf3">21% exact / 100% written</text>
+<rect x="270" y="2254" width="175.7" height="18" fill="#3fb950"/>
+<rect x="445.7" y="2254" width="564.3" height="18" fill="#e3b341"/>
+<text x="1018" y="2268" fill="#e6edf3">24% exact / 100% written</text>
 <text x="260" y="2294" text-anchor="end" fill="#e6edf3">80. AI path</text>
 <rect x="270" y="2280" width="740" height="18" rx="2" fill="#484f58"/>
 <rect x="270" y="2280" width="740.0" height="18" fill="#3fb950"/>
@@ -1098,9 +1097,9 @@
 <text x="1018" y="2528" fill="#e6edf3">100% exact / 100% written</text>
 <text x="260" y="2554" text-anchor="end" fill="#e6edf3">90. Transform math and message pump</text>
 <rect x="270" y="2540" width="740" height="18" rx="2" fill="#484f58"/>
-<rect x="270" y="2540" width="464.3" height="18" fill="#3fb950"/>
-<rect x="734.3" y="2540" width="275.7" height="18" fill="#e3b341"/>
-<text x="1018" y="2554" fill="#e6edf3">63% exact / 100% written</text>
+<rect x="270" y="2540" width="481.5" height="18" fill="#3fb950"/>
+<rect x="751.5" y="2540" width="258.5" height="18" fill="#e3b341"/>
+<text x="1018" y="2554" fill="#e6edf3">65% exact / 100% written</text>
 <text x="260" y="2580" text-anchor="end" fill="#e6edf3">91. Keyboard/mouse input hooks</text>
 <rect x="270" y="2566" width="740" height="18" rx="2" fill="#484f58"/>
 <rect x="270" y="2566" width="423.8" height="18" fill="#3fb950"/>

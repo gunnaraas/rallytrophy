@@ -58,19 +58,34 @@ void ModelLoader::Attach(void* obj, int parent)
 typedef void Generated_4b26f0();
 typedef std::string& (std::string::*StringInsertSub)(unsigned int, const std::string&, unsigned int, unsigned int);
 StringInsertSub g_stringInsertSub_4b26f0 = &std::string::insert; // the address-of forces the out-of-line instance
-// NONMATCHING: RALLYTROPHY 0x4b5920
-// Original copies each edge component through an int register into the object, then does `e -= a` in place
-// (store/reload kept); VC6 forwards the value here (105 vs 143 bytes). Int-pun copies reached 141 bytes but not the order.
+// The original copies each edge through int registers, then subtracts in place (forwarding is not applied).
+static __forceinline void CopyBits(float* dst, const float* src)
+{
+    const int* from = (const int*)src;
+    int* to = (int*)dst;
+    to[0] = from[0];
+    to[1] = from[1];
+    to[2] = from[2];
+}
+static __forceinline void SubFrom(float* dst, const float* s)
+{
+    dst[0] -= s[0];
+    dst[1] -= s[1];
+    dst[2] -= s[2];
+}
+// FUNCTION: RALLYTROPHY 0x4b5920
+// History: earlier loop form was 105 vs 143 bytes (VC6 forwarded the copy). Int-pun copies in forceinline helpers
+// (CopyBits then SubFrom per edge) give the exact 143 bytes; 2026-12-03: inline reference/array-pun forms plateaued at 18 bytes.
 void CShape::Init(float* a, float* b, float* c, float* normal, float planeDist)
 {
     v[0] = a;
     v[1] = b;
     v[2] = c;
-    for (int i = 0; i < 3; i++) {
-        e[i] = b[i] - a[i];
-        f[i] = c[i] - a[i];
-        n[i] = normal[i];
-    }
+    CopyBits(e, b);
+    SubFrom(e, a);
+    CopyBits(f, c);
+    SubFrom(f, a);
+    CopyBits(n, normal);
     d = -planeDist;
 }
 extern int DAT_0057b9c0,DAT_0057b9c4;

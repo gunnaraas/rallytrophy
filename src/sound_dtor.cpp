@@ -1,9 +1,11 @@
 // T_56b0b0::~T_56b0b0 (0x498650): Miles Sound System wrapper destructor.
+#define SOUND_DEVICELIST_TWIN // m_devices with an out-of-line _Destroy, see sound.h
 #include "rallytrophy.h"
 
-// NONMATCHING: RALLYTROPHY 0x498650
-// Identical instruction stream; only the callee-saved register assignment differs (this is ebx and the zero
-// constant edi in our build, the reverse in the original).
+// FUNCTION: RALLYTROPHY 0x498650
+// History: the original calls _Destroy (0x403130) for all three vectors, ours inlined it away for m_devices
+// (502 vs 524). Tried without gain: ~DeviceInfo, padding, wrapper structs, inline pragmas, member reordering.
+// 2026-12-03 matched: m_devices is a DeviceList twin (sound.h) whose destructor keeps Destroy() out of line.
 // original: T_56b0b0::~T_56b0b0
 T_56b0b0::~T_56b0b0()
 {

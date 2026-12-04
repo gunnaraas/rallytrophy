@@ -15,15 +15,15 @@ _Updated 2026-12-03 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 1855 / 2085 (88.97%) | 420,896 / 742,384 (56.70%) |
-| &nbsp;&nbsp;of which C++ | 1844 / 2085 (88.44%) | 416,908 / 742,384 (56.16%) |
+| Byte-exact | 1858 / 2085 (89.11%) | 421,998 / 742,384 (56.84%) |
+| &nbsp;&nbsp;of which C++ | 1847 / 2085 (88.59%) | 418,010 / 742,384 (56.31%) |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 11 | 3,988 |
-| Written, not yet exact | 230 | 321,488 |
+| Written, not yet exact | 227 | 320,386 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     █████████████████░░░░░░░░░░░░░ 56.16% of code bytes
-exact   █████████████████░░░░░░░░░░░░░ 56.70% of code bytes
+C++     █████████████████░░░░░░░░░░░░░ 56.31% of code bytes
+exact   █████████████████░░░░░░░░░░░░░ 56.84% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -109,9 +109,9 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Player | `0x490950`–`0x491fb0` | 28 / 32 / 32 | 76.6% | 100.0% | `████████████` |
 | Race session | `0x491fb0`–`0x4952e0` | 11 / 14 / 14 | 16.2% | 100.0% | `████████████` |
 | Game controllers / DirectInput | `0x4952e0`–`0x498360` | 48 / 51 / 51 | 80.6% | 100.0% | `████████████` |
-| Sound (Miles) | `0x498360`–`0x49b630` | 41 / 49 / 49 | 54.7% | 100.0% | `████████████` |
+| Sound (Miles) | `0x498360`–`0x49b630` | 42 / 49 / 49 | 58.9% | 100.0% | `████████████` |
 | Sound sources | `0x49b630`–`0x49b8e0` | 11 / 12 / 12 | 81.1% | 100.0% | `████████████` |
-| AI driver | `0x49b8e0`–`0x49f910` | 20 / 28 / 28 | 21.1% | 100.0% | `████████████` |
+| AI driver | `0x49b8e0`–`0x49f910` | 21 / 28 / 28 | 23.7% | 100.0% | `████████████` |
 | AI path | `0x49f910`–`0x49fee0` | 8 / 8 / 8 | 100.0% | 100.0% | `████████████` |
 | AI driver opponents | `0x49fee0`–`0x4a14e0` | 3 / 8 / 8 | 9.5% | 100.0% | `████████████` |
 | AI path nodes | `0x4a14e0`–`0x4a16a0` | 7 / 7 / 7 | 100.0% | 100.0% | `████████████` |
@@ -122,7 +122,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Scene-object base | `0x4b2830`–`0x4b3050` | 14 / 14 / 14 | 100.0% | 100.0% | `████████████` |
 | Collision geometry | `0x4b3050`–`0x4b44e0` | 0 / 6 / 6 | 0.0% | 100.0% | `████████████` |
 | Bounding-sphere geometry | `0x4b47e0`–`0x4b5110` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |
-| Transform math and message pump | `0x4b5140`–`0x4b6ac0` | 12 / 18 / 18 | 62.7% | 100.0% | `████████████` |
+| Transform math and message pump | `0x4b5140`–`0x4b6ac0` | 13 / 18 / 18 | 65.1% | 100.0% | `████████████` |
 | Keyboard/mouse input hooks | `0x4b6ac0`–`0x4b7390` | 12 / 13 / 13 | 57.3% | 100.0% | `████████████` |
 | Timer / string / registry helpers | `0x4b7390`–`0x4b7790` | 15 / 15 / 15 | 100.0% | 100.0% | `████████████` |
 | View object | `0x4b77b0`–`0x4b7a40` | 7 / 7 / 7 | 100.0% | 100.0% | `████████████` |

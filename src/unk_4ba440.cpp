@@ -262,6 +262,10 @@ StageAnimatorBase::StageAnimatorBase()
 // NONMATCHING: RALLYTROPHY 0x4bb170
 // Segment b-a, its length and unit direction, and the plane distance of a along it. Original keeps diff in x87
 // registers with y/z spilled through two stack temporaries (31 insns / 142 bytes differ, 152 vs 167 bytes).
+// 2026-12-04 rung 3 (~40 compiles): the original stores b to diff and to a stack temp (t1/t2 reused as t1-a1) with
+// fst pairs and chains dir[i]=diff[i]=d. Tried float locals, V3 struct/array locals, ctor+Sub struct (181+ bytes),
+// double d0 (158 bytes, 144 differ), Scale3 helper, chained d0=(diff[0]=..): VC6 turns pure copies into eax movs,
+// never the fst pair. Best was a chained-local rewrite at 154 bytes / 141 differing: not kept (1 byte, much less readable).
 void SegmentInfo::Update()
 {
     diff[0] = b[0];

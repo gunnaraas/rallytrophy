@@ -660,11 +660,12 @@ float AIDriver::FUN_0049d510(float steer)
     return value;
 }
 
-// NONMATCHING: RALLYTROPHY 0x49d560
-// Identical up to the loop exits: the original stores the result separately on each exit of the full scan
-// (three copies, 18 bytes longer) where we share one store.
+// FUNCTION: RALLYTROPHY 0x49d560
 // Finds the path segment closest to the car and stores its index in Player::unk1a7c. With `full` it
 // scans every segment, otherwise only the next five and the previous one.
+// 2026-12-04 overnight: matched by funnelling every path into one trailing `unk1a7c = bestIndex` (the previous-segment
+// win assigns bestIndex = previous instead of storing early); VC6 then clones that store per exit as the original.
+// Earlier tries (separate returns, early-return loops, helpers, empty()/size() splits) kept the exits merged.
 void AIDriver::FUN_0049d560(int full)
 {
     Car* car = player->car;
@@ -689,9 +690,7 @@ void AIDriver::FUN_0049d560(int full)
             previous += path->m_segments.size();
         }
         if (FUN_0049d720(&pos, path->At(previous)) < best) {
-            player->unk1a7c = previous;
-        } else {
-            player->unk1a7c = bestIndex;
+            bestIndex = previous;
         }
     } else {
         for (unsigned i = 0; i < player->FUN_00491e10()->m_segments.size(); i++) {
@@ -701,8 +700,8 @@ void AIDriver::FUN_0049d560(int full)
                 bestIndex = i;
             }
         }
-        player->unk1a7c = bestIndex;
     }
+    player->unk1a7c = bestIndex;
 }
 
 // NONMATCHING: RALLYTROPHY 0x49d720

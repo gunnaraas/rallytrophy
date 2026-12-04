@@ -1113,3 +1113,12 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   dead stack slot for the inlined empty `_Destroy`; a file-static one does not (`_$E35` 0x4a4c90 matched).
 - tools/objcmp.py now accepts a relocated pointer table followed by a byte index table after the body (sparse
   `switch`); the table bytes are still compared exactly (StageScreen::Fun_004242a0 matched with no source change).
+- One trailing store reached from every path (`best = previous;` instead of storing early) lets VC6 clone the
+  store per exit like the original (AIDriver 0x49d560). Storing early on one path merges the exits.
+- A vector whose original destructor calls `_Destroy` out of line while ours inlines it: a same-layout twin with
+  an out-of-line `Destroy` (StVecD style), switched on only in the destructor's file if the full twin changes other
+  functions' inlining (T_56b0b0 dtor via SOUND_DEVICELIST_TWIN; a typedef in the #else broke 0x4a2440).
+- Edges built as "copy, then subtract in place" with the copy done as int bits: forceinline CopyBits/SubFrom
+  helpers keep VC6 from forwarding the copy (CShape::Init).
+- Functions whose original starts `push ebp; mov ebp,esp; push ecx; mov [ebp-4],ecx; mov ecx,[ebp-4]` and then has
+  hand-scheduled x87 are inline `__asm` bodies in the original (unk_4b5140 matrix routines); C++ cannot match them.

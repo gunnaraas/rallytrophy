@@ -290,6 +290,23 @@ public:
     int m_freeCount; // 0x10
 };
 
+// Only the destructor (src/sound_dtor.cpp) defines SOUND_DEVICELIST_TWIN: its m_devices is a std::vector<DeviceInfo>
+// with identical layout whose destructor keeps _Destroy out of line (0x403130), as in the original. Everywhere
+// else the member is the plain std::vector.
+#ifdef SOUND_DEVICELIST_TWIN
+class DeviceList {
+public:
+    DeviceList() { first = 0; last = 0; end = 0; }
+    ~DeviceList() { Destroy(first, last); alloc.deallocate(first, end - first); first = 0; last = 0; end = 0; }
+    void Destroy(DeviceInfo* f, DeviceInfo* l);
+private:
+    std::allocator<DeviceInfo> alloc;
+    DeviceInfo* first;
+    DeviceInfo* last;
+    DeviceInfo* end;
+};
+#endif
+
 class T_56b0b0 { // 0x2ac bytes; sound system
 public:
     T_56b0b0();  // 0x4983a0
@@ -326,7 +343,11 @@ public:
     void StopSpeech();                     // 0x49aa00
     void PlayNextSpeech(int lock);         // 0x49ab20
 
+#ifdef SOUND_DEVICELIST_TWIN
+    DeviceList m_devices;                // 0x0
+#else
     std::vector<DeviceInfo> m_devices;   // 0x0
+#endif
     int m_default;                       // 0x10: default device index ("Miles Fast 2D")
     HPROVIDER m_provider;                // 0x14: open 3D provider
     int m_voices3DCount;                 // 0x18
