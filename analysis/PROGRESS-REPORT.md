@@ -15,15 +15,15 @@ _Updated 2026-12-04 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 1888 / 2085 (90.55%) | 440,017 / 742,384 (59.27%) |
-| &nbsp;&nbsp;of which C++ | 1877 / 2085 (90.02%) | 436,029 / 742,384 (58.73%) |
+| Byte-exact | 1893 / 2085 (90.79%) | 448,856 / 742,384 (60.46%) |
+| &nbsp;&nbsp;of which C++ | 1882 / 2085 (90.26%) | 444,868 / 742,384 (59.92%) |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 11 | 3,988 |
-| Written, not yet exact | 197 | 302,367 |
+| Written, not yet exact | 192 | 293,528 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     ██████████████████░░░░░░░░░░░░ 58.73% of code bytes
-exact   ██████████████████░░░░░░░░░░░░ 59.27% of code bytes
+C++     ██████████████████░░░░░░░░░░░░ 59.92% of code bytes
+exact   ██████████████████░░░░░░░░░░░░ 60.46% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -37,7 +37,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Language / text table | `0x404d50`–`0x405580` | 13 / 13 / 13 | 100.0% | 100.0% | `████████████` |
 | Config files | `0x405580`–`0x409690` | 31 / 34 / 34 | 87.0% | 100.0% | `████████████` |
 | Stage scene and collision | `0x409690`–`0x420490` | 169 / 201 / 201 | 28.5% | 100.0% | `████████████` |
-| StageTable/control/credits screens | `0x420490`–`0x4266c0` | 34 / 39 / 39 | 55.9% | 100.0% | `████████████` |
+| StageTable/control/credits screens | `0x420490`–`0x4266c0` | 36 / 39 / 39 | 78.7% | 100.0% | `████████████` |
 | Mode select screen | `0x4266c0`–`0x427600` | 9 / 9 / 9 | 100.0% | 100.0% | `████████████` |
 | Game settings screen | `0x427600`–`0x4295c0` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |
 | Graphics options screen | `0x4295c0`–`0x42c2b0` | 11 / 12 / 12 | 98.5% | 100.0% | `████████████` |
@@ -51,7 +51,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Menu manager | `0x43c590`–`0x43d770` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |
 | Player-name screen | `0x43d770`–`0x43f9e0` | 15 / 16 / 16 | 56.3% | 100.0% | `████████████` |
 | Race options screen | `0x43f9e0`–`0x441370` | 10 / 10 / 10 | 100.0% | 100.0% | `████████████` |
-| Track-selection screen | `0x441370`–`0x445e80` | 23 / 25 / 25 | 62.8% | 100.0% | `████████████` |
+| Track-selection screen | `0x441370`–`0x445e80` | 24 / 25 / 25 | 75.4% | 100.0% | `████████████` |
 | Service-area screen | `0x445e80`–`0x44b930` | 19 / 22 / 22 | 65.1% | 100.0% | `████████████` |
 | Replay menu | `0x44b930`–`0x44d260` | 11 / 12 / 12 | 59.7% | 100.0% | `████████████` |
 | Save-game files | `0x44d260`–`0x44ea60` | 7 / 9 / 9 | 68.0% | 100.0% | `████████████` |
@@ -60,7 +60,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Bonus unlocks | `0x452380`–`0x452530` | 5 / 5 / 5 | 100.0% | 100.0% | `████████████` |
 | Front-end videos | `0x452530`–`0x452b20` | 4 / 4 / 4 | 100.0% | 100.0% | `████████████` |
 | Car animation and driver models | `0x452b20`–`0x4563e0` | 11 / 12 / 12 | 65.0% | 100.0% | `████████████` |
-| Car camera | `0x4563e0`–`0x4581f0` | 19 / 22 / 22 | 46.5% | 100.0% | `████████████` |
+| Car camera | `0x4563e0`–`0x4581f0` | 20 / 22 / 22 | 52.4% | 100.0% | `████████████` |
 | Car collision | `0x4581f0`–`0x458700` | 3 / 5 / 5 | 7.8% | 100.0% | `████████████` |
 | Car input | `0x458700`–`0x459230` | 27 / 28 / 28 | 46.7% | 100.0% | `████████████` |
 | Car environment map | `0x459230`–`0x459890` | 7 / 7 / 7 | 100.0% | 100.0% | `████████████` |
@@ -105,7 +105,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Race-mode base class | `0x4856e0`–`0x48f130` | 116 / 124 / 124 | 63.2% | 100.0% | `████████████` |
 | Replay race mode | `0x48f130`–`0x48f670` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |
 | Ghost race mode | `0x48f670`–`0x48fe20` | 18 / 18 / 18 | 100.0% | 100.0% | `████████████` |
-| Record table (highscores) | `0x48fe20`–`0x490950` | 10 / 11 / 11 | 66.2% | 100.0% | `████████████` |
+| Record table (highscores) | `0x48fe20`–`0x490950` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |
 | Player | `0x490950`–`0x491fb0` | 28 / 32 / 32 | 76.6% | 100.0% | `████████████` |
 | Race session | `0x491fb0`–`0x4952e0` | 11 / 14 / 14 | 16.2% | 100.0% | `████████████` |
 | Game controllers / DirectInput | `0x4952e0`–`0x498360` | 48 / 51 / 51 | 80.6% | 100.0% | `████████████` |

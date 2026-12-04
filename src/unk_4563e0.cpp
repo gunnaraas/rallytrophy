@@ -233,8 +233,8 @@ done:
     reset = 1;
 }
 
-// NONMATCHING: RALLYTROPHY 0x456820
-// Same size (442), 4 differing bytes: in the smoothLook update the original schedules `push ebp` (the &smoothEye argument of the
+// FUNCTION: RALLYTROPHY 0x456820
+// Was: NONMATCHING. Same size (442), 4 differing bytes: in the smoothLook update the original schedules `push ebp` (the &smoothEye argument of the
 // following `*pos + smoothEye`) before the fadd of y, we after it. Tried struct-copy vs G1_Set for eye/look, pos local vs body->position.
 // Today: tools/permute.py 30 rounds found nothing under 4 bytes; temp Vec3/reference temps, operand-swapped adds, const pos, alias refs, interleaved update/set order (g0-g7, h0-h5) all >= 4.
 // 2026-12-03b: ~17 more forms (Ease/Place forceinline helpers, pos as body->position/ref/pointer-walk, e/l declared in swapped order, const-ref smooth*, 1.12 levers) all >= 4 bytes; still only the `push ebp` slot.
@@ -245,6 +245,11 @@ done:
 // ~1400 repro compiles (3888-way knob grid: +=/G1_Set/pos/get/decl/dt/cond forms, views, arrays, operator=, refs,
 // friend +=, context symbols, RTM compiler) never gave the original slot with identical bytes elsewhere. Only loads
 // from a named stack temp (not via eax) move it.
+// 2026-12-04 (rung 10): exact. The slot is not a tie: VC6's /G6 scheduler places `push ebp` at a time that depends on
+// how many instructions the block held before it (each extra instruction anywhere earlier in the block moves the push
+// one slot up; an extra Get argument or a dummy store both give the original slot). The original block was one
+// instruction longer at scheduling time: `dt = (float)pow(stiffness, dt); dt = 1.0f - dt;` (two statements) presumably leaves a
+// store/reload of dt that is removed after scheduling (inferred, not observed). Flags, Vec3 operator shapes and no-code statements do not move it.
 // original: FUN_00456820
 // Cheap per-frame follow: eases the smoothed eye/look offsets towards the preset's offsets (relative to the car) by
 // 1 - stiffness^dt, then places the camera at the car position plus the smoothed offsets.
@@ -255,7 +260,8 @@ void ViewManager::FUN_00456820(float dt)
         Vec3 e, l;
         FUN_004578c0((float*)&e, (float*)&l);
         float stiffness = CameraTable::presets[view].stiffness;
-        dt = 1.0f - (float)pow(stiffness, dt);
+        dt = (float)pow(stiffness, dt);
+        dt = 1.0f - dt;
         Vec3* pos = &body->position;
         e -= *pos;
         l -= *pos;

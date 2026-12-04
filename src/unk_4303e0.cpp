@@ -2554,7 +2554,7 @@ public:
 
 // The mouse-warp temporary: inline constructor and empty destructor.
 struct G13_WarpPoint {
-    G13_WarpPoint(float py, float px)
+    G13_WarpPoint(float px, float py)
     {
         x = px;
         y = py;
@@ -2584,6 +2584,7 @@ struct G13_WarpPoint {
 // Returns 1 for Yes (class Game in the merged header). original: FUN_00436250
 // 2026-12-04 rung 6 (agent, 50 compiles): placement (end of file, after G14, trivial predecessor), class/string-class layout, forceinline string members, x both init orders: no change. The file has no naked function; twin 0x4368a0 uses an out-of-line string ctor, so its form does not port.
 // 2026-12-04 rung 9 (agent, ~300 compiles): rule pinned down. The back-edge reload order follows whichever constant (1 or 0) first appears in the entry block's SURVIVING code: a real 1-use before `wait = 0` (`DAT_0057ba20 = 1;` or `Color color(1);` first) gives the original's `mov edi,1 / xor ebx,ebx` with wait,choice,first stores; the same use after wait, after ClearKeys, anywhere in the loop or after it does not. Uses the optimiser removes do not count: dead/overwritten stores, unused or const-propagated locals (`int one = 1`, `bool loop = true; while (loop)`), forceinline value params, inline 1-1 folds, temporaries (`Color(1);`), __assume. Also no change: 120 init x Color x ClearKeys orders, wait as RenderDevice*/void*/DWORD/long in all 6 orders, ref/ptr aliases for the inits, draw block as a forceinline helper, return/loop spellings, VC6 RTM. 1.00 is identical (numbers only). The original must have a surviving 1 before wait=0 that emits no instruction; not found.
+// 2026-12-04 rung 10 (agent, ~330 compiles): still 4 bytes (choice-first; wait-first gives the right prologue and a swapped back-edge, 6). Fixed a masked bug: the exit stores are ba20 then ba24 in the original (relocation targets, which match.py does not compare); warp points now use the twin's (x, y) shape through wx/wy locals, same bytes. Rule refined: the 0/1 register temps are created in order of first occurrence in the entry block's final IL (dword/byte store, call arg, ==1/>=1 compare, &1, EH state store count; +1/-1/<<1/!x and anything after `wait = 0` or in the loop do not) and everything instruction-less is removed before that walk: dead/overwritten/partial-overlap stores, constant conditions, identical-arm branches, empty inline ctors/calls taking 1, late-folding zero expressions, struct/union/array/static forms, dead loop counters. Placement after 0x4360c0, original function order and loop spelling (un-rotated family only) change nothing; no third witness of this reload pair in the binary. Open: a source form that creates the 1 before `wait = 0` without an instruction.
 int GameObj::FUN_00436250(MenuScreen* screen)
 {
     float x, y;
@@ -2610,13 +2611,17 @@ int GameObj::FUN_00436250(MenuScreen* screen)
         }
         if (DAT_0057ba28[VK_LEFT] && choice == 1) {
             choice = 0;
-            ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&G13_WarpPoint(DAT_0056aeac * 400.0f, DAT_0056aea8 * 496.0f));
+            float wx = DAT_0056aea8 * 496.0f;
+            float wy = DAT_0056aeac * 400.0f;
+            ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&G13_WarpPoint(wx, wy));
             DAT_0056b0bc->ClearKeys();
             Play(0);
         }
         if (DAT_0057ba28[VK_RIGHT] && choice == 0) {
             choice = 1;
-            ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&G13_WarpPoint(DAT_0056aeac * 400.0f, DAT_0056aea8 * 528.0f));
+            float wx = DAT_0056aea8 * 528.0f;
+            float wy = DAT_0056aeac * 400.0f;
+            ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&G13_WarpPoint(wx, wy));
             DAT_0056b0bc->ClearKeys();
             Play(0);
         }
@@ -2682,8 +2687,8 @@ int GameObj::FUN_00436250(MenuScreen* screen)
         DAT_0056b0ac->Present();
     }
     DAT_0056b0bc->ClearKeys();
-    DAT_0057ba24 = 0;
     DAT_0057ba20 = 0;
+    DAT_0057ba24 = 0;
     return choice == 0;
 }
 

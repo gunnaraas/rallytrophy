@@ -113,12 +113,9 @@
 <rect x="213.1" y="120" width="0.6" height="36" fill="#3fb950"/>
 <rect x="213.5" y="120" width="0.6" height="36" fill="#3fb950"/>
 <rect x="213.6" y="120" width="1.1" height="36" fill="#3fb950"/>
-<rect x="216.6" y="120" width="4.9" height="36" fill="#e3b341"/>
-<rect x="221.5" y="120" width="1.0" height="36" fill="#3fb950"/>
+<rect x="216.6" y="120" width="5.9" height="36" fill="#3fb950"/>
 <rect x="222.5" y="120" width="7.2" height="36" fill="#e3b341"/>
-<rect x="229.7" y="120" width="4.5" height="36" fill="#3fb950"/>
-<rect x="234.3" y="120" width="2.7" height="36" fill="#e3b341"/>
-<rect x="237.0" y="120" width="0.6" height="36" fill="#3fb950"/>
+<rect x="229.7" y="120" width="7.3" height="36" fill="#3fb950"/>
 <rect x="237.1" y="120" width="0.6" height="36" fill="#3fb950"/>
 <rect x="237.4" y="120" width="0.7" height="36" fill="#3fb950"/>
 <rect x="239.5" y="120" width="3.4" height="36" fill="#3fb950"/>
@@ -153,8 +150,8 @@
 <rect x="396.2" y="120" width="5.7" height="36" fill="#e3b341"/>
 <rect x="402.0" y="120" width="10.0" height="36" fill="#3fb950"/>
 <rect x="412.1" y="120" width="6.3" height="36" fill="#3fb950"/>
-<rect x="418.3" y="120" width="10.7" height="36" fill="#e3b341"/>
-<rect x="429.0" y="120" width="9.1" height="36" fill="#3fb950"/>
+<rect x="418.3" y="120" width="7.1" height="36" fill="#e3b341"/>
+<rect x="425.4" y="120" width="12.7" height="36" fill="#3fb950"/>
 <rect x="438.2" y="120" width="1.7" height="36" fill="#3fb950"/>
 <rect x="439.9" y="120" width="12.2" height="36" fill="#3fb950"/>
 <rect x="452.2" y="120" width="4.2" height="36" fill="#e3b341"/>
@@ -173,9 +170,7 @@
 <rect x="513.1" y="120" width="5.1" height="36" fill="#3fb950"/>
 <rect x="518.3" y="120" width="11.2" height="36" fill="#3fb950"/>
 <rect x="529.6" y="120" width="7.6" height="36" fill="#e3b341"/>
-<rect x="537.2" y="120" width="10.5" height="36" fill="#3fb950"/>
-<rect x="547.6" y="120" width="0.7" height="36" fill="#e3b341"/>
-<rect x="548.3" y="120" width="0.6" height="36" fill="#3fb950"/>
+<rect x="537.2" y="120" width="11.6" height="36" fill="#3fb950"/>
 <rect x="548.8" y="120" width="5.3" height="36" fill="#e3b341"/>
 <rect x="554.1" y="120" width="3.3" height="36" fill="#3fb950"/>
 <rect x="557.4" y="120" width="0.6" height="36" fill="#e3b341"/>
@@ -287,9 +282,7 @@
 <rect x="880.8" y="120" width="2.9" height="36" fill="#3fb950"/>
 <rect x="883.7" y="120" width="3.2" height="36" fill="#e3b341"/>
 <rect x="887.0" y="120" width="2.2" height="36" fill="#3fb950"/>
-<rect x="889.2" y="120" width="14.9" height="36" fill="#3fb950"/>
-<rect x="904.1" y="120" width="1.4" height="36" fill="#e3b341"/>
-<rect x="905.5" y="120" width="0.6" height="36" fill="#3fb950"/>
+<rect x="889.2" y="120" width="16.7" height="36" fill="#3fb950"/>
 <rect x="906.0" y="120" width="0.6" height="36" fill="#e3b341"/>
 <rect x="906.1" y="120" width="2.9" height="36" fill="#3fb950"/>
 <rect x="909.0" y="120" width="0.6" height="36" fill="#e3b341"/>
@@ -668,9 +661,9 @@
 <text x="1018" y="318" fill="#e6edf3">29% exact / 100% written</text>
 <text x="260" y="344" text-anchor="end" fill="#e6edf3">5. StageTable/control/credits screens</text>
 <rect x="270" y="330" width="740" height="18" rx="2" fill="#484f58"/>
-<rect x="270" y="330" width="414.0" height="18" fill="#3fb950"/>
-<rect x="684.0" y="330" width="326.0" height="18" fill="#e3b341"/>
-<text x="1018" y="344" fill="#e6edf3">56% exact / 100% written</text>
+<rect x="270" y="330" width="582.3" height="18" fill="#3fb950"/>
+<rect x="852.3" y="330" width="157.7" height="18" fill="#e3b341"/>
+<text x="1018" y="344" fill="#e6edf3">79% exact / 100% written</text>
 <text x="260" y="370" text-anchor="end" fill="#e6edf3">6. Mode select screen</text>
 <rect x="270" y="356" width="740" height="18" rx="2" fill="#484f58"/>
 <rect x="270" y="356" width="740.0" height="18" fill="#3fb950"/>
@@ -729,9 +722,9 @@
 <text x="1018" y="682" fill="#e6edf3">100% exact / 100% written</text>
 <text x="260" y="708" text-anchor="end" fill="#e6edf3">19. Track-selection screen</text>
 <rect x="270" y="694" width="740" height="18" rx="2" fill="#484f58"/>
-<rect x="270" y="694" width="464.6" height="18" fill="#3fb950"/>
-<rect x="734.6" y="694" width="275.4" height="18" fill="#e3b341"/>
-<text x="1018" y="708" fill="#e6edf3">63% exact / 100% written</text>
+<rect x="270" y="694" width="557.8" height="18" fill="#3fb950"/>
+<rect x="827.8" y="694" width="182.2" height="18" fill="#e3b341"/>
+<text x="1018" y="708" fill="#e6edf3">75% exact / 100% written</text>
 <text x="260" y="734" text-anchor="end" fill="#e6edf3">20. Service-area screen</text>
 <rect x="270" y="720" width="740" height="18" rx="2" fill="#484f58"/>
 <rect x="270" y="720" width="481.5" height="18" fill="#3fb950"/>
@@ -771,9 +764,9 @@
 <text x="1018" y="916" fill="#e6edf3">65% exact / 100% written</text>
 <text x="260" y="942" text-anchor="end" fill="#e6edf3">28. Car camera</text>
 <rect x="270" y="928" width="740" height="18" rx="2" fill="#484f58"/>
-<rect x="270" y="928" width="344.2" height="18" fill="#3fb950"/>
-<rect x="614.2" y="928" width="395.8" height="18" fill="#e3b341"/>
-<text x="1018" y="942" fill="#e6edf3">47% exact / 100% written</text>
+<rect x="270" y="928" width="387.6" height="18" fill="#3fb950"/>
+<rect x="657.6" y="928" width="352.4" height="18" fill="#e3b341"/>
+<text x="1018" y="942" fill="#e6edf3">52% exact / 100% written</text>
 <text x="260" y="968" text-anchor="end" fill="#e6edf3">29. Car collision</text>
 <rect x="270" y="954" width="740" height="18" rx="2" fill="#484f58"/>
 <rect x="270" y="954" width="57.8" height="18" fill="#3fb950"/>
@@ -979,9 +972,8 @@
 <text x="1018" y="2086" fill="#e6edf3">100% exact / 100% written</text>
 <text x="260" y="2112" text-anchor="end" fill="#e6edf3">73. Record table (highscores)</text>
 <rect x="270" y="2098" width="740" height="18" rx="2" fill="#484f58"/>
-<rect x="270" y="2098" width="490.2" height="18" fill="#3fb950"/>
-<rect x="760.2" y="2098" width="249.8" height="18" fill="#e3b341"/>
-<text x="1018" y="2112" fill="#e6edf3">66% exact / 100% written</text>
+<rect x="270" y="2098" width="740.0" height="18" fill="#3fb950"/>
+<text x="1018" y="2112" fill="#e6edf3">100% exact / 100% written</text>
 <text x="260" y="2138" text-anchor="end" fill="#e6edf3">74. Player</text>
 <rect x="270" y="2124" width="740" height="18" rx="2" fill="#484f58"/>
 <rect x="270" y="2124" width="567.1" height="18" fill="#3fb950"/>

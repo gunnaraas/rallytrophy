@@ -1248,3 +1248,19 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
 - unk_4ab910/unk_4ab010 also throw "Out of memory" through `extern char* PTR_s_Out_of_memory_0050216c`: the
   file-static form gave FUN_004abf30 587 -> 583 but FUN_004ab910 got worse with a changed original size (1556 ->
   1523, suspicious: check how match.py sizes it) and unk_4ab010's CStr/AStr wrappers need a non-const char*. Reverted.
+- Rung 10, iteration 28 (2026-12-04, Fable): five exact on functions that survived rungs 5-9.
+  - Callee-saved register for a reload while a scratch register looks free = some other value was evaluated
+    earlier than the emitted order shows; a named local read ahead of the statement reproduces it
+    (RecordTable: `int n = counts[c];` before the store, `counts[c]++` after).
+  - Base/index order (`[a+b]`, base = later-defined value) applies to string terminators too: the original's
+    `[n+dst]` means the pointer variable was defined before strlen (LoadRallyData).
+  - A `push` scheduled one slot off between FP instructions sits a fixed number of INSTRUCTIONS into its basic
+    block: one dummy store earlier in the block moves it one slot (test that first), then find a source form with one
+    more scheduled-then-removed instruction (ViewManager: `dt = pow(..); dt = 1.0f - dt;`). Bench scripts:
+    scratchpad keep/n2_tools (pv.py parallel runner, blk.py block printer, w11.py sweep).
+  - The "14 swapped string-append sites" are not a source idiom: an expanded append's operand order depends on
+    which OTHER std::string members VC6 expands in the function (inline budget). Delete hand std::string twins, write
+    plain std::string (=, +=, operator+), then sweep a trailing no-code ballast / a discarded c_str() (RefreshUnits,
+    LoadCars). Inline calls AFTER a site change what expands at it; ballast before it does not.
+  - match.py/objcmp.py do NOT check relocation TARGETS: GameObj 0x436250 stored ba24/ba20 in swapped order with
+    identical bytes. A relocation-target audit is being built (tools/reloccheck.py).
