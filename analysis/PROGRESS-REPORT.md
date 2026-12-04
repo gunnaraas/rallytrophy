@@ -15,15 +15,15 @@ _Updated 2026-12-04 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 1882 / 2085 (90.26%) | 437,781 / 742,384 (58.97%) |
-| &nbsp;&nbsp;of which C++ | 1871 / 2085 (89.74%) | 433,793 / 742,384 (58.43%) |
+| Byte-exact | 1888 / 2085 (90.55%) | 440,017 / 742,384 (59.27%) |
+| &nbsp;&nbsp;of which C++ | 1877 / 2085 (90.02%) | 436,029 / 742,384 (58.73%) |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 11 | 3,988 |
-| Written, not yet exact | 203 | 304,603 |
+| Written, not yet exact | 197 | 302,367 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     ██████████████████░░░░░░░░░░░░ 58.43% of code bytes
-exact   ██████████████████░░░░░░░░░░░░ 58.97% of code bytes
+C++     ██████████████████░░░░░░░░░░░░ 58.73% of code bytes
+exact   ██████████████████░░░░░░░░░░░░ 59.27% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -78,7 +78,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Car render and effects | `0x469630`–`0x46a8a0` | 12 / 13 / 13 | 89.0% | 100.0% | `████████████` |
 | Drivetrain | `0x46a8a0`–`0x46bb90` | 22 / 23 / 23 | 93.4% | 100.0% | `████████████` |
 | Car snapshots | `0x46bb90`–`0x46c2c0` | 7 / 7 / 7 | 100.0% | 100.0% | `████████████` |
-| Wheel and tyre forces | `0x46c2c0`–`0x46d720` | 8 / 11 / 11 | 18.9% | 100.0% | `████████████` |
+| Wheel and tyre forces | `0x46c2c0`–`0x46d720` | 10 / 11 / 11 | 30.5% | 100.0% | `████████████` |
 | Spring follower | `0x46d720`–`0x46d830` | 5 / 5 / 5 | 100.0% | 100.0% | `████████████` |
 | Car rain | `0x46d830`–`0x46e850` | 7 / 9 / 9 | 66.8% | 100.0% | `████████████` |
 | Car light glows | `0x46e850`–`0x46eec0` | 11 / 13 / 13 | 13.3% | 100.0% | `████████████` |
@@ -86,7 +86,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Water animator | `0x46fa80`–`0x46fdf0` | 6 / 6 / 6 | 100.0% | 100.0% | `████████████` |
 | Car shadows (ParallelShadow) | `0x46fdf0`–`0x472c90` | 64 / 69 / 69 | 32.3% | 100.0% | `████████████` |
 | Rain and view-matrix inverse | `0x472c90`–`0x4741a0` | 9 / 10 / 10 | 37.7% | 100.0% | `████████████` |
-| Skid marks | `0x4741a0`–`0x474c50` | 9 / 12 / 12 | 41.8% | 100.0% | `████████████` |
+| Skid marks | `0x4741a0`–`0x474c50` | 10 / 12 / 12 | 57.0% | 100.0% | `████████████` |
 | Snowfall | `0x474c50`–`0x4758b0` | 6 / 7 / 7 | 88.1% | 100.0% | `████████████` |
 | Sky | `0x4758b0`–`0x476490` | 12 / 14 / 14 | 43.7% | 100.0% | `████████████` |
 | Texture scroller and window rain | `0x476490`–`0x477370` | 18 / 19 / 19 | 74.9% | 100.0% | `████████████` |
@@ -98,7 +98,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Car emitter C | `0x47b4c0`–`0x47c3d0` | 7 / 9 / 9 | 31.1% | 100.0% | `████████████` |
 | Emitter constants | `0x47c3d0`–`0x47c460` | 6 / 6 / 6 | 100.0% | 100.0% | `████████████` |
 | Car particle emitter | `0x47c460`–`0x47ef80` | 23 / 24 / 24 | 89.6% | 100.0% | `████████████` |
-| GameSpy SDK (third-party; out of scope) | `0x47ef80`–`0x4807d0` | 32 / 33 / 33 | 97.1% | 100.0% | `████████████` |
+| GameSpy SDK (third-party; out of scope) | `0x47ef80`–`0x4807d0` | 33 / 33 / 33 | 100.0% | 100.0% | `████████████` |
 | Single-player race mode | `0x4807d0`–`0x481390` | 12 / 13 / 13 | 63.2% | 100.0% | `████████████` |
 | Network race mode | `0x481390`–`0x4843e0` | 50 / 53 / 53 | 75.4% | 100.0% | `████████████` |
 | Networking / DirectPlay | `0x4843e0`–`0x4856e0` | 17 / 19 / 19 | 70.7% | 100.0% | `████████████` |
@@ -118,7 +118,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Static-initialiser-only files | `0x4a16a0`–`0x4a1760` | 8 / 8 / 8 | 100.0% | 100.0% | `████████████` |
 | WinMain / setup | `0x4a1760`–`0x4a4b10` | 43 / 45 / 45 | 94.0% | 100.0% | `████████████` |
 | File / archive I/O | `0x4a4b10`–`0x4a6600` | 26 / 28 / 28 | 77.7% | 100.0% | `████████████` |
-| Engine image/font/model files | `0x4a9b60`–`0x4b2830` | 59 / 73 / 73 | 52.3% | 100.0% | `████████████` |
+| Engine image/font/model files | `0x4a9b60`–`0x4b2830` | 61 / 73 / 73 | 55.5% | 100.0% | `████████████` |
 | Scene-object base | `0x4b2830`–`0x4b3050` | 14 / 14 / 14 | 100.0% | 100.0% | `████████████` |
 | Collision geometry | `0x4b3050`–`0x4b44e0` | 0 / 6 / 6 | 0.0% | 100.0% | `████████████` |
 | Bounding-sphere geometry | `0x4b47e0`–`0x4b5110` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |

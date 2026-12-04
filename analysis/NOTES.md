@@ -1237,3 +1237,14 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   (LoadCars: SetQuad4 float helper). Under /Oa a memcpy through a reference lets VC6 move a later clear of the
   copied range ahead of the copy (ReadLight; the 1.01 binary does exactly that). `int i = 0; if (i < n) { T* e =
   entries; do {...} while (e++, ++i < n); }` reproduces a guard against esi with e kept on the stack (LoadCars).
+- Rung 9, iteration 27 (2026-12-04): six exact. Read the ORIGINAL's operands, not just its order: which base register a
+  load uses names the source expression (SkidMarks: x via the quad pointer, y/z via the loop pointer); a "reload of a
+  dead argument slot" can be an uninitialised local VC6 put in that slot (get_sockaddr, public GameSpy SDK shape);
+  follow esp shifts from pushes before deciding which local a store hits (IntegrateSpin's "swapped slots" were a real
+  bug: the term goes to the inertia). Where a global string pointer is defined changes register choice (file-static
+  vs extern: VidImage::Create); the throwinfo names the real exception type (runtime_error). GameObj 0x436250: VC6
+  orders a loop's back-edge constant reloads by the first constant that survives optimisation in the entry block,
+  and the prologue stores by init order (open: a surviving `1` before `wait = 0` that emits nothing).
+- unk_4ab910/unk_4ab010 also throw "Out of memory" through `extern char* PTR_s_Out_of_memory_0050216c`: the
+  file-static form gave FUN_004abf30 587 -> 583 but FUN_004ab910 got worse with a changed original size (1556 ->
+  1523, suspicious: check how match.py sizes it) and unk_4ab010's CStr/AStr wrappers need a non-const char*. Reverted.

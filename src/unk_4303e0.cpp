@@ -2583,6 +2583,7 @@ struct G13_WarpPoint {
 // Modal "question / Yes / No" dialog: Left/Right or the mouse pick the answer, Enter or a click confirms, Esc cancels.
 // Returns 1 for Yes (class Game in the merged header). original: FUN_00436250
 // 2026-12-04 rung 6 (agent, 50 compiles): placement (end of file, after G14, trivial predecessor), class/string-class layout, forceinline string members, x both init orders: no change. The file has no naked function; twin 0x4368a0 uses an out-of-line string ctor, so its form does not port.
+// 2026-12-04 rung 9 (agent, ~300 compiles): rule pinned down. The back-edge reload order follows whichever constant (1 or 0) first appears in the entry block's SURVIVING code: a real 1-use before `wait = 0` (`DAT_0057ba20 = 1;` or `Color color(1);` first) gives the original's `mov edi,1 / xor ebx,ebx` with wait,choice,first stores; the same use after wait, after ClearKeys, anywhere in the loop or after it does not. Uses the optimiser removes do not count: dead/overwritten stores, unused or const-propagated locals (`int one = 1`, `bool loop = true; while (loop)`), forceinline value params, inline 1-1 folds, temporaries (`Color(1);`), __assume. Also no change: 120 init x Color x ClearKeys orders, wait as RenderDevice*/void*/DWORD/long in all 6 orders, ref/ptr aliases for the inits, draw block as a forceinline helper, return/loop spellings, VC6 RTM. 1.00 is identical (numbers only). The original must have a surviving 1 before wait=0 that emits no instruction; not found.
 int GameObj::FUN_00436250(MenuScreen* screen)
 {
     float x, y;

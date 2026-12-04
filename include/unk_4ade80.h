@@ -85,14 +85,14 @@ public:
         m_freeCount++;
         m_count--;
     }
-    // Phase 2 twin: next is read once into a local and stored to m_head before the tail test; prev is read per arm.
+    // Phase 2 twin: next is read once into a local and stored to m_head before the tail test; prev is read per arm
+    // and the else arm re-reads next into a local.
     void PopHeadC()
     {
         Node* node = m_head;
         Node* nx = node->next;
         m_head = nx;
-        Node* p = node->prev;
-        if (node == m_tail) { m_tail = p; } else { Node* q = node->next; q->prev = p; }
+        if (node == m_tail) { Node* p = node->prev; m_tail = p; } else { Node* p = node->prev; Node* q = node->next; q->prev = p; }
         node->next = m_free;
         node->prev = 0;
         m_free = node;
