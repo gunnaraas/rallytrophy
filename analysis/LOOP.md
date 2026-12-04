@@ -22,7 +22,8 @@ every rung; creativity goes into how the C++ is written and built, never into dr
 
 ## The ladder
 Pick targets from the lowest rung that still has an untried function (no ledger line at that rung). When a rung
-has gone a full iteration with no exact match and no byte gain, move up. After the top rung, start again at rung 1
+has gone a full iteration with no exact match and no byte gain, or two iterations in a row with no exact
+match, move up. After the top rung, start again at rung 1
 (ledger lines from earlier passes no longer block a function; each pass uses the new knowledge in NOTES.md).
 1. Near misses: NONMATCHING at the original size, fewest differing bytes first (`analysis/nonmatching-triage.md`,
    Built == Orig).

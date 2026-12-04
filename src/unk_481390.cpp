@@ -802,6 +802,7 @@ void NetRace::OnReceive(Player* sender, const BYTE* data, DWORD size)
 // NONMATCHING: RALLYTROPHY 0x482ce0
 // 2026-11-18 (not kept): the original keeps one int in ebp (loaded from the 2nd parameter at entry, `mov ebp,K ... mov eax,ebp` at each exit, timeGetTime result in ebp). Reusing the parameter (`size = K; return size;`, `size = timeGetTime()`) or a `length = size` local in every return shape (per-case return, break, goto, mixed tails; ~25 compiles) never enregisters it: norm 97 -> 88 but raw 167 -> 184, and the timer case would need size restored, so nothing kept.
 // 2026-12-03: now 740 vs 739; address-taken length (`int* out = &length`), volatile length, split declaration: no change / worse.
+// 2026-12-04 (size-gap pass, ~38 compiles, none kept): unsigned/register/DWORD length, split declaration, default case (break/return/length=size), do-while wrap, switch on cached type, pointer copy of data, `length = timeGetTime()` shared with the timer value, `int& length = size`, size reused as result, dead reads of length (case 4 compare, trailing test), pointer-written length: all stay 740/513 differing (or worse, 748-756); the constants still fold into the returns and ebp never holds the result.
 // 744 vs 739 bytes. The original keeps the result in ebp (loaded with `size`
 // on entry, set to each case's constant after Unlock, then `mov eax,ebp` in
 // duplicated epilogues); this build folds the constants into the returns.

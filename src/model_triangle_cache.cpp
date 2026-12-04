@@ -609,6 +609,9 @@ Sprite::Sprite(const char* text)
 // 216 vs 219 bytes, 4 instructions differ: same stores in the same order; the original loads the constant 1
 // before the three zero stores and keeps 3 as two immediates, VC6 puts it in edx. reorder.py found no better order.
 // 2026-12-03: ~16 more forms (int/const locals for 1, chained stores, 3 as 2+1 / unk18+1, volatile) all stay 216.
+// 2026-12-03 (size-gap agent): VC6 schedules the stores, so source order is not output order; moving `unk28 = 3; unk30 = 3;`
+// up to between unk70[2] and unk70[3] keeps them immediates and closes the size (216 -> 219, 142 -> 50 differing). ~120 order variants;
+// a random-move hill climb reached 30 differing but only with a scrambled, unreadable order (not kept). Left: edx=1 load hoisted to the top.
 void Sprite::InitDefaults()
 {
     texture = 0;
@@ -629,6 +632,8 @@ void Sprite::InitDefaults()
     unk70[0] = 1.0f;
     unk70[1] = 1.0f;
     unk70[2] = 1.0f;
+    unk28 = 3;
+    unk30 = 3;
     unk70[3] = 1.0f;
     unk60[0] = 0;
     unk60[1] = 0;
@@ -638,8 +643,6 @@ void Sprite::InitDefaults()
     unk14 = 0;
     unk18 = 2;
     unk20 = 4;
-    unk28 = 3;
-    unk30 = 3;
     unk38 = 0;
     unk3c = 0;
     unk80 = 0;

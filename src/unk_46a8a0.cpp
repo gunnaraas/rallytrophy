@@ -206,6 +206,7 @@ static __forceinline void SetPowers(Vec3Slot& u, float x)
 // NONMATCHING: RALLYTROPHY 0x46ae70
 // built 311 vs original 307 bytes: the shared `fld rpm` before the branch is not hoisted and the Spline argument loads interleave with the t/t^2/t^3 stores. Tried d-local, swapped branches, p0..p3 locals, SetPowers helper.
 // 2026-12-03: also tried u.y = u.x*u.x forms (122 bytes), c = &curve[i] pointer (297 bytes), non-inline SetPowers (308 bytes), shared rpm local, swapped/flattened branches, p0..p3 before SetPowers (worse): scheduler still sinks the u stores below the arg loads.
+// 2026-12-04: size gap closed (311 -> 307, 122 -> 61 differing): `float x = ...;` declared BEFORE `Vec3Slot u;` with the three stores written inline (no SetPowers). ~28 more variants (u.z = u.y*x, x2 local, reverse store order 60, p-locals, const TorquePoint* c, double y, Vec3Slot() init) gave 60-61 or worse; still left: the u stores sit after the arg loads, and the shared fld rpm / jl order.
 float Drivetrain::TorqueAtRpm(float rpm)
 {
     int last = curvePoints - 1;
@@ -219,8 +220,11 @@ float Drivetrain::TorqueAtRpm(float rpm)
         if (i >= last - 1) {
             t = (rpm - curve[last - 1].rpm) / (curve[last].rpm - curve[last - 1].rpm) * (curve[last].torque - curve[last - 1].torque) + curve[last - 1].torque;
         } else {
+            float x = (rpm - curve[i].rpm) / (curve[i + 1].rpm - curve[i].rpm);
             Vec3Slot u;
-            SetPowers(u, (rpm - curve[i].rpm) / (curve[i + 1].rpm - curve[i].rpm));
+            u.x = x;
+            u.y = x * x;
+            u.z = x * x * x;
             t = u.Spline(curve[i - 1].torque, curve[i].torque, curve[i + 1].torque, curve[i + 2].torque);
         }
     }

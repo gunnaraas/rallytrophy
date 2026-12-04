@@ -1105,3 +1105,7 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   instruction (`short* src = indices; short* dst = indices;` closed PartitionAxis 187 -> 189).
 - Digit chains: declaring `q = m / 10` straight after `m`, then the digits, keeps the division where the original
   has it (FormatTimeDelta 274 -> 149 differing).
+- Constructor/init store order: VC6 moves independent stores, but where a repeated constant's stores sit in the
+  source decides whether it becomes an immediate or a register (Sprite::InitDefaults 216 -> 219).
+- Declare a float temp before a struct local and write the struct's members inline, rather than through a
+  forceinline setter (Drivetrain::TorqueAtRpm 311 -> 307).

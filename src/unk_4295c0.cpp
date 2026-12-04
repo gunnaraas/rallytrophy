@@ -324,6 +324,8 @@ extern float DAT_005012f8;             // draw distance
 // NONMATCHING: RALLYTROPHY 0x42a210
 // 161 vs 165 bytes: the original loads the caps dword and masks it (`mov ecx,[eax]; and ecx,0xff`); a BYTE cast gives
 // xor/mov cl. Tried masks, BYTE/char/int bitfields (8-bit int bitfield: 162 bytes). Was an asm transcription until 2026-12-03.
+// 2026-12-04 (size-gap pass, ~45 cycles): MSVC folds every `(x & 0xff) >> 2 & 1` spelling (locals, %/ forms, __forceinline helpers,
+// volatile, store/reload, 8/16-bit bitfield structs) to `(x>>2)&1` (159 bytes) or a byte load (161). Only a non-inlined helper keeps the `and`.
 void MenuScreen2A8::FUN_0042a210(int arg)
 {
     DAT_005012e4 = ((BYTE)*DAT_0056b0ac->GetCaps() >> 2) & 1; // bit 2: render-to-texture support
