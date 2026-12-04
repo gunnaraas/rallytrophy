@@ -11,8 +11,10 @@ extern int DAT_00507e40;          /* language count */
 // NONMATCHING: RALLYTROPHY 0x404d50
 // original: FUN_00404d50
 // Reads data/language/language.ini: the language count and, per language, its name, initials and id.
-// Same instruction mix (818 vs 822 bytes); the original keeps the zero constant and the string-array offset in
-// ebp, the digit quotient in ebx and stores both digits before the first GetString call.
+// Now 822 bytes (70 differing): `int ones = number % 10;` next to `tens` and the interleaved name/initials/id digit
+// stores fixed the size (was 818). Left: the original keeps the zero constant and the string-array offset in ebp,
+// the digit quotient in ebx (ours: ebx/ecx) and stores both digits before the first GetString call.
+// 2026-12-03 tried: char digit locals, chained stores, grouped tens/ones stores (821), id/initials/name order.
 void FUN_00404d50()
 {
     Config config;
@@ -25,12 +27,13 @@ void FUN_00404d50()
     for (int i = 0; i < DAT_00507e40; i++) {
         int number = i + 1;
         int tens = number / 10;
+        int ones = number % 10;
         nameKey[12] = '0' + tens;
+        nameKey[13] = '0' + ones;
         initialsKey[16] = '0' + tens;
+        initialsKey[17] = '0' + ones;
         idKey[10] = '0' + tens;
-        nameKey[13] = '0' + number % 10;
-        initialsKey[17] = '0' + number % 10;
-        idKey[11] = '0' + number % 10;
+        idKey[11] = '0' + ones;
         DAT_00507d00[i] = config.GetString(nameKey);
         DAT_00507bc0[i] = config.GetString(initialsKey);
         DAT_00507b70[i] = config.GetInt(idKey);
@@ -167,6 +170,8 @@ done:
 
 // NONMATCHING: RALLYTROPHY 0x4054f0
 // Same loop as the original; differs only in where edi/ebx are pushed and the early-out epilogue (129 vs 130 bytes).
+// 2026-12-03 tried: early return, i = pos before/inside the test, p before the test, for/pre-increment loop forms:
+// any form that assigns i before the test merges i with pos in edi (120 bytes, no lea), so the base form stays.
 // original: FUN_004054f0
 // Copies the next word of the current statement into `word`; returns its length.
 int __cdecl FUN_004054f0(char* word)

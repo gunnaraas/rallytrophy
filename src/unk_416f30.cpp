@@ -6,6 +6,7 @@
 #include "rallytrophy.h"
 #include "unk_481390.h"
 #include "unk_418570.h"
+#include "scene_object.h"
 
 #define AT_(T, off) (*(T*)((char*)this + (off)))
 extern int DAT_00501454, DAT_00501458, DAT_0050131c;
@@ -64,6 +65,7 @@ void PropStage::Reset()
 // PE transcription preserves the original stack-spilled vector components and x87 evaluation order.
 // NONMATCHING: RALLYTROPHY 0x417e60
 // 124 vs 120 bytes: original loads p->x straight and copies y/z through int stack temps and spills dz; we int-copy x as well. Tried Vec3, POD copies, float locals (about 12 variants).
+// 2026-12-03: 2-float struct copy of y,z gives 116 bytes but 13 insns differ (worse); dz store `fst [esp+8]` is dead and gets eliminated by every dead-store form tried.
 int PropStage::NearSphere(const float* p, float r)
 {
     int hit = 0;
@@ -205,66 +207,75 @@ BoundsNode::~BoundsNode()
 
 // Moves the triangles whose selected vertex lies above the box midpoint on `axis` to the front.
 // NONMATCHING: RALLYTROPHY 0x418370
-// 188 vs 189 bytes, 68 insns differ: original reads max/min as axis*4 offsets (shared lea) and runs the loop as guarded do-while with n and tris spilled; ours uses ebp and a jmp-to-test loop. Tried do-while, hoisted tris/count, ushort shift local.
+// 187 vs 189 bytes, 14 insns differ (was 188, 68): original reads max/min as axis*4 offsets (shared lea) and runs the loop as guarded do-while with n and tris spilled. Tried do-while, hoisted tris/count, ushort shift local.
+// 2026-12-03: guarded index loop (`if (i > 0)` around `for (j < i)`), `int idx`, `Tri* tris` hoisted before the guard, int shift
+// give the original's body and spill layout; left: original loads indices into ecx and copies to edi/esi (+2 bytes), count/shift swap edx/eax. ~250 variants.
 int BoundsNode::PartitionAxis(int axis, const TriMesh* mesh)
 {
+    int sh = axis * 4;
     float mid = (max[axis] + min[axis]) * DAT_004e138c;
     int n = 0;
-    short* dst = indices;
-    short* src = indices;
-    unsigned short sh = axis * 4;
-    for (int i = count; i > 0; i--, src++) {
-        short idx = *src;
-        const Tri& t = mesh->tris[idx];
+    int i = count;
+    Tri* tris = mesh->tris;
+    if (i > 0) {
+        short* dst = indices;
+        short* src = indices;
+    for (int j = 0; j < i; j++) {
+        int idx = src[j];
+        const Tri& t = tris[idx];
         const TVert* v = t.v[(t.sel >> sh) & 3];
         if ((&v->x)[axis] > mid) {
-            *src = *dst;
+            src[j] = *dst;
             *dst = idx;
             n++;
             dst++;
         }
     }
+    }
     return n;
 }
 
-// NONMATCHING: RALLYTROPHY 0x418430
-// 306 vs 307 bytes: control flow equal; original builds the extent with y/z int-copied before the subtracts and keeps count-1 in eax. Tried early return, flag, Vec3 ops, in-place ext.x = ext.y.
+
+// FUNCTION: RALLYTROPHY 0x418430
+// Matched 2026-12-03: early `return false` first (separate xor al,al tails), `while (1)` with plain ++/compares, and
+// ScenePoint ext declared then assigned (`ext = max; ext -= min;`: x subtract first, y/z dword-copied) with `axis = 1` before `ext.x = ext.y`.
 bool BoundsNode::Split(const TriMesh* mesh)
 {
-    bool ok;
-    if (count < DAT_004f6048) {
-        ok = false;
-    } else {
-        Vec3 ext = *(const Vec3*)max;
-        ext -= *(const Vec3*)min;
-        int axis = 0;
-        if (ext.y > ext.x) {
-            ext.x = ext.y;
-            axis = 1;
-        }
-        if (ext.z > ext.x)
-            axis = 2;
-        int tries = 0;
-        int n;
-        for (;;) {
-            n = PartitionAxis(axis, mesh);
-            if (n > 1 && n < count - 1)
-                break;
-            if (++axis > 2)
-                axis = 0;
-            if (++tries >= 3)
-                return false;
-        }
-        left = new BoundsNode;
-        right = new BoundsNode;
-        left->indices = indices;
-        left->count = n;
-        right->indices = indices + n;
-        right->count = count - n;
-        ok = true;
+    if (count < DAT_004f6048)
+        return false;
+    ScenePoint ext;
+    ext = *(const ScenePoint*)max;
+    ext -= *(const ScenePoint*)min;
+    int axis = 0;
+    if (ext.y > ext.x) {
+        axis = 1;
+        ext.x = ext.y;
     }
-    return ok;
+    if (ext.z > ext.x)
+        axis = 2;
+    int tries = 0;
+    int n;
+    while (1) {
+        n = PartitionAxis(axis, mesh);
+        if (n > 1 && n < count - 1)
+            break;
+        axis++;
+        if (axis > 2)
+            axis = 0;
+        tries++;
+        if (tries >= 3)
+            return false;
+    }
+    left = new BoundsNode;
+    right = new BoundsNode;
+    left->indices = indices;
+    left->count = n;
+    right->indices = indices + n;
+    right->count = count - n;
+    return true;
 }
+
+
 
 // FUNCTION: RALLYTROPHY 0x418220
 void __cdecl ConstructProp(StageProp* dst, const StageProp* src)

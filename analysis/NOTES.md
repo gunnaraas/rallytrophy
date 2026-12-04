@@ -1079,3 +1079,13 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   `ScenePoint ScenePoint::operator-(const ScenePoint&) const` (twin of operator+ 0x419f00), not a float* Sub.
 - **Loop store over a small array** (`for (i = 0; i < 4; i++) used[i] = 0;`) gives VC6's lea/dword-store form where
   memset gives the wrong store order (TrailQueue::Clear).
+- **Inline helper parameter order picks stack slots.** Params of an inline (x87 asm) helper get slots in declaration
+  order; the first reuses a dead argument slot. `CrossAsm(float* result, const float* a, const float* b)` (result
+  first) matched BodyAxis::PointVel 0x4204f0, together with a `ScenePoint` by-value return (dead flag store).
+- **Chained assignment can cost registers.** `pos[1].y = pos[0].y = y;` made VC6 copy x/y into spare registers (+2
+  bytes) in MenuScreen DrawCellA/DrawCellB/DrawBar; plain per-point stores matched. (The opposite of the fst/fstp case
+  above: try both.)
+- **Test the stored value, not the result local**, to reuse the add's flags: `result = (*value += delta); if (*value < 0)`
+  gives `jns` (AdjustVolume); `if (result < 0)` re-tests.
+- **Combined conditions vs nested ifs**: `if (cur != 0 && delta < 0) ... else if (cur == 0 && delta > 0) ... else ...`
+  matched MenuScreen::Toggle where nested ifs were 1 byte short.

@@ -272,6 +272,7 @@ static inline void InvertRigid(float* m, float tz)
 // original: FUN_00459910
 
 // NONMATCHING: RALLYTROPHY 0x459890 (111 vs 113 bytes: original int-copies both Vec3 through esi/edi/ecx and interleaves the stores; tried per-component, Vec3 struct copy, r pointer, count++ order)
+// 2026-12-03: int-typed hoisted loads (ax,bx first, then ay,az,by,bz) reach size 113 but 67 bytes differ / 18 insns (vs 77/17) and need raw int casts; reverted. Original pushes esi/edi, a.x loaded before b.x.
 void Car::AddContact(Vec3* a, Vec3* b, float strength)
 {
     ContactView* v = (ContactView*)this;

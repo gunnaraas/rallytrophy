@@ -2,6 +2,7 @@
 #ifndef UNK_420490_H
 #define UNK_420490_H
 #include <string>
+#include "scene_object.h"
 
 // Reciprocal-scale holder at +0x134 of the body (0x420490).
 struct ScaleBody {
@@ -23,10 +24,10 @@ struct F3 {
 // Body fields read by 0x4204f0 (same object as BodyObject of unk_481390.h).
 struct BodyAxis {
     BYTE unk0[0x1d8];
-    F3 axis;                           // 0x1d8
+    ScenePoint axis;                           // 0x1d8
     BYTE unk1e4[0x224 - 0x1e4];
-    F3 pos;                            // 0x224
-    F3 PointVel(const F3& point);      // 0x4204f0
+    ScenePoint pos;                            // 0x224
+    ScenePoint PointVel(const ScenePoint& point); // 0x4204f0
 };
 
 struct PtrArray {                      // vector<T*>-like: element array pointer at +4 (0x4242f0)

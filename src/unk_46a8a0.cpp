@@ -205,6 +205,7 @@ static __forceinline void SetPowers(Vec3Slot& u, float x)
 
 // NONMATCHING: RALLYTROPHY 0x46ae70
 // built 311 vs original 307 bytes: the shared `fld rpm` before the branch is not hoisted and the Spline argument loads interleave with the t/t^2/t^3 stores. Tried d-local, swapped branches, p0..p3 locals, SetPowers helper.
+// 2026-12-03: also tried u.y = u.x*u.x forms (122 bytes), c = &curve[i] pointer (297 bytes), non-inline SetPowers (308 bytes), shared rpm local, swapped/flattened branches, p0..p3 before SetPowers (worse): scheduler still sinks the u stores below the arg loads.
 float Drivetrain::TorqueAtRpm(float rpm)
 {
     int last = curvePoints - 1;

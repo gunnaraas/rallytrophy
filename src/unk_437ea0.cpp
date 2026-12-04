@@ -261,8 +261,8 @@ MenuScreen::~MenuScreen()
 }
 
 // original: DrawCellA
-// NONMATCHING: RALLYTROPHY 0x438240
-// Same instructions; VC6 loads x before y and schedules the position stores differently (362 vs 360 bytes).
+// FUNCTION: RALLYTROPHY 0x438240
+// Lever: plain per-point stores (`pos[i].x = x; pos[i].y = y;`), not chained assignments - chains made VC6 copy x/y (+2 bytes).
 // original: DrawCellA
 // Draws the left arrow cell (w x h at x, y) from the menu items sprite; `flag` picks the lit half of the atlas.
 void MenuScreen::DrawCellA(float x, float y, float w, float h, Color color, int flag)
@@ -274,17 +274,17 @@ void MenuScreen::DrawCellA(float x, float y, float w, float h, Color color, int 
     uv[0].y = uv[1].y = 0.5f;
     uv[1].x = uv[2].x = u + 0.125f;
     uv[2].y = uv[3].y = 0.75f;
-    pos[0].x = pos[3].x = x;
-    pos[0].y = pos[1].y = y;
-    pos[1].x = pos[2].x = x + w;
-    pos[2].y = pos[3].y = y + h;
+    pos[0].x = x; pos[0].y = y;
+    pos[1].x = x + w; pos[1].y = y;
+    pos[2].x = x + w; pos[2].y = y + h;
+    pos[3].x = x; pos[3].y = y + h;
     DAT_0056b0ac->vf35((Sprite*)((GameView*)m_game)->FUN_00432a00());
     ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }
 
 // original: DrawCellB
-// NONMATCHING: RALLYTROPHY 0x4383b0
-// Same instructions; VC6 loads x before y and schedules the position stores differently (370 vs 368 bytes).
+// FUNCTION: RALLYTROPHY 0x4383b0
+// Lever: plain per-point stores (`pos[i].x = x; pos[i].y = y;`), not chained assignments - chains made VC6 copy x/y (+2 bytes).
 // original: DrawCellB
 // Draws the right arrow cell: the same atlas row as DrawCellA, one cell further right.
 void MenuScreen::DrawCellB(float x, float y, float w, float h, Color color, int flag)
@@ -296,10 +296,10 @@ void MenuScreen::DrawCellB(float x, float y, float w, float h, Color color, int 
     uv[0].y = uv[1].y = 0.5f;
     uv[1].x = uv[2].x = u + 0.25f;
     uv[2].y = uv[3].y = 0.75f;
-    pos[0].x = pos[3].x = x;
-    pos[0].y = pos[1].y = y;
-    pos[1].x = pos[2].x = x + w;
-    pos[2].y = pos[3].y = y + h;
+    pos[0].x = x; pos[0].y = y;
+    pos[1].x = x + w; pos[1].y = y;
+    pos[2].x = x + w; pos[2].y = y + h;
+    pos[3].x = x; pos[3].y = y + h;
     DAT_0056b0ac->vf35((Sprite*)((GameView*)m_game)->FUN_00432a00());
     ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }
@@ -383,8 +383,7 @@ static inline void ClampPlay(MenuScreen* g, int* value, int delta, int lo, int h
     }
 }
 
-// NONMATCHING: RALLYTROPHY 0x438be0
-// Same behaviour; the original keeps the flags of `add esi,edx` for the `< 0` test (jns, 88 bytes), VC6 re-tests (90).
+// FUNCTION: RALLYTROPHY 0x438be0
 // SYMBOL: ?AdjustVolume@MenuScreen@@QAEXPAHH@Z
 // original: FUN_00438be0
 // Evidence: ev_e5708bce5e935b3631bf65aabe4486c745e193900d58c65781c931a3c9d9eed2
@@ -393,7 +392,7 @@ void MenuScreen::AdjustVolume(int* value, int delta)
 {
     int result;
     result = (*value += delta);
-    if (result < 0) {
+    if (*value < 0) {
         *value = 0;
         m_game->Play(3);
     } else if (result > 100) {
@@ -420,21 +419,18 @@ void MenuScreen::AdjustValue(int* value, int delta, int lo, int hi)
     }
 }
 
-// NONMATCHING: RALLYTROPHY 0x438ca0
-// Same behaviour; the original loads *value into edx and tests the register (85 bytes), VC6 emits cmp [eax],0 (84).
+// FUNCTION: RALLYTROPHY 0x438ca0
+// Lever: single combined conditions on a local copy of *value (nested ifs gave 84 bytes).
 // original: FUN_00438ca0
 // Evidence: ev_2ab283cfb89f84060c770854ed06878ade9425b940cbb1b45f575886fa0a0e38
 // Flips a 0/1 option: delta < 0 switches it off, delta > 0 on; anything else plays the limit sound.
 void MenuScreen::Toggle(int* value, int delta)
 {
-    if (*value) {
-        if (delta < 0) {
-            *value = 0;
-            m_game->Play(0);
-        } else {
-            m_game->Play(3);
-        }
-    } else if (delta > 0) {
+    int cur = *value;
+    if (cur != 0 && delta < 0) {
+        *value = 0;
+        m_game->Play(0);
+    } else if (cur == 0 && delta > 0) {
         *value = 1;
         m_game->Play(0);
     } else {
@@ -519,22 +515,22 @@ typedef void Generated_439050();
 typedef void Generated_439070();
 
 // original: DrawBar
-// NONMATCHING: RALLYTROPHY 0x438520
-// Same instructions; VC6 loads x before y and schedules the position stores differently (471 vs 469 bytes).
+// FUNCTION: RALLYTROPHY 0x438520
+// Lever: plain per-point stores (`pos[i].x = x; pos[i].y = y;`), not chained assignments - chains made VC6 copy x/y (+2 bytes).
 // Draws a slider bar (w x h at x, y): the empty bar, then the filled part for `value` (0..100) over it.
 void MenuScreen::DrawBar(float x, float y, float w, float h, int value)
 {
     HudPoint uv[4];
     HudPoint pos[4];
     Color color;
-    pos[1].y = pos[0].y = y;
-    pos[2].x = pos[1].x = x + w;
-    pos[3].y = pos[2].y = y + h;
     uv[0].x = uv[3].x = 0.0f;
     uv[0].y = uv[1].y = 0.0f;
     uv[1].x = uv[2].x = 1.0f;
     uv[2].y = uv[3].y = 0.25f;
-    pos[0].x = pos[3].x = x;
+    pos[0].x = x; pos[0].y = y;
+    pos[1].x = x + w; pos[1].y = y;
+    pos[2].x = x + w; pos[2].y = y + h;
+    pos[3].x = x; pos[3].y = y + h;
     color.value = -1;
     DAT_0056b0ac->vf35((Sprite*)((GameView*)m_game)->FUN_00432a00());
     ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);

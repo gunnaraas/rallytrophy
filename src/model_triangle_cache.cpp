@@ -28,7 +28,8 @@ typedef void Generated_4a66a0();
 
 // NONMATCHING: RALLYTROPHY 0x4a8350
 // 308 vs 309 bytes: same control flow and calls; the register assignment is rotated (original keeps the device
-// factory in ebp, the image in ebx, the flags in edi). Declaration order permutations make no difference.
+// factory in ebp, the image in ebx, the flags in edi; ebp-based [ebp+0] costs the extra byte). Declaration order
+// permutations make no difference. 2026-12-03: ~30 variants (late textures, direct device->textures, copies, order) 83 -> 79 bytes best.
 void Texture::Upload(RenderDevice* device)
 {
     if (uploaded & 1)
@@ -37,8 +38,8 @@ void Texture::Upload(RenderDevice* device)
         flags |= 7;
     if (flags & 2)
         flags |= 4;
-    VidDevice* textures = device->textures;
     this->device = device;
+    VidDevice* textures = device->textures;
     Load(name.Get());
     VidImage* source = image;
     int flagBits = flags;
@@ -601,6 +602,7 @@ Sprite::Sprite(const char* text)
 // NONMATCHING: RALLYTROPHY 0x4a8710
 // 216 vs 219 bytes, 4 instructions differ: same stores in the same order; the original loads the constant 1
 // before the three zero stores and keeps 3 as two immediates, VC6 puts it in edx. reorder.py found no better order.
+// 2026-12-03: ~16 more forms (int/const locals for 1, chained stores, 3 as 2+1 / unk18+1, volatile) all stay 216.
 void Sprite::InitDefaults()
 {
     texture = 0;
@@ -674,7 +676,8 @@ LoadingScreen::~LoadingScreen()
 
 // NONMATCHING: RALLYTROPHY 0x4a8ae0
 // 195 vs 197 bytes: same stores in the same order; the original keeps both integer arguments in ebx and
-// loads the constant 1.0f before the first float store, VC6 allocates edx/ecx here.
+// loads the constant 1.0f before the first float store, VC6 allocates edx/ecx here. The EH map (2 states: tint dtor)
+// is already matched. 2026-12-03: ~12 forms (one/zero/arg/screen locals, store order swaps) all stay 195.
 LoadingScreen::LoadingScreen(RenderDevice* screen, const char* image, int alphaTextures, int shrinkToDevice)
 {
     tint[3] = 1.0f;

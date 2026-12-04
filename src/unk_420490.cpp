@@ -42,7 +42,7 @@ int StageScreen::Fun_004242a0(int car)
 }
 
 // Inline x87 cross helper (same shape as PlaceCross in unk_414fe0.cpp): pointer args land in ebp slots.
-inline void CrossAsm(const float* ca, const float* cb, float* cresult)
+inline void CrossAsm(float* cresult, const float* ca, const float* cb)
 {
     __asm mov ecx, ca
     __asm mov edx, cb
@@ -69,12 +69,17 @@ inline void CrossAsm(const float* ca, const float* cb, float* cresult)
     __asm fstp dword ptr [eax+8]
 }
 
-// NONMATCHING: RALLYTROPHY 0x4204f0 built 161 vs orig 163 bytes: CrossAsm (inline x87 helper, as PlaceCross) gives the ebp frame and arg slots; left: Sub is x via fpu with y,z dword-copied and the F3 return copy is fld/fstp x + mov y,z in the original, ~15 variants of Sub/return form no gain
-F3 BodyAxis::PointVel(const F3& point)
+// FUNCTION: RALLYTROPHY 0x4204f0
+// 2026-12-03: exact once CrossAsm takes the result pointer first (inline params get slots in declaration order; the
+// first one reuses the dead `point` arg slot [ebp+0xc]). Before: 163/163 with those two arg-slot stores swapped.
+// 2026-12-03: returns ScenePoint by value (dtor class -> dead [ebp-8]=0 flag), rel = point; rel -= pos; 161/163 -> 163/163, 161 -> 4 bytes; ~25 variants of declaration/pointer-local order for the CrossAsm args did not swap the two arg-slot stores.
+ScenePoint BodyAxis::PointVel(const ScenePoint& point)
 {
-    F3 rel = point.Sub(pos);
-    F3 r;
-    CrossAsm(&rel.x, &axis.x, &r.x);
+    ScenePoint rel = point;
+    rel -= pos;
+    float* o = &axis.x;
+    ScenePoint r;
+    CrossAsm(&r.x, &rel.x, o);
     return r;
 }
 
