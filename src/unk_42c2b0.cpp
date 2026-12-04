@@ -1,3 +1,4 @@
+// 2026-12-04: rung 4 readability: unk130 -> carClass (item 3 "class" selector, 0 = all, 1..22 = car class filter); DrawRanking reads the record table and text renderer through a typed H4d_Game view instead of BYTE* casts.
 // GameScreen1E9C (0x42c2b0-0x42e92f): the screen embedded in the Game object at +0x1e9c. Map: analysis/range-4266c0.md
 // module 4; class in include/unk_42c2b0.h.
 // Work groups: H4a (lifecycle, Setup, Release, Run, DrawFlag, module-end stubs; prefix H4a_), H4b (0x42c8e0),
@@ -229,7 +230,7 @@ GameScreen1E9C::GameScreen1E9C()
     m_selected = 0;
     m_state = 0;
     unk124 = 0;
-    unk130 = 0;
+    carClass = 0;
     count = 1;
     value0 = 1;
     value1 = 1;
@@ -457,7 +458,7 @@ int GameScreen1E9C::Frame()
                 }
                 break;
             case 3:
-                AdjustValue(&unk130, dx, 0, 22);
+                AdjustValue(&carClass, dx, 0, 22);
                 break;
             }
         }
@@ -513,13 +514,13 @@ int GameScreen1E9C::Frame()
                     break;
                 case 3:
                     x = H4b_valueX * s;
-                    if (!unk130) {
+                    if (!carClass) {
                         str.Assign(FUN_00405380(0x26));
                     } else {
-                        _itoa(unk130, buf, 10);
+                        _itoa(carClass, buf, 10);
                         str.Assign(buf);
                     }
-                    DrawSelector(text, (std::string*)&str, x, y, H4b_valueW * DAT_0056aea8, selected, unk130, 0, 22);
+                    DrawSelector(text, (std::string*)&str, x, y, H4b_valueW * DAT_0056aea8, selected, carClass, 0, 22);
                     break;
                 }
             }
@@ -640,6 +641,14 @@ void GameScreen1E9C::BuildRects()
     items.push_back(rect);
 }
 
+// The Game object as DrawRanking reads it: the record table and the ranking text renderer.
+struct H4d_Game {
+    BYTE unk0[0x5c30];
+    RecordTable records;               // 0x5c30
+    BYTE unk139074[0x1390bc - 0x5c30 - sizeof(RecordTable)];
+    TextRenderer* text;                // 0x1390bc
+};
+
 // original: FUN_0042ddc0
 // FUNCTION: RALLYTROPHY 0x42ddc0
 void GameScreen1E9C::DrawRanking()
@@ -650,7 +659,7 @@ void GameScreen1E9C::DrawRanking()
     Color color;
     char timeBuf[0x20];
     char buf[0x20];
-    TextRenderer* text = *(TextRenderer**)((BYTE*)m_game + 0x1390bc);
+    TextRenderer* text = ((H4d_Game*)m_game)->text;
     pos[0].x = pos[3].x = DAT_0056aea8 * H4D_X0;
     uv[0].x = uv[3].x = 0.0f;
     uv[0].y = uv[1].y = 0.0f;
@@ -694,7 +703,7 @@ void GameScreen1E9C::DrawRanking()
         line.Append(FUN_00405380(limitA[count - 1] + (count * 5 + 0x5a) * 2 + value));
     }
     text->Printf(DAT_0056b0ac, x, y, line.c_str());
-    int n = unk130;
+    int n = carClass;
     if (n) {
         n = DAT_004f7550[n] + 1;
     }
@@ -705,12 +714,12 @@ void GameScreen1E9C::DrawRanking()
         RecordEntry* rec;
         if (mode == 0) {
             if (value <= 3) {
-                rec = ((RecordTable*)((BYTE*)m_game + 0x5c30))->FUN_00490010(count - 1, value - 1, i, n);
+                rec = ((H4d_Game*)m_game)->records.FUN_00490010(count - 1, value - 1, i, n);
             } else {
-                rec = ((RecordTable*)((BYTE*)m_game + 0x5c30))->FUN_0048ffd0(count - 1, value - 4, i, n);
+                rec = ((H4d_Game*)m_game)->records.FUN_0048ffd0(count - 1, value - 4, i, n);
             }
         } else {
-            rec = ((RecordTable*)((BYTE*)m_game + 0x5c30))->FUN_0048ffd0(count - 1, limitA[count - 1] + value - 1, i, n);
+            rec = ((H4d_Game*)m_game)->records.FUN_0048ffd0(count - 1, limitA[count - 1] + value - 1, i, n);
         }
         x = 227.0f * DAT_0056aea8;
         itoa(i + 1, buf, 10);

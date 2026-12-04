@@ -118,5 +118,12 @@ struct ModelUploadCreateMessage {
     char* ptr;
     unsigned int size, capacity;
 };
+// Mesh +0x28..+0x37: where the mesh's data landed in the shared vertex and index buffers.
+struct MeshBufferSlots {
+    int vertexStart;                   // 0x28: first vertex in vertexBuffer
+    int indexStart;                    // 0x2c: first index in indexBuffer
+    ModelUploadBuffer* vertexBuffer;   // 0x30
+    ModelUploadBuffer* indexBuffer;    // 0x34
+};
 void __fastcall RecycleModelList(List<void*>* list);
 #endif

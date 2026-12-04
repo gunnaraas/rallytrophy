@@ -1,3 +1,4 @@
+// 2026-12-04 readability: BinkVideoLayout (VidSlot union, slotCount, buffer) replaces F()/G() offset casts in ~BinkVideo, FillVideoTextures, Render.
 // Refcounted-string holder dtors and Bink video helpers (0x409690-0x40a680).
 #include <string>
 #include "rallytrophy.h"
@@ -20,7 +21,6 @@ typedef int (__stdcall *BinkFn1)(void*);
 typedef int (__stdcall *BinkFn2)(void*, void*);
 typedef int (__stdcall *BinkFn7)(void*, void*, int, int, int, int, int);
 extern void* DAT_0059b2f8; // Bink import slot (all Bink calls go through it)
-#define F(T, o) (*(T*)((BYTE*)this + (o)))
 #define BK1 ((BinkFn1)DAT_0059b2f8)
 #define BK2 ((BinkFn2)DAT_0059b2f8)
 #define BK7 ((BinkFn7)DAT_0059b2f8)
@@ -28,15 +28,16 @@ extern void* DAT_0059b2f8; // Bink import slot (all Bink calls go through it)
 // FUNCTION: RALLYTROPHY 0x40a060
 BinkVideo::~BinkVideo()
 {
-    int n = F(int, 0xc);
+    BinkVideoLayout* self = (BinkVideoLayout*)this;
+    int n = self->slotCount;
     if (n > 0) {
-        VidHolder** pp = (VidHolder**)((BYTE*)this + 0x10);
+        VidSlot* pp = self->slots;
         int m = n;
         do {
-            VidHolder* p = *pp;
+            VidHolder* p = pp->holder;
             if (p != 0 && p->a != 0) {
                 delete p->a;
-                if (*pp != 0) {
+                if (pp->holder != 0) {
                     p->BaseDtor();
                     operator delete(p);
                 }
@@ -45,36 +46,35 @@ BinkVideo::~BinkVideo()
             m--;
         } while (m != 0);
     }
-    void* h = F(void*, 0x9c);
+    void* h = self->bink;
     if (h != 0) {
         BYTE summary[0x7c];
         BK2(h, summary);
         BK1(h);
-        F(void*, 0x9c) = 0;
+        self->bink = 0;
     }
-    delete F(VidPoly*, 0xa0);
-    operator delete(F(void*, 0xa8));
+    delete (VidPoly*)self->surface;
+    operator delete(self->buffer);
 }
 
 // FUNCTION: RALLYTROPHY 0x40a560
 void __fastcall FillVideoTextures(BinkVideo* v)
 {
-    BinkVideo* const self = v;
-#define G(T, o) (*(T*)((BYTE*)self + (o)))
-    void* h = G(void*, 0x9c);
+    BinkVideoLayout* self = (BinkVideoLayout*)v;
+    void* h = self->bink;
     BK1(h);
-    VidTex* first = **(VidTex***)((BYTE*)self + 0x10);
-    void* src = G(void*, 0xa0);
+    VidTex* first = *self->slots[0].tex;
+    void* src = self->surface;
     first->CopyFrom(src, 0, 0);
     first->dirty = 1;
     BK1(h);
-    (**(VidTex***)((BYTE*)self + 0x14))->CopyFrom(src, 0x100, 0);
+    (*self->slots[1].tex)->CopyFrom(src, 0x100, 0);
     first->dirty = 1;
     BK1(h);
-    (**(VidTex***)((BYTE*)self + 0x18))->CopyFrom(src, 0, 0x100);
+    (*self->slots[2].tex)->CopyFrom(src, 0, 0x100);
     first->dirty = 1;
     BK1(h);
-    (**(VidTex***)((BYTE*)self + 0x1c))->CopyFrom(src, 0x100, 0x100);
+    (*self->slots[3].tex)->CopyFrom(src, 0x100, 0x100);
     first->dirty = 1;
 }
 
@@ -123,7 +123,8 @@ void BinkVideo::Render(RenderDevice* device)
     HudPoint pos[4];
     HudPoint uv[4];
     Color color(0xffffffff);
-    int width = F(int, 4);
+    BinkVideoLayout* self = (BinkVideoLayout*)this;
+    int width = self->width;
     if (width == 0x140) {
         float x = w * 0.8f;
         pos[0].x = pos[3].x = 0;
@@ -134,15 +135,15 @@ void BinkVideo::Render(RenderDevice* device)
         uv[0].y = uv[1].y = 0;
         uv[1].x = uv[2].x = 1.0f;
         uv[2].y = uv[3].y = 0.9375f;
-        DAT_0056b0ac->vf35(F(Sprite*, 0x10));
+        DAT_0056b0ac->vf35(self->slots[0].sprite);
         ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
         pos[0].x = pos[1].x;
         pos[3].x = pos[2].x;
         pos[2].x = pos[1].x = w;
-        DAT_0056b0ac->vf35(F(Sprite*, 0x14));
+        DAT_0056b0ac->vf35(self->slots[1].sprite);
         ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
     } else if (width == 0x200) {
-        if (*(int*)(**(int**)((BYTE*)this + 0x10) + 0x50) == 0) {
+        if ((*self->slots[0].tex)->dirty == 0) {
             FillVideoTextures(this);
         }
         pos[0].x = pos[3].x = 0;
@@ -153,23 +154,23 @@ void BinkVideo::Render(RenderDevice* device)
         uv[1].x = uv[2].x = 1.0f;
         uv[2].y = uv[3].y = 1.0f;
         pos[2].y = pos[3].y = h * 0.6666667f;
-        DAT_0056b0ac->vf35(F(Sprite*, 0x10));
+        DAT_0056b0ac->vf35(self->slots[0].sprite);
         ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
         pos[0].x = pos[1].x;
         pos[3].x = pos[2].x;
         pos[2].x = pos[1].x = w;
-        DAT_0056b0ac->vf35(F(Sprite*, 0x14));
+        DAT_0056b0ac->vf35(self->slots[1].sprite);
         ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
         pos[0].x = pos[3].x = 0;
         pos[0].y = pos[1].y = h * 0.6666667f;
         pos[1].x = pos[2].x = w * 0.5f;
         pos[2].y = pos[3].y = h;
-        DAT_0056b0ac->vf35(F(Sprite*, 0x18));
+        DAT_0056b0ac->vf35(self->slots[2].sprite);
         ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
         pos[0].x = pos[1].x;
         pos[3].x = pos[2].x;
         pos[2].x = pos[1].x = w;
-        DAT_0056b0ac->vf35(F(Sprite*, 0x1c));
+        DAT_0056b0ac->vf35(self->slots[3].sprite);
         ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
     }
 }

@@ -1,3 +1,5 @@
+// 2026-12-04: typed Texture members (name/uploaded/mipMode) replace char*/int* casts.
+#define TEXTURE_FULL_LAYOUT
 #include "unk_4aed60.h"
 #include <string.h>
 
@@ -60,7 +62,7 @@ TextureList::Node* TextureCacheState::Find(const char* name)
     TextureList::Node* node = textures.m_head;
     for (;;) {
         if (!node) return 0;
-        if (_stricmp(name, TextureName((char*)node->data + 4)) == 0) break;
+        if (_stricmp(name, TextureName(&node->data->name)) == 0) break;
         node = node->next;
     }
     return node;
@@ -112,7 +114,7 @@ Texture* TextureCacheState::LoadSpecial(const char* name, int loadFlags)
     if (node) return node->data;
     Texture* texture = new Texture(name, loadFlags, 1);
     AppendTexture(&textures, texture);
-    *(int*)((char*)texture + 0x10) = 2;
+    texture->mipMode = 2;
     return texture;
 }
 
@@ -138,7 +140,7 @@ void TextureCacheState::Clear()
 void TextureCacheState::Upload(RenderDevice* device)
 {
     for (TextureList::Node* node = textures.m_head; node; node = node->next) {
-        if ((*(unsigned char*)((char*)node->data + 0xc) & 1) == 0)
+        if ((node->data->uploaded & 1) == 0)
             node->data->Upload(device);
     }
 }
@@ -158,7 +160,7 @@ int TextureCacheState::Step(RenderDevice* device)
     while (node) {
         texture = node->data;
         ++count;
-        if ((*(unsigned char*)((char*)texture + 0xc) & 1) == 0) {
+        if ((texture->uploaded & 1) == 0) {
             texture->Upload(device);
             break;
         }
