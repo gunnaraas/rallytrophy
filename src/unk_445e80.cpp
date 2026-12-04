@@ -409,10 +409,24 @@ void ServiceMenu::UnloadTextures()
 
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
+// Float to int with the x87 default rounding (inline assembler, as in the original).
+inline int FloatToInt(float f)
+{
+    int i;
+    __asm {
+        fld f
+        fistp i
+    }
+    return i;
+}
+
 // NONMATCHING: RALLYTROPHY 0x4470a0
-// 2806 vs 2806 bytes; 65 differing bytes. The code and every std::string inline/out-of-line decision match; left: the
+// Was: 2806 vs 2806 bytes; 65 differing bytes. The code and every std::string inline/out-of-line decision match; left: the
 // loop prologue schedule (the original keeps the induction start in eax, mine in esi) and the frame slots of the
 // double d / float f temporaries (original -0x1c/-0x14 above the 5-byte text array at -0x24, mine 8 bytes lower).
+// 2806 vs 2806 bytes; 25 differing bytes (was 65, then 61). Code, std::string inline decisions and every frame slot
+// match; left: the loop prologue schedule (the original computes the induction start stageNo + 1 into eax and stores
+// it first, then reloads esi at the loop top; ours computes it into esi after the rallyNo*5 lea and skips the reload).
 // Tried 2026-10-30 night: ~30 variants (decl order of d/f/text/whole/tenth, function-scope vs loop-scope, text[6]/[8], struct text, hoisting text init); slot order never moved (mine d,f,text low-to-high vs original text,d,f) and the eax-vs-esi stageNo+1 prologue is untouched.
 // Tried 2026-10-31 re-pass: 17 more variants (text declared first/function-top/nested block, d/f function-scope/nested/no named d/volatile d, 8-byte text holder struct); layout of d,f,text is invariant (the named d is folded to a temp, p.cpp == base) so slots stay 8 low, 40 insns differ; permute skipped (>10 insns).
 // Tried 2026-11-12: an inline FloatToInt-style helper for the two roundings moves d/f/text and whole/tenth (177 bytes,
@@ -422,6 +436,14 @@ void ServiceMenu::UnloadTextures()
 // 2026-11-16 (r20): ~55 more variants (stageNo++ before the loop with shifted uses, 45 operand-order forms of n/b3/==5, hoisted s1/base2 locals, rallyNo*10+0xbe): none below 40 insns; sizegap now shows only the hoisted stageNo+1 temp in esi vs the original's eax (3 hunks, +-6 bytes).
 // 2026-11-16 (helper lever): inline free helpers (Inc1/Setv/Adv/Digits) for stageNo+1, leading member stores, stageNo++ and the text digit stores: 40 insns unchanged or much worse (150-1800 bytes); nothing kept.
 // 2026-11-18: LEVER10 pass (~25 compiles). KEPT: `double fr = d - floor(d); f = (float)(fr * 10.0);` 65 -> 61 bytes (fixes the eax/esi reload order in the loop head; text/d/f slots unchanged). Failed: SM_F2I float/double/int& inline helpers (177-1779 bytes, helper param takes the lowest slot, n locals leave -0x8c/-0x7c), len as double (+12 bytes), two floats f/g (177), text declared first (103), stageNo++ forms (+-12..1777), extra/redundant text stores (folded, no slot change).
+// 2026-12-04 (rung 9, 1.00 witness): 61 -> 25. One `type` variable reused for both surfaces (not type1/type2): the
+// slot packing of every loop temporary flips to the original's (text -0x24, d -0x1c, f -0x14; type shares f's slot as
+// in 1.00 and 1.01). The roundings now use the house FloatToInt helper (same bytes, no __asm in the body). A 1.00
+// reconstruction of this body (bench: no 4.8 hack/b2/b3, `- 0.5`, char appends, `if (arcade) _itoa(n - firstArcade)`
+// else `_itoa(n)`) matches 1.00 except the same prologue (lea esi) and a swapped dead-param slot (IV +8 vs +0xc), so
+// the prologue is a source-shape problem present in both builds. ~200 compiles + permute.py 25 min: 30 n/loop/for/
+// do-while/s-counter/++stageNo/prologue-decrement forms, arcade forms, float spellings, nested C_Str assigns,
+// weight probes (extra b/type/t uses): the prologue never moved.
 // original: FUN_004470a0 (thiscall, ret 0xc; info.ini loader: per-stage strings)
 void ServiceMenu::Init(int rallyNo, int stageNo, int count)
 {
@@ -473,19 +495,9 @@ void ServiceMenu::Init(int rallyNo, int stageNo, int count)
             len *= 0.6213712f;
         }
         double d = len;
-        float f;
-        int whole, tenth;
-        f = (float)floor(d);
-        __asm {
-            fld f
-            fistp whole
-        }
+        int whole = FloatToInt((float)floor(d));
         double fr = d - floor(d);
-        f = (float)(fr * 10.0);
-        __asm {
-            fld f
-            fistp tenth
-        }
+        int tenth = FloatToInt((float)(fr * 10.0));
         char text[5] = "0.0 ";
         text[0] = "0123456789"[whole];
         text[2] = "0123456789"[tenth];
@@ -505,7 +517,7 @@ void ServiceMenu::Init(int rallyNo, int stageNo, int count)
         stageTimes[i] += (char)('0' + a);
         stageTimes[i] += (char)('0' + b);
         key = section + "Surface1Type";
-        int type1 = config.GetInt(key.c_str());
+        int type = config.GetInt(key.c_str());
         key = section + "Surface1Amount";
         int amount1 = config.GetInt(key.c_str());
         ((C_Str*)&stageSurfaces[i])->AssignOut(DAT_005070b0);
@@ -513,18 +525,18 @@ void ServiceMenu::Init(int rallyNo, int stageNo, int count)
             _itoa(amount1, b2, 10);
             ((C_Str*)&stageSurfaces[i])->AssignInline(b2);
             stageSurfaces[i] += "% ";
-            stageSurfaces[i] += FUN_00405380(type1 + 0xf1);
+            stageSurfaces[i] += FUN_00405380(type + 0xf1);
             stageSurfaces[i] += "\n";
         }
         key = section + "Surface2Type";
-        int type2 = config.GetInt(key.c_str());
+        type = config.GetInt(key.c_str());
         key = section + "Surface2Amount";
         int amount2 = config.GetInt(key.c_str());
         if (amount2 > 0) {
             _itoa(amount2, b2, 10);
             stageSurfaces[i] += b2;
             stageSurfaces[i] += "% ";
-            stageSurfaces[i] += FUN_00405380(type2 + 0xf1);
+            stageSurfaces[i] += FUN_00405380(type + 0xf1);
         }
     }
 }

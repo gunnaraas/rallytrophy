@@ -15,15 +15,15 @@ _Updated 2026-12-04 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 1880 / 2085 (90.17%) | 436,116 / 742,384 (58.75%) |
-| &nbsp;&nbsp;of which C++ | 1869 / 2085 (89.64%) | 432,128 / 742,384 (58.21%) |
+| Byte-exact | 1882 / 2085 (90.26%) | 437,781 / 742,384 (58.97%) |
+| &nbsp;&nbsp;of which C++ | 1871 / 2085 (89.74%) | 433,793 / 742,384 (58.43%) |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 11 | 3,988 |
-| Written, not yet exact | 205 | 306,268 |
+| Written, not yet exact | 203 | 304,603 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     █████████████████░░░░░░░░░░░░░ 58.21% of code bytes
-exact   ██████████████████░░░░░░░░░░░░ 58.75% of code bytes
+C++     ██████████████████░░░░░░░░░░░░ 58.43% of code bytes
+exact   ██████████████████░░░░░░░░░░░░ 58.97% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -34,7 +34,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Module | Range | Exact / written / total | % exact | % written | |
 |---|---|---|---|---|---|
 | Startup helpers | `0x401000`–`0x404d50` | 61 / 66 / 66 | 74.2% | 100.0% | `████████████` |
-| Language / text table | `0x404d50`–`0x405580` | 12 / 13 / 13 | 57.8% | 100.0% | `████████████` |
+| Language / text table | `0x404d50`–`0x405580` | 13 / 13 / 13 | 100.0% | 100.0% | `████████████` |
 | Config files | `0x405580`–`0x409690` | 31 / 34 / 34 | 87.0% | 100.0% | `████████████` |
 | Stage scene and collision | `0x409690`–`0x420490` | 169 / 201 / 201 | 28.5% | 100.0% | `████████████` |
 | StageTable/control/credits screens | `0x420490`–`0x4266c0` | 34 / 39 / 39 | 55.9% | 100.0% | `████████████` |
@@ -59,7 +59,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Sound menu | `0x450ee0`–`0x452380` | 9 / 9 / 9 | 100.0% | 100.0% | `████████████` |
 | Bonus unlocks | `0x452380`–`0x452530` | 5 / 5 / 5 | 100.0% | 100.0% | `████████████` |
 | Front-end videos | `0x452530`–`0x452b20` | 4 / 4 / 4 | 100.0% | 100.0% | `████████████` |
-| Car animation and driver models | `0x452b20`–`0x4563e0` | 10 / 12 / 12 | 59.2% | 100.0% | `████████████` |
+| Car animation and driver models | `0x452b20`–`0x4563e0` | 11 / 12 / 12 | 65.0% | 100.0% | `████████████` |
 | Car camera | `0x4563e0`–`0x4581f0` | 19 / 22 / 22 | 46.5% | 100.0% | `████████████` |
 | Car collision | `0x4581f0`–`0x458700` | 3 / 5 / 5 | 7.8% | 100.0% | `████████████` |
 | Car input | `0x458700`–`0x459230` | 27 / 28 / 28 | 46.7% | 100.0% | `████████████` |

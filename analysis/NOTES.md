@@ -1230,3 +1230,10 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   witness: where 1.00 and 1.01 agree byte for byte, the gap is source shape, not a 1.01 edit. v100.py can mis-locate
   a function start (0x456820, 0x423b90): check the prologue. A ~40-line standalone copy that compiles in 2 s is a fast
   bench for 1000+ variant searches.
+- Rung 9, iteration 26 (2026-12-04): when OUR build reproduces the 1.00 code but not 1.01, the 1.01 source differs
+  in a small detail right there (language.cpp: dropping a `number = i + 1` temp switched to the 1.01 register choice).
+  One reused local instead of two (`int type = ...; ... type = ...;`) changed frame-slot packing everywhere
+  (ServiceMenu::Init 61 -> 25). VC6 hoists a following `new`'s size push above DWORD stores but not above float stores
+  (LoadCars: SetQuad4 float helper). Under /Oa a memcpy through a reference lets VC6 move a later clear of the
+  copied range ahead of the copy (ReadLight; the 1.01 binary does exactly that). `int i = 0; if (i < n) { T* e =
+  entries; do {...} while (e++, ++i < n); }` reproduces a guard against esi with e kept on the stack (LoadCars).

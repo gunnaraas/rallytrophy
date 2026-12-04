@@ -1524,8 +1524,10 @@ struct CarIniView {
     float ffFrictionOffset; // 0x12b0
     float ffCenteringNominalLoad; // 0x12b4
     float ffCenteringOffset; // 0x12b8
-    float hoodAxes[6]; // 0x12bc
-    float trunkAxes[6]; // 0x12d4
+    Vec3 hoodAxisA; // 0x12bc
+    Vec3 hoodAxisB; // 0x12c8
+    Vec3 trunkAxisA; // 0x12d4
+    Vec3 trunkAxisB; // 0x12e0
     BYTE unk12ec[0x12f4 - 0x12ec];
     float hoodMaxAngle; // 0x12f4
     float trunkMaxAngle; // 0x12f8
@@ -1633,6 +1635,25 @@ inline void Scale3(Vec3* p, const float& k)
 
 const float kDegToRad = 0.017453292f;
 
+// Stores through the destination pointer keep the member stores in source order.
+static __forceinline void CopyVec(Vec3* d, const Vec3& s)
+{
+    d->x = s.x;
+    d->y = s.y;
+    d->z = s.z;
+}
+
+// The two hinge axes of the hood/trunk: rotation by `angle` (radians) about x.
+static __forceinline void HingeAxes(Vec3& a, Vec3& b, float angle)
+{
+    a.x = 0;
+    a.y = (float)cos(angle);
+    a.z = (float)sin(angle);
+    b.x = 0;
+    b.y = -a.z;
+    b.z = a.y;
+}
+
 // Five-point curves of a Vec3 (suspension tables): (lo, mid, y, mid, hi), or scaled around y.
 #define MID5(d, c) \
     do { \
@@ -1670,6 +1691,7 @@ static inline int Bal(int a) { return a + 1; }
 // 2026-11-16 round 31: (2) solved in the header: TmpString::c_str as `const char* r = ptr; if (r == 0) r = ""; return r;` (as IniString) loads the pointer straight into esi; size 4486 -> 4484 (= target), 2777 -> 48 differing bytes. Left: push before fcos, hood sin store order, trunkAxes tail order.
 // 2026-11-16 round 32: 64 more variants, none below 6 insns differ (48 bytes): hood/trunk stores in all 24 orders, chained assignments (`t[1] = axisA.y = cos`), cos/sin single-expression vs named temps vs swapped order, axisB declared earlier, hood/trunk temp placement, HoodMaxAngle named/split forms. Push before fcos and the sin/trunkAxes[5] store order did not move; no source change.
 // 2026-11-18: mass volatile replaced by `double kd = mass; float k = (float)kd;` (same 48 bytes; `double k` also 48, plain float 1864). Push-before-fcos unmoved: hood as double (2473), cos arg inline (2443), trunk first (2346), double temps for cos/sin/HoodMax (48, no change).
+// 2026-12-04 (rung 9): 48 -> 11. 1.00 witness: hood/trunk/wiper code identical to 1.01 apart from offsets (pure source shape). Typed hoodAxisA/B, trunkAxisA/B Vec3 members (the 0x12bc..0x12e0 layout unk_452b20.cpp already uses); a HingeAxes(a, b, angle) forceinline helper filling x,y,z in natural order plus CopyVec(&member, local) stores through the destination pointer: push before fcos and the trunk member-store order now exact (any statement order inside HingeAxes gives 11, 180 tried). Left (2 insns): trunk `mov eax,edx` after fsin, and the wiper1Angle.y store before the Wiper2Angle push. The wiper one is positional: adding any real instruction anywhere between the static-load loop and that block fixes it (1-47 stores, any kind), adding before the loop does not, neutral spellings of the hood/trunk/HoodMax/NumWipers/wiper statements (~900 compiles) never move it; trunk tried in 22 statement orders, 150 cos/sin temp forms, 240 random member-store forms, 6 helper param types.
 void Car::LoadCarIni(const char* path, unsigned int checksum)
 {
     CarIniView* v = (CarIniView*)this;
@@ -1812,31 +1834,13 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     float hoodAngle = config.GetFloat("HoodAngle");
     float trunkAngle = config.GetFloat("TrunkAngle");
     Vec3 axisA;
-    v->hoodAxes[0] = 0;
-    v->hoodAxes[3] = 0;
-    v->trunkAxes[0] = 0;
-    float hood = hoodAngle * kDegToRad;
-    axisA.y = (float)cos(hood);
     Vec3 axisB;
-    axisA.x = 0;
-    axisB.x = 0;
-    v->trunkAxes[3] = 0;
-    axisA.z = (float)sin(hood);
-    axisB.y = -axisA.z;
-    axisB.z = axisA.y;
-    v->hoodAxes[1] = axisA.y;
-    v->hoodAxes[2] = axisA.z;
-    v->hoodAxes[4] = axisB.y;
-    v->hoodAxes[5] = axisB.z;
-    float trunk = trunkAngle * kDegToRad;
-    axisA.y = (float)cos(trunk);
-    axisA.z = (float)sin(trunk);
-    axisB.y = -axisA.z;
-    axisB.z = axisA.y;
-    v->trunkAxes[1] = axisA.y;
-    v->trunkAxes[2] = axisA.z;
-    v->trunkAxes[4] = axisB.y;
-    v->trunkAxes[5] = axisB.z;
+    HingeAxes(axisA, axisB, hoodAngle * kDegToRad);
+    CopyVec(&v->hoodAxisA, axisA);
+    CopyVec(&v->hoodAxisB, axisB);
+    HingeAxes(axisA, axisB, trunkAngle * kDegToRad);
+    CopyVec(&v->trunkAxisA, axisA);
+    CopyVec(&v->trunkAxisB, axisB);
     v->hoodMaxAngle = config.GetFloat("HoodMaxAngle") * kDegToRad;
     v->trunkMaxAngle = config.GetFloat("TrunkMaxAngle") * kDegToRad;
     v->wiperAnimSpeed = config.GetFloat("WiperAnimSpeed");

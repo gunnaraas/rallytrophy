@@ -8,13 +8,15 @@
 extern int DAT_00507b6c;          /* current language */
 extern int DAT_00507e40;          /* language count */
 
-// NONMATCHING: RALLYTROPHY 0x404d50
+// FUNCTION: RALLYTROPHY 0x404d50
 // original: FUN_00404d50
 // Reads data/language/language.ini: the language count and, per language, its name, initials and id.
-// Now 822 bytes (70 differing): `int ones = number % 10;` next to `tens` and the interleaved name/initials/id digit
+// Was: NONMATCHING. 822 bytes (70 differing): `int ones = number % 10;` next to `tens` and the interleaved name/initials/id digit
 // stores fixed the size (was 818). Left: the original keeps the zero constant and the string-array offset in ebp,
 // the digit quotient in ebx (ours: ebx/ecx) and stores both digits before the first GetString call.
 // 2026-12-03 tried: char digit locals, chained stores, grouped tens/ones stores (821), id/initials/name order.
+// 2026-12-04 (rung 9): exact with `tens`/`ones` computed from `(i + 1)` directly; the `number` local alone moved
+// the zero/offset register to ebx and the quotient to ecx (our build had 1.00's allocation, v100.py).
 void FUN_00404d50()
 {
     Config config;
@@ -25,9 +27,8 @@ void FUN_00404d50()
     char initialsKey[] = "LanguageInitials00";
     char idKey[] = "LanguageId00";
     for (int i = 0; i < DAT_00507e40; i++) {
-        int number = i + 1;
-        int tens = number / 10;
-        int ones = number % 10;
+        int tens = (i + 1) / 10;
+        int ones = (i + 1) % 10;
         nameKey[12] = '0' + tens;
         nameKey[13] = '0' + ones;
         initialsKey[16] = '0' + tens;

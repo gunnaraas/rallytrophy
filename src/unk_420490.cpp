@@ -286,12 +286,22 @@ struct CarTex {
     CarTex(const char* name, int flags, int zero); // 0x4a8030
     void Bind(int dev);                            // 0x4a8350
 };
+// Four floats (a Sprite colour or rectangle) written through a float pointer: plain DWORD stores let VC6 hoist
+// the next `new`'s size push above them.
+static __forceinline void SetQuad4(DWORD* quad, float v)
+{
+    float* q = (float*)quad;
+    q[0] = v;
+    q[1] = v;
+    q[2] = v;
+    q[3] = v;
+}
 static inline void SetItem(UiItem* it)
 {
-    it->f[0x1b - 2] = it->f[0x1a - 2] = it->f[0x19 - 2] = it->f[0x18 - 2] = 0x3f800000;
     it->f[0x27 - 2] = 2;
     it->f[0x26 - 2] = 0xf;
-    it->f[0x13 - 2] = it->f[0x12 - 2] = it->f[0x11 - 2] = it->f[0x10 - 2] = 0x3f800000;
+    SetQuad4(&it->f[0x18 - 2], 1.0f);
+    SetQuad4(&it->f[0x10 - 2], 1.0f);
     it->f[6 - 2] = 5;
     it->f[7 - 2] = 6;
     it->f[9 - 2] = 2;
@@ -315,7 +325,7 @@ public:
         Tidy(false);
         AssignGrow(s);
     }
-    StagePathText(const StagePathText& o, int, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
+    StagePathText(const StagePathText& o) : alloc(o.alloc)  // std::string copy ctor: the allocator comes from o
     {
         Tidy(false);
         AssignString(*(const std::string*)&o, 0, std::string::npos);
@@ -370,6 +380,18 @@ public:
             }
         }
     }
+    void AppendCopy(const char* s)     // std::string::append(const char*) with traits copy (Weight unit)
+    {
+        size_t n = strlen(s);
+        if (std::string::npos - len <= n) std::_Xlen();
+        if (0 < n) {
+            size_t tot = len + n;
+            if (Grow(tot, false)) {
+                std::char_traits<char>::copy(ptr + len, s, n);
+                Eos(tot);
+            }
+        }
+    }
     const char* c_str() const { return ptr ? ptr : ""; }
     std::allocator<char> alloc;
     char* ptr;
@@ -406,16 +428,19 @@ public:
 // Tried 2026-10-30 night: fixed itoa/Year/EngineCC/Load/0xd4+0x68 sizes, StagePathText assign/append, per-texture temp strings (412 insns differ); still differs: this/count regs (ebx/edi vs edi/esi), ctor-time EH state placement for dir/path, and the texture-name temp lifetimes.
 // Tried 2026-11-01 re-pass: Bal(1) x1..8 at start, x1..30 at end, x1/x3 mid (17 variants): start/mid no change; end 10+ only drops 412->363 by suppressing inlines (built 2872 vs orig 3273 bytes, wrong direction); gap is whole-function regalloc (ebx=this/ebp=entry vs edi/esi), not budget.
 // 2026-11-17: e declared up front and set as `e = entries;` just before the main loop (makes e stack-resident like the original; first loop untouched), num[32] (was 36), wire f[] chains split into ascending stores: 165 -> ~80 insns, 3250 -> 3265 bytes (orig 3273). Open: `push 0xd4` for the next new hoisted above the wire stores (InitWireF forceinline helper no help), e/temp slots 0x1c/0x18 vs 0x18/0x14, i=0 / new-pointer reg (ebp vs esi).
+// 2026-12-04 (rung 9, ~330 compiles): 2333 -> 1 byte, size exact (3265 -> 3273). (1) Prologue: `int i = 0; if (i < n) { StageEntry* e = entries; do {...} while (e++, ++i < n); }` after the clearing loop (the original's `cmp n,esi` guard, i=0 rematerialised after new, e stored after the guard and kept on the stack beside the ebp IV); a for loop gives `test` + e merged or the new temp in ebp. (2) path as a real std::string copy of dir (StagePathText(const StagePathText&), allocator from dir as in RefreshUnits): byte temp slots now match. (3) Sprite colour quads written as floats (SetQuad4): VC6 hoists the next `new`'s `push 0xd4` above DWORD stores but not above float stores; SetItem order unk9c, unk98 before the quads. (4) Weight append with std::char_traits<char>::copy (AppendCopy, as LoadScreen::Init's PathText) fixes the ptr+len regs. Left: Weight append `lea eax,[edi+esi]` vs orig `[esi+edi]` (the RefreshUnits/global string-append lea; len+n/n+len, cached len, in-condition _N, npos-check forms, length() all unchanged; real std::string append breaks the size).
 void StageScreen::LoadCars()
 {
-    int i = 0;
     int n = count;
-    StageEntry* e; entries = new StageEntry[n];
+    entries = new StageEntry[n];
     for (int k = 0; k < n; k++) {
-        ((DWORD*)&entries[k])[0x28] = 0;
-        ((DWORD*)&entries[k])[0x29] = 0;
+        entries[k].h0 = 0;
+        entries[k].h1 = 0;
     }
-        e = entries; for (i = 0; i < n; i++, e++) {
+    int i = 0;
+    if (i < n) {
+        StageEntry* e = entries;
+        do {
             IniFile ini;
             ini.Open((const char*)&PTR_DAT_004f6078, 0xb);
             char num[32]; // 32 again once e is stack-resident (the 2026-11-11 +4 padding compensated for e in a register)
@@ -423,7 +448,7 @@ void StageScreen::LoadCars()
             FUN_004c1902(i + 1, num, 10);
             StagePathText dir("data/cars/car_");
             dir.AppendCall(num);
-            StagePathText path(dir, 0);
+            StagePathText path(dir);
             path.AppendCall("/info.ini");
             ini.Load(path.c_str(), true, false, 0);
 
@@ -459,10 +484,10 @@ void StageScreen::LoadCars()
             S(c).AppendCall(DAT_004f6480);
             FUN_004c1902(ini.Find("Weight"), buf, 10);
             S(d).AssignGrow(buf);
-            S(d).AppendInl(DAT_004f647c);
+            S(d).AppendCopy(DAT_004f647c);
 #undef S
             UiItem* wire = new UiItem;
-            ((DWORD*)e)[0x28] = (DWORD)wire; // +0xa0 (h0)
+            e->h0 = (Holder2*)wire;
             { path.AssignString(PathCat(dir, "/InfoPhotoWire.tga"), 0, std::string::npos);
             CarTex* t0 = new CarTex(path.c_str(), 0x841, 0);
             wire->tex[0] = (DWORD)t0;
@@ -471,23 +496,24 @@ void StageScreen::LoadCars()
             CarTex* t1 = new CarTex(path.c_str(), 0x841, 0);
             wire->tex[1] = (DWORD)t1;
             t1->Bind((int)DAT_0056b0ac); }
-            wire->f[0x10 - 2] = 0x3f800000; wire->f[0x11 - 2] = 0x3f800000; wire->f[0x12 - 2] = 0x3f800000; wire->f[0x13 - 2] = 0x3f800000;
-            wire->f[0x18 - 2] = 0x3f800000; wire->f[0x19 - 2] = 0x3f800000; wire->f[0x1a - 2] = 0x3f800000; wire->f[0x1b - 2] = 0x3f800000;
-            wire->f[0x1c - 2] = 0; wire->f[0x1d - 2] = 0; wire->f[0x1e - 2] = 0; wire->f[0x1f - 2] = 0;
+            SetQuad4(&wire->f[0x10 - 2], 1.0f);
+            SetQuad4(&wire->f[0x18 - 2], 1.0f);
+            SetQuad4(&wire->f[0x1c - 2], 0.0f);
             wire->f[0xe - 2] = 0x10;
             wire->f[0x27 - 2] = 2;
             wire->f[6 - 2] = 5;
             wire->f[7 - 2] = 6;
             wire->f[0x26 - 2] = 0xf;
-            wire->f[0x14 - 2] = 0; wire->f[0x15 - 2] = 0; wire->f[0x16 - 2] = 0; wire->f[0x17 - 2] = 0;
+            SetQuad4(&wire->f[0x14 - 2], 0.0f);
             UiItem* book = new UiItem;
-            ((DWORD*)e)[0x29] = (DWORD)book; // +0xa4 (h1)
+            e->h1 = (Holder1*)book;
             { path.AssignString(PathCat2(dir, "/carbook.tga"), 0, std::string::npos);
             CarTex* t2 = new CarTex(path.c_str(), 0x841, 0);
             book->tex[0] = (DWORD)t2;
             t2->Bind((int)DAT_0056b0ac); }
             SetItem(book);
-        }
+        } while (e++, ++i < n);
+    }
     UiItem* n0;
     CarTex* n0t;
     unk230 = (Holder1*)(n0 = new UiItem);

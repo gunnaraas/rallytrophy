@@ -1137,8 +1137,10 @@ inline void F2_Cross(const F2_V* a, const F2_V* b, F2_V* dst)
 }
 
 __forceinline void F2_Copy3(F2_V& d, const F2_V& s) { *(int*)&d.y = *(int*)&s.y; *(int*)&d.z = *(int*)&s.z; d.x = s.x; }
+__forceinline void F2_Copy4(F2_V& d, const F2_V& s) { d.x = s.x; d.y = s.y; d.z = s.z; }
 
-// NONMATCHING: RALLYTROPHY 0x454d10
+// FUNCTION: RALLYTROPHY 0x454d10
+// Was: NONMATCHING (843/843 bytes, 49 differing; notes below).
 // 2026-11-18 iter8: volatiles stay. Removing them (any form: plain, inline MulYZ member, float* alias, (float)double temps, &v pointer) lets VC6 keep v.y/v.z on the x87 stack (no fstp/reload as in the original): 830 bytes/514 differing. On top of (i)+(ii) the z*z hunk resisted ~25 more forms (d.z member only, F2_Sq by-value helper, F2_SetZ store helper, SqZ member, CSE of z0*-0.2f, pz/pd aliases): all give fmul [mem] or reload.
 // 2026-11-18 (not kept; merged in iteration 6 and reverted after a byte audit): `static axis` declared AFTER `d.z = d.z * inv` puts the scale between the guard test and its jne like the original (store-placement rule) and keeps the guard load hoisted; with `F2_Copy4(R->r1, d); F2_V* r1 = &R->r1;` (pointer local declared after the helper) the member/home store order is also right: ONE hunk left, but the build is 842 bytes (orig 843) and 231 differing bytes instead of 49, because z*z then compiles to `fmul [mem]` where the original has `fst [d.z]; fld st(0); fmulp st(1),st`. ~25 forms for that square (z*d.z, copy locals, member re-read, doubles, accumulators) failed. Whoever finds the fld st(0)/fmulp form should apply these two changes with it.
 // 867 vs 843 bytes, 512 differing bytes. Separate x/y/z square accumulation recovers the target's x, y, z
@@ -1148,29 +1150,29 @@ __forceinline void F2_Copy3(F2_V& d, const F2_V& s) { *(int*)&d.y = *(int*)&s.y;
 // Tried 2026-10-31 re-pass: reusing len2 as the sqrt-branch scale k (original keeps it in the len2 slot [ebp-4]) 49->47 insns; ~15 more variants (len2 reuse in the 1/Length branch, sum orders, double len, operand order) no better; x87 order of the normalise/rotate sums and the F2_Cross edi/lea call form still differ.
 // 2026-11-16 r24: plain float local k in the 1/Length branch (len2 reuse there let VC6 cross-jump into the sqrt branch tail; the sqrt branch keeps len2), F2_Rot* R = &q->rot with per-component r1 copy: 34 -> 13 insns, 830 -> 843 bytes. Left: static-guard byte load (mov cl) is scheduled after d.z instead of between the part-B pos adds; r1 pointer spill order.
 // 2026-11-16 r25: `static axis` moved before the d.z scale (guard load now hoisted as in the original), d.z scale no longer volatile: 13 -> 12 insns. ~60 variants (static at 12 other positions, d.z forms, r1/r2 pointer forms) no better; original has the d.z fmul between the guard test and jne.
+// 2026-12-04 rung 9: EXACT (49 -> 0). 1.00 (0x44ef90) is instruction-identical to 1.01, so this was pure source shape. Levers: the second normalise written as plain `d.x *= -0.3f; d.y = 1.0f; d.z *= -0.2f; inv = 1/d.Length(); d *= inv` (VC6 folds y=1 and gives the fst/fld st(0) square) with the static after it; r1 copied by the F2_Copy4 helper before the `r1` pointer local; top square sum as z*z + y*y + x*x (fixes the y/z load order of the 1/Length branch); `v.y *= k` compound volatile scales with a k local in both branches.
 void Car::FUN_00454d10()
 {
     F2_CarView* c = (F2_CarView*)this;
     F2_V v = c->ctrl;
-    float len2 = v.y * v.y;
-    len2 = v.z * v.z + len2;
-    len2 = v.x * v.x + len2; // original: (y*y + z*z) + x*x
+    float len2 = v.z * v.z + v.y * v.y + v.x * v.x;
     if (len2 > 196.0f) {
-        // The volatile stores keep y/z in memory as the original does (they are stored there in every branch).
-        // A separate k (not len2) keeps VC6 from cross-jumping this branch's tail into the sqrt branch.
+        // fakematch: the volatile y/z scales keep v.y/v.z in memory as the original does (without them VC6 keeps
+        // them on the x87 stack across the branches).
         float k = 1.0f / v.Length();
-        v.x = v.x * k;
-        *(volatile float*)&v.y = v.y * k;
-        *(volatile float*)&v.z = v.z * k;
+        v.x *= k;
+        *(volatile float*)&v.y *= k;
+        *(volatile float*)&v.z *= k;
     } else if (len2 < 4.0f) {
         v.x = 0.0f;
         v.z = 0.0f;
         v.y = 0.0f;
     } else {
         float len = (float)sqrt(len2);
-        v.x = v.x * (len2 = (len - 2.0f) / (len * 12.0f));
-        *(volatile float*)&v.y = v.y * len2;
-        *(volatile float*)&v.z = v.z * len2;
+        float k = (len - 2.0f) / (len * 12.0f);
+        v.x *= k;
+        *(volatile float*)&v.y *= k;
+        *(volatile float*)&v.z *= k;
     }
     F2_BodyView* b = c->body;
     F2_V d;
@@ -1198,20 +1200,18 @@ void Car::FUN_00454d10()
         q->pos.x += c->lamp1.x;
         q->pos.y += c->lamp1.y;
         q->pos.z += c->lamp1.z;
-        float x = d.x * -0.3f;
-        float z = d.z * -0.2f;
-        d.z = z;
-        float inv = 1.0f / (float)sqrt(z * z + x * x + 1.0f);
-        d.x = x * inv;
-        d.y = inv;
+        d.x = d.x * -0.3f;
+        d.y = 1.0f;
+        d.z = d.z * -0.2f;
+        float inv = 1.0f / d.Length();
+        d.x *= inv;
+        d.y *= inv;
+        d.z *= inv;
         static Vec3 axis(0.0f, 0.0f, 1.0f);
-        d.z = d.z * inv; // original reloads the stored (rounded) d.z here
         F2_Rot* R = &q->rot;
         F2_Cross(&d, (const F2_V*)&axis, &R->r0);
+        F2_Copy4(R->r1, d);
         F2_V* r1 = &R->r1;
-        r1->x = d.x;
-        r1->y = d.y;
-        r1->z = d.z;
         F2_Cross(&R->r0, r1, &R->r2);
     }
 }
