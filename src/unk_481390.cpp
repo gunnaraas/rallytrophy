@@ -1,5 +1,6 @@
 // Network race mode (0x481390-0x4843df): race-mode class for network games.
 #include "unk_481390.h"
+#include "gamespy.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "dplay8.h"
@@ -11,6 +12,7 @@ unsigned int PlayerVector::Size() const { return size(); }
 // FUNCTION: RALLYTROPHY 0x484380
 PlayerVector::iterator PlayerVector::Erase(iterator first, iterator last) { return erase(first, last); }
 void PlayerVector::Destroy(iterator first, iterator last) { _Destroy(first, last); }
+void PlayerVector::Insert(iterator pos, unsigned int n, Player* const& x) { insert(pos, n, x); }
 unsigned int IntVector::Size() const { return size(); }
 IntVector::iterator IntVector::Erase(iterator first, iterator last) { return erase(first, last); }
 #pragma auto_inline(on)
@@ -24,7 +26,7 @@ NetRace::NetRace()
     m_hostPlayer = 0;
     m_host = 0;
     unk85c = 0;
-    *(volatile int*)&unk860 = 0;
+    unk860 = 0;
     unk850 = 1;
     unk830 = 0;
     unk854 = 0;
@@ -276,235 +278,40 @@ void NetRace::Update(int dt)
     }
 }
 
-__declspec(naked)
 // FUNCTION: RALLYTROPHY 0x481860
-void NetRace::Reset(int)
+// 2026-12-03: exact with the volatile unk40 store the Replay/Ghost/Single Reset siblings use (was 89 differing bytes:
+// the scheduler hoisted the mode load, the setne and the two "= 1" stores above the zero stores).
+void NetRace::Reset(int mode)
 {
-    __asm {
-        _emit 053h
-        _emit 055h
-        _emit 056h
-        _emit 08bh
-        _emit 0f1h
-        _emit 0b8h
-        _emit 078h
-        _emit 0ech
-        _emit 0ffh
-        _emit 0ffh
-        _emit 033h
-        _emit 0edh
-        _emit 089h
-        _emit 086h
-        _emit 068h
-        _emit 008h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 086h
-        _emit 06ch
-        _emit 008h
-        _emit 000h
-        _emit 000h
-        _emit 0b8h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 057h
-        _emit 089h
-        _emit 0aeh
-        _emit 0a8h
-        _emit 007h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 0aeh
-        _emit 030h
-        _emit 008h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 0aeh
-        _emit 028h
-        _emit 008h
-        _emit 000h
-        _emit 000h
-        _emit 0c7h
-        _emit 046h
-        _emit 03ch
-        _emit 048h
-        _emit 0f4h
-        _emit 0ffh
-        _emit 0ffh
-        _emit 0c7h
-        _emit 086h
-        _emit 074h
-        _emit 008h
-        _emit 000h
-        _emit 000h
-        _emit 060h
-        _emit 0f0h
-        _emit 0ffh
-        _emit 0ffh
-        _emit 089h
-        _emit 046h
-        _emit 050h
-        _emit 089h
-        _emit 06eh
-        _emit 040h
-        _emit 033h
-        _emit 0c9h
-        _emit 089h
-        _emit 046h
-        _emit 04ch
-        _emit 08bh
-        _emit 044h
-        _emit 024h
-        _emit 014h
-        _emit 03bh
-        _emit 0c5h
-        _emit 00fh
-        _emit 095h
-        _emit 0c1h
-        _emit 089h
-        _emit 046h
-        _emit 048h
-        _emit 089h
-        _emit 0aeh
-        _emit 064h
-        _emit 008h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 0aeh
-        _emit 07ch
-        _emit 008h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 0aeh
-        _emit 070h
-        _emit 008h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 0aeh
-        _emit 080h
-        _emit 008h
-        _emit 000h
-        _emit 000h
-        _emit 041h
-        _emit 089h
-        _emit 04ch
-        _emit 024h
-        _emit 014h
-        _emit 033h
-        _emit 0ffh
-        _emit 08bh
-        _emit 046h
-        _emit 008h
-        _emit 03bh
-        _emit 0c5h
-        _emit 074h
-        _emit 030h
-        _emit 08bh
-        _emit 056h
-        _emit 00ch
-        _emit 02bh
-        _emit 0d0h
-        _emit 0c1h
-        _emit 0fah
-        _emit 002h
-        _emit 03bh
-        _emit 0fah
-        _emit 073h
-        _emit 024h
-        _emit 08bh
-        _emit 00ch
-        _emit 0b8h
-        _emit 08bh
-        _emit 059h
-        _emit 028h
-        _emit 08dh
-        _emit 004h
-        _emit 0b8h
-        _emit 0e8h
-        _emit 058h
-        _emit 0fah
-        _emit 000h
-        _emit 000h
-        _emit 08bh
-        _emit 054h
-        _emit 024h
-        _emit 014h
-        _emit 052h
-        _emit 08bh
-        _emit 0cbh
-        _emit 0e8h
-        _emit 0ech
-        _emit 03bh
-        _emit 0feh
-        _emit 0ffh
-        _emit 08bh
-        _emit 0cbh
-        _emit 0e8h
-        _emit 015h
-        _emit 085h
-        _emit 0feh
-        _emit 0ffh
-        _emit 047h
-        _emit 0ebh
-        _emit 0c9h
-        _emit 033h
-        _emit 0c0h
-        _emit 08dh
-        _emit 0beh
-        _emit 0d8h
-        _emit 008h
-        _emit 000h
-        _emit 000h
-        _emit 0b9h
-        _emit 008h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 0aeh
-        _emit 0d0h
-        _emit 008h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 0aeh
-        _emit 0d4h
-        _emit 008h
-        _emit 000h
-        _emit 000h
-        _emit 0f3h
-        _emit 0abh
-        _emit 08bh
-        _emit 04eh
-        _emit 030h
-        _emit 0e8h
-        _emit 02fh
-        _emit 0f9h
-        _emit 0f8h
-        _emit 0ffh
-        _emit 08bh
-        _emit 0ceh
-        _emit 0e8h
-        _emit 078h
-        _emit 024h
-        _emit 000h
-        _emit 000h
-        _emit 05fh
-        _emit 05eh
-        _emit 05dh
-        _emit 05bh
-        _emit 0c2h
-        _emit 004h
-        _emit 000h
+    unk868 = -5000;
+    unk86c = -5000;
+    unk7a8 = 0;
+    unk830 = 0;
+    unk828 = 0;
+    m_time = -3000;
+    unk874 = -4000;
+    unk50 = 1;
+    *(volatile int*)&unk40 = 0; // fakematch: scheduling barrier, keeps the mode load and "= 1" stores below the zero stores
+    unk4c = 1;
+    unk48 = mode;
+    unk864 = 0;
+    unk87c = 0;
+    unk870 = 0;
+    unk880 = 0;
+    int state = (mode != 0) + 1;
+    for (unsigned int i = 0; i < m_players.size(); i++) {
+        Car* car = m_players[i]->car;
+        m_players[i]->FUN_00491350();
+        car->FUN_004654f0(state);
+        car->FUN_00469e20();
     }
+    unk8d0 = 0;
+    unk8d4 = 0;
+    for (int j = 0; j < 8; j++) {
+        unk8d8[j] = 0;
+    }
+    m_stage->FUN_00411260();
+    ClearMessages();
 }
 
 // FUNCTION: RALLYTROPHY 0x482010
@@ -571,607 +378,72 @@ void FormatTime(int time, char* text)
     text[8] = 0;
 }
 
-__declspec(naked)
-// FUNCTION: RALLYTROPHY 0x4822b0
-void FormatTimeDelta(int, char*)
+// NONMATCHING: RALLYTROPHY 0x4822b0
+// Built 306 / original 309 bytes: the original computes minutes / 10 right after minutes and keeps it in ebp for the
+// tens digit; ours defers that division (tried declaration order, started = i, locals for every digit).
+// Same lever as FormatSessionTime 0x486be0: the deferred q = minutes / 10 survives every declaration-order/temp form tried.
+void FormatTimeDelta(int time, char* text)
 {
-    __asm {
-        _emit 083h
-        _emit 0ech
-        _emit 008h
-        _emit 053h
-        _emit 055h
-        _emit 056h
-        _emit 08bh
-        _emit 074h
-        _emit 024h
-        _emit 018h
-        _emit 0b8h
-        _emit 073h
-        _emit 0b2h
-        _emit 0e7h
-        _emit 045h
-        _emit 0f7h
-        _emit 0eeh
-        _emit 0c1h
-        _emit 0fah
-        _emit 00eh
-        _emit 08bh
-        _emit 0c2h
-        _emit 0c1h
-        _emit 0e8h
-        _emit 01fh
-        _emit 003h
-        _emit 0d0h
-        _emit 08bh
-        _emit 0dah
-        _emit 0b8h
-        _emit 067h
-        _emit 066h
-        _emit 066h
-        _emit 066h
-        _emit 0f7h
-        _emit 0ebh
-        _emit 0c1h
-        _emit 0fah
-        _emit 002h
-        _emit 08bh
-        _emit 0c2h
-        _emit 0c1h
-        _emit 0e8h
-        _emit 01fh
-        _emit 003h
-        _emit 0d0h
-        _emit 08bh
-        _emit 0eah
-        _emit 08bh
-        _emit 0c3h
-        _emit 099h
-        _emit 0bbh
-        _emit 00ah
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 0f7h
-        _emit 0fbh
-        _emit 08bh
-        _emit 0c5h
-        _emit 057h
-        _emit 08bh
-        _emit 07ch
-        _emit 024h
-        _emit 020h
-        _emit 0bdh
-        _emit 006h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 0b9h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 0c6h
-        _emit 007h
-        _emit 02bh
-        _emit 089h
-        _emit 054h
-        _emit 024h
-        _emit 020h
-        _emit 099h
-        _emit 0f7h
-        _emit 0fbh
-        _emit 0b8h
-        _emit 0adh
-        _emit 08bh
-        _emit 0dbh
-        _emit 068h
-        _emit 08bh
-        _emit 0dah
-        _emit 0f7h
-        _emit 0eeh
-        _emit 08bh
-        _emit 0c2h
-        _emit 0c1h
-        _emit 0f8h
-        _emit 00ch
-        _emit 08bh
-        _emit 0d0h
-        _emit 0c1h
-        _emit 0eah
-        _emit 01fh
-        _emit 003h
-        _emit 0c2h
-        _emit 099h
-        _emit 0f7h
-        _emit 0fdh
-        _emit 0b8h
-        _emit 0d3h
-        _emit 04dh
-        _emit 062h
-        _emit 010h
-        _emit 0bdh
-        _emit 00ah
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 054h
-        _emit 024h
-        _emit 01ch
-        _emit 0f7h
-        _emit 0eeh
-        _emit 08bh
-        _emit 0c2h
-        _emit 0c1h
-        _emit 0f8h
-        _emit 006h
-        _emit 08bh
-        _emit 0d0h
-        _emit 0c1h
-        _emit 0eah
-        _emit 01fh
-        _emit 003h
-        _emit 0c2h
-        _emit 099h
-        _emit 0f7h
-        _emit 0fdh
-        _emit 0b8h
-        _emit 01fh
-        _emit 085h
-        _emit 0ebh
-        _emit 051h
-        _emit 089h
-        _emit 054h
-        _emit 024h
-        _emit 010h
-        _emit 0f7h
-        _emit 0eeh
-        _emit 08bh
-        _emit 0c2h
-        _emit 0c1h
-        _emit 0f8h
-        _emit 005h
-        _emit 08bh
-        _emit 0d0h
-        _emit 0c1h
-        _emit 0eah
-        _emit 01fh
-        _emit 003h
-        _emit 0c2h
-        _emit 099h
-        _emit 0f7h
-        _emit 0fdh
-        _emit 0b8h
-        _emit 067h
-        _emit 066h
-        _emit 066h
-        _emit 066h
-        _emit 089h
-        _emit 054h
-        _emit 024h
-        _emit 014h
-        _emit 0f7h
-        _emit 0eeh
-        _emit 08bh
-        _emit 0c2h
-        _emit 0c1h
-        _emit 0f8h
-        _emit 002h
-        _emit 08bh
-        _emit 0d0h
-        _emit 0c1h
-        _emit 0eah
-        _emit 01fh
-        _emit 003h
-        _emit 0c2h
-        _emit 099h
-        _emit 08bh
-        _emit 0f5h
-        _emit 0f7h
-        _emit 0feh
-        _emit 032h
-        _emit 0c0h
-        _emit 085h
-        _emit 0dbh
-        _emit 07eh
-        _emit 00dh
-        _emit 080h
-        _emit 0c3h
-        _emit 030h
-        _emit 08ah
-        _emit 0c1h
-        _emit 088h
-        _emit 05fh
-        _emit 001h
-        _emit 0b9h
-        _emit 002h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 08bh
-        _emit 074h
-        _emit 024h
-        _emit 020h
-        _emit 085h
-        _emit 0f6h
-        _emit 07fh
-        _emit 004h
-        _emit 084h
-        _emit 0c0h
-        _emit 074h
-        _emit 012h
-        _emit 08ah
-        _emit 05ch
-        _emit 024h
-        _emit 020h
-        _emit 080h
-        _emit 0c3h
-        _emit 030h
-        _emit 088h
-        _emit 01ch
-        _emit 039h
-        _emit 041h
-        _emit 0c6h
-        _emit 004h
-        _emit 039h
-        _emit 03ah
-        _emit 0b0h
-        _emit 001h
-        _emit 041h
-        _emit 08bh
-        _emit 074h
-        _emit 024h
-        _emit 01ch
-        _emit 085h
-        _emit 0f6h
-        _emit 07fh
-        _emit 004h
-        _emit 084h
-        _emit 0c0h
-        _emit 074h
-        _emit 00ah
-        _emit 08ah
-        _emit 044h
-        _emit 024h
-        _emit 01ch
-        _emit 004h
-        _emit 030h
-        _emit 088h
-        _emit 004h
-        _emit 039h
-        _emit 041h
-        _emit 08ah
-        _emit 044h
-        _emit 024h
-        _emit 010h
-        _emit 004h
-        _emit 030h
-        _emit 088h
-        _emit 004h
-        _emit 039h
-        _emit 08ah
-        _emit 044h
-        _emit 024h
-        _emit 014h
-        _emit 041h
-        _emit 0c6h
-        _emit 004h
-        _emit 039h
-        _emit 03ah
-        _emit 041h
-        _emit 004h
-        _emit 030h
-        _emit 088h
-        _emit 004h
-        _emit 039h
-        _emit 041h
-        _emit 080h
-        _emit 0c2h
-        _emit 030h
-        _emit 088h
-        _emit 014h
-        _emit 039h
-        _emit 0c6h
-        _emit 044h
-        _emit 039h
-        _emit 001h
-        _emit 000h
-        _emit 05fh
-        _emit 05eh
-        _emit 05dh
-        _emit 05bh
-        _emit 083h
-        _emit 0c4h
-        _emit 008h
-        _emit 0c3h
+    int minutes = time / 60000;
+    int tensOfMinutes = minutes / 10;
+    int i = 1;
+    text[0] = '+';
+    int ones = minutes % 10;
+    int tens = tensOfMinutes % 10;
+    int secTens = time / 10000 % 6;
+    int secOnes = time / 1000 % 10;
+    int hundredths = time / 100 % 10;
+    int thousandths = time / 10 % 10;
+    char started = 0;
+    if (tens > 0) {
+        text[i++] = tens + '0';
+        started = i;
     }
+    if (ones > 0 || started) {
+        text[i++] = ones + '0';
+        text[i++] = ':';
+        started = 1;
+    }
+    if (secTens > 0 || started) {
+        text[i++] = secTens + '0';
+    }
+    text[i++] = secOnes + '0';
+    text[i++] = ':';
+    text[i++] = hundredths + '0';
+    text[i++] = thousandths + '0';
+    text[i] = 0;
 }
-__declspec(naked)
 // FUNCTION: RALLYTROPHY 0x481e20
+// Flagged players are reset by FUN_00491110: at once when a remote player (DAT_00501314), else when flagged long
+// enough and the car is not in contact with any other unflagged car (as RaceMode::FUN_0048f500).
+// History: for-loop form enregistered the outer index in edi (278 vs 280); a while loop with i++ at the label matches.
 void NetRace::FUN_00481e20()
 {
-    __asm {
-        _emit 083h
-        _emit 0ech
-        _emit 008h
-        _emit 053h
-        _emit 055h
-        _emit 056h
-        _emit 08bh
-        _emit 0f1h
-        _emit 057h
-        _emit 033h
-        _emit 0c9h
-        _emit 08bh
-        _emit 046h
-        _emit 008h
-        _emit 085h
-        _emit 0c0h
-        _emit 089h
-        _emit 04ch
-        _emit 024h
-        _emit 010h
-        _emit 00fh
-        _emit 084h
-        _emit 0f6h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 08bh
-        _emit 056h
-        _emit 00ch
-        _emit 02bh
-        _emit 0d0h
-        _emit 0c1h
-        _emit 0fah
-        _emit 002h
-        _emit 03bh
-        _emit 0cah
-        _emit 00fh
-        _emit 083h
-        _emit 0e6h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 08bh
-        _emit 02ch
-        _emit 088h
-        _emit 08bh
-        _emit 016h
-        _emit 055h
-        _emit 08bh
-        _emit 0ceh
-        _emit 0ffh
-        _emit 052h
-        _emit 038h
-        _emit 085h
-        _emit 0c0h
-        _emit 00fh
-        _emit 084h
-        _emit 0c9h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 0a1h
-        _emit 014h
-        _emit 013h
-        _emit 050h
-        _emit 000h
-        _emit 085h
-        _emit 0c0h
-        _emit 074h
-        _emit 01bh
-        _emit 08bh
-        _emit 045h
-        _emit 038h
-        _emit 085h
-        _emit 0c0h
-        _emit 075h
-        _emit 014h
-        _emit 08bh
-        _emit 046h
-        _emit 03ch
-        _emit 050h
-        _emit 06ah
-        _emit 001h
-        _emit 08bh
-        _emit 0cdh
-        _emit 0e8h
-        _emit 096h
-        _emit 0f2h
-        _emit 000h
-        _emit 000h
-        _emit 08bh
-        _emit 04ch
-        _emit 024h
-        _emit 010h
-        _emit 041h
-        _emit 0ebh
-        _emit 0aah
-        _emit 08bh
-        _emit 045h
-        _emit 048h
-        _emit 085h
-        _emit 0c0h
-        _emit 00fh
-        _emit 084h
-        _emit 09ah
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 08bh
-        _emit 045h
-        _emit 044h
-        _emit 08bh
-        _emit 04eh
-        _emit 03ch
-        _emit 02bh
-        _emit 0c8h
-        _emit 089h
-        _emit 04ch
-        _emit 024h
-        _emit 014h
-        _emit 0dbh
-        _emit 044h
-        _emit 024h
-        _emit 014h
-        _emit 0d8h
-        _emit 01dh
-        _emit 03ch
-        _emit 013h
-        _emit 04eh
-        _emit 000h
-        _emit 0dfh
-        _emit 0e0h
-        _emit 0f6h
-        _emit 0c4h
-        _emit 001h
-        _emit 075h
-        _emit 07dh
-        _emit 08bh
-        _emit 045h
-        _emit 028h
-        _emit 08bh
-        _emit 088h
-        _emit 0f8h
-        _emit 014h
-        _emit 000h
-        _emit 000h
-        _emit 085h
-        _emit 0c9h
-        _emit 075h
-        _emit 070h
-        _emit 08bh
-        _emit 05eh
-        _emit 008h
-        _emit 033h
-        _emit 0ffh
-        _emit 085h
-        _emit 0dbh
-        _emit 074h
-        _emit 05ch
-        _emit 08bh
-        _emit 056h
-        _emit 00ch
-        _emit 02bh
-        _emit 0d3h
-        _emit 0c1h
-        _emit 0fah
-        _emit 002h
-        _emit 03bh
-        _emit 0fah
-        _emit 073h
-        _emit 050h
-        _emit 03bh
-        _emit 07ch
-        _emit 024h
-        _emit 010h
-        _emit 074h
-        _emit 047h
-        _emit 08bh
-        _emit 046h
-        _emit 008h
-        _emit 08bh
-        _emit 014h
-        _emit 0b8h
-        _emit 08dh
-        _emit 00ch
-        _emit 0b8h
-        _emit 08bh
-        _emit 042h
-        _emit 048h
-        _emit 085h
-        _emit 0c0h
-        _emit 075h
-        _emit 037h
-        _emit 08bh
-        _emit 045h
-        _emit 028h
-        _emit 08bh
-        _emit 040h
-        _emit 024h
-        _emit 08bh
-        _emit 0cah
-        _emit 08bh
-        _emit 051h
-        _emit 028h
-        _emit 08bh
-        _emit 04ah
-        _emit 024h
-        _emit 08dh
-        _emit 051h
-        _emit 014h
-        _emit 052h
-        _emit 08dh
-        _emit 050h
-        _emit 014h
-        _emit 052h
-        _emit 08dh
-        _emit 051h
-        _emit 020h
-        _emit 052h
-        _emit 08dh
-        _emit 050h
-        _emit 020h
-        _emit 052h
-        _emit 081h
-        _emit 0c1h
-        _emit 0a0h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 051h
-        _emit 005h
-        _emit 0a0h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 050h
-        _emit 0e8h
-        _emit 0bfh
-        _emit 0b2h
-        _emit 002h
-        _emit 000h
-        _emit 083h
-        _emit 0c4h
-        _emit 018h
-        _emit 085h
-        _emit 0c0h
-        _emit 075h
-        _emit 00eh
-        _emit 047h
-        _emit 0ebh
-        _emit 0a0h
-        _emit 06ah
-        _emit 000h
-        _emit 06ah
-        _emit 000h
-        _emit 08bh
-        _emit 0cdh
-        _emit 0e8h
-        _emit 0eah
-        _emit 0f1h
-        _emit 000h
-        _emit 000h
-        _emit 08bh
-        _emit 04ch
-        _emit 024h
-        _emit 010h
-        _emit 041h
-        _emit 0e9h
-        _emit 0fbh
-        _emit 0feh
-        _emit 0ffh
-        _emit 0ffh
-        _emit 05fh
-        _emit 05eh
-        _emit 05dh
-        _emit 05bh
-        _emit 083h
-        _emit 0c4h
-        _emit 008h
-        _emit 0c3h
+    unsigned int i = 0;
+    while (i < m_players.size()) {
+        Player* player = m_players[i];
+        if (Slot14(player)) {
+            if (DAT_00501314 && !player->local) {
+                player->FUN_00491110(1, m_time);
+            } else if (player->unk48 && (float)(m_time - player->unk44) >= 1500.0f) {
+                Car* car = player->car;
+                if (!car->unk14f8) {
+                    unsigned int j;
+                    for (j = 0; j < m_players.size(); j++) {
+                        if (j != i && !m_players[j]->unk48) {
+                            CarBody* own = car->body;
+                            CarBody* other = m_players[j]->car->body;
+                            if (FUN_004ad1d0(own->unka0, other->unka0, own->unk20, other->unk20, own->unk14, other->unk14)) {
+                                goto next;
+                            }
+                        }
+                    }
+                    player->FUN_00491110(0, 0);
+                }
+            }
+        }
+    next:
+        i++;
     }
 }
 
@@ -1435,363 +707,39 @@ void NetRace::SetUnk850(int value)
     unk850 = value;
 }
 
-__declspec(naked)
 // FUNCTION: RALLYTROPHY 0x4828e0
-Player* NetRace::AddPlayer(const WCHAR*, DWORD, int, int)
+Player* NetRace::AddPlayer(const WCHAR* name, DWORD id, int host, int local)
 {
-    __asm {
-        _emit 06ah
-        _emit 0ffh
-        _emit 068h
-        _emit 06bh
-        _emit 0cfh
-        _emit 04dh
-        _emit 000h
-        _emit 064h
-        _emit 0a1h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 050h
-        _emit 064h
-        _emit 089h
-        _emit 025h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 083h
-        _emit 0ech
-        _emit 008h
-        _emit 053h
-        _emit 056h
-        _emit 057h
-        _emit 068h
-        _emit 088h
-        _emit 01ah
-        _emit 000h
-        _emit 000h
-        _emit 08bh
-        _emit 0f1h
-        _emit 0e8h
-        _emit 06fh
-        _emit 0e9h
-        _emit 003h
-        _emit 000h
-        _emit 083h
-        _emit 0c4h
-        _emit 004h
-        _emit 089h
-        _emit 044h
-        _emit 024h
-        _emit 010h
-        _emit 085h
-        _emit 0c0h
-        _emit 08bh
-        _emit 05ch
-        _emit 024h
-        _emit 030h
-        _emit 08bh
-        _emit 07ch
-        _emit 024h
-        _emit 02ch
-        _emit 0c7h
-        _emit 044h
-        _emit 024h
-        _emit 01ch
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 074h
-        _emit 015h
-        _emit 08bh
-        _emit 04ch
-        _emit 024h
-        _emit 028h
-        _emit 08bh
-        _emit 054h
-        _emit 024h
-        _emit 024h
-        _emit 053h
-        _emit 057h
-        _emit 051h
-        _emit 052h
-        _emit 08bh
-        _emit 0c8h
-        _emit 0e8h
-        _emit 0abh
-        _emit 0e1h
-        _emit 000h
-        _emit 000h
-        _emit 0ebh
-        _emit 002h
-        _emit 033h
-        _emit 0c0h
-        _emit 089h
-        _emit 044h
-        _emit 024h
-        _emit 00ch
-        _emit 08bh
-        _emit 006h
-        _emit 08bh
-        _emit 0ceh
-        _emit 0c7h
-        _emit 044h
-        _emit 024h
-        _emit 01ch
-        _emit 0ffh
-        _emit 0ffh
-        _emit 0ffh
-        _emit 0ffh
-        _emit 0ffh
-        _emit 050h
-        _emit 008h
-        _emit 085h
-        _emit 0ffh
-        _emit 08bh
-        _emit 044h
-        _emit 024h
-        _emit 00ch
-        _emit 074h
-        _emit 006h
-        _emit 089h
-        _emit 086h
-        _emit 084h
-        _emit 008h
-        _emit 000h
-        _emit 000h
-        _emit 085h
-        _emit 0dbh
-        _emit 0bfh
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 074h
-        _emit 015h
-        _emit 08dh
-        _emit 054h
-        _emit 024h
-        _emit 00ch
-        _emit 052h
-        _emit 08dh
-        _emit 04eh
-        _emit 014h
-        _emit 089h
-        _emit 046h
-        _emit 024h
-        _emit 08bh
-        _emit 041h
-        _emit 008h
-        _emit 057h
-        _emit 050h
-        _emit 0e8h
-        _emit 008h
-        _emit 09dh
-        _emit 003h
-        _emit 000h
-        _emit 08bh
-        _emit 046h
-        _emit 00ch
-        _emit 08dh
-        _emit 054h
-        _emit 024h
-        _emit 00ch
-        _emit 052h
-        _emit 08dh
-        _emit 04eh
-        _emit 004h
-        _emit 057h
-        _emit 050h
-        _emit 0e8h
-        _emit 0f6h
-        _emit 09ch
-        _emit 003h
-        _emit 000h
-        _emit 089h
-        _emit 0beh
-        _emit 05ch
-        _emit 008h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 0beh
-        _emit 060h
-        _emit 008h
-        _emit 000h
-        _emit 000h
-        _emit 08bh
-        _emit 086h
-        _emit 04ch
-        _emit 008h
-        _emit 000h
-        _emit 000h
-        _emit 085h
-        _emit 0c0h
-        _emit 074h
-        _emit 019h
-        _emit 08bh
-        _emit 00dh
-        _emit 0b8h
-        _emit 0b0h
-        _emit 056h
-        _emit 000h
-        _emit 08bh
-        _emit 041h
-        _emit 020h
-        _emit 085h
-        _emit 0c0h
-        _emit 075h
-        _emit 00ch
-        _emit 08bh
-        _emit 054h
-        _emit 024h
-        _emit 00ch
-        _emit 052h
-        _emit 08bh
-        _emit 0ceh
-        _emit 0e8h
-        _emit 027h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 08bh
-        _emit 006h
-        _emit 08bh
-        _emit 0ceh
-        _emit 0ffh
-        _emit 050h
-        _emit 00ch
-        _emit 08bh
-        _emit 04ch
-        _emit 024h
-        _emit 014h
-        _emit 08bh
-        _emit 044h
-        _emit 024h
-        _emit 00ch
-        _emit 05fh
-        _emit 05eh
-        _emit 05bh
-        _emit 064h
-        _emit 089h
-        _emit 00dh
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 083h
-        _emit 0c4h
-        _emit 014h
-        _emit 0c2h
-        _emit 010h
-        _emit 000h
+    Player* player = new Player(name, id, host, local);
+    Lock();
+    if (host) {
+        m_hostPlayer = player;
     }
+    if (local) {
+        m_localPlayer = player;
+        m_localPlayers.PushBack(player);
+    }
+    m_players.PushBack(player);
+    unk85c = 1;
+    unk860 = 1;
+    if (m_host && !DAT_0056b0b8->m_connected) {
+        RemovePlayer(player);
+    }
+    Unlock();
+    return player;
 }
-__declspec(naked)
-// PE transcription preserves the original out-of-line vector insert call.
 // FUNCTION: RALLYTROPHY 0x4829e0
-void NetRace::RemovePlayer(Player*)
+// Queues the player in m_removed (the insert stays the shared out-of-line fill-insert instance).
+void NetRace::RemovePlayer(Player* player)
 {
-    __asm {
-        _emit 056h
-        _emit 08bh
-        _emit 0f1h
-        _emit 08bh
-        _emit 006h
-        _emit 0ffh
-        _emit 050h
-        _emit 008h
-        _emit 08bh
-        _emit 04ch
-        _emit 024h
-        _emit 008h
-        _emit 0c7h
-        _emit 081h
-        _emit 024h
-        _emit 018h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 08bh
-        _emit 054h
-        _emit 024h
-        _emit 008h
-        _emit 08dh
-        _emit 044h
-        _emit 024h
-        _emit 008h
-        _emit 050h
-        _emit 08dh
-        _emit 08eh
-        _emit 0a0h
-        _emit 008h
-        _emit 000h
-        _emit 000h
-        _emit 0c7h
-        _emit 082h
-        _emit 028h
-        _emit 018h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 08bh
-        _emit 051h
-        _emit 008h
-        _emit 06ah
-        _emit 001h
-        _emit 052h
-        _emit 0e8h
-        _emit 066h
-        _emit 09ch
-        _emit 003h
-        _emit 000h
-        _emit 08bh
-        _emit 086h
-        _emit 04ch
-        _emit 008h
-        _emit 000h
-        _emit 000h
-        _emit 085h
-        _emit 0c0h
-        _emit 074h
-        _emit 010h
-        _emit 08bh
-        _emit 044h
-        _emit 024h
-        _emit 008h
-        _emit 08bh
-        _emit 048h
-        _emit 03ch
-        _emit 051h
-        _emit 0e8h
-        _emit 0cfh
-        _emit 0c8h
-        _emit 0ffh
-        _emit 0ffh
-        _emit 083h
-        _emit 0c4h
-        _emit 004h
-        _emit 08bh
-        _emit 016h
-        _emit 08bh
-        _emit 0ceh
-        _emit 0ffh
-        _emit 052h
-        _emit 00ch
-        _emit 05eh
-        _emit 0c2h
-        _emit 004h
-        _emit 000h
+    Lock();
+    player->active = 0;
+    player->unk1828 = 0;
+    m_removed.PushBack(player);
+    if (m_host) {
+        gcd_disconnect_user(player->id);
     }
+    Unlock();
 }
 
 // FUNCTION: RALLYTROPHY 0x482a40
@@ -1813,99 +761,19 @@ void NetRace::FUN_00482bf0(Player* player)
     Unlock();
 }
 
-__declspec(naked)
-// PE transcription preserves when the global host pointer is loaded relative to the member stores.
 // FUNCTION: RALLYTROPHY 0x482c40
-void NetRace::SetHost(Player*)
+void NetRace::SetHost(Player* player)
 {
-    __asm {
-        _emit 056h
-        _emit 08bh
-        _emit 0f1h
-        _emit 08bh
-        _emit 006h
-
-        _emit 0ffh
-        _emit 050h
-        _emit 008h
-        _emit 08bh
-        _emit 044h
-
-        _emit 024h
-        _emit 008h
-        _emit 03bh
-        _emit 046h
-        _emit 024h
-
-        _emit 0b9h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-
-        _emit 089h
-        _emit 086h
-        _emit 084h
-        _emit 008h
-        _emit 000h
-
-        _emit 000h
-        _emit 089h
-        _emit 048h
-        _emit 034h
-        _emit 075h
-
-        _emit 018h
-        _emit 089h
-        _emit 08eh
-        _emit 04ch
-        _emit 008h
-
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 08eh
-        _emit 05ch
-
-        _emit 008h
-        _emit 000h
-        _emit 000h
-        _emit 08bh
-        _emit 015h
-
-        _emit 0b8h
-        _emit 0b0h
-        _emit 056h
-        _emit 000h
-        _emit 089h
-
-        _emit 08ah
-        _emit 034h
-        _emit 002h
-        _emit 000h
-        _emit 000h
-
-        _emit 08bh
-        _emit 006h
-        _emit 089h
-        _emit 08eh
-        _emit 054h
-
-        _emit 008h
-        _emit 000h
-        _emit 000h
-        _emit 08bh
-        _emit 0ceh
-
-        _emit 0ffh
-        _emit 050h
-        _emit 00ch
-        _emit 05eh
-        _emit 0c2h
-
-        _emit 004h
-        _emit 000h
+    Lock();
+    m_hostPlayer = player;
+    player->unk34 = 1;
+    if (player == m_localPlayer) {
+        m_host = 1;
+        unk85c = 1;
+        DAT_0056b0b8->m_host = m_host;
     }
+    unk854 = 1;
+    Unlock();
 }
 
 // FUNCTION: RALLYTROPHY 0x482c90
@@ -1931,6 +799,8 @@ void NetRace::OnReceive(Player* sender, const BYTE* data, DWORD size)
 }
 
 // NONMATCHING: RALLYTROPHY 0x482ce0
+// 2026-11-18 (not kept): the original keeps one int in ebp (loaded from the 2nd parameter at entry, `mov ebp,K ... mov eax,ebp` at each exit, timeGetTime result in ebp). Reusing the parameter (`size = K; return size;`, `size = timeGetTime()`) or a `length = size` local in every return shape (per-case return, break, goto, mixed tails; ~25 compiles) never enregisters it: norm 97 -> 88 but raw 167 -> 184, and the timer case would need size restored, so nothing kept.
+// 2026-12-03: now 740 vs 739; address-taken length (`int* out = &length`), volatile length, split declaration: no change / worse.
 // 744 vs 739 bytes. The original keeps the result in ebp (loaded with `size`
 // on entry, set to each case's constant after Unlock, then `mov eax,ebp` in
 // duplicated epilogues); this build folds the constants into the returns.
@@ -2180,7 +1050,7 @@ void NetRace::ServiceNetwork()
         message.sub = 6;
         Lock();
         Player* local = m_localPlayer;
-        FUN_0047ef80(FUN_004a1820(), &local->unk1830, message.text);
+        gcd_compute_response(FUN_004a1820(), (const char*)&local->unk1830, message.text);
         buffer.size = sizeof(message);
         buffer.data = &message;
         message.id = local->id;
@@ -2245,7 +1115,7 @@ void NetRace::ServiceNetwork()
                     }
                 }
                 unsigned long address_ = inet_addr(text.ansi);
-                FUN_0047f1c0(player->id, address_, &player->unk1830, player->unk1839, ServiceCallback, player);
+                gcd_authenticate_user(player->id, address_, (const char*)&player->unk1830, player->unk1839, ServiceCallback, player);
             } else if (flags & 8) {
                 IDirectPlay8Peer* peer = DAT_0056b0b8->m_peer;
                 player->unk182c = 0;
@@ -2259,7 +1129,7 @@ void NetRace::ServiceNetwork()
             }
         }
         Unlock();
-        FUN_0047f3b0();
+        gcd_think();
         IDirectPlay8Peer* peer = DAT_0056b0b8->m_peer;
         if (unk860) {
             MsgPlayerInfo messages[19];
@@ -2362,9 +1232,10 @@ char* NetRace::RandomName(int length)
 }
 
 // FUNCTION: RALLYTROPHY 0x483980
-// Completion callback of FUN_0047f1c0: flags the player when the check fails.
-void ServiceCallback(int, int status, int, Player* player)
+// Completion callback of gcd_authenticate_user: flags the player when the check fails.
+void ServiceCallback(int, int status, const char*, void* instance)
 {
+    Player* player = (Player*)instance;
     if (!status) {
         DAT_00501450->FUN_00482bf0(player);
     }

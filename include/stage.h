@@ -137,7 +137,7 @@ public:
     void FUN_00416ec0(void* data);     // 0x416ec0
     void FUN_00416ef0(int mode);       // 0x416ef0
     void FUN_00417540(class Player* player, int time, int dt); // 0x417540
-    Checkpoint* FUN_00414dc0(Vec3* position, int flag); // nearest checkpoint
+    Checkpoint* NearestCheckpoint(Vec3* position, int flag); // nearest checkpoint
     void FUN_004112e0(int dt);
     void FUN_004160c0(int dt);         // 0x4160c0: advance the stage by dt ms
     void FUN_00416010();               // 0x416010: begin the race loop

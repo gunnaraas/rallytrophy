@@ -1,17 +1,20 @@
-// Compiler-generated initializer for the sound subsystem's static string.
-extern "C" void fun_004c0d01();
+// Registers an exit handler for the sound subsystem start-up (called from T_56b0b0::Startup before AIL_startup).
+#include <stdlib.h>
 
-__declspec(naked)
-// FUNCTION: RALLYTROPHY 0x4a4ae0
-// original: FUN_004a4ae0
-int __stdcall SoundStaticInitializer()
+// Import thunk at 0x4a4b00 (jmp through IAT slot 0x4e12ec); the imported function takes no arguments and the
+// original does not name it.
+extern "C" void __stdcall FUN_004a4b00(void);
+
+// Exit handler at 0x4a4af0: tail-calls the import thunk.
+static void __cdecl SoundExitHandler()
 {
-    __asm {
-        push 0x4a4af0
-        call fun_004c0d01
-        add esp, 0x4
-        xor eax, eax
-        ret
-    }
+    FUN_004a4b00();
 }
 
+// FUNCTION: RALLYTROPHY 0x4a4ae0
+// original: FUN_004a4ae0
+int SoundStaticInitializer()
+{
+    atexit(SoundExitHandler);
+    return 0;
+}

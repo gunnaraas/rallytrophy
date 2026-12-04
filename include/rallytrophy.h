@@ -74,7 +74,7 @@ public:
     virtual void vf31();
     virtual void vf32();
     virtual void SetRenderState(int state, int value); // 0x84
-    virtual void vf34();
+    virtual int GetRenderState(int state); // 0x88
     virtual void vf35(class Sprite* material); // 0x8c: select the material
     virtual void vf36();
     virtual void vf37();
@@ -108,7 +108,7 @@ public:
     virtual void DrawMesh(class DynamicMesh* mesh, int flags); // 0x104: draw a dynamic mesh
     virtual void vf66(class HudPoint* positions, class HudPoint* uvs, DWORD color, float sx, float sy); // 0x108: textured quad
     virtual void vf67();
-    virtual void vf68();
+    virtual void vf68(class SpriteQuad* quad); // 0x110: draw one textured rectangle
     virtual void DrawQuad(class EffectVertex* quad, void* texture, float depth); // 0x114: sprite from 4 vertices
     virtual void vf70();
     virtual void vf71();
@@ -124,9 +124,37 @@ public:
     int m_width;   // 0x4
     int m_height;  // 0x8
     DWORD m_memory; // 0xc: video memory (MB)
+#ifdef RENDER_DEVICE_TEXTURES
+    // Typed view of the fields behind unk10 (defined by the model/texture module, include/texture.h).
+    char unk10[0x10];
+    class VidDevice* textures; // 0x20: texture/surface factory
+    int resourceVersion; // 0x24: compared with the chunk resources' version
+#else
     char unk10[0x18];
+#endif
     char m_active;  // 0x28: rendering possible (window active)
 };
+
+#ifdef RT_FILE_TYPED_LAYOUT
+class fstream;
+// zlib's z_stream (0x38 bytes); the game links zlib statically.
+struct FileZStream {
+    unsigned char* next_in;   // 0x00
+    unsigned int avail_in;    // 0x04
+    unsigned long total_in;   // 0x08
+    unsigned char* next_out;  // 0x0c
+    unsigned int avail_out;   // 0x10
+    unsigned long total_out;  // 0x14
+    char* msg;                // 0x18
+    void* state;              // 0x1c
+    void* zalloc;             // 0x20
+    void* zfree;              // 0x24
+    void* opaque;             // 0x28
+    int data_type;            // 0x2c
+    unsigned long adler;      // 0x30
+    unsigned long reserved;   // 0x34
+};
+#endif
 
 // Buffered file (0x4078 bytes, mostly a 16 KB buffer), implemented around 0x4a4d40.
 class File {
@@ -134,20 +162,48 @@ public:
     File();                             // 0x4a4d40
     File(const char* name, int mode);   // 0x4a4e00
     ~File();                            // 0x4a4d90
-    int Open(const char* name, int mode); // 0x4a4f50
+    bool Open(const char* name, int mode); // 0x4a4f50
     static bool Exists(const char* name); // 0x4a6050
     void Close();                       // 0x4a5d00
     int Read(void* data, int size);     // 0x4a5e00
     int Write(const void* data, int size); // 0x4a5e90
     int GetSize();                      // 0x4a5ff0
     int ReadLine(char* buffer, int size); // 0x4a5ee0
+#if defined(RT_FILE_TYPED_LAYOUT) || defined(RT_FILE_CHUNK_HELPERS)
+    // Declared only where used: more public declarations flip FUN_004a2440 (header-count effect, NOTES.md).
+    int Tell();                         // 0x4a5fc0
+    bool Skip(int count);               // 0x4a5f40
+    int AtEnd();                        // 0x4a5f70
+    int Error();                        // 0x4a5fa0
+#endif
 
 private:
     int OpenArchiveEntry(const char* name, int mode, int probe);
 #ifdef RT_FILE_TYPED_LAYOUT
-    void* m_stream;       // 0x0
+    // Private helpers are declared only for the File sources: one more declaration
+    // here flips FUN_004a2440 and SnowFall::SnowFall (header-count effect, NOTES.md).
+    void Reset();       // 0x4a4e60
+    void Refill();      // 0x4a6090
+    void CheckRead();   // 0x4a63b0
+    void CheckWrite();  // 0x4a61d0
+    fstream* m_stream;    // 0x0
     std::string m_name;   // 0x4, 16 bytes in the VC6 ABI
-    char m_state[0x4064]; // 0x14..0x4077
+    bool m_encrypted;     // 0x14: payload bytes are XOR-masked with the key table
+    bool m_compressed;    // 0x15: payload is a zlib stream
+    bool m_textMode;      // 0x16: opened with mode bit 0x100
+    int m_size;           // 0x18: logical size, -1 when unknown
+    int m_position;       // 0x1c: logical bytes produced so far
+    int m_rawOffset;      // 0x20: next raw byte to fetch
+    int m_rawEnd;         // 0x24: end of the raw payload
+    int m_archiveOffset;  // 0x28: payload offset inside the archive
+    FileZStream m_zstream; // 0x2c
+    int m_zextra;         // 0x64: cleared before inflateInit
+    int m_unused68;       // 0x68: cleared by the reset helper
+    int m_unused6c;       // 0x6c: cleared by the reset helper
+    int m_cursor;         // 0x70: read position inside the window
+    int m_windowSize;     // 0x74: valid bytes in the window
+    unsigned char m_packed[0x2000];  // 0x78: raw input of the compressed path
+    unsigned char m_window[0x2000];  // 0x2078: decoded bytes handed to Read
 #else
     // Other translation units see the same-sized opaque storage. Giving VC6
     // the string member declaration there changes unrelated caller codegen.
@@ -381,7 +437,9 @@ private:
 };
 #endif
 
-// Full-screen image such as the loading screen (0x48 bytes).
+// Full-screen image such as the loading screen (0x48 bytes). The typed layout is include/loading_screen.h
+// (its TU defines LOADING_SCREEN_FULL_LAYOUT).
+#ifndef LOADING_SCREEN_FULL_LAYOUT
 class LoadingScreen {
 public:
     LoadingScreen(RenderDevice* device, const char* image, int unk1, int unk2); // 0x4a8ae0
@@ -391,6 +449,7 @@ public:
 private:
     char m_data[0x48];
 };
+#endif
 
 extern char DAT_0057b9f4; /* quit requested */
 

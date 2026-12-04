@@ -699,6 +699,12 @@ void SlotMenu::DrawCaret(RenderDevice* device, float x, float y, Color color)
 // Tried 2026-10-31 re-pass: 15 more (volatile/byte/MenuLabel*/string* cursors, i outside loop, sel-before-xy order, titleDevice assigned late or dropped, selected inlined, vy temp); none beat 37 insns (cursor variants 45-58, dropping titleDevice 41).
 // Round 22 (2026-11-16): ReplayMenu levers (sel before Color, y before x, if/else Color, no-local Print, pointer cursor
 // forms, arg temps) 24 variants, all worse (40-56 insns vs 37); base stays best.
+// 2026-11-20 (twin 0x44cfb0 via tools/twins.py, ~45 compiles): the twin's title form (SetColorObj first, no device
+// local) makes the title block exact; with sel/Color/colour/y/x in the twin's order and the caret re-reading
+// labels[i].y the size is exact and 272 -> 203 bytes differ. Left: index/cursor roles (original index in ebp, cursor
+// spilled at [esp+0x14]; ours the reverse). With `ly` at the caret (what the original's slot read says) VC6 caches
+// ly in ebp across Print and spills both index and cursor (723 bytes). Not moved by: explicit MenuLabel* cursors,
+// i/x/y at outer scope, if/else colour, caret temp forms, permute -r 12.
 // original: FUN_00450be0 (vtable slot 3, Draw)
 void SlotMenu::Slot3(int skipPresent)
 {
@@ -708,22 +714,21 @@ void SlotMenu::Slot3(int skipPresent)
     if (DAT_0056b0ac->BeginScene()) {
         DAT_0056b0ac->vf38(0);
         game->DrawVideo(0);
+        text->SetColorObj(Color(DAT_00508bfc));
         text->scaleX = DAT_0056aea8 * 2.0f;
-        text->color = DAT_00508bfc;
         text->scaleY = DAT_0056aeac * 2.0f;
-        RenderDevice* titleDevice = DAT_0056b0ac;
-        text->Print(titleDevice, 54.0f * DAT_0056aea8, 142.0f * DAT_0056aeac, FUN_00405380(0x16f), 0, 1.0f, 1.0f);
+        text->Print(DAT_0056b0ac, 54.0f * DAT_0056aea8, 142.0f * DAT_0056aeac, FUN_00405380(0x16f), 0, 1.0f, 1.0f);
         text->SetScale(DAT_0056aea8, DAT_0056aeac);
         game->FUN_00435de0(480.0f, 240.0f);
         game->FUN_00435f50(480.0f, 590.0f);
         for (int i = 0; i < 10; i++) {
-            Color col;
-            float lx = labels[i].x;
-            float ly = labels[i].y;
             int sel = m_selected;
             int selected = (i == sel);
+            Color col;
             col.value = selected ? DAT_00508c0c : DAT_00508c04;
             text->color = col.value;
+            float ly = labels[i].y;
+            float lx = labels[i].x;
             text->Print(DAT_0056b0ac, lx, ly, labels[i].text.c_str(), 0, 1.0f, 1.0f);
             if (i == sel && editing) {
                 int elapsed = timeGetTime() - clock;
@@ -740,7 +745,7 @@ void SlotMenu::Slot3(int skipPresent)
                 if (caretOn) {
                     lx = text->GetWidth(labels[i].text.c_str(), 0) + lx;
                     col.value = 0xffffff;
-                    DrawCaret(DAT_0056b0ac, lx, ly, col);
+                    DrawCaret(DAT_0056b0ac, lx, labels[i].y, col);
                 }
             }
         }

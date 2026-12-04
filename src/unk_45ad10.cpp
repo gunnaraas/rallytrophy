@@ -28,7 +28,6 @@ struct StagePointCopy {
 
 // ---- W3 helpers ----
 extern float DAT_004e1c28;
-extern "C" void fun_004569e0();
 // 1 / g; nothing reads it (dead global). The compiler makes two functions of the dynamic initialiser: the init-table
 // entry (a jmp, 0x45ad10) and its body (0x45ad20).
 static const float W3_kGravity = 9.81f;
@@ -193,6 +192,12 @@ struct W3_Camera {
 struct W4_Vec3 {
     W4_Vec3() {}
     W4_Vec3(const W4_Vec3& o) { x = o.x; y = o.y; z = o.z; }
+    void Zero()
+    {
+        z = 0;
+        y = 0;
+        x = 0;
+    }
     void SetBits(const W4_Vec3& o)
     {
         *(int*)&x = *(const int*)&o.x;
@@ -227,6 +232,7 @@ class W4_Camera {
 public:
     void Update(float dt);             // 0x456820
     void Tick(float dt);               // 0x456b10
+    void Attach();                     // 0x4569e0
 };
 
 // The recorder at Car+0x1bed0.
@@ -242,7 +248,9 @@ struct W4_Body {
     float m[3][4];                     // 0x20: rotation rows
     BYTE unk50[0x1cc - 0x50];
     W4_Vec3 velocity;                  // 0x1cc
-    BYTE unk1d8[0x240 - 0x1d8];
+    BYTE unk1d8[0x1e4 - 0x1d8];
+    W4_Vec3 accum[4];                  // 0x1e4: force/torque accumulators, cleared every step
+    BYTE unk214[0x240 - 0x214];
     int unk240;                        // 0x240
     BYTE unk244[0x268 - 0x244];
     int unk268;                        // 0x268
@@ -289,7 +297,8 @@ struct W4_CarView {
     float timer1414;                   // 0x1414
     float timer1418;                   // 0x1418
     float timer141c;                   // 0x141c
-    BYTE unk1420[0x14fc - 0x1420];
+    BYTE unk1420[0x14f8 - 0x1420];
+    int applied;                       // 0x14f8: contacts already applied to the body
     Stage* stage;                      // 0x14fc
     BYTE unk1500[0x1eb8 - 0x1500];
     int damaged;                       // 0x1eb8
@@ -313,7 +322,8 @@ struct W4_CarView {
     BYTE latch[8];                     // 0x1c900
     int messageId;                     // 0x1c908
     int messageTime;                   // 0x1c90c
-    BYTE unk1c910[0x1f114 - 0x1c910];
+    float maxStrength;                 // 0x1c910: strongest contact of the step
+    BYTE unk1c914[0x1f114 - 0x1c914];
     int contactCount;                  // 0x1f114
     BYTE unk1f118[0x1f120 - 0x1f118];
     int stageSlice;                    // 0x1f120
@@ -1044,6 +1054,7 @@ struct W7_Car {
 
 // ---- functions in address order ----
 // NONMATCHING: RALLYTROPHY 0x45ad40
+// 2026-11-18 (nothing kept, 4 agent rounds): frame is `sub esp,0x1c` vs the original's 0x20 (not exact). Homes: original sx/sy in the dead dt slot [ebp+8], a1 [ebp-0xc], l1 [ebp-0x10]; ours a1 [ebp+8], l1 [ebp-0xc], sx [ebp-0x10]. Merging sx/sy into one variable gives the original homes for a1/sx but 1396-1400 bytes. Wheel-1 sin-before-cos lowered the raw line count 62 -> 59 but RAISED differing bytes 79 -> 89, so it was reverted. No effect: by-value SinCos helpers (5 forms), double a1/l1/sx/sy (QWORD slots the original lacks), double temps on the angle products, extra sx uses, declaration orders.
 // Round 18 (2026-11-17): rear block reuses front sp1/tb variables (one slot each, frame now 0x20 = orig; y2 accumulates in tb) 38 -> 26 insns. Left: orig a1 at -0xc/l1 at -0x10 (ours a1 takes dead dt slot +8, l1 at -0xc); decl order, scopes, ref-local, steer-test placement did not move it.
 // Tried 2026-10-30 night: hand-inlined Toe/Camber using the dt param slot as the ref temp (matches orig [ebp+8]) with base/spring1 copied to locals, and reloading wheel damage per use (114->73 insns differ); still differs: orig keeps x and spring0/base on the FPU stack across the steer math (slot/frame 0x20 vs 0x1c), a/x/y declaration order and wheel-ptr hoisting had no effect.
 // Tried 2026-11-01 re-pass: loads of spring0/toeBase into locals (all-operands-first fld) plus reusing tb as the y accumulator (y stored in the toe-base slot) 73->53 insns differ; still differs: orig interleaves the tb/sp1 int spills with the flds, frame 0x20 vs 0x1c, and wheel-matrix temp slots.
@@ -1191,55 +1202,30 @@ void Car::UpdateSteering(float dt)
 
 
 // original: FUN_0045b2c0
-__declspec(naked)
-// FUNCTION: RALLYTROPHY 0x45b2c0
+// NONMATCHING: RALLYTROPHY 0x45b2c0 (198 vs 198 bytes, 79 differ: original loads time/dt/camera into eax/edx/ecx before the first store and schedules the velocity copy and accumulator clears interleaved; tried camera/dt locals, camera store order, velocity copy placement)
 void Car::FUN_0045b2c0(void* camera, int time, int dt)
 {
-    __asm {
-        mov eax, dword ptr [esp + 8]
-        fild dword ptr [esp + 0xc]
-        mov edx, dword ptr [esp + 0xc]
-        push esi
-        fmul dword ptr [DAT_004e1c28]
-        mov esi, ecx
-        mov ecx, dword ptr [esp + 8]
-        mov dword ptr [esi + 0x1f148], eax
-        mov dword ptr [esi + 0x1f14c], edx
-        fstp dword ptr [esi + 0x1f150]
-        mov dword ptr [esi + 0x1f154], eax
-        mov eax, dword ptr [esi + 0x24]
-        mov edx, dword ptr [eax + 0x1cc]
-        mov dword ptr [esi + 0x1390], edx
-        mov edx, dword ptr [eax + 0x1d0]
-        push edi
-        xor edi, edi
-        cmp ecx, edi
-        mov dword ptr [esi + 0x1394], edx
-        mov edx, dword ptr [eax + 0x1d4]
-        mov dword ptr [eax + 0x1ec], edi
-        mov dword ptr [eax + 0x1e8], edi
-        mov dword ptr [eax + 0x1e4], edi
-        mov dword ptr [eax + 0x1f8], edi
-        mov dword ptr [eax + 0x1f4], edi
-        mov dword ptr [eax + 0x1f0], edi
-        mov dword ptr [eax + 0x204], edi
-        mov dword ptr [eax + 0x200], edi
-        mov dword ptr [eax + 0x1fc], edi
-        mov dword ptr [esi + 0x20], ecx
-        mov dword ptr [esi + 0x1398], edx
-        mov dword ptr [eax + 0x210], edi
-        mov dword ptr [eax + 0x20c], edi
-        mov dword ptr [eax + 0x208], edi
-        mov dword ptr [esi + 0x1bca8], edi
-        je car_begin_timing_no_camera
-        call fun_004569e0
-    car_begin_timing_no_camera:
-        mov dword ptr [esi + 0x1c910], edi
-        mov dword ptr [esi + 0x14f8], edi
-        pop edi
-        pop esi
-        ret 0xc
+    W4_CarView* v = (W4_CarView*)this;
+    v->clock = time;
+    v->dtMs = dt;
+    v->dtClock = dt * DAT_004e1c28;
+    v->prevClock = time;
+    W4_Body* b = v->body;
+    *(int*)&v->prevVel.x = *(int*)&b->velocity.x;
+    *(int*)&v->prevVel.y = *(int*)&b->velocity.y;
+    int z = *(int*)&b->velocity.z;
+    b->accum[0].Zero();
+    b->accum[1].Zero();
+    b->accum[2].Zero();
+    v->camera = (W4_Camera*)camera;
+    *(int*)&v->prevVel.z = z;
+    b->accum[3].Zero();
+    v->unk1bca8 = 0;
+    if (camera) {
+        ((W4_Camera*)camera)->Attach();
     }
+    v->maxStrength = 0;
+    v->applied = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x45b390
@@ -1281,7 +1267,7 @@ void Car::FUN_0045b390()
     FUN_00453940(dtSec);
     Stage* stage = v->stage;
     W4_Vec3* position = &v->body->pos;
-    Checkpoint* cp = stage->FUN_00414dc0((Vec3*)position, 0);
+    Checkpoint* cp = stage->NearestCheckpoint((Vec3*)position, 0);
     if (cp) {
         {
             StagePointCopy d(cp->position);
@@ -1624,6 +1610,7 @@ void Car::PhysicsStep(float dt)
 // Tried 2026-10-31 re-pass: 20 more variants (named-temp spring compress pair, init of dead/arm/world Vec3 from body fields, store order of lastLoad/load, volatile lastLoad store, arb fill order, decl order of body/c, rp increment placement, per-component force); still 84-87 insns differ; dead=*(Vec3*)rotation init makes size 756 = original but 84 insns; remaining diff is the original fld A; fld B; fxch; fsub st,st(1) compress pair and its four distinct induction pointer temps, not reproduced.
 // Pass 2026-11-16 (r25): 87 -> 77 insns differ (739 -> 754 bytes, orig 756): W6_Sub takes float temps (t=b; u=a) and its first args are read through W6_Rd, which reproduces the `fld A; fld B; fxch; fsub st,st(1); fstp st(0)` pairs; arb[3] copied as int bits (original fstp/mov eax). Open: loop induction slot numbers (arb/w/count at -0x18/-0x1c/-0x20 in the original, asm operand temps after them), dead/arm Vec3 slot swap, torque add operand order.
 // Pass 2026-11-17 (ws7): 77 -> 76 insns differ (754 bytes): `trans` declared after the force multiply (original assigns it between the two xforms). Tried without gain: ap/lp pointer induction, arm/dead/world decl order, contact int local, AddTo operand forms for torque, Vec3 arg temp for arm, statement swaps of force add/arm. Next: original keeps contact in ebx and pushes the cross-call args mid-force-add.
+// Pass 2026-12-03: wheel pointer `w++` as a second loop induction instead of `&c->wheel[i]`: 645 -> 464 differing bytes (753 bytes, orig 756). No gain: dead Vec3 init (771/748 bytes), arm=world init, contact int local, plain lf, left-counter loop, lastLoad pointer local.
 // Per wheel: spring force + anti-roll term, applied to the body force and (arm x force) torque.
 void Car::ApplySuspensionForces()
 {
@@ -1637,8 +1624,8 @@ void Car::ApplySuspensionForces()
     arb[1] = -front;
     arb[2] = -rear;
     float* rp = &c->spring[0].vel;
-    for (int i = 0; i < 4; i++, rp += 0x34 / 4) {
-        W6_Wheel* w = &c->wheel[i];
+    W6_Wheel* w = &c->wheel[0];
+    for (int i = 0; i < 4; i++, rp += 0x34 / 4, w++) {
         float* r = rp;
         if (w->contact) {
             float f = r[-4] - r[-1];

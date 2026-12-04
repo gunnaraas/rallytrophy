@@ -12,14 +12,16 @@ struct StageProp {                         // 0x24 bytes, copied field-wise by 0
 
 void __cdecl ConstructProp(StageProp* dst, const StageProp* src); // 0x418220
 
+struct TriMesh;                            // collision triangle mesh (unk_418570.h)
+
 struct NodeTag0 { ~NodeTag0() {} };
 struct NodeTag : NodeTag0 { ~NodeTag() {} };
 class BoundsNode : NodeTag {                         // 0x28 bytes: min/max box, two children, triangle index list
 public:
     BoundsNode();                          // 0x4182e0 (zeroes 0x18..0x27)
     ~BoundsNode();                         // 0x418300 (frees both children)
-    int PartitionAxis(int axis, int mesh); // 0x418370
-    bool Split(int mesh);                  // 0x418430
+    int PartitionAxis(int axis, const TriMesh* mesh); // 0x418370
+    bool Split(const TriMesh* mesh);               // 0x418430
     float min[3];
     float max[3];
     BoundsNode* left;                      // 0x18

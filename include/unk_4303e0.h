@@ -22,7 +22,9 @@ public:
     virtual void Setup(MenuGame* game);
     virtual void Release();
     virtual void Slot3(int unused);
-    BYTE unk20[0x24c - 0x20];
+    BYTE unk20[0x23c - 0x20];
+    int numCars;                       // 0x23c: game.ini NumberOfCars
+    BYTE unk240[0x24c - 0x240];
 };
 
 // The two heap objects at Game+0x2dcc / +0x2dd0 (SaveGame / ReplayStore views elsewhere). Both have an empty
@@ -40,15 +42,25 @@ public:
     BYTE data[0x70];
 };
 
-// One of the 32 text records at Game+0x139490 (0x20 bytes): a std::string and four more dwords. Its ctor/dtor
-// are the std::string ones (0x430700 / 0x430720 after folding).
-class GameText {
+// One of the 32 sound-effect records at Game+0x139490, loaded from data/soundfx/3dsounds.ini (0x20 bytes). Its
+// ctor/dtor are the std::string ones (0x430700 / 0x430720 after folding).
+class SfxRecord {
 public:
-    GameText() {}
-    ~GameText() {}
-    std::string text;                  // 0x00
-    int unk10[4];                      // 0x10
+    SfxRecord() {}
+    ~SfxRecord() {}
+    std::string file;                  // 0x00: "SfxNNFile"
+    float height;                      // 0x10: "SfxNNHeight"
+    int volume;                        // 0x14: "SfxNNVolume"
+    float attenuation[2];              // 0x18: "SfxNNAttenuation" (near, far)
 };
+
+// One menu music set (0x10 bytes, table at 0x4f7ae8): the tracks are played in turn.
+struct MusicSet {
+    int count;                         // 0x00: number of tracks in use
+    int current;                       // 0x04: next track
+    const char* tracks[2];             // 0x08
+};
+extern MusicSet DAT_004f7ae8[4];       // 0x4f7ae8: sets 0..3 (the set index is Game::musicSet)
 
 class Game {
 public:
@@ -57,23 +69,30 @@ public:
     void FUN_004309d0();               // 0x4309d0: runs the game (menus and races)
     void FUN_00434300();               // 0x434300: alternative entry (network)
     void FUN_004309b0();               // 0x4309b0: save the highscore table when dirty
+    void FUN_00434e00();               // 0x434e00: read data/extras/mainmenu.ini into the button rectangles
     void FUN_00430eb0();               // 0x430eb0: release the five TextRenderers
+    void FUN_00430f60();               // 0x430f60: build the front-end UI resources and labels (once)
     void FUN_00430cf0();               // 0x430cf0: create the five TextRenderers
     void FUN_00431c50();               // 0x431c50: release the UI/resource state
-    void FUN_00435430(float x, float y); // 0x435430: draw the mouse cursor
+    void FUN_00431f40();               // 0x431f40: create the sprites, hit rectangles and sounds
+    void FUN_00435430(HudPoint p);     // 0x435430: draw the mouse cursor
     void FUN_004355a0(float x, float y); // 0x4355a0
     void FUN_00435710(float x, float y); // 0x435710
     void FUN_00435880(float x, float y); // 0x435880
     void FUN_004359f0(float x, float y); // 0x4359f0
     void FUN_00435b60(int a, int b, int c, int d, int e, float f); // 0x435b60
     void FUN_00435ca0(int a, int b, int c, int d, int e, float f); // 0x435ca0
+    void FUN_00437cc0(float x, float y, float size); // 0x437cc0
     void FUN_00436ed0();               // 0x436ed0: background/overlay draw helper
-    int FUN_00437220(int a);           // 0x437220: confirmation dialog, -1 while open (ret 4)
+    int FUN_00437220(int a);           // 0x437220: first confirmation dialog, -1 while open (ret 4)
+    int FUN_00437770(int unused);      // 0x437770: second confirmation dialog (same body, other title)
 
     void FUN_00435de0(float x, float y);
     void FUN_00435f50(float x, float y);
-    void FUN_004360c0(float x, float y, float w, float h, unsigned int flag);
+    void FUN_004360c0(float x, float y, float w, float h, int flag); // 0x4360c0: draws one 64x16 cell of the flags atlas
     void FUN_00437040(int noPresent);
+    int FUN_00432e10();                // 0x432e10: the front-end menu loop; returns the chosen entry (0..6)
+    int FUN_004368a0(MenuScreen* screen); // 0x4368a0: Yes/No confirmation dialog (1 = confirmed)
 
     int unk0;                          // 0x00
     ServiceMenu service;               // 0x04 (state 0x00)
@@ -93,7 +112,7 @@ public:
     RecordTable records;               // 0x5c30 (0x0c)
     RecordTable* remoteRecords;        // 0x139074: only when DAT_00501471
     int selection;                     // 0x139078: front-end state 0..6
-    int unk13907c;                     // 0x13907c
+    int screensActive;                 // 0x13907c: 1 while the screens are set up (FUN_00430f60 .. FUN_00431c50)
     RaceSession session;               // 0x139080 (0x0d)
     TextRenderer* bigText;             // 0x1390b8
     TextRenderer* text1390bc;          // 0x1390bc
@@ -101,22 +120,28 @@ public:
     TextRenderer* smallText;           // 0x1390c4
     TextRenderer* text;                // 0x1390c8
     HudPoint scale;                    // 0x1390cc (0x0e: no ctor code, inline empty dtor)
-    void* unk1390d4;                   // 0x1390d4
-    void* unk1390d8;                   // 0x1390d8
-    void* unk1390dc;                   // 0x1390dc
-    void* unk1390e0;                   // 0x1390e0
-    void* unk1390e4;                   // 0x1390e4
-    void* unk1390e8;                   // 0x1390e8
-    void* unk1390ec[7];                // 0x1390ec
-    void* unk139108;                   // 0x139108
-    void* unk13910c;                   // 0x13910c
+    Sprite* menuItems;                 // 0x1390d4: data/menu/MenuItems.tga
+    Sprite* sprite1390d8;              // 0x1390d8: "MouseCursor"
+    Sprite* sprite1390dc;              // 0x1390dc
+    Sprite* sprite1390e0;              // 0x1390e0
+    Sprite* sprite1390e4;              // 0x1390e4
+    Sprite* sprite1390e8;              // 0x1390e8
+    Sprite* sprite1390ec;              // 0x1390ec
+    Sprite* sprite1390f0;              // 0x1390f0
+    Sprite* sureBox;                   // 0x1390f4: data/menu/surebox.tga
+    Sprite* flags;                     // 0x1390f8: data/extras/Flags.tga
+    Sprite* indicators;                // 0x1390fc: overlayIndicators.tga
+    Sprite* gearFonts;                 // 0x139100: overlayGearFonts.tga
+    Sprite* meters;                    // 0x139104: overlayMetersDis.tga
+    OverlayImage* background;          // 0x139108: data/menu/ImageMainMenu.tga
+    BinkVideo* video;                  // 0x13910c: data/video/menu<1..11>.bik
     MenuLabel labels[7];               // 0x139110 (0x0f)
-    int unk13920c;                     // 0x13920c: 2
-    int unk139210;                     // 0x139210
-    int unk139214;                     // 0x139214
-    int unk139218;                     // 0x139218
-    int unk13921c;                     // 0x13921c
-    int unk139220;                     // 0x139220: 100
+    int fadeState;                     // 0x13920c: music fade 0 = none, 1 = out, 2 = in (starts at 2)
+    int fadeStart;                     // 0x139210: tick count when the current fade phase began
+    int musicSet;                      // 0x139214: music set playing (-1 = none)
+    int nextMusicSet;                  // 0x139218: set being faded to
+    int musicVolume;                   // 0x13921c: last stream volume set
+    int defaultMusicVolume;            // 0x139220: game.ini DefaultMusicVolume (starts at 100)
     SoundSource soundMove;             // 0x139224 (0x10)
     SoundSource soundSelect;           // 0x139294 (0x11)
     SoundSource soundBack;             // 0x139304 (0x12)
@@ -125,15 +150,15 @@ public:
     CarTextureCache textures2;         // 0x139404 (0x15)
     CarModelCache models;              // 0x139424 (0x16)
     std::vector<UIRect*> rects;        // 0x139460 (0x17)
-    int unk139470;                     // 0x139470
-    int unk139474;                     // 0x139474
-    float unk139478;                   // 0x139478: 24.0
-    float unk13947c;                   // 0x13947c: 24.0
+    UIRect* yesRect;                   // 0x139470
+    UIRect* noRect;                    // 0x139474
+    float cursorWidth;                 // 0x139478: 24.0, the mouse cursor quad (FUN_00435430)
+    float cursorHeight;                // 0x13947c: 24.0
     int unk139480;                     // 0x139480
-    int unk139484;                     // 0x139484: 1
-    int unk139488;                     // 0x139488
-    int unk13948c;                     // 0x13948c
-    GameText names[32];                // 0x139490 (0x18)
+    int dialogChoice;                  // 0x139484: highlighted answer of the confirmation dialogs (0/1, starts at 1)
+    Sprite* paceNotes;                 // 0x139488: data/global/overlay/pacenotes.tga
+    float torqueMultiplier;           // 0x13948c: game.ini TorqueMultiplier
+    SfxRecord sfx[32];                 // 0x139490 (0x18)
     int unk139890;                     // 0x139890
 };
 

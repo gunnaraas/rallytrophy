@@ -41,14 +41,32 @@ def game_functions():
     return sizes
 
 
+ASM = re.compile(r"__asm|__declspec\(naked\)|_emit")
+
+
 def marked():
-    exact, near = set(), set()
+    """Returns (exact, near, asm): asm = exact functions whose body is (partly) inline assembly."""
+    exact, near, asm = set(), set(), set()
     for path in glob.glob(os.path.join(ROOT, "src", "**", "*.c*"), recursive=True):
-        for line in open(path, errors="replace"):
-            m = MARKER.search(line)
-            if m:
-                (exact if m.group(1) == "FUNCTION" else near).add(int(m.group(2), 16))
-    return exact, near - exact
+        lines = open(path, errors="replace").read().split("\n")
+        hits = [(i, MARKER.search(l)) for i, l in enumerate(lines)]
+        hits = [(i, m) for i, m in hits if m]
+        for k, (i, m) in enumerate(hits):
+            addr = int(m.group(2), 16)
+            (exact if m.group(1) == "FUNCTION" else near).add(addr)
+            # body = marker to the first column-0 `}`; a `__declspec(naked)` may sit just above its marker
+            end = hits[k + 1][0] if k + 1 < len(hits) else len(lines)
+            seg = lines[i:end]
+            # a standalone `__declspec(naked)` line after the marker opens the next function
+            seg = seg[:next((j for j, l in enumerate(seg) if l.strip() == "__declspec(naked)"), len(seg))]
+            seg = seg[:next((j + 1 for j, l in enumerate(seg) if l.startswith("}")), len(seg))]
+            j = i - 1
+            while j >= 0 and (not lines[j].strip() or lines[j].lstrip().startswith("//")):
+                j -= 1
+            naked_above = j >= 0 and lines[j].strip() == "__declspec(naked)"
+            if ASM.search("\n".join(seg)) or naked_above:
+                asm.add(addr)
+    return exact, near - exact, asm & exact
 
 
 def modules():
@@ -187,8 +205,11 @@ def bar(fraction, width=30):
 def summary():
     """Returns (markdown, svg text)."""
     sizes = game_functions()
-    exact, near = marked()
+    exact, near, asm = marked()
     exact &= set(sizes)
+    asm &= exact
+    asm_n, asm_b = len(asm), sum(sizes[a] for a in asm)
+    c_n, c_b = len(exact) - asm_n, sum(sizes[a] for a in exact) - asm_b
     near &= set(sizes)
     total_n, total_b = len(sizes), sum(sizes.values())
     exact_n, exact_b = len(exact), sum(sizes[a] for a in exact)
@@ -204,11 +225,15 @@ def summary():
         "|---|---|---|",
         f"| Byte-exact | {exact_n} / {total_n} ({100 * exact_n / total_n:.2f}%) "
         f"| {exact_b:,} / {total_b:,} ({100 * exact_b / total_b:.2f}%) |",
+        f"| &nbsp;&nbsp;of which C++ | {c_n} / {total_n} ({100 * c_n / total_n:.2f}%) "
+        f"| {c_b:,} / {total_b:,} ({100 * c_b / total_b:.2f}%) |",
+        f"| &nbsp;&nbsp;of which inline assembly (to convert) | {asm_n} | {asm_b:,} |",
         f"| Written, not yet exact | {near_n} | {near_b:,} |",
         f"| Written in total | {written_n} / {total_n} ({100 * written_n / total_n:.2f}%) "
         f"| {written_b:,} / {total_b:,} ({100 * written_b / total_b:.2f}%) |",
         "",
         "```",
+        f"C++     {bar(c_b / total_b)} {100 * c_b / total_b:5.2f}% of code bytes",
         f"exact   {bar(exact_b / total_b)} {100 * exact_b / total_b:5.2f}% of code bytes",
         f"written {bar(written_b / total_b)} {100 * written_b / total_b:5.2f}% of code bytes",
         "```",

@@ -9,7 +9,7 @@
 #include "unk_44ea60.h"
 #include "unk_44d260.h"
 
-extern void (__cdecl *DAT_0059b2f8)();
+extern void (__stdcall *DAT_0059b2f8)(SYSTEMTIME*); // GetLocalTime
 #include <string.h>
 #include <stdlib.h>
 #include <vector>
@@ -471,6 +471,9 @@ fail:
 // 2026-11-16 r25: `in += 0x28` before the AI stats copy-out, `s` alias hoisted above the size test in buffer blocks 1/2, player stats loop through `int t = vt[k]` (128 -> 119 insns, 1270 -> 1281 bytes; failure exits still merge, 3 separate epilogues = the 40 byte gap).
 // 2026-11-16 r28: block 0 as `int n = s->size[0]` (test/new/memcpy) with `in += s->size[0] * 4` reloaded, `int u8 = unk8c` before the flags store, level/stage stores hoisted (DAT_00501464 = 1; DAT_0050132c = ...->level before the rally/stage loads): 75 -> 31 insns, 1317 -> 1320 bytes. Left: tail level load uses eax not ecx (mov eax,1 order) and the frame is 4 bytes smaller (0x50 vs 0x54).
 // 2026-11-16 r30 (no gain, 31 insns/1320 bytes): tail eax/ecx unchanged by `one` local, level local, `return DAT_00501472`, chain assignment, r=1 reuse; cipher at function scope/top (72-75 insns), race hoisted before cipher (53-64), cipher scope widened over memcpy/in (89 insns) all worse. Orig EH: cipher shares its slot with later buffer1 temp; orig has 3 temp slots (-60,-56 cipher,-52) where ours has 2.
+// 2026-11-18: ~25 slot/tail variants, no gain (14 norm lines, frame 0x44 vs 0x48 stays): per-block new alias (p=new;member=p) on blocks 0/1/2 and combos (22-146 insns, worse), cipher unscoped/words local, player/loop/AI temp forms, return DAT=1 / one local / level local before delete[].
+// 2026-12-03: `DAT_0050145c = 1;` moved first in the tail store group (1320 -> 1321 bytes, 50 -> 26 differing; size now equals the original). ~20 more tail variants (one local, return DAT, chain, level local, store order permutations) keep level in eax / the final reload in eax vs the original ecx; the rest is the frame 0x50 vs 0x54.
+// 2026-12-03 (sb): cipher as a temporary `FB3_Cipher().Decrypt(...)` (31 differing, 31 insns), cipher at function scope (912), two cipher locals in the block (30): no gain over 26; frame stays 0x44.
 int SlotStore::LoadRelay()
 {
     DAT_00501472 = 0;
@@ -584,11 +587,11 @@ int SlotStore::LoadRelay()
         }
     }
     delete[] buffer;
+    DAT_0050145c = 1;
     DAT_00501458 = zero;
     DAT_00501454 = zero;
     DAT_0050132c = FB3_BODY(this)->level;
     DAT_00501460 = zero;
-    DAT_0050145c = 1;
     DAT_00501468 = 1;
     DAT_00501464 = 1;
     DAT_00501334 = 1;
@@ -603,7 +606,10 @@ int SlotStore::LoadRelay()
 // here (no source form found), so the frame is 0x28 smaller; the rest of the body is the same shape.
 // Tried 2026-10-30 night: 14 variants (local/block-scope/volatile-pointer stats copies, struct assign vs memcpy, size-sum load orders); VC6 still reads the 2nd copy from the player block (not the stack temp) and spills the buffer differently, so 51 insns remain.
 // 2026-11-15 r18: `out = buffer + 0x5a5` hoisted above the header memcpy and `snap` taken right after the stage store (51 -> 41 insns differ, 616 -> 619 bytes); size-sum load order and stats stack temp (non-volatile forms are elided, 52) still open.
+// 2026-11-18: snap before stage store 62->76 norm (worse); n0 local/n1/n2/s01 sum forms all 62 (canonicalised); out after header memcpy 67; block1 `memcpy(.., n0*4); out += n0*4` (no n0<<=2) gives norm 50 but frame 0x40/627 bytes/raw 112 vs 82 (kept n0<<=2: 619 bytes).
 // Tried 2026-10-31 re-pass: 25 more variants (struct assign, by-value forceinline getter/param, SC copy-ctor class, volatile pointer/field barriers, per-player pointer local); only plain temps get elided (57 insns), volatile temp keeps 51, volatile self-store after memcpy 50 but still re-reads the player block for copy 2; remaining diffs are buffer spill [esp+0x5c] and size-sum load order (n2 loaded first here), too many for permute.
+// 2026-12-03: 10 more size-sum load orders (n1 first, all-locals, reassociated) and 5 stats-copy forms (struct assign, volatile pointer views, pointer local): no gain (42 insns, 619 bytes; non-volatile struct forms elide the temp -> 604 bytes).
+// 2026-12-03 follow-up: stats type with empty inline dtor (struct assign / memcpy / by-value getter, forceinline or not, 5 forms): dtor + assign still elided (604 bytes); getter forms keep the temp but VC6 re-reads the player block for copy 2 (627 bytes, 99 insns). No gain.
 void SlotStore::SaveRelay(char level, char advance)
 {
     int magic0 = 0x63777472;
@@ -714,94 +720,28 @@ struct FB1_GameView {
 };
 #define FB1_GAME ((FB1_GameView*)DAT_0056b0c8)
 
+// std::vector::size() as the original expands it inline (null begin -> 0).
+inline int FB1_Count(const PlayerVector& v) { return v.begin() == 0 ? 0 : (int)(v.end() - v.begin()); }
+
 // original: FUN_0044e960
-__declspec(naked)
-// FUNCTION: RALLYTROPHY 0x44e960
+// NONMATCHING: RALLYTROPHY 0x44e960 -- 195/195 bytes, 22 differ: original keeps the game pointer in esi (loaded before the localPlayers branch) and stores +0x28 before +0x24; built reloads it into ecx.
+// 2026-12-03: tried game declared before/after count, temps for the two +1 values, 1+x, FB1_GAME inline, open-coded count: all 22 bytes.
+// 2026-12-03b: 28 more forms (game declared before race/after kind, v/i locals loaded first, CSE'd FB1_GAME->, value/index store order, ternary count): best 21 bytes; the orig game=esi/begin=ecx register split never appears (we put begin in esi).
 void SaveGame::FillHeader()
 {
-    __asm {
-        push ebx
-        mov ebx, dword ptr [DAT_00501450]
-        mov edx, ecx
-        mov ecx, dword ptr [ebx + 0x18]
-        test ecx, ecx
-        push esi
-        mov esi, dword ptr [DAT_0056b0c8]
-        jne save_header_local_players_nonempty
-        xor eax, eax
-        jmp save_header_local_players_size
-    save_header_local_players_nonempty:
-        mov eax, dword ptr [ebx + 0x1c]
-        sub eax, ecx
-        sar eax, 2
-    save_header_local_players_size:
-        mov ecx, dword ptr [esi + 0xd44]
-        mov dword ptr [edx + 0x20], eax
-        mov eax, dword ptr [esi + 0xd40]
-        inc eax
-        inc ecx
-        mov dword ptr [edx + 0x28], ecx
-        mov dword ptr [edx + 0x24], eax
-        mov eax, dword ptr [DAT_0050132c]
-        push ebp
-        push edi
-        mov edi, dword ptr [ebx + 0x24]
-        mov ecx, dword ptr [edi + 0x1a5c]
-        mov dword ptr [edx + 0x40], ecx
-        or ecx, -1
-        mov dword ptr [edx + 0x2c], eax
-        mov eax, dword ptr [edi + 0x1a60]
-        mov dword ptr [edx + 0x44], eax
-        xor eax, eax
-        repnz scasb
-        not ecx
-        sub edi, ecx
-        mov eax, ecx
-        shr ecx, 2
-        mov esi, edi
-        lea ebp, [edx + 0x48]
-        mov edi, ebp
-        rep movsd
-        mov ecx, eax
-        and ecx, 3
-        rep movsb
-        mov ecx, dword ptr [ebx + 8]
-        test ecx, ecx
-        pop edi
-        pop ebp
-        jne save_header_players_nonempty
-        xor eax, eax
-        jmp save_header_remaining
-    save_header_players_nonempty:
-        mov eax, dword ptr [ebx + 0xc]
-        sub eax, ecx
-        sar eax, 2
-    save_header_remaining:
-        mov ecx, dword ptr [ebx + 0x18]
-        test ecx, ecx
-        jne save_header_local_remaining_nonempty
-        xor ebx, ebx
-        sub eax, ebx
-        mov dword ptr [edx + 0x68], eax
-        add edx, 0x30
-        push edx
-        call dword ptr [DAT_0059b2f8]
-        pop esi
-        pop ebx
-        ret
-    save_header_local_remaining_nonempty:
-        mov ebx, dword ptr [ebx + 0x1c]
-        sub ebx, ecx
-        sar ebx, 2
-        sub eax, ebx
-        mov dword ptr [edx + 0x68], eax
-        add edx, 0x30
-        push edx
-        call dword ptr [DAT_0059b2f8]
-        pop esi
-        pop ebx
-        ret
-    }
+    RaceMode* race = (RaceMode*)DAT_00501450;
+    FB1_GameView* game = FB1_GAME;
+    int count = FB1_Count(race->m_localPlayers);
+    kind = count;
+    value = game->unkd44 + 1;
+    index = game->unkd40 + 1;
+    pad2c = DAT_0050132c;
+    Player* local = race->m_localPlayer;
+    count1 = local->unk1a5c;
+    count2 = local->unk1a60;
+    strcpy(text, (const char*)local);
+    remaining = FB1_Count(race->m_players) - FB1_Count(race->m_localPlayers);
+    DAT_0059b2f8(&when);
 }
 
 // FUNCTION: RALLYTROPHY 0x44ea30

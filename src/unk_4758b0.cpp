@@ -99,66 +99,43 @@ void Sky::SetBase(const char* path, TextureLoader* loader, float scale_)
 }
 
 // original: FUN_00475b20
-__declspec(naked)
-// FUNCTION: RALLYTROPHY 0x475b20
+// NONMATCHING: RALLYTROPHY 0x475b20
+// built 219 = original size, 100 bytes differ (was 213, 190): the original reloads layerCount after the Load call; the
+// compiler kept it in a register until the increment went through a `Sky* s = this; s->layerCount++;` alias (2026-12-03).
+// Left: the original loads p0-p2 after Load and stores them after the zero stores (we store p0-p2 straight after the
+// call and reload layerCount early). Tried: param locals, reversed/regrouped param stores, ++ placement, int* alias.
 void Sky::AddLayer(const char* path, TextureLoader* loader, float p0, float p1, float p2, float p3, float p4)
 {
-    __asm {
-        push ebx
-        mov ebx, ecx
-        mov eax, dword ptr [ebx + 0xe80]
-        push esi
-        lea ecx, [eax*8]
-        sub ecx, eax
-        push edi
-        lea edx, [eax + ecx*4]
-        mov eax, dword ptr [esp + 0x10]
-        mov ecx, dword ptr [esp + 0x14]
-        lea esi, [ebx + edx*8]
-        push 0x840
-        xor edi, edi
-        push eax
-        mov dword ptr [esi + 0x18], 5
-        mov dword ptr [esi + 0x1c], 2
-        mov dword ptr [esi + 0x14], 1
-        mov dword ptr [esi + 0x10], edi
-        mov dword ptr [esi + 0x9c], 2
-        call fun_004aef30
-        mov ecx, dword ptr [esp + 0x18]
-        mov edx, dword ptr [esp + 0x1c]
-        mov dword ptr [esi], eax
-        mov eax, dword ptr [esp + 0x20]
-        mov dword ptr [esi + 0x60], edi
-        mov dword ptr [esi + 0x64], edi
-        mov dword ptr [esi + 0x68], edi
-        mov dword ptr [esi + 0x6c], edi
-        mov dword ptr [esi + 0x40], edi
-        mov dword ptr [esi + 0x44], edi
-        mov dword ptr [esi + 0x48], edi
-        mov dword ptr [esi + 0x4c], edi
-        mov dword ptr [esi + 0x70], edi
-        mov dword ptr [esi + 0x74], edi
-        mov dword ptr [esi + 0x78], edi
-        mov dword ptr [esi + 0x7c], edi
-        mov dword ptr [esi + 0x98], 0xf
-        mov dword ptr [esi + 0x20], 4
-        mov dword ptr [esi + 0x24], 1
-        mov dword ptr [esi + 0x18], 2
-        mov dword ptr [esi + 0xd4], ecx
-        mov ecx, dword ptr [esp + 0x24]
-        mov dword ptr [esi + 0xd8], edx
-        mov edx, dword ptr [esp + 0x28]
-        mov dword ptr [esi + 0xdc], eax
-        mov dword ptr [esi + 0xe0], ecx
-        mov dword ptr [esi + 0xe4], edx
-        mov eax, dword ptr [ebx + 0xe80]
-        pop edi
-        inc eax
-        pop esi
-        mov dword ptr [ebx + 0xe80], eax
-        pop ebx
-        ret 0x1c
-    }
+    SkyLayer& layer = layers[layerCount];
+    layer.unk18 = 5;
+    layer.unk1c = 2;
+    layer.unk14 = 1;
+    layer.unk10 = 0;
+    layer.unk9c = 2;
+    layer.texture = loader->Load(path, 0x840);
+    layer.unk60[0] = 0.0f;
+    layer.unk60[1] = 0.0f;
+    layer.unk60[2] = 0.0f;
+    layer.unk60[3] = 0.0f;
+    layer.unk40[0] = 0.0f;
+    layer.unk40[1] = 0.0f;
+    layer.unk40[2] = 0.0f;
+    layer.unk40[3] = 0.0f;
+    layer.unk70[0] = 0.0f;
+    layer.unk70[1] = 0.0f;
+    layer.unk70[2] = 0.0f;
+    layer.unk70[3] = 0.0f;
+    layer.unk98 = 0xf;
+    layer.unk20 = 4;
+    layer.unk24 = 1;
+    layer.unk18 = 2;
+    layer.param0 = p0;
+    layer.param1 = p1;
+    layer.param2 = p2;
+    layer.param3 = p3;
+    layer.param4 = p4;
+    Sky* s = this; // fakematch: alias makes VC6 reload layerCount after Load (closes the 6-byte size gap)
+    s->layerCount++;
 }
 
 extern const float kHalfPi; // 0x4e1b28
@@ -221,6 +198,7 @@ void Sky::Render(SkyDevice* device, Camera* camera)
 // Remaining: camera/this register swap (orig camera=esi, this=ebx; explains the late `mov bl,0xd` and lea esi,[ebx+..] in
 // the loop; copies of camera are propagated away, one extra camera ref un-enregisters this), slots of y/v/ty (+0x10/+0x14),
 // arg-push scheduling around the quad block (helpers for A/B and P stores: no gain), tx/ty order, s CSE (orig `fst s`).
+// 2026-12-03: hoisting camera->fov / eyePosition into locals, Camera& ref, early visibility load: no swap (fov hoist 1440 bytes, worse).
 // Tried before: Sub x2 via POD twin PV; Length sum order z,x,y; vw/vh/vx/vy permutations; iw/ih reorders; kEight global.
 void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
 {

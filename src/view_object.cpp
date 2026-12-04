@@ -1,14 +1,13 @@
 #include "rallytrophy.h"
 #include "view_object.h"
 
-typedef char ViewBaseSizeCheck[sizeof(ViewObjectBase) == 0x124 ? 1 : -1];
 typedef char ViewObjectSizeCheck[sizeof(ViewObject) == 0x1cc ? 1 : -1];
 
 // FUNCTION: RALLYTROPHY 0x4b77b0
 // original: FUN_004b77b0
 ViewObject::ViewObject()
 {
-    *(int*)data4 = 3;
+    type = 3;
     basis.ClearOffDiagonal();
     zone = resetSmoothing = 0;
     basis.SetIdentityDiagonal();

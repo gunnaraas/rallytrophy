@@ -257,6 +257,10 @@ Measured on `config.cpp` and small test files; this is what made `file_error::fi
   declared in rallytrophy.h changes by one (any declaration or typedef; comments do not count). Its match is tied to
   that count; four `language.cpp`-private externs were moved out of the header to keep it matching with the inline
   logger. Expect it to flip again when rallytrophy.h gains or loses a declaration.
+  2026-11-22: `SnowFall::SnowFall` (0x474c50, unk_474c50.cpp) has the same sensitivity, to declarations reached
+  through rallytrophy.h (sound.h included): one prototype added to sound.h, or four private `File` member
+  declarations, flipped it by 4 bytes. Keep module-private declarations in module headers (statement_reader.h)
+  or behind `RT_FILE_TYPED_LAYOUT`, and run both files after any change to rallytrophy.h or what it includes.
 - Where to look for this effect elsewhere: a late (header inline or template) function whose build has an EH state
   store in front of a call that the original lacks.
 
@@ -798,3 +802,293 @@ holder twin and on a class derived from the real string with the real fields (`#
 same 10 bytes; plain `path = dir; path += "x";` statements expand all eight appends (3805 bytes), one inline helper
 called eight times expands too few (3540). Next step with a real chance: read how c2 orders the operands of an
 address add (c2.dll, the routine that builds `[base+index]`), instead of more source variants.
+
+## Inline by-value members keep stores and FPU values (2026-11-18; matched ViewFrustum::Init 0x4ba620)
+
+- When the original STORES components of a local vector that our build keeps on the x87 stack (`fstp [m]` / `fst [m]`
+  missing on our side) and squares a value with no multiply that produced it (`fld st(2); fmul st,st(3)` for z*z), the
+  local is an object whose INLINE MEMBERS do the work: a ctor taking floats, `operator*=(float s)` scaling all three
+  components, and an inline length. The this-pointer makes the object address-taken, so every component statement
+  stores; a component initialised to 1.0f and scaled folds to the scale itself (`z = 1.0f; z *= f` -> f).
+- The length's term order is not free: `float l = y*y + z*z; return l + x*x;` matched; `y*y + z*z + x*x` and
+  `x*x + y*y + z*z` in one expression gave 10 lines, a three-statement `l +=` chain 15.
+- A dead store to a parameter that the original keeps in memory (`mov [param],0`, read back later) can be written
+  through an existing alias of that slot (PauseMenu: `float& y = *(float*)&reset; y = 0.0f;`), which the compiler
+  cannot fold; no volatile needed.
+- `insdiff --norm` hides frame offsets: a function at "4 lines" can still have its whole frame permuted (FUN_004ac920:
+  216 raw lines). Check the raw diff before calling something a near miss.
+
+## Normalise tails and store groups (2026-11-18, iteration 2)
+
+- **Normalise with values held on the x87 stack** (`fld z; fld y; fld st(0); fmul st,st(1); fld st(2); fmul st,st(3);
+  faddp; fld x; fmul x; faddp; fsqrt; fstp st(2); fstp st(0)` then `fdivr; fld st(0); fmul [x]; fstp [x]; fld [y];
+  fmul st,st(1); fstp [y]; fld [z]; fmul st,st(1); fstp [z]; fstp st(0)`), exact in TriCollector::ContactList:
+  `double zv = v.z, yv = v.y; double l = yv*yv + zv*zv; l = l + v.x*v.x; zv = sqrt(l); float len = (float)zv;
+  double k = K / len; float kf = (float)k; v.x = kf * v.x; v.y = v.y * k; v.z = v.z * k;`. Float locals for y/z fold
+  back into the members (no change); the held values need `double`. `double k` alone gives y/z right, the float copy
+  `kf` gives x its `fld st(0); fmul [x]`.
+- **A scale through an inline by-value member** (`struct SV3 : Vec3 { void operator*=(float s) {..} }`, `u *= size`)
+  holds the scale on the stack (`fld s; fld st(0); fmul [x]`); operand order inside the member body is ignored (all
+  commuted bodies compile alike).
+- **Store-group helpers need the right grouping, not the right order.** Source order of independent constant stores is
+  ignored (LoadEffect: 120 permutations identical); what moves them is which stores share a `__forceinline` helper.
+  Groups that worked: four equal stores (`S4`), pairs (`S2`), and in LoadTextures `Ones60` called BEFORE `LightState`
+  although the original emits the state stores first. A helper does not stop stores sinking below a following `cmp`
+  (LoadTextures meters), and a helper on one more block can wreck the function (Ones40 on a flare: 266 lines).
+- **A statement after a destructible local's scope** (`{ ...ScenePoint p...; } i++;`) puts its store after the EH
+  state reset, as the original does (StageGrid::Build).
+- `add eax,-4` in an insert expansion is the template's `_Last - _M` pushed as a call argument (last use of the
+  register); the real copy_backward loop gives `lea eax,[edx-4]`, a hand loop `sub eax,4`. StageGrid::Build's
+  `mov ecx,eax; add eax,-4; cmp` matches neither (20 forms).
+- Judge agent results by the RAW insdiff too: two changes this iteration lowered the normalised count while the raw
+  count rose (frame permuted or a call moved); both were rejected.
+- (iteration 3) The double-held normalise needs the accumulator's kind to match too: with a plain `float s[3]`
+  accumulator (TriCollector::Contact) the same source puts `fsqrt` after the `fstp st(2); fstp st(0)` pops; with a
+  `ScenePoint` (EH object) it comes first as in the original. Term order and which double receives the sqrt are read
+  off the original per site (ShadowUpdater: `a` is x*x + y*y + z*z into z, `u` is x*x + z*z + y*y into y).
+- The x87-stack signature scan (`fld st(N)` original-only lines) also flags quad-vertex UV stores (WindowRain ctor),
+  where no vector scale exists; read the hunk before assigning the lever.
+- (iteration 4) **Mixed vector copies are per component.** Where the original loads one component as a float and
+  int-copies the others (`fld [src]; fsub r; mov y; mov z; fstp x`), write exactly that: the float component from the
+  SOURCE (`lo.x = pos[0] - r;`) or from a float local held across the copy (`float rx = r.x; ... r.x = s * rx;`),
+  the others as int copies followed by in-place `-=`/`*=`. A whole-struct copy constructor lets VC6 fuse the y/z
+  loads and deletes their stores (TriCollector::Contact lost 20-40 bytes that way).
+- `fld s; fld st(0); fmul [x]` for only the x term of a scale while y/z use `fld [y]; fmul st,st(1)`: x is multiplied
+  by a second float COPY of the scale (`float k = size; float k2 = k; u.x = k2 * u.x; u.y = u.y * k; ...`), the same
+  shape as `double k; float kf = (float)k` in the normalise form.
+- A chained zero store `a.x = a.y = a.z = 0.0f` emits z, y, x (reverse of the written order).
+- AIDriver 0x49ffa0: a this/other register swap was cured by REMOVING uses of `this` (caching forward.x/y/z in
+  locals), not by adding uses of the other pointer; the size then moved away, so it was not kept.
+- (iteration 5) Raw insdiff counts on exact-size functions are dominated by shifted jump targets: PlayerNameMenu::Run
+  shows 96 raw lines for ONE real hunk (2 bytes early). Count the hunks, not the lines, before ranking.
+- A by-value `SinCos(float a, float& s, float& c)` helper does not lower the angle's slot rank (UpdateSteering: no slot
+  moved); merging two disjoint scratch floats into one variable does move the homes but changes the size.
+
+## The double-temp lever on last-instruction residuals (2026-11-18, iteration 6; matched StageSounds 0x4150b0)
+
+- When ONE int instruction (a pointer local's home store, a reload after a call) sits one x87 gap too EARLY, compute
+  the neighbouring float expression in a `double` local and store it through a `(float)` cast:
+  `double inv = 1.0f / len; v *= (float)inv;` (StageSounds, match) and `double yd = K * sy; float y = (float)yd;`
+  (TrackSelectMenu::Run, reload order after a call fixed). The x87 instructions do not change. The one-expression
+  product form works; accumulator-style doubles (`yd = sy; yd *= K`) and doubles on the wrong operand do not.
+- Combine it with moving the int's source statement: declaring the pointer local AFTER the float statement put its
+  store one gap early, the double then moved it into place. Neither change alone matched.
+- A statement written before a function-static's declaration sinks past the guard test to just before its `jne`
+  (store-placement rule), and the guard byte load still hoists: Car 0x454d10's original order is scale, then
+  `static axis`.
+- A pointer local declared after the inline helper that stores through the same object puts its home store after the
+  member stores (0x454d10 H3).
+- `fld st(0); fmulp st(1),st` for a square (0x454d10, AIDriver 0x49f1f0) is still unreproduced: mixed local/member
+  products, copy locals, doubles and accumulators all give `fmul [mem]` or `fmul st,st(1)`.
+- Helpers in budget-padded functions: a new `__forceinline` helper costs about one unit of inline budget; raise the
+  trailing `Bal(1)` count (ReadMesh: 5 -> 6 or more restores the string-function shape) before judging the helper.
+- (iteration 7) Limits of the double-temp lever: it moves an int instruction LATER only; where the original has the
+  int EARLIER than ours (FUN_00491c10) every double pushes it further away. It does nothing to a volatile read's
+  position (AIDriver 0x4a1050), to an `fstp` of a held value among int copies (ModelLoader::ReadMesh), or to slot
+  homes (a `double` local gets a QWORD slot the original does not have).
+- A `(float)(double)(a * b)` cast on ONE term of a sum makes that term the first one loaded (PhysBody 0x41c540), and
+  `double d = a * b; t = (float)(d + c * e) + ...` sets the term order of a sum that plain reordering cannot change
+  (CarLight::Render depth).
+- Register roles of two chained int values (`c`, then `g = c | c << 8`) flip when ONE variable is reused for both
+  (`g = F(...) & 0xff; g = g | (g << 8);`) instead of two locals; that removed CarLight::Render's volatile.
+- (audit, 2026-11-18) Three scores can disagree: normalised insdiff lines, raw insdiff lines, and match.py's
+  "differing bytes". A 1-byte size change shifts every later jump target (raw lines and bytes explode while the
+  hunk count drops), and agents' reported sizes were wrong twice today. Before merging a partial, read the
+  `built N bytes, original M; K differing bytes` line from match.py yourself and compare all three with the previous
+  state; keep a change only if the size gap does not grow and the differing bytes do not rise, or say explicitly why.
+
+## Reload hacks are real containers; base/index via inline member reads (2026-11-18, matched GameG6 0x432e10)
+
+- `*(T* volatile*)(base + off)` reads repeated to stop CSE across calls: the original reads a `std::vector` element.
+  View the three-pointer block as `struct V { std::vector<T*> v; }` at its real offset (allocator byte at +0, begin at
+  +4) and index through `&*v.begin()`: every site reloads begin after the preceding call, exactly like the original,
+  and the receiver load lands before the temporary's EH state store.
+- Base/index order (NOTES "Base/index order of [a+b]"): with begin reloaded at the use it is the latest definition
+  and becomes the base (`[edi+esi]`). Reading the INDEX member inline at each site as well
+  (`... + *(int*)((BYTE*)this + N) * 4`, no `int sel` local) makes the index the later definition, giving the
+  original's `[esi+edi]`; VC6 still CSEs the index load into one register with one `shl`. A cached `sel` local, a
+  second local, comma-expression assignments and helpers all keep begin as the base.
+- `rects[sel]` with a plain index gives a scaled address (`[edi+esi*4]`); the original's unscaled `[esi+edi*1]` with a
+  separate `shl esi,2` is the byte-offset form `(BYTE*)begin + sel * 4`.
+- A volatile read that only keeps a float on the x87 stack across int copies is a `double` temp
+  (`double kd = mass; float k = (float)kd;`), byte-identical (Car::LoadCarIni).
+- (iteration 9) A member load hoisted above an earlier test can come from the OTHER branch reading the same member
+  first: both arms read it, VC6 merges the reads and hoists one. Reading a different member first in the other arm
+  removes the hoist (Car 0x4693a0).
+- Swapped append sites (LoadDriver, 2026-11-18 lab): at all five sites the instructions and the LOAD order already
+  equal the original's; only the operand order inside the two `lea`s differs. Insert/replace/iterator-range/explicit-
+  length forms change the call sequence (1650-1730 differing bytes). In a synthetic `Set(a, b) { s = a; s += b; }`
+  member the swap appears exactly when no destructible object is alive before the call; with one alive the only asm
+  difference is one EH state byte store scheduled into `_Grow`'s call setup. The original swaps with two ModelFiles
+  alive, so the construct is still unknown; register choice does not predict the order.
+
+## Plain-copy float locals set fld/fmul roles in dot products (2026-11-18; FUN_004ad1d0 129 -> 37 bytes)
+
+- In a sum of products over STACK-LOCAL vectors, operand swaps, parentheses, term order, statement chains, helpers
+  (value or reference parameters) and double casts all compile identically. Copying a SUBSET of the scalar factors
+  into plain float locals in a braced block flips which factor is `fld`'d per product and with it the term order:
+  `{ float ax = A.x, ay = A.y, az = A.z, bx = B.x; r = ay*B.y + (az*B.z + ax*bx); }`. The subset differs per site;
+  search all 2^6 subsets for one site (script it), keep the best, replicate to same-shaped sites.
+- For a single product `v.z * k`: `{ float c = v.z; v.z = c * k; }` gives `fld [v.z]; fmul [k]`; copying the scale
+  instead does nothing (AIDriver 0x4a0420).
+- It does NOT work when the operands are mixed locals, globals and pointer fields (ParallelShadow::Prepare: 460
+  compiles, roles never flip, many copies change the size), nor when one term is a volatile read (the volatile term
+  is always emitted first).
+- Centre/sum init interleaved with int copies: hold the float add in a double and store it after the neighbouring
+  struct copy (`double sx = c.x + b[3]; c.y += b[4]; Vec3 d = *src; c.x = (float)sx;`).
+- A copy-constructed struct (`Pos3 a = position;`) and a member-wise copy schedule their loads differently; use the
+  one whose load/lea interleave matches, per object (SingleRace::Slot6: a copy-constructed, b member-wise).
+
+## Swapped append sites: solved (2026-11-18, matched Car::LoadDriver 0x455070)
+
+The 14 `std::string::append` sites with `[m+len]` / `[ptr+len]` operand order (see "Base/index order") are the REAL
+template members, the 123 normal-order sites in NONMATCHING code are our hand-expanded twins. Recipe:
+- Declare the string as a class DERIVED from `std::string` (not a cast twin: any twin reached through a cast gives the
+  normal order), with the helpers the original calls out of line (`Grow`, `Eos`, `Tidy`, an out-of-line `Append`)
+  declared in the derived class, fields read through a raw `{char a; char* ptr; size_t len; size_t reserve;}` view.
+- At each swapped site call the real members through thin inline wrappers: `void AssignStd(const char* s)
+  { assign(s); }`, `void AppendStd(const char* s) { append(s); }`. Leave the normal-order sites of the same function
+  as the existing hand forms: the original source really mixes the two.
+- The real members would expand `_Eos`/`_Grow` inline (+83 bytes in LoadDriver). Spend the inline budget with
+  trailing `Bal(1);` calls at the END of the function (budget is consumed from the last statement backwards; padding
+  at the start or before the first string statement has no effect). LoadDriver: exact size for 2-6 `Bal(1)`, more
+  shrinks the function (appends stop expanding).
+- Model: `LDStd` in src/unk_452b20.cpp; `StageStr` in src/unk_420490.cpp flipped one RefreshUnits site the same way.
+- Still to convert: Stage::Stage (4 sites), StageScreen::RefreshUnits (3), StageScreen::LoadCars (1),
+  BmfReader::ReadMaterial (1).
+- (same day) BmfReader::ReadMaterial matched the same way with the real `insert(0, x)`: a hand-expanded std::string
+  member can distort code AROUND it (a null test's `mov/test` vs `cmp [m],0`, which register reloads `this`), not
+  only its own leas. Where a function still carries a hand-written string twin member, try the real member on a
+  derived class and re-sweep the trailing `Bal(1)` count (ReadMaterial: exact only at N = 2; 0-1 too big, 3+ far
+  too small) before chasing the neighbouring hunks.
+- (iteration 16, limits of the recipe) Swept on eight more near misses: where the original's string site is an
+  out-of-line call or a hand-shaped ctor/dtor, the real member at the right `Bal(1)` count compiles to exactly the
+  hand twin's bytes (0x436250, 0x443790, 0x44c580, 0x403ca0, 0x4b0e90, 0x4b1640). The recipe only pays where insdiff
+  shows a swapped `[m+len]` lea pair or a hunk INSIDE/adjacent to an inline-expanded member (ReadMaterial's null test
+  sat directly after the insert). Do not sweep it on residuals that are far from every string statement.
+- A by-value 8-byte struct copy of two adjacent float fields loads high-then-low (`mov ecx,[m+4]; mov eax,[m]`), but
+  the struct takes a different stack slot than two scalar floats (declaration position does not move it), and
+  float arguments of a forceinline helper are loaded left to right, not right to left.
+
+## Compiler-build and renderer-DLL witness check (2026-11-19): both ruled out
+
+- **VC6 RTM compiler (cl 12.00.8168, the Rich header's "1 C, 14 C++" objects).** `RT_VC_BIN=bin_rtm tools/vc6.sh` selects
+  a side-by-side copy of `toolchain/vc98/bin` with `C1.DLL`, `C1XX.DLL`, `C2.DLL`, `CL.EXE` from `VC98/BIN` of the VS6
+  disc image (objects carry `@comp.id` 0x000B1FE8). A full `match.py` run under it gains no function and loses six
+  (0x42ddc0, 0x474c50, 0x483de0, 0x488690, 0x4a2440, 0x4a4170); of the 133 NONMATCHING only 0x40a850, 0x411600 and
+  0x41ef60 change at all. No game function wants the RTM code generator; the RTM objects are not in 0x401000-0x4bcfc6.
+- **`Device/bbdx8.dll` as a witness.** Game functions found byte-identical (relocations and external calls masked) in
+  the DLL: image conversion 0x4aafa0, 0x4ab010, 0x4ab910, 0x4ac920 (DLL 0x1001e7c0-0x1001fb38), transform math
+  0x4b5360/0x4b5430/0x4b5540, 0x4b73f0, 0x4bc680, 0x49b380, 0x49ad30, 0x472c90 and the small STL helpers. The three
+  NONMATCHING image functions are identical there, so the DLL adds no second form of any NONMATCHING function (no fuzzy
+  hit above 0.5 for the other 130).
+- **RecordTable inserts 0x490050/0x4901b0/0x490310.** An inline copy of the 0x48ffd0 accessor at every use is not the
+  source (group is recomputed per use: 545-567 bytes vs 341). `record->time` in the compares instead of a `key` local
+  does not give `record` a register (13 -> 14-19 insns; flat final store stays at 54-56).
+
+## Whole-function twins and the naked-predecessor effect (2026-11-20, 2 matches)
+
+- **`tools/twins.py`** (the similarity scheduling other AI decomp projects use: rank stuck functions by their nearest
+  matched function, here difflib ratio over instruction shapes of the ORIGINAL). Three NONMATCHING functions had a
+  matched twin above 0.99. Port the twin's source form and helper classes verbatim before trying anything else:
+  - 0x422fc0 StageScreen::LoadLayout MATCHED with the vector view of TrackSelectMenu::BuildRects 0x4451c0
+    (`PushBack` x7 + `PushBackExpanded`), which the hand-expanded eighth site never reached (stuck at 11 bytes).
+  - 0x437220 MATCHED as the same body as 0x437770 on the same class (the originals differ in one text id).
+  - 0x4b1af0 (twin 0x4b1ec0, 0.992): the twin's index-store form changes 604 -> 601 bytes only; ebx/ebp roles stay.
+- **A function compiled right after a `__declspec(naked)` function clones its epilogues**, like the first function of
+  a TU. 0x437220 with the correct source still failed (1384 vs 1346 bytes) until a compiled function preceded it; any
+  emitted non-naked function works (even `int f(int a) { return a + 1; }`), a declaration does not. Fix used: move the
+  naked transcription to the end of the file. This is why the 2026-10-30 and 2026-11-16 attempts with "the twin's
+  shape" were rejected as worse.
+- Sweep: a trivial function after each of the 338 naked functions (100 files) changes one byte count (0x411600,
+  493 -> 496) and no status. The effect only decides the match once the source is right, so **context levers must be
+  re-tested on the candidate source form, not only on the current NONMATCHING body** (the 2026-11-17 "previous
+  function" audit tested the latter). Ten NONMATCHING functions follow a naked one (0x411600, 0x417ee0, 0x421e30,
+  0x436250, 0x459910, 0x4693a0, 0x4746b0, 0x49ffa0, 0x4b59b0, 0x4b95b0, 0x4bbb30): when a variant of one of these
+  comes out with duplicated epilogues, retry it with a compiled predecessor before discarding it.
+- **RecordTable inserts 0x490050/0x4901b0/0x490310 MATCHED (2026-11-20)**, the stuck sibling cluster twins.py lists as
+  `N` twins. Reading the original's address arithmetic showed every access is `records + ((list*23 + car)*10 + i)`
+  (the accessor 0x490010 with the group precomputed): the loop test, both sides of the shift and the final store are
+  that same expression, with `record->time` re-read in the compare and fresh `i`/`k` counters. Our hand-made `first`,
+  `p` (strength-reduced pointer) and `key` locals were the whole residual; three weeks of register-order variants
+  kept them. Rule: **when the original recomputes an address from its indices at the store, drop every cached
+  pointer/key local and write the indexed expression at each use.** 0x490310's list is `(!a ? 0 : a*11+2) + b` in
+  one expression (`list += b` as a statement: 337 vs 339 bytes).
+- 0x450be0 SlotMenu::Slot3 (twin 0x44cfb0): partial, title block exact, 272 -> 203 bytes; see its comment.
+- **0x490470 RecordTable load: 543 -> 2 differing bytes, size exact (2026-11-20)** with the same rule. What did it:
+  `RT_REC(base + h, k, e)` written out three times in the first old format (no `record` pointer: this alone moved
+  `this` to ebx and fixed the field-copy scheduling of the *second* format), `base + h + 3` left inside both
+  expressions of the second format (the compiler then folds `(base+h+3)*23 + c + 1` into the original's
+  `base*23 + 0x46` induction slot), `c = unk1f - 1` with car `c + 1`, and `counts[c]++` on an `unsigned char` array
+  as the index (gives the original's `xor edx,edx / mov dl / and ecx,0xff / inc dl`). Residual: one temp register
+  (the 23-slot is loaded into esi, ecx here); ~45 variants and permute.py did not move it.
+- Mechanical trial of the rule on the other stuck functions (inline each cached pointer local of the 28 NONMATCHING
+  functions that have one in a loop, score with match.py; 53 trials): no match. One kept gain (0x4a0420 side loop,
+  184 -> 173 bytes). 0x45e480's `row` looked good by size (gap 99 -> 11) but the original does keep that pointer in
+  a slot (`lea edx,[edx*4+0x4fb0f8]` at 0x45feaf): **size gap alone is not evidence, check the original's access
+  pattern first.** Small size-gap moves left unexamined: 0x401cf0 `a`/`b`, 0x419f30 `s`, 0x459910 last `r`.
+- Sibling clusters from twins.py (2026-11-20, four Sonnet agents, one per file, plus own checks): no gain on
+  0x492e40/0x4921d0, 0x449860/0x44a420, 0x419be0/0x4193a0/0x419770. Findings worth keeping:
+  - 0x492e40 RunAttract rect hunk: in the original the local rect has **no EH state**; state 6 belongs to the by-value
+    argument temporary and drops back to 2 after `call [edx+0x58]`, and the four fields are stored as immediates and
+    reloaded for a memberwise copy. Tried: destructor-less `RectVals` local + `RectArg(const RectVals&)` converting
+    ctor (values forwarded, 303 bytes differ vs 264), `RectArg : RectVals` with base copy (reloads appear but in
+    ecx/edx pairs, 299), `int r[4]` forms (275/771). Open: a local type whose copy into the argument is the
+    compiler-generated one yet whose argument type has a destructor.
+  - 0x449860 DrawTune: original re-reads `unk28` after the colour store and spills `tuneTime[unk28]` before the
+    itoa call; `cost`/`row` placements give identical bytes; the SetColorObj setter is worse here (3000 bytes).
+  - 0x419be0 ContactList: original int-copies all three fields of e1/e2 before the fsub (ours fuses the z load),
+    copies `pos` field by field; ScenePoint(x,y,z) ctor, un-hoisted operands, dropping `ok` are all worse.
+  - 0x401cf0 MeshSetLoader::Load: indexed `elems[j].a = new MV[frames]` loop compiles identically to the `q++`
+    form. The open cause is unchanged: the original reloads `this->frames` at the allocation loop and at the frame
+    loop, ours forwards it in ebx from the first statement (/Oa).
+  - RaceMode 0x48a920/0x48b080/0x48a070 (agent, light pass): no gain. 0x48b080: the original keeps the row counter
+    in ebp (`inc ebp; push ebp` for the rank) and a separate edi cursor over DAT_00565494; a do-while row loop with
+    `i` declared before the first Draw reproduces `xor ebp,ebp` and removes the duplicated guard (750 -> 732 bytes
+    differ, but size 1410 -> 1393 vs 1422, not kept). Untried: that form plus an explicit `Player**` cursor.
+    0x48a920: x184/x510 are moved to fresh slots before the row loop ([0x1c]->[0x30], [0x20]->[0x1c]); an inline
+    identity helper folds away; a two-float struct assignment is untested.
+
+## Levers from 2026-12-03 (asm -> C++ conversion day, ~20 near misses matched)
+- **Unwind map shows extra destructible members.** If `tools/ehmap.py` lists objects destroyed with a shared empty dtor
+  (0x402c90) that our class lacks, add them as typed members with an inline empty `~T(){}` (same layout). Matched
+  WrappedGlyphFont ctor/dtor (GlyphColor at +0x120, GlyphTail at +0x148). Out-of-line dtors add calls; keep them inline.
+- **Reference local for a dead arg slot.** `GrowArray& o = *out;` puts the loop iterator in the original's dead
+  argument slot (TimedLists::Collect).
+- **Pointer alias in a loop test.** `S6Vec* v = &elems; for (i = 0; v->Has(i); i++) elems.first[i]->F();` hoists
+  `first` into ebx for the test while the body re-reads `this->first` (RaceScene 0x411260 / 0x4112e0).
+- **`double` accumulator over separate statements** in the original's fld order: `double z = a*w1; z += b*w2; ...`
+  (TriangleCircumcircle::Calculate). Single expressions are reordered by VC6.
+- **Accumulator to fix fld/fadd operand order:** `float right = size; right += x;` gives `fld size; fadd x` where
+  `size + x` / `x + size` both give `fld x` (Game 0x437cc0).
+- **Chained assignment order** sets fst/fstp order: `a[2].x = a[1].x = v;` (Game 0x4360c0).
+- **Running index for byte stores:** `text[i++] = ':'` keeps colon/terminator stores in place; constant offsets get
+  hoisted (FormatSplitTime).
+- **Read a member into a local right after a store** to move its load earlier (`int u = sprite.unk9c;`,
+  WrappedGlyphFont::CreateTexture).
+- **Plain-copy float local inside a forceinline helper** pins one component's load order (CarEmitterC::AddTo).
+- **Volatile store barrier (fakematch).** `*(volatile int*)&unk40 = 0;` orders the race-mode Reset stores
+  (Replay/Ghost/Single/NetRace::Reset); a volatile reference to bitfield flags gives one load/and/store per clear
+  (T_56b0b0::Update3D). Use only when it makes the function exact, with a `// fakematch:` comment.
+- **Naked-predecessor effect, again.** Converting a naked asm body can flip the NEXT function (string operator+
+  0x408fd0 after Config::Validate) - that match was an artefact of the asm predecessor.
+- **Header-count effect, again.** Four more public declarations in `File` flipped FUN_004a2440; the methods are now
+  declared only under RT_FILE_TYPED_LAYOUT / RT_FILE_CHUNK_HELPERS.
+- **Dead zero stack store = returned object with a destructor.** `push ecx; mov [esp],0` that is never read is VC6's
+  return-value flag when a function returns a class with a dtor by value (hidden return pointer, `ret 8`). 0x414330 was
+  `ScenePoint ScenePoint::operator-(const ScenePoint&) const` (twin of operator+ 0x419f00), not a float* Sub.
+- **Loop store over a small array** (`for (i = 0; i < 4; i++) used[i] = 0;`) gives VC6's lea/dword-store form where
+  memset gives the wrong store order (TrailQueue::Clear).
+- **Inline helper parameter order picks stack slots.** Params of an inline (x87 asm) helper get slots in declaration
+  order; the first reuses a dead argument slot. `CrossAsm(float* result, const float* a, const float* b)` (result
+  first) matched BodyAxis::PointVel 0x4204f0, together with a `ScenePoint` by-value return (dead flag store).
+- **Chained assignment can cost registers.** `pos[1].y = pos[0].y = y;` made VC6 copy x/y into spare registers (+2
+  bytes) in MenuScreen DrawCellA/DrawCellB/DrawBar; plain per-point stores matched. (The opposite of the fst/fstp case
+  above: try both.)
+- **Test the stored value, not the result local**, to reuse the add's flags: `result = (*value += delta); if (*value < 0)`
+  gives `jns` (AdjustVolume); `if (result < 0)` re-tests.
+- **Combined conditions vs nested ifs**: `if (cur != 0 && delta < 0) ... else if (cur == 0 && delta > 0) ... else ...`
+  matched MenuScreen::Toggle where nested ifs were 1 byte short.
+- **Parenthesised assignment chain for `fst tmp; fstp [mem]`:** `d->age = (age = step + d->age);` (age used later)
+  matched WindowRain::Update and fixed CarRain::Update; a separate `int left = n; do {...} while (--left);` counter
+  gives the original's `mov ebx,eax` loop counter.

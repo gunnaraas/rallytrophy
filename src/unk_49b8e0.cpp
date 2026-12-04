@@ -180,61 +180,27 @@ void AIDriver::FUN_0049bf50()
     unk108 = n;
 }
 
-// A heading vector; Normalize reproduces the original FPU sequence.
-struct Heading {
-    Heading(float a, float b, float c) { x = a; y = b; z = c; }
-    float Length() const { return (float)sqrt(x * x + y * y + z * z); }
-    void Normalize()
-    {
-        float inv = 1.0f / Length();
-        x *= inv;
-        y *= inv;
-        z *= inv;
-    }
-    float x, y, z;
-};
+// Scales a heading to unit length (the members are re-read after each store, as in the original).
+static __forceinline void Normalize(Vec3Slot& v)
+{
+    float inv = 1.0f / (float)sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
+    v.x *= inv;
+    v.y *= inv;
+    v.z *= inv;
+}
 
-__declspec(naked)
-// FUNCTION: RALLYTROPHY 0x49bfa0
-// The original stores the car's z, zero y, and x into the member in that order before normalization.
+// NONMATCHING: RALLYTROPHY 0x49bfa0
+// Same instructions; the original chains player->car->body through eax only (ours alternates edx/eax: 2 bytes differ).
+// 2026-12-03: CarBody* local + x-then-z member order 6 -> 2 bytes; raw float locals, float* local, Car* local, helper forms, store orders did not move the chain register.
+// 2026-12-03 (later): no-local chain, float* local, x/z temps, y-first order, inlined Normalize, Vec3& alias all 2..107 bytes; no change.
 // Heading of the car: its forward vector flattened to the ground and normalised.
 void AIDriver::FUN_0049bfa0()
 {
-    __asm {
-        mov eax, dword ptr [ecx + 0x14]
-        mov eax, dword ptr [eax + 0x28]
-        mov eax, dword ptr [eax + 0x24]
-        mov edx, dword ptr [eax + 0x40]
-        mov eax, dword ptr [eax + 0x48]
-        mov dword ptr [ecx + 0xe8], eax
-        fld dword ptr [ecx + 0xe8]
-        mov dword ptr [ecx + 0xe4], 0
-        fld dword ptr [ecx + 0xe4]
-        mov dword ptr [ecx + 0xe0], edx
-        fld dword ptr [ecx + 0xe0]
-        fld st(0)
-        fmul st, st(1)
-        fld st(2)
-        fmul st, st(3)
-        faddp st(1), st
-        fld st(3)
-        fmul st, st(4)
-        faddp st(1), st
-        fsqrt
-        fstp st(3)
-        fstp st(0)
-        fstp st(0)
-        fdivr dword ptr [DAT_004e1348]
-        fld st(0)
-        fmul dword ptr [ecx + 0xe0]
-        fstp dword ptr [ecx + 0xe0]
-        fld st(0)
-        fmul dword ptr [ecx + 0xe4]
-        fstp dword ptr [ecx + 0xe4]
-        fmul dword ptr [ecx + 0xe8]
-        fstp dword ptr [ecx + 0xe8]
-        ret
-    }
+    CarBody* b = player->car->body;
+    forward.x = b->forward[0];
+    forward.y = 0;
+    forward.z = b->forward[2];
+    Normalize(forward);
 }
 
 // FUNCTION: RALLYTROPHY 0x49c020
@@ -550,304 +516,109 @@ struct DriverVelocity {
     float x, y, z;
 };
 
-__declspec(naked)
-// FUNCTION: RALLYTROPHY 0x49d060
-// Exact 1042-byte instruction schedule from REA Evidence ev_9b1765aca7a0d5aae2675fe1e0c5d91315d3319c86409eeff0238e935f8862e4.
+
+// The same body seen with its velocity as a Vec3.
+struct CarBodyVelocity {
+    BYTE unk0[0x1cc];
+    Vec3 velocity;                     // 0x1cc
+};
+
+// NONMATCHING: RALLYTROPHY 0x49d060
+// 2026-12-03: size now exact (1042) with a body pointer local (`b->velocity.x/y/z` copy) and `float sq = dz * dz;`;
+// 36 bytes differ (original copies x/y/z through one reloaded body pointer, operator+ arg lea order, fld st(0)).
+// 2026-12-03 (later, ~15 variants): whole Vec3 copy/float* copy/temps change size (-4..+14); no-car-local 43; z*z forms 36..42; no gain.
+// Logic and branch structure match; still differs in the copy of the car velocity (the original copies the
+// three words straight from [body+0x1cc..]; we form the address first), the order of the two operator+ argument
+// leas, z*z kept on the FPU stack (fld st(0)) and the resulting register choices (1 byte shorter).
+// Chooses the throttle and brake from the distance to the target on the path, the skill and
+// tuning values and the speed. See docs/analysis/ai-driver-speed-brake.md.
 void AIDriver::FUN_0049d060()
 {
-    __asm {
-        push -0x1
-        push 0x4de008
-        mov eax, fs:[0x0]
-        push eax
-        mov dword ptr fs:[0x0], esp
-        sub esp, 0x38
-        push ebx
-        push ebp
-        push esi
-        mov esi, ecx
-        push edi
-        mov edi, dword ptr [esi + 0x14]
-        mov ecx, edi
-        call fun_00491e10
-        mov ecx, dword ptr [edi + 0x1a7c]
-        push ecx
-        mov ecx, eax
-        call fun_0049fe70
-        mov edi, dword ptr [edi + 0x28]
-        mov dword ptr [esp + 0x14], eax
-        mov eax, dword ptr [edi + 0x24]
-        mov ecx, dword ptr [eax + 0x1cc]
-        mov dword ptr [esp + 0x18], ecx
-        mov edx, dword ptr [eax + 0x1d0]
-        mov dword ptr [esp + 0x1c], edx
-        mov eax, dword ptr [eax + 0x1d4]
-        mov dword ptr [esp + 0x20], eax
-        mov dword ptr [esp + 0x1c], 0x0
-        mov eax, dword ptr [edi + 0x24]
-        lea ecx, [esp + 0x18]
-        push ecx
-        lea ebx, [eax + 0x14]
-        lea edx, [esp + 0x34]
-        push edx
-        mov ecx, ebx
-        mov dword ptr [esp + 0x58], 0x0
-        call fun_00419f00
-        mov ebp, eax
-        lea eax, [esi + 0xd4]
-        push eax
-        lea ecx, [esp + 0x40]
-        push ecx
-        mov ecx, ebx
-        mov byte ptr [esp + 0x58], 0x1
-        call fun_00419f00
-        push ebp
-        lea edx, [esp + 0x28]
-        push edx
-        mov ecx, eax
-        mov byte ptr [esp + 0x58], 0x2
-        call fun_00414330
-        fld float ptr [esp + 0x2c]
-        fld st(0)
-        mov dword ptr [esp + 0x28], 0x0
-        fmulp st(1), st(0)
-        fld float ptr [esp + 0x24]
-        fmul float ptr [esp + 0x24]
-        faddp st(1), st(0)
-        fsqrt
-        fsub float ptr [esi + 0x24]
-        fadd float ptr [esi + 0x19c]
-        fst float ptr [esi + 0xa0]
-        fld float ptr [esi + 0x1a0]
-        fadd float ptr [esi + 0x198]
-        fstp float ptr [esp + 0x10]
-        fcomp float ptr [esp + 0x10]
-        fnstsw ax
-        test ah, 0x1
-        jz spd_49d161
-        mov eax, dword ptr [esp + 0x10]
-        mov dword ptr [esi + 0xa0], eax
-        spd_49d161:
-        mov ecx, dword ptr [esp + 0x14]
-        mov eax, dword ptr [ecx + 0x8]
-        xor ebp, ebp
-        cmp eax, ebp
-        mov ebx, 0x3f800000
-        jz spd_49d23c
-        mov edi, dword ptr [edi + 0x24]
-        fld float ptr [edi + 0x1d4]
-        add edi, 0x1cc
-        fld float ptr [edi + 0x4]
-        fld float ptr [edi]
-        fld st(0)
-        fmul st(0), st(1)
-        fld st(2)
-        fmul st(0), st(3)
-        faddp st(1), st(0)
-        fld st(3)
-        fmul st(0), st(4)
-        faddp st(1), st(0)
-        fsqrt
-        fstp st(3)
-        fstp st(0)
-        fstp st(0)
-        fcomp float ptr [DAT_004e1700]
-        fnstsw ax
-        test ah, 0x41
-        jnz spd_49d23c
-        fld float ptr [esi + 0xa0]
-        fsub float ptr [esp + 0x10]
-        fmul float ptr [esi + 0x194]
-        fadd float ptr [DAT_004e1348]
-        fdivr float ptr [DAT_004e2674]
-        fmul float ptr [esi + 0x128]
-        fstp float ptr [esi + 0xa8]
-        fld float ptr [esi + 0xa0]
-        call __ftol
-        mov dword ptr [esp + 0x10], eax
-        fild dword ptr [esp + 0x10]
-        fcomp float ptr [esi + 0x18c]
-        fnstsw ax
-        test ah, 0x1
-        jz spd_49d20b
-        fld float ptr [esi + 0x18c]
-        call __ftol
-        mov dword ptr [esp + 0x10], eax
-        spd_49d20b:
-        fild dword ptr [esp + 0x10]
-        fcom float ptr [esi + 0x184]
-        fnstsw ax
-        test ah, 0x1
-        jz spd_49d238
-        fsub float ptr [esi + 0x18c]
-        fld float ptr [DAT_004e164c]
-        fdiv float ptr [esi + 0x188]
-        fdivp st(1), st(0)
-        fstp float ptr [esi + 0xac]
-        jmp spd_49d248
-        spd_49d238:
-        fstp st(0)
-        jmp spd_49d242
-        spd_49d23c:
-        mov dword ptr [esi + 0xa8], ebx
-        spd_49d242:
-        mov dword ptr [esi + 0xac], ebp
-        spd_49d248:
-        fld float ptr [DAT_004e1348]
-        mov edx, 0x3dcccccd
-        fsub float ptr [esi + 0xb4]
-        fmul float ptr [esi + 0xa8]
-        fst float ptr [esi + 0xa8]
-        fcomp float ptr [DAT_004e134c]
-        fnstsw ax
-        test ah, 0x40
-        jz spd_49d280
-        cmp dword ptr [esi + 0xb4], ebx
-        jnz spd_49d280
-        mov dword ptr [esi + 0xa8], edx
-        spd_49d280:
-        fld float ptr [esi + 0xb8]
-        fcomp float ptr [DAT_004e134c]
-        fnstsw ax
-        test ah, 0x41
-        jnz spd_49d2d6
-        fld float ptr [esi + 0xac]
-        fcomp float ptr [DAT_004e134c]
-        fnstsw ax
-        test ah, 0x41
-        jnz spd_49d2be
-        fld float ptr [esi + 0xb8]
-        fadd float ptr [DAT_004e1348]
-        fdivr float ptr [esi + 0xac]
-        fstp float ptr [esi + 0xac]
-        spd_49d2be:
-        fld float ptr [esi + 0xb8]
-        fmul float ptr [DAT_004e138c]
-        fadd float ptr [esi + 0xa8]
-        fstp float ptr [esi + 0xa8]
-        spd_49d2d6:
-        fld float ptr [esi + 0x9c]
-        fcomp float ptr [DAT_004e134c]
-        fnstsw ax
-        test ah, 0x41
-        jnz spd_49d2fb
-        fld float ptr [esi + 0xa8]
-        fdiv float ptr [esi + 0x9c]
-        fstp float ptr [esi + 0xa8]
-        spd_49d2fb:
-        mov ecx, dword ptr [esi + 0x17c]
-        fld float ptr [ecx + 0x14]
-        fcom float ptr [DAT_004e134c]
-        fnstsw ax
-        test ah, 0x1
-        jz spd_49d313
-        fchs
-        spd_49d313:
-        fcomp float ptr [DAT_004e27bc]
-        fnstsw ax
-        test ah, 0x41
-        jnz spd_49d363
-        cmp dword ptr [esi + 0x180], ecx
-        jz spd_49d363
-        fld float ptr [esp + 0x20]
-        fld float ptr [esp + 0x1c]
-        fld st(0)
-        fmul st(0), st(1)
-        fld st(2)
-        fmul st(0), st(3)
-        faddp st(1), st(0)
-        fld float ptr [esp + 0x18]
-        fmul float ptr [esp + 0x18]
-        faddp st(1), st(0)
-        fsqrt
-        fstp st(2)
-        fstp st(0)
-        fcomp float ptr [DAT_004e1330]
-        fnstsw ax
-        test ah, 0x41
-        jnz spd_49d363
-        mov dword ptr [esi + 0xa8], ebp
-        mov dword ptr [esi + 0xac], ebx
-        spd_49d363:
-        mov eax, dword ptr [esi + 0xf0]
-        cmp eax, 0x1
-        jle spd_49d395
-        fld float ptr [esi + 0x98]
-        fadd float ptr [esi + 0xac]
-        fst float ptr [esi + 0xac]
-        fcomp float ptr [DAT_004e1348]
-        fnstsw ax
-        test ah, 0x41
-        jnz spd_49d3e2
-        mov dword ptr [esi + 0xac], ebx
-        jmp spd_49d3e2
-        spd_49d395:
-        jnz spd_49d3e2
-        fld float ptr [esi + 0xa8]
-        fcomp float ptr [DAT_004e139c]
-        fnstsw ax
-        test ah, 0x41
-        jnz spd_49d3e2
-        fld float ptr [esi + 0x98]
-        fcomp float ptr [DAT_004e1348]
-        fnstsw ax
-        test ah, 0x41
-        jnz spd_49d3e2
-        fld float ptr [esi + 0xa8]
-        fdiv float ptr [esi + 0x98]
-        fst float ptr [esi + 0xa8]
-        fcomp float ptr [DAT_004e139c]
-        fnstsw ax
-        test ah, 0x1
-        jz spd_49d3e2
-        mov dword ptr [esi + 0xa8], edx
-        spd_49d3e2:
-        cmp dword ptr [DAT_0050132c], ebp
-        jnz spd_49d40d
-        fld float ptr [DAT_004e1348]
-        fsub float ptr [DAT_00500d20]
-        fcom float ptr [esi + 0xa8]
-        fnstsw ax
-        test ah, 0x1
-        jz spd_49d40b
-        fstp float ptr [esi + 0xa8]
-        jmp spd_49d40d
-        spd_49d40b:
-        fstp st(0)
-        spd_49d40d:
-        fld float ptr [esi + 0xa8]
-        fcomp float ptr [DAT_004e138c]
-        fnstsw ax
-        test ah, 0x1
-        jz spd_49d45f
-        fld float ptr [esp + 0x20]
-        fld float ptr [esp + 0x1c]
-        fld st(0)
-        fmul st(0), st(1)
-        fld st(2)
-        fmul st(0), st(3)
-        faddp st(1), st(0)
-        fld float ptr [esp + 0x18]
-        fmul float ptr [esp + 0x18]
-        faddp st(1), st(0)
-        fsqrt
-        fstp st(2)
-        fstp st(0)
-        fcomp float ptr [DAT_004e1700]
-        fnstsw ax
-        test ah, 0x1
-        jz spd_49d45f
-        mov dword ptr [esi + 0xa8], 0x3f000000
-        mov dword ptr [esi + 0xac], ebp
-        spd_49d45f:
-        mov ecx, dword ptr [esp + 0x48]
-        pop edi
-        pop esi
-        pop ebp
-        pop ebx
-        mov dword ptr fs:[0x0], ecx
-        add esp, 0x44
-        ret
+    AiPath* path = player->FUN_00491e10();
+    AiSegment* seg = path->At(player->unk1a7c);
+    Car* car = player->car;
+    Vec3 vel;
+    CarBodyVelocity* b = (CarBodyVelocity*)car->body;
+    vel.x = b->velocity.x;
+    vel.y = b->velocity.y;
+    vel.z = b->velocity.z;
+    vel.y = 0;
+    // the difference goes through the POD twin of Vec3 (it carries no EH state)
+    PV diff = (const PV&)(((CarBodyV*)car->body)->position + (const Vec3&)unkd4) - (const PV&)(((CarBodyV*)car->body)->position + vel);
+    float dz = diff.z;
+    diff.y = 0;
+    float sq = dz * dz;
+    unka0 = (float)sqrt(sq + diff.x * diff.x) - unk24 + skill[0];
+    float limit = skill[1] + tuning[5];
+    if (unka0 < limit) {
+        unka0 = limit;
+    }
+    if (seg->unk8 && ((CarBodyVelocity*)car->body)->velocity.Length() > 5.0f) {
+        throttle = 1.2f / ((unka0 - limit) * tuning[4] + 1.0f) * unk128;
+        int ia = (int)unka0;
+        if ((float)ia < tuning[2]) {
+            ia = (int)tuning[2];
+        }
+        float v = (float)ia;
+        if (v < tuning[0]) {
+            brake = (v - tuning[2]) / (4.0f / tuning[1]);
+        } else {
+            brake = 0;
+        }
+    } else {
+        throttle = 1.0f;
+        brake = 0;
+    }
+    throttle = (1.0f - unkb4) * throttle;
+    if (throttle == 0.0f && unkb4 == 1.0f) {
+        throttle = 0.1f;
+    }
+    if (unkb8 > 0.0f) {
+        if (brake > 0.0f) {
+            brake = brake / (1.0f + unkb8);
+        }
+        throttle = 0.5f * unkb8 + throttle;
+    }
+    if (unk9c > 0.0f) {
+        throttle = throttle / unk9c;
+    }
+    AiSegment* last = (AiSegment*)unk17c;
+    float curve = *(float*)&last->unk14;
+    if (curve < 0.0f) {
+        curve = -curve;
+    }
+    if (curve > 70.0f && unk180 != last) {
+        if (vel.Length() > 10.0f) {
+            throttle = 0;
+            brake = 1.0f;
+        }
+    }
+    if (unkf0 > 1) {
+        brake = unk98 + brake;
+        if (brake > 1.0f) {
+            brake = 1.0f;
+        }
+    } else if (unkf0 == 1) {
+        if (throttle > 0.1f) {
+            if (unk98 > 1.0f) {
+                throttle = throttle / unk98;
+                if (throttle < 0.1f) {
+                    throttle = 0.1f;
+                }
+            }
+        }
+    }
+    if (DAT_0050132c == 0) {
+        float cap = 1.0f - DAT_00500d20;
+        if (cap < throttle) {
+            throttle = cap;
+        }
+    }
+    if (throttle < 0.5f) {
+        if (vel.Length() < 5.0f) {
+            throttle = 0.5f;
+            brake = 0;
+        }
     }
 }
 
@@ -889,375 +660,78 @@ float AIDriver::FUN_0049d510(float steer)
     return value;
 }
 
-__declspec(naked)
-// FUNCTION: RALLYTROPHY 0x49d560
-// Exact 435-byte instruction schedule from REA Evidence ev_adc07ab880480edec94e666804ca1bec3e78ae51bcd6b9fbd51deebf5e89ad0f.
-void AIDriver::FUN_0049d560(int)
+// NONMATCHING: RALLYTROPHY 0x49d560
+// Identical up to the loop exits: the original stores the result separately on each exit of the full scan
+// (three copies, 18 bytes longer) where we share one store.
+// Finds the path segment closest to the car and stores its index in Player::unk1a7c. With `full` it
+// scans every segment, otherwise only the next five and the previous one.
+void AIDriver::FUN_0049d560(int full)
 {
-    __asm {
-        push -0x1
-        push 0x4de028
-        mov eax, fs:[0x0]
-        push eax
-        mov dword ptr fs:[0x0], esp
-        sub esp, 0x14
-        push ebx
-        push ebp
-        push esi
-        mov ebx, ecx
-        mov ecx, dword ptr [ebx + 0x14]
-        mov esi, dword ptr [ecx + 0x28]
-        push edi
-        mov dword ptr [esp + 0x10], 0x461c4000
-        mov dword ptr [esp + 0x14], 0xffffffff
-        call fun_00491e10
-        mov edi, eax
-        mov eax, dword ptr [esi + 0x24]
-        mov ecx, dword ptr [eax + 0x14]
-        add eax, 0x14
-        mov dword ptr [esp + 0x18], ecx
-        mov edx, dword ptr [eax + 0x4]
-        mov dword ptr [esp + 0x1c], edx
-        mov eax, dword ptr [eax + 0x8]
-        mov dword ptr [esp + 0x20], eax
-        mov eax, dword ptr [esp + 0x34]
-        xor ebp, ebp
-        cmp eax, ebp
-        mov dword ptr [esp + 0x2c], ebp
-        jnz findseg_49d67c
-        findseg_49d5c8:
-        mov ecx, dword ptr [ebx + 0x14]
-        mov esi, dword ptr [ecx + 0x1a7c]
-        mov eax, dword ptr [edi + 0x14]
-        add esi, ebp
-        test eax, eax
-        jz findseg_49d5e6
-        mov edx, dword ptr [edi + 0x18]
-        sub edx, eax
-        sar edx, 0x2
-        cmp esi, edx
-        jc findseg_49d5fb
-        findseg_49d5e6:
-        mov ecx, dword ptr [edi + 0x14]
-        test ecx, ecx
-        jnz findseg_49d5f1
-        xor eax, eax
-        jmp findseg_49d5f9
-        findseg_49d5f1:
-        mov eax, dword ptr [edi + 0x18]
-        sub eax, ecx
-        sar eax, 0x2
-        findseg_49d5f9:
-        sub esi, eax
-        findseg_49d5fb:
-        push esi
-        mov ecx, edi
-        call fun_0049fe70
-        push eax
-        lea eax, [esp + 0x1c]
-        push eax
-        mov ecx, ebx
-        call fun_0049d720
-        fcom float ptr [esp + 0x10]
-        fnstsw ax
-        test ah, 0x1
-        jz findseg_49d625
-        fstp float ptr [esp + 0x10]
-        mov dword ptr [esp + 0x14], esi
-        jmp findseg_49d627
-        findseg_49d625:
-        fstp st(0)
-        findseg_49d627:
-        inc ebp
-        cmp ebp, 0x5
-        jl findseg_49d5c8
-        mov ecx, dword ptr [ebx + 0x14]
-        mov esi, dword ptr [ecx + 0x1a7c]
-        dec esi
-        jns findseg_49d64e
-        mov ecx, dword ptr [edi + 0x14]
-        test ecx, ecx
-        jnz findseg_49d644
-        xor eax, eax
-        jmp findseg_49d64c
-        findseg_49d644:
-        mov eax, dword ptr [edi + 0x18]
-        sub eax, ecx
-        sar eax, 0x2
-        findseg_49d64c:
-        add esi, eax
-        findseg_49d64e:
-        push esi
-        mov ecx, edi
-        call fun_0049fe70
-        push eax
-        lea edx, [esp + 0x1c]
-        push edx
-        mov ecx, ebx
-        call fun_0049d720
-        fcomp float ptr [esp + 0x10]
-        fnstsw ax
-        test ah, 0x1
-        jz findseg_49d6e2
-        mov eax, dword ptr [ebx + 0x14]
-        mov dword ptr [eax + 0x1a7c], esi
-        jmp findseg_49d6fe
-        findseg_49d67c:
-        xor edi, edi
-        findseg_49d67e:
-        mov esi, dword ptr [ebx + 0x14]
-        mov ecx, esi
-        call fun_00491e10
-        mov ecx, dword ptr [eax + 0x14]
-        add eax, 0x10
-        test ecx, ecx
-        jz findseg_49d6d3
-        mov edx, dword ptr [eax + 0x8]
-        sub edx, ecx
-        sar edx, 0x2
-        cmp edi, edx
-        jnc findseg_49d6f1
-        mov ecx, esi
-        call fun_00491e10
-        mov eax, dword ptr [eax + 0x14]
-        mov eax, dword ptr [eax + edi*0x4]
-        push eax
-        lea ecx, [esp + 0x1c]
-        push ecx
-        mov ecx, ebx
-        call fun_0049d720
-        fcom float ptr [esp + 0x10]
-        fnstsw ax
-        test ah, 0x1
-        jz findseg_49d6ce
-        mov dword ptr [esp + 0x14], edi
-        fstp float ptr [esp + 0x10]
-        inc edi
-        jmp findseg_49d67e
-        findseg_49d6ce:
-        fstp st(0)
-        inc edi
-        jmp findseg_49d67e
-        findseg_49d6d3:
-        mov edx, dword ptr [ebx + 0x14]
-        mov eax, dword ptr [esp + 0x14]
-        mov dword ptr [edx + 0x1a7c], eax
-        jmp findseg_49d6fe
-        findseg_49d6e2:
-        mov ecx, dword ptr [ebx + 0x14]
-        mov edx, dword ptr [esp + 0x14]
-        mov dword ptr [ecx + 0x1a7c], edx
-        jmp findseg_49d6fe
-        findseg_49d6f1:
-        mov eax, dword ptr [ebx + 0x14]
-        mov ecx, dword ptr [esp + 0x14]
-        mov dword ptr [eax + 0x1a7c], ecx
-        findseg_49d6fe:
-        mov ecx, dword ptr [esp + 0x24]
-        pop edi
-        pop esi
-        pop ebp
-        pop ebx
-        mov dword ptr fs:[0x0], ecx
-        add esp, 0x20
-        ret 0x4
+    Car* car = player->car;
+    float best = 10000.0f;
+    int bestIndex = -1;
+    AiPath* path = player->FUN_00491e10();
+    Vec3 pos = ((CarBodyV*)car->body)->position;
+    if (!full) {
+        for (int i = 0; i < 5; i++) {
+            unsigned index = player->unk1a7c + i;
+            if (index >= path->m_segments.size()) {
+                index -= path->m_segments.size();
+            }
+            float d = FUN_0049d720(&pos, path->At(index));
+            if (d < best) {
+                best = d;
+                bestIndex = index;
+            }
+        }
+        int previous = player->unk1a7c - 1;
+        if (previous < 0) {
+            previous += path->m_segments.size();
+        }
+        if (FUN_0049d720(&pos, path->At(previous)) < best) {
+            player->unk1a7c = previous;
+        } else {
+            player->unk1a7c = bestIndex;
+        }
+    } else {
+        for (unsigned i = 0; i < player->FUN_00491e10()->m_segments.size(); i++) {
+            float d = FUN_0049d720(&pos, player->FUN_00491e10()->m_segments[i]);
+            if (d < best) {
+                best = d;
+                bestIndex = i;
+            }
+        }
+        player->unk1a7c = bestIndex;
     }
 }
 
-__declspec(naked)
-// FUNCTION: RALLYTROPHY 0x49d720
-// Exact 549-byte instruction schedule from REA Evidence ev_d2861531244b184a7efea4a0effcb68662e3af9a9cee5ac1e2be1cf83ca78edc.
-float AIDriver::FUN_0049d720(Vec3*, AiSegment*)
+// NONMATCHING: RALLYTROPHY 0x49d720
+// Same calls and EH layout (two Vec3 locals); the original copies each operator- result field by field while it
+// accumulates the squares (y, z, x order, x*x spilled, sqrt kept on the FPU stack as double) and is 65 bytes longer.
+// Distance from `point` to the segment's three-part polyline: node a -> unk28[0] -> unk28[1] -> node b.
+float AIDriver::FUN_0049d720(Vec3* point, AiSegment* seg)
 {
-    __asm {
-        push -0x1
-        push 0x4de050
-        mov eax, fs:[0x0]
-        push eax
-        mov dword ptr fs:[0x0], esp
-        sub esp, 0x24
-        push ebx
-        push ebp
-        push esi
-        push edi
-        mov edi, dword ptr [esp + 0x48]
-        mov eax, dword ptr [edi]
-        push eax
-        lea ecx, [esp + 0x2c]
-        lea ebx, [edi + 0x28]
-        push ecx
-        mov ecx, ebx
-        mov dword ptr [esp + 0x44], 0x1
-        call fun_00414330
-        mov edx, dword ptr [eax]
-        mov esi, dword ptr [esp + 0x44]
-        mov dword ptr [esp + 0x10], edx
-        mov ecx, dword ptr [eax + 0x4]
-        mov dword ptr [esp + 0x14], ecx
-        mov edx, dword ptr [eax + 0x8]
-        lea eax, [esp + 0x1c]
-        push eax
-        lea ecx, [esp + 0x14]
-        mov dword ptr [esp + 0x1c], edx
-        mov edx, dword ptr [edi]
-        push ecx
-        push edx
-        push esi
-        call fun_004b3dd0
-        add esp, 0x10
-        lea eax, [esp + 0x1c]
-        push eax
-        lea ecx, [esp + 0x2c]
-        push ecx
-        mov ecx, esi
-        call fun_00414330
-        mov edx, dword ptr [eax]
-        mov dword ptr [esp + 0x10], edx
-        mov ecx, dword ptr [eax + 0x4]
-        mov dword ptr [esp + 0x14], ecx
-        fld float ptr [esp + 0x14]
-        fmul float ptr [esp + 0x14]
-        mov edx, dword ptr [eax + 0x8]
-        mov dword ptr [esp + 0x18], edx
-        fld float ptr [esp + 0x18]
-        fmul float ptr [esp + 0x18]
-        push ebx
-        lea eax, [esp + 0x2c]
-        lea ebp, [edi + 0x34]
-        faddp st(1), st(0)
-        push eax
-        fld float ptr [esp + 0x18]
-        mov ecx, ebp
-        fmul float ptr [esp + 0x18]
-        faddp st(1), st(0)
-        fsqrt
-        fstp float ptr [esp + 0x4c]
-        call fun_00414330
-        mov ecx, dword ptr [eax]
-        mov dword ptr [esp + 0x10], ecx
-        mov edx, dword ptr [eax + 0x4]
-        mov dword ptr [esp + 0x14], edx
-        mov eax, dword ptr [eax + 0x8]
-        lea ecx, [esp + 0x1c]
-        push ecx
-        lea edx, [esp + 0x14]
-        push edx
-        push ebx
-        push esi
-        mov dword ptr [esp + 0x28], eax
-        call fun_004b3dd0
-        add esp, 0x10
-        lea eax, [esp + 0x1c]
-        push eax
-        lea ecx, [esp + 0x2c]
-        push ecx
-        mov ecx, esi
-        call fun_00414330
-        mov edx, dword ptr [eax]
-        mov dword ptr [esp + 0x10], edx
-        mov ecx, dword ptr [eax + 0x4]
-        mov dword ptr [esp + 0x14], ecx
-        fld float ptr [esp + 0x14]
-        mov edx, dword ptr [eax + 0x8]
-        mov dword ptr [esp + 0x18], edx
-        fld float ptr [esp + 0x18]
-        fld float ptr [esp + 0x10]
-        fmul float ptr [esp + 0x10]
-        fstp float ptr [esp + 0x48]
-        fld st(0)
-        fmul st(0), st(1)
-        fld st(2)
-        fmul st(0), st(3)
-        faddp st(1), st(0)
-        fadd float ptr [esp + 0x48]
-        fsqrt
-        fstp st(2)
-        fstp st(0)
-        fcomp float ptr [esp + 0x44]
-        fnstsw ax
-        test ah, 0x1
-        jz fd_49d87b
-        fld float ptr [esp + 0x14]
-        fmul float ptr [esp + 0x14]
-        fld float ptr [esp + 0x18]
-        fmul float ptr [esp + 0x18]
-        faddp st(1), st(0)
-        fadd float ptr [esp + 0x48]
-        fsqrt
-        fstp float ptr [esp + 0x44]
-        fd_49d87b:
-        mov ecx, dword ptr [edi + 0x4]
-        push ebp
-        lea eax, [esp + 0x2c]
-        push eax
-        call fun_00414330
-        mov ecx, dword ptr [eax]
-        mov dword ptr [esp + 0x10], ecx
-        mov edx, dword ptr [eax + 0x4]
-        mov dword ptr [esp + 0x14], edx
-        mov eax, dword ptr [eax + 0x8]
-        lea ecx, [esp + 0x1c]
-        push ecx
-        lea edx, [esp + 0x14]
-        push edx
-        push ebp
-        push esi
-        mov dword ptr [esp + 0x28], eax
-        call fun_004b3dd0
-        add esp, 0x10
-        lea eax, [esp + 0x1c]
-        push eax
-        lea ecx, [esp + 0x2c]
-        push ecx
-        mov ecx, esi
-        call fun_00414330
-        mov edx, dword ptr [eax]
-        mov dword ptr [esp + 0x10], edx
-        mov ecx, dword ptr [eax + 0x4]
-        mov dword ptr [esp + 0x14], ecx
-        fld float ptr [eax + 0x8]
-        fld float ptr [esp + 0x14]
-        pop edi
-        fld st(1)
-        pop esi
-        fld float ptr [esp + 0x8]
-        pop ebp
-        fmul float ptr [esp + 0x4]
-        pop ebx
-        fstp float ptr [esp + 0x38]
-        fld st(0)
-        fmul st(0), st(1)
-        fld st(2)
-        fmul st(0), st(3)
-        faddp st(1), st(0)
-        fadd float ptr [esp + 0x38]
-        fsqrt
-        fstp st(2)
-        fstp st(0)
-        fcomp float ptr [esp + 0x34]
-        fnstsw ax
-        test ah, 0x1
-        jz fd_49d92e
-        fld float ptr [esp + 0x4]
-        fmul float ptr [esp + 0x4]
-        fld st(1)
-        fmul st(0), st(2)
-        faddp st(1), st(0)
-        fadd float ptr [esp + 0x38]
-        fsqrt
-        fstp st(1)
-        mov ecx, dword ptr [esp + 0x24]
-        mov dword ptr fs:[0x0], ecx
-        add esp, 0x30
-        ret 8
-        fd_49d92e:
-        mov ecx, dword ptr [esp + 0x24]
-        fstp st(0)
-        fld float ptr [esp + 0x34]
-        mov dword ptr fs:[0x0], ecx
-        add esp, 0x30
-        ret 8
+    Vec3 dir;
+    Vec3 nearest;
+    SubV(&seg->unk28[0], seg->a, &dir);
+    FUN_004b3dd0(point, (Vec3*)seg->a, &dir, &nearest);
+    SubV(point, &nearest, &dir);
+    float best = (float)sqrt(dir.y * dir.y + dir.z * dir.z + dir.x * dir.x);
+    SubV(&seg->unk28[1], &seg->unk28[0], &dir);
+    FUN_004b3dd0(point, (Vec3*)&seg->unk28[0], &dir, &nearest);
+    SubV(point, &nearest, &dir);
+    double mid = sqrt(dir.y * dir.y + dir.z * dir.z + dir.x * dir.x);
+    if (mid < best) {
+        best = (float)mid;
     }
+    SubV(seg->b, &seg->unk28[1], &dir);
+    FUN_004b3dd0(point, (Vec3*)&seg->unk28[1], &dir, &nearest);
+    SubV(point, &nearest, &dir);
+    double last = sqrt(dir.y * dir.y + dir.z * dir.z + dir.x * dir.x);
+    if (last < best) {
+        best = (float)last;
+    }
+    return best;
 }
 
 // FUNCTION: RALLYTROPHY 0x49d950
@@ -1761,25 +1235,30 @@ static __forceinline float Len(AiVelocity v) { return (float)sqrt(v.z * v.z + v.
 // 2026-11-17: 58 -> 53 insns (496 bytes vs 522; insdiff 114 -> 104 lines): a from float locals ax/ay + by-value Len(a) (a.x stays on the FPU
 // as in the original); b side now matches. Residual: original loads a.y via fld and stores it twice ([34], temp [14]) and a.z via int to
 // [38] then [10]; ours moves y with ints. Older tries: x*x temps, double y/z locals, sqrt(expr), ref copies, Len for b too (514 bytes).
+// 2026-11-18: 64 -> 41 insdiff lines (534 bytes): Player* me=player then other->car (prologue order matches); AiVelocity t=a; t.y=ay before Len(t) (y fld'd, stored twice); q1 uses a.y.
+// Round 2: chained t.y = a.y = ay = 43 lines/+7 bytes; Sq/Len2 helpers for distance, b-copy reorders, Len term orders, unshared ax: no gain (43-53).
+// 2026-11-18 round 3: float dz2 = dz*dz local in distance: raw 81 -> 77 (norm 39 unchanged, still 534 bytes). Failed: Len3(z,y,x) floats (full CSE, 109 raw), LenYZ(AiYZ,x) / *(AiYZ*)&a.y (y,z CSE'd with q1), t.x=ax variants (87), q1 via t.x/a.x (87-120), shared xx local (92), distance orderings (no change).
 int AIDriver::FUN_0049f1f0(Player* other)
 {
     int result = 0;
-    Car* theirs = other->car;
     AiVelocity offset;
-    ((S414Vec3*)&((CarBodyV*)theirs->body)->position)->Sub(&offset.x, (float*)&((CarBodyV*)player->car->body)->position);
+    Player* me = player;
+    Car* theirs = other->car;
+    Car* mine = me->car;
+    ((S414Vec3*)&((CarBodyV*)theirs->body)->position)->Sub(&offset.x, (float*)&((CarBodyV*)mine->body)->position);
     offset.y = 0;
-    float distance = (float)sqrt(offset.x * offset.x + offset.z * offset.z);
+    float dz = offset.z; float dz2 = dz * dz; float distance = (float)sqrt(dz2 + offset.x * offset.x);
     float closeness = 15.0f - distance;
     if (closeness < DAT_004e1348) {
         closeness = 1.0f;
     }
-    float* va = player->car->body->velocity;
+    float* va = me->car->body->velocity;
     float ax = va[0]; float ay = va[1]; AiVelocity a; a.y = ay; a.z = va[2]; a.x = ax;
     AiVelocity b = *(AiVelocity*)theirs->body->velocity;
-    float speed1 = Len(a);
+    AiVelocity t = a; t.y = ay; float speed1 = Len(t);
     float speed2 = b.Length();
     float ratio = speed1 / speed2;
-    float q1 = ay * ay + a.z * a.z + ax * ax;
+    float q1 = a.y * a.y + a.z * a.z + ax * ax;
     float q2 = b.y * b.y + b.z * b.z + b.x * b.x;
     if (q1 * 2.5f > q2 || other->local && distance < 12.0f && q1 * 1.5f > q2) {
         result = 1;

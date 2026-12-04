@@ -26,254 +26,38 @@ void TriNode::FitAll(TriMesh* m)
     } while (n != 0);
 }
 
-__declspec(naked)
+// Fits the node box around the vertices of the triangles in its index list.
 // FUNCTION: RALLYTROPHY 0x4185b0
-void TriNode::FitBox(TriMesh*)
+void TriNode::FitBox(TriMesh* m)
 {
-    __asm {
-        _emit 08bh
-        _emit 044h
-        _emit 024h
-        _emit 004h
-        _emit 08bh
-        _emit 051h
-        _emit 024h
-        _emit 055h
-        _emit 08bh
-        _emit 068h
-        _emit 018h
-        _emit 00fh
-        _emit 0bfh
-        _emit 002h
-        _emit 0c1h
-        _emit 0e0h
-        _emit 006h
-        _emit 08bh
-        _emit 044h
-        _emit 028h
-        _emit 028h
-        _emit 056h
-        _emit 08bh
-        _emit 070h
-        _emit 004h
-        _emit 089h
-        _emit 031h
-        _emit 08bh
-        _emit 070h
-        _emit 008h
-        _emit 089h
-        _emit 071h
-        _emit 004h
-        _emit 08bh
-        _emit 070h
-        _emit 00ch
-        _emit 089h
-        _emit 071h
-        _emit 008h
-        _emit 08bh
-        _emit 070h
-        _emit 004h
-        _emit 089h
-        _emit 071h
-        _emit 00ch
-        _emit 08bh
-        _emit 070h
-        _emit 008h
-        _emit 08bh
-        _emit 040h
-        _emit 00ch
-        _emit 089h
-        _emit 041h
-        _emit 014h
-        _emit 08bh
-        _emit 041h
-        _emit 020h
-        _emit 085h
-        _emit 0c0h
-        _emit 089h
-        _emit 071h
-        _emit 010h
-        _emit 00fh
-        _emit 08eh
-        _emit 0aah
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 053h
-        _emit 057h
-        _emit 08bh
-        _emit 0dah
-        _emit 089h
-        _emit 044h
-        _emit 024h
-        _emit 014h
-        _emit 00fh
-        _emit 0bfh
-        _emit 003h
-        _emit 0c1h
-        _emit 0e0h
-        _emit 006h
-        _emit 003h
-        _emit 0c5h
-        _emit 08dh
-        _emit 070h
-        _emit 028h
-        _emit 0bfh
-        _emit 003h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 08bh
-        _emit 016h
-        _emit 0d9h
-        _emit 042h
-        _emit 004h
-        _emit 0d8h
-        _emit 019h
-        _emit 0dfh
-        _emit 0e0h
-        _emit 0f6h
-        _emit 0c4h
-        _emit 001h
-        _emit 074h
-        _emit 007h
-        _emit 08bh
-        _emit 042h
-        _emit 004h
-        _emit 089h
-        _emit 001h
-        _emit 0ebh
-        _emit 013h
-        _emit 0d9h
-        _emit 042h
-        _emit 004h
-        _emit 0d8h
-        _emit 059h
-        _emit 00ch
-        _emit 0dfh
-        _emit 0e0h
-        _emit 0f6h
-        _emit 0c4h
-        _emit 041h
-        _emit 075h
-        _emit 006h
-        _emit 08bh
-        _emit 042h
-        _emit 004h
-        _emit 089h
-        _emit 041h
-        _emit 00ch
-        _emit 0d9h
-        _emit 042h
-        _emit 008h
-        _emit 0d8h
-        _emit 059h
-        _emit 004h
-        _emit 0dfh
-        _emit 0e0h
-        _emit 0f6h
-        _emit 0c4h
-        _emit 001h
-        _emit 074h
-        _emit 008h
-        _emit 08bh
-        _emit 042h
-        _emit 008h
-        _emit 089h
-        _emit 041h
-        _emit 004h
-        _emit 0ebh
-        _emit 013h
-        _emit 0d9h
-        _emit 042h
-        _emit 008h
-        _emit 0d8h
-        _emit 059h
-        _emit 010h
-        _emit 0dfh
-        _emit 0e0h
-        _emit 0f6h
-        _emit 0c4h
-        _emit 041h
-        _emit 075h
-        _emit 006h
-        _emit 08bh
-        _emit 042h
-        _emit 008h
-        _emit 089h
-        _emit 041h
-        _emit 010h
-        _emit 0d9h
-        _emit 042h
-        _emit 00ch
-        _emit 0d8h
-        _emit 059h
-        _emit 008h
-        _emit 0dfh
-        _emit 0e0h
-        _emit 0f6h
-        _emit 0c4h
-        _emit 001h
-        _emit 074h
-        _emit 008h
-        _emit 08bh
-        _emit 052h
-        _emit 00ch
-        _emit 089h
-        _emit 051h
-        _emit 008h
-        _emit 0ebh
-        _emit 013h
-        _emit 0d9h
-        _emit 042h
-        _emit 00ch
-        _emit 0d8h
-        _emit 059h
-        _emit 014h
-        _emit 0dfh
-        _emit 0e0h
-        _emit 0f6h
-        _emit 0c4h
-        _emit 041h
-        _emit 075h
-        _emit 006h
-        _emit 08bh
-        _emit 042h
-        _emit 00ch
-        _emit 089h
-        _emit 041h
-        _emit 014h
-        _emit 083h
-        _emit 0c6h
-        _emit 004h
-        _emit 04fh
-        _emit 075h
-        _emit 082h
-        _emit 08bh
-        _emit 044h
-        _emit 024h
-        _emit 014h
-        _emit 083h
-        _emit 0c3h
-        _emit 002h
-        _emit 048h
-        _emit 089h
-        _emit 044h
-        _emit 024h
-        _emit 014h
-        _emit 00fh
-        _emit 085h
-        _emit 060h
-        _emit 0ffh
-        _emit 0ffh
-        _emit 0ffh
-        _emit 05fh
-        _emit 05bh
-        _emit 05eh
-        _emit 05dh
-        _emit 0c2h
-        _emit 004h
-        _emit 000h
+    Tri* tris = m->tris;
+    TVert* first = tris[idx[0]].v[0];
+    mn[0] = first->x;
+    mn[1] = first->y;
+    mn[2] = first->z;
+    mx[0] = first->x;
+    mx[1] = first->y;
+    mx[2] = first->z;
+    for (int i = 0; i < count; i++) {
+        Tri* t = &tris[idx[i]];
+        for (int k = 0; k < 3; k++) {
+            TVert* v = t->v[k];
+            if (v->x < mn[0]) {
+                mn[0] = v->x;
+            } else if (v->x > mx[0]) {
+                mx[0] = v->x;
+            }
+            if (v->y < mn[1]) {
+                mn[1] = v->y;
+            } else if (v->y > mx[1]) {
+                mx[1] = v->y;
+            }
+            if (v->z < mn[2]) {
+                mn[2] = v->z;
+            } else if (v->z > mx[2]) {
+                mx[2] = v->z;
+            }
+        }
     }
 }
 
@@ -652,6 +436,8 @@ float TriCollector::Closest(float r, float* pos, float* out, float* nrm)
     } while (0)
 
 // NONMATCHING: RALLYTROPHY 0x419770
+// 2026-11-18: lo.x = pos[0]-r from the SOURCE with only y,z int-copied (`ScenePoint lo; lo.x = pos[0] - r; {int* d..; d[1]=sp[1]; d[2]=sp[2];} lo.y -= r; lo.z -= r;`), hi stays all-int-copy + `+= r`, dv likewise (x from source, y,z int-copied): raw 360 -> 314, norm 410 -> 380, size 1128 kept. The `ScenePoint lo(*(ScenePoint*)pos)` ctor form drops to 1088-1109 bytes (fuses y,z loads); sepC alone 358/382/1120; int-copy x too in dv 361/331/1132; e1/e2 int-copy+fsub per field worsens size (+26..+41); i kept in memory via address-taken pointer (compiler still enregisters), ED{unsigned i} member, or separate EI struct: slots shift but raw 375-444, not adopted. Remaining: i/n in memory (orig [esp+0x5c], P/rr/d2 slots 4 lower).
+// 2026-11-18: ContactList-form tail (double zv/yv held, l=y*y+x*x then +z*z, zv=sqrt(l), float len, double k, float kf; also struct s, term orders) emits the held loads but fsqrt lands AFTER the fstp st(2)/st(0) pops: 410->416 norm, 360->366 raw, rejected. lo/hi as `ScenePoint lo(*(ScenePoint*)pos); lo.x = pos[0]-r;` (original's fld [edi]; fsub; int-copy y,z shape): norm 410->346 but raw 360->406, size 1096-1119, rejected (either one alone: 344/404).
 // Pass 2026-11-16: size 1094 -> 1128 (orig 1130), differing bytes 1000 -> 944 (insns differ 164 -> 182, alignment shift): lo/hi copied as int bits then -= r (original int-copies pos, as P); open: original i in memory + q bits in ebp (ours i in ebx), no ED::~ED call at exit (local-class dtor never inlines; file-scope ED/Sph419 variants lose the 4th saved register: 204/197), pop-before-je epilogue, e1/e2/dv int-copy variants (+20 bytes, worse), tail sqrt keeps y,z on the FPU. Statement-order, while/for(;;) and struct-held i variants compile identically.
 // Pass 2026-11-13: 170 -> 164 insns differ (1090 -> 1094 bytes, orig 1130): TriClosest4b call (as orig), x/y/z bounds as nested ifs with local float pairs (xb,xa loaded before the first compare, as the original's two-fld pattern); open: orig keeps i in memory and q bits in ebp (ours i in ebx, q in memory -> e1/e2/dv z-copies fuse), ss ScenePoint (no ED::~ED) always worse (205+), Near419 forceinline puts q in a reg but adds and eax,0xff/bool store (893 bytes differ but 184 insns).
 // Tried 2026-11-04: original state 0 (ebp-0x94, zeroed x/y/z at esp+0x10..0x18) is the sum accumulator, not an empty ED: `ScenePoint ss` (+ qz dead volatile store for the 0x5c slot) gives the original 3/7/3 state stores and removes the ED::~ED call but 4th saved register (esi) is lost: 170->207 insns, not adopted.
@@ -664,7 +450,7 @@ int TriCollector::Contact(float r, float* pos, float* a_, float* b, float* c, in
     s[2] = s[1] = s[0] = 0.0f;
     int n = 0;
     Sph419 P(pos, r);
-    ScenePoint lo; {int* d=(int*)&lo; const int* sp=(const int*)pos; d[0]=sp[0]; d[1]=sp[1]; d[2]=sp[2];} lo.x -= r; lo.y -= r; lo.z -= r;
+    ScenePoint lo; lo.x = pos[0] - r; {int* d=(int*)&lo; const int* sp=(const int*)pos; d[1]=sp[1]; d[2]=sp[2];} lo.y -= r; lo.z -= r;
     ScenePoint hi; {int* d=(int*)&hi; const int* sp=(const int*)pos; d[0]=sp[0]; d[1]=sp[1]; d[2]=sp[2];} hi.x += r; hi.y += r; hi.z += r;
     for (unsigned i = 0;
  hits.begin() != 0 && i < hits.size(); i++) {
@@ -675,7 +461,7 @@ int TriCollector::Contact(float r, float* pos, float* a_, float* b, float* c, in
         int ok = *(int*)&d2 <= *(int*)&q;
         if (ok) {
             TVert* a = t->v[0];
-            ScenePoint dv(*(ScenePoint*)pos); dv.x = pos[0] - a->x; dv.y -= a->y; dv.z -= a->z;
+            ScenePoint dv; {int* d=(int*)&dv; const int* sp=(const int*)pos; d[1]=sp[1]; d[2]=sp[2];} dv.x = pos[0] - a->x; dv.y -= a->y; dv.z -= a->z;
             if (DAT_004e134c <= dv.z * t->nz + dv.y * t->ny + dv.x * t->nx) {
                 unsigned s_ = t->sel;
                 float xb = t->v[s_ & 3]->x; float xa = t->v[(s_ >> 2) & 3]->x;
@@ -714,6 +500,7 @@ int TriCollector::Contact(float r, float* pos, float* a_, float* b, float* c, in
 
 
 // NONMATCHING: RALLYTROPHY 0x419be0
+// 2026-11-18 (iter 4): `Tri* t = head;` hoisted above `Sph419 P` (head load early, as original) and `ss.x = ss.y = ss.z = 0.0f` (emits the original's store order z,y,x): raw 73 -> 63, norm 49 -> 47, size 738. Failed: Sph419 ctor via ScenePoint copy-ctor (identical), dropping the volatile q store (norm 60), float qq[2]/spare float/char locals instead of it (58+), SubP by-value / SubQ return-value / `e1 = *p1; e1 -= *pa` (assignment, pre-declared) / copies-then-subs ordering (746 bytes but raw 85) / field-wise subs; POD P3 struct-assign copy of e1/e2 (all three int-copied as original, but scheduler interleaves the x fsub into the copy: raw 63 norm 49-59, 753 bytes).
 // Pass 2026-11-13: 72 -> 50 insns differ (726 -> 730 bytes, orig 748): e1/e2 operands hoisted as ScenePoint* pa/p1/p2 before the copies (same form as Closest).
 // reason: first draft; SEH/temp layout unchecked.
 // Tried 2026-10-30 night: pos copy as Sph419 (ScenePoint+r, dtor) for EH state, ScenePoint -= for plane/edge vectors, forceinline sphere test, chained sx=sy=sz=0, rr hoisted (163->136); still differs: original frame is 4 bytes bigger, e1/e2 are int-copied before the fsub (ours fuses the z fld), sphere d2 temp lives in a dead param slot, EH state numbering ends 5/1 vs ours 4/0 (v4 gets 5 with extra ScenePoint tmp but scores 141).
@@ -723,12 +510,12 @@ int TriCollector::ContactList(float r, float* pos, float* a_, float* b, float* c
 {
     ScenePoint ss;
     float rr = r * r;
-    ss.z = ss.y = ss.x = 0.0f;
+    ss.x = ss.y = ss.z = 0.0f;
     float q;
     *(volatile float*)&q = 0.0f;
+    Tri* t = head;
     int n = 0;
     Sph419 P(pos, r);
-    Tri* t = head;
     if (t != 0) {
         do {
             q = (r + t->r) * (r + t->r);
@@ -765,8 +552,8 @@ int TriCollector::ContactList(float r, float* pos, float* a_, float* b, float* c
         } while (t != 0);
     }
     if (n != 0) {
-        float k = DAT_004e1348 / (float)sqrt(ss.z * ss.z + ss.x * ss.x + ss.y * ss.y);
-        ss.x = k * ss.x; ss.y = ss.y * k; ss.z = ss.z * k;
+        double zv = ss.z, yv = ss.y; float len; double l = yv * yv + zv * zv; l = l + ss.x * ss.x; zv = sqrt(l); len = (float)zv; double k = DAT_004e1348 / len; float kf = (float)k;
+        ss.x = kf * ss.x; ss.y = ss.y * k; ss.z = ss.z * k;
     }
     a_[0] = ss.x; a_[1] = ss.y; a_[2] = ss.z;
     return n;

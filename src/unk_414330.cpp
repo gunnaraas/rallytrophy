@@ -1,4 +1,5 @@
 #include "unk_414330.h"
+#include "scene_object.h"
 
 struct Elem48 { Elem48(); ~Elem48(); char pad[0x48]; }; // dtor 0x402c90
 struct Elem24 { Elem24(); ~Elem24(); char pad[0x24]; }; // dtor 0x402c90 (same shared helper)
@@ -29,59 +30,17 @@ struct Holder6b0 {
     int Func414360(); // 0x414360
 };
 
-__declspec(naked)
-// PE transcription preserves the original stack-local zero store and x87 order.
 // FUNCTION: RALLYTROPHY 0x414330
-void S414Vec3::Sub(float*, const float*) const
+// SYMBOL: ??GScenePoint@@QBE?AU0@ABU0@@Z
+// The dead zero store (push ecx; mov [esp],0) is VC6's return-value flag for a returned object with a destructor:
+// this is ScenePoint::operator- (twin of operator+ at 0x419f00), not a float* Sub. 2026-12-03: exact.
+// Earlier: Sub(float* out, const float* other) built 0x1d vs 0x2b; dummy/volatile locals never placed the flag store.
+ScenePoint ScenePoint::operator-(const ScenePoint& other) const
 {
-    __asm {
-        _emit 051h
-        _emit 08bh
-        _emit 054h
-        _emit 024h
-        _emit 00ch
-        _emit 0d9h
-        _emit 001h
-        _emit 0d8h
-        _emit 022h
-        _emit 08bh
-        _emit 044h
-        _emit 024h
-        _emit 008h
-        _emit 0c7h
-        _emit 044h
-        _emit 024h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 0d9h
-        _emit 018h
-        _emit 0d9h
-        _emit 041h
-        _emit 004h
-        _emit 0d8h
-        _emit 062h
-        _emit 004h
-        _emit 0d9h
-        _emit 058h
-        _emit 004h
-        _emit 0d9h
-        _emit 041h
-        _emit 008h
-        _emit 0d8h
-        _emit 062h
-        _emit 008h
-        _emit 0d9h
-        _emit 058h
-        _emit 008h
-        _emit 059h
-        _emit 0c2h
-        _emit 008h
-        _emit 000h
-    }
+    return ScenePoint(x - other.x, y - other.y, z - other.z);
 }
+// Callers that still use the POD view reach the same code.
+#pragma comment(linker, "/alternatename:?Sub@S414Vec3@@QBEXPAMPBM@Z=??GScenePoint@@QBE?AU0@ABU0@@Z")
 
 // FUNCTION: RALLYTROPHY 0x414360
 int Holder6b0::Func414360()

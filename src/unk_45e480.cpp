@@ -1668,6 +1668,7 @@ static inline int Bal(int a) { return a + 1; }
 // 2026-11-16 round 30: 47 variants, none below 13 insns differ (baseline 13, 4486 vs 4484): hood/trunk axis statement orders, cos/sin temps, hoodMax temp forms, c_str() spellings via a local helper (fewer bytes differ but 16 insns, extra call). No source change.
 // 2026-11-16 round 31: (2) solved in the header: TmpString::c_str as `const char* r = ptr; if (r == 0) r = ""; return r;` (as IniString) loads the pointer straight into esi; size 4486 -> 4484 (= target), 2777 -> 48 differing bytes. Left: push before fcos, hood sin store order, trunkAxes tail order.
 // 2026-11-16 round 32: 64 more variants, none below 6 insns differ (48 bytes): hood/trunk stores in all 24 orders, chained assignments (`t[1] = axisA.y = cos`), cos/sin single-expression vs named temps vs swapped order, axisB declared earlier, hood/trunk temp placement, HoodMaxAngle named/split forms. Push before fcos and the sin/trunkAxes[5] store order did not move; no source change.
+// 2026-11-18: mass volatile replaced by `double kd = mass; float k = (float)kd;` (same 48 bytes; `double k` also 48, plain float 1864). Push-before-fcos unmoved: hood as double (2473), cos arg inline (2443), trunk first (2346), double temps for cos/sin/HoodMax (48, no change).
 void Car::LoadCarIni(const char* path, unsigned int checksum)
 {
     CarIniView* v = (CarIniView*)this;
@@ -1713,9 +1714,10 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     float mass = config.GetFloat("Mass");
     v->mass = mass;
     {
-        // volatile read after the call and before the copy keeps mass on the x87 stack (fld st(0) per axis)
+        // mass held as a double across the copy keeps it on the x87 stack (fld st(0) per axis); was a volatile read
         const ConfigVector3& r_ = config.GetVector3("MomentOfInertia");
-        float k = *(volatile float*)&mass;
+        double kd = mass;
+        float k = (float)kd;
         Copy3(v->momentOfInertia, r_);
         Scale3(&v->momentOfInertia, k);
     }
@@ -2184,7 +2186,44 @@ static inline void AssignStd(NameString& n, const std::string& s)
     n.Assign(*(const TmpString*)&s, 0, std::string::npos);
 }
 
+static __forceinline void SetBlend(FlareSprite* s, int a, int b)
+{
+    s->blendSrc = a;
+    s->blendDst = b;
+}
+
+static __forceinline void MeterInit(FlareSprite* s)
+{
+    s->blendSrc = 5;
+    s->blendDst = 6;
+    s->color60[0] = 1.0f;
+    s->color60[1] = 1.0f;
+    s->color60[2] = 1.0f;
+    s->color60[3] = 1.0f;
+    s->unk20 = 2;
+}
+
+static __forceinline void LightState(FlareSprite* s)
+{
+    s->blendSrc = 2;
+    s->blendDst = 2;
+    s->unk98 = 0xf;
+    s->unka0 = 0xf;
+    s->unk9c = 2;
+}
+static __forceinline void Ones60(FlareSprite* s)
+{
+    s->color60[0] = 1.0f;
+    s->color60[1] = 1.0f;
+    s->color60[2] = 1.0f;
+    s->color60[3] = 1.0f;
+}
+
 // NONMATCHING: RALLYTROPHY 0x463940
+// 2026-11-18 iter8: meters unk24 moved after the color40 stores (MeterInit, color40, unk24, 98, 9c): 194 -> 192 bytes. Volatiles (3x unk98=0xb, Brake color40[0]) NOT removable: each removal costs +8..+35 bytes because 60..98 (edi/imm) and 18/1c stores sink past the free-list cmp while the eax 1.0f stores stay; helper groups (Zero60, 98+Ones40, whole brake group, Fill4 via float*), 0.0f literals, alias pointer, inline Bal-1 tweaks all stayed at 229 without the volatile. Reverse unk98 volatile also causes hunk B (ecx=2 before the [ebx] store); without it that order is right but 18/1c sink.
+// 2026-11-18: light sprite: color60 x4 stored BEFORE unk98/unka0 (was after): 63 -> 60 insns, still 2923 bytes. Failed: unk9c right after unka0 (69, 0xf/2 swap regs); original order is 18,1c,98,a0,9c,60..6c but source in that order gives wrong reg assignment.
+// 2026-11-18 round 3: meters MeterInit placed between unk24 and the 98/9c stores (flat order 24, MeterInit, color40, 98, 9c): raw 36 -> 32, norm 50 unchanged, size 2926. Failed (~28 compiles): extra helpers (MBU/MO60/MO40/MR splits) shift size and wreck the function (norm ~250-300; helper count matters); 9 other meter orders (norm 50-66); Front flare reorders of color60 zeros/blend/unk98/unk9c (norm 50-58). Meter 18/1c/20 all sink after the cmp together with 24/98/9c; original keeps 18,1c,20 and the 1.0f stores before it.
+// 2026-11-18 round 2: light sprite as __forceinline helpers Ones60(color60 x4) THEN LightState(18,1c,98,a0,9c literals) + meters MeterInit(blend 5/6, color60, unk20): 60 -> 48 insns (reverse order LightState-first: 67; 98/a0 and 9c in separate helpers: 67). Meters 18/1c/20 still sink below the cmp even inside helpers; Ones40 helper on any flare breaks the block (266); SetBlend helper on flares no change.
 // 2026-11-17 (~30 compiles, unchanged): meters sites store 0x18/0x1c/0x20 in source order in the original (ours sinks them before the jne); whole-block and partial __forceinline helpers do not pin them here; light sprite 0xf CSE and 0x9c position unchanged by 9 orders.
 // 2026-11-15 pass: light sprite unk9c store moved after the color stores (before unk20): 66 -> 63 insns, 1115 -> 1101 bytes, 2923 bytes. Tried: meters store reorders (m1-m6, 64-70), volatile on blendSrc/Dst, unk9c at end / after lightSprite (no better).
 // 2026-11-13 pass: spriteCount non-volatile, tail store before ++count, SpriteName temp via pointer, AssignStd(b, dir + "x") (std::string temp, inline dtor): 1532->1115 bytes, 119->66 insns, 2936->2924. Left: meters stores 18/1c/20 scheduled late (2 sites), light sprite 2-in-edx/test dl, Brake/Reverse eax/edi load order; 300 store permutations per site found nothing better; QuadF helper and stale-volatile removal were worse.
@@ -2299,20 +2338,13 @@ void Car::LoadTextures(const std::string& dir)
     v->lightsBraking = v->cache->Load(a.c_str(), 0x40);
     s = (FlareSprite*)new Sprite;
     s->texture = lit;
-    s->blendSrc = 2;
-    s->blendDst = 2;
-    s->unk98 = 0xf;
-    s->unka0 = 0xf;
-    s->color60[0] = 1.0f;
-    s->color60[1] = 1.0f;
-    s->color60[2] = 1.0f;
-    s->color60[3] = 1.0f;
+    Ones60(s);
+    LightState(s);
     s->unk3c = -1;
     s->color70[0] = 0;
     s->color70[1] = 0;
     s->color70[2] = 0;
     s->color70[3] = 0;
-    s->unk9c = 2;
     s->unk20 = 4;
     v->lightSprite = s;
     s->color40[0] = 1.0f;
@@ -2343,40 +2375,14 @@ void Car::LoadTextures(const std::string& dir)
         s = (FlareSprite*)new Sprite;
         v->metersKmh = s;
         s->texture = v->cache->Load(b.c_str(), 0x441);
-        s->blendSrc = 5;
-        s->blendDst = 6;
-        s->color60[0] = 1.0f;
-    s->color60[1] = 1.0f;
-    s->color60[2] = 1.0f;
-    s->color60[3] = 1.0f;
-        s->unk20 = 2;
-        s->color40[0] = 1.0f;
-    s->color40[1] = 1.0f;
-    s->color40[2] = 1.0f;
-    s->color40[3] = 1.0f;
-        s->unk24 = 2;
-        s->unk98 = 0xf;
-        s->unk9c = 2;
+        MeterInit(s);s->color40[0] = 1.0f; s->color40[1] = 1.0f; s->color40[2] = 1.0f; s->color40[3] = 1.0f;s->unk24 = 2; s->unk98 = 0xf; s->unk9c = 2;
         ADD_SPRITE(v, s);
 
         AssignStd(b, dir + "OverlayMetersMph.tga");
         s = (FlareSprite*)new Sprite;
         v->metersMph = s;
         s->texture = v->cache->Load(b.c_str(), 0x441);
-        s->blendSrc = 5;
-        s->blendDst = 6;
-        s->color60[0] = 1.0f;
-    s->color60[1] = 1.0f;
-    s->color60[2] = 1.0f;
-    s->color60[3] = 1.0f;
-        s->unk20 = 2;
-        s->color40[0] = 1.0f;
-    s->color40[1] = 1.0f;
-    s->color40[2] = 1.0f;
-    s->color40[3] = 1.0f;
-        s->unk24 = 2;
-        s->unk98 = 0xf;
-        s->unk9c = 2;
+        MeterInit(s);s->color40[0] = 1.0f; s->color40[1] = 1.0f; s->color40[2] = 1.0f; s->color40[3] = 1.0f;s->unk24 = 2; s->unk98 = 0xf; s->unk9c = 2;
         ADD_SPRITE(v, s);
     }
 
@@ -2421,8 +2427,13 @@ void Car::LoadTextures(const std::string& dir)
 
 // ===== wiring helpers (0x4644b0 - 0x464940) =====
 // Light slot of the car (0x1c bytes; Car+0x1bd40 .. +0x1be90, twelve in groups of 3, 3, 2, 2, 2).
+struct CarLightPart {
+    void SetParent(void* parent);      // 0x4b2b30
+    BYTE unk0[0x14];
+    BYTE name[1];                      // 0x14: mesh name
+};
 struct CarLightRec {
-    ModelPart* light;                  // 0x00: the CarLight (flag byte at +0xc, intensity float at +0x130)
+    CarLightPart* light;               // 0x00: the CarLight (flag byte at +0xc, intensity float at +0x130)
     BYTE flag;                         // 0x04
     BYTE unk5[3];
     struct LightMesh* mesh;            // 0x08: the mesh of the light's name (light+0x14) in the body
@@ -2433,7 +2444,9 @@ struct CarLightRec {
 
 // The twelve light slots of the Car (Car+0x1bd40): head/tail/brake/reverse groups A (0-2), B (3-5), C (6-7), D (8-9), E (10-11).
 struct CarLightsView {
-    BYTE unk0[0x1bd40];
+    BYTE unk0[0x24];
+    struct LightBody* body;            // 0x24
+    BYTE unk28[0x1bd40 - 0x28];
     CarLightRec rec[12];               // 0x1bd40
 };
 
@@ -2476,114 +2489,85 @@ struct Int4 {
     int a, b, c, d;
 };
 
-extern "C" void fun_00464940();
-extern "C" void fun_004644b0();
-extern "C" void fun_0047c4f0();
-extern "C" void fun_00414360();
+// The objects AttachStage hands the stage values to: a shadow caster (wetness at +0x174), the lamp parts
+// (value at +0x124) and the marker at +0x1bd30 (a 16-byte colour at +0x88).
+struct StageShadow {
+    BYTE unk0[0x174];
+    float wetness;                     // 0x174
+};
+struct StagePart {
+    BYTE unk0[0x124];
+    int value;                         // 0x124
+};
+struct StageMarker {
+    BYTE unk0[0x88];
+    Int4 colour;                       // 0x88
+};
+
+// The flat Car fields AttachStage touches (the emitters are reached through CarObject).
+struct StageCarView {
+    BYTE unk0[0x14fc];
+    StageWiring* stage;                // 0x14fc
+    BYTE unk1500[0x1f18 - 0x1500];
+    StageShadow* shadow;               // 0x1f18
+    BYTE unk1f1c[0x1ffc - 0x1f1c];
+    int rainy;                         // 0x1ffc: the stage is wet
+    BYTE unk2000[4];
+    StagePart* part2004;               // 0x2004
+    StagePart* part2008;               // 0x2008
+    BYTE unk200c[0x1bce4 - 0x200c];
+    int objectValue;                   // 0x1bce4: object value used when kind == 2
+    int kind;                          // 0x1bce8
+    BYTE unk1bcec[0x1bd30 - 0x1bcec];
+    StageMarker* marker;               // 0x1bd30
+};
 
 // original: FUN_00464530
-__declspec(naked)
-// FUNCTION: RALLYTROPHY 0x464530
-void Car::FUN_00464530(Stage*, int)
+// NONMATCHING: RALLYTROPHY 0x464530 (323 vs 323 bytes, 26 differ: only the schedule of the five emitter texture stores around the SetColor push/lea; all 120 store orders give the same code; 2026-12-03: 5 static __forceinline helper groupings (3+2, 2+3, all five, exhaust store folded with SetColor) all give the identical 26 bytes; 2026-12-03b: ~20 more forms (direct member stores, void*/int types, colour pointer local/declared first, dust reference, SetColor before debris/exhaust) 25-26 bytes, no gain)
+void Car::FUN_00464530(Stage* stage, int)
 {
-    __asm {
-        push esi
-        mov esi, ecx
-        mov eax, dword ptr [esi + 0x1bce8]
-        test eax, eax
-        push edi
-        mov edi, dword ptr [esp + 0xc]
-        mov dword ptr [esi + 0x14fc], edi
-        je car_attach_stage_lights
-        cmp eax, 2
-        jne car_attach_stage_default_field
-        mov eax, dword ptr [esi + 0x1bce4]
-        jmp car_attach_stage_set_field
-    car_attach_stage_default_field:
-        mov eax, dword ptr [edi + 0x9e4]
-    car_attach_stage_set_field:
-        push eax
-        mov ecx, esi
-        call fun_00464940
-    car_attach_stage_lights:
-        fld dword ptr [edi + 0x1a0]
-        push ecx
-        fstp dword ptr [esp]
-        mov ecx, esi
-        call fun_004644b0
-        lea edx, [edi + 0x908]
-        lea eax, [esi + 0x2874]
-        mov ecx, 4
-    car_attach_stage_skid_loop:
-        mov dword ptr [eax], edx
-        add eax, 0x6558
-        dec ecx
-        jne car_attach_stage_skid_loop
-        mov eax, dword ptr [esi + 0x1f18]
-        test eax, eax
-        je car_attach_stage_after_wetness
-        fld dword ptr [edi + 0x230]
-        fstp dword ptr [eax + 0x174]
-    car_attach_stage_after_wetness:
-        mov eax, dword ptr [edi + 0x9e0]
-        mov ecx, dword ptr [edi + 0x9dc]
-        mov dword ptr [esi + 0x247c], eax
-        mov dword ptr [esi + 0x2224], eax
-        mov dword ptr [esi + 0x2350], eax
-        mov dword ptr [esi + 0x25ac], ecx
-        lea edx, [edi + 0x1f8]
-        push edx
-        lea ecx, [esi + 0x2358]
-        mov dword ptr [esi + 0x270c], eax
-        call fun_0047c4f0
-        mov eax, dword ptr [esi + 0x1bd30]
-        test eax, eax
-        je car_attach_stage_after_shadow
-        mov ecx, dword ptr [esi + 0x14fc]
-        add ecx, 0x208
-        mov edx, dword ptr [ecx]
-        add eax, 0x88
-        mov dword ptr [eax], edx
-        mov edx, dword ptr [ecx + 4]
-        mov dword ptr [eax + 4], edx
-        mov edx, dword ptr [ecx + 8]
-        mov ecx, dword ptr [ecx + 0xc]
-        mov dword ptr [eax + 8], edx
-        mov dword ptr [eax + 0xc], ecx
-    car_attach_stage_after_shadow:
-        mov eax, dword ptr [esi + 0x2004]
-        test eax, eax
-        je car_attach_stage_after_light
-        mov edx, dword ptr [edi + 0x9e0]
-        mov ecx, dword ptr [edx]
-        mov dword ptr [eax + 0x124], ecx
-    car_attach_stage_after_light:
-        push ebx
-        mov ebx, dword ptr [esi + 0x2008]
-        test ebx, ebx
-        je car_attach_stage_after_light_source
-        mov ecx, edi
-        call fun_00414360
-        mov dword ptr [ebx + 0x124], eax
-    car_attach_stage_after_light_source:
-        mov eax, dword ptr [esi + 0x14fc]
-        xor ecx, ecx
-        test eax, eax
-        pop ebx
-        je car_attach_stage_dry
-        cmp dword ptr [eax + 0x22c], 1
-        jne car_attach_stage_dry
-        mov eax, 1
-        pop edi
-        mov dword ptr [esi + 0x1ffc], eax
-        pop esi
-        ret 8
-    car_attach_stage_dry:
-        pop edi
-        mov dword ptr [esi + 0x1ffc], ecx
-        pop esi
-        ret 8
+    StageCarView* v = (StageCarView*)this;
+    CarObject* c = (CarObject*)this;
+    StageWiring* w = (StageWiring*)stage;
+    v->stage = w;
+    if (v->kind != 0) {
+        int value;
+        if (v->kind == 2) {
+            value = v->objectValue;
+        } else {
+            value = w->unk9e4;
+        }
+        SetObjectField(value);
     }
+    SetLightIntensity(PassFloat(w->lightLevel));
+    for (int i = 0; i < 4; i++) {
+        c->skid[i].texture = &w->skidMarkData;
+    }
+    if (v->shadow) {
+        v->shadow->wetness = PassFloat(w->wetness);
+    }
+    int* tex = w->unk9e0;
+    int dirt = w->unk9dc;
+    c->dust.texture = tex;
+    c->spray.texture = tex;
+    c->smokeB.texture = tex;
+    c->debris.texture = (void*)dirt;
+    c->exhaust.texture = tex;
+    c->dust.SetColor(&w->effectColor);
+    if (v->marker) {
+        v->marker->colour = *(Int4*)v->stage->shadowColour;
+    }
+    if (v->part2004) {
+        v->part2004->value = *w->unk9e0;
+    }
+    if (v->part2008) {
+        v->part2008->value = (int)w->Func414360();
+    }
+    int wet = 0;
+    if (v->stage && v->stage->rainy == 1) {
+        wet = 1;
+    }
+    v->rainy = wet;
 }
 
 // original: FUN_00464680
@@ -2609,135 +2593,54 @@ struct MeshOwner {
 struct BodyMeshList {
     MeshOwner* At(int index);          // 0x4a6800
 };
-
-extern "C" void* fun_004a6800();
-extern "C" void fun_004b2b30();
-extern "C" void* fun_004b9790();
+struct LightBody {
+    BYTE unk0[0x124];
+    BodyMeshList meshes;               // 0x124
+};
 
 // original: FUN_004646c0
-__declspec(naked)
 // FUNCTION: RALLYTROPHY 0x4646c0
 void Car::AttachLights()
 {
-    __asm {
-        push ecx
-        push ebx
-        push ebp
-        push esi
-        push edi
-        mov edi, ecx
-        mov ecx, dword ptr [edi + 0x24]
-        push 0
-        add ecx, 0x124
-        call fun_004a6800
-        mov ebx, eax
-        lea esi, [edi + 0x1bd40]
-        mov dword ptr [esp + 0x10], 3
-    car_attach_lights_loop3:
-        mov ebp, dword ptr [esi]
-        test ebp, ebp
-        je car_attach_lights_b
-        mov eax, dword ptr [edi + 0x24]
-        push eax
-        mov ecx, ebp
-        call fun_004b2b30
-        add ebp, 0x14
-        push ebp
-        mov ecx, ebx
-        call fun_004b9790
-        mov dword ptr [esi + 8], eax
-        mov byte ptr [esi + 4], 0
-        mov eax, dword ptr [esi + 0xc]
-        test eax, eax
-        je car_attach_lights_b
-        mov ecx, dword ptr [esi + 0x10]
-        mov dword ptr [eax], ecx
-    car_attach_lights_b:
-        mov ebp, dword ptr [esi + 0x54]
-        test ebp, ebp
-        je car_attach_lights_next3
-        mov edx, dword ptr [edi + 0x24]
-        push edx
-        mov ecx, ebp
-        call fun_004b2b30
-        add ebp, 0x14
-        push ebp
-        mov ecx, ebx
-        call fun_004b9790
-        mov dword ptr [esi + 0x5c], eax
-        mov byte ptr [esi + 0x58], 0
-        mov eax, dword ptr [esi + 0x60]
-        test eax, eax
-        je car_attach_lights_next3
-        mov ecx, dword ptr [esi + 0x64]
-        mov dword ptr [eax], ecx
-    car_attach_lights_next3:
-        mov eax, dword ptr [esp + 0x10]
-        add esi, 0x1c
-        dec eax
-        mov dword ptr [esp + 0x10], eax
-        jne car_attach_lights_loop3
-        lea esi, [edi + 0x1be20]
-        mov dword ptr [esp + 0x10], 2
-    car_attach_lights_loop2:
-        mov ebp, dword ptr [esi]
-        test ebp, ebp
-        je car_attach_lights_c
-        mov edx, dword ptr [edi + 0x24]
-        push edx
-        mov ecx, ebp
-        call fun_004b2b30
-        add ebp, 0x14
-        push ebp
-        mov ecx, ebx
-        call fun_004b9790
-        mov dword ptr [esi + 8], eax
-        mov byte ptr [esi + 4], 0
-        mov eax, dword ptr [esi + 0xc]
-        test eax, eax
-        je car_attach_lights_c
-        mov ecx, dword ptr [esi + 0x10]
-        mov dword ptr [eax], ecx
-    car_attach_lights_c:
-        mov ebp, dword ptr [esi - 0x38]
-        test ebp, ebp
-        je car_attach_lights_e
-        mov edx, dword ptr [edi + 0x24]
-        push edx
-        mov ecx, ebp
-        call fun_004b2b30
-        add ebp, 0x14
-        push ebp
-        mov ecx, ebx
-        call fun_004b9790
-        mov dword ptr [esi - 0x30], eax
-        mov byte ptr [esi - 0x34], 0
-    car_attach_lights_e:
-        mov ebp, dword ptr [esi + 0x38]
-        test ebp, ebp
-        je car_attach_lights_next2
-        mov eax, dword ptr [edi + 0x24]
-        push eax
-        mov ecx, ebp
-        call fun_004b2b30
-        add ebp, 0x14
-        push ebp
-        mov ecx, ebx
-        call fun_004b9790
-        mov dword ptr [esi + 0x40], eax
-        mov byte ptr [esi + 0x3c], 0
-    car_attach_lights_next2:
-        mov eax, dword ptr [esp + 0x10]
-        add esi, 0x1c
-        dec eax
-        mov dword ptr [esp + 0x10], eax
-        jne car_attach_lights_loop2
-        pop edi
-        pop esi
-        pop ebp
-        pop ebx
-        pop ecx
-        ret
+    CarLightsView* v = (CarLightsView*)this;
+    MeshOwner* owner = v->body->meshes.At(0);
+    for (int i = 0; i < 3; i++) {
+        if (v->rec[i].light) {
+            v->rec[i].light->SetParent(v->body);
+            v->rec[i].mesh = owner->Find(v->rec[i].light->name);
+            v->rec[i].flag = 0;
+            if (v->rec[i].target) {
+                *v->rec[i].target = v->rec[i].value;
+            }
+        }
+        if (v->rec[i + 3].light) {
+            v->rec[i + 3].light->SetParent(v->body);
+            v->rec[i + 3].mesh = owner->Find(v->rec[i + 3].light->name);
+            v->rec[i + 3].flag = 0;
+            if (v->rec[i + 3].target) {
+                *v->rec[i + 3].target = v->rec[i + 3].value;
+            }
+        }
+    }
+    for (int j = 0; j < 2; j++) {
+        if (v->rec[j + 8].light) {
+            v->rec[j + 8].light->SetParent(v->body);
+            v->rec[j + 8].mesh = owner->Find(v->rec[j + 8].light->name);
+            v->rec[j + 8].flag = 0;
+            if (v->rec[j + 8].target) {
+                *v->rec[j + 8].target = v->rec[j + 8].value;
+            }
+        }
+        if (v->rec[j + 6].light) {
+            v->rec[j + 6].light->SetParent(v->body);
+            v->rec[j + 6].mesh = owner->Find(v->rec[j + 6].light->name);
+            v->rec[j + 6].flag = 0;
+        }
+        if (v->rec[j + 10].light) {
+            v->rec[j + 10].light->SetParent(v->body);
+            v->rec[j + 10].mesh = owner->Find(v->rec[j + 10].light->name);
+            v->rec[j + 10].flag = 0;
+        }
     }
 }
 

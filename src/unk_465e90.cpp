@@ -295,9 +295,10 @@ static __forceinline void Put3(float* d, const TyreF3& r, const float* k)
 static __forceinline void Put3x(float* d, const TyreF3& r, const float* k)
 {
     *(int*)&d[0] = r.i[0];
-    { float c_ = k[0]; d[0] = c_ * d[0]; }
+    float v0 = k[0] * d[0];
     *(int*)&d[1] = r.i[1];
-    *(int*)&d[2] = r.i[2];
+    *(volatile int*)&d[2] = r.i[2]; // fakematch: orders the d[1]/d[2] copy stores like the original
+    d[0] = v0;
     { float c_ = k[1]; d[1] = c_ * d[1]; }
     { float c_ = k[2]; d[2] = c_ * d[2]; }
 }
@@ -316,7 +317,10 @@ static __forceinline void Put2x(float* d, const TyreF2& r, const float* k)
     *(int*)&d[1] = r.i[1];
     { float c_ = d[1]; d[1] = k[1] * c_; }
 }
-// NONMATCHING: RALLYTROPHY 0x465e90
+// FUNCTION: RALLYTROPHY 0x465e90
+// 2026-12-03: matched with a volatile d[2] store in Put3x (fakematch); earlier history follows.
+// 2026-11-18 iteration 17: Put3x copy1/copy2 as swapped statements or one 8-byte pair copy: same 4 bytes; int locals for the two values 33-34; d[0] = v0 before or between the copies 10.
+// 2026-11-18: Put3x holds the x[0] product in a local (`float v0 = k[0]*d[0]; copy1; copy2; d[0] = v0;`): x[0] fstp now precedes the next lea; raw 4 -> 2 lines (1 insn: copy1/copy2 stores swapped, ours copy2 first). No change from: double temp + (float) cast (worse 12-26), x0 store helper, named/by-value temp, Bal(1) 3/6/9, copy-order/scale-order permutations (all >= 2, mostly worse).
 // 2026-11-17 (Claude): zFriction through Put2x (copy0, k-first scale0, copy1, d-first scale1): 4 -> 2 insns. Left: x[0] fstp after the next GetVector2 temp lea in ours (orig stores first); all 90 legal Put3x statement orders and a Put2c helper for c: no change.
 // 1649 vs 1644 bytes. Strings (PathString: out-of-line _Tidy, inline assign), the nine key-template copies, the
 // digit patching and the per-surface fld/fmul/fstp sequence match; open: the induction pointer is biased to record+0x10
@@ -410,60 +414,24 @@ static inline void SetRate(float* dst, float rate)
     *dst = rate;
 }
 
-// FUNCTION: RALLYTROPHY 0x466520
+// NONMATCHING: RALLYTROPHY 0x466520
+// built 100 vs original 111 bytes: the original re-reads setup.value[2] from [this+8] before the 2nd..4th table loads; we keep it
+// in eax. Tried plain stores (int copies), SetRate helper, inline getter for the index.
 // SYMBOL: ?FUN_00466520@Car@@QAEXH@Z
 // original: FUN_00466520
-// Plain binary observation: the four setup-derived values are stored before the four ApplyWheel calls.
-// Raw call displacements target ApplyWheel at 0x45a7a0 in the fixed-address reference image.
-__declspec(naked) void Car::FUN_00466520(int value)
+// Suspension preset: the four setup-derived values are stored before the four ApplyWheel calls.
+void Car::FUN_00466520(int value)
 {
-    __asm {
-        mov eax, dword ptr [esp+4]
-        push esi
-        mov esi, ecx
-        mov dword ptr [esi+8], eax
-        fld dword ptr [esi+eax*4+1138h]
-        fstp dword ptr [esi+0d00h]
-        mov eax, dword ptr [esi+8]
-        fld dword ptr [esi+eax*4+1138h]
-        push 0
-        fstp dword ptr [esi+0d34h]
-        mov ecx, dword ptr [esi+8]
-        fld dword ptr [esi+ecx*4+11fch]
-        mov ecx, esi
-        fstp dword ptr [esi+0d68h]
-        mov edx, dword ptr [esi+8]
-        fld dword ptr [esi+edx*4+11fch]
-        fstp dword ptr [esi+0d9ch]
-        __emit 0xe8
-        __emit 0x30
-        __emit 0x42
-        __emit 0xff
-        __emit 0xff
-        push 1
-        mov ecx, esi
-        __emit 0xe8
-        __emit 0x27
-        __emit 0x42
-        __emit 0xff
-        __emit 0xff
-        push 2
-        mov ecx, esi
-        __emit 0xe8
-        __emit 0x1e
-        __emit 0x42
-        __emit 0xff
-        __emit 0xff
-        push 3
-        mov ecx, esi
-        __emit 0xe8
-        __emit 0x15
-        __emit 0x42
-        __emit 0xff
-        __emit 0xff
-        pop esi
-        ret 4
-    }
+    CarSetupView* v = (CarSetupView*)this;
+    v->setup.value[2] = value;
+    SetRate(&v->spring0, v->springTable[v->setup.value[2]]);
+    SetRate(&v->spring1, v->springTable[v->setup.value[2]]);
+    SetRate(&v->damper0, v->damperTable[v->setup.value[2]]);
+    SetRate(&v->damper1, v->damperTable[v->setup.value[2]]);
+    v->ApplyWheel(0);
+    v->ApplyWheel(1);
+    v->ApplyWheel(2);
+    v->ApplyWheel(3);
 }
 
 // original: FUN_00466590

@@ -28,17 +28,20 @@ struct CContact {                     // 0x50-byte element of body+0x238
     Vec3 v;                           // 0x24
     char pad[0x50 - 0x30];
 };
-struct CShape {                       // 0x34-byte triangle shape helper
-    char d[0x34];
+// Triangle vertices, edges from vertex 0, unit normal and plane offset (0x34 bytes); shared by Tri3 and CShape.
+struct TriangleProjection {
+    const float* v[3];
+    float e[3], f[3], n[3], d;
+    int Coplanar();
+    int Edges(const float* a,const float* b);
+    int Point(const float* p,const float* a,const float* b,const float* c);
+    int Contains(const float* p);
+};
+struct CShape : TriangleProjection { // 0x34-byte triangle shape helper
     ~CShape() {}
     void Init(float* a, float* b, float* c, float* n, float dd);     // 0x4b5920
     int Test(float* a, float* b, float* c, float* n, float dd);      // 0x4b59b0
     float Edge(float* a, float* b, float* hit, float* tmp);          // 0x4b6800
-};
-struct CPairSet {                     // static pair set DAT_00508510
-    void Clear();                     // 0x402d70
-    int Test(unsigned a, int b);      // 0x402e40
-    void Set(unsigned a, int b);      // 0x402da0
 };
 struct CPointVel {                    // body seen through 0x4204f0
     Vec3 PointVel(const Vec3& p);     // 0x4204f0

@@ -1,13 +1,19 @@
 // CarBody (Car+0x24 rigid body): lifecycle and integrator, 0x41b9e0-0x41c3?? Types: include/unk_41b9e0.h.
 #include "unk_41b9e0.h"
+#include "unk_402d70.h"
 
 extern float DAT_004e1348;
-struct StaticObj {
-    StaticObj();                        // 0x402ca0
-};
+
+// Compiler-generated $E initialiser and atexit registration of this global.
+HashMap DAT_00508510;
+
 // FUNCTION: RALLYTROPHY 0x41ba30
 // SYMBOL: _$E14
-StaticObj DAT_00508510;
+void Anchor41ba30();
+
+// FUNCTION: RALLYTROPHY 0x41ba40
+// SYMBOL: _$E16
+void Anchor41ba40();
 
 
 // FUNCTION: RALLYTROPHY 0x41b9e0
@@ -18,1514 +24,143 @@ void BodyAttachRef::Update()
     }
 }
 
-__declspec(naked)
-// PE transcription preserves the original x87 plane expression and sign-bit mask test.
-// FUNCTION: RALLYTROPHY 0x41ba60
-unsigned int CarBody::PlaneMask(const float*, const float*)
+static __forceinline void Z3(ScenePoint& v){ v.z = 0; v.y = 0; v.x = 0; }
+
+// NONMATCHING: RALLYTROPHY 0x41ba60
+// 75/75 bytes, 6 differ: plane term p[1]*q[0] loads in the other fld/fmul order and the sign temp sits in the planes slot (esp+0xc) instead of esp+0x10; ~12 source shapes tried.
+// Today: 24 operand-order/accumulate forms are all identical (6 bytes); a dummy `const float* r = p;` with `r[1] * q[0]` fixes the fmul order (2 bytes left, only the sign temp slot esp+0xc vs 0x10) but is a steering copy, not kept; decl-order/loop-form/planes++ variants leave the slot unchanged.
+// Later 2026-12-03: ~30 more forms (float copies of p, sign copy locals, extra locals, planes/p reassigned): none fix the slot. The original's sign temp is p's dead arg slot (esp+0x10 after 2 pushes), ours reuses planes' slot (esp+0xc).
+// Bit i is set when p lies on the negative side of plane i (6 planes of a,b,c,d).
+// 2026-12-03 (late): advancing `planes` itself (planes++, planes += 4) instead of a q pointer fixes the fmul order: 6 -> 2.
+// Left: the sign temp lands in planes' dead arg slot [esp+0xc]; the original uses p's [esp+0x10]. Tried d declared outside
+// the loop, mask/bit order, countdown loop, `>> 31` / `(int) < 0` / byte sign tests: no slot change.
+unsigned int CarBody::PlaneMask(const float* planes, const float* p)
 {
-    __asm {
-        _emit 08bh
-        _emit 04ch
-        _emit 024h
-        _emit 004h
-        _emit 056h
-        _emit 08bh
-        _emit 074h
-        _emit 024h
-        _emit 00ch
-        _emit 057h
-        _emit 033h
-        _emit 0c0h
-        _emit 0bah
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 083h
-        _emit 0c1h
-        _emit 004h
-        _emit 0bfh
-        _emit 006h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 0d9h
-        _emit 041h
-        _emit 0fch
-        _emit 0d8h
-        _emit 00eh
-        _emit 0d9h
-        _emit 041h
-        _emit 004h
-        _emit 0d8h
-        _emit 04eh
-        _emit 008h
-        _emit 0deh
-        _emit 0c1h
-        _emit 0d9h
-        _emit 046h
-        _emit 004h
-        _emit 0d8h
-        _emit 009h
-        _emit 0deh
-        _emit 0c1h
-        _emit 0d8h
-        _emit 061h
-        _emit 008h
-        _emit 0d9h
-        _emit 05ch
-        _emit 024h
-        _emit 010h
-        _emit 0f7h
-        _emit 044h
-        _emit 024h
-        _emit 010h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 080h
-        _emit 074h
-        _emit 002h
-        _emit 00bh
-        _emit 0c2h
-        _emit 0d1h
-        _emit 0e2h
-        _emit 083h
-        _emit 0c1h
-        _emit 010h
-        _emit 04fh
-        _emit 075h
-        _emit 0d1h
-        _emit 05fh
-        _emit 05eh
-        _emit 0c3h
+    unsigned int mask = 0;
+    unsigned int bit = 1;
+    planes++;
+    for (int i = 0; i < 6; i++) {
+        float d = planes[-1] * p[0];
+        d += planes[1] * p[2];
+        d = planes[0] * p[1] + d;
+        d -= planes[2];
+        if (*(DWORD*)&d & 0x80000000)
+            mask |= bit;
+        bit <<= 1;
+        planes += 4;
     }
+    return mask;
 }
 
-__declspec(naked)
 // FUNCTION: RALLYTROPHY 0x41be00
 void CarBody::Reset()
 {
+    Z3(linMom);
+    Z3(angMom);
+    Z3(vel);
+    Z3(angVel);
+    Z3(force);
+    Z3(torque);
+    Z3(force2);
+    d268 = 0;
+    d240.x = 0;
+    Z3(torque2);
+    dt = 0;
+    src14c.Init(&rot);
+    FUN_0041c540();
+    d23c = 0;
+}
+
+// Hand-written x87 block in the original (inline assembler, pointers live in stack locals, which is what gives
+// Integrate its EBP frame): out = v * upper 3x3 of m, row-vector convention (see Xform in unk_4ba440.cpp).
+inline void Rot3(float* o, const float* v, const float* m)
+{
     __asm {
-        _emit 056h
-        _emit 08bh
-        _emit 0f1h
-        _emit 057h
-        _emit 033h
-        _emit 0ffh
-        _emit 089h
-        _emit 0beh
-        _emit 0a4h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 0beh
-        _emit 0a0h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 0beh
-        _emit 09ch
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 0beh
-        _emit 0b0h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 0beh
-        _emit 0ach
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 0beh
-        _emit 0a8h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 0beh
-        _emit 0d4h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 0beh
-        _emit 0d0h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 0beh
-        _emit 0cch
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 0beh
-        _emit 0e0h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 0beh
-        _emit 0dch
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 0beh
-        _emit 0d8h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 0beh
-        _emit 0ech
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 0beh
-        _emit 0e8h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 0beh
-        _emit 0e4h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 0beh
-        _emit 0f8h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 0beh
-        _emit 0f4h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 0beh
-        _emit 0f0h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 08dh
-        _emit 046h
-        _emit 020h
-        _emit 089h
-        _emit 0beh
-        _emit 004h
-        _emit 002h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 0beh
-        _emit 000h
-        _emit 002h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 0beh
-        _emit 0fch
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 050h
-        _emit 08dh
-        _emit 08eh
-        _emit 04ch
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 0beh
-        _emit 068h
-        _emit 002h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 0beh
-        _emit 040h
-        _emit 002h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 0beh
-        _emit 010h
-        _emit 002h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 0beh
-        _emit 00ch
-        _emit 002h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 0beh
-        _emit 008h
-        _emit 002h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 0beh
-        _emit 014h
-        _emit 002h
-        _emit 000h
-        _emit 000h
-        _emit 0e8h
-        _emit 089h
-        _emit 092h
-        _emit 009h
-        _emit 000h
-        _emit 08bh
-        _emit 0ceh
-        _emit 0e8h
-        _emit 082h
-        _emit 006h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 0beh
-        _emit 03ch
-        _emit 002h
-        _emit 000h
-        _emit 000h
-        _emit 05fh
-        _emit 05eh
-        _emit 0c3h
+        mov ecx, v
+        mov edx, m
+        mov eax, o
+        fld dword ptr [ecx]
+        fmul dword ptr [edx]
+        fld dword ptr [ecx]
+        fmul dword ptr [edx+4]
+        fld dword ptr [ecx]
+        fmul dword ptr [edx+8]
+        fld dword ptr [ecx+4]
+        fmul dword ptr [edx+0x10]
+        fld dword ptr [ecx+4]
+        fmul dword ptr [edx+0x14]
+        fld dword ptr [ecx+4]
+        fmul dword ptr [edx+0x18]
+        fxch st(2)
+        faddp st(5), st
+        faddp st(3), st
+        faddp st(1), st
+        fld dword ptr [ecx+8]
+        fmul dword ptr [edx+0x20]
+        fld dword ptr [ecx+8]
+        fmul dword ptr [edx+0x24]
+        fld dword ptr [ecx+8]
+        fmul dword ptr [edx+0x28]
+        fxch st(2)
+        faddp st(5), st
+        faddp st(3), st
+        faddp st(1), st
+        fxch st(2)
+        fstp dword ptr [eax]
+        fstp dword ptr [eax+4]
+        fstp dword ptr [eax+8]
     }
 }
 
-__declspec(naked)
-// FUNCTION: RALLYTROPHY 0x41c010
+static __forceinline IV ScaledCopy(IV v, float k) { v.x *= k; v.y *= k; v.z *= k; return v; }
+
+// NONMATCHING: RALLYTROPHY 0x41c010
+// built 517 vs original 523 bytes (~420 differ; EBP frame and the Rot3 block match). Left: the original reads force/torque.x straight into st0
+// and copies only y,z to stack temps with k=dt in a stack slot, and its zero stores sit after the angMom adds; ours keeps x in a temp and hoists the
+// stores. Tried Scale/ScaleBy/by-value/AddScaled/pointer helper shapes.
 void CarBody::Integrate()
 {
-    __asm {
-        _emit 055h
-        _emit 08bh
-        _emit 0ech
-        _emit 083h
-        _emit 0ech
-        _emit 018h
-        _emit 08bh
-        _emit 081h
-        _emit 0e8h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 0d9h
-        _emit 081h
-        _emit 0e4h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 08bh
-        _emit 091h
-        _emit 0ech
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 045h
-        _emit 0ech
-        _emit 08bh
-        _emit 081h
-        _emit 014h
-        _emit 002h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 045h
-        _emit 0fch
-        _emit 0d8h
-        _emit 04dh
-        _emit 0fch
-        _emit 0d9h
-        _emit 045h
-        _emit 0ech
-        _emit 089h
-        _emit 055h
-        _emit 0f0h
-        _emit 0d8h
-        _emit 04dh
-        _emit 0fch
-        _emit 0d9h
-        _emit 05dh
-        _emit 0ech
-        _emit 0d9h
-        _emit 045h
-        _emit 0f0h
-        _emit 0d8h
-        _emit 04dh
-        _emit 0fch
-        _emit 0d9h
-        _emit 05dh
-        _emit 0f0h
-        _emit 0d8h
-        _emit 081h
-        _emit 09ch
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 0d9h
-        _emit 099h
-        _emit 09ch
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 0d9h
-        _emit 045h
-        _emit 0ech
-        _emit 0d8h
-        _emit 081h
-        _emit 0a0h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 0d9h
-        _emit 099h
-        _emit 0a0h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 0d9h
-        _emit 045h
-        _emit 0f0h
-        _emit 0d8h
-        _emit 081h
-        _emit 0a4h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 0d9h
-        _emit 099h
-        _emit 0a4h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 0d9h
-        _emit 081h
-        _emit 0fch
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 0d8h
-        _emit 081h
-        _emit 09ch
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 0d9h
-        _emit 099h
-        _emit 09ch
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 0d9h
-        _emit 081h
-        _emit 000h
-        _emit 002h
-        _emit 000h
-        _emit 000h
-        _emit 0d8h
-        _emit 081h
-        _emit 0a0h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 0d9h
-        _emit 099h
-        _emit 0a0h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 08bh
-        _emit 091h
-        _emit 0f4h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 0d9h
-        _emit 081h
-        _emit 004h
-        _emit 002h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 055h
-        _emit 0ech
-        _emit 0d8h
-        _emit 081h
-        _emit 0a4h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 08bh
-        _emit 091h
-        _emit 014h
-        _emit 002h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 055h
-        _emit 0fch
-        _emit 033h
-        _emit 0d2h
-        _emit 0d9h
-        _emit 099h
-        _emit 0a4h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 08bh
-        _emit 081h
-        _emit 0f8h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 0d9h
-        _emit 081h
-        _emit 0f0h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 045h
-        _emit 0f0h
-        _emit 0d8h
-        _emit 04dh
-        _emit 0fch
-        _emit 08dh
-        _emit 081h
-        _emit 0a8h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 0d9h
-        _emit 045h
-        _emit 0ech
-        _emit 0d8h
-        _emit 04dh
-        _emit 0fch
-        _emit 0d9h
-        _emit 05dh
-        _emit 0ech
-        _emit 0d9h
-        _emit 045h
-        _emit 0f0h
-        _emit 0d8h
-        _emit 04dh
-        _emit 0fch
-        _emit 0d9h
-        _emit 05dh
-        _emit 0f0h
-        _emit 0d8h
-        _emit 000h
-        _emit 0d9h
-        _emit 018h
-        _emit 0d9h
-        _emit 045h
-        _emit 0ech
-        _emit 0d8h
-        _emit 040h
-        _emit 004h
-        _emit 0d9h
-        _emit 058h
-        _emit 004h
-        _emit 0d9h
-        _emit 045h
-        _emit 0f0h
-        _emit 0d8h
-        _emit 040h
-        _emit 008h
-        _emit 0d9h
-        _emit 058h
-        _emit 008h
-        _emit 0d9h
-        _emit 081h
-        _emit 008h
-        _emit 002h
-        _emit 000h
-        _emit 000h
-        _emit 0d8h
-        _emit 000h
-        _emit 0d9h
-        _emit 018h
-        _emit 089h
-        _emit 091h
-        _emit 0e4h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 0d9h
-        _emit 081h
-        _emit 00ch
-        _emit 002h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 091h
-        _emit 0f0h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 0d8h
-        _emit 040h
-        _emit 004h
-        _emit 089h
-        _emit 091h
-        _emit 0fch
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 091h
-        _emit 008h
-        _emit 002h
-        _emit 000h
-        _emit 000h
-        _emit 0d9h
-        _emit 058h
-        _emit 004h
-        _emit 089h
-        _emit 091h
-        _emit 0e8h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 0d9h
-        _emit 081h
-        _emit 010h
-        _emit 002h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 091h
-        _emit 0f4h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 0d8h
-        _emit 040h
-        _emit 008h
-        _emit 089h
-        _emit 091h
-        _emit 000h
-        _emit 002h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 091h
-        _emit 00ch
-        _emit 002h
-        _emit 000h
-        _emit 000h
-        _emit 0d9h
-        _emit 058h
-        _emit 008h
-        _emit 089h
-        _emit 091h
-        _emit 0ech
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 091h
-        _emit 0f8h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 091h
-        _emit 004h
-        _emit 002h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 091h
-        _emit 010h
-        _emit 002h
-        _emit 000h
-        _emit 000h
-        _emit 08bh
-        _emit 091h
-        _emit 09ch
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 091h
-        _emit 0cch
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 08bh
-        _emit 091h
-        _emit 0a0h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 091h
-        _emit 0d0h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 08bh
-        _emit 091h
-        _emit 0a4h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 0d9h
-        _emit 081h
-        _emit 030h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 091h
-        _emit 0d4h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 0d9h
-        _emit 0c0h
-        _emit 08dh
-        _emit 091h
-        _emit 05ch
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 0d8h
-        _emit 089h
-        _emit 0cch
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 081h
-        _emit 0c1h
-        _emit 0d8h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 055h
-        _emit 0f8h
-        _emit 089h
-        _emit 045h
-        _emit 0f4h
-        _emit 0d9h
-        _emit 059h
-        _emit 0f4h
-        _emit 089h
-        _emit 04dh
-        _emit 0fch
-        _emit 0d9h
-        _emit 0c0h
-        _emit 0d8h
-        _emit 049h
-        _emit 0f8h
-        _emit 0d9h
-        _emit 059h
-        _emit 0f8h
-        _emit 0d8h
-        _emit 049h
-        _emit 0fch
-        _emit 0d9h
-        _emit 059h
-        _emit 0fch
-        _emit 08bh
-        _emit 04dh
-        _emit 0f4h
-        _emit 08bh
-        _emit 055h
-        _emit 0f8h
-        _emit 08bh
-        _emit 045h
-        _emit 0fch
-        _emit 0d9h
-        _emit 001h
-        _emit 0d8h
-        _emit 00ah
-        _emit 0d9h
-        _emit 001h
-        _emit 0d8h
-        _emit 04ah
-        _emit 004h
-        _emit 0d9h
-        _emit 001h
-        _emit 0d8h
-        _emit 04ah
-        _emit 008h
-        _emit 0d9h
-        _emit 041h
-        _emit 004h
-        _emit 0d8h
-        _emit 04ah
-        _emit 010h
-        _emit 0d9h
-        _emit 041h
-        _emit 004h
-        _emit 0d8h
-        _emit 04ah
-        _emit 014h
-        _emit 0d9h
-        _emit 041h
-        _emit 004h
-        _emit 0d8h
-        _emit 04ah
-        _emit 018h
-        _emit 0d9h
-        _emit 0cah
-        _emit 0deh
-        _emit 0c5h
-        _emit 0deh
-        _emit 0c3h
-        _emit 0deh
-        _emit 0c1h
-        _emit 0d9h
-        _emit 041h
-        _emit 008h
-        _emit 0d8h
-        _emit 04ah
-        _emit 020h
-        _emit 0d9h
-        _emit 041h
-        _emit 008h
-        _emit 0d8h
-        _emit 04ah
-        _emit 024h
-        _emit 0d9h
-        _emit 041h
-        _emit 008h
-        _emit 0d8h
-        _emit 04ah
-        _emit 028h
-        _emit 0d9h
-        _emit 0cah
-        _emit 0deh
-        _emit 0c5h
-        _emit 0deh
-        _emit 0c3h
-        _emit 0deh
-        _emit 0c1h
-        _emit 0d9h
-        _emit 0cah
-        _emit 0d9h
-        _emit 018h
-        _emit 0d9h
-        _emit 058h
-        _emit 004h
-        _emit 0d9h
-        _emit 058h
-        _emit 008h
-        _emit 08bh
-        _emit 0e5h
-        _emit 05dh
-        _emit 0c3h
-    }
+    *(IV*)&linMom += ScaledCopy(*(IV*)&force, dt);
+    linMom += force2;
+    *(IV*)&angMom += ScaledCopy(*(IV*)&torque, dt);
+    angMom += torque2;
+    force.x = 0; torque.x = 0; force2.x = 0; torque2.x = 0;
+    force.y = 0; torque.y = 0; force2.y = 0; torque2.y = 0;
+    force.z = 0; torque.z = 0; force2.z = 0; torque2.z = 0;
+    vel = linMom;
+    ScaleBy(*(IV*)&vel, invMass);
+    Rot3(&angVel.x, &angMom.x, inertia.m);
 }
-__declspec(naked)
+
 // FUNCTION: RALLYTROPHY 0x41c220
-void CarBody::Damp(float, float)
+void CarBody::Damp(float a, float b)
 {
-    __asm {
-        _emit 055h
-        _emit 08bh
-        _emit 0ech
-        _emit 06ah
-        _emit 0ffh
-        _emit 068h
-        _emit 050h
-        _emit 05eh
-        _emit 04dh
-        _emit 000h
-        _emit 064h
-        _emit 0a1h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 050h
-        _emit 064h
-        _emit 089h
-        _emit 025h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 083h
-        _emit 0ech
-        _emit 034h
-        _emit 08bh
-        _emit 045h
-        _emit 008h
-        _emit 053h
-        _emit 056h
-        _emit 057h
-        _emit 08bh
-        _emit 0f1h
-        _emit 050h
-        _emit 08dh
-        _emit 04dh
-        _emit 0e4h
-        _emit 08dh
-        _emit 0beh
-        _emit 09ch
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 051h
-        _emit 08bh
-        _emit 0cfh
-        _emit 0e8h
-        _emit 06bh
-        _emit 0eeh
-        _emit 0feh
-        _emit 0ffh
-        _emit 08bh
-        _emit 096h
-        _emit 014h
-        _emit 002h
-        _emit 000h
-        _emit 000h
-        _emit 052h
-        _emit 08dh
-        _emit 04dh
-        _emit 0d8h
-        _emit 051h
-        _emit 08bh
-        _emit 0c8h
-        _emit 0c7h
-        _emit 045h
-        _emit 0fch
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 0e8h
-        _emit 052h
-        _emit 0eeh
-        _emit 0feh
-        _emit 0ffh
-        _emit 0d9h
-        _emit 007h
-        _emit 0d8h
-        _emit 020h
-        _emit 08bh
-        _emit 055h
-        _emit 00ch
-        _emit 052h
-        _emit 08dh
-        _emit 09eh
-        _emit 0a8h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 0d9h
-        _emit 01fh
-        _emit 08bh
-        _emit 0cbh
-        _emit 0d9h
-        _emit 047h
-        _emit 004h
-        _emit 0c7h
-        _emit 045h
-        _emit 0fch
-        _emit 0ffh
-        _emit 0ffh
-        _emit 0ffh
-        _emit 0ffh
-        _emit 0d8h
-        _emit 060h
-        _emit 004h
-        _emit 0d9h
-        _emit 05fh
-        _emit 004h
-        _emit 0d9h
-        _emit 047h
-        _emit 008h
-        _emit 0d8h
-        _emit 060h
-        _emit 008h
-        _emit 08dh
-        _emit 045h
-        _emit 0cch
-        _emit 050h
-        _emit 0d9h
-        _emit 05fh
-        _emit 008h
-        _emit 0e8h
-        _emit 01eh
-        _emit 0eeh
-        _emit 0feh
-        _emit 0ffh
-        _emit 08bh
-        _emit 08eh
-        _emit 014h
-        _emit 002h
-        _emit 000h
-        _emit 000h
-        _emit 051h
-        _emit 08dh
-        _emit 055h
-        _emit 0c0h
-        _emit 052h
-        _emit 08bh
-        _emit 0c8h
-        _emit 0c7h
-        _emit 045h
-        _emit 0fch
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 0e8h
-        _emit 005h
-        _emit 0eeh
-        _emit 0feh
-        _emit 0ffh
-        _emit 0d9h
-        _emit 003h
-        _emit 0d8h
-        _emit 020h
-        _emit 089h
-        _emit 05dh
-        _emit 0f0h
-        _emit 0d9h
-        _emit 01bh
-        _emit 0d9h
-        _emit 043h
-        _emit 004h
-        _emit 0d8h
-        _emit 060h
-        _emit 004h
-        _emit 0d9h
-        _emit 05bh
-        _emit 004h
-        _emit 08bh
-        _emit 04fh
-        _emit 004h
-        _emit 0d9h
-        _emit 043h
-        _emit 008h
-        _emit 089h
-        _emit 08eh
-        _emit 0d0h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 0d8h
-        _emit 060h
-        _emit 008h
-        _emit 08bh
-        _emit 007h
-        _emit 089h
-        _emit 086h
-        _emit 0cch
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 08dh
-        _emit 086h
-        _emit 05ch
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 0d9h
-        _emit 05bh
-        _emit 008h
-        _emit 08bh
-        _emit 057h
-        _emit 008h
-        _emit 0d9h
-        _emit 086h
-        _emit 030h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 096h
-        _emit 0d4h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 0d9h
-        _emit 0c0h
-        _emit 081h
-        _emit 0c6h
-        _emit 0d8h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 0d8h
-        _emit 04eh
-        _emit 0f4h
-        _emit 089h
-        _emit 045h
-        _emit 00ch
-        _emit 089h
-        _emit 075h
-        _emit 008h
-        _emit 0d9h
-        _emit 05eh
-        _emit 0f4h
-        _emit 0d9h
-        _emit 0c0h
-        _emit 0d8h
-        _emit 04eh
-        _emit 0f8h
-        _emit 0d9h
-        _emit 05eh
-        _emit 0f8h
-        _emit 0d8h
-        _emit 04eh
-        _emit 0fch
-        _emit 0d9h
-        _emit 05eh
-        _emit 0fch
-        _emit 08bh
-        _emit 04dh
-        _emit 0f0h
-        _emit 08bh
-        _emit 055h
-        _emit 00ch
-        _emit 08bh
-        _emit 045h
-        _emit 008h
-        _emit 0d9h
-        _emit 001h
-        _emit 0d8h
-        _emit 00ah
-        _emit 0d9h
-        _emit 001h
-        _emit 0d8h
-        _emit 04ah
-        _emit 004h
-        _emit 0d9h
-        _emit 001h
-        _emit 0d8h
-        _emit 04ah
-        _emit 008h
-        _emit 0d9h
-        _emit 041h
-        _emit 004h
-        _emit 0d8h
-        _emit 04ah
-        _emit 010h
-        _emit 0d9h
-        _emit 041h
-        _emit 004h
-        _emit 0d8h
-        _emit 04ah
-        _emit 014h
-        _emit 0d9h
-        _emit 041h
-        _emit 004h
-        _emit 0d8h
-        _emit 04ah
-        _emit 018h
-        _emit 0d9h
-        _emit 0cah
-        _emit 0deh
-        _emit 0c5h
-        _emit 0deh
-        _emit 0c3h
-        _emit 0deh
-        _emit 0c1h
-        _emit 0d9h
-        _emit 041h
-        _emit 008h
-        _emit 0d8h
-        _emit 04ah
-        _emit 020h
-        _emit 0d9h
-        _emit 041h
-        _emit 008h
-        _emit 0d8h
-        _emit 04ah
-        _emit 024h
-        _emit 0d9h
-        _emit 041h
-        _emit 008h
-        _emit 0d8h
-        _emit 04ah
-        _emit 028h
-        _emit 0d9h
-        _emit 0cah
-        _emit 0deh
-        _emit 0c5h
-        _emit 0deh
-        _emit 0c3h
-        _emit 0deh
-        _emit 0c1h
-        _emit 0d9h
-        _emit 0cah
-        _emit 0d9h
-        _emit 018h
-        _emit 0d9h
-        _emit 058h
-        _emit 004h
-        _emit 0d9h
-        _emit 058h
-        _emit 008h
-        _emit 08bh
-        _emit 04dh
-        _emit 0f4h
-        _emit 05fh
-        _emit 05eh
-        _emit 05bh
-        _emit 064h
-        _emit 089h
-        _emit 00dh
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 08bh
-        _emit 0e5h
-        _emit 05dh
-        _emit 0c2h
-        _emit 008h
-        _emit 000h
-    }
+    linMom -= (linMom * a) * dt;
+    angMom -= (angMom * b) * dt;
+    vel = linMom;
+    ScaleBy(*(IV*)&vel, invMass);
+    Rot3(&angVel.x, &angMom.x, inertia.m);
 }
-__declspec(naked)
+
 // FUNCTION: RALLYTROPHY 0x41bed0
 void CarBody::FUN_0041bed0()
 {
-    __asm {
-        _emit 06ah
-        _emit 0ffh
-        _emit 068h
-        _emit 028h
-        _emit 05eh
-        _emit 04dh
-        _emit 000h
-        _emit 064h
-        _emit 0a1h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 050h
-        _emit 064h
-        _emit 089h
-        _emit 025h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 083h
-        _emit 0ech
-        _emit 040h
-        _emit 08bh
-        _emit 0c1h
-        _emit 0d9h
-        _emit 080h
-        _emit 040h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 053h
-        _emit 0d9h
-        _emit 0c0h
-        _emit 08dh
-        _emit 098h
-        _emit 05ch
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 056h
-        _emit 057h
-        _emit 08dh
-        _emit 050h
-        _emit 020h
-        _emit 0b9h
-        _emit 010h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 08bh
-        _emit 0f2h
-        _emit 08bh
-        _emit 0fbh
-        _emit 0f3h
-        _emit 0a5h
-        _emit 0d8h
-        _emit 00bh
-        _emit 0d9h
-        _emit 01bh
-        _emit 0d9h
-        _emit 0c0h
-        _emit 0d8h
-        _emit 04bh
-        _emit 004h
-        _emit 0d9h
-        _emit 05bh
-        _emit 004h
-        _emit 0d8h
-        _emit 04bh
-        _emit 008h
-        _emit 0d9h
-        _emit 05bh
-        _emit 008h
-        _emit 0d9h
-        _emit 080h
-        _emit 044h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 0d9h
-        _emit 0c0h
-        _emit 0d8h
-        _emit 088h
-        _emit 06ch
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 0d9h
-        _emit 098h
-        _emit 06ch
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 0d9h
-        _emit 0c0h
-        _emit 0d8h
-        _emit 088h
-        _emit 070h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 0d9h
-        _emit 098h
-        _emit 070h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 0d8h
-        _emit 088h
-        _emit 074h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 0d9h
-        _emit 098h
-        _emit 074h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 0d9h
-        _emit 080h
-        _emit 048h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 0d9h
-        _emit 0c0h
-        _emit 0d8h
-        _emit 088h
-        _emit 07ch
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 0d9h
-        _emit 098h
-        _emit 07ch
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 0d9h
-        _emit 0c0h
-        _emit 0d8h
-        _emit 088h
-        _emit 080h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 0d9h
-        _emit 098h
-        _emit 080h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 0d8h
-        _emit 088h
-        _emit 084h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 0d9h
-        _emit 098h
-        _emit 084h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 08bh
-        _emit 002h
-        _emit 08bh
-        _emit 04ah
-        _emit 010h
-        _emit 089h
-        _emit 04ch
-        _emit 024h
-        _emit 010h
-        _emit 08bh
-        _emit 04ah
-        _emit 00ch
-        _emit 089h
-        _emit 044h
-        _emit 024h
-        _emit 00ch
-        _emit 08bh
-        _emit 042h
-        _emit 020h
-        _emit 089h
-        _emit 04ch
-        _emit 024h
-        _emit 018h
-        _emit 08bh
-        _emit 04ah
-        _emit 014h
-        _emit 089h
-        _emit 044h
-        _emit 024h
-        _emit 014h
-        _emit 08bh
-        _emit 042h
-        _emit 004h
-        _emit 089h
-        _emit 04ch
-        _emit 024h
-        _emit 020h
-        _emit 08bh
-        _emit 04ah
-        _emit 01ch
-        _emit 089h
-        _emit 044h
-        _emit 024h
-        _emit 01ch
-        _emit 08bh
-        _emit 042h
-        _emit 024h
-        _emit 089h
-        _emit 04ch
-        _emit 024h
-        _emit 028h
-        _emit 08bh
-        _emit 04ah
-        _emit 018h
-        _emit 089h
-        _emit 044h
-        _emit 024h
-        _emit 024h
-        _emit 08bh
-        _emit 042h
-        _emit 008h
-        _emit 089h
-        _emit 04ch
-        _emit 024h
-        _emit 030h
-        _emit 08bh
-        _emit 04ah
-        _emit 02ch
-        _emit 089h
-        _emit 044h
-        _emit 024h
-        _emit 02ch
-        _emit 08bh
-        _emit 042h
-        _emit 028h
-        _emit 089h
-        _emit 04ch
-        _emit 024h
-        _emit 038h
-        _emit 08bh
-        _emit 04ah
-        _emit 034h
-        _emit 089h
-        _emit 044h
-        _emit 024h
-        _emit 034h
-        _emit 08bh
-        _emit 042h
-        _emit 030h
-        _emit 089h
-        _emit 04ch
-        _emit 024h
-        _emit 040h
-        _emit 08bh
-        _emit 04ah
-        _emit 03ch
-        _emit 089h
-        _emit 044h
-        _emit 024h
-        _emit 03ch
-        _emit 08bh
-        _emit 042h
-        _emit 038h
-        _emit 08dh
-        _emit 054h
-        _emit 024h
-        _emit 00ch
-        _emit 089h
-        _emit 04ch
-        _emit 024h
-        _emit 048h
-        _emit 052h
-        _emit 08bh
-        _emit 0cbh
-        _emit 0c7h
-        _emit 044h
-        _emit 024h
-        _emit 058h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 044h
-        _emit 024h
-        _emit 048h
-        _emit 0e8h
-        _emit 096h
-        _emit 094h
-        _emit 009h
-        _emit 000h
-        _emit 08bh
-        _emit 04ch
-        _emit 024h
-        _emit 04ch
-        _emit 05fh
-        _emit 05eh
-        _emit 05bh
-        _emit 064h
-        _emit 089h
-        _emit 00dh
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 083h
-        _emit 0c4h
-        _emit 04ch
-        _emit 0c3h
-    }
+    // inertia = rot with rows scaled by the inverse scale, then multiplied by the rotation transpose
+    inertia = rot;
+    float sx = scaleInv.x;
+    Mat4* mi = &inertia;
+    mi->m[0] *= sx; mi->m[1] *= sx; mi->m[2] *= sx;
+    float sy = scaleInv.y;
+    inertia.m[4] *= sy; inertia.m[5] *= sy; inertia.m[6] *= sy;
+    float sz = scaleInv.z;
+    inertia.m[8] *= sz; inertia.m[9] *= sz; inertia.m[10] *= sz;
+    Mat4 t;
+    const float* r = rot.m;
+    t.m[0] = r[0];  t.m[1] = r[4];  t.m[2] = r[8];  t.m[3] = r[3];
+    t.m[4] = r[1];  t.m[5] = r[5];  t.m[6] = r[9];  t.m[7] = r[7];
+    t.m[8] = r[2];  t.m[9] = r[6];  t.m[10] = r[10]; t.m[11] = r[11];
+    t.m[12] = r[12]; t.m[13] = r[13]; t.m[14] = r[14]; t.m[15] = r[15];
+    inertia.Mul(t);
 }
 
 // FUNCTION: RALLYTROPHY 0x41bd70
@@ -1535,7 +170,6 @@ CarBody::~CarBody()
     delete[] elems;
 }
 
-static __forceinline void Z3(ScenePoint& v){ v.z = 0; v.y = 0; v.x = 0; }
 
 // FUNCTION: RALLYTROPHY 0x41bab0
 // Matched 2026-11-16: zero-store groups live in inline free helpers (Z3), so they keep source position against the EH-state and vtable stores.

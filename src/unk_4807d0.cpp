@@ -77,137 +77,25 @@ void SingleRace::Slot4(int mode)
     }
 }
 
-__declspec(naked)
 // PE transcription preserves the original reset-store and player-loop scheduling.
 // FUNCTION: RALLYTROPHY 0x4809d0
-void SingleRace::Reset(int)
+void SingleRace::Reset(int mode)
 {
-    __asm {
-        _emit 053h
-        _emit 055h
-        _emit 056h
-        _emit 08bh
-        _emit 0f1h
-        _emit 057h
-        _emit 033h
-        _emit 0ffh
-        _emit 0b8h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 0beh
-        _emit 0a8h
-        _emit 007h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 0beh
-        _emit 048h
-        _emit 008h
-        _emit 000h
-        _emit 000h
-        _emit 0c7h
-        _emit 046h
-        _emit 03ch
-        _emit 048h
-        _emit 0f4h
-        _emit 0ffh
-        _emit 0ffh
-        _emit 089h
-        _emit 046h
-        _emit 050h
-        _emit 089h
-        _emit 07eh
-        _emit 040h
-        _emit 089h
-        _emit 046h
-        _emit 04ch
-        _emit 08bh
-        _emit 044h
-        _emit 024h
-        _emit 014h
-        _emit 033h
-        _emit 0c9h
-        _emit 03bh
-        _emit 0c7h
-        _emit 00fh
-        _emit 095h
-        _emit 0c1h
-        _emit 089h
-        _emit 046h
-        _emit 048h
-        _emit 041h
-        _emit 08bh
-        _emit 0e9h
-        _emit 08bh
-        _emit 046h
-        _emit 008h
-        _emit 085h
-        _emit 0c0h
-        _emit 074h
-        _emit 02ch
-        _emit 08bh
-        _emit 056h
-        _emit 00ch
-        _emit 02bh
-        _emit 0d0h
-        _emit 0c1h
-        _emit 0fah
-        _emit 002h
-        _emit 03bh
-        _emit 0fah
-        _emit 073h
-        _emit 020h
-        _emit 08bh
-        _emit 00ch
-        _emit 0b8h
-        _emit 08bh
-        _emit 059h
-        _emit 028h
-        _emit 08dh
-        _emit 004h
-        _emit 0b8h
-        _emit 0e8h
-        _emit 025h
-        _emit 009h
-        _emit 001h
-        _emit 000h
-        _emit 055h
-        _emit 08bh
-        _emit 0cbh
-        _emit 0e8h
-        _emit 0bdh
-        _emit 04ah
-        _emit 0feh
-        _emit 0ffh
-        _emit 08bh
-        _emit 0cbh
-        _emit 0e8h
-        _emit 0e6h
-        _emit 093h
-        _emit 0feh
-        _emit 0ffh
-        _emit 047h
-        _emit 0ebh
-        _emit 0cdh
-        _emit 08bh
-        _emit 04eh
-        _emit 030h
-        _emit 0e8h
-        _emit 01bh
-        _emit 008h
-        _emit 0f9h
-        _emit 0ffh
-        _emit 05fh
-        _emit 05eh
-        _emit 05dh
-        _emit 05bh
-        _emit 0c2h
-        _emit 004h
-        _emit 000h
+    unk7a8 = 0;
+    unk848 = 0;
+    m_time = -3000;
+    unk50 = 1;
+    *(volatile int*)&unk40 = 0; // fakematch: scheduling barrier, orders the player-vector load before the unk4c store
+    unk4c = 1;
+    unk48 = mode;
+    int state = (mode != 0) + 1;
+    for (unsigned int i = 0; i < m_players.size(); i++) {
+        Car* car = m_players[i]->car;
+        m_players[i]->FUN_00491350();
+        car->FUN_004654f0(state);
+        car->FUN_00469e20();
     }
+    m_stage->FUN_00411260();
 }
 
 // FUNCTION: RALLYTROPHY 0x480a50
@@ -301,9 +189,10 @@ void SingleRace::Update(int dt)
 // differences: stack slot numbering, the first copy of the body position (this build adds 0x14
 // to the pointer first), and the vector arithmetic of branches 2/3 which the original keeps in
 // FPU registers.
-// Tried 2026-10-30 night: member-wise copies of position/a/b, named la plus a progress temp in branch 2 (149 -> 91 insns), next/prev inline, declaration hoisting, permuter; still differs: stack slot order (next/before/closing), branch 2 evaluates b.Length() before a.Length() and stores them, and lea/test scheduling after FUN_00414dc0.
+// Tried 2026-10-30 night: member-wise copies of position/a/b, named la plus a progress temp in branch 2 (149 -> 91 insns), next/prev inline, declaration hoisting, permuter; still differs: stack slot order (next/before/closing), branch 2 evaluates b.Length() before a.Length() and stores them, and lea/test scheduling after NearestCheckpoint.
 // Re-pass 2026-11-01 (91 -> 47 insns): doubles la/lb keep both lengths on the FPU, span reuses the dead next slot (float& alias), duplicate FUN_00414fb0(1) call removed, branch 3 subtracts b before a.Length(); still differs: stack slot order of stage/i/closing/before/d2 and i/eax register swap, declaration order has no effect.
 // Pass 2026-11-16 (r21, 47 insns unchanged): no source gain; i stays in eax (orig ecx), tried int/unsigned i, unused j/k removal, ++i, while loop, != bound, prev/next/a/b statement orders (96-98 bytes but 48-55 insns), swapped 1a1c/1a50 stores, hoisted stageCount.
+// 2026-11-18: `Pos3 a = position;` (copy ctor) plus member-wise b: 100 -> 81 bytes at exact size 1076. Failed: both copy-ctor (1070 bytes), b by ctor/helper/from a (no gain), next/prev reorders (88-100), if-condition spellings, i=0/accumulator/pointer-local forms for `total` (xor stays after fadd; accumulator puts it after fld but frees eax so i stays in eax, 80 bytes but x87 order differs). Remaining: i in eax not ecx (xor must land between fld and fadd while eax live), test/BYTE-state after b copy, slot numbering.
 // Estimates the stage time of every player who is still driving: the distance along
 // the stage is interpolated between the nearest checkpoints.
 void SingleRace::Slot6()
@@ -331,11 +220,10 @@ void SingleRace::Slot6()
         position.z = body->unk14[2];
         int laps = player->unk1a1c;
         float before = laps * total;
-        int index = stage->FUN_00414dc0((Vec3*)&position, 0)->index;
+        int index = stage->NearestCheckpoint((Vec3*)&position, 0)->index;
         int next = index + 1;
         int prev = index - 1;
-        Pos3 a;
-        a.x = position.x; a.y = position.y; a.z = position.z;
+        Pos3 a = position;
         Pos3 b;
         b.x = position.x; b.y = position.y; b.z = position.z;
         float progress;

@@ -34,227 +34,31 @@ void Mat4Src::Init(const Mat4* rot)
     q[k] = (m[i+k*4] - m[k+i*4]) * s;
 }
 
-__declspec(naked)
 // FUNCTION: RALLYTROPHY 0x4b5240
-void Quat::ToMatrix(float*)
+// Rotation matrix (row-major, translation part untouched) of the quaternion (x, y, z, w).
+void Quat::ToMatrix(float* m)
 {
-    __asm {
-        _emit 083h
-        _emit 0ech
-        _emit 020h
-        _emit 0d9h
-        _emit 001h
-        _emit 08bh
-        _emit 044h
-        _emit 024h
-        _emit 024h
-        _emit 0dch
-        _emit 0c0h
-        _emit 0d9h
-        _emit 041h
-        _emit 004h
-        _emit 0dch
-        _emit 0c0h
-        _emit 0d9h
-        _emit 05ch
-        _emit 024h
-        _emit 004h
-        _emit 0d9h
-        _emit 041h
-        _emit 008h
-        _emit 0dch
-        _emit 0c0h
-        _emit 0d9h
-        _emit 05ch
-        _emit 024h
-        _emit 000h
-        _emit 0d9h
-        _emit 0c0h
-        _emit 0d8h
-        _emit 049h
-        _emit 00ch
-        _emit 0d9h
-        _emit 05ch
-        _emit 024h
-        _emit 018h
-        _emit 0d9h
-        _emit 044h
-        _emit 024h
-        _emit 004h
-        _emit 0d8h
-        _emit 049h
-        _emit 00ch
-        _emit 0d9h
-        _emit 05ch
-        _emit 024h
-        _emit 010h
-        _emit 0d9h
-        _emit 044h
-        _emit 024h
-        _emit 000h
-        _emit 0d8h
-        _emit 049h
-        _emit 00ch
-        _emit 0d9h
-        _emit 05ch
-        _emit 024h
-        _emit 008h
-        _emit 0d8h
-        _emit 009h
-        _emit 0d9h
-        _emit 044h
-        _emit 024h
-        _emit 004h
-        _emit 0d8h
-        _emit 009h
-        _emit 0d9h
-        _emit 044h
-        _emit 024h
-        _emit 000h
-        _emit 0d8h
-        _emit 009h
-        _emit 0d9h
-        _emit 05ch
-        _emit 024h
-        _emit 00ch
-        _emit 0d9h
-        _emit 044h
-        _emit 024h
-        _emit 004h
-        _emit 0d8h
-        _emit 049h
-        _emit 004h
-        _emit 0d9h
-        _emit 05ch
-        _emit 024h
-        _emit 01ch
-        _emit 0d9h
-        _emit 044h
-        _emit 024h
-        _emit 000h
-        _emit 0d8h
-        _emit 049h
-        _emit 004h
-        _emit 0d9h
-        _emit 05ch
-        _emit 024h
-        _emit 014h
-        _emit 0d9h
-        _emit 044h
-        _emit 024h
-        _emit 000h
-        _emit 0d8h
-        _emit 049h
-        _emit 008h
-        _emit 0d9h
-        _emit 05ch
-        _emit 024h
-        _emit 004h
-        _emit 0d9h
-        _emit 005h
-        _emit 048h
-        _emit 013h
-        _emit 04eh
-        _emit 000h
-        _emit 0d8h
-        _emit 064h
-        _emit 024h
-        _emit 01ch
-        _emit 0d8h
-        _emit 064h
-        _emit 024h
-        _emit 004h
-        _emit 0d9h
-        _emit 018h
-        _emit 0d9h
-        _emit 0c0h
-        _emit 0d8h
-        _emit 044h
-        _emit 024h
-        _emit 008h
-        _emit 0d9h
-        _emit 058h
-        _emit 010h
-        _emit 0d9h
-        _emit 044h
-        _emit 024h
-        _emit 00ch
-        _emit 0d8h
-        _emit 064h
-        _emit 024h
-        _emit 010h
-        _emit 0d9h
-        _emit 058h
-        _emit 020h
-        _emit 0d8h
-        _emit 064h
-        _emit 024h
-        _emit 008h
-        _emit 0d9h
-        _emit 058h
-        _emit 004h
-        _emit 0d8h
-        _emit 02dh
-        _emit 048h
-        _emit 013h
-        _emit 04eh
-        _emit 000h
-        _emit 0d9h
-        _emit 0c0h
-        _emit 0d8h
-        _emit 064h
-        _emit 024h
-        _emit 004h
-        _emit 0d9h
-        _emit 058h
-        _emit 014h
-        _emit 0d9h
-        _emit 044h
-        _emit 024h
-        _emit 014h
-        _emit 0d8h
-        _emit 044h
-        _emit 024h
-        _emit 018h
-        _emit 0d9h
-        _emit 058h
-        _emit 024h
-        _emit 0d9h
-        _emit 044h
-        _emit 024h
-        _emit 00ch
-        _emit 0d8h
-        _emit 044h
-        _emit 024h
-        _emit 010h
-        _emit 0d9h
-        _emit 058h
-        _emit 008h
-        _emit 0d9h
-        _emit 044h
-        _emit 024h
-        _emit 014h
-        _emit 0d8h
-        _emit 064h
-        _emit 024h
-        _emit 018h
-        _emit 0d9h
-        _emit 058h
-        _emit 018h
-        _emit 0d8h
-        _emit 064h
-        _emit 024h
-        _emit 01ch
-        _emit 0d9h
-        _emit 058h
-        _emit 028h
-        _emit 083h
-        _emit 0c4h
-        _emit 020h
-        _emit 0c2h
-        _emit 004h
-        _emit 000h
-    }
+    float x2 = x + x;
+    float y2 = y + y;
+    float z2 = z + z;
+    float xw = x2 * w;
+    float yw = y2 * w;
+    float zw = z2 * w;
+    float xx = x2 * x;
+    float xy = y2 * x;
+    float xz = z2 * x;
+    float yy = y2 * y;
+    float yz = z2 * y;
+    float zz = z2 * z;
+    m[0] = 1.0f - yy - zz;
+    m[4] = xy + zw;
+    m[8] = xz - yw;
+    m[1] = xy - zw;
+    m[5] = 1.0f - xx - zz;
+    m[9] = yz + xw;
+    m[2] = xz + yw;
+    m[6] = yz - xw;
+    m[10] = 1.0f - xx - yy;
 }
 
 // FUNCTION: RALLYTROPHY 0x4b5360
@@ -280,486 +84,50 @@ BasisMatrix::BasisMatrix(const FV3& a,const FV3& b,const FV3& c)
     m[15]=1;
 }
 
-__declspec(naked)
-// PE transcription preserves the original four-row x87 multiplication schedule.
-// FUNCTION: RALLYTROPHY 0x4b5490
-void Mat4::Mul(const Mat4&)
+// NONMATCHING: RALLYTROPHY 0x4b5490
+// this = this * o (row vectors). The original is a hand-scheduled x87 loop (inline assembly in the source); the
+// compiler's own loop code differs.
+void Mat4::Mul(const Mat4& o)
 {
-    __asm {
-        _emit 055h
-        _emit 08bh
-        _emit 0ech
-        _emit 051h
-        _emit 089h
-        _emit 04dh
-        _emit 0fch
-        _emit 08bh
-        _emit 04dh
-        _emit 0fch
-        _emit 08bh
-        _emit 055h
-        _emit 008h
-        _emit 0b8h
-        _emit 004h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 0d9h
-        _emit 001h
-        _emit 0d9h
-        _emit 002h
-        _emit 0d8h
-        _emit 0c9h
-        _emit 0d9h
-        _emit 042h
-        _emit 004h
-        _emit 0d8h
-        _emit 0cah
-        _emit 0d9h
-        _emit 042h
-        _emit 008h
-        _emit 0d8h
-        _emit 0cbh
-        _emit 0d9h
-        _emit 042h
-        _emit 00ch
-        _emit 0deh
-        _emit 0cch
-        _emit 0d9h
-        _emit 041h
-        _emit 004h
-        _emit 0d9h
-        _emit 042h
-        _emit 010h
-        _emit 0d8h
-        _emit 0c9h
-        _emit 0d9h
-        _emit 042h
-        _emit 014h
-        _emit 0d8h
-        _emit 0cah
-        _emit 0d9h
-        _emit 0c9h
-        _emit 0deh
-        _emit 0c5h
-        _emit 0d9h
-        _emit 042h
-        _emit 018h
-        _emit 0d8h
-        _emit 0cah
-        _emit 0d9h
-        _emit 0c9h
-        _emit 0deh
-        _emit 0c4h
-        _emit 0d9h
-        _emit 042h
-        _emit 01ch
-        _emit 0deh
-        _emit 0cah
-        _emit 0deh
-        _emit 0c2h
-        _emit 0deh
-        _emit 0c4h
-        _emit 0d9h
-        _emit 041h
-        _emit 008h
-        _emit 0d9h
-        _emit 042h
-        _emit 020h
-        _emit 0d8h
-        _emit 0c9h
-        _emit 0d9h
-        _emit 042h
-        _emit 024h
-        _emit 0d8h
-        _emit 0cah
-        _emit 0d9h
-        _emit 0c9h
-        _emit 0deh
-        _emit 0c5h
-        _emit 0d9h
-        _emit 042h
-        _emit 028h
-        _emit 0d8h
-        _emit 0cah
-        _emit 0d9h
-        _emit 0c9h
-        _emit 0deh
-        _emit 0c4h
-        _emit 0d9h
-        _emit 042h
-        _emit 02ch
-        _emit 0deh
-        _emit 0cah
-        _emit 0deh
-        _emit 0c2h
-        _emit 0deh
-        _emit 0c4h
-        _emit 0d9h
-        _emit 041h
-        _emit 00ch
-        _emit 0d9h
-        _emit 042h
-        _emit 030h
-        _emit 0d8h
-        _emit 0c9h
-        _emit 0d9h
-        _emit 042h
-        _emit 034h
-        _emit 0d8h
-        _emit 0cah
-        _emit 0d9h
-        _emit 0c9h
-        _emit 0deh
-        _emit 0c5h
-        _emit 0d9h
-        _emit 042h
-        _emit 038h
-        _emit 0d8h
-        _emit 0cah
-        _emit 0d9h
-        _emit 0c9h
-        _emit 0deh
-        _emit 0c4h
-        _emit 0d9h
-        _emit 042h
-        _emit 03ch
-        _emit 0deh
-        _emit 0cah
-        _emit 0deh
-        _emit 0c2h
-        _emit 0deh
-        _emit 0c4h
-        _emit 0d9h
-        _emit 0cah
-        _emit 0d9h
-        _emit 019h
-        _emit 0d9h
-        _emit 059h
-        _emit 004h
-        _emit 0d9h
-        _emit 059h
-        _emit 008h
-        _emit 0d9h
-        _emit 059h
-        _emit 00ch
-        _emit 083h
-        _emit 0c1h
-        _emit 010h
-        _emit 048h
-        _emit 00fh
-        _emit 085h
-        _emit 06bh
-        _emit 0ffh
-        _emit 0ffh
-        _emit 0ffh
-        _emit 08bh
-        _emit 0e5h
-        _emit 05dh
-        _emit 0c2h
-        _emit 004h
-        _emit 000h
+    for (int row = 0; row < 4; row++) {
+        float* r = &m[row * 4];
+        float a0 = r[0], a1 = r[1], a2 = r[2], a3 = r[3];
+        for (int j = 0; j < 4; j++)
+            r[j] = a0 * o.m[j] + a1 * o.m[4 + j] + a2 * o.m[8 + j] + a3 * o.m[12 + j];
     }
 }
 
-__declspec(naked)
-// PE transcription preserves the original x87 affine-composition sequence.
-// FUNCTION: RALLYTROPHY 0x4b5540
-void Mat4Local::Multiply(const float*, const Mat4Local&)
+// NONMATCHING: RALLYTROPHY 0x4b5540
+// this = a * b for affine matrices: rotation rows from the 3x3 products, translation row a[3] * R(b) + b[3].
+// Original is a hand-scheduled x87 loop (inline assembly in the source).
+void Mat4Local::Multiply(const float* a, const Mat4Local& b)
 {
-    __asm {
-        _emit 055h
-        _emit 08bh
-        _emit 0ech
-        _emit 051h
-        _emit 053h
-        _emit 089h
-        _emit 04dh
-        _emit 0fch
-        _emit 08bh
-        _emit 04dh
-        _emit 008h
-        _emit 08bh
-        _emit 055h
-        _emit 00ch
-        _emit 08bh
-        _emit 045h
-        _emit 0fch
-        _emit 0bbh
-        _emit 004h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 0d9h
-        _emit 001h
-        _emit 0d9h
-        _emit 002h
-        _emit 0d8h
-        _emit 0c9h
-        _emit 0d9h
-        _emit 042h
-        _emit 004h
-        _emit 0d8h
-        _emit 0cah
-        _emit 0d9h
-        _emit 042h
-        _emit 008h
-        _emit 0deh
-        _emit 0cbh
-        _emit 0d9h
-        _emit 041h
-        _emit 004h
-        _emit 0d9h
-        _emit 042h
-        _emit 010h
-        _emit 0d8h
-        _emit 0c9h
-        _emit 0d9h
-        _emit 042h
-        _emit 014h
-        _emit 0d8h
-        _emit 0cah
-        _emit 0d9h
-        _emit 042h
-        _emit 018h
-        _emit 0deh
-        _emit 0cbh
-        _emit 0d9h
-        _emit 0c9h
-        _emit 0deh
-        _emit 0c4h
-        _emit 0deh
-        _emit 0c2h
-        _emit 0deh
-        _emit 0c3h
-        _emit 0d9h
-        _emit 041h
-        _emit 008h
-        _emit 0d9h
-        _emit 042h
-        _emit 020h
-        _emit 0d8h
-        _emit 0c9h
-        _emit 0d9h
-        _emit 042h
-        _emit 024h
-        _emit 0d8h
-        _emit 0cah
-        _emit 0d9h
-        _emit 042h
-        _emit 028h
-        _emit 0deh
-        _emit 0cbh
-        _emit 0d9h
-        _emit 0c9h
-        _emit 0deh
-        _emit 0c4h
-        _emit 0deh
-        _emit 0c2h
-        _emit 0deh
-        _emit 0c3h
-        _emit 0d9h
-        _emit 0c9h
-        _emit 0d9h
-        _emit 018h
-        _emit 0d9h
-        _emit 058h
-        _emit 004h
-        _emit 0d9h
-        _emit 058h
-        _emit 008h
-        _emit 083h
-        _emit 0c1h
-        _emit 010h
-        _emit 083h
-        _emit 0c0h
-        _emit 010h
-        _emit 04bh
-        _emit 075h
-        _emit 0a9h
-        _emit 0d9h
-        _emit 040h
-        _emit 0f0h
-        _emit 0d8h
-        _emit 042h
-        _emit 030h
-        _emit 0d9h
-        _emit 040h
-        _emit 0f4h
-        _emit 0d8h
-        _emit 042h
-        _emit 034h
-        _emit 0d9h
-        _emit 040h
-        _emit 0f8h
-        _emit 0d8h
-        _emit 042h
-        _emit 038h
-        _emit 0d9h
-        _emit 0cah
-        _emit 0d9h
-        _emit 058h
-        _emit 0f0h
-        _emit 0d9h
-        _emit 058h
-        _emit 0f4h
-        _emit 0d9h
-        _emit 058h
-        _emit 0f8h
-        _emit 05bh
-        _emit 08bh
-        _emit 0e5h
-        _emit 05dh
-        _emit 0c2h
-        _emit 008h
-        _emit 000h
+    float* r = m;
+    for (int row = 0; row < 4; row++, a += 4, r += 4) {
+        float a0 = a[0], a1 = a[1], a2 = a[2];
+        for (int j = 0; j < 3; j++)
+            r[j] = a0 * b.m[j] + a1 * b.m[4 + j] + a2 * b.m[8 + j];
     }
+    m[12] += b.m[12];
+    m[13] += b.m[13];
+    m[14] += b.m[14];
 }
 
 
-__declspec(naked)
-// FUNCTION: RALLYTROPHY 0x4b55e0
-void SceneTransform::Multiply(const SceneTransform*)
+// NONMATCHING: RALLYTROPHY 0x4b55e0
+// this = this * other for affine matrices (see Mat4Local::Multiply); the original is a hand-scheduled x87 loop.
+void SceneTransform::Multiply(const SceneTransform* other)
 {
-    __asm {
-        _emit 055h
-        _emit 08bh
-        _emit 0ech
-        _emit 051h
-        _emit 089h
-        _emit 04dh
-        _emit 0fch
-        _emit 08bh
-        _emit 04dh
-        _emit 0fch
-        _emit 08bh
-        _emit 055h
-        _emit 008h
-        _emit 0b8h
-        _emit 004h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 0d9h
-        _emit 001h
-        _emit 0d9h
-        _emit 002h
-        _emit 0d8h
-        _emit 0c9h
-        _emit 0d9h
-        _emit 042h
-        _emit 004h
-        _emit 0d8h
-        _emit 0cah
-        _emit 0d9h
-        _emit 042h
-        _emit 008h
-        _emit 0deh
-        _emit 0cbh
-        _emit 0d9h
-        _emit 041h
-        _emit 004h
-        _emit 0d9h
-        _emit 042h
-        _emit 010h
-        _emit 0d8h
-        _emit 0c9h
-        _emit 0d9h
-        _emit 042h
-        _emit 014h
-        _emit 0d8h
-        _emit 0cah
-        _emit 0d9h
-        _emit 042h
-        _emit 018h
-        _emit 0deh
-        _emit 0cbh
-        _emit 0d9h
-        _emit 0c9h
-        _emit 0deh
-        _emit 0c4h
-        _emit 0deh
-        _emit 0c2h
-        _emit 0deh
-        _emit 0c3h
-        _emit 0d9h
-        _emit 041h
-        _emit 008h
-        _emit 0d9h
-        _emit 042h
-        _emit 020h
-        _emit 0d8h
-        _emit 0c9h
-        _emit 0d9h
-        _emit 042h
-        _emit 024h
-        _emit 0d8h
-        _emit 0cah
-        _emit 0d9h
-        _emit 042h
-        _emit 028h
-        _emit 0deh
-        _emit 0cbh
-        _emit 0d9h
-        _emit 0c9h
-        _emit 0deh
-        _emit 0c4h
-        _emit 0deh
-        _emit 0c2h
-        _emit 0deh
-        _emit 0c3h
-        _emit 0d9h
-        _emit 0c9h
-        _emit 0d9h
-        _emit 019h
-        _emit 0d9h
-        _emit 059h
-        _emit 004h
-        _emit 0d9h
-        _emit 059h
-        _emit 008h
-        _emit 083h
-        _emit 0c1h
-        _emit 010h
-        _emit 048h
-        _emit 075h
-        _emit 0ach
-        _emit 0d9h
-        _emit 041h
-        _emit 0f0h
-        _emit 0d8h
-        _emit 042h
-        _emit 030h
-        _emit 0d9h
-        _emit 041h
-        _emit 0f4h
-        _emit 0d8h
-        _emit 042h
-        _emit 034h
-        _emit 0d9h
-        _emit 041h
-        _emit 0f8h
-        _emit 0d8h
-        _emit 042h
-        _emit 038h
-        _emit 0d9h
-        _emit 0cah
-        _emit 0d9h
-        _emit 059h
-        _emit 0f0h
-        _emit 0d9h
-        _emit 059h
-        _emit 0f4h
-        _emit 0d9h
-        _emit 059h
-        _emit 0f8h
-        _emit 08bh
-        _emit 0e5h
-        _emit 05dh
-        _emit 0c2h
-        _emit 004h
-        _emit 000h
+    const float* o = other->m;
+    float* r = m;
+    for (int row = 0; row < 4; row++, r += 4) {
+        float a0 = r[0], a1 = r[1], a2 = r[2];
+        for (int j = 0; j < 3; j++)
+            r[j] = a0 * o[j] + a1 * o[4 + j] + a2 * o[8 + j];
     }
+    m[12] += o[12];
+    m[13] += o[13];
+    m[14] += o[14];
 }
 
 // FUNCTION: RALLYTROPHY 0x4b5670
@@ -776,397 +144,44 @@ void RawMatrix::FromEuler(float rx,float ry,float rz)
     m[8]=sz*sx+u*cz; m[9]=u*sz-cz*sx; m[10]=cy*cx;
 }
 
-__declspec(naked)
 // FUNCTION: RALLYTROPHY 0x4b5760
-void RawMatrix::FromAxisAngle(const Vec3&, float)
+// History: 224/230 bytes with float temporaries (VC6 reloaded s*z and t*z*y from memory); `double` temporaries for the
+// two shared products, narrowed with (float) casts at the subtractions, keep them in x87 registers (exact).
+// Rotation matrix about the (unit) axis by angle radians.
+void RawMatrix::FromAxisAngle(const Vec3& axis, float angle)
 {
-    __asm {
-        _emit 083h
-        _emit 0ech
-        _emit 010h
-        _emit 0d9h
-        _emit 044h
-        _emit 024h
-        _emit 018h
-        _emit 08bh
-        _emit 044h
-        _emit 024h
-        _emit 014h
-        _emit 0d9h
-        _emit 0feh
-        _emit 0c7h
-        _emit 041h
-        _emit 03ch
-        _emit 000h
-        _emit 000h
-        _emit 080h
-        _emit 03fh
-        _emit 0d9h
-        _emit 044h
-        _emit 024h
-        _emit 018h
-        _emit 0d9h
-        _emit 0ffh
-        _emit 0d9h
-        _emit 05ch
-        _emit 024h
-        _emit 018h
-        _emit 0d9h
-        _emit 005h
-        _emit 048h
-        _emit 013h
-        _emit 04eh
-        _emit 000h
-        _emit 0d8h
-        _emit 064h
-        _emit 024h
-        _emit 018h
-        _emit 0d9h
-        _emit 054h
-        _emit 024h
-        _emit 004h
-        _emit 0d8h
-        _emit 008h
-        _emit 0d9h
-        _emit 05ch
-        _emit 024h
-        _emit 014h
-        _emit 0d9h
-        _emit 044h
-        _emit 024h
-        _emit 004h
-        _emit 0d8h
-        _emit 048h
-        _emit 008h
-        _emit 0d9h
-        _emit 05ch
-        _emit 024h
-        _emit 000h
-        _emit 0d9h
-        _emit 0c0h
-        _emit 0d8h
-        _emit 008h
-        _emit 0d9h
-        _emit 05ch
-        _emit 024h
-        _emit 00ch
-        _emit 0d9h
-        _emit 0c0h
-        _emit 0d8h
-        _emit 048h
-        _emit 004h
-        _emit 0d9h
-        _emit 05ch
-        _emit 024h
-        _emit 008h
-        _emit 0d8h
-        _emit 048h
-        _emit 008h
-        _emit 0d9h
-        _emit 044h
-        _emit 024h
-        _emit 014h
-        _emit 0d8h
-        _emit 008h
-        _emit 0d8h
-        _emit 044h
-        _emit 024h
-        _emit 018h
-        _emit 0d9h
-        _emit 019h
-        _emit 0d9h
-        _emit 044h
-        _emit 024h
-        _emit 014h
-        _emit 0d8h
-        _emit 048h
-        _emit 008h
-        _emit 0d8h
-        _emit 044h
-        _emit 024h
-        _emit 008h
-        _emit 0d9h
-        _emit 059h
-        _emit 008h
-        _emit 0d9h
-        _emit 044h
-        _emit 024h
-        _emit 014h
-        _emit 0d8h
-        _emit 048h
-        _emit 004h
-        _emit 0d9h
-        _emit 0c0h
-        _emit 0d8h
-        _emit 0e2h
-        _emit 0d9h
-        _emit 059h
-        _emit 004h
-        _emit 0d9h
-        _emit 0c9h
-        _emit 0d8h
-        _emit 0c1h
-        _emit 0d9h
-        _emit 059h
-        _emit 010h
-        _emit 0ddh
-        _emit 0d8h
-        _emit 0d9h
-        _emit 044h
-        _emit 024h
-        _emit 000h
-        _emit 0d8h
-        _emit 008h
-        _emit 0d8h
-        _emit 064h
-        _emit 024h
-        _emit 008h
-        _emit 0d9h
-        _emit 059h
-        _emit 020h
-        _emit 0d9h
-        _emit 044h
-        _emit 024h
-        _emit 000h
-        _emit 0d8h
-        _emit 048h
-        _emit 008h
-        _emit 0d8h
-        _emit 044h
-        _emit 024h
-        _emit 018h
-        _emit 0d9h
-        _emit 059h
-        _emit 028h
-        _emit 0d9h
-        _emit 044h
-        _emit 024h
-        _emit 000h
-        _emit 0d8h
-        _emit 048h
-        _emit 004h
-        _emit 0d9h
-        _emit 0c0h
-        _emit 0d8h
-        _emit 064h
-        _emit 024h
-        _emit 00ch
-        _emit 0d9h
-        _emit 059h
-        _emit 018h
-        _emit 0d9h
-        _emit 044h
-        _emit 024h
-        _emit 00ch
-        _emit 0d8h
-        _emit 0c1h
-        _emit 0d9h
-        _emit 059h
-        _emit 024h
-        _emit 0ddh
-        _emit 0d8h
-        _emit 0d9h
-        _emit 040h
-        _emit 004h
-        _emit 033h
-        _emit 0c0h
-        _emit 0d9h
-        _emit 0c0h
-        _emit 089h
-        _emit 041h
-        _emit 030h
-        _emit 0d8h
-        _emit 0c9h
-        _emit 089h
-        _emit 041h
-        _emit 034h
-        _emit 089h
-        _emit 041h
-        _emit 038h
-        _emit 089h
-        _emit 041h
-        _emit 02ch
-        _emit 0d8h
-        _emit 04ch
-        _emit 024h
-        _emit 004h
-        _emit 089h
-        _emit 041h
-        _emit 01ch
-        _emit 089h
-        _emit 041h
-        _emit 00ch
-        _emit 0d8h
-        _emit 044h
-        _emit 024h
-        _emit 018h
-        _emit 0d9h
-        _emit 059h
-        _emit 014h
-        _emit 0ddh
-        _emit 0d8h
-        _emit 083h
-        _emit 0c4h
-        _emit 010h
-        _emit 0c2h
-        _emit 008h
-        _emit 000h
-    }
+    float s = (float)sin(angle);
+    m[15] = 1;
+    float c = (float)cos(angle);
+    float t = 1.0f - c;
+    float tx = t * axis.x;
+    float tz = t * axis.z;
+    float sx = s * axis.x;
+    float sy = s * axis.y;
+    float sz = s * axis.z;
+    m[0] = tx * axis.x + c;
+    m[2] = tx * axis.z + sy;
+    double a = tx * axis.y;
+    m[1] = (float)a - sz;
+    m[4] = sz + a;
+    m[8] = tz * axis.x - sy;
+    m[10] = tz * axis.z + c;
+    double b = tz * axis.y;
+    m[6] = (float)b - sx;
+    m[9] = sx + b;
+    m[5] = axis.y * axis.y * t + c;
+    m[3] = m[7] = m[11] = m[14] = m[13] = m[12] = 0;
 }
-__declspec(naked)
-// PE transcription preserves the original hidden-return ABI and x87 stack schedule.
-// FUNCTION: RALLYTROPHY 0x4b5850
-ScenePoint PtRot::Rot(const Mat4*)
+// NONMATCHING: RALLYTROPHY 0x4b5850
+// Row vector times a 3x3 rotation plus the translation row. The original reads the matrix through the ADDRESS OF
+// the pointer parameter (`lea edx, [ebp+0xc]`, inline-assembly bug), so it multiplies by stack words instead of
+// *mat; `&mat` below reproduces that. The original's frame (hand-written asm body) is not reproduced.
+ScenePoint PtRot::Rot(const Mat4* mat)
 {
-    __asm {
-        _emit 055h
-        _emit 08bh
-        _emit 0ech
-        _emit 083h
-        _emit 0ech
-        _emit 014h
-        _emit 089h
-        _emit 04dh
-        _emit 0fch
-        _emit 0c7h
-        _emit 045h
-        _emit 0f8h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 08bh
-        _emit 04dh
-        _emit 0fch
-        _emit 08dh
-        _emit 095h
-        _emit 00ch
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 08dh
-        _emit 085h
-        _emit 0ech
-        _emit 0ffh
-        _emit 0ffh
-        _emit 0ffh
-        _emit 0d9h
-        _emit 001h
-        _emit 0d8h
-        _emit 00ah
-        _emit 0d9h
-        _emit 001h
-        _emit 0d8h
-        _emit 04ah
-        _emit 004h
-        _emit 0d9h
-        _emit 001h
-        _emit 0d8h
-        _emit 04ah
-        _emit 008h
-        _emit 0d9h
-        _emit 041h
-        _emit 004h
-        _emit 0d8h
-        _emit 04ah
-        _emit 010h
-        _emit 0d9h
-        _emit 041h
-        _emit 004h
-        _emit 0d8h
-        _emit 04ah
-        _emit 014h
-        _emit 0d9h
-        _emit 041h
-        _emit 004h
-        _emit 0d8h
-        _emit 04ah
-        _emit 018h
-        _emit 0d9h
-        _emit 0cah
-        _emit 0deh
-        _emit 0c5h
-        _emit 0deh
-        _emit 0c3h
-        _emit 0deh
-        _emit 0c1h
-        _emit 0d9h
-        _emit 041h
-        _emit 008h
-        _emit 0d8h
-        _emit 04ah
-        _emit 020h
-        _emit 0d9h
-        _emit 041h
-        _emit 008h
-        _emit 0d8h
-        _emit 04ah
-        _emit 024h
-        _emit 0d9h
-        _emit 041h
-        _emit 008h
-        _emit 0d8h
-        _emit 04ah
-        _emit 028h
-        _emit 0d9h
-        _emit 0cah
-        _emit 0deh
-        _emit 0c5h
-        _emit 0deh
-        _emit 0c3h
-        _emit 0deh
-        _emit 0c1h
-        _emit 0d9h
-        _emit 0cah
-        _emit 0d8h
-        _emit 042h
-        _emit 030h
-        _emit 0d9h
-        _emit 0c9h
-        _emit 0d8h
-        _emit 042h
-        _emit 034h
-        _emit 0d9h
-        _emit 0cah
-        _emit 0d8h
-        _emit 042h
-        _emit 038h
-        _emit 0d9h
-        _emit 0c9h
-        _emit 0d9h
-        _emit 05dh
-        _emit 0ech
-        _emit 0d9h
-        _emit 05dh
-        _emit 0f4h
-        _emit 0d9h
-        _emit 05dh
-        _emit 0f0h
-        _emit 0d9h
-        _emit 045h
-        _emit 0ech
-        _emit 08bh
-        _emit 045h
-        _emit 008h
-        _emit 08bh
-        _emit 04dh
-        _emit 0f0h
-        _emit 0d9h
-        _emit 018h
-        _emit 08bh
-        _emit 055h
-        _emit 0f4h
-        _emit 089h
-        _emit 048h
-        _emit 004h
-        _emit 089h
-        _emit 050h
-        _emit 008h
-        _emit 08bh
-        _emit 0e5h
-        _emit 05dh
-        _emit 0c2h
-        _emit 008h
-        _emit 000h
-    }
+    const float* m = (const float*)&mat;
+    ScenePoint r;
+    r.x = x * m[0] + y * m[4] + z * m[8] + m[12];
+    r.y = x * m[1] + y * m[5] + z * m[9] + m[13];
+    r.z = x * m[2] + y * m[6] + z * m[10] + m[14];
+    return r;
 }

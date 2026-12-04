@@ -30,36 +30,36 @@
 typedef char G1_sizeChk[sizeof(Game) == 0x139894 ? 1 : -1];
 typedef char G1_menuChk[offsetof(Game, menu) == 0x2df4 ? 1 : -1];
 typedef char G1_recChk[offsetof(Game, remoteRecords) == 0x139074 ? 1 : -1];
-typedef char G1_namesChk[offsetof(Game, names) == 0x139490 ? 1 : -1];
+typedef char G1_namesChk[offsetof(Game, sfx) == 0x139490 ? 1 : -1];
 
 // FUNCTION: RALLYTROPHY 0x4303e0
 Game::Game()
 {
     models.flag0 = 1;
     selection = 0;
-    unk13907c = 0;
+    screensActive = 0;
     bigText = 0;
     text1390bc = 0;
     text1390c0 = 0;
     smallText = 0;
     text = 0;
-    unk1390d4 = 0;
-    unk1390d8 = 0;
-    unk1390dc = 0;
-    unk1390e0 = 0;
-    unk1390e4 = 0;
-    unk1390e8 = 0;
+    menuItems = 0;
+    sprite1390d8 = 0;
+    sprite1390dc = 0;
+    sprite1390e0 = 0;
+    sprite1390e4 = 0;
+    sprite1390e8 = 0;
     remoteRecords = 0;
-    unk139108 = 0;
-    unk13910c = 0;
-    unk139478 = unk13947c = 24.0f;
+    background = 0;
+    video = 0;
+    cursorWidth = cursorHeight = 24.0f;
     DAT_0056b0c8 = (GameView*)this;
-    unk139214 = 0;
-    unk139218 = 0;
-    unk13920c = 2;
-    unk139210 = 0;
-    unk139220 = 100;
-    unk139484 = 1;
+    musicSet = 0;
+    nextMusicSet = 0;
+    fadeState = 2;
+    fadeStart = 0;
+    defaultMusicVolume = 100;
+    dialogChoice = 1;
     unk0 = 0;
     save = new GameSave;
     replayStore = new GameReplays;
@@ -97,16 +97,8 @@ void Game::FUN_004309b0()
 // ---- Group G2 ----
 
 // Private layout view used only by this source group; rallytrophy.h owns Game's declaration.
-struct G2_GameView {
-    unsigned char unk0[0x1390b8];
-    void* textRenderers[5];
-};
-
-extern "C" void __fastcall FUN_00431f40(Game*);
-extern "C" void __fastcall FUN_00430f60(Game*);
 extern "C" void __fastcall FUN_00432aa0(Game*);
 extern "C" void __fastcall FUN_00432b00(Game*);
-extern "C" int __fastcall FUN_00432e10(Game*);
 extern "C" void __fastcall FUN_00433220(Game*);
 extern "C" void __fastcall FUN_00433bc0(Game*);
 extern "C" void __fastcall FUN_00434a50(Game*);
@@ -121,7 +113,7 @@ extern int DAT_00501460;
 extern int DAT_0050145c;
 extern int DAT_00508bdc;
 extern float DAT_0050150c, DAT_00501510, DAT_00501514, DAT_00501518, DAT_0050151c, DAT_00501520, DAT_00501524, DAT_00501528;
-extern void (__cdecl *DAT_0059b2f8)();
+extern int (__cdecl *DAT_0059b2f8)();
 extern const ConfigKey G9_GameIniKeys[12];
 extern "C" void fun_0049a550();
 extern "C" void fun_0049a4f0();
@@ -136,10 +128,10 @@ void Game::FUN_004309d0() {
     Config config;
     config.Define(G9_GameIniKeys, 12);
     config.Load("data/settings/game.ini", true, false, 0);
-    *((int*)((char*)this + 0x5c20)) = config.GetInt("NumberOfCars");
-    *((int*)((char*)this + 0x59d0)) = config.GetInt("NumberOfTracks");
-    *((float*)((char*)this + 0x13948c)) = config.GetFloat("TorqueMultiplier");
-    *((int*)((char*)this + 0x139220)) = config.GetInt("DefaultMusicVolume");
+    screen59e4.numCars = config.GetInt("NumberOfCars");
+    trackSelect.rallyCount = config.GetInt("NumberOfTracks");
+    torqueMultiplier = config.GetFloat("TorqueMultiplier");
+    defaultMusicVolume = config.GetInt("DefaultMusicVolume");
     DAT_00501518 = config.GetFloat("ResetTimeAir");
     DAT_0050151c = config.GetFloat("ResetTimeJam");
     DAT_00501520 = config.GetFloat("ResetTimeOutOfTrack");
@@ -149,41 +141,40 @@ void Game::FUN_004309d0() {
     DAT_00501510 = config.GetFloat("CPUGapsIntermediate");
     DAT_00501514 = config.GetFloat("CPUGapsExpert");
     config.Close();
-    ((RecordTable*)((unsigned char*)this + 0x5c30))->FUN_00490470("data/highscores/highscores.hs");
+    records.FUN_00490470("data/highscores/highscores.hs");
     FUN_00430cf0();
-    FUN_00431f40(this);
-    FUN_00430f60(this);
-    void* emptyObject = *(void**)((unsigned char*)this + 0x13910c);
-    if (emptyObject)
-        ((RaceMode*)emptyObject)->RaceMode::Lock();
+    FUN_00431f40();
+    FUN_00430f60();
+    if (video)
+        ((RaceMode*)video)->RaceMode::Lock();
     menu.FUN_0043cb50(0);
     FUN_00432aa0(this);
     while (1) {
         if (DAT_0057b9f4) goto G2_cleanup;
-        int state = FUN_00432e10(this);
+        int state = FUN_00432e10();
         DAT_00501460 = 0;
         if ((unsigned int)state <= 6) {
             switch (state) {
             case 0:
                 FUN_004a4870("data/settings/game.ini"); DAT_00501458 = 0; DAT_0050145c = 1; DAT_00501473 = 0;
                 FUN_00433220(this); DAT_00501472 = 0;
-                FUN_004af120((char*)this + 0x1393e4);
-                FUN_004af120((char*)this + 0x139404);
-                FUN_004adf50((char*)this + 0x139424);
+                FUN_004af120(&textures1);
+                FUN_004af120(&textures2);
+                FUN_004adf50(&models);
                 break;
             case 1:
                 DAT_00501472 = 0; FUN_004a4870("data/settings/game.ini"); DAT_00501458 = 1; DAT_0050145c = 0; DAT_00501473 = 0;
                 FUN_00433bc0(this);
-                FUN_004af120((char*)this + 0x1393e4);
-                FUN_004af120((char*)this + 0x139404);
-                FUN_004adf50((char*)this + 0x139424);
+                FUN_004af120(&textures1);
+                FUN_004af120(&textures2);
+                FUN_004adf50(&models);
                 break;
             case 2:
                 DAT_00501472 = 0; FUN_004a4870("data/settings/game.ini"); DAT_00501458 = 0; DAT_0050145c = 1; DAT_00501473 = 0;
                 FUN_00434a50(this);
-                FUN_004af120((char*)this + 0x1393e4);
-                FUN_004af120((char*)this + 0x139404);
-                FUN_004adf50((char*)this + 0x139424);
+                FUN_004af120(&textures1);
+                FUN_004af120(&textures2);
+                FUN_004adf50(&models);
                 break;
             case 3: FUN_00434df0(this); break;
             case 4: FUN_00432b00(this); FUN_00425e50(this); ((GameView*)this)->FUN_00432b30(0, 0); break;
@@ -194,7 +185,7 @@ void Game::FUN_004309d0() {
     }
 G2_cleanup:
     FUN_00432b00(this);
-    ((RecordTable*)((unsigned char*)this + 0x5c30))->FUN_00490820("data/highscores/highscores.hs");
+    records.FUN_00490820("data/highscores/highscores.hs");
     FUN_004327d0(this);
     FUN_00431c50();
     FUN_00430eb0();
@@ -202,56 +193,20 @@ G2_cleanup:
 
 // FUNCTION: RALLYTROPHY 0x430eb0
 void Game::FUN_00430eb0() {
-    G2_GameView* view = (G2_GameView*)this;
     void* p;
-    p = view->textRenderers[0]; if (p) { FUN_004a95d0(p); ::operator delete(p); }
-    p = view->textRenderers[1]; if (p) { FUN_004a95d0(p); ::operator delete(p); }
-    p = view->textRenderers[2]; if (p) { FUN_004a95d0(p); ::operator delete(p); }
-    p = view->textRenderers[3]; if (p) { FUN_004a95d0(p); ::operator delete(p); }
-    p = view->textRenderers[4]; if (p) { FUN_004a95d0(p); ::operator delete(p); }
-    view->textRenderers[0] = 0;
-    view->textRenderers[1] = 0;
-    view->textRenderers[2] = 0;
-    view->textRenderers[3] = 0;
-    view->textRenderers[4] = 0;
+    p = bigText; if (p) { FUN_004a95d0(p); ::operator delete(p); }
+    p = text1390bc; if (p) { FUN_004a95d0(p); ::operator delete(p); }
+    p = text1390c0; if (p) { FUN_004a95d0(p); ::operator delete(p); }
+    p = smallText; if (p) { FUN_004a95d0(p); ::operator delete(p); }
+    p = text; if (p) { FUN_004a95d0(p); ::operator delete(p); }
+    bigText = 0;
+    text1390bc = 0;
+    text1390c0 = 0;
+    smallText = 0;
+    text = 0;
 }
 
 // ---- Group G3 ----
-
-class G3_Game {
-public:
-    void FUN_00430f60();               // 0x430f60: build the front-end UI resources and labels (once)
-    void FUN_00434e00();               // 0x434e00
-    // Embedded screens (types in the map); only their Setup slot is called here.
-    BYTE unk0[0x11a4];
-    BYTE screen11a4[0x1378 - 0x11a4];  // 0x11a4: ctor 0x427630
-    BYTE screen1378[0x14cc - 0x1378];  // 0x1378: Screen1378
-    BYTE playerName[0x1e9c - 0x14cc];  // 0x14cc: PlayerNameMenu
-    BYTE screen1e9c[0x2008 - 0x1e9c];  // 0x1e9c: ctor 0x42c2b0
-    BYTE slotMenu[0x24fc - 0x2008];    // 0x2008: SlotMenu
-    BYTE screen24fc[0x29e4 - 0x24fc];  // 0x24fc: ctor 0x42e930
-    BYTE replayMenu[0x2dd4 - 0x29e4];  // 0x29e4: ReplayMenu
-    BYTE screen2dd4[0x2df4 - 0x2dd4];  // 0x2dd4: ctor 0x4266c0
-    BYTE menuManager[0x3aec - 0x2df4]; // 0x2df4: MenuManager
-    BYTE unk3aec[0x13907c - 0x3aec];
-    int uiBuilt;                       // 0x13907c: 1 once FUN_00430f60 has run
-    BYTE unk139080[0x1390c4 - 0x139080];
-    TextRenderer* smallText;           // 0x1390c4
-    BYTE unk1390c8[0x1390d8 - 0x1390c8];
-    Sprite* cursor;                    // 0x1390d8: "MouseCursor"
-    Sprite* lineMain;                  // 0x1390dc
-    Sprite* lineQuit;                  // 0x1390e0
-    Sprite* lineSelect;                // 0x1390e4
-    Sprite* lineLong;                  // 0x1390e8
-    Sprite* lineBox;                   // 0x1390ec
-    Sprite* lineLoadSave;              // 0x1390f0
-    BYTE unk1390f4[0x139108 - 0x1390f4];
-    OverlayImage* background;          // 0x139108: data/menu/ImageMainMenu.tga
-    BinkVideo* video;                  // 0x13910c: data/video/menu<1..11>.bik
-    MenuLabel labels[7];               // 0x139110: texts 0x29, 0x2a, 0x2c, 0x2d, 0x19e, 0x2f, 0x30
-    BYTE unk13920c[0x139890 - 0x13920c];
-    int unk139890;                     // 0x139890
-};
 
 // Label layout constants (separate .rdata objects; the original multiplies const * scale).
 static float G3_firstY = 262.0f;         // 0x4f75d8
@@ -276,9 +231,9 @@ static inline void G3_Style(Sprite* s)
     s->unk24 = 2;
 }
 
-static inline void G3_Setup(BYTE* screen, G3_Game* game)
+static inline void G3_Setup(MenuScreen* screen, Game* game)
 {
-    ((MenuScreen*)screen)->Setup((MenuGame*)game);
+    screen->Setup((MenuGame*)game);
 }
 
 // std::string (same layout) with each inline expansion written out as the original has it: VC6's inline budget leaves
@@ -438,20 +393,20 @@ public:
 // Tried 2026-11-15 round 14: 12 more (xs/ys split decl+assign, uiBuilt moved, Style via line* fields / array loop / before Upload, sprite locals after stores, texture chained assign, int w local); all 182 or worse, no change kept.
 // Builds the front-end once: background image, line sprites, cursor, the seven main-menu labels, the embedded
 // screens' Setup, and a random background video data/video/menu<1..11>.bik.
-void G3_Game::FUN_00430f60()
+void Game::FUN_00430f60()
 {
-    if (uiBuilt != 0) {
+    if (screensActive != 0) {
         return;
     }
     float xs = DAT_0056b0ac->GetWidth() * 0.0009765625f;
-    uiBuilt = 1;
+    screensActive = 1;
     float ys = DAT_0056b0ac->GetHeight() * 0.0013020834f;
     background = new OverlayImage(DAT_0056b0ac, "data/menu/ImageMainMenu.tga", 1, 1);
     background->SetGrid(5, 6);
-    Sprite* main = lineMain = new Sprite("linemain");
-    Sprite* quit = lineQuit = new Sprite("linequit");
-    Sprite* select = lineSelect = new Sprite("lineselect");
-    Sprite* line = lineLong = new Sprite("linelong");
+    Sprite* main = sprite1390dc = new Sprite("linemain");
+    Sprite* quit = sprite1390e0 = new Sprite("linequit");
+    Sprite* select = sprite1390e4 = new Sprite("lineselect");
+    Sprite* line = sprite1390e8 = new Sprite("linelong");
     Texture* t1 = new Texture("data/menu/linemain.tga", 0x841, 1);
     main->texture = t1;
     Texture* t2 = new Texture("data/menu/linequit.tga", 0x841, 1);
@@ -468,15 +423,15 @@ void G3_Game::FUN_00430f60()
     G3_Style(quit);
     G3_Style(select);
     G3_Style(line);
-    Sprite* s = lineBox = new Sprite();
+    Sprite* s = sprite1390ec = new Sprite();
     Texture* t = s->texture = new Texture("data/menu/linebox.tga", 0x841, 0);
     t->Upload(DAT_0056b0ac);
     G3_Style(s);
-    s = lineLoadSave = new Sprite();
+    s = sprite1390f0 = new Sprite();
     t = s->texture = new Texture("data/menu/lineloadsave.tga", 0x841, 0);
     t->Upload(DAT_0056b0ac);
     G3_Style(s);
-    s = cursor = new Sprite("MouseCursor");
+    s = sprite1390d8 = new Sprite("MouseCursor");
     t = s->texture = new Texture("data/menu/MouseCursor.tga", 0x41, 1);
     t->Upload(DAT_0056b0ac);
     G3_Style(s);
@@ -497,18 +452,18 @@ void G3_Game::FUN_00430f60()
         y += G3_step * ys;
     }
     labels[6].y = G3_backY * ys;
-    G3_Setup(menuManager, this);
+    G3_Setup(&menu, this);
     if (!DAT_00501454) {
-        G3_Setup(screen2dd4, this);
+        G3_Setup(&screen2dd4, this);
     }
-    G3_Setup(screen1378, this);
-    G3_Setup(playerName, this);
+    G3_Setup(&lobby, this);
+    G3_Setup(&playerName, this);
     if (!DAT_00501454) {
-        G3_Setup(screen11a4, this);
-        G3_Setup(screen1e9c, this);
-        G3_Setup(screen24fc, this);
-        G3_Setup(replayMenu, this);
-        G3_Setup(slotMenu, this);
+        G3_Setup(&screen11a4, this);
+        G3_Setup(&screen1e9c, this);
+        G3_Setup(&screen24fc, this);
+        G3_Setup(&replays, this);
+        G3_Setup(&slots, this);
     }
     G3_String name("data/video/menu");
     char number[8];
@@ -521,53 +476,6 @@ void G3_Game::FUN_00430f60()
 }
 
 // ---- Group G4 ----
-
-// One of the 32 sound-effect records loaded from data/soundfx/3dsounds.ini (0x20 bytes).
-struct SfxVec2 {
-    float x, y;
-};
-struct SfxRecord {
-    std::string file;                  // 0x00: "SfxNNFile"
-    float height;                      // 0x10: "SfxNNHeight"
-    int volume;                        // 0x14: "SfxNNVolume"
-    ConfigVector2 attenuation;         // 0x18: "SfxNNAttenuation"
-};
-
-class G4_Game {
-public:
-    void ReleaseResources();           // 0x431c50
-    void CreateResources();            // 0x431f40
-
-    BYTE unk0[0x13907c];               // 0x0: embedded screens (ServiceMenu at +4, ... see range-4303e0.md)
-    int screensActive;                 // 0x13907c
-    BYTE unk139080[0x1390d4 - 0x139080];
-    Sprite* menuItems;                 // 0x1390d4 (data/menu/MenuItems.tga)
-    Sprite* sprite1390d8;              // 0x1390d8
-    Sprite* sprite1390dc;              // 0x1390dc
-    Sprite* sprite1390e0;
-    Sprite* sprite1390e4;
-    Sprite* sprite1390e8;
-    Sprite* sprite1390ec;
-    Sprite* sprite1390f0;              // 0x1390f0
-    Sprite* sureBox;                   // 0x1390f4 (data/menu/surebox.tga)
-    Sprite* flags;                     // 0x1390f8 (data/extras/Flags.tga)
-    Sprite* indicators;                // 0x1390fc (overlayIndicators.tga)
-    Sprite* gearFonts;                 // 0x139100 (overlayGearFonts.tga)
-    Sprite* meters;                    // 0x139104 (overlayMetersDis.tga)
-    LoadingScreen* image139108;        // 0x139108
-    BinkVideo* video13910c;            // 0x13910c
-    BYTE unk139110[0x139224 - 0x139110];
-    BYTE sounds[4 * 0x70];             // 0x139224: SoundSource[4] (move, select, back, limit)
-    BYTE unk1393e4[0x139460 - 0x1393e4];
-    std::vector<UIRect*> rects;        // 0x139460
-    UIRect* rect139470;                // 0x139470
-    UIRect* rect139474;                // 0x139474
-    BYTE unk139478[0x139488 - 0x139478];
-    Sprite* paceNotes;                 // 0x139488 (data/global/overlay/pacenotes.tga)
-    BYTE unk13948c[4];
-    SfxRecord sfx[32];                 // 0x139490
-    BYTE unk139890[4];
-};
 
 // A point whose copy constructor is out of line (0x424300), and the HUD rectangle taking it by value (0x4390a0).
 struct G4_Point {
@@ -641,32 +549,31 @@ static inline void G4_Quad(float* v, float f)
     v[3] = f;
 }
 
-#define G4_SCREEN(offset) ((MenuScreen*)((BYTE*)this + (offset)))
 
 // FUNCTION: RALLYTROPHY 0x431c50
-void G4_Game::ReleaseResources()
+void Game::FUN_00431c50()
 {
     if (screensActive) {
         screensActive = 0;
-        G4_SCREEN(0x2df4)->Release();
+        ((MenuScreen*)&menu)->Release();
         if (!DAT_00501454) {
-            G4_SCREEN(0x2dd4)->Release();
+            ((MenuScreen*)&screen2dd4)->Release();
         }
-        G4_SCREEN(0x1378)->Release();
-        G4_SCREEN(0x14cc)->Release();
+        ((MenuScreen*)&lobby)->Release();
+        ((MenuScreen*)&playerName)->Release();
         if (!DAT_00501454) {
-            G4_SCREEN(0x11a4)->Release();
-            G4_SCREEN(0x1e9c)->Release();
-            G4_SCREEN(0x24fc)->Release();
-            G4_SCREEN(0x29e4)->Release();
-            G4_SCREEN(0x2008)->Release();
+            ((MenuScreen*)&screen11a4)->Release();
+            ((MenuScreen*)&screen1e9c)->Release();
+            ((MenuScreen*)&screen24fc)->Release();
+            ((MenuScreen*)&replays)->Release();
+            ((MenuScreen*)&slots)->Release();
         }
         if (sprite1390d8) {
             delete sprite1390d8->texture;
         }
         delete sprite1390d8;
-        delete image139108;
-        delete video13910c;
+        delete background;
+        delete video;
         if (sprite1390dc) {
             delete sprite1390dc->texture;
         }
@@ -699,8 +606,8 @@ void G4_Game::ReleaseResources()
         sprite1390e8 = 0;
         sprite1390ec = 0;
         sprite1390f0 = 0;
-        image139108 = 0;
-        video13910c = 0;
+        background = 0;
+        video = 0;
         for (unsigned int i = 0; i < rects.size(); i++) {
             UIRect* rect = rects[i];
             delete rect;
@@ -711,7 +618,7 @@ void G4_Game::ReleaseResources()
 
 // FUNCTION: RALLYTROPHY 0x431f40
 // Keep the record alias local to each iteration to reproduce the original instruction schedule.
-void G4_Game::CreateResources()
+void Game::FUN_00431f40()
 {
     menuItems = new Sprite("MenuItems");
     menuItems->texture = new Texture("data/menu/MenuItems.tga", 0x41, 1);
@@ -764,10 +671,10 @@ void G4_Game::CreateResources()
     p2.x = 512.0f;
     p1.y = 385.0f;
     p2.y = 427.0f;
-    rect139470 = (UIRect*)new G4_Rect(p1, p2);
+    yesRect = (UIRect*)new G4_Rect(p1, p2);
     p1.x = 512.0f;
     p2.x = 604.0f;
-    rect139474 = (UIRect*)new G4_Rect(p1, p2);
+    noRect = (UIRect*)new G4_Rect(p1, p2);
 
     Config config;
     config.Define(DAT_004f76e8, 0x80);
@@ -788,26 +695,26 @@ void G4_Game::CreateResources()
         record.height = config.GetFloat(G4_heightKey);
         record.volume = config.GetInt(G4_volumeKey);
         const ConfigVector2& att = config.GetVector2(G4_attenuationKey);
-        record.attenuation.values[0] = att.values[0];
-        record.attenuation.values[1] = att.values[1];
+        record.attenuation[0] = att.values[0];
+        record.attenuation[1] = att.values[1];
     }
     config.Close();
 
-    SoundSource* source = (SoundSource*)&sounds[0];
+    SoundSource* source = &soundMove;
     source->SetSample(DAT_0056b0b0->LoadSample("data/soundfx/click.wav"));
     source->SetVolume(0);
-    source = (SoundSource*)&sounds[0x70];
+    source = &soundSelect;
     source->SetSample(DAT_0056b0b0->LoadSample("data/soundfx/clickselect.wav"));
     source->SetVolume(0);
-    source = (SoundSource*)&sounds[0xe0];
+    source = &soundBack;
     source->SetSample(DAT_0056b0b0->LoadSample("data/soundfx/clickback.wav"));
     source->SetVolume(0);
-    source = (SoundSource*)&sounds[0x150];
+    source = &soundLimit;
     source->SetSample(DAT_0056b0b0->LoadSample("data/soundfx/clickillegal.wav"));
     source->SetVolume(0);
 
-    G4_SCREEN(0x3aec)->Setup((MenuGame*)this);
-    G4_SCREEN(0x59e4)->Setup((MenuGame*)this);
+    ((MenuScreen*)&trackSelect)->Setup((MenuGame*)this);
+    ((MenuScreen*)&screen59e4)->Setup((MenuGame*)this);
 
     meters = new Sprite();
     meters->texture = new Texture("data/global/overlay/overlayMetersDis.tga", 0x45, 1);
@@ -845,265 +752,88 @@ void G4_Game::CreateResources()
     G4_Quad(gearFonts->unk40, 1.0f);
     gearFonts->unk9c = 2;
 
-    ((ServiceMenu*)((BYTE*)this + 4))->LoadTextures((MenuGame*)this);
+    service.LoadTextures((MenuGame*)this);
 }
 
 // ---- Group G5 ----
 
 extern int DAT_00501444, DAT_00501448;
-extern const char* DAT_004f7af0[];
-extern int DAT_004f7ae8[], DAT_004f7aec[];
 extern int DAT_0050143c;
 class G5_Releaseable { public: virtual void Release(int); };
 
-// The raw view does not yet have the complete resource-wrapper declarations.
-extern "C" void __cdecl RT_BaseDtor4327d0();
-#pragma comment(linker, "/alternatename:_RT_BaseDtor4327d0=?DestroyStringExact@ModelResourceState@@QAEXXZ")
-extern "C" void __cdecl RT_Delete4327d0();
-#pragma comment(linker, "/alternatename:_RT_Delete4327d0=??3@YAXPAX@Z")
-extern "C" void __cdecl RT_Stop4327d0();
-#pragma comment(linker, "/alternatename:_RT_Stop4327d0=?Stop@T_56b0b0@@QAEXPAUSoundSource@@@Z")
-extern "C" void __cdecl RT_ReleaseSample4327d0();
-#pragma comment(linker, "/alternatename:_RT_ReleaseSample4327d0=?ReleaseSampleExact@T_56b0b0@@QAEPAVSample@@PAV2@@Z")
-extern "C" void __cdecl RT_Lock4327d0();
-#pragma comment(linker, "/alternatename:_RT_Lock4327d0=?Lock@RaceMode@@UAEXXZ")
-extern "C" void __cdecl RT_UnloadService4327d0();
-#pragma comment(linker, "/alternatename:_RT_UnloadService4327d0=?UnloadTextures@ServiceMenu@@QAEXXZ")
 extern "C" void __fastcall FUN_004327d0(Game*);
 #pragma comment(linker, "/alternatename:?FUN_004327d0@G9_Game@@QAEXXZ=@FUN_004327d0@4")
 
-__declspec(naked)
 // FUNCTION: RALLYTROPHY 0x4327d0
 // SYMBOL: @FUN_004327d0@4
-// PE instruction transcription; preserve resource teardown, sound cleanup and call order.
+// Frees the menu sprites and hit rectangles, stops and releases the four menu sounds, then unloads the screens.
 void __fastcall FUN_004327d0(Game* self)
 {
-    __asm {
-        push   ebx
-        push   ebp
-        push   esi
-        mov    esi,ecx
-        push   edi
-        mov    edi,dword ptr [esi+01390d4h]
-        test   edi,edi
-        je game_release_432800
-        mov    ecx,dword ptr [edi]
-        test   ecx,ecx
-        je game_release_4327ec
-        mov    eax,dword ptr [ecx]
-        push   01h
-        call   dword ptr [eax]
-    game_release_4327ec:
-        test   edi,edi
-        je game_release_432800
-        mov    ecx,edi
-        call RT_BaseDtor4327d0
-        push   edi
-        call RT_Delete4327d0
-        add    esp,04h
-    game_release_432800:
-        mov    edi,dword ptr [esi+01390f8h]
-        test   edi,edi
-        mov    dword ptr [esi+01390d4h],00h
-        je game_release_432834
-        mov    ecx,dword ptr [edi]
-        test   ecx,ecx
-        je game_release_432820
-        mov    edx,dword ptr [ecx]
-        push   01h
-        call   dword ptr [edx]
-    game_release_432820:
-        test   edi,edi
-        je game_release_432834
-        mov    ecx,edi
-        call RT_BaseDtor4327d0
-        push   edi
-        call RT_Delete4327d0
-        add    esp,04h
-    game_release_432834:
-        mov    edi,dword ptr [esi+01390f4h]
-        test   edi,edi
-        je game_release_43285e
-        mov    ecx,dword ptr [edi]
-        test   ecx,ecx
-        je game_release_43284a
-        mov    eax,dword ptr [ecx]
-        push   01h
-        call   dword ptr [eax]
-    game_release_43284a:
-        test   edi,edi
-        je game_release_43285e
-        mov    ecx,edi
-        call RT_BaseDtor4327d0
-        push   edi
-        call RT_Delete4327d0
-        add    esp,04h
-    game_release_43285e:
-        mov    edi,dword ptr [esi+0139488h]
-        mov    ecx,dword ptr [edi]
-        test   ecx,ecx
-        je game_release_432870
-        mov    edx,dword ptr [ecx]
-        push   01h
-        call   dword ptr [edx]
-    game_release_432870:
-        test   edi,edi
-        je game_release_432884
-        mov    ecx,edi
-        call RT_BaseDtor4327d0
-        push   edi
-        call RT_Delete4327d0
-        add    esp,04h
-    game_release_432884:
-        mov    edi,dword ptr [esi+0139470h]
-        test   edi,edi
-        je game_release_43289e
-        mov    ecx,edi
-        call RT_Lock4327d0
-        push   edi
-        call RT_Delete4327d0
-        add    esp,04h
-    game_release_43289e:
-        mov    edi,dword ptr [esi+0139474h]
-        test   edi,edi
-        je game_release_4328b8
-        mov    ecx,edi
-        call RT_Lock4327d0
-        push   edi
-        call RT_Delete4327d0
-        add    esp,04h
-    game_release_4328b8:
-        mov    edi,dword ptr [esi+0139104h]
-        mov    ecx,dword ptr [edi]
-        test   ecx,ecx
-        je game_release_4328ca
-        mov    eax,dword ptr [ecx]
-        push   01h
-        call   dword ptr [eax]
-    game_release_4328ca:
-        test   edi,edi
-        je game_release_4328de
-        mov    ecx,edi
-        call RT_BaseDtor4327d0
-        push   edi
-        call RT_Delete4327d0
-        add    esp,04h
-    game_release_4328de:
-        mov    edi,dword ptr [esi+01390fch]
-        mov    ecx,dword ptr [edi]
-        test   ecx,ecx
-        je game_release_4328f0
-        mov    edx,dword ptr [ecx]
-        push   01h
-        call   dword ptr [edx]
-    game_release_4328f0:
-        test   edi,edi
-        je game_release_432904
-        mov    ecx,edi
-        call RT_BaseDtor4327d0
-        push   edi
-        call RT_Delete4327d0
-        add    esp,04h
-    game_release_432904:
-        mov    edi,dword ptr [esi+0139100h]
-        mov    ecx,dword ptr [edi]
-        test   ecx,ecx
-        je game_release_432916
-        mov    eax,dword ptr [ecx]
-        push   01h
-        call   dword ptr [eax]
-    game_release_432916:
-        test   edi,edi
-        je game_release_43292a
-        mov    ecx,edi
-        call RT_BaseDtor4327d0
-        push   edi
-        call RT_Delete4327d0
-        add    esp,04h
-    game_release_43292a:
-        mov    ecx,dword ptr [DAT_0056b0b0]
-        lea    edi,[esi+0139224h]
-        push   edi
-        call RT_Stop4327d0
-        mov    ecx,dword ptr [DAT_0056b0b0]
-        lea    ebx,[esi+0139294h]
-        push   ebx
-        call RT_Stop4327d0
-        mov    ecx,dword ptr [DAT_0056b0b0]
-        lea    ebp,[esi+0139304h]
-        push   ebp
-        call RT_Stop4327d0
-        mov    ecx,dword ptr [DAT_0056b0b0]
-        lea    eax,[esi+0139374h]
-        push   eax
-        call RT_Stop4327d0
-        mov    ecx,dword ptr [edi]
-        push   ecx
-        mov    ecx,dword ptr [DAT_0056b0b0]
-        call RT_ReleaseSample4327d0
-        mov    edx,dword ptr [ebx]
-        mov    ecx,dword ptr [DAT_0056b0b0]
-        push   edx
-        call RT_ReleaseSample4327d0
-        mov    eax,dword ptr [ebp+00h]
-        mov    ecx,dword ptr [DAT_0056b0b0]
-        push   eax
-        call RT_ReleaseSample4327d0
-        mov    ecx,dword ptr [esi+0139374h]
-        push   ecx
-        mov    ecx,dword ptr [DAT_0056b0b0]
-        call RT_ReleaseSample4327d0
-        mov    edx,dword ptr [esi+03aech]
-        lea    ecx,[esi+03aech]
-        call   dword ptr [edx+08h]
-        mov    eax,dword ptr [esi+059e4h]
-        lea    ecx,[esi+059e4h]
-        call   dword ptr [eax+08h]
-        lea    ecx,[esi+04h]
-        call RT_UnloadService4327d0
-        pop    edi
-        pop    esi
-        pop    ebp
-        pop    ebx
-        ret
-    }
+    if (self->menuItems) delete self->menuItems->texture;
+    delete self->menuItems;
+    self->menuItems = 0;
+    if (self->flags) delete self->flags->texture;
+    delete self->flags;
+    if (self->sureBox) delete self->sureBox->texture;
+    delete self->sureBox;
+    delete self->paceNotes->texture;
+    delete self->paceNotes;
+    delete self->yesRect;
+    delete self->noRect;
+    delete self->meters->texture;
+    delete self->meters;
+    delete self->indicators->texture;
+    delete self->indicators;
+    delete self->gearFonts->texture;
+    delete self->gearFonts;
+    DAT_0056b0b0->Stop(&self->soundMove);
+    DAT_0056b0b0->Stop(&self->soundSelect);
+    DAT_0056b0b0->Stop(&self->soundBack);
+    DAT_0056b0b0->Stop(&self->soundLimit);
+    DAT_0056b0b0->ReleaseSample(self->soundMove.sample);
+    DAT_0056b0b0->ReleaseSample(self->soundSelect.sample);
+    DAT_0056b0b0->ReleaseSample(self->soundBack.sample);
+    DAT_0056b0b0->ReleaseSample(self->soundLimit.sample);
+    self->trackSelect.Release();
+    self->screen59e4.Release();
+    self->service.UnloadTextures();
 }
 
 // FUNCTION: RALLYTROPHY 0x4329e0
 HudPoint* MenuGame::GetScale()
 {
-    BYTE* p = (BYTE*)this;
-    *(DWORD*)(p + 0x1390cc) = 0x3f800000;
-    *(DWORD*)(p + 0x1390d0) = 0x3f800000;
-    return (HudPoint*)(p + 0x1390cc);
+    Game* g = (Game*)this;
+    g->scale.x = 1.0f;
+    g->scale.y = 1.0f;
+    return &g->scale;
 }
 
 // FUNCTION: RALLYTROPHY 0x432a00
-void* GameView::FUN_00432a00() { return *(void**)((BYTE*)this + 0x1390d4); }
+void* GameView::FUN_00432a00() { return ((Game*)this)->menuItems; }
 
 // FUNCTION: RALLYTROPHY 0x432a10
 void MenuGame::UpdateVideo()
 {
-    BYTE* p = (BYTE*)this;
-    if (*(int*)(p + 0x139890) == 0 && *(void**)(p + 0x13910c) != 0 &&
-        ((BinkVideo*)*(void**)(p + 0x13910c))->Update() == -1)
-        *(int*)(p + 0x139890) = 1;
+    Game* g = (Game*)this;
+    if (g->unk139890 == 0 && g->video != 0 && g->video->Update() == -1)
+        g->unk139890 = 1;
 }
 
 // FUNCTION: RALLYTROPHY 0x432a40
 void MenuGame::FUN_00432a40()
 {
-    void* video = *(void**)((BYTE*)this + 0x13910c);
-    if (video) ((BinkVideo*)video)->Render(DAT_0056b0ac);
+    BinkVideo* video = ((Game*)this)->video;
+    if (video) video->Render(DAT_0056b0ac);
 }
 
 // FUNCTION: RALLYTROPHY 0x432a60
+// fakematch: the volatile parameter forces the one reload of the argument the original does (steers the branch layout).
 void MenuGame::DrawVideo(volatile int flag)
 {
     int f = flag;
     int a = 2, b = 1;
     if (f) { a = 5; b = 6; }
-    OverlayImage* renderer = *(OverlayImage**)((BYTE*)this + 0x139108);
+    OverlayImage* renderer = ((Game*)this)->background;
     renderer->SetGrid(a, b);
     renderer->Draw(DAT_0056b0ac, 0);
 }
@@ -1111,15 +841,15 @@ void MenuGame::DrawVideo(volatile int flag)
 // FUNCTION: RALLYTROPHY 0x432aa0
 void __fastcall G5_beginFrame(GameView* self)
 {
-    BYTE* p = (BYTE*)self;
+    Game* g = (Game*)self;
     int zero = 0;
-    *(int*)(p + 0x139214) = zero;
-    *(int*)(p + 0x139218) = zero;
-    *(int*)(p + 0x13920c) = zero;
-    *(int*)(p + 0x139210) = (*(int (__cdecl **)())0x4e11d8)();
-    *(int*)(p + 0x13921c) = zero;
+    g->musicSet = zero;
+    g->nextMusicSet = zero;
+    g->fadeState = zero;
+    g->fadeStart = (*(int (__cdecl **)())0x4e11d8)();
+    g->musicVolume = zero;
     if (DAT_0056b0b0 != 0) {
-        DAT_0056b0b0->OpenStream(DAT_004f7af0[0]);
+        DAT_0056b0b0->OpenStream(DAT_004f7ae8[0].tracks[0]);
         DAT_0056b0b0->StartStream();
         DAT_0056b0b0->SetStreamVolume(0);
     }
@@ -1130,276 +860,106 @@ void __fastcall G5_endFrame(GameView* self)
 {
     if (DAT_0056b0b0) {
         DAT_0056b0b0->CloseStream();
-        *(int*)((BYTE*)self + 0x139214) = -1;
-        *(int*)((BYTE*)self + 0x139218) = -1;
+        ((Game*)self)->musicSet = -1;
+        ((Game*)self)->nextMusicSet = -1;
     }
 }
 
 // original: FUN_00432b30
-__declspec(naked)
+// Switches the menu music to set `mode`; with `value` set and music already playing it fades out first.
 // FUNCTION: RALLYTROPHY 0x432b30
 void GameView::FUN_00432b30(int mode, int value)
 {
-    __asm {
-        push edi
-        mov edi, ecx
-        cmp dword ptr [edi + 0x139214], -1
-        je game_stream_switch
-        mov eax, dword ptr [esp + 0xc]
-        test eax, eax
-        je game_stream_switch
-        call dword ptr [DAT_0059b2f8]
-        mov dword ptr [edi + 0x139210], eax
-        mov eax, dword ptr [esp + 8]
-        mov dword ptr [edi + 0x13920c], 1
-        mov dword ptr [edi + 0x139218], eax
-        pop edi
-        ret 8
-    game_stream_switch:
-        mov ecx, dword ptr [DAT_0056b0b0]
-        push ebx
-        push esi
-        call fun_0049a550
-        mov esi, dword ptr [esp + 0x10]
-        mov ecx, esi
-        shl ecx, 4
-        mov edx, dword ptr [ecx + DAT_004f7af0]
-        mov ecx, dword ptr [DAT_0056b0b0]
-        push edx
-        call fun_0049a4f0
-        mov ecx, dword ptr [DAT_0056b0b0]
-        call fun_0049a580
-        mov eax, dword ptr [DAT_00501444]
-        mov ecx, eax
-        shl ecx, 7
-        sub ecx, eax
-        mov eax, 0x51eb851f
-        imul ecx
-        sar edx, 5
-        mov eax, edx
-        shr eax, 0x1f
-        add edx, eax
-        test esi, esi
-        mov dword ptr [edi + 0x139214], esi
-        mov dword ptr [edi + 0x139218], esi
-        mov dword ptr [edi + 0x13920c], 0
-        mov ebx, edx
-        je game_stream_alt_volume
-        cmp esi, 3
-        je game_stream_alt_volume
-        cmp esi, 2
-        jne game_stream_set_volume
-    game_stream_alt_volume:
-        mov ebx, dword ptr [DAT_00501448]
-    game_stream_set_volume:
-        mov ecx, dword ptr [DAT_0056b0b0]
-        push ebx
-        call fun_0049a5a0
-        pop esi
-        mov dword ptr [edi + 0x13921c], ebx
-        pop ebx
-        pop edi
-        ret 8
+    Game* g = (Game*)this;
+    if (g->musicSet != -1 && value) {
+        g->fadeStart = DAT_0059b2f8();
+        g->fadeState = 1;
+        g->nextMusicSet = mode;
+        return;
     }
+    DAT_0056b0b0->CloseStream();
+    DAT_0056b0b0->OpenStream(DAT_004f7ae8[mode].tracks[0]);
+    DAT_0056b0b0->StartStream();
+    g->musicSet = mode;
+    g->nextMusicSet = mode;
+    g->fadeState = 0;
+    int volume = DAT_00501444 * 127 / 100;
+    if (mode == 0 || mode == 3 || mode == 2) {
+        volume = DAT_00501448;
+    }
+    DAT_0056b0b0->SetStreamVolume(volume);
+    g->musicVolume = volume;
 }
 
-extern "C" void __cdecl RT_SetVolume432c00();
-#pragma comment(linker, "/alternatename:_RT_SetVolume432c00=?SetVolume@SoundSource@@QAEXH@Z")
-
-__declspec(naked)
 // FUNCTION: RALLYTROPHY 0x432c00
+// Per-frame: runs the music crossfade (500 ms out, then 500 ms in) and applies the music and effect volumes.
 void MenuGame::Update()
 {
-    __asm {
-        push ecx
-        push ebx
-        push ebp
-        push esi
-        mov esi, ecx
-        mov ebx, dword ptr [esi + 0x13920c]
-        test ebx, ebx
-        push edi
-        mov edi, 0x7f
-        jz game_update_fade_volume
-        call dword ptr [DAT_0059b2f8]
-        cmp ebx, 1
-        mov ebp, eax
-        mov dword ptr [esp + 0x10], ebp
-        jnz game_update_transition
-        mov ecx, dword ptr [esi + 0x139210]
-        sub eax, ecx
-        cmp eax, 0x1f4
-        jl game_update_fade_out
-        mov ebx, dword ptr [esi + 0x139218]
-        add ecx, 0x1f4
-        mov dword ptr [esi + 0x139210], ecx
-        mov ecx, dword ptr [DAT_0056b0b0]
-        xor edi, edi
-        test ecx, ecx
-        mov dword ptr [esi + 0x13920c], 2
-        mov dword ptr [esi + 0x139214], ebx
-        jz game_update_transition
-        shl ebx, 4
-        mov ebp, dword ptr [ebx + DAT_004f7aec]
-        call fun_0049a550
-        mov ecx, dword ptr [DAT_0056b0b0]
-        push edi
-        call fun_0049a5a0
-        mov eax, dword ptr [esi + 0x139218]
-        lea eax, [ebp + eax*4]
-        mov ecx, dword ptr [eax*4 + DAT_004f7af0]
-        push ecx
-        mov ecx, dword ptr [DAT_0056b0b0]
-        call fun_0049a4f0
-        mov ecx, dword ptr [DAT_0056b0b0]
-        call fun_0049a580
-        mov eax, dword ptr [ebx + DAT_004f7ae8]
-        inc ebp
-        cmp ebp, eax
-        jl game_update_frame_store
-        xor ebp, ebp
-    game_update_frame_store:
-        mov dword ptr [ebx + DAT_004f7aec], ebp
-        mov ebp, dword ptr [esp + 0x10]
-        jmp game_update_transition
-    game_update_fade_out:
-        mov ecx, eax
-        shl ecx, 7
-        sub ecx, eax
-        mov eax, 0x10624dd3
-        imul ecx
-        sar edx, 5
-        mov eax, edx
-        shr eax, 0x1f
-        add edx, eax
-        mov edi, 0x7f
-        sub edi, edx
-    game_update_transition:
-        cmp dword ptr [esi + 0x13920c], 2
-        jnz game_update_fade_volume
-        sub ebp, dword ptr [esi + 0x139210]
-        mov eax, ebp
-        cmp eax, 0x1f4
-        jl game_update_fade_in
-        mov edi, 0x7f
-        mov dword ptr [esi + 0x13920c], 0
-        jmp game_update_fade_volume
-    game_update_fade_in:
-        mov ecx, eax
-        shl ecx, 7
-        sub ecx, eax
-        mov eax, 0x10624dd3
-        imul ecx
-        sar edx, 5
-        mov ecx, edx
-        shr ecx, 0x1f
-        add edx, ecx
-        mov edi, edx
-    game_update_fade_volume:
-        mov ecx, dword ptr [esi + 0x139214]
-        test ecx, ecx
-        jz game_update_alt_volume
-        mov eax, dword ptr [esi + 0x139218]
-        test eax, eax
-        jz game_update_alt_volume
-        cmp ecx, 3
-        jz game_update_alt_volume
-        cmp eax, 3
-        jz game_update_alt_volume
-        cmp ecx, 2
-        jz game_update_alt_volume
-        cmp eax, 2
-        jz game_update_alt_volume
-        mov ecx, dword ptr [DAT_00501444]
-        imul ecx, edi
-        mov eax, 0x51eb851f
-        imul ecx
-        sar edx, 5
-        mov eax, edx
-        shr eax, 0x1f
-        add edx, eax
-        jmp game_update_volume_ready
-    game_update_alt_volume:
-        mov ecx, dword ptr [DAT_00501448]
-        imul ecx, edi
-        mov eax, 0x51eb851f
-        imul ecx
-        sar edx, 5
-        mov ecx, edx
-        shr ecx, 0x1f
-        add edx, ecx
-    game_update_volume_ready:
-        mov eax, dword ptr [esi + 0x13921c]
-        mov edi, edx
-        cmp edi, eax
-        jz game_update_store_volume
-        mov ecx, dword ptr [DAT_0056b0b0]
-        test ecx, ecx
-        jz game_update_store_volume
-        push edi
-        call fun_0049a5a0
-    game_update_store_volume:
-        mov eax, dword ptr [DAT_0050143c]
-        lea eax, [eax + eax*4]
-        lea ecx, [eax + eax*4]
-        shl ecx, 2
-        mov eax, 0x51eb851f
-        imul ecx
-        sar edx, 5
-        mov eax, edx
-        shr eax, 0x1f
-        add edx, eax
-        mov dword ptr [esi + 0x13921c], edi
-        mov edi, edx
-        push edi
-        lea ecx, [esi + 0x139224]
-        call RT_SetVolume432c00
-        push edi
-        lea ecx, [esi + 0x139294]
-        call RT_SetVolume432c00
-        push edi
-        lea ecx, [esi + 0x139304]
-        call RT_SetVolume432c00
-        push edi
-        lea ecx, [esi + 0x139374]
-        call RT_SetVolume432c00
-        pop edi
-        pop esi
-        pop ebp
-        pop ebx
-        pop ecx
-        ret
+    Game* g = (Game*)this;
+    int fade = 127;  // reused for the stream volume, then the effects volume
+    if (g->fadeState != 0) {
+        int now = DAT_0059b2f8();
+        if (g->fadeState == 1) {
+            int dt = now - g->fadeStart;
+            if (dt >= 500) {
+                int next = g->nextMusicSet;
+                g->fadeStart += 500;
+                fade = 0;
+                g->fadeState = 2;
+                g->musicSet = next;
+                if (DAT_0056b0b0) {
+                    int track = DAT_004f7ae8[next].current;
+                    DAT_0056b0b0->CloseStream();
+                    DAT_0056b0b0->SetStreamVolume(fade);
+                    DAT_0056b0b0->OpenStream(DAT_004f7ae8[g->nextMusicSet].tracks[track]);
+                    DAT_0056b0b0->StartStream();
+                    track++;
+                    if (track >= DAT_004f7ae8[next].count) {
+                        track = 0;
+                    }
+                    DAT_004f7ae8[next].current = track;
+                }
+            } else {
+                fade = 127 - dt * 127 / 500;
+            }
+        }
+        if (g->fadeState == 2) {
+            int dt = now - g->fadeStart;
+            if (dt >= 500) {
+                fade = 127;
+                g->fadeState = 0;
+            } else {
+                fade = dt * 127 / 500;
+            }
+        }
     }
+    if (g->musicSet && g->nextMusicSet && g->musicSet != 3 && g->nextMusicSet != 3 && g->musicSet != 2 &&
+        g->nextMusicSet != 2) {
+        fade = DAT_00501444 * fade / 100;
+    } else {
+        fade = DAT_00501448 * fade / 100;
+    }
+    if (fade != g->musicVolume && DAT_0056b0b0) {
+        DAT_0056b0b0->SetStreamVolume(fade);
+    }
+    g->musicVolume = fade;
+    fade = DAT_0050143c * 100 / 100;
+    g->soundMove.SetVolume(fade);
+    g->soundSelect.SetVolume(fade);
+    g->soundBack.SetVolume(fade);
+    g->soundLimit.SetVolume(fade);
 }
 
 
 
 // ---- Group G6 ----
 
-class GameG6 {
-public:
-    int __fastcall FUN_00432e10();
-};
-
-extern int DAT_00508bdc;
-
 class G6_RectLookup {
 public:
     UIRect*& Get(int index); // 0x4242f0
 };
 
-class G6_Sound {
-public:
-    void FUN_0049b730();
-};
-
-class G6_GameCalls {
-public:
-    int FUN_004368a0(int);
-    void FUN_00437040(int);
-};
-
-// NONMATCHING: RALLYTROPHY 0x432e10
+// FUNCTION: RALLYTROPHY 0x432e10
 // 2026-11-16 pass (round 19): 11 more variants (UIRect** array + index, plain/all-volatile/partial-volatile receivers, float temps, named receiver pointer); none beat 10 insns (54 bytes), same size 1031.
 // Tried 2026-10-30 night: while-loop + goto-six, Get() returns UIRect*&, volatile rect reloads (mask search of 64), x*width/y*height fix, permute -r 20; 10 insns left: ecx load/push/EH-state store order around the six rect calls (original loads are plain but not CSE'd).
 // Tried 2026-10-31 re-pass: 30+ variants (volatile/plain mask on the six rect loads, volatile/plain local receiver pointers, sequential float temps, HudPoint temps, rv/off decl order, one-expression forms) plus permute -r 40; none beat 10 insns (all-volatile 14); original orders ecx load, lea, push, EH store per rect call while VC6 sinks the ecx load past the EH-state store.
@@ -1408,7 +968,7 @@ public:
 // substantial control-flow and stack-layout differences remain. Plain objdump observation; SetCursorPos is mapped at
 // this callsite in analysis/api_callsites.csv. Timer calls and loop poll state follow REA Evidence
 // ev_45a6a4b044b0093cd2df5d0b94cb1e8e47df7009a969ffc39945fd2d35a3833b.
-int __fastcall GameG6::FUN_00432e10()
+int Game::FUN_00432e10()
 {
     int oldSelection;
     int leave;
@@ -1430,7 +990,7 @@ int __fastcall GameG6::FUN_00432e10()
     DAT_0056b0bc->ClearKeys();
     first = 1;
     timeGetTime();
-    oldSelection = *(int*)((BYTE*)this + 0x139078);
+    oldSelection = selection;
     while (FUN_004b69f0((int)wait)) {
         if (changed)
             goto six;
@@ -1450,22 +1010,22 @@ int __fastcall GameG6::FUN_00432e10()
             DAT_0057ba24 = 0;
             timeGetTime();
             for (i = 0; i < 7; ++i) {
-                if (((G6_RectLookup*)((BYTE*)this + 0x139460))->Get(i)->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition()))
-                    *(int*)((BYTE*)this + 0x139078) = i;
+                if (((G6_RectLookup*)&rects)->Get(i)->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition()))
+                    selection = i;
             }
         }
-        if (DAT_0057ba43 && ((G6_GameCalls*)this)->FUN_004368a0(0)) {
+        if (DAT_0057ba43 && FUN_004368a0(0)) {
             changed = 1;
         }
         wait = 0;
         if (DAT_0057ba35 || DAT_0057ba20) {
-            if (*(int*)((BYTE*)this + 0x139078) != 6) {
-                ((G6_Sound*)((BYTE*)this + 0x139294))->FUN_0049b730();
+            if (selection != 6) {
+                soundSelect.Play();
                 leave = 1;
                 continue;
             } else {
-                ((G6_Sound*)((BYTE*)this + 0x139294))->FUN_0049b730();
-                if (((G6_GameCalls*)this)->FUN_004368a0(0)) {
+                soundSelect.Play();
+                if (FUN_004368a0(0)) {
                     leave = 1;
                     continue;
                 }
@@ -1478,45 +1038,43 @@ int __fastcall GameG6::FUN_00432e10()
         if (DAT_0057ba4e)
             --selected;
         if (selected) {
-            *(int*)((BYTE*)this + 0x139078) += selected;
-            ((G6_Sound*)((BYTE*)this + 0x139224))->FUN_0049b730();
-            if (*(int*)((BYTE*)this + 0x139078) < 0)
-                *(int*)((BYTE*)this + 0x139078) = 6;
-            else if (*(int*)((BYTE*)this + 0x139078) >= 7)
-                *(int*)((BYTE*)this + 0x139078) = 0;
+            selection += selected;
+            soundMove.Play();
+            if (selection < 0)
+                selection = 6;
+            else if (selection >= 7)
+                selection = 0;
 
-            BYTE* rv = *(BYTE**)((BYTE*)this + 0x139464);
-            int off = *(int*)((BYTE*)this + 0x139078) * 4;
-            x = (int)((*(UIRect* volatile*)(rv + off))->GetTopLeft().x +
-                          ((*(UIRect* volatile*)(rv + off))->GetBottomRight().x - (*(UIRect* volatile*)(rv + off))->GetTopLeft().x) * 0.5f);
-            y = (int)((*(UIRect**)(rv + off))->GetTopLeft().y +
-                          ((*(UIRect* volatile*)(rv + off))->GetBottomRight().y - (*(UIRect* volatile*)(rv + off))->GetTopLeft().y) * 0.5f);
+            x = (int)(rects[selection]->GetTopLeft().x +
+                          (rects[selection]->GetBottomRight().x - rects[selection]->GetTopLeft().x) * 0.5f);
+            y = (int)(rects[selection]->GetTopLeft().y +
+                          (rects[selection]->GetBottomRight().y - rects[selection]->GetTopLeft().y) * 0.5f);
 #undef RV
             SetCursorPos((int)(x * widthScale), (int)(y * heightScale));
         }
 
         for (i = 0; i < 7; ++i) {
-            if (*(int*)((BYTE*)this + 0x139078) != i &&
-                ((G6_RectLookup*)((BYTE*)this + 0x139460))->Get(i)->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
-                *(int*)((BYTE*)this + 0x139078) = i;
-                ((G6_Sound*)((BYTE*)this + 0x139224))->FUN_0049b730();
+            if (selection != i &&
+                ((G6_RectLookup*)&rects)->Get(i)->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
+                selection = i;
+                soundMove.Play();
             }
         }
-        if (*(int*)((BYTE*)this + 0x139078) != oldSelection) {
-            oldSelection = *(int*)((BYTE*)this + 0x139078);
+        if (selection != oldSelection) {
+            oldSelection = selection;
             timeGetTime();
         }
-        ((G6_GameCalls*)this)->FUN_00437040(0);
+        FUN_00437040(0);
         DAT_0056b0bc->ClearKeys();
         DAT_0057ba20 = 0;
         DAT_0057ba24 = 0;
     }
     if (changed || DAT_0057b9f4) {
     six:
-        *(int*)((BYTE*)this + 0x139078) = 6;
-        ((G6_Sound*)((BYTE*)this + 0x139304))->FUN_0049b730();
+        selection = 6;
+        soundBack.Play();
     }
-    return *(int*)((BYTE*)this + 0x139078);
+    return selection;
 }
 
 // ---- Group G7 ----
@@ -2268,30 +1826,21 @@ public:
     int FUN_00434dd0();                 // 0x434dd0
     int FUN_00434df0();                 // 0x434df0
 
-    ServiceMenu* Service() { return (ServiceMenu*)((BYTE*)this + 0x4); }
-    Screen1378* Lobby() { return (Screen1378*)((BYTE*)this + 0x1378); }
-    PlayerNameMenu* Names() { return (PlayerNameMenu*)((BYTE*)this + 0x14cc); }
-    Screen1E9C* Screen1e9c() { return (Screen1E9C*)((BYTE*)this + 0x1e9c); }
-    ReplayMenu* Replays() { return (ReplayMenu*)((BYTE*)this + 0x29e4); }
-    MenuManager* Menus() { return (MenuManager*)((BYTE*)this + 0x2df4); }
-    TrackSelectMenu* Tracks() { return (TrackSelectMenu*)((BYTE*)this + 0x3aec); }
-    StageData* Stages() { return (StageData*)((BYTE*)this + 0x59e4); }
-    RecordTable* Records() { return (RecordTable*)((BYTE*)this + 0x5c30); }
-    G9_Session* Session() { return (G9_Session*)((BYTE*)this + 0x139080); }
-    SoundObject20* Sound1() { return (SoundObject20*)((BYTE*)this + 0x1393e4); }
-    SoundObject20* Sound2() { return (SoundObject20*)((BYTE*)this + 0x139404); }
-    SoundObject3C* Sound3() { return (SoundObject3C*)((BYTE*)this + 0x139424); }
-
-    BYTE unk0[0x59d0];
-    int numTracks;                      // 0x59d0: game.ini NumberOfTracks
-    BYTE unk59d4[0x5c20 - 0x59d4];
-    int numCars;                        // 0x5c20: game.ini NumberOfCars
-    BYTE unk5c24[0x13910c - 0x5c24];
-    G9_EmptyObject* unk13910c;          // 0x13910c
-    BYTE unk139110[0x139220 - 0x139110];
-    int musicVolume;                    // 0x139220: game.ini DefaultMusicVolume
-    BYTE unk139224[0x13948c - 0x139224];
-    float torqueMultiplier;             // 0x13948c: game.ini TorqueMultiplier
+    // The screens and objects embedded in the full Game layout (unk_4303e0.h) under the views this group needs.
+    Game* G() { return (Game*)this; }
+    ServiceMenu* Service() { return &G()->service; }
+    Screen1378* Lobby() { return &G()->lobby; }
+    PlayerNameMenu* Names() { return &G()->playerName; }
+    Screen1E9C* Screen1e9c() { return (Screen1E9C*)&G()->screen1e9c; }
+    ReplayMenu* Replays() { return &G()->replays; }
+    MenuManager* Menus() { return &G()->menu; }
+    TrackSelectMenu* Tracks() { return &G()->trackSelect; }
+    StageData* Stages() { return (StageData*)&G()->screen59e4; }
+    RecordTable* Records() { return &G()->records; }
+    G9_Session* Session() { return (G9_Session*)&G()->session; }
+    SoundObject20* Sound1() { return (SoundObject20*)&G()->textures1; }
+    SoundObject20* Sound2() { return (SoundObject20*)&G()->textures2; }
+    SoundObject3C* Sound3() { return (SoundObject3C*)&G()->models; }
 };
 
 extern int DAT_0050145c;
@@ -2334,10 +1883,10 @@ void Game::FUN_00434300()
     Config config;
     config.Define(G9_GameIniKeys, 12);
     config.Load("data/settings/game.ini", 1, 0, 0);
-    game->numCars = config.GetInt("NumberOfCars");
-    game->numTracks = config.GetInt("NumberOfTracks");
-    game->torqueMultiplier = config.GetFloat("TorqueMultiplier");
-    game->musicVolume = config.GetInt("DefaultMusicVolume");
+    game->G()->screen59e4.numCars = config.GetInt("NumberOfCars");
+    game->G()->trackSelect.rallyCount = config.GetInt("NumberOfTracks");
+    game->G()->torqueMultiplier = config.GetFloat("TorqueMultiplier");
+    game->G()->defaultMusicVolume = config.GetInt("DefaultMusicVolume");
     DAT_00501518 = config.GetFloat("ResetTimeAir");
     DAT_0050151c = config.GetFloat("ResetTimeJam");
     DAT_00501520 = config.GetFloat("ResetTimeOutOfTrack");
@@ -2357,8 +1906,8 @@ void Game::FUN_00434300()
         game->FUN_00430cf0();
         game->FUN_00431f40();
         game->FUN_00430f60();
-        if (game->unk13910c) {
-            game->unk13910c->FUN_0048e660();
+        if (game->G()->video) {
+            ((G9_EmptyObject*)game->G()->video)->FUN_0048e660();
         }
         game->Menus()->FUN_0043cb50(0);
         game->FUN_00432aa0();
@@ -2408,13 +1957,14 @@ void Game::FUN_00434300()
             DAT_00501468 = n->m_rallyInfo[2] ? 3 : 1;
             int tracks = 1;
             if (DAT_00501464 == 0) {
-                tracks = game->numTracks;
+                tracks = game->G()->trackSelect.rallyCount;
             }
             Player* local = net.m_localPlayer;
             local->FUN_00491130();
             if (tracks > 0) {
-                // Per-rally table at Game+0x3680 (stride 0x5e8): [-1] = arcade stage count, [0] = first arcade stage.
-                int* table = (int*)((BYTE*)game + 0x3680 + rally * 0x5e8);
+                // Walks RallyInfo.firstArcade of rally-1 onwards (rally numbers are 1-based here); numArcade is the
+                // int just before it.
+                int* table = &game->G()->trackSelect.rally[rally - 1].firstArcade;
                 do {
                     int stageCount;
                     int stageNo;
@@ -2491,7 +2041,7 @@ void Game::FUN_00434300()
                     }
                     tracks--;
                     rally++;
-                    table += 0x5e8 / 4;
+                    table += sizeof(RallyInfo) / sizeof(int);
                 } while (tracks > 0);
             }
         }
@@ -2610,13 +2160,6 @@ int G9_Game::FUN_00434df0()
 
 // ---- Group G10 (draft GA) ----
 
-class G10_GameView {   // private view of Game (rallytrophy.h declares it opaque)
-public:
-    void LoadMainLayout();             // 0x434e00: reads data/extras/mainmenu.ini
-    char pad[0x139460];
-    std::vector<UIRect*> m_items;      // 0x139460: button rectangles
-};
-
 struct G10_Point {
     G10_Point(const G10_Point& other);     // 0x424300
     ~G10_Point() {}
@@ -2734,12 +2277,12 @@ typedef char G10_RectVectorLayoutCheck[sizeof(G10_RectVector) == sizeof(std::vec
 #define G10_ADD(ul, lr) \
     do { \
         rect = (UIRect*)new G10_Rect(*(const G10_Point*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
-        ((G10_RectVector*)&m_items)->PushBack(rect); \
+        ((G10_RectVector*)&rects)->PushBack(rect); \
     } while (0)
 #define G10_ADD_LAST(ul, lr) \
     do { \
         rect = (UIRect*)new G10_Rect(*(const G10_Point*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
-        ((G10_RectVector*)&m_items)->PushBackExpanded(rect); \
+        ((G10_RectVector*)&rects)->PushBackExpanded(rect); \
     } while (0)
 extern ConfigKey DAT_004f7618[];   // mainmenu.ini key table (14 keys)
 
@@ -2747,7 +2290,7 @@ extern ConfigKey DAT_004f7618[];   // mainmenu.ini key table (14 keys)
 // Exact 1572-byte match / 81 relocations. G10_RectVector pins six insert calls and the final inline prefix copy.
 // Local comparison and operand audit: docs/analysis/main-menu-layout.md.
 // original: FUN_00434e00 (thiscall; Game main-menu layout loader)
-void G10_GameView::LoadMainLayout()
+void Game::FUN_00434e00()
 {
     Config config;
     UIRect* rect;
@@ -2767,918 +2310,185 @@ void G10_GameView::LoadMainLayout()
 
 // Private Game view for group G11. The complete Game layout is being assembled
 // in parallel; only fields touched by this group are named here.
-struct G11_GameView {
-    BYTE unk0[0x1390d8];
-    void* unk1390d8;
-    void* unk1390dc;
-    void* unk1390e0;
-    void* unk1390e4;
-    void* unk1390e8;
-    BYTE unk1390ec[0x139478 - 0x1390ec];
-    float unk139478;
-    float unk13947c;
-};
-
 extern RenderDevice* DAT_0056b0ac;
 extern float DAT_0056aea8, DAT_0056aeac;
 extern float DAT_004e14e8, DAT_004e14c0, DAT_004e14e0, DAT_004e1350, DAT_004e14bc;
-extern "C" void __cdecl RT_FUN_004355a0(void);
-extern "C" void __cdecl RT_FUN_00435710(void);
-extern "C" void __cdecl RT_FUN_00435880(void);
-extern "C" void __cdecl RT_FUN_004359f0(void);
-#pragma comment(linker, "/alternatename:_RT_FUN_004355a0=?FUN_004355a0@Game@@QAEXMM@Z")
-#pragma comment(linker, "/alternatename:_RT_FUN_00435710=?FUN_00435710@Game@@QAEXMM@Z")
-#pragma comment(linker, "/alternatename:_RT_FUN_00435880=?FUN_00435880@Game@@QAEXMM@Z")
-#pragma comment(linker, "/alternatename:_RT_FUN_004359f0=?FUN_004359f0@Game@@QAEXMM@Z")
 
-__declspec(naked)
 // FUNCTION: RALLYTROPHY 0x490ad0
-void __fastcall FUN_00490ad0()
+// The shared empty constructor (every class with an empty ctor folds into it): returns this.
+void* __fastcall FUN_00490ad0(void* self)
 {
-    __asm {
-        mov eax, ecx
-        ret
-    }
+    return self;
 }
 
-__declspec(naked)
 // FUNCTION: RALLYTROPHY 0x435430
-// PE instruction transcription; preserve point-array lifetimes and x87 order.
-void Game::FUN_00435430(float x, float y)
+// Draws the mouse cursor (sprite 0x1390d8, texture inset 0.01) at `p`; the point arrives by value (callee destroys it).
+void Game::FUN_00435430(HudPoint p)
 {
-    extern void __stdcall FUN_004c11f4();
-    extern void __stdcall FUN_004c1116();
-    extern void __fastcall FUN_00490ad0();
-    extern void __cdecl FUN_00402c90();
-    extern float DAT_0056aea8;
-    extern float DAT_0056aeac;
-    __asm {
-        push   ebp
-        mov    ebp,esp
-        and    esp,0fffffff8h
-        push   0ffffffffh
-        push   04d7f26h
-        mov    eax,dword ptr fs:[0]
-        push   eax
-        mov    dword ptr fs:[0],esp
-        sub    esp,048h
-        push   esi
-        push   edi
-        mov    esi,ecx
-        push offset FUN_00402c90
-        push offset FUN_00490ad0
-        push   04h
-        push   08h
-        lea    eax,[esp+040h]
-        push   eax
-        mov    dword ptr [esp+06ch],00h
-        call FUN_004c11f4
-        push offset FUN_00402c90
-        push offset FUN_00490ad0
-        push   04h
-        push   08h
-        lea    ecx,[esp+020h]
-        push   ecx
-        mov    byte ptr [esp+06ch],01h
-        call FUN_004c11f4
-        fld    dword ptr [DAT_0056aea8]
-        fmul   dword ptr [esi+0139478h]
-        mov    eax,dword ptr [ebp+0ch]
-        mov    edx,dword ptr [ebp+08h]
-        mov    ecx,eax
-        fadd   dword ptr [ebp+08h]
-        mov    dword ptr [esp+010h],edx
-        mov    dword ptr [esp+01ch],ecx
-        mov    ecx,dword ptr [DAT_0056b0ac]
-        fst    dword ptr [esp+018h]
-        mov    dword ptr [esp+028h],edx
-        mov    edx,dword ptr [esi+01390d8h]
-        fstp   dword ptr [esp+020h]
-        fld    dword ptr [DAT_0056aeac]
-        mov    dword ptr [esp+048h],03c23d70ah
-        fmul   dword ptr [esi+013947ch]
-        mov    dword ptr [esp+030h],03c23d70ah
-        mov    dword ptr [esp+03ch],03c23d70ah
-        mov    dword ptr [esp+034h],03c23d70ah
-        fadd   dword ptr [ebp+0ch]
-        mov    dword ptr [esp+040h],03f7d70a4h
-        mov    dword ptr [esp+038h],03f7d70a4h
-        mov    dword ptr [esp+04ch],03f7d70a4h
-        fst    dword ptr [esp+024h]
-        mov    dword ptr [esp+044h],03f7d70a4h
-        fstp   dword ptr [esp+02ch]
-        mov    dword ptr [esp+014h],eax
-        mov    eax,dword ptr [ecx]
-        or     edi,0ffffffffh
-        push   edx
-        mov    byte ptr [esp+05ch],03h
-        mov    dword ptr [esp+010h],edi
-        call   dword ptr [eax+08ch]
-        mov    ecx,dword ptr [DAT_0056b0ac]
-        mov    eax,dword ptr [ecx]
-        push   03f800000h
-        push   03f800000h
-        push   edi
-        lea    edx,[esp+03ch]
-        push   edx
-        lea    edx,[esp+020h]
-        push   edx
-        call   dword ptr [eax+0108h]
-        push offset FUN_00402c90
-        push   04h
-        push   08h
-        lea    eax,[esp+01ch]
-        push   eax
-        mov    byte ptr [esp+068h],01h
-        call FUN_004c1116
-        push offset FUN_00402c90
-        push   04h
-        push   08h
-        lea    ecx,[esp+03ch]
-        push   ecx
-        mov    byte ptr [esp+068h],00h
-        call FUN_004c1116
-        mov    ecx,dword ptr [esp+050h]
-        pop    edi
-        mov    dword ptr fs:[0],ecx
-        pop    esi
-        mov    esp,ebp
-        pop    ebp
-        ret    08h
-    }
+    Vec2 uvs[4], positions[4];
+    Color color;
+    uvs[0].x = uvs[3].x = 0.01f;
+    uvs[0].y = uvs[1].y = 0.01f;
+    uvs[1].x = uvs[2].x = 0.99f;
+    uvs[2].y = uvs[3].y = 0.99f;
+    positions[0].x = p.x;
+    positions[0].y = p.y;
+    positions[1].x = DAT_0056aea8 * cursorWidth + p.x;
+    positions[1].y = p.y;
+    positions[2].x = positions[1].x;
+    positions[2].y = DAT_0056aeac * cursorHeight + p.y;
+    positions[3].x = p.x;
+    positions[3].y = positions[2].y;
+    color.value = 0xffffffff;
+
+    DAT_0056b0ac->vf35(sprite1390d8);
+    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
 }
 
-__declspec(naked)
 // FUNCTION: RALLYTROPHY 0x4355a0
-// PE instruction transcription; the callback draws the 512x32 menu texture quad.
+// Draws the 512 x 32 strip of sprite1390dc at (x, y), scaled to the screen.
 void Game::FUN_004355a0(float x, float y)
 {
-    extern void __stdcall FUN_004c11f4();
-    extern void __stdcall FUN_004c1116();
-    extern void __fastcall FUN_00490ad0();
-    extern void __cdecl FUN_00402c90();
-    __asm {
-        push ebp
-        mov ebp, esp
-        and esp, 0fffffff8h
-        push 0ffffffffh
-        push 004d7f5eh
-        mov eax, dword ptr fs:[0]
-        push eax
-        mov dword ptr fs:[0], esp
-        sub esp, 48h
-        push esi
-        push edi
-        push offset FUN_00402c90
-        push offset FUN_00490ad0
-        push 4
-        push 8
-        lea eax, [esp+40h]
-        push eax
-        mov esi, ecx
-        call FUN_004c11f4
-        push offset FUN_00402c90
-        push offset FUN_00490ad0
-        push 4
-        push 8
-        lea ecx, [esp+20h]
-        push ecx
-        mov dword ptr [esp+6ch], 0
-        call FUN_004c11f4
-        fld dword ptr [DAT_0056aea8]
-        fmul dword ptr [DAT_004e14e8]
-        mov edx, dword ptr [ebp+8]
-        fld dword ptr [DAT_0056aeac]
-        mov ecx, dword ptr [ebp+0ch]
-        fmul dword ptr [DAT_004e14c0]
-        mov eax, edx
-        mov dword ptr [esp+28h], edx
-        mov edx, ecx
-        fstp dword ptr [esp+8]
-        mov dword ptr [esp+1ch], ecx
-        mov ecx, dword ptr [DAT_0056b0ac]
-        fadd dword ptr [ebp+8]
-        mov dword ptr [esp+14h], edx
-        mov edx, dword ptr [esi+1390dch]
-        mov dword ptr [esp+48h], 0
-        fst dword ptr [esp+20h]
-        mov dword ptr [esp+30h], 0
-        fstp dword ptr [esp+18h]
-        mov dword ptr [esp+3ch], 0
-        fld dword ptr [esp+8]
-        mov dword ptr [esp+34h], 0
-        fadd dword ptr [ebp+0ch]
-        mov dword ptr [esp+40h], 03f800000h
-        mov dword ptr [esp+38h], 03f800000h
-        mov dword ptr [esp+4ch], 03f800000h
-        fst dword ptr [esp+2ch]
-        mov dword ptr [esp+44h], 03f800000h
-        fstp dword ptr [esp+24h]
-        mov dword ptr [esp+10h], eax
-        mov eax, dword ptr [ecx]
-        or edi, 0ffffffffh
-        push edx
-        mov byte ptr [esp+5ch], 2
-        mov dword ptr [esp+10h], edi
-        call dword ptr [eax+8ch]
-        mov ecx, dword ptr [DAT_0056b0ac]
-        mov eax, dword ptr [ecx]
-        push 03f800000h
-        push 03f800000h
-        push edi
-        lea edx, [esp+3ch]
-        push edx
-        lea edx, [esp+20h]
-        push edx
-        call dword ptr [eax+108h]
-        push offset FUN_00402c90
-        push 4
-        push 8
-        lea eax, [esp+1ch]
-        push eax
-        mov byte ptr [esp+68h], 0
-        call FUN_004c1116
-        push offset FUN_00402c90
-        push 4
-        push 8
-        lea ecx, [esp+3ch]
-        push ecx
-        mov dword ptr [esp+68h], edi
-        call FUN_004c1116
-        mov ecx, dword ptr [esp+50h]
-        pop edi
-        mov dword ptr fs:[0], ecx
-        pop esi
-        mov esp, ebp
-        pop ebp
-        ret 8
-    }
+    Vec2 uvs[4], positions[4];
+    Color color;
+    float w = DAT_0056aea8 * 512.0f;
+    float h = DAT_0056aeac * 32.0f;
+    uvs[0].x = uvs[3].x = 0.0f;
+    uvs[0].y = uvs[1].y = 0.0f;
+    uvs[1].x = uvs[2].x = 1.0f;
+    uvs[2].y = uvs[3].y = 1.0f;
+    color.value = 0xffffffff;
+    positions[0].x = positions[3].x = x;
+    positions[0].y = positions[1].y = y;
+    positions[1].x = positions[2].x = w + x;
+    positions[2].y = positions[3].y = h + y;
+    DAT_0056b0ac->vf35(sprite1390dc);
+    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
 }
 
-__declspec(naked)
 // FUNCTION: RALLYTROPHY 0x435710
-// PE instruction transcription; the callback draws the 256x32 menu texture quad.
+// Draws the 256 x 32 strip of sprite1390e0 at (x, y), scaled to the screen.
 void Game::FUN_00435710(float x, float y)
 {
-    extern void __stdcall FUN_004c11f4();
-    extern void __stdcall FUN_004c1116();
-    extern void __fastcall FUN_00490ad0();
-    extern void __cdecl FUN_00402c90();
-    __asm {
-        push ebp
-        mov ebp, esp
-        and esp, 0fffffff8h
-        push 0ffffffffh
-        push 004d7f9eh
-        mov eax, dword ptr fs:[0]
-        push eax
-        mov dword ptr fs:[0], esp
-        sub esp, 48h
-        push esi
-        push edi
-        push offset FUN_00402c90
-        push offset FUN_00490ad0
-        push 4
-        push 8
-        lea eax, [esp+40h]
-        push eax
-        mov esi, ecx
-        call FUN_004c11f4
-        push offset FUN_00402c90
-        push offset FUN_00490ad0
-        push 4
-        push 8
-        lea ecx, [esp+20h]
-        push ecx
-        mov dword ptr [esp+6ch], 0
-        call FUN_004c11f4
-        fld dword ptr [DAT_0056aea8]
-        fmul dword ptr [DAT_004e14e0]
-        mov edx, dword ptr [ebp+8]
-        fld dword ptr [DAT_0056aeac]
-        mov ecx, dword ptr [ebp+0ch]
-        fmul dword ptr [DAT_004e14c0]
-        mov eax, edx
-        mov dword ptr [esp+28h], edx
-        mov edx, ecx
-        fstp dword ptr [esp+8]
-        mov dword ptr [esp+1ch], ecx
-        mov ecx, dword ptr [DAT_0056b0ac]
-        fadd dword ptr [ebp+8]
-        mov dword ptr [esp+14h], edx
-        mov edx, dword ptr [esi+1390e0h]
-        mov dword ptr [esp+48h], 0
-        fst dword ptr [esp+20h]
-        mov dword ptr [esp+30h], 0
-        fstp dword ptr [esp+18h]
-        mov dword ptr [esp+3ch], 0
-        fld dword ptr [esp+8]
-        mov dword ptr [esp+34h], 0
-        fadd dword ptr [ebp+0ch]
-        mov dword ptr [esp+40h], 03f800000h
-        mov dword ptr [esp+38h], 03f800000h
-        mov dword ptr [esp+4ch], 03f800000h
-        fst dword ptr [esp+2ch]
-        mov dword ptr [esp+44h], 03f800000h
-        fstp dword ptr [esp+24h]
-        mov dword ptr [esp+10h], eax
-        mov eax, dword ptr [ecx]
-        or edi, 0ffffffffh
-        push edx
-        mov byte ptr [esp+5ch], 2
-        mov dword ptr [esp+10h], edi
-        call dword ptr [eax+8ch]
-        mov ecx, dword ptr [DAT_0056b0ac]
-        mov eax, dword ptr [ecx]
-        push 03f800000h
-        push 03f800000h
-        push edi
-        lea edx, [esp+3ch]
-        push edx
-        lea edx, [esp+20h]
-        push edx
-        call dword ptr [eax+108h]
-        push offset FUN_00402c90
-        push 4
-        push 8
-        lea eax, [esp+1ch]
-        push eax
-        mov byte ptr [esp+68h], 0
-        call FUN_004c1116
-        push offset FUN_00402c90
-        push 4
-        push 8
-        lea ecx, [esp+3ch]
-        push ecx
-        mov dword ptr [esp+68h], edi
-        call FUN_004c1116
-        mov ecx, dword ptr [esp+50h]
-        pop edi
-        mov dword ptr fs:[0], ecx
-        pop esi
-        mov esp, ebp
-        pop ebp
-        ret 8
-    }
+    Vec2 uvs[4], positions[4];
+    Color color;
+    float w = DAT_0056aea8 * 256.0f;
+    float h = DAT_0056aeac * 32.0f;
+    uvs[0].x = uvs[3].x = 0.0f;
+    uvs[0].y = uvs[1].y = 0.0f;
+    uvs[1].x = uvs[2].x = 1.0f;
+    uvs[2].y = uvs[3].y = 1.0f;
+    color.value = 0xffffffff;
+    positions[0].x = positions[3].x = x;
+    positions[0].y = positions[1].y = y;
+    positions[1].x = positions[2].x = w + x;
+    positions[2].y = positions[3].y = h + y;
+    DAT_0056b0ac->vf35(sprite1390e0);
+    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
 }
 
-__declspec(naked)
 // FUNCTION: RALLYTROPHY 0x435880
-// PE instruction transcription; the callback draws the 512x32 menu texture quad.
+// Draws the 512 x 32 strip of sprite1390e4 at (x, y), scaled to the screen.
 void Game::FUN_00435880(float x, float y)
 {
-    extern void __stdcall FUN_004c11f4();
-    extern void __stdcall FUN_004c1116();
-    extern void __fastcall FUN_00490ad0();
-    extern void __cdecl FUN_00402c90();
-    __asm {
-        push ebp
-        mov ebp, esp
-        and esp, 0fffffff8h
-        push 0ffffffffh
-        push 004d7fdeh
-        mov eax, dword ptr fs:[0]
-        push eax
-        mov dword ptr fs:[0], esp
-        sub esp, 48h
-        push esi
-        push edi
-        push offset FUN_00402c90
-        push offset FUN_00490ad0
-        push 4
-        push 8
-        lea eax, [esp+40h]
-        push eax
-        mov esi, ecx
-        call FUN_004c11f4
-        push offset FUN_00402c90
-        push offset FUN_00490ad0
-        push 4
-        push 8
-        lea ecx, [esp+20h]
-        push ecx
-        mov dword ptr [esp+6ch], 0
-        call FUN_004c11f4
-        fld dword ptr [DAT_0056aea8]
-        fmul dword ptr [DAT_004e14e8]
-        mov edx, dword ptr [ebp+8]
-        fld dword ptr [DAT_0056aeac]
-        mov ecx, dword ptr [ebp+0ch]
-        fmul dword ptr [DAT_004e14c0]
-        mov eax, edx
-        mov dword ptr [esp+28h], edx
-        mov edx, ecx
-        fstp dword ptr [esp+8]
-        mov dword ptr [esp+1ch], ecx
-        mov ecx, dword ptr [DAT_0056b0ac]
-        fadd dword ptr [ebp+8]
-        mov dword ptr [esp+14h], edx
-        mov edx, dword ptr [esi+1390e4h]
-        mov dword ptr [esp+48h], 0
-        fst dword ptr [esp+20h]
-        mov dword ptr [esp+30h], 0
-        fstp dword ptr [esp+18h]
-        mov dword ptr [esp+3ch], 0
-        fld dword ptr [esp+8]
-        mov dword ptr [esp+34h], 0
-        fadd dword ptr [ebp+0ch]
-        mov dword ptr [esp+40h], 03f800000h
-        mov dword ptr [esp+38h], 03f800000h
-        mov dword ptr [esp+4ch], 03f800000h
-        fst dword ptr [esp+2ch]
-        mov dword ptr [esp+44h], 03f800000h
-        fstp dword ptr [esp+24h]
-        mov dword ptr [esp+10h], eax
-        mov eax, dword ptr [ecx]
-        or edi, 0ffffffffh
-        push edx
-        mov byte ptr [esp+5ch], 2
-        mov dword ptr [esp+10h], edi
-        call dword ptr [eax+8ch]
-        mov ecx, dword ptr [DAT_0056b0ac]
-        mov eax, dword ptr [ecx]
-        push 03f800000h
-        push 03f800000h
-        push edi
-        lea edx, [esp+3ch]
-        push edx
-        lea edx, [esp+20h]
-        push edx
-        call dword ptr [eax+108h]
-        push offset FUN_00402c90
-        push 4
-        push 8
-        lea eax, [esp+1ch]
-        push eax
-        mov byte ptr [esp+68h], 0
-        call FUN_004c1116
-        push offset FUN_00402c90
-        push 4
-        push 8
-        lea ecx, [esp+3ch]
-        push ecx
-        mov dword ptr [esp+68h], edi
-        call FUN_004c1116
-        mov ecx, dword ptr [esp+50h]
-        pop edi
-        mov dword ptr fs:[0], ecx
-        pop esi
-        mov esp, ebp
-        pop ebp
-        ret 8
-    }
+    Vec2 uvs[4], positions[4];
+    Color color;
+    float w = DAT_0056aea8 * 512.0f;
+    float h = DAT_0056aeac * 32.0f;
+    uvs[0].x = uvs[3].x = 0.0f;
+    uvs[0].y = uvs[1].y = 0.0f;
+    uvs[1].x = uvs[2].x = 1.0f;
+    uvs[2].y = uvs[3].y = 1.0f;
+    color.value = 0xffffffff;
+    positions[0].x = positions[3].x = x;
+    positions[0].y = positions[1].y = y;
+    positions[1].x = positions[2].x = w + x;
+    positions[2].y = positions[3].y = h + y;
+    DAT_0056b0ac->vf35(sprite1390e4);
+    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
 }
 
-__declspec(naked)
 // FUNCTION: RALLYTROPHY 0x4359f0
-// PE instruction transcription; the callback draws the 1024x16 menu texture quad.
+// Draws the 1024 x 16 strip of sprite1390e8 at (x, y), scaled to the screen.
 void Game::FUN_004359f0(float x, float y)
 {
-    extern void __stdcall FUN_004c11f4();
-    extern void __stdcall FUN_004c1116();
-    extern void __fastcall FUN_00490ad0();
-    extern void __cdecl FUN_00402c90();
-    __asm {
-        push ebp
-        mov ebp, esp
-        and esp, 0fffffff8h
-        push 0ffffffffh
-        push 004d801eh
-        mov eax, dword ptr fs:[0]
-        push eax
-        mov dword ptr fs:[0], esp
-        sub esp, 48h
-        push esi
-        push edi
-        push offset FUN_00402c90
-        push offset FUN_00490ad0
-        push 4
-        push 8
-        lea eax, [esp+40h]
-        push eax
-        mov esi, ecx
-        call FUN_004c11f4
-        push offset FUN_00402c90
-        push offset FUN_00490ad0
-        push 4
-        push 8
-        lea ecx, [esp+20h]
-        push ecx
-        mov dword ptr [esp+6ch], 0
-        call FUN_004c11f4
-        fld dword ptr [DAT_0056aea8]
-        fmul dword ptr [DAT_004e1350]
-        mov edx, dword ptr [ebp+8]
-        fld dword ptr [DAT_0056aeac]
-        mov ecx, dword ptr [ebp+0ch]
-        fmul dword ptr [DAT_004e14bc]
-        mov eax, edx
-        mov dword ptr [esp+28h], edx
-        mov edx, ecx
-        fstp dword ptr [esp+8]
-        mov dword ptr [esp+1ch], ecx
-        mov ecx, dword ptr [DAT_0056b0ac]
-        fadd dword ptr [ebp+8]
-        mov dword ptr [esp+14h], edx
-        mov edx, dword ptr [esi+1390e8h]
-        mov dword ptr [esp+48h], 0
-        fst dword ptr [esp+20h]
-        mov dword ptr [esp+30h], 0
-        fstp dword ptr [esp+18h]
-        mov dword ptr [esp+3ch], 0
-        fld dword ptr [esp+8]
-        mov dword ptr [esp+34h], 0
-        fadd dword ptr [ebp+0ch]
-        mov dword ptr [esp+40h], 03f800000h
-        mov dword ptr [esp+38h], 03f800000h
-        mov dword ptr [esp+4ch], 03f800000h
-        fst dword ptr [esp+2ch]
-        mov dword ptr [esp+44h], 03f800000h
-        fstp dword ptr [esp+24h]
-        mov dword ptr [esp+10h], eax
-        mov eax, dword ptr [ecx]
-        or edi, 0ffffffffh
-        push edx
-        mov byte ptr [esp+5ch], 2
-        mov dword ptr [esp+10h], edi
-        call dword ptr [eax+8ch]
-        mov ecx, dword ptr [DAT_0056b0ac]
-        mov eax, dword ptr [ecx]
-        push 03f800000h
-        push 03f800000h
-        push edi
-        lea edx, [esp+3ch]
-        push edx
-        lea edx, [esp+20h]
-        push edx
-        call dword ptr [eax+108h]
-        push offset FUN_00402c90
-        push 4
-        push 8
-        lea eax, [esp+1ch]
-        push eax
-        mov byte ptr [esp+68h], 0
-        call FUN_004c1116
-        push offset FUN_00402c90
-        push 4
-        push 8
-        lea ecx, [esp+3ch]
-        push ecx
-        mov dword ptr [esp+68h], edi
-        call FUN_004c1116
-        mov ecx, dword ptr [esp+50h]
-        pop edi
-        mov dword ptr fs:[0], ecx
-        pop esi
-        mov esp, ebp
-        pop ebp
-        ret 8
-    }
+    Vec2 uvs[4], positions[4];
+    Color color;
+    float w = DAT_0056aea8 * 1024.0f;
+    float h = DAT_0056aeac * 16.0f;
+    uvs[0].x = uvs[3].x = 0.0f;
+    uvs[0].y = uvs[1].y = 0.0f;
+    uvs[1].x = uvs[2].x = 1.0f;
+    uvs[2].y = uvs[3].y = 1.0f;
+    color.value = 0xffffffff;
+    positions[0].x = positions[3].x = x;
+    positions[0].y = positions[1].y = y;
+    positions[1].x = positions[2].x = w + x;
+    positions[2].y = positions[3].y = h + y;
+    DAT_0056b0ac->vf35(sprite1390e8);
+    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
 }
 
-__declspec(naked)
 // FUNCTION: RALLYTROPHY 0x435b60
-// PE instruction transcription follows Ghidra Evidence ev_52cfb517b00277ed4ad562293fd1eaa405d0a82a8d5a0d9b376aad3cd944d373.
+// Menu frame: b rows (42 px apart, the first at row a) of the 0x4355a0 strip (c set) or the 0x435880 strip, then if d
+// a cap strip (0x435710 when e, else 0x4355a0) whose y is f in 1024x768 units (-1: 604).
 void Game::FUN_00435b60(int a, int b, int c, int d, int e, float f)
 {
-    __asm {
-        push ecx
-        fld dword ptr [DAT_0056aea8]
-        mov eax, dword ptr [esp+0ch]
-        test eax, eax
-        _emit 0d8h
-        _emit 00dh
-        _emit 0b8h
-        _emit 016h
-        _emit 04eh
-        _emit 000h
-        push esi
-        mov esi, ecx
-        fstp dword ptr [esp+4]
-        fild dword ptr [esp+0ch]
-        _emit 0d8h
-        _emit 00dh
-        _emit 040h
-        _emit 016h
-        _emit 04eh
-        _emit 000h
-        _emit 0d8h
-        _emit 005h
-        _emit 0b4h
-        _emit 016h
-        _emit 04eh
-        _emit 000h
-        fmul dword ptr [DAT_0056aeac]
-        fstp dword ptr [esp+0ch]
-        jle L435bdd
-        push ebx
-        mov ebx, dword ptr [esp+18h]
-        push ebp
-        push edi
-        mov edi, dword ptr [esp+10h]
-        mov ebp, eax
-    L435ba3:
-        test ebx, ebx
-        je L435bb6
-        mov eax, dword ptr [esp+18h]
-        push eax
-        push edi
-        mov ecx, esi
-        call RT_FUN_004355a0
-        jmp L435bc3
-    L435bb6:
-        mov ecx, dword ptr [esp+18h]
-        push ecx
-        push edi
-        mov ecx, esi
-        call RT_FUN_00435880
-    L435bc3:
-        dec ebp
-        fld dword ptr [DAT_0056aeac]
-        _emit 0d8h
-        _emit 00dh
-        _emit 040h
-        _emit 016h
-        _emit 04eh
-        _emit 000h
-        fadd dword ptr [esp+18h]
-        fstp dword ptr [esp+18h]
-        jne L435ba3
-        pop edi
-        pop ebp
-        pop ebx
-    L435bdd:
-        mov eax, dword ptr [esp+1ch]
-        test eax, eax
-        mov eax, dword ptr [esp+18h]
-        je L435c52
-        test eax, eax
-        je L435c94
-        fld dword ptr [esp+20h]
-        _emit 0d8h
-        _emit 01dh
-        _emit 0b0h
-        _emit 016h
-        _emit 04eh
-        _emit 000h
-        fld dword ptr [DAT_0056aeac]
-        fnstsw ax
-        test ah, 40h
-        je L435c2e
-        _emit 0d8h
-        _emit 00dh
-        _emit 0ach
-        _emit 016h
-        _emit 04eh
-        _emit 000h
-        push ecx
-        fstp dword ptr [esp]
-        push ecx
-        fld dword ptr [DAT_0056aea8]
-        mov ecx, esi
-        _emit 0d8h
-        _emit 00dh
-        _emit 0b8h
-        _emit 016h
-        _emit 04eh
-        _emit 000h
-        fstp dword ptr [esp]
-        call RT_FUN_00435710
-        pop esi
-        pop ecx
-        ret 18h
-    L435c2e:
-        fmul dword ptr [esp+20h]
-        push ecx
-        fstp dword ptr [esp]
-        push ecx
-        fld dword ptr [DAT_0056aea8]
-        mov ecx, esi
-        _emit 0d8h
-        _emit 00dh
-        _emit 0b8h
-        _emit 016h
-        _emit 04eh
-        _emit 000h
-        fstp dword ptr [esp]
-        call RT_FUN_00435710
-        pop esi
-        pop ecx
-        ret 18h
-    L435c52:
-        test eax, eax
-        je L435c94
-        fld dword ptr [esp+20h]
-        _emit 0d8h
-        _emit 01dh
-        _emit 0b0h
-        _emit 016h
-        _emit 04eh
-        _emit 000h
-        fld dword ptr [DAT_0056aeac]
-        fnstsw ax
-        test ah, 40h
-        je L435c75
-        _emit 0d8h
-        _emit 00dh
-        _emit 0ach
-        _emit 016h
-        _emit 04eh
-        _emit 000h
-        jmp L435c79
-    L435c75:
-        fmul dword ptr [esp+20h]
-    L435c79:
-        push ecx
-        fstp dword ptr [esp]
-        push ecx
-        fld dword ptr [DAT_0056aea8]
-        mov ecx, esi
-        _emit 0d8h
-        _emit 00dh
-        _emit 0b8h
-        _emit 016h
-        _emit 04eh
-        _emit 000h
-        fstp dword ptr [esp]
-        call RT_FUN_004355a0
-    L435c94:
-        pop esi
-        pop ecx
-        ret 18h
+    float x = DAT_0056aea8 * 48.0f;
+    float y = (a * 42.0f + 214.0f) * DAT_0056aeac;
+    for (; b > 0; b--) {
+        if (c) {
+            FUN_004355a0(x, y);
+        } else {
+            FUN_00435880(x, y);
+        }
+        y = DAT_0056aeac * 42.0f + y;
+    }
+    if (e) {
+        if (d) {
+            if (f == -1.0f) {
+                FUN_00435710(DAT_0056aea8 * 48.0f, DAT_0056aeac * 604.0f);
+            } else {
+                FUN_00435710(DAT_0056aea8 * 48.0f, DAT_0056aeac * f);
+            }
+        }
+    } else if (d) {
+        if (f == -1.0f) {
+            FUN_004355a0(DAT_0056aea8 * 48.0f, DAT_0056aeac * 604.0f);
+        } else {
+            FUN_004355a0(DAT_0056aea8 * 48.0f, DAT_0056aeac * f);
+        }
     }
 }
 
-__declspec(naked)
 // FUNCTION: RALLYTROPHY 0x435ca0
-// PE instruction transcription follows Ghidra Evidence ev_15926055542cc424ed13afe7291bc24c71d1f742cc8f5fb6a36521e0ff4f373c.
+// Same layout as FUN_00435b60 with the 0x4359f0 strip instead of 0x435880 and rows starting 4 units lower.
 void Game::FUN_00435ca0(int a, int b, int c, int d, int e, float f)
 {
-    __asm {
-        push ecx
-        fld dword ptr [DAT_0056aea8]
-        mov eax, dword ptr [esp+0ch]
-        test eax, eax
-        _emit 0d8h
-        _emit 00dh
-        _emit 0b8h
-        _emit 016h
-        _emit 04eh
-        _emit 000h
-        push esi
-        mov esi, ecx
-        fstp dword ptr [esp+4]
-        fild dword ptr [esp+0ch]
-        _emit 0d8h
-        _emit 00dh
-        _emit 040h
-        _emit 016h
-        _emit 04eh
-        _emit 000h
-        _emit 0d8h
-        _emit 005h
-        _emit 0bch
-        _emit 016h
-        _emit 04eh
-        _emit 000h
-        fmul dword ptr [DAT_0056aeac]
-        fstp dword ptr [esp+0ch]
-        jle L435d1d
-        push ebx
-        mov ebx, dword ptr [esp+18h]
-        push ebp
-        push edi
-        mov edi, dword ptr [esp+10h]
-        mov ebp, eax
-    L435ce3:
-        test ebx, ebx
-        je L435cf6
-        mov eax, dword ptr [esp+18h]
-        push eax
-        push edi
-        mov ecx, esi
-        call RT_FUN_004355a0
-        jmp L435d03
-    L435cf6:
-        mov ecx, dword ptr [esp+18h]
-        push ecx
-        push edi
-        mov ecx, esi
-        call RT_FUN_004359f0
-    L435d03:
-        dec ebp
-        fld dword ptr [DAT_0056aeac]
-        _emit 0d8h
-        _emit 00dh
-        _emit 040h
-        _emit 016h
-        _emit 04eh
-        _emit 000h
-        fadd dword ptr [esp+18h]
-        fstp dword ptr [esp+18h]
-        jne L435ce3
-        pop edi
-        pop ebp
-        pop ebx
-    L435d1d:
-        mov eax, dword ptr [esp+1ch]
-        test eax, eax
-        mov eax, dword ptr [esp+18h]
-        je L435d92
-        test eax, eax
-        je L435dd4
-        fld dword ptr [esp+20h]
-        _emit 0d8h
-        _emit 01dh
-        _emit 0b0h
-        _emit 016h
-        _emit 04eh
-        _emit 000h
-        fld dword ptr [DAT_0056aeac]
-        fnstsw ax
-        test ah, 40h
-        je L435d6e
-        _emit 0d8h
-        _emit 00dh
-        _emit 0ach
-        _emit 016h
-        _emit 04eh
-        _emit 000h
-        push ecx
-        fstp dword ptr [esp]
-        push ecx
-        fld dword ptr [DAT_0056aea8]
-        mov ecx, esi
-        _emit 0d8h
-        _emit 00dh
-        _emit 0b8h
-        _emit 016h
-        _emit 04eh
-        _emit 000h
-        fstp dword ptr [esp]
-        call RT_FUN_00435710
-        pop esi
-        pop ecx
-        ret 18h
-    L435d6e:
-        fmul dword ptr [esp+20h]
-        push ecx
-        fstp dword ptr [esp]
-        push ecx
-        fld dword ptr [DAT_0056aea8]
-        mov ecx, esi
-        _emit 0d8h
-        _emit 00dh
-        _emit 0b8h
-        _emit 016h
-        _emit 04eh
-        _emit 000h
-        fstp dword ptr [esp]
-        call RT_FUN_00435710
-        pop esi
-        pop ecx
-        ret 18h
-    L435d92:
-        test eax, eax
-        je L435dd4
-        fld dword ptr [esp+20h]
-        _emit 0d8h
-        _emit 01dh
-        _emit 0b0h
-        _emit 016h
-        _emit 04eh
-        _emit 000h
-        fld dword ptr [DAT_0056aeac]
-        fnstsw ax
-        test ah, 40h
-        je L435db5
-        _emit 0d8h
-        _emit 00dh
-        _emit 0ach
-        _emit 016h
-        _emit 04eh
-        _emit 000h
-        jmp L435db9
-    L435db5:
-        fmul dword ptr [esp+20h]
-    L435db9:
-        push ecx
-        fstp dword ptr [esp]
-        push ecx
-        fld dword ptr [DAT_0056aea8]
-        mov ecx, esi
-        _emit 0d8h
-        _emit 00dh
-        _emit 0b8h
-        _emit 016h
-        _emit 04eh
-        _emit 000h
-        fstp dword ptr [esp]
-        call RT_FUN_004355a0
-    L435dd4:
-        pop esi
-        pop ecx
-        ret 18h
+    float x = DAT_0056aea8 * 48.0f;
+    float y = (a * 42.0f + 218.0f) * DAT_0056aeac;
+    for (; b > 0; b--) {
+        if (c) {
+            FUN_004355a0(x, y);
+        } else {
+            FUN_004359f0(x, y);
+        }
+        y = DAT_0056aeac * 42.0f + y;
+    }
+    if (e) {
+        if (d) {
+            if (f == -1.0f) {
+                FUN_00435710(DAT_0056aea8 * 48.0f, DAT_0056aeac * 604.0f);
+            } else {
+                FUN_00435710(DAT_0056aea8 * 48.0f, DAT_0056aeac * f);
+            }
+        }
+    } else if (d) {
+        if (f == -1.0f) {
+            FUN_004355a0(DAT_0056aea8 * 48.0f, DAT_0056aeac * 604.0f);
+        } else {
+            FUN_004355a0(DAT_0056aea8 * 48.0f, DAT_0056aeac * f);
+        }
     }
 }
 
@@ -3761,9 +2571,12 @@ struct G13_WarpPoint {
 // volatile stores, separate init statements, permute -r 20): declaring choice first fixes the back-edge `mov edi,1 / xor ebx,ebx` order but then the
 // prologue stores [esp+10]/[esp+1c] swap; the original has wait,choice order in the prologue and edi,ebx at the back-edge, which no single declaration order gives.
 // Tried 2026-11-01 re-pass: volatile init of wait/choice/first, volatile wait store-back, volatile first read, extra int local, result via temp, permute -r 40 (best 1 insn, no MATCH); still only the back-edge `mov edi,1 / xor ebx,ebx` order differs (VC6 re-materialises the two constants after the inlined G13_String dtor).
+// 2026-11-18: full decl-order x init-statement-order sweep (36 combos): prologue order follows the INIT STATEMENT order only (declaration order irrelevant); init order wait,choice,first gives the right prologue but always 6 bytes (back-edge xor/mov swapped), any other init order 4/5/8. Also 6 or worse: for(;;)/while(cond) loop (931), wait=0 moved after first block (15) or before the active test (20), bool first (925), first declared late (19), dtor zero stores seq/rev/mid (6/8/8). No form tried reaches both orderings.
 // Tried 2026-11-14: wait=0 moved to loop end (+first=1/choice=choice), trailing continue, for(;cond;) head, BeginScene if-wrap, string in inner block, first/choice/wait reorder: none beat 1 insn (back-edge swap).
 // Pass 2026-11-16 (agent, ~45 variants): the true diff is the two top stores [esp+1c]/[esp+10] (wait/choice) swapped; decl order wait,choice,first fixes it but flips the back-edge mov edi,1/xor ebx,ebx. Also no change: pointer/unsigned/bool types for wait/first/choice, init-from-another-local (!wait, first=choice, one=1), x/y/color decl moves, for(;;), extra locals, return !choice. Slots (slotmap) already equal.
 // Pass 2026-11-16 (inline-helper lever, ~200 compiles): Set0/Set1/Init helpers for wait/choice/first in all declaration x helper-order combos (147) plus in-loop helper stores: only three outcomes, prologue swap (4B), first store hoisted (5B), back-edge swap (6B); never combined, no gain over 1 insn.
+// 2026-11-18: real std::string members (class derived from std::string for the whole line: dtor becomes an out-of-line _Tidy(true) call, 1594 bytes/606 diff; cast view with real append() for the '/' and/or text(0x23) sites + Bal(1) padding N=8..10: exact size, same 4 differing bytes, N<=6 1608, N=14 1529): the string twins are not the cause of the prologue store swap.
+// 2026-12-03: volatile stores of wait/choice/first after the declarations (6 variants): 18-19 bytes or 622 (size 1589); no gain.
 // Modal "question / Yes / No" dialog: Left/Right or the mouse pick the answer, Enter or a click confirms, Esc cancels.
 // Returns 1 for Yes (class Game in the merged header). original: FUN_00436250
 int GameObj::FUN_00436250(MenuScreen* screen)
@@ -4048,132 +2861,11 @@ int G14_Game::FUN_004368a0(MenuScreen* screen)
 // ---- Group G17 (draft GH) ----
 
 
-void __fastcall G17_437cc0(GameView* game, float x, float y, float size);
 
-__declspec(naked)
-// FUNCTION: RALLYTROPHY 0x436ed0
-// PE instruction transcription; preserve point-array lifetimes and x87 order.
-void __fastcall G17_436ed0(GameView* game, void* edx)
-{
-    extern void __stdcall FUN_004c11f4();
-    extern void __stdcall FUN_004c1116();
-    extern void __fastcall FUN_00490ad0();
-    extern void __cdecl FUN_00402c90();
-    extern float DAT_004e14e0;
-    extern float DAT_004e16d0;
-    extern float DAT_004e16d4;
-    extern float DAT_004e16d8;
-    extern float DAT_0056aea8;
-    extern float DAT_0056aeac;
-    __asm {
-        push   ebp
-        mov    ebp,esp
-        and    esp,0fffffff8h
-        push   0ffffffffh
-        push   04d817eh
-        mov    eax,dword ptr fs:[0]
-        push   eax
-        mov    dword ptr fs:[0],esp
-        sub    esp,048h
-        push   esi
-        push   edi
-        push offset FUN_00402c90
-        push offset FUN_00490ad0
-        push   04h
-        push   08h
-        lea    eax,[esp+040h]
-        push   eax
-        mov    esi,ecx
-        call FUN_004c11f4
-        push offset FUN_00402c90
-        push offset FUN_00490ad0
-        push   04h
-        push   08h
-        lea    ecx,[esp+020h]
-        push   ecx
-        mov    dword ptr [esp+06ch],00h
-        call FUN_004c11f4
-        fld    dword ptr [DAT_0056aea8]
-        fmul   dword ptr [DAT_004e14e0]
-        mov    ecx,dword ptr [DAT_0056b0ac]
-        mov    eax,dword ptr [esi+01390f4h]
-        mov    dword ptr [esp+048h],00h
-        fst    dword ptr [esp+028h]
-        mov    dword ptr [esp+030h],00h
-        fstp   dword ptr [esp+010h]
-        mov    dword ptr [esp+03ch],00h
-        fld    dword ptr [DAT_0056aeac]
-        mov    dword ptr [esp+034h],00h
-        fmul   dword ptr [DAT_004e16d8]
-        mov    dword ptr [esp+040h],03f800000h
-        mov    dword ptr [esp+038h],03f800000h
-        mov    dword ptr [esp+04ch],03f800000h
-        fst    dword ptr [esp+01ch]
-        mov    dword ptr [esp+044h],03f800000h
-        fstp   dword ptr [esp+014h]
-        or     edi,0ffffffffh
-        fld    dword ptr [DAT_0056aea8]
-        push   eax
-        fmul   dword ptr [DAT_004e16d4]
-        mov    byte ptr [esp+05ch],02h
-        mov    dword ptr [esp+010h],edi
-        fst    dword ptr [esp+024h]
-        fstp   dword ptr [esp+01ch]
-        fld    dword ptr [DAT_0056aeac]
-        fmul   dword ptr [DAT_004e16d0]
-        fst    dword ptr [esp+030h]
-        fstp   dword ptr [esp+028h]
-        mov    edx,dword ptr [ecx]
-        call   dword ptr [edx+08ch]
-        mov    ecx,dword ptr [DAT_0056b0ac]
-        mov    edx,dword ptr [ecx]
-        push   03f800000h
-        push   03f800000h
-        push   edi
-        lea    eax,[esp+03ch]
-        push   eax
-        lea    eax,[esp+020h]
-        push   eax
-        call   dword ptr [edx+0108h]
-        push offset FUN_00402c90
-        push   04h
-        push   08h
-        lea    ecx,[esp+01ch]
-        push   ecx
-        mov    byte ptr [esp+068h],00h
-        call FUN_004c1116
-        push offset FUN_00402c90
-        push   04h
-        push   08h
-        lea    edx,[esp+03ch]
-        push   edx
-        mov    dword ptr [esp+068h],edi
-        call FUN_004c1116
-        mov    ecx,dword ptr [esp+050h]
-        pop    edi
-        mov    dword ptr fs:[0],ecx
-        pop    esi
-        mov    esp,ebp
-        pop    ebp
-        ret
-    }
-}
 
 // ---- Group G15 (draft GF) ----
 
 // Module-local view of the Game object (cast from this; the real class is in rallytrophy.h).
-class GameDlgView {
-public:
-    void Play(int index) { ((GameSound*)((BYTE*)this + 0x139224 + index * 0x70))->FUN_0049b730(); }
-    BYTE unk0[0x1390c4];
-    TextRenderer* smallText;           // 0x1390c4
-    BYTE unk1390c8[0x139470 - 0x1390c8];
-    UIRect* yesRect;                   // 0x139470
-    UIRect* noRect;                    // 0x139474
-    BYTE unk139478[0x139484 - 0x139478];
-    int confirmSel;                    // 0x139484: 0 = first answer (yes), 1 = second
-};
-
 // The mouse-warp temporary: inline constructor and empty destructor (see FA2_Point in unk_44b930.cpp).
 // Note the parameter order: VC6 evaluates the arguments right to left, so passing (y, x) puts x on the x87 stack first
 // and y has to be spilled to a stack slot, as in the original.
@@ -4234,102 +2926,9 @@ struct G15_Str {
     unsigned int res;
 };
 
-// NONMATCHING: RALLYTROPHY 0x437220
-// 2026-11-17 (16 tail shapes): the original duplicates the inline string release per branch (closed: mov eax,esi; jmp epi / else: or eax,-1) but shares ONE epilogue; every form gives either one shared cleanup (1309-1311 bytes) or fully cloned epilogues (1384). Also sel/this registers swapped (orig sel=esi, this=ebx).
-// Tried 2026-11-16 (r21, sibling 0x4309d0 pattern): early `if (closed) return v->confirmSel/sel; return -1;` plus the inline SetColorObj(Color(DAT_00508c04)) final store (as matched 0x437770) cuts it to 25 insns but still 1384 bytes: both returns get a full epilogue and `or eax,-1` is scheduled between pops (original shares one epilogue, `or` before it); also no v alias, no sel local, color/x order, !closed, ?: (1309 bytes, 23), if/else, goto, `r` var: no gain over 23 insns/1311.
-// Tried 2026-10-31 re-pass: 18 more tail shapes (ternary, switch, do/break, goto, nested-block returns, bit-mask select, volatile-free sel reuse); all 23 (single cleanup, 1309-1326 bytes) or 29-43 (duplicated epilogue); original shares one epilogue yet duplicates the string cleanup per return, still unreproduced.
-// Tried 2026-10-30 night: 14 return-shape variants (goto/result var/ternary/braced string scope); `int r = -1; if (closed) r = sel; return r;` gives 34->23 (single cleanup, 1311 vs 1346 bytes); original duplicates the string cleanup per return yet shares one epilogue, which no source shape reproduced. Retried with the twin's shape (early `if (closed) return sel/v->confirmSel; return -1;`, `!closed` form, ternary, no sel local, color/x order, decl order): 30-43 insns and 1384 bytes (cleanup and epilogue both duplicated), worse than 23.
-// original: FUN_00437220 (fastcall; confirmation dialog, -1 while open, else the chosen answer)
-int Game::FUN_00437220(int a)
-{
-    GameDlgView* v = (GameDlgView*)this;
-    int closed = 0;
-    Color color;
-    if (DAT_0057ba28[VK_LEFT] && v->confirmSel == 1) {
-        v->confirmSel = 0;
-        ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&G15_Point(DAT_0056aeac * 400.0f, DAT_0056aea8 * 496.0f));
-        DAT_0056b0bc->ClearKeys();
-    }
-    if (DAT_0057ba28[VK_RIGHT] && v->confirmSel == 0) {
-        v->confirmSel = 1;
-        ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&G15_Point(DAT_0056aeac * 400.0f, DAT_0056aea8 * 528.0f));
-        DAT_0056b0bc->ClearKeys();
-    }
-    if (v->yesRect->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
-        v->confirmSel = 0;
-    } else if (v->noRect->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
-        v->confirmSel = 1;
-    }
-    if (DAT_0057ba28[VK_RETURN] || DAT_0057ba20) {
-        DAT_0057ba20 = 0;
-        DAT_0057ba24 = 0;
-        DAT_0056b0bc->ClearKeys();
-        v->Play(1);
-        closed = 1;
-    }
-    if (DAT_0057ba28[VK_ESCAPE]) {
-        v->confirmSel = 1;
-        v->Play(1);
-        closed = 1;
-        DAT_0056b0bc->ClearKeys();
-    }
-    FUN_00436ed0();
-    TextRenderer* text = v->smallText;
-    float y = DAT_0056aeac * 350.0f;
-    color.value = DAT_00508c04;
-    text->color = color.value;
-    float x = DAT_0056aea8 * 512.0f;
-    x -= text->GetWidth(FUN_00405380(0x21), 0) * 0.5f;
-    text->Print(DAT_0056b0ac, x, y, FUN_00405380(0x21), 0, 1.0f, 1.0f);
-    G15_Str both(FUN_00405380(0x22));
-    both.Append("/");
-    both.Append(FUN_00405380(0x23));
-    y = DAT_0056aeac * 387.0f;
-    x = DAT_0056aea8 * 512.0f - text->GetWidth(both.c_str(), 0) * 0.5f;
-    int sel = v->confirmSel;
-    if (sel == 0) {
-        color.value = DAT_00508c0c;
-    }
-    text->color = color.value;
-    text->Print(DAT_0056b0ac, x, y, FUN_00405380(0x22), 0, 1.0f, 1.0f);
-    color.value = DAT_00508c04;
-    text->color = color.value;
-    x += text->GetWidth(FUN_00405380(0x22), 0);
-    text->Print(DAT_0056b0ac, x, y, "/", 0, 1.0f, 1.0f);
-    x += text->GetWidth("/", 0);
-    if (sel == 1) {
-        color.value = DAT_00508c0c;
-    }
-    text->color = color.value;
-    text->Print(DAT_0056b0ac, x, y, FUN_00405380(0x23), 0, 1.0f, 1.0f);
-    text->color = DAT_00508c04;
-
-    int r = -1;
-    if (closed) {
-        r = sel;
-    }
-    return r;
-}
-
 // ---- Group G16 (draft GG) ----
 
 extern unsigned char DAT_0057ba35, DAT_0057ba43, DAT_0057ba4d, DAT_0057ba4f;
-
-class G16_Game {
-public:
-    void FUN_00436ed0();                // 0x436ed0
-    int FUN_00437770(int unused);       // 0x437770: second modal confirmation (returns the choice, -1 while open)
-    void Play(int index) { ((GameSound*)((BYTE*)this + 0x139224 + index * 0x70))->FUN_0049b730(); }
-
-    BYTE unk0[0x1390c4];
-    TextRenderer* smallText;            // 0x1390c4
-    BYTE unk1390c8[0x139224 - 0x1390c8];
-    BYTE sounds[0x139470 - 0x139224];   // 0x139224: four SoundSources (0x70 each), then other objects
-    UIRect* yesRect;                    // 0x139470
-    UIRect* noRect;                     // 0x139474
-    BYTE unk139478[0x139484 - 0x139478];
-    int selected;                       // 0x139484: 0 = first answer, 1 = second
-};
 
 // The mouse-warp temporary: inline constructor and empty destructor.
 struct G16_WarpPoint {
@@ -4391,40 +2990,43 @@ public:
     unsigned int reserve;
 };
 
-// FUNCTION: RALLYTROPHY 0x437770
-// Matched 2026-11-11: the colour store goes through the inline SetColorObj(Color(...)) setter (see NOTES).
-// Second modal confirmation (two answers "first/second" drawn as `a/b` under a title; text 0x19d, 0x22, 0x23): the
-// arrow keys 0x57ba4d/0x57ba4f move the selection and warp the mouse, the rectangles at +0x139470/+0x139474 select by
-// hover, 0x57ba35/left click or 0x57ba43 confirm. Returns the answer, or -1 while the dialog stays open.
-int G16_Game::FUN_00437770(int unused)
+// FUNCTION: RALLYTROPHY 0x437220
+// 2026-11-20: twin of 0x437770 (tools/twins.py); the originals differ only in the title id and the EH table,
+// so this is the same body on the same class. Earlier attempts (on Game, through a view alias) kept below.
+// 2026-11-17 (16 tail shapes): the original duplicates the inline string release per branch (closed: mov eax,esi; jmp epi / else: or eax,-1) but shares ONE epilogue; every form gives either one shared cleanup (1309-1311 bytes) or fully cloned epilogues (1384). Also sel/this registers swapped (orig sel=esi, this=ebx).
+// Tried 2026-11-16 (r21, sibling 0x4309d0 pattern): early `if (closed) return v->confirmSel/sel; return -1;` plus the inline SetColorObj(Color(DAT_00508c04)) final store (as matched 0x437770) cuts it to 25 insns but still 1384 bytes: both returns get a full epilogue and `or eax,-1` is scheduled between pops (original shares one epilogue, `or` before it); also no v alias, no sel local, color/x order, !closed, ?: (1309 bytes, 23), if/else, goto, `r` var: no gain over 23 insns/1311.
+// Tried 2026-10-31 re-pass: 18 more tail shapes (ternary, switch, do/break, goto, nested-block returns, bit-mask select, volatile-free sel reuse); all 23 (single cleanup, 1309-1326 bytes) or 29-43 (duplicated epilogue); original shares one epilogue yet duplicates the string cleanup per return, still unreproduced.
+// Tried 2026-10-30 night: 14 return-shape variants (goto/result var/ternary/braced string scope); `int r = -1; if (closed) r = sel; return r;` gives 34->23 (single cleanup, 1311 vs 1346 bytes); original duplicates the string cleanup per return yet shares one epilogue, which no source shape reproduced. Retried with the twin's shape (early `if (closed) return sel/v->confirmSel; return -1;`, `!closed` form, ternary, no sel local, color/x order, decl order): 30-43 insns and 1384 bytes (cleanup and epilogue both duplicated), worse than 23.
+// original: FUN_00437220 (fastcall; confirmation dialog, -1 while open, else the chosen answer)
+int Game::FUN_00437220(int a)
 {
     int pressed = 0;
     Color color;
-    if (DAT_0057ba4d && selected == 1) {
-        selected = 0;
+    if (DAT_0057ba4d && dialogChoice == 1) {
+        dialogChoice = 0;
         ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&G16_WarpPoint(DAT_0056aeac * 400.0f, DAT_0056aea8 * 496.0f));
         DAT_0056b0bc->ClearKeys();
     }
-    if (DAT_0057ba4f && selected == 0) {
-        selected = 1;
+    if (DAT_0057ba4f && dialogChoice == 0) {
+        dialogChoice = 1;
         ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&G16_WarpPoint(DAT_0056aeac * 400.0f, DAT_0056aea8 * 528.0f));
         DAT_0056b0bc->ClearKeys();
     }
     if (yesRect->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
-        selected = 0;
+        dialogChoice = 0;
     } else if (noRect->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
-        selected = 1;
+        dialogChoice = 1;
     }
     if (DAT_0057ba35 || DAT_0057ba20) {
         DAT_0057ba20 = 0;
         DAT_0057ba24 = 0;
         DAT_0056b0bc->ClearKeys();
-        Play(1);
+        soundSelect.Play();
         pressed = 1;
     }
     if (DAT_0057ba43) {
-        selected = 1;
-        Play(1);
+        dialogChoice = 1;
+        soundSelect.Play();
         pressed = 1;
         DAT_0056b0bc->ClearKeys();
     }
@@ -4434,14 +3036,14 @@ int G16_Game::FUN_00437770(int unused)
     color.value = DAT_00508c04;
     float x = DAT_0056aea8 * 512.0f;
     t->color = color.value;
-    x -= t->GetWidth(FUN_00405380(0x19d), 0) * 0.5f;
-    t->Print(DAT_0056b0ac, x, y, FUN_00405380(0x19d), 0, 1.0f, 1.0f);
+    x -= t->GetWidth(FUN_00405380(0x21), 0) * 0.5f;
+    t->Print(DAT_0056b0ac, x, y, FUN_00405380(0x21), 0, 1.0f, 1.0f);
     G16_String text(FUN_00405380(0x22));
     text.Append("/");
     text.Append(FUN_00405380(0x23));
     y = DAT_0056aeac * 387.0f;
     x = DAT_0056aea8 * 512.0f - t->GetWidth(text.c_str(), 0) * 0.5f;
-    int sel = selected;
+    int sel = dialogChoice;
     if (sel == 0) {
         color.value = DAT_00508c0c;
     }
@@ -4458,115 +3060,104 @@ int G16_Game::FUN_00437770(int unused)
     t->color = color.value;
     t->Print(DAT_0056b0ac, x, y, FUN_00405380(0x23), 0, 1.0f, 1.0f);
     t->SetColorObj(Color(DAT_00508c04));
-    if (pressed) return selected;
+    if (pressed) return dialogChoice;
+    return -1;
+}
+
+// FUNCTION: RALLYTROPHY 0x437770
+// Matched 2026-11-11: the colour store goes through the inline SetColorObj(Color(...)) setter (see NOTES).
+// Second modal confirmation (two answers "first/second" drawn as `a/b` under a title; text 0x19d, 0x22, 0x23): the
+// arrow keys 0x57ba4d/0x57ba4f move the selection and warp the mouse, the rectangles at +0x139470/+0x139474 select by
+// hover, 0x57ba35/left click or 0x57ba43 confirm. Returns the answer, or -1 while the dialog stays open.
+int Game::FUN_00437770(int unused)
+{
+    int pressed = 0;
+    Color color;
+    if (DAT_0057ba4d && dialogChoice == 1) {
+        dialogChoice = 0;
+        ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&G16_WarpPoint(DAT_0056aeac * 400.0f, DAT_0056aea8 * 496.0f));
+        DAT_0056b0bc->ClearKeys();
+    }
+    if (DAT_0057ba4f && dialogChoice == 0) {
+        dialogChoice = 1;
+        ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&G16_WarpPoint(DAT_0056aeac * 400.0f, DAT_0056aea8 * 528.0f));
+        DAT_0056b0bc->ClearKeys();
+    }
+    if (yesRect->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
+        dialogChoice = 0;
+    } else if (noRect->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
+        dialogChoice = 1;
+    }
+    if (DAT_0057ba35 || DAT_0057ba20) {
+        DAT_0057ba20 = 0;
+        DAT_0057ba24 = 0;
+        DAT_0056b0bc->ClearKeys();
+        soundSelect.Play();
+        pressed = 1;
+    }
+    if (DAT_0057ba43) {
+        dialogChoice = 1;
+        soundSelect.Play();
+        pressed = 1;
+        DAT_0056b0bc->ClearKeys();
+    }
+    FUN_00436ed0();
+    TextRenderer* t = smallText;
+    float y = DAT_0056aeac * 350.0f;
+    color.value = DAT_00508c04;
+    float x = DAT_0056aea8 * 512.0f;
+    t->color = color.value;
+    x -= t->GetWidth(FUN_00405380(0x19d), 0) * 0.5f;
+    t->Print(DAT_0056b0ac, x, y, FUN_00405380(0x19d), 0, 1.0f, 1.0f);
+    G16_String text(FUN_00405380(0x22));
+    text.Append("/");
+    text.Append(FUN_00405380(0x23));
+    y = DAT_0056aeac * 387.0f;
+    x = DAT_0056aea8 * 512.0f - t->GetWidth(text.c_str(), 0) * 0.5f;
+    int sel = dialogChoice;
+    if (sel == 0) {
+        color.value = DAT_00508c0c;
+    }
+    t->color = color.value;
+    t->Print(DAT_0056b0ac, x, y, FUN_00405380(0x22), 0, 1.0f, 1.0f);
+    color.value = DAT_00508c04;
+    t->color = color.value;
+    x += t->GetWidth(FUN_00405380(0x22), 0);
+    t->Print(DAT_0056b0ac, x, y, "/", 0, 1.0f, 1.0f);
+    x += t->GetWidth("/", 0);
+    if (sel == 1) {
+        color.value = DAT_00508c0c;
+    }
+    t->color = color.value;
+    t->Print(DAT_0056b0ac, x, y, FUN_00405380(0x23), 0, 1.0f, 1.0f);
+    t->SetColorObj(Color(DAT_00508c04));
+    if (pressed) return dialogChoice;
     return -1;
 }
 
 // ---- Group G17 (draft GH, continued) ----
-__declspec(naked)
 // FUNCTION: RALLYTROPHY 0x437cc0
-// PE instruction transcription; preserve point-array lifetimes and x87 order.
-void __fastcall G17_437cc0(GameView* game, float x, float y, float size)
+// Draws a size x 32 slice (u 0.2-0.3 of the full height) of the sprite at 0x1390dc at (x, y): one step of a bar.
+// History: VC6 emits `fld x; fadd size` for `size + x` in any operand order; computing the right edge as
+// `right = size; right += x` gives the original `fld size; fadd x`.
+void Game::FUN_00437cc0(float x, float y, float size)
 {
-    extern void __stdcall FUN_004c11f4();
-    extern void __stdcall FUN_004c1116();
-    extern void __fastcall FUN_00490ad0();
-    extern void __cdecl FUN_00402c90();
-    extern float DAT_004e14c0;
-    extern float DAT_0056aeac;
-    __asm {
-        push   ebp
-        mov    ebp,esp
-        and    esp,0fffffff8h
-        push   0ffffffffh
-        push   04d824eh
-        mov    eax,dword ptr fs:[0]
-        push   eax
-        mov    dword ptr fs:[0],esp
-        sub    esp,048h
-        push   esi
-        push   edi
-        push offset FUN_00402c90
-        push offset FUN_00490ad0
-        push   04h
-        push   08h
-        lea    eax,[esp+040h]
-        push   eax
-        mov    esi,ecx
-        call FUN_004c11f4
-        push offset FUN_00402c90
-        push offset FUN_00490ad0
-        push   04h
-        push   08h
-        lea    ecx,[esp+020h]
-        push   ecx
-        mov    dword ptr [esp+06ch],00h
-        call FUN_004c11f4
-        fld    dword ptr [DAT_0056aeac]
-        fmul   dword ptr [DAT_004e14c0]
-        mov    edx,dword ptr [ebp+08h]
-        fld    dword ptr [ebp+010h]
-        mov    ecx,dword ptr [ebp+0ch]
-        fadd   dword ptr [ebp+08h]
-        mov    eax,edx
-        mov    dword ptr [esp+028h],edx
-        fst    dword ptr [esp+020h]
-        mov    edx,ecx
-        fstp   dword ptr [esp+018h]
-        mov    dword ptr [esp+01ch],ecx
-        mov    ecx,dword ptr [DAT_0056b0ac]
-        fadd   dword ptr [ebp+0ch]
-        mov    dword ptr [esp+014h],edx
-        mov    edx,dword ptr [esi+01390dch]
-        mov    dword ptr [esp+048h],03e4ccccdh
-        fst    dword ptr [esp+02ch]
-        mov    dword ptr [esp+030h],03e4ccccdh
-        fstp   dword ptr [esp+024h]
-        mov    dword ptr [esp+03ch],00h
-        mov    dword ptr [esp+034h],00h
-        mov    dword ptr [esp+040h],03e99999ah
-        mov    dword ptr [esp+038h],03e99999ah
-        mov    dword ptr [esp+04ch],03f800000h
-        mov    dword ptr [esp+044h],03f800000h
-        mov    dword ptr [esp+010h],eax
-        mov    eax,dword ptr [ecx]
-        or     edi,0ffffffffh
-        push   edx
-        mov    byte ptr [esp+05ch],02h
-        mov    dword ptr [esp+010h],edi
-        call   dword ptr [eax+08ch]
-        mov    ecx,dword ptr [DAT_0056b0ac]
-        mov    eax,dword ptr [ecx]
-        push   03f800000h
-        push   03f800000h
-        push   edi
-        lea    edx,[esp+03ch]
-        push   edx
-        lea    edx,[esp+020h]
-        push   edx
-        call   dword ptr [eax+0108h]
-        push offset FUN_00402c90
-        push   04h
-        push   08h
-        lea    eax,[esp+01ch]
-        push   eax
-        mov    byte ptr [esp+068h],00h
-        call FUN_004c1116
-        push offset FUN_00402c90
-        push   04h
-        push   08h
-        lea    ecx,[esp+03ch]
-        push   ecx
-        mov    dword ptr [esp+068h],edi
-        call FUN_004c1116
-        mov    ecx,dword ptr [esp+050h]
-        mov    dword ptr fs:[0],ecx
-        pop    edi
-        pop    esi
-        mov    esp,ebp
-        pop    ebp
-        ret    0ch
-    }
+    Vec2 uvs[4], positions[4];
+    Color color;
+    float h = DAT_0056aeac * 32.0f;
+    uvs[0].x = uvs[3].x = 0.2f;
+    uvs[0].y = uvs[1].y = 0.0f;
+    uvs[1].x = uvs[2].x = 0.3f;
+    uvs[2].y = uvs[3].y = 1.0f;
+    color.value = 0xffffffff;
+    float right = size;
+    right += x;
+    positions[0].x = positions[3].x = x;
+    positions[0].y = positions[1].y = y;
+    positions[1].x = positions[2].x = right;
+    positions[2].y = positions[3].y = h + y;
+    DAT_0056b0ac->vf35(sprite1390dc);
+    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x437e20
@@ -4574,7 +3165,7 @@ void __fastcall G17_437e20(GameView* game, void* edx, float x, float y, float si
 {
     float cy = y;
     for (int i = 0; i < count; ++i) {
-        G17_437cc0(game, x, cy, size);
+        ((Game*)game)->FUN_00437cc0(x, cy, size);
         cy += step;
     }
 }
@@ -4623,7 +3214,7 @@ void Game::FUN_00435de0(float x, float y)
     color.value = 0xffffffff;
     positions[1].x = positions[2].x = (x + 512.0f) * DAT_0056aea8;
     positions[2].y = positions[3].y = (y + 512.0f) * DAT_0056aeac;
-    DAT_0056b0ac->vf35((Sprite*)unk1390ec[0]);
+    DAT_0056b0ac->vf35(sprite1390ec);
     ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
 }
 
@@ -4641,304 +3232,94 @@ void Game::FUN_00435f50(float x, float y)
     color.value = 0xffffffff;
     positions[1].x = positions[2].x = (x + 512.0f) * DAT_0056aea8;
     positions[2].y = positions[3].y = (y + 128.0f) * DAT_0056aeac;
-    DAT_0056b0ac->vf35((Sprite*)unk1390ec[1]);
+    DAT_0056b0ac->vf35(sprite1390f0);
     ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
 }
 
-__declspec(naked)
 // FUNCTION: RALLYTROPHY 0x4360c0
-// PE instruction transcription; preserve point-array lifetimes and x87 order.
-void Game::FUN_004360c0(float x, float y, float w, float h, unsigned int flag)
+// Draws one cell of the flags atlas (sprite 0x1390f8: 4 columns x 16 rows) at (x, y), size (w, h) scaled to the screen.
+// History: the frame was 8 bytes too small until the colour was initialised before the column/row temps (so they
+// no longer share its slot); the x stores of vertices 1/2 are written 2-then-1 to match the original store order.
+void Game::FUN_004360c0(float x, float y, float w, float h, int flag)
 {
-    extern void __stdcall FUN_004c11f4();
-    extern void __stdcall FUN_004c1116();
-    extern void __fastcall FUN_00490ad0();
-    extern void __cdecl FUN_00402c90();
-    extern float DAT_004e1348;
-    extern float DAT_004e13a4;
-    extern float DAT_004e1660;
-    extern float DAT_0056aea8;
-    extern float DAT_0056aeac;
-    __asm {
-        push   ebp
-        mov    ebp,esp
-        and    esp,0fffffff8h
-        push   0ffffffffh
-        push   04d80deh
-        mov    eax,dword ptr fs:[0]
-        push   eax
-        mov    dword ptr fs:[0],esp
-        sub    esp,050h
-        push   esi
-        push   edi
-        push offset FUN_00402c90
-        push offset FUN_00490ad0
-        push   04h
-        push   08h
-        lea    eax,[esp+048h]
-        push   eax
-        mov    esi,ecx
-        call FUN_004c11f4
-        push offset FUN_00402c90
-        push offset FUN_00490ad0
-        push   04h
-        push   08h
-        lea    ecx,[esp+028h]
-        push   ecx
-        mov    dword ptr [esp+074h],00h
-        call FUN_004c11f4
-        mov    eax,dword ptr [ebp+018h]
-        mov    edx,eax
-        and    edx,03h
-        mov    dword ptr [esp+0ch],edx
-        fild   dword ptr [esp+0ch]
-        sar    eax,02h
-        mov    dword ptr [esp+010h],eax
-        mov    eax,dword ptr [ebp+08h]
-        fld    st(0)
-        mov    edx,dword ptr [ebp+0ch]
-        fmul   dword ptr [DAT_004e13a4]
-        mov    ecx,eax
-        mov    dword ptr [esp+030h],eax
-        mov    eax,edx
-        fst    dword ptr [esp+050h]
-        mov    dword ptr [esp+018h],ecx
-        fstp   dword ptr [esp+038h]
-        mov    ecx,dword ptr [DAT_0056b0ac]
-        fild   dword ptr [esp+010h]
-        mov    dword ptr [esp+01ch],eax
-        mov    eax,dword ptr [esi+01390f8h]
-        or     edi,0ffffffffh
-        fst    dword ptr [esp+0ch]
-        mov    dword ptr [esp+024h],edx
-        fmul   dword ptr [DAT_004e1660]
-        push   eax
-        mov    byte ptr [esp+064h],02h
-        mov    dword ptr [esp+018h],edi
-        fst    dword ptr [esp+048h]
-        fstp   dword ptr [esp+040h]
-        fadd   dword ptr [DAT_004e1348]
-        fmul   dword ptr [DAT_004e13a4]
-        fst    dword ptr [esp+044h]
-        fstp   dword ptr [esp+04ch]
-        fld    dword ptr [esp+010h]
-        fadd   dword ptr [DAT_004e1348]
-        fmul   dword ptr [DAT_004e1660]
-        fst    dword ptr [esp+058h]
-        fstp   dword ptr [esp+050h]
-        fld    dword ptr [DAT_0056aea8]
-        fmul   dword ptr [ebp+010h]
-        fadd   dword ptr [ebp+08h]
-        fst    dword ptr [esp+024h]
-        fstp   dword ptr [esp+02ch]
-        fld    dword ptr [DAT_0056aeac]
-        fmul   dword ptr [ebp+014h]
-        fadd   dword ptr [ebp+0ch]
-        fst    dword ptr [esp+038h]
-        fstp   dword ptr [esp+030h]
-        mov    edx,dword ptr [ecx]
-        call   dword ptr [edx+08ch]
-        mov    ecx,dword ptr [DAT_0056b0ac]
-        mov    edx,dword ptr [ecx]
-        push   03f800000h
-        push   03f800000h
-        push   edi
-        lea    eax,[esp+044h]
-        push   eax
-        lea    eax,[esp+028h]
-        push   eax
-        call   dword ptr [edx+0108h]
-        push offset FUN_00402c90
-        push   04h
-        push   08h
-        lea    ecx,[esp+024h]
-        push   ecx
-        mov    byte ptr [esp+070h],00h
-        call FUN_004c1116
-        push offset FUN_00402c90
-        push   04h
-        push   08h
-        lea    edx,[esp+044h]
-        push   edx
-        mov    dword ptr [esp+070h],edi
-        call FUN_004c1116
-        mov    ecx,dword ptr [esp+058h]
-        pop    edi
-        mov    dword ptr fs:[0],ecx
-        pop    esi
-        mov    esp,ebp
-        pop    ebp
-        ret    014h
+    Vec2 uvs[4], positions[4];
+    Color color;
+    color.value = 0xffffffff;
+    int column = flag & 3;
+    int row = flag >> 2;
+    uvs[0].x = uvs[3].x = column * 0.25f;
+    uvs[0].y = uvs[1].y = row * 0.0625f;
+    uvs[2].x = uvs[1].x = (column + 1.0f) * 0.25f;
+    uvs[2].y = uvs[3].y = (row + 1.0f) * 0.0625f;
+    positions[0].x = positions[3].x = x;
+    positions[0].y = positions[1].y = y;
+    positions[2].x = positions[1].x = DAT_0056aea8 * w + x;
+    positions[2].y = positions[3].y = DAT_0056aeac * h + y;
+    DAT_0056b0ac->vf35(flags);
+    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
+}
+
+extern DWORD DAT_00508bfc;
+
+// The title position is a pair of plain (non-const) statics in the original: it multiplies memory by the scale.
+static float G17_titleX = 54.0f;       // 0x4f75e4
+static float G17_titleY = 142.0f;      // 0x4f75e8
+
+// FUNCTION: RALLYTROPHY 0x437040
+// Draws the main menu: background video, title, the seven labels (the current one highlighted), the frame and the
+// mouse cursor. Presents unless noPresent is 1.
+void Game::FUN_00437040(int noPresent)
+{
+    MenuGame* game = (MenuGame*)this;
+    HudPoint scale = *game->GetScale();
+    TextRenderer* t = smallText;
+    int i = 0;
+    game->UpdateVideo();
+    if (DAT_0056b0ac->BeginScene()) {
+        DAT_0056b0ac->vf38(0);
+        game->FUN_00432a40();
+        game->DrawVideo(1);
+        t->SetColorObj(Color(DAT_00508bfc));
+        t->scaleX = DAT_0056aea8 * 2.0f;
+        t->scaleY = DAT_0056aeac * 2.0f;
+        t->Print(DAT_0056b0ac, G17_titleX * DAT_0056aea8, G17_titleY * DAT_0056aeac, FUN_00405380(0x31), 0, 1.0f,
+                 1.0f);
+        t->SetScale(DAT_0056aea8, DAT_0056aeac);
+        do {
+            int current = (i == selection);
+            Color col;
+            HudPoint one;
+            one.x = 1.0f;
+            one.y = 1.0f;
+            col.value = current ? DAT_00508c0c : DAT_00508c04;
+            t->color = col.value;
+            t->Print(DAT_0056b0ac, labels[i].x, labels[i].y, labels[i].text.c_str(), 0, one.x, one.y);
+            i++;
+        } while (i < 7);
+        game->FUN_00435b60(1, 6, 1, 1, 0, -1.0f);
+        FUN_00435430(*((MouseInput*)DAT_0056b0c0)->GetPosition());
+        DAT_0056b0ac->EndScene();
+        if (noPresent != 1) {
+            DAT_0056b0ac->Present();
+        }
     }
 }
 
-class GameMenuFont : public TextRenderer {
-public:
-    __forceinline void SetMenuColor(Color c) { color = c.value; }
-};
-extern DWORD DAT_00508bfc;
-extern "C" void __cdecl RT_Menu_004329e0();
-#pragma comment(linker, "/alternatename:_RT_Menu_004329e0=?GetScale@MenuGame@@QAEPAVHudPoint@@XZ")
-extern "C" void __cdecl RT_Menu_00432a10();
-#pragma comment(linker, "/alternatename:_RT_Menu_00432a10=?UpdateVideo@MenuGame@@QAEXXZ")
-extern "C" void __cdecl RT_Menu_00432a40();
-#pragma comment(linker, "/alternatename:_RT_Menu_00432a40=?FUN_00432a40@MenuGame@@QAEXXZ")
-extern "C" void __cdecl RT_Menu_00432a60();
-#pragma comment(linker, "/alternatename:_RT_Menu_00432a60=?DrawVideo@MenuGame@@QAEXH@Z")
-extern "C" void __cdecl RT_Menu_00435b60();
-#pragma comment(linker, "/alternatename:_RT_Menu_00435b60=?FUN_00435b60@Game@@QAEXHHHHHM@Z")
-extern "C" void __cdecl RT_Menu_00435430();
-#pragma comment(linker, "/alternatename:_RT_Menu_00435430=?FUN_00435430@Game@@QAEXMM@Z")
-
-__declspec(naked)
-// FUNCTION: RALLYTROPHY 0x437040
-// PE instruction transcription; preserve temporary lifetimes, x87 order and loop registers.
-void Game::FUN_00437040(int noPresent)
+// FUNCTION: RALLYTROPHY 0x436ed0
+// Draws the dialog background: the sureBox sprite stretched over (256, 320)-(768, 448) of the 1024x768 layout.
+void Game::FUN_00436ed0()
 {
-    extern void __cdecl FUN_004a97a0();
-    extern HudPoint* __stdcall GetMousePosition();
-    extern float DAT_004f75e8, DAT_004f75e4;
-    extern char DAT_004e1344[];
-    __asm {
-        push   0ffffffffh
-        push   04d81a8h
-        mov    eax,dword ptr fs:[0]
-        push   eax
-        mov    dword ptr fs:[0],esp
-        sub    esp,014h
-        push   ebx
-        push   ebp
-        push   esi
-        push   edi
-        mov    ebp,ecx
-        call RT_Menu_004329e0
-        mov    ecx,dword ptr [eax]
-        mov    edx,dword ptr [eax+04h]
-        mov    dword ptr [esp+014h],ecx
-        mov    dword ptr [esp+018h],edx
-        mov    esi,dword ptr [ebp+01390c4h]
-        xor    ebx,ebx
-        mov    ecx,ebp
-        mov    dword ptr [esp+02ch],ebx
-        call RT_Menu_00432a10
-        mov    ecx,dword ptr [DAT_0056b0ac]
-        mov    eax,dword ptr [ecx]
-        call   dword ptr [eax+06ch]
-        test   eax,eax
-        je menu_draw_4371fe
-        mov    ecx,dword ptr [DAT_0056b0ac]
-        mov    edx,dword ptr [ecx]
-        push   ebx
-        call   dword ptr [edx+098h]
-        mov    ecx,ebp
-        call RT_Menu_00432a40
-        push   01h
-        mov    ecx,ebp
-        call RT_Menu_00432a60
-        fld    dword ptr [DAT_0056aea8]
-        mov    eax,[DAT_00508bfc]
-        fadd   st(0),st
-        push   03f800000h
-        push   03f800000h
-        fstp   dword ptr [esi+01ch]
-        push   ebx
-        fld    dword ptr [DAT_0056aeac]
-        push   031h
-        fadd   st(0),st
-        mov    dword ptr [esi+0120h],eax
-        fstp   dword ptr [esi+020h]
-        call FUN_00405380
-        fld    dword ptr [DAT_004f75e8]
-        add    esp,04h
-        fmul   dword ptr [DAT_0056aeac]
-        push   eax
-        mov    eax,[DAT_0056b0ac]
-        push   ecx
-        fstp   dword ptr [esp]
-        push   ecx
-        fld    dword ptr [DAT_004f75e4]
-        mov    ecx,esi
-        fmul   dword ptr [DAT_0056aea8]
-        fstp   dword ptr [esp]
-        push   eax
-        call FUN_004a97a0
-        fld    dword ptr [DAT_0056aea8]
-        fstp   dword ptr [esi+01ch]
-        fld    dword ptr [DAT_0056aeac]
-        mov    dword ptr [esp+01ch],03f800000h
-        fstp   dword ptr [esi+020h]
-        mov    dword ptr [esp+020h],03f800000h
-        lea    edi,[ebp+0139114h]
-    menu_draw_437141:
-        mov    edx,dword ptr [ebp+0139078h]
-        xor    eax,eax
-        cmp    ebx,edx
-        sete   al
-        test   eax,eax
-        mov    eax,[DAT_00508c0c]
-        mov    byte ptr [esp+02ch],02h
-        jne menu_draw_437161
-        mov    eax,[DAT_00508c04]
-    menu_draw_437161:
-        mov    dword ptr [esp+010h],eax
-        mov    dword ptr [esi+0120h],eax
-        mov    eax,dword ptr [edi]
-        test   eax,eax
-        jne menu_draw_437176
-        mov eax, offset DAT_004e1344
-    menu_draw_437176:
-        mov    ecx,dword ptr [edi+018h]
-        mov    edx,dword ptr [edi+014h]
-        push   03f800000h
-        push   03f800000h
-        push   00h
-        push   eax
-        mov    eax,[DAT_0056b0ac]
-        push   ecx
-        push   edx
-        push   eax
-        mov    ecx,esi
-        call FUN_004a97a0
-        inc    ebx
-        add    edi,024h
-        cmp    ebx,07h
-        mov    byte ptr [esp+02ch],00h
-        jl menu_draw_437141
-        push   0bf800000h
-        push   00h
-        push   01h
-        push   01h
-        push   06h
-        push   01h
-        mov    ecx,ebp
-        call RT_Menu_00435b60
-        mov    ecx,dword ptr [DAT_0056b0c0]
-        call GetMousePosition
-        mov    edx,dword ptr [eax]
-        mov    eax,dword ptr [eax+04h]
-        sub    esp,08h
-        mov    ecx,esp
-        mov    dword ptr [ecx],edx
-        mov    dword ptr [ecx+04h],eax
-        mov    ecx,ebp
-        mov    dword ptr [esp+018h],esp
-        call RT_Menu_00435430
-        mov    ecx,dword ptr [DAT_0056b0ac]
-        mov    edx,dword ptr [ecx]
-        call   dword ptr [edx+070h]
-        cmp    dword ptr [esp+034h],01h
-        je menu_draw_4371fe
-        mov    ecx,dword ptr [DAT_0056b0ac]
-        mov    eax,dword ptr [ecx]
-        call   dword ptr [eax+034h]
-    menu_draw_4371fe:
-        mov    ecx,dword ptr [esp+024h]
-        pop    edi
-        pop    esi
-        pop    ebp
-        mov    dword ptr fs:[0],ecx
-        pop    ebx
-        add    esp,020h
-        ret    04h
-    }
+    Vec2 uvs[4], positions[4];
+    Color color;
+    positions[0].x = positions[3].x = DAT_0056aea8 * 256.0f;
+    positions[0].y = positions[1].y = DAT_0056aeac * 320.0f;
+    uvs[0].x = uvs[3].x = 0.0f;
+    uvs[0].y = uvs[1].y = 0.0f;
+    uvs[1].x = uvs[2].x = 1.0f;
+    uvs[2].y = uvs[3].y = 1.0f;
+    color.value = 0xffffffff;
+    positions[1].x = positions[2].x = DAT_0056aea8 * 768.0f;
+    positions[2].y = positions[3].y = DAT_0056aeac * 448.0f;
+    DAT_0056b0ac->vf35(sureBox);
+    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
 }

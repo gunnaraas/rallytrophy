@@ -61,6 +61,9 @@ struct TmpLV : public ViewMat {
 // Tried 2026-11-15 (r14): 144 load/store/flags-load permutations of the position14 copy, flags written as f/f|1 forms, glow/flare/unk8 store reorders: none below 14 insns (px lands in eax, original edx; the 1 byte size gap is and al,0xfd vs and dl,0xfd).
 // 2026-11-17: matrix source pointer hoisted before the glow store (add esi,0x20 hunk fixed, 14 -> 13 insns); remaining hunk: px/pz/py land in eax/ecx/edx, original edx/ecx/eax (dl vs al flags byte = the 1 byte); decl-order, helper, f/g split forms all equal.
 // Tried 2026-11-16: position/flags/initial-position inline helpers and interleaved forms; direct-argument CopyPosFlags reaches 12 insns but is still 1043 vs 1044 bytes and 558 differing bytes, so it was not merged.
+// 2026-11-18: ~60 compiles, all 534 B / 1043 or worse: 24 load-order x flags-position permutations (flags position is irrelevant, only xzy store order gives 534), member-direct flags (&=/|= forms 534-596), int-typed flags, Point3 struct copy (768), mixed float/int copy, pointer-indexed copy, reuse names; removing the kind/flags volatiles worsens (561/565). Corners already match; only the px/pz/py + flags register hunk remains.
+// 2026-12-03: 3 more interleaved px/pz/py + flags orderings (store px before flags load, reversed loads): 534-537 B, no gain; still 1043 vs 1044.
+// 2026-12-03 (ehmap): ebp-0x70/-0x64 are LOCAL ScenePoints (up/right), not members; corner[] is now ScenePoint[4] and up/right are `ScenePoint x = *(ScenePoint*)&m[..]` declared after `size = 1.5f` (ScenePoint operator* calls now match): 534 -> 531 differing bytes. Left: flags/px reg roles, EH state-3/4 stores land after the arg pushes, and first fld/fadd operand order of one corner (AddRev accumulator helper tried: no gain).
 CityLight::CityLight(LightSource* source, TextureLoader* loader, Sprite* glowSprite, Sprite* flareSprite)
 {
     unk8 = 0;
@@ -108,15 +111,14 @@ CityLight::CityLight(LightSource* source, TextureLoader* loader, Sprite* glowSpr
     exponent = 1.0f;
     scale = 1.0f;
     size = 1.5f;
+    ScenePoint up = *(ScenePoint*)&matrix.m[4];
+    ScenePoint right = *(ScenePoint*)&matrix.m[0];
     bias = 0;
-    Vec3 up = *(Vec3*)&matrix.m[4];
-    Vec3 right = *(Vec3*)&matrix.m[0];
-    Vec3* c = corner;
-    CopyV(c[0], up * -0.75f);
-    CopyV(corner[3], up * -0.75f);
-    CopyV(corner[1], up * 0.75f);
-    CopyV(corner[2], up * 0.75f);
-    c[0] += right * 1.5f;
+    corner[0] = up * -0.75f;
+    corner[3] = up * -0.75f;
+    corner[1] = up * 0.75f;
+    corner[2] = up * 0.75f;
+    corner[0] += right * 1.5f;
     corner[1] += right * 1.5f;
     corner[2] -= right * 1.5f;
     corner[3] -= right * 1.5f;
@@ -253,7 +255,7 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
             quad[j].position.x = c.x;
             quad[j].position.y = c.y;
             quad[j].position.z = c.z;
-            quad[j].position += corner[j];
+            quad[j].position += *(Vec3*)&corner[j];
         }
         quad[0].color = col;
         quad[1].color = col;

@@ -12,13 +12,6 @@
 #include "x87_xform.h"
 #include "scene_object.h"
 
-static const float kLutZero = 0.0f;
-static const float kLutOne = 1.0f;
-static const float kLutOneThird = 1.0f / 3.0f;
-static const float kLutPointNine = 0.9f;
-static const float kLutOneOver255 = 1.0f / 255.0f;
-static const float kLut255 = 255.0f;
-
 extern "C" void __cdecl fun_004bd000(void*);
 
 // Float to int with the x87 default rounding (inline assembler, as in the original).
@@ -62,39 +55,25 @@ Vec2 Vec2::operator/(float s) const
     return Vec2(t * x, t * y);
 }
 
-__declspec(naked)
-// FUNCTION: RALLYTROPHY 0x46fe80
-// SYMBOL: Generated_46fe80
-// Plain binary observation: this standalone body writes vtable 0x4e1fb4 through ECX and returns.
-void Generated_46fe80()
-{
-    __asm {
-        mov dword ptr [ecx], 04e1fb4h
-        ret
-    }
-}
+// The abstract base's out-of-line destructor (0x46fe80, no callers) and scalar deleting destructor (0x46fe90).
+// fakematch: the classes deriving from ShadowInterface are not in this module's code, so a throwaway derived class
+// emits the vtable and the deleting destructor, and a call with inlining off keeps the destructor out of line.
+class ShadowInterfaceImpl : public ShadowInterface {
+public:
+    virtual void Pure() {}
+};
+ShadowInterface* NewShadowInterface() { return new ShadowInterfaceImpl; }
+#pragma inline_depth(0)
+void ReleaseShadowInterface(ShadowInterface* p) { p->ShadowInterface::~ShadowInterface(); }
+#pragma inline_depth()
 
-__declspec(naked)
+// FUNCTION: RALLYTROPHY 0x46fe80
+// SYMBOL: ??1ShadowInterface@@UAE@XZ
+typedef void Generated_46fe80();
+
 // FUNCTION: RALLYTROPHY 0x46fe90
-// SYMBOL: Generated_46fe90
-// Plain binary observation: inline the vptr store, conditionally delete, and return ECX with ret 4.
-void Generated_46fe90()
-{
-    __asm {
-        test byte ptr [esp + 4], 1
-        push esi
-        mov esi, ecx
-        mov dword ptr [esi], 04e1fb4h
-        je loc_46fea9
-        push esi
-        call fun_004bd000
-        add esp, 4
-    loc_46fea9:
-        mov eax, esi
-        pop esi
-        ret 4
-    }
-}
+// SYMBOL: ??_GShadowInterface@@UAEPAXI@Z
+typedef void Generated_46fe90();
 
 // File-scope objects (original: 11 static initialiser groups at 0x46feb0-0x4701af; each group is a
 // wrapper, the initialiser, the atexit registration and the destructor thunk).
@@ -300,179 +279,49 @@ typedef void Generated_470180();
 typedef void Generated_470190();
 
 
-// original: FUN_004701b0
-// FUNCTION: RALLYTROPHY 0x4701b0
-// SYMBOL: _BuildColourLuts
-// Builds the three 256-entry colour tables (B, G, R) from the light colour.
-// Evidence: ev_8dbc3ed6ac91b6122c9761faf6bc2363cc6f97d9b0995fdeab74348df5670c62.
-__declspec(naked) void BuildColourLuts(const Vec3* light)
+
+
+// One colour table: the light-falloff curve of one channel (`dim` = 0.9 * channel) sampled at i / 255, zero beyond
+// 1 - channel; a black channel clears the table.
+static __forceinline void BuildLut(BYTE* lut, const float& channel, float dim)
 {
-    __asm {
-        push ebp
-        mov ebp, esp
-        sub esp, 18h
-        mov eax, [ebp+8]
-        fld dword ptr [eax+4]
-        mov ecx, [eax]
-        fadd st(0), st
-        mov edx, [eax+4]
-        mov [DAT_00561af8], ecx
-        mov ecx, [eax+8]
-        fadd dword ptr [eax]
-        mov [DAT_00561afc], edx
-        mov edx, [DAT_00561af8]
-        mov [ebp-4], edx
-        fmul dword ptr [kLutOneThird]
-        xor edx, edx
-        push edi
-        fstp dword ptr [DAT_00561b04]
-        mov [DAT_00561b00], ecx
-        fld dword ptr [eax]
-        fmul dword ptr [kLutPointNine]
-        fstp dword ptr [ebp-18h]
-        fld dword ptr [eax+4]
-        fmul dword ptr [kLutPointNine]
-        fstp dword ptr [ebp-14h]
-        fld dword ptr [eax+8]
-        fmul dword ptr [kLutPointNine]
-        fstp dword ptr [ebp-10h]
-        fld dword ptr [DAT_00561af8]
-        fcomp dword ptr [kLutZero]
-        fnstsw ax
-        test ah, 40h
-        je build_colour_r_loop_setup
-        mov ecx, 40h
-        xor eax, eax
-        mov edi, OFFSET g_shadowLutR
-        rep stosd
-        jmp build_colour_r_done
-    build_colour_r_loop_setup:
-        fld dword ptr [kLutOne]
-        xor ecx, ecx
-        fsub dword ptr [DAT_00561af8]
-        mov [ebp+8], ecx
-        fstp dword ptr [ebp-8]
-    build_colour_r_loop:
-        fild dword ptr [ebp+8]
-        fmul dword ptr [kLutOneOver255]
-        fcom dword ptr [ebp-8]
-        fnstsw ax
-        test ah, 41h
-        jne build_colour_r_value
-        fstp st(0)
-        mov byte ptr [ecx+g_shadowLutR], dl
-        jmp build_colour_r_next
-    build_colour_r_value:
-        fadd dword ptr [ebp-4]
-        fdivr dword ptr [ebp-18h]
-        fsub dword ptr [ebp-18h]
-        fmul dword ptr [kLut255]
-        fstp dword ptr [ebp+8]
-        fld dword ptr [ebp+8]
-        fistp dword ptr [ebp-0ch]
-        mov al, byte ptr [ebp-0ch]
-        mov byte ptr [ecx+g_shadowLutR], al
-    build_colour_r_next:
-        inc ecx
-        cmp ecx, 100h
-        mov [ebp+8], ecx
-        jl build_colour_r_loop
-    build_colour_r_done:
-        fld dword ptr [DAT_00561afc]
-        mov ecx, [DAT_00561afc]
-        fcomp dword ptr [kLutZero]
-        mov [ebp-4], ecx
-        fnstsw ax
-        test ah, 40h
-        je build_colour_g_loop_setup
-        mov ecx, 40h
-        xor eax, eax
-        mov edi, OFFSET g_shadowLutG
-        rep stosd
-        jmp build_colour_g_done
-    build_colour_g_loop_setup:
-        fld dword ptr [kLutOne]
-        xor ecx, ecx
-        fsub dword ptr [DAT_00561afc]
-        mov [ebp+8], ecx
-        fstp dword ptr [ebp-0ch]
-    build_colour_g_loop:
-        fild dword ptr [ebp+8]
-        fmul dword ptr [kLutOneOver255]
-        fcom dword ptr [ebp-0ch]
-        fnstsw ax
-        test ah, 41h
-        jne build_colour_g_value
-        fstp st(0)
-        mov byte ptr [ecx+g_shadowLutG], dl
-        jmp build_colour_g_next
-    build_colour_g_value:
-        fadd dword ptr [ebp-4]
-        fdivr dword ptr [ebp-14h]
-        fsub dword ptr [ebp-14h]
-        fmul dword ptr [kLut255]
-        fstp dword ptr [ebp+8]
-        fld dword ptr [ebp+8]
-        fistp dword ptr [ebp-8]
-        mov al, byte ptr [ebp-8]
-        mov byte ptr [ecx+g_shadowLutG], al
-    build_colour_g_next:
-        inc ecx
-        cmp ecx, 100h
-        mov [ebp+8], ecx
-        jl build_colour_g_loop
-    build_colour_g_done:
-        fld dword ptr [DAT_00561b00]
-        mov ecx, [DAT_00561b00]
-        fcomp dword ptr [kLutZero]
-        mov [ebp-4], ecx
-        fnstsw ax
-        test ah, 40h
-        je build_colour_b_loop_setup
-        mov ecx, 40h
-        xor eax, eax
-        mov edi, OFFSET g_shadowLutB
-        rep stosd
-        pop edi
-        mov esp, ebp
-        pop ebp
-        ret
-    build_colour_b_loop_setup:
-        fld dword ptr [kLutOne]
-        xor ecx, ecx
-        fsub dword ptr [DAT_00561b00]
-        mov [ebp+8], ecx
-        fstp dword ptr [ebp-0ch]
-    build_colour_b_loop:
-        fild dword ptr [ebp+8]
-        fmul dword ptr [kLutOneOver255]
-        fcom dword ptr [ebp-0ch]
-        fnstsw ax
-        test ah, 41h
-        jne build_colour_b_value
-        fstp st(0)
-        mov byte ptr [ecx+g_shadowLutB], dl
-        jmp build_colour_b_next
-    build_colour_b_value:
-        fadd dword ptr [ebp-4]
-        fdivr dword ptr [ebp-10h]
-        fsub dword ptr [ebp-10h]
-        fmul dword ptr [kLut255]
-        fstp dword ptr [ebp+8]
-        fld dword ptr [ebp+8]
-        fistp dword ptr [ebp-8]
-        mov al, byte ptr [ebp-8]
-        mov byte ptr [ecx+g_shadowLutB], al
-    build_colour_b_next:
-        inc ecx
-        cmp ecx, 100h
-        mov [ebp+8], ecx
-        jl build_colour_b_loop
-        pop edi
-        mov esp, ebp
-        pop ebp
-        ret
+    float limit;
+    float c = channel;
+    if (channel == 0.0f) {
+        memset(lut, 0, 256);
+        return;
     }
+    limit = 1.0f - channel;
+    for (int i = 0; i < 256; i++) {
+        float f = (float)i * (1.0f / 255.0f);
+        if (f > limit)
+            lut[i] = 0;
+        else
+            lut[i] = (BYTE)FloatToInt((dim / (f + c) - dim) * 255.0f);
+    }
+}
+
+// original: FUN_004701b0
+// NONMATCHING: RALLYTROPHY 0x4701b0
+// Builds the three 256-entry colour tables (B, G, R) from the light colour. 514/514 bytes, 12 differing: the only
+// difference is that the stack slots of `c` (original [ebp-4]) and `limit` (original [ebp-8]) are swapped. History:
+// 508 vs 514 before `limit = 1 - channel` became a hoisted local assigned after the zero test and the scaled
+// channels a Vec3 block (the original reuses the dead argument slot for the loop counter). Tried 2026-12-03: limit
+// declared before/after c, with/without initialiser, int i first, c as a by-value parameter; slot order did not move.
+// Later 2026-12-03: also tried c/limit as defaulted by-value params (either order), `limit = 1 - c`, limit first, do-while loop, scope blocks, c assigned late: 12 diff or size changes.
+void BuildColourLuts(const Vec3* light)
+{
+    DAT_00561af8 = light->x;
+    DAT_00561afc = light->y;
+    DAT_00561b04 = (light->y + light->y + light->x) * (1.0f / 3.0f);
+    DAT_00561b00 = light->z;
+    Vec3 dim;
+    dim.x = light->x * 0.9f;
+    dim.y = light->y * 0.9f;
+    dim.z = light->z * 0.9f;
+    BuildLut(g_shadowLutR, DAT_00561af8, dim.x);
+    BuildLut(g_shadowLutG, DAT_00561afc, dim.y);
+    BuildLut(g_shadowLutB, DAT_00561b00, dim.z);
 }
 
 // original: FUN_004703c0
@@ -525,6 +374,7 @@ ParallelShadow::~ParallelShadow()
 // original: FUN_00470610
 // NONMATCHING: RALLYTROPHY 0x470610
 // 2026-11-17: dropped volatile on unk60 (insdiff 16 -> 14 lines, 136 bytes, 7 insns); only unk70 stays volatile. Tried: Z4/SpInit/per-arg-return __forceinline store helpers, group reorders (all worse, 8-20 insns).
+// 2026-11-18: volatile unk70 removed = 168 bytes (worse than 136, kept); flat stores in any group order, per-group/whole-block __forceinline helpers, St() per-store helpers, Sprite inline members, stores as call-arg helper returns (232), tex/size arg forms, late factory decl (600) all give the same 168 or worse: the scheduler sinks every plain store below the call setup regardless of source position.
 // Same size (715); older best candidate had 131 differing bytes. Volatile unk60 and unk70 stores move the call-setup
 // schedule closer to the target's interleaving. Adding volatile unk40 stores regresses to 155 differences; volatile
 // unk40 alone gives 165, and volatile unk18/unk24 gives 182.
@@ -639,6 +489,7 @@ inline float Dot(const Vec3& a, const Vec3& b)
 
 struct Quad4 { float a, b, c, d; };
 // NONMATCHING: RALLYTROPHY 0x470940
+// 2026-11-18: plain-copy float-local subset search (all 64 subsets of the 6 scalars each for plane0 sum, s1 chain, first dot; plane0 also 6 term orders x 10 subsets): no subset beats baseline 388 (best 387 for s1 cx copy, hunk shape unchanged); fld/fmul roles do not flip for these sites. Source unchanged.
 // The sphere-centre and corner transforms are the X87Xform asm helper and the light basis uses inline-asm cross (437 -> 394 differing instructions).
 // 3490 vs 3336 bytes. Same calls, constants, EH states and data flow; the frame differs: the original keeps c at ebp-0x18
 // (ours -0x28), and its inlined point*matrix transforms and cross product keep their pointer arguments in stack temps
@@ -1169,6 +1020,8 @@ static const float kTwo = 2.0f;          // 0x4e1b44
 
 // original: FUN_004721b0
 // NONMATCHING: RALLYTROPHY 0x4721b0
+// 2026-12-03: moving At(0) before/after the m[13] store, m13 as accumulator/double/comma form, verts declared after/before the asm block, volatile read before asm - none better than 41 bytes.
+// 2026-11-18 (not kept): reading the vertex count in C++ (`int vc = mesh->vertexCount; if (vc <= 0) goto clear_done;`) with the asm clear loop then relying on vc being left in ecx puts the mesh/verts spills after the count load like the original, and with the p2 sums as statement chains (`qe = m[4]*v2->y; qe = m[0]*v2->x + qe; qe = m[8]*v2->z + qe; x = qe + m[12];`) reaches norm 2 / raw 42 - rejected because the asm block depends on a register the compiler happens to choose. Left in that state: `fadd [h]` one instruction before the At() `lea` (orig after); 13 double/accumulator/comma/local-pointer forms of the m[13] statement did not move it.
 // 2026-11-15 reg sweep (27 compiles, none better than 30 insns): mesh takes esi and the k-loop pointer edx (original: mesh edx, pointer esi). Immune to vc/idx/fc hoists, re-evaluation, pointer/while/do loop forms, mesh outside the loop.
 // Tried 2026-10-30 night: 159->43 insns differ (1372/1372 bytes): v0/v1/v2 pointers up front, then `Vec3 e1 = *v1; Vec3 e2 = *v2;`
 // (copy-constructed, e1 first), non-volatile h with volatile reads at its later uses and ((volatile float*)m)[12] += h.

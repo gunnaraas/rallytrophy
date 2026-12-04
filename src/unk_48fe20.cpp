@@ -96,7 +96,12 @@ RecordEntry* RecordTable::FUN_00490010(int a, int b, int c, int d)
     return (RecordEntry*)(records + (((group + b) * 23 + d) * 10 + c) * 0x60);
 }
 
-// NONMATCHING: RALLYTROPHY 0x490050
+// The record at (list, car class, rank), written out at every use as the inlined accessor 0x490010 leaves it.
+#define RT_REC(list, car, i) ((ScoreRecord*)records + (((list) * 23 + (car)) * 10 + (i)))
+
+// FUNCTION: RALLYTROPHY 0x490050
+// Matched 2026-11-20: every record access written as the plain indexed expression RT_REC (no first/p/key locals);
+// VC6 does its own CSE and strength reduction. Earlier attempts kept below.
 // Insert by the 0x54 time into the list of the stage and the list of the car class.
 // Same structure and size as the original; register allocation differs (key/record/first end up in other registers).
 // Tried 2026-10-30 night: declaring i after result (i gets ebx) and `!a ? 0 : a*11+2` (jne layout) took 70->61; indexed loops, key/first order, self pointer, tp++ walkers did not help; original keeps this in ebp, key in esi, first in edi, ours allocates them differently (330 vs 341 bytes).
@@ -107,34 +112,30 @@ int RecordTable::FUN_00490050(ScoreRecord* record, int a, int b)
     int result = 0;
     int list = !a ? 0 : a * 11 + 2;
     list += b + 3;
-    int i = 0;
-    int key = record->splits[9];
-    ScoreRecord* first = (ScoreRecord*)records + list * 230;
-    char* p = (char*)records + list * 230 * 0x60 + 0x54;
-    for (; i < 10; i++, p += 0x60) {
-        if (key < *(int*)p) {
+    for (int i = 0; i < 10; i++) {
+        if (record->splits[9] < RT_REC(list, 0, i)->splits[9]) {
             dirty = 1;
             if (!i) result = 1;
-            for (int j = 9; j > i; j--) first[j] = first[j - 1];
-            ((ScoreRecord*)records)[list * 230 + i] = *record;
+            for (int j = 9; j > i; j--) *RT_REC(list, 0, j) = *RT_REC(list, 0, j - 1);
+            *RT_REC(list, 0, i) = *record;
             break;
         }
     }
-    int l2 = list * 23 + record->unk1f;
-    ScoreRecord* f2 = (ScoreRecord*)records + l2 * 10;
-    char* p2 = (char*)records + l2 * 10 * 0x60 + 0x54;
-    for (int k = 0; k < 10; k++, p2 += 0x60) {
-        if (key < *(int*)p2) {
+    int car = record->unk1f;
+    for (int k = 0; k < 10; k++) {
+        if (record->splits[9] < RT_REC(list, car, k)->splits[9]) {
             dirty = 1;
-            for (int j = 9; j > k; j--) f2[j] = f2[j - 1];
-            f2[k] = *record;
+            for (int j = 9; j > k; j--) *RT_REC(list, car, j) = *RT_REC(list, car, j - 1);
+            *RT_REC(list, car, k) = *record;
             break;
         }
     }
     return result;
 }
 
-// NONMATCHING: RALLYTROPHY 0x4901b0
+// FUNCTION: RALLYTROPHY 0x4901b0
+// Matched 2026-11-20: every record access written as the plain indexed expression RT_REC (no first/p/key locals);
+// VC6 does its own CSE and strength reduction. Earlier attempts kept below.
 // Insert by the 0x58 time.
 // Same structure and size as the original; register allocation differs (key/record/first end up in other registers).
 // Tried 2026-10-31: i declared after list (i gets ebx-like early zero not reproduced) took 70->61; i before/after result, chained init, indexed first[i].time, block-scoped time, key/first order did not help; original keeps i in ebx, key in esi, first in edi, ours puts i in eax (330 vs 341 bytes).
@@ -143,41 +144,37 @@ int RecordTable::FUN_00490050(ScoreRecord* record, int a, int b)
 // list expression give the original's first half (this in ebp); 35 -> 13 insns. The original recomputes the last
 // store from list and i (exact size with that form, but then this/record swap registers throughout); 128 ordering
 // combinations, all 720 declaration orders and eight zero-first forms did not combine the two.
+// 2026-11-18: flat second store records[list*10+i] (also via this-pointer, first-based, hoisted idx before/after first, flat compare, first[i].time compare without p) all regress 14 -> 56..96 insns (this/record swap, this in eax); no variant kept.
 // Pass 2026-11-16 (r21): fresh locals (l2/f2/p2/k) in the second loop, with or without a fresh counter, regress 13 -> 35 insns here (this form needs i reused); fresh f2/p2/l2 with i reused stay at 13; recomputing the last store from list+i gives exact size but 54 insns.
 int RecordTable::FUN_004901b0(ScoreRecord* record, int a, int b)
 {
     int result = 0;
-    int list = !a ? 0 : 11 * a + 2;
-    int i = 0;
+    int list = !a ? 0 : a * 11 + 2;
     list += b + 3;
-    int key = record->time;
-    ScoreRecord* first = (ScoreRecord*)records + list * 230;
-    char* p = (char*)records + list * 230 * 0x60 + 0x58;
-    for (; 10 > i; ++i, p += 0x60) {
-        if (key < *(int*)p) {
+    for (int i = 0; i < 10; i++) {
+        if (record->time < RT_REC(list, 0, i)->time) {
             dirty = 1;
             if (!i) result = 1;
-            for (int j = 9; j > i; j--) first[j] = first[j - 1];
-            ((ScoreRecord*)records)[list * 230 + i] = *record;
+            for (int j = 9; j > i; j--) *RT_REC(list, 0, j) = *RT_REC(list, 0, j - 1);
+            *RT_REC(list, 0, i) = *record;
             break;
         }
     }
-    i = 0;
-    list = list * 23 + record->unk1f;
-    p = (char*)records + list * 10 * 0x60 + 0x58;
-    first = (ScoreRecord*)records + list * 10;
-    for (; i < 10; ++i, p += 0x60) {
-        if (key < *(int*)p) {
+    int car = record->unk1f;
+    for (int k = 0; k < 10; k++) {
+        if (record->time < RT_REC(list, car, k)->time) {
             dirty = 1;
-            for (int j = 9; j > i; j--) first[j] = first[j - 1];
-            first[i] = *record;
+            for (int j = 9; j > k; j--) *RT_REC(list, car, j) = *RT_REC(list, car, j - 1);
+            *RT_REC(list, car, k) = *record;
             break;
         }
     }
     return result;
 }
 
-// NONMATCHING: RALLYTROPHY 0x490310
+// FUNCTION: RALLYTROPHY 0x490310
+// Matched 2026-11-20: every record access written as the plain indexed expression RT_REC (no first/p/key locals);
+// VC6 does its own CSE and strength reduction. Earlier attempts kept below.
 // Insert by the 0x58 time, without the +3 list offset.
 // Same structure and size as the original; register allocation differs (key/record/first end up in other registers).
 // Tried 2026-10-31 night: i first + result = i, (!a ? 0 : X) + b gave 70->68; a?X:0, if-form, indexed first[i].time, record-pointer loop, base alias, key/first predeclared, volatile key did not help; original keeps i in ebx, key in esi, first in edi, time in ecx (ours: i eax, key edi, time esi).
@@ -190,29 +187,22 @@ int RecordTable::FUN_004901b0(ScoreRecord* record, int a, int b)
 int RecordTable::FUN_00490310(ScoreRecord* record, int a, int b)
 {
     int result = 0;
-    int list = (!a ? 0 : 11 * a + 2) + b;
-    int i = 0;
-    int key = record->time;
-    ScoreRecord* first = (ScoreRecord*)records + list * 230;
-    char* p = (char*)records + list * 230 * 0x60 + 0x58;
-    for (; 10 > i; ++i, p += 0x60) {
-        if (key < *(int*)p) {
+    int list = (!a ? 0 : a * 11 + 2) + b;
+    for (int i = 0; i < 10; i++) {
+        if (record->time < RT_REC(list, 0, i)->time) {
             dirty = 1;
             if (!i) result = 1;
-            for (int j = 9; i < j; j--) first[j] = first[j - 1];
-            ((ScoreRecord*)records)[list * 230 + i] = *record;
+            for (int j = 9; j > i; j--) *RT_REC(list, 0, j) = *RT_REC(list, 0, j - 1);
+            *RT_REC(list, 0, i) = *record;
             break;
         }
     }
-    i = 0;
-    list = list * 23 + record->unk1f;
-    p = (char*)records + list * 10 * 0x60 + 0x58;
-    first = (ScoreRecord*)records + list * 10;
-    for (; i < 10; i++, p += 0x60) {
-        if (key < *(int*)p) {
+    int car = record->unk1f;
+    for (int k = 0; k < 10; k++) {
+        if (record->time < RT_REC(list, car, k)->time) {
             dirty = 1;
-            for (int j = 9; j > i; j--) first[j] = first[j - 1];
-            first[i] = *record;
+            for (int j = 9; j > k; j--) *RT_REC(list, car, j) = *RT_REC(list, car, j - 1);
+            *RT_REC(list, car, k) = *record;
             break;
         }
     }
@@ -233,12 +223,13 @@ struct OldScoreRecord {
 };
 
 // NONMATCHING: RALLYTROPHY 0x490470
-// 2026-11-17 (~30 compiles, 77 insns unchanged): Convert helper before/after count/index, count/index first, typed dst pointers, unsigned char index, row/base forms, record field orders. Orig keeps 230*(base+h) in ebp and 23*(base+h) in [esp+0x10] (ours reversed) and computes base*23 once per g.
-// 914 vs 929 bytes (86 insns differ, was 94). Structure, loops and frame are the same; the register assignment differs (this in ebp instead of ebx),
-// so the loop counters and several operands are swapped.
-// Tried 2026-10-30 night: OldScoreRecord needed pad25 (date at 0x28, 94->~92), `!g ? g : X` for the g loop base (94->86); folding the unk1f/+3 terms (c+1, old.unk24, base+h+3, count-counts), loop var declaration order and row hoisting leave 86; original keeps two induction values (230*(b+h) in ebp, 23*(b+h)+1 in a stack slot) and this in ebx.
-// Tried 2026-10-31 re-pass: two induction ints r230=230*base (+=230) and r23=23*base+1 (+=23) in the h for-increment, as the original keeps them in stack slots (86->143 insns, ~15 variants incl. volatile r230, decl order, old.unk24 for unk1f, row temp, counter hoisting); compiler then hoists a records+r230*0x60 pointer and still puts this in ebp not ebx.
-// 2026-11-16 r24: read the per-car counter before the first record store (as the original does): this lands in ebx now, 86 -> 77 insns, 914 -> 918 bytes.
+// 2026-12-03: ~14 more (counts[c] split/temp/commuted forms, record/old declared at h/g/function scope, c from old.unk24, loop h from 3, store order): still 2 bytes (esi vs ecx).
+// 2026-11-20: 543 -> 2 differing bytes (929 = 929) by dropping every cached local: RT_REC(base + h, k, e) written out at each use
+// in the first format (no record pointer), RT_REC(base + h + 3, ...) in the second (no hoisted +3), c = unk1f - 1 with car c + 1,
+// and counts[c]++ (unsigned char) as the index. Residual: the 23*(base+h)+70 slot is loaded into esi in the original, ecx here
+// (`mov esi,[esp+0x10]; add eax,esi`). No change from ~45 variants + permute.py (30 rounds): operand orders, raw index expressions,
+// count pointer/reference, index/list/car locals (all worse), shared or unsigned loop variables, continue form, unk5c/time order.
+// Earlier history (cached-pointer forms, 914-918 bytes, 77-94 insns) is in git.
 // Loads the highscore file: the current format is the whole table, enciphered; the older formats are converted.
 void RecordTable::FUN_00490470(const char* file)
 {
@@ -259,7 +250,7 @@ void RecordTable::FUN_00490470(const char* file)
     } else if (magic == DAT_004ff348) {
         dirty = 1;
         for (int g = 0; g < 5; g++) {
-            int base = !g ? g : g * 11 + 2;
+            int base = !g ? 0 : g * 11 + 2;
             for (int h = 0; h < 13; h++) {
                 for (int k = 0; k < 23; k++) {
                     for (int e = 0; e < 10; e++) {
@@ -267,9 +258,8 @@ void RecordTable::FUN_00490470(const char* file)
                             ScoreRecord skipped;
                             stream.Read(&skipped, 0x60);
                         } else {
-                            ScoreRecord* record = (ScoreRecord*)(records + (((base + h) * 23 + k) * 10 + e) * 0x60);
-                            stream.Read(record, 0x60);
-                            record->unk1e = DAT_004ff354[(char)record->unk1e];
+                            stream.Read(RT_REC(base + h, k, e), 0x60);
+                            RT_REC(base + h, k, e)->unk1e = DAT_004ff354[(char)RT_REC(base + h, k, e)->unk1e];
                         }
                     }
                 }
@@ -278,9 +268,9 @@ void RecordTable::FUN_00490470(const char* file)
     } else if (magic == DAT_004ff344) {
         dirty = 1;
         for (int g = 0; g < 5; g++) {
-            int base = (!g ? 0 : g * 11 + 2) + 3;
+            int base = !g ? 0 : g * 11 + 2;
             for (int h = 0; h < 10; h++) {
-                char counts[22];
+                unsigned char counts[22];
                 memset(counts, 0, sizeof counts);
                 for (int e = 0; e < 10; e++) {
                     OldScoreRecord old;
@@ -294,11 +284,9 @@ void RecordTable::FUN_00490470(const char* file)
                         memcpy(record.splits, old.splits, sizeof(old.splits));
                         record.time = old.time;
                         record.unk5c = 0.0f;
-                        char* count = &counts[record.unk1f - 1];
-                        unsigned int index = (unsigned char)*count;
-                        *(ScoreRecord*)(records + (((base + h) * 23) * 10 + e) * 0x60) = record;
-                        *(ScoreRecord*)(records + (((base + h) * 23 + record.unk1f) * 10 + index) * 0x60) = record;
-                        *count = index + 1;
+                        *RT_REC(base + h + 3, 0, e) = record;
+                        int c = record.unk1f - 1;
+                        *RT_REC(base + h + 3, c + 1, counts[c]++) = record;
                     }
                 }
             }

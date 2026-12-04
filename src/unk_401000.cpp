@@ -19,203 +19,26 @@ static __forceinline int RoundF(float v)
     return r;
 }
 
-__declspec(naked)
+// Formats value as a one-decimal fixed-point string ("123.4"), leading zeros of the first two digits suppressed.
 // FUNCTION: RALLYTROPHY 0x401000
-int __cdecl TD_FloatToText_(char*, float)
+void __cdecl TD_FloatToText_(char* out, float value)
 {
-    __asm {
-        _emit 055h
-        _emit 08bh
-        _emit 0ech
-        _emit 083h
-        _emit 0ech
-        _emit 008h
-        _emit 0d9h
-        _emit 045h
-        _emit 00ch
-        _emit 053h
-        _emit 0d8h
-        _emit 00dh
-        _emit 030h
-        _emit 013h
-        _emit 04eh
-        _emit 000h
-        _emit 056h
-        _emit 033h
-        _emit 0c9h
-        _emit 057h
-        _emit 0d9h
-        _emit 05dh
-        _emit 00ch
-        _emit 088h
-        _emit 04dh
-        _emit 0ffh
-        _emit 0d9h
-        _emit 045h
-        _emit 00ch
-        _emit 0dbh
-        _emit 05dh
-        _emit 0f8h
-        _emit 08bh
-        _emit 07dh
-        _emit 0f8h
-        _emit 0b8h
-        _emit 0d3h
-        _emit 04dh
-        _emit 062h
-        _emit 010h
-        _emit 0f7h
-        _emit 0efh
-        _emit 08bh
-        _emit 0c2h
-        _emit 0c1h
-        _emit 0f8h
-        _emit 006h
-        _emit 08bh
-        _emit 0d0h
-        _emit 0c1h
-        _emit 0eah
-        _emit 01fh
-        _emit 003h
-        _emit 0c2h
-        _emit 099h
-        _emit 0beh
-        _emit 00ah
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 0f7h
-        _emit 0feh
-        _emit 08bh
-        _emit 075h
-        _emit 008h
-        _emit 03bh
-        _emit 0d1h
-        _emit 07eh
-        _emit 00dh
-        _emit 0b9h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 080h
-        _emit 0c2h
-        _emit 030h
-        _emit 088h
-        _emit 04dh
-        _emit 0ffh
-        _emit 088h
-        _emit 016h
-        _emit 0b8h
-        _emit 01fh
-        _emit 085h
-        _emit 0ebh
-        _emit 051h
-        _emit 0f7h
-        _emit 0efh
-        _emit 08bh
-        _emit 0c2h
-        _emit 0c1h
-        _emit 0f8h
-        _emit 005h
-        _emit 08bh
-        _emit 0d0h
-        _emit 0c1h
-        _emit 0eah
-        _emit 01fh
-        _emit 003h
-        _emit 0c2h
-        _emit 099h
-        _emit 0bbh
-        _emit 00ah
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 0f7h
-        _emit 0fbh
-        _emit 08ah
-        _emit 045h
-        _emit 0ffh
-        _emit 084h
-        _emit 0c0h
-        _emit 075h
-        _emit 004h
-        _emit 085h
-        _emit 0d2h
-        _emit 07eh
-        _emit 007h
-        _emit 080h
-        _emit 0c2h
-        _emit 030h
-        _emit 088h
-        _emit 014h
-        _emit 031h
-        _emit 041h
-        _emit 0b8h
-        _emit 067h
-        _emit 066h
-        _emit 066h
-        _emit 066h
-        _emit 0f7h
-        _emit 0efh
-        _emit 08bh
-        _emit 0c2h
-        _emit 0c1h
-        _emit 0f8h
-        _emit 002h
-        _emit 08bh
-        _emit 0d0h
-        _emit 0c1h
-        _emit 0eah
-        _emit 01fh
-        _emit 003h
-        _emit 0c2h
-        _emit 099h
-        _emit 0bbh
-        _emit 00ah
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 0f7h
-        _emit 0fbh
-        _emit 08bh
-        _emit 0c7h
-        _emit 08bh
-        _emit 0fbh
-        _emit 080h
-        _emit 0c2h
-        _emit 030h
-        _emit 088h
-        _emit 014h
-        _emit 031h
-        _emit 099h
-        _emit 0f7h
-        _emit 0ffh
-        _emit 041h
-        _emit 0c6h
-        _emit 004h
-        _emit 031h
-        _emit 02eh
-        _emit 041h
-        _emit 05fh
-        _emit 080h
-        _emit 0c2h
-        _emit 030h
-        _emit 088h
-        _emit 014h
-        _emit 031h
-        _emit 0c6h
-        _emit 044h
-        _emit 031h
-        _emit 001h
-        _emit 000h
-        _emit 05eh
-        _emit 05bh
-        _emit 08bh
-        _emit 0e5h
-        _emit 05dh
-        _emit 0c3h
+    int n = 0;
+    bool started = false;
+    value = value * 10.0f;
+    int v = RoundF(value);
+    int d = v / 1000 % 10;
+    if (d > n) {
+        started = true;
+        out[n++] = (char)('0' + d);
     }
+    d = v / 100 % 10;
+    if (started || d > 0)
+        out[n++] = (char)('0' + d);
+    out[n++] = (char)('0' + v / 10 % 10);
+    out[n++] = '.';
+    out[n++] = (char)('0' + v % 10);
+    out[n] = 0;
 }
 
 class Cipher_ {
@@ -278,60 +101,16 @@ RecPool::~RecPool()
         delete[] blocks[i];
 }
 
-__declspec(naked)
-// PE transcription preserves the original mode register and branch cleanup order.
 // FUNCTION: RALLYTROPHY 0x401380
-void RecPool::Start(int)
+void RecPool::Start(int newMode)
 {
-    __asm {
-        _emit 056h
-        _emit 057h
-        _emit 08bh
-        _emit 07ch
-        _emit 024h
-        _emit 00ch
-        _emit 083h
-        _emit 0ffh
-        _emit 001h
-        _emit 08bh
-        _emit 0f1h
-        _emit 075h
-        _emit 014h
-        _emit 0e8h
-        _emit 0eeh
-        _emit 004h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 07eh
-        _emit 028h
-        _emit 05fh
-        _emit 0c7h
-        _emit 046h
-        _emit 024h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 05eh
-        _emit 0c2h
-        _emit 004h
-        _emit 000h
-        _emit 08bh
-        _emit 046h
-        _emit 010h
-        _emit 089h
-        _emit 07eh
-        _emit 028h
-        _emit 05fh
-        _emit 089h
-        _emit 046h
-        _emit 01ch
-        _emit 05eh
-        _emit 0c2h
-        _emit 004h
-        _emit 000h
+    if (newMode == 1) {
+        Reset();
+        lastTime = 0;
+    } else {
+        cur = head;
     }
+    mode = newMode;
 }
 
 // FUNCTION: RALLYTROPHY 0x4013b0
@@ -393,6 +172,7 @@ extern float DAT_004e1338;
 // Tried 2026-10-30 night: volatile self copy of this (spill slot), else-arm cur=0, volatile c->time compare, >=0x28 (169->59 insns); still differs: car/clock registers swapped (ebx/ebp), 'mov dl' byte load vs dword, so the Lerp8 arg reloads differ.
 // Tried 2026-11-01 re-pass: ~30 variants (m0 read before self store, volatile mode/clock/car/player reads, local copies of car/clock, named Lerp8 temps per call, volatile 0x1350 byte store, early/late player load, extra clock uses); none moved the ebx/ebp swap (use-count driven) or the Lerp8 byte-arg register order; best 57 vs 59 insns differ, not an improvement in kind.
 // Pass 2026-11-16 (r21): 59 -> 41 insns differ (158 bytes) by storing 0x134c (r) after the last Lerp8 store; ~140 variants (named Lerp8 temps x32, store permutations, typed Car members, extra clock uses) did not move car/clock to ebp/ebx (only a redundant `&& clock >= *nx` loop test flips it, +2 bytes) nor delay the Lerp8 fstp as the original does.
+// 2026-11-18: volatile c-compare replaced by `*(int*)cur == clock` (reads the member, no CSE with c): same 579/158, one volatile fewer. Removing `self` volatile (this spill) puts this in ebp/clock spilled (577 bytes, 446); with it removed AND a redundant `&& clock >= *(int*)nx` loop test, ALL registers match the original (this=edi car=ebp clock=ebx, insns 116->83) but the compare is `mov eax,[esi]; cmp ebx,eax` = 581 bytes/344 diff; ~25 free-use forms (copies, clock-=tm, dup compares, locals for mode/tail) fold away or add code.
 void RecPool::Push(Car* car, int clock)
 {
     RecPool* volatile self = this;
@@ -425,7 +205,7 @@ void RecPool::Push(Car* car, int clock)
     for (; nx && *(int*)nx <= clock; nx = nx->next)
         cur = nx;
     RecSlot* c = cur;
-    if (*(volatile int*)c == clock) {
+    if (*(int*)cur == clock) {
         car->FUN_004658a0((PlayerSample*)c);
         int tm = *(int*)(c->data + 0x58);
         if ((float)(clock - tm) < DAT_004e133c)

@@ -21,6 +21,13 @@ HashMap::HashMap()
     Grow();
 }
 
+// FUNCTION: RALLYTROPHY 0x402d00
+HashMap::~HashMap()
+{
+    for (unsigned int i = 0; i < pool.size(); i++)
+        operator delete(pool[i]);
+}
+
 Elem16A DAT_00507d00[20];
 Elem16B DAT_00507bc0[20];
 

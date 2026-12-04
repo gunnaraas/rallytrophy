@@ -7,16 +7,10 @@
 extern "C" {
 // FUNCTION: RALLYTROPHY 0x480740
 // SYMBOL: _FUN_00480740
-__declspec(naked) unsigned int FUN_00480740()
+// current_time(): milliseconds since start-up.
+unsigned int FUN_00480740()
 {
-    __asm {
-        _emit 0ffh
-        _emit 025h
-        _emit 0bch
-        _emit 010h
-        _emit 04eh
-        _emit 000h
-    }
+    return GetTickCount();
 }
 
 // FUNCTION: RALLYTROPHY 0x480780
@@ -38,17 +32,12 @@ void FUN_00480750()
     WSADATA data;
     WSAStartup(0x101, &data);
 }
-}
 
 // FUNCTION: RALLYTROPHY 0x480770
 // SYMBOL: _FUN_00480770
-__declspec(naked) void FUN_00480770()
+// Socket shutdown: the tail call is the WSACleanup import thunk (0x4cf7a2).
+void FUN_00480770()
 {
-    __asm {
-        _emit 0e9h
-        _emit 02dh
-        _emit 0f0h
-        _emit 004h
-        _emit 000h
-    }
+    WSACleanup();
+}
 }

@@ -39,3 +39,13 @@ Copy assignment `0x4a87f0` is exact at 692 bytes (REA dossier Evidence `ev_742c1
 `0x4a92c0` (462 bytes) renders the resource cells using two temporary two-element arrays (REA dossier Evidence `ev_95c2e4b1941fb8aca4d7d75ef8daee497512d43f93322120a9a006231fc3cc24`). For each counted cell it calls the render interface at vtable offsets `+0x8c` and `+0x110`, computes four vertex positions and UV-like values from stored dimensions and normalized coordinates, and packs the clamped value derived from field `+0x3c` into a color-like word. The relationship to cell rendering is supported by the repeated virtual calls and the population routine's per-cell fields; exact meanings of the vertex fields and color channel remain unresolved.
 
 `0x4a94c0` is the 94-byte exception-cleanup helper used by `0x4a92c0`, not an ordinary object destructor. Plain PE disassembly shows it invoking the VC6 vector destructor helper twice with element size 8, count 2, and callback `0x402c90`, first for the block at `this+0x10`, then for `this`, before restoring the exception chain and returning. The handler at `0x4debe3` sets ECX to the first block (`[ebp-0x54]`) and jumps to this helper; `0x4a92c0` constructs the two arrays at `[ebp-0x54]` and `[ebp-0x44]`. The helper body is reproduced exactly in `src/model_triangle_cache.cpp`; the local-element type interpretation is based on the constructor call and layout, while the original type name remains unconfirmed.
+
+### Source status (2026-11-22)
+
+`ModelNameState` is `Texture` (`include/texture.h`, vtable `0x4e2970`, 0x68 bytes) and `ModelResourceState` is `Sprite`
+(`include/unk_481390.h`); `ModelResourceArrayOwner` is `LoadingScreen` (`include/loading_screen.h`: the image is split into a
+grid of device-sized texture tiles by `Load` `0x4a8cc0`, drawn by `Draw` `0x4a92c0` through `RenderDevice::vf68`). `0x4a9520`-`0x4a97f0`
+are `WrappedGlyphFont` methods (`unk_4acd60.h`). All are C++ now; only `Texture::Upload`, `Sprite::InitDefaults`, the `LoadingScreen`
+constructor, `Load`, `WrappedGlyphFont` constructor/`CreateTexture`/`PrintWide` stay NONMATCHING (register allocation or scheduling).
+The typed layouts of `Texture`, `Sprite` (EH states) and `RenderDevice` are enabled per translation unit through
+`TEXTURE_FULL_LAYOUT`, `SPRITE_EH_LAYOUT` and `RENDER_DEVICE_TEXTURES` so that other modules' code does not change.

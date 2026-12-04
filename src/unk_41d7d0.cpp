@@ -1,10 +1,11 @@
 // 0x41d7d0: body-vs-body collision (triangle model against triangle model). Types: include/unk_41d7d0.h.
 #include "unk_41d7d0.h"
+#include "unk_402d70.h"
 #include "unk_419f00.h"
 #include "scene_object.h"
 
 extern float DAT_004e1348;
-extern CPairSet DAT_00508510;
+extern HashMap DAT_00508510;
 extern unsigned int __cdecl FUN_0041ba60(const float* planes, const float* p);   // plane outcode
 
 struct BodyTail {                      // contact bookkeeping at the end of a body
@@ -233,7 +234,7 @@ int U40A850Body::FUN_0041d7d0(U40A850Body* other, int flag)
     ColModel* tm = *B1(this)->model;
     tm->Transform(&FL(this, 0x20), &FL(this, 0x14));
     tm->ClearInts();
-    DAT_00508510.Clear();
+    DAT_00508510.Init();
     CContact* c2 = B1(other)->contacts + B1(other)->cnt;
     Vec3 v2, v1;
     *(int*)&v1.x = *(int*)&FL(this, 0x1cc); *(int*)&v1.y = *(int*)&FL(this, 0x1d0); *(int*)&v1.z = *(int*)&FL(this, 0x1d4);
@@ -274,19 +275,19 @@ int U40A850Body::FUN_0041d7d0(U40A850Body* other, int flag)
                         RECORD(DOT2_ZYX)
                     }
                     shB.Init(b0, b1, b2, B->n, B->d);
-                    if (DAT_00508510.Test((unsigned int)B, (int)A->e[0]) == 0 &&
+                    if (DAT_00508510.Find((unsigned int)B, (int)A->e[0]) == 0 &&
                         shB.Edge(a0, a1, (float*)&hit, (float*)&tmp) < DAT_004e1348) {
-                        DAT_00508510.Set((unsigned int)B, (int)A->e[0]);
+                        DAT_00508510.Insert((unsigned int)B, (int)A->e[0]);
                         RECORD(DOT2_XZY)
                     }
-                    if (DAT_00508510.Test((unsigned int)B, (int)A->e[1]) == 0 &&
+                    if (DAT_00508510.Find((unsigned int)B, (int)A->e[1]) == 0 &&
                         shB.Edge(a1, a2, (float*)&hit, (float*)&tmp) < DAT_004e1348) {
-                        DAT_00508510.Set((unsigned int)B, (int)A->e[1]);
+                        DAT_00508510.Insert((unsigned int)B, (int)A->e[1]);
                         RECORD(DOT2_XZY)
                     }
-                    if (DAT_00508510.Test((unsigned int)B, (int)A->e[2]) == 0 &&
+                    if (DAT_00508510.Find((unsigned int)B, (int)A->e[2]) == 0 &&
                         shB.Edge(a2, a0, (float*)&hit, (float*)&tmp) < DAT_004e1348) {
-                        DAT_00508510.Set((unsigned int)B, (int)A->e[2]);
+                        DAT_00508510.Insert((unsigned int)B, (int)A->e[2]);
                         RECORD(DOT2_XZY)
                     }
                 }

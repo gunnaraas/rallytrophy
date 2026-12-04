@@ -14,12 +14,22 @@ struct HashMap {
     HashNode* bucket[256];   // 0x8
     HashNode* freelist;      // 0x408
     std::vector<HashNode*> pool; // 0x40c (allocator) / 0x410..0x418; blocks of 0x400 nodes
-    HashMap();
+    HashMap();                           // 0x402ca0
+    ~HashMap();                          // 0x402d00
     void Init();                         // 0x402d70
     void Insert(unsigned int key, int val); // 0x402da0
     int Find(unsigned int key, int val);    // 0x402e40
     void Reset();                        // 0x402eb0
     void LinkBlock(HashNode* b);         // 0x402ef0
     void Grow();                         // 0x402f30
+};
+// Zeroed 0x1f8-byte table (global at 0x56aeb0, ctor 0x403190, empty out-of-line dtor 0x48e660).
+struct Zeroed403190 {
+    int a;
+    int b[8];
+    int c[13];
+    int d[8][13];
+    Zeroed403190();                      // 0x403190
+    ~Zeroed403190();                     // 0x48e660 (empty, folded)
 };
 #endif

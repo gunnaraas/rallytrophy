@@ -23,7 +23,10 @@ static const float kPointTwo = 0.2f;
 extern "C" long __cdecl _ftol(void);
 
 // original: FUN_00474c50
-// FUNCTION: RALLYTROPHY 0x474c50
+// NONMATCHING: RALLYTROPHY 0x474c50
+// 2026-11-22: 4 bytes, two independent loads (`[esp+0x10]` into ebx, `[esp+0x2c]` into ebp) swap before the
+// vertex-array new. It matched with the opaque BYTE-array Sprite; typing Sprite's fields in unk_481390.h flips this
+// scheduler tie (declaration-count effect, see NOTES.md "FUN_004a2440"). Typed headers win over the old match.
 // Strided field cursors model the six per-field vertex pointers (+0x2c steps). What made it exact: the counts and
 // both array pointers are read back through this->mesh (no volatile reloads), and the vertex loop is
 // `if (n > 0) { ...; int j = n; while (j--) {...} }`, which puts the cursor setup after the guard and reloads n
@@ -173,123 +176,41 @@ SnowFall::~SnowFall()
 static const float kInv16384 = 1.0f / 16384.0f; // 0x4e1b40
 
 // original: FUN_00475030
-// FUNCTION: RALLYTROPHY 0x475030
+// NONMATCHING: RALLYTROPHY 0x475030
+// 2026-12-03 later: plain copy `float uu = u; p->u = uu;` 21 -> 18 differing (dummy copy, not kept) (still 3 slots; store order of v/u still swapped). Also tried: double u/v temps (393 bytes), double dv, vv copy, float* q, 3-float struct/array with u,v at +8/+0, extra function-level float, fall as float/double local: no slot change.
+// Before 2026-12-03: 369 vs 372 (ternary folded the zero to fldz and shifted the slots). Now 372/372, 21 differing: two separate `if (rand() & 1) v = 0.5f;`
+// ifs with u/v as zero-initialised locals give the original's memory slots and merge. Remaining: the original has a 4th
+// frame slot (fild temp at ebp-0x10, ebp-8 unused; ours reuses ebp-8) and loads v (fld) before copying u via eax, then
+// fstp p->v last; ours fstp's v first. Tried: u/v/vv/w declaration orders and positions (function-level too), float w[3],
+// ternary forms (368 bytes), store order swaps, dummy third local: slot count and store order did not move.
 // SYMBOL: ?InitParticles@SnowFall@@QAEXXZ
 // Evidence: ev_800dc7eb32cefe8ec2cfa162ec766301b81de8754818d99bd94b0ab089235d9d.
-__declspec(naked) void SnowFall::InitParticles()
+void SnowFall::InitParticles()
 {
-    __asm {
-        push ebp
-        mov ebp, esp
-        sub esp, 10h
-        push ebx
-        push edi
-        mov edi, ecx
-        mov eax, [edi+0ch]
-        test eax, eax
-        jle init_particles_tables
-        push esi
-        mov esi, [edi+24h]
-        mov ebx, eax
-    init_particles_particle_loop:
-        call rand
-        and eax, 3fffh
-        mov [ebp-10h], eax
-        fild dword ptr [ebp-10h]
-        fmul dword ptr [kFixedScale]
-        call _ftol
-        mov [esi], eax
-        call rand
-        and eax, 3fffh
-        mov [ebp-10h], eax
-        fild dword ptr [ebp-10h]
-        fmul dword ptr [kFixedScale]
-        call _ftol
-        mov [esi+4], eax
-        call rand
-        and eax, 3fffh
-        mov [ebp-10h], eax
-        fild dword ptr [ebp-10h]
-        fmul dword ptr [kFixedScale]
-        call _ftol
-        mov [esi+8], eax
-        call rand
-        and eax, 3fffh
-        mov [ebp-10h], eax
-        fild dword ptr [ebp-10h]
-        mov dword ptr [ebp-4], 0
-        mov dword ptr [ebp-0ch], 0
-        fmul dword ptr [kInv16384]
-        fmul dword ptr [kOnePointFive]
-        fadd dword ptr [kZeroPointSeven]
-        fstp dword ptr [esi+0ch]
-        call rand
-        test al, 1
-        je init_particles_no_u
-        mov dword ptr [ebp-4], 3f000000h
-    init_particles_no_u:
-        call rand
-        test al, 1
-        je init_particles_zero_v
-        fld dword ptr [kHalf]
-        jmp init_particles_store_v
-    init_particles_zero_v:
-        fld dword ptr [ebp-0ch]
-    init_particles_store_v:
-        mov eax, [ebp-4]
-        mov [esi+10h], eax
-        fstp dword ptr [esi+14h]
-        call rand
-        and eax, 0ffh
-        shl eax, 10h
-        mov [esi+1ch], eax
-        call rand
-        and eax, 3ffh
-        shl eax, 10h
-        mov [esi+18h], eax
-        add esi, 20h
-        dec ebx
-        jne init_particles_particle_loop
-        pop esi
-    init_particles_tables:
-        xor ecx, ecx
-        mov [ebp-0ch], ecx
-        lea eax, [edi+102ch]
-    init_particles_table_loop:
-        fild dword ptr [ebp-0ch]
-        fmul dword ptr [kTwoPiOver1024]
-        fst dword ptr [ebp-0ch]
-        fcos
-        fld dword ptr [kPointTwo]
-        fdiv dword ptr [edi+18h]
-        fmulp st(1), st
-        fmul dword ptr [kMaxFixed]
-        fstp dword ptr [ebp-4]
-        fld dword ptr [ebp-4]
-        fistp dword ptr [ebp-8]
-        fld dword ptr [ebp-0ch]
-        mov edx, [ebp-8]
-        fsin
-        mov [eax-1000h], edx
-        fld dword ptr [kPointTwo]
-        fdiv dword ptr [edi+20h]
-        fmulp st(1), st
-        fmul dword ptr [kMaxFixed]
-        fstp dword ptr [ebp-0ch]
-        fld dword ptr [ebp-0ch]
-        fistp dword ptr [ebp-10h]
-        mov edx, [ebp-10h]
-        inc ecx
-        mov [eax], edx
-        add eax, 4
-        cmp ecx, 400h
-        mov [ebp-0ch], ecx
-        jl init_particles_table_loop
-        pop edi
-        pop ebx
-        mov esp, ebp
-        pop ebp
-        ret
+    int n = count;
+    if (n > 0) {
+    SnowFlake* p = flakes;
+    for (; n > 0; n--, p++) {
+        p->x = (int)((rand() & 0x3fff) * kFixedScale);
+        p->y = (int)((rand() & 0x3fff) * kFixedScale);
+        p->z = (int)((rand() & 0x3fff) * kFixedScale);
+        p->fall = (rand() & 0x3fff) * kInv16384 * kOnePointFive + kZeroPointSeven;
+        float u = 0.0f;
+        float v = 0.0f;
+        if (rand() & 1)
+            u = 0.5f;
+        if (rand() & 1)
+            v = 0.5f;
+        p->u = u;
+        p->v = v;
+        p->speed = (rand() & 0xff) << 16;
+        p->phase = (rand() & 0x3ff) << 16;
+    }
+    }
+    for (int i = 0; i < 1024; i++) {
+        float angle = i * kTwoPiOver1024;
+        sway[0][i] = FloatToInt(cos(angle) * (kPointTwo / box.x) * kMaxFixed);
+        sway[1][i] = FloatToInt(sin(angle) * (kPointTwo / box.z) * kMaxFixed);
     }
 }
 

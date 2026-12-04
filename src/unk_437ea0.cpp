@@ -261,245 +261,47 @@ MenuScreen::~MenuScreen()
 }
 
 // original: DrawCellA
-__declspec(naked)
 // FUNCTION: RALLYTROPHY 0x438240
-// Evidence: ev_08c332c73abeb58596e844684233cc82e57cc7b878cfd7773197cc760c0bf13b.
-// Relocation-aware instruction transcription preserves the target SEH frame, 13 absolute references, and five direct calls.
+// Lever: plain per-point stores (`pos[i].x = x; pos[i].y = y;`), not chained assignments - chains made VC6 copy x/y (+2 bytes).
+// original: DrawCellA
+// Draws the left arrow cell (w x h at x, y) from the menu items sprite; `flag` picks the lit half of the atlas.
 void MenuScreen::DrawCellA(float x, float y, float w, float h, Color color, int flag)
 {
-    extern unsigned char DAT_004d828e;
-    extern void FUN_00402c90();
-    extern void FUN_00490ad0();
-    extern void FUN_004c11f4();
-    extern void FUN_004c1116();
-    extern void FUN_00432a00();
-    extern float DAT_004e13a4;
-    extern float DAT_004e134c;
-    extern float DAT_004e16ec;
-    __asm {
-        push ebp
-        mov ebp, esp
-        and esp, 0fffffff8h
-        push 0ffffffffh
-        push offset DAT_004d828e
-        mov eax, fs:[0]
-        push eax
-        mov fs:[0], esp
-        sub esp, 40h
-        push esi
-        push edi
-        mov esi, ecx
-        push offset FUN_00402c90
-        push offset FUN_00490ad0
-        push 4
-        push 8
-        lea eax, [esp+38h]
-        push eax
-        mov dword ptr [esp+64h], 0
-        call FUN_004c11f4
-        push offset FUN_00402c90
-        push offset FUN_00490ad0
-        push 4
-        push 8
-        lea ecx, [esp+18h]
-        push ecx
-        mov byte ptr [esp+64h], 1
-        call FUN_004c11f4
-        mov eax, dword ptr [ebp+1ch]
-        test eax, eax
-        mov byte ptr [esp+50h], 2
-        je drawcella_zero
-        fld dword ptr [DAT_004e13a4]
-        jmp drawcella_selected
-    drawcella_zero:
-        fld dword ptr [DAT_004e134c]
-    drawcella_selected:
-        mov eax, dword ptr [ebp+0ch]
-        fst dword ptr [esp+40h]
-        mov edx, dword ptr [ebp+08h]
-        fst dword ptr [esp+28h]
-        fadd dword ptr [DAT_004e16ec]
-        mov ecx, eax
-        mov dword ptr [esp+0ch], eax
-        mov eax, dword ptr [DAT_0056b0ac]
-        fst dword ptr [esp+38h]
-        mov dword ptr [esp+14h], ecx
-        mov ecx, dword ptr [esi+0ch]
-        fstp dword ptr [esp+30h]
-        fld dword ptr [ebp+08h]
-        mov dword ptr [esp+34h], 03f000000h
-        fadd dword ptr [ebp+10h]
-        mov dword ptr [esp+2ch], 03f000000h
-        mov dword ptr [esp+44h], 03f400000h
-        mov dword ptr [esp+3ch], 03f400000h
-        fst dword ptr [esp+10h]
-        mov dword ptr [esp+08h], edx
-        fstp dword ptr [esp+18h]
-        mov dword ptr [esp+20h], edx
-        fld dword ptr [ebp+0ch]
-        fadd dword ptr [ebp+14h]
-        fst dword ptr [esp+1ch]
-        fstp dword ptr [esp+24h]
-        mov edi, dword ptr [eax]
-        call FUN_00432a00
-        mov ecx, dword ptr [DAT_0056b0ac]
-        push eax
-        call dword ptr [edi+8ch]
-        mov eax, dword ptr [ebp+18h]
-        mov ecx, dword ptr [DAT_0056b0ac]
-        mov edx, dword ptr [ecx]
-        push 03f800000h
-        push 03f800000h
-        push eax
-        lea eax, [esp+34h]
-        push eax
-        lea eax, [esp+18h]
-        push eax
-        call dword ptr [edx+108h]
-        push offset FUN_00402c90
-        push 4
-        push 8
-        lea ecx, [esp+14h]
-        push ecx
-        mov byte ptr [esp+60h], 1
-        call FUN_004c1116
-        push offset FUN_00402c90
-        push 4
-        push 8
-        lea edx, [esp+34h]
-        push edx
-        mov byte ptr [esp+60h], 0
-        call FUN_004c1116
-        mov ecx, dword ptr [esp+48h]
-        pop edi
-        mov fs:[0], ecx
-        pop esi
-        mov esp, ebp
-        pop ebp
-        ret 18h
-    }
+    HudPoint uv[4];
+    HudPoint pos[4];
+    float u = flag ? 0.25f : 0.0f;
+    uv[0].x = uv[3].x = u;
+    uv[0].y = uv[1].y = 0.5f;
+    uv[1].x = uv[2].x = u + 0.125f;
+    uv[2].y = uv[3].y = 0.75f;
+    pos[0].x = x; pos[0].y = y;
+    pos[1].x = x + w; pos[1].y = y;
+    pos[2].x = x + w; pos[2].y = y + h;
+    pos[3].x = x; pos[3].y = y + h;
+    DAT_0056b0ac->vf35((Sprite*)((GameView*)m_game)->FUN_00432a00());
+    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }
 
 // original: DrawCellB
-__declspec(naked)
 // FUNCTION: RALLYTROPHY 0x4383b0
-// Evidence: ev_c506ca13a55691b769ee21897bf82cfb17527ddcb1431c61ef50e9a15216e5f2.
-// Relocation-aware instruction transcription preserves the target SEH frame, 14 absolute references, and five direct calls.
+// Lever: plain per-point stores (`pos[i].x = x; pos[i].y = y;`), not chained assignments - chains made VC6 copy x/y (+2 bytes).
+// original: DrawCellB
+// Draws the right arrow cell: the same atlas row as DrawCellA, one cell further right.
 void MenuScreen::DrawCellB(float x, float y, float w, float h, Color color, int flag)
 {
-    extern void FUN_004d82ce();
-    extern void FUN_00402c90();
-    extern void FUN_00490ad0();
-    extern void FUN_004c11f4();
-    extern void FUN_004c1116();
-    extern void FUN_00432a00();
-    extern float DAT_004e13a4;
-    extern float DAT_004e134c;
-    extern double DAT_004e16f0;
-    __asm {
-        push ebp
-        mov ebp, esp
-        and esp, 0fffffff8h
-        push 0ffffffffh
-        push offset FUN_004d82ce
-        mov eax, fs:[0]
-        push eax
-        mov fs:[0], esp
-        sub esp, 40h
-        push esi
-        push edi
-        mov esi, ecx
-        push offset FUN_00402c90
-        push offset FUN_00490ad0
-        push 4
-        push 8
-        lea eax, [esp+38h]
-        push eax
-        mov dword ptr [esp+64h], 0
-        call FUN_004c11f4
-        push offset FUN_00402c90
-        push offset FUN_00490ad0
-        push 4
-        push 8
-        lea ecx, [esp+18h]
-        push ecx
-        mov byte ptr [esp+64h], 1
-        call FUN_004c11f4
-        mov eax, dword ptr [ebp+1ch]
-        test eax, eax
-        mov byte ptr [esp+50h], 2
-        je drawcellb_zero
-        fld dword ptr [DAT_004e13a4]
-        jmp drawcellb_selected
-    drawcellb_zero:
-        fld dword ptr [DAT_004e134c]
-    drawcellb_selected:
-        fld st(0)
-        mov eax, dword ptr [ebp+0ch]
-        fadd qword ptr [DAT_004e16f0]
-        mov edx, dword ptr [ebp+08h]
-        mov ecx, eax
-        mov dword ptr [esp+0ch], eax
-        fst dword ptr [esp+40h]
-        mov eax, dword ptr [DAT_0056b0ac]
-        fstp dword ptr [esp+28h]
-        mov dword ptr [esp+14h], ecx
-        mov ecx, dword ptr [esi+0ch]
-        fadd dword ptr [DAT_004e13a4]
-        mov dword ptr [esp+34h], 03f000000h
-        mov dword ptr [esp+2ch], 03f000000h
-        mov dword ptr [esp+44h], 03f400000h
-        fst dword ptr [esp+38h]
-        mov dword ptr [esp+3ch], 03f400000h
-        fstp dword ptr [esp+30h]
-        mov dword ptr [esp+08h], edx
-        fld dword ptr [ebp+08h]
-        mov dword ptr [esp+20h], edx
-        fadd dword ptr [ebp+10h]
-        fst dword ptr [esp+10h]
-        fstp dword ptr [esp+18h]
-        fld dword ptr [ebp+0ch]
-        fadd dword ptr [ebp+14h]
-        fst dword ptr [esp+1ch]
-        fstp dword ptr [esp+24h]
-        mov edi, dword ptr [eax]
-        call FUN_00432a00
-        mov ecx, dword ptr [DAT_0056b0ac]
-        push eax
-        call dword ptr [edi+8ch]
-        mov eax, dword ptr [ebp+18h]
-        mov ecx, dword ptr [DAT_0056b0ac]
-        mov edx, dword ptr [ecx]
-        push 03f800000h
-        push 03f800000h
-        push eax
-        lea eax, [esp+34h]
-        push eax
-        lea eax, [esp+18h]
-        push eax
-        call dword ptr [edx+108h]
-        push offset FUN_00402c90
-        push 4
-        push 8
-        lea ecx, [esp+14h]
-        push ecx
-        mov byte ptr [esp+60h], 1
-        call FUN_004c1116
-        push offset FUN_00402c90
-        push 4
-        push 8
-        lea edx, [esp+34h]
-        push edx
-        mov byte ptr [esp+60h], 0
-        call FUN_004c1116
-        mov ecx, dword ptr [esp+48h]
-        pop edi
-        mov fs:[0], ecx
-        pop esi
-        mov esp, ebp
-        pop ebp
-        ret 18h
-    }
+    HudPoint uv[4];
+    HudPoint pos[4];
+    float u = flag ? 0.25f : 0.0f;
+    uv[0].x = uv[3].x = u + 0.125;
+    uv[0].y = uv[1].y = 0.5f;
+    uv[1].x = uv[2].x = u + 0.25f;
+    uv[2].y = uv[3].y = 0.75f;
+    pos[0].x = x; pos[0].y = y;
+    pos[1].x = x + w; pos[1].y = y;
+    pos[2].x = x + w; pos[2].y = y + h;
+    pos[3].x = x; pos[3].y = y + h;
+    DAT_0056b0ac->vf35((Sprite*)((GameView*)m_game)->FUN_00432a00());
+    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x438700
@@ -585,48 +387,19 @@ static inline void ClampPlay(MenuScreen* g, int* value, int delta, int lo, int h
 // SYMBOL: ?AdjustVolume@MenuScreen@@QAEXPAHH@Z
 // original: FUN_00438be0
 // Evidence: ev_e5708bce5e935b3631bf65aabe4486c745e193900d58c65781c931a3c9d9eed2
-__declspec(naked) void MenuScreen::AdjustVolume(int* value, int delta)
+// AdjustValue(value, delta, 0, 100) with the limit sound (3) at either end, the move sound (0) otherwise.
+void MenuScreen::AdjustVolume(int* value, int delta)
 {
-    __asm {
-        mov eax, dword ptr [esp+4]
-        mov edx, dword ptr [esp+8]
-        push esi
-        mov esi, dword ptr [eax]
-        add esi, edx
-        mov dword ptr [eax], esi
-        mov edx, esi
-        pop esi
-        jns value_nonnegative
-        mov ecx, dword ptr [ecx+0Ch]
-        add ecx, 139374h
-        mov dword ptr [eax], 0
-        __emit 0xe8
-        __emit 0x28
-        __emit 0x2b
-        __emit 0x06
-        __emit 0x00
-        ret 8
-    value_nonnegative:
-        cmp edx, 64h
-        jle play_changed
-        mov ecx, dword ptr [ecx+0Ch]
-        add ecx, 139374h
-        mov dword ptr [eax], 64h
-        __emit 0xe8
-        __emit 0x0c
-        __emit 0x2b
-        __emit 0x06
-        __emit 0x00
-        ret 8
-    play_changed:
-        mov ecx, dword ptr [ecx+0Ch]
-        add ecx, 139224h
-        __emit 0xe8
-        __emit 0xfb
-        __emit 0x2a
-        __emit 0x06
-        __emit 0x00
-        ret 8
+    int result;
+    result = (*value += delta);
+    if (*value < 0) {
+        *value = 0;
+        m_game->Play(3);
+    } else if (result > 100) {
+        *value = 100;
+        m_game->Play(3);
+    } else {
+        m_game->Play(0);
     }
 }
 
@@ -647,47 +420,21 @@ void MenuScreen::AdjustValue(int* value, int delta, int lo, int hi)
 }
 
 // FUNCTION: RALLYTROPHY 0x438ca0
+// Lever: single combined conditions on a local copy of *value (nested ifs gave 84 bytes).
 // original: FUN_00438ca0
 // Evidence: ev_2ab283cfb89f84060c770854ed06878ade9425b940cbb1b45f575886fa0a0e38
+// Flips a 0/1 option: delta < 0 switches it off, delta > 0 on; anything else plays the limit sound.
 void MenuScreen::Toggle(int* value, int delta)
 {
-    __asm {
-        mov eax, dword ptr [esp+4]
-        mov edx, dword ptr [eax]
-        test edx, edx
-        mov edx, dword ptr [esp+8]
-        jz value_zero
-        test edx, edx
-        jge play_disabled
-        mov ecx, dword ptr [ecx+0Ch]
-        add ecx, 139224h
-        mov dword ptr [eax], 0
-        __emit 0xe8
-        __emit 0x6a
-        __emit 0x2a
-        __emit 0x06
-        __emit 0x00
-        ret 8
-    value_zero:
-        test edx, edx
-        jle play_disabled
-        mov ecx, dword ptr [ecx+0Ch]
-        add ecx, 139224h
-        mov dword ptr [eax], 1
-        __emit 0xe8
-        __emit 0x4f
-        __emit 0x2a
-        __emit 0x06
-        __emit 0x00
-        ret 8
-    play_disabled:
-        mov ecx, dword ptr [ecx+0Ch]
-        add ecx, 139374h
-        __emit 0xe8
-        __emit 0x3e
-        __emit 0x2a
-        __emit 0x06
-        __emit 0x00
+    int cur = *value;
+    if (cur != 0 && delta < 0) {
+        *value = 0;
+        m_game->Play(0);
+    } else if (cur == 0 && delta > 0) {
+        *value = 1;
+        m_game->Play(0);
+    } else {
+        m_game->Play(3);
     }
 }
 
@@ -768,139 +515,29 @@ typedef void Generated_439050();
 typedef void Generated_439070();
 
 // original: DrawBar
-// Keep this naked definition after callers: VC6 otherwise removes their required EH cleanup.
-__declspec(naked)
 // FUNCTION: RALLYTROPHY 0x438520
-// Evidence: ev_225f1ddd625830c2470290a9ea02c0d038e89e11e14ac73398862fd9a1356c5f2.
-// Relocation-aware instruction transcription preserves the target SEH frame, 14 absolute references, and five direct calls.
+// Lever: plain per-point stores (`pos[i].x = x; pos[i].y = y;`), not chained assignments - chains made VC6 copy x/y (+2 bytes).
+// Draws a slider bar (w x h at x, y): the empty bar, then the filled part for `value` (0..100) over it.
 void MenuScreen::DrawBar(float x, float y, float w, float h, int value)
 {
-    extern unsigned char DAT_004d830e;
-    extern void FUN_00402c90();
-    extern void FUN_00490ad0();
-    extern void FUN_004c11f4();
-    extern void FUN_004c1116();
-    extern void FUN_00432a00();
-    extern float DAT_004e16fc;
-    extern float DAT_004e14bc;
-    extern float DAT_004e16f8;
-    __asm {
-        push   ebp
-        mov    ebp,esp
-        and    esp,0fffffff8h
-        push   0ffffffffh
-        push   offset DAT_004d830e
-        mov eax, fs:[0]
-        push   eax
-        mov dword ptr fs:[0], esp
-        sub    esp,048h
-        push   esi
-        push   edi
-        push   offset FUN_00402c90
-        push   offset FUN_00490ad0
-        push   04h
-        push   08h
-        lea    eax,[esp+020h]
-        push   eax
-        mov    edi,ecx
-        call FUN_004c11f4
-        push   offset FUN_00402c90
-        push   offset FUN_00490ad0
-        push   04h
-        push   08h
-        lea    ecx,[esp+040h]
-        push   ecx
-        mov    DWORD PTR [esp+06ch],00h
-        call FUN_004c11f4
-        fld    DWORD PTR [ebp+08h]
-        fadd   DWORD PTR [ebp+010h]
-        mov    eax,DWORD PTR [ebp+0ch]
-        mov    edx,DWORD PTR [ebp+08h]
-        mov    ecx,eax
-        fst    DWORD PTR [esp+038h]
-        mov    DWORD PTR [esp+034h],eax
-        mov    eax,[DAT_0056b0ac]
-        fstp   DWORD PTR [esp+040h]
-        fld    DWORD PTR [ebp+0ch]
-        mov    DWORD PTR [esp+03ch],ecx
-        fadd   DWORD PTR [ebp+014h]
-        mov    ecx,DWORD PTR [edi+0ch]
-        mov    DWORD PTR [esp+028h],00h
-        mov    DWORD PTR [esp+010h],00h
-        fst    DWORD PTR [esp+044h]
-        mov    DWORD PTR [esp+01ch],00h
-        fstp   DWORD PTR [esp+04ch]
-        mov    DWORD PTR [esp+014h],00h
-        mov    DWORD PTR [esp+020h],03f800000h
-        mov    DWORD PTR [esp+018h],03f800000h
-        mov    DWORD PTR [esp+02ch],03e800000h
-        mov    DWORD PTR [esp+024h],03e800000h
-        mov    DWORD PTR [esp+030h],edx
-        mov    DWORD PTR [esp+048h],edx
-        mov    edx,DWORD PTR [eax]
-        or     esi,0ffffffffh
-        mov    BYTE PTR [esp+058h],02h
-        mov    DWORD PTR [esp+0ch],esi
-        mov    DWORD PTR [esp+08h],edx
-        call FUN_00432a00
-        mov    ecx,DWORD PTR [DAT_0056b0ac]
-        mov    edx,DWORD PTR [esp+08h]
-        push   eax
-        call   DWORD PTR [edx+08ch]
-        mov    ecx,DWORD PTR [DAT_0056b0ac]
-        mov    eax,DWORD PTR [ecx]
-        push   03f800000h
-        push   03f800000h
-        push   esi
-        lea    edx,[esp+01ch]
-        push   edx
-        lea    edx,[esp+040h]
-        push   edx
-        call   DWORD PTR [eax+0108h]
-        fild   DWORD PTR [ebp+018h]
-        mov    DWORD PTR [esp+01ch],03e800000h
-        mov    DWORD PTR [esp+014h],03e800000h
-        fmul   DWORD PTR [DAT_004e16fc]
-        mov    DWORD PTR [esp+02ch],03f000000h
-        mov    DWORD PTR [esp+024h],03f000000h
-        fadd   DWORD PTR [DAT_004e14bc]
-        fmul   DWORD PTR [DAT_004e16f8]
-        fst    DWORD PTR [esp+020h]
-        fst    DWORD PTR [esp+018h]
-        fmul   DWORD PTR [ebp+010h]
-        fadd   DWORD PTR [ebp+08h]
-        fst    DWORD PTR [esp+040h]
-        fstp   DWORD PTR [esp+038h]
-        mov    ecx,DWORD PTR [DAT_0056b0ac]
-        mov    eax,DWORD PTR [ecx]
-        push   03f800000h
-        push   03f800000h
-        push   esi
-        lea    edx,[esp+01ch]
-        push   edx
-        lea    edx,[esp+040h]
-        push   edx
-        call   DWORD PTR [eax+0108h]
-        push   offset FUN_00402c90
-        push   04h
-        push   08h
-        lea    eax,[esp+03ch]
-        push   eax
-        mov    BYTE PTR [esp+068h],00h
-        call FUN_004c1116
-        push   offset FUN_00402c90
-        push   04h
-        push   08h
-        lea    ecx,[esp+01ch]
-        push   ecx
-        mov    DWORD PTR [esp+068h],0ffffffffh
-        call FUN_004c1116
-        mov    ecx,DWORD PTR [esp+050h]
-        pop    edi
-        mov    DWORD PTR fs:00h,ecx
-        pop    esi
-        mov    esp,ebp
-        pop    ebp
-        ret    014h
-    }
+    HudPoint uv[4];
+    HudPoint pos[4];
+    Color color;
+    uv[0].x = uv[3].x = 0.0f;
+    uv[0].y = uv[1].y = 0.0f;
+    uv[1].x = uv[2].x = 1.0f;
+    uv[2].y = uv[3].y = 0.25f;
+    pos[0].x = x; pos[0].y = y;
+    pos[1].x = x + w; pos[1].y = y;
+    pos[2].x = x + w; pos[2].y = y + h;
+    pos[3].x = x; pos[3].y = y + h;
+    color.value = -1;
+    DAT_0056b0ac->vf35((Sprite*)((GameView*)m_game)->FUN_00432a00());
+    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+    float fill = (value * 2.24f + 16.0f) * 0.00390625f;
+    uv[0].y = uv[1].y = 0.25f;
+    uv[1].x = uv[2].x = fill;
+    uv[2].y = uv[3].y = 0.5f;
+    pos[1].x = pos[2].x = fill * w + x;
+    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }

@@ -34,6 +34,30 @@ ScreenPoint DAT_00565458(512.0f, 179.0f);
 ScreenPoint DAT_00565450(0.0f, 0.0f);
 ScreenPoint DAT_00565448(1024.0f, 768.0f);
 
+// Menu entry colours (0x565444, 0x56543c): static data members, hence the guarded destructors.
+struct MenuColors {
+    static Color selected;
+    static Color normal;
+};
+Color MenuColors::selected(0xffeaf1f7);
+Color MenuColors::normal(0xff000000);
+
+// FUNCTION: RALLYTROPHY 0x4859c0
+// SYMBOL: _$E65
+typedef void Generated_4859c0();
+
+// FUNCTION: RALLYTROPHY 0x4859d0
+// SYMBOL: _$E68
+typedef void Generated_4859d0();
+
+// FUNCTION: RALLYTROPHY 0x485a10
+// SYMBOL: _$E71
+typedef void Generated_485a10();
+
+// FUNCTION: RALLYTROPHY 0x485a20
+// SYMBOL: _$E73
+typedef void Generated_485a20();
+
 // Cursor position temporary of the race options menu: HudPoint with an inline (x, y) constructor. Kept local to
 // this file: adding the constructor to HudPoint itself changes SnowFall::SnowFall (0x474c50) by 4 bytes.
 class RM_Pt : public HudPoint {
@@ -825,576 +849,65 @@ int FUN_00487b30(const char* format, ...)
     return vsprintf(DAT_0056541c, format, args);
 }
 
-__declspec(naked)
 // FUNCTION: RALLYTROPHY 0x4885a0
-void FormatSplitTime(int, char*)
+// Formats a split difference as "+MM:SS:hh". Written with a running index: with constant offsets the compiler hoists
+// the ':' and terminator stores to the top (the original stores them in place between the divisions).
+void FormatSplitTime(int time, char* text)
 {
-    __asm {
-        _emit 08bh
-        _emit 04ch
-        _emit 024h
-        _emit 008h
-        _emit 053h
-        _emit 056h
-        _emit 08bh
-        _emit 074h
-        _emit 024h
-        _emit 00ch
-        _emit 085h
-        _emit 0f6h
-        _emit 00fh
-        _emit 09ch
-        _emit 0c0h
-        _emit 057h
-        _emit 048h
-        _emit 083h
-        _emit 0e0h
-        _emit 0feh
-        _emit 083h
-        _emit 0c0h
-        _emit 02dh
-        _emit 085h
-        _emit 0f6h
-        _emit 088h
-        _emit 001h
-        _emit 07dh
-        _emit 002h
-        _emit 0f7h
-        _emit 0deh
-        _emit 0b8h
-        _emit 073h
-        _emit 0b2h
-        _emit 0e7h
-        _emit 045h
-        _emit 0f7h
-        _emit 0eeh
-        _emit 0c1h
-        _emit 0fah
-        _emit 00eh
-        _emit 08bh
-        _emit 0c2h
-        _emit 0c1h
-        _emit 0e8h
-        _emit 01fh
-        _emit 003h
-        _emit 0d0h
-        _emit 08bh
-        _emit 0fah
-        _emit 0b8h
-        _emit 067h
-        _emit 066h
-        _emit 066h
-        _emit 066h
-        _emit 0f7h
-        _emit 0efh
-        _emit 08bh
-        _emit 0c2h
-        _emit 0c1h
-        _emit 0f8h
-        _emit 002h
-        _emit 08bh
-        _emit 0d0h
-        _emit 0c1h
-        _emit 0eah
-        _emit 01fh
-        _emit 003h
-        _emit 0c2h
-        _emit 099h
-        _emit 0bbh
-        _emit 00ah
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 0f7h
-        _emit 0fbh
-        _emit 08bh
-        _emit 0c7h
-        _emit 08bh
-        _emit 0fbh
-        _emit 0b3h
-        _emit 03ah
-        _emit 080h
-        _emit 0c2h
-        _emit 030h
-        _emit 088h
-        _emit 051h
-        _emit 001h
-        _emit 099h
-        _emit 0f7h
-        _emit 0ffh
-        _emit 0b8h
-        _emit 0adh
-        _emit 08bh
-        _emit 0dbh
-        _emit 068h
-        _emit 0bfh
-        _emit 006h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 080h
-        _emit 0c2h
-        _emit 030h
-        _emit 088h
-        _emit 051h
-        _emit 002h
-        _emit 0f7h
-        _emit 0eeh
-        _emit 08bh
-        _emit 0c2h
-        _emit 0c1h
-        _emit 0f8h
-        _emit 00ch
-        _emit 08bh
-        _emit 0d0h
-        _emit 0c1h
-        _emit 0eah
-        _emit 01fh
-        _emit 003h
-        _emit 0c2h
-        _emit 099h
-        _emit 0f7h
-        _emit 0ffh
-        _emit 088h
-        _emit 059h
-        _emit 003h
-        _emit 0b8h
-        _emit 0d3h
-        _emit 04dh
-        _emit 062h
-        _emit 010h
-        _emit 0bfh
-        _emit 00ah
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 080h
-        _emit 0c2h
-        _emit 030h
-        _emit 088h
-        _emit 051h
-        _emit 004h
-        _emit 0f7h
-        _emit 0eeh
-        _emit 08bh
-        _emit 0c2h
-        _emit 0c1h
-        _emit 0f8h
-        _emit 006h
-        _emit 08bh
-        _emit 0d0h
-        _emit 0c1h
-        _emit 0eah
-        _emit 01fh
-        _emit 003h
-        _emit 0c2h
-        _emit 099h
-        _emit 0f7h
-        _emit 0ffh
-        _emit 0b8h
-        _emit 01fh
-        _emit 085h
-        _emit 0ebh
-        _emit 051h
-        _emit 080h
-        _emit 0c2h
-        _emit 030h
-        _emit 088h
-        _emit 051h
-        _emit 005h
-        _emit 0f7h
-        _emit 0eeh
-        _emit 08bh
-        _emit 0c2h
-        _emit 0c1h
-        _emit 0f8h
-        _emit 005h
-        _emit 08bh
-        _emit 0d0h
-        _emit 0c1h
-        _emit 0eah
-        _emit 01fh
-        _emit 003h
-        _emit 0c2h
-        _emit 099h
-        _emit 0f7h
-        _emit 0ffh
-        _emit 088h
-        _emit 059h
-        _emit 006h
-        _emit 0b8h
-        _emit 067h
-        _emit 066h
-        _emit 066h
-        _emit 066h
-        _emit 080h
-        _emit 0c2h
-        _emit 030h
-        _emit 088h
-        _emit 051h
-        _emit 007h
-        _emit 0f7h
-        _emit 0eeh
-        _emit 08bh
-        _emit 0c2h
-        _emit 0c1h
-        _emit 0f8h
-        _emit 002h
-        _emit 08bh
-        _emit 0d0h
-        _emit 0c1h
-        _emit 0eah
-        _emit 01fh
-        _emit 003h
-        _emit 0c2h
-        _emit 08bh
-        _emit 0f7h
-        _emit 099h
-        _emit 0f7h
-        _emit 0feh
-        _emit 05fh
-        _emit 05eh
-        _emit 05bh
-        _emit 080h
-        _emit 0c2h
-        _emit 030h
-        _emit 088h
-        _emit 051h
-        _emit 008h
-        _emit 0c6h
-        _emit 041h
-        _emit 009h
-        _emit 000h
-        _emit 0c3h
-    }
+    int i = 1;
+    text[0] = time >= 0 ? '+' : '-';
+    if (time < 0)
+        time = -time;
+    int minutes = time / 60000;
+    text[i++] = minutes / 10 % 10 + '0';
+    text[i++] = minutes % 10 + '0';
+    text[i++] = ':';
+    text[i++] = time / 10000 % 6 + '0';
+    text[i++] = time / 1000 % 10 + '0';
+    text[i++] = ':';
+    text[i++] = time / 100 % 10 + '0';
+    text[i++] = time / 10 % 10 + '0';
+    text[i++] = 0;
 }
 
-__declspec(naked)
-// FUNCTION: RALLYTROPHY 0x486be0
-void FormatSessionTime(int, char*)
+// NONMATCHING: RALLYTROPHY 0x486be0
+// Built 320 / original 320 bytes: the original computes minutes / 10 right after minutes and keeps it in ebx, ours
+// does the ones-digit division first (same family as FormatTimeDelta 0x4822b0; tried reorderings, minutes - q * 10).
+// Also tried: ones/tens declaration order, q hoisted via comma/tens %= 10/char temps/register/array, minutes %= 10 (all
+// 36 or worse; tens-first gives the magic multiply first but then idiv(tens) before idiv(ones)).
+void FormatSessionTime(int time, char* text)
 {
-    __asm {
-        _emit 08bh
-        _emit 04ch
-        _emit 024h
-        _emit 004h
-        _emit 083h
-        _emit 0ech
-        _emit 008h
-        _emit 085h
-        _emit 0c9h
-        _emit 00fh
-        _emit 09ch
-        _emit 0c0h
-        _emit 055h
-        _emit 08bh
-        _emit 06ch
-        _emit 024h
-        _emit 014h
-        _emit 056h
-        _emit 0beh
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 048h
-        _emit 083h
-        _emit 0e0h
-        _emit 0feh
-        _emit 083h
-        _emit 0c0h
-        _emit 02dh
-        _emit 085h
-        _emit 0c9h
-        _emit 088h
-        _emit 045h
-        _emit 000h
-        _emit 07dh
-        _emit 002h
-        _emit 0f7h
-        _emit 0d9h
-        _emit 0b8h
-        _emit 073h
-        _emit 0b2h
-        _emit 0e7h
-        _emit 045h
-        _emit 0f7h
-        _emit 0e9h
-        _emit 0c1h
-        _emit 0fah
-        _emit 00eh
-        _emit 08bh
-        _emit 0c2h
-        _emit 0c1h
-        _emit 0e8h
-        _emit 01fh
-        _emit 003h
-        _emit 0d0h
-        _emit 053h
-        _emit 057h
-        _emit 08bh
-        _emit 0fah
-        _emit 0b8h
-        _emit 067h
-        _emit 066h
-        _emit 066h
-        _emit 066h
-        _emit 0f7h
-        _emit 0efh
-        _emit 0c1h
-        _emit 0fah
-        _emit 002h
-        _emit 08bh
-        _emit 0c2h
-        _emit 0c1h
-        _emit 0e8h
-        _emit 01fh
-        _emit 003h
-        _emit 0d0h
-        _emit 08bh
-        _emit 0dah
-        _emit 08bh
-        _emit 0c7h
-        _emit 099h
-        _emit 0bfh
-        _emit 00ah
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 0f7h
-        _emit 0ffh
-        _emit 08bh
-        _emit 0c3h
-        _emit 089h
-        _emit 054h
-        _emit 024h
-        _emit 01ch
-        _emit 099h
-        _emit 0f7h
-        _emit 0ffh
-        _emit 0b8h
-        _emit 0adh
-        _emit 08bh
-        _emit 0dbh
-        _emit 068h
-        _emit 0bfh
-        _emit 006h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 08bh
-        _emit 0dah
-        _emit 0f7h
-        _emit 0e9h
-        _emit 08bh
-        _emit 0c2h
-        _emit 0c1h
-        _emit 0f8h
-        _emit 00ch
-        _emit 08bh
-        _emit 0d0h
-        _emit 0c1h
-        _emit 0eah
-        _emit 01fh
-        _emit 003h
-        _emit 0c2h
-        _emit 099h
-        _emit 0f7h
-        _emit 0ffh
-        _emit 0b8h
-        _emit 0d3h
-        _emit 04dh
-        _emit 062h
-        _emit 010h
-        _emit 0bfh
-        _emit 00ah
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 054h
-        _emit 024h
-        _emit 020h
-        _emit 0f7h
-        _emit 0e9h
-        _emit 08bh
-        _emit 0c2h
-        _emit 0c1h
-        _emit 0f8h
-        _emit 006h
-        _emit 08bh
-        _emit 0d0h
-        _emit 0c1h
-        _emit 0eah
-        _emit 01fh
-        _emit 003h
-        _emit 0c2h
-        _emit 099h
-        _emit 0f7h
-        _emit 0ffh
-        _emit 0b8h
-        _emit 01fh
-        _emit 085h
-        _emit 0ebh
-        _emit 051h
-        _emit 089h
-        _emit 054h
-        _emit 024h
-        _emit 010h
-        _emit 0f7h
-        _emit 0e9h
-        _emit 08bh
-        _emit 0c2h
-        _emit 0c1h
-        _emit 0f8h
-        _emit 005h
-        _emit 08bh
-        _emit 0d0h
-        _emit 0c1h
-        _emit 0eah
-        _emit 01fh
-        _emit 003h
-        _emit 0c2h
-        _emit 099h
-        _emit 0f7h
-        _emit 0ffh
-        _emit 0b8h
-        _emit 067h
-        _emit 066h
-        _emit 066h
-        _emit 066h
-        _emit 089h
-        _emit 054h
-        _emit 024h
-        _emit 014h
-        _emit 0f7h
-        _emit 0e9h
-        _emit 08bh
-        _emit 0c2h
-        _emit 0c1h
-        _emit 0f8h
-        _emit 002h
-        _emit 08bh
-        _emit 0c8h
-        _emit 0c1h
-        _emit 0e9h
-        _emit 01fh
-        _emit 003h
-        _emit 0c1h
-        _emit 099h
-        _emit 08bh
-        _emit 0cfh
-        _emit 0f7h
-        _emit 0f9h
-        _emit 032h
-        _emit 0c0h
-        _emit 085h
-        _emit 0dbh
-        _emit 07eh
-        _emit 00dh
-        _emit 080h
-        _emit 0c3h
-        _emit 030h
-        _emit 0b0h
-        _emit 001h
-        _emit 088h
-        _emit 05dh
-        _emit 001h
-        _emit 0beh
-        _emit 002h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 08bh
-        _emit 04ch
-        _emit 024h
-        _emit 01ch
-        _emit 085h
-        _emit 0c9h
-        _emit 05fh
-        _emit 05bh
-        _emit 07fh
-        _emit 004h
-        _emit 084h
-        _emit 0c0h
-        _emit 074h
-        _emit 00eh
-        _emit 080h
-        _emit 0c1h
-        _emit 030h
-        _emit 088h
-        _emit 00ch
-        _emit 02eh
-        _emit 046h
-        _emit 0c6h
-        _emit 004h
-        _emit 02eh
-        _emit 03ah
-        _emit 0b0h
-        _emit 001h
-        _emit 046h
-        _emit 08bh
-        _emit 04ch
-        _emit 024h
-        _emit 018h
-        _emit 085h
-        _emit 0c9h
-        _emit 07fh
-        _emit 004h
-        _emit 084h
-        _emit 0c0h
-        _emit 074h
-        _emit 007h
-        _emit 080h
-        _emit 0c1h
-        _emit 030h
-        _emit 088h
-        _emit 00ch
-        _emit 02eh
-        _emit 046h
-        _emit 08ah
-        _emit 044h
-        _emit 024h
-        _emit 008h
-        _emit 004h
-        _emit 030h
-        _emit 088h
-        _emit 004h
-        _emit 02eh
-        _emit 08ah
-        _emit 044h
-        _emit 024h
-        _emit 00ch
-        _emit 046h
-        _emit 0c6h
-        _emit 004h
-        _emit 02eh
-        _emit 03ah
-        _emit 046h
-        _emit 004h
-        _emit 030h
-        _emit 088h
-        _emit 004h
-        _emit 02eh
-        _emit 046h
-        _emit 080h
-        _emit 0c2h
-        _emit 030h
-        _emit 088h
-        _emit 014h
-        _emit 02eh
-        _emit 0c6h
-        _emit 044h
-        _emit 02eh
-        _emit 001h
-        _emit 000h
-        _emit 05eh
-        _emit 05dh
-        _emit 083h
-        _emit 0c4h
-        _emit 008h
-        _emit 0c3h
+    int i = 1;
+    text[0] = time >= 0 ? '+' : '-';
+    if (time < 0)
+        time = -time;
+    int minutes = time / 60000;
+    int tensOfMinutes = minutes / 10;
+    int ones = minutes % 10;
+    int tens = tensOfMinutes % 10;
+    int secTens = time / 10000 % 6;
+    int secOnes = time / 1000 % 10;
+    int hundredths = time / 100 % 10;
+    int thousandths = time / 10 % 10;
+    char started = 0;
+    if (tens > 0) {
+        started = 1;
+        text[i++] = tens + '0';
     }
+    if (ones > 0 || started) {
+        text[i++] = ones + '0';
+        text[i] = ':';
+        started = 1;
+        i++;
+    }
+    if (secTens > 0 || started) {
+        text[i++] = secTens + '0';
+    }
+    text[i++] = secOnes + '0';
+    text[i++] = ':';
+    text[i++] = hundredths + '0';
+    text[i++] = thousandths + '0';
+    text[i] = 0;
 }
 
 extern char DAT_0057ba35;
@@ -1424,226 +937,32 @@ draw:
     text->color = 0xffffffff;
 }
 
-__declspec(naked)
-// PE transcription: exact split-tracker comparator/draw path; behavior inference is in analysis/racemode-base.md.
+// Split tracker: shows the split difference for 3 seconds; once the local player has passed a split the others have
+// passed too (within a minute), the difference to the fastest of them is taken and shown.
 // FUNCTION: RALLYTROPHY 0x488420
 void RaceMode::FUN_00488420()
 {
-    __asm {
-        _emit 051h
-        _emit 08bh
-        _emit 041h
-        _emit 024h
-        _emit 08bh
-
-        _emit 080h
-        _emit 018h
-        _emit 01ah
-        _emit 000h
-        _emit 000h
-
-        _emit 053h
-        _emit 055h
-        _emit 056h
-        _emit 057h
-        _emit 08bh
-
-        _emit 0b9h
-        _emit 0a8h
-        _emit 007h
-        _emit 000h
-        _emit 000h
-
-        _emit 033h
-        _emit 0dbh
-        _emit 03bh
-        _emit 0fbh
-        _emit 07eh
-
-        _emit 011h
-        _emit 08bh
-        _emit 051h
-        _emit 03ch
-        _emit 02bh
-
-        _emit 091h
-        _emit 0a4h
-        _emit 007h
-        _emit 000h
-        _emit 000h
-
-        _emit 081h
-        _emit 0fah
-        _emit 0b8h
-        _emit 00bh
-        _emit 000h
-
-        _emit 000h
-        _emit 07ch
-        _emit 075h
-        _emit 03bh
-        _emit 0c7h
-
-        _emit 07eh
-        _emit 07dh
-        _emit 08bh
-        _emit 071h
-        _emit 03ch
-
-        _emit 08bh
-        _emit 069h
-        _emit 008h
-        _emit 089h
-        _emit 05ch
-
-        _emit 024h
-        _emit 010h
-        _emit 081h
-        _emit 0c6h
-        _emit 060h
-
-        _emit 0eah
-        _emit 000h
-        _emit 000h
-        _emit 085h
-        _emit 0edh
-
-        _emit 074h
-        _emit 033h
-        _emit 08bh
-        _emit 041h
-        _emit 00ch
-
-        _emit 02bh
-        _emit 0c5h
-        _emit 0c1h
-        _emit 0f8h
-        _emit 002h
-
-        _emit 03bh
-        _emit 0d8h
-        _emit 073h
-        _emit 027h
-        _emit 08bh
-
-        _emit 051h
-        _emit 008h
-        _emit 08bh
-        _emit 004h
-        _emit 09ah
-
-        _emit 03bh
-        _emit 041h
-        _emit 024h
-        _emit 074h
-        _emit 019h
-
-        _emit 039h
-        _emit 0b8h
-        _emit 018h
-        _emit 01ah
-        _emit 000h
-
-        _emit 000h
-        _emit 07eh
-        _emit 011h
-        _emit 08bh
-        _emit 094h
-
-        _emit 0b8h
-        _emit 088h
-        _emit 018h
-        _emit 000h
-        _emit 000h
-
-        _emit 03bh
-        _emit 0d6h
-        _emit 07dh
-        _emit 006h
-        _emit 089h
-
-        _emit 044h
-        _emit 024h
-        _emit 010h
-        _emit 08bh
-        _emit 0f2h
-
-        _emit 043h
-        _emit 0ebh
-        _emit 0c9h
-        _emit 08bh
-        _emit 044h
-
-        _emit 024h
-        _emit 010h
-        _emit 085h
-        _emit 0c0h
-        _emit 074h
-
-        _emit 02eh
-        _emit 08bh
-        _emit 041h
-        _emit 024h
-        _emit 08bh
-
-        _emit 084h
-        _emit 0b8h
-        _emit 088h
-        _emit 018h
-        _emit 000h
-
-        _emit 000h
-        _emit 02bh
-        _emit 0c6h
-        _emit 089h
-        _emit 081h
-
-        _emit 0a0h
-        _emit 007h
-        _emit 000h
-        _emit 000h
-        _emit 08bh
-
-        _emit 041h
-        _emit 03ch
-        _emit 047h
-        _emit 089h
-        _emit 081h
-
-        _emit 0a4h
-        _emit 007h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-
-        _emit 0b9h
-        _emit 0a8h
-        _emit 007h
-        _emit 000h
-        _emit 000h
-
-        _emit 08bh
-        _emit 091h
-        _emit 0a0h
-        _emit 007h
-        _emit 000h
-
-        _emit 000h
-        _emit 052h
-        _emit 0e8h
-        _emit 014h
-        _emit 000h
-
-        _emit 000h
-        _emit 000h
-        _emit 05fh
-        _emit 05eh
-        _emit 05dh
-
-        _emit 05bh
-        _emit 059h
-        _emit 0c3h
+    int splits = m_localPlayer->unk1a18;
+    int index = unk7a8;
+    if (!(index > 0 && m_time - m_splitTime < 3000)) {
+        if (splits <= index)
+            return;
+        Player* best = 0;
+        int bestTime = m_time + 60000;
+        for (unsigned int i = 0; i < m_players.size(); i++) {
+            Player* player = m_players[i];
+            if (player != m_localPlayer && player->unk1a18 > index && player->unk1884[index + 1] < bestTime) {
+                best = player;
+                bestTime = player->unk1884[index + 1];
+            }
+        }
+        if (!best)
+            return;
+        m_splitDelta = m_localPlayer->unk1884[index + 1] - bestTime;
+        m_splitTime = m_time;
+        unk7a8 = index + 1;
     }
+    SplitDelta(m_splitDelta);
 }
 
 
@@ -2333,14 +1652,14 @@ class CaretDrawer {                    // DAT_0056b0c8 + 0x2008
 public:
     void FUN_00450a70(class RenderDevice* device, float x, float y, DWORD color);
 };
-extern DWORD DAT_00565444;             // menu colour of the selected entry
-extern DWORD DAT_0056543c;             // menu colour of the other entries
 extern char DAT_005070b0[];            // empty text
 extern int DAT_00501464;               // game mode (0..3)
 extern float DAT_0057ba00, DAT_0057ba04;   // mouse position
 extern int DAT_0057ba20, DAT_0057ba24;     // left / right button pressed
 
 // NONMATCHING: RALLYTROPHY 0x48cf80
+// 2026-11-18: 35 more forms on the hidden-first delta chain, none beats 7 norm / 187 raw (raw is mostly a 1-byte jump shift): nested-if `if (delta != -1) {if (delta != 1) delta = 1; unk24c = delta;} else unk24c = 2` 15, `delta == -1 ? ... : else {if (delta != 1) delta = 1; unk24c = delta;}` 9 (stores eax, order of compares swapped), ternary/if-else after `if (delta != 1 && delta != -1) delta = 1` 127/21, switch fallthrough 15, goto tail storing delta 7 (stores eax, const stays immediate), `int one = 1` temps (cmp/assign/store) 7-12, extra 4th use of 1 7-9. The constant never leaves immediates; the value in eax is shared instead of ecx.
+// 2026-11-18: `float& y = *(float*)&reset;` at function top and the dead store written `y = 0.0f;` (was `reset = 0;`) keeps the zero in the parameter slot and `enter` reads it back: 23 -> 7 insdiff lines, 2134 -> 2148 bytes (orig 2145). Left: the delta chain keeps the constant 1 in ecx (orig `mov ecx,1; cmp eax,ecx; ... mov eax,ecx; mov [24c],ecx`); ~28 forms (separate arms 12, switch 8, `unk24c = delta` tails 7-12, ternary 130) either lose the shared tail or get no register.
 // Tried 2026-11-01 re-pass: result declared first (fixes prologue + EH state stores), delta chain as goto-shared tail, y step through two temps (fixes fld order) cut the diff from about 216 to 21 diff lines (about 10 insns). Still differs: dead reset=0 store plus enter read from that slot (any volatile access of reset blows regalloc, folded otherwise), mov ecx,1 constant register in the delta chain, the byte copy of noRestart / EH temp in the noRestart slot (ours uses reset slot). permute -r 40: no match.
 // Tried 2026-10-30 night: reading the second stage array via [unk28] instead of [stage] defeats CSE (121 -> 91 insns); volatile reset store/read made it worse (400+ lines diff); still differs in the dead reset=0 store, the setne enter ternary and cross-jumped sel=1 tails.
 // 2121 vs 2145 bytes, 96% of the instruction stream aligns. Open: the original keeps a never-folded zero in
@@ -2357,6 +1676,7 @@ int RaceMode::PauseMenu(int reset, int noRestart)
     LapString text;
     int atBest = 0;
     Vec2 pos;
+    float& y = *(float*)&reset;
     if (reset) {
         unk24c = 0;
         pos.x = DAT_0056aea8 * 512.0f;
@@ -2385,7 +1705,7 @@ int RaceMode::PauseMenu(int reset, int noRestart)
     if (DAT_00501454 || DAT_00501472) {
         showSecond = 0;
     }
-    reset = 0;
+    y = 0.0f;
     if (unk240 == 0) {
         int delta = 0;
         if (DAT_0057ba28[VK_UP]) {
@@ -2471,12 +1791,12 @@ int RaceMode::PauseMenu(int reset, int noRestart)
     }
     m_image->Draw(DAT_0056b0ac, 0);
     {
-        float& y = *(float*)&reset; y = DAT_0056aeac * 262.0f;  // original keeps y in the dead parameter slot
+        y = DAT_0056aeac * 262.0f;  // original keeps y in the dead parameter slot
         float step = DAT_0056aeac * 42.0f;
         int sel = unk24c;
         for (int i = 0; i < 3; i++) {
             Color color;
-            color.value = (i == sel) ? DAT_00565444 : DAT_0056543c;
+            color.value = (i == sel) ? MenuColors::selected.value : MenuColors::normal.value;
             big->color = color.value;
             switch (i) {
             case 0:
@@ -2597,6 +1917,8 @@ public:
 // Pass 3 2026-11-13: six dead size() calls (not five; with the first Print/GetWidth y as a named float, the name ternary inline in Print's arguments and `step = 0` assigned at `keys:` the budget needs 6) make the backspace _Eos a call: 125 -> 20 insns differ, 960 -> 74 differing bytes, 2766 = original size. Left: x/y temp frame slots in the label Print branches (orig shares (DAT_0056aea8 * 500.0f)'s slot), prologue mouse-load order, textInput store order after profiles load, Print name-ternary arg order.
 // Pass 4 2026-11-13: `edge` removed (the repeated DAT_0056aea8 * 500.0f is now a compiler CSE temp, which puts the label-branch x spill in its slot like the original), name ternary written `!empty ? name : FUN_00405380(0x27)`: 20 -> 19 insns differ, 74 -> 77 bytes. Left: the ternary's push/branch order in the slot-name Print, inline _Eos operand order in resize(0x15), prologue mouse-load order, textInput store order, `cmp eax,esi` for if (unk240).
 // Pass 5 2026-11-14: ~20 variants (mouse = *(Vec2*)&DAT_0057ba00, clicked/clickSel/mouse order, name ternary forms incl. if/else and named temp, textInput/m_editing store order, `unk240 != zz` zero in esi): none beats 77 bytes / 19 insns; no source change kept.
+// 2026-11-18: LEVER10 forms all failed, source unchanged (77 bytes): return-branch store order / profiles hoist (no change / 733 bytes); mouse declared before clicked/clickSel and ReadMouse helper (+0..3 pad) caches unk240 in eax, 2766-2768 bytes, 87+ bytes; ResizeInline/own _Eos order 2737-2763 bytes; SlotName helper (+0..3 pad) 2757 bytes; empty-first ternary/casts 78 bytes; unk240 test spellings no change. Original has no dead parameter-slot store (no mov [esp+N],0 on the original side).
+// 2026-11-18: no AppendN in this function (it already uses the real resize/append(1,c)/assign on LapString); budget padding N=0..12 exact only at 6-7 (77 bytes); erase(length)/erase(0x15)/both/erase(size()-1) in place of resize: 2795-2831 bytes, 727+ bytes at best N; resize(length, 0) and += ch identical (77). Unchanged.
 // keyboard into m_text. Returns 1 when the menu is left.
 int RaceMode::NameMenu(int reset)
 {
@@ -2793,7 +2115,7 @@ int RaceMode::NameMenu(int reset)
     big->SetScale(DAT_0056aea8, DAT_0056aeac);
     for (int i = 0; i < 10; i++) {
         Color rowColor;
-        rowColor.value = (i == unk24c) ? DAT_00565444 : DAT_0056543c;
+        rowColor.value = (i == unk24c) ? MenuColors::selected.value : MenuColors::normal.value;
         big->color = rowColor.value;
         if (i == 0) {
             const char* label = FUN_00405380(0x19c);
@@ -3940,8 +3262,6 @@ int RaceMode::FUN_0048d7f0(bool init)
 extern int DAT_00501454;
 extern char DAT_00501472;
 extern int DAT_00501464;
-extern DWORD DAT_00565444;             // selected pause-menu entry colour
-extern DWORD DAT_0056543c;             // pause-menu entry colour
 
 // NONMATCHING: RALLYTROPHY 0x489300
 // 1644 vs 1636 bytes (+ switch tables). Control flow, EH states (HudPoint at state 0, Color at state 1),
@@ -4064,7 +3384,7 @@ menu:
         float step = DAT_0056aeac * 42.0f;
         for (int i = 0; i < 4; i++) {
             if (showRestart || i != 2) {
-                Color color(i == unk24c ? DAT_00565444 : DAT_0056543c);
+                Color color(i == unk24c ? MenuColors::selected.value : MenuColors::normal.value);
                 big->color = color.value;
                 switch (i) {
                 case 0:
@@ -4118,27 +3438,27 @@ done:
 // one per static in declaration order; the linker lays them out in reverse order after each function.
 
 // FUNCTION: RALLYTROPHY 0x48a060
-// SYMBOL: _$E64
+// SYMBOL: _$E77
 // Static destructor of FUN_004899a0
 typedef void Generated_48a060();
 
 // FUNCTION: RALLYTROPHY 0x48a910
-// SYMBOL: _$E66
+// SYMBOL: _$E79
 // Static destructor of FUN_0048a070
 typedef void Generated_48a910();
 
 // FUNCTION: RALLYTROPHY 0x48b070
-// SYMBOL: _$E68
+// SYMBOL: _$E81
 // Static destructor of FUN_0048a920 (first static)
 typedef void Generated_48b070();
 
 // FUNCTION: RALLYTROPHY 0x48b060
-// SYMBOL: _$E69
+// SYMBOL: _$E82
 // Static destructor of FUN_0048a920 (second static)
 typedef void Generated_48b060();
 
 // FUNCTION: RALLYTROPHY 0x48b050
-// SYMBOL: _$E70
+// SYMBOL: _$E83
 // Static destructor of FUN_0048a920 (third static)
 typedef void Generated_48b050();
 
@@ -4473,6 +3793,7 @@ skip:
 }
 
 // FUNCTION: RALLYTROPHY 0x48b610
-// SYMBOL: _$E64
+// SYMBOL: _$E85
 // Empty destructor thunk the function-local static `title` of 0x48b080 registers with atexit.
 typedef void Generated_48b610();
+

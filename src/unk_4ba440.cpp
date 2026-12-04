@@ -259,218 +259,36 @@ StageAnimatorBase::StageAnimatorBase()
     id = -1;
 }
 
-__declspec(naked)
-// PE transcription preserves the original x87 division and multiply operand order.
-// FUNCTION: RALLYTROPHY 0x4bb170
+// NONMATCHING: RALLYTROPHY 0x4bb170
+// Segment b-a, its length and unit direction, and the plane distance of a along it. Original keeps diff in x87
+// registers with y/z spilled through two stack temporaries (31 insns / 142 bytes differ, 152 vs 167 bytes).
 void SegmentInfo::Update()
 {
-    __asm {
-        _emit 083h
-        _emit 0ech
-        _emit 00ch
-        _emit 0d9h
-        _emit 041h
-
-        _emit 018h
-        _emit 0d9h
-        _emit 011h
-        _emit 0d9h
-        _emit 041h
-
-        _emit 01ch
-        _emit 0d9h
-        _emit 054h
-        _emit 024h
-        _emit 004h
-
-        _emit 0d9h
-        _emit 059h
-        _emit 004h
-        _emit 0d9h
-        _emit 041h
-
-        _emit 020h
-        _emit 0d9h
-        _emit 054h
-        _emit 024h
-        _emit 008h
-
-        _emit 0d9h
-        _emit 059h
-        _emit 008h
-        _emit 0d8h
-        _emit 061h
-
-        _emit 00ch
-        _emit 0d9h
-        _emit 011h
-        _emit 0d9h
-        _emit 044h
-
-        _emit 024h
-        _emit 004h
-        _emit 0d8h
-        _emit 061h
-        _emit 010h
-
-        _emit 0d9h
-        _emit 05ch
-        _emit 024h
-        _emit 000h
-        _emit 0d9h
-
-        _emit 044h
-        _emit 024h
-        _emit 008h
-        _emit 08bh
-        _emit 044h
-
-        _emit 024h
-        _emit 000h
-        _emit 0d8h
-        _emit 061h
-        _emit 014h
-
-        _emit 089h
-        _emit 041h
-        _emit 004h
-        _emit 089h
-        _emit 041h
-
-        _emit 028h
-        _emit 0d9h
-        _emit 05ch
-        _emit 024h
-        _emit 004h
-
-        _emit 0d9h
-        _emit 044h
-        _emit 024h
-        _emit 004h
-        _emit 08bh
-
-        _emit 054h
-        _emit 024h
-        _emit 004h
-        _emit 0d8h
-        _emit 04ch
-
-        _emit 024h
-        _emit 004h
-        _emit 089h
-        _emit 051h
-        _emit 008h
-
-        _emit 0d9h
-        _emit 044h
-        _emit 024h
-        _emit 000h
-        _emit 089h
-
-        _emit 051h
-        _emit 02ch
-        _emit 0d8h
-        _emit 04ch
-        _emit 024h
-
-        _emit 000h
-        _emit 0deh
-        _emit 0c1h
-        _emit 0d9h
-        _emit 0c1h
-
-        _emit 0d8h
-        _emit 0cah
-        _emit 0deh
-        _emit 0c1h
-        _emit 0d9h
-
-        _emit 0fah
-        _emit 0d9h
-        _emit 059h
-        _emit 034h
-        _emit 0d9h
-
-        _emit 059h
-        _emit 024h
-        _emit 0d9h
-        _emit 041h
-        _emit 034h
-
-        _emit 0d8h
-        _emit 03dh
-        _emit 048h
-        _emit 013h
-        _emit 04eh
-
-        _emit 000h
-        _emit 0d9h
-        _emit 0c0h
-        _emit 0d8h
-        _emit 049h
-
-        _emit 024h
-        _emit 0d9h
-        _emit 059h
-        _emit 024h
-        _emit 0d9h
-
-        _emit 0c0h
-        _emit 0d8h
-        _emit 049h
-        _emit 028h
-        _emit 0d9h
-
-        _emit 059h
-        _emit 028h
-        _emit 0d8h
-        _emit 049h
-        _emit 02ch
-
-        _emit 0d9h
-        _emit 059h
-        _emit 02ch
-        _emit 0d9h
-        _emit 041h
-
-        _emit 014h
-        _emit 0d8h
-        _emit 049h
-        _emit 02ch
-        _emit 0d9h
-
-        _emit 041h
-        _emit 010h
-        _emit 0d8h
-        _emit 049h
-        _emit 028h
-
-        _emit 0deh
-        _emit 0c1h
-        _emit 0d9h
-        _emit 041h
-        _emit 00ch
-
-        _emit 0d8h
-        _emit 049h
-        _emit 024h
-        _emit 0deh
-        _emit 0c1h
-
-        _emit 0d9h
-        _emit 059h
-        _emit 030h
-        _emit 083h
-        _emit 0c4h
-
-        _emit 00ch
-        _emit 0c3h
-    }
+    diff[0] = b[0];
+    diff[1] = b[1];
+    diff[2] = b[2];
+    diff[0] -= a[0];
+    diff[1] -= a[1];
+    diff[2] -= a[2];
+    dir[0] = diff[0];
+    dir[1] = diff[1];
+    dir[2] = diff[2];
+    len = (float)sqrt(diff[2] * diff[2] + diff[1] * diff[1] + diff[0] * diff[0]);
+    float inv = 1.0f / len;
+    dir[0] *= inv;
+    dir[1] *= inv;
+    dir[2] *= inv;
+    dist = a[2] * dir[2] + a[1] * dir[1] + a[0] * dir[0];
 }
 
 // original: 0x4ba620 etc. follow
 
-// NONMATCHING: RALLYTROPHY 0x4ba620
+struct FrW { float x, y, z; FrW(float a, float b, float c) { x = a; y = b; z = c; }
+    void operator*=(float s) { x *= s; y *= s; z *= s; }
+    float Len() { float l = y * y + z * z; return l + x * x; } };
+
+// FUNCTION: RALLYTROPHY 0x4ba620
+// 2026-11-18: MATCH. FrW (ctor z=1.0f, inline operator*= scaling x,y,z, Len() `float l = y*y + z*z; return l + x*x;`) then f = sqrt(w.Len()); radius = f.
 // 2026-11-17: `f = sqrt(..); radius = f;` gives the original's fstp st(N) tail (7 -> 6 insns); left: w.x/w.y stored (w address-taken in the original); pointer/ref/reused-t forms no better.
 // 2026-11-16 pass 3: ~40 more tail variants (x-first sums, w.z=f, float locals, inline helpers, double r, FrLen helper) gave no gain; the original keeps w.x/w.y stores (fstp/fst) that ours drops. double r reaches 6 insns but 39 bytes, still 517 vs 523.
 // Semantics complete (inline-asm Xform/Rot, EBP frame). 66->47 insns differ: i-indexed loop over planes/tplanes + if/else idx stores.
@@ -497,10 +315,10 @@ void ViewFrustum::Init(FrustumDevice* device)
     }
     farD = -planes[7];
     nearD = planes[3];
-    ScenePoint w(planes[10], planes[18], 0.0f);
+    FrW w(planes[10], planes[18], 1.0f);
     float f = farD;
-    w.x = w.x * f; w.y = w.y * f;
-    f = (float)sqrt(w.y * w.y + f * f + w.x * w.x);
+    w *= f;
+    f = (float)sqrt(w.Len());
     radius = f;
 }
 
@@ -676,42 +494,13 @@ int ViewFrustum::TestSphereMargin(const SceneBounds* b, const float* m, float ma
     return 1;
 }
 
-__declspec(naked)
-// PE observation: pass DAT_00581de8 as ECX and tail-call its 3-byte constructor at 0x490ad0.
-// FUNCTION: RALLYTROPHY 0x4bb230
-void FUN_004bb230()
-{
-    __asm {
-        _emit 0b9h
-        _emit 0e8h
-        _emit 01dh
-        _emit 058h
-        _emit 000h
-        _emit 0e9h
-        _emit 096h
-        _emit 058h
-        _emit 0fdh
-        _emit 0ffh
-    }
-}
+// Compiler-generated $E initialiser and atexit registration of this global.
+SegmentInfoGlobal DAT_00581de8;
 
-__declspec(naked)
-// PE observation: 12-byte atexit registration thunk for DAT_00581de8's static object.
+// FUNCTION: RALLYTROPHY 0x4bb230
+// SYMBOL: _$E15
+void Anchor4bb230();
+
 // FUNCTION: RALLYTROPHY 0x4bb240
-void FUN_004bb240()
-{
-    __asm {
-        _emit 068h
-        _emit 050h
-        _emit 0b2h
-        _emit 04bh
-        _emit 000h
-        _emit 0e8h
-        _emit 0b7h
-        _emit 05ah
-        _emit 000h
-        _emit 000h
-        _emit 059h
-        _emit 0c3h
-    }
-}
+// SYMBOL: _$E17
+void Anchor4bb240();

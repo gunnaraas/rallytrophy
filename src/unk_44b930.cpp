@@ -332,6 +332,7 @@ void ReplayMenu::BuildRects()
 }
 
 // NONMATCHING: RALLYTROPHY 0x44c580
+// 2026-12-03: 5 more spellings of the v -= table[rally] subtract (offset-first, (rally*63)*24, int* index, byte* deref, split locals): all 13 bytes.
 // 2026-11-16 round 11: inline helpers for rally (taking rec), the Game table read after the multiply, and later rec uses in the subtract statement were all folded or forced a reload; still 4 insns.
 // Identical size and instruction mix; only the register for the rally index in the "v -= table[rally]" step differs
 // (original edx with the Game load after the multiply, mine esi with the Game load hoisted; 13 bytes).
@@ -342,6 +343,8 @@ void ReplayMenu::BuildRects()
 // 2026-11-16: 18 more (operand order of the sum, int-cast base, 1512-byte struct-array index, off/g/x2 locals, 63*24 split) and reorder.py over the whole body (best = baseline): all 4 insns / 13 bytes.
 // 2026-11-16 pass 2 (workspace F5): 20 more (self->m_game, 63*24 split, offset-first, p[378] base, int-cast, rally assigned inside the 0xb4 call, rec alias, top-declared rec, g local, ternary/split value, int flag, temp t, re-read flagE); all 13 bytes / 4 insns or far worse.
 // 2026-11-16 pass 3 (F8, register-weight angle): ~48 more (rally local early/late/split in two, unsigned/long/const/ptr types, flag as rec->flagE, 10 operand/offset orders, records[k] re-reads, moving the v block earlier); all 4 insns / 13 bytes or far worse. rec is not in esi after the sub in the original either (reloaded later); the split is only rally dest = edx (orig) vs esi (dying rec reg, ours) because our Game load is scheduled before the multiply.
+// 2026-11-18: F5/F8/F9 pass (rally cached at 4 positions, int* alias, records[k] re-reads of flagE/value/flagD/when/rally, rec2 alias, late game local, operand order): still 13 bytes. Later rec uses are all stack reloads (rec spilled to [esp+0x1c]; esi=rec only reloaded at 0x44c5a?..sub), so no later register use of rec exists to keep esi live; records[k] re-reads grow the size 20+ bytes.
+// 2026-11-18: real std::string members on a derived local (FA3_Std, Grow/Eos via alternatename): AssignB/AppendA/AppendD/AppendC/AssignC -> real assign/append individually keep 2554B/13 bytes at N=0..8 trailing Bal(1) (no effect); AssignA -> real grows to 2594B; all converted 2561B; rally AssignB real at N>=6 shrinks to 2513B (worse). No gain, reverted.
 // original: FUN_0044c580
 void ReplayMenu::DrawField(int k)
 {

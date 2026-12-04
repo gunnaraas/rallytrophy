@@ -167,18 +167,15 @@ RainEffect::RainEffect(TextureLoader* loader, int dropCount_, int splashCount_)
     query.tris.reserve(0x200);
 }
 
-__declspec(naked)
+// The abstract base's out-of-line destructor (no callers; derived constructors keep it inline).
+// fakematch: a call with inlining off keeps the destructor out of line.
+#pragma inline_depth(0)
+void ReleaseWeatherEffect(WeatherEffect* p) { p->WeatherEffect::~WeatherEffect(); }
+#pragma inline_depth()
+
 // FUNCTION: RALLYTROPHY 0x4732a0
-// SYMBOL: Generated_4732a0
-// Plain binary observation: write WeatherEffect's vtable pointer through ECX, then return.
-// Keep this standalone ABI body separate so derived constructors retain their original inline codegen.
-void Generated_4732a0()
-{
-    __asm {
-        mov dword ptr [ecx], 04e2000h
-        ret
-    }
-}
+// SYMBOL: ??1WeatherEffect@@UAE@XZ
+typedef void Generated_4732a0();
 
 // FUNCTION: RALLYTROPHY 0x4732b0
 // SYMBOL: ??_GWeatherEffect@@UAEPAXI@Z

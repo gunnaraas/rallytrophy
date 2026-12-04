@@ -1,15 +1,15 @@
 // Networking T_56b0b8 (0x4843e0-0x4856ef): DirectPlay 8.
 #include "unk_481390.h"
+#include "gamespy.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "dplay8.h"
 
 extern const char* DAT_004fe7a0[8]; // command names (first: "connect")
-extern void FUN_004bd000();
 
 // FUNCTION: RALLYTROPHY 0x4843e0
 // original: FUN_004843e0
-// The inline store pins VC6's scheduling boundary before the first string copy.
+// The volatile m_joined store pins the scheduling boundary before the first string copy.
 // Assembly: ev_e7edf0c1386c788396302f812d79cb68be449215a9f3002adddd2dfbabb39df6
 // Pseudocode: ev_1afaf7da59c895b3f9bed067f57010ad1a993c52ce4efac8acc63aa16cd3d8f5
 T_56b0b8::T_56b0b8()
@@ -22,8 +22,7 @@ T_56b0b8::T_56b0b8()
     m_host = 0;
     m_lobbied = 0;
     unk18 = 0;
-    // Keep VC6 from scheduling the next string-copy arguments ahead of this store.
-    __asm mov dword ptr [esi+28h], edi
+    *(volatile int*)&m_joined = 0; // fakematch: scheduling barrier before the first string copy
     m_connected = 0;
     m_providerFound = 0;
     m_port = 0;
@@ -255,7 +254,7 @@ void T_56b0b8::Close()
         }
         m_connected = 0;
         if (host) {
-            FUN_0047f1a0();
+            gcd_shutdown();
         }
     }
     Release();
@@ -388,478 +387,188 @@ HRESULT T_56b0b8::OnPeerMessage(DWORD type, void* message)
 
 static const WCHAR kLobbyHostname[] = L"hostname";
 static const WCHAR kLobbyPort[] = L"port";
-__declspec(naked)
-// FUNCTION: RALLYTROPHY 0x484e70
+// NONMATCHING: RALLYTROPHY 0x484e70 built 400 vs orig 417 bytes: VC6 allocates registers differently (message pointer/ebx order, wcscpy arg regs, rally-info copy pipeline); tried temps, entry pointer, store order
 // Evidence: ev_095ffe785c74068aa82ae19ebf68dd5d1ceb7e2c287d0ff10ac3637b492a46f9
-// Preserve the observed VC6 register allocation and branch layout exactly.
-HRESULT T_56b0b8::OnLobbyMessage(DWORD, void*)
+HRESULT T_56b0b8::OnLobbyMessage(DWORD type, void* message)
 {
-    __asm {
-        mov eax, dword ptr [esp+4]
-        sub eax, 8002h
-        push ebx
-        push esi
-        push edi
-        mov esi, ecx
-        jz lobby_connect
-        dec eax
-        jnz lobby_default
-        pop edi
-        mov dword ptr [esi+8], 0
-        pop esi
-        xor eax, eax
-        pop ebx
-        ret 8
-
-    lobby_connect:
-        mov ecx, dword ptr [esp+14h]
-        mov eax, dword ptr [ecx+4]
-        mov ebx, dword ptr [ecx+8]
-        mov ecx, dword ptr [esi]
-        mov edi, dword ptr [ebx+4]
-        mov edx, dword ptr [ecx]
-        push ebp
-        mov ebp, dword ptr [esi+4]
-        push 1
-        push ebp
-        push eax
-        and edi, 1
-        push ecx
-        mov dword ptr [esi+8], eax
-        mov dword ptr [esi+234h], edi
-        call dword ptr [edx+8ch]
-        test eax, eax
-        pop ebp
-        jl lobby_error
-        test edi, edi
-        jnz lobby_host
-        mov edi, dword ptr [ebx+50h]
-        test edi, edi
-        jz lobby_names
-        lea ecx, dword ptr [esp+14h]
-        push ecx
-        lea edx, dword ptr [esp+14h]
-        push edx
-        lea ecx, dword ptr [esi+30h]
-        push ecx
-        push offset kLobbyHostname
-        mov dword ptr [esp+20h], 104h
-        mov eax, dword ptr [edi]
-        push edi
-        call dword ptr [eax+40h]
-        lea eax, dword ptr [esp+14h]
-        push eax
-        lea ecx, dword ptr [esp+14h]
-        push ecx
-        lea eax, dword ptr [esi+230h]
-        push eax
-        push offset kLobbyPort
-        mov dword ptr [esp+20h], 4
-        mov edx, dword ptr [edi]
-        push edi
-        call dword ptr [edx+40h]
-        jmp lobby_lobbied
-
-    lobby_host:
-        mov eax, dword ptr [ebx+54h]
-        mov ecx, dword ptr [eax]
-        test ecx, ecx
-        jz lobby_names
-        lea edx, dword ptr [esp+14h]
-        push edx
-        lea edx, dword ptr [esp+14h]
-        push edx
-        lea edx, dword ptr [esi+230h]
-        push edx
-        mov eax, ecx
-        push offset kLobbyPort
-        mov dword ptr [esp+20h], 4
-        mov ecx, dword ptr [eax]
-        push eax
-        call dword ptr [ecx+40h]
-
-    lobby_lobbied:
-        mov eax, 1
-        mov dword ptr [esi+14h], eax
-        mov dword ptr [esi+18h], eax
-
-    lobby_names:
-        mov eax, dword ptr [ebx+5ch]
-        test eax, eax
-        jz lobby_session
-        push eax
-        lea eax, dword ptr [esi+238h]
-        push eax
-        call wcscpy
-        add esp, 8
-
-    lobby_session:
-        mov eax, dword ptr [ebx+38h]
-        test eax, eax
-        jz lobby_data
-        push eax
-        lea ecx, dword ptr [esi+274h]
-        push ecx
-        call wcscpy
-        add esp, 8
-
-    lobby_data:
-        mov eax, dword ptr [ebx+48h]
-        test eax, eax
-        jz lobby_done
-        mov edx, dword ptr [eax+4]
-        mov ecx, dword ptr [eax]
-        mov dword ptr [esi+480h], edx
-        mov dword ptr [DAT_00501314], edx
-        mov edx, dword ptr [eax+8]
-        mov dword ptr [esi+484h], edx
-        mov dword ptr [DAT_00501318], edx
-        mov edx, dword ptr [eax+0ch]
-        mov eax, dword ptr [eax+10h]
-        mov dword ptr [esi+48ch], eax
-        mov dword ptr [DAT_00501324], eax
-        lea eax, dword ptr [ecx+ecx*4]
-        shl eax, 2
-        mov dword ptr [esi+488h], edx
-        mov dword ptr [DAT_00501320], edx
-        mov edx, dword ptr [eax+DAT_004fe7c0+4]
-        mov dword ptr [esi+47ch], ecx
-        mov ecx, dword ptr [eax+DAT_004fe7c0+8]
-        mov dword ptr [esi+490h], edx
-        mov edx, dword ptr [eax+DAT_004fe7c0+0ch]
-        mov eax, dword ptr [eax+DAT_004fe7c0+10h]
-        mov dword ptr [esi+494h], ecx
-        mov dword ptr [esi+498h], edx
-        mov dword ptr [esi+49ch], eax
-
-    lobby_default:
-    lobby_done:
-        xor eax, eax
-    lobby_error:
-        pop edi
-        pop esi
-        pop ebx
-        ret 8
+    switch (type) {
+    case 0x8002: { // DPL_MSGID_CONNECT
+        LobbyConnectMessage* msg = (LobbyConnectMessage*)message;
+        DWORD connection = msg->connection;
+        LobbyConnectSettings* settings = msg->settings;
+        DWORD size;
+        DWORD valueType;
+        m_lobbyConnection = connection;
+        int host = settings->flags & 1;
+        m_host = host;
+        HRESULT hr = m_peer->RegisterLobby(connection, m_lobby, 1);
+        if (hr < 0) {
+            return hr;
+        }
+        if (!host) {
+            IDirectPlay8Address* address = settings->hostAddress;
+            if (address) {
+                size = 0x104;
+                address->GetComponentByName(kLobbyHostname, m_hostName, &size, &valueType);
+                size = 4;
+                address->GetComponentByName(kLobbyPort, &m_port, &size, &valueType);
+                m_lobbied = 1;
+                unk18 = 1;
+            }
+        } else {
+            IDirectPlay8Address* address = settings->deviceAddresses[0];
+            if (address) {
+                size = 4;
+                address->GetComponentByName(kLobbyPort, &m_port, &size, &valueType);
+                m_lobbied = 1;
+                unk18 = 1;
+            }
+        }
+        if (settings->playerName) {
+            wcscpy(m_playerName, settings->playerName);
+        }
+        if (settings->session.sessionName) {
+            wcscpy(m_sessionName, settings->session.sessionName);
+        }
+        SessionSettings* data = (SessionSettings*)settings->session.applicationData;
+        if (data) {
+            int rally = data->rally;
+            DAT_00501314 = m_ghostMode = data->ghostMode;
+            DAT_00501318 = m_damage = data->damage;
+            DAT_00501320 = m_cars = data->cars;
+            DAT_00501324 = m_option4 = data->option4;
+            const RallyEntry* entry = &DAT_004fe7c0[rally];
+            m_rally = rally;
+            m_rallyInfo[0] = entry->info[0];
+            m_rallyInfo[1] = entry->info[1];
+            m_rallyInfo[2] = entry->info[2];
+            m_rallyInfo[3] = entry->info[3];
+        }
+        break;
     }
+    case 0x8003: // DPL_MSGID_DISCONNECT
+        m_lobbyConnection = 0;
+        break;
+    }
+    return 0;
 }
 
-__declspec(naked)
-// FUNCTION: RALLYTROPHY 0x485020
+// NONMATCHING: RALLYTROPHY 0x485020 built 939 vs orig 944 bytes: original keeps a zero in ebp (push ebp/cmp ebp) and has two dead zero stores to the settings block; locals layout/ordering of struct inits differs
 // Evidence: ev_5e1b51e2b6264b98a6ffab61f5ea16e1a79cc405cd1f8495a0388a700751e0c2
-// Naked VC6 transcription preserves the 944-byte body, including both return epilogues.
 HRESULT T_56b0b8::Start()
 {
-    __asm {
-        sub esp, 94h
-        push ebx
-        push ebp
-        push esi
-        mov esi, ecx
-        mov eax, dword ptr [esi+14h]
-        xor ebp, ebp
-        cmp eax, ebp
-        push edi
-        je start_invalid
-        cmp dword ptr [esi+1Ch], ebp
-        je start_invalid
-        mov ebx, dword ptr [esi+234h]
-        cmp ebx, ebp
-        je start_after_host_flag
-        push 1F7h
-        call FUN_0047f090
-        add esp, 4
-
-    start_after_host_flag:
-        mov eax, dword ptr [esi+47Ch]
-        lea eax, dword ptr [eax+eax*4]
-        shl eax, 2
-        mov ecx, dword ptr [eax+DAT_004fe7c0+4]
-        mov edx, dword ptr [eax+DAT_004fe7c0+8]
-        mov dword ptr [esi+490h], ecx
-        mov ecx, dword ptr [eax+DAT_004fe7c0+0Ch]
-        mov dword ptr [esi+494h], edx
-        mov edx, dword ptr [eax+DAT_004fe7c0+10h]
-        mov dword ptr [esi+498h], ecx
-        xor eax, eax
-        mov ecx, 18h
-        lea edi, dword ptr [esp+2Ch]
-        rep stos dword ptr es:[edi]
-        mov edi, dword ptr [CoCreateInstance]
-        lea eax, dword ptr [esp+14h]
-        push eax
-        push offset DAT_004e2820
-        push 1
-        push ebp
-        push offset DAT_004e2830
-        mov dword ptr [esi+49Ch], edx
-        mov dword ptr [esi+14h], ebp
-        mov dword ptr [esp+24h], ebp
-        mov dword ptr [esp+28h], ebp
-        call edi
-        cmp eax, ebp
-        jl start_error
-        mov eax, dword ptr [esp+14h]
-        mov ecx, dword ptr [eax]
-        push offset DAT_00564758
-        push eax
-        call dword ptr [ecx+34h]
-        cmp eax, ebp
-        jl start_error
-        cmp ebx, ebp
-        je start_make_host_address
-        mov ecx, dword ptr [esi+230h]
-        cmp ecx, ebp
-        lea eax, dword ptr [esi+230h]
-        je start_make_host_address
-        mov ecx, dword ptr [esp+14h]
-        mov edx, dword ptr [ecx]
-        push 2
-        push 4
-        push eax
-        push offset kLobbyPort
-        push ecx
-        call dword ptr [edx+48h]
-        cmp eax, ebp
-        jge start_prepare_settings
-        pop edi
-        pop esi
-        pop ebp
-        pop ebx
-        add esp, 94h
-        ret
-
-    start_make_host_address:
-        lea eax, dword ptr [esp+10h]
-        push eax
-        push offset DAT_004e2820
-        push 1
-        push ebp
-        push offset DAT_004e2830
-        call edi
-        cmp eax, ebp
-        jl start_error
-        mov eax, dword ptr [esp+10h]
-        mov ecx, dword ptr [eax]
-        push offset DAT_00564758
-        push eax
-        call dword ptr [ecx+34h]
-        cmp eax, ebp
-        jl start_error
-        mov edx, dword ptr [esp+10h]
-        mov ebx, dword ptr [edx]
-        lea edi, dword ptr [esi+30h]
-        push 1
-        push edi
-        call wcslen
-        mov ecx, dword ptr [esp+18h]
-        add esp, 4
-        lea eax, dword ptr [eax+eax+2]
-        push eax
-        push edi
-        push offset kLobbyHostname
-        push ecx
-        call dword ptr [ebx+48h]
-        cmp eax, ebp
-        jl start_error
-        mov ecx, dword ptr [esi+230h]
-        cmp ecx, ebp
-        lea eax, dword ptr [esi+230h]
-        je start_prepare_settings
-        mov ecx, dword ptr [esp+10h]
-        mov edx, dword ptr [ecx]
-        push 2
-        push 4
-        push eax
-        push offset kLobbyPort
-        push ecx
-        call dword ptr [edx+48h]
-        cmp eax, ebp
-        jl start_error
-
-    start_prepare_settings:
-        mov ecx, dword ptr [esi+234h]
-        xor eax, eax
-        cmp ecx, ebp
-        mov ecx, dword ptr [esp+10h]
-        setne al
-        lea ebx, dword ptr [esi+238h]
-        push 4
-        mov dword ptr [esp+30h], 60h
-        mov dword ptr [esp+8Ch], ebx
-        mov dword ptr [esp+80h], ecx
-        mov dword ptr [esp+34h], eax
-        _emit 0E8h
-        _emit 08Fh
-        _emit 0C0h
-        _emit 003h
-        _emit 000h
-        mov edx, dword ptr [esp+18h]
-        mov ecx, dword ptr [DAT_005012d0+4]
-        mov dword ptr [esp+84h], eax
-        mov dword ptr [eax], edx
-        mov eax, dword ptr [DAT_005012d0]
-        mov edx, dword ptr [DAT_005012d0+8]
-        mov dword ptr [esp+50h], eax
-        mov eax, dword ptr [DAT_005012d0+0Ch]
-        mov dword ptr [esp+58h], edx
-        mov dword ptr [esp+5Ch], eax
-        mov eax, dword ptr [esi+47Ch]
-        mov dword ptr [esp+1Ch], eax
-        mov eax, dword ptr [esi+484h]
-        lea edx, dword ptr [esi+274h]
-        mov dword ptr [esp+68h], edx
-        mov edx, dword ptr [esi+480h]
-        add esp, 4
-        mov dword ptr [esp+1Ch], edx
-        mov edx, dword ptr [esi+488h]
-        mov dword ptr [esp+20h], eax
-        mov eax, dword ptr [esi+48Ch]
-        push 80000000h
-        mov dword ptr [esp+54h], ecx
-        mov dword ptr [esp+28h], edx
-        mov dword ptr [esp+2Ch], eax
-        push ebp
-        mov ecx, 6
-        lea edx, dword ptr [esp+20h]
-        xor eax, eax
-        mov dword ptr [esp+64h], ecx
-        mov dword ptr [esp+7Ch], edx
-        lea edi, dword ptr [esp+94h]
-        rep stos dword ptr es:[edi]
-        mov eax, dword ptr [esi]
-        push ebp
-        lea edx, dword ptr [esp+98h]
-        mov edi, 1
-        push edx
-        mov dword ptr [esp+94h], 1
-        mov dword ptr [esp+44h], 48h
-        mov dword ptr [esp+48h], 4
-        mov dword ptr [esp+88h], 14h
-        mov dword ptr [esp+9Ch], 18h
-        mov dword ptr [esp+0A0h], edi
-        mov dword ptr [esp+0A4h], ebx
-        mov ecx, dword ptr [eax]
-        push eax
-        call dword ptr [ecx+50h]
-        mov ebx, eax
-        cmp ebx, ebp
-        jge start_peer_info_ok
-        pop edi
-        pop esi
-        pop ebp
-        pop ebx
-        add esp, 94h
-        ret
-
-    start_peer_info_ok:
-        mov eax, dword ptr [esi+234h]
-        cmp eax, ebp
-        mov dword ptr [esi+20h], edi
-        je start_join
-        mov edx, dword ptr [esp+38h]
-        mov ecx, dword ptr [esi+24h]
-        push ebp
-        push ebp
-        push ebp
-        or edx, 4
-        mov dword ptr [esp+44h], edx
-        mov dword ptr [ecx+84Ch], eax
-        mov ecx, dword ptr [esp+90h]
-        mov eax, dword ptr [esi]
-        mov edx, dword ptr [eax]
-        push ebp
-        push ecx
-        mov ecx, dword ptr [esp+94h]
-        push ecx
-        lea ecx, dword ptr [esp+4Ch]
-        push ecx
-        push eax
-        call dword ptr [edx+24h]
-        cmp eax, ebp
-        mov dword ptr [esi+2Ch], eax
-        jl start_error
-        mov dword ptr [esi+28h], edi
-        jmp start_cleanup
-
-    start_join:
-        mov eax, dword ptr [esi]
-        push ebp
-        mov edx, dword ptr [eax]
-        lea ecx, dword ptr [esi+0Ch]
-        push ecx
-        mov ecx, dword ptr [esp+88h]
-        mov ecx, dword ptr [ecx]
-        push ebp
-        push ebp
-        push 4
-        push offset DAT_004e24c4
-        push ebp
-        push ebp
-        push ecx
-        mov ecx, dword ptr [esp+0A0h]
-        push ecx
-        lea ecx, dword ptr [esp+5Ch]
-        push ecx
-        push eax
-        call dword ptr [edx+18h]
-        cmp eax, ebp
-        mov dword ptr [esi+2Ch], eax
-        jge start_connect_ok
-        cmp eax, 15800Eh
-        jne start_error
-        pop edi
-        pop esi
-        pop ebp
-        xor eax, eax
-        pop ebx
-        add esp, 94h
-        ret
-
-    start_connect_ok:
-        xor ebx, ebx
-
-    start_cleanup:
-        mov eax, dword ptr [esp+10h]
-        cmp eax, ebp
-        je start_cleanup_device
-        mov edx, dword ptr [eax]
-        push eax
-        call dword ptr [edx+8]
-        mov dword ptr [esp+10h], ebp
-
-    start_cleanup_device:
-        mov eax, dword ptr [esp+14h]
-        cmp eax, ebp
-        je start_delete_array
-        mov ecx, dword ptr [eax]
-        push eax
-        call dword ptr [ecx+8]
-        mov dword ptr [esp+14h], ebp
-
-    start_delete_array:
-        mov edx, dword ptr [esp+80h]
-        push edx
-        call FUN_004bd000
-        add esp, 4
-        pop edi
-        pop esi
-        pop ebp
-        mov eax, ebx
-        pop ebx
-        add esp, 94h
-        ret
-
-    start_invalid:
-        mov eax, 80070057h
-
-    start_error:
-        pop edi
-        pop esi
-        pop ebp
-        pop ebx
-        add esp, 94h
-        ret
+    if (!m_lobbied || !m_providerFound) {
+        return 0x80070057; // E_INVALIDARG
     }
+    int host = m_host;
+    if (host) {
+        gcd_init(0x1f7);
+    }
+    m_rallyInfo[0] = DAT_004fe7c0[m_rally].info[0];
+    m_rallyInfo[1] = DAT_004fe7c0[m_rally].info[1];
+    m_rallyInfo[2] = DAT_004fe7c0[m_rally].info[2];
+    m_rallyInfo[3] = DAT_004fe7c0[m_rally].info[3];
+    PlayerInfo info;
+    LobbyConnectSettings ls;
+    SessionSettings ss;
+    IDirectPlay8Address* deviceAddress;
+    IDirectPlay8Address* hostAddress;
+    memset(&ls, 0, sizeof(ls));
+    m_lobbied = 0;
+    HRESULT hr = CoCreateInstance(DAT_004e2830, 0, 1, DAT_004e2820, (void**)&deviceAddress);
+    if (hr < 0) {
+        return hr;
+    }
+    hr = deviceAddress->SetSP(&DAT_00564758);
+    if (hr < 0) {
+        return hr;
+    }
+    if (host && m_port) {
+        hr = deviceAddress->AddComponent(kLobbyPort, &m_port, 4, 2);
+        if (hr < 0) {
+            return hr;
+        }
+    } else {
+        hr = CoCreateInstance(DAT_004e2830, 0, 1, DAT_004e2820, (void**)&hostAddress);
+        if (hr < 0) {
+            return hr;
+        }
+        hr = hostAddress->SetSP(&DAT_00564758);
+        if (hr < 0) {
+            return hr;
+        }
+        hr = hostAddress->AddComponent(kLobbyHostname, m_hostName, (wcslen(m_hostName) + 1) * 2, 1);
+        if (hr < 0) {
+            return hr;
+        }
+        if (m_port) {
+            hr = hostAddress->AddComponent(kLobbyPort, &m_port, 4, 2);
+            if (hr < 0) {
+                return hr;
+            }
+        }
+    }
+    ls.size = sizeof(ls);
+    ls.flags = m_host != 0;
+    ls.hostAddress = hostAddress;
+    ls.playerName = m_playerName;
+    IDirectPlay8Address** devices = new IDirectPlay8Address*[1];
+    ls.deviceAddresses = devices;
+    devices[0] = deviceAddress;
+    ls.session.application = DAT_005012d0;
+    ss.rally = m_rally;
+    ls.session.sessionName = m_sessionName;
+    ss.ghostMode = m_ghostMode;
+    ss.damage = m_damage;
+    ss.cars = m_cars;
+    ss.option4 = m_option4;
+    ls.session.maxPlayers = 6;
+    memset(&info, 0, sizeof(info));
+    ls.session.applicationData = &ss;
+    ls.deviceAddressCount = 1;
+    ls.session.size = sizeof(SessionDesc);
+    ls.session.flags = 4;
+    ls.session.applicationDataSize = sizeof(ss);
+    info.size = sizeof(info);
+    info.infoFlags = 1;
+    info.name = m_playerName;
+    hr = m_peer->SetPeerInfo(&info, 0, 0, 0x80000000);
+    if (hr < 0) {
+        return hr;
+    }
+    HRESULT result = hr;
+    m_connected = 1;
+    if (m_host) {
+        ls.session.flags |= 4;
+        m_race->m_host = m_host;
+        hr = m_peer->Host(&ls.session, ls.deviceAddresses, ls.deviceAddressCount, 0, 0, 0, 0);
+        m_result = hr;
+        if (hr < 0) {
+            return hr;
+        }
+        m_joined = 1;
+    } else {
+        hr = m_peer->Connect(&ls.session, ls.hostAddress, *ls.deviceAddresses, 0, 0, &DAT_004e24c4, 4, 0, 0,
+                             &m_asyncOperation, 0);
+        m_result = hr;
+        if (hr < 0) {
+            if (hr != 0x15800e) {
+                return hr;
+            }
+            return 0;
+        }
+        result = 0;
+    }
+    if (hostAddress) {
+        hostAddress->Release();
+        hostAddress = 0;
+    }
+    if (deviceAddress) {
+        deviceAddress->Release();
+        deviceAddress = 0;
+    }
+    operator delete(ls.deviceAddresses);
+    return result;
 }
 
 // FUNCTION: RALLYTROPHY 0x4853d0

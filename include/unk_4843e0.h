@@ -66,8 +66,6 @@ extern int DAT_00501314;        // game options shared with the session (see m_g
 extern int DAT_00501318;
 extern int DAT_00501320;
 extern int DAT_00501324;
-void FUN_0047f1a0();            // called after closing a hosted session
-void FUN_0047f090(int);         // called with 0x1f7 before hosting
 extern const DWORD DAT_004e24c4; // 0x10002: connect data (checked by the host's INDICATE_CONNECT)
 
 // DPN_PLAYER_INFO.
@@ -124,6 +122,13 @@ struct LobbyConnectSettings {
     IDirectPlay8Address** deviceAddresses;
     DWORD deviceAddressCount;
     WCHAR* playerName;
+};
+
+// DPL_MESSAGE_CONNECT: a lobby launched the game.
+struct LobbyConnectMessage {
+    DWORD size;
+    DWORD connection;
+    LobbyConnectSettings* settings;
 };
 
 // DPN_SERVICE_PROVIDER_INFO (0x20 bytes).

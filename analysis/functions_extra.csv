@@ -383,3 +383,4 @@ entry,size,note
 0x4a17a0,10,trivial static constructor and destructor registration wrapper
 0x4a17d0,1,trivial static destructor callback (data referenced at 0x4a17c0)
 0x4a17e0,10,ParticlePool constructor and destructor registration wrapper
+0x402d00,108,HashMap destructor (data referenced by the atexit thunk at 0x41ba40)

@@ -129,7 +129,7 @@ public:
     BYTE unka4[0xa8 - 0xa4];
     float throttle;                    // 0xa8
     float brake;                       // 0xac
-    int unkb0;                         // 0xb0
+    float unkb0;                       // 0xb0
     float unkb4, unkb8;                // 0xb4
     int unkbc, unkc0;                  // 0xbc
     int unkc4;                         // 0xc4
@@ -297,7 +297,7 @@ public:
     void FUN_00468720(float dt);       // 0x468720: stuck detection
     void FUN_004689b0(int ms);         // 0x4689b0: checkpoint / lap tracking
     // work group S5 (unk_468c40.cpp, model parts)
-    void FUN_004691e0(int cockpit);    // 0x4691e0
+    void SetCockpitView(int cockpit);    // 0x4691e0
     // Work group S6/S8 (0x469630-0x46a89f): render transforms, lighting, shadow, surface mix, gauges.
     void FUN_004699d0(int a, int b);   // 0x4699d0
     void FUN_00469ea0(float k);        // 0x469ea0
@@ -365,6 +365,7 @@ public:
     Vec3(const Vec3& o) { x = o.x; y = o.y; z = o.z; }
     ~Vec3() {}
     float Length() const { return (float)sqrt(x * x + y * y + z * z); }
+    float SquaredLength() const { return x * x + y * y + z * z; }
     float X() const { return x; }
     float Y() const { return y; }
     float Z() const { return z; }
@@ -444,7 +445,7 @@ public:
     void FUN_00416ec0(void* data);     // 0x416ec0
     void FUN_00416ef0(int mode);       // 0x416ef0
     void FUN_00417540(class Player* player, int time, int dt); // 0x417540
-    Checkpoint* FUN_00414dc0(Vec3* position, int flag); // nearest checkpoint
+    Checkpoint* NearestCheckpoint(Vec3* position, int flag); // nearest checkpoint
     void FUN_004112e0(int dt);
     void FUN_004160c0(int dt);         // 0x4160c0: advance the stage by dt ms
     void FUN_00416010();               // 0x416010: begin the race loop
@@ -638,24 +639,48 @@ inline void SetRect(Vec2* v, float x, float y, float w, float h)
     SetQuad(v, x, y, x + w, y + h);
 }
 
-// A texture loaded from a file (0x68 bytes; 0x4a8030 module).
-class Texture {
-public:
-    Texture(const char* file, int format, int mipmaps); // 0x4a8030
-    Texture(const char* name);         // 0x4a7fd0: empty texture with a name (ParallelShadow)
-    virtual ~Texture();
-    void Upload(class RenderDevice* device); // 0x4a8350
-    BYTE unk04[0x68 - 4];
+#include "texture.h"
+
+// A 2D sprite/material (0xd4 bytes; ctors 0x4a8580/0x4a85e0, dtor 0x4a86d0).
+#ifdef SPRITE_EH_LAYOUT
+// Four floats (colour or rectangle); indexable, copied as a 16-byte struct.
+struct SpriteColor {
+#ifdef SPRITE_EH_LAYOUT
+    SpriteColor() {}                   // empty ctor/dtor: each member is an EH unwind state of Sprite's ctor
+    ~SpriteColor() {}
+#endif
+    operator float*() { return v; }
+    operator const float*() const { return v; }
+    operator volatile float*() volatile { return v; }
+    float v[4];
 };
 
-// A 2D sprite/material (0xd4 bytes; ctor 0x4a85e0, dtor 0x4a86d0).
+// Empty base with an (empty) destructor: gives Sprite's constructor its sixth EH unwind state without changing the layout.
+// Only the translation unit that defines the Sprite constructor/destructor (define SPRITE_EH_LAYOUT) sees the
+// unwind states; elsewhere the extra destructors would change the callers' code.
+struct SpriteBase {
+    ~SpriteBase() {}
+};
+
+#endif
+
+#ifdef SPRITE_EH_LAYOUT
+class Sprite : public SpriteBase {
+#else
 class Sprite {
+#endif
 public:
     Sprite();                          // 0x4a8580
-    Sprite(const char* name);
-    ~Sprite();
+    Sprite(const char* name);          // 0x4a85e0
+    ~Sprite();                         // 0x4a86d0
+#ifdef SPRITE_EH_LAYOUT
+    void InitDefaults();               // 0x4a8710
+    void Assign(const Sprite* other);  // 0x4a87f0
+#endif
     Texture* texture;                  // 0x00
-    BYTE unk04[0x0c];
+    int unk04;                         // 0x04
+    int unk08;                         // 0x08
+    int unk0c;                         // 0x0c
     int unk10;                         // 0x10
     int unk14;                         // 0x14
     int unk18;                         // 0x18
@@ -665,20 +690,39 @@ public:
     int unk28;                         // 0x28
     int unk2c;
     int unk30;                         // 0x30
-    BYTE unk34[4];
+    int unk34;                         // 0x34
     int unk38;                         // 0x38
     int unk3c;                         // 0x3c
+#ifdef SPRITE_EH_LAYOUT
+    SpriteColor unk40;                 // 0x40
+    SpriteColor unk50;                 // 0x50
+    SpriteColor unk60;                 // 0x60
+    SpriteColor unk70;                 // 0x70
+#else
     float unk40[4];                    // 0x40
     float unk50[4];                    // 0x50
     float unk60[4];                    // 0x60
     float unk70[4];                    // 0x70
-    BYTE unk80[4];
+#endif
+    int unk80;                         // 0x80
     int unk84;                         // 0x84
-    BYTE unk88[0x10];
+#ifdef SPRITE_EH_LAYOUT
+    SpriteColor unk88;                 // 0x88
+#else
+    float unk88[4];                    // 0x88
+#endif
     int unk98;                         // 0x98
     int unk9c;                         // 0x9c
     int unka0;                         // 0xa0
-    BYTE unka4[0xd4 - 0xa4];
+    std::string name;                  // 0xa4
+    int unkb4;                         // 0xb4
+    int unkb8;                         // 0xb8
+    int unkbc;                         // 0xbc
+    int unkc0;                         // 0xc0
+    int unkc4;                         // 0xc4
+    int unkc8;                         // 0xc8
+    int unkcc;                         // 0xcc
+    int unkd0;                         // 0xd0
 };
 
 // The game's text renderer (another module).
@@ -940,6 +984,8 @@ public:
     unsigned int Size() const;
     iterator Erase(iterator first, iterator last);
     void Destroy(iterator first, iterator last);
+    void Insert(iterator pos, unsigned int n, Player* const& x); // the shared fill-insert instance (0x4bc680), out of line
+    void PushBack(Player* const& x) { Insert(end(), 1, x); }
     // resize(n) with size() inline: the default argument gives the zeroed stack slot before the erase.
     void ResizeA(unsigned int n, Player* const& x = (Player*)0)   // erase out of line (0x484380)
     {
@@ -1071,7 +1117,7 @@ public:
     virtual void SendState(int state); // slot 29
 
     PlayerVector m_players;            // 0x04
-    std::vector<Player*> m_localPlayers; // 0x14
+    PlayerVector m_localPlayers;       // 0x14
     Player* m_localPlayer;             // 0x24
     int unk28;                         // 0x28
     int unk2c;                         // 0x2c
@@ -1377,8 +1423,8 @@ public:
     int unk850;                        // 0x850
     int unk854;                        // 0x854
     int unk858;                        // 0x858
-    int unk85c;                        // 0x85c
-    int unk860;                        // 0x860
+    volatile int unk85c;               // 0x85c; fakematch: volatile, SetHost loads DAT_0056b0b8 after this store
+    volatile int unk860;               // 0x860; fakematch: volatile, AddPlayer stores it before the m_host load
     int unk864;                        // 0x864
     int unk868;                        // 0x868
     int unk86c;                        // 0x86c
@@ -1479,11 +1525,7 @@ extern int DAT_004ffaac;               // next screenshot number
 extern int DAT_005654fc, DAT_00565500, DAT_00565504, DAT_00565508;
 extern int DAT_0056b0d0;               // accumulated race-loop time (ms)
 extern int DAT_004e2424[];             // lag limit (ms) per DAT_00501324 setting
-void FUN_0047f300(DWORD id);           // called when a player leaves a hosted game
-void FUN_0047ef80(const char* a, void* name, char* text); // GameSpy gcd_compute_response (gcdkeyc.c, third-party SDK; not decompiled, see analysis/range-47c460.md)
-void FUN_0047f1c0(DWORD id, unsigned long address, void* name, char* text, void (*callback)(int, int, int, Player*), Player* player);
-void FUN_0047f3b0();
-void ServiceCallback(int, int status, int, Player* player); // 0x483980
+void ServiceCallback(int, int status, const char*, void* instance); // 0x483980 (gcd_authenticate_user callback; instance is the Player)
 
 // A std::string (VC6 layout) of the camera whose _Grow and _Eos the original calls out of line.
 class CameraName {

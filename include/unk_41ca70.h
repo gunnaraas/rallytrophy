@@ -52,12 +52,7 @@ struct Tri3 {                   // 0x34-byte triangle helper (0x4b5920)
     float EdgeDist(const float* a, const float* b, float* out, float* nrm);       // 0x4b6800
 };
 
-struct EdgeSet {                // DAT_00508510 (ctor 0x402ca0)
-    void Clear();                           // 0x402d70
-    void Add(void* tri, int* edge);         // 0x402da0
-    int Has(void* tri, int* edge);          // 0x402e40
-};
-extern EdgeSet DAT_00508510_;
+extern struct HashMap DAT_00508510;   // edge-pair set (src/unk_41b9e0.cpp)
 
 class ColBody {                 // the car rigid body (CarBody in unk_41b9e0.h)
 public:

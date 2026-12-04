@@ -3,6 +3,7 @@
 // Types for 0x40a850 (a "tumbling body" prop that collides with a list of cars). Layouts from pseudocode.
 #include <vector>
 #include "unk_481390.h"
+#include "unk_40a850_query.h"
 
 struct U40A850Box {
     char unk0[4];
@@ -61,14 +62,8 @@ struct U40A850List {
     virtual int Accept(U40A850Item* it);  // 0x38
     U40A850Vec items;                 // 0x04
 };
-struct U40A850Query {
-    PlayerVector v;                   // 0x00
-    char unk10[4];
-    float minX, minY, minZ;           // 0x14
-    float maxX, maxY, maxZ;           // 0x20
-    void* sphere;                     // 0x2c
-    int mode;                         // 0x30
-};
+// The shared query object at 0x508298: a static data member (guarded destructor), defined in src/unk_409690.cpp.
+struct U40A850Pool { static U40A850Query Shared; };
 struct U40A850Stage { void Collect(U40A850Query* q, float* sphere); }; // 0x4114c0
 struct U40A850Prop {
     char unk0[0x4c];

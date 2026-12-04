@@ -11,106 +11,26 @@ extern char DAT_004ff5d0[];            // "Track1Rate1" (digits patched)
 extern int DAT_00501460;
 extern int DAT_0050132c;
 
-__declspec(naked)
-// PE transcription preserves the original constant-load scheduling and 32-entry loop.
-// FUNCTION: RALLYTROPHY 0x490950
+// NONMATCHING: RALLYTROPHY 0x490950
+// built 0x5f vs orig 0x5e bytes: original keeps -5000 in edx with immediate zero stores and walks the loop from
+// received[0] (+0xb9c for pending); VC6 re-materialises -5000, xors a zero register and walks from pending[0].
+// 2026-12-03: now 87 vs 94 bytes, 73 differ (the loop is identical; only the prologue differs: original holds eax=-6000 and
+// edx=-5000 together so no register is free for a zero and the three zero stores stay immediates). Tried ~30 shapes: chained
+// assignments, int locals for the constants, store/decl order, reading time back for unkb88, bool for unk1768: all 73.
 void SampleBuffer::Reset()
 {
-    __asm {
-        _emit 0b8h
-        _emit 090h
-        _emit 0e8h
-        _emit 0ffh
-        _emit 0ffh
-        _emit 0bah
-        _emit 078h
-        _emit 0ech
-        _emit 0ffh
-        _emit 0ffh
-        _emit 089h
-        _emit 081h
-        _emit 03ch
-        _emit 017h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 081h
-        _emit 038h
-        _emit 017h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 081h
-        _emit 08ch
-        _emit 00bh
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 081h
-        _emit 024h
-        _emit 017h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 051h
-        _emit 004h
-        _emit 089h
-        _emit 091h
-        _emit 088h
-        _emit 00bh
-        _emit 000h
-        _emit 000h
-        _emit 0c7h
-        _emit 081h
-        _emit 0a0h
-        _emit 00bh
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 0c7h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 0c6h
-        _emit 081h
-        _emit 068h
-        _emit 017h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 08dh
-        _emit 041h
-        _emit 008h
-        _emit 0b9h
-        _emit 020h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 0bah
-        _emit 048h
-        _emit 0f4h
-        _emit 0ffh
-        _emit 0ffh
-        _emit 089h
-        _emit 090h
-        _emit 09ch
-        _emit 00bh
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 010h
-        _emit 083h
-        _emit 0c0h
-        _emit 05ch
-        _emit 049h
-        _emit 075h
-        _emit 0f2h
-        _emit 0c3h
+    unk173c = -6000;
+    unk1738 = -6000;
+    unkb8c.value[0] = -6000;
+    unk1724.value[0] = -6000;
+    time = -5000;
+    unkb88 = -5000;
+    unkba0 = 0;
+    count = 0;
+    unk1768 = 0;
+    for (int i = 0; i < 32; i++) {
+        pending[i].time = -3000;
+        received[i].time = -3000;
     }
 }
 
@@ -307,6 +227,7 @@ extern int DAT_00501454;
 extern int DAT_00501458;
 
 // NONMATCHING: RALLYTROPHY 0x491130
+// 2026-11-18: ~60 variants (decl order a,mode,b; flag=(int)setup / chained zero stores; mode=flag-derived; extra real uses of setup via ||!setup; mode/setup types; setup += forms; setup-first/mode-first decls) all stay 38 bytes or worse (39-157); mode/setup stay swapped.
 // 2026-11-17 (Claude): all 6 orders of the local-branch assignments x 4 orders of the unk40==2 block: 14-15 insns, mode/setup stay esi<->ebp swapped.
 // 2026-11-17: new Car in a local (Car* c; car = c; c->player = this) 17 -> 14 insns; ~25 more (setup/mode decl order, += setup, ternary mode, self copy, helper) keep setup/mode swapped (ebp/esi).
 // 2026-11-12: all 16 placements of the a/b/mode/flag initialisers (declaration vs both branches) tried; the declaration form (17 insns) stays best.
@@ -477,12 +398,14 @@ int Player::FUN_00491f70()
 #define K127 (1.0f / 127)
 
 // NONMATCHING: RALLYTROPHY 0x491c10
+// 2026-12-03: 8 more (int temps for the value[4]-128 terms, s4 accumulator, /127.0f, d4 temp, early copyFrom const copies, (void)copyFrom): still 9 bytes.
 // 2026-11-16 (F7): accumulator form (float s0=b0; s0-=a0; s0*=inv) for s0,s1 moves the copyFrom mov/test one slot earlier: 2 -> 1 insn differ (9 bytes); a third slot is not reachable (~270 accumulator/double combos).
 // 2026-11-16 (F13): ~50 more with static inline FREE helper wrapping (each slope alone, s2..s4, s0..s4, final fsub/fmul pair, offset store block, return and by-ref forms): best stays 1 insn; return-form (b-a)*inv helper worsens to 2.
 // 2026-11-16 (F10): ~200 more: cf as bool/int/inline-helper (local struct Get, by value and by ref) at all 19 statement positions, constant-first s2..s4, if (Get(copyFrom)), mixed accumulator/inv-first/inv*x forms: test never moves, 1 insn stays.
 // Tried 2026-10-30 night: bool/int copy of copyFrom, inline slopes (worse), ternary offset temps (worse), volatile copy (worse); the mov ecx,[esp+30h]/test still sits after the fsub/fmul pair instead of before them.
 // Tried 2026-10-31 re-pass: volatile copyFrom read at 8 positions (best case moves mov+test one slot too early, 2 insns), split slope decls, plain int copy; permute.py -r 40 found nothing better than the (2,8) baseline.
 // 2026-11-16 (round 32): ~45 more variants (copyFrom copy local at every statement boundary incl. const/!!/unsigned/const param, slopes inline/declared per store, product order, two-if split, goto): all stay at 2 insns; the test position never moves.
+// 2026-11-18: double-temp lever (L1) on s0..s4 / inv as double (invd, 3 casts) / interleaved stores / ~14 accumulator shapes / inv declaration position: ~700 compiles, none below 1 pair (2 lines, raw 2); double forms only push the pair later (4-9 lines).
 // 473 vs 473 bytes, 8 bytes differ: the original loads and tests copyFrom (mov ecx,[esp+30h]; test)
 // one FPU op earlier than any source ordering tried (temps, copy local, reordered stores).
 // Turns the u8 fields of two samples into per-field slopes (per ms) and offsets. cdecl.
@@ -557,6 +480,7 @@ void Player::FUN_00491620(const void* packet)
 // the Stage lives in ebp and is spilled around the idiv).
 // Tried 2026-10-30 night: ~25 variants (decl order, size reuse, case 4 as length=3;break); length=3;break took 36->25 insns differ (380 vs 388 bytes); case 2 still allocates time/total swapped and the original spills the Stage into the size arg slot [esp+0x18], not reproduced.
 // Tried 2026-10-31 re-pass: ~34 more variants (volatile spill of Stage into the size slot via *(Stage* volatile*)&size, element-in-local for the delta sub, case 3 temp/volatile-store copies, decl/statement order of total/distance/time, size-as-return); none beat 25 insns differ; the volatile spill gets the [esp+0x18] store but then total/time registers and the idiv-region ordering diverge (stage ends in ecx/eax not ebp).
+// 2026-12-03: 30 more shapes of the `delta -=` conditional (if/ternary/!(<=)/idx local/decl order/pointer): the ternary stays best (384, 16 insns); the if forms drop to 380/25.
 // 2026-11-15 (round 17): case 3 load-order locals, if-form/goto/pointer-out/combined-expression delta: none below 16 insns.
 // Handles one network message about this player and returns its length.
 // 2026-11-11: the lap delta as `delta -= sections > 0 ? unk1884[...] : 0` puts time in edi and total in esi as in the

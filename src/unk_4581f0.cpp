@@ -5,8 +5,6 @@
 #include "rallytrophy.h"
 
 extern float DAT_004e13a0;
-extern "C" int fun_004ad1d0();
-extern "C" int fun_0041d7d0();
 
 // The terrain/stage object at Car+0x14fc: collects the surface triangles inside a sphere.
 struct M2_Sphere {
@@ -40,7 +38,8 @@ struct M2_Box {
 struct M2_Body {
     BYTE unk0[0x14];
     float pos[3];                      // 0x14
-    BYTE unk20[0x234 - 0x20];
+    float mat[3][4];                   // 0x20 (rows 0x10 apart)
+    BYTE unk50[0x234 - 0x50];
     M2_Box* box;                       // 0x234
     int FUN_0041d7d0(M2_Body* other, int flag);     // 0x41d7d0: body collision
     void FUN_0041fc60(void* car, M2_Stage* stage);  // 0x41fc60
@@ -209,92 +208,28 @@ void Car::FUN_004581f0()
 
 // Tests this car against another: when the bodies are close enough and their boxes overlap, both count a hit.
 // original: FUN_00458590
-__declspec(naked)
-// FUNCTION: RALLYTROPHY 0x458590
+// NONMATCHING: RALLYTROPHY 0x458590 (246/246 bytes, 18 differing: register naming only - ours keeps a/b/this in ebx/edi/ebp, original esi/edi/ebp with ebx a temp in the box call. History: 242 vs 246 with a/b/this in ebx/ebp/..., original keeps other on the stack; the `boxA`/`boxB` locals fixed the size, `b` declared before `a` cut 35 -> 18; tried this/other cast forms, increment orders, hoisting boxes, pos/mat locals; 2026-12-03 sb: ~15 more forms - other/this locals in 6 orders, no box locals (242 bytes), bare b/a declarations, hits += 1, pos as scalar diffs: all 18-35)
 int Car::FUN_00458590(Car* other)
 {
-    __asm {
-        push -1
-        push 0x4da878
-        mov eax, dword ptr fs:[0]
-        push eax
-        mov dword ptr fs:[0], esp
-        sub esp, 0xc
-        mov eax, dword ptr [esp + 0x1c]
-        push ebp
-        mov ebp, ecx
-        push esi
-        mov esi, dword ptr [ebp + 0x24]
-        mov edx, dword ptr [esi + 0x18]
-        fld dword ptr [esi + 0x14]
-        lea ecx, [esi + 0x14]
-        push edi
-        mov edi, dword ptr [eax + 0x24]
-        mov eax, dword ptr [ecx + 8]
-        mov dword ptr [esp + 0x10], edx
-        mov dword ptr [esp + 0x14], eax
-        fsub dword ptr [edi + 0x14]
-        lea edx, [edi + 0x14]
-        mov dword ptr [esp + 0x20], 0
-        fstp dword ptr [esp + 0xc]
-        fld dword ptr [esp + 0x10]
-        fsub dword ptr [edx + 4]
-        fstp dword ptr [esp + 0x10]
-        fld dword ptr [esp + 0x14]
-        fsub dword ptr [edx + 8]
-        fst dword ptr [esp + 0x14]
-        fmul dword ptr [esp + 0x14]
-        fld dword ptr [esp + 0x10]
-        fmul dword ptr [esp + 0x10]
-        faddp st(1), st
-        fld dword ptr [esp + 0xc]
-        fmul dword ptr [esp + 0xc]
-        faddp st(1), st
-        fcomp dword ptr [DAT_004e13a0]
-        fnstsw ax
-        test ah, 0x41
-        je car_collision_done
-        mov eax, dword ptr [esi + 0x234]
-        push ebx
-        mov ebx, dword ptr [edi + 0x234]
-        push edx
-        push ecx
-        lea ecx, [edi + 0x20]
-        push ecx
-        lea edx, [esi + 0x20]
-        push edx
-        add ebx, 4
-        add eax, 4
-        push ebx
-        push eax
-        call fun_004ad1d0
-        add esp, 0x18
-        test eax, eax
-        pop ebx
-        je car_collision_done
-        push 1
-        push edi
-        mov ecx, esi
-        call fun_0041d7d0
-        test eax, eax
-        je car_collision_done
-        mov eax, dword ptr [esp + 0x28]
-        mov edx, dword ptr [ebp + 0x14f4]
-        mov ecx, dword ptr [eax + 0x14f4]
-        inc edx
-        inc ecx
-        mov dword ptr [ebp + 0x14f4], edx
-        mov dword ptr [eax + 0x14f4], ecx
-    car_collision_done:
-        mov ecx, dword ptr [esp + 0x18]
-        pop edi
-        pop esi
-        xor eax, eax
-        pop ebp
-        mov dword ptr fs:[0], ecx
-        add esp, 0x18
-        ret 4
+    M2_Car* v = (M2_Car*)this;
+    M2_Body* b = ((M2_Car*)other)->body;
+    M2_Body* a = v->body;
+    Vec3 d = *(Vec3*)a->pos;
+    d -= *(Vec3*)b->pos;
+    float q = d.z * d.z;
+    q = d.y * d.y + q;
+    q = d.x * d.x + q;
+    if (q <= DAT_004e13a0) {
+        float* boxA = (float*)a->box + 1;
+        float* boxB = (float*)b->box + 1;
+        if (FUN_004ad1d0(boxA, boxB, a->mat[0], b->mat[0], a->pos, b->pos)) {
+            if (a->FUN_0041d7d0(b, 1)) {
+                v->hits++;
+                ((M2_Car*)other)->hits++;
+            }
+        }
     }
+    return 0;
 }
 
 // Applies the collisions counted since the last call to the body.

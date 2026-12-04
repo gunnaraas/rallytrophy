@@ -23,6 +23,7 @@ extern "C" void fun_004c1998();
 // 2026-11-11: counts, owner and array pointers through this->mesh (no volatile reloads) and the tail stores in the
 // original order (unk70[2] and viewCount right after the unk60 block): 357 -> 344 bytes differ; the head now matches
 // up to the quad loop, whose FPU/store interleaving is the remaining difference.
+// 2026-11-18: double u0/v0 -> raw 95->146; double u1/v1 -> 161; u1/v1 swapped or u0 copy -> 95 (no gain); *v before *u -> 127. No stack-held-scale form applies here.
 WindowRain::WindowRain(int count)
 {
     drops = 0;
@@ -157,6 +158,8 @@ void WindowRain::vf6(RenderDevice* device, Camera* camera, int unused)
 // Tried 2026-11-01: cursor float* cz=&s->world.z re-derived in the for-increment (keeps edx=s and ecx separate), dy declared after the right/up constant stores, drops loop as indexed dr=&drops[j]; 72->36 insns, size 955 matches. Left: bounds-copy register rotation (orig starts eax, ours edx; bounds.w/struct copy/vmd/reverse order no help), zero/imm store order in loop, add ecx,0x2c vs lea ecx,[edx+0x10]; volatile barriers on cz stores only reach 34.
 // Pass 2026-11-13: for-increment `cz = &(s + 1)->world.z, s++, src++` (8 -> 7 insns differ, 45 -> 41 bytes). ~120 store-order permutations, loop-init placement, `cz += 11`/char* strides (949 bytes), `cz += 0` tried: no better.
 // Pass 2026-11-16 (helper lever): inline-helper wrapping of 100.0 stores, 1.0/0.0 stores, vertex copy+zeros, dy placement, loop-init order: all stay 41 bytes / 7 insns; swapping angleA/cz[-3] or hoisting dy is worse (9-25 insns). Left: cmp ebp,edi above src load, 100.0 store order, lea vs add.
+// 2026-11-18: `double dyd = cz[-1]-viewPos[0].y;` declared right after cz[1]=1.0f, `float dy = (float)dyd;` after the cz[2]/cz[5]/cz[4] stores (F2/F7): 41 -> 31 bytes, size 955. Failed: `if (n>0)` guard around loop (compiler hoists init anyway), cz += 11 in any order (949, merges s into ecx-0x10), cz = (float*)((int)cz+0x2c), s derived from cz, cz re-derived after s++ (35), 100.0 swap/chain (47), dx as double, ~240 store-order permutations of 100/cz1/cz2/cz5/cz4 + dyd position (none under 31). Left: cmp placement, 100.0 order, cz5/cz2 order, lea vs add.
+// 2026-12-03: Update's idioms tried, no gain: do-while with separate `left` counter (931 bytes, 520 differ), `vc` local, `1 < viewCount`/`>= 2`/`!= 1`, dx/dy operand order, `a = b = 100.0f` chains, `cz[6] = cz[3] = 0` chains: all 31 bytes or worse.
 void WindowRain::Init(RainScene* scene)
 {
     int i = 0;
@@ -210,21 +213,23 @@ void WindowRain::Init(RainScene* scene)
     float max0 = viewRange[0].x > viewRange[0].y ? viewRange[0].x : viewRange[0].y;
     float min1 = viewRange[1].x < viewRange[1].y ? viewRange[1].x : viewRange[1].y;
     float max1 = viewRange[1].x > viewRange[1].y ? viewRange[1].x : viewRange[1].y;
+    int j = 0;
+    if (n > 0) {
     RainSpot* s = spots;
     float* cz = &s->world.z;
     Vec3* src = md->vertices;
-    int j;
-    for (j = 0; j < n; j++, cz = &(s + 1)->world.z, s++, src++) {
+    for (; j < n; j++, cz = &(s + 1)->world.z, s++, src++) {
         cz[-2] = src->x; cz[-1] = src->y; cz[0] = src->z;
         cz[3] = 0.0f;
         cz[6] = 0.0f;
         float dx = cz[-2] - viewPos[0].x;
         s->angleA = 100.0f; cz[-3] = 100.0f;
         cz[1] = 1.0f;
+        double dyd = cz[-1] - viewPos[0].y;
         cz[2] = 0.0f;
         cz[5] = 1.0f;
         cz[4] = 0.0f;
-        float dy = cz[-1] - viewPos[0].y;
+        float dy = (float)dyd;
         float d = dy * dy + dx * dx;
         if (d >= r1 && d <= r2) {
             float ang = (float)atan2(dy, dx);
@@ -244,6 +249,7 @@ void WindowRain::Init(RainScene* scene)
             }
         }
     }
+    }
     RainDrop* dr;
     for (j = 0; j < dropCount; ++j) {
         dr = &drops[j];
@@ -255,89 +261,32 @@ void WindowRain::Init(RainScene* scene)
 static const float kTwo = 2.0f; // 0x4e2064
 
 // original: FUN_00476fa0
-__declspec(naked)
 // FUNCTION: RALLYTROPHY 0x476fa0
+// Matched: `d->age = (age = step + d->age)` (parenthesised chain gives fst/fstp) and a separate `left = n` loop counter (eax -> ebx copy).
 void WindowRain::Update(float dt, float xMin, float xMax, float yMin, float yMax)
 {
-    __asm {
-        push ebp
-        mov ebp, esp
-        and esp, 0xfffffff8
-        sub esp, 0xc
-        fld dword ptr [ebp + 8]
-        push ebx
-        fdiv dword ptr [kTwo]
-        push esi
-        push edi
-        mov edi, ecx
-        mov eax, dword ptr [edi + 0x230]
-        test eax, eax
-        fstp dword ptr [esp + 0x14]
-        jle window_rain_done
-        mov esi, dword ptr [edi + 0x238]
-        mov ebx, eax
-    window_rain_loop:
-        fld dword ptr [esp + 0x14]
-        fadd dword ptr [esi]
-        fst dword ptr [esp + 0x10]
-        fstp dword ptr [esi]
-        fld dword ptr [esp + 0x10]
-        fcomp dword ptr [DAT_004e1348]
-        fnstsw ax
-        test ah, 1
-        je window_rain_recycle
-        mov ecx, dword ptr [esi + 4]
-        fld dword ptr [ecx]
-        fcomp dword ptr [ebp + 0xc]
-        fnstsw ax
-        test ah, 1
-        jne window_rain_check_second_view
-        fld dword ptr [ecx]
-        fcomp dword ptr [ebp + 0x10]
-        fnstsw ax
-        test ah, 0x41
-        jne window_rain_recycle
-    window_rain_check_second_view:
-        cmp dword ptr [edi + 0x1f8], 2
-        jne window_rain_advance
-        fld dword ptr [ecx + 4]
-        fcomp dword ptr [ebp + 0x14]
-        fnstsw ax
-        test ah, 1
-        jne window_rain_advance
-        fld dword ptr [ecx + 4]
-        fcomp dword ptr [ebp + 0x18]
-        fnstsw ax
-        test ah, 0x41
-        je window_rain_advance
-    window_rain_recycle:
-        fld dword ptr [esp + 0x10]
-        sub esp, 8
-        fstp qword ptr [esp]
-        call fun_004c1404
-        fsubr dword ptr [esp + 0x18]
-        add esp, 8
-        fstp dword ptr [esi]
-        call fun_004c1998
-        cdq
-        idiv dword ptr [edi + 0x234]
-        lea eax, [edx + edx*4]
-        lea ecx, [edx + eax*2]
-        mov edx, dword ptr [edi + 0x23c]
-        lea eax, [edx + ecx*4]
-        mov dword ptr [esi + 4], eax
-    window_rain_advance:
-        add esi, 8
-        dec ebx
-        jne window_rain_loop
-    window_rain_done:
-        pop edi
-        pop esi
-        pop ebx
-        mov esp, ebp
-        pop ebp
-        ret 0x14
-        }
+    float step = dt / kTwo;
+    int n = dropCount;
+    if (n > 0) {
+        RainDrop* d = drops;
+        int left = n;
+        do {
+            float age;
+            d->age = (age = step + d->age);
+            bool recycle = age >= DAT_004e1348;
+            if (!recycle) {
+                RainSpot* sp = d->spot;
+                recycle = (sp->angleA >= xMin && sp->angleA <= xMax)
+                    || (viewCount == 2 && sp->angleB >= yMin && sp->angleB <= yMax);
+            }
+            if (recycle) {
+                d->age = age - (float)floor(age);
+                int r = rand() % spotCount;
+                d->spot = &spots[r];
+            }
+            d++;
+        } while (--left);
+    }
 }
 
 // FUNCTION: RALLYTROPHY 0x4770a0

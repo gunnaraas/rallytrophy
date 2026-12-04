@@ -1,7 +1,6 @@
 // Prop-vs-cars physics step (0x40a850).
 #include "unk_40a850.h"
 
-extern U40A850Query DAT_00508298;
 struct USph { float x, y, z, r; USph() {} ~USph() {} };
 struct UPod { float x, y, z; };
 UPod* __cdecl FUN_0040b0c0(Vec3* a, UPod* out, float s); // original: Vec3::operator*(float) at 0x40b0c0 (cdecl-looking in pseudocode)
@@ -140,17 +139,17 @@ void U40A850Prop::Fn(int dt)
         s.y += mn.y;
         s.z += mn.z;
         USph sp; sp.x = s.x; sp.y = s.y; sp.z = s.z; sp.r = rad;
-        DAT_00508298.v.Erase(DAT_00508298.v.begin(), DAT_00508298.v.end());
+        U40A850Pool::Shared.v.Erase(U40A850Pool::Shared.v.begin(), U40A850Pool::Shared.v.end());
         U40A850Stage* st = stage;
-        DAT_00508298.minX = mn.x;
-        DAT_00508298.sphere = &sp;
-        DAT_00508298.maxX = mx.x;
-        DAT_00508298.minY = mn.y;
-        DAT_00508298.minZ = mn.z;
-        DAT_00508298.mode = 0x11;
-        DAT_00508298.maxY = mx.y;
-        DAT_00508298.maxZ = mx.z;
-        st->Collect(&DAT_00508298, &sp.x);
+        U40A850Pool::Shared.minX = mn.x;
+        U40A850Pool::Shared.sphere = &sp;
+        U40A850Pool::Shared.maxX = mx.x;
+        U40A850Pool::Shared.minY = mn.y;
+        U40A850Pool::Shared.minZ = mn.z;
+        U40A850Pool::Shared.mode = 0x11;
+        U40A850Pool::Shared.maxY = mx.y;
+        U40A850Pool::Shared.maxZ = mx.z;
+        st->Collect(&U40A850Pool::Shared, &sp.x);
 
         U40A850Body* c = body;
         c->dt = (float)dt * 0.001f;
@@ -171,7 +170,7 @@ void U40A850Prop::Fn(int dt)
         c->FUN_0041c010();
         c->FUN_0041fc60(0, st);
         c->FUN_0041c010();
-        if (c->FUN_0041ca70(&DAT_00508298, 0)) {
+        if (c->FUN_0041ca70(&U40A850Pool::Shared, 0)) {
             c->FUN_0041ef60(0, st, 1);
             c->FUN_0041c010();
         }

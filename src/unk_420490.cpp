@@ -28,220 +28,59 @@ void Fun_004205b0()
     DAT_0050892c = 0xff000000;
 }
 
-__declspec(naked)
-// PE transcription preserves the original switch dispatch and return sequence.
-// FUNCTION: RALLYTROPHY 0x4242a0
-int StageScreen::Fun_004242a0(int)
+// NONMATCHING: RALLYTROPHY 0x4242a0 body identical (35 bytes); match.py cannot compare the 21-byte index table + 2-entry jump table that follow (not a pure pointer table)
+int StageScreen::Fun_004242a0(int car)
 {
-    __asm {
-        _emit 08bh
-        _emit 04ch
-        _emit 024h
-        _emit 004h
-        _emit 033h
-        _emit 0c0h
-        _emit 049h
-        _emit 083h
-        _emit 0f9h
-        _emit 014h
-        _emit 077h
-        _emit 014h
-        _emit 033h
-        _emit 0d2h
-        _emit 08ah
-        _emit 091h
-        _emit 0cch
-        _emit 042h
-        _emit 042h
-        _emit 000h
-        _emit 0ffh
-        _emit 024h
-        _emit 095h
-        _emit 0c4h
-        _emit 042h
-        _emit 042h
-        _emit 000h
-        _emit 0b8h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 0c2h
-        _emit 004h
-        _emit 000h
+    int available = 0;
+    switch (car) {
+    case 1: case 3: case 5: case 7: case 9: case 11:
+    case 13: case 15: case 17: case 19: case 21:
+        available = 1;
+        break;
     }
+    return available;
 }
 
-__declspec(naked)
-// PE transcription preserves the original by-value vector temporaries and x87 cross-product schedule.
-// FUNCTION: RALLYTROPHY 0x4204f0
-F3 BodyAxis::PointVel(const F3&)
+// Inline x87 cross helper (same shape as PlaceCross in unk_414fe0.cpp): pointer args land in ebp slots.
+inline void CrossAsm(float* cresult, const float* ca, const float* cb)
 {
-    __asm {
-        _emit 055h
-        _emit 08bh
-        _emit 0ech
-        _emit 083h
-        _emit 0ech
-        _emit 020h
-        _emit 08bh
-        _emit 045h
-        _emit 00ch
-        _emit 0d9h
-        _emit 000h
-        _emit 08bh
-        _emit 050h
-        _emit 004h
-        _emit 0d8h
-        _emit 0a1h
-        _emit 024h
-        _emit 002h
-        _emit 000h
-        _emit 000h
-        _emit 08bh
-        _emit 040h
-        _emit 008h
-        _emit 089h
-        _emit 055h
-        _emit 0f0h
-        _emit 089h
-        _emit 045h
-        _emit 0f4h
-        _emit 0d9h
-        _emit 05dh
-        _emit 0ech
-        _emit 081h
-        _emit 0c1h
-        _emit 0d8h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 0d9h
-        _emit 045h
-        _emit 0f0h
-        _emit 089h
-        _emit 04dh
-        _emit 0fch
-        _emit 0d8h
-        _emit 061h
-        _emit 050h
-        _emit 08dh
-        _emit 055h
-        _emit 0e0h
-        _emit 0c7h
-        _emit 045h
-        _emit 0f8h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 055h
-        _emit 00ch
-        _emit 0d9h
-        _emit 05dh
-        _emit 0f0h
-        _emit 0d9h
-        _emit 045h
-        _emit 0f4h
-        _emit 0d8h
-        _emit 061h
-        _emit 054h
-        _emit 08dh
-        _emit 04dh
-        _emit 0ech
-        _emit 089h
-        _emit 04dh
-        _emit 0f8h
-        _emit 0d9h
-        _emit 05dh
-        _emit 0f4h
-        _emit 08bh
-        _emit 04dh
-        _emit 0f8h
-        _emit 08bh
-        _emit 055h
-        _emit 0fch
-        _emit 08bh
-        _emit 045h
-        _emit 00ch
-        _emit 0d9h
-        _emit 041h
-        _emit 004h
-        _emit 0d8h
-        _emit 04ah
-        _emit 008h
-        _emit 0d9h
-        _emit 041h
-        _emit 008h
-        _emit 0d8h
-        _emit 00ah
-        _emit 0d9h
-        _emit 001h
-        _emit 0d8h
-        _emit 04ah
-        _emit 004h
-        _emit 0d9h
-        _emit 041h
-        _emit 008h
-        _emit 0d8h
-        _emit 04ah
-        _emit 004h
-        _emit 0d9h
-        _emit 001h
-        _emit 0d8h
-        _emit 04ah
-        _emit 008h
-        _emit 0d9h
-        _emit 041h
-        _emit 004h
-        _emit 0d8h
-        _emit 00ah
-        _emit 0d9h
-        _emit 0cah
-        _emit 0deh
-        _emit 0edh
-        _emit 0deh
-        _emit 0ebh
-        _emit 0deh
-        _emit 0e9h
-        _emit 0d9h
-        _emit 0cah
-        _emit 0d9h
-        _emit 018h
-        _emit 0d9h
-        _emit 058h
-        _emit 004h
-        _emit 0d9h
-        _emit 058h
-        _emit 008h
-        _emit 08bh
-        _emit 045h
-        _emit 008h
-        _emit 0d9h
-        _emit 045h
-        _emit 0e0h
-        _emit 08bh
-        _emit 04dh
-        _emit 0e4h
-        _emit 0d9h
-        _emit 018h
-        _emit 08bh
-        _emit 055h
-        _emit 0e8h
-        _emit 089h
-        _emit 048h
-        _emit 004h
-        _emit 089h
-        _emit 050h
-        _emit 008h
-        _emit 08bh
-        _emit 0e5h
-        _emit 05dh
-        _emit 0c2h
-        _emit 008h
-        _emit 000h
-    }
+    __asm mov ecx, ca
+    __asm mov edx, cb
+    __asm mov eax, cresult
+    __asm fld dword ptr [ecx+4]
+    __asm fmul dword ptr [edx+8]
+    __asm fld dword ptr [ecx+8]
+    __asm fmul dword ptr [edx]
+    __asm fld dword ptr [ecx]
+    __asm fmul dword ptr [edx+4]
+    __asm fld dword ptr [ecx+8]
+    __asm fmul dword ptr [edx+4]
+    __asm fld dword ptr [ecx]
+    __asm fmul dword ptr [edx+8]
+    __asm fld dword ptr [ecx+4]
+    __asm fmul dword ptr [edx]
+    __asm fxch st(2)
+    __asm fsubp st(5), st
+    __asm fsubp st(3), st
+    __asm fsubp st(1), st
+    __asm fxch st(2)
+    __asm fstp dword ptr [eax]
+    __asm fstp dword ptr [eax+4]
+    __asm fstp dword ptr [eax+8]
+}
+
+// FUNCTION: RALLYTROPHY 0x4204f0
+// 2026-12-03: exact once CrossAsm takes the result pointer first (inline params get slots in declaration order; the
+// first one reuses the dead `point` arg slot [ebp+0xc]). Before: 163/163 with those two arg-slot stores swapped.
+// 2026-12-03: returns ScenePoint by value (dtor class -> dead [ebp-8]=0 flag), rel = point; rel -= pos; 161/163 -> 163/163, 161 -> 4 bytes; ~25 variants of declaration/pointer-local order for the CrossAsm args did not swap the two arg-slot stores.
+ScenePoint BodyAxis::PointVel(const ScenePoint& point)
+{
+    ScenePoint rel = point;
+    rel -= pos;
+    float* o = &axis.x;
+    ScenePoint r;
+    CrossAsm(&r.x, &rel.x, o);
+    return r;
 }
 
 void __cdecl Fun_004205d0();                // 0x4205d0: module static destructor
@@ -322,310 +161,53 @@ StageEntry::~StageEntry()
 {
 }
 
-__declspec(naked)
-// FUNCTION: RALLYTROPHY 0x421d00
+// NONMATCHING: RALLYTROPHY 0x421d00 built 284 vs orig 298 bytes: original keeps a zero in ebp for every null compare/store (cmp reg,ebp) and the loop count on the stack; tried cached/uncached entries pointer, slot-pointer walk
 void StageScreen::Free()
 {
-    __asm {
-        _emit 051h
-        _emit 053h
-        _emit 08bh
-        _emit 0d9h
-        _emit 08bh
-        _emit 043h
-        _emit 004h
-        _emit 055h
-        _emit 033h
-        _emit 0edh
-        _emit 03bh
-        _emit 0c5h
-        _emit 00fh
-        _emit 084h
-        _emit 014h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 08bh
-        _emit 083h
-        _emit 03ch
-        _emit 002h
-        _emit 000h
-        _emit 000h
-        _emit 03bh
-        _emit 0c5h
-        _emit 056h
-        _emit 07eh
-        _emit 079h
-        _emit 057h
-        _emit 08bh
-        _emit 0bbh
-        _emit 040h
-        _emit 002h
-        _emit 000h
-        _emit 000h
-        _emit 081h
-        _emit 0c7h
-        _emit 0a0h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 044h
-        _emit 024h
-        _emit 010h
-        _emit 08bh
-        _emit 037h
-        _emit 03bh
-        _emit 0f5h
-        _emit 074h
-        _emit 050h
-        _emit 08bh
-        _emit 00eh
-        _emit 03bh
-        _emit 0cdh
-        _emit 074h
-        _emit 006h
-        _emit 08bh
-        _emit 001h
-        _emit 06ah
-        _emit 001h
-        _emit 0ffh
-        _emit 010h
-        _emit 08bh
-        _emit 04eh
-        _emit 004h
-        _emit 03bh
-        _emit 0cdh
-        _emit 074h
-        _emit 006h
-        _emit 08bh
-        _emit 011h
-        _emit 06ah
-        _emit 001h
-        _emit 0ffh
-        _emit 012h
-        _emit 03bh
-        _emit 0f5h
-        _emit 074h
-        _emit 010h
-        _emit 08bh
-        _emit 0ceh
-        _emit 0e8h
-        _emit 078h
-        _emit 069h
-        _emit 008h
-        _emit 000h
-        _emit 056h
-        _emit 0e8h
-        _emit 0a2h
-        _emit 0b2h
-        _emit 009h
-        _emit 000h
-        _emit 083h
-        _emit 0c4h
-        _emit 004h
-        _emit 08bh
-        _emit 077h
-        _emit 004h
-        _emit 08bh
-        _emit 00eh
-        _emit 03bh
-        _emit 0cdh
-        _emit 074h
-        _emit 006h
-        _emit 08bh
-        _emit 001h
-        _emit 06ah
-        _emit 001h
-        _emit 0ffh
-        _emit 010h
-        _emit 03bh
-        _emit 0f5h
-        _emit 074h
-        _emit 010h
-        _emit 08bh
-        _emit 0ceh
-        _emit 0e8h
-        _emit 055h
-        _emit 069h
-        _emit 008h
-        _emit 000h
-        _emit 056h
-        _emit 0e8h
-        _emit 07fh
-        _emit 0b2h
-        _emit 009h
-        _emit 000h
-        _emit 083h
-        _emit 0c4h
-        _emit 004h
-        _emit 08bh
-        _emit 044h
-        _emit 024h
-        _emit 010h
-        _emit 081h
-        _emit 0c7h
-        _emit 0a8h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 048h
-        _emit 089h
-        _emit 044h
-        _emit 024h
-        _emit 010h
-        _emit 075h
-        _emit 099h
-        _emit 05fh
-        _emit 08bh
-        _emit 083h
-        _emit 040h
-        _emit 002h
-        _emit 000h
-        _emit 000h
-        _emit 03bh
-        _emit 0c5h
-        _emit 074h
-        _emit 020h
-        _emit 08bh
-        _emit 048h
-        _emit 0fch
-        _emit 08dh
-        _emit 070h
-        _emit 0fch
-        _emit 068h
-        _emit 080h
-        _emit 01bh
-        _emit 042h
-        _emit 000h
-        _emit 051h
-        _emit 068h
-        _emit 0a8h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 050h
-        _emit 0e8h
-        _emit 05fh
-        _emit 0f3h
-        _emit 009h
-        _emit 000h
-        _emit 056h
-        _emit 0e8h
-        _emit 043h
-        _emit 0b2h
-        _emit 009h
-        _emit 000h
-        _emit 083h
-        _emit 0c4h
-        _emit 004h
-        _emit 08bh
-        _emit 0b3h
-        _emit 030h
-        _emit 002h
-        _emit 000h
-        _emit 000h
-        _emit 08bh
-        _emit 00eh
-        _emit 03bh
-        _emit 0cdh
-        _emit 074h
-        _emit 006h
-        _emit 08bh
-        _emit 011h
-        _emit 06ah
-        _emit 001h
-        _emit 0ffh
-        _emit 012h
-        _emit 03bh
-        _emit 0f5h
-        _emit 074h
-        _emit 010h
-        _emit 08bh
-        _emit 0ceh
-        _emit 0e8h
-        _emit 0f3h
-        _emit 068h
-        _emit 008h
-        _emit 000h
-        _emit 056h
-        _emit 0e8h
-        _emit 01dh
-        _emit 0b2h
-        _emit 009h
-        _emit 000h
-        _emit 083h
-        _emit 0c4h
-        _emit 004h
-        _emit 08bh
-        _emit 0b3h
-        _emit 034h
-        _emit 002h
-        _emit 000h
-        _emit 000h
-        _emit 08bh
-        _emit 00eh
-        _emit 03bh
-        _emit 0cdh
-        _emit 089h
-        _emit 0abh
-        _emit 030h
-        _emit 002h
-        _emit 000h
-        _emit 000h
-        _emit 074h
-        _emit 006h
-        _emit 08bh
-        _emit 001h
-        _emit 06ah
-        _emit 001h
-        _emit 0ffh
-        _emit 010h
-        _emit 03bh
-        _emit 0f5h
-        _emit 074h
-        _emit 010h
-        _emit 08bh
-        _emit 0ceh
-        _emit 0e8h
-        _emit 0c7h
-        _emit 068h
-        _emit 008h
-        _emit 000h
-        _emit 056h
-        _emit 0e8h
-        _emit 0f1h
-        _emit 0b1h
-        _emit 009h
-        _emit 000h
-        _emit 083h
-        _emit 0c4h
-        _emit 004h
-        _emit 08bh
-        _emit 0cbh
-        _emit 089h
-        _emit 0abh
-        _emit 034h
-        _emit 002h
-        _emit 000h
-        _emit 000h
-        _emit 089h
-        _emit 06bh
-        _emit 004h
-        _emit 089h
-        _emit 06bh
-        _emit 00ch
-        _emit 0e8h
-        _emit 0dbh
-        _emit 06eh
-        _emit 001h
-        _emit 000h
-        _emit 05eh
-        _emit 05dh
-        _emit 05bh
-        _emit 059h
-        _emit 0c3h
+    if (m_state == 0)
+        return;
+    int n = count;
+    if (n > 0) {
+        Holder2** slot = &entries->h0;
+        do {
+            Holder2* h = slot[0];
+            if (h != 0) {
+                delete h->a;
+                delete h->b;
+                if (h != 0) {
+                    h->BaseDtor();
+                    operator delete(h);
+                }
+            }
+            Holder1* g = (Holder1*)slot[1];
+            delete g->a;
+            if (g != 0) {
+                g->BaseDtor();
+                operator delete(g);
+            }
+            slot = (Holder2**)((BYTE*)slot + sizeof(StageEntry));
+            n--;
+        } while (n != 0);
     }
+    if (entries != 0)
+        delete[] entries;
+    Holder1* g = unk230;
+    delete g->a;
+    if (g != 0) {
+        g->BaseDtor();
+        operator delete(g);
+    }
+    g = unk234;
+    unk230 = 0;
+    delete g->a;
+    if (g != 0) {
+        g->BaseDtor();
+        operator delete(g);
+    }
+    unk234 = 0;
+    m_state = 0;
+    m_game = 0;
+    FUN_00438d00();
 }
 
 extern DWORD DAT_005014cc, DAT_005014d0, DAT_005014d8, DAT_005014d4[], DAT_005014e0[];
@@ -634,12 +216,14 @@ extern char DAT_005014c8;
 extern int DAT_004f6150[];
 
 // NONMATCHING: RALLYTROPHY 0x421e30
+// 2026-11-18: LEVER10 F8/F9/F10 (~30 compiles): inline d reads (head order g,sel,d then matches but 368 bytes), g==0?d=..:{d=..;test} head (363 bytes, head insns match, sel still ecx), m temp at join (spills sel, 374-384 bytes), goto/else-if forms: none beat 364 bytes/39.
 // 365 vs 364 bytes, 230 differing bytes. Target assembly Evidence ev_a3f0f27b75ef6e88dbce2684f5a3cd4d41bc5620d3f3edfe7926bc80f165d91f
 // loads 0x501458 before 0x5014cc and keeps the mask in edx; volatile sequencing, a register sel hint, and their combination
 // did not improve it.
 // Tried 2026-10-30 night: cached DAT_00501454 in a local, d==0-first branch order, flipped final compare (42->22); still differs: sel lands in ecx not edx (g loaded into edx, d hoisted above the g test) and the m-path and-tail is not shared; ~25 variants (volatile reads, ternary, load orders, m temp) did not move it.
 // Tried 2026-10-31 re-pass: ~38 more variants (goto-structured head matching the original's g/d/common/dpath CFG, m-temp for the shared `and`, direct DAT reads, volatile sel/d/mask, re-reading *p in the loop to free eax for the list[n].flag index reload, bit<<=1/+=); all 22 insns or worse (goto forms 40+); head still differs by sel in ecx and the unshared and-tail, loop by edx vs eax reload.
 // Tried 2026-11-16 (r32): goto/else-if CFG heads, t-local, direct DAT reads, inner-k scope, --k, <<=1, n-temp, reorder.py (exhausted, no change); none beat 22 insns/39 bytes. No string or push_back sites in this function, so those levers do not apply.
+// 2026-12-03: reference local / pointer alias / nested-if head for sel: identical codegen (364/39), no change.
 void StageScreen::Start(DWORD mask, int a, int b)
 {
     unk238 = a;
@@ -934,17 +518,70 @@ extern DWORD DAT_0050892c;
 extern void __cdecl FUN_00423670(StageScreen* s, short sel, StageEntry* e, float sy); // guess: argument meaning
 extern void __cdecl FUN_004239c0(StageScreen* s, short sel, StageEntry* e, int sy);   // guess
 
+struct StageStrRaw { char a; char* ptr; size_t len; size_t reserve; };
+struct StageStr : std::string {
+    StageStrRaw& R() { return *(StageStrRaw*)this; }
+    bool Grow(size_t n, bool trim);
+    void Eos(size_t n);
+    void Append(const char* s, size_t n);
+    void AppendCall(const char* s) { Append(s, strlen(s)); }
+    void AssignGrow(const char* s)
+    {
+        size_t n = strlen(s);
+        if (Grow(n, true)) {
+            memcpy(R().ptr, s, n);
+            Eos(n);
+        }
+    }
+    void AppendStd(const char* s) { append(s); }
+    void AppendInl(const char* s)
+    {
+        size_t n = strlen(s);
+        if (std::string::npos - R().len <= n) std::_Xlen();
+        if (0 < n) {
+            size_t tot = n + R().len;
+            if (Grow(tot, false)) {
+                memcpy(R().ptr + R().len, s, n);
+                Eos(tot);
+            }
+        }
+    }
+};
+static inline int Bal(int a) { return a; }
 // NONMATCHING: RALLYTROPHY 0x423b90
 // NONMATCHING: inline std::string append/assign expansions are approximated with string methods
 // Tried 2026-10-31: Load(path,1,0,0) was already right; dir/path as StagePathText, 2nd char buf[32], pointer loop, if/else per unit (tail-merged), Length/Width AppendCall + Height/Weight std append, float factors (228->132); still differs: local layout (orig order num,path,buf,ini,dir; ours num,buf,ini,path,dir, decl order has no effect) and Weight's inline-vs-call _Eos split.
 // Tried 2026-11-01: the 8th push_back is the StageInsert template (out-of-line Ucopy/Destroy/SizeCall, StageConstruct for the inlined Ufill with M=1; helper above C_ADD) on a StageIntVec view of m_items: 62->31 insns; still differs: ours spills the first-loop cursor and keeps s in a different slot (ebx taken by end), end/last stores order; volatile-read ra, r=&vec and begin-reload idioms alone did not help.
 // Tried 2026-11-01 re-pass: 16 more variants (all Append* combos per unit, num/buf order, e=entries+i, volatile count/entries, hoisted unit flag, v fp temp); none beat 132 insns; still differs: ebp/entries load placement in the prologue, EH-state stores (0x1/0x2) one call early, and inline _Eos/Append split in Height/Weight.
 // 2026-11-15: Weight unit as std::string::assign(buf) (inline _Eos, was AssignGrow) + AppendInl for its first append (keeps the later appends' _Eos as calls): 49 -> 16 insns differ, 1799 -> 1800 bytes. Open: ebp/entries load before the n>0 test, lea [n+len] operand order at 3 append sites, [ptr+len] order in the Weight assign.
+// 2026-11-18: entry strings through StageStr (class derived from the real std::string, Grow/Eos/Append out of line, raw len/ptr view; mirrors StagePathText): the AppendStd site after the merged FUN append flips to the original's [esi+edi] order (42 -> 41 bytes, size exact). Not flipped: Height DAT-append site (still [edi+esi]), Weight AppendInl (ours [esi+edi], orig [edi+esi]) and Weight assign eos ([eax+edx] vs [edx+eax]); a combined member (Height or Weight unit inside one inline member, also __forceinline) collapses the function (1488-1518 bytes); AppendInl with len/n order swapped or len cached: no change / +383 bytes; `if (n > 0) { e = entries; ...}` 1808 bytes.
+// 2026-11-18 (sweep 480+ compiles): Height + Weight DAT sites both real append(s) (StageStr::AppendStd) with one trailing Bal(1): 41 -> 35 bytes, size exact (1800). hand AppendInl at either site 41; N=0 or N>=2 breaks size; Weight AppendInl hand + real Height also 41. Entries-after-guard forms (if(n>0) e=entries; ternary init; for-init; nested block) never size-exact (1790/1808, +N steps of 70-100 bytes). Open: ebp/entries load before test, Weight assign eos [eax+edx] vs [edx+eax], Weight DAT lea [esi+edi] vs orig [edi+esi].
+// 2026-11-18 (iter 17, ~110 compiles): Weight assign already real; assign(buf,n)/stdcast same 35, assign(std::string)/assign(str,0,npos) 1677-1880 bytes, hand AssignGrow+inline Eos forms (ptr[len=n], ptr read first, len first) 1802-1803 bytes and flip other hunks; Weight DAT hand twins (AppendInl, len+n/n+len, cached len, cast twin StageTw, AppendCall) with Height real: 40-41 best (AI3 with cached len fixes the Weight lea but flips the Height lea [esi+edi] and adds a ecx/edx reload hunk); both hand 45-46; N=0..4 swept. No form beats 35. Prologue (C) untouched.
+//RU_CFG_BEGIN
+#define RU_HASSIGN(x) x.AssignGrow(buf)
+#define RU_HDAT(x) x.AppendStd(DAT_004f2e40)
+#define RU_WASSIGN(x) x.assign(buf)
+#define RU_WDAT(x) x.AppendStd(DAT_004f2e40)
+#define RU_GUARD 0
+#define RU_PAD Bal(1);
+//RU_CFG_END
 void StageScreen::RefreshUnits()
 {
     int n = count;
+#if RU_GUARD == 0
     StageEntry* e = entries;
+#else
+    StageEntry* e;
+#endif
+#if RU_GUARD == 1
+    if (n > 0) e = entries;
     for (int i = 0; i < n; i++, e++) {
+#elif RU_GUARD == 2
+    if (n > 0) { e = entries;
+    for (int i = 0; i < n; i++, e++) {
+#else
+    for (int i = 0; i < n; i++, e++) {
+#endif
         char buf[32];
         char num[32];
         IniFile ini;
@@ -955,7 +592,7 @@ void StageScreen::RefreshUnits()
         StagePathOut path(dir, 0);
         path.AppendCall("/info.ini");
         ini.Load(path.c_str(), true, false, 0);
-#define S(f) (*(StagePathText*)&e->f)
+#define S(f) (*(StageStr*)&e->f)
 #define UNIT(field, key, mm, inch, AP, K)                       \
         { int v = ini.Find(key);                             \
         if (DAT_00501300[0] != 0) v = (int)((float)v * K); \
@@ -965,16 +602,25 @@ void StageScreen::RefreshUnits()
         else S(field).AP(FUN_00405380(mm)); }
         UNIT(a, "Length", 0x12, 0x13, AppendCall, 0.0393701f)
         UNIT(b, "Width", 0x12, 0x13, AppendCall, 0.0393701f)
-        UNIT(c, "Height", 0x12, 0x13, AppendStd, 0.0393701f)
+        { int v = ini.Find("Height");
+        if (DAT_00501300[0] != 0) v = (int)((float)v * 0.0393701f);
+        FUN_004c1902(v, buf, 10);
+        RU_HASSIGN(S(c));
+        if (DAT_00501300[0] != 0) { RU_HDAT(S(c)); S(c).AppendStd(FUN_00405380(0x13)); }
+        else S(c).AppendStd(FUN_00405380(0x12)); }
         { int v = ini.Find("Weight");
         if (DAT_00501300[0] != 0) v = (int)((float)v * 2.2046225f);
         FUN_004c1902(v, buf, 10);
-        ((std::string*)&S(d))->assign(buf);
-        if (DAT_00501300[0] != 0) { S(d).AppendInl(DAT_004f2e40); S(d).AppendStd(FUN_00405380(0x11)); }
+        RU_WASSIGN(S(d));
+        if (DAT_00501300[0] != 0) { RU_WDAT(S(d)); S(d).AppendStd(FUN_00405380(0x11)); }
         else S(d).AppendStd(FUN_00405380(0x10)); }
 #undef UNIT
 #undef S
     }
+#if RU_GUARD == 2
+    }
+#endif
+    RU_PAD
 }
 
 extern float DAT_004e1480; // 25.0, added at run time to 575/798 in the original (not folded)
@@ -1394,12 +1040,81 @@ static __forceinline void StageInsert(LLVec* v, int* P, unsigned int M, const in
         m_items.push_back(rect); \
     } while (0)
 
+// The vector view that matched the twin TrackSelectMenu::BuildRects 0x4451c0 (tools/twins.py): seven out-of-line
+// push_back calls, the eighth expanded.
+struct C_RectVector {
+    std::allocator<UIRect*> alloc;
+    UIRect** first;
+    UIRect** last;
+    UIRect** end;
+    void Insert(UIRect** pos, unsigned int n, UIRect* const& value); // 0x4bc680
+    void InsertOne(UIRect** pos, UIRect* const& value) { Insert(pos, 1, value); }
+    void PushBack(UIRect* const& value) { InsertOne(last, value); }
+    unsigned int Size() const { return first == 0 ? 0 : last - first; }
+    unsigned int SizeCall() const; // 0x414460
+    UIRect** Ucopy(UIRect* const* f, UIRect* const* l, UIRect** d); // 0x424320
+    void Ufill(UIRect** d, unsigned int n, UIRect* const& value); // 0x424350
+    void Destroy(UIRect** f, UIRect** l); // 0x403130
+    static void Construct(UIRect** p, UIRect* const& value); // 0x403140
+    UIRect** CopyInline(UIRect* const* from, UIRect* const* finish, UIRect** out)
+    {
+        for (; from != finish; ++out, ++from)
+            Construct(out, *from);
+        return out;
+    }
+    void FillInline(UIRect** out, unsigned int count, UIRect* const& value)
+    {
+        for (; 0 < count; --count, ++out)
+            Construct(out, value);
+    }
+    void PushBackExpanded(UIRect* const& value)
+    {
+        UIRect** pos = last;
+        if ((unsigned int)(end - last) < 1) {
+            unsigned int count = Size() + (1 < Size() ? Size() : 1);
+            UIRect** storage = alloc.allocate(count, (void*)0);
+            UIRect** out = CopyInline(first, pos, storage);
+            FillInline(out, 1, value);
+            Ucopy(pos, last, out + 1);
+            Destroy(first, last);
+            alloc.deallocate(first, end - first);
+            end = storage + count;
+            last = storage + SizeCall() + 1;
+            first = storage;
+        } else if ((unsigned int)(last - pos) < 1) {
+            Ucopy(pos, last, pos + 1);
+            Ufill(last, 1 - (last - pos), value);
+            for (UIRect** from = pos; from != last; ++from)
+                *from = value;
+            last += 1;
+        } else {
+            Ucopy(last - 1, last, last);
+            UIRect** to = last;
+            UIRect** from = last - 1;
+            while (pos != from)
+                *--to = *--from;
+            for (from = pos; from != pos + 1; ++from)
+                *from = value;
+            last += 1;
+        }
+    }
+};
+#pragma comment(linker, "/alternatename:?Insert@C_RectVector@@QAEXPAPAVUIRect@@IABQAV2@@Z=?insert@?$vector@PAXV?$allocator@PAX@std@@@std@@QAEXPAPAXIABQAX@Z")
+#pragma comment(linker, "/alternatename:?SizeCall@C_RectVector@@QBEIXZ=?size@?$vector@PAXV?$allocator@PAX@std@@@std@@QBEIXZ")
+#pragma comment(linker, "/alternatename:?Ucopy@C_RectVector@@QAEPAPAVUIRect@@PBQAV2@0PAPAV2@@Z=?_Ucopy@?$vector@PAXV?$allocator@PAX@std@@@std@@IAEPAPAXPBQAX0PAPAX@Z")
+#pragma comment(linker, "/alternatename:?Ufill@C_RectVector@@QAEXPAPAVUIRect@@IABQAV2@@Z=?_Ufill@?$vector@PAXV?$allocator@PAX@std@@@std@@IAEXPAPAXIABQAX@Z")
+#pragma comment(linker, "/alternatename:?Destroy@C_RectVector@@QAEXPAPAVUIRect@@0@Z=?_Destroy@?$vector@PAXV?$allocator@PAX@std@@@std@@IAEXPAPAX0@Z")
+#pragma comment(linker, "/alternatename:?Construct@C_RectVector@@SAXPAPAVUIRect@@ABQAV2@@Z=?_Construct@std@@YAXPAPAXABQAX@Z")
+typedef char C_RectVectorLayoutCheck[sizeof(C_RectVector) == sizeof(std::vector<UIRect*>) ? 1 : -1];
 #define C_ADDR(rect, ul, lr) \
     do { \
         rect = (UIRect*)new C_Rect(*(const C_Point*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
-        m_items.push_back(rect); \
+        ((C_RectVector*)&m_items)->PushBack(rect); \
     } while (0)
-// NONMATCHING: RALLYTROPHY 0x422fc0
+// FUNCTION: RALLYTROPHY 0x422fc0
+// Matched 2026-11-20 with the vector view of its twin TrackSelectMenu::BuildRects 0x4451c0 (found by tools/twins.py):
+// PushBack for sites 1-7, PushBackExpanded for the 8th, three rect locals. Earlier attempts kept below.
+// 2026-11-18: F9/lever10 pass (~35 compiles, all 11 B / 1700 or worse): direct sv->end = s + n / &s[n] / n+s / s+=n / (int)n / n cached again / e named twice / (char*) arith / m_items.end path / store through (int**) alias: n still lands in ecx (31 B when no named e). End-first-then-last reorders 26..324 B.
 // original: FUN_00422fc0. Loads the 8 hit-test rectangles from data/menu/carmenu.ini.
 // Tried 2026-10-30 night: three UIRect* locals (sites 5 and 6 use their own, as in the original) cut 158->62 insns; still differs: the 8th push_back is an inlined insert(end(),1,x) whose end() load is scheduled before the rect spill in the original, ours after (std::vector inline expansion; insert/end()/volatile/temp variants did not help).
 // 2026-11-12: 8th site grow arm hand-expanded in the function body, end stored before last (62 -> 3 insns differ, 1700 bytes; only an eax/ecx swap around the end store remains).
@@ -1423,27 +1138,7 @@ void StageScreen::LoadLayout()
     C_ADDR(rc, "CarSelectionArrow2_UpperLeft", "CarSelectionArrow2_LowerRight");
     C_ADDR(ra, "TransmissionSelectionArrow1_UpperLeft", "TransmissionSelectionArrow1_LowerRight");
     ra = (UIRect*)new C_Rect(*(const C_Point*)&config.GetVector2("TransmissionSelectionArrow2_UpperLeft"), *(const HudPoint*)&config.GetVector2("TransmissionSelectionArrow2_LowerRight"));
-    LLVec* sv = (LLVec*)&m_items;
-    if ((unsigned int)(sv->end - sv->last) < 1u) {
-        int* P = sv->last;
-        int* f0 = sv->first;
-        unsigned int n = sv->Size() + (1u < sv->Size() ? sv->Size() : 1u);
-        int* s = sv->allocator.allocate(n, (void*)0);
-        int* q = s;
-        for (int* f = f0; f != P; ++f, ++q)
-            StageConstruct(q, *f);
-        StageConstruct(q, (int&)ra);
-        ++q;
-        sv->Ucopy(P, sv->last, q);
-        sv->Destroy(sv->first, sv->last);
-        StageFree(sv->first);
-        int* e = s + n;
-        sv->end = e;
-        sv->last = s + sv->SizeCall() + 1;
-        sv->first = s;
-    } else {
-        StageInsert(sv, sv->last, 1, (int&)ra);
-    }
+    ((C_RectVector*)&m_items)->PushBackExpanded(ra);
 }
 
 // A colour built from four float channels (each converted to a byte), with an empty destructor.

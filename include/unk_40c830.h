@@ -20,19 +20,26 @@ struct SceneMesh {                         // vector<int*> of effect objects at 
     unsigned int Size() const { return first == 0 ? 0 : last - first; }
 };
 
+struct SceneMeshes { SceneMesh* At(int index); };   // 0x4a6800
+
 struct SceneHolder {                       // a scene object with a mesh container at 0x124 (At = 0x4a6800)
     BYTE pad0[4];
     int type;                              // 0x04
     BYTE pad1[0x124 - 8];
-    BYTE meshes[1];                        // 0x124
+    SceneMeshes meshes;                    // 0x124
 };
 
-struct SceneMeshes { SceneMesh* At(int index); };   // 0x4a6800
 
 struct SceneStage;
 struct SceneHandleOwner {
     BYTE pad[0x50];
     int handle;                            // 0x50
+};
+struct SceneHandleVec {                    // first/last of a pointer vector whose allocator byte lies elsewhere
+    SceneHandleOwner** first;
+    SceneHandleOwner** last;
+    unsigned int Size() const { return first == 0 ? 0 : last - first; }
+    SceneHandleOwner*& operator[](unsigned int i) { return first[i]; }
 };
 
 class SceneObj7c {                         // std::string at 0x7c: constructed and destroyed through the out-of-line _Tidy (0x402700)
@@ -62,8 +69,7 @@ public:
     SceneVec<SceneHolder> vecB;            // 0x38
     BYTE pad48[0x7c - 0x48];
     SceneObj7c obj7c;                      // 0x7c (16 bytes)
-    SceneHandleOwner** vecHfirst;          // 0x8c: handle-owner pointers (no allocator byte fits before them)
-    SceneHandleOwner** vecHlast;           // 0x90
+    SceneHandleVec vecH;                   // 0x8c: handle-owner pointers (no allocator byte fits before them)
     BYTE pad94[0x164 - 0x94];
     float originX;                         // 0x164
     BYTE pad168[4];

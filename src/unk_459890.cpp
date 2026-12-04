@@ -271,42 +271,21 @@ static inline void InvertRigid(float* m, float tz)
 }
 // original: FUN_00459910
 
-__declspec(naked)
-// FUNCTION: RALLYTROPHY 0x459890
+// NONMATCHING: RALLYTROPHY 0x459890 (111 vs 113 bytes: original int-copies both Vec3 through esi/edi/ecx and interleaves the stores; tried per-component, Vec3 struct copy, r pointer, count++ order)
+// 2026-12-03: int-typed hoisted loads (ax,bx first, then ay,az,by,bz) reach size 113 but 67 bytes differ / 18 insns (vs 77/17) and need raw int casts; reverted. Original pushes esi/edi, a.x loaded before b.x.
 void Car::AddContact(Vec3* a, Vec3* b, float strength)
 {
-    __asm {
-        mov eax, dword ptr [ecx + 0x1f114]
-        cmp eax, 0x100
-        jge contacts_full
-        fld dword ptr [esp + 0xc]
-        lea eax, [eax + eax * 4]
-        fstp dword ptr [ecx + eax * 8 + 0x1c914]
-        mov edx, dword ptr [ecx + 0x1f114]
-        push esi
-        mov esi, dword ptr [esp + 8]
-        lea eax, [edx + edx * 4]
-        lea eax, [ecx + eax * 8]
-        inc edx
-        push edi
-        mov edi, dword ptr [esi]
-        mov dword ptr [ecx + 0x1f114], edx
-        mov ecx, dword ptr [esp + 0x10]
-        mov edx, dword ptr [ecx]
-        mov dword ptr [eax + 0x1c918], edi
-        mov edi, dword ptr [esi + 4]
-        mov esi, dword ptr [esi + 8]
-        mov dword ptr [eax + 0x1c91c], edi
-        mov dword ptr [eax + 0x1c924], edx
-        mov edx, dword ptr [ecx + 4]
-        mov ecx, dword ptr [ecx + 8]
-        mov dword ptr [eax + 0x1c920], esi
-        pop edi
-        mov dword ptr [eax + 0x1c928], edx
-        mov dword ptr [eax + 0x1c92c], ecx
-        pop esi
-    contacts_full:
-        ret 0xc
+    ContactView* v = (ContactView*)this;
+    if (v->count < 0x100) {
+        v->rec[v->count].strength = strength;
+        int n = v->count;
+        v->count++;
+        v->rec[n].pos[0] = a->x;
+        v->rec[n].pos[1] = a->y;
+        v->rec[n].pos[2] = a->z;
+        v->rec[n].dir[0] = b->x;
+        v->rec[n].dir[1] = b->y;
+        v->rec[n].dir[2] = b->z;
     }
 }
 

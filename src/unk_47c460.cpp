@@ -142,6 +142,14 @@ inline void Scale(Vec3& a, float k)
     __asm fstp dword ptr [eax+8] \
     __asm fstp dword ptr [eax+4]
 
+// Body-local point -> world: point * rotation rows (m, row vectors) + translation.
+inline void BodyTransform(Vec3* out, const Vec3* in, const float* m, const Vec3* t)
+{
+    out->x = in->x * m[0] + in->y * m[4] + in->z * m[8] + t->x;
+    out->y = in->x * m[1] + in->y * m[5] + in->z * m[9] + t->y;
+    out->z = in->x * m[2] + in->y * m[6] + in->z * m[10] + t->z;
+}
+
 // Cores A-C were drafted against these views of the two file statics.
 #define PCAR ((ParticleCar*)s_car)
 #define PBODY ((CarBody*)s_body)
@@ -547,50 +555,36 @@ void CarParticles::Kind3(float scale, float age)
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x47d500
+// NONMATCHING: RALLYTROPHY 0x47d500
 // Spawn core B: like core A with an integer 0..256 chance and no rate argument.
-// local is copy-constructed from the car position (as in cores A and C). The +1 on the y velocity is written
-// y = y + 1.0f rather than y += 1.0f; that alone flips the x operand order of the preceding vector add.
+// The original transforms the point with a hand-written x87 block (it saves ebx for it and keeps all nine
+// products on the FPU stack); BodyTransform compiles to a shorter sequence (1073 vs 1125 bytes), the rest of the
+// function lines up. local is copy-constructed from the car position (as in cores A and C).
 Particle* CarParticles::SpawnCoreB(float rate)
 {
     static float kSlip = 1.0f / (SLIP_B_HI - SLIP_B_LO);
     static float kSpeed = 1.0f / (SPEED_B_HI - SPEED_B_LO);
     static float kSlip2 = 1.0f / (SLIP2_B_HI - SLIP2_B_LO);
     int chance = 0;
-    float slip = (float)fabs(PCAR->slipLong);
-    if (!(!(!(!(slip < SLIP_B_HI))))) {
+    float slip = (float)fabs(s_car->slipA);
+    if (slip < SLIP_B_HI) {
         if (slip > SLIP_B_LO) {
-            int a;
             slip = (slip - SLIP_B_LO) * kSlip * 256.0f;
-            __asm {
-                fld slip
-                fistp a
-            }
-            chance = a;
+            chance = FloatToInt(slip);
         }
-        float speed = BODY_VELOCITY.Length();
-        if (!(!(!(speed < SPEED_B_HI)))) {
+        float speed = s_body->vel.Length();
+        if (!(speed < SPEED_B_HI)) {
             chance = 0x100;
         } else {
             if (speed > SPEED_B_LO) {
-                int b;
                 float t = (speed - SPEED_B_LO) * kSpeed * 256.0f;
-                __asm {
-                    fld t
-                    fistp b
-                }
-                chance += b;
+                chance += FloatToInt(t);
             }
-            float lat = (float)fabs(PCAR->slipLat);
+            float lat = (float)fabs(s_car->slipB);
             if (lat < SLIP2_B_HI) {
                 if (lat > SLIP2_B_LO) {
                     float t = (lat - SLIP2_B_LO) * kSlip2 * 256.0f;
-                    int c;
-                    __asm {
-                        fld t
-                        fistp c
-                    }
-                    chance += c;
+                    chance += FloatToInt(t);
                 }
             } else {
                 chance = 0x100;
@@ -607,24 +601,20 @@ Particle* CarParticles::SpawnCoreB(float rate)
     }
     Particle* p = DAT_0056ae90.head;
     DAT_0056ae90.head = p->next;
-    Vec3 local = *(Vec3*)&PCAR->position;
-    float h = PCAR->unk264;
+    Vec3 local = s_car->pos;
+    float h = s_car->Radius();
     local.y -= h;
     local.x += 0.05f - (rand() & 0xff) * 0.000390625f;
-    const float* trans = PBODY->unk14;
-    const float* mat = PBODY->unk20;
-    const float* in = (const float*)&local;
-    float* out = (float*)&p->position;
-    BODY_TRANSFORM();
-    Vec3 v = BODY_VELOCITY * 0.9f;
-    v += PBODY->FUN_004204f0(p->position) * 0.9f;
+    BodyTransform(&p->position, &local, s_body->m, &s_body->pos);
+    Vec3 v = s_body->vel * 0.9f;
+    v += s_body->PointVelocity(p->position) * 0.9f;
     p->velocity.x = v.x;
     p->velocity.y = v.y;
     p->velocity.z = v.z;
-    float lon = PCAR->slipLong;
-    p->velocity -= BODY_FORWARD * lon * 0.1f;
-    float lat = PCAR->slipLat;
-    p->velocity += BODY_RIGHT * lat * 0.1f;
+    float lon = s_car->slipA;
+    p->velocity -= s_body->Forward() * lon * 0.1f;
+    float lat = s_car->slipB;
+    p->velocity += s_body->Right() * lat * 0.1f;
     p->velocity.y = p->velocity.y + 1.0f;
     float j1 = (float)((rand() & 0x3fff) - 0x1fff) * 9.1552734375e-5f;
     Vec3 jit;

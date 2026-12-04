@@ -73,11 +73,11 @@ void Car::FUN_004688f0(int mode)
             index = 0;
         cp = ((Stage*)v->stage)->FUN_00414fb0(index);
         if (!cp)
-            cp = ((Stage*)v->stage)->FUN_00414dc0(&v->body->position, mode);
+            cp = ((Stage*)v->stage)->NearestCheckpoint(&v->body->position, mode);
     } else {
         cp = ((Stage*)v->stage)->FUN_00414fb0(v->checkpoint);
         if (!cp)
-            cp = ((Stage*)v->stage)->FUN_00414dc0(&v->body->position, mode);
+            cp = ((Stage*)v->stage)->NearestCheckpoint(&v->body->position, mode);
     }
     FUN_0045cc30((StartPosition*)&cp->position, cp);
     if (v->view)

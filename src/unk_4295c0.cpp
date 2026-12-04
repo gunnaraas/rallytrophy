@@ -321,19 +321,12 @@ extern int DAT_005012f4;               // render state 0xb (set when detail [6] 
 extern float DAT_005012f8;             // draw distance
 
 // original: FUN_0042a210
-// FUNCTION: RALLYTROPHY 0x42a210
+// NONMATCHING: RALLYTROPHY 0x42a210
+// 161 vs 165 bytes: the original loads the caps dword and masks it (`mov ecx,[eax]; and ecx,0xff`); a BYTE cast gives
+// xor/mov cl. Tried masks, BYTE/char/int bitfields (8-bit int bitfield: 162 bytes). Was an asm transcription until 2026-12-03.
 void MenuScreen2A8::FUN_0042a210(int arg)
 {
-    __asm {
-        mov ecx, dword ptr [DAT_0056b0ac]
-        mov eax, dword ptr [ecx]
-        call dword ptr [eax + 0x14]
-        mov ecx, dword ptr [eax]
-        and ecx, 0xff
-        shr ecx, 2
-        and ecx, 1
-        mov dword ptr [DAT_005012e4], ecx
-    }
+    DAT_005012e4 = ((BYTE)*DAT_0056b0ac->GetCaps() >> 2) & 1; // bit 2: render-to-texture support
     DAT_005012f4 = DAT_00501418[6] == 0;
     DAT_0056b0ac->SetRenderState(0xb, DAT_005012f4);
     DAT_005012f0 = 0;

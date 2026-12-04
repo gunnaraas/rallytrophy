@@ -5,14 +5,34 @@
 #include "scene_object.h"
 
 struct MeshMaterial {
-    unsigned char pad[0x9c];
+    unsigned char pad[0x18];
+    int kind18;                        // 0x18
+    int kind1c;                        // 0x1c
+    unsigned char pad20[0x60 - 0x20];
+    float transparency;                // 0x60
+    unsigned char pad64[0x9c - 0x64];
     unsigned flags;                    // 0x9c (bit 0x100 selected by 0x4b9b50)
 };
-struct MeshChunk {                     // element of MeshModel::chunks
+// Resource a chunk draws with (texture-like object, vtable slot 1 reloads it).
+struct ChunkResource {
+    virtual void s0();
+    virtual void Reload();             // slot 1
+    int version;                       // 0x04: compared with RenderDevice::resourceVersion
+};
+struct MeshChunk {                     // element of MeshModel::chunks (0x38 bytes)
+    MeshChunk(const MeshChunk& o);     // 0x4baf70
+    ~MeshChunk();                      // 0x4baf90
     MeshMaterial* material;            // 0x00
     SceneVertex* vertices;             // 0x04
-    int pad08;
-    unsigned short count;              // 0x0c
+    unsigned short* indices;           // 0x08: three indices per triangle
+    unsigned short count;              // 0x0c: vertex count
+    unsigned short triangleCount;      // 0x0e
+    int pad10;
+    ChunkResource* resource;           // 0x14
+    void* transformOwner;              // 0x18: object whose matrix draws this chunk (0 = untransformed)
+    int pad1c, pad20;
+    int lightState;                    // 0x24
+    unsigned char pad28[0x38 - 0x28];
 };
 struct DeformVertex {                  // 0x3c bytes
     int dirty;                         // 0x00
@@ -34,9 +54,15 @@ public:
     std::vector<MeshChunk**> items;
 };
 
+// Out-of-line vector<MeshChunk*>::insert(pos, n, x) (0x4bc680), same layout as the plain vector.
+class MeshChunkVec : public std::vector<MeshChunk*> {
+public:
+    void Ins(iterator pos, int n, MeshChunk* const& x); // 0x4bc680
+};
+
 struct MeshModel {
     SceneBounds bounds;                // 0x00 (min, max, center, radius, radius2, flags)
-    std::vector<MeshChunk*> chunks;    // 0x30 (first at 0x34)
+    MeshChunkVec chunks;                   // 0x30 (first at 0x34)
     int extraCount;                    // 0x40
     int pad44;
     float* extra;                      // 0x48: extraCount x 3 floats
@@ -44,6 +70,9 @@ struct MeshModel {
     int dirtyCount;                    // 0x50
     std::vector<DeformList*> deform;   // 0x54 (first at 0x58)
 
+    MeshModel();                       // 0x4b8640
+    MeshModel& operator=(const MeshModel& o); // 0x4b8680
+    ~MeshModel();                      // 0x4b89f0
     void ComputeBounds();              // 0x4b8b10
     void ComputeBoundsAndSphere();     // 0x4b8c30
     void Translate(const float* d);    // 0x4b8e50

@@ -1,18 +1,14 @@
 // Bitmap font (0x4aa430-0x4aac50): glyph table + wide-char measuring. Layout from the loader 0x4aa9c0.
 #ifndef UNK_W1_H
 #define UNK_W1_H
+#include "unk_481390.h"
+#include "unk_4aaca0.h"
 
 struct FontGlyph {          // 0x1c bytes, read from the .inf file
     int a;                  // 0x0
     int w;                  // 0x4 (0 = glyph absent)
     int b;                  // 0x8
-    char unkC[0x10];
-};
-
-class FontTexture {         // 0x20-byte image object, ctor 0x4aacd0
-public:
-    FontTexture(const char* path);
-    char data[0x20];
+    float u0, v0, u1, v1;   // 0xc: texture rectangle of the glyph
 };
 
 class GlyphFont {
@@ -31,12 +27,13 @@ public:
     int firstChar;          // 0x34
     char unk38[4];
     int glyphCount;         // 0x3c
-    char unk40[0x11c - 0x40];
-    FontTexture* texture;   // 0x11c
+    char unk40[8];
+    Sprite sprite;          // 0x48: the glyph atlas as a material
+    VidImage* texture;      // 0x11c: font image, freed once it is uploaded
 
     float GetWidth(const char* text, int raw);                 // 0x4aa430
     float GetWidthW(const unsigned short* text, int raw);      // 0x4aa460
-    void Measure(const unsigned short* text, float sx, float sy, float* out); // 0x4aa5a0
+    void Measure(float* out, const unsigned short* text, float sx, float sy); // 0x4aa5a0
     void Load(const char* name);                               // 0x4aa9c0
 };
 

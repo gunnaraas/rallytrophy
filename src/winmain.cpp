@@ -624,91 +624,6 @@ void FUN_004a3930(const char* name, int slot)
     DAT_0056b0ac->LoadFileData(name, data, file.GetSize(), slot);
 }
 
-// Readable behavior reference for the exact entry in winmain_cleanup.cpp.
-// Shuts down the game's subsystems and frees loaded files.
-static void WinMainCleanupBehavior(void)
-{
-    for (int i = 0; i < 0x40; i++) {
-        if (DAT_0056b0fc[i]) {
-            operator delete(DAT_0056b0fc[i]);
-        }
-    }
-    if (DAT_0056b0bc) {
-        delete DAT_0056b0bc;
-    }
-    DAT_0056b0bc = 0;
-    if (DAT_0056b0c0) {
-        delete DAT_0056b0c0;
-    }
-    DAT_0056b0c0 = 0;
-    if (DAT_0056b0b4) {
-        delete DAT_0056b0b4;
-    }
-    DAT_0056b0b4 = 0;
-    if (DAT_0056b0b0) {
-        delete DAT_0056b0b0;
-    }
-    DAT_0056b0b0 = 0;
-    if (DAT_0056b0ac) {
-        DAT_0056b0ac->Release();
-        DAT_0056b0ac = 0;
-    }
-    if (DAT_0056b980) {
-        delete DAT_0056b980;
-        DAT_0056b980 = 0;
-    }
-    if (DAT_0056b0b8) {
-        delete DAT_0056b0b8;
-    }
-    DAT_0056b0b8 = 0;
-    FUN_004052f0();
-    FUN_004a4cb0();
-    FUN_004a7da0();
-}
-
-// Readable behavior reference for the exact entry in winmain_setup.cpp.
-// Returns whether the saved device, adapter and display mode (including refresh
-// rate and anti-aliasing) are still available, selecting them if so.
-static int ValidateSavedDisplayBehavior(void)
-{
-    bool found = false;
-    std::vector<DeviceInfo>::iterator it = DAT_0056b0b0->m_devices.begin();
-    for (unsigned int i = 0; i < DAT_0056b0b0->m_devices.size(); i++, it++) {
-        if (!strcmp(it->name, DAT_0056b8c8.device)) {
-            found = true;
-            DAT_0056b988 = i;
-        }
-    }
-    if (!found) {
-        return 0;
-    }
-    for (int j = 0; j < DAT_0056b968.m_count; j++) {
-        if (!memcmp(DAT_0056b968[j].adapter->GetGuid(), &DAT_0056b8c8.adapter, sizeof(GUID))) {
-            int width = DAT_0056b8c8.width;
-            int height = DAT_0056b8c8.height;
-            int bpp = DAT_0056b8c8.bpp;
-            int refresh = DAT_0056b8c8.refresh;
-            int antialias = DAT_0056b8c8.antialias;
-            DAT_0056b984 = j;
-            found = false;
-            std::vector<DisplayMode*>* modes = DAT_0056b968[j].adapter->GetModes();
-            for (unsigned int k = 0; k < modes->size(); k++) {
-                DisplayMode* mode = (*modes)[k];
-                if (mode->width == width && mode->height == height && mode->bpp == bpp) {
-                    for (int r = 0; r < mode->refreshCount; r++) {
-                        if (mode->refresh[r] == refresh && (!antialias || (mode->antialias & (1 << antialias)))) {
-                            found = true;
-                            break;
-                        }
-                    }
-                }
-            }
-            return found != 0;
-        }
-    }
-    return 0;
-}
-
 // FUNCTION: RALLYTROPHY 0x4a3b10
 // Plays the Bugbear logo video until it ends or Escape/Enter/Space/a click skips it.
 void FUN_004a3b10(void)
@@ -1121,42 +1036,28 @@ void FUN_004a49b0(void)
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x4a7d30
+// NONMATCHING: RALLYTROPHY 0x4a7d30
+// 83/87 bytes: the original keeps the control word in an 8-byte frame (dword load, 16-bit ops reloaded from memory);
+// ours folds them into registers. fstcw/fldcw are the only inline asm (no C equivalent, as in model_triangle_cache.cpp).
 // SYMBOL: ?FUN_004a7d30@@YGIXZ
 // original: FUN_004a7d30
-__declspec(naked) unsigned int __stdcall FUN_004a7d30(void)
+unsigned int __stdcall FUN_004a7d30(void)
 {
-    __asm {
-        push ebp
-        mov ebp, esp
-        sub esp, 8
-        fstcw word ptr [ebp - 8]
-        mov ecx, dword ptr [ebp - 8]
-        test ch, 3
-        jnz normalize
-        mov al, cl
-        and al, 0x3f
-        cmp al, 0x3f
-        jnz normalize
-        test ch, 0xc
-        jz saved
-normalize:
-        mov ax, word ptr [ebp - 8]
-        and ax, 0xfcff
-        or ax, 0x3f
-        and ax, 0xf3ff
-        mov word ptr [ebp - 2], ax
-        fldcw word ptr [ebp - 2]
-saved:
-        mov eax, dword ptr [DAT_00577bc4]
-        test eax, eax
-        jnz done
-        mov word ptr [DAT_00577bc0], cx
-        mov dword ptr [DAT_00577bc4], 1
-done:
-        mov ax, cx
-        mov esp, ebp
-        pop ebp
-        ret
+    unsigned short control;
+    unsigned short forced;
+    __asm fstcw control
+    unsigned int saved = *(unsigned int*)&control;
+    // Force 64-bit precision and round-to-nearest, remembering the original word once.
+    if ((saved & 0x300) || (saved & 0x3f) != 0x3f || (saved & 0xc00)) {
+        forced = control;
+        forced &= 0xfcff;
+        forced |= 0x3f;
+        forced &= 0xf3ff;
+        __asm fldcw forced
     }
+    if (!DAT_00577bc4) {
+        DAT_00577bc0 = saved;
+        DAT_00577bc4 = 1;
+    }
+    return (unsigned short)saved;
 }

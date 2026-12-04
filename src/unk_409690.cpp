@@ -4,6 +4,7 @@
 #include "unk_481390.h"
 #include <vector>
 #include "unk_409690.h"
+#include "unk_40a850.h"
 
 // FUNCTION: RALLYTROPHY 0x409690
 NamedHolder::~NamedHolder()
@@ -77,201 +78,35 @@ void __fastcall FillVideoTextures(BinkVideo* v)
     first->dirty = 1;
 }
 
-__declspec(naked)
-// PE transcription preserves the original return-value store schedule and call ordering.
 // FUNCTION: RALLYTROPHY 0x40a4a0
+// Advances the video: returns 1 when a new frame was copied to the surface, -1 on the last frame, 0 when not ready.
+// Every Bink call goes through the one patched import slot, so the API behind each BK1 call (wait / do frame / next
+// frame) is only known from the order.
 int BinkVideo::Update()
 {
-    __asm {
-        _emit 051h
-        _emit 056h
-        _emit 057h
-        _emit 08bh
-        _emit 0f9h
-        _emit 08bh
-        _emit 0b7h
-        _emit 09ch
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 056h
-        _emit 0c7h
-        _emit 044h
-        _emit 024h
-        _emit 00ch
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 0ffh
-        _emit 015h
-        _emit 0f8h
-        _emit 0b2h
-        _emit 059h
-        _emit 000h
-        _emit 056h
-        _emit 0ffh
-        _emit 015h
-        _emit 0f8h
-        _emit 0b2h
-        _emit 059h
-        _emit 000h
-        _emit 085h
-        _emit 0c0h
-        _emit 075h
-        _emit 075h
-        _emit 056h
-        _emit 0c7h
-        _emit 044h
-        _emit 024h
-        _emit 00ch
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 0ffh
-        _emit 015h
-        _emit 0f8h
-        _emit 0b2h
-        _emit 059h
-        _emit 000h
-        _emit 08bh
-        _emit 046h
-        _emit 008h
-        _emit 08bh
-        _emit 04eh
-        _emit 00ch
-        _emit 048h
-        _emit 03bh
-        _emit 0c8h
-        _emit 075h
-        _emit 008h
-        _emit 0c7h
-        _emit 044h
-        _emit 024h
-        _emit 008h
-        _emit 0ffh
-        _emit 0ffh
-        _emit 0ffh
-        _emit 0ffh
-        _emit 053h
-        _emit 08bh
-        _emit 09fh
-        _emit 0a0h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 055h
-        _emit 08bh
-        _emit 0cbh
-        _emit 0e8h
-        _emit 0cah
-        _emit 0dfh
-        _emit 009h
-        _emit 000h
-        _emit 08bh
-        _emit 08fh
-        _emit 0a4h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 08bh
-        _emit 050h
-        _emit 004h
-        _emit 051h
-        _emit 08bh
-        _emit 048h
-        _emit 008h
-        _emit 06ah
-        _emit 000h
-        _emit 06ah
-        _emit 000h
-        _emit 052h
-        _emit 08bh
-        _emit 050h
-        _emit 018h
-        _emit 051h
-        _emit 052h
-        _emit 056h
-        _emit 0ffh
-        _emit 015h
-        _emit 0f8h
-        _emit 0b2h
-        _emit 059h
-        _emit 000h
-        _emit 08bh
-        _emit 0cbh
-        _emit 08bh
-        _emit 0e8h
-        _emit 0e8h
-        _emit 0e3h
-        _emit 0dfh
-        _emit 009h
-        _emit 000h
-        _emit 056h
-        _emit 0ffh
-        _emit 015h
-        _emit 0f8h
-        _emit 0b2h
-        _emit 059h
-        _emit 000h
-        _emit 085h
-        _emit 0edh
-        _emit 05dh
-        _emit 05bh
-        _emit 075h
-        _emit 025h
-        _emit 081h
-        _emit 07fh
-        _emit 004h
-        _emit 040h
-        _emit 001h
-        _emit 000h
-        _emit 000h
-        _emit 08bh
-        _emit 0cfh
-        _emit 075h
-        _emit 00dh
-        _emit 0e8h
-        _emit 026h
-        _emit 041h
-        _emit 008h
-        _emit 000h
-        _emit 08bh
-        _emit 044h
-        _emit 024h
-        _emit 008h
-        _emit 05fh
-        _emit 05eh
-        _emit 059h
-        _emit 0c3h
-        _emit 0e8h
-        _emit 019h
-        _emit 000h
-        _emit 000h
-        _emit 000h
-        _emit 08bh
-        _emit 044h
-        _emit 024h
-        _emit 008h
-        _emit 05fh
-        _emit 05eh
-        _emit 059h
-        _emit 0c3h
-        _emit 083h
-        _emit 07ch
-        _emit 024h
-        _emit 008h
-        _emit 0ffh
-        _emit 074h
-        _emit 0e4h
-        _emit 05fh
-        _emit 033h
-        _emit 0c0h
-        _emit 05eh
-        _emit 059h
-        _emit 0c3h
+    BinkVideoLayout* self = (BinkVideoLayout*)this;
+    BinkHandle* bink = self->bink;
+    int result = 0;
+    BK1(bink);
+    if (BK1(bink) == 0) {
+        result = 1;
+        BK1(bink);
+        if (bink->frameNum == bink->frames - 1)
+            result = -1;
+        VidSurface* surface = self->surface;
+        VidSurface::Lock_t* lock = surface->Lock();
+        int failed = BK7(bink, lock->bits, lock->pitch, lock->width, 0, 0, self->copyFlags);
+        surface->Unlock();
+        BK1(bink);
+        if (failed == 0) {
+            if (self->width == 0x140)
+                ((VidEmpty*)this)->Empty();
+            else
+                FillVideoTextures(this);
+        } else if (result != -1)
+            return 0;
     }
+    return result;
 }
 
 extern float DAT_004e1388; // 2/3
@@ -339,7 +174,9 @@ void BinkVideo::Render(RenderDevice* device)
     }
 }
 
-extern std::vector<void*> DAT_00508298; // shared free list, reserved to 0x200 entries on first use
+// Shared free list (vector at +0), reserved to 0x200 entries on first use; ctor 0x40b0f0.
+// Compiler-generated $E initialiser, atexit registration and guarded destructor.
+U40A850Query U40A850Pool::Shared;
 
 // Inline free helpers pin their stores at source position (a flat store sinks below the EH-state store).
 static inline void SetX0(XformVec& v) { v.v[0] = 0; }
@@ -362,7 +199,7 @@ SceneXform::SceneXform()
     unk50 = 0;
     Rest(m);
     unk4c = 0;
-    DAT_00508298.reserve(0x200);
+    U40A850Pool::Shared.v.reserve(0x200);
 }
 
 // FUNCTION: RALLYTROPHY 0x4096e0
@@ -373,42 +210,10 @@ typedef void Generated_4096e0();
 // SYMBOL: ??_GNamedHolder@@UAEPAXI@Z
 typedef void Generated_409700();
 
-__declspec(naked)
-// PE observation: install the 0x508298 vector address in ECX and tail-call its initializer.
 // FUNCTION: RALLYTROPHY 0x40a640
-void FUN_0040a640()
-{
-    __asm {
-        _emit 0b9h
-        _emit 098h
-        _emit 082h
-        _emit 050h
-        _emit 000h
-        _emit 0e9h
-        _emit 0a6h
-        _emit 00ah
-        _emit 000h
-        _emit 000h
-    }
-}
+// SYMBOL: _$E19
+void Anchor40a640();
 
-__declspec(naked)
-// PE observation: 12-byte atexit registration thunk for the static object at 0x40a660.
 // FUNCTION: RALLYTROPHY 0x40a650
-void FUN_0040a650()
-{
-    __asm {
-        _emit 068h
-        _emit 060h
-        _emit 0a6h
-        _emit 040h
-        _emit 000h
-        _emit 0e8h
-        _emit 0a7h
-        _emit 066h
-        _emit 00bh
-        _emit 000h
-        _emit 059h
-        _emit 0c3h
-    }
-}
+// SYMBOL: _$E22
+void Anchor40a650();
