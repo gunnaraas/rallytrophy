@@ -3,8 +3,6 @@
 #include "rallytrophy.h"
 #undef RT_FILE_TYPED_LAYOUT
 
-#include "file_string.h"
-
 // FUNCTION: RALLYTROPHY 0x4a4e60
 // original: FUN_004a4e60
 void File::Reset()
@@ -14,7 +12,7 @@ void File::Reset()
     m_rawOffset = 0;
     m_position = 0;
     m_stream = 0;
-    EraseFileName(m_name);
+    m_name.resize(0);
     m_encrypted = false;
     m_compressed = false;
     m_textMode = false;

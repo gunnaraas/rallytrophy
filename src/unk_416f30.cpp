@@ -209,12 +209,14 @@ BoundsNode::~BoundsNode()
 }
 
 // Moves the triangles whose selected vertex lies above the box midpoint on `axis` to the front.
-// NONMATCHING: RALLYTROPHY 0x418370
-// 187 vs 189 bytes (now 189, 8 differing bytes), 14 insns differ (was 188, 68): original reads max/min as axis*4 offsets (shared lea) and runs the loop as guarded do-while with n and tris spilled. Tried do-while, hoisted tris/count, ushort shift local.
+// FUNCTION: RALLYTROPHY 0x418370
+// Was: 187 vs 189 bytes (now 189, 8 differing bytes), 14 insns differ (was 188, 68): original reads max/min as axis*4 offsets (shared lea) and runs the loop as guarded do-while with n and tris spilled. Tried do-while, hoisted tris/count, ushort shift local.
 // 2026-12-03: guarded index loop (`if (i > 0)` around `for (j < i)`), `int idx`, `Tri* tris` hoisted before the guard, int shift
 // give the original's body and spill layout; left: original loads indices into ecx and copies to edi/esi (+2 bytes), count/shift swap edx/eax. ~250 variants.
 // 2026-12-04 loop: declaring `short* src = indices;` BEFORE `short* dst = indices;` closed the size gap (187 -> 189, 126 -> 18 differing bytes); all 120 orderings of the five top locals tried, none beat 18 (edx/eax swap and edi/esi copy order remain).
 // 2026-12-04 i2: counted loop `for (int j = 0; left; left--, j++)` with `int left = i;` fixed the edx/eax swap (18 -> 8 differing bytes); left: `mov edi,ecx` sits after `and ebx,0xffff` in the original (~60 more variants).
+// 2026-12-04 rung 10: exact. No hand-walked pointers at all: one `short* idxs = indices;` and a plain swap of idxs[j] with idxs[n]
+// (VC6 strength-reduces both into the esi/edi pointers itself and then copies them after the hoisted `and ebx,0xffff`).
 int BoundsNode::PartitionAxis(int axis, const TriMesh* mesh)
 {
     int sh = axis * 4;
@@ -223,18 +225,16 @@ int BoundsNode::PartitionAxis(int axis, const TriMesh* mesh)
     int i = count;
     Tri* tris = mesh->tris;
     if (i > 0) {
-        short* src = indices;
-        short* dst = indices;
+        short* idxs = indices;
         int left = i;
         for (int j = 0; left; left--, j++) {
-            int idx = src[j];
+            int idx = idxs[j];
             const Tri& t = tris[idx];
             const TVert* v = t.v[(t.sel >> sh) & 3];
             if ((&v->x)[axis] > mid) {
-                src[j] = *dst;
-                *dst = idx;
+                idxs[j] = idxs[n];
+                idxs[n] = idx;
                 n++;
-                dst++;
             }
         }
     }

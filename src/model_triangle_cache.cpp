@@ -345,8 +345,8 @@ void ModelObject::UpdateBoundsFromMesh()
     }
 }
 
-// NONMATCHING: RALLYTROPHY 0x4a7920
-// 4 bytes differ: after the vertex loop the original reloads the mesh counter after the mesh pointer (mov order).
+// FUNCTION: RALLYTROPHY 0x4a7920
+// Was: 4 bytes differ: after the vertex loop the original reloads the mesh counter after the mesh pointer (mov order).
 // Tried (no change, 4 bytes): ++j, j+=1, while forms, int j, size() cached, chunk pointer local (worse), operand
 // orders, loop-var declaration placement, split index loads.
 // 2026-12-03: also no change (4 bytes): reversed j test, !=, MeshChunkVec& local, size() hoisted, j declared at
@@ -358,13 +358,17 @@ void ModelObject::UpdateBoundsFromMesh()
 // ++j/j+=1, t-loop forms, unsigned/split a,b,c, Vec3 by value, while/hoisted i, per-triangle forceinline helper (190 bytes, wrong): all 4 bytes or worse.
 // Returns 0 when any triangle repeats a vertex index or has a zero-length edge.
 // 2026-12-04 (loop, after the SnowFall helper lever): the triangle loop or the whole chunk loop as an inline/__forceinline helper is not inlined (133 / 69 bytes, a call), so the helper lever does not apply here.
+// 2026-12-04 (rung 10): exact. The back-edge reload order (mesh before j) needs the mesh assignment INSIDE j's
+// initialiser tree: `j = (mesh = At(i), 0)` or `j = First(mesh = At(i))` with an inline First returning 0 both match;
+// `mesh = At(i), j = 0`, j declared/assigned first, At/size/chunk accessors, a cursor struct: 4 bytes or worse (30 compiles).
 int ModelObject::CheckTriangles()
 {
     int ok = 1;
     int count = meshes.Count();
     for (int i = 0; i < count; i++) {
-        MeshNode* mesh = meshes.At(i);
-        for (unsigned j = 0; j < mesh->chunks.size(); j++) {
+        MeshNode* mesh;
+        // fakematch: fetching the mesh inside j's initialiser gives the original's reload order after the triangle loop
+        for (unsigned j = (mesh = meshes.At(i), 0); j < mesh->chunks.size(); j++) {
             const SceneVertex* vertices = mesh->chunks[j]->vertices;
             const unsigned short* index = mesh->chunks[j]->indices;
             for (int t = mesh->chunks[j]->triangleCount; t > 0; t--, index += 3) {

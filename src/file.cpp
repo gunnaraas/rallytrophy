@@ -4,7 +4,6 @@
 #undef RT_FILE_TYPED_LAYOUT
 #include "rt_fstream.h"
 #include <sys/stat.h>
-#include "file_string.h"
 
 extern unsigned int DAT_004e2ce4; // filebuf::openprot
 extern unsigned int DAT_0056bbb8; // length of the archive signature
@@ -168,11 +167,12 @@ void File::Refill()
     m_position += produced;
 }
 
-// NONMATCHING: RALLYTROPHY 0x4a5d00
+// FUNCTION: RALLYTROPHY 0x4a5d00
 // original: FUN_004a5d00
-// Same instructions and size (241); only ebx/ebp are swapped (original keeps npos in ebp, the name in ebx).
+// Was: Same instructions and size (241); only ebx/ebp are swapped (original keeps npos in ebp, the name in ebx).
 // 2026-12-03: ~25 helper/caller variants (count uses, n/ptr temps, compare forms, explicit npos, reorder) all stay at 17 differing bytes; also ptr[n] store is [esi+edx] vs original [edx+esi].
 // 2026-12-04 (rung 7): ~35 more (FileNameString* local/this+4 views, count as local/param, file-local Er helper with p0/len-local/!=0 tails, stream local, m_size first) all 17 bytes or worse.
+// 2026-12-04 (rung 10): exact with the real std::string member, m_name.resize(0) (expands to erase(0) with _Tidy/_Grow/_Eos out of line), instead of the EraseFileName hand twin.
 void File::Close()
 {
     if (m_stream) {
@@ -183,7 +183,7 @@ void File::Close()
     if (m_compressed) {
         inflateEnd(&m_zstream);
     }
-    EraseFileName(m_name);
+    m_name.resize(0);
     m_size = -1;
 }
 

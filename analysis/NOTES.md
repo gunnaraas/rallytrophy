@@ -1264,3 +1264,15 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
     LoadCars). Inline calls AFTER a site change what expands at it; ballast before it does not.
   - match.py/objcmp.py do NOT check relocation TARGETS: GameObj 0x436250 stored ba24/ba20 in swapped order with
     identical bytes. A relocation-target audit is being built (tools/reloccheck.py).
+- Rung 10, iteration 29 (2026-12-04, Fable): six of six exact.
+  - Hand-walked pointer pairs -> plain indexed access; VC6 makes its own induction pointers (PartitionAxis).
+  - Hand std::string erase twin -> the real member that expands the same way (`resize(0)` = erase(0) with
+    _Tidy/_Grow/_Eos out of line) (File::Close). Before writing a library twin, try every real member spelling.
+  - Inline 3-float operator= plus an element-loop matrix copy (still rep movsd) moves a store past the copy (Sync).
+  - Back-edge reload order also follows the TREE SHAPE of entry-block assignments: `j = (mesh = At(i), 0)`
+    (CheckTriangles); try on GameObj 0x436250 (`wait = (x = ..., 0)`).
+  - An int one slot LATE among x87 ops = block short of scheduled-then-removed instructions: count with dummy stores,
+    then supply them with two-step float conversions `float x = int_expr; x *= K;` (FUN_00491c10). This is the
+    "move an int earlier" lever the 2026-11-16 study had not found; try it on LoadCarIni's push-before-fcos.
+  - `mov esi,ecx` before `call dtor; push esi; call delete`: dtor `this` and the delete argument are two values;
+    destroy through the global, free through a copy taken inside the if (FUN_004a3a00).
