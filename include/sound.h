@@ -236,8 +236,9 @@ public:
             node = new Node;
         } else {
             node = m_free;
-            m_free = node->next;
-            m_freeCount--;
+            Node* next = node->next;
+            m_free = next;
+            m_freeCount -= 1;
         }
         node->data = item;
         node->prev = m_tail;

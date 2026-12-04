@@ -198,6 +198,7 @@ void Sky::Render(SkyDevice* device, Camera* camera)
 // Remaining: camera/this register swap (orig camera=esi, this=ebx; explains the late `mov bl,0xd` and lea esi,[ebx+..] in
 // the loop; copies of camera are propagated away, one extra camera ref un-enregisters this), slots of y/v/ty (+0x10/+0x14),
 // arg-push scheduling around the quad block (helpers for A/B and P stores: no gain), tx/ty order, s CSE (orig `fst s`).
+// 2026-12-03: hoisting camera->fov / eyePosition into locals, Camera& ref, early visibility load: no swap (fov hoist 1440 bytes, worse).
 // Tried before: Sub x2 via POD twin PV; Length sum order z,x,y; vw/vh/vx/vy permutations; iw/ih reorders; kEight global.
 void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
 {

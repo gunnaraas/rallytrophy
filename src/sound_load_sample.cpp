@@ -3,9 +3,11 @@
 #include "sound_transform.h"
 
 // NONMATCHING: RALLYTROPHY 0x498ec0
-// Same size and call sequence; only the EH state store for `message` is scheduled earlier (so `refs = 1` is
-// CSE'd with it through edi), the ObjectList::AddTail free-count update is ordered differently at the end,
-// and a register (edx/edi) differs.
+// Size exact (1152), 118 bytes differ. Remaining: the original keeps `name`'s address in edx (lea edx,[ebp+0x1c], then
+// [ebp+0x20]) where we use edi, and stores `refs = 1` as an immediate just before File::Exists; we sink it after the
+// call (CSE with the EH state store through edi). Today: ObjectList::AddTail `Node* next = node->next; m_free = next;
+// m_freeCount -= 1;` gives the original's tail (was +4 bytes); `refs = 1` moved before name.assign gives the exact size.
+// Tried without gain: refs before milesMemory/new, name = name / assign(name), message ctor forms, bool refs.
 // original: T_56b0b0::LoadSample
 // Returns the loaded sample with this name (adding a reference), or loads it.
 // ADPCM and MPEG layer 3 files are decompressed by Miles into Miles memory.
@@ -20,8 +22,8 @@ Sample* T_56b0b0::LoadSample(const char* name)
     }
     Sample* sample = new Sample;
     sample->milesMemory = false;
-    sample->name.assign(name, strlen(name));
     sample->refs = 1;
+    sample->name.assign(name, strlen(name));
     if (!File::Exists(name)) {
         std::string message;
         const char* prefix = "sample file not found ";

@@ -4,6 +4,8 @@
 // NONMATCHING: RALLYTROPHY 0x4983a0
 // Same instruction stream except the deque's first iterator: the original calls the out-of-line
 // const_iterator() (0x49b540) while we inline it, so the zero register (ebx vs edx) and EH state 0xa differ.
+// 2026-12-03 tried without gain: #pragma inline_depth 1-4 (502/521 bytes), earlier pop_front/const_iterator uses in the TU,
+// auto_inline(off) dummy, extra inline load (no size-budget effect).
 // original: T_56b0b0::T_56b0b0
 T_56b0b0::T_56b0b0()
 {

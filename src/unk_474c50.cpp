@@ -177,8 +177,11 @@ static const float kInv16384 = 1.0f / 16384.0f; // 0x4e1b40
 
 // original: FUN_00475030
 // NONMATCHING: RALLYTROPHY 0x475030
-// built 369 vs original 372 bytes: the original keeps the u and v defaults as two stack slots (ebp-4, ebp-0xc, fld [ebp-0xc]
-// for the 0 branch) and the rand->fild temp at ebp-0x10; the compiler folds the zero and shifts the slots. Tried u/v local forms.
+// Before 2026-12-03: 369 vs 372 (ternary folded the zero to fldz and shifted the slots). Now 372/372, 21 differing: two separate `if (rand() & 1) v = 0.5f;`
+// ifs with u/v as zero-initialised locals give the original's memory slots and merge. Remaining: the original has a 4th
+// frame slot (fild temp at ebp-0x10, ebp-8 unused; ours reuses ebp-8) and loads v (fld) before copying u via eax, then
+// fstp p->v last; ours fstp's v first. Tried: u/v/vv/w declaration orders and positions (function-level too), float w[3],
+// ternary forms (368 bytes), store order swaps, dummy third local: slot count and store order did not move.
 // SYMBOL: ?InitParticles@SnowFall@@QAEXXZ
 // Evidence: ev_800dc7eb32cefe8ec2cfa162ec766301b81de8754818d99bd94b0ab089235d9d.
 void SnowFall::InitParticles()
@@ -195,9 +198,10 @@ void SnowFall::InitParticles()
         float v = 0.0f;
         if (rand() & 1)
             u = 0.5f;
-        float vv = (rand() & 1) ? kHalf : v;
+        if (rand() & 1)
+            v = 0.5f;
         p->u = u;
-        p->v = vv;
+        p->v = v;
         p->speed = (rand() & 0xff) << 16;
         p->phase = (rand() & 0x3ff) << 16;
     }

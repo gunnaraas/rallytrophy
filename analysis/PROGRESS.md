@@ -32,6 +32,8 @@ file (queue and log), and leaves `python3 -I tools/match.py` fully passing.
 
 ## Log
 
+- 2026-12-03 (loop iteration 12, 6 agents): no new match. Size gaps closed: SnowFall::InitParticles 369 -> 372 (159 -> 21 differing; two separate `if (rand() & 1)` with zero-initialised u/v), T_56b0b0::LoadSample 1156 -> 1152 (691 -> 118; ObjectList::AddTail via `next` local and `-= 1`, refs = 1 before name.assign). No gain: WindowRain::Init, ReplayHeader::Load, Player 0x491130, FUN_004ad1d0, ParallelShadow::RasteriseObject, Sky::Update, T_56b0b0 ctor.
+
 - 2026-12-03 (loop iteration 11, 6 agents + 1 follow-up): 1 match - NetRace 0x481e20 (`while (i < size()) { if (...) {...} next: i++; }` keeps i in its stack slot). Partials: AIDriver 0x49d060 size-exact, 710 -> 36 differing (body-pointer velocity copy, `sq` local); ApplySuspensionForces 645 -> 464 (wheel pointer as second loop induction); CityLight::CityLight 534 -> 531 with ScenePoint up/right/corner (operator* calls now the original's). No gain: CarRain::Update, BuildColourLuts, Car 0x458590, LoadRelay, ReadBatch, OnMessage, TriCollector::Contact, CarBody::Integrate.
 
 - 2026-12-03 (loop iteration 10, size gaps, 6 agents): 2 matches - WindowRain::Update (parenthesised `d->age = (age = step + d->age)` + separate `left` counter), RawMatrix::FromAxisAngle (`double` shared products narrowed at the subtractions). Size gaps closed (still NONMATCHING): CarRain::Update (7 bytes left), CarEmitterC::SpawnOne (42), BuildColourLuts (12), Car 0x458590 (18), Sky::AddLayer (100, fakematch alias), SlotStore::LoadRelay (26). No gain: AIDriver x3, AddPoint, NearestCheckpoint, SampleBuffer::Reset, Player 0x491490, SaveRelay.
