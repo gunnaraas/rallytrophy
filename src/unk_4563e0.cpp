@@ -237,6 +237,7 @@ done:
 // Same size (442), 4 differing bytes: in the smoothLook update the original schedules `push ebp` (the &smoothEye argument of the
 // following `*pos + smoothEye`) before the fadd of y, we after it. Tried struct-copy vs G1_Set for eye/look, pos local vs body->position.
 // Today: tools/permute.py 30 rounds found nothing under 4 bytes; temp Vec3/reference temps, operand-swapped adds, const pos, alias refs, interleaved update/set order (g0-g7, h0-h5) all >= 4.
+// 2026-12-03b: ~17 more forms (Ease/Place forceinline helpers, pos as body->position/ref/pointer-walk, e/l declared in swapped order, const-ref smooth*, 1.12 levers) all >= 4 bytes; still only the `push ebp` slot.
 // original: FUN_00456820
 // Cheap per-frame follow: eases the smoothed eye/look offsets towards the preset's offsets (relative to the car) by
 // 1 - stiffness^dt, then places the camera at the car position plus the smoothed offsets.

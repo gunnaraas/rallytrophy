@@ -29,21 +29,25 @@ static __forceinline void Z3(ScenePoint& v){ v.z = 0; v.y = 0; v.x = 0; }
 // NONMATCHING: RALLYTROPHY 0x41ba60
 // 75/75 bytes, 6 differ: plane term p[1]*q[0] loads in the other fld/fmul order and the sign temp sits in the planes slot (esp+0xc) instead of esp+0x10; ~12 source shapes tried.
 // Today: 24 operand-order/accumulate forms are all identical (6 bytes); a dummy `const float* r = p;` with `r[1] * q[0]` fixes the fmul order (2 bytes left, only the sign temp slot esp+0xc vs 0x10) but is a steering copy, not kept; decl-order/loop-form/planes++ variants leave the slot unchanged.
+// Later 2026-12-03: ~30 more forms (float copies of p, sign copy locals, extra locals, planes/p reassigned): none fix the slot. The original's sign temp is p's dead arg slot (esp+0x10 after 2 pushes), ours reuses planes' slot (esp+0xc).
 // Bit i is set when p lies on the negative side of plane i (6 planes of a,b,c,d).
+// 2026-12-03 (late): advancing `planes` itself (planes++, planes += 4) instead of a q pointer fixes the fmul order: 6 -> 2.
+// Left: the sign temp lands in planes' dead arg slot [esp+0xc]; the original uses p's [esp+0x10]. Tried d declared outside
+// the loop, mask/bit order, countdown loop, `>> 31` / `(int) < 0` / byte sign tests: no slot change.
 unsigned int CarBody::PlaneMask(const float* planes, const float* p)
 {
     unsigned int mask = 0;
     unsigned int bit = 1;
-    const float* q = planes + 1;
+    planes++;
     for (int i = 0; i < 6; i++) {
-        float d = q[-1] * p[0];
-        d += q[1] * p[2];
-        d = q[0] * p[1] + d;
-        d -= q[2];
+        float d = planes[-1] * p[0];
+        d += planes[1] * p[2];
+        d = planes[0] * p[1] + d;
+        d -= planes[2];
         if (*(DWORD*)&d & 0x80000000)
             mask |= bit;
         bit <<= 1;
-        q += 4;
+        planes += 4;
     }
     return mask;
 }

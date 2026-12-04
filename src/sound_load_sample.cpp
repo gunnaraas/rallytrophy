@@ -8,6 +8,7 @@
 // call (CSE with the EH state store through edi). Today: ObjectList::AddTail `Node* next = node->next; m_free = next;
 // m_freeCount -= 1;` gives the original's tail (was +4 bytes); `refs = 1` moved before name.assign gives the exact size.
 // Tried without gain: refs before milesMemory/new, name = name / assign(name), message ctor forms, bool refs.
+// Also tried (no gain): `std::string& n = sample->name` / `std::string* n = &sample->name` with refs before assign (112 bytes but assign no longer inlined: worse structure), refs after assign/Exists (size -3), `found` local, hoisted `message`, strlen into local, `name =` operator.
 // original: T_56b0b0::LoadSample
 // Returns the loaded sample with this name (adding a reference), or loads it.
 // ADPCM and MPEG layer 3 files are decompressed by Miles into Miles memory.

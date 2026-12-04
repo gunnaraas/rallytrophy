@@ -32,6 +32,8 @@ file (queue and log), and leaves `python3 -I tools/match.py` fully passing.
 
 ## Log
 
+- 2026-12-03 (loop iteration 13, 6 agents): no new match; loop stopped (two iterations without a match). CarBody::PlaneMask 6 -> 2 (advance `planes` itself; only the sign temp's dead-arg slot differs). Notes updated on IntegrateSpin (22 -> 18 kept as float fabs temps), Car 0x464530, ViewManager 0x456820, FillHeader, PropStage::Reset, AIDriver 0x49d060/0x49bfa0, InitParticles, LoadSample.
+
 - 2026-12-03 (loop iteration 12, 6 agents): no new match. Size gaps closed: SnowFall::InitParticles 369 -> 372 (159 -> 21 differing; two separate `if (rand() & 1)` with zero-initialised u/v), T_56b0b0::LoadSample 1156 -> 1152 (691 -> 118; ObjectList::AddTail via `next` local and `-= 1`, refs = 1 before name.assign). No gain: WindowRain::Init, ReplayHeader::Load, Player 0x491130, FUN_004ad1d0, ParallelShadow::RasteriseObject, Sky::Update, T_56b0b0 ctor.
 
 - 2026-12-03 (loop iteration 11, 6 agents + 1 follow-up): 1 match - NetRace 0x481e20 (`while (i < size()) { if (...) {...} next: i++; }` keeps i in its stack slot). Partials: AIDriver 0x49d060 size-exact, 710 -> 36 differing (body-pointer velocity copy, `sq` local); ApplySuspensionForces 645 -> 464 (wheel pointer as second loop induction); CityLight::CityLight 534 -> 531 with ScenePoint up/right/corner (operator* calls now the original's). No gain: CarRain::Update, BuildColourLuts, Car 0x458590, LoadRelay, ReadBatch, OnMessage, TriCollector::Contact, CarBody::Integrate.

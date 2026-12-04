@@ -2523,7 +2523,7 @@ struct StageCarView {
 };
 
 // original: FUN_00464530
-// NONMATCHING: RALLYTROPHY 0x464530 (323 vs 323 bytes, 26 differ: only the schedule of the five emitter texture stores around the SetColor push/lea; all 120 store orders give the same code; 2026-12-03: 5 static __forceinline helper groupings (3+2, 2+3, all five, exhaust store folded with SetColor) all give the identical 26 bytes)
+// NONMATCHING: RALLYTROPHY 0x464530 (323 vs 323 bytes, 26 differ: only the schedule of the five emitter texture stores around the SetColor push/lea; all 120 store orders give the same code; 2026-12-03: 5 static __forceinline helper groupings (3+2, 2+3, all five, exhaust store folded with SetColor) all give the identical 26 bytes; 2026-12-03b: ~20 more forms (direct member stores, void*/int types, colour pointer local/declared first, dust reference, SetColor before debris/exhaust) 25-26 bytes, no gain)
 void Car::FUN_00464530(Stage* stage, int)
 {
     StageCarView* v = (StageCarView*)this;

@@ -48,6 +48,7 @@ static __forceinline void Reserve(std::vector<void*>& v, unsigned n) { v.reserve
 // NONMATCHING: RALLYTROPHY 0x417430
 // 265 vs 265 bytes, same instructions; only the early stores (xor ebx / first store) are scheduled after the vector loads. Tried ptr/ref/forceinline reserve, store chains, hoisted counter.
 // Tried 2026-12-03 (~170 compiles, still 16 bytes/2 insns): __forceinline Zero/ClearCy/Head/Tail/ResetRest helpers around cy and the store group, cy store inside the Reserve helper, i=0 hoisted/int-copy zeros, 240 random store permutations (best 19), plain ptrs.reserve (288 bytes).
+// Later 2026-12-03: float 0.0f stores, shared zero local, int-punned zeros, reserve-before-f13f4, ref/begin-cached loops: no gain (16 bytes best).
 void PropStage::Reset()
 {
     cy = 0;
