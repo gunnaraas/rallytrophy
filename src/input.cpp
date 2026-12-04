@@ -127,8 +127,12 @@ T_56b0bc::~T_56b0bc()
     }
 }
 
-// NONMATCHING: RALLYTROPHY 0x4b6f90
-// built 987 / orig 1011 bytes, ~315 differ: original keeps ch in ebx (mov ebx,ecx early), letter/digit path falls into the inlined deque push_back and the switch cases jump past its zero test; we lay the blocks out differently. Tried ternary/-32 forms (sbb pattern now matches), default-return, ch=0 default.
+// FUNCTION: RALLYTROPHY 0x4b6f90
+// History: was 987 / 1011 bytes (~315 differing): ch kept in ebx early, letter/digit path falls into the inlined deque
+// push_back and the switch cases jump past its zero test. Tried ternary/-32 forms, default-return, ch=0 default.
+// 2026-12-04 (loop, rung 3): MATCH. `int ch = vk` declared before `upper` (mov ebx,ecx early); `upper ? int('A') : int('a')` with
+// int constants (char constants give movsx/sete, `(upper?-32:0)+c` folds into the lea); the three OEM cases `goto push`
+// into the `if (ch)` block (jump past the zero test) in the original's case order a-ring, a-umlaut, o-umlaut.
 // WH_KEYBOARD hook: wParam = virtual key, lParam bit 31 = key released, bit 30 = was already down.
 // Keeps the key-state table (bit 7 = down, bit 0 = toggle), the "pressed since last read" table and, when text input
 // is on (DAT_0057bc5c), translates the key to a character (Scandinavian OEM keys) for the character queue.
@@ -152,10 +156,10 @@ LRESULT CALLBACK FUN_004b6f90(int code, WPARAM key, LPARAM flags)
         DAT_0057bb28[vk] = (state ^ 1) | 0x80;
         DAT_0057ba28[vk] = 1;
         if (DAT_0057bc5c) {
-            int upper = (DAT_0057bb28[VK_SHIFT] & 0x80) || DAT_0057bb28[VK_CAPITAL];
             int ch = vk;
+            int upper = (DAT_0057bb28[VK_SHIFT] & 0x80) || DAT_0057bb28[VK_CAPITAL];
             if (vk >= 'A' && vk <= 'Z') {
-                ch = ((upper ? -32 : 0) + 'a') + vk - 'A';
+                ch = (upper ? int('A') : int('a')) + vk - 'A';
             } else if (vk < '0' || vk > '9') {
                 switch (vk) {
                 case VK_BACK:
@@ -163,20 +167,21 @@ LRESULT CALLBACK FUN_004b6f90(int code, WPARAM key, LPARAM flags)
                 case VK_SPACE:
                 case VK_DELETE:
                     break;
-                case 0xc0: // OEM key: o-umlaut
-                    ch = (upper ? -32 : 0) + '\xf6';
-                    break;
                 case 0xdd: // OEM key: a-ring
-                    ch = (upper ? -32 : 0) + '\xe5';
-                    break;
+                    ch = upper ? -59 : -27; // 0xc5 : 0xe5
+                    goto push;
                 case 0xde: // OEM key: a-umlaut
-                    ch = (upper ? -32 : 0) + '\xe4';
-                    break;
+                    ch = upper ? -60 : -28; // 0xc4 : 0xe4
+                    goto push;
+                case 0xc0: // OEM key: o-umlaut
+                    ch = upper ? -42 : -10; // 0xd6 : 0xf6
+                    goto push;
                 default:
                     ch = 0;
                 }
             }
             if (ch) {
+            push:
                 g_keyboardCharacterQueue.push_back((unsigned char)ch);
             }
         }

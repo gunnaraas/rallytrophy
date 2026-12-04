@@ -409,14 +409,17 @@ void Car::FUN_00466500(int value)
     v->drive.SetGearing(value);
 }
 
-static inline void SetRate(float* dst, float rate)
+static __forceinline void SetRate(CarSetupView* v, int wheel, float rate)
 {
-    *dst = rate;
+    v->wheel[wheel].rate = rate;
 }
 
-// NONMATCHING: RALLYTROPHY 0x466520
-// built 100 vs original 111 bytes: the original re-reads setup.value[2] from [this+8] before the 2nd..4th table loads; we keep it
+// FUNCTION: RALLYTROPHY 0x466520
+// Was 100 vs 111 bytes: the original re-reads setup.value[2] from [this+8] before the 2nd..4th table loads; we kept it
 // in eax. Tried plain stores (int copies), SetRate helper, inline getter for the index.
+// 2026-12-04: exact once the four rates are `wheel[n].rate` of a typed CarWheelSetup array (stride 0x34, 0xce8 up to
+// the drivetrain) written through a forceinline SetRate(v, n, rate): the store through the array keeps VC6 from
+// forwarding the setup index (agent found it with a padded-struct cast; the typed array gives the same bytes).
 // SYMBOL: ?FUN_00466520@Car@@QAEXH@Z
 // original: FUN_00466520
 // Suspension preset: the four setup-derived values are stored before the four ApplyWheel calls.
@@ -424,10 +427,10 @@ void Car::FUN_00466520(int value)
 {
     CarSetupView* v = (CarSetupView*)this;
     v->setup.value[2] = value;
-    SetRate(&v->spring0, v->springTable[v->setup.value[2]]);
-    SetRate(&v->spring1, v->springTable[v->setup.value[2]]);
-    SetRate(&v->damper0, v->damperTable[v->setup.value[2]]);
-    SetRate(&v->damper1, v->damperTable[v->setup.value[2]]);
+    SetRate(v, 0, v->springTable[v->setup.value[2]]);
+    SetRate(v, 1, v->springTable[v->setup.value[2]]);
+    SetRate(v, 2, v->damperTable[v->setup.value[2]]);
+    SetRate(v, 3, v->damperTable[v->setup.value[2]]);
     v->ApplyWheel(0);
     v->ApplyWheel(1);
     v->ApplyWheel(2);

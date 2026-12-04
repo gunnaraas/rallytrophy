@@ -180,6 +180,7 @@ void SkidMarks::Reset()
 // NONMATCHING: RALLYTROPHY 0x474600
 // built 157 vs original 165 bytes: the original keeps a zero in esi (xor esi,esi; cmp active/head against it, 3 stores,
 // prev = esi) with edi for the pointer temps; the compiler folds the constant. Tried zero locals/chained stores.
+// 2026-12-04: ~30 more variants (int/pointer/unsigned zero locals, double/chained/conditional defs, loop/goto/do-while, forceinline helper with a zero parameter, int-bits lastLength store) all fold to the same 157-byte build; VC6 propagates every provably-zero local into immediates, so zero stays in edx.
 // Drops the current segment from the ring when it is no longer than the minimum mark length, then clears the state.
 void SkidMarks::Expire()
 {

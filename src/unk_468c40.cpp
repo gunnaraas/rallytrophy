@@ -172,10 +172,10 @@ void Car::FUN_00468c70(int a)
     list->end++;
 }
 
-// NONMATCHING: RALLYTROPHY 0x4691e0
-// built 494 vs original 442 bytes: everything matches except the five effect flag bytes, where the original does
-// load/or/store for the first and last and `or [mem],cl` for the middle three (cl = 1 shared); we load/or/store all five
-// via dl/al. Tried |=, x = x | 1, a shared BYTE one, signed char fields.
+// FUNCTION: RALLYTROPHY 0x4691e0
+// 2026-12-04: EXACT once the five flag bytes became embedded ModelPart members (cockpitFx0..4, flags at +0xc) reached through
+// ModelPart* locals: the middle three then compile to `or [mem],cl` (direct member access `v->cockpitFx1.flags` does not). Earlier: |=, x = x | 1, shared BYTE one, signed char fields, casts of BYTE members
+// (the compiler sees through those; it needs the member to be a ModelPart object).
 // original: FUN_004691e0
 // Evidence: ev_1d991568c7a83c95b1d5c586c6965d6bdba8cbe772e61940c40ab59c58b2061c.
 // Switches between the outside and the cockpit camera: re-parents the interior effects, picks the cockpit variants
@@ -211,12 +211,17 @@ void Car::SetCockpitView(int cockpit)
     if (v->eff200c)
         v->eff200c->SetParent(v->body);
     v->cockpit = cockpit;
+    ModelPart* fx0 = &v->cockpitFx0;
+    ModelPart* fx1 = &v->cockpitFx1;
+    ModelPart* fx2 = &v->cockpitFx2;
+    ModelPart* fx3 = &v->cockpitFx3;
+    ModelPart* fx4 = &v->cockpitFx4;
     if (cockpit) {
-        v->flag210c |= 1;
-        v->flag2238 |= 1;
-        v->flag2364 |= 1;
-        v->flag2494 |= 1;
-        v->flag25f4 |= 1;
+        fx0->flags |= 1;
+        fx1->flags |= 1;
+        fx2->flags |= 1;
+        fx3->flags |= 1;
+        fx4->flags |= 1;
         v->view[0] = v->pair[0].b;
         v->view[1] = v->pair[1].b;
         v->view[2] = v->pair[2].b;
@@ -227,11 +232,11 @@ void Car::SetCockpitView(int cockpit)
             v->part2054->flags |= 1;
         if (v->part2058)
             v->part2058->flags |= 1;
-        v->flag210c &= 0xfe;
-        v->flag2238 &= 0xfe;
-        v->flag2364 &= 0xfe;
-        v->flag2494 &= 0xfe;
-        v->flag25f4 &= 0xfe;
+        fx0->flags &= 0xfe;
+        fx1->flags &= 0xfe;
+        fx2->flags &= 0xfe;
+        fx3->flags &= 0xfe;
+        fx4->flags &= 0xfe;
         v->view[0] = v->pair[0].a;
         v->view[1] = v->pair[1].a;
         v->view[2] = v->pair[2].a;

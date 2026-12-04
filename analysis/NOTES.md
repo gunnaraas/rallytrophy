@@ -1143,3 +1143,13 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
 - Lead (QueueSpeech): a file-local layout twin of std::deque with the iterator ctor out of line reaches the original
   size (887, 553 differing) but was used through a cast; the principled form is declaring m_speechQueue as the twin
   type under a per-file #define in sound.h, as SOUND_DEVICELIST_TWIN does.
+- Loose BYTE "flags" spread at irregular offsets may be the `flags` member of embedded objects: type them as the
+  object (ModelPart cockpitFx0..4) and write through `ModelPart* fx = &v->cockpitFxN;` locals to get `or [mem],cl`
+  (Car::SetCockpitView). Direct member access did not.
+- A re-read of an index after each store: the stores go through a typed array indexed by wheel (`wheel[n].rate`,
+  CarWheelSetup[4], stride 0x34, recovered from where the drivetrain starts), via a forceinline SetRate(v, n, rate).
+  Separate scalar members let VC6 forward the index (Car 0x466520).
+- switch cases that jump past a following `if (ch)` zero test: `goto` a label inside the if block (keyboard hook);
+  int-typed ternary constants (`upper ? int('A') : int('a')`) give `and -32; add imm` where char constants give movsx.
+- Independent float scale statements: their order alone decides the x87 schedule; sweep permutations (SetBounds
+  122 -> 70) before trying temps or helpers.

@@ -30,24 +30,20 @@ typedef void Generated_46e8b0();
 typedef void Generated_46e8c0();
 
 // NONMATCHING: RALLYTROPHY 0x46e8e0
-// 229 vs 239 bytes, 83 differing: the original clears flags bit 1 first and keeps -1 in ecx (colour stores last); ours schedules flags/colour differently. Tried flags|=1 placement x2, colour local, loops (168 B).
+// 233 vs 239 bytes, 44 differing (was 229, 83): the original clears flags bit 1 first and keeps -1 in ecx (colour stores last); ours schedules flags/colour differently. Tried flags|=1 placement x2, colour local, loops (168 B).
 // Also resets the shared glow quad (zero normals/second uv set, white colour).
 // 2nd pass: no EH frame in the original (ehmap), so no hidden members. Also tried flags local/single store/(flags&~2)|1, flags|=1 and unkc0/unk8 moves, __forceinline quad-reset helper at several positions, 0xfd mask forms: best 64 differing at 227 B (flags|=1 after the quad), none restores the original double flags byte store/ecx colour. Bitfield union (enabled:1, glow:1) with `glow = 0` first and `enabled = 1` at 10 positions: same 64/83 bytes, compiler merges the RMW, no gain.
+// 2026-12-04 (rung 3): swept ~450 group orders/helper forms (SetOn/ClearGlow forceinline, flag locals); best 44 differing at 233 B (TEX COL NORM F1 ONES U8 F0 U UV order, colour stores first): -1 reg and byte stores still differ, vtable store stays last.
 CarLight::CarLight()
 {
-    flags &= ~2;
-    unkc0 = 0;
-    exponent = 1.0f;
-    size = 1.0f;
-    scale = 1.0f;
-    radiusA = 1.0f;
-    radiusB = 1.0f;
     texture = 0;
     mirror = 0;
     unkb8 = 0;
     unkbc = 0;
-    flags |= 1;
-    unk8 = 0;
+    s_quad[0].color = 0xffffffff;
+    s_quad[1].color = 0xffffffff;
+    s_quad[2].color = 0xffffffff;
+    s_quad[3].color = 0xffffffff;
     s_quad[0].normal.x = 0.0f;
     s_quad[0].normal.y = 0.0f;
     s_quad[0].normal.z = 0.0f;
@@ -60,18 +56,23 @@ CarLight::CarLight()
     s_quad[3].normal.x = 0.0f;
     s_quad[3].normal.y = 0.0f;
     s_quad[3].normal.z = 0.0f;
+    flags |= 1;
+    exponent = 1.0f;
+    size = 1.0f;
+    scale = 1.0f;
+    radiusA = 1.0f;
+    radiusB = 1.0f;
+    unk8 = 0;
+    flags &= ~2;
+    unkc0 = 0;
     s_quad[0].v2 = 0.0f;
-    s_quad[0].u2 = 0.0f;
     s_quad[1].v2 = 0.0f;
-    s_quad[1].u2 = 0.0f;
     s_quad[2].v2 = 0.0f;
-    s_quad[2].u2 = 0.0f;
     s_quad[3].v2 = 0.0f;
+    s_quad[0].u2 = 0.0f;
+    s_quad[1].u2 = 0.0f;
+    s_quad[2].u2 = 0.0f;
     s_quad[3].u2 = 0.0f;
-    s_quad[0].color = 0xffffffff;
-    s_quad[1].color = 0xffffffff;
-    s_quad[2].color = 0xffffffff;
-    s_quad[3].color = 0xffffffff;
 }
 
 // FUNCTION: RALLYTROPHY 0x46e9d0

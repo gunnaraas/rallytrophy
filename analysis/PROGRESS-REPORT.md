@@ -15,15 +15,15 @@ _Updated 2026-12-04 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 1863 / 2085 (89.35%) | 423,541 / 742,384 (57.05%) |
-| &nbsp;&nbsp;of which C++ | 1852 / 2085 (88.82%) | 419,553 / 742,384 (56.51%) |
+| Byte-exact | 1866 / 2085 (89.50%) | 424,867 / 742,384 (57.23%) |
+| &nbsp;&nbsp;of which C++ | 1855 / 2085 (88.97%) | 420,879 / 742,384 (56.69%) |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 11 | 3,988 |
-| Written, not yet exact | 222 | 318,843 |
+| Written, not yet exact | 219 | 317,517 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     █████████████████░░░░░░░░░░░░░ 56.51% of code bytes
-exact   █████████████████░░░░░░░░░░░░░ 57.05% of code bytes
+C++     █████████████████░░░░░░░░░░░░░ 56.69% of code bytes
+exact   █████████████████░░░░░░░░░░░░░ 57.23% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -71,10 +71,10 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Car constructor file | `0x45e480`–`0x464ab0` | 19 / 24 / 24 | 8.8% | 100.0% | `████████████` |
 | Rear-view mirror | `0x464ab0`–`0x4654c0` | 27 / 27 / 27 | 100.0% | 100.0% | `████████████` |
 | Car replay and network state | `0x4654c0`–`0x465e90` | 12 / 13 / 13 | 61.4% | 100.0% | `████████████` |
-| Car setup | `0x465e90`–`0x4666a0` | 6 / 7 / 7 | 94.5% | 100.0% | `████████████` |
+| Car setup | `0x465e90`–`0x4666a0` | 7 / 7 / 7 | 100.0% | 100.0% | `████████████` |
 | Car sounds | `0x4666a0`–`0x468720` | 9 / 11 / 11 | 22.4% | 100.0% | `████████████` |
 | Car race state | `0x468720`–`0x468c40` | 8 / 8 / 8 | 100.0% | 100.0% | `████████████` |
-| Car model parts | `0x468c40`–`0x469630` | 5 / 7 / 7 | 60.8% | 100.0% | `████████████` |
+| Car model parts | `0x468c40`–`0x469630` | 6 / 7 / 7 | 78.4% | 100.0% | `████████████` |
 | Car render and effects | `0x469630`–`0x46a8a0` | 12 / 13 / 13 | 89.0% | 100.0% | `████████████` |
 | Drivetrain | `0x46a8a0`–`0x46bb90` | 22 / 23 / 23 | 93.4% | 100.0% | `████████████` |
 | Car snapshots | `0x46bb90`–`0x46c2c0` | 7 / 7 / 7 | 100.0% | 100.0% | `████████████` |
@@ -123,7 +123,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Collision geometry | `0x4b3050`–`0x4b44e0` | 0 / 6 / 6 | 0.0% | 100.0% | `████████████` |
 | Bounding-sphere geometry | `0x4b47e0`–`0x4b5110` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |
 | Transform math and message pump | `0x4b5140`–`0x4b6ac0` | 13 / 18 / 18 | 65.1% | 100.0% | `████████████` |
-| Keyboard/mouse input hooks | `0x4b6ac0`–`0x4b7390` | 12 / 13 / 13 | 57.3% | 100.0% | `████████████` |
+| Keyboard/mouse input hooks | `0x4b6ac0`–`0x4b7390` | 13 / 13 / 13 | 100.0% | 100.0% | `████████████` |
 | Timer / string / registry helpers | `0x4b7390`–`0x4b7790` | 15 / 15 / 15 | 100.0% | 100.0% | `████████████` |
 | View object | `0x4b77b0`–`0x4b7a40` | 7 / 7 / 7 | 100.0% | 100.0% | `████████████` |
 | Draw context, mesh, shadow and sky | `0x4b7a40`–`0x4bbdf0` | 49 / 54 / 54 | 71.1% | 100.0% | `████████████` |
