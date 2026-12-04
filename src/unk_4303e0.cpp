@@ -2576,6 +2576,7 @@ struct G13_WarpPoint {
 // Pass 2026-11-16 (agent, ~45 variants): the true diff is the two top stores [esp+1c]/[esp+10] (wait/choice) swapped; decl order wait,choice,first fixes it but flips the back-edge mov edi,1/xor ebx,ebx. Also no change: pointer/unsigned/bool types for wait/first/choice, init-from-another-local (!wait, first=choice, one=1), x/y/color decl moves, for(;;), extra locals, return !choice. Slots (slotmap) already equal.
 // Pass 2026-11-16 (inline-helper lever, ~200 compiles): Set0/Set1/Init helpers for wait/choice/first in all declaration x helper-order combos (147) plus in-loop helper stores: only three outcomes, prologue swap (4B), first store hoisted (5B), back-edge swap (6B); never combined, no gain over 1 insn.
 // 2026-11-18: real std::string members (class derived from std::string for the whole line: dtor becomes an out-of-line _Tidy(true) call, 1594 bytes/606 diff; cast view with real append() for the '/' and/or text(0x23) sites + Bal(1) padding N=8..10: exact size, same 4 differing bytes, N<=6 1608, N=14 1529): the string twins are not the cause of the prologue store swap.
+// 2026-12-03: volatile stores of wait/choice/first after the declarations (6 variants): 18-19 bytes or 622 (size 1589); no gain.
 // Modal "question / Yes / No" dialog: Left/Right or the mouse pick the answer, Enter or a click confirms, Esc cancels.
 // Returns 1 for Yes (class Game in the merged header). original: FUN_00436250
 int GameObj::FUN_00436250(MenuScreen* screen)

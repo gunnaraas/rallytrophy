@@ -17,12 +17,14 @@ static inline int TrailFloatToInt(float value)
     return result;
 }
 
-// NONMATCHING: RALLYTROPHY 0x40b560
-// Same size (23 bytes), 6 bytes differ: the original does lea eax,[ecx+0xa0] first and stores head before the used flags;
-// memset(used) first gives the right size but the stores in the other order (memset after head = add ecx; 9 bytes).
+// FUNCTION: RALLYTROPHY 0x40b560
+// History: memset(used) gave the right size but the wrong store order. head = 0 first, then a k < 4 clear loop
+// (unrolled to one dword store through lea) is exact.
 void TrailQueue::Clear()
 {
-    memset(used, 0, sizeof(used));
+    head = 0;
+    for (int i = 0; i < 4; i++)
+        used[i] = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x40b580

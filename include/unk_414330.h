@@ -2,7 +2,7 @@
 // S7 group 0x414330: small vector/sphere helpers.
 struct S414Vec3 {
     float x, y, z;
-    void Sub(float* out, const float* other) const; // 0x414330
+    void Sub(float* out, const float* other) const; // 0x414330 = ScenePoint::operator- (alias in unk_414330.cpp)
 };
 struct S414Sphere {
     float x, y, z, r;

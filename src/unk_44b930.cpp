@@ -332,6 +332,7 @@ void ReplayMenu::BuildRects()
 }
 
 // NONMATCHING: RALLYTROPHY 0x44c580
+// 2026-12-03: 5 more spellings of the v -= table[rally] subtract (offset-first, (rally*63)*24, int* index, byte* deref, split locals): all 13 bytes.
 // 2026-11-16 round 11: inline helpers for rally (taking rec), the Game table read after the multiply, and later rec uses in the subtract statement were all folded or forced a reload; still 4 insns.
 // Identical size and instruction mix; only the register for the rally index in the "v -= table[rally]" step differs
 // (original edx with the Game load after the multiply, mine esi with the Game load hoisted; 13 bytes).

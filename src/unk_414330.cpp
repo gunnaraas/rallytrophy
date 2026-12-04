@@ -1,4 +1,5 @@
 #include "unk_414330.h"
+#include "scene_object.h"
 
 struct Elem48 { Elem48(); ~Elem48(); char pad[0x48]; }; // dtor 0x402c90
 struct Elem24 { Elem24(); ~Elem24(); char pad[0x24]; }; // dtor 0x402c90 (same shared helper)
@@ -29,15 +30,17 @@ struct Holder6b0 {
     int Func414360(); // 0x414360
 };
 
-// NONMATCHING: RALLYTROPHY 0x414330
-// Built 0x1d vs original 0x2b bytes: the original has a dead zero-initialised stack local (push ecx; mov [esp],0) between
-// the first load and store; unused locals are dropped and a volatile one is scheduled before the first fld (not kept).
-void S414Vec3::Sub(float* out, const float* other) const
+// FUNCTION: RALLYTROPHY 0x414330
+// SYMBOL: ??GScenePoint@@QBE?AU0@ABU0@@Z
+// The dead zero store (push ecx; mov [esp],0) is VC6's return-value flag for a returned object with a destructor:
+// this is ScenePoint::operator- (twin of operator+ at 0x419f00), not a float* Sub. 2026-12-03: exact.
+// Earlier: Sub(float* out, const float* other) built 0x1d vs 0x2b; dummy/volatile locals never placed the flag store.
+ScenePoint ScenePoint::operator-(const ScenePoint& other) const
 {
-    out[0] = x - other[0];
-    out[1] = y - other[1];
-    out[2] = z - other[2];
+    return ScenePoint(x - other.x, y - other.y, z - other.z);
 }
+// Callers that still use the POD view reach the same code.
+#pragma comment(linker, "/alternatename:?Sub@S414Vec3@@QBEXPAMPBM@Z=??GScenePoint@@QBE?AU0@ABU0@@Z")
 
 // FUNCTION: RALLYTROPHY 0x414360
 int Holder6b0::Func414360()

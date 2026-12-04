@@ -1015,6 +1015,7 @@ public:
 // Inlining depth 2: depth 1 kept the by-value RallyInfo name/description copies out of line (nested copy ctor = depth 2).
 #pragma inline_depth(2)
 // NONMATCHING: RALLYTROPHY 0x443790
+// 2026-12-03: float& aliases for scaleX/scaleY (37 bytes), oldY-first with grouped stores (8), mixed-order products (19), ny declared before oldY read (4): no gain.
 // 2026-11-18 iteration 16: (a) all six buf sites + TSE_StrCp as REAL std::string members on a derived class, trailing Bal(1) 5..14: exact size, same 4 bytes (partial conversions 8). (b) `TSE_Scale old = *(TSE_Scale*)&text->scaleX` (one 8-byte struct copy) gives the original y-then-x load pair only with plain `old.x * 0.85f` products (fmul placement then wrong) and always 5292 bytes (struct takes another slot; declaration position irrelevant): 206-243 bytes. (c) forceinline helpers taking (text->scaleX, text->scaleY) as float args: loads stay x-then-y (4 bytes; 69 with Print folded in), float& out-params 3000+. The saved pair is two scalar floats.
 // 2026-11-18 r3: ~18 more on the scaleX/scaleY load order (ny-before-nx, grouped/swapped stores, double oldX/oldY/products, int copy for restore, oldY-first): none below the current 4 bytes; int-copy restore and double oldY change size.
 // 2026-11-18 r2: `double yd = TSE_LISTY * sy; float y = (float)yd;` fixes the esi/ebp reload hunk (raw 6 -> 2). Remaining: scaleX/scaleY load order; double/accumulator/const-first forms of nx/ny all worse (4-10).

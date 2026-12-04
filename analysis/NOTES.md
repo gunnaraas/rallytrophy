@@ -1074,3 +1074,8 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   0x408fd0 after Config::Validate) - that match was an artefact of the asm predecessor.
 - **Header-count effect, again.** Four more public declarations in `File` flipped FUN_004a2440; the methods are now
   declared only under RT_FILE_TYPED_LAYOUT / RT_FILE_CHUNK_HELPERS.
+- **Dead zero stack store = returned object with a destructor.** `push ecx; mov [esp],0` that is never read is VC6's
+  return-value flag when a function returns a class with a dtor by value (hidden return pointer, `ret 8`). 0x414330 was
+  `ScenePoint ScenePoint::operator-(const ScenePoint&) const` (twin of operator+ 0x419f00), not a float* Sub.
+- **Loop store over a small array** (`for (i = 0; i < 4; i++) used[i] = 0;`) gives VC6's lea/dword-store form where
+  memset gives the wrong store order (TrailQueue::Clear).

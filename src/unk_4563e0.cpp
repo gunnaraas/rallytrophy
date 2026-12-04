@@ -1058,6 +1058,7 @@ void FUN_00457b10()
 // NONMATCHING: RALLYTROPHY 0x458150
 // built 77 vs original 100 bytes: the original loads pos.x onto the FP stack first (fld [eax]; fadd st,st(1); fstp st(0) later),
 // copies y/z through edx/ecx and re-reads 6c/70 from memory for the += offset; ours folds x into the add. Tried Vec3 and float locals.
+// 2026-12-03: ~25 more forms (float x local kept for the add + separate dat_74 = pos->x, chained y/z stores, Vec3 copy, double x): best 85 bytes/17 differ (x local + chained y/z, x stored last); none reproduce the fstp st(0) pop.
 // original: FUN_00458150 (thiscall that never reads this; the fixed in-car camera, preset 7)
 // Eye = target + the preset 7 look-at offset, target = the viewport position (shared as one eye/target pair).
 void ViewManager::FUN_00458150(void* viewport)

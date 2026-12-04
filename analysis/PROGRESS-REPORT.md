@@ -15,15 +15,15 @@ _Updated 2026-12-03 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 1839 / 2085 (88.20%) | 416,424 / 742,384 (56.09%) |
-| &nbsp;&nbsp;of which C++ | 1828 / 2085 (87.67%) | 412,436 / 742,384 (55.56%) |
+| Byte-exact | 1842 / 2085 (88.35%) | 418,136 / 742,384 (56.32%) |
+| &nbsp;&nbsp;of which C++ | 1831 / 2085 (87.82%) | 414,148 / 742,384 (55.79%) |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 11 | 3,988 |
-| Written, not yet exact | 246 | 325,960 |
+| Written, not yet exact | 243 | 324,248 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     █████████████████░░░░░░░░░░░░░ 55.56% of code bytes
-exact   █████████████████░░░░░░░░░░░░░ 56.09% of code bytes
+C++     █████████████████░░░░░░░░░░░░░ 55.79% of code bytes
+exact   █████████████████░░░░░░░░░░░░░ 56.32% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -36,7 +36,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Startup helpers | `0x401000`–`0x404d50` | 61 / 66 / 66 | 74.2% | 100.0% | `████████████` |
 | Language / text table | `0x404d50`–`0x405580` | 11 / 13 / 13 | 51.2% | 100.0% | `████████████` |
 | Config files | `0x405580`–`0x409690` | 31 / 34 / 34 | 87.0% | 100.0% | `████████████` |
-| Stage scene and collision | `0x409690`–`0x420490` | 161 / 201 / 201 | 26.4% | 100.0% | `████████████` |
+| Stage scene and collision | `0x409690`–`0x420490` | 163 / 201 / 201 | 26.5% | 100.0% | `████████████` |
 | StageTable/control/credits screens | `0x420490`–`0x4266c0` | 32 / 39 / 39 | 55.1% | 100.0% | `████████████` |
 | Mode select screen | `0x4266c0`–`0x427600` | 9 / 9 / 9 | 100.0% | 100.0% | `████████████` |
 | Game settings screen | `0x427600`–`0x4295c0` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |
@@ -71,7 +71,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Car constructor file | `0x45e480`–`0x464ab0` | 19 / 24 / 24 | 8.8% | 100.0% | `████████████` |
 | Rear-view mirror | `0x464ab0`–`0x4654c0` | 27 / 27 / 27 | 100.0% | 100.0% | `████████████` |
 | Car replay and network state | `0x4654c0`–`0x465e90` | 12 / 13 / 13 | 61.4% | 100.0% | `████████████` |
-| Car setup | `0x465e90`–`0x4666a0` | 5 / 7 / 7 | 13.1% | 100.0% | `████████████` |
+| Car setup | `0x465e90`–`0x4666a0` | 6 / 7 / 7 | 94.5% | 100.0% | `████████████` |
 | Car sounds | `0x4666a0`–`0x468720` | 9 / 11 / 11 | 22.4% | 100.0% | `████████████` |
 | Car race state | `0x468720`–`0x468c40` | 8 / 8 / 8 | 100.0% | 100.0% | `████████████` |
 | Car model parts | `0x468c40`–`0x469630` | 5 / 7 / 7 | 60.8% | 100.0% | `████████████` |
