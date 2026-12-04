@@ -1212,3 +1212,10 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   changed the load schedule; using `((WheelCar*)car)->drive.` at each call fixed it (IntegrateSpin 18 -> 2), and
   reusing a local (`I = 1.0f / I`) instead of a new `inv` fixed a spill slot. The counted `left` loop fixed a
   register swap in PartitionAxis (18 -> 8), its second success tonight.
+- Rung 8, iteration 24 (2026-12-04): per-function pragmas are not the cause of the stuck 2-8 byte near misses. Each of
+  0x442b20, 0x490470, 0x4aa460, 0x4aad10, 0x4a3a00, 0x436250, 0x456820, 0x4a7920, 0x46d5d0, 0x474a80 and 0x418370
+  was wrapped in `#pragma optimize("a"|"g"|"y"|"t", off)`, `#pragma optimize("s"|"p"|"w", on)` and
+  `#pragma auto_inline(off)`: same bytes or worse in all 88 compiles ("y" off and "t" off change the size). With the
+  2026-11 per-file sweep this closes rung 8 for register-choice ties. v100.py classes: 0x4a5d00, 0x475030,
+  0x49b670, 0x4b8c30 are byte-identical in 1.00 (no source edit to learn from); 0x4a3a00's delete blocks are new in
+  1.01; 0x4aad10's format switch became calls in 1.01.

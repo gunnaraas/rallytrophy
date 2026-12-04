@@ -773,6 +773,7 @@ void TrackSelectMenu::Setup(MenuGame* game)
 // Also tried: len local, ms local, double promotion, `TD_MsPerHour * time`, `(float)` casts, `* 1.0f` (same 2 bytes or
 // worse), and ~20 terminator forms (`len = n; ptr[n]`, `n[ptr]`, `*(ptr+len)`, local `d`/`e` pointers, `ptr[e]`; and `traits::assign(ptr[len = n], char())`, `len = n; ptr[len]`, `*(n + ptr)`, `(n + ptr)[0]`, `end[n]`): no change. Per rally: re-reads data/tracks/track<n>/data/info.ini and fills
 // the per-stage texts (length "N.N", record time with " (speed unit)", speed, top speed text, record car class).
+// 2026-12-04 (loop rung 7): ~18 more AssignC/call-site forms (statement order, pointer/cast forms, len views, reference locals) plus VC6's own `char_traits<char>::assign(ptr[len = n], char())` terminator: all stay at 2 (n in ebx, ptr in eax; the original encodes [ebx+eax], we get [eax+ebx]).
 void TrackSelectMenu::LoadRallyData()
 {
     for (int r = 0; r < rallyCount; r++) {

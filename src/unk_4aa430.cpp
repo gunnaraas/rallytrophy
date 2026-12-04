@@ -28,6 +28,7 @@ float GlyphFont::GetWidth(const char* text, int raw)
 // 2026-12-04 (rung 5): ~60 more compiles (all 6 term orders x grouping x w+=/w=w+/(float) wrappers, int ext temps, a-first locals, glyphs[gi] indexing, const/ref/deref spellings): all 2 bytes or worse; permute.py 320 rounds x10 (60+ min, seed 7) and reorder.py found no improvement; the compiler canonicalises b+w+a to b+a+w whatever the source spelling
 // 2026-12-04 (loop): an inline/forceinline Advance(g, gw) / Advance(b, w, a) helper for the sum gives the same 2 bytes; Measure 0x4aa5a0 has the same b,a,w vs b,w,a sum order.
 // 2026-12-04 (rung 6, context): ~38 compiles on FontGlyph typing (unsigned/short/long a,w,b; ABC-style unsigned middle; nested abc struct; Lookup() member helper), gw as unsigned/const&/late read, a/b/ab-first locals, int-temp + spacing folded into the int sum, sum with g->w in memory: unsigned fields or unsigned gw change float conversion (+11 bytes, worse), the rest stay b+a+w 2 bytes; 4acd60's b+w+spacing+a pattern has no tested w so it is not a twin
+// 2026-12-04 (rung 7): 20 more compiles (split last term `idx = b+gw; idx += a; w += idx`, reused idx/gw/c as the int accumulator, float temp splits, counted left loop, w += x; w += a): all 2 bytes or worse; b+w+a still canonicalised to b+a+w
 float GlyphFont::GetWidthW(const unsigned short* text, int raw)
 {
     float maxW = 0.0f;
