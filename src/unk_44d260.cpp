@@ -477,8 +477,10 @@ fail:
 // 2026-12-03: `DAT_0050145c = 1;` moved first in the tail store group (1320 -> 1321 bytes, 50 -> 26 differing; size now equals the original). ~20 more tail variants (one local, return DAT, chain, level local, store order permutations) keep level in eax / the final reload in eax vs the original ecx; the rest is the frame 0x50 vs 0x54.
 // 2026-12-03 (sb): cipher as a temporary `FB3_Cipher().Decrypt(...)` (31 differing, 31 insns), cipher at function scope (912), two cipher locals in the block (30): no gain over 26; frame stays 0x44.
 // 2026-12-04 (rung 7, ~27 compiles): raw offsets removed (StageTable via GameView::stageTable, FB3_BODY_SIZE / sizeof() for the stream steps, typed `FB3_Save* save`, `FB3_Stats tmp`, `CarSnapshot* saved`); still 26 bytes (frame 0x44 vs 0x48): the typed forms are neutral. Worse: body pointer local (966), including unk_45e480.h (CarObject; 438), player->car->FUN_0046be50 direct (438), size/4 (847), int magic[2], extra volatile slot.
+// 2026-12-04 (rung 10, ~650 compiles mostly batch): 26 -> 1 byte. The stats temp is ONE function-scope `FB3_Stats tmp` reused by the player copy and every AI copy (slot evidence: the original's player and AI copies use the same [esp+0x30]); that alone gives the 0x48 frame and the original slot order (cipher gets its own slot). Also dropped scaffolding with no byte effect: volatile read (an `int t` temp already blocks rep movs), `int n`, three per-block `s` locals, `zero` local, `base`/`car` pair. Left: the stage==1 loop's new-temp sits in race's slot [esp+0x18] instead of the cipher's [esp+0x28]. No effect on it (all exactly 1 byte): 256 combos of decl hoists (race/player/used/magic/ai/zero/inline decrypt), cipher scope/helper/file-block, loop1 forms (named ai, do/while, inline AddAI helpers), race copies, buffer-block forms. Slot packing is decided before register allocation (identical code, different packing), so the cause is an IR-level source shape not yet found.
 int SlotStore::LoadRelay()
 {
+    FB3_Stats tmp;
     DAT_00501472 = 0;
     if (!File::Exists("savegame/relay.sav")) {
         return false;
@@ -537,67 +539,53 @@ int SlotStore::LoadRelay()
     if (!(save->body.flags & 1)) {
         DAT_00501460 = 1;
     }
-    int zero = 0;
     if (save->body.stage == 1) {
         for (int i = 0; i < 0x13; i++) {
             race->AddPlayer(new Player(PLAYER_AI, i + 1));
         }
     } else {
-        Car* base = player->car;
-        CarSnapView* car = (CarSnapView*)base;
-        car->snapshot[2].Clear();
+        Car* car = player->car;
+        CarSnapshot* s = &((CarSnapView*)car)->snapshot[2];
+        s->Clear();
         CarSnapshot* saved = (CarSnapshot*)in;
-        car->snapshot[2] = *saved;
+        *s = *saved;
         in = (BYTE*)(saved + 1);
-        {
-            CarSnapshot* s = &car->snapshot[2];
-            int n = s->size[0];
-            if (n) {
-                s->buffer[0] = new BYTE[n * 4];
-                memcpy(s->buffer[0], in, n * 4);
-                in += s->size[0] * 4;
-            }
+        if (s->size[0]) {
+            s->buffer[0] = new BYTE[s->size[0] * 4];
+            memcpy(s->buffer[0], in, s->size[0] * 4);
+            in += s->size[0] * 4;
         }
-        {
-            CarSnapshot* s = &car->snapshot[2];
-            if (s->size[1]) {
-                s->buffer[1] = new BYTE[s->size[1] * 4];
-                memcpy(s->buffer[1], in, s->size[1] * 4);
-                in += s->size[1] * 4;
-            }
+        if (s->size[1]) {
+            s->buffer[1] = new BYTE[s->size[1] * 4];
+            memcpy(s->buffer[1], in, s->size[1] * 4);
+            in += s->size[1] * 4;
         }
-        {
-            CarSnapshot* s = &car->snapshot[2];
-            if (s->size[2]) {
-                s->buffer[2] = new BYTE[s->size[2] * 4];
-                memcpy(s->buffer[2], in, s->size[2] * 4);
-                in += s->size[2] * 4;
-            }
+        if (s->size[2]) {
+            s->buffer[2] = new BYTE[s->size[2] * 4];
+            memcpy(s->buffer[2], in, s->size[2] * 4);
+            in += s->size[2] * 4;
         }
-        base->FUN_0046be50(2);
-        FB3_Stats tmp;
+        car->FUN_0046be50(2);
         memcpy(&tmp, in, sizeof(FB3_Stats));
         in += sizeof(FB3_Stats);
-        volatile int* vt = tmp.v;
-        for (int k = 0; k < 10; k++) { int t = vt[k]; player->unk1a28[k] = t; }
+        for (int k = 0; k < 10; k++) { int t = tmp.v[k]; player->unk1a28[k] = t; } // the temp keeps VC6 from turning the loop into rep movs
         int used = save->body.stage - 1;
         player->unk1a50 = used;
         for (int i = 0; i < 0x13; i++) {
             Player* ai = new Player(PLAYER_AI, i + 1);
-            FB3_Stats stats;
-            memcpy(&stats, in, sizeof(FB3_Stats));
+            memcpy(&tmp, in, sizeof(FB3_Stats));
             in += sizeof(FB3_Stats);
-            memcpy(ai->unk1a28, &stats, sizeof(FB3_Stats));
+            memcpy(ai->unk1a28, &tmp, sizeof(FB3_Stats));
             ai->unk1a50 = used;
             race->AddPlayer(ai);
         }
     }
     delete[] buffer;
     DAT_0050145c = 1;
-    DAT_00501458 = zero;
-    DAT_00501454 = zero;
+    DAT_00501458 = 0;
+    DAT_00501454 = 0;
     DAT_0050132c = save->body.level;
-    DAT_00501460 = zero;
+    DAT_00501460 = 0;
     DAT_00501468 = 1;
     DAT_00501464 = 1;
     DAT_00501334 = 1;

@@ -5,8 +5,8 @@ typedef char SceneNameSizeCheck[sizeof(SceneName) == sizeof(std::string) ? 1 : -
 typedef char SceneNodeSizeCheck[sizeof(SceneNode) == 0x124 ? 1 : -1];
 
 extern int DAT_00502470;
-unsigned int __cdecl SaveSceneControlWord(); // original: FUN_004a7da0
-void __cdecl RestoreSceneControlWord(unsigned int word); // original: FUN_004a7d90
+unsigned short __cdecl SaveSceneControlWord(); // original: FUN_004a7da0
+void __cdecl RestoreSceneControlWord(unsigned short word); // original: FUN_004a7d90
 
 // Original string::assign instance at 0x4024f0; keep this call out of line.
 class SceneStringView {
@@ -203,7 +203,7 @@ void SceneNode::Slot3()
 {
     boundsB = boundsA;
     if (firstChild) {
-        unsigned int savedWord = SaveSceneControlWord();
+        unsigned short savedWord = SaveSceneControlWord();
         for (SceneNode* node = firstChild; node; node = node->next) {
             if (node->firstChild) node->Slot3();
         }

@@ -444,6 +444,15 @@ inline int FloatToInt(float f)
 // the prologue is a source-shape problem present in both builds. ~200 compiles + permute.py 25 min: 30 n/loop/for/
 // do-while/s-counter/++stageNo/prologue-decrement forms, arcade forms, float spellings, nested C_Str assigns,
 // weight probes (extra b/type/t uses): the prologue never moved.
+// 2026-12-04 (rung 10, ~150 compiles, nothing kept): the residual is register allocation, not schedule. Ours computes
+// the IV start stageNo+1 straight into esi (the loop-top register of n, rallyNo dead after the R lea); the original
+// (1.00 and 1.01) computes it into eax while esi still holds rallyNo, so its IV init precedes the R=(rallyNo*5+0x5f)*2
+// hoist. Canonicalised away (preheader unchanged): 16 spellings of R, n/b3/hack operand forms, inline helpers for the
+// name id and the itoa pair, R/rallyNo/stage locals inside or before the loop, b1-b3 decl orders, reference locals,
+// unsigned n, prologue forms. Only CFG changes flip the order (no arcade branch, or the branch moved before n's itoa
+// uses: IV init first, but R then takes esi and the body changes, 1650+ bytes); `R + stageNo + 1 + i` written in the
+// call gives the 1.00-style IV-first preheader with an explicit esi reload but folds R into a second IV (1724).
+// Explicit guard / stageNo++ / separate first-stage counters break i elimination (1750+).
 // original: FUN_004470a0 (thiscall, ret 0xc; info.ini loader: per-stage strings)
 void ServiceMenu::Init(int rallyNo, int stageNo, int count)
 {

@@ -1292,3 +1292,12 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   - Two globals: the order follows the source (`DAT_004e1488 * DAT_0056aea8`).
   - Sums of two globals keep VC6's order whichever way written; `float t = A; t += B;` gives the source order but can
     shift the schedule (DrawPhoto/DrawBook: right order, DIFF 2; open).
+- Rung 10, iteration 32 (2026-12-04):
+  - Check helper types against their real definitions: a 16-bit return/param/local chain (`unsigned short`) moves the
+    `mov reg,eax` after the call (ComputeBoundsAndSphere); any `int` in the chain breaks it.
+  - Frame size short by one slot and two block-scope copies of the same struct: one FUNCTION-scope temp reused by every
+    copy (SlotStore::LoadRelay 26 -> 1); try on SaveRelay 0x44e3e0.
+  - `/FAs` listings print the named stack-slot map; slot packing follows reference counts and first reference
+    (model in unk_474c50.cpp history), decided before register allocation.
+  - SoundSource::Reset: the /G6 scheduler issues constant-load chains first and successor-less stores in source order;
+    a real basic-block boundary reproduces the original. Bench: scratchpad keep/p1_bench.

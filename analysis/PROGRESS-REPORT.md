@@ -15,15 +15,15 @@ _Updated 2026-12-04 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 1899 / 2085 (91.08%) | 450,153 / 742,384 (60.64%) |
-| &nbsp;&nbsp;of which C++ | 1888 / 2085 (90.55%) | 446,165 / 742,384 (60.10%) |
+| Byte-exact | 1900 / 2085 (91.13%) | 450,682 / 742,384 (60.71%) |
+| &nbsp;&nbsp;of which C++ | 1889 / 2085 (90.60%) | 446,694 / 742,384 (60.17%) |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 11 | 3,988 |
-| Written, not yet exact | 186 | 292,231 |
+| Written, not yet exact | 185 | 291,702 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     ██████████████████░░░░░░░░░░░░ 60.10% of code bytes
-exact   ██████████████████░░░░░░░░░░░░ 60.64% of code bytes
+C++     ██████████████████░░░░░░░░░░░░ 60.17% of code bytes
+exact   ██████████████████░░░░░░░░░░░░ 60.71% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -126,7 +126,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Keyboard/mouse input hooks | `0x4b6ac0`–`0x4b7390` | 13 / 13 / 13 | 100.0% | 100.0% | `████████████` |
 | Timer / string / registry helpers | `0x4b7390`–`0x4b7790` | 15 / 15 / 15 | 100.0% | 100.0% | `████████████` |
 | View object | `0x4b77b0`–`0x4b7a40` | 7 / 7 / 7 | 100.0% | 100.0% | `████████████` |
-| Draw context, mesh, shadow and sky | `0x4b7a40`–`0x4bbdf0` | 49 / 54 / 54 | 71.1% | 100.0% | `████████████` |
+| Draw context, mesh, shadow and sky | `0x4b7a40`–`0x4bbdf0` | 50 / 54 / 54 | 74.3% | 100.0% | `████████████` |
 | Renderer plugin loader | `0x4bbdf0`–`0x4bc210` | 5 / 5 / 5 | 100.0% | 100.0% | `████████████` |
 | Command line | `0x4bc210`–`0x4bc360` | 3 / 3 / 3 | 100.0% | 100.0% | `████████████` |
 | Draw queue and vector helpers | `0x4bc360`–`0x4bcfc7` | 9 / 10 / 10 | 78.5% | 100.0% | `████████████` |

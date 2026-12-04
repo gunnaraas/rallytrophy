@@ -186,6 +186,15 @@ static const float kInv16384 = 1.0f / 16384.0f; // 0x4e1b40
 
 // original: FUN_00475030
 // NONMATCHING: RALLYTROPHY 0x475030
+// 2026-12-04 (rung 10): 21 -> 15 differing. The flake loop indexes `flakes[i]` (no hand-walked `p`): with the member
+// re-read per store VC6 no longer pulls `p->v = v` up into the second `if`, so the u copy (mov eax / mov) now precedes
+// the v fstp as in the original. All 15 left are frame-slot numbers, no instruction differs: the original has
+// {u, cos value} at -4, the first fistp int alone at -8, {v, i home, angle, sin value} at -0xc, {rand fild temp, second
+// fistp int} at -0x10; ours has {u, i, angle} at -4, {rand temp, first int} at -8, {v, both values} at -0xc. 432 scripted
+// variants (every merge of u/v/angle/cos value/sin value into shared named floats, rand temp named or shared with
+// either fistp int, function-level vs block locals, on both loop forms) and ~25 FloatToInt/helper/struct forms: none
+// gives that layout. Model that fits ours: variables sorted by reference count (ties: first referenced), each takes
+// the lowest free existing slot; the original needs the first fistp int allocated before angle, which no form gave.
 // 2026-12-04 (rung 7): still 21 differing. Whole flake loop in a forceinline helper (with/without the n>0 guard, left-counter form) is worse (esi push hoisted into the prologue); u/v pick in a helper (SetUV, RandHalf x2), int-bit u store, float uv[2], *q alias, volatile u, v-first declaration: no change or worse.
 // 2026-12-03 later: plain copy `float uu = u; p->u = uu;` 21 -> 18 differing (dummy copy, not kept) (still 3 slots; store order of v/u still swapped). Also tried: double u/v temps (393 bytes), double dv, vv copy, float* q, 3-float struct/array with u,v at +8/+0, extra function-level float, fall as float/double local: no slot change.
 // Before 2026-12-03: 369 vs 372 (ternary folded the zero to fldz and shifted the slots). Now 372/372, 21 differing: two separate `if (rand() & 1) v = 0.5f;`
@@ -197,27 +206,23 @@ static const float kInv16384 = 1.0f / 16384.0f; // 0x4e1b40
 // Evidence: ev_800dc7eb32cefe8ec2cfa162ec766301b81de8754818d99bd94b0ab089235d9d.
 void SnowFall::InitParticles()
 {
-    int n = count;
-    if (n > 0) {
-    SnowFlake* p = flakes;
-    for (; n > 0; n--, p++) {
-        p->x = (int)((rand() & 0x3fff) * kFixedScale);
-        p->y = (int)((rand() & 0x3fff) * kFixedScale);
-        p->z = (int)((rand() & 0x3fff) * kFixedScale);
-        p->fall = (rand() & 0x3fff) * kInv16384 * kOnePointFive + kZeroPointSeven;
+    for (int i = 0; i < count; i++) {
+        flakes[i].x = (int)((rand() & 0x3fff) * kFixedScale);
+        flakes[i].y = (int)((rand() & 0x3fff) * kFixedScale);
+        flakes[i].z = (int)((rand() & 0x3fff) * kFixedScale);
+        flakes[i].fall = (rand() & 0x3fff) * kInv16384 * kOnePointFive + kZeroPointSeven;
         float u = 0.0f;
         float v = 0.0f;
         if (rand() & 1)
             u = 0.5f;
         if (rand() & 1)
             v = 0.5f;
-        p->u = u;
-        p->v = v;
-        p->speed = (rand() & 0xff) << 16;
-        p->phase = (rand() & 0x3ff) << 16;
+        flakes[i].u = u;
+        flakes[i].v = v;
+        flakes[i].speed = (rand() & 0xff) << 16;
+        flakes[i].phase = (rand() & 0x3ff) << 16;
     }
-    }
-    for (int i = 0; i < 1024; i++) {
+    for (i = 0; i < 1024; i++) {
         float angle = i * kTwoPiOver1024;
         sway[0][i] = FloatToInt(cos(angle) * (kPointTwo / box.x) * kMaxFixed);
         sway[1][i] = FloatToInt(sin(angle) * (kPointTwo / box.z) * kMaxFixed);
