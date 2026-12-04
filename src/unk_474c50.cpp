@@ -22,69 +22,10 @@ static const float kPointTwo = 0.2f;
 
 extern "C" long __cdecl _ftol(void);
 
-// original: FUN_00474c50
-// NONMATCHING: RALLYTROPHY 0x474c50
-// 2026-11-22: 4 bytes, two independent loads (`[esp+0x10]` into ebx, `[esp+0x2c]` into ebp) swap before the
-// vertex-array new. It matched with the opaque BYTE-array Sprite; typing Sprite's fields in unk_481390.h flips this
-// scheduler tie (declaration-count effect, see NOTES.md "FUN_004a2440"). Typed headers win over the old match.
-// Strided field cursors model the six per-field vertex pointers (+0x2c steps). What made it exact: the counts and
-// both array pointers are read back through this->mesh (no volatile reloads), and the vertex loop is
-// `if (n > 0) { ...; int j = n; while (j--) {...} }`, which puts the cursor setup after the guard and reloads n
-// before this at the loop exit.
-// 2026-12-04 (rung 5): still 4 bytes. ~40 hand variants (tail size from n/count_/count/drawCount/sizeof, `<< 5`, size temp, flakes via temp, new SnowFlake[n], threshold/size stores before the new, m-> vs mesh-> reads, count/drawCount order) did not flip the ebp/ebx reload order before the flakes new; permute.py 370 rounds (25 min) found nothing better.
-SnowFall::SnowFall(TextureLoader* loader, int count_)
+// Vertex setup of the snow quads: 4 vertices per flake, white, zero normal, UVs 0/0.5 (the strided cursors keep VC6
+// from reordering the stores).
+static __forceinline void FillSnowVerts(EffectVertex* v, int n)
 {
-    if (DAT_00501428 == 2) {
-        box.z = box.x = 30.0f;
-        box.y = 25.0f;
-    } else {
-        box.z = box.x = 15.0f;
-        box.y = 12.5f;
-        count_ /= 8;
-    }
-    int n = count_;
-    drawCount = count = n;
-    material = new Sprite;
-    material->texture = loader->Load("data/global/weather/snowfall.tga", 0x40);
-    material->unk98 = 0xf;
-    material->unk9c = 2;
-    material->unk18 = 5;
-    material->unk1c = 6;
-    material->unk60[0] = 1.0f;
-    material->unk60[1] = 1.0f;
-    material->unk60[2] = 1.0f;
-    material->unk60[3] = 1.0f;
-    material->unk40[0] = 1.0f;
-    material->unk40[1] = 1.0f;
-    material->unk40[2] = 1.0f;
-    material->unk40[3] = 1.0f;
-    material->unk70[0] = 0.0f;
-    material->unk70[1] = 0.0f;
-    material->unk70[2] = 0.0f;
-    material->unk70[3] = 0.0f;
-    material->unk20 = 2;
-    material->unk24 = 2;
-    material->unk84 = 0;
-    Mesh* m = new Mesh;
-    m->material = material;
-    mesh = m;
-    m->vertices = new EffectVertex[n * 4];
-    m->indices = new WORD[n * 6];
-    mesh->unk24 = 0;
-    int w = (WORD)count;
-    mesh->primitiveCount = w * 2;
-    mesh->vertexCount = w * 4;
-    WORD* idx = mesh->indices;
-    for (int i = 0; i < n; i++) {
-        int b = i << 2; // `i * 4` here made VC6 fold b to 0 (wrong index stores)
-        *idx++ = b;
-        *idx++ = b + 1;
-        *idx++ = b + 2;
-        *idx++ = b;
-        *idx++ = b + 2;
-        *idx++ = b + 3;
-    }
-    EffectVertex* v = mesh->vertices;
     if (n > 0) {
     float* pV2 = &v[0].v2;
     float* pU2 = &v[0].u2;
@@ -155,6 +96,73 @@ SnowFall::SnowFall(TextureLoader* loader, int count_)
         pV2 += 11;
     }
     }
+}
+
+// original: FUN_00474c50
+// FUNCTION: RALLYTROPHY 0x474c50
+// 2026-11-22: 4 bytes, two independent loads (`[esp+0x10]` into ebx, `[esp+0x2c]` into ebp) swap before the
+// vertex-array new. It matched with the opaque BYTE-array Sprite; typing Sprite's fields in unk_481390.h flips this
+// scheduler tie (declaration-count effect, see NOTES.md "FUN_004a2440"). Typed headers win over the old match.
+// Strided field cursors model the six per-field vertex pointers (+0x2c steps). What made it exact: the counts and
+// both array pointers are read back through this->mesh (no volatile reloads), and the vertex loop is
+// `if (n > 0) { ...; int j = n; while (j--) {...} }`, which puts the cursor setup after the guard and reloads n
+// before this at the loop exit.
+// 2026-12-04 (rung 5): still 4 bytes. ~40 hand variants (tail size from n/count_/count/drawCount/sizeof, `<< 5`, size temp, flakes via temp, new SnowFlake[n], threshold/size stores before the new, m-> vs mesh-> reads, count/drawCount order) did not flip the ebp/ebx reload order before the flakes new; permute.py 370 rounds (25 min) found nothing better.
+// 2026-12-04 (rung 6): EXACT once the vertex loop moved into the forceinline free helper FillSnowVerts(mesh->vertices, n)
+// (the index helper and passing count also matched; ~50 other spellings of loop/alloc/order did not).
+SnowFall::SnowFall(TextureLoader* loader, int count_)
+{
+    if (DAT_00501428 == 2) {
+        box.z = box.x = 30.0f;
+        box.y = 25.0f;
+    } else {
+        box.z = box.x = 15.0f;
+        box.y = 12.5f;
+        count_ /= 8;
+    }
+    int n = count_;
+    drawCount = count = n;
+    material = new Sprite;
+    material->texture = loader->Load("data/global/weather/snowfall.tga", 0x40);
+    material->unk98 = 0xf;
+    material->unk9c = 2;
+    material->unk18 = 5;
+    material->unk1c = 6;
+    material->unk60[0] = 1.0f;
+    material->unk60[1] = 1.0f;
+    material->unk60[2] = 1.0f;
+    material->unk60[3] = 1.0f;
+    material->unk40[0] = 1.0f;
+    material->unk40[1] = 1.0f;
+    material->unk40[2] = 1.0f;
+    material->unk40[3] = 1.0f;
+    material->unk70[0] = 0.0f;
+    material->unk70[1] = 0.0f;
+    material->unk70[2] = 0.0f;
+    material->unk70[3] = 0.0f;
+    material->unk20 = 2;
+    material->unk24 = 2;
+    material->unk84 = 0;
+    Mesh* m = new Mesh;
+    m->material = material;
+    mesh = m;
+    m->vertices = new EffectVertex[n * 4];
+    m->indices = new WORD[n * 6];
+    mesh->unk24 = 0;
+    int w = (WORD)count;
+    mesh->primitiveCount = w * 2;
+    mesh->vertexCount = w * 4;
+    WORD* idx = mesh->indices;
+    for (int i = 0; i < n; i++) {
+        int b = i << 2; // `i * 4` here made VC6 fold b to 0 (wrong index stores)
+        *idx++ = b;
+        *idx++ = b + 1;
+        *idx++ = b + 2;
+        *idx++ = b;
+        *idx++ = b + 2;
+        *idx++ = b + 3;
+    }
+    FillSnowVerts(mesh->vertices, n);
     flakes = (SnowFlake*)operator new(n * 32);
     threshold = 1.0f;
     size = 0.05f;

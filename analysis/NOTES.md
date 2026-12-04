@@ -1183,3 +1183,11 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
 - Context levers that changed nothing on 2-4 byte tie-breaks: function position in file, a trivial or throwing
   predecessor, moving into the real TU at its address (0x4a3a00 into winmain.cpp), include order, helper vs inline
   forms. Note: 0x436250's file has no naked function; its "naked predecessor" listing above was by address only.
+- Rung 6, iteration 18 (2026-12-04): two levers.
+  - **Loop as a forceinline helper**: SnowFall 0x474c50's 4-byte reload swap after the vertex loop went exact once the
+    whole loop moved into `static __forceinline void FillSnowVerts(EffectVertex* v, int n)`. Only works where VC6 does
+    inline the helper: CheckTriangles' chunk/triangle loops stayed calls (133 / 69 bytes).
+  - **Raw byte offsets change register allocation**: Car 0x4693a0's a/b/1/2 register rotation (18 bytes, called an
+    allocator tie-break in five passes) went exact when `((BYTE*)o)[0x9d] & 0x40` became `o->unk9c & 0x4000`, the
+    same `test byte [reg+0x9d],0x40`. Removing raw-offset casts is a matching lever, not only cleanup: 32 NONMATCHING
+    functions still have them (iteration 19 targets the closest).

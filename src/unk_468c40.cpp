@@ -245,7 +245,7 @@ void Car::SetCockpitView(int cockpit)
     }
 }
 
-// NONMATCHING: RALLYTROPHY 0x4693a0
+// FUNCTION: RALLYTROPHY 0x4693a0
 // 2026-12-03: b-first decl, o dropped/inlined into test, store order of unk98/advance, for(;a&&b;): all same 18 B.
 // Same size (543); restore branch and damaged-loop stores follow the target order. 18 register-assignment bytes remain.
 // Tried 2026-10-30 night: ~25 variants (a/b decl order, loop forms while/for/swapped cond, o declared late/hoisted/inlined, const locals for 1/2, volatile barriers); always 16-17 insns differ, original puts a=edx,b=esi,2=ebp,1=edi,o=ebp but we get a=esi,b=edi,2=edx,1=ebp.
@@ -257,6 +257,7 @@ void Car::SetCockpitView(int cockpit)
 // 2026-11-16 pass 4 (~45 compiles): const locals one/two in all 24 def orders, duplicate stores, inline-helper stores (St4/St6/St7): zero effect (16 insns/20 bytes). Original tests a (nodes1) first and loads it first; `while(a){if(!b)break;}` with the else branch loading b first gives that shape but 17 insns/18 bytes (same rotation), so kept while(b){if(!a)break;}. With the else branch loading a first the nodes1 load is hoisted above the damaged test (537 bytes).
 // 2026-11-18: a-driven loops (while(a){if(!b)break;}, for, if(a)do..while(a), a&&b) all worse (46-61 raw vs 34; b load hoisted above damaged test); a-first decl with while(b){if(!a)break;} stays 34.
 // 2026-11-18 (lever8): A-driven while(a){if(!b)break;} works once the ELSE branch loads b then a (a-then-b there CSEs nodes1 above the damaged test: 537 bytes); now 543/18 bytes (was 20), 36 raw lines; ~20 more variants (if(a){while}, do-while, o first, next order, a?b:0) same 18; volatile still needed (40 bytes without).
+// 2026-12-04: EXACT. Testing the alternate-blend flag as `o->unk9c & 0x4000` (byte test at +0x9d, as before) instead of ((BYTE*)o)[0x9d] & 0x40 settled the a/b/1/2 register order; ~35 compiles (helpers m/o, a/b, next-early, o placement all inert). Without the volatile the test hoists above the quad stores (26 B).
 void Car::FUN_004693a0(int mode)
 {
     CarModelView* v = (CarModelView*)this;
@@ -273,7 +274,7 @@ void Car::FUN_004693a0(int mode)
             m->quad40.b = 1.0f;
             m->quad40.c = 1.0f;
             m->quad40.d = 0;
-            *(volatile int*)&m->unk9c = 2;
+            *(volatile int*)&m->unk9c = 2; // fakematch: keeps the flag test after the quad stores
             m->unk24 = 2;
             ModelMaterial* o = b->data;
             m->quad60.a = 0;
@@ -295,7 +296,7 @@ void Car::FUN_004693a0(int mode)
             m->unk30 = 1;
             m->blend18 = 5;
             m->blend1c = 6;
-            if (((BYTE*)o)[0x9d] & 0x40) {
+            if (o->unk9c & 0x4000) {
                 m->unk30 = 3;
                 m->unk24 = 4;
                 m->unk34 = 1;

@@ -239,6 +239,7 @@ done:
 // Today: tools/permute.py 30 rounds found nothing under 4 bytes; temp Vec3/reference temps, operand-swapped adds, const pos, alias refs, interleaved update/set order (g0-g7, h0-h5) all >= 4.
 // 2026-12-03b: ~17 more forms (Ease/Place forceinline helpers, pos as body->position/ref/pointer-walk, e/l declared in swapped order, const-ref smooth*, 1.12 levers) all >= 4 bytes; still only the `push ebp` slot.
 // 2026-12-04 (rung 5): ~150 hand forms (update as +=/component-wise/ref/temp x set as G1_Set/assign/temp/component, k as local/double, operand-swapped sets, interleaved order) all >= 4 bytes (best is the current source); permute.py 15+ rounds also stayed at 4.
+// 2026-12-04 (rung 6): ~70 more compiles, all >= 4 bytes: Vec3::operator+= as void/forceinline/x=x+o.x/array/by-value/out-of-line, free AddTo/Ease/Set helpers (inline and forceinline, ref/pointer/3-arg), member refs/pointers as locals, temps for *pos+smoothEye, swapped statement order, function moved before 456780/4566e0/after 4569e0 (predecessor), early-return form, pow temp forms. Only the `push ebp` slot ever differs; header operator lever and predecessor are dead.
 // original: FUN_00456820
 // Cheap per-frame follow: eases the smoothed eye/look offsets towards the preset's offsets (relative to the car) by
 // 1 - stiffness^dt, then places the camera at the car position plus the smoothed offsets.

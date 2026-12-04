@@ -222,6 +222,7 @@ extern int DAT_004f6150[];
 // Tried 2026-10-31 re-pass: ~38 more variants (goto-structured head matching the original's g/d/common/dpath CFG, m-temp for the shared `and`, direct DAT reads, volatile sel/d/mask, re-reading *p in the loop to free eax for the list[n].flag index reload, bit<<=1/+=); all 22 insns or worse (goto forms 40+); head still differs by sel in ecx and the unshared and-tail, loop by edx vs eax reload.
 // Tried 2026-11-16 (r32): goto/else-if CFG heads, t-local, direct DAT reads, inner-k scope, --k, <<=1, n-temp, reorder.py (exhausted, no change); none beat 22 insns/39 bytes. No string or push_back sites in this function, so those levers do not apply.
 // 2026-12-03: reference local / pointer alias / nested-if head for sel: identical codegen (364/39), no change.
+// 2026-12-04 (rung 6): ~33 compiles: no naked/asm predecessor exists (Free precedes, compiled); Start moved to file end: same 39; g,sel,d vs sel,g,d order, ternary, direct DAT reads, unsigned/!d, loop forms (for/while/<<1/1u<<k): no gain. Nested-if (no goto) form for the char test: 39 -> 36 bytes, 23 insns, 364 bytes. Left: head loads d/sel into edx/ecx not eax/edx, and-tail unshared.
 void StageScreen::Start(DWORD mask, int a, int b)
 {
     unk238 = a;
@@ -234,16 +235,14 @@ void StageScreen::Start(DWORD mask, int a, int b)
     sel = DAT_005014cc;
     if (g != 0 && d == 0) sel = DAT_005014d0;
     if (d == 0) {
-        if (DAT_00501464 != 3) {
-            sel &= DAT_005014d4[DAT_0050132c];
+        if (DAT_00501464 == 3) {
+            if (DAT_005014c8 == 0) sel &= DAT_005014d8;
         } else {
-            if (DAT_005014c8 != 0) goto done;
-            sel &= DAT_005014d8;
+            sel &= DAT_005014d4[DAT_0050132c];
         }
     } else {
         sel &= DAT_005014e0[DAT_00501320];
     }
-done:
     unk124[1] = 0;
     if (0 < count) {
         int* p = DAT_004f6150;

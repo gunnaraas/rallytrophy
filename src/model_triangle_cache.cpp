@@ -354,7 +354,10 @@ void ModelObject::UpdateBoundsFromMesh()
 // 2026-12-04 (rung 5, ~50 compiles + ~95 permuter rounds, all still 4 bytes): chunk/MeshChunk& locals, triangle count first,
 // index-array walk, size() hoisted, ok/count order, i/j/mesh declared outside, const mesh, MeshModel*, unsigned count,
 // forceinline triangle helper (425 bytes, wrong). The edi/edx/ecx reload order at the j-loop back-edge never moved.
+// 2026-12-04 (rung 6, 60 more compiles): MeshChunkVec&/*/MeshModel& locals, begin/end and iterator walks, size > j, int/unsigned j,
+// ++j/j+=1, t-loop forms, unsigned/split a,b,c, Vec3 by value, while/hoisted i, per-triangle forceinline helper (190 bytes, wrong): all 4 bytes or worse.
 // Returns 0 when any triangle repeats a vertex index or has a zero-length edge.
+// 2026-12-04 (loop, after the SnowFall helper lever): the triangle loop or the whole chunk loop as an inline/__forceinline helper is not inlined (133 / 69 bytes, a call), so the helper lever does not apply here.
 int ModelObject::CheckTriangles()
 {
     int ok = 1;
