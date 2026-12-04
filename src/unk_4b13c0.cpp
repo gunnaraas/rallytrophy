@@ -10,6 +10,8 @@ struct NegSrc { float* Negate(float* out) const; }; // 0x4203b0 Vec3::operator-
 
 #define RAW(p, off) (*(unsigned int*)((char*)(p) + (off)))
 static inline int Bal(int a) { return a; }
+// Word-wise copy of a float field (the original moves these through integer registers).
+#define BITS(dst, src) (*(unsigned int*)&(dst) = *(const unsigned int*)&(src))
 
 // NONMATCHING: RALLYTROPHY 0x4b13c0
 // reason: original copies the 3rd vector through a stack EntryVec3 with fld/fst and has one EH state; ours 773 vs 626 bytes
@@ -70,6 +72,7 @@ SceneEntry* ModelLoader::ReadMesh(File* file, unsigned int size)
 // 2026-11-16 (round 21): copies unrolled as plain stores (zero loop kept for xor eax) with a hill-climbed statement order; 25 -> 20 insns differ, 112 -> 80 bytes, 613/613. Left: original schedules loads/stores of 0x54..0x5c position triple differently (stores 0x18,0x1c,0x14 first) and test edi,edi + immediate pushes instead of zero kept in esi.
 // 2026-11-18: F11 chains (w[5]=w[0x2e]=, w[6]=w[0x2f]=, w[7]=w[0x30]=), explicit 18/1c/14 position stores, descending/w[0x16-i] zero loops: all worse (603-616 bytes, 84-259 differing); w[0x2f]=w[6] neutral (80). Kept 80.
 // 2026-11-18: hand Assign -> real std::string::assign(x)/assign(x,0,npos)/operator= on a derived LStr (Grow/Eos alternatename), N=0..14 Bal(1): N<=1 788 bytes, N>=2 613 bytes and the SAME 80 differing bytes (string site is not the cause; assign(c_str,size) worse 674). Kept the old form.
+// 2026-12-04 (rung 7): all raw w[] offsets replaced by typed ShadowObject/SceneNode/ModelPartRecord members (BITS word copies keep the integer moves); 80 -> 78 differing, 613/613, 30 statement-swap variants, same remaining diff.
 void ModelLoader::ReadLight(File* file)
 {
     ModelPartRecord* rec = FUN_004af730(file);
@@ -81,7 +84,6 @@ void ModelLoader::ReadLight(File* file)
         o = new ShadowObjectB;
     else
         o = new ShadowCaster;
-    unsigned int* w = (unsigned int*)o;
     Vector3 v = *FUN_004af4b0(file);
     float vx = v.x, vy = v.y, vz = v.z;
     float a = FUN_004af490(file);
@@ -93,34 +95,34 @@ void ModelLoader::ReadLight(File* file)
     float b = FUN_004af490(file);
     float c = FUN_004af490(file);
     float d = FUN_004af490(file);
-    *(float*)&w[0x4a] = vx;
-    *(float*)&w[0x4b] = vy;
-    w[0x4d] = 0;
-    *(float*)&w[0x4c] = vz;
-    *(float*)&w[0x5d] = a;
-    *(float*)&w[0x5c] = d;
-    *(float*)&w[0x5b] = c;
+    o->q128.a = vx;
+    o->q128.b = vy;
+    *(unsigned int*)&o->q128.d = 0;
+    o->q128.c = vz;
+    o->f174 = a;
+    o->f170 = d;
+    o->f16c = c;
     if (flag)
-        *(float*)&w[0x56] = b;
+        o->f158 = b;
     else
-        w[0x56] = 0x461c4000;
-    ((ModelRecordString*)&w[0x45])->Assign(*(std::string*)rec, 0, std::string::npos);
-    o->position = *(ScenePoint*)((char*)rec + 0x54);
-    { for (int i = 0; i < 3; i++) w[0x14 + i] = 0; }
-    w[6] = RAW(rec, 0x58);
-    w[0x2e] = w[5] = RAW(rec, 0x54);
-    w[0x2c] = RAW(rec, 0x90);
-    w[0x28] = RAW(rec, 0x80);
-    w[0x30] = RAW(rec, 0x5c);
-    w[0x2b] = RAW(rec, 0x8c);
-    memcpy(&w[8], (char*)rec + 0x14, 0x40);
-    w[0x29] = RAW(rec, 0x84);
-    w[0x2a] = RAW(rec, 0x88);
-    w[0x2d] = RAW(rec, 0x94);
-    w[7] = RAW(rec, 0x5c);
-    w[0x2f] = RAW(rec, 0x58);
-    w[0x31] = RAW(rec, 0x7c);
-    *(unsigned char*)&w[0x33] &= 0xfc;
+        *(unsigned int*)&o->f158 = 0x461c4000;
+    ((ModelRecordString*)&o->name)->Assign(*(std::string*)rec, 0, std::string::npos);
+    o->position = *(ScenePoint*)&rec->first;
+    { for (int i = 0; i < 3; i++) *(unsigned int*)&o->local.m[12 + i] = 0; }
+    BITS(o->position.y, rec->first.y);
+    *(unsigned int*)&o->boundsA.c.x = *(unsigned int*)&o->position.x = *(const unsigned int*)&rec->first.x;
+    BITS(o->boundsA.b.y, rec->fifth.y);
+    BITS(o->boundsA.a.x, rec->fourth.x);
+    BITS(o->boundsA.c.z, rec->first.z);
+    BITS(o->boundsA.b.x, rec->fifth.x);
+    memcpy(&o->local, &rec->transform, 0x40);
+    BITS(o->boundsA.d, rec->scalar);
+    BITS(o->boundsA.a.z, rec->fourth.z);
+    BITS(o->boundsA.b.z, rec->fifth.z);
+    BITS(o->position.z, rec->first.z);
+    BITS(o->boundsA.c.y, rec->first.y);
+    BITS(o->boundsA.a.y, rec->fourth.y);
+    o->boundsA.flags &= 0xfc;
     Attach(o, rec->value);
 }
 

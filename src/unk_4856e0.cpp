@@ -1655,6 +1655,13 @@ class CaretDrawer {                    // DAT_0056b0c8 + 0x2008
 public:
     void FUN_00450a70(class RenderDevice* device, float x, float y, DWORD color);
 };
+// The two members of DAT_0056b0c8 the name menu uses (the global is a GameView elsewhere).
+struct NameMenuGame {
+    BYTE unk0[0x2008];
+    CaretDrawer caret;                 // 0x2008: SlotMenu, only its caret drawer is called
+    BYTE unk2009[0x2dd0 - 0x2009];
+    ProfileList* profiles;             // 0x2dd0
+};
 extern char DAT_005070b0[];            // empty text
 extern int DAT_00501464;               // game mode (0..3)
 extern float DAT_0057ba00, DAT_0057ba04;   // mouse position
@@ -1922,13 +1929,14 @@ public:
 // Pass 5 2026-11-14: ~20 variants (mouse = *(Vec2*)&DAT_0057ba00, clicked/clickSel/mouse order, name ternary forms incl. if/else and named temp, textInput/m_editing store order, `unk240 != zz` zero in esi): none beats 77 bytes / 19 insns; no source change kept.
 // 2026-11-18: LEVER10 forms all failed, source unchanged (77 bytes): return-branch store order / profiles hoist (no change / 733 bytes); mouse declared before clicked/clickSel and ReadMouse helper (+0..3 pad) caches unk240 in eax, 2766-2768 bytes, 87+ bytes; ResizeInline/own _Eos order 2737-2763 bytes; SlotName helper (+0..3 pad) 2757 bytes; empty-first ternary/casts 78 bytes; unk240 test spellings no change. Original has no dead parameter-slot store (no mov [esp+N],0 on the original side).
 // 2026-11-18: no AppendN in this function (it already uses the real resize/append(1,c)/assign on LapString); budget padding N=0..12 exact only at 6-7 (77 bytes); erase(length)/erase(0x15)/both/erase(size()-1) in place of resize: 2795-2831 bytes, 727+ bytes at best N; resize(length, 0) and += ch identical (77). Unchanged.
+// 2026-12-04 (rung 7): the three raw offsets (+0x2dd0 twice, +0x2008) are now members of the file-local NameMenuGame view; 77 bytes unchanged. Also no change: m_slots+i, unk240 != 0, position as HudPoint*; worse: result declared after Draw (84), caret via local pointer (2751 bytes), textInput store before m_editing in the Enter branch (2770 bytes).
 // keyboard into m_text. Returns 1 when the menu is left.
 int RaceMode::NameMenu(int reset)
 {
     int result = 0;
     m_image->Draw(DAT_0056b0ac, 0);
     if (reset) {
-        ProfileList* profiles = *(ProfileList**)((char*)DAT_0056b0c8 + 0x2dd0);
+        ProfileList* profiles = ((NameMenuGame*)DAT_0056b0c8)->profiles;
         for (int i = 0; i < 8; i++) {
             profiles->FUN_00404930(i, &m_slots[i]);
         }
@@ -2039,7 +2047,7 @@ int RaceMode::NameMenu(int reset)
         } else if (DAT_0057ba28[VK_RETURN]) {
             if (m_editing) {
                 if (M_TEXT.size() > 0) {
-                    ProfileList* profiles = *(ProfileList**)((char*)DAT_0056b0c8 + 0x2dd0);
+                    ProfileList* profiles = ((NameMenuGame*)DAT_0056b0c8)->profiles;
                     m_editing = 0;
                     TEXT_DEVICE->textInput = 0;
                     profiles->FUN_00404100(unk24c - 2, M_TEXT.c_str());
@@ -2146,7 +2154,7 @@ int RaceMode::NameMenu(int reset)
                 }
                 if (m_caret) {
                     float caretX = big->GetWidth(M_TEXT.c_str(), 0) + x;
-                    ((CaretDrawer*)((char*)DAT_0056b0c8 + 0x2008))->FUN_00450a70(DAT_0056b0ac, caretX, y, rowColor.value);
+                    ((NameMenuGame*)DAT_0056b0c8)->caret.FUN_00450a70(DAT_0056b0ac, caretX, y, rowColor.value);
                 }
             } else {
                 big->Print(DAT_0056b0ac, x, y, !m_slots[i - 2].empty ? m_slots[i - 2].name : FUN_00405380(0x27), 0, 1.0f, 1.0f);

@@ -1099,6 +1099,14 @@ void ServiceMenu::DrawInfo()
     }
 }
 
+// File-local view of the wrapped-text fields of TextRenderer (+0x130..0x138) used by the tune description.
+struct WrapTextView : TextRenderer {
+    BYTE unk124[0x130 - 0x124];
+    BYTE wrap;                         // 0x130
+    float wrapWidth;                   // 0x134
+    float wrapLineHeight;              // 0x138
+};
+
 // NONMATCHING: RALLYTROPHY 0x449860
 // 2026-11-17: frame now exact (0x90, 3004 bytes); insdiff 206 -> 145 lines. Levers: the two x-width forms were swapped
 // (`right` branch: single expression DAT*985 - GetWidth; timeLeft: x=DAT*985; x = x - GetWidth), buf[32], scaleX/scaleY as
@@ -1110,6 +1118,7 @@ void ServiceMenu::DrawInfo()
 // Tried 2026-11-01 re-pass: ~20 variants (tune loop as do-while over int* tp with volatile k=5 like DrawRepair, k/row/i merged into one local, y/x and k/row/dummy decl orders, buf[32]/[40]); the code already equals the original apart from stack offsets (loops, -1 in ebp, calls identical) and decl order never moves scalar slots; original frame has x/y at 0x18/0x14 with a hole at 0x10 and row/k shared at 0x1c below uv/pos, ours puts x/y at 0x10/0x14 and the counter above pos (229 insns differ, all slot offsets); no behaviour bug found (per-entry tune[i] vs tuneOrig[i] already correct).
 // 2026-11-12: the two selector markers as `x = (...) * DAT; y = DAT * 551; stores` (x kept on the FPU stack like the original) and `int row = unk28;` hoisted above the second marker: 229 -> 63 insns differ (3000 vs 3004 bytes). Left: frame 0x98 vs 0x90 (original spills (float)tune[row] into a slot at 0x6c, ours adds slots) and the uv store order in the changed-tune quad.
 // 2026-11-15 round 14: 511 -> 203 differing bytes, size 3000 -> 3004 (exact): x(604) as its own statement before the Print, x(985) - width in one expression, damageBar uv stores after the pos stores. Left: SetScale/color-store interleave and row-spill position near itoa, edx/eax in the tuneSprite else branch.
+// 2026-12-04 rung 7: raw offsets gone (bigText via MenuGame::rankText, +0x130/0x134/0x138 via file-local WrapTextView); 182 bytes unchanged; cost/scale statement-order variants (5) no change.
 // original: FUN_00449860 (page 1, the Tune tab)
 void ServiceMenu::DrawTune()
 {
@@ -1217,7 +1226,7 @@ void ServiceMenu::DrawTune()
         pos[1].x = pos[2].x = DAT_0056aea8 * 128.0f + x;
         pos[2].y = pos[3].y = DAT_0056aeac * 35.0f + y;
         ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
-        TextRenderer* bigText = *(TextRenderer**)((BYTE*)m_game + 0x1390bc);
+        WrapTextView* bigText = static_cast<WrapTextView*>(m_game->rankText);
         y = DAT_0056aeac * 580.0f;
         color.value = 0xFF000000;
         bigText->color = color.value;
@@ -1263,11 +1272,11 @@ void ServiceMenu::DrawTune()
         lil->Print(DAT_0056b0ac, x, y, buf, 0, 1.0f, 1.0f);
         lil->SetScale(DAT_0056aea8, DAT_0056aeac);
         lil->color = DAT_00508c04;
-        *(BYTE*)((BYTE*)bigText + 0x130) = 1;
+        bigText->wrap = 1;
         x = DAT_0056aea8 * 608.0f;
         y = DAT_0056aeac * 606.0f;
-        *(float*)((BYTE*)bigText + 0x138) = (float)bigText->lineHeight * DAT_0056aeac;
-        *(float*)((BYTE*)bigText + 0x134) = DAT_0056aea8 * 387.0f;
+        bigText->wrapLineHeight = (float)bigText->lineHeight * DAT_0056aeac;
+        bigText->wrapWidth = DAT_0056aea8 * 387.0f;
         switch (row) {
         case 0:
             bigText->Print(DAT_0056b0ac, x, y, FUN_00405380(393), 0, 1.0f, 1.0f);
@@ -1285,7 +1294,7 @@ void ServiceMenu::DrawTune()
             bigText->Print(DAT_0056b0ac, x, y, FUN_00405380(404), 0, 1.0f, 1.0f);
             break;
         }
-        *(BYTE*)((BYTE*)bigText + 0x130) = 0;
+        bigText->wrap = 0;
     } else {
         color = Color(0xFFFFFFFF);
         DAT_0056b0ac->vf35(&tuneSprite);

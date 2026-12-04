@@ -1,5 +1,6 @@
 // Car constructor file (0x45e480-0x464aaf): CarObject (the original Car::Car / Car::~Car), the car.ini, tire.ini and
 // texture loaders and the small helpers. Map: analysis/range-45e480.md. Layout: include/unk_45e480.h.
+#define TEXTURE_FULL_LAYOUT
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
@@ -2100,6 +2101,7 @@ struct CarClock {
     CarEnvironment* environment;       // 0x20
 };
 
+// The Texture's alpha boost (Texture::alphaBoost, texture.h, needs TEXTURE_FULL_LAYOUT).
 // The Car as LoadTextures sees it (a view; Car itself is in unk_481390.h).
 struct CarTextureView {
     BYTE unk0[0xfa4];
@@ -2220,6 +2222,7 @@ static __forceinline void Ones60(FlareSprite* s)
 }
 
 // NONMATCHING: RALLYTROPHY 0x463940
+// 2026-12-04 rung 7: last raw offset (windows+0x60) typed via TextureAlphaView::alphaBoost, still 2926/192 (unchanged). The remaining raw item is the ADD_SPRITE inline asm dec: --/-=/volatile forms give 2935/2975 bytes, 1696-2033 differing, so it stays. All other accesses were already typed through CarTextureView/FlareSprite.
 // 2026-11-18 iter8: meters unk24 moved after the color40 stores (MeterInit, color40, unk24, 98, 9c): 194 -> 192 bytes. Volatiles (3x unk98=0xb, Brake color40[0]) NOT removable: each removal costs +8..+35 bytes because 60..98 (edi/imm) and 18/1c stores sink past the free-list cmp while the eax 1.0f stores stay; helper groups (Zero60, 98+Ones40, whole brake group, Fill4 via float*), 0.0f literals, alias pointer, inline Bal-1 tweaks all stayed at 229 without the volatile. Reverse unk98 volatile also causes hunk B (ecx=2 before the [ebx] store); without it that order is right but 18/1c sink.
 // 2026-11-18: light sprite: color60 x4 stored BEFORE unk98/unka0 (was after): 63 -> 60 insns, still 2923 bytes. Failed: unk9c right after unka0 (69, 0xf/2 swap regs); original order is 18,1c,98,a0,9c,60..6c but source in that order gives wrong reg assignment.
 // 2026-11-18 round 3: meters MeterInit placed between unk24 and the 98/9c stores (flat order 24, MeterInit, color40, 98, 9c): raw 36 -> 32, norm 50 unchanged, size 2926. Failed (~28 compiles): extra helpers (MBU/MO60/MO40/MR splits) shift size and wreck the function (norm ~250-300; helper count matters); 9 other meter orders (norm 50-66); Front flare reorders of color60 zeros/blend/unk98/unk9c (norm 50-58). Meter 18/1c/20 all sink after the cmp together with 24/98/9c; original keeps 18,1c,20 and the 1.0f stores before it.
@@ -2364,7 +2367,7 @@ void Car::LoadTextures(const std::string& dir)
     Texture* windows = v->cache->Load(a.c_str(), 0x40);
     v->windowsD = v->windowsC = v->windowsB = v->windowsA = windows;
     if (windows && v->unk1bcec == 0) {
-        *(int*)((char*)windows + 0x60) = FloatToInt(v->unk108c * 256.0f);
+        windows->alphaBoost = FloatToInt(v->unk108c * 256.0f);
     }
 
     AssignStd(b, dir + "interior_windows_damaged.tga");

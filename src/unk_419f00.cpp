@@ -167,22 +167,22 @@ void ColModel::FreeVerts()
     centers = 0;
 }
 
-#define AXIS(o, minv, maxv, mini, maxi) \
+#define AXIS(c, mini, maxi) \
     { \
-        lo = ((float*)v0)[o]; \
-        hi = ((float*)v0)[o]; \
+        lo = v0->c; \
+        hi = v0->c; \
         maxi = 0; \
         mini = 0; \
-        if (lo > ((float*)v1)[o]) { \
+        if (lo > v1->c) { \
             mini = 1; \
-            lo = ((float*)v1)[o]; \
+            lo = v1->c; \
         } else { \
-            if (((float*)v1)[o] > hi) { hi = ((float*)v1)[o]; maxi = 1; } \
+            if (v1->c > hi) { hi = v1->c; maxi = 1; } \
         } \
-        if (lo > ((float*)v[1])[o]) { \
+        if (lo > v[1]->c) { \
             mini = 2; \
         } else { \
-            if (((float*)v[1])[o] > hi) maxi = 2; \
+            if (v[1]->c > hi) maxi = 2; \
         } \
     }
 
@@ -190,24 +190,25 @@ void ColModel::FreeVerts()
 // Tried 2026-10-30 night: swapped compare shape (`lo > v1` else-arm, `v1 > hi`), hi loaded separately from lo, shared lo/hi locals, int mins/maxes, partial result kept in maxx, pointer-based loop, v2 re-read from v[]; 115->61 insns differ; still differs: original keeps the tri pointer in ebp with the counter spilled, ours spills the pointer; x/y/z register reuse (esi/edi/ebx) differs.
 // Tried 2026-11-01 re-pass: ~45 variants (induction pointer v as loop var with +16 steps, base 0x28/0x2c/0x30, for/while/end-pointer loops, volatile t/n/v0/v1, volatile v[1] reloads (matches the original's per-use reload, 413 bytes), separate xb/yb temps, unsigned char flags, lo/hi hoisting, combos); 61 insns stay (best 60 with volatile t); VC6 always spills the tri pointer and uses ebp as the shl/or scratch, original keeps the pointer in ebp and the counter spilled, so min/max registers rotate; Y/Z combine as shl 6/shl 4 instead of lea/or/shl.
 // Tried 2026-11-15 (r14): while (n--) + t = v + 0x14 step gives exact size 412 (352 differing bytes, 61 insns); if/else, v[1] temps, init order, v-as-induction (+12 TVert*), t-relative store, hi=lo=: no gain.
+// Tried 2026-12-04 (rung 7): typed ColTri/ColVert members (AXIS(x/y/z), t->v+1 induction, t->pad12 store), no raw offsets: still 412 bytes, 352 differing (61 insns). ~14 more variants (for/do-while/end-pointer, v0/v1 locals, hi=lo= chain, init order): none better; index/for(i) loops and end-pointer loops are worse (396-404).
 void ColModel::ComputeSel()
 {
     ColTri* t = tris;
     int n = nTris;
     while (n--) {
-        TVert** v = (TVert**)((char*)t + 0x2c);
-        TVert* v0 = v[-1];
-        TVert* v1 = v[0];
+        ColVert** v = t->v + 1;
+        ColVert* v0 = v[-1];
+        ColVert* v1 = v[0];
         int minx, miny, maxx, maxy;
         int minz, maxz;
         float lo, hi;
-        AXIS(1, lox, hix, minx, maxx)
+        AXIS(x, minx, maxx)
         maxx = maxx << 2 | minx;
-        AXIS(2, loy, hiy, miny, maxy)
+        AXIS(y, miny, maxy)
         maxx |= (maxy * 4 | miny) << 4;
-        AXIS(3, loz, hiz, minz, maxz)
-        *(unsigned short*)((char*)v - 0x1a) = (unsigned short)(unsigned char)(maxz << 2 | minz) << 8 | maxx;
-        t = (ColTri*)((char*)v + 0x14);
+        AXIS(z, minz, maxz)
+        t->sel = (unsigned short)(unsigned char)(maxz << 2 | minz) << 8 | maxx;
+        t = (ColTri*)(v + 5);
     }
 }
 

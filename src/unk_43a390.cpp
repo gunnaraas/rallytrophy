@@ -36,6 +36,11 @@ public:
     int unk5c10;                       // 0x5c10
 };
 #define Z6_DATA ((Z6_GameData*)DAT_0056b0c8)
+struct Z6_MenuView {
+    BYTE unk0[0x2df4];
+    MenuManager menu;                  // 0x2df4
+};
+#define Z6_MENU ((Z6_MenuView*)DAT_0056b0c8)
 
 
 // ---- from group draft Z7 ----
@@ -226,6 +231,7 @@ int Screen1378::Open(MenuGame* game, NetRace* net)
 // Tried 2026-10-30 night: ~25 variants (local declaration orders, for-loop form, wait=finished/zero local, self pointer, unk2c store hoist, loop test order); all stay 114 insns differ, pure esi/edi swap (orig this=esi, shared zero CSE=edi; ours zero first-use grabs esi).
 // Tried 2026-11-01 re-pass: ~34 more (volatile zero local for wait/quit/finished, step-while loop with one combined break, quit|finished guard, mouse declared after first call, early Layout, dir if/else, volatile unk2c store, local this copy, early-return tail, decl-order sweeps); all stay 114 insns differ (esi/edi swap only), the structural ones worse; too far for permute.py.
 // Tried 2026-11-16 (round 23): ~34 more on the weight/define-order rule (extra net-> reads, n reuse, dir as expression, zero-store and loop-test reorders, flag decl order); all 114 insns differ, none better.
+// 2026-12-04 (rung 7): the two `(BYTE*)DAT_0056b0c8 + 0x2df4` MenuManager casts became a typed Z6_MenuView::menu member (118 bytes unchanged); 10 more variants (menu as local/ref, decl order, loop-test order) none better.
 int Screen1378::Frame()
 {
     int wait = 0;
@@ -299,7 +305,7 @@ int Screen1378::Frame()
             switch (m_selected) {
             case 0:
                 if (unk2c == 0) {
-                    ((MenuManager*)((BYTE*)DAT_0056b0c8 + 0x2df4))->Run((MenuGame*)DAT_0056b0c8, net);
+                    Z6_MENU->menu.Run((MenuGame*)DAT_0056b0c8, net);
                     DAT_0056b0bc->ClearKeys();
                 }
                 break;
@@ -376,7 +382,7 @@ int Screen1378::Frame()
             if (m_items[0]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
                 m_game->Play(1);
                 if (unk2c == 0) {
-                    ((MenuManager*)((BYTE*)DAT_0056b0c8 + 0x2df4))->Run((MenuGame*)DAT_0056b0c8, net);
+                    Z6_MENU->menu.Run((MenuGame*)DAT_0056b0c8, net);
                 }
             }
             if (m_items[1]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {

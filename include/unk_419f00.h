@@ -30,7 +30,9 @@ struct ColVec {
 };
 struct ColTri {                                                      // 0x40
     float c[3], radius;          // 0x00 centre, bounding radius
-    short id; short pad12; int pad14;
+    short id;                    // 0x10
+    unsigned short sel;          // 0x12: per-axis min/max vertex selector (ComputeSel)
+    int pad14;
     ColVec n;                    // 0x18 normal
     float d;                     // 0x24 plane distance
     ColVert* v[3];               // 0x28
