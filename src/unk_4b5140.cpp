@@ -100,6 +100,8 @@ void Mat4::Mul(const Mat4& o)
 // NONMATCHING: RALLYTROPHY 0x4b5540
 // this = a * b for affine matrices: rotation rows from the 3x3 products, translation row a[3] * R(b) + b[3].
 // Original is a hand-scheduled x87 loop (inline assembly in the source).
+// 2026-12-04 (rung 3): the unrolled-j + countdown form from SceneTransform::Multiply gave 130/145, 135 differing
+// (1 worse than the j loop), so it was not kept.
 void Mat4Local::Multiply(const float* a, const Mat4Local& b)
 {
     float* r = m;
@@ -116,6 +118,10 @@ void Mat4Local::Multiply(const float* a, const Mat4Local& b)
 
 // NONMATCHING: RALLYTROPHY 0x4b55e0
 // this = this * other for affine matrices (see Mat4Local::Multiply); the original is a hand-scheduled x87 loop.
+// 2026-12-04 (rung 3): ~17 variants (unrolled j, countdown row loop, a0-grouped accumulators, double temps, do/while,
+// pointer vs index rows): best 120/137 bytes, 128 differing; original is a hand-written asm frame (ecx spilled to
+// [ebp-4], a0..a2 reloaded per product) that VC6 codegen never produces. Unrolled j + countdown (110 -> 120) not kept: the original is inline asm, so
+// a closer size is meaningless and the plain loop reads better.
 void SceneTransform::Multiply(const SceneTransform* other)
 {
     const float* o = other->m;

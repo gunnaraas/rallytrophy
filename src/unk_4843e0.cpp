@@ -454,6 +454,7 @@ HRESULT T_56b0b8::OnLobbyMessage(DWORD type, void* message)
 }
 
 // NONMATCHING: RALLYTROPHY 0x485020 built 939 vs orig 944 bytes: original keeps a zero in ebp (push ebp/cmp ebp) and has two dead zero stores to the settings block; locals layout/ordering of struct inits differs
+// 2026-12-04: deviceAddress/hostAddress = 0 after m_lobbied = 0 gives the ebp zero and dead stores; result = SetPeerInfo() directly fixed the size (939 -> 944 exact, 440 -> 260 differing); remaining: ls/ss store order.
 // Evidence: ev_5e1b51e2b6264b98a6ffab61f5ea16e1a79cc405cd1f8495a0388a700751e0c2
 HRESULT T_56b0b8::Start()
 {
@@ -475,6 +476,8 @@ HRESULT T_56b0b8::Start()
     IDirectPlay8Address* hostAddress;
     memset(&ls, 0, sizeof(ls));
     m_lobbied = 0;
+    deviceAddress = 0;
+    hostAddress = 0;
     HRESULT hr = CoCreateInstance(DAT_004e2830, 0, 1, DAT_004e2820, (void**)&deviceAddress);
     if (hr < 0) {
         return hr;
@@ -523,8 +526,8 @@ HRESULT T_56b0b8::Start()
     ss.cars = m_cars;
     ss.option4 = m_option4;
     ls.session.maxPlayers = 6;
-    memset(&info, 0, sizeof(info));
     ls.session.applicationData = &ss;
+    memset(&info, 0, sizeof(info));
     ls.deviceAddressCount = 1;
     ls.session.size = sizeof(SessionDesc);
     ls.session.flags = 4;
@@ -532,11 +535,10 @@ HRESULT T_56b0b8::Start()
     info.size = sizeof(info);
     info.infoFlags = 1;
     info.name = m_playerName;
-    hr = m_peer->SetPeerInfo(&info, 0, 0, 0x80000000);
-    if (hr < 0) {
-        return hr;
+    HRESULT result = m_peer->SetPeerInfo(&info, 0, 0, 0x80000000);
+    if (result < 0) {
+        return result;
     }
-    HRESULT result = hr;
     m_connected = 1;
     if (m_host) {
         ls.session.flags |= 4;

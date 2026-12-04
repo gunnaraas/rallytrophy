@@ -180,6 +180,7 @@ void SkidMarks::Reset()
 // NONMATCHING: RALLYTROPHY 0x474600
 // built 157 vs original 165 bytes: the original keeps a zero in esi (xor esi,esi; cmp active/head against it, 3 stores,
 // prev = esi) with edi for the pointer temps; the compiler folds the constant. Tried zero locals/chained stores.
+// 2026-12-04: ~30 more variants (int/pointer/unsigned zero locals, double/chained/conditional defs, loop/goto/do-while, forceinline helper with a zero parameter, int-bits lastLength store) all fold to the same 157-byte build; VC6 propagates every provably-zero local into immediates, so zero stays in edx.
 // Drops the current segment from the ring when it is no longer than the minimum mark length, then clears the state.
 void SkidMarks::Expire()
 {
@@ -245,6 +246,7 @@ __forceinline void SkCopy(Vec3& d, const Vec3& r)
 // 2026-11-15 r17: 42 -> 29 insns, 966 -> 972 bytes (size now exact): x87-kept double inv/w (double inv = 1.0f/len, ix copy for delta.x, double w, wx copy for side.x) give the original fld/fmul st,st(1) scaling; Cross args via a Vec3* pd local (delta pointer evaluated first). Open: zero register ebx (xor before isNew cmp), lea ebx,&s->b placed at the delta ctor not the b stores, fst/fstp order of v[0]/v[1].v copy; ~40 zero-reg/CSE variants no effect.
 // 2026-11-17: 29 -> 24 insns (size 972): u stores as v[1]=v[2], v[0]=v[3]; v[2].v=v[3].v order. No effect: SkCopy/local ref for s->b, v[0]/v[1].v order, pv local, `!= zero` local, delta componentwise. Open: zero reg ebx (xor after b stores, before isNew cmp).
 // 2026-11-18: ebx-pointer (&s->b hoisted to first b store) beats the zero reg (3 zero stores). No effect/worse: s->b = *pos (198), cur->b stores (55), delta from cur->b (61) or componentwise (78), b+-side componentwise (136), chained linked=v1=v0=0, linked-first order. v[0].v = v[1].v = p->v[3].v gives the original fst 0x64 / fstp 0x38 order but score stays 49.
+// 2026-12-04 rung 6: 42 more variants, all 167 bytes / 24 insns or worse. Opaque zero locals (pos==0, !pos, id!=id, alpha!=alpha, count&0) are folded to immediates like literals, so no zero register; per-scope/per-use Z, memset zeros, linked-first, act local, bool isNew, b-store/alpha-store order, u store order: no effect or worse (up to 986 bytes). Context: predecessor Expire() is compiled (no naked function in this TU), so the naked-predecessor effect does not apply.
 // Appends one tyre-mark quad at pos; pos == 0 closes the current mark.
 void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, int newId)
 {
@@ -355,8 +357,9 @@ typedef void Generated_474c20();
 typedef void Generated_474c40();
 
 // NONMATCHING: RALLYTROPHY 0x474a80
-// 401/401 bytes, 13 differing: depth sum terms load z,y,x where the original loads y,x,z (its induction pointer is the y field); ~20 association/order forms tried.
+// 401/401 bytes, 6 differing: depth sum terms load z,y,x where the original loads y,x,z (its induction pointer is the y field); ~20 association/order forms tried.
 // 2026-12-03: `const Vec3& q = quad->position` for the sphere copy fixes the induction pointer (18 -> 13); float locals/double temps/p[-1] pointer/+= chains tried, none fix the term order.
+// 2026-12-04: `depth = a*y + b*x + c*z; depth += view[14];` (separate add) 13 -> 6; the compiler orders the x/z terms itself (all 5 source permutations give y,z,x; ~40 variants).
 // Evidence: ev_891367692d4806af0183bd305b094926435ef0d1cedc9f3f8ca0eb406ea0a6a6.
 // Cull each segment and submit its quad with depth accumulated in target y,x,z order.
 void SkidMarks::Render(RenderDevice* device, Camera* camera)
@@ -380,7 +383,8 @@ void SkidMarks::Render(RenderDevice* device, Camera* camera)
         sphere.center[1] = q.y;
         sphere.center[2] = q.z;
         if (frustum.Test(&sphere)) {
-            float depth = view[6] * quad->position.y + view[2] * quad->position.x + view[10] * quad->position.z + view[14];
+            float depth = view[6] * q.y + view[2] * q.x + view[10] * q.z;
+            depth += view[14];
             device->DrawQuad(quad, texture, depth);
         }
     }

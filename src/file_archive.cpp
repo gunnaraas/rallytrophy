@@ -17,7 +17,7 @@ static char g_lookupPath[0x104]; // 0x56b9a0: scratch path of FUN_004a5920
 static char g_openPath[0x200];   // 0x56baa4: scratch path of File::OpenArchiveEntry
 
 // Compiler-generated initialiser, atexit registration and destructor thunk of the global.
-std::vector<FileArchiveCache*> g_archiveCaches;
+static std::vector<FileArchiveCache*> g_archiveCaches;
 
 // FUNCTION: RALLYTROPHY 0x4a4c60
 // SYMBOL: _$E34
@@ -27,8 +27,9 @@ void Generated_4a4c60();
 // SYMBOL: _$E36
 void Generated_4a4c80();
 
-// NONMATCHING: RALLYTROPHY 0x4a4c90
-// Generated vector destructor thunk: ours keeps a dead stack slot for the inlined empty _Destroy loop (5 bytes longer).
+// FUNCTION: RALLYTROPHY 0x4a4c90
+// Generated vector destructor thunk. Was 37 bytes (dead stack slot for the empty _Destroy) while the vector had
+// external linkage; a file-static vector gives the original's 32 bytes. 2026-12-04: matched by making it static.
 // SYMBOL: _$E35
 void Generated_4a4c90();
 
@@ -138,6 +139,9 @@ int FUN_004a5920(const char* name)
 // original: FUN_004a5430
 // Body is instruction-for-instruction the same except register save placement: the original pushes ebx in
 // the prologue (one shared 4-pop epilogue); ours saves it after the early exits and pops it before the leaf dtor.
+// 2026-12-04: ~30 variants, none better. Single exit (`if (mode & 1) {..}`) fixes the prologue/je but VC6 then clones the
+// slash<=0 epilogue and still defers push ebx (+13 bytes); leaf/index/slash hoisted to function scope, `>= 1` loop,
+// early `return` for slash<=0, `(mode & 1) == 0`: no change or worse. Early-return form kept (fewest differing insns).
 // Looks the file up in the dir.bzf archive beside it; on success the stream is positioned at the payload.
 int File::OpenArchiveEntry(const char* name, int mode, int probe)
 {

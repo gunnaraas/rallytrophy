@@ -238,6 +238,13 @@ done:
 // following `*pos + smoothEye`) before the fadd of y, we after it. Tried struct-copy vs G1_Set for eye/look, pos local vs body->position.
 // Today: tools/permute.py 30 rounds found nothing under 4 bytes; temp Vec3/reference temps, operand-swapped adds, const pos, alias refs, interleaved update/set order (g0-g7, h0-h5) all >= 4.
 // 2026-12-03b: ~17 more forms (Ease/Place forceinline helpers, pos as body->position/ref/pointer-walk, e/l declared in swapped order, const-ref smooth*, 1.12 levers) all >= 4 bytes; still only the `push ebp` slot.
+// 2026-12-04 (rung 5): ~150 hand forms (update as +=/component-wise/ref/temp x set as G1_Set/assign/temp/component, k as local/double, operand-swapped sets, interleaved order) all >= 4 bytes (best is the current source); permute.py 15+ rounds also stayed at 4.
+// 2026-12-04 (rung 6): ~70 more compiles, all >= 4 bytes: Vec3::operator+= as void/forceinline/x=x+o.x/array/by-value/out-of-line, free AddTo/Ease/Set helpers (inline and forceinline, ref/pointer/3-arg), member refs/pointers as locals, temps for *pos+smoothEye, swapped statement order, function moved before 456780/4566e0/after 4569e0 (predecessor), early-return form, pow temp forms. Only the `push ebp` slot ever differs; header operator lever and predecessor are dead.
+// 2026-12-04 (rung 9): 1.00 (0x450930, v100.py also pulls in the tail of 456780) has the same `push ebp` slot with
+// members 4 lower, so this is a pure source-shape tie; EH map matches. A 40-line standalone repro gives the same 4 bytes;
+// ~1400 repro compiles (3888-way knob grid: +=/G1_Set/pos/get/decl/dt/cond forms, views, arrays, operator=, refs,
+// friend +=, context symbols, RTM compiler) never gave the original slot with identical bytes elsewhere. Only loads
+// from a named stack temp (not via eax) move it.
 // original: FUN_00456820
 // Cheap per-frame follow: eases the smoothed eye/look offsets towards the preset's offsets (relative to the car) by
 // 1 - stiffness^dt, then places the camera at the car position plus the smoothed offsets.

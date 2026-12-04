@@ -13,6 +13,8 @@ SoundSource::SoundSource()
 // NONMATCHING: RALLYTROPHY 0x49b670
 // Same stores; the compiler schedules the 0.1f stores before the sample/flag stores (20 bytes differ).
 // 2026-12-03 tried: group reorders (46 worse), chained assigns, float lo/hi locals, __forceinline store-group helpers (no change), volatile barriers (25-71 worse).
+// 2026-12-04 (rung 7) tried ~60 more: random statement swaps, 8 hand orders, chained assigns for bools/min/max, float hi local, 0.1 stores moved after position; VC6 canonicalizes the order (20 bytes unchanged) or worsens (22-65). No typed-member lever: all members already typed, no raw offsets here.
+// 2026-12-04 (loop): the original loads 0.1f into edx before the sample/bool stores but sinks the two 0.1f stores after them; forceinline SetDistances/SetNear/SetFar helpers in six placements: 20 bytes at best (44-46 when the near pair moves first).
 void SoundSource::Reset()
 {
     sample = 0;

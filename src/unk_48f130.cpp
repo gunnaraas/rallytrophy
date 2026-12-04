@@ -13,7 +13,7 @@
 ReplayRace::ReplayRace()
 {
     unk7a8 = 0;
-    unk844 = 0;
+    tickCount = 0;
     m_data = 0;
     DAT_00501450 = (NetRace*)this;
 }
@@ -29,12 +29,12 @@ ReplayRace::~ReplayRace()
 void ReplayRace::Slot4(int)
 {
     unk7a8 = 0;
-    unk844 = 0;
+    tickCount = 0;
     m_time = -3000;
-    unk50 = 1;
-    *(volatile int*)&unk40 = 0; // fakematch: scheduling barrier, orders the player-vector load before the unk4c store
-    unk4c = 1;
-    unk48 = 1;
+    intro = 1;
+    *(volatile int*)&running = 0; // fakematch: scheduling barrier, orders the player-vector load before the frozen store
+    frozen = 1;
+    held = 1;
     unk44 = 1;
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Car* car = m_players[i]->car;
@@ -53,12 +53,12 @@ void ReplayRace::Slot4(int)
 void ReplayRace::Reset(int)
 {
     unk7a8 = 0;
-    unk844 = 0;
+    tickCount = 0;
     m_time = -3000;
-    unk50 = 1;
-    *(volatile int*)&unk40 = 0; // fakematch: scheduling barrier, orders the player-vector load before the unk4c store
-    unk4c = 1;
-    unk48 = 1;
+    intro = 1;
+    *(volatile int*)&running = 0; // fakematch: scheduling barrier, orders the player-vector load before the frozen store
+    frozen = 1;
+    held = 1;
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Car* car = m_players[i]->car;
         m_players[i]->FUN_00491350();
@@ -74,17 +74,17 @@ void ReplayRace::Reset(int)
 void ReplayRace::Update(int dt)
 {
     FUN_0048f500();
-    if (++unk844 >= 10 && unk44) {
-        unk40 = 1;
+    if (++tickCount >= 10 && unk44) {
+        running = 1;
     }
     int time = m_time;
     m_time = time + dt;
-    if (m_time >= 1000 || !unk40) {
-        unk50 = 0;
+    if (m_time >= 1000 || !running) {
+        intro = 0;
     }
-    unk4c = m_time < 0 || (!unk40 && !unk48);
+    frozen = m_time < 0 || (!running && !held);
     unsigned int i;
-    if (!unk4c) {
+    if (!frozen) {
         m_stage->FUN_00417540(m_players[0], time, dt);
     }
     if (dt > 0) {
@@ -107,10 +107,10 @@ void ReplayRace::Update(int dt)
             m_players[i]->car->FUN_0045b900(step);
         }
         for (i = 0; i < m_players.size(); i++) {
-            if (!m_players[i]->unk48) {
+            if (!m_players[i]->flagged) {
                 Car* car = m_players[i]->car;
                 for (unsigned int j = i + 1; j < m_players.size(); j++) {
-                    if (!m_players[j]->unk48) {
+                    if (!m_players[j]->flagged) {
                         car->FUN_00458590(m_players[j]->car);
                     }
                 }
@@ -127,7 +127,7 @@ void ReplayRace::Update(int dt)
             m_players[i]->car->FUN_0045b390();
         }
     }
-    if (!unk40 && !unk48) {
+    if (!running && !held) {
         m_time = time;
     }
 }
@@ -139,15 +139,15 @@ void RaceMode::FUN_0048f500()
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
-        if (player->unk48 && (float)(m_time - player->unk44) >= 1500.0f) {
+        if (player->flagged && (float)(m_time - player->flagTime) >= 1500.0f) {
             Car* car = player->car;
-            if (!car->unk14f8) {
+            if (!car->contact) {
                 unsigned int j;
                 for (j = 0; j < m_players.size(); j++) {
-                    if (j != i && !m_players[j]->unk48) {
+                    if (j != i && !m_players[j]->flagged) {
                         CarBody* own = car->body;
                         CarBody* other = m_players[j]->car->body;
-                        if (FUN_004ad1d0(own->unka0, other->unka0, own->unk20, other->unk20, own->unk14, other->unk14)) {
+                        if (FUN_004ad1d0(own->box, other->box, own->axes, other->axes, own->position, other->position)) {
                             goto next;
                         }
                     }

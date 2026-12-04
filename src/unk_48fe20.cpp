@@ -223,6 +223,8 @@ struct OldScoreRecord {
 };
 
 // NONMATCHING: RALLYTROPHY 0x490470
+// 2026-12-04 (rung 5): permute.py 3 seeds x ~95 rounds x ~15 variants (about 4000 compiles, 63 min), reorder.py on the store block (search space exhausted), 54 base/h/e/c type combinations, counts temp/split/post-increment forms, h+base+3 and 3+base+h orders, record fields re-read from the slot, unk5c order: all still 2 bytes (esi vs ecx).
+// 2026-12-03 (agent): ~45 more (store order, c as int/unsigned/char/pre-decrement, counts[c] split or via temp, base+h+3 permutations in either or both stores, h from 3, record at e-loop scope, memset size, ternary form, field assignment order): still 2 bytes.
 // 2026-12-03: ~14 more (counts[c] split/temp/commuted forms, record/old declared at h/g/function scope, c from old.unk24, loop h from 3, store order): still 2 bytes (esi vs ecx).
 // 2026-11-20: 543 -> 2 differing bytes (929 = 929) by dropping every cached local: RT_REC(base + h, k, e) written out at each use
 // in the first format (no record pointer), RT_REC(base + h + 3, ...) in the second (no hoisted +3), c = unk1f - 1 with car c + 1,
@@ -231,6 +233,8 @@ struct OldScoreRecord {
 // count pointer/reference, index/list/car locals (all worse), shared or unsigned loop variables, continue form, unk5c/time order.
 // Earlier history (cached-pointer forms, 914-918 bytes, 77-94 insns) is in git.
 // Loads the highscore file: the current format is the whole table, enciphered; the older formats are converted.
+// 2026-12-04 rung 6 (agent, ~65 compiles): RT_REC as byte-arithmetic/&arr macro, free or member Rec() accessor (worse: 913 bytes), h-loop body as forceinline/inline helper (all 24 parameter orders: same 2 bytes), trivial predecessor, load after save, counts at function/g scope: no change; the esi/ecx pick looks independent of context.
+// 2026-12-04 (loop rung 7): ~62 more variants (index types, counter temps, hoisted record/old, memcpy/zero loop): the same 2; counted `left` loops, list/count views and a slot reference go far worse (100-750).
 void RecordTable::FUN_00490470(const char* file)
 {
     if (!File::Exists(file)) {

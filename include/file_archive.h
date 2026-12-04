@@ -28,7 +28,6 @@ public:
     ArchiveEntry* m_entries;          // +0x1c: m_entryCount records
 };
 
-// Every archive index read so far (the global vector at 0x56bba8).
-extern std::vector<FileArchiveCache*> g_archiveCaches;
+// The archive index cache vector (0x56bba8) is file-static in file_archive.cpp.
 
 #endif

@@ -16,13 +16,13 @@
 // A car's rigid body (only the vectors this module passes on).
 struct CarBody {
     BYTE unk0[0x14];
-    float unk14[3];                    // 0x14
-    float unk20[3];                    // 0x20
+    float position[3];                 // 0x14: positionA/B of FUN_004ad1d0
+    float axes[3];                     // 0x20: matrixA/B of FUN_004ad1d0
     BYTE unk2c[0x40 - 0x2c];
     float forward[3];                  // 0x40
     BYTE unk4c[0x60 - 0x4c];
     float matrix[16];                  // 0x60: 4x4 world matrix (row vectors, translation in row 3)
-    float unka0[3];                    // 0xa0
+    float box[3];                      // 0xa0: boxA/B of FUN_004ad1d0 (the box record starts 4 bytes earlier)
     float unkac;                       // 0xac
     float unkb0;                       // 0xb0
     float unkb4;                       // 0xb4
@@ -269,7 +269,7 @@ public:
     BYTE unk1351[0x142c - 0x1351];
     int unk142c;                       // 0x142c
     BYTE unk1430[0x14f8 - 0x1430];
-    int unk14f8;                       // 0x14f8
+    int contact;                       // 0x14f8: touching another car (gates the body overlap check)
     struct CarSub* sub;                // 0x14fc
     BYTE unk1500[0x1e44 - 0x1500];
     int wheelSurface[4];               // 0x1e44: surface index under each wheel
@@ -757,33 +757,6 @@ public:
     void FUN_0049b730();
     BYTE unk0[0x150];
 };
-class RecordTable;
-class StageTable;
-class GameView {
-public:
-    void* FUN_00432a00();              // returns the field at 0x1390d4
-    int FUN_00437220(int a);           // 0x437220: confirmation dialog, -1 while open
-    void FUN_00432b30(int a, int b);   // 0x432b30
-    void FUN_00432b00();               // 0x432b00
-    void FUN_004309b0();
-    void FUN_00432c00();               // 0x432c00: per-frame update
-    int FUN_00452380(int rank, Player* player); // 0x452380: stores the stage result; bit 0/1 = new record
-    int FUN_00452470(int rank, Player* player); // 0x452470
-    void ShowCountryVideo(int n);      // 0x4526e0: plays data/video/country<n>.bik with captions
-    BYTE unk0[0x3aec];
-    BYTE stageTable[0x5c30 - 0x3aec];  // 0x3aec: StageTable
-    BYTE records[0x139074 - 0x5c30];   // 0x5c30: RecordTable
-    RecordTable* remoteRecords;        // 0x139074 (when DAT_00501471)
-    BYTE unk139078[0x1390b8 - 0x139078];
-    void FUN_004360c0(float x, float y, float w, float h, int id); // 0x4360c0: draws a car icon
-    TextRenderer* bigText;             // 0x1390b8
-    BYTE unk1390bc[8];
-    TextRenderer* smallText;           // 0x1390c4
-    TextRenderer* text;                // 0x1390c8
-    BYTE unk1390cc[0x139224 - 0x1390cc];
-    GameSound sounds[2];               // 0x139224
-};
-extern GameView* DAT_0056b0c8;
 // An entry of the records table at DAT_0056b0c8 + 0x5c30 (another module).
 struct RecordEntry {
     char name[0x1e];                   // 0x00
@@ -823,6 +796,33 @@ public:
     BYTE dirty;                        // 0x133440
     BYTE pad133441[3];                 // operator new size is 0x133444 (Game ctor 0x4306bf)
 };
+class StageTable;
+class GameView {
+public:
+    void* FUN_00432a00();              // returns the field at 0x1390d4
+    int FUN_00437220(int a);           // 0x437220: confirmation dialog, -1 while open
+    void FUN_00432b30(int a, int b);   // 0x432b30
+    void FUN_00432b00();               // 0x432b00
+    void FUN_004309b0();
+    void FUN_00432c00();               // 0x432c00: per-frame update
+    int FUN_00452380(int rank, Player* player); // 0x452380: stores the stage result; bit 0/1 = new record
+    int FUN_00452470(int rank, Player* player); // 0x452470
+    void ShowCountryVideo(int n);      // 0x4526e0: plays data/video/country<n>.bik with captions
+    BYTE unk0[0x3aec];
+    BYTE stageTable[0x5c30 - 0x3aec];  // 0x3aec: StageTable
+    RecordTable records;               // 0x5c30 (0x133444 bytes)
+    RecordTable* remoteRecords;        // 0x139074 (when DAT_00501471)
+    BYTE unk139078[0x1390b8 - 0x139078];
+    void FUN_004360c0(float x, float y, float w, float h, int id); // 0x4360c0: draws a car icon
+    TextRenderer* bigText;             // 0x1390b8
+    TextRenderer* rankText;            // 0x1390bc: ranking / name text
+    BYTE unk1390c0[4];
+    TextRenderer* smallText;           // 0x1390c4
+    TextRenderer* text;                // 0x1390c8
+    BYTE unk1390cc[0x139224 - 0x1390cc];
+    GameSound sounds[2];               // 0x139224
+};
+extern GameView* DAT_0056b0c8;
 class StageTable {
 public:
     int FUN_00443620(int rally);       // reference time of a rally stage
@@ -913,8 +913,8 @@ public:
     int local;                         // 0x38
     DWORD id;                          // 0x3c: DPNID
     int unk40;                         // 0x40: round state: 3 = not racing, 2 = finished
-    int unk44;                         // 0x44
-    int unk48;                         // 0x48
+    int flagTime;                      // 0x44: m_time when flagged
+    int flagged;                       // 0x48
     int unk4c;                         // 0x4c
     int unk50;                         // 0x50: start slots this player cannot see
     int ping;                          // 0x54: ping class shown in the standings (0..2)
@@ -1125,11 +1125,11 @@ public:
     struct RaceCamera* m_camera;       // 0x34
     int unk38;                         // 0x38
     int m_time;                        // 0x3c
-    int unk40;                         // 0x40
+    int running;                       // 0x40: started: set once tick counter reaches 10 and unk44 is set; ends the intro
     int unk44;                         // 0x44
-    int unk48;                         // 0x48
-    int unk4c;                         // 0x4c
-    int unk50;                         // 0x50
+    int held;                          // 0x48: with running clear it keeps the clock from advancing
+    int frozen;                        // 0x4c: not simulating: gates the stage update
+    int intro;                         // 0x50: intro/countdown phase, cleared at 1000 ms or when not running
     int unk54;                         // 0x54
     Sprite* m_bars;                    // 0x58: onscreenbars.tga
     Sprite* m_barsLeft;                // 0x5c: onscreenbarleft.tga
@@ -1170,7 +1170,7 @@ public:
     RaceEntry m_entries[6];            // 0x7b0
     int unk828;                        // 0x828
     int unk82c;                        // 0x82c: entries at 0x7b0
-    int unk830;                        // 0x830
+    int showStandings;                 // 0x830: standings box is drawn
     std::vector<UIRect*> m_ui;         // 0x834: 7 HUD rectangles
 
     // Base-class methods (0x487200-0x488420).
@@ -1460,7 +1460,7 @@ public:
     virtual int Slot13(Player* player); // 0x48f5f0
     void Load(File* file);             // 0x48f600
 
-    int unk844;                        // 0x844
+    int tickCount;                     // 0x844
     BYTE* m_data;                      // 0x848
 };
 
@@ -1478,8 +1478,8 @@ public:
     virtual void Draw();               // 0x48faa0
     void FUN_0048fb10();               // 0x48fb10: rebuilds the standings around the local player
 
-    int unk844;                        // 0x844
-    int unk848;                        // 0x848: time of the reference split
+    int tickCount;                     // 0x844
+    int splitTime;                     // 0x848: time of the reference split
 };
 int CompareSplits(const void* a, const void* b); // 0x48fcf0
 extern int DAT_005654e8;

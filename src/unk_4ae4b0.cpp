@@ -1,3 +1,4 @@
+// 2026-12-04 readability: UploadIndices writes Mesh +0x2c/+0x34 through MeshBufferSlots; buffer vectors addressed as &b1c/&b2c (no char* arithmetic). UploadVertices mesh slots and payload int* walk stay raw: typed forms cost a register (DIFF).
 #include "unk_4ae4b0.h"
 
 // Mesh is already declared in the renderer headers; access its unnamed buffer
@@ -88,7 +89,7 @@ void ModelCacheUpload::UploadVertices(int count, unsigned char flags, std::vecto
         if (!buffer->Unlock()) throw std::logic_error(std::string("failed to unlock vertexbuffer"));
         buffer->Finish();
         Bal(1); Bal(1); Bal(1); Bal(1); Bal(1); Bal(1);
-        ModelBufferVector& buffers = *(ModelBufferVector*)((char*)this + 0x1c);
+        ModelBufferVector& buffers = *(ModelBufferVector*)&b1c;
         buffers.Insert(buffers.end(), 1, buffer);
     }
 }
@@ -106,8 +107,9 @@ void ModelCacheUpload::UploadIndices(int count, std::vector<Mesh*>* meshList)
         int index = 0;
         for (unsigned int i = 0; i < meshes.size(); ++i) {
             Mesh* mesh = meshes[i];
-            *(int*)((char*)mesh + 0x2c) = index;
-            *(ModelUploadBuffer**)((char*)mesh + 0x34) = buffer;
+            MeshBufferSlots& slots = *(MeshBufferSlots*)mesh->unk28;
+            slots.indexStart = index;
+            slots.indexBuffer = buffer;
             unsigned int n = mesh->primitiveCount * 3;
             unsigned int bytes = n * 2;
             memcpy(destination, mesh->indices, bytes);
@@ -115,7 +117,7 @@ void ModelCacheUpload::UploadIndices(int count, std::vector<Mesh*>* meshList)
             index += n;
         }
         if (!buffer->Unlock()) throw std::logic_error(std::string("failed to unlock indexbuffer"));
-        ModelBufferVector& buffers = *(ModelBufferVector*)((char*)this + 0x2c);
+        ModelBufferVector& buffers = *(ModelBufferVector*)&b2c;
         buffers.Insert(buffers.end(), 1, buffer);
     }
 }

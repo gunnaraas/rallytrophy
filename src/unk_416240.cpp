@@ -20,6 +20,8 @@ void* S10Stage::SoundForRoll(int i)
 // Nearest zone (XZ distance squared < 1e6) of the stage cell under p, or null. Built 165 vs original 189 bytes: the original
 // re-reads last/first from the cell vector each iteration (guard's last-first is not CSE'd into the loop bound, p[2] is
 // spilled to the stack) while we keep them in registers. Tried: index/iterator/Size() forms, F3 copy of p, dz-first order.
+// 2026-12-04 (rung 3): ~45 more variants, all stay 163-183 bytes / 178-184 differing: references `S10Zone**& first/last` (CollectHandles lever) in
+// guard and/or loop, (last-first) bound forms, address-taken dz/best locals, S10Zone* temp, found = first[i]. Cast-based p[2] int copy gets 173 but is a raw cast.
 S10Zone* S10Stage::FindZone(float* p)
 {
     S10Zone* found = 0;

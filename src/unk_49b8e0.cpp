@@ -189,17 +189,18 @@ static __forceinline void Normalize(Vec3Slot& v)
     v.z *= inv;
 }
 
-// NONMATCHING: RALLYTROPHY 0x49bfa0
+// FUNCTION: RALLYTROPHY 0x49bfa0
 // Same instructions; the original chains player->car->body through eax only (ours alternates edx/eax: 2 bytes differ).
 // 2026-12-03: CarBody* local + x-then-z member order 6 -> 2 bytes; raw float locals, float* local, Car* local, helper forms, store orders did not move the chain register.
 // 2026-12-03 (later): no-local chain, float* local, x/z temps, y-first order, inlined Normalize, Vec3& alias all 2..107 bytes; no change.
+// 2026-12-04: exact. Reading `c->body` in each statement from a Car* local (instead of one CarBody* local) keeps the chain in eax.
 // Heading of the car: its forward vector flattened to the ground and normalised.
 void AIDriver::FUN_0049bfa0()
 {
-    CarBody* b = player->car->body;
-    forward.x = b->forward[0];
+    Car* c = player->car;
+    forward.x = c->body->forward[0];
     forward.y = 0;
-    forward.z = b->forward[2];
+    forward.z = c->body->forward[2];
     Normalize(forward);
 }
 
@@ -523,10 +524,12 @@ struct CarBodyVelocity {
     Vec3 velocity;                     // 0x1cc
 };
 
-// NONMATCHING: RALLYTROPHY 0x49d060
+// FUNCTION: RALLYTROPHY 0x49d060
+// Was: NONMATCHING (36 bytes, notes below).
 // 2026-12-03: size now exact (1042) with a body pointer local (`b->velocity.x/y/z` copy) and `float sq = dz * dz;`;
 // 36 bytes differ (original copies x/y/z through one reloaded body pointer, operator+ arg lea order, fld st(0)).
 // 2026-12-03 (later, ~15 variants): whole Vec3 copy/float* copy/temps change size (-4..+14); no-car-local 43; z*z forms 36..42; no gain.
+// 2026-12-04: exact. `int idx` local for the segment index (36 -> 10: fixes the register rotation from the velocity copy on) and `double dz` for z*z (keeps z on the FPU stack: fld st(0)). Twin-function re-read of car->body per statement made it worse (670).
 // Logic and branch structure match; still differs in the copy of the car velocity (the original copies the
 // three words straight from [body+0x1cc..]; we form the address first), the order of the two operator+ argument
 // leas, z*z kept on the FPU stack (fld st(0)) and the resulting register choices (1 byte shorter).
@@ -535,7 +538,8 @@ struct CarBodyVelocity {
 void AIDriver::FUN_0049d060()
 {
     AiPath* path = player->FUN_00491e10();
-    AiSegment* seg = path->At(player->unk1a7c);
+    int idx = player->unk1a7c;
+    AiSegment* seg = path->At(idx);
     Car* car = player->car;
     Vec3 vel;
     CarBodyVelocity* b = (CarBodyVelocity*)car->body;
@@ -545,7 +549,7 @@ void AIDriver::FUN_0049d060()
     vel.y = 0;
     // the difference goes through the POD twin of Vec3 (it carries no EH state)
     PV diff = (const PV&)(((CarBodyV*)car->body)->position + (const Vec3&)unkd4) - (const PV&)(((CarBodyV*)car->body)->position + vel);
-    float dz = diff.z;
+    double dz = diff.z;
     diff.y = 0;
     float sq = dz * dz;
     unka0 = (float)sqrt(sq + diff.x * diff.x) - unk24 + skill[0];
@@ -660,11 +664,12 @@ float AIDriver::FUN_0049d510(float steer)
     return value;
 }
 
-// NONMATCHING: RALLYTROPHY 0x49d560
-// Identical up to the loop exits: the original stores the result separately on each exit of the full scan
-// (three copies, 18 bytes longer) where we share one store.
+// FUNCTION: RALLYTROPHY 0x49d560
 // Finds the path segment closest to the car and stores its index in Player::unk1a7c. With `full` it
 // scans every segment, otherwise only the next five and the previous one.
+// 2026-12-04 overnight: matched by funnelling every path into one trailing `unk1a7c = bestIndex` (the previous-segment
+// win assigns bestIndex = previous instead of storing early); VC6 then clones that store per exit as the original.
+// Earlier tries (separate returns, early-return loops, helpers, empty()/size() splits) kept the exits merged.
 void AIDriver::FUN_0049d560(int full)
 {
     Car* car = player->car;
@@ -689,9 +694,7 @@ void AIDriver::FUN_0049d560(int full)
             previous += path->m_segments.size();
         }
         if (FUN_0049d720(&pos, path->At(previous)) < best) {
-            player->unk1a7c = previous;
-        } else {
-            player->unk1a7c = bestIndex;
+            bestIndex = previous;
         }
     } else {
         for (unsigned i = 0; i < player->FUN_00491e10()->m_segments.size(); i++) {
@@ -701,13 +704,14 @@ void AIDriver::FUN_0049d560(int full)
                 bestIndex = i;
             }
         }
-        player->unk1a7c = bestIndex;
     }
+    player->unk1a7c = bestIndex;
 }
 
 // NONMATCHING: RALLYTROPHY 0x49d720
 // Same calls and EH layout (two Vec3 locals); the original copies each operator- result field by field while it
 // accumulates the squares (y, z, x order, x*x spilled, sqrt kept on the FPU stack as double) and is 65 bytes longer.
+// 2026-12-04 (AI wave): Vec3::Length() written twice per compare (`if (dir.Length() < best) best = dir.Length();`, the original recomputes the sqrt after the compare) 306 -> 157 differing bytes, 484 -> 555 size; a dummy `float r = best; return r;` tail gives 542 bytes / 153 differing (not kept: steering-only, not exact). Tried ~30 variants: double best/mid temps, float temps (476-525 bytes), ternaries, PV copy for the last step (486), sqrt(sum) spellings, declaration order: none better. The original keeps x*x spilled and reads the last z straight from the operator- result.
 // Distance from `point` to the segment's three-part polyline: node a -> unk28[0] -> unk28[1] -> node b.
 float AIDriver::FUN_0049d720(Vec3* point, AiSegment* seg)
 {
@@ -716,20 +720,18 @@ float AIDriver::FUN_0049d720(Vec3* point, AiSegment* seg)
     SubV(&seg->unk28[0], seg->a, &dir);
     FUN_004b3dd0(point, (Vec3*)seg->a, &dir, &nearest);
     SubV(point, &nearest, &dir);
-    float best = (float)sqrt(dir.y * dir.y + dir.z * dir.z + dir.x * dir.x);
+    float best = dir.Length();
     SubV(&seg->unk28[1], &seg->unk28[0], &dir);
     FUN_004b3dd0(point, (Vec3*)&seg->unk28[0], &dir, &nearest);
     SubV(point, &nearest, &dir);
-    double mid = sqrt(dir.y * dir.y + dir.z * dir.z + dir.x * dir.x);
-    if (mid < best) {
-        best = (float)mid;
+    if (dir.Length() < best) {
+        best = dir.Length();
     }
     SubV(seg->b, &seg->unk28[1], &dir);
     FUN_004b3dd0(point, (Vec3*)&seg->unk28[1], &dir, &nearest);
     SubV(point, &nearest, &dir);
-    double last = sqrt(dir.y * dir.y + dir.z * dir.z + dir.x * dir.x);
-    if (last < best) {
-        best = (float)last;
+    if (dir.Length() < best) {
+        best = dir.Length();
     }
     return best;
 }
@@ -1000,7 +1002,7 @@ float AIDriver::FUN_0049e3d0()
         p.x = k * p.x;
         p.z = k * p.z;
     }
-    p = *(Vec3*)car->body->unk14 + p * DAT_00500d00;
+    p = *(Vec3*)car->body->position + p * DAT_00500d00;
     p.y = 0;
 
     // Advance while the next segment is closer than the current one.
@@ -1191,7 +1193,7 @@ float AIDriver::FUN_0049e3d0()
     n.x = unk48.x;
     n.y = *(volatile float*)&unk48.y; // original re-reads the 0 stored above
     n.z = unk48.z;
-    Vec3* pos = (Vec3*)car->body->unk14;
+    Vec3* pos = (Vec3*)car->body->position;
     n.x = n.x - pos->x;
     n.y = n.y - pos->y;
     n.z = n.z - pos->z;
@@ -1205,7 +1207,7 @@ float AIDriver::FUN_0049e3d0()
     n.z = n.z * kN;
     unk34 = *(volatile float*)&n.y * forward.y + n.z * forward.z + n.x * forward.x; // original keeps the n.y (= 0) term
 
-    pos = (Vec3*)player->car->body->unk14;
+    pos = (Vec3*)player->car->body->position;
     SubV(&unk3c, pos, &unkc8);
     ((Vec3*)&unkc8)->y = 0;
     SubV(&unk140, pos, &unkd4);

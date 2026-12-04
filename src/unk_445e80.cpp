@@ -409,10 +409,24 @@ void ServiceMenu::UnloadTextures()
 
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
+// Float to int with the x87 default rounding (inline assembler, as in the original).
+inline int FloatToInt(float f)
+{
+    int i;
+    __asm {
+        fld f
+        fistp i
+    }
+    return i;
+}
+
 // NONMATCHING: RALLYTROPHY 0x4470a0
-// 2806 vs 2806 bytes; 65 differing bytes. The code and every std::string inline/out-of-line decision match; left: the
+// Was: 2806 vs 2806 bytes; 65 differing bytes. The code and every std::string inline/out-of-line decision match; left: the
 // loop prologue schedule (the original keeps the induction start in eax, mine in esi) and the frame slots of the
 // double d / float f temporaries (original -0x1c/-0x14 above the 5-byte text array at -0x24, mine 8 bytes lower).
+// 2806 vs 2806 bytes; 25 differing bytes (was 65, then 61). Code, std::string inline decisions and every frame slot
+// match; left: the loop prologue schedule (the original computes the induction start stageNo + 1 into eax and stores
+// it first, then reloads esi at the loop top; ours computes it into esi after the rallyNo*5 lea and skips the reload).
 // Tried 2026-10-30 night: ~30 variants (decl order of d/f/text/whole/tenth, function-scope vs loop-scope, text[6]/[8], struct text, hoisting text init); slot order never moved (mine d,f,text low-to-high vs original text,d,f) and the eax-vs-esi stageNo+1 prologue is untouched.
 // Tried 2026-10-31 re-pass: 17 more variants (text declared first/function-top/nested block, d/f function-scope/nested/no named d/volatile d, 8-byte text holder struct); layout of d,f,text is invariant (the named d is folded to a temp, p.cpp == base) so slots stay 8 low, 40 insns differ; permute skipped (>10 insns).
 // Tried 2026-11-12: an inline FloatToInt-style helper for the two roundings moves d/f/text and whole/tenth (177 bytes,
@@ -422,6 +436,14 @@ void ServiceMenu::UnloadTextures()
 // 2026-11-16 (r20): ~55 more variants (stageNo++ before the loop with shifted uses, 45 operand-order forms of n/b3/==5, hoisted s1/base2 locals, rallyNo*10+0xbe): none below 40 insns; sizegap now shows only the hoisted stageNo+1 temp in esi vs the original's eax (3 hunks, +-6 bytes).
 // 2026-11-16 (helper lever): inline free helpers (Inc1/Setv/Adv/Digits) for stageNo+1, leading member stores, stageNo++ and the text digit stores: 40 insns unchanged or much worse (150-1800 bytes); nothing kept.
 // 2026-11-18: LEVER10 pass (~25 compiles). KEPT: `double fr = d - floor(d); f = (float)(fr * 10.0);` 65 -> 61 bytes (fixes the eax/esi reload order in the loop head; text/d/f slots unchanged). Failed: SM_F2I float/double/int& inline helpers (177-1779 bytes, helper param takes the lowest slot, n locals leave -0x8c/-0x7c), len as double (+12 bytes), two floats f/g (177), text declared first (103), stageNo++ forms (+-12..1777), extra/redundant text stores (folded, no slot change).
+// 2026-12-04 (rung 9, 1.00 witness): 61 -> 25. One `type` variable reused for both surfaces (not type1/type2): the
+// slot packing of every loop temporary flips to the original's (text -0x24, d -0x1c, f -0x14; type shares f's slot as
+// in 1.00 and 1.01). The roundings now use the house FloatToInt helper (same bytes, no __asm in the body). A 1.00
+// reconstruction of this body (bench: no 4.8 hack/b2/b3, `- 0.5`, char appends, `if (arcade) _itoa(n - firstArcade)`
+// else `_itoa(n)`) matches 1.00 except the same prologue (lea esi) and a swapped dead-param slot (IV +8 vs +0xc), so
+// the prologue is a source-shape problem present in both builds. ~200 compiles + permute.py 25 min: 30 n/loop/for/
+// do-while/s-counter/++stageNo/prologue-decrement forms, arcade forms, float spellings, nested C_Str assigns,
+// weight probes (extra b/type/t uses): the prologue never moved.
 // original: FUN_004470a0 (thiscall, ret 0xc; info.ini loader: per-stage strings)
 void ServiceMenu::Init(int rallyNo, int stageNo, int count)
 {
@@ -473,19 +495,9 @@ void ServiceMenu::Init(int rallyNo, int stageNo, int count)
             len *= 0.6213712f;
         }
         double d = len;
-        float f;
-        int whole, tenth;
-        f = (float)floor(d);
-        __asm {
-            fld f
-            fistp whole
-        }
+        int whole = FloatToInt((float)floor(d));
         double fr = d - floor(d);
-        f = (float)(fr * 10.0);
-        __asm {
-            fld f
-            fistp tenth
-        }
+        int tenth = FloatToInt((float)(fr * 10.0));
         char text[5] = "0.0 ";
         text[0] = "0123456789"[whole];
         text[2] = "0123456789"[tenth];
@@ -505,7 +517,7 @@ void ServiceMenu::Init(int rallyNo, int stageNo, int count)
         stageTimes[i] += (char)('0' + a);
         stageTimes[i] += (char)('0' + b);
         key = section + "Surface1Type";
-        int type1 = config.GetInt(key.c_str());
+        int type = config.GetInt(key.c_str());
         key = section + "Surface1Amount";
         int amount1 = config.GetInt(key.c_str());
         ((C_Str*)&stageSurfaces[i])->AssignOut(DAT_005070b0);
@@ -513,18 +525,18 @@ void ServiceMenu::Init(int rallyNo, int stageNo, int count)
             _itoa(amount1, b2, 10);
             ((C_Str*)&stageSurfaces[i])->AssignInline(b2);
             stageSurfaces[i] += "% ";
-            stageSurfaces[i] += FUN_00405380(type1 + 0xf1);
+            stageSurfaces[i] += FUN_00405380(type + 0xf1);
             stageSurfaces[i] += "\n";
         }
         key = section + "Surface2Type";
-        int type2 = config.GetInt(key.c_str());
+        type = config.GetInt(key.c_str());
         key = section + "Surface2Amount";
         int amount2 = config.GetInt(key.c_str());
         if (amount2 > 0) {
             _itoa(amount2, b2, 10);
             stageSurfaces[i] += b2;
             stageSurfaces[i] += "% ";
-            stageSurfaces[i] += FUN_00405380(type2 + 0xf1);
+            stageSurfaces[i] += FUN_00405380(type + 0xf1);
         }
     }
 }
@@ -1099,6 +1111,14 @@ void ServiceMenu::DrawInfo()
     }
 }
 
+// File-local view of the wrapped-text fields of TextRenderer (+0x130..0x138) used by the tune description.
+struct WrapTextView : TextRenderer {
+    BYTE unk124[0x130 - 0x124];
+    BYTE wrap;                         // 0x130
+    float wrapWidth;                   // 0x134
+    float wrapLineHeight;              // 0x138
+};
+
 // NONMATCHING: RALLYTROPHY 0x449860
 // 2026-11-17: frame now exact (0x90, 3004 bytes); insdiff 206 -> 145 lines. Levers: the two x-width forms were swapped
 // (`right` branch: single expression DAT*985 - GetWidth; timeLeft: x=DAT*985; x = x - GetWidth), buf[32], scaleX/scaleY as
@@ -1110,6 +1130,7 @@ void ServiceMenu::DrawInfo()
 // Tried 2026-11-01 re-pass: ~20 variants (tune loop as do-while over int* tp with volatile k=5 like DrawRepair, k/row/i merged into one local, y/x and k/row/dummy decl orders, buf[32]/[40]); the code already equals the original apart from stack offsets (loops, -1 in ebp, calls identical) and decl order never moves scalar slots; original frame has x/y at 0x18/0x14 with a hole at 0x10 and row/k shared at 0x1c below uv/pos, ours puts x/y at 0x10/0x14 and the counter above pos (229 insns differ, all slot offsets); no behaviour bug found (per-entry tune[i] vs tuneOrig[i] already correct).
 // 2026-11-12: the two selector markers as `x = (...) * DAT; y = DAT * 551; stores` (x kept on the FPU stack like the original) and `int row = unk28;` hoisted above the second marker: 229 -> 63 insns differ (3000 vs 3004 bytes). Left: frame 0x98 vs 0x90 (original spills (float)tune[row] into a slot at 0x6c, ours adds slots) and the uv store order in the changed-tune quad.
 // 2026-11-15 round 14: 511 -> 203 differing bytes, size 3000 -> 3004 (exact): x(604) as its own statement before the Print, x(985) - width in one expression, damageBar uv stores after the pos stores. Left: SetScale/color-store interleave and row-spill position near itoa, edx/eax in the tuneSprite else branch.
+// 2026-12-04 rung 7: raw offsets gone (bigText via MenuGame::rankText, +0x130/0x134/0x138 via file-local WrapTextView); 182 bytes unchanged; cost/scale statement-order variants (5) no change.
 // original: FUN_00449860 (page 1, the Tune tab)
 void ServiceMenu::DrawTune()
 {
@@ -1217,7 +1238,7 @@ void ServiceMenu::DrawTune()
         pos[1].x = pos[2].x = DAT_0056aea8 * 128.0f + x;
         pos[2].y = pos[3].y = DAT_0056aeac * 35.0f + y;
         ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
-        TextRenderer* bigText = *(TextRenderer**)((BYTE*)m_game + 0x1390bc);
+        WrapTextView* bigText = static_cast<WrapTextView*>(m_game->rankText);
         y = DAT_0056aeac * 580.0f;
         color.value = 0xFF000000;
         bigText->color = color.value;
@@ -1263,11 +1284,11 @@ void ServiceMenu::DrawTune()
         lil->Print(DAT_0056b0ac, x, y, buf, 0, 1.0f, 1.0f);
         lil->SetScale(DAT_0056aea8, DAT_0056aeac);
         lil->color = DAT_00508c04;
-        *(BYTE*)((BYTE*)bigText + 0x130) = 1;
+        bigText->wrap = 1;
         x = DAT_0056aea8 * 608.0f;
         y = DAT_0056aeac * 606.0f;
-        *(float*)((BYTE*)bigText + 0x138) = (float)bigText->lineHeight * DAT_0056aeac;
-        *(float*)((BYTE*)bigText + 0x134) = DAT_0056aea8 * 387.0f;
+        bigText->wrapLineHeight = (float)bigText->lineHeight * DAT_0056aeac;
+        bigText->wrapWidth = DAT_0056aea8 * 387.0f;
         switch (row) {
         case 0:
             bigText->Print(DAT_0056b0ac, x, y, FUN_00405380(393), 0, 1.0f, 1.0f);
@@ -1285,7 +1306,7 @@ void ServiceMenu::DrawTune()
             bigText->Print(DAT_0056b0ac, x, y, FUN_00405380(404), 0, 1.0f, 1.0f);
             break;
         }
-        *(BYTE*)((BYTE*)bigText + 0x130) = 0;
+        bigText->wrap = 0;
     } else {
         color = Color(0xFFFFFFFF);
         DAT_0056b0ac->vf35(&tuneSprite);

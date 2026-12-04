@@ -34,14 +34,26 @@ struct BinkHandle {
 
 // Typed view of the BinkVideo data (0xac bytes); BinkVideo itself stays opaque in rallytrophy.h.
 class VidSurface;
+class VidHolder;
+class VidTex;
+class Sprite;
+// One of the four quad slots: the dtor sees a holder, FillVideoTextures a texture, Render a sprite.
+union VidSlot {
+    VidHolder* holder;
+    VidTex** tex;
+    Sprite* sprite;
+};
 struct BinkVideoLayout {
     char pad0[4];
     int width;                // 0x04: video width (0x140 or 0x200)
-    char pad1[0x9c - 0x8];
+    char pad1[4];
+    int slotCount;            // 0x0c: number of live slots
+    VidSlot slots[4];         // 0x10
+    char pad2[0x9c - 0x20];
     BinkHandle* bink;         // 0x9c
     VidSurface* surface;      // 0xa0: system-memory surface the frame is decoded into
     int copyFlags;            // 0xa4: BinkCopyToBuffer flags
-    char pad2[4];
+    void* buffer;             // 0xa8
 };
 
 // Polymorphic part owned by a video quad holder; the holder's dtor 0x4a86d0 is called out of line.

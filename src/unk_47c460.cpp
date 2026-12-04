@@ -155,7 +155,7 @@ inline void BodyTransform(Vec3* out, const Vec3* in, const float* m, const Vec3*
 #define PBODY ((CarBody*)s_body)
 
 // Body-relative vectors: right axis (0x20), forward axis (0x40), velocity (0x1cc).
-#define BODY_RIGHT (*(Vec3*)PBODY->unk20)
+#define BODY_RIGHT (*(Vec3*)PBODY->axes)
 #define BODY_FORWARD (*(Vec3*)PBODY->forward)
 #define BODY_VELOCITY (*(Vec3*)PBODY->velocity)
 
@@ -450,8 +450,8 @@ Particle* CarParticles::SpawnCoreA(float rate)
     float h = PCAR->unk264;
     local.y -= h;
     local.x += 0.05f - (rand() & 0xff) * 0.000390625f;
-    const float* trans = PBODY->unk14;
-    const float* mat = PBODY->unk20;
+    const float* trans = PBODY->position;
+    const float* mat = PBODY->axes;
     const float* in = (const float*)&local;
     float* out = (float*)&p->position;
     BODY_TRANSFORM();
@@ -747,8 +747,8 @@ Particle* CarParticles::SpawnCoreC(float rate)
     float h = PCAR->unk264;
     local.y -= h;
     local.x += 0.05f - (rand() & 0xff) * 0.000390625f;
-    const float* trans = PBODY->unk14;
-    const float* mat = PBODY->unk20;
+    const float* trans = PBODY->position;
+    const float* mat = PBODY->axes;
     const float* in = (const float*)&local;
     float* out = (float*)&p->position;
     BODY_TRANSFORM();

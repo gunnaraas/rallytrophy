@@ -14,10 +14,9 @@ template <class T> struct SceneVec {      // std::vector<T*> layout without the 
 };
 
 struct SceneMesh {                         // vector<int*> of effect objects at 0x30
-    BYTE pad[0x34];
-    int** first;                           // 0x34
-    int** last;                            // 0x38
-    unsigned int Size() const { return first == 0 ? 0 : last - first; }
+    BYTE pad[0x30];
+    SceneVec<int> fx;
+    unsigned int Size() const { return fx.first == 0 ? 0 : fx.last - fx.first; }
 };
 
 struct SceneMeshes { SceneMesh* At(int index); };   // 0x4a6800

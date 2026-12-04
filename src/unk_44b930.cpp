@@ -345,10 +345,11 @@ void ReplayMenu::BuildRects()
 // 2026-11-16 pass 3 (F8, register-weight angle): ~48 more (rally local early/late/split in two, unsigned/long/const/ptr types, flag as rec->flagE, 10 operand/offset orders, records[k] re-reads, moving the v block earlier); all 4 insns / 13 bytes or far worse. rec is not in esi after the sub in the original either (reloaded later); the split is only rally dest = edx (orig) vs esi (dying rec reg, ours) because our Game load is scheduled before the multiply.
 // 2026-11-18: F5/F8/F9 pass (rally cached at 4 positions, int* alias, records[k] re-reads of flagE/value/flagD/when/rally, rec2 alias, late game local, operand order): still 13 bytes. Later rec uses are all stack reloads (rec spilled to [esp+0x1c]; esi=rec only reloaded at 0x44c5a?..sub), so no later register use of rec exists to keep esi live; records[k] re-reads grow the size 20+ bytes.
 // 2026-11-18: real std::string members on a derived local (FA3_Std, Grow/Eos via alternatename): AssignB/AppendA/AppendD/AppendC/AssignC -> real assign/append individually keep 2554B/13 bytes at N=0..8 trailing Bal(1) (no effect); AssignA -> real grows to 2594B; all converted 2561B; rally AssignB real at N>=6 shrinks to 2513B (worse). No gain, reverted.
+// 2026-12-04 rung 7: the +0x1390bc read became typed MenuGame::rankText (header include/unk_450ee0.h); the typed stages[] table in MenuGame made LoadSlot (unk_44d260) DIFF, so +0x3680 stays raw; ~30 more variants (stages index forms, g/rally locals, flag types, rec decl order, unsigned rally): still 13 bytes, same hunk.
 // original: FUN_0044c580
 void ReplayMenu::DrawField(int k)
 {
-    TextRenderer* text = *(TextRenderer**)((BYTE*)m_game + 0x1390bc);
+    TextRenderer* text = m_game->rankText;
     std::string left;
     std::string right;
     Color color(DAT_00508c04);

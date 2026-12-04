@@ -24,9 +24,12 @@ StageSceneOut::~StageSceneOut()
 }
 
 
-// NONMATCHING: RALLYTROPHY 0x410380
-// Loads the effects of every mesh holder (vecB, then the type-1 holders of vecA). 223 vs 210 bytes: the original keeps
-// `this` in ebx and the mesh in esi and re-reads mesh->first every iteration; ours walks a cached pointer and spills.
+// FUNCTION: RALLYTROPHY 0x410380
+// Loads the effects of every mesh holder (vecB, then the type-1 holders of vecA).
+// 2026-12-04: was 223 vs 210 bytes (ours cached mesh->first in a strength-reduced pointer). The effect list is now a
+// nested SceneVec member (fx), indexed through operator[], which keeps the per-iteration re-read of first; holding
+// vecA[i] in a reference keeps the original's dead lea of the element address.
+// (Using h for the meshes read too gives 209 bytes / 78 differing: the original re-indexes vecA[i] there.)
 void StageScene::ScanEffects()
 {
     unsigned int i, j;
@@ -35,29 +38,31 @@ void StageScene::ScanEffects()
         mesh = vecB[i]->meshes.At(0);
         if (mesh) {
             for (j = 0; j < mesh->Size(); j++)
-                LoadEffect(mesh->first[j]);
+                LoadEffect(mesh->fx[j]);
         }
     }
     for (i = 0; i < vecA.Size(); i++) {
-        if (vecA[i]->type == 1) {
+        SceneHolder*& h = vecA[i];
+        if (h->type == 1) {
             mesh = vecA[i]->meshes.At(0);
             if (mesh) {
                 for (j = 0; j < mesh->Size(); j++)
-                    LoadEffect(mesh->first[j]);
+                    LoadEffect(mesh->fx[j]);
             }
         }
     }
 }
 
-// NONMATCHING: RALLYTROPHY 0x410f70
-// Appends the handle of every owner (plus the stage's timed lists) to `out`. 240 vs 258 bytes: the original re-reads
-// the owner vector each iteration and keeps `first` in an extra stack temporary; ours hoists it.
+// FUNCTION: RALLYTROPHY 0x410f70
+// Appends the handle of every owner (plus the stage's timed lists) to `out`.
+// 2026-12-04: was 240 vs 258 bytes (ours hoisted the vector's `first` into a register). Indexing through a reference
+// to the member (`first[i]`) keeps the original's per-iteration re-read of `first` and its extra stack temporary.
 void StageScene::CollectHandles(SceneStage* s, GrowArray* out)
 {
     s->lists.Collect(out);
+    SceneHandleOwner**& first = vecH.first;
     for (unsigned int i = 0; i < vecH.Size(); i++) {
-        SceneHandleOwner* owner = vecH[i];
-        int handle = owner->handle;
+        int handle = first[i]->handle;
         if (handle != 0)
             out->Add(handle);
     }

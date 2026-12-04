@@ -30,24 +30,20 @@ typedef void Generated_46e8b0();
 typedef void Generated_46e8c0();
 
 // NONMATCHING: RALLYTROPHY 0x46e8e0
-// 229 vs 239 bytes, 83 differing: the original clears flags bit 1 first and keeps -1 in ecx (colour stores last); ours schedules flags/colour differently. Tried flags|=1 placement x2, colour local, loops (168 B).
+// 233 vs 239 bytes, 44 differing (was 229, 83): the original clears flags bit 1 first and keeps -1 in ecx (colour stores last); ours schedules flags/colour differently. Tried flags|=1 placement x2, colour local, loops (168 B).
 // Also resets the shared glow quad (zero normals/second uv set, white colour).
 // 2nd pass: no EH frame in the original (ehmap), so no hidden members. Also tried flags local/single store/(flags&~2)|1, flags|=1 and unkc0/unk8 moves, __forceinline quad-reset helper at several positions, 0xfd mask forms: best 64 differing at 227 B (flags|=1 after the quad), none restores the original double flags byte store/ecx colour. Bitfield union (enabled:1, glow:1) with `glow = 0` first and `enabled = 1` at 10 positions: same 64/83 bytes, compiler merges the RMW, no gain.
+// 2026-12-04 (rung 3): swept ~450 group orders/helper forms (SetOn/ClearGlow forceinline, flag locals); best 44 differing at 233 B (TEX COL NORM F1 ONES U8 F0 U UV order, colour stores first): -1 reg and byte stores still differ, vtable store stays last.
 CarLight::CarLight()
 {
-    flags &= ~2;
-    unkc0 = 0;
-    exponent = 1.0f;
-    size = 1.0f;
-    scale = 1.0f;
-    radiusA = 1.0f;
-    radiusB = 1.0f;
     texture = 0;
     mirror = 0;
     unkb8 = 0;
     unkbc = 0;
-    flags |= 1;
-    unk8 = 0;
+    s_quad[0].color = 0xffffffff;
+    s_quad[1].color = 0xffffffff;
+    s_quad[2].color = 0xffffffff;
+    s_quad[3].color = 0xffffffff;
     s_quad[0].normal.x = 0.0f;
     s_quad[0].normal.y = 0.0f;
     s_quad[0].normal.z = 0.0f;
@@ -60,18 +56,23 @@ CarLight::CarLight()
     s_quad[3].normal.x = 0.0f;
     s_quad[3].normal.y = 0.0f;
     s_quad[3].normal.z = 0.0f;
+    flags |= 1;
+    exponent = 1.0f;
+    size = 1.0f;
+    scale = 1.0f;
+    radiusA = 1.0f;
+    radiusB = 1.0f;
+    unk8 = 0;
+    flags &= ~2;
+    unkc0 = 0;
     s_quad[0].v2 = 0.0f;
-    s_quad[0].u2 = 0.0f;
     s_quad[1].v2 = 0.0f;
-    s_quad[1].u2 = 0.0f;
     s_quad[2].v2 = 0.0f;
-    s_quad[2].u2 = 0.0f;
     s_quad[3].v2 = 0.0f;
+    s_quad[0].u2 = 0.0f;
+    s_quad[1].u2 = 0.0f;
+    s_quad[2].u2 = 0.0f;
     s_quad[3].u2 = 0.0f;
-    s_quad[0].color = 0xffffffff;
-    s_quad[1].color = 0xffffffff;
-    s_quad[2].color = 0xffffffff;
-    s_quad[3].color = 0xffffffff;
 }
 
 // FUNCTION: RALLYTROPHY 0x46e9d0
@@ -116,6 +117,7 @@ struct SV3 : Vec3 {
 inline float Dot(const Vec3& a, const Vec3& b) { return (a.y * b.y + a.z * b.z) + b.x * a.x; }
 // NONMATCHING: RALLYTROPHY 0x46ea20
 // 2026-12-03: ta-block for quad[0].y/quad[0].x/quad[1].x: 14/90/124 B, no gain (still 11).
+// 2026-12-04 rung 7 (no gain, 11 B kept): ~35 variants on the quad[0].y/z `r+p` vs `p+r` operand order (orig fld r.y; fadd p.y, ours the reverse; CSE temp with quad[3]): source operand order of quad[0]/quad[3] in all 8 combos, AddVec/SubVec forceinline helpers, p/r/u declaration orders, p as const ref / SV3 / POD / Vec3(*(Vec3*)position): output is independent of operand order, others 79-300 B.
 // Tried 2026-10-30 night: one float t reused for facing/depth/z, float n copy of near/far bits, ScaleVec/Dot helpers (146->52 insns); still differs: v copy/EH-store schedule, normalise y/z fld order, r.x kept on FPU stack, quad p+r operand order, alpha volatile round trip; operand-order swaps in source had no effect.
 // Tried 2026-11-01 re-pass: field-wise quad += u via ta/tb temps, yy/zz plain-local copies in normalise, Dot last term b.x*a.x, r.x+p.x (52->36 insns); ~25 other variants (u scale operand orders, alpha without volatile, prologue v.x split, normalise orders) did not help; still differs: prologue v copy/EH schedule, size kept on FPU for ScaleVec(r)/ScaleVec(u), alpha volatile round trip, colour reg allocation.
 // 2026-11-15 r13 pass: u scaled through a local copy `float k = size; ScaleVec(u, k)` (36 -> 35 insns, 1121 -> 1125 bytes; u.y/u.z now `fld y; fmul st,st(1)` like the original); rejected: no-volatile alpha (removes the volatile round trip but 49-54 insns), p/r/u reorder, compound/commuted scale forms, prologue camera/eye refs. Left: v prologue schedule, r.x kept on FPU (`fld s; fmul st,st(1)`), c in ecx/col in eax, volatile round trip.

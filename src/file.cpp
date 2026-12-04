@@ -113,9 +113,9 @@ void File::CheckWrite()
     }
 }
 
-// NONMATCHING: RALLYTROPHY 0x4a6090
-// Differs only in how the XOR key loops are scheduled (original strength-reduces to a hoisted pointer bias, reloads
-// the window size each pass) and in the unsigned avail_in test (ja vs jne); 13 bytes short.
+// FUNCTION: RALLYTROPHY 0x4a6090
+// 2026-12-04: matched by indexing the window/packed buffers (buf[i], pk[i] with start + i) instead of walking a
+// pointer, byte temp before the xor, and m_position += count last. Earlier note: XOR loops were scheduled differently.
 // original: FUN_004a6090
 // Refills the 8 KiB window, either straight from the stream or through zlib.
 void File::Refill()
@@ -128,15 +128,15 @@ void File::Refill()
         unsigned char* buf = m_window;
         m_stream->read((char*)buf, count);
         int start = m_rawOffset;
-        m_position += count;
         m_cursor = 0;
         m_windowSize = count;
         m_rawOffset = start + count;
+        m_position += count;
         CheckRead();
         if (m_encrypted) {
-            unsigned char* p = buf;
-            for (int i = 0; i < m_windowSize; i++, p++) {
-                *p = *p ^ (unsigned char)DAT_00501d10[(start + (p - buf)) & 0xff];
+            for (int i = 0; i < m_windowSize; i++) {
+                unsigned char c = buf[i];
+                buf[i] = c ^ (unsigned char)DAT_00501d10[(start + i) & 0xff];
             }
         }
         return;
@@ -154,9 +154,10 @@ void File::Refill()
         m_zstream.avail_in = count;
         m_rawOffset = start + count;
         if (m_encrypted) {
-            unsigned char* p = m_packed;
-            for (int n = count; n > 0; n--, p++) {
-                *p = *p ^ (unsigned char)DAT_00501d10[(start + (p - m_packed)) & 0xff];
+            unsigned char* pk = m_packed;
+            for (int i = 0; i < count; i++) {
+                unsigned char c = pk[i];
+                pk[i] = c ^ (unsigned char)DAT_00501d10[(start + i) & 0xff];
             }
         }
     }
@@ -171,6 +172,7 @@ void File::Refill()
 // original: FUN_004a5d00
 // Same instructions and size (241); only ebx/ebp are swapped (original keeps npos in ebp, the name in ebx).
 // 2026-12-03: ~25 helper/caller variants (count uses, n/ptr temps, compare forms, explicit npos, reorder) all stay at 17 differing bytes; also ptr[n] store is [esi+edx] vs original [edx+esi].
+// 2026-12-04 (rung 7): ~35 more (FileNameString* local/this+4 views, count as local/param, file-local Er helper with p0/len-local/!=0 tails, stream local, m_size first) all 17 bytes or worse.
 void File::Close()
 {
     if (m_stream) {

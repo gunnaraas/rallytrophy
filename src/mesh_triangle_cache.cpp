@@ -77,18 +77,24 @@ void TriangleCircumcircle::Calculate(const float* p0, const float* p1, const flo
 // NONMATCHING: RALLYTROPHY 0x4bc390
 // 532 vs 573 bytes. Same call sequence and EH states; the original has an ebp frame (cause unknown), walks the index
 // array as a byte offset read three times with post-increments, and reloads the group's index pointer every triangle.
+// 2026-12-04 loop rung 3: the ebp frame comes from the original's inline x87 cross helper (the CrossAsm block of
+// unk_420490.cpp): using it gives 561 bytes / 406 differing, not kept because the function is not exact and the C++
+// cross reads better. Kept: while (triangle < group->triangle_count) with a running index `next` (568 / 491). Left:
+// register roles (original this in ebx, record offset spilled), pointer spills after each operator-. ~30 variants.
 MeshTriangleCache::MeshTriangleCache(const MeshSourceView* source)
 {
     for (unsigned int group_index = 0; group_index < source->groups.size(); group_index++) {
         MeshGroupView* group = source->groups[group_index];
         TriangleRecord* records = new TriangleRecord[group->triangle_count];
         group_records.push_back(records);
-        for (int triangle = 0; triangle < group->triangle_count; triangle++) {
+        int next = 0;
+        int triangle = 0;
+        while (triangle < group->triangle_count) {
             TriangleRecord* record = &records[triangle];
-            const unsigned short* indices = &group->triangle_indices[triangle * 3];
-            const ScenePoint& p0 = group->vertices[indices[0]].position;
-            const ScenePoint& p1 = group->vertices[indices[1]].position;
-            const ScenePoint& p2 = group->vertices[indices[2]].position;
+            triangle++;
+            const ScenePoint& p0 = group->vertices[group->triangle_indices[next++]].position;
+            const ScenePoint& p1 = group->vertices[group->triangle_indices[next++]].position;
+            const ScenePoint& p2 = group->vertices[group->triangle_indices[next++]].position;
             record->circle.Calculate(&p0.x, &p1.x, &p2.x);
             const ScenePoint& e1 = p2 - p0;
             const ScenePoint& e2 = p1 - p0;

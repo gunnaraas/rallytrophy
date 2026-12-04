@@ -203,6 +203,8 @@ struct FB3_Save {
 };
 #define FB3_BODY(self) (&((FB3_Save*)(self))->body)
 
+enum { FB3_BODY_SIZE = 0x5a5 };         // bytes of the career body stored in relay.sav
+
 // A per-player stage result block (10 dwords at Player+0x1a28).
 struct FB3_Stats {
     int v[10];
@@ -474,6 +476,7 @@ fail:
 // 2026-11-18: ~25 slot/tail variants, no gain (14 norm lines, frame 0x44 vs 0x48 stays): per-block new alias (p=new;member=p) on blocks 0/1/2 and combos (22-146 insns, worse), cipher unscoped/words local, player/loop/AI temp forms, return DAT=1 / one local / level local before delete[].
 // 2026-12-03: `DAT_0050145c = 1;` moved first in the tail store group (1320 -> 1321 bytes, 50 -> 26 differing; size now equals the original). ~20 more tail variants (one local, return DAT, chain, level local, store order permutations) keep level in eax / the final reload in eax vs the original ecx; the rest is the frame 0x50 vs 0x54.
 // 2026-12-03 (sb): cipher as a temporary `FB3_Cipher().Decrypt(...)` (31 differing, 31 insns), cipher at function scope (912), two cipher locals in the block (30): no gain over 26; frame stays 0x44.
+// 2026-12-04 (rung 7, ~27 compiles): raw offsets removed (StageTable via GameView::stageTable, FB3_BODY_SIZE / sizeof() for the stream steps, typed `FB3_Save* save`, `FB3_Stats tmp`, `CarSnapshot* saved`); still 26 bytes (frame 0x44 vs 0x48): the typed forms are neutral. Worse: body pointer local (966), including unk_45e480.h (CarObject; 438), player->car->FUN_0046be50 direct (438), size/4 (847), int magic[2], extra volatile slot.
 int SlotStore::LoadRelay()
 {
     DAT_00501472 = 0;
@@ -502,17 +505,18 @@ int SlotStore::LoadRelay()
         FB3_Cipher cipher;
         cipher.Decrypt((DWORD*)buffer, DAT_004fa2e4, size >> 2);
     }
-    memcpy(FB3_BODY(this), buffer, 0x5a5);
-    BYTE* in = buffer + 0x5a5;
-    if (FB3_BODY(this)->done) {
+    FB3_Save* save = (FB3_Save*)this;
+    memcpy(&save->body, buffer, FB3_BODY_SIZE);
+    BYTE* in = buffer + FB3_BODY_SIZE;
+    if (save->body.done) {
         delete[] buffer;
         return false;
     }
     DAT_00501464 = 1;
-    DAT_0050132c = FB3_BODY(this)->level;
-    int rally = FB3_BODY(this)->rally;
-    int stage = FB3_BODY(this)->stage;
-    if (((StageTable*)((char*)DAT_0056b0c8 + 0x3aec))->FUN_00443620(rally) < stage) {
+    DAT_0050132c = save->body.level;
+    int rally = save->body.rally;
+    int stage = save->body.stage;
+    if (((StageTable*)DAT_0056b0c8->stageTable)->FUN_00443620(rally) < stage) {
         delete[] buffer;
         return false;
     }
@@ -520,29 +524,31 @@ int SlotStore::LoadRelay()
     race->unk28 = rally;
     race->unk2c = stage;
     Player* player = new Player(1, 0);
-    player->FUN_00490fb0(FB3_BODY(this)->name);
-    int kind = FB3_BODY(this)->kind;
-    strcpy(DAT_00501338[0], FB3_BODY(this)->name);
+    player->FUN_00490fb0(save->body.name);
+    int kind = save->body.kind;
+    strcpy(DAT_00501338[0], save->body.name);
     player->unk20 = kind;
     DAT_005013ec[0] = kind;
-    int u8 = FB3_BODY(this)->unk8c;
+    int u8 = save->body.unk8c;
     player->unk24 = u8;
-    player->unk2c = FB3_BODY(this)->flags & 0xff;
+    player->unk2c = save->body.flags & 0xff;
     player->FUN_00491130();
     race->AddPlayer(player);
-    if (!(FB3_BODY(this)->flags & 1)) {
+    if (!(save->body.flags & 1)) {
         DAT_00501460 = 1;
     }
     int zero = 0;
-    if (FB3_BODY(this)->stage == 1) {
+    if (save->body.stage == 1) {
         for (int i = 0; i < 0x13; i++) {
             race->AddPlayer(new Player(PLAYER_AI, i + 1));
         }
     } else {
-        CarSnapView* car = (CarSnapView*)player->car;
+        Car* base = player->car;
+        CarSnapView* car = (CarSnapView*)base;
         car->snapshot[2].Clear();
-        car->snapshot[2] = *(CarSnapshot*)in;
-        in += 0x8c;
+        CarSnapshot* saved = (CarSnapshot*)in;
+        car->snapshot[2] = *saved;
+        in = (BYTE*)(saved + 1);
         {
             CarSnapshot* s = &car->snapshot[2];
             int n = s->size[0];
@@ -568,20 +574,20 @@ int SlotStore::LoadRelay()
                 in += s->size[2] * 4;
             }
         }
-        ((Car*)car)->FUN_0046be50(2);
-        int tmp[10];
-        memcpy(tmp, in, 0x28);
-        in += 0x28;
-        volatile int* vt = tmp;
+        base->FUN_0046be50(2);
+        FB3_Stats tmp;
+        memcpy(&tmp, in, sizeof(FB3_Stats));
+        in += sizeof(FB3_Stats);
+        volatile int* vt = tmp.v;
         for (int k = 0; k < 10; k++) { int t = vt[k]; player->unk1a28[k] = t; }
-        int used = FB3_BODY(this)->stage - 1;
+        int used = save->body.stage - 1;
         player->unk1a50 = used;
         for (int i = 0; i < 0x13; i++) {
             Player* ai = new Player(PLAYER_AI, i + 1);
             FB3_Stats stats;
-            memcpy(&stats, in, 0x28);
-            in += 0x28;
-            memcpy(ai->unk1a28, &stats, 0x28);
+            memcpy(&stats, in, sizeof(FB3_Stats));
+            in += sizeof(FB3_Stats);
+            memcpy(ai->unk1a28, &stats, sizeof(FB3_Stats));
             ai->unk1a50 = used;
             race->AddPlayer(ai);
         }
@@ -590,7 +596,7 @@ int SlotStore::LoadRelay()
     DAT_0050145c = 1;
     DAT_00501458 = zero;
     DAT_00501454 = zero;
-    DAT_0050132c = FB3_BODY(this)->level;
+    DAT_0050132c = save->body.level;
     DAT_00501460 = zero;
     DAT_00501468 = 1;
     DAT_00501464 = 1;
@@ -715,8 +721,7 @@ void SlotStore::GetSlotInfo(int index, SlotRecord* record)
 // The game object's career position (Game+0xd40, +0xd44).
 struct FB1_GameView {
     BYTE unk0[0xd40];
-    int unkd40;
-    int unkd44;
+    int position[2];                   // 0xd40: index, value (read as a pair)
 };
 #define FB1_GAME ((FB1_GameView*)DAT_0056b0c8)
 
@@ -724,17 +729,19 @@ struct FB1_GameView {
 inline int FB1_Count(const PlayerVector& v) { return v.begin() == 0 ? 0 : (int)(v.end() - v.begin()); }
 
 // original: FUN_0044e960
-// NONMATCHING: RALLYTROPHY 0x44e960 -- 195/195 bytes, 22 differ: original keeps the game pointer in esi (loaded before the localPlayers branch) and stores +0x28 before +0x24; built reloads it into ecx.
+// FUNCTION: RALLYTROPHY 0x44e960
+// Was: 195/195 bytes, 22 differ: original keeps the game pointer in esi (loaded before the localPlayers branch) and stores +0x28 before +0x24; built reloads it into ecx.
 // 2026-12-03: tried game declared before/after count, temps for the two +1 values, 1+x, FB1_GAME inline, open-coded count: all 22 bytes.
 // 2026-12-03b: 28 more forms (game declared before race/after kind, v/i locals loaded first, CSE'd FB1_GAME->, value/index store order, ternary count): best 21 bytes; the orig game=esi/begin=ecx register split never appears (we put begin in esi).
+// 2026-12-04 (rung 7): exact. Reading the two career counters through one int* (position[0], position[1]) moves the game
+// pointer into esi; the member-by-member form left it in ecx (22 bytes).
 void SaveGame::FillHeader()
 {
     RaceMode* race = (RaceMode*)DAT_00501450;
-    FB1_GameView* game = FB1_GAME;
-    int count = FB1_Count(race->m_localPlayers);
-    kind = count;
-    value = game->unkd44 + 1;
-    index = game->unkd40 + 1;
+    int* position = FB1_GAME->position;
+    kind = FB1_Count(race->m_localPlayers);
+    index = position[0] + 1;
+    value = position[1] + 1;
     pad2c = DAT_0050132c;
     Player* local = race->m_localPlayer;
     count1 = local->unk1a5c;

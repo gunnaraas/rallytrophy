@@ -1,5 +1,6 @@
 // Car constructor file (0x45e480-0x464aaf): CarObject (the original Car::Car / Car::~Car), the car.ini, tire.ini and
 // texture loaders and the small helpers. Map: analysis/range-45e480.md. Layout: include/unk_45e480.h.
+#define TEXTURE_FULL_LAYOUT
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
@@ -1523,8 +1524,10 @@ struct CarIniView {
     float ffFrictionOffset; // 0x12b0
     float ffCenteringNominalLoad; // 0x12b4
     float ffCenteringOffset; // 0x12b8
-    float hoodAxes[6]; // 0x12bc
-    float trunkAxes[6]; // 0x12d4
+    Vec3 hoodAxisA; // 0x12bc
+    Vec3 hoodAxisB; // 0x12c8
+    Vec3 trunkAxisA; // 0x12d4
+    Vec3 trunkAxisB; // 0x12e0
     BYTE unk12ec[0x12f4 - 0x12ec];
     float hoodMaxAngle; // 0x12f4
     float trunkMaxAngle; // 0x12f8
@@ -1632,6 +1635,25 @@ inline void Scale3(Vec3* p, const float& k)
 
 const float kDegToRad = 0.017453292f;
 
+// Stores through the destination pointer keep the member stores in source order.
+static __forceinline void CopyVec(Vec3* d, const Vec3& s)
+{
+    d->x = s.x;
+    d->y = s.y;
+    d->z = s.z;
+}
+
+// The two hinge axes of the hood/trunk: rotation by `angle` (radians) about x.
+static __forceinline void HingeAxes(Vec3& a, Vec3& b, float angle)
+{
+    a.x = 0;
+    a.y = (float)cos(angle);
+    a.z = (float)sin(angle);
+    b.x = 0;
+    b.y = -a.z;
+    b.z = a.y;
+}
+
 // Five-point curves of a Vec3 (suspension tables): (lo, mid, y, mid, hi), or scaled around y.
 #define MID5(d, c) \
     do { \
@@ -1669,6 +1691,7 @@ static inline int Bal(int a) { return a + 1; }
 // 2026-11-16 round 31: (2) solved in the header: TmpString::c_str as `const char* r = ptr; if (r == 0) r = ""; return r;` (as IniString) loads the pointer straight into esi; size 4486 -> 4484 (= target), 2777 -> 48 differing bytes. Left: push before fcos, hood sin store order, trunkAxes tail order.
 // 2026-11-16 round 32: 64 more variants, none below 6 insns differ (48 bytes): hood/trunk stores in all 24 orders, chained assignments (`t[1] = axisA.y = cos`), cos/sin single-expression vs named temps vs swapped order, axisB declared earlier, hood/trunk temp placement, HoodMaxAngle named/split forms. Push before fcos and the sin/trunkAxes[5] store order did not move; no source change.
 // 2026-11-18: mass volatile replaced by `double kd = mass; float k = (float)kd;` (same 48 bytes; `double k` also 48, plain float 1864). Push-before-fcos unmoved: hood as double (2473), cos arg inline (2443), trunk first (2346), double temps for cos/sin/HoodMax (48, no change).
+// 2026-12-04 (rung 9): 48 -> 11. 1.00 witness: hood/trunk/wiper code identical to 1.01 apart from offsets (pure source shape). Typed hoodAxisA/B, trunkAxisA/B Vec3 members (the 0x12bc..0x12e0 layout unk_452b20.cpp already uses); a HingeAxes(a, b, angle) forceinline helper filling x,y,z in natural order plus CopyVec(&member, local) stores through the destination pointer: push before fcos and the trunk member-store order now exact (any statement order inside HingeAxes gives 11, 180 tried). Left (2 insns): trunk `mov eax,edx` after fsin, and the wiper1Angle.y store before the Wiper2Angle push. The wiper one is positional: adding any real instruction anywhere between the static-load loop and that block fixes it (1-47 stores, any kind), adding before the loop does not, neutral spellings of the hood/trunk/HoodMax/NumWipers/wiper statements (~900 compiles) never move it; trunk tried in 22 statement orders, 150 cos/sin temp forms, 240 random member-store forms, 6 helper param types.
 void Car::LoadCarIni(const char* path, unsigned int checksum)
 {
     CarIniView* v = (CarIniView*)this;
@@ -1811,31 +1834,13 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     float hoodAngle = config.GetFloat("HoodAngle");
     float trunkAngle = config.GetFloat("TrunkAngle");
     Vec3 axisA;
-    v->hoodAxes[0] = 0;
-    v->hoodAxes[3] = 0;
-    v->trunkAxes[0] = 0;
-    float hood = hoodAngle * kDegToRad;
-    axisA.y = (float)cos(hood);
     Vec3 axisB;
-    axisA.x = 0;
-    axisB.x = 0;
-    v->trunkAxes[3] = 0;
-    axisA.z = (float)sin(hood);
-    axisB.y = -axisA.z;
-    axisB.z = axisA.y;
-    v->hoodAxes[1] = axisA.y;
-    v->hoodAxes[2] = axisA.z;
-    v->hoodAxes[4] = axisB.y;
-    v->hoodAxes[5] = axisB.z;
-    float trunk = trunkAngle * kDegToRad;
-    axisA.y = (float)cos(trunk);
-    axisA.z = (float)sin(trunk);
-    axisB.y = -axisA.z;
-    axisB.z = axisA.y;
-    v->trunkAxes[1] = axisA.y;
-    v->trunkAxes[2] = axisA.z;
-    v->trunkAxes[4] = axisB.y;
-    v->trunkAxes[5] = axisB.z;
+    HingeAxes(axisA, axisB, hoodAngle * kDegToRad);
+    CopyVec(&v->hoodAxisA, axisA);
+    CopyVec(&v->hoodAxisB, axisB);
+    HingeAxes(axisA, axisB, trunkAngle * kDegToRad);
+    CopyVec(&v->trunkAxisA, axisA);
+    CopyVec(&v->trunkAxisB, axisB);
     v->hoodMaxAngle = config.GetFloat("HoodMaxAngle") * kDegToRad;
     v->trunkMaxAngle = config.GetFloat("TrunkMaxAngle") * kDegToRad;
     v->wiperAnimSpeed = config.GetFloat("WiperAnimSpeed");
@@ -2100,6 +2105,7 @@ struct CarClock {
     CarEnvironment* environment;       // 0x20
 };
 
+// The Texture's alpha boost (Texture::alphaBoost, texture.h, needs TEXTURE_FULL_LAYOUT).
 // The Car as LoadTextures sees it (a view; Car itself is in unk_481390.h).
 struct CarTextureView {
     BYTE unk0[0xfa4];
@@ -2220,6 +2226,7 @@ static __forceinline void Ones60(FlareSprite* s)
 }
 
 // NONMATCHING: RALLYTROPHY 0x463940
+// 2026-12-04 rung 7: last raw offset (windows+0x60) typed via TextureAlphaView::alphaBoost, still 2926/192 (unchanged). The remaining raw item is the ADD_SPRITE inline asm dec: --/-=/volatile forms give 2935/2975 bytes, 1696-2033 differing, so it stays. All other accesses were already typed through CarTextureView/FlareSprite.
 // 2026-11-18 iter8: meters unk24 moved after the color40 stores (MeterInit, color40, unk24, 98, 9c): 194 -> 192 bytes. Volatiles (3x unk98=0xb, Brake color40[0]) NOT removable: each removal costs +8..+35 bytes because 60..98 (edi/imm) and 18/1c stores sink past the free-list cmp while the eax 1.0f stores stay; helper groups (Zero60, 98+Ones40, whole brake group, Fill4 via float*), 0.0f literals, alias pointer, inline Bal-1 tweaks all stayed at 229 without the volatile. Reverse unk98 volatile also causes hunk B (ecx=2 before the [ebx] store); without it that order is right but 18/1c sink.
 // 2026-11-18: light sprite: color60 x4 stored BEFORE unk98/unka0 (was after): 63 -> 60 insns, still 2923 bytes. Failed: unk9c right after unka0 (69, 0xf/2 swap regs); original order is 18,1c,98,a0,9c,60..6c but source in that order gives wrong reg assignment.
 // 2026-11-18 round 3: meters MeterInit placed between unk24 and the 98/9c stores (flat order 24, MeterInit, color40, 98, 9c): raw 36 -> 32, norm 50 unchanged, size 2926. Failed (~28 compiles): extra helpers (MBU/MO60/MO40/MR splits) shift size and wreck the function (norm ~250-300; helper count matters); 9 other meter orders (norm 50-66); Front flare reorders of color60 zeros/blend/unk98/unk9c (norm 50-58). Meter 18/1c/20 all sink after the cmp together with 24/98/9c; original keeps 18,1c,20 and the 1.0f stores before it.
@@ -2364,7 +2371,7 @@ void Car::LoadTextures(const std::string& dir)
     Texture* windows = v->cache->Load(a.c_str(), 0x40);
     v->windowsD = v->windowsC = v->windowsB = v->windowsA = windows;
     if (windows && v->unk1bcec == 0) {
-        *(int*)((char*)windows + 0x60) = FloatToInt(v->unk108c * 256.0f);
+        windows->alphaBoost = FloatToInt(v->unk108c * 256.0f);
     }
 
     AssignStd(b, dir + "interior_windows_damaged.tga");
@@ -2522,8 +2529,18 @@ struct StageCarView {
     StageMarker* marker;               // 0x1bd30
 };
 
+// Each emitter's texture is set through its Effect base, as the original does (the derived member
+// spelling lets VC6 hoist the debris store above the others).
+static __forceinline void SetEffectTexture(Effect* e, void* tex)
+{
+    e->texture = tex;
+}
+
 // original: FUN_00464530
-// NONMATCHING: RALLYTROPHY 0x464530 (323 vs 323 bytes, 26 differ: only the schedule of the five emitter texture stores around the SetColor push/lea; all 120 store orders give the same code; 2026-12-03: 5 static __forceinline helper groupings (3+2, 2+3, all five, exhaust store folded with SetColor) all give the identical 26 bytes; 2026-12-03b: ~20 more forms (direct member stores, void*/int types, colour pointer local/declared first, dust reference, SetColor before debris/exhaust) 25-26 bytes, no gain)
+// FUNCTION: RALLYTROPHY 0x464530
+// Was: NONMATCHING (323 vs 323 bytes, 26 differ: only the schedule of the five emitter texture stores around the SetColor push/lea; all 120 store orders give the same code; 2026-12-03: 5 static __forceinline helper groupings (3+2, 2+3, all five, exhaust store folded with SetColor) all give the identical 26 bytes; 2026-12-03b: ~20 more forms (direct member stores, void*/int types, colour pointer local/declared first, dust reference, SetColor before debris/exhaust) 25-26 bytes, no gain; 2026-12-04: ~30 more (void*/int*/int types for tex/dirt, comma-expr exhaust store in the SetColor arg, chained a=b=c stores, per-emitter reference locals, CarParticles* local, tex/dirt hoisted before skid loop or shadow, reversed store order, per-use reloads, braced scope) 25-31 bytes, no gain; scheduler hoists debris store+lea edx+push before the three eax stores regardless)
+// 2026-12-04 (rung 9): exact by storing the five textures through Effect* (SetEffectTexture); same with an
+// Effect* local reused per emitter or five Effect* locals. A derived-member store schedules differently.
 void Car::FUN_00464530(Stage* stage, int)
 {
     StageCarView* v = (StageCarView*)this;
@@ -2548,11 +2565,11 @@ void Car::FUN_00464530(Stage* stage, int)
     }
     int* tex = w->unk9e0;
     int dirt = w->unk9dc;
-    c->dust.texture = tex;
-    c->spray.texture = tex;
-    c->smokeB.texture = tex;
-    c->debris.texture = (void*)dirt;
-    c->exhaust.texture = tex;
+    SetEffectTexture(&c->dust, tex);
+    SetEffectTexture(&c->spray, tex);
+    SetEffectTexture(&c->smokeB, tex);
+    SetEffectTexture(&c->debris, (void*)dirt);
+    SetEffectTexture(&c->exhaust, tex);
     c->dust.SetColor(&w->effectColor);
     if (v->marker) {
         v->marker->colour = *(Int4*)v->stage->shadowColour;

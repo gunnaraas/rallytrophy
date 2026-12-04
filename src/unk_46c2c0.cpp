@@ -182,6 +182,7 @@ static float Pacejka(float x, float B, float C, float D, float E);
 static inline void SetNormalY(Vec3& v) { v.y = 1.0f; }
 
 // NONMATCHING: RALLYTROPHY 0x46c2c0
+// 2026-12-04 rung 7: 144 x/z/y statement-position grids (best still 8), y via Wheel* helper, second __forceinline helper, local/pointer/int/double forms of y (66), chained/reversed touching/active, forceA, surface/steer, unk318/31c orders: no byte below 8.
 // 2026-12-03: ehmap shows nothing missing (vec124 and normal/params/forceA/torqueB already typed); x/z swap or chained, `float one` y, early y: 10-66 B, no gain (still 8).
 // 2026-11-18: F11 chains (x=z=0 either order, y before/after), x/z helper with plain y (66 bytes: y sinks to the very end, pop edi before x/z), y at every later position, y grouped in helper with x/z/touching/active, Z-only helpers, y via float& / One(): all 8 bytes (helper y) or 66 (plain y); none moved pop edi past one store.
 // 2026-11-16 round 12: SetNormalY moved to every later statement position (2-3 insns worse), helpers for x/z, y+touching/active, flat/volatile y at every position: none beat 1 insn. pop edi always lands right after the y store (original: after z, before y).
@@ -581,25 +582,25 @@ static float Pacejka(float x, float B, float C, float D, float E)
 
 // original: FUN_0046d5d0
 // NONMATCHING: RALLYTROPHY 0x46d5d0
-// built 281 vs original 281 bytes, 22 differing: original reads car->0x130 before the fstp and keeps lea edi; the zero-spin
+// 281/281 bytes, 2 differing (2026-12-04): brakeTorque/wheelTorque spill slots swapped.
+// Was: built 281 vs original 281 bytes, 22 differing: original reads car->0x130 before the fstp and keeps lea edi; the zero-spin
 // branch is emitted first in the original (here last); original copies inertia/extraTorque into locals up front.
 // 2026-12-03b: 22 -> 18 bytes: af/as float temps with `af > as` fix the fabs load order and compare direction; left: stack slots of I/wheelTorque swapped, car->0x130 load/lea edi (20+ declaration/split-decl/helper variants no change).
+// 2026-12-04: 18 -> 2 bytes: ((WheelCar*)car)->drive used directly at both calls (no Drivetrain local/reference; fixes car->0x130 load + lea edi) and `I = 1.0f / I` reusing the inertia local (fixes I/wheelTorque slots); left: brakeTorque/wheelTorque spill slots swapped (0xc vs 8; decl order, += forms, expression forms no change).
 // 2026-12-03: tried fabs(f) inline/af/as temps, !(>=)/swapped compares, declaration orders of I/wheelTorque/brake, Drivetrain* instead of reference: all >= 22 bytes.
 void Wheel::IntegrateSpin(float dt)
 {
     float brakeTorque = extraTorque;
     float I = inertia;
-    float wheelTorque = -((torqueB.z + forceA.z) * unk268);
+    float wheelTorque = (torqueB.z + forceA.z) * -unk268;
     float driveTorque = 0.0f;
     if (touching) {
-        WheelCar* wc = (WheelCar*)car;
-        Drivetrain& drive = wc->drive;
-        wheelTorque = drive.GetReactionTorque() * share * 0.5f + wheelTorque;
-        driveTorque = drive.GetDriveTorque() * share * 0.5f;
+        wheelTorque += ((WheelCar*)car)->drive.GetReactionTorque() * share * 0.5f;
+        driveTorque = ((WheelCar*)car)->drive.GetDriveTorque() * share * 0.5f;
     }
-    float inv = 1.0f / I;
-    spin = (driveTorque + wheelTorque) * inv * dt + spin;
-    float f = (unk2e4 * unk268 + brakeTorque) * inv * dt;
+    I = 1.0f / I;
+    spin = (driveTorque + wheelTorque) * I * dt + spin;
+    float f = (unk2e4 * unk268 + brakeTorque) * I * dt;
     float af = (float)fabs(f);
     float as = (float)fabs(spin);
     if (af > as)

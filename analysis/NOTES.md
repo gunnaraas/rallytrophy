@@ -1092,3 +1092,148 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
 - **Parenthesised assignment chain for `fst tmp; fstp [mem]`:** `d->age = (age = step + d->age);` (age used later)
   matched WindowRain::Update and fixed CarRain::Update; a separate `int left = n; do {...} while (--left);` counter
   gives the original's `mov ebx,eax` loop counter.
+
+## Levers from the overnight loop (2026-12-03/04)
+- Re-read a global instead of copying it into a second local (`int i = G; if (G >= end) return 0; p = &buf[G];`):
+  a copy `i = pos` merges both into one register and moves the pushes; re-reading keeps them apart
+  (FUN_004054f0 matched, 129 -> 130 bytes).
+- `if (100.0f < expr) { ... }` around the body, with the sum written again inside `sqrt`, instead of a `len2` local
+  and an early return (TrackOwner::AddPoint 322 -> 324, size exact).
+- Counted array walk as `for (int k = 8; k; k--) { T* p = &arr[8 - k]; ... }` instead of `p++` (one byte shorter
+  loop head; FUN_004a1390 287 -> 286, size exact).
+- Two pointer locals initialised from the same member: their declaration order decides which one gets the copy
+  instruction (`short* src = indices; short* dst = indices;` closed PartitionAxis 187 -> 189).
+- Digit chains: declaring `q = m / 10` straight after `m`, then the digits, keeps the division where the original
+  has it (FormatTimeDelta 274 -> 149 differing).
+- Constructor/init store order: VC6 moves independent stores, but where a repeated constant's stores sit in the
+  source decides whether it becomes an immediate or a register (Sprite::InitDefaults 216 -> 219).
+- Declare a float temp before a struct local and write the struct's members inline, rather than through a
+  forceinline setter (Drivetrain::TorqueAtRpm 311 -> 307).
+- Linkage of a global changes its compiler-generated destructor thunk: an external `std::vector` global keeps a
+  dead stack slot for the inlined empty `_Destroy`; a file-static one does not (`_$E35` 0x4a4c90 matched).
+- tools/objcmp.py now accepts a relocated pointer table followed by a byte index table after the body (sparse
+  `switch`); the table bytes are still compared exactly (StageScreen::Fun_004242a0 matched with no source change).
+- One trailing store reached from every path (`best = previous;` instead of storing early) lets VC6 clone the
+  store per exit like the original (AIDriver 0x49d560). Storing early on one path merges the exits.
+- A vector whose original destructor calls `_Destroy` out of line while ours inlines it: a same-layout twin with
+  an out-of-line `Destroy` (StVecD style), switched on only in the destructor's file if the full twin changes other
+  functions' inlining (T_56b0b0 dtor via SOUND_DEVICELIST_TWIN; a typedef in the #else broke 0x4a2440).
+- Edges built as "copy, then subtract in place" with the copy done as int bits: forceinline CopyBits/SubFrom
+  helpers keep VC6 from forwarding the copy (CShape::Init).
+- Functions whose original starts `push ebp; mov ebp,esp; push ecx; mov [ebp-4],ecx; mov ecx,[ebp-4]` and then has
+  hand-scheduled x87 are inline `__asm` bodies in the original (unk_4b5140 matrix routines); C++ cannot match them.
+- A strength-reduced `p->first[j]` (cached pointer) where the original re-reads `first` each pass: make the list a
+  nested vector member and index it with operator[] (StageScene::ScanEffects).
+- XOR/decrypt loops: index the buffer (`buf[i] = c ^ key[(start + i) & 0xff]`) rather than walking a pointer; VC6 then
+  strength-reduces exactly like the original (File::Refill).
+- Store order of independent colour/field stores can be the whole difference: sweep all read x store orders
+  (TintVertices matched only with red, green, blue for both). A clamp helper with a result local (`int r = v; if
+  (v < 0) r = 0; else if (v > 255) r = 255; return r;`) gives the original's `mov ebx,ecx` before the compare.
+- "Recompute after the compare" (`if (d.Length() < best) best = d.Length();`) when the original calls sqrt twice.
+- Missing EH frame with a destructible temp present: VC6 /GX drops the frame when every callee is already known not
+  to throw, i.e. defined earlier in the same TU. Defining that callee after the function restores the frame
+  (ModelObject::Draw, FindByRadiusSquared moved to the end of model_triangle_cache.cpp). Check `calls.py` callees
+  defined above the target before anything else when the original has an EH frame and ours doesn't.
+- The original re-reading a vector's `first` every pass (plus a stack temp): index through a reference to the
+  member, `T**& first = v.first; ... first[i]` (StageScene::CollectHandles).
+- Not a lever: `volatile` bitfields in SoundFlags reproduce Play3D's separate load/and/store clears but break
+  Update3D's read-side copy; a volatile member breaks compiles. The local volatile in Update3D stays.
+- Division operand order: `float q = a; q /= b * c;` gives the original's `fld a; fild b; fmul; fdivp` where
+  `a / (b * c)` gives `fild; fmul; fdivr [a]` (LoadRallyData 2393 -> 2395 bytes, 2 left).
+- Lead (QueueSpeech): a file-local layout twin of std::deque with the iterator ctor out of line reaches the original
+  size (887, 553 differing) but was used through a cast; the principled form is declaring m_speechQueue as the twin
+  type under a per-file #define in sound.h, as SOUND_DEVICELIST_TWIN does.
+- Loose BYTE "flags" spread at irregular offsets may be the `flags` member of embedded objects: type them as the
+  object (ModelPart cockpitFx0..4) and write through `ModelPart* fx = &v->cockpitFxN;` locals to get `or [mem],cl`
+  (Car::SetCockpitView). Direct member access did not.
+- A re-read of an index after each store: the stores go through a typed array indexed by wheel (`wheel[n].rate`,
+  CarWheelSetup[4], stride 0x34, recovered from where the drivetrain starts), via a forceinline SetRate(v, n, rate).
+  Separate scalar members let VC6 forward the index (Car 0x466520).
+- switch cases that jump past a following `if (ch)` zero test: `goto` a label inside the if block (keyboard hook);
+  int-typed ternary constants (`upper ? int('A') : int('a')`) give `and -32; add imm` where char constants give movsx.
+- Independent float scale statements: their order alone decides the x87 schedule; sweep permutations (SetBounds
+  122 -> 70) before trying temps or helpers.
+- Squared-distance sums: `d2 = y*y; d2 += z*z; d2 += x*x;` in three statements (and per-component copies instead of
+  a struct cast) fixed FindZone's store/reload pair and kept `best` on the FPU (317 -> 36). A 1e6 bound compared as
+  double came from the .rdata float (`double best = DAT_004e13e0;`), not a double literal (QWORD load).
+- `x = drag * x` with a float `drag` (left operand) gives `fld st0; fmul [mem]` (drag kept on the x87 stack);
+  `x *= drag` and `x * drag` do not (ExhaustSmoke::Emit). Per-component Vec3 copies instead of `p->pos = *pos` drop
+  an extra lea/ebx/ebp.
+- Each sqrt in its own named float statement (`lf = sqrt(..); lc = sqrt(..); r = lf / lc;`) restored the call order
+  and size of FUN_004b3470 (770 -> 489).
+- Not a lever: the FormatTimeDelta digit-chain order does not carry over to FormatSessionTime (0x486be0).
+- StageScreen::Free: an indexed loop gives the ebp zero; the original's redundant inner `h != 0` check is still
+  unexplained (an `s[0]` re-read reproduces it, steering only; inline delete helpers fold it).
+- Rung 5 (brute force, 2026-12-04): both matches came from hand structure, not from permute.py (six 60+ minute runs
+  found nothing). PlaneMask: index `planes + 4 * i` instead of advancing the pointer. AIDriver 0x49bfa0: a `Car*` local
+  with `c->body` re-read per statement instead of one `CarBody*` local. A tiny standalone .cpp with the same flags
+  compiles in ~2 s and is the fastest way to probe a register tie-break.
+- Left as allocator tie-breaks no source spelling reached (permuter 60+ min each): VidImage::Create (esi/edi on the
+  throw path), RecordTable 0x490470 (esi/ecx temp), GlyphFont::GetWidthW and Measure (b+a+w vs b+w+a, the source
+  already reads b+w+a), LoadRallyData (AssignC terminator base/index). Candidates for rung 6 (context/TU).
+- Rung 5, iteration 16 (2026-12-04): six more 3-4 byte tie-breaks (0x4a3a00, 0x436250, 0x443790, 0x456820, 0x474c50,
+  0x4a7920) did not move under 30-150 hand forms plus permute.py each. 0x436250 is a two-sided bind: the
+  prologue stores and the loop back-edge reloads both follow the local init order, in opposite directions. It also
+  follows a naked function (see "naked-predecessor effect"). 0x4a3a00: only the delete block right after the
+  `Release()` block gets the ecx temp; every other delete block in the function already matches.
+- Rung 6, iteration 17 (2026-12-04): TrackSelectMenu::Run 0x443790 matched with a `float*` pair over two adjacent
+  members (`float* scale = &text->scaleX; oldX = scale[0]; oldY = scale[1]`), marked `// fakematch:`: member reads
+  in either order, float& aliases and an 8-byte struct copy all failed. Same-shape loads in the wrong order after
+  every member spelling are a sign the original indexed the pair.
+- Context levers that changed nothing on 2-4 byte tie-breaks: function position in file, a trivial or throwing
+  predecessor, moving into the real TU at its address (0x4a3a00 into winmain.cpp), include order, helper vs inline
+  forms. Note: 0x436250's file has no naked function; its "naked predecessor" listing above was by address only.
+- Rung 6, iteration 18 (2026-12-04): two levers.
+  - **Loop as a forceinline helper**: SnowFall 0x474c50's 4-byte reload swap after the vertex loop went exact once the
+    whole loop moved into `static __forceinline void FillSnowVerts(EffectVertex* v, int n)`. Only works where VC6 does
+    inline the helper: CheckTriangles' chunk/triangle loops stayed calls (133 / 69 bytes).
+  - **Raw byte offsets change register allocation**: Car 0x4693a0's a/b/1/2 register rotation (18 bytes, called an
+    allocator tie-break in five passes) went exact when `((BYTE*)o)[0x9d] & 0x40` became `o->unk9c & 0x4000`, the
+    same `test byte [reg+0x9d],0x40`. Removing raw-offset casts is a matching lever, not only cleanup: 32 NONMATCHING
+    functions still have them (iteration 19 targets the closest).
+- Rung 7, iteration 19 (2026-12-04), raw offsets to typed members on six near misses: one match (ColModel::Transform,
+  which also needed the sqrt in a named `float len`), one gain (ReadMesh 74 -> 58), three readability-only. The
+  lever is real but not universal: typing the fields did not move Reload (store/cmp order), LoadRelay (frame size)
+  or DrawField (rally index register). A typed `MenuGame::stages[]` at +0x3680 broke the matched SaveGame::LoadSlot
+  (2059 vs 2053 bytes): splitting MenuGame's `unk0` pad changes LoadSlot; keep that access raw until a spelling
+  that keeps LoadSlot is found.
+- Rung 7, iteration 21 (2026-12-04): CarRain::Update matched by writing the counted loop as
+  `for (int left = n; left; left--, d++)` instead of `do { ...; d++; } while (--left)`: the loop form decides where
+  the count is spilled relative to the first `lea`. Try the for/do-while swap whenever a near miss differs only in a
+  spill next to the loop head.
+- Rung 7, iteration 22 (2026-12-04): PropStage::Reset matched by writing three adjacent float members through one
+  local view (`struct V { float x, y, z; }& c = *(V*)&cx; c.y = 0; c.z = 0; c.x = 0;`, `// fakematch:`; a float*
+  pair also works): the second time tonight that a view over adjacent members moved a store/load past a neighbour
+  (TrackSelectMenu::Run was the first). If cx/cy/cz become a real Vec3 member in unk_416f30.h the view can go.
+  SkidMarks::Render: splitting the last term off a float sum (`d += view[14];`) fixed the sum's schedule (13 -> 6).
+- Rung 7, iteration 23 (2026-12-04): reading two adjacent ints through one `int*` (typed as `int position[2]`) moved
+  a base pointer into esi (SaveGame::FillHeader exact); replacing raw `*(int*)&` member copies with the existing
+  typed `SetBits` helper matched Car 0x45b2c0. A reference local to a sub-object (`Drivetrain& drive = wc->drive`)
+  changed the load schedule; using `((WheelCar*)car)->drive.` at each call fixed it (IntegrateSpin 18 -> 2), and
+  reusing a local (`I = 1.0f / I`) instead of a new `inv` fixed a spill slot. The counted `left` loop fixed a
+  register swap in PartitionAxis (18 -> 8), its second success tonight.
+- Rung 8, iteration 24 (2026-12-04): per-function pragmas are not the cause of the stuck 2-8 byte near misses. Each of
+  0x442b20, 0x490470, 0x4aa460, 0x4aad10, 0x4a3a00, 0x436250, 0x456820, 0x4a7920, 0x46d5d0, 0x474a80 and 0x418370
+  was wrapped in `#pragma optimize("a"|"g"|"y"|"t", off)`, `#pragma optimize("s"|"p"|"w", on)` and
+  `#pragma auto_inline(off)`: same bytes or worse in all 88 compiles ("y" off and "t" off change the size). With the
+  2026-11 per-file sweep this closes rung 8 for register-choice ties. v100.py classes: 0x4a5d00, 0x475030,
+  0x49b670, 0x4b8c30 are byte-identical in 1.00 (no source edit to learn from); 0x4a3a00's delete blocks are new in
+  1.01; 0x4aad10's format switch became calls in 1.01.
+- Rung 9, iteration 25 (2026-12-04): four exact matches and a 35 -> 2, all by making the source look more like
+  ordinary code, not less. Shared theme: VC6 schedules stores differently depending on WHICH pointer expression they
+  go through. Stores through a base-class pointer (Car 0x464530 SetEffectTexture), through the container each time
+  (gcd_think `NODE_REQ(node)->x`), or through a forceinline helper's parameter (WindowRain SetVec, SnowFall
+  FillSnowVerts) keep source order; stores through one cached local or a derived member can be hoisted, sunk or
+  regrouped by value. Also: indexed `&a[j]` lets VC6 create its own induction pointers (hand-walked pointers do not
+  reproduce them); `double` temps give `fld st(0)` reuse; `int n = count; if (n <= 0) return; T* list = entries;
+  do {...} while (++i < n);` reproduces count-before-guard / array-after-guard loads. The 1.00 build is a second
+  witness: where 1.00 and 1.01 agree byte for byte, the gap is source shape, not a 1.01 edit. v100.py can mis-locate
+  a function start (0x456820, 0x423b90): check the prologue. A ~40-line standalone copy that compiles in 2 s is a fast
+  bench for 1000+ variant searches.
+- Rung 9, iteration 26 (2026-12-04): when OUR build reproduces the 1.00 code but not 1.01, the 1.01 source differs
+  in a small detail right there (language.cpp: dropping a `number = i + 1` temp switched to the 1.01 register choice).
+  One reused local instead of two (`int type = ...; ... type = ...;`) changed frame-slot packing everywhere
+  (ServiceMenu::Init 61 -> 25). VC6 hoists a following `new`'s size push above DWORD stores but not above float stores
+  (LoadCars: SetQuad4 float helper). Under /Oa a memcpy through a reference lets VC6 move a later clear of the
+  copied range ahead of the copy (ReadLight; the 1.01 binary does exactly that). `int i = 0; if (i < n) { T* e =
+  entries; do {...} while (e++, ++i < n); }` reproduces a guard against esi with e kept on the stack (LoadCars).

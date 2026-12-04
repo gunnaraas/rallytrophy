@@ -45,18 +45,19 @@ extern float DAT_004e138c;
 
 static __forceinline void Reserve(std::vector<void*>& v, unsigned n) { v.reserve(n); }
 
-// NONMATCHING: RALLYTROPHY 0x417430
-// 265 vs 265 bytes, same instructions; only the early stores (xor ebx / first store) are scheduled after the vector loads. Tried ptr/ref/forceinline reserve, store chains, hoisted counter.
-// Tried 2026-12-03 (~170 compiles, still 16 bytes/2 insns): __forceinline Zero/ClearCy/Head/Tail/ResetRest helpers around cy and the store group, cy store inside the Reserve helper, i=0 hoisted/int-copy zeros, 240 random store permutations (best 19), plain ptrs.reserve (288 bytes).
-// Later 2026-12-03: float 0.0f stores, shared zero local, int-punned zeros, reserve-before-f13f4, ref/begin-cached loops: no gain (16 bytes best).
+// FUNCTION: RALLYTROPHY 0x417430
+// 2026-12-04: matched by writing the 0x1378 centre through a Vec3 view (cx/cy/cz are adjacent floats); the cy store then schedules before the ptrs load.
 void PropStage::Reset()
 {
-    cy = 0;
+    // fakematch: cx/cy/cz written through one 3-float view (a float* pair also works) put the cy store ahead of the
+    // ptrs._First load as in the original; plain member stores in any order stay 16 bytes off.
+    struct V { float x, y, z; }& c = *(V*)&cx;
+    c.y = 0;
     f136c = -1;
     f1370 = 0;
     f1374 = 0;
-    cz = 0;
-    cx = 0;
+    c.z = 0;
+    c.x = 0;
     f139c = 0;
     Reserve(ptrs, 256);
     f13f4 = 0;
@@ -67,6 +68,7 @@ void PropStage::Reset()
 // NONMATCHING: RALLYTROPHY 0x417e60
 // 124 vs 120 bytes: original loads p->x straight and copies y/z through int stack temps and spills dz; we int-copy x as well. Tried Vec3, POD copies, float locals (about 12 variants).
 // 2026-12-03: 2-float struct copy of y,z gives 116 bytes but 13 insns differ (worse); dz store `fst [esp+8]` is dead and gets eliminated by every dead-store form tried.
+// 2026-12-03 (overnight loop): ~27 more variants (x read from p[0] + {y,z} struct, 3-float struct, int copies, union/array/pointer-aliased dz stores, q.y = dz): 2-float struct = 116 bytes/13 insns; 3-float struct re-adds the x copy (126); only a volatile dz store reaches 120 bytes (28 differing, fakematch, not exact so not kept). Original frame has 3 slots with dz spilled into the y slot.
 int PropStage::NearSphere(const float* p, float r)
 {
     int hit = 0;
@@ -208,9 +210,11 @@ BoundsNode::~BoundsNode()
 
 // Moves the triangles whose selected vertex lies above the box midpoint on `axis` to the front.
 // NONMATCHING: RALLYTROPHY 0x418370
-// 187 vs 189 bytes, 14 insns differ (was 188, 68): original reads max/min as axis*4 offsets (shared lea) and runs the loop as guarded do-while with n and tris spilled. Tried do-while, hoisted tris/count, ushort shift local.
+// 187 vs 189 bytes (now 189, 8 differing bytes), 14 insns differ (was 188, 68): original reads max/min as axis*4 offsets (shared lea) and runs the loop as guarded do-while with n and tris spilled. Tried do-while, hoisted tris/count, ushort shift local.
 // 2026-12-03: guarded index loop (`if (i > 0)` around `for (j < i)`), `int idx`, `Tri* tris` hoisted before the guard, int shift
 // give the original's body and spill layout; left: original loads indices into ecx and copies to edi/esi (+2 bytes), count/shift swap edx/eax. ~250 variants.
+// 2026-12-04 loop: declaring `short* src = indices;` BEFORE `short* dst = indices;` closed the size gap (187 -> 189, 126 -> 18 differing bytes); all 120 orderings of the five top locals tried, none beat 18 (edx/eax swap and edi/esi copy order remain).
+// 2026-12-04 i2: counted loop `for (int j = 0; left; left--, j++)` with `int left = i;` fixed the edx/eax swap (18 -> 8 differing bytes); left: `mov edi,ecx` sits after `and ebx,0xffff` in the original (~60 more variants).
 int BoundsNode::PartitionAxis(int axis, const TriMesh* mesh)
 {
     int sh = axis * 4;
@@ -219,19 +223,20 @@ int BoundsNode::PartitionAxis(int axis, const TriMesh* mesh)
     int i = count;
     Tri* tris = mesh->tris;
     if (i > 0) {
-        short* dst = indices;
         short* src = indices;
-    for (int j = 0; j < i; j++) {
-        int idx = src[j];
-        const Tri& t = tris[idx];
-        const TVert* v = t.v[(t.sel >> sh) & 3];
-        if ((&v->x)[axis] > mid) {
-            src[j] = *dst;
-            *dst = idx;
-            n++;
-            dst++;
+        short* dst = indices;
+        int left = i;
+        for (int j = 0; left; left--, j++) {
+            int idx = src[j];
+            const Tri& t = tris[idx];
+            const TVert* v = t.v[(t.sel >> sh) & 3];
+            if ((&v->x)[axis] > mid) {
+                src[j] = *dst;
+                *dst = idx;
+                n++;
+                dst++;
+            }
         }
-    }
     }
     return n;
 }

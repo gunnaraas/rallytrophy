@@ -42,10 +42,10 @@ void SingleRace::Slot4(int mode)
     unk7a8 = 0;
     unk848 = 0;
     m_time = -3000;
-    unk50 = 1;
-    *(volatile int*)&unk40 = 0; // scheduling barrier: puts the begin-pointer load before the unk4c store
-    unk4c = 1;
-    unk48 = mode;
+    intro = 1;
+    *(volatile int*)&running = 0; // scheduling barrier: puts the begin-pointer load before the frozen store
+    frozen = 1;
+    held = mode;
     for (i = 0; i < m_players.size(); i++) {
         m_players[i]->ai->FUN_0049ba70();
     }
@@ -84,10 +84,10 @@ void SingleRace::Reset(int mode)
     unk7a8 = 0;
     unk848 = 0;
     m_time = -3000;
-    unk50 = 1;
-    *(volatile int*)&unk40 = 0; // fakematch: scheduling barrier, orders the player-vector load before the unk4c store
-    unk4c = 1;
-    unk48 = mode;
+    intro = 1;
+    *(volatile int*)&running = 0; // fakematch: scheduling barrier, orders the player-vector load before the frozen store
+    frozen = 1;
+    held = mode;
     int state = (mode != 0) + 1;
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Car* car = m_players[i]->car;
@@ -105,14 +105,14 @@ void SingleRace::Update(int dt)
     FUN_0048f500();
     unk848++;
     if (unk848 >= 10 && unk44) {
-        unk40 = 1;
+        running = 1;
     }
     int time = m_time;
     m_time = time + dt;
-    if (m_time >= 1000 || ((volatile SingleRace*)this)->unk40 == 0) {
-        unk50 = 0;
+    if (m_time >= 1000 || ((volatile SingleRace*)this)->running == 0) {
+        intro = 0;
     }
-    unk4c = m_time < 0 || (!unk40 && !unk48);
+    frozen = m_time < 0 || (!running && !held);
     if (dt > 0) {
         for (i = 0; i < m_players.size(); i++) {
             Car* car = m_players[i]->car;
@@ -120,13 +120,13 @@ void SingleRace::Update(int dt)
             if (camera->target != car) {
                 camera = 0;
             }
-            if (!unk48) {
-                int frozen = unk4c;
+            if (!held) {
+                int skip = frozen;
                 if (m_players[i]->unk30) {
-                    frozen = 1;
+                    skip = 1;
                 }
                 if (car) {
-                    car->unk1334 = frozen;
+                    car->unk1334 = skip;
                     car->FUN_0045b2c0(camera, time, dt);
                 }
             } else {
@@ -143,21 +143,21 @@ void SingleRace::Update(int dt)
         for (i = 0; i < m_players.size(); i++) {
             Car* car = m_players[i]->car;
             if (m_players[i] != m_localPlayer) {
-                if (!unk48) {
+                if (!held) {
                     m_players[i]->FUN_00491df0((float)step, 0);
                 }
             } else {
-                if (!unk48) {
+                if (!held) {
                     m_players[i]->FUN_00491df0((float)step, 1);
                 }
             }
             car->FUN_0045b900(step);
         }
         for (i = 0; i < m_players.size(); i++) {
-            if (!m_players[i]->unk48) {
+            if (!m_players[i]->flagged) {
                 Car* car = m_players[i]->car;
                 for (j = i + 1; j < m_players.size(); j++) {
-                    if (!m_players[j]->unk48) {
+                    if (!m_players[j]->flagged) {
                         car->FUN_00458590(m_players[j]->car);
                     }
                 }
@@ -178,7 +178,7 @@ void SingleRace::Update(int dt)
             }
         }
     }
-    if (!unk40 && !unk48) {
+    if (!running && !held) {
         m_time = time;
     }
 }
@@ -215,9 +215,9 @@ void SingleRace::Slot6()
         }
         CarBody* body = player->car->body;
         Pos3 position;
-        position.x = body->unk14[0];
-        position.y = body->unk14[1];
-        position.z = body->unk14[2];
+        position.x = body->position[0];
+        position.y = body->position[1];
+        position.z = body->position[2];
         int laps = player->unk1a1c;
         float before = laps * total;
         int index = stage->NearestCheckpoint((Vec3*)&position, 0)->index;

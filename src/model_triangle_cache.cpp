@@ -30,6 +30,10 @@ typedef void Generated_4a66a0();
 // 308 vs 309 bytes: same control flow and calls; the register assignment is rotated (original keeps the device
 // factory in ebp, the image in ebx, the flags in edi; ebp-based [ebp+0] costs the extra byte). Declaration order
 // permutations make no difference. 2026-12-03: ~30 variants (late textures, direct device->textures, copies, order) 83 -> 79 bytes best.
+// 2026-12-03 (rung 2): ~40 more variants, all 79 or worse at 308 bytes: textures/source/flags declaration order and
+// deferred assignment, const/register qualifiers, reading width/height from locals or image, textures after Load
+// (gives 309 bytes but 189 diff: textures then lives in ebx via [edi+N]), direct device->textures. Allocation is by
+// weight, not order: built ranks textures>image>flags, original image>flags>textures.
 void Texture::Upload(RenderDevice* device)
 {
     if (uploaded & 1)
@@ -118,16 +122,19 @@ FastMathTables::FastMathTables()
 
 static inline int ClampByte(int value)
 {
+    int result = value;
     if (value < 0)
-        return 0;
-    if (value > 255)
-        return 255;
-    return value;
+        result = 0;
+    else if (value > 255)
+        result = 255;
+    return result;
 }
 
-// NONMATCHING: RALLYTROPHY 0x4a7b80
-// 361 vs 371 bytes: the original addresses the colour bytes through a pointer at vertex+0x19 and keeps the
-// scale pointer in edi; the clamps and fistp conversions match.
+// FUNCTION: RALLYTROPHY 0x4a7b80
+// History: built 361 vs 371 bytes with ClampByte returning early; a `green` byte-pointer walk and a
+// result-local ClampByte reached 371/17 differing (the colour pointer add sat before the count test).
+// 2026-12-04 (agent, rung 3): plain `vertex->red/green/blue` fields with the result-local ClampByte, reads and
+// stores both in red, green, blue order, matched exactly; other read/store orders gave 49-104 differing bytes.
 // Scales the vertex colour of every opaque chunk by (r, g, b).
 void ModelObject::TintVertices(const float* rgb)
 {
@@ -143,9 +150,9 @@ void ModelObject::TintVertices(const float* rgb)
                 int red = ClampByte(FloatToInt(vertex->red * rgb[0]));
                 int green = ClampByte(FloatToInt(vertex->green * rgb[1]));
                 int blue = ClampByte(FloatToInt(vertex->blue * rgb[2]));
+                vertex->red = red;
                 vertex->green = green;
                 vertex->blue = blue;
-                vertex->red = red;
             }
         }
     }
@@ -284,18 +291,6 @@ MeshNode* MeshList::FindByRadius(float radius)
     return found;
 }
 
-// FUNCTION: RALLYTROPHY 0x4a67d0
-MeshNode* MeshList::FindByRadiusSquared(float radiusSquared)
-{
-    MeshNode* found = head;
-    if (!found)
-        return found;
-    int bits = *(int*)&radiusSquared;
-    while (found->next && *(int*)&found->next->radiusSquared < bits)
-        found = found->next;
-    return found;
-}
-
 // FUNCTION: RALLYTROPHY 0x4a6800
 MeshNode* MeshList::At(int index)
 {
@@ -354,7 +349,15 @@ void ModelObject::UpdateBoundsFromMesh()
 // 4 bytes differ: after the vertex loop the original reloads the mesh counter after the mesh pointer (mov order).
 // Tried (no change, 4 bytes): ++j, j+=1, while forms, int j, size() cached, chunk pointer local (worse), operand
 // orders, loop-var declaration placement, split index loads.
+// 2026-12-03: also no change (4 bytes): reversed j test, !=, MeshChunkVec& local, size() hoisted, j declared at
+// function/mesh scope, i declared outside, const count, bool ok/good, index load orders, return via temp.
+// 2026-12-04 (rung 5, ~50 compiles + ~95 permuter rounds, all still 4 bytes): chunk/MeshChunk& locals, triangle count first,
+// index-array walk, size() hoisted, ok/count order, i/j/mesh declared outside, const mesh, MeshModel*, unsigned count,
+// forceinline triangle helper (425 bytes, wrong). The edi/edx/ecx reload order at the j-loop back-edge never moved.
+// 2026-12-04 (rung 6, 60 more compiles): MeshChunkVec&/*/MeshModel& locals, begin/end and iterator walks, size > j, int/unsigned j,
+// ++j/j+=1, t-loop forms, unsigned/split a,b,c, Vec3 by value, while/hoisted i, per-triangle forceinline helper (190 bytes, wrong): all 4 bytes or worse.
 // Returns 0 when any triangle repeats a vertex index or has a zero-length edge.
+// 2026-12-04 (loop, after the SnowFall helper lever): the triangle loop or the whole chunk loop as an inline/__forceinline helper is not inlined (133 / 69 bytes, a call), so the helper lever does not apply here.
 int ModelObject::CheckTriangles()
 {
     int ok = 1;
@@ -603,6 +606,9 @@ Sprite::Sprite(const char* text)
 // 216 vs 219 bytes, 4 instructions differ: same stores in the same order; the original loads the constant 1
 // before the three zero stores and keeps 3 as two immediates, VC6 puts it in edx. reorder.py found no better order.
 // 2026-12-03: ~16 more forms (int/const locals for 1, chained stores, 3 as 2+1 / unk18+1, volatile) all stay 216.
+// 2026-12-03 (size-gap agent): VC6 schedules the stores, so source order is not output order; moving `unk28 = 3; unk30 = 3;`
+// up to between unk70[2] and unk70[3] keeps them immediates and closes the size (216 -> 219, 142 -> 50 differing). ~120 order variants;
+// a random-move hill climb reached 30 differing but only with a scrambled, unreadable order (not kept). Left: edx=1 load hoisted to the top.
 void Sprite::InitDefaults()
 {
     texture = 0;
@@ -623,6 +629,8 @@ void Sprite::InitDefaults()
     unk70[0] = 1.0f;
     unk70[1] = 1.0f;
     unk70[2] = 1.0f;
+    unk28 = 3;
+    unk30 = 3;
     unk70[3] = 1.0f;
     unk60[0] = 0;
     unk60[1] = 0;
@@ -632,8 +640,6 @@ void Sprite::InitDefaults()
     unk14 = 0;
     unk18 = 2;
     unk20 = 4;
-    unk28 = 3;
-    unk30 = 3;
     unk38 = 0;
     unk3c = 0;
     unk80 = 0;
@@ -678,6 +684,8 @@ LoadingScreen::~LoadingScreen()
 // 195 vs 197 bytes: same stores in the same order; the original keeps both integer arguments in ebx and
 // loads the constant 1.0f before the first float store, VC6 allocates edx/ecx here. The EH map (2 states: tint dtor)
 // is already matched. 2026-12-03: ~12 forms (one/zero/arg/screen locals, store order swaps) all stay 195.
+// 2026-12-04 (loop): ~45 more compiles (screen/image/shrink/width locals, float y temp, chained zero/tint stores, tint
+// stores before corner[1].y, alphaTextures early): all 195; only `alpha = scale = 1.0f` lowers diff (132 -> 128).
 LoadingScreen::LoadingScreen(RenderDevice* screen, const char* image, int alphaTextures, int shrinkToDevice)
 {
     tint[3] = 1.0f;
@@ -693,9 +701,8 @@ LoadingScreen::LoadingScreen(RenderDevice* screen, const char* image, int alphaT
     tileStart = 0;
     tileEnd = 0;
     tileUvEnd = 0;
-    alpha = 1.0f;
+    alpha = scale = 1.0f;
     this->alphaTextures = alphaTextures;
-    scale = 1.0f;
     corner[0].x = -0.5f;
     corner[0].y = -0.5f;
     if (image)
@@ -706,6 +713,8 @@ LoadingScreen::LoadingScreen(RenderDevice* screen, const char* image, int alphaT
 // Readable port: splits the image into a grid of device-sized textures, one tile Sprite plus start/end/uv
 // fractions per tile. Control flow, allocations and calls follow the original; the register allocation, the
 // EH state numbering of the four array allocations and the loop strength reduction differ.
+// History 2026-12-04: init-then-if for textureFlags 1456 -> 1462 bytes (orig 1468), 1202 -> 1194 differing (VC6 still emits sbb, the
+// original branches). No effect: if/else, |=, alias locals, loop forms, divide/array reorders, hoisted device, declaration order.
 void LoadingScreen::Load(const char* imageName)
 {
     VidImage* image = new VidImage(imageName);
@@ -731,7 +740,9 @@ void LoadingScreen::Load(const char* imageName)
     tileStart = new Vec2[total];
     tileEnd = new Vec2[total];
     tileUvEnd = new Vec2[total];
-    int textureFlags = alphaTextures ? 0x841 : 0x41;
+    int textureFlags = 0x41;
+    if (alphaTextures)
+        textureFlags = 0x841;
     int index = 0;
     for (int y = 0; y < imageHeight; y += tileHeight) {
         int rowHeight = imageHeight - y;
@@ -1017,6 +1028,9 @@ ModelObject::ModelObject(const ModelObject* source)
 
 // NONMATCHING: RALLYTROPHY 0x4a6ac0
 // Same size; the register assignment differs (glow mesh in ebp/edi swapped with the vertex pointer).
+// 2026-12-03 (rung 3): the inflate loop counter must be `unsigned` (original: unsigned compare, count reloaded
+// each pass, no countdown); ~35 variants (decl order, helper, aliases, loop forms, permute) left glow/vertex
+// registers swapped, 104 bytes.
 // SYMBOL: ??0ModelObject@@QAE@PAV0@PBUMeshMaterial@@M@Z
 // Glow object: a copy of the source's first mesh in which the chunk drawn with `material` is
 // pushed out along its vertex normals by `size`.
@@ -1036,7 +1050,7 @@ ModelObject::ModelObject(ModelObject* source, const MeshMaterial* material, floa
     MeshModel* glow = new MeshModel;
     MeshChunk* chunk = new MeshChunk(*found);
     SceneVertex* vertex = chunk->vertices;
-    for (i = 0; i < chunk->count; i++) {
+    for (unsigned u = 0; u < chunk->count; u++) {
         vertex->position += vertex->normal * size;
         vertex++;
     }
@@ -1047,9 +1061,11 @@ ModelObject::ModelObject(ModelObject* source, const MeshMaterial* material, floa
     delete glow;
 }
 
-// NONMATCHING: RALLYTROPHY 0x4a73d0
-// 340 vs 396 bytes: the original has an EH frame (a destructible Vec3 temp) and a different spill layout;
-// call order, vtable slots and branches follow the original.
+// FUNCTION: RALLYTROPHY 0x4a73d0
+// 2026-12-04: exact. The EH frame (two ScenePoint temps, one per branch) only appears if FindByRadiusSquared is not
+// yet defined in this unit (VC6 /GX treats an earlier-defined function that cannot throw as nothrow), so its
+// definition sits at the end of the file. Named block-local ScenePoints (not unnamed temps, not one function-scope
+// variable), begin() before end(), and the lightState store before the transformOwner store fix the rest.
 // Draws the mesh whose radius band contains the camera distance (squared), through the device.
 void ModelObject::Draw(RenderDevice* device, Camera* camera)
 {
@@ -1058,23 +1074,24 @@ void ModelObject::Draw(RenderDevice* device, Camera* camera)
     void* owner;
     if (baked) {
         device->vf44(1);
-        Vec3 offset = AsVec3(boundsA.c) - camera->eyePosition;
+        ScenePoint offset = boundsA.c - (const ScenePoint&)camera->eyePosition;
         mesh = meshes.FindByRadiusSquared(offset.SquaredLength());
         owner = 0;
     } else {
         device->vf46(world.m, 1);
-        Vec3 offset = AsVec3(world.translation()) - camera->eyePosition;
+        ScenePoint offset = world.translation() - (const ScenePoint&)camera->eyePosition;
         mesh = meshes.FindByRadiusSquared(offset.SquaredLength());
         owner = this;
     }
     int lightState = GetLightState();
     if (mesh) {
+        std::vector<MeshChunk*>::iterator it = mesh->chunks.begin();
         std::vector<MeshChunk*>::iterator end = mesh->chunks.end();
-        for (std::vector<MeshChunk*>::iterator it = mesh->chunks.begin(); it != end; ++it) {
+        for (; it != end; ++it) {
             MeshChunk* chunk = *it;
             MeshMaterial* material = chunk->material;
-            chunk->transformOwner = owner;
             chunk->lightState = lightState;
+            chunk->transformOwner = owner;
             if (chunk->resource && chunk->resource->version != device->resourceVersion)
                 chunk->resource->Reload();
             // MeshMaterial is the Sprite of unk_481390.h; chunks are the renderer's mesh objects
@@ -1087,3 +1104,17 @@ void ModelObject::Draw(RenderDevice* device, Camera* camera)
         }
     }
 }
+
+// FUNCTION: RALLYTROPHY 0x4a67d0
+// Defined after ModelObject::Draw on purpose: see the 0x4a73d0 note (nothrow deduction removes Draw's EH frame).
+MeshNode* MeshList::FindByRadiusSquared(float radiusSquared)
+{
+    MeshNode* found = head;
+    if (!found)
+        return found;
+    int bits = *(int*)&radiusSquared;
+    while (found->next && *(int*)&found->next->radiusSquared < bits)
+        found = found->next;
+    return found;
+}
+

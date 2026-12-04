@@ -15,6 +15,8 @@ U40A7B0Owner::~U40A7B0Owner()
 // NONMATCHING: RALLYTROPHY 0x40a7f0
 // Only the scheduling of the y store differs (original stores z before y; 4 bytes reordered).
 // 2026-12-03: 25+ forms (local temps, order permutations, __forceinline setter, pos as a 3-float struct copy) all worse than 9 bytes.
+// 2026-12-04 (rung 7): ~28 more forms (z-before-y orders with float/int temps, float* pairs, V3 struct views, pointer locals) all >= 10 bytes; no gain.
+// 2026-12-04 (loop): CopyPos(d, s) forceinline/inline helper, an inline Target::Place(pos, mat) member, a free forceinline Place(t, p, m) (mat first: 33), a `U40A7B0Target* t` local: 15 bytes or worse; the original's x, z, then y-after-lea order is not reached.
 void U40A7B0Owner::Sync()
 {
     m_target->pos[0] = pos[0];

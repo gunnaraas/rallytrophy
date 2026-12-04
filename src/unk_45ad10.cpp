@@ -1202,23 +1202,22 @@ void Car::UpdateSteering(float dt)
 
 
 // original: FUN_0045b2c0
-// NONMATCHING: RALLYTROPHY 0x45b2c0 (198 vs 198 bytes, 79 differ: original loads time/dt/camera into eax/edx/ecx before the first store and schedules the velocity copy and accumulator clears interleaved; tried camera/dt locals, camera store order, velocity copy placement)
+// FUNCTION: RALLYTROPHY 0x45b2c0
+// Was: 198 vs 198 bytes, 79 differ: original loads time/dt/camera into eax/edx/ecx before the first store and schedules the velocity copy and accumulator clears interleaved; tried camera/dt locals, camera store order, velocity copy placement.
+// History: 2026-12-04 rung3 store order permuted over 120 orders (79 -> 13 differing); rung7 prevVel.SetBits(body velocity) (typed helper, no raw int casts) made it exact.
 void Car::FUN_0045b2c0(void* camera, int time, int dt)
 {
     W4_CarView* v = (W4_CarView*)this;
     v->clock = time;
-    v->dtMs = dt;
     v->dtClock = dt * DAT_004e1c28;
+    v->camera = (W4_Camera*)camera;
+    v->dtMs = dt;
     v->prevClock = time;
     W4_Body* b = v->body;
-    *(int*)&v->prevVel.x = *(int*)&b->velocity.x;
-    *(int*)&v->prevVel.y = *(int*)&b->velocity.y;
-    int z = *(int*)&b->velocity.z;
+    v->prevVel.SetBits(b->velocity);
     b->accum[0].Zero();
     b->accum[1].Zero();
     b->accum[2].Zero();
-    v->camera = (W4_Camera*)camera;
-    *(int*)&v->prevVel.z = z;
     b->accum[3].Zero();
     v->unk1bca8 = 0;
     if (camera) {
@@ -1611,6 +1610,7 @@ void Car::PhysicsStep(float dt)
 // Pass 2026-11-16 (r25): 87 -> 77 insns differ (739 -> 754 bytes, orig 756): W6_Sub takes float temps (t=b; u=a) and its first args are read through W6_Rd, which reproduces the `fld A; fld B; fxch; fsub st,st(1); fstp st(0)` pairs; arb[3] copied as int bits (original fstp/mov eax). Open: loop induction slot numbers (arb/w/count at -0x18/-0x1c/-0x20 in the original, asm operand temps after them), dead/arm Vec3 slot swap, torque add operand order.
 // Pass 2026-11-17 (ws7): 77 -> 76 insns differ (754 bytes): `trans` declared after the force multiply (original assigns it between the two xforms). Tried without gain: ap/lp pointer induction, arm/dead/world decl order, contact int local, AddTo operand forms for torque, Vec3 arg temp for arm, statement swaps of force add/arm. Next: original keeps contact in ebx and pushes the cross-call args mid-force-add.
 // Pass 2026-12-03: wheel pointer `w++` as a second loop induction instead of `&c->wheel[i]`: 645 -> 464 differing bytes (753 bytes, orig 756). No gain: dead Vec3 init (771/748 bytes), arm=world init, contact int local, plain lf, left-counter loop, lastLoad pointer local.
+// Pass 2026-12-04 (size gap, not kept): W6_AddTo returning its vector, nested as the cross's first argument, gives 464 -> 462 (force add interleaves with the arg pushes as in the original, but arm is still computed before the adds); rejected as a contorted form for a 2-byte gain. No gain: ap/lp/count-down pointer inductions (740-754 bytes), asm operand locals at function scope, arm declared before dead/world, Vec3(...) temp for arm, i counted down.
 // Per wheel: spring force + anti-roll term, applied to the body force and (arm x force) torque.
 void Car::ApplySuspensionForces()
 {

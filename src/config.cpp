@@ -40,14 +40,20 @@ struct ConfigStringErase {
 // Parses one quoted string: the text between the first two '"' characters of the statement.
 // Both throws expand file_error inline like the original (1109 vs 1069 bytes); the original runs out of inline
 // budget just before the second throw's filename string and calls assign() there.
+// 2026-12-04 (rung 3): reading DAT_00507e7c into a local `pos` once (p computed after the erase) 440 -> 413 differing
+// (1109 -> 1103). Tried without gain: bool inQuote, inQuote++, declaration order of pos/inQuote, a `value` reference,
+// do-while with a pre-test, c-first vs inQuote-first branch order (407 but different layout), twin Assign() for the
+// literal -> string of either throw (size 1051/1064, wrong half: the original's call is the m_message copy inside
+// file_error's ctor, which a twin cannot reach). Left: inQuote lands in ebx/string in edi (swapped), 18-byte copy.
 void Config::ParseString(ConfigStringEntry* entry)
 {
     int inQuote = 0;
-    if (DAT_00507e7c >= DAT_00507e80) {
+    int pos = DAT_00507e7c;
+    if (pos >= DAT_00507e80) {
         throw file_error(m_filename, "missing string\n");
     }
     ((ConfigStringErase*)&entry->m_value)->Erase(0, std::string::npos);
-    const char* p = &DAT_00507e84[DAT_00507e7c];
+    const char* p = &DAT_00507e84[pos];
     while (*p) {
         char c = *p++;
         if (c == '"') {
@@ -232,6 +238,8 @@ void Config::Define(const ConfigKey* keys, int count)
 // NONMATCHING: RALLYTROPHY 0x4079c0
 // Built 707 = original 707 bytes, 51 differing: the original stores the EH state byte (1) for the filename temp after
 // its string grow call, we store it before. Tried: ctor/assign/+=/copy forms of the filename temp, explicit file_error local.
+// 2026-12-04: ~40 more variants, none below 51 (ctor/copy-init/ctor(n)/iterator forms inline _Tidy and shrink to 671 bytes; assign(name,n) forms equal 51;
+// assign(name) 71; filename declared before/between message steps 719; message ctor-from-literal 127). The original's Tidy stays a call but its state store trails the grow.
 // Throws a filename-bearing missing-variable error for the first entry that was never assigned.
 int Config::Validate()
 {
@@ -392,6 +400,9 @@ typedef void Inst_408ef0();
 // NONMATCHING: RALLYTROPHY 0x408fd0
 // Built 328 vs original 347 bytes: epilogues are not cloned any more. This instance matched only while Validate was a
 // naked body (a function after a naked one clones epilogues, see analysis/NOTES.md); with Validate in C++ it does not.
+// 2026-12-03 (cf, ~50 compiles, no gain): trivial/naked-asm function before the use site, use site moved to file top/end or
+// between every function, explicit instantiation, address-of operator+ (g_plus) at three spots, optimize/inline pragmas
+// (file-level and around the use): still 328; the late instance ignores pragmas and ordering. 0x409130/0x409260 clone fine.
 // SYMBOL: ??Hstd@@YA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@0@PBDABV10@@Z
 // operator+(const char*, const string&)
 typedef void Inst_408fd0();

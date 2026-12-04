@@ -144,16 +144,16 @@ struct CarModelView {
     ModelViewPair pair[3];             // 0x2080
     BYTE unk2098[0x54];
     ModelPart* part20ec;               // 0x20ec
-    BYTE unk20f0[0x1c];
-    BYTE flag210c;                     // 0x210c
-    BYTE unk210d[0x12b];
-    BYTE flag2238;                     // 0x2238
-    BYTE unk2239[0x12b];
-    BYTE flag2364;                     // 0x2364
-    BYTE unk2365[0x12f];
-    BYTE flag2494;                     // 0x2494
-    BYTE unk2495[0x15f];
-    BYTE flag25f4;                     // 0x25f4
+    BYTE unk20f0[0x10];
+    ModelPart cockpitFx0;              // 0x2100 (flags at 0x210c)
+    BYTE unk210d[0x11f];
+    ModelPart cockpitFx1;              // 0x222c
+    BYTE unk2239[0x11f];
+    ModelPart cockpitFx2;              // 0x2358
+    BYTE unk2365[0x123];
+    ModelPart cockpitFx3;              // 0x2488
+    BYTE unk2495[0x153];
+    ModelPart cockpitFx4;              // 0x25e8
     BYTE unk25f5[0x19707];
     BYTE flag1bcfc;                    // 0x1bcfc
     BYTE unk1bcfd[0x33];

@@ -59,8 +59,8 @@ void Player::Init()
     ping = 0;
     unk50 = 0;
     unk17e8 = 0;
-    unk48 = 0;
-    unk44 = -60000;
+    flagged = 0;
+    flagTime = -60000;
     car = 0;
     unk2c = 0;
     unk1a18 = 0;
@@ -209,11 +209,11 @@ void Player::FUN_00490fb0(const char* newName)
 // Marks the player as finished (retire != 0, with the given time) or clears the result.
 void Player::FUN_00491110(int retire, int time)
 {
-    unk48 = retire;
+    flagged = retire;
     if (retire) {
-        unk44 = time;
+        flagTime = time;
     } else {
-        unk44 = -60000;
+        flagTime = -60000;
     }
 }
 
@@ -265,8 +265,8 @@ void Player::FUN_00491130()
 // FUNCTION: RALLYTROPHY 0x491350
 void Player::FUN_00491350()
 {
-    unk48 = 0;
-    unk44 = -60000;
+    flagged = 0;
+    flagTime = -60000;
     if (car) {
         car->FUN_004693a0(0);
     }
@@ -313,8 +313,8 @@ void Player::FUN_004912a0()
     unk50 = 0;
     unk4c = 0;
     ping = 0;
-    unk48 = 0;
-    unk44 = -60000;
+    flagged = 0;
+    flagTime = -60000;
 }
 
 // FUNCTION: RALLYTROPHY 0x491370
@@ -398,6 +398,7 @@ int Player::FUN_00491f70()
 #define K127 (1.0f / 127)
 
 // NONMATCHING: RALLYTROPHY 0x491c10
+// 2026-12-04 (rung 7): 32 more (flag int/bool local at top/after inv/after b-block, named d4 and all-d, d*inv vs inv*d, static __forceinline Slope helper in 3 param orders, ternary offsets, float* pair): plain forms 16 bytes, helper same, ternary 178+; accumulator form (9 bytes) stays best.
 // 2026-12-03: 8 more (int temps for the value[4]-128 terms, s4 accumulator, /127.0f, d4 temp, early copyFrom const copies, (void)copyFrom): still 9 bytes.
 // 2026-11-16 (F7): accumulator form (float s0=b0; s0-=a0; s0*=inv) for s0,s1 moves the copyFrom mov/test one slot earlier: 2 -> 1 insn differ (9 bytes); a third slot is not reachable (~270 accumulator/double combos).
 // 2026-11-16 (F13): ~50 more with static inline FREE helper wrapping (each slope alone, s2..s4, s0..s4, final fsub/fmul pair, offset store block, return and by-ref forms): best stays 1 insn; return-form (b-a)*inv helper worsens to 2.
@@ -607,8 +608,8 @@ void Player::FUN_004916a0(int time)
         int age = time - sent;
         unk50 = best->unk57;
         int limit = 60000;
-        if (unk48) {
-            limit = time - unk44;
+        if (flagged) {
+            limit = time - flagTime;
         }
         if ((float)age < 5000.0f && age < limit) {
             FUN_00491110(1, sent);

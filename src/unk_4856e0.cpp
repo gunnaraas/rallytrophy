@@ -98,7 +98,7 @@ public:
 };
 
 // FUNCTION: RALLYTROPHY 0x485bb0
-// A volatile unk40 store preserves the target's LoadOverlays receiver setup order; exact 456-byte match.
+// A volatile running store preserves the target's LoadOverlays receiver setup order; exact 456-byte match.
 RaceMode::RaceMode()
 {
     unk240 = 0;
@@ -110,8 +110,8 @@ RaceMode::RaceMode()
     unk2c = 1;
     m_camera = 0;
     m_time = -3000;
-    unk50 = 1;
-    unk4c = 1;
+    intro = 1;
+    frozen = 1;
     unk44 = 0;
     unk54 = 0;
     m_stage = 0;
@@ -119,8 +119,8 @@ RaceMode::RaceMode()
     m_bars = 0;
     m_cursor = 0;
     m_localPlayer = 0;
-    *(volatile int*)&unk40 = 0;
-    unk48 = 0;
+    *(volatile int*)&running = 0;
+    held = 0;
     m_image = 0;
     LoadOverlays();
     unk244 = 0;
@@ -337,7 +337,7 @@ void RaceMode::DrawSetup(int a, ViewPoint* view)
         if (player->unk40 != 3 && Slot14(player)) {
             Car* car = player->car;
             if (car) {
-                if (player->unk48) {
+                if (player->flagged) {
                     car->FUN_004693a0(1);
                     car->FUN_004695c0(0.25f);
                 } else {
@@ -348,12 +348,12 @@ void RaceMode::DrawSetup(int a, ViewPoint* view)
         }
     }
     m_ghostVisible = 0;
-    if (m_ghost && unk40) {
+    if (m_ghost && running) {
         Car* car = m_ghost->car;
         int expiry = car->unk1bef4;
         if (m_time < expiry) {
             Vec3 d = view->position;
-            Vec3* pos = (Vec3*)car->body->unk14;
+            Vec3* pos = (Vec3*)car->body->position;
             d -= *pos;
             double range = DAT_005012f8 * 1.5;
             float xx = d.x * d.x;
@@ -380,7 +380,7 @@ void RaceMode::DrawSetupExcept(int a, ViewPoint* view, Car* skip)
         if (player->unk40 != 3 && Slot14(player)) {
             Car* car = player->car;
             if (car && car != skip) {
-                if (player->unk48) {
+                if (player->flagged) {
                     car->FUN_004693a0(1);
                     car->FUN_004695c0(0.25f);
                 } else {
@@ -391,12 +391,12 @@ void RaceMode::DrawSetupExcept(int a, ViewPoint* view, Car* skip)
         }
     }
     m_ghostVisible = 0;
-    if (m_ghost && unk40) {
+    if (m_ghost && running) {
         Car* car = m_ghost->car;
         int expiry = car->unk1bef4;
         if (m_time < expiry) {
             Vec3 d = view->position;
-            Vec3* pos = (Vec3*)car->body->unk14;
+            Vec3* pos = (Vec3*)car->body->position;
             d -= *pos;
             double range = DAT_005012f8 * 1.5;
             float xx = d.x * d.x;
@@ -418,7 +418,7 @@ void RaceMode::DrawSetupExcept(int a, ViewPoint* view, Car* skip)
 void RaceMode::DrawCars(int a, int b, int c)
 {
     Car* viewer = m_localPlayer->car;
-    if (unk48) {
+    if (held) {
         viewer = 0;
     }
     for (unsigned int i = 0; i < m_players.size(); i++) {
@@ -875,6 +875,9 @@ void FormatSplitTime(int time, char* text)
 // does the ones-digit division first (same family as FormatTimeDelta 0x4822b0; tried reorderings, minutes - q * 10).
 // Also tried: ones/tens declaration order, q hoisted via comma/tens %= 10/char temps/register/array, minutes %= 10 (all
 // 36 or worse; tens-first gives the magic multiply first but then idiv(tens) before idiv(ones)).
+// 2026-12-04 overnight (rung 3): ~22 more variants of the FormatTimeDelta chain order (q/tens/ones, q first then ones moved
+// below the digits, block-scoped q, minutes - q*10, unsigned q, digit order reversed, dummy uses of q): q, ones, tens stays
+// at 36 differing; q, tens, ones is 323 bytes / 249; nothing beat 36.
 void FormatSessionTime(int time, char* text)
 {
     int i = 1;
@@ -1210,7 +1213,7 @@ void RaceMode::FUN_00488690()
 
 
 // FUNCTION: RALLYTROPHY 0x4890e0
-// The volatile read of unk40 keeps the cdecl stack pop ahead of the load (scheduling barrier).
+// The volatile read of running keeps the cdecl stack pop ahead of the load (scheduling barrier).
 // Draws the pre-race waiting screen: a status line in the middle (waiting for
 // players / start) and the player list. Returns whether the start can proceed.
 int RaceMode::FUN_004890e0(int unused)
@@ -1233,7 +1236,7 @@ int RaceMode::FUN_004890e0(int unused)
             }
         } else {
             label = FUN_00405380(0x11e);
-            if (*(volatile int*)&DAT_00501450->unk40) {
+            if (*(volatile int*)&DAT_00501450->running) {
                 ready = 1;
             }
         }
@@ -1269,7 +1272,7 @@ void RaceMode::FUN_00487e00()
     text->color = color.value;
     text->SetScale(DAT_0056aea8 * 0.65f, DAT_0056aeac * 0.65f);
     Player* player = m_localPlayer;
-    RecordEntry* record = ((RecordTable*)((BYTE*)DAT_0056b0c8 + 0x5c30))->FUN_0048ffd0(unk28 - 1, unk2c - 1, 0, 0);
+    RecordEntry* record = DAT_0056b0c8->records.FUN_0048ffd0(unk28 - 1, unk2c - 1, 0, 0);
     float x1 = 16.0f * DAT_0056aea8;
     int time = m_time;
     int laps = player->unk1a1c;
@@ -1363,7 +1366,7 @@ void RaceMode::FUN_004880f0()
                     if (otherCurrent > current) {
                         rank++;
                     } else if (otherCurrent == current) {
-                        Vec3& src = *(Vec3*)other->body->unk14;
+                        Vec3& src = *(Vec3*)other->body->position;
                         delta.x = src.x; delta.y = src.y; delta.z = src.z;
                         Vec3& e = m_stage->FUN_00414fb0(otherNext)->position;
                         delta.x -= e.x;
@@ -1652,6 +1655,13 @@ class CaretDrawer {                    // DAT_0056b0c8 + 0x2008
 public:
     void FUN_00450a70(class RenderDevice* device, float x, float y, DWORD color);
 };
+// The two members of DAT_0056b0c8 the name menu uses (the global is a GameView elsewhere).
+struct NameMenuGame {
+    BYTE unk0[0x2008];
+    CaretDrawer caret;                 // 0x2008: SlotMenu, only its caret drawer is called
+    BYTE unk2009[0x2dd0 - 0x2009];
+    ProfileList* profiles;             // 0x2dd0
+};
 extern char DAT_005070b0[];            // empty text
 extern int DAT_00501464;               // game mode (0..3)
 extern float DAT_0057ba00, DAT_0057ba04;   // mouse position
@@ -1919,13 +1929,14 @@ public:
 // Pass 5 2026-11-14: ~20 variants (mouse = *(Vec2*)&DAT_0057ba00, clicked/clickSel/mouse order, name ternary forms incl. if/else and named temp, textInput/m_editing store order, `unk240 != zz` zero in esi): none beats 77 bytes / 19 insns; no source change kept.
 // 2026-11-18: LEVER10 forms all failed, source unchanged (77 bytes): return-branch store order / profiles hoist (no change / 733 bytes); mouse declared before clicked/clickSel and ReadMouse helper (+0..3 pad) caches unk240 in eax, 2766-2768 bytes, 87+ bytes; ResizeInline/own _Eos order 2737-2763 bytes; SlotName helper (+0..3 pad) 2757 bytes; empty-first ternary/casts 78 bytes; unk240 test spellings no change. Original has no dead parameter-slot store (no mov [esp+N],0 on the original side).
 // 2026-11-18: no AppendN in this function (it already uses the real resize/append(1,c)/assign on LapString); budget padding N=0..12 exact only at 6-7 (77 bytes); erase(length)/erase(0x15)/both/erase(size()-1) in place of resize: 2795-2831 bytes, 727+ bytes at best N; resize(length, 0) and += ch identical (77). Unchanged.
+// 2026-12-04 (rung 7): the three raw offsets (+0x2dd0 twice, +0x2008) are now members of the file-local NameMenuGame view; 77 bytes unchanged. Also no change: m_slots+i, unk240 != 0, position as HudPoint*; worse: result declared after Draw (84), caret via local pointer (2751 bytes), textInput store before m_editing in the Enter branch (2770 bytes).
 // keyboard into m_text. Returns 1 when the menu is left.
 int RaceMode::NameMenu(int reset)
 {
     int result = 0;
     m_image->Draw(DAT_0056b0ac, 0);
     if (reset) {
-        ProfileList* profiles = *(ProfileList**)((char*)DAT_0056b0c8 + 0x2dd0);
+        ProfileList* profiles = ((NameMenuGame*)DAT_0056b0c8)->profiles;
         for (int i = 0; i < 8; i++) {
             profiles->FUN_00404930(i, &m_slots[i]);
         }
@@ -2036,7 +2047,7 @@ int RaceMode::NameMenu(int reset)
         } else if (DAT_0057ba28[VK_RETURN]) {
             if (m_editing) {
                 if (M_TEXT.size() > 0) {
-                    ProfileList* profiles = *(ProfileList**)((char*)DAT_0056b0c8 + 0x2dd0);
+                    ProfileList* profiles = ((NameMenuGame*)DAT_0056b0c8)->profiles;
                     m_editing = 0;
                     TEXT_DEVICE->textInput = 0;
                     profiles->FUN_00404100(unk24c - 2, M_TEXT.c_str());
@@ -2143,7 +2154,7 @@ int RaceMode::NameMenu(int reset)
                 }
                 if (m_caret) {
                     float caretX = big->GetWidth(M_TEXT.c_str(), 0) + x;
-                    ((CaretDrawer*)((char*)DAT_0056b0c8 + 0x2008))->FUN_00450a70(DAT_0056b0ac, caretX, y, rowColor.value);
+                    ((NameMenuGame*)DAT_0056b0c8)->caret.FUN_00450a70(DAT_0056b0ac, caretX, y, rowColor.value);
                 }
             } else {
                 big->Print(DAT_0056b0ac, x, y, !m_slots[i - 2].empty ? m_slots[i - 2].name : FUN_00405380(0x27), 0, 1.0f, 1.0f);
@@ -2191,7 +2202,7 @@ struct ReplayHeader {
 ReplayHeader DAT_00565370;
 ReplayHeader DAT_00565390;
 
-#define RECORDS ((RecordTable*)((BYTE*)DAT_0056b0c8 + 0x5c30))
+#define RECORDS (&DAT_0056b0c8->records)
 #define STAGES ((StageTable*)((BYTE*)DAT_0056b0c8 + 0x3aec))
 
 // A std::string whose append(const char*, n) the original calls out of line (0x403ba0) at every site.

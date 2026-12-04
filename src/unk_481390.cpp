@@ -28,7 +28,7 @@ NetRace::NetRace()
     unk85c = 0;
     unk860 = 0;
     unk850 = 1;
-    unk830 = 0;
+    showStandings = 0;
     unk854 = 0;
     unk858 = 0;
     InitializeCriticalSection(&m_lock);
@@ -84,13 +84,13 @@ void NetRace::Slot4(int mode)
     *(volatile int*)&unk868 = -5000;
     *(volatile int*)&unk86c = -5000;
     unk874 = -4000;
-    unk50 = 0;
-    unk40 = 0;
-    *(volatile int*)&unk48 = *(volatile int*)&mode;
-    unk4c = 1;
+    intro = 0;
+    running = 0;
+    *(volatile int*)&held = *(volatile int*)&mode;
+    frozen = 1;
     unk864 = 0;
     unk87c = 0;
-    unk830 = 0;
+    showStandings = 0;
     unk828 = 0;
     unk870 = 0;
     unk880 = 0;
@@ -123,7 +123,7 @@ void NetRace::Slot4(int mode)
 }
 
 // FUNCTION: RALLYTROPHY 0x481940
-// Matched 2026-11-16: two FUN_0045b2c0 call sites (each branch calls and continues), volatile store of unk40.
+// Matched 2026-11-16: two FUN_0045b2c0 call sites (each branch calls and continues), volatile store of running.
 // One simulation step of dt ms: clock correction, lag/ping classification of
 // remote players, then the physics in steps of at most 4 ms.
 void NetRace::Update(int dt)
@@ -131,7 +131,7 @@ void NetRace::Update(int dt)
     unk8d8[unk8d4] = dt;
     unk8d4 = (unk8d4 + 1) & 7;
     unk8d0++;
-    int started = *(volatile int*)&unk40;
+    int started = *(volatile int*)&running;
     ServiceNetwork();
     if (unk870) {
         int step = dt;
@@ -146,14 +146,14 @@ void NetRace::Update(int dt)
             dt -= step;
         }
     }
-    if (unk8d0 == 10 && !unk48) {
+    if (unk8d0 == 10 && !held) {
         SendState(5);
     }
     if (*(volatile int*)&unk87c) {
         int elapsed = timeGetTime() - unk878;
         if (elapsed >= 4) {
             dt = elapsed - (elapsed & 3);
-            *(volatile int*)&unk40 = 1;
+            *(volatile int*)&running = 1;
             started = 1;
             *(volatile int*)&unk87c = 0;
         }
@@ -162,9 +162,9 @@ void NetRace::Update(int dt)
     int time = m_time;
     m_time = time + dt;
     if (m_time >= 1000 || !started) {
-        unk50 = 0;
+        intro = 0;
     }
-    unk4c = m_time < 0 || (!started && !unk48);
+    frozen = m_time < 0 || (!started && !held);
     unsigned int i;
     if (dt > 0) {
         int localBit = 1 << (m_localPlayer->startSlot - 1);
@@ -178,10 +178,10 @@ void NetRace::Update(int dt)
             if (camera->target != car) {
                 camera = 0;
             }
-            if (!unk48) {
-                int frozen = unk4c;
+            if (!held) {
+                int skip = frozen;
                 if (m_players[i]->unk30) {
-                    frozen = 1;
+                    skip = 1;
                 }
                 if (!car) {
                     continue;
@@ -212,7 +212,7 @@ void NetRace::Update(int dt)
                         }
                     }
                 }
-                car->unk1334 = frozen;
+                car->unk1334 = skip;
                 if (m_players[i]->unk4c == 2) {
                     continue;
                 }
@@ -233,7 +233,7 @@ void NetRace::Update(int dt)
         for (i = 0; i < m_players.size(); i++) {
             if (Slot14(m_players[i])) {
                 Car* car = m_players[i]->car;
-                if (m_players[i] != m_localPlayer && !unk48) {
+                if (m_players[i] != m_localPlayer && !held) {
                     m_players[i]->FUN_00491950(time + done);
                 }
                 if (m_players[i]->unk4c != 2) {
@@ -242,10 +242,10 @@ void NetRace::Update(int dt)
             }
         }
         for (i = 0; i < m_players.size(); i++) {
-            if (!m_players[i]->unk48 && Slot14(m_players[i])) {
+            if (!m_players[i]->flagged && Slot14(m_players[i])) {
                 Car* car = m_players[i]->car;
                 for (unsigned int j = i + 1; j < m_players.size(); j++) {
-                    if (!m_players[j]->unk48 && Slot14(m_players[j])) {
+                    if (!m_players[j]->flagged && Slot14(m_players[j])) {
                         car->FUN_00458590(m_players[j]->car);
                     }
                 }
@@ -270,30 +270,30 @@ void NetRace::Update(int dt)
         m_localPlayer->FUN_00491110(1, m_time);
     }
     if (started) {
-        if (!unk48) {
+        if (!held) {
             SendUpdate();
         }
-    } else if (!unk48) {
+    } else if (!held) {
         m_time = time;
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x481860
-// 2026-12-03: exact with the volatile unk40 store the Replay/Ghost/Single Reset siblings use (was 89 differing bytes:
+// 2026-12-03: exact with the volatile running store the Replay/Ghost/Single Reset siblings use (was 89 differing bytes:
 // the scheduler hoisted the mode load, the setne and the two "= 1" stores above the zero stores).
 void NetRace::Reset(int mode)
 {
     unk868 = -5000;
     unk86c = -5000;
     unk7a8 = 0;
-    unk830 = 0;
+    showStandings = 0;
     unk828 = 0;
     m_time = -3000;
     unk874 = -4000;
-    unk50 = 1;
-    *(volatile int*)&unk40 = 0; // fakematch: scheduling barrier, keeps the mode load and "= 1" stores below the zero stores
-    unk4c = 1;
-    unk48 = mode;
+    intro = 1;
+    *(volatile int*)&running = 0; // fakematch: scheduling barrier, keeps the mode load and "= 1" stores below the zero stores
+    frozen = 1;
+    held = mode;
     unk864 = 0;
     unk87c = 0;
     unk870 = 0;
@@ -323,7 +323,7 @@ void NetRace::FUN_00482010()
     int behindCount;
     Player* behind[6];
     unk828 = stage;
-    unk830 = 1;
+    showStandings = 1;
     behindCount = 0;
     DAT_00565490 = 0;
     for (unsigned int i = 0; i < m_players.size(); i++) {
@@ -381,15 +381,16 @@ void FormatTime(int time, char* text)
 // NONMATCHING: RALLYTROPHY 0x4822b0
 // Built 306 / original 309 bytes: the original computes minutes / 10 right after minutes and keeps it in ebp for the
 // tens digit; ours defers that division (tried declaration order, started = i, locals for every digit).
+// 2026-12-04 overnight: ~40 new variants; q, tens, ones order -> 308 bytes / 149 differing (was 306 / 274); the original order is q, ones, tens but ours then defers q behind the ones idiv. int tens/ones locals only; `short tens` reaches 309 (101 differing) but is steering, not kept. Types, positions of i/text[0], minutes - q*10, inline minutes/10 all tried.
 // Same lever as FormatSessionTime 0x486be0: the deferred q = minutes / 10 survives every declaration-order/temp form tried.
 void FormatTimeDelta(int time, char* text)
 {
     int minutes = time / 60000;
     int tensOfMinutes = minutes / 10;
+    int tens = tensOfMinutes % 10;
+    int ones = minutes % 10;
     int i = 1;
     text[0] = '+';
-    int ones = minutes % 10;
-    int tens = tensOfMinutes % 10;
     int secTens = time / 10000 % 6;
     int secOnes = time / 1000 % 10;
     int hundredths = time / 100 % 10;
@@ -425,15 +426,15 @@ void NetRace::FUN_00481e20()
         if (Slot14(player)) {
             if (DAT_00501314 && !player->local) {
                 player->FUN_00491110(1, m_time);
-            } else if (player->unk48 && (float)(m_time - player->unk44) >= 1500.0f) {
+            } else if (player->flagged && (float)(m_time - player->flagTime) >= 1500.0f) {
                 Car* car = player->car;
-                if (!car->unk14f8) {
+                if (!car->contact) {
                     unsigned int j;
                     for (j = 0; j < m_players.size(); j++) {
-                        if (j != i && !m_players[j]->unk48) {
+                        if (j != i && !m_players[j]->flagged) {
                             CarBody* own = car->body;
                             CarBody* other = m_players[j]->car->body;
-                            if (FUN_004ad1d0(own->unka0, other->unka0, own->unk20, other->unk20, own->unk14, other->unk14)) {
+                            if (FUN_004ad1d0(own->box, other->box, own->axes, other->axes, own->position, other->position)) {
                                 goto next;
                             }
                         }
@@ -478,9 +479,9 @@ void NetRace::Draw()
         FUN_00487920();
     }
     FUN_00488420();
-    if (m_localPlayer->unk1a18 != unk828 || unk830) {
+    if (m_localPlayer->unk1a18 != unk828 || showStandings) {
         FUN_00482010();
-        if (unk830) {
+        if (showStandings) {
             FUN_00487560();
             FUN_00484100();
         }
@@ -801,6 +802,7 @@ void NetRace::OnReceive(Player* sender, const BYTE* data, DWORD size)
 // NONMATCHING: RALLYTROPHY 0x482ce0
 // 2026-11-18 (not kept): the original keeps one int in ebp (loaded from the 2nd parameter at entry, `mov ebp,K ... mov eax,ebp` at each exit, timeGetTime result in ebp). Reusing the parameter (`size = K; return size;`, `size = timeGetTime()`) or a `length = size` local in every return shape (per-case return, break, goto, mixed tails; ~25 compiles) never enregisters it: norm 97 -> 88 but raw 167 -> 184, and the timer case would need size restored, so nothing kept.
 // 2026-12-03: now 740 vs 739; address-taken length (`int* out = &length`), volatile length, split declaration: no change / worse.
+// 2026-12-04 (size-gap pass, ~38 compiles, none kept): unsigned/register/DWORD length, split declaration, default case (break/return/length=size), do-while wrap, switch on cached type, pointer copy of data, `length = timeGetTime()` shared with the timer value, `int& length = size`, size reused as result, dead reads of length (case 4 compare, trailing test), pointer-written length: all stay 740/513 differing (or worse, 748-756); the constants still fold into the returns and ebp never holds the result.
 // 744 vs 739 bytes. The original keeps the result in ebp (loaded with `size`
 // on entry, set to each case's constant after Unlock, then `mov eax,ebp` in
 // duplicated epilogues); this build folds the constants into the returns.
@@ -1172,7 +1174,7 @@ void NetRace::ServiceNetwork()
             buffer.data = messages;
             peer->SendTo(0, &buffer, 1, 0, 0, &handle, 0x28);
         }
-        if (unk40 && m_time - unk874 > 2000) {
+        if (running && m_time - unk874 > 2000) {
             unk874 = m_time;
             int sum = 0;
             for (int k = 0; k < 8; k++) {
@@ -1267,7 +1269,7 @@ void NetRace::SendUpdate()
         message.sub = 0;
         car->GetState(&message.state);
         message.state.time = now;
-        message.unk44 = local->unk44;
+        message.unk44 = local->flagTime;
         message.remoteMask = 0;
         for (unsigned int i = 0; i < m_players.size(); i++) {
             Player* player = m_players[i];
@@ -1379,7 +1381,7 @@ void NetRace::SendStartTimes()
 int NetRace::Slot14(Player* player)
 {
     int result = player->active;
-    if (!result && unk48 && player->car && player->car->unk1bef4 >= m_time) {
+    if (!result && held && player->car && player->car->unk1bef4 >= m_time) {
         result = 1;
     }
     return result;
@@ -1405,7 +1407,7 @@ void NetRace::ClearMessages()
 // lines older than five seconds.
 void NetRace::UpdateMessages()
 {
-    if (unk40) {
+    if (running) {
         if (m_removed.size() > 0) {
             Lock();
             for (unsigned int i = 0; i < m_removed.size(); i++) {

@@ -142,7 +142,7 @@ extern char DAT_005070b0[];            // empty text buffer
 void TD_FloatToText(char* out, float value); // 0x401000: "123.4"
 
 // The records table inside the game object (Game+0x5c30).
-inline RecordTable* TD_Records(MenuGame* game) { return (RecordTable*)((GameView*)game)->records; } // GameView (unk_481390.h) names the record table
+inline RecordTable* TD_Records(MenuGame* game) { return &((GameView*)game)->records; } // GameView (unk_481390.h) names the record table
 const float TD_MsPerHour = 1.0f / 3600000.0f; // 0x4e18c4 (speed = km / (ms * this))
 
 // The record entry fields LoadRallyData reads beyond RecordEntry (same object, 0x60 bytes).
@@ -763,10 +763,17 @@ void TrackSelectMenu::Setup(MenuGame* game)
 }
 
 // NONMATCHING: RALLYTROPHY 0x442b20
-// Typed C++ (replaces the PE transcription): built 2393 vs original 2395 bytes. Left: the speed division is emitted
-// `fild; fmul; fdivr [length]` where the original loads length first (`fld; fild; fmul; fdivp`); `(length * 1.0f) /`
-// reaches 2395 bytes with only the two inline terminator base/index encodings differing (not kept: steering only). Per rally: re-reads data/tracks/track<n>/data/info.ini and fills
+// Typed C++ (replaces the PE transcription): built 2395 = original, 2 differing bytes. Left: the two inline AssignC
+// terminator stores (TD_Str, recordSpeed else-branch and recordTopSpeed) are `[eax+ebx*1]` where the original has
+// `[ebx+eax*1]` (base/index swap, a register-class effect; source operand order never changes it).
+// 2026-12-04 (loop, rung 3): the speed division is now `float speed = info->length[k]; speed /= time * TD_MsPerHour;`
+// (plain-copy float local then `/=`: original's fld length / fild / fmul / fdivp; 2393 -> 2395, 2 bytes differ).
+// 2026-12-04 (loop, rung 5): permute.py ~65 min (6 seeds, ~240 rounds x ~30 variants), reorder.py on the body (exhausted) and ~24 AssignC body forms (int/size_t/const n, early return, ok bool, local p, AssignN(s, n) helper plain/forceinline/swapped, `len + ptr`, `n + ptr` end pointer, `i = len = n`): all still 2 bytes, nothing better.
+// 2026-12-04 (rung 6): real std::string::assign for both sites (calls _Eos out of line: 2392 bytes, 366 differ); ~15 more terminator forms (`(len = n)[ptr]`, `*((len = n) + ptr)`, unsigned/int pointer arithmetic, `&ptr[n]`, `ptr += n`): still the same 2 bytes.
+// Also tried: len local, ms local, double promotion, `TD_MsPerHour * time`, `(float)` casts, `* 1.0f` (same 2 bytes or
+// worse), and ~20 terminator forms (`len = n; ptr[n]`, `n[ptr]`, `*(ptr+len)`, local `d`/`e` pointers, `ptr[e]`; and `traits::assign(ptr[len = n], char())`, `len = n; ptr[len]`, `*(n + ptr)`, `(n + ptr)[0]`, `end[n]`): no change. Per rally: re-reads data/tracks/track<n>/data/info.ini and fills
 // the per-stage texts (length "N.N", record time with " (speed unit)", speed, top speed text, record car class).
+// 2026-12-04 (loop rung 7): ~18 more AssignC/call-site forms (statement order, pointer/cast forms, len views, reference locals) plus VC6's own `char_traits<char>::assign(ptr[len = n], char())` terminator: all stay at 2 (n in ebx, ptr in eax; the original encodes [ebx+eax], we get [eax+ebx]).
 void TrackSelectMenu::LoadRallyData()
 {
     for (int r = 0; r < rallyCount; r++) {
@@ -816,7 +823,8 @@ void TrackSelectMenu::LoadRallyData()
             FormatTime(time, text);
             TD_Str& recordTime = TD_S(info->recordTime[k]);
             recordTime.AssignB(text);
-            float speed = info->length[k] / (time * TD_MsPerHour);
+            float speed = info->length[k];
+            speed /= time * TD_MsPerHour;
             float topSpeed = record->topSpeed;
             int unitText;
             if (DAT_00501300[0]) {
@@ -1014,7 +1022,9 @@ public:
 
 // Inlining depth 2: depth 1 kept the by-value RallyInfo name/description copies out of line (nested copy ctor = depth 2).
 #pragma inline_depth(2)
-// NONMATCHING: RALLYTROPHY 0x443790
+// FUNCTION: RALLYTROPHY 0x443790
+// 2026-12-04 (rung 6): EXACT via a float* pair over scaleX/scaleY (fakematch in the name-print block); earlier history below.
+// 2026-12-04 (rung 5, ~45 compiles + 20 permuter rounds): oldY-first loads give ecx=X/eax=Y (stack slots 0x64/0x68 swap too: 4 insns); declared-then-assigned, ny-first, colour store at 5 positions, restore order swapped, in-place `x * 0.85f` forms: none below the current 4 bytes; permuter stayed at (1, 4).
 // 2026-12-03: float& aliases for scaleX/scaleY (37 bytes), oldY-first with grouped stores (8), mixed-order products (19), ny declared before oldY read (4): no gain.
 // 2026-11-18 iteration 16: (a) all six buf sites + TSE_StrCp as REAL std::string members on a derived class, trailing Bal(1) 5..14: exact size, same 4 bytes (partial conversions 8). (b) `TSE_Scale old = *(TSE_Scale*)&text->scaleX` (one 8-byte struct copy) gives the original y-then-x load pair only with plain `old.x * 0.85f` products (fmul placement then wrong) and always 5292 bytes (struct takes another slot; declaration position irrelevant): 206-243 bytes. (c) forceinline helpers taking (text->scaleX, text->scaleY) as float args: loads stay x-then-y (4 bytes; 69 with Print folded in), float& out-params 3000+. The saved pair is two scalar floats.
 // 2026-11-18 r3: ~18 more on the scaleX/scaleY load order (ny-before-nx, grouped/swapped stores, double oldX/oldY/products, int copy for restore, oldY-first): none below the current 4 bytes; int-copy restore and double oldY change size.
@@ -1288,14 +1298,13 @@ int TrackSelectMenu::Run()
                 y = TSE_STEP * sy + y;
             }
             text->color = DAT_00508c14.value;
-            float oldX = text->scaleX;
-            float nx = oldX;
-            nx *= 0.85f;
-            text->scaleX = nx;
-            float oldY = text->scaleY;
-            float ny = 0.85f;
-            ny *= oldY;
-            text->scaleY = ny;
+            // fakematch: scaleX/scaleY are adjacent floats; reading and writing them through a pointer pair gives the
+            // original's scaleY-then-scaleX load order and slot layout (member reads in either order do not).
+            float* scale = &text->scaleX;
+            float oldX = scale[0];
+            float oldY = scale[1];
+            scale[0] = oldX * 0.85f;
+            scale[1] = 0.85f * oldY;
             text->Print(DAT_0056b0ac, TSE_NAMEX * sx, TSE_NAMEY * sy, rally[curRally].name.c_str(), 0, 1.0f, 1.0f);
             text->scaleX = oldX;
             text->scaleY = oldY;

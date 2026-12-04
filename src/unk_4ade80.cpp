@@ -71,6 +71,7 @@ void ModelCacheState::Add(void* mesh)
 // 2026-11-16 round 28: phase-2 twin PopHeadC (next local, per-arm prev): 11 -> 9 insns differ, 12 -> 10 bytes; left: free reg (ecx vs edx) and the lea/ResizeB register rotation that follows.
 // 2026-11-18: PopHeadC with prev hoisted before the tail test and the else arm reading next into a local (`Node* q = node->next; q->prev = p`): 10 -> 6 differing bytes (edx/ecx and lea/push regs fixed); left: m_head store vs `cmp node,m_tail` order in phase 2.
 // 2026-12-03: 8 PopHeadC forms (prev before m_head store, nx->prev, tail local before/after, m_tail==node, q hoisted): 6 bytes or worse; cmp still precedes the m_head store.
+// 2026-12-04 (rung 7): raw 0x1c/0xc/0xe offsets replaced by a typed CacheMesh view (cast at each use; a typed `CacheMesh* mesh` local costs 100-400 bytes), still 6 bytes; ~28 more compiles (PopHeadC order/tail-local/store-order forms, phase-2 count forms, typed local only in one phase): the cmp-before-m_head-store in phase 2 is unmoved.
 void ModelCacheState::Reload(RenderDevice* renderer)
 {
     device = renderer;
@@ -82,10 +83,10 @@ void ModelCacheState::Reload(RenderDevice* renderer)
     CacheBatch batch;
     while (pending.m_head) {
         void* mesh = pending.m_head->data;
-        int nextFlags = *(int*)((char*)mesh + 0x1c);
+        int nextFlags = ((CacheMesh*)mesh)->flags;
         if ((flags == nextFlags || flags == -1) &&
-            count + *(unsigned short*)((char*)mesh + 0xc) < 65000) {
-            count += *(unsigned short*)((char*)mesh + 0xc);
+            count + ((CacheMesh*)mesh)->vertexCount < 65000) {
+            count += ((CacheMesh*)mesh)->vertexCount;
             flags = nextFlags;
             batch.Insert(batch.end(), mesh);
             pending.PopHeadB();
@@ -102,7 +103,7 @@ void ModelCacheState::Reload(RenderDevice* renderer)
     batch.ResizeB(0);
     while (pending.m_head) {
         void* mesh = pending.m_head->data;
-        unsigned tri = *(unsigned short*)((char*)mesh + 0xe) * 3;
+        unsigned tri = ((CacheMesh*)mesh)->triCount * 3;
         unsigned nextCount = count2 + tri;
         if (nextCount < 65000) {
             count2 = nextCount;

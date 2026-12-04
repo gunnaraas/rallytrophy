@@ -26,7 +26,7 @@ public:
     int unk124;                        // 0x124: 0 (ctor)
     int count;                        // 0x128: 1 (ctor)
     int value;                        // 0x12c: 1 (ctor)
-    int unk130;                        // 0x130: 0 (ctor)
+    int carClass;                      // 0x130: 0 (ctor): car class filter of the ranking (0 = all classes, 1..22), item 3
     int mode;                        // 0x134: 0 (Setup)
     int value0;                        // 0x138: 1 (ctor)
     int value1;                        // 0x13c: 1 (ctor)

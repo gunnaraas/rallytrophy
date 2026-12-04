@@ -87,6 +87,11 @@ static const char kGetAxisRangeError[] = "input: get objectinfo failed";
 // NONMATCHING: RALLYTROPHY 0x495410
 // Only the axis GUID if-chain layout differs: the original shares the analog-table copy between the X/Y/Z
 // tests (Y/Z blocks placed after it) and has one copy per table; 14 bytes shorter here.
+// 2026-12-03 (rung 3, ~25 compiles): if/else-if chain 542/172 differing; `i = test ? 0 : test ? 1 : test ? 2 : -1` for the
+// first group (kept) puts the shared copy right after the X test like the original: 545/131, but the two copies swap
+// their store schedules and the -1 test costs a setne/dec/and/jns. Tried and not better: pre-set `i = 0`, memcmp result as i
+// (556 exact size, 147: sbb/cmp), nested ifs on the non-zero test, goto/for/switch(0) forms (identical to the chain),
+// forceinline store helper (678), assign-before-test nesting (562), sentinel 3/99/unsigned (546-550, 130-135).
 bool GetAxisRange(IDirectInputDevice8A* device, DWORD object, float* min, float* scale, bool inverted)
 {
     bool ok = false;
@@ -119,14 +124,11 @@ bool GetAxisRange(IDirectInputDevice8A* device, DWORD object, float* min, float*
         info.size = sizeof(ObjectInstance);
         if (device->GetObjectInfo(&info, object, 1) >= 0) {
             FUN_00495640(&info.type);
-            int i;
-            if (!memcmp(&info.type, &DAT_004e2910, sizeof(GUID))) {
-                i = 0;
-            } else if (!memcmp(&info.type, &DAT_004e2900, sizeof(GUID))) {
-                i = 1;
-            } else if (!memcmp(&info.type, &DAT_004e28f0, sizeof(GUID))) {
-                i = 2;
-            } else {
+            int i = !memcmp(&info.type, &DAT_004e2910, sizeof(GUID)) ? 0
+                  : !memcmp(&info.type, &DAT_004e2900, sizeof(GUID)) ? 1
+                  : !memcmp(&info.type, &DAT_004e28f0, sizeof(GUID)) ? 2
+                  : -1;
+            if (i < 0) {
                 if (!memcmp(&info.type, &DAT_004e28e0, sizeof(GUID))) {
                     i = 0;
                 } else if (!memcmp(&info.type, &DAT_004e28d0, sizeof(GUID))) {

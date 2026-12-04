@@ -83,21 +83,21 @@ public:
 inline const std::string& AsString(const PathString& s) { return *(const std::string*)&s; }
 TmpString MissingText(const PathString& prefix, const char* name); // 0x409130: operator+(string, const char*)
 
+// Per-wheel setup block of the Car (0x34 bytes; the four end where the drivetrain starts).
+struct CarWheelSetup {
+    BYTE unk0[0x18];
+    float rate;                        // 0x18: suspension rate from the preset table
+    BYTE unk1c[0x34 - 0x1c];
+};
+
 // The Car fields of the setup module.
 struct CarSetupView {
     CarSetup setup;                    // 0x00: the five preset numbers
     float balance;                     // 0x14: SetBalancePreset
     float steerRange;                  // 0x18: SetSteeringPreset
     float steerRange2;                 // 0x1c
-    BYTE unk20[0xd00 - 0x20];
-    float spring0;                     // 0xd00: spring rate of wheel 0 (stride 0x34)
-    BYTE unkd04[0xd34 - 0xd04];
-    float spring1;                     // 0xd34
-    BYTE unkd38[0xd68 - 0xd38];
-    float damper0;                     // 0xd68
-    BYTE unkd6c[0xd9c - 0xd6c];
-    float damper1;                     // 0xd9c
-    BYTE unkda0[0xdb8 - 0xda0];
+    BYTE unk20[0xce8 - 0x20];
+    CarWheelSetup wheel[4];            // 0xce8: rate of wheel 0..3 at 0xd00, 0xd34, 0xd68, 0xd9c
     Drivetrain drive;                  // 0xdb8
     BYTE unkfa0[0x10ec - 0xfa0];
     float steerBase;                   // 0x10ec

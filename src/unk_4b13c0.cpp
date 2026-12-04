@@ -8,7 +8,6 @@
 struct V3 { float x, y, z; };
 struct NegSrc { float* Negate(float* out) const; }; // 0x4203b0 Vec3::operator-
 
-#define RAW(p, off) (*(unsigned int*)((char*)(p) + (off)))
 static inline int Bal(int a) { return a; }
 
 // NONMATCHING: RALLYTROPHY 0x4b13c0
@@ -56,7 +55,8 @@ SceneEntry* ModelLoader::ReadMesh(File* file, unsigned int size)
 }
 
 // NONMATCHING: RALLYTROPHY 0x4b1640
-// reason: store/load scheduling of the record copies differs (592 vs 613 bytes)
+// reason: the matrix rep movs is issued 8 instructions earlier than in the original (613/613, 53 bytes)
+// Was: store/load scheduling of the record copies differs (592 vs 613 bytes)
 // Tried 2026-10-30 night: float locals for v (fld/fstp stores), ScenePoint struct copy for position, store reorders, flag branch flip, 14 variants (49->38 insns); still differs: new size 0x17c vs 0x178 (ShadowObject empty-dtor members pad sizeof by 4 in unk_4ba440.h) and VC6 keeps a 0 in esi instead of immediates.
 // Tried 2026-10-31 re-pass: placement new(operator new(0x178)) fixes the push size but adds a stray temp store (45 insns); volatile zero stores/Assign arg, z-local, float vs direct v.x/y/z, store reorders (38->35 with volatile w[0x16]=0, kept); still differs: VC6 keeps 0 in esi (cmp edi,esi / push esi) where the original uses test edi,edi + immediates + xor eax for 3 stores, and the ShadowObject size 0x17c vs 0x178.
 // 2026-11-11: sizeof(ShadowObject) fixed to 0x178 (its three empty-destructor members now sit at 0x128/0x138/0x148
@@ -70,6 +70,8 @@ SceneEntry* ModelLoader::ReadMesh(File* file, unsigned int size)
 // 2026-11-16 (round 21): copies unrolled as plain stores (zero loop kept for xor eax) with a hill-climbed statement order; 25 -> 20 insns differ, 112 -> 80 bytes, 613/613. Left: original schedules loads/stores of 0x54..0x5c position triple differently (stores 0x18,0x1c,0x14 first) and test edi,edi + immediate pushes instead of zero kept in esi.
 // 2026-11-18: F11 chains (w[5]=w[0x2e]=, w[6]=w[0x2f]=, w[7]=w[0x30]=), explicit 18/1c/14 position stores, descending/w[0x16-i] zero loops: all worse (603-616 bytes, 84-259 differing); w[0x2f]=w[6] neutral (80). Kept 80.
 // 2026-11-18: hand Assign -> real std::string::assign(x)/assign(x,0,npos)/operator= on a derived LStr (Grow/Eos alternatename), N=0..14 Bal(1): N<=1 788 bytes, N>=2 613 bytes and the SAME 80 differing bytes (string site is not the cause; assign(c_str,size) worse 674). Kept the old form.
+// 2026-12-04 (rung 7): all raw w[] offsets replaced by typed ShadowObject/SceneNode/ModelPartRecord members (BITS word copies keep the integer moves); 80 -> 78 differing, 613/613, 30 statement-swap variants, same remaining diff.
+// 2026-12-04 (rung 9): 1.00 witness: 1.00 clears local.m[12..14] after the matrix rep movs (like ReadView) and reads bounds.c back from position; 1.01 clears them before the copy, with a local xor eax zero. VC6 does that for memcpy through a SceneTransform& local (/Oa: the copy is not seen to overlap the clear); a known-dest memcpy keeps the clear after, and a clear written before the copy puts 0 in esi for the whole tail. Natural sibling order (position, copy, zero chain, bounds.c, position field-wise, a, b, d) with no BITS copies: 78 -> 53, 613/613. ~1900 compiles (120 orders x 7 copy spellings, zero chain/loop/memset/helper forms, copy loops, field orders, head literals). Left: the original issues the rep movs after c.x/pos.x/a.x/c.y/pos.y (8 insns later than ours).
 void ModelLoader::ReadLight(File* file)
 {
     ModelPartRecord* rec = FUN_004af730(file);
@@ -81,7 +83,6 @@ void ModelLoader::ReadLight(File* file)
         o = new ShadowObjectB;
     else
         o = new ShadowCaster;
-    unsigned int* w = (unsigned int*)o;
     Vector3 v = *FUN_004af4b0(file);
     float vx = v.x, vy = v.y, vz = v.z;
     float a = FUN_004af490(file);
@@ -93,40 +94,39 @@ void ModelLoader::ReadLight(File* file)
     float b = FUN_004af490(file);
     float c = FUN_004af490(file);
     float d = FUN_004af490(file);
-    *(float*)&w[0x4a] = vx;
-    *(float*)&w[0x4b] = vy;
-    w[0x4d] = 0;
-    *(float*)&w[0x4c] = vz;
-    *(float*)&w[0x5d] = a;
-    *(float*)&w[0x5c] = d;
-    *(float*)&w[0x5b] = c;
+    o->q128.a = vx;
+    o->q128.b = vy;
+    o->q128.d = 0;
+    o->q128.c = vz;
+    o->f174 = a;
+    o->f170 = d;
+    o->f16c = c;
     if (flag)
-        *(float*)&w[0x56] = b;
+        o->f158 = b;
     else
-        w[0x56] = 0x461c4000;
-    ((ModelRecordString*)&w[0x45])->Assign(*(std::string*)rec, 0, std::string::npos);
-    o->position = *(ScenePoint*)((char*)rec + 0x54);
-    { for (int i = 0; i < 3; i++) w[0x14 + i] = 0; }
-    w[6] = RAW(rec, 0x58);
-    w[0x2e] = w[5] = RAW(rec, 0x54);
-    w[0x2c] = RAW(rec, 0x90);
-    w[0x28] = RAW(rec, 0x80);
-    w[0x30] = RAW(rec, 0x5c);
-    w[0x2b] = RAW(rec, 0x8c);
-    memcpy(&w[8], (char*)rec + 0x14, 0x40);
-    w[0x29] = RAW(rec, 0x84);
-    w[0x2a] = RAW(rec, 0x88);
-    w[0x2d] = RAW(rec, 0x94);
-    w[7] = RAW(rec, 0x5c);
-    w[0x2f] = RAW(rec, 0x58);
-    w[0x31] = RAW(rec, 0x7c);
-    *(unsigned char*)&w[0x33] &= 0xfc;
+        o->f158 = 10000.0f;
+    ((ModelRecordString*)&o->name)->Assign(*(std::string*)rec, 0, std::string::npos);
+    o->position = *(ScenePoint*)&rec->first;
+    // Copied through a reference: under /Oa (no aliasing) VC6 then moves the translation clear AHEAD of the copy, as
+    // the 1.01 code does, so the copied translation is what survives (1.00 cleared it after the copy).
+    SceneTransform& local = o->local;
+    memcpy(&local, &rec->transform, sizeof(SceneTransform));
+    o->local.m[12] = o->local.m[13] = o->local.m[14] = 0;
+    o->boundsA.c = *(ScenePoint*)&rec->first;
+    o->position.x = rec->first.x;
+    o->position.y = rec->first.y;
+    o->position.z = rec->first.z;
+    o->boundsA.a = *(ScenePoint*)&rec->fourth;
+    o->boundsA.b = *(ScenePoint*)&rec->fifth;
+    o->boundsA.d = rec->scalar;
+    o->boundsA.flags &= ~3;
     Attach(o, rec->value);
 }
 
 // NONMATCHING: RALLYTROPHY 0x4b18b0
 // 243/243 bytes, 16 differ: VC6 issues the first position y store before the Attach arg setup (built: after the zero stores); source order variants did not move it.
 // 2026-12-03: plain float fov local fixed the fov store (24 -> 16); ~30 variants of position/memcpy/zero order, ScenePoint temps, early value load left the y store unchanged.
+// 2026-12-04: ~170 more variants (BITS per-field copies in all 6 orders x both copies, zero-store forms, early value local, const-ref ScenePoint) all stay at 16; copy1 y-store scheduling is not reachable by source order.
 void ModelLoader::ReadView(File* file)
 {
     ModelPartRecord* rec = FUN_004af730(file);

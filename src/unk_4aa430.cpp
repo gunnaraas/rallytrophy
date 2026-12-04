@@ -23,6 +23,12 @@ float GlyphFont::GetWidth(const char* text, int raw)
 // NONMATCHING: RALLYTROPHY 0x4aa460
 // built 306 / orig 306 bytes, 2 differ (1 insn): original sums glyph b+w+a as (b+w)+a (add ebp,ecx; add ebp,[eax]); we emit b+a+w (memory operand first). tried cursor/decl/sum reorderings
 // 2026-12-03: guarded do-while (if (i < len) { p = text; do {...; i++; p++;} while (i < len); }) fixed the cursor-store placement and the p++ tail (27 -> 2 bytes); ~60 sum spellings (locals, grouping, commuted, const/ref glyph, unsigned gw) all compile to the same b+a+w
+// 2026-12-03 (agent): 14 more sum spellings (int temp chains, += per term, (float) cast of int sum, if (g->w) without gw local, gw-first, nested grouping) -> still b+a+w, 2 bytes
+// 2026-12-03 (agent, round 2): FontGlyph::Extent()/static __forceinline Extent(const FontGlyph&) helpers, w-zero test inside helper, Total() member, const FontGlyph& local, field types (unsigned/long) in the struct, 40-round permute.py run: all still b+a+w, 2 bytes
+// 2026-12-04 (rung 5): ~60 more compiles (all 6 term orders x grouping x w+=/w=w+/(float) wrappers, int ext temps, a-first locals, glyphs[gi] indexing, const/ref/deref spellings): all 2 bytes or worse; permute.py 320 rounds x10 (60+ min, seed 7) and reorder.py found no improvement; the compiler canonicalises b+w+a to b+a+w whatever the source spelling
+// 2026-12-04 (loop): an inline/forceinline Advance(g, gw) / Advance(b, w, a) helper for the sum gives the same 2 bytes; Measure 0x4aa5a0 has the same b,a,w vs b,w,a sum order.
+// 2026-12-04 (rung 6, context): ~38 compiles on FontGlyph typing (unsigned/short/long a,w,b; ABC-style unsigned middle; nested abc struct; Lookup() member helper), gw as unsigned/const&/late read, a/b/ab-first locals, int-temp + spacing folded into the int sum, sum with g->w in memory: unsigned fields or unsigned gw change float conversion (+11 bytes, worse), the rest stay b+a+w 2 bytes; 4acd60's b+w+spacing+a pattern has no tested w so it is not a twin
+// 2026-12-04 (rung 7): 20 more compiles (split last term `idx = b+gw; idx += a; w += idx`, reused idx/gw/c as the int accumulator, float temp splits, counted left loop, w += x; w += a): all 2 bytes or worse; b+w+a still canonicalised to b+a+w
 float GlyphFont::GetWidthW(const unsigned short* text, int raw)
 {
     float maxW = 0.0f;
@@ -58,31 +64,33 @@ float GlyphFont::GetWidthW(const unsigned short* text, int raw)
 }
 // NONMATCHING: RALLYTROPHY 0x4aa5a0
 // built 210 / orig 230 bytes: original keeps an 8-byte frame (height zeroed twice, stored via a stack temp before out[1]) and sums fiadd b,spacing,w,a (we emit b,spacing,a,w)
+// 2026-12-04 (agent): w/h as a local struct { float w, h; } (8-byte frame, h in memory) and out[0] stored before out[1] gives the original's frame and the stack-temp int copy of h: 210 -> 222 bytes. Left: first h=0 store before the call is dead-store-eliminated (r.h*0, r.h=DAT, struct init, decl order all no effect, ~40 compiles), sum emits b,spacing,a,w vs b,spacing,w,a (all 12 spellings tried), final fstp [eax] / mov [eax+4],ecx order swapped
 // NOTE: real signature is (out, text, sx, sy); the old (text, sx, sy, out) order was wrong
 void GlyphFont::Measure(float* out, const unsigned short* text, float sx, float sy)
 {
-    float h = 0.0f;
+    struct { float w; float h; } r;
+    r.h = 0.0f;
     int n = (int)FUN_004c2414(text);
-    float w = DAT_004e134c;
-    h = 0.0f;
+    r.w = DAT_004e134c;
+    r.h = 0.0f;
     for (int i = 0; i < n; i++) {
         unsigned short c = text[i];
         if (c == ' ') {
-            w += spaceW * scaleX * sx;
+            r.w += spaceW * scaleX * sx;
         } else if (c == '\n') {
-            w = DAT_004e134c;
-            h += lineH * scaleY * sy;
+            r.w = DAT_004e134c;
+            r.h += lineH * scaleY * sy;
         } else {
             int idx = c - firstChar;
             if (idx < 0 || idx >= mapCount) idx = 5;
             FontGlyph* g = &glyphs[map[idx]];
             int gw = g->w;
-            if (gw) w += ((float)g->b + spacing + gw + g->a) * scaleX * sx;
+            if (gw) r.w += ((float)g->b + spacing + gw + g->a) * scaleX * sx;
         }
     }
-    h += lineH * scaleY * sy;
-    out[1] = h;
-    out[0] = w;
+    r.h += lineH * scaleY * sy;
+    out[0] = r.w;
+    out[1] = r.h;
 }
 
 // FUNCTION: RALLYTROPHY 0x4aabd0

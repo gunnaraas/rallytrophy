@@ -26,20 +26,26 @@ StageDerived::~StageDerived()
 }
 
 struct F3 { float x, y, z; };
+extern float DAT_004e13e0;
 
-// NONMATCHING: RALLYTROPHY 0x414870 (nearest-zone scan; orig keeps best in an FPU register and spills d2 into the arg slot, built differs in regalloc/prologue; tried F3 copy, d2 hoist, compare order)
+// NONMATCHING: RALLYTROPHY 0x414870 (nearest-zone scan; orig keeps best in an FPU register and spills d2 into the arg slot, built differs in regalloc/prologue; tried F3 copy, d2 hoist, compare order; 12-04: 317 -> 36 differing bytes at the original size 337 with per-component d.x=p[0].. copies (no F3 cast), d2 summed in three statements, `double best` seeded from the .rdata float DAT_004e13e0 (a double-typed 1e6f literal loads as QWORD); only the found/last register swap (edi/ebx) is left, ~25 variants of decl order, end/first locals, loop form, return var did not move it)
 ZoneInfo* ZoneStage::FindZone(const float* p)
 {
     ZoneInfo* found = 0;
-    float best = 1000000.0f;
+    double best = DAT_004e13e0;
     float d2;
     for (ZoneInfo** it = first; it != last; ++it) {
         ZoneInfo* z = *it;
-        F3 d = *(const F3*)p;
+        F3 d;
+        d.x = p[0];
+        d.y = p[1];
+        d.z = p[2];
         d.x -= z->pos[0];
         d.y -= z->pos[1];
         d.z -= z->pos[2];
-        d2 = d.y * d.y + d.z * d.z + d.x * d.x;
+        d2 = d.y * d.y;
+        d2 += d.z * d.z;
+        d2 += d.x * d.x;
         if (d2 < best && d2 < z->radius * z->radius) {
             if (!z->always) {
                 float t = d.y * z->axisC[1] + d.z * z->axisC[2] + d.x * z->axisC[0];
@@ -58,20 +64,20 @@ ZoneInfo* ZoneStage::FindZone(const float* p)
 struct TrkVec { float x, y, z; ~TrkVec() {} TrkVec operator-(const TrkVec& o) const; };
 
 // Appends a track point at the body's current position once it is more than 10 units from the last one.
-// NONMATCHING: RALLYTROPHY 0x4149d0 (built ~300 vs orig 324 bytes; orig keeps obj/body in edi/eax and x*x live on the x87 stack across the sqrt, built folds differently and picks other registers; tried local refs, Size() helper, repeated sum expressions, xx temp; 12-03: all 36 term-order permutations of the len2/sqrt expressions, body/m local (shrinks to 313-316), obj alias, TrackPoint* last: no change)
+// NONMATCHING: RALLYTROPHY 0x4149d0 (built ~300 vs orig 324 bytes; orig keeps obj/body in edi/eax and x*x live on the x87 stack across the sqrt, built folds differently and picks other registers; tried local refs, Size() helper, repeated sum expressions, xx temp; 12-03: all 36 term-order permutations of the len2/sqrt expressions, body/m local (shrinks to 313-316), obj alias, TrackPoint* last: no change; 12-03b: size gap closed (322 -> 324) by `100.0f < expr` inside an if-block with the sum written twice (no len2 local, no early return), 261 -> 248 differing bytes; the orig still keeps x*x live across the sqrt and the Size() inline/regalloc differs; also tried 36 compare/sqrt term-order pairs, L2() forceinline helper, double len2; round 2: float/double xx temp with 4 compare x 2 sqrt groupings, !(.. <= 100.0f) form (322), TrackVec& pts ref (300), obj local (251), both (302): none below 248)
 void TrackOwner::AddPoint()
 {
     int n = pts.Size();
     TrkVec pos = {obj->body->m[12], obj->body->m[13], obj->body->m[14]};
     TrackPoint& last = pts.first[n - 1];
     TrkVec d = pos - *(TrkVec*)last.pos;
-    float len2 = d.y * d.y + d.z * d.z + d.x * d.x;
-    if (len2 <= 100.0f) return;
-    TrackPoint tp;
-    memcpy(&tp, obj->body->m, 0x40);
-    tp.distance = (float)sqrt(len2) + last.distance;
-    tp.index = n;
-    pts.Insert(pts.last, 1, &tp);
+    if (100.0f < d.x * d.x + d.y * d.y + d.z * d.z) {
+        TrackPoint tp;
+        memcpy(&tp, obj->body->m, 0x40);
+        tp.distance = (float)sqrt(d.x * d.x + d.y * d.y + d.z * d.z) + last.distance;
+        tp.index = n;
+        pts.Insert(pts.last, 1, &tp);
+    }
 }
 
 struct CpVec {                            // vector<Checkpoint*> as laid out by VC6
@@ -101,7 +107,7 @@ struct DefaultCp {
 };
 
 // Nearest checkpoint to position among those of its cell, then moved back by flag steps (clamped to the stage).
-// NONMATCHING: RALLYTROPHY 0x414dc0 (built 471 vs orig 478 bytes; orig keeps this in edi and re-reads the cell vector each iteration with an index loop, built strength-reduces to a pointer walk and reallocates registers; tried At/Size helpers, F3 copy, best=*it; 12-03: py/pz float locals, ScenePoint/F3m declare-then-assign + operator-= (folded to identical code, ScenePoint adds EH: 485), by-value F3 copy (515): orig dword-copies p[1]/p[2] to stack per iteration, not reproduced)
+// NONMATCHING: RALLYTROPHY 0x414dc0 (built 471 vs orig 478 bytes; orig keeps this in edi and re-reads the cell vector each iteration with an index loop, built strength-reduces to a pointer walk and reallocates registers; tried At/Size helpers, F3 copy, best=*it; 12-03: py/pz float locals, ScenePoint/F3m declare-then-assign + operator-= (folded to identical code, ScenePoint adds EH: 485), by-value F3 copy (515): orig dword-copies p[1]/p[2] to stack per iteration, not reproduced; 12-04: ~40 more variants, none better at the size: ref-to-first (`T**& first`), SceneVec-style Size()/operator[] member (458, 273 differing), cached f0 for the size test + v.first[i] (453), CpCell* cell local, per-iteration Vec3 copy of *position (484, 274: reproduces the y/z dword copies but pays +6), hoisted px/py/pz (468, 250: floats stay on the x87 stack); strength reduction of the index loop never went away, and orig's cached first for the size test with re-read for the index is unexplained)
 Checkpoint* Stage::NearestCheckpoint(Vec3* position, int flag)
 {
     static DefaultCp def;
