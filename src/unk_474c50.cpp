@@ -186,6 +186,7 @@ static const float kInv16384 = 1.0f / 16384.0f; // 0x4e1b40
 
 // original: FUN_00475030
 // NONMATCHING: RALLYTROPHY 0x475030
+// 2026-12-04 (rung 7): still 21 differing. Whole flake loop in a forceinline helper (with/without the n>0 guard, left-counter form) is worse (esi push hoisted into the prologue); u/v pick in a helper (SetUV, RandHalf x2), int-bit u store, float uv[2], *q alias, volatile u, v-first declaration: no change or worse.
 // 2026-12-03 later: plain copy `float uu = u; p->u = uu;` 21 -> 18 differing (dummy copy, not kept) (still 3 slots; store order of v/u still swapped). Also tried: double u/v temps (393 bytes), double dv, vv copy, float* q, 3-float struct/array with u,v at +8/+0, extra function-level float, fall as float/double local: no slot change.
 // Before 2026-12-03: 369 vs 372 (ternary folded the zero to fldz and shifted the slots). Now 372/372, 21 differing: two separate `if (rand() & 1) v = 0.5f;`
 // ifs with u/v as zero-initialised locals give the original's memory slots and merge. Remaining: the original has a 4th

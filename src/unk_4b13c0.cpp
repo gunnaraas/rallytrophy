@@ -129,6 +129,7 @@ void ModelLoader::ReadLight(File* file)
 // NONMATCHING: RALLYTROPHY 0x4b18b0
 // 243/243 bytes, 16 differ: VC6 issues the first position y store before the Attach arg setup (built: after the zero stores); source order variants did not move it.
 // 2026-12-03: plain float fov local fixed the fov store (24 -> 16); ~30 variants of position/memcpy/zero order, ScenePoint temps, early value load left the y store unchanged.
+// 2026-12-04: ~170 more variants (BITS per-field copies in all 6 orders x both copies, zero-store forms, early value local, const-ref ScenePoint) all stay at 16; copy1 y-store scheduling is not reachable by source order.
 void ModelLoader::ReadView(File* file)
 {
     ModelPartRecord* rec = FUN_004af730(file);

@@ -45,18 +45,19 @@ extern float DAT_004e138c;
 
 static __forceinline void Reserve(std::vector<void*>& v, unsigned n) { v.reserve(n); }
 
-// NONMATCHING: RALLYTROPHY 0x417430
-// 265 vs 265 bytes, same instructions; only the early stores (xor ebx / first store) are scheduled after the vector loads. Tried ptr/ref/forceinline reserve, store chains, hoisted counter.
-// Tried 2026-12-03 (~170 compiles, still 16 bytes/2 insns): __forceinline Zero/ClearCy/Head/Tail/ResetRest helpers around cy and the store group, cy store inside the Reserve helper, i=0 hoisted/int-copy zeros, 240 random store permutations (best 19), plain ptrs.reserve (288 bytes).
-// Later 2026-12-03: float 0.0f stores, shared zero local, int-punned zeros, reserve-before-f13f4, ref/begin-cached loops: no gain (16 bytes best).
+// FUNCTION: RALLYTROPHY 0x417430
+// 2026-12-04: matched by writing the 0x1378 centre through a Vec3 view (cx/cy/cz are adjacent floats); the cy store then schedules before the ptrs load.
 void PropStage::Reset()
 {
-    cy = 0;
+    // fakematch: cx/cy/cz written through one 3-float view (a float* pair also works) put the cy store ahead of the
+    // ptrs._First load as in the original; plain member stores in any order stay 16 bytes off.
+    struct V { float x, y, z; }& c = *(V*)&cx;
+    c.y = 0;
     f136c = -1;
     f1370 = 0;
     f1374 = 0;
-    cz = 0;
-    cx = 0;
+    c.z = 0;
+    c.x = 0;
     f139c = 0;
     Reserve(ptrs, 256);
     f13f4 = 0;

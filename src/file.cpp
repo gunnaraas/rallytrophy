@@ -172,6 +172,7 @@ void File::Refill()
 // original: FUN_004a5d00
 // Same instructions and size (241); only ebx/ebp are swapped (original keeps npos in ebp, the name in ebx).
 // 2026-12-03: ~25 helper/caller variants (count uses, n/ptr temps, compare forms, explicit npos, reorder) all stay at 17 differing bytes; also ptr[n] store is [esi+edx] vs original [edx+esi].
+// 2026-12-04 (rung 7): ~35 more (FileNameString* local/this+4 views, count as local/param, file-local Er helper with p0/len-local/!=0 tails, stream local, m_size first) all 17 bytes or worse.
 void File::Close()
 {
     if (m_stream) {

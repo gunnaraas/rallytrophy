@@ -1201,3 +1201,8 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   `for (int left = n; left; left--, d++)` instead of `do { ...; d++; } while (--left)`: the loop form decides where
   the count is spilled relative to the first `lea`. Try the for/do-while swap whenever a near miss differs only in a
   spill next to the loop head.
+- Rung 7, iteration 22 (2026-12-04): PropStage::Reset matched by writing three adjacent float members through one
+  local view (`struct V { float x, y, z; }& c = *(V*)&cx; c.y = 0; c.z = 0; c.x = 0;`, `// fakematch:`; a float*
+  pair also works): the second time tonight that a view over adjacent members moved a store/load past a neighbour
+  (TrackSelectMenu::Run was the first). If cx/cy/cz become a real Vec3 member in unk_416f30.h the view can go.
+  SkidMarks::Render: splitting the last term off a float sum (`d += view[14];`) fixed the sum's schedule (13 -> 6).
