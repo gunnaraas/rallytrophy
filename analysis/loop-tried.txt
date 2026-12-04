@@ -79,3 +79,9 @@
 4 unk_4ae4b0.cpp
 4 unk_4aed60.cpp
 4 unk_481390.h
+5 0x41ba60
+5 0x442b20
+5 0x490470
+5 0x49bfa0
+5 0x4aa460
+5 0x4aad10
