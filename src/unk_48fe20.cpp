@@ -31,12 +31,13 @@ RecordTable::RecordTable()
 }
 
 // FUNCTION: RALLYTROPHY 0x48fe40
+// 2026-12-04 rung 0: fixed 1 relocation target (GetSystemTime, not GetLocalTime)
 // Plain indexing; the byte pointer at unk1f declared before the memset anchors the strength-reduced loop pointer
 // at +0x1f (with record->unk1e/unk1f stores it anchors at +0x1e).
 void RecordTable::FUN_0048fe40()
 {
     SYSTEMTIME now;
-    GetLocalTime(&now);
+    GetSystemTime(&now);
     for (int g = 0; g < 5; g++) {
         int count = 11;
         int base;

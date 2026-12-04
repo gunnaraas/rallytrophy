@@ -21,9 +21,9 @@ static const float H5a_LEFT = 54.0f;     // title and back text x
 static const float H5a_TOP = 262.0f;     // title y
 static const float H5a_BACKY = 610.0f;   // back text y
 static const float H5a_COLX = 485.0f;    // slot column x
+static const float H5d_RIGHT = 908.0f;   // right-aligned record text x
 static const float H5a_ROWY = 260.0f;    // slot rows y
 static const float H5a_PITCH = 42.0f;    // row pitch
-static const float H5a_BACKEDGE = 652.0f;
 
 
 // ---- from group draft H5b ----
@@ -305,6 +305,7 @@ public:
     float data[5];
 };
 // FUNCTION: RALLYTROPHY 0x42f360
+// 2026-12-04 rung 0: fixed relocation targets (BuildRects 546/168 -> 200/10 and BACKEDGE -> BACKY)
 // Evidence ev_29ac5b3fcfa6d3278d544d70d3f65371422aa2801be1541ea692ba9cf25081b4; exact 593-byte match.
 void GameScreen24FC::BuildRects()
 {
@@ -319,10 +320,10 @@ void GameScreen24FC::BuildRects()
     b.y = H5a_TOP + top;
     rect = (UIRect*)new H5f_Rect(a, b);
     m_items.push_back(rect);
-    b.x = H5a_LEFT + 546.0f;
+    b.x = H5a_LEFT + 200.0f;
     a.x = H5a_LEFT;
-    a.y = H5a_BACKEDGE - 168.0f;
-    b.y = H5a_BACKEDGE + H5a_PITCH;
+    a.y = H5a_BACKY - 10.0f;
+    b.y = H5a_BACKY + H5a_PITCH;
     rect = (UIRect*)new H5f_Rect(a, b);
     m_items.push_back(rect);
     for (int i = 0; i < 8; i++) {
@@ -337,6 +338,7 @@ void GameScreen24FC::BuildRects()
 
 // original: FUN_0042f5c0
 // FUNCTION: RALLYTROPHY 0x42f5c0
+// 2026-12-04 rung 0: fixed relocation targets (6 DAT_0056aea8 sites: const first via static const H5d_RIGHT)
 void GameScreen24FC::DrawField(int k)
 {
     TextRenderer* text = *(TextRenderer**)((BYTE*)m_game + 0x1390bc);
@@ -352,7 +354,7 @@ void GameScreen24FC::DrawField(int k)
         H5d_L.AppendA(": ");
         text->color = color.value;
         text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
-        x = 908.0f * DAT_0056aea8 - text->GetWidth(records[k].text, 0);
+        x = H5d_RIGHT * DAT_0056aea8 - text->GetWidth(records[k].text, 0);
         text->Print(DAT_0056b0ac, x, y, records[k].text, 0, 1.0f, 1.0f);
     } else if (records[k].kind == 0) {
         return;
@@ -363,7 +365,7 @@ void GameScreen24FC::DrawField(int k)
         text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
         itoa(records[k].kind, buf, 10);
         H5d_L.AssignA(buf);
-        x = 908.0f * DAT_0056aea8 - text->GetWidth(left.c_str(), 0);
+        x = H5d_RIGHT * DAT_0056aea8 - text->GetWidth(left.c_str(), 0);
         text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
     }
     y = DAT_0056aeac * 18.0f + y;
@@ -382,7 +384,7 @@ void GameScreen24FC::DrawField(int k)
     }
     itoa(v, buf, 10);
     H5d_L.AppendA(buf);
-    x = 908.0f * DAT_0056aea8 - text->GetWidth(left.c_str(), 0);
+    x = H5d_RIGHT * DAT_0056aea8 - text->GetWidth(left.c_str(), 0);
     text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
     if (records[k].kind == 1) {
         y = DAT_0056aeac * 18.0f + y;
@@ -397,7 +399,7 @@ void GameScreen24FC::DrawField(int k)
         } else {
             H5d_L.AssignB("-");
         }
-        x = 908.0f * DAT_0056aea8 - text->GetWidth(left.c_str(), 0);
+        x = H5d_RIGHT * DAT_0056aea8 - text->GetWidth(left.c_str(), 0);
         text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
         y = DAT_0056aeac * 18.0f + y;
         x = DAT_0056aea8 * 485.0f;
@@ -411,7 +413,7 @@ void GameScreen24FC::DrawField(int k)
         } else {
             H5d_L.AssignC("-");
         }
-        x = 908.0f * DAT_0056aea8 - text->GetWidth(left.c_str(), 0);
+        x = H5d_RIGHT * DAT_0056aea8 - text->GetWidth(left.c_str(), 0);
         text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
     }
     y = DAT_0056aeac * 18.0f + y;
@@ -425,7 +427,7 @@ void GameScreen24FC::DrawField(int k)
     GetTimeFormatA(0x400, 0, &records[k].when, NULL, dateBuf, 0x20);
     H5d_R.AppendC(" / ");
     H5d_R.AppendC(dateBuf);
-    x = 908.0f * DAT_0056aea8 - text->GetWidth(right.c_str(), 0);
+    x = H5d_RIGHT * DAT_0056aea8 - text->GetWidth(right.c_str(), 0);
     text->Print(DAT_0056b0ac, x, y, right.c_str(), 0, 1.0f, 1.0f);
 }
 

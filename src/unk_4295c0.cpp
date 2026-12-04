@@ -318,6 +318,10 @@ void MenuScreen2A8::Setup(MenuGame* game)
 extern int DAT_005012e4;               // nonzero: the device can render into textures
 extern int DAT_005012f0;
 extern int DAT_005012f4;               // render state 0xb (set when detail [6] is off)
+// Screen-layout constants the original reads from .rdata (not literals), scaled by the screen size.
+extern float DAT_004e15a8;   // 54.0f
+extern float DAT_004e15ac;   // 142.0f
+extern float DAT_004e15a0;   // 520.0f
 extern float DAT_005012f8;             // draw distance
 
 // original: FUN_0042a210
@@ -369,6 +373,7 @@ static float MS2A8_COLW = 400.0f; // value column width (non-const so the origin
 
 struct LoopSclQ { float x, y; LoopSclQ() {} ~LoopSclQ() {} };
 // FUNCTION: RALLYTROPHY 0x42a330
+// 2026-12-04 rung 0: fixed 3 relocation targets (K * DAT_0056aea8/c scale used extern DAT_004e15xx constants, so the constant loads first)
 // Matched 2026-11-11: title colour through the inline SetColorObj(Color(...)) setter; where the item loop has a
 // (1, 1) scale object it is assigned in both arms of the selected test (reference-count slot rule, see NOTES).
 // Frame of the 9-row options screen (rows 0-7 sliders/selectors, row 8 Back; 16 arrow rects at m_items[9..24]).
@@ -544,7 +549,7 @@ int MenuScreen2A8::Frame()
             text->SetColorObj(Color(DAT_00508bfc));
             text->scaleX = DAT_0056aea8 * 2.0f;
             text->scaleY = DAT_0056aeac * 2.0f;
-            text->Print(DAT_0056b0ac, 54.0f * DAT_0056aea8, 142.0f * DAT_0056aeac, FUN_00405380(0x3c), 0, 1.0f, 1.0f);
+            text->Print(DAT_0056b0ac, DAT_004e15a8 * DAT_0056aea8, DAT_004e15ac * DAT_0056aeac, FUN_00405380(0x3c), 0, 1.0f, 1.0f);
             text->SetScale(DAT_0056aea8, DAT_0056aeac);
             game->FUN_00435de0(517.0f, 243.0f);
             HudPoint scale = *game->GetScale();
@@ -557,7 +562,7 @@ int MenuScreen2A8::Frame()
                 text->color = col.v;
                 text->Print(DAT_0056b0ac, items[i].x, items[i].y, items[i].text.c_str(), 0, sc.x, sc.y);
                 HudPoint pos;
-                pos.x = 520.0f * DAT_0056aea8;
+                pos.x = DAT_004e15a0 * DAT_0056aea8;
                 pos.y = items[i].y;
                 switch (i) {
                 case 0:

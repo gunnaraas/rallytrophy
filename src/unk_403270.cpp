@@ -652,6 +652,7 @@ bool ReplayFiles::SaveChamp(void)
 }
 
 // FUNCTION: RALLYTROPHY 0x404590
+// 2026-12-04 rung 0: fixed 1 relocation target (GetSystemTime, not GetLocalTime)
 bool ReplayFiles::Write(const char* filename, const char* label)
 {
     H6Player* player = DAT_00501450_->player;
@@ -670,7 +671,7 @@ bool ReplayFiles::Write(const char* filename, const char* label)
     H6AT(int, this, 0x30) = DAT_00501464;
     H6AT(int, this, 0x34) = DAT_00501468;
     b[0x6c] = DAT_0050145c != 0;
-    GetLocalTime((SYSTEMTIME*)&b[0x38]);
+    GetSystemTime((SYSTEMTIME*)&b[0x38]);
     strcpy((char*)&b[0x48], DAT_00501450_->player->name);
     H6AT(int, this, 0x20) = H6AT(int, player, 0x2c);
     if (DAT_00501454 != 0)

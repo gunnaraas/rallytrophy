@@ -220,6 +220,18 @@ struct H4D_Str {
 };
 
 // The layout constants stay variables (the original does not fold sums like 212 + 1024).
+// Screen-layout constants the original reads from .rdata (not literals), scaled by the screen size.
+extern float DAT_004e15e4;   // 212.0f
+extern float DAT_004e1614;   // 251.0f
+extern float DAT_004e161c;   // 333.0f
+extern float DAT_004e15f0;   // 247.0f
+extern float DAT_004e15f8;   // 613.0f
+extern float DAT_004e1620;   // 261.0f
+extern float DAT_004e1624;   // 293.0f
+extern float DAT_004e1618;   // 366.0f
+extern float DAT_004e15e8;   // 227.0f
+extern float DAT_004e15ec;   // 243.0f
+extern float DAT_004e15d0;   // 32.0f
 static float H4D_X0 = 212.0f, H4D_Y0 = 251.0f, H4D_W = 1024.0f, H4D_H = 512.0f;
 static float H4D_COLNAME = 277.0f, H4D_COLCLASS = 516.0f, H4D_COLTIME = 723.0f, H4D_COLDATE = 875.0f;
 static float H4D_FITPAD = 10.0f, H4D_TIMEOFS = 73.0f, H4D_DATEOFS = 64.0f;
@@ -643,6 +655,7 @@ void GameScreen1E9C::BuildRects()
 
 // original: FUN_0042ddc0
 // FUNCTION: RALLYTROPHY 0x42ddc0
+// 2026-12-04 rung 0: fixed 12 relocation targets (K * DAT_0056aea8/c scale used extern DAT_004e15xx constants, so the constant loads first)
 void GameScreen1E9C::DrawRanking()
 {
     H4D_Str line;
@@ -652,20 +665,20 @@ void GameScreen1E9C::DrawRanking()
     char timeBuf[0x20];
     char buf[0x20];
     TextRenderer* text = ((GameView*)m_game)->rankText;
-    pos[0].x = pos[3].x = DAT_0056aea8 * H4D_X0;
+    pos[0].x = pos[3].x = DAT_004e15e4 * DAT_0056aea8;
     uv[0].x = uv[3].x = 0.0f;
     uv[0].y = uv[1].y = 0.0f;
     uv[1].x = uv[2].x = 1.0f;
     uv[2].y = uv[3].y = 1.0f;
-    pos[0].y = pos[1].y = DAT_0056aeac * H4D_Y0;
+    pos[0].y = pos[1].y = DAT_004e1614 * DAT_0056aeac;
     pos[1].x = pos[2].x = (H4D_X0 + H4D_W) * DAT_0056aea8;
     pos[2].y = pos[3].y = (H4D_Y0 + H4D_H) * DAT_0056aeac;
     color.value = 0xffffffff;
     ((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(box);
     ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, color, 1.0f, 1.0f);
     text->color = color.value;
-    float y = 333.0f * DAT_0056aeac;
-    float x = 247.0f * DAT_0056aea8;
+    float y = DAT_004e161c * DAT_0056aeac;
+    float x = DAT_004e15f0 * DAT_0056aea8;
     text->Printf(DAT_0056b0ac, x, y, FUN_00405380(0x95));
     x = H4D_COLCLASS * DAT_0056aea8;
     text->Printf(DAT_0056b0ac, x, y, FUN_00405380(0x61));
@@ -677,14 +690,14 @@ void GameScreen1E9C::DrawRanking()
     }
     x = H4D_COLDATE * DAT_0056aea8;
     text->Printf(DAT_0056b0ac, x, y, FUN_00405380(0xb4));
-    x = 613.0f * DAT_0056aea8;
-    y = 261.0f * DAT_0056aeac;
+    x = DAT_004e15f8 * DAT_0056aea8;
+    y = DAT_004e1620 * DAT_0056aeac;
     line.Assign(FUN_00405380(0x19));
     line.Append(": ");
     line.Append(FUN_00405380(0xb4 + count));
     text->Printf(DAT_0056b0ac, x, y, line.c_str());
-    x = 613.0f * DAT_0056aea8;
-    y = 293.0f * DAT_0056aeac;
+    x = DAT_004e15f8 * DAT_0056aea8;
+    y = DAT_004e1624 * DAT_0056aeac;
     line.Assign(FUN_00405380(0xf9));
     line.Append(": ");
     if (mode == 0) {
@@ -701,7 +714,7 @@ void GameScreen1E9C::DrawRanking()
     }
     color.value = DAT_00508c04;
     text->color = color.value;
-    y = 366.0f * DAT_0056aeac;
+    y = DAT_004e1618 * DAT_0056aeac;
     for (int i = 0; i < 10; i++) {
         RecordEntry* rec;
         if (mode == 0) {
@@ -713,10 +726,10 @@ void GameScreen1E9C::DrawRanking()
         } else {
             rec = ((GameView*)m_game)->records.FUN_0048ffd0(count - 1, limitA[count - 1] + value - 1, i, n);
         }
-        x = 227.0f * DAT_0056aea8;
+        x = DAT_004e15e8 * DAT_0056aea8;
         itoa(i + 1, buf, 10);
         text->Printf(DAT_0056b0ac, x - text->GetWidth(buf, 0) * 0.5f, y, buf);
-        DrawFlag(243.0f * DAT_0056aea8, y, (char)rec->unk1e);
+        DrawFlag(DAT_004e15ec * DAT_0056aea8, y, (char)rec->unk1e);
         text->SetScaleX(1.0f);
         float w = text->GetWidth(rec->name, 0);
         float k = (H4D_COLCLASS - H4D_COLNAME - H4D_FITPAD) / w;
@@ -734,7 +747,7 @@ void GameScreen1E9C::DrawRanking()
         x = (H4D_COLDATE + H4D_DATEOFS) * DAT_0056aea8;
         GetDateFormatA(0x400, 0, (SYSTEMTIME*)rec->unk20, NULL, timeBuf, 0x20);
         text->Printf(DAT_0056b0ac, x - text->GetWidth(timeBuf, 0) * DAT_0056aea8 * 0.5f, y, timeBuf);
-        y += 32.0f * DAT_0056aeac;
+        y += DAT_004e15d0 * DAT_0056aeac;
     }
 }
 

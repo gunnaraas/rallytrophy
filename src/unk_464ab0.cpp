@@ -139,6 +139,7 @@ int MirrorCar::CanSee(MirrorObject* object)
 }
 
 // FUNCTION: RALLYTROPHY 0x464ef0
+// 2026-12-04 rung 0: fixed 2 relocation targets (mirror x/y: `DAT * pos` operand order, via local compound assignment)
 // Reusing the member expression for eye height before declaring the matrix pointer reproduces the original's
 // in-place `add eax,0x60` schedule. Exact 1230-byte match, 108 relocations.
 void Car::FUN_00464ef0(float dt)
@@ -193,8 +194,10 @@ void Car::FUN_00464ef0(float dt)
     DAT_00501450->DrawSetupExcept((int)&s_context, (ViewPoint*)&s_view, (Car*)this);
     ctx->FUN_004b8310(0);
     int vx, vy, vw, vh;
-    int x = FloatToInt(DAT_0056aea8 * s_mirrorPos.x);
-    int y = FloatToInt(DAT_0056aeac * s_mirrorPos.y);
+    float mx = DAT_0056aea8; mx *= s_mirrorPos.x;
+    int x = FloatToInt(mx);
+    float my = DAT_0056aeac; my *= s_mirrorPos.y;
+    int y = FloatToInt(my);
     int w = FloatToInt(s_mirrorSize.x * DAT_0056aea8);
     int h = FloatToInt(s_mirrorSize.y * DAT_0056aeac);
     ((MirrorDevice*)DAT_0056b0ac)->GetViewport(&vx, &vy, &vw, &vh);

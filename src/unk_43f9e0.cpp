@@ -174,6 +174,9 @@ RaceOptionsMenu::~RaceOptionsMenu()
 static float B1_firstY = 262.0f;       // 0x4e181c
 static float B1_step = 42.0f;          // 0x4e1820
 static float B1_textX = 54.0f;         // 0x4e1824
+static const float B1_titleX = 54.0f;   // 0x4e182c
+static const float B1_titleY = 142.0f;  // 0x4e1830
+static const float B1_listX = 520.0f;   // 0x4e1828
 static float B1_backY = 610.0f;        // 0x4e1838
 
 static inline void SetRaceOptionPos(MenuLabel& item, float x, float y)
@@ -243,6 +246,7 @@ int RaceOptionsMenu::Run(MenuGame* game, NetRace* net_)
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
 // FUNCTION: RALLYTROPHY 0x43ffd0
+// 2026-12-04 rung 0: fixed relocation targets (3 sites: B1_titleX/B1_titleY/B1_listX * scale)
 // Matched 2026-11-11: title colour through the inline SetColorObj(Color(...)) setter; the item (1, 1) scale object is
 // assigned in both arms of the selected test (reference-count slot rule, see NOTES).
 int RaceOptionsMenu::Frame()
@@ -367,7 +371,7 @@ int RaceOptionsMenu::Frame()
             text->SetColorObj(Color(DAT_00508bfc));
             text->scaleX = DAT_0056aea8 * 2.0f;
             text->scaleY = DAT_0056aeac * 2.0f;
-            text->Print(DAT_0056b0ac, 54.0f * DAT_0056aea8, 142.0f * DAT_0056aeac, FUN_00405380(0x3b), 0, 1.0f, 1.0f);
+            text->Print(DAT_0056b0ac, B1_titleX * DAT_0056aea8, B1_titleY * DAT_0056aeac, FUN_00405380(0x3b), 0, 1.0f, 1.0f);
             text->SetScale(DAT_0056aea8, DAT_0056aeac);
             game->FUN_00435de0(517.0f, 243.0f);
             HudPoint scale = *game->GetScale();
@@ -380,7 +384,7 @@ int RaceOptionsMenu::Frame()
                 text->color = col.value;
                 text->Print(DAT_0056b0ac, items[i].x, items[i].y, items[i].text.c_str(), 0, one.x, one.y);
                 HudPoint pos;
-                pos.x = 520.0f * DAT_0056aea8;
+                pos.x = B1_listX * DAT_0056aea8;
                 pos.y = items[i].y;
                 switch (i) {
                 case 0:

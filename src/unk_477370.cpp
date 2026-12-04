@@ -275,6 +275,7 @@ static const float kLatLo = 10.0f, kLatHi = 40.0f;     // 0x4e20b4, 0x4e20b8
     __asm fstp dword ptr [eax+4]
 
 // FUNCTION: RALLYTROPHY 0x477b90
+// 2026-12-04 rung 0: fixed 1 relocation target (1/637.5 constant was 1 ulp high: 0.0015686274f)
 // Emits one particle with a probability from the body speed and the two slips.
 void WheelSpray::SpawnCore(float scale, float age)
 {
@@ -340,7 +341,7 @@ void WheelSpray::SpawnCore(float scale, float age)
             p->lifetime = t * 3.0f + 2.0f;
             p->age = age;
             p->size = 0.2f;
-            p->gravity = (float)(rand() & 0xff) * 0.0015686275f + t * 0.7f + 0.9f;
+            p->gravity = (float)(rand() & 0xff) * 0.0015686274f + t * 0.7f + 0.9f;
             p->frame = (rand() & 3) | 0xc0;
             p->color = 0xffffffff;
             p->alphaScale = t * 0.2f + 0.8f;

@@ -1285,3 +1285,10 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
     but only with a dead store in one of two twin blocks; not kept (steering in a non-exact function).
 - tools/reloccheck.py (2026-12-04): MATCH does not imply right targets. Commutative x87 operand swaps
   (`fld A; fmul B` vs `fld B; fmul A`) are the commonest wrong-target finding; the bytes are identical.
+- Rung 0, iteration 31 (2026-12-04): operand order of `const * global` under VC6 (relocation targets, same bytes).
+  - A plain literal is always loaded SECOND (`fld global; fmul literal`), whatever the source order.
+  - A named constant is loaded FIRST in `kName * global` (named `static const float`, or an extern at the original
+    .rdata address): `static const float kRecordLeft = 16.0f; x = kRecordLeft * DAT_0056aea8;`.
+  - Two globals: the order follows the source (`DAT_004e1488 * DAT_0056aea8`).
+  - Sums of two globals keep VC6's order whichever way written; `float t = A; t += B;` gives the source order but can
+    shift the schedule (DrawPhoto/DrawBook: right order, DIFF 2; open).

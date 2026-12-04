@@ -1100,7 +1100,7 @@ struct FColor {
     ~FColor() {}
 };
 
-// FUNCTION: RALLYTROPHY 0x423670
+// NONMATCHING: RALLYTROPHY 0x423670 bytes match, but the quad right/bottom sums load the wrong global first (built fld 14e4; fadd 1488 (and 14e0 vs 148c), original the reverse). 2026-12-04 rung 0: fixed the 56aea8/56aeac operand swaps (x*scale); sums: source order, temps, distribution, double casts, extern order do not change the operand order; local + += does (0 findings) but shifts the schedule of the second sum (DIFF: fmul before the lea/push), tried compound *=, hoisting, reusing one local.
 // original: FUN_00423670 (thiscall, ret 8). Draws the car photo: the placeholder (+0x234) when flag is 0, else the
 // entry's wire photo (+0xa0) faded in over 800 ms starting 500 ms after the selection time stamp (+0x244).
 // Each branch has its own FColor and quad, as in the original. The time call must be the real timeGetTime import
@@ -1119,8 +1119,8 @@ void StageScreen::DrawPhoto(StageEntry* e, int flag)
         }
         FColor color(fade);
         DAT_0056b0ac->vf35((Sprite*)e->h0);
-        pos[0].x = x = DAT_0056aea8 * DAT_004e1488;
-        pos[0].y = y = DAT_0056aeac * DAT_004e148c;
+        pos[0].x = x = DAT_004e1488 * DAT_0056aea8;
+        pos[0].y = y = DAT_004e148c * DAT_0056aeac;
         c = (DAT_004e1488 + DAT_004e14e4) * DAT_0056aea8;
         ic = *(int*)&c;
         pos[1].x = c; *(int*)&pos[2].x = ic;
@@ -1135,8 +1135,8 @@ void StageScreen::DrawPhoto(StageEntry* e, int flag)
     } else {
         FColor color;
         DAT_0056b0ac->vf35((Sprite*)unk234);
-        pos[0].x = x = DAT_0056aea8 * DAT_004e1488;
-        pos[0].y = y = DAT_0056aeac * DAT_004e148c;
+        pos[0].x = x = DAT_004e1488 * DAT_0056aea8;
+        pos[0].y = y = DAT_004e148c * DAT_0056aeac;
         c = (DAT_004e1488 + DAT_004e14e4) * DAT_0056aea8;
         ic = *(int*)&c;
         pos[1].x = c; *(int*)&pos[2].x = ic;
@@ -1152,7 +1152,7 @@ void StageScreen::DrawPhoto(StageEntry* e, int flag)
 }
 
 
-// FUNCTION: RALLYTROPHY 0x4239c0
+// NONMATCHING: RALLYTROPHY 0x4239c0 bytes match, but the quad right/bottom sums load the wrong global first (built fld 14e8; fadd 1490 (and 14e0 vs 1494), original the reverse). 2026-12-04 rung 0: fixed the 56aea8/56aeac operand swaps (x*scale); sums: source order, temps, distribution, double casts, extern order do not change the operand order; local + += does (0 findings) but shifts the schedule of the second sum (DIFF: fmul before the lea/push), tried compound *=, hoisting, reusing one local.
 void StageScreen::DrawBook(StageEntry* e, int flag)
 {
     Vec2 pos[4];
@@ -1161,8 +1161,8 @@ void StageScreen::DrawBook(StageEntry* e, int flag)
     RaceDeviceSlots* dev = (RaceDeviceSlots*)DAT_0056b0ac;
     if (flag) dev->SetTexture(e->h1); else dev->SetTexture(unk230);
     float x, y;
-    pos[0].x = x = DAT_0056aea8 * DAT_004e1490;
-    pos[0].y = y = DAT_0056aeac * DAT_004e1494;
+    pos[0].x = x = DAT_004e1490 * DAT_0056aea8;
+    pos[0].y = y = DAT_004e1494 * DAT_0056aeac;
     float c = (DAT_004e1490 + DAT_004e14e8) * DAT_0056aea8;
     int ic = *(int*)&c;
     pos[1].x = c; *(int*)&pos[2].x = ic;

@@ -30,6 +30,7 @@ public:
 
 // Layout constants of the 1024x768 design space (kept as named constants: the original does not fold them).
 static const float FA1_LEFT = 54.0f;     // title and back text x
+static const float FA1_TITLEY = 142.0f;   // Slot3 header text y
 static const float FA1_TOP = 262.0f;     // first row
 static const float FA1_PITCH = 42.0f;    // row pitch
 static const float FA1_BACKY = 610.0f;   // back text y
@@ -139,6 +140,7 @@ ReplayMenu::~ReplayMenu()
 }
 
 // FUNCTION: RALLYTROPHY 0x44ba30
+// 2026-12-04 rung 0: fixed relocation targets (2 sites: const * scale order)
 // original: FUN_0044ba30 (slot 1). y is declared after m_state = 1 and reused for label 1, which swaps the
 // shared y temporary and the inline-assign pointer stack slots into the original order.
 void ReplayMenu::Setup(MenuGame* game)
@@ -146,10 +148,10 @@ void ReplayMenu::Setup(MenuGame* game)
     if (m_state) {
         return;
     }
-    float x = DAT_0056aea8 * FA1_LEFT;
+    float x = FA1_LEFT * DAT_0056aea8;
     m_game = game;
     m_state = 1;
-    float y = DAT_0056aeac * FA1_TOP;
+    float y = FA1_TOP * DAT_0056aeac;
     labels[0].text = FUN_00405380(0x19f);
     labels[0].x = x;
     labels[0].y = y;
@@ -436,6 +438,7 @@ void ReplayMenu::RefreshRecords()
 }
 
 // FUNCTION: RALLYTROPHY 0x44cfb0
+// 2026-12-04 rung 0: fixed relocation targets (2 sites: const * scale order (FA1_LEFT/FA1_TITLEY))
 // Matches (2026-11-15): two Print calls (if/else on the record name, not a ternary argument), y loaded before x,
 // `int sel = (i == m_selected)` computed before `Color col` is constructed.
 // original: FUN_0044cfb0 (vtable slot 3, Draw)
@@ -450,7 +453,7 @@ void ReplayMenu::Slot3(int skipPresent)
         text->SetColorObj(Color(DAT_00508bfc));
         text->scaleX = DAT_0056aea8 * 2.0f;
         text->scaleY = DAT_0056aeac * 2.0f;
-        text->Print(DAT_0056b0ac, 54.0f * DAT_0056aea8, 142.0f * DAT_0056aeac, FUN_00405380(0x19e), 0, 1.0f, 1.0f);
+        text->Print(DAT_0056b0ac, FA1_LEFT * DAT_0056aea8, FA1_TITLEY * DAT_0056aeac, FUN_00405380(0x19e), 0, 1.0f, 1.0f);
         text->SetScale(DAT_0056aea8, DAT_0056aeac);
         game->FUN_00435de0(480.0f, 240.0f);
         game->FUN_00435f50(480.0f, 590.0f);

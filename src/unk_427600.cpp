@@ -18,6 +18,10 @@
 // ---- from group draft H2b ----
 extern int DAT_0050132c, DAT_00501330, DAT_00501334, DAT_00501458;
 extern int DAT_004f6b04[6];            // text ids of the six items
+// Screen-layout constants the original reads from .rdata (not literals), scaled by the screen size.
+extern float DAT_004e1568;   // 54.0f
+extern float DAT_004e156c;   // 142.0f
+extern float DAT_004e1578;   // 520.0f
 extern float DAT_00508bd8;
 
 class H2b_Game {
@@ -219,6 +223,7 @@ int GameScreen11A4::Run(MenuGame* game)
 }
 
 // FUNCTION: RALLYTROPHY 0x427c10
+// 2026-12-04 rung 0: fixed 8 relocation targets (K * DAT_0056aea8/c scale used extern DAT_004e15xx constants, so the constant loads first)
 // Matched 2026-11-11: title colour through the inline SetColorObj(Color(...)) setter; where the item loop has a
 // (1, 1) scale object it is assigned in both arms of the selected test (reference-count slot rule, see NOTES).
 // The mouse test is two ifs, each with its own `clicked = 1` (VC6 merges them); that extra reference orders the
@@ -392,13 +397,13 @@ int GameScreen11A4::Frame()
             text->scaleY = DAT_0056aeac * 2.0f;
             switch (DAT_00501464) {
             case 2:
-                text->Print(DAT_0056b0ac, 54.0f * DAT_0056aea8, 142.0f * DAT_0056aeac, FUN_00405380(0x37), 0, 1.0f, 1.0f);
+                text->Print(DAT_0056b0ac, DAT_004e1568 * DAT_0056aea8, DAT_004e156c * DAT_0056aeac, FUN_00405380(0x37), 0, 1.0f, 1.0f);
                 break;
             case 1:
-                text->Print(DAT_0056b0ac, 54.0f * DAT_0056aea8, 142.0f * DAT_0056aeac, FUN_00405380(0x36), 0, 1.0f, 1.0f);
+                text->Print(DAT_0056b0ac, DAT_004e1568 * DAT_0056aea8, DAT_004e156c * DAT_0056aeac, FUN_00405380(0x36), 0, 1.0f, 1.0f);
                 break;
             case 0:
-                text->Print(DAT_0056b0ac, 54.0f * DAT_0056aea8, 142.0f * DAT_0056aeac, FUN_00405380(0x35), 0, 1.0f, 1.0f);
+                text->Print(DAT_0056b0ac, DAT_004e1568 * DAT_0056aea8, DAT_004e156c * DAT_0056aeac, FUN_00405380(0x35), 0, 1.0f, 1.0f);
                 break;
             }
             text->SetScale(DAT_0056aea8, DAT_0056aeac);
@@ -438,7 +443,7 @@ int GameScreen11A4::Frame()
                     DrawToggle(text, values3, pos.x, pos.y, H2b_toggleW * sx, selected, DAT_00501330, 0, 2);
                     break;
                 case 1:
-                    pos.x = 520.0f * DAT_0056aea8;
+                    pos.x = DAT_004e1578 * DAT_0056aea8;
                     DrawToggle(text, texts, pos.x, pos.y, H2b_listW * sx, selected, DAT_0050132c, 0, unk1d0);
                     break;
                 case 0:
@@ -456,7 +461,7 @@ int GameScreen11A4::Frame()
                 n = 3;
             }
             ((MenuGame*)DAT_0056b0c8)->FUN_00435b60(1, n, 1, 1, 1, -1.0f);
-            ((H2b_Game*)DAT_0056b0c8)->FUN_00437e20(520.0f * DAT_0056aea8, H2b_firstY * DAT_0056aeac,
+            ((H2b_Game*)DAT_0056b0c8)->FUN_00437e20(DAT_004e1578 * DAT_0056aea8, H2b_firstY * DAT_0056aeac,
                                                     (H2b_listW + 24.0f) * DAT_0056aea8, (H2b_step - 6.0f) * DAT_0056aeac, 2);
             DrawCursor(mouse);
             DAT_0056b0ac->EndScene();

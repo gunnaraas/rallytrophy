@@ -415,6 +415,7 @@ void FormatTimeDelta(int time, char* text)
     text[i] = 0;
 }
 // FUNCTION: RALLYTROPHY 0x481e20
+// 2026-12-04 rung 0: fixed 1 relocation target (5000.0f, not 1500.0f)
 // Flagged players are reset by FUN_00491110: at once when a remote player (DAT_00501314), else when flagged long
 // enough and the car is not in contact with any other unflagged car (as RaceMode::FUN_0048f500).
 // History: for-loop form enregistered the outer index in edi (278 vs 280); a while loop with i++ at the label matches.
@@ -426,7 +427,7 @@ void NetRace::FUN_00481e20()
         if (Slot14(player)) {
             if (DAT_00501314 && !player->local) {
                 player->FUN_00491110(1, m_time);
-            } else if (player->flagged && (float)(m_time - player->flagTime) >= 1500.0f) {
+            } else if (player->flagged && (float)(m_time - player->flagTime) >= 5000.0f) {
                 Car* car = player->car;
                 if (!car->contact) {
                     unsigned int j;

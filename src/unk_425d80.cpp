@@ -137,6 +137,7 @@ extern unsigned char DAT_0057ba35, DAT_0057ba43, DAT_0057ba48;
 
 // original: FUN_00425e50 (credits screen main loop)
 // FUNCTION: RALLYTROPHY 0x425e50
+// 2026-12-04 rung 0: fixed 6 relocation targets (operand order of the scroll position, x and line step; local-then-compound-assign form)
 // Matched 2026-11-15: the ring index is computed into a local first (`int idx = (slot + 1) % 25;`), then the
 // store reads `DAT_005089b0[DAT_005089a8++]`; that statement order gives the `mov eax,ecx` copy of the held a8.
 // The font string at 0x4f6940 is a guess (not read from rdata).
@@ -183,10 +184,11 @@ void __fastcall FUN_00425e50(MenuGame* game)
             DAT_00508940 -= DAT_004e13d0;
         if (DAT_0056b0ac->BeginScene()) {
             video->Render(DAT_0056b0ac);
-            double pos = DAT_00508940 + DAT_004e1348 >= DAT_004e13d0 ? DAT_00508940 + DAT_004e1348 - DAT_004e13d0 : DAT_00508940 + DAT_004e1348;
+            float head = DAT_00508940; head += DAT_004e1348;
+            double pos = head >= DAT_004e13d0 ? head - DAT_004e13d0 : head;
             int index = FloatToInt((float)floor(pos));
             double frac = (pos - floor(pos)) * DAT_004e1528;
-            float x = DAT_0056aea8 * DAT_004e1524;
+            float x = DAT_0056aea8; x *= DAT_004e1524;
             float y = DAT_0056aeac * frac;
             for (int n = 25; n != 0; n--) {
                 CreditLine* line = DAT_00508944[index % 25];
@@ -197,7 +199,8 @@ void __fastcall FUN_00425e50(MenuGame* game)
                     text->Print(DAT_0056b0ac, x, y, s, 0, 1.0f, 1.0f);
                 }
                 index++;
-                y = DAT_0056aeac * DAT_004e14c0 + y;
+                float step = DAT_0056aeac; step *= DAT_004e14c0;
+                y = step + y;
             }
             DAT_0056b0ac->EndScene();
             DAT_0056b0ac->Present();

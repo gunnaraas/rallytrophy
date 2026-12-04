@@ -133,13 +133,14 @@ void ReplayRace::Update(int dt)
 }
 
 // FUNCTION: RALLYTROPHY 0x48f500
+// 2026-12-04 rung 0: fixed 1 relocation target (5000.0f, not 1500.0f)
 // Players that have been flagged long enough and whose car is not in
 // contact with any other unflagged car are reset by FUN_00491110(0, 0).
 void RaceMode::FUN_0048f500()
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
-        if (player->flagged && (float)(m_time - player->flagTime) >= 1500.0f) {
+        if (player->flagged && (float)(m_time - player->flagTime) >= 5000.0f) {
             Car* car = player->car;
             if (!car->contact) {
                 unsigned int j;

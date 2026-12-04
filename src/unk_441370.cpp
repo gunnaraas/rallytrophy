@@ -1493,6 +1493,7 @@ void TrackSelectMenu::BuildRects()
 }
 
 // FUNCTION: RALLYTROPHY 0x445870
+// 2026-12-04 rung 0: fixed relocation targets (2 sites: const * scale order)
 // original: FUN_00445870 (RallyInfo by value, destroyed by the callee: ret 0x5e8)
 void TrackSelectMenu::DrawRally(RallyInfo info)
 {
@@ -1505,7 +1506,7 @@ void TrackSelectMenu::DrawRally(RallyInfo info)
         a = 0.0f;
     TF_Color color(1.0f, 1.0f, 1.0f, a);
     DAT_0056b0ac->vf35(info.photo);
-    pos[0].x = DAT_0056aea8 * TF_PHOTOX;
+    pos[0].x = TF_PHOTOX * DAT_0056aea8;
     uv[3].x = 0.0f;
     uv[1].y = 0.0f;
     uv[0].y = 0.0f;
@@ -1514,7 +1515,7 @@ void TrackSelectMenu::DrawRally(RallyInfo info)
     uv[3].y = 1.0f;
     uv[2].y = 1.0f;
     uv[2].x = 1.0f;
-    pos[0].y = DAT_0056aeac * TF_PHOTOY;
+    pos[0].y = TF_PHOTOY * DAT_0056aeac;
     pos[1].x = (TF_PHOTOX + 512.0f) * DAT_0056aea8;
     pos[1].y = DAT_0056aeac * TF_PHOTOY;
     pos[2].x = (TF_PHOTOX + 512.0f) * DAT_0056aea8;
@@ -1537,6 +1538,7 @@ void TrackSelectMenu::DrawRally(RallyInfo info)
 }
 
 // FUNCTION: RALLYTROPHY 0x445c90
+// 2026-12-04 rung 0: fixed relocation targets (2 sites: const * scale order)
 // Exact 434-byte match / 26 relocations. The separate right/bottom temporaries and GPR bit copies preserve the target's
 // shared-coordinate stores; the UV assignments follow the target's store sequence (Evidence: ev_d75f1466e03adee2022eecff0abdd168bae0f3e3d71c762a1d5c090fe91daef3).
 // original: FUN_00445c90 (the track-book background quad)
@@ -1546,10 +1548,10 @@ void TrackSelectMenu::DrawTrackBook()
     HudPoint uv[4];
     TSB_Color color;
     DAT_0056b0ac->vf35(trackBook);
-    pos[0].x = DAT_0056aea8 * TSB_BookX;
+    pos[0].x = TSB_BookX * DAT_0056aea8;
     uv[3].x = 0.0f;
     uv[1].y = 0.0f;
-    pos[0].y = DAT_0056aeac * TSB_BookY;
+    pos[0].y = TSB_BookY * DAT_0056aeac;
     uv[0].y = 0.0f;
     uv[0].x = 0.0f;
     uv[1].x = 1.0f;

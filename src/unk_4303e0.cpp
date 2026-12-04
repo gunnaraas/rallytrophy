@@ -124,6 +124,7 @@ extern "C" void __fastcall FUN_004adf50(void*);
 
 // FUNCTION: RALLYTROPHY 0x4309d0
 // Matched 2026-11-16: while(1){if(DAT_0057b9f4) goto cleanup;..} loop with the audio tail written out in each of cases 0-2 (no goto); a goto-shared tail never matched.
+// 2026-12-04 rung 0: fixed 7 relocation targets (case labels 2/4/5/6 relabelled to the original jump table; FUN_004a4870 gets "data/options.cfg", not game.ini).
 void Game::FUN_004309d0() {
     Config config;
     config.Define(G9_GameIniKeys, 12);
@@ -156,30 +157,30 @@ void Game::FUN_004309d0() {
         if ((unsigned int)state <= 6) {
             switch (state) {
             case 0:
-                FUN_004a4870("data/settings/game.ini"); DAT_00501458 = 0; DAT_0050145c = 1; DAT_00501473 = 0;
+                FUN_004a4870("data/options.cfg"); DAT_00501458 = 0; DAT_0050145c = 1; DAT_00501473 = 0;
                 FUN_00433220(this); DAT_00501472 = 0;
                 FUN_004af120(&textures1);
                 FUN_004af120(&textures2);
                 FUN_004adf50(&models);
                 break;
             case 1:
-                DAT_00501472 = 0; FUN_004a4870("data/settings/game.ini"); DAT_00501458 = 1; DAT_0050145c = 0; DAT_00501473 = 0;
+                DAT_00501472 = 0; FUN_004a4870("data/options.cfg"); DAT_00501458 = 1; DAT_0050145c = 0; DAT_00501473 = 0;
                 FUN_00433bc0(this);
                 FUN_004af120(&textures1);
                 FUN_004af120(&textures2);
                 FUN_004adf50(&models);
                 break;
-            case 2:
-                DAT_00501472 = 0; FUN_004a4870("data/settings/game.ini"); DAT_00501458 = 0; DAT_0050145c = 1; DAT_00501473 = 0;
+            case 4:
+                DAT_00501472 = 0; FUN_004a4870("data/options.cfg"); DAT_00501458 = 0; DAT_0050145c = 1; DAT_00501473 = 0;
                 FUN_00434a50(this);
                 FUN_004af120(&textures1);
                 FUN_004af120(&textures2);
                 FUN_004adf50(&models);
                 break;
             case 3: FUN_00434df0(this); break;
-            case 4: FUN_00432b00(this); FUN_00425e50(this); ((GameView*)this)->FUN_00432b30(0, 0); break;
-            case 5: if (DAT_00508bdc) FUN_00434ba0(this); else goto G2_cleanup; break;
-            case 6: FUN_00434dd0(this); break;
+            case 5: FUN_00432b00(this); FUN_00425e50(this); ((GameView*)this)->FUN_00432b30(0, 0); break;
+            case 6: if (DAT_00508bdc) FUN_00434ba0(this); else goto G2_cleanup; break;
+            case 2: FUN_00434dd0(this); break;
             }
         }
     }
@@ -839,6 +840,7 @@ void MenuGame::DrawVideo(volatile int flag)
 }
 
 // FUNCTION: RALLYTROPHY 0x432aa0
+// 2026-12-04 rung 0: fixed 1 relocation target (fade clock through DAT_0059b2f8, not a hard-coded 0x4e11d8).
 void __fastcall G5_beginFrame(GameView* self)
 {
     Game* g = (Game*)self;
@@ -846,7 +848,7 @@ void __fastcall G5_beginFrame(GameView* self)
     g->musicSet = zero;
     g->nextMusicSet = zero;
     g->fadeState = zero;
-    g->fadeStart = (*(int (__cdecl **)())0x4e11d8)();
+    g->fadeStart = DAT_0059b2f8();
     g->musicVolume = zero;
     if (DAT_0056b0b0 != 0) {
         DAT_0056b0b0->OpenStream(DAT_004f7ae8[0].tracks[0]);

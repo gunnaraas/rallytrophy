@@ -1011,6 +1011,7 @@ int ServiceMenu::Frame()
 
 struct SMF_Rally { std::string a[12]; std::string b[12]; std::string c[12]; BYTE gap[0x24f-0x240]; BYTE flag[1512-0x24f]; };
 // FUNCTION: RALLYTROPHY 0x448f80
+// 2026-12-04 rung 0: fixed 1 relocation target (the 0x72 caption row is at 200.0f * scale, not 22.0f)
 // Matched 2026-11-12: string table reached as ((Rally*)(game + 0x39a4))[rally1].a[stage1] (keeps 0x39a4 out of the lea); SMF_Str dtor re-reads ptr[-1] per use.
 // original: FUN_00448f80 (page 0 of ServiceMenu::Slot3)
 void ServiceMenu::DrawInfo()
@@ -1061,7 +1062,7 @@ void ServiceMenu::DrawInfo()
         text->Print(DAT_0056b0ac, x, y, FUN_00405380(0xfe), 0, 1.0f, 1.0f);
         x = DAT_0056aea8 * 999.0f - text->GetWidth(FUN_00405380(0xf9), 0);
         text->Print(DAT_0056b0ac, x, y, FUN_00405380(0xf9), 0, 1.0f, 1.0f);
-        y = DAT_0056aeac * 22.0f;
+        y = DAT_0056aeac * 200.0f;
         text = *(TextRenderer**)((BYTE*)m_game + 0x1390bc);
         x = DAT_0056aea8 * 601.0f;
         text->color = 0xff000000;

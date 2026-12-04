@@ -580,6 +580,7 @@ void Drivetrain::Update(int driveType, float dt)
 }
 
 // FUNCTION: RALLYTROPHY 0x46b940
+// 2026-12-04 rung 0: fixed 1 relocation target (rad/s constant was 1 ulp low: 0.10471976f)
 // Moves the engine speed toward the speed the wheels impose through the clutch; returns the wheel
 // speed the engine speed corresponds to.
 float Drivetrain::IntegrateEngineSpeed(float dt, float wheelSpeed)
@@ -606,7 +607,7 @@ float Drivetrain::IntegrateEngineSpeed(float dt, float wheelSpeed)
         if (gear != 0) {
             float d = endRatio;
             d *= ratio[gear + 1];
-            result = engineSpeed / d * 0.10471975f;
+            result = engineSpeed / d * 0.10471976f;
         }
     } else {
         engineSpeed = x;

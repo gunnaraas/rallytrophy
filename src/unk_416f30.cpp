@@ -10,7 +10,7 @@
 
 #define AT_(T, off) (*(T*)((char*)this + (off)))
 extern int DAT_00501454, DAT_00501458, DAT_0050131c;
-extern char DAT_00508440[];            // _itoa scratch buffer
+extern char DAT_005084f4[];            // _itoa scratch buffer (stage number; only PropStage::Load uses it)
 // Opaque stage-side helpers (not yet typed): checkpoint lookup 0x414dc0, ModelFile 0x4af950/0x4afe20,
 // animal object 0x401c10/0x401cf0 and its mesh list (0x4a6800).
 struct ModelBlob;
@@ -343,6 +343,7 @@ static __forceinline void AppendProp(PropVec* v, const StageProp& p) { StageProp
 // Matched 2026-11-17. Levers: the 0.5f literal (not DAT_004e138c, which made VC6 fld the constant first) with the x
 // sum in a local `sx`; operand order of the x/z midpoint sums; StageNearestCheckpoint (0x414dc0) and MeshAt (0x4a6800)
 // are thiscall member calls; Ins through AppendProp (v->last); the sqrt assigned back into dx (`fstp st(2)` tail).
+// 2026-12-04 rung 0: fixed 1 relocation target (_itoa buffer DAT_005084f4, not DAT_00508440).
 // Loads data/stage<N>.apf props, then models/animal_run.bmf.
 void PropStage::Load()
 {
@@ -350,7 +351,7 @@ void PropStage::Load()
     if (DAT_00501454 == 0 && DAT_00501458 == 0 && DAT_0050131c != 0) {
         PropPath path(AT_(std::string, 8));
         path += "data/stage";
-        path += _itoa(AT_(int, 4), DAT_00508440, 10);
+        path += _itoa(AT_(int, 4), DAT_005084f4, 10);
         path += ".apf";
         if (!File::Exists(path.c_str()))
             return;
