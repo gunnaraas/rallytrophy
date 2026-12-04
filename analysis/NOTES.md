@@ -1122,3 +1122,11 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   helpers keep VC6 from forwarding the copy (CShape::Init).
 - Functions whose original starts `push ebp; mov ebp,esp; push ecx; mov [ebp-4],ecx; mov ecx,[ebp-4]` and then has
   hand-scheduled x87 are inline `__asm` bodies in the original (unk_4b5140 matrix routines); C++ cannot match them.
+- A strength-reduced `p->first[j]` (cached pointer) where the original re-reads `first` each pass: make the list a
+  nested vector member and index it with operator[] (StageScene::ScanEffects).
+- XOR/decrypt loops: index the buffer (`buf[i] = c ^ key[(start + i) & 0xff]`) rather than walking a pointer; VC6 then
+  strength-reduces exactly like the original (File::Refill).
+- Store order of independent colour/field stores can be the whole difference: sweep all read x store orders
+  (TintVertices matched only with red, green, blue for both). A clamp helper with a result local (`int r = v; if
+  (v < 0) r = 0; else if (v > 255) r = 255; return r;`) gives the original's `mov ebx,ecx` before the compare.
+- "Recompute after the compare" (`if (d.Length() < best) best = d.Length();`) when the original calls sqrt twice.

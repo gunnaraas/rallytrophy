@@ -60,31 +60,33 @@ float GlyphFont::GetWidthW(const unsigned short* text, int raw)
 }
 // NONMATCHING: RALLYTROPHY 0x4aa5a0
 // built 210 / orig 230 bytes: original keeps an 8-byte frame (height zeroed twice, stored via a stack temp before out[1]) and sums fiadd b,spacing,w,a (we emit b,spacing,a,w)
+// 2026-12-04 (agent): w/h as a local struct { float w, h; } (8-byte frame, h in memory) and out[0] stored before out[1] gives the original's frame and the stack-temp int copy of h: 210 -> 222 bytes. Left: first h=0 store before the call is dead-store-eliminated (r.h*0, r.h=DAT, struct init, decl order all no effect, ~40 compiles), sum emits b,spacing,a,w vs b,spacing,w,a (all 12 spellings tried), final fstp [eax] / mov [eax+4],ecx order swapped
 // NOTE: real signature is (out, text, sx, sy); the old (text, sx, sy, out) order was wrong
 void GlyphFont::Measure(float* out, const unsigned short* text, float sx, float sy)
 {
-    float h = 0.0f;
+    struct { float w; float h; } r;
+    r.h = 0.0f;
     int n = (int)FUN_004c2414(text);
-    float w = DAT_004e134c;
-    h = 0.0f;
+    r.w = DAT_004e134c;
+    r.h = 0.0f;
     for (int i = 0; i < n; i++) {
         unsigned short c = text[i];
         if (c == ' ') {
-            w += spaceW * scaleX * sx;
+            r.w += spaceW * scaleX * sx;
         } else if (c == '\n') {
-            w = DAT_004e134c;
-            h += lineH * scaleY * sy;
+            r.w = DAT_004e134c;
+            r.h += lineH * scaleY * sy;
         } else {
             int idx = c - firstChar;
             if (idx < 0 || idx >= mapCount) idx = 5;
             FontGlyph* g = &glyphs[map[idx]];
             int gw = g->w;
-            if (gw) w += ((float)g->b + spacing + gw + g->a) * scaleX * sx;
+            if (gw) r.w += ((float)g->b + spacing + gw + g->a) * scaleX * sx;
         }
     }
-    h += lineH * scaleY * sy;
-    out[1] = h;
-    out[0] = w;
+    r.h += lineH * scaleY * sy;
+    out[0] = r.w;
+    out[1] = r.h;
 }
 
 // FUNCTION: RALLYTROPHY 0x4aabd0

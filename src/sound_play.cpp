@@ -4,6 +4,9 @@
 // NONMATCHING: RALLYTROPHY 0x4995d0
 // Same shape as the original, but our loop hoists m_voices._First from the size() test (ebp) where the
 // original reloads it, so the register assignment and the 0x14 offset induction variable differ.
+// 2026-12-04: ~50 compiles; a `bool free = !m_voices[i].active;` local gives 344 -> 332 bytes (orig 331, 237 -> 197 differing).
+// Still hoists _First into ebp (offset spilled) in every shape: size()/element via refs, pointers, begin()+i, at(),
+// forceinline FindVoice helper, while/do-while/!=/swapped-operand loops, local size, running k.
 // original: T_56b0b0::Play
 // Plays a 2D source on its voice, or on a free voice other than the speech
 // voice 0 (preferring one that already holds the source's sample).
@@ -15,11 +18,12 @@ void T_56b0b0::Play(SoundSource* source)
     int index = source->voice;
     if (index == -1) {
         for (unsigned i = 1; i < m_voices.size(); i++) {
-            if (m_voices[i].sample == source->sample && !m_voices[i].active) {
+            bool free = !m_voices[i].active;
+            if (m_voices[i].sample == source->sample && free) {
                 index = i;
                 break;
             }
-            if (index == -1 && !m_voices[i].active) {
+            if (index == -1 && free) {
                 index = i;
             }
         }

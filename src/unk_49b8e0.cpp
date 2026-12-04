@@ -707,6 +707,7 @@ void AIDriver::FUN_0049d560(int full)
 // NONMATCHING: RALLYTROPHY 0x49d720
 // Same calls and EH layout (two Vec3 locals); the original copies each operator- result field by field while it
 // accumulates the squares (y, z, x order, x*x spilled, sqrt kept on the FPU stack as double) and is 65 bytes longer.
+// 2026-12-04 (AI wave): Vec3::Length() written twice per compare (`if (dir.Length() < best) best = dir.Length();`, the original recomputes the sqrt after the compare) 306 -> 157 differing bytes, 484 -> 555 size; a dummy `float r = best; return r;` tail gives 542 bytes / 153 differing (not kept: steering-only, not exact). Tried ~30 variants: double best/mid temps, float temps (476-525 bytes), ternaries, PV copy for the last step (486), sqrt(sum) spellings, declaration order: none better. The original keeps x*x spilled and reads the last z straight from the operator- result.
 // Distance from `point` to the segment's three-part polyline: node a -> unk28[0] -> unk28[1] -> node b.
 float AIDriver::FUN_0049d720(Vec3* point, AiSegment* seg)
 {
@@ -715,20 +716,18 @@ float AIDriver::FUN_0049d720(Vec3* point, AiSegment* seg)
     SubV(&seg->unk28[0], seg->a, &dir);
     FUN_004b3dd0(point, (Vec3*)seg->a, &dir, &nearest);
     SubV(point, &nearest, &dir);
-    float best = (float)sqrt(dir.y * dir.y + dir.z * dir.z + dir.x * dir.x);
+    float best = dir.Length();
     SubV(&seg->unk28[1], &seg->unk28[0], &dir);
     FUN_004b3dd0(point, (Vec3*)&seg->unk28[0], &dir, &nearest);
     SubV(point, &nearest, &dir);
-    double mid = sqrt(dir.y * dir.y + dir.z * dir.z + dir.x * dir.x);
-    if (mid < best) {
-        best = (float)mid;
+    if (dir.Length() < best) {
+        best = dir.Length();
     }
     SubV(seg->b, &seg->unk28[1], &dir);
     FUN_004b3dd0(point, (Vec3*)&seg->unk28[1], &dir, &nearest);
     SubV(point, &nearest, &dir);
-    double last = sqrt(dir.y * dir.y + dir.z * dir.z + dir.x * dir.x);
-    if (last < best) {
-        best = (float)last;
+    if (dir.Length() < best) {
+        best = dir.Length();
     }
     return best;
 }

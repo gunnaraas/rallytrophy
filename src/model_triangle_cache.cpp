@@ -122,16 +122,19 @@ FastMathTables::FastMathTables()
 
 static inline int ClampByte(int value)
 {
+    int result = value;
     if (value < 0)
-        return 0;
-    if (value > 255)
-        return 255;
-    return value;
+        result = 0;
+    else if (value > 255)
+        result = 255;
+    return result;
 }
 
-// NONMATCHING: RALLYTROPHY 0x4a7b80
-// 361 vs 371 bytes: the original addresses the colour bytes through a pointer at vertex+0x19 and keeps the
-// scale pointer in edi; the clamps and fistp conversions match.
+// FUNCTION: RALLYTROPHY 0x4a7b80
+// History: built 361 vs 371 bytes with ClampByte returning early; a `green` byte-pointer walk and a
+// result-local ClampByte reached 371/17 differing (the colour pointer add sat before the count test).
+// 2026-12-04 (agent, rung 3): plain `vertex->red/green/blue` fields with the result-local ClampByte, reads and
+// stores both in red, green, blue order, matched exactly; other read/store orders gave 49-104 differing bytes.
 // Scales the vertex colour of every opaque chunk by (r, g, b).
 void ModelObject::TintVertices(const float* rgb)
 {
@@ -147,9 +150,9 @@ void ModelObject::TintVertices(const float* rgb)
                 int red = ClampByte(FloatToInt(vertex->red * rgb[0]));
                 int green = ClampByte(FloatToInt(vertex->green * rgb[1]));
                 int blue = ClampByte(FloatToInt(vertex->blue * rgb[2]));
+                vertex->red = red;
                 vertex->green = green;
                 vertex->blue = blue;
-                vertex->red = red;
             }
         }
     }
