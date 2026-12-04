@@ -208,9 +208,10 @@ BoundsNode::~BoundsNode()
 
 // Moves the triangles whose selected vertex lies above the box midpoint on `axis` to the front.
 // NONMATCHING: RALLYTROPHY 0x418370
-// 187 vs 189 bytes, 14 insns differ (was 188, 68): original reads max/min as axis*4 offsets (shared lea) and runs the loop as guarded do-while with n and tris spilled. Tried do-while, hoisted tris/count, ushort shift local.
+// 187 vs 189 bytes (now 189, 18 differing bytes), 14 insns differ (was 188, 68): original reads max/min as axis*4 offsets (shared lea) and runs the loop as guarded do-while with n and tris spilled. Tried do-while, hoisted tris/count, ushort shift local.
 // 2026-12-03: guarded index loop (`if (i > 0)` around `for (j < i)`), `int idx`, `Tri* tris` hoisted before the guard, int shift
 // give the original's body and spill layout; left: original loads indices into ecx and copies to edi/esi (+2 bytes), count/shift swap edx/eax. ~250 variants.
+// 2026-12-04 loop: declaring `short* src = indices;` BEFORE `short* dst = indices;` closed the size gap (187 -> 189, 126 -> 18 differing bytes); all 120 orderings of the five top locals tried, none beat 18 (edx/eax swap and edi/esi copy order remain).
 int BoundsNode::PartitionAxis(int axis, const TriMesh* mesh)
 {
     int sh = axis * 4;
@@ -219,8 +220,8 @@ int BoundsNode::PartitionAxis(int axis, const TriMesh* mesh)
     int i = count;
     Tri* tris = mesh->tris;
     if (i > 0) {
-        short* dst = indices;
         short* src = indices;
+        short* dst = indices;
     for (int j = 0; j < i; j++) {
         int idx = src[j];
         const Tri& t = tris[idx];

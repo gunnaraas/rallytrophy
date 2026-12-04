@@ -684,6 +684,8 @@ LoadingScreen::~LoadingScreen()
 // 195 vs 197 bytes: same stores in the same order; the original keeps both integer arguments in ebx and
 // loads the constant 1.0f before the first float store, VC6 allocates edx/ecx here. The EH map (2 states: tint dtor)
 // is already matched. 2026-12-03: ~12 forms (one/zero/arg/screen locals, store order swaps) all stay 195.
+// 2026-12-04 (loop): ~45 more compiles (screen/image/shrink/width locals, float y temp, chained zero/tint stores, tint
+// stores before corner[1].y, alphaTextures early): all 195; only `alpha = scale = 1.0f` lowers diff (132 -> 128).
 LoadingScreen::LoadingScreen(RenderDevice* screen, const char* image, int alphaTextures, int shrinkToDevice)
 {
     tint[3] = 1.0f;
@@ -699,9 +701,8 @@ LoadingScreen::LoadingScreen(RenderDevice* screen, const char* image, int alphaT
     tileStart = 0;
     tileEnd = 0;
     tileUvEnd = 0;
-    alpha = 1.0f;
+    alpha = scale = 1.0f;
     this->alphaTextures = alphaTextures;
-    scale = 1.0f;
     corner[0].x = -0.5f;
     corner[0].y = -0.5f;
     if (image)

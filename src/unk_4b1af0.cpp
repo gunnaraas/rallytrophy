@@ -36,6 +36,7 @@ struct PStr {
 // Tried 2026-11-01 twin-idiom re-pass: ReadBatchSmall's named temp for vertex word 6 + volatile first two tri stores, plain ntris (no address-taken pn) 67->34 (969 vs 970 bytes); still differs: file/ntris registers swapped (original file=ebx, ntris=ebp; ours reversed; cnt copies, f aliases, countdown loop, volatile file no effect), lea esi/mov ecx,esi before jle, third add esi,2 one slot early; permute -r 40 found nothing better.
 // 2026-11-18: ReadBatchSmall's explicit guards (if (nverts > 0) on loop 1; i = 0; if (ntris > 0) for (p = idx; ...) on loop 2) 70 -> 62 and fixes the jle/mov ecx,esi and third add esi,2 scheduling hunks; file/ntris ebx/ebp swap remains (nt copy, ntris*3*2, declaration order, mid-ctor decls no effect).
 // 2026-12-03: ntris*3*2 / (ntris*3)<<1, mid-decl order, nt copy, File* const alias, countdown loop 2 all unchanged (604 B) or worse; the 1 byte is just lea eax,[ebp+ebp*2+0] (ebp base forces disp8), so it is purely the file=ebx/ntris=ebp swap.
+// 2026-12-04 (loop, ~45 compiles): unsigned/short ntris, end-pointer/countdown loops, const std::string& name, File& alias, extra FName use, mesh store order (575 differing, steering only, not kept), permute.py 162 rounds and reorder.py (0 reorderable blocks): the file/ntris ebx/ebp swap stays.
 void ModelFile::ReadBatch(File* file, ModelOut* out)
 {
     int mat = FUN_004af230(file);

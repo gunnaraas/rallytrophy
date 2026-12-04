@@ -1101,3 +1101,7 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   and an early return (TrackOwner::AddPoint 322 -> 324, size exact).
 - Counted array walk as `for (int k = 8; k; k--) { T* p = &arr[8 - k]; ... }` instead of `p++` (one byte shorter
   loop head; FUN_004a1390 287 -> 286, size exact).
+- Two pointer locals initialised from the same member: their declaration order decides which one gets the copy
+  instruction (`short* src = indices; short* dst = indices;` closed PartitionAxis 187 -> 189).
+- Digit chains: declaring `q = m / 10` straight after `m`, then the digits, keeps the division where the original
+  has it (FormatTimeDelta 274 -> 149 differing).

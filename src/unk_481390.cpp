@@ -381,15 +381,16 @@ void FormatTime(int time, char* text)
 // NONMATCHING: RALLYTROPHY 0x4822b0
 // Built 306 / original 309 bytes: the original computes minutes / 10 right after minutes and keeps it in ebp for the
 // tens digit; ours defers that division (tried declaration order, started = i, locals for every digit).
+// 2026-12-04 overnight: ~40 new variants; q, tens, ones order -> 308 bytes / 149 differing (was 306 / 274); the original order is q, ones, tens but ours then defers q behind the ones idiv. int tens/ones locals only; `short tens` reaches 309 (101 differing) but is steering, not kept. Types, positions of i/text[0], minutes - q*10, inline minutes/10 all tried.
 // Same lever as FormatSessionTime 0x486be0: the deferred q = minutes / 10 survives every declaration-order/temp form tried.
 void FormatTimeDelta(int time, char* text)
 {
     int minutes = time / 60000;
     int tensOfMinutes = minutes / 10;
+    int tens = tensOfMinutes % 10;
+    int ones = minutes % 10;
     int i = 1;
     text[0] = '+';
-    int ones = minutes % 10;
-    int tens = tensOfMinutes % 10;
     int secTens = time / 10000 % 6;
     int secOnes = time / 1000 % 10;
     int hundredths = time / 100 % 10;
