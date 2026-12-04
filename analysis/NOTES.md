@@ -1219,3 +1219,14 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   2026-11 per-file sweep this closes rung 8 for register-choice ties. v100.py classes: 0x4a5d00, 0x475030,
   0x49b670, 0x4b8c30 are byte-identical in 1.00 (no source edit to learn from); 0x4a3a00's delete blocks are new in
   1.01; 0x4aad10's format switch became calls in 1.01.
+- Rung 9, iteration 25 (2026-12-04): four exact matches and a 35 -> 2, all by making the source look more like
+  ordinary code, not less. Shared theme: VC6 schedules stores differently depending on WHICH pointer expression they
+  go through. Stores through a base-class pointer (Car 0x464530 SetEffectTexture), through the container each time
+  (gcd_think `NODE_REQ(node)->x`), or through a forceinline helper's parameter (WindowRain SetVec, SnowFall
+  FillSnowVerts) keep source order; stores through one cached local or a derived member can be hoisted, sunk or
+  regrouped by value. Also: indexed `&a[j]` lets VC6 create its own induction pointers (hand-walked pointers do not
+  reproduce them); `double` temps give `fld st(0)` reuse; `int n = count; if (n <= 0) return; T* list = entries;
+  do {...} while (++i < n);` reproduces count-before-guard / array-after-guard loads. The 1.00 build is a second
+  witness: where 1.00 and 1.01 agree byte for byte, the gap is source shape, not a 1.01 edit. v100.py can mis-locate
+  a function start (0x456820, 0x423b90): check the prologue. A ~40-line standalone copy that compiles in 2 s is a fast
+  bench for 1000+ variant searches.

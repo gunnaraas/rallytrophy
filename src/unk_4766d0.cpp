@@ -152,7 +152,16 @@ void WindowRain::vf6(RenderDevice* device, Camera* camera, int unused)
     Render(device, camera);
 }
 
-// NONMATCHING: RALLYTROPHY 0x476be0
+// Inlined vector setter: its stores through the Vec3* keep VC6 from regrouping the right/up constants.
+static __forceinline void SetVec(Vec3* v, float x, float y, float z)
+{
+    v->x = x;
+    v->y = y;
+    v->z = z;
+}
+
+// FUNCTION: RALLYTROPHY 0x476be0
+// Was: NONMATCHING, 955 vs 955 bytes, 31 bytes differ (cursor pointers cz/s/src, double dy steering).
 // 955 vs 955 bytes; 72 -> 36 insns differ (cursor/idiom pass 2026-11-01).
 // Tried 2026-10-30 night: dy as a local, int copy of the vertex into a Vec3* w = &s->world (gets the ecx=&world.z base, frame size now matches; 127->72 insns); separate angle pointers, store reorders, indexed spots[j] did not add the original second induction pointer (edx=s) or its imm 100.0 stores; bounds-copy register rotation still differs.
 // Tried 2026-11-01: cursor float* cz=&s->world.z re-derived in the for-increment (keeps edx=s and ecx separate), dy declared after the right/up constant stores, drops loop as indexed dr=&drops[j]; 72->36 insns, size 955 matches. Left: bounds-copy register rotation (orig starts eax, ours edx; bounds.w/struct copy/vmd/reverse order no help), zero/imm store order in loop, add ecx,0x2c vs lea ecx,[edx+0x10]; volatile barriers on cz stores only reach 34.
@@ -160,6 +169,7 @@ void WindowRain::vf6(RenderDevice* device, Camera* camera, int unused)
 // Pass 2026-11-16 (helper lever): inline-helper wrapping of 100.0 stores, 1.0/0.0 stores, vertex copy+zeros, dy placement, loop-init order: all stay 41 bytes / 7 insns; swapping angleA/cz[-3] or hoisting dy is worse (9-25 insns). Left: cmp ebp,edi above src load, 100.0 store order, lea vs add.
 // 2026-11-18: `double dyd = cz[-1]-viewPos[0].y;` declared right after cz[1]=1.0f, `float dy = (float)dyd;` after the cz[2]/cz[5]/cz[4] stores (F2/F7): 41 -> 31 bytes, size 955. Failed: `if (n>0)` guard around loop (compiler hoists init anyway), cz += 11 in any order (949, merges s into ecx-0x10), cz = (float*)((int)cz+0x2c), s derived from cz, cz re-derived after s++ (35), 100.0 swap/chain (47), dx as double, ~240 store-order permutations of 100/cz1/cz2/cz5/cz4 + dyd position (none under 31). Left: cmp placement, 100.0 order, cz5/cz2 order, lea vs add.
 // 2026-12-03: Update's idioms tried, no gain: do-while with separate `left` counter (931 bytes, 520 differ), `vc` local, `1 < viewCount`/`>= 2`/`!= 1`, dx/dy operand order, `a = b = 100.0f` chains, `cz[6] = cz[3] = 0` chains: all 31 bytes or worse.
+// 2026-12-04 (rung 9): EXACT. 1.00 witness: loop byte-identical to 1.01 (pure source-shape problem). Indexed `RainSpot* s = &spots[j]` + `const Vec3& v = md->vertices[j]` let VC6 build the edx/ecx induction pair after the n>0 guard (add ecx,0x2c); `Vec3* w = &s->world` sets the ecx base at +0x10; right/up through the SetVec forceinline helper and the natural copy, angleA, angleB, right, up order fixed the stores (2 of 420 orders exact). Once exact, the int-typed obj/unk18 copies from permute.py became plain assignments.
 void WindowRain::Init(RainScene* scene)
 {
     int i = 0;
@@ -168,8 +178,7 @@ void WindowRain::Init(RainScene* scene)
         if (i >= (int)scene->objects.size()) {
             return;
         }
-        int objBits = *(int*)&scene->objects[i]; // int-typed copies (found by permute.py): 36 -> 8 insns
-        *(int*)&obj = objBits;
+        obj = scene->objects[i];
         if (obj->type == 1) {
             const char* name = obj->name ? obj->name : "";
             if (_stricmp(name, "rain_window") == 0) {
@@ -181,8 +190,8 @@ void WindowRain::Init(RainScene* scene)
     int a = obj->unk14;
     int c = obj->unk1c;
     memcpy(matrix, obj->matrix, sizeof(matrix));
-    int unk18Bits = *(int*)&obj->unk18;
-    *(int*)&unk18 = unk18Bits;
+    int b = obj->unk18;
+    unk18 = b;
     unk14 = a;
     unk1c = c;
     WindowMeshData* md = obj->source.GetMeshData(0);
@@ -213,23 +222,20 @@ void WindowRain::Init(RainScene* scene)
     float max0 = viewRange[0].x > viewRange[0].y ? viewRange[0].x : viewRange[0].y;
     float min1 = viewRange[1].x < viewRange[1].y ? viewRange[1].x : viewRange[1].y;
     float max1 = viewRange[1].x > viewRange[1].y ? viewRange[1].x : viewRange[1].y;
-    int j = 0;
-    if (n > 0) {
-    RainSpot* s = spots;
-    float* cz = &s->world.z;
-    Vec3* src = md->vertices;
-    for (; j < n; j++, cz = &(s + 1)->world.z, s++, src++) {
-        cz[-2] = src->x; cz[-1] = src->y; cz[0] = src->z;
-        cz[3] = 0.0f;
-        cz[6] = 0.0f;
-        float dx = cz[-2] - viewPos[0].x;
-        s->angleA = 100.0f; cz[-3] = 100.0f;
-        cz[1] = 1.0f;
-        double dyd = cz[-1] - viewPos[0].y;
-        cz[2] = 0.0f;
-        cz[5] = 1.0f;
-        cz[4] = 0.0f;
-        float dy = (float)dyd;
+    int j;
+    for (j = 0; j < n; j++) {
+        RainSpot* s = &spots[j];
+        const Vec3& v = md->vertices[j];
+        Vec3* w = &s->world;
+        w->x = v.x;
+        w->y = v.y;
+        w->z = v.z;
+        s->angleA = 100.0f;
+        s->angleB = 100.0f;
+        SetVec(&s->right, 1.0f, 0.0f, 0.0f);
+        SetVec(&s->up, 0.0f, 1.0f, 0.0f);
+        float dx = s->world.x - viewPos[0].x;
+        float dy = s->world.y - viewPos[0].y;
         float d = dy * dy + dx * dx;
         if (d >= r1 && d <= r2) {
             float ang = (float)atan2(dy, dx);
@@ -238,17 +244,16 @@ void WindowRain::Init(RainScene* scene)
             }
         }
         if (viewCount > 1) {
-            dx = cz[-2] - viewPos[1].x;
-            dy = cz[-1] - viewPos[1].y;
+            dx = s->world.x - viewPos[1].x;
+            dy = s->world.y - viewPos[1].y;
             d = dy * dy + dx * dx;
             if (d >= r1 && d <= r2) {
                 float ang = (float)atan2(dy, dx);
                 if (ang >= min1 && ang <= max1) {
-                    cz[-3] = ang;
+                    s->angleB = ang;
                 }
             }
         }
-    }
     }
     RainDrop* dr;
     for (j = 0; j < dropCount; ++j) {

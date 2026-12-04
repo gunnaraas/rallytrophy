@@ -42,6 +42,10 @@ typedef struct GCDRequest {
     int sendLen;               // +0x4c
 } GCDRequest;
 
+// The request a list node carries; gcd_think reads it through the node each time, which is why
+// its stores are not scheduled past the later loads.
+#define NODE_REQ(node) ((GCDRequest*)(node)->data)
+
 #define REQUEST_TIMEOUT 5000
 #define MAX_RETRIES 3
 
@@ -206,9 +210,11 @@ void gcd_disconnect_all(void)
     }
 }
 
-// NONMATCHING: RALLYTROPHY 0x47f3b0
-// Only the scheduling of one store differs: the original writes req->state = DONE before loading req->sendBuf.
+// FUNCTION: RALLYTROPHY 0x47f3b0
+// Was: NONMATCHING: only the scheduling of one store differed: the original writes req->state = DONE before loading req->sendBuf.
 // 2026-12-03: local for sendBuf, if/else callback split, comma-free assignment order, volatile-free reorders: all 11 or worse.
+// 2026-12-04: exact by reading the request through node->data (as gcd_disconnect_user does) instead of a cached
+//   req local; with a separate pointer expression the compiler no longer sinks the state store past the sendBuf load.
 void gcd_think(void)
 {
     int fromlen;
@@ -240,8 +246,7 @@ void gcd_think(void)
     }
 
     for (node = requests.next; node; node = node->next) {
-        req = (GCDRequest*)node->data;
-        switch (req->state) {
+        switch (NODE_REQ(node)->state) {
         case REQUEST_REJECTED:
             removed = node;
             node = node->prev;
@@ -259,19 +264,19 @@ void gcd_think(void)
             free(removed);
             break;
         case REQUEST_WAITING:
-            if (current_time() < req->lastSend + REQUEST_TIMEOUT)
+            if (current_time() < NODE_REQ(node)->lastSend + REQUEST_TIMEOUT)
                 break;
-            if (req->tries <= MAX_RETRIES) {
-                resend_auth(req);
+            if (NODE_REQ(node)->tries <= MAX_RETRIES) {
+                resend_auth(NODE_REQ(node));
                 break;
             }
             // out of retries: report like a validation, the game lets the player in
         case REQUEST_AUTHENTICATED:
-            msg = (req->state == REQUEST_AUTHENTICATED) ? "Validated" : "Validation Timeout";
-            req->callback(req->localId, 1, msg, req->instance);
-            req->state = REQUEST_DONE;
-            free(req->sendBuf);
-            req->sendBuf = 0;
+            msg = (NODE_REQ(node)->state == REQUEST_AUTHENTICATED) ? "Validated" : "Validation Timeout";
+            NODE_REQ(node)->callback(NODE_REQ(node)->localId, 1, msg, NODE_REQ(node)->instance);
+            NODE_REQ(node)->state = REQUEST_DONE;
+            free(NODE_REQ(node)->sendBuf);
+            NODE_REQ(node)->sendBuf = 0;
             break;
         }
     }

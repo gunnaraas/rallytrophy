@@ -384,7 +384,7 @@ StagePathText __cdecl PathCat2(const StagePathText& a, const char* lit); // std:
 // Same string with the destructor left as an out-of-line _Tidy(true) call (RefreshUnits path).
 class StagePathOut {
 public:
-    StagePathOut(const StagePathText& o, int, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
+    StagePathOut(const StagePathText& o) : alloc(o.alloc)  // std::string copy ctor: the allocator comes from o
     {
         Tidy(false);
         ((std::string*)this)->assign(*(const std::string*)&o, 0, std::string::npos);
@@ -555,44 +555,29 @@ static inline int Bal(int a) { return a; }
 // 2026-11-18 (sweep 480+ compiles): Height + Weight DAT sites both real append(s) (StageStr::AppendStd) with one trailing Bal(1): 41 -> 35 bytes, size exact (1800). hand AppendInl at either site 41; N=0 or N>=2 breaks size; Weight AppendInl hand + real Height also 41. Entries-after-guard forms (if(n>0) e=entries; ternary init; for-init; nested block) never size-exact (1790/1808, +N steps of 70-100 bytes). Open: ebp/entries load before test, Weight assign eos [eax+edx] vs [edx+eax], Weight DAT lea [esi+edi] vs orig [edi+esi].
 // 2026-11-18 (iter 17, ~110 compiles): Weight assign already real; assign(buf,n)/stdcast same 35, assign(std::string)/assign(str,0,npos) 1677-1880 bytes, hand AssignGrow+inline Eos forms (ptr[len=n], ptr read first, len first) 1802-1803 bytes and flip other hunks; Weight DAT hand twins (AppendInl, len+n/n+len, cached len, cast twin StageTw, AppendCall) with Height real: 40-41 best (AI3 with cached len fixes the Weight lea but flips the Height lea [esi+edi] and adds a ecx/edx reload hunk); both hand 45-46; N=0..4 swept. No form beats 35. Prologue (C) untouched.
 // 2026-12-04 (rung 7, ~20 compiles): the `*(StageStr*)&e->f` casts as members of a file-local StageEntryView (typed a..d after a 0x60 pad; per-iteration view pointer): 35 bytes, unchanged (not kept: it swaps one cast for a padded view). Whole-entry view pointer 36; StageStr as the real StageEntry members (header) breaks StageEntry::StageEntry (251 vs 247); c_str()/size() for the raw len/ptr view 1833 bytes (_Ptr/_Len are private).
-//RU_CFG_BEGIN
-#define RU_HASSIGN(x) x.AssignGrow(buf)
-#define RU_HDAT(x) x.AppendStd(DAT_004f2e40)
-#define RU_WASSIGN(x) x.assign(buf)
-#define RU_WDAT(x) x.AppendStd(DAT_004f2e40)
-#define RU_GUARD 0
-#define RU_PAD Bal(1);
-//RU_CFG_END
+// 2026-12-04 (rung 9, ~1300 compiles incl. 250 permute.py): 35 -> 2 bytes. Prologue: the original loads count before the guard and entries only after it, i.e. `int i = 0; int n = count; if (n <= 0) return; StageEntry* list = entries; do { StageEntry* e = &list[i]; ... } while (++i < n);` (a for loop over list[i] loads list before the test; the 1.00 build has the same code, its only change is Load's two extra arguments). path is a std::string copy of dir (allocator read from dir, not a default-argument temp: StagePathOut(const StagePathText&)), one `int v` shared by the four units (Weight's spill slot). Left: Weight assign eos `[eax+edx]` vs orig `[edx+eax]` and Weight DAT append `lea [esi+edi]` vs `[edi+esi]` (the same STL code gives the orig order at Height); not moved by +=/append/operator= spellings, std::string& locals, hand append/assign twins (cached len, len+n/n+len, 6-14 bytes), decl orders/positions, own vs shared v, dummy locals/temps, loop forms (do/for/goto/if-block), Bal(1) positions (only after the Weight block keeps the size), list[i].d or std::string casts at the Weight/Height sites. idiom.py: the original order also comes from `labels[i].text += ...` in the matched PlayerNameMenu ctor (real std::string member).
 void StageScreen::RefreshUnits()
 {
+    int i = 0;
     int n = count;
-#if RU_GUARD == 0
-    StageEntry* e = entries;
-#else
-    StageEntry* e;
-#endif
-#if RU_GUARD == 1
-    if (n > 0) e = entries;
-    for (int i = 0; i < n; i++, e++) {
-#elif RU_GUARD == 2
-    if (n > 0) { e = entries;
-    for (int i = 0; i < n; i++, e++) {
-#else
-    for (int i = 0; i < n; i++, e++) {
-#endif
+    if (n <= 0) return;
+    StageEntry* list = entries;
+    do {
+        StageEntry* e = &list[i];
         char buf[32];
         char num[32];
+        int v;
         IniFile ini;
         ini.Open((const char*)&PTR_DAT_004f6078, 0xb);
         FUN_004c1902(i + 1, num, 10);                         // car number i + 1
         StagePathText dir("data/cars/car_", 0);
         dir.AppendCall(num);
-        StagePathOut path(dir, 0);
+        StagePathOut path(dir);
         path.AppendCall("/info.ini");
         ini.Load(path.c_str(), true, false, 0);
 #define S(f) (*(StageStr*)&e->f)
 #define UNIT(field, key, mm, inch, AP, K)                       \
-        { int v = ini.Find(key);                             \
+        { v = ini.Find(key);                             \
         if (DAT_00501300[0] != 0) v = (int)((float)v * K); \
         FUN_004c1902(v, buf, 10);                             \
         S(field).AssignGrow(buf);                             \
@@ -600,25 +585,22 @@ void StageScreen::RefreshUnits()
         else S(field).AP(FUN_00405380(mm)); }
         UNIT(a, "Length", 0x12, 0x13, AppendCall, 0.0393701f)
         UNIT(b, "Width", 0x12, 0x13, AppendCall, 0.0393701f)
-        { int v = ini.Find("Height");
+        { v = ini.Find("Height");
         if (DAT_00501300[0] != 0) v = (int)((float)v * 0.0393701f);
         FUN_004c1902(v, buf, 10);
-        RU_HASSIGN(S(c));
-        if (DAT_00501300[0] != 0) { RU_HDAT(S(c)); S(c).AppendStd(FUN_00405380(0x13)); }
+        S(c).AssignGrow(buf);
+        if (DAT_00501300[0] != 0) { S(c).AppendStd(DAT_004f2e40); S(c).AppendStd(FUN_00405380(0x13)); }
         else S(c).AppendStd(FUN_00405380(0x12)); }
-        { int v = ini.Find("Weight");
+        { v = ini.Find("Weight");
         if (DAT_00501300[0] != 0) v = (int)((float)v * 2.2046225f);
         FUN_004c1902(v, buf, 10);
-        RU_WASSIGN(S(d));
-        if (DAT_00501300[0] != 0) { RU_WDAT(S(d)); S(d).AppendStd(FUN_00405380(0x11)); }
+        S(d).assign(buf);
+        if (DAT_00501300[0] != 0) { S(d).AppendStd(DAT_004f2e40); S(d).AppendStd(FUN_00405380(0x11)); }
         else S(d).AppendStd(FUN_00405380(0x10)); }
 #undef UNIT
 #undef S
-    }
-#if RU_GUARD == 2
-    }
-#endif
-    RU_PAD
+    } while (++i < n);
+    Bal(1);                                                  // inline-budget ballast (no code)
 }
 
 extern float DAT_004e1480; // 25.0, added at run time to 575/798 in the original (not folded)

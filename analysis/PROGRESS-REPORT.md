@@ -15,15 +15,15 @@ _Updated 2026-12-04 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 1876 / 2085 (89.98%) | 433,408 / 742,384 (58.38%) |
-| &nbsp;&nbsp;of which C++ | 1865 / 2085 (89.45%) | 429,420 / 742,384 (57.84%) |
+| Byte-exact | 1880 / 2085 (90.17%) | 436,116 / 742,384 (58.75%) |
+| &nbsp;&nbsp;of which C++ | 1869 / 2085 (89.64%) | 432,128 / 742,384 (58.21%) |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 11 | 3,988 |
-| Written, not yet exact | 209 | 308,976 |
+| Written, not yet exact | 205 | 306,268 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     █████████████████░░░░░░░░░░░░░ 57.84% of code bytes
-exact   ██████████████████░░░░░░░░░░░░ 58.38% of code bytes
+C++     █████████████████░░░░░░░░░░░░░ 58.21% of code bytes
+exact   ██████████████████░░░░░░░░░░░░ 58.75% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -68,7 +68,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Car update and physics | `0x45ad10`–`0x45dac0` | 9 / 14 / 14 | 22.8% | 100.0% | `████████████` |
 | Car sun factor | `0x45dac0`–`0x45de90` | 2 / 3 / 3 | 3.9% | 100.0% | `████████████` |
 | Car lights update | `0x45de90`–`0x45e480` | 3 / 3 / 3 | 100.0% | 100.0% | `████████████` |
-| Car constructor file | `0x45e480`–`0x464ab0` | 19 / 24 / 24 | 8.8% | 100.0% | `████████████` |
+| Car constructor file | `0x45e480`–`0x464ab0` | 20 / 24 / 24 | 10.0% | 100.0% | `████████████` |
 | Rear-view mirror | `0x464ab0`–`0x4654c0` | 27 / 27 / 27 | 100.0% | 100.0% | `████████████` |
 | Car replay and network state | `0x4654c0`–`0x465e90` | 12 / 13 / 13 | 61.4% | 100.0% | `████████████` |
 | Car setup | `0x465e90`–`0x4666a0` | 7 / 7 / 7 | 100.0% | 100.0% | `████████████` |
@@ -89,7 +89,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Skid marks | `0x4741a0`–`0x474c50` | 9 / 12 / 12 | 41.8% | 100.0% | `████████████` |
 | Snowfall | `0x474c50`–`0x4758b0` | 6 / 7 / 7 | 88.1% | 100.0% | `████████████` |
 | Sky | `0x4758b0`–`0x476490` | 12 / 14 / 14 | 43.7% | 100.0% | `████████████` |
-| Texture scroller and window rain | `0x476490`–`0x477370` | 17 / 19 / 19 | 49.0% | 100.0% | `████████████` |
+| Texture scroller and window rain | `0x476490`–`0x477370` | 18 / 19 / 19 | 74.9% | 100.0% | `████████████` |
 | Wheel spray | `0x477370`–`0x478020` | 13 / 13 / 13 | 100.0% | 100.0% | `████████████` |
 | Exhaust smoke | `0x478020`–`0x478870` | 11 / 12 / 12 | 80.0% | 100.0% | `████████████` |
 | Particle pool | `0x478870`–`0x478be0` | 6 / 6 / 6 | 100.0% | 100.0% | `████████████` |
@@ -98,7 +98,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Car emitter C | `0x47b4c0`–`0x47c3d0` | 7 / 9 / 9 | 31.1% | 100.0% | `████████████` |
 | Emitter constants | `0x47c3d0`–`0x47c460` | 6 / 6 / 6 | 100.0% | 100.0% | `████████████` |
 | Car particle emitter | `0x47c460`–`0x47ef80` | 23 / 24 / 24 | 89.6% | 100.0% | `████████████` |
-| GameSpy SDK (third-party; out of scope) | `0x47ef80`–`0x4807d0` | 31 / 33 / 33 | 90.7% | 100.0% | `████████████` |
+| GameSpy SDK (third-party; out of scope) | `0x47ef80`–`0x4807d0` | 32 / 33 / 33 | 97.1% | 100.0% | `████████████` |
 | Single-player race mode | `0x4807d0`–`0x481390` | 12 / 13 / 13 | 63.2% | 100.0% | `████████████` |
 | Network race mode | `0x481390`–`0x4843e0` | 50 / 53 / 53 | 75.4% | 100.0% | `████████████` |
 | Networking / DirectPlay | `0x4843e0`–`0x4856e0` | 17 / 19 / 19 | 70.7% | 100.0% | `████████████` |
@@ -111,7 +111,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Game controllers / DirectInput | `0x4952e0`–`0x498360` | 48 / 51 / 51 | 80.6% | 100.0% | `████████████` |
 | Sound (Miles) | `0x498360`–`0x49b630` | 42 / 49 / 49 | 58.9% | 100.0% | `████████████` |
 | Sound sources | `0x49b630`–`0x49b8e0` | 11 / 12 / 12 | 81.1% | 100.0% | `████████████` |
-| AI driver | `0x49b8e0`–`0x49f910` | 22 / 28 / 28 | 24.5% | 100.0% | `████████████` |
+| AI driver | `0x49b8e0`–`0x49f910` | 23 / 28 / 28 | 31.0% | 100.0% | `████████████` |
 | AI path | `0x49f910`–`0x49fee0` | 8 / 8 / 8 | 100.0% | 100.0% | `████████████` |
 | AI driver opponents | `0x49fee0`–`0x4a14e0` | 3 / 8 / 8 | 9.5% | 100.0% | `████████████` |
 | AI path nodes | `0x4a14e0`–`0x4a16a0` | 7 / 7 / 7 | 100.0% | 100.0% | `████████████` |

@@ -2525,8 +2525,18 @@ struct StageCarView {
     StageMarker* marker;               // 0x1bd30
 };
 
+// Each emitter's texture is set through its Effect base, as the original does (the derived member
+// spelling lets VC6 hoist the debris store above the others).
+static __forceinline void SetEffectTexture(Effect* e, void* tex)
+{
+    e->texture = tex;
+}
+
 // original: FUN_00464530
-// NONMATCHING: RALLYTROPHY 0x464530 (323 vs 323 bytes, 26 differ: only the schedule of the five emitter texture stores around the SetColor push/lea; all 120 store orders give the same code; 2026-12-03: 5 static __forceinline helper groupings (3+2, 2+3, all five, exhaust store folded with SetColor) all give the identical 26 bytes; 2026-12-03b: ~20 more forms (direct member stores, void*/int types, colour pointer local/declared first, dust reference, SetColor before debris/exhaust) 25-26 bytes, no gain; 2026-12-04: ~30 more (void*/int*/int types for tex/dirt, comma-expr exhaust store in the SetColor arg, chained a=b=c stores, per-emitter reference locals, CarParticles* local, tex/dirt hoisted before skid loop or shadow, reversed store order, per-use reloads, braced scope) 25-31 bytes, no gain; scheduler hoists debris store+lea edx+push before the three eax stores regardless)
+// FUNCTION: RALLYTROPHY 0x464530
+// Was: NONMATCHING (323 vs 323 bytes, 26 differ: only the schedule of the five emitter texture stores around the SetColor push/lea; all 120 store orders give the same code; 2026-12-03: 5 static __forceinline helper groupings (3+2, 2+3, all five, exhaust store folded with SetColor) all give the identical 26 bytes; 2026-12-03b: ~20 more forms (direct member stores, void*/int types, colour pointer local/declared first, dust reference, SetColor before debris/exhaust) 25-26 bytes, no gain; 2026-12-04: ~30 more (void*/int*/int types for tex/dirt, comma-expr exhaust store in the SetColor arg, chained a=b=c stores, per-emitter reference locals, CarParticles* local, tex/dirt hoisted before skid loop or shadow, reversed store order, per-use reloads, braced scope) 25-31 bytes, no gain; scheduler hoists debris store+lea edx+push before the three eax stores regardless)
+// 2026-12-04 (rung 9): exact by storing the five textures through Effect* (SetEffectTexture); same with an
+// Effect* local reused per emitter or five Effect* locals. A derived-member store schedules differently.
 void Car::FUN_00464530(Stage* stage, int)
 {
     StageCarView* v = (StageCarView*)this;
@@ -2551,11 +2561,11 @@ void Car::FUN_00464530(Stage* stage, int)
     }
     int* tex = w->unk9e0;
     int dirt = w->unk9dc;
-    c->dust.texture = tex;
-    c->spray.texture = tex;
-    c->smokeB.texture = tex;
-    c->debris.texture = (void*)dirt;
-    c->exhaust.texture = tex;
+    SetEffectTexture(&c->dust, tex);
+    SetEffectTexture(&c->spray, tex);
+    SetEffectTexture(&c->smokeB, tex);
+    SetEffectTexture(&c->debris, (void*)dirt);
+    SetEffectTexture(&c->exhaust, tex);
     c->dust.SetColor(&w->effectColor);
     if (v->marker) {
         v->marker->colour = *(Int4*)v->stage->shadowColour;

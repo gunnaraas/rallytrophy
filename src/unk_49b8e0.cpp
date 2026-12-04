@@ -524,10 +524,12 @@ struct CarBodyVelocity {
     Vec3 velocity;                     // 0x1cc
 };
 
-// NONMATCHING: RALLYTROPHY 0x49d060
+// FUNCTION: RALLYTROPHY 0x49d060
+// Was: NONMATCHING (36 bytes, notes below).
 // 2026-12-03: size now exact (1042) with a body pointer local (`b->velocity.x/y/z` copy) and `float sq = dz * dz;`;
 // 36 bytes differ (original copies x/y/z through one reloaded body pointer, operator+ arg lea order, fld st(0)).
 // 2026-12-03 (later, ~15 variants): whole Vec3 copy/float* copy/temps change size (-4..+14); no-car-local 43; z*z forms 36..42; no gain.
+// 2026-12-04: exact. `int idx` local for the segment index (36 -> 10: fixes the register rotation from the velocity copy on) and `double dz` for z*z (keeps z on the FPU stack: fld st(0)). Twin-function re-read of car->body per statement made it worse (670).
 // Logic and branch structure match; still differs in the copy of the car velocity (the original copies the
 // three words straight from [body+0x1cc..]; we form the address first), the order of the two operator+ argument
 // leas, z*z kept on the FPU stack (fld st(0)) and the resulting register choices (1 byte shorter).
@@ -536,7 +538,8 @@ struct CarBodyVelocity {
 void AIDriver::FUN_0049d060()
 {
     AiPath* path = player->FUN_00491e10();
-    AiSegment* seg = path->At(player->unk1a7c);
+    int idx = player->unk1a7c;
+    AiSegment* seg = path->At(idx);
     Car* car = player->car;
     Vec3 vel;
     CarBodyVelocity* b = (CarBodyVelocity*)car->body;
@@ -546,7 +549,7 @@ void AIDriver::FUN_0049d060()
     vel.y = 0;
     // the difference goes through the POD twin of Vec3 (it carries no EH state)
     PV diff = (const PV&)(((CarBodyV*)car->body)->position + (const Vec3&)unkd4) - (const PV&)(((CarBodyV*)car->body)->position + vel);
-    float dz = diff.z;
+    double dz = diff.z;
     diff.y = 0;
     float sq = dz * dz;
     unka0 = (float)sqrt(sq + diff.x * diff.x) - unk24 + skill[0];
