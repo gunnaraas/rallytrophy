@@ -208,7 +208,7 @@ void Car::FUN_004581f0()
 
 // Tests this car against another: when the bodies are close enough and their boxes overlap, both count a hit.
 // original: FUN_00458590
-// NONMATCHING: RALLYTROPHY 0x458590 (246/246 bytes, 18 differing: register naming only - ours keeps a/b/this in ebx/edi/ebp, original esi/edi/ebp with ebx a temp in the box call. History: 242 vs 246 with a/b/this in ebx/ebp/..., original keeps other on the stack; the `boxA`/`boxB` locals fixed the size, `b` declared before `a` cut 35 -> 18; tried this/other cast forms, increment orders, hoisting boxes, pos/mat locals; 2026-12-03 sb: ~15 more forms - other/this locals in 6 orders, no box locals (242 bytes), bare b/a declarations, hits += 1, pos as scalar diffs: all 18-35)
+// NONMATCHING: RALLYTROPHY 0x458590 (246/246 bytes, 18 differing: register naming only - ours keeps a/b/this in ebx/edi/ebp, original esi/edi/ebp with ebx a temp in the box call. History: 242 vs 246 with a/b/this in ebx/ebp/..., original keeps other on the stack; the `boxA`/`boxB` locals fixed the size, `b` declared before `a` cut 35 -> 18; tried this/other cast forms, increment orders, hoisting boxes, pos/mat locals; 2026-12-03 sb: ~15 more forms - other/this locals in 6 orders, no box locals (242 bytes), bare b/a declarations, hits += 1, pos as scalar diffs: all 18-35; 2026-12-04 rg: ~45 more forms - Car* self, o local, split decls, boxes inline/top/reordered, pos/mat locals, int-result local, hits forms, a-only/b-only, q order, plus permute.py 25 min: all 18 or worse)
 int Car::FUN_00458590(Car* other)
 {
     M2_Car* v = (M2_Car*)this;

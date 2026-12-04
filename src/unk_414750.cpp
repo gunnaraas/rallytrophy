@@ -107,7 +107,7 @@ struct DefaultCp {
 };
 
 // Nearest checkpoint to position among those of its cell, then moved back by flag steps (clamped to the stage).
-// NONMATCHING: RALLYTROPHY 0x414dc0 (built 471 vs orig 478 bytes; orig keeps this in edi and re-reads the cell vector each iteration with an index loop, built strength-reduces to a pointer walk and reallocates registers; tried At/Size helpers, F3 copy, best=*it; 12-03: py/pz float locals, ScenePoint/F3m declare-then-assign + operator-= (folded to identical code, ScenePoint adds EH: 485), by-value F3 copy (515): orig dword-copies p[1]/p[2] to stack per iteration, not reproduced)
+// NONMATCHING: RALLYTROPHY 0x414dc0 (built 471 vs orig 478 bytes; orig keeps this in edi and re-reads the cell vector each iteration with an index loop, built strength-reduces to a pointer walk and reallocates registers; tried At/Size helpers, F3 copy, best=*it; 12-03: py/pz float locals, ScenePoint/F3m declare-then-assign + operator-= (folded to identical code, ScenePoint adds EH: 485), by-value F3 copy (515): orig dword-copies p[1]/p[2] to stack per iteration, not reproduced; 12-04: ~40 more variants, none better at the size: ref-to-first (`T**& first`), SceneVec-style Size()/operator[] member (458, 273 differing), cached f0 for the size test + v.first[i] (453), CpCell* cell local, per-iteration Vec3 copy of *position (484, 274: reproduces the y/z dword copies but pays +6), hoisted px/py/pz (468, 250: floats stay on the x87 stack); strength reduction of the index loop never went away, and orig's cached first for the size test with re-read for the index is unexplained)
 Checkpoint* Stage::NearestCheckpoint(Vec3* position, int flag)
 {
     static DefaultCp def;

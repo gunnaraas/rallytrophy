@@ -707,6 +707,8 @@ LoadingScreen::LoadingScreen(RenderDevice* screen, const char* image, int alphaT
 // Readable port: splits the image into a grid of device-sized textures, one tile Sprite plus start/end/uv
 // fractions per tile. Control flow, allocations and calls follow the original; the register allocation, the
 // EH state numbering of the four array allocations and the loop strength reduction differ.
+// History 2026-12-04: init-then-if for textureFlags 1456 -> 1462 bytes (orig 1468), 1202 -> 1194 differing (VC6 still emits sbb, the
+// original branches). No effect: if/else, |=, alias locals, loop forms, divide/array reorders, hoisted device, declaration order.
 void LoadingScreen::Load(const char* imageName)
 {
     VidImage* image = new VidImage(imageName);
@@ -732,7 +734,9 @@ void LoadingScreen::Load(const char* imageName)
     tileStart = new Vec2[total];
     tileEnd = new Vec2[total];
     tileUvEnd = new Vec2[total];
-    int textureFlags = alphaTextures ? 0x841 : 0x41;
+    int textureFlags = 0x41;
+    if (alphaTextures)
+        textureFlags = 0x841;
     int index = 0;
     for (int y = 0; y < imageHeight; y += tileHeight) {
         int rowHeight = imageHeight - y;

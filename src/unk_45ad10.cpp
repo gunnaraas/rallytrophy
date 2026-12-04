@@ -1202,13 +1202,14 @@ void Car::UpdateSteering(float dt)
 
 
 // original: FUN_0045b2c0
-// NONMATCHING: RALLYTROPHY 0x45b2c0 (198 vs 198 bytes, 79 differ: original loads time/dt/camera into eax/edx/ecx before the first store and schedules the velocity copy and accumulator clears interleaved; tried camera/dt locals, camera store order, velocity copy placement)
+// NONMATCHING: RALLYTROPHY 0x45b2c0 (198 vs 198 bytes, 79 differ: original loads time/dt/camera into eax/edx/ecx before the first store and schedules the velocity copy and accumulator clears interleaved; tried camera/dt locals, camera store order, velocity copy placement; 2026-12-04 rung3: store order permuted over all 120 (clock,dtMs,dtClock,prevClock,camera) orders: 79 -> 13 differing)
 void Car::FUN_0045b2c0(void* camera, int time, int dt)
 {
     W4_CarView* v = (W4_CarView*)this;
     v->clock = time;
-    v->dtMs = dt;
     v->dtClock = dt * DAT_004e1c28;
+    v->camera = (W4_Camera*)camera;
+    v->dtMs = dt;
     v->prevClock = time;
     W4_Body* b = v->body;
     *(int*)&v->prevVel.x = *(int*)&b->velocity.x;
@@ -1217,7 +1218,6 @@ void Car::FUN_0045b2c0(void* camera, int time, int dt)
     b->accum[0].Zero();
     b->accum[1].Zero();
     b->accum[2].Zero();
-    v->camera = (W4_Camera*)camera;
     *(int*)&v->prevVel.z = z;
     b->accum[3].Zero();
     v->unk1bca8 = 0;
