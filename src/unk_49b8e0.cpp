@@ -523,6 +523,8 @@ struct CarBodyVelocity {
 };
 
 // NONMATCHING: RALLYTROPHY 0x49d060
+// 2026-12-03: size now exact (1042) with a body pointer local (`b->velocity.x/y/z` copy) and `float sq = dz * dz;`;
+// 36 bytes differ (original copies x/y/z through one reloaded body pointer, operator+ arg lea order, fld st(0)).
 // Logic and branch structure match; still differs in the copy of the car velocity (the original copies the
 // three words straight from [body+0x1cc..]; we form the address first), the order of the two operator+ argument
 // leas, z*z kept on the FPU stack (fld st(0)) and the resulting register choices (1 byte shorter).
@@ -534,16 +536,17 @@ void AIDriver::FUN_0049d060()
     AiSegment* seg = path->At(player->unk1a7c);
     Car* car = player->car;
     Vec3 vel;
-    const Vec3& v = ((CarBodyVelocity*)car->body)->velocity;
-    vel.x = v.x;
-    vel.y = v.y;
-    vel.z = v.z;
+    CarBodyVelocity* b = (CarBodyVelocity*)car->body;
+    vel.x = b->velocity.x;
+    vel.y = b->velocity.y;
+    vel.z = b->velocity.z;
     vel.y = 0;
     // the difference goes through the POD twin of Vec3 (it carries no EH state)
     PV diff = (const PV&)(((CarBodyV*)car->body)->position + (const Vec3&)unkd4) - (const PV&)(((CarBodyV*)car->body)->position + vel);
     float dz = diff.z;
     diff.y = 0;
-    unka0 = (float)sqrt(dz * dz + diff.x * diff.x) - unk24 + skill[0];
+    float sq = dz * dz;
+    unka0 = (float)sqrt(sq + diff.x * diff.x) - unk24 + skill[0];
     float limit = skill[1] + tuning[5];
     if (unka0 < limit) {
         unka0 = limit;

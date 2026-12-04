@@ -473,6 +473,7 @@ fail:
 // 2026-11-16 r30 (no gain, 31 insns/1320 bytes): tail eax/ecx unchanged by `one` local, level local, `return DAT_00501472`, chain assignment, r=1 reuse; cipher at function scope/top (72-75 insns), race hoisted before cipher (53-64), cipher scope widened over memcpy/in (89 insns) all worse. Orig EH: cipher shares its slot with later buffer1 temp; orig has 3 temp slots (-60,-56 cipher,-52) where ours has 2.
 // 2026-11-18: ~25 slot/tail variants, no gain (14 norm lines, frame 0x44 vs 0x48 stays): per-block new alias (p=new;member=p) on blocks 0/1/2 and combos (22-146 insns, worse), cipher unscoped/words local, player/loop/AI temp forms, return DAT=1 / one local / level local before delete[].
 // 2026-12-03: `DAT_0050145c = 1;` moved first in the tail store group (1320 -> 1321 bytes, 50 -> 26 differing; size now equals the original). ~20 more tail variants (one local, return DAT, chain, level local, store order permutations) keep level in eax / the final reload in eax vs the original ecx; the rest is the frame 0x50 vs 0x54.
+// 2026-12-03 (sb): cipher as a temporary `FB3_Cipher().Decrypt(...)` (31 differing, 31 insns), cipher at function scope (912), two cipher locals in the block (30): no gain over 26; frame stays 0x44.
 int SlotStore::LoadRelay()
 {
     DAT_00501472 = 0;

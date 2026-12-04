@@ -413,37 +413,37 @@ void FormatTimeDelta(int time, char* text)
     text[i++] = thousandths + '0';
     text[i] = 0;
 }
-// NONMATCHING: RALLYTROPHY 0x481e20
-// Built 278 / original 280 bytes: the original keeps the outer index only in ecx/stack (no register), ours enregisters
-// it in edi; tried i/j declared at function scope, signed/unsigned index.
+// FUNCTION: RALLYTROPHY 0x481e20
 // Flagged players are reset by FUN_00491110: at once when a remote player (DAT_00501314), else when flagged long
 // enough and the car is not in contact with any other unflagged car (as RaceMode::FUN_0048f500).
+// History: for-loop form enregistered the outer index in edi (278 vs 280); a while loop with i++ at the label matches.
 void NetRace::FUN_00481e20()
 {
-    for (unsigned int i = 0; i < m_players.size(); i++) {
+    unsigned int i = 0;
+    while (i < m_players.size()) {
         Player* player = m_players[i];
-        if (!Slot14(player)) {
-            continue;
-        }
-        if (DAT_00501314 && !player->local) {
-            player->FUN_00491110(1, m_time);
-        } else if (player->unk48 && (float)(m_time - player->unk44) >= 1500.0f) {
-            Car* car = player->car;
-            if (!car->unk14f8) {
-                unsigned int j;
-                for (j = 0; j < m_players.size(); j++) {
-                    if (j != i && !m_players[j]->unk48) {
-                        CarBody* own = car->body;
-                        CarBody* other = m_players[j]->car->body;
-                        if (FUN_004ad1d0(own->unka0, other->unka0, own->unk20, other->unk20, own->unk14, other->unk14)) {
-                            goto next;
+        if (Slot14(player)) {
+            if (DAT_00501314 && !player->local) {
+                player->FUN_00491110(1, m_time);
+            } else if (player->unk48 && (float)(m_time - player->unk44) >= 1500.0f) {
+                Car* car = player->car;
+                if (!car->unk14f8) {
+                    unsigned int j;
+                    for (j = 0; j < m_players.size(); j++) {
+                        if (j != i && !m_players[j]->unk48) {
+                            CarBody* own = car->body;
+                            CarBody* other = m_players[j]->car->body;
+                            if (FUN_004ad1d0(own->unka0, other->unka0, own->unk20, other->unk20, own->unk14, other->unk14)) {
+                                goto next;
+                            }
                         }
                     }
+                    player->FUN_00491110(0, 0);
                 }
-                player->FUN_00491110(0, 0);
             }
         }
-    next:;
+    next:
+        i++;
     }
 }
 
@@ -800,6 +800,7 @@ void NetRace::OnReceive(Player* sender, const BYTE* data, DWORD size)
 
 // NONMATCHING: RALLYTROPHY 0x482ce0
 // 2026-11-18 (not kept): the original keeps one int in ebp (loaded from the 2nd parameter at entry, `mov ebp,K ... mov eax,ebp` at each exit, timeGetTime result in ebp). Reusing the parameter (`size = K; return size;`, `size = timeGetTime()`) or a `length = size` local in every return shape (per-case return, break, goto, mixed tails; ~25 compiles) never enregisters it: norm 97 -> 88 but raw 167 -> 184, and the timer case would need size restored, so nothing kept.
+// 2026-12-03: now 740 vs 739; address-taken length (`int* out = &length`), volatile length, split declaration: no change / worse.
 // 744 vs 739 bytes. The original keeps the result in ebp (loaded with `size`
 // on entry, set to each case's constant after Unlock, then `mov eax,ebp` in
 // duplicated epilogues); this build folds the constants into the returns.

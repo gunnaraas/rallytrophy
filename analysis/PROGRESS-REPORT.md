@@ -15,15 +15,15 @@ _Updated 2026-12-03 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 1851 / 2085 (88.78%) | 420,419 / 742,384 (56.63%) |
-| &nbsp;&nbsp;of which C++ | 1840 / 2085 (88.25%) | 416,431 / 742,384 (56.09%) |
+| Byte-exact | 1852 / 2085 (88.82%) | 420,699 / 742,384 (56.67%) |
+| &nbsp;&nbsp;of which C++ | 1841 / 2085 (88.30%) | 416,711 / 742,384 (56.13%) |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 11 | 3,988 |
-| Written, not yet exact | 234 | 321,965 |
+| Written, not yet exact | 233 | 321,685 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     █████████████████░░░░░░░░░░░░░ 56.09% of code bytes
-exact   █████████████████░░░░░░░░░░░░░ 56.63% of code bytes
+C++     █████████████████░░░░░░░░░░░░░ 56.13% of code bytes
+exact   █████████████████░░░░░░░░░░░░░ 56.67% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -100,7 +100,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Car particle emitter | `0x47c460`–`0x47ef80` | 23 / 24 / 24 | 89.6% | 100.0% | `████████████` |
 | GameSpy SDK (third-party; out of scope) | `0x47ef80`–`0x4807d0` | 31 / 33 / 33 | 90.7% | 100.0% | `████████████` |
 | Single-player race mode | `0x4807d0`–`0x481390` | 12 / 13 / 13 | 63.2% | 100.0% | `████████████` |
-| Network race mode | `0x481390`–`0x4843e0` | 49 / 53 / 53 | 73.1% | 100.0% | `████████████` |
+| Network race mode | `0x481390`–`0x4843e0` | 50 / 53 / 53 | 75.4% | 100.0% | `████████████` |
 | Networking / DirectPlay | `0x4843e0`–`0x4856e0` | 17 / 19 / 19 | 70.7% | 100.0% | `████████████` |
 | Race-mode base class | `0x4856e0`–`0x48f130` | 116 / 124 / 124 | 63.2% | 100.0% | `████████████` |
 | Replay race mode | `0x48f130`–`0x48f670` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |

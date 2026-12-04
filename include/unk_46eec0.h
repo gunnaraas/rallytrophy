@@ -3,6 +3,7 @@
  * Include after rallytrophy.h, unk_481390.h, unk_47c460.h, unk_47b4c0.h and unk_474c50.h. */
 #ifndef UNK_46EEC0_H
 #define UNK_46EEC0_H
+#include "scene_object.h"
 
 // A ViewMat with the composition 0x4b55e0 (thiscall, ret 4): this = this * m, the translation row
 // of m added to this's own translation.
@@ -63,7 +64,7 @@ public:
     float size;                        // 0x130: half size of the glow and offset of the depth
     float scale;                       // 0x134
     float bias;                        // 0x138
-    Vec3 corner[4];                    // 0x13c: offsets of the four glow quad corners
+    ScenePoint corner[4];                    // 0x13c: offsets of the four glow quad corners
 };
 
 #endif

@@ -308,6 +308,7 @@ static __forceinline void BuildLut(BYTE* lut, const float& channel, float dim)
 // 508 vs 514 before `limit = 1 - channel` became a hoisted local assigned after the zero test and the scaled
 // channels a Vec3 block (the original reuses the dead argument slot for the loop counter). Tried 2026-12-03: limit
 // declared before/after c, with/without initialiser, int i first, c as a by-value parameter; slot order did not move.
+// Later 2026-12-03: also tried c/limit as defaulted by-value params (either order), `limit = 1 - c`, limit first, do-while loop, scope blocks, c assigned late: 12 diff or size changes.
 void BuildColourLuts(const Vec3* light)
 {
     DAT_00561af8 = light->x;
