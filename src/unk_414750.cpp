@@ -58,7 +58,7 @@ ZoneInfo* ZoneStage::FindZone(const float* p)
 struct TrkVec { float x, y, z; ~TrkVec() {} TrkVec operator-(const TrkVec& o) const; };
 
 // Appends a track point at the body's current position once it is more than 10 units from the last one.
-// NONMATCHING: RALLYTROPHY 0x4149d0 (built ~300 vs orig 324 bytes; orig keeps obj/body in edi/eax and x*x live on the x87 stack across the sqrt, built folds differently and picks other registers; tried local refs, Size() helper, repeated sum expressions, xx temp)
+// NONMATCHING: RALLYTROPHY 0x4149d0 (built ~300 vs orig 324 bytes; orig keeps obj/body in edi/eax and x*x live on the x87 stack across the sqrt, built folds differently and picks other registers; tried local refs, Size() helper, repeated sum expressions, xx temp; 12-03: all 36 term-order permutations of the len2/sqrt expressions, body/m local (shrinks to 313-316), obj alias, TrackPoint* last: no change)
 void TrackOwner::AddPoint()
 {
     int n = pts.Size();
@@ -101,7 +101,7 @@ struct DefaultCp {
 };
 
 // Nearest checkpoint to position among those of its cell, then moved back by flag steps (clamped to the stage).
-// NONMATCHING: RALLYTROPHY 0x414dc0 (built 471 vs orig 478 bytes; orig keeps this in edi and re-reads the cell vector each iteration with an index loop, built strength-reduces to a pointer walk and reallocates registers; tried At/Size helpers, F3 copy, best=*it)
+// NONMATCHING: RALLYTROPHY 0x414dc0 (built 471 vs orig 478 bytes; orig keeps this in edi and re-reads the cell vector each iteration with an index loop, built strength-reduces to a pointer walk and reallocates registers; tried At/Size helpers, F3 copy, best=*it; 12-03: py/pz float locals, ScenePoint/F3m declare-then-assign + operator-= (folded to identical code, ScenePoint adds EH: 485), by-value F3 copy (515): orig dword-copies p[1]/p[2] to stack per iteration, not reproduced)
 Checkpoint* Stage::NearestCheckpoint(Vec3* position, int flag)
 {
     static DefaultCp def;

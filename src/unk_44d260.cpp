@@ -472,6 +472,7 @@ fail:
 // 2026-11-16 r28: block 0 as `int n = s->size[0]` (test/new/memcpy) with `in += s->size[0] * 4` reloaded, `int u8 = unk8c` before the flags store, level/stage stores hoisted (DAT_00501464 = 1; DAT_0050132c = ...->level before the rally/stage loads): 75 -> 31 insns, 1317 -> 1320 bytes. Left: tail level load uses eax not ecx (mov eax,1 order) and the frame is 4 bytes smaller (0x50 vs 0x54).
 // 2026-11-16 r30 (no gain, 31 insns/1320 bytes): tail eax/ecx unchanged by `one` local, level local, `return DAT_00501472`, chain assignment, r=1 reuse; cipher at function scope/top (72-75 insns), race hoisted before cipher (53-64), cipher scope widened over memcpy/in (89 insns) all worse. Orig EH: cipher shares its slot with later buffer1 temp; orig has 3 temp slots (-60,-56 cipher,-52) where ours has 2.
 // 2026-11-18: ~25 slot/tail variants, no gain (14 norm lines, frame 0x44 vs 0x48 stays): per-block new alias (p=new;member=p) on blocks 0/1/2 and combos (22-146 insns, worse), cipher unscoped/words local, player/loop/AI temp forms, return DAT=1 / one local / level local before delete[].
+// 2026-12-03: `DAT_0050145c = 1;` moved first in the tail store group (1320 -> 1321 bytes, 50 -> 26 differing; size now equals the original). ~20 more tail variants (one local, return DAT, chain, level local, store order permutations) keep level in eax / the final reload in eax vs the original ecx; the rest is the frame 0x50 vs 0x54.
 int SlotStore::LoadRelay()
 {
     DAT_00501472 = 0;
@@ -585,11 +586,11 @@ int SlotStore::LoadRelay()
         }
     }
     delete[] buffer;
+    DAT_0050145c = 1;
     DAT_00501458 = zero;
     DAT_00501454 = zero;
     DAT_0050132c = FB3_BODY(this)->level;
     DAT_00501460 = zero;
-    DAT_0050145c = 1;
     DAT_00501468 = 1;
     DAT_00501464 = 1;
     DAT_00501334 = 1;
@@ -606,6 +607,8 @@ int SlotStore::LoadRelay()
 // 2026-11-15 r18: `out = buffer + 0x5a5` hoisted above the header memcpy and `snap` taken right after the stage store (51 -> 41 insns differ, 616 -> 619 bytes); size-sum load order and stats stack temp (non-volatile forms are elided, 52) still open.
 // 2026-11-18: snap before stage store 62->76 norm (worse); n0 local/n1/n2/s01 sum forms all 62 (canonicalised); out after header memcpy 67; block1 `memcpy(.., n0*4); out += n0*4` (no n0<<=2) gives norm 50 but frame 0x40/627 bytes/raw 112 vs 82 (kept n0<<=2: 619 bytes).
 // Tried 2026-10-31 re-pass: 25 more variants (struct assign, by-value forceinline getter/param, SC copy-ctor class, volatile pointer/field barriers, per-player pointer local); only plain temps get elided (57 insns), volatile temp keeps 51, volatile self-store after memcpy 50 but still re-reads the player block for copy 2; remaining diffs are buffer spill [esp+0x5c] and size-sum load order (n2 loaded first here), too many for permute.
+// 2026-12-03: 10 more size-sum load orders (n1 first, all-locals, reassociated) and 5 stats-copy forms (struct assign, volatile pointer views, pointer local): no gain (42 insns, 619 bytes; non-volatile struct forms elide the temp -> 604 bytes).
+// 2026-12-03 follow-up: stats type with empty inline dtor (struct assign / memcpy / by-value getter, forceinline or not, 5 forms): dtor + assign still elided (604 bytes); getter forms keep the temp but VC6 re-reads the player block for copy 2 (627 bytes, 99 insns). No gain.
 void SlotStore::SaveRelay(char level, char advance)
 {
     int magic0 = 0x63777472;

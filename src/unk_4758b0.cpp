@@ -100,8 +100,10 @@ void Sky::SetBase(const char* path, TextureLoader* loader, float scale_)
 
 // original: FUN_00475b20
 // NONMATCHING: RALLYTROPHY 0x475b20
-// built 213 vs original 219 bytes: the original reloads layerCount after the Load call (this in ebx, no ebp);
-// the compiler keeps the count in a callee-saved register. Tried pointer/reference/cast/++ forms.
+// built 219 = original size, 100 bytes differ (was 213, 190): the original reloads layerCount after the Load call; the
+// compiler kept it in a register until the increment went through a `Sky* s = this; s->layerCount++;` alias (2026-12-03).
+// Left: the original loads p0-p2 after Load and stores them after the zero stores (we store p0-p2 straight after the
+// call and reload layerCount early). Tried: param locals, reversed/regrouped param stores, ++ placement, int* alias.
 void Sky::AddLayer(const char* path, TextureLoader* loader, float p0, float p1, float p2, float p3, float p4)
 {
     SkyLayer& layer = layers[layerCount];
@@ -132,7 +134,8 @@ void Sky::AddLayer(const char* path, TextureLoader* loader, float p0, float p1, 
     layer.param2 = p2;
     layer.param3 = p3;
     layer.param4 = p4;
-    ++layerCount;
+    Sky* s = this; // fakematch: alias makes VC6 reload layerCount after Load (closes the 6-byte size gap)
+    s->layerCount++;
 }
 
 extern const float kHalfPi; // 0x4e1b28

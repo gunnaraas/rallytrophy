@@ -28,6 +28,7 @@ struct MulThis { MulPod* Mul(MulPod* out, const RotMatrix* m) const; };
 
 // NONMATCHING: RALLYTROPHY 0x49fee0
 // 2026-12-03: 191 vs 189 bytes, 114 differing bytes. Original copies vx as a dword, keeps z in st0 (fst to v.z, z*z, then x*x from memory) and compares with fcomp m32 (no fcompp, no spare st regs); ours reloads z into extra FPU slots and ends in fld/fcompp. ~25 variants: Vec3 ctor/copy/field-wise, int copy of vx (193 B, 112 diff), z local, (float)sqrt, double len, DAT < len, swapped sum order.
+// 2026-12-03 (later): ~20 more (z local + int vx copy, Flat() helper out-of-line call, double accumulator, field order): none under 114 diff; best stays (float)sqrt 191 B.
 void AIDriver::FUN_0049fee0()
 {
     unkb0 = unk110;
@@ -572,6 +573,7 @@ inline void XformInPlace(Vec3Slot* point, const float* matrix)
 
 // NONMATCHING: RALLYTROPHY 0x4a1390
 // 2026-12-03: 287 vs 286 bytes, 198 differing bytes (was 251 B / 266 before the changes below). Frame, ix slot, src in esi, dword copies via ternary on Pod ints and the in-place x87 helper (as an inline function it gives the ebp frame) match; the transform loop keeps its induction pointer in a slot. Left: corner-loop register picks (original n=edx, iy=edi, iz=ecx; ours n=edi, iy=ebx, iz=edx) and the transform-loop pointer/counter homes. No effect: declaration order of ix/iy/iz/n (4 variants), row-level c++ pointer, operand order of the position adds, pointer-compare loop (worse).
+// 2026-12-03 (later): also no effect: ix/iy/iz declared up front, running Pod* c++, n++ in the for header, n declared in for-init, swapped ternary arms, != loop tests (285 B, 209 diff), hoisted min/max Pod pointers.
 void __stdcall FUN_004a1390(Obstacle* ob, AiBody* src)
 {
     // The eight corners of the body's local bounding box, min/max picked per axis.

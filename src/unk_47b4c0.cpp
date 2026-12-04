@@ -398,6 +398,7 @@ void CarEmitterC::Emit(const Vec3* pos, const Vec3* d, float scale, float age)
 }
 
 // NONMATCHING: RALLYTROPHY 0x47c1a0
+// 2026-12-03: Set(p->velocity, dir * ...) (inline copy, not operator=) + AddTo for the += chains + store order head/age/lifetime/x/y/z -> 500 bytes, 42 differing (was 502). 120 permutations + 400 random store orders tried; left: head store delayed until after origin.y load, push/lea order of the third operator* call.
 // Same operations and constants as the original, but the scheduling differs: store order of the particle
 // initialisation, register choice around the Vec3 temporaries and the first x87 operand order of the += chains.
 // Emits one particle: a random direction in a cone around dir, widened sideways along axisA/axisB.
@@ -413,8 +414,10 @@ void CarEmitterC::SpawnOne(float cost, float scale, float age)
     Particle* p = DAT_0056ae90.head;
     DAT_0056ae90.head = p->next;
     p->age = age;
-    Set(p->position, origin);
     p->lifetime = 1.0f;
+    p->position.x = origin.x;
+    p->position.y = origin.y;
+    p->position.z = origin.z;
     p->size = 0.015f;
     p->gravity = -6.81f;
     p->alphaScale = 1.0f;
@@ -424,10 +427,10 @@ void CarEmitterC::SpawnOne(float cost, float scale, float age)
     p->spin = 0.0f;
     float azimuth = rand() * kInv32767 * 6.2831855f;
     float tilt = rand() * kInv32767 * 0.7853982f;
-    p->velocity = dir * ((float)cos(tilt) * (rand() * kInv32767) * 2.5f);
+    Set(p->velocity, dir * ((float)cos(tilt) * (rand() * kInv32767) * 2.5f));
     float s = (float)sin(tilt);
-    p->velocity += axisA * ((float)cos(azimuth) * s * 1.8f);
-    p->velocity += axisB * ((float)sin(azimuth) * s * 1.8f);
+    AddTo(p->velocity, axisA * ((float)cos(azimuth) * s * 1.8f));
+    AddTo(p->velocity, axisB * ((float)sin(azimuth) * s * 1.8f));
     p->velocity.y += 1.0f;
     p->position -= p->velocity * scale;
     p->next = particles;

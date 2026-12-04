@@ -144,9 +144,9 @@ void RawMatrix::FromEuler(float rx,float ry,float rz)
     m[8]=sz*sx+u*cz; m[9]=u*sz-cz*sx; m[10]=cy*cx;
 }
 
-// NONMATCHING: RALLYTROPHY 0x4b5760
-// 224/230 bytes: the original keeps s*z and t*z*y live in x87 registers (fxch st1 / fadd st,st1) where VC6 reloads
-// them from memory for m[4] and m[9]; operand order and named temporaries (6 forms) do not change it.
+// FUNCTION: RALLYTROPHY 0x4b5760
+// History: 224/230 bytes with float temporaries (VC6 reloaded s*z and t*z*y from memory); `double` temporaries for the
+// two shared products, narrowed with (float) casts at the subtractions, keep them in x87 registers (exact).
 // Rotation matrix about the (unit) axis by angle radians.
 void RawMatrix::FromAxisAngle(const Vec3& axis, float angle)
 {
@@ -161,12 +161,14 @@ void RawMatrix::FromAxisAngle(const Vec3& axis, float angle)
     float sz = s * axis.z;
     m[0] = tx * axis.x + c;
     m[2] = tx * axis.z + sy;
-    m[1] = tx * axis.y - sz;
-    m[4] = tx * axis.y + sz;
+    double a = tx * axis.y;
+    m[1] = (float)a - sz;
+    m[4] = sz + a;
     m[8] = tz * axis.x - sy;
     m[10] = tz * axis.z + c;
-    m[6] = tz * axis.y - sx;
-    m[9] = sx + tz * axis.y;
+    double b = tz * axis.y;
+    m[6] = (float)b - sx;
+    m[9] = sx + b;
     m[5] = axis.y * axis.y * t + c;
     m[3] = m[7] = m[11] = m[14] = m[13] = m[12] = 0;
 }

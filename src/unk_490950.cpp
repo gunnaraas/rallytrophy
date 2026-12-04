@@ -14,6 +14,9 @@ extern int DAT_0050132c;
 // NONMATCHING: RALLYTROPHY 0x490950
 // built 0x5f vs orig 0x5e bytes: original keeps -5000 in edx with immediate zero stores and walks the loop from
 // received[0] (+0xb9c for pending); VC6 re-materialises -5000, xors a zero register and walks from pending[0].
+// 2026-12-03: now 87 vs 94 bytes, 73 differ (the loop is identical; only the prologue differs: original holds eax=-6000 and
+// edx=-5000 together so no register is free for a zero and the three zero stores stay immediates). Tried ~30 shapes: chained
+// assignments, int locals for the constants, store/decl order, reading time back for unkb88, bool for unk1768: all 73.
 void SampleBuffer::Reset()
 {
     unk173c = -6000;
@@ -477,6 +480,7 @@ void Player::FUN_00491620(const void* packet)
 // the Stage lives in ebp and is spilled around the idiv).
 // Tried 2026-10-30 night: ~25 variants (decl order, size reuse, case 4 as length=3;break); length=3;break took 36->25 insns differ (380 vs 388 bytes); case 2 still allocates time/total swapped and the original spills the Stage into the size arg slot [esp+0x18], not reproduced.
 // Tried 2026-10-31 re-pass: ~34 more variants (volatile spill of Stage into the size slot via *(Stage* volatile*)&size, element-in-local for the delta sub, case 3 temp/volatile-store copies, decl/statement order of total/distance/time, size-as-return); none beat 25 insns differ; the volatile spill gets the [esp+0x18] store but then total/time registers and the idiv-region ordering diverge (stage ends in ecx/eax not ebp).
+// 2026-12-03: 30 more shapes of the `delta -=` conditional (if/ternary/!(<=)/idx local/decl order/pointer): the ternary stays best (384, 16 insns); the if forms drop to 380/25.
 // 2026-11-15 (round 17): case 3 load-order locals, if-form/goto/pointer-out/combined-expression delta: none below 16 insns.
 // Handles one network message about this player and returns its length.
 // 2026-11-11: the lap delta as `delta -= sections > 0 ? unk1884[...] : 0` puts time in edi and total in esi as in the

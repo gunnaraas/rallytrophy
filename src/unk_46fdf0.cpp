@@ -285,14 +285,16 @@ typedef void Generated_470190();
 // 1 - channel; a black channel clears the table.
 static __forceinline void BuildLut(BYTE* lut, const float& channel, float dim)
 {
+    float limit;
     float c = channel;
     if (channel == 0.0f) {
         memset(lut, 0, 256);
         return;
     }
+    limit = 1.0f - channel;
     for (int i = 0; i < 256; i++) {
         float f = (float)i * (1.0f / 255.0f);
-        if (f > 1.0f - channel)
+        if (f > limit)
             lut[i] = 0;
         else
             lut[i] = (BYTE)FloatToInt((dim / (f + c) - dim) * 255.0f);
@@ -301,20 +303,24 @@ static __forceinline void BuildLut(BYTE* lut, const float& channel, float dim)
 
 // original: FUN_004701b0
 // NONMATCHING: RALLYTROPHY 0x4701b0
-// Builds the three 256-entry colour tables (B, G, R) from the light colour. 508 vs 514 bytes: the original keeps
-// 1 - channel in a stack temporary (fcom with a memory operand) and the three scaled channels in a Vec3-like block.
+// Builds the three 256-entry colour tables (B, G, R) from the light colour. 514/514 bytes, 12 differing: the only
+// difference is that the stack slots of `c` (original [ebp-4]) and `limit` (original [ebp-8]) are swapped. History:
+// 508 vs 514 before `limit = 1 - channel` became a hoisted local assigned after the zero test and the scaled
+// channels a Vec3 block (the original reuses the dead argument slot for the loop counter). Tried 2026-12-03: limit
+// declared before/after c, with/without initialiser, int i first, c as a by-value parameter; slot order did not move.
 void BuildColourLuts(const Vec3* light)
 {
     DAT_00561af8 = light->x;
     DAT_00561afc = light->y;
     DAT_00561b04 = (light->y + light->y + light->x) * (1.0f / 3.0f);
     DAT_00561b00 = light->z;
-    float dimR = light->x * 0.9f;
-    float dimG = light->y * 0.9f;
-    float dimB = light->z * 0.9f;
-    BuildLut(g_shadowLutR, DAT_00561af8, dimR);
-    BuildLut(g_shadowLutG, DAT_00561afc, dimG);
-    BuildLut(g_shadowLutB, DAT_00561b00, dimB);
+    Vec3 dim;
+    dim.x = light->x * 0.9f;
+    dim.y = light->y * 0.9f;
+    dim.z = light->z * 0.9f;
+    BuildLut(g_shadowLutR, DAT_00561af8, dim.x);
+    BuildLut(g_shadowLutG, DAT_00561afc, dim.y);
+    BuildLut(g_shadowLutB, DAT_00561b00, dim.z);
 }
 
 // original: FUN_004703c0

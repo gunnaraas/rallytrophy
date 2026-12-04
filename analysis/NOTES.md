@@ -1089,3 +1089,6 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   gives `jns` (AdjustVolume); `if (result < 0)` re-tests.
 - **Combined conditions vs nested ifs**: `if (cur != 0 && delta < 0) ... else if (cur == 0 && delta > 0) ... else ...`
   matched MenuScreen::Toggle where nested ifs were 1 byte short.
+- **Parenthesised assignment chain for `fst tmp; fstp [mem]`:** `d->age = (age = step + d->age);` (age used later)
+  matched WindowRain::Update and fixed CarRain::Update; a separate `int left = n; do {...} while (--left);` counter
+  gives the original's `mov ebx,eax` loop counter.

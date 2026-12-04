@@ -15,15 +15,15 @@ _Updated 2026-12-03 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 1849 / 2085 (88.68%) | 419,976 / 742,384 (56.57%) |
-| &nbsp;&nbsp;of which C++ | 1838 / 2085 (88.15%) | 415,988 / 742,384 (56.03%) |
+| Byte-exact | 1851 / 2085 (88.78%) | 420,419 / 742,384 (56.63%) |
+| &nbsp;&nbsp;of which C++ | 1840 / 2085 (88.25%) | 416,431 / 742,384 (56.09%) |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 11 | 3,988 |
-| Written, not yet exact | 236 | 322,408 |
+| Written, not yet exact | 234 | 321,965 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     █████████████████░░░░░░░░░░░░░ 56.03% of code bytes
-exact   █████████████████░░░░░░░░░░░░░ 56.57% of code bytes
+C++     █████████████████░░░░░░░░░░░░░ 56.09% of code bytes
+exact   █████████████████░░░░░░░░░░░░░ 56.63% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -89,7 +89,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Skid marks | `0x4741a0`–`0x474c50` | 9 / 12 / 12 | 41.8% | 100.0% | `████████████` |
 | Snowfall | `0x474c50`–`0x4758b0` | 5 / 7 / 7 | 61.8% | 100.0% | `████████████` |
 | Sky | `0x4758b0`–`0x476490` | 12 / 14 / 14 | 43.7% | 100.0% | `████████████` |
-| Texture scroller and window rain | `0x476490`–`0x477370` | 16 / 19 / 19 | 43.2% | 100.0% | `████████████` |
+| Texture scroller and window rain | `0x476490`–`0x477370` | 17 / 19 / 19 | 49.0% | 100.0% | `████████████` |
 | Wheel spray | `0x477370`–`0x478020` | 13 / 13 / 13 | 100.0% | 100.0% | `████████████` |
 | Exhaust smoke | `0x478020`–`0x478870` | 11 / 12 / 12 | 80.0% | 100.0% | `████████████` |
 | Particle pool | `0x478870`–`0x478be0` | 6 / 6 / 6 | 100.0% | 100.0% | `████████████` |
@@ -122,7 +122,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Scene-object base | `0x4b2830`–`0x4b3050` | 14 / 14 / 14 | 100.0% | 100.0% | `████████████` |
 | Collision geometry | `0x4b3050`–`0x4b44e0` | 0 / 6 / 6 | 0.0% | 100.0% | `████████████` |
 | Bounding-sphere geometry | `0x4b47e0`–`0x4b5110` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |
-| Transform math and message pump | `0x4b5140`–`0x4b6ac0` | 11 / 18 / 18 | 59.0% | 100.0% | `████████████` |
+| Transform math and message pump | `0x4b5140`–`0x4b6ac0` | 12 / 18 / 18 | 62.7% | 100.0% | `████████████` |
 | Keyboard/mouse input hooks | `0x4b6ac0`–`0x4b7390` | 12 / 13 / 13 | 57.3% | 100.0% | `████████████` |
 | Timer / string / registry helpers | `0x4b7390`–`0x4b7790` | 15 / 15 / 15 | 100.0% | 100.0% | `████████████` |
 | View object | `0x4b77b0`–`0x4b7a40` | 7 / 7 / 7 | 100.0% | 100.0% | `████████████` |

@@ -304,7 +304,8 @@ extern float DAT_004e1348;
 
 // original: FUN_0046e2d0
 // NONMATCHING: RALLYTROPHY 0x46e2d0
-// 345 vs 341 bytes; ~250 differing bytes. Same float-temp issue as WindowRain::Update (original: fst tmp; fstp [ebx]; fld tmp,
+// 2026-12-03: `d->phase = (phase = step + d->phase)` + separate `left` counter -> 341 bytes, 7 differing bytes (only the spill order of the count vs `lea esi` is left; tried decl order, for(;;), --left>0, n as counter).
+// Was 345 vs 341, ~250 differing. Earlier: same float-temp issue as WindowRain::Update (original: fst tmp; fstp [ebx]; fld tmp,
 // ours: fstp tmp + int-copy store), and the inlined Respawn vertex copies use different address-arithmetic order than the original.
 void CarRain::Update(float dt)
 {
@@ -312,15 +313,16 @@ void CarRain::Update(float dt)
     int n = dropCount;
     if (n > 0) {
         CarDrop* d = drops;
+        int left = n;
         do {
-            float phase = step + d->phase;
-            d->phase = phase;
+            float phase;
+            d->phase = (phase = step + d->phase);
             if (!(phase < DAT_004e1348)) {
                 d->phase = phase - (float)floor(phase);
                 Respawn(d);
             }
             d++;
-        } while (--n);
+        } while (--left);
     }
 }
 

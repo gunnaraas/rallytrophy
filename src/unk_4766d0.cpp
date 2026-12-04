@@ -260,18 +260,18 @@ void WindowRain::Init(RainScene* scene)
 static const float kTwo = 2.0f; // 0x4e2064
 
 // original: FUN_00476fa0
-// NONMATCHING: RALLYTROPHY 0x476fa0
-// 215 vs 213 bytes; ~150 differing bytes. Original keeps the aged value as a float stack temp (fst tmp; fstp [esi]; fld tmp) and
-// loads count into eax then copies to ebx; we get fstp tmp + int-copy store. Tried: local/ref age forms, double age, d->age reread, nested/flat conditions.
+// FUNCTION: RALLYTROPHY 0x476fa0
+// Matched: `d->age = (age = step + d->age)` (parenthesised chain gives fst/fstp) and a separate `left = n` loop counter (eax -> ebx copy).
 void WindowRain::Update(float dt, float xMin, float xMax, float yMin, float yMax)
 {
     float step = dt / kTwo;
     int n = dropCount;
     if (n > 0) {
         RainDrop* d = drops;
+        int left = n;
         do {
-            float age = step + d->age;
-            d->age = age;
+            float age;
+            d->age = (age = step + d->age);
             bool recycle = age >= DAT_004e1348;
             if (!recycle) {
                 RainSpot* sp = d->spot;
@@ -284,7 +284,7 @@ void WindowRain::Update(float dt, float xMin, float xMax, float yMin, float yMax
                 d->spot = &spots[r];
             }
             d++;
-        } while (--n);
+        } while (--left);
     }
 }
 
