@@ -398,6 +398,7 @@ int Player::FUN_00491f70()
 #define K127 (1.0f / 127)
 
 // NONMATCHING: RALLYTROPHY 0x491c10
+// 2026-12-04 (rung 7): 32 more (flag int/bool local at top/after inv/after b-block, named d4 and all-d, d*inv vs inv*d, static __forceinline Slope helper in 3 param orders, ternary offsets, float* pair): plain forms 16 bytes, helper same, ternary 178+; accumulator form (9 bytes) stays best.
 // 2026-12-03: 8 more (int temps for the value[4]-128 terms, s4 accumulator, /127.0f, d4 temp, early copyFrom const copies, (void)copyFrom): still 9 bytes.
 // 2026-11-16 (F7): accumulator form (float s0=b0; s0-=a0; s0*=inv) for s0,s1 moves the copyFrom mov/test one slot earlier: 2 -> 1 insn differ (9 bytes); a third slot is not reachable (~270 accumulator/double combos).
 // 2026-11-16 (F13): ~50 more with static inline FREE helper wrapping (each slope alone, s2..s4, s0..s4, final fsub/fmul pair, offset store block, return and by-ref forms): best stays 1 insn; return-form (b-a)*inv helper worsens to 2.

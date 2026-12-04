@@ -228,8 +228,8 @@
 <rect x="689.1" y="120" width="0.6" height="36" fill="#3fb950"/>
 <rect x="689.6" y="120" width="1.6" height="36" fill="#e3b341"/>
 <rect x="691.2" y="120" width="2.0" height="36" fill="#3fb950"/>
-<rect x="693.2" y="120" width="1.0" height="36" fill="#e3b341"/>
-<rect x="694.2" y="120" width="1.8" height="36" fill="#3fb950"/>
+<rect x="693.2" y="120" width="0.6" height="36" fill="#e3b341"/>
+<rect x="693.7" y="120" width="2.3" height="36" fill="#3fb950"/>
 <rect x="696.0" y="120" width="0.6" height="36" fill="#e3b341"/>
 <rect x="696.4" y="120" width="0.6" height="36" fill="#3fb950"/>
 <rect x="696.5" y="120" width="1.7" height="36" fill="#e3b341"/>
@@ -885,9 +885,9 @@
 <text x="1018" y="1436" fill="#e6edf3">100% exact / 100% written</text>
 <text x="260" y="1462" text-anchor="end" fill="#e6edf3">48. Car rain</text>
 <rect x="270" y="1448" width="740" height="18" rx="2" fill="#484f58"/>
-<rect x="270" y="1448" width="431.9" height="18" fill="#3fb950"/>
-<rect x="701.9" y="1448" width="308.1" height="18" fill="#e3b341"/>
-<text x="1018" y="1462" fill="#e6edf3">58% exact / 100% written</text>
+<rect x="270" y="1448" width="494.0" height="18" fill="#3fb950"/>
+<rect x="764.0" y="1448" width="246.0" height="18" fill="#e3b341"/>
+<text x="1018" y="1462" fill="#e6edf3">67% exact / 100% written</text>
 <text x="260" y="1488" text-anchor="end" fill="#e6edf3">49. Car light glows</text>
 <rect x="270" y="1474" width="740" height="18" rx="2" fill="#484f58"/>
 <rect x="270" y="1474" width="98.4" height="18" fill="#3fb950"/>

@@ -305,27 +305,26 @@ extern float DAT_004e1f38;
 extern float DAT_004e1348;
 
 // original: FUN_0046e2d0
-// NONMATCHING: RALLYTROPHY 0x46e2d0
+// FUNCTION: RALLYTROPHY 0x46e2d0
 // 2026-12-03: `d->phase = (phase = step + d->phase)` + separate `left` counter -> 341 bytes, 7 differing bytes (only the spill order of the count vs `lea esi` is left; tried decl order, for(;;), --left>0, n as counter).
 // 2026-12-03 later: also tried bool recycle/`>=` form, left declared before d, n as counter (26 diff), phase hoisted out of loop, dropCount re-read for left, hoisted limit local: all 7 or worse.
 // Was 345 vs 341, ~250 differing. Earlier: same float-temp issue as WindowRain::Update (original: fst tmp; fstp [ebx]; fld tmp,
 // ours: fstp tmp + int-copy store), and the inlined Respawn vertex copies use different address-arithmetic order than the original.
+// 2026-12-04: matched (was 7 bytes): counted `for (int left = n; left; left--, d++)` instead of do/while (--left); the count spill now follows `lea esi`.
 void CarRain::Update(float dt)
 {
     float step = dt / DAT_004e1f38;
     int n = dropCount;
     if (n > 0) {
         CarDrop* d = drops;
-        int left = n;
-        do {
+        for (int left = n; left; left--, d++) {
             float phase;
             d->phase = (phase = step + d->phase);
             if (!(phase < DAT_004e1348)) {
                 d->phase = phase - (float)floor(phase);
                 Respawn(d);
             }
-            d++;
-        } while (--left);
+        }
     }
 }
 

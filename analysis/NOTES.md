@@ -1197,3 +1197,7 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   or DrawField (rally index register). A typed `MenuGame::stages[]` at +0x3680 broke the matched SaveGame::LoadSlot
   (2059 vs 2053 bytes): splitting MenuGame's `unk0` pad changes LoadSlot; keep that access raw until a spelling
   that keeps LoadSlot is found.
+- Rung 7, iteration 21 (2026-12-04): CarRain::Update matched by writing the counted loop as
+  `for (int left = n; left; left--, d++)` instead of `do { ...; d++; } while (--left)`: the loop form decides where
+  the count is spilled relative to the first `lea`. Try the for/do-while swap whenever a near miss differs only in a
+  spill next to the loop head.

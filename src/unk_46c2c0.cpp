@@ -182,6 +182,7 @@ static float Pacejka(float x, float B, float C, float D, float E);
 static inline void SetNormalY(Vec3& v) { v.y = 1.0f; }
 
 // NONMATCHING: RALLYTROPHY 0x46c2c0
+// 2026-12-04 rung 7: 144 x/z/y statement-position grids (best still 8), y via Wheel* helper, second __forceinline helper, local/pointer/int/double forms of y (66), chained/reversed touching/active, forceA, surface/steer, unk318/31c orders: no byte below 8.
 // 2026-12-03: ehmap shows nothing missing (vec124 and normal/params/forceA/torqueB already typed); x/z swap or chained, `float one` y, early y: 10-66 B, no gain (still 8).
 // 2026-11-18: F11 chains (x=z=0 either order, y before/after), x/z helper with plain y (66 bytes: y sinks to the very end, pop edi before x/z), y at every later position, y grouped in helper with x/z/touching/active, Z-only helpers, y via float& / One(): all 8 bytes (helper y) or 66 (plain y); none moved pop edi past one store.
 // 2026-11-16 round 12: SetNormalY moved to every later statement position (2-3 insns worse), helpers for x/z, y+touching/active, flat/volatile y at every position: none beat 1 insn. pop edi always lands right after the y store (original: after z, before y).
