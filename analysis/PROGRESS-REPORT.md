@@ -15,15 +15,15 @@ _Updated 2026-12-04 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 1899 / 2085 (91.08%) | 450,683 / 742,384 (60.71%) |
-| &nbsp;&nbsp;of which C++ | 1888 / 2085 (90.55%) | 446,695 / 742,384 (60.17%) |
+| Byte-exact | 1901 / 2085 (91.18%) | 451,443 / 742,384 (60.81%) |
+| &nbsp;&nbsp;of which C++ | 1890 / 2085 (90.65%) | 447,455 / 742,384 (60.27%) |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 11 | 3,988 |
-| Written, not yet exact | 186 | 291,701 |
+| Written, not yet exact | 184 | 290,941 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     ██████████████████░░░░░░░░░░░░ 60.17% of code bytes
-exact   ██████████████████░░░░░░░░░░░░ 60.71% of code bytes
+C++     ██████████████████░░░░░░░░░░░░ 60.27% of code bytes
+exact   ██████████████████░░░░░░░░░░░░ 60.81% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -61,7 +61,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Front-end videos | `0x452530`–`0x452b20` | 4 / 4 / 4 | 100.0% | 100.0% | `████████████` |
 | Car animation and driver models | `0x452b20`–`0x4563e0` | 11 / 12 / 12 | 65.0% | 100.0% | `████████████` |
 | Car camera | `0x4563e0`–`0x4581f0` | 20 / 22 / 22 | 52.4% | 100.0% | `████████████` |
-| Car collision | `0x4581f0`–`0x458700` | 3 / 5 / 5 | 7.8% | 100.0% | `████████████` |
+| Car collision | `0x4581f0`–`0x458700` | 4 / 5 / 5 | 27.2% | 100.0% | `████████████` |
 | Car input | `0x458700`–`0x459230` | 27 / 28 / 28 | 46.7% | 100.0% | `████████████` |
 | Car environment map | `0x459230`–`0x459890` | 7 / 7 / 7 | 100.0% | 100.0% | `████████████` |
 | Car damage and contacts | `0x459890`–`0x45ad10` | 15 / 17 / 17 | 25.1% | 100.0% | `████████████` |
@@ -84,7 +84,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Car light glows | `0x46e850`–`0x46eec0` | 11 / 13 / 13 | 13.3% | 100.0% | `████████████` |
 | City lens flares | `0x46eec0`–`0x46fa80` | 4 / 6 / 6 | 5.4% | 100.0% | `████████████` |
 | Water animator | `0x46fa80`–`0x46fdf0` | 6 / 6 / 6 | 100.0% | 100.0% | `████████████` |
-| Car shadows (ParallelShadow) | `0x46fdf0`–`0x472c90` | 64 / 69 / 69 | 32.3% | 100.0% | `████████████` |
+| Car shadows (ParallelShadow) | `0x46fdf0`–`0x472c90` | 65 / 69 / 69 | 36.8% | 100.0% | `████████████` |
 | Rain and view-matrix inverse | `0x472c90`–`0x4741a0` | 9 / 10 / 10 | 37.7% | 100.0% | `████████████` |
 | Skid marks | `0x4741a0`–`0x474c50` | 10 / 12 / 12 | 57.0% | 100.0% | `████████████` |
 | Snowfall | `0x474c50`–`0x4758b0` | 6 / 7 / 7 | 88.1% | 100.0% | `████████████` |

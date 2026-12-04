@@ -1276,3 +1276,12 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
     "move an int earlier" lever the 2026-11-16 study had not found; try it on LoadCarIni's push-before-fcos.
   - `mov esi,ecx` before `call dtor; push esi; call delete`: dtor `this` and the delete argument are two values;
     destroy through the global, free through a copy taken inside the if (FUN_004a3a00).
+- Rung 10, iteration 30 (2026-12-04): two exact.
+  - Callee-saved register stolen from a named pointer by a lazily saved temp: type the local as the struct pointer
+    and let member access supply the offset (`M2_Box* boxA = a->box; ... boxA->lo`) (Car 0x458590).
+  - Stack-slot signature (which locals share slots across loops) shows variable SCOPE: one function-scope variable
+    shared by several loops keeps its slot, per-loop locals pool and alternate (BuildColourLuts).
+  - Instruction-count lever confirmed again on LoadCarIni's wiper push (exactly one removed float store: 11 -> 4),
+    but only with a dead store in one of two twin blocks; not kept (steering in a non-exact function).
+- tools/reloccheck.py (2026-12-04): MATCH does not imply right targets. Commutative x87 operand swaps
+  (`fld A; fmul B` vs `fld B; fmul A`) are the commonest wrong-target finding; the bytes are identical.

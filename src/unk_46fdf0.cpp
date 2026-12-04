@@ -283,16 +283,19 @@ typedef void Generated_470190();
 
 // One colour table: the light-falloff curve of one channel (`dim` = 0.9 * channel) sampled at i / 255, zero beyond
 // 1 - channel; a black channel clears the table.
-static __forceinline void BuildLut(BYTE* lut, const float& channel, float dim)
+// fakematch: `c` and `i` are the caller's locals passed by reference: the original keeps one channel
+// copy and one loop counter for all three tables (function-scope variables, most likely three written-out loops),
+// while `limit` is local to each loop.
+static __forceinline void BuildLut(BYTE* lut, const float& channel, float dim, float& c, int& i)
 {
     float limit;
-    float c = channel;
+    c = channel;
     if (channel == 0.0f) {
         memset(lut, 0, 256);
         return;
     }
     limit = 1.0f - channel;
-    for (int i = 0; i < 256; i++) {
+    for (i = 0; i < 256; i++) {
         float f = (float)i * (1.0f / 255.0f);
         if (f > limit)
             lut[i] = 0;
@@ -302,14 +305,16 @@ static __forceinline void BuildLut(BYTE* lut, const float& channel, float dim)
 }
 
 // original: FUN_004701b0
-// NONMATCHING: RALLYTROPHY 0x4701b0
-// Builds the three 256-entry colour tables (B, G, R) from the light colour. 514/514 bytes, 12 differing: the only
+// FUNCTION: RALLYTROPHY 0x4701b0
+// Builds the three 256-entry colour tables (B, G, R) from the light colour.
+// Was: NONMATCHING, 514/514 bytes, 12 differing: the only
 // difference is that the stack slots of `c` (original [ebp-4]) and `limit` (original [ebp-8]) are swapped. History:
 // 508 vs 514 before `limit = 1 - channel` became a hoisted local assigned after the zero test and the scaled
 // channels a Vec3 block (the original reuses the dead argument slot for the loop counter). Tried 2026-12-03: limit
 // declared before/after c, with/without initialiser, int i first, c as a by-value parameter; slot order did not move.
 // Later 2026-12-03: also tried c/limit as defaulted by-value params (either order), `limit = 1 - c`, limit first, do-while loop, scope blocks, c assigned late: 12 diff or size changes.
 // 2026-12-04 rung 7 (agent, ~40 compiles): only the c/limit slots of the inlined BuildLut differ (orig c [ebp-4], limit [ebp-8] sharing the fistp temp). Decl order/init points, i first, else-scoped limit, compare direction, c+f, f outside the loop, channel read directly, const float& limit, dim copy, limit inlined as 1-c: 12 bytes or worse; {limit,c}/{c,limit} local struct 14/16. Untested: a nested inline helper for the loop body.
+// 2026-12-04 rung 10 (~100 mini-bench compiles): exact. The slot pattern (c fixed at [ebp-4] in all three loops, limit and the fistp temp alternating between -8/-c, counter temp in the argument slot, frame 0x18) is what VC6 gives when `c` and the loop counter are function-scope locals shared by the three loops and only `limit` is per-loop; per-loop c pools with limit (ours before), function-scope c alone takes the argument slot. Ruled out: local names, decl order, nested loop-body helpers and their argument orders, parameter order/kinds, c as array/struct/volatile, extra uses of c (change code).
 void BuildColourLuts(const Vec3* light)
 {
     DAT_00561af8 = light->x;
@@ -317,12 +322,14 @@ void BuildColourLuts(const Vec3* light)
     DAT_00561b04 = (light->y + light->y + light->x) * (1.0f / 3.0f);
     DAT_00561b00 = light->z;
     Vec3 dim;
+    float c;
+    int i;
     dim.x = light->x * 0.9f;
     dim.y = light->y * 0.9f;
     dim.z = light->z * 0.9f;
-    BuildLut(g_shadowLutR, DAT_00561af8, dim.x);
-    BuildLut(g_shadowLutG, DAT_00561afc, dim.y);
-    BuildLut(g_shadowLutB, DAT_00561b00, dim.z);
+    BuildLut(g_shadowLutR, DAT_00561af8, dim.x, c, i);
+    BuildLut(g_shadowLutG, DAT_00561afc, dim.y, c, i);
+    BuildLut(g_shadowLutB, DAT_00561b00, dim.z, c, i);
 }
 
 // original: FUN_004703c0

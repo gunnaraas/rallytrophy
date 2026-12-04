@@ -127,6 +127,7 @@ void ModelLoader::ReadLight(File* file)
 // 243/243 bytes, 16 differ: VC6 issues the first position y store before the Attach arg setup (built: after the zero stores); source order variants did not move it.
 // 2026-12-03: plain float fov local fixed the fov store (24 -> 16); ~30 variants of position/memcpy/zero order, ScenePoint temps, early value load left the y store unchanged.
 // 2026-12-04: ~170 more variants (BITS per-field copies in all 6 orders x both copies, zero-store forms, early value local, const-ref ScenePoint) all stay at 16; copy1 y-store scheduling is not reachable by source order.
+// 2026-12-04 (rung 10): 1.00 witness found by hand at 0x4ad230 (v100.py says "none"; Attach is inlined there): 1.00 also has the first y store ahead of the zero stores (two adjacent `mov [ebx+0x18],edx`), so this is source shape, not a 1.01 edit. 96 variants, all 16 or worse: position via ScenePoint copy / forceinline SetPos(const Vector3&) / by-value helper / field-wise, matrix via memcpy / SceneTransform or Matrix struct assignment / forceinline helper (all 16), memcpy through a SceneTransform& (34), zero chain or helper, zeros after the second position (53-95). Left: the same single store, 4 instructions late.
 void ModelLoader::ReadView(File* file)
 {
     ModelPartRecord* rec = FUN_004af730(file);
