@@ -1138,3 +1138,8 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   member, `T**& first = v.first; ... first[i]` (StageScene::CollectHandles).
 - Not a lever: `volatile` bitfields in SoundFlags reproduce Play3D's separate load/and/store clears but break
   Update3D's read-side copy; a volatile member breaks compiles. The local volatile in Update3D stays.
+- Division operand order: `float q = a; q /= b * c;` gives the original's `fld a; fild b; fmul; fdivp` where
+  `a / (b * c)` gives `fild; fmul; fdivr [a]` (LoadRallyData 2393 -> 2395 bytes, 2 left).
+- Lead (QueueSpeech): a file-local layout twin of std::deque with the iterator ctor out of line reaches the original
+  size (887, 553 differing) but was used through a cast; the principled form is declaring m_speechQueue as the twin
+  type under a per-file #define in sound.h, as SOUND_DEVICELIST_TWIN does.

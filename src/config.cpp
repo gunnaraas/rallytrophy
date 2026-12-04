@@ -238,6 +238,8 @@ void Config::Define(const ConfigKey* keys, int count)
 // NONMATCHING: RALLYTROPHY 0x4079c0
 // Built 707 = original 707 bytes, 51 differing: the original stores the EH state byte (1) for the filename temp after
 // its string grow call, we store it before. Tried: ctor/assign/+=/copy forms of the filename temp, explicit file_error local.
+// 2026-12-04: ~40 more variants, none below 51 (ctor/copy-init/ctor(n)/iterator forms inline _Tidy and shrink to 671 bytes; assign(name,n) forms equal 51;
+// assign(name) 71; filename declared before/between message steps 719; message ctor-from-literal 127). The original's Tidy stays a call but its state store trails the grow.
 // Throws a filename-bearing missing-variable error for the first entry that was never assigned.
 int Config::Validate()
 {

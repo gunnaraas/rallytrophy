@@ -139,6 +139,9 @@ int FUN_004a5920(const char* name)
 // original: FUN_004a5430
 // Body is instruction-for-instruction the same except register save placement: the original pushes ebx in
 // the prologue (one shared 4-pop epilogue); ours saves it after the early exits and pops it before the leaf dtor.
+// 2026-12-04: ~30 variants, none better. Single exit (`if (mode & 1) {..}`) fixes the prologue/je but VC6 then clones the
+// slash<=0 epilogue and still defers push ebx (+13 bytes); leaf/index/slash hoisted to function scope, `>= 1` loop,
+// early `return` for slash<=0, `(mode & 1) == 0`: no change or worse. Early-return form kept (fewest differing insns).
 // Looks the file up in the dir.bzf archive beside it; on success the stream is positioned at the payload.
 int File::OpenArchiveEntry(const char* name, int mode, int probe)
 {

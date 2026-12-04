@@ -763,9 +763,13 @@ void TrackSelectMenu::Setup(MenuGame* game)
 }
 
 // NONMATCHING: RALLYTROPHY 0x442b20
-// Typed C++ (replaces the PE transcription): built 2393 vs original 2395 bytes. Left: the speed division is emitted
-// `fild; fmul; fdivr [length]` where the original loads length first (`fld; fild; fmul; fdivp`); `(length * 1.0f) /`
-// reaches 2395 bytes with only the two inline terminator base/index encodings differing (not kept: steering only). Per rally: re-reads data/tracks/track<n>/data/info.ini and fills
+// Typed C++ (replaces the PE transcription): built 2395 = original, 2 differing bytes. Left: the two inline AssignC
+// terminator stores (TD_Str, recordSpeed else-branch and recordTopSpeed) are `[eax+ebx*1]` where the original has
+// `[ebx+eax*1]` (base/index swap, a register-class effect; source operand order never changes it).
+// 2026-12-04 (loop, rung 3): the speed division is now `float speed = info->length[k]; speed /= time * TD_MsPerHour;`
+// (plain-copy float local then `/=`: original's fld length / fild / fmul / fdivp; 2393 -> 2395, 2 bytes differ).
+// Also tried: len local, ms local, double promotion, `TD_MsPerHour * time`, `(float)` casts, `* 1.0f` (same 2 bytes or
+// worse), and ~20 terminator forms (`len = n; ptr[n]`, `n[ptr]`, `*(ptr+len)`, local `d`/`e` pointers, `ptr[e]`; and `traits::assign(ptr[len = n], char())`, `len = n; ptr[len]`, `*(n + ptr)`, `(n + ptr)[0]`, `end[n]`): no change. Per rally: re-reads data/tracks/track<n>/data/info.ini and fills
 // the per-stage texts (length "N.N", record time with " (speed unit)", speed, top speed text, record car class).
 void TrackSelectMenu::LoadRallyData()
 {
@@ -816,7 +820,8 @@ void TrackSelectMenu::LoadRallyData()
             FormatTime(time, text);
             TD_Str& recordTime = TD_S(info->recordTime[k]);
             recordTime.AssignB(text);
-            float speed = info->length[k] / (time * TD_MsPerHour);
+            float speed = info->length[k];
+            speed /= time * TD_MsPerHour;
             float topSpeed = record->topSpeed;
             int unitText;
             if (DAT_00501300[0]) {

@@ -5,6 +5,11 @@
 // NONMATCHING: RALLYTROPHY 0x49a680
 // Same logic and call sequence; the STL inlining differs: the original calls the out-of-line deque iterator ctor
 // (0x49b540) in pop_front, inlines _Getmap and std::_Construct, which ours calls out of line.
+// 2026-12-04 (loop rung 3): item.done assigned right before push_back: 680 -> 613 differing. A file-local layout twin
+// of the deque for pop_front (inline PopFront/Freefront, DequeIterator() 0x49b540 out of line) reached the original
+// size, 887 bytes / 553 differing, but was used through a cast of m_speechQueue: not kept (type pun, not exact).
+// Left: const_iterator(ptr, map) inlined (original calls 0x49b550), iterator copies through memory, ebx/edi roles.
+// inline_depth 1-255 and auto_inline(off) around <deque> did not change the inlining.
 // original: T_56b0b0::QueueSpeech
 // Queues speech sample `index`. A lower priority than the queued speech is
 // dropped; a higher one flushes the queue and stops the speech voice. *done
@@ -22,7 +27,6 @@ void T_56b0b0::QueueSpeech(int index, int priority, int* done)
     }
     SpeechItem item;
     item.sample = m_speech[index];
-    item.done = done;
     EnterCriticalSection(&m_lock);
     if (!m_speechQueue.empty() && priority < m_speechPriority) {
         LeaveCriticalSection(&m_lock);
@@ -36,6 +40,7 @@ void T_56b0b0::QueueSpeech(int index, int priority, int* done)
         AIL_stop_sample(voice->handle);
         voice->active = 0;
     }
+    item.done = done;
     m_speechQueue.push_back(item);
     m_speechPriority = priority;
     PlayNextSpeech(0);
