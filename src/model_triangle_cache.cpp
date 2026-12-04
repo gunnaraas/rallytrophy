@@ -606,52 +606,47 @@ Sprite::Sprite(const char* text)
     InitDefaults();
 }
 
-// NONMATCHING: RALLYTROPHY 0x4a8710
-// 216 vs 219 bytes, 4 instructions differ: same stores in the same order; the original loads the constant 1
+static __forceinline void SetColor(float* c, float r, float g, float b, float a)
+{
+    c[0] = r;
+    c[1] = g;
+    c[2] = b;
+    c[3] = a;
+}
+
+// FUNCTION: RALLYTROPHY 0x4a8710
+// Was: 216 vs 219 bytes, 4 instructions differ: same stores in the same order; the original loads the constant 1
 // before the three zero stores and keeps 3 as two immediates, VC6 puts it in edx. reorder.py found no better order.
 // 2026-12-03: ~16 more forms (int/const locals for 1, chained stores, 3 as 2+1 / unk18+1, volatile) all stay 216.
 // 2026-12-03 (size-gap agent): VC6 schedules the stores, so source order is not output order; moving `unk28 = 3; unk30 = 3;`
 // up to between unk70[2] and unk70[3] keeps them immediates and closes the size (216 -> 219, 142 -> 50 differing). ~120 order variants;
 // a random-move hill climb reached 30 differing but only with a scrambled, unreadable order (not kept). Left: edx=1 load hoisted to the top.
+// 2026-12-04 (rung 10): exact. The members are written in plain address order (0x18..0x34 are four value/1 pairs) and
+// each colour goes through an inline four-float setter; with the setter VC6 itself hoists the 1 stores and keeps 3 immediate.
 void Sprite::InitDefaults()
 {
     texture = 0;
     unk04 = 0;
     unk08 = 0;
-    unk1c = 1;
-    unk24 = 1;
-    unk2c = 1;
-    unk34 = 1;
-    unk40[0] = 1.0f;
-    unk40[1] = 1.0f;
-    unk40[2] = 1.0f;
-    unk40[3] = 1.0f;
-    unk50[0] = 0;
-    unk50[1] = 0;
-    unk50[2] = 0;
-    unk50[3] = 0;
-    unk70[0] = 1.0f;
-    unk70[1] = 1.0f;
-    unk70[2] = 1.0f;
-    unk28 = 3;
-    unk30 = 3;
-    unk70[3] = 1.0f;
-    unk60[0] = 0;
-    unk60[1] = 0;
-    unk60[2] = 0;
-    unk60[3] = 0;
     unk10 = 0;
     unk14 = 0;
     unk18 = 2;
+    unk1c = 1;
     unk20 = 4;
+    unk24 = 1;
+    unk28 = 3;
+    unk2c = 1;
+    unk30 = 3;
+    unk34 = 1;
+    SetColor(unk40, 1.0f, 1.0f, 1.0f, 1.0f);
+    SetColor(unk50, 0.0f, 0.0f, 0.0f, 0.0f);
+    SetColor(unk70, 1.0f, 1.0f, 1.0f, 1.0f);
+    SetColor(unk60, 0.0f, 0.0f, 0.0f, 0.0f);
     unk38 = 0;
     unk3c = 0;
     unk80 = 0;
     unk84 = -1;
-    unk88[0] = 0;
-    unk88[1] = 0;
-    unk88[2] = 0;
-    unk88[3] = 0;
+    SetColor(unk88, 0.0f, 0.0f, 0.0f, 0.0f);
     unk98 = 11;
     unk9c = 0;
     unkb4 = 0;

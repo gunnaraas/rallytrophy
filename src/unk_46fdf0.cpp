@@ -1037,6 +1037,9 @@ static const float kTwo = 2.0f;          // 0x4e1b44
 // 2026-11-12: d-dot fixed by loading ly/lz into locals first (34 -> 30 insns, 40 -> 38 bytes); e1/e2 slot swap variants (6 forms) no help.
 // 2026-11-16: hand-written x87 clear loop fixes mesh/cursor registers (30 -> 23 insns, 41 bytes at exact size). C++ loop/node reorder variants were worse.
 // Remaining: mesh/verts spill after the vertex-count load in the target, and fadd [h] follows the At() argument lea; an asm call-boundary probe was worse.
+// 2026-12-04 (rung 10, ~150 compiles): the hand-written asm clear loop replaced by the plain counted C++ loop (41 -> 38 bytes at exact size; spills now sit after the count load like the original). Left: (1) mesh esi / loop pointer edx, original mesh edx / pointer esi; (2) `fadd [h]` one slot before the At() `lea`.
+//   Lead for (1): ANY read of `mesh` inside the triangle-loop BODY (probe: `mesh->vertices[idx[0]]` for v0) gives the original's registers in the clear loop, i.e. the original treats mesh as memory-homed like `this`; the probe itself costs a reload, so the real body use is still unknown. No effect: shared function-scope `p`/`j`, pointer/down-counter/while/end-pointer clear loops, an inline ClearProjected(count | mesh), mesh/verts at function scope, verts defined first or re-assigned, `fc` hoist, do-while / for(;;) / nested-if triangle loops.
+//   Lead for (2): h is memory-homed in the original (`fst [h]`, two `fadd [h]`). A real use of h after the At() call (probe) gives exactly that x87 sequence with the natural `m[13] = -(b * m[13]); m[12] += h; m[13] += h;` and no volatile, but puts push/lea three and one slots early. No effect (h stays on the x87 stack): const float& / pointer / by-value or by-reference inline Translate helpers, plain struct/array/union homes, variable reuse (b, t), two-step t/a/b, a double temp; a Vec3 member home works but adds an EH state store.
 // Projects the back-facing triangles of a caster's meshes into the shadow plane (16.16 fixed point) and
 // fills them into the locked shadow surface.
 void ParallelShadow::RasteriseObject(ShadowCaster* obj)
@@ -1069,18 +1072,8 @@ void ParallelShadow::RasteriseObject(ShadowCaster* obj)
     for (unsigned i = 0; i < node->Size(); i++) {
         ShadowMesh* mesh = node->begin[i];
         ShadowVertex* verts = mesh->vertices;
-        __asm {
-            xor ecx, ecx
-            mov cx, word ptr [edx+0xc]
-            test ecx, ecx
-            jle clear_done
-            mov esi, offset g_proj
-        clear_loop:
-            mov dword ptr [esi], 0
-            add esi, 0x14
-            dec ecx
-            jne clear_loop
-        clear_done:
+        for (int k = 0; k < mesh->vertexCount; k++) {
+            g_proj[k].visited = 0;
         }
         WORD* idx = mesh->indices;
         for (int tri = 0; tri < mesh->faceCount; tri++, idx += 3) {

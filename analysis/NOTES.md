@@ -1313,3 +1313,13 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   - Struct copy through a temp optimised away: fill the temp with an element loop (VC6 still emits rep movs) and
     memcpy it out (SaveRelay).
   - A value VC6 computes early may be its own statement in the original (SaveRelay `int words = slot * 35;`).
+- Rung 10, iteration 34 (2026-12-04):
+  - A value computed EARLY in the original but late in ours may need a second use that dies late: a dead conditional
+    on it (FormatSessionTime `if (tens > 9) tens = 9;`, fakematch). Dead plain assignments are removed too early.
+  - `fabsf(x)` vs `(float)fabs(x)` changes the scheduler's ready list (where a `mov reg,imm` filler lands)
+    (fun_004b3ee0). Swept repo-wide: 3 more small gains.
+  - Field stores in plain address order with colours through an inline 4-float setter: VC6 hoists the `= 1` stores
+    and keeps the other constant immediate (Sprite::InitDefaults).
+  - Indexed array members instead of hand-made element pointers, and counted `for` instead of down-counters, again
+    (FUN_004a1390, RasteriseObject: an `__asm` clear loop became a plain loop).
+  - Per-branch named locals fix eax/ecx/edx rotation; the rotation state carries across the join (AIDriver 0x4a1050).

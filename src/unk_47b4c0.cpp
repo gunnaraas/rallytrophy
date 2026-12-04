@@ -397,10 +397,31 @@ void CarEmitterC::Emit(const Vec3* pos, const Vec3* d, float scale, float age)
     SpawnOne(0.0f, scale, age);
 }
 
-// NONMATCHING: RALLYTROPHY 0x47c1a0
+// fakematch: the first sideways term is added through local copies of each component; the extra
+// scheduled-then-removed copies place the next call's argument push where the original has it.
+static __forceinline void AddToViaLocals(Vec3& a, const Vec3& b)
+{
+    float x = a.x;
+    x += b.x;
+    a.x = x;
+    float y = b.y;
+    float ay = a.y;
+    y += ay;
+    a.y = y;
+    float z = b.z;
+    float az = a.z;
+    z += az;
+    a.z = z;
+}
+
+// FUNCTION: RALLYTROPHY 0x47c1a0
+// Was: NONMATCHING (500/500 bytes, 42 differing).
 // 2026-12-03: Set(p->velocity, dir * ...) (inline copy, not operator=) + AddTo for the += chains + store order head/age/lifetime/x/y/z -> 500 bytes, 42 differing (was 502). 120 permutations + 400 random store orders tried; left: head store delayed until after origin.y load, push/lea order of the third operator* call.
 // Same operations and constants as the original, but the scheduling differs: store order of the particle
 // initialisation, register choice around the Vec3 temporaries and the first x87 operand order of the += chains.
+// 2026-12-04 (rung 10): exact. Lifetime store before Set(p->position, origin) fixed the init store order (42 -> 26);
+// the third operator* call's push sat 4 slots late: one more removed copy per component in the first sideways add
+// (AddToViaLocals) moves it one slot each (26 -> 11 -> 0); second add is plain Vec3::operator+=. ~230 variants.
 // Emits one particle: a random direction in a cone around dir, widened sideways along axisA/axisB.
 void CarEmitterC::SpawnOne(float cost, float scale, float age)
 {
@@ -415,9 +436,7 @@ void CarEmitterC::SpawnOne(float cost, float scale, float age)
     DAT_0056ae90.head = p->next;
     p->age = age;
     p->lifetime = 1.0f;
-    p->position.x = origin.x;
-    p->position.y = origin.y;
-    p->position.z = origin.z;
+    Set(p->position, origin);
     p->size = 0.015f;
     p->gravity = -6.81f;
     p->alphaScale = 1.0f;
@@ -429,8 +448,8 @@ void CarEmitterC::SpawnOne(float cost, float scale, float age)
     float tilt = rand() * kInv32767 * 0.7853982f;
     Set(p->velocity, dir * ((float)cos(tilt) * (rand() * kInv32767) * 2.5f));
     float s = (float)sin(tilt);
-    AddTo(p->velocity, axisA * ((float)cos(azimuth) * s * 1.8f));
-    AddTo(p->velocity, axisB * ((float)sin(azimuth) * s * 1.8f));
+    AddToViaLocals(p->velocity, axisA * ((float)cos(azimuth) * s * 1.8f));
+    p->velocity += axisB * ((float)sin(azimuth) * s * 1.8f);
     p->velocity.y += 1.0f;
     p->position -= p->velocity * scale;
     p->next = particles;

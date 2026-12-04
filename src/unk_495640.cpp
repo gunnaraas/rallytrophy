@@ -111,7 +111,7 @@ bool GetAxisRange(IDirectInputDevice8A* device, DWORD object, float* min, float*
                 *min = (float)range.min;
                 *scale = (float)(range.max - range.min);
             }
-            if ((float)fabs(*scale) < DAT_004e1348) {
+            if (fabsf(*scale) < DAT_004e1348) {
                 *scale = 1.0f;
             } else {
                 *scale = DAT_004e1348 / *scale;
@@ -195,11 +195,11 @@ void T_56b0b4::LoadSettings()
         DAT_00569e18[2].min = range.values[0];
         DAT_00569e18[2].scale = range.values[1] - range.values[0];
         for (int i = 0; i < 3; i++) {
-            if ((float)fabs(DAT_00569e30[i].scale) <= 1.0f) {
+            if (fabsf(DAT_00569e30[i].scale) <= 1.0f) {
                 DAT_00569e30[i].scale = 1.0f;
             }
             DAT_00569e30[i].scale = 1.0f / DAT_00569e30[i].scale;
-            if ((float)fabs(DAT_00569e18[i].scale) <= 1.0f) {
+            if (fabsf(DAT_00569e18[i].scale) <= 1.0f) {
                 DAT_00569e18[i].scale = 1.0f;
             }
             DAT_00569e18[i].scale = 1.0f / DAT_00569e18[i].scale;
@@ -657,7 +657,7 @@ int T_56b0b4::Poll(Controls* controls, int player)
                 if (DAT_00569e5a) {
                     DigitalSteering(x, controls);
                 } else {
-                    stale = (float)fabs(x);
+                    stale = fabsf(x);
                     stale = (float)pow(stale, DAT_00501488);
                     if (*(unsigned*)&x & 0x80000000) {
                         stale = -stale;
@@ -676,7 +676,7 @@ int T_56b0b4::Poll(Controls* controls, int player)
                     }
                     input->calibrated |= 1;
                 }
-                stale = (float)fabs((value - input->ranges[0].min) * input->ranges[0].scale);
+                stale = fabsf((value - input->ranges[0].min) * input->ranges[0].scale);
                 controls->SetThrottle((float)pow(stale, DAT_0050148c));
                 break;
             }
@@ -690,7 +690,7 @@ int T_56b0b4::Poll(Controls* controls, int player)
                     }
                     input->calibrated |= 2;
                 }
-                stale = (float)fabs((value - input->ranges[1].min) * input->ranges[1].scale);
+                stale = fabsf((value - input->ranges[1].min) * input->ranges[1].scale);
                 controls->SetBrake((float)pow(stale, DAT_00501490));
                 break;
             }
@@ -709,11 +709,11 @@ int T_56b0b4::Poll(Controls* controls, int player)
                 x = x + x - DAT_004e1348;
                 if (*(unsigned*)&x & 0x80000000) {
                     controls->SetThrottle(0.0f);
-                    stale = (float)fabs(stale);
+                    stale = fabsf(stale);
                     controls->SetBrake((float)pow(stale, DAT_00501490));
                 } else {
                     controls->SetBrake(0.0f);
-                    stale = (float)fabs(stale);
+                    stale = fabsf(stale);
                     controls->SetThrottle((float)pow(stale, DAT_0050148c));
                 }
                 break;
