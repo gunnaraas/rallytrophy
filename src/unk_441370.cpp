@@ -142,7 +142,7 @@ extern char DAT_005070b0[];            // empty text buffer
 void TD_FloatToText(char* out, float value); // 0x401000: "123.4"
 
 // The records table inside the game object (Game+0x5c30).
-inline RecordTable* TD_Records(MenuGame* game) { return (RecordTable*)((GameView*)game)->records; } // GameView (unk_481390.h) names the record table
+inline RecordTable* TD_Records(MenuGame* game) { return &((GameView*)game)->records; } // GameView (unk_481390.h) names the record table
 const float TD_MsPerHour = 1.0f / 3600000.0f; // 0x4e18c4 (speed = km / (ms * this))
 
 // The record entry fields LoadRallyData reads beyond RecordEntry (same object, 0x60 bytes).

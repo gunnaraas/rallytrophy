@@ -59,8 +59,8 @@ void Player::Init()
     ping = 0;
     unk50 = 0;
     unk17e8 = 0;
-    unk48 = 0;
-    unk44 = -60000;
+    flagged = 0;
+    flagTime = -60000;
     car = 0;
     unk2c = 0;
     unk1a18 = 0;
@@ -209,11 +209,11 @@ void Player::FUN_00490fb0(const char* newName)
 // Marks the player as finished (retire != 0, with the given time) or clears the result.
 void Player::FUN_00491110(int retire, int time)
 {
-    unk48 = retire;
+    flagged = retire;
     if (retire) {
-        unk44 = time;
+        flagTime = time;
     } else {
-        unk44 = -60000;
+        flagTime = -60000;
     }
 }
 
@@ -265,8 +265,8 @@ void Player::FUN_00491130()
 // FUNCTION: RALLYTROPHY 0x491350
 void Player::FUN_00491350()
 {
-    unk48 = 0;
-    unk44 = -60000;
+    flagged = 0;
+    flagTime = -60000;
     if (car) {
         car->FUN_004693a0(0);
     }
@@ -313,8 +313,8 @@ void Player::FUN_004912a0()
     unk50 = 0;
     unk4c = 0;
     ping = 0;
-    unk48 = 0;
-    unk44 = -60000;
+    flagged = 0;
+    flagTime = -60000;
 }
 
 // FUNCTION: RALLYTROPHY 0x491370
@@ -607,8 +607,8 @@ void Player::FUN_004916a0(int time)
         int age = time - sent;
         unk50 = best->unk57;
         int limit = 60000;
-        if (unk48) {
-            limit = time - unk44;
+        if (flagged) {
+            limit = time - flagTime;
         }
         if ((float)age < 5000.0f && age < limit) {
             FUN_00491110(1, sent);

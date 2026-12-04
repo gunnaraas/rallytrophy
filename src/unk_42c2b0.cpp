@@ -1,4 +1,4 @@
-// 2026-12-04: rung 4 readability: unk130 -> carClass (item 3 "class" selector, 0 = all, 1..22 = car class filter); DrawRanking reads the record table and text renderer through a typed H4d_Game view instead of BYTE* casts.
+// 2026-12-04: rung 4 readability: unk130 -> carClass (item 3 "class" selector, 0 = all, 1..22 = car class filter); DrawRanking reads the record table and text renderer through the shared GameView (include/unk_481390.h) instead of a local H4d_Game view.
 // GameScreen1E9C (0x42c2b0-0x42e92f): the screen embedded in the Game object at +0x1e9c. Map: analysis/range-4266c0.md
 // module 4; class in include/unk_42c2b0.h.
 // Work groups: H4a (lifecycle, Setup, Release, Run, DrawFlag, module-end stubs; prefix H4a_), H4b (0x42c8e0),
@@ -641,14 +641,6 @@ void GameScreen1E9C::BuildRects()
     items.push_back(rect);
 }
 
-// The Game object as DrawRanking reads it: the record table and the ranking text renderer.
-struct H4d_Game {
-    BYTE unk0[0x5c30];
-    RecordTable records;               // 0x5c30
-    BYTE unk139074[0x1390bc - 0x5c30 - sizeof(RecordTable)];
-    TextRenderer* text;                // 0x1390bc
-};
-
 // original: FUN_0042ddc0
 // FUNCTION: RALLYTROPHY 0x42ddc0
 void GameScreen1E9C::DrawRanking()
@@ -659,7 +651,7 @@ void GameScreen1E9C::DrawRanking()
     Color color;
     char timeBuf[0x20];
     char buf[0x20];
-    TextRenderer* text = ((H4d_Game*)m_game)->text;
+    TextRenderer* text = ((GameView*)m_game)->rankText;
     pos[0].x = pos[3].x = DAT_0056aea8 * H4D_X0;
     uv[0].x = uv[3].x = 0.0f;
     uv[0].y = uv[1].y = 0.0f;
@@ -714,12 +706,12 @@ void GameScreen1E9C::DrawRanking()
         RecordEntry* rec;
         if (mode == 0) {
             if (value <= 3) {
-                rec = ((H4d_Game*)m_game)->records.FUN_00490010(count - 1, value - 1, i, n);
+                rec = ((GameView*)m_game)->records.FUN_00490010(count - 1, value - 1, i, n);
             } else {
-                rec = ((H4d_Game*)m_game)->records.FUN_0048ffd0(count - 1, value - 4, i, n);
+                rec = ((GameView*)m_game)->records.FUN_0048ffd0(count - 1, value - 4, i, n);
             }
         } else {
-            rec = ((H4d_Game*)m_game)->records.FUN_0048ffd0(count - 1, limitA[count - 1] + value - 1, i, n);
+            rec = ((GameView*)m_game)->records.FUN_0048ffd0(count - 1, limitA[count - 1] + value - 1, i, n);
         }
         x = 227.0f * DAT_0056aea8;
         itoa(i + 1, buf, 10);

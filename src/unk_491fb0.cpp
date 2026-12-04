@@ -161,7 +161,7 @@ void RaceSession::PickBestPlayer()
 // FUNCTION: RALLYTROPHY 0x495080
 void RaceSession::DrawCountdown(RaceMode* mode)
 {
-    int active = *(volatile int*)&mode->unk40;
+    int active = *(volatile int*)&mode->running;
     if (active) {
         int time = mode->m_time;
         if (time >= 1000) {
@@ -405,7 +405,7 @@ int RaceSession::FUN_00493650(int demo)
                 m_unk34->FUN_004588d0();
             }
             if (!demo) {
-                if (!speech && m_mode->unk40) {
+                if (!speech && m_mode->running) {
                     speech = 1;
                     DAT_0056b0b0->QueueSpeech(0x20, 0, 0);
                 }
@@ -469,7 +469,7 @@ int RaceSession::FUN_00493650(int demo)
                     }
                     m_view->FUN_00456780(DAT_004ffab8[DAT_00501328]);
                 }
-                if (input->resetButton && m_mode->unk40 && m_mode->m_time >= 1000) {
+                if (input->resetButton && m_mode->running && m_mode->m_time >= 1000) {
                     CarBody* body = car->body;
                     if (body->velocity[0] * body->velocity[0] + body->velocity[1] * body->velocity[1] + body->velocity[2] * body->velocity[2] <= 1.0f) {
                         m_mode->Slot13(local);
@@ -483,7 +483,7 @@ int RaceSession::FUN_00493650(int demo)
                 input->FUN_00458940();
                 if (!demo) {
                     RaceMode* mode = m_mode;
-                    m_unk34->FUN_00458b30(car, dt, mode->unk4c);
+                    m_unk34->FUN_00458b30(car, dt, mode->frozen);
                     if (mode->unk54) {
                         car->unk1338 = 0;
                     }

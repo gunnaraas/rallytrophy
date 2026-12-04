@@ -998,7 +998,7 @@ float AIDriver::FUN_0049e3d0()
         p.x = k * p.x;
         p.z = k * p.z;
     }
-    p = *(Vec3*)car->body->unk14 + p * DAT_00500d00;
+    p = *(Vec3*)car->body->position + p * DAT_00500d00;
     p.y = 0;
 
     // Advance while the next segment is closer than the current one.
@@ -1189,7 +1189,7 @@ float AIDriver::FUN_0049e3d0()
     n.x = unk48.x;
     n.y = *(volatile float*)&unk48.y; // original re-reads the 0 stored above
     n.z = unk48.z;
-    Vec3* pos = (Vec3*)car->body->unk14;
+    Vec3* pos = (Vec3*)car->body->position;
     n.x = n.x - pos->x;
     n.y = n.y - pos->y;
     n.z = n.z - pos->z;
@@ -1203,7 +1203,7 @@ float AIDriver::FUN_0049e3d0()
     n.z = n.z * kN;
     unk34 = *(volatile float*)&n.y * forward.y + n.z * forward.z + n.x * forward.x; // original keeps the n.y (= 0) term
 
-    pos = (Vec3*)player->car->body->unk14;
+    pos = (Vec3*)player->car->body->position;
     SubV(&unk3c, pos, &unkc8);
     ((Vec3*)&unkc8)->y = 0;
     SubV(&unk140, pos, &unkd4);

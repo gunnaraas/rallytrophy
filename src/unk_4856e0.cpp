@@ -98,7 +98,7 @@ public:
 };
 
 // FUNCTION: RALLYTROPHY 0x485bb0
-// A volatile unk40 store preserves the target's LoadOverlays receiver setup order; exact 456-byte match.
+// A volatile running store preserves the target's LoadOverlays receiver setup order; exact 456-byte match.
 RaceMode::RaceMode()
 {
     unk240 = 0;
@@ -110,8 +110,8 @@ RaceMode::RaceMode()
     unk2c = 1;
     m_camera = 0;
     m_time = -3000;
-    unk50 = 1;
-    unk4c = 1;
+    intro = 1;
+    frozen = 1;
     unk44 = 0;
     unk54 = 0;
     m_stage = 0;
@@ -119,8 +119,8 @@ RaceMode::RaceMode()
     m_bars = 0;
     m_cursor = 0;
     m_localPlayer = 0;
-    *(volatile int*)&unk40 = 0;
-    unk48 = 0;
+    *(volatile int*)&running = 0;
+    held = 0;
     m_image = 0;
     LoadOverlays();
     unk244 = 0;
@@ -337,7 +337,7 @@ void RaceMode::DrawSetup(int a, ViewPoint* view)
         if (player->unk40 != 3 && Slot14(player)) {
             Car* car = player->car;
             if (car) {
-                if (player->unk48) {
+                if (player->flagged) {
                     car->FUN_004693a0(1);
                     car->FUN_004695c0(0.25f);
                 } else {
@@ -348,12 +348,12 @@ void RaceMode::DrawSetup(int a, ViewPoint* view)
         }
     }
     m_ghostVisible = 0;
-    if (m_ghost && unk40) {
+    if (m_ghost && running) {
         Car* car = m_ghost->car;
         int expiry = car->unk1bef4;
         if (m_time < expiry) {
             Vec3 d = view->position;
-            Vec3* pos = (Vec3*)car->body->unk14;
+            Vec3* pos = (Vec3*)car->body->position;
             d -= *pos;
             double range = DAT_005012f8 * 1.5;
             float xx = d.x * d.x;
@@ -380,7 +380,7 @@ void RaceMode::DrawSetupExcept(int a, ViewPoint* view, Car* skip)
         if (player->unk40 != 3 && Slot14(player)) {
             Car* car = player->car;
             if (car && car != skip) {
-                if (player->unk48) {
+                if (player->flagged) {
                     car->FUN_004693a0(1);
                     car->FUN_004695c0(0.25f);
                 } else {
@@ -391,12 +391,12 @@ void RaceMode::DrawSetupExcept(int a, ViewPoint* view, Car* skip)
         }
     }
     m_ghostVisible = 0;
-    if (m_ghost && unk40) {
+    if (m_ghost && running) {
         Car* car = m_ghost->car;
         int expiry = car->unk1bef4;
         if (m_time < expiry) {
             Vec3 d = view->position;
-            Vec3* pos = (Vec3*)car->body->unk14;
+            Vec3* pos = (Vec3*)car->body->position;
             d -= *pos;
             double range = DAT_005012f8 * 1.5;
             float xx = d.x * d.x;
@@ -418,7 +418,7 @@ void RaceMode::DrawSetupExcept(int a, ViewPoint* view, Car* skip)
 void RaceMode::DrawCars(int a, int b, int c)
 {
     Car* viewer = m_localPlayer->car;
-    if (unk48) {
+    if (held) {
         viewer = 0;
     }
     for (unsigned int i = 0; i < m_players.size(); i++) {
@@ -1213,7 +1213,7 @@ void RaceMode::FUN_00488690()
 
 
 // FUNCTION: RALLYTROPHY 0x4890e0
-// The volatile read of unk40 keeps the cdecl stack pop ahead of the load (scheduling barrier).
+// The volatile read of running keeps the cdecl stack pop ahead of the load (scheduling barrier).
 // Draws the pre-race waiting screen: a status line in the middle (waiting for
 // players / start) and the player list. Returns whether the start can proceed.
 int RaceMode::FUN_004890e0(int unused)
@@ -1236,7 +1236,7 @@ int RaceMode::FUN_004890e0(int unused)
             }
         } else {
             label = FUN_00405380(0x11e);
-            if (*(volatile int*)&DAT_00501450->unk40) {
+            if (*(volatile int*)&DAT_00501450->running) {
                 ready = 1;
             }
         }
@@ -1272,7 +1272,7 @@ void RaceMode::FUN_00487e00()
     text->color = color.value;
     text->SetScale(DAT_0056aea8 * 0.65f, DAT_0056aeac * 0.65f);
     Player* player = m_localPlayer;
-    RecordEntry* record = ((RecordTable*)((BYTE*)DAT_0056b0c8 + 0x5c30))->FUN_0048ffd0(unk28 - 1, unk2c - 1, 0, 0);
+    RecordEntry* record = DAT_0056b0c8->records.FUN_0048ffd0(unk28 - 1, unk2c - 1, 0, 0);
     float x1 = 16.0f * DAT_0056aea8;
     int time = m_time;
     int laps = player->unk1a1c;
@@ -1366,7 +1366,7 @@ void RaceMode::FUN_004880f0()
                     if (otherCurrent > current) {
                         rank++;
                     } else if (otherCurrent == current) {
-                        Vec3& src = *(Vec3*)other->body->unk14;
+                        Vec3& src = *(Vec3*)other->body->position;
                         delta.x = src.x; delta.y = src.y; delta.z = src.z;
                         Vec3& e = m_stage->FUN_00414fb0(otherNext)->position;
                         delta.x -= e.x;
@@ -2194,7 +2194,7 @@ struct ReplayHeader {
 ReplayHeader DAT_00565370;
 ReplayHeader DAT_00565390;
 
-#define RECORDS ((RecordTable*)((BYTE*)DAT_0056b0c8 + 0x5c30))
+#define RECORDS (&DAT_0056b0c8->records)
 #define STAGES ((StageTable*)((BYTE*)DAT_0056b0c8 + 0x3aec))
 
 // A std::string whose append(const char*, n) the original calls out of line (0x403ba0) at every site.
