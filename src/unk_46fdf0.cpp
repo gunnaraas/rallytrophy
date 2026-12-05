@@ -497,6 +497,7 @@ struct Quad4 { float a, b, c, d; };
 // 2026-11-16 operand-order study (study/FINDINGS.md): plane-1 sum as a z,y,x statement chain 36 -> 34 insns differ; fld-vs-memory operand order of the plane sums / first dot is a VC6 tie-break that no source form moved.
 // Prepares the shadow plane for the frame: clip planes from the camera, the light-space matrices and the casters' volume.
 // original: FUN_00470940
+// 2026-12-05 (rung 10, dead-log pass): DEBUG_LOG("numpolys: %i", g_shadowTriangleCount) before the triangle-count test (1.00 position): no byte changes (3336/388), not kept.
 void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* context, Camera* camera, int unused2)
 {
     __asm { }

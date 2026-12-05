@@ -299,6 +299,7 @@ void Car::AddContact(Vec3* a, Vec3* b, float strength)
 // loop scheduling, trunk/hood inverse x87 order, and wheel-loop cursors.
 // Applies the buffered contact records (AddContact, 0x459890) to the damage state: impact statistics, dents in the
 // body, trunk and hood meshes, the four zone/wheel damages, broken lamps and the shatter flags.
+// 2026-12-05 (rung 10, dead-log pass): DEBUG_LOG("damagehits: %i", v->count) after the noDamage early-out (1.00 position): no byte changes (3715/3035), not kept.
 void Car::ProcessContacts()
 {
     ContactView* v = (ContactView*)this;

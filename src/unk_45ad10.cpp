@@ -1033,6 +1033,7 @@ struct W7_Car {
 // Tried 2026-10-30 night: hand-inlined Toe/Camber using the dt param slot as the ref temp (matches orig [ebp+8]) with base/spring1 copied to locals, and reloading wheel damage per use (114->73 insns differ); still differs: orig keeps x and spring0/base on the FPU stack across the steer math (slot/frame 0x20 vs 0x1c), a/x/y declaration order and wheel-ptr hoisting had no effect.
 // Tried 2026-11-01 re-pass: loads of spring0/toeBase into locals (all-operands-first fld) plus reusing tb as the y accumulator (y stored in the toe-base slot) 73->53 insns differ; still differs: orig interleaves the tb/sp1 int spills with the flds, frame 0x20 vs 0x1c, and wheel-matrix temp slots.
 // Round 17 (2026-11-15): rear block mirrors front (cb, sp2 int spills, then s3/cb0 fld; sp1 loaded before tb) 53 -> 41 insns, size 1404 = orig; left: frame 0x20 vs 0x1c (orig keeps sp1 slot reserved, l1 at -0x10, a1 at -0xc; declaration/scope/ref-local variants did not move it).
+// 2026-12-05 (rung 10, dead-log pass): the 1.00 twin (0x4549d0-0x454e28) has no logger call, so the 5-byte gap is not a dead-log effect.
 void Car::UpdateSteering(float dt)
 {
     W3_CarView* v = (W3_CarView*)this;
@@ -1631,6 +1632,7 @@ void Car::ApplySuspensionForces()
 // Pass 2026-11-13: 114 -> 103 insns differ (1134 -> 1152 bytes, orig 1144): W6_Rd() inline read of r[-3] reproduces the original's `fld min; fld ly; fsub st,st(1)`, local.y set after the t compute (local.x/z first), `dir.x *= (k = -t)`, vNew = V - (s*dt)*invMass. Open: a variant dropping the `ly` local (use wp[-1]) and caching Surface's nz in a local is structurally closer (582 vs 670 differing bytes, 1140 bytes) but shifts one frame slot (127 raw insns); original keeps vNew and t in separate slots.
 // Pass 2026-11-16: 103 -> 95 insns differ (1152 -> 1132 bytes): surfP no longer volatile (declared after nz), ly re-read as wp[-1] in the two comparisons. Open: one frame slot short (dropping `ly` entirely gives 586 bytes but 126 insns; a live t across vNew would fix it but needs a behaviour-changing use).
 // Per wheel: ground ray cast, suspension integration step (explicit spring/damper/bump stop), surface lookup.
+// 2026-12-05 (rung 10, dead-log pass): DEBUG_LOG("false contact") after the failed Surface() contact clear (1.00 position): no byte changes (1132/669), not kept.
 void Car::UpdateWheelContact()
 {
     W6_Car* c = (W6_Car*)this;

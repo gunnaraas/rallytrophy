@@ -24,6 +24,7 @@ static __forceinline void S4(int* m, int a, int b, int c, int d, int v) { m[a] =
 static __forceinline void S2(int* m, int a, int b, int v) { m[a] = v; m[b] = v; }
 // original: FUN_00410720
 // NONMATCHING: RALLYTROPHY 0x410720
+// 2026-12-05 (rung 10, dead-log pass): DEBUG_LOG("loading lake textures") at the top of the water-texture block (1.00 position): no byte changes (2112/895), not kept.
 #define PV p
 // Tried 2026-10-30 night: p reads via volatile pointer (PV) + kindv re-read in waterfall block gave 167->126; kind still not in edi (any non-volatile kind folds the cascade), 2-3 block store order/ push 0x30 placement and Vec2 copy order differ.
 // Tried 2026-11-01 re-pass: kind re-read as local in waterfall cmp, shared goto STORE tail for the 3 TexScroller blocks (126->106); address-taken/volatile-ptr kind, volatile-store kind, water-block tail variants no help; still differs: kind not in edi in prologue/cascade, 2/3-river store order (zero stores sit before ds loads in original), water block own store tail merges here, name-string ctor Vec2 copy order.

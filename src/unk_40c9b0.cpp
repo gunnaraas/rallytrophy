@@ -12,6 +12,7 @@
 #include "load_progress.h"
 #include "unk_414330.h"
 #include "x87_cross.h"
+#include "debug_log.h"
 
 class StageLightVector : public std::vector<StCityLight*> {
 public:
@@ -223,6 +224,8 @@ static inline const char* NameOf(void* p)    // object name (std::string at +0x1
 // 2026-11-18 (kept: state B): float ext[3]/int c[3] -> StF3/StI3 locals with empty ctor/dtor (the original's EH states 63/64/67) and the cell array as `new StCell[cells]` (EH state 69): 8648 -> 8649 bytes (orig 8656), K 5273 -> 5263. Measured, NOT kept: C = B + colModel appends via real std::string::append through a cast (struct StAppender : std::string, LEVER15; lea order now as original) 8652 bytes, K 5276; D = C + ai-path appends the same way 8655, K 5286; E = D with plain c stores (no volatile) 8655, K 5279, EH sequence `...62,64,65,64,66,67,68,67,59,69,59,70,59,71,72,73,72,78,72,74,75,74,76,77,76,79,72,80,72,71,59` (only two 59 stores differ from the original; saved as scratch/stateE.cpp in the workspace). Failed: StPathLate as a real std::string subclass (extra base EH state + inline dtor, 8689 bytes = +34 gap; Bal(N) no effect), end Bal(1) sweep 0..10 (8655..8694), BYTE lodMask (K +8). Open: frame 0x258 vs 0x250, sign/checkpoint tail cross-jump direction.
 // original: FUN_0040c9b0
 // 2026-12-04 (merge): the FPU control-word pair is 16-bit (`unsigned short`, as defined at 0x4a7d90/0x4a7da0): 5263 -> 5252.
+// 2026-12-05 (rung 10, debug-log lever: dead here): the 1.00 twin is at 0x40b330..0x40d338 (v100.py/v100log.py start at 0x40c120 is mid-function, so v100log lists 14 of 19 sites). 19 logger calls in 1.00; 3 survive in 1.01 as StageLog calls (the collision-mesh errors, already here); the 16 dropped ones are restored with DEBUG_LOG at their 1.00 positions and arguments. Result: 8649 vs 8656 bytes unchanged, 5252 -> 5253 differing bytes, insdiff output identical with and without the logs (2459 lines); single sites 1-5 give 5253, 6-19 give 5252. Macro spellings `if (0)`, `1 ? (void)0 :`, dead StageLog: same code (5252/5253); a live-looking guard: 9021 bytes. 1.00 has frame 0x22c and no SetProgress calls, so the 1.01 edit added the progress updates; frame 0x258 vs 0x250 stays open.
+// 2026-12-05 (merge): kept the eleven size-neutral restored logs; the five that cost 1 byte ("- Loading track: %s", "Store Objects", "imp obj: %s", "Track blocks", "Name check") are left out until the extra byte is understood.
 Stage::Stage(int a, int b, int c, int d)
 {
     char num[8];
@@ -526,6 +529,7 @@ Stage::Stage(int a, int b, int c, int d)
             row += AT(int, 0x194) * 0xb0;
         }
     }
+    DEBUG_LOG("Create track blocks");
     for (n = 0; AT(int, 0x3c) != 0 && n < (unsigned int)((AT(int, 0x40) - AT(int, 0x3c)) >> 2); n++) {
         StGridEntry* e = new StGridEntry(VEC(0x38)[n]);
         VEC(0x134).PushBack(e);
@@ -534,6 +538,7 @@ Stage::Stage(int a, int b, int c, int d)
     }
 
     // collision model (c.bmf)
+    DEBUG_LOG("Import collision data");
     StPathLate colModel(root);
     colModel += "models/stage";
     colModel += _itoa(stageCount, DAT_00508440, 10);
@@ -548,6 +553,7 @@ Stage::Stage(int a, int b, int c, int d)
         i++;
         label->SetProgress(((float)i / (float)(int)mf3.v38.size()) * DAT_00508480.span + DAT_00508480.start);
     }
+    DEBUG_LOG("Create collision blocks");
     for (n = 0; AT(int, 0x5c) != 0 && n < (unsigned int)((AT(int, 0x60) - AT(int, 0x5c)) >> 2); ) {
         void* o = VEC(0x58)[n];
         StColModel* m = new StColModel(o, 0);
@@ -562,6 +568,7 @@ Stage::Stage(int a, int b, int c, int d)
         n++;
         label->SetProgress(((float)(int)n / (float)total) * DAT_00508478.span + DAT_00508478.start);
     }
+    DEBUG_LOG("Create collision objects");
     for (i = 0; i < (int)mf3.v28.size(); ) {
         void* p = mf3.v28[i];
         if (IV(p, 4) == 1) {
@@ -594,17 +601,22 @@ Stage::Stage(int a, int b, int c, int d)
         label->SetProgress(((float)i / (float)(int)mf3.v28.size()) * DAT_00508470.span + DAT_00508470.start);
     }
 
+    DEBUG_LOG("Load resetpoints");
     RAW->F414b20();
     RAW->F416260();
+    DEBUG_LOG("Build objects");
     RAW->Build();
+    DEBUG_LOG("Build pvs");
     RAW->Fill();
     RAW->ScanEffects();
     RAW->F415370();
+    DEBUG_LOG("Add objects to buffer");
     AT(StModelCache, 0xf4).Preload(*(std::vector<void*>*)&VEC(0x68));
     for (n = 0; AT(int, 0x3c) != 0 && n < (unsigned int)((AT(int, 0x40) - AT(int, 0x3c)) >> 2); n++)
         AT(StModelCache, 0xf4).Release(VEC(0x38)[n]);
     AT(StModelCache, 0xf4).Release(AT(void*, 0x18));
     RestoreSceneControlWord(fpcw);
+    DEBUG_LOG("init environment");
     RAW->SetTextures((const std::string*)&texDir);
     AT(StAiPath*, 0x1368) = new StAiPath;
     if (d != 0) {
@@ -612,7 +624,9 @@ Stage::Stage(int a, int b, int c, int d)
         ai += "data/stage";
         ai += _itoa(stageCount, DAT_00508440, 10);
         ai += ".ai";
+        DEBUG_LOG("load aidata: %s", ai.c_str());
         AT(StAiPath*, 0x1368)->Load(ai.c_str());
+        DEBUG_LOG("aidata ok");
     }
     RAW->LoadAnimals();
     RAW->Finish();

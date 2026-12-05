@@ -13,6 +13,7 @@
 #include "unk_468c40.h"
 #include <math.h>
 #include <stdlib.h>
+#include "debug_log.h"
 #include <string.h>
 #include <stdlib.h>
 #include <string.h>
@@ -319,17 +320,20 @@ struct TexView {
 // Tried 2026-11-01 re-pass: `number` was too big; VC6 sorts large locals to the bottom, so char number[0x28] sat below driverDir and grew the frame by 0x1c; char number[12] (the _itoa max for an int) matches the frame size 0x1bc and the ModelFile slots (1124->1102 insns, 13556 bytes); still differs: number sits at -0x88 not -0x70 (orig has it above the 12-byte Vec3 slots), plus const-store register choice and Bal/inline budget. Block-scoping number or the CarPath temps, driverDir hoisting, int[3] views change nothing.
 // 2026-11-13 pass: 1102 -> 1047 insns differ, 13556 -> 13606 bytes (orig 13705). Material names are a std::string-like sub-object (MatName::c_str(), so VC6 reloads the pointer at each strcmp instead of CSE'ing it into edi); wheel inertia/1-over-inertia through a local float (fld/fst/fdiv st,st(1) shape); setup[2]-indexed copies through Set2f/Set3f inline setters (args evaluated right to left = original's fld/fld/fstp/fstp pairs). Open: setup[2] reloaded between single copies, dead-param slot order (a18/c1c/w/bodyPart), tyreLod base 8 bytes high, 1ec4 |= folded to mov.
 // 2026-12-05 (rung 10, eax/cl string lead): all three inline _Grow sites now have the original's ptr/refcount registers. The late path copy (copy ctor) calls _Tidy(false) after --Refcnt (orig `push edi; jmp`), not three stores: GrowCall dropped for GrowCallTidyCall; CarString::c_str written `ptr == 0 ? "" : ptr` (orig's cmp/mov 0/je/mov shape). 13606 -> 13597 bytes (the 3 stores were 9 bytes too many), insdiff --norm changed lines 1588 -> 1525. The append's copy-ctor `ptr[len = n] = 0` still gets [ecx+eax] for the orig's [eax+ecx] (assign/EosInline/comma forms: no change).
+// 2026-12-05 (rung 10, debug-log lever): the 1.00 twin really starts at 0x4583b0 (v100.py/v100log.py locate 0x4590c0, mid-function) and has 29 logger calls, all restored with DEBUG_LOG at their 1.00 positions. Logs alone: size unchanged (13597), insdiff --norm 1525 -> 1487. Three clears are unrolled loops with their own zero register in the original (xor reg,reg + stores): the four ints at 0x1c73c and the tyreLod[]/tyre[] arrays (two loops after the part-pointer initialisers; the part-sort prologue now matches except for slots); first argument stores reordered (ownsCaches, damaged, model, slot, flags: loads f/g/c as the original, last two stores still swapped). Now 13601 bytes, 9780 -> 9097 differing, --norm 1525 -> 1079, raw 2089. Open leads: (1) frame: the original has number[8] at -0x70 above tyreLod plus ONE more 4-byte slot: lampA (the 0x1088 copy used by the generic "#E" arm) sits alone at -0x8c while lampB is a register copy (mov ecx,edx) at -0x30; ours merges lampA/lampB, so number[8] gives frame 0x1b8 (1.00 size) and number[12] hides it. Any lampB redefinition un-merges them and gives 0x1bc with lampA at -0x8c, but no neutral spelling found (lampB = lampA, chained assign, const, unsigned, 4-byte struct, const-ref setter, member read in the loop all merge; float locals give fld/fstp). (2) vec1bcc4.push_back(node->data) for the hand insert twin gives the original's second copy loop (19 missing instructions) but VC6 then inlines _Construct/_Ucopy/_Ufill everywhere (13602 bytes, --norm 1274): needs the CarString twins as real std::string first so the inline budget is spent as in the original. (3) hood/trunk identity: per matrix the original stores ones 5,0,15,10 then zeros 2,1,4,9,3,7,6,11,8,14,13,12, trunk lagging hood; a RawMatrix::SetIdentity-shaped helper gives 15,10,5,0 and hoists only m[9] (no gain). (4) member-ctor block: eax/ecx/edx rotation starts at vec1430's allocator byte (orig stores al before loading 0x11). No logger calls in the 1.00 twins of LoadCarIni/LoadTiresIni/LoadTextures/dtor, so their pads stay.
 // SYMBOL: ??0CarObject@@QAE@PAVCarTextureCache@@HHHHHI@Z
 CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
 {
     // ---- phase B/C: counters, the shared caches, default values ----
     int i;
     DAT_00508f60++;
-    slot = f;
     ownsCaches = 0;
+    DEBUG_LOG("create car");
     damaged = 0;
-    flags = g;
     model = c;
+    slot = f;
+    flags = g;
+    DEBUG_LOG("detail level");
     if (a) {
         modelCache = (CarModelCache*)((BYTE*)DAT_0056b0c8 + 0x139424);
         textureCache = a;
@@ -363,10 +367,10 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     CF(int, 0x8) = 2;
     CF(int, 0x1c730) = 0;
     CF(int, 0x1c734) = 0;
-    CF(int, 0x1c73c) = 0;
-    CF(int, 0x1c740) = 0;
-    CF(int, 0x1c744) = 0;
-    CF(int, 0x1c748) = 0;
+    for (i = 0; i < 4; i++) {
+        CF(int, 0x1c73c + i * 4) = 0;
+    }
+    DEBUG_LOG("hood/trunk settings");
     CF(float, 0x1f84) = 1.0f;
     CF(float, 0x1f70) = 1.0f;
     CF(float, 0x1fac) = 1.0f;
@@ -473,10 +477,12 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     for (i = 0; i < 4; i++) {
         shadowTyre[i] = 0;
     }
+    DEBUG_LOG("lights");
     for (i = 0; i < 3; i++) {
         glow[2 + i] = 0;
         glow[5 + i] = 0;
     }
+    DEBUG_LOG("reset collisionlist");
     glow[0] = 0;
     glow[1] = 0;
     unk1be94 = 0;
@@ -491,9 +497,11 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     _itoa(b, number, 10);
     dir.AppendOut(number, strlen(number));
     dir.AppendInline("/");
+    DEBUG_LOG("load settings");
     LoadCarIni(CarPath(dir, "car.ini").c_str(), DAT_004fb130[b]);
     drivetrain.LoadConfig(CarPath(dir, "engine.ini").c_str(), DAT_004fb188[b]);
     LoadTiresIni(CarPath(dir, "tires.ini").c_str(), DAT_004fb1e0[b]);
+    DEBUG_LOG("load materials");
     LoadTextures(dir);
     CtorPathString modelPath = JoinPath(dir, "model.bmf");
     CtorPathString collisionPath = JoinPath(dir, "collision.bmf");
@@ -510,12 +518,6 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     // ---- phase E: sort the parts of the model by name ----
     ModelFilePart* tyre[4];
     ModelFilePart* tyreLod[4];
-    tyreLod[0] = 0;
-    tyre[0] = 0;
-    tyreLod[1] = 0;
-    tyre[1] = 0;
-    tyreLod[2] = 0;
-    tyre[2] = 0;
     ModelFilePart* bodyPart = 0;
     ModelFilePart* bodyLod = 0;
     ModelFilePart* trunkPart = 0;
@@ -524,8 +526,12 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     ModelFilePart* crashPart = 0;
     ModelFilePart* trunkCrashPart = 0;
     ModelFilePart* hoodCrashPart = 0;
-    tyreLod[3] = 0;
-    tyre[3] = 0;
+    for (i = 0; i < 4; i++) {
+        tyreLod[i] = 0;
+    }
+    for (i = 0; i < 4; i++) {
+        tyre[i] = 0;
+    }
     for (i = 0; i < (int)modelFile.parts.size(); i++) {
         ModelFilePart* part = modelFile.parts[i];
         part->bits = 1 << DAT_00508f60;
@@ -535,50 +541,68 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
         }
         if (!strcmp(name, "body")) {
             bodyPart = part;
+            DEBUG_LOG("body imported");
         } else if (!strcmp(name, "body_lod")) {
             bodyLod = part;
+            DEBUG_LOG("lod imported");
         } else if (!strcmp(name, "hood")) {
             hoodMatrix = part->matrix;
             hoodPart = part;
+            DEBUG_LOG("hood imported");
         } else if (!strcmp(name, "trunk")) {
             trunkMatrix = part->matrix;
             trunkPart = part;
+            DEBUG_LOG("trunk imported");
         } else if (!strcmp(name, "wipers")) {
             wipers = new ModelObject(part);
+            DEBUG_LOG("wipers imported");
         } else if (!strcmp(name, "interior_lo")) {
             interiorLo = new ModelObject(part);
+            DEBUG_LOG("interior imported");
         } else if (!strcmp(name, "interior_hi")) {
             interiorHiPart = part;
         } else if (!strcmp(name, "steering_wheel_lo")) {
             steeringLo = new ModelObject(part);
+            DEBUG_LOG("lo-wheel imported");
         } else if (!strcmp(name, "steering_wheel_hi")) {
             steeringHi = new ModelObject(part);
+            DEBUG_LOG("hi-wheel imported");
         } else if (!strcmp(name, "indicator_rpm")) {
             indicatorRpm = new ModelObject(part);
             vec2068.x = part->matrix.m[8];
             vec2068.y = part->matrix.m[9];
             vec2068.z = part->matrix.m[10];
+            DEBUG_LOG("rpm indicators imported");
         } else if (!strcmp(name, "indicator_speed")) {
             indicatorSpeed = new ModelObject(part);
             vec205c.x = part->matrix.m[8];
             vec205c.y = part->matrix.m[9];
             vec205c.z = part->matrix.m[10];
+            DEBUG_LOG("speed indicators imported");
         } else if (!strcmp(name, "tire_fl")) {
             tyre[0] = part;
+            DEBUG_LOG("fl tire imported");
         } else if (!strcmp(name, "tire_fr")) {
             tyre[1] = part;
+            DEBUG_LOG("fr tire imported");
         } else if (!strcmp(name, "tire_rr")) {
             tyre[2] = part;
+            DEBUG_LOG("rr tire imported");
         } else if (!strcmp(name, "tire_rl")) {
             tyre[3] = part;
+            DEBUG_LOG("rl tire imported");
         } else if (!strcmp(name, "tire_fl_lod")) {
             tyreLod[0] = part;
+            DEBUG_LOG("fl lod tire imported");
         } else if (!strcmp(name, "tire_fr_lod")) {
             tyreLod[1] = part;
+            DEBUG_LOG("fr lod tire imported");
         } else if (!strcmp(name, "tire_rl_lod")) {
             tyreLod[3] = part;
+            DEBUG_LOG("rl lod tire imported");
         } else if (!strcmp(name, "tire_rr_lod")) {
             tyreLod[2] = part;
+            DEBUG_LOG("rr lod tire imported");
         } else if (!strcmp(name, "shadow_tire_fl")) {
             shadowTyre[0] = new ModelObject(part);
         } else if (!strcmp(name, "shadow_tire_fr")) {
@@ -1157,6 +1181,7 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     if (hoodCrash) {
         meshes.Add(((ModelFilePart*)hoodCrash)->FirstMesh());
     }
+    DEBUG_LOG("add to batch cache");
     if (kind != 1 && (row->noLod || !DAT_0050145c)) {
         if (body) {
             modelCache->Release(body);
@@ -1211,7 +1236,9 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     FUN_00466520(2);
     FUN_00466590(2);
     FUN_00466610(2);
+    DEBUG_LOG("reset race");
     Reset();
+    DEBUG_LOG("repair car");
     FUN_0048e660();
     FUN_0045a850();
     for (node = ((CarList<MaterialSprite*>::Node*)&materials)->Next(); node; node = node->Next()) {
@@ -1220,6 +1247,7 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
         copy->Assign(orig);
         materials3.AddTail(copy);
     }
+    DEBUG_LOG("car create ok");
     ResetMessage();
 }
 

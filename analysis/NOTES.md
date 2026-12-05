@@ -1369,3 +1369,14 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
     parameters (all groups, not a subset) and move early-loaded int assignments first (ParallelShadow::Create).
   - A float result's fstp sinking past the next call's argument loads: store it through an inline setter (RecPool::Push).
   - Store order pinned via sub-object accessors returning a pointer (Car::FUN_004658a0, as Sky::AddLayer).
+- Iteration 39 (2026-12-05), debug-log lever results:
+  - Restored 1.00 logs changed bytes only where they shift STL inline decisions (LoadSample); in eight other functions
+    they were byte-neutral, and in Stage::Stage five of them cost a byte. The 1.00 logger 0x470cf0 is an empty `ret`.
+    Dead logs move _Eos decisions non-monotonically (0 and 3 logs gave the same code in LoadSoundFiles).
+  - The inline budget counts inline CALLS: plain std::string in LoadSoundFiles needed exactly 3 more inline calls than
+    our source to get the original's call pattern (unidentified).
+  - Frame slots are ordered by reference count BEFORE tail merging: one extra reference in a branch (`before += progress`
+    in each branch, merged by VC6) moves a variable's slot (Slot6).
+  - tools/v100.py locates the 1.00 twin of very large functions mid-function (Stage 0x40c9b0 -> real 1.00 0x40b330;
+    CarObject 0x45e480 -> real 0x4583b0); v100log then undercounts. Check the prologue by hand for big functions.
+  - Hand-unrolled clear stores where the original has `xor reg,reg` per group: they were loops (CarObject).

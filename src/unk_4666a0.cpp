@@ -72,6 +72,7 @@ ConfigKey SoundKeys[25] = {
 // Same size (2361) and instruction stream; only the scheduling of the is3D/loop byte stores differs in the
 // six SetRange blocks of the slot and crash sources (the original places the first store between the two
 // float pushes, this build after them). The first loop, strings, EH states and registers all match.
+// 2026-12-05 (rung 10, dead-log pass): DEBUG_LOG("audioinit") first (1.00 position): no byte changes (162); plain std::string (dir + name, std::string name) with the log inlines operator+ everywhere (3314 bytes): not kept.
 void Car::InitSounds(const std::string& dir)
 {
     CarSoundView* v = (CarSoundView*)this;
