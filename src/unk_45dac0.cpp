@@ -58,7 +58,18 @@ void BarycentricWeights(const SunVertex* a, const SunVertex* b, const SunVertex*
     __asm fstp dword ptr [eax+4]
 
 struct SunMeshV { BYTE unk0[0x30]; std::vector<SunPart*> parts; };
-// NONMATCHING: RALLYTROPHY 0x45dac0
+// False when p is more than r below the centre c, or outside the vertical cylinder of radius r around it.
+static inline bool SphereHit(const float* c, float r, const Vec3& p)
+{
+    if (c[1] - p.y > r) {
+        return false;
+    }
+    float tx = p.x - c[0];
+    float tz = p.z - c[2];
+    return !(tx * tx + tz * tz > r * r);
+}
+// FUNCTION: RALLYTROPHY 0x45dac0
+// Was: NONMATCHING, 102 of 921 bytes differing (cursor/index registers, cand and hit store order).
 // One advancing triangle-record cursor for plane fields and nx, alongside the separately advancing tri pointer,
 // cuts the differing-byte count from 468 to 403. A volatile WORD read assigned to int preserves the target's later
 // count-load order and 32-bit decrement (422→403). The earlier 422-difference cursor-only variant was invalid
@@ -77,6 +88,12 @@ struct SunMeshV { BYTE unk0[0x30]; std::vector<SunPart*> parts; };
 // signed i, hit field-wise, cand = p.
 // 2026-11-18: h as h = z*q[-4]; h += y*ny; h += x*nx (op= statements) 74 -> 72 raw, 921 bytes. No gain: ny via q[-5] (124, size changes), cand x/z-first or cand = p (76-114), cy after c, literal eps (174), while(n-- >1) (150).
 // 2026-11-18 (agent): cand built x, z, then y as `cand.y = p.y; cand.y -= t;` 105 -> 102 bytes (921 exact). No gain: cand.y=(float)double (104), int-cast copies (106), y after c (102/106), ny via q[-5] alone or in a 64-subset plain-copy search of the h scalars (123+, outer registers swap), 22 permutations of the n/verts/idx/tri load statements (110+ or size change), q declared before n, for(;;) count.
+// 2026-12-05 (rung 10): exact. The record cursor at +0x18 is VC6 strength reduction of indexed access (list[j].field),
+// not a hand-walked float pointer; only tri (nx, the call, hitTri) walks. Its base offset is the second-earliest
+// "last referenced" field, so cz as base means the sphere test read cx/cy/cz through one centre pointer in an inline
+// helper (SphereHit). Also `Vec3 cand(p); cand.y -= t;`, hit = cand before hits++, `for (j = 0; j != n; ...)`.
+// No gain on the way: all fields indexed with &list[j] for the call (944 bytes), (*tris)[i][j] (979), continue-style exits,
+// helper taking the record or three float references (base stays +0x14).
 float Car::SunFactor(void* models)
 {
     SunModels* list = (SunModels*)models;
@@ -125,47 +142,36 @@ float Car::SunFactor(void* models)
                 continue;
             }
             float eps = 0.00001f;
-            const float* q = &tri->cz;
-            do {
-                if (*(int*)&q[-5] >= *(int*)&eps) {
-                    float r = q[1];
-                    if (!(q[-1] - p.y > r)) {
-                        float tx = p.x - q[-2];
-                        float tz = p.z - q[0];
-                        if (!(tx * tx + tz * tz > r * r)) {
-                            float h = p.z * q[-4];
-                            h += p.y * tri->ny;
-                            h += p.x * tri->nx;
-                            h = h - q[-3];
-                            if (!(*(unsigned*)&h & 0x80000000)) {
-                                float t = h / q[-5];
-                                if (!(t > best)) {
-                                    Vec3 cand;
-                                    cand.x = p.x;
-                                    cand.z = p.z;
-                                    cand.y = p.y;
-                                    cand.y -= t;
-                                    const SunVertex* c = &verts[idx[2]];
-                                    const SunVertex* b = &verts[idx[1]];
-                                    const SunVertex* a = &verts[idx[0]];
-                                    if (PointInTriangle(&cand, tri, a, b, c)) {
-                                        best = t;
-                                        hitTri = tri;
-                                        hitA = a;
-                                        hitB = b;
-                                        hitC = c;
-                                        hits++;
-                                        hit = cand;
-                                    }
+            const SunTri* list = tri; // read by index; tri walks alongside for nx and the call
+            for (int j = 0; j != n; j++, tri++, idx += 3) {
+                if (*(int*)&list[j].ny >= *(int*)&eps) {
+                    if (SphereHit(&list[j].cx, list[j].radius, p)) {
+                        float h = p.z * list[j].nz;
+                        h += p.y * list[j].ny;
+                        h += p.x * tri->nx;
+                        h = h - list[j].d;
+                        if (!(*(unsigned*)&h & 0x80000000)) {
+                            float t = h / list[j].ny;
+                            if (!(t > best)) {
+                                Vec3 cand(p);
+                                cand.y -= t;
+                                const SunVertex* c = &verts[idx[2]];
+                                const SunVertex* b = &verts[idx[1]];
+                                const SunVertex* a = &verts[idx[0]];
+                                if (PointInTriangle(&cand, tri, a, b, c)) {
+                                    best = t;
+                                    hitTri = tri;
+                                    hitA = a;
+                                    hitB = b;
+                                    hitC = c;
+                                    hit = cand;
+                                    hits++;
                                 }
                             }
                         }
                     }
                 }
-                q += 8;
-                tri++;
-                idx += 3;
-            } while (--n);
+            }
         }
     }
     if (hitTri) {

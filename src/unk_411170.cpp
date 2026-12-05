@@ -240,6 +240,7 @@ struct XS : std::string {
 // Tried 2026-10-31 re-pass: declaration order of cfg/fog/col/buf/name (all permutations tried) never moves cfg off ebp-0x20 (frame stays 0x84); block-scoped buf, buf in a forceinline helper, loop counter volatile (sizes 8613/8593 closer but insns differ rises) and a RoundF macro with function-scope float temp (size 9042) all no help; the original has the inlined RoundF float spill at ebp-0x10 and r temps at the top of the frame with cfg lowest, ours puts them below cfg.
 // 2026-11-11: itoa buffer char buf[12] (was 32) gives the original frame (sub esp,0x70): 5221 -> 1258 bytes differ, 579 -> 209 insns.
 // 2026-11-13: T7-T9Sound assign = _Grow expanded with max_size/_Tidy/_Copy/_Eos as calls (XS::Asg), AppS uses std::string::npos, 0 < n, char_traits::copy into a local dest: 1258 -> 490 bytes, 209 -> 124 insns, size 8584 -> 8615 (orig 8628). Left: original keeps constant 0 in edi across the tail (loop counter spills to [ebp+8], p reuses this/ebx; ours puts i/p/level in ebx/esi/edi), SunColor multiply scheduling.
+// 2026-12-05 (rung 10, eax/cl string lead): not this shape; the string sites' registers already match. The gap is the tail's edi = 0 register constant (cmp eax,edi / push edi / sub eax,edi for case 0) with the loop counter in the dead path slot. No edit.
 void StageConfigLoader::LoadConfig(const char* path)
 {
     const int* r_;

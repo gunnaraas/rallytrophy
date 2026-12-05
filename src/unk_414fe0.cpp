@@ -16,38 +16,55 @@ inline int FloatToInt(float f)
 
 #define AT(T, off) (*(T*)((BYTE*)this + (off)))
 
+// VC6 basic_string::_Refcnt, _Grow (n, no trim) and _Freeze, with max_size/_Copy/_Eos/_Tidy left out of line.
+static __forceinline unsigned char& Refcnt(const char* p) { return ((unsigned char*)p)[-1]; }
+
+static __forceinline bool Grow(PlaceStr* s, unsigned int n)
+{
+    if (s->MaxSize() < n)
+        PlaceStr::Xlen();
+    if (s->ptr != 0 && Refcnt(s->ptr) != 0 && Refcnt(s->ptr) != 255) {
+        if (n == 0) {
+            --Refcnt(s->ptr), s->Tidy(0);
+            return false;
+        }
+        s->Copy(n);
+        return true;
+    }
+    if (n == 0) {
+        if (s->ptr != 0)
+            s->Eos(0);
+        return false;
+    }
+    if (s->res < n)
+        s->Copy(n);
+    return true;
+}
+
+static __forceinline void Freeze(PlaceStr* s)
+{
+    if (s->ptr != 0 && Refcnt(s->ptr) != 0 && Refcnt(s->ptr) != 255)
+        Grow(s, s->len);
+    if (s->ptr != 0)
+        Refcnt(s->ptr) = 255;
+}
+
 __forceinline const char* PlaceStr::Chars6()
 {
-    unsigned int n = len;
-    if (n < 6 || ptr == 0)
+    if (len < 6 || ptr == 0)
         return "";
-    char c;
-    if (ptr[-1] != 0 && ptr[-1] != (char)0xff) {
-        if (MaxSize() < n)
-            Xlen();
-        if (ptr != 0 && (c = ptr[-1]) != 0 && c != (char)0xff) {
-            if (n == 0) {
-                ptr[-1] = c - 1;
-                Tidy(0);
-            } else
-                Copy(n);
-        } else if (n == 0) {
-            if (ptr != 0)
-                Eos(0);
-        } else if (res < n)
-            Copy(n);
-    }
-    if (ptr != 0)
-        ptr[-1] = (char)0xff;
+    Freeze(this);
     return ptr + 6;
 }
 
-// NONMATCHING: RALLYTROPHY 0x414fe0
-// Built 204 vs original 205 bytes: in the inlined Chars6 the original keeps the buffer pointer in eax and the character in cl
+// FUNCTION: RALLYTROPHY 0x414fe0
+// Was: NONMATCHING: built 204 vs original 205 bytes: in the inlined Chars6 the original keeps the buffer pointer in eax and the character in cl
 // (cmp cl,0xff = 3 bytes); we get ecx/al. Tried ~15 forms (p vs ptr locals, c scope/type, branch order).
 // 2026-12-03: also tried unsigned c, p/q pointer locals, c in first test, split c reads, swapped Copy/Tidy branches, register c: no change.
 // 2026-12-03 (rung 2): ~45 more variants (RC refcount macro/unsigned char, Shared() helper, c scope/init/int, ptr locals, MaxSize forms, branch order): all 204 bytes; only n!=0-first else-if reaches 205 but changes layout (worse).
 // 2026-12-03: real std::string (name[6], at(6), c_str, begin) inlines _Tidy/_Copy: 148-165 bytes, no use. Faithful VC6 _Grow(n,trim)/_Freeze inline members: 204 again (identical code).
+// 2026-12-05 (rung 10): exact. Twins (0x4af270 real std::string, 0x402650, 0x4130ff) show the eax/cl shape; Chars6 written as
+// VC6 operator[] (len < 6 || ptr == 0), _Freeze and _Grow(len) with an unsigned char& Refcnt helper instead of a cached char.
 // Stores the placement's position (f[5..7]) into the checkpoint slot numbered by the 7th character of its 7-character
 // name ('0'-based digit; slot 0 for other names).
 void StageSounds::FUN_00414fe0(PlaceObj* o)

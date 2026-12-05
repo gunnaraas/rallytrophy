@@ -15,15 +15,15 @@ _Updated 2026-12-05 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 1915 / 2085 (91.85%) | 457,505 / 742,384 (61.63%) |
-| &nbsp;&nbsp;of which C++ | 1904 / 2085 (91.32%) | 453,517 / 742,384 (61.09%) |
+| Byte-exact | 1922 / 2085 (92.18%) | 464,221 / 742,384 (62.53%) |
+| &nbsp;&nbsp;of which C++ | 1911 / 2085 (91.65%) | 460,233 / 742,384 (61.99%) |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 11 | 3,988 |
-| Written, not yet exact | 170 | 284,879 |
+| Written, not yet exact | 163 | 278,163 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     ██████████████████░░░░░░░░░░░░ 61.09% of code bytes
-exact   ██████████████████░░░░░░░░░░░░ 61.63% of code bytes
+C++     ███████████████████░░░░░░░░░░░ 61.99% of code bytes
+exact   ███████████████████░░░░░░░░░░░ 62.53% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -36,7 +36,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Startup helpers | `0x401000`–`0x404d50` | 61 / 66 / 66 | 74.2% | 100.0% | `████████████` |
 | Language / text table | `0x404d50`–`0x405580` | 13 / 13 / 13 | 100.0% | 100.0% | `████████████` |
 | Config files | `0x405580`–`0x409690` | 32 / 34 / 34 | 91.3% | 100.0% | `████████████` |
-| Stage scene and collision | `0x409690`–`0x420490` | 172 / 201 / 201 | 29.2% | 100.0% | `████████████` |
+| Stage scene and collision | `0x409690`–`0x420490` | 173 / 201 / 201 | 29.4% | 100.0% | `████████████` |
 | StageTable/control/credits screens | `0x420490`–`0x4266c0` | 37 / 39 / 39 | 80.3% | 100.0% | `████████████` |
 | Mode select screen | `0x4266c0`–`0x427600` | 9 / 9 / 9 | 100.0% | 100.0% | `████████████` |
 | Game settings screen | `0x427600`–`0x4295c0` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |
@@ -47,7 +47,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | MenuScreen base | `0x437ea0`–`0x439080` | 59 / 59 / 59 | 100.0% | 100.0% | `████████████` |
 | Rect helpers | `0x439080`–`0x439170` | 5 / 5 / 5 | 100.0% | 100.0% | `████████████` |
 | MenuScreenA48 | `0x439170`–`0x43a390` | 9 / 9 / 9 | 100.0% | 100.0% | `████████████` |
-| Lobby screen | `0x43a390`–`0x43c590` | 9 / 12 / 12 | 17.2% | 100.0% | `████████████` |
+| Lobby screen | `0x43a390`–`0x43c590` | 11 / 12 / 12 | 41.8% | 100.0% | `████████████` |
 | Menu manager | `0x43c590`–`0x43d770` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |
 | Player-name screen | `0x43d770`–`0x43f9e0` | 15 / 16 / 16 | 56.3% | 100.0% | `████████████` |
 | Race options screen | `0x43f9e0`–`0x441370` | 10 / 10 / 10 | 100.0% | 100.0% | `████████████` |
@@ -66,7 +66,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Car environment map | `0x459230`–`0x459890` | 7 / 7 / 7 | 100.0% | 100.0% | `████████████` |
 | Car damage and contacts | `0x459890`–`0x45ad10` | 15 / 17 / 17 | 25.1% | 100.0% | `████████████` |
 | Car update and physics | `0x45ad10`–`0x45dac0` | 9 / 14 / 14 | 22.8% | 100.0% | `████████████` |
-| Car sun factor | `0x45dac0`–`0x45de90` | 2 / 3 / 3 | 3.9% | 100.0% | `████████████` |
+| Car sun factor | `0x45dac0`–`0x45de90` | 3 / 3 / 3 | 100.0% | 100.0% | `████████████` |
 | Car lights update | `0x45de90`–`0x45e480` | 3 / 3 / 3 | 100.0% | 100.0% | `████████████` |
 | Car constructor file | `0x45e480`–`0x464ab0` | 20 / 24 / 24 | 10.0% | 100.0% | `████████████` |
 | Rear-view mirror | `0x464ab0`–`0x4654c0` | 27 / 27 / 27 | 100.0% | 100.0% | `████████████` |
@@ -88,7 +88,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Rain and view-matrix inverse | `0x472c90`–`0x4741a0` | 9 / 10 / 10 | 37.7% | 100.0% | `████████████` |
 | Skid marks | `0x4741a0`–`0x474c50` | 10 / 12 / 12 | 57.0% | 100.0% | `████████████` |
 | Snowfall | `0x474c50`–`0x4758b0` | 6 / 7 / 7 | 88.1% | 100.0% | `████████████` |
-| Sky | `0x4758b0`–`0x476490` | 12 / 14 / 14 | 43.7% | 100.0% | `████████████` |
+| Sky | `0x4758b0`–`0x476490` | 13 / 14 / 14 | 51.1% | 100.0% | `████████████` |
 | Texture scroller and window rain | `0x476490`–`0x477370` | 18 / 19 / 19 | 74.9% | 100.0% | `████████████` |
 | Wheel spray | `0x477370`–`0x478020` | 13 / 13 / 13 | 100.0% | 100.0% | `████████████` |
 | Exhaust smoke | `0x478020`–`0x478870` | 11 / 12 / 12 | 80.0% | 100.0% | `████████████` |
@@ -102,7 +102,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Single-player race mode | `0x4807d0`–`0x481390` | 12 / 13 / 13 | 63.2% | 100.0% | `████████████` |
 | Network race mode | `0x481390`–`0x4843e0` | 50 / 53 / 53 | 75.4% | 100.0% | `████████████` |
 | Networking / DirectPlay | `0x4843e0`–`0x4856e0` | 17 / 19 / 19 | 70.7% | 100.0% | `████████████` |
-| Race-mode base class | `0x4856e0`–`0x48f130` | 117 / 124 / 124 | 64.1% | 100.0% | `████████████` |
+| Race-mode base class | `0x4856e0`–`0x48f130` | 118 / 124 / 124 | 71.3% | 100.0% | `████████████` |
 | Replay race mode | `0x48f130`–`0x48f670` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |
 | Ghost race mode | `0x48f670`–`0x48fe20` | 18 / 18 / 18 | 100.0% | 100.0% | `████████████` |
 | Record table (highscores) | `0x48fe20`–`0x490950` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |
@@ -130,7 +130,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Renderer plugin loader | `0x4bbdf0`–`0x4bc210` | 5 / 5 / 5 | 100.0% | 100.0% | `████████████` |
 | Command line | `0x4bc210`–`0x4bc360` | 3 / 3 / 3 | 100.0% | 100.0% | `████████████` |
 | Draw queue and vector helpers | `0x4bc360`–`0x4bcfc7` | 9 / 10 / 10 | 78.5% | 100.0% | `████████████` |
-| Outside mapped modules |  | 52 / 60 / 60 | 54.7% | 100.0% | `████████████` |
+| Outside mapped modules |  | 53 / 60 / 60 | 58.1% | 100.0% | `████████████` |
 <!-- progress:end -->
 
 `// FUNCTION:` marks a function that has passed the byte matcher;

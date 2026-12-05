@@ -142,7 +142,17 @@ Screen1378::~Screen1378()
     Release();
 }
 
-// NONMATCHING: RALLYTROPHY 0x43a490
+// Fills a four-float colour of a sprite (as RM_Quad in unk_4856e0.cpp).
+static inline void L_Quad(float* v, float f)
+{
+    v[0] = f;
+    v[1] = f;
+    v[2] = f;
+    v[3] = f;
+}
+
+// FUNCTION: RALLYTROPHY 0x43a490
+// Was: NONMATCHING (432 bytes, 92 differing): VC6 EH-state, field-store order and register allocation differed.
 // 2026-11-18 (not kept; merged in iteration 3 by mistake and reverted the same day): G4 four-store helper for the 60/40 groups + second->9c right after first->9c + stores in the original's emission order was reported as 24 -> 22 raw at 432 bytes, but actually builds 426 bytes with 124 differing bytes (was 97). ~40 other helper/chain/two-object forms: 28-35 raw lines. Without the volatile casts on first->18/1c/24 every helper form is worse.
 // 2026-11-18 (iter 8): volatile on first->unk18/unk1c removed (97 -> 92 diff bytes, 432 B); volatile on unk24 kept (removing: 108). All-chained pair stores, 24-helpers, T40/P24 helpers, late second: 107-159 bytes, chained forms shrink to 426 B.
 // Setup resource initialization and the two Sprite layouts are reconstructed; VC6 EH-state, field-store order,
@@ -150,6 +160,9 @@ Screen1378::~Screen1378()
 // Tried 2026-10-30 night: ~300 store-order/volatile-cast variants; size now matches, but original interleaves the 0xe/0xf/5/6 immediate stores with the second sprite early and VC6 sinks them.
 // Tried 2026-10-31 re-pass: interleaved first/second 9c/98/60/18/1c store order (16 insns, size 426); permute.py -r 40 best stayed at 12 insns, no MATCH; orig emits second->9c right after first->9c and spills ebp to [esp+1c] between, which VC6 scheduling keeps sinking.
 // Tried 2026-11-16 (round 20): ~17 more order/volatile/alias variants (original store order incl. s->9c early, member-cast second, local-from-new aliases): none below 12 insns / 97 bytes; the EH state=-1 store (ebp spill) is what VC6 hoists above first->9c, orig keeps it after.
+// 2026-12-05 (rung 10): EXACT. Style stores through the members (`unk24->...`) instead of local copies keep each
+// sprite's stores in source order (locals let VC6 sink the successor-less ones), and the colours through an inline
+// four-store helper; per sprite 9c, 98, colour 60, (18, colour 40 | colour 40, 18), 1c, 24. Found on a 40-line bench.
 void Screen1378::Setup(MenuGame* game)
 {
     if (m_state) {
@@ -157,39 +170,24 @@ void Screen1378::Setup(MenuGame* game)
     }
     unk24 = new Sprite;
     unk28 = new Sprite;
-    static_cast<Sprite*>(unk24)->texture = new Texture("data/menu/network_box1.tga", 0x841, 1);
-    static_cast<Sprite*>(unk28)->texture = new Texture("data/menu/network_box2.tga", 0x841, 1);
-
-    Sprite* first = static_cast<Sprite*>(unk24);
-    Sprite* second = static_cast<Sprite*>(unk28);
-    first->unk9c = 0xe;
-    first->unk98 = 0xf;
-    first->unk60[0] = 1.0f;
-    first->unk60[1] = 1.0f;
-    first->unk60[2] = 1.0f;
-    first->unk60[3] = 1.0f;
-    first->unk18 = 5;
-    first->unk1c = 6;
-    first->unk40[0] = 1.0f;
-    first->unk40[1] = 1.0f;
-    first->unk40[2] = 1.0f;
-    first->unk40[3] = 1.0f;
-    ((volatile Sprite*)first)->unk24 = 2;
-    second->unk9c = 0xe;
-    second->unk98 = 0xf;
-    second->unk60[0] = 1.0f;
-    second->unk60[1] = 1.0f;
-    second->unk60[2] = 1.0f;
-    second->unk60[3] = 1.0f;
-    second->unk18 = 5;
-    second->unk1c = 6;
-    second->unk40[0] = 1.0f;
-    second->unk40[1] = 1.0f;
-    second->unk40[2] = 1.0f;
-    second->unk40[3] = 1.0f;
-    second->unk24 = 2;
-    first->texture->Upload(DAT_0056b0ac);
-    second->texture->Upload(DAT_0056b0ac);
+    unk24->texture = new Texture("data/menu/network_box1.tga", 0x841, 1);
+    unk28->texture = new Texture("data/menu/network_box2.tga", 0x841, 1);
+    unk24->unk9c = 0xe;
+    unk24->unk98 = 0xf;
+    L_Quad(unk24->unk60, 1.0f);
+    unk24->unk18 = 5;
+    L_Quad(unk24->unk40, 1.0f);
+    unk24->unk1c = 6;
+    unk24->unk24 = 2;
+    unk28->unk9c = 0xe;
+    unk28->unk98 = 0xf;
+    L_Quad(unk28->unk60, 1.0f);
+    L_Quad(unk28->unk40, 1.0f);
+    unk28->unk18 = 5;
+    unk28->unk1c = 6;
+    unk28->unk24 = 2;
+    unk24->texture->Upload(DAT_0056b0ac);
+    unk28->texture->Upload(DAT_0056b0ac);
     Begin(game);
 }
 
@@ -223,7 +221,8 @@ int Screen1378::Open(MenuGame* game, NetRace* net)
     return Frame();
 }
 
-// NONMATCHING: RALLYTROPHY 0x43a6e0
+// FUNCTION: RALLYTROPHY 0x43a6e0
+// Was: NONMATCHING (1685 bytes, 118 differing): this/zero esi/edi swap.
 // 2026-11-18: ~40 more (decl swaps, chained zero stores =/F11, dir -= 1, this-> uses, self/const copies, dummy this tests, hit-test fold, zero-store removals as probes); all stay 118 bytes, pure esi/edi swap. No title block exists here, siblings forms do not apply.
 // Same size (1685) and identical except register allocation: the original keeps `this` in esi and the shared zero
 // constant in edi, mine the reverse (118 bytes differ, all esi/edi swaps). Tried: declaration order, dummy `this` uses.
@@ -232,6 +231,10 @@ int Screen1378::Open(MenuGame* game, NetRace* net)
 // Tried 2026-11-01 re-pass: ~34 more (volatile zero local for wait/quit/finished, step-while loop with one combined break, quit|finished guard, mouse declared after first call, early Layout, dir if/else, volatile unk2c store, local this copy, early-return tail, decl-order sweeps); all stay 114 insns differ (esi/edi swap only), the structural ones worse; too far for permute.py.
 // Tried 2026-11-16 (round 23): ~34 more on the weight/define-order rule (extra net-> reads, n reuse, dir as expression, zero-store and loop-test reorders, flag decl order); all 114 insns differ, none better.
 // 2026-12-04 (rung 7): the two `(BYTE*)DAT_0056b0c8 + 0x2df4` MenuManager casts became a typed Z6_MenuView::menu member (118 bytes unchanged); 10 more variants (menu as local/ref, decl order, loop-test order) none better.
+// 2026-12-05 (rung 10): EXACT. The click-on-Start branch had been written with `goto skip` past one shared
+// `unk2c = 1`; the original sets `unk2c = 1` in each arm as in the keyboard case (VC6 tail-merges the two stores, so
+// the bytes are the same, but the second `this` use tips the allocator: this -> esi, zero -> edi). Probes: two extra
+// prologue `this` uses flip it, extra/removed zero uses never do. Plus a wrong sound: hover change plays Play(0).
 int Screen1378::Frame()
 {
     int wait = 0;
@@ -368,7 +371,7 @@ int Screen1378::Frame()
         int hit = HitTest(mouse, 0, 2);
         if (hit != -1 && dir == 0) {
             if (m_selected != hit) {
-                m_game->Play(1);
+                m_game->Play(0);
             }
             m_selected = hit;
         }
@@ -393,18 +396,17 @@ int Screen1378::Frame()
                         if (count > 1) {
                             m2->FUN_00482510();
                             m2->SendState(3);
+                            unk2c = 1;
                         } else {
                             m_game->Play(3);
-                            goto skip;
                         }
                     } else if (DAT_0056b0b8->GetStatus() == 1 && entered) {
                         m2->SendState(2);
+                        unk2c = 1;
                     }
-                    unk2c = 1;
                 }
             }
         }
-    skip:
         DAT_0056b0bc->ClearKeys();
         DAT_0057ba20 = 0;
         DAT_0057ba24 = 0;

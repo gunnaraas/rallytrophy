@@ -14,6 +14,7 @@
 #include <math.h>
 #include <string.h>
 #include <stddef.h>
+#include "x87_cross.h"
 
 struct StagePointCopy {
     float x, y, z;
@@ -156,34 +157,6 @@ struct W3_CarView {
 struct W3_Camera {
     void Attach();                     // 0x4569e0
 };
-
-// Cross product *cresult = *ca x *cb as a hand-written x87 block (the original's inline assembler; the pointers live in
-// stack locals).
-#define W3_CROSS() \
-    __asm mov ecx, ca \
-    __asm mov edx, cb \
-    __asm mov eax, cresult \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx] \
-    __asm fxch st(2) \
-    __asm fsubp st(5), st \
-    __asm fsubp st(3), st \
-    __asm fsubp st(1), st \
-    __asm fxch st(2) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+4] \
-    __asm fstp dword ptr [eax+8]
-
 
 // ---- W4 helpers ----
 #include <math.h>
@@ -1054,6 +1027,7 @@ struct W7_Car {
 
 // ---- functions in address order ----
 // NONMATCHING: RALLYTROPHY 0x45ad40
+// 2026-12-05 rung 10: 79 -> 5 differing bytes (1404 = orig), one instruction left: the original has `mov ecx,[cosA]; fsin; mov [w0.row2[2]],ecx`, ours both movs before the fsin. Lever: the front wheels share ONE set of function-scope scratch floats (cosA, sinA, sinToe assigned again for wheel 1) instead of per-wheel locals; that gives every original home (a1 -0xc, l1/sinA -0x10, cosA -0x14, sinToe in the dead dt slot) and keeps wheel 1's cos on the FPU stack. Found by sweeping the 150 variable-merge partitions consistent with the original's slot sharing. The asm cross macro is now the shared inline X87Cross (same bytes). No effect on the last instruction (~450 compiles): 30 orders of the row2 stores, double temps on 16 expressions (singles and pairs), by-value/by-reference row setters, 8 cross-helper signatures, chained stores, declaration positions, l0/a0 merge, permute.py 12 rounds. 1.00 has the same mov/fsin/mov shape, so it is source shape, not the 1.01 edit.
 // 2026-11-18 (nothing kept, 4 agent rounds): frame is `sub esp,0x1c` vs the original's 0x20 (not exact). Homes: original sx/sy in the dead dt slot [ebp+8], a1 [ebp-0xc], l1 [ebp-0x10]; ours a1 [ebp+8], l1 [ebp-0xc], sx [ebp-0x10]. Merging sx/sy into one variable gives the original homes for a1/sx but 1396-1400 bytes. Wheel-1 sin-before-cos lowered the raw line count 62 -> 59 but RAISED differing bytes 79 -> 89, so it was reverted. No effect: by-value SinCos helpers (5 forms), double a1/l1/sx/sy (QWORD slots the original lacks), double temps on the angle products, extra sx uses, declaration orders.
 // Round 18 (2026-11-17): rear block reuses front sp1/tb variables (one slot each, frame now 0x20 = orig; y2 accumulates in tb) 38 -> 26 insns. Left: orig a1 at -0xc/l1 at -0x10 (ours a1 takes dead dt slot +8, l1 at -0xc); decl order, scopes, ref-local, steer-test placement did not move it.
 // Tried 2026-10-30 night: hand-inlined Toe/Camber using the dt param slot as the ref temp (matches orig [ebp+8]) with base/spring1 copied to locals, and reloading wheel damage per use (114->73 insns differ); still differs: orig keeps x and spring0/base on the FPU stack across the steer math (slot/frame 0x20 vs 0x1c), a/x/y declaration order and wheel-ptr hoisting had no effect.
@@ -1108,38 +1082,28 @@ void Car::UpdateSteering(float dt)
     }
 
     W3_Wheel* w = &v->wheel[0];
-    float ca0 = (float)cos(a0);
-    float sa0 = (float)sin(a0);
-    w->row2[0] = sa0;
+    float cosA = (float)cos(a0);
+    float sinA = (float)sin(a0);
+    w->row2[0] = sinA;
     w->row2[1] = 0;
-    w->row2[2] = ca0;
-    float sx = (float)sin(x);
+    w->row2[2] = cosA;
+    float sinToe = (float)sin(x);
     w->row1[1] = (float)cos(x);
-    w->row1[0] = sx * ca0;
-    w->row1[2] = -(sx * sa0);
-    {
-        float* cresult = w->row0;
-        float* ca = w->row1;
-        float* cb = w->row2;
-        W3_CROSS();
-    }
+    w->row1[0] = sinToe * cosA;
+    w->row1[2] = -(sinToe * sinA);
+    X87Cross(w->row0, w->row1, w->row2);
 
     w = &v->wheel[1];
-    float ca1 = (float)cos(a1);
-    float sa1 = (float)sin(a1);
-    w->row2[0] = sa1;
+    cosA = (float)cos(a1);
+    sinA = (float)sin(a1);
+    w->row2[0] = sinA;
     w->row2[1] = 0;
-    w->row2[2] = ca1;
-    float sy = (float)sin(-y);
+    w->row2[2] = cosA;
+    sinToe = (float)sin(-y);
     w->row1[1] = (float)cos(-y);
-    w->row1[0] = sy * ca1;
-    w->row1[2] = -(sy * sa1);
-    {
-        float* ca = w->row1;
-        float* cb = w->row2;
-        float* cresult = w->row0;
-        W3_CROSS();
-    }
+    w->row1[0] = sinToe * cosA;
+    w->row1[2] = -(sinToe * sinA);
+    X87Cross(w->row0, w->row1, w->row2);
 
     if (v->fixedRear) {
         float* row2a = v->wheel[2].row0;
@@ -1178,12 +1142,7 @@ void Car::UpdateSteering(float dt)
         w3->row1[2] = 0;
         w3->row1[1] = (float)cos(x2);
         w3->row1[0] = (float)sin(x2);
-        {
-            float* ca = w3->row1;
-            float* cb = w3->row2;
-            float* cresult = w3->row0;
-            W3_CROSS();
-        }
+        X87Cross(w3->row0, w3->row1, w3->row2);
         W3_Wheel* w2 = &v->wheel[2];
         w2->row1[1] = (float)cos(-tb);
         w2->row2[1] = 0;
@@ -1191,12 +1150,7 @@ void Car::UpdateSteering(float dt)
         w2->row1[2] = 0;
         w2->row2[0] = 0;
         w2->row1[0] = (float)sin(-tb);
-        {
-            float* cb = w2->row2;
-            float* ca = w2->row1;
-            float* cresult = w2->row0;
-            W3_CROSS();
-        }
+        X87Cross(w2->row0, w2->row1, w2->row2);
     }
 }
 

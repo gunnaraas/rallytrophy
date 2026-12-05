@@ -1335,3 +1335,28 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
     early `continue` from each arm removes the join (UpdateTyreTracks).
   - Raw float* stores into a struct vs typed member stores through inline operator=: changes which stores VC6
     forwards (ModelLoader::ReadMesh).
+- Rung 10, iteration 36 (2026-12-05):
+  - Hand std::string twins: write the inline paths exactly as VC6's xstring does (operator[] -> _Freeze -> _Grow, a
+    `unsigned char& Refcnt(p)` read at every use, never a cached char): register choice eax/cl follows (StageSounds 0x414fe0).
+    Same for _Tidy: call it, don't inline its three stores (CarObject).
+  - A local struct copied from a global: copy-INIT (`HudPoint m = *(HudPoint*)&g;`) not field stores (NameMenu).
+    Ternary call argument vs if/else with two calls: check which the original's push order shows.
+  - Field stores via local pointer copies let VC6 sink successor-less stores; through the member they stay in source order
+    (Screen1378::Setup).
+  - A store reached through an inline function's returned pointer + non-zero offset is pinned in source order (VC6 treats
+    it as aliasing); named pointer locals, helper parameters and index 0 are not (Sky::AddLayer).
+  - Permuted stack slots consistent across repeated blocks: enumerate variable-merge partitions that agree with the
+    original's slot sharing (UpdateSteering: one shared cos/sin/sinToe set for both wheels).
+  - Hand byte offsets (`idx*12`) often hide typed element references; VC6 hoists the multiply in reference declaration
+    order (MeshSet::Interp).
+- Rung 10, iteration 37 (2026-12-05):
+  - A register swap that no change to one variable's uses moves: add uses of the OTHER variable. A goto past a shared
+    store (or a tail-merged duplicate store) hides a source use the allocator still counts (Screen1378::Frame).
+  - `jl` vs `jb` decides a counter's signedness; vector appends through an inline PushBack wrapper change the push
+    order; `i++, p++` in the for header puts the increments in that order (ModelObject ctor).
+  - A hand-walked struct cursor at an odd offset is VC6 strength reduction of `list[j].field`; the base field is chosen
+    by last-reference order (Car::SunFactor).
+  - Two byte stores to the same flags field with no reload between them: two RMWs through `BYTE&` inline helpers on
+    the member (CityLight; candidate: CarLight 0x46e8e0).
+  - A spilled loop offset with a `First+k` temp: re-read `begin()` into a local at the top of each iteration so the
+    address stays [k+first+off] (T_56b0b0::Play; candidates Play3D 0x499770, ReleaseSample 0x499340).

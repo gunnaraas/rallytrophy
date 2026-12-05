@@ -1025,11 +1025,16 @@ ModelObject::ModelObject(const ModelObject* source)
     name = source->name;
 }
 
-// NONMATCHING: RALLYTROPHY 0x4a6ac0
-// Same size; the register assignment differs (glow mesh in ebp/edi swapped with the vertex pointer).
+static __forceinline void PushBack(MeshChunkVec* v, MeshChunk* const& x) { v->Ins(v->end(), 1, x); }
+
+// FUNCTION: RALLYTROPHY 0x4a6ac0
+// Was: same size; the register assignment differs (glow mesh in ebp/edi swapped with the vertex pointer).
 // 2026-12-03 (rung 3): the inflate loop counter must be `unsigned` (original: unsigned compare, count reloaded
 // each pass, no countdown); ~35 variants (decl order, helper, aliases, loop forms, permute) left glow/vertex
 // registers swapped, 104 bytes.
+// 2026-12-05 (rung 10): exact. The append is an inline push_back (end() read inside the helper: the original loads
+// end, then &chunk, then `this`), which also gives glow edi and the vertex ebp; the counter is a signed int (jl; the
+// rung 3 "unsigned" reading was wrong) stepped as `u++, vertex++` in the for header (inc before add).
 // SYMBOL: ??0ModelObject@@QAE@PAV0@PBUMeshMaterial@@M@Z
 // Glow object: a copy of the source's first mesh in which the chunk drawn with `material` is
 // pushed out along its vertex normals by `size`.
@@ -1049,11 +1054,9 @@ ModelObject::ModelObject(ModelObject* source, const MeshMaterial* material, floa
     MeshModel* glow = new MeshModel;
     MeshChunk* chunk = new MeshChunk(*found);
     SceneVertex* vertex = chunk->vertices;
-    for (unsigned u = 0; u < chunk->count; u++) {
+    for (int u = 0; u < chunk->count; u++, vertex++)
         vertex->position += vertex->normal * size;
-        vertex++;
-    }
-    glow->chunks.Ins(glow->chunks.end(), 1, chunk);
+    PushBack(&glow->chunks, chunk);
     glow->ComputeBoundsAndSphere();
     meshes.Insert(glow, 0);
     boundsA = glow->bounds;
