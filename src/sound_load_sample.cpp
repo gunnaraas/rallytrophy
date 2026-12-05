@@ -1,13 +1,12 @@
 // T_56b0b0::LoadSample (0x498ec0): Miles Sound System wrapper.
 #include "rallytrophy.h"
+#include "debug_log.h"
 #include "sound_transform.h"
 
 // The 1.00 build calls its debug logger at six places in LoadSample ("load sample: %s", "-- Found %i", "load pcm wav: %s",
 // "load mp3: %s", "load adpcm wav: %s", "load unknown audio: %s"); 1.01 emits nothing for them, but the dead statements
 // still count in VC6's inline budget (they decide which basic_string::_Eos calls are expanded).
 // fakematch: the macro's spelling is a guess (`1 ? (void)0 : DebugLog` and `if (0) DebugLog` give other _Eos choices).
-void DebugLog(const char* format, ...);
-#define SOUND_LOG if (1) {} else DebugLog
 
 // FUNCTION: RALLYTROPHY 0x498ec0
 // Was: Size exact (1152), 118 bytes differ. Remaining: the original keeps `name`'s address in edx (lea edx,[ebp+0x1c], then
@@ -26,12 +25,12 @@ void DebugLog(const char* format, ...);
 // ADPCM and MPEG layer 3 files are decompressed by Miles into Miles memory.
 Sample* T_56b0b0::LoadSample(const char* name)
 {
-    SOUND_LOG("load sample: %s", name);
+    DEBUG_LOG("load sample: %s", name);
     for (ObjectList<Sample*>::Node* node = m_samples.m_head; node; node = node->next) {
         Sample* sample = node->data;
         if (_stricmp(sample->name.c_str(), name) == 0) {
             sample->refs++;
-            SOUND_LOG("-- Found %i", sample->refs);
+            DEBUG_LOG("-- Found %i", sample->refs);
             return sample;
         }
     }
@@ -53,17 +52,17 @@ Sample* T_56b0b0::LoadSample(const char* name)
     void* decompressed;
     switch (AIL_file_type(data, size)) {
     case 1:
-        SOUND_LOG("load pcm wav: %s", name);
+        DEBUG_LOG("load pcm wav: %s", name);
         break;
     case 13:
-        SOUND_LOG("load mp3: %s", name);
+        DEBUG_LOG("load mp3: %s", name);
         AIL_decompress_ASI(data, size, name, &decompressed, 0, 0);
         operator delete(data);
         data = decompressed;
         sample->milesMemory = true;
         break;
     case 2:
-        SOUND_LOG("load adpcm wav: %s", name);
+        DEBUG_LOG("load adpcm wav: %s", name);
         AIL_WAV_info(data, &info);
         AIL_decompress_ADPCM(&info, &decompressed, 0);
         operator delete(data);
@@ -71,7 +70,7 @@ Sample* T_56b0b0::LoadSample(const char* name)
         sample->milesMemory = true;
         break;
     default:
-        SOUND_LOG("load unknown audio: %s", name);
+        DEBUG_LOG("load unknown audio: %s", name);
         throw std::runtime_error("unknown audio format");
     }
     AIL_WAV_info(data, &info);

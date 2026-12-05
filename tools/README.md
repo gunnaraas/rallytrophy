@@ -100,6 +100,9 @@ They expect locally supplied game files and toolchain components; see
   four months earlier) and classifies it as same / numbers / changed / none; `v100.py 0xADDR` prints the
   instruction diff 1.00 -> 1.01. A function that changed between the builds shows the same source compiled in
   two contexts (0x41b270: matrix as a member in 1.00, a local in 1.01).
+- [`v100log.py`](v100log.py): 1.00 debug-log sites (calls to the 1.00 logger 0x470cf0) per 1.01 function, with
+  status, file and format strings. 1.01 compiles the calls out, but the dead statements still change VC6's inlining;
+  restore them with `DEBUG_LOG(...)` from include/debug_log.h (analysis/NOTES.md, iteration 38).
 - [`triage.py`](triage.py): classify every NONMATCHING function by its first differences (size, order,
   registers, EH state) after a full `match.py` run; a full run rewrites `analysis/nonmatching-triage.md`.
   `original_size()` gives the original function size exactly as the matcher compares it.
