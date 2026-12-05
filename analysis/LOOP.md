@@ -2,7 +2,7 @@
 
 The loop runs from this file. Read it again at the start of every iteration.
 Goal: 100% byte-exact, readable C++ for every function. The loop does not stop before that.
-Repo: this checkout, working branch `loop-overnight` (from main), one open PR from it to main.
+Repo: this checkout, working branch `loop-<YYYYMMDD>` (from main), one open PR from it to main.
 Scratch: `$S` = the session scratchpad; workspaces live under `$S/ws/`.
 Ledger: `analysis/loop-tried.txt`, one line per attempt: `<rung> <address>` (committed, survives restarts).
 Rules: AGENTS.md "Source quality rules". Typed C++ only. Asm bodies are not matches. No raw offsets. A `volatile` or
