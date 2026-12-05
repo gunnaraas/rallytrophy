@@ -92,7 +92,7 @@ public:
             len = x.len;
             res = x.res;
             ++Refcnt(ptr);
-        } else if (GrowCall(n, true)) {
+        } else if (GrowCallTidyCall(n, true)) {
             memcpy(ptr, x.c_str(), n);
             ptr[len = n] = 0;
         }
@@ -139,20 +139,13 @@ public:
         }                                                                                            \
         return true;                                                                                 \
     }
-    // _Grow with max_size() as a call; _Tidy() as a call (rearlight name) or as three stores (the late path copy).
+    // _Grow with max_size() and _Tidy() as calls (rearlight name, late path copy).
     bool GrowCallTidyCall(unsigned int n, bool trim)
     {
         if (MaxSize() < n) {
             std::_Xlen();
         }
         CARSTRING_GROW_BODY(Tidy(false))
-    }
-    bool GrowCall(unsigned int n, bool trim)
-    {
-        if (MaxSize() < n) {
-            std::_Xlen();
-        }
-        CARSTRING_GROW_BODY((ptr = 0, len = 0, res = 0))
     }
     // _Grow with max_size() folded to 0xfffffffd.
     bool GrowConst(unsigned int n, bool trim)
@@ -171,7 +164,7 @@ public:
             ptr[len = n] = 0;
         }
     }
-    const char* c_str() const { return ptr ? ptr : ""; }
+    const char* c_str() const { return ptr == 0 ? "" : ptr; }
     operator const std::string&() const { return *(const std::string*)this; }
     const char* CStrOut() const;       // 0x464980 (std::string::c_str, out of line)
     std::allocator<char> alloc;
@@ -325,6 +318,7 @@ struct TexView {
 // Tried 2026-10-30 night: 11 variants moving/scoping `number` (top, before dir, int[10], block-scoped), sized probes, hoisting driverDir; frame is 0x1d8 vs 0x1bc because `number` sits at ebp-0xe4 (below driverDir) while the original has it at -0x70 right under dir, sharing space with later scalars; block scope moves it to the bottom (-0x1e4) with no frame shrink, declaration order has no effect; still 1124 insns differ.
 // Tried 2026-11-01 re-pass: `number` was too big; VC6 sorts large locals to the bottom, so char number[0x28] sat below driverDir and grew the frame by 0x1c; char number[12] (the _itoa max for an int) matches the frame size 0x1bc and the ModelFile slots (1124->1102 insns, 13556 bytes); still differs: number sits at -0x88 not -0x70 (orig has it above the 12-byte Vec3 slots), plus const-store register choice and Bal/inline budget. Block-scoping number or the CarPath temps, driverDir hoisting, int[3] views change nothing.
 // 2026-11-13 pass: 1102 -> 1047 insns differ, 13556 -> 13606 bytes (orig 13705). Material names are a std::string-like sub-object (MatName::c_str(), so VC6 reloads the pointer at each strcmp instead of CSE'ing it into edi); wheel inertia/1-over-inertia through a local float (fld/fst/fdiv st,st(1) shape); setup[2]-indexed copies through Set2f/Set3f inline setters (args evaluated right to left = original's fld/fld/fstp/fstp pairs). Open: setup[2] reloaded between single copies, dead-param slot order (a18/c1c/w/bodyPart), tyreLod base 8 bytes high, 1ec4 |= folded to mov.
+// 2026-12-05 (rung 10, eax/cl string lead): all three inline _Grow sites now have the original's ptr/refcount registers. The late path copy (copy ctor) calls _Tidy(false) after --Refcnt (orig `push edi; jmp`), not three stores: GrowCall dropped for GrowCallTidyCall; CarString::c_str written `ptr == 0 ? "" : ptr` (orig's cmp/mov 0/je/mov shape). 13606 -> 13597 bytes (the 3 stores were 9 bytes too many), insdiff --norm changed lines 1588 -> 1525. The append's copy-ctor `ptr[len = n] = 0` still gets [ecx+eax] for the orig's [eax+ecx] (assign/EosInline/comma forms: no change).
 // SYMBOL: ??0CarObject@@QAE@PAVCarTextureCache@@HHHHHI@Z
 CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
 {

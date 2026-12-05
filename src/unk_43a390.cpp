@@ -142,7 +142,17 @@ Screen1378::~Screen1378()
     Release();
 }
 
-// NONMATCHING: RALLYTROPHY 0x43a490
+// Fills a four-float colour of a sprite (as RM_Quad in unk_4856e0.cpp).
+static inline void L_Quad(float* v, float f)
+{
+    v[0] = f;
+    v[1] = f;
+    v[2] = f;
+    v[3] = f;
+}
+
+// FUNCTION: RALLYTROPHY 0x43a490
+// Was: NONMATCHING (432 bytes, 92 differing): VC6 EH-state, field-store order and register allocation differed.
 // 2026-11-18 (not kept; merged in iteration 3 by mistake and reverted the same day): G4 four-store helper for the 60/40 groups + second->9c right after first->9c + stores in the original's emission order was reported as 24 -> 22 raw at 432 bytes, but actually builds 426 bytes with 124 differing bytes (was 97). ~40 other helper/chain/two-object forms: 28-35 raw lines. Without the volatile casts on first->18/1c/24 every helper form is worse.
 // 2026-11-18 (iter 8): volatile on first->unk18/unk1c removed (97 -> 92 diff bytes, 432 B); volatile on unk24 kept (removing: 108). All-chained pair stores, 24-helpers, T40/P24 helpers, late second: 107-159 bytes, chained forms shrink to 426 B.
 // Setup resource initialization and the two Sprite layouts are reconstructed; VC6 EH-state, field-store order,
@@ -150,6 +160,9 @@ Screen1378::~Screen1378()
 // Tried 2026-10-30 night: ~300 store-order/volatile-cast variants; size now matches, but original interleaves the 0xe/0xf/5/6 immediate stores with the second sprite early and VC6 sinks them.
 // Tried 2026-10-31 re-pass: interleaved first/second 9c/98/60/18/1c store order (16 insns, size 426); permute.py -r 40 best stayed at 12 insns, no MATCH; orig emits second->9c right after first->9c and spills ebp to [esp+1c] between, which VC6 scheduling keeps sinking.
 // Tried 2026-11-16 (round 20): ~17 more order/volatile/alias variants (original store order incl. s->9c early, member-cast second, local-from-new aliases): none below 12 insns / 97 bytes; the EH state=-1 store (ebp spill) is what VC6 hoists above first->9c, orig keeps it after.
+// 2026-12-05 (rung 10): EXACT. Style stores through the members (`unk24->...`) instead of local copies keep each
+// sprite's stores in source order (locals let VC6 sink the successor-less ones), and the colours through an inline
+// four-store helper; per sprite 9c, 98, colour 60, (18, colour 40 | colour 40, 18), 1c, 24. Found on a 40-line bench.
 void Screen1378::Setup(MenuGame* game)
 {
     if (m_state) {
@@ -157,39 +170,24 @@ void Screen1378::Setup(MenuGame* game)
     }
     unk24 = new Sprite;
     unk28 = new Sprite;
-    static_cast<Sprite*>(unk24)->texture = new Texture("data/menu/network_box1.tga", 0x841, 1);
-    static_cast<Sprite*>(unk28)->texture = new Texture("data/menu/network_box2.tga", 0x841, 1);
-
-    Sprite* first = static_cast<Sprite*>(unk24);
-    Sprite* second = static_cast<Sprite*>(unk28);
-    first->unk9c = 0xe;
-    first->unk98 = 0xf;
-    first->unk60[0] = 1.0f;
-    first->unk60[1] = 1.0f;
-    first->unk60[2] = 1.0f;
-    first->unk60[3] = 1.0f;
-    first->unk18 = 5;
-    first->unk1c = 6;
-    first->unk40[0] = 1.0f;
-    first->unk40[1] = 1.0f;
-    first->unk40[2] = 1.0f;
-    first->unk40[3] = 1.0f;
-    ((volatile Sprite*)first)->unk24 = 2;
-    second->unk9c = 0xe;
-    second->unk98 = 0xf;
-    second->unk60[0] = 1.0f;
-    second->unk60[1] = 1.0f;
-    second->unk60[2] = 1.0f;
-    second->unk60[3] = 1.0f;
-    second->unk18 = 5;
-    second->unk1c = 6;
-    second->unk40[0] = 1.0f;
-    second->unk40[1] = 1.0f;
-    second->unk40[2] = 1.0f;
-    second->unk40[3] = 1.0f;
-    second->unk24 = 2;
-    first->texture->Upload(DAT_0056b0ac);
-    second->texture->Upload(DAT_0056b0ac);
+    unk24->texture = new Texture("data/menu/network_box1.tga", 0x841, 1);
+    unk28->texture = new Texture("data/menu/network_box2.tga", 0x841, 1);
+    unk24->unk9c = 0xe;
+    unk24->unk98 = 0xf;
+    L_Quad(unk24->unk60, 1.0f);
+    unk24->unk18 = 5;
+    L_Quad(unk24->unk40, 1.0f);
+    unk24->unk1c = 6;
+    unk24->unk24 = 2;
+    unk28->unk9c = 0xe;
+    unk28->unk98 = 0xf;
+    L_Quad(unk28->unk60, 1.0f);
+    L_Quad(unk28->unk40, 1.0f);
+    unk28->unk18 = 5;
+    unk28->unk1c = 6;
+    unk28->unk24 = 2;
+    unk24->texture->Upload(DAT_0056b0ac);
+    unk28->texture->Upload(DAT_0056b0ac);
     Begin(game);
 }
 

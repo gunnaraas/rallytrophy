@@ -100,13 +100,13 @@ Vec3 operator*(float k, const Vec3& v); // 0x420430 (cdecl, hidden return pointe
 class SkyWorld;
 float TraceRay(SkyWorld* world, const Vec3* from, const Vec3* to); // 0x4bb260 (cdecl)
 
-// The five layer parameters from the stage ini, passed by value to AddLayer.
+// The five layer parameters from the stage ini (sprite scale, alpha exponent, view offset gain, screen parallax,
+// rotation gain), indexable like the material colours (SpriteColor): AddLayer's stores through operator float*
+// keep their source order and the layerCount reload after them.
 struct SkyParams {
-    float scale;                       // 0x00: sprite scale
-    float alphaExponent;               // 0x04
-    float offsetGain;                  // 0x08: view offset gain
-    float parallax;                    // 0x0c: screen parallax
-    float rotationGain;                // 0x10
+    enum { Scale, AlphaExponent, OffsetGain, Parallax, RotationGain };
+    operator float*() { return v; }
+    float v[5];
 };
 
 // A 4x4 float matrix whose (empty) constructor and destructor live in another translation unit: the
@@ -121,11 +121,7 @@ public:
 // One cloud layer: a Material plus its parameters.
 class SkyLayer : public Sprite {
 public:
-    float param0;                      // 0xd4
-    float param1;                      // 0xd8
-    float param2;                      // 0xdc
-    float param3;                      // 0xe0
-    float param4;                      // 0xe4
+    SkyParams params;                  // 0xd4
 };
 
 class Sky {

@@ -130,11 +130,12 @@ static __forceinline int RoundF(float v)
     return r;
 }
 
-// NONMATCHING: RALLYTROPHY 0x4021b0 (824 vs 824 bytes, 105 differing bytes, 73 insns differ; remaining diff is idx/frames esi/ebx swap and its knock-ons)
+// NONMATCHING: RALLYTROPHY 0x4021b0 (824 vs 824 bytes, 3 differing bytes, 3 insns differ; only the base/index operand order of the three idx normal loads: original [idx*12 + b], ours [b + idx*12])
 // Tried 2026-11-15: volatile tail replaced by e2[] reads of a second e->dst alias (blocks store forwarding); a before d; operand order `x >= frames`; offsets computed in the loop body; float temp fr0 for the first fraction (314 -> 105 bytes, 116 -> 73 insns). Statement-order/decl/temp-local variants of idx/frames did not move the register swap.
 // Tried 2026-10-30 night: plain double/int locals, cached frames, volatile stores, b-load sinking; best is union word only for the first RoundF + separate idx local + volatile reads of d[3..5] (177->151); still differs in register assignment (idx/frames swap esi/ebx), spilled offset slots and an extra 12-byte frame.
 // Tried 2026-11-01 re-pass: normalize tail via volatile loads into locals z,y,x (151->116 insns); 13 more variants (offset placement, decl order, count local, clamp form, self ptr) all stay at 116; remaining diff is this/idx/frames register assignment (esi/edi/ebx) and offset-hoist order after the count test.
 // 2026-11-18: first RoundF as inline asm `fistp indexSpline.words[4]` straight into the union word (r shares the spline high-word slot like the original): 105 -> 87 bytes. Failed (87/88/worse): idx==frames order, cached frames n (global/loop-only: +3..6 bytes), idx2/li split, last/nxt2 reuse, clamp reorders, f decl order, f without fr0 (93), register idx. idx/frames still esi/ebx swapped; f slot -0x14 vs original -0x18 (k loop counter does not share f's slot).
+// 2026-12-05 rung 10 (~1900 variant compiles): 87 -> 3 bytes, and the union/inline-asm/raw-offset hacks are gone. Levers: (1) the hand offsets (idx*12 ...) were hiding typed keyframe references `e->a[prev]` taken straight off the element (no `a`/`b` pointer locals); VC6 hoists the *12 itself, in the order the NORMAL references are declared (prev, idx, nxt, nxt2: the idx/frames esi/ebx swap was this order); (2) the loop-head reload order (idx, nxt2, nxt) follows the POSITION reference order: idx after nxt and nxt2; (3) non-loop arm: nxt2 doubles as the last-frame limit (`nxt2 = frames - 1; ... if (nxt >= nxt2) nxt2 = nxt; else nxt2 = nxt + 1;`), which keeps the limit in edx; (4) `idx == frames`; (5) plain `double x` + RoundF give the original slot sharing without the union. Remaining: [edx+edi] vs [edi+edx] on the idx term of the three normal calls only. Measured: a term's offset becomes the base only when its pointer is a multi-use pointer LOCAL and the offset a compiler temp (`MeshVec* b = e->b` for some terms flips exactly those terms but also flips the spilled position terms); reference order (all 576 a/b orders), `*(e->b + idx)`, a hand `int oc` for the idx term, pointer vs reference, function/loop-scope b, one pointer local shared by both parts, an inline SplineVec(out, p0..p3) helper (binds right to left = order 3210) and indexed `elems[i]` loops (+5 bytes) do not give it.
 void MeshSet::Interp(float t)
 {
     if (owner == 0)
@@ -146,31 +147,26 @@ void MeshSet::Interp(float t)
         t = 0.0f;
     else if (*(int*)&t > 0x3f800000)
         t = 1.0f;
-    union IndexSplineSlot { double spline; int words[2]; } indexSpline;
+    double x;
     float f;
     int prev, nxt, nxt2;
-    indexSpline.spline = (frames - 1) * t;
-    float fr0 = (float)(indexSpline.spline - floor(indexSpline.spline));
+    x = (frames - 1) * t;
+    float fr0 = (float)(x - floor(x));
     f = fr0;
     if (*(int*)&f < 0)
         f = 0.0f;
     else if (*(int*)&f > 0x3f800000)
         f = 1.0f;
-    {
-        float fl = (float)floor(indexSpline.spline);
-        __asm { fld fl }
-        __asm { fistp indexSpline.words[4] }
-    }
-    int idx = indexSpline.words[1];
+    int idx = RoundF((float)floor(x));
 
     if (loop != 0) {
-        indexSpline.spline = frames * t;
-        idx = RoundF((float)floor(indexSpline.spline));
-        if (frames == idx) {
+        x = frames * t;
+        idx = RoundF((float)floor(x));
+        if (idx == frames) {
             f = DAT_004e134c;
             idx = 0;
         } else {
-            f = (float)(indexSpline.spline - floor(indexSpline.spline));
+            f = (float)(x - floor(x));
         }
         prev = idx - 1;
         nxt = idx + 1;
@@ -184,8 +180,8 @@ void MeshSet::Interp(float t)
     } else {
         if (idx < 0)
             idx = 0;
-        int last = frames - 1;
-        if (idx >= last) {
+        nxt2 = frames - 1; // the last frame doubles as the clamp limit
+        if (idx >= nxt2) {
             idx = frames - 2;
             f = DAT_004e1348;
         }
@@ -194,9 +190,10 @@ void MeshSet::Interp(float t)
         else
             prev = idx - 1;
         nxt = idx + 1;
-        nxt2 = nxt;
-        if (nxt < last)
-            nxt2 = idx + 2;
+        if (nxt >= nxt2)
+            nxt2 = nxt;
+        else
+            nxt2 = nxt + 1;
     }
     Vec3Slot sp;
     sp.x = f;
@@ -204,16 +201,22 @@ void MeshSet::Interp(float t)
     sp.z = f * f * f;
     MeshElem* e = elems;
     for (int k = count; k > 0; k--, e++) {
-        int oc = idx * 12, op = prev * 12, on = nxt * 12, on2 = nxt2 * 12;
-        char* a = (char*)e->a;
+        // positions (a) then normals (b), each a Catmull-Rom spline over four keyframes
+        const MeshVec& p0 = e->a[prev];
+        const MeshVec& p2 = e->a[nxt];
+        const MeshVec& p3 = e->a[nxt2];
+        const MeshVec& p1 = e->a[idx];
         float* d = e->dst;
-        d[0] = sp.Spline(*(float*)(a + op), *(float*)(a + oc), *(float*)(a + on), *(float*)(a + on2));
-        d[1] = sp.Spline(*(float*)(a + 4 + op), *(float*)(a + 4 + oc), *(float*)(a + 4 + on), *(float*)(a + 4 + on2));
-        d[2] = sp.Spline(*(float*)(a + 8 + op), *(float*)(a + 8 + oc), *(float*)(a + 8 + on), *(float*)(a + 8 + on2));
-        char* b = (char*)e->b;
-        d[3] = sp.Spline(*(float*)(b + op), *(float*)(b + oc), *(float*)(b + on), *(float*)(b + on2));
-        d[4] = sp.Spline(*(float*)(b + 4 + op), *(float*)(b + 4 + oc), *(float*)(b + 4 + on), *(float*)(b + 4 + on2));
-        d[5] = sp.Spline(*(float*)(b + 8 + op), *(float*)(b + 8 + oc), *(float*)(b + 8 + on), *(float*)(b + 8 + on2));
+        d[0] = sp.Spline(p0.f[0], p1.f[0], p2.f[0], p3.f[0]);
+        d[1] = sp.Spline(p0.f[1], p1.f[1], p2.f[1], p3.f[1]);
+        d[2] = sp.Spline(p0.f[2], p1.f[2], p2.f[2], p3.f[2]);
+        const MeshVec& q0 = e->b[prev];
+        const MeshVec& q1 = e->b[idx];
+        const MeshVec& q2 = e->b[nxt];
+        const MeshVec& q3 = e->b[nxt2];
+        d[3] = sp.Spline(q0.f[0], q1.f[0], q2.f[0], q3.f[0]);
+        d[4] = sp.Spline(q0.f[1], q1.f[1], q2.f[1], q3.f[1]);
+        d[5] = sp.Spline(q0.f[2], q1.f[2], q2.f[2], q3.f[2]);
         float* e2 = e->dst; float q = e2[5]*e2[5] + e2[4]*e2[4] + e2[3]*e2[3];
         int bits = *(int*)&q;
         int r = DAT_00573bc0[(bits >> 12) & 0xfff] + 0x3f800000 + (-(int)((bits * 2 + 0x81000001U) & 0xfe000000) >> 2);

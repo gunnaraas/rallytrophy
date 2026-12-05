@@ -1924,8 +1924,8 @@ public:
 };
 #define TEXT_DEVICE ((TextDevice*)DAT_0056b0ac)
 #define M_TEXT (*(LapString*)&m_text)
-// NONMATCHING: RALLYTROPHY 0x48bd10
-// 2761 vs 2766 bytes, 91% of the instruction stream aligns. Same control flow; the register allocation
+// FUNCTION: RALLYTROPHY 0x48bd10
+// Was: NONMATCHING, 2761 vs 2766 bytes, 91% of the instruction stream aligns. Same control flow; the register allocation
 // differs (original: this in ebx, zero in esi; here ebp/edi, one extra frame slot) and the string
 // pieces (erase with _Split/_Grow/_Eos called, append(1, c) with _Grow called) are hand-expanded in LapString.
 // Name menu: two buttons and eight name slots; a slot is chosen with the mouse or the keys, a
@@ -1940,6 +1940,7 @@ public:
 // 2026-11-18: LEVER10 forms all failed, source unchanged (77 bytes): return-branch store order / profiles hoist (no change / 733 bytes); mouse declared before clicked/clickSel and ReadMouse helper (+0..3 pad) caches unk240 in eax, 2766-2768 bytes, 87+ bytes; ResizeInline/own _Eos order 2737-2763 bytes; SlotName helper (+0..3 pad) 2757 bytes; empty-first ternary/casts 78 bytes; unk240 test spellings no change. Original has no dead parameter-slot store (no mov [esp+N],0 on the original side).
 // 2026-11-18: no AppendN in this function (it already uses the real resize/append(1,c)/assign on LapString); budget padding N=0..12 exact only at 6-7 (77 bytes); erase(length)/erase(0x15)/both/erase(size()-1) in place of resize: 2795-2831 bytes, 727+ bytes at best N; resize(length, 0) and += ch identical (77). Unchanged.
 // 2026-12-04 (rung 7): the three raw offsets (+0x2dd0 twice, +0x2008) are now members of the file-local NameMenuGame view; 77 bytes unchanged. Also no change: m_slots+i, unk240 != 0, position as HudPoint*; worse: result declared after Draw (84), caret via local pointer (2751 bytes), textInput store before m_editing in the Enter branch (2770 bytes).
+// 2026-12-05 (rung 10): exact, 77 -> 0. Three source-shape fixes, each read off one insdiff hunk: (1) the mouse is a HudPoint copy-constructed from the global (`HudPoint mouse = *(HudPoint*)&DAT_0057ba00;`, as the sibling menus have it) instead of a Vec2 with two member stores: both loads move ahead of the clicked/clickSel stores, the EH state store follows the finished copy, and the backspace _Eos operand order comes right too (77 -> 51); (2) the slot name is an if/else with two Print calls, empty arm first (as FA1 in unk_44b930.cpp), not a ternary argument: VC6 merges the tails and pushes the three constants before the branch, and the dialog test becomes `xor esi,esi; cmp eax,esi` (51 -> 18); (3) in the Enter branch m_editing and textInput are cleared BEFORE the profile list is fetched (18 -> 0). Not better: Vec2/RM_Pt (x, y) constructors, mouse declared before clicked, the mirrored if/else (33), a name/slot local in the Enter branch (1600+).
 // keyboard into m_text. Returns 1 when the menu is left.
 int RaceMode::NameMenu(int reset)
 {
@@ -1959,9 +1960,7 @@ int RaceMode::NameMenu(int reset)
     }
     bool clicked = false;
     int clickSel = 0;
-    Vec2 mouse;
-    mouse.x = DAT_0057ba00;
-    mouse.y = DAT_0057ba04;
+    HudPoint mouse = *(HudPoint*)&DAT_0057ba00;
     if (unk240 == 0) {
         if (!m_editing) {
             int low, high;
@@ -2034,7 +2033,7 @@ int RaceMode::NameMenu(int reset)
                     mouse.y = ((float)(unk24c - 2) * 38.0f + 221.0f) * DAT_0056aeac;
                     break;
                 }
-                ((MouseView*)DAT_0056b0c0)->SetPosition(&mouse);
+                ((MouseView*)DAT_0056b0c0)->SetPosition((Vec2*)&mouse);
             }
         }
         if (DAT_0057ba28[VK_ESCAPE]) {
@@ -2052,14 +2051,14 @@ int RaceMode::NameMenu(int reset)
                     mouse.x = DAT_0056aea8 * 256.0f;
                 }
                 mouse.y = DAT_0056aeac * 166.0f;
-                ((MouseView*)DAT_0056b0c0)->SetPosition(&mouse);
+                ((MouseView*)DAT_0056b0c0)->SetPosition((Vec2*)&mouse);
             }
         } else if (DAT_0057ba28[VK_RETURN]) {
             if (m_editing) {
                 if (M_TEXT.size() > 0) {
-                    ProfileList* profiles = ((NameMenuGame*)DAT_0056b0c8)->profiles;
                     m_editing = 0;
                     TEXT_DEVICE->textInput = 0;
+                    ProfileList* profiles = ((NameMenuGame*)DAT_0056b0c8)->profiles;
                     profiles->FUN_00404100(unk24c - 2, M_TEXT.c_str());
                     profiles->FUN_00404930(unk24c - 2, &m_slots[unk24c - 2]);
                 }
@@ -2087,7 +2086,7 @@ int RaceMode::NameMenu(int reset)
                     mouse.x = DAT_0056aea8 * 540.0f;
                 }
                 mouse.y = DAT_0056aeac * 221.0f;
-                ((MouseView*)DAT_0056b0c0)->SetPosition(&mouse);
+                ((MouseView*)DAT_0056b0c0)->SetPosition((Vec2*)&mouse);
                 break;
             case 1:
                 result = 1;
@@ -2167,7 +2166,10 @@ int RaceMode::NameMenu(int reset)
                     ((NameMenuGame*)DAT_0056b0c8)->caret.FUN_00450a70(DAT_0056b0ac, caretX, y, rowColor.value);
                 }
             } else {
-                big->Print(DAT_0056b0ac, x, y, !m_slots[i - 2].empty ? m_slots[i - 2].name : FUN_00405380(0x27), 0, 1.0f, 1.0f);
+                if (m_slots[i - 2].empty)
+                    big->Print(DAT_0056b0ac, x, y, FUN_00405380(0x27), 0, 1.0f, 1.0f);
+                else
+                    big->Print(DAT_0056b0ac, x, y, m_slots[i - 2].name, 0, 1.0f, 1.0f);
             }
         }
     }
@@ -2187,7 +2189,8 @@ int RaceMode::NameMenu(int reset)
     }
     float* position = ((MouseView*)DAT_0056b0c0)->GetPosition();
     FUN_0048e4c0(*(HudPoint*)position);
-    // Dead calls: they spend VC6's per-function inline budget so the string helpers above stay calls (see NOTES).
+    // fakematch: discarded size() calls spend VC6's per-function inline budget (6 or 7 work) so the string helpers
+    // above stay calls; what the original spent it on is unknown (see NOTES, "VC6 inline budget").
     (void)M_TEXT.size();
     (void)M_TEXT.size();
     (void)M_TEXT.size();

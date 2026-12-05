@@ -392,6 +392,7 @@ public:
 // Tried 2026-10-31 third pass: 23 volatile/early-use variants for the early `push edi` (volatile uiBuilt read/store, volatile dummy locals, volatile xs/ys, volatile background/lineMain pre-stores, volatile self, bg local, ys before uiBuilt, int h, hoisted -1/6 consts); all 182 or worse (269-275 when a volatile is added before the new), push edi never leaves the join.
 // Tried 2026-11-01 re-pass: 11 more (Style order reversed/rotated 212/200, Style interleaved with Upload 430, volatile uiBuilt store 184, split sprite decls, int one/m1 locals, bg local, uiBuilt before xs); nothing under 182.
 // Tried 2026-11-15 round 14: 12 more (xs/ys split decl+assign, uiBuilt moved, Style via line* fields / array loop / before Upload, sprite locals after stores, texture chained assign, int w local); all 182 or worse, no change kept.
+// 2026-12-05 (rung 10, eax/cl string lead): not this shape; every G3_String site already has the original's al/cl and eax/edx registers. The 1-byte gap is the ebx/ebp swap: the original's .bik _Eos(0) stores `bl` (n == 0 in ebx), ours has n in ebp (no byte register) and stores imm 0. Style as a macro, Sprite& parameter, __forceinline: identical code; quads via a G3_Quad(float*, float) helper: 3297 bytes, worse.
 // Builds the front-end once: background image, line sprites, cursor, the seven main-menu labels, the embedded
 // screens' Setup, and a random background video data/video/menu<1..11>.bik.
 void Game::FUN_00430f60()

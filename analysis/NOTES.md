@@ -1335,3 +1335,17 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
     early `continue` from each arm removes the join (UpdateTyreTracks).
   - Raw float* stores into a struct vs typed member stores through inline operator=: changes which stores VC6
     forwards (ModelLoader::ReadMesh).
+- Rung 10, iteration 36 (2026-12-05):
+  - Hand std::string twins: write the inline paths exactly as VC6's xstring does (operator[] -> _Freeze -> _Grow, a
+    `unsigned char& Refcnt(p)` read at every use, never a cached char): register choice eax/cl follows (StageSounds 0x414fe0).
+    Same for _Tidy: call it, don't inline its three stores (CarObject).
+  - A local struct copied from a global: copy-INIT (`HudPoint m = *(HudPoint*)&g;`) not field stores (NameMenu).
+    Ternary call argument vs if/else with two calls: check which the original's push order shows.
+  - Field stores via local pointer copies let VC6 sink successor-less stores; through the member they stay in source order
+    (Screen1378::Setup).
+  - A store reached through an inline function's returned pointer + non-zero offset is pinned in source order (VC6 treats
+    it as aliasing); named pointer locals, helper parameters and index 0 are not (Sky::AddLayer).
+  - Permuted stack slots consistent across repeated blocks: enumerate variable-merge partitions that agree with the
+    original's slot sharing (UpdateSteering: one shared cos/sin/sinToe set for both wheels).
+  - Hand byte offsets (`idx*12`) often hide typed element references; VC6 hoists the multiply in reference declaration
+    order (MeshSet::Interp).
