@@ -3,7 +3,8 @@
 1.00 calls a printf-style logger (0x470cf0) that the 1.01 build compiles out. The dead log statements still change
 VC6's inlining decisions in 1.01 (analysis/NOTES.md, iteration 38), so restoring them can fix STL inline/call
 differences and replace "inline budget" pads.
-usage: v100log.py              every 1.01 function whose 1.00 twin logs: status, count, format strings
+usage: v100log.py              every 1.01 function where 1.01 dropped some of the 1.00 log calls: status, dropped/total,
+                               format strings (calls that survive in 1.01, e.g. file_error's, are not restorable)
        v100log.py 0xADDR...    the same for the given 1.01 functions
 Needs build/v100.json (tools/v100.py --build).
 """
@@ -18,6 +19,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 V100 = os.path.join(ROOT, "extracted", "Program Files", "JoWooD", "Rally Trophy", "RallyTrophy.exe")
 CACHE = os.path.join(ROOT, "build", "v100.json")
 LOGGER = 0x470CF0  # 1.00 address
+LOGGER101 = 0x402C90  # 1.01: the empty logger some calls still reach (file_error's constructor keeps its call)
+V101 = os.path.join(ROOT, "orig", "RallyTrophy.exe")
 BASE = 0x400000
 
 
@@ -59,6 +62,12 @@ def statuses():
     return st, files
 
 
+def calls(img, a, size, target):
+    code = img.bytes(a, size)
+    return sum(1 for i in range(len(code) - 4)
+               if code[i] == 0xE8 and a + i + 5 + struct.unpack_from("<i", code, i + 1)[0] == target)
+
+
 def sites(img, b, bsize):
     code, out = img.bytes(b, bsize), []
     for i in range(len(code) - 4):
@@ -77,7 +86,7 @@ def main(argv):
     if not os.path.exists(CACHE):
         sys.exit("build/v100.json missing: run tools/v100.py --build")
     v = json.load(open(CACHE))
-    img = Image(V100)
+    img, img101 = Image(V100), Image(V101)
     st, files = statuses()
     want = [int(a, 16) for a in argv] or sorted(int(k, 16) for k in v)
     for a in want:
@@ -86,7 +95,11 @@ def main(argv):
             continue
         s = sites(img, e["b"], e.get("bsize") or e["size"])
         if s:
-            print(f"{a:#x} {st.get(a, '-'):11} {files.get(a, '-'):28} {len(s)}  " + " | ".join(repr(x) for x in s))
+            kept = calls(img101, a, e["size"], LOGGER101)
+            if kept >= len(s) and len(argv) == 0:
+                continue  # every 1.00 log call still exists in 1.01: nothing was compiled out
+            print(f"{a:#x} {st.get(a, '-'):11} {files.get(a, '-'):28} dropped {len(s) - kept}/{len(s)}  "
+                  + " | ".join(repr(x) for x in s))
 
 
 if __name__ == "__main__":

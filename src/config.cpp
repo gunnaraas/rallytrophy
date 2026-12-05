@@ -45,6 +45,7 @@ struct ConfigStringErase {
 // do-while with a pre-test, c-first vs inQuote-first branch order (407 but different layout), twin Assign() for the
 // literal -> string of either throw (size 1051/1064, wrong half: the original's call is the m_message copy inside
 // file_error's ctor, which a twin cannot reach). Left: inQuote lands in ebx/string in edi (swapped), 18-byte copy.
+// 2026-12-05 (debug-log lever): not applicable. The 1.00 logger sites here are all file_error's "file error: %s %s", which 1.01 still calls (empty FUN_00402c90, already in the header ctor); no compiled-out log to restore.
 void Config::ParseString(ConfigStringEntry* entry)
 {
     int inQuote = 0;
@@ -246,6 +247,7 @@ void Config::Define(const ConfigKey* keys, int count)
 // capacity count one each, operator[]/begin/end/string members none) make VC6 keep _Tidy out of line.
 // Natural forms tried without gain: empty()/size() guards, break + post-check, while forms, at(), entry local, iterators.
 // Throws a filename-bearing missing-variable error for the first entry that was never assigned.
+// 2026-12-05 (debug-log lever): not applicable. The 1.00 logger sites here are all file_error's "file error: %s %s", which 1.01 still calls (empty FUN_00402c90, already in the header ctor); no compiled-out log to restore.
 int Config::Validate()
 {
     // fakematch: discarded size() calls spend inline budget the original spent on something unknown (see above).
