@@ -1237,3 +1237,101 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   (LoadCars: SetQuad4 float helper). Under /Oa a memcpy through a reference lets VC6 move a later clear of the
   copied range ahead of the copy (ReadLight; the 1.01 binary does exactly that). `int i = 0; if (i < n) { T* e =
   entries; do {...} while (e++, ++i < n); }` reproduces a guard against esi with e kept on the stack (LoadCars).
+- Rung 9, iteration 27 (2026-12-04): six exact. Read the ORIGINAL's operands, not just its order: which base register a
+  load uses names the source expression (SkidMarks: x via the quad pointer, y/z via the loop pointer); a "reload of a
+  dead argument slot" can be an uninitialised local VC6 put in that slot (get_sockaddr, public GameSpy SDK shape);
+  follow esp shifts from pushes before deciding which local a store hits (IntegrateSpin's "swapped slots" were a real
+  bug: the term goes to the inertia). Where a global string pointer is defined changes register choice (file-static
+  vs extern: VidImage::Create); the throwinfo names the real exception type (runtime_error). GameObj 0x436250: VC6
+  orders a loop's back-edge constant reloads by the first constant that survives optimisation in the entry block,
+  and the prologue stores by init order (open: a surviving `1` before `wait = 0` that emits nothing).
+- unk_4ab910/unk_4ab010 also throw "Out of memory" through `extern char* PTR_s_Out_of_memory_0050216c`: the
+  file-static form gave FUN_004abf30 587 -> 583 but FUN_004ab910 got worse with a changed original size (1556 ->
+  1523, suspicious: check how match.py sizes it) and unk_4ab010's CStr/AStr wrappers need a non-const char*. Reverted.
+- Rung 10, iteration 28 (2026-12-04, Fable): five exact on functions that survived rungs 5-9.
+  - Callee-saved register for a reload while a scratch register looks free = some other value was evaluated
+    earlier than the emitted order shows; a named local read ahead of the statement reproduces it
+    (RecordTable: `int n = counts[c];` before the store, `counts[c]++` after).
+  - Base/index order (`[a+b]`, base = later-defined value) applies to string terminators too: the original's
+    `[n+dst]` means the pointer variable was defined before strlen (LoadRallyData).
+  - A `push` scheduled one slot off between FP instructions sits a fixed number of INSTRUCTIONS into its basic
+    block: one dummy store earlier in the block moves it one slot (test that first), then find a source form with one
+    more scheduled-then-removed instruction (ViewManager: `dt = pow(..); dt = 1.0f - dt;`). Bench scripts:
+    scratchpad keep/n2_tools (pv.py parallel runner, blk.py block printer, w11.py sweep).
+  - The "14 swapped string-append sites" are not a source idiom: an expanded append's operand order depends on
+    which OTHER std::string members VC6 expands in the function (inline budget). Delete hand std::string twins, write
+    plain std::string (=, +=, operator+), then sweep a trailing no-code ballast / a discarded c_str() (RefreshUnits,
+    LoadCars). Inline calls AFTER a site change what expands at it; ballast before it does not.
+  - match.py/objcmp.py do NOT check relocation TARGETS: GameObj 0x436250 stored ba24/ba20 in swapped order with
+    identical bytes. A relocation-target audit is being built (tools/reloccheck.py).
+- Rung 10, iteration 29 (2026-12-04, Fable): six of six exact.
+  - Hand-walked pointer pairs -> plain indexed access; VC6 makes its own induction pointers (PartitionAxis).
+  - Hand std::string erase twin -> the real member that expands the same way (`resize(0)` = erase(0) with
+    _Tidy/_Grow/_Eos out of line) (File::Close). Before writing a library twin, try every real member spelling.
+  - Inline 3-float operator= plus an element-loop matrix copy (still rep movsd) moves a store past the copy (Sync).
+  - Back-edge reload order also follows the TREE SHAPE of entry-block assignments: `j = (mesh = At(i), 0)`
+    (CheckTriangles); try on GameObj 0x436250 (`wait = (x = ..., 0)`).
+  - An int one slot LATE among x87 ops = block short of scheduled-then-removed instructions: count with dummy stores,
+    then supply them with two-step float conversions `float x = int_expr; x *= K;` (FUN_00491c10). This is the
+    "move an int earlier" lever the 2026-11-16 study had not found; try it on LoadCarIni's push-before-fcos.
+  - `mov esi,ecx` before `call dtor; push esi; call delete`: dtor `this` and the delete argument are two values;
+    destroy through the global, free through a copy taken inside the if (FUN_004a3a00).
+- Rung 10, iteration 30 (2026-12-04): two exact.
+  - Callee-saved register stolen from a named pointer by a lazily saved temp: type the local as the struct pointer
+    and let member access supply the offset (`M2_Box* boxA = a->box; ... boxA->lo`) (Car 0x458590).
+  - Stack-slot signature (which locals share slots across loops) shows variable SCOPE: one function-scope variable
+    shared by several loops keeps its slot, per-loop locals pool and alternate (BuildColourLuts).
+  - Instruction-count lever confirmed again on LoadCarIni's wiper push (exactly one removed float store: 11 -> 4),
+    but only with a dead store in one of two twin blocks; not kept (steering in a non-exact function).
+- tools/reloccheck.py (2026-12-04): MATCH does not imply right targets. Commutative x87 operand swaps
+  (`fld A; fmul B` vs `fld B; fmul A`) are the commonest wrong-target finding; the bytes are identical.
+- Rung 0, iteration 31 (2026-12-04): operand order of `const * global` under VC6 (relocation targets, same bytes).
+  - A plain literal is always loaded SECOND (`fld global; fmul literal`), whatever the source order.
+  - A named constant is loaded FIRST in `kName * global` (named `static const float`, or an extern at the original
+    .rdata address): `static const float kRecordLeft = 16.0f; x = kRecordLeft * DAT_0056aea8;`.
+  - Two globals: the order follows the source (`DAT_004e1488 * DAT_0056aea8`).
+  - Sums of two globals keep VC6's order whichever way written; `float t = A; t += B;` gives the source order but can
+    shift the schedule (DrawPhoto/DrawBook: right order, DIFF 2; open).
+- Rung 10, iteration 32 (2026-12-04):
+  - Check helper types against their real definitions: a 16-bit return/param/local chain (`unsigned short`) moves the
+    `mov reg,eax` after the call (ComputeBoundsAndSphere); any `int` in the chain breaks it.
+  - Frame size short by one slot and two block-scope copies of the same struct: one FUNCTION-scope temp reused by every
+    copy (SlotStore::LoadRelay 26 -> 1); try on SaveRelay 0x44e3e0.
+  - `/FAs` listings print the named stack-slot map; slot packing follows reference counts and first reference
+    (model in unk_474c50.cpp history), decided before register allocation.
+  - SoundSource::Reset: the /G6 scheduler issues constant-load chains first and successor-less stores in source order;
+    a real basic-block boundary reproduces the original. Bench: scratchpad keep/p1_bench.
+- Rung 10, iteration 33 (2026-12-04):
+  - Callee-saved swap between a result variable and a hoisted loop bound: `continue` exits vs nested positive ifs
+    (FindZone; the `always` case in an else arm duplicating the update).
+  - Dot-product term order inside ONE expression is canonical: write the sum as statements (`t = a; t += b; t += c;`)
+    to set it (FindZone, also d2-style sums).
+  - Addresses holding round numbers shared across files (0x4e14e0 = 256.0, 0x4e14e4 = 417.0, 0x4e14e8 = 512.0) are
+    pooled `__real@` literals: write the literal, it is loaded second (DrawPhoto/DrawBook).
+  - A hand-written down-counter loop vs `for (int k = 0; k < n; k++)`: VC6 makes its own down-counter for the `for`
+    with a different register/guard layout (StageScreen::Start). Prefer the plain counted loop.
+  - Struct copy through a temp optimised away: fill the temp with an element loop (VC6 still emits rep movs) and
+    memcpy it out (SaveRelay).
+  - A value VC6 computes early may be its own statement in the original (SaveRelay `int words = slot * 35;`).
+- Rung 10, iteration 34 (2026-12-04):
+  - A value computed EARLY in the original but late in ours may need a second use that dies late: a dead conditional
+    on it (FormatSessionTime `if (tens > 9) tens = 9;`, fakematch). Dead plain assignments are removed too early.
+  - `fabsf(x)` vs `(float)fabs(x)` changes the scheduler's ready list (where a `mov reg,imm` filler lands)
+    (fun_004b3ee0). Swept repo-wide: 3 more small gains.
+  - Field stores in plain address order with colours through an inline 4-float setter: VC6 hoists the `= 1` stores
+    and keeps the other constant immediate (Sprite::InitDefaults).
+  - Indexed array members instead of hand-made element pointers, and counted `for` instead of down-counters, again
+    (FUN_004a1390, RasteriseObject: an `__asm` clear loop became a plain loop).
+  - Per-branch named locals fix eax/ecx/edx rotation; the rotation state carries across the join (AIDriver 0x4a1050).
+- Rung 10, iteration 35 (2026-12-04/05):
+  - Stores that stay above the argument loads of a call: the local was built by a CONSTRUCTOR (`SplineParam u(x, x*x, x*x*x)`)
+    (TorqueAtRpm). A constructor added to a shared header type changed an unrelated function (SnowFall::SnowFall): keep
+    it file-local until that is understood.
+  - An update the original applies just before a copy overwrites it = copy-then-update through an inline operator=
+    under /Oa (CarRain::SetBounds).
+  - Inline budget: vector size()/empty()/capacity() and string max_size() count one unit each; operator[]/begin/end do
+    not (Config::Validate).
+  - A destructible local whose scope ends in a join block splits a loop pointer into a callee-saved register:
+    early `continue` from each arm removes the join (UpdateTyreTracks).
+  - Raw float* stores into a struct vs typed member stores through inline operator=: changes which stores VC6
+    forwards (ModelLoader::ReadMesh).

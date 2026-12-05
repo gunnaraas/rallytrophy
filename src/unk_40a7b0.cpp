@@ -12,17 +12,17 @@ U40A7B0Owner::~U40A7B0Owner()
     if (m_target) delete m_target;
 }
 
-// NONMATCHING: RALLYTROPHY 0x40a7f0
+// FUNCTION: RALLYTROPHY 0x40a7f0
+// Was: NONMATCHING, 9 bytes.
 // Only the scheduling of the y store differs (original stores z before y; 4 bytes reordered).
 // 2026-12-03: 25+ forms (local temps, order permutations, __forceinline setter, pos as a 3-float struct copy) all worse than 9 bytes.
 // 2026-12-04 (rung 7): ~28 more forms (z-before-y orders with float/int temps, float* pairs, V3 struct views, pointer locals) all >= 10 bytes; no gain.
 // 2026-12-04 (loop): CopyPos(d, s) forceinline/inline helper, an inline Target::Place(pos, mat) member, a free forceinline Place(t, p, m) (mat first: 33), a `U40A7B0Target* t` local: 15 bytes or worse; the original's x, z, then y-after-lea order is not reached.
+// 2026-12-04 (rung 10): exact. Two things together: the position copy is an inline Vec3 operator= (x, y, z member stores; alone it sinks the y store past the rep movs) AND the matrix copy is an element loop over m[16] rather than a struct assignment (alone: no change). Standalone bench, 60 variants.
 void U40A7B0Owner::Sync()
 {
-    m_target->pos[0] = pos[0];
-    m_target->pos[1] = pos[1];
-    m_target->pos[2] = pos[2];
-    m_target->mat = mat;
+    m_target->pos = pos;
+    for (int i = 0; i < 16; i++) m_target->mat.m[i] = mat.m[i];
     m_target->Refresh();
     m_54 = 0;
     m_60 = 0;

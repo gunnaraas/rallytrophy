@@ -210,7 +210,9 @@ int SoundMenu::Run(MenuGame* game, NetRace* net_)
 }
 
 extern float DAT_004e1a74; // 400.0f, a plain float in the original (loaded first in `DAT * sx`)
+extern float DAT_004e1a68, DAT_004e1a6c, DAT_004e1a70; // 520.0f, 42.0f, 142.0f: plain floats too
 // FUNCTION: RALLYTROPHY 0x451460
+// 2026-12-04 rung 0: fixed 3 relocation targets (520.0f, 42.0f, 142.0f are plain floats at 0x4e1a68/6c/70, loaded first)
 // Matched 2026-11-11: title colour through the inline SetColorObj(Color(...)) setter; the item (1, 1) scale object is
 // assigned in both arms of the selected test (reference-count slot rule, see NOTES).
 // 400.0f is the plain float DAT_004e1a74; `selected` is declared before the colour and scale objects.
@@ -337,7 +339,7 @@ int SoundMenu::Frame()
             text->SetColorObj(Color(DAT_00508bfc));
             text->scaleX = DAT_0056aea8 * 2.0f;
             text->scaleY = DAT_0056aeac * 2.0f;
-            text->Print(DAT_0056b0ac, 42.0f * DAT_0056aea8, 142.0f * DAT_0056aeac, FUN_00405380(0x3d), 0, 1.0f, 1.0f);
+            text->Print(DAT_0056b0ac, DAT_004e1a6c * DAT_0056aea8, DAT_004e1a70 * DAT_0056aeac, FUN_00405380(0x3d), 0, 1.0f, 1.0f);
             text->SetScale(DAT_0056aea8, DAT_0056aeac);
             game->FUN_00435de0(517.0f, 243.0f);
             HudPoint scale = *game->GetScale();
@@ -350,7 +352,7 @@ int SoundMenu::Frame()
                 text->color = col.value;
                 text->Print(DAT_0056b0ac, items[i].x, items[i].y, items[i].text.c_str(), 0, one.x, one.y);
                 HudPoint pos;
-                pos.x = 520.0f * DAT_0056aea8;
+                pos.x = DAT_004e1a68 * DAT_0056aea8;
                 pos.y = items[i].y;
                 switch (i) {
                 case 0:

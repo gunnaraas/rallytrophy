@@ -10,7 +10,7 @@
 
 #define AT_(T, off) (*(T*)((char*)this + (off)))
 extern int DAT_00501454, DAT_00501458, DAT_0050131c;
-extern char DAT_00508440[];            // _itoa scratch buffer
+extern char DAT_005084f4[];            // _itoa scratch buffer (stage number; only PropStage::Load uses it)
 // Opaque stage-side helpers (not yet typed): checkpoint lookup 0x414dc0, ModelFile 0x4af950/0x4afe20,
 // animal object 0x401c10/0x401cf0 and its mesh list (0x4a6800).
 struct ModelBlob;
@@ -209,12 +209,14 @@ BoundsNode::~BoundsNode()
 }
 
 // Moves the triangles whose selected vertex lies above the box midpoint on `axis` to the front.
-// NONMATCHING: RALLYTROPHY 0x418370
-// 187 vs 189 bytes (now 189, 8 differing bytes), 14 insns differ (was 188, 68): original reads max/min as axis*4 offsets (shared lea) and runs the loop as guarded do-while with n and tris spilled. Tried do-while, hoisted tris/count, ushort shift local.
+// FUNCTION: RALLYTROPHY 0x418370
+// Was: 187 vs 189 bytes (now 189, 8 differing bytes), 14 insns differ (was 188, 68): original reads max/min as axis*4 offsets (shared lea) and runs the loop as guarded do-while with n and tris spilled. Tried do-while, hoisted tris/count, ushort shift local.
 // 2026-12-03: guarded index loop (`if (i > 0)` around `for (j < i)`), `int idx`, `Tri* tris` hoisted before the guard, int shift
 // give the original's body and spill layout; left: original loads indices into ecx and copies to edi/esi (+2 bytes), count/shift swap edx/eax. ~250 variants.
 // 2026-12-04 loop: declaring `short* src = indices;` BEFORE `short* dst = indices;` closed the size gap (187 -> 189, 126 -> 18 differing bytes); all 120 orderings of the five top locals tried, none beat 18 (edx/eax swap and edi/esi copy order remain).
 // 2026-12-04 i2: counted loop `for (int j = 0; left; left--, j++)` with `int left = i;` fixed the edx/eax swap (18 -> 8 differing bytes); left: `mov edi,ecx` sits after `and ebx,0xffff` in the original (~60 more variants).
+// 2026-12-04 rung 10: exact. No hand-walked pointers at all: one `short* idxs = indices;` and a plain swap of idxs[j] with idxs[n]
+// (VC6 strength-reduces both into the esi/edi pointers itself and then copies them after the hoisted `and ebx,0xffff`).
 int BoundsNode::PartitionAxis(int axis, const TriMesh* mesh)
 {
     int sh = axis * 4;
@@ -223,18 +225,16 @@ int BoundsNode::PartitionAxis(int axis, const TriMesh* mesh)
     int i = count;
     Tri* tris = mesh->tris;
     if (i > 0) {
-        short* src = indices;
-        short* dst = indices;
+        short* idxs = indices;
         int left = i;
         for (int j = 0; left; left--, j++) {
-            int idx = src[j];
+            int idx = idxs[j];
             const Tri& t = tris[idx];
             const TVert* v = t.v[(t.sel >> sh) & 3];
             if ((&v->x)[axis] > mid) {
-                src[j] = *dst;
-                *dst = idx;
+                idxs[j] = idxs[n];
+                idxs[n] = idx;
                 n++;
-                dst++;
             }
         }
     }
@@ -343,6 +343,7 @@ static __forceinline void AppendProp(PropVec* v, const StageProp& p) { StageProp
 // Matched 2026-11-17. Levers: the 0.5f literal (not DAT_004e138c, which made VC6 fld the constant first) with the x
 // sum in a local `sx`; operand order of the x/z midpoint sums; StageNearestCheckpoint (0x414dc0) and MeshAt (0x4a6800)
 // are thiscall member calls; Ins through AppendProp (v->last); the sqrt assigned back into dx (`fstp st(2)` tail).
+// 2026-12-04 rung 0: fixed 1 relocation target (_itoa buffer DAT_005084f4, not DAT_00508440).
 // Loads data/stage<N>.apf props, then models/animal_run.bmf.
 void PropStage::Load()
 {
@@ -350,7 +351,7 @@ void PropStage::Load()
     if (DAT_00501454 == 0 && DAT_00501458 == 0 && DAT_0050131c != 0) {
         PropPath path(AT_(std::string, 8));
         path += "data/stage";
-        path += _itoa(AT_(int, 4), DAT_00508440, 10);
+        path += _itoa(AT_(int, 4), DAT_005084f4, 10);
         path += ".apf";
         if (!File::Exists(path.c_str()))
             return;

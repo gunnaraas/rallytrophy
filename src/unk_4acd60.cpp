@@ -229,6 +229,7 @@ static __forceinline void BoxWorldPoint(Vec3* o, const float* p, const float* m,
 // 2026-11-18: r[0..8] dot terms: plain-copy float locals (A.x,A.y,A.z,B.x for r0/r3/r6; only B.x for r2/r5/r8) flip which factor is fld'd and give the original's z,x,y term order (129 -> 63 differing bytes). Operand/paren/statement-chain/(float)(double) forms alone give IDENTICAL code. Open: B1 dot (axisB[1].z*delta.z + ...) wants axis-first x,y terms; 64 copy subsets x 6 term orders, chains and double casts all >= 63; centerA/B init hunk unchanged.
 // 2026-11-18 round 2: centre init `double sx = centerA.x + boxA[3]; centerA.y += boxA[4]; Vec3 centerB = *(Vec3*)boxB; centerA.x = (float)sx;` (x add held in a double, stored after the B copy) 63 -> 37 bytes; remaining: ecx load of y one slot early, B[1]/B[2] stores one slot late. B1 dot: pointer locals (b1->, dp->), reference helpers Dot(a,b)/(b,a) in 3 term shapes, by-value helper (size grows), pz/px/py locals, double accumulator: all >= 63 (identical or worse).
 // 2026-11-18 round 3 (~350 compiles, still 37 bytes): H3 (B1 dot) 64 plain-copy subsets x 3 term orders x 2 paren shapes = none below 37; H1/H2: one-expression double for y/z/B adds (all 31 masks), source-operand sx, centerB/x store moves, split centerB copy: none below 37 (most 53+).
+// 2026-12-04 rung 10: 37 -> 21 bytes (3 insns, size exact). The dot hunk the 11-18 notes call "B1" is really pb0 (axisB[0] . delta, slots -0x90/-0x88/-0x8c): plain copies of delta.x/y/z and axisB[0].x give the original's `B0.x*d.x; d.z*B0.z; d.y*B0.y`. Evidence: across all 60 products the original loads the later-first-defined operand first (r/projected interleave in definition order) except axisB[0].y/.z, which rank below everything, and axisB[0].x/axisB[2].x, which rank above. Left: centre init schedule only (orig `fld lo.x; fadd hi.x` before the y/z int loads; centerB y/z stores one slot later). Tried without gain (~240 compiles): BoxView{Vec3 lo,hi} typed views with copy-ctor/assignment/elementwise init and operator+= for either box (identical to elementwise or worse), Vec3(x,y,z) ctor and temp, x sum written before/after the y,z copies as float/double/long double, 9 placements of the centerB copy and x store.
 int FUN_004ad1d0(float* boxA, float* boxB, float* matrixA, float* matrixB,
                  float* positionA, float* positionB)
 {
@@ -318,7 +319,7 @@ int FUN_004ad1d0(float* boxA, float* boxB, float* matrixA, float* matrixB,
         a[7] = fabs(r[7]);
         a[8] = fabs(r[8]);
         { float t = fabs(projected.z); float sm = a[8] * extentB.z + a[7] * extentB.y + a[6] * extentB.x + extentA.z; if (t > sm) return 0; }
-        float pb0 = axisB[0].x * delta.x; pb0 = delta.z * axisB[0].z + pb0; pb0 = delta.y * axisB[0].y + pb0;
+        float pb0; { float dx = delta.x, dy = delta.y, dz = delta.z, bx = axisB[0].x; pb0 = dy * axisB[0].y + (dz * axisB[0].z + dx * bx); }
         { float t = fabs(pb0); float sm = a[6] * extentA.z + a[3] * extentA.y + a[0] * extentA.x + extentB.x; if (t > sm) return 0; }
         { float t = fabs(axisB[1].z * delta.z + axisB[1].y * delta.y + axisB[1].x * delta.x); float sm = a[7] * extentA.z + a[4] * extentA.y + a[1] * extentA.x + extentB.y; if (t > sm) return 0; }
         float pb2 = axisB[2].x * delta.x; pb2 = axisB[2].z * delta.z + pb2; pb2 = axisB[2].y * delta.y + pb2;

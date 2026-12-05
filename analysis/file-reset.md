@@ -22,3 +22,5 @@ after closing its stream and ending compression state (Evidence
 source now follows that path inline and leaves only the cached size at `-1`;
 the function is NONMATCHING at 240/241 bytes with 191 differing bytes outside
 relocations.
+
+2026-12-04 (loop rung 10): `include/file_string.h` (FileNameString twin + EraseFileName) is gone. The original source is the real `m_name.resize(0);`, which VC6 expands to erase(0) with _Tidy/_Grow/_Eos out of line; File::Close 0x4a5d00 became exact with it and File::Reset 0x4a4e60 stays exact.

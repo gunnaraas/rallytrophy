@@ -51,6 +51,7 @@ struct InsStr : std::string {
 static __forceinline void Cp(ScenePoint& d, const Vector3& s) { d.x = s.x; d.y = s.y; d.z = s.z; }
 struct MatView { char pad[0xa4]; std::string name; };
 static __forceinline void Set3(float* d, float x, float y, float z) { d[0] = x; d[1] = y; d[2] = z; }
+static __forceinline void Zero3(float* v) { v[0] = v[1] = v[2] = 0; }
 static __forceinline void Set4(float* d, float x, float y, float z, float w) { d[0] = x; d[1] = y; d[2] = z; d[3] = w; }
 
 // std::string built from a C string in one class: _Tidy (0x402700) and assign(s, n) (0x404ba0) as calls, the
@@ -296,6 +297,7 @@ void ModelFile::ReadBlock(File* file, unsigned int* size)
 // 2026-11-18 (helper x Bal sweep 0-10): any new PosCopy helper needs Bal>=6 (Bal 0-5 give 240-344 raw); at Bal 6-10 x,y,z/assign helper = 14 (same as baseline, y store still sunk), x,z,y direct helper both sites = 26 (loads z before y), single site 46; y/z-split, zy, local-first forms 44-300. No variant below 14.
 // 2026-11-18: real std::string assign on a derived AsgStr (assign(x,0,npos), assign(x), c_str forms; Bal 0-14) for the object->name Assign: same 1328 B / 74 differing bytes at Bal 5-7,9-14 (1414/1368/1362 elsewhere; c_str forms 1380-1477); no change to the position-copy hunk, reverted. The other "Insert" is meshes.Insert (vector, not a string).
 // 2026-12-04 rung 7: all raw offsets (w[0x14..0x31], WORD(record,n), record+0x54/+0x60) replaced by typed members (record->first/second/third/fourth/fifth/scalar, local.m[12..14], boundsA.a/b/c/d) through a file-local Cp(ScenePoint&, const Vector3&) helper: 74 -> 58 differing bytes (still 1328 B). ~40 compile cycles: Cp field order xzy 71, pointer/ctor/ref-local/by-value forms 898+, reordering the position/matrix/bounds statements 115-955, matrix copy as memcpy/SceneTransform cast unchanged, name-ref local unchanged. Remaining diff is still the deferred y store of the first position copy.
+// 2026-12-04 rung 10: translation clear through a file-local Zero3(float*) helper instead of the direct `object->local.m[12] = m[13] = m[14] = 0` chain: 58 -> 16 differing bytes (still 1328 B, 2 insns). The first position copy now stores x,z,y before the matrix copy like the original (a Set3 helper does the same but clears in ascending order; `float* m` before the matrix copy gives x,y,z = 20). Remaining: the second copy's y store `mov [ebp+0x18],edx` + `mov edx,[ebx+0x80]` come two instructions early (before the boundsA.a.y store and fifth.x load). ~900 parallel variants did not move it: all 216 field orders of both position copies and boundsA.a, pointer/int/float*/struct-assign copy forms for position and a/b/c, SetBox/SetBall/SetAll group helpers, flag locals/helpers, all statement orders of the second copy and the bounds stores, matrix copy as memcpy/SceneTransform assign, Zero3 on Vector3; splitting copies into per-field statements or helpers changes register allocation for the whole function (1331-1371 B).
 void ModelFile::ReadMesh(File* file)
 {
     ModelPartRecord* record = FUN_004af730(file);
@@ -305,7 +307,7 @@ void ModelFile::ReadMesh(File* file)
     object->flags |= (unsigned char)FUN_004af890(*(std::string*)record);
     Cp(object->position, record->first);
     *(Matrix*)&object->local = record->transform;
-    object->local.m[12] = object->local.m[13] = object->local.m[14] = 0;
+    Zero3(&object->local.m[12]);
     Cp(object->position, record->first);
     Cp(object->boundsA.a, record->fourth);
     Cp(object->boundsA.b, record->fifth);

@@ -15,6 +15,7 @@ extern "C" void __fastcall FUN_00485400(void* host); // T_56b0b8::FUN_00485400 (
 // ---- from group draft Z3 ----
 static const float B2_titleX = 54.0f;    // 0x4e1714 (.rdata in the original: a read-only constant, still loaded first: fld const; fmul scale)
 static const float B2_titleY = 142.0f;   // 0x4e1718
+static const float B2_listX = 520.0f;    // 0x4e1710
 static const float B2_COLW = 400.0f;     // 0x4e171c
 
 
@@ -148,6 +149,7 @@ int MenuScreenA48::Run(MenuGame* game, NetRace* session)
 }
 
 // FUNCTION: RALLYTROPHY 0x4398e0
+// 2026-12-04 rung 0: fixed relocation targets (1 site: B2_listX * scale)
 // Matched 2026-11-11: title colour through the inline SetColorObj(Color(...)) setter; the item (1, 1) scale object is
 // assigned in both arms of the selected test (reference-count slot rule, see NOTES).
 // original: FUN_004398e0 (thiscall; MenuScreenA48::Frame)
@@ -280,7 +282,7 @@ int MenuScreenA48::Frame()
                 text->color = col.value;
                 text->Print(DAT_0056b0ac, items[i].x, items[i].y, items[i].text.c_str(), 0, one.x, one.y);
                 HudPoint pos;
-                pos.x = 520.0f * DAT_0056aea8;
+                pos.x = B2_listX * DAT_0056aea8;
                 pos.y = items[i].y;
                 switch (i) {
                 case 0:

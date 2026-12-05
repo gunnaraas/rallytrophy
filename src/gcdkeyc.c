@@ -61,7 +61,7 @@ void gcd_disconnect_all(void);
 void ListInsertTail(GOAListNode* node, GOAListNode* list);
 GOAListNode* ListRemove(GOAListNode* node, GOAListNode* list);
 void gcd_encrypt(char* buf, int len);
-int get_sockaddr(const char* host, unsigned short port, struct sockaddr_in* saddr, void** result);
+int get_sockaddr(const char* host, unsigned short port, struct sockaddr_in* saddr, struct hostent** savehent);
 char* value_for_key(const char* s, const char* key);
 GCDRequest* find_request(const char* hash);
 void process_uok(const char* buf, int ok);
@@ -433,12 +433,13 @@ void gcd_encrypt(char* buf, int len)
     }
 }
 
-// NONMATCHING: RALLYTROPHY 0x47faa0
-// The original re-reads the saddr argument from the stack for *result instead of reusing the register copy (21 bytes).
+// FUNCTION: RALLYTROPHY 0x47faa0
+// Was: NONMATCHING. The original re-reads the saddr argument from the stack for *result instead of reusing the register copy (21 bytes).
 // 2026-12-03: found/else-branch/hent-ternary/early-return forms give 173 bytes (else path uses edi, not the stack arg); none reload saddr.
-int get_sockaddr(const char* host, unsigned short port, struct sockaddr_in* saddr, void** result)
+// 2026-12-04: exact with the public GameSpy SDK form: hent is left uninitialised when the address parses, so *savehent
+// gets whatever its stack home holds; VC6 gives hent the dead saddr argument slot, hence the "reload" of saddr.
+int get_sockaddr(const char* host, unsigned short port, struct sockaddr_in* saddr, struct hostent** savehent)
 {
-    void* found = saddr;
     struct hostent* hent;
 
     memset(saddr, 0, sizeof(*saddr));
@@ -453,10 +454,9 @@ int get_sockaddr(const char* host, unsigned short port, struct sockaddr_in* sadd
         if (!hent)
             return 0;
         saddr->sin_addr.s_addr = *(unsigned long*)hent->h_addr;
-        found = hent;
     }
-    if (result)
-        *result = found;
+    if (savehent)
+        *savehent = hent; // SDK bug kept: hent is uninitialised on the numeric-address path (no caller passes savehent)
     return 1;
 }
 

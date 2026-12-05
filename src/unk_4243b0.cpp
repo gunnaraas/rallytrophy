@@ -168,7 +168,7 @@ public:
 extern ConfigKey DAT_004f64c8[];   // controlmenu.ini key table (28 keys)
 class MouseInput;
 
-extern float DAT_004e150c, DAT_004e1500, DAT_004e1504, DAT_004e1508;
+extern float DAT_004e150c, DAT_004e1500, DAT_004e1504, DAT_004e1508;   // 1500/1504/1508: 520.0f, 54.0f, 142.0f (screen layout)
 struct LoopE { ~LoopE() {} };
 struct LoopCol { int v; LoopCol(int c) { v = c; } ~LoopCol() {} };
 struct LoopScl { float x, y; LoopScl(float a, float b) { x = a; y = b; } ~LoopScl() {} };
@@ -176,6 +176,7 @@ struct LoopSclV { float x, y; LoopSclV(float a, float b) { *(volatile float*)&x 
 struct LoopCol0 { int v; LoopCol0() {} ~LoopCol0() {} };
 struct LoopSclQ { float x, y; LoopSclQ() {} ~LoopSclQ() {} };
 // FUNCTION: RALLYTROPHY 0x424960
+// 2026-12-04 rung 0: fixed 3 relocation targets (K * DAT_0056aea8/c scale used extern DAT_004e15xx constants, so the constant loads first)
 // Matched 2026-11-11: title colour through the inline SetColorObj(Color(...)) setter; where the item loop has a
 // (1, 1) scale object it is assigned in both arms of the selected test (reference-count slot rule, see NOTES).
 // original: FUN_00424960 (fastcall, SEH).
@@ -302,7 +303,7 @@ int MenuScreen8DC::Frame()
             text->SetColorObj(Color(DAT_00508bfc));
             text->scaleX = DAT_0056aea8 * 2.0f;
             text->scaleY = DAT_0056aeac * 2.0f;
-            text->Print(DAT_0056b0ac, 54.0f * DAT_0056aea8, 142.0f * DAT_0056aeac, FUN_00405380(0x3e), 0, 1.0f, 1.0f);
+            text->Print(DAT_0056b0ac, DAT_004e1504 * DAT_0056aea8, DAT_004e1508 * DAT_0056aeac, FUN_00405380(0x3e), 0, 1.0f, 1.0f);
             text->SetScale(DAT_0056aea8, DAT_0056aeac);
             game->FUN_00435de0(517.0f, 243.0f);
             HudPoint scale = *game->GetScale();
@@ -314,7 +315,7 @@ int MenuScreen8DC::Frame()
                 else { col.v = DAT_00508c04; sc.x = 1.0f; sc.y = 1.0f; }
                 text->color = col.v;
                 text->Print(DAT_0056b0ac, six[i].x, six[i].y, six[i].text.c_str(), 0, sc.x, sc.y);
-                float x = 520.0f * DAT_0056aea8;   // 0x4e1500
+                float x = DAT_004e1500 * DAT_0056aea8;
                 float y = six[i].y;
                 switch (i) {
                 case 1:

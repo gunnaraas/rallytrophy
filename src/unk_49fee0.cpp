@@ -12,6 +12,11 @@ extern float DAT_004e1348;
 extern "C" void* dat_004de1d8;
 extern "C" void fun_0049ffa0();
 extern "C" void fun_004a0420();
+// 2026-12-04 (rung 10): EXACT. Two plain-code levers, no steering: (1) the corner loop as float if/else stores
+// through the indexed `ob->corners[n].x` (no Pod ints, no corner pointer): VC6 copies the floats with mov and builds
+// the original's .y-based induction pointer ((3n + 0x18) * 4) itself; (2) the transform loop as a plain
+// `for (i = 0; i < 8; i++)` with `Vec3* pos = &src->position;` read after the transform (VC6 makes the ebx=8
+// down-counter; the pos local gives the original's fld p / fadd pos operand order, += vs written-out adds no effect).
 void __stdcall FUN_004a1390(Obstacle* ob, AiBody* src);
 
 // A rotation about an axis (0x4b5760); applied to a Vec3 by Vec3::operator* (0x4b5850).
@@ -492,38 +497,52 @@ float AIDriver::FUN_004a0e60(Obstacle* ob, Vec3* unused)
 // order. Tried 2026-10-31: inline-function and macro forms of the transform, operand swaps, volatile on matrix/point,
 // many tails for f; Still differs: matrix/position pointer chain regs (ecx vs edx/eax), ebx=side load one slot early, return fld [ebp+0x10] one slot early; older note: the
 // perp.z / EH-state store scheduling before the loop, and f's 1/len kept in memory (fdiv st,st(1)).
+// 2026-12-04 (rung 10, ~300 compiles): 49 -> 25 bytes. The matrix chain reads through named locals per branch
+// (`Car* xformCar = player->car; AiBody* body = ...; matrix = body->matrix;`, matrix before point) and the position
+// re-read after the asm through a second `Car* posCar = player->car;`: all three chains now use the original's ecx
+// / edx,eax,eax registers and the post-join allocation matches (body/cc only in one branch, or a function-scope cc,
+// shifted every later register by one). `best` is a ternary after the corner block: VC6 threads it into both
+// branches (same bytes as per-branch stores). Left: only `mov ebx,[ebp+0x10]` (idx = side) one slot early, from the
+// volatile read; a plain `int idx = side` is merged with the top test load (816 B) under every form tried:
+// unsigned/long/short/char idx, (int&)/*(DWORD*)/*&side, const int& alias, copy `int s = side` for the test or idx,
+// idx per branch / in the loop init / at the top, `side != 0` / `(bool)` / `!!` tests, volatile param (worse),
+// the corner block as an inline helper returning best (worse).
 float AIDriver::FUN_004a1050(Obstacle* ob, Vec3* dir, int side)
 {
     Vec3Slot box[4];
     Car* car = player->car;
     AiBody* own = (AiBody*)car->body;
     Vec3 c;
-    float best;
     if (side) {
         c.x = own->boxMax[0];
         c.z = own->boxMax[2];
         c.y = own->boxMin[1];
+        Car* xformCar = player->car;
+        AiBody* body = (AiBody*)xformCar->body;
+        const float* matrix = body->matrix;
         Vec3* point = &c;
-        const float* matrix = ((AiBody*)player->car->body)->matrix;
         TRANSFORM_IN_PLACE();
-        Vec3* pos = &((AiBody*)player->car->body)->position;
+        Car* posCar = player->car;
+        Vec3* pos = &((AiBody*)posCar->body)->position;
         c.x = c.x + pos->x;
         c.y = c.y + pos->y;
         c.z = c.z + pos->z;
-        best = 1000.0f;
     } else {
         c.x = own->boxMin[0];
         c.z = own->boxMax[2];
         c.y = own->boxMin[1];
-        const float* matrix = ((AiBody*)player->car->body)->matrix;
+        Car* xformCar = player->car;
+        AiBody* body = (AiBody*)xformCar->body;
+        const float* matrix = body->matrix;
         Vec3* point = &c;
         TRANSFORM_IN_PLACE();
-        Vec3* pos = &((AiBody*)player->car->body)->position;
+        Car* posCar = player->car;
+        Vec3* pos = &((AiBody*)posCar->body)->position;
         c.x = c.x + pos->x;
-        best = -1000.0f;
         c.y = c.y + pos->y;
         c.z = c.z + pos->z;
     }
+    float best = side ? 1000.0f : -1000.0f;
     int idx = (*(volatile int*)&side);
     Vec3 perp;
     perp.x = forward.z;
@@ -571,31 +590,31 @@ inline void XformInPlace(Vec3Slot* point, const float* matrix)
     TRANSFORM_IN_PLACE();
 }
 
-// NONMATCHING: RALLYTROPHY 0x4a1390
+// FUNCTION: RALLYTROPHY 0x4a1390
+// Was: NONMATCHING (286/286, 54 differing bytes; history below).
 // 2026-12-03: 287 vs 286 bytes, 198 differing bytes (was 251 B / 266 before the changes below). Frame, ix slot, src in esi, dword copies via ternary on Pod ints and the in-place x87 helper (as an inline function it gives the ebp frame) match; the transform loop keeps its induction pointer in a slot. Left: corner-loop register picks (original n=edx, iy=edi, iz=ecx; ours n=edi, iy=ebx, iz=edx) and the transform-loop pointer/counter homes. No effect: declaration order of ix/iy/iz/n (4 variants), row-level c++ pointer, operand order of the position adds, pointer-compare loop (worse).
 // 2026-12-03 (rung 2, size gap): transform loop as for (k = 8; k; k--) with Vec3Slot* p = &ob->corners[8 - k] and p->x/y/z += position gives 286 B (size exact), 54 differing bytes (the plain i<8 index loop gives 58; the counted p++ loop was 287 B). No effect: do-while/--left, k-- with p++, operand-order adds, i down, pointer compare (297 B), copied position (300 B), bare corners[i] (284 B); corner loop n in for-init / n++ in index / computed index (57, 302, 292 B). tools/permute.py, 168 rounds (~2400 variants), no improvement on 54 B.
 // 2026-12-03 (later): also no effect: ix/iy/iz declared up front, running Pod* c++, n++ in the for header, n declared in for-init, swapped ternary arms, != loop tests (285 B, 209 diff), hoisted min/max Pod pointers.
 void __stdcall FUN_004a1390(Obstacle* ob, AiBody* src)
 {
     // The eight corners of the body's local bounding box, min/max picked per axis.
-    struct Pod { int x, y, z; };
     int n = 0;
     for (int ix = 0; ix < 2; ix++)
         for (int iy = 0; iy < 2; iy++)
             for (int iz = 0; iz < 2; iz++) {
-                Pod* c = (Pod*)&ob->corners[n];
-                c->x = !ix ? ((Pod*)src->boxMin)->x : ((Pod*)src->boxMax)->x;
-                c->y = !iy ? ((Pod*)src->boxMin)->y : ((Pod*)src->boxMax)->y;
-                c->z = !iz ? ((Pod*)src->boxMin)->z : ((Pod*)src->boxMax)->z;
+                if (!ix) ob->corners[n].x = src->boxMin[0]; else ob->corners[n].x = src->boxMax[0];
+                if (!iy) ob->corners[n].y = src->boxMin[1]; else ob->corners[n].y = src->boxMax[1];
+                if (!iz) ob->corners[n].z = src->boxMin[2]; else ob->corners[n].z = src->boxMax[2];
                 n++;
             }
     // Into world space: rotate by the body matrix (translation = row 3), then add the position.
-    for (int k = 8; k; k--) {
-        Vec3Slot* p = &ob->corners[8 - k];
+    for (int i = 0; i < 8; i++) {
+        Vec3Slot* p = &ob->corners[i];
         XformInPlace(p, src->matrix);
-        p->x += src->position.x;
-        p->y += src->position.y;
-        p->z += src->position.z;
+        Vec3* pos = &src->position;
+        p->x += pos->x;
+        p->y += pos->y;
+        p->z += pos->z;
     }
 }
 

@@ -15,6 +15,7 @@ SoundSource::SoundSource()
 // 2026-12-03 tried: group reorders (46 worse), chained assigns, float lo/hi locals, __forceinline store-group helpers (no change), volatile barriers (25-71 worse).
 // 2026-12-04 (rung 7) tried ~60 more: random statement swaps, 8 hand orders, chained assigns for bools/min/max, float hi local, 0.1 stores moved after position; VC6 canonicalizes the order (20 bytes unchanged) or worsens (22-65). No typed-member lever: all members already typed, no raw offsets here.
 // 2026-12-04 (loop): the original loads 0.1f into edx before the sample/bool stores but sinks the two 0.1f stores after them; forceinline SetDistances/SetNear/SetFar helpers in six placements: 20 bytes at best (44-46 when the near pair moves first).
+// 2026-12-04 (rung 10): ~1800 bench compiles, still 20. It is the /G6 scheduler: zero stores have no successors, so the sample/bool group waits until every edx chain (store pair -> next constant load) has gone. The original layout needs that group and the 0.1f pair to be level, which our build gives only when the -1.0f pair is absent/unregistered, or when a basic-block boundary sits before position (a real `if (this == 0) return;` there gives the exact order plus the branch). No code-free source form makes that boundary: 630 group orders, 900 random statement moves, {}/do-while/switch/for/label/__asm/try wrappers, folded ifs, inline Vector3 Zero/Fill/Set/operator=, memset, temp Vector3, this-copy, static inline second half, char/bitfield bools, 24 compiler flags.
 void SoundSource::Reset()
 {
     sample = 0;

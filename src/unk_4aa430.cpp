@@ -29,34 +29,29 @@ float GlyphFont::GetWidth(const char* text, int raw)
 // 2026-12-04 (loop): an inline/forceinline Advance(g, gw) / Advance(b, w, a) helper for the sum gives the same 2 bytes; Measure 0x4aa5a0 has the same b,a,w vs b,w,a sum order.
 // 2026-12-04 (rung 6, context): ~38 compiles on FontGlyph typing (unsigned/short/long a,w,b; ABC-style unsigned middle; nested abc struct; Lookup() member helper), gw as unsigned/const&/late read, a/b/ab-first locals, int-temp + spacing folded into the int sum, sum with g->w in memory: unsigned fields or unsigned gw change float conversion (+11 bytes, worse), the rest stay b+a+w 2 bytes; 4acd60's b+w+spacing+a pattern has no tested w so it is not a twin
 // 2026-12-04 (rung 7): 20 more compiles (split last term `idx = b+gw; idx += a; w += idx`, reused idx/gw/c as the int accumulator, float temp splits, counted left loop, w += x; w += a): all 2 bytes or worse; b+w+a still canonicalised to b+a+w
+// 2026-12-04 (rung 10): ~210 compiles, still 2 bytes. Evidence: without the w test VC6 emits b,w,a for any source order (canonical: deeper memory operands first, CSE temps and locals last); the original's b,T,a is therefore a nested (b + w) + a that was never flattened. Measure's twin sum was fixed by exactly that (two float statements). For ints every natural spelling is merged first: locals in any order/scope, sum before the test, int/long/unsigned/__int64/enum/bitfield types, ABC-style unsigned w, reused idx, bool/assign-in-condition tests, forceinline value/reference/pointer/struct/class-operator helpers, dead second uses, labels, do-while(0). Only a write through a local pointer or reference (`int s = g->b + gw; int& r = s; r += g->a;`) or a one-trip loop keeps the order b,w,a, but s then becomes a real variable and every register rotates (53 bytes, same size) under 6 loop shapes and 12 declaration placements. A plain `for (i...) text[i]` loop scores the same 2 bytes as the guarded do-while and replaces it. Open: an unmerged int `+ a` whose result is still a compiler temp (ebp)
 float GlyphFont::GetWidthW(const unsigned short* text, int raw)
 {
     float maxW = 0.0f;
     float w = 0.0f;
-    unsigned i = 0;
-    if (i < FUN_004c2414(text)) {
-        const unsigned short* p = text;
-        do {
-            int notLast = i < FUN_004c2414(text) - 1;
-            unsigned short c = *p;
-            if (c == ' ') {
-                w += spaceW;
-            } else if (c == '\n') {
-                if (w > maxW) maxW = w;
-                w = 0.0f;
-            } else {
-                int idx = c - firstChar;
-                if (idx < 0 || idx >= mapCount) idx = 5;
-                FontGlyph* g = &glyphs[map[idx]];
-                int gw = g->w;
-                if (gw) {
-                    w += g->b + gw + g->a;
-                    if (notLast) w += spacing;
-                }
+    for (unsigned i = 0; i < FUN_004c2414(text); i++) {
+        int notLast = i < FUN_004c2414(text) - 1;
+        unsigned short c = text[i];
+        if (c == ' ') {
+            w += spaceW;
+        } else if (c == '\n') {
+            if (w > maxW) maxW = w;
+            w = 0.0f;
+        } else {
+            int idx = c - firstChar;
+            if (idx < 0 || idx >= mapCount) idx = 5;
+            FontGlyph* g = &glyphs[map[idx]];
+            int gw = g->w;
+            if (gw) {
+                w += g->b + gw + g->a;
+                if (notLast) w += spacing;
             }
-            i++;
-            p++;
-        } while (i < FUN_004c2414(text));
+        }
     }
     if (w > maxW) maxW = w;
     if (raw == 0) return maxW * scaleX;
@@ -65,6 +60,7 @@ float GlyphFont::GetWidthW(const unsigned short* text, int raw)
 // NONMATCHING: RALLYTROPHY 0x4aa5a0
 // built 210 / orig 230 bytes: original keeps an 8-byte frame (height zeroed twice, stored via a stack temp before out[1]) and sums fiadd b,spacing,w,a (we emit b,spacing,a,w)
 // 2026-12-04 (agent): w/h as a local struct { float w, h; } (8-byte frame, h in memory) and out[0] stored before out[1] gives the original's frame and the stack-temp int copy of h: 210 -> 222 bytes. Left: first h=0 store before the call is dead-store-eliminated (r.h*0, r.h=DAT, struct init, decl order all no effect, ~40 compiles), sum emits b,spacing,a,w vs b,spacing,w,a (all 12 spellings tried), final fstp [eax] / mov [eax+4],ecx order swapped
+// 2026-12-04 (rung 10): the glyph sum as two float statements (`float adv = (float)g->b + spacing + gw; adv += g->a;`) gives the original's fiadd order b,spacing,w,a: VC6 canonicalises one expression (memory operands first, the CSE'd w last) but does not merge float statements. Left (2 hunks): the first h=0 store before the call, and the final fstp [eax] / mov [eax+4],ecx order
 // NOTE: real signature is (out, text, sx, sy); the old (text, sx, sy, out) order was wrong
 void GlyphFont::Measure(float* out, const unsigned short* text, float sx, float sy)
 {
@@ -85,7 +81,11 @@ void GlyphFont::Measure(float* out, const unsigned short* text, float sx, float 
             if (idx < 0 || idx >= mapCount) idx = 5;
             FontGlyph* g = &glyphs[map[idx]];
             int gw = g->w;
-            if (gw) r.w += ((float)g->b + spacing + gw + g->a) * scaleX * sx;
+            if (gw) {
+                float adv = (float)g->b + spacing + gw;
+                adv += g->a;
+                r.w += adv * scaleX * sx;
+            }
         }
     }
     r.h += lineH * scaleY * sy;

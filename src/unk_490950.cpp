@@ -227,6 +227,7 @@ extern int DAT_00501454;
 extern int DAT_00501458;
 
 // NONMATCHING: RALLYTROPHY 0x491130
+// 2026-12-04 (rung 10, ~2700 variants, still 38): allocation rule measured: setup ALWAYS gets esi and the reloaded this edi; a/b/mode take edi, ebx, ebp in the order of their assignments inside the unk40==2 block (declaration order, init order, setup's type/form, the position of setup=0/flag=0, the tail form and inline helpers MakeCar/NewCar/MinInt change nothing). Original needs mode=esi, b=edi, a=ebx, setup=ebp (this reuses esi), i.e. setup ranked LAST. Block order b,mode,flag,a,setup gives the original's block instruction order (setup,b,mode,flag,a) but a/mode/setup rotated (35 bytes, 18 insns). Moving the a/b/mode initialisers into the branches changes the ranking (b in both branches: this=esi but b=esi, setup=edi) yet none of the 8 placements x 24 block orders gives setup=ebp with mode=esi. Open lead: what makes a variable without an entry-block definition (setup) rank first.
 // 2026-11-18: ~60 variants (decl order a,mode,b; flag=(int)setup / chained zero stores; mode=flag-derived; extra real uses of setup via ||!setup; mode/setup types; setup += forms; setup-first/mode-first decls) all stay 38 bytes or worse (39-157); mode/setup stay swapped.
 // 2026-11-17 (Claude): all 6 orders of the local-branch assignments x 4 orders of the unk40==2 block: 14-15 insns, mode/setup stay esi<->ebp swapped.
 // 2026-11-17: new Car in a local (Car* c; car = c; c->player = this) 17 -> 14 insns; ~25 more (setup/mode decl order, += setup, ternary mode, self copy, helper) keep setup/mode swapped (ebp/esi).
@@ -397,7 +398,9 @@ int Player::FUN_00491f70()
 #define K255 (1.0f / 255)
 #define K127 (1.0f / 127)
 
-// NONMATCHING: RALLYTROPHY 0x491c10
+// FUNCTION: RALLYTROPHY 0x491c10
+// 2026-12-04 (rung 10): exact. A dummy int store before the slopes showed the copyFrom test sits a fixed instruction count into the block (2-3 scheduled-then-removed instructions short); a two-step conversion of the biased field (`float a4 = value[4] - 128; a4 *= K127;`, both samples) plus a float `dt` supplies them with plain slopes (34 of 144 swept forms match).
+// Was: NONMATCHING, 473 vs 473 bytes, 9 differ (history below).
 // 2026-12-04 (rung 7): 32 more (flag int/bool local at top/after inv/after b-block, named d4 and all-d, d*inv vs inv*d, static __forceinline Slope helper in 3 param orders, ternary offsets, float* pair): plain forms 16 bytes, helper same, ternary 178+; accumulator form (9 bytes) stays best.
 // 2026-12-03: 8 more (int temps for the value[4]-128 terms, s4 accumulator, /127.0f, d4 temp, early copyFrom const copies, (void)copyFrom): still 9 bytes.
 // 2026-11-16 (F7): accumulator form (float s0=b0; s0-=a0; s0*=inv) for s0,s1 moves the copyFrom mov/test one slot earlier: 2 -> 1 insn differ (9 bytes); a third slot is not reachable (~270 accumulator/double combos).
@@ -412,19 +415,20 @@ int Player::FUN_00491f70()
 // Turns the u8 fields of two samples into per-field slopes (per ms) and offsets. cdecl.
 void FUN_00491c10(SampleBuffer* buffer, PlayerSample* from, PlayerSample* to, int copyFrom)
 {
-    float inv = 1.0f / (to->time - from->time);
+    float dt = to->time - from->time;
+    float inv = 1.0f / dt;
     float a0 = from->value[0] * K255;
     float a1 = from->value[1] * K255;
     float a2 = from->value[2] * K255;
     float a3 = from->value[3] * K255;
-    float a4 = (from->value[4] - 128) * K127;
+    float a4 = from->value[4] - 128; a4 *= K127;
     float b0 = to->value[0] * K255;
     float b1 = to->value[1] * K255;
     float b2 = to->value[2] * K255;
     float b3 = to->value[3] * K255;
-    float b4 = (to->value[4] - 128) * K127;
-    float s0 = b0; s0 -= a0; s0 *= inv;
-    float s1 = b1; s1 -= a1; s1 *= inv;
+    float b4 = to->value[4] - 128; b4 *= K127;
+    float s0 = (b0 - a0) * inv;
+    float s1 = (b1 - a1) * inv;
     float s2 = (b2 - a2) * inv;
     float s3 = (b3 - a3) * inv;
     float s4 = (b4 - a4) * inv;

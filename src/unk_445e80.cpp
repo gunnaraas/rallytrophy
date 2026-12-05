@@ -444,6 +444,15 @@ inline int FloatToInt(float f)
 // the prologue is a source-shape problem present in both builds. ~200 compiles + permute.py 25 min: 30 n/loop/for/
 // do-while/s-counter/++stageNo/prologue-decrement forms, arcade forms, float spellings, nested C_Str assigns,
 // weight probes (extra b/type/t uses): the prologue never moved.
+// 2026-12-04 (rung 10, ~150 compiles, nothing kept): the residual is register allocation, not schedule. Ours computes
+// the IV start stageNo+1 straight into esi (the loop-top register of n, rallyNo dead after the R lea); the original
+// (1.00 and 1.01) computes it into eax while esi still holds rallyNo, so its IV init precedes the R=(rallyNo*5+0x5f)*2
+// hoist. Canonicalised away (preheader unchanged): 16 spellings of R, n/b3/hack operand forms, inline helpers for the
+// name id and the itoa pair, R/rallyNo/stage locals inside or before the loop, b1-b3 decl orders, reference locals,
+// unsigned n, prologue forms. Only CFG changes flip the order (no arcade branch, or the branch moved before n's itoa
+// uses: IV init first, but R then takes esi and the body changes, 1650+ bytes); `R + stageNo + 1 + i` written in the
+// call gives the 1.00-style IV-first preheader with an explicit esi reload but folds R into a second IV (1724).
+// Explicit guard / stageNo++ / separate first-stage counters break i elimination (1750+).
 // original: FUN_004470a0 (thiscall, ret 0xc; info.ini loader: per-stage strings)
 void ServiceMenu::Init(int rallyNo, int stageNo, int count)
 {
@@ -1011,6 +1020,7 @@ int ServiceMenu::Frame()
 
 struct SMF_Rally { std::string a[12]; std::string b[12]; std::string c[12]; BYTE gap[0x24f-0x240]; BYTE flag[1512-0x24f]; };
 // FUNCTION: RALLYTROPHY 0x448f80
+// 2026-12-04 rung 0: fixed 1 relocation target (the 0x72 caption row is at 200.0f * scale, not 22.0f)
 // Matched 2026-11-12: string table reached as ((Rally*)(game + 0x39a4))[rally1].a[stage1] (keeps 0x39a4 out of the lea); SMF_Str dtor re-reads ptr[-1] per use.
 // original: FUN_00448f80 (page 0 of ServiceMenu::Slot3)
 void ServiceMenu::DrawInfo()
@@ -1061,7 +1071,7 @@ void ServiceMenu::DrawInfo()
         text->Print(DAT_0056b0ac, x, y, FUN_00405380(0xfe), 0, 1.0f, 1.0f);
         x = DAT_0056aea8 * 999.0f - text->GetWidth(FUN_00405380(0xf9), 0);
         text->Print(DAT_0056b0ac, x, y, FUN_00405380(0xf9), 0, 1.0f, 1.0f);
-        y = DAT_0056aeac * 22.0f;
+        y = DAT_0056aeac * 200.0f;
         text = *(TextRenderer**)((BYTE*)m_game + 0x1390bc);
         x = DAT_0056aea8 * 601.0f;
         text->color = 0xff000000;

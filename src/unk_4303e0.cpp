@@ -124,6 +124,7 @@ extern "C" void __fastcall FUN_004adf50(void*);
 
 // FUNCTION: RALLYTROPHY 0x4309d0
 // Matched 2026-11-16: while(1){if(DAT_0057b9f4) goto cleanup;..} loop with the audio tail written out in each of cases 0-2 (no goto); a goto-shared tail never matched.
+// 2026-12-04 rung 0: fixed 7 relocation targets (case labels 2/4/5/6 relabelled to the original jump table; FUN_004a4870 gets "data/options.cfg", not game.ini).
 void Game::FUN_004309d0() {
     Config config;
     config.Define(G9_GameIniKeys, 12);
@@ -156,30 +157,30 @@ void Game::FUN_004309d0() {
         if ((unsigned int)state <= 6) {
             switch (state) {
             case 0:
-                FUN_004a4870("data/settings/game.ini"); DAT_00501458 = 0; DAT_0050145c = 1; DAT_00501473 = 0;
+                FUN_004a4870("data/options.cfg"); DAT_00501458 = 0; DAT_0050145c = 1; DAT_00501473 = 0;
                 FUN_00433220(this); DAT_00501472 = 0;
                 FUN_004af120(&textures1);
                 FUN_004af120(&textures2);
                 FUN_004adf50(&models);
                 break;
             case 1:
-                DAT_00501472 = 0; FUN_004a4870("data/settings/game.ini"); DAT_00501458 = 1; DAT_0050145c = 0; DAT_00501473 = 0;
+                DAT_00501472 = 0; FUN_004a4870("data/options.cfg"); DAT_00501458 = 1; DAT_0050145c = 0; DAT_00501473 = 0;
                 FUN_00433bc0(this);
                 FUN_004af120(&textures1);
                 FUN_004af120(&textures2);
                 FUN_004adf50(&models);
                 break;
-            case 2:
-                DAT_00501472 = 0; FUN_004a4870("data/settings/game.ini"); DAT_00501458 = 0; DAT_0050145c = 1; DAT_00501473 = 0;
+            case 4:
+                DAT_00501472 = 0; FUN_004a4870("data/options.cfg"); DAT_00501458 = 0; DAT_0050145c = 1; DAT_00501473 = 0;
                 FUN_00434a50(this);
                 FUN_004af120(&textures1);
                 FUN_004af120(&textures2);
                 FUN_004adf50(&models);
                 break;
             case 3: FUN_00434df0(this); break;
-            case 4: FUN_00432b00(this); FUN_00425e50(this); ((GameView*)this)->FUN_00432b30(0, 0); break;
-            case 5: if (DAT_00508bdc) FUN_00434ba0(this); else goto G2_cleanup; break;
-            case 6: FUN_00434dd0(this); break;
+            case 5: FUN_00432b00(this); FUN_00425e50(this); ((GameView*)this)->FUN_00432b30(0, 0); break;
+            case 6: if (DAT_00508bdc) FUN_00434ba0(this); else goto G2_cleanup; break;
+            case 2: FUN_00434dd0(this); break;
             }
         }
     }
@@ -839,6 +840,7 @@ void MenuGame::DrawVideo(volatile int flag)
 }
 
 // FUNCTION: RALLYTROPHY 0x432aa0
+// 2026-12-04 rung 0: fixed 1 relocation target (fade clock through DAT_0059b2f8, not a hard-coded 0x4e11d8).
 void __fastcall G5_beginFrame(GameView* self)
 {
     Game* g = (Game*)self;
@@ -846,7 +848,7 @@ void __fastcall G5_beginFrame(GameView* self)
     g->musicSet = zero;
     g->nextMusicSet = zero;
     g->fadeState = zero;
-    g->fadeStart = (*(int (__cdecl **)())0x4e11d8)();
+    g->fadeStart = DAT_0059b2f8();
     g->musicVolume = zero;
     if (DAT_0056b0b0 != 0) {
         DAT_0056b0b0->OpenStream(DAT_004f7ae8[0].tracks[0]);
@@ -2554,7 +2556,7 @@ public:
 
 // The mouse-warp temporary: inline constructor and empty destructor.
 struct G13_WarpPoint {
-    G13_WarpPoint(float py, float px)
+    G13_WarpPoint(float px, float py)
     {
         x = px;
         y = py;
@@ -2583,6 +2585,9 @@ struct G13_WarpPoint {
 // Modal "question / Yes / No" dialog: Left/Right or the mouse pick the answer, Enter or a click confirms, Esc cancels.
 // Returns 1 for Yes (class Game in the merged header). original: FUN_00436250
 // 2026-12-04 rung 6 (agent, 50 compiles): placement (end of file, after G14, trivial predecessor), class/string-class layout, forceinline string members, x both init orders: no change. The file has no naked function; twin 0x4368a0 uses an out-of-line string ctor, so its form does not port.
+// 2026-12-04 rung 9 (agent, ~300 compiles): rule pinned down. The back-edge reload order follows whichever constant (1 or 0) first appears in the entry block's SURVIVING code: a real 1-use before `wait = 0` (`DAT_0057ba20 = 1;` or `Color color(1);` first) gives the original's `mov edi,1 / xor ebx,ebx` with wait,choice,first stores; the same use after wait, after ClearKeys, anywhere in the loop or after it does not. Uses the optimiser removes do not count: dead/overwritten stores, unused or const-propagated locals (`int one = 1`, `bool loop = true; while (loop)`), forceinline value params, inline 1-1 folds, temporaries (`Color(1);`), __assume. Also no change: 120 init x Color x ClearKeys orders, wait as RenderDevice*/void*/DWORD/long in all 6 orders, ref/ptr aliases for the inits, draw block as a forceinline helper, return/loop spellings, VC6 RTM. 1.00 is identical (numbers only). The original must have a surviving 1 before wait=0 that emits no instruction; not found.
+// 2026-12-04 rung 10 (agent, ~330 compiles): still 4 bytes (choice-first; wait-first gives the right prologue and a swapped back-edge, 6). Fixed a masked bug: the exit stores are ba20 then ba24 in the original (relocation targets, which match.py does not compare); warp points now use the twin's (x, y) shape through wx/wy locals, same bytes. Rule refined: the 0/1 register temps are created in order of first occurrence in the entry block's final IL (dword/byte store, call arg, ==1/>=1 compare, &1, EH state store count; +1/-1/<<1/!x and anything after `wait = 0` or in the loop do not) and everything instruction-less is removed before that walk: dead/overwritten/partial-overlap stores, constant conditions, identical-arm branches, empty inline ctors/calls taking 1, late-folding zero expressions, struct/union/array/static forms, dead loop counters. Placement after 0x4360c0, original function order and loop spelling (un-rotated family only) change nothing; no third witness of this reload pair in the binary. Open: a source form that creates the 1 before `wait = 0` without an instruction.
+// 2026-12-04 rung 10 (agent, ~125 compiles): tree-shape lead does not transfer: for the 0/1 temps the order follows EVALUATION order, not tree shape (`wait = (choice = 1, 0)`, Pick(choice = 1, 0) -> choice store first, 4; `choice = (wait = 0, 1)`, Locals(choice = 1, wait = 0) (args run right to left) -> wait first, back-edge swapped, 6). Prologue stores always follow IL order (all 6 orders checked). Also removed before the walk (6 bytes): inline Zero()/Dec(1)/Not(1)/Ret() returns, At(&wait, 1) / Fill / memset-loop helpers, x&0 / x-x / (x|1)&0 inits, overwritten one-member struct and Color(1) member stores, a running flag cleared at the breaks (threaded away), for/if/switch-wrapped inits; real 1-stores anywhere in the loop or after it never flip the back-edge, and an entry-block EH state store (Color declared first) counts as a 0. Body probe: the twin's Enter branch (no ba20/ba24 clears) plus its string swaps the 0/1 registers to the twin's (ebx=1, edi=0), and the twin keeps wait-first + 0-first back-edge, so the target's extra first-occurrence 1 is something the twin lacks; G14_Str-style ctor (`str() = s`) gives the same 1605/4-6 bytes.
 int GameObj::FUN_00436250(MenuScreen* screen)
 {
     float x, y;
@@ -2609,13 +2614,17 @@ int GameObj::FUN_00436250(MenuScreen* screen)
         }
         if (DAT_0057ba28[VK_LEFT] && choice == 1) {
             choice = 0;
-            ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&G13_WarpPoint(DAT_0056aeac * 400.0f, DAT_0056aea8 * 496.0f));
+            float wx = DAT_0056aea8 * 496.0f;
+            float wy = DAT_0056aeac * 400.0f;
+            ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&G13_WarpPoint(wx, wy));
             DAT_0056b0bc->ClearKeys();
             Play(0);
         }
         if (DAT_0057ba28[VK_RIGHT] && choice == 0) {
             choice = 1;
-            ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&G13_WarpPoint(DAT_0056aeac * 400.0f, DAT_0056aea8 * 528.0f));
+            float wx = DAT_0056aea8 * 528.0f;
+            float wy = DAT_0056aeac * 400.0f;
+            ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&G13_WarpPoint(wx, wy));
             DAT_0056b0bc->ClearKeys();
             Play(0);
         }
@@ -2681,8 +2690,8 @@ int GameObj::FUN_00436250(MenuScreen* screen)
         DAT_0056b0ac->Present();
     }
     DAT_0056b0bc->ClearKeys();
-    DAT_0057ba24 = 0;
     DAT_0057ba20 = 0;
+    DAT_0057ba24 = 0;
     return choice == 0;
 }
 

@@ -589,6 +589,7 @@ void PlayerNameMenu::DrawTextCursor(RenderDevice* device, float x, float y, Colo
 }
 
 // FUNCTION: RALLYTROPHY 0x43f570
+// 2026-12-04 rung 0: fixed relocation targets (1 site: A3_BACKY * scale)
 void PlayerNameMenu::SetupLabels()
 {
     rowCount = DAT_00501334;
@@ -597,7 +598,7 @@ void PlayerNameMenu::SetupLabels()
     labels[6].y = (rowCount * 42.0f + 262.0f) * DAT_0056aeac;
     labels[7].text = FUN_00405380(DAT_004f8f1c[1]);
     labels[7].x = DAT_0056aea8 * 54.0f;
-    labels[7].y = 610.0f * DAT_0056aeac;
+    labels[7].y = A3_BACKY * DAT_0056aeac;
     blinkTick = timeGetTime();
 }
 

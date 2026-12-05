@@ -213,7 +213,9 @@ extern int DAT_00501458, DAT_00501454, DAT_00501464, DAT_0050132c, DAT_00501320;
 extern char DAT_005014c8;
 extern int DAT_004f6150[];
 
-// NONMATCHING: RALLYTROPHY 0x421e30
+// FUNCTION: RALLYTROPHY 0x421e30
+// Was: NONMATCHING (364/364, 36 differing).
+// 2026-12-04 rung 10: exact. The shift loop is a counted `for (k = 0; k < car; k++)` (VC6 makes the down-counter, k=car only inside the guard, so sel stays in edx); the head reads the globals directly with an else-if chain (mode != 3 first).
 // 2026-11-18: LEVER10 F8/F9/F10 (~30 compiles): inline d reads (head order g,sel,d then matches but 368 bytes), g==0?d=..:{d=..;test} head (363 bytes, head insns match, sel still ecx), m temp at join (spills sel, 374-384 bytes), goto/else-if forms: none beat 364 bytes/39.
 // 365 vs 364 bytes, 230 differing bytes. Target assembly Evidence ev_a3f0f27b75ef6e88dbce2684f5a3cd4d41bc5620d3f3edfe7926bc80f165d91f
 // loads 0x501458 before 0x5014cc and keeps the mask in edx; volatile sequencing, a register sel hint, and their combination
@@ -229,19 +231,14 @@ void StageScreen::Start(DWORD mask, int a, int b)
     unk248 = b;
     Setup((MenuGame*)mask);
     int i = 0;
-    int g = DAT_00501458;
-    DWORD sel;
-    int d = DAT_00501454;
-    sel = DAT_005014cc;
-    if (g != 0 && d == 0) sel = DAT_005014d0;
-    if (d == 0) {
-        if (DAT_00501464 == 3) {
-            if (DAT_005014c8 == 0) sel &= DAT_005014d8;
-        } else {
-            sel &= DAT_005014d4[DAT_0050132c];
-        }
-    } else {
+    DWORD sel = DAT_005014cc;
+    if (DAT_00501458 != 0 && DAT_00501454 == 0) sel = DAT_005014d0;
+    if (DAT_00501454 != 0) {
         sel &= DAT_005014e0[DAT_00501320];
+    } else if (DAT_00501464 != 3) {
+        sel &= DAT_005014d4[DAT_0050132c];
+    } else if (!DAT_005014c8) {
+        sel &= DAT_005014d8;
     }
     unk124[1] = 0;
     if (0 < count) {
@@ -249,13 +246,7 @@ void StageScreen::Start(DWORD mask, int a, int b)
         do {
             int car = *p;
             DWORD bit = 1;
-            int k = car;
-            if (0 < car) {
-                do {
-                    bit = bit * 2;
-                    k--;
-                } while (k != 0);
-            }
+            for (int k = 0; k < car; k++) bit *= 2;
             if ((sel & bit) != 0) {
                 list[unk124[1]].car = car;
                 list[unk124[1]].flag = 1;
@@ -276,7 +267,6 @@ void StageScreen::Start(DWORD mask, int a, int b)
     Layout();
 }
 
-extern const char DAT_004f6408[], DAT_004f2e40[], DAT_004f6480[], DAT_004f647c[];
 extern const char* __cdecl FUN_00405380(int id);              // string-table lookup
 extern char* __cdecl FUN_004c1902(int v, char* buf, int radix); // _itoa
 extern const char* PTR_DAT_004f6078[];
@@ -307,16 +297,6 @@ static inline void SetItem(UiItem* it)
     it->f[9 - 2] = 2;
 }
 
-// Result of std::operator+(string, const char*) whose destructor is the out-of-line _Tidy(true) call.
-class StagePathTmp {
-public:
-    ~StagePathTmp() { Tidy(true); }
-    void Tidy(bool built);              // 0x402700
-    std::allocator<char> alloc;
-    char* ptr;
-    size_t len;
-    size_t reserve;
-};
 class StagePathText {
 public:
     StagePathText(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); }
@@ -363,7 +343,6 @@ public:
             Eos(n);
         }
     }
-    void AssignString(const StagePathTmp& s, size_t pos, size_t n); // std::string::assign 0x4024f0
     void AssignString(const StagePathText& s, size_t pos, size_t n);
     void AssignChars(const char* s, size_t n); // std::string::assign(const char*, n) 0x402a10
     void AppendCall(const char* s) { Append(s, strlen(s)); }
@@ -399,36 +378,15 @@ public:
     size_t reserve;
 };
 
-
-StagePathTmp __cdecl PathCat(const StagePathText& a, const char* lit);
-StagePathText __cdecl PathCat2(const StagePathText& a, const char* lit); // std::operator+ 0x4141f0
-
-// Same string with the destructor left as an out-of-line _Tidy(true) call (RefreshUnits path).
-class StagePathOut {
-public:
-    StagePathOut(const StagePathText& o) : alloc(o.alloc)  // std::string copy ctor: the allocator comes from o
-    {
-        Tidy(false);
-        ((std::string*)this)->assign(*(const std::string*)&o, 0, std::string::npos);
-    }
-    ~StagePathOut() { Tidy(true); }
-    void Tidy(bool built);              // 0x402700
-    void Append(const char* s, size_t n); // 0x403ba0
-    void AppendCall(const char* s) { Append(s, strlen(s)); }
-    const char* c_str() const { return ptr ? ptr : ""; }
-    std::allocator<char> alloc;
-    char* ptr;
-    size_t len;
-    size_t reserve;
-};
-
-// NONMATCHING: RALLYTROPHY 0x420db0
+// FUNCTION: RALLYTROPHY 0x420db0
+// Was: NONMATCHING 3273/3273, 1 differing byte (Weight append `lea eax,[edi+esi]` vs orig `[esi+edi]`).
 // StagePathText preserves the observed inline/out-of-line boundaries for the directory and info paths; other sites
 // and the function's full frame/EH schedule still differ.
 // Tried 2026-10-30 night: fixed itoa/Year/EngineCC/Load/0xd4+0x68 sizes, StagePathText assign/append, per-texture temp strings (412 insns differ); still differs: this/count regs (ebx/edi vs edi/esi), ctor-time EH state placement for dir/path, and the texture-name temp lifetimes.
 // Tried 2026-11-01 re-pass: Bal(1) x1..8 at start, x1..30 at end, x1/x3 mid (17 variants): start/mid no change; end 10+ only drops 412->363 by suppressing inlines (built 2872 vs orig 3273 bytes, wrong direction); gap is whole-function regalloc (ebx=this/ebp=entry vs edi/esi), not budget.
 // 2026-11-17: e declared up front and set as `e = entries;` just before the main loop (makes e stack-resident like the original; first loop untouched), num[32] (was 36), wire f[] chains split into ascending stores: 165 -> ~80 insns, 3250 -> 3265 bytes (orig 3273). Open: `push 0xd4` for the next new hoisted above the wire stores (InitWireF forceinline helper no help), e/temp slots 0x1c/0x18 vs 0x18/0x14, i=0 / new-pointer reg (ebp vs esi).
 // 2026-12-04 (rung 9, ~330 compiles): 2333 -> 1 byte, size exact (3265 -> 3273). (1) Prologue: `int i = 0; if (i < n) { StageEntry* e = entries; do {...} while (e++, ++i < n); }` after the clearing loop (the original's `cmp n,esi` guard, i=0 rematerialised after new, e stored after the guard and kept on the stack beside the ebp IV); a for loop gives `test` + e merged or the new temp in ebp. (2) path as a real std::string copy of dir (StagePathText(const StagePathText&), allocator from dir as in RefreshUnits): byte temp slots now match. (3) Sprite colour quads written as floats (SetQuad4): VC6 hoists the next `new`'s `push 0xd4` above DWORD stores but not above float stores; SetItem order unk9c, unk98 before the quads. (4) Weight append with std::char_traits<char>::copy (AppendCopy, as LoadScreen::Init's PathText) fixes the ptr+len regs. Left: Weight append `lea eax,[edi+esi]` vs orig `[esi+edi]` (the RefreshUnits/global string-append lea; len+n/n+len, cached len, in-condition _N, npos-check forms, length() all unchanged; real std::string append breaks the size).
+// 2026-12-04 (rung 10, ~1900 compiles for both functions): exact. Every string here is the real std::string (dir/path locals, entry fields through a std::string cast, `=`, `+=`, `dir + "lit"`): no hand twin. VC6's own inline budget then gives the original's mix by itself (assign(const char*, n) expanded with _Grow/_Eos calls, appends as append(s, n) calls except the last one (Weight) expanded, first two operator+ temporaries destroyed by a _Tidy call and the third inline). The unit strings are literals (" Kg", " mm", " ", "Name"; were DAT externs). The one residual byte (operand order of the expanded Weight append's `_Len + _M`) follows the number of c_str() expansions in the function: one more c_str() that emits no code flips it (any string, anywhere before the Weight statements). Not moved by: helper/derived-class wrappers at any site, ballast before the site, literal vs extern, local/reference spellings, append/assign spellings; any inline call AFTER the site changes which members expand (budget is spent from the end of the function backwards).
 void StageScreen::LoadCars()
 {
     int n = count;
@@ -446,53 +404,54 @@ void StageScreen::LoadCars()
             char num[32]; // 32 again once e is stack-resident (the 2026-11-11 +4 padding compensated for e in a register)
             char buf[256];
             FUN_004c1902(i + 1, num, 10);
-            StagePathText dir("data/cars/car_");
-            dir.AppendCall(num);
-            StagePathText path(dir);
-            path.AppendCall("/info.ini");
+            std::string dir("data/cars/car_");
+            dir += num;
+            std::string path(dir);
+            path += "/info.ini";
             ini.Load(path.c_str(), true, false, 0);
+            path.c_str(); // fakematch: a second c_str() expansion (no code) gives the Weight append its `lea [n+len]` operand order
 
-#define S(f) (*(StagePathText*)&e->f)
-            S(s0).AssignGrow(ini.GetStr(DAT_004f6408));
-            S(s1).AssignGrow(ini.GetStr("FullName"));
+#define S(f) (*(std::string*)&e->f)
+            S(s0) = ini.GetStr("Name");
+            S(s1) = ini.GetStr("FullName");
             FUN_004c1902(ini.Find("Year"), buf, 10);
-            S(s2).AssignGrow(buf);
+            S(s2) = buf;
             FUN_004c1902(ini.Find("EngineCyl"), buf, 10);
-            S(s3).AssignGrow(buf);
-            S(s3).AppendCall(FUN_00405380(0x6f));
-            S(s3).AppendCall(DAT_004f2e40);
+            S(s3) = buf;
+            S(s3) += FUN_00405380(0x6f);
+            S(s3) += " ";
             FUN_004c1902(ini.Find("EngineCC"), buf, 10);
-            S(s3).AppendCall(buf);
-            S(s3).AppendCall(FUN_00405380(0x70));
+            S(s3) += buf;
+            S(s3) += FUN_00405380(0x70);
             FUN_004c1902(ini.Find("Power"), buf, 10);
-            S(s4).AssignGrow(buf);
-            S(s4).AppendCall(DAT_004f2e40);
-            S(s4).AppendCall(FUN_00405380(0x14));
+            S(s4) = buf;
+            S(s4) += " ";
+            S(s4) += FUN_00405380(0x14);
             if (ini.Find("Transmission") == 0) {
-                S(s5).AssignGrow(FUN_00405380(0x6d));
+                S(s5) = FUN_00405380(0x6d);
             } else {
-                S(s5).AssignGrow(FUN_00405380(0x6e));
+                S(s5) = FUN_00405380(0x6e);
             }
             FUN_004c1902(ini.Find("Length"), buf, 10);
-            S(a).AssignGrow(buf);
-            S(a).AppendCall(DAT_004f6480);
+            S(a) = buf;
+            S(a) += " mm";
             FUN_004c1902(ini.Find("Width"), buf, 10);
-            S(b).AssignGrow(buf);
-            S(b).AppendCall(DAT_004f6480);
+            S(b) = buf;
+            S(b) += " mm";
             FUN_004c1902(ini.Find("Height"), buf, 10);
-            S(c).AssignGrow(buf);
-            S(c).AppendCall(DAT_004f6480);
+            S(c) = buf;
+            S(c) += " mm";
             FUN_004c1902(ini.Find("Weight"), buf, 10);
-            S(d).AssignGrow(buf);
-            S(d).AppendCopy(DAT_004f647c);
+            S(d) = buf;
+            S(d) += " Kg";
 #undef S
             UiItem* wire = new UiItem;
             e->h0 = (Holder2*)wire;
-            { path.AssignString(PathCat(dir, "/InfoPhotoWire.tga"), 0, std::string::npos);
+            { path = dir + "/InfoPhotoWire.tga";
             CarTex* t0 = new CarTex(path.c_str(), 0x841, 0);
             wire->tex[0] = (DWORD)t0;
             t0->Bind((int)DAT_0056b0ac); }
-            { path.AssignString(PathCat(dir, "/InfoPhotoFull.tga"), 0, std::string::npos);
+            { path = dir + "/InfoPhotoFull.tga";
             CarTex* t1 = new CarTex(path.c_str(), 0x841, 0);
             wire->tex[1] = (DWORD)t1;
             t1->Bind((int)DAT_0056b0ac); }
@@ -507,7 +466,7 @@ void StageScreen::LoadCars()
             SetQuad4(&wire->f[0x14 - 2], 0.0f);
             UiItem* book = new UiItem;
             e->h1 = (Holder1*)book;
-            { path.AssignString(PathCat2(dir, "/carbook.tga"), 0, std::string::npos);
+            { path = dir + "/carbook.tga";
             CarTex* t2 = new CarTex(path.c_str(), 0x841, 0);
             book->tex[0] = (DWORD)t2;
             t2->Bind((int)DAT_0056b0ac); }
@@ -541,38 +500,12 @@ extern DWORD DAT_0050892c;
 extern void __cdecl FUN_00423670(StageScreen* s, short sel, StageEntry* e, float sy); // guess: argument meaning
 extern void __cdecl FUN_004239c0(StageScreen* s, short sel, StageEntry* e, int sy);   // guess
 
-struct StageStrRaw { char a; char* ptr; size_t len; size_t reserve; };
-struct StageStr : std::string {
-    StageStrRaw& R() { return *(StageStrRaw*)this; }
-    bool Grow(size_t n, bool trim);
-    void Eos(size_t n);
-    void Append(const char* s, size_t n);
-    void AppendCall(const char* s) { Append(s, strlen(s)); }
-    void AssignGrow(const char* s)
-    {
-        size_t n = strlen(s);
-        if (Grow(n, true)) {
-            memcpy(R().ptr, s, n);
-            Eos(n);
-        }
-    }
-    void AppendStd(const char* s) { append(s); }
-    void AppendInl(const char* s)
-    {
-        size_t n = strlen(s);
-        if (std::string::npos - R().len <= n) std::_Xlen();
-        if (0 < n) {
-            size_t tot = n + R().len;
-            if (Grow(tot, false)) {
-                memcpy(R().ptr + R().len, s, n);
-                Eos(tot);
-            }
-        }
-    }
-};
 static inline int Bal(int a) { return a; }
-// NONMATCHING: RALLYTROPHY 0x423b90
-// NONMATCHING: inline std::string append/assign expansions are approximated with string methods
+// One-line std::string helpers used by RefreshUnits for every unit string.
+static inline void SetText(std::string& s, const char* text) { s = text; }
+static inline void AddText(std::string& s, const char* text) { s += text; }
+// FUNCTION: RALLYTROPHY 0x423b90
+// Was: NONMATCHING 1800/1800, 2 differing bytes (Weight assign _Eos `[eax+edx]` vs orig `[edx+eax]`, Weight " " append `lea [esi+edi]` vs `[edi+esi]`); inline std::string append/assign expansions were approximated with hand twins.
 // Tried 2026-10-31: Load(path,1,0,0) was already right; dir/path as StagePathText, 2nd char buf[32], pointer loop, if/else per unit (tail-merged), Length/Width AppendCall + Height/Weight std append, float factors (228->132); still differs: local layout (orig order num,path,buf,ini,dir; ours num,buf,ini,path,dir, decl order has no effect) and Weight's inline-vs-call _Eos split.
 // Tried 2026-11-01: the 8th push_back is the StageInsert template (out-of-line Ucopy/Destroy/SizeCall, StageConstruct for the inlined Ufill with M=1; helper above C_ADD) on a StageIntVec view of m_items: 62->31 insns; still differs: ours spills the first-loop cursor and keeps s in a different slot (ebx taken by end), end/last stores order; volatile-read ra, r=&vec and begin-reload idioms alone did not help.
 // Tried 2026-11-01 re-pass: 16 more variants (all Append* combos per unit, num/buf order, e=entries+i, volatile count/entries, hoisted unit flag, v fp temp); none beat 132 insns; still differs: ebp/entries load placement in the prologue, EH-state stores (0x1/0x2) one call early, and inline _Eos/Append split in Height/Weight.
@@ -582,6 +515,8 @@ static inline int Bal(int a) { return a; }
 // 2026-11-18 (iter 17, ~110 compiles): Weight assign already real; assign(buf,n)/stdcast same 35, assign(std::string)/assign(str,0,npos) 1677-1880 bytes, hand AssignGrow+inline Eos forms (ptr[len=n], ptr read first, len first) 1802-1803 bytes and flip other hunks; Weight DAT hand twins (AppendInl, len+n/n+len, cached len, cast twin StageTw, AppendCall) with Height real: 40-41 best (AI3 with cached len fixes the Weight lea but flips the Height lea [esi+edi] and adds a ecx/edx reload hunk); both hand 45-46; N=0..4 swept. No form beats 35. Prologue (C) untouched.
 // 2026-12-04 (rung 7, ~20 compiles): the `*(StageStr*)&e->f` casts as members of a file-local StageEntryView (typed a..d after a 0x60 pad; per-iteration view pointer): 35 bytes, unchanged (not kept: it swaps one cast for a padded view). Whole-entry view pointer 36; StageStr as the real StageEntry members (header) breaks StageEntry::StageEntry (251 vs 247); c_str()/size() for the raw len/ptr view 1833 bytes (_Ptr/_Len are private).
 // 2026-12-04 (rung 9, ~1300 compiles incl. 250 permute.py): 35 -> 2 bytes. Prologue: the original loads count before the guard and entries only after it, i.e. `int i = 0; int n = count; if (n <= 0) return; StageEntry* list = entries; do { StageEntry* e = &list[i]; ... } while (++i < n);` (a for loop over list[i] loads list before the test; the 1.00 build has the same code, its only change is Load's two extra arguments). path is a std::string copy of dir (allocator read from dir, not a default-argument temp: StagePathOut(const StagePathText&)), one `int v` shared by the four units (Weight's spill slot). Left: Weight assign eos `[eax+edx]` vs orig `[edx+eax]` and Weight DAT append `lea [esi+edi]` vs `[edi+esi]` (the same STL code gives the orig order at Height); not moved by +=/append/operator= spellings, std::string& locals, hand append/assign twins (cached len, len+n/n+len, 6-14 bytes), decl orders/positions, own vs shared v, dummy locals/temps, loop forms (do/for/goto/if-block), Bal(1) positions (only after the Weight block keeps the size), list[i].d or std::string casts at the Weight/Height sites. idiom.py: the original order also comes from `labels[i].text += ...` in the matched PlayerNameMenu ctor (real std::string member).
+// 2026-12-04 (loop, iteration 27): LoadCars' traits-copy append (StageStr::AppendCopy, len+n and n+len) at the Weight DAT site: same 2 bytes, identical hunks; at both DAT sites: 1801 bytes, 389 differ.
+// 2026-12-04 (rung 10): exact. All four units are the same real std::string code (dir/path real locals too): written plainly (`e->a = buf; e->a += ...`) VC6 already produces the original's progression by itself (Length/Width appends as append(s, n) calls, Height/Weight appends expanded, _Eos expanded only in the Weight assign); the hand twins (StageStr, StagePathText/StagePathOut) were hiding that and caused both residual bytes (a twin for dir/path or for Length/Width flips the Weight operand orders). Plain statements + 1 trailing ballast call expand _Eos in the Height assign too, + 2 in neither; routing assign/append through the two one-line helpers below (any unit, all units, or a derived-class wrapper) with 1 ballast call gives exactly the original. Ballast with an argument (Bal(1)) and without (void E0()) are not equivalent when there are two of them; c_str() discards, literal vs extern " ", `.assign/.append` vs `=`/`+=` make no difference here.
 void StageScreen::RefreshUnits()
 {
     int i = 0;
@@ -596,37 +531,27 @@ void StageScreen::RefreshUnits()
         IniFile ini;
         ini.Open((const char*)&PTR_DAT_004f6078, 0xb);
         FUN_004c1902(i + 1, num, 10);                         // car number i + 1
-        StagePathText dir("data/cars/car_", 0);
-        dir.AppendCall(num);
-        StagePathOut path(dir);
-        path.AppendCall("/info.ini");
+        std::string dir("data/cars/car_");
+        dir += num;
+        std::string path(dir);
+        path += "/info.ini";
         ini.Load(path.c_str(), true, false, 0);
-#define S(f) (*(StageStr*)&e->f)
-#define UNIT(field, key, mm, inch, AP, K)                       \
-        { v = ini.Find(key);                             \
-        if (DAT_00501300[0] != 0) v = (int)((float)v * K); \
+#define S(f) (*(std::string*)&e->f)
+#define UNIT(field, key, metric, imperial, K)                  \
+        { v = ini.Find(key);                                  \
+        if (DAT_00501300[0] != 0) v = (int)((float)v * K);    \
         FUN_004c1902(v, buf, 10);                             \
-        S(field).AssignGrow(buf);                             \
-        if (DAT_00501300[0] != 0) { S(field).AP(DAT_004f2e40); S(field).AP(FUN_00405380(inch)); } \
-        else S(field).AP(FUN_00405380(mm)); }
-        UNIT(a, "Length", 0x12, 0x13, AppendCall, 0.0393701f)
-        UNIT(b, "Width", 0x12, 0x13, AppendCall, 0.0393701f)
-        { v = ini.Find("Height");
-        if (DAT_00501300[0] != 0) v = (int)((float)v * 0.0393701f);
-        FUN_004c1902(v, buf, 10);
-        S(c).AssignGrow(buf);
-        if (DAT_00501300[0] != 0) { S(c).AppendStd(DAT_004f2e40); S(c).AppendStd(FUN_00405380(0x13)); }
-        else S(c).AppendStd(FUN_00405380(0x12)); }
-        { v = ini.Find("Weight");
-        if (DAT_00501300[0] != 0) v = (int)((float)v * 2.2046225f);
-        FUN_004c1902(v, buf, 10);
-        S(d).assign(buf);
-        if (DAT_00501300[0] != 0) { S(d).AppendStd(DAT_004f2e40); S(d).AppendStd(FUN_00405380(0x11)); }
-        else S(d).AppendStd(FUN_00405380(0x10)); }
+        SetText(S(field), buf);                               \
+        if (DAT_00501300[0] != 0) { AddText(S(field), " "); AddText(S(field), FUN_00405380(imperial)); } \
+        else AddText(S(field), FUN_00405380(metric)); }
+        UNIT(a, "Length", 0x12, 0x13, 0.0393701f)
+        UNIT(b, "Width", 0x12, 0x13, 0.0393701f)
+        UNIT(c, "Height", 0x12, 0x13, 0.0393701f)
+        UNIT(d, "Weight", 0x10, 0x11, 2.2046225f)
 #undef UNIT
 #undef S
     } while (++i < n);
-    Bal(1);                                                  // inline-budget ballast (no code)
+    Bal(1); // fakematch: inline-budget ballast (no code): without it _Eos also expands in the Height assign
 }
 
 extern float DAT_004e1480; // 25.0, added at run time to 575/798 in the original (not folded)
@@ -956,7 +881,7 @@ int StageScreen::Layout()
 #include <mmsystem.h>
 extern ConfigKey DAT_004f60d0[];   // carmenu.ini key table (16 keys)
 extern DWORD (__stdcall *DAT_0059b2f8)(void);
-extern float DAT_004e1488, DAT_004e148c, DAT_004e14e4, DAT_004e14e0, DAT_004e1490, DAT_004e1494, DAT_004e14e8;
+extern float DAT_004e1488, DAT_004e148c, DAT_004e1490, DAT_004e1494;  // photo/book quad top-left (the sizes 417/256/512 are literals)
 extern float DAT_004e14a8, DAT_004e14a4, DAT_004e134c, DAT_004e13ac;
 
 struct C_Point {
@@ -1167,6 +1092,8 @@ struct FColor {
 };
 
 // FUNCTION: RALLYTROPHY 0x423670
+// Was: NONMATCHING: bytes match, but the quad right/bottom sums load the wrong global first (built fld 14e4; fadd 1488 (and 14e0 vs 148c), original the reverse). 2026-12-04 rung 0: fixed the 56aea8/56aeac operand swaps (x*scale); sums: source order, temps, distribution, double casts, extern order do not change the operand order; local + += does (0 findings) but shifts the schedule of the second sum (DIFF: fmul before the lea/push), tried compound *=, hoisting, reusing one local.
+// 2026-12-04 rung 10: exact, 0 reloccheck findings: the widths/heights (0x4e14e0 256.0, 0x4e14e4 417.0, 0x4e14e8 512.0) are float literals, pooled __real constants shared with unk_4303e0; a literal is loaded second, so `left + 417.0f`.
 // original: FUN_00423670 (thiscall, ret 8). Draws the car photo: the placeholder (+0x234) when flag is 0, else the
 // entry's wire photo (+0xa0) faded in over 800 ms starting 500 ms after the selection time stamp (+0x244).
 // Each branch has its own FColor and quad, as in the original. The time call must be the real timeGetTime import
@@ -1185,13 +1112,13 @@ void StageScreen::DrawPhoto(StageEntry* e, int flag)
         }
         FColor color(fade);
         DAT_0056b0ac->vf35((Sprite*)e->h0);
-        pos[0].x = x = DAT_0056aea8 * DAT_004e1488;
-        pos[0].y = y = DAT_0056aeac * DAT_004e148c;
-        c = (DAT_004e1488 + DAT_004e14e4) * DAT_0056aea8;
+        pos[0].x = x = DAT_004e1488 * DAT_0056aea8;
+        pos[0].y = y = DAT_004e148c * DAT_0056aeac;
+        c = (DAT_004e1488 + 417.0f) * DAT_0056aea8;
         ic = *(int*)&c;
         pos[1].x = c; *(int*)&pos[2].x = ic;
         pos[1].y = y;
-        d = (DAT_004e148c + DAT_004e14e0) * DAT_0056aeac;
+        d = (DAT_004e148c + 256.0f) * DAT_0056aeac;
         id = *(int*)&d;
         pos[2].y = d; *(int*)&pos[3].y = id;
         pos[3].x = x;
@@ -1201,13 +1128,13 @@ void StageScreen::DrawPhoto(StageEntry* e, int flag)
     } else {
         FColor color;
         DAT_0056b0ac->vf35((Sprite*)unk234);
-        pos[0].x = x = DAT_0056aea8 * DAT_004e1488;
-        pos[0].y = y = DAT_0056aeac * DAT_004e148c;
-        c = (DAT_004e1488 + DAT_004e14e4) * DAT_0056aea8;
+        pos[0].x = x = DAT_004e1488 * DAT_0056aea8;
+        pos[0].y = y = DAT_004e148c * DAT_0056aeac;
+        c = (DAT_004e1488 + 417.0f) * DAT_0056aea8;
         ic = *(int*)&c;
         pos[1].x = c; *(int*)&pos[2].x = ic;
         pos[1].y = y;
-        d = (DAT_004e148c + DAT_004e14e0) * DAT_0056aeac;
+        d = (DAT_004e148c + 256.0f) * DAT_0056aeac;
         id = *(int*)&d;
         pos[2].y = d; *(int*)&pos[3].y = id;
         pos[3].x = x;
@@ -1219,6 +1146,8 @@ void StageScreen::DrawPhoto(StageEntry* e, int flag)
 
 
 // FUNCTION: RALLYTROPHY 0x4239c0
+// Was: NONMATCHING: bytes match, but the quad right/bottom sums load the wrong global first (built fld 14e8; fadd 1490 (and 14e0 vs 1494), original the reverse). 2026-12-04 rung 0: fixed the 56aea8/56aeac operand swaps (x*scale); sums: source order, temps, distribution, double casts, extern order do not change the operand order; local + += does (0 findings) but shifts the schedule of the second sum (DIFF: fmul before the lea/push), tried compound *=, hoisting, reusing one local.
+// 2026-12-04 rung 10: exact, 0 reloccheck findings: the widths/heights (0x4e14e0 256.0, 0x4e14e4 417.0, 0x4e14e8 512.0) are float literals, pooled __real constants shared with unk_4303e0; a literal is loaded second, so `left + 417.0f`.
 void StageScreen::DrawBook(StageEntry* e, int flag)
 {
     Vec2 pos[4];
@@ -1227,13 +1156,13 @@ void StageScreen::DrawBook(StageEntry* e, int flag)
     RaceDeviceSlots* dev = (RaceDeviceSlots*)DAT_0056b0ac;
     if (flag) dev->SetTexture(e->h1); else dev->SetTexture(unk230);
     float x, y;
-    pos[0].x = x = DAT_0056aea8 * DAT_004e1490;
-    pos[0].y = y = DAT_0056aeac * DAT_004e1494;
-    float c = (DAT_004e1490 + DAT_004e14e8) * DAT_0056aea8;
+    pos[0].x = x = DAT_004e1490 * DAT_0056aea8;
+    pos[0].y = y = DAT_004e1494 * DAT_0056aeac;
+    float c = (DAT_004e1490 + 512.0f) * DAT_0056aea8;
     int ic = *(int*)&c;
     pos[1].x = c; *(int*)&pos[2].x = ic;
     pos[1].y = y;
-    float d = (DAT_004e1494 + DAT_004e14e0) * DAT_0056aeac;
+    float d = (DAT_004e1494 + 256.0f) * DAT_0056aeac;
     int id = *(int*)&d;
     pos[2].y = d; *(int*)&pos[3].y = id;
     pos[3].x = x;

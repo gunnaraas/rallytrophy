@@ -181,10 +181,15 @@ struct TD_Str {
     }
     void AssignC(const char* s)
     {
+        // fakematch: the destination pointer is initialised before the length is taken. VC6 makes the later-defined
+        // of two registers the base of `[a+b]` (analysis/NOTES.md, "Base/index order"), and the original's terminator
+        // store is `[n+dst]`, so its pointer variable has a definition older than n (a dead `= 0` emits no code).
+        char* dst = 0;
         unsigned int n = strlen(s);
         if (Grow(n, true)) {
-            std::char_traits<char>::copy(ptr, s, n);
-            ptr[len = n] = 0;
+            dst = ptr;
+            std::char_traits<char>::copy(dst, s, n);
+            dst[len = n] = 0;
         }
     }
     void AppendD(const char* s)
@@ -762,8 +767,8 @@ void TrackSelectMenu::Setup(MenuGame* game)
     BuildRects();
 }
 
-// NONMATCHING: RALLYTROPHY 0x442b20
-// Typed C++ (replaces the PE transcription): built 2395 = original, 2 differing bytes. Left: the two inline AssignC
+// FUNCTION: RALLYTROPHY 0x442b20
+// Was: Typed C++ (replaces the PE transcription): built 2395 = original, 2 differing bytes. Left: the two inline AssignC
 // terminator stores (TD_Str, recordSpeed else-branch and recordTopSpeed) are `[eax+ebx*1]` where the original has
 // `[ebx+eax*1]` (base/index swap, a register-class effect; source operand order never changes it).
 // 2026-12-04 (loop, rung 3): the speed division is now `float speed = info->length[k]; speed /= time * TD_MsPerHour;`
@@ -774,6 +779,7 @@ void TrackSelectMenu::Setup(MenuGame* game)
 // worse), and ~20 terminator forms (`len = n; ptr[n]`, `n[ptr]`, `*(ptr+len)`, local `d`/`e` pointers, `ptr[e]`; and `traits::assign(ptr[len = n], char())`, `len = n; ptr[len]`, `*(n + ptr)`, `(n + ptr)[0]`, `end[n]`): no change. Per rally: re-reads data/tracks/track<n>/data/info.ini and fills
 // the per-stage texts (length "N.N", record time with " (speed unit)", speed, top speed text, record car class).
 // 2026-12-04 (loop rung 7): ~18 more AssignC/call-site forms (statement order, pointer/cast forms, len views, reference locals) plus VC6's own `char_traits<char>::assign(ptr[len = n], char())` terminator: all stay at 2 (n in ebx, ptr in eax; the original encodes [ebx+eax], we get [eax+ebx]).
+// 2026-12-04 (rung 10): exact. The NOTES "Base/index order" rule (base = the value defined later) applies: the original's `[n+ptr]` needs the pointer defined BEFORE the strlen. Diagnostic `char* p = ptr;` ahead of the strlen flipped the order; a dead `char* dst = 0;` ahead of `n`, then `dst = ptr` after Grow, gives the original bytes with no extra code (TD_Str::AssignC). Declaration order alone (`char* p; unsigned n = ...`) does not. Ruled out on the way: copy()'s return value as the pointer (load goes to edi first, 12 lines), direct memcpy (no CSE, 114), the real std::string::assign with _Eos expanded (same [eax+ebx] as the twin), a shared function-level n (64), nested Eos/AssignN helpers, integer-typed address forms.
 void TrackSelectMenu::LoadRallyData()
 {
     for (int r = 0; r < rallyCount; r++) {
@@ -1487,6 +1493,7 @@ void TrackSelectMenu::BuildRects()
 }
 
 // FUNCTION: RALLYTROPHY 0x445870
+// 2026-12-04 rung 0: fixed relocation targets (2 sites: const * scale order)
 // original: FUN_00445870 (RallyInfo by value, destroyed by the callee: ret 0x5e8)
 void TrackSelectMenu::DrawRally(RallyInfo info)
 {
@@ -1499,7 +1506,7 @@ void TrackSelectMenu::DrawRally(RallyInfo info)
         a = 0.0f;
     TF_Color color(1.0f, 1.0f, 1.0f, a);
     DAT_0056b0ac->vf35(info.photo);
-    pos[0].x = DAT_0056aea8 * TF_PHOTOX;
+    pos[0].x = TF_PHOTOX * DAT_0056aea8;
     uv[3].x = 0.0f;
     uv[1].y = 0.0f;
     uv[0].y = 0.0f;
@@ -1508,7 +1515,7 @@ void TrackSelectMenu::DrawRally(RallyInfo info)
     uv[3].y = 1.0f;
     uv[2].y = 1.0f;
     uv[2].x = 1.0f;
-    pos[0].y = DAT_0056aeac * TF_PHOTOY;
+    pos[0].y = TF_PHOTOY * DAT_0056aeac;
     pos[1].x = (TF_PHOTOX + 512.0f) * DAT_0056aea8;
     pos[1].y = DAT_0056aeac * TF_PHOTOY;
     pos[2].x = (TF_PHOTOX + 512.0f) * DAT_0056aea8;
@@ -1531,6 +1538,7 @@ void TrackSelectMenu::DrawRally(RallyInfo info)
 }
 
 // FUNCTION: RALLYTROPHY 0x445c90
+// 2026-12-04 rung 0: fixed relocation targets (2 sites: const * scale order)
 // Exact 434-byte match / 26 relocations. The separate right/bottom temporaries and GPR bit copies preserve the target's
 // shared-coordinate stores; the UV assignments follow the target's store sequence (Evidence: ev_d75f1466e03adee2022eecff0abdd168bae0f3e3d71c762a1d5c090fe91daef3).
 // original: FUN_00445c90 (the track-book background quad)
@@ -1540,10 +1548,10 @@ void TrackSelectMenu::DrawTrackBook()
     HudPoint uv[4];
     TSB_Color color;
     DAT_0056b0ac->vf35(trackBook);
-    pos[0].x = DAT_0056aea8 * TSB_BookX;
+    pos[0].x = TSB_BookX * DAT_0056aea8;
     uv[3].x = 0.0f;
     uv[1].y = 0.0f;
-    pos[0].y = DAT_0056aeac * TSB_BookY;
+    pos[0].y = TSB_BookY * DAT_0056aeac;
     uv[0].y = 0.0f;
     uv[0].x = 0.0f;
     uv[1].x = 1.0f;

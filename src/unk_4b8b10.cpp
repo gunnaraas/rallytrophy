@@ -6,8 +6,8 @@
 #include "unk_4b8b10.h"
 
 extern int DAT_00573bc0[];
-extern unsigned int __cdecl SaveSceneControlWord();            // original: FUN_004a7da0
-extern void __cdecl RestoreSceneControlWord(unsigned int word); // original: FUN_004a7d90
+extern unsigned short __cdecl SaveSceneControlWord();          // original: FUN_004a7da0 (GetFpuControlWord)
+extern void __cdecl RestoreSceneControlWord(unsigned short word); // original: FUN_004a7d90 (SetFpuControlWord)
 
 struct PointCopy {
     float x, y, z;
@@ -43,15 +43,16 @@ void MeshModel::ComputeBounds()
     bounds.b = maxP;
 }
 
-// NONMATCHING: RALLYTROPHY 0x4b8c30
-// 529/529 bytes, one instruction displaced: the original moves the saved control word into ebp after the three min
+// FUNCTION: RALLYTROPHY 0x4b8c30
+// Was: 529/529 bytes, one instruction displaced: the original moves the saved control word into ebp after the three min
 // stores, VC6 does it right after the call. Tried 2026-12-03: decl orders of cw/min/max/dist, int vs unsigned, split
 // declare/assign, copy local: no change (only worse).
 // 2026-12-04 (rung 7): ~35 more variants, no gain (26 bytes): cw declared after min/max/maxDistSq (call moves after stores, 37-448 bytes), const/int/register/short cw, comma-style, sphere hoisted, per-member min/max inits, left-counter loop.
+// 2026-12-04 (rung 10): exact. The control word is an unsigned short, as model_triangle_cache.cpp defines the pair (fstcw/fldcw on a 16-bit local); with the 16-bit return, local and parameter VC6 copies ax to ebp after the min stores. Swept return x local x parameter types (48 builds): every all-16-bit combination is exact, any int in the chain is not.
 // Axis-aligned bounds, radius around the origin and the bounding sphere of all chunk vertices.
 void MeshModel::ComputeBoundsAndSphere()
 {
-    unsigned int controlWord = SaveSceneControlWord();
+    unsigned short controlWord = SaveSceneControlWord();
     ScenePoint minP(1000000000000.0f, 1000000000000.0f, 1000000000000.0f);
     ScenePoint maxP(-1000000000000.0f, -1000000000000.0f, -1000000000000.0f);
     float maxDistSq = 0;

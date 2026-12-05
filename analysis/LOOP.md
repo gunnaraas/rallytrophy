@@ -14,6 +14,8 @@ every rung; creativity goes into how the C++ is written and built, never into dr
 - Never ask the user anything and never wait for them. When something is ambiguous, take the conservative choice
   (keep NONMATCHING, drop the doubtful edit) and write it into the iteration's log line.
 - Never launch the game.
+- Usage limit (HTTP 429 "hit your 5-hour limit"): agents keep their work. Schedule the wakeup for just after the
+  reset time it names, then resume each agent with SendMessage (its id) instead of starting a new one.
 - A failed iteration (bad merge, broken build, crashed agent) is reverted (`git checkout -- <paths>`, or
   `git reset --hard` to the last pushed commit if needed), logged, and the loop goes on.
 - Daily checkpoint: the first iteration that ends after 07:30 local time writes a summary line to
@@ -25,6 +27,12 @@ Pick targets from the lowest rung that still has an untried function (no ledger 
 has gone a full iteration with no exact match and no byte gain, or two iterations in a row with no exact
 match, move up. After the top rung, start again at rung 1
 (ledger lines from earlier passes no longer block a function; each pass uses the new knowledge in NOTES.md).
+0. Wrong targets (always first, before any other rung): MATCH functions with a definite finding from
+   `python3 -I tools/reloccheck.py --quiet` (list: analysis/reloc-findings.txt; kinds name/content/import/local).
+   The bytes match but a global, string, float constant, import or switch label is not the original's. Fix the
+   source so the target is right AND the function stays exact (commutative swaps: swap the operands; constants:
+   use the original's value/global). Sonnet agents, one file each. A function that cannot keep both goes back
+   to NONMATCHING with a note. `[consistency]`/`[alias]` lines are suspects: review, don't chase.
 1. Near misses: NONMATCHING at the original size, fewest differing bytes first (`analysis/nonmatching-triage.md`,
    Built == Orig).
 2. Size gaps: smallest |Built - Orig| first. The agent brief adds the "Size gaps" section.
@@ -56,7 +64,7 @@ Each new lever that works goes into analysis/NOTES.md under a dated heading, and
 1. `git status` must be clean. Pick 4-6 targets from the current rung, one per source file (two agents never share
    a file or a header they would edit). Append `<rung> <address>` lines to the ledger.
 2. Per target: `tools/mkws.sh $S/ws/<name>`; spawn one agent in the background (Sonnet for rungs 1-7, Opus for
-   8-10) with: the workspace path, the file, the function addresses, the rung, "read analysis/LOOP.md sections
+   8-10; Fable for rung 10 and for functions where an Opus pass stalled, approved 2026-12-04; at most 3 Fable agents per iteration, the rest Opus, each told to finish within ~150 compiles: 6 Fable agents exhausted the 5-hour usage limit on 2026-12-04) with: the workspace path, the file, the function addresses, the rung, "read analysis/LOOP.md sections
    Agent brief and rung <n>", and "never touch the main repo, never run git". Launch all of an iteration's agents
    in one message, then end the turn and wait for their notifications (no polling).
 3. Merge each workspace: `diff -ruN src $S/ws/<name>/src` and the same for `include`. Reject new raw offsets,
@@ -64,7 +72,8 @@ Each new lever that works goes into analysis/NOTES.md under a dated heading, and
    behaviour changes. Copy accepted files in; run `python3 -I tools/match.py --quiet <file>` for each one.
 4. Full `python3 -I tools/match.py --quiet` in the background (about 8 minutes); it must end
    `DIFF 0 / COMPILE FAILED 0` with MATCH not lower than before. If not, drop the file that caused it and rerun.
-   Then `python3 -I tools/progress.py`. Every third iteration also run `python3 -I tools/triage.py`.
+   Then `python3 -I tools/reloccheck.py --quiet`: the number of definite findings in MATCH functions must not
+   rise (a merge that adds one is dropped). Then `python3 -I tools/progress.py`. Every third iteration also run `python3 -I tools/triage.py`.
 5. Append one log line to analysis/PROGRESS.md (rung, targets, results). `git add` only the paths you changed plus
    the ledger; commit with no co-author line; `git push`. Then `rm -rf $S/ws/*`.
 6. Schedule the next iteration about one minute out.

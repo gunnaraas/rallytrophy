@@ -31,6 +31,7 @@ public:
 // Layout constants of the 1024x768 design space (kept as named constants: the original does not fold them).
 static const float A_LEFT = 54.0f;       // title and back text x
 static const float A_TOP = 262.0f;       // first row
+static const float DF_RIGHT = 908.0f;    // right-aligned record text x
 static const float A_PITCH = 42.0f;      // row pitch
 static const float A_BACKY = 610.0f;     // back text y
 static const float A_COLX = 485.0f;      // slot column x
@@ -565,6 +566,7 @@ struct SMD_Str {
 
 // original: FUN_0044fd30
 // FUNCTION: RALLYTROPHY 0x44fd30
+// 2026-12-04 rung 0: fixed relocation targets (6 sites: const first via static const DF_RIGHT)
 void SlotMenu::DrawField(int k)
 {
     TextRenderer* text = *(TextRenderer**)((BYTE*)m_game + 0x1390bc);
@@ -580,7 +582,7 @@ void SlotMenu::DrawField(int k)
         SMD_L.AppendA(": ");
         text->color = color.value;
         text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
-        x = 908.0f * DAT_0056aea8 - text->GetWidth(records[k].text, 0);
+        x = DF_RIGHT * DAT_0056aea8 - text->GetWidth(records[k].text, 0);
         text->Print(DAT_0056b0ac, x, y, records[k].text, 0, 1.0f, 1.0f);
     } else if (records[k].kind == 0) {
         return;
@@ -591,7 +593,7 @@ void SlotMenu::DrawField(int k)
         text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
         itoa(records[k].kind, buf, 10);
         SMD_L.AssignA(buf);
-        x = 908.0f * DAT_0056aea8 - text->GetWidth(left.c_str(), 0);
+        x = DF_RIGHT * DAT_0056aea8 - text->GetWidth(left.c_str(), 0);
         text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
     }
     y = DAT_0056aeac * 18.0f + y;
@@ -610,7 +612,7 @@ void SlotMenu::DrawField(int k)
     }
     itoa(v, buf, 10);
     SMD_L.AppendA(buf);
-    x = 908.0f * DAT_0056aea8 - text->GetWidth(left.c_str(), 0);
+    x = DF_RIGHT * DAT_0056aea8 - text->GetWidth(left.c_str(), 0);
     text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
     if (records[k].kind == 1) {
         y = DAT_0056aeac * 18.0f + y;
@@ -625,7 +627,7 @@ void SlotMenu::DrawField(int k)
         } else {
             SMD_L.AssignB("-");
         }
-        x = 908.0f * DAT_0056aea8 - text->GetWidth(left.c_str(), 0);
+        x = DF_RIGHT * DAT_0056aea8 - text->GetWidth(left.c_str(), 0);
         text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
         y = DAT_0056aeac * 18.0f + y;
         x = DAT_0056aea8 * 485.0f;
@@ -639,7 +641,7 @@ void SlotMenu::DrawField(int k)
         } else {
             SMD_L.AssignC("-");
         }
-        x = 908.0f * DAT_0056aea8 - text->GetWidth(left.c_str(), 0);
+        x = DF_RIGHT * DAT_0056aea8 - text->GetWidth(left.c_str(), 0);
         text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
     }
     y = DAT_0056aeac * 18.0f + y;
@@ -653,7 +655,7 @@ void SlotMenu::DrawField(int k)
     GetTimeFormatA(0x400, 0, &records[k].when, NULL, dateBuf, 0x20);
     SMD_R.AppendC(" / ");
     SMD_R.AppendC(dateBuf);
-    x = 908.0f * DAT_0056aea8 - text->GetWidth(right.c_str(), 0);
+    x = DF_RIGHT * DAT_0056aea8 - text->GetWidth(right.c_str(), 0);
     text->Print(DAT_0056b0ac, x, y, right.c_str(), 0, 1.0f, 1.0f);
 }
 

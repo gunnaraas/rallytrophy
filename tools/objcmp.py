@@ -24,8 +24,12 @@ from scratch_asm import relocations  # noqa: E402
 from securom_api_map import IMAGE_BASE, PE  # noqa: E402
 
 
-def coff_function(path, symbol):
-    """Return (bytes, set of relocated offsets, {offset: target symbol}) for `symbol`."""
+def coff_function(path, symbol, info=None):
+    """Return (bytes, set of relocated offsets, {offset: target symbol}) for `symbol`.
+
+    A dict passed as `info` receives the matched COFF name and, per relocated offset,
+    (type, target symbol value, section number, storage class, symbol type, up to 64 initialised bytes
+    at the target) (used by reloccheck.py)."""
     b = open(path, "rb").read()
     _, nsec, _, symptr, nsym, optsz, _ = struct.unpack_from("<HHIIIHH", b, 0)
     strtab = symptr + 18 * nsym
@@ -41,8 +45,10 @@ def coff_function(path, symbol):
     symbols, i = [], 0
     while i < nsym:
         off = symptr + 18 * i
-        value, secnum, _, _, naux = struct.unpack_from("<IhHBB", b, off + 8)
+        value, secnum, symtype, sclass, naux = struct.unpack_from("<IhHBB", b, off + 8)
         symbols.append((i, name_at(off), value, secnum))
+        if info is not None:
+            info.setdefault("symbols", {})[i] = (value, secnum, sclass, symtype)
         i += 1 + naux
     by_index = {idx: name for idx, name, _, _ in symbols}
 
@@ -66,7 +72,7 @@ def coff_function(path, symbol):
     if len(matches) > 1:
         sys.exit(f"ambiguous symbol {symbol}: {[s[1] for s in matches]}; "
                  "use an exact COFF symbol (// SYMBOL: in the source marker)")
-    _, _, start, secnum = matches[0]
+    index, matched, start, secnum = matches[0]
     sec = sections[secnum - 1]
     rawsize, rawptr, relptr, nrel = sec[3], sec[4], sec[5], sec[7]
     ends = [v for _, n, v, s in symbols if s == secnum and v > start and not n.startswith("$")]
@@ -75,10 +81,17 @@ def coff_function(path, symbol):
 
     masked, targets = set(), {}
     for k in range(nrel):
-        va, symidx, _ = struct.unpack_from("<IIH", b, relptr + 10 * k)
+        va, symidx, rtype = struct.unpack_from("<IIH", b, relptr + 10 * k)
         if start <= va < end:
             masked.update(range(va - start, va - start + 4))
             targets[va - start] = by_index.get(symidx, f"#{symidx}")
+            if info is not None:
+                value, tsec = info["symbols"].get(symidx, (0, 0, 0, 0))[:2]
+                t = sections[tsec - 1] if 0 < tsec <= nsec else None
+                data = b[t[4] + value:t[4] + min(value + 64, t[3])] if t and t[4] else b""
+                info.setdefault("relocs", {})[va - start] = (rtype, *info["symbols"].get(symidx, (0, 0, 0, 0)), data)
+    if info is not None:
+        info.update(name=matched, start=start, secnum=secnum, static=info["symbols"][index][2] == 3)
     return code, masked, targets
 
 

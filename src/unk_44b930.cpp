@@ -30,6 +30,7 @@ public:
 
 // Layout constants of the 1024x768 design space (kept as named constants: the original does not fold them).
 static const float FA1_LEFT = 54.0f;     // title and back text x
+static const float FA1_TITLEY = 142.0f;   // Slot3 header text y
 static const float FA1_TOP = 262.0f;     // first row
 static const float FA1_PITCH = 42.0f;    // row pitch
 static const float FA1_BACKY = 610.0f;   // back text y
@@ -139,6 +140,7 @@ ReplayMenu::~ReplayMenu()
 }
 
 // FUNCTION: RALLYTROPHY 0x44ba30
+// 2026-12-04 rung 0: fixed relocation targets (2 sites: const * scale order)
 // original: FUN_0044ba30 (slot 1). y is declared after m_state = 1 and reused for label 1, which swaps the
 // shared y temporary and the inline-assign pointer stack slots into the original order.
 void ReplayMenu::Setup(MenuGame* game)
@@ -146,10 +148,10 @@ void ReplayMenu::Setup(MenuGame* game)
     if (m_state) {
         return;
     }
-    float x = DAT_0056aea8 * FA1_LEFT;
+    float x = FA1_LEFT * DAT_0056aea8;
     m_game = game;
     m_state = 1;
-    float y = DAT_0056aeac * FA1_TOP;
+    float y = FA1_TOP * DAT_0056aeac;
     labels[0].text = FUN_00405380(0x19f);
     labels[0].x = x;
     labels[0].y = y;
@@ -346,6 +348,7 @@ void ReplayMenu::BuildRects()
 // 2026-11-18: F5/F8/F9 pass (rally cached at 4 positions, int* alias, records[k] re-reads of flagE/value/flagD/when/rally, rec2 alias, late game local, operand order): still 13 bytes. Later rec uses are all stack reloads (rec spilled to [esp+0x1c]; esi=rec only reloaded at 0x44c5a?..sub), so no later register use of rec exists to keep esi live; records[k] re-reads grow the size 20+ bytes.
 // 2026-11-18: real std::string members on a derived local (FA3_Std, Grow/Eos via alternatename): AssignB/AppendA/AppendD/AppendC/AssignC -> real assign/append individually keep 2554B/13 bytes at N=0..8 trailing Bal(1) (no effect); AssignA -> real grows to 2594B; all converted 2561B; rally AssignB real at N>=6 shrinks to 2513B (worse). No gain, reverted.
 // 2026-12-04 rung 7: the +0x1390bc read became typed MenuGame::rankText (header include/unk_450ee0.h); the typed stages[] table in MenuGame made LoadSlot (unk_44d260) DIFF, so +0x3680 stays raw; ~30 more variants (stages index forms, g/rally locals, flag types, rec decl order, unsigned rally): still 13 bytes, same hunk.
+// 2026-12-04 rung 10: ~110 variants, still 13 bytes. Two findings. (1) The two rec->rally reads (0xb4 text id, table index) must stay CSE partners: reading the second through a copy (r2 = rec) or rec = &records[k] moves the FIRST read from ebx to edx and rotates every later scratch register (2553B, 51 insns). (2) The hunk is exact as soon as rec is read once more after the subtract (diagnostic itoa(v, buf, rec->rally): the hunk matches and only the extra load/push remain), so the original keeps rec live past the if. No code-free use found: dead reads, comma reads, unused inline-helper arguments, value re-reads in either arm, whole-computation inline helpers (pointer, reference, with/without itoa), reference/const rec, rec defined after the empty check (2577B), 2D/8-byte table views and explicit shl-sub on both partner states all fold back to 13 bytes or grow.
 // original: FUN_0044c580
 void ReplayMenu::DrawField(int k)
 {
@@ -435,6 +438,7 @@ void ReplayMenu::RefreshRecords()
 }
 
 // FUNCTION: RALLYTROPHY 0x44cfb0
+// 2026-12-04 rung 0: fixed relocation targets (2 sites: const * scale order (FA1_LEFT/FA1_TITLEY))
 // Matches (2026-11-15): two Print calls (if/else on the record name, not a ternary argument), y loaded before x,
 // `int sel = (i == m_selected)` computed before `Color col` is constructed.
 // original: FUN_0044cfb0 (vtable slot 3, Draw)
@@ -449,7 +453,7 @@ void ReplayMenu::Slot3(int skipPresent)
         text->SetColorObj(Color(DAT_00508bfc));
         text->scaleX = DAT_0056aea8 * 2.0f;
         text->scaleY = DAT_0056aeac * 2.0f;
-        text->Print(DAT_0056b0ac, 54.0f * DAT_0056aea8, 142.0f * DAT_0056aeac, FUN_00405380(0x19e), 0, 1.0f, 1.0f);
+        text->Print(DAT_0056b0ac, FA1_LEFT * DAT_0056aea8, FA1_TITLEY * DAT_0056aeac, FUN_00405380(0x19e), 0, 1.0f, 1.0f);
         text->SetScale(DAT_0056aea8, DAT_0056aeac);
         game->FUN_00435de0(480.0f, 240.0f);
         game->FUN_00435f50(480.0f, 590.0f);

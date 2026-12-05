@@ -2,16 +2,20 @@
 #define UNK_40A7B0_H
 // Types for 0x40a7b0-0x40b4e0 helpers (layouts inferred from pseudocode).
 struct U40Mat4 { float m[16]; };
+struct U40Vec3 {
+    float x, y, z;
+    U40Vec3& operator=(const U40Vec3& o) { x = o.x; y = o.y; z = o.z; return *this; }
+};
 struct U40A7B0Target {
     virtual ~U40A7B0Target() {}
     char pad[0x10];
-    float pos[3];                // 0x14
+    U40Vec3 pos;                // 0x14
     U40Mat4 mat;                 // 0x20
     void Refresh(); // original: FUN_0041be00
 };
 struct U40Empty { ~U40Empty() {} };
 struct U40A7B0Owner {
-    float pos[3];
+    U40Vec3 pos;
     U40Mat4 mat;                 // 0x0c
     char pad1[0x50 - 0x4c];
     U40A7B0Target* m_target;     // 0x50

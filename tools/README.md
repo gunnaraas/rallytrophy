@@ -12,6 +12,18 @@ They expect locally supplied game files and toolchain components; see
   use `--quiet` for concise output.
 - [`objcmp.py`](objcmp.py): compare one compiled COFF function against a PE
   range; normally called by `match.py`.
+- [`reloccheck.py`](reloccheck.py): relocation-target audit, the check `objcmp.py` leaves out (it masks
+  linker-filled fields, so a MATCH can still store two globals in swapped order). Run `match.py` first;
+  `reloccheck.py [--quiet] [FILE...]` reads `build/obj` and pairs each relocated field with the original's
+  value at the same place (absolute operand, or `call`/`jmp` destination). The built target is resolved from
+  the address in the name (`DAT_`/`PTR_`/`FUN_`/`s_`...), the `__imp_` API (SecuROM sites via
+  `analysis/api_callsites.csv`), the function markers, labels inside the function (switch tables), the bytes
+  of string literals and `__real@` floats, or else by consistency (majority address per symbol over all
+  functions). One line per finding: `file func 0xADDR +off: built SYM(+addend) -> 0xBUILT expected 0xORIG
+  [kind]`; `[consistency]` and `[alias]` (several data symbols on one original address, often harmless
+  shared constants or folded vtables) are suspects, the rest definite. Exit 1 if a MATCH function has a
+  definite finding. NONMATCHING functions pair fields through runs of equal bytes; the rest are skipped.
+  Commutative swaps (`fld a; fmul b` vs `fld b; fmul a`) show up too: same result, other operand order.
 - [`scratch_asm.py`](scratch_asm.py): extract and inspect target instruction
   bytes while analyzing a function.
 - [`try_variants.py`](try_variants.py): compile alternative source forms for

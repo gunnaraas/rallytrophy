@@ -326,8 +326,8 @@ void Car::FUN_00469ea0(float k)
     }
 }
 
-// NONMATCHING: RALLYTROPHY 0x46a000
-// 511 vs 511 bytes. Identical except register choice: the original keeps the wheel pointer in ecx/memory and uses ebx for
+// FUNCTION: RALLYTROPHY 0x46a000
+// Was: NONMATCHING, 511 vs 511 bytes. Identical except register choice: the original keeps the wheel pointer in ecx/memory and uses ebx for
 // the track-id test, the compiler here promotes the wheel pointer to ebx. A per-iteration EmitWheel* alias raises
 // the diff 55→62; an offset alias based at wheel.position expands it to 348; a volatile pointer object gives 523/384.
 // All three probes were reverted.
@@ -336,34 +336,37 @@ void Car::FUN_00469ea0(float k)
 // 2026-11-16 pass: 17 more variants (mark/surf decl order and nesting, mark in final call, register mark, slip via char offset/reference, in via byte offset, (int)contact, !=0 forms, i outside, brace forms); all 55 bytes / 35 insns or worse (reference slip 22 insns but 513 bytes; dropping surf 45). Remaining: only the ebx allocation (original keeps no loop variable in ebx; ours promotes the wheel cursor).
 // 2026-11-16 pass 2: slip as const float&/float* (ref, *sp, in[0xa0], loop-top decl, !(>=), (void)slip) frees ebx (insn diff 35 -> 22) but reloads slip twice (fld+fcomp, fld) and hoists &slip: 513 bytes, 372 differ; none reach 511.
 // 2026-11-18: ~38 more forms (pos at loop top gives ebx=mark/ecx=wheel like the original but hoists the EH state store to the loop top and drops the shared else tail: 500 bytes; pos after contact/mark tests, go-flag, nested ifs, wheel ref/ptr, contact local, surfaces/body cached, mark in call, nested/early mark) none better than 55 bytes at 511.
+// 2026-12-04 rung 10: exact (55 -> 0). Early-continue form: each arm leaves the pos scope on its own (no scope-exit join
+// block after the two in-scope calls), so VC6 no longer splits the wheel cursor into ebx around the asm block; the
+// track id read into a local before the last call gives the original argument registers.
 // Stamps a tyre mark for each wheel on a marked surface whose slip exceeds 2.5, or ends its mark.
 void Car::UpdateTyreTracks()
 {
     EmitCar* v = (EmitCar*)this;
     for (int i = 0; i < 4; i++) {
         int surf = v->surface[i];
-        int mark;
-        if (v->wheel[i].contact && (mark = v->surfaces->trackMark[surf], mark != 0)) {
-            Vec3 pos;
-            const float* trans = (const float*)&v->body->pos;
-            const float* mat = v->body->m;
-            const float* in = (const float*)&v->wheel[i].position;
-            float* out = (float*)&pos;
-            BODY_TRANSFORM();
-            pos -= v->wheelAxis[i] * (v->groundOffset - 0.015f);
-            float slip = v->wheel[i].slip;
-            if (slip < 2.5f) {
-                v->skid[i].AddSegment(0, &v->wheelAxis[i], (Vec3*)&v->body->m[0], 0.0f, 0);
-            } else {
-                float alpha = (slip - 2.5f) * 0.1f;
-                if (alpha > 1.0f) {
-                    alpha = 1.0f;
-                }
-                v->skid[i].AddSegment(&pos, &v->wheelAxis[i], (Vec3*)&v->body->m[0], alpha, v->surfaces->trackMark[surf]);
-            }
-        } else {
+        if (!v->wheel[i].contact || !v->surfaces->trackMark[surf]) {
             v->skid[i].AddSegment(0, &v->wheelAxis[i], (Vec3*)&v->body->m[0], 0.0f, 0);
+            continue;
         }
+        Vec3 pos;
+        const float* trans = (const float*)&v->body->pos;
+        const float* mat = v->body->m;
+        const float* in = (const float*)&v->wheel[i].position;
+        float* out = (float*)&pos;
+        BODY_TRANSFORM();
+        pos -= v->wheelAxis[i] * (v->groundOffset - 0.015f);
+        float slip = v->wheel[i].slip;
+        if (slip < 2.5f) {
+            v->skid[i].AddSegment(0, &v->wheelAxis[i], (Vec3*)&v->body->m[0], 0.0f, 0);
+            continue;
+        }
+        float alpha = (slip - 2.5f) * 0.1f;
+        if (alpha > 1.0f) {
+            alpha = 1.0f;
+        }
+        int mark = v->surfaces->trackMark[surf];
+        v->skid[i].AddSegment(&pos, &v->wheelAxis[i], (Vec3*)&v->body->m[0], alpha, mark);
     }
 }
 

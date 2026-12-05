@@ -422,6 +422,7 @@ static inline int Bal(int a) { return a + 1; }  // discarded calls: inline-budge
 // 2026-11-16 F10: inline helpers (Pick(car) after Read, SetCar, CopyF/CopyI/CopyD for the a2c and a20 copies): 8 variants, car helpers 10 insns unchanged (compiler still hoists mov esi,eax), CopyF(float&,const float&) stays mov/mov, CopyD(double) gives fld/fstp but 22 insns.
 // 2026-11-16 F13: group helpers (PickCar ternary, ReadRec/ReadCar/ReadGroup Read+ReadSetup, CopyRec field copies, PickInto out-param, New0/NewD arms), all 2^3 combinations + ~12 more: 10 insns unchanged, mov esi,eax still hoisted.
 // 2026-11-18: real std::string members tried, no gain: RpStd derived local with real ctor/append (1162-1075 bytes at every N 0..20, 744+ differing; real ctor calls assign out of line 0x404ba0 where the target expands Grow/memcpy/Eos); real append(s) via cast twin for the two AppendCall sites (N>=10-11 gives the identical 1117 bytes/27 differing, no change).
+// 2026-12-04 (rung 10): the late `mov esi,eax` is a register-choice effect, not a source position: VC6's post-RA scheduler sinks the copy to the call whenever the Read's `lea` does not reuse eax (ReadLight 0x4b16eb shows the same sink). With `float d = rec.r.a2c; car->unk1a20 = d;` plus ONE extra scratch temp at the loop top (probe `DAT_probe = DAT_probe2;` before the ternary, or between `race` and `cars`), every byte except the probe matches: lea ecx/edx, copy sunk, fld/fstp, all later registers. So the original allocated one more scratch register there with no surviving instruction. Not found in ~600 compiles: prelude orders with/without temps (400 random), typed header view with bool/BYTE flags (identical code), `new ReplayCar(i + 1, 0)` (VC6 folds i+1 to 1 in the i==0 arm, identical code), first/human flags, index copies, loop forms (do/while, count+1 bounds, ++i), if/else, chained/out-param/member-inline car forms (also in a mini bench). No 1.00 witness (replay code is new in 1.01). Kept the 27-byte form.
 bool ReplayHeader::Load(int index)
 {
     ReplayPath name("savegame/replay");
@@ -652,6 +653,7 @@ bool ReplayFiles::SaveChamp(void)
 }
 
 // FUNCTION: RALLYTROPHY 0x404590
+// 2026-12-04 rung 0: fixed 1 relocation target (GetSystemTime, not GetLocalTime)
 bool ReplayFiles::Write(const char* filename, const char* label)
 {
     H6Player* player = DAT_00501450_->player;
@@ -670,7 +672,7 @@ bool ReplayFiles::Write(const char* filename, const char* label)
     H6AT(int, this, 0x30) = DAT_00501464;
     H6AT(int, this, 0x34) = DAT_00501468;
     b[0x6c] = DAT_0050145c != 0;
-    GetLocalTime((SYSTEMTIME*)&b[0x38]);
+    GetSystemTime((SYSTEMTIME*)&b[0x38]);
     strcpy((char*)&b[0x48], DAT_00501450_->player->name);
     H6AT(int, this, 0x20) = H6AT(int, player, 0x2c);
     if (DAT_00501454 != 0)

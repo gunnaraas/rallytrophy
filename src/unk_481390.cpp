@@ -383,6 +383,7 @@ void FormatTime(int time, char* text)
 // tens digit; ours defers that division (tried declaration order, started = i, locals for every digit).
 // 2026-12-04 overnight: ~40 new variants; q, tens, ones order -> 308 bytes / 149 differing (was 306 / 274); the original order is q, ones, tens but ours then defers q behind the ones idiv. int tens/ones locals only; `short tens` reaches 309 (101 differing) but is steering, not kept. Types, positions of i/text[0], minutes - q*10, inline minutes/10 all tried.
 // Same lever as FormatSessionTime 0x486be0: the deferred q = minutes / 10 survives every declaration-order/temp form tried.
+// 2026-12-04 (merge test): the FormatSessionTime dead clamp `if (tensOfMinutes > 9) tensOfMinutes = 9;` after the tens line or after the ones line gives 308 / 138 differing (not exact, not kept); the 1-byte size gap needs another lever first.
 void FormatTimeDelta(int time, char* text)
 {
     int minutes = time / 60000;
@@ -415,6 +416,7 @@ void FormatTimeDelta(int time, char* text)
     text[i] = 0;
 }
 // FUNCTION: RALLYTROPHY 0x481e20
+// 2026-12-04 rung 0: fixed 1 relocation target (5000.0f, not 1500.0f)
 // Flagged players are reset by FUN_00491110: at once when a remote player (DAT_00501314), else when flagged long
 // enough and the car is not in contact with any other unflagged car (as RaceMode::FUN_0048f500).
 // History: for-loop form enregistered the outer index in edi (278 vs 280); a while loop with i++ at the label matches.
@@ -426,7 +428,7 @@ void NetRace::FUN_00481e20()
         if (Slot14(player)) {
             if (DAT_00501314 && !player->local) {
                 player->FUN_00491110(1, m_time);
-            } else if (player->flagged && (float)(m_time - player->flagTime) >= 1500.0f) {
+            } else if (player->flagged && (float)(m_time - player->flagTime) >= 5000.0f) {
                 Car* car = player->car;
                 if (!car->contact) {
                     unsigned int j;

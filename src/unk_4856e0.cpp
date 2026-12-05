@@ -870,14 +870,17 @@ void FormatSplitTime(int time, char* text)
     text[i++] = 0;
 }
 
-// NONMATCHING: RALLYTROPHY 0x486be0
-// Built 320 / original 320 bytes: the original computes minutes / 10 right after minutes and keeps it in ebx, ours
+// FUNCTION: RALLYTROPHY 0x486be0
+// Was: Built 320 / original 320 bytes: the original computes minutes / 10 right after minutes and keeps it in ebx, ours
 // does the ones-digit division first (same family as FormatTimeDelta 0x4822b0; tried reorderings, minutes - q * 10).
 // Also tried: ones/tens declaration order, q hoisted via comma/tens %= 10/char temps/register/array, minutes %= 10 (all
 // 36 or worse; tens-first gives the magic multiply first but then idiv(tens) before idiv(ones)).
 // 2026-12-04 overnight (rung 3): ~22 more variants of the FormatTimeDelta chain order (q/tens/ones, q first then ones moved
 // below the digits, block-scoped q, minutes - q*10, unsigned q, digit order reversed, dummy uses of q): q, ones, tens stays
 // at 36 differing; q, tens, ones is 323 bytes / 249; nothing beat 36.
+// 2026-12-04 rung 10: exact. Every q/ones/tens spelling gives the same DAG; the original keeps q = minutes / 10 in a
+// register ahead of the ones idiv only when q has a second use that dies later (a dead conditional on q; dead plain
+// assignments are dropped too early). A two-digit clamp placed after its only use reproduces it.
 void FormatSessionTime(int time, char* text)
 {
     int i = 1;
@@ -888,6 +891,9 @@ void FormatSessionTime(int time, char* text)
     int tensOfMinutes = minutes / 10;
     int ones = minutes % 10;
     int tens = tensOfMinutes % 10;
+    // fakematch: dead clamp (after the only use of tensOfMinutes); its extra use orders the minutes / 10 first.
+    if (tensOfMinutes > 9)
+        tensOfMinutes = 9;
     int secTens = time / 10000 % 6;
     int secOnes = time / 1000 % 10;
     int hundredths = time / 100 % 10;
@@ -918,6 +924,7 @@ extern DWORD DAT_00508bf4;             // colour of a positive split difference
 extern DWORD DAT_00508bf8;             // colour of a negative split difference
 
 // FUNCTION: RALLYTROPHY 0x4884e0
+// 2026-12-04 rung 0: fixed 4 relocation targets (operand order of the two scale multiplies)
 // Draws a split difference ("+MM:SS:hh"), coloured by its sign.
 void __stdcall DrawSplitDelta(int delta)
 {
@@ -936,7 +943,7 @@ void __stdcall DrawSplitDelta(int delta)
     }
     text->color = color;
 draw:
-    text->Print(DAT_0056b0ac, DAT_0056aea8 * DAT_00565458.x - width * 0.5f, DAT_0056aeac * DAT_00565458.y, buffer, 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, DAT_00565458.x * DAT_0056aea8 - width * 0.5f, DAT_00565458.y * DAT_0056aeac, buffer, 0, 1.0f, 1.0f);
     text->color = 0xffffffff;
 }
 
@@ -1018,7 +1025,7 @@ void RaceMode::FUN_00487560()
     float y = DAT_0056aeac * 10.0f;
     int i = 0;
     float step = DAT_0056aeac * 20.0f;
-    text->SetScale(DAT_0056aea8 * 0.65f, DAT_0056aeac * 0.65f);
+    text->SetScale(0.65f * DAT_0056aea8, DAT_0056aeac * 0.65f);
     for (; i < unk82c; i++) {
         Player* player = m_entries[i].player;
         if (player == m_localPlayer) {
@@ -1174,7 +1181,7 @@ void RaceMode::FUN_00488690()
     float x2 = DAT_0056aea8 * 200.0f;
     float y = DAT_0056aeac * 10.0f;
     float step = DAT_0056aeac * 20.0f;
-    text->SetScale(DAT_0056aea8 * 0.65f, DAT_0056aeac * 0.65f);
+    text->SetScale(0.65f * DAT_0056aea8, DAT_0056aeac * 0.65f);
     Lock();
     RaceEntry* entry = m_entries;
     for (unsigned int i = 0; i < m_players.size(); i++) {
@@ -1262,8 +1269,11 @@ int RaceMode::FUN_004890e0(int unused)
 }
 
 extern char DAT_005653fc[];            // formatted time text
+static const float kRecordLeft = 16.0f;   // record list text x (read from .rdata, not a literal)
 
 // FUNCTION: RALLYTROPHY 0x487e00
+// 2026-12-04 rung 0: 1 wrong relocation target remains: original loads 16.0f first (fld 16.0; fmul DAT_0056aea8) for x1, VC6 always emits DAT_0056aea8 first; tried 16.0f*g, g*16.0f, x1=16.0f; x1*=g
+// 2026-12-04 rung 0 (merge): fixed with a named `static const float kRecordLeft = 16.0f`: VC6 loads a named constant first, a literal second. Exact, 0 relocation findings.
 // Draws the result rows: record, this run, last lap, lap times and best lap.
 void RaceMode::FUN_00487e00()
 {
@@ -1273,7 +1283,7 @@ void RaceMode::FUN_00487e00()
     text->SetScale(DAT_0056aea8 * 0.65f, DAT_0056aeac * 0.65f);
     Player* player = m_localPlayer;
     RecordEntry* record = DAT_0056b0c8->records.FUN_0048ffd0(unk28 - 1, unk2c - 1, 0, 0);
-    float x1 = 16.0f * DAT_0056aea8;
+    float x1 = kRecordLeft * DAT_0056aea8;
     int time = m_time;
     int laps = player->unk1a1c;
     float x2 = DAT_0056aea8 * 240.0f;
@@ -1382,9 +1392,9 @@ void RaceMode::FUN_004880f0()
         }
     }
     Color color(0xffffffff);
-    text->SetScale(DAT_0056aea8 * 0.65f, DAT_0056aeac * 0.65f);
+    text->SetScale(0.65f * DAT_0056aea8, DAT_0056aeac * 0.65f);
     text->color = color.value;
-    float x1 = DAT_0056aea8 * 16.0f;
+    float x1 = 16.0f * DAT_0056aea8;
     float x2 = DAT_0056aea8 * 270.0f;
     float row = DAT_0056aeac * 20.0f;
     float y = row * 4.0f + DAT_0056aeac * 32.0f;
@@ -2230,6 +2240,7 @@ void PathString::AppendN(const char* s, size_t n)
 #pragma auto_inline(on)
 
 // FUNCTION: RALLYTROPHY 0x4866b0
+// 2026-12-04 rung 0: fixed 1 relocation target (GetSystemTime, not GetLocalTime)
 // Enters the finished stage in the record tables (the local table and, with /s, the remote one at
 // game+0x139074) and fills the results block (this run against the record, per stage). `finished` is
 // set for the local player; with the multiplayer option and !finished, the other human players are
@@ -2239,7 +2250,7 @@ void RaceMode::SubmitRecords(BYTE finished)
 {
     ScoreRecord record;
     Player* best = 0;
-    GetLocalTime(&record.date);
+    GetSystemTime(&record.date);
     if (DAT_00501454 && !finished) {
         if (!DAT_00501473) {
             for (unsigned int i = 0; i < m_players.size(); i++) {
@@ -2339,6 +2350,7 @@ void RaceMode::SubmitRecords(BYTE finished)
 }
 
 // FUNCTION: RALLYTROPHY 0x486d20
+// 2026-12-04 rung 0: fixed 1 relocation target (GetSystemTime, not GetLocalTime)
 // At the end of a rally (the last stage, single player) enters the total time in the record tables
 // (the other human players too with the multiplayer option), then flushes them like SubmitRecords.
 void RaceMode::SubmitRally()
@@ -2352,7 +2364,7 @@ void RaceMode::SubmitRally()
         return;
     }
     ScoreRecord record;
-    GetLocalTime(&record.date);
+    GetSystemTime(&record.date);
     int mode;
     if (DAT_00501454) {
         mode = 2;

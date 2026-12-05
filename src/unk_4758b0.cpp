@@ -233,7 +233,7 @@ void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
     corner.x = clip.x - half.x;
     corner.y = clip.y - half.y;
     Vec3 q = camera->eyePosition;
-    float a = (float)fabs(n.z);
+    float a = fabsf(n.z);
     Vec3 r = q + direction;
     Vec3 d = r - q;
     float sc = 150.0f / (r - q).Length();

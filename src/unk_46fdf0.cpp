@@ -283,16 +283,19 @@ typedef void Generated_470190();
 
 // One colour table: the light-falloff curve of one channel (`dim` = 0.9 * channel) sampled at i / 255, zero beyond
 // 1 - channel; a black channel clears the table.
-static __forceinline void BuildLut(BYTE* lut, const float& channel, float dim)
+// fakematch: `c` and `i` are the caller's locals passed by reference: the original keeps one channel
+// copy and one loop counter for all three tables (function-scope variables, most likely three written-out loops),
+// while `limit` is local to each loop.
+static __forceinline void BuildLut(BYTE* lut, const float& channel, float dim, float& c, int& i)
 {
     float limit;
-    float c = channel;
+    c = channel;
     if (channel == 0.0f) {
         memset(lut, 0, 256);
         return;
     }
     limit = 1.0f - channel;
-    for (int i = 0; i < 256; i++) {
+    for (i = 0; i < 256; i++) {
         float f = (float)i * (1.0f / 255.0f);
         if (f > limit)
             lut[i] = 0;
@@ -302,14 +305,16 @@ static __forceinline void BuildLut(BYTE* lut, const float& channel, float dim)
 }
 
 // original: FUN_004701b0
-// NONMATCHING: RALLYTROPHY 0x4701b0
-// Builds the three 256-entry colour tables (B, G, R) from the light colour. 514/514 bytes, 12 differing: the only
+// FUNCTION: RALLYTROPHY 0x4701b0
+// Builds the three 256-entry colour tables (B, G, R) from the light colour.
+// Was: NONMATCHING, 514/514 bytes, 12 differing: the only
 // difference is that the stack slots of `c` (original [ebp-4]) and `limit` (original [ebp-8]) are swapped. History:
 // 508 vs 514 before `limit = 1 - channel` became a hoisted local assigned after the zero test and the scaled
 // channels a Vec3 block (the original reuses the dead argument slot for the loop counter). Tried 2026-12-03: limit
 // declared before/after c, with/without initialiser, int i first, c as a by-value parameter; slot order did not move.
 // Later 2026-12-03: also tried c/limit as defaulted by-value params (either order), `limit = 1 - c`, limit first, do-while loop, scope blocks, c assigned late: 12 diff or size changes.
 // 2026-12-04 rung 7 (agent, ~40 compiles): only the c/limit slots of the inlined BuildLut differ (orig c [ebp-4], limit [ebp-8] sharing the fistp temp). Decl order/init points, i first, else-scoped limit, compare direction, c+f, f outside the loop, channel read directly, const float& limit, dim copy, limit inlined as 1-c: 12 bytes or worse; {limit,c}/{c,limit} local struct 14/16. Untested: a nested inline helper for the loop body.
+// 2026-12-04 rung 10 (~100 mini-bench compiles): exact. The slot pattern (c fixed at [ebp-4] in all three loops, limit and the fistp temp alternating between -8/-c, counter temp in the argument slot, frame 0x18) is what VC6 gives when `c` and the loop counter are function-scope locals shared by the three loops and only `limit` is per-loop; per-loop c pools with limit (ours before), function-scope c alone takes the argument slot. Ruled out: local names, decl order, nested loop-body helpers and their argument orders, parameter order/kinds, c as array/struct/volatile, extra uses of c (change code).
 void BuildColourLuts(const Vec3* light)
 {
     DAT_00561af8 = light->x;
@@ -317,12 +322,14 @@ void BuildColourLuts(const Vec3* light)
     DAT_00561b04 = (light->y + light->y + light->x) * (1.0f / 3.0f);
     DAT_00561b00 = light->z;
     Vec3 dim;
+    float c;
+    int i;
     dim.x = light->x * 0.9f;
     dim.y = light->y * 0.9f;
     dim.z = light->z * 0.9f;
-    BuildLut(g_shadowLutR, DAT_00561af8, dim.x);
-    BuildLut(g_shadowLutG, DAT_00561afc, dim.y);
-    BuildLut(g_shadowLutB, DAT_00561b00, dim.z);
+    BuildLut(g_shadowLutR, DAT_00561af8, dim.x, c, i);
+    BuildLut(g_shadowLutG, DAT_00561afc, dim.y, c, i);
+    BuildLut(g_shadowLutB, DAT_00561b00, dim.z, c, i);
 }
 
 // original: FUN_004703c0
@@ -1030,6 +1037,9 @@ static const float kTwo = 2.0f;          // 0x4e1b44
 // 2026-11-12: d-dot fixed by loading ly/lz into locals first (34 -> 30 insns, 40 -> 38 bytes); e1/e2 slot swap variants (6 forms) no help.
 // 2026-11-16: hand-written x87 clear loop fixes mesh/cursor registers (30 -> 23 insns, 41 bytes at exact size). C++ loop/node reorder variants were worse.
 // Remaining: mesh/verts spill after the vertex-count load in the target, and fadd [h] follows the At() argument lea; an asm call-boundary probe was worse.
+// 2026-12-04 (rung 10, ~150 compiles): the hand-written asm clear loop replaced by the plain counted C++ loop (41 -> 38 bytes at exact size; spills now sit after the count load like the original). Left: (1) mesh esi / loop pointer edx, original mesh edx / pointer esi; (2) `fadd [h]` one slot before the At() `lea`.
+//   Lead for (1): ANY read of `mesh` inside the triangle-loop BODY (probe: `mesh->vertices[idx[0]]` for v0) gives the original's registers in the clear loop, i.e. the original treats mesh as memory-homed like `this`; the probe itself costs a reload, so the real body use is still unknown. No effect: shared function-scope `p`/`j`, pointer/down-counter/while/end-pointer clear loops, an inline ClearProjected(count | mesh), mesh/verts at function scope, verts defined first or re-assigned, `fc` hoist, do-while / for(;;) / nested-if triangle loops.
+//   Lead for (2): h is memory-homed in the original (`fst [h]`, two `fadd [h]`). A real use of h after the At() call (probe) gives exactly that x87 sequence with the natural `m[13] = -(b * m[13]); m[12] += h; m[13] += h;` and no volatile, but puts push/lea three and one slots early. No effect (h stays on the x87 stack): const float& / pointer / by-value or by-reference inline Translate helpers, plain struct/array/union homes, variable reuse (b, t), two-step t/a/b, a double temp; a Vec3 member home works but adds an EH state store.
 // Projects the back-facing triangles of a caster's meshes into the shadow plane (16.16 fixed point) and
 // fills them into the locked shadow surface.
 void ParallelShadow::RasteriseObject(ShadowCaster* obj)
@@ -1062,18 +1072,8 @@ void ParallelShadow::RasteriseObject(ShadowCaster* obj)
     for (unsigned i = 0; i < node->Size(); i++) {
         ShadowMesh* mesh = node->begin[i];
         ShadowVertex* verts = mesh->vertices;
-        __asm {
-            xor ecx, ecx
-            mov cx, word ptr [edx+0xc]
-            test ecx, ecx
-            jle clear_done
-            mov esi, offset g_proj
-        clear_loop:
-            mov dword ptr [esi], 0
-            add esi, 0x14
-            dec ecx
-            jne clear_loop
-        clear_done:
+        for (int k = 0; k < mesh->vertexCount; k++) {
+            g_proj[k].visited = 0;
         }
         WORD* idx = mesh->indices;
         for (int tri = 0; tri < mesh->faceCount; tri++, idx += 3) {
