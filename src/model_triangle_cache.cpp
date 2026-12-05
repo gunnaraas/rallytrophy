@@ -26,14 +26,16 @@ void FUN_004b7670(unsigned short* dst, const char* src, int len); // 0x4b7670: w
 // Compiler-generated MeshNode destructor (jumps to ~MeshModel); Copy's delete[] passes it to the vector dtor helper.
 typedef void Generated_4a66a0();
 
-// NONMATCHING: RALLYTROPHY 0x4a8350
-// 308 vs 309 bytes: same control flow and calls; the register assignment is rotated (original keeps the device
+// FUNCTION: RALLYTROPHY 0x4a8350
+// Was: NONMATCHING, 308 vs 309 bytes: same control flow and calls; the register assignment is rotated (original keeps the device
 // factory in ebp, the image in ebx, the flags in edi; ebp-based [ebp+0] costs the extra byte). Declaration order
 // permutations make no difference. 2026-12-03: ~30 variants (late textures, direct device->textures, copies, order) 83 -> 79 bytes best.
 // 2026-12-03 (rung 2): ~40 more variants, all 79 or worse at 308 bytes: textures/source/flags declaration order and
 // deferred assignment, const/register qualifiers, reading width/height from locals or image, textures after Load
 // (gives 309 bytes but 189 diff: textures then lives in ebx via [edi+N]), direct device->textures. Allocation is by
 // weight, not order: built ranks textures>image>flags, original image>flags>textures.
+// 2026-12-05 (rung 10): exact. The x-shift loop halves a fresh copy `int w = width` (like `int h` below) instead of
+// consuming `width` itself; that one extra variable gives VC6 the original's register ranking.
 void Texture::Upload(RenderDevice* device)
 {
     if (uploaded & 1)
@@ -71,8 +73,9 @@ void Texture::Upload(RenderDevice* device)
     if (targetWidth != width || targetHeight != source->height) {
         int xShift = 0;
         int yShift = 0;
-        while (width > targetWidth) {
-            width >>= 1;
+        int w = width;
+        while (w > targetWidth) {
+            w >>= 1;
             xShift++;
         }
         int h = source->height;

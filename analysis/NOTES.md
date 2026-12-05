@@ -1384,3 +1384,13 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
     parameter gives `add eax,ecx; mov edi,eax` (RunAttract, Run 0x4921d0).
   - Check by-value argument TYPES against the callee's slot: an "int rect" that was really a float colour explained a
     volatile hack (RunAttract).
+- Rung 10, iteration 40 (2026-12-05):
+  - A loop that consumes its bound (`width >>= 1`) vs a fresh copy (`int w = width`): one extra variable re-ranks
+    registers and decides an [ebp+0] encoding (Texture::Upload).
+  - 1.00 struct copies that 1.01 emits as interleaved per-component stores: give the field type an inline
+    component-wise operator= (Car::AddContact).
+  - A "zero register" that moves around is VC6's own constant, placed wherever a register is free; free the register,
+    don't add a zero variable (SkidMarks::Expire/AddSegment). 1.00 can inline a callee 1.01 calls (Expire).
+  - Object declared early (EH state before a computation) makes VC6 sink scalar temps to their use; a block boundary
+    the optimiser removes late (one-trip loop / constant-flag if) keeps them in place (PhysBody, fakematch).
+  - `/FAs` frame offsets (build/slotmap/*.asm) show slot sharing more clearly than slotmap.py's table (AIDriver).

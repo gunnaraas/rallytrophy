@@ -15,15 +15,15 @@ _Updated 2026-12-05 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 1928 / 2085 (92.47%) | 470,719 / 742,384 (63.41%) |
-| &nbsp;&nbsp;of which C++ | 1916 / 2085 (91.89%) | 465,655 / 742,384 (62.72%) |
-| &nbsp;&nbsp;of which inline assembly (to convert) | 12 | 5,064 |
-| Written, not yet exact | 157 | 271,665 |
+| Byte-exact | 1932 / 2085 (92.66%) | 472,293 / 742,384 (63.62%) |
+| &nbsp;&nbsp;of which C++ | 1919 / 2085 (92.04%) | 466,242 / 742,384 (62.80%) |
+| &nbsp;&nbsp;of which inline assembly (to convert) | 13 | 6,051 |
+| Written, not yet exact | 153 | 270,091 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     ███████████████████░░░░░░░░░░░ 62.72% of code bytes
-exact   ███████████████████░░░░░░░░░░░ 63.41% of code bytes
+C++     ███████████████████░░░░░░░░░░░ 62.80% of code bytes
+exact   ███████████████████░░░░░░░░░░░ 63.62% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -36,7 +36,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Startup helpers | `0x401000`–`0x404d50` | 62 / 66 / 66 | 78.1% | 100.0% | `████████████` |
 | Language / text table | `0x404d50`–`0x405580` | 13 / 13 / 13 | 100.0% | 100.0% | `████████████` |
 | Config files | `0x405580`–`0x409690` | 32 / 34 / 34 | 91.3% | 100.0% | `████████████` |
-| Stage scene and collision | `0x409690`–`0x420490` | 173 / 201 / 201 | 29.4% | 100.0% | `████████████` |
+| Stage scene and collision | `0x409690`–`0x420490` | 174 / 201 / 201 | 30.5% | 100.0% | `████████████` |
 | StageTable/control/credits screens | `0x420490`–`0x4266c0` | 37 / 39 / 39 | 80.3% | 100.0% | `████████████` |
 | Mode select screen | `0x4266c0`–`0x427600` | 9 / 9 / 9 | 100.0% | 100.0% | `████████████` |
 | Game settings screen | `0x427600`–`0x4295c0` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |
@@ -64,7 +64,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Car collision | `0x4581f0`–`0x458700` | 4 / 5 / 5 | 27.2% | 100.0% | `████████████` |
 | Car input | `0x458700`–`0x459230` | 27 / 28 / 28 | 46.7% | 100.0% | `████████████` |
 | Car environment map | `0x459230`–`0x459890` | 7 / 7 / 7 | 100.0% | 100.0% | `████████████` |
-| Car damage and contacts | `0x459890`–`0x45ad10` | 15 / 17 / 17 | 25.1% | 100.0% | `████████████` |
+| Car damage and contacts | `0x459890`–`0x45ad10` | 16 / 17 / 17 | 27.3% | 100.0% | `████████████` |
 | Car update and physics | `0x45ad10`–`0x45dac0` | 9 / 14 / 14 | 22.8% | 100.0% | `████████████` |
 | Car sun factor | `0x45dac0`–`0x45de90` | 3 / 3 / 3 | 100.0% | 100.0% | `████████████` |
 | Car lights update | `0x45de90`–`0x45e480` | 3 / 3 / 3 | 100.0% | 100.0% | `████████████` |
@@ -86,7 +86,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Water animator | `0x46fa80`–`0x46fdf0` | 6 / 6 / 6 | 100.0% | 100.0% | `████████████` |
 | Car shadows (ParallelShadow) | `0x46fdf0`–`0x472c90` | 66 / 69 / 69 | 43.1% | 100.0% | `████████████` |
 | Rain and view-matrix inverse | `0x472c90`–`0x4741a0` | 9 / 10 / 10 | 37.7% | 100.0% | `████████████` |
-| Skid marks | `0x4741a0`–`0x474c50` | 10 / 12 / 12 | 57.0% | 100.0% | `████████████` |
+| Skid marks | `0x4741a0`–`0x474c50` | 11 / 12 / 12 | 63.2% | 100.0% | `████████████` |
 | Snowfall | `0x474c50`–`0x4758b0` | 6 / 7 / 7 | 88.1% | 100.0% | `████████████` |
 | Sky | `0x4758b0`–`0x476490` | 13 / 14 / 14 | 51.1% | 100.0% | `████████████` |
 | Texture scroller and window rain | `0x476490`–`0x477370` | 18 / 19 / 19 | 74.9% | 100.0% | `████████████` |
@@ -130,7 +130,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Renderer plugin loader | `0x4bbdf0`–`0x4bc210` | 5 / 5 / 5 | 100.0% | 100.0% | `████████████` |
 | Command line | `0x4bc210`–`0x4bc360` | 3 / 3 / 3 | 100.0% | 100.0% | `████████████` |
 | Draw queue and vector helpers | `0x4bc360`–`0x4bcfc7` | 9 / 10 / 10 | 78.5% | 100.0% | `████████████` |
-| Outside mapped modules |  | 53 / 60 / 60 | 58.1% | 100.0% | `████████████` |
+| Outside mapped modules |  | 54 / 60 / 60 | 60.3% | 100.0% | `████████████` |
 <!-- progress:end -->
 
 `// FUNCTION:` marks a function that has passed the byte matcher;

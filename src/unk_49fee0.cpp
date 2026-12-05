@@ -169,13 +169,13 @@ void AIDriver::FUN_0049ffa0()
 // 2026-11-18 (lever8): first loop's dir init as x,z,y: 192 -> 187 differing bytes (size exact; raw 260 -> 276). Volatile vel.y: `*(int*)&vel.y = found` removes it at exact size but 313 bytes (zero register: ebx replaces ebp for the EH state store, i=0 sinks); pointer/inline-member/NormalizeXZ/Dot3 forms all fold ny*0. Dead: found/best store order (6 forms), operand swaps of k/k2, double k, extra car/rightSum decl moves.
 // 2026-11-18 (lever12): normalise products vel.z*k, axis.y*k2, axis.z*k2 as `{ float c = comp; comp = c * k; }` (plain-copy of the component) gives original's fld [comp]/fmul [k]: 187 -> 184 bytes, size exact. dotV1 plain-copy subsets (32) x term orders xyz/chain/zyx/yzx/xzy/yxz/zxy (224 compiles) and sqrt-sum term orders: no change at all (hunk 6 and the left-sum slot 0x20/0x1c unmoved).
 // 2026-11-20: second loop reads obstacles[i] directly (no Obstacle* local): 184 -> 173 bytes, size exact.
+// 2026-12-05 (rung 10, ~330 compiles): 173 -> 14 differing bytes, size exact, every instruction now equal; the volatile vel.y read is gone. Levers, all plain code: (1) `vel.y *= k` after `vel.y = 0.0f` (a full 3-component scale of the flattened velocity): VC6 folds the multiply away but then keeps the `ny * vel.y` terms, so no volatile/int pun is needed; (2) dot products, the sqrt sum and the side test as statement sums (`d = a; d += b;`), a `double right` for the final left-hand sum; (3) frame: `SubPod rs` declared inside the side loop (shares the 12-byte slot with `up`), the normalised direction as a `Vec3 n` (x, y) plus `float nz` (shares the t/p slot): frame layout now equal except one swap; (4) register rotation: direct Sub call instead of the SubP wrapper (this, argument, result evaluated in the original's order), `int idx = unk104` before the left FUN_004a1050 call; (5) first loop indexed (`obstacles[i].`, no walking `o`): unk104/best/found stores in the original order. Left: the slots of `best` (0x2c) and k/dotA1 (0x28) are swapped (14 offset bytes). Not movable: declaration order of any local (40 random orders, k/dots/f first), best/unk104 statement order, ternary/uninitialised-then-assigned best, vel.y scale position, len reuse; one variable for k and dotA1, k reused for k2, fewer best references all change the layout elsewhere. tools/slotmap.py's listing (build/slotmap/*.asm offsets) was the guide for (3).
 void AIDriver::FUN_004a0420()
 {
     float best = 0.0f;
     float leftSum = 0.0f;
     float rightSum = 0.0f;
     RotMatrix rot;
-    SubPod rs;
     MulPod tmp;
     int found = 0;
     unsigned int i = 0;
@@ -186,10 +186,14 @@ void AIDriver::FUN_004a0420()
     Car* car = player->car;
 
     // Unit vectors of the velocity (vel) and of the lateral axis (axis).
-    Vec3 vel; vel.x=car->body->velocity[0]; vel.y=0.0f; vel.z=car->body->velocity[2];
+    Vec3 vel;
+    vel.x = car->body->velocity[0];
+    vel.y = 0.0f;
+    vel.z = car->body->velocity[2];
     float len = (float)sqrt(vel.z * vel.z + vel.x * vel.x);
     float k = 1.0f / len;
     vel.x = vel.x * k;
+    vel.y *= k; // fakematch (replaces two volatile reads): folded to nothing, but after it VC6 no longer treats vel.y as the constant 0 in the dot products
     { float c = vel.z; vel.z = c * k; }
     Vec3 axis(*(Vec3*)&unkd4);
     float q = axis.x * axis.x;
@@ -200,19 +204,18 @@ void AIDriver::FUN_004a0420()
     axis.x = axis.x * k2;
     { float c = axis.y; axis.y = c * k2; }
     { float c = axis.z; axis.z = c * k2; }
-    Obstacle* o = obstacles;
-    for (i = 0; i < listeners.size(); i++, o++) {
-        if (o->valid) {
+    for (i = 0; i < listeners.size(); i++) {
+        if (obstacles[i].valid) {
             Vec3 t(*(Vec3*)&unkd4);
             t.y = 0.0f;
-            float r = FUN_004a0e60(o, &t);
+            float r = FUN_004a0e60(&obstacles[i], &t);
             if (r != -1.0f) {
                 if (best < r) {
                     best = r;
                     unk104 = i;
                 }
                 found = 1;
-                o->side = 1;
+                obstacles[i].side = 1;
             }
         }
     }
@@ -224,12 +227,15 @@ void AIDriver::FUN_004a0420()
     for (i = 0; i < listeners.size(); i++) {
         if (obstacles[i].valid && obstacles[i].side != 1) {
             Vec3 p;
-            SubP(*(Vec3*)&obstacles[i].unk0, ((CarBodyV*)car->body)->position, &rs);
-            p.y = 0.0f;
+            SubPod rs; // loop-local: shares its frame slot with the `up` axes below
+            ((const SubThis*)&obstacles[i].unk0)->Sub(&rs, (const SubThis*)&((CarBodyV*)car->body)->position);
             p.z = -unkd4.x;
-            rs.y = 0.0f;
             p.x = unkd4.z;
-            if (rs.z * p.z + rs.x * p.x < 0.0f) {
+            rs.y = 0.0f;
+            p.y = 0.0f;
+            float d = rs.z * p.z;
+            d += rs.x * p.x;
+            if (d < 0.0f) {
                 obstacles[i].side = 2;
             } else {
                 obstacles[i].side = 3;
@@ -242,7 +248,8 @@ void AIDriver::FUN_004a0420()
     dir.y = 0.0f;
     do {
         again = 0;
-        leftSum += FUN_004a1050(&obstacles[unk104], (Vec3*)&dir, 1);
+        int idx = unk104;
+        leftSum += FUN_004a1050(&obstacles[idx], (Vec3*)&dir, 1);
         obstacles[unk104].leftDone = 1;
         if (leftSum == 0.0f) {
             dir.x = 0.0f;
@@ -271,10 +278,21 @@ void AIDriver::FUN_004a0420()
                 }
             }
             {
-                float inv = 1.0f / (float)sqrt(dir.x * dir.x + dir.z * dir.z + dir.y * dir.y);
-                float nx = inv * dir.x, ny = inv * dir.y, nz = inv * dir.z;
-                dotV1 = nx * vel.x + ny * *(volatile float*)&vel.y + nz * vel.z;
-                dotA1 = nx * axis.x + nz * axis.z + ny * axis.y;
+                // Sums as statements: inside one expression VC6 reorders the terms.
+                float sq = dir.x * dir.x;
+                sq += dir.z * dir.z;
+                sq += dir.y * dir.y;
+                float inv = 1.0f / (float)sqrt(sq);
+                Vec3 n;
+                n.x = inv * dir.x;
+                n.y = inv * dir.y;
+                float nz = inv * dir.z;
+                dotV1 = n.x * vel.x;
+                dotV1 += n.y * vel.y;
+                dotV1 += nz * vel.z;
+                dotA1 = n.x * axis.x;
+                dotA1 += nz * axis.z;
+                dotA1 += n.y * axis.y;
             }
         select1:
             if (best2 <= f && !listeners[unk104]->local) {
@@ -331,10 +349,21 @@ void AIDriver::FUN_004a0420()
                 }
             }
             {
-                float inv = 1.0f / (float)sqrt(dir.x * dir.x + dir.z * dir.z + dir.y * dir.y);
-                float nx = inv * dir.x, ny = inv * dir.y, nz = inv * dir.z;
-                dotV2 = nx * vel.x + ny * *(volatile float*)&vel.y + nz * vel.z;
-                dotA2 = nx * axis.x + nz * axis.z + ny * axis.y;
+                // Sums as statements: inside one expression VC6 reorders the terms.
+                float sq = dir.x * dir.x;
+                sq += dir.z * dir.z;
+                sq += dir.y * dir.y;
+                float inv = 1.0f / (float)sqrt(sq);
+                Vec3 n;
+                n.x = inv * dir.x;
+                n.y = inv * dir.y;
+                float nz = inv * dir.z;
+                dotV2 = n.x * vel.x;
+                dotV2 += n.y * vel.y;
+                dotV2 += nz * vel.z;
+                dotA2 = n.x * axis.x;
+                dotA2 += nz * axis.z;
+                dotA2 += n.y * axis.y;
             }
         select2:
             if (best2 <= f && !listeners[unk104]->local) {
@@ -359,7 +388,9 @@ void AIDriver::FUN_004a0420()
 
     unk564 = dotA2;
     unk56c = dotA1;
-    if (dotV2 + dotA2 < dotA1 + dotV1) {
+    double right = dotV2;
+    right += dotA2;
+    if (right < dotA1 + dotV1) {
         unk110 = dotA2;
         unk558 = 2;
         if (dotA2 < 0.0f && (!listeners[unk104]->local || ((Vec3*)car->body->velocity)->Length() < 5.0f)) {

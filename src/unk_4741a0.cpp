@@ -177,18 +177,19 @@ void SkidMarks::Reset()
     id = 0;
 }
 
-// NONMATCHING: RALLYTROPHY 0x474600
-// built 157 vs original 165 bytes: the original keeps a zero in esi (xor esi,esi; cmp active/head against it, 3 stores,
+// FUNCTION: RALLYTROPHY 0x474600
+// Was: built 157 vs original 165 bytes: the original keeps a zero in esi (xor esi,esi; cmp active/head against it, 3 stores,
 // prev = esi) with edi for the pointer temps; the compiler folds the constant. Tried zero locals/chained stores.
 // 2026-12-04: ~30 more variants (int/pointer/unsigned zero locals, double/chained/conditional defs, loop/goto/do-while, forceinline helper with a zero parameter, int-bits lastLength store) all fold to the same 157-byte build; VC6 propagates every provably-zero local into immediates, so zero stays in edx.
+// 2026-12-05 (rung 10): exact with the statement order `count--; head--; cur--; prev--;` (all 24 orders tried). head-- before the pointer steps keeps the decremented head live in eax up to `if (head < 0)`, so the count temp takes edx and the compiler's zero constant is pushed to esi: the "zero register" was never a source variable.
 // Drops the current segment from the ring when it is no longer than the minimum mark length, then clears the state.
 void SkidMarks::Expire()
 {
     if (active != 0 && lastLength <= DAT_004e1b9c) {
         count--;
+        head--;
         cur--;
         prev--;
-        head--;
         if (head < 0)
             head = capacity - 1;
         cur = &seg[head];
@@ -247,6 +248,7 @@ __forceinline void SkCopy(Vec3& d, const Vec3& r)
 // 2026-11-17: 29 -> 24 insns (size 972): u stores as v[1]=v[2], v[0]=v[3]; v[2].v=v[3].v order. No effect: SkCopy/local ref for s->b, v[0]/v[1].v order, pv local, `!= zero` local, delta componentwise. Open: zero reg ebx (xor after b stores, before isNew cmp).
 // 2026-11-18: ebx-pointer (&s->b hoisted to first b store) beats the zero reg (3 zero stores). No effect/worse: s->b = *pos (198), cur->b stores (55), delta from cur->b (61) or componentwise (78), b+-side componentwise (136), chained linked=v1=v0=0, linked-first order. v[0].v = v[1].v = p->v[3].v gives the original fst 0x64 / fstp 0x38 order but score stays 49.
 // 2026-12-04 rung 6: 42 more variants, all 167 bytes / 24 insns or worse. Opaque zero locals (pos==0, !pos, id!=id, alpha!=alpha, count&0) are folded to immediates like literals, so no zero register; per-scope/per-use Z, memset zeros, linked-first, act local, bool isNew, b-store/alpha-store order, u store order: no effect or worse (up to 986 bytes). Context: predecessor Expire() is compiled (no naked function in this TU), so the naked-predecessor effect does not apply.
+// 2026-12-05 (rung 10): 167 -> 49 bytes (size 972, 14 insn lines; both `if (isNew)` arms left). Evidence: 1.00 inlines Expire and has the same mid-function `xor ebx,ebx`, so the zero register is the compiler's constant, placed wherever ebx is free; it only needed ebx not to hold &s->b early. Levers: alpha stores and the b copy go through `cur` (SkCopy(cur->b, *pos) after the alpha stores) with `SkidSeg* s = cur` declared after them (the lea for &s->b then sits at the delta copy, ebx serves as copy temp and zero); `Vec3 delta; Vec3 side; SkCopy(delta, s->b);` gives the x/y loads through esi and z through ebx. No effect/worse: ring-advance orders (2 x 60 sweep, current order best), head local, struct assignment, Vec3(x,y,z) ctor, second pointer local. Open: store scheduling in the two arms; 36 SkCopy orders + 15 per-field orders reach 37-43 with no clean pattern (else arm wants A0, x, A1, Z0, y/z, Z1 emitted; linked arm stores a.y last after fst v[1]/fstp v[0]).
 // Appends one tyre-mark quad at pos; pos == 0 closes the current mark.
 void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, int newId)
 {
@@ -273,12 +275,10 @@ void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, i
         }
     }
     BYTE a = FloatToInt(alpha * 255.0f);
+    ((BYTE*)&cur->v[2].color)[3] = a;
+    ((BYTE*)&cur->v[3].color)[3] = a;
+    SkCopy(cur->b, *pos);
     SkidSeg* s = cur;
-    s->b.x = pos->x;
-    s->b.y = pos->y;
-    s->b.z = pos->z;
-    ((BYTE*)&s->v[2].color)[3] = a;
-    ((BYTE*)&s->v[3].color)[3] = a;
     if (isNew) {
         if (active != 0) {
             SkidSeg* p = prev;
@@ -304,8 +304,9 @@ void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, i
         s->v[1].u = s->v[2].u = u;
         s->v[0].u = s->v[3].u = u + 0.25f;
     }
-    Vec3 delta(s->b);
+    Vec3 delta;
     Vec3 side;
+    SkCopy(delta, s->b);
     delta -= s->a;
     float q = delta.y * delta.y;
     q = delta.x * delta.x + q;

@@ -24,6 +24,7 @@ extern "C" void fun_004c1998();
 // original order (unk70[2] and viewCount right after the unk60 block): 357 -> 344 bytes differ; the head now matches
 // up to the quad loop, whose FPU/store interleaving is the remaining difference.
 // 2026-11-18: double u0/v0 -> raw 95->146; double u1/v1 -> 161; u1/v1 swapped or u0 copy -> 95 (no gain); *v before *u -> 127. No stack-held-scale form applies here.
+// 2026-12-05 (rung 10): 187 -> 185 bytes (32 -> 31 insns): cursor increments in the order color, normal, u, v, u2, v2 (the original's last add group, SnowFall's order); the increment order is a strong lever (other orders 512-655). Evidence: 1.00 loop byte-identical (pure shape). u1/v1 declared at the loop top (before vertex 0) gives the original's x87 sequence EXACTLY (fst u1 / fstp v1 spills before vertex 0's u/v), but every integer-store order tried with it scores worse (best 314, ~200-variant climbs, volatile or not). Indexed `vx[k].f` + `k++` per vertex makes the six IVs itself (lea order = reverse first use; colour first gives the original lea order) but hoists adds two-three vertices ahead (disp -0x58/-0x84, 921-947 bytes); SetN helper on the normal, per-store increments (SnowFall form), FillRainVerts forceinline helper (neutral), u1/v1 inline/at other positions: no gain. ebp=0 CSE ends at vertex 2's u copy: in the source, n2 precedes u2 and U2/V2 follow it.
 WindowRain::WindowRain(int count)
 {
     drops = 0;
@@ -71,7 +72,7 @@ WindowRain::WindowRain(int count)
             *v2 = 0.0f;
             *u = u0;
             *v = v0;
-            normal += 11; color += 11; u += 11; v += 11; u2 += 11; v2 += 11;
+            color += 11; normal += 11; u += 11; v += 11; u2 += 11; v2 += 11;
             float u1 = u0 + 0.0624f;
             float v1 = v0 + 0.0624f;
             normal[0] = 0.0f;
@@ -82,7 +83,7 @@ WindowRain::WindowRain(int count)
             *v = v0;
             *u2 = 0.0f;
             *v2 = 0.0f;
-            normal += 11; color += 11; u += 11; v += 11; u2 += 11; v2 += 11;
+            color += 11; normal += 11; u += 11; v += 11; u2 += 11; v2 += 11;
             *u = u1;
             normal[0] = 0.0f;
             normal[1] = 0.0f;
@@ -91,7 +92,7 @@ WindowRain::WindowRain(int count)
             *color = 0xffffffff;
             *u2 = 0.0f;
             *v2 = 0.0f;
-            normal += 11; color += 11; u += 11; v += 11; u2 += 11; v2 += 11;
+            color += 11; normal += 11; u += 11; v += 11; u2 += 11; v2 += 11;
             *color = 0xffffffff;
             *u = u0;
             *v = v1;
@@ -100,7 +101,7 @@ WindowRain::WindowRain(int count)
             normal[2] = -1.0f;
             *u2 = 0.0f;
             *v2 = 0.0f;
-            normal += 11; color += 11; u += 11; v += 11; u2 += 11; v2 += 11;
+            color += 11; normal += 11; u += 11; v += 11; u2 += 11; v2 += 11;
         } while (++i < count);
     }
     sprite.unk60[2] = 1.0f;
