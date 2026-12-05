@@ -15,15 +15,15 @@ _Updated 2026-12-05 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 1919 / 2085 (92.04%) | 461,127 / 742,384 (62.11%) |
-| &nbsp;&nbsp;of which C++ | 1908 / 2085 (91.51%) | 457,139 / 742,384 (61.58%) |
+| Byte-exact | 1922 / 2085 (92.18%) | 464,221 / 742,384 (62.53%) |
+| &nbsp;&nbsp;of which C++ | 1911 / 2085 (91.65%) | 460,233 / 742,384 (61.99%) |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 11 | 3,988 |
-| Written, not yet exact | 166 | 281,257 |
+| Written, not yet exact | 163 | 278,163 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     ██████████████████░░░░░░░░░░░░ 61.58% of code bytes
-exact   ███████████████████░░░░░░░░░░░ 62.11% of code bytes
+C++     ███████████████████░░░░░░░░░░░ 61.99% of code bytes
+exact   ███████████████████░░░░░░░░░░░ 62.53% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -47,7 +47,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | MenuScreen base | `0x437ea0`–`0x439080` | 59 / 59 / 59 | 100.0% | 100.0% | `████████████` |
 | Rect helpers | `0x439080`–`0x439170` | 5 / 5 / 5 | 100.0% | 100.0% | `████████████` |
 | MenuScreenA48 | `0x439170`–`0x43a390` | 9 / 9 / 9 | 100.0% | 100.0% | `████████████` |
-| Lobby screen | `0x43a390`–`0x43c590` | 10 / 12 / 12 | 22.2% | 100.0% | `████████████` |
+| Lobby screen | `0x43a390`–`0x43c590` | 11 / 12 / 12 | 41.8% | 100.0% | `████████████` |
 | Menu manager | `0x43c590`–`0x43d770` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |
 | Player-name screen | `0x43d770`–`0x43f9e0` | 15 / 16 / 16 | 56.3% | 100.0% | `████████████` |
 | Race options screen | `0x43f9e0`–`0x441370` | 10 / 10 / 10 | 100.0% | 100.0% | `████████████` |
@@ -66,7 +66,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Car environment map | `0x459230`–`0x459890` | 7 / 7 / 7 | 100.0% | 100.0% | `████████████` |
 | Car damage and contacts | `0x459890`–`0x45ad10` | 15 / 17 / 17 | 25.1% | 100.0% | `████████████` |
 | Car update and physics | `0x45ad10`–`0x45dac0` | 9 / 14 / 14 | 22.8% | 100.0% | `████████████` |
-| Car sun factor | `0x45dac0`–`0x45de90` | 2 / 3 / 3 | 3.9% | 100.0% | `████████████` |
+| Car sun factor | `0x45dac0`–`0x45de90` | 3 / 3 / 3 | 100.0% | 100.0% | `████████████` |
 | Car lights update | `0x45de90`–`0x45e480` | 3 / 3 / 3 | 100.0% | 100.0% | `████████████` |
 | Car constructor file | `0x45e480`–`0x464ab0` | 20 / 24 / 24 | 10.0% | 100.0% | `████████████` |
 | Rear-view mirror | `0x464ab0`–`0x4654c0` | 27 / 27 / 27 | 100.0% | 100.0% | `████████████` |
@@ -130,7 +130,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Renderer plugin loader | `0x4bbdf0`–`0x4bc210` | 5 / 5 / 5 | 100.0% | 100.0% | `████████████` |
 | Command line | `0x4bc210`–`0x4bc360` | 3 / 3 / 3 | 100.0% | 100.0% | `████████████` |
 | Draw queue and vector helpers | `0x4bc360`–`0x4bcfc7` | 9 / 10 / 10 | 78.5% | 100.0% | `████████████` |
-| Outside mapped modules |  | 52 / 60 / 60 | 54.7% | 100.0% | `████████████` |
+| Outside mapped modules |  | 53 / 60 / 60 | 58.1% | 100.0% | `████████████` |
 <!-- progress:end -->
 
 `// FUNCTION:` marks a function that has passed the byte matcher;

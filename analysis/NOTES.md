@@ -1349,3 +1349,14 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
     original's slot sharing (UpdateSteering: one shared cos/sin/sinToe set for both wheels).
   - Hand byte offsets (`idx*12`) often hide typed element references; VC6 hoists the multiply in reference declaration
     order (MeshSet::Interp).
+- Rung 10, iteration 37 (2026-12-05):
+  - A register swap that no change to one variable's uses moves: add uses of the OTHER variable. A goto past a shared
+    store (or a tail-merged duplicate store) hides a source use the allocator still counts (Screen1378::Frame).
+  - `jl` vs `jb` decides a counter's signedness; vector appends through an inline PushBack wrapper change the push
+    order; `i++, p++` in the for header puts the increments in that order (ModelObject ctor).
+  - A hand-walked struct cursor at an odd offset is VC6 strength reduction of `list[j].field`; the base field is chosen
+    by last-reference order (Car::SunFactor).
+  - Two byte stores to the same flags field with no reload between them: two RMWs through `BYTE&` inline helpers on
+    the member (CityLight; candidate: CarLight 0x46e8e0).
+  - A spilled loop offset with a `First+k` temp: re-read `begin()` into a local at the top of each iteration so the
+    address stays [k+first+off] (T_56b0b0::Play; candidates Play3D 0x499770, ReleaseSample 0x499340).

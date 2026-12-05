@@ -6,9 +6,11 @@
 #include <stdlib.h>
 #include <math.h>
 
-// A 3D point with an empty destructor and the implicit (memberwise) copy constructor.
+// A 3D point with an empty destructor and a member-wise (float by float) copy constructor.
 class Pos3 {
 public:
+    Pos3() {}
+    Pos3(const Pos3& o) { x = o.x; y = o.y; z = o.z; }
     ~Pos3() {}
     Pos3& operator-=(const Vec3& o)
     {
@@ -183,6 +185,17 @@ void SingleRace::Update(int dt)
     }
 }
 
+// Float to int with the x87 default rounding (inline assembler, as in the original).
+inline int FloatToInt(float f)
+{
+    int i;
+    __asm {
+        fld f
+        fistp i
+    }
+    return i;
+}
+
 // NONMATCHING: RALLYTROPHY 0x480ce0
 // 1069 vs 1076 bytes; logic complete. The ebp frame, the stack copies of the two ints before
 // fild and the fistp come out as in the original (the function has an __asm block). Remaining
@@ -193,6 +206,7 @@ void SingleRace::Update(int dt)
 // Re-pass 2026-11-01 (91 -> 47 insns): doubles la/lb keep both lengths on the FPU, span reuses the dead next slot (float& alias), duplicate FUN_00414fb0(1) call removed, branch 3 subtracts b before a.Length(); still differs: stack slot order of stage/i/closing/before/d2 and i/eax register swap, declaration order has no effect.
 // Pass 2026-11-16 (r21, 47 insns unchanged): no source gain; i stays in eax (orig ecx), tried int/unsigned i, unused j/k removal, ++i, while loop, != bound, prev/next/a/b statement orders (96-98 bytes but 48-55 insns), swapped 1a1c/1a50 stores, hoisted stageCount.
 // 2026-11-18: `Pos3 a = position;` (copy ctor) plus member-wise b: 100 -> 81 bytes at exact size 1076. Failed: both copy-ctor (1070 bytes), b by ctor/helper/from a (no gain), next/prev reorders (88-100), if-condition spellings, i=0/accumulator/pointer-local forms for `total` (xor stays after fadd; accumulator puts it after fld but frees eax so i stays in eax, 80 bytes but x87 order differs). Remaining: i in eax not ecx (xor must land between fld and fadd while eax live), test/BYTE-state after b copy, slot numbering.
+// 2026-12-05 (rung 10): 81 -> 49 bytes at 1076. Evidence: the 1.00 build prints progress after each of three statements in branch 1 (`progress = next distance; progress -= prev distance; progress *= ratio; progress += prev distance`), which puts progress in the original's slot; the original sets EH state 2 after b's stores and re-reads the source floats, i.e. a user copy constructor (`Pos3(const Pos3&)` float by float) with `Pos3 a = position; Pos3 b = a;` (fixes the test/BYTE hunk); fld/fistp through the house FloatToInt helper instead of a raw __asm block (same code). Left: i lives in eax (orig ecx; begin pointer gets eax there) and `before` shares the FloatToInt argument slot (orig: own slot -0x24, argument shares d2's -0x34). Failed: reused counter (rally/int n), size() > i, begin()[i], break/while/nested-if loop forms, i = 0 hoisted, natural float span locals (72; the next-slot alias is still needed), loop-scope d1/d2 or one shared temp for d2/estimate (worse), before +=/2-step/cast forms, Laps(int, float) helper (1072), Fraction helper (159+).
 // Estimates the stage time of every player who is still driving: the distance along
 // the stage is interpolated between the nearest checkpoints.
 void SingleRace::Slot6()
@@ -224,16 +238,17 @@ void SingleRace::Slot6()
         int next = index + 1;
         int prev = index - 1;
         Pos3 a = position;
-        Pos3 b;
-        b.x = position.x; b.y = position.y; b.z = position.z;
+        Pos3 b = a;
         float progress;
         if (index != 0 && index != last) {
             a -= stage->FUN_00414fb0(prev)->position;
             b -= stage->FUN_00414fb0(next)->position;
             float d1 = a.Length();
             float d2 = b.Length();
-            float base = stage->FUN_00414fb0(next)->distance;
-            progress = (base - stage->FUN_00414fb0(prev)->distance) * (d1 / (d2 + d1)) + stage->FUN_00414fb0(prev)->distance;
+            progress = stage->FUN_00414fb0(next)->distance;
+            progress -= stage->FUN_00414fb0(prev)->distance;
+            progress *= d1 / (d2 + d1);
+            progress += stage->FUN_00414fb0(prev)->distance;
         } else if (player->unk1a18 % 10 < 2) {
             float& span = *(float*)&next; span = closing + stage->FUN_00414fb0(1)->distance;
             a -= stage->FUN_00414fb0(last)->position;
@@ -256,12 +271,7 @@ void SingleRace::Slot6()
             }
         }
         float all = progress + before;
-        float estimate = scaled / all * m_time;
-        int rounded;
-        __asm {
-            fld estimate
-            fistp rounded
-        }
+        int rounded = FloatToInt(scaled / all * m_time);
         stage = m_stage;
         ((int*)&player->unk1a24)[stage->stageCount] = rounded;
         player->unk1a1c = DAT_00501468;

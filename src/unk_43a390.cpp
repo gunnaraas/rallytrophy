@@ -221,7 +221,8 @@ int Screen1378::Open(MenuGame* game, NetRace* net)
     return Frame();
 }
 
-// NONMATCHING: RALLYTROPHY 0x43a6e0
+// FUNCTION: RALLYTROPHY 0x43a6e0
+// Was: NONMATCHING (1685 bytes, 118 differing): this/zero esi/edi swap.
 // 2026-11-18: ~40 more (decl swaps, chained zero stores =/F11, dir -= 1, this-> uses, self/const copies, dummy this tests, hit-test fold, zero-store removals as probes); all stay 118 bytes, pure esi/edi swap. No title block exists here, siblings forms do not apply.
 // Same size (1685) and identical except register allocation: the original keeps `this` in esi and the shared zero
 // constant in edi, mine the reverse (118 bytes differ, all esi/edi swaps). Tried: declaration order, dummy `this` uses.
@@ -230,6 +231,10 @@ int Screen1378::Open(MenuGame* game, NetRace* net)
 // Tried 2026-11-01 re-pass: ~34 more (volatile zero local for wait/quit/finished, step-while loop with one combined break, quit|finished guard, mouse declared after first call, early Layout, dir if/else, volatile unk2c store, local this copy, early-return tail, decl-order sweeps); all stay 114 insns differ (esi/edi swap only), the structural ones worse; too far for permute.py.
 // Tried 2026-11-16 (round 23): ~34 more on the weight/define-order rule (extra net-> reads, n reuse, dir as expression, zero-store and loop-test reorders, flag decl order); all 114 insns differ, none better.
 // 2026-12-04 (rung 7): the two `(BYTE*)DAT_0056b0c8 + 0x2df4` MenuManager casts became a typed Z6_MenuView::menu member (118 bytes unchanged); 10 more variants (menu as local/ref, decl order, loop-test order) none better.
+// 2026-12-05 (rung 10): EXACT. The click-on-Start branch had been written with `goto skip` past one shared
+// `unk2c = 1`; the original sets `unk2c = 1` in each arm as in the keyboard case (VC6 tail-merges the two stores, so
+// the bytes are the same, but the second `this` use tips the allocator: this -> esi, zero -> edi). Probes: two extra
+// prologue `this` uses flip it, extra/removed zero uses never do. Plus a wrong sound: hover change plays Play(0).
 int Screen1378::Frame()
 {
     int wait = 0;
@@ -366,7 +371,7 @@ int Screen1378::Frame()
         int hit = HitTest(mouse, 0, 2);
         if (hit != -1 && dir == 0) {
             if (m_selected != hit) {
-                m_game->Play(1);
+                m_game->Play(0);
             }
             m_selected = hit;
         }
@@ -391,18 +396,17 @@ int Screen1378::Frame()
                         if (count > 1) {
                             m2->FUN_00482510();
                             m2->SendState(3);
+                            unk2c = 1;
                         } else {
                             m_game->Play(3);
-                            goto skip;
                         }
                     } else if (DAT_0056b0b8->GetStatus() == 1 && entered) {
                         m2->SendState(2);
+                        unk2c = 1;
                     }
-                    unk2c = 1;
                 }
             }
         }
-    skip:
         DAT_0056b0bc->ClearKeys();
         DAT_0057ba20 = 0;
         DAT_0057ba24 = 0;
