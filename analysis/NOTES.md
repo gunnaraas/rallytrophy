@@ -1380,3 +1380,7 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   - tools/v100.py locates the 1.00 twin of very large functions mid-function (Stage 0x40c9b0 -> real 1.00 0x40b330;
     CarObject 0x45e480 -> real 0x4583b0); v100log then undercounts. Check the prologue by hand for big functions.
   - Hand-unrolled clear stores where the original has `xor reg,reg` per group: they were loops (CarObject).
+  - memcpy in hand string twins vs `std::char_traits<char>::copy` (xstring's _Tr::copy): the destination through a
+    parameter gives `add eax,ecx; mov edi,eax` (RunAttract, Run 0x4921d0).
+  - Check by-value argument TYPES against the callee's slot: an "int rect" that was really a float colour explained a
+    volatile hack (RunAttract).
