@@ -453,8 +453,10 @@ HRESULT T_56b0b8::OnLobbyMessage(DWORD type, void* message)
     return 0;
 }
 
-// NONMATCHING: RALLYTROPHY 0x485020 built 939 vs orig 944 bytes: original keeps a zero in ebp (push ebp/cmp ebp) and has two dead zero stores to the settings block; locals layout/ordering of struct inits differs
+// FUNCTION: RALLYTROPHY 0x485020
+// Was: NONMATCHING: built 939 vs orig 944 bytes: original keeps a zero in ebp (push ebp/cmp ebp) and has two dead zero stores to the settings block; locals layout/ordering of struct inits differs
 // 2026-12-04: deviceAddress/hostAddress = 0 after m_lobbied = 0 gives the ebp zero and dead stores; result = SetPeerInfo() directly fixed the size (939 -> 944 exact, 440 -> 260 differing); remaining: ls/ss store order.
+// 2026-12-05: exact. hostAddress zeroed before deviceAddress; playerName before hostAddress; maxPlayers/sessionName before ss.rally; deviceAddressCount = 1 before memset(&info) (imm store, not the edi 1); pending arm as `if (hr == PENDING) hr = 0; return hr;` (two-return forms all became sete/dec/and); delete[].
 // Evidence: ev_5e1b51e2b6264b98a6ffab61f5ea16e1a79cc405cd1f8495a0388a700751e0c2
 HRESULT T_56b0b8::Start()
 {
@@ -476,8 +478,8 @@ HRESULT T_56b0b8::Start()
     IDirectPlay8Address* hostAddress;
     memset(&ls, 0, sizeof(ls));
     m_lobbied = 0;
-    deviceAddress = 0;
     hostAddress = 0;
+    deviceAddress = 0;
     HRESULT hr = CoCreateInstance(DAT_004e2830, 0, 1, DAT_004e2820, (void**)&deviceAddress);
     if (hr < 0) {
         return hr;
@@ -513,22 +515,22 @@ HRESULT T_56b0b8::Start()
     }
     ls.size = sizeof(ls);
     ls.flags = m_host != 0;
-    ls.hostAddress = hostAddress;
     ls.playerName = m_playerName;
+    ls.hostAddress = hostAddress;
     IDirectPlay8Address** devices = new IDirectPlay8Address*[1];
     ls.deviceAddresses = devices;
     devices[0] = deviceAddress;
     ls.session.application = DAT_005012d0;
-    ss.rally = m_rally;
+    ls.session.maxPlayers = 6;
     ls.session.sessionName = m_sessionName;
+    ss.rally = m_rally;
     ss.ghostMode = m_ghostMode;
     ss.damage = m_damage;
     ss.cars = m_cars;
     ss.option4 = m_option4;
-    ls.session.maxPlayers = 6;
     ls.session.applicationData = &ss;
-    memset(&info, 0, sizeof(info));
     ls.deviceAddressCount = 1;
+    memset(&info, 0, sizeof(info));
     ls.session.size = sizeof(SessionDesc);
     ls.session.flags = 4;
     ls.session.applicationDataSize = sizeof(ss);
@@ -554,10 +556,10 @@ HRESULT T_56b0b8::Start()
                              &m_asyncOperation, 0);
         m_result = hr;
         if (hr < 0) {
-            if (hr != 0x15800e) {
-                return hr;
+            if (hr == 0x15800e) {
+                hr = 0;
             }
-            return 0;
+            return hr;
         }
         result = 0;
     }
@@ -569,7 +571,7 @@ HRESULT T_56b0b8::Start()
         deviceAddress->Release();
         deviceAddress = 0;
     }
-    operator delete(ls.deviceAddresses);
+    delete[] ls.deviceAddresses;
     return result;
 }
 

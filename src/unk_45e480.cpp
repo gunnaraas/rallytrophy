@@ -2043,45 +2043,6 @@ void Car::LoadTiresIni(const char* path, unsigned int checksum)
 
 // ===== LoadTextures (0x463940) =====
 
-// A file name temporary whose destructor is expanded inline (the later loads of LoadTextures).
-class InlineTmp {
-public:
-    ~InlineTmp()
-    {
-        char* p = ptr;
-        if (p) {
-            unsigned char refs = ((unsigned char*)p)[-1];
-            --p;
-            if (refs == 0 || refs == 255) {
-                alloc.deallocate(p, reserve + 2);
-            } else {
-                *(unsigned char*)p = refs - 1;
-            }
-        }
-    }
-    const char* c_str() const { return ptr ? ptr : ""; }
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int reserve;
-};
-InlineTmp JoinPath(const std::string& dir, const char* name); // 0x409130: operator+(string, const char*)
-
-// Assigns dir + name to a file name string, the temporary destroyed inline. (A named std::string instead of a
-// reference-bound temporary: the latter uses up compiler counters and renumbers the module-end _$E22/_$E23.)
-#define ASSIGN_INLINE(str, name) \
-    do { \
-        std::string tmp_ = dir + (name); \
-        (str).Assign(*(const TmpString*)&tmp_, 0, std::string::npos); \
-    } while (0)
-
-// A node of the sprite list at Car+0xfc0 (0xc bytes; the nodes are recycled through a free list).
-struct SpriteNode {
-    SpriteNode* next;                  // 0x0
-    SpriteNode* prev;                  // 0x4
-    struct FlareSprite* data;          // 0x8
-};
-
 // The Sprite of unk_481390.h (0xd4 bytes, ctor 0x4a8580) as the texture loader fills it in.
 // The out-of-line std::string::assign(const char*, size_t) (0x404ba0).
 class SpriteName : public std::string {
@@ -2090,28 +2051,44 @@ public:
     void Assign(const char* text) { AssignN(text, strlen(text)); }
 };
 
-struct FlareSprite {
-    Texture* texture;                  // 0x00
-    BYTE unk04[0x18 - 0x04];
-    int blendSrc;                      // 0x18
-    int blendDst;                      // 0x1c
+// The blend words of a sprite (Sprite+0x18).
+struct FlareBlend {
+    int src;                           // 0x18
+    int dst;                           // 0x1c
     int unk20;                         // 0x20
     int unk24;                         // 0x24
-    BYTE unk28[0x3c - 0x28];
+};
+
+// The colours of a sprite with the word in front of them (Sprite+0x3c).
+struct FlareMaterial {
     int unk3c;                         // 0x3c
     float color40[4];                  // 0x40
     BYTE unk50[0x60 - 0x50];
     float color60[4];                  // 0x60
     float color70[4];                  // 0x70
-    BYTE unk80[0x98 - 0x80];
+};
+
+// Three state words of a sprite (Sprite+0x98).
+struct FlareState {
     int unk98;                         // 0x98
     int unk9c;                         // 0x9c
     int unka0;                         // 0xa0
+};
+
+struct FlareSprite {
+    Texture* texture;                  // 0x00
+    BYTE unk04[0x18 - 0x04];
+    FlareBlend blend;                  // 0x18
+    BYTE unk28[0x3c - 0x28];
+    FlareMaterial material;            // 0x3c
+    BYTE unk80[0x98 - 0x80];
+    FlareState state;                  // 0x98
     std::string name;                  // 0xa4
     int unkb4;
     int unkb8;                         // 0xb8
     BYTE unkbc[0xd4 - 0xbc];
 };
+typedef char FlareSpriteSizeCheck[sizeof(FlareSprite) == 0xd4 ? 1 : -1];
 
 // The object DAT_0056b0ac + 0x20 (a texture sink with a vtable); slot 5 takes the environment map.
 class CarEnvironment {
@@ -2134,11 +2111,7 @@ struct CarTextureView {
     BYTE unk0[0xfa4];
     CarTextureCache* cache;            // 0xfa4
     BYTE unkfa8[0xfc0 - 0xfa8];
-    SpriteNode* spriteHead;            // 0xfc0
-    SpriteNode* spriteTail;            // 0xfc4
-    SpriteNode* spriteFree;            // 0xfc8
-    int spriteCount;          // 0xfcc (volatile: keeps VC6 from caching the count between appends; fixes the register choice)
-    int spriteFreeCount;               // 0xfd0
+    ObjectList<FlareSprite*> sprites;  // 0xfc0
     BYTE unkfd4[0x108c - 0xfd4];
     float unk108c;                     // 0x108c: scaled into the interior windows texture
     BYTE unk1090[0x1ec8 - 0x1090];
@@ -2179,76 +2152,25 @@ struct CarTextureView {
     BYTE flags;                        // 0x1bf00: bit0 = overlay set, bit1 = no light/window textures
 };
 
-// Appends a sprite to the list at Car+0xfc0, reusing a node of the free list when there is one.
-#define ADD_SPRITE(v, sprite) \
-    do { \
-        if ((v)->spriteFree == 0) { \
-            node = (SpriteNode*)operator new(sizeof(SpriteNode)); \
-            if (node) { \
-                node->prev = 0; \
-                node->next = 0; \
-                node->data = 0; \
-            } else { \
-                node = 0; \
-            } \
-        } else { \
-            node = (v)->spriteFree; \
-            { SpriteNode* nx = node->next; (v)->spriteFree = nx; } \
-            __asm dec dword ptr [esi+0xfd0] /* target: dec spriteFreeCount in place */ \
-        } \
-        tail = (v)->spriteTail; \
-        node->data = (sprite); \
-        node->prev = tail; \
-        node->next = 0; \
-        if (tail) { \
-            tail->next = node; \
-        } else { \
-            (v)->spriteHead = node; \
-        } \
-        (v)->spriteTail = node; \
-        ++(v)->spriteCount; \
-    } while (0)
-
-// Assigns a std::string temporary (dir + name) to a file name string; its destructor is expanded at the call.
-static inline void AssignStd(NameString& n, const std::string& s)
+// Sub-objects of a sprite through inline accessors. The original keeps most of the sprite stores in source order;
+// VC6 does that for a store through an inline function's returned pointer plus a non-zero offset (as in Sky::AddLayer)
+// and lets plain member stores move. The stores below that go through these are the ones the original holds in place
+// (which fields, found by experiment; the real Sprite interface is unknown).
+static inline FlareBlend* BlendOf(FlareSprite* s)
 {
-    n.Assign(*(const TmpString*)&s, 0, std::string::npos);
+    return &s->blend;
 }
-
-static __forceinline void SetBlend(FlareSprite* s, int a, int b)
+static inline FlareMaterial* MaterialOf(FlareSprite* s)
 {
-    s->blendSrc = a;
-    s->blendDst = b;
+    return &s->material;
 }
-
-static __forceinline void MeterInit(FlareSprite* s)
+static inline FlareState* StateOf(FlareSprite* s)
 {
-    s->blendSrc = 5;
-    s->blendDst = 6;
-    s->color60[0] = 1.0f;
-    s->color60[1] = 1.0f;
-    s->color60[2] = 1.0f;
-    s->color60[3] = 1.0f;
-    s->unk20 = 2;
-}
-
-static __forceinline void LightState(FlareSprite* s)
-{
-    s->blendSrc = 2;
-    s->blendDst = 2;
-    s->unk98 = 0xf;
-    s->unka0 = 0xf;
-    s->unk9c = 2;
-}
-static __forceinline void Ones60(FlareSprite* s)
-{
-    s->color60[0] = 1.0f;
-    s->color60[1] = 1.0f;
-    s->color60[2] = 1.0f;
-    s->color60[3] = 1.0f;
+    return &s->state;
 }
 
 // NONMATCHING: RALLYTROPHY 0x463940
+// 2026-12-05 rung 10: 192 -> 51 differing bytes (2926/2926), ~400 compiles. (1) The sprite list is the real inline ObjectList<T>::AddTail (sound.h): same bytes as the ADD_SPRITE macro without its __asm dec, and it spends the inline budget that 28 of the 30 Bal(1) pads faked. (2) Plain std::string (`a = dir + "x"`) gives the same code as the NameString/SoundPath/AssignStd twins: twins dropped; c_str() now relocates to _Nullstr's _C, which is what 0x4e1344 is (Func414480 returns it), so reloccheck reports an alias note against the "" twin in CarObject (not a definite finding). (3) Store order: the original keeps stores in source order and only hoists the free-list load/cmp to after the last eax store; VC6 does that when a later store goes through an inline accessor's returned pointer + non-zero offset (Sky::AddLayer lever). Accessor stores found per site: flares Front/Rear unk9c; Brake/Reverse color40[0..3]; meters blend.dst, unk20, color40[0]; light blend.dst, unk9c. All volatiles and the MeterInit/LightState/Ones60 helpers dropped; six of seven sprites are exact. Left (one hunk, 8 insns, light sprite): the original loads 1.0f into ecx right after the blend stores and emits 98/a0/9c before color60; ours loads it before the texture store and emits color60 first (source order color60, 98, a0, 9c is needed for the register choice 2->edx, 1.0f->ecx, 0xf immediate and the final `test dl`). Tried there: order 98,a0,9c,color60 with accessor stores on blend.dst/98/a0/9c/color60[0] in 14 combinations (wrong registers: 2->ecx, 0xf->edx); a duplicate early color60 store (dead-store removed before register allocation unless the later one differs, then one extra store stays: 3 insns off, +3 bytes). Failed generally: inline setters for every field (plain or __forceinline; do not pin, over-spend the budget), SpriteColor-style operator float* (pins [1..3] only, over-spends), `v->flareFront->` member spelling, a smart-pointer operator->, an identity accessor P(s)->, real `s->name = "flare brake"` (assign(const char*) stays a call).
 // 2026-12-04 rung 7: last raw offset (windows+0x60) typed via TextureAlphaView::alphaBoost, still 2926/192 (unchanged). The remaining raw item is the ADD_SPRITE inline asm dec: --/-=/volatile forms give 2935/2975 bytes, 1696-2033 differing, so it stays. All other accesses were already typed through CarTextureView/FlareSprite.
 // 2026-11-18 iter8: meters unk24 moved after the color40 stores (MeterInit, color40, unk24, 98, 9c): 194 -> 192 bytes. Volatiles (3x unk98=0xb, Brake color40[0]) NOT removable: each removal costs +8..+35 bytes because 60..98 (edi/imm) and 18/1c stores sink past the free-list cmp while the eax 1.0f stores stay; helper groups (Zero60, 98+Ones40, whole brake group, Fill4 via float*), 0.0f literals, alias pointer, inline Bal-1 tweaks all stayed at 229 without the volatile. Reverse unk98 volatile also causes hunk B (ecx=2 before the [ebx] store); without it that order is right but 18/1c sink.
 // 2026-11-18: light sprite: color60 x4 stored BEFORE unk98/unka0 (was after): 63 -> 60 insns, still 2923 bytes. Failed: unk9c right after unka0 (69, 0xf/2 swap regs); original order is 18,1c,98,a0,9c,60..6c but source in that order gives wrong reg assignment.
@@ -2265,155 +2187,185 @@ static __forceinline void Ones60(FlareSprite* s)
 void Car::LoadTextures(const std::string& dir)
 {
     CarTextureView* v = (CarTextureView*)this;
-    NameString a;
-    NameString b;
+    std::string a;
+    std::string b;
     FlareSprite* s;
-    SpriteNode* node;
-    SpriteNode* tail;
 
-    a.Assign(SoundPath(dir, "FlareFront.tga"), 0, std::string::npos);
+    a = dir + "FlareFront.tga";
     s = (FlareSprite*)new Sprite;
     v->flareFront = s;
     s->texture = v->cache->Load(a.c_str(), 0x40);
-    s->blendSrc = 2;
-    s->blendDst = 2;
-    // Preserve the target's immediate store before the sprite free-list check.
-    *(volatile int*)&s->unk98 = 0xb;
-    s->unk9c = 2;
-    s->color60[0] = 0;
-    s->color60[1] = 0;
-    s->color60[2] = 0;
-    s->color60[3] = 0;
+    s->blend.src = 2;
+    s->blend.dst = 2;
+    s->state.unk98 = 0xb;
+    StateOf(s)->unk9c = 2;
+    s->material.color60[0] = 0;
+    s->material.color60[1] = 0;
+    s->material.color60[2] = 0;
+    s->material.color60[3] = 0;
     s->unkb8 = -1;
-    s->color70[0] = 0;
-    s->color70[1] = 0;
-    s->color70[2] = 0;
-    s->color70[3] = 0;
-    s->unk3c = 1;
-    ADD_SPRITE(v, s);
+    s->material.color70[0] = 0;
+    s->material.color70[1] = 0;
+    s->material.color70[2] = 0;
+    s->material.color70[3] = 0;
+    s->material.unk3c = 1;
+    v->sprites.AddTail(s);
 
-    a.Assign(SoundPath(dir, "FlareRear.tga"), 0, std::string::npos);
+    a = dir + "FlareRear.tga";
     s = (FlareSprite*)new Sprite;
     v->flareRear = s;
     s->texture = v->cache->Load(a.c_str(), 0x40);
-    s->blendSrc = 2;
-    s->blendDst = 2;
-    *(volatile int*)&s->unk98 = 0xb;
-    s->unk9c = 2;
-    s->color60[0] = 0;
-    s->color60[1] = 0;
-    s->color60[2] = 0;
-    s->color60[3] = 0;
+    s->blend.src = 2;
+    s->blend.dst = 2;
+    s->state.unk98 = 0xb;
+    StateOf(s)->unk9c = 2;
+    s->material.color60[0] = 0;
+    s->material.color60[1] = 0;
+    s->material.color60[2] = 0;
+    s->material.color60[3] = 0;
     s->unkb8 = -1;
-    s->color70[0] = 0;
-    s->color70[1] = 0;
-    s->color70[2] = 0;
-    s->color70[3] = 0;
-    s->unk3c = 1;
-    ADD_SPRITE(v, s);
+    s->material.color70[0] = 0;
+    s->material.color70[1] = 0;
+    s->material.color70[2] = 0;
+    s->material.color70[3] = 0;
+    s->material.unk3c = 1;
+    v->sprites.AddTail(s);
 
-    a.Assign(SoundPath(dir, "FlareBrake.tga"), 0, std::string::npos);
+    a = dir + "FlareBrake.tga";
     s = (FlareSprite*)new Sprite;
     v->flareBrake = s;
     { SpriteName* nm = (SpriteName*)&s->name; nm->Assign("flare brake"); }
     s->texture = v->cache->Load(a.c_str(), 0x40);
-    s->blendSrc = 2;
-    s->blendDst = 2;
-    s->color60[0] = 0;
-    s->color60[1] = 0;
-    s->color60[2] = 0;
-    s->color60[3] = 0;
-    s->unk98 = 0xb;
-    *(volatile float*)&s->color40[0] = 1.0f;
-    s->color40[1] = 1.0f;
-    s->color40[2] = 1.0f;
-    s->color40[3] = 1.0f;
-    s->unk9c = 2;
+    s->blend.src = 2;
+    s->blend.dst = 2;
+    s->material.color60[0] = 0;
+    s->material.color60[1] = 0;
+    s->material.color60[2] = 0;
+    s->material.color60[3] = 0;
+    s->state.unk98 = 0xb;
+    MaterialOf(s)->color40[0] = 1.0f;
+    MaterialOf(s)->color40[1] = 1.0f;
+    MaterialOf(s)->color40[2] = 1.0f;
+    MaterialOf(s)->color40[3] = 1.0f;
+    s->state.unk9c = 2;
     s->unkb8 = -1;
-    s->color70[0] = 0;
-    s->color70[1] = 0;
-    s->color70[2] = 0;
-    s->color70[3] = 0;
-    s->unk3c = 1;
-    ADD_SPRITE(v, s);
+    s->material.color70[0] = 0;
+    s->material.color70[1] = 0;
+    s->material.color70[2] = 0;
+    s->material.color70[3] = 0;
+    s->material.unk3c = 1;
+    v->sprites.AddTail(s);
 
-    a.Assign(SoundPath(dir, "FlareReverse.tga"), 0, std::string::npos);
+    a = dir + "FlareReverse.tga";
     s = (FlareSprite*)new Sprite;
     v->flareReverse = s;
     s->texture = v->cache->Load(a.c_str(), 0x40);
-    s->blendSrc = 2;
-    s->blendDst = 2;
-    s->color60[0] = 0;
-    s->color60[1] = 0;
-    s->color60[2] = 0;
-    s->color60[3] = 0;
-    *(volatile int*)&s->unk98 = 0xb;
-    s->color40[0] = 1.0f;
-    s->color40[1] = 1.0f;
-    s->color40[2] = 1.0f;
-    s->color40[3] = 1.0f;
-    s->unk9c = 2;
+    s->blend.src = 2;
+    s->blend.dst = 2;
+    s->material.color60[0] = 0;
+    s->material.color60[1] = 0;
+    s->material.color60[2] = 0;
+    s->material.color60[3] = 0;
+    s->state.unk98 = 0xb;
+    MaterialOf(s)->color40[0] = 1.0f;
+    MaterialOf(s)->color40[1] = 1.0f;
+    MaterialOf(s)->color40[2] = 1.0f;
+    MaterialOf(s)->color40[3] = 1.0f;
+    s->state.unk9c = 2;
     s->unkb8 = -1;
-    s->color70[0] = 0;
-    s->color70[1] = 0;
-    s->color70[2] = 0;
-    s->color70[3] = 0;
-    s->unk3c = 1;
-    ADD_SPRITE(v, s);
+    s->material.color70[0] = 0;
+    s->material.color70[1] = 0;
+    s->material.color70[2] = 0;
+    s->material.color70[3] = 0;
+    s->material.unk3c = 1;
+    v->sprites.AddTail(s);
 
-    a.Assign(SoundPath(dir, "LightsLit.tga"), 0, std::string::npos);
+    a = dir + "LightsLit.tga";
     Texture* lit = v->cache->Load(a.c_str(), 0x40);
     v->lightsLit = lit;
-    a.Assign(SoundPath(dir, "LightsBraking.tga"), 0, std::string::npos);
+    a = dir + "LightsBraking.tga";
     v->lightsBraking = v->cache->Load(a.c_str(), 0x40);
     s = (FlareSprite*)new Sprite;
     s->texture = lit;
-    Ones60(s);
-    LightState(s);
-    s->unk3c = -1;
-    s->color70[0] = 0;
-    s->color70[1] = 0;
-    s->color70[2] = 0;
-    s->color70[3] = 0;
-    s->unk20 = 4;
+    s->blend.src = 2;
+    BlendOf(s)->dst = 2;
+    s->material.color60[0] = 1.0f;
+    s->material.color60[1] = 1.0f;
+    s->material.color60[2] = 1.0f;
+    s->material.color60[3] = 1.0f;
+    s->state.unk98 = 0xf;
+    s->state.unka0 = 0xf;
+    StateOf(s)->unk9c = 2;
+    s->material.unk3c = -1;
+    s->material.color70[0] = 0;
+    s->material.color70[1] = 0;
+    s->material.color70[2] = 0;
+    s->material.color70[3] = 0;
+    s->blend.unk20 = 4;
     v->lightSprite = s;
-    s->color40[0] = 1.0f;
-    s->color40[1] = 1.0f;
-    s->color40[2] = 1.0f;
-    s->color40[3] = 1.0f;
-    s->unk24 = 1;
+    s->material.color40[0] = 1.0f;
+    s->material.color40[1] = 1.0f;
+    s->material.color40[2] = 1.0f;
+    s->material.color40[3] = 1.0f;
+    s->blend.unk24 = 1;
 
     if (v->flags & 2) {
         return;
     }
 
-    a.Assign(SoundPath(dir, "lights_damaged.tga"), 0, std::string::npos);
+    a = dir + "lights_damaged.tga";
     v->lightsD = v->lightsC = v->lightsB = v->lightsA = v->cache->Load(a.c_str(), 0x40);
 
-    a.Assign(SoundPath(dir, "windows_damaged.tga"), 0, std::string::npos);
+    a = dir + "windows_damaged.tga";
     Texture* windows = v->cache->Load(a.c_str(), 0x40);
     v->windowsD = v->windowsC = v->windowsB = v->windowsA = windows;
     if (windows && v->unk1bcec == 0) {
         windows->alphaBoost = FloatToInt(v->unk108c * 256.0f);
     }
 
-    AssignStd(b, dir + "interior_windows_damaged.tga");
+    b = dir + "interior_windows_damaged.tga";
     v->interiorWindows = v->cache->Load(b.c_str(), 0x40);
 
     if (v->flags & 1) {
-        AssignStd(b, dir + "OverlayMetersKmh.tga");
+        b = dir + "OverlayMetersKmh.tga";
         s = (FlareSprite*)new Sprite;
         v->metersKmh = s;
         s->texture = v->cache->Load(b.c_str(), 0x441);
-        MeterInit(s);s->color40[0] = 1.0f; s->color40[1] = 1.0f; s->color40[2] = 1.0f; s->color40[3] = 1.0f;s->unk24 = 2; s->unk98 = 0xf; s->unk9c = 2;
-        ADD_SPRITE(v, s);
+        s->blend.src = 5;
+        BlendOf(s)->dst = 6;
+        s->material.color60[0] = 1.0f;
+        s->material.color60[1] = 1.0f;
+        s->material.color60[2] = 1.0f;
+        s->material.color60[3] = 1.0f;
+        BlendOf(s)->unk20 = 2;
+        MaterialOf(s)->color40[0] = 1.0f;
+        s->material.color40[1] = 1.0f;
+        s->material.color40[2] = 1.0f;
+        s->material.color40[3] = 1.0f;
+        s->blend.unk24 = 2;
+        s->state.unk98 = 0xf;
+        s->state.unk9c = 2;
+        v->sprites.AddTail(s);
 
-        AssignStd(b, dir + "OverlayMetersMph.tga");
+        b = dir + "OverlayMetersMph.tga";
         s = (FlareSprite*)new Sprite;
         v->metersMph = s;
         s->texture = v->cache->Load(b.c_str(), 0x441);
-        MeterInit(s);s->color40[0] = 1.0f; s->color40[1] = 1.0f; s->color40[2] = 1.0f; s->color40[3] = 1.0f;s->unk24 = 2; s->unk98 = 0xf; s->unk9c = 2;
-        ADD_SPRITE(v, s);
+        s->blend.src = 5;
+        BlendOf(s)->dst = 6;
+        s->material.color60[0] = 1.0f;
+        s->material.color60[1] = 1.0f;
+        s->material.color60[2] = 1.0f;
+        s->material.color60[3] = 1.0f;
+        BlendOf(s)->unk20 = 2;
+        MaterialOf(s)->color40[0] = 1.0f;
+        s->material.color40[1] = 1.0f;
+        s->material.color40[2] = 1.0f;
+        s->material.color40[3] = 1.0f;
+        s->blend.unk24 = 2;
+        s->state.unk98 = 0xf;
+        s->state.unk9c = 2;
+        v->sprites.AddTail(s);
     }
 
     if (v->shadowMode == 2) {
@@ -2422,35 +2374,7 @@ void Car::LoadTextures(const std::string& dir)
         v->cubeMap = cube;
         environment->SetTexture(cube, 0x80, 0);
     }
-    // inline-budget spenders: keep the early-return _Tidy calls out of line (N in 27..37)
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
+    // inline-budget spenders: keep the early-return _Tidy calls out of line (exactly 2; 0-1 and 3+ change the size)
     Bal(1);
     Bal(1);
 }

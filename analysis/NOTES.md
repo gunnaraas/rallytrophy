@@ -1394,3 +1394,13 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   - Object declared early (EH state before a computation) makes VC6 sink scalar temps to their use; a block boundary
     the optimiser removes late (one-trip loop / constant-flag if) keeps them in place (PhysBody, fakematch).
   - `/FAs` frame offsets (build/slotmap/*.asm) show slot sharing more clearly than slotmap.py's table (AIDriver).
+- Rung 10, iteration 41 (2026-12-05):
+  - `if (x == C) return 0; return x;` compiles to sete/dec/and; `if (x == C) x = 0; return x;` gives the branch
+    (T_56b0b8::Start). Similar SDK-sample shapes (DX8 NetConnect) are worth reading for networking code.
+  - `continue` vs `goto next` (label at the end of the body): same branches, different register ranking (SlotMenu::Slot3).
+  - `x * 4` vs `x << 2` inside an OR expression changes how VC6 distributes shifts (ColModel::ComputeSel).
+  - A by-value `const float&` vs `float` parameter of an inline operator changes register choice (LoadSounds).
+  - Plain colour store vs `SetColorObj(Color(c))` temporary shifts the scratch-register phase of the rest of a draw
+    routine (ServiceMenu::DrawTune/DrawRepair).
+  - Real container/string calls (ObjectList::AddTail, std::string operator+) spend the inline budget that Bal() pads
+    were faking (LoadTextures: 30 pads -> 2).
