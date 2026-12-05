@@ -15,15 +15,15 @@ _Updated 2026-12-05 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 1945 / 2085 (93.29%) | 490,008 / 742,384 (66.00%) |
-| &nbsp;&nbsp;of which C++ | 1932 / 2085 (92.66%) | 483,957 / 742,384 (65.19%) |
+| Byte-exact | 1946 / 2085 (93.33%) | 492,562 / 742,384 (66.35%) |
+| &nbsp;&nbsp;of which C++ | 1933 / 2085 (92.71%) | 486,511 / 742,384 (65.53%) |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 13 | 6,051 |
-| Written, not yet exact | 140 | 252,376 |
+| Written, not yet exact | 139 | 249,822 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     ████████████████████░░░░░░░░░░ 65.19% of code bytes
-exact   ████████████████████░░░░░░░░░░ 66.00% of code bytes
+C++     ████████████████████░░░░░░░░░░ 65.53% of code bytes
+exact   ████████████████████░░░░░░░░░░ 66.35% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -53,7 +53,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Race options screen | `0x43f9e0`–`0x441370` | 10 / 10 / 10 | 100.0% | 100.0% | `████████████` |
 | Track-selection screen | `0x441370`–`0x445e80` | 24 / 25 / 25 | 75.4% | 100.0% | `████████████` |
 | Service-area screen | `0x445e80`–`0x44b930` | 20 / 22 / 22 | 78.0% | 100.0% | `████████████` |
-| Replay menu | `0x44b930`–`0x44d260` | 11 / 12 / 12 | 59.7% | 100.0% | `████████████` |
+| Replay menu | `0x44b930`–`0x44d260` | 12 / 12 / 12 | 100.0% | 100.0% | `████████████` |
 | Save-game files | `0x44d260`–`0x44ea60` | 8 / 9 / 9 | 78.3% | 100.0% | `████████████` |
 | Slot menu | `0x44ea60`–`0x450ee0` | 12 / 13 / 13 | 63.4% | 100.0% | `████████████` |
 | Sound menu | `0x450ee0`–`0x452380` | 9 / 9 / 9 | 100.0% | 100.0% | `████████████` |

@@ -142,9 +142,7 @@
 <rect x="456.4" y="120" width="15.6" height="36" fill="#3fb950"/>
 <rect x="472.0" y="120" width="3.4" height="36" fill="#e3b341"/>
 <rect x="475.4" y="120" width="4.6" height="36" fill="#3fb950"/>
-<rect x="480.1" y="120" width="4.8" height="36" fill="#3fb950"/>
-<rect x="484.9" y="120" width="3.8" height="36" fill="#e3b341"/>
-<rect x="488.8" y="120" width="5.8" height="36" fill="#3fb950"/>
+<rect x="480.1" y="120" width="14.5" height="36" fill="#3fb950"/>
 <rect x="494.6" y="120" width="2.0" height="36" fill="#e3b341"/>
 <rect x="496.6" y="120" width="3.7" height="36" fill="#3fb950"/>
 <rect x="500.4" y="120" width="5.1" height="36" fill="#e3b341"/>
@@ -672,9 +670,8 @@
 <text x="1018" y="734" fill="#e6edf3">78% exact / 100% written</text>
 <text x="260" y="760" text-anchor="end" fill="#e6edf3">21. Replay menu</text>
 <rect x="270" y="746" width="740" height="18" rx="2" fill="#484f58"/>
-<rect x="270" y="746" width="442.0" height="18" fill="#3fb950"/>
-<rect x="712.0" y="746" width="298.0" height="18" fill="#e3b341"/>
-<text x="1018" y="760" fill="#e6edf3">60% exact / 100% written</text>
+<rect x="270" y="746" width="740.0" height="18" fill="#3fb950"/>
+<text x="1018" y="760" fill="#e6edf3">100% exact / 100% written</text>
 <text x="260" y="786" text-anchor="end" fill="#e6edf3">22. Save-game files</text>
 <rect x="270" y="772" width="740" height="18" rx="2" fill="#484f58"/>
 <rect x="270" y="772" width="579.2" height="18" fill="#3fb950"/>
