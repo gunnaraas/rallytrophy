@@ -1360,3 +1360,12 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
     the member (CityLight; candidate: CarLight 0x46e8e0).
   - A spilled loop offset with a `First+k` temp: re-read `begin()` into a local at the top of each iteration so the
     address stays [k+first+off] (T_56b0b0::Play; candidates Play3D 0x499770, ReleaseSample 0x499340).
+- Rung 10, iteration 38 (2026-12-05):
+  - DEAD DEBUG-LOG STATEMENTS COUNT: 1.00 has logger calls (1.00 0x470cf0) that 1.01 compiles out, but the dead
+    statements still change VC6's inlining of STL members (_Eos/assign/append) at earlier sites. Restoring them as a
+    compiled-out macro (`#define SOUND_LOG if (1) {} else DebugLog`) made LoadSample match with plain string code.
+    Likely the real cause behind the discarded size() "inline budget" pads in ~20 files: check 1.00 for log calls there.
+  - Argument pushes land part-way through constant stores: write every float group through an inline setter with float
+    parameters (all groups, not a subset) and move early-loaded int assignments first (ParallelShadow::Create).
+  - A float result's fstp sinking past the next call's argument loads: store it through an inline setter (RecPool::Push).
+  - Store order pinned via sub-object accessors returning a pointer (Car::FUN_004658a0, as Sky::AddLayer).

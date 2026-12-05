@@ -15,15 +15,15 @@ _Updated 2026-12-05 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 1922 / 2085 (92.18%) | 464,221 / 742,384 (62.53%) |
-| &nbsp;&nbsp;of which C++ | 1911 / 2085 (91.65%) | 460,233 / 742,384 (61.99%) |
+| Byte-exact | 1926 / 2085 (92.37%) | 467,593 / 742,384 (62.99%) |
+| &nbsp;&nbsp;of which C++ | 1915 / 2085 (91.85%) | 463,605 / 742,384 (62.45%) |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 11 | 3,988 |
-| Written, not yet exact | 163 | 278,163 |
+| Written, not yet exact | 159 | 274,791 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     ███████████████████░░░░░░░░░░░ 61.99% of code bytes
-exact   ███████████████████░░░░░░░░░░░ 62.53% of code bytes
+C++     ███████████████████░░░░░░░░░░░ 62.45% of code bytes
+exact   ███████████████████░░░░░░░░░░░ 62.99% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -33,7 +33,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 
 | Module | Range | Exact / written / total | % exact | % written | |
 |---|---|---|---|---|---|
-| Startup helpers | `0x401000`–`0x404d50` | 61 / 66 / 66 | 74.2% | 100.0% | `████████████` |
+| Startup helpers | `0x401000`–`0x404d50` | 62 / 66 / 66 | 78.1% | 100.0% | `████████████` |
 | Language / text table | `0x404d50`–`0x405580` | 13 / 13 / 13 | 100.0% | 100.0% | `████████████` |
 | Config files | `0x405580`–`0x409690` | 32 / 34 / 34 | 91.3% | 100.0% | `████████████` |
 | Stage scene and collision | `0x409690`–`0x420490` | 173 / 201 / 201 | 29.4% | 100.0% | `████████████` |
@@ -70,7 +70,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Car lights update | `0x45de90`–`0x45e480` | 3 / 3 / 3 | 100.0% | 100.0% | `████████████` |
 | Car constructor file | `0x45e480`–`0x464ab0` | 20 / 24 / 24 | 10.0% | 100.0% | `████████████` |
 | Rear-view mirror | `0x464ab0`–`0x4654c0` | 27 / 27 / 27 | 100.0% | 100.0% | `████████████` |
-| Car replay and network state | `0x4654c0`–`0x465e90` | 12 / 13 / 13 | 61.4% | 100.0% | `████████████` |
+| Car replay and network state | `0x4654c0`–`0x465e90` | 13 / 13 / 13 | 100.0% | 100.0% | `████████████` |
 | Car setup | `0x465e90`–`0x4666a0` | 7 / 7 / 7 | 100.0% | 100.0% | `████████████` |
 | Car sounds | `0x4666a0`–`0x468720` | 9 / 11 / 11 | 22.4% | 100.0% | `████████████` |
 | Car race state | `0x468720`–`0x468c40` | 8 / 8 / 8 | 100.0% | 100.0% | `████████████` |
@@ -84,7 +84,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Car light glows | `0x46e850`–`0x46eec0` | 11 / 13 / 13 | 13.3% | 100.0% | `████████████` |
 | City lens flares | `0x46eec0`–`0x46fa80` | 4 / 6 / 6 | 5.4% | 100.0% | `████████████` |
 | Water animator | `0x46fa80`–`0x46fdf0` | 6 / 6 / 6 | 100.0% | 100.0% | `████████████` |
-| Car shadows (ParallelShadow) | `0x46fdf0`–`0x472c90` | 65 / 69 / 69 | 36.8% | 100.0% | `████████████` |
+| Car shadows (ParallelShadow) | `0x46fdf0`–`0x472c90` | 66 / 69 / 69 | 43.1% | 100.0% | `████████████` |
 | Rain and view-matrix inverse | `0x472c90`–`0x4741a0` | 9 / 10 / 10 | 37.7% | 100.0% | `████████████` |
 | Skid marks | `0x4741a0`–`0x474c50` | 10 / 12 / 12 | 57.0% | 100.0% | `████████████` |
 | Snowfall | `0x474c50`–`0x4758b0` | 6 / 7 / 7 | 88.1% | 100.0% | `████████████` |
@@ -109,7 +109,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Player | `0x490950`–`0x491fb0` | 29 / 32 / 32 | 85.2% | 100.0% | `████████████` |
 | Race session | `0x491fb0`–`0x4952e0` | 11 / 14 / 14 | 16.2% | 100.0% | `████████████` |
 | Game controllers / DirectInput | `0x4952e0`–`0x498360` | 48 / 51 / 51 | 80.6% | 100.0% | `████████████` |
-| Sound (Miles) | `0x498360`–`0x49b630` | 42 / 49 / 49 | 58.9% | 100.0% | `████████████` |
+| Sound (Miles) | `0x498360`–`0x49b630` | 43 / 49 / 49 | 68.0% | 100.0% | `████████████` |
 | Sound sources | `0x49b630`–`0x49b8e0` | 11 / 12 / 12 | 81.1% | 100.0% | `████████████` |
 | AI driver | `0x49b8e0`–`0x49f910` | 23 / 28 / 28 | 31.0% | 100.0% | `████████████` |
 | AI path | `0x49f910`–`0x49fee0` | 8 / 8 / 8 | 100.0% | 100.0% | `████████████` |

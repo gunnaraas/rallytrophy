@@ -379,18 +379,29 @@ ParallelShadow::~ParallelShadow()
     delete spriteA.texture;
 }
 
+// A Sprite colour (r, g, b, a) set through float arguments, as the engine's inline setter would.
+static inline void SetColour(float* c, float r, float g, float b, float a)
+{
+    c[0] = r;
+    c[1] = g;
+    c[2] = b;
+    c[3] = a;
+}
+
 // original: FUN_00470610
-// NONMATCHING: RALLYTROPHY 0x470610
+// FUNCTION: RALLYTROPHY 0x470610
+// Allocates the shadow texture: a render target when the device can draw into textures, else a texture
+// filled by the software rasteriser through a system-memory copy.
+// Was: NONMATCHING, 715/715 bytes, 136 differing (volatile unk70 stores). History:
 // 2026-11-17: dropped volatile on unk60 (insdiff 16 -> 14 lines, 136 bytes, 7 insns); only unk70 stays volatile. Tried: Z4/SpInit/per-arg-return __forceinline store helpers, group reorders (all worse, 8-20 insns).
 // 2026-11-18: volatile unk70 removed = 168 bytes (worse than 136, kept); flat stores in any group order, per-group/whole-block __forceinline helpers, St() per-store helpers, Sprite inline members, stores as call-arg helper returns (232), tex/size arg forms, late factory decl (600) all give the same 168 or worse: the scheduler sinks every plain store below the call setup regardless of source position.
 // Same size (715); older best candidate had 131 differing bytes. Volatile unk60 and unk70 stores move the call-setup
 // schedule closer to the target's interleaving. Adding volatile unk40 stores regresses to 155 differences; volatile
 // unk40 alone gives 165, and volatile unk18/unk24 gives 182.
-// Allocates the shadow texture: a render target when the device can draw into textures, else a texture
-// filled by the software rasteriser through a system-memory copy.
 // Tried 2026-10-30 night: passing size directly instead of w/h locals in CreateRenderTarget (no change, same 8 insns); original hoists the push ebx/ecx/ecx arg pushes into the middle of the field-store run, which no source reorder tried reproduces.
 // Tried 2026-10-31 pass 2: all 2x128 volatile-group subsets per arm (best 7 insns with only unk70 volatile, 136 bytes), volatile factory/self/size/tex, zero-flag local, ok-var, w/h order and h=w chains, late tex/factory; permute.py -r 40 found nothing below 8. Original interleaves the arg pushes (0,h | w | tex) and vtable load between store groups; ours always clusters them at the call or hoists the whole setup too early.
 // Tried 2026-11-16 (round 22): comma-expression stores inside the CreateRenderTarget args, all 56 monotone placements of 5 store groups over the 4 args (with and without volatile unk60/unk70): all score identically (the scheduler ignores source position); sp-> pointer alias, helper-free no-volatile (12 insns), w/h assigned in-arm, factory local late, size direct, swapped unk18/unk24: no gain. Stays 131 bytes / 8 insns.
+// 2026-12-05 rung 10 (~30 compiles): exact, volatiles removed. The four colour quads are written through an inline setter with float parameters (SetColour): VC6 hoists the next call's argument pushes above plain constant stores (all of them, the 168-byte form) but not above stores of a float inline argument, and it takes all four quads as setters to get the original's push/store interleave (any subset: 133-173). unk18/unk24 = 1 are written before the first quad (the original loads the 1 ahead of the unk40 stores; the stores themselves still sink below unk60). Evidence: 1.00 has the same interleave with other constants (0.5f, 0x12), so one shared source shape; LoadCars' SetQuad4 note.
 void ParallelShadow::Create(ShadowEngine* engine, int size)
 {
     ShadowFactory* factory = engine->factory;
@@ -399,58 +410,34 @@ void ParallelShadow::Create(ShadowEngine* engine, int size)
     int w = size;
     int h = size;
     if (DAT_005012e4) {
-        spriteA.unk40[0] = 0;
-        spriteA.unk40[1] = 0;
-        spriteA.unk40[2] = 0;
-        spriteA.unk40[3] = 1.0f;
-        spriteA.unk60[0] = 0;
-        spriteA.unk60[1] = 0;
-        spriteA.unk60[2] = 0;
-        spriteA.unk60[3] = 0;
         spriteA.unk18 = 1;
         spriteA.unk24 = 1;
-        ((volatile Sprite*)&spriteA)->unk70[0] = 0;
-        ((volatile Sprite*)&spriteA)->unk70[1] = 0;
-        ((volatile Sprite*)&spriteA)->unk70[2] = 0;
-        ((volatile Sprite*)&spriteA)->unk70[3] = 0;
+        SetColour(spriteA.unk40, 0, 0, 0, 1.0f);
+        SetColour(spriteA.unk60, 0, 0, 0, 0);
+        SetColour(spriteA.unk70, 0, 0, 0, 0);
         spriteA.unk1c = 3;
         spriteA.unk20 = 7;
         spriteA.unk9c = 0xe;
         spriteA.unka0 = 8;
         spriteA.unk98 = 0xb;
-        spriteA.unk50[0] = 0;
-        spriteA.unk50[1] = 0;
-        spriteA.unk50[2] = 0;
-        spriteA.unk50[3] = 0;
+        SetColour(spriteA.unk50, 0, 0, 0, 0);
         spriteA.unk3c = 2;
         spriteA.unk38 = 0;
         if (factory->CreateRenderTarget(tex, w, h, 0)) {
             ready = 1;
         }
     } else {
-        spriteA.unk40[0] = 0;
-        spriteA.unk40[1] = 0;
-        spriteA.unk40[2] = 0;
-        spriteA.unk40[3] = 1.0f;
-        spriteA.unk60[0] = 0;
-        spriteA.unk60[1] = 0;
-        spriteA.unk60[2] = 0;
-        spriteA.unk60[3] = 0;
         spriteA.unk18 = 1;
         spriteA.unk24 = 1;
-        ((volatile Sprite*)&spriteA)->unk70[0] = 0;
-        ((volatile Sprite*)&spriteA)->unk70[1] = 0;
-        ((volatile Sprite*)&spriteA)->unk70[2] = 0;
-        ((volatile Sprite*)&spriteA)->unk70[3] = 0;
+        SetColour(spriteA.unk40, 0, 0, 0, 1.0f);
+        SetColour(spriteA.unk60, 0, 0, 0, 0);
+        SetColour(spriteA.unk70, 0, 0, 0, 0);
         spriteA.unk1c = 3;
         spriteA.unk20 = 7;
         spriteA.unk9c = 0xe;
         spriteA.unka0 = 8;
         spriteA.unk98 = 0xb;
-        spriteA.unk50[0] = 0;
-        spriteA.unk50[1] = 0;
-        spriteA.unk50[2] = 0;
-        spriteA.unk50[3] = 0;
+        SetColour(spriteA.unk50, 0, 0, 0, 0);
         spriteA.unk3c = 2;
         spriteA.unk38 = 0;
         int fmt = factory->GetFormat(2, 2);

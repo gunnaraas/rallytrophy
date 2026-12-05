@@ -164,32 +164,47 @@ RecSlot* RecPool::Alloc()
 
 extern float DAT_004e1338;
 
-// Raw field access on the Car and its Player (offsets from unk_481390.h / unk_4654f0.h).
-#define CARF(c, off) (*(float*)((BYTE*)(c) + (off)))
+// A recorded sample: the car state packet plus the player's flag state.
+#pragma pack(push, 1)
+struct RecSample {
+    CarStateData state;                // 0x00
+    BYTE unk50;                        // 0x57: Player::unk50
+    int flagTime;                      // 0x58: Player::flagTime
+};
+#pragma pack(pop)
 
-// NONMATCHING: RALLYTROPHY 0x4013c0. Sampling/playback behavior matches the observed PE paths; current candidate is 558/579 bytes with 451 differing bytes, primarily frame and register allocation. Plain PE/object comparison.
+// Stores one interpolated control value. The playback writes throttle, clutch, damage and handbrake through a
+// setter (the original sinks those fstp's past the next call's argument loads; a plain member store does not).
+static __forceinline void SetControl(float& field, float value)
+{
+    field = value;
+}
+
+// FUNCTION: RALLYTROPHY 0x4013c0
+// Was: NONMATCHING. Sampling/playback behavior matches the observed PE paths; current candidate is 558/579 bytes with 451 differing bytes, primarily frame and register allocation. Plain PE/object comparison.
 // 2026-11-17 (~34 variants, 41 insns): car/clock ebx/ebp swap is use-count driven: a redundant `&& clock >= *(int*)nx` loop test swaps them (32 insns) but costs 2 bytes (cmp form); inert clock uses, Lerp helper, store orders, loop forms: no effect.
 // Tried 2026-10-30 night: volatile self copy of this (spill slot), else-arm cur=0, volatile c->time compare, >=0x28 (169->59 insns); still differs: car/clock registers swapped (ebx/ebp), 'mov dl' byte load vs dword, so the Lerp8 arg reloads differ.
 // Tried 2026-11-01 re-pass: ~30 variants (m0 read before self store, volatile mode/clock/car/player reads, local copies of car/clock, named Lerp8 temps per call, volatile 0x1350 byte store, early/late player load, extra clock uses); none moved the ebx/ebp swap (use-count driven) or the Lerp8 byte-arg register order; best 57 vs 59 insns differ, not an improvement in kind.
 // Pass 2026-11-16 (r21): 59 -> 41 insns differ (158 bytes) by storing 0x134c (r) after the last Lerp8 store; ~140 variants (named Lerp8 temps x32, store permutations, typed Car members, extra clock uses) did not move car/clock to ebp/ebx (only a redundant `&& clock >= *nx` loop test flips it, +2 bytes) nor delay the Lerp8 fstp as the original does.
 // 2026-11-18: volatile c-compare replaced by `*(int*)cur == clock` (reads the member, no CSE with c): same 579/158, one volatile fewer. Removing `self` volatile (this spill) puts this in ebp/clock spilled (577 bytes, 446); with it removed AND a redundant `&& clock >= *(int*)nx` loop test, ALL registers match the original (this=edi car=ebp clock=ebx, insns 116->83) but the compare is `mov eax,[esi]; cmp ebx,eax` = 581 bytes/344 diff; ~25 free-use forms (copies, clock-=tm, dup compares, locals for mode/tail) fold away or add code.
+// 2026-12-05 (rung 10, ~75 compiles): 158 -> 0. Typed program: Player* player = car->player, RecSample/CarStateView members (registers car=ebp clock=ebx then fall out without the volatile `self` copy); t as `t = clock - a; t /= b - a;` (fidiv slot); throttle/clutch/damage/handbrake through an inline setter (fstp sinking).
 void RecPool::Push(Car* car, int clock)
 {
-    RecPool* volatile self = this;
     if (mode == 0)
         return;
-    BYTE* player = *(BYTE**)((BYTE*)car + 0x1becc);
+    Player* player = car->player;
     if (mode == 1) {
         int last = clock - 0x28;
         if (tail)
-            last = *(int*)tail;
+            last = ((RecSample*)tail)->state.time;
         if (clock - last >= 0x28) {
             RecSlot* s = Alloc();
             car->GetState((CarState*)s);
-            *(int*)(s->data + 0x58) = *(int*)(player + 0x44);
-            *(int*)s = clock;
-            int pv = *(int*)(player + 0x50);
-            s->data[0x57] = (BYTE)pv;
+            RecSample* rs = (RecSample*)s;
+            rs->flagTime = player->flagTime;
+            rs->state.time = clock;
+            int seen = player->unk50;          // read whole: the original loads the dword, stores the low byte
+            rs->unk50 = (BYTE)seen;
             Insert(s);
             lastTime = clock;
             count++;
@@ -202,30 +217,33 @@ void RecPool::Push(Car* car, int clock)
             return;
     }
     RecSlot* nx = cur->next;
-    for (; nx && *(int*)nx <= clock; nx = nx->next)
+    for (; nx && ((RecSample*)nx)->state.time <= clock; nx = nx->next)
         cur = nx;
-    RecSlot* c = cur;
-    if (*(int*)cur == clock) {
-        car->FUN_004658a0((PlayerSample*)c);
-        int tm = *(int*)(c->data + 0x58);
+    RecSample* a = (RecSample*)cur;
+    CarStateView* v = (CarStateView*)car;
+    if (((RecSample*)cur)->state.time == clock) {
+        car->FUN_004658a0((PlayerSample*)a);
+        int tm = a->flagTime;
         if ((float)(clock - tm) < DAT_004e133c)
-            ((Player*)player)->FUN_00491110(1, tm);
+            player->FUN_00491110(1, tm);
     } else if (nx != 0) {
-        float t = (float)(clock - *(int*)c) / (float)(*(int*)nx - *(int*)c);
-        float s0 = (float)(c->data[8] - 0x80) * DAT_004e1338;
-        float s1 = (float)(nx->data[8] - 0x80) * DAT_004e1338;
-        float r = (s1 - s0) * t + s0;
-        CARF(car, 0x1338) = Lerp8(t, c->data[4], nx->data[4]);
-        car->FUN_0045da60(Lerp8(t, c->data[5], nx->data[5]));
-        CARF(car, 0x1340) = Lerp8(t, c->data[5], nx->data[5]);
-        *((BYTE*)car + 0x1350) = 1;
-        CARF(car, 0x20a0) = Lerp8(t, c->data[0x56], nx->data[0x56]);
-        CARF(car, 0xf80) = Lerp8(t, c->data[7], nx->data[7]);
-        CARF(car, 0x134c) = r;
-        int tm = *(int*)(c->data + 0x58);
+        RecSample* b = (RecSample*)nx;
+        float t = (float)(clock - a->state.time);
+        t /= b->state.time - a->state.time;
+        float s0 = (float)(a->state.steer - 0x80) * DAT_004e1338;
+        float s1 = (float)(b->state.steer - 0x80) * DAT_004e1338;
+        float steer = (s1 - s0) * t + s0;
+        SetControl(v->throttle, Lerp8(t, a->state.throttle, b->state.throttle));
+        car->FUN_0045da60(Lerp8(t, a->state.brake, b->state.brake));
+        SetControl(v->clutch, Lerp8(t, a->state.brake, b->state.brake));
+        v->steer = steer;
+        v->steerSet = 1;
+        SetControl(v->damageOut, Lerp8(t, a->state.damage, b->state.damage));
+        SetControl(v->handbrake, Lerp8(t, a->state.handbrake, b->state.handbrake));
+        int tm = a->flagTime;
         if ((float)(clock - tm) < DAT_004e133c)
-            ((Player*)player)->FUN_00491110(1, tm);
+            player->FUN_00491110(1, tm);
     } else {
-        self->cur = 0;
+        cur = 0;
     }
 }
