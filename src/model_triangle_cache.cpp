@@ -682,31 +682,35 @@ LoadingScreen::~LoadingScreen()
     delete[] tileUvEnd;
 }
 
-// NONMATCHING: RALLYTROPHY 0x4a8ae0
-// 195 vs 197 bytes: same stores in the same order; the original keeps both integer arguments in ebx and
+// FUNCTION: RALLYTROPHY 0x4a8ae0
+// Was: NONMATCHING, 195 vs 197 bytes: same stores in the same order; the original keeps both integer arguments in ebx and
 // loads the constant 1.0f before the first float store, VC6 allocates edx/ecx here. The EH map (2 states: tint dtor)
 // is already matched. 2026-12-03: ~12 forms (one/zero/arg/screen locals, store order swaps) all stay 195.
 // 2026-12-04 (loop): ~45 more compiles (screen/image/shrink/width locals, float y temp, chained zero/tint stores, tint
 // stores before corner[1].y, alphaTextures early): all 195; only `alpha = scale = 1.0f` lowers diff (132 -> 128).
+// 2026-12-05 (rung 10): exact. The 1.00 build (0x4a4e50, three arguments) was the witness: the tint goes through the
+// file's SetColor setter FIRST (the 1.0 constant takes edx before the zeros take ecx), the zero stores come before the
+// argument stores (an int argument then needs ebx), and the screen size is read into float locals at the top, with
+// both corners written last. The 1.01 edit added `shrinkToDevice` (0x40) before alpha; alphaTextures moved to 0x44.
 LoadingScreen::LoadingScreen(RenderDevice* screen, const char* image, int alphaTextures, int shrinkToDevice)
 {
-    tint[3] = 1.0f;
+    SetColor(tint, 1.0f, 1.0f, 1.0f, 1.0f);
     device = screen;
-    corner[1].x = (float)screen->m_width - 0.5f;
-    this->shrinkToDevice = shrinkToDevice;
-    corner[1].y = (float)screen->m_height - 0.5f;
-    tint[0] = 1.0f;
-    tint[1] = 1.0f;
-    tint[2] = 1.0f;
+    float w = (float)screen->m_width;
+    float h = (float)screen->m_height;
     count = 0;
     tiles = 0;
     tileStart = 0;
     tileEnd = 0;
     tileUvEnd = 0;
-    alpha = scale = 1.0f;
+    this->shrinkToDevice = shrinkToDevice;
+    alpha = 1.0f;
     this->alphaTextures = alphaTextures;
+    scale = 1.0f;
     corner[0].x = -0.5f;
     corner[0].y = -0.5f;
+    corner[1].x = w - 0.5f;
+    corner[1].y = h - 0.5f;
     if (image)
         Load(image);
 }

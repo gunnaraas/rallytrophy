@@ -1404,3 +1404,21 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
     routine (ServiceMenu::DrawTune/DrawRepair).
   - Real container/string calls (ObjectList::AddTail, std::string operator+) spend the inline budget that Bal() pads
     were faking (LoadTextures: 30 pads -> 2).
+- Rung 10, iteration 42 (2026-12-05):
+  - `cosf`/`sinf`/`atanf` (math.h inline float wrappers, by-value float parameter) vs `(float)cos(x)`: moves an x87 op one
+    slot against an integer copy (UpdateSteering). Try wherever `(float)cos/sin` remains, like the fabsf lever.
+  - Frame slots, two swapped with equal instructions: enumerate scope partitions of the neighbouring variables
+    (loop-local vs function scope, uninitialised locals). Counts are flat per variable; ties go to the variable whose
+    last reference comes first (AIDriver 0x4a0420, toy bench).
+  - A load from an argument slot that looks like `x = arg` can be an uninitialised local homed in that slot
+    (AIDriver 0x4a1050; an original bug, like get_sockaddr).
+  - The EH unwind map counts named locals and temporaries: compare state counts (tools/ehmap.py vs /FAs) to recover which
+    intermediate results were named (FUN_004b3470 onAC).
+  - Declare-then-assign (`ScenePoint ab; ab = vb;`) through a user-written operator= sets frame slots and copy schedule
+    differently from copy-init (FUN_004b3470).
+  - A one-argument inline helper around a call (`CarTypeName(t)` = FUN_00405380(t + 0x138)) shifts the scratch-register
+    rotation by its parameter/return temps (RaceMode 0x48b620). Same for `SetColorObj(Color(c))` temporaries.
+  - `if (x == C) x = 0;`-style: where a variable holds a byte flag and al must stay live, the position of `flag = 1`
+    decides add al vs add bl (FormatTimeDelta size gap).
+  - Assigning a constant at the top of a switch case instead of before the return stops VC6 folding it into the return
+    (NetRace::OnMessage: result in ebp).

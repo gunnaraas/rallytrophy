@@ -196,7 +196,9 @@ extern "C" void __cdecl RT_Smoke_Scale(void);
 #pragma comment(linker, "/alternatename:_RT_Smoke_Scale=??DScenePoint@@QBE?AU0@M@Z")
 
 // NONMATCHING: RALLYTROPHY 0x4786a0
-// 407 vs 405 bytes; 192 differing bytes (was 415 / ~260). Original scales velocity as `fld st0; fmul [edi]` (drag kept on the x87 stack as an
+// 405 vs 405 bytes; 3 differing bytes (was 415 / ~260, then 407 / 192): only `pop edi` comes one slot late (after the first
+// `fsub [eax]` after the operator* call instead of before it).
+// Was: 407 vs 405 bytes; 192 differing bytes (was 415 / ~260). Original scales velocity as `fld st0; fmul [edi]` (drag kept on the x87 stack as an
 // expression temp) and interleaves the pos/vel int copies differently; we reload velocity first and use an extra ebp.
 // Tried: ScenePoint copies (fld/fst), Vec3 copies, Vec3* v cursor, drag*v / v*drag, pow() repeated per component, double drag.
 // original: FUN_004786a0
@@ -205,6 +207,10 @@ extern "C" void __cdecl RT_Smoke_Scale(void);
 // component (drops the extra lea/ebx/ebp), inline literals instead of kSmoke* statics (fixes fld/fadd operand order). Left: velocity
 // copy goes through ecx=edi (extra mov), operator*/push order, a few stack-store schedule differences. Tried ~70 variants: statement
 // order permutations, Vec3/ScenePoint/component copies, helper scale fns, double/long double drag, const r locals.
+// 2026-12-05 (rung 10): 407/192 -> 405/3. Position and velocity copied with the file's Set() helper, velocity AFTER `lifetime` (stores
+// through edi, no `mov ecx,edi`, no forwarding into the drag multiply), size as `r1 * 0.05f + 0.05f` (VC6 factors it to
+// the original's fadd 1 / fmul 0.05 but schedules it like the original), alphaScale's 0.1f is the pooled literal 0x4e139c,
+// not kDamp. pop edi resisted: tail statement orders, SubBy/-=/ScenePoint/named temps, dummy stores, v reference/pointer.
 void ExhaustSmoke::Emit(const Vec3* pos, const Vec3* vel, float throttle, float step, float age)
 {
     if (!DAT_0056ae90.head) {
@@ -216,15 +222,13 @@ void ExhaustSmoke::Emit(const Vec3* pos, const Vec3* vel, float throttle, float 
     float r2 = rand() * kInv32767;
     float r3 = rand() * kInv32767;
     p->age = age;
-    p->position.x = pos->x;
-    p->position.y = pos->y;
-    p->position.z = pos->z;
-    Vec3* v = &p->velocity;
-    *v = *vel;
-    p->size = (r1 + 1.0f) * 0.05f;
+    Set(p->position, *pos);
+    p->size = r1 * 0.05f + 0.05f;
     p->lifetime = 1.0f;
+    Set(p->velocity, *vel);
+    Vec3* v = &p->velocity;
     p->gravity = r2 * 0.25f + 0.6f;
-    p->alphaScale = throttle * 0.15f + kDamp;
+    p->alphaScale = throttle * 0.15f + 0.1f;
     p->frame = (rand() & 3) | 0x100;
     p->color = 0xffffffff;
     p->rotation = (float)(rand() & 0x3ff);
@@ -233,7 +237,7 @@ void ExhaustSmoke::Emit(const Vec3* pos, const Vec3* vel, float throttle, float 
     v->x = drag * v->x;
     v->y = drag * v->y;
     v->z = drag * v->z;
-    *(ScenePoint*)&p->position -= *(ScenePoint*)v * step;
+    p->position -= p->velocity * step;
     p->next = particles;
     particles = p;
     p->size -= step * p->gravity;

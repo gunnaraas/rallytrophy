@@ -156,7 +156,16 @@ void AIDriver::FUN_0049ffa0()
     }
 }
 
-// NONMATCHING: RALLYTROPHY 0x4a0420
+// v *= k, one component at a time.
+static inline void ScaleVec(Vec3& v, float k)
+{
+    v.x = v.x * k;
+    { float c = v.y; v.y = c * k; }
+    { float c = v.z; v.z = c * k; }
+}
+
+// FUNCTION: RALLYTROPHY 0x4a0420
+// Was: NONMATCHING (2615/2615, 14 differing bytes: the slots of `best` and k/dotA1 swapped; history below).
 // 2026-11-04 (ws-I): EH states and frame (0xb0) now exact. The missing 4th persistent object is a function-scope RotMatrix (empty dtor, state 0) re-initialised by the out-of-line 0x4b5760 (rot.Set(&up,..)); `up` is a block-local Vec3 destroyed before the multiply; Vec3*Rot (0x4b5850) and Sub return plain structs read through eax; p is a Vec3 declared before the Sub call. Left: scheduling/register differences.
 // 2026-11-16 (r29): 208 -> 123 insns differ, 2583 -> 2615 bytes (size exact), 2156 -> 188 differing bytes: best/leftSum/rightSum declared before `rot` (immediate zero stores), separate len2/k2 for axis, `Vec3 up(0,1,0)`, `Vec3 t(*(Vec3*)&unkd4); t.y = 0` and p/dir stores x,z then y, `if (!calls) again = 0` (no `more` temp), first limit branch split into `if (!f) .. else if (!local)`. Left: p lea ecx hoist / register picks in the p loop, `found` mov ebx,1 ordering, dotV term fld order.
 // 2026-11-16 (r30): reorder.py statement order (rightSum decl first, unk104/best, p.x, dir.x/z/y stores): 129 -> 124 insns differ (188 -> 192 bytes, size exact); found/best store order, early lea hoist (Vec3* alias, const ref, found placement) not movable by source.
@@ -170,6 +179,7 @@ void AIDriver::FUN_0049ffa0()
 // 2026-11-18 (lever12): normalise products vel.z*k, axis.y*k2, axis.z*k2 as `{ float c = comp; comp = c * k; }` (plain-copy of the component) gives original's fld [comp]/fmul [k]: 187 -> 184 bytes, size exact. dotV1 plain-copy subsets (32) x term orders xyz/chain/zyx/yzx/xzy/yxz/zxy (224 compiles) and sqrt-sum term orders: no change at all (hunk 6 and the left-sum slot 0x20/0x1c unmoved).
 // 2026-11-20: second loop reads obstacles[i] directly (no Obstacle* local): 184 -> 173 bytes, size exact.
 // 2026-12-05 (rung 10, ~330 compiles): 173 -> 14 differing bytes, size exact, every instruction now equal; the volatile vel.y read is gone. Levers, all plain code: (1) `vel.y *= k` after `vel.y = 0.0f` (a full 3-component scale of the flattened velocity): VC6 folds the multiply away but then keeps the `ny * vel.y` terms, so no volatile/int pun is needed; (2) dot products, the sqrt sum and the side test as statement sums (`d = a; d += b;`), a `double right` for the final left-hand sum; (3) frame: `SubPod rs` declared inside the side loop (shares the 12-byte slot with `up`), the normalised direction as a `Vec3 n` (x, y) plus `float nz` (shares the t/p slot): frame layout now equal except one swap; (4) register rotation: direct Sub call instead of the SubP wrapper (this, argument, result evaluated in the original's order), `int idx = unk104` before the left FUN_004a1050 call; (5) first loop indexed (`obstacles[i].`, no walking `o`): unk104/best/found stores in the original order. Left: the slots of `best` (0x2c) and k/dotA1 (0x28) are swapped (14 offset bytes). Not movable: declaration order of any local (40 random orders, k/dots/f first), best/unk104 statement order, ternary/uninitialised-then-assigned best, vel.y scale position, len reuse; one variable for k and dotA1, k reused for k2, fewer best references all change the layout elsewhere. tools/slotmap.py's listing (build/slotmap/*.asm offsets) was the guide for (3).
+// 2026-12-05 (rung 10, last mile, ~230 compiles incl. a 120-variant reorder.py run that found nothing): EXACT. The slot swap was variable SCOPE, not reference counts: `float f` is declared inside each do-loop body (two loop-local variables, 2 slot references each, sharing one slot) and `best2` is ONE function-scope variable (found by enumerating 32 scope partitions of f/best2/again/tmp/an uninitialised max; f alone fixed best vs k/dotA1 but swapped rightSum/car, f + best2 fixed both). Also plain-code cleanups at equal bytes: the `goto select` pair is an if/else (`if (f >= 0.0f) again = 1; else { dots }`, VC6 threads the f = -1 path itself); the velocity/axis scaling goes through the inline ScaleVec helper, which replaces the `vel.y *= k` fakematch and the plain-copy blocks (`v.y = v.y * k` / `*=` bodies give 6 bytes). Dead ends for the swap: unreferenced/dead/folded extra references to best, k or dotA1 (12 forms: none counts), block scope or inline-parameter k, an uninitialised `maxF` for the do-loops (VC6 puts it in best's slot, 35 bytes), again per loop (20), block-local tmp (no effect). Standalone toy (scratch): VC6 slot counts are flat per variable (no loop weighting); equal counts -> the variable whose LAST reference comes first gets the lower address; a low-count variable joins the most recently created compatible slot.
 void AIDriver::FUN_004a0420()
 {
     float best = 0.0f;
@@ -180,9 +190,9 @@ void AIDriver::FUN_004a0420()
     int found = 0;
     unsigned int i = 0;
     Vec3 dir;
-    float f;
     float dotV1, dotA1, dotV2, dotA2;
     int again;
+    float best2;
     Car* car = player->car;
 
     // Unit vectors of the velocity (vel) and of the lateral axis (axis).
@@ -191,19 +201,13 @@ void AIDriver::FUN_004a0420()
     vel.y = 0.0f;
     vel.z = car->body->velocity[2];
     float len = (float)sqrt(vel.z * vel.z + vel.x * vel.x);
-    float k = 1.0f / len;
-    vel.x = vel.x * k;
-    vel.y *= k; // fakematch (replaces two volatile reads): folded to nothing, but after it VC6 no longer treats vel.y as the constant 0 in the dot products
-    { float c = vel.z; vel.z = c * k; }
+    ScaleVec(vel, 1.0f / len); // fakematch: y is 0, but after the (folded) scale VC6 keeps the y terms of the dot products
     Vec3 axis(*(Vec3*)&unkd4);
     float q = axis.x * axis.x;
     q = axis.z * axis.z + q;
     q = axis.y * axis.y + q;
     float len2 = (float)sqrt(q);
-    float k2 = 1.0f / len2;
-    axis.x = axis.x * k2;
-    { float c = axis.y; axis.y = c * k2; }
-    { float c = axis.z; axis.z = c * k2; }
+    ScaleVec(axis, 1.0f / len2);
     for (i = 0; i < listeners.size(); i++) {
         if (obstacles[i].valid) {
             Vec3 t(*(Vec3*)&unkd4);
@@ -247,6 +251,7 @@ void AIDriver::FUN_004a0420()
     dir.z = unkd4.z;
     dir.y = 0.0f;
     do {
+        float f;
         again = 0;
         int idx = unk104;
         leftSum += FUN_004a1050(&obstacles[idx], (Vec3*)&dir, 1);
@@ -264,7 +269,7 @@ void AIDriver::FUN_004a0420()
             dir.x = r->x; dir.y = r->y; dir.z = r->z;
             dir.y = 0.0f;
         }
-        float best2 = 1000.0f;
+        best2 = 1000.0f;
         int calls = 0;
         for (i = 0; i < listeners.size(); i++) {
             Obstacle* o = &obstacles[i];
@@ -272,12 +277,10 @@ void AIDriver::FUN_004a0420()
             if (o->valid && !o->leftDone && (o->side == 2 || o->side == 1)) {
                 f = FUN_004a0e60(o, (Vec3*)&dir);
                 calls++;
-                if (f >= 0.0f) {
-                    again = 1;
-                    goto select1;
-                }
             }
-            {
+            if (f >= 0.0f) {
+                again = 1;
+            } else {
                 // Sums as statements: inside one expression VC6 reorders the terms.
                 float sq = dir.x * dir.x;
                 sq += dir.z * dir.z;
@@ -294,7 +297,6 @@ void AIDriver::FUN_004a0420()
                 dotA1 += nz * axis.z;
                 dotA1 += n.y * axis.y;
             }
-        select1:
             if (best2 <= f && !listeners[unk104]->local) {
                 continue;
             }
@@ -319,6 +321,7 @@ void AIDriver::FUN_004a0420()
     dir.z = unkd4.z;
     dir.y = 0.0f;
     do {
+        float f;
         again = 0;
         rightSum += FUN_004a1050(&obstacles[unk104], (Vec3*)&dir, 0);
         obstacles[unk104].rightDone = 1;
@@ -335,7 +338,7 @@ void AIDriver::FUN_004a0420()
             dir.x = r->x; dir.y = r->y; dir.z = r->z;
             dir.y = 0.0f;
         }
-        float best2 = 1000.0f;
+        best2 = 1000.0f;
         int calls = 0;
         for (i = 0; i < listeners.size(); i++) {
             Obstacle* o = &obstacles[i];
@@ -343,12 +346,10 @@ void AIDriver::FUN_004a0420()
             if (o->valid && !o->rightDone && (o->side == 3 || o->side == 1)) {
                 f = FUN_004a0e60(o, (Vec3*)&dir);
                 calls++;
-                if (f >= 0.0f) {
-                    again = 1;
-                    goto select2;
-                }
             }
-            {
+            if (f >= 0.0f) {
+                again = 1;
+            } else {
                 // Sums as statements: inside one expression VC6 reorders the terms.
                 float sq = dir.x * dir.x;
                 sq += dir.z * dir.z;
@@ -365,7 +366,6 @@ void AIDriver::FUN_004a0420()
                 dotA2 += nz * axis.z;
                 dotA2 += n.y * axis.y;
             }
-        select2:
             if (best2 <= f && !listeners[unk104]->local) {
                 continue;
             }
@@ -435,8 +435,9 @@ static inline void NormalizeXZ(Vec3* v)
 }
 
 // FUNCTION: RALLYTROPHY 0x4a0e60
-// lat.y is read through a volatile cast so the y term of each dot product survives (original keeps it); the second
-// parameter is unused (a Vec3* the caller passes).
+// The second parameter is unused (a Vec3* the caller passes).
+// 2026-12-05 (rung 10): the volatile read of lat.y (and the `pl` alias) replaced by scaling all three components
+// (`lat.y = inv * lat.y` after `lat.y = 0`): VC6 folds the product but keeps the y term of each dot product. Still exact.
 float AIDriver::FUN_004a0e60(Obstacle* ob, Vec3* unused)
 {
     Vec3Slot box[4];
@@ -452,13 +453,13 @@ float AIDriver::FUN_004a0e60(Obstacle* ob, Vec3* unused)
     float len = (float)sqrt(lat.z * lat.z + lat.x * lat.x);
     float inv = 1.0f / len;
     lat.x = inv * lat.x;
+    lat.y = inv * lat.y; // fakematch: folded away (y is 0), but after it VC6 keeps the y term of each dot product
     lat.z = inv * lat.z;
-    Vec3* pl = &lat;
     for (int i = 0; i < 8; i++) {
         Vec3 t = *(Vec3*)&ob->corners[i] - own->position;
-        float d = t.y * ((volatile Vec3*)pl)->y;
-        d = t.z * pl->z + d;
-        d = t.x * pl->x + d;
+        float d = t.y * lat.y;
+        d = t.z * lat.z + d;
+        d = t.x * lat.x + d;
         if (d > hi) {
             hi = d;
         }
@@ -518,7 +519,9 @@ float AIDriver::FUN_004a0e60(Obstacle* ob, Vec3* unused)
     __asm fstp dword ptr [ecx+4]
 
 
-// NONMATCHING: RALLYTROPHY 0x4a1050
+// FUNCTION: RALLYTROPHY 0x4a1050
+// Was: NONMATCHING (819/819, 25 differing bytes: `mov ebx,[ebp+0x10]` one slot early, from a volatile read of `side`; history below).
+// 2026-12-05 (rung 10, last mile, 2 compiles): EXACT. `idx` is an UNINITIALISED local in the original (`int idx;`): VC6 gives it the `side` argument's slot as its home and loads ebx from there before the loop, which looked like `idx = side`. No volatile needed (same pattern as get_sockaddr's savehent).
 // 2026-11-18 lever8 (~25 compiles, no gain, stays 49 bytes): volatile removed -> 816 bytes/299 diff, ebx=side is hoisted to the top `test` (CSE of the two side reads) with idx declared at top/before branches/after perp/in loop head/`idx = side` per branch/address-taken side/`side != 0`; idx=side in both branches 818/356, idx=const 817/686. Dropping car/own locals for per-use player->car->body in loop or box reads 827-851 bytes (worse).
 // 2026-11-18 lever7 (~25 compiles, no gain, stays 24 norm/26 raw): double temp on c.z add, on perp.x/perp.z, on the return expression (34-38 worse); idx read after/between perp stores (26-36 worse: perp/EH stores hoist before ebx); point declared after matrix / assigned after / (Vec3*)&c.x / BodyMatrix inline helper / matrix hoisted above c.y (78 worse): lea still emitted before the matrix home store.
 // 2026-11-15 reg sweep (~25 compiles): side branch matrix before point 18 -> 17 insns (49 bytes unchanged); else-branch swap, hoists, own/car chains, c.* load order all worse; matrix/point temps still edx/eax vs original ecx/ecx.
@@ -574,7 +577,7 @@ float AIDriver::FUN_004a1050(Obstacle* ob, Vec3* dir, int side)
         c.z = c.z + pos->z;
     }
     float best = side ? 1000.0f : -1000.0f;
-    int idx = (*(volatile int*)&side);
+    int idx; // original bug: never initialised; read if no corner beats `best` (VC6 loads it from the `side` argument slot)
     Vec3 perp;
     perp.x = forward.z;
     perp.y = 0;
