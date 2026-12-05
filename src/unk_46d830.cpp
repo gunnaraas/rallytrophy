@@ -269,36 +269,22 @@ void CarRain::Init(RainScene* scene)
 
 
 // original: FUN_0046e1a0
-// NONMATCHING: RALLYTROPHY 0x46e1a0
-// 303 vs 303 bytes; ~122 differing bytes: same instructions, but the original keeps each fld/fmul/fstp scale spread across
-// the int copies (fstp c4 after two copies, fld a0 after the sixth) where we schedule the scale chains earlier.
-// Tried: struct copy (rep movs), K as global (K*x operand order; literal 1.1f gives x*K), statement interleavings.
-// 2026-12-04: the scale ORDER decides the schedule, source interleaving with the copies does not (~90 compiles: float temps, forceinline Scale/Copy helpers,
-// loops, pointer locals, compound assigns, all 720 orders of f[0..5]). Scales after the copies in order 5,0,1,3,4,2 -> 303 bytes, 70 differing (was 122); kept for the partial gain, order is neutral (distinct fields).
+// FUNCTION: RALLYTROPHY 0x46e1a0
+// Was: 303 vs 303 bytes, 70 differing (earlier ~122): the scale chains scheduled earlier than the original's; int-word
+// copies, struct copy, K as global, statement interleavings and all 720 scale orders of f[0..5] failed.
+// 2026-12-04: matched. The block is a bounds struct copied by an inline member-wise operator= (house SceneBounds style,
+// points with their own operator=) and scaled with an inline CarPoint::operator*=(float). The source copies first and
+// then scales the radius: VC6 /Oa takes the operator='s store through its `this` and `bounds.radius` as unaliased and
+// schedules the radius scale ahead of the copy, so the original (and this build) lose the scaled radius.
 void CarRain::SetBounds(CarBodyObject* body, CarBodyObject* trunk, CarBodyObject* hood)
 {
-    bounds.f[9] = bounds.f[9] * 1.1f;
-    bounds.w[0] = body->bounds.w[0];
-    bounds.w[1] = body->bounds.w[1];
-    bounds.w[2] = body->bounds.w[2];
-    bounds.w[3] = body->bounds.w[3];
-    bounds.w[4] = body->bounds.w[4];
-    bounds.w[5] = body->bounds.w[5];
-    bounds.w[6] = body->bounds.w[6];
-    bounds.w[7] = body->bounds.w[7];
-    bounds.w[8] = body->bounds.w[8];
-    bounds.w[9] = body->bounds.w[9];
-    bounds.w[10] = body->bounds.w[10];
-    flags = body->flags;
+    bounds = body->bounds;
+    bounds.radius *= 1.1f;
     bodyObject = body;
     trunkObject = trunk;
     hoodObject = hood;
-    bounds.f[5] = bounds.f[5] * 1.1f;
-    bounds.f[0] = bounds.f[0] * 1.1f;
-    bounds.f[1] = bounds.f[1] * 1.1f;
-    bounds.f[3] = bounds.f[3] * 1.1f;
-    bounds.f[4] = bounds.f[4] * 1.1f;
-    bounds.f[2] = bounds.f[2] * 1.1f;
+    bounds.min *= 1.1f;
+    bounds.max *= 1.1f;
 }
 
 extern float DAT_004e1f38;

@@ -12,12 +12,41 @@ struct CarMatrix {
     void Multiply(const CarMatrix* other); // 0x4b55e0 (thiscall, callee pops the argument)
 };
 
-// The 44 bytes at +0xa0 of an effect: bounding box (6 floats), bookkeeping and the radius at +0xc4.
+// A point of the bounds block (ScenePoint's member-wise copy, plus an in-place scale).
+struct CarPoint {
+    CarPoint& operator=(const CarPoint& o)
+    {
+        x = o.x;
+        y = o.y;
+        z = o.z;
+        return *this;
+    }
+    void operator*=(float k)
+    {
+        x *= k;
+        y *= k;
+        z *= k;
+    }
+    float x, y, z;
+};
+
+// The bounds block at +0xa0 of a scene object (SceneBounds in scene_object.h, without its constructor: here it
+// belongs to the base class): box, centre, radius at +0x24, flags at +0x2c, copied member by member.
 struct CarBounds {
-    union {
-        int w[11];
-        float f[11];
-    };
+    CarBounds& operator=(const CarBounds& o)
+    {
+        min = o.min;
+        max = o.max;
+        center = o.center;
+        radius = o.radius;
+        unk28 = o.unk28;
+        flags = o.flags;
+        return *this;
+    }
+    CarPoint min, max, center;         // 0x00, 0x0c, 0x18
+    float radius;                      // 0x24
+    float unk28;                       // 0x28
+    BYTE flags;                        // 0x2c
 };
 
 // A scene object as SetBounds and Render read it: the world matrix at +0x60, the bounds block at +0xa0.
@@ -25,7 +54,6 @@ struct CarBodyObject {
     BYTE unk0[0x60];
     CarMatrix world;                   // 0x60
     CarBounds bounds;                  // 0xa0
-    BYTE flags;                        // 0xcc
 };
 
 // One drop (0x18 bytes, new[] with the empty ctor/dtor folded to 0x490ad0/0x402c90).
@@ -52,8 +80,7 @@ public:
     int unk8;                          // 0x08: zeroed by the ctor
     BYTE unkc[0xa0 - 0x0c];
     CarBounds bounds;                  // 0xa0: copied from the body object by SetBounds (box x1.1)
-    BYTE flags;                        // 0xcc
-    BYTE unkcd[0x124 - 0xcd];
+    BYTE unkd0[0x124 - 0xd0];
     Sprite* texture;                   // 0x124: set by the viewport (base setter 0x4b2b30)
     DynamicMesh* mesh;                 // 0x128: 4 vertices and 6 indices per drop
     int dropCount;                     // 0x12c

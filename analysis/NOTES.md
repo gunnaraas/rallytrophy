@@ -1323,3 +1323,15 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   - Indexed array members instead of hand-made element pointers, and counted `for` instead of down-counters, again
     (FUN_004a1390, RasteriseObject: an `__asm` clear loop became a plain loop).
   - Per-branch named locals fix eax/ecx/edx rotation; the rotation state carries across the join (AIDriver 0x4a1050).
+- Rung 10, iteration 35 (2026-12-04/05):
+  - Stores that stay above the argument loads of a call: the local was built by a CONSTRUCTOR (`SplineParam u(x, x*x, x*x*x)`)
+    (TorqueAtRpm). A constructor added to a shared header type changed an unrelated function (SnowFall::SnowFall): keep
+    it file-local until that is understood.
+  - An update the original applies just before a copy overwrites it = copy-then-update through an inline operator=
+    under /Oa (CarRain::SetBounds).
+  - Inline budget: vector size()/empty()/capacity() and string max_size() count one unit each; operator[]/begin/end do
+    not (Config::Validate).
+  - A destructible local whose scope ends in a join block splits a loop pointer into a callee-saved register:
+    early `continue` from each arm removes the join (UpdateTyreTracks).
+  - Raw float* stores into a struct vs typed member stores through inline operator=: changes which stores VC6
+    forwards (ModelLoader::ReadMesh).
