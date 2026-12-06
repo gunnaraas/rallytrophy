@@ -1496,3 +1496,9 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   - A pointer field aimed at a parameter (`p = &a`) vs at a per-iteration local filled later (`p = &m; ... m = a;`)
     changes the frame and size.
   - `if (j < n) do {...} while (++j, p++, j < n);` reproduces a guarded loop entry that `for` does not.
+- Rung 10, iteration 50 (2026-12-06, Sonnet):
+  - A product used first as a call argument and only later named (`Print(sx * 184.0f); ... float x184 = sx * 184.0f;`)
+    makes VC6 reuse the argument temp and copy it into the local (`mov eax,[slot]; mov [new],eax`).
+  - Inline budget again (QueueSpeech, T_56b0b0 ctor, FUN_004abf30): VC6 1.01 builds put some std::deque /
+    std::string helpers out of line where ours inlines them. Discarded vector calls and deque back() count toward
+    the budget; deque size()/front()/begin()/end() do not. Look for the real code that spent the budget.

@@ -106,6 +106,8 @@ unsigned int* __fastcall FUN_004ab910(ImgW5* img, int)
 // Tried 2026-10-31: 395->172: switch() for format/palette depth (cmp/je chain, signed count), pixel[8] (moves it with the string temps), bpp stores before width/height, per-branch row/step setup from a (header[17]>>5)&1 flag, ReadByte declared int (no movzx), n computed inside each RLE arm; Bal(1) sweeps (start/mid/end, 1-13) and throw/ctor forms did not change the third throw. Still differs: stack slots of the exception temps (orig pixel above them), third throw's std::string ctor/copy inlined in the original only, flag/type register swap (cl/dl).
 // Tried 2026-11-01 re-pass: 6 discarded Bal(1) at function start (the sweep that matters; 3-5 give 136, 2 none) 172->114; ~35 variants: pixel/header decl order and scope (no effect or worse), inline_depth 0-255, named string/throw forms for the pixel-alloc throw; still differs: exception-temp slot (orig 0x30, ours 0x28, pixel swapped with it), esi/edi in the string copy, one string tail inlined (store) where ours calls out of line, cl/dl flag swap.
 // 2026-11-16 pass: pixel[8] -> pixel[5] (any size 3-5 puts the exception temps below it, as in the original; texel reads are at most 4 bytes), row/step setup reads img->stride per branch (no hoist) 114 -> 86 insns, 2023 -> 2030 bytes; ~60 variants rejected: Bal grids, top/type declaration forms (int/uint/short top cost movzx/xor), pixel/header order, HStr twin for site-1 temp (worse), msg local (306 insns). Left: logic_error copy _Eos stays out of line at the last throw (inline budget), top/type cl/dl swap, h/w registers follow it.
+// 2026-12-06 rung 10: file-static `static const char* outOfMemory` for this function (as VidImage::Create) fixes the edi/esi string-pointer swap at both Out-of-memory throws (587 -> 583; FUN_004ab910 keeps the extern: the static changed its size); Bal(1) x14 (13 is still 583; 14-24 give 525) lets the third logic_error copy inline its _Eos like the original (2030 -> 2032 bytes); `unsigned top` instead of uchar (xor edx,edx + cmp edx,ebx, but the original size and the loop registers) 525 -> 106 differing bytes at 2034. Left: top is edx/type cl in ours, original top cl (uchar, test cl,cl)/type dl; ~50 variants of top/type declaration/placement/use count, switch dispatch, split row/step ifs gave nothing.
+// 2026-12-06 merge review: NOT adopted: the file-static outOfMemory (a different data object than PTR_s_Out_of_memory_0050216c, which the rest of this file and the original use) and the 22 Bal(1) calls (steering is only allowed in an exact function). Kept only `unsigned top`: 587 -> 559, 2032 vs 2034 bytes. The 106-byte state (static + 22 Bal + unsigned top) is the lead if the cl/dl top/type swap is ever solved.
 int __fastcall FUN_004abf30(ImgW5* img, int, const char* name)
 {
     Bal(1);Bal(1);Bal(1);Bal(1);Bal(1);Bal(1);
@@ -148,7 +150,7 @@ int __fastcall FUN_004abf30(ImgW5* img, int, const char* name)
     img->stride=img->width*img->bytesPerPixel;
     img->pixels=(unsigned char*)PoolAlloc(img->bytesPerPixel*img->height*img->width);
     if (!img->pixels) throw std::logic_error(std::string(PTR_s_Out_of_memory_0050216c));
-    unsigned char top=(header[17]>>5)&1;
+    unsigned top=(header[17]>>5)&1;
     if (header[2]==1 || header[2]==2) {
         if (top) file.Read(img->pixels,img->bytesPerPixel*img->height*img->width);
         else {

@@ -2835,6 +2835,14 @@ draw:
 // Tried 2026-11-01 re-pass 2: 19 variants of the FUN_0048c7e0 idiom (split scaleX/color/scaleY, volatile int colour copy at both colour stores, Color declared first, volatile/plain int and float copies of x184/x510 before or inside the row loop, volatile zero, x184/x510 declared late, inline x184/x510 in the header Prints, padding array); none better than 124 insns (best other: 131-138 or worse); the original Color object lives at esp+0x14 (lowest slot) and the x184/x510 copies at esp+0x1c/0x30 are not reproduced; too far for permute.
 // Tried 2026-11-16 (round 24): 40 variants, none below 85 insns differ (1827 vs 1839): float/int/union/Vec2 copies of x184/x510 (optimised away or 114-200 insns), local decl order of y/x234/x894/best/pressed, n hoisted/while/do forms of the sort loop, scaleX/static guard/Color/scaleY interleavings.
 // 2026-12-05: car type name through the inline CarTypeName helper (the lever that made 0x48b620 exact): 605 -> 602 differing bytes, size unchanged.
+// 2026-12-06 (rung 10, t2): 602 -> 25 differing bytes, size now exact 1839. Two levers: (1) the header Prints use the
+// expressions `sx * 184.0f` / `sx * 510.0f` and the named x184/x510 are declared AFTER them (order y, x184, x234, x510, x894):
+// VC6 CSEs the header products into temps and the later locals are copies of those temps, which is the original's
+// `mov eax,[slot]; mov [new],eax` pair before the row loop (and the missing 12 bytes); (2) `color.value = X;` written in
+// each tint branch instead of through a `tint` temp raises the Color's reference count so its slot is the lowest after sy
+// ([esp+0x14]). Left: the original keeps the shared zero in ebx and n in edi in the sort block (ours zero edi, n edx) and
+// stores the Color after the EH-state byte. Tried without effect: loop forms of the sort block (ptr, while, for-init, unsigned),
+// pressed/result/best/i/Color hoisted, Color/SetScale orders, PrintRight/PrintAt inline helpers.
 int RaceMode::FUN_0048a920(int sort)
 {
     TextRenderer* text = DAT_0056b0c8->text;
@@ -2866,30 +2874,28 @@ int RaceMode::FUN_0048a920(int sort)
     float sx85 = sx * 0.85f;
     text->SetScale(sx85, sy * 0.85f);
     float y76 = sy * 76.0f;
-    float x184 = sx * 184.0f;
-    text->Print(DAT_0056b0ac, x184, y76, FUN_00405380(0x95), 0, 1.0f, 1.0f);
-    float x510 = sx * 510.0f;
-    text->Print(DAT_0056b0ac, x510, y76, FUN_00405380(0x61), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, sx * 184.0f, y76, FUN_00405380(0x95), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, sx * 510.0f, y76, FUN_00405380(0x61), 0, 1.0f, 1.0f);
     text->Print(DAT_0056b0ac, sx * 794.0f, y76, FUN_00405380(0xfb), 0, 1.0f, 1.0f);
     float y = sy * 116.0f;
+    float x184 = sx * 184.0f;
     float x234 = sx * 234.0f;
+    float x510 = sx * 510.0f;
     float x894 = sx * 894.0f;
     int best = 0;
     int i = 0;
     if (DAT_00565490 > 0) {
         Player* local = m_localPlayer;
         do {
-            DWORD tint;
             if (DAT_00565494[i] == local) {
-                tint = DAT_00508bf0;
+                color.value = DAT_00508bf0;
             } else if (i == 0) {
-                tint = DAT_00508be8;
+                color.value = DAT_00508be8;
             } else if (DAT_00565494[i]->unk40 == 0 && DAT_00501334 > 1) {
-                tint = DAT_00508bec;
+                color.value = DAT_00508bec;
             } else {
-                tint = 0xffffffff;
+                color.value = 0xffffffff;
             }
-            color.value = tint;
             text->color = color.value;
             int total = 0;
             int count = DAT_00565494[i]->unk1a50;
@@ -3522,6 +3528,14 @@ typedef void Generated_48b050();
 // Draws the championship points table after a race. With `award` set, the first six players of
 // DAT_00565494 are scored (DAT_004ff054 = 10, 6, 4, 3, 2, 1) and ranked first. Returns 1 when a key
 // press ends the screen.
+// 2026-12-06 (rung 10, t2), NOT applied (bytes worse, 774-834 vs 750): the 0x48a920 levers (header Prints with `sx * 184.0f`
+// expressions and xRank/xCar/xPoints declared after them; `color.value` written per branch) reproduce the original's
+// float temp copies before the row loop, and an `int i = 0` declared before the first Draw makes VC6 hold the zero in ebp and
+// push it as the flags argument (it reuses a register that already holds 0), as in 1.00. A row loop of
+// `Player** pp = DAT_00565494; do { ... i++; _itoa(i, rank, 10); ... pp++; } while (i < DAT_00565490);` gives the original's
+// edi cursor and `inc ebp; push ebp`. Still open: the original does not promote `this` (spilled at entry, count ebx,
+// min ebp, cursor edi); without `volatile self` ours puts `this` in a callee-saved register and shifts count/min.
+// Reusing one variable for min and the row counter changes nothing.
 int RaceMode::FUN_0048b080(int award)
 {
     TextRenderer* text = DAT_0056b0c8->text;
