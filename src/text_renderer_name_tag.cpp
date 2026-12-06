@@ -14,8 +14,8 @@ void WrappedGlyphFont::DrawNameTag(RenderDevice* device, Camera* camera, Vec3Slo
     DrawNameTagWide(device, camera, position, DAT_0057a7d8, scale);
 }
 
-// NONMATCHING: RALLYTROPHY 0x4a9b40
-// built 2294 / orig 2277 bytes, most bytes differ: the original copies the position/axes through int moves and keeps the
+// FUNCTION: RALLYTROPHY 0x4a9b40
+// Was: NONMATCHING, built 2294 / orig 2277 bytes, most bytes differ: the original copies the position/axes through int moves and keeps the
 // Vec3 cursor/lineStart in different stack slots; control flow, calls (0x40b0c0 chains) and stores follow the original. Not iterated further.
 // 2026-12-06 (rung 10, ~50 compiles): 2294 -> 2277 bytes (same size), 1692 -> 57 differing bytes. The 17 extra bytes were struct
 // copies: the original's Vec3 position/cursor copies are component-wise float assignments (VC6 turns float load/store pairs
@@ -26,6 +26,8 @@ void WrappedGlyphFont::DrawNameTag(RenderDevice* device, Camera* camera, Vec3Slo
 // so `p = text` is loaded after the test. Remaining: the original stores cursor.x before the depth fstp but sets the EH state of
 // `cursor` after it (ours hoists the state store and the lea of the operator* temp, and stores cursor.y/z late); tried cursor
 // decl at 6 positions, x/y/z split before/after depth, ctor form, px local, struct copy forms.
+// 2026-12-06 (rung 10, 2nd pass): exact. The depth is computed first, then `Vec3 cursor = *(const Vec3*)position;` (a copy-construct
+// from the position slot): the state store then lands after the copy, just before the first operator* call, as in the original.
 // PE observation: draws a wide string as camera-facing glyph quads (a player's name tag): the text is laid out along the
 // camera's right/up axes, centred on the world position, one DrawQuad per glyph.
 void WrappedGlyphFont::DrawNameTagWide(RenderDevice* device, Camera* camera, Vec3Slot* position,
@@ -40,11 +42,8 @@ void WrappedGlyphFont::DrawNameTagWide(RenderDevice* device, Camera* camera, Vec
     Vec3* up = &camera->up;
     int mirrored = device->GetRenderState(0xe);
     const float* m = device->GetViewMatrix();
-    Vec3 cursor;
-    cursor.x = position->x;
     float depth = m[6] * position->y + m[10] * position->z + m[2] * position->x + m[14];
-    cursor.y = position->y;
-    cursor.z = position->z;
+    Vec3 cursor = *(const Vec3*)position; // Vec3Slot has the layout of Vec3
     cursor -= *right * (width * 0.5f);
     cursor += *up * (height * 0.5f);
     const BYTE* argb = (const BYTE*)&color;

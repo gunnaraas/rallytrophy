@@ -2,6 +2,7 @@
 // include/unk_4303e0.h.
 // Work groups: G1 (lifecycle, menu label ctor/dtor, module-end stubs; prefix G1_), G2..G17 (see the map).
 #define GAME_FULL_LAYOUT                // the full Game class of unk_4303e0.h replaces rallytrophy.h's
+#include "debug_log.h"
 #include <string>
 #include "unk_481390.h"
 #include "unk_4843e0.h"
@@ -1057,6 +1058,7 @@ public:
 // Tried 2026-10-30 night: 20 variants (local declaration/order incl. per-rally locals and limit/rallies, tracks alias/reference/none/early, this-volatile/const alias, MenuGame* alias, for-loop, stage=rally init); none beat 380 insns (limit-first gave 377 by breaking the loop shape); VC6 keeps this=edi/state=esi/1=ebx where the original has esi/ebp/edi plus two more frame dwords.
 // Tried 2026-11-01 re-pass: 22 more variants (decl order of state/stage/rally/resumed/limit, volatile/self limit, for/while forms, per-rally locals hoisted/reordered, carClass order, batch ternary, rallies/DAT_00501468 order); all 377-386 insns, nothing closer (ternary batch 379, limit inlined into while-body 377 but shape differs); main-loop regalloc (this=esi/state=ebp/1=edi, +8 frame) still unexplained.
 // Round 16 (2026-11-15): ~45 more variants, nothing kept (381 insns / 2432 bytes unchanged). Decl scope/order of i, stages, rallies, tracks, state and limit change nothing (VC6 shares slots by liveness); case-order permutations 375 insns but +9 bytes and a new epilogue hunk; tracks assigned twice / conditionally kept in a register but added dead code (397). Root is the main-loop permutation: original state=ebp, loop vars i/cars/P=esi/edi/ebx; ours state=esi.
+// Rung 10 (2026-12-06, Sonnet): restored the 3 dropped 1.00 debug logs ('SetChampionshipUpdate' before race.unk248 = 1, 'set sound track' / 'ok' around the result == -2 exit; bytes and EH map unchanged, 2432 / 1823). Register map of the diff: original this=esi, 1=edi, state=ebp, case-3 i/cars/P=esi/edi/ebx (priority i > cars > P > state); ours state=esi, i=edi, P=ebx, cars=ebp (state outranks them). Not sensitive to state reference count (state = 1 in case 2), a later use of state, limit used after the loop, do-while vs while. 1.00 also keeps state=ebp with this spilled, so it is not a 1.01 edit.
 // Front-end race start: runs the mode / career / name / car / track screens as a state machine, creates the
 // players and runs every stage of the selected rallies (service area before each pair of stages).
 int GameG7::StartRace()
@@ -1277,6 +1279,7 @@ int GameG7::StartRace()
                 BYTE b = 0;
                 if (stages == 1) {
                     if (DAT_00501464 == 0) {
+                        DEBUG_LOG("SetChampionshipUpdate");
                         race.unk248 = 1;
                         if (rallies == 1) {
                             b = 1;
@@ -1302,7 +1305,9 @@ int GameG7::StartRace()
                 FUN_00430f60();
                 if (result != 1) {
                     if (result == -2) {
+                        DEBUG_LOG("set sound track");
                         FUN_00432b30(0, 0);
+                        DEBUG_LOG("ok");
                         return -1;
                     }
                     race.unk54 = 0;

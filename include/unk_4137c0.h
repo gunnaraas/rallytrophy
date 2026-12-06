@@ -23,7 +23,7 @@ public:
     bool Grow(unsigned int n, bool trim); // 0x402980
     void Eos(unsigned int n);          // 0x402960
     void Append(const char* s, unsigned int n); // 0x403ba0
-    void Assign(const char* s)
+    __forceinline void Assign(const char* s)
     {
         unsigned int n = strlen(s);
         if (Grow(n, true)) {
@@ -55,6 +55,8 @@ public:
 };
 class FlareString : public FlareStringBase {
 public:
+    FlareString() {}
+    __forceinline FlareString(const char* s) { Assign(s); }
     ~FlareString() { Tidy(true); }
 };
 // Same string, destructor expanded inline (the last local of the function).
