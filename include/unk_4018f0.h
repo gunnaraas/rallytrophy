@@ -52,7 +52,4 @@ public:
     MeshElem* elems;                   // 0x10
     MeshVec tint;                      // 0x14
 };
-
-// Holder with a heap pointer at +4 (dtor-like 0x401bb0).
-struct PtrHolder { int pad; void* p; int b, c; void Release(); };  // 0x401bb0
 #endif

@@ -1569,6 +1569,7 @@ void Car::PhysicsStep(float dt)
 // Pass 2026-12-03: wheel pointer `w++` as a second loop induction instead of `&c->wheel[i]`: 645 -> 464 differing bytes (753 bytes, orig 756). No gain: dead Vec3 init (771/748 bytes), arm=world init, contact int local, plain lf, left-counter loop, lastLoad pointer local.
 // Pass 2026-12-04 (size gap, not kept): W6_AddTo returning its vector, nested as the cross's first argument, gives 464 -> 462 (force add interleaves with the arg pushes as in the original, but arm is still computed before the adds); rejected as a contorted form for a 2-byte gain. No gain: ap/lp/count-down pointer inductions (740-754 bytes), asm operand locals at function scope, arm declared before dead/world, Vec3(...) temp for arm, i counted down.
 // Per wheel: spring force + anti-roll term, applied to the body force and (arm x force) torque.
+// 2026-12-05 (asm->inline-helper sweep): W6_XFORM_ADD as X87XformT with direct arguments: 464 -> 280 bytes and 753 -> 755 size (orig 756) but insdiff 61 -> 182 (transform block moves); with the old locals 463 bytes / 67 lines. Not kept.
 void Car::ApplySuspensionForces()
 {
     W6_Car* c = (W6_Car*)this;
@@ -1635,6 +1636,7 @@ void Car::ApplySuspensionForces()
 // Pass 2026-11-16: 103 -> 95 insns differ (1152 -> 1132 bytes): surfP no longer volatile (declared after nz), ly re-read as wp[-1] in the two comparisons. Open: one frame slot short (dropping `ly` entirely gives 586 bytes but 126 insns; a live t across vNew would fix it but needs a behaviour-changing use).
 // Per wheel: ground ray cast, suspension integration step (explicit spring/damper/bump stop), surface lookup.
 // 2026-12-05 (rung 10, dead-log pass): DEBUG_LOG("false contact") after the failed Surface() contact clear (1.00 position): no byte changes (1132/669), not kept.
+// 2026-12-05 (asm->inline-helper sweep): W6_XFORM_ROW as X87Xform with direct arguments: 669 -> 668 bytes, insdiff 230 -> 232; not kept.
 void Car::UpdateWheelContact()
 {
     W6_Car* c = (W6_Car*)this;
@@ -1780,6 +1782,7 @@ void Car::SetupBrakes()
 // loop register allocation. Evidence: ev_dd5399404fe4d12b8d49a8529f09c470d3a5a926f29c4ce866384c642263bd97;
 // hit-slot detail: ev_94c4b49df374c54afa3ccb2d12c5551b367a918fb3e2702ae31379d071864a29.
 // Tried 2026-11-01 re-pass: 12 variants (wheel-reset loop as separate j/countdown/pointer/volatile index, 0.02f via local, v1408 volatile mix, trans[0] volatile, pos add field-wise, body->pos store order, z20a8 order); all stay at 253 insns differ or worse (still far from the permuter range; frame slots and query-box schedule dominate).
+// 2026-12-05 (asm->inline-helper sweep): W7_TRANSFORM/W7_TRANSFORM_ADD/W7_CROSS as X87Xform/X87XformT/X87Cross with direct arguments, singly and together: neutral or worse (all: 1025 -> 1053 bytes, insdiff 274 -> 310). Not kept.
 void Car::FUN_0045cc30(StartPosition* start, void* world)
 {
     W7_Car* v = (W7_Car*)this;

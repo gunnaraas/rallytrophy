@@ -1044,6 +1044,10 @@ void FUN_004a49b0(void)
 // 2026-12-04 follow-up: tried return type unsigned short (header + SYMBOL ?FUN_004a7d30@@YGGXZ; callers still exact) plus ~17 more variants
 // (saved as ushort/int/uint, early flag read, byte low-test, reordered if): saved stays in eax with a dword store of forced; the original keeps
 // saved in ecx and does the word ops from memory. No gain, reverted to unsigned int.
+// 2026-12-05 (rung 10): the original computes forced in ONE inline-asm block: `__asm { mov ax, control; and ax, 0xfcff;
+// or ax, 0x3f; and ax, 0xf3ff; mov forced, ax; fldcw forced }` with C tests on `control` itself (no saved copy) and an
+// unsigned short return (header + SYMBOL ?FUN_004a7d30@@YGGXZ) is byte-exact (87). Not applied: a multi-instruction asm
+// block breaks the AGENTS.md rule; C forms of forced (compound/one expression/pointer re-read/inline fldcw helper) stay 78-83.
 // SYMBOL: ?FUN_004a7d30@@YGIXZ
 // original: FUN_004a7d30
 unsigned int __stdcall FUN_004a7d30(void)

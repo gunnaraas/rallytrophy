@@ -394,6 +394,7 @@ static __forceinline float LengthYZX(const Vec3& a)
 // Tried 2026-11-01 re-pass: SURFACE_BLOCK entry/sample hoisted to function-scope locals (fixes the rpm slot -0x1c, 284->249 insns); ~45 more variants (hoisted ints, decl order of i/volume/rpm/Vec3 positions, float q=0 for sum68, best at function scope) did not help; still differs: loop-index/float-temp slot swap in the engine loops, enginePos/exhaustPos slots, `xor edi,edi` before the local test, wheel-sum fxch pattern.
 // Round 16 (2026-11-15): wheel sums accumulate (double)w->v64/v6c/v70 (fld+faddp form), nIds hoisted so the local test is `local != nIds` (xor edi,edi; cmp ecx,edi); 183 -> 175 insns differ. Tried ~40 variants (zero var, best/bestId hoists, k loop counters, sum decl orders): loop-index/float-temp slot swap (-0x20/-0x24) still unmoved.
 // Car::UpdateSounds(dt): per-frame update of the speech/crash one-shots, the engine and exhaust layers and the surface loops.
+// 2026-12-05 (asm->inline-helper sweep): both TRANSFORM_ADD blocks as X87XformT with direct arguments: 1624 -> 1655 bytes, insdiff 51 -> 425. Not kept.
 void Car::FUN_00467440(int dt)
 {
     CarSoundView* v = (CarSoundView*)this;

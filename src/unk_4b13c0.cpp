@@ -52,8 +52,8 @@ SceneEntry* ModelLoader::ReadMesh(File* file, unsigned int size)
     return e;
 }
 
-// NONMATCHING: RALLYTROPHY 0x4b1640
-// reason: the matrix rep movs is issued 8 instructions earlier than in the original (613/613, 53 bytes)
+// FUNCTION: RALLYTROPHY 0x4b1640
+// Was: NONMATCHING, the matrix rep movs is issued 8 instructions earlier than in the original (613/613, 53 bytes)
 // Was: store/load scheduling of the record copies differs (592 vs 613 bytes)
 // Tried 2026-10-30 night: float locals for v (fld/fstp stores), ScenePoint struct copy for position, store reorders, flag branch flip, 14 variants (49->38 insns); still differs: new size 0x17c vs 0x178 (ShadowObject empty-dtor members pad sizeof by 4 in unk_4ba440.h) and VC6 keeps a 0 in esi instead of immediates.
 // Tried 2026-10-31 re-pass: placement new(operator new(0x178)) fixes the push size but adds a stray temp store (45 insns); volatile zero stores/Assign arg, z-local, float vs direct v.x/y/z, store reorders (38->35 with volatile w[0x16]=0, kept); still differs: VC6 keeps 0 in esi (cmp edi,esi / push esi) where the original uses test edi,edi + immediates + xor eax for 3 stores, and the ShadowObject size 0x17c vs 0x178.
@@ -71,6 +71,7 @@ SceneEntry* ModelLoader::ReadMesh(File* file, unsigned int size)
 // 2026-12-04 (rung 7): all raw w[] offsets replaced by typed ShadowObject/SceneNode/ModelPartRecord members (BITS word copies keep the integer moves); 80 -> 78 differing, 613/613, 30 statement-swap variants, same remaining diff.
 // 2026-12-04 (rung 9): 1.00 witness: 1.00 clears local.m[12..14] after the matrix rep movs (like ReadView) and reads bounds.c back from position; 1.01 clears them before the copy, with a local xor eax zero. VC6 does that for memcpy through a SceneTransform& local (/Oa: the copy is not seen to overlap the clear); a known-dest memcpy keeps the clear after, and a clear written before the copy puts 0 in esi for the whole tail. Natural sibling order (position, copy, zero chain, bounds.c, position field-wise, a, b, d) with no BITS copies: 78 -> 53, 613/613. ~1900 compiles (120 orders x 7 copy spellings, zero chain/loop/memset/helper forms, copy loops, field orders, head literals). Left: the original issues the rep movs after c.x/pos.x/a.x/c.y/pos.y (8 insns later than ours).
 // 2026-12-04 (rung 10, second pass): ~290 more variants, none below 53: block (Vector3) / operator= / field-wise forms for each of the five vector copies (243 combos), memcpy direct or through the reference at every position among the tail statements (clear-before-copy forms 242-261), bounds.c read back from position. The 1.00 code inlines the file readers and Attach, so the 1.00 -> 1.01 change may be inlining context only, not an edit of this tail. Left: same rep movs, 8 instructions early.
+// 2026-12-05 (rung 10): exact. The reference was on the wrong side: a plain memcpy into o->local and the translation clear through a ScenePoint& (not the copy through a SceneTransform&). Evidence: block signatures of the tail (which loads/stores VC6's scheduler lets pass the rep movs) showed that with the direct copy the c/position/a stores do pass it and only the clear is held back; making the clear the access VC6 cannot see overlapping releases it too. ~35 compiles; the same form in ReadView is worse (46, its clear stays after the copy).
 void ModelLoader::ReadLight(File* file)
 {
     ModelPartRecord* rec = FUN_004af730(file);
@@ -106,11 +107,11 @@ void ModelLoader::ReadLight(File* file)
         o->f158 = 10000.0f;
     ((ModelRecordString*)&o->name)->Assign(*(std::string*)rec, 0, std::string::npos);
     o->position = *(ScenePoint*)&rec->first;
-    // Copied through a reference: under /Oa (no aliasing) VC6 then moves the translation clear AHEAD of the copy, as
-    // the 1.01 code does, so the copied translation is what survives (1.00 cleared it after the copy).
-    SceneTransform& local = o->local;
-    memcpy(&local, &rec->transform, sizeof(SceneTransform));
-    o->local.m[12] = o->local.m[13] = o->local.m[14] = 0;
+    memcpy(&o->local, &rec->transform, sizeof(SceneTransform));
+    // The translation row is cleared through a reference: under /Oa VC6 does not see it overlap the copy and
+    // issues the clear first, as the 1.01 code does, so the copied translation survives (1.00 cleared it after).
+    ScenePoint& translation = *(ScenePoint*)&o->local.m[12];
+    translation.x = translation.y = translation.z = 0;
     o->boundsA.c = *(ScenePoint*)&rec->first;
     o->position.x = rec->first.x;
     o->position.y = rec->first.y;

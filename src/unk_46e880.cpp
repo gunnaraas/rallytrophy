@@ -130,6 +130,7 @@ inline float Dot(const Vec3& a, const Vec3& b) { return (a.y * b.y + a.z * b.z) 
 // still differ.
 // Draws the glow quad when the light is in front of the camera and faces it.
 // 2026-12-05 (math.h f-wrapper sweep): sqrtf/powf singly: no byte change (11); both: 17; not kept.
+// 2026-12-05 (rung 10, after the CityLight ctor went exact with sub-object members): no gain, 11 B kept; ~230 compiles. Vec3-returning sum helpers (`return Vec3(a.x + b.x, ...)`, forceinline/inline/local-return; named temps t/d, repeated calls, chained assigns, 6 statement orders, p+r and r+p): 238+ B at 1158-1175 bytes (real Vec3 temporaries; the original has none). Reference helpers `SetSum(q, p, r)` / `SetDiff(q, p, r)` with `+= u` / `-= u` (operator or AddTo/SubFrom helper, 16 mixes x 4 Dot forms x both operand orders) in the natural quad order: 18 B at 1124 bytes, all x87 operand tie-breaks (Dot x term, r.y + p.y, r.z + p.z, quad[0].y/z += u) plus the quad[3].y int copy two slots early; other statement orders 101+ B. Not tried: inline members on Vec3/EffectVertex themselves (shared headers).
 void CarLight::Render(RenderDevice* device, Camera* camera)
 {
     Vec3 v;

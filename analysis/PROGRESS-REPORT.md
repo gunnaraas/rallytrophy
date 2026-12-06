@@ -11,19 +11,19 @@ conventions are in [`NOTES.md`](NOTES.md); the work queue and log are in
 ## Progress
 
 <!-- progress:begin -->
-_Updated 2026-12-05 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
+_Updated 2026-12-06 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 1950 / 2085 (93.53%) | 497,800 / 742,384 (67.05%) |
-| &nbsp;&nbsp;of which C++ | 1936 / 2085 (92.85%) | 490,356 / 742,384 (66.05%) |
+| Byte-exact | 1959 / 2085 (93.96%) | 504,408 / 742,384 (67.94%) |
+| &nbsp;&nbsp;of which C++ | 1945 / 2085 (93.29%) | 496,964 / 742,384 (66.94%) |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 14 | 7,444 |
-| Written, not yet exact | 135 | 244,584 |
+| Written, not yet exact | 126 | 237,976 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     ████████████████████░░░░░░░░░░ 66.05% of code bytes
-exact   ████████████████████░░░░░░░░░░ 67.05% of code bytes
+C++     ████████████████████░░░░░░░░░░ 66.94% of code bytes
+exact   ████████████████████░░░░░░░░░░ 67.94% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -33,17 +33,17 @@ Progress by module (ranges in `analysis/modules.csv`):
 
 | Module | Range | Exact / written / total | % exact | % written | |
 |---|---|---|---|---|---|
-| Startup helpers | `0x401000`–`0x404d50` | 62 / 66 / 66 | 78.1% | 100.0% | `████████████` |
+| Startup helpers | `0x401000`–`0x404d50` | 63 / 66 / 66 | 78.4% | 100.0% | `████████████` |
 | Language / text table | `0x404d50`–`0x405580` | 13 / 13 / 13 | 100.0% | 100.0% | `████████████` |
 | Config files | `0x405580`–`0x409690` | 32 / 34 / 34 | 91.3% | 100.0% | `████████████` |
-| Stage scene and collision | `0x409690`–`0x420490` | 176 / 201 / 201 | 34.5% | 100.0% | `████████████` |
+| Stage scene and collision | `0x409690`–`0x420490` | 179 / 201 / 201 | 37.6% | 100.0% | `████████████` |
 | StageTable/control/credits screens | `0x420490`–`0x4266c0` | 37 / 39 / 39 | 80.3% | 100.0% | `████████████` |
 | Mode select screen | `0x4266c0`–`0x427600` | 9 / 9 / 9 | 100.0% | 100.0% | `████████████` |
 | Game settings screen | `0x427600`–`0x4295c0` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |
 | Graphics options screen | `0x4295c0`–`0x42c2b0` | 11 / 12 / 12 | 98.5% | 100.0% | `████████████` |
 | High score screen | `0x42c2b0`–`0x42e930` | 12 / 12 / 12 | 100.0% | 100.0% | `████████████` |
 | Load game screen | `0x42e930`–`0x4303e0` | 10 / 10 / 10 | 100.0% | 100.0% | `████████████` |
-| Game object | `0x4303e0`–`0x437ea0` | 47 / 50 / 50 | 81.1% | 100.0% | `████████████` |
+| Game object | `0x4303e0`–`0x437ea0` | 48 / 50 / 50 | 86.3% | 100.0% | `████████████` |
 | MenuScreen base | `0x437ea0`–`0x439080` | 59 / 59 / 59 | 100.0% | 100.0% | `████████████` |
 | Rect helpers | `0x439080`–`0x439170` | 5 / 5 / 5 | 100.0% | 100.0% | `████████████` |
 | MenuScreenA48 | `0x439170`–`0x43a390` | 9 / 9 / 9 | 100.0% | 100.0% | `████████████` |
@@ -82,7 +82,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Spring follower | `0x46d720`–`0x46d830` | 5 / 5 / 5 | 100.0% | 100.0% | `████████████` |
 | Car rain | `0x46d830`–`0x46e850` | 8 / 9 / 9 | 74.2% | 100.0% | `████████████` |
 | Car light glows | `0x46e850`–`0x46eec0` | 12 / 13 / 13 | 28.5% | 100.0% | `████████████` |
-| City lens flares | `0x46eec0`–`0x46fa80` | 4 / 6 / 6 | 5.4% | 100.0% | `████████████` |
+| City lens flares | `0x46eec0`–`0x46fa80` | 5 / 6 / 6 | 40.6% | 100.0% | `████████████` |
 | Water animator | `0x46fa80`–`0x46fdf0` | 6 / 6 / 6 | 100.0% | 100.0% | `████████████` |
 | Car shadows (ParallelShadow) | `0x46fdf0`–`0x472c90` | 66 / 69 / 69 | 43.1% | 100.0% | `████████████` |
 | Rain and view-matrix inverse | `0x472c90`–`0x4741a0` | 9 / 10 / 10 | 37.7% | 100.0% | `████████████` |
@@ -106,7 +106,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Replay race mode | `0x48f130`–`0x48f670` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |
 | Ghost race mode | `0x48f670`–`0x48fe20` | 18 / 18 / 18 | 100.0% | 100.0% | `████████████` |
 | Record table (highscores) | `0x48fe20`–`0x490950` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |
-| Player | `0x490950`–`0x491fb0` | 29 / 32 / 32 | 85.2% | 100.0% | `████████████` |
+| Player | `0x490950`–`0x491fb0` | 31 / 32 / 32 | 93.6% | 100.0% | `████████████` |
 | Race session | `0x491fb0`–`0x4952e0` | 12 / 14 / 14 | 32.0% | 100.0% | `████████████` |
 | Game controllers / DirectInput | `0x4952e0`–`0x498360` | 48 / 51 / 51 | 80.6% | 100.0% | `████████████` |
 | Sound (Miles) | `0x498360`–`0x49b630` | 43 / 49 / 49 | 68.0% | 100.0% | `████████████` |
@@ -118,7 +118,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Static-initialiser-only files | `0x4a16a0`–`0x4a1760` | 8 / 8 / 8 | 100.0% | 100.0% | `████████████` |
 | WinMain / setup | `0x4a1760`–`0x4a4b10` | 44 / 45 / 45 | 96.2% | 100.0% | `████████████` |
 | File / archive I/O | `0x4a4b10`–`0x4a6600` | 27 / 28 / 28 | 81.3% | 100.0% | `████████████` |
-| Engine image/font/model files | `0x4a9b60`–`0x4b2830` | 63 / 73 / 73 | 58.4% | 100.0% | `████████████` |
+| Engine image/font/model files | `0x4a9b60`–`0x4b2830` | 64 / 73 / 73 | 60.3% | 100.0% | `████████████` |
 | Scene-object base | `0x4b2830`–`0x4b3050` | 14 / 14 / 14 | 100.0% | 100.0% | `████████████` |
 | Collision geometry | `0x4b3050`–`0x4b44e0` | 1 / 6 / 6 | 8.4% | 100.0% | `████████████` |
 | Bounding-sphere geometry | `0x4b47e0`–`0x4b5110` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |

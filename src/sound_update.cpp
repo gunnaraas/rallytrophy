@@ -34,6 +34,7 @@ static inline void InvertRigid(Matrix& matrix)
 // Per-frame update: master volume, speech queue, listener view matrix, then
 // 3D source culling. With more audible sources than 3D voices, sources are
 // ranked by distance-based priority and only the best ones get voices.
+// 2026-12-05 (asm->inline-helper sweep): both TRANSFORM_POINT sites as X87Xform with direct arguments: 970 -> 974 bytes, insdiff 315 -> 321. Not kept.
 void T_56b0b0::Update()
 {
     if (m_disabled) {

@@ -6,8 +6,7 @@
 <rect x="20" y="120" width="1160" height="36" fill="#484f58"/>
 <rect x="20.0" y="120" width="0.6" height="36" fill="#3fb950"/>
 <rect x="20.4" y="120" width="0.6" height="36" fill="#3fb950"/>
-<rect x="20.9" y="120" width="3.5" height="36" fill="#3fb950"/>
-<rect x="24.5" y="120" width="0.6" height="36" fill="#e3b341"/>
+<rect x="20.9" y="120" width="3.6" height="36" fill="#3fb950"/>
 <rect x="24.7" y="120" width="0.6" height="36" fill="#3fb950"/>
 <rect x="25.0" y="120" width="3.1" height="36" fill="#e3b341"/>
 <rect x="28.1" y="120" width="1.0" height="36" fill="#3fb950"/>
@@ -85,7 +84,8 @@
 <rect x="162.7" y="120" width="0.6" height="36" fill="#3fb950"/>
 <rect x="163.0" y="120" width="1.6" height="36" fill="#3fb950"/>
 <rect x="164.8" y="120" width="1.6" height="36" fill="#3fb950"/>
-<rect x="166.4" y="120" width="7.4" height="36" fill="#e3b341"/>
+<rect x="166.4" y="120" width="3.1" height="36" fill="#e3b341"/>
+<rect x="169.5" y="120" width="4.3" height="36" fill="#3fb950"/>
 <rect x="173.9" y="120" width="0.6" height="36" fill="#3fb950"/>
 <rect x="174.0" y="120" width="7.1" height="36" fill="#e3b341"/>
 <rect x="181.0" y="120" width="2.4" height="36" fill="#3fb950"/>
@@ -121,9 +121,7 @@
 <rect x="315.0" y="120" width="14.3" height="36" fill="#3fb950"/>
 <rect x="329.4" y="120" width="3.7" height="36" fill="#e3b341"/>
 <rect x="333.1" y="120" width="2.8" height="36" fill="#e3b341"/>
-<rect x="335.9" y="120" width="12.1" height="36" fill="#3fb950"/>
-<rect x="347.9" y="120" width="2.4" height="36" fill="#e3b341"/>
-<rect x="350.4" y="120" width="21.5" height="36" fill="#3fb950"/>
+<rect x="335.9" y="120" width="36.0" height="36" fill="#3fb950"/>
 <rect x="371.9" y="120" width="1.2" height="36" fill="#3fb950"/>
 <rect x="373.2" y="120" width="5.4" height="36" fill="#3fb950"/>
 <rect x="378.6" y="120" width="7.5" height="36" fill="#e3b341"/>
@@ -178,9 +176,7 @@
 <rect x="689.6" y="120" width="1.6" height="36" fill="#e3b341"/>
 <rect x="691.2" y="120" width="5.3" height="36" fill="#3fb950"/>
 <rect x="696.5" y="120" width="1.7" height="36" fill="#e3b341"/>
-<rect x="698.2" y="120" width="0.6" height="36" fill="#3fb950"/>
-<rect x="698.3" y="120" width="1.6" height="36" fill="#e3b341"/>
-<rect x="699.9" y="120" width="0.6" height="36" fill="#3fb950"/>
+<rect x="698.2" y="120" width="1.9" height="36" fill="#3fb950"/>
 <rect x="700.1" y="120" width="2.7" height="36" fill="#e3b341"/>
 <rect x="702.8" y="120" width="5.7" height="36" fill="#3fb950"/>
 <rect x="708.5" y="120" width="5.0" height="36" fill="#e3b341"/>
@@ -225,12 +221,9 @@
 <rect x="876.6" y="120" width="7.1" height="36" fill="#3fb950"/>
 <rect x="883.7" y="120" width="3.2" height="36" fill="#e3b341"/>
 <rect x="887.0" y="120" width="2.2" height="36" fill="#3fb950"/>
-<rect x="889.2" y="120" width="16.7" height="36" fill="#3fb950"/>
-<rect x="906.0" y="120" width="0.6" height="36" fill="#e3b341"/>
-<rect x="906.1" y="120" width="2.9" height="36" fill="#3fb950"/>
+<rect x="889.2" y="120" width="19.8" height="36" fill="#3fb950"/>
 <rect x="909.0" y="120" width="0.6" height="36" fill="#e3b341"/>
-<rect x="909.6" y="120" width="0.7" height="36" fill="#3fb950"/>
-<rect x="910.3" y="120" width="0.6" height="36" fill="#e3b341"/>
+<rect x="909.6" y="120" width="1.3" height="36" fill="#3fb950"/>
 <rect x="910.9" y="120" width="4.5" height="36" fill="#3fb950"/>
 <rect x="915.4" y="120" width="4.8" height="36" fill="#e3b341"/>
 <rect x="920.2" y="120" width="3.1" height="36" fill="#3fb950"/>
@@ -323,8 +316,8 @@
 <rect x="1097.0" y="120" width="5.9" height="36" fill="#3fb950"/>
 <rect x="1103.4" y="120" width="2.1" height="36" fill="#3fb950"/>
 <rect x="1105.5" y="120" width="2.0" height="36" fill="#e3b341"/>
-<rect x="1107.5" y="120" width="0.9" height="36" fill="#3fb950"/>
-<rect x="1108.4" y="120" width="1.3" height="36" fill="#e3b341"/>
+<rect x="1107.5" y="120" width="1.9" height="36" fill="#3fb950"/>
+<rect x="1109.4" y="120" width="0.6" height="36" fill="#e3b341"/>
 <rect x="1109.8" y="120" width="0.6" height="36" fill="#3fb950"/>
 <rect x="1110.3" y="120" width="1.5" height="36" fill="#e3b341"/>
 <rect x="1111.7" y="120" width="3.5" height="36" fill="#3fb950"/>
@@ -574,8 +567,8 @@
 <text x="20" y="210" font-size="16" font-weight="600" fill="#e6edf3">Progress by module (share of code bytes)</text>
 <text x="260" y="240" text-anchor="end" fill="#e6edf3">1. Startup helpers</text>
 <rect x="270" y="226" width="740" height="18" rx="2" fill="#484f58"/>
-<rect x="270" y="226" width="578.2" height="18" fill="#3fb950"/>
-<rect x="848.2" y="226" width="161.8" height="18" fill="#e3b341"/>
+<rect x="270" y="226" width="579.9" height="18" fill="#3fb950"/>
+<rect x="849.9" y="226" width="160.1" height="18" fill="#e3b341"/>
 <text x="1018" y="240" fill="#e6edf3">78% exact / 100% written</text>
 <text x="260" y="266" text-anchor="end" fill="#e6edf3">2. Language / text table</text>
 <rect x="270" y="252" width="740" height="18" rx="2" fill="#484f58"/>
@@ -588,9 +581,9 @@
 <text x="1018" y="292" fill="#e6edf3">91% exact / 100% written</text>
 <text x="260" y="318" text-anchor="end" fill="#e6edf3">4. Stage scene and collision</text>
 <rect x="270" y="304" width="740" height="18" rx="2" fill="#484f58"/>
-<rect x="270" y="304" width="255.1" height="18" fill="#3fb950"/>
-<rect x="525.1" y="304" width="484.9" height="18" fill="#e3b341"/>
-<text x="1018" y="318" fill="#e6edf3">34% exact / 100% written</text>
+<rect x="270" y="304" width="278.4" height="18" fill="#3fb950"/>
+<rect x="548.4" y="304" width="461.6" height="18" fill="#e3b341"/>
+<text x="1018" y="318" fill="#e6edf3">38% exact / 100% written</text>
 <text x="260" y="344" text-anchor="end" fill="#e6edf3">5. StageTable/control/credits screens</text>
 <rect x="270" y="330" width="740" height="18" rx="2" fill="#484f58"/>
 <rect x="270" y="330" width="594.3" height="18" fill="#3fb950"/>
@@ -619,9 +612,9 @@
 <text x="1018" y="474" fill="#e6edf3">100% exact / 100% written</text>
 <text x="260" y="500" text-anchor="end" fill="#e6edf3">11. Game object</text>
 <rect x="270" y="486" width="740" height="18" rx="2" fill="#484f58"/>
-<rect x="270" y="486" width="600.0" height="18" fill="#3fb950"/>
-<rect x="870.0" y="486" width="140.0" height="18" fill="#e3b341"/>
-<text x="1018" y="500" fill="#e6edf3">81% exact / 100% written</text>
+<rect x="270" y="486" width="638.3" height="18" fill="#3fb950"/>
+<rect x="908.3" y="486" width="101.7" height="18" fill="#e3b341"/>
+<text x="1018" y="500" fill="#e6edf3">86% exact / 100% written</text>
 <text x="260" y="526" text-anchor="end" fill="#e6edf3">12. MenuScreen base</text>
 <rect x="270" y="512" width="740" height="18" rx="2" fill="#484f58"/>
 <rect x="270" y="512" width="740.0" height="18" fill="#3fb950"/>
@@ -792,9 +785,9 @@
 <text x="1018" y="1488" fill="#e6edf3">28% exact / 100% written</text>
 <text x="260" y="1514" text-anchor="end" fill="#e6edf3">50. City lens flares</text>
 <rect x="270" y="1500" width="740" height="18" rx="2" fill="#484f58"/>
-<rect x="270" y="1500" width="40.3" height="18" fill="#3fb950"/>
-<rect x="310.3" y="1500" width="699.7" height="18" fill="#e3b341"/>
-<text x="1018" y="1514" fill="#e6edf3">5% exact / 100% written</text>
+<rect x="270" y="1500" width="300.2" height="18" fill="#3fb950"/>
+<rect x="570.2" y="1500" width="439.8" height="18" fill="#e3b341"/>
+<text x="1018" y="1514" fill="#e6edf3">41% exact / 100% written</text>
 <text x="260" y="1540" text-anchor="end" fill="#e6edf3">51. Water animator</text>
 <rect x="270" y="1526" width="740" height="18" rx="2" fill="#484f58"/>
 <rect x="270" y="1526" width="740.0" height="18" fill="#3fb950"/>
@@ -901,9 +894,9 @@
 <text x="1018" y="2112" fill="#e6edf3">100% exact / 100% written</text>
 <text x="260" y="2138" text-anchor="end" fill="#e6edf3">74. Player</text>
 <rect x="270" y="2124" width="740" height="18" rx="2" fill="#484f58"/>
-<rect x="270" y="2124" width="630.6" height="18" fill="#3fb950"/>
-<rect x="900.6" y="2124" width="109.4" height="18" fill="#e3b341"/>
-<text x="1018" y="2138" fill="#e6edf3">85% exact / 100% written</text>
+<rect x="270" y="2124" width="692.4" height="18" fill="#3fb950"/>
+<rect x="962.4" y="2124" width="47.6" height="18" fill="#e3b341"/>
+<text x="1018" y="2138" fill="#e6edf3">94% exact / 100% written</text>
 <text x="260" y="2164" text-anchor="end" fill="#e6edf3">75. Race session</text>
 <rect x="270" y="2150" width="740" height="18" rx="2" fill="#484f58"/>
 <rect x="270" y="2150" width="237.2" height="18" fill="#3fb950"/>
@@ -958,9 +951,9 @@
 <text x="1018" y="2424" fill="#e6edf3">81% exact / 100% written</text>
 <text x="260" y="2450" text-anchor="end" fill="#e6edf3">86. Engine image/font/model files</text>
 <rect x="270" y="2436" width="740" height="18" rx="2" fill="#484f58"/>
-<rect x="270" y="2436" width="432.3" height="18" fill="#3fb950"/>
-<rect x="702.3" y="2436" width="307.7" height="18" fill="#e3b341"/>
-<text x="1018" y="2450" fill="#e6edf3">58% exact / 100% written</text>
+<rect x="270" y="2436" width="446.4" height="18" fill="#3fb950"/>
+<rect x="716.4" y="2436" width="293.6" height="18" fill="#e3b341"/>
+<text x="1018" y="2450" fill="#e6edf3">60% exact / 100% written</text>
 <text x="260" y="2476" text-anchor="end" fill="#e6edf3">87. Scene-object base</text>
 <rect x="270" y="2462" width="740" height="18" rx="2" fill="#484f58"/>
 <rect x="270" y="2462" width="740.0" height="18" fill="#3fb950"/>

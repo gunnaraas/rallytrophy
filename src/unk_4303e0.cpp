@@ -2396,53 +2396,6 @@ public:
     UIRect* noRect;                    // 0x139474
 };
 
-// A std::string seen through its layout: _Tidy (0x402700), _Grow (0x402980) and _Eos (0x402960) stay out of line,
-// the rest is expanded inline as in the original. The default allocator argument is the allocator-byte read.
-void G13_Xlen();                       // 0x4bd00b: throws length_error
-class G13_String {
-public:
-    G13_String(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
-    {
-        Tidy(false);
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            memcpy(ptr, s, n);
-            len = n;
-            ptr[n] = 0;
-        }
-    }
-    ~G13_String()
-    {
-        if (ptr == 0) {
-        } else if (((unsigned char*)ptr)[-1] == 0 || ((unsigned char*)ptr)[-1] == 255) {
-            alloc.deallocate(ptr - 1, reserve + 2);
-        } else {
-            --((unsigned char*)ptr)[-1];
-        }
-        ptr = 0, len = 0, reserve = 0;
-    }
-    void Append(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (std::string::npos - len <= n) {
-            G13_Xlen();
-        }
-        unsigned int t;
-        if (0 < n && Grow(t = n + len, false)) {
-            std::char_traits<char>::copy(ptr + len, s, n);
-            Eos(t);
-        }
-    }
-    void Tidy(bool built);             // 0x402700
-    bool Grow(unsigned int n, bool trim); // 0x402980
-    void Eos(unsigned int n);          // 0x402960
-    const char* c_str() const { return ptr ? ptr : ""; }
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int reserve;
-};
-
 // The mouse-warp temporary: inline constructor and empty destructor.
 struct G13_WarpPoint {
     G13_WarpPoint(float px, float py)
@@ -2454,7 +2407,8 @@ struct G13_WarpPoint {
     float x, y;
 };
 
-// NONMATCHING: RALLYTROPHY 0x436250
+// FUNCTION: RALLYTROPHY 0x436250
+// Was: NONMATCHING, 1605/1605 with 4 bytes (prologue wait/choice store order against the back-edge 1/0 reload order).
 // Tried 2026-10-30 night: G14-style draw block (Color + shared x,y declared first), String::Append with a named grow-size
 // local and char_traits::copy, ClearKeys before the final stores, local declaration orders, permute -r 20; only the
 // `mov edi,1 / xor ebx,0` order after the string dtor at the loop back-edge still differs (2 insns, no source cause found).
@@ -2478,11 +2432,12 @@ struct G13_WarpPoint {
 // 2026-12-04 rung 10 (agent, ~330 compiles): still 4 bytes (choice-first; wait-first gives the right prologue and a swapped back-edge, 6). Fixed a masked bug: the exit stores are ba20 then ba24 in the original (relocation targets, which match.py does not compare); warp points now use the twin's (x, y) shape through wx/wy locals, same bytes. Rule refined: the 0/1 register temps are created in order of first occurrence in the entry block's final IL (dword/byte store, call arg, ==1/>=1 compare, &1, EH state store count; +1/-1/<<1/!x and anything after `wait = 0` or in the loop do not) and everything instruction-less is removed before that walk: dead/overwritten/partial-overlap stores, constant conditions, identical-arm branches, empty inline ctors/calls taking 1, late-folding zero expressions, struct/union/array/static forms, dead loop counters. Placement after 0x4360c0, original function order and loop spelling (un-rotated family only) change nothing; no third witness of this reload pair in the binary. Open: a source form that creates the 1 before `wait = 0` without an instruction.
 // 2026-12-04 rung 10 (agent, ~125 compiles): tree-shape lead does not transfer: for the 0/1 temps the order follows EVALUATION order, not tree shape (`wait = (choice = 1, 0)`, Pick(choice = 1, 0) -> choice store first, 4; `choice = (wait = 0, 1)`, Locals(choice = 1, wait = 0) (args run right to left) -> wait first, back-edge swapped, 6). Prologue stores always follow IL order (all 6 orders checked). Also removed before the walk (6 bytes): inline Zero()/Dec(1)/Not(1)/Ret() returns, At(&wait, 1) / Fill / memset-loop helpers, x&0 / x-x / (x|1)&0 inits, overwritten one-member struct and Color(1) member stores, a running flag cleared at the breaks (threaded away), for/if/switch-wrapped inits; real 1-stores anywhere in the loop or after it never flip the back-edge, and an entry-block EH state store (Color declared first) counts as a 0. Body probe: the twin's Enter branch (no ba20/ba24 clears) plus its string swaps the 0/1 registers to the twin's (ebx=1, edi=0), and the twin keeps wait-first + 0-first back-edge, so the target's extra first-occurrence 1 is something the twin lacks; G14_Str-style ctor (`str() = s`) gives the same 1605/4-6 bytes.
 // 2026-12-05 rung 10 (agent, 0 new compiles): still 4 bytes; analysis only, budget went to 0x430f60. Untested lead: twin 0x4368a0 keeps the string ctor's assign out of line where this one inlines it, so the inline-budget lever that closed 0x430f60 (which helpers are inline vs open-coded) may apply here too.
+// 2026-12-05 rung 10 (agent, ~95 compiles): exact. Real std::string (ctor, += twice, c_str) replaces the G13_String hand twin (class deleted), the five text colours go through the house inline TextRenderer::SetColorObj, and the last two colour assignments are Color temporaries; with that inline mix VC6 expands the string members as the original does AND reloads 1 before 0 at the back-edge with the natural wait, choice, first order. So the "surviving 1 before wait = 0" was never in the entry block: the reload order also depends on which inline expansions the body contains (the hand twin bypassed that). Found by a 6x6 grid (SetColorObj at the last k sites x Color temporaries at the last j assignments): k >= 4, j = 2 is the only 1605-byte cell. Real std::string plus 9-14 discarded size() calls gives the old twin's bytes exactly, so padding alone does not do it.
 int GameObj::FUN_00436250(MenuScreen* screen)
 {
     float x, y;
-    int choice = 1;
     int wait = 0;
+    int choice = 1;
     int first = 1;
     Color color;
     DAT_0056b0bc->ClearKeys();
@@ -2549,32 +2504,34 @@ int GameObj::FUN_00436250(MenuScreen* screen)
         y = DAT_0056aeac * 350.0f;
         color.value = DAT_00508c04;
         TextRenderer* t = text;
-        t->color = color.value;
+        t->SetColorObj(color);
         x = DAT_0056aea8 * 512.0f - t->GetWidth(FUN_00405380(0xa2), 0) * 0.5f;
         t->Print(DAT_0056b0ac, x, y, FUN_00405380(0xa2), 0, 1.0f, 1.0f);
-        G13_String line(FUN_00405380(0x22));
-        line.Append("/");
-        line.Append(FUN_00405380(0x23));
+        std::string line(FUN_00405380(0x22));
+        line += "/";
+        line += FUN_00405380(0x23);
         y = DAT_0056aeac * 387.0f;
         const char* p = line.c_str();
         x = DAT_0056aea8 * 512.0f - t->GetWidth(p, 0) * 0.5f;
         if (choice == 0) {
             color.value = DAT_00508c0c;
         }
-        t->color = color.value;
+        t->SetColorObj(color);
         t->Print(DAT_0056b0ac, x, y, FUN_00405380(0x22), 0, 1.0f, 1.0f);
         color.value = DAT_00508c04;
-        t->color = color.value;
+        t->SetColorObj(color);
         x = x + t->GetWidth(FUN_00405380(0x22), 0);
         t->Print(DAT_0056b0ac, x, y, "/", 0, 1.0f, 1.0f);
         x = x + t->GetWidth("/", 0);
+        // fakematch: these last two colours are assigned as Color temporaries (the earlier ones store the member);
+        // the two extra inline constructor calls set the inline budget that decides how the string members expand.
         if (choice == 1) {
-            color.value = DAT_00508c0c;
+            color = Color(DAT_00508c0c);
         }
-        t->color = color.value;
+        t->SetColorObj(color);
         t->Print(DAT_0056b0ac, x, y, FUN_00405380(0x23), 0, 1.0f, 1.0f);
-        color.value = DAT_00508c04;
-        t->color = color.value;
+        color = Color(DAT_00508c04);
+        t->SetColorObj(color);
         FUN_00435430(*((MouseInput*)DAT_0056b0c0)->GetPosition());
         DAT_0056b0ac->EndScene();
         DAT_0056b0ac->Present();

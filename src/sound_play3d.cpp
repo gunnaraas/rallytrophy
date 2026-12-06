@@ -20,6 +20,7 @@
 // Plays a 3D source on its voice or on a free 3D voice, positioned in
 // listener space (m_view) by an inline x87 transform.
 // original: T_56b0b0::Play3D
+// 2026-12-05 (asm->inline-helper sweep): TRANSFORM_POINT as X87Xform with direct arguments: same 89 bytes / 62 insdiff lines, not kept.
 void T_56b0b0::Play3D(SoundSource* source)
 {
     if (m_paused || m_disabled) {

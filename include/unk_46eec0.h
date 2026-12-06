@@ -4,6 +4,7 @@
 #ifndef UNK_46EEC0_H
 #define UNK_46EEC0_H
 #include "scene_object.h"
+#include "unk_46e880.h"             // CullSphere
 
 // A ViewMat with the composition 0x4b55e0 (thiscall, ret 4): this = this * m, the translation row
 // of m added to this's own translation.
@@ -12,9 +13,12 @@ public:
     void Concat(const ViewMat& m);     // 0x4b55e0
 };
 
-// A plain float triple (no ctor/dtor, so that it adds no unwind state to the owner).
+// A plain float triple (no ctor/dtor, so that it adds no unwind state to the owner). Copies and clears go
+// through the inline members: with them VC6 keeps the original's store schedule in the CityLight ctor.
 struct Point3 {
     float x, y, z;
+    void Set(const Point3& s) { x = s.x; y = s.y; z = s.z; }
+    void Clear() { x = y = z = 0; }
 };
 
 // A 4x4 float matrix copied as one block (rep movsd); the translation row is also addressed as a Point3.
@@ -52,10 +56,8 @@ public:
     BYTE unk8c[4];
     Point3 position;                   // 0x90: world position of the lamp
     BYTE unk9c[0xb8 - 0x9c];
-    int unkb8, unkbc, unkc0;           // 0xb8: zeroed by the ctor
-    float unkc4, unkc8;                // 0xc4: 3.0
-    BYTE flags;                        // 0xcc
-    BYTE unkcd[0x114 - 0xcd];
+    CullSphere bounds;                 // 0xb8: centre 0, radii 3.0
+    BYTE unkd0[0x114 - 0xd0];
     BYTE nameStorage[0x10];            // 0x114: std::string name (constructed by the base)
     std::string& Name() { return *(std::string*)nameStorage; }
     Sprite* glow;                      // 0x124: the glow material (Stage+0x6b4), shared by all lamps

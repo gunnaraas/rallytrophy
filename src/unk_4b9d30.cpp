@@ -21,6 +21,7 @@ struct V3Sub { float x, y, z; float* Sub(float* out, const float* o) const; }; /
 // Pass 2026-11-13: cam via cam->matB for x/z, (float)sqrt in all DAT/sqrt (fdivr mem form), up[] declared then assigned (269 -> 260 insns differ, 1278 -> 1228 bytes, size 1713 -> 1710); declaration order of tmp/d/up/u and operand order of the invBody/invCam translation sums change nothing; len stays on the x87 stack (original spills it to a temp), pointer-local hoist before len interleaves like the original but loses insns.
 // 2026-11-18: a/u normalises in ContactList form (double held y/z, sqrt assigned back into the first-loaded double, float copy ukf for u[0]) reproduce the original's fsqrt/fstp st(2)/fstp st(0) cores: raw 596 -> 580, 1710 -> 1722 bytes. Failed: same form or inline Len/operator*= members or by-value Len3 on d (598-607), swapped len term order and double zl for len (no gain).
 // 2026-12-05 (math.h f-wrapper sweep): 1225 -> 1224 bytes (1722 vs 1750), 594 -> 484 insdiff lines: `sqrtf` in the d[] normalise (s = DAT_004e1348 / sqrtf(..)); the a/u normalise site stays (float)sqrt (1226 bytes as sqrtf).
+// 2026-12-05 (asm->inline-helper sweep): the centre transform block as X87XformT(&w.x, centre, body->matA, body->pos): 1224 -> 1297 bytes (1716 size), insdiff 486 -> 594; with the old mA/mT/mO/mP locals passed in it is byte-identical. Not kept.
 void ShadowUpdater::Update(ShadowBody* body, ShadowBody* cam, const float* centre, float radius)
 {
     Mat4Local invBody, invCam, prod, invProd;

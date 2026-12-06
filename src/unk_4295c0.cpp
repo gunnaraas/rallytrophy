@@ -330,6 +330,9 @@ extern float DAT_005012f8;             // draw distance
 // xor/mov cl. Tried masks, BYTE/char/int bitfields (8-bit int bitfield: 162 bytes). Was an asm transcription until 2026-12-03.
 // 2026-12-04 (size-gap pass, ~45 cycles): MSVC folds every `(x & 0xff) >> 2 & 1` spelling (locals, %/ forms, __forceinline helpers,
 // volatile, store/reload, 8/16-bit bitfield structs) to `(x>>2)&1` (159 bytes) or a byte load (161). Only a non-inlined helper keeps the `and`.
+// 2026-12-05 rung 10 (~60 bench compiles, nothing kept): no matched function in the exe has `mov r,[mem]; and r,0xff` except
+// byte parameters (stack dwords, e.g. ByteToUnit 0x465e40). Still folded: 4-byte struct copies + BYTE member/bitfield,
+// int locals, `%256`, `?1:0`, `!=0`, bool/char/enum/bitfield types, inline helpers with BYTE/int and shift-count params.
 void MenuScreen2A8::FUN_0042a210(int arg)
 {
     DAT_005012e4 = ((BYTE)*DAT_0056b0ac->GetCaps() >> 2) & 1; // bit 2: render-to-texture support

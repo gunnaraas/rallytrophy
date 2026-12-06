@@ -1438,3 +1438,19 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
     takes the most recently created free slot, else a new one; address-taken locals never share.
   - math.h f-wrappers (sqrtf/powf/sinf/cosf/atanf) swept over all NONMATCHING functions: small gains in five, none exact;
     floorf is much worse where tried.
+- Rung 10, iteration 44 (2026-12-06):
+  - EH unwind maps show control flow: a state store reached from several exits ("jumps into the middle of
+    `mov dl,1 / mov [state],dl`") means `continue`-style early exits, not nested ifs (TriCollector trio).
+  - Copy-construct at first use (`ScenePoint e1(*p1)`) vs declare-then-assign: both levers exist; which one is
+    right per local is visible in the int-copy grouping before the first fld.
+  - A dead store `mov [esp+8],eax` in a small free routine can be a template instance (`_Destroy(_First,_Last)` in
+    an out-of-line `std::vector<T*>::~vector`): try `template class std::vector<...>;` + SYMBOL (PtrHolder::Release).
+  - Under /Oa, which side of an overlapping copy/clear pair goes through a reference decides which stores the
+    scheduler lets pass a rep movs (ReadLight).
+  - Back-edge constant reload order responds to the body's inline expansions: replace hand string twins with real
+    std::string and grid the inline-helper sites (GameObj 0x436250, Game 0x430f60).
+  - When the 1.00 build inlines a function (v100.py "none"), byte-search its inlined copies for the store order
+    (SampleBuffer::Reset).
+  - Global "dat_" clusters can be fields of a known table (CameraTable::presets[6]): check other references.
+  - Raw asm macros identical to shared helpers (X87Xform/X87Cross): the helper with direct arguments can change code;
+    with the same named locals it is byte-identical.

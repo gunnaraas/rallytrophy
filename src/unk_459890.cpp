@@ -296,6 +296,7 @@ void Car::AddContact(Vec3* a, Vec3* b, float strength)
 // Applies the buffered contact records (AddContact, 0x459890) to the damage state: impact statistics, dents in the
 // body, trunk and hood meshes, the four zone/wheel damages, broken lamps and the shatter flags.
 // 2026-12-05 (rung 10, dead-log pass): DEBUG_LOG("damagehits: %i", v->count) after the noDamage early-out (1.00 position): no byte changes (3715/3035), not kept.
+// 2026-12-05 (asm->inline-helper sweep): BODY_TRANSFORM as X87XformT with direct arguments: 3035 -> 2814 bytes but 3715 -> 3712 size (orig 3722) and insdiff 431 -> 538; MATRIX_TRANSFORM as X87Xform: 431 -> 433. Not kept.
 void Car::ProcessContacts()
 {
     ContactView* v = (ContactView*)this;

@@ -267,6 +267,7 @@ struct RainMatrix {
 // Pass 2026-11-13: 344 -> 342 insns differ, 2773 -> 2629 differing bytes (3321 vs 3324). File-scope ctor-less RainMatrix + inline identity stores (EH state 0 before the stores), camera position copied as ints before the matrix, self declared after wind. Open: this=ebx w/o volatile self (439 insns), vertex=edi/camera=esi roles, lo/hi copy+Clear scheduling.
 // Reorder pass 2026-11-17: 339 -> 317 insns differ (3321 vs 3324): reorder.py swaps of lo/hi query stores, world.m zero stores, qc/cb order, rel.z -= half. Lead (lo/hi after Clear, shadowed ca/cb/cresult in splash) tested: worse.
 // Pass 2026-11-15 (r16): 342 -> 339 insns differ (3321 vs 3324 bytes): volatile self declared before RainMatrix world, lens scale written out per use (`wind.x *= 0.05f / scale` x3, no k local). Tried: r pointer forms (Tris()/query.tris direct -> 473 insns), non-volatile this (439), t2 copy for splash sizes (417-439), lo/hi adjust after Clear (379), Sub via S414Vec3 for e (425; calls.py Sub diffs on pos-A are alias names only), fused wind exprs, self at function top (343).
+// 2026-12-05 (asm->inline-helper sweep): both CROSS() sites as X87Cross with direct arguments: 2376 -> 2393 bytes, insdiff 315 -> 366; plus dropping `volatile self`: 2752 bytes / 3313 size. Not kept.
 void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, float dt)
 {
     if (DAT_00501428 == 0) {

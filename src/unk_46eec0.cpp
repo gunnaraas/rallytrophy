@@ -29,6 +29,8 @@ __forceinline void CopyV(Vec3& d, const Vec3& s)
     *(int*)&d.z = z;
 }
 
+// fakematch: the volatile stores keep the three translation stores the original overwrites (16 sequential
+// load/store pairs, then position x/y on top); a plain copy lets VC6 drop them.
 struct TmpLV : public ViewMat {
     TmpLV(LightSource* c) {
         m[0] = c->matrix.m[0];
@@ -52,33 +54,8 @@ struct TmpLV : public ViewMat {
     }
 };
 
-// Flag-bit helpers on a reference (the reference keeps both byte stores of the original).
-static inline void ClearBit(BYTE& f, BYTE bit)
-{
-    f &= ~bit;
-}
-
-static inline void SetBitOn(BYTE& f, BYTE bit)
-{
-    f |= bit;
-}
-
-// Corner offsets accumulated through reference helpers (operator+= picks the other x87 operand order).
-static inline void SubFrom(ScenePoint& d, const ScenePoint& s)
-{
-    d.x -= s.x;
-    d.y -= s.y;
-    d.z -= s.z;
-}
-
-static inline void AddTo(ScenePoint& d, const ScenePoint& s)
-{
-    d.x += s.x;
-    d.y += s.y;
-    d.z += s.z;
-}
-
-// NONMATCHING: RALLYTROPHY 0x46eec0
+// FUNCTION: RALLYTROPHY 0x46eec0
+// Was: NONMATCHING, 1044/1044 bytes with 30 differing (history below).
 // The original copies the child matrix with 16 strictly sequential ecx load/store pairs and keeps three
 // overwritten translation stores. Volatile destination stores preserve those three, and scalar translation
 // copies avoid three indirect stores; current candidate is 975/1044 bytes with 630 differing bytes. The
@@ -93,6 +70,7 @@ static inline void AddTo(ScenePoint& d, const ScenePoint& s)
 // 2026-12-03 (ehmap): ebp-0x70/-0x64 are LOCAL ScenePoints (up/right), not members; corner[] is now ScenePoint[4] and up/right are `ScenePoint x = *(ScenePoint*)&m[..]` declared after `size = 1.5f` (ScenePoint operator* calls now match): 534 -> 531 differing bytes. Left: flags/px reg roles, EH state-3/4 stores land after the arg pushes, and first fld/fadd operand order of one corner (AddRev accumulator helper tried: no gain).
 // 2026-12-03 (loop, rung 2): ~40 new compiles, none better than 1043 B / 16 insns: 24 decl-order permutations of px/pz/py/f (split declare-then-assign), int* / int[3] / unsigned / float copies, interleaved flag stores, g-only volatile, flags loaded first, py-first loads, f|1 direct; tools/reorder.py on the block found no improvement. px stays in eax (original edx), so flags use al (and al,0xfd = 2 bytes vs and dl,0xfd = 3).
 // 2026-12-05 (rung 10): 1043 -> 1044 bytes, 536 -> 30 differing. The double flags store is two RMWs through inline helpers taking `BYTE&` (ClearBit/SetBitOn; VC6 does not let a store through an inlined reference kill/be killed by another store, but still forwards the value), with plain float copies of position14 (x/z/y then land in edx/ecx/eax, flags in dl). `bias = 0` before up/right (bias store hunk), and AddTo/SubFrom reference helpers for the corner sums (x87 operand tie-break of corner[0].x). Left: the y store (eax) sinks past both flag stores to just before `mov eax,3.0`; tried ~1500 variants: copy orders/forms (ScenePoint, int, CopyPoint ref/ptr helpers, accessor-returned pointers), flag forms (pointer/Self()/SetTo/one helper merge to one store), placements, clear/unkb8 orders, reorder.py: none pins it.
+// 2026-12-05 (rung 10, CullSphere): exact. Loose members b8..cc replaced by the shared `CullSphere bounds` (include/unk_46e880.h) and every store group written as an inline member of its sub-object: `position14.Set(matrix.translation); matrix.translation.Clear(); bounds.SetSphere(3.0f); bounds.Enable();` (Point3::Set/Clear are new). Plain x/y/z copies of position14 leave the y store late whatever the flag form (30 B); Set() alone with BYTE& flag helpers 24 B; all four as members exact. With the members the corner sums are plain ScenePoint `+=`/`-=` (the AddTo/SubFrom and ClearBit/SetBitOn reference helpers are gone; corner[0] and corner[1] must be `+=`, with AddTo there the fld/fadd tie-break flips). ~700 compiles.
 CityLight::CityLight(LightSource* source, TextureLoader* loader, Sprite* glowSprite, Sprite* flareSprite)
 {
     unk8 = 0;
@@ -102,6 +80,8 @@ CityLight::CityLight(LightSource* source, TextureLoader* loader, Sprite* glowSpr
     flare = flareSprite;
     matrix = *sm;
     matrix.translation.x = source->position.x;
+    // fakematch: the int copy of y and the volatile kind store pin `kind = 5` between the y load and store
+    // (plain forms or Point3::Set move it and flip a corner fld/fadd order, 6-38 B).
     int ty = *(int*)&source->position.y;
     *(volatile int*)&kind = 5;
     *(int*)&matrix.translation.y = ty;
@@ -112,17 +92,10 @@ CityLight::CityLight(LightSource* source, TextureLoader* loader, Sprite* glowSpr
         tmp.m[14] = child->position.z;
         ((LightView*)&matrix)->Concat(tmp);
     }
-    position14.x = matrix.translation.x;
-    position14.y = matrix.translation.y;
-    position14.z = matrix.translation.z;
-    ClearBit(flags, 2);
-    SetBitOn(flags, 1);
-    matrix.translation.x = matrix.translation.y = matrix.translation.z = 0;
-    unkb8 = 0;
-    unkbc = 0;
-    unkc0 = 0;
-    unkc4 = 3.0f;
-    unkc8 = 3.0f;
+    position14.Set(matrix.translation);
+    matrix.translation.Clear();
+    bounds.SetSphere(3.0f);
+    bounds.Enable();
     if (loader) {
         if (glow && glow->texture == 0) {
             glow->texture = loader->Load("data/global/flares/cityglow.tga", 0x40);
@@ -141,10 +114,10 @@ CityLight::CityLight(LightSource* source, TextureLoader* loader, Sprite* glowSpr
     corner[3] = up * -0.75f;
     corner[1] = up * 0.75f;
     corner[2] = up * 0.75f;
-    AddTo(corner[0], right * 1.5f);
-    AddTo(corner[1], right * 1.5f);
-    SubFrom(corner[2], right * 1.5f);
-    SubFrom(corner[3], right * 1.5f);
+    corner[0] += right * 1.5f;
+    corner[1] += right * 1.5f;
+    corner[2] -= right * 1.5f;
+    corner[3] -= right * 1.5f;
 }
 
 // FUNCTION: RALLYTROPHY 0x46f2e0

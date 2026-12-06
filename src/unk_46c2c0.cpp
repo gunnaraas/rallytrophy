@@ -1,5 +1,7 @@
 // Wheel (0x46c2c0-0x46d6ef, vtable 0x4e1ee8): one tyre of a Car. Map: analysis/range-46a8a0.md section 4.
 #include "unk_481390.h"
+#include "x87_xform.h"
+#include "x87_cross.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "unk_47c460.h"
@@ -107,72 +109,6 @@ static float Pacejka(float x, float B, float C, float D, float E);
     __asm faddp st(5), st \
     __asm faddp st(3), st \
     __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+4] \
-    __asm fstp dword ptr [eax+8]
-// The same with the translation taken from the fourth row of the matrix.
-#define WHEEL_XFORM_ROW() \
-    __asm mov ecx, point \
-    __asm mov edx, matrix \
-    __asm mov eax, result \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+16] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+20] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+24] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+32] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+36] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+40] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [edx+48] \
-    __asm fxch st(1) \
-    __asm fadd dword ptr [edx+52] \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [edx+56] \
-    __asm fxch st(1) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+8] \
-    __asm fstp dword ptr [eax+4]
-// Cross product *result = *a x *b as the original's hand-written x87 block.
-#define WHEEL_CROSS() \
-    __asm mov ecx, a \
-    __asm mov edx, b \
-    __asm mov eax, result \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx] \
-    __asm fxch st(2) \
-    __asm fsubp st(5), st \
-    __asm fsubp st(3), st \
-    __asm fsubp st(1), st \
     __asm fxch st(2) \
     __asm fstp dword ptr [eax] \
     __asm fstp dword ptr [eax+4] \
@@ -327,6 +263,7 @@ static inline void WheelAddTorque(float* t, const Vec3& v) { float x = t[0]; t[0
 // Tyre forces of one wheel: contact patch velocity, relaxed slip ratio/angle, Pacejka lateral and longitudinal
 // force with a friction-circle limit, low-speed stiction, and the reaction applied to the car body.
 // 2026-12-05 (math.h f-wrapper sweep): 2857 -> 2847 bytes, size 3509 -> 3505 (orig 3573), 553 -> 545 insdiff lines: sqrtf/sinf/cosf/atanf for 11 of 12 `(float)sqrt/sin/cos/atan(..)` sites (greedy over singles; the remaining (float)atan site stayed). Not exact.
+// 2026-12-05 (asm->inline-helper sweep): inertia transform and cross as X87Xform/X87Cross calls with direct arguments (the point2/matrix2/result2 and a/b/result pointer locals were the hand-written parameter homes): insdiff --norm 547 -> 491 lines, 2847 bytes / 3505 size unchanged; WHEEL_XFORM_ROW/WHEEL_CROSS macros dropped. Not kept: X87XformT for the contact point (547, 3508), a file-local rotation helper for axle/forward (490 lines but 2854 bytes).
 void Wheel::UpdateForces()
 {
     unk268 = unk264;
@@ -532,21 +469,8 @@ void Wheel::UpdateForces()
                 Vec3 r, axis, tmp;
                 r = contact - *(Vec3*)body->centre;
                 axis = FUN_004203e0(r, dir);
-                const float* matrix2 = body->inertia;
-                const float* point2 = (const float*)&axis;
-                float* result2 = (float*)&tmp;
-                {
-                    const float* point = point2;
-                    const float* matrix = matrix2;
-                    float* result = result2;
-                    WHEEL_XFORM_ROW();
-                }
-                {
-                    const float* a = (const float*)&tmp;
-                    const float* b = (const float*)&r;
-                    float* result = (float*)&axis;
-                    WHEEL_CROSS();
-                }
+                X87Xform((float*)&tmp, (const float*)&axis, body->inertia);
+                X87Cross((float*)&axis, (const float*)&tmp, (const float*)&r);
                 float effInv = body->invMass + (axis.z * dir.z + axis.y * dir.y + axis.x * dir.x);
                 float k = load * len / (body->mass * effInv * 9.81f);
                 if (latStick) {
