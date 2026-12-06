@@ -453,7 +453,7 @@ public:
     __asm fstp dword ptr [eax+4]
 
 // dst = a x b of three-float vectors (inline assembler in the original).
-#define G2_CROSS() \
+#define G2_CROSS_OF(dst, b, a) \
     __asm mov ecx, a \
     __asm mov edx, b \
     __asm mov eax, dst \
@@ -477,6 +477,8 @@ public:
     __asm fstp dword ptr [eax] \
     __asm fstp dword ptr [eax+4] \
     __asm fstp dword ptr [eax+8]
+
+#define G2_CROSS() G2_CROSS_OF(dst, b, a)
 
 // Near planes of the camera modes: file-scope constants (loaded from memory in the original).
 static const float G2_kNearRigid = 0.1f;   // 0x4e1b48
@@ -527,14 +529,16 @@ inline float G2_NormLen(float* p)
 // Tried 2026-10-30 night: savedPos store order, int-copy temps, volatile barriers, pos/matrix local order/macros, hoisted locals; only z-before-y savedPos helped (422->419); frame slots (matrix/pos spills at -0x20/-0x30, 12-byte local at -0x48) still differ.
 // Re-pass 2026-11-01: 11 prologue variants (px/py/pz locals, int-copy temps, volatile dt/savedPos stores, decl order); best 413 vs 419 baseline but size 3496, none matched; ~415 insns differ, far beyond permuter range, root cause is frame-slot/regalloc layout of whole function.
 // Pass 2026-11-13: 396 -> 342 insns differ, size 3492 -> 3505 (loop walks cam with cp++, G2_NormLen keeps the view-8 sqrt live (fdiv form), matrix declared after savedPos stores, trace declared before cam, c built member-wise with member-wise sph.center; still open: d/c fp-forwarding order of c.y/c.z adds, trace/cam esi/ebx swap, frame slots of pos/matrix/this).
+// Pass 2026-12-06 (rung 10): 3505 -> 3486 bytes (orig 3489), 513 -> 402 differing lines. The inline-asm blocks name the live locals directly (G2_CROSS_OF(row0, row2, up): the original's asm operands are the row/up variables in their own frame slots, not per-block a/b/dst copies, which cost ~20 bytes); view 6 builds row2 from float components (fld/fst, not an int struct copy) then subtracts pos; trans/mtx/point/result declared in the original's slot order; savedPos x,z,y then dt. Still open: dt/matrix/trans frame slots ([ebp+8] reuse), early y load in the prologue, view-8 normalise, look-at crosses (not yet converted to named operands).
+// 2026-12-06 merge review: view 6 spells its rows uniformly as &V->matrix[0/4/8] (404 norm lines); the agent's `row0 = matrix` (the local alias) with rows 1-2 via V->matrix gave 402, and all three via the local alias 710.
 #define V ((G2_View*)this)
 void ViewManager::FUN_00456b10(float dt)
 {
     float* pos = (float*)&V->pos;
     V->savedPos.x = pos[0];
-    V->dt = dt;
     V->savedPos.z = pos[2];
     V->savedPos.y = pos[1];
+    V->dt = dt;
     float* matrix = V->matrix;
     memcpy(V->prevMatrix, matrix, sizeof(V->matrix));
     if (V->flag1e0) {
@@ -734,44 +738,36 @@ void ViewManager::FUN_00456b10(float dt)
         if (V->view == 6) {
             // Rigid mounted camera looking at the car's target point.
             G2_Body* body = V->car->body;
+            const float* trans = (const float*)&body->pos;
+            const float* mtx = body->matrix;
             const float* point = (const float*)&CameraTable::presets[6].position;
             float* result = pos;
-            const float* mtx = body->matrix;
-            const float* trans = (const float*)&body->pos;
             G2_TRANSFORM_ADD();
-            float* row0 = &matrix[0];
-            float* row1 = &matrix[4];
-            float* row2 = &matrix[8];
-            *(Vec3*)row2 = V->target;
+            float* row0 = &V->matrix[0];
+            float* row1 = &V->matrix[4];
+            float* row2 = &V->matrix[8];
+            row2[0] = V->target.x;
+            row2[1] = V->target.y;
+            row2[2] = V->target.z;
             V->nearPlane = G2_kNearRigid;
-            *(Vec3*)row2 -= *(Vec3*)pos;
+            row2[0] -= pos[0];
+            row2[1] -= pos[1];
+            row2[2] -= pos[2];
             G2_Normalize(row2);
             const float* up = &body->matrix[4];
             float dot = row2[0] * up[0] + row2[1] * up[1] + row2[2] * up[2];
             if ((float)fabs(dot) < 0.9f) {
-                float* dst = row0;
-                const float* b = row2;
-                const float* a = up;
-                G2_CROSS();
+                G2_CROSS_OF(row0, row2, up);
                 G2_Normalize(row0);
             } else if (dot < 0.0f) {
-                float* dst = row0;
-                const float* b = row2;
                 const float* a = &body->matrix[8];
-                G2_CROSS();
+                G2_CROSS_OF(row0, row2, a);
             } else {
                 Vec3 neg = -*(Vec3*)&body->matrix[8];
-                float* dst = row0;
-                const float* b = row2;
                 const float* a = &neg.x;
-                G2_CROSS();
+                G2_CROSS_OF(row0, row2, a);
             }
-            {
-                float* dst = row1;
-                const float* b = row0;
-                const float* a = row2;
-                G2_CROSS();
-            }
+            G2_CROSS_OF(row1, row0, row2);
             return;
         }
     }
@@ -780,9 +776,9 @@ void ViewManager::FUN_00456b10(float dt)
         pos[0] = V->camPos.x;
         pos[1] = V->camPos.y;
         pos[2] = V->camPos.z;
-        float* row0 = &matrix[0];
-        float* row1 = &matrix[4];
-        float* row2 = &matrix[8];
+        float* row0 = &V->matrix[0];
+        float* row1 = &V->matrix[4];
+        float* row2 = &V->matrix[8];
         *(Vec3*)row2 = V->target;
         float up[3];
         up[0] = 0.0f;

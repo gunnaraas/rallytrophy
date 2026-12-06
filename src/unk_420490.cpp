@@ -566,6 +566,7 @@ static const float K130 = 130.0f;
 // 2026-11-12: every text->color = X as text->SetColorObj(Color(X)): 677 -> 578 insns differ (built 4272 -> 4036 bytes; orig 4128); SetScale(x, y) for the adjacent scale pairs is neutral (+-2 insns); notFirst/first-late/wait-first zero-register variants worse or neutral.
 // Tried 2026-10-31: rewrote from the disassembly (local sx/sy, DrawPhoto/DrawBook(entry, avail), second text renderer at game+0x1390bc, per-iteration std::string, k-switch for the entry fields, avail0 colour/0x71 block) 842->683 insns; tried ~35 variants (decl order of scalars has no effect, bool/int selected, volatile/addressed first/avail0, m_game vs cached game, float vs int scale copies); still differs: original keeps 0 in esi/ebx as one shared constant register and the frame is 0xc bytes smaller (locals sx 0x1c, sy 0x28, y 0x18, x tmp 0x14), register allocation drifts the whole body.
 // Tried 2026-11-01 re-pass: 11 more variants (shared zero for exitFlag/done/wait, zero arg to Print, first, done/text decl order, per-iteration std::string s, y/r4/sa/sb/ia/ib placement, sx/sy split decl); none below 683 insns differ (best equal to base; built 4320 vs orig 4128 bytes, frame 0xd8 vs 0xcc); still differs: whole-body regalloc drift (orig keeps 0 in esi, ours edi/ebx) and 0xc bytes extra frame, not within permuter range.
+// 2026-12-06 (rung 10, ~85 compiles): 2408 -> ~1396 differing bytes, insn-diff lines 767 -> 359, but size 4128 -> 4156 (bool selected adds EH byte stores). Evidence-based changes: `m_selected += dir; int sel = m_selected;` (store before the copy); case 0 range test as `delta + unk124[0] < cnt && delta + unk124[0] >= 0` (whole case-0 block now identical); `bool selected` (orig stores a byte and masks `and edx,0xff`); Color rc then Vec2 one; case 0 reads unk124[0] in place (no `cur` local, orig CSEs it into a slot) with `float xs = K350 * sx` declared before the first FUN call; row string "/" via AppendInl (real AppendStd expands _Eos inline, orig calls it); case 1 `float xa = K250 * sx` as a named local before the avail test (K230*sx stays an argument; orig loads 230 twice, 250 once); case 3 re-computes `x = K54 * sx` after `y = K610 * sy` (orig reloads pool 0x4e145c there). Tried and worse: real std::string row string (2657), if/else colour select, ib/ia through `text->` (441 lines), int selected, Bal(1) after the appends, AppendStd for both appends (1319 bytes but 4152 and more lines). Open: ia/ib block wants `text` (edi) but hoists ib above stores, case 3 Print arg order (y loaded after the pushes), two extra EH byte-state stores, frame 0xd4 vs 0xcc, AppendInl len preload at the buf site.
 int StageScreen::Layout()
 {
     float x;
@@ -630,8 +631,8 @@ int StageScreen::Layout()
             dir--;
         }
         if (dir != 0) {
-            int sel = m_selected + dir;
-            m_selected = sel;
+            m_selected += dir;
+            int sel = m_selected;
             m_game->Play(0);
             if (sel < 0) {
                 m_selected = 0;
@@ -679,9 +680,8 @@ int StageScreen::Layout()
         if (delta != 0) {
             switch (m_selected) {
             case 0: {
-                int nv = delta + unk124[0];
                 int cnt = unk124[1];
-                if (nv < cnt && nv >= 0) {
+                if (delta + unk124[0] < cnt && delta + unk124[0] >= 0) {
                     unk244 = DAT_0059b2f8();
                 }
                 AdjustValue(&unk124[0], delta, 0, cnt - 1);
@@ -719,37 +719,39 @@ int StageScreen::Layout()
             float y = K262 * sy;
             for (int r4 = 0; r4 < 4; r4++) {
                 x = K54 * sx;
-                int selected = (m_selected == r4);
-                Vec2 one(1.0f, 1.0f);
+                bool selected = (m_selected == r4);
                 Color rc(selected ? DAT_00508c0c : DAT_00508c04);
+                Vec2 one(1.0f, 1.0f);
                 text->SetColorObj(rc);
                 StagePathText s0; std::string& s = *(std::string*)&s0;
                 switch (r4) {
                 case 0: {
                     text->Print(DAT_0056b0ac, x, y, strB.ptr ? strB.ptr : "", 0, 1.0f, 1.0f);
-                    int cur = unk124[0];
+                    float xs = K350 * sx;
                     char buf[32];
-                    FUN_004c1902(cur + 1, buf, 10);
+                    FUN_004c1902(unk124[0] + 1, buf, 10);
                     s.assign(buf);
-                    s0.AppendStd("/");
+                    s0.AppendInl("/");
                     int cnt = unk124[1];
                     FUN_004c1902(cnt, buf, 10);
                     s0.AppendInl(buf);
-                    DrawSelector(text, &s, K350 * sx, y, K130 * sx, selected, cur, 0, cnt - 1);
+                    DrawSelector(text, &s, xs, y, K130 * sx, selected, unk124[0], 0, cnt - 1);
                     break;
                 }
-                case 1:
+                case 1: {
                     if (!avail) {
                         text->SetColorObj(Color(DAT_00508c08));
                     }
                     text->Print(DAT_0056b0ac, x, y, strC.ptr ? strC.ptr : "", 0, 1.0f, 1.0f);
+                    float xa = K250 * sx;
                     if (!avail) {
                         Color c(DAT_00508c08);
-                        DrawSpinner(text, &pair[unk22c], K250 * sx, y, K230 * sx, 1, c, 0, 0, 0);
+                        DrawSpinner(text, &pair[unk22c], xa, y, K230 * sx, 1, c, 0, 0, 0);
                     } else {
-                        DrawSelector(text, &pair[unk22c], K250 * sx, y, K230 * sx, selected, unk22c, 0, 1);
+                        DrawSelector(text, &pair[unk22c], xa, y, K230 * sx, selected, unk22c, 0, 1);
                     }
                     break;
+                }
                 case 2:
                     if (!avail) {
                         text->SetColorObj(Color(DAT_00508c08));
@@ -760,6 +762,7 @@ int StageScreen::Layout()
                     break;
                 case 3:
                     y = K610 * sy;
+                    x = K54 * sx;
                     text->Print(DAT_0056b0ac, x, y, strD.ptr ? strD.ptr : "", 0, 1.0f, 1.0f);
                     break;
                 }
