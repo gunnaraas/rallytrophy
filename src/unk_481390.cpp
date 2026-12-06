@@ -8,6 +8,8 @@
 #include <string.h>
 #include "debug_log.h"
 
+const char* DXErrorString(HRESULT hr);  // 0x49e390 in the 1.00 build
+
 #pragma auto_inline(off)
 unsigned int PlayerVector::Size() const { return size(); }
 // FUNCTION: RALLYTROPHY 0x484380
@@ -1025,6 +1027,16 @@ int NetRace::GetUnk844()
 // m_players[i]->field directly (original reloads the element after each message byte store) and the clock loop
 // counts down from a hoisted size (no per-iteration size()/bounds check). Still missing: the original caches a
 // zero register (xor ebp,ebp) from the chat block through the host loop; we only cache it in sub-ranges.
+// 2026-12-06 rung 10 (Sonnet, ~55 compiles, no byte change; still 1929 vs 1898, 350 normalised diff lines): the 1.00 twin starts at
+// 0x47efb0's function head (v100.py mis-locates it; real head ~0x47ed00..0x47f360, frame also 0x390) and has TWO "error: %s" logger calls
+// (v100log sees one: its size is truncated): GetLocalHostAddresses != 0x80158100 and GetPeerAddress < 0, both with the dxerr string
+// 0x49e390; restored with DEBUG_LOG, byte-neutral here. 1.00 also keeps a cached zero (ebx there, ebp in 1.01) and the dead pre-call
+// `addresses = 0` slot store that 1.01 keeps (we drop it; addresses as call argument, init at declaration, hr locals, volatile: no
+// effect or regime B). Mechanism (NOTES "Zero-constant register"): the 31 extra bytes are all the missing zero register
+// (push 0 / mov [m],0 / test+cmp vs push ebp / mov [m],ebp / cmp [m],ebp). One extra zero store in the chat block flips the allocation
+// to a different regime (zero beats `this`: this=ebp, zero=esi/edi; 677+ diff lines), so the original sits between: zero cached from the
+// chat block with this=ebx. Message byte stores are sub-then-type descending in the original (ascending in ours even with the source
+// order swapped), probably another symptom of the zero register. Also tried: nested ifs for the chat guard, DWORD handle=0, address=0.
 void NetRace::ServiceNetwork()
 {
     unsigned int i;
@@ -1108,14 +1120,20 @@ void NetRace::ServiceNetwork()
                 text.wide[0] = 0;
                 text.ansi[0] = 0;
                 if (!player->local || !player->unk34) {
-                    if (peer->GetPeerAddress(player->id, &address, 0) >= 0 && address) {
+                    HRESULT hr = peer->GetPeerAddress(player->id, &address, 0);
+                    if (hr < 0) {
+                        DEBUG_LOG("error: %s", DXErrorString(hr));
+                    } else if (address) {
                         address->GetComponentByName(L"hostname", text.wide, &size, &type);
                         FUN_004b7730(text.ansi, text.wide, -1);
                         address->Release();
                     }
                 } else {
                     addresses = 0;
-                    if (peer->GetLocalHostAddresses(0, &count, 0) == (HRESULT)0x80158100) {
+                    HRESULT hr = peer->GetLocalHostAddresses(0, &count, 0);
+                    if (hr != (HRESULT)0x80158100) {
+                        DEBUG_LOG("error: %s", DXErrorString(hr));
+                    } else {
                         addresses = new IDirectPlay8Address*[count];
                         if (peer->GetLocalHostAddresses(addresses, &count, 0) >= 0) {
                             address = addresses[0];

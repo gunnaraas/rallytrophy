@@ -40,6 +40,7 @@ static inline int Bal(int a) { return a + 1; }
 // Tried 2026-11-01 re-pass: ~35 variants (Bal(1) start x end grid saturates, s declared per branch/after ALLOC, src as fmt-slot reference, volatile src/PoolFree(src), s via &src[0]/casts/second local, indexed src loops); none beat baseline 381 insns differ. Original keeps src in ebp only to copy it into s (ecx, d copy in edx) then reuses ebp as a temp and reloads src from its slot; VC6 coalesces s with src (s=ebp) in every form tried.
 // Tried 2026-11-13 pass (Sonnet): 381 -> 200 insns differ (2314 -> 2320 bytes, 1622 -> 1476 differing): fmt3 copy loop as three *dd++ = *sb++ plus sb++ with a separate unsigned char* sb (s copy now in ecx like the original); AStr takes char* const& (global read lazily, byte copy before the load); explicit fmt==7 branch before fmt==10 (VC6 tail-merges the bpp/pixels stores); fmt10 test via local v; fmt0 loop via sp copy and v temp, palette stores in order 0,1,2; fmt1 sp copy before ALLOC. Rejected: inline Pk helpers for loops (all arg orders), sp copies in fmt2/5/6, sp after ALLOC (src reloaded from slot, n in ebp), for-init copies. Remaining: original keeps src in ebp until the per-branch copy (mov ecx,ebp) then reuses ebp as loop temp; register choice (al/cl, eax/ecx) in the 8 throw blocks; fmt1 site 3 bytes longer.
 // Tried 2026-11-16 pass (r31): sibling FUN_004ab910 levers do not transfer: '++s' in the for-step (all 63 subsets of the 6 loops) leaves 200 insns, fmt0/fmt10 loops give 2316 bytes but 231 insns; b,g,r(,a) channel locals (15 subsets) change nothing; fmt1 without sp / sp after n / sp assigned after ALLOC no gain (202-204). Still 200 insns, 2320 bytes.
+// Tried 2026-12-06 (rung 10, Sonnet): 1476 -> 1317 differing bytes (2320 -> 2318 bytes). No top-level `s` alias: each loop branch copies `unsigned int* sp = src;` (fmt3: `sb = (unsigned char*)src`) AFTER ALLOC/dd, fmt10 declares its own `s` at the branch; with the copy after the alloc call the original's `mov ecx,ebp` shape and n in edi appear in fmt1/2/5/6/0 (loops now agree with the original except register names). Still differs: VC6 assigns src to ebx and the zero constant to ebp (original: src ebp, zero ebx) as soon as fmt1's copy follows its ALLOC (any form: sp from s/src, for-init, index, cast); the 2nd PoolFree arg and const 1 pick ecx/edx (orig eax/ecx); fmt10 stores `d[x>>3]` as a split load/or/store (orig) vs one `or [mem],reg` (all RMW spellings, BYTE& helper, pointer forms identical). Per-branch subsets of the transform give src=ebp but misplace fmt1 (n in ebp, src reloaded from its slot) or other branches (src in edi): allocation is global and fragile. Prior: fmt1 `*s++` without a copy gives n=edi, src=ebp but the loop walks ebp (385 insns).
 void __fastcall ConvertImageFormat(ImgW5* img, int edx, unsigned int fmt)
 {
     if (fmt == (unsigned int)img->format) return;
@@ -48,13 +49,11 @@ void __fastcall ConvertImageFormat(ImgW5* img, int edx, unsigned int fmt)
     PoolFree(img->palette);
     img->palette = 0;
     img->pixels = 0;
-    unsigned int* s = src;
     if (fmt == 1) {
-        unsigned int* sp = s;
         int n = img->height * img->width;
         img->format = 1; img->bytesPerPixel = 2; img->bpp = 16;
         unsigned short* d; ALLOC(d, unsigned short, n * 2);
-        unsigned short* dd = d;
+        unsigned short* dd = d; unsigned int* sp = src;
         for (; n > 0; n--) {
             unsigned int v = *sp++;
             *dd++ = (unsigned short)((v >> 9) & 0x7c00 | (v >> 6) & 0x3e0 | (v >> 3) & 0x1f);
@@ -64,9 +63,9 @@ void __fastcall ConvertImageFormat(ImgW5* img, int edx, unsigned int fmt)
         int n = img->height * img->width;
         img->format = 2; img->bytesPerPixel = 2; img->bpp = 16;
         unsigned short* d; ALLOC(d, unsigned short, n * 2);
-        unsigned short* dd = d;
+        unsigned short* dd = d; unsigned int* sp = src;
         for (; n > 0; n--) {
-            unsigned int v = *s++;
+            unsigned int v = *sp++;
             *dd++ = (unsigned short)((v >> 8) & 0xf800 | (v >> 5) & 0x7e0 | (v >> 3) & 0x1f);
         }
         PoolFree(src);
@@ -74,16 +73,16 @@ void __fastcall ConvertImageFormat(ImgW5* img, int edx, unsigned int fmt)
         int n = img->height * img->width;
         img->format = 3; img->bytesPerPixel = 3; img->bpp = 24;
         unsigned char* d; ALLOC(d, unsigned char, n * 3);
-        unsigned char* dd = d; unsigned char* sb = (unsigned char*)s;
+        unsigned char* dd = d; unsigned char* sb = (unsigned char*)src;
         for (; n > 0; n--) { *dd++ = *sb++; *dd++ = *sb++; *dd++ = *sb++; sb++; }
         PoolFree(src);
     } else if (fmt == 5) {
         int n = img->height * img->width;
         img->format = 5; img->bytesPerPixel = 2; img->bpp = 16;
         unsigned short* d; ALLOC(d, unsigned short, n * 2);
-        unsigned short* dd = d;
+        unsigned short* dd = d; unsigned int* sp = src;
         for (; n > 0; n--) {
-            unsigned int v = *s++;
+            unsigned int v = *sp++;
             *dd++ = (unsigned short)((v >> 6) & 0x3e0 | (v >> 3) & 0x1f | (v >> 16) & 0x8000 | (v >> 9) & 0x7c00);
         }
         PoolFree(src);
@@ -91,9 +90,9 @@ void __fastcall ConvertImageFormat(ImgW5* img, int edx, unsigned int fmt)
         int n = img->height * img->width;
         img->format = 6; img->bytesPerPixel = 2; img->bpp = 16;
         unsigned short* d; ALLOC(d, unsigned short, n * 2);
-        unsigned short* dd = d;
+        unsigned short* dd = d; unsigned int* sp = src;
         for (; n > 0; n--) {
-            unsigned int v = *s++;
+            unsigned int v = *sp++;
             *dd++ = (unsigned short)((v >> 16) & 0xf000 | (v >> 12) & 0xf00 | (v >> 8) & 0xf0 | (v >> 4) & 0xf);
         }
         PoolFree(src);
@@ -108,6 +107,7 @@ void __fastcall ConvertImageFormat(ImgW5* img, int edx, unsigned int fmt)
         img->format = 10; img->bytesPerPixel = 1; img->bpp = 1;
         unsigned char* d; ALLOC(d, unsigned char, h * rowBytes);
         memset(d, 0, h * rowBytes);
+        unsigned int* s = src;
         for (int y = img->height; y > 0; y--) {
             for (int x = 0; x < img->width; x++) {
                 unsigned int v = *s++;
@@ -121,7 +121,7 @@ void __fastcall ConvertImageFormat(ImgW5* img, int edx, unsigned int fmt)
         int n = img->height * img->width;
         img->format = 0; img->bytesPerPixel = 1; img->bpp = 8;
         unsigned char* d; ALLOC0(d, unsigned char, n);
-        unsigned char* dd = d; unsigned int* sp = s;
+        unsigned char* dd = d; unsigned int* sp = src;
         for (; n > 0; n--) { unsigned int v = *sp++; *dd++ = (unsigned char)(v >> 8); }
         unsigned char* p = (unsigned char*)PoolAlloc(0x300);
         img->palette = p;
