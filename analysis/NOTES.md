@@ -1509,3 +1509,4 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
     code (MeshList::Copy 217 -> 236); move the asm user later in the file.
   - A function that becomes exact gets reloccheck for the first time: expect wrong targets (imports such as
     timeGetTime vs GetTickCount, literal floats vs the original's constants) and fix them before merging.
+  - x87 helper sweep (2026-12-06): all 36 NONMATCHING functions whose original has the X87Xform/X87Cross block already use it (or an equivalent file-local asm helper); the lever is exhausted. PtRot::Rot 0x4b5850 is the reverse case (ours has a block, the original none).

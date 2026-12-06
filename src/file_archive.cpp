@@ -143,6 +143,13 @@ int FUN_004a5920(const char* name)
 // slash<=0 epilogue and still defers push ebx (+13 bytes); leaf/index/slash hoisted to function scope, `>= 1` loop,
 // early `return` for slash<=0, `(mode & 1) == 0`: no change or worse. Early-return form kept (fewest differing insns).
 // Looks the file up in the dir.bzf archive beside it; on success the stream is positioned at the payload.
+// 2026-12-06 (rung 10, 1268 -> 1262 bytes, 928 -> 156 differing): single exit `if (mode & 1) {..}` plus `return result != 0;`.
+// The bare `return result` made VC6 clone the loop-exit epilogue (`mov eax,edx`, 15 bytes extra); a non-bare return
+// block (also `*(volatile int*)&result`, not kept) stops the clone and the shared epilogue returns. Remaining diff is only
+// push ebx (original pushes it in the prologue; ours sinks it to the slash>0 region and pops before the leaf dtor) and the
+// setne form of the return. Tried without effect: goto done, do{}while(0) (1254 bytes but 897 differing), for/cond/dowhile
+// slash loops, volatile result, address-taken result, array/struct result, else-arm stores, dead locals, ctor/assign leaf.
+// 2026-12-06 merge review: NOT adopted. `return result != 0;` is a steer (the original returns result itself, mov eax,[result]; ours then emits setne); without it the single-exit form builds 1281 bytes, 926 differing, no gain. Lead: what keeps the 4-pop epilogue shared and ebx pushed at entry in the original.
 int File::OpenArchiveEntry(const char* name, int mode, int probe)
 {
     int result = 0;

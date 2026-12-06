@@ -3,18 +3,23 @@
 #include <stdexcept>
 #include <string.h>
 #include "unk_401cf0.h"
+#include "debug_log.h"
 
 // Error-message string of MeshSetLoader::Load: constructed with _Tidy (0x402700) as a call and assign(s, n)
 // expanded (_Grow 0x402980 as a call, _Eos inline); appends expanded the same way with _Xlen (0x4bd00b).
 struct MsgStr {
-    MsgStr(const char* s, const std::allocator<char>& a = std::allocator<char>()) : alloc(a)
+    MsgStr(const std::allocator<char>& a = std::allocator<char>()) : alloc(a)
     {
         Tidy(false);
+    }
+    MsgStr& operator=(const char* s)
+    {
         unsigned int n = strlen(s);
         if (Grow(n, true)) {
             memcpy(ptr, s, n);
             ptr[len = n] = 0;
         }
+        return *this;
     }
     ~MsgStr();                                       // 0x430720
     void Tidy(bool built);                           // 0x402700
@@ -58,6 +63,7 @@ struct MsgError : std::exception {                   // std::logic_error layout:
 // Tried 2026-10-30 night: LoadBal(1) inline-budget calls N=2..20 (no effect: Tidy/Grow/_Xlen/Assign are already calls here, the string is not the cause); volatile `frames` reads (hoisting `new MV[fr]` size and `nf` via `*(volatile int*)&frames` -> 1207 bytes, count loop and prologue then match but 234 insns differ); count/pp/k loop-form variants. Still differs: this/file registers (esi/edi in original, `this` spilled at [esp+0x18]), pp[k] not strength-reduced in original (index + [esp+0x1c]), second-loop temporaries in stack slots, EH-state store position inside the message string build, frame 0x48.
 // Tried 2026-11-01 re-pass: 20 variants (MeshSetLoader* volatile self with frames re-read via self for nf and both new MV[] sizes, volatile pp, count = count + t temp, nf via volatile pointer, elems re-read, decl order); best 1209 vs 1213 bytes, 227 insns differ (from ~235), not within permuter range; prologue (fs:0 load after the pushes), esi/edi roles and the 0x48 frame still differ.
 // Pass 2026-11-13: MsgError::Copy calls Tidy(false) before Assign (the original's _Tidy + assign pair); MSSub* local per subs[i] in both vertex loops (236 -> 200 insns differ, 1186 -> 1183 bytes). 25 variants of frames/nf/pp/count/elems forms gave nothing more.
+// Pass 2026-12-06 (rung 10, ~50 compiles, 884 -> 873 differing bytes, 1183 -> 1208 vs 1213): (1) the 1.00 build has `DEBUG_LOG("error in name")` in the else of the frame-name test (restored; byte-neutral here); (2) the message string is `MsgStr msg; msg = "Invalid frame '";` (default ctor = Tidy call, then operator= = assign(s)) so the EH state-3 store lands before the first _Grow call like the original, not at the first append; (3) the x of each vertex is read through the MSVert pointer (`vp->v[0]`) and y..w through the walking float pointer, which gives the original's two induction pointers (ebx = v, ecx = v + 5 floats); (4) `file->parts[k]` per iteration loads begin() after the loop guard like the original. A real std::string/std::logic_error gives 1217 bytes (_Tidy inline, not a call), so the twin stays. Measured but NOT kept as steering: reading frames through a local `int* fp = &frames` (new MV[*fp], nf = *fp) reproduces the original's reload of frames and the load/add/store of count (795 differing, 1225 bytes); `volatile int* fp` 685 (1228 bytes). Open: why the original forgets the stored frames value (esi/edi roles: this in esi spilled to [esp+0x18], file in edi) and the 0x48 frame.
 void MeshSetLoader::Load(MSModelFile* file)
 {
     frames = file->parts.size();
@@ -96,16 +102,16 @@ void MeshSetLoader::Load(MSModelFile* file)
             }
         }
         int nf = frames;
-        void** pp = file->parts.begin();
         for (int k = 0; k < nf; k++) {
-            MSPart* p = (MSPart*)pp[k];
+            MSPart* p = (MSPart*)file->parts[k];
             const char* name = p->name;
             if (name == 0)
                 name = "";
             if (strnicmp(name, "frame", 5) == 0 && strlen(name) >= 7) {
                 int idx = name[5] * 10 + name[6] - 0x210;
                 if (idx < 0 || idx >= nf) {
-                    MsgStr msg("Invalid frame '");
+                    MsgStr msg;
+                    msg = "Invalid frame '";
                     msg += name;
                     msg += "'";
                     throw MsgError(msg);
@@ -114,12 +120,13 @@ void MeshSetLoader::Load(MSModelFile* file)
                 MeshElem* d = el;
                 for (i = 0; i < s->subs.size(); i++) {
                     MSSub* sb = s->subs[i];
-                    float* v = (float*)sb->verts;
+                    MSVert* vp = sb->verts;
+                    float* v = (float*)vp;
                     int m = sb->n;
                     if (m > 0)
                         do {
                             MeshVec* a = &d->a[idx];
-                            a->f[0] = v[0];
+                            a->f[0] = vp->v[0];
                             a->f[1] = v[1];
                             a->f[2] = v[2];
                             MeshVec* b = &d->b[idx];
@@ -128,8 +135,11 @@ void MeshSetLoader::Load(MSModelFile* file)
                             b->f[2] = v[5];
                             d++;
                             v += 11;
+                            vp++;
                         } while (--m != 0);
                 }
+            } else {
+                DEBUG_LOG("error in name");
             }
         }
     }

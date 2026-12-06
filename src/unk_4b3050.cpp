@@ -26,10 +26,14 @@ struct Pod3 { float x, y, z; Pod3& operator+=(const Vec3& o) { x += o.x; y += o.
 // SYMBOL: ?TriClosest4b@@YAMPAM0000@Z
 // Tried 2026-11-01: C++-linkage twin gives the original's EH frame; 12 declaration orders no effect (slots follow first use).
 // 2026-11-13 pass: 194 -> 103 insns differ (1381 -> 1443 vs 1473 bytes): Sub via S414Vec3 into a ScenePoint diff (EH object), END as float px/py/pz with out-of-line PS operator* (alternatename to ScenePoint's), goto-free Eberly if/else structure with leaf bodies duplicated; paren-regrouped e = (e + e + dist) + c at some leaves stops VC6 merging identical tails (bitmask search). 2026-11-17: both -e>=c leaves as `e = (e + e + dist) + c; t = 1.0f;` -> 100 insns, 1469 bytes. Failed: other leaf orders/regroups, 7 forms of the line-78 leaf, d/e/dist permutations, all d,e,s,t decl orders, SubV/derived-ctor helper (EH state store moves after Sub but doubles). Orig sets EH state after Sub; s/e slots swapped (s needs more refs than e). Remaining: tail-merge pattern at the L_E/-e>=c leaves, s/t/e slot order (orig s,t,e = point,origin,e1 slots; ours e,t,s).
+// 2026-12-06 (rung 10, ~25 compiles): 871 -> 41 differing instruction lines (1469 vs 1473 bytes). The hidden-pointer call is
+// ScenePoint::operator- (0x414330 returns by value), so `ScenePoint diff = *(ScenePoint*)origin - *(ScenePoint*)point;` sets the EH
+// state after the call and loads the arguments before the callee-saved pushes, as the original does (the S414Vec3::Sub spelling of
+// 2026-11-13 could not). Left: the det/s/t slots (orig s=[40], det/t=[44], ours swapped: orig s has more references; a separate
+// `det` local, `r` for the result, decl orders all merge to the same frame) and one fewer duplicated `e >= 0` fragment than the original.
 float __cdecl TriClosest4b(float* point, float* origin, float* e1, float* e2, float* out)
 {
-    ScenePoint diff;
-    ((S414Vec3*)origin)->Sub(&diff.x, point);
+    ScenePoint diff = *(ScenePoint*)origin - *(ScenePoint*)point;
     float a = e1[0]*e1[0] + e1[1]*e1[1] + e1[2]*e1[2];
     float b = e1[0]*e2[0] + e2[2]*e1[2] + e2[1]*e1[1];
     float c = e2[0]*e2[0] + e2[1]*e2[1] + e2[2]*e2[2];
@@ -333,6 +337,7 @@ char __cdecl SweepSphereEdge(float* org, float* dir, float r, float* a, float* b
     return 1;
 }
 
+static __forceinline float Row(const ScenePoint& d, const float* m) { return d.x * m[0] + d.y * m[1] + d.z * m[2]; }
 // NONMATCHING: RALLYTROPHY 0x4b3050
 // 922 vs 997 bytes. Logic decoded from the asm (two copies of the loop, flag-4 and world-position variants). The
 // original keeps the mask in a stack slot with `end` in ebx, stores d.z and the dot products through stack temporaries
@@ -340,6 +345,12 @@ char __cdecl SweepSphereEdge(float* org, float* dir, float r, float* a, float* b
 // Bit mask over the draw context's special (shadow caster) nodes: bit i is set when node i, a caster of the same
 // layer, reaches `node` (kind 1: always; otherwise its bounding sphere meets the node's sphere or the node's sphere
 // lies in the caster's cone). The node's own sphere is its bounds when flag 4 is set, else its world position.
+// 2026-12-06 (rung 10, ~30 compiles): 843 -> 691 differing bytes (991 vs 997), 338 -> 44 differing instruction lines. No missing helper:
+// the extra code was the sphere radius being read from the node at every use (no `radius` local: `fld/fsub [ecx+0xc4]`), the cone dots
+// as one inline row helper Row(d, &m[i]) (a plain expression let VC6 CSE the depth dot into w; the helper keeps the original's separate
+// recompute and `fstp`), the final test as `if (u*u + v*v > w*w*K) {} else mask |= bit`, and a `switch (kind) { case 1; case 2 }` in the
+// flag-4 loop (dec/je/dec/jne). Left: the original keeps the mask in [esp+0x10] and `end` in ebx (ours: mask in ebx, end reloaded from
+// [esp+0x18], frame slots shifted 4); address-taken mask via pointer/array/struct/volatile, declaration order, extra refs: no effect or steering.
 unsigned int __fastcall SpecialsMask(SceneNode* node)
 {
     DrawContext* ctx = DAT_00581de4;
@@ -354,32 +365,33 @@ unsigned int __fastcall SpecialsMask(SceneNode* node)
             ShadowObject* s = (ShadowObject*)*it;
             if (!(s->id & node->id))
                 continue;
-            if (s->kind == 1) {
+            switch (s->kind) {
+            case 1:
                 mask |= bit;
-            } else if (s->kind == 2) {
-                float radius = node->boundsA.d;
+                break;
+            case 2: {
                 ScenePoint d = *(ScenePoint*)&s->world.m[12];
                 d -= node->boundsA.c;
                 float distSq = d.x * d.x + d.y * d.y + d.z * d.z;
-                float reach = s->f158 + radius;
+                float reach = s->f158 + node->boundsA.d;
                 if (distSq < reach * reach) {
-                    if (distSq < radius * radius) {
+                    if (distSq < node->boundsA.d * node->boundsA.d) {
                         mask |= bit;
                     } else {
-                        float depth = d.x * s->world.m[8] + d.y * s->world.m[9] + d.z * s->world.m[10];
-                        if (*(unsigned int*)&depth & 0x80000000) {
-                            float u = (float)fabs(d.x * s->world.m[0] + d.y * s->world.m[1] + d.z * s->world.m[2]) - radius;
-                            float v = (float)fabs(d.x * s->world.m[4] + d.y * s->world.m[5] + d.z * s->world.m[6]) - radius;
-                            float w = (float)fabs(d.x * s->world.m[8] + d.y * s->world.m[9] + d.z * s->world.m[10]) + radius;
-                            if (*(unsigned int*)&u & 0x80000000)
+                        if (FloatBits(Row(d, &s->world.m[8])) & 0x80000000) {
+                            float u = (float)fabs(Row(d, &s->world.m[0])) - node->boundsA.d;
+                            float v = (float)fabs(Row(d, &s->world.m[4])) - node->boundsA.d;
+                            float w = (float)fabs(Row(d, &s->world.m[8])) + node->boundsA.d;
+                            if (FloatBits(u) & 0x80000000)
                                 u = 0.0f;
-                            if (*(unsigned int*)&v & 0x80000000)
+                            if (FloatBits(v) & 0x80000000)
                                 v = 0.0f;
-                            if (!(w * w * 0.33333334f < u * u + v * v))
+                            if (u * u + v * v > w * w * 0.33333334f) {} else
                                 mask |= bit;
                         }
                     }
                 }
+            } break;
             }
         }
     } else {
@@ -390,25 +402,23 @@ unsigned int __fastcall SpecialsMask(SceneNode* node)
             if (s->kind == 1) {
                 mask |= bit;
             } else {
-                float radius = node->boundsA.e;
                 ScenePoint d = *(ScenePoint*)&s->world.m[12];
                 d -= *(ScenePoint*)&node->world.m[12];
                 float distSq = d.x * d.x + d.y * d.y + d.z * d.z;
-                float reach = s->f158 + radius;
+                float reach = s->f158 + node->boundsA.e;
                 if (distSq < reach * reach) {
-                    if (distSq < radius * radius) {
+                    if (distSq < node->boundsA.e * node->boundsA.e) {
                         mask |= bit;
                     } else {
-                        float depth = d.x * s->world.m[8] + d.y * s->world.m[9] + d.z * s->world.m[10];
-                        if (*(unsigned int*)&depth & 0x80000000) {
-                            float u = (float)fabs(d.x * s->world.m[0] + d.y * s->world.m[1] + d.z * s->world.m[2]) - radius;
-                            float v = (float)fabs(d.x * s->world.m[4] + d.y * s->world.m[5] + d.z * s->world.m[6]) - radius;
-                            float w = (float)fabs(d.x * s->world.m[8] + d.y * s->world.m[9] + d.z * s->world.m[10]) + radius;
-                            if (*(unsigned int*)&u & 0x80000000)
+                        if (FloatBits(Row(d, &s->world.m[8])) & 0x80000000) {
+                            float u = (float)fabs(Row(d, &s->world.m[0])) - node->boundsA.e;
+                            float v = (float)fabs(Row(d, &s->world.m[4])) - node->boundsA.e;
+                            float w = (float)fabs(Row(d, &s->world.m[8])) + node->boundsA.e;
+                            if (FloatBits(u) & 0x80000000)
                                 u = 0.0f;
-                            if (*(unsigned int*)&v & 0x80000000)
+                            if (FloatBits(v) & 0x80000000)
                                 v = 0.0f;
-                            if (!(w * w * 0.33333334f < u * u + v * v))
+                            if (u * u + v * v > w * w * 0.33333334f) {} else
                                 mask |= bit;
                         }
                     }
