@@ -324,7 +324,7 @@ float DAT_0050941c;                    // 0x50941c: Car+0x137c
 
 // x87 transform of the vector *point by the 3x3 part of *matrix (row vectors) plus *trans, written to *result. The
 // original is an inline function with an assembler body: its argument temporaries live in stack slots.
-inline void W5_Xform(const float* point, const float* matrix, float* result, const float* trans)
+inline void W5_Xform(const float* matrix, const float* point, float* result, const float* trans)
 {
     __asm {
         mov ecx, point
@@ -1429,6 +1429,7 @@ void Car::FUN_0045b900(int dt)
 // forces, rigid body integration and the collision with the stage (restoring the pose when the body hit).
 // Tried 2026-10-31: 24 variants (PassFloat removal/order, volatile posp/rotp, gravity local, radius-sum helpers, Vec3 local order/vel field copy, const-ref f, centre volatile stores); best is field-wise vel copy plus wp declared with wp2 (270->257 insns); EH states, radius-sum FPU stack and Xform temp slots still differ.
 // Tried 2026-10-31 re-pass (257->246 insns): the original sums wheel radii as (r3+r2+r1)+r0 from four loaded locals (the draft summed r0..r3 in a different rounding order); also tried prologue int-copy of dt, Vec3 decl orders, torque field-wise add, volatile/pointer n counter loops (no gain). Still differs: n/loop counters and posp/rotp spilled to frame in original, EH state 3 persistent Vec3s, Xform temp slots.
+// 2026-12-06 (rung 10, Sonnet, ~75 compiles): 1523 -> 1505 differing bytes at 2002. Kept: W5_Xform parameter order (matrix first; 24 orders tried, 8 give 1509), saved[] stored in the original's order 1,0,3,2 (24 orders tried). Findings: dropping both pointer locals (b->rot / b->position everywhere) reproduces the original's frame homes (n and loop count in slots, edx/esi spilled right after the savedPos copy) but costs +4 bytes and 1608 differing; posp/rotp const/volatile/plain grid: only volatile rotp keeps 2002; drag as one in-place Vec3 (copy ctor then *=k, k expression x3, helper) makes VC6 store k to a slot (1575-1628, 1983-1988 bytes); arm/arm2 as Vec3(...) temporaries inside the cross call reproduce the original's pushes-before-arm-stores order (insn ratio .729 -> .747) but cost 70-95 bytes; Vec3 typed position/savedPos, W5_Scale/W5_Dot helpers, Dot as statements, rate store forms (plain, *1.0f, double, volatile) all no gain (original's `fld rate; fstp DAT` never produced; PassFloat inlines to an int copy). v100.py twin matches except offsets: no debug logs here.
 // Pass 2026-11-16 (245->242 insns, 1964->1986 of 2002): drag built as Vec3 drag(drag0.x*k, drag0.y*k, drag0.z*k) from a copy (k stays in a register as the original); tried PassFloat/volatile centre stores, arm field-wise, expression k, volatile n/i: no gain.
 void Car::PhysicsStep(float dt)
 {
@@ -1436,10 +1437,10 @@ void Car::PhysicsStep(float dt)
     Vec3 gravity(0.0f, -(b->mass * 9.81f), 0.0f);
     DAT_0050941c = V->dt;
     DAT_00509418 = W5_PassFloat(V->rate);
-    V->saved[0] = b->in14c[0];
     V->saved[1] = b->in14c[1];
-    V->saved[2] = b->in14c[2];
+    V->saved[0] = b->in14c[0];
     V->saved[3] = b->in14c[3];
+    V->saved[2] = b->in14c[2];
     Vec3* posp = (Vec3*)b->position;
     float* volatile rotp = b->rot;
     V->savedMat = *(W5_Mat*)rotp;
@@ -1476,7 +1477,7 @@ void Car::PhysicsStep(float dt)
         e = (float)ex;
     }
     {
-        W5_Xform((const float*)&V->dragPoint, rotp, (float*)&wp, (const float*)posp);
+        W5_Xform(rotp, (const float*)&V->dragPoint, (float*)&wp, (const float*)posp);
         Vec3 drag0 = *(Vec3*)&b->rot[4];
         float k = -(e * V->dragScale * speed2);
         Vec3 drag(drag0.x * k, drag0.y * k, drag0.z * k);
@@ -1498,7 +1499,7 @@ void Car::PhysicsStep(float dt)
             float sc = V->damage * 0.4f + 1.0f;
             down = (d2 * V->aero.z * d2 + d1 * V->aero.y * d1 + d0 * V->aero.x * d0) * sc * speed2;
         }
-        W5_Xform((const float*)&V->downPoint, rotp, (float*)&wp2, (const float*)posp);
+        W5_Xform(rotp, (const float*)&V->downPoint, (float*)&wp2, (const float*)posp);
         Vec3 arm2(wp2.x - b->centre[0], wp2.y - b->centre[1], wp2.z - b->centre[2]);
         const Vec3& f = vel * -down;
         force += f;

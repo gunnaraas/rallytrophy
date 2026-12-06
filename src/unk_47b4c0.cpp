@@ -155,6 +155,13 @@ extern float DAT_00561d78[];
 // Tried 2026-11-15 (round 16): removed the stale `Camera* volatile cvol`, else-arm `scale = 1.0f` (immediate store like the original, was DAT_004e1348), `view[2] * pos->x` for the last depth term, farZ read before nearZ (173 -> 161 insns, 2107 vs 2113). Reading `camera->hasLens` into a local before the GetViewMatrix call puts camera in esi and device in edi like the original (rest of the frame then nearly matches, 167 insns by raw offsets) but is an extra early read; not kept. No form found for scale on the FPU stack (fld/fst, fdiv st,st(1)); ternary scale, k=0.03f*(1/scale), decl-order moves, struct/array view pointers did nothing.
 // Draws every live particle as a streak (a quad stretched along its screen-space velocity).
 // 2026-12-05 (asm->inline-helper sweep): the three TRANSFORM44 blocks and the CROSS_ASM block as X87Xform/X87Cross calls with direct arguments (no in/out/mat/fwd/pra/prb locals): 1649 -> 1643 bytes, insdiff --norm 199 -> 167 (2107 vs 2113 unchanged); the same calls on the old locals are byte-identical to the macros; TRANSFORM44 dropped.
+// 2026-12-06 (rung 10, Sonnet): 2107/1643 -> 2113/290 bytes (same size, insdiff --norm 165 -> 68). Levers: `Vec3* right = &camera->right; Vec3* up = &camera->up;`
+// declared at the top (as ExhaustSmoke::Render does) puts camera in esi and device in edi like the original; the lens scale stored through a
+// chained `scaleK = scale = ...` (both arms) keeps it on the x87 stack (fst, fdiv st,st(1), fstp st(0): the missing 6 bytes) while k = 0.03f / scaleK;
+// 2026-12-06 merge review: the `scaleK = scale = ...` duplicate (2113 bytes, 68 norm lines) was NOT kept: a second copy of scale exists only to steer the x87 stack. Without it the rest of the pass is 2106 bytes, 150 norm lines (from 165), and the three swapped reloc targets are fixed. Lead: a source shape where the lens scale stays on the x87 stack across both arms for 0.03f / scale.
+// atlas sums read DAT_00561d78 first (reloccheck had 3 swapped-target findings, now 0); all three depth terms read through p->position (not pos->x); e = t2 + t1; the lens translation rows summed x, z, y; nearBits read before farBits.
+// Left: store schedule of the u/v chain (edx copy sits too early), lens copy load order, rows 2/3 of the lens translation load m12 first
+// (original m4 first; VC6 canonicalises), pos spill one slot early, e/pc/f frame slot order, ra/rb lea order.
 void CarEmitterC::Render(RenderDevice* device, Camera* camera)
 {
     if (texture == 0 || particles == 0) {
@@ -162,8 +169,10 @@ void CarEmitterC::Render(RenderDevice* device, Camera* camera)
     }
     Particle* p = particles;
     EffectVertex v[4];
-    v[0].u = v[3].u = DAT_00561bb8[0] + DAT_00561d78[0];
-    v[0].v = v[1].v = DAT_00561bb8[1] + DAT_00561d78[1];
+    Vec3* right = &camera->right;
+    Vec3* up = &camera->up;
+    v[0].u = v[3].u = DAT_00561d78[0] + DAT_00561bb8[0];
+    v[0].v = v[1].v = DAT_00561d78[1] + DAT_00561bb8[1];
     v[1].u = v[2].u = v[3].u + DAT_004e225c;
     v[2].v = v[3].v = v[1].v + DAT_004e225c;
     v[0].normal.x = 0;
@@ -201,18 +210,18 @@ void CarEmitterC::Render(RenderDevice* device, Camera* camera)
         lens.m[13] = camera->lensPos[1];
         lens.m[14] = camera->lensPos[2];
         cam.SetInverseOf(lens);
-        // chained z, x, y like the original (VC6 re-associates the one-line form to x, y, z)
-        float t0 = lens.m[14] * lens.m[2];
-        t0 = lens.m[12] * lens.m[0] + t0;
-        t0 = lens.m[13] * lens.m[1] + t0;
+        // chained x, z, y like the original (VC6 re-associates the one-line form)
+        float t0 = lens.m[12] * lens.m[0];
+        t0 += lens.m[14] * lens.m[2];
+        t0 += lens.m[13] * lens.m[1];
         cam.m[12] = -t0;
-        float t1 = lens.m[6] * lens.m[14];
-        t1 = lens.m[12] * lens.m[4] + t1;
-        t1 = lens.m[13] * lens.m[5] + t1;
+        float t1 = lens.m[4] * lens.m[12];
+        t1 += lens.m[14] * lens.m[6];
+        t1 += lens.m[13] * lens.m[5];
         cam.m[13] = -t1;
-        float t2 = lens.m[10] * lens.m[14];
-        t2 = lens.m[12] * lens.m[8] + t2;
-        t2 = lens.m[13] * lens.m[9] + t2;
+        float t2 = lens.m[8] * lens.m[12];
+        t2 += lens.m[14] * lens.m[10];
+        t2 += lens.m[13] * lens.m[9];
         cam.m[14] = -t2;
         scale = camera->lensScale;
     } else {
@@ -220,13 +229,13 @@ void CarEmitterC::Render(RenderDevice* device, Camera* camera)
         scale = 1.0f;
     }
     float k = 0.03f / scale;
-    int farZ = camera->farBits;
     int nearZ = camera->nearBits;
+    int farZ = camera->farBits;
     for (; p; p = p->next) {
         const Vec3* pos = &p->position;
         float depth = p->position.z * view[10];
         depth = p->position.y * view[6] + depth;
-        depth = view[2] * pos->x + depth;
+        depth = view[2] * p->position.x + depth;
         depth += view[14];
         if (*(int*)&depth > nearZ && *(int*)&depth < farZ) {
             ScenePoint w1, w2, pt;
@@ -245,18 +254,18 @@ void CarEmitterC::Render(RenderDevice* device, Camera* camera)
             ScenePoint ra, rb;
             float len2 = dy * dy + dx * dx;
             if (len2 < 0.0001f) {
-                ra.x = camera->right.x;
-                ra.y = camera->right.y;
-                ra.z = camera->right.z;
-                rb.x = camera->up.x;
-                rb.y = camera->up.y;
-                rb.z = camera->up.z;
+                ra.x = right->x;
+                ra.y = right->y;
+                ra.z = right->z;
+                rb.x = up->x;
+                rb.y = up->y;
+                rb.z = up->z;
             } else {
                 float inv = 1.0f / (float)sqrt(len2);
                 float nx = inv * dx;
                 float ny = inv * dy;
-                ra = (*(const ScenePoint*)&camera->right) * nx;
-                ra += (*(const ScenePoint*)&camera->up) * ny;
+                ra = (*(const ScenePoint*)right) * nx;
+                ra += (*(const ScenePoint*)up) * ny;
                 X87Cross((float*)&rb, (const float*)&camera->forward, (const float*)&ra);
             }
             ScenePoint pc, q;
@@ -268,9 +277,9 @@ void CarEmitterC::Render(RenderDevice* device, Camera* camera)
             ScenePoint t1 = rb * size;
             ScenePoint t2 = ra * size;
             ScenePoint e, f;
-            e.x = t1.x + t2.x;
-            e.y = t1.y + t2.y;
-            e.z = t1.z + t2.z;
+            e.x = t2.x + t1.x;
+            e.y = t2.y + t1.y;
+            e.z = t2.z + t1.z;
             f.x = t2.x - t1.x;
             f.y = t2.y - t1.y;
             f.z = t2.z - t1.z;
