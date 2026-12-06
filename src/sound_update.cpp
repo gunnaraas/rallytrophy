@@ -27,9 +27,43 @@ static inline void InvertRigid(Matrix& matrix)
     Transpose3x3(matrix);
 }
 
+// ObjectList::AddTail expanded in place, as Update's original does. Update has no EH frame, and the real
+// `new Node` (Node has a dtor, so it needs EH states) is refused for inlining here: a raw operator new plus
+// the ctor stores behind the null check gives the same bytes without EH.
+static __forceinline void AddTailInline(ObjectList<SoundSource*>& list, SoundSource* item)
+{
+    ObjectList<SoundSource*>::Node* node;
+    if (!list.m_free) {
+        node = (ObjectList<SoundSource*>::Node*)operator new(sizeof(*node));
+        node = node ? (node->next = node->prev = 0, node->data = 0, node) : 0;
+    } else {
+        node = list.m_free;
+        ObjectList<SoundSource*>::Node* next = node->next;
+        list.m_free = next;
+        list.m_freeCount -= 1;
+    }
+    node->data = item;
+    node->prev = list.m_tail;
+    node->next = 0;
+    if (list.m_tail) {
+        list.m_tail->next = node;
+    } else {
+        list.m_head = node;
+    }
+    list.m_tail = node;
+    list.m_count++;
+}
+
 // NONMATCHING: RALLYTROPHY 0x499f80
 // Same control flow and call order (voice-limited branch first, sorted branch second) but the x87 sums of the
 // inlined InvertRigid evaluate in a different term order and registers/stack slots drift (1240 vs 1298 bytes).
+// 2026-12-06 rung 10 (Sonnet): 1240 -> 1294 bytes, 970 -> 737 differing. The missing bytes were the inline ObjectList::AddTail
+// (original expands it with the Node ctor and null check; ours called AddTail out of line): AddTailInline above.
+// The cull test in the near loop is `distanceSq > far*far` with the cull branch first, and the gain chain is
+// `if (distance > near) { far < distance ? 0 : near/distance } else if (volume != 127)`: both layouts now follow the original.
+// Left: the original keeps the sorted-array pointer in ebx while ours hoists the 0x20 of `flags.changed3D |= 1` into ebx
+// (the original does mov/or/mov with no hoist; |=, = x|1, struct copy, word copy, pointer all give the same hoist),
+// and the x87 order of the two TRANSFORM_POINT/InvertRigid blocks (original keeps x/y/z on the FPU stack for the sqrt).
 // original: T_56b0b0::Update
 // Per-frame update: master volume, speech queue, listener view matrix, then
 // 3D source culling. With more audible sources than 3D voices, sources are
@@ -56,7 +90,7 @@ void T_56b0b0::Update()
     for (node = m_sources3D.m_head; node; node = node->next) {
         SoundSource* source = node->data;
         if (source->state == 1 || source->playing || source->culled) {
-            m_audible.AddTail(source);
+            AddTailInline(m_audible, source);
         }
         if (source->state == 2) {
             Stop3D(source);
@@ -75,7 +109,15 @@ void T_56b0b0::Update()
             Point3* result = &position;
             TRANSFORM_POINT();
             float distanceSq = position.x * position.x + position.y * position.y + position.z * position.z;
-            if (distanceSq <= source->farDistance * source->farDistance) {
+            if (distanceSq > source->farDistance * source->farDistance) {
+                if (!source->culled) {
+                    Stop3D(source);
+                }
+                if (source->loop) {
+                    source->culled = 1;
+                }
+                source->state = 0;
+            } else {
                 float oldMin = source->minDistance;
                 source->maxDistance = source->baseMaxDistance;
                 source->minDistance = source->baseMinDistance;
@@ -91,14 +133,6 @@ void T_56b0b0::Update()
                 } else {
                     Update3D(source);
                 }
-            } else {
-                if (!source->culled) {
-                    Stop3D(source);
-                }
-                if (source->loop) {
-                    source->culled = 1;
-                }
-                source->state = 0;
             }
         }
     } else {
@@ -117,14 +151,14 @@ void T_56b0b0::Update()
             source->maxDistance = source->baseMaxDistance;
             float nearDistance = source->nearDistance;
             float distance = (float)sqrt(position.x * position.x + position.y * position.y + position.z * position.z) + 0.001f;
-            if (distance <= nearDistance) {
-                if (source->volume != 127) {
-                    source->minDistance = distance * source->rolloff + 0.001f;
+            if (distance > nearDistance) {
+                if (source->farDistance < distance) {
+                    gain = 0.0f;
+                } else {
+                    gain = nearDistance / distance;
                 }
-            } else if (source->farDistance < distance) {
-                gain = 0.0f;
-            } else {
-                gain = nearDistance / distance;
+            } else if (source->volume != 127) {
+                source->minDistance = distance * source->rolloff + 0.001f;
             }
             if (source->minDistance != oldMin) {
                 source->flags.changed3D |= 1;

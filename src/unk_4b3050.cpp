@@ -273,6 +273,20 @@ void __cdecl FUN_004b3470(float* a, float* b, float* c, float* p, Vec3Slot* out)
     out->z = r;
 }
 
+// Smaller root of a*u^2 + b*u + c = 0 (the form the sweep solves for the end sphere); false when there is no real root.
+static __forceinline bool SmallestRoot(float a, float b, float c, float& u)
+{
+    float disc = b * b - c * a * 4.0f;
+    if (disc <= 0.0f)
+        return false;
+    float root = (float)sqrt(disc);
+    float inv = 0.5f / a;
+    u = (root - b) * inv;
+    float u2 = (-b - root) * inv;
+    if (u2 < u)
+        u = u2;
+    return true;
+}
 // NONMATCHING: RALLYTROPHY 0x4b4090
 // SYMBOL: ?SweepSphereEdge@@YADPAM0M0000@Z
 // 1016 vs 1029 bytes, logic transcribed from the asm (note the end-sphere branch stores the cylinder t, as the original
@@ -280,13 +294,17 @@ void __cdecl FUN_004b3470(float* a, float* b, float* c, float* p, Vec3Slot* out)
 // sets the EH state once as a dword (state 0 store folded away) and orders the dot-product loads differently.
 // Sweep of a sphere of radius r from org along dir against the segment a-b (cylinder side, then the end sphere at a).
 // On a hit closer than *tBest the sphere centre's contact point is written to hit.
+// 2026-12-06 (rung 10, ~55 compiles): 872 -> 83 differing bytes, size 1016 -> 1029 (equal). Only the first ~25 prologue instructions differ now (orig loads b before a and schedules the e/w copies slightly differently; 120 dot-product statement orders, e/w statement and decl orders, ref forms, chained assigns, dot-product orders all stayed at 12 normalised lines). The end sphere is an inline quadratic helper (SmallestRoot: root and 1/a spill to
+// memory as in the original; the flat form kept them in x87 registers), and `ScenePoint e, w;` default-constructed then assigned: the two
+// adjacent EH state stores fold (the original has no state-0 store; the copy-constructed form kept it and hoisted the argument loads above the pushes).
 char __cdecl SweepSphereEdge(float* org, float* dir, float r, float* a, float* b, float* tBest, float* hit)
 {
     const ScenePoint& va = *(ScenePoint*)a;
     const ScenePoint& vd = *(ScenePoint*)dir;
-    ScenePoint e = *(ScenePoint*)b;
+    ScenePoint e, w;
+    e = *(ScenePoint*)b;
     e -= va;
-    ScenePoint w = *(ScenePoint*)org;
+    w = *(ScenePoint*)org;
     w -= va;
     float wd = w.x * dir[0] + w.y * dir[1] + w.z * dir[2];
     float ww = w.z * w.z + w.y * w.y + w.x * w.x;
@@ -321,15 +339,9 @@ char __cdecl SweepSphereEdge(float* org, float* dir, float r, float* a, float* b
             return 1;
         }
     }
-    float b1 = 2.0f * wd;
-    float disc = b1 * b1 - dd * (ww - r * r) * 4.0f;
-    if (disc <= 0.0f)
+    float u;
+    if (!SmallestRoot(dd, 2.0f * wd, ww - r * r, u))
         return 0;
-    float root = (float)sqrt(disc);
-    float inv = 0.5f / dd;
-    float u1 = (root - b1) * inv;
-    float u2 = (-b1 - root) * inv;
-    float u = u2 < u1 ? u2 : u1;
     if (u < 0.0f || !(u < *tBest))
         return 0;
     *tBest = t;

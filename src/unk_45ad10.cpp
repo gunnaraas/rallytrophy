@@ -1784,6 +1784,8 @@ void Car::SetupBrakes()
 // hit-slot detail: ev_94c4b49df374c54afa3ccb2d12c5551b367a918fb3e2702ae31379d071864a29.
 // Tried 2026-11-01 re-pass: 12 variants (wheel-reset loop as separate j/countdown/pointer/volatile index, 0.02f via local, v1408 volatile mix, trans[0] volatile, pos add field-wise, body->pos store order, z20a8 order); all stay at 253 insns differ or worse (still far from the permuter range; frame slots and query-box schedule dominate).
 // 2026-12-05 (asm->inline-helper sweep): W7_TRANSFORM/W7_TRANSFORM_ADD/W7_CROSS as X87Xform/X87XformT/X87Cross with direct arguments, singly and together: neutral or worse (all: 1025 -> 1053 bytes, insdiff 274 -> 310). Not kept.
+// 2026-12-06 (rung 10, Sonnet): 1025 -> 921 differing bytes, 3631 -> 3604 (orig 3623), insdiff 342 -> 295 lines. Final wheel loop: the volatile normalZ walking pointer is gone (it forced separate hitB/z-normal inductions and the ebp+8 slot); plain `v->hitNormal[i]` indexing lets VC6 merge hitNormal/hitA/hitB into one induction, `v->tyreRadius * 0.45f` literal gives the original's fld tyre/fmul K operand order, and an in-loop `float rh = v->rideHeight` (while `a` still reads v->rideHeight) reproduces the original's `mov eax,[rideHeight]` temp. Tried, no gain: spring-top g/min forms (f > localY-top), `dir.x *= (k = -len)` / `dir.x = k*dir.x`, v1408/k1414/z20ac chain forms, function-scope `best` (351, worse), rr as inline expression (worse). Left: original keeps the merged normal pointer based at hitNormal[i].z (esi-8/[eax-8] x store) while ours bases at x; frame slot order (best at ebp-0x50 before pos) and the top store schedule of v1408/z20ac.
+// 2026-12-06 merge review: the agent's `0.45f` literal (921) was reverted to W7_kTyreScale (923): the original loads the .rdata constant at 0x4e1c18, a literal would pool elsewhere.
 void Car::FUN_0045cc30(StartPosition* start, void* world)
 {
     W7_Car* v = (W7_Car*)this;
@@ -1989,9 +1991,9 @@ void Car::FUN_0045cc30(StartPosition* start, void* world)
     body->pos -= body->up * off;
 
     float rr = v->tyreRadius * W7_kTyreScale;
-    float* volatile normalZ = &v->hitNormal[0].z;
     for (i = 0; i < 4; i++) {
         W7_Wheel* w = &v->wheel[i];
+        float rh = v->rideHeight;
         float a = v->spring[i].rest + v->rideHeight;
         Vec3 wp;
         Vec3 qp(*(Vec3*)&w->localX);
@@ -2021,10 +2023,10 @@ void Car::FUN_0045cc30(StartPosition* start, void* world)
         float e;
         if (dist > a) {
             w->contact = 0;
-            e = a - v->rideHeight;
+            e = a - rh;
         } else {
             w->contact = 1;
-            e = dist - v->rideHeight;
+            e = dist - rh;
             if (e < 0.0f)
                 e = 0.0f;
         }
@@ -2035,8 +2037,9 @@ void Car::FUN_0045cc30(StartPosition* start, void* world)
             f = g;
         v->spring[i].lower = w->localY - f;
         v->spring[i].lowerRate = 0;
-        normalZ[0] = normalZ[-2] = 0;
-        normalZ[-1] = 1.0f;
+        v->hitNormal[i].x = 0;
+        v->hitNormal[i].z = 0;
+        v->hitNormal[i].y = 1.0f;
         w->z27c = 0;
         w->z280 = 0;
         w->z284 = 0;
@@ -2048,7 +2051,7 @@ void Car::FUN_0045cc30(StartPosition* start, void* world)
         w->posY = f;
         if (w->contact) {
             Vec3 u(w->posX, w->posY, w->posZ);
-            u.y -= v->rideHeight - rr;
+            u.y -= rh - rr;
             {
                 const float* trans = (const float*)&v->body->pos;
                 const float* matrix = (const float*)&v->body->right;
@@ -2056,13 +2059,13 @@ void Car::FUN_0045cc30(StartPosition* start, void* world)
                 const float* point = (const float*)&u;
                 W7_TRANSFORM_ADD();
             }
-            if (!q->Probe(rr + 0.01f, &wp, (Vec3*)(normalZ - 2), &v->hitB[i], &v->hitA[i], &v->wheelSurface[i])) {
+            if (!q->Probe(rr + 0.01f, &wp, (Vec3*)&v->hitNormal[i], &v->hitB[i], &v->hitA[i], &v->wheelSurface[i])) {
                 w->contact = 0;
             } else {
                 int s = v->stage->surfaceType[v->wheelSurface[i]];
-                w->normalX = normalZ[-2];
-                w->normalY = normalZ[-1];
-                w->normalZ = normalZ[0];
+                w->normalX = v->hitNormal[i].x;
+                w->normalY = v->hitNormal[i].y;
+                w->normalZ = v->hitNormal[i].z;
                 w->surface = (BYTE*)((W7_Block*)this + s + 0x5a);
                 w->f328 = W7_PassFloat(v->stage->value[v->wheelSurface[i]]);
                 const W7_Pair* pr = &v->stage->pair[v->wheelSurface[i]];
@@ -2070,7 +2073,6 @@ void Car::FUN_0045cc30(StartPosition* start, void* world)
                 w->grip1 = pr->b;
             }
         }
-        normalZ += 3;
     }
     FUN_004581f0();
     body->ClearForces();
