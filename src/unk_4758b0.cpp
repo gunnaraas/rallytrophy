@@ -208,6 +208,7 @@ void Sky::Render(SkyDevice* device, Camera* camera)
 // arg-push scheduling around the quad block (helpers for A/B and P stores: no gain), tx/ty order, s CSE (orig `fst s`).
 // 2026-12-03: hoisting camera->fov / eyePosition into locals, Camera& ref, early visibility load: no swap (fov hoist 1440 bytes, worse).
 // Tried before: Sub x2 via POD twin PV; Length sum order z,x,y; vw/vh/vx/vy permutations; iw/ih reorders; kEight global.
+// 2026-12-05 (math.h f-wrapper sweep): sqrtf/powf/cosf/sinf over 4 sites: no gain (powf 552 bytes same, sqrtf 1441-size 1439, worse); not kept.
 void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
 {
     int hasLens = camera->hasLens;

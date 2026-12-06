@@ -454,6 +454,7 @@ inline int FloatToInt(float f)
 // call gives the 1.00-style IV-first preheader with an explicit esi reload but folds R into a second IV (1724).
 // Explicit guard / stageNo++ / separate first-stage counters break i elimination (1750+).
 // original: FUN_004470a0 (thiscall, ret 0xc; info.ini loader: per-stage strings)
+// 2026-12-05 (math.h f-wrapper sweep): floorf: 25 -> 1440 bytes (size 2810); not kept.
 void ServiceMenu::Init(int rallyNo, int stageNo, int count)
 {
     stageCount = count;

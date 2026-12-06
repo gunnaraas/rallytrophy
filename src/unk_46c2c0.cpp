@@ -326,6 +326,7 @@ static inline void WheelAddTorque(float* t, const Vec3& v) { float x = t[0]; t[0
 // (target asm pointer temporaries share slots with float locals), x87 lifetimes, and store scheduling.
 // Tyre forces of one wheel: contact patch velocity, relaxed slip ratio/angle, Pacejka lateral and longitudinal
 // force with a friction-circle limit, low-speed stiction, and the reaction applied to the car body.
+// 2026-12-05 (math.h f-wrapper sweep): 2857 -> 2847 bytes, size 3509 -> 3505 (orig 3573), 553 -> 545 insdiff lines: sqrtf/sinf/cosf/atanf for 11 of 12 `(float)sqrt/sin/cos/atan(..)` sites (greedy over singles; the remaining (float)atan site stayed). Not exact.
 void Wheel::UpdateForces()
 {
     unk268 = unk264;
@@ -364,7 +365,7 @@ void Wheel::UpdateForces()
         if (lonLen2 < 0.0001f) {
             lon = forwardW;
         } else {
-            float inv = 1.0f / (float)sqrt(lon.y * lon.y + lon.z * lon.z + lx2);
+            float inv = 1.0f / sqrtf(lon.y * lon.y + lon.z * lon.z + lx2);
             lon.x = inv * lon.x;
             lon.y = inv * lon.y;
             lon.z = inv * lon.z;
@@ -374,7 +375,7 @@ void Wheel::UpdateForces()
         if (latLen2 < 0.0001f) {
             lat = *(Vec3*)up * *(const RotMatrix*)body->rotation;
         } else {
-            float inv = 1.0f / (float)sqrt(latLen2);
+            float inv = 1.0f / sqrtf(latLen2);
             lat.x = inv * lat.x;
             lat.y = inv * lat.y;
             lat.z = inv * lat.z;
@@ -386,7 +387,7 @@ void Wheel::UpdateForces()
         if (!(c < 1.0f)) {
             c = 1.0f;
         }
-        float camber = (float)sqrt(1.0f - c * c);
+        float camber = sqrtf(1.0f - c * c);
         if (axleW.z * normal.z + axleW.y * normal.y + axleW.x * normal.x > 0.0f) {
             camber = -camber;
         }
@@ -396,7 +397,7 @@ void Wheel::UpdateForces()
         float L = load * 0.001f;
         float L2 = L * L;
         float stiffLat = L2 * S->p10 + L * S->p14;
-        float peakLat = (float)sin(2.0 * atan(L / S->loadRef)) * S->peakScale;
+        float peakLat = sinf(2.0 * atan(L / S->loadRef)) * S->peakScale;
         float stiffLon = L2 * S->p28 + L * S->p2c;
         float peakLon = L * S->p34 + S->p30;
         float peakLat2 = L * S->p3c + S->p38;
@@ -442,7 +443,7 @@ void Wheel::UpdateForces()
             unk2f4 = (1.0f - blendSpeed) * (float)(latVel / (fabs(lonVel) + 0.0099999997764825821)) + unk2f4 * blendSpeed; // the original's double is (double)0.01f
         }
         float slipTan = unk2f4;
-        float alpha = (float)atan(slipTan);
+        float alpha = atanf(slipTan);
         unk2fc = alpha;
         float latSlipN = slipTan * invLoad * peakLat;
 
@@ -466,16 +467,16 @@ void Wheel::UpdateForces()
         fy = load * S->latScale * fy * peakLat2;
 
         // Combined slip, friction circle.
-        float comb = (float)sqrt(latSlip * latSlip + slipRatioN * slipRatioN);
+        float comb = sqrtf(latSlip * latSlip + slipRatioN * slipRatioN);
         unk294 = comb;
         float blend;
         if (comb > 6.2831855f) {
             blend = 1.0f;
         } else {
-            blend = (ratio + 1.0f) * 0.5f - (0.5f - ratio * 0.5f) * (float)cos(comb * 0.5f);
+            blend = (ratio + 1.0f) * 0.5f - (0.5f - ratio * 0.5f) * cosf(comb * 0.5f);
         }
         float g = Pacejka(comb, 0.714f, 1.4f, 1.0f, -0.2f);
-        float h = (float)sqrt(blend * blend * slipTan * slipTan + slipRatio * slipRatio);
+        float h = sqrtf(blend * blend * slipTan * slipTan + slipRatio * slipRatio);
         if (h < 0.001f) {
             h = 0.001f;
         }
@@ -485,7 +486,7 @@ void Wheel::UpdateForces()
         if ((*(int*)&rest & 0x80000000) != 0) {
             latN = 0.0f;
         } else {
-            latN = (float)sqrt(rest);
+            latN = sqrtf(rest);
         }
         if (!(alpha < 0.0f)) {
             latN = -latN;
@@ -503,7 +504,7 @@ void Wheel::UpdateForces()
         }
         unk310 = load * unk31c * unk310 * peakLat2;
         unk314 = unk328 * unk318 * load * peakLon;
-        torqueB.z = (float)fabs((float)sin(alpha) * latForce) * S->alignScale;
+        torqueB.z = (float)fabs(sinf(alpha) * latForce) * S->alignScale;
         if ((*(int*)&spin & 0x80000000) != 0) {
             torqueB.z = -torqueB.z;
         }
@@ -521,7 +522,7 @@ void Wheel::UpdateForces()
                 slip += slipSpeed0 * lon;
                 dir = slip;
                 float lq = slip.z * slip.z; lq = slip.y * slip.y + lq; lq = slip.x * slip.x + lq;
-                float len = (float)sqrt(lq);
+                float len = sqrtf(lq);
                 if (len > 0.00001f) {
                     float inv = 1.0f / len;
                     dir.x = slip.x * inv;

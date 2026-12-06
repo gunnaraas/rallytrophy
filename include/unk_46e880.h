@@ -5,6 +5,27 @@
 #ifndef UNK_46E880_H
 #define UNK_46E880_H
 
+// The culling sphere of an effect (0xb8..0xcf of the EffectBase layout; the engine reads the centre
+// as a float vector at 0xb8 and tests flags & 3, 0x4a7621). The setters are inline members of the
+// sub-object: through them VC6 keeps both flags byte stores and the z store ahead of the vptr store.
+struct CullSphere {
+    float x, y, z;                     // 0xb8: centre
+    float radiusA;                     // 0xc4: culling radius (SetSize)
+    float radiusB;                     // 0xc8
+    BYTE flags;                        // 0xcc: bit 0 = sphere in use, bit 1 cleared with it
+
+    void SetSphere(float r)
+    {
+        flags &= ~2;
+        x = 0;
+        y = 0;
+        z = 0;
+        radiusA = r;
+        radiusB = r;
+    }
+    void Enable() { flags |= 1; }
+};
+
 class CarLight : public EffectBase {
 public:
     CarLight();                        // 0x46e8e0
@@ -28,13 +49,8 @@ public:
     BYTE unk8c[4];
     float position[3];                 // 0x90
     BYTE unk9c[0xb8 - 0x9c];
-    int unkb8;                         // 0xb8
-    int unkbc;                         // 0xbc
-    int unkc0;                         // 0xc0
-    float radiusA;                     // 0xc4: culling radius (SetSize)
-    float radiusB;                     // 0xc8
-    BYTE flags;                        // 0xcc
-    BYTE unkcd[0x124 - 0xcd];
+    CullSphere bounds;                 // 0xb8
+    BYTE unkd0[0x124 - 0xd0];
     void* texture;                     // 0x124: glow texture of the light kind
     float exponent;                    // 0x128: falloff exponent of the facing term
     float size;                        // 0x12c: billboard half size

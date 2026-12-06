@@ -436,6 +436,7 @@ float TriCollector::Closest(float r, float* pos, float* out, float* nrm)
     } while (0)
 
 // NONMATCHING: RALLYTROPHY 0x419770
+// 2026-12-05 (rung 10): 1128 -> 1130 bytes (size now exact), 956 -> 390 differing bytes. Levers: ScenePoint accumulator `s` (EH state 0; its inline dtor removes the ED::~ED call and gives the pop-before-je epilogue), declare-then-assign copies (`ScenePoint lo, hi; lo = pos; hi = pos; lo.x -= r...`, `ScenePoint dv, e1, e2;` at the top of the hit block, `e1 = *p1; e1 -= a`) replace all int-copy steering and give the original's slots, named bounds indices `ib`/`ia` (ebp use, i spilled to [esp+0x5c], First in ebx), `TVert* a = t->v[0]` read after the dv copy, d2 = dy*dy += dz*dz += dx*dx, tail l = yv*yv += x*x += zv*zv. Open: original loads the q bits into ebp right after `fstp q` and keeps `this` in ecx; ours folds `cmp ecx,[q]` and moves `this` to ebp (prologue then schedules the P copy before the zero stores). The if-form compare gets q into ebp but loses xor/setle (1122 bytes). Tried for q: named qb/db, unions, FloatBits/LE helpers (value/ref), (int&) casts, function-scope q/d2/ok, bool/int Near helpers, pointer views, operand swap (loads q early into ecx, slots swap): none.
 // 2026-11-18: lo.x = pos[0]-r from the SOURCE with only y,z int-copied (`ScenePoint lo; lo.x = pos[0] - r; {int* d..; d[1]=sp[1]; d[2]=sp[2];} lo.y -= r; lo.z -= r;`), hi stays all-int-copy + `+= r`, dv likewise (x from source, y,z int-copied): raw 360 -> 314, norm 410 -> 380, size 1128 kept. The `ScenePoint lo(*(ScenePoint*)pos)` ctor form drops to 1088-1109 bytes (fuses y,z loads); sepC alone 358/382/1120; int-copy x too in dv 361/331/1132; e1/e2 int-copy+fsub per field worsens size (+26..+41); i kept in memory via address-taken pointer (compiler still enregisters), ED{unsigned i} member, or separate EI struct: slots shift but raw 375-444, not adopted. Remaining: i/n in memory (orig [esp+0x5c], P/rr/d2 slots 4 lower).
 // 2026-11-18: ContactList-form tail (double zv/yv held, l=y*y+x*x then +z*z, zv=sqrt(l), float len, double k, float kf; also struct s, term orders) emits the held loads but fsqrt lands AFTER the fstp st(2)/st(0) pops: 410->416 norm, 360->366 raw, rejected. lo/hi as `ScenePoint lo(*(ScenePoint*)pos); lo.x = pos[0]-r;` (original's fld [edi]; fsub; int-copy y,z shape): norm 410->346 but raw 360->406, size 1096-1119, rejected (either one alone: 344/404).
 // Pass 2026-11-16: size 1094 -> 1128 (orig 1130), differing bytes 1000 -> 944 (insns differ 164 -> 182, alignment shift): lo/hi copied as int bits then -= r (original int-copies pos, as P); open: original i in memory + q bits in ebp (ours i in ebx), no ED::~ED call at exit (local-class dtor never inlines; file-scope ED/Sph419 variants lose the 4th saved register: 204/197), pop-before-je epilogue, e1/e2/dv int-copy variants (+20 bytes, worse), tail sqrt keeps y,z on the FPU. Statement-order, while/for(;;) and struct-held i variants compile identically.
@@ -444,57 +445,106 @@ float TriCollector::Closest(float r, float* pos, float* out, float* nrm)
 // Tried 2026-11-01 re-pass: 220->170 insns differ (~30 variants): rewritten Closest-style (Sph419 P, ScenePoint lo/hi with lo.x = pos[0] - r, ED empty-dtor local first, float s[3], plane test dv.x = pos[0]-a->x with dot in the asm order z,y,x, int bit-compare of d2 vs q); frame 0x88 now matches. Still differs: q/d2 stack slots (orig q at 0x64, d2 at 0x6c, P at 0x70 vs ours one slot lower), shared xor-eax zero, dv.y/z int-copied then fsub in the original but fused here, bounds checks load vertex pointers up front in the original, e1/e2 int-copied first; too far for permute.
 int TriCollector::Contact(float r, float* pos, float* a_, float* b, float* c, int* surf)
 {
-    struct ED { ~ED() {} } Q0;
-    float s[3];
+    ScenePoint s;
     float rr = r * r;
-    s[2] = s[1] = s[0] = 0.0f;
-    int n = 0;
+    s.x = s.y = s.z = 0.0f;
     Sph419 P(pos, r);
-    ScenePoint lo; lo.x = pos[0] - r; {int* d=(int*)&lo; const int* sp=(const int*)pos; d[1]=sp[1]; d[2]=sp[2];} lo.y -= r; lo.z -= r;
-    ScenePoint hi; {int* d=(int*)&hi; const int* sp=(const int*)pos; d[0]=sp[0]; d[1]=sp[1]; d[2]=sp[2];} hi.x += r; hi.y += r; hi.z += r;
-    for (unsigned i = 0;
- hits.begin() != 0 && i < hits.size(); i++) {
+    ScenePoint lo, hi;
+    lo = *(ScenePoint*)pos;
+    hi = *(ScenePoint*)pos;
+    lo.x -= r;
+    lo.y -= r;
+    lo.z -= r;
+    hi.x += r;
+    hi.y += r;
+    hi.z += r;
+    int n = 0;
+    unsigned i = 0;
+    for (; i < hits.size(); i++) {
         Tri* t = hits[i];
         float q = (r + t->r) * (r + t->r);
         float dx = P.c.x - t->cx, dy = P.c.y - t->cy, dz = P.c.z - t->cz;
-        float d2 = dx * dx + dy * dy + dz * dz;
+        float d2 = dy * dy;
+        d2 += dz * dz;
+        d2 += dx * dx;
         int ok = *(int*)&d2 <= *(int*)&q;
         if (ok) {
+            ScenePoint dv, e1, e2;
+            dv = *(ScenePoint*)pos;
             TVert* a = t->v[0];
-            ScenePoint dv; {int* d=(int*)&dv; const int* sp=(const int*)pos; d[1]=sp[1]; d[2]=sp[2];} dv.x = pos[0] - a->x; dv.y -= a->y; dv.z -= a->z;
-            if (DAT_004e134c <= dv.z * t->nz + dv.y * t->ny + dv.x * t->nx) {
+            dv -= *(ScenePoint*)&a->x;
+            float dp = dv.z * t->nz;
+            dp = dv.y * t->ny + dp;
+            dp = dv.x * t->nx + dp;
+            if (dp >= DAT_004e134c) {
                 unsigned s_ = t->sel;
-                float xb = t->v[s_ & 3]->x; float xa = t->v[(s_ >> 2) & 3]->x;
+                unsigned ib = s_ & 3, ia = (s_ >> 2) & 3;
+                float xb = t->v[ib]->x;
+                float xa = t->v[ia]->x;
                 if (xa >= lo.x && xb <= hi.x) {
-                float yb = t->v[(s_ >> 4) & 3]->y; float ya = t->v[(s_ >> 6) & 3]->y;
-                if (ya >= lo.y && yb <= hi.y) {
-                float zb = t->v[(s_ >> 8) & 3]->z; float za = t->v[(s_ & 0xc00) >> 10]->z;
-                if (za >= lo.z && zb <= hi.z) {
-                    ScenePoint e1(*(ScenePoint*)&t->v[1]->x); e1 -= *(ScenePoint*)&a->x;
-                    ScenePoint e2(*(ScenePoint*)&t->v[2]->x); e2 -= *(ScenePoint*)&a->x;
-                    ScenePoint cp; float tmp[3];
-                    if (TriClosest4b(pos, &a->x, &e1.x, &e2.x, &cp.x) <= rr) {
-                        if (n == 0) {
-                            if (b != 0) { b[0] = cp.x; b[1] = cp.y; b[2] = cp.z; }
-                            if (c != 0) { c[0] = t->nx; c[1] = t->ny; c[2] = t->nz; }
-                            if (surf != 0) { *surf = t->id; }
+                    ib = (s_ >> 4) & 3;
+                    ia = (s_ >> 6) & 3;
+                    float yb = t->v[ib]->y;
+                    float ya = t->v[ia]->y;
+                    if (ya >= lo.y && yb <= hi.y) {
+                        ib = (s_ >> 8) & 3;
+                        ia = (s_ & 0xc00) >> 10;
+                        float zb = t->v[ib]->z;
+                        float za = t->v[ia]->z;
+                        if (za >= lo.z && zb <= hi.z) {
+                            ScenePoint* p1 = (ScenePoint*)&t->v[1]->x;
+                            ScenePoint* p2 = (ScenePoint*)&t->v[2]->x;
+                            e1 = *p1;
+                            e1 -= *(ScenePoint*)&a->x;
+                            e2 = *p2;
+                            e2 -= *(ScenePoint*)&a->x;
+                            ScenePoint cp;
+                            float tmp[3];
+                            if (TriClosest4b(pos, &a->x, &e1.x, &e2.x, &cp.x) <= rr) {
+                                if (n == 0) {
+                                    if (b != 0) {
+                                        b[0] = cp.x;
+                                        b[1] = cp.y;
+                                        b[2] = cp.z;
+                                    }
+                                    if (c != 0) {
+                                        c[0] = t->nx;
+                                        c[1] = t->ny;
+                                        c[2] = t->nz;
+                                    }
+                                    if (surf != 0) {
+                                        *surf = t->id;
+                                    }
+                                }
+                                float* d = ((V3Diff*)pos)->Sub(tmp, &cp.x);
+                                s.x += d[0];
+                                s.y += d[1];
+                                s.z += d[2];
+                                n++;
+                            }
                         }
-                        float* d = ((V3Diff*)pos)->Sub(tmp, &cp.x);
-                        s[0] += d[0]; s[1] += d[1]; s[2] += d[2];
-                        n++;
                     }
-                }
-                }
                 }
             }
         }
     }
     if (n != 0) {
-        float sq = s[1] * s[1]; sq = s[0] * s[0] + sq; sq = s[2] * s[2] + sq;
-        float k = DAT_004e1348 / (float)sqrt(sq);
-        s[0] = k * s[0]; s[1] = s[1] * k; s[2] = s[2] * k;
+        double zv = s.z, yv = s.y;
+        float len;
+        double l = yv * yv;
+        l += s.x * s.x;
+        l += zv * zv;
+        zv = sqrt(l);
+        len = (float)zv;
+        double k = DAT_004e1348 / len;
+        float kf = (float)k;
+        s.x = kf * s.x;
+        s.y = s.y * k;
+        s.z = s.z * k;
     }
-    a_[0] = s[0]; a_[1] = s[1]; a_[2] = s[2];
+    a_[0] = s.x;
+    a_[1] = s.y;
+    a_[2] = s.z;
     return n;
 }
 

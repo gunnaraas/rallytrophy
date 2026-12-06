@@ -10,12 +10,6 @@
 // The quad every light draws (original: 0x509420, 0x2c bytes per vertex).
 static EffectVertex s_quad[4];
 
-// Flag-bit helper on a reference (the store through the reference keeps the second flags byte store).
-static inline void SetBitOn(BYTE& f, BYTE bit)
-{
-    f |= bit;
-}
-
 // Static initialiser of s_quad: wrapper (CRT table entry), vector constructor, atexit registration
 // and vector destructor thunk.
 
@@ -35,27 +29,23 @@ typedef void Generated_46e8b0();
 // SYMBOL: _$E19
 typedef void Generated_46e8c0();
 
-// NONMATCHING: RALLYTROPHY 0x46e8e0
-// 239 vs 239 bytes, 21 differing (was 233/44, 229/83); with a steering reference local for unkc0 only the unkc0/vptr store pair is swapped (4). Older note: the original clears flags bit 1 first and keeps -1 in ecx (colour stores last); ours schedules flags/colour differently. Tried flags|=1 placement x2, colour local, loops (168 B).
+// FUNCTION: RALLYTROPHY 0x46e8e0
+// Was: 239 vs 239 bytes, 21 differing (was 233/44, 229/83); with a steering reference local for unkc0 only the unkc0/vptr store pair is swapped (4). Older note: the original clears flags bit 1 first and keeps -1 in ecx (colour stores last); ours schedules flags/colour differently. Tried flags|=1 placement x2, colour local, loops (168 B).
 // Also resets the shared glow quad (zero normals/second uv set, white colour).
 // 2nd pass: no EH frame in the original (ehmap), so no hidden members. Also tried flags local/single store/(flags&~2)|1, flags|=1 and unkc0/unk8 moves, __forceinline quad-reset helper at several positions, 0xfd mask forms: best 64 differing at 227 B (flags|=1 after the quad), none restores the original double flags byte store/ecx colour. Bitfield union (enabled:1, glow:1) with `glow = 0` first and `enabled = 1` at 10 positions: same 64/83 bytes, compiler merges the RMW, no gain.
 // 2026-12-04 (rung 3): swept ~450 group orders/helper forms (SetOn/ClearGlow forceinline, flag locals); best 44 differing at 233 B (TEX COL NORM F1 ONES U8 F0 U UV order, colour stores first): -1 reg and byte stores still differ, vtable store stays last.
 // 2026-12-05 (rung 10): 233 -> 239 bytes, 44 -> 4 differing. `flags &= ~2` plain plus SetBitOn(flags, 1) through a BYTE& helper (two byte stores, dl reused, colour -1 in ecx, colour stores after `mov eax,esi`); unkc0 cleared through a reference local first (pins its store before the 1.0 group; plain/mem-init `unkc0(0)` sinks it into the zero group); store groups follow source order within a value (ones exp/siz/sca/ra/rb, zeros tex/mir/b8/bc then `or dl,1` at SetBitOn's place, u8). Left: the original stores unkc0 BEFORE the vptr (mem-initializers precede the vptr store in VC6, but `unkc0(0)` is not pinned); tried novtable intermediate base with the clear+unkc0 in its ctor (flags reloaded, 41+ B), ZeroInt member object (c0 lands before the flag store, 18 B), int*/memset/self-> forms (21-86 B). ~4000 compiles, mostly random group interleavings. Merged WITHOUT the reference local (steering, function not exact): plain `unkc0 = 0;` first gives 21 differing; `int& c = unkc0; c = 0;` gives 4.
+// 2026-12-05 (rung 10, resumed): exact. The fields at 0xb8..0xcc are a culling-sphere sub-object (float centre, two radii, flags; EffectBase copies the block, 0x4a7621 reads the centre as floats) set through its inline members: `bounds.SetSphere(1.0f)` after `mirror = 0` and `bounds.Enable()` among the quad colour stores (exact after the 1st, 2nd or 3rd; directly after SetSphere or after the 4th colour the two flag RMWs pair up as dl/cl, 241 B; after unk8 340 B). That gives the two flags byte stores and the z store before the vptr store without the BYTE& helper or a reference local (both dropped). CityLight 0x46eec0 has the same clear/set pair (0x46f042).
 CarLight::CarLight()
 {
-    unkc0 = 0;
     exponent = 1.0f;
     size = 1.0f;
     scale = 1.0f;
-    radiusA = 1.0f;
-    flags &= ~2;
     texture = 0;
     mirror = 0;
-    unkb8 = 0;
-    unkbc = 0;
-    SetBitOn(flags, 1);
-    radiusB = 1.0f;
+    bounds.SetSphere(1.0f);
     s_quad[0].color = 0xffffffff;
+    bounds.Enable();
     s_quad[1].color = 0xffffffff;
     s_quad[2].color = 0xffffffff;
     s_quad[3].color = 0xffffffff;
@@ -95,7 +85,7 @@ CarLight::~CarLight()
 // FUNCTION: RALLYTROPHY 0x46ea00
 void CarLight::SetSize(float s)
 {
-    radiusB = radiusA = size = s;
+    bounds.radiusB = bounds.radiusA = size = s;
 }
 
 // Float to int with the x87 default rounding (inline assembler, as in the original).
@@ -139,6 +129,7 @@ inline float Dot(const Vec3& a, const Vec3& b) { return (a.y * b.y + a.z * b.z) 
 // emits the target's unordered-aware status-mask test; alpha storage, stack slots, and quad construction
 // still differ.
 // Draws the glow quad when the light is in front of the camera and faces it.
+// 2026-12-05 (math.h f-wrapper sweep): sqrtf/powf singly: no byte change (11); both: 17; not kept.
 void CarLight::Render(RenderDevice* device, Camera* camera)
 {
     Vec3 v;

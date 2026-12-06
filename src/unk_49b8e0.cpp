@@ -976,6 +976,7 @@ __forceinline static void Copy(Vec3& d, const Vec3& s) { d.x = s.x; d.y = s.y; d
 // Tried 2026-11-01 re-pass: lazy dist2 sqrt inside the && compares and 0.0f read as DAT_004e134c for v0/v1/v2/gap/unk14c .y (787->698 insns, 3502->3543 bytes vs 3592); ~30 variants (other .y sites, p.y, unk28, dist order, local pointer/declaration order) no better; still differs: original keeps player in edi/path in ebp (ours ebp/ebx) so the whole register allocation and several fst/fstp reloads of the n/v components differ.
 // Pass 2026-11-13: 720 -> 594 insns differ (3545 -> 3532 bytes vs 3592): u0/u1 as #define expressions not locals (-55), body cached via CarBody* + int-copied velocity, p.y=0 in the cap branch, v0.y/v1.y literal 0.0f at two sites, t2<=1 branch order in cases 1-2. Not fixed: player/index register split (index reloaded from player->unk1a7c; orig keeps it in ebx), x87 preloads in dist0/dist1 Length.
 // Pass 2026-11-16 (L1): 594 -> 564 insns differ (3532 -> 3537 bytes vs 3592): case-3 t2<=1 as the if arm with unk14c.y=0 only in the t2>1 arm (orig jumps over the store), .y zeros as immediates at v1 init/gap/unk14c, v1 init y via DAT, separate lenN/kN for the final normalisation. Ctor forms of v0/v1/v2/gap, pair flips of the other .y sites: worse.
+// 2026-12-05 (math.h f-wrapper sweep): 2797 -> 2789 bytes (3537 vs 3592), 839 -> 837 insdiff lines: `sqrtf` at two of twelve sites (the 1074/1110 lengths); the other ten singles were neutral or worse.
 float AIDriver::FUN_0049e3d0()
 {
     Vec3 n;
@@ -1071,7 +1072,7 @@ float AIDriver::FUN_0049e3d0()
         SubV(u0, cur->a, &n);
         float nl = n.x * n.x + n.z * n.z;
         nl = nl + n.y * n.y;
-        float t = v0.Length() / (float)sqrt(nl);
+        float t = v0.Length() / sqrtf(nl);
         AI_FLOAT(0x2c) = t * len0 / total;
         sp.t = t;
         sp.t2 = t * t;
@@ -1107,7 +1108,7 @@ float AIDriver::FUN_0049e3d0()
         SubV(u1, u0, &n);
         float nl = n.x * n.x + n.z * n.z;
         nl = nl + n.y * n.y;
-        float t = v1.Length() / (float)sqrt(nl);
+        float t = v1.Length() / sqrtf(nl);
         AI_FLOAT(0x2c) = (t * len1 + len0) / total;
         sp.t = t;
         sp.t2 = t * t;

@@ -1422,3 +1422,19 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
     decides add al vs add bl (FormatTimeDelta size gap).
   - Assigning a constant at the top of a switch case instead of before the return stops VC6 folding it into the return
     (NetRace::OnMessage: result in ebp).
+- Rung 10, iteration 43 (2026-12-05):
+  - Raw `__asm { fld; fistp }` blocks in a function body change VC6's global register allocation; the same code through
+    an inline FloatToInt() helper does not (CarInput 0x458b30: exact, volatile removed). Sweep other bodies with raw asm.
+  - Duplicating a call into both if/else arms (VC6 tail-merges them to identical code) still counts the uses for
+    register ranking (ReplayMenu::DrawField).
+  - Loose members that the engine reads as one block (b8..cc: centre, radii, flags) are a typed sub-object; inline
+    setters on it keep byte flag stores and ordering that plain member stores lose (CarLight ctor; CityLight 0x46eec0
+    has the same pattern).
+  - Re-reading an element through its container at each use instead of a `T* g = &arr[i]` local changes the add order
+    (GlyphFont::GetWidthW).
+  - Hand string twins can be replaced by real std::string once the inline budget of the rest of the function is right;
+    a grid over "inline helper vs open-coded" sites finds the budget (Game 0x430f60).
+  - Slot packing (SlotStore::LoadRelay probes): variables by descending reference count, ties by first reference; each
+    takes the most recently created free slot, else a new one; address-taken locals never share.
+  - math.h f-wrappers (sqrtf/powf/sinf/cosf/atanf) swept over all NONMATCHING functions: small gains in five, none exact;
+    floorf is much worse where tried.

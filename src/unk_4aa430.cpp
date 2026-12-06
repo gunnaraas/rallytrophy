@@ -20,7 +20,8 @@ float GlyphFont::GetWidth(const char* text, int raw)
     return GetWidthW(DAT_0057a7d8, raw);
 }
 
-// NONMATCHING: RALLYTROPHY 0x4aa460
+// FUNCTION: RALLYTROPHY 0x4aa460
+// Was: NONMATCHING
 // built 306 / orig 306 bytes, 2 differ (1 insn): original sums glyph b+w+a as (b+w)+a (add ebp,ecx; add ebp,[eax]); we emit b+a+w (memory operand first). tried cursor/decl/sum reorderings
 // 2026-12-03: guarded do-while (if (i < len) { p = text; do {...; i++; p++;} while (i < len); }) fixed the cursor-store placement and the p++ tail (27 -> 2 bytes); ~60 sum spellings (locals, grouping, commuted, const/ref glyph, unsigned gw) all compile to the same b+a+w
 // 2026-12-03 (agent): 14 more sum spellings (int temp chains, += per term, (float) cast of int sum, if (g->w) without gw local, gw-first, nested grouping) -> still b+a+w, 2 bytes
@@ -30,6 +31,7 @@ float GlyphFont::GetWidth(const char* text, int raw)
 // 2026-12-04 (rung 6, context): ~38 compiles on FontGlyph typing (unsigned/short/long a,w,b; ABC-style unsigned middle; nested abc struct; Lookup() member helper), gw as unsigned/const&/late read, a/b/ab-first locals, int-temp + spacing folded into the int sum, sum with g->w in memory: unsigned fields or unsigned gw change float conversion (+11 bytes, worse), the rest stay b+a+w 2 bytes; 4acd60's b+w+spacing+a pattern has no tested w so it is not a twin
 // 2026-12-04 (rung 7): 20 more compiles (split last term `idx = b+gw; idx += a; w += idx`, reused idx/gw/c as the int accumulator, float temp splits, counted left loop, w += x; w += a): all 2 bytes or worse; b+w+a still canonicalised to b+a+w
 // 2026-12-04 (rung 10): ~210 compiles, still 2 bytes. Evidence: without the w test VC6 emits b,w,a for any source order (canonical: deeper memory operands first, CSE temps and locals last); the original's b,T,a is therefore a nested (b + w) + a that was never flattened. Measure's twin sum was fixed by exactly that (two float statements). For ints every natural spelling is merged first: locals in any order/scope, sum before the test, int/long/unsigned/__int64/enum/bitfield types, ABC-style unsigned w, reused idx, bool/assign-in-condition tests, forceinline value/reference/pointer/struct/class-operator helpers, dead second uses, labels, do-while(0). Only a write through a local pointer or reference (`int s = g->b + gw; int& r = s; r += g->a;`) or a one-trip loop keeps the order b,w,a, but s then becomes a real variable and every register rotates (53 bytes, same size) under 6 loop shapes and 12 declaration placements. A plain `for (i...) text[i]` loop scores the same 2 bytes as the guarded do-while and replaces it. Open: an unmerged int `+ a` whose result is still a compiler temp (ebp)
+// 2026-12-05 (last-mile, ~60 compiles): 2 -> 0 bytes, exact. The glyph is re-read through `glyphs[map[idx]]` at every use (no `FontGlyph* g` local): VC6 then emits the sum as b, w, a (mov ebp,[eax+8]; add ebp,ecx; add ebp,[eax]) where the `g->` spelling gives b, a, w. It is enough that the `.a` term alone is spelled through the index (`g->b + gw + glyphs[map[idx]].a` also matches); any term order and a `gw` local are neutral. Not it: ABC-style `unsigned w` with (int) casts (35 forms), `*(int*)g`, `int* pa = &g->a`, int-array view, DEBUG_LOG between test and sum.
 float GlyphFont::GetWidthW(const unsigned short* text, int raw)
 {
     float maxW = 0.0f;
@@ -45,10 +47,8 @@ float GlyphFont::GetWidthW(const unsigned short* text, int raw)
         } else {
             int idx = c - firstChar;
             if (idx < 0 || idx >= mapCount) idx = 5;
-            FontGlyph* g = &glyphs[map[idx]];
-            int gw = g->w;
-            if (gw) {
-                w += g->b + gw + g->a;
+            if (glyphs[map[idx]].w) {
+                w += glyphs[map[idx]].a + glyphs[map[idx]].w + glyphs[map[idx]].b;
                 if (notLast) w += spacing;
             }
         }
@@ -61,6 +61,7 @@ float GlyphFont::GetWidthW(const unsigned short* text, int raw)
 // built 210 / orig 230 bytes: original keeps an 8-byte frame (height zeroed twice, stored via a stack temp before out[1]) and sums fiadd b,spacing,w,a (we emit b,spacing,a,w)
 // 2026-12-04 (agent): w/h as a local struct { float w, h; } (8-byte frame, h in memory) and out[0] stored before out[1] gives the original's frame and the stack-temp int copy of h: 210 -> 222 bytes. Left: first h=0 store before the call is dead-store-eliminated (r.h*0, r.h=DAT, struct init, decl order all no effect, ~40 compiles), sum emits b,spacing,a,w vs b,spacing,w,a (all 12 spellings tried), final fstp [eax] / mov [eax+4],ecx order swapped
 // 2026-12-04 (rung 10): the glyph sum as two float statements (`float adv = (float)g->b + spacing + gw; adv += g->a;`) gives the original's fiadd order b,spacing,w,a: VC6 canonicalises one expression (memory operands first, the CSE'd w last) but does not merge float statements. Left (2 hunks): the first h=0 store before the call, and the final fstp [eax] / mov [eax+4],ecx order
+// 2026-12-05 (last-mile, 6 compiles): same 222 bytes / 189 differing, but the sum is now one plain expression: with the glyph re-read through `glyphs[map[idx]]` (the GetWidthW lever) `(float)a + w + b + spacing` gives the original's b,spacing,w,a without the two-statement split. Without the (float) cast: 224 bytes. The two open hunks are unchanged.
 // NOTE: real signature is (out, text, sx, sy); the old (text, sx, sy, out) order was wrong
 void GlyphFont::Measure(float* out, const unsigned short* text, float sx, float sy)
 {
@@ -79,12 +80,8 @@ void GlyphFont::Measure(float* out, const unsigned short* text, float sx, float 
         } else {
             int idx = c - firstChar;
             if (idx < 0 || idx >= mapCount) idx = 5;
-            FontGlyph* g = &glyphs[map[idx]];
-            int gw = g->w;
-            if (gw) {
-                float adv = (float)g->b + spacing + gw;
-                adv += g->a;
-                r.w += adv * scaleX * sx;
+            if (glyphs[map[idx]].w) {
+                r.w += ((float)glyphs[map[idx]].a + glyphs[map[idx]].w + glyphs[map[idx]].b + spacing) * scaleX * sx;
             }
         }
     }

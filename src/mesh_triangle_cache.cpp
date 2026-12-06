@@ -81,6 +81,7 @@ void TriangleCircumcircle::Calculate(const float* p0, const float* p1, const flo
 // unk_420490.cpp): using it gives 561 bytes / 406 differing, not kept because the function is not exact and the C++
 // cross reads better. Kept: while (triangle < group->triangle_count) with a running index `next` (568 / 491). Left:
 // register roles (original this in ebx, record offset spilled), pointer spills after each operator-. ~30 variants.
+// 2026-12-05 (math.h f-wrapper sweep): 491 -> 490 bytes (568 vs 573), insdiff lines unchanged (253): `sqrtf` for the normal length. Marginal.
 MeshTriangleCache::MeshTriangleCache(const MeshSourceView* source)
 {
     for (unsigned int group_index = 0; group_index < source->groups.size(); group_index++) {
@@ -101,7 +102,7 @@ MeshTriangleCache::MeshTriangleCache(const MeshSourceView* source)
             record->normal[0] = e2.y * e1.z - e2.z * e1.y;
             record->normal[1] = e2.z * e1.x - e2.x * e1.z;
             record->normal[2] = e2.x * e1.y - e2.y * e1.x;
-            float inverse_length = 1.0f / (float)sqrt(record->normal[0] * record->normal[0] +
+            float inverse_length = 1.0f / sqrtf(record->normal[0] * record->normal[0] +
                                                       record->normal[1] * record->normal[1] +
                                                       record->normal[2] * record->normal[2]);
             record->normal[0] *= inverse_length;

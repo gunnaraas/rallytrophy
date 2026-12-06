@@ -611,6 +611,7 @@ void T_56b0b4::CreateEffects()
 // NONMATCHING: RALLYTROPHY 0x496b30
 // Same control flow and case order as the original; still differs in register allocation (controls in ebx,
 // i spilled), the tail merging of the pow/SetThrottle/SetBrake calls and 8 bytes of size.
+// 2026-12-05 (math.h f-wrapper sweep): 577 -> 576 bytes (1120 vs 1128), 144 -> 138 insdiff lines: powf(stale, DAT_..) for all five `(float)pow` sites.
 int T_56b0b4::Poll(Controls* controls, int player)
 {
     if (!controls) {
@@ -658,7 +659,7 @@ int T_56b0b4::Poll(Controls* controls, int player)
                     DigitalSteering(x, controls);
                 } else {
                     stale = fabsf(x);
-                    stale = (float)pow(stale, DAT_00501488);
+                    stale = powf(stale, DAT_00501488);
                     if (*(unsigned*)&x & 0x80000000) {
                         stale = -stale;
                     }
@@ -677,7 +678,7 @@ int T_56b0b4::Poll(Controls* controls, int player)
                     input->calibrated |= 1;
                 }
                 stale = fabsf((value - input->ranges[0].min) * input->ranges[0].scale);
-                controls->SetThrottle((float)pow(stale, DAT_0050148c));
+                controls->SetThrottle(powf(stale, DAT_0050148c));
                 break;
             }
             case 3: {
@@ -691,7 +692,7 @@ int T_56b0b4::Poll(Controls* controls, int player)
                     input->calibrated |= 2;
                 }
                 stale = fabsf((value - input->ranges[1].min) * input->ranges[1].scale);
-                controls->SetBrake((float)pow(stale, DAT_00501490));
+                controls->SetBrake(powf(stale, DAT_00501490));
                 break;
             }
             case 11: {
@@ -710,11 +711,11 @@ int T_56b0b4::Poll(Controls* controls, int player)
                 if (*(unsigned*)&x & 0x80000000) {
                     controls->SetThrottle(0.0f);
                     stale = fabsf(stale);
-                    controls->SetBrake((float)pow(stale, DAT_00501490));
+                    controls->SetBrake(powf(stale, DAT_00501490));
                 } else {
                     controls->SetBrake(0.0f);
                     stale = fabsf(stale);
-                    controls->SetThrottle((float)pow(stale, DAT_0050148c));
+                    controls->SetThrottle(powf(stale, DAT_0050148c));
                 }
                 break;
             }

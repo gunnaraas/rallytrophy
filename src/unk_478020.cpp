@@ -211,6 +211,7 @@ extern "C" void __cdecl RT_Smoke_Scale(void);
 // through edi, no `mov ecx,edi`, no forwarding into the drag multiply), size as `r1 * 0.05f + 0.05f` (VC6 factors it to
 // the original's fadd 1 / fmul 0.05 but schedules it like the original), alphaScale's 0.1f is the pooled literal 0x4e139c,
 // not kDamp. pop edi resisted: tail statement orders, SubBy/-=/ScenePoint/named temps, dummy stores, v reference/pointer.
+// 2026-12-05 (math.h f-wrapper sweep): powf instead of (float)pow: 3 -> 26 bytes; not kept.
 void ExhaustSmoke::Emit(const Vec3* pos, const Vec3* vel, float throttle, float step, float age)
 {
     if (!DAT_0056ae90.head) {
