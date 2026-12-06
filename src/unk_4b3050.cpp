@@ -297,6 +297,7 @@ static __forceinline bool SmallestRoot(float a, float b, float c, float& u)
 // 2026-12-06 (rung 10, ~55 compiles): 872 -> 83 differing bytes, size 1016 -> 1029 (equal). Only the first ~25 prologue instructions differ now (orig loads b before a and schedules the e/w copies slightly differently; 120 dot-product statement orders, e/w statement and decl orders, ref forms, chained assigns, dot-product orders all stayed at 12 normalised lines). The end sphere is an inline quadratic helper (SmallestRoot: root and 1/a spill to
 // memory as in the original; the flat form kept them in x87 registers), and `ScenePoint e, w;` default-constructed then assigned: the two
 // adjacent EH state stores fold (the original has no state-0 store; the copy-constructed form kept it and hoisted the argument loads above the pushes).
+// 2026-12-06 (rung 10, Sonnet, ~105 compiles, no change): left is scheduling only (original loads b before a, `mov ecx,[b+4]` after the first fsub, e.x fstp between the e.y/e.z int stores) plus ee/side/b2 slot numbering. Tried: direct casts without va/vd, vb/vo reference locals (83), a __forceinline SubInl by value (not inlined: 981/841), float-array copies (797-844), all member-wise copy/subtract orders (best 77, copy x,y,z then subtract x,y,z, not kept: same schedule diff). Not tried: hand operator= store orders, a first use of b before va.
 char __cdecl SweepSphereEdge(float* org, float* dir, float r, float* a, float* b, float* tBest, float* hit)
 {
     const ScenePoint& va = *(ScenePoint*)a;

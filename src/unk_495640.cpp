@@ -623,6 +623,7 @@ void T_56b0b4::CreateEffects()
 // 2026-12-06 (rung 10): 576 -> 180 differing bytes, size 1128 = original. Levers: guarded do-while (`j = 0; if (j < count) { od = data; do {..} while (++j, od++, j < count); }`)
 // reproduces the loop entry/back-edge; `int pressed = od->data != 0;` declared BEFORE `int value = od->data;` (value lands in ecx, pressed built in eax);
 // `float* scale` declared before `float* min` (original pushes the scale pointer first); case 11 uses powf(fabsf(stale), ..) without the extra store (+8 bytes).
+// 2026-12-06 (rung 10, tail-merge): tried and reverted, no gain over 180. goto into case 11's arms (needs `float x;` split from its init; compiles, case 2/3 then fstp+reload instead of fst because a label empties the x87 stack: 3 fewer tail bytes wrong but 2 hunks of fst/fstp); arms/cases as `powf(stale = fabsf(..), C)` vs statement forms (36 combos, identical output); distinct locals per site; arm order swapped (then case 2 jumps forward but case 3 merges back: the FIRST arm is always the surviving anchor, the second arm always jumps back to the earlier case); cases/case 11 reordered in source (layout no longer matches, 356+ bytes); early-`break`/goto/split-if forms of case 11.
 // Still differs: VC6 tail-merges the case 2 throttle pow/SetThrottle block into case 2 itself (case 11's else arm jumps back); the original keeps both pow tails in case 11 (cases 2, 3 jump forward).
 int T_56b0b4::Poll(Controls* controls, int player)
 {
