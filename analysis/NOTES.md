@@ -1490,3 +1490,9 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   - Read `test ah,0x40` / `je` pairs carefully: the Tri3::Overlap chain had been read inverted for weeks; the
     original ends in a third `else if` plus a shared Coplanar call, and the tail is Moller's published code.
   - Published algorithms (Moller tri-tri, SDK samples) are worth reproducing literally, temporaries included.
+- Rung 10, iteration 49 (2026-12-06, Sonnet):
+  - Into a memset-zeroed struct, VC6 keeps stores in source order relative to argument loads: put the
+    remaining explicit zero stores last if the original does (ForceEffect::SetParameters).
+  - A pointer field aimed at a parameter (`p = &a`) vs at a per-iteration local filled later (`p = &m; ... m = a;`)
+    changes the frame and size.
+  - `if (j < n) do {...} while (++j, p++, j < n);` reproduces a guarded loop entry that `for` does not.

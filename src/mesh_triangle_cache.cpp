@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <vector>
 #include "scene_object.h"
+#include "x87_cross.h"
 
 // Mesh group as read by the triangle cache constructor (0x4bc390): vertex array at +4, 16-bit index triples at +8,
 // triangle count at +0x0e; the source's group-pointer vector begins at +0x34.
@@ -74,6 +75,8 @@ void TriangleCircumcircle::Calculate(const float* p0, const float* p1, const flo
     }
 }
 
+static inline const float* Floats(const ScenePoint& v) { return &v.x; }
+
 // NONMATCHING: RALLYTROPHY 0x4bc390
 // 532 vs 573 bytes. Same call sequence and EH states; the original has an ebp frame (cause unknown), walks the index
 // array as a byte offset read three times with post-increments, and reloads the group's index pointer every triangle.
@@ -82,6 +85,7 @@ void TriangleCircumcircle::Calculate(const float* p0, const float* p1, const flo
 // cross reads better. Kept: while (triangle < group->triangle_count) with a running index `next` (568 / 491). Left:
 // register roles (original this in ebx, record offset spilled), pointer spills after each operator-. ~30 variants.
 // 2026-12-05 (math.h f-wrapper sweep): 491 -> 490 bytes (568 vs 573), insdiff lines unchanged (253): `sqrtf` for the normal length. Marginal.
+// 2026-12-06 rung 10: the original cross IS the CrossAsm block (instruction-identical, ebp frame included) and the e1/e2 operator- temporaries die inside the cross statement (the EH state byte flips before the normalise): X87Cross(record->normal, Floats(p1 - p0), Floats(p2 - p0)) with expression temporaries, (float)sqrt: 568 -> 555 bytes (orig 573), 490 -> 405 differing, insdiff --norm 253 -> 132. Middle (cross..normalise) now aligned. Left: original keeps this in ebx and updates triangle++ and the record byte offset at the loop bottom (record = base+offset from two stack slots, esi=this-independent); for/while with records[i], a hand byte offset, or offset at the bottom all make VC6 strength-reduce the record pointer instead (545-547 bytes, 117-120 lines but 421 bytes). Not exact.
 MeshTriangleCache::MeshTriangleCache(const MeshSourceView* source)
 {
     for (unsigned int group_index = 0; group_index < source->groups.size(); group_index++) {
@@ -97,12 +101,8 @@ MeshTriangleCache::MeshTriangleCache(const MeshSourceView* source)
             const ScenePoint& p1 = group->vertices[group->triangle_indices[next++]].position;
             const ScenePoint& p2 = group->vertices[group->triangle_indices[next++]].position;
             record->circle.Calculate(&p0.x, &p1.x, &p2.x);
-            const ScenePoint& e1 = p2 - p0;
-            const ScenePoint& e2 = p1 - p0;
-            record->normal[0] = e2.y * e1.z - e2.z * e1.y;
-            record->normal[1] = e2.z * e1.x - e2.x * e1.z;
-            record->normal[2] = e2.x * e1.y - e2.y * e1.x;
-            float inverse_length = 1.0f / sqrtf(record->normal[0] * record->normal[0] +
+            X87Cross(record->normal, Floats(p1 - p0), Floats(p2 - p0));
+            float inverse_length = 1.0f / (float)sqrt(record->normal[0] * record->normal[0] +
                                                       record->normal[1] * record->normal[1] +
                                                       record->normal[2] * record->normal[2]);
             record->normal[0] *= inverse_length;
