@@ -547,19 +547,20 @@ inline void SetQuad(Vec2* v, float left, float top, float right, float bottom)
 class SessionObject;
 // The renderer's vtable slots this module uses (module-local view).
 #define SLOTS(n) virtual void slot##n();
-// The 4-int by-value argument of the renderer's slot 22 (0x58): a class with an empty
-// destructor, so the caller registers it for unwinding.
+// The by-value colour argument (r, g, b, a) of the renderer's Clear slot 0x58 (ShadowColor in unk_46fdf0.h): a
+// class with an empty destructor, so the caller registers it for unwinding. (Named RectArg before its slot was
+// identified; a new class name in this header shifts register picks in src/unk_474c50.cpp, so the name stays.)
 class RectArg {
 public:
-    RectArg(int a, int b, int c, int d)
+    RectArg(float r, float g, float b, float a)
     {
-        v[0] = a;
-        v[1] = b;
-        v[2] = c;
-        v[3] = d;
+        v[0] = r;
+        v[1] = g;
+        v[2] = b;
+        v[3] = a;
     }
     ~RectArg() {}
-    int v[4];
+    float v[4];
 };
 class RaceDeviceSlots {
 public:
@@ -585,7 +586,7 @@ public:
     virtual void ReleaseFrame(); // 0x4c
     SLOTS(20)
     SLOTS(21)
-    virtual void SetViewport(class RectArg rect); // 0x58
+    virtual void Clear(RectArg color); // 0x58
     virtual void Slot23(float value); // 0x5c
     virtual void Slot24(int value); // 0x60
     SLOTS(25)

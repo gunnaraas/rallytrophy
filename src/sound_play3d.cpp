@@ -8,9 +8,19 @@
 // 2026-12-04: ~40 compiles. `bool free` local (as in Play) is worse here (563 -> 572, sete); a local volatile SoundFlags& for the three flag clears (not kept, not exact) gives 583 bytes/409
 // differing; the same via volatile bitfields in sound.h also gives 583/409 but breaks Update3D (712 bytes, 462 differing),
 // and a volatile member breaks sound.cpp/unk_49b630.cpp compiles; `point` declared before `matrix` helps (439 -> ~436). Ref/ptr/size-local/int-i loop shapes and flag orders were worse.
+// 2026-12-05 (rung 10, ~110 compiles): 563 -> 566 bytes, 436 -> 89 differing. Loop exact with Play's form (sample cached
+// before the loop, `Voice* voices = m_voices3D.begin();` re-read per iteration) and matrix declared before point again
+// (store order matrix, point, result as in Update3D). Left: (1) every eax/ecx/edx temp from the rate fallback on is
+// rotated one register: the original reloads source->sample there into eax (the register of the earlier compare's
+// load, as Update3D does), ours into ecx; 72 binding/rate/owner/store-order variants, Voice&, a sample local, ternary
+// rate, declaration moves all keep ecx (only storing voice->sample AFTER the file call gives eax: 586 bytes/41 with the
+// volatile clears, not the original order); (2) the three flag clears need separate RMWs (volatile SoundFlags& gives
+// them: 587/83, the extra byte is `and ecx` vs the short `and eax` from (1)); (3) the final handle load is hoisted
+// above the culled store (same open problem as Play).
 // Plays a 3D source on its voice or on a free 3D voice, positioned in
 // listener space (m_view) by an inline x87 transform.
 // original: T_56b0b0::Play3D
+// 2026-12-05 (asm->inline-helper sweep): TRANSFORM_POINT as X87Xform with direct arguments: same 89 bytes / 62 insdiff lines, not kept.
 void T_56b0b0::Play3D(SoundSource* source)
 {
     if (m_paused || m_disabled) {
@@ -18,12 +28,14 @@ void T_56b0b0::Play3D(SoundSource* source)
     }
     int index = source->voice;
     if (index == -1) {
+        Sample* sample = source->sample;
         for (unsigned i = 0; i < m_voices3D.size(); i++) {
-            if (m_voices3D[i].sample == source->sample && !m_voices3D[i].active) {
+            Voice* voices = m_voices3D.begin();
+            if (voices[i].sample == sample && !voices[i].active) {
                 index = i;
                 break;
             }
-            if (index == -1 && !m_voices3D[i].active) {
+            if (index == -1 && !voices[i].active) {
                 index = i;
             }
         }
@@ -50,8 +62,8 @@ void T_56b0b0::Play3D(SoundSource* source)
         loops = 0;
     }
     Vector3 position;
-    const Vector3* point = &source->position;
     const Matrix* matrix = &m_view;
+    const Vector3* point = &source->position;
     Vector3* result = &position;
     TRANSFORM_POINT();
     AIL_set_3D_sample_playback_rate((H3DSAMPLE)voice->handle, rate);

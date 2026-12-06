@@ -1335,3 +1335,144 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
     early `continue` from each arm removes the join (UpdateTyreTracks).
   - Raw float* stores into a struct vs typed member stores through inline operator=: changes which stores VC6
     forwards (ModelLoader::ReadMesh).
+- Rung 10, iteration 36 (2026-12-05):
+  - Hand std::string twins: write the inline paths exactly as VC6's xstring does (operator[] -> _Freeze -> _Grow, a
+    `unsigned char& Refcnt(p)` read at every use, never a cached char): register choice eax/cl follows (StageSounds 0x414fe0).
+    Same for _Tidy: call it, don't inline its three stores (CarObject).
+  - A local struct copied from a global: copy-INIT (`HudPoint m = *(HudPoint*)&g;`) not field stores (NameMenu).
+    Ternary call argument vs if/else with two calls: check which the original's push order shows.
+  - Field stores via local pointer copies let VC6 sink successor-less stores; through the member they stay in source order
+    (Screen1378::Setup).
+  - A store reached through an inline function's returned pointer + non-zero offset is pinned in source order (VC6 treats
+    it as aliasing); named pointer locals, helper parameters and index 0 are not (Sky::AddLayer).
+  - Permuted stack slots consistent across repeated blocks: enumerate variable-merge partitions that agree with the
+    original's slot sharing (UpdateSteering: one shared cos/sin/sinToe set for both wheels).
+  - Hand byte offsets (`idx*12`) often hide typed element references; VC6 hoists the multiply in reference declaration
+    order (MeshSet::Interp).
+- Rung 10, iteration 37 (2026-12-05):
+  - A register swap that no change to one variable's uses moves: add uses of the OTHER variable. A goto past a shared
+    store (or a tail-merged duplicate store) hides a source use the allocator still counts (Screen1378::Frame).
+  - `jl` vs `jb` decides a counter's signedness; vector appends through an inline PushBack wrapper change the push
+    order; `i++, p++` in the for header puts the increments in that order (ModelObject ctor).
+  - A hand-walked struct cursor at an odd offset is VC6 strength reduction of `list[j].field`; the base field is chosen
+    by last-reference order (Car::SunFactor).
+  - Two byte stores to the same flags field with no reload between them: two RMWs through `BYTE&` inline helpers on
+    the member (CityLight; candidate: CarLight 0x46e8e0).
+  - A spilled loop offset with a `First+k` temp: re-read `begin()` into a local at the top of each iteration so the
+    address stays [k+first+off] (T_56b0b0::Play; candidates Play3D 0x499770, ReleaseSample 0x499340).
+- Rung 10, iteration 38 (2026-12-05):
+  - DEAD DEBUG-LOG STATEMENTS COUNT: 1.00 has logger calls (1.00 0x470cf0) that 1.01 compiles out, but the dead
+    statements still change VC6's inlining of STL members (_Eos/assign/append) at earlier sites. Restoring them as a
+    compiled-out macro (`#define SOUND_LOG if (1) {} else DebugLog`) made LoadSample match with plain string code.
+    Likely the real cause behind the discarded size() "inline budget" pads in ~20 files: check 1.00 for log calls there.
+  - Argument pushes land part-way through constant stores: write every float group through an inline setter with float
+    parameters (all groups, not a subset) and move early-loaded int assignments first (ParallelShadow::Create).
+  - A float result's fstp sinking past the next call's argument loads: store it through an inline setter (RecPool::Push).
+  - Store order pinned via sub-object accessors returning a pointer (Car::FUN_004658a0, as Sky::AddLayer).
+- Iteration 39 (2026-12-05), debug-log lever results:
+  - Restored 1.00 logs changed bytes only where they shift STL inline decisions (LoadSample); in eight other functions
+    they were byte-neutral, and in Stage::Stage five of them cost a byte. The 1.00 logger 0x470cf0 is an empty `ret`.
+    Dead logs move _Eos decisions non-monotonically (0 and 3 logs gave the same code in LoadSoundFiles).
+  - The inline budget counts inline CALLS: plain std::string in LoadSoundFiles needed exactly 3 more inline calls than
+    our source to get the original's call pattern (unidentified).
+  - Frame slots are ordered by reference count BEFORE tail merging: one extra reference in a branch (`before += progress`
+    in each branch, merged by VC6) moves a variable's slot (Slot6).
+  - tools/v100.py locates the 1.00 twin of very large functions mid-function (Stage 0x40c9b0 -> real 1.00 0x40b330;
+    CarObject 0x45e480 -> real 0x4583b0); v100log then undercounts. Check the prologue by hand for big functions.
+  - Hand-unrolled clear stores where the original has `xor reg,reg` per group: they were loops (CarObject).
+  - memcpy in hand string twins vs `std::char_traits<char>::copy` (xstring's _Tr::copy): the destination through a
+    parameter gives `add eax,ecx; mov edi,eax` (RunAttract, Run 0x4921d0).
+  - Check by-value argument TYPES against the callee's slot: an "int rect" that was really a float colour explained a
+    volatile hack (RunAttract).
+- Rung 10, iteration 40 (2026-12-05):
+  - A loop that consumes its bound (`width >>= 1`) vs a fresh copy (`int w = width`): one extra variable re-ranks
+    registers and decides an [ebp+0] encoding (Texture::Upload).
+  - 1.00 struct copies that 1.01 emits as interleaved per-component stores: give the field type an inline
+    component-wise operator= (Car::AddContact).
+  - A "zero register" that moves around is VC6's own constant, placed wherever a register is free; free the register,
+    don't add a zero variable (SkidMarks::Expire/AddSegment). 1.00 can inline a callee 1.01 calls (Expire).
+  - Object declared early (EH state before a computation) makes VC6 sink scalar temps to their use; a block boundary
+    the optimiser removes late (one-trip loop / constant-flag if) keeps them in place (PhysBody, fakematch).
+  - `/FAs` frame offsets (build/slotmap/*.asm) show slot sharing more clearly than slotmap.py's table (AIDriver).
+- Rung 10, iteration 41 (2026-12-05):
+  - `if (x == C) return 0; return x;` compiles to sete/dec/and; `if (x == C) x = 0; return x;` gives the branch
+    (T_56b0b8::Start). Similar SDK-sample shapes (DX8 NetConnect) are worth reading for networking code.
+  - `continue` vs `goto next` (label at the end of the body): same branches, different register ranking (SlotMenu::Slot3).
+  - `x * 4` vs `x << 2` inside an OR expression changes how VC6 distributes shifts (ColModel::ComputeSel).
+  - A by-value `const float&` vs `float` parameter of an inline operator changes register choice (LoadSounds).
+  - Plain colour store vs `SetColorObj(Color(c))` temporary shifts the scratch-register phase of the rest of a draw
+    routine (ServiceMenu::DrawTune/DrawRepair).
+  - Real container/string calls (ObjectList::AddTail, std::string operator+) spend the inline budget that Bal() pads
+    were faking (LoadTextures: 30 pads -> 2).
+- Rung 10, iteration 42 (2026-12-05):
+  - `cosf`/`sinf`/`atanf` (math.h inline float wrappers, by-value float parameter) vs `(float)cos(x)`: moves an x87 op one
+    slot against an integer copy (UpdateSteering). Try wherever `(float)cos/sin` remains, like the fabsf lever.
+  - Frame slots, two swapped with equal instructions: enumerate scope partitions of the neighbouring variables
+    (loop-local vs function scope, uninitialised locals). Counts are flat per variable; ties go to the variable whose
+    last reference comes first (AIDriver 0x4a0420, toy bench).
+  - A load from an argument slot that looks like `x = arg` can be an uninitialised local homed in that slot
+    (AIDriver 0x4a1050; an original bug, like get_sockaddr).
+  - The EH unwind map counts named locals and temporaries: compare state counts (tools/ehmap.py vs /FAs) to recover which
+    intermediate results were named (FUN_004b3470 onAC).
+  - Declare-then-assign (`ScenePoint ab; ab = vb;`) through a user-written operator= sets frame slots and copy schedule
+    differently from copy-init (FUN_004b3470).
+  - A one-argument inline helper around a call (`CarTypeName(t)` = FUN_00405380(t + 0x138)) shifts the scratch-register
+    rotation by its parameter/return temps (RaceMode 0x48b620). Same for `SetColorObj(Color(c))` temporaries.
+  - `if (x == C) x = 0;`-style: where a variable holds a byte flag and al must stay live, the position of `flag = 1`
+    decides add al vs add bl (FormatTimeDelta size gap).
+  - Assigning a constant at the top of a switch case instead of before the return stops VC6 folding it into the return
+    (NetRace::OnMessage: result in ebp).
+- Rung 10, iteration 43 (2026-12-05):
+  - Raw `__asm { fld; fistp }` blocks in a function body change VC6's global register allocation; the same code through
+    an inline FloatToInt() helper does not (CarInput 0x458b30: exact, volatile removed). Sweep other bodies with raw asm.
+  - Duplicating a call into both if/else arms (VC6 tail-merges them to identical code) still counts the uses for
+    register ranking (ReplayMenu::DrawField).
+  - Loose members that the engine reads as one block (b8..cc: centre, radii, flags) are a typed sub-object; inline
+    setters on it keep byte flag stores and ordering that plain member stores lose (CarLight ctor; CityLight 0x46eec0
+    has the same pattern).
+  - Re-reading an element through its container at each use instead of a `T* g = &arr[i]` local changes the add order
+    (GlyphFont::GetWidthW).
+  - Hand string twins can be replaced by real std::string once the inline budget of the rest of the function is right;
+    a grid over "inline helper vs open-coded" sites finds the budget (Game 0x430f60).
+  - Slot packing (SlotStore::LoadRelay probes): variables by descending reference count, ties by first reference; each
+    takes the most recently created free slot, else a new one; address-taken locals never share.
+  - math.h f-wrappers (sqrtf/powf/sinf/cosf/atanf) swept over all NONMATCHING functions: small gains in five, none exact;
+    floorf is much worse where tried.
+- Rung 10, iteration 44 (2026-12-06):
+  - EH unwind maps show control flow: a state store reached from several exits ("jumps into the middle of
+    `mov dl,1 / mov [state],dl`") means `continue`-style early exits, not nested ifs (TriCollector trio).
+  - Copy-construct at first use (`ScenePoint e1(*p1)`) vs declare-then-assign: both levers exist; which one is
+    right per local is visible in the int-copy grouping before the first fld.
+  - A dead store `mov [esp+8],eax` in a small free routine can be a template instance (`_Destroy(_First,_Last)` in
+    an out-of-line `std::vector<T*>::~vector`): try `template class std::vector<...>;` + SYMBOL (PtrHolder::Release).
+  - Under /Oa, which side of an overlapping copy/clear pair goes through a reference decides which stores the
+    scheduler lets pass a rep movs (ReadLight).
+  - Back-edge constant reload order responds to the body's inline expansions: replace hand string twins with real
+    std::string and grid the inline-helper sites (GameObj 0x436250, Game 0x430f60).
+  - When the 1.00 build inlines a function (v100.py "none"), byte-search its inlined copies for the store order
+    (SampleBuffer::Reset).
+  - Global "dat_" clusters can be fields of a known table (CameraTable::presets[6]): check other references.
+  - Raw asm macros identical to shared helpers (X87Xform/X87Cross): the helper with direct arguments can change code;
+    with the same named locals it is byte-identical.
+- Rung 10, iteration 45 (2026-12-06):
+  - Hand first/last vector structs with Size() helpers hoist both pointers and strength-reduce; VC6's real
+    std::vector re-reads `last` for size() and indexes `first` with lea (FindZone, NearestCheckpoint). Candidates:
+    CpVec, SceneVec, TrackVec and any `first ? last - first : 0` pattern.
+  - A per-iteration copy of a loop-invariant input (`float q[3] = {p[0], p[1], p[2]};`) reproduces the original's
+    forwarded/dword-copied stack copy inside the loop.
+  - A static fallback object's field type shows in the zero store (`int` field -> zero register kept): use the real
+    struct (TrackPoint) instead of float arrays.
+  - Model loader family: second position copy field-wise; translation clear through a reference after a plain memcpy.
+  - Mat4::Mul / Mat4Local::Multiply / SceneTransform::Multiply have asm-body frames (push ecx; mov [ebp-4],ecx) and
+    hand-written dec/jne row loops: not reachable from C++ under the no-asm rule.
+- Rung 10, iteration 46 (2026-12-06):
+  - Two identical virtual calls in sibling branches get tail-merged; per-branch locals (and reading the pointer
+    directly in each branch) keep them apart (OnLobbyMessage).
+  - A cascade of ternaries vs one if/else-if chain with -1 sentinel indices changes block layout (GetAxisRange).
+  - A "redundant inner null check" before a destructor call is plain `delete p` with an out-of-line destructor.
+  - VC6 copies an epilogue into an early exit only when the previously compiled function has a catch handler: some
+    size gaps in out-of-line template copies are emission-order (PCH) effects, not source (std::operator+ 0x408fd0).
+  - Vector conversions do not help where the original strength-reduces the loop (StageGrid::FillCells): the original
+    did not use vector inlines there.
+  - A file-local `struct AVec3 : Vec3` with a field-wise operator= lets VC6 drop dead component copies without
+    touching the 125-includer header.

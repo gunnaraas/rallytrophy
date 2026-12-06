@@ -21,28 +21,29 @@ void RaceScene::FUN_00411170(float* view, S6Ctx* ctx)
 }
 // FUNCTION: RALLYTROPHY 0x411260
 // History: plain elems.Has(i) kept first in eax (54 bytes); tried hoisted local, F() index, break loop. Exact via a pointer-to-vector alias (v->Has(i)) for the test while the index reads elems.first.
+// 2026-12-06 (vector sweep): elems is a real std::vector<U40A7B0Owner*> at 0x88; plain `i < elems.size()` / elems[i] is exact, the v alias and the hand S6Vec are gone.
 void RaceScene::FUN_00411260()
 {
-    S6Vec* v = &elems;
-    for (unsigned int i = 0; v->Has(i); i++)
-        elems.first[i]->Sync();
+    for (unsigned int i = 0; i < elems.size(); i++)
+        elems[i]->Sync();
     Finish();
 }
 
 // FUNCTION: RALLYTROPHY 0x4112a0
+// 2026-12-06 (vector sweep): elems.Has(i)/elems.first[i] -> std::vector size()/operator[], still exact.
 void RaceScene::FUN_004112a0(void* race)
 {
-    for (unsigned int i = 0; elems.Has(i); i++)
-        elems.first[i]->Set58((int)race, (int)this);
+    for (unsigned int i = 0; i < elems.size(); i++)
+        elems[i]->Set58((int)race, (int)this);
 }
 
 // FUNCTION: RALLYTROPHY 0x4112e0
 // History: elems.Has(i) built 56 vs 62; fixed by the same v->Has(i) alias as 0x411260.
+// 2026-12-06 (vector sweep): exact with std::vector elems and plain `i < elems.size()`; v alias dropped.
 void RaceScene::FUN_004112e0(int a)
 {
-    S6Vec* v = &elems;
-    for (unsigned int i = 0; v->Has(i); i++)
-        ((S6Elem*)elems.first[i])->Fn(a);
+    for (unsigned int i = 0; i < elems.size(); i++)
+        ((S6Elem*)elems[i])->Fn(a);
 }
 
 // FUNCTION: RALLYTROPHY 0x411320
@@ -90,6 +91,7 @@ void RaceScene::FUN_00411490(SkyDevice* dev, Camera* cam, SkyWorld* world, float
 }
 
 // FUNCTION: RALLYTROPHY 0x4114c0
+// 2026-12-06 (vector sweep): with S6Inner as std::vector<S6Item*> (BYTE[0x20] + vector) plain size()/operator[] is exact here without the volatile Item(); not kept because 0x411520 (shares S6Inner) then misses by 3 insns.
 void RaceScene::FUN_004114c0(S6Collector* out, S6Pos* pos)
 {
     S6Inner* in = &Cell((float*)pos)->in;
@@ -103,6 +105,7 @@ void RaceScene::FUN_004114c0(S6Collector* out, S6Pos* pos)
 struct S6Delta : U40Empty { float x, y, z; };
 
 // FUNCTION: RALLYTROPHY 0x411520
+// 2026-12-06 (vector sweep): std::vector<S6Item*> S6Inner, `int i < (int)items.size()`, items[i], d.x/d.y/d.z copy order: 6 bytes (3 insns) off: it->id goes to eax and `out` is loaded before the push (original: mov ecx,[ecx]; push ecx; mov ecx,out). ~70 variants (copy/sub/dist orders, it scope, refs, begin()+i, const, continue, r forms) did not close it; hand S6Inner kept.
 void RaceScene::FUN_00411520(S6Collector* out, S6Sphere* sph)
 {
     S6Inner* in = &Cell((float*)sph)->in;
@@ -240,6 +243,8 @@ struct XS : std::string {
 // Tried 2026-10-31 re-pass: declaration order of cfg/fog/col/buf/name (all permutations tried) never moves cfg off ebp-0x20 (frame stays 0x84); block-scoped buf, buf in a forceinline helper, loop counter volatile (sizes 8613/8593 closer but insns differ rises) and a RoundF macro with function-scope float temp (size 9042) all no help; the original has the inlined RoundF float spill at ebp-0x10 and r temps at the top of the frame with cfg lowest, ours puts them below cfg.
 // 2026-11-11: itoa buffer char buf[12] (was 32) gives the original frame (sub esp,0x70): 5221 -> 1258 bytes differ, 579 -> 209 insns.
 // 2026-11-13: T7-T9Sound assign = _Grow expanded with max_size/_Tidy/_Copy/_Eos as calls (XS::Asg), AppS uses std::string::npos, 0 < n, char_traits::copy into a local dest: 1258 -> 490 bytes, 209 -> 124 insns, size 8584 -> 8615 (orig 8628). Left: original keeps constant 0 in edi across the tail (loop counter spills to [ebp+8], p reuses this/ebx; ours puts i/p/level in ebx/esi/edi), SunColor multiply scheduling.
+// 2026-12-05 (rung 10, eax/cl string lead): not this shape; the string sites' registers already match. The gap is the tail's edi = 0 register constant (cmp eax,edi / push edi / sub eax,edi for case 0) with the loop counter in the dead path slot. No edit.
+// 2026-12-06 (vector sweep, no edit here): 487 -> 496 differing (size unchanged) only because the dead S6Vec struct left the header; an unused plain struct declaration in the TU moves this function's register choice (re-adding `struct S6Vec { U40A7B0Owner** first, ** last; };` gives 487 again). Noise, not a lead.
 void StageConfigLoader::LoadConfig(const char* path)
 {
     const int* r_;

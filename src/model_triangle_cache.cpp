@@ -26,14 +26,16 @@ void FUN_004b7670(unsigned short* dst, const char* src, int len); // 0x4b7670: w
 // Compiler-generated MeshNode destructor (jumps to ~MeshModel); Copy's delete[] passes it to the vector dtor helper.
 typedef void Generated_4a66a0();
 
-// NONMATCHING: RALLYTROPHY 0x4a8350
-// 308 vs 309 bytes: same control flow and calls; the register assignment is rotated (original keeps the device
+// FUNCTION: RALLYTROPHY 0x4a8350
+// Was: NONMATCHING, 308 vs 309 bytes: same control flow and calls; the register assignment is rotated (original keeps the device
 // factory in ebp, the image in ebx, the flags in edi; ebp-based [ebp+0] costs the extra byte). Declaration order
 // permutations make no difference. 2026-12-03: ~30 variants (late textures, direct device->textures, copies, order) 83 -> 79 bytes best.
 // 2026-12-03 (rung 2): ~40 more variants, all 79 or worse at 308 bytes: textures/source/flags declaration order and
 // deferred assignment, const/register qualifiers, reading width/height from locals or image, textures after Load
 // (gives 309 bytes but 189 diff: textures then lives in ebx via [edi+N]), direct device->textures. Allocation is by
 // weight, not order: built ranks textures>image>flags, original image>flags>textures.
+// 2026-12-05 (rung 10): exact. The x-shift loop halves a fresh copy `int w = width` (like `int h` below) instead of
+// consuming `width` itself; that one extra variable gives VC6 the original's register ranking.
 void Texture::Upload(RenderDevice* device)
 {
     if (uploaded & 1)
@@ -71,8 +73,9 @@ void Texture::Upload(RenderDevice* device)
     if (targetWidth != width || targetHeight != source->height) {
         int xShift = 0;
         int yShift = 0;
-        while (width > targetWidth) {
-            width >>= 1;
+        int w = width;
+        while (w > targetWidth) {
+            w >>= 1;
             xShift++;
         }
         int h = source->height;
@@ -679,31 +682,35 @@ LoadingScreen::~LoadingScreen()
     delete[] tileUvEnd;
 }
 
-// NONMATCHING: RALLYTROPHY 0x4a8ae0
-// 195 vs 197 bytes: same stores in the same order; the original keeps both integer arguments in ebx and
+// FUNCTION: RALLYTROPHY 0x4a8ae0
+// Was: NONMATCHING, 195 vs 197 bytes: same stores in the same order; the original keeps both integer arguments in ebx and
 // loads the constant 1.0f before the first float store, VC6 allocates edx/ecx here. The EH map (2 states: tint dtor)
 // is already matched. 2026-12-03: ~12 forms (one/zero/arg/screen locals, store order swaps) all stay 195.
 // 2026-12-04 (loop): ~45 more compiles (screen/image/shrink/width locals, float y temp, chained zero/tint stores, tint
 // stores before corner[1].y, alphaTextures early): all 195; only `alpha = scale = 1.0f` lowers diff (132 -> 128).
+// 2026-12-05 (rung 10): exact. The 1.00 build (0x4a4e50, three arguments) was the witness: the tint goes through the
+// file's SetColor setter FIRST (the 1.0 constant takes edx before the zeros take ecx), the zero stores come before the
+// argument stores (an int argument then needs ebx), and the screen size is read into float locals at the top, with
+// both corners written last. The 1.01 edit added `shrinkToDevice` (0x40) before alpha; alphaTextures moved to 0x44.
 LoadingScreen::LoadingScreen(RenderDevice* screen, const char* image, int alphaTextures, int shrinkToDevice)
 {
-    tint[3] = 1.0f;
+    SetColor(tint, 1.0f, 1.0f, 1.0f, 1.0f);
     device = screen;
-    corner[1].x = (float)screen->m_width - 0.5f;
-    this->shrinkToDevice = shrinkToDevice;
-    corner[1].y = (float)screen->m_height - 0.5f;
-    tint[0] = 1.0f;
-    tint[1] = 1.0f;
-    tint[2] = 1.0f;
+    float w = (float)screen->m_width;
+    float h = (float)screen->m_height;
     count = 0;
     tiles = 0;
     tileStart = 0;
     tileEnd = 0;
     tileUvEnd = 0;
-    alpha = scale = 1.0f;
+    this->shrinkToDevice = shrinkToDevice;
+    alpha = 1.0f;
     this->alphaTextures = alphaTextures;
+    scale = 1.0f;
     corner[0].x = -0.5f;
     corner[0].y = -0.5f;
+    corner[1].x = w - 0.5f;
+    corner[1].y = h - 0.5f;
     if (image)
         Load(image);
 }
@@ -1025,11 +1032,16 @@ ModelObject::ModelObject(const ModelObject* source)
     name = source->name;
 }
 
-// NONMATCHING: RALLYTROPHY 0x4a6ac0
-// Same size; the register assignment differs (glow mesh in ebp/edi swapped with the vertex pointer).
+static __forceinline void PushBack(MeshChunkVec* v, MeshChunk* const& x) { v->Ins(v->end(), 1, x); }
+
+// FUNCTION: RALLYTROPHY 0x4a6ac0
+// Was: same size; the register assignment differs (glow mesh in ebp/edi swapped with the vertex pointer).
 // 2026-12-03 (rung 3): the inflate loop counter must be `unsigned` (original: unsigned compare, count reloaded
 // each pass, no countdown); ~35 variants (decl order, helper, aliases, loop forms, permute) left glow/vertex
 // registers swapped, 104 bytes.
+// 2026-12-05 (rung 10): exact. The append is an inline push_back (end() read inside the helper: the original loads
+// end, then &chunk, then `this`), which also gives glow edi and the vertex ebp; the counter is a signed int (jl; the
+// rung 3 "unsigned" reading was wrong) stepped as `u++, vertex++` in the for header (inc before add).
 // SYMBOL: ??0ModelObject@@QAE@PAV0@PBUMeshMaterial@@M@Z
 // Glow object: a copy of the source's first mesh in which the chunk drawn with `material` is
 // pushed out along its vertex normals by `size`.
@@ -1049,11 +1061,9 @@ ModelObject::ModelObject(ModelObject* source, const MeshMaterial* material, floa
     MeshModel* glow = new MeshModel;
     MeshChunk* chunk = new MeshChunk(*found);
     SceneVertex* vertex = chunk->vertices;
-    for (unsigned u = 0; u < chunk->count; u++) {
+    for (int u = 0; u < chunk->count; u++, vertex++)
         vertex->position += vertex->normal * size;
-        vertex++;
-    }
-    glow->chunks.Ins(glow->chunks.end(), 1, chunk);
+    PushBack(&glow->chunks, chunk);
     glow->ComputeBoundsAndSphere();
     meshes.Insert(glow, 0);
     boundsA = glow->bounds;

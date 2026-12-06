@@ -162,8 +162,53 @@ inline float ByteToUnitF(int b)
     return (float)b * 0.003921569f;
 }
 
+// The controls block (Car+0x1338) and the drivetrain block as SetState reaches them: through inline accessors that
+// return a sub-object pointer. VC6 keeps a store through such a pointer (plus a non-zero offset) in source order,
+// which is what the original shows for the handbrake, steer and rpm stores.
+struct StateControls {
+    float throttle, brake, clutch;     // 0x00
+    BYTE unk0c[8];
+    float steer;                       // 0x14
+    BYTE steerSet;                     // 0x18
+};
+struct StateDrive {
+    BYTE unk0[4];
+    float handbrake;                   // 0x04: Car+0xf80
+    BYTE unk8[4];
+    float rpm;                         // 0x0c: Car+0xf88
+    int gear;                          // 0x10: Car+0xf8c
+};
+// fakematch: StateControls/StateDrive are overlays on the flat CarStateView (not nested members in the header).
+static __forceinline StateControls* Controls(CarStateView* v)
+{
+    return (StateControls*)&v->throttle;
+}
+// fakematch: the handbrake store is only pinned at a non-zero offset, so the block starts before Car+0xf80; where
+// exactly is unknown (Car+0xf7c assumed).
+static __forceinline StateDrive* Drive(CarStateView* v)
+{
+    return (StateDrive*)&v->unkdd0[0xf7c - 0xdd0];
+}
+
+static __forceinline void CopyVector(float* to, const float* from)
+{
+    to[0] = from[0];
+    to[1] = from[1];
+    to[2] = from[2];
+}
+
 // original: FUN_004658a0 (declared with PlayerSample*, the same packet seen from the player side)
-// NONMATCHING: RALLYTROPHY 0x4658a0
+// FUNCTION: RALLYTROPHY 0x4658a0
+// Was: NONMATCHING, 926/926 bytes, 129 differing (history below).
+// 2026-12-05 (rung 10): exact, ~330 compiles. Three causes, each an inline-helper/member shape: (1) the hit-normal
+// induction base +8 and the whole second loop: the normal is copied by an inline CopyVector helper and the wheel
+// position by the Vec3 copy constructor followed by `local.y -= ...` (no int/volatile reads); (2) the control stores
+// stay in source order (steerSet, steer, gear, rpm; body pointer loaded last) because the handbrake, steer and rpm
+// stores go through inline accessors returning a sub-object pointer (Controls, Drive), with rpm/gear read into locals
+// rpm first; (3) the 13 body dwords are in plain packet order: the four rotation words through the local `b`, position
+// and velocities through V->body (re-read member), which gives the original's late unk158 store. Did not help: Vec3
+// struct assignment (948 bytes), float-typed body copies, struct/memcpy body copies (897 bytes), member setter
+// functions, all 120 orders of the body[2..6] stores (best 8), an int local for body[3] (949 bytes).
 // 2026-11-18 (not kept): all 240 orders of the front block (steer, gear, rpm, b0, steerSet volatile/plain): best raw 57 -> 55 but norm 79 -> 85. Hunks 3-6 are one cause: the original's strength-reduced hit-normal base is hitNormal[i]+8 (`lea ecx,[esi+0x1e0c]`, copies to [ebx-8],[ebx-4],[ebx]), ours +0; in-body `&hitNormal[i][2]` pointer, loop-carried hn += 3, int nz read first, int b3 local all change the size (924-949). No vector math here (packet unpack), so the x87 vector forms do not apply.
 // 2026-11-17 (~80 compiles, 24 insns unchanged): orig induction base is hitNormal[i]+8 (ours +0); normal-copy orders move the base but never to +8; 60 front-block orders: plain steerSet store hoists, volatile is the closest.
 // 2026-11-16 r22: 145->129 bytes differ, 45->24 insns: int b0 = state->body[0] hoisted above the steerSet store, position[1] stored before position[2], x/z ints + wheelY loaded before Vec3 local. No gain: steerSet/gear/rpm reorders, hn=&hitNormal[0][2] induction (+15..+36 bytes), b1/b2/b3 locals (spill, 949 bytes).
@@ -185,27 +230,28 @@ void Car::FUN_004658a0(PlayerSample* packet)
     CarStateData* state = (CarStateData*)packet;
     V->throttle = ByteToUnitF(state->throttle);
     FUN_0045da60(ByteToUnitF(state->brake));
-    V->clutch = ByteToUnitF(state->clutch);
-    V->handbrake = ByteToUnitF(state->handbrake);
-    V->steer = (float)(state->steer - 128) * 0.007874016f;
-    V->rpm = (float)state->rpm;
-    V->gear = (signed char)state->gear;
-    int b0 = state->body[0];
-    *(volatile char*)&V->steerSet = 1;
+    Controls(V)->clutch = ByteToUnitF(state->clutch);
+    Drive(V)->handbrake = ByteToUnitF(state->handbrake);
+    Controls(V)->steerSet = 1;
+    Controls(V)->steer = (float)(state->steer - 128) * 0.007874016f;
+    int rpm = state->rpm;
+    int gear = (signed char)state->gear;
+    Drive(V)->gear = gear;
+    Drive(V)->rpm = (float)rpm;
     StateBody* b = V->body;
-    b->unk14c = b0;
+    b->unk14c = state->body[0];
     b->unk150 = state->body[1];
     b->unk154 = state->body[2];
-    *(int*)&b->position[0] = state->body[4];
     b->unk158 = state->body[3];
-    *(int*)&b->position[1] = state->body[5];
-    *(int*)&b->position[2] = state->body[6];
-    b->vel[0] = state->body[7];
-    b->vel[1] = state->body[8];
-    b->vel[2] = state->body[9];
-    b->vel[3] = state->body[10];
-    b->vel[4] = state->body[11];
-    b->vel[5] = state->body[12];
+    *(int*)&V->body->position[0] = state->body[4];
+    *(int*)&V->body->position[1] = state->body[5];
+    *(int*)&V->body->position[2] = state->body[6];
+    V->body->vel[0] = state->body[7];
+    V->body->vel[1] = state->body[8];
+    V->body->vel[2] = state->body[9];
+    V->body->vel[3] = state->body[10];
+    V->body->vel[4] = state->body[11];
+    V->body->vel[5] = state->body[12];
     b->FUN_0041c390();
     int i;
     for (i = 0; i < 4; i++) {
@@ -219,12 +265,8 @@ void Car::FUN_004658a0(PlayerSample* packet)
     float t = V->rideA * 0.45f;
     for (i = 0; i < 4; i++) {
         StateWheel* w = &V->wheel[i];
-        int lx = *(int*)&w->pos[0], lz = *(int*)&w->pos[2];
-        float wheelY = *(volatile float*)&w->pos[1];
-        Vec3 local;
-        *(int*)&local.x = lx;
-        *(int*)&local.z = lz;
-        local.y = wheelY - (V->rideB - t);
+        Vec3 local(*(Vec3*)w->pos);
+        local.y -= V->rideB - t;
         Vec3 world;
         {
             const float* trans = V->body->position;
@@ -237,9 +279,7 @@ void Car::FUN_004658a0(PlayerSample* packet)
             w->active = 0;
         } else {
             int tyre = V->stage->tyre[V->surface[i]];
-            w->normal[0] = V->hitNormal[i][0];
-            w->normal[1] = V->hitNormal[i][1];
-            w->normal[2] = V->hitNormal[i][2];
+            CopyVector(w->normal, V->hitNormal[i]);
             w->surface = V->tyre[tyre];
             { float fr = V->stage->friction[V->surface[i]]; w->friction = fr; }
             { int* np = (int*)V->stage->normal[V->surface[i]]; *(int*)&w->params[0] = np[0]; *(int*)&w->params[1] = np[1]; }

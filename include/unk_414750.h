@@ -60,6 +60,7 @@ struct TrackVec {
     TrackPoint* end;                      // 0xc
     unsigned Size() const { return first == 0 ? 0 : last - first; }
     void Insert(TrackPoint* pos, unsigned n, const TrackPoint* val); // 0x416a40
+    void push_back(const TrackPoint& x) { Insert(last, 1, &x); }
 };
 struct TrackBody { BYTE unk0[0x60]; float m[16]; };
 struct TrackObj { BYTE unk0[0x24]; TrackBody* body; };

@@ -1924,8 +1924,8 @@ public:
 };
 #define TEXT_DEVICE ((TextDevice*)DAT_0056b0ac)
 #define M_TEXT (*(LapString*)&m_text)
-// NONMATCHING: RALLYTROPHY 0x48bd10
-// 2761 vs 2766 bytes, 91% of the instruction stream aligns. Same control flow; the register allocation
+// FUNCTION: RALLYTROPHY 0x48bd10
+// Was: NONMATCHING, 2761 vs 2766 bytes, 91% of the instruction stream aligns. Same control flow; the register allocation
 // differs (original: this in ebx, zero in esi; here ebp/edi, one extra frame slot) and the string
 // pieces (erase with _Split/_Grow/_Eos called, append(1, c) with _Grow called) are hand-expanded in LapString.
 // Name menu: two buttons and eight name slots; a slot is chosen with the mouse or the keys, a
@@ -1940,6 +1940,7 @@ public:
 // 2026-11-18: LEVER10 forms all failed, source unchanged (77 bytes): return-branch store order / profiles hoist (no change / 733 bytes); mouse declared before clicked/clickSel and ReadMouse helper (+0..3 pad) caches unk240 in eax, 2766-2768 bytes, 87+ bytes; ResizeInline/own _Eos order 2737-2763 bytes; SlotName helper (+0..3 pad) 2757 bytes; empty-first ternary/casts 78 bytes; unk240 test spellings no change. Original has no dead parameter-slot store (no mov [esp+N],0 on the original side).
 // 2026-11-18: no AppendN in this function (it already uses the real resize/append(1,c)/assign on LapString); budget padding N=0..12 exact only at 6-7 (77 bytes); erase(length)/erase(0x15)/both/erase(size()-1) in place of resize: 2795-2831 bytes, 727+ bytes at best N; resize(length, 0) and += ch identical (77). Unchanged.
 // 2026-12-04 (rung 7): the three raw offsets (+0x2dd0 twice, +0x2008) are now members of the file-local NameMenuGame view; 77 bytes unchanged. Also no change: m_slots+i, unk240 != 0, position as HudPoint*; worse: result declared after Draw (84), caret via local pointer (2751 bytes), textInput store before m_editing in the Enter branch (2770 bytes).
+// 2026-12-05 (rung 10): exact, 77 -> 0. Three source-shape fixes, each read off one insdiff hunk: (1) the mouse is a HudPoint copy-constructed from the global (`HudPoint mouse = *(HudPoint*)&DAT_0057ba00;`, as the sibling menus have it) instead of a Vec2 with two member stores: both loads move ahead of the clicked/clickSel stores, the EH state store follows the finished copy, and the backspace _Eos operand order comes right too (77 -> 51); (2) the slot name is an if/else with two Print calls, empty arm first (as FA1 in unk_44b930.cpp), not a ternary argument: VC6 merges the tails and pushes the three constants before the branch, and the dialog test becomes `xor esi,esi; cmp eax,esi` (51 -> 18); (3) in the Enter branch m_editing and textInput are cleared BEFORE the profile list is fetched (18 -> 0). Not better: Vec2/RM_Pt (x, y) constructors, mouse declared before clicked, the mirrored if/else (33), a name/slot local in the Enter branch (1600+).
 // keyboard into m_text. Returns 1 when the menu is left.
 int RaceMode::NameMenu(int reset)
 {
@@ -1959,9 +1960,7 @@ int RaceMode::NameMenu(int reset)
     }
     bool clicked = false;
     int clickSel = 0;
-    Vec2 mouse;
-    mouse.x = DAT_0057ba00;
-    mouse.y = DAT_0057ba04;
+    HudPoint mouse = *(HudPoint*)&DAT_0057ba00;
     if (unk240 == 0) {
         if (!m_editing) {
             int low, high;
@@ -2034,7 +2033,7 @@ int RaceMode::NameMenu(int reset)
                     mouse.y = ((float)(unk24c - 2) * 38.0f + 221.0f) * DAT_0056aeac;
                     break;
                 }
-                ((MouseView*)DAT_0056b0c0)->SetPosition(&mouse);
+                ((MouseView*)DAT_0056b0c0)->SetPosition((Vec2*)&mouse);
             }
         }
         if (DAT_0057ba28[VK_ESCAPE]) {
@@ -2052,14 +2051,14 @@ int RaceMode::NameMenu(int reset)
                     mouse.x = DAT_0056aea8 * 256.0f;
                 }
                 mouse.y = DAT_0056aeac * 166.0f;
-                ((MouseView*)DAT_0056b0c0)->SetPosition(&mouse);
+                ((MouseView*)DAT_0056b0c0)->SetPosition((Vec2*)&mouse);
             }
         } else if (DAT_0057ba28[VK_RETURN]) {
             if (m_editing) {
                 if (M_TEXT.size() > 0) {
-                    ProfileList* profiles = ((NameMenuGame*)DAT_0056b0c8)->profiles;
                     m_editing = 0;
                     TEXT_DEVICE->textInput = 0;
+                    ProfileList* profiles = ((NameMenuGame*)DAT_0056b0c8)->profiles;
                     profiles->FUN_00404100(unk24c - 2, M_TEXT.c_str());
                     profiles->FUN_00404930(unk24c - 2, &m_slots[unk24c - 2]);
                 }
@@ -2087,7 +2086,7 @@ int RaceMode::NameMenu(int reset)
                     mouse.x = DAT_0056aea8 * 540.0f;
                 }
                 mouse.y = DAT_0056aeac * 221.0f;
-                ((MouseView*)DAT_0056b0c0)->SetPosition(&mouse);
+                ((MouseView*)DAT_0056b0c0)->SetPosition((Vec2*)&mouse);
                 break;
             case 1:
                 result = 1;
@@ -2167,7 +2166,10 @@ int RaceMode::NameMenu(int reset)
                     ((NameMenuGame*)DAT_0056b0c8)->caret.FUN_00450a70(DAT_0056b0ac, caretX, y, rowColor.value);
                 }
             } else {
-                big->Print(DAT_0056b0ac, x, y, !m_slots[i - 2].empty ? m_slots[i - 2].name : FUN_00405380(0x27), 0, 1.0f, 1.0f);
+                if (m_slots[i - 2].empty)
+                    big->Print(DAT_0056b0ac, x, y, FUN_00405380(0x27), 0, 1.0f, 1.0f);
+                else
+                    big->Print(DAT_0056b0ac, x, y, m_slots[i - 2].name, 0, 1.0f, 1.0f);
             }
         }
     }
@@ -2187,7 +2189,8 @@ int RaceMode::NameMenu(int reset)
     }
     float* position = ((MouseView*)DAT_0056b0c0)->GetPosition();
     FUN_0048e4c0(*(HudPoint*)position);
-    // Dead calls: they spend VC6's per-function inline budget so the string helpers above stay calls (see NOTES).
+    // fakematch: discarded size() calls spend VC6's per-function inline budget (6 or 7 work) so the string helpers
+    // above stay calls; what the original spent it on is unknown (see NOTES, "VC6 inline budget").
     (void)M_TEXT.size();
     (void)M_TEXT.size();
     (void)M_TEXT.size();
@@ -2646,6 +2649,12 @@ public:
 
 // A per-stage record of the game object (0x5e8 bytes each, from +0x3680).
 
+// Localised name of a player's car type (strings 0x138 onward; index = Player::unk2c).
+static inline const char* CarTypeName(int type)
+{
+    return FUN_00405380(type + 0x138);
+}
+
 // NONMATCHING: RALLYTROPHY 0x48a070
 // 2187 vs 2203 bytes, instruction stream nearly identical (633 vs 636 instructions), registers as in the
 // original (this=esi, zero=ebx, count=edi). Open: copies of x184/x510 into new slots before the row loop,
@@ -2657,6 +2666,7 @@ public:
 // Tried 2026-11-01 re-pass: 25 variants, none below 165 insns differ (result in the dead recompute slot at esp+0xb8 as the original does with mov [esp+0xb8],ebx early: 174-186; count/unfinished decl order, volatile stageCount, int copies of x184/x510, sx/sy order, scaleX/scaleY split, pressed/result first, volatile-copied x234/x894/y: 165-209); original frame is 0x14 larger (extra dword copies before the loop), too far for permute.
 // Pass 2026-11-16 (r19): x184/x510 volatile copies moved next to y/x234 and Slot32 after x894 (154 -> 117 insns differ); 36 statement orders tried, 1Y2XZS best.
 // Returns 1 when the continue key was pressed and the results are final.
+// 2026-12-05: car type name through the inline CarTypeName helper (the lever that made 0x48b620 exact): 1089 -> 1079 differing bytes, size unchanged.
 int RaceMode::FUN_0048a070(int recompute)
 {
     TextRenderer* text = DAT_0056b0c8->text;
@@ -2769,7 +2779,7 @@ draw:
             char rank[32]; // 2026-11-11: sized to the original frame (was 12; 165 -> 154 insns)
             _itoa(i + 1, rank, 10);
             text->Print(DAT_0056b0ac, cx184 - text->GetWidth(rank, 0), y, rank, 0, 1.0f, 1.0f);
-            text->Print(DAT_0056b0ac, cx510, y, FUN_00405380(DAT_00565494[i]->unk2c + 0x138), 0, 1.0f, 1.0f);
+            text->Print(DAT_0056b0ac, cx510, y, CarTypeName(DAT_00565494[i]->unk2c), 0, 1.0f, 1.0f);
             text->Print(DAT_0056b0ac, x894 - text->GetWidth(timeText, 0), y, timeText, 0, 1.0f, 1.0f);
             text->scaleX = 1.0f;
             float scale = (cx510 - x234 - 10.0f) / text->GetWidth(DAT_00565494[i]->name, 0);
@@ -2824,6 +2834,7 @@ draw:
 // Tried 2026-11-01 re-pass: 15 variants (result/pressed declared first or before LapText, volatile zero, text pointer after first draw, Color late, one-use floats x234/x894/y76 inline, scale local hoisted, volatile sx); all 124-134 insns differ, none better than 124; far from permuter range. Original frame is 0x14 larger (extra int copies of x184/x510 via esp+0x1c/0x20 before the loop) with zero held in ebx and n in edi.
 // Tried 2026-11-01 re-pass 2: 19 variants of the FUN_0048c7e0 idiom (split scaleX/color/scaleY, volatile int colour copy at both colour stores, Color declared first, volatile/plain int and float copies of x184/x510 before or inside the row loop, volatile zero, x184/x510 declared late, inline x184/x510 in the header Prints, padding array); none better than 124 insns (best other: 131-138 or worse); the original Color object lives at esp+0x14 (lowest slot) and the x184/x510 copies at esp+0x1c/0x30 are not reproduced; too far for permute.
 // Tried 2026-11-16 (round 24): 40 variants, none below 85 insns differ (1827 vs 1839): float/int/union/Vec2 copies of x184/x510 (optimised away or 114-200 insns), local decl order of y/x234/x894/best/pressed, n hoisted/while/do forms of the sort loop, scaleX/static guard/Color/scaleY interleavings.
+// 2026-12-05: car type name through the inline CarTypeName helper (the lever that made 0x48b620 exact): 605 -> 602 differing bytes, size unchanged.
 int RaceMode::FUN_0048a920(int sort)
 {
     TextRenderer* text = DAT_0056b0c8->text;
@@ -2895,7 +2906,7 @@ int RaceMode::FUN_0048a920(int sort)
             char rank[32]; // 2026-11-11: sized to the original frame (was 12; 1088 -> 605 bytes differ)
             _itoa(i + 1, rank, 10);
             text->Print(DAT_0056b0ac, x184 - text->GetWidth(rank, 0), y, rank, 0, 1.0f, 1.0f);
-            text->Print(DAT_0056b0ac, x510, y, FUN_00405380(DAT_00565494[i]->unk2c + 0x138), 0, 1.0f, 1.0f);
+            text->Print(DAT_0056b0ac, x510, y, CarTypeName(DAT_00565494[i]->unk2c), 0, 1.0f, 1.0f);
             text->Print(DAT_0056b0ac, x894 - text->GetWidth(timeText, 0), y, timeText, 0, 1.0f, 1.0f);
             text->scaleX = 1.0f;
             float scale = (x510 - x234 - 10.0f) / text->GetWidth(DAT_00565494[i]->name, 0);
@@ -3286,7 +3297,8 @@ extern int DAT_00501454;
 extern char DAT_00501472;
 extern int DAT_00501464;
 
-// NONMATCHING: RALLYTROPHY 0x489300
+// FUNCTION: RALLYTROPHY 0x489300
+// Was: NONMATCHING, 1684/1684 bytes, 549 differing (frame slots, zero/activate registers, title scheduling).
 // 1644 vs 1636 bytes (+ switch tables). Control flow, EH states (HudPoint at state 0, Color at state 1),
 // jump tables, the mouse-cursor call (by-value HudPoint) and the 4895ec shared tail all match. Left: stack slot
 // numbering (the original has no frame slot for y or x: y lives in the dead parameter slot [esp+0x3c], mine
@@ -3300,6 +3312,15 @@ extern int DAT_00501464;
 // Tried 2026-11-12 (size 1640 vs 1684): the three cursor-position sites as RM_Pt temporaries / block-local objects in
 // Tried 2026-11-13 round 2: x as block-scope `const float x` initialised per case before its Print (was function-scope assigned) gives size 1684 = original, insns 97 -> 75. Left: register allocation (original ebx = zero/unk244 cache and edi = loop counter i; ours swapped, eax re-xored) and first-Print device load hoist. Round 1 (no gain): shared Print tail, int w local, decl orders, result-compare tricks, first-Print arg orders.
 // all 12 combinations give 1628..1708 bytes, never 1684, and more differing bytes; setter title is worse too.
+// 2026-12-05 (rung 10): exact, 549 -> 0 (75 insns). Four source-shape fixes, each read off one insdiff hunk:
+// (1) the entry colour is a default-constructed Color assigned from the ternary (as the options menu above), not
+// constructed from it: the EH state store moves ahead of the branch and the colour / fild temp / step frame slots take
+// the original order (75 -> 41); (2) `int activate = 0;` after the showRestart test: zero stays in ebx until unk244
+// takes it, activate gets edi after smallText dies; (3) the title colour through the inline SetColorObj(Color(...))
+// between the two scale stores: its temps move the scratch-register rotation (colour eax, device ecx); (4) y is a
+// plain float local: VC6 itself puts it in the dead `reset` slot and loads step first in `y += step`, so the
+// `*(float*)&reset` alias is gone. Not better: SetScale for the title, step folded into `y += aeac * 42`, activate
+// inside the block or at the top.
 int RaceMode::FUN_00489300(int reset)
 {
     TextRenderer* big = DAT_0056b0c8->bigText;
@@ -3313,14 +3334,15 @@ int RaceMode::FUN_00489300(int reset)
         ((MouseHud*)DAT_0056b0c0)->SetPosition(&position);
     }
     smallText->scaleX = DAT_0056aea8 * 2.0f;
-    smallText->color = DAT_00508bfc;
+    smallText->SetColorObj(Color(DAT_00508bfc));
     smallText->scaleY = DAT_0056aeac * 2.0f;
     smallText->Print(DAT_0056b0ac, DAT_0056aea8 * 54.0f, DAT_0056aeac * 142.0f, FUN_00405380(0xae), 0, 1.0f, 1.0f);
     smallText->SetScale(DAT_0056aea8, DAT_0056aeac);
-    int showRestart = 1; int activate = 0;
+    int showRestart = 1;
     if (DAT_00501454 || DAT_00501472) {
         showRestart = 0;
     }
+    int activate = 0;
     if (unk240 == 0 && unk244 == 0) {
         int dir = 0;
         if (DAT_0057ba28[0x26]) {
@@ -3403,11 +3425,12 @@ int RaceMode::FUN_00489300(int reset)
 menu:
     if (unk244 == 0) {
         m_image->Draw(DAT_0056b0ac, 0);
-        float& y = *(float*)&reset; y = DAT_0056aeac * 262.0f;
+        float y = DAT_0056aeac * 262.0f;
         float step = DAT_0056aeac * 42.0f;
         for (int i = 0; i < 4; i++) {
             if (showRestart || i != 2) {
-                Color color(i == unk24c ? MenuColors::selected.value : MenuColors::normal.value);
+                Color color;
+                color.value = i == unk24c ? MenuColors::selected.value : MenuColors::normal.value;
                 big->color = color.value;
                 switch (i) {
                 case 0:
@@ -3588,7 +3611,8 @@ int RaceMode::FUN_0048b080(int award)
     return result;
 }
 
-// NONMATCHING: RALLYTROPHY 0x48b620
+// FUNCTION: RALLYTROPHY 0x48b620
+// Was: NONMATCHING, 1772/1772 bytes, 359 differing (register rotation in the text block).
 // 2026-11-17: 0.625 and the closing text scales as member stores (not SetScale): 42 -> 29 insns differ, size exact 1772.
 // 1768 (incl. 28-byte jump table) vs 1772. Same control flow, EH states (mouse 0, colour 1, position 2, uv 3),
 // switch table and cursor call (HudPoint by value) as the original. Differences: the original keeps 0 in edi and
@@ -3606,6 +3630,13 @@ int RaceMode::FUN_0048b080(int award)
 // 2026-11-12: tried SetScale for the 1.5625 pair, SetColorObj, colour store after the if, rank in a local: 390 -> 389 at best, no gain.
 // 2026-11-16 (round 23): rank read into a local before the Printf: 49 -> 42 insns differ, 329 bytes, size 1764 (8 short). tools/reorder.py moves were unsound here (SetScale above a Print, colour store above DrawRect) and rejected; Printf/scale-store order, player/color order, FormatTime temp: no gain.
 // 2026-11-17 loop 8: SetScale(DAT_0056aea8, DAT_0056aeac) for both reset scales (after Printf and at the end) gives 21 insns but size 1776 (+4: `mov ecx,ds:0` instead of A1 `mov eax,ds:0` for the dev load in the two 0.625 Prints; original loads dev early into eax). Not kept. Dev-in-local, PrintAt helper, operand swaps, Color/uv decl order, 0.625 as SetScale/locals: no gain.
+// 2026-12-05 (rung 10): exact, 359 -> 0. VC6 hands out eax/ecx/edx to expression temps in rotation, so a register that is
+// one or two steps off from a point onward means the original allocated more (or fewer) temps there. Three fixes:
+// (1) both scale resets through the inline SetScale (fld/fstp copies; frees edx for the device load); (2) the class-name
+// string through a one-argument inline helper: its parameter and return temps advance the rotation by two, which puts the
+// device pointer of the two 0.625 Prints in eax (hoisted) instead of ecx; (3) the car icon index in a named local: it
+// takes over edi from the dying `player` (`mov edi,[edi+0x20]`) and leaves the rotation alone for the uv array ctor.
+// Not better: device in a local or an inline getter (spilled across the call), a (Player*) helper, label local.
 int RaceMode::FUN_0048b620(int reset)
 {
     TextRenderer* text = DAT_0056b0c8->text;
@@ -3699,21 +3730,20 @@ int RaceMode::FUN_0048b620(int reset)
             text->Printf(DAT_0056b0ac, DAT_0056aea8 * 8.0f, DAT_0056aeac * 710.0f, "%i.", rank);
         }
         char buffer[16];
-        text->scaleX = DAT_0056aea8;
-        text->scaleY = DAT_0056aeac;
+        text->SetScale(DAT_0056aea8, DAT_0056aeac);
         text->Print(DAT_0056b0ac, DAT_0056aea8 * 114.0f, DAT_0056aeac * 708.0f, player->name, 0, 1.0f, 1.0f);
         FormatTime(player->FUN_00491f70(), buffer);
         text->Print(DAT_0056b0ac, DAT_0056aea8 * 558.0f, DAT_0056aeac * 708.0f, buffer, 0, 1.0f, 1.0f);
         text->scaleX = DAT_0056aea8 * 0.625f;
         text->scaleY = DAT_0056aeac * 0.625f;
-        text->Print(DAT_0056b0ac, DAT_0056aea8 * 114.0f, DAT_0056aeac * 738.0f, FUN_00405380(player->unk2c + 0x138), 0, 1.0f, 1.0f);
+        text->Print(DAT_0056b0ac, DAT_0056aea8 * 114.0f, DAT_0056aeac * 738.0f, CarTypeName(player->unk2c), 0, 1.0f, 1.0f);
         if (player->unk1a14) {
             FormatSessionTime(player->unk1a14, buffer);
             text->Print(DAT_0056b0ac, DAT_0056aea8 * 558.0f, DAT_0056aeac * 738.0f, buffer, 0, 1.0f, 1.0f);
         }
-        DAT_0056b0c8->FUN_004360c0(DAT_0056aea8 * 84.0f, DAT_0056aeac * 716.0f, 32.0f, 16.0f, player->unk20);
-        text->scaleX = DAT_0056aea8;
-        text->scaleY = DAT_0056aeac;
+        int icon = player->unk20;
+        DAT_0056b0c8->FUN_004360c0(DAT_0056aea8 * 84.0f, DAT_0056aeac * 716.0f, 32.0f, 16.0f, icon);
+        text->SetScale(DAT_0056aea8, DAT_0056aeac);
     }
     color.value = 0xffffffff;
     Vec2 uv[4];

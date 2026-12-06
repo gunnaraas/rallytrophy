@@ -4,6 +4,7 @@
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
+#include "debug_log.h"
 #include <math.h>
 #include <string.h>
 #include <stdio.h>
@@ -254,6 +255,7 @@ inline void SetViewColor(RaceDeviceSlots* device, float x, float y, float z)
 // Tried 2026-10-31: ~30 variants, 597->534 insns differ: one shared `if (awards) state = 8;` after the single/loop award branches (597->551), state 1 as switch(r) (->540), first=0 before SetVolume in its -2/-1 arms (->534). Frame (0x204) already matches; declaration order of locals has no effect on slots (usage-count driven), so quit/result, wait/accum, phase/timer/ringIndex slots stay swapped; state 9 as switch and arm reorders did not help; orig keeps per-arm SetVolume/first=0 tails and interleaves quit/result stores between push 0x7f and the call.
 // Tried 2026-11-01 re-pass: Bal(1) 0-3 at start x 0-3 at end (no effect, no std::string inlining here), volatile self, volatile m_view target/local/quit stores, zero-local z, local decl reorders (all 534-557 insns differ, built 5696 vs 5672); the ~534 differing insns are structural (state-1/9 ladder copies, slot order), not scheduling.
 // Pass 2026-11-13: 548 -> 496 insns differ, 5724 -> 5672 bytes (size now exact). IdentityMatrix ctor-less + stores inline (EH state before the stores), states 1/9 as 3-case switch (1,-2,-1,default so VC6 emits a compare chain) , ringIndex before memset, m_view stores after the car loads. Remaining: slot order (quit/result, wait/accum/phase/timer), register choice (eax/cl vs ecx/al for m_active loads), IsJoined edi pre-load.
+// 2026-12-05 (asm->inline-helper sweep): the three raw fld/fistp blocks (fpsInt, limitInt, limit2Int) through a file-local FloatToInt: byte-identical (5676/2886), not kept.
 int RaceSession::FUN_00493650(int demo)
 {
     int quit = 0;
@@ -1125,7 +1127,7 @@ inline void CameraName::Assign(const char* text)
 {
     unsigned int n = strlen(text);
     if (Grow(n, true)) {
-        memcpy(ptr, text, n);
+        std::char_traits<char>::copy(ptr, text, n);
         Eos(n);
     }
 }
@@ -1158,7 +1160,7 @@ public:
         if (n > 0) {
             unsigned int total = len + n;
             if (Grow(total, false)) {
-                memcpy(ptr + len, s, n);
+                std::char_traits<char>::copy(ptr + len, s, n);
                 Eos(total);
             }
         }
@@ -1180,17 +1182,21 @@ public:
     void FUN_004ae1f0(RenderDevice* device);
 };
 
-// NONMATCHING: RALLYTROPHY 0x492e40
-// 2034 vs 2050 bytes; same instruction stream and calls, ~290 bytes differ in register choice and in the
+// FUNCTION: RALLYTROPHY 0x492e40
+// Was: NONMATCHING; 2034 vs 2050 bytes; same instruction stream and calls, ~290 bytes differ in register choice and in the
 // stack slot of `done` (the original reuses the dead `mode` argument slot); `pad`/`block` mimic the frame.
 // Tried 2026-10-30 night: volatile zero stores of rect.v[1..3] (62->46 insns; original keeps 4 immediate stores + reload of v0); itoa arg locals, unk2c cache, 8 more rect variants worse; still differs in register picks (eax/ecx/edx), rect copy and EH-state store placement.
 // Tried 2026-10-31 re-pass: `Car* car = player->car; m_car = car;` fixes the Slot10 vtable-load placement (46->43); volatile zero stores of all four rect.v (->38); 14 more variants (volatile m_car/localPlayer/active/unk2c/unk28, rect store orders, pointer-based volatile stores) no better; still differs: original rect stores are 4 immediates (ours use ebx zero), EH-state byte store placement after rect copy, `text = title` inline copy register order (eax/edx), _itoa arg eax/ecx pick.
 // Loop 4 (38 insns, 2036 vs 2050 unchanged): no-volatile rect forms (ctor 1s + zero stores, int z, pointer stores) all 59 insns and xor-reg zeros; text.assign forms, delete-m_unk0c local copies, u=unk2c local, reorder.py: no gain.
+// Rung 10 2026-12-05: exact (264 -> 0 differing bytes). The "rect" is the renderer's Clear(colour) slot 0x58 argument:
+// four floats (ShadowColor in unk_46fdf0.h), so the zero stores are float immediates the int copy reloads; no volatile.
+// Then named locals `stageNumber = mode->unk2c` and `font = DAT_0056b0c8->text` (register picks) and
+// std::char_traits<char>::copy in CameraName::Assign (xstring's _Tr::copy: the destination goes through a parameter).
 // Variant of Run for the alternative Game entry (0x434300): loads the stage, plays the first local player.
 int RaceSession::RunAttract(RaceMode* mode)
 {
-    int pad[8];
-    int block[4];
+    int pad[8];   // fakematch: frame filler; &pad[4] is the original's unused CarInput argument slot
+    int block[4]; // fakematch: the load-task array lives in this function-scope slot in the original
     DAT_00501470 = 1;
     m_unk30 = 0;
     DAT_00565508 = 0;
@@ -1206,21 +1212,24 @@ int RaceSession::RunAttract(RaceMode* mode)
     if (!DAT_00501458) {
         title += FUN_00405380(0x1a);
         title += " ";
-        _itoa(mode->unk2c, number, 10);
+        int stageNumber = mode->unk2c;
+        _itoa(stageNumber, number, 10);
         title += number;
     } else {
         title += FUN_00405380(0x2a);
         title += " ";
         title += FUN_00405380(0x1b);
         title += " ";
-        _itoa(mode->unk2c - ((StageProgress*)((char*)DAT_0056b0c8 + 0x3680))[rally].best, number, 10);
+        int stageNumber = mode->unk2c;
+        _itoa(stageNumber - ((StageProgress*)((char*)DAT_0056b0c8 + 0x3680))[rally].best, number, 10);
         title += number;
     }
     title += "\n";
     text = title;
     text += FUN_00405380(0x136);
+    TextRenderer* font = DAT_0056b0c8->text;
     label->size = 0;
-    label->font = DAT_0056b0c8->text;
+    label->font = font;
     label->SetText(text.c_str());
     label->SetValue(rally);
     label->x = 0.0f;
@@ -1301,12 +1310,7 @@ int RaceSession::RunAttract(RaceMode* mode)
         }
     }
     {
-        RectArg rect(0, 0, 0, 0);
-        ((volatile int*)rect.v)[0] = 0;
-        ((volatile int*)rect.v)[1] = 0;
-        ((volatile int*)rect.v)[2] = 0;
-        ((volatile int*)rect.v)[3] = 0;
-        ((RaceDeviceSlots*)DAT_0056b0ac)->SetViewport(rect);
+        ((RaceDeviceSlots*)DAT_0056b0ac)->Clear(RectArg(0.0f, 0.0f, 0.0f, 0.0f));
         ((RaceDeviceSlots*)DAT_0056b0ac)->Slot24(1);
         ((RaceDeviceSlots*)DAT_0056b0ac)->Present();
     }
@@ -1328,6 +1332,14 @@ int RaceSession::RunAttract(RaceMode* mode)
 // demo != 0: replays data/replay/demomode<N>.rep; else one pass per local player. Returns the last loop result.
 // Re-pass 2026-11-01: ~20 variants (block locals hoisted to function scope in several orders, pad/result/number/title declaration order, u=mode->unk2c local/volatile/StageProgress* forms for the unk2c-best load order, pad 10-14); all 260-292 insns differ, a unk2c local drops 30 bytes the wrong way; locals hoisting does not move the block slot. Still 3125 vs 3171 bytes.
 // Pass 2026-11-13: 260 -> 197 insns differ (3125 -> 3156 vs 3171 bytes): result assigned after DAT_00565508 and per-branch (result = F(1)); idx + 1 instead of a `next` local; m_localPlayers[i] indexed twice in the zeroing loop; ReplayName::Assign inlines its Eos, Append keeps total inside if (n>0); G5_endFrame-style FUN_00432b00 call after the demo name's scope; (a default RectArg ctor + volatile zero stores gave 211 -> 197 but is a volatile hack, not kept: the original stores four immediates and reloads them). Open: 0x4923xx unk2c load order, camera far plane fld/fstp, zero reg for rect stores, delete m_unk0c via ecx.
+// Rung 10 2026-12-05: 1535 -> 1493 differing bytes, 3154 -> 3168 vs 3171 bytes, insdiff --norm 371 -> 18 lines. Levers: the
+// "rect" is a float colour (RectArg; renderer Clear slot 0x58, as ShadowColor) passed as a temporary; `cameraDistance` local
+// (fld/fstp far plane, as RunAttract); `step = unk28; step += 8 / 3` (load before the test); named `stageNumber` and
+// `font` locals; std::char_traits<char>::copy in ReplayName::Append/CameraName::Assign (xstring's _Tr::copy). The seven
+// 1.00 debug-log sites are restored with DEBUG_LOG (no effect on the 1.01 code here). Left: the single-player loop's
+// Slot10 vtable load (orig eax after the m_car store; ours edx hoisted; 11 store-order permutations, no-car-local and
+// self/game locals tried) and the frame: orig result -140, number -136, title -128, block -112, 16B unused -96,
+// text -80, total -64, digits -60 (32B?), CarInput arg -28; ours puts the block lowest (-140). pad[12] still steers it.
 int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
 {
     int pad[12];
@@ -1347,21 +1359,24 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     if (!DAT_00501458) {
         title += FUN_00405380(0x1a);
         title += " ";
-        _itoa(mode->unk2c, number, 10);
+        int stageNumber = mode->unk2c;
+        _itoa(stageNumber, number, 10);
         title += number;
     } else {
         title += FUN_00405380(0x2a);
         title += " ";
         title += FUN_00405380(0x1b);
         title += " ";
-        _itoa(mode->unk2c - ((StageProgress*)((char*)DAT_0056b0c8 + 0x3680))[rally].best, number, 10);
+        int stageNumber = mode->unk2c;
+        _itoa(stageNumber - ((StageProgress*)((char*)DAT_0056b0c8 + 0x3680))[rally].best, number, 10);
         title += number;
     }
     title += "\n";
     text = title;
     text += FUN_00405380(0x136);
+    TextRenderer* font = DAT_0056b0c8->text;
     label->size = 0;
-    label->font = DAT_0056b0c8->text;
+    label->font = font;
     label->SetText(text.c_str());
     label->SetValue(rally);
     label->x = 0.0f;
@@ -1373,15 +1388,19 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     DrawContext* helper = new DrawContext;
     m_unk0c = helper;
     view->name.Assign("Car camera");
-    view->farPlane = DAT_005012f8;
+    float cameraDistance = DAT_005012f8;
+    view->farPlane = cameraDistance;
     view->nearPlane = 0.2f;
     view->fov = 1.3508849f;
     mode->m_camera = (RaceCamera*)view;
     mode->unk38 = (int)helper;
+    DEBUG_LOG("load track");
     mode->CreateStage((int)label, DAT_00501458);
     Stage* stage = mode->m_stage;
     m_stage = stage;
+    DEBUG_LOG("setup shadows");
     FUN_004701b0((char*)stage + 0x1c4);
+    DEBUG_LOG("upload textures");
     {
     LoadTask* tasks[3];
     tasks[0] = (LoadTask*)((char*)stage + 0xd4);
@@ -1440,10 +1459,12 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
         }
         DAT_0056b0c8->FUN_00432b00();
     } else {
-        int step = mode->unk28 + 8;
-    if (!DAT_00501458) {
-        step = mode->unk28 + 3;
-    }
+        int step = mode->unk28;
+        if (DAT_00501458) {
+            step += 8;
+        } else {
+            step += 3;
+        }
         if (DAT_00501464 >= 2) {
             int again = 1;
             do {
@@ -1468,14 +1489,18 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
                     car->FUN_0045a850();
                     mode->Slot10(0, 0);
                     DAT_0056b0c8->FUN_00432b30(step, 1);
+                    DEBUG_LOG("enter loop");
                     int r = FUN_00493650(0);
                     mode->SendState(3);
                     again = 0;
                     if (r > 0) {
                         mode->Slot10(1, 0);
+                        DEBUG_LOG("update records");
                         mode->SubmitRecords(0);
                         m_car->FUN_0045a850();
+                        DEBUG_LOG("set replay music");
                         DAT_0056b0c8->FUN_00432b30(1, 1);
+                        DEBUG_LOG("enter loop");
                         r = FUN_00493650(1);
                         p->active = 0;
                     }
@@ -1544,8 +1569,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
         }
     }
     {
-        RectArg rect(0, 0, 0, 0);
-        ((RaceDeviceSlots*)DAT_0056b0ac)->SetViewport(rect);
+        ((RaceDeviceSlots*)DAT_0056b0ac)->Clear(RectArg(0.0f, 0.0f, 0.0f, 0.0f));
         ((RaceDeviceSlots*)DAT_0056b0ac)->Slot24(1);
         ((RaceDeviceSlots*)DAT_0056b0ac)->Present();
     }

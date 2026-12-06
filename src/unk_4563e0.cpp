@@ -28,12 +28,6 @@ struct CameraEmpty {
 CameraEmpty g_cameraEmpty;
 
 float DAT_00508c98, DAT_00508c9c, DAT_00508ca0;
-extern "C" float dat_00508d68;
-extern "C" float dat_00508d6c;
-extern "C" float dat_00508d70;
-extern "C" float dat_00508d74;
-extern "C" float dat_00508d78;
-extern "C" float dat_00508d7c;
 
 // ---- G1 helpers ----
 
@@ -1073,19 +1067,28 @@ void FUN_00457b10()
 // built 77 vs original 100 bytes: the original loads pos.x onto the FP stack first (fld [eax]; fadd st,st(1); fstp st(0) later),
 // copies y/z through edx/ecx and re-reads 6c/70 from memory for the += offset; ours folds x into the add. Tried Vec3 and float locals.
 // 2026-12-03: ~25 more forms (float x local kept for the add + separate dat_74 = pos->x, chained y/z stores, Vec3 copy, double x): best 85 bytes/17 differ (x local + chained y/z, x stored last); none reproduce the fstp st(0) pop.
+// 2026-12-05 rung 10 (~4000 bench compiles): 77 -> 100 bytes (= orig), 29 -> 9 differing. The six globals are preset 7
+// itself (presets[6] = 0x508d68: lookAt, position), so the function writes through `CameraPreset& p`; the look-at x add
+// through a named `float a` keeps x on the x87 stack (fld [eax]; fld a; fadd st,st(1); late fstp st(0)). Copy order from
+// a 720-order sweep. Left: the fstp st(0) and the position[1] store sit one slot off. No effect: x locals, Vec3 copies,
+// Set3f/SetV by-value setters, Vec3 operator+=, offset as float[3], pointer/reference/index spellings, 1800 orders with
+// the add among the copies, split/two-step adds.
 // original: FUN_00458150 (thiscall that never reads this; the fixed in-car camera, preset 7)
-// Eye = target + the preset 7 look-at offset, target = the viewport position (shared as one eye/target pair).
+// Preset 7 follows the viewport position: position = pos, look-at = pos + the configured Camera7 look-at (saved at load).
 void ViewManager::FUN_00458150(void* viewport)
 {
     const Vec3* pos = (const Vec3*)viewport;
-    dat_00508d68 = DAT_00508c98 + pos->x;
-    dat_00508d6c = pos->y;
-    dat_00508d74 = pos->x;
-    dat_00508d70 = pos->z;
-    dat_00508d78 = pos->y;
-    dat_00508d7c = pos->z;
-    dat_00508d6c = dat_00508d6c + DAT_00508c9c;
-    dat_00508d70 = dat_00508d70 + DAT_00508ca0;
+    CameraPreset& p = CameraTable::presets[6];
+    p.lookAt[0] = pos->x;
+    p.position[0] = pos->x;
+    p.lookAt[1] = pos->y;
+    p.position[2] = pos->z;
+    p.position[1] = pos->y;
+    p.lookAt[2] = pos->z;
+    float a = DAT_00508c98;
+    p.lookAt[0] += a;
+    p.lookAt[1] += DAT_00508c9c;
+    p.lookAt[2] += DAT_00508ca0;
 }
 
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.

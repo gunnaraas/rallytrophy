@@ -29,6 +29,8 @@ __forceinline void CopyV(Vec3& d, const Vec3& s)
     *(int*)&d.z = z;
 }
 
+// fakematch: the volatile stores keep the three translation stores the original overwrites (16 sequential
+// load/store pairs, then position x/y on top); a plain copy lets VC6 drop them.
 struct TmpLV : public ViewMat {
     TmpLV(LightSource* c) {
         m[0] = c->matrix.m[0];
@@ -51,7 +53,9 @@ struct TmpLV : public ViewMat {
         *(volatile float*)&m[13] = c->position.y;
     }
 };
-// NONMATCHING: RALLYTROPHY 0x46eec0
+
+// FUNCTION: RALLYTROPHY 0x46eec0
+// Was: NONMATCHING, 1044/1044 bytes with 30 differing (history below).
 // The original copies the child matrix with 16 strictly sequential ecx load/store pairs and keeps three
 // overwritten translation stores. Volatile destination stores preserve those three, and scalar translation
 // copies avoid three indirect stores; current candidate is 975/1044 bytes with 630 differing bytes. The
@@ -65,6 +69,8 @@ struct TmpLV : public ViewMat {
 // 2026-12-03: 3 more interleaved px/pz/py + flags orderings (store px before flags load, reversed loads): 534-537 B, no gain; still 1043 vs 1044.
 // 2026-12-03 (ehmap): ebp-0x70/-0x64 are LOCAL ScenePoints (up/right), not members; corner[] is now ScenePoint[4] and up/right are `ScenePoint x = *(ScenePoint*)&m[..]` declared after `size = 1.5f` (ScenePoint operator* calls now match): 534 -> 531 differing bytes. Left: flags/px reg roles, EH state-3/4 stores land after the arg pushes, and first fld/fadd operand order of one corner (AddRev accumulator helper tried: no gain).
 // 2026-12-03 (loop, rung 2): ~40 new compiles, none better than 1043 B / 16 insns: 24 decl-order permutations of px/pz/py/f (split declare-then-assign), int* / int[3] / unsigned / float copies, interleaved flag stores, g-only volatile, flags loaded first, py-first loads, f|1 direct; tools/reorder.py on the block found no improvement. px stays in eax (original edx), so flags use al (and al,0xfd = 2 bytes vs and dl,0xfd = 3).
+// 2026-12-05 (rung 10): 1043 -> 1044 bytes, 536 -> 30 differing. The double flags store is two RMWs through inline helpers taking `BYTE&` (ClearBit/SetBitOn; VC6 does not let a store through an inlined reference kill/be killed by another store, but still forwards the value), with plain float copies of position14 (x/z/y then land in edx/ecx/eax, flags in dl). `bias = 0` before up/right (bias store hunk), and AddTo/SubFrom reference helpers for the corner sums (x87 operand tie-break of corner[0].x). Left: the y store (eax) sinks past both flag stores to just before `mov eax,3.0`; tried ~1500 variants: copy orders/forms (ScenePoint, int, CopyPoint ref/ptr helpers, accessor-returned pointers), flag forms (pointer/Self()/SetTo/one helper merge to one store), placements, clear/unkb8 orders, reorder.py: none pins it.
+// 2026-12-05 (rung 10, CullSphere): exact. Loose members b8..cc replaced by the shared `CullSphere bounds` (include/unk_46e880.h) and every store group written as an inline member of its sub-object: `position14.Set(matrix.translation); matrix.translation.Clear(); bounds.SetSphere(3.0f); bounds.Enable();` (Point3::Set/Clear are new). Plain x/y/z copies of position14 leave the y store late whatever the flag form (30 B); Set() alone with BYTE& flag helpers 24 B; all four as members exact. With the members the corner sums are plain ScenePoint `+=`/`-=` (the AddTo/SubFrom and ClearBit/SetBitOn reference helpers are gone; corner[0] and corner[1] must be `+=`, with AddTo there the fld/fadd tie-break flips). ~700 compiles.
 CityLight::CityLight(LightSource* source, TextureLoader* loader, Sprite* glowSprite, Sprite* flareSprite)
 {
     unk8 = 0;
@@ -74,6 +80,8 @@ CityLight::CityLight(LightSource* source, TextureLoader* loader, Sprite* glowSpr
     flare = flareSprite;
     matrix = *sm;
     matrix.translation.x = source->position.x;
+    // fakematch: the int copy of y and the volatile kind store pin `kind = 5` between the y load and store
+    // (plain forms or Point3::Set move it and flip a corner fld/fadd order, 6-38 B).
     int ty = *(int*)&source->position.y;
     *(volatile int*)&kind = 5;
     *(int*)&matrix.translation.y = ty;
@@ -84,23 +92,10 @@ CityLight::CityLight(LightSource* source, TextureLoader* loader, Sprite* glowSpr
         tmp.m[14] = child->position.z;
         ((LightView*)&matrix)->Concat(tmp);
     }
-    int px = *(int*)&matrix.translation.x;
-    int pz = *(int*)&matrix.translation.z;
-    int py = *(int*)&matrix.translation.y;
-    BYTE f = flags;
-    *(int*)&position14.x = px;
-    *(int*)&position14.z = pz;
-    *(int*)&position14.y = py;
-    f &= 0xfd;
-    BYTE g = f | 1;
-    *(volatile BYTE*)&flags = f;
-    *(volatile BYTE*)&flags = g;
-    matrix.translation.x = matrix.translation.y = matrix.translation.z = 0;
-    unkb8 = 0;
-    unkbc = 0;
-    unkc0 = 0;
-    unkc4 = 3.0f;
-    unkc8 = 3.0f;
+    position14.Set(matrix.translation);
+    matrix.translation.Clear();
+    bounds.SetSphere(3.0f);
+    bounds.Enable();
     if (loader) {
         if (glow && glow->texture == 0) {
             glow->texture = loader->Load("data/global/flares/cityglow.tga", 0x40);
@@ -112,9 +107,9 @@ CityLight::CityLight(LightSource* source, TextureLoader* loader, Sprite* glowSpr
     exponent = 1.0f;
     scale = 1.0f;
     size = 1.5f;
+    bias = 0;
     ScenePoint up = *(ScenePoint*)&matrix.m[4];
     ScenePoint right = *(ScenePoint*)&matrix.m[0];
-    bias = 0;
     corner[0] = up * -0.75f;
     corner[3] = up * -0.75f;
     corner[1] = up * 0.75f;
@@ -180,6 +175,7 @@ inline EffectVertex* FlareSet(EffectVertex* quad, const Vec3& d, Camera* camera,
 // Tried 2026-11-01 re-pass: 17 more variants (depth operand order pos*m, sqrt as double 1.0/ls, volatile/shared nearZ, nearZ in dead camera param slot, sign-test branch flip, dead float/volatile locals for the extra frame slot); none under 204 insns differ. The 4-byte larger frame and nearZ in [ebp+0xc] are not reproduced; permuter not run (far over 10 insns).
 // 2026-11-13 pass: 205 -> 190 insns differ (1777 -> 1765 vs 1767 bytes): c -= ScenePoint operator*(1.0f) (0x40b0c0, call now matches), per-component corner positions then += corner[j], int dz copy for the near clamp. Remaining: nearZ dead store to [ebp+0xc] + 4-byte larger frame, inv kept on the FPU stack, R/U scale (size loaded once, fstp st(0)), angle math with DrawQuad args pushed early, return-path layout of the f sign test.
 // 2026-11-15 pass: 190 -> 179 insns differ (1765 vs 1767): everything after the alpha clamp nested under if (bits(a) >= 0) with the else-if return kept; sibling forms (sign test nested, a>0.001 nest, per-component R/U scale, Dot/depth operand swaps, d*=inv variants) were equal or worse.
+// 2026-12-05 (math.h f-wrapper sweep): sqrtf/powf/cosf/sinf, each single or all: 1198 -> 1199 bytes, 303 -> 307 insdiff lines; not kept.
 void CityLight::Render(RenderDevice* device, Camera* camera)
 {
     Vec3 d;

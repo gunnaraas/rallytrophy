@@ -202,6 +202,7 @@ static const float kInv16384 = 1.0f / 16384.0f; // 0x4e1b40
 // frame slot (fild temp at ebp-0x10, ebp-8 unused; ours reuses ebp-8) and loads v (fld) before copying u via eax, then
 // fstp p->v last; ours fstp's v first. Tried: u/v/vv/w declaration orders and positions (function-level too), float w[3],
 // ternary forms (368 bytes), store order swaps, dummy third local: slot count and store order did not move.
+// 2026-12-06 (rung 10, last mile): still 15, ~350 compiles, layout read from every variant. The slot sets are invariant under: a separate `j`/block-scoped counter for the sway loop, do/while/while loops, angle scope, cos/cosf/(float)cos and sin forms, explicit `__asm fld/fistp` on named block or function locals in all 24 declaration orders and with shared/separate floats and ints, 12 FloatToInt bodies, RandFixed/Rand14 helpers and named rand ints. Probes: with the sway loop compiled FIRST the rand temp joins the second fistp int and u/v land at -4/-0xc as in the original (so the original ranks the sway-loop variables above the flake-loop ones); reusing function-scope u for the cos value gives the original {u, cos} slot (19 bytes, other slots off). Not kept: no readable form reaches the original order cos, int1, i.
 // SYMBOL: ?InitParticles@SnowFall@@QAEXXZ
 // Evidence: ev_800dc7eb32cefe8ec2cfa162ec766301b81de8754818d99bd94b0ab089235d9d.
 void SnowFall::InitParticles()

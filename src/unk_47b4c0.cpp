@@ -6,6 +6,8 @@
 #include "unk_47c460.h"
 #include "unk_47b4c0.h"
 #include "scene_object.h"
+#include "x87_xform.h"
+#include "x87_cross.h"
 #include <math.h>
 #include <stdlib.h>
 extern float DAT_004e225c, DAT_004e1348, DAT_004e134c, DAT_004e13ec, DAT_004e1ec8, DAT_004e228c, DAT_004e1eb8, DAT_004e1eac;
@@ -144,48 +146,6 @@ inline void Set(Vec3& a, const Vec3& b)
 extern float DAT_00561bb8[]; // sprite atlas tables
 extern float DAT_00561d78[];
 
-// Transforms the point at IN by the 4x4 matrix at MAT (translation in the last row) into OUT.
-#define TRANSFORM44(IN, MAT, OUT) \
-    __asm mov ecx, IN \
-    __asm mov edx, MAT \
-    __asm mov eax, OUT \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+16] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+20] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+24] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+32] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+36] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+40] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [edx+48] \
-    __asm fxch st(1) \
-    __asm fadd dword ptr [edx+52] \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [edx+56] \
-    __asm fxch st(1) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+8] \
-    __asm fstp dword ptr [eax+4]
-
 // NONMATCHING: RALLYTROPHY 0x47b730
 // 2113 vs 2113 bytes, same structure, but stack slots/registers differ (frame 0x208 vs 0x204; the original keeps
 // the camera in esi, device in edi, the view matrix only in memory) and several commutative fadd/fmul operand orders are flipped.
@@ -194,6 +154,7 @@ extern float DAT_00561d78[];
 // Tried 2026-11-13: ScenePoint (not Vec3) for all point locals/temps so the five out-of-line operator* calls are the original's (??DScenePoint), ScenePoint::operator+= added; scale = DAT_004e1348 in the else arm (218 -> 173 insns differ, size 2115 vs 2113). Still differs: device/camera registers (edi/esi at the top), k in the dead camera slot [ebp+0xc], scale kept on the FPU stack (fld/fst), lens copy load schedule, depth term order.
 // Tried 2026-11-15 (round 16): removed the stale `Camera* volatile cvol`, else-arm `scale = 1.0f` (immediate store like the original, was DAT_004e1348), `view[2] * pos->x` for the last depth term, farZ read before nearZ (173 -> 161 insns, 2107 vs 2113). Reading `camera->hasLens` into a local before the GetViewMatrix call puts camera in esi and device in edi like the original (rest of the frame then nearly matches, 167 insns by raw offsets) but is an extra early read; not kept. No form found for scale on the FPU stack (fld/fst, fdiv st,st(1)); ternary scale, k=0.03f*(1/scale), decl-order moves, struct/array view pointers did nothing.
 // Draws every live particle as a streak (a quad stretched along its screen-space velocity).
+// 2026-12-05 (asm->inline-helper sweep): the three TRANSFORM44 blocks and the CROSS_ASM block as X87Xform/X87Cross calls with direct arguments (no in/out/mat/fwd/pra/prb locals): 1649 -> 1643 bytes, insdiff --norm 199 -> 167 (2107 vs 2113 unchanged); the same calls on the old locals are byte-identical to the macros; TRANSFORM44 dropped.
 void CarEmitterC::Render(RenderDevice* device, Camera* camera)
 {
     if (texture == 0 || particles == 0) {
@@ -269,17 +230,12 @@ void CarEmitterC::Render(RenderDevice* device, Camera* camera)
         depth += view[14];
         if (*(int*)&depth > nearZ && *(int*)&depth < farZ) {
             ScenePoint w1, w2, pt;
-            const float* in = (const float*)pos;
-            float* out = (float*)&w1;
-            TRANSFORM44(in, view, out);
+            X87Xform((float*)&w1, (const float*)pos, view);
             pt.x = pos->x;
             pt.y = pos->y;
             pt.z = pos->z;
             pt -= (*(const ScenePoint*)&p->velocity) * scale;
-            in = (const float*)&pt;
-            const float* mat = (const float*)&cam;
-            out = (float*)&w2;
-            TRANSFORM44(in, mat, out);
+            X87Xform((float*)&w2, (const float*)&pt, (const float*)&cam);
             float dx = (w1.x - w2.x) * k;
             float dy = (w1.y - w2.y) * k;
             float dz = (w1.z - w2.z) * k;
@@ -301,18 +257,13 @@ void CarEmitterC::Render(RenderDevice* device, Camera* camera)
                 float ny = inv * dy;
                 ra = (*(const ScenePoint*)&camera->right) * nx;
                 ra += (*(const ScenePoint*)&camera->up) * ny;
-                const float* fwd = (const float*)&camera->forward;
-                const float* pra = (const float*)&ra;
-                float* prb = (float*)&rb;
-                CROSS_ASM(fwd, pra, prb);
+                X87Cross((float*)&rb, (const float*)&camera->forward, (const float*)&ra);
             }
             ScenePoint pc, q;
             pc.x = pos->x;
             pc.y = pos->y;
             pc.z = pos->z;
-            out = (float*)&q;
-            in = (const float*)&w2;
-            TRANSFORM44(in, viewB, out);
+            X87Xform((float*)&q, (const float*)&w2, viewB);
             float size = p->size;
             ScenePoint t1 = rb * size;
             ScenePoint t2 = ra * size;

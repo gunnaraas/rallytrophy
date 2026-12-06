@@ -454,6 +454,7 @@ inline int FloatToInt(float f)
 // call gives the 1.00-style IV-first preheader with an explicit esi reload but folds R into a second IV (1724).
 // Explicit guard / stageNo++ / separate first-stage counters break i elimination (1750+).
 // original: FUN_004470a0 (thiscall, ret 0xc; info.ini loader: per-stage strings)
+// 2026-12-05 (math.h f-wrapper sweep): floorf: 25 -> 1440 bytes (size 2810); not kept.
 void ServiceMenu::Init(int rallyNo, int stageNo, int count)
 {
     stageCount = count;
@@ -1129,7 +1130,8 @@ struct WrapTextView : TextRenderer {
     float wrapLineHeight;              // 0x138
 };
 
-// NONMATCHING: RALLYTROPHY 0x449860
+// FUNCTION: RALLYTROPHY 0x449860
+// Was: NONMATCHING, 3004 = 3004 bytes, 182 differing (row spill position before itoa, eax/ecx/edx rotated from there on).
 // 2026-11-17: frame now exact (0x90, 3004 bytes); insdiff 206 -> 145 lines. Levers: the two x-width forms were swapped
 // (`right` branch: single expression DAT*985 - GetWidth; timeLeft: x=DAT*985; x = x - GetWidth), buf[32], scaleX/scaleY as
 // direct member stores instead of SetScale (inline arg temps hoisted the second fld). Left: orig spills row to [esp+0x1c]
@@ -1141,6 +1143,7 @@ struct WrapTextView : TextRenderer {
 // 2026-11-12: the two selector markers as `x = (...) * DAT; y = DAT * 551; stores` (x kept on the FPU stack like the original) and `int row = unk28;` hoisted above the second marker: 229 -> 63 insns differ (3000 vs 3004 bytes). Left: frame 0x98 vs 0x90 (original spills (float)tune[row] into a slot at 0x6c, ours adds slots) and the uv store order in the changed-tune quad.
 // 2026-11-15 round 14: 511 -> 203 differing bytes, size 3000 -> 3004 (exact): x(604) as its own statement before the Print, x(985) - width in one expression, damageBar uv stores after the pos stores. Left: SetScale/color-store interleave and row-spill position near itoa, edx/eax in the tuneSprite else branch.
 // 2026-12-04 rung 7: raw offsets gone (bigText via MenuGame::rankText, +0x130/0x134/0x138 via file-local WrapTextView); 182 bytes unchanged; cost/scale statement-order variants (5) no change.
+// 2026-12-05 rung 10: exact. The two plain `lil->color = DAT_00508c04` stores (before the cost itoa and after the final SetScale) are `lil->SetColorObj(Color(DAT_00508c04))` like the rest of the function: the Color temporary takes a scratch register, which moves the row spill up and shifts the eax/ecx/edx rotation of every later temp. Found through DrawRepair, where the same swap moved whole blocks.
 // original: FUN_00449860 (page 1, the Tune tab)
 void ServiceMenu::DrawTune()
 {
@@ -1274,7 +1277,7 @@ void ServiceMenu::DrawTune()
         lil->Print(DAT_0056b0ac, x, y, FUN_00405380(0x73), 0, 1.0f, 1.0f);
         x = DAT_0056aea8 * 604.0f;
         lil->Print(DAT_0056b0ac, x, y, FUN_00405380(0x77), 0, 1.0f, 1.0f);
-        lil->color = DAT_00508c04;
+        lil->SetColorObj(Color(DAT_00508c04));
         int cost = tuneTime[row];
         lil->scaleX = DAT_0056aea8 * 1.5f;
         lil->scaleY = DAT_0056aeac * 1.5f;
@@ -1293,7 +1296,7 @@ void ServiceMenu::DrawTune()
         }
         lil->Print(DAT_0056b0ac, x, y, buf, 0, 1.0f, 1.0f);
         lil->SetScale(DAT_0056aea8, DAT_0056aeac);
-        lil->color = DAT_00508c04;
+        lil->SetColorObj(Color(DAT_00508c04));
         bigText->wrap = 1;
         x = DAT_0056aea8 * 608.0f;
         y = DAT_0056aeac * 606.0f;
@@ -1325,6 +1328,7 @@ void ServiceMenu::DrawTune()
 }
 
 // NONMATCHING: RALLYTROPHY 0x44a420
+// Now 2256 = 2256 bytes, 70 differing: see the 2026-12-05 line; the notes above it describe older states (register swap, volatile k) that are fixed.
 // Same structure and constants (built 2206 vs 2256 bytes). VC6 hoists the zero constant into ebx for the entry block
 // (the loop index reuses it) where the original keeps -1 in ebx and the loop index in ebp, so registers and frame slots
 // differ (the original also has a separate memory loop counter for the damage loop).
@@ -1334,6 +1338,7 @@ void ServiceMenu::DrawTune()
 // 2026-11-13 round 2: 65->63 insns (x(339) computed before y(262)); ~45 more variants on the -1/dp ebx/ebp swap (white int/Color locals, separate white for the loop, col set inside loop, dp/k/col order, loop forms, repair[7-k], float dv=*dp) all 65 or worse.
 // 2026-11-15 round 15: 63->62 insns (u and v both initialised before the level tests); k-- order, y+=, dp++ order, SetColorObj/scale/x/y reorders, non-volatile k all no gain.
 // 2026-11-17: an extra col.value=-1 store inside the damage loop (before its DrawQuad) fixes the ebx/ebp swap (insdiff 150->131) but adds 7 bytes (or ebx + spill); no zero-code way found to raise the -1 weight. Loop-tail/dp++/k order, Color(-1) temp, text->color direct, dv local: no gain.
+// 2026-12-05 rung 10: 1066 -> 70 differing bytes, size 2255 -> 2256 (exact), volatile counter gone. The one-byte gap was three `fld [ebp+0]` (dp in ebp, +3) against two `push ebx` for -1 (-2). Levers: (1) the two damage-bar quads go through DrawQuad with `col` by value like the first one (not vf66 with col.value), so -1 stays in ebx; (2) the damage loop is a plain `for (i = 0; i < 7; i++)` over damage[i]/repair[i] (VC6 makes the walking pointer and the down-counter in memory itself); (3) `col.value = 0xff000000` before the font lookup and `x = DAT * 607` as its own statement fix the three black Prints; (4) colour set with SetColorObj(Color(..)) after x/y in the 0.75 block, final scale as SetScale: Color temporaries and their position rotate eax/ecx/edx for all later temps (a plain `text->color =` there costs 70 more bytes). Left (13 insns, same instructions, int/x87 interleave only): the vf35(&damageBar) push and one pos.y store in the first bar quad, the 1.0f pushes and y copy in the second, and the colour load one slot late in the 0.75 block (original: fld x; mov eax,colour; fmul). Statement-order sweeps of both quad blocks (280 orders), split y stores, named Color/DWORD colour locals, a hoisted string local: no change.
 // original: FUN_0044a420 (page 2 of Draw)
 void ServiceMenu::DrawRepair()
 {
@@ -1367,22 +1372,19 @@ void ServiceMenu::DrawRepair()
         DAT_0056b0ac->vf35(&damageIcons);
         x = DAT_0056aea8 * 601.0f;
         col.value = -1;
-        float* dp = damage;
-        volatile int k;
-        k = 7;
         y = DAT_0056aeac * 248.0f;
-        do {
-            if (*dp > 0.0f) {
+        for (i = 0; i < 7; i++) {
+            if (damage[i] > 0.0f) {
                 pos[0].x = pos[3].x = x;
                 pos[1].x = pos[2].x = DAT_0056aea8 * 32.0f + x;
                 pos[0].y = pos[1].y = y;
                 pos[2].y = pos[3].y = DAT_0056aeac * 65.0f + y;
                 int level;
-                if (*(int*)(dp - 14)) {
+                if (repair[i]) {
                     level = 0;
-                } else if (*dp > 0.66f) {
+                } else if (damage[i] > 0.66f) {
                     level = 3;
-                } else if (*dp > 0.33f) {
+                } else if (damage[i] > 0.33f) {
                     level = 2;
                 } else {
                     level = 1;
@@ -1402,8 +1404,7 @@ void ServiceMenu::DrawRepair()
                 ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);
             }
             y = DAT_0056aeac * 42.0f + y;
-            dp++;
-        } while (--k != 0);
+        }
         float d = damage[unk2c];
         if (repair[unk2c]) {
             d = 0.0f;
@@ -1419,7 +1420,7 @@ void ServiceMenu::DrawRepair()
         pos[1].x = pos[2].x = d * DAT_0056aea8 * 402.0f + x;
         pos[2].y = pos[3].y = DAT_0056aeac * 22.0f + y;
         DAT_0056b0ac->vf35(&damageBar);
-        DAT_0056b0ac->vf66(pos, uv, col.value, 1.0f, 1.0f);
+        ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);
         pos[0].x = pos[3].x = x - DAT_0056aea8;
         pos[0].y = pos[1].y = y;
         uv[0].x = uv[3].x = 0.0f;
@@ -1428,21 +1429,22 @@ void ServiceMenu::DrawRepair()
         uv[2].y = uv[3].y = 1.0f;
         pos[1].x = pos[2].x = DAT_0056aea8 * 403.0f + x;
         pos[2].y = pos[3].y = DAT_0056aeac * 32.0f + y;
-        DAT_0056b0ac->vf66(pos, uv, col.value, 1.0f, 1.0f);
+        ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);
+        col.value = 0xff000000;
         TextRenderer* text2 = SMH_FONT2(m_game);
         y = DAT_0056aeac * 580.0f;
-        col.value = 0xff000000;
         text2->color = col.value;
-        text2->Print(DAT_0056b0ac, DAT_0056aea8 * 607.0f, y, "0%", 0, 1.0f, 1.0f);
+        x = DAT_0056aea8 * 607.0f;
+        text2->Print(DAT_0056b0ac, x, y, "0%", 0, 1.0f, 1.0f);
         x = DAT_0056aea8 * 995.0f - text2->GetWidth("100%", 0);
         text2->Print(DAT_0056b0ac, x, y, "100%", 0, 1.0f, 1.0f);
         x = DAT_0056aea8 * 801.0f - text2->GetWidth(FUN_00405380(0x74), 0) * 0.5f;
         text2->Print(DAT_0056b0ac, x, y, FUN_00405380(0x74), 0, 1.0f, 1.0f);
         text->scaleX = DAT_0056aea8 * 0.75f;
         text->scaleY = DAT_0056aeac * 0.75f;
-        text->SetColorObj(Color(DAT_00508c04));
         x = DAT_0056aea8 * 804.0f;
         y = DAT_0056aeac * 192.0f;
+        text->SetColorObj(Color(DAT_00508c04));
         text->Print(DAT_0056b0ac, x, y, FUN_00405380(0x73), 0, 1.0f, 1.0f);
         x = DAT_0056aea8 * 604.0f;
         text->Print(DAT_0056b0ac, x, y, FUN_00405380(0x76), 0, 1.0f, 1.0f);
@@ -1465,11 +1467,8 @@ void ServiceMenu::DrawRepair()
         x = DAT_0056aea8 * 985.0f;
         x -= text->GetWidth(buf, 0);
         text->Print(DAT_0056b0ac, x, y, buf, 0, 1.0f, 1.0f);
-        x = DAT_0056aea8;
-        y = DAT_0056aeac;
-        text->scaleX = x;
+        text->SetScale(DAT_0056aea8, DAT_0056aeac);
         text->SetColorObj(Color(DAT_00508c04));
-        text->scaleY = y;
     } else {
         col.value = -1;
         DAT_0056b0ac->vf35(&repairSprite);

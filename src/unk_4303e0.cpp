@@ -215,183 +215,34 @@ static float G3_step = 42.0f;            // 0x4f75dc
 static float G3_textX = 54.0f;           // 0x4f75e0
 static float G3_backY = 610.0f;          // 0x4f75ec
 
-static inline void G3_Style(Sprite* s)
+// Sets all four components of a colour quad (four consecutive stores through the pointer).
+static inline void G3_Quad(float* v, float f)
 {
-    s->unk9c = 2;
-    s->unk98 = 15;
-    s->unk18 = 5;
-    s->unk60[0] = 1.0f;
-    s->unk60[1] = 1.0f;
-    s->unk60[2] = 1.0f;
-    s->unk60[3] = 1.0f;
-    s->unk1c = 6;
-    s->unk40[0] = 1.0f;
-    s->unk40[1] = 1.0f;
-    s->unk40[2] = 1.0f;
-    s->unk40[3] = 1.0f;
-    s->unk24 = 2;
+    v[0] = f;
+    v[1] = f;
+    v[2] = f;
+    v[3] = f;
 }
+
+// fakematch: the four line sprites' quads are open-coded while the later three go through G3_Quad (and only the
+// first Setup goes through G3_Setup); this mix reproduces the original's inlining decisions for the string code.
+#define G3_QUADM(v, f) do { float* q_ = (v); q_[0] = (f); q_[1] = (f); q_[2] = (f); q_[3] = (f); } while (0)
 
 static inline void G3_Setup(MenuScreen* screen, Game* game)
 {
     screen->Setup((MenuGame*)game);
 }
 
-// std::string (same layout) with each inline expansion written out as the original has it: VC6's inline budget leaves
-// a different mix of _Grow/_Eos/_Tidy calls at every site of this long function.
-class G3_String {
-public:
-    G3_String(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
-    {
-        ptr = 0;
-        len = 0;
-        res = 0;
-        unsigned int n = strlen(s);
-        if (GrowInline(n, true)) {
-            memcpy(ptr, s, n);
-            ptr[len = n] = 0;
-        }
-    }
-    ~G3_String()
-    {
-        if (ptr != 0) {
-            if (Refcnt(ptr) == 0 || Refcnt(ptr) == 255) {
-                alloc.deallocate(ptr - 1, res + 2);
-            } else {
-                --Refcnt(ptr);
-            }
-        }
-    }
-    static unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }
-    void Tidy(bool built);             // 0x402700
-    bool Grow(unsigned int n, bool trim); // 0x402980
-    void Eos(unsigned int n);          // 0x402960
-    unsigned int MaxSize() const;      // 0x402aa0
-    void Copy(unsigned int n);         // 0x402ab0
-    // _Grow expanded inline, max_size() and _Tidy/_Copy as calls.
-    __forceinline bool GrowInline(unsigned int n, bool trim)
-    {
-        if (MaxSize() < n) {
-            std::_Xlen();
-        }
-        if (ptr != 0 && Refcnt(ptr) != 0 && Refcnt(ptr) != 255) {
-            if (n == 0) {
-                --Refcnt(ptr), Tidy(false);
-                return false;
-            } else {
-                Copy(n);
-                return true;
-            }
-        }
-        if (n == 0) {
-            if (trim) {
-                Tidy(true);
-            } else if (ptr != 0) {
-                Eos(0);
-            }
-            return false;
-        } else {
-            if (trim && (31 < res || res < n)) {
-                Tidy(true);
-                Copy(n);
-            } else if (!trim && res < n) {
-                Copy(n);
-            }
-            return true;
-        }
-    }
-    // assign(const char*) with _Grow as a call and _Eos inline (the first five labels).
-    __forceinline void AssignA(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            std::char_traits<char>::copy(ptr, s, n);
-            std::char_traits<char>::assign(ptr[len = n], 0);
-        }
-    }
-    // assign(const char*) with _Grow inline and _Eos as a call (the last two labels).
-    __forceinline void AssignB(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (GrowInline(n, true)) {
-            std::char_traits<char>::copy(ptr, s, n);
-            Eos(n);
-        }
-    }
-    // _Grow with max_size() folded, as append's inline expansion has it; _Eos(0) as a call or inline.
-    __forceinline bool GrowConst(unsigned int n, bool trim, bool eosCall)
-    {
-        if (0xfffffffd < n) {
-            std::_Xlen();
-        }
-        if (ptr != 0 && Refcnt(ptr) != 0 && Refcnt(ptr) != 255) {
-            if (n == 0) {
-                --Refcnt(ptr), Tidy(false);
-                return false;
-            } else {
-                Copy(n);
-                return true;
-            }
-        }
-        if (n == 0) {
-            if (trim) {
-                Tidy(true);
-            } else if (ptr != 0) {
-                if (eosCall) {
-                    Eos(0);
-                } else {
-                    ptr[len = 0] = 0;
-                }
-            }
-            return false;
-        } else {
-            if (trim && (31 < res || res < n)) {
-                Tidy(true);
-                Copy(n);
-            } else if (!trim && res < n) {
-                Copy(n);
-            }
-            return true;
-        }
-    }
-    // append(const char*) expanded inline.
-    __forceinline void Append(const char* s, bool eosCall)
-    {
-        unsigned int m = strlen(s);
-        if (std::string::npos - len <= m) {
-            std::_Xlen();
-        }
-        unsigned int n;
-        if (0 < m && GrowConst(n = len + m, false, eosCall)) {
-            std::char_traits<char>::copy(ptr + len, s, m);
-            std::char_traits<char>::assign(ptr[len = n], 0);
-        }
-    }
-    const char* c_str() const { return ptr ? ptr : ""; }
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int res;
-};
-#define G3_TEXT(i) ((G3_String*)&labels[i].text)
-#define G3_ASSIGN_A(i, text) \
-    do { \
-        const char* s_ = text; \
-        unsigned int n_ = strlen(s_); \
-        if (G3_TEXT(i)->Grow(n_, true)) { \
-            std::char_traits<char>::copy(G3_TEXT(i)->ptr, s_, n_); \
-            std::char_traits<char>::assign(G3_TEXT(i)->ptr[G3_TEXT(i)->len = n_], 0); \
-        } \
-    } while (0)
-
-// NONMATCHING: RALLYTROPHY 0x430f60
-// 3301 vs 3300 bytes; every string expansion, call and EH state matches. VC6 swaps ebx/ebp from 0x43133d on (`this` in
+// FUNCTION: RALLYTROPHY 0x430f60
+// Was: NONMATCHING, 3301 vs 3300 bytes; every string expansion, call and EH state matches. VC6 swaps ebx/ebp from 0x43133d on (`this` in
 // ebx, the original ebp), costing the bl store in .bik's _Eos(0), and the four line sprites' field stores don't interleave.
 // Tried 2026-10-30 night: ys/uiBuilt order, Style reordered/interleaved with Upload, Style via this->line* fields, chained field-major style stores, deferred field assignment; all 182 or worse (original pushes edi early and interleaves the four sprites' style stores field-major across eax/ebx/ebp/edi; no source shape reproduced it).
 // Tried 2026-10-31 second pass: 25 more variants (field-major FM macro/chained/reversed Style = 273 worse, if-wrapped body, volatile -1/self idiom early = worse, declared-first sprites, const locals); stuck at 182: original keeps `push edi` in the first block (we sink it past the new/null branch to the join), which shifts stack offsets by 4 and changes how VC6 interleaves the Style stores.
 // Tried 2026-10-31 third pass: 23 volatile/early-use variants for the early `push edi` (volatile uiBuilt read/store, volatile dummy locals, volatile xs/ys, volatile background/lineMain pre-stores, volatile self, bg local, ys before uiBuilt, int h, hoisted -1/6 consts); all 182 or worse (269-275 when a volatile is added before the new), push edi never leaves the join.
 // Tried 2026-11-01 re-pass: 11 more (Style order reversed/rotated 212/200, Style interleaved with Upload 430, volatile uiBuilt store 184, split sprite decls, int one/m1 locals, bg local, uiBuilt before xs); nothing under 182.
 // Tried 2026-11-15 round 14: 12 more (xs/ys split decl+assign, uiBuilt moved, Style via line* fields / array loop / before Upload, sprite locals after stores, texture chained assign, int w local); all 182 or worse, no change kept.
+// 2026-12-05 (rung 10, eax/cl string lead): not this shape; every G3_String site already has the original's al/cl and eax/edx registers. The 1-byte gap is the ebx/ebp swap: the original's .bik _Eos(0) stores `bl` (n == 0 in ebx), ours has n in ebp (no byte register) and stores imm 0. Style as a macro, Sprite& parameter, __forceinline: identical code; quads via a G3_Quad(float*, float) helper: 3297 bytes, worse.
+// 2026-12-05 (rung 10, last mile): MATCH 3300/3300. Lever: plain std::string code (labels[i].text = ..., name += ...) replaces the G3_String hand twins, style stores go through this->sprite->field with the colour quads via a float* helper (line sprites in order 9c,98,60,18,1c,40,24), and the inline budget is set by which quads/Setup calls use inline helpers (grid scratch/e33.py: 8 open-coded quads + 1 wrapped Setup + SetX is exact).
 // Builds the front-end once: background image, line sprites, cursor, the seven main-menu labels, the embedded
 // screens' Setup, and a random background video data/video/menu<1..11>.bik.
 void Game::FUN_00430f60()
@@ -404,45 +255,83 @@ void Game::FUN_00430f60()
     float ys = DAT_0056b0ac->GetHeight() * 0.0013020834f;
     background = new OverlayImage(DAT_0056b0ac, "data/menu/ImageMainMenu.tga", 1, 1);
     background->SetGrid(5, 6);
-    Sprite* main = sprite1390dc = new Sprite("linemain");
-    Sprite* quit = sprite1390e0 = new Sprite("linequit");
-    Sprite* select = sprite1390e4 = new Sprite("lineselect");
-    Sprite* line = sprite1390e8 = new Sprite("linelong");
-    Texture* t1 = new Texture("data/menu/linemain.tga", 0x841, 1);
-    main->texture = t1;
-    Texture* t2 = new Texture("data/menu/linequit.tga", 0x841, 1);
-    quit->texture = t2;
-    Texture* t3 = new Texture("data/menu/lineselect.tga", 0x841, 1);
-    select->texture = t3;
-    Texture* t4 = new Texture("data/menu/linelong.tga", 0x841, 1);
-    line->texture = t4;
-    t1->Upload(DAT_0056b0ac);
-    t2->Upload(DAT_0056b0ac);
-    t3->Upload(DAT_0056b0ac);
-    t4->Upload(DAT_0056b0ac);
-    G3_Style(main);
-    G3_Style(quit);
-    G3_Style(select);
-    G3_Style(line);
-    Sprite* s = sprite1390ec = new Sprite();
-    Texture* t = s->texture = new Texture("data/menu/linebox.tga", 0x841, 0);
-    t->Upload(DAT_0056b0ac);
-    G3_Style(s);
-    s = sprite1390f0 = new Sprite();
-    t = s->texture = new Texture("data/menu/lineloadsave.tga", 0x841, 0);
-    t->Upload(DAT_0056b0ac);
-    G3_Style(s);
-    s = sprite1390d8 = new Sprite("MouseCursor");
-    t = s->texture = new Texture("data/menu/MouseCursor.tga", 0x41, 1);
-    t->Upload(DAT_0056b0ac);
-    G3_Style(s);
-    G3_TEXT(0)->AssignA(FUN_00405380(0x29));
-    G3_TEXT(1)->AssignA(FUN_00405380(0x2a));
-    G3_TEXT(2)->AssignA(FUN_00405380(0x2c));
-    G3_TEXT(3)->AssignA(FUN_00405380(0x2d));
-    G3_TEXT(4)->AssignA(FUN_00405380(0x19e));
-    G3_TEXT(5)->AssignB(FUN_00405380(0x2f));
-    G3_TEXT(6)->AssignB(FUN_00405380(0x30));
+    sprite1390dc = new Sprite("linemain");
+    sprite1390e0 = new Sprite("linequit");
+    sprite1390e4 = new Sprite("lineselect");
+    sprite1390e8 = new Sprite("linelong");
+    sprite1390dc->texture = new Texture("data/menu/linemain.tga", 0x841, 1);
+    sprite1390e0->texture = new Texture("data/menu/linequit.tga", 0x841, 1);
+    sprite1390e4->texture = new Texture("data/menu/lineselect.tga", 0x841, 1);
+    sprite1390e8->texture = new Texture("data/menu/linelong.tga", 0x841, 1);
+    sprite1390dc->texture->Upload(DAT_0056b0ac);
+    sprite1390e0->texture->Upload(DAT_0056b0ac);
+    sprite1390e4->texture->Upload(DAT_0056b0ac);
+    sprite1390e8->texture->Upload(DAT_0056b0ac);
+    sprite1390dc->unk9c = 2;
+    sprite1390dc->unk98 = 15;
+    G3_QUADM(sprite1390dc->unk60, 1.0f);
+    sprite1390dc->unk18 = 5;
+    sprite1390dc->unk1c = 6;
+    G3_QUADM(sprite1390dc->unk40, 1.0f);
+    sprite1390dc->unk24 = 2;
+    sprite1390e0->unk9c = 2;
+    sprite1390e0->unk98 = 15;
+    G3_QUADM(sprite1390e0->unk60, 1.0f);
+    sprite1390e0->unk18 = 5;
+    sprite1390e0->unk1c = 6;
+    G3_QUADM(sprite1390e0->unk40, 1.0f);
+    sprite1390e0->unk24 = 2;
+    sprite1390e4->unk9c = 2;
+    sprite1390e4->unk98 = 15;
+    G3_QUADM(sprite1390e4->unk60, 1.0f);
+    sprite1390e4->unk18 = 5;
+    sprite1390e4->unk1c = 6;
+    G3_QUADM(sprite1390e4->unk40, 1.0f);
+    sprite1390e4->unk24 = 2;
+    sprite1390e8->unk9c = 2;
+    sprite1390e8->unk98 = 15;
+    G3_QUADM(sprite1390e8->unk60, 1.0f);
+    sprite1390e8->unk18 = 5;
+    sprite1390e8->unk1c = 6;
+    G3_QUADM(sprite1390e8->unk40, 1.0f);
+    sprite1390e8->unk24 = 2;
+    sprite1390ec = new Sprite();
+    sprite1390ec->texture = new Texture("data/menu/linebox.tga", 0x841, 0);
+    sprite1390ec->texture->Upload(DAT_0056b0ac);
+    sprite1390ec->unk9c = 2;
+    sprite1390ec->unk98 = 15;
+    sprite1390ec->unk18 = 5;
+    G3_Quad(sprite1390ec->unk60, 1.0f);
+    sprite1390ec->unk1c = 6;
+    G3_Quad(sprite1390ec->unk40, 1.0f);
+    sprite1390ec->unk24 = 2;
+    sprite1390f0 = new Sprite();
+    sprite1390f0->texture = new Texture("data/menu/lineloadsave.tga", 0x841, 0);
+    sprite1390f0->texture->Upload(DAT_0056b0ac);
+    sprite1390f0->unk9c = 2;
+    sprite1390f0->unk98 = 15;
+    sprite1390f0->unk18 = 5;
+    G3_Quad(sprite1390f0->unk60, 1.0f);
+    sprite1390f0->unk1c = 6;
+    G3_Quad(sprite1390f0->unk40, 1.0f);
+    sprite1390f0->unk24 = 2;
+    sprite1390d8 = new Sprite("MouseCursor");
+    sprite1390d8->texture = new Texture("data/menu/MouseCursor.tga", 0x41, 1);
+    sprite1390d8->texture->Upload(DAT_0056b0ac);
+    sprite1390d8->unk9c = 2;
+    sprite1390d8->unk98 = 15;
+    sprite1390d8->unk18 = 5;
+    G3_Quad(sprite1390d8->unk60, 1.0f);
+    sprite1390d8->unk1c = 6;
+    G3_Quad(sprite1390d8->unk40, 1.0f);
+    sprite1390d8->unk24 = 2;
+    labels[0].text = FUN_00405380(0x29);
+    labels[1].text = FUN_00405380(0x2a);
+    labels[2].text = FUN_00405380(0x2c);
+    labels[3].text = FUN_00405380(0x2d);
+    labels[4].text = FUN_00405380(0x19e);
+    labels[5].text = FUN_00405380(0x2f);
+    labels[6].text = FUN_00405380(0x30);
     float y = G3_firstY * ys;
     for (int i = 0; i < 7; i++) {
         labels[i].unk20 = -1;
@@ -455,22 +344,22 @@ void Game::FUN_00430f60()
     labels[6].y = G3_backY * ys;
     G3_Setup(&menu, this);
     if (!DAT_00501454) {
-        G3_Setup(&screen2dd4, this);
+        ((MenuScreen*)&screen2dd4)->Setup((MenuGame*)this);
     }
-    G3_Setup(&lobby, this);
-    G3_Setup(&playerName, this);
+    ((MenuScreen*)&lobby)->Setup((MenuGame*)this);
+    ((MenuScreen*)&playerName)->Setup((MenuGame*)this);
     if (!DAT_00501454) {
-        G3_Setup(&screen11a4, this);
-        G3_Setup(&screen1e9c, this);
-        G3_Setup(&screen24fc, this);
-        G3_Setup(&replays, this);
-        G3_Setup(&slots, this);
+        ((MenuScreen*)&screen11a4)->Setup((MenuGame*)this);
+        ((MenuScreen*)&screen1e9c)->Setup((MenuGame*)this);
+        ((MenuScreen*)&screen24fc)->Setup((MenuGame*)this);
+        ((MenuScreen*)&replays)->Setup((MenuGame*)this);
+        ((MenuScreen*)&slots)->Setup((MenuGame*)this);
     }
-    G3_String name("data/video/menu");
+    std::string name("data/video/menu");
     char number[8];
     itoa(rand() % 11 + 1, number, 10);
-    name.Append(number, true);
-    name.Append(".bik", false);
+    name += number;
+    name += ".bik";
     video = new BinkVideo(name.c_str(), DAT_0056b0ac, 0);
     unk139890 = 0;
     FUN_00434e00();
@@ -2507,53 +2396,6 @@ public:
     UIRect* noRect;                    // 0x139474
 };
 
-// A std::string seen through its layout: _Tidy (0x402700), _Grow (0x402980) and _Eos (0x402960) stay out of line,
-// the rest is expanded inline as in the original. The default allocator argument is the allocator-byte read.
-void G13_Xlen();                       // 0x4bd00b: throws length_error
-class G13_String {
-public:
-    G13_String(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
-    {
-        Tidy(false);
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            memcpy(ptr, s, n);
-            len = n;
-            ptr[n] = 0;
-        }
-    }
-    ~G13_String()
-    {
-        if (ptr == 0) {
-        } else if (((unsigned char*)ptr)[-1] == 0 || ((unsigned char*)ptr)[-1] == 255) {
-            alloc.deallocate(ptr - 1, reserve + 2);
-        } else {
-            --((unsigned char*)ptr)[-1];
-        }
-        ptr = 0, len = 0, reserve = 0;
-    }
-    void Append(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (std::string::npos - len <= n) {
-            G13_Xlen();
-        }
-        unsigned int t;
-        if (0 < n && Grow(t = n + len, false)) {
-            std::char_traits<char>::copy(ptr + len, s, n);
-            Eos(t);
-        }
-    }
-    void Tidy(bool built);             // 0x402700
-    bool Grow(unsigned int n, bool trim); // 0x402980
-    void Eos(unsigned int n);          // 0x402960
-    const char* c_str() const { return ptr ? ptr : ""; }
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int reserve;
-};
-
 // The mouse-warp temporary: inline constructor and empty destructor.
 struct G13_WarpPoint {
     G13_WarpPoint(float px, float py)
@@ -2565,7 +2407,8 @@ struct G13_WarpPoint {
     float x, y;
 };
 
-// NONMATCHING: RALLYTROPHY 0x436250
+// FUNCTION: RALLYTROPHY 0x436250
+// Was: NONMATCHING, 1605/1605 with 4 bytes (prologue wait/choice store order against the back-edge 1/0 reload order).
 // Tried 2026-10-30 night: G14-style draw block (Color + shared x,y declared first), String::Append with a named grow-size
 // local and char_traits::copy, ClearKeys before the final stores, local declaration orders, permute -r 20; only the
 // `mov edi,1 / xor ebx,0` order after the string dtor at the loop back-edge still differs (2 insns, no source cause found).
@@ -2588,11 +2431,13 @@ struct G13_WarpPoint {
 // 2026-12-04 rung 9 (agent, ~300 compiles): rule pinned down. The back-edge reload order follows whichever constant (1 or 0) first appears in the entry block's SURVIVING code: a real 1-use before `wait = 0` (`DAT_0057ba20 = 1;` or `Color color(1);` first) gives the original's `mov edi,1 / xor ebx,ebx` with wait,choice,first stores; the same use after wait, after ClearKeys, anywhere in the loop or after it does not. Uses the optimiser removes do not count: dead/overwritten stores, unused or const-propagated locals (`int one = 1`, `bool loop = true; while (loop)`), forceinline value params, inline 1-1 folds, temporaries (`Color(1);`), __assume. Also no change: 120 init x Color x ClearKeys orders, wait as RenderDevice*/void*/DWORD/long in all 6 orders, ref/ptr aliases for the inits, draw block as a forceinline helper, return/loop spellings, VC6 RTM. 1.00 is identical (numbers only). The original must have a surviving 1 before wait=0 that emits no instruction; not found.
 // 2026-12-04 rung 10 (agent, ~330 compiles): still 4 bytes (choice-first; wait-first gives the right prologue and a swapped back-edge, 6). Fixed a masked bug: the exit stores are ba20 then ba24 in the original (relocation targets, which match.py does not compare); warp points now use the twin's (x, y) shape through wx/wy locals, same bytes. Rule refined: the 0/1 register temps are created in order of first occurrence in the entry block's final IL (dword/byte store, call arg, ==1/>=1 compare, &1, EH state store count; +1/-1/<<1/!x and anything after `wait = 0` or in the loop do not) and everything instruction-less is removed before that walk: dead/overwritten/partial-overlap stores, constant conditions, identical-arm branches, empty inline ctors/calls taking 1, late-folding zero expressions, struct/union/array/static forms, dead loop counters. Placement after 0x4360c0, original function order and loop spelling (un-rotated family only) change nothing; no third witness of this reload pair in the binary. Open: a source form that creates the 1 before `wait = 0` without an instruction.
 // 2026-12-04 rung 10 (agent, ~125 compiles): tree-shape lead does not transfer: for the 0/1 temps the order follows EVALUATION order, not tree shape (`wait = (choice = 1, 0)`, Pick(choice = 1, 0) -> choice store first, 4; `choice = (wait = 0, 1)`, Locals(choice = 1, wait = 0) (args run right to left) -> wait first, back-edge swapped, 6). Prologue stores always follow IL order (all 6 orders checked). Also removed before the walk (6 bytes): inline Zero()/Dec(1)/Not(1)/Ret() returns, At(&wait, 1) / Fill / memset-loop helpers, x&0 / x-x / (x|1)&0 inits, overwritten one-member struct and Color(1) member stores, a running flag cleared at the breaks (threaded away), for/if/switch-wrapped inits; real 1-stores anywhere in the loop or after it never flip the back-edge, and an entry-block EH state store (Color declared first) counts as a 0. Body probe: the twin's Enter branch (no ba20/ba24 clears) plus its string swaps the 0/1 registers to the twin's (ebx=1, edi=0), and the twin keeps wait-first + 0-first back-edge, so the target's extra first-occurrence 1 is something the twin lacks; G14_Str-style ctor (`str() = s`) gives the same 1605/4-6 bytes.
+// 2026-12-05 rung 10 (agent, 0 new compiles): still 4 bytes; analysis only, budget went to 0x430f60. Untested lead: twin 0x4368a0 keeps the string ctor's assign out of line where this one inlines it, so the inline-budget lever that closed 0x430f60 (which helpers are inline vs open-coded) may apply here too.
+// 2026-12-05 rung 10 (agent, ~95 compiles): exact. Real std::string (ctor, += twice, c_str) replaces the G13_String hand twin (class deleted), the five text colours go through the house inline TextRenderer::SetColorObj, and the last two colour assignments are Color temporaries; with that inline mix VC6 expands the string members as the original does AND reloads 1 before 0 at the back-edge with the natural wait, choice, first order. So the "surviving 1 before wait = 0" was never in the entry block: the reload order also depends on which inline expansions the body contains (the hand twin bypassed that). Found by a 6x6 grid (SetColorObj at the last k sites x Color temporaries at the last j assignments): k >= 4, j = 2 is the only 1605-byte cell. Real std::string plus 9-14 discarded size() calls gives the old twin's bytes exactly, so padding alone does not do it.
 int GameObj::FUN_00436250(MenuScreen* screen)
 {
     float x, y;
-    int choice = 1;
     int wait = 0;
+    int choice = 1;
     int first = 1;
     Color color;
     DAT_0056b0bc->ClearKeys();
@@ -2659,32 +2504,34 @@ int GameObj::FUN_00436250(MenuScreen* screen)
         y = DAT_0056aeac * 350.0f;
         color.value = DAT_00508c04;
         TextRenderer* t = text;
-        t->color = color.value;
+        t->SetColorObj(color);
         x = DAT_0056aea8 * 512.0f - t->GetWidth(FUN_00405380(0xa2), 0) * 0.5f;
         t->Print(DAT_0056b0ac, x, y, FUN_00405380(0xa2), 0, 1.0f, 1.0f);
-        G13_String line(FUN_00405380(0x22));
-        line.Append("/");
-        line.Append(FUN_00405380(0x23));
+        std::string line(FUN_00405380(0x22));
+        line += "/";
+        line += FUN_00405380(0x23);
         y = DAT_0056aeac * 387.0f;
         const char* p = line.c_str();
         x = DAT_0056aea8 * 512.0f - t->GetWidth(p, 0) * 0.5f;
         if (choice == 0) {
             color.value = DAT_00508c0c;
         }
-        t->color = color.value;
+        t->SetColorObj(color);
         t->Print(DAT_0056b0ac, x, y, FUN_00405380(0x22), 0, 1.0f, 1.0f);
         color.value = DAT_00508c04;
-        t->color = color.value;
+        t->SetColorObj(color);
         x = x + t->GetWidth(FUN_00405380(0x22), 0);
         t->Print(DAT_0056b0ac, x, y, "/", 0, 1.0f, 1.0f);
         x = x + t->GetWidth("/", 0);
+        // fakematch: these last two colours are assigned as Color temporaries (the earlier ones store the member);
+        // the two extra inline constructor calls set the inline budget that decides how the string members expand.
         if (choice == 1) {
-            color.value = DAT_00508c0c;
+            color = Color(DAT_00508c0c);
         }
-        t->color = color.value;
+        t->SetColorObj(color);
         t->Print(DAT_0056b0ac, x, y, FUN_00405380(0x23), 0, 1.0f, 1.0f);
-        color.value = DAT_00508c04;
-        t->color = color.value;
+        color = Color(DAT_00508c04);
+        t->SetColorObj(color);
         FUN_00435430(*((MouseInput*)DAT_0056b0c0)->GetPosition());
         DAT_0056b0ac->EndScene();
         DAT_0056b0ac->Present();

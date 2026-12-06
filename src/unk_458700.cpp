@@ -317,14 +317,16 @@ inline int FloatToInt(float f)
     return i;
 }
 
-// NONMATCHING: RALLYTROPHY 0x458b30
-// Tried 2026-10-30 night: 200->111 insns via float-ramp-rate externs (K on left), `unk0` (not button24) gate for the gear path (behaviour fix), fireA address-taken to keep bools in memory, stack-copy of throttle/handbrake; still differs: x87 sum order of the 0.3/0.2 terms, fld/fstp float copies (feedback, spring x), bool store order, Spring helper/bool-order variants and Spring forceinline made it worse. Re-pass 2026-11-01: 111->104 via volatile dtMs reads in the timer subtracts, chained 0.3/0.2 sum (matches asm order), and a fresh car->f1c910 reload for the feedback store (matches). Still differs: timer bool-store order/dtMs single load, x/y float copies via fld/fstp (volatile, dtMs-slot reference, +0.0f tried), frame 4 bytes bigger.
+// FUNCTION: RALLYTROPHY 0x458b30
+// Was: NONMATCHING (1394 vs 1393 bytes, timer block: dtMs reloaded, steered with a volatile dtMs read and an address-taken fireA). Tried 2026-10-30 night: 200->111 insns via float-ramp-rate externs (K on left), `unk0` (not button24) gate for the gear path (behaviour fix), fireA address-taken to keep bools in memory, stack-copy of throttle/handbrake; still differs: x87 sum order of the 0.3/0.2 terms, fld/fstp float copies (feedback, spring x), bool store order, Spring helper/bool-order variants and Spring forceinline made it worse. Re-pass 2026-11-01: 111->104 via volatile dtMs reads in the timer subtracts, chained 0.3/0.2 sum (matches asm order), and a fresh car->f1c910 reload for the feedback store (matches). Still differs: timer bool-store order/dtMs single load, x/y float copies via fld/fstp (volatile, dtMs-slot reference, +0.0f tried), frame 4 bytes bigger.
 // Pass 2026-11-13: 104->65 insns (1379->1394 bytes vs 1393): `(0, v)` comma copies for spring x/y and steerAnalog-style float copies via fld/fstp, own float temp for the rumble level, FloatToInt for rumble, period via a temp int; only the timer block (single dtMs load, bool stores after the cmp) still differs.
 // The p2 blend uses the inline-asm FloatToInt as in the original (225 -> 201 differing instructions).
 // Pass 2026-11-15 (no change, 65 insns): dtMs single-load attempts all failed: any plain/CSE second use of dtMs (plain, local d, &dtMs ptr, timerB - (timerA - a), -= forms, volatile top use) makes dtMs/car swap registers (car leaves ebx, bools enregistered) = 216 insns; both-volatile gives two loads; b-first or a/b swaps reorder loads.
 // Pass 2026-12-03 (overnight, size gap 1394 vs 1393, no change, ~35 cycles): the only hunk is the timer prologue (original: dtMs in ecx used for both subtracts, `mov ecx,edx` copy of b; ours reloads dtMs into edx = +1 byte). Tried: a/b computed first then bools, -= forms, local dtMs copy, chained `timerB = b = ...`, copy of b, volatile on the second use, forceinline per-timer helpers (single dtMs load but timerB reloaded after the timerA store, 1387-1389 bytes), a two-timer helper (car/dtMs register swap, 159-216 insns), pointer helpers, helper call order swaps. Every non-volatile direct form swaps car out of ebx. Follow-up (~11 more): int* view of timerA/timerB (tm[0], tm[1]), loop over the pair, const dt copy, helpers returning the new value, split orders: same 1389/1394/1396 results, never 1393.
-// Same code shape and constants (builds 1358 bytes, original 1393); the original keeps `car` in ebx and zero in edi and
-// copies floats through the FPU (fld/fstp), which the source below does not reproduce.
+// 2026-12-05 rung 10: exact (985 -> 0 differing bytes, ~45 compiles). The three raw `__asm { fld tmp; fistp x }` blocks in
+// the body were FloatToInt() calls: inline asm written directly in the function changed VC6's global register choice
+// (car out of ebx) as soon as dtMs was loaded once; with the helper the plain `timerA -= dtMs; timerB -= dtMs;` form and
+// in-block bools give the original, so the volatile dtMs read and the `bool* pa = &fireA` pad are gone.
 void CarInput::FUN_00458b30(Car* carPtr, int dtMs, int flag)
 {
 IC_Car* car = (IC_Car*)carPtr;
@@ -343,30 +345,22 @@ IC_Car* car = (IC_Car*)carPtr;
     step = 0;
     gearRequest = -10;
     if (DAT_0056b0b4) {
-        int a = timerA - *(volatile int*)&dtMs;
         bool fireA = false;
         bool fireB = false;
-        bool* pa = &fireA;
-        int b = timerB - dtMs;
-        timerA = a;
-        timerB = b;
-        if (a <= 0) {
+        timerA -= dtMs;
+        timerB -= dtMs;
+        if (timerA <= 0) {
             fireA = true;
-            timerA = 100 - (-a) % 100;
+            timerA = 100 - -timerA % 100;
         }
-        if (b <= 0) {
+        if (timerB <= 0) {
             fireB = true;
-            timerB = 100 - (-b) % 100;
+            timerB = 100 - -timerB % 100;
         }
         if (fireA || fireB) {
-            float tmp = (car->f668 + car->f338) * 0.3f;
-            tmp = (car->fcc8 + car->f998) * 0.2f + tmp;
-            tmp = tmp * 10000.0f;
-            int w;
-            __asm {
-                fld tmp
-                fistp w
-            }
+            float load = (car->f668 + car->f338) * 0.3f;
+            load = (car->fcc8 + car->f998) * 0.2f + load;
+            int w = FloatToInt(load * 10000.0f);
             if (w > 10000) {
                 w = 10000;
             } else if (w < 0) {
@@ -388,12 +382,7 @@ IC_Car* car = (IC_Car*)carPtr;
             if (d < 0) {
                 torque = -torque;
             }
-            tmp = torque + (car->f5fc - car->f2cc) * 5000.0f;
-            int t;
-            __asm {
-                fld tmp
-                fistp t
-            }
+            int t = FloatToInt(torque + (car->f5fc - car->f2cc) * 5000.0f);
             if (t < -10000) {
                 t = -10000;
             } else if (t > 10000) {
@@ -416,8 +405,7 @@ IC_Car* car = (IC_Car*)carPtr;
             } else {
                 level = suspension;
             }
-            float tmpR = level * 10000.0f;
-            int rumble = FloatToInt(tmpR);
+            int rumble = FloatToInt(level * 10000.0f);
             if (rumble < 0) {
                 rumble = 0;
             } else if (rumble > 10000) {
@@ -429,13 +417,7 @@ IC_Car* car = (IC_Car*)carPtr;
                 if (k > 1.0f) {
                     k = 1.0f;
                 }
-                tmp = (0.2f - k * 0.175f) * 1000000.0f;
-                int pi;
-                __asm {
-                    fld tmp
-                    fistp pi
-                }
-                period = pi;
+                period = FloatToInt((0.2f - k * 0.175f) * 1000000.0f);
             }
             int p1 = rumble;
             int p2 = period;

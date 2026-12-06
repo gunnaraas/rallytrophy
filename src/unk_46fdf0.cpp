@@ -379,18 +379,29 @@ ParallelShadow::~ParallelShadow()
     delete spriteA.texture;
 }
 
+// A Sprite colour (r, g, b, a) set through float arguments, as the engine's inline setter would.
+static inline void SetColour(float* c, float r, float g, float b, float a)
+{
+    c[0] = r;
+    c[1] = g;
+    c[2] = b;
+    c[3] = a;
+}
+
 // original: FUN_00470610
-// NONMATCHING: RALLYTROPHY 0x470610
+// FUNCTION: RALLYTROPHY 0x470610
+// Allocates the shadow texture: a render target when the device can draw into textures, else a texture
+// filled by the software rasteriser through a system-memory copy.
+// Was: NONMATCHING, 715/715 bytes, 136 differing (volatile unk70 stores). History:
 // 2026-11-17: dropped volatile on unk60 (insdiff 16 -> 14 lines, 136 bytes, 7 insns); only unk70 stays volatile. Tried: Z4/SpInit/per-arg-return __forceinline store helpers, group reorders (all worse, 8-20 insns).
 // 2026-11-18: volatile unk70 removed = 168 bytes (worse than 136, kept); flat stores in any group order, per-group/whole-block __forceinline helpers, St() per-store helpers, Sprite inline members, stores as call-arg helper returns (232), tex/size arg forms, late factory decl (600) all give the same 168 or worse: the scheduler sinks every plain store below the call setup regardless of source position.
 // Same size (715); older best candidate had 131 differing bytes. Volatile unk60 and unk70 stores move the call-setup
 // schedule closer to the target's interleaving. Adding volatile unk40 stores regresses to 155 differences; volatile
 // unk40 alone gives 165, and volatile unk18/unk24 gives 182.
-// Allocates the shadow texture: a render target when the device can draw into textures, else a texture
-// filled by the software rasteriser through a system-memory copy.
 // Tried 2026-10-30 night: passing size directly instead of w/h locals in CreateRenderTarget (no change, same 8 insns); original hoists the push ebx/ecx/ecx arg pushes into the middle of the field-store run, which no source reorder tried reproduces.
 // Tried 2026-10-31 pass 2: all 2x128 volatile-group subsets per arm (best 7 insns with only unk70 volatile, 136 bytes), volatile factory/self/size/tex, zero-flag local, ok-var, w/h order and h=w chains, late tex/factory; permute.py -r 40 found nothing below 8. Original interleaves the arg pushes (0,h | w | tex) and vtable load between store groups; ours always clusters them at the call or hoists the whole setup too early.
 // Tried 2026-11-16 (round 22): comma-expression stores inside the CreateRenderTarget args, all 56 monotone placements of 5 store groups over the 4 args (with and without volatile unk60/unk70): all score identically (the scheduler ignores source position); sp-> pointer alias, helper-free no-volatile (12 insns), w/h assigned in-arm, factory local late, size direct, swapped unk18/unk24: no gain. Stays 131 bytes / 8 insns.
+// 2026-12-05 rung 10 (~30 compiles): exact, volatiles removed. The four colour quads are written through an inline setter with float parameters (SetColour): VC6 hoists the next call's argument pushes above plain constant stores (all of them, the 168-byte form) but not above stores of a float inline argument, and it takes all four quads as setters to get the original's push/store interleave (any subset: 133-173). unk18/unk24 = 1 are written before the first quad (the original loads the 1 ahead of the unk40 stores; the stores themselves still sink below unk60). Evidence: 1.00 has the same interleave with other constants (0.5f, 0x12), so one shared source shape; LoadCars' SetQuad4 note.
 void ParallelShadow::Create(ShadowEngine* engine, int size)
 {
     ShadowFactory* factory = engine->factory;
@@ -399,58 +410,34 @@ void ParallelShadow::Create(ShadowEngine* engine, int size)
     int w = size;
     int h = size;
     if (DAT_005012e4) {
-        spriteA.unk40[0] = 0;
-        spriteA.unk40[1] = 0;
-        spriteA.unk40[2] = 0;
-        spriteA.unk40[3] = 1.0f;
-        spriteA.unk60[0] = 0;
-        spriteA.unk60[1] = 0;
-        spriteA.unk60[2] = 0;
-        spriteA.unk60[3] = 0;
         spriteA.unk18 = 1;
         spriteA.unk24 = 1;
-        ((volatile Sprite*)&spriteA)->unk70[0] = 0;
-        ((volatile Sprite*)&spriteA)->unk70[1] = 0;
-        ((volatile Sprite*)&spriteA)->unk70[2] = 0;
-        ((volatile Sprite*)&spriteA)->unk70[3] = 0;
+        SetColour(spriteA.unk40, 0, 0, 0, 1.0f);
+        SetColour(spriteA.unk60, 0, 0, 0, 0);
+        SetColour(spriteA.unk70, 0, 0, 0, 0);
         spriteA.unk1c = 3;
         spriteA.unk20 = 7;
         spriteA.unk9c = 0xe;
         spriteA.unka0 = 8;
         spriteA.unk98 = 0xb;
-        spriteA.unk50[0] = 0;
-        spriteA.unk50[1] = 0;
-        spriteA.unk50[2] = 0;
-        spriteA.unk50[3] = 0;
+        SetColour(spriteA.unk50, 0, 0, 0, 0);
         spriteA.unk3c = 2;
         spriteA.unk38 = 0;
         if (factory->CreateRenderTarget(tex, w, h, 0)) {
             ready = 1;
         }
     } else {
-        spriteA.unk40[0] = 0;
-        spriteA.unk40[1] = 0;
-        spriteA.unk40[2] = 0;
-        spriteA.unk40[3] = 1.0f;
-        spriteA.unk60[0] = 0;
-        spriteA.unk60[1] = 0;
-        spriteA.unk60[2] = 0;
-        spriteA.unk60[3] = 0;
         spriteA.unk18 = 1;
         spriteA.unk24 = 1;
-        ((volatile Sprite*)&spriteA)->unk70[0] = 0;
-        ((volatile Sprite*)&spriteA)->unk70[1] = 0;
-        ((volatile Sprite*)&spriteA)->unk70[2] = 0;
-        ((volatile Sprite*)&spriteA)->unk70[3] = 0;
+        SetColour(spriteA.unk40, 0, 0, 0, 1.0f);
+        SetColour(spriteA.unk60, 0, 0, 0, 0);
+        SetColour(spriteA.unk70, 0, 0, 0, 0);
         spriteA.unk1c = 3;
         spriteA.unk20 = 7;
         spriteA.unk9c = 0xe;
         spriteA.unka0 = 8;
         spriteA.unk98 = 0xb;
-        spriteA.unk50[0] = 0;
-        spriteA.unk50[1] = 0;
-        spriteA.unk50[2] = 0;
-        spriteA.unk50[3] = 0;
+        SetColour(spriteA.unk50, 0, 0, 0, 0);
         spriteA.unk3c = 2;
         spriteA.unk38 = 0;
         int fmt = factory->GetFormat(2, 2);
@@ -510,6 +497,9 @@ struct Quad4 { float a, b, c, d; };
 // 2026-11-16 operand-order study (study/FINDINGS.md): plane-1 sum as a z,y,x statement chain 36 -> 34 insns differ; fld-vs-memory operand order of the plane sums / first dot is a VC6 tie-break that no source form moved.
 // Prepares the shadow plane for the frame: clip planes from the camera, the light-space matrices and the casters' volume.
 // original: FUN_00470940
+// 2026-12-05 (rung 10, dead-log pass): DEBUG_LOG("numpolys: %i", g_shadowTriangleCount) before the triangle-count test (1.00 position): no byte changes (3336/388), not kept.
+// 2026-12-05 (asm->inline-helper sweep): the light-basis cross block (offset DAT_00509680 operands, immediates in the original) as X87Cross: 3346 bytes, insdiff 78 -> 120 (a helper loads its pointers from stack homes); dropping the leading empty `__asm { }` is byte-identical. Neither kept.
+// 2026-12-06 (rung 10, CullSphere lever): not applicable: the only 0xb8..0xc4 accesses are READS of a caster's sphere (o->center/o->radius) and camera->radius, which a typed CullSphere would compile identically; no store group to move. Not tried further.
 void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* context, Camera* camera, int unused2)
 {
     __asm { }
@@ -909,6 +899,7 @@ inline WORD EmitVertex(WORD* slot, ShadowVertex* src)
 // Tried 2026-10-30 night: 249->203 insns differ with a second induction pointer into the face sphere (cp = &f->cx, += 8 floats) and an explicit begin()?end()-begin():0 count; the o.x/y/z store order, countdown loop, per-use idx[k], volatile count/idx and count if/else forms did not help; still differs in register allocation (target keeps i in ebp, obj in edi, count in a stack slot) and the o locals sit 4 bytes lower than the target's.
 // Re-pass 2026-11-01: 203->201 insns by anchoring the face cursor at &f->cz (target: ebp = f+0x18, centre at cp[-2..0], radius cp[1]); 16 variants (volatile f/cp/count, store orders, decl orders, f re-derived from cp) did not help; f/i/j/count live in stack slots in the target while ours keeps them in regs.
 // Pass 2026-11-13: 250 -> 186 insns differ (1782 -> 1770 bytes): ScenePoint operator* in EmitVertex (calls now match), component-wise position copy, count as explicit if/else, i1/i2 re-read from idx, plane-0 sum as one expression; remaining: loop-head spills (target keeps i/count/f in stack slots, obj in edi), slot lea CSE in the inlined EmitVertex, vertexBase load before the branch, tail counter schedule.
+// 2026-12-06 (rung 10, CullSphere lever): not applicable: the original touches no 0xb8..0xcc field of `this` or the caster (its spheres are per-face records); not tried.
 // original: FUN_00471ab0 (project the caster meshes into the shadow plane)
 void ParallelShadow::ProjectMeshes(ShadowCaster* obj)
 {
@@ -1042,6 +1033,8 @@ static const float kTwo = 2.0f;          // 0x4e1b44
 //   Lead for (2): h is memory-homed in the original (`fst [h]`, two `fadd [h]`). A real use of h after the At() call (probe) gives exactly that x87 sequence with the natural `m[13] = -(b * m[13]); m[12] += h; m[13] += h;` and no volatile, but puts push/lea three and one slots early. No effect (h stays on the x87 stack): const float& / pointer / by-value or by-reference inline Translate helpers, plain struct/array/union homes, variable reuse (b, t), two-step t/a/b, a double temp; a Vec3 member home works but adds an EH state store.
 // Projects the back-facing triangles of a caster's meshes into the shadow plane (16.16 fixed point) and
 // fills them into the locked shadow surface.
+// 2026-12-05 (asm->inline-helper sweep): CROSS() as X87Cross(&cross.x, &e1.x, &e2.x) without ca/cb/cresult: same 38 bytes / 22 insdiff lines (pointer-home stores reordered only); e1/e2 declaration variants worse. Not kept.
+// 2026-12-06 (rung 10, CullSphere/inline-member lever): no 0xb8..0xcc access here. `e1 -= *v0` / `e2 -= *v0` through the inline Vec3::operator-= (either, both) and ca/cb declaration swap: byte-identical 38. Left as before: e1/e2 frame slots swapped (original e1 at ebp-0x58, e2 at -0x64), fadd [h] before the At() lea, mesh esi/edx.
 void ParallelShadow::RasteriseObject(ShadowCaster* obj)
 {
     DAT_00509600.Multiply(obj->world.m, DAT_00509640);

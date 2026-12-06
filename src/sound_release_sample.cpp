@@ -9,6 +9,11 @@
 // reference, int, while, reversed compare) x find forms (385-388), address-taken sample, head cached in a local
 // with Remove expanded (383, tail closer but 368 differing). Original seems to hold a separate register copy of
 // sample (ebp) only until the first voice loop and read the argument slot afterwards.
+// 2026-12-05 (rung 10, ~70 compiles, no gain, kept 385): Play's loop form (begin() re-read per iteration) changes
+// nothing (our loops already re-read _First). The original's `cmp edi,ebp` after the delete calls means a LOCAL
+// head (`Node* head = m_samples.m_head;` feeding the find loop and the `node == head` unlink test); with that and the
+// unlink written out the tail matches instruction for instruction (383 bytes), but sample still never reaches ebp:
+// 64 loop-form x counter-type x local-copy variants and forceinline ClearSample(vector&, Sample*) helpers (369/376) fail.
 // Drops one reference; frees the sample when none remain. Returns the sample
 // if it is still referenced, otherwise 0.
 // original: T_56b0b0::ReleaseSample

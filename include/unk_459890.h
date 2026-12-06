@@ -5,6 +5,8 @@
 #define UNK_459890_H
 
 struct DmgVec3 {
+    // Inline component-wise assignment (AddContact 0x459890: a plain struct copy gives lea-based block moves, as in 1.00).
+    void operator=(const Vec3& o) { x = o.x; y = o.y; z = o.z; }
     float x, y, z;
 };
 // One contact record at Car+0x1c914 (0x28 bytes).

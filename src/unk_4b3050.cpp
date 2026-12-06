@@ -200,6 +200,9 @@ char __cdecl fun_004b3ee0(float* p, float* n, float* a, float* b, float* c)
     return inside;
 }
 
+static inline float Dot(const ScenePoint& a, const ScenePoint& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+static inline float Length(const ScenePoint& v) { return (float)sqrt(v.x * v.x + v.y * v.y + v.z * v.z); }
+
 // NONMATCHING: RALLYTROPHY 0x4b3470
 // 899 vs 902 bytes, frame 0xa0 vs 0x98. The original's EH states are 0,3,4,5,6,8,10,11,13 (ours add 12 and 14): its
 // `along` vector is built straight into a named slot and the sums sit in different stack slots; x87 order of the
@@ -207,6 +210,16 @@ char __cdecl fun_004b3ee0(float* p, float* n, float* a, float* b, float* c)
 // 2026-12-04: ~40 more forms. Named tc/lf/lc/num float locals (each sqrt in its own statement, `along` named) took it from
 // 899/770 differing to 902 (size exact)/489; extra states 12 and 14 remain (the `+` result and the vp-onBC temp). No
 // gain: operator- for ab/ap/ac, ab*inv, unnamed along, DivF helper, onBC/along operand swaps (size exact, 498-513).
+// 2026-12-05 (rung 10): 489 -> 16 bytes. EH map evidence: the original's 15 states end with onAC as a named local (12/13
+// = init/named pair like onBC's 7/8) and ONE temp after it, so the tail is `onAC` named, den = Length(onAC - onBC) as its
+// own statement first (called first, copied to scalars), then Length(vp - onBC) / den. The calls name Vec3's free operator*,
+// whose class has Length(): lengths via a Length helper. `ScenePoint u;` before the inv line (its EH state splits the
+// ab.z store from the length, no fst fusion), dot products as call arguments (fstp [esp]), and every vector declared then
+// assigned (`ScenePoint ab; ab = vb;`: ScenePoint's user operator= fixes the frame slots and the load/copy schedule; Vec3's
+// implicit one does not). Left: commutative load order at u.x (orig fld st(0); fmul ab.x), the y/z terms of the first dot
+// and the x term of the second, and q * ratio (orig fld q). Written operand order, Dot as member/ref/pointer/by value,
+// inline dots, double locals (double ratio fixes q * ratio but loads a QWORD 1.0) do not move them; `u.x = ab.x * (1.0f /
+// len); float inv = 1.0f / len;` fixes u.x (11 bytes) but is steering.
 // Barycentric weights (out->x, y, z for a, b, c) of the point p inside triangle (a, b, c).
 void __cdecl FUN_004b3470(float* a, float* b, float* c, float* p, Vec3Slot* out)
 {
@@ -214,30 +227,30 @@ void __cdecl FUN_004b3470(float* a, float* b, float* c, float* p, Vec3Slot* out)
     const ScenePoint& vb = *(ScenePoint*)b;
     const ScenePoint& vc = *(ScenePoint*)c;
     const ScenePoint& vp = *(ScenePoint*)p;
-    ScenePoint ab = vb;
+    ScenePoint ab;
+    ab = vb;
     ab -= va;
-    float inv = 1.0f / (float)sqrt(ab.x * ab.x + ab.y * ab.y + ab.z * ab.z);
     ScenePoint u;
+    float inv = 1.0f / Length(ab);
     u.x = ab.x * inv;
     u.y = ab.y * inv;
     u.z = ab.z * inv;
-    ScenePoint ap = vp;
+    ScenePoint ap;
+    ap = vp;
     ap -= va;
-    float t = u.z * ap.z + u.y * ap.y + ap.x * u.x;
-    ScenePoint f = ap;
-    f -= u * t;
-    ScenePoint ac = vc;
+    ScenePoint f;
+    f = ap;
+    f -= u * Dot(u, ap);
+    ScenePoint ac;
+    ac = vc;
     ac -= va;
-    float tc = ac.z * u.z + ac.y * u.y + u.x * ac.x;
-    ac -= u * tc;
-    float lf = (float)sqrt(f.SquaredLength());
-    float lc = (float)sqrt(ac.SquaredLength());
-    float r = lf / lc;
+    ac -= u * Dot(ac, u);
+    float r = Length(f) / Length(ac);
     float q = 1.0f - r;
     ScenePoint onBC = r * vc + q * vb;
-    ScenePoint along = (r * vc + q * va) - onBC;
-    float num = (float)sqrt((vp - onBC).SquaredLength());
-    float ratio = num / (float)sqrt(along.SquaredLength());
+    ScenePoint onAC = r * vc + q * va;
+    float den = Length(onAC - onBC);
+    float ratio = Length(vp - onBC) / den;
     out->x = q * ratio;
     out->y = (1.0f - ratio) * q;
     out->z = r;

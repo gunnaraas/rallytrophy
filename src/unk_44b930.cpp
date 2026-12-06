@@ -41,6 +41,7 @@ static const float FA1_TITLEW = 420.0f;
 static const float FA1_BACKW = 200.0f;
 static const float FA1_SLOTW = 430.0f;
 static const float FA1_BACKMARGIN = 10.0f;
+static const float FA3_RIGHT = 908.0f;    // DrawField: right-aligned value x
 
 // ---- Group FA-2: Frame ----
 struct FA2_Point {
@@ -333,7 +334,8 @@ void ReplayMenu::BuildRects()
     }
 }
 
-// NONMATCHING: RALLYTROPHY 0x44c580
+// FUNCTION: RALLYTROPHY 0x44c580
+// Was: NONMATCHING (13 bytes: rally index in esi instead of edx, Game load hoisted above the multiply).
 // 2026-12-03: 5 more spellings of the v -= table[rally] subtract (offset-first, (rally*63)*24, int* index, byte* deref, split locals): all 13 bytes.
 // 2026-11-16 round 11: inline helpers for rally (taking rec), the Game table read after the multiply, and later rec uses in the subtract statement were all folded or forced a reload; still 4 insns.
 // Identical size and instruction mix; only the register for the rally index in the "v -= table[rally]" step differs
@@ -349,6 +351,9 @@ void ReplayMenu::BuildRects()
 // 2026-11-18: real std::string members on a derived local (FA3_Std, Grow/Eos via alternatename): AssignB/AppendA/AppendD/AppendC/AssignC -> real assign/append individually keep 2554B/13 bytes at N=0..8 trailing Bal(1) (no effect); AssignA -> real grows to 2594B; all converted 2561B; rally AssignB real at N>=6 shrinks to 2513B (worse). No gain, reverted.
 // 2026-12-04 rung 7: the +0x1390bc read became typed MenuGame::rankText (header include/unk_450ee0.h); the typed stages[] table in MenuGame made LoadSlot (unk_44d260) DIFF, so +0x3680 stays raw; ~30 more variants (stages index forms, g/rally locals, flag types, rec decl order, unsigned rally): still 13 bytes, same hunk.
 // 2026-12-04 rung 10: ~110 variants, still 13 bytes. Two findings. (1) The two rec->rally reads (0xb4 text id, table index) must stay CSE partners: reading the second through a copy (r2 = rec) or rec = &records[k] moves the FIRST read from ebx to edx and rotates every later scratch register (2553B, 51 insns). (2) The hunk is exact as soon as rec is read once more after the subtract (diagnostic itoa(v, buf, rec->rally): the hunk matches and only the extra load/push remain), so the original keeps rec live past the if. No code-free use found: dead reads, comma reads, unused inline-helper arguments, value re-reads in either arm, whole-computation inline helpers (pointer, reference, with/without itoa), reference/const rec, rec defined after the empty check (2577B), 2D/8-byte table views and explicit shl-sub on both partner states all fold back to 13 bytes or grow.
+// 2026-12-05 rung 10: EXACT. The flagE label was appended in each arm (`if (flag) AppendA(FUN(0x2a)); else AppendA(FUN(0x1b));`,
+// tail-merged by VC6 to the same push/jmp/call) instead of `s = flag ? .. : ..; AppendA(s)`: the duplicate arm shifts
+// register ranking so rally takes edx. 908 as static const FA3_RIGHT (const loaded first; reloccheck clean).
 // original: FUN_0044c580
 void ReplayMenu::DrawField(int k)
 {
@@ -368,7 +373,7 @@ void ReplayMenu::DrawField(int k)
     FA3_L.AppendA(": ");
     text->color = color.value;
     text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
-    x = 908.0f * DAT_0056aea8 - text->GetWidth(rec->text, 0);
+    x = FA3_RIGHT * DAT_0056aea8 - text->GetWidth(rec->text, 0);
     text->Print(DAT_0056b0ac, x, y, rec->text, 0, 1.0f, 1.0f);
     y = DAT_0056aeac * 18.0f + y;
     x = DAT_0056aea8 * 485.0f;
@@ -376,7 +381,7 @@ void ReplayMenu::DrawField(int k)
     FA3_L.AppendA(": ");
     text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
     FA3_L.AssignA(FUN_00405380(0x138 + rec->textIndex));
-    x = 908.0f * DAT_0056aea8 - text->GetWidth(left.c_str(), 0);
+    x = FA3_RIGHT * DAT_0056aea8 - text->GetWidth(left.c_str(), 0);
     text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
     y = DAT_0056aeac * 18.0f + y;
     x = DAT_0056aea8 * 485.0f;
@@ -386,13 +391,11 @@ void ReplayMenu::DrawField(int k)
     FA3_L.AssignB(FUN_00405380(0xb4 + rec->rally));
     FA3_L.AppendA(" ");
     BYTE flag = rec->flagE;
-    const char* s;
     if (flag) {
-        s = FUN_00405380(0x2a);
+        FA3_L.AppendA(FUN_00405380(0x2a));
     } else {
-        s = FUN_00405380(0x1b);
+        FA3_L.AppendA(FUN_00405380(0x1b));
     }
-    FA3_L.AppendA(s);
     FA3_L.AppendA(" ");
     int v = rec->value;
     if (flag) {
@@ -400,7 +403,7 @@ void ReplayMenu::DrawField(int k)
     }
     itoa(v, buf, 10);
     FA3_L.AppendA(buf);
-    x = 908.0f * DAT_0056aea8 - text->GetWidth(left.c_str(), 0);
+    x = FA3_RIGHT * DAT_0056aea8 - text->GetWidth(left.c_str(), 0);
     text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
     y = DAT_0056aeac * 18.0f + y;
     x = DAT_0056aea8 * 485.0f;
@@ -412,7 +415,7 @@ void ReplayMenu::DrawField(int k)
     } else {
         FA3_L.AssignC(FUN_00405380(0x1a1));
     }
-    x = 908.0f * DAT_0056aea8 - text->GetWidth(left.c_str(), 0);
+    x = FA3_RIGHT * DAT_0056aea8 - text->GetWidth(left.c_str(), 0);
     text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
     y = DAT_0056aeac * 18.0f + y;
     x = DAT_0056aea8 * 485.0f;
@@ -425,7 +428,7 @@ void ReplayMenu::DrawField(int k)
     GetTimeFormatA(0x400, 0, &rec->when, NULL, dateBuf, 0x20);
     FA3_R.AppendC(" / ");
     FA3_R.AppendC(dateBuf);
-    x = 908.0f * DAT_0056aea8 - text->GetWidth(right.c_str(), 0);
+    x = FA3_RIGHT * DAT_0056aea8 - text->GetWidth(right.c_str(), 0);
     text->Print(DAT_0056b0ac, x, y, right.c_str(), 0, 1.0f, 1.0f);
 }
 

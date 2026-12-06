@@ -30,6 +30,9 @@ StageSceneOut::~StageSceneOut()
 // nested SceneVec member (fx), indexed through operator[], which keeps the per-iteration re-read of first; holding
 // vecA[i] in a reference keeps the original's dead lea of the element address.
 // (Using h for the meshes read too gives 209 bytes / 78 differing: the original re-indexes vecA[i] there.)
+// 2026-12-06 (vector sweep): the mesh effect list is a real std::vector<int*> (fx.size()/fx[j], no SceneMesh::Size): exact.
+// vecA/vecB as std::vector<SceneHolder*> are exact too, even without `h` (plain vecA[i]->type), but StageScene is a member
+// of Stage (0x1a0) and the vector destructors break Stage::~Stage (MATCH -> 532 differing) and Stage::Stage (5252 -> 6076).
 void StageScene::ScanEffects()
 {
     unsigned int i, j;
@@ -37,7 +40,7 @@ void StageScene::ScanEffects()
     for (i = 0; i < vecB.Size(); i++) {
         mesh = vecB[i]->meshes.At(0);
         if (mesh) {
-            for (j = 0; j < mesh->Size(); j++)
+            for (j = 0; j < mesh->fx.size(); j++)
                 LoadEffect(mesh->fx[j]);
         }
     }
@@ -46,7 +49,7 @@ void StageScene::ScanEffects()
         if (h->type == 1) {
             mesh = vecA[i]->meshes.At(0);
             if (mesh) {
-                for (j = 0; j < mesh->Size(); j++)
+                for (j = 0; j < mesh->fx.size(); j++)
                     LoadEffect(mesh->fx[j]);
             }
         }

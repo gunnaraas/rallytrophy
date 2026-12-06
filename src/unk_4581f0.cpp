@@ -143,6 +143,7 @@ struct M2_IntVec : std::vector<int> {
 // Pass 2026-11-15: erase as M2_IntVec::EraseAll (copy + _Destroy both calls, call list now matches), ax/ay/az scaled with the written-out `hi.c - lo.c` (CSE), Extend per component with sign word + loaded edge: 134 -> 91 insns differ, 925 -> 915 bytes. Left: h/radius tail (original stores h to memory), mx(mn) copy order, Collect-arg order.
 // Pass 2026-11-17 (~30 variants, no gain): early/late point/result/trans decls, h forms, `double r = sqrt(..)` kept on the FPU with radius stored after center (917 bytes, sqrt-on-stack shape matches, 92 insns); h slot above ay still unresolved.
 // original: FUN_004581f0
+// 2026-12-05 (asm->inline-helper sweep): M2_TRANSFORM_ADD as X87XformT (direct or via trans): byte-identical count (295/915), not kept.
 void Car::FUN_004581f0()
 {
     M2_Car* v = (M2_Car*)this;

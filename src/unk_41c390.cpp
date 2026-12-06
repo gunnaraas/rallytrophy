@@ -123,12 +123,13 @@ struct QuatTmp {
     ~QuatTmp() {}
 };
 
-// NONMATCHING: RALLYTROPHY 0x41c540
-// NONMATCHING: logic complete; improved 116->74 insns (QuatTmp dq with dtor gives the 2nd EH state, off+pos at the end, 0.5f literal). Tried 2026-10-31: forceinline Quat* helper (gives ecx addressing but forwards q fields and shrinks code), v224 stores, k chain; still differs: original reloads q fields via ecx with no store forwarding and runs the v224 += dv and += off passes unfused.
+// FUNCTION: RALLYTROPHY 0x41c540
+// Was: NONMATCHING: logic complete; improved 116->74 insns (QuatTmp dq with dtor gives the 2nd EH state, off+pos at the end, 0.5f literal). Tried 2026-10-31: forceinline Quat* helper (gives ecx addressing but forwards q fields and shrinks code), v224 stores, k chain; still differs: original reloads q fields via ecx with no store forwarding and runs the v224 += dv and += off passes unfused.
 // 2026-11-16 pass: 41 -> 4 insns differ (437 -> 159 bytes, size 987 exact): ScenePoint operator*/+ (out-of-line calls now match), v224 += off via a local Vec3* so the two passes stay unfused, pos copy after the 2nd Xform as DWORD moves, q products/adds through Quat* qp, normalize through a float* into q; remaining: lea ecx,&q sits right before the first q product in the original (ours hoisted after the v224 pass) and the dq EH state store (mov byte,2) follows the first product there.
 // 2026-11-16 r25 (60 compiles, still 4 insns): lea ecx,&q is hoisted to the first x87 gap after the ScenePoint call whatever the qp form (qp=&q in the first product, ref/const/char* forms, __asm{}, qp earlier/later); moving QuatTmp dq (or its helper) before the products makes dt*0.5 hoist to the front (30+ insns, 20 bytes smaller); forceinline DqCalc(dq,&q,w,dt) helper (value/ref/ptr dt) same.
 // Tried 2026-11-01 re-pass: Quat* qp=&q for the q+=dq adds (74->41 insns, ecx addressing now there), pos via Vec3* pp, views, qp for products/normalize, v224 unfusing via volatile/temps, pos copy after Xform; still differs: original does v224+=dv and +=off as two unfused passes and uses ecx for the dq products and normalize but esi for the n sum; any qp use in those places moves the lea or fuses the passes.
 // 2026-11-18: first product as (float)(double)(w.y * qp->w) fixes the swapped first two product terms (raw 8 -> 4 lines; lea ecx and EH state store still early). QuatTmp dq declared before the products puts lea+state after the first fmul like the original but hoists dt*0.5 to the front (56 lines); dq early + products stored through dq fields (dq.y=P;... dq.y*=k) keeps k late and lea/state right (27 lines, spill slots/regs differ); doubles on k/W pass/D/t2 no gain (~45 compiles).
+// 2026-12-05 rung 10: exact (158 -> 0 bytes). dq is declared BEFORE the products (that alone gives the original's lea ecx / EH state 2 placement) and a branch that folds only by constant propagation (single-trip for loop; `int once = 1; if (once)` is the same) separates the products from the k scaling so VC6 does not sink them into their uses; natural `float k`, P terms in source order x,y, cast moved to the z product. Not it: struct/array product temps (right order but homes in the aggregate, frame 0x44), by-value/reference inline helpers, do-while(0), switch, labels, inline helper with a constant flag (all sink); ~110 compiles.
 void PhysBody::FUN_0041c540()
 {
     Vec3 w = v1d8;
@@ -140,17 +141,23 @@ void PhysBody::FUN_0041c540()
     Vec3* V = (Vec3*)v224;
     *V += *(Vec3*)&(*(ScenePoint*)v1cc * dt);
     { Vec3* W = (Vec3*)v224; W->x = off.x + W->x; W->y = off.y + W->y; W->z = off.z + W->z; }
-    Quat* qp = &q;
-    float P = (float)(double)(w.y * qp->w) + w.x * qp->z - w.z * qp->x;
-    float t1 = w.y * qp->x + w.z * qp->w - w.x * qp->y;
-    float t2 = -(w.x * qp->x) - w.y * qp->y - w.z * qp->z;
-    float D = w.z * qp->y + w.x * qp->w - w.y * qp->z;
-    float k;
     QuatTmp dq;
-    dq.x = (k = dt * 0.5f) * D;
-    dq.y = P * k;
-    dq.z = t1 * k;
-    dq.w = t2 * k;
+    Quat* qp = &q;
+    float py, pz, pw, px;
+    // fakematch: the original has a block boundary between the four products and their scaling (dq is constructed
+    // first, yet the products are evaluated in place); a branch that only constant propagation removes gives it.
+    // `int once = 1; if (once)` and a loop over the scaling/add/normalise statements are byte-identical.
+    for (int i = 0; i < 1; i++) {
+        py = w.x * qp->z + w.y * qp->w - w.z * qp->x;
+        pz = (float)(double)(w.y * qp->x) + w.z * qp->w - w.x * qp->y; // fakematch: the cast puts this term first
+        pw = -(w.x * qp->x) - w.y * qp->y - w.z * qp->z;
+        px = w.z * qp->y + w.x * qp->w - w.y * qp->z;
+    }
+    float k = dt * 0.5f;
+    dq.x = k * px;
+    dq.y = k * py;
+    dq.z = k * pz;
+    dq.w = k * pw;
     qp->x = dq.x + qp->x;
     qp->y = dq.y + qp->y;
     qp->z = dq.z + qp->z;

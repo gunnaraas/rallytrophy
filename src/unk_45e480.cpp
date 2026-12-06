@@ -13,6 +13,7 @@
 #include "unk_468c40.h"
 #include <math.h>
 #include <stdlib.h>
+#include "debug_log.h"
 #include <string.h>
 #include <stdlib.h>
 #include <string.h>
@@ -92,7 +93,7 @@ public:
             len = x.len;
             res = x.res;
             ++Refcnt(ptr);
-        } else if (GrowCall(n, true)) {
+        } else if (GrowCallTidyCall(n, true)) {
             memcpy(ptr, x.c_str(), n);
             ptr[len = n] = 0;
         }
@@ -139,20 +140,13 @@ public:
         }                                                                                            \
         return true;                                                                                 \
     }
-    // _Grow with max_size() as a call; _Tidy() as a call (rearlight name) or as three stores (the late path copy).
+    // _Grow with max_size() and _Tidy() as calls (rearlight name, late path copy).
     bool GrowCallTidyCall(unsigned int n, bool trim)
     {
         if (MaxSize() < n) {
             std::_Xlen();
         }
         CARSTRING_GROW_BODY(Tidy(false))
-    }
-    bool GrowCall(unsigned int n, bool trim)
-    {
-        if (MaxSize() < n) {
-            std::_Xlen();
-        }
-        CARSTRING_GROW_BODY((ptr = 0, len = 0, res = 0))
     }
     // _Grow with max_size() folded to 0xfffffffd.
     bool GrowConst(unsigned int n, bool trim)
@@ -171,7 +165,7 @@ public:
             ptr[len = n] = 0;
         }
     }
-    const char* c_str() const { return ptr ? ptr : ""; }
+    const char* c_str() const { return ptr == 0 ? "" : ptr; }
     operator const std::string&() const { return *(const std::string*)this; }
     const char* CStrOut() const;       // 0x464980 (std::string::c_str, out of line)
     std::allocator<char> alloc;
@@ -325,17 +319,21 @@ struct TexView {
 // Tried 2026-10-30 night: 11 variants moving/scoping `number` (top, before dir, int[10], block-scoped), sized probes, hoisting driverDir; frame is 0x1d8 vs 0x1bc because `number` sits at ebp-0xe4 (below driverDir) while the original has it at -0x70 right under dir, sharing space with later scalars; block scope moves it to the bottom (-0x1e4) with no frame shrink, declaration order has no effect; still 1124 insns differ.
 // Tried 2026-11-01 re-pass: `number` was too big; VC6 sorts large locals to the bottom, so char number[0x28] sat below driverDir and grew the frame by 0x1c; char number[12] (the _itoa max for an int) matches the frame size 0x1bc and the ModelFile slots (1124->1102 insns, 13556 bytes); still differs: number sits at -0x88 not -0x70 (orig has it above the 12-byte Vec3 slots), plus const-store register choice and Bal/inline budget. Block-scoping number or the CarPath temps, driverDir hoisting, int[3] views change nothing.
 // 2026-11-13 pass: 1102 -> 1047 insns differ, 13556 -> 13606 bytes (orig 13705). Material names are a std::string-like sub-object (MatName::c_str(), so VC6 reloads the pointer at each strcmp instead of CSE'ing it into edi); wheel inertia/1-over-inertia through a local float (fld/fst/fdiv st,st(1) shape); setup[2]-indexed copies through Set2f/Set3f inline setters (args evaluated right to left = original's fld/fld/fstp/fstp pairs). Open: setup[2] reloaded between single copies, dead-param slot order (a18/c1c/w/bodyPart), tyreLod base 8 bytes high, 1ec4 |= folded to mov.
+// 2026-12-05 (rung 10, eax/cl string lead): all three inline _Grow sites now have the original's ptr/refcount registers. The late path copy (copy ctor) calls _Tidy(false) after --Refcnt (orig `push edi; jmp`), not three stores: GrowCall dropped for GrowCallTidyCall; CarString::c_str written `ptr == 0 ? "" : ptr` (orig's cmp/mov 0/je/mov shape). 13606 -> 13597 bytes (the 3 stores were 9 bytes too many), insdiff --norm changed lines 1588 -> 1525. The append's copy-ctor `ptr[len = n] = 0` still gets [ecx+eax] for the orig's [eax+ecx] (assign/EosInline/comma forms: no change).
+// 2026-12-05 (rung 10, debug-log lever): the 1.00 twin really starts at 0x4583b0 (v100.py/v100log.py locate 0x4590c0, mid-function) and has 29 logger calls, all restored with DEBUG_LOG at their 1.00 positions. Logs alone: size unchanged (13597), insdiff --norm 1525 -> 1487. Three clears are unrolled loops with their own zero register in the original (xor reg,reg + stores): the four ints at 0x1c73c and the tyreLod[]/tyre[] arrays (two loops after the part-pointer initialisers; the part-sort prologue now matches except for slots); first argument stores reordered (ownsCaches, damaged, model, slot, flags: loads f/g/c as the original, last two stores still swapped). Now 13601 bytes, 9780 -> 9097 differing, --norm 1525 -> 1079, raw 2089. Open leads: (1) frame: the original has number[8] at -0x70 above tyreLod plus ONE more 4-byte slot: lampA (the 0x1088 copy used by the generic "#E" arm) sits alone at -0x8c while lampB is a register copy (mov ecx,edx) at -0x30; ours merges lampA/lampB, so number[8] gives frame 0x1b8 (1.00 size) and number[12] hides it. Any lampB redefinition un-merges them and gives 0x1bc with lampA at -0x8c, but no neutral spelling found (lampB = lampA, chained assign, const, unsigned, 4-byte struct, const-ref setter, member read in the loop all merge; float locals give fld/fstp). (2) vec1bcc4.push_back(node->data) for the hand insert twin gives the original's second copy loop (19 missing instructions) but VC6 then inlines _Construct/_Ucopy/_Ufill everywhere (13602 bytes, --norm 1274): needs the CarString twins as real std::string first so the inline budget is spent as in the original. (3) hood/trunk identity: per matrix the original stores ones 5,0,15,10 then zeros 2,1,4,9,3,7,6,11,8,14,13,12, trunk lagging hood; a RawMatrix::SetIdentity-shaped helper gives 15,10,5,0 and hoists only m[9] (no gain). (4) member-ctor block: eax/ecx/edx rotation starts at vec1430's allocator byte (orig stores al before loading 0x11). No logger calls in the 1.00 twins of LoadCarIni/LoadTiresIni/LoadTextures/dtor, so their pads stay.
 // SYMBOL: ??0CarObject@@QAE@PAVCarTextureCache@@HHHHHI@Z
 CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
 {
     // ---- phase B/C: counters, the shared caches, default values ----
     int i;
     DAT_00508f60++;
-    slot = f;
     ownsCaches = 0;
+    DEBUG_LOG("create car");
     damaged = 0;
-    flags = g;
     model = c;
+    slot = f;
+    flags = g;
+    DEBUG_LOG("detail level");
     if (a) {
         modelCache = (CarModelCache*)((BYTE*)DAT_0056b0c8 + 0x139424);
         textureCache = a;
@@ -369,10 +367,10 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     CF(int, 0x8) = 2;
     CF(int, 0x1c730) = 0;
     CF(int, 0x1c734) = 0;
-    CF(int, 0x1c73c) = 0;
-    CF(int, 0x1c740) = 0;
-    CF(int, 0x1c744) = 0;
-    CF(int, 0x1c748) = 0;
+    for (i = 0; i < 4; i++) {
+        CF(int, 0x1c73c + i * 4) = 0;
+    }
+    DEBUG_LOG("hood/trunk settings");
     CF(float, 0x1f84) = 1.0f;
     CF(float, 0x1f70) = 1.0f;
     CF(float, 0x1fac) = 1.0f;
@@ -479,10 +477,12 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     for (i = 0; i < 4; i++) {
         shadowTyre[i] = 0;
     }
+    DEBUG_LOG("lights");
     for (i = 0; i < 3; i++) {
         glow[2 + i] = 0;
         glow[5 + i] = 0;
     }
+    DEBUG_LOG("reset collisionlist");
     glow[0] = 0;
     glow[1] = 0;
     unk1be94 = 0;
@@ -497,9 +497,11 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     _itoa(b, number, 10);
     dir.AppendOut(number, strlen(number));
     dir.AppendInline("/");
+    DEBUG_LOG("load settings");
     LoadCarIni(CarPath(dir, "car.ini").c_str(), DAT_004fb130[b]);
     drivetrain.LoadConfig(CarPath(dir, "engine.ini").c_str(), DAT_004fb188[b]);
     LoadTiresIni(CarPath(dir, "tires.ini").c_str(), DAT_004fb1e0[b]);
+    DEBUG_LOG("load materials");
     LoadTextures(dir);
     CtorPathString modelPath = JoinPath(dir, "model.bmf");
     CtorPathString collisionPath = JoinPath(dir, "collision.bmf");
@@ -516,12 +518,6 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     // ---- phase E: sort the parts of the model by name ----
     ModelFilePart* tyre[4];
     ModelFilePart* tyreLod[4];
-    tyreLod[0] = 0;
-    tyre[0] = 0;
-    tyreLod[1] = 0;
-    tyre[1] = 0;
-    tyreLod[2] = 0;
-    tyre[2] = 0;
     ModelFilePart* bodyPart = 0;
     ModelFilePart* bodyLod = 0;
     ModelFilePart* trunkPart = 0;
@@ -530,8 +526,12 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     ModelFilePart* crashPart = 0;
     ModelFilePart* trunkCrashPart = 0;
     ModelFilePart* hoodCrashPart = 0;
-    tyreLod[3] = 0;
-    tyre[3] = 0;
+    for (i = 0; i < 4; i++) {
+        tyreLod[i] = 0;
+    }
+    for (i = 0; i < 4; i++) {
+        tyre[i] = 0;
+    }
     for (i = 0; i < (int)modelFile.parts.size(); i++) {
         ModelFilePart* part = modelFile.parts[i];
         part->bits = 1 << DAT_00508f60;
@@ -541,50 +541,68 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
         }
         if (!strcmp(name, "body")) {
             bodyPart = part;
+            DEBUG_LOG("body imported");
         } else if (!strcmp(name, "body_lod")) {
             bodyLod = part;
+            DEBUG_LOG("lod imported");
         } else if (!strcmp(name, "hood")) {
             hoodMatrix = part->matrix;
             hoodPart = part;
+            DEBUG_LOG("hood imported");
         } else if (!strcmp(name, "trunk")) {
             trunkMatrix = part->matrix;
             trunkPart = part;
+            DEBUG_LOG("trunk imported");
         } else if (!strcmp(name, "wipers")) {
             wipers = new ModelObject(part);
+            DEBUG_LOG("wipers imported");
         } else if (!strcmp(name, "interior_lo")) {
             interiorLo = new ModelObject(part);
+            DEBUG_LOG("interior imported");
         } else if (!strcmp(name, "interior_hi")) {
             interiorHiPart = part;
         } else if (!strcmp(name, "steering_wheel_lo")) {
             steeringLo = new ModelObject(part);
+            DEBUG_LOG("lo-wheel imported");
         } else if (!strcmp(name, "steering_wheel_hi")) {
             steeringHi = new ModelObject(part);
+            DEBUG_LOG("hi-wheel imported");
         } else if (!strcmp(name, "indicator_rpm")) {
             indicatorRpm = new ModelObject(part);
             vec2068.x = part->matrix.m[8];
             vec2068.y = part->matrix.m[9];
             vec2068.z = part->matrix.m[10];
+            DEBUG_LOG("rpm indicators imported");
         } else if (!strcmp(name, "indicator_speed")) {
             indicatorSpeed = new ModelObject(part);
             vec205c.x = part->matrix.m[8];
             vec205c.y = part->matrix.m[9];
             vec205c.z = part->matrix.m[10];
+            DEBUG_LOG("speed indicators imported");
         } else if (!strcmp(name, "tire_fl")) {
             tyre[0] = part;
+            DEBUG_LOG("fl tire imported");
         } else if (!strcmp(name, "tire_fr")) {
             tyre[1] = part;
+            DEBUG_LOG("fr tire imported");
         } else if (!strcmp(name, "tire_rr")) {
             tyre[2] = part;
+            DEBUG_LOG("rr tire imported");
         } else if (!strcmp(name, "tire_rl")) {
             tyre[3] = part;
+            DEBUG_LOG("rl tire imported");
         } else if (!strcmp(name, "tire_fl_lod")) {
             tyreLod[0] = part;
+            DEBUG_LOG("fl lod tire imported");
         } else if (!strcmp(name, "tire_fr_lod")) {
             tyreLod[1] = part;
+            DEBUG_LOG("fr lod tire imported");
         } else if (!strcmp(name, "tire_rl_lod")) {
             tyreLod[3] = part;
+            DEBUG_LOG("rl lod tire imported");
         } else if (!strcmp(name, "tire_rr_lod")) {
             tyreLod[2] = part;
+            DEBUG_LOG("rr lod tire imported");
         } else if (!strcmp(name, "shadow_tire_fl")) {
             shadowTyre[0] = new ModelObject(part);
         } else if (!strcmp(name, "shadow_tire_fr")) {
@@ -1163,6 +1181,7 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     if (hoodCrash) {
         meshes.Add(((ModelFilePart*)hoodCrash)->FirstMesh());
     }
+    DEBUG_LOG("add to batch cache");
     if (kind != 1 && (row->noLod || !DAT_0050145c)) {
         if (body) {
             modelCache->Release(body);
@@ -1217,7 +1236,9 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     FUN_00466520(2);
     FUN_00466590(2);
     FUN_00466610(2);
+    DEBUG_LOG("reset race");
     Reset();
+    DEBUG_LOG("repair car");
     FUN_0048e660();
     FUN_0045a850();
     for (node = ((CarList<MaterialSprite*>::Node*)&materials)->Next(); node; node = node->Next()) {
@@ -1226,6 +1247,7 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
         copy->Assign(orig);
         materials3.AddTail(copy);
     }
+    DEBUG_LOG("car create ok");
     ResetMessage();
 }
 
@@ -1551,65 +1573,6 @@ struct CarIniView {
     float interiorSpeedMax; // 0x1f14
 };
 
-// std::string as the car.ini error path builds it: out-of-line _Tidy (0x402700) and _Grow (0x402980), the
-// copy and the terminator expanded inline (PathString has _Eos out of line).
-class IniString {
-public:
-    IniString(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
-    {
-        Tidy(false);
-        Assign(s);
-    }
-    ~IniString() { Free(true); }
-    unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }
-    void Free(bool built)
-    {
-        if (!built || ptr == 0) {
-        } else if (Refcnt(ptr) == 0 || Refcnt(ptr) == 255) {
-            alloc.deallocate(ptr - 1, reserve + 2);
-        } else {
-            --Refcnt(ptr);
-        }
-        ptr = 0, len = 0, reserve = 0;
-    }
-    void Tidy(bool built);                        // 0x402700
-    bool Grow(unsigned int n, bool trim);         // 0x402980
-    void Assign(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            memcpy(ptr, s, n);
-            ptr[len = n] = 0;
-        }
-    }
-    const char* c_str() const
-    {
-        const char* r = ptr;
-        if (r == 0)
-            r = "";
-        return r;
-    }
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int reserve;
-};
-inline const std::string& AsString(const IniString& s) { return *(const std::string*)&s; }
-TmpString MissingText(const IniString& prefix, const char* name); // 0x409130: operator+(string, const char*)
-
-#define LOAD3(dst, src) \
-    do { \
-        const ConfigVector3& c_ = (src); \
-        (dst).x = c_.values[0]; \
-        (dst).y = c_.values[1]; \
-        (dst).z = c_.values[2]; \
-    } while (0)
-#define LOAD2(dst, src) \
-    do { \
-        const ConfigVector2& c_ = (src); \
-        (dst).x = c_.values[0]; \
-        (dst).y = c_.values[1]; \
-    } while (0)
 inline void Copy2(Vec2& dst, const ConfigVector2& c)
 {
     dst.x = c.values[0];
@@ -1647,8 +1610,8 @@ static __forceinline void CopyVec(Vec3* d, const Vec3& s)
 static __forceinline void HingeAxes(Vec3& a, Vec3& b, float angle)
 {
     a.x = 0;
-    a.y = (float)cos(angle);
-    a.z = (float)sin(angle);
+    a.y = cosf(angle);
+    a.z = sinf(angle);
     b.x = 0;
     b.y = -a.z;
     b.z = a.y;
@@ -1673,11 +1636,19 @@ static __forceinline void HingeAxes(Vec3& a, Vec3& b, float angle)
         (d)[4] = (c).z * (c).y; \
     } while (0)
 
-// Discarded Bal calls at the END of LoadCarIni spend the inliner budget so the runtime_error copy keeps its out-of-line _Tidy (placed first they do nothing; any N>=2 works; fewer inlined helpers such as Scale3 need more).
+// Discarded calls that spend the inliner budget (LoadTextures).
 static inline int Bal(int a) { return a + 1; }
 
 // original: FUN_00462350
-// NONMATCHING: RALLYTROPHY 0x462350
+// FUNCTION: RALLYTROPHY 0x462350
+// Was: NONMATCHING (string twins IniString/MissingText plus 12 trailing Bal(1) pads for the error path; 48 -> 11 bytes
+// on 2026-12-04 via typed hood/trunk axis members, HingeAxes/CopyVec helpers and the double mass temp; two residuals left:
+// trunk `mov eax,edx` before fsin and the wiper1Angle.y store before the Wiper2Angle push, ~1000 statement-order compiles).
+// 2026-12-06 (rung 10): 11 -> MATCH (~45 compiles). (1) Real std::string error path `throw std::runtime_error((std::string(...) + path).c_str())`:
+// the IniString twin and all 12 Bal pads dropped once LOAD3/LOAD2 macros became Copy3/Copy2 inline calls (13 calls spend the inline
+// budget the pads faked; same 11 bytes). (2) HingeAxes with math.h cosf/sinf instead of (float)cos/(float)sin fixes both residuals
+// (iteration-42 lever: the inline float wrappers shift x87 ops against integer copies); mixing forms per hinge gives 4-13.
+// Old history:
 // 4486 built vs 4484 target bytes (27 diff lines; the 2-byte shift makes most bytes after 0x462440 count as differing). The 100 Config reads, five-point
 // suspension tables, static-load loop, wiper tail and Config::Close remain structurally close. Sequential Vec3 axis
 // locals restore the target's 0x88 frame and EH states 8/9, with state 9 installed after the hood cosine. Open:
@@ -1693,14 +1664,14 @@ static inline int Bal(int a) { return a + 1; }
 // 2026-11-18: mass volatile replaced by `double kd = mass; float k = (float)kd;` (same 48 bytes; `double k` also 48, plain float 1864). Push-before-fcos unmoved: hood as double (2473), cos arg inline (2443), trunk first (2346), double temps for cos/sin/HoodMax (48, no change).
 // 2026-12-04 (rung 9): 48 -> 11. 1.00 witness: hood/trunk/wiper code identical to 1.01 apart from offsets (pure source shape). Typed hoodAxisA/B, trunkAxisA/B Vec3 members (the 0x12bc..0x12e0 layout unk_452b20.cpp already uses); a HingeAxes(a, b, angle) forceinline helper filling x,y,z in natural order plus CopyVec(&member, local) stores through the destination pointer: push before fcos and the trunk member-store order now exact (any statement order inside HingeAxes gives 11, 180 tried). Left (2 insns): trunk `mov eax,edx` after fsin, and the wiper1Angle.y store before the Wiper2Angle push. The wiper one is positional: adding any real instruction anywhere between the static-load loop and that block fixes it (1-47 stores, any kind), adding before the loop does not, neutral spellings of the hood/trunk/HoodMax/NumWipers/wiper statements (~900 compiles) never move it; trunk tried in 22 statement orders, 150 cos/sin temp forms, 240 random member-store forms, 6 helper param types.
 // 2026-12-04 (rung 10): 11 -> 11, no source change (~95 compiles). The two residuals are independent. (a) Wiper1Angle push: count lever confirmed. ONE scheduled-then-removed float store fixes it (11 -> 4), e.g. trunk-only `axisB.y = axisA.z; axisB.y = -axisB.y;`, or `axisA.z = ang; axisA.z = sin(axisA.z)` in hood or trunk only; TWO overshoot (13: the split inside the shared HingeAxes counts twice, and moves the hood push/fcos or b.y load), three give 4 again. Not kept: hood/trunk would need different spellings (steering, not exact). No effect (identical code): `x *= kDegToRad` two-step forms of hoodAngle/trunkAngle/HoodMax/TrunkMax, one reused angle local, dead constant stores, dead float stores of a.y/b.z, double sin temp. (b) Trunk `mov eax,edx` before fsin is NOT count-driven: real dummy stores (zero, immediate, register) at every trunk slot hoist up to the hood block and never move it, nor do any of the splits above. Also ruled out: whole-struct `member = axis` assignment (121+), Vec3 constructors for the hood (4492), b.z before sin (47), CopyVec(A) before b.z (18), member-wise copies in other orders (68-75), dropping the redundant trunk x stores (13 / 4488). Open lead: find a source form where the trunkAxisA.y read is created after the sin; then add exactly one removed float store outside the shared helper for (a).
+// Discarded Bal calls at the END of LoadCarIni spend the inliner budget so the runtime_error copy keeps its out-of-line _Tidy (placed first they do nothing; any N>=2 works; fewer inlined helpers such as Scale3 need more).
 void Car::LoadCarIni(const char* path, unsigned int checksum)
 {
     CarIniView* v = (CarIniView*)this;
     Config config;
     config.Define(CarIniKeys, 100);
     if (!config.Load(path, true, true, checksum)) {
-        throw std::runtime_error(AsString(
-            IniString(MissingText(IniString("Missing variables in file: "), path).c_str())));
+        throw std::runtime_error((std::string("Missing variables in file: ") + path).c_str());
     }
     Vec3 t3;
     Vec2 t2;
@@ -1709,11 +1680,11 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     COPY2(v->overlaySpeedLocation, config.GetVector2("OverlaySpeedLocation"));
     COPY2(v->overlayRpmLocation, config.GetVector2("OverlayRpmLocation"));
     COPY2(v->overlayGearLocation, config.GetVector2("OverlayGearLocation"));
-    LOAD3(t3, config.GetVector3("OverlaySpeedSize"));
+    COPY3(t3, config.GetVector3("OverlaySpeedSize"));
     v->overlaySpeedSize.x = t3.x;
     v->overlaySpeedSize.y = t3.y;
     v->overlaySpeedSize.z = t3.z;
-    LOAD3(t3, config.GetVector3("OverlayRpmSize"));
+    COPY3(t3, config.GetVector3("OverlayRpmSize"));
     v->overlayRpmSize.x = t3.x;
     v->overlayRpmSize.y = t3.y;
     v->overlayRpmSize.z = t3.z;
@@ -1748,7 +1719,7 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     COPY3(v->centerOfMass, config.GetVector3("CenterOfMass"));
     COPY3(v->aeroDrag, config.GetVector3("AeroDrag"));
     COPY3(v->aeroDragLoc, config.GetVector3("AeroDragLoc"));
-    LOAD2(t2, config.GetVector2("Damping"));
+    COPY2(t2, config.GetVector2("Damping"));
     v->damping.x = t2.x;
     v->damping.y = t2.y;
     COPY3(v->centerOfDownForce, config.GetVector3("CenterOfDownForce"));
@@ -1789,15 +1760,15 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     v->frontSuspMax = config.GetFloat("FrontSuspensionMaxLength");
     v->frontBumperLength = config.GetFloat("FrontBumperLength");
     v->frontBumperConst = config.GetFloat("FrontBumperConst");
-    LOAD3(t3, config.GetVector3("FrontRollBarStiffness"));
+    COPY3(t3, config.GetVector3("FrontRollBarStiffness"));
     PROD5(v->frontRollBar, t3);
-    LOAD3(t3, config.GetVector3("FrontSuspensionRestLength"));
+    COPY3(t3, config.GetVector3("FrontSuspensionRestLength"));
     MID5(v->frontRest, t3);
-    LOAD3(t3, config.GetVector3("FrontSuspensionConst"));
+    COPY3(t3, config.GetVector3("FrontSuspensionConst"));
     PROD5(v->frontConst, t3);
-    LOAD3(t3, config.GetVector3("FrontBumpDamp"));
+    COPY3(t3, config.GetVector3("FrontBumpDamp"));
     PROD5(v->frontBump, t3);
-    LOAD3(t3, config.GetVector3("FrontReboundDamp"));
+    COPY3(t3, config.GetVector3("FrontReboundDamp"));
     PROD5(v->frontRebound, t3);
     v->solidRearAxle = config.GetInt("SolidRearAxle");
     v->rearTireMomentOfInertia = config.GetFloat("RearTireMomentOfInertia");
@@ -1805,15 +1776,15 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     v->rearSuspMax = config.GetFloat("RearSuspensionMaxLength");
     v->rearBumperLength = config.GetFloat("RearBumperLength");
     v->rearBumperConst = config.GetFloat("RearBumperConst");
-    LOAD3(t3, config.GetVector3("RearRollBarStiffness"));
+    COPY3(t3, config.GetVector3("RearRollBarStiffness"));
     PROD5(v->rearRollBar, t3);
-    LOAD3(t3, config.GetVector3("RearSuspensionRestLength"));
+    COPY3(t3, config.GetVector3("RearSuspensionRestLength"));
     MID5(v->rearRest, t3);
-    LOAD3(t3, config.GetVector3("RearSuspensionConst"));
+    COPY3(t3, config.GetVector3("RearSuspensionConst"));
     PROD5(v->rearConst, t3);
-    LOAD3(t3, config.GetVector3("RearBumpDamp"));
+    COPY3(t3, config.GetVector3("RearBumpDamp"));
     PROD5(v->rearBump, t3);
-    LOAD3(t3, config.GetVector3("RearReboundDamp"));
+    COPY3(t3, config.GetVector3("RearReboundDamp"));
     PROD5(v->rearRebound, t3);
     v->frontTraction = config.GetInt("FrontTraction");
     v->rearTraction = config.GetInt("RearTraction");
@@ -1858,18 +1829,6 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     w->x *= 0.017453292f;
     w->y *= 0.017453292f;
     config.Close();
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
 }
 
 // ===== LoadTiresIni (0x4634e0) =====
@@ -2021,45 +1980,6 @@ void Car::LoadTiresIni(const char* path, unsigned int checksum)
 
 // ===== LoadTextures (0x463940) =====
 
-// A file name temporary whose destructor is expanded inline (the later loads of LoadTextures).
-class InlineTmp {
-public:
-    ~InlineTmp()
-    {
-        char* p = ptr;
-        if (p) {
-            unsigned char refs = ((unsigned char*)p)[-1];
-            --p;
-            if (refs == 0 || refs == 255) {
-                alloc.deallocate(p, reserve + 2);
-            } else {
-                *(unsigned char*)p = refs - 1;
-            }
-        }
-    }
-    const char* c_str() const { return ptr ? ptr : ""; }
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int reserve;
-};
-InlineTmp JoinPath(const std::string& dir, const char* name); // 0x409130: operator+(string, const char*)
-
-// Assigns dir + name to a file name string, the temporary destroyed inline. (A named std::string instead of a
-// reference-bound temporary: the latter uses up compiler counters and renumbers the module-end _$E22/_$E23.)
-#define ASSIGN_INLINE(str, name) \
-    do { \
-        std::string tmp_ = dir + (name); \
-        (str).Assign(*(const TmpString*)&tmp_, 0, std::string::npos); \
-    } while (0)
-
-// A node of the sprite list at Car+0xfc0 (0xc bytes; the nodes are recycled through a free list).
-struct SpriteNode {
-    SpriteNode* next;                  // 0x0
-    SpriteNode* prev;                  // 0x4
-    struct FlareSprite* data;          // 0x8
-};
-
 // The Sprite of unk_481390.h (0xd4 bytes, ctor 0x4a8580) as the texture loader fills it in.
 // The out-of-line std::string::assign(const char*, size_t) (0x404ba0).
 class SpriteName : public std::string {
@@ -2068,28 +1988,44 @@ public:
     void Assign(const char* text) { AssignN(text, strlen(text)); }
 };
 
-struct FlareSprite {
-    Texture* texture;                  // 0x00
-    BYTE unk04[0x18 - 0x04];
-    int blendSrc;                      // 0x18
-    int blendDst;                      // 0x1c
+// The blend words of a sprite (Sprite+0x18).
+struct FlareBlend {
+    int src;                           // 0x18
+    int dst;                           // 0x1c
     int unk20;                         // 0x20
     int unk24;                         // 0x24
-    BYTE unk28[0x3c - 0x28];
+};
+
+// The colours of a sprite with the word in front of them (Sprite+0x3c).
+struct FlareMaterial {
     int unk3c;                         // 0x3c
     float color40[4];                  // 0x40
     BYTE unk50[0x60 - 0x50];
     float color60[4];                  // 0x60
     float color70[4];                  // 0x70
-    BYTE unk80[0x98 - 0x80];
+};
+
+// Three state words of a sprite (Sprite+0x98).
+struct FlareState {
     int unk98;                         // 0x98
     int unk9c;                         // 0x9c
     int unka0;                         // 0xa0
+};
+
+struct FlareSprite {
+    Texture* texture;                  // 0x00
+    BYTE unk04[0x18 - 0x04];
+    FlareBlend blend;                  // 0x18
+    BYTE unk28[0x3c - 0x28];
+    FlareMaterial material;            // 0x3c
+    BYTE unk80[0x98 - 0x80];
+    FlareState state;                  // 0x98
     std::string name;                  // 0xa4
     int unkb4;
     int unkb8;                         // 0xb8
     BYTE unkbc[0xd4 - 0xbc];
 };
+typedef char FlareSpriteSizeCheck[sizeof(FlareSprite) == 0xd4 ? 1 : -1];
 
 // The object DAT_0056b0ac + 0x20 (a texture sink with a vtable); slot 5 takes the environment map.
 class CarEnvironment {
@@ -2112,11 +2048,7 @@ struct CarTextureView {
     BYTE unk0[0xfa4];
     CarTextureCache* cache;            // 0xfa4
     BYTE unkfa8[0xfc0 - 0xfa8];
-    SpriteNode* spriteHead;            // 0xfc0
-    SpriteNode* spriteTail;            // 0xfc4
-    SpriteNode* spriteFree;            // 0xfc8
-    int spriteCount;          // 0xfcc (volatile: keeps VC6 from caching the count between appends; fixes the register choice)
-    int spriteFreeCount;               // 0xfd0
+    ObjectList<FlareSprite*> sprites;  // 0xfc0
     BYTE unkfd4[0x108c - 0xfd4];
     float unk108c;                     // 0x108c: scaled into the interior windows texture
     BYTE unk1090[0x1ec8 - 0x1090];
@@ -2157,76 +2089,25 @@ struct CarTextureView {
     BYTE flags;                        // 0x1bf00: bit0 = overlay set, bit1 = no light/window textures
 };
 
-// Appends a sprite to the list at Car+0xfc0, reusing a node of the free list when there is one.
-#define ADD_SPRITE(v, sprite) \
-    do { \
-        if ((v)->spriteFree == 0) { \
-            node = (SpriteNode*)operator new(sizeof(SpriteNode)); \
-            if (node) { \
-                node->prev = 0; \
-                node->next = 0; \
-                node->data = 0; \
-            } else { \
-                node = 0; \
-            } \
-        } else { \
-            node = (v)->spriteFree; \
-            { SpriteNode* nx = node->next; (v)->spriteFree = nx; } \
-            __asm dec dword ptr [esi+0xfd0] /* target: dec spriteFreeCount in place */ \
-        } \
-        tail = (v)->spriteTail; \
-        node->data = (sprite); \
-        node->prev = tail; \
-        node->next = 0; \
-        if (tail) { \
-            tail->next = node; \
-        } else { \
-            (v)->spriteHead = node; \
-        } \
-        (v)->spriteTail = node; \
-        ++(v)->spriteCount; \
-    } while (0)
-
-// Assigns a std::string temporary (dir + name) to a file name string; its destructor is expanded at the call.
-static inline void AssignStd(NameString& n, const std::string& s)
+// Sub-objects of a sprite through inline accessors. The original keeps most of the sprite stores in source order;
+// VC6 does that for a store through an inline function's returned pointer plus a non-zero offset (as in Sky::AddLayer)
+// and lets plain member stores move. The stores below that go through these are the ones the original holds in place
+// (which fields, found by experiment; the real Sprite interface is unknown).
+static inline FlareBlend* BlendOf(FlareSprite* s)
 {
-    n.Assign(*(const TmpString*)&s, 0, std::string::npos);
+    return &s->blend;
 }
-
-static __forceinline void SetBlend(FlareSprite* s, int a, int b)
+static inline FlareMaterial* MaterialOf(FlareSprite* s)
 {
-    s->blendSrc = a;
-    s->blendDst = b;
+    return &s->material;
 }
-
-static __forceinline void MeterInit(FlareSprite* s)
+static inline FlareState* StateOf(FlareSprite* s)
 {
-    s->blendSrc = 5;
-    s->blendDst = 6;
-    s->color60[0] = 1.0f;
-    s->color60[1] = 1.0f;
-    s->color60[2] = 1.0f;
-    s->color60[3] = 1.0f;
-    s->unk20 = 2;
-}
-
-static __forceinline void LightState(FlareSprite* s)
-{
-    s->blendSrc = 2;
-    s->blendDst = 2;
-    s->unk98 = 0xf;
-    s->unka0 = 0xf;
-    s->unk9c = 2;
-}
-static __forceinline void Ones60(FlareSprite* s)
-{
-    s->color60[0] = 1.0f;
-    s->color60[1] = 1.0f;
-    s->color60[2] = 1.0f;
-    s->color60[3] = 1.0f;
+    return &s->state;
 }
 
 // NONMATCHING: RALLYTROPHY 0x463940
+// 2026-12-05 rung 10: 192 -> 51 differing bytes (2926/2926), ~400 compiles. (1) The sprite list is the real inline ObjectList<T>::AddTail (sound.h): same bytes as the ADD_SPRITE macro without its __asm dec, and it spends the inline budget that 28 of the 30 Bal(1) pads faked. (2) Plain std::string (`a = dir + "x"`) gives the same code as the NameString/SoundPath/AssignStd twins: twins dropped; c_str() now relocates to _Nullstr's _C, which is what 0x4e1344 is (Func414480 returns it), so reloccheck reports an alias note against the "" twin in CarObject (not a definite finding). (3) Store order: the original keeps stores in source order and only hoists the free-list load/cmp to after the last eax store; VC6 does that when a later store goes through an inline accessor's returned pointer + non-zero offset (Sky::AddLayer lever). Accessor stores found per site: flares Front/Rear unk9c; Brake/Reverse color40[0..3]; meters blend.dst, unk20, color40[0]; light blend.dst, unk9c. All volatiles and the MeterInit/LightState/Ones60 helpers dropped; six of seven sprites are exact. Left (one hunk, 8 insns, light sprite): the original loads 1.0f into ecx right after the blend stores and emits 98/a0/9c before color60; ours loads it before the texture store and emits color60 first (source order color60, 98, a0, 9c is needed for the register choice 2->edx, 1.0f->ecx, 0xf immediate and the final `test dl`). Tried there: order 98,a0,9c,color60 with accessor stores on blend.dst/98/a0/9c/color60[0] in 14 combinations (wrong registers: 2->ecx, 0xf->edx); a duplicate early color60 store (dead-store removed before register allocation unless the later one differs, then one extra store stays: 3 insns off, +3 bytes). Failed generally: inline setters for every field (plain or __forceinline; do not pin, over-spend the budget), SpriteColor-style operator float* (pins [1..3] only, over-spends), `v->flareFront->` member spelling, a smart-pointer operator->, an identity accessor P(s)->, real `s->name = "flare brake"` (assign(const char*) stays a call).
 // 2026-12-04 rung 7: last raw offset (windows+0x60) typed via TextureAlphaView::alphaBoost, still 2926/192 (unchanged). The remaining raw item is the ADD_SPRITE inline asm dec: --/-=/volatile forms give 2935/2975 bytes, 1696-2033 differing, so it stays. All other accesses were already typed through CarTextureView/FlareSprite.
 // 2026-11-18 iter8: meters unk24 moved after the color40 stores (MeterInit, color40, unk24, 98, 9c): 194 -> 192 bytes. Volatiles (3x unk98=0xb, Brake color40[0]) NOT removable: each removal costs +8..+35 bytes because 60..98 (edi/imm) and 18/1c stores sink past the free-list cmp while the eax 1.0f stores stay; helper groups (Zero60, 98+Ones40, whole brake group, Fill4 via float*), 0.0f literals, alias pointer, inline Bal-1 tweaks all stayed at 229 without the volatile. Reverse unk98 volatile also causes hunk B (ecx=2 before the [ebx] store); without it that order is right but 18/1c sink.
 // 2026-11-18: light sprite: color60 x4 stored BEFORE unk98/unka0 (was after): 63 -> 60 insns, still 2923 bytes. Failed: unk9c right after unka0 (69, 0xf/2 swap regs); original order is 18,1c,98,a0,9c,60..6c but source in that order gives wrong reg assignment.
@@ -2243,155 +2124,185 @@ static __forceinline void Ones60(FlareSprite* s)
 void Car::LoadTextures(const std::string& dir)
 {
     CarTextureView* v = (CarTextureView*)this;
-    NameString a;
-    NameString b;
+    std::string a;
+    std::string b;
     FlareSprite* s;
-    SpriteNode* node;
-    SpriteNode* tail;
 
-    a.Assign(SoundPath(dir, "FlareFront.tga"), 0, std::string::npos);
+    a = dir + "FlareFront.tga";
     s = (FlareSprite*)new Sprite;
     v->flareFront = s;
     s->texture = v->cache->Load(a.c_str(), 0x40);
-    s->blendSrc = 2;
-    s->blendDst = 2;
-    // Preserve the target's immediate store before the sprite free-list check.
-    *(volatile int*)&s->unk98 = 0xb;
-    s->unk9c = 2;
-    s->color60[0] = 0;
-    s->color60[1] = 0;
-    s->color60[2] = 0;
-    s->color60[3] = 0;
+    s->blend.src = 2;
+    s->blend.dst = 2;
+    s->state.unk98 = 0xb;
+    StateOf(s)->unk9c = 2;
+    s->material.color60[0] = 0;
+    s->material.color60[1] = 0;
+    s->material.color60[2] = 0;
+    s->material.color60[3] = 0;
     s->unkb8 = -1;
-    s->color70[0] = 0;
-    s->color70[1] = 0;
-    s->color70[2] = 0;
-    s->color70[3] = 0;
-    s->unk3c = 1;
-    ADD_SPRITE(v, s);
+    s->material.color70[0] = 0;
+    s->material.color70[1] = 0;
+    s->material.color70[2] = 0;
+    s->material.color70[3] = 0;
+    s->material.unk3c = 1;
+    v->sprites.AddTail(s);
 
-    a.Assign(SoundPath(dir, "FlareRear.tga"), 0, std::string::npos);
+    a = dir + "FlareRear.tga";
     s = (FlareSprite*)new Sprite;
     v->flareRear = s;
     s->texture = v->cache->Load(a.c_str(), 0x40);
-    s->blendSrc = 2;
-    s->blendDst = 2;
-    *(volatile int*)&s->unk98 = 0xb;
-    s->unk9c = 2;
-    s->color60[0] = 0;
-    s->color60[1] = 0;
-    s->color60[2] = 0;
-    s->color60[3] = 0;
+    s->blend.src = 2;
+    s->blend.dst = 2;
+    s->state.unk98 = 0xb;
+    StateOf(s)->unk9c = 2;
+    s->material.color60[0] = 0;
+    s->material.color60[1] = 0;
+    s->material.color60[2] = 0;
+    s->material.color60[3] = 0;
     s->unkb8 = -1;
-    s->color70[0] = 0;
-    s->color70[1] = 0;
-    s->color70[2] = 0;
-    s->color70[3] = 0;
-    s->unk3c = 1;
-    ADD_SPRITE(v, s);
+    s->material.color70[0] = 0;
+    s->material.color70[1] = 0;
+    s->material.color70[2] = 0;
+    s->material.color70[3] = 0;
+    s->material.unk3c = 1;
+    v->sprites.AddTail(s);
 
-    a.Assign(SoundPath(dir, "FlareBrake.tga"), 0, std::string::npos);
+    a = dir + "FlareBrake.tga";
     s = (FlareSprite*)new Sprite;
     v->flareBrake = s;
     { SpriteName* nm = (SpriteName*)&s->name; nm->Assign("flare brake"); }
     s->texture = v->cache->Load(a.c_str(), 0x40);
-    s->blendSrc = 2;
-    s->blendDst = 2;
-    s->color60[0] = 0;
-    s->color60[1] = 0;
-    s->color60[2] = 0;
-    s->color60[3] = 0;
-    s->unk98 = 0xb;
-    *(volatile float*)&s->color40[0] = 1.0f;
-    s->color40[1] = 1.0f;
-    s->color40[2] = 1.0f;
-    s->color40[3] = 1.0f;
-    s->unk9c = 2;
+    s->blend.src = 2;
+    s->blend.dst = 2;
+    s->material.color60[0] = 0;
+    s->material.color60[1] = 0;
+    s->material.color60[2] = 0;
+    s->material.color60[3] = 0;
+    s->state.unk98 = 0xb;
+    MaterialOf(s)->color40[0] = 1.0f;
+    MaterialOf(s)->color40[1] = 1.0f;
+    MaterialOf(s)->color40[2] = 1.0f;
+    MaterialOf(s)->color40[3] = 1.0f;
+    s->state.unk9c = 2;
     s->unkb8 = -1;
-    s->color70[0] = 0;
-    s->color70[1] = 0;
-    s->color70[2] = 0;
-    s->color70[3] = 0;
-    s->unk3c = 1;
-    ADD_SPRITE(v, s);
+    s->material.color70[0] = 0;
+    s->material.color70[1] = 0;
+    s->material.color70[2] = 0;
+    s->material.color70[3] = 0;
+    s->material.unk3c = 1;
+    v->sprites.AddTail(s);
 
-    a.Assign(SoundPath(dir, "FlareReverse.tga"), 0, std::string::npos);
+    a = dir + "FlareReverse.tga";
     s = (FlareSprite*)new Sprite;
     v->flareReverse = s;
     s->texture = v->cache->Load(a.c_str(), 0x40);
-    s->blendSrc = 2;
-    s->blendDst = 2;
-    s->color60[0] = 0;
-    s->color60[1] = 0;
-    s->color60[2] = 0;
-    s->color60[3] = 0;
-    *(volatile int*)&s->unk98 = 0xb;
-    s->color40[0] = 1.0f;
-    s->color40[1] = 1.0f;
-    s->color40[2] = 1.0f;
-    s->color40[3] = 1.0f;
-    s->unk9c = 2;
+    s->blend.src = 2;
+    s->blend.dst = 2;
+    s->material.color60[0] = 0;
+    s->material.color60[1] = 0;
+    s->material.color60[2] = 0;
+    s->material.color60[3] = 0;
+    s->state.unk98 = 0xb;
+    MaterialOf(s)->color40[0] = 1.0f;
+    MaterialOf(s)->color40[1] = 1.0f;
+    MaterialOf(s)->color40[2] = 1.0f;
+    MaterialOf(s)->color40[3] = 1.0f;
+    s->state.unk9c = 2;
     s->unkb8 = -1;
-    s->color70[0] = 0;
-    s->color70[1] = 0;
-    s->color70[2] = 0;
-    s->color70[3] = 0;
-    s->unk3c = 1;
-    ADD_SPRITE(v, s);
+    s->material.color70[0] = 0;
+    s->material.color70[1] = 0;
+    s->material.color70[2] = 0;
+    s->material.color70[3] = 0;
+    s->material.unk3c = 1;
+    v->sprites.AddTail(s);
 
-    a.Assign(SoundPath(dir, "LightsLit.tga"), 0, std::string::npos);
+    a = dir + "LightsLit.tga";
     Texture* lit = v->cache->Load(a.c_str(), 0x40);
     v->lightsLit = lit;
-    a.Assign(SoundPath(dir, "LightsBraking.tga"), 0, std::string::npos);
+    a = dir + "LightsBraking.tga";
     v->lightsBraking = v->cache->Load(a.c_str(), 0x40);
     s = (FlareSprite*)new Sprite;
     s->texture = lit;
-    Ones60(s);
-    LightState(s);
-    s->unk3c = -1;
-    s->color70[0] = 0;
-    s->color70[1] = 0;
-    s->color70[2] = 0;
-    s->color70[3] = 0;
-    s->unk20 = 4;
+    s->blend.src = 2;
+    BlendOf(s)->dst = 2;
+    s->material.color60[0] = 1.0f;
+    s->material.color60[1] = 1.0f;
+    s->material.color60[2] = 1.0f;
+    s->material.color60[3] = 1.0f;
+    s->state.unk98 = 0xf;
+    s->state.unka0 = 0xf;
+    StateOf(s)->unk9c = 2;
+    s->material.unk3c = -1;
+    s->material.color70[0] = 0;
+    s->material.color70[1] = 0;
+    s->material.color70[2] = 0;
+    s->material.color70[3] = 0;
+    s->blend.unk20 = 4;
     v->lightSprite = s;
-    s->color40[0] = 1.0f;
-    s->color40[1] = 1.0f;
-    s->color40[2] = 1.0f;
-    s->color40[3] = 1.0f;
-    s->unk24 = 1;
+    s->material.color40[0] = 1.0f;
+    s->material.color40[1] = 1.0f;
+    s->material.color40[2] = 1.0f;
+    s->material.color40[3] = 1.0f;
+    s->blend.unk24 = 1;
 
     if (v->flags & 2) {
         return;
     }
 
-    a.Assign(SoundPath(dir, "lights_damaged.tga"), 0, std::string::npos);
+    a = dir + "lights_damaged.tga";
     v->lightsD = v->lightsC = v->lightsB = v->lightsA = v->cache->Load(a.c_str(), 0x40);
 
-    a.Assign(SoundPath(dir, "windows_damaged.tga"), 0, std::string::npos);
+    a = dir + "windows_damaged.tga";
     Texture* windows = v->cache->Load(a.c_str(), 0x40);
     v->windowsD = v->windowsC = v->windowsB = v->windowsA = windows;
     if (windows && v->unk1bcec == 0) {
         windows->alphaBoost = FloatToInt(v->unk108c * 256.0f);
     }
 
-    AssignStd(b, dir + "interior_windows_damaged.tga");
+    b = dir + "interior_windows_damaged.tga";
     v->interiorWindows = v->cache->Load(b.c_str(), 0x40);
 
     if (v->flags & 1) {
-        AssignStd(b, dir + "OverlayMetersKmh.tga");
+        b = dir + "OverlayMetersKmh.tga";
         s = (FlareSprite*)new Sprite;
         v->metersKmh = s;
         s->texture = v->cache->Load(b.c_str(), 0x441);
-        MeterInit(s);s->color40[0] = 1.0f; s->color40[1] = 1.0f; s->color40[2] = 1.0f; s->color40[3] = 1.0f;s->unk24 = 2; s->unk98 = 0xf; s->unk9c = 2;
-        ADD_SPRITE(v, s);
+        s->blend.src = 5;
+        BlendOf(s)->dst = 6;
+        s->material.color60[0] = 1.0f;
+        s->material.color60[1] = 1.0f;
+        s->material.color60[2] = 1.0f;
+        s->material.color60[3] = 1.0f;
+        BlendOf(s)->unk20 = 2;
+        MaterialOf(s)->color40[0] = 1.0f;
+        s->material.color40[1] = 1.0f;
+        s->material.color40[2] = 1.0f;
+        s->material.color40[3] = 1.0f;
+        s->blend.unk24 = 2;
+        s->state.unk98 = 0xf;
+        s->state.unk9c = 2;
+        v->sprites.AddTail(s);
 
-        AssignStd(b, dir + "OverlayMetersMph.tga");
+        b = dir + "OverlayMetersMph.tga";
         s = (FlareSprite*)new Sprite;
         v->metersMph = s;
         s->texture = v->cache->Load(b.c_str(), 0x441);
-        MeterInit(s);s->color40[0] = 1.0f; s->color40[1] = 1.0f; s->color40[2] = 1.0f; s->color40[3] = 1.0f;s->unk24 = 2; s->unk98 = 0xf; s->unk9c = 2;
-        ADD_SPRITE(v, s);
+        s->blend.src = 5;
+        BlendOf(s)->dst = 6;
+        s->material.color60[0] = 1.0f;
+        s->material.color60[1] = 1.0f;
+        s->material.color60[2] = 1.0f;
+        s->material.color60[3] = 1.0f;
+        BlendOf(s)->unk20 = 2;
+        MaterialOf(s)->color40[0] = 1.0f;
+        s->material.color40[1] = 1.0f;
+        s->material.color40[2] = 1.0f;
+        s->material.color40[3] = 1.0f;
+        s->blend.unk24 = 2;
+        s->state.unk98 = 0xf;
+        s->state.unk9c = 2;
+        v->sprites.AddTail(s);
     }
 
     if (v->shadowMode == 2) {
@@ -2400,35 +2311,7 @@ void Car::LoadTextures(const std::string& dir)
         v->cubeMap = cube;
         environment->SetTexture(cube, 0x80, 0);
     }
-    // inline-budget spenders: keep the early-return _Tidy calls out of line (N in 27..37)
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
+    // inline-budget spenders: keep the early-return _Tidy calls out of line (exactly 2; 0-1 and 3+ change the size)
     Bal(1);
     Bal(1);
 }

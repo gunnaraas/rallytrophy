@@ -34,7 +34,7 @@ static char Event1File[] = "Event1File";
 static char Event1Volume[] = "Event1Volume";
 static char Event1Delay[] = "Event1Delay";
 
-struct V2 { float a, b; V2& operator=(const V2& o) { a = o.a; b = o.b; return *this; } };
+struct V2 { float a, b; V2& operator=(const V2& o) { a = o.a; b = o.b; return *this; } void operator*=(const float& f) { a *= f; b *= f; } };
 
 // One surface sound (0x2c bytes).
 struct SurfSlot {
@@ -52,20 +52,25 @@ static __forceinline int RoundF(float v)
     return r;
 }
 
-#define SURF_SET(K, KIND)                                                           \
+// Raw view of the surface sound members (the Stage class is declared elsewhere).
+struct StageSurfaceSounds {
+    char pad[0x1608];
+    SurfSlot roll[16], ground[16], slide[16], brake[16], acc[16];   // 0x1608, 0x18c8, 0x1b88, 0x1e48, 0x2108
+    std::string surfaceName[16];                                    // 0x23c8
+};
+
+#define SURF_SET(SET, KIND)                                                         \
     fx = cfg.GetString(KIND);                                                       \
     if (fx.length() > 1) {                                                          \
-        *(Sample**)((char*)(pm + 88 * K) - 4) = DAT_0056b0b0->LoadSample((base.Str() + fx).c_str());                  \
+        SET.sample = DAT_0056b0b0->LoadSample((base.Str() + fx).c_str());           \
     }                                                                               \
-    pm[88 * K + 0] = *(V2*)&cfg.GetVector2(KIND "PitchRange");                       \
-    pm[88 * K + 1] = *(V2*)&cfg.GetVector2(KIND "PitchMinMax");                     \
-    pm[88 * K + 2] = *(V2*)&cfg.GetVector2(KIND "VolumeRange");                        \
-    pm[88 * K + 3] = *(V2*)&cfg.GetVector2(KIND "VolumeMinMax");                     \
-    pm[88 * K + 4] = *(V2*)&cfg.GetVector2(KIND "Attenuation");                           \
-    pm[88 * K + 0].a *= 0.2777778f;                                                  \
-    pm[88 * K + 0].b *= 0.2777778f;                                                  \
-    pm[88 * K + 2].a *= 0.2777778f;                                                    \
-    pm[88 * K + 2].b *= 0.2777778f;
+    SET.pitchRange = *(V2*)&cfg.GetVector2(KIND "PitchRange");                      \
+    SET.pitchMinMax = *(V2*)&cfg.GetVector2(KIND "PitchMinMax");                    \
+    SET.volRange = *(V2*)&cfg.GetVector2(KIND "VolumeRange");                       \
+    SET.volMinMax = *(V2*)&cfg.GetVector2(KIND "VolumeMinMax");                     \
+    SET.atten = *(V2*)&cfg.GetVector2(KIND "Attenuation");                          \
+    SET.pitchRange *= 0.2777778f; \
+    SET.volRange *= 0.2777778f;
 
 // VC6 std::string layout twin for LoadSounds' mixed out-of-line and inline path operations.
 struct LoadSoundsPath {
@@ -100,16 +105,15 @@ struct LoadSoundsPath {
     unsigned int len, res;
 };
 
-static inline int Bal(int a) { return a; }
-
-// NONMATCHING: RALLYTROPHY 0x415370
-// `base` and `path` use target-shaped string calls via LoadSoundsPath (3302 bytes / 2145 differences). An earlier
+// FUNCTION: RALLYTROPHY 0x415370
+// Was: NONMATCHING. `base` and `path` use target-shaped string calls via LoadSoundsPath (3302 bytes / 2145 differences). An earlier
 // path append wrapper accidentally materialized a temporary std::string and regressed; the direct C-string form is kept.
 // An explicit register self alias regressed to 3394/2219; an explicit std::string cast for operator+ regressed to 3439/2248.
 // Tried 2026-10-30 night: AssignB uses out-of-line Eos, surface loop is 15 passes with length()>=2 (orig cmp 2/jb, count 0xf), event loop bound re-reads this+0x1600, V2 copies direct (449->387 insns); still differs: orig keeps ev/off in frame slots with i in ebx (ours strength-reduces to a pointer in ebx), name/count in memory, and strlen n in esi in AssignB.
 // Tried 2026-11-01 re-pass: 10 discarded Bal(1) at function end (387->345 insns, 3217 vs 3209 bytes; 1-9 and 11+ worse, at start 645); zero-reg int z, volatile name/k/ev/off, fx as LoadSoundsPath (worse 424), loop shapes; still differs: orig has this in esi and zero in ebx (ours swapped), no stack i (i in ebx), frame 0x98 vs 0x9c, n in esi in AssignB.
 // Pass 2026-11-13: surface loop indexes this+0x160c+k*0x2c / this+0x23c8+k (V2* pm, no running pointer; bias and size 3224->3205), event loop `e = ev + i` with `off` kept for the last store, V2 copy via inline operator= (pair-first loads) with the Bal(1) padding removed (needs 0): 343 -> 303 insns differ, 3212 vs 3209 bytes, register-normalised diff lines 364->125; remaining: this in ebx / zero in esi (orig swapped), fmul placement between GetVector2 calls, ev/off slots.
 // Pass 2026-11-15 (r16): event `e` computed after the LoadSample call as ev-slot + off (re-read this+0x15fc), last store via FLD+off (not via e): 303 -> 116 insns, 3209/3209 bytes, this now in esi; remaining: surface pm base ebx = this+0x1620 vs original this+0x1610 (shifting pm by +-1/2 V2, SurfSlot indexing worse), fmul placement in slots 1-4, i/off frame-slot store order.
+// 2026-12-05 (rung 10): EXACT (248 -> 0). The surface sets are five SurfSlot[16] member arrays indexed `roll[k]` (no hand pointer), and the two scales go through an inline `V2::operator*=(const float&)`: the second inline `this` temp at pitchRange is what biases the induction pointer to this+0x1610 (probes: VC6 takes the second-lowest V2 temp address; by-value float f flips this/zero registers). Event loop: plain `events[i]` re-read from the member, no hand `off` (VC6 makes the offset slot itself, initialised after the guard).
 void StageSoundLoader::LoadSounds()
 {
     FLD(int, 0x15f8) = 0;
@@ -138,41 +142,39 @@ void StageSoundLoader::LoadSounds()
         FLD(int, 0x1600) = n;
         AmbientSound* ev = new AmbientSound[n];
         FLD(AmbientSound*, 0x15fc) = ev;
-        int off = 0;
-        for (int i = 0; i < FLD(int, 0x1600); i++, off += 0x88) {
+        for (int i = 0; i < FLD(int, 0x1600); i++) {
             Event1File[5] = (char)i + '1';
             Event1Volume[5] = Event1File[5];
             Event1Delay[5] = Event1File[5];
             path.AssignOut("data/soundfx/", strlen("data/soundfx/"));
             path.AppendCString(cfg.GetString(Event1File));
             Sample* smp = DAT_0056b0b0->LoadSample(path.c_str());
-            AmbientSound* e = (AmbientSound*)(FLD(char*, 0x15fc) + off);
+            AmbientSound* e = &FLD(AmbientSound*, 0x15fc)[i];
             *(Sample**)((unsigned char*)e + 0x70) = smp;
             e->SetSample(smp);
             *(V2*)&e->minTime = *(V2*)&cfg.GetVector2(Event1Delay);
             *(V2*)&e->minVol = *(V2*)&cfg.GetVector2(Event1Volume);
             float rt = (float)(rand() & 0x7fff) * 3.0518509e-05f;
             rt = rt * e->maxTime;
-            *(int*)(FLD(char*, 0x15fc) + off + 0x74) = RoundF(rt * 1000.0f);
+            FLD(AmbientSound*, 0x15fc)[i].timer = RoundF(rt * 1000.0f);
         }
         FLD(int, 0x1604) = 0;
         cfg.Close();
     }
     std::string fx;
+    StageSurfaceSounds* s = (StageSurfaceSounds*)this;
     for (int k = 0; k < 15; k++) {
-        std::string* name = (std::string*)((unsigned char*)this + 0x23c8) + k;
-        V2* pm = (V2*)((unsigned char*)this + 0x160c + k * 0x2c);
-        if (name->length() >= 2) {
+        if (s->surfaceName[k].length() >= 2) {
             base.AssignB("data/global/surfacesounds/");
-            base.AppendString(*name);
+            base.AppendString(s->surfaceName[k]);
             cfg.Define(SurfaceKeys, 0x1e);
             cfg.Load(base.c_str(), true, false, 0);
             base.AssignB("data/soundfx/");
-            SURF_SET(0, "Roll")
-            SURF_SET(1, "Ground")
-            SURF_SET(2, "Slide")
-            SURF_SET(3, "Brake")
-            SURF_SET(4, "Acc")
+            SURF_SET(s->roll[k], "Roll")
+            SURF_SET(s->ground[k], "Ground")
+            SURF_SET(s->slide[k], "Slide")
+            SURF_SET(s->brake[k], "Brake")
+            SURF_SET(s->acc[k], "Acc")
             cfg.Close();
         }
     }

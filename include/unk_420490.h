@@ -106,20 +106,20 @@ public:
     unsigned int res;
 };
 
-// Polymorphic parts owned by a stage entry; the holders expand their destructors inline and call the base destructor
-// 0x4a86d0 out of line.
+// Polymorphic parts owned by a stage entry. The holders are the 0xd4-byte sprite (ctor 0x4a8580): Free deletes their
+// textures, then the holder itself (`delete` runs the out-of-line sprite destructor 0x4a86d0).
 class Poly {
 public:
     virtual ~Poly();
 };
 class Holder1 {
 public:
-    void BaseDtor();                   // 0x4a86d0 (called out of line after the members are deleted by hand)
+    ~Holder1();                        // 0x4a86d0
     Poly* a;
 };
 class Holder2 {
 public:
-    void BaseDtor();                   // 0x4a86d0
+    ~Holder2();                        // 0x4a86d0
     Poly* a;
     Poly* b;
 };

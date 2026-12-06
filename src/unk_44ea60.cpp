@@ -31,6 +31,7 @@ public:
 // Layout constants of the 1024x768 design space (kept as named constants: the original does not fold them).
 static const float A_LEFT = 54.0f;       // title and back text x
 static const float A_TOP = 262.0f;       // first row
+static const float A_TITLEY = 142.0f;    // Slot3 header text y
 static const float DF_RIGHT = 908.0f;    // right-aligned record text x
 static const float A_PITCH = 42.0f;      // row pitch
 static const float A_BACKY = 610.0f;     // back text y
@@ -693,8 +694,8 @@ void SlotMenu::DrawCaret(RenderDevice* device, float x, float y, Color color)
     ((RaceDeviceSlots*)device)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }
 
-// NONMATCHING: RALLYTROPHY 0x450be0
-// Capturing the title device before Print reduces the bounded object diff 358→272 bytes and moves its global load
+// FUNCTION: RALLYTROPHY 0x450be0
+// Was: NONMATCHING (203 bytes differ). Capturing the title device before Print reduces the bounded object diff 358→272 bytes and moves its global load
 // ahead of the float arguments; it currently uses ebp instead of the target's eax. The loop still allocates the
 // label cursor to ebp and index to a stack slot, opposite the target.
 // Tried 2026-10-30 night: 22 variants (no title-device local, pointer cursor with i,p++ in several forms, register/volatile, x/y load order, while loop, arg temps); base stays best at 37 insns; target keeps index in ebp and cursor spilled to [esp+0x14], VC6 always picks the opposite allocation.
@@ -707,6 +708,10 @@ void SlotMenu::DrawCaret(RenderDevice* device, float x, float y, Color color)
 // spilled at [esp+0x14]; ours the reverse). With `ly` at the caret (what the original's slot read says) VC6 caches
 // ly in ebp across Print and spills both index and cursor (723 bytes). Not moved by: explicit MenuLabel* cursors,
 // i/x/y at outer scope, if/else colour, caret temp forms, permute -r 12.
+// 2026-12-05 rung 10 (~250 compiles): EXACT. The index/cursor swap was the caret's skip written as `continue`: with
+// `goto next` (label at the end of the body, same branches) VC6 keeps i in ebp and spills the cursor; the caret then
+// uses the `ly` local (as the original's slot read says), and ly/lx are read before the text->color store. Title
+// position through named constants (A_LEFT, A_TITLEY): the original loads the constant before the scale (reloccheck).
 // original: FUN_00450be0 (vtable slot 3, Draw)
 void SlotMenu::Slot3(int skipPresent)
 {
@@ -719,7 +724,7 @@ void SlotMenu::Slot3(int skipPresent)
         text->SetColorObj(Color(DAT_00508bfc));
         text->scaleX = DAT_0056aea8 * 2.0f;
         text->scaleY = DAT_0056aeac * 2.0f;
-        text->Print(DAT_0056b0ac, 54.0f * DAT_0056aea8, 142.0f * DAT_0056aeac, FUN_00405380(0x16f), 0, 1.0f, 1.0f);
+        text->Print(DAT_0056b0ac, A_LEFT * DAT_0056aea8, A_TITLEY * DAT_0056aeac, FUN_00405380(0x16f), 0, 1.0f, 1.0f);
         text->SetScale(DAT_0056aea8, DAT_0056aeac);
         game->FUN_00435de0(480.0f, 240.0f);
         game->FUN_00435f50(480.0f, 590.0f);
@@ -728,9 +733,9 @@ void SlotMenu::Slot3(int skipPresent)
             int selected = (i == sel);
             Color col;
             col.value = selected ? DAT_00508c0c : DAT_00508c04;
-            text->color = col.value;
             float ly = labels[i].y;
             float lx = labels[i].x;
+            text->color = col.value;
             text->Print(DAT_0056b0ac, lx, ly, labels[i].text.c_str(), 0, 1.0f, 1.0f);
             if (i == sel && editing) {
                 int elapsed = timeGetTime() - clock;
@@ -739,7 +744,7 @@ void SlotMenu::Slot3(int skipPresent)
                     caretOn = 1;
                 } else if (elapsed >= 120) {
                     if (!caretOn) {
-                        continue;
+                        goto next;
                     }
                     clock = timeGetTime();
                     caretOn = 0;
@@ -747,9 +752,10 @@ void SlotMenu::Slot3(int skipPresent)
                 if (caretOn) {
                     lx = text->GetWidth(labels[i].text.c_str(), 0) + lx;
                     col.value = 0xffffff;
-                    DrawCaret(DAT_0056b0ac, lx, labels[i].y, col);
+                    DrawCaret(DAT_0056b0ac, lx, ly, col);
                 }
             }
+        next:;
         }
         if (m_selected > 1) {
             DrawField(m_selected - 2);

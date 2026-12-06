@@ -98,12 +98,21 @@ void Sky::SetBase(const char* path, TextureLoader* loader, float scale_)
     hasBase = 1;
 }
 
+// The render-state words of a sprite from +0x10 (unk10, unk14, unk18, ...).
+static __forceinline int* SpriteStates(Sprite* s)
+{
+    return &s->unk10;
+}
+
 // original: FUN_00475b20
-// NONMATCHING: RALLYTROPHY 0x475b20
-// built 219 = original size, 100 bytes differ (was 213, 190): the original reloads layerCount after the Load call; the
-// compiler kept it in a register until the increment went through a `Sky* s = this; s->layerCount++;` alias (2026-12-03).
-// Left: the original loads p0-p2 after Load and stores them after the zero stores (we store p0-p2 straight after the
-// call and reload layerCount early). Tried: param locals, reversed/regrouped param stores, ++ placement, int* alias.
+// FUNCTION: RALLYTROPHY 0x475b20
+// Was: NONMATCHING, 219 bytes, 100 differing: layerCount reloaded only through a `Sky* s = this` alias (fakematch),
+// p0-p2 stored before the zero stores.
+// 2026-12-05 (rung 10): exact. VC6 keeps a store in source order (and the layerCount reload after it) when its address
+// comes from an inline function's returned pointer plus an offset, as with Sprite's SpriteColor operator float*. The
+// five parameters are an indexable SkyParams (operator float*): 100 -> 35 bytes, no alias needed. The 1.00 build
+// (0x46ffb0) has the same shape with its last state store (unk24 = 4) pinned the same way, so the last state store
+// before the parameters goes through such a pointer in both builds; its real type is unknown (SpriteStates steers it).
 void Sky::AddLayer(const char* path, TextureLoader* loader, float p0, float p1, float p2, float p3, float p4)
 {
     SkyLayer& layer = layers[layerCount];
@@ -128,14 +137,13 @@ void Sky::AddLayer(const char* path, TextureLoader* loader, float p0, float p1, 
     layer.unk98 = 0xf;
     layer.unk20 = 4;
     layer.unk24 = 1;
-    layer.unk18 = 2;
-    layer.param0 = p0;
-    layer.param1 = p1;
-    layer.param2 = p2;
-    layer.param3 = p3;
-    layer.param4 = p4;
-    Sky* s = this; // fakematch: alias makes VC6 reload layerCount after Load (closes the 6-byte size gap)
-    s->layerCount++;
+    SpriteStates(&layer)[2] = 2; // unk18; fakematch: pins it ahead of the parameter stores (see above)
+    layer.params[SkyParams::Scale] = p0;
+    layer.params[SkyParams::AlphaExponent] = p1;
+    layer.params[SkyParams::OffsetGain] = p2;
+    layer.params[SkyParams::Parallax] = p3;
+    layer.params[SkyParams::RotationGain] = p4;
+    layerCount++;
 }
 
 extern const float kHalfPi; // 0x4e1b28
@@ -200,6 +208,7 @@ void Sky::Render(SkyDevice* device, Camera* camera)
 // arg-push scheduling around the quad block (helpers for A/B and P stores: no gain), tx/ty order, s CSE (orig `fst s`).
 // 2026-12-03: hoisting camera->fov / eyePosition into locals, Camera& ref, early visibility load: no swap (fov hoist 1440 bytes, worse).
 // Tried before: Sub x2 via POD twin PV; Length sum order z,x,y; vw/vh/vx/vy permutations; iw/ih reorders; kEight global.
+// 2026-12-05 (math.h f-wrapper sweep): sqrtf/powf/cosf/sinf over 4 sites: no gain (powf 552 bytes same, sqrtf 1441-size 1439, worse); not kept.
 void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
 {
     int hasLens = camera->hasLens;
@@ -270,18 +279,18 @@ void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
     Vec2 P, A, B;
     for (int i = last; i >= 0; i--) {
         SkyLayer* l = &layers[i];
-        float e = l->param1;
+        float e = l->params[SkyParams::AlphaExponent];
         float v = (float)pow(a, e) * t * 255.0f;
         int c = FloatToInt(v);
         color.a = color.b = color.g = color.r = (BYTE)c;
         if ((BYTE)c > 2) {
-            float s = g * l->param2 + 1.0f;
-            s = s * l->param0 * 0.5f;
+            float s = g * l->params[SkyParams::OffsetGain] + 1.0f;
+            s = s * l->params[SkyParams::Scale] * 0.5f;
             float ty = s * y;
             float tx = s * prev;
-            P.x = corner.x * l->param3 + half.x;
-            P.y = corner.y * l->param3 + half.y;
-            float ang = phase * l->param4;
+            P.x = corner.x * l->params[SkyParams::Parallax] + half.x;
+            P.y = corner.y * l->params[SkyParams::Parallax] + half.y;
+            float ang = phase * l->params[SkyParams::RotationGain];
             float cs = (float)cos(ang);
             float sn = (float)sin(ang);
             A.x = cs * tx;

@@ -1,5 +1,7 @@
 // Wheel (0x46c2c0-0x46d6ef, vtable 0x4e1ee8): one tyre of a Car. Map: analysis/range-46a8a0.md section 4.
 #include "unk_481390.h"
+#include "x87_xform.h"
+#include "x87_cross.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "unk_47c460.h"
@@ -107,72 +109,6 @@ static float Pacejka(float x, float B, float C, float D, float E);
     __asm faddp st(5), st \
     __asm faddp st(3), st \
     __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+4] \
-    __asm fstp dword ptr [eax+8]
-// The same with the translation taken from the fourth row of the matrix.
-#define WHEEL_XFORM_ROW() \
-    __asm mov ecx, point \
-    __asm mov edx, matrix \
-    __asm mov eax, result \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+16] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+20] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+24] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+32] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+36] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+40] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [edx+48] \
-    __asm fxch st(1) \
-    __asm fadd dword ptr [edx+52] \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [edx+56] \
-    __asm fxch st(1) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+8] \
-    __asm fstp dword ptr [eax+4]
-// Cross product *result = *a x *b as the original's hand-written x87 block.
-#define WHEEL_CROSS() \
-    __asm mov ecx, a \
-    __asm mov edx, b \
-    __asm mov eax, result \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx] \
-    __asm fxch st(2) \
-    __asm fsubp st(5), st \
-    __asm fsubp st(3), st \
-    __asm fsubp st(1), st \
     __asm fxch st(2) \
     __asm fstp dword ptr [eax] \
     __asm fstp dword ptr [eax+4] \
@@ -326,6 +262,8 @@ static inline void WheelAddTorque(float* t, const Vec3& v) { float x = t[0]; t[0
 // (target asm pointer temporaries share slots with float locals), x87 lifetimes, and store scheduling.
 // Tyre forces of one wheel: contact patch velocity, relaxed slip ratio/angle, Pacejka lateral and longitudinal
 // force with a friction-circle limit, low-speed stiction, and the reaction applied to the car body.
+// 2026-12-05 (math.h f-wrapper sweep): 2857 -> 2847 bytes, size 3509 -> 3505 (orig 3573), 553 -> 545 insdiff lines: sqrtf/sinf/cosf/atanf for 11 of 12 `(float)sqrt/sin/cos/atan(..)` sites (greedy over singles; the remaining (float)atan site stayed). Not exact.
+// 2026-12-05 (asm->inline-helper sweep): inertia transform and cross as X87Xform/X87Cross calls with direct arguments (the point2/matrix2/result2 and a/b/result pointer locals were the hand-written parameter homes): insdiff --norm 547 -> 491 lines, 2847 bytes / 3505 size unchanged; WHEEL_XFORM_ROW/WHEEL_CROSS macros dropped. Not kept: X87XformT for the contact point (547, 3508), a file-local rotation helper for axle/forward (490 lines but 2854 bytes).
 void Wheel::UpdateForces()
 {
     unk268 = unk264;
@@ -364,7 +302,7 @@ void Wheel::UpdateForces()
         if (lonLen2 < 0.0001f) {
             lon = forwardW;
         } else {
-            float inv = 1.0f / (float)sqrt(lon.y * lon.y + lon.z * lon.z + lx2);
+            float inv = 1.0f / sqrtf(lon.y * lon.y + lon.z * lon.z + lx2);
             lon.x = inv * lon.x;
             lon.y = inv * lon.y;
             lon.z = inv * lon.z;
@@ -374,7 +312,7 @@ void Wheel::UpdateForces()
         if (latLen2 < 0.0001f) {
             lat = *(Vec3*)up * *(const RotMatrix*)body->rotation;
         } else {
-            float inv = 1.0f / (float)sqrt(latLen2);
+            float inv = 1.0f / sqrtf(latLen2);
             lat.x = inv * lat.x;
             lat.y = inv * lat.y;
             lat.z = inv * lat.z;
@@ -386,7 +324,7 @@ void Wheel::UpdateForces()
         if (!(c < 1.0f)) {
             c = 1.0f;
         }
-        float camber = (float)sqrt(1.0f - c * c);
+        float camber = sqrtf(1.0f - c * c);
         if (axleW.z * normal.z + axleW.y * normal.y + axleW.x * normal.x > 0.0f) {
             camber = -camber;
         }
@@ -396,7 +334,7 @@ void Wheel::UpdateForces()
         float L = load * 0.001f;
         float L2 = L * L;
         float stiffLat = L2 * S->p10 + L * S->p14;
-        float peakLat = (float)sin(2.0 * atan(L / S->loadRef)) * S->peakScale;
+        float peakLat = sinf(2.0 * atan(L / S->loadRef)) * S->peakScale;
         float stiffLon = L2 * S->p28 + L * S->p2c;
         float peakLon = L * S->p34 + S->p30;
         float peakLat2 = L * S->p3c + S->p38;
@@ -442,7 +380,7 @@ void Wheel::UpdateForces()
             unk2f4 = (1.0f - blendSpeed) * (float)(latVel / (fabs(lonVel) + 0.0099999997764825821)) + unk2f4 * blendSpeed; // the original's double is (double)0.01f
         }
         float slipTan = unk2f4;
-        float alpha = (float)atan(slipTan);
+        float alpha = atanf(slipTan);
         unk2fc = alpha;
         float latSlipN = slipTan * invLoad * peakLat;
 
@@ -466,16 +404,16 @@ void Wheel::UpdateForces()
         fy = load * S->latScale * fy * peakLat2;
 
         // Combined slip, friction circle.
-        float comb = (float)sqrt(latSlip * latSlip + slipRatioN * slipRatioN);
+        float comb = sqrtf(latSlip * latSlip + slipRatioN * slipRatioN);
         unk294 = comb;
         float blend;
         if (comb > 6.2831855f) {
             blend = 1.0f;
         } else {
-            blend = (ratio + 1.0f) * 0.5f - (0.5f - ratio * 0.5f) * (float)cos(comb * 0.5f);
+            blend = (ratio + 1.0f) * 0.5f - (0.5f - ratio * 0.5f) * cosf(comb * 0.5f);
         }
         float g = Pacejka(comb, 0.714f, 1.4f, 1.0f, -0.2f);
-        float h = (float)sqrt(blend * blend * slipTan * slipTan + slipRatio * slipRatio);
+        float h = sqrtf(blend * blend * slipTan * slipTan + slipRatio * slipRatio);
         if (h < 0.001f) {
             h = 0.001f;
         }
@@ -485,7 +423,7 @@ void Wheel::UpdateForces()
         if ((*(int*)&rest & 0x80000000) != 0) {
             latN = 0.0f;
         } else {
-            latN = (float)sqrt(rest);
+            latN = sqrtf(rest);
         }
         if (!(alpha < 0.0f)) {
             latN = -latN;
@@ -503,7 +441,7 @@ void Wheel::UpdateForces()
         }
         unk310 = load * unk31c * unk310 * peakLat2;
         unk314 = unk328 * unk318 * load * peakLon;
-        torqueB.z = (float)fabs((float)sin(alpha) * latForce) * S->alignScale;
+        torqueB.z = (float)fabs(sinf(alpha) * latForce) * S->alignScale;
         if ((*(int*)&spin & 0x80000000) != 0) {
             torqueB.z = -torqueB.z;
         }
@@ -521,7 +459,7 @@ void Wheel::UpdateForces()
                 slip += slipSpeed0 * lon;
                 dir = slip;
                 float lq = slip.z * slip.z; lq = slip.y * slip.y + lq; lq = slip.x * slip.x + lq;
-                float len = (float)sqrt(lq);
+                float len = sqrtf(lq);
                 if (len > 0.00001f) {
                     float inv = 1.0f / len;
                     dir.x = slip.x * inv;
@@ -531,21 +469,8 @@ void Wheel::UpdateForces()
                 Vec3 r, axis, tmp;
                 r = contact - *(Vec3*)body->centre;
                 axis = FUN_004203e0(r, dir);
-                const float* matrix2 = body->inertia;
-                const float* point2 = (const float*)&axis;
-                float* result2 = (float*)&tmp;
-                {
-                    const float* point = point2;
-                    const float* matrix = matrix2;
-                    float* result = result2;
-                    WHEEL_XFORM_ROW();
-                }
-                {
-                    const float* a = (const float*)&tmp;
-                    const float* b = (const float*)&r;
-                    float* result = (float*)&axis;
-                    WHEEL_CROSS();
-                }
+                X87Xform((float*)&tmp, (const float*)&axis, body->inertia);
+                X87Cross((float*)&axis, (const float*)&tmp, (const float*)&r);
                 float effInv = body->invMass + (axis.z * dir.z + axis.y * dir.y + axis.x * dir.x);
                 float k = load * len / (body->mass * effInv * 9.81f);
                 if (latStick) {

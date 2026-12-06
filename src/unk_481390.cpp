@@ -6,6 +6,7 @@
 #include "dplay8.h"
 #include <stdlib.h>
 #include <string.h>
+#include "debug_log.h"
 
 #pragma auto_inline(off)
 unsigned int PlayerVector::Size() const { return size(); }
@@ -378,33 +379,39 @@ void FormatTime(int time, char* text)
     text[8] = 0;
 }
 
-// NONMATCHING: RALLYTROPHY 0x4822b0
-// Built 306 / original 309 bytes: the original computes minutes / 10 right after minutes and keeps it in ebp for the
+// FUNCTION: RALLYTROPHY 0x4822b0
+// Was: Built 306 / original 309 bytes: the original computes minutes / 10 right after minutes and keeps it in ebp for the
 // tens digit; ours defers that division (tried declaration order, started = i, locals for every digit).
 // 2026-12-04 overnight: ~40 new variants; q, tens, ones order -> 308 bytes / 149 differing (was 306 / 274); the original order is q, ones, tens but ours then defers q behind the ones idiv. int tens/ones locals only; `short tens` reaches 309 (101 differing) but is steering, not kept. Types, positions of i/text[0], minutes - q*10, inline minutes/10 all tried.
 // Same lever as FormatSessionTime 0x486be0: the deferred q = minutes / 10 survives every declaration-order/temp form tried.
 // 2026-12-04 (merge test): the FormatSessionTime dead clamp `if (tensOfMinutes > 9) tensOfMinutes = 9;` after the tens line or after the ones line gives 308 / 138 differing (not exact, not kept); the 1-byte size gap needs another lever first.
+// 2026-12-04 rung 10: exact. The 1-byte gap was `add bl,0x30` (3 bytes) vs `add al,0x30` (2): the original sets
+// started = 1 at the top of the ones block, so al stays live and the ones digit goes through bl. With that, the
+// FormatSessionTime 0x486be0 shape (q, ones, tens; dead clamp; started = 1 first in the tens block) matches.
 void FormatTimeDelta(int time, char* text)
 {
-    int minutes = time / 60000;
-    int tensOfMinutes = minutes / 10;
-    int tens = tensOfMinutes % 10;
-    int ones = minutes % 10;
     int i = 1;
     text[0] = '+';
+    int minutes = time / 60000;
+    int tensOfMinutes = minutes / 10;
+    int ones = minutes % 10;
+    int tens = tensOfMinutes % 10;
+    // fakematch: dead clamp (after the only use of tensOfMinutes); its extra use orders the minutes / 10 first.
+    if (tensOfMinutes > 9)
+        tensOfMinutes = 9;
     int secTens = time / 10000 % 6;
     int secOnes = time / 1000 % 10;
     int hundredths = time / 100 % 10;
     int thousandths = time / 10 % 10;
     char started = 0;
     if (tens > 0) {
+        started = 1;
         text[i++] = tens + '0';
-        started = i;
     }
     if (ones > 0 || started) {
+        started = 1;
         text[i++] = ones + '0';
         text[i++] = ':';
-        started = 1;
     }
     if (secTens > 0 || started) {
         text[i++] = secTens + '0';
@@ -801,8 +808,8 @@ void NetRace::OnReceive(Player* sender, const BYTE* data, DWORD size)
     }
 }
 
-// NONMATCHING: RALLYTROPHY 0x482ce0
-// 2026-11-18 (not kept): the original keeps one int in ebp (loaded from the 2nd parameter at entry, `mov ebp,K ... mov eax,ebp` at each exit, timeGetTime result in ebp). Reusing the parameter (`size = K; return size;`, `size = timeGetTime()`) or a `length = size` local in every return shape (per-case return, break, goto, mixed tails; ~25 compiles) never enregisters it: norm 97 -> 88 but raw 167 -> 184, and the timer case would need size restored, so nothing kept.
+// FUNCTION: RALLYTROPHY 0x482ce0
+// Was: 2026-11-18 (not kept): the original keeps one int in ebp (loaded from the 2nd parameter at entry, `mov ebp,K ... mov eax,ebp` at each exit, timeGetTime result in ebp). Reusing the parameter (`size = K; return size;`, `size = timeGetTime()`) or a `length = size` local in every return shape (per-case return, break, goto, mixed tails; ~25 compiles) never enregisters it: norm 97 -> 88 but raw 167 -> 184, and the timer case would need size restored, so nothing kept.
 // 2026-12-03: now 740 vs 739; address-taken length (`int* out = &length`), volatile length, split declaration: no change / worse.
 // 2026-12-04 (size-gap pass, ~38 compiles, none kept): unsigned/register/DWORD length, split declaration, default case (break/return/length=size), do-while wrap, switch on cached type, pointer copy of data, `length = timeGetTime()` shared with the timer value, `int& length = size`, size reused as result, dead reads of length (case 4 compare, trailing test), pointer-written length: all stay 740/513 differing (or worse, 748-756); the constants still fold into the returns and ebp never holds the result.
 // 744 vs 739 bytes. The original keeps the result in ebp (loaded with `size`
@@ -813,6 +820,10 @@ void NetRace::OnReceive(Player* sender, const BYTE* data, DWORD size)
 // nested inlining stops vector::size from inlining).
 // Tried 2026-10-30 night: ~20 variants (early/late result assignment, goto-done, volatile/reference result, size reused as result, unsigned switch, dummy locals); result constants still fold into returns instead of living in ebp, 52 insns differ; all 128 splits of return K vs length=K;break across the 7 cases (the Player::FUN_00491490 form) compile to identical bytes (52 differ, 127=all-return gives 55), as do `length=K; return length;`, `return length=K;`, and do/while wrapping.
 // Tried 2026-10-31 re-pass: case 6 as an inline loop with no null test (matches the original; 52->50); ~18 more variants (size as result with return/break/(size=K), uninit length + default, register/unsigned/goto-done, type local, dead size store): ebp still never holds the result, constants fold into returns; the only remaining case-6 diff (strcpy dest spilled to [esp+0x18]) is a consequence of ebp being busy in the original.
+// 2026-12-04 rung 10: exact. The result lives in ebp because cases 5 and 6 set `length` at their top (case 5 before
+// the m_localPlayer test, case 6 before Lock: the original's `mov ebp,K` positions), not after the work; case 2 reads
+// data[2] in the loop condition (no count local), which puts the time in ebp and the id in eax. The restored 1.00
+// log in case 4 is byte-neutral.
 // Handles one race message; returns its size.
 int NetRace::OnMessage(const BYTE* data, int size)
 {
@@ -859,11 +870,10 @@ int NetRace::OnMessage(const BYTE* data, int size)
     }
     case 2: {
         DWORD now = timeGetTime();
-        int count = data[2];
         DWORD id = m_localPlayer->id;
         unk878 = now;
         unk87c = 1;
-        for (int i = 0; i < count; i++) {
+        for (int i = 0; i < data[2]; i++) {
             if (((DWORD*)(data + 3))[i] == id) {
                 unk878 = ((WORD*)(data + 0x1b))[i] + now;
                 break;
@@ -888,10 +898,12 @@ int NetRace::OnMessage(const BYTE* data, int size)
         break;
     }
     case 4:
+        DEBUG_LOG("-RTNET_HCMD_SYNC: %i", *(short*)(data + 2));
         unk870 = *(short*)(data + 2);
         length = 4;
         break;
     case 5:
+        length = 0xb;
         if (m_localPlayer) {
             Lock();
             m_localPlayer->unk1830 = *(int*)(data + 2);
@@ -899,9 +911,9 @@ int NetRace::OnMessage(const BYTE* data, int size)
             unk858 = 1;
             Unlock();
         }
-        length = 0xb;
         break;
     case 6: {
+        length = 0x4f;
         Lock();
         for (unsigned int i = 0; i < m_players.size(); i++) {
             if (m_players[i]->id == *(DWORD*)(data + 2)) {
@@ -912,7 +924,6 @@ int NetRace::OnMessage(const BYTE* data, int size)
             }
         }
         Unlock();
-        length = 0x4f;
         break;
     }
     }

@@ -11,21 +11,20 @@ extern char DAT_004ff5d0[];            // "Track1Rate1" (digits patched)
 extern int DAT_00501460;
 extern int DAT_0050132c;
 
-// NONMATCHING: RALLYTROPHY 0x490950
-// built 0x5f vs orig 0x5e bytes: original keeps -5000 in edx with immediate zero stores and walks the loop from
-// received[0] (+0xb9c for pending); VC6 re-materialises -5000, xors a zero register and walks from pending[0].
-// 2026-12-03: now 87 vs 94 bytes, 73 differ (the loop is identical; only the prologue differs: original holds eax=-6000 and
-// edx=-5000 together so no register is free for a zero and the three zero stores stay immediates). Tried ~30 shapes: chained
-// assignments, int locals for the constants, store/decl order, reading time back for unkb88, bool for unk1768: all 73.
+// FUNCTION: RALLYTROPHY 0x490950
+// Was: NONMATCHING (original holds -6000 in eax and -5000 in edx together, zero stores as immediates; ~30 shapes all 73).
+// 2026-12-05 (rung 10): exact. Evidence: 1.00 inlines this into both Player ctors with stores in the order time, 173c,
+// 1738, b88, b8c, 1724; that order keeps both constants live, and unkba0 = 0 ahead of them leaves no free register for
+// a zero (25 of 84 zero placements match; all put unkba0 first).
 void SampleBuffer::Reset()
 {
+    unkba0 = 0;
+    time = -5000;
     unk173c = -6000;
     unk1738 = -6000;
+    unkb88 = -5000;
     unkb8c.value[0] = -6000;
     unk1724.value[0] = -6000;
-    time = -5000;
-    unkb88 = -5000;
-    unkba0 = 0;
     count = 0;
     unk1768 = 0;
     for (int i = 0; i < 32; i++) {
@@ -478,7 +477,14 @@ void Player::FUN_00491620(const void* packet)
     Unlock();
 }
 
-// NONMATCHING: RALLYTROPHY 0x491490
+// FUNCTION: RALLYTROPHY 0x491490
+// Was: NONMATCHING (384 vs 388, 16 insns: Stage spill to the size slot and the delta conditional not reproduced).
+// Handles one network message about this player and returns its length.
+// 2026-12-05 (rung 10): exact. Evidence: the 1.00 twin (0x48ba30, with debug logs) has the plain if-form `delta = time;
+// if (sections > 0) delta -= ...` and reads the 8-byte appearance like a memcpy. The lever: case 2 reads the existing
+// MsgStage struct (11 bytes = the return value) and delta re-reads msg->time instead of copying a `time` local, so VC6
+// cannot fold the copy into the subtraction and keeps delta live (spilling the Stage); case 3 is memcpy(appearance).
+// Old history:
 // 2026-11-12 (sizegap): original spills ebp to [esp+0x18] around the per-section block and lays the ternary out without the jmp; if/else, ternary-in-store, prev temp, total computed late/inline, stage reload, split store order: none below 16 insns (base).
 // 388 vs 388 bytes, logic complete. The original keeps `size` in eax from the start (the default case
 // returns it) and switches on ecx; case 2 then differs in register allocation (time/total swapped,
@@ -487,7 +493,6 @@ void Player::FUN_00491620(const void* packet)
 // Tried 2026-10-31 re-pass: ~34 more variants (volatile spill of Stage into the size slot via *(Stage* volatile*)&size, element-in-local for the delta sub, case 3 temp/volatile-store copies, decl/statement order of total/distance/time, size-as-return); none beat 25 insns differ; the volatile spill gets the [esp+0x18] store but then total/time registers and the idiv-region ordering diverge (stage ends in ecx/eax not ebp).
 // 2026-12-03: 30 more shapes of the `delta -=` conditional (if/ternary/!(<=)/idx local/decl order/pointer): the ternary stays best (384, 16 insns); the if forms drop to 380/25.
 // 2026-11-15 (round 17): case 3 load-order locals, if-form/goto/pointer-out/combined-expression delta: none below 16 insns.
-// Handles one network message about this player and returns its length.
 // 2026-11-11: the lap delta as `delta -= sections > 0 ? unk1884[...] : 0` puts time in edi and total in esi as in the
 // original (25 -> 16 insns, 384 vs 388). Left: the original keeps delta in eax across the test, computes the index in
 // ebp (spilling the Stage to the size slot) and skips the subtraction when sections <= 0; 40 shapes of the
@@ -510,37 +515,35 @@ int Player::FUN_00491490(const void* data, int size)
         Unlock();
         return 0x18;
     case 2: {
+        const MsgStage* msg = (const MsgStage*)p;
         Lock();
-        int total;
-        float distance = *(float*)(p + 7);
-        int time = *(int*)(p + 3);
-        int split = p[2];
-        unk1884[1 + split] = time;
-        unk1a18 = split + 1;
+        float distance = msg->unk7;
+        unk1884[1 + msg->stage] = msg->time;
+        unk1a18 = msg->stage + 1;
         unk1a20 = distance;
         Stage* stage = DAT_00501450->m_stage;
         int perSection = stage->unk130c;
-        total = DAT_00501468 * perSection;
+        int total = DAT_00501468 * perSection;
         if (unk1a18 % perSection == 0) {
             int sections = unk1a1c;
-            int delta = time;
-            delta -= (sections > 0) ? unk1884[sections * perSection] : 0;
+            int delta = msg->time;
+            if (sections > 0)
+                delta -= unk1884[sections * perSection];
             unk1884[(0x19f0 - 0x1884) / 4 + sections] = delta;
             unk1a1c++;
         }
         if (unk1a18 >= total) {
             int index = stage->stageCount;
             unk30 = 1;
-            (&unk1a24)[index] = time;
+            (&unk1a24)[index] = msg->time;
             unk1a50 = index;
         }
         Unlock();
-        return 0xb;
+        return sizeof(MsgStage);
     }
     case 3:
         Lock();
-        unk17e0 = *(int*)p;
-        unk17e4 = *(int*)(p + 4);
+        memcpy(appearance, data, sizeof(appearance));
         unk17e8 = 1;
         Unlock();
         return 8;

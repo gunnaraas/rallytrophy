@@ -1,5 +1,6 @@
 #include "unk_4b5140.h"
 #include <math.h>
+#include "x87_xform.h"
 
 // Constants verified in the executable: 0x4e1348 = 1, 0x4e134c = 0,
 // 0x4e138c = 0.5; DAT_00502430 is the cyclic index table {1, 2, 0}.
@@ -87,6 +88,8 @@ BasisMatrix::BasisMatrix(const FV3& a,const FV3& b,const FV3& c)
 // NONMATCHING: RALLYTROPHY 0x4b5490
 // this = this * o (row vectors). The original is a hand-scheduled x87 loop (inline assembly in the source); the
 // compiler's own loop code differs.
+// 2026-12-06 (rung 10): frame `push ecx; mov [ebp-4],ecx; mov ecx,[ebp-4]` is a hand-written asm body (Codex had the exact
+// asm 2026-10-26); 1.00 identical. Unrolled-j countdown 152/173, 164 differing; per-input accumulators 206, 199. Not kept.
 void Mat4::Mul(const Mat4& o)
 {
     for (int row = 0; row < 4; row++) {
@@ -102,6 +105,8 @@ void Mat4::Mul(const Mat4& o)
 // Original is a hand-scheduled x87 loop (inline assembly in the source).
 // 2026-12-04 (rung 3): the unrolled-j + countdown form from SceneTransform::Multiply gave 130/145, 135 differing
 // (1 worse than the j loop), so it was not kept.
+// 2026-12-06 (rung 10): same asm-body frame as Mat4::Mul (this homed at [ebp-4], ebx loop counter); 1.00 identical; no
+// shared helper does this row loop. Left as C++.
 void Mat4Local::Multiply(const float* a, const Mat4Local& b)
 {
     float* r = m;
@@ -122,6 +127,7 @@ void Mat4Local::Multiply(const float* a, const Mat4Local& b)
 // pointer vs index rows): best 120/137 bytes, 128 differing; original is a hand-written asm frame (ecx spilled to
 // [ebp-4], a0..a2 reloaded per product) that VC6 codegen never produces. Unrolled j + countdown (110 -> 120) not kept: the original is inline asm, so
 // a closer size is meaningless and the plain loop reads better.
+// 2026-12-06 (rung 10): 1.00 identical; no shared helper fits (X87Xform/X87XformT store translation-added rows). Left as C++.
 void SceneTransform::Multiply(const SceneTransform* other)
 {
     const float* o = other->m;
@@ -181,13 +187,13 @@ void RawMatrix::FromAxisAngle(const Vec3& axis, float angle)
 // NONMATCHING: RALLYTROPHY 0x4b5850
 // Row vector times a 3x3 rotation plus the translation row. The original reads the matrix through the ADDRESS OF
 // the pointer parameter (`lea edx, [ebp+0xc]`, inline-assembly bug), so it multiplies by stack words instead of
-// *mat; `&mat` below reproduces that. The original's frame (hand-written asm body) is not reproduced.
+// *mat; `&mat` below reproduces that. The x87 body is the X87Xform schedule instruction for instruction; only the
+// argument setup and the three result stores (named `r` slots in the original's own asm) differ.
+// 2026-12-06 (rung 10): plain C++ body (123/149, 141 differing, insdiff --norm 80) -> X87Xform helper (154/149, 118
+// differing, 20 lines). With mat->m instead of &mat it is 148/149, 52 differing, but that would fix the original's bug.
 ScenePoint PtRot::Rot(const Mat4* mat)
 {
-    const float* m = (const float*)&mat;
     ScenePoint r;
-    r.x = x * m[0] + y * m[4] + z * m[8] + m[12];
-    r.y = x * m[1] + y * m[5] + z * m[9] + m[13];
-    r.z = x * m[2] + y * m[6] + z * m[10] + m[14];
+    X87Xform(&r.x, &x, (const float*)&mat);
     return r;
 }

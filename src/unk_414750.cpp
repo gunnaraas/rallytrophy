@@ -81,81 +81,81 @@ struct TrkVec { float x, y, z; ~TrkVec() {} TrkVec operator-(const TrkVec& o) co
 
 // Appends a track point at the body's current position once it is more than 10 units from the last one.
 // NONMATCHING: RALLYTROPHY 0x4149d0 (built ~300 vs orig 324 bytes; orig keeps obj/body in edi/eax and x*x live on the x87 stack across the sqrt, built folds differently and picks other registers; tried local refs, Size() helper, repeated sum expressions, xx temp; 12-03: all 36 term-order permutations of the len2/sqrt expressions, body/m local (shrinks to 313-316), obj alias, TrackPoint* last: no change; 12-03b: size gap closed (322 -> 324) by `100.0f < expr` inside an if-block with the sum written twice (no len2 local, no early return), 261 -> 248 differing bytes; the orig still keeps x*x live across the sqrt and the Size() inline/regalloc differs; also tried 36 compare/sqrt term-order pairs, L2() forceinline helper, double len2; round 2: float/double xx temp with 4 compare x 2 sqrt groupings, !(.. <= 100.0f) form (322), TrackVec& pts ref (300), obj local (251), both (302): none below 248)
+// 12-05 rung 10: 248 -> 126 differing bytes (built 296 vs 324): every integer instruction now matches. Levers: push_back (VC6 vector insert(end(), x): pts.last read through &pts), `int i = n - 1` (lea n*9-9; shl 3 offset kept apart from the base), a `p = pts.first` local for the first access and `pts.first[i]` for the second (base in ebp, no reload after the call), body read once through a local, `tp.index = n` before the memcpy (n in esi, obj in edi), compare summed z, y, x. Left: the sqrt. The original keeps the compare's x*x on the x87 stack and recomputes y*y and z*z from y and z loaded once as values, which VC6 only emits here when y and z are double-converted operands (`d.x * d.x + Sq(d.y, d.z)` with an inline Sq(double a, double b) gets within one fxch, 325 bytes); plain float forms (72 sum shapes, Len helpers with by-value/ref/float* args, float locals, xx temp) all CSE the whole sum.
 void TrackOwner::AddPoint()
 {
     int n = pts.Size();
-    TrkVec pos = {obj->body->m[12], obj->body->m[13], obj->body->m[14]};
-    TrackPoint& last = pts.first[n - 1];
-    TrkVec d = pos - *(TrkVec*)last.pos;
-    if (100.0f < d.x * d.x + d.y * d.y + d.z * d.z) {
+    int i = n - 1;
+    TrackObj* o = obj;
+    TrackBody* body = o->body;
+    TrkVec pos = {body->m[12], body->m[13], body->m[14]};
+    TrackPoint* p = pts.first;
+    TrkVec d = pos - *(TrkVec*)p[i].pos;
+    if (d.z * d.z + d.y * d.y + d.x * d.x > 100.0f) {
         TrackPoint tp;
-        memcpy(&tp, obj->body->m, 0x40);
-        tp.distance = (float)sqrt(d.x * d.x + d.y * d.y + d.z * d.z) + last.distance;
         tp.index = n;
-        pts.Insert(pts.last, 1, &tp);
+        memcpy(&tp, o->body->m, 0x40);
+        tp.distance = (float)sqrt(d.x * d.x + d.y * d.y + d.z * d.z) + pts.first[i].distance;
+        pts.push_back(tp);
     }
 }
 
-struct CpVec {                            // vector<Checkpoint*> as laid out by VC6
-    int pad0;
-    Checkpoint** first;                   // 4
-    Checkpoint** last;                    // 8
-    Checkpoint** end;                     // 0xc
-};
 struct CpCell {
     BYTE unk0[0x30];
-    CpVec cps;                            // 0x30 (cell+0x3c)
+    std::vector<Checkpoint*> cps;         // 0x30 (cell+0x3c)
 };
 struct CpSection {                        // a stage cell: the checkpoints that pass through it
     BYTE unk0[0xc];
     CpCell cell;                          // 0xc
 };
+struct CpTable {                          // the stage's checkpoint array (filled by LoadReset)
+    int count;                            // 0 (stage+0xa04)
+    Checkpoint* items;                    // 4 (stage+0xa08)
+    int Clamp(int idx)                    // idx limited to [0, count - 1]
+    {
+        if (idx < 0) return 0;
+        if (idx >= count) return count - 1;
+        return idx;
+    }
+};
 struct CpStage {
     CpSection* Find(Vec3* p);             // 0x411080
     BYTE unk0[0xa04];
-    int count;                            // 0xa04
-    char* items;                          // 0xa08
-};
-// Fallback checkpoint (same 0x48 layout as Checkpoint): identity frame, position (0, 5, 3).
-struct DefaultCp {
-    float f[18];
-    ~DefaultCp() {}
+    CpTable table;                        // 0xa04
 };
 
 // Nearest checkpoint to position among those of its cell, then moved back by flag steps (clamped to the stage).
 // NONMATCHING: RALLYTROPHY 0x414dc0 (built 471 vs orig 478 bytes; orig keeps this in edi and re-reads the cell vector each iteration with an index loop, built strength-reduces to a pointer walk and reallocates registers; tried At/Size helpers, F3 copy, best=*it; 12-03: py/pz float locals, ScenePoint/F3m declare-then-assign + operator-= (folded to identical code, ScenePoint adds EH: 485), by-value F3 copy (515): orig dword-copies p[1]/p[2] to stack per iteration, not reproduced; 12-04: ~40 more variants, none better at the size: ref-to-first (`T**& first`), SceneVec-style Size()/operator[] member (458, 273 differing), cached f0 for the size test + v.first[i] (453), CpCell* cell local, per-iteration Vec3 copy of *position (484, 274: reproduces the y/z dword copies but pays +6), hoisted px/py/pz (468, 250: floats stay on the x87 stack); strength reduction of the index loop never went away, and orig's cached first for the size test with re-read for the index is unexplained)
+// 12-06 rung 10: 297 -> 8 differing bytes, size exact (478). Levers: the cell list is a real std::vector<Checkpoint*> (size()/operator[] stop the hoisting/strength reduction and give the cached-first loop test); position copied into a local float[3] per iteration (x forwarded, y/z dword-copied); the fallback is a static TrackPoint (int index = 0 makes VC6 keep a zero register, so best gets ebp); count/items as a CpTable sub-object with an inline Clamp (the clamp's count is not CSE'd with the guard's, as in the original). Left: the guard's count load goes to eax after `mov ecx,eax` instead of edi before it (3 instructions); ~60 variants of decl order, cell ptr/ref/accessor, count local/reuse of i, nested ifs, Count()/Empty() helpers, clamp helper shapes did not move it.
 Checkpoint* Stage::NearestCheckpoint(Vec3* position, int flag)
 {
-    static DefaultCp def;
+    static TrackPoint def;
     CpStage* st = (CpStage*)this;
     CpSection* sec = st->Find(position);
-    CpVec& v = sec->cell.cps;
+    CpCell* cell = &sec->cell;
     Checkpoint* best = 0;
-    if (st->count != 0 && v.first != 0 && v.last - v.first != 0) {
-        const float* p = (const float*)position;
+    if (st->table.count != 0 && cell->cps.size() != 0) {
         float bestD2 = 1000000000.0f;
-        for (int i = 0; i < (v.first ? v.last - v.first : 0); i++) {
-            Checkpoint** it = &v.first[i];
-            Checkpoint* cp = *it;
-            const float* c = (const float*)&cp->position;
-            F3 d = {p[0] - c[0], p[1] - c[1], p[2] - c[2]};
+        for (int i = 0; i < (int)cell->cps.size(); i++) {
+            float q[3] = {position->x, position->y, position->z};
+            const float* c = (const float*)&cell->cps[i]->position;
+            F3 d = {q[0] - c[0], q[1] - c[1], q[2] - c[2]};
             float d2 = d.y * d.y + d.z * d.z + d.x * d.x;
             if (d2 < bestD2) {
                 bestD2 = d2;
-                best = *it;
+                best = cell->cps[i];
             }
         }
-        int idx = best->index - flag;
-        if (idx < 0) idx = 0;
-        else if (idx >= st->count) idx = st->count - 1;
-        return (Checkpoint*)(st->items + idx * 0x48);
+        int idx = st->table.Clamp(best->index - flag);
+        return &st->table.items[idx];
     }
-    def.f[17] = 0; def.f[16] = 0;
-    def.f[3] = 0; def.f[2] = 0; def.f[1] = 0;
-    def.f[7] = 0; def.f[6] = 0; def.f[4] = 0;
-    def.f[11] = 0; def.f[9] = 0; def.f[8] = 0;
-    def.f[15] = 1; def.f[10] = 1; def.f[5] = 1; def.f[0] = 1;
-    def.f[12] = 0; def.f[13] = 5; def.f[14] = 3;
+    def.index = 0; def.distance = 0;
+    def.m[3] = 0; def.m[2] = 0; def.m[1] = 0;
+    def.m[7] = 0; def.m[6] = 0; def.m[4] = 0;
+    def.m[11] = 0; def.m[9] = 0; def.m[8] = 0;
+    def.m3c = 1; def.m[10] = 1; def.m[5] = 1; def.m[0] = 1;
+    def.pos[0] = 0; def.pos[1] = 5; def.pos[2] = 3;
+
     return (Checkpoint*)&def;
 }
 
@@ -164,7 +164,7 @@ Checkpoint* Stage::FUN_00414fb0(int index)
 {
     CpStage* st = (CpStage*)this;
     Checkpoint* r = 0;
-    if (index >= 0 && index < st->count) r = (Checkpoint*)(st->items + index * 0x48);
+    if (index >= 0 && index < st->table.count) r = &st->table.items[index];
     return r;
 }
 

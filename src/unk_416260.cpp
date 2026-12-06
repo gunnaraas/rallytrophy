@@ -103,6 +103,7 @@ struct SndPath {
 // and the NpfRec loop base bias (+0x20 here, plain recs in the original); the extra inlined path dtor at `return` (+30) is the other. Nesting the second
 // phase in `if (Exists)` removes that dtor but f2 then shares f's 16K slot (frame 0x40c0 vs 0x8138); do/while, while, else, extra braces do the same.
 // Also no effect: &recs[i] alias, pointer/char* steppers, named Vector3 members, hoisted i/zero, len+ptr order, reorder.py.
+// 2026-12-05 (rung 10, dead-log pass): 1.00 logs 'Load pacenotes' (after the two clears), 'Loading pacenotes' (after the magic/version check) and 'load soundfile %s' with path.c_str() (before the .spf Exists). Restored here: identical code (1837/814). Plain std::string (+=, =) with the three logs: sites 2-3 append and 7-8 _Eos inline (1973/1417). Any 3 extra inline expansions (e.g. an inline getter for DAT_0056b0b0 at its 3 sites) give the original's exact string call pattern (append(s,n) out of line twice, _Grow/_Eos calls up to .spf, _Eos inline in the loop; nested phase 2 needs 4, the return-path dtor counts one) at 1818 bytes, but ebx/ebp stay swapped and the `this` spill slot is missing (ebx/ebp-swapped diff 330 lines vs 314 here): not kept.
 void StageSoundLoader::LoadSoundFiles()
 {
     int idx, count2, ver, magic;

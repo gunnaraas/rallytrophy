@@ -16,26 +16,28 @@ void* S10Stage::SoundForRoll(int i)
     return r;
 }
 
-// NONMATCHING: RALLYTROPHY 0x416980
+// FUNCTION: RALLYTROPHY 0x416980
+// Was: NONMATCHING (165 vs 189 bytes, notes below).
 // Nearest zone (XZ distance squared < 1e6) of the stage cell under p, or null. Built 165 vs original 189 bytes: the original
 // re-reads last/first from the cell vector each iteration (guard's last-first is not CSE'd into the loop bound, p[2] is
 // spilled to the stack) while we keep them in registers. Tried: index/iterator/Size() forms, F3 copy of p, dz-first order.
 // 2026-12-04 (rung 3): ~45 more variants, all stay 163-183 bytes / 178-184 differing: references `S10Zone**& first/last` (CollectHandles lever) in
 // guard and/or loop, (last-first) bound forms, address-taken dz/best locals, S10Zone* temp, found = first[i]. Cast-based p[2] int copy gets 173 but is a raw cast.
+// 2026-12-06 rung 10: exact. The cell list is a real std::vector<S10Zone*> (size()/operator[] through the vector inline members stop VC6 hoisting first/last and strength-reducing the index), and p is copied into a local float[3] per iteration (x forwarded, z dword-copied to the stack).
 S10Zone* S10Stage::FindZone(float* p)
 {
     S10Zone* found = 0;
-    S10CellSub* zones = &Cell(p)->sub;
-    if (soundPointCount != 0 && zones->first != 0 && (zones->last - zones->first)) {
+    S10CellSub* cell = &Cell(p)->sub;
+    if (soundPointCount != 0 && cell->zones.size() != 0) {
         float best = 1000000.0f;
-        for (int i = 0; i < (int)zones->Size(); i++) {
-            S10Zone** it = &zones->first[i];
-            float dz = p[2];
-            float dx = p[0] - (*it)->pos[0];
-            dz -= (*it)->pos[2];
-            float d2 = dz * dz + dx * dx;
+        for (int i = 0; i < (int)cell->zones.size(); i++) {
+            float q[3] = {p[0], p[1], p[2]};
+            const float* c = cell->zones[i]->pos;
+            float dx = q[0] - c[0];
+            float dz = q[2] - c[2];
+            float d2 = dx * dx + dz * dz;
             if (d2 < best) {
-                found = *it;
+                found = cell->zones[i];
                 best = d2;
             }
         }
