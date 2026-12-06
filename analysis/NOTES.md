@@ -1510,3 +1510,9 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   - A function that becomes exact gets reloccheck for the first time: expect wrong targets (imports such as
     timeGetTime vs GetTickCount, literal floats vs the original's constants) and fix them before merging.
   - x87 helper sweep (2026-12-06): all 36 NONMATCHING functions whose original has the X87Xform/X87Cross block already use it (or an equivalent file-local asm helper); the lever is exhausted. PtRot::Rot 0x4b5850 is the reverse case (ours has a block, the original none).
+
+## Iteration 55 (2026-12-06): locals that the original never had
+- LoadingScreen::Load became exact by *removing* cached locals (imageWidth/imageHeight, a Sprite* alias): the original re-reads `image->width` and indexes `tiles[index]` at each store. When ours has an extra frame slot or a value pinned in a callee-saved register that the original spills or re-reads, try deleting the local first.
+- Loops that advance by a clamped size (`y += rowHeight` where rowHeight = min(rest, tile)) instead of the nominal step stopped VC6 carrying `(float)x` across iterations.
+- StageGrid::Build 1200 -> 29: hand begin/end pointer pairs were real std::vector members again (size() includes the null check; front(), empty()). Subclass std::vector with an out-of-line member (GridRefVec::Ins at 0x4bc680) when the original calls _Insert_n out of line.
+- Remaining-volatile sweep: CityLight's FlareUV and RaceMode 0x48a070 still had untagged volatiles in inexact functions; both came out (and both diffs shrank). Look for more: `grep -n volatile src/*.cpp` near NONMATCHING markers.

@@ -15,15 +15,15 @@ _Updated 2026-12-06 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 1973 / 2085 (94.63%) | 518,948 / 742,384 (69.90%) |
-| &nbsp;&nbsp;of which C++ | 1958 / 2085 (93.91%) | 510,617 / 742,384 (68.78%) |
+| Byte-exact | 1974 / 2085 (94.68%) | 520,416 / 742,384 (70.10%) |
+| &nbsp;&nbsp;of which C++ | 1959 / 2085 (93.96%) | 512,085 / 742,384 (68.98%) |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 15 | 8,331 |
-| Written, not yet exact | 112 | 223,436 |
+| Written, not yet exact | 111 | 221,968 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     █████████████████████░░░░░░░░░ 68.78% of code bytes
-exact   █████████████████████░░░░░░░░░ 69.90% of code bytes
+C++     █████████████████████░░░░░░░░░ 68.98% of code bytes
+exact   █████████████████████░░░░░░░░░ 70.10% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -130,7 +130,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Renderer plugin loader | `0x4bbdf0`–`0x4bc210` | 5 / 5 / 5 | 100.0% | 100.0% | `████████████` |
 | Command line | `0x4bc210`–`0x4bc360` | 3 / 3 / 3 | 100.0% | 100.0% | `████████████` |
 | Draw queue and vector helpers | `0x4bc360`–`0x4bcfc7` | 9 / 10 / 10 | 78.5% | 100.0% | `████████████` |
-| Outside mapped modules |  | 56 / 60 / 60 | 67.8% | 100.0% | `████████████` |
+| Outside mapped modules |  | 57 / 60 / 60 | 78.1% | 100.0% | `████████████` |
 <!-- progress:end -->
 
 `// FUNCTION:` marks a function that has passed the byte matcher;

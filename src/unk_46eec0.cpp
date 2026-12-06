@@ -144,7 +144,7 @@ inline float Dot(const Vec3& a, const Vec3& b)
 // Rotated texture coordinates of the flare quad: the unit square turned by (c, s) about its centre.
 inline void FlareUV(EffectVertex* v, float c, float s)
 {
-    volatile float ms = -s;
+    float ms = -s;
     v[0].u = 0.5f - c - s;
     v[0].v = 0.5f - ms - c;
     v[1].u = c + 0.5f - s;
@@ -167,6 +167,11 @@ inline EffectVertex* FlareSet(EffectVertex* quad, const Vec3& d, Camera* camera,
     return quad;
 }
 
+inline float ViewDepth(const float* m, const Vec3& p)
+{
+    return p.z * m[10] + p.y * m[6] + m[2] * p.x + m[14];
+}
+
 // NONMATCHING: RALLYTROPHY 0x46f360
 // 1777 vs 1767 bytes. The eye-relative vector follows the target's component load/subtract/store order; separately
 // named right/up flare-angle contributions preserve their scale-before-add sequence. Volatile flare intermediates
@@ -176,6 +181,8 @@ inline EffectVertex* FlareSet(EffectVertex* quad, const Vec3& d, Camera* camera,
 // 2026-11-13 pass: 205 -> 190 insns differ (1777 -> 1765 vs 1767 bytes): c -= ScenePoint operator*(1.0f) (0x40b0c0, call now matches), per-component corner positions then += corner[j], int dz copy for the near clamp. Remaining: nearZ dead store to [ebp+0xc] + 4-byte larger frame, inv kept on the FPU stack, R/U scale (size loaded once, fstp st(0)), angle math with DrawQuad args pushed early, return-path layout of the f sign test.
 // 2026-11-15 pass: 190 -> 179 insns differ (1765 vs 1767): everything after the alpha clamp nested under if (bits(a) >= 0) with the else-if return kept; sibling forms (sign test nested, a>0.001 nest, per-component R/U scale, Dot/depth operand swaps, d*=inv variants) were equal or worse.
 // 2026-12-05 (math.h f-wrapper sweep): sqrtf/powf/cosf/sinf, each single or all: 1198 -> 1199 bytes, 303 -> 307 insdiff lines; not kept.
+// 2026-12-06 rung 10 (Sonnet): 1198 -> 444 differing bytes (1765 -> 1758 vs 1767), insdiff --norm 280 -> 132 lines. Levers: the near-plane compare reads the near bits through an inlined by-value helper `FloatBits(*(float*)&camera->nearBits)` (its param temp lands in the dead camera slot [ebp+0xc], reproducing the dead store, the mov ecx/cmp ecx,eax and mov edx,eax of the clamp); the view-matrix depth in a ViewDepth(m, p) helper; ls as one expression; R copied per component (x through the FPU, so ScaleVec's first multiply becomes `fld k; fmul st,st(1)` as in the original); inv as double with a float copy for x (original keeps inv on the FPU stack and pops it); the volatile on FlareUV's `ms` removed (CSE temps now match). Left: z/y operand order of the depth sum (VC6 commutes every source spelling), normal store order x,y,z (source order has no effect), R.y/R.z operand order, hoisting of the -sn temp across the first DrawQuad (the original computes -sn once before DrawQuad #1 and keeps it in a param temp; `float nsn = -sn` before the first call gave 1762 bytes but the same insdiff count).
+// 2026-12-06 merge review: the two steers above (the FloatBits(*(float*)&nearBits) round trip and `double inv` + `float k`) were NOT kept: no steering in an inexact function. Without them (nearZ int copy, float inv) the rest of the pass is 1747 vs 1767 bytes, 1284 differing, but insdiff --norm 305 -> 159 lines; the untagged volatile on FlareUV's ms is gone.
 void CityLight::Render(RenderDevice* device, Camera* camera)
 {
     Vec3 d;
@@ -188,13 +195,13 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
         return;
     }
     const float* m = device->GetViewMatrix();
-    float depth = m[10] * position.z + m[6] * position.y + m[2] * position.x + m[14] - size;
-    int nearZ = camera->nearBits;
+    float depth = ViewDepth(m, *(Vec3*)&position) - size;
     int dz = *(int*)&depth;
+    int nearZ = camera->nearBits;
     if (dz <= nearZ) {
         *(int*)&depth = nearZ;
     }
-    float ls = d.x * d.x; ls = d.z * d.z + ls; ls = d.y * d.y + ls;
+    float ls = d.x * d.x + d.z * d.z + d.y * d.y;
     float inv = 1.0f / (float)sqrt(ls);
     d.x *= inv;
     d.y *= inv;
@@ -214,7 +221,10 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
     }
     quad[0].u = quad[3].u = quad[0].v = quad[1].v = 0;
     quad[1].u = quad[2].u = quad[2].v = quad[3].v = 1.0f;
-    Vec3 R = camera->right;
+    Vec3 R;
+    R.x = camera->right.x;
+    R.y = camera->right.y;
+    R.z = camera->right.z;
     Vec3 U = camera->up;
     ScaleVec(R, size);
     ScaleVec(U, size);

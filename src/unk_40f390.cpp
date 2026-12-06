@@ -277,16 +277,17 @@ static __forceinline void GridInsert(GridPtrVec* v, int* P, const int& X)
 // 2026-11-17: 92 -> 84 insns (1709 -> 1710 bytes): k shares i (one loop var), allRefs.Ins direct, GridInsert f=last;--f. Left: i/made slot swap (made outranks i), orig `mov ebx,eax` nodeFirst copy, `add eax,-4` vs lea/sub (VC6 normalizes += -1 forms), j*0x48 operand order.
 // 2026-11-18: 21 -> 19 insdiff --norm lines: first-loop body wrapped in { } with `i++` after the closing brace (store lands after the ScenePoint dtor state reset, fixes H3). Failed: add -4 vs sub -4 (f-1, f+=-1, char/unsigned casts, M param, helper Adv, lea forms: VC6 always emits sub/lea), nodeFirst copy ebx (local nf, helper Front, g/n locals), Slot3 element reg (n/g locals), allRefs.Ins via local a/e (worse), made declared inside block (no change norm, raw worse).
 // 2026-11-18 round 2: real std::vector<int>::insert(end(),1,x) / push_back / std::copy_backward(P, last-M, last) / CB() helper / M param / static const 1: all keep `lea eax,[ecx-4]` or `sub eax,4` (real insert: 501 lines, push_back 316). `add eax,-4` appears in matched RecPool::Grow only for the Ucopy(last-M,..) call argument.
+// 2026-12-06 (rung 10, Sonnet): 19 -> 2 insdiff --norm hunks (1714 -> 1716 bytes = original size, 1200 -> 29 differing bytes). Levers: the three hand twin pairs (objFirst/objLast, cell and grid nodeFirst/nodeLast) are real std::vector members (header), so `i >= objs.size()`, `!cell->nodes.empty()`, `nodes.front()->node` give the original's size()/empty() shapes and the `mov ebx,eax` copy; refs/allRefs are a GridRefVec (std::vector<GridRef*> + out-of-line Ins 0x4bc680) used as `GridRefVec* r = &cell->refs; r->Ins(r->end(), 1, made)` and the same through a local `a` for allRefs (local this pointers give the original's lea-ecx-before-push-1 order); second loop `unsigned int n = nodes.size();` before `++i` in the progress expression. Only left: both GridInsert `last - 1` sites emit `sub eax,4` where the original has `add eax,-4` (re-tried f--, f -= 1, &f[-1], f + (-1), char/int casts, d - 1, real std::copy_backward: no change).
 // original: FUN_0040fcc0
 void StageGrid::Build()
 {
     unsigned int i = 0;
     GridRef* made;
     while (1) {
-        if (objFirst == 0 || i >= (unsigned int)(objLast - objFirst))
+        if (i >= objs.size())
             break;
         {
-        SceneNode* o = objFirst[i];
+        SceneNode* o = objs[i];
         unsigned int fl = o->flags;
         if ((fl & 0x10) == 0) {
             if (o->type != 2 && o->type != 5)
@@ -298,8 +299,8 @@ void StageGrid::Build()
         XformT(&p.x, &o->boundsA.c.x, o->local.m, &o->position.x);
         GridCell* cell = Cell(&p.x);
         int attached = 0;
-        if ((fl & 0x20) == 0 && o->type != 2 && cell->nodeFirst != 0 && ((cell->nodeLast - cell->nodeFirst) != 0)) {
-            SceneNode* f = (*cell->nodeFirst)->node;
+        if ((fl & 0x20) == 0 && o->type != 2 && !cell->nodes.empty()) {
+            SceneNode* f = cell->nodes.front()->node;
             ScenePoint d;
             XformT(&d.x, &f->boundsA.c.x, f->local.m, &f->position.x);
             d.x -= p.x;
@@ -315,20 +316,22 @@ void StageGrid::Build()
         }
         if (!attached) {
             made = new GridRef(o);
-            GridPtrVec* r = &cell->refs;
-            r->Ins((GridRef**)r->last, 1, &made);
-            allRefs.Ins((GridRef**)allRefs.last, 1, &made);
+            GridRefVec* r = &cell->refs;
+            r->Ins(r->end(), 1, made);
+            GridRefVec* a = &allRefs;
+            a->Ins(a->end(), 1, made);
         }
-        label->SetProgress((float)(int)(i + 1) / (float)(unsigned int)(objFirst == 0 ? 0 : objLast - objFirst) * DAT_00508468.span + DAT_00508468.start);
+        label->SetProgress((float)(int)(i + 1) / (float)objs.size() * DAT_00508468.span + DAT_00508468.start);
         }
         i++;
     }
     i = 0;
     while (1) {
-        if (nodeFirst == 0 || i >= (unsigned int)(nodeLast - nodeFirst))
+        if (i >= nodes.size())
             break;
-        nodeFirst[i]->node->Slot3();
-        label->SetProgress((float)(int)++i / (float)(unsigned int)(nodeFirst == 0 ? 0 : nodeLast - nodeFirst) * DAT_00508460.span + DAT_00508460.start);
+        nodes[i]->node->Slot3();
+        unsigned int n = nodes.size();
+        label->SetProgress((float)(int)++i / (float)n * DAT_00508460.span + DAT_00508460.start);
     }
     for (int j = 0; j < count48; j++) {
         BYTE* rec = records48 + j * 0x48;

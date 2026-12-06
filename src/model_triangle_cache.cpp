@@ -654,7 +654,16 @@ LoadingScreen::LoadingScreen(RenderDevice* screen, const char* image, int alphaT
         Load(image);
 }
 
-// NONMATCHING: RALLYTROPHY 0x4a8cc0
+// FUNCTION: RALLYTROPHY 0x4a8cc0
+// 2026-12-06 (rung 10): exact. The 1.00 listing and ours agreed on the prologue, so the source shape was the issue: there are NO
+// imageWidth/imageHeight locals (image->width / image->height are read directly, VC6 CSEs them itself and keeps image in
+// a stack slot); a shrink block that declares maxWidth, width, maxHeight, height in that order; `int x = 0` first in the
+// row loop; the cursors advance by the clamped sizes (`x += columnWidth`, `y += rowHeight` at the end of the body, tileEnd
+// as `(float)(x + columnWidth)`), which stops VC6 carrying (float)x across iterations; the Sprite colours go through the
+// file's SetColor; and the sprite fields are written as `tiles[index].field` (no `Sprite*` local), which makes VC6 bias
+// the induction pointer by 0x68 like the original.
+// Old history:
+// Was: NONMATCHING
 // Readable port: splits the image into a grid of device-sized textures, one tile Sprite plus start/end/uv
 // fractions per tile. Control flow, allocations and calls follow the original; the register allocation, the
 // EH state numbering of the four array allocations and the loop strength reduction differ.
@@ -664,22 +673,22 @@ void LoadingScreen::Load(const char* imageName)
 {
     VidImage* image = new VidImage(imageName);
     if (shrinkToDevice) {
+        int maxWidth = device->m_width;
         int width = image->width;
+        int maxHeight = device->m_height;
         int height = image->height;
-        if (width > device->m_width)
-            width = device->m_width;
-        if (height > device->m_height)
-            height = device->m_height;
+        if (width > maxWidth)
+            width = maxWidth;
+        if (height > maxHeight)
+            height = maxHeight;
         ((BitmapOps*)image)->Resize(width, height, -1);
     }
     VidDevice* textures = device->textures;
     int tileWidth = image->width;
     int tileHeight = image->height;
     textures->FitSize(&tileWidth, &tileHeight, 1);
-    int imageWidth = image->width;
-    int imageHeight = image->height;
-    int columns = imageWidth / tileWidth + (imageWidth % tileWidth != 0);
-    int rows = imageHeight / tileHeight + (imageHeight % tileHeight != 0);
+    int columns = image->width / tileWidth + (image->width % tileWidth != 0);
+    int rows = image->height / tileHeight + (image->height % tileHeight != 0);
     int total = columns * rows;
     tiles = new Sprite[total];
     tileStart = new Vec2[total];
@@ -689,12 +698,13 @@ void LoadingScreen::Load(const char* imageName)
     if (alphaTextures)
         textureFlags = 0x841;
     int index = 0;
-    for (int y = 0; y < imageHeight; y += tileHeight) {
-        int rowHeight = imageHeight - y;
+    for (int y = 0; y < image->height;) {
+        int x = 0;
+        int rowHeight = image->height - y;
         if (rowHeight > tileHeight)
             rowHeight = tileHeight;
-        for (int x = 0; x < imageWidth; index++) {
-            int columnWidth = imageWidth - x;
+        for (; x < image->width; index++) {
+            int columnWidth = image->width - x;
             if (columnWidth > tileWidth)
                 columnWidth = tileWidth;
             int textureWidth = columnWidth;
@@ -704,32 +714,23 @@ void LoadingScreen::Load(const char* imageName)
             tile->Clear();
             ((BitmapOps*)tile)->Blit(image, 0, 0, x, y, columnWidth, rowHeight);
             Texture* texture = new Texture(imageName);
-            Sprite* sprite = &tiles[index];
-            sprite->texture = textures->MakeTextureFromImage(texture, tile, textureFlags, 0);
-            sprite->unk9c = 14;
-            sprite->unk98 = 13;
-            sprite->unk60[0] = 1.0f;
-            sprite->unk60[1] = 1.0f;
-            sprite->unk60[2] = 1.0f;
-            sprite->unk60[3] = 1.0f;
-            sprite->unk40[0] = 1.0f;
-            sprite->unk40[1] = 1.0f;
-            sprite->unk40[2] = 1.0f;
-            sprite->unk40[3] = 1.0f;
-            sprite->unk70[0] = 0;
-            sprite->unk70[1] = 0;
-            sprite->unk70[2] = 0;
-            sprite->unk70[3] = 0;
-            sprite->unk24 = 4;
+            tiles[index].texture = textures->MakeTextureFromImage(texture, tile, textureFlags, 0);
+            tiles[index].unk9c = 14;
+            tiles[index].unk98 = 13;
+            SetColor(tiles[index].unk60, 1.0f, 1.0f, 1.0f, 1.0f);
+            SetColor(tiles[index].unk40, 1.0f, 1.0f, 1.0f, 1.0f);
+            SetColor(tiles[index].unk70, 0.0f, 0.0f, 0.0f, 0.0f);
+            tiles[index].unk24 = 4;
             tileUvEnd[index].x = (float)(columnWidth - 1) / (float)(tile->width - 1);
             tileUvEnd[index].y = (float)(rowHeight - 1) / (float)(tile->height - 1);
-            tileStart[index].x = (float)x / (float)imageWidth;
-            tileStart[index].y = (float)y / (float)imageHeight;
-            x += columnWidth;
-            tileEnd[index].x = (float)x / (float)imageWidth;
-            tileEnd[index].y = (float)(y + rowHeight) / (float)imageHeight;
+            tileStart[index].x = (float)x / (float)image->width;
+            tileStart[index].y = (float)y / (float)image->height;
+            tileEnd[index].x = (float)(x + columnWidth) / (float)image->width;
+            tileEnd[index].y = (float)(y + rowHeight) / (float)image->height;
             delete tile;
+            x += columnWidth;
         }
+        y += rowHeight;
     }
     count = total;
     delete image;

@@ -1678,6 +1678,7 @@ extern float DAT_0057ba00, DAT_0057ba04;   // mouse position
 extern int DAT_0057ba20, DAT_0057ba24;     // left / right button pressed
 
 // NONMATCHING: RALLYTROPHY 0x48cf80
+// 2026-12-06 (rung 10, t1): the 1.00 log `curstage/numstages %i/%i` (time, best) restored in the case-0 label branch (byte-neutral); delta tail now `if (delta == 1 || delta != -1) { unk24c = delta = 1; } else { unk24c = 2; }` (same compare order as the original, no goto): 2148 -> 2144 bytes (orig 2145), 7 norm insdiff lines. Left: the original loads the constant 1 into ecx before the compare (`mov ecx,1; cmp eax,ecx; ... mov eax,ecx; mov [24c],ecx`), ours keeps imm and stores from eax. Also no change: `delta = unk24c = 1` order, `delta = 1; unk24c = delta`, ternary (125), reversed arms.
 // 2026-11-18: 35 more forms on the hidden-first delta chain, none beats 7 norm / 187 raw (raw is mostly a 1-byte jump shift): nested-if `if (delta != -1) {if (delta != 1) delta = 1; unk24c = delta;} else unk24c = 2` 15, `delta == -1 ? ... : else {if (delta != 1) delta = 1; unk24c = delta;}` 9 (stores eax, order of compares swapped), ternary/if-else after `if (delta != 1 && delta != -1) delta = 1` 127/21, switch fallthrough 15, goto tail storing delta 7 (stores eax, const stays immediate), `int one = 1` temps (cmp/assign/store) 7-12, extra 4th use of 1 7-9. The constant never leaves immediates; the value in eax is shared instead of ecx.
 // 2026-11-18: `float& y = *(float*)&reset;` at function top and the dead store written `y = 0.0f;` (was `reset = 0;`) keeps the zero in the parameter slot and `enter` reads it back: 23 -> 7 insdiff lines, 2134 -> 2148 bytes (orig 2145). Left: the delta chain keeps the constant 1 in ecx (orig `mov ecx,1; cmp eax,ecx; ... mov eax,ecx; mov [24c],ecx`); ~28 forms (separate arms 12, switch 8, `unk24c = delta` tails 7-12, ternary 130) either lose the shared tail or get no register.
 // Tried 2026-11-01 re-pass: result declared first (fixes prologue + EH state stores), delta chain as goto-shared tail, y step through two temps (fixes fld order) cut the diff from about 216 to 21 diff lines (about 10 insns). Still differs: dead reset=0 store plus enter read from that slot (any volatile access of reset blows regalloc, folded otherwise), mov ecx,1 constant register in the delta chain, the byte copy of noRestart / EH temp in the noRestart slot (ours uses reset slot). permute -r 40: no match.
@@ -1741,13 +1742,10 @@ int RaceMode::PauseMenu(int reset, int noRestart)
             unk24c = 0;
         }
         if (!showFirst && unk24c == 0) {
-            if (delta == 1) goto one;
-            if (delta == -1) {
-                unk24c = 2;
+            if (delta == 1 || delta != -1) {
+                unk24c = delta = 1;
             } else {
-                delta = 1;
-            one:
-                unk24c = 1;
+                unk24c = 2;
             }
         }
         bool move = true;
@@ -2666,6 +2664,7 @@ static inline const char* CarTypeName(int type)
 // Tried 2026-11-01 re-pass: 25 variants, none below 165 insns differ (result in the dead recompute slot at esp+0xb8 as the original does with mov [esp+0xb8],ebx early: 174-186; count/unfinished decl order, volatile stageCount, int copies of x184/x510, sx/sy order, scaleX/scaleY split, pressed/result first, volatile-copied x234/x894/y: 165-209); original frame is 0x14 larger (extra dword copies before the loop), too far for permute.
 // Pass 2026-11-16 (r19): x184/x510 volatile copies moved next to y/x234 and Slot32 after x894 (154 -> 117 insns differ); 36 statement orders tried, 1Y2XZS best.
 // Returns 1 when the continue key was pressed and the results are final.
+// 2026-12-06 (rung 10, t1): 52 -> 13 norm insdiff lines, 2207 -> 2205 bytes (orig 2203), no volatile row copies any more. Levers (as in 0x48a920): header Prints take `sx * 184.0f` / `sx * 510.0f` directly and x184/x234/x510/x894 are plain locals declared after y (the volatile cx184/cx510 copies are gone); `color.value = X` per tint branch; `int result = 0;` before the DAT_0057ba35 test (moved the zero load ahead of it); `text->scaleX = sx; Color color; color.value = -1; text->scaleY = sy; text->color = color.value;` instead of SetScale + Color(ctor) (reproduces the original's scaleX / state / color / scaleY / text->color store order). Left: the early `mov [DAT_00565490],edi` (original stores count's register, ours the shared zero ebx, which makes `test eax,eax` a `cmp eax,ebx` and costs two re-zeroing xors; plain stores are dead-eliminated, volatile/chain/order forms tried all give ebx), and the numbering loop emits `add edx,4` after `inc eax` (original before; index/pointer/while/place-local forms no change).
 // 2026-12-05: car type name through the inline CarTypeName helper (the lever that made 0x48b620 exact): 1089 -> 1079 differing bytes, size unchanged.
 int RaceMode::FUN_0048a070(int recompute)
 {
@@ -2677,11 +2676,12 @@ int RaceMode::FUN_0048a070(int recompute)
         goto draw;
     }
     {
-        int count;
-        *(volatile int*)&DAT_00565490 = count = 0;
+        int count = 0;
         int unfinished = 0;
+        unsigned int j = 0;
+        *(volatile int*)&DAT_00565490 = count;
         Player** out = DAT_00565494;
-        for (unsigned int j = 0; j < m_players.size(); j++) {
+        for (; j < m_players.size(); j++) {
             Player* player = m_players[j];
             if (player->unk1a50 == stageCount) {
                 *out = player;
@@ -2709,8 +2709,10 @@ draw:
     float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
     int pressed = 0;
     m_image->Draw(DAT_0056b0ac, 0);
-    text->SetScale(sx, sy);
-    Color color(0xffffffff);
+    Color color;
+    text->scaleX = sx;
+    color.value = 0xffffffff;
+    text->scaleY = sy;
     text->color = color.value;
     static Vec2 titlePos;
     LapText title(FUN_00405380(0x108));
@@ -2737,15 +2739,13 @@ draw:
     float sx85 = sx * 0.85f;
     text->SetScale(sx85, sy * 0.85f);
     float y76 = sy * 76.0f;
-    float x184 = sx * 184.0f;
-    text->Print(DAT_0056b0ac, x184, y76, FUN_00405380(0x95), 0, 1.0f, 1.0f);
-    float x510 = sx * 510.0f;
-    text->Print(DAT_0056b0ac, x510, y76, FUN_00405380(0x61), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, sx * 184.0f, y76, FUN_00405380(0x95), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, sx * 510.0f, y76, FUN_00405380(0x61), 0, 1.0f, 1.0f);
     text->Print(DAT_0056b0ac, sx * 794.0f, y76, FUN_00405380(0xfb), 0, 1.0f, 1.0f);
-    float cx184 = *(volatile float*)&x184;
     float y = sy * 116.0f;
-    float cx510 = *(volatile float*)&x510;
+    float x184 = sx * 184.0f;
     float x234 = sx * 234.0f;
+    float x510 = sx * 510.0f;
     float x894 = sx * 894.0f;
     ((RaceDeviceSlots*)DAT_0056b0ac)->Slot32(3);
     int refTime;
@@ -2756,17 +2756,15 @@ draw:
     if (DAT_00565490 > 0) {
         Player* local = m_localPlayer;
         do {
-            DWORD tint;
             if (DAT_00565494[i] == local) {
-                tint = DAT_00508bf0;
+                color.value = DAT_00508bf0;
             } else if (i == 0) {
-                tint = DAT_00508be8;
+                color.value = DAT_00508be8;
             } else if (DAT_00565494[i]->unk40 == 0 && DAT_00501334 > 1) {
-                tint = DAT_00508bec;
+                color.value = DAT_00508bec;
             } else {
-                tint = 0xffffffff;
+                color.value = 0xffffffff;
             }
-            color.value = tint;
             text->color = color.value;
             char timeText[12];
             if (i == 0) {
@@ -2778,11 +2776,11 @@ draw:
             }
             char rank[32]; // 2026-11-11: sized to the original frame (was 12; 165 -> 154 insns)
             _itoa(i + 1, rank, 10);
-            text->Print(DAT_0056b0ac, cx184 - text->GetWidth(rank, 0), y, rank, 0, 1.0f, 1.0f);
-            text->Print(DAT_0056b0ac, cx510, y, CarTypeName(DAT_00565494[i]->unk2c), 0, 1.0f, 1.0f);
+            text->Print(DAT_0056b0ac, x184 - text->GetWidth(rank, 0), y, rank, 0, 1.0f, 1.0f);
+            text->Print(DAT_0056b0ac, x510, y, CarTypeName(DAT_00565494[i]->unk2c), 0, 1.0f, 1.0f);
             text->Print(DAT_0056b0ac, x894 - text->GetWidth(timeText, 0), y, timeText, 0, 1.0f, 1.0f);
             text->scaleX = 1.0f;
-            float scale = (cx510 - x234 - 10.0f) / text->GetWidth(DAT_00565494[i]->name, 0);
+            float scale = (x510 - x234 - 10.0f) / text->GetWidth(DAT_00565494[i]->name, 0);
             if (scale > 0.85f) {
                 scale = 0.85f;
             }
@@ -2797,13 +2795,13 @@ draw:
     }
     color.value = 0xffffffff;
     text->color = color.value;
+    int result = 0;
     if (DAT_0057ba35) {
         pressed = 1;
     }
     if (DAT_0057ba20) {
         pressed = 1;
     }
-    int result = 0;
     int done = unk79c;
     if (DAT_00501454 && m_localPlayer->unk1a74 == 0) {
         done = 0;
