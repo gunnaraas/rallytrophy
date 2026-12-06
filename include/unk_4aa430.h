@@ -33,7 +33,7 @@ public:
 
     float GetWidth(const char* text, int raw);                 // 0x4aa430
     float GetWidthW(const unsigned short* text, int raw);      // 0x4aa460
-    void Measure(float* out, const unsigned short* text, float sx, float sy); // 0x4aa5a0
+    Vec2 Measure(const unsigned short* text, float sx, float sy); // 0x4aa5a0: size of the text block
     void Load(const char* name);                               // 0x4aa9c0
 };
 

@@ -1476,3 +1476,9 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
     did not use vector inlines there.
   - A file-local `struct AVec3 : Vec3` with a field-wise operator= lets VC6 drop dead component copies without
     touching the 125-includer header.
+- Rung 10, iteration 47 (2026-12-06, Sonnet):
+  - A function that fills a two-float out array may really return a small struct by value (hidden return slot):
+    GlyphFont::Measure became exact as `Vec2 Measure(...)`; its caller then reuses the result slots.
+  - `(float)i + f + j` (int first, cast) gives fild/fiadd/fiadd; integer adds before the conversion do not.
+  - A `c ? a : a*t` operand to an out-of-line operator+ makes VC6 add a conditional-destruction flag; the
+    original shares one call tail without it (FUN_004b3dd0, open).

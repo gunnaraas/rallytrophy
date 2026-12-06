@@ -128,6 +128,14 @@ float __cdecl TriClosest4b(float* point, float* origin, float* e1, float* e2, fl
 // Closest point to `point` on the segment from `start` to `start + dir`.
 // 257 vs 267 bytes: original sums the dot as y,x,z (VC6 reorders to x,z,y for every source order tried) and
 // lays the t >= lengthSq arm out first with a float temp for t / lengthSq.
+// 2026-12-06 (rung 10, ~60 compiles): the size gap is a shared call tail. The original pushes `ecx` (= dir, no copy) in the
+// t >= lengthSq arm and the operator* temp in the other, then both jump to ONE `mov ecx,esi; call operator+` and a shared copy
+// to *out; only the operator* temp sets EH state 1 (no conditional-destruction flag). Ours: separate if/else arms duplicate the
+// tail (308 bytes), a ?: over *dir / *dir * t gives 270 bytes but adds a flag byte (state-init store + `mov ecx,1`); named step
+// Vec3, const Vec3& to the ?:, Vec3(*dir) arm, reversed ?: all 274-309. The y,x,z dot IS reachable: `float t = rel.y * dir->y;
+// t += rel.x * dir->x; t += rel.z * dir->z;` gives the original's fld/fmul order exactly, but then lengthSq compiles z*z first
+// (accumulating into the z slot) for every spelling tried (expression, chain, helper, SquaredLength(), 6 term perms), so the
+// net differing bytes grow; a Dot3 helper restores lengthSq but puts t back to x,z,y. Not adopted.
 void __cdecl FUN_004b3dd0(const Vec3* point, const Vec3* start, const Vec3* dir, Vec3* out)
 {
     Vec3 rel = *point - *start;
@@ -220,6 +228,11 @@ static inline float Length(const ScenePoint& v) { return (float)sqrt(v.x * v.x +
 // and the x term of the second, and q * ratio (orig fld q). Written operand order, Dot as member/ref/pointer/by value,
 // inline dots, double locals (double ratio fixes q * ratio but loads a QWORD 1.0) do not move them; `u.x = ab.x * (1.0f /
 // len); float inv = 1.0f / len;` fixes u.x (11 bytes) but is steering.
+// 2026-12-06 (rung 10, ~40 compiles, all stay at 16 bytes or get worse): swapping Dot argument order for either dot (VC6
+// canonicalises, output identical); inline u.x*ap.x+... sums or named dot floats (71-620 bytes); per-local copy-construct
+// (`ScenePoint ap = vp;` etc.) for each of the 15 subsets of ab/ap/f/ac (69-279); u.x = inv * ab.x for one or all three; inv
+// removed with `ab.x * (1.0f / len)` x3 or `ab.x / len` (CSE not done: 604-665 bytes, size 898/896). In the original the first
+// dot loads u.z, u.y first (u left, ap right) but the x term loads ap.x first; ours reverses the z/y terms.
 // Barycentric weights (out->x, y, z for a, b, c) of the point p inside triangle (a, b, c).
 void __cdecl FUN_004b3470(float* a, float* b, float* c, float* p, Vec3Slot* out)
 {

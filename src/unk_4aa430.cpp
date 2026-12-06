@@ -57,37 +57,39 @@ float GlyphFont::GetWidthW(const unsigned short* text, int raw)
     if (raw == 0) return maxW * scaleX;
     return maxW;
 }
-// NONMATCHING: RALLYTROPHY 0x4aa5a0
+// FUNCTION: RALLYTROPHY 0x4aa5a0
+// Was: NONMATCHING
+// Old history:
 // built 210 / orig 230 bytes: original keeps an 8-byte frame (height zeroed twice, stored via a stack temp before out[1]) and sums fiadd b,spacing,w,a (we emit b,spacing,a,w)
 // 2026-12-04 (agent): w/h as a local struct { float w, h; } (8-byte frame, h in memory) and out[0] stored before out[1] gives the original's frame and the stack-temp int copy of h: 210 -> 222 bytes. Left: first h=0 store before the call is dead-store-eliminated (r.h*0, r.h=DAT, struct init, decl order all no effect, ~40 compiles), sum emits b,spacing,a,w vs b,spacing,w,a (all 12 spellings tried), final fstp [eax] / mov [eax+4],ecx order swapped
 // 2026-12-04 (rung 10): the glyph sum as two float statements (`float adv = (float)g->b + spacing + gw; adv += g->a;`) gives the original's fiadd order b,spacing,w,a: VC6 canonicalises one expression (memory operands first, the CSE'd w last) but does not merge float statements. Left (2 hunks): the first h=0 store before the call, and the final fstp [eax] / mov [eax+4],ecx order
 // 2026-12-05 (last-mile, 6 compiles): same 222 bytes / 189 differing, but the sum is now one plain expression: with the glyph re-read through `glyphs[map[idx]]` (the GetWidthW lever) `(float)a + w + b + spacing` gives the original's b,spacing,w,a without the two-statement split. Without the (float) cast: 224 bytes. The two open hunks are unchanged.
 // NOTE: real signature is (out, text, sx, sy); the old (text, sx, sy, out) order was wrong
-void GlyphFont::Measure(float* out, const unsigned short* text, float sx, float sy)
+// 2026-12-06 (rung 10, ~15 compiles): 222 -> 230 bytes, exact. The 'out' pointer is the hidden return pointer of a by-value Vec2 (eax = out on return; the caller PrintWide 0x4a97f0 gets an extra EH state for it): `Vec2 size; size.x = 0; n = wcslen; size.y = 0; size.x = DAT; ... return size;`. The Vec2 local keeps the first x=0 store that float/struct locals dead-store-eliminated, and the copy ctor gives the y-then-x out stores. Now (text, sx, sy) returning Vec2.
+Vec2 GlyphFont::Measure(const unsigned short* text, float sx, float sy)
 {
-    struct { float w; float h; } r;
-    r.h = 0.0f;
+    Vec2 size;
+    size.x = 0.0f;
     int n = (int)FUN_004c2414(text);
-    r.w = DAT_004e134c;
-    r.h = 0.0f;
+    size.y = 0.0f;
+    size.x = DAT_004e134c;
     for (int i = 0; i < n; i++) {
         unsigned short c = text[i];
         if (c == ' ') {
-            r.w += spaceW * scaleX * sx;
+            size.x += spaceW * scaleX * sx;
         } else if (c == '\n') {
-            r.w = DAT_004e134c;
-            r.h += lineH * scaleY * sy;
+            size.x = DAT_004e134c;
+            size.y += lineH * scaleY * sy;
         } else {
             int idx = c - firstChar;
             if (idx < 0 || idx >= mapCount) idx = 5;
             if (glyphs[map[idx]].w) {
-                r.w += ((float)glyphs[map[idx]].a + glyphs[map[idx]].w + glyphs[map[idx]].b + spacing) * scaleX * sx;
+                size.x += ((float)glyphs[map[idx]].a + glyphs[map[idx]].w + glyphs[map[idx]].b + spacing) * scaleX * sx;
             }
         }
     }
-    r.h += lineH * scaleY * sy;
-    out[0] = r.w;
-    out[1] = r.h;
+    size.y += lineH * scaleY * sy;
+    return size;
 }
 
 // FUNCTION: RALLYTROPHY 0x4aabd0

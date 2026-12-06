@@ -916,6 +916,13 @@ void WrappedGlyphFont::Printf(RenderDevice* device, float x, float y, const char
 // Readable port: draws the wide string glyph by glyph through the device (one vf68 call per glyph), keeping the
 // unscaled pen position on the x87 stack. Control flow, calls and every float expression follow the original;
 // register allocation and the exact x87 spill layout differ.
+// 2026-12-06 (rung 10, ~75 compiles): 769 -> 776 bytes (orig 782), 547 -> ~400 differing bytes, 3 insns left. Evidence: the original
+// stores x (pen) and y (baseY) to their homes BEFORE the vf35 call, penX/penY live in the Measure result's slots
+// (size.x/size.y updated in place), `pen` is an x87 register variable (needs the named `left = pen + bearing` held
+// across vf68, then `pen = left + advance`), advance is (float)b + spacing + w (fild/fiadd), and the quad stores go
+// pos0.x, pos1.x, pos0.y, pos1.y. Measure now returns Vec2 (hidden return slot gives the extra EH state).
+// Remaining: the original keeps `fmul 0.5` inside both y arms (join starts at `test ebp`), ours cross-jumps the fmul;
+// tried per-arm /2, 0.5f, casts, double/float temps, ternary, loop-guard forms (none keeps both fmuls).
 void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const unsigned short* text, int flags,
                                  float sx, float sy)
 {
@@ -926,35 +933,32 @@ void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const u
     int count = wcslen((const wchar_t*)text);
     if (count == 0)
         return;
+    float pen = x; // unscaled x position of the next glyph, reported through DAT_00579bd0
+    float baseY = y;
     device->vf35(&sprite);
     SpriteQuad quad;
     quad.color = color;
     quad.scale = 1.0f;
-    float size[2];
-    Measure(size, text, sx, sy);
-    float baseY = y;
-    float penX;
-    float penY;
+    Vec2 size = Measure(text, sx, sy); // the text size, then reused as the pen position (same slots as the original)
     if (!(flags & 1)) {
-        penX = x - (size[0] - size[0] / sx) * 0.5;
-        penY = y - (size[1] - size[1] / sy) * 0.5;
+        size.x = x - (size.x - size.x / sx) * 0.5;
+        size.y = y - (size.y - size.y / sy) * 0.5;
     } else {
-        penX = x - size[0] * 0.5;
-        penY = y - size[1] * 0.5;
+        size.x = x - size.x * 0.5;
+        size.y = y - size.y * 0.5;
     }
-    float pen = x; // unscaled x position of the next glyph, reported through DAT_00579bd0
     for (int i = 0; i < count; i++) {
         unsigned short c = text[i];
         if (c == 32) {
             float advance = spaceW * scaleX;
             pen += advance;
-            penX += advance * sx;
+            size.x += advance * sx;
         } else if (c == 10) {
             pen = x;
-            penX = x;
+            size.x = x;
             float line = lineH * scaleY;
             baseY += line;
-            penY += line * sy;
+            size.y += line * sy;
         } else {
             int index = c - firstChar;
             if (index < 0 || index >= mapCount)
@@ -963,19 +967,19 @@ void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const u
             if (glyph->w != 0) {
                 float bearing = glyph->a * scaleX;
                 float left = pen + bearing;
-                penX += bearing * sx;
-                quad.position[0].x = penX;
-                quad.position[0].y = penY;
-                quad.position[1].x = glyph->w * scaleX * sx + penX;
-                quad.position[1].y = lineH * scaleY * sy + penY;
+                size.x += bearing * sx;
+                quad.position[0].x = size.x;
+                quad.position[1].x = glyph->w * scaleX * sx + size.x;
+                quad.position[0].y = size.y;
+                quad.position[1].y = lineH * scaleY * sy + size.y;
                 quad.uv[0].x = glyph->u0;
                 quad.uv[0].y = glyph->v0;
                 quad.uv[1].x = glyph->u1;
                 quad.uv[1].y = glyph->v1;
                 device->vf68(&quad);
-                float advance = (glyph->b + spacing + glyph->w) * scaleX;
+                float advance = ((float)glyph->b + spacing + glyph->w) * scaleX;
                 pen = left + advance;
-                penX += advance * sx;
+                size.x += advance * sx;
             }
         }
     }

@@ -62,6 +62,7 @@ inline void CopyBits(Vec3* dst, const Vec3& src)
 // guard, `while (j--)` vertex loop (the SnowFall/RainEffect form): 482 -> 435 bytes differ, 1065 vs 1048.
 // 2026-11-13: triangleCount stored before vertexCount (original order): 59 -> 55 insns differ, 435 -> 423 bytes. Tried ~35 more: u2/v2 hoisted first (3 pairs, split 4th), EffectVertex* u2/v2 cursors, cursor order permutations (all worse); still differs: frame 8 bytes larger than the original (stack slots), vptr/new-size/state=9 hoisted to the top, spilled u2/v2 cursor stores.
 // 2026-11-16: one full initial-member inline helper and four contiguous store-group helpers are byte-neutral (423 bytes / 55 insns, 1065 vs 1048); no source change adopted.
+// Rung 10 2026-12-06 (analysis only, no source change): original loop head stores u2/v2 zeros for vertices 0-2 as three consecutive pairs (cursors kept in [esp+0x28]/[esp+0x10] with add [mem],0x2c), then colour/normal/u/v per vertex with the 4th u2/v2 stores trailing vertices 0 and 1, adds grouped after each vertex; ours merges cursor advances into +0x2c displacements. Prologue: original stores the vptr first and interleaves the two lea of the new size between zero stores (we hoist both ahead of the zeros and sink the vptr).
 CarRain::CarRain(int count)
 {
     savedTrunk.m[5] = savedTrunk.m[10] = savedTrunk.m[15] = savedTrunk.m[0] = 1.0f;
