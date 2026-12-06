@@ -2,6 +2,7 @@
 // wheel dust / smoke / gravel effects embedded in a Car. Map:
 // analysis/range-47c460.md. The GameSpy CD-key SDK after 0x47ef80 is out of
 // scope here.
+#include "x87_xform.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
@@ -177,6 +178,7 @@ static const float SPEED_C_LO = 5.0f, SPEED_C_HI = 30.0f;    // 0x4e2334
 static const float SLIP2_C_LO = 1.0f, SLIP2_C_HI = 4.0f;     // 0x4e233c
 static const float SPEED_SCALE_C = 1.0f / 35.0f;             // 0x4e23a4
 
+// Same block as X87XformT (include/x87_xform.h); kept only for SpawnCoreC, where the helper call schedules differently.
 // Transforms the vector in ECX-load order by the 3x3 rows at ptr EDX and adds the vector at EBX.
 #define BODY_TRANSFORM() \
     __asm mov ecx, in \
@@ -454,7 +456,7 @@ Particle* CarParticles::SpawnCoreA(float rate)
     const float* mat = PBODY->axes;
     const float* in = (const float*)&local;
     float* out = (float*)&p->position;
-    BODY_TRANSFORM();
+    X87XformT(out, in, mat, trans);
     Vec3 v = BODY_VELOCITY * ((rand() * RAND_SCALE) * 0.25f + 0.7f);
     v += PBODY->FUN_004204f0(p->position);
     p->velocity.x = v.x;
@@ -555,8 +557,12 @@ void CarParticles::Kind3(float scale, float age)
     }
 }
 
-// NONMATCHING: RALLYTROPHY 0x47d500
+// FUNCTION: RALLYTROPHY 0x47d500
 // Spawn core B: like core A with an integer 0..256 chance and no rate argument.
+// Rung 10 (2026-12-06): the same BODY_TRANSFORM() x87 block as core A (not BodyTransform: 1073 vs 1125 bytes);
+// `(float)fabs` puts `xor esi,esi` before the first compare; AddTo(v, ...) gives the original fld order.
+// Old history:
+// Was: not matching (1073 vs 1125 bytes), marker RALLYTROPHY 0x47d500
 // The original transforms the point with a hand-written x87 block (it saves ebx for it and keeps all nine
 // products on the FPU stack); BodyTransform compiles to a shorter sequence (1073 vs 1125 bytes), the rest of the
 // function lines up. local is copy-constructed from the car position (as in cores A and C).
@@ -566,7 +572,7 @@ Particle* CarParticles::SpawnCoreB(float rate)
     static float kSpeed = 1.0f / (SPEED_B_HI - SPEED_B_LO);
     static float kSlip2 = 1.0f / (SLIP2_B_HI - SLIP2_B_LO);
     int chance = 0;
-    float slip = fabsf(s_car->slipA);
+    float slip = (float)fabs(s_car->slipA);
     if (slip < SLIP_B_HI) {
         if (slip > SLIP_B_LO) {
             slip = (slip - SLIP_B_LO) * kSlip * 256.0f;
@@ -605,9 +611,13 @@ Particle* CarParticles::SpawnCoreB(float rate)
     float h = s_car->Radius();
     local.y -= h;
     local.x += 0.05f - (rand() & 0xff) * 0.000390625f;
-    BodyTransform(&p->position, &local, s_body->m, &s_body->pos);
+    const float* trans = (const float*)&s_body->pos;
+    const float* mat = s_body->m;
+    const float* in = (const float*)&local;
+    float* out = (float*)&p->position;
+    X87XformT(out, in, mat, trans);
     Vec3 v = s_body->vel * 0.9f;
-    v += s_body->PointVelocity(p->position) * 0.9f;
+    AddTo(v, s_body->PointVelocity(p->position) * 0.9f);
     p->velocity.x = v.x;
     p->velocity.y = v.y;
     p->velocity.z = v.z;
@@ -751,7 +761,7 @@ Particle* CarParticles::SpawnCoreC(float rate)
     const float* mat = PBODY->axes;
     const float* in = (const float*)&local;
     float* out = (float*)&p->position;
-    BODY_TRANSFORM();
+    BODY_TRANSFORM(); // the X87XformT helper builds 4 bytes off here (2026-12-06); A and B use the helper
     Vec3 vv = BODY_VELOCITY * ((rand() * RAND_SCALE) * 0.25f + 0.7f);
     vv += PBODY->FUN_004204f0(p->position);
     p->velocity.x = vv.x;

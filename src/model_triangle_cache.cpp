@@ -12,6 +12,7 @@
 #include "model_triangle_cache.h"
 #include "loading_screen.h"
 #include "unk_4acd60.h"
+#include "x87_xform.h"
 
 typedef char SpriteSizeCheck[sizeof(Sprite) == 0xd4 ? 1 : -1];
 typedef char TextureSizeCheck[sizeof(Texture) == 0x68 ? 1 : -1];
@@ -178,68 +179,6 @@ void ModelObject::CopyModel(const ModelObject* source)
     meshes.Copy(&source->meshes);
     if (source->triangleCache)
         RebuildTriangleCache();
-}
-
-// Place a point: v * rotation (rows of m) + t.
-static ScenePoint Place(const SceneTransform& m, const ScenePoint& t, const ScenePoint& v)
-{
-    ScenePoint r;
-    r.x = v.x * m.m[0] + v.y * m.m[4] + v.z * m.m[8] + t.x;
-    r.y = v.x * m.m[1] + v.y * m.m[5] + v.z * m.m[9] + t.y;
-    r.z = v.x * m.m[2] + v.y * m.m[6] + v.z * m.m[10] + t.z;
-    return r;
-}
-
-// NONMATCHING: RALLYTROPHY 0x4a75a0
-// Readable port of the baking path. The original expands an inline x87 helper (point * 3x3 matrix +
-// translation, two copies) that forces an ebp frame and a hand-scheduled fld/fmul sequence; plain C++
-// compiles to a different instruction order and frame. Call sequence, branches and stores follow the
-// original.
-// Bakes the object's local transform into its meshes (or clears the baked flag).
-void ModelObject::SetBaked(int baked)
-{
-    if (!baked) {
-        flags &= ~4;
-        return;
-    }
-    flags |= 4;
-    int count = meshes.Count();
-    int i;
-    for (i = 0; i < count; i++) {
-        MeshNode* mesh = meshes.At(i);
-        mesh->Transform(local.m);
-        mesh->Translate(&position.x);
-        mesh->TransformNormals(local.m);
-    }
-    if (boundsA.flags & 3) {
-        ScenePoint center = Place(local, position, boundsA.c);
-        boundsA.c = center;
-        boundsA.a = center;
-        boundsA.b = center;
-        count = meshes.Count();
-        for (i = 0; i < count; i++) {
-            MeshNode* mesh = meshes.At(i);
-            mesh->ComputeBounds();
-            mesh->bounds.c = Place(local, position, mesh->bounds.c);
-            if (mesh->bounds.a.x < boundsA.a.x)
-                boundsA.a.x = mesh->bounds.a.x;
-            if (mesh->bounds.b.x > boundsA.b.x)
-                boundsA.b.x = mesh->bounds.b.x;
-            if (mesh->bounds.a.y < boundsA.a.y)
-                boundsA.a.y = mesh->bounds.a.y;
-            if (mesh->bounds.b.y > boundsA.b.y)
-                boundsA.b.y = mesh->bounds.b.y;
-            if (mesh->bounds.a.z < boundsA.a.z)
-                boundsA.a.z = mesh->bounds.a.z;
-            if (mesh->bounds.b.z > boundsA.b.z)
-                boundsA.b.z = mesh->bounds.b.z;
-        }
-    } else {
-        Slot2();
-    }
-    position.x = position.y = position.z = 0;
-    local.Identity();
-    world.Identity();
 }
 
 // FUNCTION: RALLYTROPHY 0x4a65c0
@@ -916,6 +855,13 @@ void WrappedGlyphFont::Printf(RenderDevice* device, float x, float y, const char
 // Readable port: draws the wide string glyph by glyph through the device (one vf68 call per glyph), keeping the
 // unscaled pen position on the x87 stack. Control flow, calls and every float expression follow the original;
 // register allocation and the exact x87 spill layout differ.
+// 2026-12-06 (rung 10, ~75 compiles): 769 -> 776 bytes (orig 782), 547 -> ~400 differing bytes, 3 insns left. Evidence: the original
+// stores x (pen) and y (baseY) to their homes BEFORE the vf35 call, penX/penY live in the Measure result's slots
+// (size.x/size.y updated in place), `pen` is an x87 register variable (needs the named `left = pen + bearing` held
+// across vf68, then `pen = left + advance`), advance is (float)b + spacing + w (fild/fiadd), and the quad stores go
+// pos0.x, pos1.x, pos0.y, pos1.y. Measure now returns Vec2 (hidden return slot gives the extra EH state).
+// Remaining: the original keeps `fmul 0.5` inside both y arms (join starts at `test ebp`), ours cross-jumps the fmul;
+// tried per-arm /2, 0.5f, casts, double/float temps, ternary, loop-guard forms (none keeps both fmuls).
 void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const unsigned short* text, int flags,
                                  float sx, float sy)
 {
@@ -926,35 +872,32 @@ void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const u
     int count = wcslen((const wchar_t*)text);
     if (count == 0)
         return;
+    float pen = x; // unscaled x position of the next glyph, reported through DAT_00579bd0
+    float baseY = y;
     device->vf35(&sprite);
     SpriteQuad quad;
     quad.color = color;
     quad.scale = 1.0f;
-    float size[2];
-    Measure(size, text, sx, sy);
-    float baseY = y;
-    float penX;
-    float penY;
+    Vec2 size = Measure(text, sx, sy); // the text size, then reused as the pen position (same slots as the original)
     if (!(flags & 1)) {
-        penX = x - (size[0] - size[0] / sx) * 0.5;
-        penY = y - (size[1] - size[1] / sy) * 0.5;
+        size.x = x - (size.x - size.x / sx) * 0.5;
+        size.y = y - (size.y - size.y / sy) * 0.5;
     } else {
-        penX = x - size[0] * 0.5;
-        penY = y - size[1] * 0.5;
+        size.x = x - size.x * 0.5;
+        size.y = y - size.y * 0.5;
     }
-    float pen = x; // unscaled x position of the next glyph, reported through DAT_00579bd0
     for (int i = 0; i < count; i++) {
         unsigned short c = text[i];
         if (c == 32) {
             float advance = spaceW * scaleX;
             pen += advance;
-            penX += advance * sx;
+            size.x += advance * sx;
         } else if (c == 10) {
             pen = x;
-            penX = x;
+            size.x = x;
             float line = lineH * scaleY;
             baseY += line;
-            penY += line * sy;
+            size.y += line * sy;
         } else {
             int index = c - firstChar;
             if (index < 0 || index >= mapCount)
@@ -963,19 +906,19 @@ void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const u
             if (glyph->w != 0) {
                 float bearing = glyph->a * scaleX;
                 float left = pen + bearing;
-                penX += bearing * sx;
-                quad.position[0].x = penX;
-                quad.position[0].y = penY;
-                quad.position[1].x = glyph->w * scaleX * sx + penX;
-                quad.position[1].y = lineH * scaleY * sy + penY;
+                size.x += bearing * sx;
+                quad.position[0].x = size.x;
+                quad.position[1].x = glyph->w * scaleX * sx + size.x;
+                quad.position[0].y = size.y;
+                quad.position[1].y = lineH * scaleY * sy + size.y;
                 quad.uv[0].x = glyph->u0;
                 quad.uv[0].y = glyph->v0;
                 quad.uv[1].x = glyph->u1;
                 quad.uv[1].y = glyph->v1;
                 device->vf68(&quad);
-                float advance = (glyph->b + spacing + glyph->w) * scaleX;
+                float advance = ((float)glyph->b + spacing + glyph->w) * scaleX;
                 pen = left + advance;
-                penX += advance * sx;
+                size.x += advance * sx;
             }
         }
     }
@@ -1127,3 +1070,61 @@ MeshNode* MeshList::FindByRadiusSquared(float radiusSquared)
     return found;
 }
 
+// FUNCTION: RALLYTROPHY 0x4a75a0
+// 2026-12-06 (rung 10): exact. The point * matrix + translation block is the inline-asm X87XformT helper (include/x87_xform.h,
+// forced ebp frame), written into ONE shared ScenePoint temp for both transforms; `if (baked) {...} else flags &= ~4;` with
+// the Slot2 arm first; boundsA.a/.b copied from boundsA.c (re-read), separate count/count2 locals. Declared last in the file:
+// an __asm function placed before MeshList::Copy changes Copy's code.
+// Old history:
+// Was: Readable port of the baking path. The original expands an inline x87 helper (point * 3x3 matrix +
+// translation, two copies) that forces an ebp frame and a hand-scheduled fld/fmul sequence; plain C++
+// compiles to a different instruction order and frame. Call sequence, branches and stores follow the
+// original.
+// Bakes the object's local transform into its meshes (or clears the baked flag).
+void ModelObject::SetBaked(int baked)
+{
+    if (baked) {
+        flags |= 4;
+        int i;
+        int count = meshes.Count();
+        for (i = 0; i < count; i++) {
+            MeshNode* mesh = meshes.At(i);
+            mesh->Transform(local.m);
+            mesh->Translate(&position.x);
+            mesh->TransformNormals(local.m);
+        }
+        if (!(boundsA.flags & 3)) {
+            Slot2();
+        } else {
+            ScenePoint center;
+            X87XformT(&center.x, &boundsA.c.x, local.m, &position.x);
+            boundsA.c = center;
+            boundsA.a = boundsA.c;
+            boundsA.b = boundsA.c;
+            int count2 = meshes.Count();
+            for (i = 0; i < count2; i++) {
+                MeshNode* mesh = meshes.At(i);
+                mesh->ComputeBounds();
+                X87XformT(&center.x, &mesh->bounds.c.x, local.m, &position.x);
+                mesh->bounds.c = center;
+                if (mesh->bounds.a.x < boundsA.a.x)
+                    boundsA.a.x = mesh->bounds.a.x;
+                if (mesh->bounds.b.x > boundsA.b.x)
+                    boundsA.b.x = mesh->bounds.b.x;
+                if (mesh->bounds.a.y < boundsA.a.y)
+                    boundsA.a.y = mesh->bounds.a.y;
+                if (mesh->bounds.b.y > boundsA.b.y)
+                    boundsA.b.y = mesh->bounds.b.y;
+                if (mesh->bounds.a.z < boundsA.a.z)
+                    boundsA.a.z = mesh->bounds.a.z;
+                if (mesh->bounds.b.z > boundsA.b.z)
+                    boundsA.b.z = mesh->bounds.b.z;
+            }
+        }
+        position.x = position.y = position.z = 0;
+        local.Identity();
+        world.Identity();
+    } else {
+        flags &= ~4;
+    }
+}

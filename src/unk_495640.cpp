@@ -620,6 +620,10 @@ void T_56b0b4::CreateEffects()
 // Same control flow and case order as the original; still differs in register allocation (controls in ebx,
 // i spilled), the tail merging of the pow/SetThrottle/SetBrake calls and 8 bytes of size.
 // 2026-12-05 (math.h f-wrapper sweep): 577 -> 576 bytes (1120 vs 1128), 144 -> 138 insdiff lines: powf(stale, DAT_..) for all five `(float)pow` sites.
+// 2026-12-06 (rung 10): 576 -> 180 differing bytes, size 1128 = original. Levers: guarded do-while (`j = 0; if (j < count) { od = data; do {..} while (++j, od++, j < count); }`)
+// reproduces the loop entry/back-edge; `int pressed = od->data != 0;` declared BEFORE `int value = od->data;` (value lands in ecx, pressed built in eax);
+// `float* scale` declared before `float* min` (original pushes the scale pointer first); case 11 uses powf(fabsf(stale), ..) without the extra store (+8 bytes).
+// Still differs: VC6 tail-merges the case 2 throttle pow/SetThrottle block into case 2 itself (case 11's else arm jumps back); the original keeps both pow tails in case 11 (cases 2, 3 jump forward).
 int T_56b0b4::Poll(Controls* controls, int player)
 {
     if (!controls) {
@@ -646,14 +650,16 @@ int T_56b0b4::Poll(Controls* controls, int player)
             continue;
         }
         unsigned j = 0;
-        for (ObjectData* od = data; j < count; j++, od++) {
+        if (j < count) {
+        ObjectData* od = data;
+        do {
+            int pressed = od->data != 0;
             int value = od->data;
-            int pressed = value != 0;
             switch (od->appData) {
             case 1: {
                 if (!(input->calibrated & 4)) {
-                    float* min = &input->ranges[2].min;
                     float* scale = &input->ranges[2].scale;
+                    float* min = &input->ranges[2].min;
                     if (!GetAxisRange(device, od->offset, min, scale, false)) {
                         *min = DAT_00569e30[0].min;
                         *scale = DAT_00569e30[0].scale;
@@ -677,8 +683,8 @@ int T_56b0b4::Poll(Controls* controls, int player)
             }
             case 2: {
                 if (!(input->calibrated & 1)) {
-                    float* min = &input->ranges[0].min;
                     float* scale = &input->ranges[0].scale;
+                    float* min = &input->ranges[0].min;
                     if (!GetAxisRange(device, od->offset, min, scale, true)) {
                         *min = DAT_00569e30[2].min;
                         *scale = DAT_00569e30[2].scale;
@@ -691,8 +697,8 @@ int T_56b0b4::Poll(Controls* controls, int player)
             }
             case 3: {
                 if (!(input->calibrated & 2)) {
-                    float* min = &input->ranges[1].min;
                     float* scale = &input->ranges[1].scale;
+                    float* min = &input->ranges[1].min;
                     if (!GetAxisRange(device, od->offset, min, scale, true)) {
                         *min = DAT_00569e30[1].min;
                         *scale = DAT_00569e30[1].scale;
@@ -705,8 +711,8 @@ int T_56b0b4::Poll(Controls* controls, int player)
             }
             case 11: {
                 if (!(input->calibrated & 8)) {
-                    float* min = &input->ranges[3].min;
                     float* scale = &input->ranges[3].scale;
+                    float* min = &input->ranges[3].min;
                     if (!GetAxisRange(device, od->offset, min, scale, true)) {
                         *min = DAT_00569e30[1].min;
                         *scale = DAT_00569e30[1].scale;
@@ -718,12 +724,10 @@ int T_56b0b4::Poll(Controls* controls, int player)
                 x = x + x - DAT_004e1348;
                 if (*(unsigned*)&x & 0x80000000) {
                     controls->SetThrottle(0.0f);
-                    stale = fabsf(stale);
-                    controls->SetBrake(powf(stale, DAT_00501490));
+                    controls->SetBrake(powf(fabsf(stale), DAT_00501490));
                 } else {
                     controls->SetBrake(0.0f);
-                    stale = fabsf(stale);
-                    controls->SetThrottle(powf(stale, DAT_0050148c));
+                    controls->SetThrottle(powf(fabsf(stale), DAT_0050148c));
                 }
                 break;
             }
@@ -786,6 +790,7 @@ int T_56b0b4::Poll(Controls* controls, int player)
                 }
                 break;
             }
+        } while (++j, od++, j < count);
         }
     }
     return reacquired;
@@ -1100,20 +1105,29 @@ void ForceEffect::Start()
 // Updates the effect parameters on every device: a constant force (type 1), conditions (types 4, 8)
 // or periodic effects (types 2, 0x20-0x100). Type 1 reads its magnitude from `a`; the condition types
 // take coefficients, the periodic ones a magnitude and period.
-// NONMATCHING: RALLYTROPHY 0x4974c0
+// Old history:
+// Was: NONMATCHING, 684 vs 700 bytes. Same switch and field values as the original (the condition cases leave the
+// DIEFFECT beyond the type parameters uninitialised there too); the compiler orders the stores and the cached `a` differently (16 bytes shorter).
+// 2026-12-06 (rung 10): exact. Case 1 copies `a` into a local magnitude (typeParams = &magnitude, not &a: the original
+// stores it per iteration); effect memset before the periodic memset; the type-parameter stores are written in the
+// order the original emits them (typeParams first, offset/deadBand/phase last) because VC6 keeps stores to a
+// zeroed struct in source order relative to the argument loads.
+// FUNCTION: RALLYTROPHY 0x4974c0
+// Old history:
 // Same switch and field values as the original (the condition cases leave the DIEFFECT beyond the
-// type parameters uninitialised there too); the compiler orders the stores and the cached `a` differently (16 bytes shorter).
 void ForceEffect::SetParameters(int a, int b, int c)
 {
     switch (m_type) {
     case 1: {
         for (unsigned i = 0; i < m_effects.size(); i++) {
             EffectParams effect;
+            int magnitude;
             memset(&effect, 0, sizeof(effect));
-            effect.typeParams = &a;
+            effect.typeParams = &magnitude;
             effect.typeParamsSize = sizeof(int);
             effect.flags = 0x12;
             effect.size = sizeof(EffectParams);
+            magnitude = a;
             m_effects[i]->SetParameters(&effect, 0x100);
         }
         break;
@@ -1124,8 +1138,6 @@ void ForceEffect::SetParameters(int a, int b, int c)
             EffectParams effect;
             memset(&condition, 0, sizeof(condition));
             effect.typeParams = &condition;
-            condition.offset = 0;
-            condition.deadBand = 0;
             effect.typeParamsSize = sizeof(ConditionParams);
             effect.flags = 0x12;
             effect.size = sizeof(EffectParams);
@@ -1133,6 +1145,8 @@ void ForceEffect::SetParameters(int a, int b, int c)
             condition.negativeCoefficient = b;
             condition.positiveSaturation = 10000;
             condition.negativeSaturation = 10000;
+            condition.offset = 0;
+            condition.deadBand = 0;
             m_effects[i]->SetParameters(&effect, 0x100);
         }
         break;
@@ -1143,7 +1157,6 @@ void ForceEffect::SetParameters(int a, int b, int c)
             EffectParams effect;
             memset(&condition, 0, sizeof(condition));
             effect.typeParams = &condition;
-            condition.offset = a;
             effect.typeParamsSize = sizeof(ConditionParams);
             effect.flags = 0x12;
             effect.size = sizeof(EffectParams);
@@ -1151,6 +1164,7 @@ void ForceEffect::SetParameters(int a, int b, int c)
             condition.negativeCoefficient = c;
             condition.positiveSaturation = 10000;
             condition.negativeSaturation = 10000;
+            condition.offset = a;
             condition.deadBand = 0;
             m_effects[i]->SetParameters(&effect, 0x100);
         }
@@ -1164,16 +1178,16 @@ void ForceEffect::SetParameters(int a, int b, int c)
         for (unsigned i = 0; i < m_effects.size(); i++) {
             EffectParams effect;
             PeriodicParams periodic;
-            memset(&periodic, 0, sizeof(periodic));
             memset(&effect, 0, sizeof(effect));
-            periodic.phase = 0;
-            periodic.offset = 0;
+            memset(&periodic, 0, sizeof(periodic));
             effect.size = sizeof(EffectParams);
             effect.flags = 0x12;
             effect.typeParamsSize = sizeof(PeriodicParams);
             effect.typeParams = &periodic;
             periodic.magnitude = a;
             periodic.period = b;
+            periodic.phase = 0;
+            periodic.offset = 0;
             m_effects[i]->SetParameters(&effect, 0x100);
         }
         break;

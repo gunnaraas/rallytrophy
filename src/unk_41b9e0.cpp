@@ -117,6 +117,7 @@ static __forceinline IV ScaledCopy(IV v, float k) { v.x *= k; v.y *= k; v.z *= k
 // stores. Tried Scale/ScaleBy/by-value/AddScaled/pointer helper shapes.
 // 2026-12-04 (rung 3): ~60 more forms (float x,y,z locals, t.y/t.z-only temps, k-first/by-value/reference helper params, ZA/ZB zero helpers, int-aliased k):
 // none beat 422 without a DWORD alias on k (`*(DWORD*)&k = *(DWORD*)&dt` + t.y/t.z copies + zero-store helper + `m.x = t.x + m.x` gives 523 bytes, 352 differ, but is steering-only and not exact, so not kept). x*k always goes through a temp, never stays in st0.
+// 2026-12-06 (rung 10): out-of-line Vec3::operator* (`linMom += force * dt`) 483 bytes, 482 differ: worse (it adds calls); reverted.
 void CarBody::Integrate()
 {
     *(IV*)&linMom += ScaledCopy(*(IV*)&force, dt);

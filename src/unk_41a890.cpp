@@ -13,6 +13,7 @@ struct CT { char p0[0x28]; TVert* v[3]; int* e[3]; };
 struct LV { int pad; float x, y, z; LV() {} ~LV() {} };
 struct LT { char pad[0x40]; LT() {} ~LT() {} };
 struct LL { float x, y, z; LL() {} ~LL() {} };
+#define VP(v) (*(ScenePoint*)&(v)->x)
 #define T(k) (((CT*)tris)[k])
 struct V3D { float x, y, z; float* Sub(float* out, const float* o) const; }; // 0x414330
 
@@ -23,6 +24,7 @@ struct V3D { float x, y, z; float* Sub(float* out, const float* o) const; }; // 
 // Pass 2026-11-13: S414Vec3::Sub calls (as original) instead of P3 operator-, t->v[0]->z/y/x * t->nz/ny/nx plane dot, no zero local, plain ints store: 226 -> 213 insns differ, size +16 -> +1; entry still keeps 1 (not 0) in edi, tri loop temps/regs differ.
 // Pass 2026-11-17 (91 insn diff kept): copy-loop member order x,y,z/F3 12-byte/ptr forms, SetTriple arg locals, dot via tb+off/t2/pp pointer: all >= 91. Loop ptr = 2nd accessed member (+0xc needs z 2nd, original loads ascending): unresolved; dot via tb+off swaps esi/edi (off count).
 // Pass 2026-11-15 (r16): Sub via float*-returning V3D (as original), wverts member instead of W local (frees edi for zero: 208 -> 62 insns), x,z,y copy order, m=p[2];m+=p[5], b=0 inside the if: 213 -> 46 insns differ, size +1 -> -20; open: original's state-8 dtor object on the first Sub out buffer (any dtor local here explodes allocation), copy-loop pointer/order, SetTriple arg load order.
+// Rung 10 2026-12-06: typed tri loop (ColTri* t = &tris[i], ScenePoint e1/e2 temporaries, ColVec scale, X87Cross, centers[i] copy) replaces the byte-offset loop: 337 -> 327 differing bytes, size 2278 -> 2305 (orig 2298); x,y,z copy order in the wverts loops is far worse (883); original has the tri loop offset in edi (xor edi,edi; [edi+ecx*1+N]) and no lea/mov address temps for e1/e2 before the loop.
 ColModel::ColModel(void* mesh, int a, int b)
 {
     float* p = (float*)mesh;
@@ -197,39 +199,21 @@ ColModel::ColModel(void* mesh, int a, int b)
     T(7).e[1] = ip + 7;
     T(7).e[2] = ip + 4;
     }
-    int& cnt = *(int*)&mesh;
-    cnt = 0;
-    if (0 < nTris) {
-        int& cb = b;
-        cb = 0;
-        int off = 0;
-        do {
-            Tri* t = (Tri*)((char*)tris + off);
-            t->id = 0;
-            ((SceneSphere*)t)->SetTriple((ScenePoint*)&t->v[0]->x, (ScenePoint*)&t->v[1]->x, (ScenePoint*)&t->v[2]->x);
-            float* n = &t->nx;
-            float s2[3]; float s1[3];
-            float* l20 = ((V3D*)&t->v[2]->x)->Sub(s2, &t->v[0]->x);
-            float* l28 = ((V3D*)&t->v[1]->x)->Sub(s1, &t->v[0]->x);
-            X87Cross(n, l28, l20);
-            char* tb = (char*)tris;
-            float* ci = (float*)centers;
-            float k = DAT_004e1348 / (float)sqrt(*(float*)(tb + off + 0x20) * *(float*)(tb + off + 0x20) + *(float*)(tb + off + 0x1c) * *(float*)(tb + off + 0x1c) + *(float*)(tb + off + 0x18) * *(float*)(tb + off + 0x18));
-            *(float*)(tb + off + 0x18) = k * *(float*)(tb + off + 0x18);
-            *(float*)(tb + off + 0x1c) = k * *(float*)(tb + off + 0x1c);
-            *(float*)(tb + off + 0x20) = k * *(float*)(tb + off + 0x20);
-            float q = t->v[0]->z * t->nz;
-            q = t->v[0]->y * t->ny + q;
-            q = t->v[0]->x * t->nx + q;
-            *(float*)(tb + off + 0x24) = q;
-            float* c = (float*)((char*)ci + cb);
-            c[0] = *(float*)(tb + off);
-            c[1] = *(float*)(tb + off + 4);
-            cb += 0xc;
-            c[2] = *(float*)(tb + off + 8);
-            cnt++;
-            off += 0x40;
-        } while (cnt < nTris);
+    for (int i = 0; i < nTris; i++) {
+        ColTri* t = &tris[i];
+        t->id = 0;
+        ((SceneSphere*)t)->SetTriple(&VP(t->v[0]), &VP(t->v[1]), &VP(t->v[2]));
+        float* n = &t->n.x;
+        ScenePoint& p0 = VP(t->v[0]);
+        ScenePoint& p1 = VP(t->v[1]);
+        ScenePoint& p2 = VP(t->v[2]);
+        ScenePoint e2 = p2 - p0;
+        ScenePoint e1 = p1 - p0;
+        X87Cross(n, &e1.x, &e2.x);
+        ColVec& m = tris[i].n;
+        m *= DAT_004e1348 / (float)sqrt(m.z * m.z + m.y * m.y + m.x * m.x);
+        tris[i].d = VP(tris[i].v[0]).z * tris[i].n.z + VP(tris[i].v[0]).y * tris[i].n.y + VP(tris[i].v[0]).x * tris[i].n.x;
+        *(ScenePoint*)&centers[i] = *(ScenePoint*)tris[i].c;
     }
     ClearInts();
 }

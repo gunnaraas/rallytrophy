@@ -26,10 +26,14 @@ struct Pod3 { float x, y, z; Pod3& operator+=(const Vec3& o) { x += o.x; y += o.
 // SYMBOL: ?TriClosest4b@@YAMPAM0000@Z
 // Tried 2026-11-01: C++-linkage twin gives the original's EH frame; 12 declaration orders no effect (slots follow first use).
 // 2026-11-13 pass: 194 -> 103 insns differ (1381 -> 1443 vs 1473 bytes): Sub via S414Vec3 into a ScenePoint diff (EH object), END as float px/py/pz with out-of-line PS operator* (alternatename to ScenePoint's), goto-free Eberly if/else structure with leaf bodies duplicated; paren-regrouped e = (e + e + dist) + c at some leaves stops VC6 merging identical tails (bitmask search). 2026-11-17: both -e>=c leaves as `e = (e + e + dist) + c; t = 1.0f;` -> 100 insns, 1469 bytes. Failed: other leaf orders/regroups, 7 forms of the line-78 leaf, d/e/dist permutations, all d,e,s,t decl orders, SubV/derived-ctor helper (EH state store moves after Sub but doubles). Orig sets EH state after Sub; s/e slots swapped (s needs more refs than e). Remaining: tail-merge pattern at the L_E/-e>=c leaves, s/t/e slot order (orig s,t,e = point,origin,e1 slots; ours e,t,s).
+// 2026-12-06 (rung 10, ~25 compiles): 871 -> 41 differing instruction lines (1469 vs 1473 bytes). The hidden-pointer call is
+// ScenePoint::operator- (0x414330 returns by value), so `ScenePoint diff = *(ScenePoint*)origin - *(ScenePoint*)point;` sets the EH
+// state after the call and loads the arguments before the callee-saved pushes, as the original does (the S414Vec3::Sub spelling of
+// 2026-11-13 could not). Left: the det/s/t slots (orig s=[40], det/t=[44], ours swapped: orig s has more references; a separate
+// `det` local, `r` for the result, decl orders all merge to the same frame) and one fewer duplicated `e >= 0` fragment than the original.
 float __cdecl TriClosest4b(float* point, float* origin, float* e1, float* e2, float* out)
 {
-    ScenePoint diff;
-    ((S414Vec3*)origin)->Sub(&diff.x, point);
+    ScenePoint diff = *(ScenePoint*)origin - *(ScenePoint*)point;
     float a = e1[0]*e1[0] + e1[1]*e1[1] + e1[2]*e1[2];
     float b = e1[0]*e2[0] + e2[2]*e1[2] + e2[1]*e1[1];
     float c = e2[0]*e2[0] + e2[1]*e2[1] + e2[2]*e2[2];
@@ -128,6 +132,14 @@ float __cdecl TriClosest4b(float* point, float* origin, float* e1, float* e2, fl
 // Closest point to `point` on the segment from `start` to `start + dir`.
 // 257 vs 267 bytes: original sums the dot as y,x,z (VC6 reorders to x,z,y for every source order tried) and
 // lays the t >= lengthSq arm out first with a float temp for t / lengthSq.
+// 2026-12-06 (rung 10, ~60 compiles): the size gap is a shared call tail. The original pushes `ecx` (= dir, no copy) in the
+// t >= lengthSq arm and the operator* temp in the other, then both jump to ONE `mov ecx,esi; call operator+` and a shared copy
+// to *out; only the operator* temp sets EH state 1 (no conditional-destruction flag). Ours: separate if/else arms duplicate the
+// tail (308 bytes), a ?: over *dir / *dir * t gives 270 bytes but adds a flag byte (state-init store + `mov ecx,1`); named step
+// Vec3, const Vec3& to the ?:, Vec3(*dir) arm, reversed ?: all 274-309. The y,x,z dot IS reachable: `float t = rel.y * dir->y;
+// t += rel.x * dir->x; t += rel.z * dir->z;` gives the original's fld/fmul order exactly, but then lengthSq compiles z*z first
+// (accumulating into the z slot) for every spelling tried (expression, chain, helper, SquaredLength(), 6 term perms), so the
+// net differing bytes grow; a Dot3 helper restores lengthSq but puts t back to x,z,y. Not adopted.
 void __cdecl FUN_004b3dd0(const Vec3* point, const Vec3* start, const Vec3* dir, Vec3* out)
 {
     Vec3 rel = *point - *start;
@@ -220,6 +232,11 @@ static inline float Length(const ScenePoint& v) { return (float)sqrt(v.x * v.x +
 // and the x term of the second, and q * ratio (orig fld q). Written operand order, Dot as member/ref/pointer/by value,
 // inline dots, double locals (double ratio fixes q * ratio but loads a QWORD 1.0) do not move them; `u.x = ab.x * (1.0f /
 // len); float inv = 1.0f / len;` fixes u.x (11 bytes) but is steering.
+// 2026-12-06 (rung 10, ~40 compiles, all stay at 16 bytes or get worse): swapping Dot argument order for either dot (VC6
+// canonicalises, output identical); inline u.x*ap.x+... sums or named dot floats (71-620 bytes); per-local copy-construct
+// (`ScenePoint ap = vp;` etc.) for each of the 15 subsets of ab/ap/f/ac (69-279); u.x = inv * ab.x for one or all three; inv
+// removed with `ab.x * (1.0f / len)` x3 or `ab.x / len` (CSE not done: 604-665 bytes, size 898/896). In the original the first
+// dot loads u.z, u.y first (u left, ap right) but the x term loads ap.x first; ours reverses the z/y terms.
 // Barycentric weights (out->x, y, z for a, b, c) of the point p inside triangle (a, b, c).
 void __cdecl FUN_004b3470(float* a, float* b, float* c, float* p, Vec3Slot* out)
 {
@@ -256,6 +273,20 @@ void __cdecl FUN_004b3470(float* a, float* b, float* c, float* p, Vec3Slot* out)
     out->z = r;
 }
 
+// Smaller root of a*u^2 + b*u + c = 0 (the form the sweep solves for the end sphere); false when there is no real root.
+static __forceinline bool SmallestRoot(float a, float b, float c, float& u)
+{
+    float disc = b * b - c * a * 4.0f;
+    if (disc <= 0.0f)
+        return false;
+    float root = (float)sqrt(disc);
+    float inv = 0.5f / a;
+    u = (root - b) * inv;
+    float u2 = (-b - root) * inv;
+    if (u2 < u)
+        u = u2;
+    return true;
+}
 // NONMATCHING: RALLYTROPHY 0x4b4090
 // SYMBOL: ?SweepSphereEdge@@YADPAM0M0000@Z
 // 1016 vs 1029 bytes, logic transcribed from the asm (note the end-sphere branch stores the cylinder t, as the original
@@ -263,13 +294,17 @@ void __cdecl FUN_004b3470(float* a, float* b, float* c, float* p, Vec3Slot* out)
 // sets the EH state once as a dword (state 0 store folded away) and orders the dot-product loads differently.
 // Sweep of a sphere of radius r from org along dir against the segment a-b (cylinder side, then the end sphere at a).
 // On a hit closer than *tBest the sphere centre's contact point is written to hit.
+// 2026-12-06 (rung 10, ~55 compiles): 872 -> 83 differing bytes, size 1016 -> 1029 (equal). Only the first ~25 prologue instructions differ now (orig loads b before a and schedules the e/w copies slightly differently; 120 dot-product statement orders, e/w statement and decl orders, ref forms, chained assigns, dot-product orders all stayed at 12 normalised lines). The end sphere is an inline quadratic helper (SmallestRoot: root and 1/a spill to
+// memory as in the original; the flat form kept them in x87 registers), and `ScenePoint e, w;` default-constructed then assigned: the two
+// adjacent EH state stores fold (the original has no state-0 store; the copy-constructed form kept it and hoisted the argument loads above the pushes).
 char __cdecl SweepSphereEdge(float* org, float* dir, float r, float* a, float* b, float* tBest, float* hit)
 {
     const ScenePoint& va = *(ScenePoint*)a;
     const ScenePoint& vd = *(ScenePoint*)dir;
-    ScenePoint e = *(ScenePoint*)b;
+    ScenePoint e, w;
+    e = *(ScenePoint*)b;
     e -= va;
-    ScenePoint w = *(ScenePoint*)org;
+    w = *(ScenePoint*)org;
     w -= va;
     float wd = w.x * dir[0] + w.y * dir[1] + w.z * dir[2];
     float ww = w.z * w.z + w.y * w.y + w.x * w.x;
@@ -304,15 +339,9 @@ char __cdecl SweepSphereEdge(float* org, float* dir, float r, float* a, float* b
             return 1;
         }
     }
-    float b1 = 2.0f * wd;
-    float disc = b1 * b1 - dd * (ww - r * r) * 4.0f;
-    if (disc <= 0.0f)
+    float u;
+    if (!SmallestRoot(dd, 2.0f * wd, ww - r * r, u))
         return 0;
-    float root = (float)sqrt(disc);
-    float inv = 0.5f / dd;
-    float u1 = (root - b1) * inv;
-    float u2 = (-b1 - root) * inv;
-    float u = u2 < u1 ? u2 : u1;
     if (u < 0.0f || !(u < *tBest))
         return 0;
     *tBest = t;
@@ -320,6 +349,7 @@ char __cdecl SweepSphereEdge(float* org, float* dir, float r, float* a, float* b
     return 1;
 }
 
+static __forceinline float Row(const ScenePoint& d, const float* m) { return d.x * m[0] + d.y * m[1] + d.z * m[2]; }
 // NONMATCHING: RALLYTROPHY 0x4b3050
 // 922 vs 997 bytes. Logic decoded from the asm (two copies of the loop, flag-4 and world-position variants). The
 // original keeps the mask in a stack slot with `end` in ebx, stores d.z and the dot products through stack temporaries
@@ -327,6 +357,12 @@ char __cdecl SweepSphereEdge(float* org, float* dir, float r, float* a, float* b
 // Bit mask over the draw context's special (shadow caster) nodes: bit i is set when node i, a caster of the same
 // layer, reaches `node` (kind 1: always; otherwise its bounding sphere meets the node's sphere or the node's sphere
 // lies in the caster's cone). The node's own sphere is its bounds when flag 4 is set, else its world position.
+// 2026-12-06 (rung 10, ~30 compiles): 843 -> 691 differing bytes (991 vs 997), 338 -> 44 differing instruction lines. No missing helper:
+// the extra code was the sphere radius being read from the node at every use (no `radius` local: `fld/fsub [ecx+0xc4]`), the cone dots
+// as one inline row helper Row(d, &m[i]) (a plain expression let VC6 CSE the depth dot into w; the helper keeps the original's separate
+// recompute and `fstp`), the final test as `if (u*u + v*v > w*w*K) {} else mask |= bit`, and a `switch (kind) { case 1; case 2 }` in the
+// flag-4 loop (dec/je/dec/jne). Left: the original keeps the mask in [esp+0x10] and `end` in ebx (ours: mask in ebx, end reloaded from
+// [esp+0x18], frame slots shifted 4); address-taken mask via pointer/array/struct/volatile, declaration order, extra refs: no effect or steering.
 unsigned int __fastcall SpecialsMask(SceneNode* node)
 {
     DrawContext* ctx = DAT_00581de4;
@@ -341,32 +377,33 @@ unsigned int __fastcall SpecialsMask(SceneNode* node)
             ShadowObject* s = (ShadowObject*)*it;
             if (!(s->id & node->id))
                 continue;
-            if (s->kind == 1) {
+            switch (s->kind) {
+            case 1:
                 mask |= bit;
-            } else if (s->kind == 2) {
-                float radius = node->boundsA.d;
+                break;
+            case 2: {
                 ScenePoint d = *(ScenePoint*)&s->world.m[12];
                 d -= node->boundsA.c;
                 float distSq = d.x * d.x + d.y * d.y + d.z * d.z;
-                float reach = s->f158 + radius;
+                float reach = s->f158 + node->boundsA.d;
                 if (distSq < reach * reach) {
-                    if (distSq < radius * radius) {
+                    if (distSq < node->boundsA.d * node->boundsA.d) {
                         mask |= bit;
                     } else {
-                        float depth = d.x * s->world.m[8] + d.y * s->world.m[9] + d.z * s->world.m[10];
-                        if (*(unsigned int*)&depth & 0x80000000) {
-                            float u = (float)fabs(d.x * s->world.m[0] + d.y * s->world.m[1] + d.z * s->world.m[2]) - radius;
-                            float v = (float)fabs(d.x * s->world.m[4] + d.y * s->world.m[5] + d.z * s->world.m[6]) - radius;
-                            float w = (float)fabs(d.x * s->world.m[8] + d.y * s->world.m[9] + d.z * s->world.m[10]) + radius;
-                            if (*(unsigned int*)&u & 0x80000000)
+                        if (FloatBits(Row(d, &s->world.m[8])) & 0x80000000) {
+                            float u = (float)fabs(Row(d, &s->world.m[0])) - node->boundsA.d;
+                            float v = (float)fabs(Row(d, &s->world.m[4])) - node->boundsA.d;
+                            float w = (float)fabs(Row(d, &s->world.m[8])) + node->boundsA.d;
+                            if (FloatBits(u) & 0x80000000)
                                 u = 0.0f;
-                            if (*(unsigned int*)&v & 0x80000000)
+                            if (FloatBits(v) & 0x80000000)
                                 v = 0.0f;
-                            if (!(w * w * 0.33333334f < u * u + v * v))
+                            if (u * u + v * v > w * w * 0.33333334f) {} else
                                 mask |= bit;
                         }
                     }
                 }
+            } break;
             }
         }
     } else {
@@ -377,25 +414,23 @@ unsigned int __fastcall SpecialsMask(SceneNode* node)
             if (s->kind == 1) {
                 mask |= bit;
             } else {
-                float radius = node->boundsA.e;
                 ScenePoint d = *(ScenePoint*)&s->world.m[12];
                 d -= *(ScenePoint*)&node->world.m[12];
                 float distSq = d.x * d.x + d.y * d.y + d.z * d.z;
-                float reach = s->f158 + radius;
+                float reach = s->f158 + node->boundsA.e;
                 if (distSq < reach * reach) {
-                    if (distSq < radius * radius) {
+                    if (distSq < node->boundsA.e * node->boundsA.e) {
                         mask |= bit;
                     } else {
-                        float depth = d.x * s->world.m[8] + d.y * s->world.m[9] + d.z * s->world.m[10];
-                        if (*(unsigned int*)&depth & 0x80000000) {
-                            float u = (float)fabs(d.x * s->world.m[0] + d.y * s->world.m[1] + d.z * s->world.m[2]) - radius;
-                            float v = (float)fabs(d.x * s->world.m[4] + d.y * s->world.m[5] + d.z * s->world.m[6]) - radius;
-                            float w = (float)fabs(d.x * s->world.m[8] + d.y * s->world.m[9] + d.z * s->world.m[10]) + radius;
-                            if (*(unsigned int*)&u & 0x80000000)
+                        if (FloatBits(Row(d, &s->world.m[8])) & 0x80000000) {
+                            float u = (float)fabs(Row(d, &s->world.m[0])) - node->boundsA.e;
+                            float v = (float)fabs(Row(d, &s->world.m[4])) - node->boundsA.e;
+                            float w = (float)fabs(Row(d, &s->world.m[8])) + node->boundsA.e;
+                            if (FloatBits(u) & 0x80000000)
                                 u = 0.0f;
-                            if (*(unsigned int*)&v & 0x80000000)
+                            if (FloatBits(v) & 0x80000000)
                                 v = 0.0f;
-                            if (!(w * w * 0.33333334f < u * u + v * v))
+                            if (u * u + v * v > w * w * 0.33333334f) {} else
                                 mask |= bit;
                         }
                     }
