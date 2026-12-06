@@ -163,45 +163,33 @@ StageEntry::~StageEntry()
 {
 }
 
-// NONMATCHING: RALLYTROPHY 0x421d00 built 284 vs orig 298 bytes: original keeps a zero in ebp for every null compare/store (cmp reg,ebp) and the loop count on the stack; tried cached/uncached entries pointer, slot-pointer walk
+// FUNCTION: RALLYTROPHY 0x421d00
+// Was: NONMATCHING, built 284 vs orig 298 bytes: original keeps a zero in ebp for every null compare/store (cmp reg,ebp) and the loop count on the stack; tried cached/uncached entries pointer, slot-pointer walk
+// 2026-12-06 (rung 10): exact. The "redundant inner check" is the null check of a plain `delete holder` (the holder
+// destructor 0x4a86d0 is out of line), and a null h0 skips the whole entry: h1 is freed inside the `if (e->h0)` block
+// (the je targeted the loop increment). Each holder member is read through e->/the member, not cached.
+// Old history:
 // 2026-12-04: indexed for (i < count) loop with Holder2** s = &entries[i].h0 (s[0], s[1]) gives the zero in ebp + stack count: kept at 294 bytes / 170 differing (was 284 / 245). Left: the original keeps the redundant inner `h != 0` check (je after `h == 0` goes to the redundant check instead of straight to the Holder1 part). Delete-and-null helpers, `int zero`/`none` locals (constant-folded), extra zero stores, split/goto/h2 copies of the second `if (h != 0)` all left it at 170 bytes (check folded) or worse. An `s[0] != 0` re-read for the inner check reaches 298 bytes / 1 differing but is steering only (not kept); an inline FreeHolder(Holder2*/Holder2*&) helper also folds the check. ~45 compiles.
 void StageScreen::Free()
 {
     if (m_state == 0)
         return;
     for (int i = 0; i < count; i++) {
-        Holder2** s = &entries[i].h0;
-        Holder2* h = s[0];
-        if (h != 0) {
-            delete h->a;
-            delete h->b;
-            if (h != 0) {
-                h->BaseDtor();
-                operator delete(h);
-            }
-        }
-        Holder1* g = (Holder1*)s[1];
-        delete g->a;
-        if (g != 0) {
-            g->BaseDtor();
-            operator delete(g);
+        StageEntry* e = &entries[i];
+        if (e->h0 != 0) {
+            delete e->h0->a;
+            delete e->h0->b;
+            delete e->h0;
+            delete e->h1->a;
+            delete e->h1;
         }
     }
-    if (entries != 0)
-        delete[] entries;
-    Holder1* g = unk230;
-    delete g->a;
-    if (g != 0) {
-        g->BaseDtor();
-        operator delete(g);
-    }
-    g = unk234;
+    delete[] entries;
+    delete unk230->a;
+    delete unk230;
     unk230 = 0;
-    delete g->a;
-    if (g != 0) {
-        g->BaseDtor();
-        operator delete(g);
-    }
+    delete unk234->a;
+    delete unk234;
     unk234 = 0;
     m_state = 0;
     m_game = 0;

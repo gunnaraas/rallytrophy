@@ -65,58 +65,49 @@ void PropStage::Reset()
         props[i].flag = 1;
 }
 // PE transcription preserves the original stack-spilled vector components and x87 evaluation order.
-// NONMATCHING: RALLYTROPHY 0x417e60
-// 124 vs 120 bytes: original loads p->x straight and copies y/z through int stack temps and spills dz; we int-copy x as well. Tried Vec3, POD copies, float locals (about 12 variants).
+// FUNCTION: RALLYTROPHY 0x417e60
+// 2026-12-06 rung 10: exact. ScenePoint declared then assigned and `d -= centre` (as BoundsNode::Split's ext) gives the
+// x fld from p and y/z dword copies; naming the squared length (`float sq = d.SquaredLength();`) keeps the dead dz store.
+// Old history:
+// Was: 124 vs 120 bytes: original loads p->x straight and copies y/z through int stack temps and spills dz; we int-copy x as well. Tried Vec3, POD copies, float locals (about 12 variants).
 // 2026-12-03: 2-float struct copy of y,z gives 116 bytes but 13 insns differ (worse); dz store `fst [esp+8]` is dead and gets eliminated by every dead-store form tried.
 // 2026-12-03 (overnight loop): ~27 more variants (x read from p[0] + {y,z} struct, 3-float struct, int copies, union/array/pointer-aliased dz stores, q.y = dz): 2-float struct = 116 bytes/13 insns; 3-float struct re-adds the x copy (126); only a volatile dz store reaches 120 bytes (28 differing, fakematch, not exact so not kept). Original frame has 3 slots with dz spilled into the y slot.
 int PropStage::NearSphere(const float* p, float r)
 {
     int hit = 0;
     if (f136c != -1) {
-        struct V { float x, y, z; } q = *(const V*)p;
-        float dx = q.x - cx;
-        float dy = q.y - cy;
-        float dz = q.z - cz;
-        if (dx * dx + dy * dy + dz * dz <= r * r)
+        ScenePoint d;
+        d = *(const ScenePoint*)p;
+        d -= *(const ScenePoint*)&cx;
+        float sq = d.SquaredLength();
+        if (sq <= r * r)
             hit = 1;
     }
     return hit;
 }
 
+// NONMATCHING: RALLYTROPHY 0x417ee0
+// SYMBOL: ?insert@?$vector@UStageProp@@V?$allocator@UStageProp@@@std@@@std@@QAEXPAUStageProp@@IABU3@@Z
+// std::vector<StageProp>::insert(iterator, size_type, const StageProp&), the real VC6 template instance (Load's
+// push_back calls it out of line), as for S10Elem at 0x416a40. 766 vs 818 bytes, 419 differing: the call pattern
+// N C C C D F C C C = is right (op= inlined in the branch-2 fill and copy_backward, called in the last fill), but VC6 will not
+// inline ScenePoint::operator= inside the inlined StageProp::operator= (two calls per site; the original copies
+// seven floats singly there), and M/last swap esi/edi as before.
+// 2026-12-06 rung 10: replaced the PropVec::Ins hand twin (804 bytes, 391 differing) by the real template: the
+// element StageProp = {ScenePoint a, b; float length; int checkpoint; int flag} with implicit copy/assign/dtor
+// makes _Construct 0x418220 and the implicit operator= 0x418270 exact as generated code. Measured (~250 compiles):
+// an op= of 9 scalar statements (flat or through a.x..) is called in the branch-2 fill and copy_backward and inlined
+// in the last fill; 7 statements: called only in the branch-2 fill; 5 statements (POD Pt) inline all three; nested Pt::operator= is inlined only
+// with a 1-statement body (memcpy: right call pattern, but pointer-temp copies and op= 73 bytes); inline_depth
+// pragmas, dtor/ctor/void-return variants change nothing. Next: what makes c2 inline a 3-statement
+// ScenePoint::operator= at depth 3 here (S10Elem's memcpy operator= inlines at that depth).
+// Old history (PropVec::Ins hand twin):
+// Was SYMBOL: ?Ins@PropVec@@QAEXPAUStageProp@@IABU2@@Z
 // Layout twin of std::vector<StageProp>: 0x417ee0 is its insert(pos, n, x), emitted out of line (the loader
 // calls it), with _Construct (0x418220) and the per-element _Destroy (empty, folded to 0x402c90) as calls.
-struct PropVec {
-    char alloc;
-    StageProp* first;
-    StageProp* last;
-    StageProp* end;
-    unsigned int Size() const { return first == 0 ? 0 : last - first; }
-    void Ins(StageProp* P, unsigned int M, const StageProp& X);  // 0x417ee0
-};
 // allocator.destroy(p): a thiscall on the element that the linker folded into the empty function 0x402c90.
-struct PropElem : StageProp {
-    void Destroy();                                              // never defined here
-};
-#define PROP_VEC(v) ((PropVec*)&(v))
-
 // The in-class body of StageProp::operator= (inlined at two of the three copy loops).
-static inline void CopyProp(StageProp* d, const StageProp* src)
-{
-    d->v[0] = src->v[0];
-    d->v[1] = src->v[1];
-    d->v[2] = src->v[2];
-    d->v[3] = src->v[3];
-    d->v[4] = src->v[4];
-    d->v[5] = src->v[5];
-    d->v[6] = src->v[6];
-    int f = src->flag;
-    *(int*)&d->v[7] = *(const int*)&src->v[7];
-    d->flag = f;
-}
-
-// NONMATCHING: RALLYTROPHY 0x417ee0
-// SYMBOL: ?Ins@PropVec@@QAEXPAUStageProp@@IABU2@@Z
-// 797 vs 818 bytes: the three branches, calls and loops are in place. Open: M lives in esi (ours edi, swapped with
+// Was: 797 vs 818 bytes: the three branches, calls and loops are in place. Open: M lives in esi (ours edi, swapped with
 // last), and the two inlined element copies address the element from +0x14 (ours +0x8); a plain-order copy helper
 // and a derived operator= twin did not change that.
 // Tried 2026-10-30 night: cached last/M locals, M-first compares, int-typed/reordered/by-reference CopyProp bodies, P+M hoist, else-without-guard; none moved M/last registers or the +0x14 element base (int copies and reversed order made it worse); 3rd-loop lea base still differs.
@@ -137,56 +128,8 @@ static inline void CopyProp(StageProp* d, const StageProp* src)
 // copy moves P4 through a pointer temp where the original loads the int pair first, then seven single floats. Nine
 // singles: 2 calls (754); implicit operator=: rep movs (714). A compiled predecessor or moving the instance changes
 // nothing for any shape. Next: an operator= spelling as cheap as that one that copies seven singles.
-void PropVec::Ins(StageProp* P, unsigned int M, const StageProp& X)
-{
-    if ((unsigned int)(end - last) < M) {
-        unsigned int N = Size() + (M < Size() ? Size() : M);
-        int An = (int)N;
-        if (An < 0)
-            An = 0;
-        StageProp* S = (StageProp*)operator new(An * sizeof(StageProp));
-        StageProp* Q = S;
-        StageProp* F;
-        for (F = first; F != P; ++Q, ++F)
-            ConstructProp(Q, F);
-        StageProp* G = Q;
-        for (unsigned int n = M; 0 < n; --n, ++G)
-            ConstructProp(G, &X);
-        StageProp* D = Q + M;
-        for (F = P; F != last; ++D, ++F)
-            ConstructProp(D, F);
-        for (F = first; F != last; ++F)
-            ((PropElem*)F)->Destroy();
-        operator delete(first);
-        end = S + N;
-        last = S + Size() + M;
-        first = S;
-    } else if ((unsigned int)(last - P) < M) {
-        StageProp* D = P + M;
-        StageProp* F;
-        for (F = P; F != last; ++D, ++F)
-            ConstructProp(D, F);
-        StageProp* G = last;
-        for (unsigned int n = M - (last - P); 0 < n; --n, ++G)
-            ConstructProp(G, &X);
-        for (F = P; F != last; ++F)
-            CopyProp(F, &X);
-        last += M;
-    } else if (0 < M) {
-        StageProp* Oe = last;
-        StageProp* D = Oe;
-        StageProp* F;
-        for (F = Oe - M; F != Oe; ++D, ++F)
-            ConstructProp(D, F);
-        StageProp* B = last;
-        StageProp* E = last - M;
-        while (E != P)
-            CopyProp(--B, --E);
-        for (F = P; F != P + M; ++F)
-            *F = X;
-        last += M;
-    }
-}
+typedef void (std::vector<StageProp>::*PropInsert)(StageProp*, unsigned int, const StageProp&);
+PropInsert g_propInsert_417ee0 = &std::vector<StageProp>::insert; // the address-of forces the out-of-line instance
 
 // FUNCTION: RALLYTROPHY 0x4182e0
 BoundsNode::BoundsNode()
@@ -284,38 +227,16 @@ bool BoundsNode::Split(const TriMesh* mesh)
 
 
 // FUNCTION: RALLYTROPHY 0x418220
-void __cdecl ConstructProp(StageProp* dst, const StageProp* src)
-{
-    if (dst) {
-        dst->v[0] = src->v[0];
-        dst->v[1] = src->v[1];
-        dst->v[2] = src->v[2];
-        dst->v[3] = src->v[3];
-        dst->v[4] = src->v[4];
-        dst->v[5] = src->v[5];
-        dst->v[6] = src->v[6];
-        dst->v[7] = src->v[7];
-        dst->flag = src->flag;
-    }
-}
+// SYMBOL: ?_Construct@std@@YAXPAUStageProp@@ABU2@@Z
+// std::_Construct(StageProp*, const StageProp&): placement copy through the implicit copy constructor.
+// Was: hand ConstructProp (field-wise copy under `if (dst)`), exact; the real template instance is also exact (2026-12-06).
+typedef void Generated_418220();
 
 // FUNCTION: RALLYTROPHY 0x418270
 // SYMBOL: ??4StageProp@@QAEAAU0@ABU0@@Z
-StageProp& StageProp::operator=(const StageProp& s)
-{
-    const StageProp* src = &s;
-    v[0] = src->v[0];
-    v[1] = src->v[1];
-    v[2] = src->v[2];
-    v[3] = src->v[3];
-    v[4] = src->v[4];
-    v[5] = src->v[5];
-    v[6] = src->v[6];
-    int f = src->flag;
-    *(int*)&v[7] = *(const int*)&src->v[7];
-    flag = f;
-    return *this;
-}
+// StageProp's implicit operator= (ScenePoint::operator= inlined, then the length/checkpoint/flag tail).
+// Was: hand body (`int f = src->flag; *(int*)&v[7] = ...; flag = f;`), exact; the generated one is also exact (2026-12-06).
+typedef void Generated_418270();
 
 // Path strings of PropStage::Load: assign (0x4024f0) and append (0x403ba0) out of line, destructor 0x430720.
 struct PropPath {
@@ -333,17 +254,17 @@ struct PropPath {
 };
 
 // Loop locals of PropStage::Load (both have empty destructors: cleanup states 2 and 3).
-struct LoadProp { float v[6]; float length; int checkpoint; int flag; ~LoadProp() {} };   // StageProp layout
-struct LoadVec3 { float x, y, z; ~LoadVec3() {} };
+// 2026-12-06: the LoadProp/LoadVec3 twins (`struct LoadProp { float v[6]; float length; int checkpoint; int flag; ~LoadProp() {} };`,
+// `struct LoadVec3 { float x, y, z; ~LoadVec3() {} };`) are now the real StageProp and ScenePoint; Load stays exact.
 struct LoadCheckpoint { BYTE pad[0x44]; int index; };
 extern float DAT_004e138c;                                                    // 0.5f
 
-static __forceinline void AppendProp(PropVec* v, const StageProp& p) { StageProp* e = v->last; v->Ins(e, 1, p); }
 /* FUNCTION: RALLYTROPHY 0x416f30 */
 // Matched 2026-11-17. Levers: the 0.5f literal (not DAT_004e138c, which made VC6 fld the constant first) with the x
 // sum in a local `sx`; operand order of the x/z midpoint sums; StageNearestCheckpoint (0x414dc0) and MeshAt (0x4a6800)
 // are thiscall member calls; Ins through AppendProp (v->last); the sqrt assigned back into dx (`fstp st(2)` tail).
 // 2026-12-04 rung 0: fixed 1 relocation target (_itoa buffer DAT_005084f4, not DAT_00508440).
+// 2026-12-06: real StageProp/ScenePoint locals and props.push_back(prop) (the out-of-line insert 0x417ee0); still exact.
 // Loads data/stage<N>.apf props, then models/animal_run.bmf.
 void PropStage::Load()
 {
@@ -364,25 +285,25 @@ void PropStage::Load()
                 int count;
                 f.Read(&count, 4);
                 for (int i = 0; i < count; i++) {
-                    LoadProp prop;                       // two 12-byte reads: segment start and end
+                    StageProp prop;                       // two 12-byte reads: segment start and end
                     f.Read(&prop, 0xc);
-                    f.Read(&prop.v[3], 0xc);
-                    LoadVec3 mid;
-                    float sx = prop.v[3] + prop.v[0];
-                    mid.y = prop.v[1] + prop.v[4];
-                    mid.z = prop.v[5] + prop.v[2];
+                    f.Read(&prop.b, 0xc);
+                    ScenePoint mid;
+                    float sx = prop.b.x + prop.a.x;
+                    mid.y = prop.a.y + prop.b.y;
+                    mid.z = prop.b.z + prop.a.z;
                     mid.x = sx * 0.5f;
                     mid.y *= 0.5f;
                     mid.z *= 0.5f;
                     LoadCheckpoint* cp = (LoadCheckpoint*)((StageCheckpointLookup*)this)->Nearest(&mid.x, 0);
                     if (cp) {
-                        float dx = prop.v[3] - prop.v[0];
-                        float dz = prop.v[5] - prop.v[2];
+                        float dx = prop.b.x - prop.a.x;
+                        float dz = prop.b.z - prop.a.z;
                         prop.checkpoint = cp->index;
                         prop.flag = 1;
                         dx = (float)sqrt(dz * dz + dx * dx);
                         prop.length = dx;
-                        AppendProp(PROP_VEC(props), *(const StageProp*)&prop);
+                        props.push_back(prop);
                     }
                 }
             }

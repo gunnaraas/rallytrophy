@@ -410,6 +410,15 @@ typedef void Inst_408ef0();
 // 2026-12-03 (cf, ~50 compiles, no gain): trivial/naked-asm function before the use site, use site moved to file top/end or
 // between every function, explicit instantiation, address-of operator+ (g_plus) at three spots, optimize/inline pragmas
 // (file-level and around the use): still 328; the late instance ignores pragmas and ordering. 0x409130/0x409260 clone fine.
+// 2026-12-06 (rung 10, ~60 compiles): cause found, not fixed. VC6 clones these epilogues only when the function compiled
+// IMMEDIATELY before it has a catch handler (std::string::_Copy's try/catch, or any try/catch function; a naked one too):
+// minis `h calls s._Copy(); f returns c + s` give 347 bytes, with any other predecessor 328. 1.00 has 328 as well, so
+// 1.01 changed the late order. The original's late block is ...append(str,pos,n) [_Copy etc., folded], op+ x3, then
+// file_error ctor, compare, _G/~file_error, ConfigEntry ctor; ours (/YX) puts the non-template header inlines (logger,
+// file_error ctor/_G/~, ~ConfigEntry, _G ConfigEntry) between _Copy and op+, and function templates always last
+// (direct/non-inlined use, g_plus, top-of-file use, a try/catch template before op+ in source: all still last). With
+// code before the includes (no PCH) op+1 follows _Copy and is EXACT, but every inline-dependent function breaks. Needs
+// the original's emission order (non-template header inlines after the function templates), not a body change.
 // SYMBOL: ??Hstd@@YA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@0@PBDABV10@@Z
 // operator+(const char*, const string&)
 typedef void Inst_408fd0();

@@ -1,6 +1,7 @@
 #ifndef UNK_411170_H
 #define UNK_411170_H
 // Race scene (original class unknown) methods at 0x411170-0x411520. Layouts from pseudocode.
+#include <vector>
 #include "unk_40a7b0.h"
 #include "unk_40b560.h"
 #include "unk_468c40.h"
@@ -86,12 +87,6 @@ struct S6Pos { float x, y, z, r; int Near(float* center, float radius); }; // or
 typedef S6Pos S6Sphere;
 struct S6Collector { void Add(int id); };     // original: FUN_00418a70
 
-struct S6Vec {                                // pointer vector (first, last)
-    U40A7B0Owner** first;
-    U40A7B0Owner** last;
-    bool Has(unsigned int i) { return first != 0 && i < (unsigned int)(last - first); }
-};
-
 class RaceScene {
 public:
     void FUN_00411170(float* view, struct S6Ctx* ctx);
@@ -110,8 +105,8 @@ public:
     void Finish();                            // original: FUN_00417430
     BYTE unk0[0x18];
     S6Object* object;                         // 0x18
-    BYTE unk1c[0x8c - 0x1c];
-    S6Vec elems;                              // 0x8c
+    BYTE unk1c[0x88 - 0x1c];
+    std::vector<U40A7B0Owner*> elems;         // 0x88
 };
 struct S6Ctx : GrowArray {};              // draw context: growable array at +0x124
 #endif

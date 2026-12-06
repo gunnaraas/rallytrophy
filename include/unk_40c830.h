@@ -2,6 +2,7 @@
 #ifndef UNK_40C830_H
 #define UNK_40C830_H
 #include <memory>
+#include <vector>
 #include "unk_40b560.h"
 
 template <class T> struct SceneVec {      // std::vector<T*> layout without the destructor
@@ -15,8 +16,7 @@ template <class T> struct SceneVec {      // std::vector<T*> layout without the 
 
 struct SceneMesh {                         // vector<int*> of effect objects at 0x30
     BYTE pad[0x30];
-    SceneVec<int> fx;
-    unsigned int Size() const { return fx.first == 0 ? 0 : fx.last - fx.first; }
+    std::vector<int*> fx;
 };
 
 struct SceneMeshes { SceneMesh* At(int index); };   // 0x4a6800

@@ -1465,3 +1465,14 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   - Model loader family: second position copy field-wise; translation clear through a reference after a plain memcpy.
   - Mat4::Mul / Mat4Local::Multiply / SceneTransform::Multiply have asm-body frames (push ecx; mov [ebp-4],ecx) and
     hand-written dec/jne row loops: not reachable from C++ under the no-asm rule.
+- Rung 10, iteration 46 (2026-12-06):
+  - Two identical virtual calls in sibling branches get tail-merged; per-branch locals (and reading the pointer
+    directly in each branch) keep them apart (OnLobbyMessage).
+  - A cascade of ternaries vs one if/else-if chain with -1 sentinel indices changes block layout (GetAxisRange).
+  - A "redundant inner null check" before a destructor call is plain `delete p` with an out-of-line destructor.
+  - VC6 copies an epilogue into an early exit only when the previously compiled function has a catch handler: some
+    size gaps in out-of-line template copies are emission-order (PCH) effects, not source (std::operator+ 0x408fd0).
+  - Vector conversions do not help where the original strength-reduces the loop (StageGrid::FillCells): the original
+    did not use vector inlines there.
+  - A file-local `struct AVec3 : Vec3` with a field-wise operator= lets VC6 drop dead component copies without
+    touching the 125-includer header.

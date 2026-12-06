@@ -17,7 +17,6 @@ extern "C" void fun_004a0420();
 // the original's .y-based induction pointer ((3n + 0x18) * 4) itself; (2) the transform loop as a plain
 // `for (i = 0; i < 8; i++)` with `Vec3* pos = &src->position;` read after the transform (VC6 makes the ebx=8
 // down-counter; the pos local gives the original's fld p / fadd pos operand order, += vs written-out adds no effect).
-void __stdcall FUN_004a1390(Obstacle* ob, AiBody* src);
 
 // A rotation about an axis (0x4b5760); applied to a Vec3 by Vec3::operator* (0x4b5850).
 struct RotMatrix {
@@ -31,16 +30,24 @@ struct MulPod { float x, y, z; };
 struct MulThis { MulPod* Mul(MulPod* out, const RotMatrix* m) const; };
 
 
-// NONMATCHING: RALLYTROPHY 0x49fee0
+// FUNCTION: RALLYTROPHY 0x49fee0
+// Was: NONMATCHING (193 vs 189 bytes, 115 differing bytes; history below).
+// 2026-12-06 (rung 10, ~55 compiles): EXACT. The flattened velocity is a copy-constructed Vec3 with y cleared
+// afterwards (`Vec3 v(*(Vec3*)&body->vx); v.y = 0;`, the same shape as ownVel in 0x49ffa0) and the test is the
+// inline `v.Length()` (VC6 drops the 0*0 term and keeps z in st0); `Car* car` / `AiBody* body` as two named locals and
+// `unk110 = 0` before the copy give the original's eax chain and store order.
+// Old history:
 // 2026-12-03: 191 vs 189 bytes, 114 differing bytes. Original copies vx as a dword, keeps z in st0 (fst to v.z, z*z, then x*x from memory) and compares with fcomp m32 (no fcompp, no spare st regs); ours reloads z into extra FPU slots and ends in fld/fcompp. ~25 variants: Vec3 ctor/copy/field-wise, int copy of vx (193 B, 112 diff), z local, (float)sqrt, double len, DAT < len, swapped sum order.
 // 2026-12-03 (later): ~20 more (z local + int vx copy, Flat() helper out-of-line call, double accumulator, field order): none under 114 diff; best stays (float)sqrt 191 B.
 void AIDriver::FUN_0049fee0()
 {
     unkb0 = unk110;
-    AiBody* body = (AiBody*)player->car->body;
-    Vec3 v(body->vx, 0, body->vz);
+    Car* car = player->car;
+    AiBody* body = (AiBody*)car->body;
     unk110 = 0;
-    if (sqrt(v.z * v.z + v.x * v.x) > DAT_004e134c) {
+    Vec3 v(*(Vec3*)&body->vx);
+    v.y = 0;
+    if (v.Length() > DAT_004e134c) {
         FUN_0049ffa0();
         if (unk554)
             FUN_004a0420();
@@ -58,12 +65,39 @@ static inline Vec3 Flat(const Vec3& v)
 // Plain result of the out-of-line 0x414330 subtraction (no destructor, so no unwind state) and a thiscall view of it.
 struct SubPod { float x, y, z; };
 struct SubThis { SubPod* Sub(SubPod* out, const SubThis* o) const; }; // 0x414330, returns out
-static inline SubPod* SubP(const Vec3& a, const Vec3& b, SubPod* out)
+
+// A Vec3 with a field-wise assignment (the original's Vec3 assignment: VC6 drops a dead component copy).
+struct AVec3 : Vec3 {
+    AVec3& operator=(const Vec3& o)
+    {
+        x = o.x;
+        y = o.y;
+        z = o.z;
+        return *this;
+    }
+};
+
+// Scales v to unit length (an inline helper in the original: the inverse is formed once, then x, y, z).
+static inline void Normalize(Vec3& v)
 {
-    return ((const SubThis*)&a)->Sub(out, (const SubThis*)&b);
+    float inv = 1.0f / v.Length();
+    v.x *= inv;
+    v.y *= inv;
+    v.z *= inv;
 }
 
 // NONMATCHING: RALLYTROPHY 0x49ffa0
+// 2026-12-06 (rung 10, new hypotheses): 1142 -> 1142 bytes, 931 -> 507 differing bytes. Plain code now: the out-of-line
+// Vec3 operator- / operator+ (0x414330 / 0x419f00) return Vec3 by value (`rel = a - b;`, `Vec3 diff = a - b;`
+// constructed in place at the original's 0x58 slot: the EH states 4,5,6,7,8,6,9,10 and the 0xc0 frame stay exact
+// without SubPod/SubP), the normalise is an inline Normalize(dir) of `Vec3 dir(forward)`, `AiBody* ocb` declared just
+// before v4 (this in edi, oc/ocb in esi as the original), along before otherFwd, unk554 = 0 before ownVel, the
+// distance test one `&&` condition (the original's shared else), and 0x4a1390 is an AIDriver member (ecx = this at the
+// call). rel/r3/v4 are file-local AVec3 (field-wise operator=): VC6 then drops their dead y copy as the original (the same
+// operator= on Vec3 in unk_481390.h breaks ModelObject::CheckTriangles 0x4a7920, so it stays local; without it 1160 B).
+// Left (size 7 under): ob strength-reduction base +4 vs +8 and the kept dead `unk0.y` copy (writing the y = 0 through
+// `obstacles[i].` gives both, but VC6 then merges the speed-fail else: 1133 B), `lea ecx,[ebp+0x1cc]` CSE of the own
+// velocity, ownFwd/otherFwd copy order (x,z,y in the original), `fld st(0); fcomp` vs fcom on the distance.
 // 2026-11-18 (not kept, two rounds): call sequences already equal (calls.py: 7 calls each side). dir normalise as `float dx = forward.x; ... double dl = sqrt(dir.z*dir.z + dir.y*dir.y + dx*dx); float inv = (float)(DAT_004e1348 / dl);` clears the first sqrt hunk (norm 365 -> 364, raw 420 unchanged). Second Sub result used in place (`dq->y = 0`, no Vec3 diff) + otherFwd declared after `along`: norm 314 but raw 421 and size 1142 -> 1105 (orig 1149), rejected. Open lead: `t0.y = 0` with direct t0 reads gives raw 412 but swaps this/ocb (esi/edi). Original has a 10-insn block at 0x4a0111 (reloads oc->body, a +/Sub pair) and a 4-insn block at 0x4a0183 that ours folds away.
 // 2026-11-18 (ws4, 30 compiles; raw counted as +/- lines of insdiff, base 294/norm 268, 1142 B): (a) kept: norm 266, raw 294, 1142 B. (a)+(b) (t0.y=0, direct t0 reads): frame 0xc0 exact but 1121 B, raw 309/norm 329, this=esi/oc=edi. Swap is cured NOT by extra oc uses/ocb hoist/own-position local/ocb first (all still swapped) but by cutting this uses: cache forward.x/y/z into locals fx,fy,fz at loop top (dir and along read them): this=edi, norm 275, raw 299, 1116 B; plus obstacles[i] indexing instead of ob++ (strength-reduced pointer, base +4, original +8): raw 287, norm 233, 1109 B (best; not kept, size 40 under). Original ob pointer is this+0x1b0 (=&obstacles[0]+8), keeps the dead unk0.y store; ours drops it. Not kept: size further from 1149.
 // 2026-11-04 (ws-I): EH map now exact (states 4,5,6,7,8,6,9,10 as the original). Cause: the out-of-line Sub (0x414330) returns a plain struct (SubPod, no unwind state) read through the returned pointer; rel/r3/v4 are three function-scope Vec3 declared before ownVel (states 0-2), dir/diff in-loop, `other` is re-derived from the Car pointer (oc->body) at every use. Left: this in esi vs edi, frame 0xc4 vs 0xc0.
@@ -75,42 +109,34 @@ static inline SubPod* SubP(const Vec3& a, const Vec3& b, SubPod* out)
 // build's temporaries, EH state numbers and register allocation (original: this in edi) differ.
 void AIDriver::FUN_0049ffa0()
 {
+    AVec3 rel;
+    AVec3 r3;
+    AVec3 v4;
     Car* ownCar = player->car;
     AiBody* own = (AiBody*)ownCar->body;
-    Vec3 rel;
-    Vec3 r3;
-    Vec3 v4;
+    unk554 = 0;
     Vec3 ownVel(*(Vec3*)&own->vx);
     ownVel.y = 0;
     Vec3 ownFwd(own->Forward());
-    unk554 = 0;
     unkbc = 0;
-    Obstacle* ob = obstacles;
     for (unsigned i = 0; i < listeners.size(); i++) {
+        Vec3 dir(*(Vec3*)&forward);
+        Normalize(dir);
         Car* oc = listeners[i]->car;
         AiBody* ownBody = (AiBody*)ownCar->body;
-        float dx = forward.x;
-        Vec3 dir; dir.y = forward.y; dir.z = forward.z; dir.x = dx;
-        double dl = sqrt(dir.z * dir.z + dir.y * dir.y + dx * dx);
-        float inv = (float)(DAT_004e1348 / dl);
-        dir.x *= inv;
-        dir.y *= inv;
-        dir.z *= inv;
-        SubPod t1, t2, t3;
-        SubPod* q = SubP(((AiBody*)oc->body)->position, ownBody->position, &t1);
-        rel.x = q->x; rel.y = 0; rel.z = q->z;
-        SubPod t0;
-        SubPod* dq = SubP(((AiBody*)oc->body)->position, ownBody->position, &t0);
-        Vec3 diff(dq->x, 0, dq->z);
-        q = SubP(((AiBody*)oc->body)->position + *(Vec3*)&((AiBody*)oc->body)->vx, ownBody->position + *(Vec3*)&ownBody->vx, &t2);
-        r3.x = q->x; r3.y = 0; r3.z = q->z;
-        q = SubP(((AiBody*)oc->body)->position + *(Vec3*)&((AiBody*)oc->body)->vx, ownBody->position, &t3);
-        v4.x = q->x; v4.y = 0; v4.z = q->z;
+        rel = ((AiBody*)oc->body)->position - ownBody->position;
+        rel.y = 0;
+        Vec3 diff = ((AiBody*)oc->body)->position - ownBody->position;
+        diff.y = 0;
+        r3 = (((AiBody*)oc->body)->position + *(Vec3*)&((AiBody*)oc->body)->vx) - (ownBody->position + *(Vec3*)&ownBody->vx);
+        r3.y = 0;
         AiBody* ocb = (AiBody*)oc->body;
-        Vec3 otherFwd(ocb->Forward());
+        v4 = (ocb->position + *(Vec3*)&ocb->vx) - ownBody->position;
+        v4.y = 0;
         float along = diff.z * forward.z;
         along = diff.y * forward.y + along;
         along = diff.x * forward.x + along;
+        Vec3 otherFwd(ocb->Forward());
         float ownSpeed = 0;
         if (ownBody->vx * ownBody->vx + ownBody->vy * ownBody->vy + ownBody->vz * ownBody->vz > 0.0f) {
             ownSpeed = ownFwd.y * ownBody->vy;
@@ -124,35 +150,33 @@ void AIDriver::FUN_0049ffa0()
             otherSpeed = otherFwd.z * ocb->vz + otherSpeed;
             otherSpeed = otherFwd.x * ocb->vx + otherSpeed;
         }
-        if (along > 0.0f) {
-            float distance = (float)sqrt(rel.z * rel.z + rel.x * rel.x);
-            if (distance < 30.0f || (distance < 40.0f && unk164 == 1)) {
-                if (ownSpeed > otherSpeed || unk164 == 1) {
-                    unkbc = 1;
-                    ob->valid = 1;
-                    ob->unk0.x = ocb->position.x;
-                    ob->unk0.y = ocb->position.y;
-                    ob->unk0.z = ocb->position.z;
-                    ob->unk0.y = 0;
-                    ob->leftDone = ob->rightDone = ob->side = 0;
-                    ::FUN_004a1390(ob, (AiBody*)oc->body);
-                    ob->unk4c.x = ocb->Forward().x;
-                    ob->unk4c.z = ocb->Forward().z;
-                    ob->unk4c.y = ocb->Forward().y;
-                    ob->unk40.x = ocb->vx;
-                    ob->unk40.y = ocb->vy;
-                    ob->unk40.z = ocb->vz;
-                    unk554++;
-                } else {
-                    ob->valid = 0;
-                }
+        Obstacle* ob = &obstacles[i];
+        float distance;
+        if (along > 0.0f && ((distance = rel.Length()) < 30.0f || (distance < 40.0f && unk164 == 1))) {
+            if (ownSpeed > otherSpeed || unk164 == 1) {
+                unkbc = 1;
+                ob->valid = 1;
+                ob->unk0.x = ocb->position.x;
+                ob->unk0.y = ocb->position.y;
+                ob->unk0.z = ocb->position.z;
+                ob->unk0.y = 0;
+                ob->leftDone = 0;
+                ob->rightDone = 0;
+                ob->side = 0;
+                FUN_004a1390(ob, ocb);
+                ob->unk4c.x = ocb->Forward().x;
+                ob->unk4c.z = ocb->Forward().z;
+                ob->unk4c.y = ocb->Forward().y;
+                ob->unk40.x = ocb->vx;
+                ob->unk40.y = ocb->vy;
+                ob->unk40.z = ocb->vz;
+                unk554++;
             } else {
                 ob->valid = 0;
             }
         } else {
             ob->valid = 0;
         }
-        ob++;
     }
 }
 
@@ -629,7 +653,7 @@ inline void XformInPlace(Vec3Slot* point, const float* matrix)
 // 2026-12-03: 287 vs 286 bytes, 198 differing bytes (was 251 B / 266 before the changes below). Frame, ix slot, src in esi, dword copies via ternary on Pod ints and the in-place x87 helper (as an inline function it gives the ebp frame) match; the transform loop keeps its induction pointer in a slot. Left: corner-loop register picks (original n=edx, iy=edi, iz=ecx; ours n=edi, iy=ebx, iz=edx) and the transform-loop pointer/counter homes. No effect: declaration order of ix/iy/iz/n (4 variants), row-level c++ pointer, operand order of the position adds, pointer-compare loop (worse).
 // 2026-12-03 (rung 2, size gap): transform loop as for (k = 8; k; k--) with Vec3Slot* p = &ob->corners[8 - k] and p->x/y/z += position gives 286 B (size exact), 54 differing bytes (the plain i<8 index loop gives 58; the counted p++ loop was 287 B). No effect: do-while/--left, k-- with p++, operand-order adds, i down, pointer compare (297 B), copied position (300 B), bare corners[i] (284 B); corner loop n in for-init / n++ in index / computed index (57, 302, 292 B). tools/permute.py, 168 rounds (~2400 variants), no improvement on 54 B.
 // 2026-12-03 (later): also no effect: ix/iy/iz declared up front, running Pod* c++, n++ in the for header, n declared in for-init, swapped ternary arms, != loop tests (285 B, 209 diff), hoisted min/max Pod pointers.
-void __stdcall FUN_004a1390(Obstacle* ob, AiBody* src)
+void AIDriver::FUN_004a1390(Obstacle* ob, AiBody* src)
 {
     // The eight corners of the body's local bounding box, min/max picked per axis.
     int n = 0;

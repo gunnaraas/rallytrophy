@@ -387,7 +387,14 @@ HRESULT T_56b0b8::OnPeerMessage(DWORD type, void* message)
 
 static const WCHAR kLobbyHostname[] = L"hostname";
 static const WCHAR kLobbyPort[] = L"port";
-// NONMATCHING: RALLYTROPHY 0x484e70 built 400 vs orig 417 bytes: VC6 allocates registers differently (message pointer/ebx order, wcscpy arg regs, rally-info copy pipeline); tried temps, entry pointer, store order
+// FUNCTION: RALLYTROPHY 0x484e70
+// Each branch has its own size/valueType locals (the host one inside its `if`, which lets VC6 keep the tested
+// device address for the call); the rally info is indexed like OnPeerMessage's copy.
+// Old history:
+// Was: NONMATCHING: built 400 vs orig 417 bytes: VC6 allocates registers differently (message pointer/ebx order, wcscpy arg regs, rally-info copy pipeline); tried temps, entry pointer, store order
+// 2026-12-06 (rung 10, ~60 compiles): exact. Plain DAT_004fe7c0[rally].info[k] fixed the rally copy (408/225); the host
+// call had been tail-merged with the non-host one (`call [edx+0x40]`): branch-scoped size/valueType locals and
+// settings->deviceAddresses[0] read in the test and the call give the original's ecx test/mov eax,ecx and no merge.
 // Evidence: ev_095ffe785c74068aa82ae19ebf68dd5d1ceb7e2c287d0ff10ac3637b492a46f9
 HRESULT T_56b0b8::OnLobbyMessage(DWORD type, void* message)
 {
@@ -396,8 +403,6 @@ HRESULT T_56b0b8::OnLobbyMessage(DWORD type, void* message)
         LobbyConnectMessage* msg = (LobbyConnectMessage*)message;
         DWORD connection = msg->connection;
         LobbyConnectSettings* settings = msg->settings;
-        DWORD size;
-        DWORD valueType;
         m_lobbyConnection = connection;
         int host = settings->flags & 1;
         m_host = host;
@@ -406,6 +411,8 @@ HRESULT T_56b0b8::OnLobbyMessage(DWORD type, void* message)
             return hr;
         }
         if (!host) {
+            DWORD size;
+            DWORD valueType;
             IDirectPlay8Address* address = settings->hostAddress;
             if (address) {
                 size = 0x104;
@@ -416,10 +423,11 @@ HRESULT T_56b0b8::OnLobbyMessage(DWORD type, void* message)
                 unk18 = 1;
             }
         } else {
-            IDirectPlay8Address* address = settings->deviceAddresses[0];
-            if (address) {
+            if (settings->deviceAddresses[0]) {
+                DWORD size;
+                DWORD valueType;
                 size = 4;
-                address->GetComponentByName(kLobbyPort, &m_port, &size, &valueType);
+                settings->deviceAddresses[0]->GetComponentByName(kLobbyPort, &m_port, &size, &valueType);
                 m_lobbied = 1;
                 unk18 = 1;
             }
@@ -437,12 +445,11 @@ HRESULT T_56b0b8::OnLobbyMessage(DWORD type, void* message)
             DAT_00501318 = m_damage = data->damage;
             DAT_00501320 = m_cars = data->cars;
             DAT_00501324 = m_option4 = data->option4;
-            const RallyEntry* entry = &DAT_004fe7c0[rally];
             m_rally = rally;
-            m_rallyInfo[0] = entry->info[0];
-            m_rallyInfo[1] = entry->info[1];
-            m_rallyInfo[2] = entry->info[2];
-            m_rallyInfo[3] = entry->info[3];
+            m_rallyInfo[0] = DAT_004fe7c0[rally].info[0];
+            m_rallyInfo[1] = DAT_004fe7c0[rally].info[1];
+            m_rallyInfo[2] = DAT_004fe7c0[rally].info[2];
+            m_rallyInfo[3] = DAT_004fe7c0[rally].info[3];
         }
         break;
     }

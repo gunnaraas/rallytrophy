@@ -3,14 +3,15 @@
 #define UNK_416F30_H
 #include <windows.h>
 #include <vector>
+#include "scene_object.h"
 
-struct StageProp {                         // 0x24 bytes, copied field-wise by 0x418220 / 0x418270
-    float v[8];
+struct StageProp {                         // 0x24 bytes: a path segment (start, end; Load reads both), its length, nearest checkpoint
+    ScenePoint a;                          // implicit copy (std::_Construct 0x418220), operator= (0x418270), destructor
+    ScenePoint b;
+    float length;
+    int checkpoint;
     int flag;                              // 0x20
-    StageProp& operator=(const StageProp& s);    // 0x418270
 };
-
-void __cdecl ConstructProp(StageProp* dst, const StageProp* src); // 0x418220
 
 struct TriMesh;                            // collision triangle mesh (unk_418570.h)
 

@@ -84,14 +84,18 @@ void FUN_00495640(const GUID* type)
 // ev_825188dc1a8a079e74990b56fb8aad7b0c8a9d2859529c45eb9182ca2c534d25.
 extern float DAT_004e1348;
 static const char kGetAxisRangeError[] = "input: get objectinfo failed";
-// NONMATCHING: RALLYTROPHY 0x495410
-// Only the axis GUID if-chain layout differs: the original shares the analog-table copy between the X/Y/Z
+// FUNCTION: RALLYTROPHY 0x495410
+// One if-chain over all six axis GUIDs setting an analog index i or a rotation index j (both -1 if none).
+// Old history:
+// Was: NONMATCHING: Only the axis GUID if-chain layout differs: the original shares the analog-table copy between the X/Y/Z
 // tests (Y/Z blocks placed after it) and has one copy per table; 14 bytes shorter here.
 // 2026-12-03 (rung 3, ~25 compiles): if/else-if chain 542/172 differing; `i = test ? 0 : test ? 1 : test ? 2 : -1` for the
 // first group (kept) puts the shared copy right after the X test like the original: 545/131, but the two copies swap
 // their store schedules and the -1 test costs a setne/dec/and/jns. Tried and not better: pre-set `i = 0`, memcmp result as i
 // (556 exact size, 147: sbb/cmp), nested ifs on the non-zero test, goto/for/switch(0) forms (identical to the chain),
 // forceinline store helper (678), assign-before-test nesting (562), sentinel 3/99/unsigned (546-550, 130-135).
+// 2026-12-06 (rung 10, ~45 compiles): exact. An inline AxisIndex helper (-1 if none) fixed the layout (556/14, copy
+// schedules swapped); the original is one six-way chain with two indices, `i` for X/Y/Z and `j` for RX/RY/RZ.
 bool GetAxisRange(IDirectInputDevice8A* device, DWORD object, float* min, float* scale, bool inverted)
 {
     bool ok = false;
@@ -124,26 +128,30 @@ bool GetAxisRange(IDirectInputDevice8A* device, DWORD object, float* min, float*
         info.size = sizeof(ObjectInstance);
         if (device->GetObjectInfo(&info, object, 1) >= 0) {
             FUN_00495640(&info.type);
-            int i = !memcmp(&info.type, &DAT_004e2910, sizeof(GUID)) ? 0
-                  : !memcmp(&info.type, &DAT_004e2900, sizeof(GUID)) ? 1
-                  : !memcmp(&info.type, &DAT_004e28f0, sizeof(GUID)) ? 2
-                  : -1;
-            if (i < 0) {
-                if (!memcmp(&info.type, &DAT_004e28e0, sizeof(GUID))) {
-                    i = 0;
-                } else if (!memcmp(&info.type, &DAT_004e28d0, sizeof(GUID))) {
-                    i = 1;
-                } else if (!memcmp(&info.type, &DAT_004e28c0, sizeof(GUID))) {
-                    i = 2;
-                } else {
-                    return ok;
-                }
-                *min = DAT_00569e18[i].min;
-                *scale = DAT_00569e18[i].scale;
-                return ok;
+            int i = -1;
+            int j = -1;
+            if (!memcmp(&info.type, &DAT_004e2910, sizeof(GUID))) {
+                i = 0;
+            } else if (!memcmp(&info.type, &DAT_004e2900, sizeof(GUID))) {
+                i = 1;
+            } else if (!memcmp(&info.type, &DAT_004e28f0, sizeof(GUID))) {
+                i = 2;
+            } else if (!memcmp(&info.type, &DAT_004e28e0, sizeof(GUID))) {
+                j = 0;
+            } else if (!memcmp(&info.type, &DAT_004e28d0, sizeof(GUID))) {
+                j = 1;
+            } else if (!memcmp(&info.type, &DAT_004e28c0, sizeof(GUID))) {
+                j = 2;
             }
-            *min = DAT_00569e30[i].min;
-            *scale = DAT_00569e30[i].scale;
+            if (i >= 0) {
+                *min = DAT_00569e30[i].min;
+                *scale = DAT_00569e30[i].scale;
+            } else if (j >= 0) {
+                *min = DAT_00569e18[j].min;
+                *scale = DAT_00569e18[j].scale;
+            } else {
+                return false;
+            }
         } else {
             FUN_00402c90(kGetAxisRangeError);
         }
