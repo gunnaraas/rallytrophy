@@ -15,15 +15,15 @@ _Updated 2026-12-06 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 1971 / 2085 (94.53%) | 514,255 / 742,384 (69.27%) |
-| &nbsp;&nbsp;of which C++ | 1957 / 2085 (93.86%) | 506,811 / 742,384 (68.27%) |
-| &nbsp;&nbsp;of which inline assembly (to convert) | 14 | 7,444 |
-| Written, not yet exact | 114 | 228,129 |
+| Byte-exact | 1973 / 2085 (94.63%) | 518,948 / 742,384 (69.90%) |
+| &nbsp;&nbsp;of which C++ | 1958 / 2085 (93.91%) | 510,617 / 742,384 (68.78%) |
+| &nbsp;&nbsp;of which inline assembly (to convert) | 15 | 8,331 |
+| Written, not yet exact | 112 | 223,436 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     ████████████████████░░░░░░░░░░ 68.27% of code bytes
-exact   █████████████████████░░░░░░░░░ 69.27% of code bytes
+C++     █████████████████████░░░░░░░░░ 68.78% of code bytes
+exact   █████████████████████░░░░░░░░░ 69.90% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -49,7 +49,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | MenuScreenA48 | `0x439170`–`0x43a390` | 9 / 9 / 9 | 100.0% | 100.0% | `████████████` |
 | Lobby screen | `0x43a390`–`0x43c590` | 11 / 12 / 12 | 41.8% | 100.0% | `████████████` |
 | Menu manager | `0x43c590`–`0x43d770` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |
-| Player-name screen | `0x43d770`–`0x43f9e0` | 15 / 16 / 16 | 56.3% | 100.0% | `████████████` |
+| Player-name screen | `0x43d770`–`0x43f9e0` | 16 / 16 / 16 | 100.0% | 100.0% | `████████████` |
 | Race options screen | `0x43f9e0`–`0x441370` | 10 / 10 / 10 | 100.0% | 100.0% | `████████████` |
 | Track-selection screen | `0x441370`–`0x445e80` | 24 / 25 / 25 | 75.4% | 100.0% | `████████████` |
 | Service-area screen | `0x445e80`–`0x44b930` | 20 / 22 / 22 | 78.0% | 100.0% | `████████████` |
@@ -130,7 +130,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Renderer plugin loader | `0x4bbdf0`–`0x4bc210` | 5 / 5 / 5 | 100.0% | 100.0% | `████████████` |
 | Command line | `0x4bc210`–`0x4bc360` | 3 / 3 / 3 | 100.0% | 100.0% | `████████████` |
 | Draw queue and vector helpers | `0x4bc360`–`0x4bcfc7` | 9 / 10 / 10 | 78.5% | 100.0% | `████████████` |
-| Outside mapped modules |  | 55 / 60 / 60 | 61.6% | 100.0% | `████████████` |
+| Outside mapped modules |  | 56 / 60 / 60 | 67.8% | 100.0% | `████████████` |
 <!-- progress:end -->
 
 `// FUNCTION:` marks a function that has passed the byte matcher;

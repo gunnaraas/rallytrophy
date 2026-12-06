@@ -1502,3 +1502,10 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   - Inline budget again (QueueSpeech, T_56b0b0 ctor, FUN_004abf30): VC6 1.01 builds put some std::deque /
     std::string helpers out of line where ours inlines them. Discarded vector calls and deque back() count toward
     the budget; deque size()/front()/begin()/end() do not. Look for the real code that spent the budget.
+- Rung 10, iteration 51 (2026-12-06, Sonnet):
+  - A 200+ byte shortfall in geometry code can be a hand-written C++ transform where the original has the x87
+    block (X87XformT / X87Cross): try the shared helper first (SetBaked, MeshTriangleCache, SpawnCoreB).
+  - An `__asm` inline helper placed before an unrelated function in the same file can change that function's
+    code (MeshList::Copy 217 -> 236); move the asm user later in the file.
+  - A function that becomes exact gets reloccheck for the first time: expect wrong targets (imports such as
+    timeGetTime vs GetTickCount, literal floats vs the original's constants) and fix them before merging.

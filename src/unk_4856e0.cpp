@@ -2843,6 +2843,11 @@ draw:
 // ([esp+0x14]). Left: the original keeps the shared zero in ebx and n in edi in the sort block (ours zero edi, n edx) and
 // stores the Color after the EH-state byte. Tried without effect: loop forms of the sort block (ptr, while, for-init, unsigned),
 // pressed/result/best/i/Color hoisted, Color/SetScale orders, PrintRight/PrintAt inline helpers.
+// 2026-12-06 (rung 10, t1, ~75 variants, all 25 or worse): named zero/const zero/early `int i = 0` at function top, n/i declared at
+// function scope or in for-init, sort loop as do-while/while/classic i-then-store, sort block as a __forceinline helper (with and
+// without the count passed), extra uses of n in the loop (n && i<n, dead compares) to raise its allocation priority, pressed/best
+// declared before LapText, all 11 orders of scaleY/Color decl/text->color/static titlePos after scaleX (best 32 bytes). Reading: the
+// original gives n the first callee-saved pick (edi) so the zero web falls to ebx; in ours n is not allocated globally (edx).
 int RaceMode::FUN_0048a920(int sort)
 {
     TextRenderer* text = DAT_0056b0c8->text;

@@ -12,6 +12,7 @@
 #include "model_triangle_cache.h"
 #include "loading_screen.h"
 #include "unk_4acd60.h"
+#include "x87_xform.h"
 
 typedef char SpriteSizeCheck[sizeof(Sprite) == 0xd4 ? 1 : -1];
 typedef char TextureSizeCheck[sizeof(Texture) == 0x68 ? 1 : -1];
@@ -178,68 +179,6 @@ void ModelObject::CopyModel(const ModelObject* source)
     meshes.Copy(&source->meshes);
     if (source->triangleCache)
         RebuildTriangleCache();
-}
-
-// Place a point: v * rotation (rows of m) + t.
-static ScenePoint Place(const SceneTransform& m, const ScenePoint& t, const ScenePoint& v)
-{
-    ScenePoint r;
-    r.x = v.x * m.m[0] + v.y * m.m[4] + v.z * m.m[8] + t.x;
-    r.y = v.x * m.m[1] + v.y * m.m[5] + v.z * m.m[9] + t.y;
-    r.z = v.x * m.m[2] + v.y * m.m[6] + v.z * m.m[10] + t.z;
-    return r;
-}
-
-// NONMATCHING: RALLYTROPHY 0x4a75a0
-// Readable port of the baking path. The original expands an inline x87 helper (point * 3x3 matrix +
-// translation, two copies) that forces an ebp frame and a hand-scheduled fld/fmul sequence; plain C++
-// compiles to a different instruction order and frame. Call sequence, branches and stores follow the
-// original.
-// Bakes the object's local transform into its meshes (or clears the baked flag).
-void ModelObject::SetBaked(int baked)
-{
-    if (!baked) {
-        flags &= ~4;
-        return;
-    }
-    flags |= 4;
-    int count = meshes.Count();
-    int i;
-    for (i = 0; i < count; i++) {
-        MeshNode* mesh = meshes.At(i);
-        mesh->Transform(local.m);
-        mesh->Translate(&position.x);
-        mesh->TransformNormals(local.m);
-    }
-    if (boundsA.flags & 3) {
-        ScenePoint center = Place(local, position, boundsA.c);
-        boundsA.c = center;
-        boundsA.a = center;
-        boundsA.b = center;
-        count = meshes.Count();
-        for (i = 0; i < count; i++) {
-            MeshNode* mesh = meshes.At(i);
-            mesh->ComputeBounds();
-            mesh->bounds.c = Place(local, position, mesh->bounds.c);
-            if (mesh->bounds.a.x < boundsA.a.x)
-                boundsA.a.x = mesh->bounds.a.x;
-            if (mesh->bounds.b.x > boundsA.b.x)
-                boundsA.b.x = mesh->bounds.b.x;
-            if (mesh->bounds.a.y < boundsA.a.y)
-                boundsA.a.y = mesh->bounds.a.y;
-            if (mesh->bounds.b.y > boundsA.b.y)
-                boundsA.b.y = mesh->bounds.b.y;
-            if (mesh->bounds.a.z < boundsA.a.z)
-                boundsA.a.z = mesh->bounds.a.z;
-            if (mesh->bounds.b.z > boundsA.b.z)
-                boundsA.b.z = mesh->bounds.b.z;
-        }
-    } else {
-        Slot2();
-    }
-    position.x = position.y = position.z = 0;
-    local.Identity();
-    world.Identity();
 }
 
 // FUNCTION: RALLYTROPHY 0x4a65c0
@@ -1131,3 +1070,61 @@ MeshNode* MeshList::FindByRadiusSquared(float radiusSquared)
     return found;
 }
 
+// FUNCTION: RALLYTROPHY 0x4a75a0
+// 2026-12-06 (rung 10): exact. The point * matrix + translation block is the inline-asm X87XformT helper (include/x87_xform.h,
+// forced ebp frame), written into ONE shared ScenePoint temp for both transforms; `if (baked) {...} else flags &= ~4;` with
+// the Slot2 arm first; boundsA.a/.b copied from boundsA.c (re-read), separate count/count2 locals. Declared last in the file:
+// an __asm function placed before MeshList::Copy changes Copy's code.
+// Old history:
+// Was: Readable port of the baking path. The original expands an inline x87 helper (point * 3x3 matrix +
+// translation, two copies) that forces an ebp frame and a hand-scheduled fld/fmul sequence; plain C++
+// compiles to a different instruction order and frame. Call sequence, branches and stores follow the
+// original.
+// Bakes the object's local transform into its meshes (or clears the baked flag).
+void ModelObject::SetBaked(int baked)
+{
+    if (baked) {
+        flags |= 4;
+        int i;
+        int count = meshes.Count();
+        for (i = 0; i < count; i++) {
+            MeshNode* mesh = meshes.At(i);
+            mesh->Transform(local.m);
+            mesh->Translate(&position.x);
+            mesh->TransformNormals(local.m);
+        }
+        if (!(boundsA.flags & 3)) {
+            Slot2();
+        } else {
+            ScenePoint center;
+            X87XformT(&center.x, &boundsA.c.x, local.m, &position.x);
+            boundsA.c = center;
+            boundsA.a = boundsA.c;
+            boundsA.b = boundsA.c;
+            int count2 = meshes.Count();
+            for (i = 0; i < count2; i++) {
+                MeshNode* mesh = meshes.At(i);
+                mesh->ComputeBounds();
+                X87XformT(&center.x, &mesh->bounds.c.x, local.m, &position.x);
+                mesh->bounds.c = center;
+                if (mesh->bounds.a.x < boundsA.a.x)
+                    boundsA.a.x = mesh->bounds.a.x;
+                if (mesh->bounds.b.x > boundsA.b.x)
+                    boundsA.b.x = mesh->bounds.b.x;
+                if (mesh->bounds.a.y < boundsA.a.y)
+                    boundsA.a.y = mesh->bounds.a.y;
+                if (mesh->bounds.b.y > boundsA.b.y)
+                    boundsA.b.y = mesh->bounds.b.y;
+                if (mesh->bounds.a.z < boundsA.a.z)
+                    boundsA.a.z = mesh->bounds.a.z;
+                if (mesh->bounds.b.z > boundsA.b.z)
+                    boundsA.b.z = mesh->bounds.b.z;
+            }
+        }
+        position.x = position.y = position.z = 0;
+        local.Identity();
+        world.Identity();
+    } else {
+        flags &= ~4;
+    }
+}
