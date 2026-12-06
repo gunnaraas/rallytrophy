@@ -48,10 +48,8 @@ struct InsStr : std::string {
 };
 #pragma comment(linker, "/alternatename:?Eos@InsStr@@QAEXI@Z=?_Eos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")
 #pragma comment(linker, "/alternatename:?Grow@InsStr@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
-static __forceinline void Cp(ScenePoint& d, const Vector3& s) { d.x = s.x; d.y = s.y; d.z = s.z; }
 struct MatView { char pad[0xa4]; std::string name; };
 static __forceinline void Set3(float* d, float x, float y, float z) { d[0] = x; d[1] = y; d[2] = z; }
-static __forceinline void Zero3(float* v) { v[0] = v[1] = v[2] = 0; }
 static __forceinline void Set4(float* d, float x, float y, float z, float w) { d[0] = x; d[1] = y; d[2] = z; d[3] = w; }
 
 // std::string built from a C string in one class: _Tidy (0x402700) and assign(s, n) (0x404ba0) as calls, the
@@ -288,8 +286,8 @@ void ModelFile::ReadBlock(File* file, unsigned int* size)
     BlkInsert(vec, vec->last, 1, (int&)size);
 }
 
-// NONMATCHING: RALLYTROPHY 0x4b0e90
-// Tried 2026-10-30 night: 220->7 insns (size equal): thiscall-style fixes, Bal(1) x5 at end, throw-first `!= "MODEL"` with BStr (+Eos) message, `double ls = sqrt(..); scale.x = (float)ls;` per row, row 0 via `float* m` and rows 1,2 via object->local.m, record->value passed directly to Attach, int pair stores lo-first; still differs: the first position copy lacks its `mov [ebp+0x18],edx` before rep movs (VC6 defers it), shifting 5 later stores; volatile on every copy store and int/float position forms changed the inline budget or got worse.
+// FUNCTION: RALLYTROPHY 0x4b0e90
+// Was: NONMATCHING. Tried 2026-10-30 night: 220->7 insns (size equal): thiscall-style fixes, Bal(1) x5 at end, throw-first `!= "MODEL"` with BStr (+Eos) message, `double ls = sqrt(..); scale.x = (float)ls;` per row, row 0 via `float* m` and rows 1,2 via object->local.m, record->value passed directly to Attach, int pair stores lo-first; still differs: the first position copy lacks its `mov [ebp+0x18],edx` before rep movs (VC6 defers it), shifting 5 later stores; volatile on every copy store and int/float position forms changed the inline budget or got worse.
 // Tried 2026-11-01 re-pass: 25 more variants of the first position copy (int/float field-wise, block temps, per-store volatile on x/y/z, reordered stores, moved after the matrix copy, volatile record, hoisted flags temp) all worse (71-175 insns) or unchanged at 7; permute -r 40 stayed at 7; still differs: y store [ebp+0x18] of the first position copy deferred past rep movs.
 // Tried 2026-11-01 pass 3: matrix copy through a block-local `Matrix* d` (also memcpy/int[16]-struct/raw offsets: no change) moves the y store before the rep movs (74->36 bytes, still 7 insns) but VC6 then stores x,y,z where the original stores x,z,y; ~45 variants (inline helpers in all 6 field orders for both copies, per-field volatile, Bal 0-8) either keep 7 or break the edx reuse of y in the second copy (+3 bytes); permute -r 20 from the Matrix* d form stayed at (7,36); the remaining 5-store shift in the w[0x28..] run tracks the same edx/ecx allocation.
 // Tried 2026-11-16 r20: 4 more first/second position-copy forms (float locals x,z,y; const ScenePoint& field copy; first copy after matrix copy; second copy field-wise) all worse (71-143 insns vs 7); unchanged at 7 insns / 74 bytes.
@@ -299,6 +297,7 @@ void ModelFile::ReadBlock(File* file, unsigned int* size)
 // 2026-12-04 rung 7: all raw offsets (w[0x14..0x31], WORD(record,n), record+0x54/+0x60) replaced by typed members (record->first/second/third/fourth/fifth/scalar, local.m[12..14], boundsA.a/b/c/d) through a file-local Cp(ScenePoint&, const Vector3&) helper: 74 -> 58 differing bytes (still 1328 B). ~40 compile cycles: Cp field order xzy 71, pointer/ctor/ref-local/by-value forms 898+, reordering the position/matrix/bounds statements 115-955, matrix copy as memcpy/SceneTransform cast unchanged, name-ref local unchanged. Remaining diff is still the deferred y store of the first position copy.
 // 2026-12-04 rung 10: translation clear through a file-local Zero3(float*) helper instead of the direct `object->local.m[12] = m[13] = m[14] = 0` chain: 58 -> 16 differing bytes (still 1328 B, 2 insns). The first position copy now stores x,z,y before the matrix copy like the original (a Set3 helper does the same but clears in ascending order; `float* m` before the matrix copy gives x,y,z = 20). Remaining: the second copy's y store `mov [ebp+0x18],edx` + `mov edx,[ebx+0x80]` come two instructions early (before the boundsA.a.y store and fifth.x load). ~900 parallel variants did not move it: all 216 field orders of both position copies and boundsA.a, pointer/int/float*/struct-assign copy forms for position and a/b/c, SetBox/SetBall/SetAll group helpers, flag locals/helpers, all statement orders of the second copy and the bounds stores, matrix copy as memcpy/SceneTransform assign, Zero3 on Vector3; splitting copies into per-field statements or helpers changes register allocation for the whole function (1331-1371 B).
 // 2026-12-05 (math.h f-wrapper sweep): sqrtf at the three sites: 16 -> 21..52 bytes; not kept.
+// 2026-12-06 (rung 10, last mile): exact with the ReadLight/ReadView form: the SECOND position copy field-wise (not Cp/operator=) is what places its y store; the translation clear through a ScenePoint& after a plain memcpy, first position and bounds as ScenePoint copies. 144-variant grid (first copy Cp/op/field-wise x struct-assign/memcpy x Zero3/ref chain/ref stores/direct chain x second copy x bounds Cp/op): 20 exact, all with the field-wise second copy. Bal(1) still needs >= 4 (0-3: 1368-1401 B).
 void ModelFile::ReadMesh(File* file)
 {
     ModelPartRecord* record = FUN_004af730(file);
@@ -306,13 +305,17 @@ void ModelFile::ReadMesh(File* file)
     BmfObject* object = new BmfObject;
     ((ModelRecordString*)&object->name)->Assign(*(std::string*)record, 0, std::string::npos);
     object->flags |= (unsigned char)FUN_004af890(*(std::string*)record);
-    Cp(object->position, record->first);
-    *(Matrix*)&object->local = record->transform;
-    Zero3(&object->local.m[12]);
-    Cp(object->position, record->first);
-    Cp(object->boundsA.a, record->fourth);
-    Cp(object->boundsA.b, record->fifth);
-    Cp(object->boundsA.c, record->third);
+    object->position = *(ScenePoint*)&record->first;
+    memcpy(&object->local, &record->transform, sizeof(object->local));
+    // As in ModelLoader::ReadLight: the translation clear through a reference is issued ahead of the copy.
+    ScenePoint& translation = *(ScenePoint*)&object->local.m[12];
+    translation.x = translation.y = translation.z = 0;
+    object->position.x = record->first.x;
+    object->position.y = record->first.y;
+    object->position.z = record->first.z;
+    object->boundsA.a = *(ScenePoint*)&record->fourth;
+    object->boundsA.b = *(ScenePoint*)&record->fifth;
+    object->boundsA.c = *(ScenePoint*)&record->third;
     object->boundsA.d = record->scalar;
     if (record->flags & 1) object->boundsA.flags |= 1;
     if (record->flags & 2) object->boundsA.flags |= 2;

@@ -1,5 +1,6 @@
 #ifndef UNK_416240_H
 #define UNK_416240_H
+#include <vector>
 // Stage helpers 0x416240-0x416ef0 (zone lookup, 0x48-element vector insert, save block).
 struct S10Rec {                      // 0x48-byte element (copy helper 0x416d40, dtor 0x402c90)
     int d[18];
@@ -11,10 +12,8 @@ struct S10Zone {                     // surface zone (see SurfaceZone, unk_4666a
     float pos[3];                    // 0x14: centre
 };
 struct S10CellSub {
-    unsigned Size() const { return first == 0 ? 0 : last - first; }
-    char pad[0x44];
-    S10Zone** first;                 // 0x44 (cell+0x50)
-    S10Zone** last;                       // 0x48 (cell+0x54)
+    char pad[0x40];
+    std::vector<S10Zone*> zones;     // 0x40 (first at cell+0x50, last at cell+0x54)
 };
 struct S10Cell {
     char pad[0xc];

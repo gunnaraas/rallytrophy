@@ -100,66 +100,62 @@ void TrackOwner::AddPoint()
     }
 }
 
-struct CpVec {                            // vector<Checkpoint*> as laid out by VC6
-    int pad0;
-    Checkpoint** first;                   // 4
-    Checkpoint** last;                    // 8
-    Checkpoint** end;                     // 0xc
-};
 struct CpCell {
     BYTE unk0[0x30];
-    CpVec cps;                            // 0x30 (cell+0x3c)
+    std::vector<Checkpoint*> cps;         // 0x30 (cell+0x3c)
 };
 struct CpSection {                        // a stage cell: the checkpoints that pass through it
     BYTE unk0[0xc];
     CpCell cell;                          // 0xc
 };
+struct CpTable {                          // the stage's checkpoint array (filled by LoadReset)
+    int count;                            // 0 (stage+0xa04)
+    Checkpoint* items;                    // 4 (stage+0xa08)
+    int Clamp(int idx)                    // idx limited to [0, count - 1]
+    {
+        if (idx < 0) return 0;
+        if (idx >= count) return count - 1;
+        return idx;
+    }
+};
 struct CpStage {
     CpSection* Find(Vec3* p);             // 0x411080
     BYTE unk0[0xa04];
-    int count;                            // 0xa04
-    char* items;                          // 0xa08
-};
-// Fallback checkpoint (same 0x48 layout as Checkpoint): identity frame, position (0, 5, 3).
-struct DefaultCp {
-    float f[18];
-    ~DefaultCp() {}
+    CpTable table;                        // 0xa04
 };
 
 // Nearest checkpoint to position among those of its cell, then moved back by flag steps (clamped to the stage).
 // NONMATCHING: RALLYTROPHY 0x414dc0 (built 471 vs orig 478 bytes; orig keeps this in edi and re-reads the cell vector each iteration with an index loop, built strength-reduces to a pointer walk and reallocates registers; tried At/Size helpers, F3 copy, best=*it; 12-03: py/pz float locals, ScenePoint/F3m declare-then-assign + operator-= (folded to identical code, ScenePoint adds EH: 485), by-value F3 copy (515): orig dword-copies p[1]/p[2] to stack per iteration, not reproduced; 12-04: ~40 more variants, none better at the size: ref-to-first (`T**& first`), SceneVec-style Size()/operator[] member (458, 273 differing), cached f0 for the size test + v.first[i] (453), CpCell* cell local, per-iteration Vec3 copy of *position (484, 274: reproduces the y/z dword copies but pays +6), hoisted px/py/pz (468, 250: floats stay on the x87 stack); strength reduction of the index loop never went away, and orig's cached first for the size test with re-read for the index is unexplained)
+// 12-06 rung 10: 297 -> 8 differing bytes, size exact (478). Levers: the cell list is a real std::vector<Checkpoint*> (size()/operator[] stop the hoisting/strength reduction and give the cached-first loop test); position copied into a local float[3] per iteration (x forwarded, y/z dword-copied); the fallback is a static TrackPoint (int index = 0 makes VC6 keep a zero register, so best gets ebp); count/items as a CpTable sub-object with an inline Clamp (the clamp's count is not CSE'd with the guard's, as in the original). Left: the guard's count load goes to eax after `mov ecx,eax` instead of edi before it (3 instructions); ~60 variants of decl order, cell ptr/ref/accessor, count local/reuse of i, nested ifs, Count()/Empty() helpers, clamp helper shapes did not move it.
 Checkpoint* Stage::NearestCheckpoint(Vec3* position, int flag)
 {
-    static DefaultCp def;
+    static TrackPoint def;
     CpStage* st = (CpStage*)this;
     CpSection* sec = st->Find(position);
-    CpVec& v = sec->cell.cps;
+    CpCell* cell = &sec->cell;
     Checkpoint* best = 0;
-    if (st->count != 0 && v.first != 0 && v.last - v.first != 0) {
-        const float* p = (const float*)position;
+    if (st->table.count != 0 && cell->cps.size() != 0) {
         float bestD2 = 1000000000.0f;
-        for (int i = 0; i < (v.first ? v.last - v.first : 0); i++) {
-            Checkpoint** it = &v.first[i];
-            Checkpoint* cp = *it;
-            const float* c = (const float*)&cp->position;
-            F3 d = {p[0] - c[0], p[1] - c[1], p[2] - c[2]};
+        for (int i = 0; i < (int)cell->cps.size(); i++) {
+            float q[3] = {position->x, position->y, position->z};
+            const float* c = (const float*)&cell->cps[i]->position;
+            F3 d = {q[0] - c[0], q[1] - c[1], q[2] - c[2]};
             float d2 = d.y * d.y + d.z * d.z + d.x * d.x;
             if (d2 < bestD2) {
                 bestD2 = d2;
-                best = *it;
+                best = cell->cps[i];
             }
         }
-        int idx = best->index - flag;
-        if (idx < 0) idx = 0;
-        else if (idx >= st->count) idx = st->count - 1;
-        return (Checkpoint*)(st->items + idx * 0x48);
+        int idx = st->table.Clamp(best->index - flag);
+        return &st->table.items[idx];
     }
-    def.f[17] = 0; def.f[16] = 0;
-    def.f[3] = 0; def.f[2] = 0; def.f[1] = 0;
-    def.f[7] = 0; def.f[6] = 0; def.f[4] = 0;
-    def.f[11] = 0; def.f[9] = 0; def.f[8] = 0;
-    def.f[15] = 1; def.f[10] = 1; def.f[5] = 1; def.f[0] = 1;
-    def.f[12] = 0; def.f[13] = 5; def.f[14] = 3;
+    def.index = 0; def.distance = 0;
+    def.m[3] = 0; def.m[2] = 0; def.m[1] = 0;
+    def.m[7] = 0; def.m[6] = 0; def.m[4] = 0;
+    def.m[11] = 0; def.m[9] = 0; def.m[8] = 0;
+    def.m3c = 1; def.m[10] = 1; def.m[5] = 1; def.m[0] = 1;
+    def.pos[0] = 0; def.pos[1] = 5; def.pos[2] = 3;
+
     return (Checkpoint*)&def;
 }
 
@@ -168,7 +164,7 @@ Checkpoint* Stage::FUN_00414fb0(int index)
 {
     CpStage* st = (CpStage*)this;
     Checkpoint* r = 0;
-    if (index >= 0 && index < st->count) r = (Checkpoint*)(st->items + index * 0x48);
+    if (index >= 0 && index < st->table.count) r = &st->table.items[index];
     return r;
 }
 

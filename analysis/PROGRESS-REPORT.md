@@ -15,15 +15,15 @@ _Updated 2026-12-06 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 1959 / 2085 (93.96%) | 504,408 / 742,384 (67.94%) |
-| &nbsp;&nbsp;of which C++ | 1945 / 2085 (93.29%) | 496,964 / 742,384 (66.94%) |
+| Byte-exact | 1963 / 2085 (94.15%) | 510,652 / 742,384 (68.79%) |
+| &nbsp;&nbsp;of which C++ | 1949 / 2085 (93.48%) | 503,208 / 742,384 (67.78%) |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 14 | 7,444 |
-| Written, not yet exact | 126 | 237,976 |
+| Written, not yet exact | 122 | 231,732 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     ████████████████████░░░░░░░░░░ 66.94% of code bytes
-exact   ████████████████████░░░░░░░░░░ 67.94% of code bytes
+C++     ████████████████████░░░░░░░░░░ 67.78% of code bytes
+exact   █████████████████████░░░░░░░░░ 68.79% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -36,7 +36,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Startup helpers | `0x401000`–`0x404d50` | 63 / 66 / 66 | 78.4% | 100.0% | `████████████` |
 | Language / text table | `0x404d50`–`0x405580` | 13 / 13 / 13 | 100.0% | 100.0% | `████████████` |
 | Config files | `0x405580`–`0x409690` | 32 / 34 / 34 | 91.3% | 100.0% | `████████████` |
-| Stage scene and collision | `0x409690`–`0x420490` | 179 / 201 / 201 | 37.6% | 100.0% | `████████████` |
+| Stage scene and collision | `0x409690`–`0x420490` | 180 / 201 / 201 | 37.8% | 100.0% | `████████████` |
 | StageTable/control/credits screens | `0x420490`–`0x4266c0` | 37 / 39 / 39 | 80.3% | 100.0% | `████████████` |
 | Mode select screen | `0x4266c0`–`0x427600` | 9 / 9 / 9 | 100.0% | 100.0% | `████████████` |
 | Game settings screen | `0x427600`–`0x4295c0` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |
@@ -68,7 +68,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Car update and physics | `0x45ad10`–`0x45dac0` | 10 / 14 / 14 | 34.9% | 100.0% | `████████████` |
 | Car sun factor | `0x45dac0`–`0x45de90` | 3 / 3 / 3 | 100.0% | 100.0% | `████████████` |
 | Car lights update | `0x45de90`–`0x45e480` | 3 / 3 / 3 | 100.0% | 100.0% | `████████████` |
-| Car constructor file | `0x45e480`–`0x464ab0` | 20 / 24 / 24 | 10.0% | 100.0% | `████████████` |
+| Car constructor file | `0x45e480`–`0x464ab0` | 21 / 24 / 24 | 27.2% | 100.0% | `████████████` |
 | Rear-view mirror | `0x464ab0`–`0x4654c0` | 27 / 27 / 27 | 100.0% | 100.0% | `████████████` |
 | Car replay and network state | `0x4654c0`–`0x465e90` | 13 / 13 / 13 | 100.0% | 100.0% | `████████████` |
 | Car setup | `0x465e90`–`0x4666a0` | 7 / 7 / 7 | 100.0% | 100.0% | `████████████` |
@@ -118,7 +118,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Static-initialiser-only files | `0x4a16a0`–`0x4a1760` | 8 / 8 / 8 | 100.0% | 100.0% | `████████████` |
 | WinMain / setup | `0x4a1760`–`0x4a4b10` | 44 / 45 / 45 | 96.2% | 100.0% | `████████████` |
 | File / archive I/O | `0x4a4b10`–`0x4a6600` | 27 / 28 / 28 | 81.3% | 100.0% | `████████████` |
-| Engine image/font/model files | `0x4a9b60`–`0x4b2830` | 64 / 73 / 73 | 60.3% | 100.0% | `████████████` |
+| Engine image/font/model files | `0x4a9b60`–`0x4b2830` | 66 / 73 / 73 | 65.2% | 100.0% | `████████████` |
 | Scene-object base | `0x4b2830`–`0x4b3050` | 14 / 14 / 14 | 100.0% | 100.0% | `████████████` |
 | Collision geometry | `0x4b3050`–`0x4b44e0` | 1 / 6 / 6 | 8.4% | 100.0% | `████████████` |
 | Bounding-sphere geometry | `0x4b47e0`–`0x4b5110` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |

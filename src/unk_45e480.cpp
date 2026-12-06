@@ -1573,65 +1573,6 @@ struct CarIniView {
     float interiorSpeedMax; // 0x1f14
 };
 
-// std::string as the car.ini error path builds it: out-of-line _Tidy (0x402700) and _Grow (0x402980), the
-// copy and the terminator expanded inline (PathString has _Eos out of line).
-class IniString {
-public:
-    IniString(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
-    {
-        Tidy(false);
-        Assign(s);
-    }
-    ~IniString() { Free(true); }
-    unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }
-    void Free(bool built)
-    {
-        if (!built || ptr == 0) {
-        } else if (Refcnt(ptr) == 0 || Refcnt(ptr) == 255) {
-            alloc.deallocate(ptr - 1, reserve + 2);
-        } else {
-            --Refcnt(ptr);
-        }
-        ptr = 0, len = 0, reserve = 0;
-    }
-    void Tidy(bool built);                        // 0x402700
-    bool Grow(unsigned int n, bool trim);         // 0x402980
-    void Assign(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            memcpy(ptr, s, n);
-            ptr[len = n] = 0;
-        }
-    }
-    const char* c_str() const
-    {
-        const char* r = ptr;
-        if (r == 0)
-            r = "";
-        return r;
-    }
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int reserve;
-};
-inline const std::string& AsString(const IniString& s) { return *(const std::string*)&s; }
-TmpString MissingText(const IniString& prefix, const char* name); // 0x409130: operator+(string, const char*)
-
-#define LOAD3(dst, src) \
-    do { \
-        const ConfigVector3& c_ = (src); \
-        (dst).x = c_.values[0]; \
-        (dst).y = c_.values[1]; \
-        (dst).z = c_.values[2]; \
-    } while (0)
-#define LOAD2(dst, src) \
-    do { \
-        const ConfigVector2& c_ = (src); \
-        (dst).x = c_.values[0]; \
-        (dst).y = c_.values[1]; \
-    } while (0)
 inline void Copy2(Vec2& dst, const ConfigVector2& c)
 {
     dst.x = c.values[0];
@@ -1669,8 +1610,8 @@ static __forceinline void CopyVec(Vec3* d, const Vec3& s)
 static __forceinline void HingeAxes(Vec3& a, Vec3& b, float angle)
 {
     a.x = 0;
-    a.y = (float)cos(angle);
-    a.z = (float)sin(angle);
+    a.y = cosf(angle);
+    a.z = sinf(angle);
     b.x = 0;
     b.y = -a.z;
     b.z = a.y;
@@ -1695,11 +1636,19 @@ static __forceinline void HingeAxes(Vec3& a, Vec3& b, float angle)
         (d)[4] = (c).z * (c).y; \
     } while (0)
 
-// Discarded Bal calls at the END of LoadCarIni spend the inliner budget so the runtime_error copy keeps its out-of-line _Tidy (placed first they do nothing; any N>=2 works; fewer inlined helpers such as Scale3 need more).
+// Discarded calls that spend the inliner budget (LoadTextures).
 static inline int Bal(int a) { return a + 1; }
 
 // original: FUN_00462350
-// NONMATCHING: RALLYTROPHY 0x462350
+// FUNCTION: RALLYTROPHY 0x462350
+// Was: NONMATCHING (string twins IniString/MissingText plus 12 trailing Bal(1) pads for the error path; 48 -> 11 bytes
+// on 2026-12-04 via typed hood/trunk axis members, HingeAxes/CopyVec helpers and the double mass temp; two residuals left:
+// trunk `mov eax,edx` before fsin and the wiper1Angle.y store before the Wiper2Angle push, ~1000 statement-order compiles).
+// 2026-12-06 (rung 10): 11 -> MATCH (~45 compiles). (1) Real std::string error path `throw std::runtime_error((std::string(...) + path).c_str())`:
+// the IniString twin and all 12 Bal pads dropped once LOAD3/LOAD2 macros became Copy3/Copy2 inline calls (13 calls spend the inline
+// budget the pads faked; same 11 bytes). (2) HingeAxes with math.h cosf/sinf instead of (float)cos/(float)sin fixes both residuals
+// (iteration-42 lever: the inline float wrappers shift x87 ops against integer copies); mixing forms per hinge gives 4-13.
+// Old history:
 // 4486 built vs 4484 target bytes (27 diff lines; the 2-byte shift makes most bytes after 0x462440 count as differing). The 100 Config reads, five-point
 // suspension tables, static-load loop, wiper tail and Config::Close remain structurally close. Sequential Vec3 axis
 // locals restore the target's 0x88 frame and EH states 8/9, with state 9 installed after the hood cosine. Open:
@@ -1715,14 +1664,14 @@ static inline int Bal(int a) { return a + 1; }
 // 2026-11-18: mass volatile replaced by `double kd = mass; float k = (float)kd;` (same 48 bytes; `double k` also 48, plain float 1864). Push-before-fcos unmoved: hood as double (2473), cos arg inline (2443), trunk first (2346), double temps for cos/sin/HoodMax (48, no change).
 // 2026-12-04 (rung 9): 48 -> 11. 1.00 witness: hood/trunk/wiper code identical to 1.01 apart from offsets (pure source shape). Typed hoodAxisA/B, trunkAxisA/B Vec3 members (the 0x12bc..0x12e0 layout unk_452b20.cpp already uses); a HingeAxes(a, b, angle) forceinline helper filling x,y,z in natural order plus CopyVec(&member, local) stores through the destination pointer: push before fcos and the trunk member-store order now exact (any statement order inside HingeAxes gives 11, 180 tried). Left (2 insns): trunk `mov eax,edx` after fsin, and the wiper1Angle.y store before the Wiper2Angle push. The wiper one is positional: adding any real instruction anywhere between the static-load loop and that block fixes it (1-47 stores, any kind), adding before the loop does not, neutral spellings of the hood/trunk/HoodMax/NumWipers/wiper statements (~900 compiles) never move it; trunk tried in 22 statement orders, 150 cos/sin temp forms, 240 random member-store forms, 6 helper param types.
 // 2026-12-04 (rung 10): 11 -> 11, no source change (~95 compiles). The two residuals are independent. (a) Wiper1Angle push: count lever confirmed. ONE scheduled-then-removed float store fixes it (11 -> 4), e.g. trunk-only `axisB.y = axisA.z; axisB.y = -axisB.y;`, or `axisA.z = ang; axisA.z = sin(axisA.z)` in hood or trunk only; TWO overshoot (13: the split inside the shared HingeAxes counts twice, and moves the hood push/fcos or b.y load), three give 4 again. Not kept: hood/trunk would need different spellings (steering, not exact). No effect (identical code): `x *= kDegToRad` two-step forms of hoodAngle/trunkAngle/HoodMax/TrunkMax, one reused angle local, dead constant stores, dead float stores of a.y/b.z, double sin temp. (b) Trunk `mov eax,edx` before fsin is NOT count-driven: real dummy stores (zero, immediate, register) at every trunk slot hoist up to the hood block and never move it, nor do any of the splits above. Also ruled out: whole-struct `member = axis` assignment (121+), Vec3 constructors for the hood (4492), b.z before sin (47), CopyVec(A) before b.z (18), member-wise copies in other orders (68-75), dropping the redundant trunk x stores (13 / 4488). Open lead: find a source form where the trunkAxisA.y read is created after the sin; then add exactly one removed float store outside the shared helper for (a).
+// Discarded Bal calls at the END of LoadCarIni spend the inliner budget so the runtime_error copy keeps its out-of-line _Tidy (placed first they do nothing; any N>=2 works; fewer inlined helpers such as Scale3 need more).
 void Car::LoadCarIni(const char* path, unsigned int checksum)
 {
     CarIniView* v = (CarIniView*)this;
     Config config;
     config.Define(CarIniKeys, 100);
     if (!config.Load(path, true, true, checksum)) {
-        throw std::runtime_error(AsString(
-            IniString(MissingText(IniString("Missing variables in file: "), path).c_str())));
+        throw std::runtime_error((std::string("Missing variables in file: ") + path).c_str());
     }
     Vec3 t3;
     Vec2 t2;
@@ -1731,11 +1680,11 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     COPY2(v->overlaySpeedLocation, config.GetVector2("OverlaySpeedLocation"));
     COPY2(v->overlayRpmLocation, config.GetVector2("OverlayRpmLocation"));
     COPY2(v->overlayGearLocation, config.GetVector2("OverlayGearLocation"));
-    LOAD3(t3, config.GetVector3("OverlaySpeedSize"));
+    COPY3(t3, config.GetVector3("OverlaySpeedSize"));
     v->overlaySpeedSize.x = t3.x;
     v->overlaySpeedSize.y = t3.y;
     v->overlaySpeedSize.z = t3.z;
-    LOAD3(t3, config.GetVector3("OverlayRpmSize"));
+    COPY3(t3, config.GetVector3("OverlayRpmSize"));
     v->overlayRpmSize.x = t3.x;
     v->overlayRpmSize.y = t3.y;
     v->overlayRpmSize.z = t3.z;
@@ -1770,7 +1719,7 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     COPY3(v->centerOfMass, config.GetVector3("CenterOfMass"));
     COPY3(v->aeroDrag, config.GetVector3("AeroDrag"));
     COPY3(v->aeroDragLoc, config.GetVector3("AeroDragLoc"));
-    LOAD2(t2, config.GetVector2("Damping"));
+    COPY2(t2, config.GetVector2("Damping"));
     v->damping.x = t2.x;
     v->damping.y = t2.y;
     COPY3(v->centerOfDownForce, config.GetVector3("CenterOfDownForce"));
@@ -1811,15 +1760,15 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     v->frontSuspMax = config.GetFloat("FrontSuspensionMaxLength");
     v->frontBumperLength = config.GetFloat("FrontBumperLength");
     v->frontBumperConst = config.GetFloat("FrontBumperConst");
-    LOAD3(t3, config.GetVector3("FrontRollBarStiffness"));
+    COPY3(t3, config.GetVector3("FrontRollBarStiffness"));
     PROD5(v->frontRollBar, t3);
-    LOAD3(t3, config.GetVector3("FrontSuspensionRestLength"));
+    COPY3(t3, config.GetVector3("FrontSuspensionRestLength"));
     MID5(v->frontRest, t3);
-    LOAD3(t3, config.GetVector3("FrontSuspensionConst"));
+    COPY3(t3, config.GetVector3("FrontSuspensionConst"));
     PROD5(v->frontConst, t3);
-    LOAD3(t3, config.GetVector3("FrontBumpDamp"));
+    COPY3(t3, config.GetVector3("FrontBumpDamp"));
     PROD5(v->frontBump, t3);
-    LOAD3(t3, config.GetVector3("FrontReboundDamp"));
+    COPY3(t3, config.GetVector3("FrontReboundDamp"));
     PROD5(v->frontRebound, t3);
     v->solidRearAxle = config.GetInt("SolidRearAxle");
     v->rearTireMomentOfInertia = config.GetFloat("RearTireMomentOfInertia");
@@ -1827,15 +1776,15 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     v->rearSuspMax = config.GetFloat("RearSuspensionMaxLength");
     v->rearBumperLength = config.GetFloat("RearBumperLength");
     v->rearBumperConst = config.GetFloat("RearBumperConst");
-    LOAD3(t3, config.GetVector3("RearRollBarStiffness"));
+    COPY3(t3, config.GetVector3("RearRollBarStiffness"));
     PROD5(v->rearRollBar, t3);
-    LOAD3(t3, config.GetVector3("RearSuspensionRestLength"));
+    COPY3(t3, config.GetVector3("RearSuspensionRestLength"));
     MID5(v->rearRest, t3);
-    LOAD3(t3, config.GetVector3("RearSuspensionConst"));
+    COPY3(t3, config.GetVector3("RearSuspensionConst"));
     PROD5(v->rearConst, t3);
-    LOAD3(t3, config.GetVector3("RearBumpDamp"));
+    COPY3(t3, config.GetVector3("RearBumpDamp"));
     PROD5(v->rearBump, t3);
-    LOAD3(t3, config.GetVector3("RearReboundDamp"));
+    COPY3(t3, config.GetVector3("RearReboundDamp"));
     PROD5(v->rearRebound, t3);
     v->frontTraction = config.GetInt("FrontTraction");
     v->rearTraction = config.GetInt("RearTraction");
@@ -1880,18 +1829,6 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     w->x *= 0.017453292f;
     w->y *= 0.017453292f;
     config.Close();
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
 }
 
 // ===== LoadTiresIni (0x4634e0) =====

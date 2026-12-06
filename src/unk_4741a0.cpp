@@ -251,6 +251,7 @@ __forceinline void SkCopy(Vec3& d, const Vec3& r)
 // 2026-12-05 (rung 10): 167 -> 49 bytes (size 972, 14 insn lines; both `if (isNew)` arms left). Evidence: 1.00 inlines Expire and has the same mid-function `xor ebx,ebx`, so the zero register is the compiler's constant, placed wherever ebx is free; it only needed ebx not to hold &s->b early. Levers: alpha stores and the b copy go through `cur` (SkCopy(cur->b, *pos) after the alpha stores) with `SkidSeg* s = cur` declared after them (the lea for &s->b then sits at the delta copy, ebx serves as copy temp and zero); `Vec3 delta; Vec3 side; SkCopy(delta, s->b);` gives the x/y loads through esi and z through ebx. No effect/worse: ring-advance orders (2 x 60 sweep, current order best), head local, struct assignment, Vec3(x,y,z) ctor, second pointer local. Open: store scheduling in the two arms; 36 SkCopy orders + 15 per-field orders reach 37-43 with no clean pattern (else arm wants A0, x, A1, Z0, y/z, Z1 emitted; linked arm stores a.y last after fst v[1]/fstp v[0]).
 // Appends one tyre-mark quad at pos; pos == 0 closes the current mark.
 // 2026-12-05 (math.h f-wrapper sweep): sqrtf: 49 -> 51 bytes; not kept.
+// 2026-12-06 (rung 10, CullSphere/inline-member lever): 49 -> 28 bytes (972). The 0xb8..0xcc culling-sphere block is not touched here (0xb8/0xbc are SkidSeg v[3].u/v), so the lever is the store groups: inline members (Vec3::Set, EffectVertex::SetAlpha/Alpha(), SkidSeg::Begin/SetAlphaV in 7 body orders) reached 41 at best, a free SkStart helper 54; the else arm ignores every member/helper form. Per-statement sweeps (210 else orders, 420 linked orders, 44 float-local v copies) found the kept plain order: a.x first, then the alpha pair, then a.y/a.z, with v[0].v = 0 before a.y in the else arm. Left: linked arm fst/fstp issued right after a.x (original after the alpha pair) and a.y stored last; else arm stores alpha1 before the y/z loads, so y loads into eax (original keeps a in al and reuses edx).
 void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, int newId)
 {
     if (!pos) {
@@ -284,20 +285,20 @@ void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, i
         if (active != 0) {
             SkidSeg* p = prev;
             s->a.x = p->b.x;
-            s->a.y = p->b.y;
-            s->a.z = p->b.z;
             BYTE pa = ((BYTE*)&p->v[3].color)[3];
             ((BYTE*)&s->v[0].color)[3] = pa;
             ((BYTE*)&s->v[1].color)[3] = pa;
+            s->a.y = p->b.y;
+            s->a.z = p->b.z;
             s->v[0].v = s->v[1].v = p->v[3].v;
             linked = 1;
         } else {
             s->a.x = pos->x;
-            s->a.y = pos->y;
-            s->a.z = pos->z;
             ((BYTE*)&s->v[0].color)[3] = a;
             ((BYTE*)&s->v[1].color)[3] = a;
             s->v[0].v = 0;
+            s->a.y = pos->y;
+            s->a.z = pos->z;
             s->v[1].v = 0;
             linked = 0;
         }

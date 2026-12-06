@@ -1454,3 +1454,14 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   - Global "dat_" clusters can be fields of a known table (CameraTable::presets[6]): check other references.
   - Raw asm macros identical to shared helpers (X87Xform/X87Cross): the helper with direct arguments can change code;
     with the same named locals it is byte-identical.
+- Rung 10, iteration 45 (2026-12-06):
+  - Hand first/last vector structs with Size() helpers hoist both pointers and strength-reduce; VC6's real
+    std::vector re-reads `last` for size() and indexes `first` with lea (FindZone, NearestCheckpoint). Candidates:
+    CpVec, SceneVec, TrackVec and any `first ? last - first : 0` pattern.
+  - A per-iteration copy of a loop-invariant input (`float q[3] = {p[0], p[1], p[2]};`) reproduces the original's
+    forwarded/dword-copied stack copy inside the loop.
+  - A static fallback object's field type shows in the zero store (`int` field -> zero register kept): use the real
+    struct (TrackPoint) instead of float arrays.
+  - Model loader family: second position copy field-wise; translation clear through a reference after a plain memcpy.
+  - Mat4::Mul / Mat4Local::Multiply / SceneTransform::Multiply have asm-body frames (push ecx; mov [ebp-4],ecx) and
+    hand-written dec/jne row loops: not reachable from C++ under the no-asm rule.
