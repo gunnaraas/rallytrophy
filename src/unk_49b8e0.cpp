@@ -755,6 +755,7 @@ extern float DAT_004e1348, DAT_004e27c0;
 // Tried 2026-10-30 night: ~50 variants; CopyXZ for dir2 (tail-merges the three operator- calls like the original), volatile k (separate k1) gave 372->319; original keeps phase/k1/acc/dir2 spill slots above pts and car above fwd (frame 0xe8 vs 0xf0) and no declaration order/volatile combination reproduced that layout.
 // Tried 2026-11-01 re-pass: 13 variants making dir.y/dir2.y zero stores and the segLen/len2 y terms volatile (keeps the 3-term sums, builds 2520 vs 2631 bytes) all scored 383-415 insns differ vs 319 for the base because the shifted spill layout misaligns the rest; float sum orders (look, segLen z+x+y, len2, dots) match the original.
 // 2026-11-16 r29: Sub/Eval call sites already match structurally (only the callee symbol differs); SubV/PV for dir/dir2/unk60/unkc8/unkd4 (all combos), t/len2 reorders, unk48 temps all 145-490 insns vs 144; kept sideways.z negated after the subtract (144 -> 140 insns).
+// 2026-12-06 rung 10 (Sonnet, ~55 compiles): 2600 -> 2608 bytes (orig 2631), differing bytes 2113 -> 1631: the blend `m` is now computed in the if arm with the x store in each arm and the z store shared (`m = unk80` in the else), the original's tail-merged shape (the 31-byte shortfall was mostly this); `sideways.x/z = unk48.x/z` copies then `-=` pos (aligns the frame slots with the original: car/pts/vel2 offsets now agree). Not fixed: original keeps sl on the FPU with two dead `fld st(0)` copies and stores t then reloads (all-float/double split/order variants tried, 8 forms), stores f1 after the Eval arg pushes, loads unk80 before lateral.x in the else arm (operand order is canonicalised), copies only unk48.z into sideways (a `float sx` local for the x difference breaks the frame alignment; reusing inv/len1/t/u too), k1 in ecx not ebx (non-volatile/index+1/k+1 forms are far worse), statement order of f1/len2/spline stores (6 permutations, current best).
 float AIDriver::FUN_0049d970()
 {
     Vec3Slot sideways;
@@ -936,15 +937,18 @@ float AIDriver::FUN_0049d970()
     float m;
     if (unk114 != 0) {
         m = (1.0f - unk11c) * unk88 + unk80 * unk11c;
+        unk48.x = m * lateral.x + unk140.x;
     } else {
+        unk48.x = unk80 * lateral.x + unk140.x;
         m = unk80;
     }
-    unk48.x = m * lateral.x + unk140.x;
     unk48.z = m * lateral.z + unk140.z;
     sideways.y = 0;
-    sideways.z = unk48.x - ((CarBodyV*)car->body)->position.x;
-    sideways.x = unk48.z - ((CarBodyV*)car->body)->position.z;
-    sideways.z = -sideways.z;
+    sideways.x = unk48.x;
+    sideways.z = unk48.z;
+    sideways.x -= ((CarBodyV*)car->body)->position.x;
+    sideways.z -= ((CarBodyV*)car->body)->position.z;
+    float sx = sideways.x; sideways.x = sideways.z; sideways.z = -sx;
     float inv2 = 1.0f / (float)sqrt(sideways.z * sideways.z + sideways.x * sideways.x);
     sideways.x = inv2 * sideways.x;
     sideways.z = inv2 * sideways.z;

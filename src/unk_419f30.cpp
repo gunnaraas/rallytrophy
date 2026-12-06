@@ -69,6 +69,7 @@ struct LL { float x, y, z; LL() {} ~LL() {} };
 // reason: logic complete; original uses an ebp frame and 2386 vs 2510 bytes (register allocation differs); throw type/ctor arity (orig takes 1 stack arg) unverified
 // 2026-11-13 pass (490 -> 362 insns differ, 2234 -> 2307 bytes): edge insert unrolled x3 with top-tested search + id=e->id; tri cursor; ternary min/max; tr=(ColTriRaw*)tris+i with ti2; int-register vertex copy; unrolled final e[] fixup via tris member.
 // Pass 2026-11-16 (L1): wverts stored after tris alloc via W local, p2/p3/p1 y,z int-bit copies, *to triOk cursor, srcT loaded inside the || test, V3D Sub returns used by X87Cross, DAT_005085xx update order 04,08,0c: 362 -> 350 insns, 2307 -> 2345 bytes (orig 2386); open: tri loop keeps this/tris base in stack slots in the original, tri filter cursor (orig edi=tp, ours tp+8), mesh reload from [ebp+8] after first test.
+// Rung 10 2026-12-06 (Sonnet): 1932 -> 1442 differing bytes (2345 -> 2350 of 2386). Tri filter: remap stores read tp->a/b/c (orig [edi+4..0xc], not st[i]), `tp = VM->tris` loaded separately from st, p3 declared inside the second if and p1 after the p2 y/z bit copies (orig computes them lazily), edge 1 min/max as if (b < c) {..} else {..}, V/W locals for verts/wverts with nVerts cached in `nv`. Open: orig caches nVerts in edi (nVerts temp then wverts share edi, V on stack) while ours gives edi to V; orig keeps `table` in ebx and `this` in [ebp-0x10] in the edge loop; this ctor does not exist in 1.00 (v100.py: none).
 // Tried 2026-11-01 re-pass: plain zeroing loops + no volatile mesh reload + volatile zero reg z improved 591->557 insns differ (2529->2489 bytes); memset, tri cursor, srcV hoist, z in loops, volatile p2.y/z all worse or equal; plateau far from 10 so no permuter.
 // Tried 2026-10-31: memset zeroing, LV/LT/LL vector-ctor new[], volatile reload of the mesh param (VM), per-iteration verts reload, size CSE (630->591 insns); still differs: original keeps 0 in esi, frame 0x74 vs ours 0x80, and the tri-filter keeps p2.y/z in stack temps; Vec3-copy and EH-state variants all landed worse.
 ColModel::ColModel(void* meshp, int)
@@ -91,19 +92,19 @@ ColModel::ColModel(void* meshp, int)
     memset(remap, 0, mesh->nVerts * 4);
     memset(triOk, 0, srcT * 4);
     ColSrcTri* st = VM->tris;
-    ColSrcTri* tp = st;
+    ColSrcTri* tp = VM->tris;
     int* to = triOk;
     for (i = 0; i < srcT; i++, tp++, to++) {
         if (tp->obj->kind < 0x11) {
             int ic = tp->c, ib = tp->b, ia = tp->a;
             float* vb = VM->verts;
             S414Vec3* p2 = (S414Vec3*)(vb + ib * 3);
-            S414Vec3* p1 = (S414Vec3*)(vb + ia * 3);
-            S414Vec3* p3 = (S414Vec3*)(vb + ic * 3);
             int iy = ((int*)p2)[1], iz = ((int*)p2)[2];
             float ey = *(float*)&iy, ez = *(float*)&iz;
+            S414Vec3* p1 = (S414Vec3*)(vb + ia * 3);
             float ex = p2->x - p1->x; ey -= p1->y; ez -= p1->z;
             if (ey * ey + ez * ez + ex * ex > DAT_004e134c) {
+                S414Vec3* p3 = (S414Vec3*)(vb + ic * 3);
                 iy = ((int*)p3)[1]; iz = ((int*)p3)[2];
                 ey = *(float*)&iy; ez = *(float*)&iz;
                 ex = p3->x - p2->x; ey -= p2->y; ez -= p2->z;
@@ -114,9 +115,9 @@ ColModel::ColModel(void* meshp, int)
                     if (ey * ey + ez * ez + ex * ex > DAT_004e134c) {
                         nTris++;
                         *to = 1;
-                        remap[st[i].a] = 1;
-                        remap[st[i].b] = 1;
-                        remap[st[i].c] = 1;
+                        remap[tp->a] = 1;
+                        remap[tp->b] = 1;
+                        remap[tp->c] = 1;
                     }
                 }
             }
@@ -129,25 +130,25 @@ ColModel::ColModel(void* meshp, int)
             nVerts++;
         }
     }
-    verts = (ColVert*)new LV[nVerts];
-    ColVert* W = (ColVert*)new LV[nVerts];
+    int nv = nVerts;
+    ColVert* V = verts = (ColVert*)new LV[nv];
+    ColVert* W = wverts = (ColVert*)new LV[nv];
     tris = (ColTri*)new LT[nTris];
-    wverts = W;
     centers = (ColLocal*)new LL[nTris];
     for (i = 0; i < VM->nVerts; i++) {
         int id = remap[i];
         if (id != 0) {
             float* s = VM->verts + i * 3;
-            ColVert* lv = &verts[id - 1];
+            ColVert* lv = &V[id - 1];
             int* si = (int*)s; int* li = (int*)&lv->x;
             li[0] = si[0];
             li[1] = si[1];
             li[2] = si[2];
             lv->pad = 0;
-            wverts[id - 1].x = *(float*)&li[0];
-            wverts[id - 1].y = *(float*)&li[1];
-            wverts[id - 1].z = *(float*)&li[2];
-            wverts[id - 1].pad = 0;
+            W[id - 1].x = *(float*)&li[0];
+            W[id - 1].y = *(float*)&li[1];
+            W[id - 1].z = *(float*)&li[2];
+            W[id - 1].pad = 0;
         }
     }
     ColTriRaw* t = (ColTriRaw*)tris;
@@ -221,8 +222,8 @@ ColModel::ColModel(void* meshp, int)
         centers[i].z = tr->center[2];
         int e0lo, e0hi;
         if (a < b) { e0lo = a; e0hi = b; } else { e0lo = b; e0hi = a; }
-        int e1lo = b, e1hi = c;
-        if (c <= b) { e1lo = c; e1hi = b; }
+        int e1lo, e1hi;
+        if (b < c) { e1lo = b; e1hi = c; } else { e1lo = c; e1hi = b; }
         int e2lo, e2hi;
         if (c < a) { e2lo = c; e2hi = a; } else { e2lo = a; e2hi = c; }
         EDGE(0, e0lo, e0hi)

@@ -29,6 +29,7 @@ static __forceinline int RoundF(float v)
 // 2026-11-17: `Vec3Slot p` declared at the top of the type-list loop body (before obj), not inside the != 2 arm: 521 -> 411 insns, invW/invH slots match.
 // 2026-12-05 (math.h f-wrapper sweep): no gain: sqrtf at all three sites gives 674 -> 670 insdiff lines but 2148 -> 2149 bytes (size gap +30 unchanged); not kept.
 // 2026-12-06 (vector sweep, not kept): the cell is a StageLoader (0xb0 bytes, std::vector<int> w0..w4 at 0x60..0xa0; the raw size/index forms match the original's size() shape). Any std::vector inline in this function (w0.size() in the loop heads only, or operator[] only) stops VC6 strength-reducing the inner x/y loops that the original strength-reduces: 2370 -> 2110..2145 bytes (orig 2340), 411 -> 606..624 insns. So the original did not call vector inlines here.
+// 2026-12-06 (rung 10, Sonnet, ~60 compiles): 674 -> 628 insdiff --norm lines (bytes still 2370 vs 2340). Levers kept: `x1 > g->cols` / `y1 > g->rows` operand order (-30 lines) and `float dx = FV(c, 0); dx -= FV(obj, ..);` split subtraction in all five loops (-16; gives the original's fld c / fsub obj). Findings: the header-vector conversion does not apply here (FillCells touches no records48/records2c; GridPtrVec is Build-only); typed StageLoader/GridCell vectors (all five lists or loop 1 only) again lose the inner-loop strength reduction (2109..2142 bytes, 960-1050 lines) because VC6 then enregisters cell/obj/this instead of the original's cell(ebx)/x0(edi)/cell-ptr(esi): the real gap is register priority (orig keeps cell in ebx and gx in eax/[ebp-0x1c]; ours gx in edi, cell spilled). No effect: register/const BYTE* cell, address-taken gx, hoisted/reordered gx/gy/i decls, int i, alias cell copies, CellAt forceinline helper, obj/lim as function-scope variables, operand-swapped radius+obj sums, ch/cw diag forms. A `#define obj <elem->node expr>` in loop 2 (no named obj) gives 619 lines/2367 bytes but is a re-read hack, not kept.
 void StageGrid::FillCells()
 {
     StageGrid* g = this;
@@ -51,17 +52,17 @@ void StageGrid::FillCells()
                 int x0 = gx - nx, x1 = nx + gx;
                 int y0 = gy - ny, y1 = gy + ny;
                 if (x0 < 0) x0 = 0;
-                if (g->cols < x1) x1 = g->cols;
+                if (x1 > g->cols) x1 = g->cols;
                 if (y0 < 0) y0 = 0;
-                if (g->rows < y1) y1 = g->rows;
+                if (y1 > g->rows) y1 = g->rows;
                 float lim = *(volatile float*)&diag * DAT_004e138c + r;
                 lim = lim * lim;
                 int y, x;
                 for (y = y0; y < y1; y++) {
                     for (x = x0; x < x1; x++) {
                         BYTE* c = g->cells + (g->cols * y + x) * 0xb0;
-                        float dx = FV(c, 0) - FV(obj, 0xb8);
-                        float dy = FV(c, 8) - FV(obj, 0xc0);
+                        float dx = FV(c, 0); dx -= FV(obj, 0xb8);
+                        float dy = FV(c, 8); dy -= FV(obj, 0xc0);
                         float d2 = dx * dx + dy * dy;
                         if (d2 < lim)
                             ((TimedLists*)(c + 0xc))->InsertB(IV(IV(cell, 0x64), i * 4), (float)sqrt(d2) - FV(obj, 0xc4));
@@ -79,9 +80,9 @@ void StageGrid::FillCells()
                     int x0 = gx - nx, x1 = nx + gx;
                     int y1 = gy + ny, y0 = gy - ny;
                     if (x0 < 0) x0 = 0;
-                    if (g->cols < x1) x1 = g->cols;
+                    if (x1 > g->cols) x1 = g->cols;
                     if (y0 < 0) y0 = 0;
-                    if (g->rows < y1) y1 = g->rows;
+                    if (y1 > g->rows) y1 = g->rows;
                     float lim = *(volatile float*)&diag * DAT_004e138c + r;
                     lim = lim * lim;
                     X87XformT(&p.x, &FV(obj, 0xb8), &FV(obj, 0x20), &FV(obj, 0x14));
@@ -113,17 +114,17 @@ void StageGrid::FillCells()
                 int x0 = gx - nx, x1 = nx + gx;
                 int y0 = gy - ny, y1 = gy + ny;
                 if (x0 < 0) x0 = 0;
-                if (g->cols < x1) x1 = g->cols;
+                if (x1 > g->cols) x1 = g->cols;
                 if (y0 < 0) y0 = 0;
-                if (g->rows < y1) y1 = g->rows;
+                if (y1 > g->rows) y1 = g->rows;
                 float lim = *(volatile float*)&diag * DAT_004e138c + r;
                 lim = lim * lim;
                 int y, x;
                 for (y = y0; y < y1; y++)
                     for (x = x0; x < x1; x++) {
                         BYTE* c = g->cells + (g->cols * y + x) * 0xb0;
-                        float dx = FV(c, 0) - FV(obj, 0x1c);
-                        float dy = FV(c, 8) - FV(obj, 0x24);
+                        float dx = FV(c, 0); dx -= FV(obj, 0x1c);
+                        float dy = FV(c, 8); dy -= FV(obj, 0x24);
                         if (dx * dx + dy * dy < lim)
                             ((TimedLists*)(c + 0xc))->PushC(obj);
                     }
@@ -137,17 +138,17 @@ void StageGrid::FillCells()
                 int x0 = gx - nx, x1 = nx + gx;
                 int y0 = gy - ny, y1 = gy + ny;
                 if (x0 < 0) x0 = 0;
-                if (g->cols < x1) x1 = g->cols;
+                if (x1 > g->cols) x1 = g->cols;
                 if (y0 < 0) y0 = 0;
-                if (g->rows < y1) y1 = g->rows;
+                if (y1 > g->rows) y1 = g->rows;
                 float lim = *(volatile float*)&diag * DAT_004e138c + DAT_004e13d4;
                 lim = lim * lim;
                 int y, x;
                 for (y = y0; y < y1; y++)
                     for (x = x0; x < x1; x++) {
                         BYTE* c = g->cells + (g->cols * y + x) * 0xb0;
-                        float dx = FV(c, 0) - FV(obj, 0x30);
-                        float dy = FV(c, 8) - FV(obj, 0x38);
+                        float dx = FV(c, 0); dx -= FV(obj, 0x30);
+                        float dy = FV(c, 8); dy -= FV(obj, 0x38);
                         if (dx * dx + dy * dy < lim)
                             ((TimedLists*)(c + 0xc))->PushD(obj);
                     }
@@ -161,17 +162,17 @@ void StageGrid::FillCells()
                 int x0 = gx - nx, x1 = nx + gx;
                 int y0 = gy - ny, y1 = gy + ny;
                 if (x0 < 0) x0 = 0;
-                if (g->cols < x1) x1 = g->cols;
+                if (x1 > g->cols) x1 = g->cols;
                 if (y0 < 0) y0 = 0;
-                if (g->rows < y1) y1 = g->rows;
+                if (y1 > g->rows) y1 = g->rows;
                 float lim = *(volatile float*)&diag * DAT_004e138c + DAT_004e13d0;
                 lim = lim * lim;
                 int y, x;
                 for (y = y0; y < y1; y++)
                     for (x = x0; x < x1; x++) {
                         BYTE* c = g->cells + (g->cols * y + x) * 0xb0;
-                        float dx = FV(c, 0) - FV(obj, 0x14);
-                        float dy = FV(c, 8) - FV(obj, 0x1c);
+                        float dx = FV(c, 0); dx -= FV(obj, 0x14);
+                        float dy = FV(c, 8); dy -= FV(obj, 0x1c);
                         if (dx * dx + dy * dy < lim)
                             ((StageVecs5*)(c + 0xc))->InsertBack5(obj);
                     }
