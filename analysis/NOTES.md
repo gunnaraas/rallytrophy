@@ -1482,3 +1482,11 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   - `(float)i + f + j` (int first, cast) gives fild/fiadd/fiadd; integer adds before the conversion do not.
   - A `c ? a : a*t` operand to an out-of-line operator+ makes VC6 add a conditional-destruction flag; the
     original shares one call tail without it (FUN_004b3dd0, open).
+- Rung 10, iteration 48 (2026-12-06, Sonnet):
+  - Inline budget: VC6 stops inlining once a function has used its budget; ten discarded inlinable calls
+    anywhere in the T_56b0b0 ctor make the second deque const_iterator() go out of line as in the original
+    (nine do not). A real source of the extra inline calls is the lead; the dummies are only allowed in an
+    exact function.
+  - Read `test ah,0x40` / `je` pairs carefully: the Tri3::Overlap chain had been read inverted for weeks; the
+    original ends in a third `else if` plus a shared Coplanar call, and the tail is Moller's published code.
+  - Published algorithms (Moller tri-tri, SDK samples) are worth reproducing literally, temporaries included.
