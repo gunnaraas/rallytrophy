@@ -339,8 +339,9 @@ void GameScreen1E9C::Run(MenuGame* game)
 }
 
 // FUNCTION: RALLYTROPHY 0x42c8e0
-// Matched 2026-11-11: the title colour goes through the inline SetColorObj(Color(...)) setter (see NOTES).
 // original: Frame (thiscall; GameScreen1E9C::Frame)
+// Title colour goes through the inline SetColorObj(Color(...)) setter (see NOTES).
+// History: analysis/history/unk_42c2b0.md
 int GameScreen1E9C::Frame()
 {
     HudPoint mouse;
@@ -596,7 +597,8 @@ public:
 };
 // original: FUN_0042d710 (creates the hit rectangles)
 // FUNCTION: RALLYTROPHY 0x42d710
-// Matched 2026-11-15 by the H4c_Vec twin (first three pushes) plus the `items` reference taken after the first new.
+// Uses the H4c_Vec twin for the first three pushes; the `items` reference is taken after the first new.
+// History: analysis/history/unk_42c2b0.md
 void GameScreen1E9C::BuildRects()
 {
     H4c_Point a;
@@ -655,7 +657,7 @@ void GameScreen1E9C::BuildRects()
 
 // original: FUN_0042ddc0
 // FUNCTION: RALLYTROPHY 0x42ddc0
-// 2026-12-04 rung 0: fixed 12 relocation targets (K * DAT_0056aea8/c scale used extern DAT_004e15xx constants, so the constant loads first)
+// History: analysis/history/unk_42c2b0.md
 void GameScreen1E9C::DrawRanking()
 {
     H4D_Str line;

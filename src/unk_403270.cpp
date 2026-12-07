@@ -617,9 +617,10 @@ struct H6Str {
 };
 
 // FUNCTION: RALLYTROPHY 0x404100
-// Exact only because this file also holds the TU's earlier functions: VC6 clones the epilogue at the dec-refcount arm of the
-// inlined string dtor in the first function emitted of a TU (any earlier emitted function stops it), so this must not be
-// split back into a file of its own (study 2026-11-16 r29).
+// Exact only because this file also holds the TU's earlier functions: VC6 clones the epilogue at the dec-refcount
+// arm of the
+// inlined string dtor in the first function emitted of a TU, so do not split this into a file of its own.
+// History: analysis/history/unk_403270.md
 bool ReplayFiles::SaveReplay(int index, const char* label)
 {
     H6Player* player = DAT_00501450_->player;
@@ -653,7 +654,7 @@ bool ReplayFiles::SaveChamp(void)
 }
 
 // FUNCTION: RALLYTROPHY 0x404590
-// 2026-12-04 rung 0: fixed 1 relocation target (GetSystemTime, not GetLocalTime)
+// History: analysis/history/unk_403270.md
 bool ReplayFiles::Write(const char* filename, const char* label)
 {
     H6Player* player = DAT_00501450_->player;

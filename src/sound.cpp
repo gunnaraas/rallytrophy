@@ -262,10 +262,10 @@ void T_56b0b0::Stop3D(SoundSource* source)
 }
 
 // FUNCTION: RALLYTROPHY 0x499a10
-// The original clears the three flag groups with separate load/and/store steps; VC6 merges them into one
-// mask unless the flags are written through a volatile reference (2026-12-03: exact that way).
 // original: FUN_00499a10
 // Pushes changed parameters of a playing 3D source to its voice.
+// The flag groups are cleared through a volatile reference, else VC6 merges them into one mask.
+// History: analysis/history/sound.md
 void T_56b0b0::Update3D(SoundSource* source)
 {
     if (m_disabled) {

@@ -115,7 +115,8 @@ extern float DAT_004e1390; // 0.8
 
 
 // FUNCTION: RALLYTROPHY 0x40a0f0
-// Matched 2026-11-13: Color (not a local struct) + RaceDeviceSlots::DrawQuad by value puts -1 in edi; repeated w*0.5f / h*0.6666667f (CSE temps, no x/y locals); chained pos/uv stores.
+// Color (not a local struct) + DrawQuad by value puts -1 in edi; keep w*0.5f / h*0.6666667f as repeated CSE temps.
+// History: analysis/history/unk_409690.md
 void BinkVideo::Render(RenderDevice* device)
 {
     float w = (float)DAT_0056b0ac->GetWidth();

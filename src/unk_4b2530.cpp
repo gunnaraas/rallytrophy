@@ -74,8 +74,9 @@ static __forceinline void SubFrom(float* dst, const float* s)
     dst[2] -= s[2];
 }
 // FUNCTION: RALLYTROPHY 0x4b5920
-// History: earlier loop form was 105 vs 143 bytes (VC6 forwarded the copy). Int-pun copies in forceinline helpers
-// (CopyBits then SubFrom per edge) give the exact 143 bytes; 2026-12-03: inline reference/array-pun forms plateaued at 18 bytes.
+// Int-pun copies in forceinline helpers (CopyBits then SubFrom per edge); a plain loop gets forwarded by VC6 and
+// is the wrong size.
+// History: analysis/history/unk_4b2530.md
 void CShape::Init(float* a, float* b, float* c, float* normal, float planeDist)
 {
     v[0] = a;

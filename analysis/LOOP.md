@@ -22,20 +22,11 @@ every rung; creativity goes into how the C++ is written and built, never into dr
   analysis/PROGRESS.md, updates the PR description with totals, and merges the PR if its checks pass and the last
   full match run was clean. Then it branches `loop-<YYYYMMDD>` from the new main, opens a new draft PR, and goes on.
 
-## Pending maintenance: history-comment cleanup (first task on resume)
-
-On 2026-12-06 the user asked whether the dated history comments are needed and said "do what you think is best".
-About 16% of src/ (460 KB) is history; ~2,900 lines sit under `// FUNCTION:` markers of exact functions. Plan:
-1. Exact functions only. Per file (Sonnet agents, a few files each), split each block under a FUNCTION marker into
-   (a) why-it-matches notes that must stay with the code: levers whose removal breaks the match (inline budget,
-   /YX, emission order, `// fakematch:`), SYMBOL/original lines, behaviour descriptions; and (b) attempt history
-   ("Was: NONMATCHING ...", tried-variant lists, per-pass byte counts). Move (b) verbatim to
-   `analysis/history/<file>.md` under the function's address; leave one line `// History: analysis/history/<file>.md`
-   and condense (a) to the essential sentence(s). Nothing is deleted, only moved.
-2. NONMATCHING functions keep their notes in place (agents read them to avoid repeats); only drop repeated
-   boilerplate ("rung 10, Sonnet, ~N compiles") if a pass touches them anyway.
-3. Verify: comment-only diff (no non-comment line changes), then the full match + reloccheck, unchanged totals.
-   Run it when the user is not gaming (it loads the CPU for ~10 minutes).
+## History notes
+Notes on NONMATCHING functions stay in the source (agents read them to avoid repeats). When a function becomes exact,
+its attempt history moves verbatim to `analysis/history/<file>.md` under its address at merge time, and the source keeps
+only the why-it-matches notes (levers whose removal breaks the match, SYMBOL/original/fakematch lines, a behaviour line)
+plus `// History: analysis/history/<file>.md`. Done for all 216 exact functions with history on 2026-12-06 (1,584 lines).
 
 ## The ladder
 Pick targets from the lowest rung that still has an untried function (no ledger line at that rung). When a rung

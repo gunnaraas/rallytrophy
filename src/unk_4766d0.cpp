@@ -163,15 +163,10 @@ static __forceinline void SetVec(Vec3* v, float x, float y, float z)
 }
 
 // FUNCTION: RALLYTROPHY 0x476be0
-// Was: NONMATCHING, 955 vs 955 bytes, 31 bytes differ (cursor pointers cz/s/src, double dy steering).
-// 955 vs 955 bytes; 72 -> 36 insns differ (cursor/idiom pass 2026-11-01).
-// Tried 2026-10-30 night: dy as a local, int copy of the vertex into a Vec3* w = &s->world (gets the ecx=&world.z base, frame size now matches; 127->72 insns); separate angle pointers, store reorders, indexed spots[j] did not add the original second induction pointer (edx=s) or its imm 100.0 stores; bounds-copy register rotation still differs.
-// Tried 2026-11-01: cursor float* cz=&s->world.z re-derived in the for-increment (keeps edx=s and ecx separate), dy declared after the right/up constant stores, drops loop as indexed dr=&drops[j]; 72->36 insns, size 955 matches. Left: bounds-copy register rotation (orig starts eax, ours edx; bounds.w/struct copy/vmd/reverse order no help), zero/imm store order in loop, add ecx,0x2c vs lea ecx,[edx+0x10]; volatile barriers on cz stores only reach 34.
-// Pass 2026-11-13: for-increment `cz = &(s + 1)->world.z, s++, src++` (8 -> 7 insns differ, 45 -> 41 bytes). ~120 store-order permutations, loop-init placement, `cz += 11`/char* strides (949 bytes), `cz += 0` tried: no better.
-// Pass 2026-11-16 (helper lever): inline-helper wrapping of 100.0 stores, 1.0/0.0 stores, vertex copy+zeros, dy placement, loop-init order: all stay 41 bytes / 7 insns; swapping angleA/cz[-3] or hoisting dy is worse (9-25 insns). Left: cmp ebp,edi above src load, 100.0 store order, lea vs add.
-// 2026-11-18: `double dyd = cz[-1]-viewPos[0].y;` declared right after cz[1]=1.0f, `float dy = (float)dyd;` after the cz[2]/cz[5]/cz[4] stores (F2/F7): 41 -> 31 bytes, size 955. Failed: `if (n>0)` guard around loop (compiler hoists init anyway), cz += 11 in any order (949, merges s into ecx-0x10), cz = (float*)((int)cz+0x2c), s derived from cz, cz re-derived after s++ (35), 100.0 swap/chain (47), dx as double, ~240 store-order permutations of 100/cz1/cz2/cz5/cz4 + dyd position (none under 31). Left: cmp placement, 100.0 order, cz5/cz2 order, lea vs add.
-// 2026-12-03: Update's idioms tried, no gain: do-while with separate `left` counter (931 bytes, 520 differ), `vc` local, `1 < viewCount`/`>= 2`/`!= 1`, dx/dy operand order, `a = b = 100.0f` chains, `cz[6] = cz[3] = 0` chains: all 31 bytes or worse.
-// 2026-12-04 (rung 9): EXACT. 1.00 witness: loop byte-identical to 1.01 (pure source-shape problem). Indexed `RainSpot* s = &spots[j]` + `const Vec3& v = md->vertices[j]` let VC6 build the edx/ecx induction pair after the n>0 guard (add ecx,0x2c); `Vec3* w = &s->world` sets the ecx base at +0x10; right/up through the SetVec forceinline helper and the natural copy, angleA, angleB, right, up order fixed the stores (2 of 420 orders exact). Once exact, the int-typed obj/unk18 copies from permute.py became plain assignments.
+// Indexed `RainSpot* s = &spots[j]` + `const Vec3& v = md->vertices[j]` and `Vec3* w = &s->world` build the
+// induction pair;
+// right/up go through the SetVec forceinline helper; keep the angleA, angleB, right, up store order.
+// History: analysis/history/unk_4766d0.md
 void WindowRain::Init(RainScene* scene)
 {
     int i = 0;

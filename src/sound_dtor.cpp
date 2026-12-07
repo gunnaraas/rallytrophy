@@ -3,10 +3,9 @@
 #include "rallytrophy.h"
 
 // FUNCTION: RALLYTROPHY 0x498650
-// History: the original calls _Destroy (0x403130) for all three vectors, ours inlined it away for m_devices
-// (502 vs 524). Tried without gain: ~DeviceInfo, padding, wrapper structs, inline pragmas, member reordering.
-// 2026-12-03 matched: m_devices is a DeviceList twin (sound.h) whose destructor keeps Destroy() out of line.
 // original: T_56b0b0::~T_56b0b0
+// m_devices is a DeviceList twin (sound.h) whose destructor keeps Destroy() out of line.
+// History: analysis/history/sound_dtor.md
 T_56b0b0::~T_56b0b0()
 {
     Shutdown();

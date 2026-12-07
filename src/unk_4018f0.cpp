@@ -81,17 +81,9 @@ BOOL RecList::ReadFrom(RecFile* f)
 
 // FUNCTION: RALLYTROPHY 0x401bb0
 // SYMBOL: ??1?$vector@PAXV?$allocator@PAX@std@@@std@@QAE@XZ
-// std::vector<T*>::~vector(), out of line (callers: stage.h StPtrVecOut, unk_40a850_query.h QueryPtrVec).
-// Was: NONMATCHING hand twin `PtrHolder::Release` (operator delete(p); p = b = c = 0), 28 vs 34 bytes: the dead
-// `mov [esp+8],eax` is the template's `_Destroy(_First, _Last)` iterator copy.
-// 2026-12-05 rung 10: exact with the real template instance (byte-identical to an out-of-line ~vector<int>).
-// Old history:
-// vector-style release (delete storage, clear first/last/end); 0x1c vs 0x20 bytes: the original also parks the
-// pointer in a dead stack slot after pushing it (a volatile copy is scheduled before the push instead).
-// 2026-12-03 overnight (rung 3, ~90 variants): a `void* volatile q = p;` copy reaches 34 = 34 bytes but 5 differ (store
-// before the push) and is not exact, so it was dropped. Non-volatile locals, forceinline helpers, wrapper structs, arrays,
-// by-value return of a class with a dtor (helper/temp), `void**`/`void*&`/`const&` helpers taking the address, and
-// holder objects with an empty dtor all give 25-45 bytes, none the original's slot.
+// std::vector<T*>::~vector(), out of line; must be the real template instance (callers: stage.h StPtrVecOut,
+// unk_40a850_query.h).
+// History: analysis/history/unk_4018f0.md
 template class std::vector<void*>;
 typedef void Generated_401bb0();
 

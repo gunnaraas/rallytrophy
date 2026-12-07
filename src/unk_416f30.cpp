@@ -46,7 +46,9 @@ extern float DAT_004e138c;
 static __forceinline void Reserve(std::vector<void*>& v, unsigned n) { v.reserve(n); }
 
 // FUNCTION: RALLYTROPHY 0x417430
-// 2026-12-04: matched by writing the 0x1378 centre through a Vec3 view (cx/cy/cz are adjacent floats); the cy store then schedules before the ptrs load.
+// The 0x1378 centre is written through a Vec3 view (cx/cy/cz are adjacent floats) so the cy store schedules before
+// the ptrs load.
+// History: analysis/history/unk_416f30.md
 void PropStage::Reset()
 {
     // fakematch: cx/cy/cz written through one 3-float view (a float* pair also works) put the cy store ahead of the
@@ -66,12 +68,9 @@ void PropStage::Reset()
 }
 // PE transcription preserves the original stack-spilled vector components and x87 evaluation order.
 // FUNCTION: RALLYTROPHY 0x417e60
-// 2026-12-06 rung 10: exact. ScenePoint declared then assigned and `d -= centre` (as BoundsNode::Split's ext) gives the
-// x fld from p and y/z dword copies; naming the squared length (`float sq = d.SquaredLength();`) keeps the dead dz store.
-// Old history:
-// Was: 124 vs 120 bytes: original loads p->x straight and copies y/z through int stack temps and spills dz; we int-copy x as well. Tried Vec3, POD copies, float locals (about 12 variants).
-// 2026-12-03: 2-float struct copy of y,z gives 116 bytes but 13 insns differ (worse); dz store `fst [esp+8]` is dead and gets eliminated by every dead-store form tried.
-// 2026-12-03 (overnight loop): ~27 more variants (x read from p[0] + {y,z} struct, 3-float struct, int copies, union/array/pointer-aliased dz stores, q.y = dz): 2-float struct = 116 bytes/13 insns; 3-float struct re-adds the x copy (126); only a volatile dz store reaches 120 bytes (28 differing, fakematch, not exact so not kept). Original frame has 3 slots with dz spilled into the y slot.
+// ScenePoint declared then assigned, `d -= centre`; the named `float sq = d.SquaredLength();` keeps the dead dz
+// store.
+// History: analysis/history/unk_416f30.md
 int PropStage::NearSphere(const float* p, float r)
 {
     int hit = 0;
@@ -153,13 +152,8 @@ BoundsNode::~BoundsNode()
 
 // Moves the triangles whose selected vertex lies above the box midpoint on `axis` to the front.
 // FUNCTION: RALLYTROPHY 0x418370
-// Was: 187 vs 189 bytes (now 189, 8 differing bytes), 14 insns differ (was 188, 68): original reads max/min as axis*4 offsets (shared lea) and runs the loop as guarded do-while with n and tris spilled. Tried do-while, hoisted tris/count, ushort shift local.
-// 2026-12-03: guarded index loop (`if (i > 0)` around `for (j < i)`), `int idx`, `Tri* tris` hoisted before the guard, int shift
-// give the original's body and spill layout; left: original loads indices into ecx and copies to edi/esi (+2 bytes), count/shift swap edx/eax. ~250 variants.
-// 2026-12-04 loop: declaring `short* src = indices;` BEFORE `short* dst = indices;` closed the size gap (187 -> 189, 126 -> 18 differing bytes); all 120 orderings of the five top locals tried, none beat 18 (edx/eax swap and edi/esi copy order remain).
-// 2026-12-04 i2: counted loop `for (int j = 0; left; left--, j++)` with `int left = i;` fixed the edx/eax swap (18 -> 8 differing bytes); left: `mov edi,ecx` sits after `and ebx,0xffff` in the original (~60 more variants).
-// 2026-12-04 rung 10: exact. No hand-walked pointers at all: one `short* idxs = indices;` and a plain swap of idxs[j] with idxs[n]
-// (VC6 strength-reduces both into the esi/edi pointers itself and then copies them after the hoisted `and ebx,0xffff`).
+// No hand-walked pointers: one `short* idxs = indices;` and a plain swap of idxs[j] with idxs[n].
+// History: analysis/history/unk_416f30.md
 int BoundsNode::PartitionAxis(int axis, const TriMesh* mesh)
 {
     int sh = axis * 4;
@@ -186,8 +180,10 @@ int BoundsNode::PartitionAxis(int axis, const TriMesh* mesh)
 
 
 // FUNCTION: RALLYTROPHY 0x418430
-// Matched 2026-12-03: early `return false` first (separate xor al,al tails), `while (1)` with plain ++/compares, and
-// ScenePoint ext declared then assigned (`ext = max; ext -= min;`: x subtract first, y/z dword-copied) with `axis = 1` before `ext.x = ext.y`.
+// Early `return false` first, `while (1)` with plain ++/compares, ScenePoint ext declared then assigned (`ext =
+// max; ext -= min;`),
+// and `axis = 1` before `ext.x = ext.y`.
+// History: analysis/history/unk_416f30.md
 bool BoundsNode::Split(const TriMesh* mesh)
 {
     if (count < DAT_004f6048)
@@ -228,14 +224,14 @@ bool BoundsNode::Split(const TriMesh* mesh)
 
 // FUNCTION: RALLYTROPHY 0x418220
 // SYMBOL: ?_Construct@std@@YAXPAUStageProp@@ABU2@@Z
-// std::_Construct(StageProp*, const StageProp&): placement copy through the implicit copy constructor.
-// Was: hand ConstructProp (field-wise copy under `if (dst)`), exact; the real template instance is also exact (2026-12-06).
+// Placement copy through the implicit copy constructor (real template instance, or hand copy under `if (dst)`).
+// History: analysis/history/unk_416f30.md
 typedef void Generated_418220();
 
 // FUNCTION: RALLYTROPHY 0x418270
 // SYMBOL: ??4StageProp@@QAEAAU0@ABU0@@Z
 // StageProp's implicit operator= (ScenePoint::operator= inlined, then the length/checkpoint/flag tail).
-// Was: hand body (`int f = src->flag; *(int*)&v[7] = ...; flag = f;`), exact; the generated one is also exact (2026-12-06).
+// History: analysis/history/unk_416f30.md
 typedef void Generated_418270();
 
 // Path strings of PropStage::Load: assign (0x4024f0) and append (0x403ba0) out of line, destructor 0x430720.

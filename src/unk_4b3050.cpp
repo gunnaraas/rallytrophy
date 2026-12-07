@@ -158,15 +158,10 @@ void __cdecl FUN_004b3dd0(const Vec3* point, const Vec3* start, const Vec3* dir,
 extern int DAT_00502418[3][2]; // {2,1}, {0,2}, {1,0}: the two axes kept when projecting along axis i
 
 // FUNCTION: RALLYTROPHY 0x4b3ee0
-// Was: 429/429 bytes, one instruction displaced: the original loads ecx = 2 (default axis) after the third fabs/fstp, VC6 hoists it
-// above the first fabs for every source form tried.
-// 2026-12-03: ~25 more forms (ternary/nested/else-assigned axis, axis declared before/between the nx/ny/nz lines, unsigned axis,
-// float locals for the fabs results, reordered compares/locals) all keep 37 bytes or get worse.
-// 2026-12-04 (rung 10): exact. The three magnitudes go through <math.h>'s inline fabsf() instead of (float)fabs(): its by-value
-// argument/return temps change the scheduler's ready list, so `mov ecx,2` is no longer pulled up as a filler after the first fabs.
-// Found by a 180-variant sweep of abs/bit-view helper shapes on a standalone bench; ~75 control-flow spellings (per-arm defaults,
-// ternaries, gotos, inline MaxAxis helpers, compare-before-nz, do/while(0), switch) all gave 37 or worse.
-// Point-in-triangle test: drops the axis of the largest normal component and solves p - a = s (b - a) + t (c - a) in 2D.
+// Point-in-triangle test: drops the axis of the largest normal component and solves p - a = s (b - a) + t (c - a)
+// in 2D.
+// Use <math.h>'s inline fabsf() for the three magnitudes, not (float)fabs(): it stops `mov ecx,2` being hoisted.
+// History: analysis/history/unk_4b3050.md
 char __cdecl fun_004b3ee0(float* p, float* n, float* a, float* b, float* c)
 {
     int nx = FloatBits(fabsf(n[0]));

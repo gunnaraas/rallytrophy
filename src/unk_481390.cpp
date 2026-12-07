@@ -21,8 +21,9 @@ IntVector::iterator IntVector::Erase(iterator first, iterator last) { return era
 #pragma auto_inline(on)
 
 // FUNCTION: RALLYTROPHY 0x481390
-// Matched 2026-11-16: EraseY keeps the (dead for n == 0) insert branch so the default-argument temporary
-// stays; volatile unk844 store orders the `mov ecx,esi` before ClearMessages.
+// EraseY keeps the (dead for n == 0) insert branch so the default-argument temporary stays.
+// The volatile unk844 store orders `mov ecx,esi` before ClearMessages.
+// History: analysis/history/unk_481390.md
 NetRace::NetRace()
 {
     unk7a8 = 0;
@@ -126,9 +127,10 @@ void NetRace::Slot4(int mode)
 }
 
 // FUNCTION: RALLYTROPHY 0x481940
-// Matched 2026-11-16: two FUN_0045b2c0 call sites (each branch calls and continues), volatile store of running.
-// One simulation step of dt ms: clock correction, lag/ping classification of
-// remote players, then the physics in steps of at most 4 ms.
+// One simulation step of dt ms: clock correction, lag/ping classification of remote players, then physics in steps
+// of at most 4 ms.
+// Two FUN_0045b2c0 call sites (each branch calls and continues); volatile store of `running`.
+// History: analysis/history/unk_481390.md
 void NetRace::Update(int dt)
 {
     unk8d8[unk8d4] = dt;
@@ -282,8 +284,9 @@ void NetRace::Update(int dt)
 }
 
 // FUNCTION: RALLYTROPHY 0x481860
-// 2026-12-03: exact with the volatile running store the Replay/Ghost/Single Reset siblings use (was 89 differing bytes:
-// the scheduler hoisted the mode load, the setne and the two "= 1" stores above the zero stores).
+// Volatile `running` store, as the Replay/Ghost/Single Reset siblings use (stops the scheduler hoisting the mode
+// load above the zero stores).
+// History: analysis/history/unk_481390.md
 void NetRace::Reset(int mode)
 {
     unk868 = -5000;
@@ -382,14 +385,8 @@ void FormatTime(int time, char* text)
 }
 
 // FUNCTION: RALLYTROPHY 0x4822b0
-// Was: Built 306 / original 309 bytes: the original computes minutes / 10 right after minutes and keeps it in ebp for the
-// tens digit; ours defers that division (tried declaration order, started = i, locals for every digit).
-// 2026-12-04 overnight: ~40 new variants; q, tens, ones order -> 308 bytes / 149 differing (was 306 / 274); the original order is q, ones, tens but ours then defers q behind the ones idiv. int tens/ones locals only; `short tens` reaches 309 (101 differing) but is steering, not kept. Types, positions of i/text[0], minutes - q*10, inline minutes/10 all tried.
-// Same lever as FormatSessionTime 0x486be0: the deferred q = minutes / 10 survives every declaration-order/temp form tried.
-// 2026-12-04 (merge test): the FormatSessionTime dead clamp `if (tensOfMinutes > 9) tensOfMinutes = 9;` after the tens line or after the ones line gives 308 / 138 differing (not exact, not kept); the 1-byte size gap needs another lever first.
-// 2026-12-04 rung 10: exact. The 1-byte gap was `add bl,0x30` (3 bytes) vs `add al,0x30` (2): the original sets
-// started = 1 at the top of the ones block, so al stays live and the ones digit goes through bl. With that, the
-// FormatSessionTime 0x486be0 shape (q, ones, tens; dead clamp; started = 1 first in the tens block) matches.
+// Same shape as FormatSessionTime 0x486be0: q, ones, tens; dead clamp; started = 1 first in each digit block.
+// History: analysis/history/unk_481390.md
 void FormatTimeDelta(int time, char* text)
 {
     int i = 1;
@@ -425,10 +422,10 @@ void FormatTimeDelta(int time, char* text)
     text[i] = 0;
 }
 // FUNCTION: RALLYTROPHY 0x481e20
-// 2026-12-04 rung 0: fixed 1 relocation target (5000.0f, not 1500.0f)
-// Flagged players are reset by FUN_00491110: at once when a remote player (DAT_00501314), else when flagged long
-// enough and the car is not in contact with any other unflagged car (as RaceMode::FUN_0048f500).
-// History: for-loop form enregistered the outer index in edi (278 vs 280); a while loop with i++ at the label matches.
+// Flagged players are reset by FUN_00491110: at once for a remote player (DAT_00501314), else when flagged long
+// enough and not in contact.
+// A while loop with i++ at the label (a for loop enregisters the outer index in edi).
+// History: analysis/history/unk_481390.md
 void NetRace::FUN_00481e20()
 {
     unsigned int i = 0;
@@ -811,22 +808,10 @@ void NetRace::OnReceive(Player* sender, const BYTE* data, DWORD size)
 }
 
 // FUNCTION: RALLYTROPHY 0x482ce0
-// Was: 2026-11-18 (not kept): the original keeps one int in ebp (loaded from the 2nd parameter at entry, `mov ebp,K ... mov eax,ebp` at each exit, timeGetTime result in ebp). Reusing the parameter (`size = K; return size;`, `size = timeGetTime()`) or a `length = size` local in every return shape (per-case return, break, goto, mixed tails; ~25 compiles) never enregisters it: norm 97 -> 88 but raw 167 -> 184, and the timer case would need size restored, so nothing kept.
-// 2026-12-03: now 740 vs 739; address-taken length (`int* out = &length`), volatile length, split declaration: no change / worse.
-// 2026-12-04 (size-gap pass, ~38 compiles, none kept): unsigned/register/DWORD length, split declaration, default case (break/return/length=size), do-while wrap, switch on cached type, pointer copy of data, `length = timeGetTime()` shared with the timer value, `int& length = size`, size reused as result, dead reads of length (case 4 compare, trailing test), pointer-written length: all stay 740/513 differing (or worse, 748-756); the constants still fold into the returns and ebp never holds the result.
-// 744 vs 739 bytes. The original keeps the result in ebp (loaded with `size`
-// on entry, set to each case's constant after Unlock, then `mov eax,ebp` in
-// duplicated epilogues); this build folds the constants into the returns.
-// Tried returns per case, a result variable with and without a default
-// case, assigning the parameter, and inline per-message handlers (worse:
-// nested inlining stops vector::size from inlining).
-// Tried 2026-10-30 night: ~20 variants (early/late result assignment, goto-done, volatile/reference result, size reused as result, unsigned switch, dummy locals); result constants still fold into returns instead of living in ebp, 52 insns differ; all 128 splits of return K vs length=K;break across the 7 cases (the Player::FUN_00491490 form) compile to identical bytes (52 differ, 127=all-return gives 55), as do `length=K; return length;`, `return length=K;`, and do/while wrapping.
-// Tried 2026-10-31 re-pass: case 6 as an inline loop with no null test (matches the original; 52->50); ~18 more variants (size as result with return/break/(size=K), uninit length + default, register/unsigned/goto-done, type local, dead size store): ebp still never holds the result, constants fold into returns; the only remaining case-6 diff (strcpy dest spilled to [esp+0x18]) is a consequence of ebp being busy in the original.
-// 2026-12-04 rung 10: exact. The result lives in ebp because cases 5 and 6 set `length` at their top (case 5 before
-// the m_localPlayer test, case 6 before Lock: the original's `mov ebp,K` positions), not after the work; case 2 reads
-// data[2] in the loop condition (no count local), which puts the time in ebp and the id in eax. The restored 1.00
-// log in case 4 is byte-neutral.
 // Handles one race message; returns its size.
+// `length` is set at the top of cases 5 and 6 (the original's mov ebp,K positions); case 2 reads data[2] in the
+// loop condition.
+// History: analysis/history/unk_481390.md
 int NetRace::OnMessage(const BYTE* data, int size)
 {
     int length = size;

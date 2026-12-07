@@ -137,10 +137,10 @@ extern unsigned char DAT_0057ba35, DAT_0057ba43, DAT_0057ba48;
 
 // original: FUN_00425e50 (credits screen main loop)
 // FUNCTION: RALLYTROPHY 0x425e50
-// 2026-12-04 rung 0: fixed 6 relocation targets (operand order of the scroll position, x and line step; local-then-compound-assign form)
-// Matched 2026-11-15: the ring index is computed into a local first (`int idx = (slot + 1) % 25;`), then the
-// store reads `DAT_005089b0[DAT_005089a8++]`; that statement order gives the `mov eax,ecx` copy of the held a8.
+// Compute the ring index into a local first (`int idx = (slot + 1) % 25;`), then store via
+// DAT_005089b0[DAT_005089a8++].
 // The font string at 0x4f6940 is a guess (not read from rdata).
+// History: analysis/history/unk_425d80.md
 void __fastcall FUN_00425e50(MenuGame* game)
 {
     LoadCredits((int)game);

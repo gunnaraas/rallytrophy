@@ -44,12 +44,9 @@ void MeshModel::ComputeBounds()
 }
 
 // FUNCTION: RALLYTROPHY 0x4b8c30
-// Was: 529/529 bytes, one instruction displaced: the original moves the saved control word into ebp after the three min
-// stores, VC6 does it right after the call. Tried 2026-12-03: decl orders of cw/min/max/dist, int vs unsigned, split
-// declare/assign, copy local: no change (only worse).
-// 2026-12-04 (rung 7): ~35 more variants, no gain (26 bytes): cw declared after min/max/maxDistSq (call moves after stores, 37-448 bytes), const/int/register/short cw, comma-style, sphere hoisted, per-member min/max inits, left-counter loop.
-// 2026-12-04 (rung 10): exact. The control word is an unsigned short, as model_triangle_cache.cpp defines the pair (fstcw/fldcw on a 16-bit local); with the 16-bit return, local and parameter VC6 copies ax to ebp after the min stores. Swept return x local x parameter types (48 builds): every all-16-bit combination is exact, any int in the chain is not.
 // Axis-aligned bounds, radius around the origin and the bounding sphere of all chunk vertices.
+// The control word is an unsigned short (16-bit return, local and parameter); any int in the chain breaks the match.
+// History: analysis/history/unk_4b8b10.md
 void MeshModel::ComputeBoundsAndSphere()
 {
     unsigned short controlWord = SaveSceneControlWord();
@@ -303,11 +300,11 @@ struct DefStr {                            // std::string(const char*) as the or
 };
 
 // FUNCTION: RALLYTROPHY 0x4b91c0
-// MATCH 2026-11-13 (was 124 insns differ): the first throw's string copy stays out of line and the second expands only
-// because one discarded inline call (BudgetId) ends the function (inline budget is spent from the last statement back);
-// ScenePoint operator= copies for posA/posB/nrmA/nrmB give the original's d / d+0x14 induction pair and store order;
-// d read before sa/sb; loop counter incremented last in the for-increment list.
 // original: FUN_004b91c0
+// The first throw's string copy stays out of line and the second expands only because one discarded inline call
+// (BudgetId) ends the function; ScenePoint operator= copies for posA/posB/nrmA/nrmB; d read before sa/sb;
+// loop counter incremented last in the for-increment list.
+// History: analysis/history/unk_4b8b10.md
 void MeshModel::SetDeformSource(MeshModel* other)
 {
     if (!other) return;
@@ -378,13 +375,10 @@ struct RfV { float p[3]; float n[3]; };
 struct RfPod { float x, y, z; };
 struct RfDir { RfPod* Scale(RfPod* out, float k) const; };           // 0x40b0c0 (Vec3::operator*(float)), hidden POD result
 // FUNCTION: RALLYTROPHY 0x4b95b0
-// logic complete; float/int fast-rsqrt and Vec scale temporaries differ in codegen
 // original: FUN_004b95b0
-// Tried 2026-10-31: scale temps as a POD hidden-result call (no EH frame, matches stack size 0x48 and call shapes) + per-use d->vertex reloads; 106->~40 insns differ. Left: deform[i] pointer reuse at loop top (orig esi/ebx split), fadd operand order of the nrmB add, fst vs fstp+fld of z and x*x+y*y+z*z load order.
-// Tried 2026-10-31 night (re-pass): slot pointer `pl=&deform[i]` with count via (*pl)->count and temp-ordered nrmB x add 23->19 insns; left: orig loads l before lea of slot (esi/ebx pair), fstp+fld reload of n[2] and x*x+y*y+z*z load order; ~25 more variants (volatile slot/l reads, count-first, temp orders, volatile n[2], q chains) were no better.
-// Pass 2026-11-15 (r17): n[] normal read via `nn = &d->vertex->position.x + 3` (not CSE'd with the RV store) + one-expression x*x+y*y+z*z + `RV->n[0] += pt4->x`: 21 -> 12 insns, 473 -> 476 bytes. Left: l loaded before lea of slot (esi/ebx), count before dirty store; ~20 pl/l/count orderings (double deform[i], int dt, n first) all worse.
-// Match 2026-11-25 (from PR #88, ODanielCosta): independent deform[i] reads defer the slot LEA until after the dirty test; the n[0] snapshot restores the original x87 load order.
-// 2026-11-18: real-vector double deform[i] / begin()[i] / *(begin()+i) / int dd=l->dirty / int c=count forms (~20) all worse (37-41 insdiff vs 11): any separate l=deform[i] flips edi/ebx (begin/i/dirty regs) globally.
+// Independent deform[i] reads defer the slot LEA until after the dirty test; the n[0] snapshot restores the
+// original x87 load order.
+// History: analysis/history/unk_4b8b10.md
 void MeshModel::Refresh()
 {
     if (dirtyCount == 0) return;

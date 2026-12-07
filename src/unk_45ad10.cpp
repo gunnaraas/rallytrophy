@@ -1027,15 +1027,9 @@ struct W7_Car {
 
 // ---- functions in address order ----
 // FUNCTION: RALLYTROPHY 0x45ad40
-// Was: NONMATCHING (1404 vs 1404 bytes, 5 differing: wheel 0's `mov ecx,[cosA]; fsin; mov [row2[2]],ecx`, ours both movs before the fsin).
-// 2026-12-05 rung 10 last-mile (~90 compiles): exact. Lever: math.h's inline float wrappers `cosf(a0)` / `sinf(x)` / `atanf(..)` instead of `(float)cos(a0)` on the double intrinsic; the wrapper's by-value float parameter is the only tree difference and it delays the int copy of cosA past the fsin. `cosf(a0)` alone is enough; the whole function now uses the f-forms (same bytes). No effect first: 63 placements of the row2[1]/row2[2] stores among the wheel-0 statements.
-// 2026-12-05 rung 10: 79 -> 5 differing bytes (1404 = orig), one instruction left: the original has `mov ecx,[cosA]; fsin; mov [w0.row2[2]],ecx`, ours both movs before the fsin. Lever: the front wheels share ONE set of function-scope scratch floats (cosA, sinA, sinToe assigned again for wheel 1) instead of per-wheel locals; that gives every original home (a1 -0xc, l1/sinA -0x10, cosA -0x14, sinToe in the dead dt slot) and keeps wheel 1's cos on the FPU stack. Found by sweeping the 150 variable-merge partitions consistent with the original's slot sharing. The asm cross macro is now the shared inline X87Cross (same bytes). No effect on the last instruction (~450 compiles): 30 orders of the row2 stores, double temps on 16 expressions (singles and pairs), by-value/by-reference row setters, 8 cross-helper signatures, chained stores, declaration positions, l0/a0 merge, permute.py 12 rounds. 1.00 has the same mov/fsin/mov shape, so it is source shape, not the 1.01 edit.
-// 2026-11-18 (nothing kept, 4 agent rounds): frame is `sub esp,0x1c` vs the original's 0x20 (not exact). Homes: original sx/sy in the dead dt slot [ebp+8], a1 [ebp-0xc], l1 [ebp-0x10]; ours a1 [ebp+8], l1 [ebp-0xc], sx [ebp-0x10]. Merging sx/sy into one variable gives the original homes for a1/sx but 1396-1400 bytes. Wheel-1 sin-before-cos lowered the raw line count 62 -> 59 but RAISED differing bytes 79 -> 89, so it was reverted. No effect: by-value SinCos helpers (5 forms), double a1/l1/sx/sy (QWORD slots the original lacks), double temps on the angle products, extra sx uses, declaration orders.
-// Round 18 (2026-11-17): rear block reuses front sp1/tb variables (one slot each, frame now 0x20 = orig; y2 accumulates in tb) 38 -> 26 insns. Left: orig a1 at -0xc/l1 at -0x10 (ours a1 takes dead dt slot +8, l1 at -0xc); decl order, scopes, ref-local, steer-test placement did not move it.
-// Tried 2026-10-30 night: hand-inlined Toe/Camber using the dt param slot as the ref temp (matches orig [ebp+8]) with base/spring1 copied to locals, and reloading wheel damage per use (114->73 insns differ); still differs: orig keeps x and spring0/base on the FPU stack across the steer math (slot/frame 0x20 vs 0x1c), a/x/y declaration order and wheel-ptr hoisting had no effect.
-// Tried 2026-11-01 re-pass: loads of spring0/toeBase into locals (all-operands-first fld) plus reusing tb as the y accumulator (y stored in the toe-base slot) 73->53 insns differ; still differs: orig interleaves the tb/sp1 int spills with the flds, frame 0x20 vs 0x1c, and wheel-matrix temp slots.
-// Round 17 (2026-11-15): rear block mirrors front (cb, sp2 int spills, then s3/cb0 fld; sp1 loaded before tb) 53 -> 41 insns, size 1404 = orig; left: frame 0x20 vs 0x1c (orig keeps sp1 slot reserved, l1 at -0x10, a1 at -0xc; declaration/scope/ref-local variants did not move it).
-// 2026-12-05 (rung 10, dead-log pass): the 1.00 twin (0x4549d0-0x454e28) has no logger call, so the 5-byte gap is not a dead-log effect.
+// Use math.h's inline float wrappers cosf/sinf/atanf, not (float)cos(...): they delay the int copy past the fsin. The
+// front wheels share ONE set of function-scope scratch floats; the rear block reuses the front sp1/tb variables.
+// History: analysis/history/unk_45ad10.md
 void Car::UpdateSteering(float dt)
 {
     W3_CarView* v = (W3_CarView*)this;
@@ -1160,8 +1154,8 @@ void Car::UpdateSteering(float dt)
 
 // original: FUN_0045b2c0
 // FUNCTION: RALLYTROPHY 0x45b2c0
-// Was: 198 vs 198 bytes, 79 differ: original loads time/dt/camera into eax/edx/ecx before the first store and schedules the velocity copy and accumulator clears interleaved; tried camera/dt locals, camera store order, velocity copy placement.
-// History: 2026-12-04 rung3 store order permuted over 120 orders (79 -> 13 differing); rung7 prevVel.SetBits(body velocity) (typed helper, no raw int casts) made it exact.
+// prevVel.SetBits(body velocity) is a typed helper; the store order matters.
+// History: analysis/history/unk_45ad10.md
 void Car::FUN_0045b2c0(void* camera, int time, int dt)
 {
     W4_CarView* v = (W4_CarView*)this;

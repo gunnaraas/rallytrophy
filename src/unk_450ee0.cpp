@@ -212,10 +212,9 @@ int SoundMenu::Run(MenuGame* game, NetRace* net_)
 extern float DAT_004e1a74; // 400.0f, a plain float in the original (loaded first in `DAT * sx`)
 extern float DAT_004e1a68, DAT_004e1a6c, DAT_004e1a70; // 520.0f, 42.0f, 142.0f: plain floats too
 // FUNCTION: RALLYTROPHY 0x451460
-// 2026-12-04 rung 0: fixed 3 relocation targets (520.0f, 42.0f, 142.0f are plain floats at 0x4e1a68/6c/70, loaded first)
-// Matched 2026-11-11: title colour through the inline SetColorObj(Color(...)) setter; the item (1, 1) scale object is
-// assigned in both arms of the selected test (reference-count slot rule, see NOTES).
+// Title colour goes through the inline SetColorObj(Color(...)) setter; the (1, 1) scale object is set in both arms.
 // 400.0f is the plain float DAT_004e1a74; `selected` is declared before the colour and scale objects.
+// History: analysis/history/unk_450ee0.md
 int SoundMenu::Frame()
 {
     int done = 0;

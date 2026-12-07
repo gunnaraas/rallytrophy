@@ -211,8 +211,8 @@ void Car::FUN_004581f0()
 // Tests this car against another: when the bodies are close enough and their boxes overlap, both count a hit.
 // original: FUN_00458590
 // FUNCTION: RALLYTROPHY 0x458590
-// Was: NONMATCHING (246/246 bytes, 18 differing: register naming only - ours keeps a/b/this in ebx/edi/ebp, original esi/edi/ebp with ebx a temp in the box call. History: 242 vs 246 with a/b/this in ebx/ebp/..., original keeps other on the stack; the `boxA`/`boxB` locals fixed the size, `b` declared before `a` cut 35 -> 18; tried this/other cast forms, increment orders, hoisting boxes, pos/mat locals; 2026-12-03 sb: ~15 more forms - other/this locals in 6 orders, no box locals (242 bytes), bare b/a declarations, hits += 1, pos as scalar diffs: all 18-35; 2026-12-04 rg: ~45 more forms - Car* self, o local, split decls, boxes inline/top/reordered, pos/mat locals, int-result local, hits forms, a-only/b-only, q order, plus permute.py 25 min: all 18 or worse; 2026-12-04 i3: ~35 more forms - forceinline helper, const locals, compare spellings, and real Car::body (CarBody position/axes) for pos/mat: 18, no gain; CarBody::box is the inline 0xa0 box not the 0x234 pointer (size 236), so boxes stay via M2_Body; Car::hits (0x14f4) not declared, header edit judged codegen-neutral and not done)
-// 2026-12-04 rung 10: exact. The box locals are typed `M2_Box*` (the +4 comes from passing `box->lo`), and `a` is declared before `b` again: with float* locals already offset by one, VC6 gave the second box temp esi and pushed `a` to ebx; with the plain box pointers the temp takes ebx lazily and a/b follow declaration order (esi/edi).
+// Box locals are typed `M2_Box*` (the +4 comes from passing `box->lo`), and `a` is declared before `b`.
+// History: analysis/history/unk_4581f0.md
 int Car::FUN_00458590(Car* other)
 {
     M2_Car* v = (M2_Car*)this;

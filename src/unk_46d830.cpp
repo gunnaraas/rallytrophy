@@ -271,12 +271,11 @@ void CarRain::Init(RainScene* scene)
 
 // original: FUN_0046e1a0
 // FUNCTION: RALLYTROPHY 0x46e1a0
-// Was: 303 vs 303 bytes, 70 differing (earlier ~122): the scale chains scheduled earlier than the original's; int-word
-// copies, struct copy, K as global, statement interleavings and all 720 scale orders of f[0..5] failed.
-// 2026-12-04: matched. The block is a bounds struct copied by an inline member-wise operator= (house SceneBounds style,
-// points with their own operator=) and scaled with an inline CarPoint::operator*=(float). The source copies first and
-// then scales the radius: VC6 /Oa takes the operator='s store through its `this` and `bounds.radius` as unaliased and
-// schedules the radius scale ahead of the copy, so the original (and this build) lose the scaled radius.
+// Bounds struct copied by an inline member-wise operator= (SceneBounds style), then scaled by an inline
+// CarPoint::operator*=(float).
+// Copy first, then scale the radius: VC6 treats the stores as unaliased and schedules the radius scale ahead of
+// the copy.
+// History: analysis/history/unk_46d830.md
 void CarRain::SetBounds(CarBodyObject* body, CarBodyObject* trunk, CarBodyObject* hood)
 {
     bounds = body->bounds;
@@ -293,11 +292,8 @@ extern float DAT_004e1348;
 
 // original: FUN_0046e2d0
 // FUNCTION: RALLYTROPHY 0x46e2d0
-// 2026-12-03: `d->phase = (phase = step + d->phase)` + separate `left` counter -> 341 bytes, 7 differing bytes (only the spill order of the count vs `lea esi` is left; tried decl order, for(;;), --left>0, n as counter).
-// 2026-12-03 later: also tried bool recycle/`>=` form, left declared before d, n as counter (26 diff), phase hoisted out of loop, dropCount re-read for left, hoisted limit local: all 7 or worse.
-// Was 345 vs 341, ~250 differing. Earlier: same float-temp issue as WindowRain::Update (original: fst tmp; fstp [ebx]; fld tmp,
-// ours: fstp tmp + int-copy store), and the inlined Respawn vertex copies use different address-arithmetic order than the original.
-// 2026-12-04: matched (was 7 bytes): counted `for (int left = n; left; left--, d++)` instead of do/while (--left); the count spill now follows `lea esi`.
+// Use the counted `for (int left = n; left; left--, d++)` loop, not do/while: it fixes the count spill order.
+// History: analysis/history/unk_46d830.md
 void CarRain::Update(float dt)
 {
     float step = dt / DAT_004e1f38;

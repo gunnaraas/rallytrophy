@@ -197,12 +197,10 @@ int MenuManager::Run(MenuGame* game, NetRace* session)
 // Item scale of MenuManager::Frame: assigned in both arms of the selected test (see the function's notes).
 struct M3_Sc { float x, y; M3_Sc() {} ~M3_Sc() {} };
 // FUNCTION: RALLYTROPHY 0x43cc50
-// Matched 2026-11-11. Three things: (1) the item scale is an empty-ctor object assigned (1, 1) in BOTH arms of
-// the selected test; VC6 merges the arms but the object then has four references, which puts its slot below the
-// GetScale copy (slots are ordered by reference count, see NOTES) and its stores between the c_str null test and
-// its jne. (2) the title colour goes through an inline setter taking a Color temporary (SetColorObj); a plain
-// store or a volatile read misplaces the colour load or hands ebp to -1. (3) `!= 0` in the second Contains loop.
 // original: FUN_0043cc50 (thiscall; MenuManager::Frame)
+// Item scale is an empty-ctor object assigned (1, 1) in BOTH arms of the selected test (refcount slot rule, NOTES).
+// Title colour goes through the inline SetColorObj setter; keep `!= 0` in the second Contains loop.
+// History: analysis/history/unk_43c590.md
 int MenuManager::Frame()
 {
     int done = 0;

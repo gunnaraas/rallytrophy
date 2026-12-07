@@ -246,9 +246,9 @@ int RaceOptionsMenu::Run(MenuGame* game, NetRace* net_)
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
 // FUNCTION: RALLYTROPHY 0x43ffd0
-// 2026-12-04 rung 0: fixed relocation targets (3 sites: B1_titleX/B1_titleY/B1_listX * scale)
-// Matched 2026-11-11: title colour through the inline SetColorObj(Color(...)) setter; the item (1, 1) scale object is
-// assigned in both arms of the selected test (reference-count slot rule, see NOTES).
+// Title colour through the inline SetColorObj(Color(...)) setter; the (1, 1) scale object is assigned in both arms of
+// the test.
+// History: analysis/history/unk_43f9e0.md
 int RaceOptionsMenu::Frame()
 {
     int done = 0;

@@ -106,13 +106,9 @@ static __forceinline int* SpriteStates(Sprite* s)
 
 // original: FUN_00475b20
 // FUNCTION: RALLYTROPHY 0x475b20
-// Was: NONMATCHING, 219 bytes, 100 differing: layerCount reloaded only through a `Sky* s = this` alias (fakematch),
-// p0-p2 stored before the zero stores.
-// 2026-12-05 (rung 10): exact. VC6 keeps a store in source order (and the layerCount reload after it) when its address
-// comes from an inline function's returned pointer plus an offset, as with Sprite's SpriteColor operator float*. The
-// five parameters are an indexable SkyParams (operator float*): 100 -> 35 bytes, no alias needed. The 1.00 build
-// (0x46ffb0) has the same shape with its last state store (unk24 = 4) pinned the same way, so the last state store
-// before the parameters goes through such a pointer in both builds; its real type is unknown (SpriteStates steers it).
+// The five parameters are an indexable SkyParams (operator float*): the pointer-derived store keeps source order
+// and the layerCount reload after it.
+// History: analysis/history/unk_4758b0.md
 void Sky::AddLayer(const char* path, TextureLoader* loader, float p0, float p1, float p2, float p3, float p4)
 {
     SkyLayer& layer = layers[layerCount];

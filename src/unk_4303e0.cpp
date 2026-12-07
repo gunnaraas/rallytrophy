@@ -124,8 +124,8 @@ extern "C" void __fastcall FUN_004af120(void*);
 extern "C" void __fastcall FUN_004adf50(void*);
 
 // FUNCTION: RALLYTROPHY 0x4309d0
-// Matched 2026-11-16: while(1){if(DAT_0057b9f4) goto cleanup;..} loop with the audio tail written out in each of cases 0-2 (no goto); a goto-shared tail never matched.
-// 2026-12-04 rung 0: fixed 7 relocation targets (case labels 2/4/5/6 relabelled to the original jump table; FUN_004a4870 gets "data/options.cfg", not game.ini).
+// while(1){if(DAT_0057b9f4) goto cleanup;..} loop with the audio tail written out in each of cases 0-2 (no goto).
+// History: analysis/history/unk_4303e0.md
 void Game::FUN_004309d0() {
     Config config;
     config.Define(G9_GameIniKeys, 12);
@@ -235,17 +235,11 @@ static inline void G3_Setup(MenuScreen* screen, Game* game)
 }
 
 // FUNCTION: RALLYTROPHY 0x430f60
-// Was: NONMATCHING, 3301 vs 3300 bytes; every string expansion, call and EH state matches. VC6 swaps ebx/ebp from 0x43133d on (`this` in
-// ebx, the original ebp), costing the bl store in .bik's _Eos(0), and the four line sprites' field stores don't interleave.
-// Tried 2026-10-30 night: ys/uiBuilt order, Style reordered/interleaved with Upload, Style via this->line* fields, chained field-major style stores, deferred field assignment; all 182 or worse (original pushes edi early and interleaves the four sprites' style stores field-major across eax/ebx/ebp/edi; no source shape reproduced it).
-// Tried 2026-10-31 second pass: 25 more variants (field-major FM macro/chained/reversed Style = 273 worse, if-wrapped body, volatile -1/self idiom early = worse, declared-first sprites, const locals); stuck at 182: original keeps `push edi` in the first block (we sink it past the new/null branch to the join), which shifts stack offsets by 4 and changes how VC6 interleaves the Style stores.
-// Tried 2026-10-31 third pass: 23 volatile/early-use variants for the early `push edi` (volatile uiBuilt read/store, volatile dummy locals, volatile xs/ys, volatile background/lineMain pre-stores, volatile self, bg local, ys before uiBuilt, int h, hoisted -1/6 consts); all 182 or worse (269-275 when a volatile is added before the new), push edi never leaves the join.
-// Tried 2026-11-01 re-pass: 11 more (Style order reversed/rotated 212/200, Style interleaved with Upload 430, volatile uiBuilt store 184, split sprite decls, int one/m1 locals, bg local, uiBuilt before xs); nothing under 182.
-// Tried 2026-11-15 round 14: 12 more (xs/ys split decl+assign, uiBuilt moved, Style via line* fields / array loop / before Upload, sprite locals after stores, texture chained assign, int w local); all 182 or worse, no change kept.
-// 2026-12-05 (rung 10, eax/cl string lead): not this shape; every G3_String site already has the original's al/cl and eax/edx registers. The 1-byte gap is the ebx/ebp swap: the original's .bik _Eos(0) stores `bl` (n == 0 in ebx), ours has n in ebp (no byte register) and stores imm 0. Style as a macro, Sprite& parameter, __forceinline: identical code; quads via a G3_Quad(float*, float) helper: 3297 bytes, worse.
-// 2026-12-05 (rung 10, last mile): MATCH 3300/3300. Lever: plain std::string code (labels[i].text = ..., name += ...) replaces the G3_String hand twins, style stores go through this->sprite->field with the colour quads via a float* helper (line sprites in order 9c,98,60,18,1c,40,24), and the inline budget is set by which quads/Setup calls use inline helpers (grid scratch/e33.py: 8 open-coded quads + 1 wrapped Setup + SetX is exact).
-// Builds the front-end once: background image, line sprites, cursor, the seven main-menu labels, the embedded
-// screens' Setup, and a random background video data/video/menu<1..11>.bik.
+// Plain std::string code (labels[i].text = ..., name += ...); style stores go through this->sprite->field, colour
+// quads via a float* helper. Builds the front-end once: background image, line sprites, cursor, the seven main-menu
+// labels, the embedded screens' Setup, and a random background video data/video/menu<1..11>.bik.
+// Inline budget: 8 open-coded colour quads + 1 wrapped Setup call + SetX is what keeps this exact.
+// History: analysis/history/unk_4303e0.md
 void Game::FUN_00430f60()
 {
     if (screensActive != 0) {
@@ -730,7 +724,7 @@ void MenuGame::DrawVideo(volatile int flag)
 }
 
 // FUNCTION: RALLYTROPHY 0x432aa0
-// 2026-12-04 rung 0: fixed 1 relocation target (fade clock through DAT_0059b2f8, not a hard-coded 0x4e11d8).
+// History: analysis/history/unk_4303e0.md
 void __fastcall G5_beginFrame(GameView* self)
 {
     Game* g = (Game*)self;
@@ -852,14 +846,7 @@ public:
 };
 
 // FUNCTION: RALLYTROPHY 0x432e10
-// 2026-11-16 pass (round 19): 11 more variants (UIRect** array + index, plain/all-volatile/partial-volatile receivers, float temps, named receiver pointer); none beat 10 insns (54 bytes), same size 1031.
-// Tried 2026-10-30 night: while-loop + goto-six, Get() returns UIRect*&, volatile rect reloads (mask search of 64), x*width/y*height fix, permute -r 20; 10 insns left: ecx load/push/EH-state store order around the six rect calls (original loads are plain but not CSE'd).
-// Tried 2026-10-31 re-pass: 30+ variants (volatile/plain mask on the six rect loads, volatile/plain local receiver pointers, sequential float temps, HudPoint temps, rv/off decl order, one-expression forms) plus permute -r 40; none beat 10 insns (all-volatile 14); original orders ecx load, lea, push, EH store per rect call while VC6 sinks the ecx load past the EH-state store.
-// Current candidate: 1011 bytes vs 1031, 554 differing bytes. PE disassembly restores the six rectangle reads for the
-// mouse-warp center and scaled SetCursorPos call, plus the independent escape/transition, confirm and loop-exit paths;
-// substantial control-flow and stack-layout differences remain. Plain objdump observation; SetCursorPos is mapped at
-// this callsite in analysis/api_callsites.csv. Timer calls and loop poll state follow REA Evidence
-// ev_45a6a4b044b0093cd2df5d0b94cb1e8e47df7009a969ffc39945fd2d35a3833b.
+// History: analysis/history/unk_4303e0.md
 int Game::FUN_00432e10()
 {
     int oldSelection;
@@ -2414,31 +2401,12 @@ struct G13_WarpPoint {
 };
 
 // FUNCTION: RALLYTROPHY 0x436250
-// Was: NONMATCHING, 1605/1605 with 4 bytes (prologue wait/choice store order against the back-edge 1/0 reload order).
-// Tried 2026-10-30 night: G14-style draw block (Color + shared x,y declared first), String::Append with a named grow-size
-// local and char_traits::copy, ClearKeys before the final stores, local declaration orders, permute -r 20; only the
-// `mov edi,1 / xor ebx,0` order after the string dtor at the loop back-edge still differs (2 insns, no source cause found).
-// Tried 2026-10-31: 100+ variants (all 48 orders of wait/choice/first/color/x,y declarations, Refcnt-style dtor, c_str via std::string cast,
-// volatile stores, separate init statements, permute -r 20): declaring choice first fixes the back-edge `mov edi,1 / xor ebx,ebx` order but then the
-// prologue stores [esp+10]/[esp+1c] swap; the original has wait,choice order in the prologue and edi,ebx at the back-edge, which no single declaration order gives.
-// Tried 2026-11-01 re-pass: volatile init of wait/choice/first, volatile wait store-back, volatile first read, extra int local, result via temp, permute -r 40 (best 1 insn, no MATCH); still only the back-edge `mov edi,1 / xor ebx,ebx` order differs (VC6 re-materialises the two constants after the inlined G13_String dtor).
-// 2026-11-18: full decl-order x init-statement-order sweep (36 combos): prologue order follows the INIT STATEMENT order only (declaration order irrelevant); init order wait,choice,first gives the right prologue but always 6 bytes (back-edge xor/mov swapped), any other init order 4/5/8. Also 6 or worse: for(;;)/while(cond) loop (931), wait=0 moved after first block (15) or before the active test (20), bool first (925), first declared late (19), dtor zero stores seq/rev/mid (6/8/8). No form tried reaches both orderings.
-// Tried 2026-11-14: wait=0 moved to loop end (+first=1/choice=choice), trailing continue, for(;cond;) head, BeginScene if-wrap, string in inner block, first/choice/wait reorder: none beat 1 insn (back-edge swap).
-// Pass 2026-11-16 (agent, ~45 variants): the true diff is the two top stores [esp+1c]/[esp+10] (wait/choice) swapped; decl order wait,choice,first fixes it but flips the back-edge mov edi,1/xor ebx,ebx. Also no change: pointer/unsigned/bool types for wait/first/choice, init-from-another-local (!wait, first=choice, one=1), x/y/color decl moves, for(;;), extra locals, return !choice. Slots (slotmap) already equal.
-// Pass 2026-11-16 (inline-helper lever, ~200 compiles): Set0/Set1/Init helpers for wait/choice/first in all declaration x helper-order combos (147) plus in-loop helper stores: only three outcomes, prologue swap (4B), first store hoisted (5B), back-edge swap (6B); never combined, no gain over 1 insn.
-// 2026-11-18: real std::string members (class derived from std::string for the whole line: dtor becomes an out-of-line _Tidy(true) call, 1594 bytes/606 diff; cast view with real append() for the '/' and/or text(0x23) sites + Bal(1) padding N=8..10: exact size, same 4 differing bytes, N<=6 1608, N=14 1529): the string twins are not the cause of the prologue store swap.
-// 2026-12-03: volatile stores of wait/choice/first after the declarations (6 variants): 18-19 bytes or 622 (size 1589); no gain.
-// 2026-12-03 (agent, 12 compiles): chained choice=first=1, first=choice / choice=first inits, all-in-one decl, do/while, first!=0, duplicate wait=0 / ClearKeys-before-wait, 4 more decl orders: all keep the same 4 bytes.
-// 2026-12-04 (rung 5, ~45 compiles + permute 12-wide ~180 rounds, best stayed 1 insn): 24 more init/decl spellings (comma/chained/derived-from-other-local, wait!=choice-1, for-init, register, unsigned, extra TextRenderer*/c_str locals declared early or late) all keep 4 bytes (prologue wait/choice store swap) or 5-8; back-edge reload order and prologue store order both follow the init-statement order, so no spelling decouples them.
-// 2026-12-04 rung 7 (agent, 17 compiles): wait/choice/first as a local struct (ctor, aggregate init, member stores, decl orders) or int[2]/int[4] view: 61-119 bytes (aggregates leave registers, slots no longer match); first=choice / choice=first inits and 7 more decl/ClearKeys placements: 6-35 bytes. Best stays 4.
-// Modal "question / Yes / No" dialog: Left/Right or the mouse pick the answer, Enter or a click confirms, Esc cancels.
-// Returns 1 for Yes (class Game in the merged header). original: FUN_00436250
-// 2026-12-04 rung 6 (agent, 50 compiles): placement (end of file, after G14, trivial predecessor), class/string-class layout, forceinline string members, x both init orders: no change. The file has no naked function; twin 0x4368a0 uses an out-of-line string ctor, so its form does not port.
-// 2026-12-04 rung 9 (agent, ~300 compiles): rule pinned down. The back-edge reload order follows whichever constant (1 or 0) first appears in the entry block's SURVIVING code: a real 1-use before `wait = 0` (`DAT_0057ba20 = 1;` or `Color color(1);` first) gives the original's `mov edi,1 / xor ebx,ebx` with wait,choice,first stores; the same use after wait, after ClearKeys, anywhere in the loop or after it does not. Uses the optimiser removes do not count: dead/overwritten stores, unused or const-propagated locals (`int one = 1`, `bool loop = true; while (loop)`), forceinline value params, inline 1-1 folds, temporaries (`Color(1);`), __assume. Also no change: 120 init x Color x ClearKeys orders, wait as RenderDevice*/void*/DWORD/long in all 6 orders, ref/ptr aliases for the inits, draw block as a forceinline helper, return/loop spellings, VC6 RTM. 1.00 is identical (numbers only). The original must have a surviving 1 before wait=0 that emits no instruction; not found.
-// 2026-12-04 rung 10 (agent, ~330 compiles): still 4 bytes (choice-first; wait-first gives the right prologue and a swapped back-edge, 6). Fixed a masked bug: the exit stores are ba20 then ba24 in the original (relocation targets, which match.py does not compare); warp points now use the twin's (x, y) shape through wx/wy locals, same bytes. Rule refined: the 0/1 register temps are created in order of first occurrence in the entry block's final IL (dword/byte store, call arg, ==1/>=1 compare, &1, EH state store count; +1/-1/<<1/!x and anything after `wait = 0` or in the loop do not) and everything instruction-less is removed before that walk: dead/overwritten/partial-overlap stores, constant conditions, identical-arm branches, empty inline ctors/calls taking 1, late-folding zero expressions, struct/union/array/static forms, dead loop counters. Placement after 0x4360c0, original function order and loop spelling (un-rotated family only) change nothing; no third witness of this reload pair in the binary. Open: a source form that creates the 1 before `wait = 0` without an instruction.
-// 2026-12-04 rung 10 (agent, ~125 compiles): tree-shape lead does not transfer: for the 0/1 temps the order follows EVALUATION order, not tree shape (`wait = (choice = 1, 0)`, Pick(choice = 1, 0) -> choice store first, 4; `choice = (wait = 0, 1)`, Locals(choice = 1, wait = 0) (args run right to left) -> wait first, back-edge swapped, 6). Prologue stores always follow IL order (all 6 orders checked). Also removed before the walk (6 bytes): inline Zero()/Dec(1)/Not(1)/Ret() returns, At(&wait, 1) / Fill / memset-loop helpers, x&0 / x-x / (x|1)&0 inits, overwritten one-member struct and Color(1) member stores, a running flag cleared at the breaks (threaded away), for/if/switch-wrapped inits; real 1-stores anywhere in the loop or after it never flip the back-edge, and an entry-block EH state store (Color declared first) counts as a 0. Body probe: the twin's Enter branch (no ba20/ba24 clears) plus its string swaps the 0/1 registers to the twin's (ebx=1, edi=0), and the twin keeps wait-first + 0-first back-edge, so the target's extra first-occurrence 1 is something the twin lacks; G14_Str-style ctor (`str() = s`) gives the same 1605/4-6 bytes.
-// 2026-12-05 rung 10 (agent, 0 new compiles): still 4 bytes; analysis only, budget went to 0x430f60. Untested lead: twin 0x4368a0 keeps the string ctor's assign out of line where this one inlines it, so the inline-budget lever that closed 0x430f60 (which helpers are inline vs open-coded) may apply here too.
-// 2026-12-05 rung 10 (agent, ~95 compiles): exact. Real std::string (ctor, += twice, c_str) replaces the G13_String hand twin (class deleted), the five text colours go through the house inline TextRenderer::SetColorObj, and the last two colour assignments are Color temporaries; with that inline mix VC6 expands the string members as the original does AND reloads 1 before 0 at the back-edge with the natural wait, choice, first order. So the "surviving 1 before wait = 0" was never in the entry block: the reload order also depends on which inline expansions the body contains (the hand twin bypassed that). Found by a 6x6 grid (SetColorObj at the last k sites x Color temporaries at the last j assignments): k >= 4, j = 2 is the only 1605-byte cell. Real std::string plus 9-14 discarded size() calls gives the old twin's bytes exactly, so padding alone does not do it.
+// Modal "question / Yes / No" dialog: Left/Right or the mouse pick the answer, Enter or a click confirms, Esc
+// cancels.
+// Returns 1 for Yes. Real std::string (ctor, += twice, c_str) and the house inline TextRenderer::SetColorObj for
+// the five
+// text colours; the last two colour assignments are Color temporaries (sets the back-edge 1-before-0 reload order).
+// History: analysis/history/unk_4303e0.md
 int GameObj::FUN_00436250(MenuScreen* screen)
 {
     float x, y;
@@ -2857,13 +2825,9 @@ public:
 };
 
 // FUNCTION: RALLYTROPHY 0x437220
-// 2026-11-20: twin of 0x437770 (tools/twins.py); the originals differ only in the title id and the EH table,
-// so this is the same body on the same class. Earlier attempts (on Game, through a view alias) kept below.
-// 2026-11-17 (16 tail shapes): the original duplicates the inline string release per branch (closed: mov eax,esi; jmp epi / else: or eax,-1) but shares ONE epilogue; every form gives either one shared cleanup (1309-1311 bytes) or fully cloned epilogues (1384). Also sel/this registers swapped (orig sel=esi, this=ebx).
-// Tried 2026-11-16 (r21, sibling 0x4309d0 pattern): early `if (closed) return v->confirmSel/sel; return -1;` plus the inline SetColorObj(Color(DAT_00508c04)) final store (as matched 0x437770) cuts it to 25 insns but still 1384 bytes: both returns get a full epilogue and `or eax,-1` is scheduled between pops (original shares one epilogue, `or` before it); also no v alias, no sel local, color/x order, !closed, ?: (1309 bytes, 23), if/else, goto, `r` var: no gain over 23 insns/1311.
-// Tried 2026-10-31 re-pass: 18 more tail shapes (ternary, switch, do/break, goto, nested-block returns, bit-mask select, volatile-free sel reuse); all 23 (single cleanup, 1309-1326 bytes) or 29-43 (duplicated epilogue); original shares one epilogue yet duplicates the string cleanup per return, still unreproduced.
-// Tried 2026-10-30 night: 14 return-shape variants (goto/result var/ternary/braced string scope); `int r = -1; if (closed) r = sel; return r;` gives 34->23 (single cleanup, 1311 vs 1346 bytes); original duplicates the string cleanup per return yet shares one epilogue, which no source shape reproduced. Retried with the twin's shape (early `if (closed) return sel/v->confirmSel; return -1;`, `!closed` form, ternary, no sel local, color/x order, decl order): 30-43 insns and 1384 bytes (cleanup and epilogue both duplicated), worse than 23.
 // original: FUN_00437220 (fastcall; confirmation dialog, -1 while open, else the chosen answer)
+// Twin of 0x437770 (tools/twins.py): same body on the same class; originals differ only in title id and EH table.
+// History: analysis/history/unk_4303e0.md
 int Game::FUN_00437220(int a)
 {
     int pressed = 0;
@@ -2931,10 +2895,10 @@ int Game::FUN_00437220(int a)
 }
 
 // FUNCTION: RALLYTROPHY 0x437770
-// Matched 2026-11-11: the colour store goes through the inline SetColorObj(Color(...)) setter (see NOTES).
-// Second modal confirmation (two answers "first/second" drawn as `a/b` under a title; text 0x19d, 0x22, 0x23): the
-// arrow keys 0x57ba4d/0x57ba4f move the selection and warp the mouse, the rectangles at +0x139470/+0x139474 select by
-// hover, 0x57ba35/left click or 0x57ba43 confirm. Returns the answer, or -1 while the dialog stays open.
+// Second modal confirmation (answers drawn as `a/b` under a title). Returns the answer, or -1 while the dialog
+// stays open.
+// Colour store goes through the inline SetColorObj(Color(...)) setter.
+// History: analysis/history/unk_4303e0.md
 int Game::FUN_00437770(int unused)
 {
     int pressed = 0;

@@ -20,8 +20,8 @@ void RaceScene::FUN_00411170(float* view, S6Ctx* ctx)
         Refresh();
 }
 // FUNCTION: RALLYTROPHY 0x411260
-// History: plain elems.Has(i) kept first in eax (54 bytes); tried hoisted local, F() index, break loop. Exact via a pointer-to-vector alias (v->Has(i)) for the test while the index reads elems.first.
-// 2026-12-06 (vector sweep): elems is a real std::vector<U40A7B0Owner*> at 0x88; plain `i < elems.size()` / elems[i] is exact, the v alias and the hand S6Vec are gone.
+// elems is a real std::vector<U40A7B0Owner*>; plain `i < elems.size()` / elems[i] is exact.
+// History: analysis/history/unk_411170.md
 void RaceScene::FUN_00411260()
 {
     for (unsigned int i = 0; i < elems.size(); i++)
@@ -30,7 +30,7 @@ void RaceScene::FUN_00411260()
 }
 
 // FUNCTION: RALLYTROPHY 0x4112a0
-// 2026-12-06 (vector sweep): elems.Has(i)/elems.first[i] -> std::vector size()/operator[], still exact.
+// History: analysis/history/unk_411170.md
 void RaceScene::FUN_004112a0(void* race)
 {
     for (unsigned int i = 0; i < elems.size(); i++)
@@ -38,8 +38,8 @@ void RaceScene::FUN_004112a0(void* race)
 }
 
 // FUNCTION: RALLYTROPHY 0x4112e0
-// History: elems.Has(i) built 56 vs 62; fixed by the same v->Has(i) alias as 0x411260.
-// 2026-12-06 (vector sweep): exact with std::vector elems and plain `i < elems.size()`; v alias dropped.
+// Exact with std::vector elems and plain `i < elems.size()`.
+// History: analysis/history/unk_411170.md
 void RaceScene::FUN_004112e0(int a)
 {
     for (unsigned int i = 0; i < elems.size(); i++)
@@ -91,7 +91,9 @@ void RaceScene::FUN_00411490(SkyDevice* dev, Camera* cam, SkyWorld* world, float
 }
 
 // FUNCTION: RALLYTROPHY 0x4114c0
-// 2026-12-06 (vector sweep): with S6Inner as std::vector<S6Item*> (BYTE[0x20] + vector) plain size()/operator[] is exact here without the volatile Item(); not kept because 0x411520 (shares S6Inner) then misses by 3 insns.
+// S6Inner stays a std::vector<S6Item*>; changing it to avoid the volatile Item() would break 0x411520, which shares
+// S6Inner.
+// History: analysis/history/unk_411170.md
 void RaceScene::FUN_004114c0(S6Collector* out, S6Pos* pos)
 {
     S6Inner* in = &Cell((float*)pos)->in;
@@ -105,7 +107,7 @@ void RaceScene::FUN_004114c0(S6Collector* out, S6Pos* pos)
 struct S6Delta : U40Empty { float x, y, z; };
 
 // FUNCTION: RALLYTROPHY 0x411520
-// 2026-12-06 (vector sweep): std::vector<S6Item*> S6Inner, `int i < (int)items.size()`, items[i], d.x/d.y/d.z copy order: 6 bytes (3 insns) off: it->id goes to eax and `out` is loaded before the push (original: mov ecx,[ecx]; push ecx; mov ecx,out). ~70 variants (copy/sub/dist orders, it scope, refs, begin()+i, const, continue, r forms) did not close it; hand S6Inner kept.
+// History: analysis/history/unk_411170.md
 void RaceScene::FUN_00411520(S6Collector* out, S6Sphere* sph)
 {
     S6Inner* in = &Cell((float*)sph)->in;

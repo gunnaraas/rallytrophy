@@ -28,9 +28,9 @@ void Generated_4a4c60();
 void Generated_4a4c80();
 
 // FUNCTION: RALLYTROPHY 0x4a4c90
-// Generated vector destructor thunk. Was 37 bytes (dead stack slot for the empty _Destroy) while the vector had
-// external linkage; a file-static vector gives the original's 32 bytes. 2026-12-04: matched by making it static.
 // SYMBOL: _$E35
+// Generated vector destructor thunk; the vector must stay file-static (external linkage adds a dead stack slot).
+// History: analysis/history/file_archive.md
 void Generated_4a4c90();
 
 // FUNCTION: RALLYTROPHY 0x4a4cb0

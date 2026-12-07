@@ -26,13 +26,9 @@ StageSceneOut::~StageSceneOut()
 
 // FUNCTION: RALLYTROPHY 0x410380
 // Loads the effects of every mesh holder (vecB, then the type-1 holders of vecA).
-// 2026-12-04: was 223 vs 210 bytes (ours cached mesh->first in a strength-reduced pointer). The effect list is now a
-// nested SceneVec member (fx), indexed through operator[], which keeps the per-iteration re-read of first; holding
-// vecA[i] in a reference keeps the original's dead lea of the element address.
-// (Using h for the meshes read too gives 209 bytes / 78 differing: the original re-indexes vecA[i] there.)
-// 2026-12-06 (vector sweep): the mesh effect list is a real std::vector<int*> (fx.size()/fx[j], no SceneMesh::Size): exact.
-// vecA/vecB as std::vector<SceneHolder*> are exact too, even without `h` (plain vecA[i]->type), but StageScene is a member
-// of Stage (0x1a0) and the vector destructors break Stage::~Stage (MATCH -> 532 differing) and Stage::Stage (5252 -> 6076).
+// The mesh effect list is a real std::vector<int*>; holding vecA[i] in a reference keeps the original's dead lea.
+// vecA/vecB must stay hand types: std::vector members would break Stage::~Stage and Stage::Stage.
+// History: analysis/history/unk_40c830.md
 void StageScene::ScanEffects()
 {
     unsigned int i, j;
@@ -58,8 +54,8 @@ void StageScene::ScanEffects()
 
 // FUNCTION: RALLYTROPHY 0x410f70
 // Appends the handle of every owner (plus the stage's timed lists) to `out`.
-// 2026-12-04: was 240 vs 258 bytes (ours hoisted the vector's `first` into a register). Indexing through a reference
-// to the member (`first[i]`) keeps the original's per-iteration re-read of `first` and its extra stack temporary.
+// Index through a reference to the member (`first[i]`) to keep the per-iteration re-read of `first`.
+// History: analysis/history/unk_40c830.md
 void StageScene::CollectHandles(SceneStage* s, GrowArray* out)
 {
     s->lists.Collect(out);
