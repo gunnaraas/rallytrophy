@@ -38,6 +38,8 @@ struct PStr {
 // 2026-12-03: ntris*3*2 / (ntris*3)<<1, mid-decl order, nt copy, File* const alias, countdown loop 2 all unchanged (604 B) or worse; the 1 byte is just lea eax,[ebp+ebp*2+0] (ebp base forces disp8), so it is purely the file=ebx/ntris=ebp swap.
 // 2026-12-04 (loop, ~45 compiles): unsigned/short ntris, end-pointer/countdown loops, const std::string& name, File& alias, extra FName use, mesh store order (575 differing, steering only, not kept), permute.py 162 rounds and reorder.py (0 reorderable blocks): the file/ntris ebx/ebp swap stays.
 // 2026-12-05 (debug-log lever): not applicable. The 1.00 logger sites here are all file_error's "file error: %s %s", which 1.01 still calls (empty FUN_00402c90, already in the header ctor); no compiled-out log to restore.
+// 2026-12-06 (loop rung 2, ~14 compiles): ReadBatchSmall's `unsigned short a = t[0]; p++` form with all three stores volatile 604 -> 601 (only the file/ntris ebx/ebp swap remains; Small has file=ebp, ntris=ebx and matches, so the original Big has extra ntris weight). No effect: t[3], t outside loop, TmpN decl order, &tmp.r[0], ntris*3*2, unsigned ntris, i != 0, ntris > i, mesh store order, new order, File* f alias; V11 local 914.
+// 2026-12-06 (merge review): the agent's extra volatile third store + `unsigned short a` read (604 -> 601) was not merged: steering kept for a partial gain.
 void ModelFile::ReadBatch(File* file, ModelOut* out)
 {
     int mat = FUN_004af230(file);

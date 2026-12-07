@@ -227,6 +227,7 @@ struct SphX { Vec3 c; float d; SphX(const Vec3& p, float r) : c(p) { d = r; } ~S
 // Pass 2026-11-17 (Q): 251 -> 199 insns differ (2138 -> 2124 bytes): `Vec3 sm; sm.x = org[0]; sm.x += e.x; sm.y = org[1]; sm.z = org[2]; sm.y += e.y; sm.z += e.z;` (x added on the x87 stack, y/z via int copy) matches the orig sum sequence. Rejected: ctor form Vec3 sm(org+e) (z,y,x order), operand swaps (canonicalised), sph.c per-component/reordered (orig keeps sm.x on x87 stack, stores sph.c.x last: unresolved).
 // Round 2 (Q): 199 -> 181 insns (2124 bytes): `Vec3 mn, mx;` per-component org copies, `CTri* chain = 0;` declared before `first`, `p = hits.begin()` before the loop. Rejected: sph.c.x last via helpers (HalfCS/SC), chained/temp hx forms, int-copy sm forms, non-volatile first (2051 bytes but 361 insns).
 // 2026-12-06 (rung 10): 2124 -> 2053 bytes (orig 2054), 1178 -> 1097 differing, 181 -> 103 insns differ; volatile and the second `chain` list variable gone. Evidence: the original stores `first` to its slot AND keeps it in ebp in loop 1 (`mov [esp+0x10],edx; mov ebp,edx`), and loop 2's entry jumps past the `mov ebp,[esp+0x10]` reload, so ebp and the slot are ONE variable that VC6 enregisters in loop 1 and keeps in memory in loop 2 (org wins ebx there). A diagnostic with extra org uses reproduced exactly that split; the natural lever is fewer `first` uses: `Vec3& n = first->n;` for the plane dots/q/point test. Also: `continue` exits in both loops, `num = first->d - num;` (fsubr), e3 = c - b (original order), `Vec3 e = org + dir * bestT` (temp passed straight to operator+), `bestT, bestTri, edge, hit` / `bestTri = first; edge = k;` store order. Open: callee-saved rotation in loop 1 (original this=esi, begin=edi, first=ebp; ours first=esi, this=edi, begin=ebp) and the prologue schedule it drags, tail `inv` kept on the FPU, edge loaded early at loop exit. Rejected: cc/ctor forms for sm/mn/mx (they drop org uses and give first ebx again: 173-385 insns), first declared after the loop-1 iterator (375), separate loop-2 iterator t (375), inline Append(first,last,t) and &first (no effect), m0..m2 mark pointers (no effect).
+// 2026-12-06 (rung 2, Sonnet): 2053 -> 2054 bytes (size now equal), 1097 -> 470 differing, 103 -> 155 insns differ: `CTri** p = hits.begin();` moved up to sit after the mn/mx init, before the min/max compares (first drops out of ebp, now in a scratch reg in loop 1; position-sensitive: other spots give 523-545 at 2054 or 1097 at 2053). Rejected: tail inv via forceinline/struct/declare-then-assign/operand swap (identical output; orig keeps inv in memory), `last == 0` test, first/last decl moves above e/d2 (375-391 insns), self alias, i/p moved after sph/sm/dv.
 // Old history:
 // reason: first draft; original frame 0xc4 keeps all pseudocode locals (no reuse), 0x418b90 EH states for Vec3 temps differ
 float SweepQuery::Cast(float r, float* org, float* dir, float* outPt, float* outN)
@@ -243,13 +244,13 @@ float SweepQuery::Cast(float r, float* org, float* dir, float* outPt, float* out
     CTri* first = 0;
     CTri* last = 0;
     Vec3 mn, mx; mn.x = org[0]; mn.y = org[1]; mn.z = org[2]; mx.x = org[0]; mx.y = org[1]; mx.z = org[2];
+    CTri** p = hits.begin();
     if (e.x < mn.x) mn.x = e.x; else if (e.x > mx.x) mx.x = e.x;
     if (e.y < mn.y) mn.y = e.y; else if (e.y > mx.y) mx.y = e.y;
     if (e.z < mn.z) mn.z = e.z; else if (e.z > mx.z) mx.z = e.z;
     mn.x -= r; mn.y -= r; mn.z -= r;
     mx.x += r; mx.y += r; mx.z += r;
     unsigned i = 0;
-    CTri** p = hits.begin();
     for (; i < hits.size(); i++, p++) {
         CTri* t = *p;
         if (dv.z * t->n.z + dv.y * t->n.y + dv.x * t->n.x >= DAT_004e1408)
