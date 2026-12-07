@@ -970,14 +970,16 @@ __forceinline static void Copy(Vec3& d, const Vec3& s) { d.x = s.x; d.y = s.y; d
 // Pass 2026-11-13: 720 -> 594 insns differ (3545 -> 3532 bytes vs 3592): u0/u1 as #define expressions not locals (-55), body cached via CarBody* + int-copied velocity, p.y=0 in the cap branch, v0.y/v1.y literal 0.0f at two sites, t2<=1 branch order in cases 1-2. Not fixed: player/index register split (index reloaded from player->unk1a7c; orig keeps it in ebx), x87 preloads in dist0/dist1 Length.
 // Pass 2026-11-16 (L1): 594 -> 564 insns differ (3532 -> 3537 bytes vs 3592): case-3 t2<=1 as the if arm with unk14c.y=0 only in the t2>1 arm (orig jumps over the store), .y zeros as immediates at v1 init/gap/unk14c, v1 init y via DAT, separate lenN/kN for the final normalisation. Ctor forms of v0/v1/v2/gap, pair flips of the other .y sites: worse.
 // 2026-12-05 (math.h f-wrapper sweep): 2797 -> 2789 bytes (3537 vs 3592), 839 -> 837 insdiff lines: `sqrtf` at two of twelve sites (the 1074/1110 lengths); the other ten singles were neutral or worse.
+// 2026-12-06 (rung 10, Sonnet, ~80 compiles): 3537 -> 3601 bytes (orig 3592), differing bytes 2789 -> 2307, register-normalised diff lines 1081 -> 457. Levers that worked: `v.y = 0.0f` stored AFTER v.z (the scheduler hoists the immediate; it also kills the fst CSE of z, so the original's fstp z / fld z reload appears: v0/v1/v2 init, gap), v0/v1 post-SubV y as literal 0.0f; dist0/dist1 as `double y,z` locals with `sqrt((z*z + y*y) + x*x)` (the original's fld y; fld z; fld st(0)... preloads, fstp st(2) leaving the result on the FPU); Len2D(x, double z) for the lazy dist2 compares (fld z; fld x; fmul x; fld st(1)); `double zero = DAT_004e134c` shared by v2.y and gap.y (zero kept in st(0) like the original's fld/fst); `float xx = p.x*p.x` before p.y/p.z are read (fld x scheduled before the int copies); `Car* car` after `unk28 = 0`; side: `float sx` + `double sz = -unk60.x` (squares from the FPU copies, side.z fst); `double width` (the original keeps width in st(0) for both arm stores, pop at arm end); n: `float px = n.x; n.x = n.z; double nz = -px` same shape; unk60/unkc8/unkd4 via SetV(Vec3-minus) with player->car->body re-read for each. Not fixed: the speed-cap arm (original keeps k in st(0) and pops at the merge: float/double k, local outside the if, `speed = cap/speed` all give fmul-consuming + jmp; double speed breaks the fcom), case-body nl/n copies (original copies n y/z twice, by-value PV sum 3635 bytes), v0.x/z + p operand order (compiler canonicalises), zero reused for later .y stores (3573-3593 bytes, worse).
+// 2026-12-06 (merge review): the double field reads (dist0/dist1), `double zero` holder, Len2D double parameter and double sz/nz/width temps were dropped as steering for a partial gain; merged without them: 3568 bytes (orig 3592), 2789 -> 2525 differing, insdiff --norm 839 -> 781 changed lines. The agent's full version (2307 bytes, 3601) used them.
 float AIDriver::FUN_0049e3d0()
 {
     Vec3 n;
     Vec3 side;
     Vec3 p;
-    Car* car = player->car;
 #define sp (*(AiSpline*)&unk134)
     unk28 = 0;
+    Car* car = player->car;
     AiPath* path = player->FUN_00491e10();
     AiSegment* cur = path->At(player->unk1a7c);
     AiSegment* next = path->At(player->unk1a7c + 1);
@@ -986,10 +988,11 @@ float AIDriver::FUN_0049e3d0()
     // Where the car will be in 1.43 seconds (horizontal speed capped at 15).
     CarBody* body = car->body;
     p.x = body->velocity[0];
+    float xx = p.x * p.x;
     p.y = body->velocity[1];
     p.z = body->velocity[2];
     p.y = 0;
-    float speed = (float)sqrt(p.x * p.x + p.z * p.z);
+    float speed = (float)sqrt(xx + p.z * p.z);
     if (speed > DAT_00500d08) {
         float k = DAT_00500d08 / speed;
         p.y = 0;
@@ -1020,34 +1023,34 @@ float AIDriver::FUN_0049e3d0()
     // The segment is three pieces: a -> u0, u0 -> u1, u1 -> b; find the n p on each.
     Vec3 v0;
     v0.x = u0->x - cur->a->x;
-    v0.y = DAT_004e134c;
     v0.z = u0->z - cur->a->z;
+    v0.y = 0.0f;
     float len0 = (float)sqrt(v0.z * v0.z + v0.x * v0.x);
     FUN_004b3dd0(&p, (Vec3*)cur->a, &v0, &n);
     SubV(&n, &p, &v0);
-    v0.y = DAT_004e134c;
+    v0.y = 0.0f;
     Vec3 v1;
     v1.x = u1->x - u0->x;
-    v1.y = DAT_004e134c;
     v1.z = u1->z - u0->z;
+    v1.y = 0.0f;
     float len1 = (float)sqrt(v1.z * v1.z + v1.x * v1.x);
     FUN_004b3dd0(&p, u0, &v1, &n);
     SubV(&n, &p, &v1);
-    v1.y = DAT_004e134c;
+    v1.y = 0.0f;
     Vec3 v2;
     v2.x = ((Vec3*)cur->b)->x - u1->x;
-    v2.y = DAT_004e134c;
     v2.z = ((Vec3*)cur->b)->z - u1->z;
+    v2.y = 0.0f;
     float len2 = (float)sqrt(v2.z * v2.z + v2.x * v2.x);
     FUN_004b3dd0(&p, u1, &v2, &n);
     SubV(&n, &p, &v2);
-    v2.y = DAT_004e134c;
+    v2.y = 0.0f;
 
     // Gap between this segment's end and the next segment's first corner.
     Vec3 gap;
     gap.x = ((Vec3*)&next->unk28[0])->x - ((Vec3*)cur->b)->x;
-    gap.y = 0.0f;
     gap.z = ((Vec3*)&next->unk28[0])->z - ((Vec3*)cur->b)->z;
+    gap.y = 0.0f;
     float lenGap = (float)sqrt(gap.z * gap.z + gap.x * gap.x);
     float total = len2 + len1 + len0;
 
@@ -1166,7 +1169,7 @@ float AIDriver::FUN_0049e3d0()
     // Blend the node values and take the line direction.
     AI_FLOAT(0x24) = (DAT_004e1348 - AI_FLOAT(0x2c)) * cur->a->unk24 + cur->b->unk24 * AI_FLOAT(0x2c);
     *(int*)((BYTE*)this + 0xec) = cur->unk14;
-    SubV(&unk14c, &unk140, &unk60);
+    SetV(*(Vec3*)&unk60, *(Vec3*)&unk14c - *(Vec3*)&unk140);
     unk48.y = 0;
     side.x = unk60.z;
     side.z = -unk60.x;
@@ -1201,10 +1204,9 @@ float AIDriver::FUN_0049e3d0()
     n.z = n.z * kN;
     unk34 = *(volatile float*)&n.y * forward.y + n.z * forward.z + n.x * forward.x; // original keeps the n.y (= 0) term
 
-    pos = (Vec3*)player->car->body->position;
-    SubV(&unk3c, pos, &unkc8);
+    SetV(*(Vec3*)&unkc8, *(Vec3*)&unk3c - ((CarBodyV*)player->car->body)->position);
     ((Vec3*)&unkc8)->y = 0;
-    SubV(&unk140, pos, &unkd4);
+    SetV(*(Vec3*)&unkd4, *(Vec3*)&unk140 - ((CarBodyV*)player->car->body)->position);
     ((Vec3*)&unkd4)->y = 0;
     return DAT_004e134c;
 }

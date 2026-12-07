@@ -253,6 +253,8 @@ static inline void WheelAddTorque(float* t, const Vec3& v) { float x = t[0]; t[0
 // force with a friction-circle limit, low-speed stiction, and the reaction applied to the car body.
 // 2026-12-05 (math.h f-wrapper sweep): 2857 -> 2847 bytes, size 3509 -> 3505 (orig 3573), 553 -> 545 insdiff lines: sqrtf/sinf/cosf/atanf for 11 of 12 `(float)sqrt/sin/cos/atan(..)` sites (greedy over singles; the remaining (float)atan site stayed). Not exact.
 // 2026-12-05 (asm->inline-helper sweep): inertia transform and cross as X87Xform/X87Cross calls with direct arguments (the point2/matrix2/result2 and a/b/result pointer locals were the hand-written parameter homes): insdiff --norm 547 -> 491 lines, 2847 bytes / 3505 size unchanged; WHEEL_XFORM_ROW/WHEEL_CROSS macros dropped. Not kept: X87XformT for the contact point (547, 3508), a file-local rotation helper for axle/forward (490 lines but 2854 bytes).
+// 2026-12-06 (structure pass): 2847 -> 2526 bytes, size 3505 -> 3515 (orig 3573), insdiff --norm 691 -> 578 lines. Worked: `vel` and `arm` declared at first use (EH state 4 now stored right before the FUN_004204f0 call, as in the original; states 4/6/8/0xb/0xd at the original sites), `arm` as a fieldwise Vec3 declared before the body->force adds (orig sequential x,y,z stores), `ld` as an address-taken float local (original keeps the load in a stack slot; the int form is 2851 bytes). Not kept: lon z held in a float local / ref temp (lon z is read straight from the call result in the original, never stored; every form gave 2524-2827 bytes but larger size), POD arm (EH state 0xc), WheelBody::velocity as Vec3, forceinline Vec3-returning arm helper (not inlined by MSVC6), Vec3 lon at first use (extra EH state), fabs CSE variants (original re-reads fabs(lonVel) in the slip-ratio division), params.z/rest/lonN operand-order variants (no change). Left: frame 0xf0 vs 0xe4 (arm is a separate slot; the original's arm shares the hidden-return temp slot), lon z kept in the x87 stack, localPos load order, fabs(lonVel) sharing.
+// 2026-12-06 (merge review): the agent's address-taken `float ld` pun (2526 bytes) was dropped as steering for a partial gain; merged without it: 3510 bytes, 2851 differing (positional), insdiff --norm 491 -> 390 changed lines.
 void Wheel::UpdateForces()
 {
     unk268 = unk264;
@@ -263,7 +265,7 @@ void Wheel::UpdateForces()
     unk308 = 0.0f;
     int ld;
     if (active != 0 && (ld = *(const int*)&load) > *(const int*)&kMinLoad) {
-        Vec3 lat, lon, contact, vel;
+        Vec3 lat, lon, contact;
 
         // Contact point and its velocity in world space.
         Vec3 localPos(*(Vec3*)position);
@@ -272,7 +274,7 @@ void Wheel::UpdateForces()
         const float* point = (const float*)&localPos;
         float* result = (float*)&contact;
         WHEEL_XFORM_ADD();
-        vel = *(Vec3*)body->velocity;
+        Vec3 vel = *(Vec3*)body->velocity;
         vel += body->FUN_004204f0(contact);
 
         // Wheel axle and forward axis in world space.
@@ -481,10 +483,14 @@ void Wheel::UpdateForces()
         F.x = lat.x * latForce + lon.x * lonForce;
         F.y = lat.y * latForce + lon.y * lonForce;
         F.z = lat.z * latForce + lon.z * lonForce;
+        Vec3 arm;
         body->force[0] = F.x + body->force[0];
         body->force[1] = F.y + body->force[1];
         body->force[2] = F.z + body->force[2];
-        WheelAddTorque(body->torque, FUN_004203e0(F, Vec3(contact.x - body->centre[0], contact.y - body->centre[1], contact.z - body->centre[2])));
+        arm.x = contact.x - body->centre[0];
+        arm.y = contact.y - body->centre[1];
+        arm.z = contact.z - body->centre[2];
+        WheelAddTorque(body->torque, FUN_004203e0(F, arm));
         unk2e4 = load * S->grip;
     } else {
         unk2f4 = unk2f8 = unk314 = unk310 = unk30c = params.z = torqueB.x = torqueB.y = torqueB.z = unk2e4 = forceA.x = forceA.y = forceA.z = 0.0f;
