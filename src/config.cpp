@@ -412,6 +412,11 @@ typedef void Inst_408ef0();
 // (direct/non-inlined use, g_plus, top-of-file use, a try/catch template before op+ in source: all still last). With
 // code before the includes (no PCH) op+1 follows _Copy and is EXACT, but every inline-dependent function breaks. Needs
 // the original's emission order (non-template header inlines after the function templates), not a body change.
+// 2026-12-08 (n3, ~12 compiles, NOT MERGED): exact only with an invented class. Header inlines are emitted in header declaration order (file_error ctor,
+// ~ConfigEntry, ConfigEntry::_G...) before the function templates; a header-inline virtual function with try/catch
+// declared after ConfigEntry (TH in statement_reader.h, referenced by MakeTH at the end of this file) becomes the predecessor of op+
+// and the epilogues are cloned (347 bytes). A real original counterpart is unknown. Rejected at review: TH/MakeTH add code
+// with no counterpart in the game; the lead is a REAL header inline with a catch declared after ConfigEntry.
 // SYMBOL: ??Hstd@@YA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@0@PBDABV10@@Z
 // operator+(const char*, const string&)
 typedef void Inst_408fd0();

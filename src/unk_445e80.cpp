@@ -1326,6 +1326,7 @@ void ServiceMenu::DrawTune()
 // 2026-11-15 round 15: 63->62 insns (u and v both initialised before the level tests); k-- order, y+=, dp++ order, SetColorObj/scale/x/y reorders, non-volatile k all no gain.
 // 2026-11-17: an extra col.value=-1 store inside the damage loop (before its DrawQuad) fixes the ebx/ebp swap (insdiff 150->131) but adds 7 bytes (or ebx + spill); no zero-code way found to raise the -1 weight. Loop-tail/dp++/k order, Color(-1) temp, text->color direct, dv local: no gain.
 // 2026-12-05 rung 10: 1066 -> 70 differing bytes, size 2255 -> 2256 (exact), volatile counter gone. The one-byte gap was three `fld [ebp+0]` (dp in ebp, +3) against two `push ebx` for -1 (-2). Levers: (1) the two damage-bar quads go through DrawQuad with `col` by value like the first one (not vf66 with col.value), so -1 stays in ebx; (2) the damage loop is a plain `for (i = 0; i < 7; i++)` over damage[i]/repair[i] (VC6 makes the walking pointer and the down-counter in memory itself); (3) `col.value = 0xff000000` before the font lookup and `x = DAT * 607` as its own statement fix the three black Prints; (4) colour set with SetColorObj(Color(..)) after x/y in the 0.75 block, final scale as SetScale: Color temporaries and their position rotate eax/ecx/edx for all later temps (a plain `text->color =` there costs 70 more bytes). Left (13 insns, same instructions, int/x87 interleave only): the vf35(&damageBar) push and one pos.y store in the first bar quad, the 1.0f pushes and y copy in the second, and the colour load one slot late in the 0.75 block (original: fld x; mov eax,colour; fmul). Statement-order sweeps of both quad blocks (280 orders), split y stores, named Color/DWORD colour locals, a hoisted string local: no change.
+// 2026-12-08 (iteration 75 agent): 70 -> 17 differing, size 2256: the bar width as `DAT_0056aea8 * (d * 402.0f) + x` (product of d*402 first, then the scale) fixed three of four hunks; left is the first bar quad (damageBar vf35 push and one ecx reload one slot early). Temps for x/y/w, vf35 moved (breaks size), pos/uv/dev locals, chain order, 0.75-block colour/scale locals, 22 random statement orders of the bar quad: no gain.
 // original: FUN_0044a420 (page 2 of Draw)
 void ServiceMenu::DrawRepair()
 {
@@ -1404,7 +1405,7 @@ void ServiceMenu::DrawRepair()
         pos[0].x = pos[3].x = x;
         pos[0].y = pos[1].y = y;
         uv[1].x = uv[2].x = d * 0.779296875f;
-        pos[1].x = pos[2].x = d * DAT_0056aea8 * 402.0f + x;
+        pos[1].x = pos[2].x = DAT_0056aea8 * (d * 402.0f) + x;
         pos[2].y = pos[3].y = DAT_0056aeac * 22.0f + y;
         DAT_0056b0ac->vf35(&damageBar);
         ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);

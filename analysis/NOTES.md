@@ -1638,3 +1638,17 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   change slot sharing and register style (StageGrid::Build 29 -> 12).
 - tools/progress.py now counts calls of `#define NAME()` macros containing `__asm` as inline assembly: 36 exact
   functions (not 13) still use multi-instruction asm transform/cross macros and are "to convert".
+
+## Iteration 75 (2026-12-08): asm cross macro is original asm, register-order fixes, review rejections
+
+- The x87 cross-product block (CROSS / W7_CROSS, `fsubp st(5),st`) is hand-written inline asm in the original: all 57
+  sites in the exe are this exact block with ecx=a, edx=b, eax=result reloaded from their slots right before it, and
+  some sites store a register and reload it two instructions later (VC6 never does). No C++ form (six double
+  products, members, helpers, arrays) reproduces it: VC6 always folds single-use temps back into per-component
+  fld/fmul/fsubp/fstp. These sites are faithful copies; whether they stay "to convert" is a project-rule question.
+- RaceSession::FUN_00493650: taking `float* limits = m_stage->unk24d8;` before rand() moved `this` out of ebx and
+  fixed the register allocation of a whole block (insdiff 319 -> 78); init order phase/accum/timer before the
+  m_unk34 store fixed the loop top. VC6 copies a jump target of <= 2 stores into each jumping block (no cross-jump).
+- Bug fixed: the phase-1 exit is `(DAT_00501458 != 0) + 3` (the original compares against the zero register), not `!= 1`.
+- Not merged: an invented header class with a catch (TH/MakeTH) that made std operator+ 0x408fd0 exact by becoming
+  its predecessor in the object: code with no counterpart in the game. Find the real header inline instead.

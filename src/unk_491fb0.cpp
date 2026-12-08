@@ -259,6 +259,7 @@ inline void SetViewColor(RaceDeviceSlots* device, float z, float x, float y)
 // 2026-12-06 (iteration 62, t4): m_view loaded into a local before m_car (view->target/local stores then precede the last DAT_00508d9c store: the first 40 instructions now match), SetViewColor takes (z, x, y) so its inlined temps spill in the original's order (the first 130 instructions now match), `speech` check split into `if (!speech && running && !demo)` + `if (!demo)` like the original's jump-threaded double demo test; insdiff lines 815 -> 761, size still 5676. Left: quit/speech zero stores and demo reload order at Slot4, slot order (quit/phase/timer), esi reload at loop head, tail join duplicated after Present (ebx/edi reload hoisted into the Present edge). No effect: demo != 0, local copies of mode/input, moving accum/timer/phase before ringIndex, quit/speech order, listener local.
 // 2026-12-08 (iteration 73): the +8 bytes were two opposite tail-merge errors: states 1/9 merged their -1/-2/demo arms into one SetVolume tail (-38 bytes) while both state=10 award exits duplicated the `first = 1; view = -1` tail (+39). States 1/9 now set quit/result in a 1/-1/-2 switch and call `if (r != 0) SetVolume` after it: the original's per-arm SetVolume copies, the shared -1/-2/default blocks and the D/T layout now come out (all state-1/9 calls align); chunk as `speed == 3 ? 16 : 4` (setne form), best place as its own block local `bestPlace` (shares view's slot). insns 496 -> 476, 3493 -> 3490 bytes, size 5680 -> 5716: the state=10 tail duplication is left. Its cause: the original keeps the zero in eax from the first `!DAT_00501454` test (`cmp [g],eax` chain) so the single-player exit stores awards=0 as an immediate and cross-jumps into the multi-player block; ours makes the zero late in edi (bestRank then takes ebx and `this` spills). No effect: `== 0` forms, chained first/awards, a separate `records` local, zero stores before the if, bestRank scope, inverted single test, `if (awards)` per branch, store order of quit/result (emitted in a fixed order whatever the source order), declaration order. Not kept: `speed` read before clock.Update (-3 insns, moves a global read across a call).
 // 2026-12-08 (iteration 74): bestRank declared per branch (bestPlace stays shared): the zero is now born in eax at the first `!DAT_00501454` test (`cmp [g],eax` chain, first/awards stores after the chain), the single branch gets bestRank=edi, bestPlace=edx, this=ebx and immediate exit stores like the original; the loop region still gives the loop's bestRank ebx and spills `this` (original: bestRank in memory). Both state=10 exits now write the tail themselves (`first = 1; DAT_00565508 = k; state = 10; awards = 0; view = -1; break;`): VC6 cross-jumps the single exit into the multi exit's `state/awards/view` like the original. Left: the single exit CSEs `1` into eax (first and DAT_00565508), so `first = 1` cannot join the shared suffix and the shared block ends in `view=-1; jmp` instead of `jmp TAIL`; the loop allocation. insns (insdiff --norm, original side) 346 -> 319, 3490 -> 3463 bytes, size 5716 -> 5700. Findings: machine-level cross-jump needs a common suffix of 3+ stores (2 stack stores never merge; exits threaded to a tail are duplicated after the merge pass), so `state = 10; awards = 0;` alone never merges. No effect / worse: removing the redundant single-exit awards=0, per-branch `if (awards)` (else forms), a tooFar flag, a goto label (VC6 copies the label block), `if (!DAT_00501458)` order swap, both best locals per branch (368), single-only `rank` local (393), best locals or first/awards stores before the chain (stores then precede the chain), dead first=0, chain in an inline helper, typed DWORD/1u stores, RTM compiler.
+// 2026-12-08 (iteration 75): 5700 -> 5688 bytes, 3463 -> 3496 differing (slot shifts), insdiff --norm original-side lines 319 -> 78. Kept: speed/chunk read DAT_0050146c directly with chunk computed before total (no `speed` local: the original keeps the global in edi and chunk in ecx, ours spilled chunk and div'd from memory); phase/accum/timer initialised in that order and before `m_unk34->unk0 = local->unk24` (fixes the scratch-register rotation of the whole loop top); `m_unk18 = 1` before SetVolume(0) and `state = 0` before FUN_00458940 in case 7 (the original stores before the call); `m_mode->Draw/Slot16/DrawOverlay` instead of the cached `mode` (the original reloads m_mode into esi there); `float* limits = m_stage->unk24d8` taken before rand() (the original holds it in esi: this also moved `this` out of ebx in the phase-0 block, fixed the Present tail join, and let a shared `int bestRank` next to bestPlace give the original's r==1 allocation: zero in eax, bestRank edi in the single branch and in memory in the loop, `this` in ebx); BUG FIX `state = (DAT_00501458 != 0) + 3` (was != 1; the original compares with the zero register). Left (+16 bytes): the state=10 exits (+17: single exit still CSEs `1` into eax for first/DAT_00565508; original exits are `DAT=k` + `state=10; awards=0; jmp` into the shared `first=1; view=-1` block, but VC6 duplicates any jmp target of <= 2 stores (probe) and only cross-jumps >= 3), the esi reload at the loop head instead of the latch (+3), demo held in ecx for the first `if (demo)` (orig longer), scratch rotation in the demo time-limit block, the m_unk34->FUN_00458b30 args and the BeginScene calls (0 bytes), ctx light/fog store schedule, `mov ecx,eax` receiver at FUN_00491110. No effect: `demo && ...` merged test, swapped compare, `if (!demo)` with swapped arms (worse layout), named `rank` in the loop, struct copies for the ctx stores (lea form), fall-through exits (duplicated, 5712-5720), `DAT; state; awards; first; view; break` exits (CSE, 5708), inline LocalPlayer() getter.
 int RaceSession::FUN_00493650(int demo)
 {
     int quit = 0;
@@ -308,10 +309,10 @@ int RaceSession::FUN_00493650(int demo)
     memset(ring, 0, sizeof(ring));
     DAT_0056b0bc->ClearKeys();
     Player* local = m_mode->m_localPlayer;
-    m_unk34->unk0 = local->unk24;
+    int phase = 0;
     DWORD accum = 0;
     int timer = 0xdac;
-    int phase = 0;
+    m_unk34->unk0 = local->unk24;
     int state;
     int first;
     int startPending;
@@ -362,8 +363,8 @@ int RaceSession::FUN_00493650(int demo)
             }
             DAT_0056b0c8->FUN_00432c00();
             if (!DAT_0056b0ac->m_active) {
-                DAT_0056b0b0->SetVolume(0);
                 m_unk18 = 1;
+                DAT_0056b0b0->SetVolume(0);
                 m_unk34->FUN_004588d0();
                 DAT_0056b0b0->Update();
                 if (state == 0) {
@@ -431,9 +432,8 @@ int RaceSession::FUN_00493650(int demo)
             if (m_unk20) {
                 elapsed = 1000 / m_fps;
             }
-            int speed = DAT_0050146c;
+            DWORD chunk = DAT_0050146c == 3 ? 16 : 4;
             DWORD total = accum + elapsed;
-            DWORD chunk = speed == 3 ? 16 : 4;
             if (total < chunk) {
                 accum = total;
                 continue;
@@ -441,10 +441,10 @@ int RaceSession::FUN_00493650(int demo)
             accum = total % chunk;
             total -= accum;
             int dt = total;
-            if (speed == 3) {
+            if (DAT_0050146c == 3) {
                 total >>= 2;
                 dt = total;
-            } else if (speed == 4) {
+            } else if (DAT_0050146c == 4) {
                 total <<= 2;
                 dt = total;
             }
@@ -576,9 +576,9 @@ int RaceSession::FUN_00493650(int demo)
                 TextRenderer* text = DAT_0056b0c8->text;
                 text->color = 0xffffffff;
                 if (!m_unk30 && !demo && !m_unk1b) {
-                    mode->Draw();
-                    mode->Slot16();
-                    mode->DrawOverlay();
+                    m_mode->Draw();
+                    m_mode->Slot16();
+                    m_mode->DrawOverlay();
                 }
                 DAT_0056aeb0.FUN_0048e660();
                 DAT_0056aeb0.FUN_004031e0(text, 0, 0);
@@ -591,8 +591,8 @@ int RaceSession::FUN_00493650(int demo)
                             DAT_0056b0b0->SetVolume(0x7f);
                         }
                         if (m_mode->FUN_004890e0(first) == 1) {
-                            m_unk34->FUN_00458940();
                             state = 0;
+                            m_unk34->FUN_00458940();
                             m_unk18 = 0;
                         }
                         first = 0;
@@ -623,8 +623,8 @@ int RaceSession::FUN_00493650(int demo)
                                 first = 0;
                                 awards = 0;
                                 int bestPlace = 1000;
+                                int bestRank = 1000;
                                 if (DAT_00501458) {
-                                    int bestRank = 1000;
                                     Player* p = m->m_localPlayers[0];
                                     if (p->unk1a5c < bestPlace) {
                                         bestPlace = p->unk1a5c;
@@ -674,7 +674,6 @@ int RaceSession::FUN_00493650(int demo)
                                         }
                                     }
                                 } else {
-                                    int bestRank = 1000;
                                     for (int i = 0; i < (int)m->m_localPlayers.size(); i++) {
                                         Player* p = m->m_localPlayers[i];
                                         if (p->unk1a5c < bestPlace) {
@@ -955,10 +954,11 @@ int RaceSession::FUN_00493650(int demo)
                         int speechId;
                         int splitTime = local->unk1884[10];
                         phase = 1;
+                        float* limits = m_stage->unk24d8;
                         if ((rand() & 0xff) < 0x5c) {
                             speechId = 0x21;
                         } else {
-                            float limit = m_stage->unk24d8[0] * 1000.0f;
+                            float limit = limits[0] * 1000.0f;
                             int limitInt;
                             __asm {
                                 fld limit
@@ -967,7 +967,7 @@ int RaceSession::FUN_00493650(int demo)
                             if (splitTime < limitInt) {
                                 speechId = rand() % 3 + 0x2c;
                             } else {
-                                float limit2 = m_stage->unk24d8[1] * 1000.0f;
+                                float limit2 = limits[1] * 1000.0f;
                                 int limit2Int;
                                 __asm {
                                     fld limit2
@@ -1001,7 +1001,7 @@ int RaceSession::FUN_00493650(int demo)
                                 DAT_00565508 = 0;
                             } else {
                                 m->SubmitRecords(1);
-                                state = (DAT_00501458 != 1) + 3;
+                                state = (DAT_00501458 != 0) + 3;
                             }
                             first = 1;
                             if (!m->Slot7()) {
