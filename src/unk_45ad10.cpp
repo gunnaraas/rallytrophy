@@ -1569,6 +1569,7 @@ void Car::PhysicsStep(float dt)
 // 2026-12-08 (rung 10, Opus): 464 -> 188 differing bytes, 753 -> 755 (orig 756). The 3 missing bytes were the original re-storing matrix for the second transform: each asm transform gets its own block of operand locals (slots now match); point = w->up declared before dead (stored before EH state 0); arm declared before the force add in its own block (the cross pushes interleave with the force add, arm slot below dead). Open: lastLoad's IV init coalesces with this (add ecx,0x1e34 instead of an early lea edx), which rotates every later scratch register and leaves mov eax,ecx where the original reloads w (1 byte). The original's preheader order (arb, lastLoad, count, edi, w) appears with the spring pointer as a compiler IV (&c->spring[i].vel), but VC6 then anchors it at k (0xcf4), not vel (0xd10); /FAs probes with EH gave 0xcf4 for ~100 equivalent body forms (named fields, Force(), int-read and r-10 forms). No gain: user lastLoad pointer, indexed last = c->lastLoad, arb pointer, wheel as &c->wheel[i], for-init/do-while/i at top, increment order, inverted contact test, arm as a Vec3 temporary.
 // 2026-12-08 (rung 10, Opus, fresh eyes): 188 -> 87 differing bytes, 755 -> 756 (= original size). The loop's eax/ecx/edx rotation was not caused by lastLoad's preheader coalescing (a probe with lastLoad in edx kept it); it came from the end-stop compare: naming both int operands (`int comp = ...; int limit = ...; if (comp < limit)`) fixes the rotation, the w reload at the then-end and the torque add order (comp alone: 96 bytes, torque order flipped). Left: only the preheader (lastLoad init via `add ecx,0x1e34` last instead of an early `lea edx`). Probes: compiler IV inits follow all user pointer inits, so the IV created after lastLoad must be the spring one (&c->spring[i].vel gives the exact preheader order), but VC6 rebases it, and a user `W6_Spring*` too, to k (0xcf4); the rebase depends on which fields are read (dropping k -> dampRebound, dropping the end-stop add -> compress, a new offset in k's place wins) but not on expression form (18 more forms gave 0xcf4). No gain: lastLoad as array reference / const pointer / user pointer (merged with arb's IV), store order, chained stores, closing the Vec3 block before the stores, named damp/over locals, point moved, PassFloat wrappers.
 // 2026-12-08 (rung 10, Opus, IV base): 87 -> 51 differing bytes, 756/756. The spring IV is now a compiler IV (W6_Spring* s = &c->spring[i], named fields) based at vel as in the original, which restores the preheader order (arb, lastLoad, count, spring, wheel; no add ecx). Lever: the damping term written as if/else of two products; with `(sign ? dR : dB) * vel` VC6 bases the IV at k. Probe findings: the base does not follow absolute offsets (shifting the array kept k); it follows the first memory-operand load of a two-load op, skipping fields also read as int or in another block (mini /FAs probes). Left: the arb/lastLoad latch order (lastLoad loaded into ecx first), the rateFront fmul scheduled 2 insns early in the preheader, and the torque add commuted (fld torque; fadd [eax]). Any extra local (dummy, `float* ll = &c->lastLoad[i]`, `float zero`) fixes the torque order: 42 bytes, steering, not kept. No gain: ?:/temp/if-only damping forms (base k/dB/dR), comp/limit placement, body/arb/w decl order, lastLoad pointer/array-ref, store order, torque add forms.
+// 2026-12-08 (rung 10, Opus, latch): 51 -> 38 differing bytes, 756/756. `float* last = &c->lastLoad[i]` declared at the loop top (used by both branches) makes the latch update arb's IV before lastLoad's (ecx/ebx as in the original) and un-commutes the torque add; the same pointer declared at the store only fixes the torque add. Left: only the preheader (rateFront fmul 2 insns early: the original puts push esi; mov esi,body between fsub and fmul). The interleave did not move in ~60 /FAs probes: body/arb/w/front/rear/arb-store order, W6_Sub shapes (const-ref, temp order, plain a-b, a W6_Roll helper), named setup index, const/reinterpret casts, c->wheel, int contact, loop counter forms, user spring/arb pointers (fix the interleave but move the IV inits after the arb stores), wheel by index, continue/inverted contact, c->body in the loop.
 void Car::ApplySuspensionForces()
 {
     W6_Car* c = (W6_Car*)this;
@@ -1583,6 +1584,7 @@ void Car::ApplySuspensionForces()
     W6_Wheel* w = &c->wheel[0];
     for (int i = 0; i < 4; i++, w++) {
         W6_Spring* s = &c->spring[i];
+        float* last = &c->lastLoad[i]; // at the loop top: the latch then steps arb's IV before this one
         if (w->contact) {
             float f = s->rest - s->compress;
             f *= s->k;
@@ -1626,10 +1628,10 @@ void Car::ApplySuspensionForces()
                 W6_AddTo(body->torque, FUN_004203e0(force, arm));
             }
             float lf = (*(unsigned int*)&f & 0x80000000) ? 0.0f : f;
-            c->lastLoad[i] = lf;
+            *last = lf;
             w->load = lf;
         } else {
-            c->lastLoad[i] = 0.0f;
+            *last = 0.0f;
             w->load = 0.0f;
         }
     }

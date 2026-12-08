@@ -2793,40 +2793,22 @@ draw:
     return result;
 }
 
-// NONMATCHING: RALLYTROPHY 0x48a920
-// 1788 vs 1839 bytes, instruction stream nearly identical (509 vs 512 instructions). Open: register
-// assignment (original zero=ebx, n=edi), copies of x184/x510 before the row loop, scale/state store order.
+// FUNCTION: RALLYTROPHY 0x48a920
+// Same idioms as DrawStageResults: the place loop counts against the global itself through a Player* local,
+// and the Color is default-constructed (EH state) before its value store.
 // Totals table: sorts the players collected by 0x48a070 by their summed stage times, writes the place
 // to Player+0x1a5c and draws title, rows (rank, country, name, total time) and the prompt.
 // Returns 1 when a key was pressed (the keys are cleared).
-// Tried 2026-10-30 night: timeText/rank and float locals hoisted to function top, block-scoped/int copies of x184/x510, pressed/best decl order (all 124-125 insns; frame stays 0x58 vs original 0x6c, the original has ~5 more dword slots and 8 dwords above the title that no declaration order reproduced).
-// Tried 2026-11-01 re-pass: 15 variants (result/pressed declared first or before LapText, volatile zero, text pointer after first draw, Color late, one-use floats x234/x894/y76 inline, scale local hoisted, volatile sx); all 124-134 insns differ, none better than 124; far from permuter range. Original frame is 0x14 larger (extra int copies of x184/x510 via esp+0x1c/0x20 before the loop) with zero held in ebx and n in edi.
-// Tried 2026-11-01 re-pass 2: 19 variants of the FUN_0048c7e0 idiom (split scaleX/color/scaleY, volatile int colour copy at both colour stores, Color declared first, volatile/plain int and float copies of x184/x510 before or inside the row loop, volatile zero, x184/x510 declared late, inline x184/x510 in the header Prints, padding array); none better than 124 insns (best other: 131-138 or worse); the original Color object lives at esp+0x14 (lowest slot) and the x184/x510 copies at esp+0x1c/0x30 are not reproduced; too far for permute.
-// Tried 2026-11-16 (round 24): 40 variants, none below 85 insns differ (1827 vs 1839): float/int/union/Vec2 copies of x184/x510 (optimised away or 114-200 insns), local decl order of y/x234/x894/best/pressed, n hoisted/while/do forms of the sort loop, scaleX/static guard/Color/scaleY interleavings.
-// 2026-12-05: car type name through the inline CarTypeName helper (the lever that made 0x48b620 exact): 605 -> 602 differing bytes, size unchanged.
-// 2026-12-06 (rung 10, t2): 602 -> 25 differing bytes, size now exact 1839. Two levers: (1) the header Prints use the
-// expressions `sx * 184.0f` / `sx * 510.0f` and the named x184/x510 are declared AFTER them (order y, x184, x234, x510, x894):
-// VC6 CSEs the header products into temps and the later locals are copies of those temps, which is the original's
-// `mov eax,[slot]; mov [new],eax` pair before the row loop (and the missing 12 bytes); (2) `color.value = X;` written in
-// each tint branch instead of through a `tint` temp raises the Color's reference count so its slot is the lowest after sy
-// ([esp+0x14]). Left: the original keeps the shared zero in ebx and n in edi in the sort block (ours zero edi, n edx) and
-// stores the Color after the EH-state byte. Tried without effect: loop forms of the sort block (ptr, while, for-init, unsigned),
-// pressed/result/best/i/Color hoisted, Color/SetScale orders, PrintRight/PrintAt inline helpers.
-// 2026-12-06 (rung 10, t1, ~75 variants, all 25 or worse): named zero/const zero/early `int i = 0` at function top, n/i declared at
-// function scope or in for-init, sort loop as do-while/while/classic i-then-store, sort block as a __forceinline helper (with and
-// without the count passed), extra uses of n in the loop (n && i<n, dead compares) to raise its allocation priority, pressed/best
-// declared before LapText, all 11 orders of scaleY/Color decl/text->color/static titlePos after scaleX (best 32 bytes). Reading: the
-// original gives n the first callee-saved pick (edi) so the zero web falls to ebx; in ours n is not allocated globally (edx).
-// 2026-12-08 (rung 1, t3, ~45 variants, all 25 or worse): diagnosis of the register split: ours zero=edi, loaded Player*=ebx, n=edx; original n=edi, zero=ebx (the -1 Color web reuses ebx), Player*=edx. Tried register int n/i, n at function scope (init 0 / uninit), `if (n > 0)` guard plus do-while, `Player* p` / `Player** p++` / `i <= n` / `DAT_00565494[i - 1]` loop forms, reload of DAT_00565490 per iteration (same code), dead store `DAT_00565490 = n`, n taken before qsort, pressed declared late / assigned from a ternary, and all 12 orders of scaleY/Color/text->color/static titlePos after `scaleX = sx` (CBDS 32 bytes: only the `mov ecx,[sy]` slot differs; the guard-before-Color-store order of the original, i.e. Color/scaleY stores scheduled between the guard test and jne, was not reproduced by any order).
-int RaceMode::FUN_0048a920(int sort)
+// History: analysis/history/unk_4856e0.md
+int RaceMode::DrawTotalResults(int sort)
 {
     TextRenderer* text = DAT_0056b0c8->text;
     LapText title;
     if (sort) {
         qsort(DAT_00565494, DAT_00565490, 4, CompareByTotal);
-        int n = DAT_00565490;
-        for (int i = 0; i < n; i++) {
-            DAT_00565494[i]->unk1a5c = i + 1;
+        for (int i = 0; i < DAT_00565490; i++) {
+            Player* p = DAT_00565494[i];
+            p->unk1a5c = i + 1;
         }
     }
     int pressed = 0;
@@ -2835,8 +2817,10 @@ int RaceMode::FUN_0048a920(int sort)
     float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
     float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
     m_image->Draw(DAT_0056b0ac, 0);
-    text->SetScale(sx, sy);
-    Color color(0xffffffff);
+    Color color;
+    color.value = 0xffffffff;
+    text->scaleX = sx;
+    text->scaleY = sy;
     text->color = color.value;
     static Vec2 titlePos;
     title.Assign(FUN_00405380(0x10a));
@@ -3456,17 +3440,17 @@ typedef void Generated_48a910();
 
 // FUNCTION: RALLYTROPHY 0x48b070
 // SYMBOL: _$E81
-// Static destructor of FUN_0048a920 (first static)
+// Static destructor of DrawTotalResults (first static)
 typedef void Generated_48b070();
 
 // FUNCTION: RALLYTROPHY 0x48b060
 // SYMBOL: _$E82
-// Static destructor of FUN_0048a920 (second static)
+// Static destructor of DrawTotalResults (second static)
 typedef void Generated_48b060();
 
 // FUNCTION: RALLYTROPHY 0x48b050
 // SYMBOL: _$E83
-// Static destructor of FUN_0048a920 (third static)
+// Static destructor of DrawTotalResults (third static)
 typedef void Generated_48b050();
 
 // ---- big draw functions ----

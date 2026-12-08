@@ -791,7 +791,7 @@ int RaceSession::FUN_00493650(int demo)
                             DAT_0056b0b0->SetVolume(0x7f);
                         }
                         m_unk18 = 0;
-                        if (m_mode->FUN_0048a920(first) == 1) {
+                        if (m_mode->DrawTotalResults(first) == 1) {
                             if (DAT_005654fc) {
                                 state = 6;
                                 first = 1;

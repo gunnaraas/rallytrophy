@@ -1609,3 +1609,11 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   two products give different bases (Car::ApplySuspensionForces: if/else bases the spring IV at vel, 87 -> 51).
 - Two swaps that share one temp make VC6 share its slot; a second temp for the second swap moved it to the
   original's slot (Tri3::Overlap 18 -> 14).
+
+## Iteration 72 (2026-12-08): EH-state order of default-constructed objects, output pointers at the loop top
+
+- A local object with an (empty) destructor that the original default-constructs and THEN assigns (`Color color;
+  color.value = X;`) sets its EH state before the value store; `Color color(X)` stores first. RaceMode::DrawTotalResults
+  (0x48a920) went exact with that plus the DrawStageResults place loop (`i < global` with a `Player* p` local), no steering.
+- A per-iteration output pointer declared at the top of a loop body (`float* last = &c->lastLoad[i];`, written in
+  both branches) changes the latch order of the compiler's IVs and fixed a commuted add (ApplySuspensionForces 51 -> 38).

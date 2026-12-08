@@ -449,6 +449,7 @@ inline int FloatToInt(float f)
 // Explicit guard / stageNo++ / separate first-stage counters break i elimination (1750+).
 // original: FUN_004470a0 (thiscall, ret 0xc; info.ini loader: per-stage strings)
 // 2026-12-05 (math.h f-wrapper sweep): floorf: 25 -> 1440 bytes (size 2810); not kept.
+// 2026-12-08 (iteration 65-71 levers, ~30 compiles, nothing kept): compare operands as locals (cur/rn/stage0/firstRally), earlier-branch named locals (NumberOfStages, rid, rallyDisp, arcade), own temps for nameBase/r5/nid, stageBase/slot copies, decrement order, ++i, operand swaps: prologue unchanged at 25 (3 insns); several (a1/a4/a8/a9/c5) 100-1900 worse.
 void ServiceMenu::Init(int rallyNo, int stageNo, int count)
 {
     stageCount = count;
