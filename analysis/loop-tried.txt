@@ -444,3 +444,9 @@
 3 0x4a97f0
 10 0x418b90
 10 0x49e3d0
+4 unk_464ab0.cpp
+4 unk_4807d0.cpp
+4 unk_468c40.cpp
+4 unk_43d770.cpp
+10 0x4149d0
+10 0x48cf80
