@@ -29,8 +29,10 @@ struct F3 { float x, y, z; };
 extern float DAT_004e13e0;
 
 // FUNCTION: RALLYTROPHY 0x414870
-// Was: NONMATCHING (nearest-zone scan; orig keeps best in an FPU register and spills d2 into the arg slot, built differs in regalloc/prologue; tried F3 copy, d2 hoist, compare order; 12-04: 317 -> 36 differing bytes at the original size 337 with per-component d.x=p[0].. copies (no F3 cast), d2 summed in three statements, `double best` seeded from the .rdata float DAT_004e13e0 (a double-typed 1e6f literal loads as QWORD); only the found/last register swap (edi/ebx) is left, ~25 variants of decl order, end/first locals, loop form, return var did not move it)
-// 12-04 rung 10: exact (36 -> 0). The edi/ebx found/last swap came from the `continue` exits: nested ifs with the `always` case in an else arm (two best/found updates) give the original registers; each dot product then has to be summed in three statements like d2 (as one expression VC6 emits the z term first whatever the source order, all 6 orders and an inline Dot helper tried).
+// Nearest-zone scan. Use `continue` exits with the `always` case in an else arm (gives the original's edi/ebx
+// registers). Sum each dot product in three statements like d2 (one expression makes VC6 emit the z term first);
+// `double best` seeded from DAT_004e13e0.
+// History: analysis/history/unk_414750.md
 ZoneInfo* ZoneStage::FindZone(const float* p)
 {
     ZoneInfo* found = 0;
@@ -127,6 +129,7 @@ struct CpStage {
 // Nearest checkpoint to position among those of its cell, then moved back by flag steps (clamped to the stage).
 // NONMATCHING: RALLYTROPHY 0x414dc0 (built 471 vs orig 478 bytes; orig keeps this in edi and re-reads the cell vector each iteration with an index loop, built strength-reduces to a pointer walk and reallocates registers; tried At/Size helpers, F3 copy, best=*it; 12-03: py/pz float locals, ScenePoint/F3m declare-then-assign + operator-= (folded to identical code, ScenePoint adds EH: 485), by-value F3 copy (515): orig dword-copies p[1]/p[2] to stack per iteration, not reproduced; 12-04: ~40 more variants, none better at the size: ref-to-first (`T**& first`), SceneVec-style Size()/operator[] member (458, 273 differing), cached f0 for the size test + v.first[i] (453), CpCell* cell local, per-iteration Vec3 copy of *position (484, 274: reproduces the y/z dword copies but pays +6), hoisted px/py/pz (468, 250: floats stay on the x87 stack); strength reduction of the index loop never went away, and orig's cached first for the size test with re-read for the index is unexplained)
 // 12-06 rung 10: 297 -> 8 differing bytes, size exact (478). Levers: the cell list is a real std::vector<Checkpoint*> (size()/operator[] stop the hoisting/strength reduction and give the cached-first loop test); position copied into a local float[3] per iteration (x forwarded, y/z dword-copied); the fallback is a static TrackPoint (int index = 0 makes VC6 keep a zero register, so best gets ebp); count/items as a CpTable sub-object with an inline Clamp (the clamp's count is not CSE'd with the guard's, as in the original). Left: the guard's count load goes to eax after `mov ecx,eax` instead of edi before it (3 instructions); ~60 variants of decl order, cell ptr/ref/accessor, count local/reuse of i, nested ifs, Count()/Empty() helpers, clamp helper shapes did not move it.
+// 12-06 (rung 10, fresh eyes): still 478/8. orig loads the count into edi (this is spilled at [esp+0xc]) BEFORE `mov ecx,eax`, we load it into eax after; no effect: count local before/after cell/best, count via CpTable&/int* alias, count reused as the loop index `i` (same 8), sec->cell.cps at each use instead of a cell pointer (475/268), count local before cell (475/268).
 Checkpoint* Stage::NearestCheckpoint(Vec3* position, int flag)
 {
     static TrackPoint def;

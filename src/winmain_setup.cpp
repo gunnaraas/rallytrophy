@@ -6,12 +6,20 @@
 // 452/461 bytes: the original keeps separate epilogues for "!found" (shared with an empty adapter list) and for
 // "no adapter matched"; ours merges them into one. Also eax/ecx for the sound pointer and mov ebp,edx order.
 // Tried: nested if(found), else-branch, guard (!found || count <= 0), guarded do/while, return found.
+// 2026-12-06 (rung 10, Sonnet): 452/461, 330 -> 265 differing. `i` declared before the iterator (xor edi before mov ebp),
+// DAT_0056b984 = j stored before `refresh` is read, and the device list read through a local `snd = DAT_0056b0b0`
+// (gives eax for the size() `this`): only the cloned early-exit epilogue (10 bytes) is left. No lever found for it in ~35
+// compiles: first/last return forms (FALSE, found, (int)found, found=false; return found), separate ok flag, int found,
+// continue form, while form, duplicated trailing returns, extra guard exits, a compiled predecessor, and moving the
+// function into winmain.cpp after 0x4a1fe0 all still merge the two return-0 epilogues.
 // original: FUN_004a2270
 int FUN_004a2270(void)
 {
     bool found = false;
-    std::vector<DeviceInfo>::iterator it = DAT_0056b0b0->m_devices.begin();
-    for (unsigned int i = 0; i < DAT_0056b0b0->m_devices.size(); i++, it++) {
+    T_56b0b0* snd = DAT_0056b0b0;
+    unsigned int i = 0;
+    std::vector<DeviceInfo>::iterator it = snd->m_devices.begin();
+    for (; i < snd->m_devices.size(); i++, it++) {
         if (!strcmp(it->name, DAT_0056b8c8.device)) {
             found = true;
             DAT_0056b988 = i;
@@ -25,9 +33,9 @@ int FUN_004a2270(void)
             int width = DAT_0056b8c8.width;
             int height = DAT_0056b8c8.height;
             int bpp = DAT_0056b8c8.bpp;
+            DAT_0056b984 = j;
             int refresh = DAT_0056b8c8.refresh;
             int antialias = DAT_0056b8c8.antialias;
-            DAT_0056b984 = j;
             found = false;
             std::vector<DisplayMode*>* modes = DAT_0056b968[j].adapter->GetModes();
             for (unsigned int k = 0; k < modes->size(); k++) {

@@ -71,7 +71,8 @@ struct BmfDirString {
 };
 static __forceinline void Zero3(Vector3& v) { v.x = v.y = v.z = 0; }
 // FUNCTION: RALLYTROPHY 0x4af950
-// Matched 2026-11-16: the a,b,c zero stores each go through the inline Zero3 helper, which pins their source position.
+// The a,b,c zero stores each go through the inline Zero3 helper, which pins their source position.
+// History: analysis/history/unk_4af960.md
 BmfReader::BmfReader(const char* filename, const char* dir, BmfTextures* cache, List<Sprite*>* mats, int flags)
 {
     DAT_0057b95c = flags;
@@ -124,12 +125,9 @@ void ModelFile::ReadMaterialList(File* file)
 }
 
 // FUNCTION: RALLYTROPHY 0x4b0180
-// 2026-11-18: MATCHED. Texture3 prefix insert is the real std::string::insert(0, s) on InsStr (derived from std::string, Grow/Eos out of line, inline InsReal wrapper) instead of hand Ins0; trailing Bal(1) x3 -> x2 (N sweep: 0:1639B 1:1639B 2:MATCH 3:1478B 4,5:1433B 6+:1414B).
-// Static string setup, material color copies, and texture path insertion code generation differ.
-// Tried 2026-10-31: 231->46 insns (size 1628 vs 1626): Vector3 c0..c3 locals before the statics (empty dtors give EH state 3/4), Set3/Set4 forceinline row copies (fld z,y,x / fstp x,y,z), Bal(1) x5 at end, Assign args via a pointer local (call before npos load), MatView for the node->name compare, Ins0 hand-written insert with out-of-line BStr::Eos/Grow; still differs: stack slots of the five FUN_004af230 results (orig b,c,d,e ascending 0x10..0x1c, ours permuted; declaration order and q[4] array did not move them), `mov [ebp+0x7c]/0x6c/0x5c,ebx` store placement, `textures` null test form, new-Node else-xor.
-// Tried 2026-11-01 re-pass: 46->28 (size 1625 vs 1626): stores into result ordered a,b,c,d,e (stack slots of the FUN_004af230 results follow first-use order), duplicate dead WORD(0x1f)=0 removed, WORD 0x1b/0x17 zero stores placed after their row copies, volatile read of f; 20+ variants for the `textures` null test (locals, volatile, casts, !x else, self ptr) and permute -r 40 all keep `cmp [esi],0` where the original has `mov eax,[esi]; test eax,eax`, which is the only real insn left.
-// Tried 2026-11-01 third pass: 30 more null-test forms (named/for/switch/goto/ternary/!!/compare-to-bool, file-scope inline and forceinline accessors, local-class accessors which VC6 will not inline), the whole texture block as a forceinline helper with an early return (inlines but costs the Prefix/assign inline budget, 130+ insns at any Bal count), Ins0 c_str via a local, permute -r 20; every in-place form folds to `cmp [esi],0`. The original also uses eax for the `this` reload inside the Ins0 c_str (`mov eax,[esp+0x1c]; mov eax,[eax+0xc]`, ours ecx), so both look like one register-allocation difference, not a source form of the test.
-// Tried 2026-11-15 pass 4 (no gain, 28 insns/1625 unchanged): 35 more forms of the null test -- t=textures with t used in Load #1/#2/#3 or all (ebx keeps t, size 1616-1643), (t=textures)!=0, volatile-cast reads, *(int*)this, self-pointer, (a,b)/ternary/!(==0)/>0, t reset or stored after the block; the original reloads ecx,[esi] at each Load so t is dead after the test, but any use of t makes VC6 hold it in ebx.
+// Texture3 prefix insert is the real std::string::insert(0, s) on InsStr (Grow/Eos out of line, InsReal wrapper).
+// Exactly two trailing Bal(1) calls (the inline budget is sensitive: 2 matches, 1/3+ do not).
+// History: analysis/history/unk_4af960.md
 Sprite* BmfReader::ReadMaterial(File* file)
 {
     int a = FUN_004af230(file);
@@ -287,17 +285,9 @@ void ModelFile::ReadBlock(File* file, unsigned int* size)
 }
 
 // FUNCTION: RALLYTROPHY 0x4b0e90
-// Was: NONMATCHING. Tried 2026-10-30 night: 220->7 insns (size equal): thiscall-style fixes, Bal(1) x5 at end, throw-first `!= "MODEL"` with BStr (+Eos) message, `double ls = sqrt(..); scale.x = (float)ls;` per row, row 0 via `float* m` and rows 1,2 via object->local.m, record->value passed directly to Attach, int pair stores lo-first; still differs: the first position copy lacks its `mov [ebp+0x18],edx` before rep movs (VC6 defers it), shifting 5 later stores; volatile on every copy store and int/float position forms changed the inline budget or got worse.
-// Tried 2026-11-01 re-pass: 25 more variants of the first position copy (int/float field-wise, block temps, per-store volatile on x/y/z, reordered stores, moved after the matrix copy, volatile record, hoisted flags temp) all worse (71-175 insns) or unchanged at 7; permute -r 40 stayed at 7; still differs: y store [ebp+0x18] of the first position copy deferred past rep movs.
-// Tried 2026-11-01 pass 3: matrix copy through a block-local `Matrix* d` (also memcpy/int[16]-struct/raw offsets: no change) moves the y store before the rep movs (74->36 bytes, still 7 insns) but VC6 then stores x,y,z where the original stores x,z,y; ~45 variants (inline helpers in all 6 field orders for both copies, per-field volatile, Bal 0-8) either keep 7 or break the edx reuse of y in the second copy (+3 bytes); permute -r 20 from the Matrix* d form stayed at (7,36); the remaining 5-store shift in the w[0x28..] run tracks the same edx/ecx allocation.
-// Tried 2026-11-16 r20: 4 more first/second position-copy forms (float locals x,z,y; const ScenePoint& field copy; first copy after matrix copy; second copy field-wise) all worse (71-143 insns vs 7); unchanged at 7 insns / 74 bytes.
-// 2026-11-18: forceinline helpers around the position copy (ptr/ref/by-value/int forms, x,z,y or x,y,z store order, one or both sites, only-y or only-xz store split) all raise raw insdiff 14 -> 240-460; unchanged at 14.
-// 2026-11-18 (helper x Bal sweep 0-10): any new PosCopy helper needs Bal>=6 (Bal 0-5 give 240-344 raw); at Bal 6-10 x,y,z/assign helper = 14 (same as baseline, y store still sunk), x,z,y direct helper both sites = 26 (loads z before y), single site 46; y/z-split, zy, local-first forms 44-300. No variant below 14.
-// 2026-11-18: real std::string assign on a derived AsgStr (assign(x,0,npos), assign(x), c_str forms; Bal 0-14) for the object->name Assign: same 1328 B / 74 differing bytes at Bal 5-7,9-14 (1414/1368/1362 elsewhere; c_str forms 1380-1477); no change to the position-copy hunk, reverted. The other "Insert" is meshes.Insert (vector, not a string).
-// 2026-12-04 rung 7: all raw offsets (w[0x14..0x31], WORD(record,n), record+0x54/+0x60) replaced by typed members (record->first/second/third/fourth/fifth/scalar, local.m[12..14], boundsA.a/b/c/d) through a file-local Cp(ScenePoint&, const Vector3&) helper: 74 -> 58 differing bytes (still 1328 B). ~40 compile cycles: Cp field order xzy 71, pointer/ctor/ref-local/by-value forms 898+, reordering the position/matrix/bounds statements 115-955, matrix copy as memcpy/SceneTransform cast unchanged, name-ref local unchanged. Remaining diff is still the deferred y store of the first position copy.
-// 2026-12-04 rung 10: translation clear through a file-local Zero3(float*) helper instead of the direct `object->local.m[12] = m[13] = m[14] = 0` chain: 58 -> 16 differing bytes (still 1328 B, 2 insns). The first position copy now stores x,z,y before the matrix copy like the original (a Set3 helper does the same but clears in ascending order; `float* m` before the matrix copy gives x,y,z = 20). Remaining: the second copy's y store `mov [ebp+0x18],edx` + `mov edx,[ebx+0x80]` come two instructions early (before the boundsA.a.y store and fifth.x load). ~900 parallel variants did not move it: all 216 field orders of both position copies and boundsA.a, pointer/int/float*/struct-assign copy forms for position and a/b/c, SetBox/SetBall/SetAll group helpers, flag locals/helpers, all statement orders of the second copy and the bounds stores, matrix copy as memcpy/SceneTransform assign, Zero3 on Vector3; splitting copies into per-field statements or helpers changes register allocation for the whole function (1331-1371 B).
-// 2026-12-05 (math.h f-wrapper sweep): sqrtf at the three sites: 16 -> 21..52 bytes; not kept.
-// 2026-12-06 (rung 10, last mile): exact with the ReadLight/ReadView form: the SECOND position copy field-wise (not Cp/operator=) is what places its y store; the translation clear through a ScenePoint& after a plain memcpy, first position and bounds as ScenePoint copies. 144-variant grid (first copy Cp/op/field-wise x struct-assign/memcpy x Zero3/ref chain/ref stores/direct chain x second copy x bounds Cp/op): 20 exact, all with the field-wise second copy. Bal(1) still needs >= 4 (0-3: 1368-1401 B).
+// Second position copy is field-wise (not Cp/operator=); translation clear via a ScenePoint& after a plain memcpy.
+// First position and bounds are ScenePoint copies; Bal(1) still needs >= 4.
+// History: analysis/history/unk_4af960.md
 void ModelFile::ReadMesh(File* file)
 {
     ModelPartRecord* record = FUN_004af730(file);

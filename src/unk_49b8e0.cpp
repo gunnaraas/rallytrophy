@@ -101,11 +101,10 @@ void AIDriver::FUN_0049ba70()
 static __forceinline void StoreTuning345(float* t) { t[3] = DAT_00500cf8; t[4] = DAT_00500d10; t[5] = DAT_00500d14; }
 #pragma auto_inline(off)
 // FUNCTION: RALLYTROPHY 0x49bb80
-// Tried 2026-10-30 night: int id local for _itoa arg (fixed 35->2, size now 962); 720 tuning store orders, 3/5 moved after later stores (x anchors, 4-perms), volatile barriers, permute -r 20; only [ebp+0x190]/[0x198] stores still land before the zero stores instead of after unk168.
-// Tried 2026-10-31 re-pass: 40 variants (tuning[3]/[5] stores after unk168 plain/volatile/int-temp/block-temp, 12 tuning source orders, volatile on unk168/unk560/unk180) and permute -r 40; all stay at 2 insns (the [0x190]/[0x198] stores sink no later than the zero stores; reordering tuning loads shifts the register choice instead).
-// 2026-11-16 r20: int locals a/b for tuning[3]/[5] declared in all 720 orders with the 4 other tuning loads, stores after unk168: still 2 insns (load registers swap, [3]/[4] trade eax/ecx); no gain.
-// 2026-11-16 MATCH: tuning[3..5] stores wrapped in forceinline StoreTuning345 placed after unk168 (inline helper pins the store group).
 // Init: default tuning, clears the state and reads data/extras/ai_<car model>.ini.
+// The tuning[3..5] stores are wrapped in forceinline StoreTuning345 placed after unk168 (the helper pins the store
+// group).
+// History: analysis/history/unk_49b8e0.md
 void AIDriver::Init()
 {
     tuning[0] = DAT_00500d1c;
@@ -190,11 +189,9 @@ static __forceinline void Normalize(Vec3Slot& v)
 }
 
 // FUNCTION: RALLYTROPHY 0x49bfa0
-// Same instructions; the original chains player->car->body through eax only (ours alternates edx/eax: 2 bytes differ).
-// 2026-12-03: CarBody* local + x-then-z member order 6 -> 2 bytes; raw float locals, float* local, Car* local, helper forms, store orders did not move the chain register.
-// 2026-12-03 (later): no-local chain, float* local, x/z temps, y-first order, inlined Normalize, Vec3& alias all 2..107 bytes; no change.
-// 2026-12-04: exact. Reading `c->body` in each statement from a Car* local (instead of one CarBody* local) keeps the chain in eax.
 // Heading of the car: its forward vector flattened to the ground and normalised.
+// Read `c->body` in each statement from a Car* local (one CarBody* local changes the register chain).
+// History: analysis/history/unk_49b8e0.md
 void AIDriver::FUN_0049bfa0()
 {
     Car* c = player->car;
@@ -525,16 +522,9 @@ struct CarBodyVelocity {
 };
 
 // FUNCTION: RALLYTROPHY 0x49d060
-// Was: NONMATCHING (36 bytes, notes below).
-// 2026-12-03: size now exact (1042) with a body pointer local (`b->velocity.x/y/z` copy) and `float sq = dz * dz;`;
-// 36 bytes differ (original copies x/y/z through one reloaded body pointer, operator+ arg lea order, fld st(0)).
-// 2026-12-03 (later, ~15 variants): whole Vec3 copy/float* copy/temps change size (-4..+14); no-car-local 43; z*z forms 36..42; no gain.
-// 2026-12-04: exact. `int idx` local for the segment index (36 -> 10: fixes the register rotation from the velocity copy on) and `double dz` for z*z (keeps z on the FPU stack: fld st(0)). Twin-function re-read of car->body per statement made it worse (670).
-// Logic and branch structure match; still differs in the copy of the car velocity (the original copies the
-// three words straight from [body+0x1cc..]; we form the address first), the order of the two operator+ argument
-// leas, z*z kept on the FPU stack (fld st(0)) and the resulting register choices (1 byte shorter).
-// Chooses the throttle and brake from the distance to the target on the path, the skill and
-// tuning values and the speed. See docs/analysis/ai-driver-speed-brake.md.
+// Keep an `int idx` local for the segment index and `double dz` for z*z (keeps z on the FPU stack). Chooses the
+// throttle and brake from the distance to the target on the path, the skill and tuning values and the speed.
+// History: analysis/history/unk_49b8e0.md
 void AIDriver::FUN_0049d060()
 {
     AiPath* path = player->FUN_00491e10();
@@ -665,11 +655,9 @@ float AIDriver::FUN_0049d510(float steer)
 }
 
 // FUNCTION: RALLYTROPHY 0x49d560
-// Finds the path segment closest to the car and stores its index in Player::unk1a7c. With `full` it
-// scans every segment, otherwise only the next five and the previous one.
-// 2026-12-04 overnight: matched by funnelling every path into one trailing `unk1a7c = bestIndex` (the previous-segment
-// win assigns bestIndex = previous instead of storing early); VC6 then clones that store per exit as the original.
-// Earlier tries (separate returns, early-return loops, helpers, empty()/size() splits) kept the exits merged.
+// Finds the path segment closest to the car; stores its index in Player::unk1a7c; `full`: all, else next 5+prev.
+// Every path funnels into one trailing `unk1a7c = bestIndex`; VC6 clones that store per exit as the original.
+// History: analysis/history/unk_49b8e0.md
 void AIDriver::FUN_0049d560(int full)
 {
     Car* car = player->car;
@@ -755,6 +743,7 @@ extern float DAT_004e1348, DAT_004e27c0;
 // Tried 2026-10-30 night: ~50 variants; CopyXZ for dir2 (tail-merges the three operator- calls like the original), volatile k (separate k1) gave 372->319; original keeps phase/k1/acc/dir2 spill slots above pts and car above fwd (frame 0xe8 vs 0xf0) and no declaration order/volatile combination reproduced that layout.
 // Tried 2026-11-01 re-pass: 13 variants making dir.y/dir2.y zero stores and the segLen/len2 y terms volatile (keeps the 3-term sums, builds 2520 vs 2631 bytes) all scored 383-415 insns differ vs 319 for the base because the shifted spill layout misaligns the rest; float sum orders (look, segLen z+x+y, len2, dots) match the original.
 // 2026-11-16 r29: Sub/Eval call sites already match structurally (only the callee symbol differs); SubV/PV for dir/dir2/unk60/unkc8/unkd4 (all combos), t/len2 reorders, unk48 temps all 145-490 insns vs 144; kept sideways.z negated after the subtract (144 -> 140 insns).
+// 2026-12-06 rung 10 (Sonnet, ~55 compiles): 2600 -> 2608 bytes (orig 2631), differing bytes 2113 -> 1631: the blend `m` is now computed in the if arm with the x store in each arm and the z store shared (`m = unk80` in the else), the original's tail-merged shape (the 31-byte shortfall was mostly this); `sideways.x/z = unk48.x/z` copies then `-=` pos (aligns the frame slots with the original: car/pts/vel2 offsets now agree). Not fixed: original keeps sl on the FPU with two dead `fld st(0)` copies and stores t then reloads (all-float/double split/order variants tried, 8 forms), stores f1 after the Eval arg pushes, loads unk80 before lateral.x in the else arm (operand order is canonicalised), copies only unk48.z into sideways (a `float sx` local for the x difference breaks the frame alignment; reusing inv/len1/t/u too), k1 in ecx not ebx (non-volatile/index+1/k+1 forms are far worse), statement order of f1/len2/spline stores (6 permutations, current best).
 float AIDriver::FUN_0049d970()
 {
     Vec3Slot sideways;
@@ -936,15 +925,18 @@ float AIDriver::FUN_0049d970()
     float m;
     if (unk114 != 0) {
         m = (1.0f - unk11c) * unk88 + unk80 * unk11c;
+        unk48.x = m * lateral.x + unk140.x;
     } else {
+        unk48.x = unk80 * lateral.x + unk140.x;
         m = unk80;
     }
-    unk48.x = m * lateral.x + unk140.x;
     unk48.z = m * lateral.z + unk140.z;
     sideways.y = 0;
-    sideways.z = unk48.x - ((CarBodyV*)car->body)->position.x;
-    sideways.x = unk48.z - ((CarBodyV*)car->body)->position.z;
-    sideways.z = -sideways.z;
+    sideways.x = unk48.x;
+    sideways.z = unk48.z;
+    sideways.x -= ((CarBodyV*)car->body)->position.x;
+    sideways.z -= ((CarBodyV*)car->body)->position.z;
+    float sx = sideways.x; sideways.x = sideways.z; sideways.z = -sx;
     float inv2 = 1.0f / (float)sqrt(sideways.z * sideways.z + sideways.x * sideways.x);
     sideways.x = inv2 * sideways.x;
     sideways.z = inv2 * sideways.z;
@@ -978,14 +970,16 @@ __forceinline static void Copy(Vec3& d, const Vec3& s) { d.x = s.x; d.y = s.y; d
 // Pass 2026-11-13: 720 -> 594 insns differ (3545 -> 3532 bytes vs 3592): u0/u1 as #define expressions not locals (-55), body cached via CarBody* + int-copied velocity, p.y=0 in the cap branch, v0.y/v1.y literal 0.0f at two sites, t2<=1 branch order in cases 1-2. Not fixed: player/index register split (index reloaded from player->unk1a7c; orig keeps it in ebx), x87 preloads in dist0/dist1 Length.
 // Pass 2026-11-16 (L1): 594 -> 564 insns differ (3532 -> 3537 bytes vs 3592): case-3 t2<=1 as the if arm with unk14c.y=0 only in the t2>1 arm (orig jumps over the store), .y zeros as immediates at v1 init/gap/unk14c, v1 init y via DAT, separate lenN/kN for the final normalisation. Ctor forms of v0/v1/v2/gap, pair flips of the other .y sites: worse.
 // 2026-12-05 (math.h f-wrapper sweep): 2797 -> 2789 bytes (3537 vs 3592), 839 -> 837 insdiff lines: `sqrtf` at two of twelve sites (the 1074/1110 lengths); the other ten singles were neutral or worse.
+// 2026-12-06 (rung 10, Sonnet, ~80 compiles): 3537 -> 3601 bytes (orig 3592), differing bytes 2789 -> 2307, register-normalised diff lines 1081 -> 457. Levers that worked: `v.y = 0.0f` stored AFTER v.z (the scheduler hoists the immediate; it also kills the fst CSE of z, so the original's fstp z / fld z reload appears: v0/v1/v2 init, gap), v0/v1 post-SubV y as literal 0.0f; dist0/dist1 as `double y,z` locals with `sqrt((z*z + y*y) + x*x)` (the original's fld y; fld z; fld st(0)... preloads, fstp st(2) leaving the result on the FPU); Len2D(x, double z) for the lazy dist2 compares (fld z; fld x; fmul x; fld st(1)); `double zero = DAT_004e134c` shared by v2.y and gap.y (zero kept in st(0) like the original's fld/fst); `float xx = p.x*p.x` before p.y/p.z are read (fld x scheduled before the int copies); `Car* car` after `unk28 = 0`; side: `float sx` + `double sz = -unk60.x` (squares from the FPU copies, side.z fst); `double width` (the original keeps width in st(0) for both arm stores, pop at arm end); n: `float px = n.x; n.x = n.z; double nz = -px` same shape; unk60/unkc8/unkd4 via SetV(Vec3-minus) with player->car->body re-read for each. Not fixed: the speed-cap arm (original keeps k in st(0) and pops at the merge: float/double k, local outside the if, `speed = cap/speed` all give fmul-consuming + jmp; double speed breaks the fcom), case-body nl/n copies (original copies n y/z twice, by-value PV sum 3635 bytes), v0.x/z + p operand order (compiler canonicalises), zero reused for later .y stores (3573-3593 bytes, worse).
+// 2026-12-06 (merge review): the double field reads (dist0/dist1), `double zero` holder, Len2D double parameter and double sz/nz/width temps were dropped as steering for a partial gain; merged without them: 3568 bytes (orig 3592), 2789 -> 2525 differing, insdiff --norm 839 -> 781 changed lines. The agent's full version (2307 bytes, 3601) used them.
 float AIDriver::FUN_0049e3d0()
 {
     Vec3 n;
     Vec3 side;
     Vec3 p;
-    Car* car = player->car;
 #define sp (*(AiSpline*)&unk134)
     unk28 = 0;
+    Car* car = player->car;
     AiPath* path = player->FUN_00491e10();
     AiSegment* cur = path->At(player->unk1a7c);
     AiSegment* next = path->At(player->unk1a7c + 1);
@@ -994,10 +988,11 @@ float AIDriver::FUN_0049e3d0()
     // Where the car will be in 1.43 seconds (horizontal speed capped at 15).
     CarBody* body = car->body;
     p.x = body->velocity[0];
+    float xx = p.x * p.x;
     p.y = body->velocity[1];
     p.z = body->velocity[2];
     p.y = 0;
-    float speed = (float)sqrt(p.x * p.x + p.z * p.z);
+    float speed = (float)sqrt(xx + p.z * p.z);
     if (speed > DAT_00500d08) {
         float k = DAT_00500d08 / speed;
         p.y = 0;
@@ -1028,34 +1023,34 @@ float AIDriver::FUN_0049e3d0()
     // The segment is three pieces: a -> u0, u0 -> u1, u1 -> b; find the n p on each.
     Vec3 v0;
     v0.x = u0->x - cur->a->x;
-    v0.y = DAT_004e134c;
     v0.z = u0->z - cur->a->z;
+    v0.y = 0.0f;
     float len0 = (float)sqrt(v0.z * v0.z + v0.x * v0.x);
     FUN_004b3dd0(&p, (Vec3*)cur->a, &v0, &n);
     SubV(&n, &p, &v0);
-    v0.y = DAT_004e134c;
+    v0.y = 0.0f;
     Vec3 v1;
     v1.x = u1->x - u0->x;
-    v1.y = DAT_004e134c;
     v1.z = u1->z - u0->z;
+    v1.y = 0.0f;
     float len1 = (float)sqrt(v1.z * v1.z + v1.x * v1.x);
     FUN_004b3dd0(&p, u0, &v1, &n);
     SubV(&n, &p, &v1);
-    v1.y = DAT_004e134c;
+    v1.y = 0.0f;
     Vec3 v2;
     v2.x = ((Vec3*)cur->b)->x - u1->x;
-    v2.y = DAT_004e134c;
     v2.z = ((Vec3*)cur->b)->z - u1->z;
+    v2.y = 0.0f;
     float len2 = (float)sqrt(v2.z * v2.z + v2.x * v2.x);
     FUN_004b3dd0(&p, u1, &v2, &n);
     SubV(&n, &p, &v2);
-    v2.y = DAT_004e134c;
+    v2.y = 0.0f;
 
     // Gap between this segment's end and the next segment's first corner.
     Vec3 gap;
     gap.x = ((Vec3*)&next->unk28[0])->x - ((Vec3*)cur->b)->x;
-    gap.y = 0.0f;
     gap.z = ((Vec3*)&next->unk28[0])->z - ((Vec3*)cur->b)->z;
+    gap.y = 0.0f;
     float lenGap = (float)sqrt(gap.z * gap.z + gap.x * gap.x);
     float total = len2 + len1 + len0;
 
@@ -1174,7 +1169,7 @@ float AIDriver::FUN_0049e3d0()
     // Blend the node values and take the line direction.
     AI_FLOAT(0x24) = (DAT_004e1348 - AI_FLOAT(0x2c)) * cur->a->unk24 + cur->b->unk24 * AI_FLOAT(0x2c);
     *(int*)((BYTE*)this + 0xec) = cur->unk14;
-    SubV(&unk14c, &unk140, &unk60);
+    SetV(*(Vec3*)&unk60, *(Vec3*)&unk14c - *(Vec3*)&unk140);
     unk48.y = 0;
     side.x = unk60.z;
     side.z = -unk60.x;
@@ -1209,10 +1204,9 @@ float AIDriver::FUN_0049e3d0()
     n.z = n.z * kN;
     unk34 = *(volatile float*)&n.y * forward.y + n.z * forward.z + n.x * forward.x; // original keeps the n.y (= 0) term
 
-    pos = (Vec3*)player->car->body->position;
-    SubV(&unk3c, pos, &unkc8);
+    SetV(*(Vec3*)&unkc8, *(Vec3*)&unk3c - ((CarBodyV*)player->car->body)->position);
     ((Vec3*)&unkc8)->y = 0;
-    SubV(&unk140, pos, &unkd4);
+    SetV(*(Vec3*)&unkd4, *(Vec3*)&unk140 - ((CarBodyV*)player->car->body)->position);
     ((Vec3*)&unkd4)->y = 0;
     return DAT_004e134c;
 }

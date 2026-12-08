@@ -129,19 +129,8 @@ static inline void ClearVector(Vec3& v)
 }
 
 // FUNCTION: RALLYTROPHY 0x46c2c0
-// Was: NONMATCHING 317/317, 8 bytes (normal.y store before pop edi).
-// 2026-12-04 rung 9: exact. normal set by one SetVector(v, x, y, z) helper (x, z, y) and forceA by ClearVector (z, y, x); either helper alone stays at 8-17 bytes (~1180 variants: per-component helpers, volatile z/x/touching, y position grids).
-// 2026-12-04 rung 7: 144 x/z/y statement-position grids (best still 8), y via Wheel* helper, second __forceinline helper, local/pointer/int/double forms of y (66), chained/reversed touching/active, forceA, surface/steer, unk318/31c orders: no byte below 8.
-// 2026-12-03: ehmap shows nothing missing (vec124 and normal/params/forceA/torqueB already typed); x/z swap or chained, `float one` y, early y: 10-66 B, no gain (still 8).
-// 2026-11-18: F11 chains (x=z=0 either order, y before/after), x/z helper with plain y (66 bytes: y sinks to the very end, pop edi before x/z), y at every later position, y grouped in helper with x/z/touching/active, Z-only helpers, y via float& / One(): all 8 bytes (helper y) or 66 (plain y); none moved pop edi past one store.
-// 2026-11-16 round 12: SetNormalY moved to every later statement position (2-3 insns worse), helpers for x/z, y+touching/active, flat/volatile y at every position: none beat 1 insn. pop edi always lands right after the y store (original: after z, before y).
-// 2026-11-16: normal.y via inline SetNormalY (no volatile) 27 bytes/2 insns -> 8 bytes/1 insn; only the y store still lands before pop edi (original after). Vec3 ctor (init list 11 insns, body temp 15), flat x/y/z permutations, helper/reference/pointer forms all 2+ insns.
-// 2026-11-12: the early ecx reload is the epilogue's fs:0 restore load; the original schedules it before the x/z stores and the y=1 store after pop edi. Whole-vector forms (inline Set helper, Vec3(0,1,0) temporary or named copy, static const, x/y/z orders) are 2 insns or worse (temporaries add a 16-byte stack copy).
-// Same size (317). Making only normal.y volatile reduces the mismatch from 66 to 27 bytes, but the target reloads ecx
-// before the three stores and pops edi between z and y; this build reloads ecx and pops edi afterward. Volatile x or z
-// individually, with y volatile, leaves the 27-byte diff unchanged. Plain objcmp.
-// Tried 2026-10-30 night: volatile on x/z/y/touching/active in 14 combos plus reorders of the normal stores; best stays 27 bytes (y volatile only), none moves the ecx reload or pop edi.
-// Tried 2026-10-31 re-pass: ~20 more barrier variants (this-cast volatile on x/z/y, Wheel* volatile self, volatile touching/active, volatile dummy reads of x/touching, y moved after touching) all >= 2 insns/27 bytes or worse; permute.py -r 40 stayed at (2, 27); ecx reload + pop edi still land after the y store.
+// normal is set by one SetVector(v, x, y, z) helper (x, z, y) and forceA by ClearVector (z, y, x); both are needed.
+// History: analysis/history/unk_46c2c0.md
 Wheel::Wheel()
 {
     tire.SetParent(this);
@@ -264,6 +253,8 @@ static inline void WheelAddTorque(float* t, const Vec3& v) { float x = t[0]; t[0
 // force with a friction-circle limit, low-speed stiction, and the reaction applied to the car body.
 // 2026-12-05 (math.h f-wrapper sweep): 2857 -> 2847 bytes, size 3509 -> 3505 (orig 3573), 553 -> 545 insdiff lines: sqrtf/sinf/cosf/atanf for 11 of 12 `(float)sqrt/sin/cos/atan(..)` sites (greedy over singles; the remaining (float)atan site stayed). Not exact.
 // 2026-12-05 (asm->inline-helper sweep): inertia transform and cross as X87Xform/X87Cross calls with direct arguments (the point2/matrix2/result2 and a/b/result pointer locals were the hand-written parameter homes): insdiff --norm 547 -> 491 lines, 2847 bytes / 3505 size unchanged; WHEEL_XFORM_ROW/WHEEL_CROSS macros dropped. Not kept: X87XformT for the contact point (547, 3508), a file-local rotation helper for axle/forward (490 lines but 2854 bytes).
+// 2026-12-06 (structure pass): 2847 -> 2526 bytes, size 3505 -> 3515 (orig 3573), insdiff --norm 691 -> 578 lines. Worked: `vel` and `arm` declared at first use (EH state 4 now stored right before the FUN_004204f0 call, as in the original; states 4/6/8/0xb/0xd at the original sites), `arm` as a fieldwise Vec3 declared before the body->force adds (orig sequential x,y,z stores), `ld` as an address-taken float local (original keeps the load in a stack slot; the int form is 2851 bytes). Not kept: lon z held in a float local / ref temp (lon z is read straight from the call result in the original, never stored; every form gave 2524-2827 bytes but larger size), POD arm (EH state 0xc), WheelBody::velocity as Vec3, forceinline Vec3-returning arm helper (not inlined by MSVC6), Vec3 lon at first use (extra EH state), fabs CSE variants (original re-reads fabs(lonVel) in the slip-ratio division), params.z/rest/lonN operand-order variants (no change). Left: frame 0xf0 vs 0xe4 (arm is a separate slot; the original's arm shares the hidden-return temp slot), lon z kept in the x87 stack, localPos load order, fabs(lonVel) sharing.
+// 2026-12-06 (merge review): the agent's address-taken `float ld` pun (2526 bytes) was dropped as steering for a partial gain; merged without it: 3510 bytes, 2851 differing (positional), insdiff --norm 491 -> 390 changed lines.
 void Wheel::UpdateForces()
 {
     unk268 = unk264;
@@ -274,7 +265,7 @@ void Wheel::UpdateForces()
     unk308 = 0.0f;
     int ld;
     if (active != 0 && (ld = *(const int*)&load) > *(const int*)&kMinLoad) {
-        Vec3 lat, lon, contact, vel;
+        Vec3 lat, lon, contact;
 
         // Contact point and its velocity in world space.
         Vec3 localPos(*(Vec3*)position);
@@ -283,7 +274,7 @@ void Wheel::UpdateForces()
         const float* point = (const float*)&localPos;
         float* result = (float*)&contact;
         WHEEL_XFORM_ADD();
-        vel = *(Vec3*)body->velocity;
+        Vec3 vel = *(Vec3*)body->velocity;
         vel += body->FUN_004204f0(contact);
 
         // Wheel axle and forward axis in world space.
@@ -492,10 +483,14 @@ void Wheel::UpdateForces()
         F.x = lat.x * latForce + lon.x * lonForce;
         F.y = lat.y * latForce + lon.y * lonForce;
         F.z = lat.z * latForce + lon.z * lonForce;
+        Vec3 arm;
         body->force[0] = F.x + body->force[0];
         body->force[1] = F.y + body->force[1];
         body->force[2] = F.z + body->force[2];
-        WheelAddTorque(body->torque, FUN_004203e0(F, Vec3(contact.x - body->centre[0], contact.y - body->centre[1], contact.z - body->centre[2])));
+        arm.x = contact.x - body->centre[0];
+        arm.y = contact.y - body->centre[1];
+        arm.z = contact.z - body->centre[2];
+        WheelAddTorque(body->torque, FUN_004203e0(F, arm));
         unk2e4 = load * S->grip;
     } else {
         unk2f4 = unk2f8 = unk314 = unk310 = unk30c = params.z = torqueB.x = torqueB.y = torqueB.z = unk2e4 = forceA.x = forceA.y = forceA.z = 0.0f;
@@ -516,13 +511,10 @@ static float Pacejka(float x, float B, float C, float D, float E)
 
 // original: FUN_0046d5d0
 // FUNCTION: RALLYTROPHY 0x46d5d0
-// Was: NONMATCHING 281/281 bytes, 2 differing (2026-12-04): brakeTorque/wheelTorque spill slots swapped.
-// 2026-12-04 rung 9: exact. The "swapped slot" was a semantic bug: the original's in-branch fadd/fstp [esp+8] (after push edi) is the I slot, so the drivetrain term adds to the inertia, not to wheelTorque.
-// Was: built 281 vs original 281 bytes, 22 differing: original reads car->0x130 before the fstp and keeps lea edi; the zero-spin
-// branch is emitted first in the original (here last); original copies inertia/extraTorque into locals up front.
-// 2026-12-03b: 22 -> 18 bytes: af/as float temps with `af > as` fix the fabs load order and compare direction; left: stack slots of I/wheelTorque swapped, car->0x130 load/lea edi (20+ declaration/split-decl/helper variants no change).
-// 2026-12-04: 18 -> 2 bytes: ((WheelCar*)car)->drive used directly at both calls (no Drivetrain local/reference; fixes car->0x130 load + lea edi) and `I = 1.0f / I` reusing the inertia local (fixes I/wheelTorque slots); left: brakeTorque/wheelTorque spill slots swapped (0xc vs 8; decl order, += forms, expression forms no change).
-// 2026-12-03: tried fabs(f) inline/af/as temps, !(>=)/swapped compares, declaration orders of I/wheelTorque/brake, Drivetrain* instead of reference: all >= 22 bytes.
+// ((WheelCar*)car)->drive is used directly at both calls (no Drivetrain local); `I = 1.0f / I` reuses the inertia
+// local.
+// The in-branch drivetrain term adds to the inertia I, not to wheelTorque.
+// History: analysis/history/unk_46c2c0.md
 void Wheel::IntegrateSpin(float dt)
 {
     float brakeTorque = extraTorque;

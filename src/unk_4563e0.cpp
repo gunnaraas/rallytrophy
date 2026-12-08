@@ -228,25 +228,11 @@ done:
 }
 
 // FUNCTION: RALLYTROPHY 0x456820
-// Was: NONMATCHING. Same size (442), 4 differing bytes: in the smoothLook update the original schedules `push ebp` (the &smoothEye argument of the
-// following `*pos + smoothEye`) before the fadd of y, we after it. Tried struct-copy vs G1_Set for eye/look, pos local vs body->position.
-// Today: tools/permute.py 30 rounds found nothing under 4 bytes; temp Vec3/reference temps, operand-swapped adds, const pos, alias refs, interleaved update/set order (g0-g7, h0-h5) all >= 4.
-// 2026-12-03b: ~17 more forms (Ease/Place forceinline helpers, pos as body->position/ref/pointer-walk, e/l declared in swapped order, const-ref smooth*, 1.12 levers) all >= 4 bytes; still only the `push ebp` slot.
-// 2026-12-04 (rung 5): ~150 hand forms (update as +=/component-wise/ref/temp x set as G1_Set/assign/temp/component, k as local/double, operand-swapped sets, interleaved order) all >= 4 bytes (best is the current source); permute.py 15+ rounds also stayed at 4.
-// 2026-12-04 (rung 6): ~70 more compiles, all >= 4 bytes: Vec3::operator+= as void/forceinline/x=x+o.x/array/by-value/out-of-line, free AddTo/Ease/Set helpers (inline and forceinline, ref/pointer/3-arg), member refs/pointers as locals, temps for *pos+smoothEye, swapped statement order, function moved before 456780/4566e0/after 4569e0 (predecessor), early-return form, pow temp forms. Only the `push ebp` slot ever differs; header operator lever and predecessor are dead.
-// 2026-12-04 (rung 9): 1.00 (0x450930, v100.py also pulls in the tail of 456780) has the same `push ebp` slot with
-// members 4 lower, so this is a pure source-shape tie; EH map matches. A 40-line standalone repro gives the same 4 bytes;
-// ~1400 repro compiles (3888-way knob grid: +=/G1_Set/pos/get/decl/dt/cond forms, views, arrays, operator=, refs,
-// friend +=, context symbols, RTM compiler) never gave the original slot with identical bytes elsewhere. Only loads
-// from a named stack temp (not via eax) move it.
-// 2026-12-04 (rung 10): exact. The slot is not a tie: VC6's /G6 scheduler places `push ebp` at a time that depends on
-// how many instructions the block held before it (each extra instruction anywhere earlier in the block moves the push
-// one slot up; an extra Get argument or a dummy store both give the original slot). The original block was one
-// instruction longer at scheduling time: `dt = (float)pow(stiffness, dt); dt = 1.0f - dt;` (two statements) presumably leaves a
-// store/reload of dt that is removed after scheduling (inferred, not observed). Flags, Vec3 operator shapes and no-code statements do not move it.
 // original: FUN_00456820
 // Cheap per-frame follow: eases the smoothed eye/look offsets towards the preset's offsets (relative to the car) by
 // 1 - stiffness^dt, then places the camera at the car position plus the smoothed offsets.
+// Keep `dt = (float)pow(stiffness, dt); dt = 1.0f - dt;` as two statements: it moves the scheduler's `push ebp` slot.
+// History: analysis/history/unk_4563e0.md
 void ViewManager::FUN_00456820(float dt)
 {
     G1_Body* body = ((G1_Car*)target)->body;
@@ -453,7 +439,7 @@ public:
     __asm fstp dword ptr [eax+4]
 
 // dst = a x b of three-float vectors (inline assembler in the original).
-#define G2_CROSS() \
+#define G2_CROSS_OF(dst, b, a) \
     __asm mov ecx, a \
     __asm mov edx, b \
     __asm mov eax, dst \
@@ -477,6 +463,8 @@ public:
     __asm fstp dword ptr [eax] \
     __asm fstp dword ptr [eax+4] \
     __asm fstp dword ptr [eax+8]
+
+#define G2_CROSS() G2_CROSS_OF(dst, b, a)
 
 // Near planes of the camera modes: file-scope constants (loaded from memory in the original).
 static const float G2_kNearRigid = 0.1f;   // 0x4e1b48
@@ -527,14 +515,16 @@ inline float G2_NormLen(float* p)
 // Tried 2026-10-30 night: savedPos store order, int-copy temps, volatile barriers, pos/matrix local order/macros, hoisted locals; only z-before-y savedPos helped (422->419); frame slots (matrix/pos spills at -0x20/-0x30, 12-byte local at -0x48) still differ.
 // Re-pass 2026-11-01: 11 prologue variants (px/py/pz locals, int-copy temps, volatile dt/savedPos stores, decl order); best 413 vs 419 baseline but size 3496, none matched; ~415 insns differ, far beyond permuter range, root cause is frame-slot/regalloc layout of whole function.
 // Pass 2026-11-13: 396 -> 342 insns differ, size 3492 -> 3505 (loop walks cam with cp++, G2_NormLen keeps the view-8 sqrt live (fdiv form), matrix declared after savedPos stores, trace declared before cam, c built member-wise with member-wise sph.center; still open: d/c fp-forwarding order of c.y/c.z adds, trace/cam esi/ebx swap, frame slots of pos/matrix/this).
+// Pass 2026-12-06 (rung 10): 3505 -> 3486 bytes (orig 3489), 513 -> 402 differing lines. The inline-asm blocks name the live locals directly (G2_CROSS_OF(row0, row2, up): the original's asm operands are the row/up variables in their own frame slots, not per-block a/b/dst copies, which cost ~20 bytes); view 6 builds row2 from float components (fld/fst, not an int struct copy) then subtracts pos; trans/mtx/point/result declared in the original's slot order; savedPos x,z,y then dt. Still open: dt/matrix/trans frame slots ([ebp+8] reuse), early y load in the prologue, view-8 normalise, look-at crosses (not yet converted to named operands).
+// 2026-12-06 merge review: view 6 spells its rows uniformly as &V->matrix[0/4/8] (404 norm lines); the agent's `row0 = matrix` (the local alias) with rows 1-2 via V->matrix gave 402, and all three via the local alias 710.
 #define V ((G2_View*)this)
 void ViewManager::FUN_00456b10(float dt)
 {
     float* pos = (float*)&V->pos;
     V->savedPos.x = pos[0];
-    V->dt = dt;
     V->savedPos.z = pos[2];
     V->savedPos.y = pos[1];
+    V->dt = dt;
     float* matrix = V->matrix;
     memcpy(V->prevMatrix, matrix, sizeof(V->matrix));
     if (V->flag1e0) {
@@ -734,44 +724,36 @@ void ViewManager::FUN_00456b10(float dt)
         if (V->view == 6) {
             // Rigid mounted camera looking at the car's target point.
             G2_Body* body = V->car->body;
+            const float* trans = (const float*)&body->pos;
+            const float* mtx = body->matrix;
             const float* point = (const float*)&CameraTable::presets[6].position;
             float* result = pos;
-            const float* mtx = body->matrix;
-            const float* trans = (const float*)&body->pos;
             G2_TRANSFORM_ADD();
-            float* row0 = &matrix[0];
-            float* row1 = &matrix[4];
-            float* row2 = &matrix[8];
-            *(Vec3*)row2 = V->target;
+            float* row0 = &V->matrix[0];
+            float* row1 = &V->matrix[4];
+            float* row2 = &V->matrix[8];
+            row2[0] = V->target.x;
+            row2[1] = V->target.y;
+            row2[2] = V->target.z;
             V->nearPlane = G2_kNearRigid;
-            *(Vec3*)row2 -= *(Vec3*)pos;
+            row2[0] -= pos[0];
+            row2[1] -= pos[1];
+            row2[2] -= pos[2];
             G2_Normalize(row2);
             const float* up = &body->matrix[4];
             float dot = row2[0] * up[0] + row2[1] * up[1] + row2[2] * up[2];
             if ((float)fabs(dot) < 0.9f) {
-                float* dst = row0;
-                const float* b = row2;
-                const float* a = up;
-                G2_CROSS();
+                G2_CROSS_OF(row0, row2, up);
                 G2_Normalize(row0);
             } else if (dot < 0.0f) {
-                float* dst = row0;
-                const float* b = row2;
                 const float* a = &body->matrix[8];
-                G2_CROSS();
+                G2_CROSS_OF(row0, row2, a);
             } else {
                 Vec3 neg = -*(Vec3*)&body->matrix[8];
-                float* dst = row0;
-                const float* b = row2;
                 const float* a = &neg.x;
-                G2_CROSS();
+                G2_CROSS_OF(row0, row2, a);
             }
-            {
-                float* dst = row1;
-                const float* b = row0;
-                const float* a = row2;
-                G2_CROSS();
-            }
+            G2_CROSS_OF(row1, row0, row2);
             return;
         }
     }
@@ -780,9 +762,9 @@ void ViewManager::FUN_00456b10(float dt)
         pos[0] = V->camPos.x;
         pos[1] = V->camPos.y;
         pos[2] = V->camPos.z;
-        float* row0 = &matrix[0];
-        float* row1 = &matrix[4];
-        float* row2 = &matrix[8];
+        float* row0 = &V->matrix[0];
+        float* row1 = &V->matrix[4];
+        float* row2 = &V->matrix[8];
         *(Vec3*)row2 = V->target;
         float up[3];
         up[0] = 0.0f;
@@ -924,11 +906,10 @@ struct G3CameraView {
     __asm fstp dword ptr [eax+4]
 
 // FUNCTION: RALLYTROPHY 0x4578c0
-// forward/right are two float[3] locals (0x28 frame), presets[v->view] is indexed directly, and fwd[2] is read through
-// volatile for the fld/fld st(0) squares. What made it exact (2026-11-11): each G3_TRANSFORM sits in its own inner
-// block with its own trans/matrix/point locals (slots follow declaration order within the block); statement orders
-// found by permute.py (eye assigned before the second block, fwd[2] before fwd[0], right[2] before right[0]); and the
-// first product of look[2] in a named temporary, which makes it the first term loaded.
+// forward/right are two float[3] locals, presets[v->view] is indexed directly, fwd[2] is read through volatile.
+// Each G3_TRANSFORM sits in its own inner block with its own locals; keep the permute-found statement orders
+// and the first product of look[2] in a named temporary.
+// History: analysis/history/unk_4563e0.md
 void ViewManager::FUN_004578c0(float* eye, float* look)
 {
     G3CameraView* v = (G3CameraView*)this;
@@ -1075,6 +1056,8 @@ void FUN_00457b10()
 // the add among the copies, split/two-step adds.
 // original: FUN_00458150 (thiscall that never reads this; the fixed in-car camera, preset 7)
 // Preset 7 follows the viewport position: position = pos, look-at = pos + the configured Camera7 look-at (saved at load).
+// 2026-12-06 (rung 10, fresh eyes): still 100/9. Orig order: lookAt1=y, pos0=x, lookAt0=x+a, lookAt2=z (via eax), fstp st(0), pos1=y, fld lookAt1, pos2=z; ours pops before the lookAt2 store and stores pos1 after the fadd. No effect: chained z stores (13/22), commuted adds, z/y float locals (96 bytes), z-first adds (20), pos1 after lookAt2 (103/7).
+// 2026-12-06 exhaustive order sweeps (try_variants): all 720 orders of the six copy stores (best at size: the current L0 P0 L1 P2 P1 L2, 9 bytes; L0 P0 L1 L2 P2 P1 gives 5 bytes at 103), then 144 tails (6 add orders x {no local, `a` for x, `x = x + c` form, a/b/c locals} over the 6 best orders): nothing below 9 at 100 bytes, and only the x-offset local (as now) keeps the size. The pos1 store / fstp st(0) placement is not a statement-order effect.
 void ViewManager::FUN_00458150(void* viewport)
 {
     const Vec3* pos = (const Vec3*)viewport;

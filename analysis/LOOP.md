@@ -22,6 +22,12 @@ every rung; creativity goes into how the C++ is written and built, never into dr
   analysis/PROGRESS.md, updates the PR description with totals, and merges the PR if its checks pass and the last
   full match run was clean. Then it branches `loop-<YYYYMMDD>` from the new main, opens a new draft PR, and goes on.
 
+## History notes
+Notes on NONMATCHING functions stay in the source (agents read them to avoid repeats). When a function becomes exact,
+its attempt history moves verbatim to `analysis/history/<file>.md` under its address at merge time, and the source keeps
+only the why-it-matches notes (levers whose removal breaks the match, SYMBOL/original/fakematch lines, a behaviour line)
+plus `// History: analysis/history/<file>.md`. Done for all 216 exact functions with history on 2026-12-06 (1,584 lines).
+
 ## The ladder
 Pick targets from the lowest rung that still has an untried function (no ledger line at that rung). When a rung
 has gone a full iteration with no exact match and no byte gain, or two iterations in a row with no exact

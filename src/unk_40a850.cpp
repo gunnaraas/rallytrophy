@@ -60,37 +60,46 @@ inline void SetFi(float* f, int x, float y, int z) { *(int*)&f[0] = x; f[1] = y;
 // Tried 2026-10-31: ~25 variants; in-place Vec3 copy-then-modify (lo/hi/ax/ay/az as the original's int copies), volatile this/list spill slots, l->items[i]->state re-read, car-first decl order took 417->405 insns; still differs: original keeps i/hit in stack slots with this=esi/list=edi, and slot order of lo/hi/ax/ay/az/v0/w0 plus FPU scheduling.
 // Tried 2026-11-01 re-pass: fixed four float-sum associations to the original's fadd order (distance x2+z2+y2, sphere radius x2+z2+y2, velocity and angular delta sums z+y+x; products already read the right fields); 12 more variants (volatile this/list, decl orders, per-axis deltas, it->state) best 405->400; still differs: original frame 0xc4 vs ours 0xbc, this/list/i/hit spilled to slots, and FPU scheduling.
 // Pass 2026-11-13: 239 -> 222 insns differ (2040 -> 2088 vs 2098 bytes): ax group as hoisted sum (t = mn+ax, then pick mn/mx), m declared right after bx, m2 as z2+y2+x2 with m2 > 0.1f, SetFi int-copy store for force += g, b copied per component between vel reads; open: ay/az groups (original hoists fld ay before the sign test), list/this single spill store (ours has an extra), FUN_004ad1d0 arg-1 spill, ang load register order.
+// Rung 10 2026-12-06: `float* propBox = (float*)a->box + 1;` before the FUN_004ad1d0 call (original computes the first box pointer ahead and
+// spills it) 1475 -> 1472. Ruled out (all worse, 1630-1710): dropping the volatile hold (VC6 then re-reads this->list instead of spilling it, and
+// CSEs &list->items into a temp), `self`/`this`, a forceinline Count()/HitCars(self, list) helper, a volatile-read init of the list local,
+// declaring the list after hit/i, a Live(item) helper for the state tests, a separate item temp, a Neg(float) sign helper (+43 bytes by value).
+// Open: the original keeps `this` and the list in two named homes (-0x44/-0x54) with no third volatile slot; ay/az sign tests hoist `fld ay`.
+// Behaviour: tumbling prop. Each step it collects the cars (carList items) whose body overlaps it (box test FUN_004ad1d0 + contact 0x41d7d0), counts hits and
+// marks the prop active; while active it sweeps the oriented box's AABB into the shared query, applies gravity (mass * -14.715 = 1.5 g) and drag
+// (speedSq * k along -dir), integrates/collides/responds, and goes inactive once velocity and its change are below 0.001 or after 30 s.
 // original: FUN_0040a850
 void U40A850Prop::Fn(int dt)
 {
-    U40A850List* l = list;
+    U40A850List* carList = list;
     time += dt;
     U40A850Prop* self = this;
-    U40A850List* volatile lv = l;
-    int hit = 0;
+    U40A850List* volatile carListHold = carList;
+    int hits = 0;
     int i = 0;
-    if (0 < l->items.Size()) {
+    if (0 < carList->items.Size()) {
         do {
-            U40A850Item* it = l->items[i];
-            if (l->Accept(it) && l->items[i]->state != 3 && l->items[i]->state != 2) {
+            U40A850Item* it = carList->items[i];
+            if (carList->Accept(it) && carList->items[i]->state != 3 && carList->items[i]->state != 2) {
                 U40A850Car* car = it->car;
                 U40A850Body* a = body;
                 U40A850Body* b = car->body;
                 Vec3 d = *(Vec3*)a->pos; d -= *(Vec3*)b->pos;
-                float q = d.x * d.x; q = d.z * d.z + q; q = d.y * d.y + q;
-                if (q <= 1000.0f) {
-                    if (FUN_004ad1d0((float*)a->box + 1, (float*)b->box + 1, a->mat[0], b->mat[0], a->pos, b->pos)) {
+                float distSq = d.x * d.x; distSq = d.z * d.z + distSq; distSq = d.y * d.y + distSq;
+                if (distSq <= 1000.0f) {
+                    float* propBox = (float*)a->box + 1;
+                    if (FUN_004ad1d0(propBox, (float*)b->box + 1, a->mat[0], b->mat[0], a->pos, b->pos)) {
                         car->applied = 1;
                         if (it->flag48 == 0 && a->FUN_0041d7d0(b, 1)) {
-                            hit++;
+                            hits++;
                             car->hits++;
                         }
                     }
                 }
             }
             i++;
-        } while (i < lv->items.Size());
-        if (hit) {
+        } while (i < carListHold->items.Size());
+        if (hits) {
             self->active = 1;
             self->time = 0;
         }
@@ -155,14 +164,14 @@ void U40A850Prop::Fn(int dt)
         c->dt = (float)dt * 0.001f;
         Vec3 g(0.0f, c->mass * -14.715f, 0.0f);
         SetFi(c->force, *(int*)&c->force[0], c->force[1] + g.y, *(int*)&c->force[2]);
-        Vec3 n = *(Vec3*)c->vel;
-        float m2 = n.z * n.z + n.y * n.y + n.x * n.x;
-        if (m2 > 0.1f) {
-            float inv = 1.0f / (float)sqrt(n.x * n.x + (n.z * n.z + n.y * n.y));
-            n.x = inv * n.x;
-            n.y = n.y * inv;
-            n.z = n.z * inv;
-            UPod r = ((UV3*)&n)->Mul(-(m2 * k));
+        Vec3 dir = *(Vec3*)c->vel;
+        float speedSq = dir.z * dir.z + dir.y * dir.y + dir.x * dir.x;
+        if (speedSq > 0.1f) {
+            float invLen = 1.0f / (float)sqrt(dir.x * dir.x + (dir.z * dir.z + dir.y * dir.y));
+            dir.x = invLen * dir.x;
+            dir.y = dir.y * invLen;
+            dir.z = dir.z * invLen;
+            UPod r = ((UV3*)&dir)->Mul(-(speedSq * k));
             c->force[0] += r.x;
             c->force[1] += r.y;
             c->force[2] += r.z;

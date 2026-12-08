@@ -6,6 +6,11 @@
 // const_iterator() (0x49b540) while we inline it, so the zero register (ebx vs edx) and EH state 0xa differ.
 // 2026-12-03 tried without gain: #pragma inline_depth 1-4 (502/521 bytes), earlier pop_front/const_iterator uses in the TU,
 // auto_inline(off) dummy, extra inline load (no size-budget effect).
+// 2026-12-06 (rung 10, Sonnet): 521/515 -> 515/515, 406 -> 27 differing. The out-of-line const_iterator() call is an
+// inline-budget effect: 10 or more discarded inlinable calls anywhere in the ctor (position does not matter, 9 do not
+// work) make VC6 inline one fewer deque iterator ctor, as the original does. Zeroing m_speech with a plain loop
+// (rep stos with edi set up first) got 39 -> 27 with that steer, but 406 -> 409 without it, so memset stays. Left: rep stos should follow the EH state store (0xb) and `mov ecx,esi`
+// for Startup() should come 5 stores later. Not exact, so the ten discarded `m_voices.size();` calls were NOT merged (AGENTS.md: no steering in inexact functions); without them 521/515.
 // original: T_56b0b0::T_56b0b0
 T_56b0b0::T_56b0b0()
 {

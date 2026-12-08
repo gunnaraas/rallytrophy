@@ -178,11 +178,9 @@ void SkidMarks::Reset()
 }
 
 // FUNCTION: RALLYTROPHY 0x474600
-// Was: built 157 vs original 165 bytes: the original keeps a zero in esi (xor esi,esi; cmp active/head against it, 3 stores,
-// prev = esi) with edi for the pointer temps; the compiler folds the constant. Tried zero locals/chained stores.
-// 2026-12-04: ~30 more variants (int/pointer/unsigned zero locals, double/chained/conditional defs, loop/goto/do-while, forceinline helper with a zero parameter, int-bits lastLength store) all fold to the same 157-byte build; VC6 propagates every provably-zero local into immediates, so zero stays in edx.
-// 2026-12-05 (rung 10): exact with the statement order `count--; head--; cur--; prev--;` (all 24 orders tried). head-- before the pointer steps keeps the decremented head live in eax up to `if (head < 0)`, so the count temp takes edx and the compiler's zero constant is pushed to esi: the "zero register" was never a source variable.
-// Drops the current segment from the ring when it is no longer than the minimum mark length, then clears the state.
+// Keep the statement order `count--; head--; cur--; prev--;` (head-- first keeps head live in eax). Drops the current
+// segment from the ring when it is no longer than the minimum mark length, then clears the state.
+// History: analysis/history/unk_4741a0.md
 void SkidMarks::Expire()
 {
     if (active != 0 && lastLength <= DAT_004e1b9c) {
@@ -360,12 +358,9 @@ typedef void Generated_474c20();
 typedef void Generated_474c40();
 
 // FUNCTION: RALLYTROPHY 0x474a80
-// Was: 401/401 bytes, 6 differing: depth sum terms load z,y,x where the original loads y,x,z (its induction pointer is the y field); ~20 association/order forms tried.
-// 2026-12-03: `const Vec3& q = quad->position` for the sphere copy fixes the induction pointer (18 -> 13); float locals/double temps/p[-1] pointer/+= chains tried, none fix the term order.
-// 2026-12-04: `depth = a*y + b*x + c*z; depth += view[14];` (separate add) 13 -> 6; the compiler orders the x/z terms itself (all 5 source permutations give y,z,x; ~40 variants).
-// 2026-12-04 (rung 9): exact with the depth terms read through `quad->position.` at each use instead of the `q` reference (the sphere copy keeps `q`); x-through-quad only, s->v[0], double/float accumulators and forceinline ViewDepth helpers gave 6-140.
-// Evidence: ev_891367692d4806af0183bd305b094926435ef0d1cedc9f3f8ca0eb406ea0a6a6.
 // Cull each segment and submit its quad with depth accumulated in target y,x,z order.
+// The depth terms read `quad->position.` at each use instead of the `q` reference (the sphere copy keeps `q`).
+// History: analysis/history/unk_4741a0.md
 void SkidMarks::Render(RenderDevice* device, Camera* camera)
 {
     if (quality == 0)

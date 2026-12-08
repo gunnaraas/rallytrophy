@@ -305,8 +305,7 @@ public:
     float data[5];
 };
 // FUNCTION: RALLYTROPHY 0x42f360
-// 2026-12-04 rung 0: fixed relocation targets (BuildRects 546/168 -> 200/10 and BACKEDGE -> BACKY)
-// Evidence ev_29ac5b3fcfa6d3278d544d70d3f65371422aa2801be1541ea692ba9cf25081b4; exact 593-byte match.
+// History: analysis/history/unk_42e930.md
 void GameScreen24FC::BuildRects()
 {
     float top;
@@ -338,7 +337,7 @@ void GameScreen24FC::BuildRects()
 
 // original: FUN_0042f5c0
 // FUNCTION: RALLYTROPHY 0x42f5c0
-// 2026-12-04 rung 0: fixed relocation targets (6 DAT_0056aea8 sites: const first via static const H5d_RIGHT)
+// History: analysis/history/unk_42e930.md
 void GameScreen24FC::DrawField(int k)
 {
     TextRenderer* text = *(TextRenderer**)((BYTE*)m_game + 0x1390bc);

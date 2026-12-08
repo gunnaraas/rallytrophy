@@ -106,13 +106,9 @@ static __forceinline int* SpriteStates(Sprite* s)
 
 // original: FUN_00475b20
 // FUNCTION: RALLYTROPHY 0x475b20
-// Was: NONMATCHING, 219 bytes, 100 differing: layerCount reloaded only through a `Sky* s = this` alias (fakematch),
-// p0-p2 stored before the zero stores.
-// 2026-12-05 (rung 10): exact. VC6 keeps a store in source order (and the layerCount reload after it) when its address
-// comes from an inline function's returned pointer plus an offset, as with Sprite's SpriteColor operator float*. The
-// five parameters are an indexable SkyParams (operator float*): 100 -> 35 bytes, no alias needed. The 1.00 build
-// (0x46ffb0) has the same shape with its last state store (unk24 = 4) pinned the same way, so the last state store
-// before the parameters goes through such a pointer in both builds; its real type is unknown (SpriteStates steers it).
+// The five parameters are an indexable SkyParams (operator float*): the pointer-derived store keeps source order
+// and the layerCount reload after it.
+// History: analysis/history/unk_4758b0.md
 void Sky::AddLayer(const char* path, TextureLoader* loader, float p0, float p1, float p2, float p3, float p4)
 {
     SkyLayer& layer = layers[layerCount];
@@ -209,6 +205,12 @@ void Sky::Render(SkyDevice* device, Camera* camera)
 // 2026-12-03: hoisting camera->fov / eyePosition into locals, Camera& ref, early visibility load: no swap (fov hoist 1440 bytes, worse).
 // Tried before: Sub x2 via POD twin PV; Length sum order z,x,y; vw/vh/vx/vy permutations; iw/ih reorders; kEight global.
 // 2026-12-05 (math.h f-wrapper sweep): sqrtf/powf/cosf/sinf over 4 sites: no gain (powf 552 bytes same, sqrtf 1441-size 1439, worse); not kept.
+// 2026-12-06 (rung 10, Sonnet): 552 -> 549 by declaring tx before ty. Remaining hunks are all one cause plus its fallout:
+// orig this=ebx, eye/camera temp+layer pointer=esi (ours this+layer ptr=esi, temp=ebx), which also puts `mov bl,0xd` + the
+// state store inside the loop in orig. Tested, no swap: const Vec3* eye local, Camera* local, `register` on any local/param,
+// hasLens/prev load order, extra dead camera->fov read. Also: moving P/A/B (or A/B, or B) into the loop body = +8 bytes (1449);
+// tx/ty as const, inline (s*prev) twice (+17 bytes), v reused for s/ty, s function-level: all identical code. Orig keeps tx on the
+// FP stack with `fst s` + `fld s` for ty (ours dups s); orig y at [ebp+0x14] (dt slot), v/s/ty at [ebp+0x10] (world slot), ours reversed.
 void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
 {
     int hasLens = camera->hasLens;
@@ -286,8 +288,8 @@ void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
         if ((BYTE)c > 2) {
             float s = g * l->params[SkyParams::OffsetGain] + 1.0f;
             s = s * l->params[SkyParams::Scale] * 0.5f;
-            float ty = s * y;
             float tx = s * prev;
+            float ty = s * y;
             P.x = corner.x * l->params[SkyParams::Parallax] + half.x;
             P.y = corner.y * l->params[SkyParams::Parallax] + half.y;
             float ang = phase * l->params[SkyParams::RotationGain];

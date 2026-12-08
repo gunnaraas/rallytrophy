@@ -185,9 +185,10 @@ int GameScreen2DD4::Run(MenuGame* game)
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
 // FUNCTION: RALLYTROPHY 0x4267a0
-// Matched 2026-11-11: title colour through the inline SetColorObj(Color(...)) setter; where the item loop has a
-// (1, 1) scale object it is assigned in both arms of the selected test (reference-count slot rule, see NOTES).
 // original: FUN_004267a0.
+// Title colour goes through the inline SetColorObj(Color(...)) setter.
+// The item (1, 1) scale object is assigned in both arms of the selected test (reference-count slot rule, see NOTES).
+// History: analysis/history/unk_4266c0.md
 int GameScreen2DD4::Frame()
 {
     int done = 0;

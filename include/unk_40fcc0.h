@@ -3,6 +3,7 @@
 // Stage object-grid build (0x40fcc0): refreshes every scene object, then registers each object, trigger and
 // zone in the grid cell that contains it. Offsets from the pseudocode (analysis/range-409690.md, M5).
 #include <memory>
+#include <vector>
 #include "scene_object.h"
 #include <windows.h>
 #include "unk_481390.h"
@@ -24,12 +25,16 @@ struct GridPtrVec {
 };
 void __cdecl GridFree(void* p);                    // 0x4bd000
 
+// vector<GridRef*> with the out-of-line _Insert_n (0x4bc680) as a member.
+class GridRefVec : public std::vector<GridRef*> {
+public:
+    void Ins(iterator pos, int n, GridRef* const& x);  // 0x4bc680
+};
+
 struct GridCell {
-    BYTE pad0[0x64];
-    GridNodeRef** nodeFirst;                       // 0x64
-    GridNodeRef** nodeLast;                        // 0x68
-    BYTE pad6c[4];
-    GridPtrVec refs;                               // 0x70: first at 0x74, last at 0x78
+    BYTE pad0[0x60];
+    std::vector<GridNodeRef*> nodes;               // 0x60: first at 0x64, last at 0x68
+    GridRefVec refs;                               // 0x70: first at 0x74, last at 0x78
     BYTE pad80[0x90 - 0x80];
     GridPtrVec records48;                          // 0x90
     GridPtrVec records2c;                          // 0xa0
@@ -40,16 +45,11 @@ public:
     void Build();                                  // 0x40fcc0
     void FillCells();                              // 0x40f390
     BYTE pad0[0x68];
-    int alloc68;
-    SceneNode** objFirst;                          // 0x6c
-    SceneNode** objLast;                           // 0x70
-    BYTE pad74[0x130 - 0x74];
+    std::vector<SceneNode*> objs;                  // 0x68: first at 0x6c, last at 0x70
+    BYTE pad78[0x130 - 0x78];
     float radius;                                  // 0x130
-    int alloc134;
-    GridNodeRef** nodeFirst;                       // 0x138
-    GridNodeRef** nodeLast;                        // 0x13c
-    BYTE pad140[4];
-    GridPtrVec allRefs;                            // 0x144
+    std::vector<GridNodeRef*> nodes;               // 0x134: first at 0x138, last at 0x13c
+    GridRefVec allRefs;                            // 0x144
     BYTE pad154[0x188 - 0x154];
     float cellW;                                   // 0x188
     BYTE unk18c[4];

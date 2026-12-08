@@ -62,6 +62,7 @@ inline void CopyBits(Vec3* dst, const Vec3& src)
 // guard, `while (j--)` vertex loop (the SnowFall/RainEffect form): 482 -> 435 bytes differ, 1065 vs 1048.
 // 2026-11-13: triangleCount stored before vertexCount (original order): 59 -> 55 insns differ, 435 -> 423 bytes. Tried ~35 more: u2/v2 hoisted first (3 pairs, split 4th), EffectVertex* u2/v2 cursors, cursor order permutations (all worse); still differs: frame 8 bytes larger than the original (stack slots), vptr/new-size/state=9 hoisted to the top, spilled u2/v2 cursor stores.
 // 2026-11-16: one full initial-member inline helper and four contiguous store-group helpers are byte-neutral (423 bytes / 55 insns, 1065 vs 1048); no source change adopted.
+// Rung 10 2026-12-06 (analysis only, no source change): original loop head stores u2/v2 zeros for vertices 0-2 as three consecutive pairs (cursors kept in [esp+0x28]/[esp+0x10] with add [mem],0x2c), then colour/normal/u/v per vertex with the 4th u2/v2 stores trailing vertices 0 and 1, adds grouped after each vertex; ours merges cursor advances into +0x2c displacements. Prologue: original stores the vptr first and interleaves the two lea of the new size between zero stores (we hoist both ahead of the zeros and sink the vptr).
 CarRain::CarRain(int count)
 {
     savedTrunk.m[5] = savedTrunk.m[10] = savedTrunk.m[15] = savedTrunk.m[0] = 1.0f;
@@ -270,12 +271,11 @@ void CarRain::Init(RainScene* scene)
 
 // original: FUN_0046e1a0
 // FUNCTION: RALLYTROPHY 0x46e1a0
-// Was: 303 vs 303 bytes, 70 differing (earlier ~122): the scale chains scheduled earlier than the original's; int-word
-// copies, struct copy, K as global, statement interleavings and all 720 scale orders of f[0..5] failed.
-// 2026-12-04: matched. The block is a bounds struct copied by an inline member-wise operator= (house SceneBounds style,
-// points with their own operator=) and scaled with an inline CarPoint::operator*=(float). The source copies first and
-// then scales the radius: VC6 /Oa takes the operator='s store through its `this` and `bounds.radius` as unaliased and
-// schedules the radius scale ahead of the copy, so the original (and this build) lose the scaled radius.
+// Bounds struct copied by an inline member-wise operator= (SceneBounds style), then scaled by an inline
+// CarPoint::operator*=(float).
+// Copy first, then scale the radius: VC6 treats the stores as unaliased and schedules the radius scale ahead of
+// the copy.
+// History: analysis/history/unk_46d830.md
 void CarRain::SetBounds(CarBodyObject* body, CarBodyObject* trunk, CarBodyObject* hood)
 {
     bounds = body->bounds;
@@ -292,11 +292,8 @@ extern float DAT_004e1348;
 
 // original: FUN_0046e2d0
 // FUNCTION: RALLYTROPHY 0x46e2d0
-// 2026-12-03: `d->phase = (phase = step + d->phase)` + separate `left` counter -> 341 bytes, 7 differing bytes (only the spill order of the count vs `lea esi` is left; tried decl order, for(;;), --left>0, n as counter).
-// 2026-12-03 later: also tried bool recycle/`>=` form, left declared before d, n as counter (26 diff), phase hoisted out of loop, dropCount re-read for left, hoisted limit local: all 7 or worse.
-// Was 345 vs 341, ~250 differing. Earlier: same float-temp issue as WindowRain::Update (original: fst tmp; fstp [ebx]; fld tmp,
-// ours: fstp tmp + int-copy store), and the inlined Respawn vertex copies use different address-arithmetic order than the original.
-// 2026-12-04: matched (was 7 bytes): counted `for (int left = n; left; left--, d++)` instead of do/while (--left); the count spill now follows `lea esi`.
+// Use the counted `for (int left = n; left; left--, d++)` loop, not do/while: it fixes the count spill order.
+// History: analysis/history/unk_46d830.md
 void CarRain::Update(float dt)
 {
     float step = dt / DAT_004e1f38;

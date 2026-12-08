@@ -32,9 +32,9 @@ struct Holder6b0 {
 
 // FUNCTION: RALLYTROPHY 0x414330
 // SYMBOL: ??GScenePoint@@QBE?AU0@ABU0@@Z
-// The dead zero store (push ecx; mov [esp],0) is VC6's return-value flag for a returned object with a destructor:
-// this is ScenePoint::operator- (twin of operator+ at 0x419f00), not a float* Sub. 2026-12-03: exact.
-// Earlier: Sub(float* out, const float* other) built 0x1d vs 0x2b; dummy/volatile locals never placed the flag store.
+// ScenePoint::operator- (twin of operator+ at 0x419f00): the dead zero store is VC6's return-value flag for an
+// object with a dtor.
+// History: analysis/history/unk_414330.md
 ScenePoint ScenePoint::operator-(const ScenePoint& other) const
 {
     return ScenePoint(x - other.x, y - other.y, z - other.z);

@@ -212,9 +212,8 @@ struct FB3_Stats {
 
 // original: FUN_0044d260
 // FUNCTION: RALLYTROPHY 0x44d260
-// Matched 2026-11-11: the itoa buffer is `char buf[2]` at function scope (not in a nested block); that gives the
-// original slot map (buffer at esp+0x12, file at 0x18, magic at 0x1c). Per-branch `RaceMode* race` locals fix
-// the register allocation.
+// The itoa buffer is `char buf[2]` at function scope (original slot map); per-branch `RaceMode* race` locals.
+// History: analysis/history/unk_44d260.md
 void SaveGame::SaveSlot(int slot)
 {
     FillHeader();
@@ -480,6 +479,7 @@ fail:
 // 2026-12-04 (rung 10, ~650 compiles mostly batch): 26 -> 1 byte. The stats temp is ONE function-scope `FB3_Stats tmp` reused by the player copy and every AI copy (slot evidence: the original's player and AI copies use the same [esp+0x30]); that alone gives the 0x48 frame and the original slot order (cipher gets its own slot). Also dropped scaffolding with no byte effect: volatile read (an `int t` temp already blocks rep movs), `int n`, three per-block `s` locals, `zero` local, `base`/`car` pair. Left: the stage==1 loop's new-temp sits in race's slot [esp+0x18] instead of the cipher's [esp+0x28]. No effect on it (all exactly 1 byte): 256 combos of decl hoists (race/player/used/magic/ai/zero/inline decrypt), cipher scope/helper/file-block, loop1 forms (named ai, do/while, inline AddAI helpers), race copies, buffer-block forms. Slot packing is decided before register allocation (identical code, different packing), so the cause is an IR-level source shape not yet found.
 // 2026-12-04 (rung 10, SaveRelay pass, ~10 compiles): still 1 byte. /FAs map: the misplaced temp is $T for the stage==1 loop's `new Player` (shares race's slot -76 in ours, the cipher's -60 in the original). Probes: a race reference after the if/else (race home live across the loop) does NOT move it, so the sharing is not liveness of race's home; car/used/s declaration hoists, car read before the if (84), inverted if/else (508) no gain.
 // 2026-12-05 (last-mile, ~60 compiles): still 1 byte. A packing model that reproduces our layout AND a probe layout (race read from the global in the else loop: all three new-Player temps then share one slot): variables in descending reference count (ties: first reference); each takes the most recently created slot that is free over its lifetime, else a new slot; slots are laid out in creation order; an address-taken local (cipher, magic0/1) never shares. Under it the original needs the cipher's slot free for the stage==1 loop temp only (the first new-Player temp still goes to car's slot, the else-loop temp still gets its own). The original unwind map confirms state 1 (cipher) and state 3 (loop temp) both use ebp-0x3c. No form made the cipher slot shareable: 4-byte cipher class, no ctor / no dtor, expression temporary (1-byte temp lands at -81; 4-byte temp alone at -60), by-reference inline helper, if / do-while(0) block, function scope. No effect on the loop temp either: `player` reused for the AI players, function-scope `i`, braceless if/for, extra block, whole-loop / body inline helpers, declare-then-assign `ai`. Worse: tail or delete[] duplicated into both arms (977 / 438), loop from 1 (504), `FB3_Stats tmp` in the else block (26). v100.py / v100log.py: no 1.00 difference, no dropped logs.
+// 2026-12-06 (rung 1, ~14 compiles): still 1 byte. No gain: stage==1 loop through a global race read (worse, race reloaded into ecx not edi), named `np` / `r2` locals, `race->unk28` re-store after AddPlayer (717), cipher as expression temporary (31), one magic local (compile fail), tmp declared after DAT store, do/while loop.
 int SlotStore::LoadRelay()
 {
     FB3_Stats tmp;
@@ -597,17 +597,9 @@ int SlotStore::LoadRelay()
 
 
 // FUNCTION: RALLYTROPHY 0x44e3e0
-// Was: NONMATCHING
-// 2026-11-17 (~17 compiles, 41 insns unchanged): 10 size-sum groupings (canonicalised, never lea [ebx+ecx]), stage-store placement incl. a SetStage helper, hoisted out: no gain.
-// The original copies each per-player 10-dword block through a stack temporary (frame 0x3c); VC6 elides the temporary
-// here (no source form found), so the frame is 0x28 smaller; the rest of the body is the same shape.
-// Tried 2026-10-30 night: 14 variants (local/block-scope/volatile-pointer stats copies, struct assign vs memcpy, size-sum load orders); VC6 still reads the 2nd copy from the player block (not the stack temp) and spills the buffer differently, so 51 insns remain.
-// 2026-11-15 r18: `out = buffer + 0x5a5` hoisted above the header memcpy and `snap` taken right after the stage store (51 -> 41 insns differ, 616 -> 619 bytes); size-sum load order and stats stack temp (non-volatile forms are elided, 52) still open.
-// 2026-11-18: snap before stage store 62->76 norm (worse); n0 local/n1/n2/s01 sum forms all 62 (canonicalised); out after header memcpy 67; block1 `memcpy(.., n0*4); out += n0*4` (no n0<<=2) gives norm 50 but frame 0x40/627 bytes/raw 112 vs 82 (kept n0<<=2: 619 bytes).
-// Tried 2026-10-31 re-pass: 25 more variants (struct assign, by-value forceinline getter/param, SC copy-ctor class, volatile pointer/field barriers, per-player pointer local); only plain temps get elided (57 insns), volatile temp keeps 51, volatile self-store after memcpy 50 but still re-reads the player block for copy 2; remaining diffs are buffer spill [esp+0x5c] and size-sum load order (n2 loaded first here), too many for permute.
-// 2026-12-03: 10 more size-sum load orders (n1 first, all-locals, reassociated) and 5 stats-copy forms (struct assign, volatile pointer views, pointer local): no gain (42 insns, 619 bytes; non-volatile struct forms elide the temp -> 604 bytes).
-// 2026-12-03 follow-up: stats type with empty inline dtor (struct assign / memcpy / by-value getter, forceinline or not, 5 forms): dtor + assign still elided (604 bytes); getter forms keep the temp but VC6 re-reads the player block for copy 2 (627 bytes, 99 insns). No gain.
-// 2026-12-04 (rung 10, ~110 compiles): 402 -> 0 bytes, exact. Three source facts: (1) ONE function-scope `FB3_Stats tmp` filled by an element loop through a `Player* p` local and written with memcpy (the LoadRelay lever; memcpy/struct-assign into the temp is elided, the loop is turned into rep movs after the temp is fixed); (2) the three size blocks read `snap->size[k]` uniformly (no `n0` local: VC6 CSEs size[0] into ebx itself, giving the original `lea edx,[ebx+ecx]` sum); `out` taken after the header memcpy; (3) the snapshot pointer as a separate dword-offset statement before the stage store (fakematch-commented). No-ops: 12 size-sum orders, unsigned/sizeof types, slot forms, inline snapshot/stage helpers.
+// ONE function-scope `FB3_Stats tmp` filled by an element loop through a `Player* p` local, written with memcpy.
+// The three size blocks read `snap->size[k]` uniformly (no n0 local); `out` is taken after the header memcpy.
+// History: analysis/history/unk_44d260.md
 void SlotStore::SaveRelay(char level, char advance)
 {
     FB3_Stats tmp;
@@ -726,11 +718,8 @@ inline int FB1_Count(const PlayerVector& v) { return v.begin() == 0 ? 0 : (int)(
 
 // original: FUN_0044e960
 // FUNCTION: RALLYTROPHY 0x44e960
-// Was: 195/195 bytes, 22 differ: original keeps the game pointer in esi (loaded before the localPlayers branch) and stores +0x28 before +0x24; built reloads it into ecx.
-// 2026-12-03: tried game declared before/after count, temps for the two +1 values, 1+x, FB1_GAME inline, open-coded count: all 22 bytes.
-// 2026-12-03b: 28 more forms (game declared before race/after kind, v/i locals loaded first, CSE'd FB1_GAME->, value/index store order, ternary count): best 21 bytes; the orig game=esi/begin=ecx register split never appears (we put begin in esi).
-// 2026-12-04 (rung 7): exact. Reading the two career counters through one int* (position[0], position[1]) moves the game
-// pointer into esi; the member-by-member form left it in ecx (22 bytes).
+// Read the two career counters through one int* (position[0], position[1]): that keeps the game pointer in esi.
+// History: analysis/history/unk_44d260.md
 void SaveGame::FillHeader()
 {
     RaceMode* race = (RaceMode*)DAT_00501450;

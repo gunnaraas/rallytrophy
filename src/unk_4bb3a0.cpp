@@ -55,6 +55,7 @@ inline void Xform(float* o, const float* p, const float* m)
     }
 }
 __forceinline void AddTo(Vec3& a, const Vec3& b) { a.x = a.x + b.x; a.y = a.y + b.y; a.z = a.z + b.z; }
+__forceinline void Sub3(float* o, const float* a, const float* b) { o[0] = a[0] - b[0]; o[1] = a[1] - b[1]; o[2] = a[2] - b[2]; }
 struct GV3 { float v[3]; GV3() {} ~GV3() {} };
 struct TraceGuard { ~TraceGuard() {} };
 extern SegmentInfoGlobal DAT_00581de8;
@@ -63,7 +64,7 @@ extern float DAT_00581e20;
 extern float DAT_004e134c, DAT_004e1348;
 extern double DAT_004e2a98; // 0.0001
 char __cdecl PointInTri(float* pt, float* n, char* a, char* b, char* c);   // original: FUN_004b3ee0
-bool __cdecl TriTestA(void* model, unsigned short* tri, void* verts, float* pt);   // original: FUN_004bba10
+int __cdecl TriTestA(void* model, unsigned short* tri, void* verts, float* pt);   // original: FUN_004bba10
 float __cdecl TriTestB(void* model, unsigned short* tri, void* verts, float* pt); // original: FUN_004bbb30
 
 // NONMATCHING: RALLYTROPHY 0x4bb3a0
@@ -73,16 +74,16 @@ float __cdecl TriTestB(void* model, unsigned short* tri, void* verts, float* pt)
 // Pass 2026-11-13 (big-function agent): 252 -> 206 insns differ, size 1616 -> 1633 (orig 1635). Kept: sphere centre/radius read straight from the node (CC/RAD macros), parts[i] re-read per member, p = tv+24 via the re-read, dir pointer for the first sphere dot and first loop dot, if(cnt) do-while. Rejected: zero-in-edi via i declared early (pools 0 but spills i), inlined dq, named SegmentInfo fields, dir for the 2nd loop dot. Still open: 0 pooled in edi / node in ebx, tv kept in a stack slot with tris in ebx, 2nd loop dot lea of &s[9].
 // Pass 2026-11-15 (r15): 206 -> 204 insns differ (per-iteration loads reordered: model, tri, p, then twoSided); zero-in-edi/i-early/list-size/CC-form/df-without-q variants all no gain or worse.
 // Pass 2026-11-17 (ws3): 204 -> 202 (guard declared after loc); df accumulate/CC pointer/reordered, twoSided in loop/inline, list re-read via n, hoisted size: no gain or worse.
-float __cdecl TraceNodeSweep(TraceNode* nParam)
+// Pass 2026-12-06 (rung 10, Sonnet): 1155 -> 912 differing bytes (1633 -> 1644; instruction diff lines 255 -> 153). The first ~170 instructions now match exactly (node in ebx, 0 pooled in edi, `cmp esi,edi`, prologue order). Levers: (1) NO nParam reference hack: d is a plain `float d` declared after the Xform block, so VC6 puts d/t and the Xform temps in the dead [ebp+8] param slot by itself; param named n directly (no copy). (2) TraceGuard g declared FIRST (EH state store before the At call, 0 shared via edi). (3) `unsigned i = 0;` declared inside the `if (-RAD <= d ...)` block BEFORE `Vec3 q` (any later spot or `for (unsigned i = 0;...)` loses the pooled 0; the cost is one early store of i that the original does at the loop head). (4) seg declared inside the list/set block so esi is free for list. (5) Sub3 forceinline for df = q - centre gives `fld q.x; fsub centre`. (6) dq as one inline expression in the if (RAD loaded first), t >= DAT_004e134c, TriTestA returns int (test eax,eax). Open: the early i store, begin held in ebx at the loop head (tv/p regs follow), s[13]+RAD operand order (orig fld s[13]; fadd RAD), first loop dot via direct s[9..11] while 2nd dot uses a lea &s[9] (CSE of s+9 with `dir` defeats it), tail `jne/jmp` shape of the cnt loop.
+float __cdecl TraceNodeSweep(TraceNode* n)
 {
-    TraceNode* n = nParam;
     float* nf = (float*)n;
+    TraceGuard g;
     std::vector<float*>* list = n->triData;
     TraceMeshSet* set = ((TraceMeshOwner*)&n->pad124)->At(0);
-    SegmentInfo* seg = &DAT_00581de8;
     SegmentInfo loc;
-    TraceGuard g;
     if (list != 0 && set != 0) {
+        SegmentInfo* seg = &DAT_00581de8;
         if ((n->flags & 4) == 0) {
             if ((n->flags & 8) == 0)
                 return DAT_004e1348;
@@ -100,17 +101,17 @@ float __cdecl TraceNodeSweep(TraceNode* nParam)
         float* s = (float*)seg;
 #define CC(k) (((float*)n)[0x2e+(k)])
 #define RAD (((float*)n)[0x31])
-        float& d = *(float*)&nParam;
+        float d;
         float* dir = s + 9; d = CC(2) * dir[2]; d = CC(1) * dir[1] + d; d = CC(0) * dir[0] + d; d = d - s[12]; // chained: VC6 re-associates the one-expression sum
         if (-RAD <= d && d <= s[13] + RAD) {
+        unsigned i = 0;
             Vec3 q = *(Vec3*)(s + 3);
             AddTo(q, d * *(Vec3*)(s + 9));
             GV3 dfv; float* df = dfv.v;
-            df[0] = q.x - CC(0); df[1] = q.y - CC(1); df[2] = q.z - CC(2);
-            float dq = df[0] * df[0]; dq = df[2] * df[2] + dq; dq = df[1] * df[1] + dq;
-            if (dq <= RAD * RAD) {
+            Sub3(df, &q.x, &CC(0));
+            if (df[1] * df[1] + (df[2] * df[2] + df[0] * df[0]) <= RAD * RAD) {
                 float best = 1.0f;
-                for (unsigned i = 0; i < list->size(); i++) {
+                for (; i < list->size(); i++) {
                     float* tv = (*list)[i];
                     float* model = (float*)set->parts[i]->model;
                     unsigned short* tri = set->parts[i]->tris;
@@ -119,10 +120,10 @@ float __cdecl TraceNodeSweep(TraceNode* nParam)
                     unsigned cnt = set->parts[i]->nTris;
                     char* verts = (char*)set->parts[i]->verts;
                     if (cnt != 0) do {
-                        d = p[-4] * dir[2]; d = p[-5] * dir[1] + d; d = dir[0] * tv[0] + d;
+                        d = p[-4] * s[11]; d = p[-5] * s[10] + d; d = s[9] * tv[0] + d;
                         if (twoSided != 0 || *(int*)&d <= 0) {
                             float r = p[1];
-                            d = s[11] * p[0]; d = s[10] * p[-1] + d; d = s[9] * p[-2] + d; d = d - s[12];
+                            float* sd = s + 9; d = s[11] * p[0]; d = sd[1] * p[-1] + d; d = sd[0] * p[-2] + d; d = d - s[12];
                             if (-r <= d && d <= r + s[13]) {
                                 Vec3 w = *(Vec3*)(s + 3);
                                 AddTo(w, d * *(Vec3*)(s + 9));
@@ -137,7 +138,7 @@ float __cdecl TraceNodeSweep(TraceNode* nParam)
                                         t2 = s[8] * p[-4], t2 = s[7] * p[-5] + t2, t2 = s[6] * tv[0] + t2,
                                         (t2 - p[-3]) * t <= DAT_004e134c)
                                     && (den = s[2] * p[-4] + s[1] * p[-5] + s[0] * tv[0], DAT_004e2a98 <= (float)fabs(den))
-                                    && (t = -(t / den), DAT_004e134c <= t && t <= DAT_004e1348)) {
+                                    && (t = -(t / den), t >= DAT_004e134c && t <= DAT_004e1348)) {
                                     Vec3 hit = *(Vec3*)(s + 3);
                                     AddTo(hit, t * *(Vec3*)s);
                                     if (PointInTri(&hit.x, tv, verts + tri[0] * 0x2c, verts + tri[1] * 0x2c, verts + tri[2] * 0x2c)) {

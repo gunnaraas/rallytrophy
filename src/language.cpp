@@ -11,12 +11,8 @@ extern int DAT_00507e40;          /* language count */
 // FUNCTION: RALLYTROPHY 0x404d50
 // original: FUN_00404d50
 // Reads data/language/language.ini: the language count and, per language, its name, initials and id.
-// Was: NONMATCHING. 822 bytes (70 differing): `int ones = number % 10;` next to `tens` and the interleaved name/initials/id digit
-// stores fixed the size (was 818). Left: the original keeps the zero constant and the string-array offset in ebp,
-// the digit quotient in ebx (ours: ebx/ecx) and stores both digits before the first GetString call.
-// 2026-12-03 tried: char digit locals, chained stores, grouped tens/ones stores (821), id/initials/name order.
-// 2026-12-04 (rung 9): exact with `tens`/`ones` computed from `(i + 1)` directly; the `number` local alone moved
-// the zero/offset register to ebx and the quotient to ecx (our build had 1.00's allocation, v100.py).
+// tens/ones are computed from (i + 1) directly; a separate `number` local changes the register allocation.
+// History: analysis/history/language.md
 void FUN_00404d50()
 {
     Config config;
@@ -170,13 +166,10 @@ done:
 }
 
 // FUNCTION: RALLYTROPHY 0x4054f0
-// Before 2026-12-03: same loop as the original, differing only in where edi/ebx are pushed and the early-out epilogue (129 vs 130 bytes).
-// 2026-12-03 tried: early return, i = pos before/inside the test, p before the test, for/pre-increment loop forms:
-// any form that assigns i before the test merges i with pos in edi (120 bytes, no lea), so the base form stays.
-// 2026-12-03 (rung 2): exact with early return, `i` read from the global before the test (so edi is pushed before the
-// jl) and the test/base re-reading DAT_00507e7c; `char c` declared at function scope.
 // original: FUN_004054f0
+// Keep `i` read from the global before the test (edi pushed before the jl); assigning i = pos first merges i and pos.
 // Copies the next word of the current statement into `word`; returns its length.
+// History: analysis/history/language.md
 int __cdecl FUN_004054f0(char* word)
 {
     int length = 0;

@@ -81,17 +81,9 @@ BOOL RecList::ReadFrom(RecFile* f)
 
 // FUNCTION: RALLYTROPHY 0x401bb0
 // SYMBOL: ??1?$vector@PAXV?$allocator@PAX@std@@@std@@QAE@XZ
-// std::vector<T*>::~vector(), out of line (callers: stage.h StPtrVecOut, unk_40a850_query.h QueryPtrVec).
-// Was: NONMATCHING hand twin `PtrHolder::Release` (operator delete(p); p = b = c = 0), 28 vs 34 bytes: the dead
-// `mov [esp+8],eax` is the template's `_Destroy(_First, _Last)` iterator copy.
-// 2026-12-05 rung 10: exact with the real template instance (byte-identical to an out-of-line ~vector<int>).
-// Old history:
-// vector-style release (delete storage, clear first/last/end); 0x1c vs 0x20 bytes: the original also parks the
-// pointer in a dead stack slot after pushing it (a volatile copy is scheduled before the push instead).
-// 2026-12-03 overnight (rung 3, ~90 variants): a `void* volatile q = p;` copy reaches 34 = 34 bytes but 5 differ (store
-// before the push) and is not exact, so it was dropped. Non-volatile locals, forceinline helpers, wrapper structs, arrays,
-// by-value return of a class with a dtor (helper/temp), `void**`/`void*&`/`const&` helpers taking the address, and
-// holder objects with an empty dtor all give 25-45 bytes, none the original's slot.
+// std::vector<T*>::~vector(), out of line; must be the real template instance (callers: stage.h StPtrVecOut,
+// unk_40a850_query.h).
+// History: analysis/history/unk_4018f0.md
 template class std::vector<void*>;
 typedef void Generated_401bb0();
 
@@ -140,6 +132,7 @@ static __forceinline int RoundF(float v)
 // 2026-12-05 rung 10 (~1900 variant compiles): 87 -> 3 bytes, and the union/inline-asm/raw-offset hacks are gone. Levers: (1) the hand offsets (idx*12 ...) were hiding typed keyframe references `e->a[prev]` taken straight off the element (no `a`/`b` pointer locals); VC6 hoists the *12 itself, in the order the NORMAL references are declared (prev, idx, nxt, nxt2: the idx/frames esi/ebx swap was this order); (2) the loop-head reload order (idx, nxt2, nxt) follows the POSITION reference order: idx after nxt and nxt2; (3) non-loop arm: nxt2 doubles as the last-frame limit (`nxt2 = frames - 1; ... if (nxt >= nxt2) nxt2 = nxt; else nxt2 = nxt + 1;`), which keeps the limit in edx; (4) `idx == frames`; (5) plain `double x` + RoundF give the original slot sharing without the union. Remaining: [edx+edi] vs [edi+edx] on the idx term of the three normal calls only. Measured: a term's offset becomes the base only when its pointer is a multi-use pointer LOCAL and the offset a compiler temp (`MeshVec* b = e->b` for some terms flips exactly those terms but also flips the spilled position terms); reference order (all 576 a/b orders), `*(e->b + idx)`, a hand `int oc` for the idx term, pointer vs reference, function/loop-scope b, one pointer local shared by both parts, an inline SplineVec(out, p0..p3) helper (binds right to left = order 3210) and indexed `elems[i]` loops (+5 bytes) do not give it.
 // 2026-12-05 rung 10 last-mile (~700 variant compiles, still 3): the operand order is not in the expression: `idx[e->b]`, char/int/float hand adds, `idx + 0`, unsigned index, `e[0].b` all compile the same; so do element types (x/y/z struct or float[3] for a, b, both, or q1 alone) and a typed {pos, nrm} vertex for dst. Mechanism measured: the offset becomes the base only where the pointer is a register-resident VARIABLE used more than once (`MeshVec* nb = e->b;` with the idx term written `nb[idx].f[k]` in the three calls, no q1 reference): that gives exactly the original's loop body ([T+b] on the idx term only, positions untouched; nb through references also flips p1..p3). It then loses the pre-loop multiply order: VC6 finds the hoisted `*12` terms walking the loop backwards and emits them in reverse, so a direct `nb[idx]` in the calls is found first and idx*12 is emitted last (prev, nxt, nxt2, idx; original prev, idx, nxt, nxt2). All 384 combinations of position-reference order x which of q0/q2/q3 are references (every order) or direct stop at 26; mixing q1 reference and direct uses per call 109; q declarations moved above the position calls 560+; by-value-pointer inline helpers (SplineVec/SplineAt, forceinline or inline, positions/normals/both) 420+. Open: a source shape where idx's normal pointer is a multi-use variable AND idx*12 is first met between the nxt and prev terms going backwards.
 // 2026-12-05 (math.h f-wrapper sweep): floorf instead of (float)floor is much worse (3 -> 576..618 bytes, size changes); not kept.
+// 2026-12-06 rung 1 (5 compiles, still 3): nb = e->b in-loop with q1 via nb[idx] (declared first, last, all four q via nb, direct nb[idx].f[k] in the calls): same three operand-order hunks.
 void MeshSet::Interp(float t)
 {
     if (owner == 0)

@@ -395,6 +395,8 @@ static __forceinline float LengthYZX(const Vec3& a)
 // Round 16 (2026-11-15): wheel sums accumulate (double)w->v64/v6c/v70 (fld+faddp form), nIds hoisted so the local test is `local != nIds` (xor edi,edi; cmp ecx,edi); 183 -> 175 insns differ. Tried ~40 variants (zero var, best/bestId hoists, k loop counters, sum decl orders): loop-index/float-temp slot swap (-0x20/-0x24) still unmoved.
 // Car::UpdateSounds(dt): per-frame update of the speech/crash one-shots, the engine and exhaust layers and the surface loops.
 // 2026-12-05 (asm->inline-helper sweep): both TRANSFORM_ADD blocks as X87XformT with direct arguments: 1624 -> 1655 bytes, insdiff 51 -> 425. Not kept.
+// 2026-12-06 (rung 10, ~55 compiles): a named `zero` for the local test and for nIds/best inside the block puts the nIds spill after the je as in the original (49 -> 47 normalised hunks; bytes 1624 -> 1627, offsets only). Not kept: sum68 declared first gives the original `mov [m],0` + fld [m] (t5, 4040 bytes); sum64 as double drops its fxch but B/C keep it (original floats have none); decl order of enginePos/exhaustPos, Vec3[2], per-loop counters, `edx->eax` chain forms (int/float/volatile temps) and x/volume split forms in SURFACE_BLOCK all leave the -0x20/-0x24 and enginePos -0x60/-0x54 slot orders and the pop-before-push order unchanged.
+// 2026-12-06 merge review: the `int zero = 0; ... int nIds = zero;` change above was NOT kept (a zero-holder local is steering, and it cost 3 bytes: 1624 -> 1627).
 void Car::FUN_00467440(int dt)
 {
     CarSoundView* v = (CarSoundView*)this;

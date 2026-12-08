@@ -223,12 +223,11 @@ int GameScreen11A4::Run(MenuGame* game)
 }
 
 // FUNCTION: RALLYTROPHY 0x427c10
-// 2026-12-04 rung 0: fixed 8 relocation targets (K * DAT_0056aea8/c scale used extern DAT_004e15xx constants, so the constant loads first)
-// Matched 2026-11-11: title colour through the inline SetColorObj(Color(...)) setter; where the item loop has a
-// (1, 1) scale object it is assigned in both arms of the selected test (reference-count slot rule, see NOTES).
-// The mouse test is two ifs, each with its own `clicked = 1` (VC6 merges them); that extra reference orders the
-// clicked/sy slots.
 // original: FUN_00427c10 (thiscall; one frame loop of the screen)
+// Title colour goes through the inline SetColorObj(Color(...)) setter; the (1, 1) scale object is assigned in both
+// arms of the selected test.
+// The mouse test is two ifs, each with its own `clicked = 1` (VC6 merges them); that orders the clicked/sy slots.
+// History: analysis/history/unk_427600.md
 int GameScreen11A4::Frame()
 {
     int done = 0;

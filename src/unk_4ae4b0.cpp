@@ -23,7 +23,9 @@ struct AStr {
 
 static inline int Bal(int a) { return a + 1; }
 // FUNCTION: RALLYTROPHY 0x4ae4b0
-// Matched 2026-11-16: `for (; n; n--)` in both vertex loops gives mov ebx,ecx; it spends inline budget, so the first Bal group is 5 (not 6) to keep the first logic_error copy inline.
+// `for (; n; n--)` in both vertex loops spends inline budget, so the first Bal group is 5 (not 6) to keep the
+// first logic_error copy inline.
+// History: analysis/history/unk_4ae4b0.md
 void ModelCacheUpload::UploadVertices(int count, unsigned char flags, std::vector<Mesh*>* meshList)
 {
     if (count > 0) {

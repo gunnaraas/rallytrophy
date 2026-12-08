@@ -94,6 +94,7 @@ static __forceinline void SetF(float& d, float v) { d = v; }
 // 2026-11-10 (after /YX: built 2878 vs 2914, now 36 bytes short): ring digits via char/int locals or separate stores, path c_str hoisted/removed/hand-written, c_str as `ptr == 0 ? "" : ptr`: no real change. Original keeps the divisor 10 in edi and pushes AssignTmp's npos/0 between the two digit stores; its c_str stores "" first and overwrites when ptr is set.
 // 2026-11-13 pass: 251 -> 198 insns differ (2878 -> 2879 bytes): ring digits via t/o char locals, c_str as `lp = ""; if (ptr) lp = ptr` locals (path, layer), Add() `n > 0` (jbe), `if (x != 0) switch`, sprite rect floats via SetF (fld/fstp). Open: fstp/int-store interleave (SetV3, sprites), EH state-store placement, tail register roles.
 // 2026-11-16 pass: 198 -> 147 insns differ (2879 -> 2899 bytes): skid is FlareStringInl (both string dtors inline as the original), sprite a addressed through the member (reloaded, as 0x9dc), Load result stored after the skid-state block, FlareStringBase::Add copies into a `char* d = ptr + len` local.
+// 2026-12-06 (rung 10, Sonnet): `FlareString msg("Invalid storage file: ")` via a __forceinline const char* ctor (and __forceinline Assign) puts the EH state store after the inlined Assign as in the original: frame/key arrays/first 200 insns now equal; AddLayer's loc floats passed as loc.values[i] directly (no l0/l1/l2 float locals): int pushes like the original. 108 -> 100 diff lines, still 2910 vs 2914. Tried and no gain: ctor-with-TmpString form of skid (plain and xstring-style default-arg allocator), skid in its own block, interleaved plain float stores instead of SetV3 (worse), size/loc as declare-then-assign (worse), Sky* local for AddLayer (much worse). Open: skid's state-7 store is after MissingText2 in the original and its allocator temp byte is read from [esp+0x28] (dead layer slot) not [esp+0x13]; size copy keeps size.x in edi in ours; skid-field int stores interleave with the fstp copies in the original.
 void SceneSetup::FUN_004137c0(const FlareString& dir)
 {
     if (AT(int, 0x218) != 0) {
@@ -106,8 +107,7 @@ void SceneSetup::FUN_004137c0(const FlareString& dir)
         config.Define(FlareKeys, 0x33);
         if (!config.Load(path.c_str(), true, false, 0)) {
             const char* pp = ""; if (path.ptr) pp = path.ptr;
-            FlareString msg;
-            msg.Assign("Invalid storage file: ");
+            FlareString msg("Invalid storage file: ");
             throw std::logic_error(*(std::string*)&MissingText2(msg, pp));
         }
         Sky* sky = new Sky;
@@ -134,8 +134,7 @@ void SceneSetup::FUN_004137c0(const FlareString& dir)
             ConfigVector2 size = config.GetVector2(sizeKey);
             ConfigVector3 loc = config.GetVector3(locKey);
             const char* lp = layer.ptr; if (lp == 0) lp = "";
-            float l0 = loc.values[0], l1 = loc.values[1], l2 = loc.values[2];
-            AT(Sky*, 0x6ac)->AddLayer(lp, (TextureLoader*)&AT(char, 0xd4), size.values[0], size.values[1], l0, l1, l2);
+            AT(Sky*, 0x6ac)->AddLayer(lp, (TextureLoader*)&AT(char, 0xd4), size.values[0], size.values[1], loc.values[0], loc.values[1], loc.values[2]);
         }
     }
     if (AT(int, 0x22c) != 0) switch (AT(int, 0x22c)) {

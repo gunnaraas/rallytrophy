@@ -113,7 +113,9 @@ struct QuadPoints {
 extern "C" size_t __cdecl FUN_004c2414(const unsigned short* s);   // wcslen
 
 // FUNCTION: RALLYTROPHY 0x4aa690
-// 2026-11-14: matched; lw temp assigned inside the else branch (not in the condition), decl order float line, word then int start, out, i
+// The lw temp is assigned inside the else branch (not in the condition); keep decl order float line, word, int
+// start, out, i.
+// History: analysis/history/unk_4acd60.md
 void WrappedGlyphFont::PrintWrapped(RenderDevice* device, float x, float y,
                                    const unsigned short* text, int flags, float sx, float sy)
 {

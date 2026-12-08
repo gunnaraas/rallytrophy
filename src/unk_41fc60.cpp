@@ -5,8 +5,11 @@ extern float DAT_004e134c, DAT_004e1348, DAT_004e1448;
 Vec3 FUN_004203e0(const Vec3& a, const Vec3& b);   // cross product
 
 #define F(p, o) (*(float*)((char*)(p) + (o)))
+#define V(p, o) (*(Vec3*)((char*)(p) + (o)))
 #define BITS(x) (*(int*)&(x))
 
+// Plain (ctor-less) vector: copies are dword moves, like the original's by-value copies of contact vectors.
+struct V3 { float x, y, z; };
 // Hand-written x87 blocks (inline assembler in the original).
 inline void Xform(float* o, const float* p, const float* m)
 {
@@ -88,6 +91,8 @@ inline void CrossAsm(float* o, const float* a, const float* b)
 // Tried 2026-11-01 re-pass: fixed dot/pen/denominator/lp/ln/torque sums and the spd data (imp, not v) to the original's fadd order and fields, n passed as c->n; 10 more loop-1 v-copy/writeback variants (Vec3 copies, int-routed v1/v2, holder Vec3, volatile reads) stayed at 379-393 insns; still needs the whole-function Vec3 rewrite (built 1677 vs 1861 bytes).
 // Tried 2026-11-13 pass: kept neg.y = neg.z = DAT and lp/ln as constructed Vec3(x,y,z) (397 -> 385 insns, 1732 -> 1727 bytes); r2/j as Vec3 copy of pt/n then scaled in place gives bigger size (1749-1755) but 408+ insns; rejected loop-count forms (i = cnt; i--), k<cnt loop 2, Vec3 copy of v, unsigned/int/float-compare tests on dot, k134c local (all 393-404 insns).
 // Tried 2026-11-16 pass (r31): reorder.py hill climb on the pos/neg reciprocal stores (385 -> 382 insns, 1727 -> 1738 bytes); scalar px..nz accumulators, V3i (copy-ctor-less Vec3) copies of v/n in loop 1 stayed or got worse (385-421 insns).
+// Tried 2026-12-06 (iteration 58, Sonnet, rung 10): 1737 -> 1796 bytes (original 1861), 284 -> 306 of 564 instructions aligned. Levers: Vec3 compound ops for the original's `fld x; fsub; int-copy y,z` shape (`Vec3 r(pt); r -= pos;`, `d -= pos14`, `*(Vec3*)(this+0x1fc) += j`, `+= FUN_004203e0(j, r2)` with no named temp); a plain V3 copy of c->v in loop 1 (v.x stays on the FPU stack, v.y/v.z go through dword temps; also moves the loop counter to a stack slot like the original); `if ((pen = -pen) > DAT)` / `if ((spd = -spd) > thresh)` for the original's `fchs; fst; fcomp`; lp/ln assigned per component. No 1.00 twin exists (v100.py finds none). Still open: the original holds the loop-2 contact pointer in a stack slot with edi = &c->imp, accumulates only three of the six sums on the FPU, and keeps the last d component on the FPU (`fsub; fst; fmul`).
+// 2026-12-06 merge review: the agent's separate `float vx = c->v[0]` next to the V3 copy (306 of 564 original insns aligned) was NOT kept (a second read of the same field to steer x87 use); with vv.x the pass is 1790 bytes, 1605 differing, 299 of 564 aligned (from 284). The Vec3 field casts use the V(this, off) accessor next to F().
 void U40A850Body::FUN_0041fc60(void* stage, void* unused)
 {
     unsigned cnt = *(unsigned*)((char*)this + 0x23c);
@@ -103,8 +108,8 @@ void U40A850Body::FUN_0041fc60(void* stage, void* unused)
     ImpContact* c = base;
     unsigned i;
     for (i = 0; i < cnt; i++, c++) {
-        float vx = c->v[0], vy = c->v[1], vz = c->v[2];
-        float dot = vy * c->n[1] + vz * c->n[2] + vx * c->n[0];
+        V3 vv = *(V3*)c->v;
+        float dot = vv.y * c->n[1] + vv.z * c->n[2] + vv.x * c->n[0];
         if ((BITS(dot) & 0x80000000) == 0) {
             c->active = 0;
         } else {
@@ -137,37 +142,34 @@ void U40A850Body::FUN_0041fc60(void* stage, void* unused)
         float ty = w.y * (((BITS(w.y) & 0x80000000) != 0) ? neg.y : pos.y);
         float tz = w.z * (((BITS(w.z) & 0x80000000) != 0) ? neg.z : pos.z);
         w.x = tx * c->imp[0]; w.y = ty * c->imp[1]; w.z = tz * c->imp[2];
-        float pen = w.y * c->n[1]; pen = w.x * c->n[0] + pen; pen = w.z * c->n[2] + pen; pen = -pen;
-        if (pen > DAT_004e134c) {
-        Vec3 r, rn, av;
-        r.x = c->pt[0] - F(this, 0x224); r.y = c->pt[1] - F(this, 0x228); r.z = c->pt[2] - F(this, 0x22c);
+        float pen = w.y * c->n[1]; pen = w.x * c->n[0] + pen; pen = w.z * c->n[2] + pen;
+        if ((pen = -pen) > DAT_004e134c) {
+        Vec3 r(*(Vec3*)c->pt), rn, av;
+        r -= V(this, 0x224);
         rn = FUN_004203e0(r, *(Vec3*)c->n);
         Xform(&av.x, &rn.x, (float*)((char*)this + 0x15c));
         CrossAsm(&rn.x, &av.x, &r.x);
         float inv = DAT_004e1348 / (rn.y * c->n[1] + rn.z * c->n[2] + rn.x * c->n[0] + F(this, 0x130));
         float jj = inv * pen + inv * pen;
         Vec3 j(c->n[0] * jj, c->n[1] * jj, c->n[2] * jj);
-        F(this, 0x1fc) = j.x + F(this, 0x1fc);
-        F(this, 0x200) = j.y + F(this, 0x200);
-        F(this, 0x204) = j.z + F(this, 0x204);
+        V(this, 0x1fc) += j;
         {
-            Vec3 r2(c->pt[0] - F(this, 0x224), c->pt[1] - F(this, 0x228), c->pt[2] - F(this, 0x22c));
-            Vec3 tq = FUN_004203e0(j, r2);
-            F(this, 0x208) = tq.x + F(this, 0x208);
-            F(this, 0x20c) = tq.y + F(this, 0x20c);
-            F(this, 0x210) = tq.z + F(this, 0x210);
+            Vec3 r2(*(Vec3*)c->pt);
+            r2 -= V(this, 0x224);
+            V(this, 0x208) += FUN_004203e0(j, r2);
         }
         if (st != 0) {
-            float spd = c->n[1] * c->imp[1]; spd = c->n[0] * c->imp[0] + spd; spd = c->n[2] * c->imp[2] + spd; spd = -spd;
-            if (thresh < spd) {
+            float spd = c->n[1] * c->imp[1]; spd = c->n[0] * c->imp[0] + spd; spd = c->n[2] * c->imp[2] + spd;
+            if (thresh < (spd = -spd)) {
                 Vec3 d(*(Vec3*)c->pt);
-                d.x -= F(this, 0x14); d.y -= F(this, 0x18); d.z -= F(this, 0x1c);
-                Vec3 lp(d.z * F(this, 0x28) + d.y * F(this, 0x24) + d.x * F(this, 0x20),
-                        d.x * F(this, 0x30) + (d.y * F(this, 0x34) + d.z * F(this, 0x38)),
-                        d.x * F(this, 0x40) + (d.y * F(this, 0x44) + d.z * F(this, 0x48)));
-                Vec3 ln(F(this, 0x24) * c->n[1] + F(this, 0x28) * c->n[2] + c->n[0] * F(this, 0x20),
-                        c->n[0] * F(this, 0x30) + (F(this, 0x38) * c->n[2] + F(this, 0x34) * c->n[1]),
-                        c->n[0] * F(this, 0x40) + (F(this, 0x48) * c->n[2] + F(this, 0x44) * c->n[1]));
+                d -= V(this, 0x14);
+                Vec3 lp, ln;
+                lp.x = d.z * F(this, 0x28) + d.y * F(this, 0x24) + d.x * F(this, 0x20);
+                lp.y = d.x * F(this, 0x30) + (d.y * F(this, 0x34) + d.z * F(this, 0x38));
+                lp.z = d.x * F(this, 0x40) + (d.y * F(this, 0x44) + d.z * F(this, 0x48));
+                ln.x = F(this, 0x24) * c->n[1] + F(this, 0x28) * c->n[2] + c->n[0] * F(this, 0x20);
+                ln.y = c->n[0] * F(this, 0x30) + (F(this, 0x38) * c->n[2] + F(this, 0x34) * c->n[1]);
+                ln.z = c->n[0] * F(this, 0x40) + (F(this, 0x48) * c->n[2] + F(this, 0x44) * c->n[1]);
                 st->AddContact(&lp.x, &ln.x, spd);
                 if (F(this, 0x240) < spd * inv) {
                     F(this, 0x25c) = c->n[0];

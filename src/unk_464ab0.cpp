@@ -139,9 +139,9 @@ int MirrorCar::CanSee(MirrorObject* object)
 }
 
 // FUNCTION: RALLYTROPHY 0x464ef0
-// 2026-12-04 rung 0: fixed 2 relocation targets (mirror x/y: `DAT * pos` operand order, via local compound assignment)
-// Reusing the member expression for eye height before declaring the matrix pointer reproduces the original's
-// in-place `add eax,0x60` schedule. Exact 1230-byte match, 108 relocations.
+// Reuse the member expression for eye height before declaring the matrix pointer to get the in-place `add
+// eax,0x60` schedule.
+// History: analysis/history/unk_464ab0.md
 void Car::FUN_00464ef0(float dt)
 {
     MirrorCar* car = (MirrorCar*)this;

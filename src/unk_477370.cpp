@@ -275,8 +275,8 @@ static const float kLatLo = 10.0f, kLatHi = 40.0f;     // 0x4e20b4, 0x4e20b8
     __asm fstp dword ptr [eax+4]
 
 // FUNCTION: RALLYTROPHY 0x477b90
-// 2026-12-04 rung 0: fixed 1 relocation target (1/637.5 constant was 1 ulp high: 0.0015686274f)
 // Emits one particle with a probability from the body speed and the two slips.
+// History: analysis/history/unk_477370.md
 void WheelSpray::SpawnCore(float scale, float age)
 {
     static float kInvLong = 1.0f / (kLongHi - kLongLo);

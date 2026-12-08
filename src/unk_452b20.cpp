@@ -281,13 +281,8 @@ static inline void G_Set(Vec3& v, float x, float y, float z) { v.x = x; v.y = y;
 #define V ((G_Car*)this)
 
 // FUNCTION: RALLYTROPHY 0x452eb0
-// 2026-11-16 MATCH: p = vec copies use plain G_Copy (was int/float G_Copy3). Older notes:
-// 2726 vs 2693 bytes; logic complete (all four spring-point accelerations, the 0.5/0.65/0.35 blends and both
-// SpringFollower updates). Open: struct copy of a call result still goes through `mov reg,ebx` (original stores
-// straight through ebx), fadd operand order for ctrl += k*vec, register choice (edx/eax/ecx) for the asm pointer
-// locals, and the load order of the ctrl9/ctrl3 dot products.
-// Tried 2026-10-30 night: forceinline G_Copy (call result stored straight to ctrl), G_AddRev (x via temp for fld order), G_Copy3 (y/z int, x float) and G_Mul for ctrl5/6 took it 147->~51 insns; still differs: ctrl5/ctrl6 copy loads (original reuses edx/ecx, ours uses eax/ecx/edx up front), hoisted `mov eax,[esi+0x24]`, call-arg lea/push order, ctrl8..ctrl11 fadd operand order; int-copy/volatile barrier variants were worse.
-// Re-pass 2026-11-01: G_AddRev for ctrl7/ctrl11 fixed their fadd order (51->46 insns); ~13 more variants (plain struct assign, int/block-temp copies, volatile gain/factor, in-order reshuffles) for ctrl5/6 call-result copy interleave were worse; still differs: that copy (original loads x,y then z after stores), hoisted mov eax,[esi+0x24], call-arg lea/push order.
+// The p = vec copies use plain G_Copy (not the int/float G_Copy3).
+// History: analysis/history/unk_452b20.md
 extern float DAT_004e1ae8; // 0.0100000007 (the next float above 0.01f), read from .rdata
 // Body-frame accelerations of the four spring points and the two SpringFollower updates.
 // 2026-11-11: the second spring point reads body+0xa8 (was body+0x88, a wrong field): 1899 -> 200 bytes, size exact.
@@ -1141,17 +1136,9 @@ __forceinline void F2_Copy3(F2_V& d, const F2_V& s) { *(int*)&d.y = *(int*)&s.y;
 __forceinline void F2_Copy4(F2_V& d, const F2_V& s) { d.x = s.x; d.y = s.y; d.z = s.z; }
 
 // FUNCTION: RALLYTROPHY 0x454d10
-// Was: NONMATCHING (843/843 bytes, 49 differing; notes below).
-// 2026-11-18 iter8: volatiles stay. Removing them (any form: plain, inline MulYZ member, float* alias, (float)double temps, &v pointer) lets VC6 keep v.y/v.z on the x87 stack (no fstp/reload as in the original): 830 bytes/514 differing. On top of (i)+(ii) the z*z hunk resisted ~25 more forms (d.z member only, F2_Sq by-value helper, F2_SetZ store helper, SqZ member, CSE of z0*-0.2f, pz/pd aliases): all give fmul [mem] or reload.
-// 2026-11-18 (not kept; merged in iteration 6 and reverted after a byte audit): `static axis` declared AFTER `d.z = d.z * inv` puts the scale between the guard test and its jne like the original (store-placement rule) and keeps the guard load hoisted; with `F2_Copy4(R->r1, d); F2_V* r1 = &R->r1;` (pointer local declared after the helper) the member/home store order is also right: ONE hunk left, but the build is 842 bytes (orig 843) and 231 differing bytes instead of 49, because z*z then compiles to `fmul [mem]` where the original has `fst [d.z]; fld st(0); fmulp st(1),st`. ~25 forms for that square (z*d.z, copy locals, member re-read, doubles, accumulators) failed. Whoever finds the fld st(0)/fmulp form should apply these two changes with it.
-// 867 vs 843 bytes, 512 differing bytes. Separate x/y/z square accumulation recovers the target's x, y, z
-// component loads and initial square sequence. Remaining differences include the x87 addition/normalization order,
-// and the first part's y/z position stores; the function static (0x508c60, atexit 0x455060) is in place.
-// Tried 2026-10-30 night: ~35 variants (sum/normalise order, F2_Copy3 y/z int-copy + x float store, d.z/d.x tail order; 98->49 insns). Still differs: y/z load order and spilled x/y stay in the opposite order at the top (z loaded before y), the x-first normalise form re-enregisters y/z, and the F2_Cross call takes lea edi/push edi instead of an in-place esi add.
-// Tried 2026-10-31 re-pass: reusing len2 as the sqrt-branch scale k (original keeps it in the len2 slot [ebp-4]) 49->47 insns; ~15 more variants (len2 reuse in the 1/Length branch, sum orders, double len, operand order) no better; x87 order of the normalise/rotate sums and the F2_Cross edi/lea call form still differ.
-// 2026-11-16 r24: plain float local k in the 1/Length branch (len2 reuse there let VC6 cross-jump into the sqrt branch tail; the sqrt branch keeps len2), F2_Rot* R = &q->rot with per-component r1 copy: 34 -> 13 insns, 830 -> 843 bytes. Left: static-guard byte load (mov cl) is scheduled after d.z instead of between the part-B pos adds; r1 pointer spill order.
-// 2026-11-16 r25: `static axis` moved before the d.z scale (guard load now hoisted as in the original), d.z scale no longer volatile: 13 -> 12 insns. ~60 variants (static at 12 other positions, d.z forms, r1/r2 pointer forms) no better; original has the d.z fmul between the guard test and jne.
-// 2026-12-04 rung 9: EXACT (49 -> 0). 1.00 (0x44ef90) is instruction-identical to 1.01, so this was pure source shape. Levers: the second normalise written as plain `d.x *= -0.3f; d.y = 1.0f; d.z *= -0.2f; inv = 1/d.Length(); d *= inv` (VC6 folds y=1 and gives the fst/fld st(0) square) with the static after it; r1 copied by the F2_Copy4 helper before the `r1` pointer local; top square sum as z*z + y*y + x*x (fixes the y/z load order of the 1/Length branch); `v.y *= k` compound volatile scales with a k local in both branches.
+// The volatile v.y/v.z scales stay (`v.y *= k` with a k local in both branches); `static axis` is declared after the
+// second normalise (plain `d.x *= -0.3f; d.y = 1.0f; d.z *= -0.2f`); r1 is copied by F2_Copy4 before the r1 pointer.
+// History: analysis/history/unk_452b20.md
 void Car::FUN_00454d10()
 {
     F2_CarView* c = (F2_CarView*)this;
@@ -1442,18 +1429,11 @@ struct LDStd : std::string {
 };
 
 // FUNCTION: RALLYTROPHY 0x455070
-// 2026-11-18 MATCH: path is an LDStd (class derived from std::string, Grow/Eos/AppendOut out of line, raw R() view); the 5 swapped sites use the REAL std::string::assign/append (AssignStd/AppendStd), the first three sites and the AssignC site keep the hand forms; four trailing Bal(1) (2..6 all work) spend the inline budget so _Eos/_Grow stay calls (3736 -> 3651 bytes, 0 differing).
-// 3651 vs 3651 bytes; 10 bytes differ: the operand order of five `lea ebp,[m+len]` / `lea edi,[ptr+len]` pairs in the
-// hand-expanded std::string::append sites (the original puts the old length in the index register). Everything else
-// (call sequence, EH states 0..0x12, string literals, scheduling) matches.
-// Tried 2026-10-30 night: n = len+m / m+len / casts / this->len, copy(len+ptr)/&ptr[len]/temp dst, early len copy in AppendA/AppendB, permute.py -r 20; none changed the lea operand order (the compiler canonicalises the commutative add), so the original source form is still unknown.
-// Tried 2026-10-31 re-pass: n=m;n+=len / n=len;n+=m (worse, 15), volatile len, local copy of len (much worse), &ptr[len], separate ptr local, permute.py -r 40 (best stayed 10); the lea operand order is still not controllable from source.
-// Tried 2026-11-16: AppendInl-style forms in AppendA/AppendB (tot local m+len / len+m / len-(0-m), dst local, &ptr[len], early len copy, tot before the 0<m test): all stay at 10 bytes (tot-before-test 50).
-// Tried 2026-11-16 (class layout): LoadDriverStr base-struct / nested ptr+len struct / union len / alloc sub-struct, local path as std::string subclass or reordered declaration, real std::string::append at the AppendB sites (399 bytes worse, same lea flip): all stay at 10 bytes.
-// Tried 2026-11-16 (late-def pass): by-value len helper params (2684 bytes worse, size -1), room=npos-len before strlen (463), n=(ptr+len+m)-ptr (50), copy dst ptr+(n-m) (1644, -17 bytes): none flip the lea order; still 10 bytes.
-// 2026-11-18: ~45 compiles, none flips the lea order (still 10 bytes): combined AssignB+AppendA __forceinline member; early/late len or m copies (B/A forms: size -6..-15, len then lives in a register); n/dst through cast reads of len/ptr; real `s += f`, `.append(f, strlen)`, insert/replace/iterator-append at one site (3 of them 70 bytes smaller, 2 same size, order unchanged). Synthetic lab: [m+len]/[ptr+len] appears for a combined real-std::string member only when no destructible object was constructed before it (an extra EH state store ahead of the site gives the normal order); LoadDriver has two ModelFiles alive.
-// Car::LoadDriver(dir): loads <dir>driver.bmf and co_driver.bmf (driver / co-driver body and head objects and their
-// pivots), then the optional arm and transmission models.
+// Car::LoadDriver(dir): loads <dir>driver.bmf and co_driver.bmf (bodies, heads, pivots), then the optional arm and
+// transmission models.
+// path is an LDStd (std::string subclass, Grow/Eos/AppendOut out of line); the swapped sites use the real
+// std::string assign/append.
+// History: analysis/history/unk_452b20.md
 void Car::LoadDriver(const char* dir)
 {
     LoadDriverView* c = (LoadDriverView*)this;

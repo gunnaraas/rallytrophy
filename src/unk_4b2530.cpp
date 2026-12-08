@@ -74,8 +74,9 @@ static __forceinline void SubFrom(float* dst, const float* s)
     dst[2] -= s[2];
 }
 // FUNCTION: RALLYTROPHY 0x4b5920
-// History: earlier loop form was 105 vs 143 bytes (VC6 forwarded the copy). Int-pun copies in forceinline helpers
-// (CopyBits then SubFrom per edge) give the exact 143 bytes; 2026-12-03: inline reference/array-pun forms plateaued at 18 bytes.
+// Int-pun copies in forceinline helpers (CopyBits then SubFrom per edge); a plain loop gets forwarded by VC6 and
+// is the wrong size.
+// History: analysis/history/unk_4b2530.md
 void CShape::Init(float* a, float* b, float* c, float* normal, float planeDist)
 {
     v[0] = a;
@@ -132,10 +133,12 @@ inline void Cross(float* o,const float* a,const float* b)
 // Tried 2026-11-01 re-pass: 146->105 insns by restructuring INTERVAL tail as else-if D1==0 with nested D2==0 Coplanar test then the V1 arm last (breaks VC6 arm merging), V2 arm in that branch storing X1 before X0; ~25 more variants (Moller-style D1!=0/D2!=0/else Coplanar = 188, v0 normal[0]-first sum and volatile/temp chains, no effect on fld order) failed; still differs: Coplanar block placed inline not after arm6, Vec3 direction at -0x40 not -0x48 (frame 0x34 vs 0x3c), tail x87 store slots; sums already match the asm order.
 // 2026-11-13 pass: Moller NEWCOMPUTE_INTERVALS order (V2,V1,V0 arms then D1!=0 V1, D2!=0 V2, else Coplanar; second interval has no Coplanar), and (float)(a-b) around xx0 / yy1 in the late arms: VC6 otherwise merges them with the early arms (-> 1381 bytes), the cast keeps them separate. 119 -> 59 insns (u2 as Dot(t->n,c)), 1381 -> 1512 bytes; left: tail x87 temp slots, fabs hunk order, dot sum operand order, Coplanar 'mov ecx,esi' before fstp.
 // 2026-11-16 pass: 59 -> 57 insns, 1512 -> 1525 bytes via lo/hi if/else range selection (hi=..;lo=.. order) instead of tmp swaps; operand-order swaps of the v dot x-terms, fabs/axis init order and an extra u2!=0 arm made no gain (VC6 canonicalises the first two; the arm blew up to 211 insns). Left: i/j temps reuse param slots (frame 0x34 vs 0x3c).
+// 2026-12-06 (rung 10, Sonnet): 1525 -> 1538 bytes (= original), 377 -> 18 differing bytes. Evidence: the original's final u-chain tests u1 then u2 and jumps to the SHARED Coplanar call (4b5d3f) when both are zero, so the second chain does end in `else return t->Coplanar();` (an `else if (u1!=0) ... else if (u2!=0) ... else Coplanar`, Moller's order), and the tail is Moller's isect1[2]/isect2[2] with xxyy=xx*yy, tmp=a*xxyy, SORT via a float tmp and `if (isect1[1]<isect2[0] || isect2[1]<isect1[0]) return 0`. Dots: u1=Dot(t->n,b), u2=Dot(c,t->n). Left: the u1 and v-dot x-term operand order (VC6 canonicalises; 64 combos of forms tried, all 18), and `xor ecx,ecx` (axis=0) sits after the third fld/fabs in the original.
+// 2026-12-06 (rung 10 fresh-eyes, ~50 compiles, still 18): tried Moller DOT macros (both term orders, N local, d1=t->d local: 43 / 1307 bytes), 512 spellings of the u1 dot with Vec3 views (all >=32), Dot(b,t->n) (still 18), axis=0 declared after y/z or as int, Moller max/bb axis selection (18). Only gain: an unused `int zi=FloatBits(z);` after `axis=0` gives 16 (fixes the u1 x-term, keeps v2 x-term and xor ecx), but it is a dead local so not kept.
 int Tri3::Overlap(const float* a,const float* b,const float* c,const float* normal,float plane)
 {
     TriangleProjection* t=(TriangleProjection*)this;
-    float u0=Dot(a,t->n)+t->d,u1=Dot(b,t->n)+t->d,u2=Dot(t->n,c)+t->d;
+    float u0=Dot(a,t->n)+t->d,u1=Dot(t->n,b)+t->d,u2=Dot(c,t->n)+t->d;
     if (FloatBits((float)fabs(u0))<DAT_004e29b8) u0=0;
     if (FloatBits((float)fabs(u1))<DAT_004e29b8) u1=0;
     if (FloatBits((float)fabs(u2))<DAT_004e29b8) u2=0;
@@ -165,18 +168,21 @@ int Tri3::Overlap(const float* a,const float* b,const float* c,const float* norm
     if (pu1>0.0f) { dd=q2; ee=(q0-q2)*u2; ff=(q1-q2)*u2; yy0=u2-u0; yy1=u2-u1; }
     else if (pu2>0.0f) { dd=q1; ee=(q0-q1)*u1; ff=(q2-q1)*u1; yy0=u1-u0; yy1=u1-u2; }
     else if (u1*u2>0.0f || u0!=0.0f) { dd=q0; ee=(q1-q0)*u0; ff=(q2-q0)*u0; yy0=u0-u1; yy1=u0-u2; }
-    else if (u1!=0.0f) { dd=q1; ee=(q0-q1)*u1; ff=(q2-q1)*u1; yy0=u1-u0; yy1=(float)(u1-u2); }
-    else { dd=q2; ee=(q0-q2)*u2; ff=(q1-q2)*u2; yy0=u2-u0; yy1=(float)(u2-u1); }
-    float xx=xx1*xx0,yy=yy1*yy0;
-    float base=yy*xx*aa;
-    float i0=yy*xx1*bb+base,i1=yy*xx0*cc+base;
-    base=yy*xx*dd;
-    float j0=xx*yy1*ee+base,j1=xx*yy0*ff+base;
-    float lo,hi;
-    if(i1<i0) {hi=i0;lo=i1;} else {hi=i1;lo=i0;}
-    float lo2,hi2;
-    if(j1<j0) {hi2=j0;lo2=j1;} else {hi2=j1;lo2=j0;}
-    return lo2<=hi && lo<=hi2;
+    else if (u1!=0.0f) { dd=q1; ee=(q0-q1)*u1; ff=(q2-q1)*u1; yy0=u1-u0; yy1=u1-u2; }
+    else if (u2!=0.0f) { dd=q2; ee=(q0-q2)*u2; ff=(q1-q2)*u2; yy0=u2-u0; yy1=u2-u1; }
+    else return t->Coplanar();
+    float isect1[2],isect2[2],tmp;
+    float xx=xx0*xx1,yy=yy0*yy1,xxyy=xx*yy;
+    tmp=aa*xxyy;
+    isect1[0]=tmp+bb*xx1*yy;
+    isect1[1]=tmp+cc*xx0*yy;
+    tmp=dd*xxyy;
+    isect2[0]=tmp+ee*xx*yy1;
+    isect2[1]=tmp+ff*xx*yy0;
+    if(isect1[0]>isect1[1]) {tmp=isect1[0];isect1[0]=isect1[1];isect1[1]=tmp;}
+    if(isect2[0]>isect2[1]) {tmp=isect2[0];isect2[0]=isect2[1];isect2[1]=tmp;}
+    if(isect1[1]<isect2[0] || isect2[1]<isect1[0]) return 0;
+    return 1;
 }
 
 // FUNCTION: RALLYTROPHY 0x4b5fc0

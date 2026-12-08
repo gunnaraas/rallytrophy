@@ -15,6 +15,8 @@ struct V3D { float x, y, z; V3D() {} };
 struct V3E { float x, y, z; V3E() {} ~V3E() {} };
 struct V3Sub { float x, y, z; float* Sub(float* out, const float* o) const; }; // 0x414330
 
+// Translation . row, written z, y, x as the original does (fixes the operand order of the inverse-matrix sums).
+static __forceinline float Dot3(const float* t, const float* r) { return t[2] * r[2] + t[1] * r[1] + t[0] * r[0]; }
 // NONMATCHING: RALLYTROPHY 0x4b9d30 (draft: the world-point transform (centre*matA + pos) is the Xform asm block (frame now ebp as original; 1563 vs 1750 bytes, ~1395 differ mostly from shifts). Remaining: EH state 3 and sub esp 0x224 (ours 2 / 0x210), the original reuses the arg slots [ebp+8..0x14] for temporaries (more asm), different dot-product order in the vertex loop)
 // Tried 2026-10-30 night: cam/body matrices via local pointers (cm), 4 early + 5 late dtor objects (V3E w/tmp/X5) gives sp 0x224, EH state 3 and 1748 bytes (326->316 insns; cm alone 308); operand order of the translation products ignores source order, matrix slots ignore declaration order (original: invBody -0x230, invProd -0x1f0, clip -0x1b0, invCam -0x170, invAxes -0x130, prod -0xf0); X5 candidates u/a/d/up all worse.
 // Tried 2026-11-01 re-pass: vertex loop and pre-loop scaling rewritten to the original's fadd association (clip scaled in place after the q copy; u=(g3+g1)+(f4+ang), v=(f8-g2)-g4; a rounding fix, 316->319 insns only because of slot cascade); matrix declaration order (6 orders, incl. original slot order) and q.m[16] position make no difference to slots; temps/volatile on g2/g4 and bm-sum temp variants worse; 313-331 insns differ, too far for permute.
@@ -22,28 +24,26 @@ struct V3Sub { float x, y, z; float* Sub(float* out, const float* o) const; }; /
 // 2026-11-18: a/u normalises in ContactList form (double held y/z, sqrt assigned back into the first-loaded double, float copy ukf for u[0]) reproduce the original's fsqrt/fstp st(2)/fstp st(0) cores: raw 596 -> 580, 1710 -> 1722 bytes. Failed: same form or inline Len/operator*= members or by-value Len3 on d (598-607), swapped len term order and double zl for len (no gain).
 // 2026-12-05 (math.h f-wrapper sweep): 1225 -> 1224 bytes (1722 vs 1750), 594 -> 484 insdiff lines: `sqrtf` in the d[] normalise (s = DAT_004e1348 / sqrtf(..)); the a/u normalise site stays (float)sqrt (1226 bytes as sqrtf).
 // 2026-12-05 (asm->inline-helper sweep): the centre transform block as X87XformT(&w.x, centre, body->matA, body->pos): 1224 -> 1297 bytes (1716 size), insdiff 486 -> 594; with the old mA/mT/mO/mP locals passed in it is byte-identical. Not kept.
+// 2026-12-06 (rung 10, Sonnet): an inline Dot3(t, r) = t[2]*r[2] + t[1]*r[1] + t[0]*r[0] for the invBody/invCam/invProd translation sums reproduces the original's operand order (trans first, row first only for the x term): 1228 -> 1125 differing bytes. Loop header now `i < meshes.size()` without the empty() test, `int n = m->count; n > 0` (signed jle) and one `ShadowMesh* m = meshes[i]` local (original keeps the mesh in one register): size 1722 -> 1714. Still open: invCam x term is trans-first in the original (invBody's is row-first), the loop's g2/g4 spill temps (1.00 shows the same g1-on-stack/g2,g4-spilled pattern, so it is source shape, not the 1.01 edit; plain, named, array, struct, aliased-pointer and Dot3 variants of g1..g4 never spill), z*z+x*x order of the cam test, frame 0x214 vs 0x224.
 void ShadowUpdater::Update(ShadowBody* body, ShadowBody* cam, const float* centre, float radius)
 {
     Mat4Local invBody, invCam, prod, invProd;
     float* bm = body->matB;
     invBody.SetInverseOf(bm);
-    invBody.m[12] = -(bm[14] * bm[2] + bm[13] * bm[1] + bm[0] * bm[12]);
-    invBody.m[13] = -(bm[14] * bm[6] + bm[13] * bm[5] + bm[12] * bm[4]);
-    invBody.m[14] = -(bm[14] * bm[10] + bm[13] * bm[9] + bm[12] * bm[8]);
+    invBody.m[12] = -Dot3(bm + 12, bm);
+    invBody.m[13] = -Dot3(bm + 12, bm + 4);
+    invBody.m[14] = -Dot3(bm + 12, bm + 8);
     float* cm = cam->matB;
     invCam.SetInverseOf(cm);
-    invCam.m[12] = -(cm[2] * cm[14] + cm[1] * cm[13] + cm[0] * cm[12]);
-    invCam.m[13] = -(cm[6] * cm[14] + cm[5] * cm[13] + cm[12] * cm[4]);
-    invCam.m[14] = -(cm[10] * cm[14] + cm[9] * cm[13] + cm[8] * cm[12]);
+    invCam.m[12] = -Dot3(cm + 12, cm);
+    invCam.m[13] = -Dot3(cm + 12, cm + 4);
+    invCam.m[14] = -Dot3(cm + 12, cm + 8);
     prod.Multiply(bm, invCam);
     invProd.SetInverseOf(prod.m);
     float* p = prod.m;
-    invProd.m[12] = -(p[12] * p[0] + p[2] * p[14] + p[1] * p[13]);
-    invProd.m[13] = -(p[12] * p[4] + p[13] * p[5] + p[14] * p[6]);
-    float t = p[9] * p[13];
-    t = p[10] * p[14] + t;
-    t = p[8] * p[12] + t;
-    invProd.m[14] = -t;
+    invProd.m[12] = -Dot3(p + 12, p);
+    invProd.m[13] = -Dot3(p + 12, p + 4);
+    invProd.m[14] = -Dot3(p + 12, p + 8);
     p[13] = 0.0f;
     p[14] = 0.0f;
     p[12] = 0.0f;
@@ -170,9 +170,10 @@ void ShadowUpdater::Update(ShadowBody* body, ShadowBody* cam, const float* centr
     q.m[9] = q.m[9] * DAT_004e1be8;
     float f8 = DAT_004e138c - cl[13];
     float f4 = cl[12] + ang;
-    for (unsigned i = 0; !meshes.empty() && i < (unsigned)meshes.size(); i++) {
-        ShadowVertex* v = meshes[i]->verts;
-        for (unsigned n = meshes[i]->count; n != 0; n--) {
+    for (unsigned i = 0; i < (unsigned)meshes.size(); i++) {
+        ShadowMesh* m = meshes[i];
+        ShadowVertex* v = m->verts;
+        for (int n = m->count; n > 0; n--) {
             float g1 = cl[8] * v->pos[2] + cl[4] * v->pos[1] + cl[0] * v->pos[0];
             float g2 = cl[9] * v->pos[2] + cl[5] * v->pos[1] + cl[1] * v->pos[0];
             float g3 = q.m[0] * v->normal[0]; g3 = q.m[8] * v->normal[2] + g3; g3 = q.m[4] * v->normal[1] + g3;

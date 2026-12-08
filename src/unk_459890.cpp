@@ -272,10 +272,8 @@ static inline void InvertRigid(float* m, float tz)
 // original: FUN_00459910
 
 // FUNCTION: RALLYTROPHY 0x459890
-// Was: NONMATCHING (111 vs 113 bytes: original int-copies both Vec3 through esi/edi/ecx and interleaves the stores; tried per-component, Vec3 struct copy, r pointer, count++ order)
-// 2026-12-03: int-typed hoisted loads (ax,bx first, then ay,az,by,bz) reach size 113 but 67 bytes differ / 18 insns (vs 77/17) and need raw int casts; reverted. Original pushes esi/edi, a.x loaded before b.x.
-// 2026-12-03 (rung 2, ~45 cycles): Vec3 struct copies, forceinline CopyV helpers, Vec3 locals, float temps in many orders, loop copy, r pointer, n+1 placement: sizes 87-161, none 113. Closest: `n = count; *(Vec3*)pos = *a; count++; dir per-component` = 108 bytes / 11 insns differ (73 bytes) but needs a Vec3 cast over float[3]; original keeps rec ptr in eax and stores count = n+1 right after the first a-load.
-// 2026-12-05 (rung 10): exact. The 1.00 build (exe file offset 0x534e0) shows `contacts[count].a = *a; contacts[count++].b = *b;` as two lea-based struct copies; 1.01 has the same statements with the record vectors assigned through an inline component-wise operator= (DmgVec3, include/unk_459890.h), which lets VC6 interleave the two copies.
+// The record vectors are assigned through the inline component-wise operator= (DmgVec3, unk_459890.h).
+// History: analysis/history/unk_459890.md
 void Car::AddContact(Vec3* a, Vec3* b, float strength)
 {
     CarDamageView* v = (CarDamageView*)this;

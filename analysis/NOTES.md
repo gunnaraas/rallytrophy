@@ -1476,3 +1476,48 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
     did not use vector inlines there.
   - A file-local `struct AVec3 : Vec3` with a field-wise operator= lets VC6 drop dead component copies without
     touching the 125-includer header.
+- Rung 10, iteration 47 (2026-12-06, Sonnet):
+  - A function that fills a two-float out array may really return a small struct by value (hidden return slot):
+    GlyphFont::Measure became exact as `Vec2 Measure(...)`; its caller then reuses the result slots.
+  - `(float)i + f + j` (int first, cast) gives fild/fiadd/fiadd; integer adds before the conversion do not.
+  - A `c ? a : a*t` operand to an out-of-line operator+ makes VC6 add a conditional-destruction flag; the
+    original shares one call tail without it (FUN_004b3dd0, open).
+- Rung 10, iteration 48 (2026-12-06, Sonnet):
+  - Inline budget: VC6 stops inlining once a function has used its budget; ten discarded inlinable calls
+    anywhere in the T_56b0b0 ctor make the second deque const_iterator() go out of line as in the original
+    (nine do not). A real source of the extra inline calls is the lead; the dummies are only allowed in an
+    exact function.
+  - Read `test ah,0x40` / `je` pairs carefully: the Tri3::Overlap chain had been read inverted for weeks; the
+    original ends in a third `else if` plus a shared Coplanar call, and the tail is Moller's published code.
+  - Published algorithms (Moller tri-tri, SDK samples) are worth reproducing literally, temporaries included.
+- Rung 10, iteration 49 (2026-12-06, Sonnet):
+  - Into a memset-zeroed struct, VC6 keeps stores in source order relative to argument loads: put the
+    remaining explicit zero stores last if the original does (ForceEffect::SetParameters).
+  - A pointer field aimed at a parameter (`p = &a`) vs at a per-iteration local filled later (`p = &m; ... m = a;`)
+    changes the frame and size.
+  - `if (j < n) do {...} while (++j, p++, j < n);` reproduces a guarded loop entry that `for` does not.
+- Rung 10, iteration 50 (2026-12-06, Sonnet):
+  - A product used first as a call argument and only later named (`Print(sx * 184.0f); ... float x184 = sx * 184.0f;`)
+    makes VC6 reuse the argument temp and copy it into the local (`mov eax,[slot]; mov [new],eax`).
+  - Inline budget again (QueueSpeech, T_56b0b0 ctor, FUN_004abf30): VC6 1.01 builds put some std::deque /
+    std::string helpers out of line where ours inlines them. Discarded vector calls and deque back() count toward
+    the budget; deque size()/front()/begin()/end() do not. Look for the real code that spent the budget.
+- Rung 10, iteration 51 (2026-12-06, Sonnet):
+  - A 200+ byte shortfall in geometry code can be a hand-written C++ transform where the original has the x87
+    block (X87XformT / X87Cross): try the shared helper first (SetBaked, MeshTriangleCache, SpawnCoreB).
+  - An `__asm` inline helper placed before an unrelated function in the same file can change that function's
+    code (MeshList::Copy 217 -> 236); move the asm user later in the file.
+  - A function that becomes exact gets reloccheck for the first time: expect wrong targets (imports such as
+    timeGetTime vs GetTickCount, literal floats vs the original's constants) and fix them before merging.
+  - x87 helper sweep (2026-12-06): all 36 NONMATCHING functions whose original has the X87Xform/X87Cross block already use it (or an equivalent file-local asm helper); the lever is exhausted. PtRot::Rot 0x4b5850 is the reverse case (ours has a block, the original none).
+
+## Iteration 55 (2026-12-06): locals that the original never had
+- LoadingScreen::Load became exact by *removing* cached locals (imageWidth/imageHeight, a Sprite* alias): the original re-reads `image->width` and indexes `tiles[index]` at each store. When ours has an extra frame slot or a value pinned in a callee-saved register that the original spills or re-reads, try deleting the local first.
+- Loops that advance by a clamped size (`y += rowHeight` where rowHeight = min(rest, tile)) instead of the nominal step stopped VC6 carrying `(float)x` across iterations.
+- StageGrid::Build 1200 -> 29: hand begin/end pointer pairs were real std::vector members again (size() includes the null check; front(), empty()). Subclass std::vector with an out-of-line member (GridRefVec::Ins at 0x4bc680) when the original calls _Insert_n out of line.
+- Remaining-volatile sweep: CityLight's FlareUV and RaceMode 0x48a070 still had untagged volatiles in inexact functions; both came out (and both diffs shrank). Look for more: `grep -n volatile src/*.cpp` near NONMATCHING markers.
+
+## Iterations 56-59 (2026-12-06): copies, idiom hunt
+- DrawNameTagWide became exact in two steps: first component-wise Vec3 copies where the original moves floats through int registers (1692 -> 57), then the head's `Vec3 cursor = *(const Vec3*)position;` copy-construct placed after the depth sum (EH state store lands before the first call). Copy shape (ctor, copy-construct, component-wise) is a per-site choice: try each site separately.
+- Idiom hunt over the matched corpus (tools/idiom.py): `lea eax,[reg+imm]; mov <callee-saved>,eax` appears only for memcpy/struct-copy destinations and string-copy loops; `add reg,-4` only as the pushed `_Last - 1` argument of vector's `_Ucopy`. No source spelling reproduces either in CarObject::~CarObject or StageGrid::Build (every `last - 1` spelling folds to `sub eax,4`): treat both as register-allocator outcomes and stop spelling variants.
+- Merge policy reminders used this week: duplicate variables (`scaleK = scale = ...`), double reads of a field, `int zero` holders, int<->float round trips through helpers are steering and are rejected in inexact functions even when they gain; keep the honest remainder if it still beats the baseline.

@@ -240,7 +240,7 @@ public:
 extern DebugOverlay DAT_0056aeb0;
 
 // Sets the viewport clear/fog colour from a view (inlined at both draw passes).
-inline void SetViewColor(RaceDeviceSlots* device, float x, float y, float z)
+inline void SetViewColor(RaceDeviceSlots* device, float z, float x, float y)
 {
     device->SetClear(z, 1.0f, x, y, 1);
 }
@@ -256,21 +256,23 @@ inline void SetViewColor(RaceDeviceSlots* device, float x, float y, float z)
 // Tried 2026-11-01 re-pass: Bal(1) 0-3 at start x 0-3 at end (no effect, no std::string inlining here), volatile self, volatile m_view target/local/quit stores, zero-local z, local decl reorders (all 534-557 insns differ, built 5696 vs 5672); the ~534 differing insns are structural (state-1/9 ladder copies, slot order), not scheduling.
 // Pass 2026-11-13: 548 -> 496 insns differ, 5724 -> 5672 bytes (size now exact). IdentityMatrix ctor-less + stores inline (EH state before the stores), states 1/9 as 3-case switch (1,-2,-1,default so VC6 emits a compare chain) , ringIndex before memset, m_view stores after the car loads. Remaining: slot order (quit/result, wait/accum/phase/timer), register choice (eax/cl vs ecx/al for m_active loads), IsJoined edi pre-load.
 // 2026-12-05 (asm->inline-helper sweep): the three raw fld/fistp blocks (fpsInt, limitInt, limit2Int) through a file-local FloatToInt: byte-identical (5676/2886), not kept.
+// 2026-12-06 (iteration 62, t4): m_view loaded into a local before m_car (view->target/local stores then precede the last DAT_00508d9c store: the first 40 instructions now match), SetViewColor takes (z, x, y) so its inlined temps spill in the original's order (the first 130 instructions now match), `speech` check split into `if (!speech && running && !demo)` + `if (!demo)` like the original's jump-threaded double demo test; insdiff lines 815 -> 761, size still 5676. Left: quit/speech zero stores and demo reload order at Slot4, slot order (quit/phase/timer), esi reload at loop head, tail join duplicated after Present (ebx/edi reload hoisted into the Present edge). No effect: demo != 0, local copies of mode/input, moving accum/timer/phase before ringIndex, quit/speech order, listener local.
 int RaceSession::FUN_00493650(int demo)
 {
     int quit = 0;
     int result = 1;
     int wait = 0;
+    ViewManager* camera = m_view; // loaded before the car: puts the view pointer in the first register like the original
     Car* car = m_car;
     DAT_00508db4 = car->unkff4;
     DAT_00508db8 = car->unkff8;
     DAT_00508dbc = car->unkffc;
     DAT_00508d94 = car->unk1000;
     DAT_00508d98 = car->unk1004;
+    camera->target = 0;
+    camera->local = 1;
     DAT_00508d9c = car->unk1008;
-    m_view->local = 1;
-    m_view->target = 0;
-    m_view->FUN_00458150(car->unk100c);
+    camera->FUN_00458150(car->unk100c);
     IdentityMatrix world;
     world.m[1] = world.m[2] = world.m[3] = 0.0f;
     world.m[4] = world.m[6] = world.m[7] = 0.0f;
@@ -293,7 +295,7 @@ int RaceSession::FUN_00493650(int demo)
     m_view->FUN_00456780(view);
     m_view->FUN_004566e0();
     DEVICE->SetRenderState(1, 2);
-    SetViewColor(DEVICE, m_view->nearPlane, m_view->farPlane, m_view->fov);
+    SetViewColor(DEVICE, m_view->fov, m_view->nearPlane, m_view->farPlane);
     DEVICE->Slot41(5, 0.04f, 0.49f);
     DEVICE->SetRenderState(5, 1);
     DEVICE->Slot42(4);
@@ -406,11 +408,11 @@ int RaceSession::FUN_00493650(int demo)
                 DAT_0056b0b0->SetVolume(0);
                 m_unk34->FUN_004588d0();
             }
+            if (!speech && m_mode->running && !demo) {
+                speech = 1;
+                DAT_0056b0b0->QueueSpeech(0x20, 0, 0);
+            }
             if (!demo) {
-                if (!speech && m_mode->running) {
-                    speech = 1;
-                    DAT_0056b0b0->QueueSpeech(0x20, 0, 0);
-                }
                 int v = m_mode->unk7ac;
                 if (lastSpeed != v) {
                     lastSpeed = v;
@@ -501,7 +503,7 @@ int RaceSession::FUN_00493650(int demo)
             ViewManager* v = m_view;
             ((VirtualObject*)v)->Slot1(0);
             v->FUN_004b78f0();
-            SetViewColor(DEVICE, v->nearPlane, v->farPlane, v->fov);
+            SetViewColor(DEVICE, v->fov, v->nearPlane, v->farPlane);
             DEVICE->SetMatrix(v->m0, 1);
             DrawContext* ctx = m_unk0c;
             ctx->ClearViews();
@@ -526,7 +528,7 @@ int RaceSession::FUN_00493650(int demo)
             mode->DrawCars((int)ctx, (int)v, dt);
             if (DEVICE->BeginScene()) {
                 DEVICE->SetMatrix(v->m0, 1);
-                SetViewColor(DEVICE, v->nearPlane, v->farPlane, v->fov);
+                SetViewColor(DEVICE, v->fov, v->nearPlane, v->farPlane);
                 m_stage->FUN_00411350(DEVICE, v);
                 mode->FUN_0048e7b0(dt);
                 mode->DrawShadows((int)ctx, (int)v);
@@ -1183,16 +1185,10 @@ public:
 };
 
 // FUNCTION: RALLYTROPHY 0x492e40
-// Was: NONMATCHING; 2034 vs 2050 bytes; same instruction stream and calls, ~290 bytes differ in register choice and in the
-// stack slot of `done` (the original reuses the dead `mode` argument slot); `pad`/`block` mimic the frame.
-// Tried 2026-10-30 night: volatile zero stores of rect.v[1..3] (62->46 insns; original keeps 4 immediate stores + reload of v0); itoa arg locals, unk2c cache, 8 more rect variants worse; still differs in register picks (eax/ecx/edx), rect copy and EH-state store placement.
-// Tried 2026-10-31 re-pass: `Car* car = player->car; m_car = car;` fixes the Slot10 vtable-load placement (46->43); volatile zero stores of all four rect.v (->38); 14 more variants (volatile m_car/localPlayer/active/unk2c/unk28, rect store orders, pointer-based volatile stores) no better; still differs: original rect stores are 4 immediates (ours use ebx zero), EH-state byte store placement after rect copy, `text = title` inline copy register order (eax/edx), _itoa arg eax/ecx pick.
-// Loop 4 (38 insns, 2036 vs 2050 unchanged): no-volatile rect forms (ctor 1s + zero stores, int z, pointer stores) all 59 insns and xor-reg zeros; text.assign forms, delete-m_unk0c local copies, u=unk2c local, reorder.py: no gain.
-// Rung 10 2026-12-05: exact (264 -> 0 differing bytes). The "rect" is the renderer's Clear(colour) slot 0x58 argument:
-// four floats (ShadowColor in unk_46fdf0.h), so the zero stores are float immediates the int copy reloads; no volatile.
-// Then named locals `stageNumber = mode->unk2c` and `font = DAT_0056b0c8->text` (register picks) and
-// std::char_traits<char>::copy in CameraName::Assign (xstring's _Tr::copy: the destination goes through a parameter).
 // Variant of Run for the alternative Game entry (0x434300): loads the stage, plays the first local player.
+// The 'rect' is the renderer's Clear(colour) argument: four floats (ShadowColor); zero stores are float immediates.
+// Named locals stageNumber/font pick registers; CameraName::Assign uses std::char_traits<char>::copy.
+// History: analysis/history/unk_491fb0.md
 int RaceSession::RunAttract(RaceMode* mode)
 {
     int pad[8];   // fakematch: frame filler; &pad[4] is the original's unused CarInput argument slot

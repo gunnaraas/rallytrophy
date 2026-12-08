@@ -12,6 +12,7 @@
 #include "model_triangle_cache.h"
 #include "loading_screen.h"
 #include "unk_4acd60.h"
+#include "x87_xform.h"
 
 typedef char SpriteSizeCheck[sizeof(Sprite) == 0xd4 ? 1 : -1];
 typedef char TextureSizeCheck[sizeof(Texture) == 0x68 ? 1 : -1];
@@ -27,15 +28,9 @@ void FUN_004b7670(unsigned short* dst, const char* src, int len); // 0x4b7670: w
 typedef void Generated_4a66a0();
 
 // FUNCTION: RALLYTROPHY 0x4a8350
-// Was: NONMATCHING, 308 vs 309 bytes: same control flow and calls; the register assignment is rotated (original keeps the device
-// factory in ebp, the image in ebx, the flags in edi; ebp-based [ebp+0] costs the extra byte). Declaration order
-// permutations make no difference. 2026-12-03: ~30 variants (late textures, direct device->textures, copies, order) 83 -> 79 bytes best.
-// 2026-12-03 (rung 2): ~40 more variants, all 79 or worse at 308 bytes: textures/source/flags declaration order and
-// deferred assignment, const/register qualifiers, reading width/height from locals or image, textures after Load
-// (gives 309 bytes but 189 diff: textures then lives in ebx via [edi+N]), direct device->textures. Allocation is by
-// weight, not order: built ranks textures>image>flags, original image>flags>textures.
-// 2026-12-05 (rung 10): exact. The x-shift loop halves a fresh copy `int w = width` (like `int h` below) instead of
-// consuming `width` itself; that one extra variable gives VC6 the original's register ranking.
+// The x-shift loop halves a fresh copy `int w = width`, like `int h` below: the extra variable gives the original's
+// regalloc.
+// History: analysis/history/model_triangle_cache.md
 void Texture::Upload(RenderDevice* device)
 {
     if (uploaded & 1)
@@ -134,11 +129,9 @@ static inline int ClampByte(int value)
 }
 
 // FUNCTION: RALLYTROPHY 0x4a7b80
-// History: built 361 vs 371 bytes with ClampByte returning early; a `green` byte-pointer walk and a
-// result-local ClampByte reached 371/17 differing (the colour pointer add sat before the count test).
-// 2026-12-04 (agent, rung 3): plain `vertex->red/green/blue` fields with the result-local ClampByte, reads and
-// stores both in red, green, blue order, matched exactly; other read/store orders gave 49-104 differing bytes.
-// Scales the vertex colour of every opaque chunk by (r, g, b).
+// Plain vertex->red/green/blue fields with a result-local ClampByte; read and store in red, green, blue order. Scales
+// the vertex colour of every opaque chunk by (r, g, b).
+// History: analysis/history/model_triangle_cache.md
 void ModelObject::TintVertices(const float* rgb)
 {
     int count = meshes.Count();
@@ -178,68 +171,6 @@ void ModelObject::CopyModel(const ModelObject* source)
     meshes.Copy(&source->meshes);
     if (source->triangleCache)
         RebuildTriangleCache();
-}
-
-// Place a point: v * rotation (rows of m) + t.
-static ScenePoint Place(const SceneTransform& m, const ScenePoint& t, const ScenePoint& v)
-{
-    ScenePoint r;
-    r.x = v.x * m.m[0] + v.y * m.m[4] + v.z * m.m[8] + t.x;
-    r.y = v.x * m.m[1] + v.y * m.m[5] + v.z * m.m[9] + t.y;
-    r.z = v.x * m.m[2] + v.y * m.m[6] + v.z * m.m[10] + t.z;
-    return r;
-}
-
-// NONMATCHING: RALLYTROPHY 0x4a75a0
-// Readable port of the baking path. The original expands an inline x87 helper (point * 3x3 matrix +
-// translation, two copies) that forces an ebp frame and a hand-scheduled fld/fmul sequence; plain C++
-// compiles to a different instruction order and frame. Call sequence, branches and stores follow the
-// original.
-// Bakes the object's local transform into its meshes (or clears the baked flag).
-void ModelObject::SetBaked(int baked)
-{
-    if (!baked) {
-        flags &= ~4;
-        return;
-    }
-    flags |= 4;
-    int count = meshes.Count();
-    int i;
-    for (i = 0; i < count; i++) {
-        MeshNode* mesh = meshes.At(i);
-        mesh->Transform(local.m);
-        mesh->Translate(&position.x);
-        mesh->TransformNormals(local.m);
-    }
-    if (boundsA.flags & 3) {
-        ScenePoint center = Place(local, position, boundsA.c);
-        boundsA.c = center;
-        boundsA.a = center;
-        boundsA.b = center;
-        count = meshes.Count();
-        for (i = 0; i < count; i++) {
-            MeshNode* mesh = meshes.At(i);
-            mesh->ComputeBounds();
-            mesh->bounds.c = Place(local, position, mesh->bounds.c);
-            if (mesh->bounds.a.x < boundsA.a.x)
-                boundsA.a.x = mesh->bounds.a.x;
-            if (mesh->bounds.b.x > boundsA.b.x)
-                boundsA.b.x = mesh->bounds.b.x;
-            if (mesh->bounds.a.y < boundsA.a.y)
-                boundsA.a.y = mesh->bounds.a.y;
-            if (mesh->bounds.b.y > boundsA.b.y)
-                boundsA.b.y = mesh->bounds.b.y;
-            if (mesh->bounds.a.z < boundsA.a.z)
-                boundsA.a.z = mesh->bounds.a.z;
-            if (mesh->bounds.b.z > boundsA.b.z)
-                boundsA.b.z = mesh->bounds.b.z;
-        }
-    } else {
-        Slot2();
-    }
-    position.x = position.y = position.z = 0;
-    local.Identity();
-    world.Identity();
 }
 
 // FUNCTION: RALLYTROPHY 0x4a65c0
@@ -349,21 +280,9 @@ void ModelObject::UpdateBoundsFromMesh()
 }
 
 // FUNCTION: RALLYTROPHY 0x4a7920
-// Was: 4 bytes differ: after the vertex loop the original reloads the mesh counter after the mesh pointer (mov order).
-// Tried (no change, 4 bytes): ++j, j+=1, while forms, int j, size() cached, chunk pointer local (worse), operand
-// orders, loop-var declaration placement, split index loads.
-// 2026-12-03: also no change (4 bytes): reversed j test, !=, MeshChunkVec& local, size() hoisted, j declared at
-// function/mesh scope, i declared outside, const count, bool ok/good, index load orders, return via temp.
-// 2026-12-04 (rung 5, ~50 compiles + ~95 permuter rounds, all still 4 bytes): chunk/MeshChunk& locals, triangle count first,
-// index-array walk, size() hoisted, ok/count order, i/j/mesh declared outside, const mesh, MeshModel*, unsigned count,
-// forceinline triangle helper (425 bytes, wrong). The edi/edx/ecx reload order at the j-loop back-edge never moved.
-// 2026-12-04 (rung 6, 60 more compiles): MeshChunkVec&/*/MeshModel& locals, begin/end and iterator walks, size > j, int/unsigned j,
-// ++j/j+=1, t-loop forms, unsigned/split a,b,c, Vec3 by value, while/hoisted i, per-triangle forceinline helper (190 bytes, wrong): all 4 bytes or worse.
 // Returns 0 when any triangle repeats a vertex index or has a zero-length edge.
-// 2026-12-04 (loop, after the SnowFall helper lever): the triangle loop or the whole chunk loop as an inline/__forceinline helper is not inlined (133 / 69 bytes, a call), so the helper lever does not apply here.
-// 2026-12-04 (rung 10): exact. The back-edge reload order (mesh before j) needs the mesh assignment INSIDE j's
-// initialiser tree: `j = (mesh = At(i), 0)` or `j = First(mesh = At(i))` with an inline First returning 0 both match;
-// `mesh = At(i), j = 0`, j declared/assigned first, At/size/chunk accessors, a cursor struct: 4 bytes or worse (30 compiles).
+// The mesh assignment must sit inside j's initialiser (`j = (mesh = At(i), 0)`) for the back-edge reload order.
+// History: analysis/history/model_triangle_cache.md
 int ModelObject::CheckTriangles()
 {
     int ok = 1;
@@ -618,14 +537,9 @@ static __forceinline void SetColor(float* c, float r, float g, float b, float a)
 }
 
 // FUNCTION: RALLYTROPHY 0x4a8710
-// Was: 216 vs 219 bytes, 4 instructions differ: same stores in the same order; the original loads the constant 1
-// before the three zero stores and keeps 3 as two immediates, VC6 puts it in edx. reorder.py found no better order.
-// 2026-12-03: ~16 more forms (int/const locals for 1, chained stores, 3 as 2+1 / unk18+1, volatile) all stay 216.
-// 2026-12-03 (size-gap agent): VC6 schedules the stores, so source order is not output order; moving `unk28 = 3; unk30 = 3;`
-// up to between unk70[2] and unk70[3] keeps them immediates and closes the size (216 -> 219, 142 -> 50 differing). ~120 order variants;
-// a random-move hill climb reached 30 differing but only with a scrambled, unreadable order (not kept). Left: edx=1 load hoisted to the top.
-// 2026-12-04 (rung 10): exact. The members are written in plain address order (0x18..0x34 are four value/1 pairs) and
-// each colour goes through an inline four-float setter; with the setter VC6 itself hoists the 1 stores and keeps 3 immediate.
+// Members are written in plain address order (0x18..0x34 are four value/1 pairs); each colour goes through an inline
+// four-float setter, which lets VC6 hoist the 1 stores and keep 3 as an immediate.
+// History: analysis/history/model_triangle_cache.md
 void Sprite::InitDefaults()
 {
     texture = 0;
@@ -683,15 +597,9 @@ LoadingScreen::~LoadingScreen()
 }
 
 // FUNCTION: RALLYTROPHY 0x4a8ae0
-// Was: NONMATCHING, 195 vs 197 bytes: same stores in the same order; the original keeps both integer arguments in ebx and
-// loads the constant 1.0f before the first float store, VC6 allocates edx/ecx here. The EH map (2 states: tint dtor)
-// is already matched. 2026-12-03: ~12 forms (one/zero/arg/screen locals, store order swaps) all stay 195.
-// 2026-12-04 (loop): ~45 more compiles (screen/image/shrink/width locals, float y temp, chained zero/tint stores, tint
-// stores before corner[1].y, alphaTextures early): all 195; only `alpha = scale = 1.0f` lowers diff (132 -> 128).
-// 2026-12-05 (rung 10): exact. The 1.00 build (0x4a4e50, three arguments) was the witness: the tint goes through the
-// file's SetColor setter FIRST (the 1.0 constant takes edx before the zeros take ecx), the zero stores come before the
-// argument stores (an int argument then needs ebx), and the screen size is read into float locals at the top, with
-// both corners written last. The 1.01 edit added `shrinkToDevice` (0x40) before alpha; alphaTextures moved to 0x44.
+// Tint goes through the file's SetColor setter first, zero stores before the argument stores,
+// screen size read into float locals at the top, both corners written last.
+// History: analysis/history/model_triangle_cache.md
 LoadingScreen::LoadingScreen(RenderDevice* screen, const char* image, int alphaTextures, int shrinkToDevice)
 {
     SetColor(tint, 1.0f, 1.0f, 1.0f, 1.0f);
@@ -715,32 +623,31 @@ LoadingScreen::LoadingScreen(RenderDevice* screen, const char* image, int alphaT
         Load(image);
 }
 
-// NONMATCHING: RALLYTROPHY 0x4a8cc0
-// Readable port: splits the image into a grid of device-sized textures, one tile Sprite plus start/end/uv
-// fractions per tile. Control flow, allocations and calls follow the original; the register allocation, the
-// EH state numbering of the four array allocations and the loop strength reduction differ.
-// History 2026-12-04: init-then-if for textureFlags 1456 -> 1462 bytes (orig 1468), 1202 -> 1194 differing (VC6 still emits sbb, the
-// original branches). No effect: if/else, |=, alias locals, loop forms, divide/array reorders, hoisted device, declaration order.
+// FUNCTION: RALLYTROPHY 0x4a8cc0
+// Splits the image into a grid of device-sized textures: one tile Sprite plus start/end/uv fractions per tile.
+// No imageWidth/imageHeight locals; cursors advance by the clamped sizes; sprite fields written as
+// tiles[index].field.
+// History: analysis/history/model_triangle_cache.md
 void LoadingScreen::Load(const char* imageName)
 {
     VidImage* image = new VidImage(imageName);
     if (shrinkToDevice) {
+        int maxWidth = device->m_width;
         int width = image->width;
+        int maxHeight = device->m_height;
         int height = image->height;
-        if (width > device->m_width)
-            width = device->m_width;
-        if (height > device->m_height)
-            height = device->m_height;
+        if (width > maxWidth)
+            width = maxWidth;
+        if (height > maxHeight)
+            height = maxHeight;
         ((BitmapOps*)image)->Resize(width, height, -1);
     }
     VidDevice* textures = device->textures;
     int tileWidth = image->width;
     int tileHeight = image->height;
     textures->FitSize(&tileWidth, &tileHeight, 1);
-    int imageWidth = image->width;
-    int imageHeight = image->height;
-    int columns = imageWidth / tileWidth + (imageWidth % tileWidth != 0);
-    int rows = imageHeight / tileHeight + (imageHeight % tileHeight != 0);
+    int columns = image->width / tileWidth + (image->width % tileWidth != 0);
+    int rows = image->height / tileHeight + (image->height % tileHeight != 0);
     int total = columns * rows;
     tiles = new Sprite[total];
     tileStart = new Vec2[total];
@@ -750,12 +657,13 @@ void LoadingScreen::Load(const char* imageName)
     if (alphaTextures)
         textureFlags = 0x841;
     int index = 0;
-    for (int y = 0; y < imageHeight; y += tileHeight) {
-        int rowHeight = imageHeight - y;
+    for (int y = 0; y < image->height;) {
+        int x = 0;
+        int rowHeight = image->height - y;
         if (rowHeight > tileHeight)
             rowHeight = tileHeight;
-        for (int x = 0; x < imageWidth; index++) {
-            int columnWidth = imageWidth - x;
+        for (; x < image->width; index++) {
+            int columnWidth = image->width - x;
             if (columnWidth > tileWidth)
                 columnWidth = tileWidth;
             int textureWidth = columnWidth;
@@ -765,32 +673,23 @@ void LoadingScreen::Load(const char* imageName)
             tile->Clear();
             ((BitmapOps*)tile)->Blit(image, 0, 0, x, y, columnWidth, rowHeight);
             Texture* texture = new Texture(imageName);
-            Sprite* sprite = &tiles[index];
-            sprite->texture = textures->MakeTextureFromImage(texture, tile, textureFlags, 0);
-            sprite->unk9c = 14;
-            sprite->unk98 = 13;
-            sprite->unk60[0] = 1.0f;
-            sprite->unk60[1] = 1.0f;
-            sprite->unk60[2] = 1.0f;
-            sprite->unk60[3] = 1.0f;
-            sprite->unk40[0] = 1.0f;
-            sprite->unk40[1] = 1.0f;
-            sprite->unk40[2] = 1.0f;
-            sprite->unk40[3] = 1.0f;
-            sprite->unk70[0] = 0;
-            sprite->unk70[1] = 0;
-            sprite->unk70[2] = 0;
-            sprite->unk70[3] = 0;
-            sprite->unk24 = 4;
+            tiles[index].texture = textures->MakeTextureFromImage(texture, tile, textureFlags, 0);
+            tiles[index].unk9c = 14;
+            tiles[index].unk98 = 13;
+            SetColor(tiles[index].unk60, 1.0f, 1.0f, 1.0f, 1.0f);
+            SetColor(tiles[index].unk40, 1.0f, 1.0f, 1.0f, 1.0f);
+            SetColor(tiles[index].unk70, 0.0f, 0.0f, 0.0f, 0.0f);
+            tiles[index].unk24 = 4;
             tileUvEnd[index].x = (float)(columnWidth - 1) / (float)(tile->width - 1);
             tileUvEnd[index].y = (float)(rowHeight - 1) / (float)(tile->height - 1);
-            tileStart[index].x = (float)x / (float)imageWidth;
-            tileStart[index].y = (float)y / (float)imageHeight;
-            x += columnWidth;
-            tileEnd[index].x = (float)x / (float)imageWidth;
-            tileEnd[index].y = (float)(y + rowHeight) / (float)imageHeight;
+            tileStart[index].x = (float)x / (float)image->width;
+            tileStart[index].y = (float)y / (float)image->height;
+            tileEnd[index].x = (float)(x + columnWidth) / (float)image->width;
+            tileEnd[index].y = (float)(y + rowHeight) / (float)image->height;
             delete tile;
+            x += columnWidth;
         }
+        y += rowHeight;
     }
     count = total;
     delete image;
@@ -916,6 +815,13 @@ void WrappedGlyphFont::Printf(RenderDevice* device, float x, float y, const char
 // Readable port: draws the wide string glyph by glyph through the device (one vf68 call per glyph), keeping the
 // unscaled pen position on the x87 stack. Control flow, calls and every float expression follow the original;
 // register allocation and the exact x87 spill layout differ.
+// 2026-12-06 (rung 10, ~75 compiles): 769 -> 776 bytes (orig 782), 547 -> ~400 differing bytes, 3 insns left. Evidence: the original
+// stores x (pen) and y (baseY) to their homes BEFORE the vf35 call, penX/penY live in the Measure result's slots
+// (size.x/size.y updated in place), `pen` is an x87 register variable (needs the named `left = pen + bearing` held
+// across vf68, then `pen = left + advance`), advance is (float)b + spacing + w (fild/fiadd), and the quad stores go
+// pos0.x, pos1.x, pos0.y, pos1.y. Measure now returns Vec2 (hidden return slot gives the extra EH state).
+// Remaining: the original keeps `fmul 0.5` inside both y arms (join starts at `test ebp`), ours cross-jumps the fmul;
+// tried per-arm /2, 0.5f, casts, double/float temps, ternary, loop-guard forms (none keeps both fmuls).
 void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const unsigned short* text, int flags,
                                  float sx, float sy)
 {
@@ -926,35 +832,32 @@ void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const u
     int count = wcslen((const wchar_t*)text);
     if (count == 0)
         return;
+    float pen = x; // unscaled x position of the next glyph, reported through DAT_00579bd0
+    float baseY = y;
     device->vf35(&sprite);
     SpriteQuad quad;
     quad.color = color;
     quad.scale = 1.0f;
-    float size[2];
-    Measure(size, text, sx, sy);
-    float baseY = y;
-    float penX;
-    float penY;
+    Vec2 size = Measure(text, sx, sy); // the text size, then reused as the pen position (same slots as the original)
     if (!(flags & 1)) {
-        penX = x - (size[0] - size[0] / sx) * 0.5;
-        penY = y - (size[1] - size[1] / sy) * 0.5;
+        size.x = x - (size.x - size.x / sx) * 0.5;
+        size.y = y - (size.y - size.y / sy) * 0.5;
     } else {
-        penX = x - size[0] * 0.5;
-        penY = y - size[1] * 0.5;
+        size.x = x - size.x * 0.5;
+        size.y = y - size.y * 0.5;
     }
-    float pen = x; // unscaled x position of the next glyph, reported through DAT_00579bd0
     for (int i = 0; i < count; i++) {
         unsigned short c = text[i];
         if (c == 32) {
             float advance = spaceW * scaleX;
             pen += advance;
-            penX += advance * sx;
+            size.x += advance * sx;
         } else if (c == 10) {
             pen = x;
-            penX = x;
+            size.x = x;
             float line = lineH * scaleY;
             baseY += line;
-            penY += line * sy;
+            size.y += line * sy;
         } else {
             int index = c - firstChar;
             if (index < 0 || index >= mapCount)
@@ -963,19 +866,19 @@ void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const u
             if (glyph->w != 0) {
                 float bearing = glyph->a * scaleX;
                 float left = pen + bearing;
-                penX += bearing * sx;
-                quad.position[0].x = penX;
-                quad.position[0].y = penY;
-                quad.position[1].x = glyph->w * scaleX * sx + penX;
-                quad.position[1].y = lineH * scaleY * sy + penY;
+                size.x += bearing * sx;
+                quad.position[0].x = size.x;
+                quad.position[1].x = glyph->w * scaleX * sx + size.x;
+                quad.position[0].y = size.y;
+                quad.position[1].y = lineH * scaleY * sy + size.y;
                 quad.uv[0].x = glyph->u0;
                 quad.uv[0].y = glyph->v0;
                 quad.uv[1].x = glyph->u1;
                 quad.uv[1].y = glyph->v1;
                 device->vf68(&quad);
-                float advance = (glyph->b + spacing + glyph->w) * scaleX;
+                float advance = ((float)glyph->b + spacing + glyph->w) * scaleX;
                 pen = left + advance;
-                penX += advance * sx;
+                size.x += advance * sx;
             }
         }
     }
@@ -1035,16 +938,11 @@ ModelObject::ModelObject(const ModelObject* source)
 static __forceinline void PushBack(MeshChunkVec* v, MeshChunk* const& x) { v->Ins(v->end(), 1, x); }
 
 // FUNCTION: RALLYTROPHY 0x4a6ac0
-// Was: same size; the register assignment differs (glow mesh in ebp/edi swapped with the vertex pointer).
-// 2026-12-03 (rung 3): the inflate loop counter must be `unsigned` (original: unsigned compare, count reloaded
-// each pass, no countdown); ~35 variants (decl order, helper, aliases, loop forms, permute) left glow/vertex
-// registers swapped, 104 bytes.
-// 2026-12-05 (rung 10): exact. The append is an inline push_back (end() read inside the helper: the original loads
-// end, then &chunk, then `this`), which also gives glow edi and the vertex ebp; the counter is a signed int (jl; the
-// rung 3 "unsigned" reading was wrong) stepped as `u++, vertex++` in the for header (inc before add).
 // SYMBOL: ??0ModelObject@@QAE@PAV0@PBUMeshMaterial@@M@Z
-// Glow object: a copy of the source's first mesh in which the chunk drawn with `material` is
-// pushed out along its vertex normals by `size`.
+// Glow object: a copy of the source's first mesh in which the chunk drawn with `material` is pushed out along its
+// normals.
+// The append is an inline push_back; the loop counter is a signed int stepped `u++, vertex++` in the for header.
+// History: analysis/history/model_triangle_cache.md
 ModelObject::ModelObject(ModelObject* source, const MeshMaterial* material, float size)
 {
     type = 1;
@@ -1071,11 +969,10 @@ ModelObject::ModelObject(ModelObject* source, const MeshMaterial* material, floa
 }
 
 // FUNCTION: RALLYTROPHY 0x4a73d0
-// 2026-12-04: exact. The EH frame (two ScenePoint temps, one per branch) only appears if FindByRadiusSquared is not
-// yet defined in this unit (VC6 /GX treats an earlier-defined function that cannot throw as nothrow), so its
-// definition sits at the end of the file. Named block-local ScenePoints (not unnamed temps, not one function-scope
-// variable), begin() before end(), and the lightState store before the transformOwner store fix the rest.
-// Draws the mesh whose radius band contains the camera distance (squared), through the device.
+// Keep FindByRadiusSquared defined at the end of the file: only then does VC6 /GX emit the EH frame (two block-local
+// ScenePoints). Keep begin() before end() and the lightState store before the transformOwner store. Draws the mesh
+// whose radius band contains the camera distance (squared), through the device.
+// History: analysis/history/model_triangle_cache.md
 void ModelObject::Draw(RenderDevice* device, Camera* camera)
 {
     int baked = flags & 4;
@@ -1127,3 +1024,55 @@ MeshNode* MeshList::FindByRadiusSquared(float radiusSquared)
     return found;
 }
 
+// FUNCTION: RALLYTROPHY 0x4a75a0
+// Bakes the object's local transform into its meshes (or clears the baked flag).
+// X87XformT (inline asm, forced ebp frame) writes into ONE shared ScenePoint temp; keep this function declared
+// last in the file.
+// History: analysis/history/model_triangle_cache.md
+void ModelObject::SetBaked(int baked)
+{
+    if (baked) {
+        flags |= 4;
+        int i;
+        int count = meshes.Count();
+        for (i = 0; i < count; i++) {
+            MeshNode* mesh = meshes.At(i);
+            mesh->Transform(local.m);
+            mesh->Translate(&position.x);
+            mesh->TransformNormals(local.m);
+        }
+        if (!(boundsA.flags & 3)) {
+            Slot2();
+        } else {
+            ScenePoint center;
+            X87XformT(&center.x, &boundsA.c.x, local.m, &position.x);
+            boundsA.c = center;
+            boundsA.a = boundsA.c;
+            boundsA.b = boundsA.c;
+            int count2 = meshes.Count();
+            for (i = 0; i < count2; i++) {
+                MeshNode* mesh = meshes.At(i);
+                mesh->ComputeBounds();
+                X87XformT(&center.x, &mesh->bounds.c.x, local.m, &position.x);
+                mesh->bounds.c = center;
+                if (mesh->bounds.a.x < boundsA.a.x)
+                    boundsA.a.x = mesh->bounds.a.x;
+                if (mesh->bounds.b.x > boundsA.b.x)
+                    boundsA.b.x = mesh->bounds.b.x;
+                if (mesh->bounds.a.y < boundsA.a.y)
+                    boundsA.a.y = mesh->bounds.a.y;
+                if (mesh->bounds.b.y > boundsA.b.y)
+                    boundsA.b.y = mesh->bounds.b.y;
+                if (mesh->bounds.a.z < boundsA.a.z)
+                    boundsA.a.z = mesh->bounds.a.z;
+                if (mesh->bounds.b.z > boundsA.b.z)
+                    boundsA.b.z = mesh->bounds.b.z;
+            }
+        }
+        position.x = position.y = position.z = 0;
+        local.Identity();
+        world.Identity();
+    } else {
+        flags &= ~4;
+    }
+}

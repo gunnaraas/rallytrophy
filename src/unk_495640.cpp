@@ -86,16 +86,8 @@ extern float DAT_004e1348;
 static const char kGetAxisRangeError[] = "input: get objectinfo failed";
 // FUNCTION: RALLYTROPHY 0x495410
 // One if-chain over all six axis GUIDs setting an analog index i or a rotation index j (both -1 if none).
-// Old history:
-// Was: NONMATCHING: Only the axis GUID if-chain layout differs: the original shares the analog-table copy between the X/Y/Z
-// tests (Y/Z blocks placed after it) and has one copy per table; 14 bytes shorter here.
-// 2026-12-03 (rung 3, ~25 compiles): if/else-if chain 542/172 differing; `i = test ? 0 : test ? 1 : test ? 2 : -1` for the
-// first group (kept) puts the shared copy right after the X test like the original: 545/131, but the two copies swap
-// their store schedules and the -1 test costs a setne/dec/and/jns. Tried and not better: pre-set `i = 0`, memcmp result as i
-// (556 exact size, 147: sbb/cmp), nested ifs on the non-zero test, goto/for/switch(0) forms (identical to the chain),
-// forceinline store helper (678), assign-before-test nesting (562), sentinel 3/99/unsigned (546-550, 130-135).
-// 2026-12-06 (rung 10, ~45 compiles): exact. An inline AxisIndex helper (-1 if none) fixed the layout (556/14, copy
-// schedules swapped); the original is one six-way chain with two indices, `i` for X/Y/Z and `j` for RX/RY/RZ.
+// An inline AxisIndex helper (-1 if none) fixes the layout; i is for X/Y/Z, j for RX/RY/RZ.
+// History: analysis/history/unk_495640.md
 bool GetAxisRange(IDirectInputDevice8A* device, DWORD object, float* min, float* scale, bool inverted)
 {
     bool ok = false;
@@ -238,15 +230,9 @@ static BOOL __stdcall ConfigureCallback(void* surface, void* context);
 static inline int Bal(int a) { return a + 1; }
 
 // FUNCTION: RALLYTROPHY 0x495a60
-// Evidence: ev_4ed365b0cbf63abb24939040c5cb657c1776ec50aa6df6154220034f281fd370 (body/pseudocode),
-// ev_a822bdd79943b37f0fead09e596472f4c18bf4a9f10be94d8f8778d0425888ee (assembly),
-// ev_b25e98ef80db0bc0a1ac0d3946b3948142dc014cb9a56c005359702275f00557 (empty initial text).
-// Candidate 1500/1568 bytes, 1160 differing; the observed append forms reduced the first candidate's 1191 differences.
-// Tried 2026-10-31: 214->43 insns: names += playerText (A out of line), names default-ctor + assign(DAT_005070b0), Bal(1) at start (inline budget), m_names = m_cursor = new (store order), padA[32] volatile store in the loop (frame +0x28 the original has for a real local). Still differs: that one dead padA store (1 insn, shifts jumps by 5 bytes); real 32-byte local not identified (unused arrays vanish; number[64]/struct forms 117 insns).
-// Matched 2026-11-04 with char number[32] at function scope (after `names`): the frame is then 0x80 and the resize(0) temp sits at esp+0x60. Earlier: char number[80] (no padA) gives frame 0x80, insdiff --norm 0, differs only in the resize(0) temp slot (esp+0x40 vs 0x60: one 80-byte array sorts below the 0x30 temp, original = several <48-byte loop arrays); unused/Touch()/inline-local/struct-with-inline-dtor pads all vanish.
-// Tried 2026-11-01: ~27 variants of the 32-byte pad (volatile unused arrays/structs vanish; conditional uses, number[64], pad at function/loop/after-ctor positions); best is the volatile store after `total += 3` in the loop (43->37 insns differ). Still differs: that one dead padA store (+5 bytes shifts every later jump); the real 32-byte local is unidentified; permute -r 40 found nothing.
-// Creates DirectInput, names the players ("<text 0x94> <n>"), fills the
-// action format and maps each player's devices. Returns the HRESULT.
+// Creates DirectInput, names the players ("<text 0x94> <n>"), fills the action format and maps each player's devices.
+// Returns the HRESULT. `char number[32]` at function scope (after `names`) gives the frame 0x80 the original has.
+// History: analysis/history/unk_495640.md
 int T_56b0b4::Init(int unused, int players)
 {
     Bal(1);
@@ -620,6 +606,11 @@ void T_56b0b4::CreateEffects()
 // Same control flow and case order as the original; still differs in register allocation (controls in ebx,
 // i spilled), the tail merging of the pow/SetThrottle/SetBrake calls and 8 bytes of size.
 // 2026-12-05 (math.h f-wrapper sweep): 577 -> 576 bytes (1120 vs 1128), 144 -> 138 insdiff lines: powf(stale, DAT_..) for all five `(float)pow` sites.
+// 2026-12-06 (rung 10): 576 -> 180 differing bytes, size 1128 = original. Levers: guarded do-while (`j = 0; if (j < count) { od = data; do {..} while (++j, od++, j < count); }`)
+// reproduces the loop entry/back-edge; `int pressed = od->data != 0;` declared BEFORE `int value = od->data;` (value lands in ecx, pressed built in eax);
+// `float* scale` declared before `float* min` (original pushes the scale pointer first); case 11 uses powf(fabsf(stale), ..) without the extra store (+8 bytes).
+// 2026-12-06 (rung 10, tail-merge): tried and reverted, no gain over 180. goto into case 11's arms (needs `float x;` split from its init; compiles, case 2/3 then fstp+reload instead of fst because a label empties the x87 stack: 3 fewer tail bytes wrong but 2 hunks of fst/fstp); arms/cases as `powf(stale = fabsf(..), C)` vs statement forms (36 combos, identical output); distinct locals per site; arm order swapped (then case 2 jumps forward but case 3 merges back: the FIRST arm is always the surviving anchor, the second arm always jumps back to the earlier case); cases/case 11 reordered in source (layout no longer matches, 356+ bytes); early-`break`/goto/split-if forms of case 11.
+// Still differs: VC6 tail-merges the case 2 throttle pow/SetThrottle block into case 2 itself (case 11's else arm jumps back); the original keeps both pow tails in case 11 (cases 2, 3 jump forward).
 int T_56b0b4::Poll(Controls* controls, int player)
 {
     if (!controls) {
@@ -646,14 +637,16 @@ int T_56b0b4::Poll(Controls* controls, int player)
             continue;
         }
         unsigned j = 0;
-        for (ObjectData* od = data; j < count; j++, od++) {
+        if (j < count) {
+        ObjectData* od = data;
+        do {
+            int pressed = od->data != 0;
             int value = od->data;
-            int pressed = value != 0;
             switch (od->appData) {
             case 1: {
                 if (!(input->calibrated & 4)) {
-                    float* min = &input->ranges[2].min;
                     float* scale = &input->ranges[2].scale;
+                    float* min = &input->ranges[2].min;
                     if (!GetAxisRange(device, od->offset, min, scale, false)) {
                         *min = DAT_00569e30[0].min;
                         *scale = DAT_00569e30[0].scale;
@@ -677,8 +670,8 @@ int T_56b0b4::Poll(Controls* controls, int player)
             }
             case 2: {
                 if (!(input->calibrated & 1)) {
-                    float* min = &input->ranges[0].min;
                     float* scale = &input->ranges[0].scale;
+                    float* min = &input->ranges[0].min;
                     if (!GetAxisRange(device, od->offset, min, scale, true)) {
                         *min = DAT_00569e30[2].min;
                         *scale = DAT_00569e30[2].scale;
@@ -691,8 +684,8 @@ int T_56b0b4::Poll(Controls* controls, int player)
             }
             case 3: {
                 if (!(input->calibrated & 2)) {
-                    float* min = &input->ranges[1].min;
                     float* scale = &input->ranges[1].scale;
+                    float* min = &input->ranges[1].min;
                     if (!GetAxisRange(device, od->offset, min, scale, true)) {
                         *min = DAT_00569e30[1].min;
                         *scale = DAT_00569e30[1].scale;
@@ -705,8 +698,8 @@ int T_56b0b4::Poll(Controls* controls, int player)
             }
             case 11: {
                 if (!(input->calibrated & 8)) {
-                    float* min = &input->ranges[3].min;
                     float* scale = &input->ranges[3].scale;
+                    float* min = &input->ranges[3].min;
                     if (!GetAxisRange(device, od->offset, min, scale, true)) {
                         *min = DAT_00569e30[1].min;
                         *scale = DAT_00569e30[1].scale;
@@ -718,12 +711,10 @@ int T_56b0b4::Poll(Controls* controls, int player)
                 x = x + x - DAT_004e1348;
                 if (*(unsigned*)&x & 0x80000000) {
                     controls->SetThrottle(0.0f);
-                    stale = fabsf(stale);
-                    controls->SetBrake(powf(stale, DAT_00501490));
+                    controls->SetBrake(powf(fabsf(stale), DAT_00501490));
                 } else {
                     controls->SetBrake(0.0f);
-                    stale = fabsf(stale);
-                    controls->SetThrottle(powf(stale, DAT_0050148c));
+                    controls->SetThrottle(powf(fabsf(stale), DAT_0050148c));
                 }
                 break;
             }
@@ -786,6 +777,7 @@ int T_56b0b4::Poll(Controls* controls, int player)
                 }
                 break;
             }
+        } while (++j, od++, j < count);
         }
     }
     return reacquired;
@@ -1100,20 +1092,28 @@ void ForceEffect::Start()
 // Updates the effect parameters on every device: a constant force (type 1), conditions (types 4, 8)
 // or periodic effects (types 2, 0x20-0x100). Type 1 reads its magnitude from `a`; the condition types
 // take coefficients, the periodic ones a magnitude and period.
-// NONMATCHING: RALLYTROPHY 0x4974c0
-// Same switch and field values as the original (the condition cases leave the DIEFFECT beyond the
-// type parameters uninitialised there too); the compiler orders the stores and the cached `a` differently (16 bytes shorter).
+// Old history:
+// Was: NONMATCHING, 684 vs 700 bytes. Same switch and field values as the original (the condition cases leave the
+// DIEFFECT beyond the type parameters uninitialised there too); the compiler orders the stores and the cached `a` differently (16 bytes shorter).
+// 2026-12-06 (rung 10): exact. Case 1 copies `a` into a local magnitude (typeParams = &magnitude, not &a: the original
+// stores it per iteration); effect memset before the periodic memset; the type-parameter stores are written in the
+// order the original emits them (typeParams first, offset/deadBand/phase last) because VC6 keeps stores to a
+// zeroed struct in source order relative to the argument loads.
+// FUNCTION: RALLYTROPHY 0x4974c0
+// History: analysis/history/unk_495640.md
 void ForceEffect::SetParameters(int a, int b, int c)
 {
     switch (m_type) {
     case 1: {
         for (unsigned i = 0; i < m_effects.size(); i++) {
             EffectParams effect;
+            int magnitude;
             memset(&effect, 0, sizeof(effect));
-            effect.typeParams = &a;
+            effect.typeParams = &magnitude;
             effect.typeParamsSize = sizeof(int);
             effect.flags = 0x12;
             effect.size = sizeof(EffectParams);
+            magnitude = a;
             m_effects[i]->SetParameters(&effect, 0x100);
         }
         break;
@@ -1124,8 +1124,6 @@ void ForceEffect::SetParameters(int a, int b, int c)
             EffectParams effect;
             memset(&condition, 0, sizeof(condition));
             effect.typeParams = &condition;
-            condition.offset = 0;
-            condition.deadBand = 0;
             effect.typeParamsSize = sizeof(ConditionParams);
             effect.flags = 0x12;
             effect.size = sizeof(EffectParams);
@@ -1133,6 +1131,8 @@ void ForceEffect::SetParameters(int a, int b, int c)
             condition.negativeCoefficient = b;
             condition.positiveSaturation = 10000;
             condition.negativeSaturation = 10000;
+            condition.offset = 0;
+            condition.deadBand = 0;
             m_effects[i]->SetParameters(&effect, 0x100);
         }
         break;
@@ -1143,7 +1143,6 @@ void ForceEffect::SetParameters(int a, int b, int c)
             EffectParams effect;
             memset(&condition, 0, sizeof(condition));
             effect.typeParams = &condition;
-            condition.offset = a;
             effect.typeParamsSize = sizeof(ConditionParams);
             effect.flags = 0x12;
             effect.size = sizeof(EffectParams);
@@ -1151,6 +1150,7 @@ void ForceEffect::SetParameters(int a, int b, int c)
             condition.negativeCoefficient = c;
             condition.positiveSaturation = 10000;
             condition.negativeSaturation = 10000;
+            condition.offset = a;
             condition.deadBand = 0;
             m_effects[i]->SetParameters(&effect, 0x100);
         }
@@ -1164,16 +1164,16 @@ void ForceEffect::SetParameters(int a, int b, int c)
         for (unsigned i = 0; i < m_effects.size(); i++) {
             EffectParams effect;
             PeriodicParams periodic;
-            memset(&periodic, 0, sizeof(periodic));
             memset(&effect, 0, sizeof(effect));
-            periodic.phase = 0;
-            periodic.offset = 0;
+            memset(&periodic, 0, sizeof(periodic));
             effect.size = sizeof(EffectParams);
             effect.flags = 0x12;
             effect.typeParamsSize = sizeof(PeriodicParams);
             effect.typeParams = &periodic;
             periodic.magnitude = a;
             periodic.period = b;
+            periodic.phase = 0;
+            periodic.offset = 0;
             m_effects[i]->SetParameters(&effect, 0x100);
         }
         break;

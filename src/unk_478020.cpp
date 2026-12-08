@@ -212,6 +212,7 @@ extern "C" void __cdecl RT_Smoke_Scale(void);
 // the original's fadd 1 / fmul 0.05 but schedules it like the original), alphaScale's 0.1f is the pooled literal 0x4e139c,
 // not kDamp. pop edi resisted: tail statement orders, SubBy/-=/ScenePoint/named temps, dummy stores, v reference/pointer.
 // 2026-12-05 (math.h f-wrapper sweep): powf instead of (float)pow: 3 -> 26 bytes; not kept.
+// 2026-12-06 (rung 10, fresh eyes): still 405/3. Also no effect: plain p->velocity.x per component (no v cursor; 11 differ), named Vec3 temp / const ref / declare-then-assign of the scaled velocity (409/64, 469/300), `(*v) * step`, v->operator*(step), SubBy(position, *v * step) (all 3).
 void ExhaustSmoke::Emit(const Vec3* pos, const Vec3* vel, float throttle, float step, float age)
 {
     if (!DAT_0056ae90.head) {

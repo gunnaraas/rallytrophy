@@ -318,15 +318,10 @@ inline int FloatToInt(float f)
 }
 
 // FUNCTION: RALLYTROPHY 0x458b30
-// Was: NONMATCHING (1394 vs 1393 bytes, timer block: dtMs reloaded, steered with a volatile dtMs read and an address-taken fireA). Tried 2026-10-30 night: 200->111 insns via float-ramp-rate externs (K on left), `unk0` (not button24) gate for the gear path (behaviour fix), fireA address-taken to keep bools in memory, stack-copy of throttle/handbrake; still differs: x87 sum order of the 0.3/0.2 terms, fld/fstp float copies (feedback, spring x), bool store order, Spring helper/bool-order variants and Spring forceinline made it worse. Re-pass 2026-11-01: 111->104 via volatile dtMs reads in the timer subtracts, chained 0.3/0.2 sum (matches asm order), and a fresh car->f1c910 reload for the feedback store (matches). Still differs: timer bool-store order/dtMs single load, x/y float copies via fld/fstp (volatile, dtMs-slot reference, +0.0f tried), frame 4 bytes bigger.
-// Pass 2026-11-13: 104->65 insns (1379->1394 bytes vs 1393): `(0, v)` comma copies for spring x/y and steerAnalog-style float copies via fld/fstp, own float temp for the rumble level, FloatToInt for rumble, period via a temp int; only the timer block (single dtMs load, bool stores after the cmp) still differs.
-// The p2 blend uses the inline-asm FloatToInt as in the original (225 -> 201 differing instructions).
-// Pass 2026-11-15 (no change, 65 insns): dtMs single-load attempts all failed: any plain/CSE second use of dtMs (plain, local d, &dtMs ptr, timerB - (timerA - a), -= forms, volatile top use) makes dtMs/car swap registers (car leaves ebx, bools enregistered) = 216 insns; both-volatile gives two loads; b-first or a/b swaps reorder loads.
-// Pass 2026-12-03 (overnight, size gap 1394 vs 1393, no change, ~35 cycles): the only hunk is the timer prologue (original: dtMs in ecx used for both subtracts, `mov ecx,edx` copy of b; ours reloads dtMs into edx = +1 byte). Tried: a/b computed first then bools, -= forms, local dtMs copy, chained `timerB = b = ...`, copy of b, volatile on the second use, forceinline per-timer helpers (single dtMs load but timerB reloaded after the timerA store, 1387-1389 bytes), a two-timer helper (car/dtMs register swap, 159-216 insns), pointer helpers, helper call order swaps. Every non-volatile direct form swaps car out of ebx. Follow-up (~11 more): int* view of timerA/timerB (tm[0], tm[1]), loop over the pair, const dt copy, helpers returning the new value, split orders: same 1389/1394/1396 results, never 1393.
-// 2026-12-05 rung 10: exact (985 -> 0 differing bytes, ~45 compiles). The three raw `__asm { fld tmp; fistp x }` blocks in
-// the body were FloatToInt() calls: inline asm written directly in the function changed VC6's global register choice
-// (car out of ebx) as soon as dtMs was loaded once; with the helper the plain `timerA -= dtMs; timerB -= dtMs;` form and
-// in-block bools give the original, so the volatile dtMs read and the `bool* pa = &fireA` pad are gone.
+// The FloatToInt() helper must be used (not raw __asm fld/fistp blocks): inline asm in the body changes VC6's
+// register
+// choice (car leaves ebx); use plain `timerA -= dtMs; timerB -= dtMs;` with the bools in-block.
+// History: analysis/history/unk_458700.md
 void CarInput::FUN_00458b30(Car* carPtr, int dtMs, int flag)
 {
 IC_Car* car = (IC_Car*)carPtr;

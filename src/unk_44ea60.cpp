@@ -261,7 +261,8 @@ struct C_Str {
 #define C_STR(s) ((C_Str*)&(s))
 #define C_ASSIGN(dst, src) C_STR(dst)->Assign(src, 0, std::string::npos)
 #define C_ERASE(dst) C_STR(dst)->Erase(0, std::string::npos)
-#define C_PROFILE (*(C_Profile**)((BYTE*)m_game + 0x2dcc))
+static __forceinline C_Profile* ProfileOf(void* game) { return *(C_Profile**)((BYTE*)game + 0x2dcc); }
+#define C_PROFILE ProfileOf(m_game)
 
 // NONMATCHING: RALLYTROPHY 0x44ed90
 // 3386 vs 3386 bytes (2026-11-13 pass: 155 -> 135 insns differ); frame layout, EH states, call sequence and the hand-expanded std::string sites match. Left: the
@@ -270,6 +271,7 @@ struct C_Str {
 // Tried 2026-10-30 night: local C_Str* + volatile editing store at the Esc cancel site 161->155; tail-merge with the Enter-reject site only happens with the same form at both (then survivor/stub layout is reversed vs original, 163).
 // Tried 2026-11-01: goto cancel label (Esc block as target from Enter-reject and vice versa; with/without lt+volatile; if/else forms): Esc block then matches but VC6 still duplicates the Enter-reject inline and any goto moves sx/sy/saved/c stack slots (sx 0x34->0x24, saved +8), 314->396 diff lines; sx/sy/string decl reorders did not undo the shift.
 // Tried 2026-11-13: shared C_Profile* pr for the two Enter-save calls (size 3391->3386, -17 insns), AssignInline min() as lim<m (-3); no gain: ptr-form/goto-with-lt (frame +8, regalloc shift), if/else swaps, bad/ok flag forms, AppendChar store forms, n=len-1 forms. Remaining: Esc/reject head+tail split (orig has a real join: head 'lea;mov editing;lea' then shared tail), reject blocks laid out after success (je stub).
+// Tried 2026-12-06 (rung 10, Sonnet): C_PROFILE as a forceinline ProfileOf(m_game) helper evaluates the object before the arguments like the original (drops the shared `pr`, which had only offset the size); backspace length read through the typed labels[m_selected].text.length() (original reads len via the label base, then adds 0x20: dec/js). Instruction-diff lines 108 -> 73 but size 3386 -> 3394 (cancel blocks). No gain: `!= done/wait` (test, folded), `== 0` with swapped if/else (same code), AppendChar ptr+len spellings (orig loads len first), plain/lt/volatile Esc x reject forms: any `lt` local in the two reject sites merges Esc fully into reject 1 (3362 bytes); orig merges only the push/call tail (Esc head uses ecx as temp, reject heads eax).
 // original: FUN_0044ed90
 int SlotMenu::Frame()
 {
@@ -341,9 +343,8 @@ int SlotMenu::Frame()
                     if (labels[m_selected].text.length() > 0) {
                         if (records[m_selected - 2].kind <= 0 || ((C_Game*)m_game)->FUN_00436250(this) != 0) {
                             strcpy(records[m_selected - 2].name, labels[m_selected].text.c_str());
-                            C_Profile* pr = C_PROFILE;
-                            pr->FUN_00490fb0(records[m_selected - 2].name);
-                            pr->FUN_0044d260(m_selected - 2);
+                            C_PROFILE->FUN_00490fb0(records[m_selected - 2].name);
+                            C_PROFILE->FUN_0044d260(m_selected - 2);
                             RefreshSlots();
                             editing = 0;
                         } else {
@@ -433,10 +434,9 @@ int SlotMenu::Frame()
         if (editing && ((C_Device*)DAT_0056b0ac)->pending > 0) {
             char c = DAT_0056b0ac->ReadChar();
             if (c == 8) {
-                C_Str* lab = C_STR(labels[m_selected].text);
-                int n = (int)lab->len - 1;
+                int n = (int)labels[m_selected].text.length() - 1;
                 if (n >= 0) {
-                    lab->ResizeA(n);
+                    C_STR(labels[m_selected].text)->ResizeA(n);
                 }
             }
             for (unsigned i = 0; i < strlen("ABCDEFGHIJKLMNOPQRSTUVWXYZ\305\304\326abcdefghijklmnopqrstuvwxyz\345\344\366\334\374"
@@ -567,7 +567,7 @@ struct SMD_Str {
 
 // original: FUN_0044fd30
 // FUNCTION: RALLYTROPHY 0x44fd30
-// 2026-12-04 rung 0: fixed relocation targets (6 sites: const first via static const DF_RIGHT)
+// History: analysis/history/unk_44ea60.md
 void SlotMenu::DrawField(int k)
 {
     TextRenderer* text = *(TextRenderer**)((BYTE*)m_game + 0x1390bc);
@@ -695,24 +695,10 @@ void SlotMenu::DrawCaret(RenderDevice* device, float x, float y, Color color)
 }
 
 // FUNCTION: RALLYTROPHY 0x450be0
-// Was: NONMATCHING (203 bytes differ). Capturing the title device before Print reduces the bounded object diff 358→272 bytes and moves its global load
-// ahead of the float arguments; it currently uses ebp instead of the target's eax. The loop still allocates the
-// label cursor to ebp and index to a stack slot, opposite the target.
-// Tried 2026-10-30 night: 22 variants (no title-device local, pointer cursor with i,p++ in several forms, register/volatile, x/y load order, while loop, arg temps); base stays best at 37 insns; target keeps index in ebp and cursor spilled to [esp+0x14], VC6 always picks the opposite allocation.
-// Tried 2026-10-31 re-pass: 15 more (volatile/byte/MenuLabel*/string* cursors, i outside loop, sel-before-xy order, titleDevice assigned late or dropped, selected inlined, vy temp); none beat 37 insns (cursor variants 45-58, dropping titleDevice 41).
-// Round 22 (2026-11-16): ReplayMenu levers (sel before Color, y before x, if/else Color, no-local Print, pointer cursor
-// forms, arg temps) 24 variants, all worse (40-56 insns vs 37); base stays best.
-// 2026-11-20 (twin 0x44cfb0 via tools/twins.py, ~45 compiles): the twin's title form (SetColorObj first, no device
-// local) makes the title block exact; with sel/Color/colour/y/x in the twin's order and the caret re-reading
-// labels[i].y the size is exact and 272 -> 203 bytes differ. Left: index/cursor roles (original index in ebp, cursor
-// spilled at [esp+0x14]; ours the reverse). With `ly` at the caret (what the original's slot read says) VC6 caches
-// ly in ebp across Print and spills both index and cursor (723 bytes). Not moved by: explicit MenuLabel* cursors,
-// i/x/y at outer scope, if/else colour, caret temp forms, permute -r 12.
-// 2026-12-05 rung 10 (~250 compiles): EXACT. The index/cursor swap was the caret's skip written as `continue`: with
-// `goto next` (label at the end of the body, same branches) VC6 keeps i in ebp and spills the cursor; the caret then
-// uses the `ly` local (as the original's slot read says), and ly/lx are read before the text->color store. Title
-// position through named constants (A_LEFT, A_TITLEY): the original loads the constant before the scale (reloccheck).
 // original: FUN_00450be0 (vtable slot 3, Draw)
+// The caret's skip is `goto next` (label at body end), not `continue`: keeps i in ebp; caret uses the `ly` local.
+// Title position goes through named constants (A_LEFT, A_TITLEY): the original loads the constant before the scale.
+// History: analysis/history/unk_44ea60.md
 void SlotMenu::Slot3(int skipPresent)
 {
     MenuGame* game = m_game;

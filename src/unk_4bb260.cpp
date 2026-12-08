@@ -96,6 +96,7 @@ int SkySampleBit(SkyTexOwner* t, const unsigned short* tri, int verts, float* po
 // Tried 2026-10-31: literals (65536.0f, 1/65536, 0.5f) not globals, m=0 then obj?map, early return, int masks, 60 shuffled decl orders; 34 insns differ, remaining is int reg allocation (u1/row0/r0 in wrong regs, r0/r1 spill).
 // Tried 2026-10-31 re-pass: fx/fy as refs to dead tri/t param slots (worse, 52-64), 40 random statement-order shuffles (best 36), volatile r0/r1/acc, operand swaps (best 33); original computes fx and fy back to back with one hoisted zero and r0 in eax, r1 in the verts slot, but ours hoists the r0/r1 imuls early and spills both.
 // Tried 2026-11-16 (round 22): p1 as a running copy of m->bits (p1 += u1 >> 3) 34 -> 31 insns (659 bytes); 110 more decl-order shuffles, inline row0/r0/r1, early fx/fy, row1 local, branch neighbour all worse; r0/r1 imuls still hoisted before the fx/fy filds.
+// Tried 2026-12-06 (rung 10): the gap is register pressure, not conversions: ours hoists the r0/r1 imuls above the first fild so the 0 high dword of the (float)unsigned conversions stays an immediate (orig keeps it in eax). Order col0,u1,row0,fx,fy,r0,acc,r1 (fx and fy back to back, r0 after) 659 -> 652 bytes, 58 -> 53 differing insns, xor eax,eax now appears. No effect: (float)(double)/(__int64)/Frac16 helper conversions, inline row0, iu/iv interleaving, ~45 other orders (random shuffles 100+). Left: orig keeps r0 in eax and re-reads pitch in r1 (imul edx,[esi+8]); ours CSEs pitch into edx and spills r0.
 float SkySampleBilinear(SkyTexOwner* t, const unsigned short* tri, int verts, float* point)
 {
     SkyShadeMap* m;
@@ -136,8 +137,8 @@ float SkySampleBilinear(SkyTexOwner* t, const unsigned short* tri, int verts, fl
         unsigned u1 = (m->width - 1U) & (col0 + 1);
         unsigned row0 = iv >> 16;
         float fx = (float)(iu & 0xffff) * 0.0000152587890625f;
-        int r0 = m->pitch * row0;
         float fy = (float)(iv & 0xffff) * 0.0000152587890625f;
+        int r0 = m->pitch * row0;
         double acc = DAT_004e134c;
         int r1 = ((m->height - 1U) & (row0 + 1)) * m->pitch;
         unsigned char* p0 = m->bits + (col0 >> 3);

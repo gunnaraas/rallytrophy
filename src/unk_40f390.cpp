@@ -29,6 +29,7 @@ static __forceinline int RoundF(float v)
 // 2026-11-17: `Vec3Slot p` declared at the top of the type-list loop body (before obj), not inside the != 2 arm: 521 -> 411 insns, invW/invH slots match.
 // 2026-12-05 (math.h f-wrapper sweep): no gain: sqrtf at all three sites gives 674 -> 670 insdiff lines but 2148 -> 2149 bytes (size gap +30 unchanged); not kept.
 // 2026-12-06 (vector sweep, not kept): the cell is a StageLoader (0xb0 bytes, std::vector<int> w0..w4 at 0x60..0xa0; the raw size/index forms match the original's size() shape). Any std::vector inline in this function (w0.size() in the loop heads only, or operator[] only) stops VC6 strength-reducing the inner x/y loops that the original strength-reduces: 2370 -> 2110..2145 bytes (orig 2340), 411 -> 606..624 insns. So the original did not call vector inlines here.
+// 2026-12-06 (rung 10, Sonnet, ~60 compiles): 674 -> 628 insdiff --norm lines (bytes still 2370 vs 2340). Levers kept: `x1 > g->cols` / `y1 > g->rows` operand order (-30 lines) and `float dx = FV(c, 0); dx -= FV(obj, ..);` split subtraction in all five loops (-16; gives the original's fld c / fsub obj). Findings: the header-vector conversion does not apply here (FillCells touches no records48/records2c; GridPtrVec is Build-only); typed StageLoader/GridCell vectors (all five lists or loop 1 only) again lose the inner-loop strength reduction (2109..2142 bytes, 960-1050 lines) because VC6 then enregisters cell/obj/this instead of the original's cell(ebx)/x0(edi)/cell-ptr(esi): the real gap is register priority (orig keeps cell in ebx and gx in eax/[ebp-0x1c]; ours gx in edi, cell spilled). No effect: register/const BYTE* cell, address-taken gx, hoisted/reordered gx/gy/i decls, int i, alias cell copies, CellAt forceinline helper, obj/lim as function-scope variables, operand-swapped radius+obj sums, ch/cw diag forms. A `#define obj <elem->node expr>` in loop 2 (no named obj) gives 619 lines/2367 bytes but is a re-read hack, not kept.
 void StageGrid::FillCells()
 {
     StageGrid* g = this;
@@ -51,17 +52,17 @@ void StageGrid::FillCells()
                 int x0 = gx - nx, x1 = nx + gx;
                 int y0 = gy - ny, y1 = gy + ny;
                 if (x0 < 0) x0 = 0;
-                if (g->cols < x1) x1 = g->cols;
+                if (x1 > g->cols) x1 = g->cols;
                 if (y0 < 0) y0 = 0;
-                if (g->rows < y1) y1 = g->rows;
+                if (y1 > g->rows) y1 = g->rows;
                 float lim = *(volatile float*)&diag * DAT_004e138c + r;
                 lim = lim * lim;
                 int y, x;
                 for (y = y0; y < y1; y++) {
                     for (x = x0; x < x1; x++) {
                         BYTE* c = g->cells + (g->cols * y + x) * 0xb0;
-                        float dx = FV(c, 0) - FV(obj, 0xb8);
-                        float dy = FV(c, 8) - FV(obj, 0xc0);
+                        float dx = FV(c, 0); dx -= FV(obj, 0xb8);
+                        float dy = FV(c, 8); dy -= FV(obj, 0xc0);
                         float d2 = dx * dx + dy * dy;
                         if (d2 < lim)
                             ((TimedLists*)(c + 0xc))->InsertB(IV(IV(cell, 0x64), i * 4), (float)sqrt(d2) - FV(obj, 0xc4));
@@ -79,9 +80,9 @@ void StageGrid::FillCells()
                     int x0 = gx - nx, x1 = nx + gx;
                     int y1 = gy + ny, y0 = gy - ny;
                     if (x0 < 0) x0 = 0;
-                    if (g->cols < x1) x1 = g->cols;
+                    if (x1 > g->cols) x1 = g->cols;
                     if (y0 < 0) y0 = 0;
-                    if (g->rows < y1) y1 = g->rows;
+                    if (y1 > g->rows) y1 = g->rows;
                     float lim = *(volatile float*)&diag * DAT_004e138c + r;
                     lim = lim * lim;
                     X87XformT(&p.x, &FV(obj, 0xb8), &FV(obj, 0x20), &FV(obj, 0x14));
@@ -113,17 +114,17 @@ void StageGrid::FillCells()
                 int x0 = gx - nx, x1 = nx + gx;
                 int y0 = gy - ny, y1 = gy + ny;
                 if (x0 < 0) x0 = 0;
-                if (g->cols < x1) x1 = g->cols;
+                if (x1 > g->cols) x1 = g->cols;
                 if (y0 < 0) y0 = 0;
-                if (g->rows < y1) y1 = g->rows;
+                if (y1 > g->rows) y1 = g->rows;
                 float lim = *(volatile float*)&diag * DAT_004e138c + r;
                 lim = lim * lim;
                 int y, x;
                 for (y = y0; y < y1; y++)
                     for (x = x0; x < x1; x++) {
                         BYTE* c = g->cells + (g->cols * y + x) * 0xb0;
-                        float dx = FV(c, 0) - FV(obj, 0x1c);
-                        float dy = FV(c, 8) - FV(obj, 0x24);
+                        float dx = FV(c, 0); dx -= FV(obj, 0x1c);
+                        float dy = FV(c, 8); dy -= FV(obj, 0x24);
                         if (dx * dx + dy * dy < lim)
                             ((TimedLists*)(c + 0xc))->PushC(obj);
                     }
@@ -137,17 +138,17 @@ void StageGrid::FillCells()
                 int x0 = gx - nx, x1 = nx + gx;
                 int y0 = gy - ny, y1 = gy + ny;
                 if (x0 < 0) x0 = 0;
-                if (g->cols < x1) x1 = g->cols;
+                if (x1 > g->cols) x1 = g->cols;
                 if (y0 < 0) y0 = 0;
-                if (g->rows < y1) y1 = g->rows;
+                if (y1 > g->rows) y1 = g->rows;
                 float lim = *(volatile float*)&diag * DAT_004e138c + DAT_004e13d4;
                 lim = lim * lim;
                 int y, x;
                 for (y = y0; y < y1; y++)
                     for (x = x0; x < x1; x++) {
                         BYTE* c = g->cells + (g->cols * y + x) * 0xb0;
-                        float dx = FV(c, 0) - FV(obj, 0x30);
-                        float dy = FV(c, 8) - FV(obj, 0x38);
+                        float dx = FV(c, 0); dx -= FV(obj, 0x30);
+                        float dy = FV(c, 8); dy -= FV(obj, 0x38);
                         if (dx * dx + dy * dy < lim)
                             ((TimedLists*)(c + 0xc))->PushD(obj);
                     }
@@ -161,17 +162,17 @@ void StageGrid::FillCells()
                 int x0 = gx - nx, x1 = nx + gx;
                 int y0 = gy - ny, y1 = gy + ny;
                 if (x0 < 0) x0 = 0;
-                if (g->cols < x1) x1 = g->cols;
+                if (x1 > g->cols) x1 = g->cols;
                 if (y0 < 0) y0 = 0;
-                if (g->rows < y1) y1 = g->rows;
+                if (y1 > g->rows) y1 = g->rows;
                 float lim = *(volatile float*)&diag * DAT_004e138c + DAT_004e13d0;
                 lim = lim * lim;
                 int y, x;
                 for (y = y0; y < y1; y++)
                     for (x = x0; x < x1; x++) {
                         BYTE* c = g->cells + (g->cols * y + x) * 0xb0;
-                        float dx = FV(c, 0) - FV(obj, 0x14);
-                        float dy = FV(c, 8) - FV(obj, 0x1c);
+                        float dx = FV(c, 0); dx -= FV(obj, 0x14);
+                        float dy = FV(c, 8); dy -= FV(obj, 0x1c);
                         if (dx * dx + dy * dy < lim)
                             ((StageVecs5*)(c + 0xc))->InsertBack5(obj);
                     }
@@ -277,16 +278,18 @@ static __forceinline void GridInsert(GridPtrVec* v, int* P, const int& X)
 // 2026-11-17: 92 -> 84 insns (1709 -> 1710 bytes): k shares i (one loop var), allRefs.Ins direct, GridInsert f=last;--f. Left: i/made slot swap (made outranks i), orig `mov ebx,eax` nodeFirst copy, `add eax,-4` vs lea/sub (VC6 normalizes += -1 forms), j*0x48 operand order.
 // 2026-11-18: 21 -> 19 insdiff --norm lines: first-loop body wrapped in { } with `i++` after the closing brace (store lands after the ScenePoint dtor state reset, fixes H3). Failed: add -4 vs sub -4 (f-1, f+=-1, char/unsigned casts, M param, helper Adv, lea forms: VC6 always emits sub/lea), nodeFirst copy ebx (local nf, helper Front, g/n locals), Slot3 element reg (n/g locals), allRefs.Ins via local a/e (worse), made declared inside block (no change norm, raw worse).
 // 2026-11-18 round 2: real std::vector<int>::insert(end(),1,x) / push_back / std::copy_backward(P, last-M, last) / CB() helper / M param / static const 1: all keep `lea eax,[ecx-4]` or `sub eax,4` (real insert: 501 lines, push_back 316). `add eax,-4` appears in matched RecPool::Grow only for the Ucopy(last-M,..) call argument.
+// 2026-12-06 (rung 10, Sonnet): 19 -> 2 insdiff --norm hunks (1714 -> 1716 bytes = original size, 1200 -> 29 differing bytes). Levers: the three hand twin pairs (objFirst/objLast, cell and grid nodeFirst/nodeLast) are real std::vector members (header), so `i >= objs.size()`, `!cell->nodes.empty()`, `nodes.front()->node` give the original's size()/empty() shapes and the `mov ebx,eax` copy; refs/allRefs are a GridRefVec (std::vector<GridRef*> + out-of-line Ins 0x4bc680) used as `GridRefVec* r = &cell->refs; r->Ins(r->end(), 1, made)` and the same through a local `a` for allRefs (local this pointers give the original's lea-ecx-before-push-1 order); second loop `unsigned int n = nodes.size();` before `++i` in the progress expression. Only left: both GridInsert `last - 1` sites emit `sub eax,4` where the original has `add eax,-4` (re-tried f--, f -= 1, &f[-1], f + (-1), char/int casts, d - 1, real std::copy_backward: no change).
+// 2026-12-06 rung 10 corpus pass (~45 compiles, still 29 bytes): every in-place form of `f = last - 1` (f += -1, f + -1, unsigned/int M variables, GridInsert taking `unsigned M` like the real insert(P, M, X), char* arithmetic, own copy_backward template, forceinline Minus/Back helpers) compiles to `sub eax,4`; forms that name the source separately (d - 1, last - 1 into a new variable) give `lea eax,[ecx-4]` (478 differing bytes). The corpus shows `add reg,-4` only as the pushed ARGUMENT `last - 1` of the _Ucopy call (RecSlot/HashPool/TimedLists vectors), never for a loop-entry pointer; real vector<int> copy_backward (TimedLists::PushC 0x40b560) emits lea. VC6 insert reads _Last directly: `_Ucopy(_Last - _M, _Last, _Last); copy_backward(_P, _Last - _M, _Last); fill(_P, _P + _M, _X); _Last += _M;`.
 // original: FUN_0040fcc0
 void StageGrid::Build()
 {
     unsigned int i = 0;
     GridRef* made;
     while (1) {
-        if (objFirst == 0 || i >= (unsigned int)(objLast - objFirst))
+        if (i >= objs.size())
             break;
         {
-        SceneNode* o = objFirst[i];
+        SceneNode* o = objs[i];
         unsigned int fl = o->flags;
         if ((fl & 0x10) == 0) {
             if (o->type != 2 && o->type != 5)
@@ -298,8 +301,8 @@ void StageGrid::Build()
         XformT(&p.x, &o->boundsA.c.x, o->local.m, &o->position.x);
         GridCell* cell = Cell(&p.x);
         int attached = 0;
-        if ((fl & 0x20) == 0 && o->type != 2 && cell->nodeFirst != 0 && ((cell->nodeLast - cell->nodeFirst) != 0)) {
-            SceneNode* f = (*cell->nodeFirst)->node;
+        if ((fl & 0x20) == 0 && o->type != 2 && !cell->nodes.empty()) {
+            SceneNode* f = cell->nodes.front()->node;
             ScenePoint d;
             XformT(&d.x, &f->boundsA.c.x, f->local.m, &f->position.x);
             d.x -= p.x;
@@ -315,20 +318,22 @@ void StageGrid::Build()
         }
         if (!attached) {
             made = new GridRef(o);
-            GridPtrVec* r = &cell->refs;
-            r->Ins((GridRef**)r->last, 1, &made);
-            allRefs.Ins((GridRef**)allRefs.last, 1, &made);
+            GridRefVec* r = &cell->refs;
+            r->Ins(r->end(), 1, made);
+            GridRefVec* a = &allRefs;
+            a->Ins(a->end(), 1, made);
         }
-        label->SetProgress((float)(int)(i + 1) / (float)(unsigned int)(objFirst == 0 ? 0 : objLast - objFirst) * DAT_00508468.span + DAT_00508468.start);
+        label->SetProgress((float)(int)(i + 1) / (float)objs.size() * DAT_00508468.span + DAT_00508468.start);
         }
         i++;
     }
     i = 0;
     while (1) {
-        if (nodeFirst == 0 || i >= (unsigned int)(nodeLast - nodeFirst))
+        if (i >= nodes.size())
             break;
-        nodeFirst[i]->node->Slot3();
-        label->SetProgress((float)(int)++i / (float)(unsigned int)(nodeFirst == 0 ? 0 : nodeLast - nodeFirst) * DAT_00508460.span + DAT_00508460.start);
+        nodes[i]->node->Slot3();
+        unsigned int n = nodes.size();
+        label->SetProgress((float)(int)++i / (float)n * DAT_00508460.span + DAT_00508460.start);
     }
     for (int j = 0; j < count48; j++) {
         BYTE* rec = records48 + j * 0x48;

@@ -102,6 +102,9 @@ struct A4_Str {
 // Constants the original reads from .rdata as separate objects.
 static const float A4_ICONS = 64.0f;   // icon cells (the grid is 4 x 16)
 static const float A4_ONE = 1.0f;
+static const float A4_ARROW_X = 762.0f;  // 0x4e17f4
+static const float A4_TITLE_X = 54.0f;   // 0x4e17e0
+static const float A4_TITLE_Y = 142.0f;  // 0x4e17e4
 // The player profile global DAT_00501300: the six default names are 30-byte slots at +0x38 (0x501338), the six icon
 // indices follow at +0xec (0x5013ec) and the row count is the dword at +0x34. Run writes names and icons back through
 // this one array (separate externs let VC6 turn the icon copy into a rep movs).
@@ -226,13 +229,11 @@ int PlayerNameMenu::Open(MenuGame* game, NetRace* net_)
 
 // ---- module end: guard-bit initialiser of the STL header statics and its atexit registration ----
 
-// NONMATCHING: RALLYTROPHY 0x43df70
-// 2026-11-12: final name scale restore as SetScale (fld/fstp copy as in the original): 52 -> 48 insns. Left: the loop's three cursor pointers (name, icon, labels) are set up in a different order (ours keeps labels in ecx: extra `mov ecx,edx`); SetScale on the in-loop pairs and colour forms do not move it.
-// The temporary selected index reduces the original candidate's 1,691 differences to 1,669 at the target's 3,832-byte
-// size. The target stores after the first increment and uses an unconditional loop back edge; this form emits a body
-// compare and conditional back edge. The title Print device load and draw-loop induction-pointer order also differ.
-// Tried 2026-10-31 re-pass: selection-skip loop as `int s=m_selected+vert; m_selected=s; int lim=rowCount-1; while(1) with a single if (s<=lim||s>=6) break at its top` (single || break) fixed that loop and cut 83->53 insns differ (3836 vs 3832 bytes); remaining: title Print loads the device before the second fmul (original after, pushed last; named float/string locals for its args made it worse, 62-69), the draw-loop labels/positions/name lea-hoist order (970,218,24 vs ours 218,24,970; first-use reorders did nothing), and edi,edi vs lea ecx,[ecx+0] padding.
+// FUNCTION: RALLYTROPHY 0x43df70
 // original: FUN_0043df70
+// `int rows = rowCount + 1;` as a named local before the FUN_00435b60 call fixes the register choice and loop-
+// pointer setup order.
+// History: analysis/history/unk_43d770.md
 int PlayerNameMenu::Run()
 {
     HudPoint mouse;
@@ -387,7 +388,7 @@ int PlayerNameMenu::Run()
             }
             if (horiz == 0 && !typing) {
                 hit = HitTest(mouse, 0, rowCount - 1);
-                if (hit != -1 && 762.0f * DAT_0056aea8 > mouse.x) {
+                if (hit != -1 && A4_ARROW_X * DAT_0056aea8 > mouse.x) {
                     typing = 1;
                     if (editing[m_selected]) {
                         editing[m_selected] = 0;
@@ -426,10 +427,11 @@ int PlayerNameMenu::Run()
             text->SetColorObj(Color(DAT_00508bfc));
             text->scaleX = DAT_0056aea8 * 2.0f;
             text->scaleY = DAT_0056aeac * 2.0f;
-            text->Print(DAT_0056b0ac, 54.0f * DAT_0056aea8, 142.0f * DAT_0056aeac, FUN_00405380(0x39), 0, 1.0f, 1.0f);
+            text->Print(DAT_0056b0ac, A4_TITLE_X * DAT_0056aea8, A4_TITLE_Y * DAT_0056aeac, FUN_00405380(0x39), 0, 1.0f, 1.0f);
             text->SetScale(DAT_0056aea8, DAT_0056aeac);
             DrawPlate(433.0f, 242.0f);
-            ((MenuGame*)DAT_0056b0c8)->FUN_00435b60(1, rowCount + 1, 1, 1, 1, -1.0f);
+            int rows = rowCount + 1;
+            ((MenuGame*)DAT_0056b0c8)->FUN_00435b60(1, rows, 1, 1, 1, -1.0f);
             for (int i = 0; i < 8; i++) {
                 if (i < 6 && i >= rowCount) {
                     continue;
@@ -456,12 +458,12 @@ int PlayerNameMenu::Run()
                     nameText->scaleX = DAT_0056aea8 * 1.5f;
                     nameText->scaleY = DAT_0056aeac * 1.5f;
                     if (i == m_selected && typing) {
-                        int elapsed = GetTickCount() - blinkTick;
+                        int elapsed = timeGetTime() - blinkTick;
                         if (elapsed >= 80 && !blinkOn) {
-                            blinkTick = GetTickCount();
+                            blinkTick = timeGetTime();
                             blinkOn = 1;
                         } else if (elapsed >= 120 && blinkOn) {
-                            blinkTick = GetTickCount();
+                            blinkTick = timeGetTime();
                             blinkOn = 0;
                         }
                         if (blinkOn) {
@@ -479,7 +481,7 @@ int PlayerNameMenu::Run()
                     }
                 }
                 HudPoint cell;
-                cell.x = 762.0f * DAT_0056aea8;
+                cell.x = A4_ARROW_X * DAT_0056aea8;
                 cell.y = ly - DAT_0056aeac * 4.0f;
                 if (i < rowCount) {
                     col.value = selected ? DAT_00508c0c : DAT_00508c04;
@@ -589,7 +591,7 @@ void PlayerNameMenu::DrawTextCursor(RenderDevice* device, float x, float y, Colo
 }
 
 // FUNCTION: RALLYTROPHY 0x43f570
-// 2026-12-04 rung 0: fixed relocation targets (1 site: A3_BACKY * scale)
+// History: analysis/history/unk_43d770.md
 void PlayerNameMenu::SetupLabels()
 {
     rowCount = DAT_00501334;

@@ -204,11 +204,9 @@ struct SplineParam : Vec3Slot {
 };
 
 // FUNCTION: RALLYTROPHY 0x46ae70
-// Was: NONMATCHING
-// built 311 vs original 307 bytes: the shared `fld rpm` before the branch is not hoisted and the Spline argument loads interleave with the t/t^2/t^3 stores. Tried d-local, swapped branches, p0..p3 locals, SetPowers helper.
-// 2026-12-03: also tried u.y = u.x*u.x forms (122 bytes), c = &curve[i] pointer (297 bytes), non-inline SetPowers (308 bytes), shared rpm local, swapped/flattened branches, p0..p3 before SetPowers (worse): scheduler still sinks the u stores below the arg loads.
-// 2026-12-04: size gap closed (311 -> 307, 122 -> 61 differing): `float x = ...;` declared BEFORE `Vec3Slot u;` with the three stores written inline (no SetPowers). ~28 more variants (u.z = u.y*x, x2 local, reverse store order 60, p-locals, const TorquePoint* c, double y, Vec3Slot() init) gave 60-61 or worse; still left: the u stores sit after the arg loads, and the shared fld rpm / jl order.
-// 2026-12-04 (rung 10): EXACT. The original built u with a three-float constructor (`SplineParam u(x, x * x, x * x * x)`, file-local; the same ctor on Vec3Slot itself matched too but broke SnowFall::SnowFall): stores made inside construction stay ahead of the Spline argument loads; plain member stores get sunk to the call.
+// Build u with a three-float constructor `SplineParam u(x, x * x, x * x * x)` (file-local; on Vec3Slot it breaks
+// SnowFall::SnowFall). `float x = ...;` is declared before `u`.
+// History: analysis/history/unk_46a8a0.md
 float Drivetrain::TorqueAtRpm(float rpm)
 {
     int last = curvePoints - 1;
@@ -579,9 +577,9 @@ void Drivetrain::Update(int driveType, float dt)
 }
 
 // FUNCTION: RALLYTROPHY 0x46b940
-// 2026-12-04 rung 0: fixed 1 relocation target (rad/s constant was 1 ulp low: 0.10471976f)
-// Moves the engine speed toward the speed the wheels impose through the clutch; returns the wheel
-// speed the engine speed corresponds to.
+// Moves the engine speed toward the speed the wheels impose through the clutch; returns the wheel speed the engine
+// speed corresponds to.
+// History: analysis/history/unk_46a8a0.md
 float Drivetrain::IntegrateEngineSpeed(float dt, float wheelSpeed)
 {
     float result = wheelSpeed;

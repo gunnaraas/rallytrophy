@@ -100,16 +100,10 @@ static __forceinline void FillSnowVerts(EffectVertex* v, int n)
 
 // original: FUN_00474c50
 // FUNCTION: RALLYTROPHY 0x474c50
-// 2026-11-22: 4 bytes, two independent loads (`[esp+0x10]` into ebx, `[esp+0x2c]` into ebp) swap before the
-// vertex-array new. It matched with the opaque BYTE-array Sprite; typing Sprite's fields in unk_481390.h flips this
-// scheduler tie (declaration-count effect, see NOTES.md "FUN_004a2440"). Typed headers win over the old match.
-// Strided field cursors model the six per-field vertex pointers (+0x2c steps). What made it exact: the counts and
-// both array pointers are read back through this->mesh (no volatile reloads), and the vertex loop is
-// `if (n > 0) { ...; int j = n; while (j--) {...} }`, which puts the cursor setup after the guard and reloads n
-// before this at the loop exit.
-// 2026-12-04 (rung 5): still 4 bytes. ~40 hand variants (tail size from n/count_/count/drawCount/sizeof, `<< 5`, size temp, flakes via temp, new SnowFlake[n], threshold/size stores before the new, m-> vs mesh-> reads, count/drawCount order) did not flip the ebp/ebx reload order before the flakes new; permute.py 370 rounds (25 min) found nothing better.
-// 2026-12-04 (rung 6): EXACT once the vertex loop moved into the forceinline free helper FillSnowVerts(mesh->vertices, n)
-// (the index helper and passing count also matched; ~50 other spellings of loop/alloc/order did not).
+// The vertex loop lives in the forceinline free helper FillSnowVerts(mesh->vertices, n); counts and array pointers
+// are read via this->mesh. Loop is `if (n > 0) { ...; int j = n; while (j--) {...} }`. Strided field cursors model
+// the six per-field vertex pointers (+0x2c steps).
+// History: analysis/history/unk_474c50.md
 SnowFall::SnowFall(TextureLoader* loader, int count_)
 {
     if (DAT_00501428 == 2) {
@@ -203,6 +197,7 @@ static const float kInv16384 = 1.0f / 16384.0f; // 0x4e1b40
 // fstp p->v last; ours fstp's v first. Tried: u/v/vv/w declaration orders and positions (function-level too), float w[3],
 // ternary forms (368 bytes), store order swaps, dummy third local: slot count and store order did not move.
 // 2026-12-06 (rung 10, last mile): still 15, ~350 compiles, layout read from every variant. The slot sets are invariant under: a separate `j`/block-scoped counter for the sway loop, do/while/while loops, angle scope, cos/cosf/(float)cos and sin forms, explicit `__asm fld/fistp` on named block or function locals in all 24 declaration orders and with shared/separate floats and ints, 12 FloatToInt bodies, RandFixed/Rand14 helpers and named rand ints. Probes: with the sway loop compiled FIRST the rand temp joins the second fistp int and u/v land at -4/-0xc as in the original (so the original ranks the sway-loop variables above the flake-loop ones); reusing function-scope u for the cos value gives the original {u, cos} slot (19 bytes, other slots off). Not kept: no readable form reaches the original order cos, int1, i.
+// 2026-12-06 (rung 1 pass): 6 more compiles, named cos/sin floats and named fistp ints in the sway loop (both, one, split), a pre-store of sway[1][i]: 15 -> 15 or worse (22-84); slot layout unchanged.
 // SYMBOL: ?InitParticles@SnowFall@@QAEXXZ
 // Evidence: ev_800dc7eb32cefe8ec2cfa162ec766301b81de8754818d99bd94b0ab089235d9d.
 void SnowFall::InitParticles()

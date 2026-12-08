@@ -192,14 +192,8 @@ static float SMI_RALLYY = 630.0f; // 0x4f9f90
 extern int DAT_004f9ca8[];             // tab text ids {120, 121, 122, 124, 23, 30}
 
 // FUNCTION: RALLYTROPHY 0x445e80
-// Matched 2026-11-16: colour quads written through float pointers, constant store order found by tools/reorder.py.
-// Same size (1603), 1 instruction differs (7 bytes): the store of tuneSelectors.unk98 (0x3e4) lands two slots before the
-// original's. original: FUN_00445e80
-// 2026-11-16: the two colour quads written through float pointers (SMA_C/SMA_D: `float* c = s.unk60; c[0..3]`) instead of
-// s.unk60[i] took 69 -> 7 insns (the strength-reduced loop base became sprite+0x68 like the original's, and the straight
-// stores stopped being hoisted); a hill-climb over the statement order of the straight sprites (any order is neutral, the
-// scheduler places the stores) then reached 1. The sprite order damageIcons, damageBar, tuneSelectors, repair, tune, info,
-// startRace, load is right. Moving tuneSelectors.unk98 anywhere in the sequence leaves the 1-insn difference.
+// Colour quads are written through float pointers (SMA_C/SMA_D); the sprite order damageIcons ... load is required.
+// History: analysis/history/unk_445e80.md
 ServiceMenu::ServiceMenu()
 {
     m_selected = 0;
@@ -1021,9 +1015,10 @@ int ServiceMenu::Frame()
 
 struct SMF_Rally { std::string a[12]; std::string b[12]; std::string c[12]; BYTE gap[0x24f-0x240]; BYTE flag[1512-0x24f]; };
 // FUNCTION: RALLYTROPHY 0x448f80
-// 2026-12-04 rung 0: fixed 1 relocation target (the 0x72 caption row is at 200.0f * scale, not 22.0f)
-// Matched 2026-11-12: string table reached as ((Rally*)(game + 0x39a4))[rally1].a[stage1] (keeps 0x39a4 out of the lea); SMF_Str dtor re-reads ptr[-1] per use.
 // original: FUN_00448f80 (page 0 of ServiceMenu::Slot3)
+// String table reached as ((Rally*)(game + 0x39a4))[rally1].a[stage1] (keeps 0x39a4 out of the lea); SMF_Str dtor
+// re-reads ptr[-1] per use. Page 0 of ServiceMenu::Slot3.
+// History: analysis/history/unk_445e80.md
 void ServiceMenu::DrawInfo()
 {
     SMF_Str unused;
@@ -1131,20 +1126,11 @@ struct WrapTextView : TextRenderer {
 };
 
 // FUNCTION: RALLYTROPHY 0x449860
-// Was: NONMATCHING, 3004 = 3004 bytes, 182 differing (row spill position before itoa, eax/ecx/edx rotated from there on).
-// 2026-11-17: frame now exact (0x90, 3004 bytes); insdiff 206 -> 145 lines. Levers: the two x-width forms were swapped
-// (`right` branch: single expression DAT*985 - GetWidth; timeLeft: x=DAT*985; x = x - GetWidth), buf[32], scaleX/scaleY as
-// direct member stores instead of SetScale (inline arg temps hoisted the second fld). Left: orig spills row to [esp+0x1c]
-// right after the scaleY fld (ours after the scaleY fstp), then eax/ecx/edx roles in the itoa/Print arg setup and the
-// -1/edi/esi/eax pairs in the tuneSprite else branch; the older notes (frame 0x98, buf[40]) are obsolete.
-// Tried: row at function scope, row==i, cost via unk28, SetScale/cost/color statement orders: no change.
-// Tried 2026-10-31: buf[16]->buf[40] matches the original frame size 0x90 (279->229); 720 decl-order permutations of uv/pos/color/buf/i/unused, x/y swap, separate j counter, color.value=-1, volatile z did not beat it; still differs: uv/pos/color/i slot order (original: i low, uv/pos above, Color above them) and -1 held in ebp.
-// Tried 2026-11-01 re-pass: ~20 variants (tune loop as do-while over int* tp with volatile k=5 like DrawRepair, k/row/i merged into one local, y/x and k/row/dummy decl orders, buf[32]/[40]); the code already equals the original apart from stack offsets (loops, -1 in ebp, calls identical) and decl order never moves scalar slots; original frame has x/y at 0x18/0x14 with a hole at 0x10 and row/k shared at 0x1c below uv/pos, ours puts x/y at 0x10/0x14 and the counter above pos (229 insns differ, all slot offsets); no behaviour bug found (per-entry tune[i] vs tuneOrig[i] already correct).
-// 2026-11-12: the two selector markers as `x = (...) * DAT; y = DAT * 551; stores` (x kept on the FPU stack like the original) and `int row = unk28;` hoisted above the second marker: 229 -> 63 insns differ (3000 vs 3004 bytes). Left: frame 0x98 vs 0x90 (original spills (float)tune[row] into a slot at 0x6c, ours adds slots) and the uv store order in the changed-tune quad.
-// 2026-11-15 round 14: 511 -> 203 differing bytes, size 3000 -> 3004 (exact): x(604) as its own statement before the Print, x(985) - width in one expression, damageBar uv stores after the pos stores. Left: SetScale/color-store interleave and row-spill position near itoa, edx/eax in the tuneSprite else branch.
-// 2026-12-04 rung 7: raw offsets gone (bigText via MenuGame::rankText, +0x130/0x134/0x138 via file-local WrapTextView); 182 bytes unchanged; cost/scale statement-order variants (5) no change.
-// 2026-12-05 rung 10: exact. The two plain `lil->color = DAT_00508c04` stores (before the cost itoa and after the final SetScale) are `lil->SetColorObj(Color(DAT_00508c04))` like the rest of the function: the Color temporary takes a scratch register, which moves the row spill up and shifts the eax/ecx/edx rotation of every later temp. Found through DrawRepair, where the same swap moved whole blocks.
 // original: FUN_00449860 (page 1, the Tune tab)
+// Page 1, the Tune tab. All colour stores use `lil->SetColorObj(Color(...))`: the Color temporary takes a scratch
+// register, which moves the row spill and the later eax/ecx/edx rotation. buf[32]; scaleX/scaleY are direct member
+// stores.
+// History: analysis/history/unk_445e80.md
 void ServiceMenu::DrawTune()
 {
     std::string unused;
@@ -1578,11 +1564,11 @@ void ServiceMenu::BuildRects()
 }
 
 // FUNCTION: RALLYTROPHY 0x44b510
-// Matched 2026-11-12: inline SetColorObj(Color(...)) for both title colours, `rally + 0xb5` written twice, inline
-// SetScale for the 0.75 block, and ONE x variable for the rally title and the item list (its lifetime decides
-// which stack slot the title temporaries share; see NOTES on slot order).
-// Tried 2026-10-31 re-pass: the three tab guards merged into the original's `if (D464 || D454) {i==3; D454&&i==2&&!D45c; D464==2|3&&i==2}` shape and D464 read once at loop top (`int f464 = DAT_00501464;`) so eax=D464/ecx=D454 as in the original: 65->57 insns, loop guards now match; ~45 variants more (colour/scale store order, rid/width locals, x/y decl order, print arg locals) fail to fix: title block picks edx for the colour and the rally-title width/rid load order, 1008 vs 983 bytes.
 // original: FUN_0044b510 (vtable slot 3, Draw; the jump table 0x44b8e8 is its switch)
+// Inline SetColorObj(Color(...)) for both title colours, `rally + 0xb5` written twice, inline SetScale for the 0.75
+// block. ONE x variable for the rally title and the item list (its lifetime decides which stack slot the title
+// temporaries share). Vtable slot 3 (Draw); the jump table 0x44b8e8 is its switch.
+// History: analysis/history/unk_445e80.md
 void ServiceMenu::Slot3(int skipPresent)
 {
     TextRenderer* text = m_game->text;

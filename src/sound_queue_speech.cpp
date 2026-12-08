@@ -10,6 +10,13 @@
 // size, 887 bytes / 553 differing, but was used through a cast of m_speechQueue: not kept (type pun, not exact).
 // Left: const_iterator(ptr, map) inlined (original calls 0x49b550), iterator copies through memory, ebx/edi roles.
 // inline_depth 1-255 and auto_inline(off) around <deque> did not change the inlining.
+// 2026-12-06 (rung 10, Sonnet): the 28 missing bytes are two out-of-line deque iterator calls (iterator() 0x49b540 at
+// pop_front's size==0 arm, const_iterator(ptr,map) 0x49b550 in its node-advance arm); ours inlines both. The 1.00 build
+// has no dropped debug logs here (v100log empty). Inline-budget probe as in the ctor, with discarded std::vector calls
+// (m_voices.size()/empty(), also deque back(); deque size/front/begin/end and m_speech[] do not count): 3 discards
+// anywhere make the FIRST site out of line like the original (859 -> 879), 4 gives 872, 5+ collapses to ~560, and
+// placing them just before push_back gives 882-901; the second site (0x49b550) never moves, so no variant is exact
+// and none was kept. Natural rewrites (size()>0, front(), begin() for empty()/[0]) change nothing.
 // original: T_56b0b0::QueueSpeech
 // Queues speech sample `index`. A lower priority than the queued speech is
 // dropped; a higher one flushes the queue and stops the speech voice. *done
