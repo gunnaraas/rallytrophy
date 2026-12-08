@@ -1321,26 +1321,15 @@ int RaceSession::RunAttract(RaceMode* mode)
     return 1;
 }
 
-// NONMATCHING: RALLYTROPHY 0x4921d0
-// 3125 vs 3171 bytes; same structure and calls as 0x492e40 plus the demomode and round loops. Differences:
-// register allocation, stack layout (A/B/C slots) and the shared zero register of the loop counters.
-// Tried 2026-10-30 night: ~30 variants; pad[12]/&pad[8] (unused CarInput arg) restores the 0x98 frame (281->260 insns); step ternary forms, block[4] as tasks, local declaration order, volatile rect zero stores no help; still differs: original stack order is result,number,title,(tasks|name|rect),16B unknown,text (ours puts the scoped block lowest), rect built from 4 immediate stores + reload, unk2c - best load order.
+// FUNCTION: RALLYTROPHY 0x4921d0
 // demo != 0: replays data/replay/demomode<N>.rep; else one pass per local player. Returns the last loop result.
-// Re-pass 2026-11-01: ~20 variants (block locals hoisted to function scope in several orders, pad/result/number/title declaration order, u=mode->unk2c local/volatile/StageProgress* forms for the unk2c-best load order, pad 10-14); all 260-292 insns differ, a unk2c local drops 30 bytes the wrong way; locals hoisting does not move the block slot. Still 3125 vs 3171 bytes.
-// Pass 2026-11-13: 260 -> 197 insns differ (3125 -> 3156 vs 3171 bytes): result assigned after DAT_00565508 and per-branch (result = F(1)); idx + 1 instead of a `next` local; m_localPlayers[i] indexed twice in the zeroing loop; ReplayName::Assign inlines its Eos, Append keeps total inside if (n>0); G5_endFrame-style FUN_00432b00 call after the demo name's scope; (a default RectArg ctor + volatile zero stores gave 211 -> 197 but is a volatile hack, not kept: the original stores four immediates and reloads them). Open: 0x4923xx unk2c load order, camera far plane fld/fstp, zero reg for rect stores, delete m_unk0c via ecx.
-// Rung 10 2026-12-05: 1535 -> 1493 differing bytes, 3154 -> 3168 vs 3171 bytes, insdiff --norm 371 -> 18 lines. Levers: the
-// "rect" is a float colour (RectArg; renderer Clear slot 0x58, as ShadowColor) passed as a temporary; `cameraDistance` local
-// (fld/fstp far plane, as RunAttract); `step = unk28; step += 8 / 3` (load before the test); named `stageNumber` and
-// `font` locals; std::char_traits<char>::copy in ReplayName::Append/CameraName::Assign (xstring's _Tr::copy). The seven
-// 1.00 debug-log sites are restored with DEBUG_LOG (no effect on the 1.01 code here). Left: the single-player loop's
-// Slot10 vtable load (orig eax after the m_car store; ours edx hoisted; 11 store-order permutations, no-car-local and
-// self/game locals tried) and the frame: orig result -140, number -136, title -128, block -112, 16B unused -96,
-// text -80, total -64, digits -60 (32B?), CarInput arg -28; ours puts the block lowest (-140). pad[12] still steers it.
-// Iteration 69 2026-12-08 (rung 2): the 3 missing bytes are disp8 vs disp32 frame operands (orig [esp+0x80] EH-state store), i.e. only the layout. Orig order is result,number,title,name(-112),tasks(-96, the "16B"),text,total,digits; ours puts tasks/name (they share a slot) lowest. 16 variants, no change: tasks/total hoisted to function scope after result/text/title/number (layout identical, tasks still shares name's slot), tasks via pointer walk, a later dummy address-taken block, pad[12] -> unused[4] real local (frame shrinks, 3276 bytes). Slot layout does not depend on declaration order here.
-// Rung 10 2026-12-08: the frame is VC6's disp8 packing: slots ordered by refs / DECLARED size, highest weight nearest esp; tasks/name/rect share in the original too (-112), but its shared slot is 32 bytes (hole -96), digits sits at -60 and &pad[8] is a 16-byte arg at -28. pad[4] + char number[5] + LoadTask* tasks[8] + char digits[32] (and `label->y = label->x`) give the exact frame: 1493 -> 16 bytes at 3171 (copy kept as scratch, not merged: tasks[8] is steering). Fixed here: FUN_00432b00 runs after every branch (orig jumps there from the loops). Left: single-player Slot10 vtable in edx not eax (store orders, inline helpers, car/p/r scopes, alias stores, DEBUG_LOG: no change).
+// Exact with tagged steering: the frame follows VC6's slot weight (references / declared size, heaviest nearest esp),
+// so pad, number, tasks and digits are declared at the sizes that give the original's slot order; a named local in the
+// last-player branch shifts the scratch-register rotation so the Slot10 vtable load lands in eax.
+// History: analysis/history/unk_491fb0.md
 int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
 {
-    int pad[12];
+    int pad[4]; // fakematch: 16-byte frame block for the unused CarInput argument; with the sizes below it gives the original slot order
     int result;
     m_unk30 = demo;
     DAT_00565508 = 0;
@@ -1350,7 +1339,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     LoadingLabel* label = new LoadingLabel;
     TitleString text;
     TitleString title;
-    char number[8];
+    char number[5]; // fakematch: declared size sets the slot weight (refs / size), which orders the frame like the original
     int rally = mode->unk28;
     title += FUN_00405380(rally + 0xb4);
     title += " - ";
@@ -1400,7 +1389,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     FUN_004701b0((char*)stage + 0x1c4);
     DEBUG_LOG("upload textures");
     {
-    LoadTask* tasks[3];
+    LoadTask* tasks[8]; // fakematch: only 3 used; the original's shared tasks/name slot is 32 bytes
     tasks[0] = (LoadTask*)((char*)stage + 0xd4);
     tasks[1] = (LoadTask*)((char*)DAT_0056b0c8 + 0x1393e4);
     tasks[2] = (LoadTask*)((char*)DAT_0056b0c8 + 0x139404);
@@ -1412,7 +1401,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     text += FUN_00405380(0x138);
     label->size = 50;
     label->SetText(text.c_str());
-    label->x = label->y = 0.5f;
+    label->y = label->x = 0.5f; // fakematch: this chain order is part of the frame recipe (slot weights)
     int done = 1;
     for (int t = 0; t < 3; t++) {
         LoadTask* task = tasks[t];
@@ -1436,7 +1425,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     m_mode = mode;
     DAT_005654fc = 0;
     DAT_00565500 = 0;
-    m_unk34 = new CarInput(DAT_0056b0cc, &pad[8]);
+    m_unk34 = new CarInput(DAT_0056b0cc, pad);
     m_unk34->FUN_004588d0();
     if (m_unk30) {
         Player* player = mode->m_localPlayers[0];
@@ -1447,7 +1436,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
         DAT_0056b0c8->FUN_00432b30(1, 1);
         {
         ReplayName name;
-        char digits[16];
+        char digits[32]; // fakematch: 32 bytes puts digits at the original's slot (-60)
         _itoa(m_unk30, digits, 10);
         name.Assign("data/replay/demomode");
         name.Append(digits);
@@ -1522,7 +1511,8 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
             }
             for (int idx = 0; idx < (int)mode->m_localPlayers.size();) {
                 if (idx + 1 == (int)mode->m_localPlayers.size()) {
-                    DAT_005654fc = mode->unk248;
+                    int value = mode->unk248; // fakematch: named local shifts VC6's scratch-register rotation so the later Slot10 vtable load lands in eax
+                    DAT_005654fc = value;
                     DAT_00565500 = 1;
                 } else {
                     DAT_005654fc = 0;

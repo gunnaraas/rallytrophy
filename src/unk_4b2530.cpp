@@ -135,6 +135,7 @@ inline void Cross(float* o,const float* a,const float* b)
 // 2026-11-16 pass: 59 -> 57 insns, 1512 -> 1525 bytes via lo/hi if/else range selection (hi=..;lo=.. order) instead of tmp swaps; operand-order swaps of the v dot x-terms, fabs/axis init order and an extra u2!=0 arm made no gain (VC6 canonicalises the first two; the arm blew up to 211 insns). Left: i/j temps reuse param slots (frame 0x34 vs 0x3c).
 // 2026-12-06 (rung 10, Sonnet): 1525 -> 1538 bytes (= original), 377 -> 18 differing bytes. Evidence: the original's final u-chain tests u1 then u2 and jumps to the SHARED Coplanar call (4b5d3f) when both are zero, so the second chain does end in `else return t->Coplanar();` (an `else if (u1!=0) ... else if (u2!=0) ... else Coplanar`, Moller's order), and the tail is Moller's isect1[2]/isect2[2] with xxyy=xx*yy, tmp=a*xxyy, SORT via a float tmp and `if (isect1[1]<isect2[0] || isect2[1]<isect1[0]) return 0`. Dots: u1=Dot(t->n,b), u2=Dot(c,t->n). Left: the u1 and v-dot x-term operand order (VC6 canonicalises; 64 combos of forms tried, all 18), and `xor ecx,ecx` (axis=0) sits after the third fld/fabs in the original.
 // 2026-12-06 (rung 10 fresh-eyes, ~50 compiles, still 18): tried Moller DOT macros (both term orders, N local, d1=t->d local: 43 / 1307 bytes), 512 spellings of the u1 dot with Vec3 views (all >=32), Dot(b,t->n) (still 18), axis=0 declared after y/z or as int, Moller max/bb axis selection (18). Only gain: an unused `int zi=FloatBits(z);` after `axis=0` gives 16 (fixes the u1 x-term, keeps v2 x-term and xor ecx), but it is a dead local so not kept.
+// 2026-12-08 (rung 1, ~35 compiles, 18 -> 14): a SEPARATE swap temp for the second sort (`float t2;` inside the 2nd swap, `tmp` kept for the first) also fixes the u1 and v1 x-term operand order; left: v2 x-term (normal[0]*v[2][0] loads v first; operand order/Dot/temps/casts no effect) and `xor ecx,ecx` position. Tried and no gain: int locals for the compare bits (worse, 816), t2 at top, tmp/array declaration orders, axis forms (int, split, ternary), Dot(normal,v2).
 int Tri3::Overlap(const float* a,const float* b,const float* c,const float* normal,float plane)
 {
     TriangleProjection* t=(TriangleProjection*)this;
@@ -180,7 +181,7 @@ int Tri3::Overlap(const float* a,const float* b,const float* c,const float* norm
     isect2[0]=tmp+ee*xx*yy1;
     isect2[1]=tmp+ff*xx*yy0;
     if(isect1[0]>isect1[1]) {tmp=isect1[0];isect1[0]=isect1[1];isect1[1]=tmp;}
-    if(isect2[0]>isect2[1]) {tmp=isect2[0];isect2[0]=isect2[1];isect2[1]=tmp;}
+    float t2;if(isect2[0]>isect2[1]) {t2=isect2[0];isect2[0]=isect2[1];isect2[1]=t2;}
     if(isect1[1]<isect2[0] || isect2[1]<isect1[0]) return 0;
     return 1;
 }

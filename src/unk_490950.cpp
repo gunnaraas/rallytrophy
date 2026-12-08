@@ -224,6 +224,7 @@ extern int DAT_00501454;
 extern int DAT_00501458;
 
 // NONMATCHING: RALLYTROPHY 0x491130
+// 2026-12-08 (rung 1, ~75 compiles): block order mode,flag,setup,a,b gives 27 bytes (was 38; flag must sit right after mode, other 24 orders 35+); remaining diff is a 3-cycle setup=esi/mode=edi/b=ebp vs original ebp/esi/edi (rank is the reverse of the original's). No change from clamp operand locals, ternary/in-call setup, setup=0 initialiser, int setup, extra mode/a/b references, setup computed once after the branches (35-240).
 // 2026-12-04 (rung 10, ~2700 variants, still 38): allocation rule measured: setup ALWAYS gets esi and the reloaded this edi; a/b/mode take edi, ebx, ebp in the order of their assignments inside the unk40==2 block (declaration order, init order, setup's type/form, the position of setup=0/flag=0, the tail form and inline helpers MakeCar/NewCar/MinInt change nothing). Original needs mode=esi, b=edi, a=ebx, setup=ebp (this reuses esi), i.e. setup ranked LAST. Block order b,mode,flag,a,setup gives the original's block instruction order (setup,b,mode,flag,a) but a/mode/setup rotated (35 bytes, 18 insns). Moving the a/b/mode initialisers into the branches changes the ranking (b in both branches: this=esi but b=esi, setup=edi) yet none of the 8 placements x 24 block orders gives setup=ebp with mode=esi. Open lead: what makes a variable without an entry-block definition (setup) rank first.
 // 2026-11-18: ~60 variants (decl order a,mode,b; flag=(int)setup / chained zero stores; mode=flag-derived; extra real uses of setup via ||!setup; mode/setup types; setup += forms; setup-first/mode-first decls) all stay 38 bytes or worse (39-157); mode/setup stay swapped.
 // 2026-11-17 (Claude): all 6 orders of the local-branch assignments x 4 orders of the unk40==2 block: 14-15 insns, mode/setup stay esi<->ebp swapped.
@@ -254,7 +255,7 @@ void Player::FUN_00491130()
         if (a > DAT_004ff5f0[index]) a = DAT_004ff5f0[index];
         setup = (BYTE*)DAT_0056b0c8 + 0x139404;
     }
-    if (unk40 == 2) { b = 0; a = 0; mode = 4; flag = 0; setup = 0; }
+    if (unk40 == 2) { mode = 4; flag = 0; setup = 0; a = 0; b = 0; }
     Car* c = new Car(setup, unk2c, index, b, flag, a, mode);
     car = c;
     c->player = this;

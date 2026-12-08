@@ -1598,3 +1598,14 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
 - Induction variables: VC6 places compiler-made pointer IV inits after all user pointer inits, and picks the IV's
   base field from the set of fields read through it (not from how the expression is written); a user `float*`
   aimed at a field is not rebased.
+
+## Iteration 71 (2026-12-08): register rotation across branches, IV base choice
+
+- VC6 picks scratch registers in a rotation that follows code order, across branches: a named local in an EARLIER
+  branch (`int value = mode->unk248; DAT_x = value;`) shifts which register a later load gets, with no other visible
+  change. RaceSession::Run went exact this way (with the slot-weight frame recipe of iteration 70, tagged).
+- Compiler IV base field: roughly the memory operand of the first operation that combines two loads from the same
+  array element; fields also read as int or used in another basic block are skipped. A `?:` factor and an if/else of
+  two products give different bases (Car::ApplySuspensionForces: if/else bases the spring IV at vel, 87 -> 51).
+- Two swaps that share one temp make VC6 share its slot; a second temp for the second swap moved it to the
+  original's slot (Tri3::Overlap 18 -> 14).

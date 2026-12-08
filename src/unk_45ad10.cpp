@@ -1568,6 +1568,7 @@ void Car::PhysicsStep(float dt)
 // 2026-12-05 (asm->inline-helper sweep): W6_XFORM_ADD as X87XformT with direct arguments: 464 -> 280 bytes and 753 -> 755 size (orig 756) but insdiff 61 -> 182 (transform block moves); with the old locals 463 bytes / 67 lines. Not kept.
 // 2026-12-08 (rung 10, Opus): 464 -> 188 differing bytes, 753 -> 755 (orig 756). The 3 missing bytes were the original re-storing matrix for the second transform: each asm transform gets its own block of operand locals (slots now match); point = w->up declared before dead (stored before EH state 0); arm declared before the force add in its own block (the cross pushes interleave with the force add, arm slot below dead). Open: lastLoad's IV init coalesces with this (add ecx,0x1e34 instead of an early lea edx), which rotates every later scratch register and leaves mov eax,ecx where the original reloads w (1 byte). The original's preheader order (arb, lastLoad, count, edi, w) appears with the spring pointer as a compiler IV (&c->spring[i].vel), but VC6 then anchors it at k (0xcf4), not vel (0xd10); /FAs probes with EH gave 0xcf4 for ~100 equivalent body forms (named fields, Force(), int-read and r-10 forms). No gain: user lastLoad pointer, indexed last = c->lastLoad, arb pointer, wheel as &c->wheel[i], for-init/do-while/i at top, increment order, inverted contact test, arm as a Vec3 temporary.
 // 2026-12-08 (rung 10, Opus, fresh eyes): 188 -> 87 differing bytes, 755 -> 756 (= original size). The loop's eax/ecx/edx rotation was not caused by lastLoad's preheader coalescing (a probe with lastLoad in edx kept it); it came from the end-stop compare: naming both int operands (`int comp = ...; int limit = ...; if (comp < limit)`) fixes the rotation, the w reload at the then-end and the torque add order (comp alone: 96 bytes, torque order flipped). Left: only the preheader (lastLoad init via `add ecx,0x1e34` last instead of an early `lea edx`). Probes: compiler IV inits follow all user pointer inits, so the IV created after lastLoad must be the spring one (&c->spring[i].vel gives the exact preheader order), but VC6 rebases it, and a user `W6_Spring*` too, to k (0xcf4); the rebase depends on which fields are read (dropping k -> dampRebound, dropping the end-stop add -> compress, a new offset in k's place wins) but not on expression form (18 more forms gave 0xcf4). No gain: lastLoad as array reference / const pointer / user pointer (merged with arb's IV), store order, chained stores, closing the Vec3 block before the stores, named damp/over locals, point moved, PassFloat wrappers.
+// 2026-12-08 (rung 10, Opus, IV base): 87 -> 51 differing bytes, 756/756. The spring IV is now a compiler IV (W6_Spring* s = &c->spring[i], named fields) based at vel as in the original, which restores the preheader order (arb, lastLoad, count, spring, wheel; no add ecx). Lever: the damping term written as if/else of two products; with `(sign ? dR : dB) * vel` VC6 bases the IV at k. Probe findings: the base does not follow absolute offsets (shifting the array kept k); it follows the first memory-operand load of a two-load op, skipping fields also read as int or in another block (mini /FAs probes). Left: the arb/lastLoad latch order (lastLoad loaded into ecx first), the rateFront fmul scheduled 2 insns early in the preheader, and the torque add commuted (fld torque; fadd [eax]). Any extra local (dummy, `float* ll = &c->lastLoad[i]`, `float zero`) fixes the torque order: 42 bytes, steering, not kept. No gain: ?:/temp/if-only damping forms (base k/dB/dR), comp/limit placement, body/arb/w decl order, lastLoad pointer/array-ref, store order, torque add forms.
 void Car::ApplySuspensionForces()
 {
     W6_Car* c = (W6_Car*)this;
@@ -1579,18 +1580,22 @@ void Car::ApplySuspensionForces()
     arb[0] = front;
     arb[1] = -front;
     arb[2] = -rear;
-    float* rp = &c->spring[0].vel;
     W6_Wheel* w = &c->wheel[0];
-    for (int i = 0; i < 4; i++, rp += 0x34 / 4, w++) {
-        float* r = rp;
+    for (int i = 0; i < 4; i++, w++) {
+        W6_Spring* s = &c->spring[i];
         if (w->contact) {
-            float f = r[-4] - r[-1];
-            f *= r[-7];
-            f += (((*(unsigned int*)r) & 0x80000000) ? r[-5] : r[-6]) * r[0];
-            int comp = *(int*)&r[-1];
-            int limit = *(int*)&r[1];
+            float f = s->rest - s->compress;
+            f *= s->k;
+            // damping as an if/else of two products (not a ?: factor): this makes VC6 base the spring IV at vel
+            if (*(unsigned int*)&s->vel & 0x80000000) {
+                f += s->dampRebound * s->vel;
+            } else {
+                f += s->dampBump * s->vel;
+            }
+            int comp = *(int*)&s->compress;
+            int limit = *(int*)&s->limit;
             if (comp < limit) {
-                f += (r[1] - r[-1]) * r[2];
+                f += (s->limit - s->compress) * s->endK;
             }
             f += arb[i];
             if (*(unsigned int*)&f & 0x80000000) {
@@ -1608,7 +1613,7 @@ void Car::ApplySuspensionForces()
             { // own operand locals (the original re-stores matrix in a new slot)
                 const float* trans = body->position;
                 const float* matrix = body->rotation;
-                const float* point = r - 10;
+                const float* point = s->anchor;
                 float* result = (float*)&world;
                 W6_XFORM_ADD();
             }
