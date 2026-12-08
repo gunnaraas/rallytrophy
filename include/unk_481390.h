@@ -1188,7 +1188,7 @@ public:
     void FUN_00488690();
     int FUN_004890e0(int unused);
     int FUN_004899a0(int unused);      // result screen 1 (rally summary)
-    int FUN_0048a070(int recompute);   // stage results, sorted by stage time
+    int DrawStageResults(int recompute);   // stage results, sorted by stage time
     int FUN_0048a920(int sort);        // totals, sorted by total time
     void FUN_00488880(struct ViewPoint* view);
     int FUN_0048b080(int award);       // 0x48b080

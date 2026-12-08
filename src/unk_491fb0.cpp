@@ -772,7 +772,7 @@ int RaceSession::FUN_00493650(int demo)
                             DAT_0056b0b0->SetVolume(0x7f);
                         }
                         m_unk18 = 0;
-                        if (m_mode->FUN_0048a070(first) == 1) {
+                        if (m_mode->DrawStageResults(first) == 1) {
                             if (DAT_00565500) {
                                 state = 5;
                                 first = 1;
@@ -1336,6 +1336,7 @@ int RaceSession::RunAttract(RaceMode* mode)
 // Slot10 vtable load (orig eax after the m_car store; ours edx hoisted; 11 store-order permutations, no-car-local and
 // self/game locals tried) and the frame: orig result -140, number -136, title -128, block -112, 16B unused -96,
 // text -80, total -64, digits -60 (32B?), CarInput arg -28; ours puts the block lowest (-140). pad[12] still steers it.
+// Iteration 69 2026-12-08 (rung 2): the 3 missing bytes are disp8 vs disp32 frame operands (orig [esp+0x80] EH-state store), i.e. only the layout. Orig order is result,number,title,name(-112),tasks(-96, the "16B"),text,total,digits; ours puts tasks/name (they share a slot) lowest. 16 variants, no change: tasks/total hoisted to function scope after result/text/title/number (layout identical, tasks still shares name's slot), tasks via pointer walk, a later dummy address-taken block, pad[12] -> unused[4] real local (frame shrinks, 3276 bytes). Slot layout does not depend on declaration order here.
 int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
 {
     int pad[12];

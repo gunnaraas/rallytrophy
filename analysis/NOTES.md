@@ -1578,3 +1578,11 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   first reference, most recently created free slot) reproduces our layout but not the original's for that function.
 - Probe method (both): a stand-alone copy of the function compiled with /FAs in 0.4 s reproduces the diff; sweep
   shapes there and port only the winner to the real file.
+
+## Iteration 69 (2026-12-08): globals counted in place, scope blocks for operand locals
+
+- An "unexplained early store" to a global counter (`mov [DAT_x],edi` before a loop) is the memory home of a global
+  that VC6 keeps in a register across the loop: write the plain `table[count_global++] = v;` with the global itself,
+  not a local count plus a volatile store. RaceMode::DrawStageResults (0x48a070) went exact with no fakematch.
+- When the original re-stores a pointer into a NEW frame slot before a second use (e.g. a matrix operand of a second
+  transform), give each use its own `{ }` block with its own operand locals (Car::ApplySuspensionForces, 464 -> 188).

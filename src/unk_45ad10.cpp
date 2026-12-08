@@ -1566,6 +1566,7 @@ void Car::PhysicsStep(float dt)
 // Per wheel: spring force + anti-roll term, applied to the body force and (arm x force) torque.
 // 2026-12-06 (rung 10, Sonnet): source-shape retries, none kept. X87XformT for the second transform with any parameter order of a file-local asm helper (mtpo/mtop/pmto/omtp/tmpo/ptmo: 753 -> 755 bytes, 464 -> 286-288 differing but insdiff 61 -> ~180); X87Xform for the first transform too (770 bytes, 494). Remaining evidence: the original stores &arb, lastLoad, the wheel pointer and the count 4 in frame slots (-0x18/-0x14/-0x1c/-0x20) before the loop and keeps the compress pair as `fld A; lea; fxch; mov; fsub st,st(1)`; the Coplanar-style chain-order lesson (test order in the asm layout is inverted: je = not equal) does not apply here.
 // 2026-12-05 (asm->inline-helper sweep): W6_XFORM_ADD as X87XformT with direct arguments: 464 -> 280 bytes and 753 -> 755 size (orig 756) but insdiff 61 -> 182 (transform block moves); with the old locals 463 bytes / 67 lines. Not kept.
+// 2026-12-08 (rung 10, Opus): 464 -> 188 differing bytes, 753 -> 755 (orig 756). The 3 missing bytes were the original re-storing matrix for the second transform: each asm transform gets its own block of operand locals (slots now match); point = w->up declared before dead (stored before EH state 0); arm declared before the force add in its own block (the cross pushes interleave with the force add, arm slot below dead). Open: lastLoad's IV init coalesces with this (add ecx,0x1e34 instead of an early lea edx), which rotates every later scratch register and leaves mov eax,ecx where the original reloads w (1 byte). The original's preheader order (arb, lastLoad, count, edi, w) appears with the spring pointer as a compiler IV (&c->spring[i].vel), but VC6 then anchors it at k (0xcf4), not vel (0xd10); /FAs probes with EH gave 0xcf4 for ~100 equivalent body forms (named fields, Force(), int-read and r-10 forms). No gain: user lastLoad pointer, indexed last = c->lastLoad, arb pointer, wheel as &c->wheel[i], for-init/do-while/i at top, increment order, inverted contact test, arm as a Vec3 temporary.
 void Car::ApplySuspensionForces()
 {
     W6_Car* c = (W6_Car*)this;
@@ -1592,23 +1593,30 @@ void Car::ApplySuspensionForces()
             if (*(unsigned int*)&f & 0x80000000) {
                 f = 0.0f;
             }
-            const float* matrix = body->rotation;
-            const float* point = w->up;
+            const float* point = w->up; // stored before dead's EH state
             Vec3 dead;
-            float* result = (float*)&dead;
-            W6_XFORM();
+            {
+                const float* matrix = body->rotation;
+                float* result = (float*)&dead;
+                W6_XFORM();
+            }
             Vec3 force = *(Vec3*)&body->rotation[4] * f;
-            const float* trans = body->position;
-            point = r - 10;
             Vec3 world;
-            result = (float*)&world;
-            W6_XFORM_ADD();
-            W6_AddTo(body->force, force);
-            Vec3 arm;
-            arm.x = world.x - body->centre[0];
-            arm.y = world.y - body->centre[1];
-            arm.z = world.z - body->centre[2];
-            W6_AddTo(body->torque, FUN_004203e0(force, arm));
+            { // own operand locals (the original re-stores matrix in a new slot)
+                const float* trans = body->position;
+                const float* matrix = body->rotation;
+                const float* point = r - 10;
+                float* result = (float*)&world;
+                W6_XFORM_ADD();
+            }
+            {
+                Vec3 arm; // declared before the force add, in its own block (frame slot below dead)
+                W6_AddTo(body->force, force);
+                arm.x = world.x - body->centre[0];
+                arm.y = world.y - body->centre[1];
+                arm.z = world.z - body->centre[2];
+                W6_AddTo(body->torque, FUN_004203e0(force, arm));
+            }
             float lf = (*(unsigned int*)&f & 0x80000000) ? 0.0f : f;
             c->lastLoad[i] = lf;
             w->load = lf;

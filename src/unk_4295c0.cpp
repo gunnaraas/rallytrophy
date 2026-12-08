@@ -333,6 +333,12 @@ extern float DAT_005012f8;             // draw distance
 // 2026-12-05 rung 10 (~60 bench compiles, nothing kept): no matched function in the exe has `mov r,[mem]; and r,0xff` except
 // byte parameters (stack dwords, e.g. ByteToUnit 0x465e40). Still folded: 4-byte struct copies + BYTE member/bitfield,
 // int locals, `%256`, `?1:0`, `!=0`, bool/char/enum/bitfield types, inline helpers with BYTE/int and shift-count params.
+// 2026-12-08 rung 10 (~60 /FAs probe compiles, nothing kept): the `and 0xff` survives only when the masked word goes through a
+// 4-byte STRUCT COPY (e.g. `union { DWORD w; Bits b; } u; u.w = caps & 0xff; Bits b = u.b; e4 = b.rt;` or an inline helper
+// returning the bit struct by value): 163 bytes, exact instruction sequence, but VC6 puts the enregistered struct in eax
+// (`mov eax,[eax]`, a3 store, [6] load hoisted; 49 bytes differ). It takes ecx, giving the original schedule byte for byte, only
+// while eax (the GetCaps pointer) is still live, e.g. a later `caps[1]` read; dead uses, scopes, ctors, member helpers,
+// refs, forceinline, int return, volatile, memcpy and bitfield-insert forms all stay eax or fold.
 void MenuScreen2A8::FUN_0042a210(int arg)
 {
     DAT_005012e4 = ((BYTE)*DAT_0056b0ac->GetCaps() >> 2) & 1; // bit 2: render-to-texture support

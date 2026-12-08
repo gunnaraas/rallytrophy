@@ -2635,20 +2635,14 @@ static inline const char* CarTypeName(int type)
     return FUN_00405380(type + 0x138);
 }
 
-// NONMATCHING: RALLYTROPHY 0x48a070
-// 2187 vs 2203 bytes, instruction stream nearly identical (633 vs 636 instructions), registers as in the
-// original (this=esi, zero=ebx, count=edi). Open: copies of x184/x510 into new slots before the row loop,
-// the original frame is 0xa0 (this build 0x8c; the number buffer is padded to the original's 32 bytes),
-// and the 0x117/0x11d label selection, which the original lays out after the string destructor.
+// FUNCTION: RALLYTROPHY 0x48a070
 // Stage results table: collects the players that finished every stage (sorted by FUN_00491f70), writes
 // their place to Player+0x1a58/0x1a5c and draws title, rows (rank, country, name, time) and the prompt.
-// Tried 2026-10-30 night: volatile store of DAT_00565490=0 (keeps the original's early dead store, 183->171) and volatile-read copies of x184/x510 before the row loop (->165); plain/int copies, decl-order swaps, buffer size gave no gain; original frame 0xa0 vs 0xbc-ish still differs in float slot order (sx at +0x1c, sy +0x18).
-// Tried 2026-11-01 re-pass: 25 variants, none below 165 insns differ (result in the dead recompute slot at esp+0xb8 as the original does with mov [esp+0xb8],ebx early: 174-186; count/unfinished decl order, volatile stageCount, int copies of x184/x510, sx/sy order, scaleX/scaleY split, pressed/result first, volatile-copied x234/x894/y: 165-209); original frame is 0x14 larger (extra dword copies before the loop), too far for permute.
-// Pass 2026-11-16 (r19): x184/x510 volatile copies moved next to y/x234 and Slot32 after x894 (154 -> 117 insns differ); 36 statement orders tried, 1Y2XZS best.
 // Returns 1 when the continue key was pressed and the results are final.
-// 2026-12-06 (rung 10, t1): 52 -> 13 norm insdiff lines, 2207 -> 2205 bytes (orig 2203), no volatile row copies any more. Levers (as in 0x48a920): header Prints take `sx * 184.0f` / `sx * 510.0f` directly and x184/x234/x510/x894 are plain locals declared after y (the volatile cx184/cx510 copies are gone); `color.value = X` per tint branch; `int result = 0;` before the DAT_0057ba35 test (moved the zero load ahead of it); `text->scaleX = sx; Color color; color.value = -1; text->scaleY = sy; text->color = color.value;` instead of SetScale + Color(ctor) (reproduces the original's scaleX / state / color / scaleY / text->color store order). Left: the early `mov [DAT_00565490],edi` (original stores count's register, ours the shared zero ebx, which makes `test eax,eax` a `cmp eax,ebx` and costs two re-zeroing xors; plain stores are dead-eliminated, volatile/chain/order forms tried all give ebx), and the numbering loop emits `add edx,4` after `inc eax` (original before; index/pointer/while/place-local forms no change).
-// 2026-12-05: car type name through the inline CarTypeName helper (the lever that made 0x48b620 exact): 1089 -> 1079 differing bytes, size unchanged.
-int RaceMode::FUN_0048a070(int recompute)
+// The player count is the global itself (`DAT_00565494[DAT_00565490++] = player`), which VC6 keeps in a register
+// across the loop; the place numbers are two separate stores through a Player* local.
+// History: analysis/history/unk_4856e0.md
+int RaceMode::DrawStageResults(int recompute)
 {
     TextRenderer* text = DAT_0056b0c8->text;
     int stageCount = m_stage->stageCount;
@@ -2658,29 +2652,24 @@ int RaceMode::FUN_0048a070(int recompute)
         goto draw;
     }
     {
-        int count = 0;
+        DAT_00565490 = 0;
         int unfinished = 0;
-        unsigned int j = 0;
-        *(volatile int*)&DAT_00565490 = count;
-        Player** out = DAT_00565494;
-        for (; j < m_players.size(); j++) {
+        for (unsigned int j = 0; j < m_players.size(); j++) {
             Player* player = m_players[j];
             if (player->unk1a50 == stageCount) {
-                *out = player;
-                count++;
-                out++;
+                DAT_00565494[DAT_00565490++] = player;
             } else if (player->active) {
                 unfinished++;
             }
         }
-        DAT_00565490 = count;
         if (unfinished == 0) {
             unk79c = 1;
         }
-        qsort(DAT_00565494, count, 4, CompareByFUN_00491f70);
-        int n = DAT_00565490;
-        for (int i = 0; i < n; i++) {
-            DAT_00565494[i]->unk1a58 = DAT_00565494[i]->unk1a5c = i + 1;
+        qsort(DAT_00565494, DAT_00565490, 4, CompareByFUN_00491f70);
+        for (int i = 0; i < DAT_00565490; i++) {
+            Player* p = DAT_00565494[i];
+            p->unk1a5c = i + 1;
+            p->unk1a58 = i + 1;
         }
         if (unk79c && DAT_00501454) {
             SendGrid(0);
@@ -3462,7 +3451,7 @@ typedef void Generated_48a060();
 
 // FUNCTION: RALLYTROPHY 0x48a910
 // SYMBOL: _$E79
-// Static destructor of FUN_0048a070
+// Static destructor of DrawStageResults
 typedef void Generated_48a910();
 
 // FUNCTION: RALLYTROPHY 0x48b070
