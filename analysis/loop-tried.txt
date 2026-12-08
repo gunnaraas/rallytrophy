@@ -450,3 +450,9 @@
 4 unk_43d770.cpp
 10 0x4149d0
 10 0x48cf80
+4 unk_481390.h
+4 unk_4ade80.cpp
+4 unk_416240.cpp
+4 unk_4bc680.cpp
+10 0x48cf80
+10 0x44deb0
