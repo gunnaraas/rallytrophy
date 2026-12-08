@@ -1586,3 +1586,15 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   not a local count plus a volatile store. RaceMode::DrawStageResults (0x48a070) went exact with no fakematch.
 - When the original re-stores a pointer into a NEW frame slot before a second use (e.g. a matrix operand of a second
   transform), give each use its own `{ }` block with its own operand locals (Car::ApplySuspensionForces, 464 -> 188).
+
+## Iteration 70 (2026-12-08): slot order by weight, int-compare operands
+
+- Stack slot ORDER (RaceSession::Run probes): VC6 orders frame slots by weight = references / declared size, the
+  heaviest nearest esp (short disp8 operands). That is why declaration order and scope don't move slots. A frame
+  that is larger than ours with an unreferenced hole means some local in a shared group is bigger than ours (an
+  array sized like the original's). Reference: analysis/wip/run_4921d0_steered.cpp (16 bytes, steered).
+- Naming both operands of an int compare as locals (`int comp = ...; int limit = ...; if (comp < limit)`) can fix
+  a whole-loop register rotation (Car::ApplySuspensionForces 188 -> 87, no steering).
+- Induction variables: VC6 places compiler-made pointer IV inits after all user pointer inits, and picks the IV's
+  base field from the set of fields read through it (not from how the expression is written); a user `float*`
+  aimed at a field is not rebased.

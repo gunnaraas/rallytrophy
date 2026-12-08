@@ -1337,6 +1337,7 @@ int RaceSession::RunAttract(RaceMode* mode)
 // self/game locals tried) and the frame: orig result -140, number -136, title -128, block -112, 16B unused -96,
 // text -80, total -64, digits -60 (32B?), CarInput arg -28; ours puts the block lowest (-140). pad[12] still steers it.
 // Iteration 69 2026-12-08 (rung 2): the 3 missing bytes are disp8 vs disp32 frame operands (orig [esp+0x80] EH-state store), i.e. only the layout. Orig order is result,number,title,name(-112),tasks(-96, the "16B"),text,total,digits; ours puts tasks/name (they share a slot) lowest. 16 variants, no change: tasks/total hoisted to function scope after result/text/title/number (layout identical, tasks still shares name's slot), tasks via pointer walk, a later dummy address-taken block, pad[12] -> unused[4] real local (frame shrinks, 3276 bytes). Slot layout does not depend on declaration order here.
+// Rung 10 2026-12-08: the frame is VC6's disp8 packing: slots ordered by refs / DECLARED size, highest weight nearest esp; tasks/name/rect share in the original too (-112), but its shared slot is 32 bytes (hole -96), digits sits at -60 and &pad[8] is a 16-byte arg at -28. pad[4] + char number[5] + LoadTask* tasks[8] + char digits[32] (and `label->y = label->x`) give the exact frame: 1493 -> 16 bytes at 3171 (copy kept as scratch, not merged: tasks[8] is steering). Fixed here: FUN_00432b00 runs after every branch (orig jumps there from the loops). Left: single-player Slot10 vtable in edx not eax (store orders, inline helpers, car/p/r scopes, alias stores, DEBUG_LOG: no change).
 int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
 {
     int pad[12];
@@ -1454,7 +1455,6 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
         car->FUN_00465530(name.c_str());
         FUN_00493650(1);
         }
-        DAT_0056b0c8->FUN_00432b00();
     } else {
         int step = mode->unk28;
         if (DAT_00501458) {
@@ -1560,6 +1560,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
             }
         }
     }
+    DAT_0056b0c8->FUN_00432b00();
     if (DAT_0056b0b0) {
         for (int i = 0x20; i < 0x44; i++) {
             DAT_0056b0b0->ReleaseSpeech(i);

@@ -213,6 +213,7 @@ extern "C" void __cdecl RT_Smoke_Scale(void);
 // not kDamp. pop edi resisted: tail statement orders, SubBy/-=/ScenePoint/named temps, dummy stores, v reference/pointer.
 // 2026-12-05 (math.h f-wrapper sweep): powf instead of (float)pow: 3 -> 26 bytes; not kept.
 // 2026-12-06 (rung 10, fresh eyes): still 405/3. Also no effect: plain p->velocity.x per component (no v cursor; 11 differ), named Vec3 temp / const ref / declare-then-assign of the scaled velocity (409/64, 469/300), `(*v) * step`, v->operator*(step), SubBy(position, *v * step) (all 3).
+// 2026-12-08 (rung 1, iteration 65-69 levers, ~24 compiles): still 405/3. No effect: block scopes around the drag / position update, `*v * step` / pointer / reference Vec3 targets, SubBy helper, const Particle* p, popped-head local, pow(kDamp, p->age), step copied to a local, tail orders (size before/after the list link: 3, or 53-100 worse), color store moved. `pop edi` stays one slot late.
 void ExhaustSmoke::Emit(const Vec3* pos, const Vec3* vel, float throttle, float step, float age)
 {
     if (!DAT_0056ae90.head) {
