@@ -69,9 +69,10 @@ Each new lever that works goes into analysis/NOTES.md under a dated heading, and
 ## One iteration
 1. `git status` must be clean. Pick 4-6 targets from the current rung, one per source file (two agents never share
    a file or a header they would edit). Append `<rung> <address>` lines to the ledger.
-2. Per target: `tools/mkws.sh $S/ws/<name>`; spawn one agent in the background (Sonnet for every rung, at most 4
-   agents per iteration, each told to finish within ~100 compiles: on 2026-12-06 the user asked for cheaper agents because
-   Opus/Fable runs were using up their tokens. Was: Sonnet for rungs 1-7, Opus for 8-10, up to 3 Fable for rung 10) with: the workspace path, the file, the function addresses, the rung, "read analysis/LOOP.md sections
+2. Per target: `tools/mkws.sh $S/ws/<name>`; spawn one agent in the background (up to 6 agents per iteration, Sonnet by
+   default, up to 2 Opus on the hardest targets (rungs 8-10, large size gaps), ~100 compiles each, no Fable: chosen by the
+   user on 2026-12-08 after their weekly tokens reset. Was: Sonnet only, at most 4 (2026-12-06, tokens); before that
+   Sonnet for rungs 1-7, Opus for 8-10, up to 3 Fable for rung 10) with: the workspace path, the file, the function addresses, the rung, "read analysis/LOOP.md sections
    Agent brief and rung <n>", and "never touch the main repo, never run git". Launch all of an iteration's agents
    in one message, then end the turn and wait for their notifications (no polling).
 3. Merge each workspace: `diff -ruN src $S/ws/<name>/src` and the same for `include`. Reject new raw offsets,
