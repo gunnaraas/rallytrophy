@@ -138,13 +138,18 @@ struct SoundWheel {
     BYTE unk30c[0x330 - 0x30c];
 };
 
+// The body velocity with the second speed sound's length: (y*y + z*z) + x*x.
+struct SoundVelocity : Vec3 {
+    float LengthYZX() const { return (float)sqrt((y * y + z * z) + x * x); }
+};
+
 // The rigid body as the sound code sees it (CarBody of unk_481390.h).
 struct SoundBody {
     BYTE unk0[0x14];
     Vec3 position;                     // 0x14
     float matrix[3][4];                // 0x20: rotation rows (stride 0x10)
     BYTE unk50[0x1cc - 0x50];
-    Vec3 velocity;                     // 0x1cc
+    SoundVelocity velocity;            // 0x1cc
 };
 
 // The Car as the sound code sees it (view; the real class is Car in unk_481390.h).
@@ -153,7 +158,7 @@ struct CarSoundView {
     SoundBody* body;                   // 0x24
     SoundWheel wheel[4];               // 0x28
     BYTE unkce8[0xff4 - 0xce8];
-    int viewOffset;                    // 0xff4: x offset of the cockpit view (replaces the sound locations)
+    float viewOffset;                  // 0xff4: x offset of the cockpit view (replaces the sound locations)
     BYTE unkff8[0x1338 - 0xff8];
     float throttle;                    // 0x1338
     BYTE unk133c[0x14fc - 0x133c];

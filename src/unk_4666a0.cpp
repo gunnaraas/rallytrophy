@@ -363,8 +363,7 @@ inline int FloatToInt(float f)
                     f = 0.0f; \
                 else if (*(int*)&f > 0x3f800000) \
                     f = 1.0f; \
-                volume = f * volume; \
-                v->slot[SRC].source.SetVolume(FloatToInt(volume)); \
+                v->slot[SRC].source.SetVolume(FloatToInt(f * volume)); \
                 v->slot[SRC].source.SetRate((int)((float)sample->rate * pitch)); \
                 v->slot[SRC].source.SetRange(v->slot[SRC].surface->nearDistance, v->slot[SRC].surface->farDistance); \
             } \
@@ -374,31 +373,12 @@ inline int FloatToInt(float f)
         } \
     }
 
-// Length() with the sum associated as the original's second speed block does it: (y*y + z*z) + x*x.
-static __forceinline float LengthYZX(const Vec3& a)
-{
-    float z = *(const volatile float*)&a.z;
-    float y = *(const volatile float*)&a.y;
-    float x = *(const volatile float*)&a.x;
-    float s = y * y;
-    s = z * z + s;
-    s = x * x + s;
-    return (float)sqrt(s);
-}
-
-// NONMATCHING: RALLYTROPHY 0x467440
-// Same size (4039) but 950 bytes differ: register choices (ebx/edi swaps, edx/ecx for the pointer temps), the best-surface
-// search keeps `best` in memory where the original has it in edi, the wheel sum loop uses fxch+fadd instead of fld+faddp,
-// and the x*x+y*y+z*z order of the second speed block. Not resolved after ~35 variants.
-// Tried 2026-10-30 night: 26 try_variants (local decl order of rpm/volume/i/fade, fade via temps/volatile, rpm split, wheel-sum forms, best/bestId order); all 283-299 insns, none improve; rpm slot is -0x1c in the original vs -0x14 here and the fade[0] store follows the next call's this-load, which no declaration shuffle changed.
-// Tried 2026-11-01 re-pass: SURFACE_BLOCK entry/sample hoisted to function-scope locals (fixes the rpm slot -0x1c, 284->249 insns); ~45 more variants (hoisted ints, decl order of i/volume/rpm/Vec3 positions, float q=0 for sum68, best at function scope) did not help; still differs: loop-index/float-temp slot swap in the engine loops, enginePos/exhaustPos slots, `xor edi,edi` before the local test, wheel-sum fxch pattern.
-// Round 16 (2026-11-15): wheel sums accumulate (double)w->v64/v6c/v70 (fld+faddp form), nIds hoisted so the local test is `local != nIds` (xor edi,edi; cmp ecx,edi); 183 -> 175 insns differ. Tried ~40 variants (zero var, best/bestId hoists, k loop counters, sum decl orders): loop-index/float-temp slot swap (-0x20/-0x24) still unmoved.
+// FUNCTION: RALLYTROPHY 0x467440
 // Car::UpdateSounds(dt): per-frame update of the speech/crash one-shots, the engine and exhaust layers and the surface loops.
-// 2026-12-05 (asm->inline-helper sweep): both TRANSFORM_ADD blocks as X87XformT with direct arguments: 1624 -> 1655 bytes, insdiff 51 -> 425. Not kept.
-// 2026-12-06 (rung 10, ~55 compiles): a named `zero` for the local test and for nIds/best inside the block puts the nIds spill after the je as in the original (49 -> 47 normalised hunks; bytes 1624 -> 1627, offsets only). Not kept: sum68 declared first gives the original `mov [m],0` + fld [m] (t5, 4040 bytes); sum64 as double drops its fxch but B/C keep it (original floats have none); decl order of enginePos/exhaustPos, Vec3[2], per-loop counters, `edx->eax` chain forms (int/float/volatile temps) and x/volume split forms in SURFACE_BLOCK all leave the -0x20/-0x24 and enginePos -0x60/-0x54 slot orders and the pop-before-push order unchanged.
-// 2026-12-06 merge review: the `int zero = 0; ... int nIds = zero;` change above was NOT kept (a zero-holder local is steering, and it cost 3 bytes: 1624 -> 1627).
-// 2026-12-08 (rung 2, ~48 compiles, no gain, 4036/1624 kept): the 3 missing bytes = +2 `mov eax,edx` copy in the cockpit viewOffset store (chain order, int temp, block temp, readback all compile the same) +3 speed-block-2 z load (orig `fld [eax+0x1d4]` before `add eax,0x1cc`, ours add first; arg-order helpers, (ref,z), (ptr,z), (body*) forms all give disp32 loads without the add) -2 net in the wheel sums (orig has no fxch: -6 bytes ours; sum68 first gives the orig `mov [m],0`+`fld [m]` but at slot -0x24 and after the fst, 4040). Sum forms (+=, commuted, AddTo helper, (float)(double), temps) keep the 3 fxch; double sums drop them (4030) but change the homes to qword.
-// 2026-12-08 (rung 2, second pass, ~25 compiles, no gain, 4036/1624 kept): speed-block-2 z via body (disp32 before the add) with y/x off a pointer variable: pointer used 4x non-volatile, volatile y/x loads, member call on a file-local Vec3 subclass with z passed in, z by reference, and a function-scope `const Vec3* vel` shared with block 0's Length(). All give the original's z load but NO `add eax,0x1cc` (y/x become [eax+0x1d0]/[eax+0x1cc], 4045 bytes, +3 each load); the shared function-scope pointer hoists into edi (4050-4061). Wheel-sum fxch lever not re-tried.
+// Exact: viewOffset is a float read twice in the cockpit branch, the second speed uses SoundVelocity::LengthYZX
+// ((y*y + z*z) + x*x as a member, z read before the pointer add), the averages overwrite the sums, the world
+// positions are named engine/exhaust (VC6 breaks their slot tie by name). The TRANSFORM_ADD macros are inline asm.
+// History: analysis/history/unk_4666a0.md
 void Car::FUN_00467440(int dt)
 {
     CarSoundView* v = (CarSoundView*)this;
@@ -523,33 +503,35 @@ void Car::FUN_00467440(int dt)
         }
 
     }
-    Vec3 enginePos;
-    Vec3 exhaustPos;
+    Vec3 engine; // world positions of the engine and exhaust sounds (VC6 breaks their slot tie by name)
+    Vec3 exhaust;
     Vec3 engineLoc = v->engineLoc;
     Vec3 exhaustLoc = v->exhaustLoc;
-    if (v->cockpit)
-        *(int*)&exhaustLoc.x = *(int*)&engineLoc.x = v->viewOffset;
+    if (v->cockpit) {
+        engineLoc.x = v->viewOffset;
+        exhaustLoc.x = v->viewOffset;
+    }
     {
-        float* result = (float*)&enginePos;
         const float* trans = (const float*)&v->body->position;
         const float* matrix = &v->body->matrix[0][0];
         const float* point = (const float*)&engineLoc;
+        float* result = (float*)&engine;
         TRANSFORM_ADD();
     }
     {
         const float* trans = (const float*)&v->body->position;
         const float* matrix = &v->body->matrix[0][0];
         const float* point = (const float*)&exhaustLoc;
-        float* result = (float*)&exhaustPos;
+        float* result = (float*)&exhaust;
         TRANSFORM_ADD();
     }
     for (i = 0; i < 4; i++) {
-        v->layer[i].source.SetPosition((const Vector3*)&enginePos);
-        v->layer[4 + i].source.SetPosition((const Vector3*)&exhaustPos);
+        v->layer[i].source.SetPosition((const Vector3*)&engine);
+        v->layer[4 + i].source.SetPosition((const Vector3*)&exhaust);
     }
 
-    int nIds = 0;
-    if (v->player->local != nIds) {
+    if (v->player->local) {
+        int nIds = 0;
         int best = 0;
         int bestId = -1;
         int counts[4];
@@ -597,28 +579,32 @@ void Car::FUN_00467440(int dt)
         v->slot[3].source.SetPosition((const Vector3*)&v->body->position);
         v->slot[4].source.SetPosition((const Vector3*)&v->body->position);
 
-        float sum64 = 0, sum6c = 0, sum70 = 0, sum68 = 0;
+        float sum68 = 0, sum64 = 0, sum6c = 0, sum70 = 0;
         int n = 0;
         for (i = 0; i < 4; i++) {
             SoundWheel* w = &v->wheel[i];
             if (w->contact) {
                 sum68 += w->v68;
-                sum64 += (double)w->v64;
-                sum6c += (double)w->v6c;
-                sum70 += (double)w->v70;
+                // fakematch: the three loaded temps give the original's fld + faddp without fxch
+                float x64 = w->v64;
+                sum64 += x64;
+                float x6c = w->v6c;
+                sum6c += x6c;
+                float x70 = w->v70;
+                sum70 += x70;
                 n++;
             }
         }
         float inv = 1.0f / (float)n;
-        float a64 = sum64 * inv;
-        float a6c = sum6c * inv;
-        float a70 = sum70 * inv;
+        sum64 *= inv;
+        sum6c *= inv;
+        sum70 *= inv;
 
         SURFACE_BLOCK(0, SoundForSpeed, v->body->velocity.Length(), 1)
-        SURFACE_BLOCK(1, SoundForSpeed2, LengthYZX(v->body->velocity), 1)
-        SURFACE_BLOCK(2, SoundForSlip, (float)(fabs(a70) * fabs(a64) * 0.6366197546520227), 1) // the original's double 0x3fe45f306446f9b4
-        SURFACE_BLOCK(3, SoundForRoll, a6c, a6c > 0)
-        SURFACE_BLOCK(4, SoundForRoll2, (float)fabs(a6c), a6c < 0)
+        SURFACE_BLOCK(1, SoundForSpeed2, v->body->velocity.LengthYZX(), 1)
+        SURFACE_BLOCK(2, SoundForSlip, (float)(fabs(sum70) * fabs(sum64) * 0.6366197546520227), 1) // the original's double 0x3fe45f306446f9b4
+        SURFACE_BLOCK(3, SoundForRoll, sum6c, sum6c > 0)
+        SURFACE_BLOCK(4, SoundForRoll2, (float)fabs(sum6c), sum6c < 0)
     }
 }
 

@@ -1652,3 +1652,15 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
 - Bug fixed: the phase-1 exit is `(DAT_00501458 != 0) + 3` (the original compares against the zero register), not `!= 1`.
 - Not merged: an invented header class with a catch (TH/MakeTH) that made std operator+ 0x408fd0 exact by becoming
   its predecessor in the object: code with no counterpart in the game. Find the real header inline instead.
+
+## Iteration 76 (2026-12-08): tie-breaks by name, member length helpers, tail merge rules
+
+- When two locals tie for stack-slot order, VC6 breaks the tie by the variable NAME (a hash order), not by
+  declaration order: enginePos/exhaustPos and pos0/pos1 come out swapped, engine/exhaust match (Car::FUN_00467440, exact).
+- A Vec3 member function (`struct SoundVelocity : Vec3 { LengthYZX() }`) reads z through disp32 BEFORE the `add
+  eax,0x1cc` the way Length() does; a free helper on a reference folds the pointer back into the loads.
+- Tail merging (probes): VC6 copies a jump target of <= 2 stores into the jumping block (also after a merge shrank
+  it) and does no merging after that copy; it merges identical tails only when one block jumps to a label and the
+  other physically falls through into it (then even 2 stores merge); two blocks that both jump never merge.
+- `fld len; fdivr 1.0f` instead of `fld 1.0f; fdiv len` came only from `1.0f / (*p + 0)` with p = &len (tagged,
+  SegmentInfo::Update exact).

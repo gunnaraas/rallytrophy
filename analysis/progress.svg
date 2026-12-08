@@ -163,9 +163,7 @@
 <rect x="628.3" y="120" width="4.4" height="36" fill="#e3b341"/>
 <rect x="632.7" y="120" width="13.1" height="36" fill="#3fb950"/>
 <rect x="645.8" y="120" width="3.6" height="36" fill="#e3b341"/>
-<rect x="649.4" y="120" width="1.7" height="36" fill="#3fb950"/>
-<rect x="651.0" y="120" width="6.1" height="36" fill="#e3b341"/>
-<rect x="657.1" y="120" width="26.0" height="36" fill="#3fb950"/>
+<rect x="649.4" y="120" width="33.8" height="36" fill="#3fb950"/>
 <rect x="683.2" y="120" width="5.4" height="36" fill="#e3b341"/>
 <rect x="688.6" y="120" width="1.0" height="36" fill="#3fb950"/>
 <rect x="689.6" y="120" width="1.6" height="36" fill="#e3b341"/>
@@ -324,7 +322,7 @@
 <rect x="1163.9" y="120" width="3.5" height="36" fill="#3fb950"/>
 <rect x="1167.5" y="120" width="0.7" height="36" fill="#3fb950"/>
 <rect x="1168.2" y="120" width="0.6" height="36" fill="#3fb950"/>
-<rect x="1168.3" y="120" width="0.6" height="36" fill="#e3b341"/>
+<rect x="1168.3" y="120" width="0.6" height="36" fill="#3fb950"/>
 <rect x="1168.6" y="120" width="0.6" height="36" fill="#3fb950"/>
 <rect x="1168.7" y="120" width="0.6" height="36" fill="#3fb950"/>
 <rect x="1169.1" y="120" width="2.5" height="36" fill="#e3b341"/>
@@ -708,9 +706,9 @@
 <text x="1018" y="1228" fill="#e6edf3">100% exact / 100% written</text>
 <text x="260" y="1254" text-anchor="end" fill="#e6edf3">40. Car sounds</text>
 <rect x="270" y="1240" width="740" height="18" rx="2" fill="#484f58"/>
-<rect x="270" y="1240" width="165.9" height="18" fill="#3fb950"/>
-<rect x="435.9" y="1240" width="574.1" height="18" fill="#e3b341"/>
-<text x="1018" y="1254" fill="#e6edf3">22% exact / 100% written</text>
+<rect x="270" y="1240" width="528.2" height="18" fill="#3fb950"/>
+<rect x="798.2" y="1240" width="211.8" height="18" fill="#e3b341"/>
+<text x="1018" y="1254" fill="#e6edf3">71% exact / 100% written</text>
 <text x="260" y="1280" text-anchor="end" fill="#e6edf3">41. Car race state</text>
 <rect x="270" y="1266" width="740" height="18" rx="2" fill="#484f58"/>
 <rect x="270" y="1266" width="740.0" height="18" fill="#3fb950"/>
@@ -951,9 +949,9 @@
 <text x="1018" y="2632" fill="#e6edf3">100% exact / 100% written</text>
 <text x="260" y="2658" text-anchor="end" fill="#e6edf3">94. Draw context, mesh, shadow and sky</text>
 <rect x="270" y="2644" width="740" height="18" rx="2" fill="#484f58"/>
-<rect x="270" y="2644" width="550.0" height="18" fill="#3fb950"/>
-<rect x="820.0" y="2644" width="190.0" height="18" fill="#e3b341"/>
-<text x="1018" y="2658" fill="#e6edf3">74% exact / 100% written</text>
+<rect x="270" y="2644" width="557.5" height="18" fill="#3fb950"/>
+<rect x="827.5" y="2644" width="182.5" height="18" fill="#e3b341"/>
+<text x="1018" y="2658" fill="#e6edf3">75% exact / 100% written</text>
 <text x="260" y="2684" text-anchor="end" fill="#e6edf3">95. Renderer plugin loader</text>
 <rect x="270" y="2670" width="740" height="18" rx="2" fill="#484f58"/>
 <rect x="270" y="2670" width="740.0" height="18" fill="#3fb950"/>

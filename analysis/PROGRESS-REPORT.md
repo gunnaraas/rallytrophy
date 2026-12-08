@@ -15,15 +15,15 @@ _Updated 2026-12-08 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 1982 / 2085 (95.06%) | 534,452 / 742,384 (71.99%) |
-| &nbsp;&nbsp;of which C++ | 1946 / 2085 (93.33%) | 499,480 / 742,384 (67.28%) |
-| &nbsp;&nbsp;of which inline assembly (to convert) | 36 | 34,972 |
-| Written, not yet exact | 103 | 207,932 |
+| Byte-exact | 1984 / 2085 (95.16%) | 538,658 / 742,384 (72.56%) |
+| &nbsp;&nbsp;of which C++ | 1947 / 2085 (93.38%) | 499,647 / 742,384 (67.30%) |
+| &nbsp;&nbsp;of which inline assembly (to convert) | 37 | 39,011 |
+| Written, not yet exact | 101 | 203,726 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     ████████████████████░░░░░░░░░░ 67.28% of code bytes
-exact   ██████████████████████░░░░░░░░ 71.99% of code bytes
+C++     ████████████████████░░░░░░░░░░ 67.30% of code bytes
+exact   ██████████████████████░░░░░░░░ 72.56% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -72,7 +72,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Rear-view mirror | `0x464ab0`–`0x4654c0` | 27 / 27 / 27 | 100.0% | 100.0% | `████████████` |
 | Car replay and network state | `0x4654c0`–`0x465e90` | 13 / 13 / 13 | 100.0% | 100.0% | `████████████` |
 | Car setup | `0x465e90`–`0x4666a0` | 7 / 7 / 7 | 100.0% | 100.0% | `████████████` |
-| Car sounds | `0x4666a0`–`0x468720` | 9 / 11 / 11 | 22.4% | 100.0% | `████████████` |
+| Car sounds | `0x4666a0`–`0x468720` | 10 / 11 / 11 | 71.4% | 100.0% | `████████████` |
 | Car race state | `0x468720`–`0x468c40` | 8 / 8 / 8 | 100.0% | 100.0% | `████████████` |
 | Car model parts | `0x468c40`–`0x469630` | 7 / 7 / 7 | 100.0% | 100.0% | `████████████` |
 | Car render and effects | `0x469630`–`0x46a8a0` | 13 / 13 / 13 | 100.0% | 100.0% | `████████████` |
@@ -126,7 +126,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Keyboard/mouse input hooks | `0x4b6ac0`–`0x4b7390` | 13 / 13 / 13 | 100.0% | 100.0% | `████████████` |
 | Timer / string / registry helpers | `0x4b7390`–`0x4b7790` | 15 / 15 / 15 | 100.0% | 100.0% | `████████████` |
 | View object | `0x4b77b0`–`0x4b7a40` | 7 / 7 / 7 | 100.0% | 100.0% | `████████████` |
-| Draw context, mesh, shadow and sky | `0x4b7a40`–`0x4bbdf0` | 50 / 54 / 54 | 74.3% | 100.0% | `████████████` |
+| Draw context, mesh, shadow and sky | `0x4b7a40`–`0x4bbdf0` | 51 / 54 / 54 | 75.3% | 100.0% | `████████████` |
 | Renderer plugin loader | `0x4bbdf0`–`0x4bc210` | 5 / 5 / 5 | 100.0% | 100.0% | `████████████` |
 | Command line | `0x4bc210`–`0x4bc360` | 3 / 3 / 3 | 100.0% | 100.0% | `████████████` |
 | Draw queue and vector helpers | `0x4bc360`–`0x4bcfc7` | 9 / 10 / 10 | 78.5% | 100.0% | `████████████` |
