@@ -258,6 +258,7 @@ inline void SetViewColor(RaceDeviceSlots* device, float z, float x, float y)
 // 2026-12-05 (asm->inline-helper sweep): the three raw fld/fistp blocks (fpsInt, limitInt, limit2Int) through a file-local FloatToInt: byte-identical (5676/2886), not kept.
 // 2026-12-06 (iteration 62, t4): m_view loaded into a local before m_car (view->target/local stores then precede the last DAT_00508d9c store: the first 40 instructions now match), SetViewColor takes (z, x, y) so its inlined temps spill in the original's order (the first 130 instructions now match), `speech` check split into `if (!speech && running && !demo)` + `if (!demo)` like the original's jump-threaded double demo test; insdiff lines 815 -> 761, size still 5676. Left: quit/speech zero stores and demo reload order at Slot4, slot order (quit/phase/timer), esi reload at loop head, tail join duplicated after Present (ebx/edi reload hoisted into the Present edge). No effect: demo != 0, local copies of mode/input, moving accum/timer/phase before ringIndex, quit/speech order, listener local.
 // 2026-12-08 (iteration 73): the +8 bytes were two opposite tail-merge errors: states 1/9 merged their -1/-2/demo arms into one SetVolume tail (-38 bytes) while both state=10 award exits duplicated the `first = 1; view = -1` tail (+39). States 1/9 now set quit/result in a 1/-1/-2 switch and call `if (r != 0) SetVolume` after it: the original's per-arm SetVolume copies, the shared -1/-2/default blocks and the D/T layout now come out (all state-1/9 calls align); chunk as `speed == 3 ? 16 : 4` (setne form), best place as its own block local `bestPlace` (shares view's slot). insns 496 -> 476, 3493 -> 3490 bytes, size 5680 -> 5716: the state=10 tail duplication is left. Its cause: the original keeps the zero in eax from the first `!DAT_00501454` test (`cmp [g],eax` chain) so the single-player exit stores awards=0 as an immediate and cross-jumps into the multi-player block; ours makes the zero late in edi (bestRank then takes ebx and `this` spills). No effect: `== 0` forms, chained first/awards, a separate `records` local, zero stores before the if, bestRank scope, inverted single test, `if (awards)` per branch, store order of quit/result (emitted in a fixed order whatever the source order), declaration order. Not kept: `speed` read before clock.Update (-3 insns, moves a global read across a call).
+// 2026-12-08 (iteration 74): bestRank declared per branch (bestPlace stays shared): the zero is now born in eax at the first `!DAT_00501454` test (`cmp [g],eax` chain, first/awards stores after the chain), the single branch gets bestRank=edi, bestPlace=edx, this=ebx and immediate exit stores like the original; the loop region still gives the loop's bestRank ebx and spills `this` (original: bestRank in memory). Both state=10 exits now write the tail themselves (`first = 1; DAT_00565508 = k; state = 10; awards = 0; view = -1; break;`): VC6 cross-jumps the single exit into the multi exit's `state/awards/view` like the original. Left: the single exit CSEs `1` into eax (first and DAT_00565508), so `first = 1` cannot join the shared suffix and the shared block ends in `view=-1; jmp` instead of `jmp TAIL`; the loop allocation. insns (insdiff --norm, original side) 346 -> 319, 3490 -> 3463 bytes, size 5716 -> 5700. Findings: machine-level cross-jump needs a common suffix of 3+ stores (2 stack stores never merge; exits threaded to a tail are duplicated after the merge pass), so `state = 10; awards = 0;` alone never merges. No effect / worse: removing the redundant single-exit awards=0, per-branch `if (awards)` (else forms), a tooFar flag, a goto label (VC6 copies the label block), `if (!DAT_00501458)` order swap, both best locals per branch (368), single-only `rank` local (393), best locals or first/awards stores before the chain (stores then precede the chain), dead first=0, chain in an inline helper, typed DWORD/1u stores, RTM compiler.
 int RaceSession::FUN_00493650(int demo)
 {
     int quit = 0;
@@ -622,8 +623,8 @@ int RaceSession::FUN_00493650(int demo)
                                 first = 0;
                                 awards = 0;
                                 int bestPlace = 1000;
-                                int bestRank = 1000;
                                 if (DAT_00501458) {
+                                    int bestRank = 1000;
                                     Player* p = m->m_localPlayers[0];
                                     if (p->unk1a5c < bestPlace) {
                                         bestPlace = p->unk1a5c;
@@ -632,9 +633,12 @@ int RaceSession::FUN_00493650(int demo)
                                         bestRank = p->unk1a60;
                                     }
                                     if (bestPlace > 3 && DAT_00501480) {
+                                        first = 1;
                                         DAT_00565508 = 1;
                                         state = 10;
                                         awards = 0;
+                                        view = -1;
+                                        break;
                                     } else {
                                         if (m_unk1a) {
                                             first = DAT_0056b0c8->FUN_00452380(bestRank, p);
@@ -670,6 +674,7 @@ int RaceSession::FUN_00493650(int demo)
                                         }
                                     }
                                 } else {
+                                    int bestRank = 1000;
                                     for (int i = 0; i < (int)m->m_localPlayers.size(); i++) {
                                         Player* p = m->m_localPlayers[i];
                                         if (p->unk1a5c < bestPlace) {
@@ -714,9 +719,12 @@ int RaceSession::FUN_00493650(int demo)
                                         }
                                     }
                                     if (bestPlace > 6 && DAT_00501480) {
+                                        first = 1;
                                         DAT_00565508 = 2;
                                         state = 10;
                                         awards = 0;
+                                        view = -1;
+                                        break;
                                     }
                                 }
                                 if (awards) {

@@ -1625,3 +1625,16 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
 - VC6 tail-merges identical arm tails (e.g. `SetVolume(); first = 0; break;` in several switch arms) into one block;
   the original's per-arm copies came back when the switch only sets values and the shared call follows it
   (`switch (r) { ...quit/result... } if (r != 0) SetVolume(0x7f); first = 0;`). RaceSession::FUN_00493650.
+
+## Iteration 74 (2026-12-08): tail cross-jumps, first-component temps, loop counter sharing
+
+- VC6 cross-jumps (merges) identical exit tails only for a common suffix of 3 or more stores; two stack stores never
+  merge. Writing the full tail (`first = 1; DAT_x = k; state = 10; awards = 0; view = -1; break;`) in each exit lets
+  one exit jump into the other's shared part (RaceSession::FUN_00493650 5716 -> 5700).
+- A commuted x87 add (`fld dst; fadd [src]` where the original has `fld [src]; fadd dst`) flips when the FIRST
+  component of the source is read into a temp (`float x = v.x; dst[0] = x + dst[0];`): last hunk of
+  Car::ApplySuspensionForces (exact, tagged).
+- Loops that the original runs on one shared counter (`unsigned k` reused by two loops) vs separate `int j`/`int m`
+  change slot sharing and register style (StageGrid::Build 29 -> 12).
+- tools/progress.py now counts calls of `#define NAME()` macros containing `__asm` as inline assembly: 36 exact
+  functions (not 13) still use multi-instruction asm transform/cross macros and are "to convert".

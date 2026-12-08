@@ -14,6 +14,12 @@
 // ours preloads it into ecx, as for any two-def register variable; rate/loops forms, block scope, helpers, casts, decl
 // order and reuse of index all keep ecx) and the final handle load, which the original keeps after the flag/playing/
 // active stores (a volatile SoundFlags& for the flag clear does that, 21 differing, not kept: not exact).
+// 2026-12-08 (~60 compiles, no gain, stays 34 differing): tail rotation is one register off from the first AIL call: the
+// original pushes rate then loads the handle into eax, ours loads the handle into ecx before the push (every later
+// load is shifted by one). Tried: own temps for volume/pan, rate as ternary (329 bytes, 83), if/else, helper for rate,
+// loops-first / rate-first orders, rate/loops typed unsigned/long/short, `== 0`/`!= 0`, block-scoped handle,
+// m_voices[index].handle, handle reloaded before start, locals for sample/owner/data in the earlier branches,
+// store-order swaps (active-first 32, not kept: wrong store order).
 // original: T_56b0b0::Play
 // Plays a 2D source on its voice, or on a free voice other than the speech
 // voice 0 (preferring one that already holds the source's sample).

@@ -692,7 +692,19 @@ static inline void W6_AddTo(float* dst, const Vec3& v)
 }
 
 inline float W6_Rd(const float* p) { return *p; }
+// W6_AddTo for the torque add: fakematch: x is read into a temp so VC6 loads the cross result first
+// (fld [eax]; fadd torque.x) as the original does; the plain form commutes that one add.
+static inline void W6_AddTorque(float* dst, const Vec3& v)
+{
+    float x = v.x;
+    dst[0] = x + dst[0];
+    dst[1] = v.y + dst[1];
+    dst[2] = v.z + dst[2];
+}
+
 // Anti-roll term of an axle: (compress a - compress b) * rate.
+// fakematch: the u/t copies give the original's fld a; fld b; fxch; fsub pair; the multiply inside the helper
+// fixes the preheader interleave (ApplySuspensionForces).
 static inline float W6_Roll(float a, float b, const float& rate) { float u = a; float t = b; return (u - t) * rate; }
 
 
@@ -1553,25 +1565,12 @@ void Car::PhysicsStep(float dt)
 
 #undef V
 
-// NONMATCHING: RALLYTROPHY 0x45c400
-// original: FUN_0045c400. Same logic, 739 vs 756 bytes. Open: the original loads the compress pair with
-// non-popping fsub (fld A, fld B, fxch, fsub st,st(1)) and keeps four separate pointer temporaries; the
-// Vec3 local slots (arm/dead) and the torque add operand order (fld tmp; fadd torque) are not reproduced.
-// Anti-roll store order and aggregate initialization each worsened the count by one; a local torque result did too.
-// Tried 2026-10-30 night: 9 more variants (plain a-b, swapped mul order, split front/rear, const-ref and volatile Sub helpers, hoisted spring locals); 84-87 insns differ at best (hoisting gives 84 but +20 bytes); original keeps both compress loads on the FPU as `fld A; fld B; fxch; fsub st,st(1)` + `fstp st(0)` (a by-value inline float call) which no source form reproduced.
-// Tried 2026-10-31 re-pass: 20 more variants (named-temp spring compress pair, init of dead/arm/world Vec3 from body fields, store order of lastLoad/load, volatile lastLoad store, arb fill order, decl order of body/c, rp increment placement, per-component force); still 84-87 insns differ; dead=*(Vec3*)rotation init makes size 756 = original but 84 insns; remaining diff is the original fld A; fld B; fxch; fsub st,st(1) compress pair and its four distinct induction pointer temps, not reproduced.
-// Pass 2026-11-16 (r25): 87 -> 77 insns differ (739 -> 754 bytes, orig 756): W6_Sub takes float temps (t=b; u=a) and its first args are read through W6_Rd, which reproduces the `fld A; fld B; fxch; fsub st,st(1); fstp st(0)` pairs; arb[3] copied as int bits (original fstp/mov eax). Open: loop induction slot numbers (arb/w/count at -0x18/-0x1c/-0x20 in the original, asm operand temps after them), dead/arm Vec3 slot swap, torque add operand order.
-// Pass 2026-11-17 (ws7): 77 -> 76 insns differ (754 bytes): `trans` declared after the force multiply (original assigns it between the two xforms). Tried without gain: ap/lp pointer induction, arm/dead/world decl order, contact int local, AddTo operand forms for torque, Vec3 arg temp for arm, statement swaps of force add/arm. Next: original keeps contact in ebx and pushes the cross-call args mid-force-add.
-// Pass 2026-12-03: wheel pointer `w++` as a second loop induction instead of `&c->wheel[i]`: 645 -> 464 differing bytes (753 bytes, orig 756). No gain: dead Vec3 init (771/748 bytes), arm=world init, contact int local, plain lf, left-counter loop, lastLoad pointer local.
-// Pass 2026-12-04 (size gap, not kept): W6_AddTo returning its vector, nested as the cross's first argument, gives 464 -> 462 (force add interleaves with the arg pushes as in the original, but arm is still computed before the adds); rejected as a contorted form for a 2-byte gain. No gain: ap/lp/count-down pointer inductions (740-754 bytes), asm operand locals at function scope, arm declared before dead/world, Vec3(...) temp for arm, i counted down.
+// FUNCTION: RALLYTROPHY 0x45c400
 // Per wheel: spring force + anti-roll term, applied to the body force and (arm x force) torque.
-// 2026-12-06 (rung 10, Sonnet): source-shape retries, none kept. X87XformT for the second transform with any parameter order of a file-local asm helper (mtpo/mtop/pmto/omtp/tmpo/ptmo: 753 -> 755 bytes, 464 -> 286-288 differing but insdiff 61 -> ~180); X87Xform for the first transform too (770 bytes, 494). Remaining evidence: the original stores &arb, lastLoad, the wheel pointer and the count 4 in frame slots (-0x18/-0x14/-0x1c/-0x20) before the loop and keeps the compress pair as `fld A; lea; fxch; mov; fsub st,st(1)`; the Coplanar-style chain-order lesson (test order in the asm layout is inverted: je = not equal) does not apply here.
-// 2026-12-05 (asm->inline-helper sweep): W6_XFORM_ADD as X87XformT with direct arguments: 464 -> 280 bytes and 753 -> 755 size (orig 756) but insdiff 61 -> 182 (transform block moves); with the old locals 463 bytes / 67 lines. Not kept.
-// 2026-12-08 (rung 10, Opus): 464 -> 188 differing bytes, 753 -> 755 (orig 756). The 3 missing bytes were the original re-storing matrix for the second transform: each asm transform gets its own block of operand locals (slots now match); point = w->up declared before dead (stored before EH state 0); arm declared before the force add in its own block (the cross pushes interleave with the force add, arm slot below dead). Open: lastLoad's IV init coalesces with this (add ecx,0x1e34 instead of an early lea edx), which rotates every later scratch register and leaves mov eax,ecx where the original reloads w (1 byte). The original's preheader order (arb, lastLoad, count, edi, w) appears with the spring pointer as a compiler IV (&c->spring[i].vel), but VC6 then anchors it at k (0xcf4), not vel (0xd10); /FAs probes with EH gave 0xcf4 for ~100 equivalent body forms (named fields, Force(), int-read and r-10 forms). No gain: user lastLoad pointer, indexed last = c->lastLoad, arb pointer, wheel as &c->wheel[i], for-init/do-while/i at top, increment order, inverted contact test, arm as a Vec3 temporary.
-// 2026-12-08 (rung 10, Opus, fresh eyes): 188 -> 87 differing bytes, 755 -> 756 (= original size). The loop's eax/ecx/edx rotation was not caused by lastLoad's preheader coalescing (a probe with lastLoad in edx kept it); it came from the end-stop compare: naming both int operands (`int comp = ...; int limit = ...; if (comp < limit)`) fixes the rotation, the w reload at the then-end and the torque add order (comp alone: 96 bytes, torque order flipped). Left: only the preheader (lastLoad init via `add ecx,0x1e34` last instead of an early `lea edx`). Probes: compiler IV inits follow all user pointer inits, so the IV created after lastLoad must be the spring one (&c->spring[i].vel gives the exact preheader order), but VC6 rebases it, and a user `W6_Spring*` too, to k (0xcf4); the rebase depends on which fields are read (dropping k -> dampRebound, dropping the end-stop add -> compress, a new offset in k's place wins) but not on expression form (18 more forms gave 0xcf4). No gain: lastLoad as array reference / const pointer / user pointer (merged with arb's IV), store order, chained stores, closing the Vec3 block before the stores, named damp/over locals, point moved, PassFloat wrappers.
-// 2026-12-08 (rung 10, Opus, IV base): 87 -> 51 differing bytes, 756/756. The spring IV is now a compiler IV (W6_Spring* s = &c->spring[i], named fields) based at vel as in the original, which restores the preheader order (arb, lastLoad, count, spring, wheel; no add ecx). Lever: the damping term written as if/else of two products; with `(sign ? dR : dB) * vel` VC6 bases the IV at k. Probe findings: the base does not follow absolute offsets (shifting the array kept k); it follows the first memory-operand load of a two-load op, skipping fields also read as int or in another block (mini /FAs probes). Left: the arb/lastLoad latch order (lastLoad loaded into ecx first), the rateFront fmul scheduled 2 insns early in the preheader, and the torque add commuted (fld torque; fadd [eax]). Any extra local (dummy, `float* ll = &c->lastLoad[i]`, `float zero`) fixes the torque order: 42 bytes, steering, not kept. No gain: ?:/temp/if-only damping forms (base k/dB/dR), comp/limit placement, body/arb/w decl order, lastLoad pointer/array-ref, store order, torque add forms.
-// 2026-12-08 (rung 10, Opus, latch): 51 -> 38 differing bytes, 756/756. `float* last = &c->lastLoad[i]` declared at the loop top (used by both branches) makes the latch update arb's IV before lastLoad's (ecx/ebx as in the original) and un-commutes the torque add; the same pointer declared at the store only fixes the torque add. Left: only the preheader (rateFront fmul 2 insns early: the original puts push esi; mov esi,body between fsub and fmul). The interleave did not move in ~60 /FAs probes: body/arb/w/front/rear/arb-store order, W6_Sub shapes (const-ref, temp order, plain a-b, a W6_Roll helper), named setup index, const/reinterpret casts, c->wheel, int contact, loop counter forms, user spring/arb pointers (fix the interleave but move the IV inits after the arb stores), wheel by index, continue/inverted contact, c->body in the loop.
-// 2026-12-08 (rung 10, Opus, preheader): 38 -> 9 differing bytes, 756/756. The fmul interleave follows the IR of the anti-roll helper, not body/IV placement (body anywhere, c->body via this: no change): W6_Sub with W6_Rd(&a) (2 early) -> plain args with `u = a; t = b` (1 early, ~40 helper/arg forms) -> W6_Roll(a, b, const float& rate) doing the multiply inside (exact preheader). Left: the torque x add is commuted again (fld torque; fadd [eax]); it flips with the preheader helper form (the W6_Rd/S1 forms kept it), not with dummy locals now (float zero, ll copy, torque pointer, last as reference/+i, refs in W6_Roll); `last` declared at the stores fixes it but breaks the latch (13). Named setup index, split multiply, rate local/reference, member rate getter: structural (748-768 bytes).
+// Exact. The spring record is a compiler IV through W6_Spring* (the if/else damping products base it at vel), a
+// per-wheel `last` output pointer sits at the loop top (latch order), each asm transform has its own operand block,
+// and the anti-roll/torque helpers carry the tagged steering. The W6_XFORM macros are inline assembly (to convert).
+// History: analysis/history/unk_45ad10.md
 void Car::ApplySuspensionForces()
 {
     W6_Car* c = (W6_Car*)this;
@@ -1627,7 +1626,7 @@ void Car::ApplySuspensionForces()
                 arm.x = world.x - body->centre[0];
                 arm.y = world.y - body->centre[1];
                 arm.z = world.z - body->centre[2];
-                W6_AddTo(body->torque, FUN_004203e0(force, arm));
+                W6_AddTorque(body->torque, FUN_004203e0(force, arm));
             }
             float lf = (*(unsigned int*)&f & 0x80000000) ? 0.0f : f;
             *last = lf;

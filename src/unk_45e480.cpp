@@ -2090,6 +2090,7 @@ static inline FlareState* StateOf(FlareSprite* s)
 }
 
 // NONMATCHING: RALLYTROPHY 0x463940
+// 2026-12-08 z4 (~58 compiles): 51 -> 32 differing bytes. Light sprite stores 98, color60[0] (through MaterialOf), a0, 9c, color60[1..3] keep 2 in edx, 0xf immediate and the size (natural order 98,a0,9c,60..6c always loses the edx=2 / test dl and sinks to 2923/2924); one early color60 store (6c: 46, 60 after 98: 35/32) is what keeps ecx live over the 0xf stores. Left: ecx=1.0f is loaded before `mov edx,2` instead of after the 1c store, and color60[0] lands after 98 instead of after 9c. No change: local `one`/`two` temps, state/material pointer locals, __forceinline LightState helper (+int two), chained unka0=unk98, TexOf accessor for the texture store, unsigned/short fields, early store after a0/9c, duplicate trailing stores. (Merge review 2026-12-08: the one-element MaterialOf accessor is steering in a non-exact function, so the plain reorder was kept: 51 -> 35.)
 // 2026-12-05 rung 10: 192 -> 51 differing bytes (2926/2926), ~400 compiles. (1) The sprite list is the real inline ObjectList<T>::AddTail (sound.h): same bytes as the ADD_SPRITE macro without its __asm dec, and it spends the inline budget that 28 of the 30 Bal(1) pads faked. (2) Plain std::string (`a = dir + "x"`) gives the same code as the NameString/SoundPath/AssignStd twins: twins dropped; c_str() now relocates to _Nullstr's _C, which is what 0x4e1344 is (Func414480 returns it), so reloccheck reports an alias note against the "" twin in CarObject (not a definite finding). (3) Store order: the original keeps stores in source order and only hoists the free-list load/cmp to after the last eax store; VC6 does that when a later store goes through an inline accessor's returned pointer + non-zero offset (Sky::AddLayer lever). Accessor stores found per site: flares Front/Rear unk9c; Brake/Reverse color40[0..3]; meters blend.dst, unk20, color40[0]; light blend.dst, unk9c. All volatiles and the MeterInit/LightState/Ones60 helpers dropped; six of seven sprites are exact. Left (one hunk, 8 insns, light sprite): the original loads 1.0f into ecx right after the blend stores and emits 98/a0/9c before color60; ours loads it before the texture store and emits color60 first (source order color60, 98, a0, 9c is needed for the register choice 2->edx, 1.0f->ecx, 0xf immediate and the final `test dl`). Tried there: order 98,a0,9c,color60 with accessor stores on blend.dst/98/a0/9c/color60[0] in 14 combinations (wrong registers: 2->ecx, 0xf->edx); a duplicate early color60 store (dead-store removed before register allocation unless the later one differs, then one extra store stays: 3 insns off, +3 bytes). Failed generally: inline setters for every field (plain or __forceinline; do not pin, over-spend the budget), SpriteColor-style operator float* (pins [1..3] only, over-spends), `v->flareFront->` member spelling, a smart-pointer operator->, an identity accessor P(s)->, real `s->name = "flare brake"` (assign(const char*) stays a call).
 // 2026-12-04 rung 7: last raw offset (windows+0x60) typed via TextureAlphaView::alphaBoost, still 2926/192 (unchanged). The remaining raw item is the ADD_SPRITE inline asm dec: --/-=/volatile forms give 2935/2975 bytes, 1696-2033 differing, so it stays. All other accesses were already typed through CarTextureView/FlareSprite.
 // 2026-11-18 iter8: meters unk24 moved after the color40 stores (MeterInit, color40, unk24, 98, 9c): 194 -> 192 bytes. Volatiles (3x unk98=0xb, Brake color40[0]) NOT removable: each removal costs +8..+35 bytes because 60..98 (edi/imm) and 18/1c stores sink past the free-list cmp while the eax 1.0f stores stay; helper groups (Zero60, 98+Ones40, whole brake group, Fill4 via float*), 0.0f literals, alias pointer, inline Bal-1 tweaks all stayed at 229 without the volatile. Reverse unk98 volatile also causes hunk B (ecx=2 before the [ebx] store); without it that order is right but 18/1c sink.
@@ -2209,13 +2210,13 @@ void Car::LoadTextures(const std::string& dir)
     s->texture = lit;
     s->blend.src = 2;
     BlendOf(s)->dst = 2;
+    s->state.unk98 = 0xf;
     s->material.color60[0] = 1.0f;
+    s->state.unka0 = 0xf;
+    StateOf(s)->unk9c = 2;
     s->material.color60[1] = 1.0f;
     s->material.color60[2] = 1.0f;
     s->material.color60[3] = 1.0f;
-    s->state.unk98 = 0xf;
-    s->state.unka0 = 0xf;
-    StateOf(s)->unk9c = 2;
     s->material.unk3c = -1;
     s->material.color70[0] = 0;
     s->material.color70[1] = 0;

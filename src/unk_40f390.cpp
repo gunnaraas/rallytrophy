@@ -280,11 +280,11 @@ static __forceinline void GridInsert(GridPtrVec* v, int* P, const int& X)
 // 2026-11-18 round 2: real std::vector<int>::insert(end(),1,x) / push_back / std::copy_backward(P, last-M, last) / CB() helper / M param / static const 1: all keep `lea eax,[ecx-4]` or `sub eax,4` (real insert: 501 lines, push_back 316). `add eax,-4` appears in matched RecPool::Grow only for the Ucopy(last-M,..) call argument.
 // 2026-12-06 (rung 10, Sonnet): 19 -> 2 insdiff --norm hunks (1714 -> 1716 bytes = original size, 1200 -> 29 differing bytes). Levers: the three hand twin pairs (objFirst/objLast, cell and grid nodeFirst/nodeLast) are real std::vector members (header), so `i >= objs.size()`, `!cell->nodes.empty()`, `nodes.front()->node` give the original's size()/empty() shapes and the `mov ebx,eax` copy; refs/allRefs are a GridRefVec (std::vector<GridRef*> + out-of-line Ins 0x4bc680) used as `GridRefVec* r = &cell->refs; r->Ins(r->end(), 1, made)` and the same through a local `a` for allRefs (local this pointers give the original's lea-ecx-before-push-1 order); second loop `unsigned int n = nodes.size();` before `++i` in the progress expression. Only left: both GridInsert `last - 1` sites emit `sub eax,4` where the original has `add eax,-4` (re-tried f--, f -= 1, &f[-1], f + (-1), char/int casts, d - 1, real std::copy_backward: no change).
 // 2026-12-06 rung 10 corpus pass (~45 compiles, still 29 bytes): every in-place form of `f = last - 1` (f += -1, f + -1, unsigned/int M variables, GridInsert taking `unsigned M` like the real insert(P, M, X), char* arithmetic, own copy_backward template, forceinline Minus/Back helpers) compiles to `sub eax,4`; forms that name the source separately (d - 1, last - 1 into a new variable) give `lea eax,[ecx-4]` (478 differing bytes). The corpus shows `add reg,-4` only as the pushed ARGUMENT `last - 1` of the _Ucopy call (RecSlot/HashPool/TimedLists vectors), never for a loop-entry pointer; real vector<int> copy_backward (TimedLists::PushC 0x40b560) emits lea. VC6 insert reads _Last directly: `_Ucopy(_Last - _M, _Last, _Last); copy_backward(_P, _Last - _M, _Last); fill(_P, _P + _M, _X); _Last += _M;`.
+// 2026-12-08 (z1, ~55 compiles, 29 -> 12 differing bytes at 1716): loop 1 var i, loop 2 reuses i (store to home), loops 3/4 share ONE other var `k` (i/k split fixes loops 3-4 register style and i/made/rec slot sharing); made declared in its block; GridFrac inline helper (no effect). Left: fild temp slot (orig [ebp-0x14], ours -0x34 / i home -0x10), `push ecx` vs fidiv order in loop 2, two `add eax,-4` vs `sub eax,4`. Failed: loop-2 own var q/k (loops 3-4 register style flips, 360+), int done locals, j/m ints (39). (Merge 2026-12-08: the no-effect GridFrac helper was dropped, still 12.)
 // original: FUN_0040fcc0
 void StageGrid::Build()
 {
     unsigned int i = 0;
-    GridRef* made;
     while (1) {
         if (i >= objs.size())
             break;
@@ -317,7 +317,7 @@ void StageGrid::Build()
             }
         }
         if (!attached) {
-            made = new GridRef(o);
+            GridRef* made = new GridRef(o);
             GridRefVec* r = &cell->refs;
             r->Ins(r->end(), 1, made);
             GridRefVec* a = &allRefs;
@@ -327,6 +327,7 @@ void StageGrid::Build()
         }
         i++;
     }
+    unsigned int k;
     i = 0;
     while (1) {
         if (i >= nodes.size())
@@ -335,15 +336,15 @@ void StageGrid::Build()
         unsigned int n = nodes.size();
         label->SetProgress((float)(int)++i / (float)n * DAT_00508460.span + DAT_00508460.start);
     }
-    for (int j = 0; j < count48; j++) {
-        BYTE* rec = records48 + j * 0x48;
+    for (k = 0; (int)k < count48; k++) {
+        BYTE* rec = records48 + k * 0x48;
         int x = (int)rec;
         GridCell* c = Cell((float*)(rec + 0x30));
         GridPtrVec* v = &c->records48;
         GridInsert(v, v->last, x);
     }
-    for (int m = 0; m < count2c; m++) {
-        BYTE* rec = records2c + m * 0x2c;
+    for (k = 0; (int)k < count2c; k++) {
+        BYTE* rec = records2c + k * 0x2c;
         int x = (int)rec;
         GridCell* c = Cell((float*)(rec + 0x14));
         GridPtrVec* v = &c->records2c;

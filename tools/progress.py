@@ -49,6 +49,9 @@ def marked():
     exact, near, asm = set(), set(), set()
     for path in glob.glob(os.path.join(ROOT, "src", "**", "*.c*"), recursive=True):
         lines = open(path, errors="replace").read().split("\n")
+        # macros that expand to inline assembly count as assembly where they are used
+        macros = [m.group(1) for m in re.finditer(r"#define\s+(\w+)\(\)[^\n]*\\\n(?:[^\n]*\\\n)*?[^\n]*__asm", "\n".join(lines))]
+        asm_re = re.compile(ASM.pattern + "".join(r"|\b%s\(" % n for n in macros))
         hits = [(i, MARKER.search(l)) for i, l in enumerate(lines)]
         hits = [(i, m) for i, m in hits if m]
         for k, (i, m) in enumerate(hits):
@@ -64,7 +67,7 @@ def marked():
             while j >= 0 and (not lines[j].strip() or lines[j].lstrip().startswith("//")):
                 j -= 1
             naked_above = j >= 0 and lines[j].strip() == "__declspec(naked)"
-            if ASM.search("\n".join(seg)) or naked_above:
+            if asm_re.search("\n".join(seg)) or naked_above:
                 asm.add(addr)
     return exact, near - exact, asm & exact
 

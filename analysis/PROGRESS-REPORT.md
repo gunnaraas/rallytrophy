@@ -15,15 +15,15 @@ _Updated 2026-12-08 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 1981 / 2085 (95.01%) | 533,696 / 742,384 (71.89%) |
-| &nbsp;&nbsp;of which C++ | 1968 / 2085 (94.39%) | 527,239 / 742,384 (71.02%) |
-| &nbsp;&nbsp;of which inline assembly (to convert) | 13 | 6,457 |
-| Written, not yet exact | 104 | 208,688 |
+| Byte-exact | 1982 / 2085 (95.06%) | 534,452 / 742,384 (71.99%) |
+| &nbsp;&nbsp;of which C++ | 1946 / 2085 (93.33%) | 499,480 / 742,384 (67.28%) |
+| &nbsp;&nbsp;of which inline assembly (to convert) | 36 | 34,972 |
+| Written, not yet exact | 103 | 207,932 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     █████████████████████░░░░░░░░░ 71.02% of code bytes
-exact   ██████████████████████░░░░░░░░ 71.89% of code bytes
+C++     ████████████████████░░░░░░░░░░ 67.28% of code bytes
+exact   ██████████████████████░░░░░░░░ 71.99% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -65,7 +65,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Car input | `0x458700`–`0x459230` | 28 / 28 / 28 | 100.0% | 100.0% | `████████████` |
 | Car environment map | `0x459230`–`0x459890` | 7 / 7 / 7 | 100.0% | 100.0% | `████████████` |
 | Car damage and contacts | `0x459890`–`0x45ad10` | 16 / 17 / 17 | 27.3% | 100.0% | `████████████` |
-| Car update and physics | `0x45ad10`–`0x45dac0` | 10 / 14 / 14 | 34.9% | 100.0% | `████████████` |
+| Car update and physics | `0x45ad10`–`0x45dac0` | 11 / 14 / 14 | 41.5% | 100.0% | `████████████` |
 | Car sun factor | `0x45dac0`–`0x45de90` | 3 / 3 / 3 | 100.0% | 100.0% | `████████████` |
 | Car lights update | `0x45de90`–`0x45e480` | 3 / 3 / 3 | 100.0% | 100.0% | `████████████` |
 | Car constructor file | `0x45e480`–`0x464ab0` | 21 / 24 / 24 | 27.2% | 100.0% | `████████████` |
