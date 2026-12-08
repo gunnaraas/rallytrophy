@@ -12,6 +12,10 @@
 // compiles: first/last return forms (FALSE, found, (int)found, found=false; return found), separate ok flag, int found,
 // continue form, while form, duplicated trailing returns, extra guard exits, a compiled predecessor, and moving the
 // function into winmain.cpp after 0x4a1fe0 all still merge the two return-0 epilogues.
+// 2026-12-08 (rung 3, Sonnet, ~20 compiles): still 451/461; v100log has no logs. goto fail label, switch(found), ternary
+// 2026-12-08 (merge review): moved into winmain.cpp between 0x4a1fe0 and 0x4a2440 (its original TU position): no change (451 bytes, 265 differing); reverted.
+// found ? helper : 0, forceinline helpers for the device scan / mode scan, bool return type, extra count<=0 exit, j-based and
+// count-based tail values: the early return-0 epilogue still merges with the adapter-miss one every time.
 // original: FUN_004a2270
 int FUN_004a2270(void)
 {

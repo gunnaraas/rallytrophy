@@ -950,17 +950,26 @@ float AIDriver::FUN_0049d970()
 }
 
 
-// Cubic spline parameters (t, t*t, t*t*t) laid over AIDriver::unk134; Eval is 0x4a7f30 (thiscall, ret 0x10).
-struct AiSpline {
-    float Eval(float p0, float p1, float p2, float p3);
-    float t;
-    float t2;
-    float t3;
-};
 extern float DAT_00500d08;
-#define AI_FLOAT(off) (*(float*)((BYTE*)this + (off)))
 
 __forceinline static void Copy(Vec3& d, const Vec3& s) { d.x = s.x; d.y = s.y; d.z = s.z; }
+
+// Vec3 with the AI code's own length helpers. As members (through `this`) they let VC6 keep y/z on the x87 stack
+// when a call is CSE'd, as the original does; free helpers do not.
+struct AiVec3 : Vec3 {
+    float LengthXZY() const { return (float)sqrt(x * x + z * z + y * y); } // Length() in this code's term order
+    float LengthXZ() const { return (float)sqrt(x * x + z * z); }        // horizontal length
+};
+
+// unk134 as the spline parameter block: x, y, z = t, t^2, t^3 for Vec3Slot::Spline.
+struct AiSpline : Vec3Slot {
+    void Set(float t)
+    {
+        x = t;
+        y = t * t;
+        z = y * t;
+    }
+};
 
 // NONMATCHING: RALLYTROPHY 0x49e3d0
 // 3680 vs 3592 bytes; logic complete (control flow, calls and constants checked against the disassembly; not tuned). Finds the AiSegment the car is on from the p 1.43 s
@@ -972,10 +981,11 @@ __forceinline static void Copy(Vec3& d, const Vec3& s) { d.x = s.x; d.y = s.y; d
 // 2026-12-05 (math.h f-wrapper sweep): 2797 -> 2789 bytes (3537 vs 3592), 839 -> 837 insdiff lines: `sqrtf` at two of twelve sites (the 1074/1110 lengths); the other ten singles were neutral or worse.
 // 2026-12-06 (rung 10, Sonnet, ~80 compiles): 3537 -> 3601 bytes (orig 3592), differing bytes 2789 -> 2307, register-normalised diff lines 1081 -> 457. Levers that worked: `v.y = 0.0f` stored AFTER v.z (the scheduler hoists the immediate; it also kills the fst CSE of z, so the original's fstp z / fld z reload appears: v0/v1/v2 init, gap), v0/v1 post-SubV y as literal 0.0f; dist0/dist1 as `double y,z` locals with `sqrt((z*z + y*y) + x*x)` (the original's fld y; fld z; fld st(0)... preloads, fstp st(2) leaving the result on the FPU); Len2D(x, double z) for the lazy dist2 compares (fld z; fld x; fmul x; fld st(1)); `double zero = DAT_004e134c` shared by v2.y and gap.y (zero kept in st(0) like the original's fld/fst); `float xx = p.x*p.x` before p.y/p.z are read (fld x scheduled before the int copies); `Car* car` after `unk28 = 0`; side: `float sx` + `double sz = -unk60.x` (squares from the FPU copies, side.z fst); `double width` (the original keeps width in st(0) for both arm stores, pop at arm end); n: `float px = n.x; n.x = n.z; double nz = -px` same shape; unk60/unkc8/unkd4 via SetV(Vec3-minus) with player->car->body re-read for each. Not fixed: the speed-cap arm (original keeps k in st(0) and pops at the merge: float/double k, local outside the if, `speed = cap/speed` all give fmul-consuming + jmp; double speed breaks the fcom), case-body nl/n copies (original copies n y/z twice, by-value PV sum 3635 bytes), v0.x/z + p operand order (compiler canonicalises), zero reused for later .y stores (3573-3593 bytes, worse).
 // 2026-12-06 (merge review): the double field reads (dist0/dist1), `double zero` holder, Len2D double parameter and double sz/nz/width temps were dropped as steering for a partial gain; merged without them: 3568 bytes (orig 3592), 2789 -> 2525 differing, insdiff --norm 839 -> 781 changed lines. The agent's full version (2307 bytes, 3601) used them.
+// 2026-12-08 (rung 10, Opus, ~105 compiles): 2525 -> 2258 differing (3568 -> 3537 bytes vs 3592), insdiff --norm 779 -> 733 lines, raw diff 967 -> 733; typed only. Worked: the later .y zeros read DAT_004e134c (the .rdata 0.0f; VC6 CSEs the global load and holds it in st(0) from v2.y through every case like the original's fld/fst, no holder variable needed); dist0/dist1 as repeated member calls in the conditions (`v0.LengthXZY() < v1.LengthXZY() && v0.LengthXZY() < ...`: a CSE'd inline member keeps y/z on the x87 stack, `fld y; fld z; fld st(0)...`, a named dist local or a free/static helper does not) with the original's x,z,y term order, which matches dist0 and dist1 exactly; a file-local `AiVec3 : Vec3` with LengthXZY()/LengthXZ() members for the vectors (same members added to Vec3 in unk_481390.h changed SaveGame::LoadSlot and SnowFall::SnowFall elsewhere, so they stay local); LengthXZ() for every 2D length (side and n normalise now exact: `fst side.z; fld st(1); fmul st,st(2)`), n swap as `px = n.x; n.x = n.z; n.z = -px`; AiSpline (now a Vec3Slot with an inline Set(t): unk134 goes through ebx as in the original; Spline replaces the duplicate Eval declaration); typed unk2c/unk24/unk80/unkec; case 3 `v2.y = p.y` int copy; the two volatiles removed. Hypotheses that failed: float locals/accessors/by-value PV or scalar helpers for y,z (VC6 copy-propagates plain float copies of stack memory; only conversions or member-call CSEs survive), zyx-order free Length, ScaleXZ member / CSE'd `cap / speed` / LengthXZ in the speed test (k still consumed by `fmul [p.z]` + jmp), width written twice (identical code). `double width` reproduces the original arm exactly (`fld side.x; fmul st,st(1)`, pop at the end, no tail merge) and so does a QWORD `1.0` (wrong constant), so width and k are double-held in the original. Left: speed-cap arm, width arm, case-body n copies (original fld's n.y and spills y/z to two temps in z,y order), lazy v2 compare consumes z (`fmulp`; original keeps it, `fstp st(1)`), n.y*forward.y term folded without the volatile (original reloads n.y), frame slots (n at -132 vs -124, len0/len1 above it).
 float AIDriver::FUN_0049e3d0()
 {
-    Vec3 n;
-    Vec3 side;
+    AiVec3 n;
+    AiVec3 side;
     Vec3 p;
 #define sp (*(AiSpline*)&unk134)
     unk28 = 0;
@@ -1021,42 +1031,40 @@ float AIDriver::FUN_0049e3d0()
 #define u1 ((Vec3*)&cur->unk28[1])
 
     // The segment is three pieces: a -> u0, u0 -> u1, u1 -> b; find the n p on each.
-    Vec3 v0;
+    AiVec3 v0;
     v0.x = u0->x - cur->a->x;
     v0.z = u0->z - cur->a->z;
     v0.y = 0.0f;
-    float len0 = (float)sqrt(v0.z * v0.z + v0.x * v0.x);
+    float len0 = v0.LengthXZ();
     FUN_004b3dd0(&p, (Vec3*)cur->a, &v0, &n);
     SubV(&n, &p, &v0);
     v0.y = 0.0f;
-    Vec3 v1;
+    AiVec3 v1;
     v1.x = u1->x - u0->x;
     v1.z = u1->z - u0->z;
     v1.y = 0.0f;
-    float len1 = (float)sqrt(v1.z * v1.z + v1.x * v1.x);
+    float len1 = v1.LengthXZ();
     FUN_004b3dd0(&p, u0, &v1, &n);
     SubV(&n, &p, &v1);
     v1.y = 0.0f;
-    Vec3 v2;
+    AiVec3 v2;
     v2.x = ((Vec3*)cur->b)->x - u1->x;
     v2.z = ((Vec3*)cur->b)->z - u1->z;
     v2.y = 0.0f;
-    float len2 = (float)sqrt(v2.z * v2.z + v2.x * v2.x);
+    float len2 = v2.LengthXZ();
     FUN_004b3dd0(&p, u1, &v2, &n);
     SubV(&n, &p, &v2);
-    v2.y = 0.0f;
+    v2.y = DAT_004e134c;
 
     // Gap between this segment's end and the next segment's first corner.
-    Vec3 gap;
+    AiVec3 gap;
     gap.x = ((Vec3*)&next->unk28[0])->x - ((Vec3*)cur->b)->x;
     gap.z = ((Vec3*)&next->unk28[0])->z - ((Vec3*)cur->b)->z;
-    gap.y = 0.0f;
-    float lenGap = (float)sqrt(gap.z * gap.z + gap.x * gap.x);
+    gap.y = DAT_004e134c;
+    float lenGap = gap.LengthXZ();
     float total = len2 + len1 + len0;
 
-    float dist0 = v0.Length();
-    float dist1 = v1.Length();
-    if (dist0 < dist1 && dist0 < (float)sqrt(v2.x * v2.x + v2.z * v2.z)) {
+    if (v0.LengthXZY() < v1.LengthXZY() && v0.LengthXZY() < v2.LengthXZ()) {
         // Nearest to the first piece.
         float step0 = DAT_00500cfc / len0;
         float step1 = DAT_00500cfc / len1;
@@ -1064,35 +1072,28 @@ float AIDriver::FUN_0049e3d0()
         v0.y = p.y + v0.y;
         v0.z = p.z + v0.z;
         v0 -= *(Vec3*)cur->a;
-        v0.y = 0.0f;
+        v0.y = DAT_004e134c;
         SubV(u0, cur->a, &n);
-        float nl = n.x * n.x + n.z * n.z;
-        nl = nl + n.y * n.y;
-        float t = v0.Length() / sqrtf(nl);
-        AI_FLOAT(0x2c) = t * len0 / total;
-        sp.t = t;
-        sp.t2 = t * t;
-        sp.t3 = sp.t2 * t;
-        AI_FLOAT(0x80) = sp.Eval(prev->unk44, cur->a->unk2c, cur->unk40, cur->unk44);
-        unk140.x = sp.Eval(prev->unk28[1].x, ((Vec3*)cur->a)->x, u0->x, u1->x);
-        unk140.z = sp.Eval(prev->unk28[1].z, ((Vec3*)cur->a)->z, u0->z, u1->z);
+        float t = v0.LengthXZY();
+        t /= n.LengthXZY();
+        unk2c = t * len0 / total;
+        sp.Set(t);
+        unk80 = sp.Spline(prev->unk44, cur->a->unk2c, cur->unk40, cur->unk44);
+        unk140.x = sp.Spline(prev->unk28[1].x, ((Vec3*)cur->a)->x, u0->x, u1->x);
+        unk140.z = sp.Spline(prev->unk28[1].z, ((Vec3*)cur->a)->z, u0->z, u1->z);
         float t2 = t + step0;
         if (t2 <= DAT_004e1348) {
-            sp.t = t2;
-            sp.t2 = t2 * t2;
-            sp.t3 = sp.t2 * t2;
-            unk14c.x = sp.Eval(prev->unk28[1].x, ((Vec3*)cur->a)->x, u0->x, u1->x);
-            unk14c.z = sp.Eval(prev->unk28[1].z, ((Vec3*)cur->a)->z, u0->z, u1->z);
+            sp.Set(t2);
+            unk14c.x = sp.Spline(prev->unk28[1].x, ((Vec3*)cur->a)->x, u0->x, u1->x);
+            unk14c.z = sp.Spline(prev->unk28[1].z, ((Vec3*)cur->a)->z, u0->z, u1->z);
         } else {
             t2 = (t2 - DAT_004e1348) * len0; // original chains ((t2-1)*len)*step through one temp
             t2 = t2 * step1;
-            sp.t = t2;
-            sp.t2 = t2 * t2;
-            sp.t3 = sp.t2 * t2;
-            unk14c.x = sp.Eval(((Vec3*)cur->a)->x, u0->x, u1->x, ((Vec3*)cur->b)->x);
-            unk14c.z = sp.Eval(((Vec3*)cur->a)->z, u0->z, u1->z, ((Vec3*)cur->b)->z);
+            sp.Set(t2);
+            unk14c.x = sp.Spline(((Vec3*)cur->a)->x, u0->x, u1->x, ((Vec3*)cur->b)->x);
+            unk14c.z = sp.Spline(((Vec3*)cur->a)->z, u0->z, u1->z, ((Vec3*)cur->b)->z);
         }
-    } else if ((float)sqrt(v2.x * v2.x + v2.z * v2.z) > dist1) {
+    } else if (v2.LengthXZ() > v1.LengthXZY()) {
         // Nearest to the middle piece.
         float step1 = DAT_00500cfc / len1;
         float step2 = DAT_00500cfc / len2;
@@ -1100,109 +1101,96 @@ float AIDriver::FUN_0049e3d0()
         v1.y = p.y + v1.y;
         v1.z = p.z + v1.z;
         v1 -= *u0;
-        v1.y = 0.0f;
+        v1.y = DAT_004e134c;
         SubV(u1, u0, &n);
-        float nl = n.x * n.x + n.z * n.z;
-        nl = nl + n.y * n.y;
-        float t = v1.Length() / sqrtf(nl);
-        AI_FLOAT(0x2c) = (t * len1 + len0) / total;
-        sp.t = t;
-        sp.t2 = t * t;
-        sp.t3 = sp.t2 * t;
-        AI_FLOAT(0x80) = sp.Eval(cur->a->unk2c, cur->unk40, cur->unk44, cur->b->unk2c);
-        unk140.x = sp.Eval(((Vec3*)cur->a)->x, u0->x, u1->x, ((Vec3*)cur->b)->x);
-        unk140.z = sp.Eval(((Vec3*)cur->a)->z, u0->z, u1->z, ((Vec3*)cur->b)->z);
+        float t = v1.LengthXZY();
+        t /= n.LengthXZY();
+        unk2c = (t * len1 + len0) / total;
+        sp.Set(t);
+        unk80 = sp.Spline(cur->a->unk2c, cur->unk40, cur->unk44, cur->b->unk2c);
+        unk140.x = sp.Spline(((Vec3*)cur->a)->x, u0->x, u1->x, ((Vec3*)cur->b)->x);
+        unk140.z = sp.Spline(((Vec3*)cur->a)->z, u0->z, u1->z, ((Vec3*)cur->b)->z);
         float t2 = t + step1;
         if (t2 <= DAT_004e1348) {
-            sp.t = t2;
-            sp.t2 = t2 * t2;
-            sp.t3 = sp.t2 * t2;
-            unk14c.x = sp.Eval(((Vec3*)cur->a)->x, u0->x, u1->x, ((Vec3*)cur->b)->x);
-            unk14c.z = sp.Eval(((Vec3*)cur->a)->z, u0->z, u1->z, ((Vec3*)cur->b)->z);
+            sp.Set(t2);
+            unk14c.x = sp.Spline(((Vec3*)cur->a)->x, u0->x, u1->x, ((Vec3*)cur->b)->x);
+            unk14c.z = sp.Spline(((Vec3*)cur->a)->z, u0->z, u1->z, ((Vec3*)cur->b)->z);
         } else {
             t2 = (t2 - DAT_004e1348) * len1; // original chains ((t2-1)*len)*step through one temp
             t2 = t2 * step2;
-            sp.t = t2;
-            sp.t2 = t2 * t2;
-            sp.t3 = sp.t2 * t2;
-            unk14c.x = sp.Eval(u0->x, u1->x, ((Vec3*)cur->b)->x, ((Vec3*)&next->unk28[0])->x);
-            unk14c.z = sp.Eval(u0->z, u1->z, ((Vec3*)cur->b)->z, ((Vec3*)&next->unk28[0])->z);
+            sp.Set(t2);
+            unk14c.x = sp.Spline(u0->x, u1->x, ((Vec3*)cur->b)->x, ((Vec3*)&next->unk28[0])->x);
+            unk14c.z = sp.Spline(u0->z, u1->z, ((Vec3*)cur->b)->z, ((Vec3*)&next->unk28[0])->z);
         }
     } else {
         // Nearest to the last piece.
         float step2 = DAT_00500cfc / len2;
         float stepGap = DAT_00500cfc / lenGap;
         v2.x = p.x + v2.x;
+        v2.y = p.y; // the original copies p.y here; v2.y is reset below
         v2.z = p.z + v2.z;
         v2 -= *u1;
         v2.y = DAT_004e134c;
         SubV(cur->b, u1, &n);
-        float nl = n.x * n.x + n.z * n.z;
-        nl = nl + n.y * n.y;
-        float t = v2.Length() / (float)sqrt(nl);
-        AI_FLOAT(0x2c) = (t * len2 + len1 + len0) / total;
-        sp.t = t;
-        sp.t2 = t * t;
-        sp.t3 = sp.t2 * t;
-        AI_FLOAT(0x80) = sp.Eval(cur->unk40, cur->unk44, cur->b->unk2c, next->unk40);
-        unk140.x = sp.Eval(u0->x, u1->x, ((Vec3*)cur->b)->x, ((Vec3*)&next->unk28[0])->x);
-        unk140.z = sp.Eval(u0->z, u1->z, ((Vec3*)cur->b)->z, ((Vec3*)&next->unk28[0])->z);
+        float t = v2.LengthXZY();
+        t /= n.LengthXZY();
+        unk2c = (t * len2 + len1 + len0) / total;
+        sp.Set(t);
+        unk80 = sp.Spline(cur->unk40, cur->unk44, cur->b->unk2c, next->unk40);
+        unk140.x = sp.Spline(u0->x, u1->x, ((Vec3*)cur->b)->x, ((Vec3*)&next->unk28[0])->x);
+        unk140.z = sp.Spline(u0->z, u1->z, ((Vec3*)cur->b)->z, ((Vec3*)&next->unk28[0])->z);
         float t2 = t + step2;
         if (t2 <= DAT_004e1348) {
-            sp.t = t2;
-            sp.t2 = t2 * t2;
-            sp.t3 = sp.t2 * t2;
-            unk14c.x = sp.Eval(u0->x, u1->x, ((Vec3*)cur->b)->x, ((Vec3*)&next->unk28[0])->x);
-            unk14c.z = sp.Eval(u0->z, u1->z, ((Vec3*)cur->b)->z, ((Vec3*)&next->unk28[0])->z);
+            sp.Set(t2);
+            unk14c.x = sp.Spline(u0->x, u1->x, ((Vec3*)cur->b)->x, ((Vec3*)&next->unk28[0])->x);
+            unk14c.z = sp.Spline(u0->z, u1->z, ((Vec3*)cur->b)->z, ((Vec3*)&next->unk28[0])->z);
         } else {
             t2 = (t2 - DAT_004e1348) * len2; // original chains ((t2-1)*len)*step through one temp
             t2 = t2 * stepGap;
-            sp.t = t2;
-            sp.t2 = t2 * t2;
-            sp.t3 = sp.t2 * t2;
-            unk14c.x = sp.Eval(u1->x, ((Vec3*)cur->b)->x, ((Vec3*)&next->unk28[0])->x, next->unk28[1].x);
-            unk14c.z = sp.Eval(u1->z, ((Vec3*)cur->b)->z, ((Vec3*)&next->unk28[0])->z, next->unk28[1].z);
+            sp.Set(t2);
+            unk14c.x = sp.Spline(u1->x, ((Vec3*)cur->b)->x, ((Vec3*)&next->unk28[0])->x, next->unk28[1].x);
+            unk14c.z = sp.Spline(u1->z, ((Vec3*)cur->b)->z, ((Vec3*)&next->unk28[0])->z, next->unk28[1].z);
         unk14c.y = 0.0f;
         }
     }
 
     // Blend the node values and take the line direction.
-    AI_FLOAT(0x24) = (DAT_004e1348 - AI_FLOAT(0x2c)) * cur->a->unk24 + cur->b->unk24 * AI_FLOAT(0x2c);
-    *(int*)((BYTE*)this + 0xec) = cur->unk14;
+    unk24 = (DAT_004e1348 - unk2c) * cur->a->unk24 + cur->b->unk24 * unk2c;
+    unkec = cur->unk14;
     SetV(*(Vec3*)&unk60, *(Vec3*)&unk14c - *(Vec3*)&unk140);
     unk48.y = 0;
     side.x = unk60.z;
     side.z = -unk60.x;
     side.y = 0;
-    float inv = DAT_004e1348 / (float)sqrt(side.x * side.x + side.z * side.z);
+    float inv = DAT_004e1348 / side.LengthXZ();
     side.x = side.x * inv;
     side.z = side.z * inv;
     if (unk114) {
-        float width = (DAT_004e1348 - unk11c) * unk88 + AI_FLOAT(0x80) * unk11c;
+        float width = (DAT_004e1348 - unk11c) * unk88 + unk80 * unk11c;
         unk48.x = side.x * width + unk140.x;
         unk48.z = side.z * width + unk140.z;
     } else {
-        unk48.x = AI_FLOAT(0x80) * side.x + unk140.x;
-        unk48.z = AI_FLOAT(0x80) * side.z + unk140.z;
+        unk48.x = unk80 * side.x + unk140.x;
+        unk48.z = unk80 * side.z + unk140.z;
     }
 
     // Steering offset: the target's side of the car's heading.
     n.x = unk48.x;
-    n.y = *(volatile float*)&unk48.y; // original re-reads the 0 stored above
+    n.y = unk48.y;
     n.z = unk48.z;
     Vec3* pos = (Vec3*)car->body->position;
     n.x = n.x - pos->x;
     n.y = n.y - pos->y;
     n.z = n.z - pos->z;
     n.y = 0;
-    float px = n.z;
-    n.z = -n.x;
-    n.x = px;
-    float lenN = (float)sqrt(n.x * n.x + n.z * n.z);
+    float px = n.x;
+    n.x = n.z;
+    n.z = -px;
+    float lenN = n.LengthXZ();
     float kN = DAT_004e1348 / lenN;
     n.x = n.x * kN;
     n.z = n.z * kN;
-    unk34 = *(volatile float*)&n.y * forward.y + n.z * forward.z + n.x * forward.x; // original keeps the n.y (= 0) term
+    unk34 = n.y * forward.y + n.z * forward.z + n.x * forward.x;
 
     SetV(*(Vec3*)&unkc8, *(Vec3*)&unk3c - ((CarBodyV*)player->car->body)->position);
     ((Vec3*)&unkc8)->y = 0;
@@ -1212,8 +1200,8 @@ float AIDriver::FUN_0049e3d0()
 }
 #undef u0
 #undef u1
-
 #undef sp
+
 
 // FUNCTION: RALLYTROPHY 0x49f1e0
 void AIDriver::FUN_0049f1e0()

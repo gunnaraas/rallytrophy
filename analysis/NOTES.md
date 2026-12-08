@@ -1521,3 +1521,16 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
 - DrawNameTagWide became exact in two steps: first component-wise Vec3 copies where the original moves floats through int registers (1692 -> 57), then the head's `Vec3 cursor = *(const Vec3*)position;` copy-construct placed after the depth sum (EH state store lands before the first call). Copy shape (ctor, copy-construct, component-wise) is a per-site choice: try each site separately.
 - Idiom hunt over the matched corpus (tools/idiom.py): `lea eax,[reg+imm]; mov <callee-saved>,eax` appears only for memcpy/struct-copy destinations and string-copy loops; `add reg,-4` only as the pushed `_Last - 1` argument of vector's `_Ucopy`. No source spelling reproduces either in CarObject::~CarObject or StageGrid::Build (every `last - 1` spelling folds to `sub eax,4`): treat both as register-allocator outcomes and stop spelling variants.
 - Merge policy reminders used this week: duplicate variables (`scaleK = scale = ...`), double reads of a field, `int zero` holders, int<->float round trips through helpers are steering and are rejected in inexact functions even when they gain; keep the honest remainder if it still beats the baseline.
+
+## Iteration 65 (2026-12-08): x87 values kept by repeated member calls
+
+- A length that the original keeps partly on the x87 stack (y/z loaded once, reused) is reproduced by repeating an
+  inline MEMBER call in the condition (`v0.LengthXZY() < v1.LengthXZY() && v0.LengthXZY() < v2.LengthXZ()`), not by
+  a cached local or a free helper: VC6 CSEs the member call through `this` and keeps its loads live. Free helpers and
+  float locals copy the floats from memory instead. (AIDriver 0x49e3d0, 2525 -> 2258, no steering.)
+- Put such helpers on a file-local subclass (`struct AiVec3 : Vec3`) rather than on a shared header type: adding
+  the members to Vec3 itself changed SaveGame::LoadSlot and SnowFall::SnowFall in other files (inline budget).
+- A zero that the original loads once and keeps on the FPU across several stores is the .rdata 0.0f global
+  (DAT_004e134c) read at each store; literal `0.0f` stores become integer `mov [m], 0` instead.
+- Still open, same function: arms where the original holds a value as an x87 double (width, speed-cap k) only
+  reproduce with `double` temps, which is steering until the function is exact.

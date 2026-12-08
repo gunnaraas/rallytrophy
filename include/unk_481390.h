@@ -113,7 +113,7 @@ public:
     float unk20;                       // 0x20
     float unk24;                       // 0x24: node-interpolated value
     float unk28;                       // 0x28
-    BYTE unk2c[0x30 - 0x2c];
+    float unk2c;                       // 0x2c: position along the current segment (0..1)
     float unk30;                       // 0x30
     float unk34;                       // 0x34: steering offset
     BYTE unk38[0x3c - 0x38];

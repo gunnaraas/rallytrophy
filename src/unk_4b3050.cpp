@@ -140,6 +140,12 @@ float __cdecl TriClosest4b(float* point, float* origin, float* e1, float* e2, fl
 // t += rel.x * dir->x; t += rel.z * dir->z;` gives the original's fld/fmul order exactly, but then lengthSq compiles z*z first
 // (accumulating into the z slot) for every spelling tried (expression, chain, helper, SquaredLength(), 6 term perms), so the
 // net differing bytes grow; a Dot3 helper restores lengthSq but puts t back to x,z,y. Not adopted.
+// 2026-12-08 (rung 3, ~35 compiles, nothing adopted): the original's arm A is `push ecx (dir); push &ret; jmp` into the shared
+// `mov ecx,esi; call operator+`, arm B stores t/lengthSq back to t's slot (fld t; fdiv st,st(1); fstp t; reload; push) where ours emits
+// fdivr [t] straight into the arg slot. Failed: `const Vec3*` step (AddrOf helper: 261, no EH state store; named Vec3 + pointer: 255),
+// scalar `k = t >= lengthSq ? 1.0f : t / lengthSq` then one operator* (269, push order differs), (double) casts on the division (261),
+// k/t as separate named locals (298 or 308), DotInto(float&) / Dot3 helpers (no change). y,x,z t plus any lengthSq term order or
+// chain (12 forms) is 255 bytes / 108 diff; x,z,y chain for lengthSq with x,y,z t is 257 / 91 diff (still not exact).
 void __cdecl FUN_004b3dd0(const Vec3* point, const Vec3* start, const Vec3* dir, Vec3* out)
 {
     Vec3 rel = *point - *start;
