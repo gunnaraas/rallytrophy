@@ -22,7 +22,7 @@ Instruction-multiset view: 22 functions are pure register/scheduling permutation
 | 0x408fd0 | src/config.cpp | ??Hstd@@YA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@0@PBDABV10@@Z | size | 328 | 347 | 48 | 10 | `je     0x409116` | `je     0x409103` |  |
 | 0x40a850 | src/unk_40a850.cpp | U40A850Prop::Fn | size | 2088 | 2098 | 1472 | 54 | `xor    eax,eax` | `mov    DWORD PTR [ebp-0x84],esi` |  |
 | 0x40c9b0 | src/unk_40c9b0.cpp | Stage::Stage | size | 8649 | 8656 | 5252 | 129 | `sub    esp,0x258` | `sub    esp,0x250` | eh 11,12,30,31,32,33,34,35,37,38,44,45,46,47,48,49,51,52,53,54,55,56,57,58,59,60,59,61,59,62,64,65,64,59,66,67,68,67,69,59,70,59,71,72,73,72,78,72,75,77,79,72,80,72,71,59,58,57,56,55,54,53,52,51 vs 11,12,30,31,32,33,34,35,37,38,44,45,46,47,48,49,51,52,53,54,55,56,57,58,59,60,59,61,59,62,64,65,64,66,67,68,67,59,69,59,70,59,71,72,73,72,78,72,74,75,74,76,77,76,79,72,80,72,71,59,58,57,56,55,54,53,52,51 |
-| 0x40f390 | src/unk_40f390.cpp | StageGrid::FillCells | size | 2370 | 2340 | 2148 | 72 | `sub    esp,0x78` | `sub    esp,0x80` |  |
+| 0x40f390 | src/unk_40f390.cpp | StageGrid::FillCells | size | 2370 | 2340 | 2150 | 34 | `sub    esp,0x78` | `sub    esp,0x80` |  |
 | 0x40fcc0 | src/unk_40f390.cpp | StageGrid::Build | other | 1716 | 1716 | 29 | 4 | `mov    DWORD PTR [ebp-0x1c],edi` | `mov    DWORD PTR [ebp-0x20],edi` |  |
 | 0x410720 | src/unk_410720.cpp | StageScene::LoadEffect | size | 2112 | 2128 | 895 | 11 | `mov    eax,DWORD PTR [esi+0xa8]` | `push   edi` |  |
 | 0x411600 | src/unk_411170.cpp | StageConfigLoader::LoadConfig | size | 8615 | 8628 | 496 | 84 | `mov    ecx,DWORD PTR [eax]` | `fld    DWORD PTR [ebx+0x1d0]` |  |
@@ -32,15 +32,15 @@ Instruction-multiset view: 22 functions are pure register/scheduling permutation
 | 0x416260 | src/unk_416260.cpp | StageSoundLoader::LoadSoundFiles | size | 1837 | 1822 | 814 | 26 | `mov    ebp,ecx` | `mov    ebx,ecx` |  |
 | 0x417540 | src/unk_417540.cpp | Stage::FUN_00417540 | size | 2337 | 2332 | 1961 | 80 | `sub    esp,0x90` | `sub    esp,0x98` |  |
 | 0x417ee0 | src/unk_416f30.cpp | ?insert@?$vector@UStageProp@@V?$allocator@UStageProp@@@std@@@std@@QAEXPAUStageProp@@IABU3@@Z | size | 766 | 818 | 419 | 47 | `mov    esi,DWORD PTR [esp+0x24]` | `mov    esi,DWORD PTR [ecx+0x8]` |  |
-| 0x418b90 | src/unk_418570.cpp | SweepQuery::Cast | size | 2053 | 2054 | 1097 | 11 | `push   esi` | `push   edi` |  |
-| 0x419f30 | src/unk_419f30.cpp | ColModel::ColModel | size | 2345 | 2386 | 1932 | 51 | `mov    eax,DWORD PTR [ebp+0x8]` | `push   ebx` |  |
+| 0x418b90 | src/unk_418570.cpp | SweepQuery::Cast | other | 2054 | 2054 | 470 | 10 | `push   esi` | `push   edi` |  |
+| 0x419f30 | src/unk_419f30.cpp | ColModel::ColModel | size | 2350 | 2386 | 1442 | 46 | `mov    DWORD PTR [ebp-0x10],ebx` | `mov    DWORD PTR [ebp-0x1c],ebx` |  |
 | 0x41a890 | src/unk_41a890.cpp | ColModel::ColModel | size | 2305 | 2298 | 327 | 10 | `mov    ebx,DWORD PTR [eax-0x4]` | `mov    ebx,DWORD PTR [eax]` |  |
 | 0x41c010 | src/unk_41b9e0.cpp | CarBody::Integrate | size | 517 | 523 | 422 | 28 | `mov    eax,DWORD PTR [ecx+0x1e8]` | `fld    DWORD PTR [ecx+0x214]` |  |
-| 0x41ca70 | src/unk_41ca70.cpp | ColBody::Collide | other | 3423 | 3423 | 2810 | 144 | `sub    esp,0x178` | `sub    esp,0x170` |  |
+| 0x41ca70 | src/unk_41ca70.cpp | ColBody::Collide | other | 3423 | 3423 | 2806 | 144 | `sub    esp,0x178` | `sub    esp,0x170` |  |
 | 0x41d7d0 | src/unk_41d7d0.cpp | U40A850Body::FUN_0041d7d0 | eh-state | 5898 | 6021 | 5249 | 120 | `mov    DWORD PTR [ebp-0x4],0x0` | `call <rel>` | eh 0,3,4,3,5,3,6,3,7,3,8,3,9,3,0,13,15,16,18,15,19,21,15,22,24,15,25,27,15,28,30,15,31,33,13 vs 3,4,3,5,3,6,3,7,3,8,3,9,3,-1,13,14,15,17,14,18,20,14,21,23,14,24,26,14,27,29,14,30,32,13,-1 |
-| 0x41ef60 | src/unk_41ef60.cpp | RespBody::Respond | size | 3345 | 3319 | 2692 | 197 | `push   esi` | `push   ebx` |  |
+| 0x41ef60 | src/unk_41ef60.cpp | RespBody::Respond | size | 3287 | 3319 | 2758 | 120 | `sub    esp,0x10c` | `sub    esp,0x100` |  |
 | 0x41fc60 | src/unk_41fc60.cpp | U40A850Body::FUN_0041fc60 | size | 1790 | 1861 | 1605 | 143 | `sub    esp,0xb8` | `sub    esp,0xb4` |  |
-| 0x421fa0 | src/unk_420490.cpp | StageScreen::Layout | other | 4128 | 4128 | 2408 | 45 | `sub    esp,0xcc` | `sub    esp,0xd0` | eh 2,4,13 vs 2,4,12,13,14 |
+| 0x421fa0 | src/unk_420490.cpp | StageScreen::Layout | size | 4156 | 4128 | 1396 | 29 | `sub    esp,0xcc` | `sub    esp,0xd4` | eh 2,4,13 vs 2,4,13,14 |
 | 0x42a210 | src/unk_4295c0.cpp | MenuScreen2A8::FUN_0042a210 | size | 161 | 165 | 38 | 4 | `mov    ecx,DWORD PTR [eax]` | `xor    ecx,ecx` |  |
 | 0x433220 | src/unk_4303e0.cpp | GameG7::StartRace | size | 2432 | 2435 | 1823 | 18 | `sub    esp,0x8bc` | `sub    esp,0x8b4` |  |
 | 0x433bc0 | src/unk_4303e0.cpp | GameG8::FUN_00433bc0 | size | 1840 | 1848 | 807 | 14 | `mov    edi,ecx` | `mov    ebp,ecx` | eh 1,0,2,0,0,0,1 vs 1,0,2,0,0,0,1,1 |
@@ -51,7 +51,7 @@ Instruction-multiset view: 22 functions are pure register/scheduling permutation
 | 0x44deb0 | src/unk_44d260.cpp | SlotStore::LoadRelay | other | 1321 | 1321 | 1 | 0 | `mov    DWORD PTR [esp+0x28],eax` | `mov    DWORD PTR [esp+0x18],eax` |  |
 | 0x44ed90 | src/unk_44ea60.cpp | SlotMenu::Frame | size | 3394 | 3386 | 1950 | 17 | `je     0x44fa19` | `je     0x44fa21` |  |
 | 0x453940 | src/unk_452b20.cpp | Car::FUN_00453940 | size | 4994 | 5036 | 3298 | 33 | `sub    esp,0x11c` | `sub    esp,0x110` |  |
-| 0x456b10 | src/unk_4563e0.cpp | ViewManager::FUN_00456b10 | size | 3505 | 3489 | 2661 | 87 | `mov    eax,DWORD PTR [ebp+0x8]` | `mov    edx,DWORD PTR [ebp+0x8]` |  |
+| 0x456b10 | src/unk_4563e0.cpp | ViewManager::FUN_00456b10 | size | 3486 | 3489 | 2473 | 68 | `mov    eax,DWORD PTR [ebp+0x8]` | `push   ebx` |  |
 | 0x458150 | src/unk_4563e0.cpp | ViewManager::FUN_00458150 | order | 100 | 100 | 9 | 0 | `mov    ds:0x0,eax` | `fstp   st(0)` |  |
 | 0x4581f0 | src/unk_4581f0.cpp | Car::FUN_004581f0 | size | 915 | 923 | 295 | 8 | `mov    DWORD PTR [ebp-0x4c],ecx` | `mov    DWORD PTR [ebp-0x40],ecx` |  |
 | 0x459910 | src/unk_459890.cpp | Car::ProcessContacts | size | 3715 | 3722 | 3035 | 33 | `mov    eax,DWORD PTR [esi+0x1f114]` | `mov    DWORD PTR [ebp-0x14],esi` |  |
@@ -64,7 +64,7 @@ Instruction-multiset view: 22 functions are pure register/scheduling permutation
 | 0x463940 | src/unk_45e480.cpp | Car::LoadTextures | order | 2926 | 2926 | 51 | 0 | `mov    DWORD PTR [eax],edx` | `mov    ecx,0x3f800000` |  |
 | 0x4666a0 | src/unk_4666a0.cpp | Car::InitSounds | order | 2361 | 2361 | 162 | 0 | `mov    BYTE PTR [esi+0x1bf0e],bl` | `push   0x3dcccccd` |  |
 | 0x467440 | src/unk_4666a0.cpp | Car::FUN_00467440 | size | 4036 | 4039 | 1624 | 13 | `mov    DWORD PTR [ebp-0x24],ebx` | `mov    DWORD PTR [ebp-0x20],ebx` |  |
-| 0x46c790 | src/unk_46c2c0.cpp | Wheel::UpdateForces | size | 3505 | 3573 | 2847 | 77 | `je     0x46d4f3` | `je     0x46d4b1` |  |
+| 0x46c790 | src/unk_46c2c0.cpp | Wheel::UpdateForces | size | 3510 | 3573 | 2851 | 76 | `sub    esp,0xe4` | `sub    esp,0xf0` |  |
 | 0x46d830 | src/unk_46d830.cpp | CarRain::CarRain | size | 1065 | 1048 | 423 | 40 | `mov    DWORD PTR [esi],0x0` | `mov    DWORD PTR [esi+0x290],eax` |  |
 | 0x46ea20 | src/unk_46e880.cpp | CarLight::Render | other | 1124 | 1124 | 11 | 4 | `fld    DWORD PTR [ebp-0x38]` | `fld    DWORD PTR [ebp-0x44]` |  |
 | 0x46f360 | src/unk_46eec0.cpp | CityLight::Render | size | 1747 | 1767 | 1284 | 39 | `sub    esp,0x104` | `sub    esp,0x100` |  |
@@ -85,7 +85,7 @@ Instruction-multiset view: 22 functions are pure register/scheduling permutation
 | 0x48cf80 | src/unk_4856e0.cpp | RaceMode::PauseMenu | size | 2144 | 2145 | 1254 | 3 | `mov    cl,BYTE PTR [esp+0x5c]` | `mov    cl,BYTE PTR [esp+0x58]` |  |
 | 0x491130 | src/unk_490950.cpp | Player::FUN_00491130 | other | 354 | 354 | 38 | 0 | `xor    esi,esi` | `xor    ebp,ebp` |  |
 | 0x4921d0 | src/unk_491fb0.cpp | RaceSession::Run | size | 3168 | 3171 | 1493 | 0 | `mov    DWORD PTR [esp+0x2c],esi` | `mov    DWORD PTR [esp+0x3c],esi` |  |
-| 0x493650 | src/unk_491fb0.cpp | RaceSession::FUN_00493650 | size | 5676 | 5672 | 2886 | 61 | `mov    ecx,DWORD PTR [esi+0x10]` | `push   edi` |  |
+| 0x493650 | src/unk_491fb0.cpp | RaceSession::FUN_00493650 | size | 5680 | 5672 | 3493 | 59 | `mov    DWORD PTR [ebp-0x24],0x1` | `mov    DWORD PTR [ebp-0x28],0x1` |  |
 | 0x496b30 | src/unk_495640.cpp | T_56b0b4::Poll | other | 1128 | 1128 | 180 | 0 | `mov    DWORD PTR [esp+0x14],ecx` | `mov    DWORD PTR [esp+0x10],ecx` |  |
 | 0x4983a0 | src/sound_ctor.cpp | T_56b0b0::T_56b0b0 | size | 521 | 515 | 406 | 9 | `push   ebx` | `push   esi` | eh 10,11 vs 11 |
 | 0x499340 | src/sound_release_sample.cpp | T_56b0b0::ReleaseSample | size | 385 | 402 | 357 | 12 | `push   ecx` | `mov    eax,DWORD PTR [esp+0x4]` |  |
@@ -96,8 +96,8 @@ Instruction-multiset view: 22 functions are pure register/scheduling permutation
 | 0x49b670 | src/unk_49b630.cpp | SoundSource::Reset | order | 111 | 111 | 20 | 0 | `mov    DWORD PTR [ecx],eax` | `mov    DWORD PTR [ecx+0x30],edx` |  |
 | 0x49c130 | src/unk_49b8e0.cpp | AIDriver::FUN_0049c130 | size | 3839 | 3877 | 2901 | 72 | `mov    DWORD PTR [esp+0x64],eax` | `mov    DWORD PTR [esp+0x68],eax` |  |
 | 0x49d720 | src/unk_49b8e0.cpp | AIDriver::FUN_0049d720 | size | 555 | 549 | 157 | 9 | `lea    ecx,[esp+0x2c]` | `lea    eax,[esp+0x2c]` |  |
-| 0x49d970 | src/unk_49b8e0.cpp | AIDriver::FUN_0049d970 | size | 2600 | 2631 | 2113 | 28 | `mov    DWORD PTR [esp+0xa0],ecx` | `mov    DWORD PTR [esp+0x70],ecx` |  |
-| 0x49e3d0 | src/unk_49b8e0.cpp | AIDriver::FUN_0049e3d0 | size | 3537 | 3592 | 2789 | 101 | `mov    DWORD PTR [esi+0x28],0x0` | `mov    DWORD PTR [esp+0x74],eax` |  |
+| 0x49d970 | src/unk_49b8e0.cpp | AIDriver::FUN_0049d970 | size | 2608 | 2631 | 1631 | 23 | `mov    edx,DWORD PTR [eax+0x1cc]` | `mov    DWORD PTR [esp+0xa8],ecx` |  |
+| 0x49e3d0 | src/unk_49b8e0.cpp | AIDriver::FUN_0049e3d0 | size | 3568 | 3592 | 2525 | 87 | `mov    DWORD PTR [esp+0x1c],eax` | `mov    DWORD PTR [esp+0x14],eax` |  |
 | 0x49f1f0 | src/unk_49b8e0.cpp | AIDriver::FUN_0049f1f0 | size | 534 | 522 | 305 | 10 | `fstp   DWORD PTR [esp+0x14]` | `add    eax,0x1cc` |  |
 | 0x49ffa0 | src/unk_49fee0.cpp | AIDriver::FUN_0049ffa0 | size | 1142 | 1149 | 507 | 14 | `mov    DWORD PTR [edi+0x554],ecx` | `mov    DWORD PTR [esp+0x48],edx` |  |
 | 0x4a2270 | src/winmain_setup.cpp | FUN_004a2270 | size | 451 | 461 | 265 | 9 | `jne    0x4a22f5` | `je     0x4a2325` |  |
