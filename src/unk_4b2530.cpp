@@ -126,6 +126,7 @@ inline void Cross(float* o,const float* a,const float* b)
         fstp dword ptr [eax+8]
     }
 }
+// x-term of the v2 plane dot; the (v,n) parameter order is what makes VC6 emit the y/z products and the x-term in the original's order.
 // NONMATCHING: RALLYTROPHY 0x4b59b0
 // 2026-11-17 (~20 compiles, 57 insns unchanged): orig places the Coplanar call + shared epilogue right after arm 1 (v2!=0 jumps back to it) and keeps i0/i1/j1 in fresh locals (-0x3c/-0x38/-0x30, frame 0x3c) where ours reuses the dead param slots (frame 0x34). Swap/Ord-helper/sum/coplanar-placement forms: no gain.
 // Interval temporaries, x87 scheduling and exception-frame allocation differ.
@@ -136,6 +137,8 @@ inline void Cross(float* o,const float* a,const float* b)
 // 2026-12-06 (rung 10, Sonnet): 1525 -> 1538 bytes (= original), 377 -> 18 differing bytes. Evidence: the original's final u-chain tests u1 then u2 and jumps to the SHARED Coplanar call (4b5d3f) when both are zero, so the second chain does end in `else return t->Coplanar();` (an `else if (u1!=0) ... else if (u2!=0) ... else Coplanar`, Moller's order), and the tail is Moller's isect1[2]/isect2[2] with xxyy=xx*yy, tmp=a*xxyy, SORT via a float tmp and `if (isect1[1]<isect2[0] || isect2[1]<isect1[0]) return 0`. Dots: u1=Dot(t->n,b), u2=Dot(c,t->n). Left: the u1 and v-dot x-term operand order (VC6 canonicalises; 64 combos of forms tried, all 18), and `xor ecx,ecx` (axis=0) sits after the third fld/fabs in the original.
 // 2026-12-06 (rung 10 fresh-eyes, ~50 compiles, still 18): tried Moller DOT macros (both term orders, N local, d1=t->d local: 43 / 1307 bytes), 512 spellings of the u1 dot with Vec3 views (all >=32), Dot(b,t->n) (still 18), axis=0 declared after y/z or as int, Moller max/bb axis selection (18). Only gain: an unused `int zi=FloatBits(z);` after `axis=0` gives 16 (fixes the u1 x-term, keeps v2 x-term and xor ecx), but it is a dead local so not kept.
 // 2026-12-08 (rung 1, ~35 compiles, 18 -> 14): a SEPARATE swap temp for the second sort (`float t2;` inside the 2nd swap, `tmp` kept for the first) also fixes the u1 and v1 x-term operand order; left: v2 x-term (normal[0]*v[2][0] loads v first; operand order/Dot/temps/casts no effect) and `xor ecx,ecx` position. Tried and no gain: int locals for the compare bits (worse, 816), t2 at top, tmp/array declaration orders, axis forms (int, split, ternary), Dot(normal,v2).
+// 2026-12-08 (rung 2, ~50 compiles, 14 -> 12): the v2 x-term through an inline helper `XTerm(v,n){return n[0]*v[0];}` (v first in the parameter list) keeps the y/z products in order but still loads v before normal[0] there (a helper that returns the whole dot, or one with (n,v) parameters or float temps, swaps the y/z products or blows up to 1000+ bytes). `xor ecx,ecx` stays after the first fabs whatever the declaration/assignment position of axis (before x, after y, after z, comma expression, ternary, split decl, via pointer views): 0 effect. Left: v2 x-term operand order and the xor position.
+// Not merged (2026-12-08 review): the one-term XTerm helper is steering in a non-exact function; the committed body stays at 14.
 int Tri3::Overlap(const float* a,const float* b,const float* c,const float* normal,float plane)
 {
     TriangleProjection* t=(TriangleProjection*)this;

@@ -1617,3 +1617,11 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   (0x48a920) went exact with that plus the DrawStageResults place loop (`i < global` with a `Player* p` local), no steering.
 - A per-iteration output pointer declared at the top of a loop body (`float* last = &c->lastLoad[i];`, written in
   both branches) changes the latch order of the compiler's IVs and fixed a commuted add (ApplySuspensionForces 51 -> 38).
+
+## Iteration 73 (2026-12-08): helper IR decides x87 interleave, tail merges
+
+- Where an inline helper puts an x87 multiply decides how the scheduler interleaves it with integer setup: moving
+  the `* rate` INTO the anti-roll helper (`W6_Roll(a, b, rate)`) fixed Car::ApplySuspensionForces' preheader (38 -> 9).
+- VC6 tail-merges identical arm tails (e.g. `SetVolume(); first = 0; break;` in several switch arms) into one block;
+  the original's per-arm copies came back when the switch only sets values and the shared call follows it
+  (`switch (r) { ...quit/result... } if (r != 0) SetVolume(0x7f); first = 0;`). RaceSession::FUN_00493650.

@@ -257,6 +257,7 @@ inline void SetViewColor(RaceDeviceSlots* device, float z, float x, float y)
 // Pass 2026-11-13: 548 -> 496 insns differ, 5724 -> 5672 bytes (size now exact). IdentityMatrix ctor-less + stores inline (EH state before the stores), states 1/9 as 3-case switch (1,-2,-1,default so VC6 emits a compare chain) , ringIndex before memset, m_view stores after the car loads. Remaining: slot order (quit/result, wait/accum/phase/timer), register choice (eax/cl vs ecx/al for m_active loads), IsJoined edi pre-load.
 // 2026-12-05 (asm->inline-helper sweep): the three raw fld/fistp blocks (fpsInt, limitInt, limit2Int) through a file-local FloatToInt: byte-identical (5676/2886), not kept.
 // 2026-12-06 (iteration 62, t4): m_view loaded into a local before m_car (view->target/local stores then precede the last DAT_00508d9c store: the first 40 instructions now match), SetViewColor takes (z, x, y) so its inlined temps spill in the original's order (the first 130 instructions now match), `speech` check split into `if (!speech && running && !demo)` + `if (!demo)` like the original's jump-threaded double demo test; insdiff lines 815 -> 761, size still 5676. Left: quit/speech zero stores and demo reload order at Slot4, slot order (quit/phase/timer), esi reload at loop head, tail join duplicated after Present (ebx/edi reload hoisted into the Present edge). No effect: demo != 0, local copies of mode/input, moving accum/timer/phase before ringIndex, quit/speech order, listener local.
+// 2026-12-08 (iteration 73): the +8 bytes were two opposite tail-merge errors: states 1/9 merged their -1/-2/demo arms into one SetVolume tail (-38 bytes) while both state=10 award exits duplicated the `first = 1; view = -1` tail (+39). States 1/9 now set quit/result in a 1/-1/-2 switch and call `if (r != 0) SetVolume` after it: the original's per-arm SetVolume copies, the shared -1/-2/default blocks and the D/T layout now come out (all state-1/9 calls align); chunk as `speed == 3 ? 16 : 4` (setne form), best place as its own block local `bestPlace` (shares view's slot). insns 496 -> 476, 3493 -> 3490 bytes, size 5680 -> 5716: the state=10 tail duplication is left. Its cause: the original keeps the zero in eax from the first `!DAT_00501454` test (`cmp [g],eax` chain) so the single-player exit stores awards=0 as an immediate and cross-jumps into the multi-player block; ours makes the zero late in edi (bestRank then takes ebx and `this` spills). No effect: `== 0` forms, chained first/awards, a separate `records` local, zero stores before the if, bestRank scope, inverted single test, `if (awards)` per branch, store order of quit/result (emitted in a fixed order whatever the source order), declaration order. Not kept: `speed` read before clock.Update (-3 insns, moves a global read across a call).
 int RaceSession::FUN_00493650(int demo)
 {
     int quit = 0;
@@ -431,7 +432,7 @@ int RaceSession::FUN_00493650(int demo)
             }
             int speed = DAT_0050146c;
             DWORD total = accum + elapsed;
-            DWORD chunk = speed != 3 ? 4 : 16;
+            DWORD chunk = speed == 3 ? 16 : 4;
             if (total < chunk) {
                 accum = total;
                 continue;
@@ -618,19 +619,19 @@ int RaceSession::FUN_00493650(int demo)
                             }
                             state = 9;
                             if (!DAT_00501454 && !DAT_00501464 && DAT_00565500 && DAT_005654fc) {
-                                int bestRank = 1000;
                                 first = 0;
                                 awards = 0;
-                                view = 1000;
+                                int bestPlace = 1000;
+                                int bestRank = 1000;
                                 if (DAT_00501458) {
                                     Player* p = m->m_localPlayers[0];
-                                    if (p->unk1a5c < view) {
-                                        view = p->unk1a5c;
+                                    if (p->unk1a5c < bestPlace) {
+                                        bestPlace = p->unk1a5c;
                                     }
                                     if (p->unk1a60 < bestRank) {
                                         bestRank = p->unk1a60;
                                     }
-                                    if (view > 3 && DAT_00501480) {
+                                    if (bestPlace > 3 && DAT_00501480) {
                                         DAT_00565508 = 1;
                                         state = 10;
                                         awards = 0;
@@ -655,9 +656,9 @@ int RaceSession::FUN_00493650(int demo)
                                             }
                                         } else {
                                             awards = 0x10;
-                                            if (view == 1) {
+                                            if (bestPlace == 1) {
                                                 awards = 0x11;
-                                            } else if (view <= 3) {
+                                            } else if (bestPlace <= 3) {
                                                 awards = 0x14;
                                             }
                                         }
@@ -671,8 +672,8 @@ int RaceSession::FUN_00493650(int demo)
                                 } else {
                                     for (int i = 0; i < (int)m->m_localPlayers.size(); i++) {
                                         Player* p = m->m_localPlayers[i];
-                                        if (p->unk1a5c < view) {
-                                            view = p->unk1a5c;
+                                        if (p->unk1a5c < bestPlace) {
+                                            bestPlace = p->unk1a5c;
                                         }
                                         if (p->unk1a60 < bestRank) {
                                             bestRank = p->unk1a60;
@@ -706,13 +707,13 @@ int RaceSession::FUN_00493650(int demo)
                                         }
                                     } else {
                                         awards |= 0x10;
-                                        if (view == 1) {
+                                        if (bestPlace == 1) {
                                             awards |= 1;
-                                        } else if (view <= 6) {
+                                        } else if (bestPlace <= 6) {
                                             awards |= 8;
                                         }
                                     }
-                                    if (view > 6 && DAT_00501480) {
+                                    if (bestPlace > 6 && DAT_00501480) {
                                         DAT_00565508 = 2;
                                         state = 10;
                                         awards = 0;
@@ -832,28 +833,20 @@ int RaceSession::FUN_00493650(int demo)
                                 quit = 1;
                                 result = 1;
                             }
-                            DAT_0056b0b0->SetVolume(0x7f);
-                            first = 0;
-                            break;
-                        case -2:
-                            quit = 1;
-                            result = -2;
-                            DAT_0056b0b0->SetVolume(0x7f);
-                            first = 0;
                             break;
                         case -1:
                             quit = 1;
                             result = -1;
-                            DAT_0056b0b0->SetVolume(0x7f);
-                            first = 0;
                             break;
-                        default:
-                            if (r != 0) {
-                                DAT_0056b0b0->SetVolume(0x7f);
-                            }
-                            first = 0;
+                        case -2:
+                            quit = 1;
+                            result = -2;
                             break;
                         }
+                        if (r != 0) {
+                            DAT_0056b0b0->SetVolume(0x7f);
+                        }
+                        first = 0;
                         break;
                     }
                     case 9: {
@@ -871,28 +864,20 @@ int RaceSession::FUN_00493650(int demo)
                                 quit = 1;
                                 result = 1;
                             }
-                            DAT_0056b0b0->SetVolume(0x7f);
-                            first = 0;
-                            break;
-                        case -2:
-                            quit = 1;
-                            result = -2;
-                            DAT_0056b0b0->SetVolume(0x7f);
-                            first = 0;
                             break;
                         case -1:
                             quit = 1;
                             result = -1;
-                            DAT_0056b0b0->SetVolume(0x7f);
-                            first = 0;
                             break;
-                        default:
-                            if (r != 0) {
-                                DAT_0056b0b0->SetVolume(0x7f);
-                            }
-                            first = 0;
+                        case -2:
+                            quit = 1;
+                            result = -2;
                             break;
                         }
+                        if (r != 0) {
+                            DAT_0056b0b0->SetVolume(0x7f);
+                        }
+                        first = 0;
                         break;
                     }
                     case 8:

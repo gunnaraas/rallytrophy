@@ -3475,6 +3475,7 @@ typedef void Generated_48b050();
 // edi cursor and `inc ebp; push ebp`. Still open: the original does not promote `this` (spilled at entry, count ebx,
 // min ebp, cursor edi); without `volatile self` ours puts `this` in a callee-saved register and shifts count/min.
 // Reusing one variable for min and the row counter changes nothing.
+// 2026-12-08 (iteration 73, ~22 compiles, NOT applied): 0x48a070/0x48a920 idioms again. Header Prints as `sx * 184.0f` expressions with xRank/xCar/xPoints after them: 750 -> 785 (volatile self kept) / 848 (no volatile). Without `volatile self` and with `int z = 0` as flags AND row counter (`z++`, do-while): sizes 1392-1416, row loop and `inc ebp; push ebp` match, but flags pushes fold to `push 0` after the first Draw and `this` stays in ebx (copy kept at [esp] too); z at function top = 1424/847. Default-constructed `Color color; color.value = X;` = identical (750). do-while `int i` row counter with volatile self = 768. The unmatched core is the same: unfoldable zero in ebp, `this` spilled only, and a never-read zero store at [esp+0x38] next to the ih slot.
 int RaceMode::FUN_0048b080(int award)
 {
     TextRenderer* text = DAT_0056b0c8->text;
