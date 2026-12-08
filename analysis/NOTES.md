@@ -1565,3 +1565,16 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   of its own block and later temps can take its slot. Where a block starts also decides which slots are free when
   it opens. Lever: move such objects (and the temps around them) into the blocks where they are used; test with
   small /FAs probe programs, which are cheaper than the real file.
+
+## Iteration 68 (2026-12-08): what does not decide base/index order and slot weights
+
+- SIB operand order (`[edx+edi]` vs `[edi+edx]`, MeshSet::Interp probes): the written address form does not matter
+  (`e->b[idx].f`, `e->b + idx`, `&e->b[idx]`, `(float*)e->b + idx*3`, inline accessors all compile identically).
+  `[T+b]` appears only when the base is a pointer VARIABLE used more than once (a single-use local is copy-propagated
+  back). Hoisted `idx*12` products are placed at their term's last reference definition and take ebx, eax, ecx, edx
+  in that order, so which register an index gets follows the order of those definitions.
+- Slot packing weights (SnowFall::InitParticles probes): dummy copies and self-assignments are removed before packing
+  and change nothing; only real memory references move the layout. The greedy model (rank by references, ties by
+  first reference, most recently created free slot) reproduces our layout but not the original's for that function.
+- Probe method (both): a stand-alone copy of the function compiled with /FAs in 0.4 s reproduces the diff; sweep
+  shapes there and port only the winner to the real file.

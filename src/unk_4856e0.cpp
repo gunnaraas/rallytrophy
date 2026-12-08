@@ -2828,6 +2828,7 @@ draw:
 // without the count passed), extra uses of n in the loop (n && i<n, dead compares) to raise its allocation priority, pressed/best
 // declared before LapText, all 11 orders of scaleY/Color decl/text->color/static titlePos after scaleX (best 32 bytes). Reading: the
 // original gives n the first callee-saved pick (edi) so the zero web falls to ebx; in ours n is not allocated globally (edx).
+// 2026-12-08 (rung 1, t3, ~45 variants, all 25 or worse): diagnosis of the register split: ours zero=edi, loaded Player*=ebx, n=edx; original n=edi, zero=ebx (the -1 Color web reuses ebx), Player*=edx. Tried register int n/i, n at function scope (init 0 / uninit), `if (n > 0)` guard plus do-while, `Player* p` / `Player** p++` / `i <= n` / `DAT_00565494[i - 1]` loop forms, reload of DAT_00565490 per iteration (same code), dead store `DAT_00565490 = n`, n taken before qsort, pressed declared late / assigned from a ternary, and all 12 orders of scaleY/Color/text->color/static titlePos after `scaleX = sx` (CBDS 32 bytes: only the `mov ecx,[sy]` slot differs; the guard-before-Color-store order of the original, i.e. Color/scaleY stores scheduled between the guard test and jne, was not reproduced by any order).
 int RaceMode::FUN_0048a920(int sort)
 {
     TextRenderer* text = DAT_0056b0c8->text;
