@@ -1674,19 +1674,12 @@ extern int DAT_00501464;               // game mode (0..3)
 extern float DAT_0057ba00, DAT_0057ba04;   // mouse position
 extern int DAT_0057ba20, DAT_0057ba24;     // left / right button pressed
 
-// NONMATCHING: RALLYTROPHY 0x48cf80
-// 2026-12-08 (rung 10, o2): the missing byte is the original's `mov ecx,1` constant register (cmp/mov/store 3 bytes shorter, mov 5 longer). Any chain-1 shape whose `ecx=1` def dominates the -1 arm (goto tail `if (delta != 1) {if (delta == -1) {..; goto} delta = 1; unk24c = 1; goto} unk24c = 1;`, unsigned switch, 3-arm if) makes VC6 extend the register into the second chain (`mov ecx,1` at the join, 2150 bytes); the 1.00 build (0x487da0) shows exactly that 3-arm shape. Only a -1-first test keeps it local: this 3-arm form (and a signed switch, 27) gives 2145 bytes, 1254 -> 24 differing. Left: the original tests 1 before -1 with the def on top, plus the allocator/$T temps in noRestart's slot (ours reset's). ~105 forms: inline helper, `int one`, do/while(0), flags, dead arm stores, 1u/char casts change nothing.
-// 2026-12-06 (rung 10, t1): the 1.00 log `curstage/numstages %i/%i` (time, best) restored in the case-0 label branch (byte-neutral); delta tail now `if (delta == 1 || delta != -1) { unk24c = delta = 1; } else { unk24c = 2; }` (same compare order as the original, no goto): 2148 -> 2144 bytes (orig 2145), 7 norm insdiff lines. Left: the original loads the constant 1 into ecx before the compare (`mov ecx,1; cmp eax,ecx; ... mov eax,ecx; mov [24c],ecx`), ours keeps imm and stores from eax. Also no change: `delta = unk24c = 1` order, `delta = 1; unk24c = delta`, ternary (125), reversed arms.
-// 2026-11-18: 35 more forms on the hidden-first delta chain, none beats 7 norm / 187 raw (raw is mostly a 1-byte jump shift): nested-if `if (delta != -1) {if (delta != 1) delta = 1; unk24c = delta;} else unk24c = 2` 15, `delta == -1 ? ... : else {if (delta != 1) delta = 1; unk24c = delta;}` 9 (stores eax, order of compares swapped), ternary/if-else after `if (delta != 1 && delta != -1) delta = 1` 127/21, switch fallthrough 15, goto tail storing delta 7 (stores eax, const stays immediate), `int one = 1` temps (cmp/assign/store) 7-12, extra 4th use of 1 7-9. The constant never leaves immediates; the value in eax is shared instead of ecx.
-// 2026-11-18: `float& y = *(float*)&reset;` at function top and the dead store written `y = 0.0f;` (was `reset = 0;`) keeps the zero in the parameter slot and `enter` reads it back: 23 -> 7 insdiff lines, 2134 -> 2148 bytes (orig 2145). Left: the delta chain keeps the constant 1 in ecx (orig `mov ecx,1; cmp eax,ecx; ... mov eax,ecx; mov [24c],ecx`); ~28 forms (separate arms 12, switch 8, `unk24c = delta` tails 7-12, ternary 130) either lose the shared tail or get no register.
-// Tried 2026-11-01 re-pass: result declared first (fixes prologue + EH state stores), delta chain as goto-shared tail, y step through two temps (fixes fld order) cut the diff from about 216 to 21 diff lines (about 10 insns). Still differs: dead reset=0 store plus enter read from that slot (any volatile access of reset blows regalloc, folded otherwise), mov ecx,1 constant register in the delta chain, the byte copy of noRestart / EH temp in the noRestart slot (ours uses reset slot). permute -r 40: no match.
-// Tried 2026-10-30 night: reading the second stage array via [unk28] instead of [stage] defeats CSE (121 -> 91 insns); volatile reset store/read made it worse (400+ lines diff); still differs in the dead reset=0 store, the setne enter ternary and cross-jumped sel=1 tails.
-// 2121 vs 2145 bytes, 96% of the instruction stream aligns. Open: the original keeps a never-folded zero in
-// the dead `reset` slot ([esp+0x5c] = 0, read back as `enter`), indexes the two stage-record arrays twice
-// without CSE, and cross-jumps the `sel = 1` tails of the delta chain. LapString (not std::string) gives the
-// out-of-line _Tidy call; the row text copies are the inlined assign (`_Grow` out of line).
+// FUNCTION: RALLYTROPHY 0x48cf80
 // In-game pause menu: three entries (continue, restart, quit) navigated with the arrow keys or the
 // mouse. Returns 1 for the first entry, -1 for the second, -2 when the quit dialog was confirmed.
+// `enter` and `y` are real locals that VC6 packs into the dead `reset` parameter slot (no pun on `reset`); the
+// delta chain tests 1 before -1. LapString (not std::string) keeps _Tidy out of line; the row copies are the inlined assign.
+// History: analysis/history/unk_4856e0.md
 int RaceMode::PauseMenu(int reset, int noRestart)
 {
     int result = 0;
@@ -1695,7 +1688,6 @@ int RaceMode::PauseMenu(int reset, int noRestart)
     LapString text;
     int atBest = 0;
     Vec2 pos;
-    float& y = *(float*)&reset;
     if (reset) {
         unk24c = 0;
         pos.x = DAT_0056aea8 * 512.0f;
@@ -1724,7 +1716,7 @@ int RaceMode::PauseMenu(int reset, int noRestart)
     if (DAT_00501454 || DAT_00501472) {
         showSecond = 0;
     }
-    y = 0.0f;
+    int enter = 0;
     if (unk240 == 0) {
         int delta = 0;
         if (DAT_0057ba28[VK_UP]) {
@@ -1740,10 +1732,10 @@ int RaceMode::PauseMenu(int reset, int noRestart)
             unk24c = 0;
         }
         if (!showFirst && unk24c == 0) {
-            if (delta == -1) {
-                unk24c = 2;
-            } else if (delta == 1) {
+            if (delta == 1) {
                 unk24c = 1;
+            } else if (delta == -1) {
+                unk24c = 2;
             } else {
                 delta = 1;
                 unk24c = 1;
@@ -1774,7 +1766,9 @@ int RaceMode::PauseMenu(int reset, int noRestart)
             }
             ((MouseView*)DAT_0056b0c0)->SetPosition(&pos);
         }
-        int enter = DAT_0057ba28[VK_RETURN] ? 1 : reset;
+        if (DAT_0057ba28[VK_RETURN]) {
+            enter = 1;
+        }
         pos.x = DAT_0057ba00;
         pos.y = DAT_0057ba04;
         if (DAT_0056aeac * 304.0f > pos.y) {
@@ -1810,7 +1804,7 @@ int RaceMode::PauseMenu(int reset, int noRestart)
     }
     m_image->Draw(DAT_0056b0ac, 0);
     {
-        y = DAT_0056aeac * 262.0f;  // original keeps y in the dead parameter slot
+        float y = DAT_0056aeac * 262.0f;
         float step = DAT_0056aeac * 42.0f;
         int sel = unk24c;
         for (int i = 0; i < 3; i++) {
@@ -1884,7 +1878,7 @@ int RaceMode::PauseMenu(int reset, int noRestart)
             }
             float x = (float)DAT_0056b0ac->GetWidth() * 0.5f - big->GetWidth(text.c_str(), 0) * 0.5f;
             big->Print(DAT_0056b0ac, x, y, text.c_str(), 0, 1.0f, 1.0f);
-            { float a = y; float c = step; y = c + a; }
+            y += step;
         }
     }
 done:

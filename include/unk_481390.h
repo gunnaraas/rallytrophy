@@ -259,7 +259,7 @@ public:
     int unk1004;                       // 0x1004
     int unk1008;                       // 0x1008
     BYTE unk100c[0x1334 - 0x100c];     // 0x100c: passed to ViewManager::FUN_00458150
-    int unk1334;                       // 0x1334
+    int skipInput;                     // 0x1334
     float unk1338;                     // 0x1338
     BYTE unk133c[0x1340 - 0x133c];
     float unk1340;                     // 0x1340
@@ -951,7 +951,7 @@ public:
     int unk1a18;                       // 0x1a18: splits passed
     int unk1a1c;                       // 0x1a1c
     float unk1a20;                     // 0x1a20
-    int unk1a24;                       // 0x1a24: stage results, indexed by unk1a50
+    int stageTimes;                    // 0x1a24: stage results, indexed by unk1a50
     int unk1a28[10];                   // 0x1a28
     int unk1a50;                       // 0x1a50: entries used in unk1a28
     int unk1a54;                       // 0x1a54
@@ -1499,7 +1499,7 @@ public:
     void SetUnk844(int value);         // 0x4811b0
 
     int unk844;                        // 0x844
-    int unk848;                        // 0x848
+    int warmupTicks;                   // 0x848: ticks since the start, running at 10 and canStart
 };
 
 extern char DAT_00564718[];            // RandomName buffer
@@ -1556,11 +1556,11 @@ public:
     virtual void Slot6();              // 0x4031e0
     BYTE unk4[0x14 - 4];
     float pos[3];                      // 0x14: camera position
-    float unk20[3];                    // 0x20: body frame rows
+    Vec3 unk20;                        // 0x20: body frame rows
     float unk2c;
-    float unk30[3];
+    Vec3 unk30;
     float unk3c;
-    float unk40[3];                    // 0x40: negated body axis
+    Vec3 unk40;                    // 0x40: negated body axis
     BYTE unk4c[0x60 - 0x4c];
     float m0[3];                       // 0x60: view matrix, rows 0x10 apart
     float unk6c;

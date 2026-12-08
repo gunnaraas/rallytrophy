@@ -19,11 +19,20 @@ struct S10Cell {
     char pad[0xc];
     S10CellSub sub;                  // 0xc
 };
+struct S10Sound {                    // one surface sound slot (SurfaceSound, unk_4666a0.h)
+    char data[0x2c];
+};
 class S10Stage {
 public:
-    char pad0[0x24cc];
+    char pad0[0x13f0];
+    int saveHead;                    // 0x13f0: saved first (4 bytes)
+    int saveHead2;                   // 0x13f4
+    int saveBlock[0x80];             // 0x13f8: saved second (0x200 bytes)
+    char pad1[0x2108 - 0x15f8];
+    S10Sound sounds[0x10];           // 0x2108: surface sounds, 0x2c bytes each
+    char pad2[0x24cc - 0x23c8];
     int soundPointCount;             // 0x24cc (zones exist when nonzero)
-    void* SoundForRoll(int i);       // 0x416240
+    S10Sound* SoundForRoll(int i);       // 0x416240
     S10Zone* FindZone(float* p);     // 0x416980: nearest zone to p in its cell (XZ distance < 1000)
     S10Cell* Cell(float* p);         // 0x411080
     void Save(class File* f);        // 0x416e70

@@ -461,28 +461,13 @@ fail:
     return 1;
 }
 
-// NONMATCHING: RALLYTROPHY 0x44deb0
-// 2026-11-16 r27 (not kept): `return level < 0;` (always false) unmerges exit 3 (119 -> 111 insns, 1318 bytes) but emits test/setl where the original has xor eax,eax, so it is a fake gain. Exits 1/2 still merge; original returns int (xor eax,eax), ours bool (xor al,al) - the header's return type is a lead (check unk_4303e0.cpp caller).
+// FUNCTION: RALLYTROPHY 0x44deb0
 // The target deletes the file (dtor 0x4a4d90 + operator delete, no Close call) on bad headers; it Closes only on success.
-// Candidate is 1259/1321 bytes with 947 differing bytes. The target uses a 0x48 frame and local failure epilogues;
-// candidate uses a 0x44 frame and merges the three failure exits into one shared tail. Both use the per-player 10-dword stack temporary.
-// Tried 2026-10-31: 132 insns now (was 142: per-use car->snapshot[2] and a local CarSnapshot* per buffer block, dropped the bogus Close on bad headers). No source form stopped the failure-exit tail merge (return 0 vs false, nested else, goto, cipher/race decl positions, race copies per branch); int return (xor eax,eax) is right per the callers but changing the header affects other files.
-// Tried 2026-11-04 (ws-X): reading the player stats temp through a volatile int* keeps VC6 from turning the 10-dword copy loop into rep movs like the original (norm 229->208, 132->128 insns). Epilogue duplication of the done/stage failure exits is robust against: operator delete/scalar delete, alias pointers, inline helper returns, casts, decl order of race/player/cipher (toy tests: identical exits always cross-jump when the epilogue has >=4 pops; only differing code before the epilogue unmerges them). Per-block CarSnapshot* s / size temps: worse (138-150 insns).
-// Tried 2026-11-01 re-pass: 13 variants (int return via header + return 0, result local, volatile zero return, folded return exprs size-size/done&0/stage-stage, volatile level/DAT reads, store-order swap of level/stage, volatile loop stores, separate loop pointer); int return alone is 132 insns too and the three failure epilogues still merge into one tail (volatile zero return unmerges the tail but adds a spilled return slot, 129 insns, 1302 bytes); original also has 0x10 more below the cipher temp, not explained; 132 insns, too far for permute.
-// 2026-11-16 r25: `in += 0x28` before the AI stats copy-out, `s` alias hoisted above the size test in buffer blocks 1/2, player stats loop through `int t = vt[k]` (128 -> 119 insns, 1270 -> 1281 bytes; failure exits still merge, 3 separate epilogues = the 40 byte gap).
-// 2026-11-16 r28: block 0 as `int n = s->size[0]` (test/new/memcpy) with `in += s->size[0] * 4` reloaded, `int u8 = unk8c` before the flags store, level/stage stores hoisted (DAT_00501464 = 1; DAT_0050132c = ...->level before the rally/stage loads): 75 -> 31 insns, 1317 -> 1320 bytes. Left: tail level load uses eax not ecx (mov eax,1 order) and the frame is 4 bytes smaller (0x50 vs 0x54).
-// 2026-11-16 r30 (no gain, 31 insns/1320 bytes): tail eax/ecx unchanged by `one` local, level local, `return DAT_00501472`, chain assignment, r=1 reuse; cipher at function scope/top (72-75 insns), race hoisted before cipher (53-64), cipher scope widened over memcpy/in (89 insns) all worse. Orig EH: cipher shares its slot with later buffer1 temp; orig has 3 temp slots (-60,-56 cipher,-52) where ours has 2.
-// 2026-11-18: ~25 slot/tail variants, no gain (14 norm lines, frame 0x44 vs 0x48 stays): per-block new alias (p=new;member=p) on blocks 0/1/2 and combos (22-146 insns, worse), cipher unscoped/words local, player/loop/AI temp forms, return DAT=1 / one local / level local before delete[].
-// 2026-12-03: `DAT_0050145c = 1;` moved first in the tail store group (1320 -> 1321 bytes, 50 -> 26 differing; size now equals the original). ~20 more tail variants (one local, return DAT, chain, level local, store order permutations) keep level in eax / the final reload in eax vs the original ecx; the rest is the frame 0x50 vs 0x54.
-// 2026-12-03 (sb): cipher as a temporary `FB3_Cipher().Decrypt(...)` (31 differing, 31 insns), cipher at function scope (912), two cipher locals in the block (30): no gain over 26; frame stays 0x44.
-// 2026-12-04 (rung 7, ~27 compiles): raw offsets removed (StageTable via GameView::stageTable, FB3_BODY_SIZE / sizeof() for the stream steps, typed `FB3_Save* save`, `FB3_Stats tmp`, `CarSnapshot* saved`); still 26 bytes (frame 0x44 vs 0x48): the typed forms are neutral. Worse: body pointer local (966), including unk_45e480.h (CarObject; 438), player->car->FUN_0046be50 direct (438), size/4 (847), int magic[2], extra volatile slot.
-// 2026-12-04 (rung 10, ~650 compiles mostly batch): 26 -> 1 byte. The stats temp is ONE function-scope `FB3_Stats tmp` reused by the player copy and every AI copy (slot evidence: the original's player and AI copies use the same [esp+0x30]); that alone gives the 0x48 frame and the original slot order (cipher gets its own slot). Also dropped scaffolding with no byte effect: volatile read (an `int t` temp already blocks rep movs), `int n`, three per-block `s` locals, `zero` local, `base`/`car` pair. Left: the stage==1 loop's new-temp sits in race's slot [esp+0x18] instead of the cipher's [esp+0x28]. No effect on it (all exactly 1 byte): 256 combos of decl hoists (race/player/used/magic/ai/zero/inline decrypt), cipher scope/helper/file-block, loop1 forms (named ai, do/while, inline AddAI helpers), race copies, buffer-block forms. Slot packing is decided before register allocation (identical code, different packing), so the cause is an IR-level source shape not yet found.
-// 2026-12-04 (rung 10, SaveRelay pass, ~10 compiles): still 1 byte. /FAs map: the misplaced temp is $T for the stage==1 loop's `new Player` (shares race's slot -76 in ours, the cipher's -60 in the original). Probes: a race reference after the if/else (race home live across the loop) does NOT move it, so the sharing is not liveness of race's home; car/used/s declaration hoists, car read before the if (84), inverted if/else (508) no gain.
-// 2026-12-05 (last-mile, ~60 compiles): still 1 byte. A packing model that reproduces our layout AND a probe layout (race read from the global in the else loop: all three new-Player temps then share one slot): variables in descending reference count (ties: first reference); each takes the most recently created slot that is free over its lifetime, else a new slot; slots are laid out in creation order; an address-taken local (cipher, magic0/1) never shares. Under it the original needs the cipher's slot free for the stage==1 loop temp only (the first new-Player temp still goes to car's slot, the else-loop temp still gets its own). The original unwind map confirms state 1 (cipher) and state 3 (loop temp) both use ebp-0x3c. No form made the cipher slot shareable: 4-byte cipher class, no ctor / no dtor, expression temporary (1-byte temp lands at -81; 4-byte temp alone at -60), by-reference inline helper, if / do-while(0) block, function scope. No effect on the loop temp either: `player` reused for the AI players, function-scope `i`, braceless if/for, extra block, whole-loop / body inline helpers, declare-then-assign `ai`. Worse: tail or delete[] duplicated into both arms (977 / 438), loop from 1 (504), `FB3_Stats tmp` in the else block (26). v100.py / v100log.py: no 1.00 difference, no dropped logs.
-// 2026-12-06 (rung 1, ~14 compiles): still 1 byte. No gain: stage==1 loop through a global race read (worse, race reloaded into ecx not edi), named `np` / `r2` locals, `race->unk28` re-store after AddPlayer (717), cipher as expression temporary (31), one magic local (compile fail), tmp declared after DAT store, do/while loop.
+// Scope decides the stack layout: the size/read/close/delete/decrypt steps and the cipher share one block, and the
+// stats temp `tmp` is declared in the else block, so the stage==1 loop temp reuses the cipher's slot (NOTES.md, iteration 67).
+// History: analysis/history/unk_44d260.md
 int SlotStore::LoadRelay()
 {
-    FB3_Stats tmp;
     DAT_00501472 = 0;
     if (!File::Exists("savegame/relay.sav")) {
         return false;
@@ -500,12 +485,13 @@ int SlotStore::LoadRelay()
         delete file;
         return false;
     }
-    int size = file->GetSize() - 8;
-    BYTE* buffer = new BYTE[size];
-    file->Read(buffer, size);
-    file->Close();
-    delete file;
+    BYTE* buffer;
     {
+        int size = file->GetSize() - 8;
+        buffer = new BYTE[size];
+        file->Read(buffer, size);
+        file->Close();
+        delete file;
         FB3_Cipher cipher;
         cipher.Decrypt((DWORD*)buffer, DAT_004fa2e4, size >> 2);
     }
@@ -546,6 +532,7 @@ int SlotStore::LoadRelay()
             race->AddPlayer(new Player(PLAYER_AI, i + 1));
         }
     } else {
+        FB3_Stats tmp;
         Car* car = player->car;
         CarSnapshot* s = &((CarSnapView*)car)->snapshot[2];
         s->Clear();

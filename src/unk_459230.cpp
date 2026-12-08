@@ -90,7 +90,7 @@ void Car::Draw459270(ViewManager* view, DrawContext* context)
     lv.fov = 1.5707964f;
     lv.nearPlane = 0.5f;
     lv.farPlane = 50.0f;
-    *(EnvBlock*)lv.unk20 = *frameSrc;
+    *(EnvBlock*)&lv.unk20 = *frameSrc;
     *(EnvBlock*)lv.m0 = camera->view;
     EnvBody* body = *(EnvBody* volatile*)&car->body;
     Vec3 p;
@@ -208,9 +208,9 @@ void Car::Draw459270(ViewManager* view, DrawContext* context)
         b.m[12] = lv.pos[0];
         b.m[13] = lv.pos[1];
         b.m[14] = lv.pos[2];
-        *(EnvBlock*)lv.unk20 = *(EnvBlock*)m.m;
-        ((LightViewEnv*)lv.unk20)->Concat(*(EnvBlock*)b.m);
-        *(EnvBlock*)lv.m0 = *(EnvBlock*)lv.unk20;
+        *(EnvBlock*)&lv.unk20 = *(EnvBlock*)m.m;
+        ((LightViewEnv*)&lv.unk20)->Concat(*(EnvBlock*)b.m);
+        *(EnvBlock*)lv.m0 = *(EnvBlock*)&lv.unk20;
         ((RaceDeviceSlots*)DAT_0056b0ac)->SetMatrix(lv.m0, 1);
         ((RaceDeviceSlots*)DAT_0056b0ac)->SetClear(lv.fov, 1.0f, lv.nearPlane, lv.farPlane, 1);
         ((RaceDeviceSlots*)DAT_0056b0ac)->SetRenderState(0xd, 0);

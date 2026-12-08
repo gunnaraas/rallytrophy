@@ -217,7 +217,7 @@ void NetRace::Update(int dt)
                         }
                     }
                 }
-                car->unk1334 = skip;
+                car->skipInput = skip;
                 if (m_players[i]->unk4c == 2) {
                     continue;
                 }

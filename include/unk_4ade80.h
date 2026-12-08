@@ -2,9 +2,27 @@
 #define UNK_4ADE80_H
 #include "unk_45e480.h"
 #include "unk_401cf0.h"
+class CacheMeshList : public MSMeshes {
+public:
+    int Count(); // 0x4a6840
+};
+// Material fields the cache reads when grouping meshes.
+struct CacheMaterial {
+    int unk00;
+    int textured;                // 0x04: non-zero sets bit 1 of the group key
+    BYTE unk08[0x9c - 8];
+    unsigned renderFlags;        // 0x9c: bits 0x180 set bit 0 of the group key
+};
+// Typed view of a ModelObject as the cache reads it.
+struct CacheModelView {
+    int unk00;
+    int state;                   // 0x04: 1 = preload its meshes
+    BYTE unk08[0x124 - 8];
+    CacheMeshList meshes;  // 0x124
+};
 // Typed view of one mesh entry held by the cache (an MSSub).
 struct CacheMesh {
-    int* material;               // 0x00
+    CacheMaterial* material;     // 0x00
     int unk04, unk08;
     unsigned short vertexCount;  // 0x0c
     unsigned short triCount;     // 0x0e
@@ -27,10 +45,6 @@ public:
     void Reload(RenderDevice* renderer);
     void BuildVertices(unsigned count, unsigned char flags, std::vector<void*>* meshes);
     void BuildIndices(unsigned count, std::vector<void*>* meshes);
-};
-class CacheMeshList : public MSMeshes {
-public:
-    int Count(); // 0x4a6840
 };
 class CacheInsertList : public List<void*> {
 public:

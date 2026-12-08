@@ -29,7 +29,7 @@ SingleRace::SingleRace()
 {
     unk7a8 = 0;
     unk844 = 0;
-    unk848 = 0;
+    warmupTicks = 0;
     DAT_00501450 = (NetRace*)this; // the global is typed for NetRace in this header
 }
 
@@ -45,7 +45,7 @@ void SingleRace::Slot4(int mode)
 {
     unsigned int i, j, k;
     unk7a8 = 0;
-    unk848 = 0;
+    warmupTicks = 0;
     m_time = -3000;
     intro = 1;
     *(volatile int*)&running = 0; // scheduling barrier: puts the begin-pointer load before the frozen store
@@ -87,7 +87,7 @@ void SingleRace::Slot4(int mode)
 void SingleRace::Reset(int mode)
 {
     unk7a8 = 0;
-    unk848 = 0;
+    warmupTicks = 0;
     m_time = -3000;
     intro = 1;
     *(volatile int*)&running = 0; // fakematch: scheduling barrier, orders the player-vector load before the frozen store
@@ -111,8 +111,8 @@ void SingleRace::Update(int dt)
 {
     unsigned int i, j;
     FUN_0048f500();
-    unk848++;
-    if (unk848 >= 10 && unk44) {
+    warmupTicks++;
+    if (warmupTicks >= 10 && unk44) {
         running = 1;
     }
     int time = m_time;
@@ -134,7 +134,7 @@ void SingleRace::Update(int dt)
                     skip = 1;
                 }
                 if (car) {
-                    car->unk1334 = skip;
+                    car->skipInput = skip;
                     car->FUN_0045b2c0(camera, time, dt);
                 }
             } else {
@@ -285,7 +285,7 @@ void SingleRace::Slot6()
         DEBUG_LOG("driven dist: %f", before);
         int rounded = FloatToInt(scaled / before * m_time);
         stage = m_stage;
-        ((int*)&player->unk1a24)[stage->stageCount] = rounded;
+        ((int*)&player->stageTimes)[stage->stageCount] = rounded;
         player->unk1a1c = DAT_00501468;
         player->unk1a50 = stage->stageCount;
         player->unk30 = 1;

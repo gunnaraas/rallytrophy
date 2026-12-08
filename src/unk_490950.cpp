@@ -66,7 +66,7 @@ void Player::Init()
     samples.Reset();
     strcpy(name, "Player 1");
     unk1a20 = 0;
-    unk1a24 = 0;
+    stageTimes = 0;
     unk1818 = 10000;
     unk1814 = 0;
     unk181c = 0;
@@ -328,7 +328,7 @@ void Player::FUN_00491370()
     ping = 0;
     unk1a58 = 0;
     unk1a20 = 0;
-    unk1a24 = 0;
+    stageTimes = 0;
     for (int i = 0; i < 9; i++) {
         unk1884[(0x19f0 - 0x1884) / 4 + i] = 0;
     }
@@ -389,7 +389,7 @@ AiPath* Player::FUN_00491e10()
 // FUNCTION: RALLYTROPHY 0x491f70
 int Player::FUN_00491f70()
 {
-    return (&unk1a24)[unk1a50];
+    return (&stageTimes)[unk1a50];
 }
 
 #define K255 (1.0f / 255)
@@ -507,7 +507,7 @@ int Player::FUN_00491490(const void* data, int size)
         if (unk1a18 >= total) {
             int index = stage->stageCount;
             unk30 = 1;
-            (&unk1a24)[index] = msg->time;
+            (&stageTimes)[index] = msg->time;
             unk1a50 = index;
         }
         Unlock();
@@ -758,7 +758,7 @@ void Player::FUN_00491e20(Stage* stage)
             unk1884[1 + i] += unk1884[i];
         }
     }
-    (&unk1a24)[index] = unk1884[10];
+    (&stageTimes)[index] = unk1884[10];
 }
 
 // original: 0x491f80 is the guard-byte stub that registers the empty destructor

@@ -1435,7 +1435,9 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   - Hand string twins can be replaced by real std::string once the inline budget of the rest of the function is right;
     a grid over "inline helper vs open-coded" sites finds the budget (Game 0x430f60).
   - Slot packing (SlotStore::LoadRelay probes): variables by descending reference count, ties by first reference; each
-    takes the most recently created free slot, else a new one; address-taken locals never share.
+    takes the most recently created free slot, else a new one. Was: "address-taken locals never share" (corrected
+    2026-12-08, see iteration 67: a block-scoped address-taken local is live to the end of the function only until
+    another address-taken local is declared in a LATER block; then its slot is reusable after its own block).
   - math.h f-wrappers (sqrtf/powf/sinf/cosf/atanf) swept over all NONMATCHING functions: small gains in five, none exact;
     floorf is much worse where tried.
 - Rung 10, iteration 44 (2026-12-06):
@@ -1545,3 +1547,21 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   register's definition dominates only the arms that use it. If the first test is for the other value
   (`if (delta == -1) ... else if (delta == 1) ...`) VC6 keeps the register local to the chain; a shape whose
   `ecx = 1` dominates a later chain spreads it there (extra `mov ecx,1` at the join). PauseMenu 1254 -> 24.
+
+## Iteration 67 (2026-12-08): locals packed into dead parameter slots
+
+- VC6 reuses the stack slot of a parameter that is dead after its last use for fresh locals and uninitialised
+  temps. A zero the original stores into a parameter's slot and reads back is usually a REAL local (`int enter = 0;
+  ... if (key) enter = 1;`) placed there by the allocator, not a pun on the parameter. Modelling it as
+  `float& y = *(float*)&reset` moved two other temps into the wrong slots and spread a constant register into a
+  later chain. With the real locals, RaceMode::PauseMenu went exact with no fakematch, and the natural `if (delta == 1)
+  ... else if (delta == -1)` chain matched (the earlier "1-first spreads ecx=1" finding was an artefact of the pun).
+- Before writing a parameter pun, test the real-local form: declare the local where its first store is, give it a
+  stack home by keeping it live across a call, and let VC6 pick the slot.
+
+- Slot sharing of address-taken locals (SlotStore::LoadRelay, exact): VC6 treats a block-scoped local whose
+  address is taken (an object with a member call, e.g. a cipher) as live to the END OF THE FUNCTION, unless another
+  address-taken local is declared in a later block (even one that is optimised away); then it is live only to the end
+  of its own block and later temps can take its slot. Where a block starts also decides which slots are free when
+  it opens. Lever: move such objects (and the temps around them) into the blocks where they are used; test with
+  small /FAs probe programs, which are cheaper than the real file.

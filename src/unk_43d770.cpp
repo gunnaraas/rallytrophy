@@ -161,7 +161,7 @@ void PlayerNameMenu::Setup(MenuGame* game)
         return;
     }
     m_game = game;
-    iconTexture = *(void**)((BYTE*)game + 0x1390f8);
+    iconTexture = game->flags;
     m_state = 1;
     int row = 0;
     int col = 0;

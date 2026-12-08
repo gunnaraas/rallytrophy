@@ -2385,7 +2385,7 @@ public:
     int FUN_00436250(MenuScreen* screen); // 0x436250: yes/no confirmation dialog, 1 = confirmed
     void FUN_00436ed0();               // 0x436ed0: overlay drawing helper
     void FUN_00437040(int a);          // 0x437040: selection update helper
-    BYTE unk1390c8[0x139470 - 0x1390c8];
+    BYTE unk1390fc[0x139470 - 0x1390fc];
     UIRect* yesRect;                   // 0x139470
     UIRect* noRect;                    // 0x139474
 };
@@ -2525,7 +2525,7 @@ public:
     int FUN_004368a0(MenuScreen* screen); // 0x4368a0: Yes/No confirmation dialog (1 = confirmed)
     void FUN_00436ed0();               // 0x436ed0: draws the dialog background
     void FUN_00437040(int noPresent);  // 0x437040
-    BYTE unk1390c8[0x139470 - 0x1390c8];
+    BYTE unk1390fc[0x139470 - 0x1390fc];
     UIRect* yesRect;                   // 0x139470
     UIRect* noRect;                    // 0x139474
 };

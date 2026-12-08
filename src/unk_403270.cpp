@@ -388,7 +388,7 @@ public:
     int id;                                           // +0x1a14
     BYTE unk1a18[8];
     float unk1a20;
-    int unk1a24;
+    int stageTimes;
     int blk2[10];                                     // +0x1a28
     int unk1a50, unk1a54, unk1a58;
     BYTE unk1a5c[0x1a6c - 0x1a5c];

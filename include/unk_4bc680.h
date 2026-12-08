@@ -21,7 +21,7 @@ public:
     virtual void Sa0(); virtual void Sa4(); virtual void Sa8(); virtual void Sac();
     virtual void SetMatrix(int flag);              // 0xb0 (null matrix)
     virtual void Sb4();
-    virtual void SetMatrix2(void* m, int flag);    // 0xb8
+    virtual void SetMatrix2(void* m, int flag);    // 0xb8 (matrix, flag)
     virtual void Sbc();
     virtual void Sc0(); virtual void Sc4(); virtual void Sc8(); virtual void Scc();
     virtual void Sd0(); virtual void Sd4(); virtual void Sd8(); virtual void Sdc();
@@ -40,11 +40,18 @@ public:
     int frame;                                     // +4
 };
 
+// Owner of a draw item's transform: the 4x4 matrix handed to the renderer sits at +0x60.
+struct QMatrixOwner {
+    char pad[0x60];
+    float world[16];   // +0x60
+};
+
+// One queued draw item (opaque/transparent lists a/b/c of DrawQueueX).
 struct QItem {
     int key;           // 0x0
     char pad[0x10];
     QTexture* tex;     // 0x14
-    void* matrix;      // 0x18
+    QMatrixOwner* matrix; // 0x18 (null = identity)
 };
 
 class CStr {

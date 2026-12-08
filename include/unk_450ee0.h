@@ -56,6 +56,8 @@ public:
     TextRenderer* rankText;            // 0x1390bc: ranking / name text
     BYTE unk1390c0[4];
     TextRenderer* text;                // 0x1390c4
+    BYTE unk1390c8[0x1390f8 - 0x1390c8];
+    Sprite* flags;                     // 0x1390f8: the flag sheet
     // The sound sources start at +0x139224 with a stride of 0x70: [0] move, [1] select, [2] back, [3] limit.
     void Play(int index) { ((GameSound*)((BYTE*)this + 0x139224 + index * 0x70))->FUN_0049b730(); }
 };

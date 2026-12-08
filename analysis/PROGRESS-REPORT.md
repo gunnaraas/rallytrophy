@@ -15,15 +15,15 @@ _Updated 2026-12-08 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 1976 / 2085 (94.77%) | 523,017 / 742,384 (70.45%) |
-| &nbsp;&nbsp;of which C++ | 1963 / 2085 (94.15%) | 516,560 / 742,384 (69.58%) |
+| Byte-exact | 1978 / 2085 (94.87%) | 526,483 / 742,384 (70.92%) |
+| &nbsp;&nbsp;of which C++ | 1965 / 2085 (94.24%) | 520,026 / 742,384 (70.05%) |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 13 | 6,457 |
-| Written, not yet exact | 109 | 219,367 |
+| Written, not yet exact | 107 | 215,901 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     █████████████████████░░░░░░░░░ 69.58% of code bytes
-exact   █████████████████████░░░░░░░░░ 70.45% of code bytes
+C++     █████████████████████░░░░░░░░░ 70.05% of code bytes
+exact   █████████████████████░░░░░░░░░ 70.92% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -54,7 +54,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Track-selection screen | `0x441370`–`0x445e80` | 24 / 25 / 25 | 75.4% | 100.0% | `████████████` |
 | Service-area screen | `0x445e80`–`0x44b930` | 20 / 22 / 22 | 78.0% | 100.0% | `████████████` |
 | Replay menu | `0x44b930`–`0x44d260` | 12 / 12 / 12 | 100.0% | 100.0% | `████████████` |
-| Save-game files | `0x44d260`–`0x44ea60` | 8 / 9 / 9 | 78.3% | 100.0% | `████████████` |
+| Save-game files | `0x44d260`–`0x44ea60` | 9 / 9 / 9 | 100.0% | 100.0% | `████████████` |
 | Slot menu | `0x44ea60`–`0x450ee0` | 12 / 13 / 13 | 63.4% | 100.0% | `████████████` |
 | Sound menu | `0x450ee0`–`0x452380` | 9 / 9 / 9 | 100.0% | 100.0% | `████████████` |
 | Bonus unlocks | `0x452380`–`0x452530` | 5 / 5 / 5 | 100.0% | 100.0% | `████████████` |
@@ -102,7 +102,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Single-player race mode | `0x4807d0`–`0x481390` | 13 / 13 / 13 | 100.0% | 100.0% | `████████████` |
 | Network race mode | `0x481390`–`0x4843e0` | 52 / 53 / 53 | 84.2% | 100.0% | `████████████` |
 | Networking / DirectPlay | `0x4843e0`–`0x4856e0` | 19 / 19 / 19 | 100.0% | 100.0% | `████████████` |
-| Race-mode base class | `0x4856e0`–`0x48f130` | 120 / 124 / 124 | 80.1% | 100.0% | `████████████` |
+| Race-mode base class | `0x4856e0`–`0x48f130` | 121 / 124 / 124 | 85.7% | 100.0% | `████████████` |
 | Replay race mode | `0x48f130`–`0x48f670` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |
 | Ghost race mode | `0x48f670`–`0x48fe20` | 18 / 18 / 18 | 100.0% | 100.0% | `████████████` |
 | Record table (highscores) | `0x48fe20`–`0x490950` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |
