@@ -25,7 +25,7 @@ struct MirrorBody {
     float unka4;                       // 0xa4
     BYTE unka8[0xb0 - 0xa8];
     float unkb0;                       // 0xb0
-    float unkb4;                       // 0xb4
+    float frontZ;                      // 0xb4 (front z offset, as Car::UpdateLights reads it)
     Vec3 unkb8;                        // 0xb8
 };
 

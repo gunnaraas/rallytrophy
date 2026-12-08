@@ -27,7 +27,7 @@ struct MaterialQuad {
     float a, b, c, d;
 };
 
-// Material data of a model node (blend states and colour blocks).
+// Material data of a model node (same layout as Sprite in unk_481390.h, which names no fields) (blend states and colour blocks).
 struct ModelMaterial {
     BYTE unk0[0x18];
     int blend18;                       // 0x18
@@ -105,9 +105,9 @@ struct CarModelView {
     ModelRoot* root;                   // 0xfa0
     ModelTextures* textures;           // 0xfa4
     int texturesLoaded;                // 0xfa8
-    ModelNode* nodes1;                 // 0xfac
+    ModelNode* liveNodes;              // 0xfac (materials in use; rewritten on damage)
     BYTE unkfb0[0x24];
-    ModelNode* nodes2;                 // 0xfd4
+    ModelNode* savedNodes;             // 0xfd4 (intact-model copies restored from)
     BYTE unkfd8[0xedc];
     int cockpit;                       // 0x1eb4
     int damaged;                       // 0x1eb8

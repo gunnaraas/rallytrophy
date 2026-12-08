@@ -84,6 +84,9 @@ inline void SetProjection(RaceDeviceSlots* device, float fov, float nearPlane, f
     __asm fstp dword ptr [eax+4]
 
 // FUNCTION: RALLYTROPHY 0x464c10
+// Builds the mirror camera (eye placed on the car body, axes copied with the forward rows negated, so it looks
+// backwards) into s_view, programs the device with it, initialises the visibility frustum, then restores the
+// caller's `view` matrix and projection.
 // Evaluating eye height through body->m0[17] before declaring the matrix alias reproduces the target's in-place
 // `add eax,0x60` schedule. Exact 645-byte match, 47 relocations.
 void Car::FUN_00464c10(ViewManager* view)
@@ -94,7 +97,7 @@ void Car::FUN_00464c10(ViewManager* view)
     s_view.farPlane = 100.0f;
     MirrorBody* body = car->body;
     Vec3 eye = body->unkb8;
-    eye.z = body->unkb4;
+    eye.z = body->frontZ;
     eye.y = body->unkb0 * 0.85f + body->m0[17] * 0.15f;
     const float* matrix = body->m0;
     const float* point = (const float*)&eye;
@@ -127,6 +130,8 @@ void Car::FUN_00464c10(ViewManager* view)
 }
 
 // FUNCTION: RALLYTROPHY 0x464ea0
+// True when the mirror is enabled and the scene object (flags & 3 clear) has its bounding sphere inside the
+// mirror frustum.
 int MirrorCar::CanSee(MirrorObject* object)
 {
     int visible = 0;
@@ -139,6 +144,8 @@ int MirrorCar::CanSee(MirrorObject* object)
 }
 
 // FUNCTION: RALLYTROPHY 0x464ef0
+// Renders the rear-view mirror: same camera as 0x464c10, then a second scene pass (stage, shadows, lights) into
+// the mirror rectangle of the viewport, restoring the viewport and render states afterwards.
 // Reuse the member expression for eye height before declaring the matrix pointer to get the in-place `add
 // eax,0x60` schedule.
 // History: analysis/history/unk_464ab0.md
@@ -152,7 +159,7 @@ void Car::FUN_00464ef0(float dt)
     s_view.nearPlane = 1.0f;
     s_view.farPlane = 100.0f;
     Vec3 eye = car->body->unkb8;
-    eye.z = car->body->unkb4;
+    eye.z = car->body->frontZ;
     eye.y = car->body->unkb0 * 0.85f + car->body->m0[17] * 0.15f;
     const float* matrix = car->body->m0;
     const float* point = (const float*)&eye;

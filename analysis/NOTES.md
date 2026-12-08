@@ -1534,3 +1534,14 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   (DAT_004e134c) read at each store; literal `0.0f` stores become integer `mov [m], 0` instead.
 - Still open, same function: arms where the original holds a value as an x87 double (width, speed-cap k) only
   reproduce with `double` temps, which is steering until the function is exact.
+
+## Iteration 66 (2026-12-08): x87 square order, constant registers
+
+- VC6 squares the top-of-stack value first in any single-expression `a*a + b*b`, whatever the operand or argument
+  order (arguments of an inline helper load right to left, so they only decide which value sits deeper). To square
+  the deeper value first, compute its square in its own statement inside the inline helper:
+  `double yy = y * y; return yy + z * z;`. Made TrackOwner::AddPoint exact (with `// fakematch:` double temps).
+- A constant the original keeps in a register (`mov ecx,1; cmp eax,ecx; ... mov [m],ecx`) appears when the
+  register's definition dominates only the arms that use it. If the first test is for the other value
+  (`if (delta == -1) ... else if (delta == 1) ...`) VC6 keeps the register local to the chain; a shape whose
+  `ecx = 1` dominates a later chain spreads it there (extra `mov ecx,1` at the join). PauseMenu 1254 -> 24.

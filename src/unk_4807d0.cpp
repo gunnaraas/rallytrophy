@@ -39,6 +39,8 @@ SingleRace::~SingleRace()
 }
 
 // FUNCTION: RALLYTROPHY 0x480830
+// Starts a race: countdown time -3000 ms, intro on, race frozen; resets every car and AI, puts each car on its
+// start slot, makes every AI driver listen to the other players and finally sets the stage's lap count.
 void SingleRace::Slot4(int mode)
 {
     unsigned int i, j, k;
@@ -102,9 +104,12 @@ void SingleRace::Reset(int mode)
 }
 
 // FUNCTION: RALLYTROPHY 0x480a50
+// One race tick: advances the clock (the race starts once running is set, after 10 ticks), then runs the cars in
+// steps of at most 4 ms (player input, collisions between unflagged cars, stage update) and finally lets finished
+// non-local players do their end handling.
 void SingleRace::Update(int dt)
 {
-    unsigned int i, j, k;
+    unsigned int i, j;
     FUN_0048f500();
     unk848++;
     if (unk848 >= 10 && unk44) {
@@ -205,7 +210,7 @@ inline int FloatToInt(float f)
 // History: analysis/history/unk_4807d0.md
 void SingleRace::Slot6()
 {
-    unsigned int i, j, k;
+    unsigned int i;
     DEBUG_LOG("finish race");
     Stage* stage = m_stage;
     int count = stage->unka04;
@@ -289,6 +294,7 @@ void SingleRace::Slot6()
 }
 
 // FUNCTION: RALLYTROPHY 0x481120
+// Draws the race scene (seven draw passes of the base class).
 void SingleRace::Draw()
 {
     FUN_00487200();
@@ -301,6 +307,8 @@ void SingleRace::Draw()
 }
 
 // FUNCTION: RALLYTROPHY 0x481160
+// Finishes a player who has not finished yet: marks the finish time and sends the car back to the checkpoint
+// three before its current one (wrapping). Returns 1 when the player was handled.
 int SingleRace::Slot13(Player* player)
 {
     int result = 0;
@@ -318,6 +326,7 @@ int SingleRace::Slot13(Player* player)
 }
 
 // FUNCTION: RALLYTROPHY 0x4811b0
+// Stores unk844, which Slot4 later passes to every car (FUN_00465e90).
 void SingleRace::SetUnk844(int value)
 {
     unk844 = value;
@@ -327,7 +336,7 @@ void SingleRace::SetUnk844(int value)
 // Assigns the start slots: by the previous result when there is one, else in order and then shuffled.
 void SingleRace::SendGrid(int newRace)
 {
-    unsigned int i, j, k;
+    unsigned int i;
     if (!newRace && (m_players[0]->unk1a5c || m_players[0]->unk1a60)) {
         unsigned int count = m_players.size();
         if (m_players[0]->unk1a5c) {

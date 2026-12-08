@@ -81,11 +81,14 @@ ZoneInfo* ZoneStage::FindZone(const float* p)
 // Vector with an empty destructor and the out-of-line operator- (0x414330); the live copies give the original its EH frame.
 struct TrkVec { float x, y, z; ~TrkVec() {} TrkVec operator-(const TrkVec& o) const; };
 
+// fakematch: y*y is computed into its own statement first so VC6 squares the deeper x87 value (y) before z.
+static __forceinline double SumSq(double z, double y) { double yy = y * y; return yy + z * z; }
+
 // Appends a track point at the body's current position once it is more than 10 units from the last one.
-// NONMATCHING: RALLYTROPHY 0x4149d0 (built ~300 vs orig 324 bytes; orig keeps obj/body in edi/eax and x*x live on the x87 stack across the sqrt, built folds differently and picks other registers; tried local refs, Size() helper, repeated sum expressions, xx temp; 12-03: all 36 term-order permutations of the len2/sqrt expressions, body/m local (shrinks to 313-316), obj alias, TrackPoint* last: no change; 12-03b: size gap closed (322 -> 324) by `100.0f < expr` inside an if-block with the sum written twice (no len2 local, no early return), 261 -> 248 differing bytes; the orig still keeps x*x live across the sqrt and the Size() inline/regalloc differs; also tried 36 compare/sqrt term-order pairs, L2() forceinline helper, double len2; round 2: float/double xx temp with 4 compare x 2 sqrt groupings, !(.. <= 100.0f) form (322), TrackVec& pts ref (300), obj local (251), both (302): none below 248)
-// 12-05 rung 10: 248 -> 126 differing bytes (built 296 vs 324): every integer instruction now matches. Levers: push_back (VC6 vector insert(end(), x): pts.last read through &pts), `int i = n - 1` (lea n*9-9; shl 3 offset kept apart from the base), a `p = pts.first` local for the first access and `pts.first[i]` for the second (base in ebp, no reload after the call), body read once through a local, `tp.index = n` before the memcpy (n in esi, obj in edi), compare summed z, y, x. Left: the sqrt. The original keeps the compare's x*x on the x87 stack and recomputes y*y and z*z from y and z loaded once as values, which VC6 only emits here when y and z are double-converted operands (`xx + Sq(d.z, d.y)` with an inline Sq(double a, double b) gets within one fxch, 325 bytes); plain float forms (72 sum shapes, Len helpers with by-value/ref/float* args, float locals, xx temp) all CSE the whole sum.
-// 12-08 rung 3: 126 -> 4 differing bytes, size exact (324). Levers: inline Sq(double, double) for the y/z part plus a `double xx = d.x * d.x` shared by compare and sqrt (xx stays on the x87 stack across the sqrt), compare written `(float)(z*z + y*y + xx) > 100.0f` (float compare constant, fcomp dword). Left: orig multiplies y*y before z*z (fld st(1)/fmul st,st(2)); built does z*z first, 2 instruction pairs (4 bytes). Tried: Sq arg/body order x4, local double y/z decls x24, compare shapes x20, Sq3 helpers; none flips it. xx/Sq are steering until exact.
-// 2026-12-08 (merge review): not merged, steering for a partial gain (double xx + Sq(double,double) helper: 324/324, 4 differing, y*y/z*z order). Sweeps on that base: 36 compare-term x sqrt-operand orders (best 4) and 36 component-wise d orders (290+, operator- is an out-of-line call) found no exact form.
+// FUNCTION: RALLYTROPHY 0x4149d0
+// Exact through three fakematch shapes: x*x as a shared double, the float-cast compare (fcomp dword), and SumSq
+// computing y*y in its own statement (VC6 otherwise squares the top-of-stack z first). Keeps push_back for the insert.
+// History: analysis/history/unk_414750.md
 void TrackOwner::AddPoint()
 {
     int n = pts.Size();
@@ -95,11 +98,12 @@ void TrackOwner::AddPoint()
     TrkVec pos = {body->m[12], body->m[13], body->m[14]};
     TrackPoint* p = pts.first;
     TrkVec d = pos - *(TrkVec*)p[i].pos;
-    if (d.z * d.z + d.y * d.y + d.x * d.x > 100.0f) {
+    double xx = d.x * d.x;  // fakematch: double temp keeps x*x live on the x87 stack across the sqrt
+    if ((float)(d.z * d.z + d.y * d.y + xx) > 100.0f) {  // fakematch: float cast gives the fcomp dword compare
         TrackPoint tp;
         tp.index = n;
         memcpy(&tp, o->body->m, 0x40);
-        tp.distance = (float)sqrt(d.x * d.x + d.y * d.y + d.z * d.z) + pts.first[i].distance;
+        tp.distance = (float)sqrt(xx + SumSq(d.z, d.y)) + pts.first[i].distance;
         pts.push_back(tp);
     }
 }

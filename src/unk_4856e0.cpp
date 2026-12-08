@@ -1675,6 +1675,7 @@ extern float DAT_0057ba00, DAT_0057ba04;   // mouse position
 extern int DAT_0057ba20, DAT_0057ba24;     // left / right button pressed
 
 // NONMATCHING: RALLYTROPHY 0x48cf80
+// 2026-12-08 (rung 10, o2): the missing byte is the original's `mov ecx,1` constant register (cmp/mov/store 3 bytes shorter, mov 5 longer). Any chain-1 shape whose `ecx=1` def dominates the -1 arm (goto tail `if (delta != 1) {if (delta == -1) {..; goto} delta = 1; unk24c = 1; goto} unk24c = 1;`, unsigned switch, 3-arm if) makes VC6 extend the register into the second chain (`mov ecx,1` at the join, 2150 bytes); the 1.00 build (0x487da0) shows exactly that 3-arm shape. Only a -1-first test keeps it local: this 3-arm form (and a signed switch, 27) gives 2145 bytes, 1254 -> 24 differing. Left: the original tests 1 before -1 with the def on top, plus the allocator/$T temps in noRestart's slot (ours reset's). ~105 forms: inline helper, `int one`, do/while(0), flags, dead arm stores, 1u/char casts change nothing.
 // 2026-12-06 (rung 10, t1): the 1.00 log `curstage/numstages %i/%i` (time, best) restored in the case-0 label branch (byte-neutral); delta tail now `if (delta == 1 || delta != -1) { unk24c = delta = 1; } else { unk24c = 2; }` (same compare order as the original, no goto): 2148 -> 2144 bytes (orig 2145), 7 norm insdiff lines. Left: the original loads the constant 1 into ecx before the compare (`mov ecx,1; cmp eax,ecx; ... mov eax,ecx; mov [24c],ecx`), ours keeps imm and stores from eax. Also no change: `delta = unk24c = 1` order, `delta = 1; unk24c = delta`, ternary (125), reversed arms.
 // 2026-11-18: 35 more forms on the hidden-first delta chain, none beats 7 norm / 187 raw (raw is mostly a 1-byte jump shift): nested-if `if (delta != -1) {if (delta != 1) delta = 1; unk24c = delta;} else unk24c = 2` 15, `delta == -1 ? ... : else {if (delta != 1) delta = 1; unk24c = delta;}` 9 (stores eax, order of compares swapped), ternary/if-else after `if (delta != 1 && delta != -1) delta = 1` 127/21, switch fallthrough 15, goto tail storing delta 7 (stores eax, const stays immediate), `int one = 1` temps (cmp/assign/store) 7-12, extra 4th use of 1 7-9. The constant never leaves immediates; the value in eax is shared instead of ecx.
 // 2026-11-18: `float& y = *(float*)&reset;` at function top and the dead store written `y = 0.0f;` (was `reset = 0;`) keeps the zero in the parameter slot and `enter` reads it back: 23 -> 7 insdiff lines, 2134 -> 2148 bytes (orig 2145). Left: the delta chain keeps the constant 1 in ecx (orig `mov ecx,1; cmp eax,ecx; ... mov eax,ecx; mov [24c],ecx`); ~28 forms (separate arms 12, switch 8, `unk24c = delta` tails 7-12, ternary 130) either lose the shared tail or get no register.
@@ -1739,10 +1740,13 @@ int RaceMode::PauseMenu(int reset, int noRestart)
             unk24c = 0;
         }
         if (!showFirst && unk24c == 0) {
-            if (delta == 1 || delta != -1) {
-                unk24c = delta = 1;
-            } else {
+            if (delta == -1) {
                 unk24c = 2;
+            } else if (delta == 1) {
+                unk24c = 1;
+            } else {
+                delta = 1;
+                unk24c = 1;
             }
         }
         bool move = true;
