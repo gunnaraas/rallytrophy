@@ -517,15 +517,16 @@ inline float G2_NormLen(float* p)
 // Pass 2026-11-13: 396 -> 342 insns differ, size 3492 -> 3505 (loop walks cam with cp++, G2_NormLen keeps the view-8 sqrt live (fdiv form), matrix declared after savedPos stores, trace declared before cam, c built member-wise with member-wise sph.center; still open: d/c fp-forwarding order of c.y/c.z adds, trace/cam esi/ebx swap, frame slots of pos/matrix/this).
 // Pass 2026-12-06 (rung 10): 3505 -> 3486 bytes (orig 3489), 513 -> 402 differing lines. The inline-asm blocks name the live locals directly (G2_CROSS_OF(row0, row2, up): the original's asm operands are the row/up variables in their own frame slots, not per-block a/b/dst copies, which cost ~20 bytes); view 6 builds row2 from float components (fld/fst, not an int struct copy) then subtracts pos; trans/mtx/point/result declared in the original's slot order; savedPos x,z,y then dt. Still open: dt/matrix/trans frame slots ([ebp+8] reuse), early y load in the prologue, view-8 normalise, look-at crosses (not yet converted to named operands).
 // 2026-12-06 merge review: view 6 spells its rows uniformly as &V->matrix[0/4/8] (404 norm lines); the agent's `row0 = matrix` (the local alias) with rows 1-2 via V->matrix gave 402, and all three via the local alias 710.
+// 2026-12-08 (iteration 81, ~70 compiles): 406 -> 324 insdiff lines, 2473 -> 2042 differing bytes, size 3493. Prologue and zone-block asm operands now match: `matrix` declared before `V->dt = dt` (keeps the dt slot [ebp+8] free for the first asm operand local `trans`, as in the original), trans/mtx/point/result declared in that order, zoneFov read before the camPos copies, look-at tail rows via the `matrix` local. No effect: renaming matrix/pos, V->pos instead of pos, trace/cam declaration order (trace late gives cam=esi). Open: zoneFov should be fld/fstp (x87) not an int copy; chase block cam=ebx/trace=esi (trace lea after the loop); local.z/y sphere/d x87 order.
 #define V ((G2_View*)this)
 void ViewManager::FUN_00456b10(float dt)
 {
+    float* matrix = V->matrix;
+    V->dt = dt;
     float* pos = (float*)&V->pos;
     V->savedPos.x = pos[0];
     V->savedPos.z = pos[2];
     V->savedPos.y = pos[1];
-    V->dt = dt;
-    float* matrix = V->matrix;
     memcpy(V->prevMatrix, matrix, sizeof(V->matrix));
     if (V->flag1e0) {
         V->flag134 = 0;
@@ -551,16 +552,16 @@ void ViewManager::FUN_00456b10(float dt)
         local.z = body->unkb4 * 0.75f + body->unka8 * 0.25f;
         local.y = body->unkb0 * 0.8f + body->unka4 * 0.2f;
         {
-            const float* point = (const float*)&local;
             const float* trans = (const float*)&body->pos;
             const float* mtx = body->matrix;
+            const float* point = (const float*)&local;
             float* result = (float*)&V->target;
             G2_TRANSFORM_ADD();
         }
+        float zoneFov = G2_PassFloat(V->zone->fov);
         V->camPos.x = V->zone->pos.x;
         V->camPos.y = V->zone->pos.y;
         V->camPos.z = V->zone->pos.z;
-        float zoneFov = G2_PassFloat(V->zone->fov);
         V->fov = zoneFov;
         if (V->flag130) {
             Vec3 d(V->target);
@@ -762,9 +763,9 @@ void ViewManager::FUN_00456b10(float dt)
         pos[0] = V->camPos.x;
         pos[1] = V->camPos.y;
         pos[2] = V->camPos.z;
-        float* row0 = &V->matrix[0];
-        float* row1 = &V->matrix[4];
-        float* row2 = &V->matrix[8];
+        float* row0 = &matrix[0];
+        float* row1 = &matrix[4];
+        float* row2 = &matrix[8];
         *(Vec3*)row2 = V->target;
         float up[3];
         up[0] = 0.0f;

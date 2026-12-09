@@ -273,6 +273,7 @@ static __forceinline C_Profile* ProfileOf(void* game) { return *(C_Profile**)((B
 // Tried 2026-11-13: shared C_Profile* pr for the two Enter-save calls (size 3391->3386, -17 insns), AssignInline min() as lim<m (-3); no gain: ptr-form/goto-with-lt (frame +8, regalloc shift), if/else swaps, bad/ok flag forms, AppendChar store forms, n=len-1 forms. Remaining: Esc/reject head+tail split (orig has a real join: head 'lea;mov editing;lea' then shared tail), reject blocks laid out after success (je stub).
 // Tried 2026-12-06 (rung 10, Sonnet): C_PROFILE as a forceinline ProfileOf(m_game) helper evaluates the object before the arguments like the original (drops the shared `pr`, which had only offset the size); backspace length read through the typed labels[m_selected].text.length() (original reads len via the label base, then adds 0x20: dec/js). Instruction-diff lines 108 -> 73 but size 3386 -> 3394 (cancel blocks). No gain: `!= done/wait` (test, folded), `== 0` with swapped if/else (same code), AppendChar ptr+len spellings (orig loads len first), plain/lt/volatile Esc x reject forms: any `lt` local in the two reject sites merges Esc fully into reject 1 (3362 bytes); orig merges only the push/call tail (Esc head uses ecx as temp, reject heads eax).
 // Tried 2026-12-08 (rung 3): a flag (`int ok = 1; if (kind > 0 && F(this) == 0) ok = 0; if (ok) {save} else {reject}`) lays the reject blocks out AFTER the save (je stub, the original's order; any if/else/goto/&&/|| spelling gives reject-first), which lets reject 1 jump into the Esc tail like the original; reject forms `editing = 0; C_Str* lt = ...; lt->Assign(...)` (this first, store first) and the same for Esc, no volatile; `C_Str* le = ...; le->Erase(0, npos)` for the empty-slot erase. 3394 -> 3384 bytes, differing bytes 1950 -> 237 (insdiff lines 71 -> 21). Left: `cmp eax,ebx` vs `test eax,eax` after FUN_00436250 (== done / == wait change nothing), register swap (edx/ecx) in the editing=1 saved assign, byte-store operand order [eax+esi] in AppendChar/ResizeA, one x87-free AppendChar load order.
+// Tried 2026-12-08 (rung 1, j1): `int ok = 0; if (kind > 0) ok = F(this); else ok = 1;` at the first Enter site gives `cmp eax,ebx` (a `== 0` test inside the flag condition, a zero local, done/wait/dir all fold to `test`; `== first` compares to a stack slot); `const std::string& src = labels[m_selected].text; C_STR(saved)->Assign(src, 0, npos)` fixes the edx/ecx swap and the [eax+esi] store orders (237 -> 223). Left: AppendChar `ptr + len` (orig: mov eax,len; mov edx,ptr; add edx,eax; ours folds the ptr load into the add, -2 bytes); ptr+(int)len, len+ptr, &ptr[len], local copies, End()/Size() helpers, n-len count (+36 bytes), ptr+(n-1) all no gain.
 // original: FUN_0044ed90
 int SlotMenu::Frame()
 {
@@ -342,9 +343,11 @@ int SlotMenu::Frame()
             } else if (m_selected >= 2 && m_selected <= 9) {
                 if (editing) {
                     if (labels[m_selected].text.length() > 0) {
-                        int ok = 1;
-                        if (records[m_selected - 2].kind > 0 && ((C_Game*)m_game)->FUN_00436250(this) == 0) {
-                            ok = 0;
+                        int ok = 0;
+                        if (records[m_selected - 2].kind > 0) {
+                            ok = ((C_Game*)m_game)->FUN_00436250(this);
+                        } else {
+                            ok = 1;
                         }
                         if (ok) {
                             strcpy(records[m_selected - 2].name, labels[m_selected].text.c_str());
@@ -360,7 +363,8 @@ int SlotMenu::Frame()
                     }
                 } else {
                     editing = 1;
-                    C_ASSIGN(saved, labels[m_selected].text);
+                    const std::string& src = labels[m_selected].text;
+                    C_STR(saved)->Assign(src, 0, std::string::npos);
                     if (records[m_selected - 2].kind == 0) {
                         C_Str* le = C_STR(labels[m_selected].text);
                         le->Erase(0, std::string::npos);
@@ -418,9 +422,11 @@ int SlotMenu::Frame()
             if (hit != -1) {
                 if (editing) {
                     if (labels[m_selected].text.length() > 0) {
-                        int ok = 1;
-                        if (records[m_selected - 2].kind > 0 && ((C_Game*)m_game)->FUN_00436250(this) == 0) {
-                            ok = 0;
+                        int ok = 0;
+                        if (records[m_selected - 2].kind > 0) {
+                            ok = ((C_Game*)m_game)->FUN_00436250(this);
+                        } else {
+                            ok = 1;
                         }
                         if (ok) {
                             strcpy(records[m_selected - 2].name, labels[m_selected].text.c_str());

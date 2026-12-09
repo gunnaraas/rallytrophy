@@ -1718,3 +1718,17 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   0x491e20 x2, 0x495080); the inline-asm count is 34 -> 31.
 - A loop step written as `r1 = r + 1; ... r = r1;` closes TrackSelectMenu::Setup's size gap (4672 -> 4683) but is a
   duplicate variable (steering): not merged, recorded as a lead.
+
+## Iteration 81 (2026-12-08): small register levers
+
+- A compare against a register zero (`cmp eax,ebx` instead of `test eax,eax`) came from assigning the call result
+  to a flag initialised to 0: `int ok = 0; if (kind > 0) ok = F(this); else ok = 1;` (SlotMenu::Frame 237 -> 223).
+- `const std::string& src = member; C_STR(dst)->Assign(src, 0, npos)` fixed an edx/ecx swap in a hand-expanded
+  string assign.
+- Declaring a member-array pointer local (`float* matrix = V->matrix;`) before the first store frees that
+  parameter's slot for later locals (ViewManager 0x456b10 2473 -> 2042 differing); reading a source field before
+  the stores that follow it in the original (zoneFov before the camPos copies) is also safe when they are
+  different objects.
+- Open leads (no natural form found): the original keeps a pointer local in memory across calls where ours keeps it
+  in a register (ConvertImageFormat `src`, CarObject ctor's material iterator, StageScene::LoadEffect `kind`): only
+  `volatile` or an alias reproduces it, which is steering.

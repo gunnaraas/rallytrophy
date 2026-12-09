@@ -367,6 +367,7 @@ static __forceinline float Row(const ScenePoint& d, const float* m) { return d.x
 // recompute and `fstp`), the final test as `if (u*u + v*v > w*w*K) {} else mask |= bit`, and a `switch (kind) { case 1; case 2 }` in the
 // flag-4 loop (dec/je/dec/jne). Left: the original keeps the mask in [esp+0x10] and `end` in ebx (ours: mask in ebx, end reloaded from
 // [esp+0x18], frame slots shifted 4); address-taken mask via pointer/array/struct/volatile, declaration order, extra refs: no effect or steering.
+// 2026-12-08 (iteration 81, ~30 compiles): 991 vs 997 and 691 unchanged. No effect: end-first load order (end lands in edx, worse), per-branch it/end/mask locals, `<`/swapped compare, const end, late mask init, SetBit(mask&/ptr)/Or(value) helpers (all fold to register or), int mask/bit, extra end refs (early return, in-loop test: worse).
 unsigned int __fastcall SpecialsMask(SceneNode* node)
 {
     DrawContext* ctx = DAT_00581de4;
