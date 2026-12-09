@@ -2293,3 +2293,121 @@ natural code:
   the original keeps minutes/10 in a register before the ones idiv; ~16 forms), unk_4ba440's `1.0f / (*p + 0)` (VC6
   keeps len in a register; a `this` alias reaches size but fdiv not fdivr), unk_414750 AddPoint's x*x double temp and
   float-cast compare (natural forms CSE the squares the original recomputes; ~35 forms).
+
+## Iteration 115 (2026-12-09): rung 1 second pass with today's levers, no gain
+
+- Six size-exact near misses (CarLight::Render 11, Tri3::Overlap 14, SnowFall::InitParticles 15, FUN_004b3470 16,
+  SkidMarks::AddSegment 20, FUN_004ad1d0 21) re-tried with volatile members, the call fence, double/accumulated
+  sums and the inline budget: none moved. Their residues are x87 commutative operand order, int load/store placement
+  between x87 ops, and frame-slot numbering; none involves a member reload, a fenced call or an inline helper, so
+  the iteration-112..114 levers do not reach them.
+- FUN_004b3470: `double ratio` + a `static const float one` and `(float)inv` on u.x only reach 6 differing (all
+  steering, not kept). The last three hunks load `u` first in u.z*ap.z, u.y*ap.y, u.x*ac.x: VC6 canonicalises every
+  written order, so the lead is how `u` is produced/typed (a normalised-vector helper returning a value).
+
+## Iteration 116 (2026-12-09): rung 2 second pass (size gaps)
+
+- MeshSetLoader::Load 0x401cf0: insdiff 349 -> 128 lines with two natural changes: MsgError::Copy no longer pre-zeroes
+  ptr/len/res before Tidy(false) (Tidy sets them; the original has no such stores), and the vertex loop is
+  `for (; m > 0; m--)` like the first loop instead of `if (m > 0) do ... while (--m)`. Left: this in ebp (original
+  esi), `count += n` as load/add/store, the walking pointer's base offset in the b group.
+- AIDriver::FUN_0049c130: ehmap shows 8 destructible objects (nearest, A, B, C, D, flat, one shared n, Q); `flat`
+  and a single `ScenePoint n` reused for n1/n2/n3 reproduce the original's EH states (insdiff 292 -> 288). Left: P
+  shares n's slot in the original, and n.y*n.y stays in d1s.
+- RaceMode::FUN_0048b080: 274 -> 84 lines reached only with steering (one-use SetPoints setter, one-use rank-loop
+  `Player* p`, `(*pp)->` reads, `int done` declared between sx and sy); not exact, not merged. Left: header Prints
+  2/3 `push ebp` flags and row-loop scratch registers.
+- No gain: RasteriseObject (h memory-homed in the original, no source reason found), Car::FUN_00453940 (H_Cross must
+  stay inline asm: the header documents the original's asm body; a C++ cross is 5438 bytes / 1644 lines),
+  FUN_004ac920 (only the y-loop edi plumbing is left: the original merges the height copy into the loop tail).
+
+## Iteration 117 (2026-12-09): rung 2 second pass, natural line-count gains
+
+- Screen1378::Slot3 0x43b1d0: insdiff 1394 -> 885 (4962 bytes of 5003, was 5009). One shared FUN_00405380(msg) call for
+  the two lobby-row texts (the original calls it once), `case 2:` instead of `default:` (the original tests all three
+  values with sub/dec/dec), loop-local `for (int i ...)` with `text` loaded right after `big` (zero pooled in ebx, this
+  in ebp as in the original), `Color white(0xffffffff)`. A one-use `int sel = (j == m_selected)` gave 878 (steering,
+  not merged). Left: frame 0xa4 vs 0xb8, case 1's host branches merged by VC6, the lobby loop's ping-field pointer.
+- Sky::Update 0x475eb0: size-exact (1437 -> 1441), 538 -> 256 differing: `double tx = s * prev;` (tx held on the x87
+  stack across cos/sin). Left: camera/this register swap, `fst s` + ty over s's slot.
+- Stage::FUN_00417540 0x417540: 380 -> 320 lines with natural changes (ov/o2 per branch, zero stores after the DIR
+  copy, split lerp); int-bit copies of float fields reach 290 but are puns (not merged).
+- CarEmitterC::Render 0x47b730: sum lines after the normal zero stores (1585 -> 1438 differing, 66 -> 62 lines).
+  Steering variant (scale assigned inside the ?: arms with an inline LensView helper) is size-exact at 143 differing /
+  16 lines; a natural spelling of "assign inside each arm" is the lead.
+- ConvertImageFormat 0x4ab010: fmt0 loop body equals the original with the pointer advanced in the for-step (341 ->
+  340). ColModel ctor: no gain (the second new[] size is CSE'd by ours, recomputed by the original).
+
+## Iteration 118 (2026-12-09): rung 3 second pass (least-tried), two exact
+
+- Config::ParseString 0x405670 EXACT: two discarded `m_entries.size()` calls before the first throw (fakematch, the
+  same inline-budget ballast as Config::Validate) leave the second throw's filename temp an out-of-line assign().
+  One call does nothing; two after the erase/loop give the size but not the bytes; three cut too much.
+- SpecialsMask 0x4b3050 EXACT. New lever, **reference-count ranking**: VC6 ranks register candidates by source
+  reference counts before it merges identical tails. Six `mask |= bit` statements made mask win ebx; the original's
+  layout has five (kind 1 shares the inner-sphere `or`), so mask lives on the stack and `end` gets ebx. Fakematch
+  pieces: no `end` local (loop reads m_end), `goto hit` into the shared `or`, and `k = kind - 1; if (k == 0) goto
+  hit; switch (k) { case 1: }` for the original's dec/je/dec/jne. When the original spills a variable ours keeps in a
+  register, count its references.
+- FUN_004a2270 (WinMain setup): 461/461, 265 -> 1 differing byte, natural: the adapter loop with the count test at the
+  top (`for (;;) { if (j >= count) return 0; ... j++; }`) keeps the early epilogue apart. Left: the jle for an empty
+  list jumps to the miss clone, the original to the early epilogue.
+- T_56b0b0::ReleaseSample 0x499340: 58 -> 21 insdiff lines, natural single exit through `Sample* result` (sample in ebp
+  like the original). Steered variant (local head, Remove expanded) is size-exact at 16 lines; left: the dec temp in edi.
+- No gain: File::OpenArchiveEntry (the original pushes ebx at entry, ours inside the slash block), RespBody::Respond
+  (the sqrt block and loop-1 flag if/else reproduce locally but shift later hunks; induction-pointer bases differ).
+
+## Iteration 119 (2026-12-09): rung 3 (least-tried), natural line-count gains
+
+- StageScreen::Layout 0x421fa0: size-exact (4116 -> 4128), insdiff 115 -> 46. AppendCopy (char_traits::copy form)
+  for both row appends, `Color rc; ... rc = Color(...)` (EH state 0xc as the original), case 2 colour tail as if/else
+  with one SetColorObj per arm, DAT_00508c08 declared as a Color object (spinner argument without a temporary: no
+  extra EH state), SetScale for the 0.75 pair. Left: avail Print wants `text` but adding a reference flips registers.
+- AIDriver::FUN_0049d970: insdiff 245 -> 100, 1847 -> 1309 differing. Register ranking again: reading
+  owner->unk1a7c directly for the two At() calls and storing `index` later (where the original stores it) demotes
+  index from ebx, so `&seg->unk28[n]` is CSE'd into ebx as in the original.
+- U40A850Body::FUN_0041fc60: insdiff 296 -> 219. Reading members through local `const float*` row pointers flips
+  VC6's operand order to the original's `fld local; fmul member`; accumulated sums z, y, x.
+- No gain: Mat4Local::Multiply (ebp frame, likely hand asm like its Mat4 neighbours), U40A850Prop::Fn (volatile i
+  gives 214 lines, steering), Car::ProcessContacts (original loads look alias-blocked behind stores).
+
+## Iteration 120 (2026-12-09): rung 3 + two near misses, one exact
+
+- T_56b0b0::ReleaseSample 0x499340 EXACT: register ranking again. On top of the iteration-118 size-exact variant (head
+  cached in a local, Remove expanded in place), `int refs = --sample->refs;` before `Sample* result = sample;` gives
+  the decrement temp one more source reference and VC6 ranks it into edi like the original. Both pieces fakematch.
+- ParallelShadow::ProjectMeshes 0x471ab0: insdiff 234 -> 201 (1126 -> 1110 differing), natural: face indexed per
+  iteration, the vertex counters incremented in the original's order, EmitVertex taking the WORD index.
+- AIDriver::FUN_0049e3d0: 1731 -> 1667 differing (unk48.y store after side.y as in the original); a one-use
+  `following` temp re-pairs the arms (86 insdiff lines) but is steering, not merged.
+- NetRace::ServiceNetwork: steered variant 1898/1898 bytes, 164 differing, 10 lines (do/while(0) around the chat
+  block for the zero register, NameKey value copy, int temps for BYTE fields, messages[20]); its natural part alone
+  is worse (144 vs 124 lines), so the source is unchanged.
+- StageGrid::FillCells: diag sum accumulated (1 byte). WinMain setup: still 1 byte (the empty-list jle target).
+
+## Iteration 121 (2026-12-09): rung 3 + two near misses, no exact
+
+- NetRace::ServiceNetwork 0x4831c0: natural 124 -> 116 lines (the text struct's wide buffer is 0x100 WCHARs, which
+  explains the original's 0x390 frame; message.sub stored before message.type; the host loop has its own index; one
+  function-scope BufferDesc/handle shared by the three late blocks, block-local ones in the chat and name blocks:
+  the original's exact slot layout). The steered variant (iteration 120 steering + these) is 1898/1898 bytes,
+  22 differing, 2 insdiff lines: only the name[0] store sinks below the SendTo pushes.
+- CarEmitterC::Render: steered variant 2113 bytes, 100 differing, 14 lines (pos declared inside the depth block);
+  left: lens copy load rotation and the x depth term operand order. Source unchanged.
+- No gain: ShadowUpdater::Update (original spills g2/g4/len/z: frame 16 bytes larger), SweepQuery::Cast (first/this/
+  begin register ranking; two basins), Car::UpdateWheelContact (hit-array IV base .z in the original), CityLight::
+  Render (the original CSEs -sn across the first DrawQuad and stores it twice). Dead FlareSet helper removed.
+
+## Iteration 122 (2026-12-09): near-exact follow-up (Opus) + rung 3; one exact
+
+- NetRace::ServiceNetwork 0x4831c0 EXACT (Opus, ~24 compiles): the last store (name[0] into the message, right after
+  its load) comes from two plain memcpys: `memcpy(message.name, RandomName(8), 8)` then `memcpy(&player->unk1830,
+  message.name, 8)`. The source may alias the address-taken message, so VC6 cannot sink the first store; the player
+  stores reuse the registers. Remaining steering (all needed, tagged): do/while(0) chat wrapper (zero register),
+  one-use peer/id locals, int temps for the BYTE message fields.
+- ColBody::Collide: 706 -> 638 lines, 2927 -> 2481 differing, natural (plane-3 normal and plane-0 distance via ax/az
+  member reads give VC6 more references to ax/az: &ax in edi and the entry zero in eax as the original; Record()
+  helper for the six hit stores).
+- No gain (history lines only): CarObject ctor (node kept in edi, the original keeps it in memory), FUN_004ab910 (the
+  original's zero register is live across PoolAlloc: a zero use before the call), Car::FUN_0045cc30 (re-reading the
+  spring top gives the size but reshapes the sqrt tree). U40A850Body 0x41d7d0: agent stopped at wrap-up, not merged.

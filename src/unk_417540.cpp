@@ -112,6 +112,10 @@ struct V24 {
 // 2026-12-06 (vector sweep, not kept): V24 as std::vector<E24> (size() only) is byte-identical (1961); also indexing the records through vec[i] / E24& / vec.first[i] instead of F(0x13ac)+off: 1961 -> 1990, 2337 -> 2342 bytes.
 // 2026-12-06 rung 10 (not kept, ~35 compiles): the original (and 1.00) store local30 = 0 right after `xor edi,edi` before the mode test, so `int local30 = 0;` at block top fixes hunk 1 (1961 -> 1901 bytes) but grows to 2346 bytes / 475 insns (base 2337 / 460); `float best = r2; best *= DAT_004e1330;` fixes the fld/fmul order of best (-6 insns); Length() as `(a*a + b*b) + c*c` -2. No effect: REC as typed E24 index, record test via r/r0/inline, px/pz as AVec POD copy (px/pz live in the n2 slots in the original, frame 0x90 vs ours 0x98), decl order of px/pz/r2/best/off, p inside the if, zero-store chain. Moving the 0x139c/0x13a0/0x1394 zero stores after the DIR copy matches the store order (460 -> 454) but would change DIR.y semantics: the original loads y before the zero store.
 // 2026-12-08 iteration 92 (struct pass, ~62 compiles, insdiff --norm 462 -> 410, 2337 -> 2342 bytes, orig 2332): `int local30 = 0;` at block top; `F(0x13a0) = F(0x13a0) - (float)floor(F(0x13a0))` after the phase add (gives the real float ph slot [ebp+0x10] with fst/fst and the unrounded floor argument, -36 insns); `if (r[6] < f5)` without the f4 temp (-14); trace->sphere stored as F(0x13e4); `i++, off += 0x24` in the for header (-4); p declared inside the record test. No effect: moving the 1374/13ec compare (CSE of the constant 1 into edi remains: `!(F(0x13ec)-1)` or a bool store hides it, -12, steering not kept), local30 decl positions, sph store order, car as repeated expression (worse), Length() forms, f4 <= / > rate branch (compiler normalises), r0 index forms. Left: car/local30/px slots (original car lowest at ebp-0x90, ours frame 0x98), DIR copy via eax pointer, tail lo/hi/sphere schedule, POS.z += operand order. (Merge review 2026-12-08: `trace->sphere = &sph` kept typed instead of the raw F(0x13e4) store, and the compare written `r[6] < f5` (the agent's `!(f5 <= r[6])` differs for NaN); both cost nothing: 2339 bytes, insdiff --norm 410.)
+// 2026-12-09 iteration 117 rung 2b (~48 compiles, insdiff --norm 380 -> 290, 2339 -> 2345 bytes, orig 2332): kept: obj+0x14..0x1c position copied as int bits (380 -> 360; an AVec copy from POS re-bases the whole function, 2248 bytes/553), ov/o2 pointers declared inside each branch so their lea is just in time (360 -> 306), o2 copied as ints (neutral), zero stores 139c/13a0 moved after the DIR statement (2349 -> 2345), lerp split as `(1-f4)*F238; rate += f4*F234` (-4), rate = F234/F238 as int-bit copies (-12). No effect: DIR via pointer/chained operator=/DirOf() helper (copy gets fused, 2311 bytes, or unchanged), call fence on hi.z / sph.r (float& accessors, At(), AddZ member, hi += AVec: lea edi,[esi+0x13b8] and the Erase argument loads still hoist into the lo/hi x87 chain), sph x/y/z stores after hi, `f4 <= F244` / `F244 >= f4` / `!(f4 > F244)` (VC6 normalises, lerp stays first and compares F244 against f4), off+0x20 / BYTE* record test. Left: lea/Erase hoist (+62/-53 bytes), DIR copy through eax from the first store, loop head registers, volatile members not tried (no member is reloaded where ours caches).
+// Merge review 2026-12-09: the int-bit copies of rate and of the obj+0x14..0x1c position (380 -> 290 with them) are type
+// puns (steering) and were NOT merged; the natural part (ov/o2 scoped per branch, the 0x139c/0x13a0 zero stores after
+// the DIR copy, the split lerp) is merged: 2345 bytes, insdiff --norm 380 -> 320 lines.
 void Stage::FUN_00417540(Player* player, int time, int dt)
 {
     int car = *(int*)((BYTE*)player + 0x28);
@@ -168,11 +172,11 @@ void Stage::FUN_00417540(Player* player, int time, int dt)
             F(0x1380, float) = r[2];
             F(0x1370, int) = local30;
             F(0x137c, float) = r[1];
-            F(0x139c, int) = 0;
-            F(0x13a0, int) = 0;
             F(0x1394, int) = 0;
             *(AnimVec*)&DIR = *(AVec*)&r[3];
             DIR -= *(AVec*)&r[0];
+            F(0x139c, int) = 0;
+            F(0x13a0, int) = 0;
             F(0x136c, unsigned int) = idx;
             F(0x1374, int) = 1;
             float up[3];
@@ -205,8 +209,10 @@ tail:
         f4 = (float)sqrt(f4);
         if (f4 < F(0x244, float) + F(0x244, float)) {
             if (f4 > F(0x244, float)) {
-                f4 = (f4 - F(0x244, float)) / F(0x244, float);
-                rate = f4 * F(0x234, float) + (DAT_004e1348 - f4) * F(0x238, float);
+                f4 = f4 - F(0x244, float);
+                f4 = f4 / F(0x244, float);
+                rate = (DAT_004e1348 - f4) * F(0x238, float);
+                rate += f4 * F(0x234, float);
             } else {
                 rate = F(0x238, float);
             }
@@ -284,9 +290,9 @@ tail:
         float h2 = ((AnimalTrace*)trace)->Cast(0.1f, &b.x, &down.x, &n2.x, 0);
         ((AnimalPart*)F(0x13a4, int))->SetColour(F(0x13a0, float));
 
-        float* ov = (float*)(obj + 0x40);
-        float* o2 = (float*)(obj + 0x20);
         if (h1 < DAT_004e1348 && h2 < DAT_004e1348) {
+            float* ov = (float*)(obj + 0x40);
+            float* o2 = (float*)(obj + 0x20);
             *(AVec*)ov = n1;
             *(AVec*)ov -= n2;
             float q = ((AVec*)ov)->x * ((AVec*)ov)->x;
@@ -301,6 +307,8 @@ tail:
             *(float*)(obj + 0x18) = (n2.y + n1.y) * DAT_004e138c;
             return;
         }
+        float* ov = (float*)(obj + 0x40);
+        float* o2 = (float*)(obj + 0x20);
         *(AVec*)ov = DIR;
         *(AVec*)o2 = *(AVec*)&F(0x1384, float);
         AnimCross(ov, o2, (float*)(obj + 0x30));

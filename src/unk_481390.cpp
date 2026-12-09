@@ -994,45 +994,19 @@ int NetRace::GetUnk844()
     return unk844;
 }
 
-// NONMATCHING: RALLYTROPHY 0x4831c0
+// FUNCTION: RALLYTROPHY 0x4831c0
 // Per-frame network service: removes dropped players, sends the chat line,
 // the host's player list, state, clock corrections and name handshakes.
-// Close (1924 vs 1898 bytes): control flow and call sequence match; what
-// differs is `this` in ebp instead of ebx (so the original's cached zero
-// register is lost), the stack layout (frame 0x568 vs 0x390: the original
-// overlaps the message arrays with the ansi/wide buffers) and the 0x1c/0x24
-// temps. Tried inline_depth, auto_inline, local references: no effect.
-// Tried 2026-10-30 night: !x/else restructure of the Close arm, volatile/plain/dead-store zero locals (VC6 folds them, original caches xor ebp,ebp), self volatile, peer uncached, loop forms, union overlay of ansi/wide with message arrays (frame 0x368, 320 insns); all stay ~323 because this stays in ebp.
-// Tried 2026-11-01 re-pass: 9 variants of a volatile/plain/pointer-read zero local `z` (function top, before UpdateMessages, before the chat block, before the host loop) used for the unk858/860/85c compares and stores, SendTo/DestroyPeer zero args, plus self volatile; all 323-346 insns differ (323 best), `this` stays in ebp, so no improvement.
-// 2026-11-11: frame 0x568 -> 0x36c (original 0x390) and 1924 -> 1918 bytes by following the stack-slot sharing
-// rule (NOTES "Stack slot sharing"): ansi/wide as one 0x200-byte struct (shares the 0x2e8 player-info slot, as
-// the original's addresses esp+0xa0 / esp+0x1a0 show), MsgState messages[8] (the original keeps it at the chat
-// line's 0x50 slot), and a BufferDesc/handle per sending block. Still 0x24 short, and `this` is in ebp, not ebx.
-// 2026-11-13: 330 -> 196 insns differ (this now in ebx like the original): the unk860/unk85c send loops read
-// m_players[i]->field directly (original reloads the element after each message byte store) and the clock loop
-// counts down from a hoisted size (no per-iteration size()/bounds check). Still missing: the original caches a
-// zero register (xor ebp,ebp) from the chat block through the host loop; we only cache it in sub-ranges.
-// 2026-12-06 rung 10 (Sonnet, ~55 compiles, no byte change; still 1929 vs 1898, 350 normalised diff lines): the 1.00 twin starts at
-// 0x47efb0's function head (v100.py mis-locates it; real head ~0x47ed00..0x47f360, frame also 0x390) and has TWO "error: %s" logger calls
-// (v100log sees one: its size is truncated): GetLocalHostAddresses != 0x80158100 and GetPeerAddress < 0, both with the dxerr string
-// 0x49e390; restored with DEBUG_LOG, byte-neutral here. 1.00 also keeps a cached zero (ebx there, ebp in 1.01) and the dead pre-call
-// `addresses = 0` slot store that 1.01 keeps (we drop it; addresses as call argument, init at declaration, hr locals, volatile: no
-// effect or regime B). Mechanism (NOTES "Zero-constant register"): the 31 extra bytes are all the missing zero register
-// (push 0 / mov [m],0 / test+cmp vs push ebp / mov [m],ebp / cmp [m],ebp). One extra zero store in the chat block flips the allocation
-// to a different regime (zero beats `this`: this=ebp, zero=esi/edi; 677+ diff lines), so the original sits between: zero cached from the
-// chat block with this=ebx. Message byte stores are sub-then-type descending in the original (ascending in ours even with the source
-// order swapped), probably another symptom of the zero register. Also tried: nested ifs for the chat guard, DWORD handle=0, address=0.
-// 2026-12-09 rung 2 (Sonnet, ~100 compiles): 151 -> 93 normalised diff lines, size 1929 -> 1943 (the zero register is still missing, see below).
-// Worked: the name copied as one 8-byte NameKey (the original keeps the first dword in a register across the message store), message arrays
-// indexed `messages[i].f` instead of a walking `out` pointer (the original reloads the element pointer after every message byte store; ours
-// CSE'd it), int temps for the three BYTE fields (the original reads dwords), `address = 0` at declaration with `count = 0` just before the
-// first GetLocalHostAddresses (the original's dead top-of-branch zero store is the address slot), peer read after the message buffer setup.
-// LEAD (steering, not merged): wrapping the chat block in `do { ... } while (0);` moves the cached zero's start to the chat guard and gives
-// 1902 vs 1898 bytes, 316 differing bytes, 30 diff lines (a real `while` flips to the other regime, 321 lines); no natural source form found.
-// Merge review 2026-12-09: merged only the messages[i] indexing and the address/count declarations (1941 bytes, insdiff 151 -> 124). NOT merged (steering in a non-exact function): the NameKey struct puns on message.name and Player::unk1830/1834, the one-use int temps a/b/c for the BYTE fields (if the original reads dwords, the Player field types are the lead), and the one-use `peer` local in the chat block. All together: 1943, 93 lines.
-// 2026-12-09 iteration 113 (rung 7, 3 compiles): RaceMode::running is now volatile: byte-neutral here (1941/1410, insdiff 124). The original tests every volatile flag as `xor ebp,ebp; cmp [m],ebp` (unk85c, running): the per-block zero register, ours `mov eax,[m]; test`. unk858 volatile breaks NetRace ctor/OnMessage (not volatile); `int sum = 0` above the running test: 1930/1407 but insdiff 140 (not kept).
+// 2026-12-09 iteration 122 (rung 3b): EXACT. Why it matches: the name is copied with memcpy into message.name and then
+// memcpy'd from message.name into player->unk1830 (the original's order: load name[0], store it into the message, load name[1];
+// the stack copy is then forwarded to the player stores), the host loop index is loop-local, plus the iteration-121 steering
+// tagged `fakematch:` below (do/while(0) chat wrapper for the cached zero register, one-use peer/id locals, int temps for the
+// BYTE message fields). Without any one of them: do/while 1939 bytes, peer 11 bytes, int temps 45 bytes, id 87 bytes differ.
+// History: analysis/history/unk_481390.md
 void NetRace::ServiceNetwork()
 {
+    BufferDesc buffer;
+    DWORD handle;
     unsigned int i;
     if (DAT_0056b0b8) {
         DAT_0056b0b8->FUN_00485610();
@@ -1064,41 +1038,40 @@ void NetRace::ServiceNetwork()
             Unlock();
         }
     }
-    if (unk858 && m_hostPlayer && m_localPlayer) {
+    // fakematch: do/while(0) wrapper starts the original's cached zero register (xor ebp,ebp) at the chat guard
+    do { if (unk858 && m_hostPlayer && m_localPlayer) {
         MsgChatLine message;
-        BufferDesc buffer; DWORD handle;
-        message.type = 0;
+        BufferDesc buffer;
+        DWORD handle;
         message.sub = 6;
+        message.type = 0;
         Lock();
         Player* local = m_localPlayer;
         gcd_compute_response(FUN_004a1820(), (const char*)&local->unk1830, message.text);
         buffer.size = sizeof(message);
         buffer.data = &message;
+        IDirectPlay8Peer* peer = DAT_0056b0b8->m_peer; // fakematch: one-use local, m_peer load after the buffer setup as in the original
         message.id = local->id;
-        DAT_0056b0b8->m_peer->SendTo(m_hostPlayer->id, &buffer, 1, 0, 0, &handle, 8);
+        peer->SendTo(m_hostPlayer->id, &buffer, 1, 0, 0, &handle, 8);
         unk858 = 0;
         Unlock();
-    }
+    } } while (0);
     if (m_host) {
         Lock();
-        for (i = 0; i < m_players.size(); i++) {
-            Player* player = m_players[i];
+        for (unsigned int h = 0; h < m_players.size(); h++) {
+            Player* player = m_players[h];
             int flags = player->unk182c;
             if (!(flags & 1)) {
                 MsgName message;
-                BufferDesc buffer; DWORD handle;
-                message.type = 0;
+                BufferDesc buffer;
+                DWORD handle;
                 message.sub = 5;
-                int* name = (int*)RandomName(8);
-                int b = name[1];
-                int a = name[0];
-                *(int*)&message.name[0] = a;
-                *(int*)&message.name[4] = b;
+                message.type = 0;
+                memcpy(message.name, RandomName(8), 8);
                 message.end = 0;
                 buffer.size = sizeof(message);
                 buffer.data = &message;
-                player->unk1830 = a;
-                player->unk1834 = b;
+                memcpy(&player->unk1830, message.name, 8);
                 player->unk182c = 1;
                 DAT_0056b0b8->m_peer->SendTo(player->id, &buffer, 1, 0, 0, &handle, 8);
             } else if (flags == 3) {
@@ -1107,7 +1080,7 @@ void NetRace::ServiceNetwork()
                 IDirectPlay8Address** addresses;
                 DWORD size;
                 DWORD type;
-                struct { char ansi[0x100]; WCHAR wide[0x80]; } text;
+                struct { char ansi[0x100]; WCHAR wide[0x100]; } text;
                 player->unk182c = 7;
                 size = 0x100;
                 text.wide[0] = 0;
@@ -1159,17 +1132,19 @@ void NetRace::ServiceNetwork()
         IDirectPlay8Peer* peer = DAT_0056b0b8->m_peer;
         if (unk860) {
             MsgPlayerInfo messages[19];
-            BufferDesc buffer; DWORD handle;
             Lock();
             unk860 = 0;
             int count = m_players.size();
             for (i = 0; (int)i < count; i++) {
                 messages[i].type = 0;
                 messages[i].sub = 1;
-                messages[i].unk2c = m_players[i]->unk2c;
-                messages[i].unk24 = m_players[i]->unk24;
+                int c = m_players[i]->unk2c; // fakematch: int temps keep the original's dword loads of the int Player fields
+                messages[i].unk2c = c;
+                int d = m_players[i]->unk24;
+                messages[i].unk24 = d;
                 messages[i].id = m_players[i]->id;
-                messages[i].unk20 = m_players[i]->unk20;
+                int e = m_players[i]->unk20;
+                messages[i].unk20 = e;
                 strcpy(messages[i].name, m_players[i]->name);
             }
             Unlock();
@@ -1179,7 +1154,6 @@ void NetRace::ServiceNetwork()
         }
         if (unk85c) {
             MsgState messages[8];
-            BufferDesc buffer; DWORD handle;
             Lock();
             unk85c = 0;
             int count = m_players.size();
@@ -1202,7 +1176,6 @@ void NetRace::ServiceNetwork()
             }
             sum >>= 3;
             MsgClock message;
-            BufferDesc buffer; DWORD handle;
             message.type = 0;
             message.sub = 4;
             buffer.size = sizeof(message);
@@ -1210,8 +1183,8 @@ void NetRace::ServiceNetwork()
             Lock();
             int count = m_players.size();
             for (i = 0; (int)i < count; i++) {
-                if (!m_players[i]->unk34) {
-                    Player* player = m_players[i];
+                Player* player = m_players[i];
+                if (!player->unk34) {
                     int offset = player->unk181c;
                     int other = player->unk1820;
                     int delta = abs(offset) - sum;
@@ -1220,6 +1193,7 @@ void NetRace::ServiceNetwork()
                             delta = -delta;
                         }
                         if (delta * other < 0) {
+                            DWORD id = player->id; // fakematch: one-use local, loads id after the delta*other test as the original
                             int half = (delta - other) >> 1;
                             if (abs(half) > 20) {
                                 if (half > 300) {
@@ -1228,7 +1202,7 @@ void NetRace::ServiceNetwork()
                                     half = -300;
                                 }
                                 message.offset = (short)half;
-                                peer->SendTo(player->id, &buffer, 1, 0, 0, &handle, 0x32);
+                                peer->SendTo(id, &buffer, 1, 0, 0, &handle, 0x32);
                             }
                         }
                     }
