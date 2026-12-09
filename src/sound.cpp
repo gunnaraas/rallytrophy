@@ -264,7 +264,6 @@ void T_56b0b0::Stop3D(SoundSource* source)
 // FUNCTION: RALLYTROPHY 0x499a10
 // original: FUN_00499a10
 // Pushes changed parameters of a playing 3D source to its voice.
-// The flag groups are cleared through a volatile reference, else VC6 merges them into one mask.
 // History: analysis/history/sound.md
 void T_56b0b0::Update3D(SoundSource* source)
 {
@@ -274,8 +273,8 @@ void T_56b0b0::Update3D(SoundSource* source)
     if (source->voice != -1) {
         Voice* voice = &m_voices3D[source->voice];
         if (voice->active) {
-            SoundFlags flags = source->flags;
-            if (flags.changedFile) {
+            unsigned flags = source->flags;
+            if (flags & SOUND_CHANGED_SAMPLE) {
                 AIL_set_3D_sample_file((H3DSAMPLE)voice->handle, source->sample->data);
                 int rate = source->rate;
                 int loops = 1;
@@ -300,12 +299,12 @@ void T_56b0b0::Update3D(SoundSource* source)
                 AIL_set_3D_velocity_vector((H3DSAMPLE)voice->handle, source->velocity.x * 0.001f,
                                            source->velocity.y * 0.001f, source->velocity.z * 0.001f);
                 AIL_start_3D_sample((H3DSAMPLE)voice->handle);
-                *(volatile int*)&source->playing = 1; // fakematch: keeps the store before the reload of this
+                source->playing = 1;
             }
             if (m_volumeDirty) {
                 AIL_set_3D_sample_volume((H3DSAMPLE)voice->handle, m_volume);
             }
-            if (flags.changed & 2) {
+            if (flags & SOUND_CHANGED_RATE) {
                 int rate = source->rate;
                 if (!rate) {
                     rate = voice->sample->rate;
@@ -319,20 +318,19 @@ void T_56b0b0::Update3D(SoundSource* source)
             TRANSFORM_POINT();
             H3DSAMPLE handle = (H3DSAMPLE)voice->handle;
             AIL_set_3D_position(handle, position.x, position.y, position.z);
-            if (flags.changed3D & 1) {
+            if (flags & SOUND_CHANGED_DISTANCES) {
                 AIL_set_3D_sample_distances(handle, source->maxDistance, source->minDistance);
             }
-            if (flags.changed3D & 4) {
+            if (flags & SOUND_CHANGED_VELOCITY) {
                 AIL_set_3D_velocity_vector((H3DSAMPLE)voice->handle, source->velocity.x * 0.001f,
                                            source->velocity.y * 0.001f, source->velocity.z * 0.001f);
             }
             AIL_update_3D_position((H3DSAMPLE)voice->handle, 0.0f);
         }
     }
-    volatile SoundFlags& clear = source->flags; // fakematch: the original clears each group with its own load/and/store
-    clear.changedFile = 0;
-    clear.changed = 0;
-    clear.changed3D = 0;
+    source->flags &= ~SOUND_CHANGED_SAMPLE;
+    source->flags &= ~SOUND_CHANGED_2D;
+    source->flags &= ~SOUND_CHANGED_3D;
 }
 
 // FUNCTION: RALLYTROPHY 0x499ce0

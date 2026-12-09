@@ -32,6 +32,7 @@ file (queue and log), and leaves `python3 -I tools/match.py` fully passing.
 
 ## Log
 
+- 2026-12-09 (loop iteration 112, rung 9 + sound flags, 5 Sonnet + 1 Opus): T_56b0b0::Play 0x4995d0 EXACT via volatile SoundSource::flags/playing (sound.h, enum bits); Play3D 80 -> 12, Update 523 -> 310; four fakematches removed; rung 9 witnesses no gain.
 - 2026-12-09 (loop iteration 111, rung 7 types, 6 Sonnet): no new exact. Car::FUN_004581f0 uses the real std::vector erase (twin removed, same code); lead found: volatile SoundSource::flags (scratch: Play3D size-exact 80 -> 41, Play 16 -> 8), see NOTES.
 - 2026-12-09 (loop iteration 110, rung 6 context, 6 Sonnet, ~600 compiles): no symbol-table reactors among six size-exact near misses (Interp, NearestCheckpoint, PrintWide, Poll, StageGrid::Build, DrawRepair); history lines only.
 - 2026-12-09 (loop iteration 109, rung 5 brute force, 6 Sonnet, ~1300 compiles): MeshSet::Interp, NearestCheckpoint, PrintWide, CarLight::Render, StageGrid::Build, Tri3::Overlap all unchanged; history lines only.

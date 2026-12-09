@@ -2231,3 +2231,26 @@ natural code:
 - std operator+ 0x408fd0 is VC6's <string> template already; its 19-byte delta is the cloned epilogue that depends on
   the preceding function (2026-12-06/08 finding). SlotMenu::Frame's last hunk is a `[ptr+len]` load order of the
   string-append family (global-cause audit's 14 swapped append sites).
+
+## Iteration 112 (2026-12-09): volatile sound flags (Play exact), rung 9 witnesses
+
+- **SoundSource::flags (0x5c) is a `volatile unsigned` with SOUND_CHANGED_* bits; SoundSource::playing (0x60) is
+  `volatile int`.** Evidence: every flag group clear/set in the original is its own load/and|or/store (Play, Play3D,
+  Update3D, the setters in unk_49b630.cpp); SetVolume 0x49b7b0 sets two bits in ONE or (0x24), so it is a word, not a
+  volatile bitfield struct (that would give two RMWs); Reset writes a whole zero word; Update3D copies the word once.
+  The Miles end-of-sample callbacks write `playing` on the Miles thread. Result: Play 0x4995d0 EXACT with no source
+  steering; Play3D 566 -> 586 = size, 80 -> 12 differing; Update 0x499f80 1278 -> 1289 (of 1298), 523 -> 310,
+  insdiff 85 -> 25. Removed steering: Update3D's `volatile SoundFlags&` and `*(volatile int*)&playing` fakematches,
+  unk_49b630's six `*(volatile unsigned*)&flags` casts.
+- The sound.h enum flipped LoadConfig 0x411600 (symbol-table reactor, iteration 108); a single `char pad18[0x188]`
+  is exact again (no fakematch split needed now). Named/member enums also flipped it; `#define` constants flipped
+  all three reactors (LoadConfig, SnowFall, 0x4a2440).
+- Lesson: when steering of the same kind (volatile access) is needed in several functions on the same member, the
+  member's type is the lever. Look for other members reached through repeated `*(volatile T*)&` fakematches.
+- Rung 9 (1.00 witness): ReplayHeader::Load has none (replay save/load is new in 1.01). SweepSphereEdge's differing
+  prologue is byte-identical in 1.00 (1.01 only moved the w.e dot product into a branch). MenuScreen2A8 0x42a210 is
+  the same code in 1.00 (0x428650; size delta only the vtable disp8 -> disp32); its `mov ecx,[eax]; and ecx,0xff`
+  read resists 16 more spellings. SlotMenu::Frame's AppendChar hunk is the same in 1.00 (0x449290; 1.00 inlined the
+  slot-label loop, 1.01 calls RefreshSlots). Car::PhysicsStep: 1.01 edited only the drag-site torque add
+  (`fld torque.x; fadd [cross]`), the downforce site keeps the 1.00 order: the two sites need different source and a
+  shared inline helper cannot give both.

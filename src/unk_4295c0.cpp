@@ -341,6 +341,8 @@ extern float DAT_005012f8;             // draw distance
 // refs, forceinline, int return, volatile, memcpy and bitfield-insert forms all stay eax or fold.
 // 2026-12-08 (iteration 91, 5 more compiles, nothing kept): W{DWORD} struct deref copy, `c=(c&0xff)>>2`, `m=*c&0xff; m>>2&1`, `/4&1` all fold (158-159 bytes).
 // 2026-12-09 rung 3 (~65 compiles, nothing kept): all 159 bytes (and folded): DWORD/int/unsigned locals with `&0xff` before or after a store/reload of e4, (BYTE)(c|0, ^0, <<0, *1, ~~c), (WORD)/(short) masks, `&0xfc`, `c<<24>>26`, `__int64` shift, `%2u`, `!=0`, `?1:0`, `&4>>2`. 161: `(BYTE)(c&0xffff)`, `(BYTE)(c+0)`. 166+: `%2` signed, shift-subtract forms.
+// 2026-12-09 rung 9 (~5 compiles, nothing kept): 1.00 (0x428650, class numbers, 162 bytes) has the same `mov ecx,[eax]; and ecx,0xff; shr 2; and 1` and identical neighbours; only the SetRenderState vtable disp (0x7c disp8 -> 0x84 disp32, +3 bytes) and jump offsets differ, so no source edit between builds and no predecessor effect. Our 4-byte gap is only the xor/mov cl form; `/4%2`, `<<29>>31`, unsigned `&0xff>>2&1`, `!!(&4)` all unchanged.
+// 2026-12-09 (iteration 112 merge, 16 compiles): `& 0xff`/`% 256`/`/ 4 & 1`/DWORD local/`(BYTE)(x >> 2)`/`& 0xff & 4`/unsigned:8 bitfield pun all fold the mask (159 bytes, 46); `*(BYTE*)`, `caps[0]`, BYTE local, LOBYTE, `& 4) != 0`, int/unsigned casts stay 161/38 (byte load); unsigned char `/ 4 % 2` and `% 2` 171/54.
 void MenuScreen2A8::FUN_0042a210(int arg)
 {
     DAT_005012e4 = ((BYTE)*DAT_0056b0ac->GetCaps() >> 2) & 1; // bit 2: render-to-texture support

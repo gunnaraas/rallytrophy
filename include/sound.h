@@ -129,13 +129,18 @@ struct Sample {
 
 struct SoundSource;
 
-// Changed-parameter bits of a sound source (4 bytes).
+// Changed-parameter bits of SoundSource::flags: the setters raise them, the sound system's Play/Update functions
+// push the changed parameters to the voice and clear the bits by group.
 // original: FUN_00499a10 copies the word and tests 0x100/0x8/0x20/0x80.
-struct SoundFlags {
-    unsigned unk0 : 2;
-    unsigned changed : 3;     // bits 2-4: 2D parameters (0x8 = rate)
-    unsigned changed3D : 3;   // bits 5-7: 3D parameters (0x20 = distances, 0x80 = velocity)
-    unsigned changedFile : 1; // bit 8: sample changed
+enum {
+    SOUND_CHANGED_VOLUME = 0x4,
+    SOUND_CHANGED_RATE = 0x8,
+    SOUND_CHANGED_2D = 0x1c,       // bits 2-4: 2D parameters
+    SOUND_CHANGED_DISTANCES = 0x20,
+    SOUND_CHANGED_POSITION = 0x40,
+    SOUND_CHANGED_VELOCITY = 0x80,
+    SOUND_CHANGED_3D = 0xe0,       // bits 5-7: 3D parameters
+    SOUND_CHANGED_SAMPLE = 0x100,
 };
 
 // One Miles sample handle (0x14 bytes).
@@ -181,8 +186,14 @@ struct SoundSource {
     Vector3 velocity;   // 0x48
     int unk54;          // 0x54
     unsigned priorityClass; // 0x58: low 4 bits index the priority bias table
-    SoundFlags flags; // 0x5c
-    int playing;      // 0x60
+    // 0x5c: SOUND_CHANGED_* bits. volatile: every access in the original is its own load/op/store, even the
+    // back-to-back group clears in Play3D/Update3D (one merged `and` otherwise) and every setter's |= (a memory-
+    // operand `or` otherwise). One |= of two bits (SetVolume's 0x24) and a full-word copy and clear (Update3D, Reset)
+    // rule out a bitfield struct.
+    volatile unsigned flags;
+    // 0x60: cleared by the Miles end-of-sample callbacks (OnSampleEnd/On3DSampleEnd, Miles thread). volatile: the
+    // original keeps every store in place (Play's and Update3D's playing = 1 are not moved past later loads).
+    volatile int playing;
     int culled;       // 0x64
     int state;        // 0x68
     float priority;   // 0x6c

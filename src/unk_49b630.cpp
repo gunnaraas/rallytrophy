@@ -45,8 +45,7 @@ void SoundSource::Reset()
     velocity.z = 0.0f;
     velocity.y = 0.0f;
     velocity.x = 0.0f;
-    SoundFlags none = {0, 0, 0, 0};
-    flags = none;
+    flags = 0;
     playing = 0;
     culled = 0;
     state = 0;
@@ -91,7 +90,7 @@ void SoundSource::SetSample(Sample* s)
 {
     if (s != sample) {
         sample = s;
-        *(volatile unsigned*)&flags |= 0x100;
+        flags |= SOUND_CHANGED_SAMPLE;
     }
 }
 
@@ -109,9 +108,9 @@ void SoundSource::SetVolume(int v)
             rolloff = v * (1.0f / 127.0f);
             baseMinDistance = nearDistance * rolloff + 0.001f;
             baseMaxDistance = farDistance * rolloff + 0.1f;
-            *(volatile unsigned*)&flags |= 0x24;
+            flags |= SOUND_CHANGED_VOLUME | SOUND_CHANGED_DISTANCES;
         } else {
-            *(volatile unsigned*)&flags |= 0x4;
+            flags |= SOUND_CHANGED_VOLUME;
         }
     }
 }
@@ -121,7 +120,7 @@ void SoundSource::SetRate(int r)
 {
     if (r != rate) {
         rate = r;
-        *(volatile unsigned*)&flags |= 0x8;
+        flags |= SOUND_CHANGED_RATE;
     }
 }
 
@@ -132,7 +131,7 @@ void SoundSource::SetRange(float nearDist, float farDist)
     farDistance = farDist;
     baseMinDistance = nearDist * rolloff + 0.001f;
     baseMaxDistance = farDist * rolloff + 0.1f;
-    *(volatile unsigned*)&flags |= 0x20;
+    flags |= SOUND_CHANGED_DISTANCES;
 }
 
 // FUNCTION: RALLYTROPHY 0x49b880
@@ -141,7 +140,7 @@ void SoundSource::SetPosition(const Vector3* p)
     position.x = p->x;
     position.y = p->y;
     position.z = p->z;
-    *(volatile unsigned*)&flags |= 0x40;
+    flags |= SOUND_CHANGED_POSITION;
 }
 
 // Module-end guard pair VC6 emits for files that include the STL headers:

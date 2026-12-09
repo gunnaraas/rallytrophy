@@ -9,9 +9,9 @@ public:
     char pad0[4];
     int stageNumber; // 0x4
     std::string stageName; // 0x8
-    // fakematch: the unknown gap is split in six pads; LoadConfig's register/operand choices depend on the number of
-    // declarations in the unit (any added or removed symbol flips it), and this count is one that stays exact.
-    char pad18[0x40]; char pad58[0x40]; char pad98[0x40]; char padd8[0x40]; char pad118[0x40]; char pad158[0x48];
+    // Unknown gap. LoadConfig's register/operand choices depend on the unit's symbol table (NOTES.md iteration 108);
+    // it was exact with this gap split in six pads until 2026-12-09, when SoundFlags became SOUND_CHANGED_* bits.
+    char pad18[0x188];
     float flareAlphaScale; // 0x1a0
     int fogMode; // 0x1a4
     char fogB, fogG, fogR; unsigned char fogA; // 0x1a8: fog colour bytes (FogColor rounded, 0 at 0x1ab)

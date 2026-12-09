@@ -77,6 +77,10 @@ static __forceinline void AddTailInline(ObjectList<SoundSource*>& list, SoundSou
 // ranked by distance-based priority and only the best ones get voices.
 // 2026-12-05 (asm->inline-helper sweep): both TRANSFORM_POINT sites as X87Xform with direct arguments: 970 -> 974 bytes, insdiff 315 -> 321. Not kept.
 // Merge review 2026-12-09: merged the index form only (1278 bytes, 523 differing, insdiff 93 -> 85). NOT merged: the by-value MarkedChanged3D(flags) setter helper (1288, 335 differing, 87 lines; a contrived setter = steering). Lead: the original's separate load/or/store of the changed3D bit, which stops VC6 hoisting 0x20/0x7f into ebx and gives the original's frame (sub esp,0x28).
+// 2026-12-09 (iteration 112): include/sound.h declares flags `volatile unsigned` (SOUND_CHANGED_* bits) and playing
+// volatile; `source->flags |= SOUND_CHANGED_DISTANCES` is now the original's load/or/store, no 0x20 hoist into ebx:
+// 1278 -> 1289 bytes (orig 1298), 523 -> 310 differing, insdiff --norm 85 -> 25 lines. Left: the x87 operand orders of
+// the inverse view transform and the distance sum (fld st(1) form), and the baseMin/baseMax copy store order.
 void T_56b0b0::Update()
 {
     if (m_disabled) {
@@ -133,7 +137,7 @@ void T_56b0b0::Update()
                     source->minDistance = (float)sqrt(distanceSq) * source->rolloff + 0.001f;
                 }
                 if (oldMin != source->minDistance) {
-                    source->flags.changed3D |= 1;
+                    source->flags |= SOUND_CHANGED_DISTANCES;
                 }
                 if (source->state == 1 || source->culled) {
                     Play3D(source);
@@ -169,7 +173,7 @@ void T_56b0b0::Update()
                 source->minDistance = distance * source->rolloff + 0.001f;
             }
             if (source->minDistance != oldMin) {
-                source->flags.changed3D |= 1;
+                source->flags |= SOUND_CHANGED_DISTANCES;
             }
             DAT_00569e74[k++] = source;
             source->priority = gain + DAT_00500438[source->priorityClass & 0xf];
