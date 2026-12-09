@@ -1664,3 +1664,16 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   other physically falls through into it (then even 2 stores merge); two blocks that both jump never merge.
 - `fld len; fdivr 1.0f` instead of `fld 1.0f; fdiv len` came only from `1.0f / (*p + 0)` with p = &len (tagged,
   SegmentInfo::Update exact).
+
+## Iteration 77 (2026-12-08): indexed elements interleave stores with argument pushes
+
+- In a call sequence like `src.SetRange(a, b)` preceded by byte stores to the same element, VC6 SINKS the stores
+  below the argument pushes when the element address is constant (`&v->slot[0]`), a pointer local or a pointer
+  parameter, but INTERLEAVES them (`push; store; push; mov ecx; store; call`) when the element is indexed by an int,
+  even one that folds to a constant (an inline helper's `int k` parameter). Car::InitSounds went exact with
+  InitSlot(v, k, ...)/InitCrash(v, k, ...) helpers, no steering.
+- PtRot::Rot (0x4b5850) is hand-written inline asm in the original (like the CROSS macro); its 5-byte gap is the
+  asm frame scaffolding.
+- A three-flag clear on one bitfield word that the original does as three separate load/and/store sequences is
+  merged by our build into one `and` (T_56b0b0::Play3D, all 20 missing bytes): the original's fields may be
+  separate (non-bitfield or volatile) or written through different expressions.

@@ -191,6 +191,7 @@ void RawMatrix::FromAxisAngle(const Vec3& axis, float angle)
 // argument setup and the three result stores (named `r` slots in the original's own asm) differ.
 // 2026-12-06 (rung 10): plain C++ body (123/149, 141 differing, insdiff --norm 80) -> X87Xform helper (154/149, 118
 // differing, 20 lines). With mat->m instead of &mat it is 148/149, 52 differing, but that would fix the original's bug.
+// 2026-12-08 (iteration 77, rung 1): the original is hand-written inline asm (this store/reload in the prologue, lea of the parameter slot and stack result temps right before the x87 block, results copied out with fld/mov pairs); the 5-byte gap is that scaffolding, which typed C++ cannot produce. Not worked further.
 ScenePoint PtRot::Rot(const Mat4* mat)
 {
     ScenePoint r;

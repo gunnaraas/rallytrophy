@@ -15,15 +15,15 @@ _Updated 2026-12-08 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 1984 / 2085 (95.16%) | 538,658 / 742,384 (72.56%) |
-| &nbsp;&nbsp;of which C++ | 1947 / 2085 (93.38%) | 499,647 / 742,384 (67.30%) |
+| Byte-exact | 1985 / 2085 (95.20%) | 541,019 / 742,384 (72.88%) |
+| &nbsp;&nbsp;of which C++ | 1948 / 2085 (93.43%) | 502,008 / 742,384 (67.62%) |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 37 | 39,011 |
-| Written, not yet exact | 101 | 203,726 |
+| Written, not yet exact | 100 | 201,365 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     ████████████████████░░░░░░░░░░ 67.30% of code bytes
-exact   ██████████████████████░░░░░░░░ 72.56% of code bytes
+C++     ████████████████████░░░░░░░░░░ 67.62% of code bytes
+exact   ██████████████████████░░░░░░░░ 72.88% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -72,7 +72,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Rear-view mirror | `0x464ab0`–`0x4654c0` | 27 / 27 / 27 | 100.0% | 100.0% | `████████████` |
 | Car replay and network state | `0x4654c0`–`0x465e90` | 13 / 13 / 13 | 100.0% | 100.0% | `████████████` |
 | Car setup | `0x465e90`–`0x4666a0` | 7 / 7 / 7 | 100.0% | 100.0% | `████████████` |
-| Car sounds | `0x4666a0`–`0x468720` | 10 / 11 / 11 | 71.4% | 100.0% | `████████████` |
+| Car sounds | `0x4666a0`–`0x468720` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |
 | Car race state | `0x468720`–`0x468c40` | 8 / 8 / 8 | 100.0% | 100.0% | `████████████` |
 | Car model parts | `0x468c40`–`0x469630` | 7 / 7 / 7 | 100.0% | 100.0% | `████████████` |
 | Car render and effects | `0x469630`–`0x46a8a0` | 13 / 13 / 13 | 100.0% | 100.0% | `████████████` |

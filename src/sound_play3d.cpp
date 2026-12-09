@@ -17,6 +17,7 @@
 // volatile clears, not the original order); (2) the three flag clears need separate RMWs (volatile SoundFlags& gives
 // them: 587/83, the extra byte is `and ecx` vs the short `and eax` from (1)); (3) the final handle load is hoisted
 // above the culled store (same open problem as Play).
+// 2026-12-08 (iteration 77, ~6 compiles): the 20 missing bytes are the two extra flag RMWs (orig: three load/and/store on [esi+0x5c], ours one merged and). Interleaving playing/culled stores between the clears, per-field __forceinline helpers (SoundSource*) all still merge (566/89); a selector helper Clr(SoundFlags&, which) gives 585/84 but is steering with odd codegen (mov ebx,eax; and ebx), not kept.
 // Plays a 3D source on its voice or on a free 3D voice, positioned in
 // listener space (m_view) by an inline x87 transform.
 // original: T_56b0b0::Play3D

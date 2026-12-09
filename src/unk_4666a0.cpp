@@ -52,27 +52,34 @@ ConfigKey SoundKeys[25] = {
         (dst).z = c_.values[2]; \
     } while (0)
 
+// Gives sound slot k its 3D parameters: the sample, silent, looping, nearly flat range. The slot is
+// addressed by index: through a slot pointer VC6 sinks the flag stores below the SetRange pushes.
 // Gives a sound slot its 3D parameters: the sample, silent, looping, nearly flat range.
-#define INIT_SLOT(slot, sample, priority) \
-    do { \
-        (slot)->source.SetSample(sample); \
-        (slot)->source.SetVolume(0); \
-        (slot)->source.is3D = (slot)->source.loop = true; \
-        (slot)->source.SetRange(0.1f, 1.0f); \
-        (slot)->source.priorityClass = (priority); \
-        (slot)->surface = 0; \
-    } while (0)
+static inline void InitSlot(CarSoundView* v, int k, Sample* sample, unsigned priority)
+{
+    v->slot[k].source.SetSample(sample);
+    v->slot[k].source.SetVolume(0);
+    v->slot[k].source.is3D = v->slot[k].source.loop = true;
+    v->slot[k].source.SetRange(0.1f, 1.0f);
+    v->slot[k].source.priorityClass = priority;
+    v->slot[k].surface = 0;
+}
 
-// NONMATCHING: RALLYTROPHY 0x4666a0
-// Tried 2026-10-30 night: store order/split, comma-in-arg, stores before SetVolume, volatile loop/priority stores (162->154 bytes only, kept out); the loop-byte store sinks between the two float pushes in the original but lands before or after both here.
-// Tried 2026-10-31 re-pass: permute.py -r 40 (best stayed 13 insns, 156 bytes; no MATCH), comma-in-arg on the loop store (store order flips, still after both pushes); first loop store still lands after the two float pushes in INIT_SLOT/crash SetRange blocks.
-// Tried 2026-11-16 (round 22, ~35 variants, no gain: 162 bytes / 13 insns): comma-in-arg on either/both stores, comma in the this expression, inline float/this helpers that store and return, SoundSource&/* locals (change size), stores moved around SetVolume/priority/surface, bool local. The orig's push;store;push;mov ecx;store interleave occurs in our first loop (this = lea ecx,[edi-9]) but never in slot/crash blocks (this = mov ecx,ebp): scheduler places the stores last there whatever the source order.
-// Tried 2026-11-16 (round 23): full flag-store helpers, split flag helpers and whole slot/crash init helpers; baseline remains best (162 bytes / 13 insns), full init is worse (525 bytes / 78 insns).
-// 2026-11-18: ~12 compiles, none beat 162 bytes: flag+SetRange helper (2331 B), SlotTail helper (2331), local SoundSource* (2316), comma stores in this/arg (162 identical), SetRange helper (162 identical), flag stores around SetVolume/SetRange (218-276 worse). VC6 sinks esi-based stores to just before the next call; helpers that take a pointer turn them into ebp-relative stores right after the call.
-// Same size (2361) and instruction stream; only the scheduling of the is3D/loop byte stores differs in the
-// six SetRange blocks of the slot and crash sources (the original places the first store between the two
-// float pushes, this build after them). The first loop, strings, EH states and registers all match.
-// 2026-12-05 (rung 10, dead-log pass): DEBUG_LOG("audioinit") first (1.00 position): no byte changes (162); plain std::string (dir + name, std::string name) with the log inlines operator+ everywhere (3314 bytes): not kept.
+// Gives crash source k its 3D parameters: silent, one-shot.
+static inline void InitCrash(CarSoundView* v, int k, unsigned priority)
+{
+    v->crash[k].SetVolume(0);
+    v->crash[k].loop = false;
+    v->crash[k].is3D = true;
+    v->crash[k].SetRange(5.0f, 300.0f);
+    v->crash[k].priorityClass = priority;
+}
+
+// FUNCTION: RALLYTROPHY 0x4666a0
+// Exact, no steering: the slot/crash sources are set up through InitSlot/InitCrash with an int index, which makes
+// VC6 interleave the is3D/loop byte stores with the SetRange argument pushes as the original does (a constant
+// element address or a pointer local sinks them below the pushes).
+// History: analysis/history/unk_4666a0.md
 void Car::InitSounds(const std::string& dir)
 {
     CarSoundView* v = (CarSoundView*)this;
@@ -134,11 +141,11 @@ void Car::InitSounds(const std::string& dir)
             v->layer[i + 4].acc = exhaustAcc;
         }
         Sample* idle = v->layer[1].sample;
-        INIT_SLOT(&v->slot[0], idle, 0xe);
-        INIT_SLOT(&v->slot[1], idle, 0xa);
-        INIT_SLOT(&v->slot[2], idle, 0xe);
-        INIT_SLOT(&v->slot[4], idle, 0xa);
-        INIT_SLOT(&v->slot[3], idle, 0xa);
+        InitSlot(v, 0, idle, 0xe);
+        InitSlot(v, 1, idle, 0xa);
+        InitSlot(v, 2, idle, 0xe);
+        InitSlot(v, 4, idle, 0xa);
+        InitSlot(v, 3, idle, 0xa);
         v->crashSample[0] = DAT_0056b0b0->LoadSample("data/soundfx/window_smash1.wav");
         v->crashSample[1] = DAT_0056b0b0->LoadSample("data/soundfx/window_smash2.wav");
         v->crashSample[2] = DAT_0056b0b0->LoadSample("data/soundfx/light_smash.wav");
@@ -146,21 +153,9 @@ void Car::InitSounds(const std::string& dir)
         v->crashSample[4] = DAT_0056b0b0->LoadSample("data/soundfx/hard_crash2.wav");
         v->crashSample[5] = DAT_0056b0b0->LoadSample("data/soundfx/soft_crash1.wav");
         v->crashSample[6] = DAT_0056b0b0->LoadSample("data/soundfx/soft_crash2.wav");
-        v->crash[1].SetVolume(0);
-        v->crash[1].loop = false;
-        v->crash[1].is3D = true;
-        v->crash[1].SetRange(5.0f, 300.0f);
-        v->crash[1].priorityClass = 3;
-        v->crash[2].SetVolume(0);
-        v->crash[2].loop = false;
-        v->crash[2].is3D = true;
-        v->crash[2].SetRange(5.0f, 300.0f);
-        v->crash[2].priorityClass = 1;
-        v->crash[0].SetVolume(0);
-        v->crash[0].loop = false;
-        v->crash[0].is3D = true;
-        v->crash[0].SetRange(5.0f, 300.0f);
-        v->crash[0].priorityClass = 2;
+        InitCrash(v, 1, 3);
+        InitCrash(v, 2, 1);
+        InitCrash(v, 0, 2);
     }
 }
 

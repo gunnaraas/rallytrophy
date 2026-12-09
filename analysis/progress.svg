@@ -161,9 +161,7 @@
 <rect x="616.3" y="120" width="3.4" height="36" fill="#e3b341"/>
 <rect x="619.8" y="120" width="8.5" height="36" fill="#3fb950"/>
 <rect x="628.3" y="120" width="4.4" height="36" fill="#e3b341"/>
-<rect x="632.7" y="120" width="13.1" height="36" fill="#3fb950"/>
-<rect x="645.8" y="120" width="3.6" height="36" fill="#e3b341"/>
-<rect x="649.4" y="120" width="33.8" height="36" fill="#3fb950"/>
+<rect x="632.7" y="120" width="50.5" height="36" fill="#3fb950"/>
 <rect x="683.2" y="120" width="5.4" height="36" fill="#e3b341"/>
 <rect x="688.6" y="120" width="1.0" height="36" fill="#3fb950"/>
 <rect x="689.6" y="120" width="1.6" height="36" fill="#e3b341"/>
@@ -706,9 +704,8 @@
 <text x="1018" y="1228" fill="#e6edf3">100% exact / 100% written</text>
 <text x="260" y="1254" text-anchor="end" fill="#e6edf3">40. Car sounds</text>
 <rect x="270" y="1240" width="740" height="18" rx="2" fill="#484f58"/>
-<rect x="270" y="1240" width="528.2" height="18" fill="#3fb950"/>
-<rect x="798.2" y="1240" width="211.8" height="18" fill="#e3b341"/>
-<text x="1018" y="1254" fill="#e6edf3">71% exact / 100% written</text>
+<rect x="270" y="1240" width="740.0" height="18" fill="#3fb950"/>
+<text x="1018" y="1254" fill="#e6edf3">100% exact / 100% written</text>
 <text x="260" y="1280" text-anchor="end" fill="#e6edf3">41. Car race state</text>
 <rect x="270" y="1266" width="740" height="18" rx="2" fill="#484f58"/>
 <rect x="270" y="1266" width="740.0" height="18" fill="#3fb950"/>
