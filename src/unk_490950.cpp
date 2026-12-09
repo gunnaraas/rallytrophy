@@ -224,18 +224,10 @@ extern int DAT_004ff5f0[];
 extern int DAT_00501454;
 extern int DAT_00501458;
 
-// NONMATCHING: RALLYTROPHY 0x491130
-// 2026-12-08 (rung 1, ~75 compiles): block order mode,flag,setup,a,b gives 27 bytes (was 38; flag must sit right after mode, other 24 orders 35+); remaining diff is a 3-cycle setup=esi/mode=edi/b=ebp vs original ebp/esi/edi (rank is the reverse of the original's). No change from clamp operand locals, ternary/in-call setup, setup=0 initialiser, int setup, extra mode/a/b references, setup computed once after the branches (35-240).
-// 2026-12-08 (rung 2, ~135 compiles, still 27): full 120-order sweep of the unk40==2 block stores (best 27, three orders tie); branch layouts (!local first, index ternary, per-branch a/b loads, early-return with two Car calls 371 bytes, setup += base, setup folded into a separate if); mode=local!=0; a=b=0; setup=(BYTE*)flag/(BYTE*)a. None moves the setup/mode/b rotation.
-// 2026-12-04 (rung 10, ~2700 variants, still 38): allocation rule measured: setup ALWAYS gets esi and the reloaded this edi; a/b/mode take edi, ebx, ebp in the order of their assignments inside the unk40==2 block (declaration order, init order, setup's type/form, the position of setup=0/flag=0, the tail form and inline helpers MakeCar/NewCar/MinInt change nothing). Original needs mode=esi, b=edi, a=ebx, setup=ebp (this reuses esi), i.e. setup ranked LAST. Block order b,mode,flag,a,setup gives the original's block instruction order (setup,b,mode,flag,a) but a/mode/setup rotated (35 bytes, 18 insns). Moving the a/b/mode initialisers into the branches changes the ranking (b in both branches: this=esi but b=esi, setup=edi) yet none of the 8 placements x 24 block orders gives setup=ebp with mode=esi. Open lead: what makes a variable without an entry-block definition (setup) rank first.
-// 2026-11-18: ~60 variants (decl order a,mode,b; flag=(int)setup / chained zero stores; mode=flag-derived; extra real uses of setup via ||!setup; mode/setup types; setup += forms; setup-first/mode-first decls) all stay 38 bytes or worse (39-157); mode/setup stay swapped.
-// 2026-11-17 (Claude): all 6 orders of the local-branch assignments x 4 orders of the unk40==2 block: 14-15 insns, mode/setup stay esi<->ebp swapped.
-// 2026-11-17: new Car in a local (Car* c; car = c; c->player = this) 17 -> 14 insns; ~25 more (setup/mode decl order, += setup, ternary mode, self copy, helper) keep setup/mode swapped (ebp/esi).
-// 2026-11-12: all 16 placements of the a/b/mode/flag initialisers (declaration vs both branches) tried; the declaration form (17 insns) stays best.
-// Same size and flow; VC6 gives the four live values (a, b, setup, mode) other registers
-// (original: ebx=0x501428 value, edi=0x50142c value, ebp=setup pointer, esi=mode).
-// Tried 2026-10-30 night: local declaration reorders, a/b clamp order and forms, mode/branch/zeroing restructures, Car* temp, permute -r 20 (no MATCH, best 18); register allocation of a/b/setup/mode still differs (22 insns), hand edits only reach 20-21.
-// Tried 2026-10-31 re-pass: ~20 variants (decl order, clamp forms, zeroing-store order, volatile flag, early mode=1); zeroing order setup,flag,b,mode,a gave 22->17; permute -r 40 no MATCH; a/b/setup/mode still get other registers.
+// FUNCTION: RALLYTROPHY 0x491130
+// Matches with the fakematch copy `isLocal` of `local` (register ranking mode=esi, setup=ebp, a=ebx) and the
+// unk40==2 zeroing order mode, flag, b, a, setup.
+// History: analysis/history/unk_490950.md
 void Player::FUN_00491130()
 {
     if (car || unk40 == 3) {
@@ -245,9 +237,10 @@ void Player::FUN_00491130()
         ai = new AIDriver(this);
     }
 
+    int isLocal = local; // fakematch: copy of local; gives the original's register ranking (mode=esi, setup=ebp)
     int a = DAT_00501428, b = DAT_0050142c, mode = 0, flag = 1, index;
     BYTE* setup;
-    if (local) {
+    if (isLocal) {
         index = DAT_00501424;
         setup = (BYTE*)DAT_0056b0c8 + 0x1393e4;
         mode = 1;
@@ -257,7 +250,7 @@ void Player::FUN_00491130()
         if (a > DAT_004ff5f0[index]) a = DAT_004ff5f0[index];
         setup = (BYTE*)DAT_0056b0c8 + 0x139404;
     }
-    if (unk40 == 2) { mode = 4; flag = 0; setup = 0; a = 0; b = 0; }
+    if (unk40 == 2) { mode = 4; flag = 0; b = 0; a = 0; setup = 0; }
     Car* c = new Car(setup, unk2c, index, b, flag, a, mode);
     car = c;
     c->player = this;

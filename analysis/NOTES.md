@@ -739,7 +739,7 @@ Question: is one global cause (flag, toolchain, compiler state) behind the 138 N
 was measured over the whole tree. Result: none. The build setup is right and the compiler is deterministic; each
 residual is a source-shape difference. Do not repeat these sweeps.
 
-- **Second witness: the 1.00 build.** `tools/v100.py` maps every 1.01 function onto the disc's 1.00 exe (same source
+- **Second witness: the 1.00 build.** `tools/v100.py` maps every 1.01 function onto the disc's 1.00 exe (counts below are from before the 2026-12-08 start-snapping fix; now same 1060, numbers 235, changed 449, none 341) (same source
   four months earlier; both keep `.reloc`, so masking is exact): 1059 byte-identical, 206 differ only in constants or
   offsets, 491 changed, 328 not located. Of the 491 changed ones only two differ purely in operand or store order:
   0x4b76c0 (a source edit, reproduced below) and 0x4baf40 (two member zero stores moved, a reordered initialiser).
@@ -1847,3 +1847,23 @@ natural code:
 - ViewManager 0x458150: store order `lookAt[0], position[0..2], lookAt[1], lookAt[2]` gives 0 differing bytes, but
   the y/z offset adds have their fld/fadd operands swapped (4 wrong relocation targets: 6 before), so it stays
   NONMATCHING. A byte diff of 0 with swapped commutative operands is not a match (reloccheck rule).
+
+## Iteration 89 (2026-12-08): /Op ruled out, v100.py fixed, a duplicate-local match
+
+- Player::FUN_00491130 EXACT: a fakematch copy `int isLocal = local;` declared before the a/b/mode declarations
+  changes VC6's register ranking (mode=esi, setup=ebp, a=ebx); with it one of 120 zeroing orders is exact. Earlier
+  rungs had swept every order WITHOUT the copy (best 27) and measured "setup ALWAYS gets esi": the ranking itself was
+  the lever, and a duplicate of a branch condition is a cheap way to move it.
+- SceneSetup 0x4137c0 is NOT /Op: the original has no store-reload pairs (10 fstp / 9 fld, same as our normal
+  build); /Op makes 4 / 3 and doubles the normalized insdiff (62 -> 129 lines). The 1822 -> 1267 byte "gain" came
+  only from /Op landing on the original size and aligning offsets. Lesson: when a change moves the size, judge it by
+  `insdiff --norm`, not by differing bytes.
+- tools/v100.py now snaps 1.00 counterparts to real function starts (ret + padding, or a call target after a bare
+  ret); `--selftest` checks the three known cases. Classes: same 1059 -> 1060, numbers 206 -> 235, changed
+  491 -> 449, none 328 -> 341.
+- ViewManager 0x458150: operand order follows HOW the offset global is reached, not how the add is written: a
+  ref/pointer used twice or more loads the offset first in every add; a single use or direct `DAT.y` loads lookAt
+  first. `const float offsetX = DAT.x;` + direct .y/.z gets all six operands right but 9 scheduling bytes (kept the
+  0-byte / 4-wrong-target source). reorder.py cannot help here: it will not move stores through the `p` reference
+  past reads through `pos`.
+- SkidMarks::AddSegment: reorder.py exhausted its behaviour-preserving orders without beating the source.

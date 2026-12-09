@@ -32,6 +32,7 @@ file (queue and log), and leaves `python3 -I tools/match.py` fully passing.
 
 ## Log
 
+- 2026-12-08 (loop iteration 89, 3 Sonnet + 1 Opus + reorder sweeps): Player::FUN_00491130 EXACT (fakematch duplicate of `local` moves the register ranking). /Op lead on SceneSetup 0x4137c0 ruled out (no store-reload pairs in the original). tools/v100.py snaps to real 1.00 function starts (--selftest). ViewManager 0x458150: operand order depends on how the offset global is reached; no exact form yet. SkidMarks reorder sweep exhausted.
 - 2026-12-08 (loop iteration 88, rung 8 flag sweep + rung 9 1.00 witnesses, 4 Sonnet + 2 Opus): ViewManager 0x458150 2 -> 0 differing bytes but 4 swapped relocation targets (kept NONMATCHING). Flag sweep over all 98: one lead, /Op or pragma optimize p on SceneSetup 0x4137c0 (1822 -> 1267 at the original size), not merged pending evidence. v100.py mis-maps partial functions (3 found). No gain: NearestCheckpoint, CarLight::Render, DrawRepair, SkidMarks::AddSegment, LoadTextures.
 - 2026-12-08 (loop iteration 87, rung 7 + arithmetic forms, 6 Sonnet): no exact, no byte gain. RaceMode 0x48b080 size gap 17 -> 5 with a cursor loop (bonus copy reaching 757 not merged: steering). Triage table regenerated (it listed 0x48a920 etc. that were already exact).
 - 2026-12-08 (loop iteration 86, rung 7 types/layout, 6 Sonnet): ExhaustSmoke::Emit EXACT (`2.0f * r3` instead of `r3 + r3`); ViewManager 0x458150 9 -> 2 (offset globals as one CameraOffset struct). No gain: MeshSet::Interp, NearestCheckpoint, 0x4b3470, Tri3::Overlap.
