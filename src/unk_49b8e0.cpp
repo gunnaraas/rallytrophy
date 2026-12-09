@@ -748,6 +748,7 @@ __forceinline static void CopyXZ(ScenePoint& d, const ScenePoint& s) { d.x = s.x
 
 extern float DAT_004e1348, DAT_004e27c0;
 // NONMATCHING: RALLYTROPHY 0x49d970
+// Now 2612 vs 2631 bytes (2026-12-09 iteration 119 line below). Older note:
 // 2560 vs 2631 bytes; logic complete (racing-line target: spline point, look-ahead point, lateral target, steer
 // inputs unk34/unkc8/unkd4). Differences: stack layout of the Vec3 locals (vel/fwd/vel2 at +0xb0/+0xa4/+0x88 in the
 // original), the original copies only x and z into dir2 and keeps dir.y/dir2.y in the length sums (the build folds the
@@ -759,6 +760,7 @@ extern float DAT_004e1348, DAT_004e27c0;
 // 2026-12-08 steering cleanup: removed `int* pk = &k` + volatile k1 read (k1 gone, next = At(k + 1)), the volatile .y reads in the dir/dir2 squared lengths and the u34 dot; plain code 2608 -> 2572 bytes, 1631 -> 1777 differing bytes (the steering bought ~146 bytes and 36 of size). Tried: single-expression sums, x,z,y order, k1 = index + 1 / declared earlier, AiLenSq/AiDot helpers (1781): no change. Follow-up (~25 compiles): the volatile .y reads only mattered because VC6 folds y*y once it has seen dir.y = 0 (the original keeps all three products); AiVec3 with converting ctor/operator= and a LenSq() member (1780), dir.y/dir2.y zeros read from DAT_004e134c (1825-1856, worse), k1 declared after acc (1779) all fail to defeat the fold; dropping the dir.y = 0 stores gives 1742 but changes behaviour, so not kept.
 // 2026-12-08 (ScenePoint lever, Sonnet, ~55 compiles): dir/dir2/vel/fwd/vel2/sideways and the unk60/unkc8/unkd4 differences now go through ScenePoint::operator- (0x414330): call targets match the original except one extra call in the loop switch (the original tail-merges all three dir2 calls, ours merges two) and SplineCoefficients::Eval vs PathSpline::Eval (symbol only); `index` is advanced in the loop instead of a copy `k` (insdiff --norm 553 -> 340 lines, 2572 -> 2580 bytes, differing bytes 1777 -> 1847); unkc8 reads player->car->body like unkd4. Tried without gain: Step/StepXZ forceinline helpers (13 calls, +40..70 bytes), u0/u1 pointer locals for the shared lea (no CSE into ebx), switch case orders/default/y zeros inside cases, k1 variable forms (k1 = k+1, k1++, early/late; 800+ lines or no change), DAT_004e134c for sideways.y/unk48.y/unkc8.y/unkd4.y (+16..32 bytes, same lines), ScenePoint for lateral/sideways/vel/fwd/vel2 (identical output). Left: loop dir2 tail merge, shared `lea ebx` CSE of the seg pointer, the 3-term y sums for segLen/len2/u34 (VC6 folds y*y), original keeps k1 in memory.
 // 2026-12-09 (Opus, from 0x49e3d0): `sideways.y = inv2 * sideways.y` keeps the sideways.y*forward.y term (a component scaled after its zero store is folded only after constant propagation, so it is stored as 0 but not known as 0): 2580 -> 2596 bytes, 1855 -> 1847 differing, insdiff 247 -> 245. The dir/dir2 y*y terms after the loop are a different case (no scale between the zero and the use; not solved).
+// 2026-12-09 (iteration 119, rung 3b, Sonnet, ~68 compiles): 2596 -> 2612 bytes (orig 2631), differing 1847 -> 1309, insdiff --norm 245 -> 100 lines. Register-candidate lever: the original keeps `index` (and path, phase, k1, acc) in memory with ebx free, so the `&seg->unk28[n]` lea is CSE'd into ebx in both dir/dir2 switches and the loop (the single dir2 tail merge and 19+ bytes of size gap); ours gave ebx to `index`. At(owner->unk1a7c) / At(owner->unk1a7c + 1) read the member instead of a local (as 0x49e3d0 does) and `int index = owner->unk1a7c` is a second read right before `phase` (the original stores index there, after the car loads): index is no longer a register candidate. `int k1 = index + 1` after the dir.y/dir2.y zero stores (the original stores k1 after them). Tried without gain: seg2 = At(k1 + 1) (path takes ebx, 2616/554), dir2 declared before pts/at the top (slot layout does not follow declaration order; frame 0xe0 vs 0xe8, dir2 after acc instead of before pts), chained dir2.y = dir.y = 0, AiVec3 dir/dir2 with LengthXZY(), pointer/reference reads of dir for the sums, vel2 assignment permutations (5), look declared before vel/vel2/body, lateral/sideways double temps (lx/lz/sz, 6 forms), unk80/unk11c operand swaps (canonicalised), the unk48->sideways copy forms (z int copy, x = unk48.x - pos.x: 2596/113), t as `double over`/two-step (b: 1284 bytes, 2620, one dead copy instead of the original's two). Leads: (1) the y*y terms of sl and len2 (original keeps all three products; ours folds them once dir.y = 0 is stored): `*(int*)&dir.y = 0` keeps them (2608 bytes) but VC6 then shares one `xor ecx,ecx` for the int zeros (original: separate immediates) and the frame/order gets worse (1668 bytes, 462 lines), so it is not kept; (2) the else arm of u: `double segLenD = segLen; u2 = (u - 1.0f) * segLenD` reproduces the original's `fld segLen; fxch; fsub 1.0; fmul st,st(1); fxch; fstp st(0)` (insdiff 100 -> 86, 2620 bytes, 1323) but is a steering duplicate, so not kept; (3) frame: original dir2 sits right after index (before pts) and the frame is 8 bytes larger.
 float AIDriver::FUN_0049d970()
 {
     Vec3Slot sideways;
@@ -772,9 +774,8 @@ float AIDriver::FUN_0049d970()
     Player* owner = player;
     Car* car = owner->car;
     AiPath* path = owner->FUN_00491e10();
-    int index = owner->unk1a7c;
-    AiSegment* seg = path->At(index);
-    AiSegment* next = path->At(index + 1);
+    AiSegment* seg = path->At(owner->unk1a7c);
+    AiSegment* next = path->At(owner->unk1a7c + 1);
     CarBody* body = car->body;
     Vec3 vel;
     vel.x = body->velocity[0];
@@ -800,7 +801,7 @@ float AIDriver::FUN_0049d970()
             look = 36.0f;
         }
     }
-    int k1 = index + 1;
+    int index = owner->unk1a7c;
     int phase = unkc0;
     ScenePoint dir;
     ScenePoint dir2;
@@ -820,6 +821,7 @@ float AIDriver::FUN_0049d970()
     }
     dir.y = 0;
     dir2.y = 0;
+    int k1 = index + 1;
     double ls0 = sqrt(dir.x * dir.x + dir.z * dir.z);
     float acc = (DAT_004e1348 - (float)unkc4) * ls0;
     while (acc < look) {

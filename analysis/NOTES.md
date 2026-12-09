@@ -2356,3 +2356,17 @@ natural code:
   like the original). Steered variant (local head, Remove expanded) is size-exact at 16 lines; left: the dec temp in edi.
 - No gain: File::OpenArchiveEntry (the original pushes ebx at entry, ours inside the slash block), RespBody::Respond
   (the sqrt block and loop-1 flag if/else reproduce locally but shift later hunks; induction-pointer bases differ).
+
+## Iteration 119 (2026-12-09): rung 3 (least-tried), natural line-count gains
+
+- StageScreen::Layout 0x421fa0: size-exact (4116 -> 4128), insdiff 115 -> 46. AppendCopy (char_traits::copy form)
+  for both row appends, `Color rc; ... rc = Color(...)` (EH state 0xc as the original), case 2 colour tail as if/else
+  with one SetColorObj per arm, DAT_00508c08 declared as a Color object (spinner argument without a temporary: no
+  extra EH state), SetScale for the 0.75 pair. Left: avail Print wants `text` but adding a reference flips registers.
+- AIDriver::FUN_0049d970: insdiff 245 -> 100, 1847 -> 1309 differing. Register ranking again: reading
+  owner->unk1a7c directly for the two At() calls and storing `index` later (where the original stores it) demotes
+  index from ebx, so `&seg->unk28[n]` is CSE'd into ebx as in the original.
+- U40A850Body::FUN_0041fc60: insdiff 296 -> 219. Reading members through local `const float*` row pointers flips
+  VC6's operand order to the original's `fld local; fmul member`; accumulated sums z, y, x.
+- No gain: Mat4Local::Multiply (ebp frame, likely hand asm like its Mat4 neighbours), U40A850Prop::Fn (volatile i
+  gives 214 lines, steering), Car::ProcessContacts (original loads look alias-blocked behind stores).
