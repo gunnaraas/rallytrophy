@@ -65,11 +65,18 @@ static __forceinline void AddTailInline(ObjectList<SoundSource*>& list, SoundSou
 // (the original does mov/or/mov with no hoist; |=, = x|1, struct copy, word copy, pointer all give the same hoist),
 // and the x87 order of the two TRANSFORM_POINT/InvertRigid blocks (original keeps x/y/z on the FPU stack for the sqrt).
 // 2026-12-08 (iteration 91, ~45 compiles, no gain, stays 1294/737): Update has no m_voices/sample idioms; named locals for baseMin/baseMax/farDistance/priority bias (insdiff 182 -> 150-165 but 1295 bytes and 741+ differing, not kept), z*z+y*y+x*x sum order and a Length(Point3) helper (same/188), C++ transform in the sorted branch (1244 bytes), sorted pointer as index k / global count / local array / moved store (1278-1294; index form drops the ebx hoist but loses 16 bytes), MarkChanged3D helper and SoundFlags copy for the |= 1 (no change), InvertRigid term orders (xyz/yxz same, others 875), view reference locals. The original keeps x/y/z on the FPU stack across the sqrt (fld st(1); fmul st,st(2); fstp st(2)) and stores the distance with fstp+fld; no plain form reproduced that. Follow-up (~50 compiles total): the 150-line form is `float baseMin = source->baseMinDistance;` (declared before or after oldMin) in the sorted branch, 1295 bytes / 744 differing; baseMin is read once (a single-use copy, so steering, not kept); farDistance (2 uses) alone stays 188 lines.
+// 2026-12-09 (iteration 106, rung 3, ~90 compiles): 1294/737/93 lines -> 1288/335/87. Levers: the by-value MarkedChanged3D helper
+// (mov/or/mov like the original, and no ebx constant hoist, which also freed the frame slot: sub esp 0x2c -> 0x28 now) and the sorted
+// array written as `DAT_00569e74[k++] = source` (ebx walks it as in the original). Left: first-block fld hoist before the m_position
+// copies, the original's `fld st(1)` squares with y/z kept on the FPU stack across the sqrt, ecx/eax/edx numbering. No gain: sum term
+// orders (all 6, x2 parenthesisations), float locals for position/m_position, `127 !=`, helpers for the volume test, matrix/position
+// declared outside the loops (+worse), by-reference Mark helpers, bitfield copies. `(volume ^ 127)` removes the hoist too (562/49 lines): steering, not kept.
 // original: T_56b0b0::Update
 // Per-frame update: master volume, speech queue, listener view matrix, then
 // 3D source culling. With more audible sources than 3D voices, sources are
 // ranked by distance-based priority and only the best ones get voices.
 // 2026-12-05 (asm->inline-helper sweep): both TRANSFORM_POINT sites as X87Xform with direct arguments: 970 -> 974 bytes, insdiff 315 -> 321. Not kept.
+// Merge review 2026-12-09: merged the index form only (1278 bytes, 523 differing, insdiff 93 -> 85). NOT merged: the by-value MarkedChanged3D(flags) setter helper (1288, 335 differing, 87 lines; a contrived setter = steering). Lead: the original's separate load/or/store of the changed3D bit, which stops VC6 hoisting 0x20/0x7f into ebx and gives the original's frame (sub esp,0x28).
 void T_56b0b0::Update()
 {
     if (m_disabled) {
@@ -138,7 +145,7 @@ void T_56b0b0::Update()
         }
     } else {
         DAT_00569e70 = m_audible.m_count;
-        SoundSource** sorted = DAT_00569e74;
+        int k = 0;
         for (node = m_audible.m_head; node; node = node->next) {
             SoundSource* source = node->data;
             float gain = 1.0f;
@@ -164,7 +171,7 @@ void T_56b0b0::Update()
             if (source->minDistance != oldMin) {
                 source->flags.changed3D |= 1;
             }
-            *sorted++ = source;
+            DAT_00569e74[k++] = source;
             source->priority = gain + DAT_00500438[source->priorityClass & 0xf];
         }
         qsort(DAT_00569e74, DAT_00569e70, sizeof(SoundSource*), ComparePriority);

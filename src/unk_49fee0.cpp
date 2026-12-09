@@ -86,6 +86,9 @@ static inline void Normalize(Vec3& v)
 static inline const ScenePoint& SP(const Vec3& v) { return (const ScenePoint&)v; }
 
 // NONMATCHING: RALLYTROPHY 0x49ffa0
+// 2026-12-09 (iteration 106, rung 3, ~20 compiles): zero-fold lever does not apply here: the original already keeps diff.y * forward.y
+// and drops rel.y in Length(), as ours does (checked in the listings). Tried: ob declared inside the branch (92 lines), diff = rel copy
+// (137), ownFwd after unkbc (92), no gain over 90 (insdiff --norm, 1142 of 1149 B).
 // 2026-12-08 (iteration 94, ~55 compiles): rel/r3/v4/diff retyped ScenePoint (SP() cast helper): calls.py now equals the
 // original (0x414330 x4, 0x419f00 x3, same relocation targets), but size stays 1142 and the raw diff 507 (the Vec3 operators
 // gave the same stream shape). Tried, no gain: ownVel/ownFwd/otherFwd as ScenePoint; `ob` declared at five other places;
@@ -187,12 +190,16 @@ void AIDriver::FUN_0049ffa0()
     }
 }
 
-// v *= k, one component at a time.
+// v *= k on all three components, including a zeroed y (the original's normalise-all-components form, NOTES.md
+// iteration 105: VC6 then keeps the y terms of later dot products). The plain `v.y *= k` spellings (all 27 operand
+// forms x 6 orders tried) swap the fld/fmul operand order of three products; reading y and z into locals first
+// reproduces it. fakematch: those two locals.
 static inline void ScaleVec(Vec3& v, float k)
 {
+    float y = v.y, z = v.z; // fakematch: operand order of the y/z products
     v.x = v.x * k;
-    { float c = v.y; v.y = c * k; }
-    { float c = v.z; v.z = c * k; }
+    v.y = y * k;
+    v.z = z * k;
 }
 
 // FUNCTION: RALLYTROPHY 0x4a0420
@@ -220,7 +227,7 @@ void AIDriver::FUN_004a0420()
     vel.y = 0.0f;
     vel.z = car->body->velocity[2];
     float len = (float)sqrt(vel.z * vel.z + vel.x * vel.x);
-    ScaleVec(vel, 1.0f / len); // fakematch: y is 0, but after the (folded) scale VC6 keeps the y terms of the dot products
+    ScaleVec(vel, 1.0f / len); // y is 0 but scaled with the rest: VC6 keeps the y terms of the dot products
     Vec3 axis(*(Vec3*)&unkd4);
     float q = axis.x * axis.x;
     q = axis.z * axis.z + q;
@@ -454,8 +461,9 @@ static inline void NormalizeXZ(Vec3* v)
 }
 
 // FUNCTION: RALLYTROPHY 0x4a0e60
-// The second parameter is unused (a Vec3* the caller passes). Scale all three components of lat (`lat.y = inv *
-// lat.y` after `lat.y = 0`); no volatile read.
+// The second parameter is unused (a Vec3* the caller passes). lat is normalised on all three components
+// (`lat.x *= inv; lat.y *= inv; lat.z *= inv;`), including the zeroed y: VC6 only folds lat.y * inv to 0 later, so the
+// y terms of the dot products below stay (NOTES.md iteration 105, zero-fold). A plain full-vector scale, no steering.
 // History: analysis/history/unk_49fee0.md
 float AIDriver::FUN_004a0e60(Obstacle* ob, Vec3* unused)
 {
@@ -471,9 +479,9 @@ float AIDriver::FUN_004a0e60(Obstacle* ob, Vec3* unused)
     lat.z = -own->vx;
     float len = (float)sqrt(lat.z * lat.z + lat.x * lat.x);
     float inv = 1.0f / len;
-    lat.x = inv * lat.x;
-    lat.y = inv * lat.y; // fakematch: folded away (y is 0), but after it VC6 keeps the y term of each dot product
-    lat.z = inv * lat.z;
+    lat.x *= inv;
+    lat.y *= inv;
+    lat.z *= inv;
     for (int i = 0; i < 8; i++) {
         Vec3 t = *(Vec3*)&ob->corners[i] - own->position;
         float d = t.y * lat.y;

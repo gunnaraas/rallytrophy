@@ -340,6 +340,7 @@ extern float DAT_005012f8;             // draw distance
 // while eax (the GetCaps pointer) is still live, e.g. a later `caps[1]` read; dead uses, scopes, ctors, member helpers,
 // refs, forceinline, int return, volatile, memcpy and bitfield-insert forms all stay eax or fold.
 // 2026-12-08 (iteration 91, 5 more compiles, nothing kept): W{DWORD} struct deref copy, `c=(c&0xff)>>2`, `m=*c&0xff; m>>2&1`, `/4&1` all fold (158-159 bytes).
+// 2026-12-09 rung 3 (~65 compiles, nothing kept): all 159 bytes (and folded): DWORD/int/unsigned locals with `&0xff` before or after a store/reload of e4, (BYTE)(c|0, ^0, <<0, *1, ~~c), (WORD)/(short) masks, `&0xfc`, `c<<24>>26`, `__int64` shift, `%2u`, `!=0`, `?1:0`, `&4>>2`. 161: `(BYTE)(c&0xffff)`, `(BYTE)(c+0)`. 166+: `%2` signed, shift-subtract forms.
 void MenuScreen2A8::FUN_0042a210(int arg)
 {
     DAT_005012e4 = ((BYTE)*DAT_0056b0ac->GetCaps() >> 2) & 1; // bit 2: render-to-texture support

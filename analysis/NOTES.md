@@ -2144,3 +2144,19 @@ natural code:
 - Wheel::UpdateForces 258 -> 250: `(g * slipRatio) / h`. Measure only after match.py rebuilds the object (insdiff
   reads build/obj; a stale object misled one check this iteration).
 - CarObject ctor: no gain; the gap is the material loop node VC6 keeps in edi (the original reloads it per arm).
+
+## Iteration 106 (2026-12-09): rung 3, inline-budget accessor
+
+- T_56b0b0::T_56b0b0 (sound ctor) 143 -> 10 lines, size-exact (521 -> 515), 406 -> 100 differing: the 16 listener
+  matrix stores go through an inline element accessor `At(m, r, c)`. Real inline expansions that fold to stores spend
+  VC6's inline budget, so the deque's const_iterator() is called out of line as in the original (what the discarded
+  size() calls only faked). Empty ctors and store-only helpers do not count toward the budget. As Matrix::operator()
+  in include/sound.h it breaks LoadConfig 0x411600, SnowFall 0x474c50 and FUN_004a2440 (the same trio as iteration
+  103's ConfigVector copy ctor): these three are sensitive to new inline members on shared types, keep such levers
+  file-local and run the full match after any shared-header edit.
+- T_56b0b0::Update 93 -> 85: sorted array indexed (`DAT_00569e74[k++]`). Lead: a by-value flag setter gives the
+  original's load/or/store of changed3D, its frame and 335 differing (steering, not merged).
+- unk_49fee0.cpp: FUN_004a0e60's fakematch removed (plain `lat.x *= inv; lat.y *= inv; lat.z *= inv;` is exact,
+  the zero-fold form). ScaleVec keeps a narrower fakematch (y/z read into locals first; 27 plain spellings fail).
+- No gain: SweepSphereEdge (prologue load order), MenuScreen2A8 0x42a210 (VC6 folds `& 0xff` in every pure spelling),
+  T_56b0b4::Poll (slot ranks; per-case locals reach 12 only with a one-use copy), AIDriver 0x49ffa0.
