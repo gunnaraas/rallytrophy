@@ -1690,3 +1690,18 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   as the inline `_Ucopy` form (CarObject ctor +51 bytes, size gap 104 -> 43).
 - Lead: the original keeps a list-iterator variable in memory across calls (reloads [ebp+0x20] in every arm); a
   call taking `&it` reproduces that, no natural form found yet.
+
+## Iteration 79 (2026-12-08): where the indexed-element lever stops
+
+- The int-indexed element lever (77/78) did nothing for ViewManager 0x458150, FUN_004ad1d0, ExhaustSmoke::Emit or
+  MeshSet::Interp: it moves stores past argument pushes and other stores, not x87 pops, epilogue pops or
+  address-operand order.
+- VC6 copies a jump target of <= 2 stores into every unconditional jumper, whether the jump comes from threading or
+  a goto (RaceSession 0x493650: the original's exits jump to a shared `first = 1; view = -1` block, ours copy it).
+  A third store in the shared block (test only) gives the original's multi-player exit byte for byte, so the
+  original's join holds something more than those two stores or is reached differently. Open.
+- Read jump targets in the original before trusting a reconstructed condition: the CarObject ctor had the tyre and
+  obj2018..obj1ff0 releases inside the `kind != 1 && (noLod || !DAT_0050145c)` test, but the original's false
+  branch jumps straight to the tyre loop (behaviour fix, iteration 79).
+- 1.00/1.01 source diffs explain doubled stores: 1.00 has Set3f(tint) then f134 = 0; 1.01 adds a colour block after
+  it, so both stores are real (CarObject ctor, no alias needed).
