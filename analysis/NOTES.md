@@ -2042,3 +2042,19 @@ natural code:
   statement. RaceMode 0x48b080: a one-use SetPoints setter gives 274 -> 96 at size, rejected as steering (lead).
 - No gain: File::OpenArchiveEntry (ebx pushed at entry in the original; the matched sibling 0x4a5920 sinks it like
   ours), T_56b0b0::ReleaseSample (sample in ebp through the first loop in the original).
+
+## Iteration 100 (2026-12-09): two exact (slot packing, push_back argument type)
+
+- TrackSelectMenu::Setup EXACT: the last 48 bytes were slot numbers. Which variables SHARE a slot decides the frame:
+  separate `type2`/`amount2` locals for the second surface swapped two packed slot groups (shifting k and full by 4);
+  one `type`/`amount` pair reused for both surfaces matches. Found by listing, per slot, the instruction numbers that
+  touch it on each side: now `tools/slotmap.py SRC ADDR --lines`.
+- MeshTriangleCache ctor EXACT (555 -> 573): push_back of a `void*` local (vector<void*>::insert takes the argument's
+  address, so the original has a void* slot), the record pointer recomputed from it per triangle, a for loop, and
+  `(z + y) + x` grouping on the plane offset.
+- Play3D 60 -> 16 lines: the sample file call before the `voice->sample` store. The 20-byte gap is three flag clears the
+  original does as separate read-modify-writes (VC6 merges ours; only volatile splits them).
+- ConvertImageFormat gap 15 -> 7: the format stored before `n = h * w` in the fmt 5/6 branches. Left: src/zero ebx/ebp swap
+  (an extra zero store flips it: steering).
+- Car::FUN_0045cc30 141 -> 137: ScenePoint retype, field-wise qp, rh order. Rejected: one-use Top() accessor (+8 bytes).
+- No gain: AIDriver 0x49f1f0 (the original squares speed1's y/z from the stored copies, not shared with q1).

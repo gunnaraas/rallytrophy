@@ -53,6 +53,7 @@ static inline unsigned char* NewPalette() { return (unsigned char*)PoolAlloc(0x3
 // Tried 2026-12-08 (j4, ~45 compiles): size gap 16 -> 15 only. Original keeps src in memory (reloads [esp+0x80] for PoolFree in every branch, ebx/ebp free as loop temps, n stays in edi; ours keeps src in a register and spills n in loops); `unsigned int* volatile* pv = &src; PoolFree(*pv)` reproduces that (2301 bytes, 1230 differing, steering, NOT kept) but src/zero land in ebx/ebp swapped, so it never gets exact. struct/array/ref holders for src are scalarized by VC6 (no change). fmt10: reloading d from img->pixels, `d[x>>3] = d[x>>3] | b`, local b/o temps, img->pixels as row: no effect or +61 bytes. Shared function-level `int n` 1317 -> 1313 (kept). Extra zero stores / chained zero / ordering: no gain.
 // 2026-12-08 steering cleanup (merge): the discarded Bal() inline-budget ballast calls removed (dummy statements in a non-exact function, LOOP.md rule; same ruling as 2026-12-06): 2317/1313 -> 2469/1750 (built/differing). The ballast stood in for inline expansions the original spends here and we lack (NOTES 'VC6 inline budget': spent from the end backwards); finding those real inline sites (hand-expanded STL, inline accessors/ctors) is the lead, and the ballast count is the measure of how many are missing.
 // 2026-12-08 iteration 85 (~25 compiles): the ballast's real counterparts are inline helpers after the last throw site: RowBytes() for the stride (also fmt10's rowBytes), SetFormat() for the format/bytesPerPixel/bpp triple in every branch, SetGrey() per palette entry, Green() for the grey level, NewPalette() for the 0x300 palette: 2469/1750 -> 2317/1313 (the ballast state), all eight copies now call _Tidy+assign like the original. Probes: 1-5 discarded inline calls after site 7 step the size down, 6+ saturate at 2317; before site 7 they barely help; real std::string ctors instead of AStr/CStr give 2393 with an irregular per-site pattern. Not counted (no change): a value-returning Green() in a temp form, a SetGreyPalette() wrapper (nested helpers add nothing), PixelCount(), a CStr::Tidy() member, AllocGrey() inline function for site 7 (2297/1304 but site 7's copy becomes a copy-ctor call: wrong shape). Left: global register choice (src ebx/ebp swap, n spill), see the notes above.
+// 2026-12-09 rung 2 (~65 compiles): fmt 5/6 store `img->format = fmt` BEFORE n = h*w (the original stores edi before edi is reused for n; our SetFormat stored the immediate after): 2317/1313 -> 2309/1245, insdiff --norm 345 -> 341. Not the swap: src/zero still ebx/ebp swapped. A probe `img->stride = 0` after fmt1's PoolFree (zero live past the loop) does swap them (zero ebx, src ebp, insdiff 261, 2299) but is not a real original statement; no natural source of an extra zero use found. No effect: format via fmt for every branch, int fmt, const img, const src, n/src declaration order, FreeBuffers() inline helper (plain/forceinline/partial), expression order in fmt6 loop, pre/post-dec, while/for loop shapes, byte-pointer src, chained zero stores, old-pointer temps before PoolFree (271 insns but 2314 bytes).
 void __fastcall ConvertImageFormat(ImgW5* img, int edx, unsigned int fmt)
 {
     if (fmt == (unsigned int)img->format) return;
@@ -90,8 +91,9 @@ void __fastcall ConvertImageFormat(ImgW5* img, int edx, unsigned int fmt)
         for (; n > 0; n--) { *dd++ = *sb++; *dd++ = *sb++; *dd++ = *sb++; sb++; }
         PoolFree(src);
     } else if (fmt == 5) {
+        img->format = fmt;
         n = img->height * img->width;
-        SetFormat(img, 5, 2, 16);
+        img->bytesPerPixel = 2; img->bpp = 16;
         unsigned short* d; ALLOC(d, unsigned short, n * 2);
         unsigned short* dd = d; unsigned int* sp = src;
         for (; n > 0; n--) {
@@ -100,8 +102,9 @@ void __fastcall ConvertImageFormat(ImgW5* img, int edx, unsigned int fmt)
         }
         PoolFree(src);
     } else if (fmt == 6) {
+        img->format = fmt;
         n = img->height * img->width;
-        SetFormat(img, 6, 2, 16);
+        img->bytesPerPixel = 2; img->bpp = 16;
         unsigned short* d; ALLOC(d, unsigned short, n * 2);
         unsigned short* dd = d; unsigned int* sp = src;
         for (; n > 0; n--) {

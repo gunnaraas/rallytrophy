@@ -732,10 +732,10 @@ public:
 
 struct W7_Body {
     BYTE unk0[0x14];
-    Vec3 pos;                          // 0x14
+    ScenePoint pos;                    // 0x14
     Vec3 right;                        // 0x20: rotation rows 0x20 / 0x30 / 0x40, translation row 0x50
     float w0;
-    Vec3 up;                           // 0x30
+    ScenePoint up;                           // 0x30
     float w1;
     Vec3 fwd;                          // 0x40
     float w2;
@@ -748,7 +748,7 @@ struct W7_Body {
 };
 
 struct W7_Sphere {
-    Vec3 center;
+    ScenePoint center;
     float radius;
 };
 
@@ -1776,6 +1776,8 @@ void Car::SetupBrakes()
 // 2026-12-06 (rung 10, Sonnet): 1025 -> 921 differing bytes, 3631 -> 3604 (orig 3623), insdiff 342 -> 295 lines. Final wheel loop: the volatile normalZ walking pointer is gone (it forced separate hitB/z-normal inductions and the ebp+8 slot); plain `v->hitNormal[i]` indexing lets VC6 merge hitNormal/hitA/hitB into one induction, `v->tyreRadius * 0.45f` literal gives the original's fld tyre/fmul K operand order, and an in-loop `float rh = v->rideHeight` (while `a` still reads v->rideHeight) reproduces the original's `mov eax,[rideHeight]` temp. Tried, no gain: spring-top g/min forms (f > localY-top), `dir.x *= (k = -len)` / `dir.x = k*dir.x`, v1408/k1414/z20ac chain forms, function-scope `best` (351, worse), rr as inline expression (worse). Left: original keeps the merged normal pointer based at hitNormal[i].z (esi-8/[eax-8] x store) while ours bases at x; frame slot order (best at ebp-0x50 before pos) and the top store schedule of v1408/z20ac.
 // 2026-12-06 merge review: the agent's `0.45f` literal (921) was reverted to W7_kTyreScale (923): the original loads the .rdata constant at 0x4e1c18, a literal would pool elsewhere.
 // 2026-12-08 (steering cleanup): v1408 cleared as a plain chain like its neighbours (the volatile stores only pinned their schedule: insdiff 159 either way) and the sphere pointer is the typed W7_Query::sphere member (+0x2c) written as v->query.sphere (the original addresses it from the car, [ebx+0x145c]; q->sphere gives [edi+0x2c] and 3 bytes less). 3604/923 -> 3604/936 differing bytes, insdiff 159 -> 159 lines.
+// 2026-12-09 (rung 2, size gap, ~95 compiles): 3604 -> 3621 bytes (orig 3623), insdiff --norm 141 -> 131 lines, differing bytes 936 -> 1218 (size moved, so bytes are not comparable). Levers: pos/up/centre/top/bottom/dir retyped ScenePoint (calls to 0x419f00/0x40b0c0/0x414330 now equal the original's: ??HScenePoint/??DScenePoint/??GScenePoint); W7_Length (ColVec::Length idiom, z,y,x loaded first) for the sphere radius gives the original's fld [eax+8],[eax+4],[eax] sequence; W7_Spring::Top() accessor used twice in `if (f > localY - Top()) f = localY - Top()` recomputes the clamp in the then-branch like the original (+8 bytes; `float g`/`top` locals CSE it); `Vec3 qp(w->localX, w->localY, w->localZ)` (+12 bytes); `rh` declared after `a` and `rr = tyreRadius; rr *= K` (insdiff 143 -> 131). Tried, no gain: min as ternary/negated/!(<=) forms, double top/g, hitNormal store orders, dir.x = k*dir.x / *= (k = -len) in the settle loop, rr operand orders, wp/a/w declaration orders. Left: original bases the wheel/normal induction pointers at .z (edi=&localZ, esi=&hitNormal[i].z) while ours bases at localY / hitNormal.x (all [edi-4]/[esi-8] vs [edi]/[esi] hunks), qp copy order, top zero-store schedule.
+// Merge review 2026-12-09: merged without the one-use W7_Spring::Top() accessor and the one-use W7_Length helper (steering; W7_Length alone changes nothing) and with `rr = tyreRadius; rr *= W7_kTyreScale` (the workspace file had a `/ 2.2222222f` probe). Kept: ScenePoint retype (original call targets), field-wise qp, rh order: 3613 bytes, insdiff 141 -> 137. Lead: the Top() recompute is +8 bytes toward the size if the function ever goes exact.
 void Car::FUN_0045cc30(StartPosition* start, void* world)
 {
     W7_Car* v = (W7_Car*)this;
@@ -1836,8 +1838,8 @@ void Car::FUN_0045cc30(StartPosition* start, void* world)
     for (i = 0; i < 4; i++)
         v->wheel[i].Reset();
 
-    Vec3 pos = *(Vec3*)start;
-    pos += *(Vec3*)((BYTE*)world + 0x10);
+    ScenePoint pos = *(ScenePoint*)start;
+    pos += *(ScenePoint*)((BYTE*)world + 0x10);
     memcpy(&body->right, world, 64);
     body->pos.x = pos.x;
     body->pos.y = pos.y;
@@ -1846,11 +1848,11 @@ void Car::FUN_0045cc30(StartPosition* start, void* world)
     body->trans[1] = 0;
     body->trans[2] = 0;
     W7_Sphere sphere;
-    Vec3 top(pos);
-    Vec3 bottom(pos);
-    bottom -= *(Vec3*)((BYTE*)world + 0x10) * W7_kRay;
+    ScenePoint top(pos);
+    ScenePoint bottom(pos);
+    bottom -= *(ScenePoint*)((BYTE*)world + 0x10) * W7_kRay;
     sphere.center = (bottom + top) * 0.5f;
-    float r = (sphere.center - top).Length() + body->margin;
+    float r = (float)sqrt((sphere.center - top).SquaredLength()) + body->margin;
     sphere.radius = r;
     Vec3 mn;
     Vec3 mx;
@@ -1888,12 +1890,12 @@ void Car::FUN_0045cc30(StartPosition* start, void* world)
             wp.x += body->pos.x;
             wp.y += body->pos.y;
             wp.z += body->pos.z;
-            Vec3 dir(body->up);
+            ScenePoint dir(body->up);
             float k;
             dir.x *= (k = -W7_kRay);
             dir.y *= k;
             dir.z *= k;
-            float r = q->Cast(v->rideHeight, &wp, &dir, 0, 0);
+            float r = q->Cast(v->rideHeight, &wp, (Vec3*)&dir, 0, 0);
             if (r < 1.0f) {
                 if (r < best) {
                     best = r;
@@ -1962,12 +1964,12 @@ void Car::FUN_0045cc30(StartPosition* start, void* world)
         wp.x += body->pos.x;
         wp.y += body->pos.y;
         wp.z += body->pos.z;
-        Vec3 dir(body->up);
+        ScenePoint dir(body->up);
         float k;
         dir.x *= (k = -W7_kRay);
         dir.y *= k;
         dir.z *= k;
-        float r = q->Cast(v->rideHeight, &wp, &dir, 0, 0);
+        float r = q->Cast(v->rideHeight, &wp, (Vec3*)&dir, 0, 0);
         if (r < best) {
             best = r;
             if (i < 2)
@@ -1978,13 +1980,14 @@ void Car::FUN_0045cc30(StartPosition* start, void* world)
     }
     body->pos -= body->up * off;
 
-    float rr = v->tyreRadius * W7_kTyreScale;
+    float rr = v->tyreRadius;
+    rr *= W7_kTyreScale;
     for (i = 0; i < 4; i++) {
         W7_Wheel* w = &v->wheel[i];
-        float rh = v->rideHeight;
         float a = v->spring[i].rest + v->rideHeight;
+        float rh = v->rideHeight;
         Vec3 wp;
-        Vec3 qp(*(Vec3*)&w->localX);
+        Vec3 qp(w->localX, w->localY, w->localZ);
         float len = a + W7_kOne;
         qp.y += rr;
         {
@@ -1996,12 +1999,12 @@ void Car::FUN_0045cc30(StartPosition* start, void* world)
         wp.x += v->body->pos.x;
         wp.y += v->body->pos.y;
         wp.z += v->body->pos.z;
-        Vec3 dir(v->body->up);
+        ScenePoint dir(v->body->up);
         float k = -len;
         dir.x *= k;
         dir.y *= k;
         dir.z *= k;
-        float r = q->Cast(rr, &wp, &dir, 0, 0);
+        float r = q->Cast(rr, &wp, (Vec3*)&dir, 0, 0);
         float dist = r * len;
         float base = v->body->f230;
         float c = base + (dist + rr - qp.y);

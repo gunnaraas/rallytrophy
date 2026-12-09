@@ -15,15 +15,15 @@ _Updated 2026-12-09 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 1994 / 2085 (95.64%) | 550,237 / 742,384 (74.12%) |
-| &nbsp;&nbsp;of which C++ | 1963 / 2085 (94.15%) | 516,225 / 742,384 (69.54%) |
+| Byte-exact | 1996 / 2085 (95.73%) | 555,493 / 742,384 (74.83%) |
+| &nbsp;&nbsp;of which C++ | 1965 / 2085 (94.24%) | 521,481 / 742,384 (70.24%) |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 31 | 34,012 |
-| Written, not yet exact | 91 | 192,147 |
+| Written, not yet exact | 89 | 186,891 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     █████████████████████░░░░░░░░░ 69.54% of code bytes
-exact   ██████████████████████░░░░░░░░ 74.12% of code bytes
+C++     █████████████████████░░░░░░░░░ 70.24% of code bytes
+exact   ██████████████████████░░░░░░░░ 74.83% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -51,7 +51,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Menu manager | `0x43c590`–`0x43d770` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |
 | Player-name screen | `0x43d770`–`0x43f9e0` | 16 / 16 / 16 | 100.0% | 100.0% | `████████████` |
 | Race options screen | `0x43f9e0`–`0x441370` | 10 / 10 / 10 | 100.0% | 100.0% | `████████████` |
-| Track-selection screen | `0x441370`–`0x445e80` | 24 / 25 / 25 | 75.4% | 100.0% | `████████████` |
+| Track-selection screen | `0x441370`–`0x445e80` | 25 / 25 / 25 | 100.0% | 100.0% | `████████████` |
 | Service-area screen | `0x445e80`–`0x44b930` | 20 / 22 / 22 | 78.0% | 100.0% | `████████████` |
 | Replay menu | `0x44b930`–`0x44d260` | 12 / 12 / 12 | 100.0% | 100.0% | `████████████` |
 | Save-game files | `0x44d260`–`0x44ea60` | 9 / 9 / 9 | 100.0% | 100.0% | `████████████` |
@@ -129,7 +129,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Draw context, mesh, shadow and sky | `0x4b7a40`–`0x4bbdf0` | 51 / 54 / 54 | 75.3% | 100.0% | `████████████` |
 | Renderer plugin loader | `0x4bbdf0`–`0x4bc210` | 5 / 5 / 5 | 100.0% | 100.0% | `████████████` |
 | Command line | `0x4bc210`–`0x4bc360` | 3 / 3 / 3 | 100.0% | 100.0% | `████████████` |
-| Draw queue and vector helpers | `0x4bc360`–`0x4bcfc7` | 9 / 10 / 10 | 78.5% | 100.0% | `████████████` |
+| Draw queue and vector helpers | `0x4bc360`–`0x4bcfc7` | 10 / 10 / 10 | 100.0% | 100.0% | `████████████` |
 | Outside mapped modules |  | 58 / 60 / 60 | 93.9% | 100.0% | `████████████` |
 <!-- progress:end -->
 

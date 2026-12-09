@@ -77,26 +77,20 @@ void TriangleCircumcircle::Calculate(const float* p0, const float* p1, const flo
 
 static inline const float* Floats(const ScenePoint& v) { return &v.x; }
 
-// NONMATCHING: RALLYTROPHY 0x4bc390
-// 532 vs 573 bytes. Same call sequence and EH states; the original has an ebp frame (cause unknown), walks the index
-// array as a byte offset read three times with post-increments, and reloads the group's index pointer every triangle.
-// 2026-12-04 loop rung 3: the ebp frame comes from the original's inline x87 cross helper (the CrossAsm block of
-// unk_420490.cpp): using it gives 561 bytes / 406 differing, not kept because the function is not exact and the C++
-// cross reads better. Kept: while (triangle < group->triangle_count) with a running index `next` (568 / 491). Left:
-// register roles (original this in ebx, record offset spilled), pointer spills after each operator-. ~30 variants.
-// 2026-12-05 (math.h f-wrapper sweep): 491 -> 490 bytes (568 vs 573), insdiff lines unchanged (253): `sqrtf` for the normal length. Marginal.
-// 2026-12-06 rung 10: the original cross IS the CrossAsm block (instruction-identical, ebp frame included) and the e1/e2 operator- temporaries die inside the cross statement (the EH state byte flips before the normalise): X87Cross(record->normal, Floats(p1 - p0), Floats(p2 - p0)) with expression temporaries, (float)sqrt: 568 -> 555 bytes (orig 573), 490 -> 405 differing, insdiff --norm 253 -> 132. Middle (cross..normalise) now aligned. Left: original keeps this in ebx and updates triangle++ and the record byte offset at the loop bottom (record = base+offset from two stack slots, esi=this-independent); for/while with records[i], a hand byte offset, or offset at the bottom all make VC6 strength-reduce the record pointer instead (545-547 bytes, 117-120 lines but 421 bytes). Not exact.
+// FUNCTION: RALLYTROPHY 0x4bc390
+// Exact (2026-12-09): the push_back argument is a void* local (insert takes its address), the record pointer is
+// recomputed from it per triangle, the loop is a for with triangle++ at the bottom, and the plane offset keeps its
+// explicit (z + y) + x grouping.
+// History: analysis/history/mesh_triangle_cache.md
 MeshTriangleCache::MeshTriangleCache(const MeshSourceView* source)
 {
     for (unsigned int group_index = 0; group_index < source->groups.size(); group_index++) {
         MeshGroupView* group = source->groups[group_index];
-        TriangleRecord* records = new TriangleRecord[group->triangle_count];
-        group_records.push_back(records);
+        void* raw = new TriangleRecord[group->triangle_count];
+        group_records.push_back(raw);
         int next = 0;
-        int triangle = 0;
-        while (triangle < group->triangle_count) {
-            TriangleRecord* record = &records[triangle];
-            triangle++;
+        for (int triangle = 0; triangle < group->triangle_count; triangle++) {
+            TriangleRecord* record = &((TriangleRecord*)raw)[triangle];
             const ScenePoint& p0 = group->vertices[group->triangle_indices[next++]].position;
             const ScenePoint& p1 = group->vertices[group->triangle_indices[next++]].position;
             const ScenePoint& p2 = group->vertices[group->triangle_indices[next++]].position;
@@ -108,7 +102,7 @@ MeshTriangleCache::MeshTriangleCache(const MeshSourceView* source)
             record->normal[0] *= inverse_length;
             record->normal[1] *= inverse_length;
             record->normal[2] *= inverse_length;
-            record->offset = record->normal[2] * p0.z + record->normal[1] * p0.y + record->normal[0] * p0.x;
+            record->offset = (record->normal[2] * p0.z + record->normal[1] * p0.y) + record->normal[0] * p0.x;
         }
     }
 }

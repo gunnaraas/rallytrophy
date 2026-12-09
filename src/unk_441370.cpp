@@ -582,16 +582,11 @@ TrackSelectMenu::~TrackSelectMenu()
     Release();
 }
 
-// NONMATCHING: RALLYTROPHY 0x4418d0
-// 4714 vs 4683 bytes; the call sequence, EH state numbering and frame size (0x150) match. Left: the original keeps the
-// rally index in ebp and the RallyInfo pointer in esi (mine swaps them, so ebp is pushed lazily), and some frame slots
-// and store schedules follow from that. original: FUN_004418d0 (vtable slot 1, ret 4)
-// Tried 2026-10-30 night: 26 variants (info/r declaration order and position, while/pointer/hoisted-count loops, r1 and r10 temps, volatile start value, const pointers); none moved r into ebp/esi swap (best stays 306 insns); the allocator ranks r above info and the original also pushes ebp function-wide, cause unknown.
-// Tried 2026-11-01 re-pass: 24 more (register keyword, all info-> as rally[r]. in whole/k-loop/tail, info decl position, r1 temp, count local, while loop, volatile zero start, ip++ cursor, ++r); all 306-534 insns, none flips the r/info ebp/esi assignment (r also lives in the original in ebp from the xor before the loop).
-// Pass 2 2026-11-13: TC_ASSIGN_PLUS passes the TC_Plus temporary straight to AssignT (original reuses the returned eax, no extra lea): 4716 -> 4672 bytes, 3062 -> 2932 differing, normalised diff 500 -> 86; left: r spill/head reload (frame 0x14c vs 0x150) and k in ebx/pointer in ebp instead of k in memory/pointer in ebx.
-// Pass 1 2026-11-13: `r == 0` in the k loop became `info == rally` (r no longer outranks info, so ebp=r/esi=info as in the original; differing bytes 3415 -> 3062, normalised insn diff 977 -> 500); left: r is not spilled/reloaded at the loop head, k loop keeps k in ebx not memory, frame 0x14c vs 0x150. ~50 variants incl. bool first, r10 hoists, k/ns locals: none better.
-// Iteration 80 (2026-12-08): size gap closed, 4672 -> 4683: the counter step is `r1 = r + 1` (shared with the _itoa argument, kept in a slot) and `r = r1` at the end of the body instead of r++; 2932 -> 2468 differing bytes. Left: original has r in ebp (xor ebp,ebp before the loop, reloaded at the top) and info in esi, mine swaps them (r1 adds weight to r); frame 0x14c vs 0x150, ebp pushed lazily. ~58 variants: info/r/r1 declaration order and position, while/do-while, ri copy, r1 in name/desc/k-loop (all three flip r to ebp but r1 then takes esi), stageBase hoist, rally[r] forms, r=r1 placement: none better. NOT MERGED (merge review 2026-12-08): `r = r1` at the loop end is a duplicate-variable step, steering in a non-exact function; recorded as a lead for when the rest matches.
-// Iteration 99 rung 2 (2026-12-09): size gap closed 4672 -> 4683 and insdiff --norm 72 -> 0 (differing bytes 2932 -> 48, all [esp+X] slot numbers): the time text digits as named locals `int d = t / 10 % 10; int cs = t & 1;` (t then lands in ebp and the string pointer in ebx like the original, which also frees the `r == 0` test: the k==5 check is back to `r == 0`). Left: the original keeps t/d digit temps in slots 0x20/0x24 (below k), mine puts d and cs in the shared slot area; ~100 compiles + 2026-12-09 /FAs pass (~25 more: own `{}` block around the appends, cs in its own block, cs/d order and declaration before t, unsigned types, t = cs): /FAs shows cs shares slot -308 with the inline string-length temp n$62957 and amount1 while the original has two separate slots at -332/-328 above k (k at -324, ours -328); d is register-only. No variant moves cs; scopes of d/cs (function, r loop, k loop), order, char/const types, t &= 1, r1 forms, reference to the time string (worse).
+// FUNCTION: RALLYTROPHY 0x4418d0
+// Matches with one `type`/`amount` pair reused for both surfaces: VC6 packs frame slots per variable, and separate
+// type2/amount2 locals put type in the $T-temp slot and amount next to the time digit (original: the reverse).
+// Original: vtable slot 1, ret 4.
+// History: analysis/history/unk_441370.md
 void TrackSelectMenu::Setup(MenuGame* game)
 {
     if (m_state) {
@@ -655,26 +650,26 @@ void TrackSelectMenu::Setup(MenuGame* game)
             TC_S(info->timeText[k]).AppendNC(1, (char)('0' + d));
             TC_S(info->timeText[k]).AppendNC(1, (char)('0' + cs));
             TC_ASSIGN_PLUS(key, section, "Surface1Type")
-            int type1 = config.GetInt(key.c_str());
+            int type = config.GetInt(key.c_str());
             TC_ASSIGN_PLUS(key, section, "Surface1Amount")
-            int amount1 = config.GetInt(key.c_str());
+            int amount = config.GetInt(key.c_str());
             TC_S(info->surfaceText[k]).AssignB(DAT_005070b0);
-            if (amount1 > 0) {
-                _itoa(amount1, amountText, 10);
+            if (amount > 0) {
+                _itoa(amount, amountText, 10);
                 TC_S(info->surfaceText[k]).AssignB(amountText);
                 TC_S(info->surfaceText[k]).AppendA("% ");
-                TC_S(info->surfaceText[k]).AppendA(FUN_00405380(type1 + 0xf1));
+                TC_S(info->surfaceText[k]).AppendA(FUN_00405380(type + 0xf1));
                 TC_S(info->surfaceText[k]).AppendA("\n");
             }
             TC_ASSIGN_PLUS(key, section, "Surface2Type")
-            int type2 = config.GetInt(key.c_str());
+            type = config.GetInt(key.c_str());
             TC_ASSIGN_PLUS(key, section, "Surface2Amount")
-            int amount2 = config.GetInt(key.c_str());
-            if (amount2 > 0) {
-                _itoa(amount2, amountText, 10);
+            amount = config.GetInt(key.c_str());
+            if (amount > 0) {
+                _itoa(amount, amountText, 10);
                 TC_S(info->surfaceText[k]).AppendD(amountText);
                 TC_S(info->surfaceText[k]).AppendD("% ");
-                TC_S(info->surfaceText[k]).AppendD(FUN_00405380(type2 + 0xf1));
+                TC_S(info->surfaceText[k]).AppendD(FUN_00405380(type + 0xf1));
             }
             TC_S(info->recordSpeed[k]).AssignC(DAT_005070b0);
             info->stageInfo[k] = 0;

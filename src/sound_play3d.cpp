@@ -18,6 +18,7 @@
 // them: 587/83, the extra byte is `and ecx` vs the short `and eax` from (1)); (3) the final handle load is hoisted
 // above the culled store (same open problem as Play).
 // 2026-12-08 (iteration 77, ~6 compiles): the 20 missing bytes are the two extra flag RMWs (orig: three load/and/store on [esi+0x5c], ours one merged and). Interleaving playing/culled stores between the clears, per-field __forceinline helpers (SoundSource*) all still merge (566/89); a selector helper Clr(SoundFlags&, which) gives 585/84 but is steering with odd codegen (mov ebx,eax; and ebx), not kept.
+// 2026-12-09 (iteration 99, rung 2, ~55 compiles): insdiff --norm 60 -> 16 lines, 89 -> 80 differing, still 566 bytes. Lever: call AIL_set_3D_sample_file BEFORE storing voice->sample (plain, behaviour-neutral; fixes the eax/ecx rotation of the rate fallback). Left: the store of voice->sample is after the call (orig before, with the sample reloaded later) and the three flag clears still merge into one RMW (the 20 bytes). Tried, no help: plain/forceinline helpers on SoundSource*/SoundSource&/SoundFlags& (SoundFlags& gives 585 bytes but 20 lines), SoundFlags member clears, union-of-bitfield-structs flags, int-typed bitfields, ptr-cast &= masks, braces/comma/if-wrapped/aliased pointers, sample/handle/data locals, rate/loops reorderings. volatile SoundFlags& with the new order: 586 bytes/41 differing/8 lines (steering, not kept).
 // Plays a 3D source on its voice or on a free 3D voice, positioned in
 // listener space (m_view) by an inline x87 transform.
 // original: T_56b0b0::Play3D
@@ -51,8 +52,8 @@ void T_56b0b0::Play3D(SoundSource* source)
     source->voice = index;
     voice->owner = source;
     if (voice->sample != source->sample) {
-        voice->sample = source->sample;
         AIL_set_3D_sample_file((H3DSAMPLE)voice->handle, source->sample->data);
+        voice->sample = source->sample;
     }
     int rate = source->rate;
     int loops = 1;
