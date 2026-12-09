@@ -1229,6 +1229,8 @@ static __forceinline float Len(AiVelocity v) { return (float)sqrt(v.z * v.z + v.
 // Round 2: chained t.y = a.y = ay = 43 lines/+7 bytes; Sq/Len2 helpers for distance, b-copy reorders, Len term orders, unshared ax: no gain (43-53).
 // 2026-11-18 round 3: float dz2 = dz*dz local in distance: raw 81 -> 77 (norm 39 unchanged, still 534 bytes). Failed: Len3(z,y,x) floats (full CSE, 109 raw), LenYZ(AiYZ,x) / *(AiYZ*)&a.y (y,z CSE'd with q1), t.x=ax variants (87), q1 via t.x/a.x (87-120), shared xx local (92), distance orderings (no change).
 // 2026-12-06 (rung 10): distance as `double dz2 = (double)offset.z * offset.z;` gives the original's `fld z; fld st(0); fmulp` square (the double-product lever; float dz/Sq/LenC/sqrtf/offset.Length() all give `fmul [mem]`): 313 -> 305 differing bytes, still 534 vs 522. The a-part is the 12-byte gap: the original never stores a.x (x*x is one CSE shared by speed1 and q1, `fld st(0); fmulp`), fld's a.y once and stores it to its home and to a temp, int-copies a.z home -> temp, and squares y/z for speed1 from those temps (not CSE'd with q1). Tried: natural `AiVelocity a = *(AiVelocity*)va` + Len(a)/a.Length() (533/495 bytes), per-field a.x/y/z assigns in all 6 orders x Len z,y,x / x,y,z orders (470-496 bytes: a fully scalarised, y*y/z*z CSE'd with q1), speed1 = Len(*(AiVelocity*)va) before/after a (514-533), double xx = (double)a.x * a.x shared or in a LenD helper (485-544): none better.
+// 2026-12-09 (rung 2, ~75 compiles): 534 -> 522 bytes (size exact), differing 305 -> 163, insdiff --norm 70 -> 60 lines: `AiVelocity a` gets only y/z (x stays the float local ax, never stored), `t = a; t.x = ax; t.y = a.y` (the copy-then-override form; y fld+fst/fstp as the original). Left: the original loads y on the FPU with x and squares y/z of speed1 from the temps, not CSE'd with q1 (ours shares y*y+z*z). The call to 0x414330 differs only by symbol name (alias of ScenePoint::operator-): typing offset as ScenePoint adds EH state (562 bytes), so Sub stays. Tried: ctor-built a/t, LenX(x,v) helper, per-field orders, q1/q2 term orders and positions (VC6 canonicalises), a from *(AiVelocity*)va, float ay locals (524-528).
+// Merge review 2026-12-09: a.x is deliberately never written (the original never stores it either; ax is used directly), so `t = a` copies an unset x that `t.x = ax` overwrites at once: results unchanged.
 int AIDriver::FUN_0049f1f0(Player* other)
 {
     int result = 0;
@@ -1245,9 +1247,9 @@ int AIDriver::FUN_0049f1f0(Player* other)
         closeness = 1.0f;
     }
     float* va = me->car->body->velocity;
-    float ax = va[0]; float ay = va[1]; AiVelocity a; a.y = ay; a.z = va[2]; a.x = ax;
+    float ax = va[0]; AiVelocity a; a.y = va[1]; a.z = va[2];
     AiVelocity b = *(AiVelocity*)theirs->body->velocity;
-    AiVelocity t = a; t.y = ay; float speed1 = Len(t);
+    AiVelocity t = a; t.x = ax; t.y = a.y; float speed1 = Len(t);
     float speed2 = b.Length();
     float ratio = speed1 / speed2;
     float q1 = a.y * a.y + a.z * a.z + ax * ax;

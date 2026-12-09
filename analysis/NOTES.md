@@ -2010,3 +2010,17 @@ natural code:
 - SweepQuery::Cast: ScenePoint retype + SweepSphereEdge declaration: call targets now the original's, bytes unchanged.
 - Rejected at merge: GameG8 RunService (one-use helper: 393 -> 180 lines, but steering for a partial gain; StartRace
   runs a different service sequence). Lead: one more `this` use at rally-loop depth gives the original's register map.
+
+## Iteration 98 (2026-12-09): rung 2 size gaps
+
+- Car::ProcessContacts insdiff 426 -> 203 (2810 -> 1743 differing): dropping the `recs` pointer local for `v->rec[i]`
+  and declaring the transform pointers mat, trans, centreP, in, out (all 60 orders tried; declaration order alone
+  took 207 -> 199). Calls 0x4a6800/0x4b9830/0x45a7a0 are our At/Dent/ApplyWheel under other names.
+- AIDriver 0x49f1f0 size-exact (534 -> 522, 305 -> 163): the original never stores a.x; ax stays a float local and
+  is copied into the length temp. Typing `offset` ScenePoint adds an EH frame the original lacks: the S414Vec3 call
+  is already the original's 0x414330 by address.
+- U40A850Prop::Fn: ScenePoint operator* retype only (byte-identical). The do-while Size fix and the ternary corner
+  updates reach the original size but read worse by line count (287 / 246 vs 202): not merged.
+- No gain: WindowRain ctor (zero kept in ebp longer in the original: 3-byte vs 7-byte stores), FUN_004a2270 (two
+  identical `return 0` blocks the original keeps apart; parentheses, spellings and helpers all cross-jump),
+  StageSoundLoader (this/zero register swap; the Snd() getter closes the size but is steering).
