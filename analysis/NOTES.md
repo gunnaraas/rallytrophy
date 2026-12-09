@@ -1747,3 +1747,23 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
 - Rejected as steering (recorded): a one-use `Snd()` accessor for DAT_0056b0b0 (LoadSoundFiles size gap closed)
   and a redundant `tr = tris + i` re-assignment (ColModel 0x419f30 size gap closed). Both are leads: the original
   reloads the global/member at those points.
+
+## Iteration 83 (2026-12-08): steering cleanup in non-exact functions
+
+Every `volatile`, `self = this` alias and `Bal()` ballast call in NONMATCHING functions was removed (LOOP.md: steering
+only with `// fakematch:` in an exact function). Each function's history line records what the steering bought.
+- Removal helped: Car::PhysicsStep 276 -> 56 differing (no steering; `Vec3 wp` declared just before its Xform block
+  stops the parameter stores being hoisted; W5_PassFloat removed frees an inline site), Car::UpdateWheelContact
+  669 -> 565 (walking `volatile nz` pointer replaced by indexed hitNormal[i]/hitDepth[i]/hitPoint[i]),
+  Car::ProcessContacts 3035 -> 2810, Stage::Stage 5252 -> 5245.
+- Removal cost (leads): ParallelShadow::RasteriseObject 38 -> 758 (the volatile kept `h` in memory: original
+  `fst [h]` where ours keeps st(0)); WindowRain 185 -> 338; AIDriver 0x49d970 +146 (VC6 folds `dir.y * dir.y` after
+  `dir.y = 0`; the original keeps all three products, so in the original y was not a known zero there);
+  RaceMode 0x48b080 750 -> 828; RainEffect::Update 2376 -> 2749; U40A850Prop::Fn 1472 -> 1668; LoadEffect 890 -> 1278.
+- Bal() ballast removed from six functions: ReplayHeader::Load 27 -> 830, Car::LoadTextures 35 -> 1459,
+  StageConfigLoader::LoadConfig 496 -> 4247, ConvertImageFormat 1313 -> 1750, 0x4ab910 1221 -> 1304,
+  0x4abf30 559 -> 829. Each ballast call stood in for one inline expansion the original spends and we lack;
+  the next pass should find the real inline sites (hand-expanded STL, inline accessors/ctors, NOTES 'VC6 inline
+  budget' and 'Inline budget for vector push_back').
+- ReadBatch: an agent's test-before-store order scored better but the original stores the three indices before the
+  bounds test; behaviour order wins.

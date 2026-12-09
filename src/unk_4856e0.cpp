@@ -3472,10 +3472,10 @@ typedef void Generated_48b050();
 // min ebp, cursor edi); without `volatile self` ours puts `this` in a callee-saved register and shifts count/min.
 // Reusing one variable for min and the row counter changes nothing.
 // 2026-12-08 (iteration 73, ~22 compiles, NOT applied): 0x48a070/0x48a920 idioms again. Header Prints as `sx * 184.0f` expressions with xRank/xCar/xPoints after them: 750 -> 785 (volatile self kept) / 848 (no volatile). Without `volatile self` and with `int z = 0` as flags AND row counter (`z++`, do-while): sizes 1392-1416, row loop and `inc ebp; push ebp` match, but flags pushes fold to `push 0` after the first Draw and `this` stays in ebx (copy kept at [esp] too); z at function top = 1424/847. Default-constructed `Color color; color.value = X;` = identical (750). do-while `int i` row counter with volatile self = 768. The unmatched core is the same: unfoldable zero in ebp, `this` spilled only, and a never-read zero store at [esp+0x38] next to the ih slot.
+// 2026-12-08 (steering cleanup): removed `RaceMode* volatile self = this` and volatile z (now plain `int z = 0`). Steering bought: 1410 built/750 differing -> 1405/828 plain. Plain retries (i=z, done=z) identical, 828.
 int RaceMode::FUN_0048b080(int award)
 {
     TextRenderer* text = DAT_0056b0c8->text;
-    RaceMode* volatile self = this;
     if (award) {
         int count = DAT_00565490;
         int scored = count;
@@ -3497,9 +3497,8 @@ int RaceMode::FUN_0048b080(int award)
     ih = DAT_0056b0ac->GetHeight();
     float sx = iw * 0.0009765625f;
     float sy = ih * 0.0013020834f;
-    int z;
-    *(volatile int*)&z = 0;
-    self->m_image->Draw(DAT_0056b0ac, z);
+    int z = 0;
+    this->m_image->Draw(DAT_0056b0ac, z);
     Color color(0xffffffff);
     text->color = color.value;
     text->SetScale(sx, sy);
@@ -3519,7 +3518,7 @@ int RaceMode::FUN_0048b080(int award)
     float xName = sx * 234.0f;
     float y = sy * 116.0f;
     if (DAT_00565490 > 0) {
-        Player* local = self->m_localPlayer;
+        Player* local = this->m_localPlayer;
         float room = xCar - xName - 10.0f;
         for (int i = 0; i < DAT_00565490; i++) {
             char points[12];

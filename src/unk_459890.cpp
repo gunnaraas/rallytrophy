@@ -295,10 +295,11 @@ void Car::AddContact(Vec3* a, Vec3* b, float strength)
 // body, trunk and hood meshes, the four zone/wheel damages, broken lamps and the shatter flags.
 // 2026-12-05 (rung 10, dead-log pass): DEBUG_LOG("damagehits: %i", v->count) after the noDamage early-out (1.00 position): no byte changes (3715/3035), not kept.
 // 2026-12-05 (asm->inline-helper sweep): BODY_TRANSFORM as X87XformT with direct arguments: 3035 -> 2814 bytes but 3715 -> 3712 size (orig 3722) and insdiff 431 -> 538; MATRIX_TRANSFORM as X87Xform: 431 -> 433. Not kept.
+// 2026-12-08 steering cleanup: removed `ContactView* volatile sv = v;` (trunk loop bound reads v->count): 3715/3035 -> 3711/2810 differing, no loss.
+// 2026-12-08: `(ContactView*)this` overlay kept: Car lacks typed members for ~120 KB of fields (ContactView mirrors them with offset checks), no typed form without declaring all of them.
 void Car::ProcessContacts()
 {
     ContactView* v = (ContactView*)this;
-    ContactView* volatile sv = v;
     int i1, i2, i3, i4, i5, i6, i7, i8, i9;
     int w;
     if (v->count == 0) {
@@ -412,7 +413,7 @@ void Car::ProcessContacts()
         *(int*)&inv2.m[12] = *(int*)&part->pos[0];
         *(int*)&inv2.m[13] = *(int*)&part->pos[1];
         InvertRigid(inv2.m, part->pos[2]);
-        for (i3 = 0; i3 < sv->count; i3++) {
+        for (i3 = 0; i3 < v->count; i3++) {
             HitRec* r = &recs[i3];
             Vec3 local;
             const float* in = r->pos;

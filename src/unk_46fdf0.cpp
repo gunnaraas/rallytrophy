@@ -1023,6 +1023,8 @@ static const float kTwo = 2.0f;          // 0x4e1b44
 // fills them into the locked shadow surface.
 // 2026-12-05 (asm->inline-helper sweep): CROSS() as X87Cross(&cross.x, &e1.x, &e2.x) without ca/cb/cresult: same 38 bytes / 22 insdiff lines (pointer-home stores reordered only); e1/e2 declaration variants worse. Not kept.
 // 2026-12-06 (rung 10, CullSphere/inline-member lever): no 0xb8..0xcc access here. `e1 -= *v0` / `e2 -= *v0` through the inline Vec3::operator-= (either, both) and ca/cb declaration swap: byte-identical 38. Left as before: e1/e2 frame slots swapped (original e1 at ebp-0x58, e2 at -0x64), fadd [h] before the At() lea, mesh esi/edx.
+// 2026-12-08 (steering cleanup): `((volatile float*)m)[12] += *(volatile float*)&h` replaced by plain `m[12] += h`: 1372/1372, 38 diff -> 1371/1372, 758 diff (m[12] = m[12]*a + h: 1359, 680). The volatile pair bought 720 diff bytes (it keeps h memory-homed, fadd [h]); restore if the rest ever matches.
+// 2026-12-08 (cleanup pass 2, 6 compiles): by-value ShiftXY(m, m13s, h) helper (inlined, same 758), m13 add after At(0) (1382, 665), h computed inline from surf->size, m13 accumulator form (757): the x87 stays `fld st(0)` instead of `fst [h]`; no steering-free form keeps h in memory.
 // 2026-12-08 (z3, ~36 compiles, none better than 38): e1/e2 slot swap - e2 declared first (any form), cross declared after e1/e2, ca/cb/cresult declaration orders (3), a named struct holding cross/e2/e1, split `Vec3 e;` + assignment, e1 built by the 3-float ctor: all worse (EH states / size shift). fadd [h] after the At() lea - comma in the argument or this expression, m13 store before/after At, a `ShadowMeshList* list` local at three positions, a forceinline ShiftXY helper (two forms), volatile on the m13 read: same 38 or worse. mesh register - faceCount hoisted, indices read before the clear loop, while-loop latch: worse.
 void ParallelShadow::RasteriseObject(ShadowCaster* obj)
 {
@@ -1046,7 +1048,7 @@ void ParallelShadow::RasteriseObject(ShadowCaster* obj)
     m[5] *= b;
     m[9] *= b;
     float m13Scaled = -(b * m[13]);
-    ((volatile float*)m)[12] += (*(volatile float*)&h);
+    m[12] += h;
     m[13] = m13Scaled + h;
     ShadowMeshNodeRaw* node = (ShadowMeshNodeRaw*)obj->meshList.At(0);
     g_scanline = surf->bits;

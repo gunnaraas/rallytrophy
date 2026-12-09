@@ -5,7 +5,6 @@
 extern char* PTR_s_Out_of_memory_0050216c;
 extern void* __cdecl PoolAlloc(unsigned int);
 extern void __cdecl PoolFree(void*);
-static inline int Bal(int a){return a;}
 // NONMATCHING: RALLYTROPHY 0x4ab910
 // MSVC6 exception temporary layout and per-format loop register allocation differ.
 // Tried 2026-10-31: 6 discarded Bal(1) calls at start restore the out-of-line std::string _Eos/inline budget (348->199 with palette index form + exact 565/5551/4444 expressions from the asm); volatile zero `z` for the null test, h loaded before w: 175. Still differs: original keeps 0 in ebp (cmp esi,ebp in h guards, xor ebp,ebp after the call, not before) and `mov [esp+0x18],edi` spills sit after the alloc args; per-case row/h spill registers differ.
@@ -13,14 +12,14 @@ static inline int Bal(int a){return a;}
 // Tried 2026-11-01 Bal sweep: start 0-12 (0/1 worse 182/183, 2-12 all 175 at 1540 bytes), end 0-12 on start 0/2/6 (1 gives 225 at 1532, 2+ shrink to 1304/1264 and 250+ differ): no gain, still 175.
 // 2026-11-16 pass: 175 -> 128 insns differ, code+jump table now 1556 = original (was 1540): case 5 '++s' in the for-increment, g/r split (g=,r=,g|=,a=,r|=), case 6 and case 1/2 declarations in b,g,r(,a) order; ~120 variants (z forms, or-order permutations, s++ tail in case 6) rejected. Left: volatile z prologue stores (orig keeps img/0 in edi/ebp across the whole function), case 3 row in eax vs ebp (ebp is the zero in the original), cmp/test h guards in cases 2/3.
 // 2026-12-06 rung 10 (Sonnet, ~85 compiles): the volatile `z` is what costs the prologue: without it the pre-call spills of img/w match the original (893 -> 1221 raw bytes only because everything shifts; normalised line diff 158 -> 171) and the only first-divergence left is `xor ebp,ebp` + `cmp eax,ebp` after PoolAlloc (we emit `test eax,eax`, zero reg appears later in the throw block, so h guards stay `test`). Per NOTES 'Zero-constant register' the zero is hoisted to the dominator of its uses: the original needs a zero use in the main path. Not it (all identical to plain, folded): `T* result=0` / `row=0` / `d=0` before the alloc, `int zero=0` (+ (void)&zero, Bal(zero), &zero pointer), `!result`, `0==result`, `new unsigned[w*h]`, string named temp, unsigned h/w, y-counted/function-scope x loops, `i=0` reused as x counter; non-volatile `*(int*)&z=0`; volatile z placed after the loads or after the alloc (158/196).
+// 2026-12-08 (steering cleanup): removed volatile z (null test is now `!result`). Steering bought: 893 differing bytes at 1556 -> 1221 at 1552 plain (see 2026-12-06 note). Retried zero-use forms (result=0 then assign, `== 0`, unused/used int n/y/i=0): all 1221, folded.
+// 2026-12-08 steering cleanup (merge): the six discarded Bal(1) calls removed (steering in a non-exact function): 1552/1221 -> 1548/1304 differing. They stood in for inline expansions the original has and we lack (inline budget); finding those real inline sites is the lead.
 unsigned int* __fastcall FUN_004ab910(ImgW5* img, int)
 {
-    Bal(1);Bal(1);Bal(1);Bal(1);Bal(1);Bal(1);
-    int z; *(volatile int*)&z = 0;
     int h = img->height;
     int w = img->width;
     unsigned int* result = (unsigned int*)PoolAlloc(w*h*4);
-    if (result == (unsigned int*)z) throw std::logic_error(std::string(PTR_s_Out_of_memory_0050216c));
+    if (!result) throw std::logic_error(std::string(PTR_s_Out_of_memory_0050216c));
     unsigned int* d = result;
     unsigned char* row;
     switch (img->format) {
@@ -110,9 +109,9 @@ unsigned int* __fastcall FUN_004ab910(ImgW5* img, int)
 // 2026-12-06 rung 10: file-static `static const char* outOfMemory` for this function (as VidImage::Create) fixes the edi/esi string-pointer swap at both Out-of-memory throws (587 -> 583; FUN_004ab910 keeps the extern: the static changed its size); Bal(1) x14 (13 is still 583; 14-24 give 525) lets the third logic_error copy inline its _Eos like the original (2030 -> 2032 bytes); `unsigned top` instead of uchar (xor edx,edx + cmp edx,ebx, but the original size and the loop registers) 525 -> 106 differing bytes at 2034. Left: top is edx/type cl in ours, original top cl (uchar, test cl,cl)/type dl; ~50 variants of top/type declaration/placement/use count, switch dispatch, split row/step ifs gave nothing.
 // 2026-12-06 merge review: NOT adopted: the file-static outOfMemory (a different data object than PTR_s_Out_of_memory_0050216c, which the rest of this file and the original use) and the 22 Bal(1) calls (steering is only allowed in an exact function). Kept only `unsigned top`: 587 -> 559, 2032 vs 2034 bytes. The 106-byte state (static + 22 Bal + unsigned top) is the lead if the cl/dl top/type swap is ever solved.
 // 2026-12-06 rung 2 (size gap): the missing 2 bytes are the third logic_error copy's inlined _Eos (mov ecx,[esp]/mov [esp],ebp/mov byte [ecx+ebp],0 vs push/lea/call out of line); only Bal(1) x22 closes it (2034, 110 differing), no Bal-free form found. ~20 variants on that base: top as uchar/char/schar/bool/&32/ushort/macro (529-580, 2029-2040 bytes; uchar shifts ebx-zero and cmp/test selection globally), local `type` int/uchar/uint at function head or before switch (1424+ worse). Nothing adopted.
+// 2026-12-08 steering cleanup (merge): the six discarded Bal(1) calls removed (steering in a non-exact function): 2032/559 -> 1900/829; the size drop (134 bytes) shows the std::string ops go out of line without them, so the original has real inline expansions here that ours lacks (a lead: hand-expanded string helpers, inline accessors).
 int __fastcall FUN_004abf30(ImgW5* img, int, const char* name)
 {
-    Bal(1);Bal(1);Bal(1);Bal(1);Bal(1);Bal(1);
     File file(name,0xa1);
     if (((ImageFileOps*)&file)->Error()) throw std::logic_error(std::string("Bitmap not loaded"));
     unsigned char header[18];

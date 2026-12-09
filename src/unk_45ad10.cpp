@@ -322,11 +322,6 @@ extern int DAT_0050145c;
 float DAT_00509418;                    // 0x509418: Car+0x1380
 float DAT_0050941c;                    // 0x50941c: Car+0x137c
 
-inline float W5_PassFloat(float v)
-{
-    return v;
-}
-
 struct W5_Mat {
     float m[16];
 };
@@ -768,7 +763,7 @@ public:
     BYTE unkc[0x14 - 0xc];
     float minX, minY, minZ;            // 0x14
     float maxX, maxY, maxZ;            // 0x20
-    BYTE unk2c[4];
+    W7_Sphere* sphere;                 // 0x2c
     int mode;                          // 0x30
 };
 
@@ -1413,12 +1408,13 @@ static inline void W5_AddForceAt(W5_Body* b, const Vec3& f, const Vec3& p)
 // 2026-12-06 (rung 10, Sonnet, ~75 compiles): 1523 -> 1505 differing bytes at 2002. Kept: W5_Xform parameter order (matrix first; 24 orders tried, 8 give 1509), saved[] stored in the original's order 1,0,3,2 (24 orders tried). Findings: dropping both pointer locals (b->rot / b->position everywhere) reproduces the original's frame homes (n and loop count in slots, edx/esi spilled right after the savedPos copy) but costs +4 bytes and 1608 differing; posp/rotp const/volatile/plain grid: only volatile rotp keeps 2002; drag as one in-place Vec3 (copy ctor then *=k, k expression x3, helper) makes VC6 store k to a slot (1575-1628, 1983-1988 bytes); arm/arm2 as Vec3(...) temporaries inside the cross call reproduce the original's pushes-before-arm-stores order (insn ratio .729 -> .747) but cost 70-95 bytes; Vec3 typed position/savedPos, W5_Scale/W5_Dot helpers, Dot as statements, rate store forms (plain, *1.0f, double, volatile) all no gain (original's `fld rate; fstp DAT` never produced; PassFloat inlines to an int copy). v100.py twin matches except offsets: no debug logs here.
 // Pass 2026-11-16 (245->242 insns, 1964->1986 of 2002): drag built as Vec3 drag(drag0.x*k, drag0.y*k, drag0.z*k) from a copy (k stays in a register as the original); tried PassFloat/volatile centre stores, arm field-wise, expression k, volatile n/i: no gain.
 // 2026-12-08 (rung 3, Opus, ~100 compiles): 1505 -> 276 differing bytes at 2002 (frame and EH states now match). No pointer locals (b->rot/b->position CSEs are the compiler's), drag a function-level Vec3 scaled in place, wp2 inside the speed block, both force-at-point sites one inline W5_AddForceAt (arm declared before the force add, f passed as the operator* temporary), vel copy-constructed, savedPos/position copied through W5_Copy/W5_Set (position via its pointer, savedPos direct), delta = savedPos copy -= position, Dot rows as Vec3 refs (row 0 through the rot CSE), centre copied out and back through a Vec3. The function is at its inline budget: any extra inline site (Scale, AeroFactor, centre +=, first-component temp in AddTo) turns a torque/force add into a call. Open: rate store fld/fstp (and gravity ctor store order), Xform param stores hoisted above the radius sum (radius loads rebased on this+0x1070), drag/normalise x scaled as fld st(0); fmul x, squared-length term order x,z,y, down tail (fstp st(4) then * speed2), block-2 param store order, centre copy-in scheduled early.
+// 2026-12-08b (steering cleanup + PhysicsStep pass, ~70 compiles): 276 -> 56 differing at 2002, no steering. `Vec3 wp` declared right before the first Xform block (not before vel) stops VC6 hoisting the Xform parameter stores above the radius sum (166 -> 72); both Xform blocks assign matrix, trans, point, result in that order; `Vec3 centre = b->centre` copy-init (copy-in after the position add, 276 -> 166 with the next two); the down term as `factor = (...) * sc; down = factor * speed2` (pops before * speed2); `vel.x *= (inv = 1/sqrt(..))` (fld st(0); fmul x); plain `DAT_00509418 = V->rate` (W5_PassFloat dropped: frees an inline site, fixes the torque add order). Left: rate store via fld/fstp + gravity ctor store order, LengthSq x/z order at both sites, drag x as fld st(0) (the `drag.x *= (k = ...)` form fixes it but moves EH state 4 later: 91), the second force add commuted, fchs/push order before it. No gain: LengthSq groupings, SquaredLength(), W5_Downforce helper (budget), dt/rate order, b->centre = centre (1999 bytes).
 void Car::PhysicsStep(float dt)
 {
     W5_Body* b = V->body;
     Vec3 gravity(0.0f, -(b->mass * 9.81f), 0.0f);
     DAT_0050941c = V->dt;
-    DAT_00509418 = W5_PassFloat(V->rate);
+    DAT_00509418 = V->rate;
     V->saved[1] = b->in14c[1];
     V->saved[0] = b->in14c[0];
     V->saved[3] = b->in14c[3];
@@ -1440,7 +1436,6 @@ void Car::PhysicsStep(float dt)
             W6_AddTo(b->force, gravity * 0.5f);
         }
     }
-    Vec3 wp;
     Vec3 vel(*(Vec3*)b->velocity);
     float speed2 = W5_LengthSq(vel);
     float e;
@@ -1451,11 +1446,12 @@ void Car::PhysicsStep(float dt)
         double ex = exp(s * s * -3.0f);
         e = (float)ex;
     }
+    Vec3 wp;
     {
         const float* matrix = b->rot;
+        const float* trans = b->position;
         const float* point = (const float*)&V->dragPoint;
         float* result = (float*)&wp;
-        const float* trans = b->position;
         W6_XFORM_ADD();
     }
     Vec3 drag = *(Vec3*)&b->rot[4];
@@ -1466,8 +1462,8 @@ void Car::PhysicsStep(float dt)
     W5_AddForceAt(b, drag, wp);
     if (speed2 > 1.0f) {
         Vec3 wp2;
-        float inv = 1.0f / (float)sqrt(W5_LengthSq(vel));
-        vel.x = vel.x * inv;
+        float inv;
+        vel.x *= (inv = 1.0f / (float)sqrt(W5_LengthSq(vel)));
         vel.y = vel.y * inv;
         vel.z = vel.z * inv;
         float down;
@@ -1476,13 +1472,14 @@ void Car::PhysicsStep(float dt)
             float d1 = W5_Dot(vel, *(Vec3*)&b->rot[4]);
             float d2 = W5_Dot(vel, *(Vec3*)&b->rot[8]);
             float sc = V->damage * 0.4f + 1.0f;
-            down = (d2 * V->aero.z * d2 + d1 * V->aero.y * d1 + d0 * V->aero.x * d0) * sc * speed2;
+            float factor = (d2 * V->aero.z * d2 + d1 * V->aero.y * d1 + d0 * V->aero.x * d0) * sc;
+            down = factor * speed2;
         }
         {
             const float* matrix = b->rot;
+            const float* trans = b->position;
             const float* point = (const float*)&V->downPoint;
             float* result = (float*)&wp2;
-            const float* trans = b->position;
             W6_XFORM_ADD();
         }
         W5_AddForceAt(b, vel * -down, wp2);
@@ -1519,10 +1516,7 @@ void Car::PhysicsStep(float dt)
             delta.y *= 0.05f;
             delta.z *= 0.05f;
             *(Vec3*)b->position += delta;
-            Vec3 centre; // the centre of mass moves with the body (copied out and back, as the original)
-            centre.x = b->centre.x;
-            centre.y = b->centre.y;
-            centre.z = b->centre.z;
+            Vec3 centre = b->centre; // the centre of mass moves with the body (copied out and back, as the original)
             centre.x += delta.x;
             centre.y += delta.y;
             centre.z += delta.z;
@@ -1630,22 +1624,22 @@ void Car::ApplySuspensionForces()
 // Per wheel: ground ray cast, suspension integration step (explicit spring/damper/bump stop), surface lookup.
 // 2026-12-05 (rung 10, dead-log pass): DEBUG_LOG("false contact") after the failed Surface() contact clear (1.00 position): no byte changes (1132/669), not kept.
 // 2026-12-05 (asm->inline-helper sweep): W6_XFORM_ROW as X87Xform with direct arguments: 669 -> 668 bytes, insdiff 230 -> 232; not kept.
+// 2026-12-08 (steering cleanup): removed the volatile nz walking pointer, the volatile int copy of rideHeight and the volatile raw read of 0x4e1c1c (now W7_kOne + rideTop: same fld [const]; fadd order). Clean form: 1132/669 -> 1125/565 (insdiff 228 -> 149 lines): Surface() takes c->hitNormal[i]/hitDepth[i]/hitPoint[i] and the normal copies index hitNormal[i] (one IV, nz/nz-2 pair gone), no `ly` local (wp[-1] re-read as the original), `float rideHeight` local right after rideTop (the original's int copy to a slot), loadForce written rotation[5] * loadScale (orig fld loadScale first). Left: 19 bytes short, mostly VC6's hoisted `xor ecx,ecx` zero register for the contact stores (orig immediates; a W6_SetContact helper changed nothing); the original bases the normal IV at .z (`add edx,-8; mov edx,[edx]`); prologue slot stores; pNew branch order.
 void Car::UpdateWheelContact()
 {
     W6_Car* c = (W6_Car*)this;
     float radius = c->wheelRadius * 0.45f;
-    float loadForce = c->loadScale * c->body->rotation[5] * 9.81f;
+    float loadForce = c->body->rotation[5] * c->loadScale * 9.81f;
     float* r = &c->spring[0].vel;
     float* wp = &c->wheel[0].pos[2];
-    float* volatile nz = &c->hitNormal[0][2];
     int* surfP = &c->wheelSurface[0];
     for (int i = 0; i < 4; i++) {
         float rideTop = r[-2] + c->rideHeight;
-        int rhi = *(volatile int*)&c->rideHeight;
+        float rideHeight = c->rideHeight;
         Vec3 local;
         local.x = wp[-2];
         local.z = wp[0];
-        float t = *(volatile float*)0x004e1c1c + rideTop;
+        float t = W7_kOne + rideTop;
         local.y = wp[-1] + radius;
         const float* matrix = c->body->rotation;
         const float* point = (const float*)&local;
@@ -1676,7 +1670,7 @@ void Car::UpdateWheelContact()
             ((int*)wp)[0x16c / 4] = 1;
             d = hFrac * t; // the original takes the unstored product here (rounding point)
         }
-        float x = d - *(float*)&rhi;
+        float x = d - rideHeight;
         if (x < 0.0f) {
             x = 0.0f;
         }
@@ -1690,8 +1684,7 @@ void Car::UpdateWheelContact()
         float prev = wp[-0x114 / 4];
         float vNew = V - (s * c->dt) * c->invMass;
         float pNew = vNew * c->dt + prev;
-        float ly = wp[-1];
-        float t2 = ly - x;
+        float t2 = wp[-1] - x;
         float a = (t2 - prev) * c->invDt;
         float vel;
         if (t2 < pNew) {
@@ -1702,7 +1695,7 @@ void Car::UpdateWheelContact()
             } else {
                 ((int*)wp)[0x16c / 4] = 0;
                 vel = (float)fabs(vNew) * -0.7f;
-                t2 = ly - W6_Rd(&r[-3]);
+                t2 = wp[-1] - W6_Rd(&r[-3]);
             }
         } else {
             if (t2 > wp[-1] - W6_Rd(&r[-3])) {
@@ -1711,34 +1704,33 @@ void Car::UpdateWheelContact()
                 } else if (a > 10.0f) {
                     a = 10.0f;
                 }
-                t2 = ly - W6_Rd(&r[-3]);
+                t2 = wp[-1] - W6_Rd(&r[-3]);
             }
             if (hFrac == 1.0f) {
                 a = 0.0f;
             }
             vel = a;
         }
-        r[-1] = ly - t2;
+        r[-1] = wp[-1] - t2;
         r[0] = vel;
         wp[-0x114 / 4] = t2;
         if (((int*)wp)[0x16c / 4]) {
             world -= *(Vec3*)&c->body->rotation[4] * dist;
-            if (!c->query.Surface(radius + 0.01f, &world, nz - 2, nz + 0x78 / 4, nz + 0x48 / 4, surfP)) {
+            if (!c->query.Surface(radius + 0.01f, &world, c->hitNormal[i], c->hitDepth[i], c->hitPoint[i], surfP)) {
                 ((int*)wp)[0x16c / 4] = 0;
             } else {
                 W6_Stage* st = c->stage;
                 int type = st->surfaceType[*surfP];
-                ((int*)wp)[0x188 / 4] = ((int*)nz)[-2];
-                ((int*)wp)[0x18c / 4] = ((int*)nz)[-1];
+                wp[0x188 / 4] = c->hitNormal[i][0];
+                wp[0x18c / 4] = c->hitNormal[i][1];
                 ((int*)wp)[0x184 / 4] = (int)this + ((type + 0x5a) << 6);
-                ((int*)wp)[0x190 / 4] = ((int*)nz)[0];
+                wp[0x190 / 4] = c->hitNormal[i][2];
                 wp[0x1fc / 4] = W6_PassFloat(st->grip[*surfP]);
                 ((int*)wp)[0x194 / 4] = st->pair[*surfP][0];
                 ((int*)wp)[0x198 / 4] = st->pair[*surfP][1];
             }
         }
         surfP++;
-        nz += 3;
         wp += 0x330 / 4;
         r += 0x34 / 4;
     }
@@ -1778,6 +1770,7 @@ void Car::SetupBrakes()
 // 2026-12-05 (asm->inline-helper sweep): W7_TRANSFORM/W7_TRANSFORM_ADD/W7_CROSS as X87Xform/X87XformT/X87Cross with direct arguments, singly and together: neutral or worse (all: 1025 -> 1053 bytes, insdiff 274 -> 310). Not kept.
 // 2026-12-06 (rung 10, Sonnet): 1025 -> 921 differing bytes, 3631 -> 3604 (orig 3623), insdiff 342 -> 295 lines. Final wheel loop: the volatile normalZ walking pointer is gone (it forced separate hitB/z-normal inductions and the ebp+8 slot); plain `v->hitNormal[i]` indexing lets VC6 merge hitNormal/hitA/hitB into one induction, `v->tyreRadius * 0.45f` literal gives the original's fld tyre/fmul K operand order, and an in-loop `float rh = v->rideHeight` (while `a` still reads v->rideHeight) reproduces the original's `mov eax,[rideHeight]` temp. Tried, no gain: spring-top g/min forms (f > localY-top), `dir.x *= (k = -len)` / `dir.x = k*dir.x`, v1408/k1414/z20ac chain forms, function-scope `best` (351, worse), rr as inline expression (worse). Left: original keeps the merged normal pointer based at hitNormal[i].z (esi-8/[eax-8] x store) while ours bases at x; frame slot order (best at ebp-0x50 before pos) and the top store schedule of v1408/z20ac.
 // 2026-12-06 merge review: the agent's `0.45f` literal (921) was reverted to W7_kTyreScale (923): the original loads the .rdata constant at 0x4e1c18, a literal would pool elsewhere.
+// 2026-12-08 (steering cleanup): v1408 cleared as a plain chain like its neighbours (the volatile stores only pinned their schedule: insdiff 159 either way) and the sphere pointer is the typed W7_Query::sphere member (+0x2c) written as v->query.sphere (the original addresses it from the car, [ebx+0x145c]; q->sphere gives [edi+0x2c] and 3 bytes less). 3604/923 -> 3604/936 differing bytes, insdiff 159 -> 159 lines.
 void Car::FUN_0045cc30(StartPosition* start, void* world)
 {
     W7_Car* v = (W7_Car*)this;
@@ -1825,9 +1818,7 @@ void Car::FUN_0045cc30(StartPosition* start, void* world)
     v->v13e4[0] = v->v13e4[1] = v->v13e4[2] = 0;
     v->v13f0[0] = v->v13f0[1] = v->v13f0[2] = 0;
     v->v13fc[0] = v->v13fc[1] = v->v13fc[2] = 0;
-    ((volatile float*)v->v1408)[2] = 0.0f;
-    ((volatile float*)v->v1408)[1] = 0.0f;
-    ((volatile float*)v->v1408)[0] = 0.0f;
+    v->v1408[0] = v->v1408[1] = v->v1408[2] = 0;
     v->k1414[0] = 0.02f;
     v->k1414[1] = 0.02f;
     v->k1414[2] = 0.02f;
@@ -1867,7 +1858,7 @@ void Car::FUN_0045cc30(StartPosition* start, void* world)
     W7_Query* q = &v->query;
     q->Erase(v->query.first, v->query.last);
     q->mode = 0x11;
-    *(W7_Sphere* volatile*)((BYTE*)this + 0x145c) = &sphere;
+    v->query.sphere = &sphere;
     q->minX = mn.x;
     q->maxX = mx.x;
     q->minZ = mn.z;

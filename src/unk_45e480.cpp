@@ -1672,7 +1672,6 @@ static __forceinline void HingeAxes(Vec3& a, Vec3& b, float angle)
     } while (0)
 
 // Discarded calls that spend the inliner budget (LoadTextures).
-static inline int Bal(int a) { return a + 1; }
 
 // original: FUN_00462350
 // FUNCTION: RALLYTROPHY 0x462350
@@ -2139,6 +2138,7 @@ static inline FlareState* StateOf(FlareSprite* s)
 // Built 2983 bytes against 2926, 1773 differing bytes. Volatile stores at three flare sites plus the explicit
 // free-count DEC reduce the mismatch; target still differs in register/scheduling choices and sprite-list updates.
 // Loads the flare sprites, the light, window and overlay textures of the car from its data directory.
+// 2026-12-08 steering cleanup (merge): the discarded Bal() inline-budget ballast calls removed (dummy statements in a non-exact function, LOOP.md rule; same ruling as 2026-12-06): 2926/35 -> 3129/1459 (built/differing). The ballast stood in for inline expansions the original spends here and we lack (NOTES 'VC6 inline budget': spent from the end backwards); finding those real inline sites (hand-expanded STL, inline accessors/ctors) is the lead, and the ballast count is the measure of how many are missing.
 void Car::LoadTextures(const std::string& dir)
 {
     CarTextureView* v = (CarTextureView*)this;
@@ -2330,8 +2330,6 @@ void Car::LoadTextures(const std::string& dir)
         environment->SetTexture(cube, 0x80, 0);
     }
     // inline-budget spenders: keep the early-return _Tidy calls out of line (exactly 2; 0-1 and 3+ change the size)
-    Bal(1);
-    Bal(1);
 }
 
 // ===== wiring helpers (0x4644b0 - 0x464940) =====

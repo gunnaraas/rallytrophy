@@ -404,7 +404,6 @@ struct GhostTrack {                                   // car body +0x1c874
 struct GhostLog { void Read(ReplayFile* f); };        // car body +0x1bed0, 0x401b00
 class CarBody { public: void FUN_0046be50(int mode); };
 
-static inline int Bal(int a) { return a + 1; }  // discarded calls: inline-budget ballast
 // NONMATCHING: RALLYTROPHY 0x403ca0
 // 2026-11-16: `double t = rec.r.a2c; car->unk1a20 = (float)t;` gives the original's fld/fstp copy, but the int copies then rotate registers (edx for eax), 22 insns. The mov esi,eax placement (car bound before the Read pushes) is the real blocker; ~65 car-form variants leave it.
 // Calling convention (thiscall on the header, bool result), object sizes, constructor arguments, the PathText
@@ -425,6 +424,7 @@ static inline int Bal(int a) { return a + 1; }  // discarded calls: inline-budge
 // 2026-12-04 (rung 10): the late `mov esi,eax` is a register-choice effect, not a source position: VC6's post-RA scheduler sinks the copy to the call whenever the Read's `lea` does not reuse eax (ReadLight 0x4b16eb shows the same sink). With `float d = rec.r.a2c; car->unk1a20 = d;` plus ONE extra scratch temp at the loop top (probe `DAT_probe = DAT_probe2;` before the ternary, or between `race` and `cars`), every byte except the probe matches: lea ecx/edx, copy sunk, fld/fstp, all later registers. So the original allocated one more scratch register there with no surviving instruction. Not found in ~600 compiles: prelude orders with/without temps (400 random), typed header view with bool/BYTE flags (identical code), `new ReplayCar(i + 1, 0)` (VC6 folds i+1 to 1 in the i==0 arm, identical code), first/human flags, index copies, loop forms (do/while, count+1 bounds, ++i), if/else, chained/out-param/member-inline car forms (also in a mini bench). No 1.00 witness (replay code is new in 1.01). Kept the 27-byte form.
 // 2026-12-08 (rung 1, ~60 compiles): LoadRelay-style scoping did not move the car copy: blocks around rec/has/body/g, j/has/body/rec/car hoists, car declared outside the loop, ctor arms as if/else with temps or swapped/negated tests, CarRecord* rp alias, dead locals (hdr, float, car, f, race copies; all eliminated early), `int a`/`float d` copy temps: all stay 44 diff lines (float d) or worse; `mov esi,eax` still hoisted before the Read pushes and lea takes eax.
 // 2026-12-08 (rung 1, y2, ~17 compiles): loop-top pointer locals (body/g/gd, race/file/this copies, first flag), void*/placement-new car forms, per-arm temps, i/cars locals, null-checks: all stay 27 (no float d) or 38 (float d); the extra scratch register before the Read lea is still unfound.
+// 2026-12-08 steering cleanup (merge): the discarded Bal() inline-budget ballast calls removed (dummy statements in a non-exact function, LOOP.md rule; same ruling as 2026-12-06): 1117/27 -> 1177/830 (built/differing). The ballast stood in for inline expansions the original spends here and we lack (NOTES 'VC6 inline budget': spent from the end backwards); finding those real inline sites (hand-expanded STL, inline accessors/ctors) is the lead, and the ballast count is the measure of how many are missing.
 bool ReplayHeader::Load(int index)
 {
     ReplayPath name("savegame/replay");
@@ -500,7 +500,6 @@ bool ReplayHeader::Load(int index)
                     ((GhostLog*)(body + 0x1bed0))->Read(f);
             }
             race->FUN_0048f600(f);
-            Bal(0); Bal(1); Bal(2); Bal(3); Bal(4); Bal(5); Bal(6); Bal(7); Bal(8); Bal(9);  // inline-budget ballast (no code)
 
             f->Close();
             delete f;

@@ -171,7 +171,6 @@ struct SndStr {
     bool Grow(unsigned n, bool trim);
 };
 #pragma comment(linker, "/alternatename:?Grow@SndStr@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
-static inline int Bal(int a) { return a + 1; }
 static __forceinline void SetSnd(std::string& d, const char* s)
 {
     SndStr& t = (SndStr&)d;
@@ -247,6 +246,7 @@ struct XS : std::string {
 // 2026-11-13: T7-T9Sound assign = _Grow expanded with max_size/_Tidy/_Copy/_Eos as calls (XS::Asg), AppS uses std::string::npos, 0 < n, char_traits::copy into a local dest: 1258 -> 490 bytes, 209 -> 124 insns, size 8584 -> 8615 (orig 8628). Left: original keeps constant 0 in edi across the tail (loop counter spills to [ebp+8], p reuses this/ebx; ours puts i/p/level in ebx/esi/edi), SunColor multiply scheduling.
 // 2026-12-05 (rung 10, eax/cl string lead): not this shape; the string sites' registers already match. The gap is the tail's edi = 0 register constant (cmp eax,edi / push edi / sub eax,edi for case 0) with the loop counter in the dead path slot. No edit.
 // 2026-12-06 (vector sweep, no edit here): 487 -> 496 differing (size unchanged) only because the dead S6Vec struct left the header; an unused plain struct declaration in the TU moves this function's register choice (re-adding `struct S6Vec { U40A7B0Owner** first, ** last; };` gives 487 again). Noise, not a lead.
+// 2026-12-08 steering cleanup (merge): the discarded Bal() inline-budget ballast calls removed (dummy statements in a non-exact function, LOOP.md rule; same ruling as 2026-12-06): 8615/496 -> 8942/4247 (built/differing). The ballast stood in for inline expansions the original spends here and we lack (NOTES 'VC6 inline budget': spent from the end backwards); finding those real inline sites (hand-expanded STL, inline accessors/ctors) is the lead, and the ballast count is the measure of how many are missing.
 void StageConfigLoader::LoadConfig(const char* path)
 {
     const int* r_;
@@ -605,17 +605,4 @@ void StageConfigLoader::LoadConfig(const char* path)
         }
     }
     cfg.Close();
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
-    Bal(1);
 }

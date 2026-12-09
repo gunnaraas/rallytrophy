@@ -269,23 +269,22 @@ struct RainMatrix {
 // Pass 2026-11-15 (r16): 342 -> 339 insns differ (3321 vs 3324 bytes): volatile self declared before RainMatrix world, lens scale written out per use (`wind.x *= 0.05f / scale` x3, no k local). Tried: r pointer forms (Tris()/query.tris direct -> 473 insns), non-volatile this (439), t2 copy for splash sizes (417-439), lo/hi adjust after Clear (379), Sub via S414Vec3 for e (425; calls.py Sub diffs on pos-A are alias names only), fused wind exprs, self at function top (343).
 // 2026-12-05 (asm->inline-helper sweep): both CROSS() sites as X87Cross with direct arguments: 2376 -> 2393 bytes, insdiff 315 -> 366; plus dropping `volatile self`: 2752 bytes / 3313 size. Not kept.
 // 2026-12-06 rung 10 (Sonnet, ~85 compiles, no gain, 3324 bytes / 2376 differing unchanged): found that the original's y/z lens scale is `fld y; fmul k` (k in the dead camera slot [ebp+0xc]) where ours is `fld k; fmul y`; named k, volatile k, double k, `y = y * k`, `y = k * y`, a forceinline ScaleVec(wind, 0.05f / scale) helper all emit ours (VC6 canonicalises). qa/qb/qc/qd declaration order (24 perms) does not move the frame slots (orig layout qc,qa,qb,qd; ours qb,qa,qc,qd). World-matrix store order is canonicalised by the compiler (row-order source gives identical bytes). Both CROSS sites as direct-argument X87Cross: 364 insns vs 313 (worse again; orig stores fwd to its own slot AND to the b arg temp, so fwd is a real local). Without `volatile self` ours has this=ebx but camera=edi/v=esi (orig camera=esi, v=edi; w shares edi with v): 475 insns differ even after swapping esi/edi, 3316 bytes.
+// 2026-12-08 steering cleanup: removed `RainEffect* volatile self = this;` (plain member reads): 3324/2376 differing with it -> 3316/2749 without (this=ebx, camera/vertex roles swapped as noted above). Restore it only if the rest ever matches.
+// 2026-12-08 natural-form pass (4 compiles): camera position int-pun copy replaced by typed float stores into world.m[12..14] (identical bytes, 3316/2749); half local / decl order of half and p[1] -= fall: no change.
 void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, float dt)
 {
     if (DAT_00501428 == 0) {
         return;
     }
     int step = FloatToInt(dt * 1000.0f);
-    int* cpi = (int*)&camera->position;
-    int c0 = cpi[0], c1 = cpi[1], c2 = cpi[2];
-    RainEffect* volatile self = this;
     RainMatrix world;
     world.m[1] = world.m[2] = world.m[3] = 0.0f;
     world.m[8] = world.m[9] = world.m[11] = 0.0f;
     world.m[0] = world.m[5] = world.m[10] = world.m[15] = 1.0f;
     world.m[4] = world.m[6] = world.m[7] = 0.0f;
-    ((int*)world.m)[12] = c0;
-    ((int*)world.m)[13] = c1;
-    ((int*)world.m)[14] = c2;
+    world.m[12] = camera->position.x;
+    world.m[13] = camera->position.y;
+    world.m[14] = camera->position.z;
     Vec3 wind;
     if (camera->hasLens) {
         wind.x = world.m[12] - camera->lensPos[0];
@@ -344,7 +343,7 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
         rel.x -= half;
         rel.z -= half;
         rel.y -= half;
-        if (rel.z * fwd->z + rel.y * fwd->y + rel.x * fwd->x > self->threshold) {
+        if (rel.z * fwd->z + rel.y * fwd->y + rel.x * fwd->x > threshold) {
             Set(v->position, rel + qa);
             v++;
             Set(v->position, rel + qb);
@@ -440,7 +439,7 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
             Vec3 A = s->axisA;
             Vec3 B = s->axisB;
             float t = (float)s->delay * 0.003921569f;
-            float size = t * self->splashSizeOld + (1.0f - t) * self->splashSizeNew;
+            float size = t * splashSizeOld + (1.0f - t) * splashSizeNew;
             A.x *= size;
             A.y *= size;
             A.z *= size;

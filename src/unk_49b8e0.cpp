@@ -745,6 +745,7 @@ extern float DAT_004e1348, DAT_004e27c0;
 // Tried 2026-11-01 re-pass: 13 variants making dir.y/dir2.y zero stores and the segLen/len2 y terms volatile (keeps the 3-term sums, builds 2520 vs 2631 bytes) all scored 383-415 insns differ vs 319 for the base because the shifted spill layout misaligns the rest; float sum orders (look, segLen z+x+y, len2, dots) match the original.
 // 2026-11-16 r29: Sub/Eval call sites already match structurally (only the callee symbol differs); SubV/PV for dir/dir2/unk60/unkc8/unkd4 (all combos), t/len2 reorders, unk48 temps all 145-490 insns vs 144; kept sideways.z negated after the subtract (144 -> 140 insns).
 // 2026-12-06 rung 10 (Sonnet, ~55 compiles): 2600 -> 2608 bytes (orig 2631), differing bytes 2113 -> 1631: the blend `m` is now computed in the if arm with the x store in each arm and the z store shared (`m = unk80` in the else), the original's tail-merged shape (the 31-byte shortfall was mostly this); `sideways.x/z = unk48.x/z` copies then `-=` pos (aligns the frame slots with the original: car/pts/vel2 offsets now agree). Not fixed: original keeps sl on the FPU with two dead `fld st(0)` copies and stores t then reloads (all-float/double split/order variants tried, 8 forms), stores f1 after the Eval arg pushes, loads unk80 before lateral.x in the else arm (operand order is canonicalised), copies only unk48.z into sideways (a `float sx` local for the x difference breaks the frame alignment; reusing inv/len1/t/u too), k1 in ecx not ebx (non-volatile/index+1/k+1 forms are far worse), statement order of f1/len2/spline stores (6 permutations, current best).
+// 2026-12-08 steering cleanup: removed `int* pk = &k` + volatile k1 read (k1 gone, next = At(k + 1)), the volatile .y reads in the dir/dir2 squared lengths and the u34 dot; plain code 2608 -> 2572 bytes, 1631 -> 1777 differing bytes (the steering bought ~146 bytes and 36 of size). Tried: single-expression sums, x,z,y order, k1 = index + 1 / declared earlier, AiLenSq/AiDot helpers (1781): no change. Follow-up (~25 compiles): the volatile .y reads only mattered because VC6 folds y*y once it has seen dir.y = 0 (the original keeps all three products); AiVec3 with converting ctor/operator= and a LenSq() member (1780), dir.y/dir2.y zeros read from DAT_004e134c (1825-1856, worse), k1 declared after acc (1779) all fail to defeat the fold; dropping the dir.y = 0 stores gives 1742 but changes behaviour, so not kept.
 float AIDriver::FUN_0049d970()
 {
     Vec3Slot sideways;
@@ -788,7 +789,6 @@ float AIDriver::FUN_0049d970()
     }
     int phase = unkc0;
     int k = index;
-    int* pk = &k;
     Vec3 dir;
     Vec3 dir2;
     switch (phase) {
@@ -805,7 +805,6 @@ float AIDriver::FUN_0049d970()
         CopyXZ(dir2, *(Vec3*)&next->unk28[0] - *(Vec3*)seg->b);
         break;
     }
-    int k1 = *(volatile int*)pk + 1;
     dir.y = 0;
     dir2.y = 0;
     double ls0 = sqrt(dir.x * dir.x + dir.z * dir.z);
@@ -815,9 +814,8 @@ float AIDriver::FUN_0049d970()
         if (phase > 2) {
             phase = 0;
             k++;
-            k1++;
             seg = path->At(k);
-            next = path->At(k1);
+            next = path->At(k + 1);
         }
         switch (phase) {
         case 0:
@@ -839,7 +837,7 @@ float AIDriver::FUN_0049d970()
     }
     unk17c = (int)seg;
     AiSegment* seg2 = path->At(k + 2);
-    float slq = dir.z * dir.z; slq = dir.x * dir.x + slq; slq = *(volatile float*)&dir.y * *(volatile float*)&dir.y + slq;
+    float slq = dir.z * dir.z; slq = dir.x * dir.x + slq; slq = dir.y * dir.y + slq;
     double sl = sqrt(slq);
     float segLen = (float)sl;
     float t = (float)((sl - (acc - look)) / sl);
@@ -885,7 +883,7 @@ float AIDriver::FUN_0049d970()
         break;
     }
     float f1 = (float)(DAT_00500cfc / sl);
-    float l2q = dir2.z * dir2.z; l2q = dir2.x * dir2.x + l2q; l2q = *(volatile float*)&dir2.y * *(volatile float*)&dir2.y + l2q;
+    float l2q = dir2.z * dir2.z; l2q = dir2.x * dir2.x + l2q; l2q = dir2.y * dir2.y + l2q;
     float len2 = (float)sqrt(l2q);
     float f2 = DAT_00500cfc / len2;
     unk134.x = t;
@@ -941,7 +939,7 @@ float AIDriver::FUN_0049d970()
     float inv2 = 1.0f / (float)sqrt(sideways.z * sideways.z + sideways.x * sideways.x);
     sideways.x = inv2 * sideways.x;
     sideways.z = inv2 * sideways.z;
-    float u34 = *(volatile float*)&sideways.y * forward.y; u34 = sideways.z * forward.z + u34; u34 = sideways.x * forward.x + u34;
+    float u34 = sideways.y * forward.y; u34 = sideways.z * forward.z + u34; u34 = sideways.x * forward.x + u34;
     unk34 = u34;
     SetV(*(Vec3*)&unkc8, *(Vec3*)&unk3c - ((CarBodyV*)car->body)->position);
     unkc8.y = 0;

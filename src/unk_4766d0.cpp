@@ -20,6 +20,8 @@ extern "C" void fun_004c1998();
 // Tried 2026-10-31 re-pass: cursor pointers declared reverse (v2,u2,v,u,normal,color) fixes the lea/register order; vx load hoisted above the guard (45->39); ~14 more variants (plain color, volatile u/v/u2, u1/v1 hoist, u0/v0 swap, for-loop) no better; original defers u/v fstp across vertices with pending 0x2c adds folded into disp (e.g. [edx-0x2c]).
 // 2026-11-16: per-vertex store order found by random-permutation hill climb (size now exact 924, 344 -> 187 bytes, 34 -> 32 insns differ).
 // Helper sweep: all four vertex-store groups are neutral; a helper for the four sprite-one stores reaches 182 bytes / 32 insns, but full-tail and combined sprite helpers are worse. Not merged (no instruction gain).
+// 2026-12-08 (steering cleanup): volatile color cursor removed (plain DWORD*): 924/924, 185 diff -> 934/924, 338 diff; the volatile store bought 10 bytes of size and 153 diff bytes, restore if the rest ever matches.
+// 2026-12-08 (cleanup pass 2, 5 compiles): color declared first / before normal, color as `vx[k].color` with an int k: 934-933 bytes, 342-351 diff, no gain over the plain pointer (338).
 // 2026-11-11: counts, owner and array pointers through this->mesh (no volatile reloads) and the tail stores in the
 // original order (unk70[2] and viewCount right after the unk60 block): 357 -> 344 bytes differ; the head now matches
 // up to the quad loop, whose FPU/store interleaving is the remaining difference.
@@ -61,7 +63,7 @@ WindowRain::WindowRain(int count)
         float* v = &vx[0].v;
         float* u = &vx[0].u;
         float* normal = &vx[0].normal.x;
-        volatile DWORD* color = &vx[0].color;
+        DWORD* color = &vx[0].color;
         do {
             float u0 = (float)(i & 3) * 0.0625f + 0.75f;
             float v0 = (float)((i >> 2) & 3) * 0.0625f + 0.75f;

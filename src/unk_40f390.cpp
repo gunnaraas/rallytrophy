@@ -24,6 +24,7 @@ static __forceinline int RoundF(float v)
 
 // NONMATCHING: RALLYTROPHY 0x40f390
 // reason: built 2370 vs 2340 bytes, frame 0x80 vs 0x78, 411 insns differ (844 insdiff lines); regalloc: orig keeps gx/gy in eax/edx and cell in ebx, ours gx in edi.
+// 2026-12-08: removed the five `*(volatile float*)&diag` reads (plain diag): 2370 bytes / 2150 differing, identical to the volatile version (steering bought nothing).
 // Tried 2026-10/11: decl order, this-> direct, pointer-walk/count-down loops, volatile g, cols/rows locals, rd at function scope, cell at function scope, diag sqrt operand orders (no effect).
 // Residual: gx/cell slots swapped (orig gx -0x1c, cell -0x2c), diag prologue fld order, loop-2 obj spilled to its own slot (frame +8).
 // 2026-11-17: `Vec3Slot p` declared at the top of the type-list loop body (before obj), not inside the != 2 arm: 521 -> 411 insns, invW/invH slots match.
@@ -55,7 +56,7 @@ void StageGrid::FillCells()
                 if (x1 > g->cols) x1 = g->cols;
                 if (y0 < 0) y0 = 0;
                 if (y1 > g->rows) y1 = g->rows;
-                float lim = *(volatile float*)&diag * DAT_004e138c + r;
+                float lim = diag * DAT_004e138c + r;
                 lim = lim * lim;
                 int y, x;
                 for (y = y0; y < y1; y++) {
@@ -83,7 +84,7 @@ void StageGrid::FillCells()
                     if (x1 > g->cols) x1 = g->cols;
                     if (y0 < 0) y0 = 0;
                     if (y1 > g->rows) y1 = g->rows;
-                    float lim = *(volatile float*)&diag * DAT_004e138c + r;
+                    float lim = diag * DAT_004e138c + r;
                     lim = lim * lim;
                     X87XformT(&p.x, &FV(obj, 0xb8), &FV(obj, 0x20), &FV(obj, 0x14));
                     int y, x;
@@ -117,7 +118,7 @@ void StageGrid::FillCells()
                 if (x1 > g->cols) x1 = g->cols;
                 if (y0 < 0) y0 = 0;
                 if (y1 > g->rows) y1 = g->rows;
-                float lim = *(volatile float*)&diag * DAT_004e138c + r;
+                float lim = diag * DAT_004e138c + r;
                 lim = lim * lim;
                 int y, x;
                 for (y = y0; y < y1; y++)
@@ -141,7 +142,7 @@ void StageGrid::FillCells()
                 if (x1 > g->cols) x1 = g->cols;
                 if (y0 < 0) y0 = 0;
                 if (y1 > g->rows) y1 = g->rows;
-                float lim = *(volatile float*)&diag * DAT_004e138c + DAT_004e13d4;
+                float lim = diag * DAT_004e138c + DAT_004e13d4;
                 lim = lim * lim;
                 int y, x;
                 for (y = y0; y < y1; y++)
@@ -165,7 +166,7 @@ void StageGrid::FillCells()
                 if (x1 > g->cols) x1 = g->cols;
                 if (y0 < 0) y0 = 0;
                 if (y1 > g->rows) y1 = g->rows;
-                float lim = *(volatile float*)&diag * DAT_004e138c + DAT_004e13d0;
+                float lim = diag * DAT_004e138c + DAT_004e13d0;
                 lim = lim * lim;
                 int y, x;
                 for (y = y0; y < y1; y++)
