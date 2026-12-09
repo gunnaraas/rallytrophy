@@ -154,6 +154,7 @@ extern float DAT_00561d78[];
 // Tried 2026-11-13: ScenePoint (not Vec3) for all point locals/temps so the five out-of-line operator* calls are the original's (??DScenePoint), ScenePoint::operator+= added; scale = DAT_004e1348 in the else arm (218 -> 173 insns differ, size 2115 vs 2113). Still differs: device/camera registers (edi/esi at the top), k in the dead camera slot [ebp+0xc], scale kept on the FPU stack (fld/fst), lens copy load schedule, depth term order.
 // Tried 2026-11-15 (round 16): removed the stale `Camera* volatile cvol`, else-arm `scale = 1.0f` (immediate store like the original, was DAT_004e1348), `view[2] * pos->x` for the last depth term, farZ read before nearZ (173 -> 161 insns, 2107 vs 2113). Reading `camera->hasLens` into a local before the GetViewMatrix call puts camera in esi and device in edi like the original (rest of the frame then nearly matches, 167 insns by raw offsets) but is an extra early read; not kept. No form found for scale on the FPU stack (fld/fst, fdiv st,st(1)); ternary scale, k=0.03f*(1/scale), decl-order moves, struct/array view pointers did nothing.
 // 2026-12-08 (rung 2, Sonnet): the lens block moved into the inline LensView() helper and `k = 0.03f / (hasLens ? (scale = LensView(..)) : (cam = *view, scale = 1.0f))` as one expression: 2106 -> 2113 bytes (size now exact), insdiff --norm 150 -> 74; the lens scale stays on the x87 stack across both arms (fld/fst, fdiv st,st(1), fstp st(0)) with a single scale local. Tried without effect: ternary/if forms of scale alone, k inside the arms, double scale/k, k/scale declared earlier, pos local moved/const, u/v store orders, lens copy store orders (m15/pos first/last), depth term operand orders. Left: top store schedule (v[0] edx copy late), lens copy load rotation, depth fld/fmul operand order, pos spill.
+// 2026-12-09 (iteration 117, rung 2b, ~75 compiles): kept only the u/v sum lines after the normal zero stores (2106 bytes, 1585 -> 1438 differing, insdiff --norm 66 -> 62; the original sinks the v[0].v copy store to just before GetViewMatrix). Not kept (steering): `k = 0.03f / (hasLens ? (scale = LensView(..)) : (cam = *view, scale = 1.0f))` with the sums after the normals reaches 2113 bytes, 143 differing, 16 norm lines (leftovers: lens copy load rotation, pos spill one slot early, depth fld/fmul order of the x term). Without assignments inside the ?: arms (helpers returning scale, scale as initializer, IdentityView helper, double scale/k, 0.03f*(1/scale), (float)(0.03/scale), default-then-override, DAT_004e1348 in else) the scale does not stay on the x87 stack; a nested inline (ViewScale calling LensView) spends the inline budget and LensView goes out of line (1774 bytes). Lens copy via memcpy/loop/ptr/reversed pos order, pos local moved into the block or declared outside the loop, depth term spellings: no effect.
 // Draws every live particle as a streak (a quad stretched along its screen-space velocity).
 // 2026-12-05 (asm->inline-helper sweep): the three TRANSFORM44 blocks and the CROSS_ASM block as X87Xform/X87Cross calls with direct arguments (no in/out/mat/fwd/pra/prb locals): 1649 -> 1643 bytes, insdiff --norm 199 -> 167 (2107 vs 2113 unchanged); the same calls on the old locals are byte-identical to the macros; TRANSFORM44 dropped.
 // 2026-12-06 (rung 10, Sonnet): 2107/1643 -> 2113/290 bytes (same size, insdiff --norm 165 -> 68). Levers: `Vec3* right = &camera->right; Vec3* up = &camera->up;`
@@ -174,9 +175,6 @@ void CarEmitterC::Render(RenderDevice* device, Camera* camera)
     Vec3* right = &camera->right;
     Vec3* up = &camera->up;
     v[0].u = v[3].u = DAT_00561d78[0] + DAT_00561bb8[0];
-    v[0].v = v[1].v = DAT_00561d78[1] + DAT_00561bb8[1];
-    v[1].u = v[2].u = v[3].u + DAT_004e225c;
-    v[2].v = v[3].v = v[1].v + DAT_004e225c;
     v[0].normal.x = 0;
     v[0].normal.y = 0;
     v[0].normal.z = 0;
@@ -189,6 +187,9 @@ void CarEmitterC::Render(RenderDevice* device, Camera* camera)
     v[3].normal.x = 0;
     v[3].normal.y = 0;
     v[3].normal.z = 0;
+    v[0].v = v[1].v = DAT_00561d78[1] + DAT_00561bb8[1];
+    v[1].u = v[2].u = v[3].u + DAT_004e225c;
+    v[2].v = v[3].v = v[1].v + DAT_004e225c;
     const float* view = (const float*)device->GetViewMatrix();
     const float* viewB = device->GetMatrixB();
     ViewMat cam;

@@ -33,6 +33,7 @@ file (queue and log), and leaves `python3 -I tools/match.py` fully passing.
 ## Log
 
 - 2026-12-09 daily checkpoint: 1975 -> 2002 / 83 of 2085 (96.0%, +27 since the 2026-12-08 checkpoint, iterations 65-114), DIFF 0 / COMPILE FAILED 0, reloccheck 0 definite in MATCH functions. Best levers of the day: volatile members written by the Miles/DirectPlay threads (sound flags, Voice, speech priority, race state: 4 exact, 42 volatile casts removed), the call fence (inline-accessor stores pin `mov ecx,this`), Copy3/zero-fold/parenthesisation. Rungs 5, 6 and 9 gave nothing on the size-exact near misses. PR #95 merged; the loop continues on loop-20261209.
+- 2026-12-09 (loop iteration 117, rung 2 second pass, 6 Sonnet): natural gains: Screen1378::Slot3 1394 -> 885 insdiff lines, Sky::Update size-exact 538 -> 256, Stage 0x417540 380 -> 320, CarEmitterC::Render 1585 -> 1438; no new exact.
 - 2026-12-09 (loop iteration 116, rung 2 second pass, 6 Sonnet, 3 resumed): MeshSetLoader::Load insdiff 349 -> 128 (natural), AIDriver 0x49c130 EH objects reproduced (292 -> 288); RaceMode 0x48b080 84-line steering variant not merged; no new exact.
 - 2026-12-09 (loop iteration 115, rung 1 second pass, 6 Sonnet): CarLight::Render, Tri3::Overlap, SnowFall::InitParticles, FUN_004b3470, SkidMarks::AddSegment, FUN_004ad1d0 unchanged; history lines only.
 - 2026-12-09 (loop iteration 114, rung 10 + fakematch cleanup, 2 Opus + 3 Sonnet): sound ctor 0x4983a0 EXACT (call-fence lever); Update 0x499f80 size-exact 310 -> 60; three fakematch cleanups found no natural replacement.

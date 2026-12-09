@@ -2320,3 +2320,20 @@ natural code:
 - No gain: RasteriseObject (h memory-homed in the original, no source reason found), Car::FUN_00453940 (H_Cross must
   stay inline asm: the header documents the original's asm body; a C++ cross is 5438 bytes / 1644 lines),
   FUN_004ac920 (only the y-loop edi plumbing is left: the original merges the height copy into the loop tail).
+
+## Iteration 117 (2026-12-09): rung 2 second pass, natural line-count gains
+
+- Screen1378::Slot3 0x43b1d0: insdiff 1394 -> 885 (4962 bytes of 5003, was 5009). One shared FUN_00405380(msg) call for
+  the two lobby-row texts (the original calls it once), `case 2:` instead of `default:` (the original tests all three
+  values with sub/dec/dec), loop-local `for (int i ...)` with `text` loaded right after `big` (zero pooled in ebx, this
+  in ebp as in the original), `Color white(0xffffffff)`. A one-use `int sel = (j == m_selected)` gave 878 (steering,
+  not merged). Left: frame 0xa4 vs 0xb8, case 1's host branches merged by VC6, the lobby loop's ping-field pointer.
+- Sky::Update 0x475eb0: size-exact (1437 -> 1441), 538 -> 256 differing: `double tx = s * prev;` (tx held on the x87
+  stack across cos/sin). Left: camera/this register swap, `fst s` + ty over s's slot.
+- Stage::FUN_00417540 0x417540: 380 -> 320 lines with natural changes (ov/o2 per branch, zero stores after the DIR
+  copy, split lerp); int-bit copies of float fields reach 290 but are puns (not merged).
+- CarEmitterC::Render 0x47b730: sum lines after the normal zero stores (1585 -> 1438 differing, 66 -> 62 lines).
+  Steering variant (scale assigned inside the ?: arms with an inline LensView helper) is size-exact at 143 differing /
+  16 lines; a natural spelling of "assign inside each arm" is the lead.
+- ConvertImageFormat 0x4ab010: fmt0 loop body equals the original with the pointer advanced in the for-step (341 ->
+  340). ColModel ctor: no gain (the second new[] size is CSE'd by ours, recomputed by the original).
