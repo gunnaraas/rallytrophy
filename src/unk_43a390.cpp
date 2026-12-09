@@ -507,12 +507,14 @@ void Screen1378::Layout()
 // The session rows follow target-observed order (including the separate 0x133 row), both first-row append calls,
 // and all 21 _Grow / 13 _Eos boundaries; register/frame scheduling remains. Evidence:
 // ev_d0320ad31102fdbe186138a6333006379715eb281e74b440e51f34d3f4d12b57.
+// Pass 2026-12-09 (rung 2, ~40 compiles, no change kept): non-volatile `self = this` alias (folds, byte-identical), text declared inside the BeginScene block / after vf38 (5016/3362, insdiff 1446 -> 1401), game/text/big re-reads per phase, text via game->text, n-local for count, net local, sel/unk2c locals, count=0 at the top, no sx/sy locals, swapped big/text loads: none reaches 5003. `std::string line` moved into the lobby block drops insdiff to 1143 (5011) but removes the original's unconditional ctor/_Tidy at the top, so it is rejected as a structure change. Allocation order in the original is esi=game, edi=text, ebx=pooled zero, ebp=this with this/text/big also stored to home slots; ours spills text and this whenever zero is pooled. Follow-up (~80 compiles total): kept `text` declared inside the BeginScene block (5016/3364, insdiff 1401) and the lobby loop counter `i` declared first in the function and used by `for (; i < count; i++)` (5009/3354, insdiff 1394; the loop now keeps its counter in memory like the original). Raw insdiff hunks past the prologue are mostly zero pooling (original cmp/mov with ebx, ours test/immediate) and this-in-ebp vs ebx; the string append region has the original's call sequence. Still open: ebx zero + ebp this.
+// 2026-12-09 (rung 2 continued, ~80 compiles total, merged): text declared inside the BeginScene block, and the lobby loop counter `int i = 0` declared first in the function (the loop is `for (; i < count; i++)`; i lives at [esp+0x20] as in the original loop): 5019 -> 5009 bytes (orig 5003), insdiff 1446 -> 1394, differing 3343 -> 3354. Left: the original keeps a pooled zero in ebx through the first rows (cmp ecx,ebx / push ebx) and this in ebp (ours ebx); the string-append hunks already have the original call sequence.
 // original: FUN_0043b1d0 (vtable slot 3, Draw)
 void Screen1378::Slot3(int noPresent)
 {
+    int i = 0; // lobby loop counter, declared first: keeps its zero in a register through the first rows
     MenuGame* game = m_game;
     TextRenderer* big = *(TextRenderer**)((BYTE*)game + 0x1390bc);
-    TextRenderer* text = game->text;
     float sx = DAT_0056aea8;
     big->scaleX = sx;
     float sy = DAT_0056aeac;
@@ -525,6 +527,7 @@ void Screen1378::Slot3(int noPresent)
     std::string line;
     game->UpdateVideo();
     if (DAT_0056b0ac->BeginScene()) {
+        TextRenderer* text = game->text;
         DAT_0056b0ac->vf38(0);
         game->DrawVideo(0);
         text->scaleX = DAT_0056aea8 * 2.0f;
@@ -546,7 +549,7 @@ void Screen1378::Slot3(int noPresent)
             // Snapshot the players under the session lock.
             net->Lock();
             count = net->m_players.size();
-            for (int i = 0; i < count; i++) {
+            for (; i < count; i++) {
                 Player* p = net->m_players[i];
                 LobbyEntry* out = &entries[i];
                 strcpy(out->name, p->name);

@@ -2072,3 +2072,20 @@ natural code:
   SnowFall::InitParticles, T_56b0b4::Poll, CarLight::Render (one fadd operand-order hunk), StageGrid::Build (a
   register-only loop-2 counter fixes two hunks but loses loop 4's esi base), T_56b0b0::Play (Play3D's call-before-store
   order is wrong here: Play's original stores the sample first).
+
+## Iteration 102 (2026-12-09): rung 2 size gaps
+
+- StageConfigLoader::LoadConfig at the original size, 465 -> 36 differing, insdiff 159 -> 12: index the split-time
+  arrays (`(&FLD(int, 0x24e4))[i]`, `(&FLD(int, 0x250c))[i]`) instead of a walking `p` pointer (the compiler's own
+  pointer then reuses `this`'s register, edi holds the zero, i spills to [ebp+8] as in the original), one
+  `ConfigVector3 v` per branch before its loop (EH state set once), `char buf[8]` (the original frame: buf ends below
+  the rounding temp at ebp-0x28). Left: SunColor load scheduling; the FTC default operand order reacts to the number
+  of one-use `q` temps in the function (steering).
+- StageScene::LoadEffect 472 -> 305: the waterfall arm first (`if (kind == 2 || kind == 3) {...} else {...}`) gives the
+  original's layout and EH numbering. Rejected: plain ifs for the exclusive name tests (95 lines; the original skips
+  the later compares after a match) and a field-pointer pun in MatName.
+- ParallelShadow::ProjectMeshes 279 -> 234 (typed ternary count, `for (i = 0; ...)`, WORD i0 + idx[k] re-reads; the
+  raw-view cast reaching the size stays rejected). CityLight::Render 79 -> 66 (CarLight's near-clamp idiom, sum
+  grouping, struct copy of R; single-use zz/yy copies and an rx duplicate rejected). Screen1378::Slot3 1446 -> 1394
+  (text renderer in the BeginScene block, lobby counter declared first).
+- No gain: RaceSession 0x493650 (three one-use temps give 123 -> 47 lines: lead only).

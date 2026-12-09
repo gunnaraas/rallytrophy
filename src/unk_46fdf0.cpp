@@ -890,15 +890,16 @@ inline WORD EmitVertex(WORD* slot, ShadowVertex* src)
 // original: FUN_00471ab0 (project the caster meshes into the shadow plane)
 // 2026-12-06 (rung 10, ~75 compiles): count via the inline ShadowMeshNodeRaw::Size() (begin ? end-begin : 0) gives the original's `mov [slot],ecx; mov edx,[slot]` this-temp in the loop head (1770 -> 1772 bytes, 1093 -> 1083 diffs); `WORD i0 = idx[0]` with v1/v2/remap indices re-read from idx[1]/idx[2] -> 1773 bytes, 1072 diffs. Not helped: size()/for-init/reeval/ref/int count, 36 i0 declaration/cast combos. Left: original keeps count in a memory temp and does not thread the begin==0 arm (ours does, and keeps obj in ebx/list in edi/i in esi vs original edi/esi/ebp); EmitVertex blocks 3x ordering (-299/+298 byte moved blocks); plane-sum operand order for v1/v2 (original `fld [pl.ny-4]*v->x` first).
 // 2026-12-06 merge review: NOT adopted. The 1072 state needs `((ShadowMeshNodeRaw*)node)->Size()` (a cast of the typed node to the hand raw view; begin ? end-begin : 0); without that cast the WORD i0 / idx[k] form alone is 1122, worse than 1093. Lead: the original's count helper is the `begin ? end - begin : 0` ternary, not std::vector::size().
+// 2026-12-09 (rung 2, ~90 compiles): size 1770 -> 1788 (= original), insdiff --norm 279 -> 227, 1093 -> 1071 differing. `for (i = 0; ...)` (the dead i = 0 store makes the At() argument a literal and gives the original's join before the loop test: count in a slot, no threaded begin==0 exit) + `WORD i0 = idx[0]` with v1/v2/remap slots read from idx[1]/idx[2] + count through the raw node view (as the 2026-12-06 note). Header ShadowMeshNode swaps (own vector class with size()/operator[]/MeshCount) and typed size()/MeshCount() all gave 1797-1811 bytes; count helpers (inline/forceinline/ref/out-param), reversed arms, empty(), raw-all node, literal At(0), z/int zero vars: no gain. Left: register map (original obj edi, list esi, i ebp; ours ebx/edi/esi), the three EmitVertex tails (vertex counters: original loads/increments g_shadowVertexCount and Base separately).
+// Merge review 2026-12-09: the `((ShadowMeshNodeRaw*)node)->Size()` cast (1788 = size, insdiff 227) stays rejected as a pun of the typed node; merged the typed ternary `count = node->meshes.begin() ? node->meshes.end() - node->meshes.begin() : 0` with `for (i = 0; ...)` and `WORD i0` / idx[1], idx[2] re-reads: 1785 bytes, insdiff 279 -> 234.
 void ParallelShadow::ProjectMeshes(ShadowCaster* obj)
 {
     unsigned i = 0;
     obj->meshList.At(i);
     ShadowFaceTable* table = obj->faceTable;
     ShadowMeshNode* node = obj->meshList.At(i);
-    unsigned count;
-    if (node->meshes.begin() == 0) count = 0; else count = node->meshes.end() - node->meshes.begin();
-    for (; i < count; i++) {
+    unsigned count = node->meshes.begin() ? node->meshes.end() - node->meshes.begin() : 0;
+    for (i = 0; i < count; i++) {
         ShadowMesh* mesh = node->meshes[i];
         if (mesh->info->type != 1) {
             continue;
@@ -935,10 +936,10 @@ void ParallelShadow::ProjectMeshes(ShadowCaster* obj)
                 continue;
             }
             WORD n0, n1, n2;
-            int i0 = idx[0], i1 = idx[1], i2 = idx[2];
-            ShadowVertex* v0 = verts + (WORD)i0;
-            ShadowVertex* v1 = verts + (WORD)i1;
-            ShadowVertex* v2 = verts + (WORD)i2;
+            WORD i0 = idx[0];
+            ShadowVertex* v0 = verts + i0;
+            ShadowVertex* v1 = verts + idx[1];
+            ShadowVertex* v2 = verts + idx[2];
             for (int k = 0; k < 3; k++) {
                 ShadowPlane* pl = &g_shadowPlanes[k];
                 if (pl->nx * v0->x + v0->y * pl->ny + v0->z * pl->nz - pl->d > 0.0f
@@ -947,9 +948,9 @@ void ParallelShadow::ProjectMeshes(ShadowCaster* obj)
                     goto skip;
                 }
             }
-            n0 = EmitVertex(&g_shadowRemap[(WORD)i0], v0);
-            n1 = EmitVertex(&g_shadowRemap[(WORD)i1], v1);
-            n2 = EmitVertex(&g_shadowRemap[(WORD)i2], v2);
+            n0 = EmitVertex(&g_shadowRemap[i0], v0);
+            n1 = EmitVertex(&g_shadowRemap[idx[1]], v1);
+            n2 = EmitVertex(&g_shadowRemap[idx[2]], v2);
             *g_shadowIndexOut++ = n0;
             *g_shadowIndexOut++ = n1;
             *g_shadowIndexOut++ = n2;

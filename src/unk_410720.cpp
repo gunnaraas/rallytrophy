@@ -31,6 +31,7 @@ static __forceinline void S2(int* m, int a, int b, int v) { m[a] = v; m[b] = v; 
 // original: FUN_00410720
 // NONMATCHING: RALLYTROPHY 0x410720
 // 2026-12-05 (rung 10, dead-log pass): DEBUG_LOG("loading lake textures") at the top of the water-texture block (1.00 position): no byte changes (2112/895), not kept.
+// Merge review 2026-12-09: merged the waterfall-first arm order only (else-if chain kept, plain return kept): 2101 bytes, insdiff 472 -> 305. NOT merged: plain ifs for the name tests (95 lines with the field-pointer read, 126 without) run compares the original skips (it jumps to the join after a match), and the `const char** pn` field-pointer read in MatName is a one-use pun (steering; 259 with the else-if chain).
 #define PV p
 // Tried 2026-10-30 night: p reads via volatile pointer (PV) + kindv re-read in waterfall block gave 167->126; kind still not in edi (any non-volatile kind folds the cascade), 2-3 block store order/ push 0x30 placement and Vec2 copy order differ.
 // Tried 2026-11-01 re-pass: kind re-read as local in waterfall cmp, shared goto STORE tail for the 3 TexScroller blocks (126->106); address-taken/volatile-ptr kind, volatile-store kind, water-block tail variants no help; still differs: kind not in edi in prologue/cascade, 2/3-river store order (zero stores sit before ds loads in original), water block own store tail merges here, name-string ctor Vec2 copy order.
@@ -44,6 +45,7 @@ static __forceinline void S2(int* m, int a, int b, int v) { m[a] = v; m[b] = v; 
 // 2026-12-08 steering cleanup: removed volatile `namep` (raw 0xa8 pointer, now m[0x2a] re-read like the other m[] fields) and `volatile int kindv` (plain `kind = 2/3/6`): 2110/890 differing -> 2101/1281. The kindv spill bought the cascade-join reload and ~390 bytes; restore if the rest ever matches.
 // 2026-12-08 natural-form pass (4 compiles): MatName(m) forceinline helper for the name-or-default read + else-if cascade: 1281 -> 1278; a break-out cascade gave the same; kind stays unspilled (cascade still threaded).
 // 2026-12-08 (iteration 85, n5, ~20 compiles): waterfall block moved last under `if (kind != 2 && kind != 3) { 4/5/6 chain } else { waterfall }` (the original lays the river/water blocks out first, waterfall last, with cmp 2/3 je W): 2101/1278 -> 2107/1260. Kind still threaded through the cascade (arm kind=2 falls straight into the waterfall block) where the original joins and reloads edi from [esp+0x10]; no effect: forceinline EffectKind() helper with single or multiple returns (2098..2143), goto KIND join, struct/int[1]/unsigned/long kind, copy `k2 = kind`. Only volatile blocks the threading.
+// 2026-12-09 (iteration 102, w6, ~80 compiles): insdiff --norm 472 -> 95 (2107 -> 2155 bytes, 1260 -> 1261 differing). Two levers: (1) MatName reads the name through a field pointer (`const char** pn`, `*pn ? *pn : default`): VC6 no longer keeps m[0x2a] in edi across the three compares and reloads it per arm like the original (alone 472 -> 313 with else-if); (2) the cascade as three plain ifs and the waterfall block first in source (`if (kind == 2 || kind == 3)`): the layout now matches the original (waterfall block physically last, EH states waterfall 0/1, river1 2/3, river2 4/5, water 6/7). Left: arm 1/2 fall through into the next test (original jmps to the join, but any else-if/goto/do-while/ternary/forceinline-cascade threads the compare away again, 313-318), water arm A/B tails duplicate the epilogue instead of `jmp END` (return/goto END in the arm: no effect), zero-store group scheduling in the river/waterfall blocks. `(unsigned)(kind - 2) > 1` in the else-if form gives 87 but changes the compare shape and the EH state order: not kept. Switch forms 388-497.
 void StageScene::LoadEffect(int* p)
 {
     int* m = (int*)p[0];                               // the mesh's material
@@ -54,7 +56,36 @@ void StageScene::LoadEffect(int* p)
 
     TexScroller* s;
 
-    if (kind != 2 && kind != 3) {
+    if (kind == 2 || kind == 3) {
+        if (AT(int, 0x85c) == 0) {
+            AT(Texture*, 0x860) = LOADER->Load("data/global/effects/waterfall_1.tga", 0x40);
+            AT(Texture*, 0x864) = LOADER->Load("data/global/effects/waterfall_2.tga", 0x40);
+            AT(int, 0x85c) = 1;
+            Config cfg;
+            cfg.Define(DAT_004f3b50, 4);
+            cfg.Load("data/global/effects/waterfall.ini", true, false, 0);
+            DAT_00508438 = *(EffectUV*)&cfg.GetVector2("Fx1UVScale");
+            DAT_00508430 = *(EffectUV*)&cfg.GetVector2("Fx2UVScale");
+            DAT_00508428 = *(EffectUV*)&cfg.GetVector2("Fx1UVSpeed");
+            DAT_00508420 = *(EffectUV*)&cfg.GetVector2("Fx2UVSpeed");
+        }
+        m[0x18] = 0x3f800000; m[0x19] = 0x3f800000; m[0x1a] = 0x3f800000; m[0x1b] = 0x3f800000;
+        m[0x26] = 0xf; m[0x1c] = 0; m[0x1d] = 0; m[0xe] = 0xf;
+        m[0x1e] = 0; m[0x1f] = 0; m[0x10] = 0; m[0x11] = 0;
+        m[0x27] = 2; m[6] = 5; m[7] = 6; m[9] = 4; m[0x28] = 0; m[0x12] = 0; m[0x13] = 0x3f000000;
+        m[0] = AT(int, 0x860);
+        m[1] = AT(int, 0x864);
+        float sx, sy, vx, vy;
+        if (kind == 2) {
+            sx = DAT_00508438.x; sy = DAT_00508438.y;
+            vx = DAT_00508428.x; vy = DAT_00508428.y;
+        } else {
+            sx = DAT_00508430.x; sy = DAT_00508430.y;
+            vx = DAT_00508420.x; vy = DAT_00508420.y;
+        }
+        s = new TexScroller((DynamicMesh*)PV, sx, sy, vx, vy);
+        goto STORE;
+    } else {
         if (kind == 4) {
             if (AT(int, 0x868) == 0) {
                 AT(Texture*, 0x86c) = LOADER->Load("data/global/effects/river1_1.tga", 0x40);
@@ -127,36 +158,8 @@ void StageScene::LoadEffect(int* p)
             WaterAnimator* w = new WaterAnimator((DynamicMesh*)PV, (WaterOwner*)this, DAT_005083e0,
                                                  (Vec2*)&DAT_005083f8, (Vec2*)&DAT_005083f0, (Vec2*)&DAT_005083e8);
             PV[5] = (int)w;
+            return;
         }
-    } else {
-        if (AT(int, 0x85c) == 0) {
-            AT(Texture*, 0x860) = LOADER->Load("data/global/effects/waterfall_1.tga", 0x40);
-            AT(Texture*, 0x864) = LOADER->Load("data/global/effects/waterfall_2.tga", 0x40);
-            AT(int, 0x85c) = 1;
-            Config cfg;
-            cfg.Define(DAT_004f3b50, 4);
-            cfg.Load("data/global/effects/waterfall.ini", true, false, 0);
-            DAT_00508438 = *(EffectUV*)&cfg.GetVector2("Fx1UVScale");
-            DAT_00508430 = *(EffectUV*)&cfg.GetVector2("Fx2UVScale");
-            DAT_00508428 = *(EffectUV*)&cfg.GetVector2("Fx1UVSpeed");
-            DAT_00508420 = *(EffectUV*)&cfg.GetVector2("Fx2UVSpeed");
-        }
-        m[0x18] = 0x3f800000; m[0x19] = 0x3f800000; m[0x1a] = 0x3f800000; m[0x1b] = 0x3f800000;
-        m[0x26] = 0xf; m[0x1c] = 0; m[0x1d] = 0; m[0xe] = 0xf;
-        m[0x1e] = 0; m[0x1f] = 0; m[0x10] = 0; m[0x11] = 0;
-        m[0x27] = 2; m[6] = 5; m[7] = 6; m[9] = 4; m[0x28] = 0; m[0x12] = 0; m[0x13] = 0x3f000000;
-        m[0] = AT(int, 0x860);
-        m[1] = AT(int, 0x864);
-        float sx, sy, vx, vy;
-        if (kind == 2) {
-            sx = DAT_00508438.x; sy = DAT_00508438.y;
-            vx = DAT_00508428.x; vy = DAT_00508428.y;
-        } else {
-            sx = DAT_00508430.x; sy = DAT_00508430.y;
-            vx = DAT_00508420.x; vy = DAT_00508420.y;
-        }
-        s = new TexScroller((DynamicMesh*)PV, sx, sy, vx, vy);
-        goto STORE;
     }
     return;
 STORE:

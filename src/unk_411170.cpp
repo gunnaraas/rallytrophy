@@ -265,6 +265,7 @@ struct XS : std::string {
 // 2026-12-08 steering cleanup (merge): the discarded Bal() inline-budget ballast calls removed (dummy statements in a non-exact function, LOOP.md rule; same ruling as 2026-12-06): 8615/496 -> 8942/4247 (built/differing). The ballast stood in for inline expansions the original spends here and we lack (NOTES 'VC6 inline budget': spent from the end backwards); finding those real inline sites (hand-expanded STL, inline accessors/ctors) is the lead, and the ballast count is the measure of how many are missing.
 // 2026-12-08 (rung 6, inline budget): the real missing sites were (1) LensFlareSettings is SetSnd-style (out-of-line _Grow), not a fully expanded operator=, and (2) the stage-name copy `std::string name(x)` is NameStr: allocator copy ctor + zeroed members inline, assign(x, 0, npos) out of line (the original's ctor does not expand assign; the allocator member init is the inline site that moves the budget: a plain char copy of it gave 9518 bytes). 8942/4247 -> 8615/489 (built/differing) with no ballast. Left as before: the original keeps constant 0 in edi across the tail and spills the loop counter to [ebp+8] (alias `int& i = *(int*)&path` and plain `int i` give identical code; volatile pointer to i gives 8587/565); t.n + t.p in AppS no change.
 // 2026-12-08 (rung 1, register zero): one function-level `int* p = &FLD(int, 0x250c)` shared by both CommentTimes loops (declared before `level`) instead of one per branch: 489 -> 465 differing, size 8615 -> 8609 (gap 13 -> 19, still open). No form of the register zero found: `int i = 0`/`z` locals used in the Load args, the FTC test and the switch fold away (identical code); a flag assigned 0/1 on a path puts z in memory (578); do-while/comma/split-counter loops, p at the top or before NameStr (818/4765) no help. Size gap is allocation, not missing expansions: the original's zero web (edi) pushes i to [ebp+8] and coalesces p with this (`add ebx,0x250c`); without a zero web ours gives i the register this vacates.
+// 2026-12-09 (rung 2, size gap; behaviour checked: tail strings, globals, case/factor pairing, EH states and the call sequence all equal the original's): 8609/465 -> 8628/36 (size exact), insdiff --norm 159 -> 12. (1) The split times are indexed `(&FLD(int, 0x24e4))[i]` / `(&FLD(int, 0x250c))[i]`, no `p` local: VC6's own IV pointer coalesces with this (`add ebx,0x250c`), which frees edi for the zero web and spills i to [ebp+8] as in the original. (2) `ConfigVector3 v` declared once per branch before its loop (EH states 4/5 set once, as the original). (3) `char buf[8]`: buf at ebp-0x30 must end below the RoundF temp at ebp-0x28 (frame 0x70). (4) FTC default without the q temp. Left: SunColorStatic's first fld is scheduled above the SunColorDynamic loads (original: after the first dynamic store, as if it depended on it; dynamic-first multiplies reproduce the shape with the wrong chain, struct/array/pointer/helper copies and multiply spellings no help), and the FTC default `fld DAT_00501510` operand order: a one-use `{ float t = v.values[1]; ... RoundF(t * DAT_00501510 * 1000.0f); }` fixes it but flips an AppS lea order back unless the count of one-use q temps changes too (e.g. FTC case 0 without q: 33 bytes, SunColor hunk only); numbering noise, steering, not kept.
 void StageConfigLoader::LoadConfig(const char* path)
 {
     const int* r_;
@@ -557,7 +558,7 @@ void StageConfigLoader::LoadConfig(const char* path)
     ((XS&)FLD(std::string, 0x2498)).Asg(cfg.GetString("T8Sound"));
     ((XS&)FLD(std::string, 0x24a8)).Asg(cfg.GetString("T9Sound"));
     cfg.Close();
-    char buf[12];
+    char buf[8];
     itoa(FLD(int, 4), buf, 10);
     NameStr nm(FLD(std::string, 8));
     std::string& name = nm;
@@ -566,7 +567,6 @@ void StageConfigLoader::LoadConfig(const char* path)
     AppS(name, ".ini");
     cfg.Define(DAT_004f3a80, 0x1a);
     cfg.Load(name.c_str(), true, false, 0);
-    int* p = &FLD(int, 0x250c);
     int level = DAT_0050132c;
     if (DAT_00501464 == 3 || DAT_00501454 != 0)
         level = 1;
@@ -577,24 +577,24 @@ void StageConfigLoader::LoadConfig(const char* path)
         case 2: CP3(0x24d8, cfg.GetVector3("CommentTimesFTCExpert")); break;
         default: CP3(0x24d8, cfg.GetVector3("CommentTimesFTCIntermediate")); break;
         }
+        ConfigVector3 v;
         for (i = 0; i < 10; i++) {
             DAT_004f3bc8[11] = (char)(i + '0');
-            ConfigVector3 v; v = cfg.GetVector3("CPUFTCSplit0");
+            v = cfg.GetVector3("CPUFTCSplit0");
             switch (level) {
             case 0:
-                p[-10] = RoundF(v.values[0] * 1000.0f);
-                { float q = DAT_0050150c * v.values[0]; q = q * 1000.0f; p[0] = RoundF(q); }
+                (&FLD(int, 0x24e4))[i] = RoundF(v.values[0] * 1000.0f);
+                { float q = DAT_0050150c * v.values[0]; q = q * 1000.0f; (&FLD(int, 0x250c))[i] = RoundF(q); }
                 break;
             case 2:
-                p[-10] = RoundF(v.values[2] * 1000.0f);
-                { float q = DAT_00501514 * v.values[2]; q = q * 1000.0f; p[0] = RoundF(q); }
+                (&FLD(int, 0x24e4))[i] = RoundF(v.values[2] * 1000.0f);
+                { float q = DAT_00501514 * v.values[2]; q = q * 1000.0f; (&FLD(int, 0x250c))[i] = RoundF(q); }
                 break;
             default:
-                p[-10] = RoundF(v.values[1] * 1000.0f);
-                { float q = v.values[1] * DAT_00501510; q = q * 1000.0f; p[0] = RoundF(q); }
+                (&FLD(int, 0x24e4))[i] = RoundF(v.values[1] * 1000.0f);
+                (&FLD(int, 0x250c))[i] = RoundF(v.values[1] * DAT_00501510 * 1000.0f);
                 break;
             }
-            p++;
         }
     } else {
         switch (level) {
@@ -602,24 +602,24 @@ void StageConfigLoader::LoadConfig(const char* path)
         case 2: CP3(0x24d8, cfg.GetVector3("CommentTimesExpert")); break;
         default: CP3(0x24d8, cfg.GetVector3("CommentTimesIntermediate")); break;
         }
+        ConfigVector3 v;
         for (i = 0; i < 10; i++) {
             DAT_004f3bd8[8] = (char)(i + '0');
-            ConfigVector3 v; v = cfg.GetVector3("CPUSplit0");
+            v = cfg.GetVector3("CPUSplit0");
             switch (level) {
             case 0:
-                p[-10] = RoundF(v.values[0] * 1000.0f);
-                { float q = v.values[0] * DAT_0050150c; q = q * 1000.0f; p[0] = RoundF(q); }
+                (&FLD(int, 0x24e4))[i] = RoundF(v.values[0] * 1000.0f);
+                { float q = v.values[0] * DAT_0050150c; q = q * 1000.0f; (&FLD(int, 0x250c))[i] = RoundF(q); }
                 break;
             case 2:
-                p[-10] = RoundF(v.values[2] * 1000.0f);
-                { float q = v.values[2] * DAT_00501514; q = q * 1000.0f; p[0] = RoundF(q); }
+                (&FLD(int, 0x24e4))[i] = RoundF(v.values[2] * 1000.0f);
+                { float q = v.values[2] * DAT_00501514; q = q * 1000.0f; (&FLD(int, 0x250c))[i] = RoundF(q); }
                 break;
             default:
-                p[-10] = RoundF(v.values[1] * 1000.0f);
-                { float q = v.values[1] * DAT_00501510; q = q * 1000.0f; p[0] = RoundF(q); }
+                (&FLD(int, 0x24e4))[i] = RoundF(v.values[1] * 1000.0f);
+                { float q = v.values[1] * DAT_00501510; q = q * 1000.0f; (&FLD(int, 0x250c))[i] = RoundF(q); }
                 break;
             }
-            p++;
         }
     }
     cfg.Close();
