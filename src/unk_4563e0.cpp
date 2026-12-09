@@ -27,7 +27,7 @@ struct CameraEmpty {
 };
 CameraEmpty g_cameraEmpty;
 
-float DAT_00508c98, DAT_00508c9c, DAT_00508ca0;
+CameraOffset DAT_00508c98;
 
 // ---- G1 helpers ----
 
@@ -156,9 +156,9 @@ ViewManager::ViewManager()
     prevZone = 0;
     zoneCount = 0;
     ((G1_IntVec*)&buffer.v)->Reserve(0x400);
-    DAT_00508c98 = 0.0f;
-    DAT_00508c9c = -0.1f;
-    DAT_00508ca0 = 10.0f;
+    DAT_00508c98.x = 0.0f;
+    DAT_00508c98.y = -0.1f;
+    DAT_00508c98.z = 10.0f;
 }
 // FUNCTION: RALLYTROPHY 0x456600
 // SYMBOL: ??_GViewManager@@UAEPAXI@Z
@@ -1040,9 +1040,9 @@ void FUN_00457b10()
     G3_LOAD(7);
     G3_LOAD(8);
     G3_LOAD(9);
-    DAT_00508c98 = CameraTable::presets[6].lookAt[0];
-    DAT_00508c9c = CameraTable::presets[6].lookAt[1];
-    DAT_00508ca0 = CameraTable::presets[6].lookAt[2];
+    DAT_00508c98.x = CameraTable::presets[6].lookAt[0];
+    DAT_00508c98.y = CameraTable::presets[6].lookAt[1];
+    DAT_00508c98.z = CameraTable::presets[6].lookAt[2];
 }
 
 // NONMATCHING: RALLYTROPHY 0x458150
@@ -1061,6 +1061,8 @@ void FUN_00457b10()
 // 2026-12-06 exhaustive order sweeps (try_variants): all 720 orders of the six copy stores (best at size: the current L0 P0 L1 P2 P1 L2, 9 bytes; L0 P0 L1 L2 P2 P1 gives 5 bytes at 103), then 144 tails (6 add orders x {no local, `a` for x, `x = x + c` form, a/b/c locals} over the 6 best orders): nothing below 9 at 100 bytes, and only the x-offset local (as now) keeps the size. The pos1 store / fstp st(0) placement is not a statement-order effect.
 // 2026-12-08 (rung 1, ~20 compiles): interleaved add orders from the original listing (L1 P0 L0 A0 L2 P1 A1 P2 A2 and 7 more: 90-99 bytes, 18-25 differing), a/b/c offset locals, x local, y local, forceinline AddOffset/AddXOffset helpers: all 100/9 or worse; the pop and the position[1] store stay two slots early/late.
 // 2026-12-08 (rung 2, ~135 compiles): int-indexed inline helpers (Cp(float*, int k, v) / Ad) per NOTES 77/78 on the adds, on every subset of the six copies (2 orders x 63 masks), and a k-loop for the copies: adds through Ad change nothing (100/9); indexed copies cost 3-5 bytes and 7+ insn diffs (best near miss: 5 differing at 103 bytes, store order L0 P0 L1 L2 P2 P1 with only lookAt[0] through Cp); the pop/position[1] slots do not move.
+// 2026-12-08 (rung 7, ~10 compiles): types re-derived (presets[6] CameraPreset float[3] members, offset globals are plain floats at 0x508c98/9c/a0, viewport = Vec3 at car+0x100c): viewport as const float*/Vec3&/Vec3*, float* l = p.lookAt alias, offset read through const float* o, `a` hoisted first, `x = lookAt[0]+c` commuted, x local: all 100/9 or worse (96-97 bytes, 10-14 differing). No type change moves the pop or the position[1] store.
+// 2026-12-08 (rung 7, struct): the three offset globals are now one POD `CameraOffset DAT_00508c98 {x,y,z}` (header, ctor, loader, this fn converted; no other users). With the adds written `lookAt[i] = lookAt[i] + o.i` through `const CameraOffset& o`: 100 bytes, 9 -> 2 differing (same pop / position[1] slot diff, other bytes now equal). `+=` forms: 9-10 differing; by-value copy 34; 10 store orders re-swept with the struct: none better.
 void ViewManager::FUN_00458150(void* viewport)
 {
     const Vec3* pos = (const Vec3*)viewport;
@@ -1071,10 +1073,8 @@ void ViewManager::FUN_00458150(void* viewport)
     p.position[2] = pos->z;
     p.position[1] = pos->y;
     p.lookAt[2] = pos->z;
-    float a = DAT_00508c98;
-    p.lookAt[0] += a;
-    p.lookAt[1] += DAT_00508c9c;
-    p.lookAt[2] += DAT_00508ca0;
+    const CameraOffset& o = DAT_00508c98;
+    p.lookAt[0] = p.lookAt[0] + o.x; p.lookAt[1] = p.lookAt[1] + o.y; p.lookAt[2] = p.lookAt[2] + o.z;
 }
 
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.

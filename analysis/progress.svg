@@ -184,9 +184,7 @@
 <rect x="741.5" y="120" width="2.2" height="36" fill="#e3b341"/>
 <rect x="743.7" y="120" width="0.9" height="36" fill="#3fb950"/>
 <rect x="744.6" y="120" width="1.4" height="36" fill="#e3b341"/>
-<rect x="746.0" y="120" width="10.9" height="36" fill="#3fb950"/>
-<rect x="756.9" y="120" width="0.6" height="36" fill="#e3b341"/>
-<rect x="757.5" y="120" width="5.0" height="36" fill="#3fb950"/>
+<rect x="746.0" y="120" width="16.4" height="36" fill="#3fb950"/>
 <rect x="762.5" y="120" width="13.1" height="36" fill="#3fb950"/>
 <rect x="775.6" y="120" width="3.2" height="36" fill="#e3b341"/>
 <rect x="778.8" y="120" width="43.3" height="36" fill="#3fb950"/>
@@ -788,9 +786,8 @@
 <text x="1018" y="1722" fill="#e6edf3">100% exact / 100% written</text>
 <text x="260" y="1748" text-anchor="end" fill="#e6edf3">59. Exhaust smoke</text>
 <rect x="270" y="1734" width="740" height="18" rx="2" fill="#484f58"/>
-<rect x="270" y="1734" width="592.3" height="18" fill="#3fb950"/>
-<rect x="862.3" y="1734" width="147.7" height="18" fill="#e3b341"/>
-<text x="1018" y="1748" fill="#e6edf3">80% exact / 100% written</text>
+<rect x="270" y="1734" width="740.0" height="18" fill="#3fb950"/>
+<text x="1018" y="1748" fill="#e6edf3">100% exact / 100% written</text>
 <text x="260" y="1774" text-anchor="end" fill="#e6edf3">60. Particle pool</text>
 <rect x="270" y="1760" width="740" height="18" rx="2" fill="#484f58"/>
 <rect x="270" y="1760" width="740.0" height="18" fill="#3fb950"/>

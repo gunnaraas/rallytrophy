@@ -23,6 +23,7 @@ public:
 
 // The Vec3 {0, -0.1, 10} the ViewManager constructor stores into three globals on every construction; the loader
 // 0x457b10 overwrites them with the Camera7 vector.
-extern float DAT_00508c98, DAT_00508c9c, DAT_00508ca0;
+struct CameraOffset { float x, y, z; };
+extern CameraOffset DAT_00508c98;
 
 #endif

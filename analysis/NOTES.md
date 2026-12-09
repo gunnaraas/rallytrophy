@@ -1805,3 +1805,15 @@ natural code:
   original reloads it at a join.
 - Open question for review: the 2026-12-06 ruling rejected a file-static `outOfMemory` pointer in 0x4abf30, but
   exact VidImage::Create uses the same static for 0x50216c and both come from one original source file.
+
+## Iteration 86 (2026-12-08): rung 7, types and layout
+
+- ExhaustSmoke::Emit EXACT: `2.0f * r3` (VC6 emits `fadd st,st`) instead of `r3 + r3`; the remaining `pop edi`
+  slot came from that one expression upstream of every hunk earlier rungs worked on. Lesson: when the last diff is a
+  scheduling slot, re-read EVERY float expression in the function for its original arithmetic form (2*x vs x+x,
+  x*0.5 vs x/2), not only the ones next to the hunk.
+- ViewManager 0x458150 9 -> 2: three adjacent float globals (0x508c98/9c/a0) are one struct global
+  (`struct CameraOffset { float x, y, z; }`, POD because Vec3's dtor would add an atexit), read through
+  `const CameraOffset& o`. Adjacent DAT_ globals always used together are worth trying as one struct.
+- No gain: MeshSet::Interp (3), Stage::NearestCheckpoint (8; count/pointer layout confirmed plain), 0x4b3470 (16;
+  `double ratio` reaches 12 but needs a steering constant), Tri3::Overlap (14; Tri3 still an opaque 0x34-byte struct).
