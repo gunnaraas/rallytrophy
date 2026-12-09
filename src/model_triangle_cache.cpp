@@ -838,6 +838,12 @@ void WrappedGlyphFont::Printf(RenderDevice* device, float x, float y, const char
 // x87-register pen's home (pen gets the text slot only when baseY is gone, pen is volatile, or pen is not enregistered).
 // No slot change from: pen refs in size init/newline, extra left/bearing refs, register/volatile, block scopes, if/else
 // vs continue vs switch, inline float& AddTo, pen = left copy, one reused temp for bearing/advance/line/space advance.
+// 2026-12-09 (rung 1 slot pass, ~75 compiles): target slots are bearing/advance=y, left=text, baseY=new, pen=text (shared with
+// left). Memory locals pack by weighted count (needs bearing > left > baseY; ours baseY > bearing > left), then the x87 pen.
+// Probes that reach the target slots but change code: baseY stored before wcslen (29 bytes) or before the wrapping test;
+// extra real refs ranking bearing > left > baseY (+8 bearing, +4 left; +1/+4 gives left > bearing and left takes y).
+// No change: self-assignments, t/u reused temps (x87-only roles add no rank), `w == 0` continue, `count != 0` /
+// wrapping-else bodies, one-line pen/baseY decl, line temp removed, address-taken baseY.
 void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const unsigned short* text, int flags,
                                  float sx, float sy)
 {

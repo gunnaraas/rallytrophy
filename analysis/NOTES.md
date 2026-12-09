@@ -2058,3 +2058,17 @@ natural code:
   (an extra zero store flips it: steering).
 - Car::FUN_0045cc30 141 -> 137: ScenePoint retype, field-wise qp, rh order. Rejected: one-use Top() accessor (+8 bytes).
 - No gain: AIDriver 0x49f1f0 (the original squares speed1's y/z from the stored copies, not shared with q1).
+
+## Iteration 101 (2026-12-09): slot-packing pass, no exacts
+
+- VC6 slot rule, confirmed on PrintWide with /FAs probes: memory locals get slots first, in order of weighted reference
+  count (highest first), each taking a free dead parameter slot (the parameter's own order of preference), then a new
+  slot; x87 register variables get their home last and only share. Poll: slot groups are ordered by the group's total
+  count (a split `stale2` flips the two groups but adds a slot). SnowFall: the ranks decide which locals pair up;
+  merging variables fixes one pair and moves another.
+- tools/slotmap.py anchors on esp slots only: CarLight::Render, SnowFall and StageGrid::Build are ebp frames (read the
+  `_name$ = -N` lines of the /FAs listing in build/slotmap/ instead).
+- No gain: PrintWide (needs bearing > left > baseY by weight; baseY wins by two references outside the loop),
+  SnowFall::InitParticles, T_56b0b4::Poll, CarLight::Render (one fadd operand-order hunk), StageGrid::Build (a
+  register-only loop-2 counter fixes two hunks but loses loop 4's esi base), T_56b0b0::Play (Play3D's call-before-store
+  order is wrong here: Play's original stores the sample first).

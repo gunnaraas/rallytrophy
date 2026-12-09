@@ -16,6 +16,9 @@ only flagged rows are objects initialised in the prologue. Below ~70% the table 
 variables share a slot, not only where a slot is (splitting one variable into two changes VC6's
 slot packing and shifts the whole frame; TrackSelectMenu::Setup, analysis/NOTES.md iteration 100).
 
+esp frames only: an ebp-frame function reports "0/0 aligned accesses" (CarLight::Render, SnowFall);
+for those read the `_name$ = -N` lines of the /FAs listing in build/slotmap/ and the [ebp-N] uses.
+
 usage: slotmap.py SOURCE ADDRESS [--no-compile] [--lines]
 """
 import difflib

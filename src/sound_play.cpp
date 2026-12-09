@@ -40,6 +40,7 @@
 // Plays a 2D source on its voice, or on a free voice other than the speech
 // voice 0 (preferring one that already holds the source's sample).
 // 2026-12-08 (merge review, iteration 90): the agent's 16-byte form kept: `sample` named once at the top for all four uses and the start call through `m_voices[index].handle` (plain readable code, not a copy; 331/16). Hoisting `sample` alone gives 343/240. Left: original stores playing, then active, then loads/pushes the handle; ours stores active, loads the handle, then stores playing.
+// 2026-12-09 (iteration 101, ~4 compiles): Play3D's lever (AIL set-file call BEFORE storing voice->sample) does not transfer: here the original stores voice->sample (sample in eax) before loading data, and the call-first order adds an extra reload (insdiff 8 -> 14 lines, hunk 1 mismatches). Swapping the playing/active stores is identical (16); start call before the playing store gives 15 bytes but a worse stream and a behaviour reorder, not kept.
 void T_56b0b0::Play(SoundSource* source)
 {
     if (m_paused || m_disabled) {
