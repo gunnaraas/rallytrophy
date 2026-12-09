@@ -2397,3 +2397,17 @@ natural code:
 - No gain: ShadowUpdater::Update (original spills g2/g4/len/z: frame 16 bytes larger), SweepQuery::Cast (first/this/
   begin register ranking; two basins), Car::UpdateWheelContact (hit-array IV base .z in the original), CityLight::
   Render (the original CSEs -sn across the first DrawQuad and stores it twice). Dead FlareSet helper removed.
+
+## Iteration 122 (2026-12-09): near-exact follow-up (Opus) + rung 3; one exact
+
+- NetRace::ServiceNetwork 0x4831c0 EXACT (Opus, ~24 compiles): the last store (name[0] into the message, right after
+  its load) comes from two plain memcpys: `memcpy(message.name, RandomName(8), 8)` then `memcpy(&player->unk1830,
+  message.name, 8)`. The source may alias the address-taken message, so VC6 cannot sink the first store; the player
+  stores reuse the registers. Remaining steering (all needed, tagged): do/while(0) chat wrapper (zero register),
+  one-use peer/id locals, int temps for the BYTE message fields.
+- ColBody::Collide: 706 -> 638 lines, 2927 -> 2481 differing, natural (plane-3 normal and plane-0 distance via ax/az
+  member reads give VC6 more references to ax/az: &ax in edi and the entry zero in eax as the original; Record()
+  helper for the six hit stores).
+- No gain (history lines only): CarObject ctor (node kept in edi, the original keeps it in memory), FUN_004ab910 (the
+  original's zero register is live across PoolAlloc: a zero use before the call), Car::FUN_0045cc30 (re-reading the
+  spring top gives the size but reshapes the sqrt tree). U40A850Body 0x41d7d0: agent stopped at wrap-up, not merged.
