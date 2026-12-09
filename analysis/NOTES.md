@@ -1677,3 +1677,16 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
 - A three-flag clear on one bitfield word that the original does as three separate load/and/store sequences is
   merged by our build into one `and` (T_56b0b0::Play3D, all 20 missing bytes): the original's fields may be
   separate (non-bitfield or volatile) or written through different expressions.
+
+## Iteration 78 (2026-12-08): the indexed-element lever generalises
+
+- NOTES 77's int-indexed element lever made SoundSource::Reset exact (20 bytes that ~1900 earlier compiles could not
+  move): two stores written through an int-indexed helper are scheduled after the other stores, like the original.
+  It also took SkidMarks::AddSegment 28 -> 20 (SkVert(s, k, ...) helpers over the real `v[k]` array).
+- Inline-helper stores with an int index also stop VC6 from CSE'ing a repeated same-type load between them (the
+  CarObject ctor reloads setup[2] after each SetSpringC(spring, k, v) as the original does); a store through a
+  reference parameter (`SetTouching(Wheel&)`) keeps a later `|=` on the same word as a read-modify-write.
+- VC6 folds a hand-written `F != v->last` copy loop away where the original keeps the second _Ucopy loop: write it
+  as the inline `_Ucopy` form (CarObject ctor +51 bytes, size gap 104 -> 43).
+- Lead: the original keeps a list-iterator variable in memory across calls (reloads [ebp+0x20] in every arm); a
+  call taking `&it` reproduces that, no natural form found yet.

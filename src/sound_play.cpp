@@ -20,6 +20,11 @@
 // loops-first / rate-first orders, rate/loops typed unsigned/long/short, `== 0`/`!= 0`, block-scoped handle,
 // m_voices[index].handle, handle reloaded before start, locals for sample/owner/data in the earlier branches,
 // store-order swaps (active-first 32, not kept: wrong store order).
+// 2026-12-08 (rung 2, ~75 compiles, no gain, stays 34): m_voices[index].handle in any subset of the rate/volume/pan/loop calls
+// (34, unchanged), forceinline Set*/Start helpers taking (Voice*) or (Voice*, int k) (34), rate via inline RateOf()/ternary in
+// the call (51-85). Only an int-indexed AIL_start_sample(m_voices[index].handle) changes the head: rate push/handle load then
+// match the original (push eax; mov eax,[esi]) but source->sample moves to ebx (no reload, 329 bytes, 81 differing) and the
+// final handle load still interleaves with the stores; no follow-up tweak (decl order, loops/rate forms, flag helpers) fixed both.
 // original: T_56b0b0::Play
 // Plays a 2D source on its voice, or on a free voice other than the speech
 // voice 0 (preferring one that already holds the source's sample).

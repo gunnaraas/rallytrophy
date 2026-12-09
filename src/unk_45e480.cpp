@@ -192,6 +192,7 @@ TmpString CarPath(const CarString& dir, const char* name); // 0x409130 (operator
 struct EffectView {
     void SetParent(void* parent);      // 0x4b2b30: attach an effect to the car body
 };
+void ConstructPtr(MaterialSprite** p, MaterialSprite* const& v); // 0x403140 (std::_Construct, cdecl)
 // std::vector<MaterialSprite*> as the constructor uses it: insert(end(), 1, x) is expanded inline from the VC6 STL
 // source, with _Construct, _Ucopy and _Ufill left as calls (0x403140, 0x424320, 0x424350).
 struct PtrVec {
@@ -201,9 +202,16 @@ struct PtrVec {
     MaterialSprite** end;              // 0x0c
     unsigned int Size() const { return first == 0 ? 0 : last - first; }
     MaterialSprite** Ucopy(MaterialSprite** f, MaterialSprite** l, MaterialSprite** d); // 0x424320
+    // _Ucopy expanded inline (the reallocating insert), with _Construct left as a call.
+    MaterialSprite** UcopyInline(MaterialSprite* const* f, MaterialSprite* const* l, MaterialSprite** d)
+    {
+        for (; f != l; ++d, ++f) {
+            ConstructPtr(d, *f);
+        }
+        return d;
+    }
     void Ufill(MaterialSprite** d, unsigned int n, MaterialSprite* const& x);            // 0x424350
 };
-void ConstructPtr(MaterialSprite** p, MaterialSprite* const& v); // 0x403140 (std::_Construct, cdecl)
 
 struct PtrVectorOps {
     void Insert(MaterialSprite** pos, unsigned int n, MaterialSprite* const* value); // 0x4bc680 (vector::insert(pos, n, x))
@@ -304,6 +312,32 @@ struct MatView {
 };
 static inline void Set2f(float* d, float a, float b) { d[0] = a; d[1] = b; }
 static inline void Set3f(float* d, float a, float b, float c) { d[0] = a; d[1] = b; d[2] = c; }
+// The float at +0xc of spring block k (Car+0xcf4 + k*0x34). An indexed element store: VC6 then reloads setup[2]
+// after each one, as the original does.
+static inline void SetSpringC(EmptyBlock<0x34>* spring, int k, float v) { *(float*)(spring[k].data + 0xc) = v; }
+// A store through a wheel reference: VC6 keeps the later `|=` on the flags word as a read-modify-write.
+static inline void SetTouching(Wheel& w) { w.touching = 1; }
+// The name string of a scene object (std::string::assign(const char*) expanded inline, _Grow out of line): the
+// original keeps the buffer pointer from before the copy for the terminator.
+struct ObjectName : NameString_46c2c0 {
+    void Assign(const char* s)
+    {
+        unsigned int n = strlen(s);
+        if (Grow(n, true)) {
+            char* p = ptr;
+            memcpy(p, s, n);
+            len = n;
+            p[n] = 0;
+        }
+    }
+};
+// A position in the material list; the loop reads the material and steps through inline members.
+struct MaterialIter {
+    MaterialIter(CarList<MaterialSprite*>::Node* first) : node(first) {}
+    MaterialSprite* Data() const { return node->data; }
+    void Advance() { node = node->Next(); }
+    CarList<MaterialSprite*>::Node* node;
+};
 struct TexView {
     BYTE unk0[0x60];
     int f60;                           // 0x60
@@ -321,6 +355,7 @@ struct TexView {
 // 2026-11-13 pass: 1102 -> 1047 insns differ, 13556 -> 13606 bytes (orig 13705). Material names are a std::string-like sub-object (MatName::c_str(), so VC6 reloads the pointer at each strcmp instead of CSE'ing it into edi); wheel inertia/1-over-inertia through a local float (fld/fst/fdiv st,st(1) shape); setup[2]-indexed copies through Set2f/Set3f inline setters (args evaluated right to left = original's fld/fld/fstp/fstp pairs). Open: setup[2] reloaded between single copies, dead-param slot order (a18/c1c/w/bodyPart), tyreLod base 8 bytes high, 1ec4 |= folded to mov.
 // 2026-12-05 (rung 10, eax/cl string lead): all three inline _Grow sites now have the original's ptr/refcount registers. The late path copy (copy ctor) calls _Tidy(false) after --Refcnt (orig `push edi; jmp`), not three stores: GrowCall dropped for GrowCallTidyCall; CarString::c_str written `ptr == 0 ? "" : ptr` (orig's cmp/mov 0/je/mov shape). 13606 -> 13597 bytes (the 3 stores were 9 bytes too many), insdiff --norm changed lines 1588 -> 1525. The append's copy-ctor `ptr[len = n] = 0` still gets [ecx+eax] for the orig's [eax+ecx] (assign/EosInline/comma forms: no change).
 // 2026-12-05 (rung 10, debug-log lever): the 1.00 twin really starts at 0x4583b0 (v100.py/v100log.py locate 0x4590c0, mid-function) and has 29 logger calls, all restored with DEBUG_LOG at their 1.00 positions. Logs alone: size unchanged (13597), insdiff --norm 1525 -> 1487. Three clears are unrolled loops with their own zero register in the original (xor reg,reg + stores): the four ints at 0x1c73c and the tyreLod[]/tyre[] arrays (two loops after the part-pointer initialisers; the part-sort prologue now matches except for slots); first argument stores reordered (ownsCaches, damaged, model, slot, flags: loads f/g/c as the original, last two stores still swapped). Now 13601 bytes, 9780 -> 9097 differing, --norm 1525 -> 1079, raw 2089. Open leads: (1) frame: the original has number[8] at -0x70 above tyreLod plus ONE more 4-byte slot: lampA (the 0x1088 copy used by the generic "#E" arm) sits alone at -0x8c while lampB is a register copy (mov ecx,edx) at -0x30; ours merges lampA/lampB, so number[8] gives frame 0x1b8 (1.00 size) and number[12] hides it. Any lampB redefinition un-merges them and gives 0x1bc with lampA at -0x8c, but no neutral spelling found (lampB = lampA, chained assign, const, unsigned, 4-byte struct, const-ref setter, member read in the loop all merge; float locals give fld/fstp). (2) vec1bcc4.push_back(node->data) for the hand insert twin gives the original's second copy loop (19 missing instructions) but VC6 then inlines _Construct/_Ucopy/_Ufill everywhere (13602 bytes, --norm 1274): needs the CarString twins as real std::string first so the inline budget is spent as in the original. (3) hood/trunk identity: per matrix the original stores ones 5,0,15,10 then zeros 2,1,4,9,3,7,6,11,8,14,13,12, trunk lagging hood; a RawMatrix::SetIdentity-shaped helper gives 15,10,5,0 and hoists only m[9] (no gain). (4) member-ctor block: eax/ecx/edx rotation starts at vec1430's allocator byte (orig stores al before loading 0x11). No logger calls in the 1.00 twins of LoadCarIni/LoadTiresIni/LoadTextures/dtor, so their pads stay.
+// 2026-12-08 (rung 10, size gap, ~75 compiles): 13601 -> 13668 bytes (104 -> 37 short), insdiff --norm 1077 -> 1015, raw 2087 -> 1845 (differing bytes 9097 -> 9235: alignment shifts). (1) Realloc insert: both _Ucopy loops through an inline PtrVec::UcopyInline(f, l, d) (the hand loop `F != v->last` was folded away as P == last; +51 bytes, the missing second copy loop). (2) Stores through inline helpers kill same-typed CSEs: indexed SetSpringC(spring, k, v) for the four single spring copies (orig reloads setup[2] after each), SetTouching(wheel[k]) (orig keeps `|= 2` / `|= 1` on 0x1ec4 as or-to-memory), then `int level = setup[2]` for the Set3f block (no reloads there). (3) Drive light: Set3f(&f128, shadowTint) (x by int move, y/z by FPU), member-wise shadowPos copy (this-relative, no lea), `Vec3 axis(1, 0, 0)` (stores before EH state 0x74), second f134 store through `shadow->` (orig keeps both f134 stores; a single `sv->` pair is dead-store merged), ObjectName::Assign keeping the buffer pointer from before the memcpy (both name sites now exact). (4) "#E" arm `int fl = m->flags` (orig splits load/or/store); MaterialIter for the material loop (vector insert registers). Left: material loop keeps node in edi across the strcmp chain (orig reloads [ebp+0x20] in every arm and loads l58/l68/c1c into registers, ours uses memory operands: ~20 bytes); a diagnostic escaping &it (not kept) reproduces the orig shape and gives 13695, so the orig loop variable is memory-resident across calls, natural form not found (reference-param Advance, inline-member iterator, hoisted/renamed locals, declaration order, dropped DEBUG_LOGs: no change). lampA/lampB slot (9), the 0x11b0/0x1274 int register copies (4: chained/read-back/helper forms give none), AppendInline lea vs add (1). (Merge review 2026-12-08: the ((ShadowView*)shadow)->f134 alias store is steering in a non-exact function and was reverted to sv->f134: 13668 -> 13662.)
 // SYMBOL: ??0CarObject@@QAE@PAVCarTextureCache@@HHHHHI@Z
 CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
 {
@@ -683,7 +718,7 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     }
     BodyObject* bo = new BodyObject(bodyPart, CF(int, 0x1034), &bodyVecA, &bodyVecB);
     body = bo;
-    ((NameString_46c2c0*)((BYTE*)bo + 0x114))->Assign("Rigidbody of the car");
+    ((ObjectName*)((BYTE*)bo + 0x114))->Assign("Rigidbody of the car");
     {
         for (i = 0; i < 4; i++) {
             ModelFilePart* t = tyre[i];
@@ -747,13 +782,13 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     }
     CF(int, 0x1ec4) = 0;
     if (CF(int, 0x12a4)) {
-        wheel[0].touching = 1;
-        wheel[1].touching = 1;
+        SetTouching(wheel[0]);
+        SetTouching(wheel[1]);
         CF(int, 0x1ec4) |= 2;
     }
     if (CF(int, 0x12a8)) {
-        wheel[3].touching = 1;
-        wheel[2].touching = 1;
+        SetTouching(wheel[3]);
+        SetTouching(wheel[2]);
         CF(int, 0x1ec4) |= 1;
     }
     float in1 = CF(float, 0x112c);
@@ -772,14 +807,15 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     Set2f(&CF(float, 0xd2c), CF(float, 0x11b8 + setup[2] * 4), CF(float, 0x11cc + setup[2] * 4));
     Set2f(&CF(float, 0xd94), CF(float, 0x127c + setup[2] * 4), CF(float, 0x1290 + setup[2] * 4));
     Set2f(&CF(float, 0xd60), CF(float, 0x127c + setup[2] * 4), CF(float, 0x1290 + setup[2] * 4));
-    CF(float, 0xcf4) = CF(float, 0x114c + setup[2] * 4);
-    CF(float, 0xd28) = CF(float, 0x114c + setup[2] * 4);
-    CF(float, 0xd90) = CF(float, 0x1210 + setup[2] * 4);
-    CF(float, 0xd5c) = CF(float, 0x1210 + setup[2] * 4);
-    Set3f(&CF(float, 0xd00), CF(float, 0x1138 + setup[2] * 4), CF(float, 0x1130), CF(float, 0x1134));
-    Set3f(&CF(float, 0xd34), CF(float, 0x1138 + setup[2] * 4), CF(float, 0x1130), CF(float, 0x1134));
-    Set3f(&CF(float, 0xd9c), CF(float, 0x11fc + setup[2] * 4), CF(float, 0x11f4), CF(float, 0x11f8));
-    Set3f(&CF(float, 0xd68), CF(float, 0x11fc + setup[2] * 4), CF(float, 0x11f4), CF(float, 0x11f8));
+    SetSpringC(spring, 0, CF(float, 0x114c + setup[2] * 4));
+    SetSpringC(spring, 1, CF(float, 0x114c + setup[2] * 4));
+    SetSpringC(spring, 3, CF(float, 0x1210 + setup[2] * 4));
+    SetSpringC(spring, 2, CF(float, 0x1210 + setup[2] * 4));
+    int level = setup[2];
+    Set3f(&CF(float, 0xd00), CF(float, 0x1138 + level * 4), CF(float, 0x1130), CF(float, 0x1134));
+    Set3f(&CF(float, 0xd34), CF(float, 0x1138 + level * 4), CF(float, 0x1130), CF(float, 0x1134));
+    Set3f(&CF(float, 0xd9c), CF(float, 0x11fc + level * 4), CF(float, 0x11f4), CF(float, 0x11f8));
+    Set3f(&CF(float, 0xd68), CF(float, 0x11fc + level * 4), CF(float, 0x11f4), CF(float, 0x11f8));
     CF(int, 0xd14) = CF(int, 0x11b0);
     CF(float, 0xd18) = CF(float, 0x11b4);
     CF(float, 0xd4c) = CF(float, 0x11b4);
@@ -820,7 +856,7 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     }
     ShadowObject* so = new ShadowObject;
     ShadowView* sv = (ShadowView*)so;
-    *(Vec3*)&sv->f128 = *(Vec3*)&CF(float, 0x109c);
+    Set3f(&sv->f128, shadowTint.x, shadowTint.y, shadowTint.z);
     sv->f128 = 1.0f;
     sv->f12c = 1.0f;
     sv->f174 = 1.0f;
@@ -836,16 +872,15 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     sv->f164 = 0.06f;
     sv->f168 = 0;
     sv->f15c = 2.0f;
-    ((NameString_46c2c0*)((BYTE*)sv + 0x114))->Assign("drive light");
-    sv->pos = *(RawVec3*)&CF(float, 0x1090);
+    ((ObjectName*)((BYTE*)sv + 0x114))->Assign("drive light");
+    sv->pos.x = shadowPos.x;
+    sv->pos.y = shadowPos.y;
+    sv->pos.z = shadowPos.z;
     sv->fc4 = 150.0f;
     sv->matrix.SetIdentity();
     {
-        Vec3 axis;
-        axis.x = 1.0f;
-        axis.y = 0.0f;
-        axis.z = 0.0f;
-        sv->matrix.FromAxisAngle(axis, CF(float, 0x10a8) * -0.0174532924f);
+        Vec3 axis(1.0f, 0.0f, 0.0f);
+        sv->matrix.FromAxisAngle(axis, shadowAngle * -0.0174532924f);
     }
     if (model != 0 || (flags & 1)) {
         ((EffectView*)so)->SetParent(body);
@@ -952,9 +987,9 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
 
     // ---- phase I: the materials of the model ----
     void* dirt = 0;
-    CarList<MaterialSprite*>::Node* node;
-    for (node = materials.m_head; node; node = node->Next()) {
-        MatView* m = (MatView*)node->data;
+    MaterialIter it(materials.m_head);
+    for (; it.node; it.Advance()) {
+        MatView* m = (MatView*)it.Data();
         if (m->fb8 != -1) {
             m->f98 = 15;
         }
@@ -969,7 +1004,7 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
             int fl = m->flags;
             m->f4c = lampB;
             m->flags = fl | c1c;
-            MaterialSprite* ms = node->data;
+            MaterialSprite* ms = it.Data();
             m->b87 = w;
             CF(int, 0x1be2c) = (int)ms;
             CF(int, 0x1be30) = *(int*)ms;
@@ -983,7 +1018,7 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
             int fl = m->flags;
             m->f4c = lampB;
             m->flags = fl | c1c;
-            MaterialSprite* ms = node->data;
+            MaterialSprite* ms = it.Data();
             m->b87 = w;
             CF(int, 0x1be48) = (int)ms;
             CF(int, 0x1be4c) = *(int*)ms;
@@ -996,7 +1031,7 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
             int fl = m->flags;
             m->f4c = lampB;
             m->flags = fl | c1c;
-            MaterialSprite* ms = node->data;
+            MaterialSprite* ms = it.Data();
             m->b87 = w;
             CF(int, 0x1bd4c) = (int)ms;
             CF(int, 0x1bd50) = *(int*)ms;
@@ -1009,7 +1044,7 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
             int fl = m->flags;
             m->f4c = lampB;
             m->flags = fl | c1c;
-            MaterialSprite* ms = node->data;
+            MaterialSprite* ms = it.Data();
             m->b87 = w;
             CF(int, 0x1bda0) = (int)ms;
             CF(int, 0x1bda4) = *(int*)ms;
@@ -1022,7 +1057,7 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
             m->b87 = w;
             m->f18 = l5c;
             m->f38 = l64;
-            MaterialSprite* ms = node->data;
+            MaterialSprite* ms = it.Data();
             m->f1c = l60;
             m->flags = (m->flags & l58) | l68 | c1c;
             lamp0.target = (int*)ms;
@@ -1036,7 +1071,7 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
             m->f1c = l60;
             m->f4c = lampOpacity;
             m->f18 = l5c;
-            MaterialSprite* ms = node->data;
+            MaterialSprite* ms = it.Data();
             lamp1.target = (int*)ms;
             m->flags = (m->flags & l58) | l68 | c1c;
             lamp1.off = *(int*)ms;
@@ -1050,7 +1085,7 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
             m->f1c = l60;
             m->f18 = l5c;
             m->flags = (m->flags & l58) | l68 | c1c;
-            MaterialSprite* ms = node->data;
+            MaterialSprite* ms = it.Data();
             lamp2.target = (int*)ms;
             lamp2.off = *(int*)ms;
             if (v14 && m->texture) {
@@ -1061,7 +1096,7 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
             m->b87 = w;
             m->f18 = l5c;
             m->f38 = l64;
-            MaterialSprite* ms = node->data;
+            MaterialSprite* ms = it.Data();
             m->f1c = l60;
             m->flags = (m->flags & l58) | l68 | c1c;
             lamp3.target = (int*)ms;
@@ -1071,8 +1106,9 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
             }
         } else if (strstr(m->Name(), "#E")) {
             m->f38 = i54;
+            int fl = m->flags;
             m->f4c = lampA;
-            m->flags = m->flags | c1c;
+            m->flags = fl | c1c;
             m->b87 = w;
         } else if (!strcmp(m->Name(), "windows")) {
             if (m->texture) {
@@ -1118,7 +1154,7 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
             m->f38 = lampTex;
             {
                 PtrVec* v = (PtrVec*)&vec1bcc4;
-                MaterialSprite* x = node->data;
+                MaterialSprite* x = it.Data();
                 MaterialSprite** P = v->last;
                 if ((unsigned int)(v->end - v->last) < 1) {
                     unsigned int N = v->Size() + (1 < v->Size() ? v->Size() : 1);
@@ -1127,16 +1163,9 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
                         An = 0;
                     }
                     MaterialSprite** S = (MaterialSprite**)operator new(An * sizeof(MaterialSprite*));
-                    MaterialSprite** Q = S;
-                    MaterialSprite** F;
-                    for (F = v->first; F != P; ++Q, ++F) {
-                        ConstructPtr(Q, *F);
-                    }
+                    MaterialSprite** Q = v->UcopyInline(v->first, P, S);
                     ConstructPtr(Q, x);
-                    Q = Q + 1;
-                    for (F = P; F != v->last; ++Q, ++F) {
-                        ConstructPtr(Q, *F);
-                    }
+                    v->UcopyInline(P, v->last, Q + 1);
                     operator delete(v->first);
                     v->end = S + N;
                     v->last = S + v->Size() + 1;
@@ -1241,7 +1270,7 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     DEBUG_LOG("repair car");
     FUN_0048e660();
     FUN_0045a850();
-    for (node = ((CarList<MaterialSprite*>::Node*)&materials)->Next(); node; node = node->Next()) {
+    for (CarList<MaterialSprite*>::Node* node = ((CarList<MaterialSprite*>::Node*)&materials)->Next(); node; node = node->Next()) {
         MaterialSprite* orig = node->Data();
         MaterialSprite* copy = new MaterialSprite;
         copy->Assign(orig);
@@ -2093,6 +2122,7 @@ static inline FlareState* StateOf(FlareSprite* s)
 // NONMATCHING: RALLYTROPHY 0x463940
 // 2026-12-08 z4 (~58 compiles): 51 -> 32 differing bytes. Light sprite stores 98, color60[0] (through MaterialOf), a0, 9c, color60[1..3] keep 2 in edx, 0xf immediate and the size (natural order 98,a0,9c,60..6c always loses the edx=2 / test dl and sinks to 2923/2924); one early color60 store (6c: 46, 60 after 98: 35/32) is what keeps ecx live over the 0xf stores. Left: ecx=1.0f is loaded before `mov edx,2` instead of after the 1c store, and color60[0] lands after 98 instead of after 9c. No change: local `one`/`two` temps, state/material pointer locals, __forceinline LightState helper (+int two), chained unka0=unk98, TexOf accessor for the texture store, unsigned/short fields, early store after a0/9c, duplicate trailing stores. (Merge review 2026-12-08: the one-element MaterialOf accessor is steering in a non-exact function, so the plain reorder was kept: 51 -> 35.)
 // 2026-12-08 a3 (7 compiles, no change kept, still 35): color60 stores after 9c as a block (natural order) 2924 bytes/1070; [1] first then [0] after 9c 36; [0] last after [1..3] 2924; MaterialOf on [0] after 9c 2924; chained [3]=[2]=[1]=1.0f 35 (same); MaterialOf on [0] after 98 or on [1] 32 (accessor steering, not kept).
+// 2026-12-08 f2 (~93 compiles, no change kept, still 35): int-indexed lever of NOTES 77 checked; the light sprite is a single `new Sprite`, not an array element. Store order never moves in this block (every form emits stores in source order except a plain 9c that hoists next to 1c when it frees ecx), so the original source order is the natural 18,1c,98,a0,9c,60..6c; but natural order always 2-colours (2/0xf/1.0 in ecx/edx/ecx, test imm): the original's 0xf-immediate/2-in-edx needs 1.0 live across 98..a0 at register allocation (0xf/0xe probe: without an 0xf web 2 and 1.0 share ecx). Tried in natural order, all 1061-1074: int-indexed SetColorK(s,k,c)/SetStateK/SetBlendK/SetTexK helpers in 20+ combinations, StateOf on each of 98/a0/9c (9 combos), color60 and color40 as loops (unrolled, ecx->edx copy), whole-block InitLight(s, lit) helpers, a float-parameter helper over 98..6c, float/const locals, struct ColorF temps (go through the stack), unsigned/long a0, chained blend/state assigns, an early dead color60 store (DSE before RA), HasFlag(flags, 2) test. Colour-first orders keep 2=edx/0xf imm but emit colours first (48-51). Int-indexed SetBlendK on 18 (or SetTexK/SetStateK anywhere) moves the 1.0f load below the texture store: 35 -> 32 with the current 98,60[0],a0 order (single-use helper = steering, not kept). Left as before: 60[0] after 98 and the 1.0f load position.
 // 2026-12-05 rung 10: 192 -> 51 differing bytes (2926/2926), ~400 compiles. (1) The sprite list is the real inline ObjectList<T>::AddTail (sound.h): same bytes as the ADD_SPRITE macro without its __asm dec, and it spends the inline budget that 28 of the 30 Bal(1) pads faked. (2) Plain std::string (`a = dir + "x"`) gives the same code as the NameString/SoundPath/AssignStd twins: twins dropped; c_str() now relocates to _Nullstr's _C, which is what 0x4e1344 is (Func414480 returns it), so reloccheck reports an alias note against the "" twin in CarObject (not a definite finding). (3) Store order: the original keeps stores in source order and only hoists the free-list load/cmp to after the last eax store; VC6 does that when a later store goes through an inline accessor's returned pointer + non-zero offset (Sky::AddLayer lever). Accessor stores found per site: flares Front/Rear unk9c; Brake/Reverse color40[0..3]; meters blend.dst, unk20, color40[0]; light blend.dst, unk9c. All volatiles and the MeterInit/LightState/Ones60 helpers dropped; six of seven sprites are exact. Left (one hunk, 8 insns, light sprite): the original loads 1.0f into ecx right after the blend stores and emits 98/a0/9c before color60; ours loads it before the texture store and emits color60 first (source order color60, 98, a0, 9c is needed for the register choice 2->edx, 1.0f->ecx, 0xf immediate and the final `test dl`). Tried there: order 98,a0,9c,color60 with accessor stores on blend.dst/98/a0/9c/color60[0] in 14 combinations (wrong registers: 2->ecx, 0xf->edx); a duplicate early color60 store (dead-store removed before register allocation unless the later one differs, then one extra store stays: 3 insns off, +3 bytes). Failed generally: inline setters for every field (plain or __forceinline; do not pin, over-spend the budget), SpriteColor-style operator float* (pins [1..3] only, over-spends), `v->flareFront->` member spelling, a smart-pointer operator->, an identity accessor P(s)->, real `s->name = "flare brake"` (assign(const char*) stays a call).
 // 2026-12-04 rung 7: last raw offset (windows+0x60) typed via TextureAlphaView::alphaBoost, still 2926/192 (unchanged). The remaining raw item is the ADD_SPRITE inline asm dec: --/-=/volatile forms give 2935/2975 bytes, 1696-2033 differing, so it stays. All other accesses were already typed through CarTextureView/FlareSprite.
 // 2026-11-18 iter8: meters unk24 moved after the color40 stores (MeterInit, color40, unk24, 98, 9c): 194 -> 192 bytes. Volatiles (3x unk98=0xb, Brake color40[0]) NOT removable: each removal costs +8..+35 bytes because 60..98 (edi/imm) and 18/1c stores sink past the free-list cmp while the eax 1.0f stores stay; helper groups (Zero60, 98+Ones40, whole brake group, Fill4 via float*), 0.0f literals, alias pointer, inline Bal-1 tweaks all stayed at 229 without the volatile. Reverse unk98 volatile also causes hunk B (ecx=2 before the [ebx] store); without it that order is right but 18/1c sink.
