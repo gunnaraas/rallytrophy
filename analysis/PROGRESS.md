@@ -32,6 +32,7 @@ file (queue and log), and leaves `python3 -I tools/match.py` fully passing.
 
 ## Log
 
+- 2026-12-09 (loop iteration 109, rung 5 brute force, 6 Sonnet, ~1300 compiles): MeshSet::Interp, NearestCheckpoint, PrintWide, CarLight::Render, StageGrid::Build, Tri3::Overlap all unchanged; history lines only.
 - 2026-12-09 (loop iteration 108, rung 4 readability, 6 Sonnet): unk_411170 (StageConfigLoader members named, 279 -> 20 raw sites), unk_44d260, unk_441370, unk_464ab0, unk_42c2b0 typed/named; unk_468c40 renames held back. Finding: LoadConfig exactness depends on VC6 symbol-table state (declaration count / identifier spelling in its unit); fakematch pad split keeps it.
 - 2026-12-09 (loop iteration 107, rung 3, 6 Sonnet): TriClosest4b 15 -> 9 lines (gap 31 -> 2); Sky::Update, GameG8 0x433bc0, 0x4ac920, CarRain ctor, AIDriver 0x49f1f0 no merged gain (register-role leads recorded). Rung 3: two iterations without an exact match, next iteration moves to rung 4.
 - 2026-12-09 (loop iteration 106, rung 3, 6 Sonnet): sound ctor 143 -> 10 lines (size-exact, inline accessor); sound Update 93 -> 85; FUN_004a0e60 fakematch removed (zero-fold form); SweepSphereEdge, 0x42a210, Poll, 0x49ffa0 no gain. Triage table refreshed.

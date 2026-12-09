@@ -2193,3 +2193,13 @@ natural code:
 - Consequence for NONMATCHING near misses: some may be one symbol-table perturbation from exact. A sweep that adds
   0..N dummy typedefs (scratch only) to a near miss's unit would measure this; if it matches, the result is a
   fakematch to tag, not a source fix.
+
+## Iteration 109 (2026-12-09): rung 5 brute force, no gain
+
+- permute.py / reorder.py / declorder.py / own try_variants lists on six size-exact near misses (MeshSet::Interp 3 B,
+  NearestCheckpoint 8, PrintWide 9, CarLight::Render 11, StageGrid::Build 12, Tri3::Overlap 14; ~1300 compiles):
+  nothing moved. Every residue is a register/slot/schedule choice that random source mutation and statement or
+  declaration order do not reach (declorder.py only knows TRANSFORM-macro groups). Confirms [permuter needs
+  structure]: brute force only finishes a function after a structural insight. Leads per function are in their notes
+  (Interp: idx's normal pointer as a multi-use variable; NearestCheckpoint: how Find is called; Build: a register-only
+  loop-2 counter; PrintWide: slot weights bearing > left > baseY; CarLight: quad y/z operand order).

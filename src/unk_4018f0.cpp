@@ -137,6 +137,7 @@ static __forceinline int RoundF(float v)
 // 2026-12-08 rung 2 (8 compiles, still 3): int-k NormSpl(sp,d,b,prev,idx,nxt,nxt2,k) helper x3 (+5 bytes, 574 differ), same with nb local, k loop over components (+8..11 bytes), At(nb,idx,k) helper for the idx term only (+9), nb multi-use with q0/q2/q3 refs and nb[idx].f[c] direct (109/112), float* nb with nb[idx*3+c] (109): none keep size with 3 differing.
 // 2026-12-08 rung 7 (4 compiles, still 3): by-value MeshElem copy per element (+13 bytes, 548 differ), pointer-end loop (+4, 565), indexed elems[k] reference loop: no change to the swap. Also: indexed `elems[k]` reference loop 829/422 (merge note: omitted by the agent).
 // 2026-12-08 rank pass (~75 compiles, still 3, source unchanged): registers are edi = e->b (multi-use) and edx/eax/ecx = idx*12 reloaded from [ebp-0x14]; only the idx normal term has the offset as base. Rank levers: idxN copy of idx (pre-loop at two spots, in-loop top, before q0, split decl/assign) all copy-propagate away (3, no effect); nb = e->b at loop top / before q0 / q2 / q3 x q0,q2,q3 each ref / direct / via nb x two ref orders with q1 = nb[idx].f[c]: best 101 differing, none under.
+// 2026-12-09 rung 5 (permute 40 rounds x 24 seeded, reorder 12 rounds, declorder no groups, 14 own variants: register idx, while/do-while/up-counting loop, q1 first/q3 first, byte-offset pointer cast, qp pointer, const copy of idx, this->elems; still 3, source unchanged): no change moves the three [T+b] operand orders.
 void MeshSet::Interp(float t)
 {
     if (owner == 0)
