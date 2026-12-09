@@ -67,7 +67,8 @@ def marked():
             while j >= 0 and (not lines[j].strip() or lines[j].lstrip().startswith("//")):
                 j -= 1
             naked_above = j >= 0 and lines[j].strip() == "__declspec(naked)"
-            if asm_re.search("\n".join(seg)) or naked_above:
+            code = "\n".join(re.sub(r"//.*", "", l) for l in seg)  # comments that mention __asm are not assembly
+            if asm_re.search(code) or naked_above:
                 asm.add(addr)
     return exact, near - exact, asm & exact
 
