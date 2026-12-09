@@ -1063,15 +1063,16 @@ void FUN_00457b10()
 // 2026-12-08 (rung 2, ~135 compiles): int-indexed inline helpers (Cp(float*, int k, v) / Ad) per NOTES 77/78 on the adds, on every subset of the six copies (2 orders x 63 masks), and a k-loop for the copies: adds through Ad change nothing (100/9); indexed copies cost 3-5 bytes and 7+ insn diffs (best near miss: 5 differing at 103 bytes, store order L0 P0 L1 L2 P2 P1 with only lookAt[0] through Cp); the pop/position[1] slots do not move.
 // 2026-12-08 (rung 7, ~10 compiles): types re-derived (presets[6] CameraPreset float[3] members, offset globals are plain floats at 0x508c98/9c/a0, viewport = Vec3 at car+0x100c): viewport as const float*/Vec3&/Vec3*, float* l = p.lookAt alias, offset read through const float* o, `a` hoisted first, `x = lookAt[0]+c` commuted, x local: all 100/9 or worse (96-97 bytes, 10-14 differing). No type change moves the pop or the position[1] store.
 // 2026-12-08 (rung 7, struct): the three offset globals are now one POD `CameraOffset DAT_00508c98 {x,y,z}` (header, ctor, loader, this fn converted; no other users). With the adds written `lookAt[i] = lookAt[i] + o.i` through `const CameraOffset& o`: 100 bytes, 9 -> 2 differing (same pop / position[1] slot diff, other bytes now equal). `+=` forms: 9-10 differing; by-value copy 34; 10 store orders re-swept with the struct: none better.
+// 2026-12-08 (rung 9, ~95 compiles): 1.00 is "same" at 0x452240; no sibling copies a preset and adds an offset (the two callers in unk_491fb0 only pass car+0x100c; other presets[] uses are G2_TRANSFORM_ADD reads). Store order L0 P0 P1 P2 L1 L2 (24-order re-sweep with the struct adds) gives 0 differing bytes at 100, but reloccheck shows the y/z adds commuted: ours fld [o.y]; fadd [lookAt1], original fld [lookAt1]; fadd [o.y] (4 wrong targets; the previous order had the same swap plus P1/P2, 6). Every spelling that keeps the x87 x copy (late fstp st(0)) loads the offset first: commuted adds, +=, o as ref/ptr/direct x p as ref/ptr/direct, float* / float[3] / Vec3 offset, separate float globals, offset defined/declared before presets, AddOffset inline helpers, x/y add placements. Forms that load lookAt first (direct float/array/Vec3 globals with p as a ref, the helpers) fold the x add into fadd [o.x] (96 bytes, 10 differing).
 void ViewManager::FUN_00458150(void* viewport)
 {
     const Vec3* pos = (const Vec3*)viewport;
     CameraPreset& p = CameraTable::presets[6];
     p.lookAt[0] = pos->x;
     p.position[0] = pos->x;
-    p.lookAt[1] = pos->y;
-    p.position[2] = pos->z;
     p.position[1] = pos->y;
+    p.position[2] = pos->z;
+    p.lookAt[1] = pos->y;
     p.lookAt[2] = pos->z;
     const CameraOffset& o = DAT_00508c98;
     p.lookAt[0] = p.lookAt[0] + o.x; p.lookAt[1] = p.lookAt[1] + o.y; p.lookAt[2] = p.lookAt[2] + o.z;

@@ -1828,3 +1828,22 @@ natural code:
   expressions and no `z` holder give 1427/829 (size gap 17 -> 5); a single-use `int bonus` copy reaches 757 but is
   steering in a non-exact function and was not merged.
 - Triage table regenerated (98 NONMATCHING); the old one still listed functions that went exact weeks ago.
+
+## Iteration 88 (2026-12-08): rung 8 flag sweep + rung 9 second witnesses
+
+- Flag sweep (tools/flag_sweep.py, all 98 NONMATCHING, 10 flag sets): no flag set helps a file as a whole. The
+  matrix functions in unk_4b5140.cpp look better under /Op and /Oy- only through size; whole-file /Op breaks 5 of its 6
+  exact functions. One real lead: SceneSetup::FUN_004137c0 (alone in its file) under /Op or
+  `#pragma optimize("p", on)` builds at the original size 2914 (ours 2892) with 1267 differing instead of 1822. Not
+  merged yet: /Op forces every float assignment through memory, and float-typed locals/members in the original source
+  could look the same. Next: check the original for /Op's store-reload signature across the whole function.
+- tools/v100.py mis-maps partial functions: 0x414dc0 (1.00 size cut at 288 bytes), 0x44a420 (maps only the tail,
+  ratio 0.52; real 1.00 start 0x446980), 0x4746b0 (real start 0x46eae0). Its "changed" class is unreliable when the
+  ratio is low; find the real 1.00 start before reading a diff.
+- 1.00 witnesses found nothing new to copy: NearestCheckpoint, DrawRepair, LoadTextures, CarLight::Render and
+  SkidMarks::AddSegment have the differing hunks byte-identical in 1.00 (no source edit there). SkidMarks: our source
+  reproduces 1.00 with `inline` on SkidMarks::Expire (1.00 inlines it, 1.01 calls it), which confirms the rest of its
+  shape.
+- ViewManager 0x458150: store order `lookAt[0], position[0..2], lookAt[1], lookAt[2]` gives 0 differing bytes, but
+  the y/z offset adds have their fld/fadd operands swapped (4 wrong relocation targets: 6 before), so it stays
+  NONMATCHING. A byte diff of 0 with swapped commutative operands is not a match (reloccheck rule).
