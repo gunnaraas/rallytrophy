@@ -32,6 +32,7 @@ file (queue and log), and leaves `python3 -I tools/match.py` fully passing.
 
 ## Log
 
+- 2026-12-09 (loop iteration 114, rung 10 + fakematch cleanup, 2 Opus + 3 Sonnet): sound ctor 0x4983a0 EXACT (call-fence lever); Update 0x499f80 size-exact 310 -> 60; three fakematch cleanups found no natural replacement.
 - 2026-12-09 (loop iteration 113, rung 7 volatile members, 2 Opus): Play3D 0x499770 and QueueSpeech 0x49a680 EXACT; Voice::active/unk4, m_speechPriority, RaceMode::running, NetRace::unk844, m_joined volatile; 38 volatile casts removed; ctor 100 -> 38.
 - 2026-12-09 (loop iteration 112, rung 9 + sound flags, 5 Sonnet + 1 Opus): T_56b0b0::Play 0x4995d0 EXACT via volatile SoundSource::flags/playing (sound.h, enum bits); Play3D 80 -> 12, Update 523 -> 310; four fakematches removed; rung 9 witnesses no gain.
 - 2026-12-09 (loop iteration 111, rung 7 types, 6 Sonnet): no new exact. Car::FUN_004581f0 uses the real std::vector erase (twin removed, same code); lead found: volatile SoundSource::flags (scratch: Play3D size-exact 80 -> 41, Play 16 -> 8), see NOTES.

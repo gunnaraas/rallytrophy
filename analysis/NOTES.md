@@ -2275,3 +2275,21 @@ natural code:
 - Method that worked twice: list the members reached through `*(volatile T*)&` in several exact functions, make the
   member volatile, keep it only if every user stays exact. Remaining single-site volatile casts (unk_46c2c0 forceA,
   unk_46eec0 m[12..15], unk_459890 dead, unk_479170 age) are file-local and need their own evidence.
+
+## Iteration 114 (2026-12-09): sound ctor exact, Update size-exact; three fakematch cleanups fail
+
+- **T_56b0b0::T_56b0b0 0x4983a0 EXACT** (fakematch split). New lever, the *call fence*: VC6 does not hoist a call's
+  `mov ecx,this` above a store whose address is an inline function's result (At(), a row-pointer accessor, member
+  operators); plain stores, local refs/pointers, store-only helpers and discarded inline calls do not fence it. The
+  original's last accessor store is position.x. Inline budget: ~9 accessor expansions needed (7: 521 bytes); a 12-store
+  helper weighs ~3, a 2-store helper 1, empty Matrix()/Vector3() ctors 0 (corrects iteration 106: store-only helpers do
+  count). Look for this fence where `mov ecx,this` placement is the last difference.
+- **T_56b0b0::Update 0x499f80**: 1289 -> 1298 = size, 310 -> 60 differing, insdiff 25 -> 8 lines. Distance as
+  `double y = position.y, z = position.z; (float)sqrt(x*x + z*z + y*y) + 0.001f` (the "values held on the x87 stack"
+  form of 2026-11-18; the (float) keeps the 4-byte 0.001 constant); InvertRigid dot products summed from the z term
+  down (one-expression sums are reordered by VC6 regardless of spelling, the accumulated form fixes the order). Left:
+  an early `fld m[1][2]` above the this reload, and m[3][c]-first operand order in x's first two terms.
+- Fakematch cleanup (no replacement found, all kept): the tensOfMinutes dead clamp (FormatTimeDelta/FormatSessionTime:
+  the original keeps minutes/10 in a register before the ones idiv; ~16 forms), unk_4ba440's `1.0f / (*p + 0)` (VC6
+  keeps len in a register; a `this` alias reaches size but fdiv not fdivr), unk_414750 AddPoint's x*x double temp and
+  float-cast compare (natural forms CSE the squares the original recomputes; ~35 forms).

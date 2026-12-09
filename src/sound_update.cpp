@@ -15,12 +15,19 @@ struct Point3 {
 // the setup dialog's codegen in winmain.cpp.)
 void __fastcall Transpose3x3(Matrix& matrix);
 
-// Inverts a rotation + translation matrix in place (inlined in Update).
+// Inverts a rotation + translation matrix in place (inlined in Update). Each dot product is summed from the
+// z term down (the original's x87 order; one-expression sums are reordered by VC6 whatever their spelling).
 static inline void InvertRigid(Matrix& matrix)
 {
-    float y = -(matrix.m[1][0] * matrix.m[3][0] + matrix.m[1][1] * matrix.m[3][1] + matrix.m[1][2] * matrix.m[3][2]);
-    float z = -(matrix.m[2][0] * matrix.m[3][0] + matrix.m[2][1] * matrix.m[3][1] + matrix.m[2][2] * matrix.m[3][2]);
-    float x = -(matrix.m[0][0] * matrix.m[3][0] + matrix.m[0][1] * matrix.m[3][1] + matrix.m[0][2] * matrix.m[3][2]);
+    float y = matrix.m[1][2] * matrix.m[3][2];
+    y += matrix.m[1][1] * matrix.m[3][1];
+    y = -(y + matrix.m[1][0] * matrix.m[3][0]);
+    float z = matrix.m[2][2] * matrix.m[3][2];
+    z += matrix.m[2][1] * matrix.m[3][1];
+    z = -(z + matrix.m[2][0] * matrix.m[3][0]);
+    float x = matrix.m[0][2] * matrix.m[3][2];
+    x += matrix.m[0][1] * matrix.m[3][1];
+    x = -(x + matrix.m[0][0] * matrix.m[3][0]);
     matrix.m[3][0] = x;
     matrix.m[3][1] = y;
     matrix.m[3][2] = z;
@@ -81,6 +88,18 @@ static __forceinline void AddTailInline(ObjectList<SoundSource*>& list, SoundSou
 // volatile; `source->flags |= SOUND_CHANGED_DISTANCES` is now the original's load/or/store, no 0x20 hoist into ebx:
 // 1278 -> 1289 bytes (orig 1298), 523 -> 310 differing, insdiff --norm 85 -> 25 lines. Left: the x87 operand orders of
 // the inverse view transform and the distance sum (fld st(1) form), and the baseMin/baseMax copy store order.
+// 2026-12-09 (iteration 114, rung 10, Opus, ~105 compiles): 1289 -> 1298 bytes (= size), 310 -> 60 differing, insdiff --norm
+// 25 -> 8 lines (raw 107 -> 14). The 9 bytes were the sorted branch's length: the original holds y and z on the x87 stack as
+// doubles (NOTES "Normalise tails", ContactList form: fld y; fld z; fld x; fmul x; fld st(1)...; fsqrt; fstp st(2); fstp st(0)),
+// so `double y, z` copies; the cast `(float)sqrt(..) + 0.001f` keeps the DWORD constant (`y + 0.001f` loads a QWORD) and
+// nearDistance read after the distance gives the original's fstp/fld of distance (before it: fst). InvertRigid: one-expression
+// sums are canonicalised by VC6 (all 12 orders/operand spellings of y compile alike); summed from the z term down with +=
+// gives the original's column order 2,1,0. Near branch: x,z,y term order in distanceSq (y,z,x emitted), min copy before max
+// (VC6 emits max first like the original), position stores in x,y,z order (emitted z,y,x as in the original).
+// Left (14 raw lines): fld m[1][2] hoisted above the `this` reload and position copies (original: after the z and y stores),
+// and x's first two terms load m[3][c] first in the original (fld m32; fmul m02), ours the row element; the 12 x operand /
+// += / x+t spellings, all 6 y/z/x computation orders x 2 store orders, a float* view, Dot3(row, row) helpers (1301 bytes),
+// direct m_view code, early row-0 reads and `Matrix&`/`Vector3&` locals do not move either.
 void T_56b0b0::Update()
 {
     if (m_disabled) {
@@ -91,9 +110,9 @@ void T_56b0b0::Update()
     }
     PlayNextSpeech(1);
     m_view = m_listener;
-    m_view.m[3][2] = m_position.z;
-    m_view.m[3][1] = m_position.y;
     m_view.m[3][0] = m_position.x;
+    m_view.m[3][1] = m_position.y;
+    m_view.m[3][2] = m_position.z;
     InvertRigid(m_view);
     while (m_audible.m_head) {
         m_audible.RemoveNode(m_audible.m_head);
@@ -120,7 +139,7 @@ void T_56b0b0::Update()
             const Vector3* point = &source->position;
             Point3* result = &position;
             TRANSFORM_POINT();
-            float distanceSq = position.x * position.x + position.y * position.y + position.z * position.z;
+            float distanceSq = position.x * position.x + position.z * position.z + position.y * position.y;
             if (distanceSq > source->farDistance * source->farDistance) {
                 if (!source->culled) {
                     Stop3D(source);
@@ -131,8 +150,8 @@ void T_56b0b0::Update()
                 source->state = 0;
             } else {
                 float oldMin = source->minDistance;
-                source->maxDistance = source->baseMaxDistance;
                 source->minDistance = source->baseMinDistance;
+                source->maxDistance = source->baseMaxDistance;
                 if (distanceSq < source->nearDistance * source->nearDistance && source->volume != 127) {
                     source->minDistance = (float)sqrt(distanceSq) * source->rolloff + 0.001f;
                 }
@@ -161,8 +180,9 @@ void T_56b0b0::Update()
             float oldMin = source->minDistance;
             source->minDistance = source->baseMinDistance;
             source->maxDistance = source->baseMaxDistance;
+            double y = position.y, z = position.z;
+            float distance = (float)sqrt(position.x * position.x + z * z + y * y) + 0.001f;
             float nearDistance = source->nearDistance;
-            float distance = (float)sqrt(position.x * position.x + position.y * position.y + position.z * position.z) + 0.001f;
             if (distance > nearDistance) {
                 if (source->farDistance < distance) {
                     gain = 0.0f;

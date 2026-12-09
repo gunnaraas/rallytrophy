@@ -385,6 +385,7 @@ void FormatTime(int time, char* text)
 
 // FUNCTION: RALLYTROPHY 0x4822b0
 // Same shape as FormatSessionTime 0x486be0: q, ones, tens; dead clamp; started = 1 first in each digit block.
+// 2026-12-09 (iteration 114, ~16 compiles): tried replacing the dead clamp with tens = minutes / 10 % 10 (either order, one-use q local, ones = minutes - q * 10, div(), ternary mod, shared helper idea): all leave q recomputed after ones (277 differing bytes vs 0); the clamp stays.
 // History: analysis/history/unk_481390.md
 void FormatTimeDelta(int time, char* text)
 {

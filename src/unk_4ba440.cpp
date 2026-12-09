@@ -285,6 +285,8 @@ static __forceinline float Dot3(const float* p, const float* q)
 // Exact: dir[1]/dir[2] are stored after len and scaled through Scale3, so dir is re-read from memory; Dot3(a, dir)
 // gives the a*dir operand order.
 // fakematch: `*p + 0` is the only form that makes VC6 emit `fld len; fdivr 1.0f` instead of `fld 1.0f; fdiv len`.
+// 2026-12-09 iteration 114: tried plain 1.0f/len, const& Scale3, Len3 helper, Div3/Recip helpers, `this` alias (size ok,
+// but fdiv not fdivr), int/double literals: none give fdivr; `*(len*1.0f)` is equally steering.
 // History: analysis/history/unk_4ba440.md
 void SegmentInfo::Update()
 {

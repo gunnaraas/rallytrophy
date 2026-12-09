@@ -88,6 +88,7 @@ static __forceinline double SumSq(double z, double y) { double yy = y * y; retur
 // FUNCTION: RALLYTROPHY 0x4149d0
 // Exact through three fakematch shapes: x*x as a shared double, the float-cast compare (fcomp dword), and SumSq
 // computing y*y in its own statement (VC6 otherwise squares the top-of-stack z first). Keeps push_back for the insert.
+// 2026-12-09 (iteration 114): ~35 compiles of fakematch-free forms (plain sum compared and sqrt'd, float/double locals, LenSq/Len forceinline helpers, every x/y/z association): all 296-318 bytes vs 324, 116-154 differing; VC6 CSEs the squares, only the xx double temp + SumSq keep the original's partial reuse.
 // History: analysis/history/unk_414750.md
 void TrackOwner::AddPoint()
 {
