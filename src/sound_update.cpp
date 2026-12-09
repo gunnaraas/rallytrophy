@@ -15,12 +15,19 @@ struct Point3 {
 // the setup dialog's codegen in winmain.cpp.)
 void __fastcall Transpose3x3(Matrix& matrix);
 
-// Inverts a rotation + translation matrix in place (inlined in Update).
+// Inverts a rotation + translation matrix in place (inlined in Update). Each dot product is summed from the
+// z term down (the original's x87 order; one-expression sums are reordered by VC6 whatever their spelling).
 static inline void InvertRigid(Matrix& matrix)
 {
-    float y = -(matrix.m[1][0] * matrix.m[3][0] + matrix.m[1][1] * matrix.m[3][1] + matrix.m[1][2] * matrix.m[3][2]);
-    float z = -(matrix.m[2][0] * matrix.m[3][0] + matrix.m[2][1] * matrix.m[3][1] + matrix.m[2][2] * matrix.m[3][2]);
-    float x = -(matrix.m[0][0] * matrix.m[3][0] + matrix.m[0][1] * matrix.m[3][1] + matrix.m[0][2] * matrix.m[3][2]);
+    float y = matrix.m[1][2] * matrix.m[3][2];
+    y += matrix.m[1][1] * matrix.m[3][1];
+    y = -(y + matrix.m[1][0] * matrix.m[3][0]);
+    float z = matrix.m[2][2] * matrix.m[3][2];
+    z += matrix.m[2][1] * matrix.m[3][1];
+    z = -(z + matrix.m[2][0] * matrix.m[3][0]);
+    float x = matrix.m[0][2] * matrix.m[3][2];
+    x += matrix.m[0][1] * matrix.m[3][1];
+    x = -(x + matrix.m[0][0] * matrix.m[3][0]);
     matrix.m[3][0] = x;
     matrix.m[3][1] = y;
     matrix.m[3][2] = z;
@@ -64,11 +71,35 @@ static __forceinline void AddTailInline(ObjectList<SoundSource*>& list, SoundSou
 // Left: the original keeps the sorted-array pointer in ebx while ours hoists the 0x20 of `flags.changed3D |= 1` into ebx
 // (the original does mov/or/mov with no hoist; |=, = x|1, struct copy, word copy, pointer all give the same hoist),
 // and the x87 order of the two TRANSFORM_POINT/InvertRigid blocks (original keeps x/y/z on the FPU stack for the sqrt).
+// 2026-12-08 (iteration 91, ~45 compiles, no gain, stays 1294/737): Update has no m_voices/sample idioms; named locals for baseMin/baseMax/farDistance/priority bias (insdiff 182 -> 150-165 but 1295 bytes and 741+ differing, not kept), z*z+y*y+x*x sum order and a Length(Point3) helper (same/188), C++ transform in the sorted branch (1244 bytes), sorted pointer as index k / global count / local array / moved store (1278-1294; index form drops the ebx hoist but loses 16 bytes), MarkChanged3D helper and SoundFlags copy for the |= 1 (no change), InvertRigid term orders (xyz/yxz same, others 875), view reference locals. The original keeps x/y/z on the FPU stack across the sqrt (fld st(1); fmul st,st(2); fstp st(2)) and stores the distance with fstp+fld; no plain form reproduced that. Follow-up (~50 compiles total): the 150-line form is `float baseMin = source->baseMinDistance;` (declared before or after oldMin) in the sorted branch, 1295 bytes / 744 differing; baseMin is read once (a single-use copy, so steering, not kept); farDistance (2 uses) alone stays 188 lines.
+// 2026-12-09 (iteration 106, rung 3, ~90 compiles): 1294/737/93 lines -> 1288/335/87. Levers: the by-value MarkedChanged3D helper
+// (mov/or/mov like the original, and no ebx constant hoist, which also freed the frame slot: sub esp 0x2c -> 0x28 now) and the sorted
+// array written as `DAT_00569e74[k++] = source` (ebx walks it as in the original). Left: first-block fld hoist before the m_position
+// copies, the original's `fld st(1)` squares with y/z kept on the FPU stack across the sqrt, ecx/eax/edx numbering. No gain: sum term
+// orders (all 6, x2 parenthesisations), float locals for position/m_position, `127 !=`, helpers for the volume test, matrix/position
+// declared outside the loops (+worse), by-reference Mark helpers, bitfield copies. `(volume ^ 127)` removes the hoist too (562/49 lines): steering, not kept.
 // original: T_56b0b0::Update
 // Per-frame update: master volume, speech queue, listener view matrix, then
 // 3D source culling. With more audible sources than 3D voices, sources are
 // ranked by distance-based priority and only the best ones get voices.
 // 2026-12-05 (asm->inline-helper sweep): both TRANSFORM_POINT sites as X87Xform with direct arguments: 970 -> 974 bytes, insdiff 315 -> 321. Not kept.
+// Merge review 2026-12-09: merged the index form only (1278 bytes, 523 differing, insdiff 93 -> 85). NOT merged: the by-value MarkedChanged3D(flags) setter helper (1288, 335 differing, 87 lines; a contrived setter = steering). Lead: the original's separate load/or/store of the changed3D bit, which stops VC6 hoisting 0x20/0x7f into ebx and gives the original's frame (sub esp,0x28).
+// 2026-12-09 (iteration 112): include/sound.h declares flags `volatile unsigned` (SOUND_CHANGED_* bits) and playing
+// volatile; `source->flags |= SOUND_CHANGED_DISTANCES` is now the original's load/or/store, no 0x20 hoist into ebx:
+// 1278 -> 1289 bytes (orig 1298), 523 -> 310 differing, insdiff --norm 85 -> 25 lines. Left: the x87 operand orders of
+// the inverse view transform and the distance sum (fld st(1) form), and the baseMin/baseMax copy store order.
+// 2026-12-09 (iteration 114, rung 10, Opus, ~105 compiles): 1289 -> 1298 bytes (= size), 310 -> 60 differing, insdiff --norm
+// 25 -> 8 lines (raw 107 -> 14). The 9 bytes were the sorted branch's length: the original holds y and z on the x87 stack as
+// doubles (NOTES "Normalise tails", ContactList form: fld y; fld z; fld x; fmul x; fld st(1)...; fsqrt; fstp st(2); fstp st(0)),
+// so `double y, z` copies; the cast `(float)sqrt(..) + 0.001f` keeps the DWORD constant (`y + 0.001f` loads a QWORD) and
+// nearDistance read after the distance gives the original's fstp/fld of distance (before it: fst). InvertRigid: one-expression
+// sums are canonicalised by VC6 (all 12 orders/operand spellings of y compile alike); summed from the z term down with +=
+// gives the original's column order 2,1,0. Near branch: x,z,y term order in distanceSq (y,z,x emitted), min copy before max
+// (VC6 emits max first like the original), position stores in x,y,z order (emitted z,y,x as in the original).
+// Left (14 raw lines): fld m[1][2] hoisted above the `this` reload and position copies (original: after the z and y stores),
+// and x's first two terms load m[3][c] first in the original (fld m32; fmul m02), ours the row element; the 12 x operand /
+// += / x+t spellings, all 6 y/z/x computation orders x 2 store orders, a float* view, Dot3(row, row) helpers (1301 bytes),
+// direct m_view code, early row-0 reads and `Matrix&`/`Vector3&` locals do not move either.
 void T_56b0b0::Update()
 {
     if (m_disabled) {
@@ -79,9 +110,9 @@ void T_56b0b0::Update()
     }
     PlayNextSpeech(1);
     m_view = m_listener;
-    m_view.m[3][2] = m_position.z;
-    m_view.m[3][1] = m_position.y;
     m_view.m[3][0] = m_position.x;
+    m_view.m[3][1] = m_position.y;
+    m_view.m[3][2] = m_position.z;
     InvertRigid(m_view);
     while (m_audible.m_head) {
         m_audible.RemoveNode(m_audible.m_head);
@@ -108,7 +139,7 @@ void T_56b0b0::Update()
             const Vector3* point = &source->position;
             Point3* result = &position;
             TRANSFORM_POINT();
-            float distanceSq = position.x * position.x + position.y * position.y + position.z * position.z;
+            float distanceSq = position.x * position.x + position.z * position.z + position.y * position.y;
             if (distanceSq > source->farDistance * source->farDistance) {
                 if (!source->culled) {
                     Stop3D(source);
@@ -119,13 +150,13 @@ void T_56b0b0::Update()
                 source->state = 0;
             } else {
                 float oldMin = source->minDistance;
-                source->maxDistance = source->baseMaxDistance;
                 source->minDistance = source->baseMinDistance;
+                source->maxDistance = source->baseMaxDistance;
                 if (distanceSq < source->nearDistance * source->nearDistance && source->volume != 127) {
                     source->minDistance = (float)sqrt(distanceSq) * source->rolloff + 0.001f;
                 }
                 if (oldMin != source->minDistance) {
-                    source->flags.changed3D |= 1;
+                    source->flags |= SOUND_CHANGED_DISTANCES;
                 }
                 if (source->state == 1 || source->culled) {
                     Play3D(source);
@@ -137,7 +168,7 @@ void T_56b0b0::Update()
         }
     } else {
         DAT_00569e70 = m_audible.m_count;
-        SoundSource** sorted = DAT_00569e74;
+        int k = 0;
         for (node = m_audible.m_head; node; node = node->next) {
             SoundSource* source = node->data;
             float gain = 1.0f;
@@ -149,8 +180,9 @@ void T_56b0b0::Update()
             float oldMin = source->minDistance;
             source->minDistance = source->baseMinDistance;
             source->maxDistance = source->baseMaxDistance;
+            double y = position.y, z = position.z;
+            float distance = (float)sqrt(position.x * position.x + z * z + y * y) + 0.001f;
             float nearDistance = source->nearDistance;
-            float distance = (float)sqrt(position.x * position.x + position.y * position.y + position.z * position.z) + 0.001f;
             if (distance > nearDistance) {
                 if (source->farDistance < distance) {
                     gain = 0.0f;
@@ -161,9 +193,9 @@ void T_56b0b0::Update()
                 source->minDistance = distance * source->rolloff + 0.001f;
             }
             if (source->minDistance != oldMin) {
-                source->flags.changed3D |= 1;
+                source->flags |= SOUND_CHANGED_DISTANCES;
             }
-            *sorted++ = source;
+            DAT_00569e74[k++] = source;
             source->priority = gain + DAT_00500438[source->priorityClass & 0xf];
         }
         qsort(DAT_00569e74, DAT_00569e70, sizeof(SoundSource*), ComparePriority);

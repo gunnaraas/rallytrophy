@@ -31,8 +31,20 @@ def main(source, address, normalise=False):
     orig, built, *_ = compare(obj, symbol, pe, relocations(pe), address, original_size(obj, symbol, address, pe), None)
     if normalise:
         orig, built = norm(orig), norm(built)
-    for line in difflib.unified_diff(orig, built, "original", "built", n=2, lineterm=""):
-        print(line)
+    # autojunk off: with it, difflib drops frequent lines in long listings and misaligns near-identical blocks
+    print("--- original\n+++ built")
+    sm = difflib.SequenceMatcher(None, orig, built, autojunk=False)
+    for group in sm.get_grouped_opcodes(2):
+        (_, i1, _, j1, _), (_, _, i2, _, j2) = group[0], group[-1]
+        print(f"@@ -{i1 + 1},{i2 - i1} +{j1 + 1},{j2 - j1} @@")
+        for tag, a1, a2, b1, b2 in group:
+            if tag == "equal":
+                print("\n".join(" " + l for l in orig[a1:a2]))
+                continue
+            for l in orig[a1:a2]:
+                print("-" + l)
+            for l in built[b1:b2]:
+                print("+" + l)
 
 
 if __name__ == "__main__":

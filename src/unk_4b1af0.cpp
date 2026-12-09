@@ -39,6 +39,8 @@ struct PStr {
 // 2026-12-04 (loop, ~45 compiles): unsigned/short ntris, end-pointer/countdown loops, const std::string& name, File& alias, extra FName use, mesh store order (575 differing, steering only, not kept), permute.py 162 rounds and reorder.py (0 reorderable blocks): the file/ntris ebx/ebp swap stays.
 // 2026-12-05 (debug-log lever): not applicable. The 1.00 logger sites here are all file_error's "file error: %s %s", which 1.01 still calls (empty FUN_00402c90, already in the header ctor); no compiled-out log to restore.
 // 2026-12-06 (loop rung 2, ~14 compiles): ReadBatchSmall's `unsigned short a = t[0]; p++` form with all three stores volatile 604 -> 601 (only the file/ntris ebx/ebp swap remains; Small has file=ebp, ntris=ebx and matches, so the original Big has extra ntris weight). No effect: t[3], t outside loop, TmpN decl order, &tmp.r[0], ntris*3*2, unsigned ntris, i != 0, ntris > i, mesh store order, new order, File* f alias; V11 local 914.
+// 2026-12-08 (steering cleanup): volatile stores/tests removed (plain p[0..2] stores, plain t[k] >= nverts): 969/970 bytes, 604 diff -> 953/970, 621 diff. The volatile form bought 16 bytes of size and 17 diff bytes; restore if the ebx/ebp swap is ever solved.
+// 2026-12-08 (cleanup pass 2): index stores moved after the bounds test (plain, steering-free; idx is unreachable after the throw): 973/970 bytes, 575 diff (better than the volatile form's 604). With the stores before the test and `unsigned short a` hoist: 953, 621. (Merge review 2026-12-08: the test-before-store order (973/575) was NOT kept: the original stores the three indices before the bounds test; restored the store-first plain form.)
 // 2026-12-06 (merge review): the agent's extra volatile third store + `unsigned short a` read (604 -> 601) was not merged: steering kept for a partial gain.
 void ModelFile::ReadBatch(File* file, ModelOut* out)
 {
@@ -59,8 +61,8 @@ void ModelFile::ReadBatch(File* file, ModelOut* out)
     i = 0; if (ntris > 0) for (p = idx; i < ntris; i++) {
         unsigned short t[4];
         file->Read(t, 8);
-        *(volatile unsigned short*)p = t[0]; p++; *(volatile unsigned short*)p = t[1]; p++; *p = t[2]; p++;
-        if ((*(volatile int*)&t[0] & 0xffff) >= nverts || (*(volatile int*)&t[1] & 0xffff) >= nverts || (*(volatile int*)&t[2] & 0xffff) >= nverts)
+        p[0] = t[0]; p[1] = t[1]; p[2] = t[2]; p += 3;
+        if (t[0] >= nverts || t[1] >= nverts || t[2] >= nverts)
             throw file_error(FName(file), *(std::string*)&BStr("BMF batch chunk failed due to illegal vertex index"));
     }
     *(short*)((char*)mesh + 0xe) = ntris;

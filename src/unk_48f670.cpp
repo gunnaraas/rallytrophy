@@ -55,7 +55,7 @@ void GhostRace::Update(int dt)
         m_stage->FUN_00417540(local, time, dt);
     }
     if (car) {
-        car->unk1334 = skip;
+        car->skipInput = skip;
         car->FUN_0045b2c0(m_camera, time, dt);
         m_stage->FUN_004112a0(this);
         for (int done = 0; done < dt;) {
@@ -72,7 +72,7 @@ void GhostRace::Update(int dt)
     }
     if (running && m_ghost) {
         Car* ghost = m_ghost->car;
-        ghost->unk1334 = 0;
+        ghost->skipInput = 0;
         ghost->FUN_0045b2c0(0, time, dt);
         for (int done = 0; done < dt;) {
             int step = dt - done;
@@ -120,7 +120,7 @@ void GhostRace::Slot4(int mode)
     }
     m_stage->FUN_00411260();
     tickCount = 0;
-    *(volatile int*)&running = 0; // fakematch: scheduling barrier, pins the late "pop edi" between the running and frozen stores
+    running = 0;
     frozen = 1;
     unk7ac = -1;
 }
@@ -139,7 +139,7 @@ void GhostRace::Reset(int mode)
     m_stage->FUN_00411260();
     m_stage->FUN_00416ef0(state);
     tickCount = 0;
-    *(volatile int*)&running = 0; // fakematch: scheduling barrier, pins the late "pop edi" between the running and frozen stores
+    running = 0;
     frozen = 1;
     unk7ac = -1;
 }

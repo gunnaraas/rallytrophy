@@ -7,6 +7,7 @@ ModelCacheState::~ModelCacheState()
 }
 
 // FUNCTION: RALLYTROPHY 0x4adf50
+// Releases all vertex/index buffers on the device and empties the cache.
 void ModelCacheState::Clear()
 {
     unsigned i;
@@ -20,18 +21,20 @@ void ModelCacheState::Clear()
 }
 
 // FUNCTION: RALLYTROPHY 0x4ae070
+// Queues the meshes of every object whose state is 1.
 void ModelCacheState::Preload(std::vector<ModelObject*> objects)
 {
     for (unsigned i = 0; i < objects.size(); ++i) {
         ModelObject* object = objects[i];
-        if (*(int*)((char*)object + 4) == 1) Release(object);
+        if (((CacheModelView*)object)->state == 1) Release(object);
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x4ae0e0
+// Adds every sub-mesh of every mesh of the object to the cache.
 void ModelCacheState::Release(ModelObject* object)
 {
-    CacheMeshList* meshes = (CacheMeshList*)((char*)object + 0x124);
+    CacheMeshList* meshes = &((CacheModelView*)object)->meshes;
     for (int i = 0; i < meshes->Count(); ++i) {
         MSSubList* mesh = meshes->At(i);
         for (unsigned j = 0; j < mesh->subs.size(); ++j) Add(mesh->subs[j]);
@@ -39,20 +42,22 @@ void ModelCacheState::Release(ModelObject* object)
 }
 
 // FUNCTION: RALLYTROPHY 0x4ae160
+// Computes the mesh group key (bit0 = special render flags, bit1 = textured) and inserts it after the first entry
+// with the same key (grouped) or the same material, else at the tail.
 void ModelCacheState::Add(void* mesh)
 {
-    int* material = *(int**)mesh;
+    CacheMaterial* material = ((CacheMesh*)mesh)->material;
     unsigned flags = 0;
-    if (material[0x9c/4] & 0x180) flags = 1;
-    if (material[1]) flags |= 2;
-    *(unsigned*)((char*)mesh + 0x1c) = flags;
+    if (material->renderFlags & 0x180) flags = 1;
+    if (material->textured) flags |= 2;
+    ((CacheMesh*)mesh)->flags = flags;
     List<void*>::Node* node = entries.m_head;
     if (grouped) {
         for (; node; node = node->next)
-            if (*(unsigned*)((char*)node->data + 0x1c) == flags) break;
+            if (((CacheMesh*)node->data)->flags == flags) break;
     } else {
         while (node) {
-            if (*(int**)node->data == material) break;
+            if (((CacheMesh*)node->data)->material == material) break;
             node = node->next;
         }
     }

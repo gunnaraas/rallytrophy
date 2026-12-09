@@ -52,27 +52,34 @@ ConfigKey SoundKeys[25] = {
         (dst).z = c_.values[2]; \
     } while (0)
 
+// Gives sound slot k its 3D parameters: the sample, silent, looping, nearly flat range. The slot is
+// addressed by index: through a slot pointer VC6 sinks the flag stores below the SetRange pushes.
 // Gives a sound slot its 3D parameters: the sample, silent, looping, nearly flat range.
-#define INIT_SLOT(slot, sample, priority) \
-    do { \
-        (slot)->source.SetSample(sample); \
-        (slot)->source.SetVolume(0); \
-        (slot)->source.is3D = (slot)->source.loop = true; \
-        (slot)->source.SetRange(0.1f, 1.0f); \
-        (slot)->source.priorityClass = (priority); \
-        (slot)->surface = 0; \
-    } while (0)
+static inline void InitSlot(CarSoundView* v, int k, Sample* sample, unsigned priority)
+{
+    v->slot[k].source.SetSample(sample);
+    v->slot[k].source.SetVolume(0);
+    v->slot[k].source.is3D = v->slot[k].source.loop = true;
+    v->slot[k].source.SetRange(0.1f, 1.0f);
+    v->slot[k].source.priorityClass = priority;
+    v->slot[k].surface = 0;
+}
 
-// NONMATCHING: RALLYTROPHY 0x4666a0
-// Tried 2026-10-30 night: store order/split, comma-in-arg, stores before SetVolume, volatile loop/priority stores (162->154 bytes only, kept out); the loop-byte store sinks between the two float pushes in the original but lands before or after both here.
-// Tried 2026-10-31 re-pass: permute.py -r 40 (best stayed 13 insns, 156 bytes; no MATCH), comma-in-arg on the loop store (store order flips, still after both pushes); first loop store still lands after the two float pushes in INIT_SLOT/crash SetRange blocks.
-// Tried 2026-11-16 (round 22, ~35 variants, no gain: 162 bytes / 13 insns): comma-in-arg on either/both stores, comma in the this expression, inline float/this helpers that store and return, SoundSource&/* locals (change size), stores moved around SetVolume/priority/surface, bool local. The orig's push;store;push;mov ecx;store interleave occurs in our first loop (this = lea ecx,[edi-9]) but never in slot/crash blocks (this = mov ecx,ebp): scheduler places the stores last there whatever the source order.
-// Tried 2026-11-16 (round 23): full flag-store helpers, split flag helpers and whole slot/crash init helpers; baseline remains best (162 bytes / 13 insns), full init is worse (525 bytes / 78 insns).
-// 2026-11-18: ~12 compiles, none beat 162 bytes: flag+SetRange helper (2331 B), SlotTail helper (2331), local SoundSource* (2316), comma stores in this/arg (162 identical), SetRange helper (162 identical), flag stores around SetVolume/SetRange (218-276 worse). VC6 sinks esi-based stores to just before the next call; helpers that take a pointer turn them into ebp-relative stores right after the call.
-// Same size (2361) and instruction stream; only the scheduling of the is3D/loop byte stores differs in the
-// six SetRange blocks of the slot and crash sources (the original places the first store between the two
-// float pushes, this build after them). The first loop, strings, EH states and registers all match.
-// 2026-12-05 (rung 10, dead-log pass): DEBUG_LOG("audioinit") first (1.00 position): no byte changes (162); plain std::string (dir + name, std::string name) with the log inlines operator+ everywhere (3314 bytes): not kept.
+// Gives crash source k its 3D parameters: silent, one-shot.
+static inline void InitCrash(CarSoundView* v, int k, unsigned priority)
+{
+    v->crash[k].SetVolume(0);
+    v->crash[k].loop = false;
+    v->crash[k].is3D = true;
+    v->crash[k].SetRange(5.0f, 300.0f);
+    v->crash[k].priorityClass = priority;
+}
+
+// FUNCTION: RALLYTROPHY 0x4666a0
+// Exact, no steering: the slot/crash sources are set up through InitSlot/InitCrash with an int index, which makes
+// VC6 interleave the is3D/loop byte stores with the SetRange argument pushes as the original does (a constant
+// element address or a pointer local sinks them below the pushes).
+// History: analysis/history/unk_4666a0.md
 void Car::InitSounds(const std::string& dir)
 {
     CarSoundView* v = (CarSoundView*)this;
@@ -134,11 +141,11 @@ void Car::InitSounds(const std::string& dir)
             v->layer[i + 4].acc = exhaustAcc;
         }
         Sample* idle = v->layer[1].sample;
-        INIT_SLOT(&v->slot[0], idle, 0xe);
-        INIT_SLOT(&v->slot[1], idle, 0xa);
-        INIT_SLOT(&v->slot[2], idle, 0xe);
-        INIT_SLOT(&v->slot[4], idle, 0xa);
-        INIT_SLOT(&v->slot[3], idle, 0xa);
+        InitSlot(v, 0, idle, 0xe);
+        InitSlot(v, 1, idle, 0xa);
+        InitSlot(v, 2, idle, 0xe);
+        InitSlot(v, 4, idle, 0xa);
+        InitSlot(v, 3, idle, 0xa);
         v->crashSample[0] = DAT_0056b0b0->LoadSample("data/soundfx/window_smash1.wav");
         v->crashSample[1] = DAT_0056b0b0->LoadSample("data/soundfx/window_smash2.wav");
         v->crashSample[2] = DAT_0056b0b0->LoadSample("data/soundfx/light_smash.wav");
@@ -146,21 +153,9 @@ void Car::InitSounds(const std::string& dir)
         v->crashSample[4] = DAT_0056b0b0->LoadSample("data/soundfx/hard_crash2.wav");
         v->crashSample[5] = DAT_0056b0b0->LoadSample("data/soundfx/soft_crash1.wav");
         v->crashSample[6] = DAT_0056b0b0->LoadSample("data/soundfx/soft_crash2.wav");
-        v->crash[1].SetVolume(0);
-        v->crash[1].loop = false;
-        v->crash[1].is3D = true;
-        v->crash[1].SetRange(5.0f, 300.0f);
-        v->crash[1].priorityClass = 3;
-        v->crash[2].SetVolume(0);
-        v->crash[2].loop = false;
-        v->crash[2].is3D = true;
-        v->crash[2].SetRange(5.0f, 300.0f);
-        v->crash[2].priorityClass = 1;
-        v->crash[0].SetVolume(0);
-        v->crash[0].loop = false;
-        v->crash[0].is3D = true;
-        v->crash[0].SetRange(5.0f, 300.0f);
-        v->crash[0].priorityClass = 2;
+        InitCrash(v, 1, 3);
+        InitCrash(v, 2, 1);
+        InitCrash(v, 0, 2);
     }
 }
 
@@ -363,8 +358,7 @@ inline int FloatToInt(float f)
                     f = 0.0f; \
                 else if (*(int*)&f > 0x3f800000) \
                     f = 1.0f; \
-                volume = f * volume; \
-                v->slot[SRC].source.SetVolume(FloatToInt(volume)); \
+                v->slot[SRC].source.SetVolume(FloatToInt(f * volume)); \
                 v->slot[SRC].source.SetRate((int)((float)sample->rate * pitch)); \
                 v->slot[SRC].source.SetRange(v->slot[SRC].surface->nearDistance, v->slot[SRC].surface->farDistance); \
             } \
@@ -374,29 +368,12 @@ inline int FloatToInt(float f)
         } \
     }
 
-// Length() with the sum associated as the original's second speed block does it: (y*y + z*z) + x*x.
-static __forceinline float LengthYZX(const Vec3& a)
-{
-    float z = *(const volatile float*)&a.z;
-    float y = *(const volatile float*)&a.y;
-    float x = *(const volatile float*)&a.x;
-    float s = y * y;
-    s = z * z + s;
-    s = x * x + s;
-    return (float)sqrt(s);
-}
-
-// NONMATCHING: RALLYTROPHY 0x467440
-// Same size (4039) but 950 bytes differ: register choices (ebx/edi swaps, edx/ecx for the pointer temps), the best-surface
-// search keeps `best` in memory where the original has it in edi, the wheel sum loop uses fxch+fadd instead of fld+faddp,
-// and the x*x+y*y+z*z order of the second speed block. Not resolved after ~35 variants.
-// Tried 2026-10-30 night: 26 try_variants (local decl order of rpm/volume/i/fade, fade via temps/volatile, rpm split, wheel-sum forms, best/bestId order); all 283-299 insns, none improve; rpm slot is -0x1c in the original vs -0x14 here and the fade[0] store follows the next call's this-load, which no declaration shuffle changed.
-// Tried 2026-11-01 re-pass: SURFACE_BLOCK entry/sample hoisted to function-scope locals (fixes the rpm slot -0x1c, 284->249 insns); ~45 more variants (hoisted ints, decl order of i/volume/rpm/Vec3 positions, float q=0 for sum68, best at function scope) did not help; still differs: loop-index/float-temp slot swap in the engine loops, enginePos/exhaustPos slots, `xor edi,edi` before the local test, wheel-sum fxch pattern.
-// Round 16 (2026-11-15): wheel sums accumulate (double)w->v64/v6c/v70 (fld+faddp form), nIds hoisted so the local test is `local != nIds` (xor edi,edi; cmp ecx,edi); 183 -> 175 insns differ. Tried ~40 variants (zero var, best/bestId hoists, k loop counters, sum decl orders): loop-index/float-temp slot swap (-0x20/-0x24) still unmoved.
+// FUNCTION: RALLYTROPHY 0x467440
 // Car::UpdateSounds(dt): per-frame update of the speech/crash one-shots, the engine and exhaust layers and the surface loops.
-// 2026-12-05 (asm->inline-helper sweep): both TRANSFORM_ADD blocks as X87XformT with direct arguments: 1624 -> 1655 bytes, insdiff 51 -> 425. Not kept.
-// 2026-12-06 (rung 10, ~55 compiles): a named `zero` for the local test and for nIds/best inside the block puts the nIds spill after the je as in the original (49 -> 47 normalised hunks; bytes 1624 -> 1627, offsets only). Not kept: sum68 declared first gives the original `mov [m],0` + fld [m] (t5, 4040 bytes); sum64 as double drops its fxch but B/C keep it (original floats have none); decl order of enginePos/exhaustPos, Vec3[2], per-loop counters, `edx->eax` chain forms (int/float/volatile temps) and x/volume split forms in SURFACE_BLOCK all leave the -0x20/-0x24 and enginePos -0x60/-0x54 slot orders and the pop-before-push order unchanged.
-// 2026-12-06 merge review: the `int zero = 0; ... int nIds = zero;` change above was NOT kept (a zero-holder local is steering, and it cost 3 bytes: 1624 -> 1627).
+// Exact: viewOffset is a float read twice in the cockpit branch, the second speed uses SoundVelocity::LengthYZX
+// ((y*y + z*z) + x*x as a member, z read before the pointer add), the averages overwrite the sums, the world
+// positions are named engine/exhaust (VC6 breaks their slot tie by name). The TRANSFORM_ADD macros are inline asm.
+// History: analysis/history/unk_4666a0.md
 void Car::FUN_00467440(int dt)
 {
     CarSoundView* v = (CarSoundView*)this;
@@ -521,33 +498,35 @@ void Car::FUN_00467440(int dt)
         }
 
     }
-    Vec3 enginePos;
-    Vec3 exhaustPos;
+    Vec3 engine; // world positions of the engine and exhaust sounds (VC6 breaks their slot tie by name)
+    Vec3 exhaust;
     Vec3 engineLoc = v->engineLoc;
     Vec3 exhaustLoc = v->exhaustLoc;
-    if (v->cockpit)
-        *(int*)&exhaustLoc.x = *(int*)&engineLoc.x = v->viewOffset;
+    if (v->cockpit) {
+        engineLoc.x = v->viewOffset;
+        exhaustLoc.x = v->viewOffset;
+    }
     {
-        float* result = (float*)&enginePos;
         const float* trans = (const float*)&v->body->position;
         const float* matrix = &v->body->matrix[0][0];
         const float* point = (const float*)&engineLoc;
+        float* result = (float*)&engine;
         TRANSFORM_ADD();
     }
     {
         const float* trans = (const float*)&v->body->position;
         const float* matrix = &v->body->matrix[0][0];
         const float* point = (const float*)&exhaustLoc;
-        float* result = (float*)&exhaustPos;
+        float* result = (float*)&exhaust;
         TRANSFORM_ADD();
     }
     for (i = 0; i < 4; i++) {
-        v->layer[i].source.SetPosition((const Vector3*)&enginePos);
-        v->layer[4 + i].source.SetPosition((const Vector3*)&exhaustPos);
+        v->layer[i].source.SetPosition((const Vector3*)&engine);
+        v->layer[4 + i].source.SetPosition((const Vector3*)&exhaust);
     }
 
-    int nIds = 0;
-    if (v->player->local != nIds) {
+    if (v->player->local) {
+        int nIds = 0;
         int best = 0;
         int bestId = -1;
         int counts[4];
@@ -595,28 +574,32 @@ void Car::FUN_00467440(int dt)
         v->slot[3].source.SetPosition((const Vector3*)&v->body->position);
         v->slot[4].source.SetPosition((const Vector3*)&v->body->position);
 
-        float sum64 = 0, sum6c = 0, sum70 = 0, sum68 = 0;
+        float sum68 = 0, sum64 = 0, sum6c = 0, sum70 = 0;
         int n = 0;
         for (i = 0; i < 4; i++) {
             SoundWheel* w = &v->wheel[i];
             if (w->contact) {
                 sum68 += w->v68;
-                sum64 += (double)w->v64;
-                sum6c += (double)w->v6c;
-                sum70 += (double)w->v70;
+                // fakematch: the three loaded temps give the original's fld + faddp without fxch
+                float x64 = w->v64;
+                sum64 += x64;
+                float x6c = w->v6c;
+                sum6c += x6c;
+                float x70 = w->v70;
+                sum70 += x70;
                 n++;
             }
         }
         float inv = 1.0f / (float)n;
-        float a64 = sum64 * inv;
-        float a6c = sum6c * inv;
-        float a70 = sum70 * inv;
+        sum64 *= inv;
+        sum6c *= inv;
+        sum70 *= inv;
 
         SURFACE_BLOCK(0, SoundForSpeed, v->body->velocity.Length(), 1)
-        SURFACE_BLOCK(1, SoundForSpeed2, LengthYZX(v->body->velocity), 1)
-        SURFACE_BLOCK(2, SoundForSlip, (float)(fabs(a70) * fabs(a64) * 0.6366197546520227), 1) // the original's double 0x3fe45f306446f9b4
-        SURFACE_BLOCK(3, SoundForRoll, a6c, a6c > 0)
-        SURFACE_BLOCK(4, SoundForRoll2, (float)fabs(a6c), a6c < 0)
+        SURFACE_BLOCK(1, SoundForSpeed2, v->body->velocity.LengthYZX(), 1)
+        SURFACE_BLOCK(2, SoundForSlip, (float)(fabs(sum70) * fabs(sum64) * 0.6366197546520227), 1) // the original's double 0x3fe45f306446f9b4
+        SURFACE_BLOCK(3, SoundForRoll, sum6c, sum6c > 0)
+        SURFACE_BLOCK(4, SoundForRoll2, (float)fabs(sum6c), sum6c < 0)
     }
 }
 

@@ -611,6 +611,10 @@ void T_56b0b4::CreateEffects()
 // `float* scale` declared before `float* min` (original pushes the scale pointer first); case 11 uses powf(fabsf(stale), ..) without the extra store (+8 bytes).
 // 2026-12-06 (rung 10, tail-merge): tried and reverted, no gain over 180. goto into case 11's arms (needs `float x;` split from its init; compiles, case 2/3 then fstp+reload instead of fst because a label empties the x87 stack: 3 fewer tail bytes wrong but 2 hunks of fst/fstp); arms/cases as `powf(stale = fabsf(..), C)` vs statement forms (36 combos, identical output); distinct locals per site; arm order swapped (then case 2 jumps forward but case 3 merges back: the FIRST arm is always the surviving anchor, the second arm always jumps back to the earlier case); cases/case 11 reordered in source (layout no longer matches, 356+ bytes); early-`break`/goto/split-if forms of case 11.
 // Still differs: VC6 tail-merges the case 2 throttle pow/SetThrottle block into case 2 itself (case 11's else arm jumps back); the original keeps both pow tails in case 11 (cases 2, 3 jump forward).
+// 2026-12-09 (rung 1): 180 -> 18 differing bytes (instruction stream identical). Lever: case 2 ends in `continue;` instead of `break;` (different jump target flips the tail-merge anchor so cases 2/3 both jump forward into case 11). Left: stale/value+x frame slots swapped (original stale=esp+0x10, value/x=esp+0x14); declaration moves of stale/x/value, scope moves, extra locals, refcount rewrites (about 70 compiles) did not move them.
+// 2026-12-09 (slot pass, ~60 compiles): slots are {value,x1,x11} at esp+0x14 and {stale} at 0x10 in the original, swapped in ours. Declaration scope/position of stale, value, x (function, loop, device, switch level: 25 variants), folded x expressions, split/fused stale stores, int/long/float value, stale hoists in case 11: all byte-identical (18 bytes). Only a separate stale2 in case 11 flips the order (VC6 orders slot groups by total refs, stale group needs more refs than the value+x group) but costs an extra slot (20 bytes).
+// 2026-12-09 (rung 3, ~60 compiles): no gain over 18. Per-case locals for the stale temp in cases 1/2/3 put them at esp+0x10 and the value/x group at 0x14 (the original's order, 20 bytes) but case 11's uninitialised reader then lands in reacquired's slot (0x20); `float a = stale0` form 12 bytes, still stale0 in the wrong slot (it needs the same rank as the three locals). Also no change: fewer stale refs (cases 2/3 powf(fabsf(..)) direct), pressed from value (+4 bytes), raw/x/y splits of x, steer local in case 1 (own slot), stale at loop/device scope with local copies in any subset of cases 1-3.
+// 2026-12-09 (rung 6, 67 compiles): not a symbol-table reactor. 0..30 unused typedefs at file top, after the last include, and right before Poll (odd counts), plus 1-5 dummy functions before it, and Poll moved to the end of the file: all stay at 18 differing bytes. The file has no naked/asm function, so the naked-predecessor effect does not apply.
 int T_56b0b4::Poll(Controls* controls, int player)
 {
     if (!controls) {
@@ -680,7 +684,7 @@ int T_56b0b4::Poll(Controls* controls, int player)
                 }
                 stale = fabsf((value - input->ranges[0].min) * input->ranges[0].scale);
                 controls->SetThrottle(powf(stale, DAT_0050148c));
-                break;
+                continue;
             }
             case 3: {
                 if (!(input->calibrated & 2)) {

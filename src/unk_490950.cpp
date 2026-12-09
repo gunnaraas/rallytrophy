@@ -4,6 +4,7 @@
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
+#include "model_triangle_cache.h"
 
 extern ConfigKey DAT_004ff3e8[];       // 58 keys of data/settings/cpuNN.ini
 extern char DAT_004ff5b8[];            // "data/settings/cpu01.ini" (digits patched)
@@ -66,7 +67,7 @@ void Player::Init()
     samples.Reset();
     strcpy(name, "Player 1");
     unk1a20 = 0;
-    unk1a24 = 0;
+    stageTimes = 0;
     unk1818 = 10000;
     unk1814 = 0;
     unk181c = 0;
@@ -223,16 +224,10 @@ extern int DAT_004ff5f0[];
 extern int DAT_00501454;
 extern int DAT_00501458;
 
-// NONMATCHING: RALLYTROPHY 0x491130
-// 2026-12-04 (rung 10, ~2700 variants, still 38): allocation rule measured: setup ALWAYS gets esi and the reloaded this edi; a/b/mode take edi, ebx, ebp in the order of their assignments inside the unk40==2 block (declaration order, init order, setup's type/form, the position of setup=0/flag=0, the tail form and inline helpers MakeCar/NewCar/MinInt change nothing). Original needs mode=esi, b=edi, a=ebx, setup=ebp (this reuses esi), i.e. setup ranked LAST. Block order b,mode,flag,a,setup gives the original's block instruction order (setup,b,mode,flag,a) but a/mode/setup rotated (35 bytes, 18 insns). Moving the a/b/mode initialisers into the branches changes the ranking (b in both branches: this=esi but b=esi, setup=edi) yet none of the 8 placements x 24 block orders gives setup=ebp with mode=esi. Open lead: what makes a variable without an entry-block definition (setup) rank first.
-// 2026-11-18: ~60 variants (decl order a,mode,b; flag=(int)setup / chained zero stores; mode=flag-derived; extra real uses of setup via ||!setup; mode/setup types; setup += forms; setup-first/mode-first decls) all stay 38 bytes or worse (39-157); mode/setup stay swapped.
-// 2026-11-17 (Claude): all 6 orders of the local-branch assignments x 4 orders of the unk40==2 block: 14-15 insns, mode/setup stay esi<->ebp swapped.
-// 2026-11-17: new Car in a local (Car* c; car = c; c->player = this) 17 -> 14 insns; ~25 more (setup/mode decl order, += setup, ternary mode, self copy, helper) keep setup/mode swapped (ebp/esi).
-// 2026-11-12: all 16 placements of the a/b/mode/flag initialisers (declaration vs both branches) tried; the declaration form (17 insns) stays best.
-// Same size and flow; VC6 gives the four live values (a, b, setup, mode) other registers
-// (original: ebx=0x501428 value, edi=0x50142c value, ebp=setup pointer, esi=mode).
-// Tried 2026-10-30 night: local declaration reorders, a/b clamp order and forms, mode/branch/zeroing restructures, Car* temp, permute -r 20 (no MATCH, best 18); register allocation of a/b/setup/mode still differs (22 insns), hand edits only reach 20-21.
-// Tried 2026-10-31 re-pass: ~20 variants (decl order, clamp forms, zeroing-store order, volatile flag, early mode=1); zeroing order setup,flag,b,mode,a gave 22->17; permute -r 40 no MATCH; a/b/setup/mode still get other registers.
+// FUNCTION: RALLYTROPHY 0x491130
+// Matches with the fakematch copy `isLocal` of `local` (register ranking mode=esi, setup=ebp, a=ebx) and the
+// unk40==2 zeroing order mode, flag, b, a, setup.
+// History: analysis/history/unk_490950.md
 void Player::FUN_00491130()
 {
     if (car || unk40 == 3) {
@@ -242,9 +237,10 @@ void Player::FUN_00491130()
         ai = new AIDriver(this);
     }
 
+    int isLocal = local; // fakematch: copy of local; gives the original's register ranking (mode=esi, setup=ebp)
     int a = DAT_00501428, b = DAT_0050142c, mode = 0, flag = 1, index;
     BYTE* setup;
-    if (local) {
+    if (isLocal) {
         index = DAT_00501424;
         setup = (BYTE*)DAT_0056b0c8 + 0x1393e4;
         mode = 1;
@@ -254,7 +250,7 @@ void Player::FUN_00491130()
         if (a > DAT_004ff5f0[index]) a = DAT_004ff5f0[index];
         setup = (BYTE*)DAT_0056b0c8 + 0x139404;
     }
-    if (unk40 == 2) { b = 0; a = 0; mode = 4; flag = 0; setup = 0; }
+    if (unk40 == 2) { mode = 4; flag = 0; b = 0; a = 0; setup = 0; }
     Car* c = new Car(setup, unk2c, index, b, flag, a, mode);
     car = c;
     c->player = this;
@@ -328,7 +324,7 @@ void Player::FUN_00491370()
     ping = 0;
     unk1a58 = 0;
     unk1a20 = 0;
-    unk1a24 = 0;
+    stageTimes = 0;
     for (int i = 0; i < 9; i++) {
         unk1884[(0x19f0 - 0x1884) / 4 + i] = 0;
     }
@@ -389,7 +385,7 @@ AiPath* Player::FUN_00491e10()
 // FUNCTION: RALLYTROPHY 0x491f70
 int Player::FUN_00491f70()
 {
-    return (&unk1a24)[unk1a50];
+    return (&stageTimes)[unk1a50];
 }
 
 #define K255 (1.0f / 255)
@@ -507,7 +503,7 @@ int Player::FUN_00491490(const void* data, int size)
         if (unk1a18 >= total) {
             int index = stage->stageCount;
             unk30 = 1;
-            (&unk1a24)[index] = msg->time;
+            (&stageTimes)[index] = msg->time;
             unk1a50 = index;
         }
         Unlock();
@@ -734,11 +730,7 @@ void Player::FUN_00491e20(Stage* stage)
     float skill = ai[rally * 8 + index + 1] * 0.01f;
     float error = ai[rally - 1] * 0.01f;
     float fatal = ai[rally + 4] * 163.84f;
-    int fatalLimit;
-    __asm {
-        fld fatal
-        fistp fatalLimit
-    }
+    int fatalLimit = FloatToInt(fatal);
     float rest = 1.0f - skill;
     int i;
     for (i = 0; i < 10; i++) {
@@ -748,17 +740,13 @@ void Player::FUN_00491e20(Stage* stage)
         if ((rand() & 0x3fff) < fatalLimit) {
             t += (float)(rand() & 0xfff);
         }
-        int rounded;
-        __asm {
-            fld t
-            fistp rounded
-        }
+        int rounded = FloatToInt(t);
         unk1884[1 + i] = rounded - rounded % 10;
         if (i > 0) {
             unk1884[1 + i] += unk1884[i];
         }
     }
-    (&unk1a24)[index] = unk1884[10];
+    (&stageTimes)[index] = unk1884[10];
 }
 
 // original: 0x491f80 is the guard-byte stub that registers the empty destructor

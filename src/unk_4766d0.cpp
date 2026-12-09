@@ -20,12 +20,15 @@ extern "C" void fun_004c1998();
 // Tried 2026-10-31 re-pass: cursor pointers declared reverse (v2,u2,v,u,normal,color) fixes the lea/register order; vx load hoisted above the guard (45->39); ~14 more variants (plain color, volatile u/v/u2, u1/v1 hoist, u0/v0 swap, for-loop) no better; original defers u/v fstp across vertices with pending 0x2c adds folded into disp (e.g. [edx-0x2c]).
 // 2026-11-16: per-vertex store order found by random-permutation hill climb (size now exact 924, 344 -> 187 bytes, 34 -> 32 insns differ).
 // Helper sweep: all four vertex-store groups are neutral; a helper for the four sprite-one stores reaches 182 bytes / 32 insns, but full-tail and combined sprite helpers are worse. Not merged (no instruction gain).
+// 2026-12-08 (steering cleanup): volatile color cursor removed (plain DWORD*): 924/924, 185 diff -> 934/924, 338 diff; the volatile store bought 10 bytes of size and 153 diff bytes, restore if the rest ever matches.
+// 2026-12-08 (cleanup pass 2, 5 compiles): color declared first / before normal, color as `vx[k].color` with an int k: 934-933 bytes, 342-351 diff, no gain over the plain pointer (338).
 // 2026-11-11: counts, owner and array pointers through this->mesh (no volatile reloads) and the tail stores in the
 // original order (unk70[2] and viewCount right after the unk60 block): 357 -> 344 bytes differ; the head now matches
 // up to the quad loop, whose FPU/store interleaving is the remaining difference.
 // 2026-11-18: double u0/v0 -> raw 95->146; double u1/v1 -> 161; u1/v1 swapped or u0 copy -> 95 (no gain); *v before *u -> 127. No stack-held-scale form applies here.
 // 2026-12-05 (rung 10): 187 -> 185 bytes (32 -> 31 insns): cursor increments in the order color, normal, u, v, u2, v2 (the original's last add group, SnowFall's order); the increment order is a strong lever (other orders 512-655). Evidence: 1.00 loop byte-identical (pure shape). u1/v1 declared at the loop top (before vertex 0) gives the original's x87 sequence EXACTLY (fst u1 / fstp v1 spills before vertex 0's u/v), but every integer-store order tried with it scores worse (best 314, ~200-variant climbs, volatile or not). Indexed `vx[k].f` + `k++` per vertex makes the six IVs itself (lea order = reverse first use; colour first gives the original lea order) but hoists adds two-three vertices ahead (disp -0x58/-0x84, 921-947 bytes); SetN helper on the normal, per-store increments (SnowFall form), FillRainVerts forceinline helper (neutral), u1/v1 inline/at other positions: no gain. ebp=0 CSE ends at vertex 2's u copy: in the source, n2 precedes u2 and U2/V2 follow it.
 // 2026-12-06 (rung 10, CullSphere/inline-member lever): not applicable as such: the ctor never touches 0xb8..0xcc (the base ctor call sets it; Init's bounds/flags copy is already exact). Inline EffectVertex member setters (SetFlat with three body orders) on `vx[k++]`, `vx++` and `vx[i * 4 + n]`: 807-1093 bytes, 735+ differ (VC6 keeps one vertex pointer; only per-field cursors give the original's six IVs). Hill climb over per-cursor increment positions inside each vertex plus the u1/v1 declaration positions (40 rounds x 8): 185 -> 178 only with scattered increments and z/y/x normal orders; not kept (no structure, worse to read).
+// 2026-12-09 (rung 2, ~100 compiles, insdiff --norm 79 +/- lines before and after): the 10-byte gap is encoding only (243 vs 242 insns): the original keeps the zero in ebp longer, so vertex 1-2 zero stores are `mov [x],ebp` where ours are `mov [x],0` imm32. EH map and call sequence fine (base ctor is the same call). Random per-field increment positions (inline after each store vs grouped) and shuffled statement orders per vertex, u1/v1 at loop top or before vertex 1 (~100 scripted variants): best 93-96, none below 79.
 WindowRain::WindowRain(int count)
 {
     drops = 0;
@@ -61,7 +64,7 @@ WindowRain::WindowRain(int count)
         float* v = &vx[0].v;
         float* u = &vx[0].u;
         float* normal = &vx[0].normal.x;
-        volatile DWORD* color = &vx[0].color;
+        DWORD* color = &vx[0].color;
         do {
             float u0 = (float)(i & 3) * 0.0625f + 0.75f;
             float v0 = (float)((i >> 2) & 3) * 0.0625f + 0.75f;

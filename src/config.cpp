@@ -45,6 +45,13 @@ struct ConfigStringErase {
 // do-while with a pre-test, c-first vs inQuote-first branch order (407 but different layout), twin Assign() for the
 // literal -> string of either throw (size 1051/1064, wrong half: the original's call is the m_message copy inside
 // file_error's ctor, which a twin cannot reach). Left: inQuote lands in ebx/string in edi (swapped), 18-byte copy.
+// 2026-12-09 (rung 2, ~55 compiles): scanning DAT_00507e84[pos] with pos itself as the cursor (`while (DAT[pos]) { c = DAT[pos++]; ... }`)
+// gives the original's loop exactly (insdiff --norm 57 -> 28 lines, 413 -> 272 differing; size 1103 -> 1106, the unused `p` is gone). Left: only
+// the last string temp (the m_filename -> std::string of the SECOND throw) is an assign(s, n) call in the original, inline here (+34 bytes).
+// Probes show VC6's budget cuts sites from the end in AST order (two probes in the loop cut the FIRST throw's filename temp, never the second's),
+// so the original is not a plain budget shift. No gain: Probe() calls at 1-4 positions, one/two/three-level inline add helpers, explicit
+// std::string(m_filename) / named msg / named filename locals, Str() wrappers, ThrowMissing() helper (not expanded: 855 bytes), real erase()
+// (857 bytes: its expansion eats the budget, hence the twin), `m_value.append(1, c)`, for(;*p;) / c = *p; p++ loop forms.
 // 2026-12-05 (debug-log lever): not applicable. The 1.00 logger sites here are all file_error's "file error: %s %s", which 1.01 still calls (empty FUN_00402c90, already in the header ctor); no compiled-out log to restore.
 void Config::ParseString(ConfigStringEntry* entry)
 {
@@ -54,9 +61,8 @@ void Config::ParseString(ConfigStringEntry* entry)
         throw file_error(m_filename, "missing string\n");
     }
     ((ConfigStringErase*)&entry->m_value)->Erase(0, std::string::npos);
-    const char* p = &DAT_00507e84[pos];
-    while (*p) {
-        char c = *p++;
+    while (DAT_00507e84[pos]) {
+        char c = DAT_00507e84[pos++];
         if (c == '"') {
             if (inQuote) {
                 return;
@@ -412,6 +418,14 @@ typedef void Inst_408ef0();
 // (direct/non-inlined use, g_plus, top-of-file use, a try/catch template before op+ in source: all still last). With
 // code before the includes (no PCH) op+1 follows _Copy and is EXACT, but every inline-dependent function breaks. Needs
 // the original's emission order (non-template header inlines after the function templates), not a body change.
+// 2026-12-08 (n3, ~12 compiles, NOT MERGED): exact only with an invented class. Header inlines are emitted in header declaration order (file_error ctor,
+// ~ConfigEntry, ConfigEntry::_G...) before the function templates; a header-inline virtual function with try/catch
+// declared after ConfigEntry (TH in statement_reader.h, referenced by MakeTH at the end of this file) becomes the predecessor of op+
+// and the epilogues are cloned (347 bytes). A real original counterpart is unknown. Rejected at review: TH/MakeTH add code
+// with no counterpart in the game; the lead is a REAL header inline with a catch declared after ConfigEntry.
+// 2026-12-09 (rung 7, 0 compiles): types already right. The VC6 <string> template is `basic_string(_L) += _R` for operator+(const _E*, const basic_string&)
+// (the overload used by `c + s`; (const string&, const char*) is 0x409130, which matches). calls.py shows the same call set as the original
+// (_Grow x2, _Eos, _Xlen, assign(str,pos,n) out of line); the only delta is the 19-byte cloned epilogue (operator_delete at +0x13e vs +0x12b), so no type or overload change can help.
 // SYMBOL: ??Hstd@@YA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@0@PBDABV10@@Z
 // operator+(const char*, const string&)
 typedef void Inst_408fd0();

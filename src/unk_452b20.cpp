@@ -418,10 +418,12 @@ struct H_Matrix {
     void SetIdentity()
     {
         m[1] = m[2] = m[3] = 0.0f;
-        m[4] = m[6] = m[7] = 0.0f;
-        m[8] = m[9] = m[11] = 0.0f;
+        m[6] = m[7] = 0.0f;
+        m[9] = m[11] = 0.0f;
         m[12] = m[13] = m[14] = 0.0f;
         m[0] = m[5] = m[10] = m[15] = 1.0f;
+        m[4] = 0.0f;
+        m[8] = 0.0f;
     }
     void FromAxisAngle(const Vec3* axis, float angle); // 0x4b5760
     void Concat(const H_Matrix* other);                // 0x4b55e0 (thiscall, ret 4)
@@ -670,6 +672,24 @@ inline void H_Normalize1(float* v)
     float inv = 1.0f / len; v[0] = v[0] * inv; v[1] = (1.0f / len) * v[1]; v[2] = (1.0f / len) * v[2];
 }
 
+// Same scaling with the squares summed x, z, y (part2020) and z, y, x (part2024).
+inline void H_NormalizeXZY(float* v)
+{
+    float s = v[0] * v[0];
+    s = v[2] * v[2] + s;
+    s = v[1] * v[1] + s;
+    float len = (float)sqrt(s);
+    v[0] = v[0] * (1.0f / len); v[1] = (1.0f / len) * v[1]; v[2] = (1.0f / len) * v[2];
+}
+inline void H_NormalizeZYX(float* v)
+{
+    float s = v[2] * v[2];
+    s = v[1] * v[1] + s;
+    s = v[0] * v[0] + s;
+    float len = (float)sqrt(s);
+    v[0] = v[0] * (1.0f / len); v[1] = (1.0f / len) * v[1]; v[2] = (1.0f / len) * v[2];
+}
+
 // NONMATCHING: RALLYTROPHY 0x453940
 // Logic complete (5010 of 5036 bytes; 3310 differing bytes). The trunk and hood angles now match the target's register
 // Pass 2026-11-13: insdiff lines 489->229, size 5077->4994 (orig 5036): H_Normalize tail as v[0]*(1/len), (1/len)*v[1], (1/len)*v[2] (indicators match; H_Normalize1 keeps inv local for v[0]); part2020/2024 build the difference as block-local H_V3 dir2 = B - A (result written in place, no copy into a function-scope dir); part2020 A first then A.x -= t before A.z. Still differs: A/B frame offsets (orig A=-0x50, B=-0x40 with 4-byte gap; a pad subclass did not help), sum-chain scheduling (mov/faddp order), hood m[9] = -m[6] reload (fstp;fld;fchs), the first Normalize1 extra fld st(0).
@@ -678,6 +698,9 @@ inline void H_Normalize1(float* v)
 // the 12-byte frame/rotation-local displacement, three inline normalisations, and offset-add operand order.
 // Tried 2026-10-30 night: 336->282 insns via A/B declared B-first and the second dir via a dir2 temp copy (adds the original's extra 12-byte frame slot, but also an extra copy: 5064 vs 5036 bytes); dummy locals, dir-first, loc/d swap, acc/w reorders did nothing; still differs: hole above loc, inlined normalise schedule, x/y order of lenSq.
 // 2026-12-05 (math.h f-wrapper sweep): cosf/sinf/sqrtf/powf over 13 sites (all, singles, greedy): best 3298 -> 3297 bytes but insdiff 229 -> 245; not kept.
+// 2026-12-08 (rung 3): part2020/2024 normalise via H_NormalizeXZY/ZYX (tail now fmul st,st(1) like the original), A copied and A.x -= t before B (fld hoisted after A.x copy): insdiff 364 -> 355 lines, 3298 -> 3297 bytes, size 4994 -> 5002 (orig 5036). Size gap is frame layout: the original frame is 0x11c (ours 0x110); loc sits at -0x64, w at -0x5c, d at -0x88 (disp32 refs, ~27 bytes) with a 20-byte unreferenced hole; a 16-byte pad subclass for A/loc reproduced A=-0x50/B=-0x40 but not the rest (steering, dropped); function-scope dir for the second block adds a copy (+53 bytes). Hood m[9] fstp;fld;fchs reload still open.
+// 2026-12-08 (iteration 85, frame probe): inline-budget probes (1-32 Probe() calls at the start or end) change nothing, so the gap is not expansions. The unwind map (ehmap) puts loc/w/A/B at -0x68/-0x5c/-0x50/-0x40: `w` is a part201c-scope local (not a sibling block that shares A's slot), so the `{ }` around the w block is gone (frame 0x110 -> 0x11c, size 5002 -> 5038, differing 3297 -> 3165); hood `m[9] = s; m[6] = -s` and SetIdentity writing m[4]/m[8] last (original order) reach 5036 bytes / 2680 differing. Still differs: the original loads A.x first and holds `A.x - t` across the A/B copies, loc/w slots swapped (orig loc -0x68, w -0x5c; ours loc -0x5c, w -0x68 after ~20 layouts incl. 16-byte pads on A/B/loc/w and block nesting), hood m[9] = -m[6] reload (fstp;fld;fchs), the first Normalize1 extra fld st(0).
+// 2026-12-09 (iteration 97, rung 1, structural): 2680 -> 752 differing bytes at 5036 (dir row stored per element `q->matrix.m[8] = dir2.x` so VC6 reuses esi=&q->matrix like the original, the cast struct copy took its own lea; A.x -= t after the A/B copies and z stores; `(loc.x * gain1) + keep1 * ...` parentheses; driver `angle` declared before `tmp`), then `w` built in place with wb stored in w.z (the original keeps wb in w.z's slot): loc/w frame slots now the original's (-0x68/-0x5c), size 5032 / 3309 positional bytes but unjunked insdiff 144 -> 78 lines (tools/insdiff.py --norm reads 202 -> 402 only because difflib autojunk misaligns the two part2020/2024 blocks). Size gap fully explained: the hood `m[9] = -m[6]` reload (original +8: fchs;fstp;fld;fchs) and the driver normalise `fld st(0)`/`fstp st(0)` inv copy (ours +4). VC6 forwards the m[6] store in every form tried (pointer, accessor At/operator(), chained `-(m[6] = -s)`, double s, inline SetRotX(c, s), even a volatile read). ~216 normalise expression combos (inv local/CSE, *=, param helper, double): none gives v0 `fld v0; fmul st,st(1)` with v1/v2 CSE style. Left: those two, A.x fld hoisting above the copies (original loads A.x right after its copy), H_Cross pointer-store order.
 void Car::FUN_00453940(float k)
 {
     H_Car* V = (H_Car*)this;
@@ -745,8 +768,8 @@ void Car::FUN_00453940(float k)
         float c = (float)cos(angle);
         float s = (float)sin(angle);
         m.m[5] = c;
+        m.m[9] = s;
         m.m[6] = -s;
-        m.m[9] = -m.m[6];
         m.m[10] = c;
         V->hood->matrix.Multiply(&V->hoodMatrix, &m);
     }
@@ -792,8 +815,8 @@ void Car::FUN_00453940(float k)
         H_Cross(&up.x, &basis.m[8], &basis.m[0]);
         H_Normalize1(&basis.m[0]);
         H_Cross(&basis.m[8], &basis.m[0], &basis.m[4]);
-        H_Matrix tmp;
         float angle = steer * 1.5707964f;
+        H_Matrix tmp;
         tmp.FromAxisAngle(&fwd, angle);
         tmp.m[12] = o->matrix.m[12];
         tmp.m[13] = o->matrix.m[13];
@@ -928,9 +951,9 @@ scaled:
     loc.z = d.z * V->body->m[10];
     loc.z = d.y * V->body->m[9] + loc.z;
     loc.z = d.x * V->body->m[8] + loc.z;
-    V->vec20ac.x = loc.x * gain1 + keep1 * V->vec20ac.x;
-    V->vec20ac.y = loc.y * gain1 + keep1 * V->vec20ac.y;
-    V->vec20ac.z = loc.z * gain1 + keep1 * V->vec20ac.z;
+    V->vec20ac.x = (loc.x * gain1) + keep1 * V->vec20ac.x;
+    V->vec20ac.y = (loc.y * gain1) + keep1 * V->vec20ac.y;
+    V->vec20ac.z = (loc.z * gain1) + keep1 * V->vec20ac.z;
     V->vec20b8.x = loc.x * gain2 + keep2 * V->vec20b8.x;
     V->vec20b8.y = loc.y * gain2 + keep2 * V->vec20b8.y;
     V->vec20b8.z = loc.z * gain2 + keep2 * V->vec20b8.z;
@@ -952,19 +975,15 @@ scaled:
             H_Part* q = V->part2020;
             H_Vec A(q->pos);
             H_Vec B(q->pos);
-            A.x -= t;
             A.z = q->boxMin;
             B.z = q->boxMax;
+            A.x -= t;
             A.y = A.y - loc.y * 0.024f;
             H_V3 dir2 = B - A;
-            float lp = dir2.x * dir2.x;
-            lp = dir2.z * dir2.z + lp;
-            lp = dir2.y * dir2.y + lp; // original: (x*x + z*z) + y*y
-            float inv = 1.0f / (float)sqrt(lp);
-            dir2.x = dir2.x * inv;
-            dir2.y = dir2.y * inv;
-            dir2.z = dir2.z * inv;
-            *(H_V3*)&q->matrix.m[8] = dir2;
+            H_NormalizeXZY(&dir2.x);
+            q->matrix.m[8] = dir2.x;
+            q->matrix.m[9] = dir2.y;
+            q->matrix.m[10] = dir2.z;
             H_Cross(&up.x, &dir2.x, &q->matrix.m[0]);
             H_Cross(&dir2.x, &V->part2020->matrix.m[0], &V->part2020->matrix.m[4]);
             V->part2020->pos.z = V->part2020->pos.z - loc.z * 0.008f;
@@ -972,42 +991,39 @@ scaled:
         }
         if (V->part2024) {
             H_Part* q = V->part2024;
-            H_Vec B(q->pos);
             H_Vec A(q->pos);
+            H_Vec B(q->pos);
             A.z = q->boxMin;
-            A.x -= t;
             B.z = q->boxMax;
+            A.x -= t;
             A.y = A.y - loc.y * 0.024f;
             H_V3 dir2 = B - A;
-            float lq = dir2.z * dir2.z;
-            lq = dir2.y * dir2.y + lq;
-            lq = dir2.x * dir2.x + lq; // original: (z*z + y*y) + x*x on the dir slots
-            float inv = 1.0f / (float)sqrt(lq);
-            dir2.x = dir2.x * inv;
-            dir2.y = dir2.y * inv;
-            dir2.z = dir2.z * inv;
-            *(H_V3*)&q->matrix.m[8] = dir2;
+            H_NormalizeZYX(&dir2.x);
+            q->matrix.m[8] = dir2.x;
+            q->matrix.m[9] = dir2.y;
+            q->matrix.m[10] = dir2.z;
             H_Cross(&up.x, &dir2.x, &q->matrix.m[0]);
             H_Cross(&dir2.x, &V->part2024->matrix.m[0], &V->part2024->matrix.m[4]);
             V->part2024->pos.z = V->part2024->pos.z - loc.z * 0.008f;
             H_AddPos(&V->part2024->pos, &V->iniOffset);
         }
-        {
-            float wa = loc.x * -0.3f;
-            float wb = loc.z * -0.2f;
-            float n = (float)sqrt(wb * wb + wa * wa + 1.0f);
-            float inv = 1.0f / n;
-            H_Vec w(wa * inv, inv, wb * inv);
-            H_Matrix tmp;
-            H_Cross(&w.x, &fwd.x, &tmp.m[0]);
-            tmp.m[4] = w.x;
-            tmp.m[5] = w.y;
-            tmp.m[6] = w.z;
-            H_Cross(&tmp.m[0], &tmp.m[4], &tmp.m[8]);
-            float angle = V->steer * -0.2617994f;
-            p->matrix.FromAxisAngle(&up, angle);
-            p->matrix.Concat(&tmp);
-        }
+        H_Vec w;
+        float wa = loc.x * -0.3f;
+        w.z = loc.z * -0.2f;
+        float n = (float)sqrt(w.z * w.z + wa * wa + 1.0f);
+        float inv = 1.0f / n;
+        w.x = wa * inv;
+        w.y = inv;
+        w.z = inv * w.z;
+        H_Matrix tmp;
+        H_Cross(&w.x, &fwd.x, &tmp.m[0]);
+        tmp.m[4] = w.x;
+        tmp.m[5] = w.y;
+        tmp.m[6] = w.z;
+        H_Cross(&tmp.m[0], &tmp.m[4], &tmp.m[8]);
+        float angle = V->steer * -0.2617994f;
+        p->matrix.FromAxisAngle(&up, angle);
+        p->matrix.Concat(&tmp);
     }
     this->FUN_00454d10();
     if (V->lamps.Size() != 0) {

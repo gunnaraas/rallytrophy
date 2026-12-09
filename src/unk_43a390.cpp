@@ -502,16 +502,19 @@ void Screen1378::Layout()
 // Tried 2026-10-30 night: dropped the sx/sy locals (original reads DAT_0056aea8/ac fresh for each of the 12 products and stores scaleX/Y first, before loading text), net-> reloads instead of a race local (size 4949->5002 vs 5003, but VC6 then adds a push ebp/and esp,-8 frame the original lacks), z=0 volatile register, this volatile, Bal(1) sweeps, volatile net reloads; still differs: original keeps this in ebp, 0 in ebx, frame 0xb8 vs our 0xac, and ~900 insns differ by alignment drift so no variant scored better.
 // Tried 2026-11-01 re-pass: sx/sy products read the globals directly in original slot order (54 first), scale stores via locals (fld/fstp as original), `Screen1378* volatile self = this` used for net (lobby race), m_selected and DrawCursor only: 908->696 insns differ (built 5029 vs 5003); still differs: this kept in ebp by the original, frame 0xb8 vs ours, x0 slot shared with colD in the original, ~700 insns drift.
 // Pass 2026-11-13: lobby snapshot loop indexed (entries[i], state in a local), session fields reread via DAT_0056b0b8->, status width in a float temp, per-case Print in the button switch, SetScale for the two scale restores (Color white kept): 912 -> 880 insns differ, 4960 -> 5033 bytes (orig 5003); still differs: this in ebp and zero pooled in ebx before the line ctor (original j lives in memory), frame 0xb8 vs 0xa8.
+// Pass 2026-12-08 (rung 3): `net->` reloads in the lobby snapshot (no race local: its spill slot is gone), per-element uv/pos stores in source order instead of chained `a.x = b.x = v` (the original copies floats as dword moves and rereads icon fields), sx/sy locals kept: 5033 -> 5019 bytes, 3423 -> 3343 differing, frame 0xac -> 0xa8 (orig 0xb8). Cause of the rest: the original pools zero in ebx (`xor ebx,ebx` before the line ctor, 19 `push ebx`, count/i/EH state stores), keeps text in edi and this in ebp, so it needs 3 more spill slots; ours pushes 32 immediate zeros (about 20 bytes) and spills text. A zero-valued loop counter declared at the top (`int k = 0; ... for (; k < count; ...)`) does pool zero but into edi (text is spilled, size 5009 but 3384 differing, frame 0xac), so not adopted; z=0 locals fold to immediates, `volatile` adds reloads, text via game->text, m_game-> and status-at-top did not move it either.
+// Pass 2026-12-08 (probe method, no change): Probe() sweeps (2-25 discarded inline calls at the start, before Lock, before the session rows, before the status switch/buttons, at the end) leave 5019/3343 unchanged (25 before status/buttons only 5015/3319), so the function is not short of inline expansions: the gap is register allocation only. Top-declared `int j = 0` (button loop) pools zero into edi as well (5023/3402; declaration position, char/short type irrelevant), a second `big` local in the lobby block 5028/3371, `big` re-read at the end 5041/3469.
 // The session rows follow target-observed order (including the separate 0x133 row), both first-row append calls,
 // and all 21 _Grow / 13 _Eos boundaries; register/frame scheduling remains. Evidence:
 // ev_d0320ad31102fdbe186138a6333006379715eb281e74b440e51f34d3f4d12b57.
+// Pass 2026-12-09 (rung 2, ~40 compiles, no change kept): non-volatile `self = this` alias (folds, byte-identical), text declared inside the BeginScene block / after vf38 (5016/3362, insdiff 1446 -> 1401), game/text/big re-reads per phase, text via game->text, n-local for count, net local, sel/unk2c locals, count=0 at the top, no sx/sy locals, swapped big/text loads: none reaches 5003. `std::string line` moved into the lobby block drops insdiff to 1143 (5011) but removes the original's unconditional ctor/_Tidy at the top, so it is rejected as a structure change. Allocation order in the original is esi=game, edi=text, ebx=pooled zero, ebp=this with this/text/big also stored to home slots; ours spills text and this whenever zero is pooled. Follow-up (~80 compiles total): kept `text` declared inside the BeginScene block (5016/3364, insdiff 1401) and the lobby loop counter `i` declared first in the function and used by `for (; i < count; i++)` (5009/3354, insdiff 1394; the loop now keeps its counter in memory like the original). Raw insdiff hunks past the prologue are mostly zero pooling (original cmp/mov with ebx, ours test/immediate) and this-in-ebp vs ebx; the string append region has the original's call sequence. Still open: ebx zero + ebp this.
+// 2026-12-09 (rung 2 continued, ~80 compiles total, merged): text declared inside the BeginScene block, and the lobby loop counter `int i = 0` declared first in the function (the loop is `for (; i < count; i++)`; i lives at [esp+0x20] as in the original loop): 5019 -> 5009 bytes (orig 5003), insdiff 1446 -> 1394, differing 3343 -> 3354. Left: the original keeps a pooled zero in ebx through the first rows (cmp ecx,ebx / push ebx) and this in ebp (ours ebx); the string-append hunks already have the original call sequence.
 // original: FUN_0043b1d0 (vtable slot 3, Draw)
 void Screen1378::Slot3(int noPresent)
 {
-    Screen1378* self = this;
+    int i = 0; // lobby loop counter, declared first: keeps its zero in a register through the first rows
     MenuGame* game = m_game;
     TextRenderer* big = *(TextRenderer**)((BYTE*)game + 0x1390bc);
-    TextRenderer* text = game->text;
     float sx = DAT_0056aea8;
     big->scaleX = sx;
     float sy = DAT_0056aeac;
@@ -524,6 +527,7 @@ void Screen1378::Slot3(int noPresent)
     std::string line;
     game->UpdateVideo();
     if (DAT_0056b0ac->BeginScene()) {
+        TextRenderer* text = game->text;
         DAT_0056b0ac->vf38(0);
         game->DrawVideo(0);
         text->scaleX = DAT_0056aea8 * 2.0f;
@@ -543,22 +547,21 @@ void Screen1378::Slot3(int noPresent)
         count = 0;
         if (DAT_0056b0b8->GetStatus() == 1) {
             // Snapshot the players under the session lock.
-            NetRace* race = self->net;
-            race->Lock();
-            count = race->m_players.size();
-            for (int i = 0; i < count; i++) {
-                Player* p = race->m_players[i];
+            net->Lock();
+            count = net->m_players.size();
+            for (; i < count; i++) {
+                Player* p = net->m_players[i];
                 LobbyEntry* out = &entries[i];
                 strcpy(out->name, p->name);
                 out->unk20 = p->unk20;
                 int st = p->state;
                 out->state = st;
-                out->ping = race->GetLatency(p);
+                out->ping = net->GetLatency(p);
                 if (st == 2) {
                     out->unk28 = p->unk2c;
                 }
             }
-            race->Unlock();
+            net->Unlock();
             big->SetColor(ColorArg(0xff000000));
             float ly = rowTop + lineH;
             big->scaleX = DAT_0056aea8 * 1.5f;
@@ -570,16 +573,24 @@ void Screen1378::Slot3(int noPresent)
                 HudPoint uv[4];
                 HudPoint pos[4];
                 Color col(0xffffffff);
-                uv[0].x = uv[3].x = icon->left;
-                uv[0].y = uv[1].y = icon->top;
-                uv[1].x = uv[2].x = icon->right;
-                uv[2].y = uv[3].y = icon->bottom;
+                uv[0].x = icon->left;
+                uv[0].y = icon->top;
+                uv[1].x = icon->right;
+                uv[1].y = icon->top;
+                uv[2].x = icon->right;
+                uv[2].y = icon->bottom;
+                uv[3].x = icon->left;
+                uv[3].y = icon->bottom;
                 float x1 = DAT_0056aea8 * icon->width * 0.5f;
                 float hh = DAT_0056aeac * icon->height * 0.5f; // original: rounded to a float slot before + ly
-                pos[0].x = pos[3].x = x0;
-                pos[0].y = pos[1].y = ly;
-                pos[1].x = pos[2].x = x1 + x0;
-                pos[2].y = pos[3].y = hh + ly;
+                pos[0].x = x0;
+                pos[0].y = ly;
+                pos[1].x = x1 + x0;
+                pos[1].y = ly;
+                pos[2].x = x1 + x0;
+                pos[2].y = hh + ly;
+                pos[3].x = x0;
+                pos[3].y = hh + ly;
                 ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);
                 big->Print(DAT_0056b0ac, colA, ly, e->name, 0, 1.0f, 1.0f);
                 big->Printf(DAT_0056b0ac, colD, ly, "%i", e->ping);
@@ -665,7 +676,7 @@ void Screen1378::Slot3(int noPresent)
         ((MenuGame*)DAT_0056b0c8)->FUN_00435b60(1, 2, 1, 1, 0, -1.0f);
         for (int j = 0; j < 3; j++) {
             Color col(0);
-            col.value = (j == self->m_selected) ? DAT_00508c0c : DAT_00508c04;
+            col.value = (j == m_selected) ? DAT_00508c0c : DAT_00508c04;
             text->color = col.value;
             switch (j) {
             case 0:
@@ -685,7 +696,7 @@ void Screen1378::Slot3(int noPresent)
             }
             by += DAT_0056aeac * 42.0f;
         }
-        self->DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
+        DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
         DAT_0056b0ac->EndScene();
         if (noPresent != 1) {
             DAT_0056b0ac->Present();

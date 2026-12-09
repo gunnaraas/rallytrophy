@@ -24,6 +24,12 @@ struct S414List {
 #include <string>
 struct StMsg {
     StMsg(const std::allocator<char>& a = std::allocator<char>()) : alloc(a) { ptr = 0; len = 0; res = 0; }
+    // basic_string(first, last): the iterator-range constructor (assign(first, last) = replace(begin(), end(), ...))
+    StMsg(const char* first, const char* last, const std::allocator<char>& a = std::allocator<char>()) : alloc(a)
+    {
+        ptr = 0; len = 0; res = 0;
+        Format(begin(), end(), first, last);
+    }
     ~StMsg();
     void Freeze();
     char* begin() { Freeze(); return ptr; }

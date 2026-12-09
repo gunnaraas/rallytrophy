@@ -7,11 +7,12 @@ extern void* __cdecl S10Alloc(int bytes);   // 0x4c1276
 extern void __cdecl S10Free(void* p);       // 0x4bd000
 
 // FUNCTION: RALLYTROPHY 0x416240
-void* S10Stage::SoundForRoll(int i)
+// Surface sound slot i of the stage (0..15), or null when out of range.
+S10Sound* S10Stage::SoundForRoll(int i)
 {
-    void* r = 0;
+    S10Sound* r = 0;
     if (i >= 0 && i < 0x10) {
-        r = (char*)this + i * 0x2c + 0x2108;
+        r = &sounds[i];
     }
     return r;
 }
@@ -44,6 +45,7 @@ S10Zone* S10Stage::FindZone(float* p)
 struct S10Raw { int d[16]; int a; int b; };
 
 // FUNCTION: RALLYTROPHY 0x416d40
+// Copy-constructs a 0x48-byte record from b into a (no-op for a null a).
 void __cdecl S10Copy(S10Rec* a, const S10Rec* b)
 {
     if (a) {
@@ -111,6 +113,7 @@ typedef void (S10ElemVec::*S10ElemInsert)(S10Elem*, unsigned int, const S10Elem&
 S10ElemInsert g_s10ElemInsert_416a40 = &S10ElemVec::insert; // the address-of forces the out-of-line instance
 
 // FUNCTION: RALLYTROPHY 0x416df0
+// Stores the argument in the first word of the base.
 StageBase::StageBase(int a)
 {
     pad[0] = a;
@@ -126,15 +129,17 @@ StageBase::~StageBase()
 }
 
 // FUNCTION: RALLYTROPHY 0x416e70
+// Writes the save block: version 0x204, the word at +0x13f0 and the 0x200 bytes at +0x13f8.
 void S10Stage::Save(File* f)
 {
-    int v = 0x204;
-    f->Write(&v, 4);
-    f->Write((char*)this + 0x13f0, 4);
-    f->Write((char*)this + 0x13f8, 0x200);
+    int version = 0x204;
+    f->Write(&version, 4);
+    f->Write(&saveHead, 4);
+    f->Write(saveBlock, 0x200);
 }
 
 // FUNCTION: RALLYTROPHY 0x416ec0
+// Loads the save block (word + 0x80 words) written by S10Stage::Save.
 void Stage::FUN_00416ec0(void* data)
 {
     int* s = (int*)data;
@@ -144,6 +149,7 @@ void Stage::FUN_00416ec0(void* data)
 }
 
 // FUNCTION: RALLYTROPHY 0x416ef0
+// Sets the stage mode (+0x13ec); mode 1 also clears +0x13f0, modes 1 and 2 clear +0x13f4.
 void Stage::FUN_00416ef0(int mode)
 {
     int* b = (int*)this;

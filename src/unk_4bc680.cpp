@@ -13,6 +13,7 @@ template class std::vector<void*>;
 typedef void Generated_4bc680();
 
 // FUNCTION: RALLYTROPHY 0x4bc8b0
+// Frees the held string.
 CStr::~CStr()
 {
     operator delete(p);
@@ -23,7 +24,7 @@ void CStr::Set(const char* s)
 {
     operator delete(p);
     if (s == 0) {
-        p = (char*)operator new(1);
+        p = (char*)operator new(1); // cast: operator new returns void*
         *p = 0;
         return;
     }
@@ -38,6 +39,7 @@ const char* CStr::Get()
 }
 
 // FUNCTION: RALLYTROPHY 0x4bc970
+// Reserves 0x4000 entries in each of the three lists.
 DrawQueueX::DrawQueueX()
 {
     one = 1;
@@ -48,11 +50,12 @@ DrawQueueX::DrawQueueX()
 }
 
 // FUNCTION: RALLYTROPHY 0x4bcb50
+// Draws the sorted opaque list (a) and the transparent list (b) in lockstep, switching texture/matrix on change, then clears both.
 void DrawQueueX::Flush(QDevice* device, int flag)
 {
     if (a.size() > 0)
         qsort(&a[0], a.size(), 4, DrawCompare);
-    int curMat = 0;
+    QMatrixOwner* curMat = 0;
     int curKey = 0;
     int na = a.size();
     int nb = b.size();
@@ -66,10 +69,10 @@ void DrawQueueX::Flush(QDevice* device, int flag)
                 curKey = it->key;
                 device->SetTexture(curKey);
             }
-            if (it->matrix != (void*)curMat) {
-                curMat = (int)it->matrix;
+            if (it->matrix != curMat) {
+                curMat = it->matrix;
                 if (curMat)
-                    device->SetMatrix2((char*)curMat + 0x60, 1);
+                    device->SetMatrix2(curMat->world, 1);
                 else
                     device->SetMatrix(1);
             }
@@ -89,6 +92,7 @@ void DrawQueueX::Flush(QDevice* device, int flag)
 }
 
 // FUNCTION: RALLYTROPHY 0x4bce80
+// Draws and clears the overlay list (c), recording how many items it held.
 void DrawQueueX::Begin(QDevice* device)
 {
     unsigned n = c.size();

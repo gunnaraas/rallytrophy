@@ -46,7 +46,7 @@ struct ColTriRaw {
     int pad14;
     float n[3];                  // 0x18
     float d;                     // 0x24
-    void* v[3];                  // 0x28
+    int v[3];                    // 0x28
     int e[3];                    // 0x34
 };
 struct V3D { float x, y, z; float* Sub(float* out, const float* o) const; }; // 0x414330, returns its out pointer
@@ -58,6 +58,8 @@ struct LV { int pad; float x, y, z; LV() {} ~LV() {} };
 struct LT { char pad[0x40]; LT() {} ~LT() {} };
 struct LL { float x, y, z; LL() {} ~LL() {} };
 
+// tris[i] re-read through this->tris (the original reloads it after SetTriple/Sub/X87Cross).
+#define TR (((ColTriRaw*)tris)[i])
 // Edge-table insert, unrolled three times in the original (no k loop).
 #define EDGE(K, LO, HI) { \
             EdgeEnt* e = (EdgeEnt*)(table + remap[LO] * 3); \
@@ -72,31 +74,33 @@ struct LL { float x, y, z; LL() {} ~LL() {} };
 // Rung 10 2026-12-06 (Sonnet): 1932 -> 1442 differing bytes (2345 -> 2350 of 2386). Tri filter: remap stores read tp->a/b/c (orig [edi+4..0xc], not st[i]), `tp = VM->tris` loaded separately from st, p3 declared inside the second if and p1 after the p2 y/z bit copies (orig computes them lazily), edge 1 min/max as if (b < c) {..} else {..}, V/W locals for verts/wverts with nVerts cached in `nv`. Open: orig caches nVerts in edi (nVerts temp then wverts share edi, V on stack) while ours gives edi to V; orig keeps `table` in ebx and `this` in [ebp-0x10] in the edge loop; this ctor does not exist in 1.00 (v100.py: none).
 // Tried 2026-11-01 re-pass: plain zeroing loops + no volatile mesh reload + volatile zero reg z improved 591->557 insns differ (2529->2489 bytes); memset, tri cursor, srcV hoist, z in loops, volatile p2.y/z all worse or equal; plateau far from 10 so no permuter.
 // Tried 2026-10-31: memset zeroing, LV/LT/LL vector-ctor new[], volatile reload of the mesh param (VM), per-iteration verts reload, size CSE (630->591 insns); still differs: original keeps 0 in esi, frame 0x74 vs ours 0x80, and the tri-filter keeps p2.y/z in stack temps; Vec3-copy and EH-state variants all landed worse.
+// 2026-12-08 (k2, size gap): re-deriving `tr = (ColTriRaw*)tris + i` after X87Cross in the normalise branch (orig reloads this->tris there, esi recomputed) 2350 -> 2389 bytes, 1442 -> 1393 differing; no effect: V/W as locals or members, nv via unsigned/copy/helper/const, nv in later loops, W declared early (orig keeps nVerts+wverts in edi, ours reloads [ebx] for the cookie and CSEs the size into a stack temp); worse: nVerts directly in new[] (1634), count as local loop counter (1540), tn temp pointer (1445). NOT MERGED (merge review 2026-12-08): the whole gain comes from the redundant `tr = (ColTriRaw*)tris + i;` re-assignment after X87Cross (steering in a non-exact function; without it 2350/1442; a named `float* n = tris[i].n` normal pointer gives 2410/1428). Lead: the original reloads this->tris after the cross product.
+// 2026-12-09 (rung 2, w4): 2350 -> 2394 bytes (orig 2386), 1442 -> 1437 differing, insdiff --norm 380 -> 277 lines. Plain-code changes: loop counters scoped per loop (`{ int i; for ... }`, this/srcT frame slots now match the original at ebp-0x10/-0x14), srcT without the srcT0 copy, post-cross code reads `tris[i]` (TR) like the 0x41a890 sibling, normal via `float* n = tr->n` before the Sub calls, a/b/c and ia/ib/ic read in orders that fix the first-loop register order, u (dtor) / w (plain) swapped to the original's EH layout, edge insert `id = next; e->id = id; ... next++`, ColTriRaw.v ints. Open: tr lives in edi (orig esi, a copy `mov edi,esi` after the lea), b stays on the stack (orig ebx), nVerts/V/W in edi (orig nv edi, W edi), table in [ebp-0x3c] and this in [ebp-0x10] in the edge loop. No gain: pa/pb/pc as expressions, TR for SetTriple/radius/stores (worse, 380-520), *to=1 order, nv direct, W declared first.
+// Merge review 2026-12-09: merged without the one-use `float* n = tr->n` alias before the Sub calls (steering; 277 -> 279 lines without it).
 ColModel::ColModel(void* meshp, int)
 {
     ColSrcMesh* mesh = (ColSrcMesh*)meshp;
     int z = 0;
     root = (TriNode*)z;
-    int srcT0;
-    if (mesh->nVerts == 0 || (srcT0 = mesh->nTris) == 0) {
+    int srcT;
+    if (mesh->nVerts == 0 || (srcT = mesh->nTris) == 0) {
         throw ColLogicError(CStr("missing collision model"));
     }
 #define VM mesh
-    int srcT = srcT0;
     pad24 = 1;
     nVerts = z;
     nTris = z;
     int* remap = new int[mesh->nVerts];
     int* triOk = new int[srcT];
-    int i;
     memset(remap, 0, mesh->nVerts * 4);
     memset(triOk, 0, srcT * 4);
     ColSrcTri* st = VM->tris;
     ColSrcTri* tp = VM->tris;
     int* to = triOk;
+    { int i;
     for (i = 0; i < srcT; i++, tp++, to++) {
         if (tp->obj->kind < 0x11) {
-            int ic = tp->c, ib = tp->b, ia = tp->a;
+            int ic = tp->c, ia = tp->a, ib = tp->b;
             float* vb = VM->verts;
             S414Vec3* p2 = (S414Vec3*)(vb + ib * 3);
             int iy = ((int*)p2)[1], iz = ((int*)p2)[2];
@@ -123,18 +127,22 @@ ColModel::ColModel(void* meshp, int)
             }
         }
     }
+    }
     int next = 1;
+    { int i;
     for (i = 0; i < VM->nVerts; i++) {
         if (remap[i] != 0) {
             remap[i] = next++;
             nVerts++;
         }
     }
+    }
     int nv = nVerts;
     ColVert* V = verts = (ColVert*)new LV[nv];
     ColVert* W = wverts = (ColVert*)new LV[nv];
     tris = (ColTri*)new LT[nTris];
     centers = (ColLocal*)new LL[nTris];
+    { int i;
     for (i = 0; i < VM->nVerts; i++) {
         int id = remap[i];
         if (id != 0) {
@@ -151,9 +159,11 @@ ColModel::ColModel(void* meshp, int)
             W[id - 1].pad = 0;
         }
     }
+    }
     ColTriRaw* t = (ColTriRaw*)tris;
     int* ti = (int*)t;
     int k = 0;
+    { int i;
     for (i = 0; i < srcT; i++) {
         if (triOk[i] != 0) {
             ti[k * 16 + 10] = remap[st[i].a] - 1;
@@ -163,8 +173,10 @@ ColModel::ColModel(void* meshp, int)
             k++;
         }
     }
+    }
     delete triOk;
     memset(remap, 0, nVerts * 4);
+    { int i;
     for (i = 0; i < nTris; i++) {
         int a = ti[i * 16 + 10], b = ti[i * 16 + 11], c = ti[i * 16 + 12];
         int m1 = a < b ? a : b;
@@ -174,27 +186,31 @@ ColModel::ColModel(void* meshp, int)
         remap[m2]++;
         remap[a]++;
     }
+    }
     int total = 0;
     int* cur = remap;
+    { int i;
     for (i = 0; i < nVerts; i++) {
         int n = *cur;
         *cur = total;
         total += n;
         cur++;
     }
+    }
     // the prefix sums stay in `remap` (original keeps the base pointer in a separate local)
     int* table = new int[total * 3];
     memset(table, 0, total * 12);
     next = 1;
+    { int i;
     for (i = 0; i < nTris; i++) {
         ColTriRaw* tr = (ColTriRaw*)tris + i; int* ti2 = (int*)tr;
-        int a = ti2[10], b = ti2[11], c = ti2[12];
-        ti2[10] = (int)((char*)wverts + a * 0x10);
-        ti2[11] = (int)((char*)wverts + b * 0x10);
-        ti2[12] = (int)((char*)wverts + c * 0x10);
-        float* pa = &verts[a].x;
+        int c = tr->v[2]; int a = tr->v[0]; int b = tr->v[1];
+        tr->v[0] = (int)((char*)wverts + a * 0x10);
+        tr->v[1] = (int)((char*)wverts + b * 0x10);
+        tr->v[2] = (int)((char*)wverts + c * 0x10);
         float* pb = &verts[b].x;
         float* pc = &verts[c].x;
+        float* pa = &verts[a].x;
         ((SceneSphere*)tr)->SetTriple((ScenePoint*)pa, (ScenePoint*)pb, (ScenePoint*)pc);
         if (tr->radius == DAT_004e134c) {
             tr->id = 0x13;
@@ -203,23 +219,23 @@ ColModel::ColModel(void* meshp, int)
             ti2[7] = 0x3f800000;
             tr->n[2] = 0;
         } else {
-            float u[3];
-            float* up = ((V3D*)pc)->Sub(u, pa);
-            DV3 w;
-            float* wp = ((V3D*)pb)->Sub(w.v, pa);
+            DV3 u;
+            float* up = ((V3D*)pc)->Sub(u.v, pa);
+            float w[3];
+            float* wp = ((V3D*)pb)->Sub(w, pa);
             X87Cross(tr->n, wp, up);
-            float kk = DAT_004e1348 / (float)sqrt(tr->n[2] * tr->n[2] + tr->n[1] * tr->n[1] + tr->n[0] * tr->n[0]);
-            tr->n[0] = kk * tr->n[0];
-            tr->n[1] = kk * tr->n[1];
-            tr->n[2] = kk * tr->n[2];
+            float kk = DAT_004e1348 / (float)sqrt(TR.n[2] * TR.n[2] + TR.n[1] * TR.n[1] + TR.n[0] * TR.n[0]);
+            TR.n[0] = kk * TR.n[0];
+            TR.n[1] = kk * TR.n[1];
+            TR.n[2] = kk * TR.n[2];
         }
-        float q = verts[a].z * tr->n[2];
-        q = verts[a].y * tr->n[1] + q;
-        q = verts[a].x * tr->n[0] + q;
-        tr->d = q;
-        centers[i].x = tr->center[0];
-        centers[i].y = tr->center[1];
-        centers[i].z = tr->center[2];
+        float q = verts[a].z * TR.n[2];
+        q = verts[a].y * TR.n[1] + q;
+        q = verts[a].x * TR.n[0] + q;
+        TR.d = q;
+        centers[i].x = TR.center[0];
+        centers[i].y = TR.center[1];
+        centers[i].z = TR.center[2];
         int e0lo, e0hi;
         if (a < b) { e0lo = a; e0hi = b; } else { e0lo = b; e0hi = a; }
         int e1lo, e1hi;
@@ -230,13 +246,16 @@ ColModel::ColModel(void* meshp, int)
         EDGE(1, e1lo, e1hi)
         EDGE(2, e2lo, e2hi)
     }
+    }
     nInts = next - 1;
     ints = new int[nInts];
+    { int i;
     for (i = 0; i < nTris; i++) {
         ColTriRaw* q = (ColTriRaw*)tris + i;
         q->e[0] = (int)((char*)ints - 4 + q->e[0] * 4);
         q->e[1] = (int)((char*)ints - 4 + q->e[1] * 4);
         q->e[2] = (int)((char*)ints - 4 + q->e[2] * 4);
+    }
     }
     delete table;
     delete remap;

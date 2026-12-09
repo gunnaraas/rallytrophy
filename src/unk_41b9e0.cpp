@@ -104,24 +104,27 @@ inline void Rot3(float* o, const float* v, const float* m)
     }
 }
 
-static __forceinline IV ScaledCopy(IV v, float k) { v.x *= k; v.y *= k; v.z *= k; return v; }
 
-// NONMATCHING: RALLYTROPHY 0x41c010
-// built 517 vs original 523 bytes (~420 differ; EBP frame and the Rot3 block match). Left: the original reads force/torque.x straight into st0
-// and copies only y,z to stack temps with k=dt in a stack slot, and its zero stores sit after the angMom adds; ours keeps x in a temp and hoists the
-// stores. Tried Scale/ScaleBy/by-value/AddScaled/pointer helper shapes.
-// 2026-12-04 (rung 3): ~60 more forms (float x,y,z locals, t.y/t.z-only temps, k-first/by-value/reference helper params, ZA/ZB zero helpers, int-aliased k):
-// none beat 422 without a DWORD alias on k (`*(DWORD*)&k = *(DWORD*)&dt` + t.y/t.z copies + zero-store helper + `m.x = t.x + m.x` gives 523 bytes, 352 differ, but is steering-only and not exact, so not kept). x*k always goes through a temp, never stays in st0.
-// 2026-12-06 (rung 10): out-of-line Vec3::operator* (`linMom += force * dt`) 483 bytes, 482 differ: worse (it adds calls); reverted.
+// FUNCTION: RALLYTROPHY 0x41c010
+// Scaling goes through ScenePoint's inline copy constructor (`ScenePoint t(force)`): its dead x copy folds away, so
+// x*k stays in st0 while y,z go through stack temps, as in the original. History: analysis/history/unk_41b9e0.md
 void CarBody::Integrate()
 {
-    *(IV*)&linMom += ScaledCopy(*(IV*)&force, dt);
+    {
+        ScenePoint t(force);
+        float k = dt;
+        t.x *= k; t.y *= k; t.z *= k;
+        linMom += t;
+    }
     linMom += force2;
-    *(IV*)&angMom += ScaledCopy(*(IV*)&torque, dt);
+    {
+        ScenePoint t(torque);
+        float k = dt;
+        t.x *= k; t.y *= k; t.z *= k;
+        angMom += t;
+    }
     angMom += torque2;
-    force.x = 0; torque.x = 0; force2.x = 0; torque2.x = 0;
-    force.y = 0; torque.y = 0; force2.y = 0; torque2.y = 0;
-    force.z = 0; torque.z = 0; force2.z = 0; torque2.z = 0;
+    Z3(force); Z3(torque); Z3(force2); Z3(torque2);
     vel = linMom;
     ScaleBy(*(IV*)&vel, invMass);
     Rot3(&angVel.x, &angMom.x, inertia.m);

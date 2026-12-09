@@ -9,7 +9,7 @@ extern const char* DAT_004fe7a0[8]; // command names (first: "connect")
 
 // FUNCTION: RALLYTROPHY 0x4843e0
 // original: FUN_004843e0
-// The volatile m_joined store pins the scheduling boundary before the first string copy.
+// The store to the volatile m_joined pins the scheduling boundary before the first string copy.
 // Assembly: ev_e7edf0c1386c788396302f812d79cb68be449215a9f3002adddd2dfbabb39df6
 // Pseudocode: ev_1afaf7da59c895b3f9bed067f57010ad1a993c52ce4efac8acc63aa16cd3d8f5
 T_56b0b8::T_56b0b8()
@@ -22,7 +22,7 @@ T_56b0b8::T_56b0b8()
     m_host = 0;
     m_lobbied = 0;
     unk18 = 0;
-    *(volatile int*)&m_joined = 0; // fakematch: scheduling barrier before the first string copy
+    m_joined = 0;
     m_connected = 0;
     m_providerFound = 0;
     m_port = 0;
@@ -296,7 +296,7 @@ HRESULT __stdcall T_56b0b8::LobbyCallback(void* context, DWORD type, void* messa
 }
 
 // FUNCTION: RALLYTROPHY 0x484bc0
-// The volatile joined store keeps the target's TERMINATE_SESSION store order,
+// The volatile m_joined store keeps the target's TERMINATE_SESSION store order,
 // including the saved-EDI pop between the joined and result writes.
 HRESULT T_56b0b8::OnPeerMessage(DWORD type, void* message)
 {
@@ -366,7 +366,7 @@ HRESULT T_56b0b8::OnPeerMessage(DWORD type, void* message)
         break;
     }
     case 0xffff0016: // DPN_MSGID_TERMINATE_SESSION
-        *(volatile int*)&m_joined = 0;
+        m_joined = 0;
         m_result = 0x80158480;
         break;
     case 0xffff000d: // DPN_MSGID_HOST_MIGRATE

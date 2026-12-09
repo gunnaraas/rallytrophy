@@ -18,8 +18,8 @@ struct BodyTail {                      // contact bookkeeping at the end of a bo
 #define FL(p, o) (*(float*)((char*)(p) + (o)))
 
 // DOT2: the original chains dot2 z,y,x for the shA edges and x,z,y for the shB edges.
-#define DOT2_ZYX float dot2 = dv.z * B->n[2]; dot2 = dv.y * B->n[1] + dot2; dot2 = dv.x * B->n[0] + dot2;
-#define DOT2_XZY float dot2 = dv.x * B->n[0]; dot2 = dv.z * B->n[2] + dot2; dot2 = dv.y * B->n[1] + dot2;
+#define DOT2_ZYX float dot2 = dv.z * Bn[2]; dot2 = dv.y * Bn[1] + dot2; dot2 = dv.x * Bn[0] + dot2;
+#define DOT2_XZY float dot2 = dv.x * Bn[0]; dot2 = dv.z * Bn[2] + dot2; dot2 = dv.y * Bn[1] + dot2;
 #define RECORD(DOT2) \
     { \
         Vec3 va = ((CPointVel*)this)->PointVel(hit); \
@@ -34,8 +34,8 @@ struct BodyTail {                      // contact bookkeeping at the end of a bo
             c1->tri = A; \
             *(int*)&c1->v.x = *(int*)&dv.x; *(int*)&c1->v.y = *(int*)&dv.y; *(int*)&c1->v.z = *(int*)&dv.z; \
             c1->v.x = f1 * c1->v.x; c1->v.y = f1 * c1->v.y; c1->v.z = f1 * c1->v.z; \
-            B1(this)->cnt = B1(this)->cnt + 1; \
             c1++; \
+            B1(this)->cnt = B1(this)->cnt + 1; \
         } \
         if (flag != 0) { \
             dv = -dv; \
@@ -43,11 +43,11 @@ struct BodyTail {                      // contact bookkeeping at the end of a bo
             if (*(unsigned int*)&dot2 & 0x80000000) { \
                 c2->tri = B; \
                 c2->pt.x = hit.x; c2->pt.y = hit.y; c2->pt.z = hit.z; \
-                c2->n.x = B->n[0]; c2->n.y = B->n[1]; c2->n.z = B->n[2]; \
+                c2->n.x = Bn[0]; c2->n.y = Bn[1]; c2->n.z = Bn[2]; \
                 c2->v.x = dv.x; c2->v.y = dv.y; c2->v.z = dv.z; \
                 c2->v.x = f2 * c2->v.x; c2->v.y = f2 * c2->v.y; c2->v.z = f2 * c2->v.z; \
-                B1(other)->cnt = B1(other)->cnt + 1; \
                 c2++; \
+                B1(other)->cnt = B1(other)->cnt + 1; \
             } \
         } \
         hits++; \
@@ -118,6 +118,7 @@ struct Sph {
 };
 struct SphC {
     float x, y, z, r;
+    ~SphC() {}
     int Contains(const float* p, float extra) const
     {
         float rr = extra + r;
@@ -146,6 +147,7 @@ static inline unsigned int Mask(int* cell, Plane* planes)
 // Tried 2026-11-01 re-pass: x87 stream now identical to the original (532 ops): contact dots are z,y,x order, plane2 d is x,y,z, both cull sums are x,z,y chained, dd compare as int bits, dv built field-wise with dot chained, v1/v2 velocities copied as ints; 1348->1323 insns; still differs: this/box register roles, frame 0x284 vs 0x278, EH states, temps at -0xd0/-0xe0, loop induction vars.
 // Pass 2026-11-13: this=ebx/box=esi via direct this->mat/pos paths (no row/pos aliases); dv = -dv in place (6 unary-minus temps like the original); A->n kept in An; contact v/pt copied int/member-wise (struct copies made &c->pt induction vars); no cx/cy/cz locals; tmp declared after q. 1348 -> 1058 insns differ, size 5700 -> 5842 of 6021. Still differs: An/B-pointer register roles (orig edi=An, ebx=c1, esi=c2, B pointers on stack), plane-stage load scheduling, frame 0x278 vs 0x284.
 // Pass 2026-11-16: inlined Sph/SphC::Contains (setle returns, S414Sphere form) for both sphere culls, Edge `!= DAT` on shA e[1]/e[2], c1 declared after v1/v2, Mask() helper for the vertex-mask cells; 1058 -> 874 insns differ, size 5842 -> 5898 of 6021. Still differs: cull loop counts down (orig keeps i + ntris spilled), c1/c2 register roles, EH state store before plane ctor.
+// Pass 2026-12-09 (rung 2, ~95 compiles): EH map now the original's (SphC gets an empty dtor = state 0; tmp/hit inside the Test block = states 14/15; v1/v2 declared after shA/shB), member-wise plane normals through a `m` row reference with parenthesised d sums (x87check: plane trees equal the original), Bn = B->n local (IV base +0x20 like the original), c1++ before the count increment; insdiff 1100 -> 952, size 5898 -> 5895. Open: (1) the original's c1/c2 velocity is stored then scaled from memory (int copies give that, but then the B induction pointer takes edi from An: insdiff 1530; float copies for both give c1=ebx/c2=esi/An=edi but size 5787, insdiff 762); (2) both cull loops count up in the original (ntris reloaded from a slot; ours count down: om->nTris bound, t++ and shared-counter forms all reversed); (3) va += v1 fadd operand order; (4) frame 0x280 vs 0x284.
 int U40A850Body::FUN_0041d7d0(U40A850Body* other, int flag)
 {
     float* bx = (float*)box;
@@ -156,44 +158,55 @@ int U40A850Body::FUN_0041d7d0(U40A850Body* other, int flag)
     Plane planes[6];
     ScenePoint p;
     Vec3 q;
-    Vec3 tmp;
     XformT(&cc.x, bx + 7, &this->mat[0][0], this->pos);
         cc.r = bx[10];
     {
-        p = *(ScenePoint*)&(bx[3] * (*(Vec3*)&this->mat[2][0])) + *(ScenePoint*)&this->pos[0];
+        const Vec3& m = *(Vec3*)&this->mat[2][0];
+        p = *(ScenePoint*)&(bx[3] * m) + *(ScenePoint*)&this->pos[0];
         Vec3& N = *(Vec3*)planes[0].n;
-        N = (*(Vec3*)&this->mat[2][0]);
-        planes[0].d = N.y * p.y + N.z * p.z + N.x * p.x;
+        N.x = m.x;
+        N.y = m.y;
+        N.z = m.z;
+        planes[0].d = (N.x * p.x + N.z * p.z) + N.y * p.y;
     }
     {
-        p = *(ScenePoint*)&(bx[6] * (*(Vec3*)&this->mat[2][0])) + *(ScenePoint*)&this->pos[0];
+        const Vec3& m = *(Vec3*)&this->mat[2][0];
+        p = *(ScenePoint*)&(bx[6] * m) + *(ScenePoint*)&this->pos[0];
         Vec3& N = *(Vec3*)planes[1].n;
-        N = -(*(Vec3*)&this->mat[2][0]);
-        planes[1].d = N.y * p.y + N.z * p.z + N.x * p.x;
+        N = -m;
+        planes[1].d = (N.x * p.x + N.z * p.z) + N.y * p.y;
     }
     {
-        p = *(ScenePoint*)&(bx[1] * (*(Vec3*)&this->mat[0][0])) + *(ScenePoint*)&this->pos[0];
+        const Vec3& m = *(Vec3*)&this->mat[0][0];
+        p = *(ScenePoint*)&(bx[1] * m) + *(ScenePoint*)&this->pos[0];
         Vec3& N = *(Vec3*)planes[2].n;
-        N = (*(Vec3*)&this->mat[0][0]);
-        planes[2].d = N.x * p.x + N.y * p.y + N.z * p.z;
+        N.x = m.x;
+        N.y = m.y;
+        N.z = m.z;
+        planes[2].d = (N.x * p.x + N.y * p.y) + p.z * N.z;
     }
     {
-        p = *(ScenePoint*)&(bx[4] * (*(Vec3*)&this->mat[0][0])) + *(ScenePoint*)&this->pos[0];
+        const Vec3& m = *(Vec3*)&this->mat[0][0];
+        p = *(ScenePoint*)&(bx[4] * m) + *(ScenePoint*)&this->pos[0];
         Vec3& N = *(Vec3*)planes[3].n;
-        N = -(*(Vec3*)&this->mat[0][0]);
-        planes[3].d = N.y * p.y + N.z * p.z + N.x * p.x;
+        N = -m;
+        planes[3].d = (N.x * p.x + p.z * N.z) + p.y * N.y;
     }
     {
-        p = *(ScenePoint*)&(bx[2] * (*(Vec3*)&this->mat[1][0])) + *(ScenePoint*)&this->pos[0];
+        const Vec3& m = *(Vec3*)&this->mat[1][0];
+        p = *(ScenePoint*)&(bx[2] * m) + *(ScenePoint*)&this->pos[0];
         Vec3& N = *(Vec3*)planes[4].n;
-        N = (*(Vec3*)&this->mat[1][0]);
-        planes[4].d = N.y * p.y + N.z * p.z + N.x * p.x;
+        N.x = m.x;
+        N.y = m.y;
+        N.z = m.z;
+        planes[4].d = N.x * p.x + (p.z * N.z + p.y * N.y);
     }
     {
-        p = *(ScenePoint*)&(bx[5] * (*(Vec3*)&this->mat[1][0])) + *(ScenePoint*)&this->pos[0];
+        const Vec3& m = *(Vec3*)&this->mat[1][0];
+        p = *(ScenePoint*)&(bx[5] * m) + *(ScenePoint*)&this->pos[0];
         Vec3& N = *(Vec3*)planes[5].n;
-        N = -(*(Vec3*)&this->mat[1][0]);
-        planes[5].d = N.y * p.y + N.z * p.z + N.x * p.x;
+        N = -m;
+        planes[5].d = (N.x * p.x + p.z * N.z) + p.y * N.y;
     }
 
     // cull the other body's triangles against this body's box
@@ -208,8 +221,8 @@ int U40A850Body::FUN_0041d7d0(U40A850Body* other, int flag)
     }
     CTri* head = 0;
     CTri* tail = 0;
-    for (int j = 0; j < ntris; j++) {
-        CTri* t = &tris[j];
+    for (i = 0; i < ntris; i++) {
+        CTri* t = &tris[i];
         int near1 = cc.Contains(t->c, t->r);
         if (near1) {
             unsigned int m0 = Mask(t->v[0], planes);
@@ -235,17 +248,18 @@ int U40A850Body::FUN_0041d7d0(U40A850Body* other, int flag)
     tm->Transform(&FL(this, 0x20), &FL(this, 0x14));
     tm->ClearInts();
     DAT_00508510.Init();
-    CContact* c2 = B1(other)->contacts + B1(other)->cnt;
-    Vec3 v2, v1;
-    *(int*)&v1.x = *(int*)&FL(this, 0x1cc); *(int*)&v1.y = *(int*)&FL(this, 0x1d0); *(int*)&v1.z = *(int*)&FL(this, 0x1d4);
-    *(int*)&v2.x = *(int*)&FL(other, 0x1cc); *(int*)&v2.y = *(int*)&FL(other, 0x1d0); *(int*)&v2.z = *(int*)&FL(other, 0x1d4);
+    CShape shA, shB;
     CContact* c1 = B1(this)->contacts + B1(this)->cnt;
+    CContact* c2 = B1(other)->contacts + B1(other)->cnt;
+    Vec3 v1;
+    *(int*)&v1.x = *(int*)&FL(this, 0x1cc); *(int*)&v1.y = *(int*)&FL(this, 0x1d0); *(int*)&v1.z = *(int*)&FL(this, 0x1d4);
     int hits = 0;
     int gen = 1;
+    Vec3 v2;
+    *(int*)&v2.x = *(int*)&FL(other, 0x1cc); *(int*)&v2.y = *(int*)&FL(other, 0x1d0); *(int*)&v2.z = *(int*)&FL(other, 0x1d4);
     float f = DAT_004e1348 / (FL(this, 0x130) + FL(other, 0x130));
-    float f2 = FL(other, 0x130) * f;
     float f1 = FL(this, 0x130) * f;
-    CShape shA, shB;
+    float f2 = FL(other, 0x130) * f;
     for (CTri* A = head; A != 0; A = A->next, gen++) {
         CTri* bt = (CTri*)tm->tris;
         float* An = A->n;
@@ -260,8 +274,10 @@ int U40A850Body::FUN_0041d7d0(U40A850Body* other, int flag)
                 float* b0 = (float*)(B->v[0] + 1);
                 float* b1 = (float*)(B->v[1] + 1);
                 float* b2 = (float*)(B->v[2] + 1);
-                if (shA.Test(b0, b1, b2, B->n, B->d)) {
+                float* Bn = B->n;
+                if (shA.Test(b0, b1, b2, Bn, B->d)) {
                     Vec3 hit;
+                    Vec3 tmp;
                     if ((int)*B->e[0] != gen && shA.Edge(b0, b1, (float*)&hit, (float*)&tmp) < DAT_004e1348) {
                         *B->e[0] = gen;
                         RECORD(DOT2_ZYX)
@@ -274,7 +290,7 @@ int U40A850Body::FUN_0041d7d0(U40A850Body* other, int flag)
                         *B->e[2] = gen;
                         RECORD(DOT2_ZYX)
                     }
-                    shB.Init(b0, b1, b2, B->n, B->d);
+                    shB.Init(b0, b1, b2, Bn, B->d);
                     if (DAT_00508510.Find((unsigned int)B, (int)A->e[0]) == 0 &&
                         shB.Edge(a0, a1, (float*)&hit, (float*)&tmp) < DAT_004e1348) {
                         DAT_00508510.Insert((unsigned int)B, (int)A->e[0]);

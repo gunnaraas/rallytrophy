@@ -9,6 +9,7 @@ leave the function are masked by disassembly. Each 1.01 game function is located
   none     not located (new or rewritten)
 
 usage: v100.py --build         classify every function -> build/v100.json (about 5 minutes)
+       v100.py --selftest      check three known function starts against build/v100.json
        v100.py --list          class of every NONMATCHING function
        v100.py 0xADDR...       normalised instruction diff 1.00 -> 1.01 of one function
 Why it matters: see analysis/NOTES.md, "Global-cause audit".
@@ -111,6 +112,24 @@ def functions():
     return sorted((a, s) for a, s in sizes.items() if 0x401000 <= a < 0x4bcfc6 and s > 0)
 
 
+def function_starts(pe):
+    """Real function entries of a build: 16-aligned after ret + padding (a lone 0x90/0xcc byte can be an operand,
+    and a bare ret followed by an aligned spot can sit inside a function, so those only count as call targets)."""
+    base = BASE + pe.va
+    calls = {base + o + 5 + struct.unpack_from("<i", pe.raw, o + 1)[0] for o in range(len(pe.raw) - 5) if pe.raw[o] == 0xe8}
+    return [base + o for o in range(0, len(pe.raw) - 16, 16)
+            if o == 0 or pe.raw[o - 1] in (0x90, 0xcc) and (pe.raw[o - 2] in (0x90, 0xcc, 0xc3) or pe.raw[o - 4] == 0xc2)
+            or base + o in calls and (pe.raw[o - 1] == 0xc3 or pe.raw[o - 3] == 0xc2)]
+
+
+def selftest():
+    """The three mis-mapped 1.01 functions of iteration 88 must map to their real 1.00 entries."""
+    table = load()
+    for a, b in ((0x414dc0, 0x413430), (0x44a420, 0x446980), (0x4746b0, 0x46eae0)):
+        assert table[a]["b"] == b, (hex(a), hex(table[a]["b"]), hex(b))
+    print("selftest ok")
+
+
 def build():
     A, B = PE(V101), PE(V100)
     index = {}
@@ -143,8 +162,7 @@ def build():
         k = prev[k]
     anchors.reverse()
     keys = [a for a, _ in anchors]
-    starts = [BASE + B.va + o for o in range(0, len(B.raw) - 16, 16)
-              if o == 0 or B.raw[o - 1] in (0x90, 0xcc, 0xc3) or B.raw[o - 3] == 0xc2]
+    starts = function_starts(B)
     for addr, v in out.items():
         i = bisect.bisect_right(keys, addr) - 1
         lo = anchors[i] if i >= 0 else (0x401000, 0x401000)
@@ -183,6 +201,8 @@ def main(argv):
         for v in build().values():
             counts[v["cls"]] = counts.get(v["cls"], 0) + 1
         print(counts)
+    elif argv == ["--selftest"]:
+        selftest()
     elif argv == ["--list"]:
         table = load()
         for path in sorted(glob.glob(os.path.join(ROOT, "src", "*.c*"))):

@@ -24,12 +24,14 @@ static __forceinline int RoundF(float v)
 
 // NONMATCHING: RALLYTROPHY 0x40f390
 // reason: built 2370 vs 2340 bytes, frame 0x80 vs 0x78, 411 insns differ (844 insdiff lines); regalloc: orig keeps gx/gy in eax/edx and cell in ebx, ours gx in edi.
+// 2026-12-08: removed the five `*(volatile float*)&diag` reads (plain diag): 2370 bytes / 2150 differing, identical to the volatile version (steering bought nothing).
 // Tried 2026-10/11: decl order, this-> direct, pointer-walk/count-down loops, volatile g, cols/rows locals, rd at function scope, cell at function scope, diag sqrt operand orders (no effect).
 // Residual: gx/cell slots swapped (orig gx -0x1c, cell -0x2c), diag prologue fld order, loop-2 obj spilled to its own slot (frame +8).
 // 2026-11-17: `Vec3Slot p` declared at the top of the type-list loop body (before obj), not inside the != 2 arm: 521 -> 411 insns, invW/invH slots match.
 // 2026-12-05 (math.h f-wrapper sweep): no gain: sqrtf at all three sites gives 674 -> 670 insdiff lines but 2148 -> 2149 bytes (size gap +30 unchanged); not kept.
 // 2026-12-06 (vector sweep, not kept): the cell is a StageLoader (0xb0 bytes, std::vector<int> w0..w4 at 0x60..0xa0; the raw size/index forms match the original's size() shape). Any std::vector inline in this function (w0.size() in the loop heads only, or operator[] only) stops VC6 strength-reducing the inner x/y loops that the original strength-reduces: 2370 -> 2110..2145 bytes (orig 2340), 411 -> 606..624 insns. So the original did not call vector inlines here.
 // 2026-12-06 (rung 10, Sonnet, ~60 compiles): 674 -> 628 insdiff --norm lines (bytes still 2370 vs 2340). Levers kept: `x1 > g->cols` / `y1 > g->rows` operand order (-30 lines) and `float dx = FV(c, 0); dx -= FV(obj, ..);` split subtraction in all five loops (-16; gives the original's fld c / fsub obj). Findings: the header-vector conversion does not apply here (FillCells touches no records48/records2c; GridPtrVec is Build-only); typed StageLoader/GridCell vectors (all five lists or loop 1 only) again lose the inner-loop strength reduction (2109..2142 bytes, 960-1050 lines) because VC6 then enregisters cell/obj/this instead of the original's cell(ebx)/x0(edi)/cell-ptr(esi): the real gap is register priority (orig keeps cell in ebx and gx in eax/[ebp-0x1c]; ours gx in edi, cell spilled). No effect: register/const BYTE* cell, address-taken gx, hoisted/reordered gx/gy/i decls, int i, alias cell copies, CellAt forceinline helper, obj/lim as function-scope variables, operand-swapped radius+obj sums, ch/cw diag forms. A `#define obj <elem->node expr>` in loop 2 (no named obj) gives 619 lines/2367 bytes but is a re-read hack, not kept.
+// 2026-12-09 (rung 2, ~200 compiles): loop 2 d2 as `dx = FV(c,0)-p.x; dy = FV(c,8)-p.z; dx*dx+dy*dy` (the original's fld c/fsub p order) and loop-2 bounds order x0,y1,x1,y0 (24 orders tried per loop): 518 -> 504 insdiff --norm lines, 2150 -> 2091 differing, size 2370 -> 2367. No effect: cw/ch/diag operand forms, gx/cell/gy declaration forms and positions, struct {y,x} for gx/gy, volatile/address-taken gx, extra cell reads, p position (arm/function/cell scope: 627-666 lines). Cause left: the original keeps cell in ebx and gx in memory/eax, ours puts gx in edi (frame 0x80 vs 0x78; loop-2 obj in ebx then spilled).
 void StageGrid::FillCells()
 {
     StageGrid* g = this;
@@ -55,7 +57,7 @@ void StageGrid::FillCells()
                 if (x1 > g->cols) x1 = g->cols;
                 if (y0 < 0) y0 = 0;
                 if (y1 > g->rows) y1 = g->rows;
-                float lim = *(volatile float*)&diag * DAT_004e138c + r;
+                float lim = diag * DAT_004e138c + r;
                 lim = lim * lim;
                 int y, x;
                 for (y = y0; y < y1; y++) {
@@ -77,20 +79,24 @@ void StageGrid::FillCells()
                     float rd = r + diag;
                     int nx = RoundF(rd * invW) + 1;
                     int ny = RoundF(rd * invH) + 1;
-                    int x0 = gx - nx, x1 = nx + gx;
-                    int y1 = gy + ny, y0 = gy - ny;
+                    int x0 = gx - nx;
+                    int y1 = gy + ny;
+                    int x1 = nx + gx;
+                    int y0 = gy - ny;
                     if (x0 < 0) x0 = 0;
                     if (x1 > g->cols) x1 = g->cols;
                     if (y0 < 0) y0 = 0;
                     if (y1 > g->rows) y1 = g->rows;
-                    float lim = *(volatile float*)&diag * DAT_004e138c + r;
+                    float lim = diag * DAT_004e138c + r;
                     lim = lim * lim;
                     X87XformT(&p.x, &FV(obj, 0xb8), &FV(obj, 0x20), &FV(obj, 0x14));
                     int y, x;
                     for (y = y0; y < y1; y++) {
                         for (x = x0; x < x1; x++) {
                             BYTE* c = g->cells + (g->cols * y + x) * 0xb0;
-                            float d2 = (FV(c, 0) - p.x) * (FV(c, 0) - p.x) + (FV(c, 8) - p.z) * (FV(c, 8) - p.z);
+                            float dx = FV(c, 0) - p.x;
+                            float dy = FV(c, 8) - p.z;
+                            float d2 = dx * dx + dy * dy;
                             if (d2 < lim)
                                 ((TimedLists*)(c + 0xc))->InsertA(IV(IV(cell, 0x74), i * 4), (float)sqrt(d2) - FV(obj, 0xc4));
                         }
@@ -117,7 +123,7 @@ void StageGrid::FillCells()
                 if (x1 > g->cols) x1 = g->cols;
                 if (y0 < 0) y0 = 0;
                 if (y1 > g->rows) y1 = g->rows;
-                float lim = *(volatile float*)&diag * DAT_004e138c + r;
+                float lim = diag * DAT_004e138c + r;
                 lim = lim * lim;
                 int y, x;
                 for (y = y0; y < y1; y++)
@@ -141,7 +147,7 @@ void StageGrid::FillCells()
                 if (x1 > g->cols) x1 = g->cols;
                 if (y0 < 0) y0 = 0;
                 if (y1 > g->rows) y1 = g->rows;
-                float lim = *(volatile float*)&diag * DAT_004e138c + DAT_004e13d4;
+                float lim = diag * DAT_004e138c + DAT_004e13d4;
                 lim = lim * lim;
                 int y, x;
                 for (y = y0; y < y1; y++)
@@ -165,7 +171,7 @@ void StageGrid::FillCells()
                 if (x1 > g->cols) x1 = g->cols;
                 if (y0 < 0) y0 = 0;
                 if (y1 > g->rows) y1 = g->rows;
-                float lim = *(volatile float*)&diag * DAT_004e138c + DAT_004e13d0;
+                float lim = diag * DAT_004e138c + DAT_004e13d0;
                 lim = lim * lim;
                 int y, x;
                 for (y = y0; y < y1; y++)
@@ -280,11 +286,17 @@ static __forceinline void GridInsert(GridPtrVec* v, int* P, const int& X)
 // 2026-11-18 round 2: real std::vector<int>::insert(end(),1,x) / push_back / std::copy_backward(P, last-M, last) / CB() helper / M param / static const 1: all keep `lea eax,[ecx-4]` or `sub eax,4` (real insert: 501 lines, push_back 316). `add eax,-4` appears in matched RecPool::Grow only for the Ucopy(last-M,..) call argument.
 // 2026-12-06 (rung 10, Sonnet): 19 -> 2 insdiff --norm hunks (1714 -> 1716 bytes = original size, 1200 -> 29 differing bytes). Levers: the three hand twin pairs (objFirst/objLast, cell and grid nodeFirst/nodeLast) are real std::vector members (header), so `i >= objs.size()`, `!cell->nodes.empty()`, `nodes.front()->node` give the original's size()/empty() shapes and the `mov ebx,eax` copy; refs/allRefs are a GridRefVec (std::vector<GridRef*> + out-of-line Ins 0x4bc680) used as `GridRefVec* r = &cell->refs; r->Ins(r->end(), 1, made)` and the same through a local `a` for allRefs (local this pointers give the original's lea-ecx-before-push-1 order); second loop `unsigned int n = nodes.size();` before `++i` in the progress expression. Only left: both GridInsert `last - 1` sites emit `sub eax,4` where the original has `add eax,-4` (re-tried f--, f -= 1, &f[-1], f + (-1), char/int casts, d - 1, real std::copy_backward: no change).
 // 2026-12-06 rung 10 corpus pass (~45 compiles, still 29 bytes): every in-place form of `f = last - 1` (f += -1, f + -1, unsigned/int M variables, GridInsert taking `unsigned M` like the real insert(P, M, X), char* arithmetic, own copy_backward template, forceinline Minus/Back helpers) compiles to `sub eax,4`; forms that name the source separately (d - 1, last - 1 into a new variable) give `lea eax,[ecx-4]` (478 differing bytes). The corpus shows `add reg,-4` only as the pushed ARGUMENT `last - 1` of the _Ucopy call (RecSlot/HashPool/TimedLists vectors), never for a loop-entry pointer; real vector<int> copy_backward (TimedLists::PushC 0x40b560) emits lea. VC6 insert reads _Last directly: `_Ucopy(_Last - _M, _Last, _Last); copy_backward(_P, _Last - _M, _Last); fill(_P, _P + _M, _X); _Last += _M;`.
+// 2026-12-08 (z1, ~55 compiles, 29 -> 12 differing bytes at 1716): loop 1 var i, loop 2 reuses i (store to home), loops 3/4 share ONE other var `k` (i/k split fixes loops 3-4 register style and i/made/rec slot sharing); made declared in its block; GridFrac inline helper (no effect). Left: fild temp slot (orig [ebp-0x14], ours -0x34 / i home -0x10), `push ecx` vs fidiv order in loop 2, two `add eax,-4` vs `sub eax,4`. Failed: loop-2 own var q/k (loops 3-4 register style flips, 360+), int done locals, j/m ints (39). (Merge 2026-12-08: the no-effect GridFrac helper was dropped, still 12.)
+// 2026-12-08 (a2, ~12 compiles, still 12 at 1716): function-scope int temp t/u for the fild value (t = i + 1 / t = ++i, one or two vars), function-scope n, `++i;` before the division (34), (float)(int)n / int n / inline nodes.size() / (i + 1) in loop 2 (773-826, size drops): no change in the fild slot or push ecx order.
+// 2026-12-08 (q5, rung 7, ~5 compiles, still 12 at 1716): LoadSpan-typed forceinline Frac(int done, int total, const LoadSpan&) for both progress expressions (size 1704, 1168 differing: inlined param slots reshuffle registers); named int d1/d2 for the fild value (no change). fild temp [ebp-0x14] vs ours and `push ecx` order and two `add eax,-4` remain.
+// 2026-12-08 (q5 pass 2, ~60 more compiles, still 12 at 1716): findings: original fild temp [ebp-0x14] shares the slot of the XformT/Slot3 argument temps and loop-3 x; ours is a late compiler temp (-0x34; loop 2 uses the i home). Progress expression forms (start-first, span-first, reciprocal, parenthesised, (int)n, implicit n, const n, int n, i+1 then i++): same 12 or 350-900 worse. Scopes: made at body/function scope (35/51), temp/done int locals at function/block scope (folded away by VC6), blocks around loop 1/2/both, k inside loops, i/k declaration order: no change. `add eax,-4`: negative int variable, static const -1, unsigned M, (int)f - 4, f--, &last[-1], last-1 first (467): no change; GridPtrVec/GridInsert retyped to BYTE** elements (records are BYTE* addresses): still 12.
+// 2026-12-09 (slot pass, ~14 compiles, still 12 at 1716): the original's loop 2 var is a pure register (esi, no home store) so its fild temp is [ebp-0x14]; a separate `q` for loop 2 fixes both loop-2 hunks (fild slot and push ecx order) but loop 4 then loads the records2c base straight into eax (orig: via esi), 362+ bytes and size 1714, for any k/i/q/m mix in loops 3-4. SetProgress after the block's closing brace: EH-state store moves (worse).
+// 2026-12-09 (rung 5, brute force, ~330 compiles, still 12 at 1716): permute.py 2 seeds x 40 rounds, declorder.py (nothing to permute), reorder.py (source order already best), 11 hand variants (Slot3 temp, loop-4 while form, unsigned/int loop compares, 0x2c*k operand order, len term order, bool attached, record decl order, nodes.size() inline): none below 12.
+// 2026-12-09 (rung 6, context, ~105 compiles, still 12 at 1716, FillCells unchanged 2091): not a symbol-table reactor: 0..30 unused typedefs at file top, after the last include, and 0..30 external dummy functions before Build change no byte. Also no effect: pragma optimize a/w/on/removed, GridInsert inline/extern forceinline/template, naked function before Build or before FillCells, extra function after Build; only `static` (non-inline) GridInsert changes it (1562 bytes, size 1015).
 // original: FUN_0040fcc0
 void StageGrid::Build()
 {
     unsigned int i = 0;
-    GridRef* made;
     while (1) {
         if (i >= objs.size())
             break;
@@ -317,7 +329,7 @@ void StageGrid::Build()
             }
         }
         if (!attached) {
-            made = new GridRef(o);
+            GridRef* made = new GridRef(o);
             GridRefVec* r = &cell->refs;
             r->Ins(r->end(), 1, made);
             GridRefVec* a = &allRefs;
@@ -327,6 +339,7 @@ void StageGrid::Build()
         }
         i++;
     }
+    unsigned int k;
     i = 0;
     while (1) {
         if (i >= nodes.size())
@@ -335,15 +348,15 @@ void StageGrid::Build()
         unsigned int n = nodes.size();
         label->SetProgress((float)(int)++i / (float)n * DAT_00508460.span + DAT_00508460.start);
     }
-    for (int j = 0; j < count48; j++) {
-        BYTE* rec = records48 + j * 0x48;
+    for (k = 0; (int)k < count48; k++) {
+        BYTE* rec = records48 + k * 0x48;
         int x = (int)rec;
         GridCell* c = Cell((float*)(rec + 0x30));
         GridPtrVec* v = &c->records48;
         GridInsert(v, v->last, x);
     }
-    for (int m = 0; m < count2c; m++) {
-        BYTE* rec = records2c + m * 0x2c;
+    for (k = 0; (int)k < count2c; k++) {
+        BYTE* rec = records2c + k * 0x2c;
         int x = (int)rec;
         GridCell* c = Cell((float*)(rec + 0x14));
         GridPtrVec* v = &c->records2c;

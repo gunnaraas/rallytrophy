@@ -12,7 +12,14 @@ source reference.
 Check the "frames anchored" line first: on an exact match nearly all accesses agree, and the
 only flagged rows are objects initialised in the prologue. Below ~70% the table is unreliable.
 
-usage: slotmap.py SOURCE ADDRESS [--no-compile]
+--lines adds, per slot, the instruction numbers that touch it on each side: compare which
+variables share a slot, not only where a slot is (splitting one variable into two changes VC6's
+slot packing and shifts the whole frame; TrackSelectMenu::Setup, analysis/NOTES.md iteration 100).
+
+esp frames only: an ebp-frame function reports "0/0 aligned accesses" (CarLight::Render, SnowFall);
+for those read the `_name$ = -N` lines of the /FAs listing in build/slotmap/ and the [ebp-N] uses.
+
+usage: slotmap.py SOURCE ADDRESS [--no-compile] [--lines]
 """
 import difflib
 import os
@@ -193,6 +200,21 @@ def main(argv):
     if rest:
         print("our locals no original access aligned to:",
               ", ".join(f"{n}@{offs[n]}({brefs[n]})" for n in sorted(rest, key=offs.get)))
+    if "--lines" in argv:
+        # our calls are unrelocated, so our depths come from the aligned original instruction
+        bd = [None] * len(built)
+        for tag, i1, i2, j1, j2 in sm.get_opcodes():
+            if tag in ("equal", "replace") and i2 - i1 == j2 - j1:
+                for i, j in zip(range(i1, i2), range(j1, j2)):
+                    bd[j] = od[i]
+        for title, ins, ds in (("original", orig, od), ("ours (aligned lines only)", built, bd)):
+            at = defaultdict(list)
+            for k, ((_, t), d) in enumerate(zip(ins, ds)):
+                if d is not None and (slot := esp_slot(t, d)) is not None and slot < 0:
+                    at[slot].append(k + 1)
+            print(f"{title}: slot -> instruction numbers")
+            for slot in sorted(at):
+                print(f"{slot:6d}  {at[slot]}")
 
 
 

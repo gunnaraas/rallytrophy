@@ -101,7 +101,7 @@ inline void CrossAsm(float* o, const float* a, const float* b)
 static __forceinline void AddWorldForce(RespBody* b, const Vec3& f, const Vec3& pt)
 {
     Vec3* fa = (Vec3*)((char*)b + 0x1e4);
-    fa->x = fa->x + f.x;
+    fa->x = f.x + fa->x;
     fa->y = f.y + fa->y;
     fa->z = f.z + fa->z;
     Vec3 arm(pt);
@@ -116,6 +116,7 @@ static __forceinline void AddWorldForce(RespBody* b, const Vec3& f, const Vec3& 
 // 2026-11-16 round 29: no gain (589 insns, 3345/3319); tried loop counter spill/address-taken/volatile, h/c/limit decl orders, second-sqrt for inv (CSE'd back), n=h+8 bias pointer, arm/r/l as direct Vec3(h[i]-BF()) (arm: 3321 bytes, 113 hunks but 597 insns), none lowered insns.
 // NONMATCHING: Xform (this+0x15c) and cross-product x87 blocks now inline asm like the original; frame matches; remaining diffs are register/stack allocation and statement order (3107 of 3319 bytes, 2990 differing).
 // 2026-12-06 (rung 10, Sonnet): 3345 -> 3287 bytes (orig 3319), 2692 -> 2758 differing (byte count worse only because the code no longer happens to align; matching instruction lines 572 -> 684 of 933). Levers: cross product declared as returning Vec3 so `V(0x208) += FUN_004203e0(F, arm)` and the AddWorldForce helper (`-g` temp, force + torque) read the result through eax like the original; `if (depth * k > maxImpact)` / `(depth = -(..)) > limit` compare shapes; if/else on the sign instead of a ternary (keeps `fld a.x` before the branch); typed RespBody members (m[12], contacts, hitPos...) because operand order follows how a field is spelled; typed RespContact records, with the first loop using a walking pointer for the fields plus `contacts[i].active` (gives the original's two pointer induction variables and the loop counter in a stack slot). Still open: original zeroes through edx and keeps ebx = record pointer / edi = record + 0x20 (loop 2: 0x28, loop 3: 0x44; ours picks +0x18/+0x38/+0x48), so our prologue pushes ebx first; frame slot order of posS/negS/fp/fn is swapped.
+// 2026-12-09 (rung 2, Sonnet, ~70 compiles): insdiff --norm 492 -> 366, 3287 -> 3298 bytes (orig 3319), 2758 -> 2729 differing. Levers: friction vector as ScenePoint (`vel -= n->operator*(dot)` reads the 0x40b0c0 result through eax), `tl` float used only for len and a separate `tg = tl * invDt` (tl stays an x87 value), `inv` from a second sqrt(t2), dir re-read as a Vec3 copy with fx/fy/fz all computed before the sign branches (fn arm first), cap tests written `fp.x > cap`. No gain: ct->active in loop 1 (3271 bytes, insdiff 359, 2946 differing: one induction pointer instead of the original's ebx/edi pair), double tl, declaration-order permutations of posS/negS/fp/fn/c/limit (no effect), explicit Vec3 add helper for the two cross-product accumulations (original: x = this + c at V(0x208), x = c + this in AddWorldForce), operand spelling of the q/m products. Open: zero kept in edx (ours ebx, so ebx is pushed at entry), the second sqrt is CSE'd back into tl, frame 0x10c vs 0x100.
 void RespBody::Respond(void* car, void* stage, int flag)
 {
     if (contactCount == 0) {
@@ -208,15 +209,12 @@ void RespBody::Respond(void* car, void* stage, int flag)
                 float imp = k * pen;
 
                 // tangential (friction) direction: velocity minus its normal component
-                Vec3 vel = *(Vec3*)ct->v;
-                const PV& nn = ((PVm*)ct->n)->operator*(ct->v[2] * ct->n[2] + ct->v[1] * ct->n[1] + ct->v[0] * ct->n[0]);
-                vel.x = vel.x - nn.x;
-                vel.y = vel.y - nn.y;
-                vel.z = vel.z - nn.z;
+                ScenePoint vel(*(ScenePoint*)ct->v);
+                vel -= ((ScenePoint*)ct->n)->operator*(ct->v[2] * ct->n[2] + ct->v[1] * ct->n[1] + ct->v[0] * ct->n[0]);
                 float t2 = vel.z * vel.z + vel.y * vel.y + vel.x * vel.x;
                 if (t2 > DAT_004e1444) {
                     float tl = (float)sqrt(t2);
-                    float inv = DAT_004e1348 / tl;
+                    float inv = DAT_004e1348 / (float)sqrt(t2);
                     vel.x = inv * vel.x;
                     ct->dir[0] = vel.x;
                     vel.y = vel.y * inv;
@@ -225,17 +223,17 @@ void RespBody::Respond(void* car, void* stage, int flag)
                     ct->len = tl;
                     ct->dir[2] = vel.z;
                     float grip = SF(0x42c + SID(ct) * 4) * DAT_004e1440;
-                    tl = tl * invDt;
+                    float tg = tl * invDt;
                     float f = imp * invDt;
-                    if (tl < grip) {
-                        f = (tl / grip) * f;
+                    if (tg < grip) {
+                        f = (tg / grip) * f;
                     }
                     ct->f = f;
-                    float a0 = ct->dir[0], a1 = ct->dir[1], a2 = ct->dir[2];
-                    float fx = a0 * f, fy = a1 * f;
-                    if (NEG(a0) == 0) fp.x = fp.x + fx; else fn.x = fn.x - fx;
-                    if (NEG(a1) == 0) fp.y = fp.y + fy; else fn.y = fn.y - fy;
-                    if (NEG(a2) == 0) fp.z = fp.z + f * a2; else fn.z = fn.z - f * a2;
+                    Vec3 dd = *(Vec3*)ct->dir;
+                    float fx = dd.x * f, fy = dd.y * f, fz = f * dd.z;
+                    if (NEG(dd.x) != 0) fn.x = fn.x - fx; else fp.x = fp.x + fx;
+                    if (NEG(dd.y) != 0) fn.y = fn.y - fy; else fp.y = fp.y + fy;
+                    if (NEG(dd.z) != 0) fn.z = fn.z - fz; else fp.z = fp.z + fz;
                 } else {
                     ct->active = 0;
                 }
@@ -286,12 +284,12 @@ void RespBody::Respond(void* car, void* stage, int flag)
     }
 
     float cap = mass * DAT_004e1440;
-    if (*(int*)&cap < *(int*)&fp.x) fp.x = cap / fp.x; else fp.x = 1.0f;
-    if (*(int*)&cap < *(int*)&fp.y) fp.y = cap / fp.y; else fp.y = 1.0f;
-    if (*(int*)&cap < *(int*)&fp.z) fp.z = cap / fp.z; else fp.z = 1.0f;
-    if (*(int*)&cap < *(int*)&fn.x) fn.x = cap / fn.x; else fn.x = 1.0f;
-    if (*(int*)&cap < *(int*)&fn.y) fn.y = cap / fn.y; else fn.y = 1.0f;
-    if (*(int*)&cap < *(int*)&fn.z) fn.z = cap / fn.z; else fn.z = 1.0f;
+    if (*(int*)&fp.x > *(int*)&cap) fp.x = cap / fp.x; else fp.x = 1.0f;
+    if (*(int*)&fp.y > *(int*)&cap) fp.y = cap / fp.y; else fp.y = 1.0f;
+    if (*(int*)&fp.z > *(int*)&cap) fp.z = cap / fp.z; else fp.z = 1.0f;
+    if (*(int*)&fn.x > *(int*)&cap) fn.x = cap / fn.x; else fn.x = 1.0f;
+    if (*(int*)&fn.y > *(int*)&cap) fn.y = cap / fn.y; else fn.y = 1.0f;
+    if (*(int*)&fn.z > *(int*)&cap) fn.z = cap / fn.z; else fn.z = 1.0f;
 
     ct = contacts;
     for (i = 0; i < contactCount; i++, ct++) {

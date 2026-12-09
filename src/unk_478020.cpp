@@ -195,24 +195,12 @@ extern "C" void __cdecl RT_Smoke_Scale(void);
 #pragma comment(linker, "/alternatename:_RT_Smoke_CIpow=__CIpow")
 #pragma comment(linker, "/alternatename:_RT_Smoke_Scale=??DScenePoint@@QBE?AU0@M@Z")
 
-// NONMATCHING: RALLYTROPHY 0x4786a0
-// 405 vs 405 bytes; 3 differing bytes (was 415 / ~260, then 407 / 192): only `pop edi` comes one slot late (after the first
-// `fsub [eax]` after the operator* call instead of before it).
-// Was: 407 vs 405 bytes; 192 differing bytes (was 415 / ~260). Original scales velocity as `fld st0; fmul [edi]` (drag kept on the x87 stack as an
-// expression temp) and interleaves the pos/vel int copies differently; we reload velocity first and use an extra ebp.
-// Tried: ScenePoint copies (fld/fst), Vec3 copies, Vec3* v cursor, drag*v / v*drag, pow() repeated per component, double drag.
+// FUNCTION: RALLYTROPHY 0x4786a0
+// Matches with `2.0f * r3` in the spin (`fadd st,st`; `r3 + r3` leaves pop edi one slot late), velocity copied
+// with Set() after `lifetime`, drag kept on the x87 stack (`drag * v->x`), size as `r1 * 0.05f + 0.05f`.
 // original: FUN_004786a0
 // Evidence: ev_645f0c500e94a3a1dd5ead843a64dde8d1dbb78f7bd7634c30af2623f8e75716.
-// 2026-12-04: float drag with `drag * v->x` (keeps drag on the x87 stack: `fld st0; fmul [edi]` now matches), position copied per
-// component (drops the extra lea/ebx/ebp), inline literals instead of kSmoke* statics (fixes fld/fadd operand order). Left: velocity
-// copy goes through ecx=edi (extra mov), operator*/push order, a few stack-store schedule differences. Tried ~70 variants: statement
-// order permutations, Vec3/ScenePoint/component copies, helper scale fns, double/long double drag, const r locals.
-// 2026-12-05 (rung 10): 407/192 -> 405/3. Position and velocity copied with the file's Set() helper, velocity AFTER `lifetime` (stores
-// through edi, no `mov ecx,edi`, no forwarding into the drag multiply), size as `r1 * 0.05f + 0.05f` (VC6 factors it to
-// the original's fadd 1 / fmul 0.05 but schedules it like the original), alphaScale's 0.1f is the pooled literal 0x4e139c,
-// not kDamp. pop edi resisted: tail statement orders, SubBy/-=/ScenePoint/named temps, dummy stores, v reference/pointer.
-// 2026-12-05 (math.h f-wrapper sweep): powf instead of (float)pow: 3 -> 26 bytes; not kept.
-// 2026-12-06 (rung 10, fresh eyes): still 405/3. Also no effect: plain p->velocity.x per component (no v cursor; 11 differ), named Vec3 temp / const ref / declare-then-assign of the scaled velocity (409/64, 469/300), `(*v) * step`, v->operator*(step), SubBy(position, *v * step) (all 3).
+// History: analysis/history/unk_478020.md
 void ExhaustSmoke::Emit(const Vec3* pos, const Vec3* vel, float throttle, float step, float age)
 {
     if (!DAT_0056ae90.head) {
@@ -234,7 +222,7 @@ void ExhaustSmoke::Emit(const Vec3* pos, const Vec3* vel, float throttle, float 
     p->frame = (rand() & 3) | 0x100;
     p->color = 0xffffffff;
     p->rotation = (float)(rand() & 0x3ff);
-    p->spin = (1.0f - (r3 + r3)) * 64.0f;
+    p->spin = (1.0f - 2.0f * r3) * 64.0f;
     float drag = (float)pow(kDamp, age);
     v->x = drag * v->x;
     v->y = drag * v->y;

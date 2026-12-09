@@ -111,6 +111,7 @@ struct V24 {
 // 2026-11-17 pass 2: `int local30;` declared bare, `local30 = 0;` only in the else arm (ref-count slot order): 295 -> 279 insns, 2346 -> 2337 bytes. No effect: ph as inline Frac helper / address-taken / dt alias / `f=ph=expr` forms (all keep the double temp), px/pz/pz2 hoisted, car/local30 decl order, extra car refs.
 // 2026-12-06 (vector sweep, not kept): V24 as std::vector<E24> (size() only) is byte-identical (1961); also indexing the records through vec[i] / E24& / vec.first[i] instead of F(0x13ac)+off: 1961 -> 1990, 2337 -> 2342 bytes.
 // 2026-12-06 rung 10 (not kept, ~35 compiles): the original (and 1.00) store local30 = 0 right after `xor edi,edi` before the mode test, so `int local30 = 0;` at block top fixes hunk 1 (1961 -> 1901 bytes) but grows to 2346 bytes / 475 insns (base 2337 / 460); `float best = r2; best *= DAT_004e1330;` fixes the fld/fmul order of best (-6 insns); Length() as `(a*a + b*b) + c*c` -2. No effect: REC as typed E24 index, record test via r/r0/inline, px/pz as AVec POD copy (px/pz live in the n2 slots in the original, frame 0x90 vs ours 0x98), decl order of px/pz/r2/best/off, p inside the if, zero-store chain. Moving the 0x139c/0x13a0/0x1394 zero stores after the DIR copy matches the store order (460 -> 454) but would change DIR.y semantics: the original loads y before the zero store.
+// 2026-12-08 iteration 92 (struct pass, ~62 compiles, insdiff --norm 462 -> 410, 2337 -> 2342 bytes, orig 2332): `int local30 = 0;` at block top; `F(0x13a0) = F(0x13a0) - (float)floor(F(0x13a0))` after the phase add (gives the real float ph slot [ebp+0x10] with fst/fst and the unrounded floor argument, -36 insns); `if (r[6] < f5)` without the f4 temp (-14); trace->sphere stored as F(0x13e4); `i++, off += 0x24` in the for header (-4); p declared inside the record test. No effect: moving the 1374/13ec compare (CSE of the constant 1 into edi remains: `!(F(0x13ec)-1)` or a bool store hides it, -12, steering not kept), local30 decl positions, sph store order, car as repeated expression (worse), Length() forms, f4 <= / > rate branch (compiler normalises), r0 index forms. Left: car/local30/px slots (original car lowest at ebp-0x90, ours frame 0x98), DIR copy via eax pointer, tail lo/hi/sphere schedule, POS.z += operand order. (Merge review 2026-12-08: `trace->sphere = &sph` kept typed instead of the raw F(0x13e4) store, and the compare written `r[6] < f5` (the agent's `!(f5 <= r[6])` differs for NaN); both cost nothing: 2339 bytes, insdiff --norm 410.)
 void Stage::FUN_00417540(Player* player, int time, int dt)
 {
     int car = *(int*)((BYTE*)player + 0x28);
@@ -122,7 +123,7 @@ void Stage::FUN_00417540(Player* player, int time, int dt)
 
     if (F(0x136c, int) == -1) {
         unsigned int i = 0;
-        int local30;
+        int local30 = 0;
         if (F(0x13ec, int) == 2) {
             if (F(0x13f0, int) <= 0) goto tail;
             if (!(F(0x13f4, int) < F(0x13f0, int))) F(0x13f4, int) = 0;
@@ -135,18 +136,17 @@ void Stage::FUN_00417540(Player* player, int time, int dt)
             local30 = (time - tk) + dt;
             F(0x13f4, int) = k + 1;
         } else {
-            local30 = 0;
             float px = *(float*)(*(int*)(car + 0x24) + 0x14);
             float pz = *(float*)(*(int*)(car + 0x24) + 0x1c);
             float r2 = F(0x240, float) * F(0x240, float);
-            float best = r2 * DAT_004e1330;
+            float best = r2; best *= DAT_004e1330;
             float dd = F(0x240, float) - F(0x244, float);
             float inner = dd * dd;
             int off = 0;
             V24& vec = *(V24*)((BYTE*)this + 0x13a8);
-            for (; i < vec.size(); i++) {
-                float* p = (float*)(F(0x13ac, int) + off);
+            for (; i < vec.size(); i++, off += 0x24) {
                 if (*(int*)(F(0x13ac, int) + 0x20 + off) != 0) {
+                    float* p = (float*)(F(0x13ac, int) + off);
                     float dx = p[0] - px;
                     float pz2; *(int*)&pz2 = *(int*)&p[2];
                     float dz = pz2 - pz;
@@ -156,13 +156,11 @@ void Stage::FUN_00417540(Player* player, int time, int dt)
                         best = d;
                     }
                 }
-                off += 0x24;
             }
         }        if (idx != 0xffffffff) {
-            int mode = F(0x13ec, int);
             r = REC(idx);
             r[8] = 0.0f;
-            if (mode != 2) {
+            if (F(0x13ec, int) != 2) {
                 int lim = RoundF(F(0x248, float) * DAT_004e1404);
                 if ((rand() & 0x3ff) > lim) goto tail;
             }
@@ -173,9 +171,7 @@ void Stage::FUN_00417540(Player* player, int time, int dt)
             F(0x139c, int) = 0;
             F(0x13a0, int) = 0;
             F(0x1394, int) = 0;
-            F(0x1390, int) = *(int*)&r[3];
-            F(0x1394, int) = *(int*)&r[4];
-            F(0x1398, int) = *(int*)&r[5];
+            *(AnimVec*)&DIR = *(AVec*)&r[3];
             DIR -= *(AVec*)&r[0];
             F(0x136c, unsigned int) = idx;
             F(0x1374, int) = 1;
@@ -208,7 +204,7 @@ tail:
         f4 = dv.y * dv.y + f4;
         f4 = (float)sqrt(f4);
         if (f4 < F(0x244, float) + F(0x244, float)) {
-            if (F(0x244, float) < f4) {
+            if (f4 > F(0x244, float)) {
                 f4 = (f4 - F(0x244, float)) / F(0x244, float);
                 rate = f4 * F(0x234, float) + (DAT_004e1348 - f4) * F(0x238, float);
             } else {
@@ -218,13 +214,11 @@ tail:
         f5 = (float)dt * DAT_004e1400;
         r = REC(cur);
         F(0x1370, int) = F(0x1370, int) + dt;
-        float ph2 = (f5 * F(0x23c, float) * rate) / F(0x234, float) + F(0x13a0, float);
-        F(0x13a0, float) = ph2;
-        F(0x13a0, float) = (float)(ph2 - floor(ph2));
+        F(0x13a0, float) += (f5 * F(0x23c, float) * rate) / F(0x234, float);
+        F(0x13a0, float) = F(0x13a0, float) - (float)floor(F(0x13a0, float));
         f5 = f5 * rate + F(0x139c, float);
-        f4 = r[6];
         F(0x139c, float) = f5;
-        if (f4 < f5) {
+        if (r[6] < f5) {
             F(0x1374, int) = 0;
             F(0x136c, int) = -1;
             return;
@@ -250,14 +244,14 @@ tail:
         *(int*)&hi.y = py;
         *(int*)&hi.z = pz;
         float rad = DAT_004e13f4 + DAT_004e13f4;
-        *(int*)&sph.x = px;
-        *(int*)&sph.y = py;
-        *(int*)&sph.z = pz;
         lo.y -= rad;
         lo.z -= DAT_004e13dc;
         hi.x += DAT_004e13dc;
         hi.y += rad;
         hi.z += DAT_004e13dc;
+        *(int*)&sph.x = px;
+        *(int*)&sph.y = py;
+        *(int*)&sph.z = pz;
         sph.r = rad;
         AnimTrace* trace = (AnimTrace*)((BYTE*)this + 0x13b8);
         ((AnimalTrace*)trace)->Erase(trace->first, trace->last);

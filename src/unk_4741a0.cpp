@@ -235,6 +235,36 @@ __forceinline void SkCopy(Vec3& d, const Vec3& r)
     d.z = r.z;
 }
 
+// Vertex k of a mark: tyre alpha byte and the v texture coordinate. The int index makes VC6 interleave the stores
+// the way the original does (NOTES iteration 77).
+__forceinline void SkVertA(SkidSeg* s, int k, BYTE a)
+{
+    ((BYTE*)&s->v[k].color)[3] = a;
+}
+
+__forceinline void SkVertV(SkidSeg* s, int k, float v)
+{
+    s->v[k].v = v;
+}
+
+__forceinline void SkVert(SkidSeg* s, int k, BYTE a, float v)
+{
+    SkVertA(s, k, a);
+    SkVertV(s, k, v);
+}
+
+// Start of a continued mark: copy the previous segment's far edge, alpha and v.
+__forceinline void SkLink(SkidSeg* s, SkidSeg* p)
+{
+    s->a.x = p->b.x;
+    s->a.y = p->b.y;
+    s->a.z = p->b.z;
+    BYTE pa = ((BYTE*)&p->v[3].color)[3];
+    float v = p->v[3].v;
+    SkVert(s, 0, pa, v);
+    SkVert(s, 1, pa, v);
+}
+
 // NONMATCHING: RALLYTROPHY 0x4746b0
 // 955 vs 972 bytes, 607 differing bytes. Keep componentwise scaling: REA target evidence
 // ev_67f3ea7db45baa110e290e5d865f5e9d6c3f59005a093d7d924247edaa3d24f2 has no 0x40b0c0 scale-helper call.
@@ -247,9 +277,14 @@ __forceinline void SkCopy(Vec3& d, const Vec3& r)
 // 2026-11-18: ebx-pointer (&s->b hoisted to first b store) beats the zero reg (3 zero stores). No effect/worse: s->b = *pos (198), cur->b stores (55), delta from cur->b (61) or componentwise (78), b+-side componentwise (136), chained linked=v1=v0=0, linked-first order. v[0].v = v[1].v = p->v[3].v gives the original fst 0x64 / fstp 0x38 order but score stays 49.
 // 2026-12-04 rung 6: 42 more variants, all 167 bytes / 24 insns or worse. Opaque zero locals (pos==0, !pos, id!=id, alpha!=alpha, count&0) are folded to immediates like literals, so no zero register; per-scope/per-use Z, memset zeros, linked-first, act local, bool isNew, b-store/alpha-store order, u store order: no effect or worse (up to 986 bytes). Context: predecessor Expire() is compiled (no naked function in this TU), so the naked-predecessor effect does not apply.
 // 2026-12-05 (rung 10): 167 -> 49 bytes (size 972, 14 insn lines; both `if (isNew)` arms left). Evidence: 1.00 inlines Expire and has the same mid-function `xor ebx,ebx`, so the zero register is the compiler's constant, placed wherever ebx is free; it only needed ebx not to hold &s->b early. Levers: alpha stores and the b copy go through `cur` (SkCopy(cur->b, *pos) after the alpha stores) with `SkidSeg* s = cur` declared after them (the lea for &s->b then sits at the delta copy, ebx serves as copy temp and zero); `Vec3 delta; Vec3 side; SkCopy(delta, s->b);` gives the x/y loads through esi and z through ebx. No effect/worse: ring-advance orders (2 x 60 sweep, current order best), head local, struct assignment, Vec3(x,y,z) ctor, second pointer local. Open: store scheduling in the two arms; 36 SkCopy orders + 15 per-field orders reach 37-43 with no clean pattern (else arm wants A0, x, A1, Z0, y/z, Z1 emitted; linked arm stores a.y last after fst v[1]/fstp v[0]).
+// 2026-12-08 (w3, ~27 compiles): still 28 bytes. No effect/worse: linked-arm orders (x,z,pa,A0,A1,v,y and 5 more), s->a = p->b / *pos struct copies (976 bytes, 586+), alpha-v0-first else order, px/py/pz or Vec3 pp locals for pos (worse), float zero local for v=0.
+// 2026-12-08 (e2, ~75 compiles): 28 -> 20 bytes (972). Lever: int-indexed vertex helpers (SkVertA/SkVertV/SkVert, NOTES 77) and the linked arm as SkLink(s, prev) with the natural a.x/a.y/a.z order, then alpha+v per vertex; else arm order A0, x, A1, v0, y, z, v1 through SkVertA/SkVertV. Left: linked arm still stores a.y before the alpha pair (original last); else arm x store after both alpha stores and loads. No effect/worse: float locals for the loaded fields (592), y float temp stored last (48), seg[head] indexed helper (592), hoisting p, per-arm orders with y last (30+).
+// 2026-12-08 (q4 rung 7, ~55 compiles): still 20 bytes (972). No effect/worse: linked arm with a.y last (loaded early or late, SkA(s, 1, y) int-indexed, SkB(p, k) indexed source loads, float locals x/y/z/v: 30-41, locals 573+), v1-then-v0 order (SkVertV(1) before (0), matches the original fst/fstp but 21 because a.y stays early), SkCopy(s->a, p->b) / const Vec3& b forms (21), indexed a.x/y/z stores in both arms (20), else-arm orders with helpers (A0 x y z A1 V0 V1 21, 6 more 21-31). Lead: both original arms sink the a.y store (linked: after the v stores; else: y and z after A1, v0, loads before A1), no natural form found.
 // Appends one tyre-mark quad at pos; pos == 0 closes the current mark.
 // 2026-12-05 (math.h f-wrapper sweep): sqrtf: 49 -> 51 bytes; not kept.
 // 2026-12-06 (rung 10, CullSphere/inline-member lever): 49 -> 28 bytes (972). The 0xb8..0xcc culling-sphere block is not touched here (0xb8/0xbc are SkidSeg v[3].u/v), so the lever is the store groups: inline members (Vec3::Set, EffectVertex::SetAlpha/Alpha(), SkidSeg::Begin/SetAlphaV in 7 body orders) reached 41 at best, a free SkStart helper 54; the else arm ignores every member/helper form. Per-statement sweeps (210 else orders, 420 linked orders, 44 float-local v copies) found the kept plain order: a.x first, then the alpha pair, then a.y/a.z, with v[0].v = 0 before a.y in the else arm. Left: linked arm fst/fstp issued right after a.x (original after the alpha pair) and a.y stored last; else arm stores alpha1 before the y/z loads, so y loads into eax (original keeps a in al and reuses edx).
+// 2026-12-08 (r5 rung 9, ~80 compiles): still 20 bytes (972). 1.00 witness (function starts at 0x46eae0; v100.py's 0x46ec00 is mid-function): the only source change is Expire() inlined in 1.00 (declared inline there); with `inline` on Expire our source gives the 1.00 bytes except the same 12 arm lines (ring advance with esi as zero register reproduced exactly), and both builds have byte-identical arms, so the arm schedule is stable across register contexts. Arm analysis: original y (and z in the else arm) is loaded early into edx and stored late; else order A0 x y z A1 v0 v1 gives the original registers (y edx, z ecx; 21 bytes) but stores y/z before A1/v0; a later A1 frees eax and y takes it. No effect/worse: alpha byte via Rgba struct cast, char*, or a union {DWORD color; struct {BYTE cb,cg,cr,ca;};} member (plain union stores let loads pass the alpha stores but y still loads late), 36-form else sweep (helper/cast/union alpha x helper/plain v x 2 orders: 20-31), y-last linked orders (21-39), float y temp (41, x87), Pod3 struct copies (587+), by-value Vec3/float SkStart helper (not inlined / x87), const Vec3& SkStart helper (50), prev-> direct (564+), int a (20).
+// 2026-12-08 (rung 5, tools/reorder.py -r 60 -s 11, ~200 behaviour-preserving orders): search space exhausted, no order beats the source (20).
 void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, int newId)
 {
     if (!pos) {
@@ -281,23 +316,16 @@ void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, i
     SkidSeg* s = cur;
     if (isNew) {
         if (active != 0) {
-            SkidSeg* p = prev;
-            s->a.x = p->b.x;
-            BYTE pa = ((BYTE*)&p->v[3].color)[3];
-            ((BYTE*)&s->v[0].color)[3] = pa;
-            ((BYTE*)&s->v[1].color)[3] = pa;
-            s->a.y = p->b.y;
-            s->a.z = p->b.z;
-            s->v[0].v = s->v[1].v = p->v[3].v;
+            SkLink(s, prev);
             linked = 1;
         } else {
+            SkVertA(s, 0, a);
             s->a.x = pos->x;
-            ((BYTE*)&s->v[0].color)[3] = a;
-            ((BYTE*)&s->v[1].color)[3] = a;
-            s->v[0].v = 0;
+            SkVertA(s, 1, a);
+            SkVertV(s, 0, 0);
             s->a.y = pos->y;
             s->a.z = pos->z;
-            s->v[1].v = 0;
+            SkVertV(s, 1, 0);
             linked = 0;
         }
         float u = (float)(newId - 1) * 0.25f;

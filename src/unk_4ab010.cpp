@@ -29,7 +29,16 @@ struct CStr {
 };
 #pragma comment(linker, "/alternatename:?Grow@CStr@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
 #pragma comment(linker, "/alternatename:?Eos@CStr@@QAEXI@Z=?_Eos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")
-static inline int Bal(int a) { return a + 1; }
+// Bytes per row of a packed image, rounded up to whole bytes.
+static inline int RowBytes(int bpp, int width) { return (bpp * width + 7) >> 3; }
+// Pixel format code with its byte and bit depth.
+static inline void SetFormat(ImgW5* img, int format, int bytesPerPixel, int bpp) { img->format = format; img->bytesPerPixel = bytesPerPixel; img->bpp = bpp; }
+// One grey palette entry.
+static inline void SetGrey(unsigned char* p, int i) { p[0] = (unsigned char)i; p[1] = (unsigned char)i; p[2] = (unsigned char)i; }
+// Green channel of a 32-bit ARGB pixel, used as the grey level.
+static inline unsigned char Green(unsigned int argb) { return (unsigned char)(argb >> 8); }
+// Storage for a 256-entry RGB palette.
+static inline unsigned char* NewPalette() { return (unsigned char*)PoolAlloc(0x300); }
 #define ALLOC0(d, T, n) d = (T*)PoolAlloc(n); img->pixels = (unsigned char*)d; if (!d) throw std::logic_error(*(std::string*)&CStr(PTR_s_Out_of_memory_0050216c))
 #define ALLOC(d, T, n) d = (T*)PoolAlloc(n); img->pixels = (unsigned char*)d; if (!d) throw std::logic_error(*(std::string*)&AStr(PTR_s_Out_of_memory_0050216c))
 
@@ -41,6 +50,10 @@ static inline int Bal(int a) { return a + 1; }
 // Tried 2026-11-13 pass (Sonnet): 381 -> 200 insns differ (2314 -> 2320 bytes, 1622 -> 1476 differing): fmt3 copy loop as three *dd++ = *sb++ plus sb++ with a separate unsigned char* sb (s copy now in ecx like the original); AStr takes char* const& (global read lazily, byte copy before the load); explicit fmt==7 branch before fmt==10 (VC6 tail-merges the bpp/pixels stores); fmt10 test via local v; fmt0 loop via sp copy and v temp, palette stores in order 0,1,2; fmt1 sp copy before ALLOC. Rejected: inline Pk helpers for loops (all arg orders), sp copies in fmt2/5/6, sp after ALLOC (src reloaded from slot, n in ebp), for-init copies. Remaining: original keeps src in ebp until the per-branch copy (mov ecx,ebp) then reuses ebp as loop temp; register choice (al/cl, eax/ecx) in the 8 throw blocks; fmt1 site 3 bytes longer.
 // Tried 2026-11-16 pass (r31): sibling FUN_004ab910 levers do not transfer: '++s' in the for-step (all 63 subsets of the 6 loops) leaves 200 insns, fmt0/fmt10 loops give 2316 bytes but 231 insns; b,g,r(,a) channel locals (15 subsets) change nothing; fmt1 without sp / sp after n / sp assigned after ALLOC no gain (202-204). Still 200 insns, 2320 bytes.
 // Tried 2026-12-06 (rung 10, Sonnet): 1476 -> 1317 differing bytes (2320 -> 2318 bytes). No top-level `s` alias: each loop branch copies `unsigned int* sp = src;` (fmt3: `sb = (unsigned char*)src`) AFTER ALLOC/dd, fmt10 declares its own `s` at the branch; with the copy after the alloc call the original's `mov ecx,ebp` shape and n in edi appear in fmt1/2/5/6/0 (loops now agree with the original except register names). Still differs: VC6 assigns src to ebx and the zero constant to ebp (original: src ebp, zero ebx) as soon as fmt1's copy follows its ALLOC (any form: sp from s/src, for-init, index, cast); the 2nd PoolFree arg and const 1 pick ecx/edx (orig eax/ecx); fmt10 stores `d[x>>3]` as a split load/or/store (orig) vs one `or [mem],reg` (all RMW spellings, BYTE& helper, pointer forms identical). Per-branch subsets of the transform give src=ebp but misplace fmt1 (n in ebp, src reloaded from its slot) or other branches (src in edi): allocation is global and fragile. Prior: fmt1 `*s++` without a copy gives n=edi, src=ebp but the loop walks ebp (385 insns).
+// Tried 2026-12-08 (j4, ~45 compiles): size gap 16 -> 15 only. Original keeps src in memory (reloads [esp+0x80] for PoolFree in every branch, ebx/ebp free as loop temps, n stays in edi; ours keeps src in a register and spills n in loops); `unsigned int* volatile* pv = &src; PoolFree(*pv)` reproduces that (2301 bytes, 1230 differing, steering, NOT kept) but src/zero land in ebx/ebp swapped, so it never gets exact. struct/array/ref holders for src are scalarized by VC6 (no change). fmt10: reloading d from img->pixels, `d[x>>3] = d[x>>3] | b`, local b/o temps, img->pixels as row: no effect or +61 bytes. Shared function-level `int n` 1317 -> 1313 (kept). Extra zero stores / chained zero / ordering: no gain.
+// 2026-12-08 steering cleanup (merge): the discarded Bal() inline-budget ballast calls removed (dummy statements in a non-exact function, LOOP.md rule; same ruling as 2026-12-06): 2317/1313 -> 2469/1750 (built/differing). The ballast stood in for inline expansions the original spends here and we lack (NOTES 'VC6 inline budget': spent from the end backwards); finding those real inline sites (hand-expanded STL, inline accessors/ctors) is the lead, and the ballast count is the measure of how many are missing.
+// 2026-12-08 iteration 85 (~25 compiles): the ballast's real counterparts are inline helpers after the last throw site: RowBytes() for the stride (also fmt10's rowBytes), SetFormat() for the format/bytesPerPixel/bpp triple in every branch, SetGrey() per palette entry, Green() for the grey level, NewPalette() for the 0x300 palette: 2469/1750 -> 2317/1313 (the ballast state), all eight copies now call _Tidy+assign like the original. Probes: 1-5 discarded inline calls after site 7 step the size down, 6+ saturate at 2317; before site 7 they barely help; real std::string ctors instead of AStr/CStr give 2393 with an irregular per-site pattern. Not counted (no change): a value-returning Green() in a temp form, a SetGreyPalette() wrapper (nested helpers add nothing), PixelCount(), a CStr::Tidy() member, AllocGrey() inline function for site 7 (2297/1304 but site 7's copy becomes a copy-ctor call: wrong shape). Left: global register choice (src ebx/ebp swap, n spill), see the notes above.
+// 2026-12-09 rung 2 (~65 compiles): fmt 5/6 store `img->format = fmt` BEFORE n = h*w (the original stores edi before edi is reused for n; our SetFormat stored the immediate after): 2317/1313 -> 2309/1245, insdiff --norm 345 -> 341. Not the swap: src/zero still ebx/ebp swapped. A probe `img->stride = 0` after fmt1's PoolFree (zero live past the loop) does swap them (zero ebx, src ebp, insdiff 261, 2299) but is not a real original statement; no natural source of an extra zero use found. No effect: format via fmt for every branch, int fmt, const img, const src, n/src declaration order, FreeBuffers() inline helper (plain/forceinline/partial), expression order in fmt6 loop, pre/post-dec, while/for loop shapes, byte-pointer src, chained zero stores, old-pointer temps before PoolFree (271 insns but 2314 bytes).
 void __fastcall ConvertImageFormat(ImgW5* img, int edx, unsigned int fmt)
 {
     if (fmt == (unsigned int)img->format) return;
@@ -49,9 +62,10 @@ void __fastcall ConvertImageFormat(ImgW5* img, int edx, unsigned int fmt)
     PoolFree(img->palette);
     img->palette = 0;
     img->pixels = 0;
+    int n;
     if (fmt == 1) {
-        int n = img->height * img->width;
-        img->format = 1; img->bytesPerPixel = 2; img->bpp = 16;
+        n = img->height * img->width;
+        SetFormat(img, 1, 2, 16);
         unsigned short* d; ALLOC(d, unsigned short, n * 2);
         unsigned short* dd = d; unsigned int* sp = src;
         for (; n > 0; n--) {
@@ -60,8 +74,8 @@ void __fastcall ConvertImageFormat(ImgW5* img, int edx, unsigned int fmt)
         }
         PoolFree(src);
     } else if (fmt == 2) {
-        int n = img->height * img->width;
-        img->format = 2; img->bytesPerPixel = 2; img->bpp = 16;
+        n = img->height * img->width;
+        SetFormat(img, 2, 2, 16);
         unsigned short* d; ALLOC(d, unsigned short, n * 2);
         unsigned short* dd = d; unsigned int* sp = src;
         for (; n > 0; n--) {
@@ -70,15 +84,16 @@ void __fastcall ConvertImageFormat(ImgW5* img, int edx, unsigned int fmt)
         }
         PoolFree(src);
     } else if (fmt == 3) {
-        int n = img->height * img->width;
-        img->format = 3; img->bytesPerPixel = 3; img->bpp = 24;
+        n = img->height * img->width;
+        SetFormat(img, 3, 3, 24);
         unsigned char* d; ALLOC(d, unsigned char, n * 3);
         unsigned char* dd = d; unsigned char* sb = (unsigned char*)src;
         for (; n > 0; n--) { *dd++ = *sb++; *dd++ = *sb++; *dd++ = *sb++; sb++; }
         PoolFree(src);
     } else if (fmt == 5) {
-        int n = img->height * img->width;
-        img->format = 5; img->bytesPerPixel = 2; img->bpp = 16;
+        img->format = fmt;
+        n = img->height * img->width;
+        img->bytesPerPixel = 2; img->bpp = 16;
         unsigned short* d; ALLOC(d, unsigned short, n * 2);
         unsigned short* dd = d; unsigned int* sp = src;
         for (; n > 0; n--) {
@@ -87,8 +102,9 @@ void __fastcall ConvertImageFormat(ImgW5* img, int edx, unsigned int fmt)
         }
         PoolFree(src);
     } else if (fmt == 6) {
-        int n = img->height * img->width;
-        img->format = 6; img->bytesPerPixel = 2; img->bpp = 16;
+        img->format = fmt;
+        n = img->height * img->width;
+        img->bytesPerPixel = 2; img->bpp = 16;
         unsigned short* d; ALLOC(d, unsigned short, n * 2);
         unsigned short* dd = d; unsigned int* sp = src;
         for (; n > 0; n--) {
@@ -97,14 +113,12 @@ void __fastcall ConvertImageFormat(ImgW5* img, int edx, unsigned int fmt)
         }
         PoolFree(src);
     } else if (fmt == 7) {
-        img->format = 7;
-        img->bytesPerPixel = 4;
-        img->bpp = 32;
+        SetFormat(img, 7, 4, 32);
         img->pixels = (unsigned char*)src;
     } else if (fmt == 10) {
         int h = img->height;
-        int rowBytes = (img->width + 7) >> 3;
-        img->format = 10; img->bytesPerPixel = 1; img->bpp = 1;
+        int rowBytes = RowBytes(1, img->width);
+        SetFormat(img, 10, 1, 1);
         unsigned char* d; ALLOC(d, unsigned char, h * rowBytes);
         memset(d, 0, h * rowBytes);
         unsigned int* s = src;
@@ -118,21 +132,18 @@ void __fastcall ConvertImageFormat(ImgW5* img, int edx, unsigned int fmt)
         }
         PoolFree(src);
     } else if (fmt == 0) {
-        int n = img->height * img->width;
-        img->format = 0; img->bytesPerPixel = 1; img->bpp = 8;
+        n = img->height * img->width;
+        SetFormat(img, 0, 1, 8);
         unsigned char* d; ALLOC0(d, unsigned char, n);
         unsigned char* dd = d; unsigned int* sp = src;
-        for (; n > 0; n--) { unsigned int v = *sp++; *dd++ = (unsigned char)(v >> 8); }
-        unsigned char* p = (unsigned char*)PoolAlloc(0x300);
+        for (; n > 0; n--) *dd++ = Green(*sp++);
+        unsigned char* p = NewPalette();
         img->palette = p;
-        for (int i = 0; i < 256; i++, p += 3) { p[0] = (unsigned char)i; p[1] = (unsigned char)i; p[2] = (unsigned char)i; }
+        for (int i = 0; i < 256; i++, p += 3) SetGrey(p, i);
         PoolFree(src);
     } else {
-        img->format = 4;
-        img->bytesPerPixel = 4;
-        img->bpp = 32;
+        SetFormat(img, 4, 4, 32);
         img->pixels = (unsigned char*)src;
     }
-    Bal(1);Bal(1);Bal(1);Bal(1);Bal(1);Bal(1);Bal(1);Bal(1);
-    img->stride = (img->bpp * img->width + 7) >> 3;
+    img->stride = RowBytes(img->bpp, img->width);
 }

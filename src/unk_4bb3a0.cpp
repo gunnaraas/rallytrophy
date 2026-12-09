@@ -75,6 +75,8 @@ float __cdecl TriTestB(void* model, unsigned short* tri, void* verts, float* pt)
 // Pass 2026-11-15 (r15): 206 -> 204 insns differ (per-iteration loads reordered: model, tri, p, then twoSided); zero-in-edi/i-early/list-size/CC-form/df-without-q variants all no gain or worse.
 // Pass 2026-11-17 (ws3): 204 -> 202 (guard declared after loc); df accumulate/CC pointer/reordered, twoSided in loop/inline, list re-read via n, hoisted size: no gain or worse.
 // Pass 2026-12-06 (rung 10, Sonnet): 1155 -> 912 differing bytes (1633 -> 1644; instruction diff lines 255 -> 153). The first ~170 instructions now match exactly (node in ebx, 0 pooled in edi, `cmp esi,edi`, prologue order). Levers: (1) NO nParam reference hack: d is a plain `float d` declared after the Xform block, so VC6 puts d/t and the Xform temps in the dead [ebp+8] param slot by itself; param named n directly (no copy). (2) TraceGuard g declared FIRST (EH state store before the At call, 0 shared via edi). (3) `unsigned i = 0;` declared inside the `if (-RAD <= d ...)` block BEFORE `Vec3 q` (any later spot or `for (unsigned i = 0;...)` loses the pooled 0; the cost is one early store of i that the original does at the loop head). (4) seg declared inside the list/set block so esi is free for list. (5) Sub3 forceinline for df = q - centre gives `fld q.x; fsub centre`. (6) dq as one inline expression in the if (RAD loaded first), t >= DAT_004e134c, TriTestA returns int (test eax,eax). Open: the early i store, begin held in ebx at the loop head (tv/p regs follow), s[13]+RAD operand order (orig fld s[13]; fadd RAD), first loop dot via direct s[9..11] while 2nd dot uses a lea &s[9] (CSE of s+9 with `dir` defeats it), tail `jne/jmp` shape of the cnt loop.
+// 2026-12-08 (rung 3, ~20 compiles, no change kept): d <= s[13] + RAD operand forms (RAD + s[13], cast, named sl local: never the original's fld s[13]; fadd RAD); unsigned i = 0 placement (after best 1649, top of function, const z0, while loop: no gain); caching list->begin() in a local gives 1631 (4 short) but 913 differing: the original keeps begin in ebx (spilled) and reloads tv into ebx, ours keeps begin in edx and tv in edi; 7 tv declaration positions no help.
+// 2026-12-09 (rung 2, ~70 compiles): kept (insdiff --norm 153 -> 147): `DAT_00581e20 >= DAT_004e1348` for the final return test (original operand order; removes the jne/jmp return hop), den test and t-range as nested ifs (original pops den inline), and the first dot product inside the condition `twoSided != 0 || (d = ..., d <= 0)` (original tests twoSided before the dot). Size stays 1645 vs 1635. Tried without gain: p = tv + 6 (1631, but tv takes ebx and tri spills; 223-229 lines), tv/tri/model/cnt/verts declaration orders, tv/cnt declared outside the loops, tv address-taken/volatile/char*/unsigned pun, dots via p[-6], r*r >= eq / !(eq > r*r) / inline eq (flips fcompp polarity but adds fcomp st(1) pop or fst), final return via local/goto/cast, early-return else form, for/while forms of the cnt loop. Open: tv should live in a stack slot with tri in ebx (allocator gives ebx to tv as soon as tv is a real local), i in the pooled-zero edi with slot -0x10.
 float __cdecl TraceNodeSweep(TraceNode* n)
 {
     float* nf = (float*)n;
@@ -120,8 +122,7 @@ float __cdecl TraceNodeSweep(TraceNode* n)
                     unsigned cnt = set->parts[i]->nTris;
                     char* verts = (char*)set->parts[i]->verts;
                     if (cnt != 0) do {
-                        d = p[-4] * s[11]; d = p[-5] * s[10] + d; d = s[9] * tv[0] + d;
-                        if (twoSided != 0 || *(int*)&d <= 0) {
+                        if (twoSided != 0 || (d = p[-4] * s[11], d = p[-5] * s[10] + d, d = s[9] * tv[0] + d, *(int*)&d <= 0)) {
                             float r = p[1];
                             float* sd = s + 9; d = s[11] * p[0]; d = sd[1] * p[-1] + d; d = sd[0] * p[-2] + d; d = d - s[12];
                             if (-r <= d && d <= r + s[13]) {
@@ -137,26 +138,31 @@ float __cdecl TraceNodeSweep(TraceNode* n)
                                     && (t = (s[5] * p[-4] + s[4] * p[-5] + tv[0] * s[3]) - p[-3],
                                         t2 = s[8] * p[-4], t2 = s[7] * p[-5] + t2, t2 = s[6] * tv[0] + t2,
                                         (t2 - p[-3]) * t <= DAT_004e134c)
-                                    && (den = s[2] * p[-4] + s[1] * p[-5] + s[0] * tv[0], DAT_004e2a98 <= (float)fabs(den))
-                                    && (t = -(t / den), t >= DAT_004e134c && t <= DAT_004e1348)) {
-                                    Vec3 hit = *(Vec3*)(s + 3);
-                                    AddTo(hit, t * *(Vec3*)s);
-                                    if (PointInTri(&hit.x, tv, verts + tri[0] * 0x2c, verts + tri[1] * 0x2c, verts + tri[2] * 0x2c)) {
-                                        switch (DAT_00581e28) {
-                                        case 0:
-                                            if (t < best)
-                                                best = t;
-                                            break;
-                                        case 1:
-                                            if (t < best && TriTestA(model, tri, verts, &hit.x))
-                                                best = t;
-                                            break;
-                                        case 2:
-                                            DAT_00581e20 = TriTestB(model, tri, verts, &hit.x) + DAT_00581e20;
-                                            break;
+                                    ) {
+                                    den = s[2] * p[-4] + s[1] * p[-5] + s[0] * tv[0];
+                                    if (DAT_004e2a98 <= (float)fabs(den)) {
+                                        t = -(t / den);
+                                        if (t >= DAT_004e134c && t <= DAT_004e1348) {
+                                            Vec3 hit = *(Vec3*)(s + 3);
+                                            AddTo(hit, t * *(Vec3*)s);
+                                            if (PointInTri(&hit.x, tv, verts + tri[0] * 0x2c, verts + tri[1] * 0x2c, verts + tri[2] * 0x2c)) {
+                                                switch (DAT_00581e28) {
+                                                case 0:
+                                                    if (t < best)
+                                                        best = t;
+                                                    break;
+                                                case 1:
+                                                    if (t < best && TriTestA(model, tri, verts, &hit.x))
+                                                        best = t;
+                                                    break;
+                                                case 2:
+                                                    DAT_00581e20 = TriTestB(model, tri, verts, &hit.x) + DAT_00581e20;
+                                                    break;
+                                                }
+                                                if (DAT_00581e20 >= DAT_004e1348)
+                                                    return DAT_004e134c;
+                                            }
                                         }
-                                        if (DAT_004e1348 <= DAT_00581e20)
-                                            return DAT_004e134c;
                                     }
                                 }
                             }

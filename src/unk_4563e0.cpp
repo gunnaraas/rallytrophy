@@ -27,7 +27,7 @@ struct CameraEmpty {
 };
 CameraEmpty g_cameraEmpty;
 
-float DAT_00508c98, DAT_00508c9c, DAT_00508ca0;
+CameraOffset DAT_00508c98;
 
 // ---- G1 helpers ----
 
@@ -156,9 +156,9 @@ ViewManager::ViewManager()
     prevZone = 0;
     zoneCount = 0;
     ((G1_IntVec*)&buffer.v)->Reserve(0x400);
-    DAT_00508c98 = 0.0f;
-    DAT_00508c9c = -0.1f;
-    DAT_00508ca0 = 10.0f;
+    DAT_00508c98.x = 0.0f;
+    DAT_00508c98.y = -0.1f;
+    DAT_00508c98.z = 10.0f;
 }
 // FUNCTION: RALLYTROPHY 0x456600
 // SYMBOL: ??_GViewManager@@UAEPAXI@Z
@@ -489,7 +489,8 @@ inline void G2_NormalizeZXY(float* p)
 
 inline void G2_Normalize(float* p)
 {
-    float inv = 1.0f / (float)sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]);
+    float len = (float)sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]);
+    float inv = 1.0f / len;
     p[0] *= inv;
     p[1] *= inv;
     p[2] *= inv;
@@ -517,15 +518,17 @@ inline float G2_NormLen(float* p)
 // Pass 2026-11-13: 396 -> 342 insns differ, size 3492 -> 3505 (loop walks cam with cp++, G2_NormLen keeps the view-8 sqrt live (fdiv form), matrix declared after savedPos stores, trace declared before cam, c built member-wise with member-wise sph.center; still open: d/c fp-forwarding order of c.y/c.z adds, trace/cam esi/ebx swap, frame slots of pos/matrix/this).
 // Pass 2026-12-06 (rung 10): 3505 -> 3486 bytes (orig 3489), 513 -> 402 differing lines. The inline-asm blocks name the live locals directly (G2_CROSS_OF(row0, row2, up): the original's asm operands are the row/up variables in their own frame slots, not per-block a/b/dst copies, which cost ~20 bytes); view 6 builds row2 from float components (fld/fst, not an int struct copy) then subtracts pos; trans/mtx/point/result declared in the original's slot order; savedPos x,z,y then dt. Still open: dt/matrix/trans frame slots ([ebp+8] reuse), early y load in the prologue, view-8 normalise, look-at crosses (not yet converted to named operands).
 // 2026-12-06 merge review: view 6 spells its rows uniformly as &V->matrix[0/4/8] (404 norm lines); the agent's `row0 = matrix` (the local alias) with rows 1-2 via V->matrix gave 402, and all three via the local alias 710.
+// 2026-12-08 (iteration 81, ~70 compiles): 406 -> 324 insdiff lines, 2473 -> 2042 differing bytes, size 3493. Prologue and zone-block asm operands now match: `matrix` declared before `V->dt = dt` (keeps the dt slot [ebp+8] free for the first asm operand local `trans`, as in the original), trans/mtx/point/result declared in that order, zoneFov read before the camPos copies, look-at tail rows via the `matrix` local. No effect: renaming matrix/pos, V->pos instead of pos, trace/cam declaration order (trace late gives cam=esi). Open: zoneFov should be fld/fstp (x87) not an int copy; chase block cam=ebx/trace=esi (trace lea after the loop); local.z/y sphere/d x87 order.
+// 2026-12-08 (iteration 83, ~85 compiles): insdiff --norm 324 -> 311 lines, 2042 -> 1461 differing bytes, size 3493 -> 3497. Kept: G2_Normalize takes the length first (`float len = sqrt(..); float inv = 1.0f / len;`, 324 -> 313) and `V->trace.sphere = &sph` through V (the original stores it via edi+0x24c, not esi; 313 -> 311, 2041 -> 1461 bytes). No effect or worse: zoneFov through accessor/chained store/double/neg/fabs forms (the original's fld/fstp temp never appears), trace declared late or at 8 other points, trace local removed (338), V->trace.Erase args (311 but +6 bytes), member-wise boxMin/boxMax (378), cam as reference, hit.y via cam, commuted/reordered normalise multiplies in view 6 (original keeps inv in st0 for the first multiply: fst/fmulp; still open), chase cam=ebx/trace=esi register swap still open.
 #define V ((G2_View*)this)
 void ViewManager::FUN_00456b10(float dt)
 {
+    float* matrix = V->matrix;
+    V->dt = dt;
     float* pos = (float*)&V->pos;
     V->savedPos.x = pos[0];
     V->savedPos.z = pos[2];
     V->savedPos.y = pos[1];
-    V->dt = dt;
-    float* matrix = V->matrix;
     memcpy(V->prevMatrix, matrix, sizeof(V->matrix));
     if (V->flag1e0) {
         V->flag134 = 0;
@@ -551,16 +554,16 @@ void ViewManager::FUN_00456b10(float dt)
         local.z = body->unkb4 * 0.75f + body->unka8 * 0.25f;
         local.y = body->unkb0 * 0.8f + body->unka4 * 0.2f;
         {
-            const float* point = (const float*)&local;
             const float* trans = (const float*)&body->pos;
             const float* mtx = body->matrix;
+            const float* point = (const float*)&local;
             float* result = (float*)&V->target;
             G2_TRANSFORM_ADD();
         }
+        float zoneFov = G2_PassFloat(V->zone->fov);
         V->camPos.x = V->zone->pos.x;
         V->camPos.y = V->zone->pos.y;
         V->camPos.z = V->zone->pos.z;
-        float zoneFov = G2_PassFloat(V->zone->fov);
         V->fov = zoneFov;
         if (V->flag130) {
             Vec3 d(V->target);
@@ -645,7 +648,7 @@ void ViewManager::FUN_00456b10(float dt)
             trace->boxMin = lo;
             trace->boxMax = hi;
             trace->limit = 0x11;
-            trace->sphere = &sph;
+            V->trace.sphere = &sph;
             V->stage->CollectNear(trace, &sph);
             float t = trace->Cast(0.1f, &p0, &d, 0, 0);
             if (t < 0.999f) {
@@ -762,9 +765,9 @@ void ViewManager::FUN_00456b10(float dt)
         pos[0] = V->camPos.x;
         pos[1] = V->camPos.y;
         pos[2] = V->camPos.z;
-        float* row0 = &V->matrix[0];
-        float* row1 = &V->matrix[4];
-        float* row2 = &V->matrix[8];
+        float* row0 = &matrix[0];
+        float* row1 = &matrix[4];
+        float* row2 = &matrix[8];
         *(Vec3*)row2 = V->target;
         float up[3];
         up[0] = 0.0f;
@@ -1039,9 +1042,9 @@ void FUN_00457b10()
     G3_LOAD(7);
     G3_LOAD(8);
     G3_LOAD(9);
-    DAT_00508c98 = CameraTable::presets[6].lookAt[0];
-    DAT_00508c9c = CameraTable::presets[6].lookAt[1];
-    DAT_00508ca0 = CameraTable::presets[6].lookAt[2];
+    DAT_00508c98.x = CameraTable::presets[6].lookAt[0];
+    DAT_00508c98.y = CameraTable::presets[6].lookAt[1];
+    DAT_00508c98.z = CameraTable::presets[6].lookAt[2];
 }
 
 // NONMATCHING: RALLYTROPHY 0x458150
@@ -1058,20 +1061,24 @@ void FUN_00457b10()
 // Preset 7 follows the viewport position: position = pos, look-at = pos + the configured Camera7 look-at (saved at load).
 // 2026-12-06 (rung 10, fresh eyes): still 100/9. Orig order: lookAt1=y, pos0=x, lookAt0=x+a, lookAt2=z (via eax), fstp st(0), pos1=y, fld lookAt1, pos2=z; ours pops before the lookAt2 store and stores pos1 after the fadd. No effect: chained z stores (13/22), commuted adds, z/y float locals (96 bytes), z-first adds (20), pos1 after lookAt2 (103/7).
 // 2026-12-06 exhaustive order sweeps (try_variants): all 720 orders of the six copy stores (best at size: the current L0 P0 L1 P2 P1 L2, 9 bytes; L0 P0 L1 L2 P2 P1 gives 5 bytes at 103), then 144 tails (6 add orders x {no local, `a` for x, `x = x + c` form, a/b/c locals} over the 6 best orders): nothing below 9 at 100 bytes, and only the x-offset local (as now) keeps the size. The pos1 store / fstp st(0) placement is not a statement-order effect.
+// 2026-12-08 (rung 1, ~20 compiles): interleaved add orders from the original listing (L1 P0 L0 A0 L2 P1 A1 P2 A2 and 7 more: 90-99 bytes, 18-25 differing), a/b/c offset locals, x local, y local, forceinline AddOffset/AddXOffset helpers: all 100/9 or worse; the pop and the position[1] store stay two slots early/late.
+// 2026-12-08 (rung 2, ~135 compiles): int-indexed inline helpers (Cp(float*, int k, v) / Ad) per NOTES 77/78 on the adds, on every subset of the six copies (2 orders x 63 masks), and a k-loop for the copies: adds through Ad change nothing (100/9); indexed copies cost 3-5 bytes and 7+ insn diffs (best near miss: 5 differing at 103 bytes, store order L0 P0 L1 L2 P2 P1 with only lookAt[0] through Cp); the pop/position[1] slots do not move.
+// 2026-12-08 (rung 7, ~10 compiles): types re-derived (presets[6] CameraPreset float[3] members, offset globals are plain floats at 0x508c98/9c/a0, viewport = Vec3 at car+0x100c): viewport as const float*/Vec3&/Vec3*, float* l = p.lookAt alias, offset read through const float* o, `a` hoisted first, `x = lookAt[0]+c` commuted, x local: all 100/9 or worse (96-97 bytes, 10-14 differing). No type change moves the pop or the position[1] store.
+// 2026-12-08 (rung 7, struct): the three offset globals are now one POD `CameraOffset DAT_00508c98 {x,y,z}` (header, ctor, loader, this fn converted; no other users). With the adds written `lookAt[i] = lookAt[i] + o.i` through `const CameraOffset& o`: 100 bytes, 9 -> 2 differing (same pop / position[1] slot diff, other bytes now equal). `+=` forms: 9-10 differing; by-value copy 34; 10 store orders re-swept with the struct: none better.
+// 2026-12-08 (rung 9, ~95 compiles): 1.00 is "same" at 0x452240; no sibling copies a preset and adds an offset (the two callers in unk_491fb0 only pass car+0x100c; other presets[] uses are G2_TRANSFORM_ADD reads). Store order L0 P0 P1 P2 L1 L2 (24-order re-sweep with the struct adds) gives 0 differing bytes at 100, but reloccheck shows the y/z adds commuted: ours fld [o.y]; fadd [lookAt1], original fld [lookAt1]; fadd [o.y] (4 wrong targets; the previous order had the same swap plus P1/P2, 6). Every spelling that keeps the x87 x copy (late fstp st(0)) loads the offset first: commuted adds, +=, o as ref/ptr/direct x p as ref/ptr/direct, float* / float[3] / Vec3 offset, separate float globals, offset defined/declared before presets, AddOffset inline helpers, x/y add placements. Forms that load lookAt first (direct float/array/Vec3 globals with p as a ref, the helpers) fold the x add into fadd [o.x] (96 bytes, 10 differing).
+// 2026-12-08 (rung 10, fresh eyes, ~115 compiles): the operand order follows the offset access, not the source order. A reference/pointer to the offset used 2+ times is loaded first (offset-first everywhere); a single-use ref or direct `DAT_00508c98.y` loses to the look-at (look-at-first, which y/z need) but then x folds (`fadd [o.x]`, 96 bytes) unless the x offset goes through a float local: `const float offsetX = DAT_00508c98.x;` + `lookAt[0] + offsetX` + direct `DAT_00508c98.y/.z` adds gives every add operand in the original order (x kept on the stack, y/z look-at first) at 100 bytes, 9 differing: now only scheduling (our fstp st(0) before the lookAt[2] store and fld lookAt[1] before the position[1] store; orig the reverse). 8 store orders re-tried with it (best 9 at 100, 5 at 103 with L0 P0 L1 L2 P2 P1). No effect on the order: lookAt through other refs/pointers/const refs, do-while/for blocks, helpers, Vec3 +=, chained/position-sourced copies. Next: full reorder.py sweep on the offsetX form.
 void ViewManager::FUN_00458150(void* viewport)
 {
     const Vec3* pos = (const Vec3*)viewport;
     CameraPreset& p = CameraTable::presets[6];
     p.lookAt[0] = pos->x;
     p.position[0] = pos->x;
-    p.lookAt[1] = pos->y;
-    p.position[2] = pos->z;
     p.position[1] = pos->y;
+    p.position[2] = pos->z;
+    p.lookAt[1] = pos->y;
     p.lookAt[2] = pos->z;
-    float a = DAT_00508c98;
-    p.lookAt[0] += a;
-    p.lookAt[1] += DAT_00508c9c;
-    p.lookAt[2] += DAT_00508ca0;
+    const CameraOffset& o = DAT_00508c98;
+    p.lookAt[0] = p.lookAt[0] + o.x; p.lookAt[1] = p.lookAt[1] + o.y; p.lookAt[2] = p.lookAt[2] + o.z;
 }
 
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.

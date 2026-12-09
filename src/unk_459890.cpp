@@ -295,10 +295,13 @@ void Car::AddContact(Vec3* a, Vec3* b, float strength)
 // body, trunk and hood meshes, the four zone/wheel damages, broken lamps and the shatter flags.
 // 2026-12-05 (rung 10, dead-log pass): DEBUG_LOG("damagehits: %i", v->count) after the noDamage early-out (1.00 position): no byte changes (3715/3035), not kept.
 // 2026-12-05 (asm->inline-helper sweep): BODY_TRANSFORM as X87XformT with direct arguments: 3035 -> 2814 bytes but 3715 -> 3712 size (orig 3722) and insdiff 431 -> 538; MATRIX_TRANSFORM as X87Xform: 431 -> 433. Not kept.
+// 2026-12-08 steering cleanup: removed `ContactView* volatile sv = v;` (trunk loop bound reads v->count): 3715/3035 -> 3711/2810 differing, no loss.
+// 2026-12-08: `(ContactView*)this` overlay kept: Car lacks typed members for ~120 KB of fields (ContactView mirrors them with offset checks), no typed form without declaring all of them.
+// 2026-12-09 (iteration 98, structural method, ~60 compiles + 60-permutation sweep): insdiff --norm 426 -> 199 lines, 2810 -> 1740 differing, 3711 -> 3703 (orig 3722). Levers: dropped the `recs` pointer local (v->rec[i] indexing, also for the trunk/hood loops), At(0) for the body mesh through a fresh v->body read, f0a4 through a fresh v->body read, and the transform pointer declarations in mat, trans, centreP, in, out order (body slot now -0x48 as in the original). Calls audit: DentMeshList::At/DentMesh::Dent/ContactView::ApplyWheel are names only (same 0x4a6800/0x4b9830/0x45a7a0 targets). No effect: !count / cnt local / merged early-out, InvertRigid taking the pos pointer, copy-construct of PartMatrix, dy forms, reading body via local or v->body for the other uses. Left: centre-address CSE temp is at -0x4c in ours vs -0x98 (deepest) in the original, early-out zero in eax not ecx, trunk/hood PartMatrix copy loads hoisted above the rep movs, wheel loop spills.
+// Merge review 2026-12-09: the agent's one-use `HitBody* b2 = v->body` temp (199 lines, 1740) is steering; merged the plain `v->body->meshes.At(0)` (203 lines, 1743 differing, 3703 bytes; base 426 / 2810 / 3711).
 void Car::ProcessContacts()
 {
     ContactView* v = (ContactView*)this;
-    ContactView* volatile sv = v;
     int i1, i2, i3, i4, i5, i6, i7, i8, i9;
     int w;
     if (v->count == 0) {
@@ -308,21 +311,20 @@ void Car::ProcessContacts()
         v->count = 0;
         return;
     }
-    HitRec* recs = (HitRec*)((BYTE*)this + 0x1c914);
     float lo = v->hitMin;
     float inv = 1.0f / (v->hitMax - lo);
     HitBody* body = v->body;
     Vec3 centre;
+    const float* mat = body->matrix;
+    const float* trans = body->pos;
     const float* centreP = body->centre;
     const float* in = centreP;
-    const float* mat = body->matrix;
     float* out = (float*)&centre;
-    const float* trans = body->pos;
     BODY_TRANSFORM();
 
     // statistics and strength scaling per record
     for (i1 = 0; i1 < v->count; i1++) {
-        HitRec* r = &recs[i1];
+        HitRec* r = &v->rec[i1];
         if (r->strength > 3.0f) {
             float s = (r->strength - 3.0f) * 0.05f;
             if (*(int*)&s < 0) {
@@ -380,7 +382,7 @@ void Car::ProcessContacts()
     }
 
     // dents in the body mesh
-    DentMesh* mesh = body->meshes.At(0);
+    DentMesh* mesh = v->body->meshes.At(0);
     for (i2 = 0; i2 < v->count; i2++) {
         HitRec* r = &v->rec[i2];
         float fx = r->f1c;
@@ -412,8 +414,8 @@ void Car::ProcessContacts()
         *(int*)&inv2.m[12] = *(int*)&part->pos[0];
         *(int*)&inv2.m[13] = *(int*)&part->pos[1];
         InvertRigid(inv2.m, part->pos[2]);
-        for (i3 = 0; i3 < sv->count; i3++) {
-            HitRec* r = &recs[i3];
+        for (i3 = 0; i3 < v->count; i3++) {
+            HitRec* r = &v->rec[i3];
             Vec3 local;
             const float* in = r->pos;
             float* out = (float*)&local;
@@ -434,7 +436,7 @@ void Car::ProcessContacts()
         *(int*)&inv2.m[13] = *(int*)&part->pos[1];
         InvertRigid(inv2.m, part->pos[2]);
         for (i4 = 0; i4 < v->count; i4++) {
-            HitRec* r = &recs[i4];
+            HitRec* r = &v->rec[i4];
             Vec3 local;
             const float* in = r->pos;
             float* out = (float*)&local;
@@ -560,7 +562,7 @@ void Car::ProcessContacts()
         for (i8 = 0; i8 < v->count; i8++) {
             HitRec* r = &v->rec[i8];
             float dx = r->pos[0];
-            float dy = r->pos[1] - body->f0a4;
+            float dy = r->pos[1] - v->body->f0a4;
             float d2 = dx * dx + dy * dy;
             float rad = r->f24;
             float r2 = rad * rad;

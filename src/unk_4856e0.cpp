@@ -9,6 +9,7 @@
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
+#include "model_triangle_cache.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdarg.h>
@@ -98,7 +99,7 @@ public:
 };
 
 // FUNCTION: RALLYTROPHY 0x485bb0
-// A volatile running store preserves the target's LoadOverlays receiver setup order; exact 456-byte match.
+// The volatile running store preserves the target's LoadOverlays receiver setup order; exact 456-byte match.
 RaceMode::RaceMode()
 {
     unk240 = 0;
@@ -119,7 +120,7 @@ RaceMode::RaceMode()
     m_bars = 0;
     m_cursor = 0;
     m_localPlayer = 0;
-    *(volatile int*)&running = 0;
+    running = 0;
     held = 0;
     m_image = 0;
     LoadOverlays();
@@ -877,6 +878,7 @@ void FormatSplitTime(int time, char* text)
 // FUNCTION: RALLYTROPHY 0x486be0
 // A two-digit clamp placed after its only use gives q = minutes / 10 a second use that keeps it in a register
 // ahead of the ones idiv.
+// 2026-12-09 (iteration 114, ~16 compiles): tried replacing the dead clamp with tens = minutes / 10 % 10 (either order, one-use q local, ones = minutes - q * 10, div(), ternary mod, shared helper idea): all leave q recomputed after ones (277 differing bytes vs 0); the clamp stays.
 // History: analysis/history/unk_4856e0.md
 void FormatSessionTime(int time, char* text)
 {
@@ -1132,12 +1134,7 @@ void RaceMode::FUN_00487920()
     Color color(0xffffffff);
     text->color = color.value;
     float value = m_localPlayer->car->unk1f140;
-    int rounded;
-    __asm {
-        fld value
-        fistp rounded
-    }
-    int distance = rounded;
+    int distance = FloatToInt(value);
     const char* label;
     if (DAT_00501300[0]) {                // profile option: miles instead of kilometres
         distance = (int)(distance * 0.6213712f);
@@ -1217,7 +1214,7 @@ void RaceMode::FUN_00488690()
 
 
 // FUNCTION: RALLYTROPHY 0x4890e0
-// The volatile read of running keeps the cdecl stack pop ahead of the load (scheduling barrier).
+// The read of the volatile running keeps the cdecl stack pop ahead of the load.
 // Draws the pre-race waiting screen: a status line in the middle (waiting for
 // players / start) and the player list. Returns whether the start can proceed.
 int RaceMode::FUN_004890e0(int unused)
@@ -1240,7 +1237,7 @@ int RaceMode::FUN_004890e0(int unused)
             }
         } else {
             label = FUN_00405380(0x11e);
-            if (*(volatile int*)&DAT_00501450->running) {
+            if (DAT_00501450->running) {
                 ready = 1;
             }
         }
@@ -1674,18 +1671,12 @@ extern int DAT_00501464;               // game mode (0..3)
 extern float DAT_0057ba00, DAT_0057ba04;   // mouse position
 extern int DAT_0057ba20, DAT_0057ba24;     // left / right button pressed
 
-// NONMATCHING: RALLYTROPHY 0x48cf80
-// 2026-12-06 (rung 10, t1): the 1.00 log `curstage/numstages %i/%i` (time, best) restored in the case-0 label branch (byte-neutral); delta tail now `if (delta == 1 || delta != -1) { unk24c = delta = 1; } else { unk24c = 2; }` (same compare order as the original, no goto): 2148 -> 2144 bytes (orig 2145), 7 norm insdiff lines. Left: the original loads the constant 1 into ecx before the compare (`mov ecx,1; cmp eax,ecx; ... mov eax,ecx; mov [24c],ecx`), ours keeps imm and stores from eax. Also no change: `delta = unk24c = 1` order, `delta = 1; unk24c = delta`, ternary (125), reversed arms.
-// 2026-11-18: 35 more forms on the hidden-first delta chain, none beats 7 norm / 187 raw (raw is mostly a 1-byte jump shift): nested-if `if (delta != -1) {if (delta != 1) delta = 1; unk24c = delta;} else unk24c = 2` 15, `delta == -1 ? ... : else {if (delta != 1) delta = 1; unk24c = delta;}` 9 (stores eax, order of compares swapped), ternary/if-else after `if (delta != 1 && delta != -1) delta = 1` 127/21, switch fallthrough 15, goto tail storing delta 7 (stores eax, const stays immediate), `int one = 1` temps (cmp/assign/store) 7-12, extra 4th use of 1 7-9. The constant never leaves immediates; the value in eax is shared instead of ecx.
-// 2026-11-18: `float& y = *(float*)&reset;` at function top and the dead store written `y = 0.0f;` (was `reset = 0;`) keeps the zero in the parameter slot and `enter` reads it back: 23 -> 7 insdiff lines, 2134 -> 2148 bytes (orig 2145). Left: the delta chain keeps the constant 1 in ecx (orig `mov ecx,1; cmp eax,ecx; ... mov eax,ecx; mov [24c],ecx`); ~28 forms (separate arms 12, switch 8, `unk24c = delta` tails 7-12, ternary 130) either lose the shared tail or get no register.
-// Tried 2026-11-01 re-pass: result declared first (fixes prologue + EH state stores), delta chain as goto-shared tail, y step through two temps (fixes fld order) cut the diff from about 216 to 21 diff lines (about 10 insns). Still differs: dead reset=0 store plus enter read from that slot (any volatile access of reset blows regalloc, folded otherwise), mov ecx,1 constant register in the delta chain, the byte copy of noRestart / EH temp in the noRestart slot (ours uses reset slot). permute -r 40: no match.
-// Tried 2026-10-30 night: reading the second stage array via [unk28] instead of [stage] defeats CSE (121 -> 91 insns); volatile reset store/read made it worse (400+ lines diff); still differs in the dead reset=0 store, the setne enter ternary and cross-jumped sel=1 tails.
-// 2121 vs 2145 bytes, 96% of the instruction stream aligns. Open: the original keeps a never-folded zero in
-// the dead `reset` slot ([esp+0x5c] = 0, read back as `enter`), indexes the two stage-record arrays twice
-// without CSE, and cross-jumps the `sel = 1` tails of the delta chain. LapString (not std::string) gives the
-// out-of-line _Tidy call; the row text copies are the inlined assign (`_Grow` out of line).
+// FUNCTION: RALLYTROPHY 0x48cf80
 // In-game pause menu: three entries (continue, restart, quit) navigated with the arrow keys or the
 // mouse. Returns 1 for the first entry, -1 for the second, -2 when the quit dialog was confirmed.
+// `enter` and `y` are real locals that VC6 packs into the dead `reset` parameter slot (no pun on `reset`); the
+// delta chain tests 1 before -1. LapString (not std::string) keeps _Tidy out of line; the row copies are the inlined assign.
+// History: analysis/history/unk_4856e0.md
 int RaceMode::PauseMenu(int reset, int noRestart)
 {
     int result = 0;
@@ -1694,7 +1685,6 @@ int RaceMode::PauseMenu(int reset, int noRestart)
     LapString text;
     int atBest = 0;
     Vec2 pos;
-    float& y = *(float*)&reset;
     if (reset) {
         unk24c = 0;
         pos.x = DAT_0056aea8 * 512.0f;
@@ -1723,7 +1713,7 @@ int RaceMode::PauseMenu(int reset, int noRestart)
     if (DAT_00501454 || DAT_00501472) {
         showSecond = 0;
     }
-    y = 0.0f;
+    int enter = 0;
     if (unk240 == 0) {
         int delta = 0;
         if (DAT_0057ba28[VK_UP]) {
@@ -1739,10 +1729,13 @@ int RaceMode::PauseMenu(int reset, int noRestart)
             unk24c = 0;
         }
         if (!showFirst && unk24c == 0) {
-            if (delta == 1 || delta != -1) {
-                unk24c = delta = 1;
-            } else {
+            if (delta == 1) {
+                unk24c = 1;
+            } else if (delta == -1) {
                 unk24c = 2;
+            } else {
+                delta = 1;
+                unk24c = 1;
             }
         }
         bool move = true;
@@ -1770,7 +1763,9 @@ int RaceMode::PauseMenu(int reset, int noRestart)
             }
             ((MouseView*)DAT_0056b0c0)->SetPosition(&pos);
         }
-        int enter = DAT_0057ba28[VK_RETURN] ? 1 : reset;
+        if (DAT_0057ba28[VK_RETURN]) {
+            enter = 1;
+        }
         pos.x = DAT_0057ba00;
         pos.y = DAT_0057ba04;
         if (DAT_0056aeac * 304.0f > pos.y) {
@@ -1806,7 +1801,7 @@ int RaceMode::PauseMenu(int reset, int noRestart)
     }
     m_image->Draw(DAT_0056b0ac, 0);
     {
-        y = DAT_0056aeac * 262.0f;  // original keeps y in the dead parameter slot
+        float y = DAT_0056aeac * 262.0f;
         float step = DAT_0056aeac * 42.0f;
         int sel = unk24c;
         for (int i = 0; i < 3; i++) {
@@ -1880,7 +1875,7 @@ int RaceMode::PauseMenu(int reset, int noRestart)
             }
             float x = (float)DAT_0056b0ac->GetWidth() * 0.5f - big->GetWidth(text.c_str(), 0) * 0.5f;
             big->Print(DAT_0056b0ac, x, y, text.c_str(), 0, 1.0f, 1.0f);
-            { float a = y; float c = step; y = c + a; }
+            y += step;
         }
     }
 done:
@@ -2637,20 +2632,14 @@ static inline const char* CarTypeName(int type)
     return FUN_00405380(type + 0x138);
 }
 
-// NONMATCHING: RALLYTROPHY 0x48a070
-// 2187 vs 2203 bytes, instruction stream nearly identical (633 vs 636 instructions), registers as in the
-// original (this=esi, zero=ebx, count=edi). Open: copies of x184/x510 into new slots before the row loop,
-// the original frame is 0xa0 (this build 0x8c; the number buffer is padded to the original's 32 bytes),
-// and the 0x117/0x11d label selection, which the original lays out after the string destructor.
+// FUNCTION: RALLYTROPHY 0x48a070
 // Stage results table: collects the players that finished every stage (sorted by FUN_00491f70), writes
 // their place to Player+0x1a58/0x1a5c and draws title, rows (rank, country, name, time) and the prompt.
-// Tried 2026-10-30 night: volatile store of DAT_00565490=0 (keeps the original's early dead store, 183->171) and volatile-read copies of x184/x510 before the row loop (->165); plain/int copies, decl-order swaps, buffer size gave no gain; original frame 0xa0 vs 0xbc-ish still differs in float slot order (sx at +0x1c, sy +0x18).
-// Tried 2026-11-01 re-pass: 25 variants, none below 165 insns differ (result in the dead recompute slot at esp+0xb8 as the original does with mov [esp+0xb8],ebx early: 174-186; count/unfinished decl order, volatile stageCount, int copies of x184/x510, sx/sy order, scaleX/scaleY split, pressed/result first, volatile-copied x234/x894/y: 165-209); original frame is 0x14 larger (extra dword copies before the loop), too far for permute.
-// Pass 2026-11-16 (r19): x184/x510 volatile copies moved next to y/x234 and Slot32 after x894 (154 -> 117 insns differ); 36 statement orders tried, 1Y2XZS best.
 // Returns 1 when the continue key was pressed and the results are final.
-// 2026-12-06 (rung 10, t1): 52 -> 13 norm insdiff lines, 2207 -> 2205 bytes (orig 2203), no volatile row copies any more. Levers (as in 0x48a920): header Prints take `sx * 184.0f` / `sx * 510.0f` directly and x184/x234/x510/x894 are plain locals declared after y (the volatile cx184/cx510 copies are gone); `color.value = X` per tint branch; `int result = 0;` before the DAT_0057ba35 test (moved the zero load ahead of it); `text->scaleX = sx; Color color; color.value = -1; text->scaleY = sy; text->color = color.value;` instead of SetScale + Color(ctor) (reproduces the original's scaleX / state / color / scaleY / text->color store order). Left: the early `mov [DAT_00565490],edi` (original stores count's register, ours the shared zero ebx, which makes `test eax,eax` a `cmp eax,ebx` and costs two re-zeroing xors; plain stores are dead-eliminated, volatile/chain/order forms tried all give ebx), and the numbering loop emits `add edx,4` after `inc eax` (original before; index/pointer/while/place-local forms no change).
-// 2026-12-05: car type name through the inline CarTypeName helper (the lever that made 0x48b620 exact): 1089 -> 1079 differing bytes, size unchanged.
-int RaceMode::FUN_0048a070(int recompute)
+// The player count is the global itself (`DAT_00565494[DAT_00565490++] = player`), which VC6 keeps in a register
+// across the loop; the place numbers are two separate stores through a Player* local.
+// History: analysis/history/unk_4856e0.md
+int RaceMode::DrawStageResults(int recompute)
 {
     TextRenderer* text = DAT_0056b0c8->text;
     int stageCount = m_stage->stageCount;
@@ -2660,29 +2649,24 @@ int RaceMode::FUN_0048a070(int recompute)
         goto draw;
     }
     {
-        int count = 0;
+        DAT_00565490 = 0;
         int unfinished = 0;
-        unsigned int j = 0;
-        *(volatile int*)&DAT_00565490 = count;
-        Player** out = DAT_00565494;
-        for (; j < m_players.size(); j++) {
+        for (unsigned int j = 0; j < m_players.size(); j++) {
             Player* player = m_players[j];
             if (player->unk1a50 == stageCount) {
-                *out = player;
-                count++;
-                out++;
+                DAT_00565494[DAT_00565490++] = player;
             } else if (player->active) {
                 unfinished++;
             }
         }
-        DAT_00565490 = count;
         if (unfinished == 0) {
             unk79c = 1;
         }
-        qsort(DAT_00565494, count, 4, CompareByFUN_00491f70);
-        int n = DAT_00565490;
-        for (int i = 0; i < n; i++) {
-            DAT_00565494[i]->unk1a58 = DAT_00565494[i]->unk1a5c = i + 1;
+        qsort(DAT_00565494, DAT_00565490, 4, CompareByFUN_00491f70);
+        for (int i = 0; i < DAT_00565490; i++) {
+            Player* p = DAT_00565494[i];
+            p->unk1a5c = i + 1;
+            p->unk1a58 = i + 1;
         }
         if (unk79c && DAT_00501454) {
             SendGrid(0);
@@ -2806,39 +2790,22 @@ draw:
     return result;
 }
 
-// NONMATCHING: RALLYTROPHY 0x48a920
-// 1788 vs 1839 bytes, instruction stream nearly identical (509 vs 512 instructions). Open: register
-// assignment (original zero=ebx, n=edi), copies of x184/x510 before the row loop, scale/state store order.
+// FUNCTION: RALLYTROPHY 0x48a920
+// Same idioms as DrawStageResults: the place loop counts against the global itself through a Player* local,
+// and the Color is default-constructed (EH state) before its value store.
 // Totals table: sorts the players collected by 0x48a070 by their summed stage times, writes the place
 // to Player+0x1a5c and draws title, rows (rank, country, name, total time) and the prompt.
 // Returns 1 when a key was pressed (the keys are cleared).
-// Tried 2026-10-30 night: timeText/rank and float locals hoisted to function top, block-scoped/int copies of x184/x510, pressed/best decl order (all 124-125 insns; frame stays 0x58 vs original 0x6c, the original has ~5 more dword slots and 8 dwords above the title that no declaration order reproduced).
-// Tried 2026-11-01 re-pass: 15 variants (result/pressed declared first or before LapText, volatile zero, text pointer after first draw, Color late, one-use floats x234/x894/y76 inline, scale local hoisted, volatile sx); all 124-134 insns differ, none better than 124; far from permuter range. Original frame is 0x14 larger (extra int copies of x184/x510 via esp+0x1c/0x20 before the loop) with zero held in ebx and n in edi.
-// Tried 2026-11-01 re-pass 2: 19 variants of the FUN_0048c7e0 idiom (split scaleX/color/scaleY, volatile int colour copy at both colour stores, Color declared first, volatile/plain int and float copies of x184/x510 before or inside the row loop, volatile zero, x184/x510 declared late, inline x184/x510 in the header Prints, padding array); none better than 124 insns (best other: 131-138 or worse); the original Color object lives at esp+0x14 (lowest slot) and the x184/x510 copies at esp+0x1c/0x30 are not reproduced; too far for permute.
-// Tried 2026-11-16 (round 24): 40 variants, none below 85 insns differ (1827 vs 1839): float/int/union/Vec2 copies of x184/x510 (optimised away or 114-200 insns), local decl order of y/x234/x894/best/pressed, n hoisted/while/do forms of the sort loop, scaleX/static guard/Color/scaleY interleavings.
-// 2026-12-05: car type name through the inline CarTypeName helper (the lever that made 0x48b620 exact): 605 -> 602 differing bytes, size unchanged.
-// 2026-12-06 (rung 10, t2): 602 -> 25 differing bytes, size now exact 1839. Two levers: (1) the header Prints use the
-// expressions `sx * 184.0f` / `sx * 510.0f` and the named x184/x510 are declared AFTER them (order y, x184, x234, x510, x894):
-// VC6 CSEs the header products into temps and the later locals are copies of those temps, which is the original's
-// `mov eax,[slot]; mov [new],eax` pair before the row loop (and the missing 12 bytes); (2) `color.value = X;` written in
-// each tint branch instead of through a `tint` temp raises the Color's reference count so its slot is the lowest after sy
-// ([esp+0x14]). Left: the original keeps the shared zero in ebx and n in edi in the sort block (ours zero edi, n edx) and
-// stores the Color after the EH-state byte. Tried without effect: loop forms of the sort block (ptr, while, for-init, unsigned),
-// pressed/result/best/i/Color hoisted, Color/SetScale orders, PrintRight/PrintAt inline helpers.
-// 2026-12-06 (rung 10, t1, ~75 variants, all 25 or worse): named zero/const zero/early `int i = 0` at function top, n/i declared at
-// function scope or in for-init, sort loop as do-while/while/classic i-then-store, sort block as a __forceinline helper (with and
-// without the count passed), extra uses of n in the loop (n && i<n, dead compares) to raise its allocation priority, pressed/best
-// declared before LapText, all 11 orders of scaleY/Color decl/text->color/static titlePos after scaleX (best 32 bytes). Reading: the
-// original gives n the first callee-saved pick (edi) so the zero web falls to ebx; in ours n is not allocated globally (edx).
-int RaceMode::FUN_0048a920(int sort)
+// History: analysis/history/unk_4856e0.md
+int RaceMode::DrawTotalResults(int sort)
 {
     TextRenderer* text = DAT_0056b0c8->text;
     LapText title;
     if (sort) {
         qsort(DAT_00565494, DAT_00565490, 4, CompareByTotal);
-        int n = DAT_00565490;
-        for (int i = 0; i < n; i++) {
-            DAT_00565494[i]->unk1a5c = i + 1;
+        for (int i = 0; i < DAT_00565490; i++) {
+            Player* p = DAT_00565494[i];
+            p->unk1a5c = i + 1;
         }
     }
     int pressed = 0;
@@ -2847,8 +2814,10 @@ int RaceMode::FUN_0048a920(int sort)
     float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
     float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
     m_image->Draw(DAT_0056b0ac, 0);
-    text->SetScale(sx, sy);
-    Color color(0xffffffff);
+    Color color;
+    color.value = 0xffffffff;
+    text->scaleX = sx;
+    text->scaleY = sy;
     text->color = color.value;
     static Vec2 titlePos;
     title.Assign(FUN_00405380(0x10a));
@@ -3463,22 +3432,22 @@ typedef void Generated_48a060();
 
 // FUNCTION: RALLYTROPHY 0x48a910
 // SYMBOL: _$E79
-// Static destructor of FUN_0048a070
+// Static destructor of DrawStageResults
 typedef void Generated_48a910();
 
 // FUNCTION: RALLYTROPHY 0x48b070
 // SYMBOL: _$E81
-// Static destructor of FUN_0048a920 (first static)
+// Static destructor of DrawTotalResults (first static)
 typedef void Generated_48b070();
 
 // FUNCTION: RALLYTROPHY 0x48b060
 // SYMBOL: _$E82
-// Static destructor of FUN_0048a920 (second static)
+// Static destructor of DrawTotalResults (second static)
 typedef void Generated_48b060();
 
 // FUNCTION: RALLYTROPHY 0x48b050
 // SYMBOL: _$E83
-// Static destructor of FUN_0048a920 (third static)
+// Static destructor of DrawTotalResults (third static)
 typedef void Generated_48b050();
 
 // ---- big draw functions ----
@@ -3503,10 +3472,15 @@ typedef void Generated_48b050();
 // edi cursor and `inc ebp; push ebp`. Still open: the original does not promote `this` (spilled at entry, count ebx,
 // min ebp, cursor edi); without `volatile self` ours puts `this` in a callee-saved register and shifts count/min.
 // Reusing one variable for min and the row counter changes nothing.
+// 2026-12-08 (iteration 73, ~22 compiles, NOT applied): 0x48a070/0x48a920 idioms again. Header Prints as `sx * 184.0f` expressions with xRank/xCar/xPoints after them: 750 -> 785 (volatile self kept) / 848 (no volatile). Without `volatile self` and with `int z = 0` as flags AND row counter (`z++`, do-while): sizes 1392-1416, row loop and `inc ebp; push ebp` match, but flags pushes fold to `push 0` after the first Draw and `this` stays in ebx (copy kept at [esp] too); z at function top = 1424/847. Default-constructed `Color color; color.value = X;` = identical (750). do-while `int i` row counter with volatile self = 768. The unmatched core is the same: unfoldable zero in ebp, `this` spilled only, and a never-read zero store at [esp+0x38] next to the ih slot.
+// 2026-12-08 (steering cleanup): removed `RaceMode* volatile self = this` and volatile z (now plain `int z = 0`). Steering bought: 1410 built/750 differing -> 1405/828 plain. Plain retries (i=z, done=z) identical, 828.
+// 2026-12-08 (rung 7, ~60 compiles, partial): named `int bonus = DAT_004ff054[i]` in the award loop (its extra local takes the callee-saved register, so `this` is spilled at entry like the original): 1405/828 -> 1405/757 and 315 -> 223 differing insns. Header Prints as `sx * 184.0f` expressions with xRank/xName/xCar/xPoints declared after them, plus a do-while row loop over a `Player**` cursor with `int row` and a `Player* p` local: 1426 built/757 differing (194 insns). Not reproduced: count/min stay in ebp/ebx (original ebx/ebp; ternary, decl order, extra count uses, commuted add all unchanged), and the zero held in ebp for every header flags argument (all non-volatile zero forms still fold to `push 0` after the first Draw; z as row counter keeps only the first). (Merge review 2026-12-08: the single-use `int bonus = DAT_004ff054[i]` copy is temp-copy steering in a non-exact function and was NOT merged: without it 1427/829 (the cursor loop, inline header x expressions and dropped z kept for readability and the 17 -> 5 size gap). Restore it, tagged fakematch, only if the rest goes exact.)
+// 2026-12-08 (iteration 90, ~300 compiles, rank sweep, NOT applied): copies/splits of count (`int n = count`, `lim = scored`, ternary/if2 min forms) and `RaceMode* self = this` change nothing (all 757 with the bonus copy). The lever is the zero's declaration position: `int z = 0;` declared AFTER the award block (just before iw/ih; at function top it is worse, 818) and reused as the row counter (do-while `z++`, `_itoa(z, ...)`, Draw/header Prints with `z` as flags) with the bonus copy gives count=ebx, min=ebp like the original (min and z share ebp, disjoint lifetimes), 1421 built / 743 differing / 116 insns, but is steering and not exact: header flags pushes still fold to `push 0` after the first Draw (z reset, z as k/i loop counter, split decl/init, GetWidth flags all unchanged), `mov [esp+N],ebp` slot store missing, and the award/k loops keep different scratch registers (p,old,bonus = ecx,edx,edi vs original edx,edi,ecx; k-loop limit edx vs original edi; `int n` limit local, do-while, `Player* q`, `+=`, commuted add, bonus-first order all unchanged or worse).
+// 2026-12-09 (rung 2, ~60 compiles): size 1427 -> 1422, differing 829 -> 660, insdiff --norm lines 274 -> 96. Levers: inline one-argument `SetPoints(p, old + bonus)` setter in the award loop (its argument temp takes the register, so `this` is spilled at entry like the original: 274 -> 112 lines) and `int row = 0` declared at function scope before `Color color` (size becomes exact; plain declaration, no steering). Row cursor read as `(*pp)->` instead of a `p` local: size 1417-1421 but more lines (132-141); count/min forms, z/flags as row, row at other positions unchanged or worse. Still open: zero in ebp for flags pushes, count/min registers (ebx/ebp), loop scratch registers.
+// Merge review 2026-12-09: NOT merged. The one-use __forceinline SetPoints setter is steering (unk1a54 is written directly in unk_44d260/unk_490950), and the row move alone is worse (1420 bytes, 292 lines vs base 274). Setter + row = 1422/660, 96 lines: a lead only if the function can go exact (then tag // fakematch:).
 int RaceMode::FUN_0048b080(int award)
 {
     TextRenderer* text = DAT_0056b0c8->text;
-    RaceMode* volatile self = this;
     if (award) {
         int count = DAT_00565490;
         int scored = count;
@@ -3528,52 +3502,55 @@ int RaceMode::FUN_0048b080(int award)
     ih = DAT_0056b0ac->GetHeight();
     float sx = iw * 0.0009765625f;
     float sy = ih * 0.0013020834f;
-    int z;
-    *(volatile int*)&z = 0;
-    self->m_image->Draw(DAT_0056b0ac, z);
+    this->m_image->Draw(DAT_0056b0ac, 0);
     Color color(0xffffffff);
     text->color = color.value;
     text->SetScale(sx, sy);
     static Vec2 title;                    // original: function-local static with an empty ctor/dtor
     title.y = 27.0f;
-    title.x = DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(FUN_00405380(0x10c), z) * 0.5f;
-    text->Print(DAT_0056b0ac, title.x, title.y * sy, FUN_00405380(0x10c), z, 1.0f, 1.0f);
+    title.x = DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(FUN_00405380(0x10c), 0) * 0.5f;
+    text->Print(DAT_0056b0ac, title.x, title.y * sy, FUN_00405380(0x10c), 0, 1.0f, 1.0f);
     float sxs = sx * 0.85f;
     text->SetScale(sxs, sy * 0.85f);
-    float xRank = sx * 184.0f;
     float yHead = sy * 76.0f;
-    text->Print(DAT_0056b0ac, xRank, yHead, FUN_00405380(0x95), z, 1.0f, 1.0f);
-    float xCar = sx * 510.0f;
-    text->Print(DAT_0056b0ac, xCar, yHead, FUN_00405380(0x61), z, 1.0f, 1.0f);
-    float xPoints = sx * 794.0f;
-    text->Print(DAT_0056b0ac, xPoints, yHead, FUN_00405380(0x10d), z, 1.0f, 1.0f);
-    float xName = sx * 234.0f;
+    text->Print(DAT_0056b0ac, sx * 184.0f, yHead, FUN_00405380(0x95), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, sx * 510.0f, yHead, FUN_00405380(0x61), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, sx * 794.0f, yHead, FUN_00405380(0x10d), 0, 1.0f, 1.0f);
     float y = sy * 116.0f;
+    float xRank = sx * 184.0f;
+    float xName = sx * 234.0f;
+    float xCar = sx * 510.0f;
+    float xPoints = sx * 794.0f;
     if (DAT_00565490 > 0) {
-        Player* local = self->m_localPlayer;
+        Player* local = this->m_localPlayer;
         float room = xCar - xName - 10.0f;
-        for (int i = 0; i < DAT_00565490; i++) {
+        int row = 0;
+        Player** pp = DAT_00565494;
+        do {
+            Player* p = *pp;
             char points[12];
             char rank[28]; // 2026-11-11: sized to the original frame (was 12; +16 could equally be in points; 1398 -> 1413 of 1422 bytes)
-            color.value = DAT_00565494[i] == local ? DAT_00508bf0 : 0xffffffff;
+            color.value = p == local ? DAT_00508bf0 : 0xffffffff;
             text->color = color.value;
-            _itoa(DAT_00565494[i]->unk1a54, points, 10);
-            _itoa(i + 1, rank, 10);
-            text->Print(DAT_0056b0ac, xRank - text->GetWidth(rank, z), y, rank, z, 1.0f, 1.0f);
-            text->Print(DAT_0056b0ac, xCar, y, FUN_00405380(DAT_00565494[i]->unk2c + 0x138), z, 1.0f, 1.0f);
-            text->Print(DAT_0056b0ac, xPoints, y, points, z, 1.0f, 1.0f);
+            _itoa(p->unk1a54, points, 10);
+            row++;
+            _itoa(row, rank, 10);
+            text->Print(DAT_0056b0ac, xRank - text->GetWidth(rank, 0), y, rank, 0, 1.0f, 1.0f);
+            text->Print(DAT_0056b0ac, xCar, y, FUN_00405380(p->unk2c + 0x138), 0, 1.0f, 1.0f);
+            text->Print(DAT_0056b0ac, xPoints, y, points, 0, 1.0f, 1.0f);
             text->scaleX = 1.0f;
-            float scale = room / text->GetWidth(DAT_00565494[i]->name, z);
+            float scale = room / text->GetWidth(p->name, 0);
             if (scale > 0.85f) {
                 scale = 0.85f;
             }
             text->scaleX = scale * sx;
-            text->Print(DAT_0056b0ac, xName, y, DAT_00565494[i]->name, z, 1.0f, 1.0f);
+            text->Print(DAT_0056b0ac, xName, y, p->name, 0, 1.0f, 1.0f);
             text->scaleX = sxs;
-            DAT_0056b0c8->FUN_004360c0(DAT_0056aea8 * 194.0f, y + sy * 6.0f, 32.0f, 16.0f, DAT_00565494[i]->unk20);
+            DAT_0056b0c8->FUN_004360c0(DAT_0056aea8 * 194.0f, y + sy * 6.0f, 32.0f, 16.0f, p->unk20);
             y += sy * 28.0f;
             ((RaceDeviceSlots*)DAT_0056b0ac)->Slot32(3);
-        }
+            pp++;
+        } while (row < DAT_00565490);
     }
     color.value = 0xffffffff;
     text->color = color.value;
@@ -3587,8 +3564,8 @@ int RaceMode::FUN_0048b080(int award)
         DAT_0056b0bc->ClearKeys();
     }
     text->SetScale(sx, sy);
-    text->Print(DAT_0056b0ac, DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(FUN_00405380(0x117), z) * 0.5f, sy * 710.0f,
-                FUN_00405380(0x117), z, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(FUN_00405380(0x117), 0) * 0.5f, sy * 710.0f,
+                FUN_00405380(0x117), 0, 1.0f, 1.0f);
     return result;
 }
 

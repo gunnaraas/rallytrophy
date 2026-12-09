@@ -486,6 +486,7 @@ struct Quad4 { float a, b, c, d; };
 // 2026-12-05 (rung 10, dead-log pass): DEBUG_LOG("numpolys: %i", g_shadowTriangleCount) before the triangle-count test (1.00 position): no byte changes (3336/388), not kept.
 // 2026-12-05 (asm->inline-helper sweep): the light-basis cross block (offset DAT_00509680 operands, immediates in the original) as X87Cross: 3346 bytes, insdiff 78 -> 120 (a helper loads its pointers from stack homes); dropping the leading empty `__asm { }` is byte-identical. Neither kept.
 // 2026-12-06 (rung 10, CullSphere lever): not applicable: the only 0xb8..0xc4 accesses are READS of a caster's sphere (o->center/o->radius) and camera->radius, which a typed CullSphere would compile identically; no store group to move. Not tried further.
+// 2026-12-09 (rung 1, ~50 compiles): 388 unchanged. Calls 0x4b5540 is only a name (ViewMat::Multiply vs Mat4Local::Multiply, same address). x-term fld order (c.x*N.x, dir.x*fwd->x) is insensitive to operand/sum order, parens, += vs =, Dot() helper, local copies (cx copy 387), Vec3& / pointer aliases, float-array reads; early return, declaration order of fwd/dir (417 worse), 0.5f/ and 1.01f statement order, flag-op spellings: no change.
 void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* context, Camera* camera, int unused2)
 {
     __asm { }
@@ -889,15 +890,16 @@ inline WORD EmitVertex(WORD* slot, ShadowVertex* src)
 // original: FUN_00471ab0 (project the caster meshes into the shadow plane)
 // 2026-12-06 (rung 10, ~75 compiles): count via the inline ShadowMeshNodeRaw::Size() (begin ? end-begin : 0) gives the original's `mov [slot],ecx; mov edx,[slot]` this-temp in the loop head (1770 -> 1772 bytes, 1093 -> 1083 diffs); `WORD i0 = idx[0]` with v1/v2/remap indices re-read from idx[1]/idx[2] -> 1773 bytes, 1072 diffs. Not helped: size()/for-init/reeval/ref/int count, 36 i0 declaration/cast combos. Left: original keeps count in a memory temp and does not thread the begin==0 arm (ours does, and keeps obj in ebx/list in edi/i in esi vs original edi/esi/ebp); EmitVertex blocks 3x ordering (-299/+298 byte moved blocks); plane-sum operand order for v1/v2 (original `fld [pl.ny-4]*v->x` first).
 // 2026-12-06 merge review: NOT adopted. The 1072 state needs `((ShadowMeshNodeRaw*)node)->Size()` (a cast of the typed node to the hand raw view; begin ? end-begin : 0); without that cast the WORD i0 / idx[k] form alone is 1122, worse than 1093. Lead: the original's count helper is the `begin ? end - begin : 0` ternary, not std::vector::size().
+// 2026-12-09 (rung 2, ~90 compiles): size 1770 -> 1788 (= original), insdiff --norm 279 -> 227, 1093 -> 1071 differing. `for (i = 0; ...)` (the dead i = 0 store makes the At() argument a literal and gives the original's join before the loop test: count in a slot, no threaded begin==0 exit) + `WORD i0 = idx[0]` with v1/v2/remap slots read from idx[1]/idx[2] + count through the raw node view (as the 2026-12-06 note). Header ShadowMeshNode swaps (own vector class with size()/operator[]/MeshCount) and typed size()/MeshCount() all gave 1797-1811 bytes; count helpers (inline/forceinline/ref/out-param), reversed arms, empty(), raw-all node, literal At(0), z/int zero vars: no gain. Left: register map (original obj edi, list esi, i ebp; ours ebx/edi/esi), the three EmitVertex tails (vertex counters: original loads/increments g_shadowVertexCount and Base separately).
+// Merge review 2026-12-09: the `((ShadowMeshNodeRaw*)node)->Size()` cast (1788 = size, insdiff 227) stays rejected as a pun of the typed node; merged the typed ternary `count = node->meshes.begin() ? node->meshes.end() - node->meshes.begin() : 0` with `for (i = 0; ...)` and `WORD i0` / idx[1], idx[2] re-reads: 1785 bytes, insdiff 279 -> 234.
 void ParallelShadow::ProjectMeshes(ShadowCaster* obj)
 {
     unsigned i = 0;
     obj->meshList.At(i);
     ShadowFaceTable* table = obj->faceTable;
     ShadowMeshNode* node = obj->meshList.At(i);
-    unsigned count;
-    if (node->meshes.begin() == 0) count = 0; else count = node->meshes.end() - node->meshes.begin();
-    for (; i < count; i++) {
+    unsigned count = node->meshes.begin() ? node->meshes.end() - node->meshes.begin() : 0;
+    for (i = 0; i < count; i++) {
         ShadowMesh* mesh = node->meshes[i];
         if (mesh->info->type != 1) {
             continue;
@@ -934,10 +936,10 @@ void ParallelShadow::ProjectMeshes(ShadowCaster* obj)
                 continue;
             }
             WORD n0, n1, n2;
-            int i0 = idx[0], i1 = idx[1], i2 = idx[2];
-            ShadowVertex* v0 = verts + (WORD)i0;
-            ShadowVertex* v1 = verts + (WORD)i1;
-            ShadowVertex* v2 = verts + (WORD)i2;
+            WORD i0 = idx[0];
+            ShadowVertex* v0 = verts + i0;
+            ShadowVertex* v1 = verts + idx[1];
+            ShadowVertex* v2 = verts + idx[2];
             for (int k = 0; k < 3; k++) {
                 ShadowPlane* pl = &g_shadowPlanes[k];
                 if (pl->nx * v0->x + v0->y * pl->ny + v0->z * pl->nz - pl->d > 0.0f
@@ -946,9 +948,9 @@ void ParallelShadow::ProjectMeshes(ShadowCaster* obj)
                     goto skip;
                 }
             }
-            n0 = EmitVertex(&g_shadowRemap[(WORD)i0], v0);
-            n1 = EmitVertex(&g_shadowRemap[(WORD)i1], v1);
-            n2 = EmitVertex(&g_shadowRemap[(WORD)i2], v2);
+            n0 = EmitVertex(&g_shadowRemap[i0], v0);
+            n1 = EmitVertex(&g_shadowRemap[idx[1]], v1);
+            n2 = EmitVertex(&g_shadowRemap[idx[2]], v2);
             *g_shadowIndexOut++ = n0;
             *g_shadowIndexOut++ = n1;
             *g_shadowIndexOut++ = n2;
@@ -1023,6 +1025,12 @@ static const float kTwo = 2.0f;          // 0x4e1b44
 // fills them into the locked shadow surface.
 // 2026-12-05 (asm->inline-helper sweep): CROSS() as X87Cross(&cross.x, &e1.x, &e2.x) without ca/cb/cresult: same 38 bytes / 22 insdiff lines (pointer-home stores reordered only); e1/e2 declaration variants worse. Not kept.
 // 2026-12-06 (rung 10, CullSphere/inline-member lever): no 0xb8..0xcc access here. `e1 -= *v0` / `e2 -= *v0` through the inline Vec3::operator-= (either, both) and ca/cb declaration swap: byte-identical 38. Left as before: e1/e2 frame slots swapped (original e1 at ebp-0x58, e2 at -0x64), fadd [h] before the At() lea, mesh esi/edx.
+// 2026-12-08 (steering cleanup): `((volatile float*)m)[12] += *(volatile float*)&h` replaced by plain `m[12] += h`: 1372/1372, 38 diff -> 1371/1372, 758 diff (m[12] = m[12]*a + h: 1359, 680). The volatile pair bought 720 diff bytes (it keeps h memory-homed, fadd [h]); restore if the rest ever matches.
+// 2026-12-08 (cleanup pass 2, 6 compiles): by-value ShiftXY(m, m13s, h) helper (inlined, same 758), m13 add after At(0) (1382, 665), h computed inline from surf->size, m13 accumulator form (757): the x87 stays `fld st(0)` instead of `fst [h]`; no steering-free form keeps h in memory.
+// 2026-12-08 (z3, ~36 compiles, none better than 38): e1/e2 slot swap - e2 declared first (any form), cross declared after e1/e2, ca/cb/cresult declaration orders (3), a named struct holding cross/e2/e1, split `Vec3 e;` + assignment, e1 built by the 3-float ctor: all worse (EH states / size shift). fadd [h] after the At() lea - comma in the argument or this expression, m13 store before/after At, a `ShadowMeshList* list` local at three positions, a forceinline ShiftXY helper (two forms), volatile on the m13 read: same 38 or worse. mesh register - faceCount hoisted, indices read before the clear loop, while-loop latch: worse.
+// 2026-12-08 (m6, ~6 compiles, no steering kept): m13 store moved after At(0) makes h memory-homed without volatile (call between def and use) but spills m13Scaled across the call and loads m13 late (worse); a real use of h after At (`if (h < 0) return;` after At, at function end, `(int)h` store, `float hh = h` read at the end) either keeps h on the x87 stack (`fld st(0)`, push/lea hoisted above the m12 fld) or moves h's slot; same 758 as the clean source.
+// 2026-12-08 (m6 sweep 2, 15 variants via try_variants, none kept): forceinline helper with const float& h (both rows, or one AddOne per row), non-inlined helper (adds a call, 1375), local struct {x,y} off = {h,h}, h inline-fild'd twice (1373), m12/m13 order and += forms, h declared after/between t,a,b (1374/1369, 633-712 diff but wrong size), h via float[1] / const float& / const float* local: all 756-761 diff (the baseline is 758); h stays in a register in every inlined form.
+// 2026-12-08 (structure pass, ~90 compiles, insdiff --norm 35 -> 35 lines, 758 diff bytes unchanged, none kept): original EH map is cross -0x70 (state 0), first-built e -0x58 (state 1), second -0x64 (state 2), i.e. later-declared sits lower than earlier unlike ours; tried cross at mesh/function scope (605/1365 and 797/1368 bytes but 62/53 insns), e2 in an inner block (672/1361), e1+e2 split decl+assign in 4 forms (129-135 insns), ca/cb/cresult at mesh scope, h as CSE of (float)half (3 forms) and h declared after t/a/b (4 positions, 52-56 insns), reorder.py over the prologue and triangle-body statement blocks (no order better than 49 insns).
 void ParallelShadow::RasteriseObject(ShadowCaster* obj)
 {
     DAT_00509600.Multiply(obj->world.m, DAT_00509640);
@@ -1045,7 +1053,7 @@ void ParallelShadow::RasteriseObject(ShadowCaster* obj)
     m[5] *= b;
     m[9] *= b;
     float m13Scaled = -(b * m[13]);
-    ((volatile float*)m)[12] += (*(volatile float*)&h);
+    m[12] += h;
     m[13] = m13Scaled + h;
     ShadowMeshNodeRaw* node = (ShadowMeshNodeRaw*)obj->meshList.At(0);
     g_scanline = surf->bits;

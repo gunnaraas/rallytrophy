@@ -31,10 +31,10 @@ struct LightsBody {
     float m[12];                       // 0x20 (rows 0x10 apart)
     BYTE unk50[0xa4 - 0x50];
     float unka4;                       // 0xa4
-    float unka8;                       // 0xa8
+    float rearZ;                       // 0xa8
     BYTE unkac[4];
     float unkb0;                       // 0xb0
-    float unkb4;                       // 0xb4
+    float frontZ;                       // 0xb4
 };
 
 // The Car as UpdateLights sees it.

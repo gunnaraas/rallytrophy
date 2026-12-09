@@ -115,7 +115,7 @@ static void __stdcall On3DSampleEndCallback(H3DSAMPLE handle);
 
 // FUNCTION: RALLYTROPHY 0x498b20
 // original: FUN_00498b20
-// Volatile field clears preserve their order before each voice-count test.
+// The template's volatile unk4/active (include/sound.h) keep the clears in this order.
 // Allocates up to the requested number of 2D and 3D sample handles and keeps
 // the counts actually obtained.
 void T_56b0b0::AllocateVoices()
@@ -123,10 +123,10 @@ void T_56b0b0::AllocateVoices()
     int i;
     if (m_driver) {
         Voice voice;
-        *(volatile int*)&voice.owner = 0;
-        *(volatile int*)&voice.sample = 0;
-        *(volatile int*)&voice.unk4 = 0;
-        *(volatile int*)&voice.active = 0;
+        voice.owner = 0;
+        voice.sample = 0;
+        voice.unk4 = 0;
+        voice.active = 0;
         for (i = 0; i < m_voicesCount; i++) {
             HSAMPLE handle = AIL_allocate_sample_handle(m_driver);
             if (!handle) {
@@ -141,10 +141,10 @@ void T_56b0b0::AllocateVoices()
     }
     if (m_provider) {
         Voice voice;
-        *(volatile int*)&voice.owner = 0;
-        *(volatile int*)&voice.sample = 0;
-        *(volatile int*)&voice.unk4 = 0;
-        *(volatile int*)&voice.active = 0;
+        voice.owner = 0;
+        voice.sample = 0;
+        voice.unk4 = 0;
+        voice.active = 0;
         for (i = 0; i < m_voices3DCount; i++) {
             H3DSAMPLE handle = AIL_allocate_3D_sample_handle(m_provider);
             if (!handle) {
@@ -237,9 +237,10 @@ void T_56b0b0::Stop(SoundSource* source)
         return;
     }
     if (source->voice != -1) {
-        if (m_voices[source->voice].active) {
-            m_voices[source->voice].active = 0;
-            AIL_stop_sample(m_voices[source->voice].handle);
+        Voice* voice = &m_voices[source->voice];
+        if (voice->active) {
+            voice->active = 0;
+            AIL_stop_sample(voice->handle);
         }
     }
     source->playing = 0;
@@ -252,9 +253,10 @@ void T_56b0b0::Stop3D(SoundSource* source)
         return;
     }
     if (source->voice != -1) {
-        if (m_voices3D[source->voice].active) {
-            m_voices3D[source->voice].active = 0;
-            AIL_stop_3D_sample((H3DSAMPLE)m_voices3D[source->voice].handle);
+        Voice* voice = &m_voices3D[source->voice];
+        if (voice->active) {
+            voice->active = 0;
+            AIL_stop_3D_sample((H3DSAMPLE)voice->handle);
         }
     }
     source->playing = 0;
@@ -264,7 +266,6 @@ void T_56b0b0::Stop3D(SoundSource* source)
 // FUNCTION: RALLYTROPHY 0x499a10
 // original: FUN_00499a10
 // Pushes changed parameters of a playing 3D source to its voice.
-// The flag groups are cleared through a volatile reference, else VC6 merges them into one mask.
 // History: analysis/history/sound.md
 void T_56b0b0::Update3D(SoundSource* source)
 {
@@ -274,8 +275,8 @@ void T_56b0b0::Update3D(SoundSource* source)
     if (source->voice != -1) {
         Voice* voice = &m_voices3D[source->voice];
         if (voice->active) {
-            SoundFlags flags = source->flags;
-            if (flags.changedFile) {
+            unsigned flags = source->flags;
+            if (flags & SOUND_CHANGED_SAMPLE) {
                 AIL_set_3D_sample_file((H3DSAMPLE)voice->handle, source->sample->data);
                 int rate = source->rate;
                 int loops = 1;
@@ -300,12 +301,12 @@ void T_56b0b0::Update3D(SoundSource* source)
                 AIL_set_3D_velocity_vector((H3DSAMPLE)voice->handle, source->velocity.x * 0.001f,
                                            source->velocity.y * 0.001f, source->velocity.z * 0.001f);
                 AIL_start_3D_sample((H3DSAMPLE)voice->handle);
-                *(volatile int*)&source->playing = 1; // fakematch: keeps the store before the reload of this
+                source->playing = 1;
             }
             if (m_volumeDirty) {
                 AIL_set_3D_sample_volume((H3DSAMPLE)voice->handle, m_volume);
             }
-            if (flags.changed & 2) {
+            if (flags & SOUND_CHANGED_RATE) {
                 int rate = source->rate;
                 if (!rate) {
                     rate = voice->sample->rate;
@@ -319,20 +320,19 @@ void T_56b0b0::Update3D(SoundSource* source)
             TRANSFORM_POINT();
             H3DSAMPLE handle = (H3DSAMPLE)voice->handle;
             AIL_set_3D_position(handle, position.x, position.y, position.z);
-            if (flags.changed3D & 1) {
+            if (flags & SOUND_CHANGED_DISTANCES) {
                 AIL_set_3D_sample_distances(handle, source->maxDistance, source->minDistance);
             }
-            if (flags.changed3D & 4) {
+            if (flags & SOUND_CHANGED_VELOCITY) {
                 AIL_set_3D_velocity_vector((H3DSAMPLE)voice->handle, source->velocity.x * 0.001f,
                                            source->velocity.y * 0.001f, source->velocity.z * 0.001f);
             }
             AIL_update_3D_position((H3DSAMPLE)voice->handle, 0.0f);
         }
     }
-    volatile SoundFlags& clear = source->flags; // fakematch: the original clears each group with its own load/and/store
-    clear.changedFile = 0;
-    clear.changed = 0;
-    clear.changed3D = 0;
+    source->flags &= ~SOUND_CHANGED_SAMPLE;
+    source->flags &= ~SOUND_CHANGED_2D;
+    source->flags &= ~SOUND_CHANGED_3D;
 }
 
 // FUNCTION: RALLYTROPHY 0x499ce0
@@ -472,7 +472,6 @@ void T_56b0b0::ReleaseSpeech(int index)
 
 // FUNCTION: RALLYTROPHY 0x49aa00
 // original: FUN_0049aa00
-// Keep these state writes sequenced like the shipped code.
 // Stops the speech voice and empties the speech queue.
 void T_56b0b0::StopSpeech()
 {
@@ -482,17 +481,16 @@ void T_56b0b0::StopSpeech()
     EnterCriticalSection(&m_lock);
     Voice* voice = &m_voices[0];
     AIL_stop_sample(voice->handle);
-    *(volatile int*)&voice->active = 0;
+    voice->active = 0;
     while (m_speechQueue.size()) {
         m_speechQueue.pop_front();
     }
-    *(volatile int*)&m_speechPriority = 0;
+    m_speechPriority = 0;
     LeaveCriticalSection(&m_lock);
 }
 
 // FUNCTION: RALLYTROPHY 0x49ab20
 // original: FUN_0049ab20
-// Volatile `unk4` reset preserves the original start-sample push ordering.
 // Starts the next queued speech sample on voice 0 unless it is still playing.
 void T_56b0b0::PlayNextSpeech(int lock)
 {
@@ -518,7 +516,7 @@ void T_56b0b0::PlayNextSpeech(int lock)
             AIL_set_sample_volume(handle, DAT_00501440 * 127 / 100);
             voice->sample = item.sample;
             voice->active = 1;
-            *(volatile int*)&voice->unk4 = 0;
+            voice->unk4 = 0;
             AIL_start_sample(handle);
         }
     }

@@ -313,7 +313,7 @@ struct TSE_RallyInfo {
     TSE_Str16 recordTime[12];
     TSE_Str16 recordSpeed[12];
     TSE_Str16 recordTopSpeed[12];
-    int unk5a8[3];
+    int carClass[3];
     Sprite* photo;
     Sprite* stageInfo[12];
 };
@@ -582,14 +582,11 @@ TrackSelectMenu::~TrackSelectMenu()
     Release();
 }
 
-// NONMATCHING: RALLYTROPHY 0x4418d0
-// 4714 vs 4683 bytes; the call sequence, EH state numbering and frame size (0x150) match. Left: the original keeps the
-// rally index in ebp and the RallyInfo pointer in esi (mine swaps them, so ebp is pushed lazily), and some frame slots
-// and store schedules follow from that. original: FUN_004418d0 (vtable slot 1, ret 4)
-// Tried 2026-10-30 night: 26 variants (info/r declaration order and position, while/pointer/hoisted-count loops, r1 and r10 temps, volatile start value, const pointers); none moved r into ebp/esi swap (best stays 306 insns); the allocator ranks r above info and the original also pushes ebp function-wide, cause unknown.
-// Tried 2026-11-01 re-pass: 24 more (register keyword, all info-> as rally[r]. in whole/k-loop/tail, info decl position, r1 temp, count local, while loop, volatile zero start, ip++ cursor, ++r); all 306-534 insns, none flips the r/info ebp/esi assignment (r also lives in the original in ebp from the xor before the loop).
-// Pass 2 2026-11-13: TC_ASSIGN_PLUS passes the TC_Plus temporary straight to AssignT (original reuses the returned eax, no extra lea): 4716 -> 4672 bytes, 3062 -> 2932 differing, normalised diff 500 -> 86; left: r spill/head reload (frame 0x14c vs 0x150) and k in ebx/pointer in ebp instead of k in memory/pointer in ebx.
-// Pass 1 2026-11-13: `r == 0` in the k loop became `info == rally` (r no longer outranks info, so ebp=r/esi=info as in the original; differing bytes 3415 -> 3062, normalised insn diff 977 -> 500); left: r is not spilled/reloaded at the loop head, k loop keeps k in ebx not memory, frame 0x14c vs 0x150. ~50 variants incl. bool first, r10 hoists, k/ns locals: none better.
+// FUNCTION: RALLYTROPHY 0x4418d0
+// Matches with one `type`/`amount` pair reused for both surfaces: VC6 packs frame slots per variable, and separate
+// type2/amount2 locals put type in the $T-temp slot and amount next to the time digit (original: the reverse).
+// Original: vtable slot 1, ret 4.
+// History: analysis/history/unk_441370.md
 void TrackSelectMenu::Setup(MenuGame* game)
 {
     if (m_state) {
@@ -598,13 +595,13 @@ void TrackSelectMenu::Setup(MenuGame* game)
     float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
     float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
     TC_S(title).AssignA(FUN_00405380(0x101));
-    unk40 = -1;
+    selection = -1;
     textScaleX = sx * 32.0f;
     textScaleY = sy * 16.0f;
-    TC_S(unk44).AssignA(FUN_00405380(0x17));
-    TC_S(unk54).AssignA(FUN_00405380(0x18));
-    TC_S(unk64).AssignA(FUN_00405380(0x19));
-    TC_S(unk74).AssignA(FUN_00405380(0x1a));
+    TC_S(continueText).AssignA(FUN_00405380(0x17));
+    TC_S(backText).AssignA(FUN_00405380(0x18));
+    TC_S(countryText).AssignA(FUN_00405380(0x19));
+    TC_S(specialStageText).AssignA(FUN_00405380(0x1a));
     TC_S(labels[0]).AssignA(FUN_00405380(0xf9));
     TC_S(labels[1]).AssignA(FUN_00405380(0xfa));
     TC_S(labels[2]).AssignA(FUN_00405380(0xfb));
@@ -640,7 +637,7 @@ void TrackSelectMenu::Setup(MenuGame* game)
             TC_S(info->lengthText[k]).AssignB(DAT_005070b0);
             TC_ASSIGN_PLUS(key, section, "Length")
             info->length[k] = config.GetFloat(key.c_str());
-            if (info == rally && k == 5) {
+            if (r == 0 && k == 5) {
                 info->length[5] = 4.8f;
             }
             TC_ASSIGN_PLUS(key, section, "Time")
@@ -648,29 +645,31 @@ void TrackSelectMenu::Setup(MenuGame* game)
             _itoa(t / 100, number, 10);
             TC_S(info->timeText[k]).AssignB(number);
             TC_S(info->timeText[k]).AppendNC(1, '.');
-            TC_S(info->timeText[k]).AppendNC(1, (char)('0' + t / 10 % 10));
-            TC_S(info->timeText[k]).AppendNC(1, (char)('0' + (t & 1)));
+            int d = t / 10 % 10;
+            int cs = t & 1;
+            TC_S(info->timeText[k]).AppendNC(1, (char)('0' + d));
+            TC_S(info->timeText[k]).AppendNC(1, (char)('0' + cs));
             TC_ASSIGN_PLUS(key, section, "Surface1Type")
-            int type1 = config.GetInt(key.c_str());
+            int type = config.GetInt(key.c_str());
             TC_ASSIGN_PLUS(key, section, "Surface1Amount")
-            int amount1 = config.GetInt(key.c_str());
+            int amount = config.GetInt(key.c_str());
             TC_S(info->surfaceText[k]).AssignB(DAT_005070b0);
-            if (amount1 > 0) {
-                _itoa(amount1, amountText, 10);
+            if (amount > 0) {
+                _itoa(amount, amountText, 10);
                 TC_S(info->surfaceText[k]).AssignB(amountText);
                 TC_S(info->surfaceText[k]).AppendA("% ");
-                TC_S(info->surfaceText[k]).AppendA(FUN_00405380(type1 + 0xf1));
+                TC_S(info->surfaceText[k]).AppendA(FUN_00405380(type + 0xf1));
                 TC_S(info->surfaceText[k]).AppendA("\n");
             }
             TC_ASSIGN_PLUS(key, section, "Surface2Type")
-            int type2 = config.GetInt(key.c_str());
+            type = config.GetInt(key.c_str());
             TC_ASSIGN_PLUS(key, section, "Surface2Amount")
-            int amount2 = config.GetInt(key.c_str());
-            if (amount2 > 0) {
-                _itoa(amount2, amountText, 10);
+            amount = config.GetInt(key.c_str());
+            if (amount > 0) {
+                _itoa(amount, amountText, 10);
                 TC_S(info->surfaceText[k]).AppendD(amountText);
                 TC_S(info->surfaceText[k]).AppendD("% ");
-                TC_S(info->surfaceText[k]).AppendD(FUN_00405380(type2 + 0xf1));
+                TC_S(info->surfaceText[k]).AppendD(FUN_00405380(type + 0xf1));
             }
             TC_S(info->recordSpeed[k]).AssignC(DAT_005070b0);
             info->stageInfo[k] = 0;
@@ -847,7 +846,7 @@ void TrackSelectMenu::LoadRallyData()
                 TD_S(info->recordSpeed[k]).AssignC(DAT_005070b0);
             }
             TD_S(info->recordTopSpeed[k]).AssignC(record->name);
-            info->unk5a8[k] = record->car;
+            info->carClass[k] = record->car;
         }
     }
 }
@@ -861,7 +860,7 @@ void TrackSelectMenu::Release()
         for (r = 0; r < rallyCount; r++) {
             if (rally[r].photo) {
                 delete rally[r].photo->texture;
-                delete *(Texture**)((BYTE*)rally[r].photo + 4);
+                delete *(Texture**)&rally[r].photo->unk04;
             }
             delete rally[r].photo;
             int k;
@@ -1239,7 +1238,7 @@ int TrackSelectMenu::Run()
                 char number[32];
                 switch (i) {
                 case 0:
-                    text->Print(DAT_0056b0ac, x, y, unk64.c_str(), 0, 1.0f, 1.0f);
+                    text->Print(DAT_0056b0ac, x, y, countryText.c_str(), 0, 1.0f, 1.0f);
                     x = TSE_COUNTX * sx;
                     itoa(curRally + 1, number, 10);
                     ((TSE_Str*)&buf)->AssignInline(number);
@@ -1249,7 +1248,7 @@ int TrackSelectMenu::Run()
                     DrawSelector(text, &buf, x, y, TSE_COUNTW * sx, selected, curRally, 0, availableRallies - 1);
                     break;
                 case 1:
-                    text->Print(DAT_0056b0ac, x, y, unk74.c_str(), 0, 1.0f, 1.0f);
+                    text->Print(DAT_0056b0ac, x, y, specialStageText.c_str(), 0, 1.0f, 1.0f);
                     x = TSE_COUNTX * sx;
                     itoa(curStage - lo + 1, number, 10);
                     ((TSE_Str*)&buf)->AssignInline(number);
@@ -1260,12 +1259,12 @@ int TrackSelectMenu::Run()
                     break;
                 case 2:
                     y = TSE_STEP * sy + y;
-                    text->Print(DAT_0056b0ac, x, y, unk44.c_str(), 0, 1.0f, 1.0f);
+                    text->Print(DAT_0056b0ac, x, y, continueText.c_str(), 0, 1.0f, 1.0f);
                     break;
                 case 3:
                     y = TSE_BACKY * sy;
                     x = TSE_LISTX * sx;
-                    text->Print(DAT_0056b0ac, x, y, unk54.c_str(), 0, 1.0f, 1.0f);
+                    text->Print(DAT_0056b0ac, x, y, backText.c_str(), 0, 1.0f, 1.0f);
                     break;
                 }
                 y = TSE_STEP * sy + y;
@@ -1328,7 +1327,7 @@ void TrackSelectMenu::DrawDetails()
     float x;
     sx = DAT_0056b0ac->GetWidth() * (1.0f / 1024.0f);
     sy = DAT_0056b0ac->GetHeight() * (1.0f / 768.0f);
-    TextRenderer* text = *(TextRenderer**)((BYTE*)m_game + 0x1390bc);
+    TextRenderer* text = m_game->rankText;
     ((TF_Text*)text)->SetColor((*(Color*)&DAT_00508c14));
     y = TF_Y0 * sy;
     for (i = 0, r = &rally[curRally]; i < 4; i++) {
@@ -1357,7 +1356,7 @@ void TrackSelectMenu::DrawDetails()
             text->Print(DAT_0056b0ac, x, y2, ts.c_str(), 0, 1.0f, 1.0f);
             text->SetScaleX(DAT_0056aea8);
             y2 = dy + y2;
-            const char* ct = FUN_00405380(0x138 + r->unk5a8[curStage]);
+            const char* ct = FUN_00405380(0x138 + r->carClass[curStage]);
             text->Print(DAT_0056b0ac, (TF_INDENT + TF_X2) * sx, y2, ct, 0, 1.0f, 1.0f);
             if (r->recordSpeed[curStage].size() > 0) {
                 y2 = 30.0f * sy + y2;
@@ -1426,7 +1425,7 @@ void TrackSelectMenu::DrawDescription()
 {
     float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
     float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
-    TSG_Font* font = *(TSG_Font**)((BYTE*)m_game + 0x1390bc);
+    TSG_Font* font = (TSG_Font*)m_game->rankText;
     font->SetColor(DAT_00508c14.value);
     float y = TSG_DESC_Y * sy;
     float x = TSG_DESC_X * sx;

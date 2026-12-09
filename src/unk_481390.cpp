@@ -22,7 +22,7 @@ IntVector::iterator IntVector::Erase(iterator first, iterator last) { return era
 
 // FUNCTION: RALLYTROPHY 0x481390
 // EraseY keeps the (dead for n == 0) insert branch so the default-argument temporary stays.
-// The volatile unk844 store orders `mov ecx,esi` before ClearMessages.
+// The store to the volatile unk844 orders `mov ecx,esi` before ClearMessages.
 // History: analysis/history/unk_481390.md
 NetRace::NetRace()
 {
@@ -37,7 +37,7 @@ NetRace::NetRace()
     unk858 = 0;
     InitializeCriticalSection(&m_lock);
     m_removed.EraseY(0);
-    *(volatile int*)&unk844 = 0;
+    unk844 = 0;
     unk880 = 0;
     ClearMessages();
     DAT_00501450 = this;
@@ -129,14 +129,14 @@ void NetRace::Slot4(int mode)
 // FUNCTION: RALLYTROPHY 0x481940
 // One simulation step of dt ms: clock correction, lag/ping classification of remote players, then physics in steps
 // of at most 4 ms.
-// Two FUN_0045b2c0 call sites (each branch calls and continues); volatile store of `running`.
+// Two FUN_0045b2c0 call sites (each branch calls and continues).
 // History: analysis/history/unk_481390.md
 void NetRace::Update(int dt)
 {
     unk8d8[unk8d4] = dt;
     unk8d4 = (unk8d4 + 1) & 7;
     unk8d0++;
-    int started = *(volatile int*)&running;
+    int started = running;
     ServiceNetwork();
     if (unk870) {
         int step = dt;
@@ -158,7 +158,7 @@ void NetRace::Update(int dt)
         int elapsed = timeGetTime() - unk878;
         if (elapsed >= 4) {
             dt = elapsed - (elapsed & 3);
-            *(volatile int*)&running = 1;
+            running = 1;
             started = 1;
             *(volatile int*)&unk87c = 0;
         }
@@ -217,7 +217,7 @@ void NetRace::Update(int dt)
                         }
                     }
                 }
-                car->unk1334 = skip;
+                car->skipInput = skip;
                 if (m_players[i]->unk4c == 2) {
                     continue;
                 }
@@ -284,8 +284,7 @@ void NetRace::Update(int dt)
 }
 
 // FUNCTION: RALLYTROPHY 0x481860
-// Volatile `running` store, as the Replay/Ghost/Single Reset siblings use (stops the scheduler hoisting the mode
-// load above the zero stores).
+// The volatile `running` store stops the scheduler hoisting the mode load above the zero stores.
 // History: analysis/history/unk_481390.md
 void NetRace::Reset(int mode)
 {
@@ -297,7 +296,7 @@ void NetRace::Reset(int mode)
     m_time = -3000;
     unk874 = -4000;
     intro = 1;
-    *(volatile int*)&running = 0; // fakematch: scheduling barrier, keeps the mode load and "= 1" stores below the zero stores
+    running = 0;
     frozen = 1;
     held = mode;
     unk864 = 0;
@@ -386,6 +385,7 @@ void FormatTime(int time, char* text)
 
 // FUNCTION: RALLYTROPHY 0x4822b0
 // Same shape as FormatSessionTime 0x486be0: q, ones, tens; dead clamp; started = 1 first in each digit block.
+// 2026-12-09 (iteration 114, ~16 compiles): tried replacing the dead clamp with tens = minutes / 10 % 10 (either order, one-use q local, ones = minutes - q * 10, div(), ternary mod, shared helper idea): all leave q recomputed after ones (277 differing bytes vs 0); the clamp stays.
 // History: analysis/history/unk_481390.md
 void FormatTimeDelta(int time, char* text)
 {
@@ -1022,6 +1022,15 @@ int NetRace::GetUnk844()
 // to a different regime (zero beats `this`: this=ebp, zero=esi/edi; 677+ diff lines), so the original sits between: zero cached from the
 // chat block with this=ebx. Message byte stores are sub-then-type descending in the original (ascending in ours even with the source
 // order swapped), probably another symptom of the zero register. Also tried: nested ifs for the chat guard, DWORD handle=0, address=0.
+// 2026-12-09 rung 2 (Sonnet, ~100 compiles): 151 -> 93 normalised diff lines, size 1929 -> 1943 (the zero register is still missing, see below).
+// Worked: the name copied as one 8-byte NameKey (the original keeps the first dword in a register across the message store), message arrays
+// indexed `messages[i].f` instead of a walking `out` pointer (the original reloads the element pointer after every message byte store; ours
+// CSE'd it), int temps for the three BYTE fields (the original reads dwords), `address = 0` at declaration with `count = 0` just before the
+// first GetLocalHostAddresses (the original's dead top-of-branch zero store is the address slot), peer read after the message buffer setup.
+// LEAD (steering, not merged): wrapping the chat block in `do { ... } while (0);` moves the cached zero's start to the chat guard and gives
+// 1902 vs 1898 bytes, 316 differing bytes, 30 diff lines (a real `while` flips to the other regime, 321 lines); no natural source form found.
+// Merge review 2026-12-09: merged only the messages[i] indexing and the address/count declarations (1941 bytes, insdiff 151 -> 124). NOT merged (steering in a non-exact function): the NameKey struct puns on message.name and Player::unk1830/1834, the one-use int temps a/b/c for the BYTE fields (if the original reads dwords, the Player field types are the lead), and the one-use `peer` local in the chat block. All together: 1943, 93 lines.
+// 2026-12-09 iteration 113 (rung 7, 3 compiles): RaceMode::running is now volatile: byte-neutral here (1941/1410, insdiff 124). The original tests every volatile flag as `xor ebp,ebp; cmp [m],ebp` (unk85c, running): the per-block zero register, ours `mov eax,[m]; test`. unk858 volatile breaks NetRace ctor/OnMessage (not volatile); `int sum = 0` above the running test: 1930/1407 but insdiff 140 (not kept).
 void NetRace::ServiceNetwork()
 {
     unsigned int i;
@@ -1093,10 +1102,9 @@ void NetRace::ServiceNetwork()
                 player->unk182c = 1;
                 DAT_0056b0b8->m_peer->SendTo(player->id, &buffer, 1, 0, 0, &handle, 8);
             } else if (flags == 3) {
+                IDirectPlay8Address* address = 0;
                 IDirectPlay8Peer* peer = DAT_0056b0b8->m_peer;
-                IDirectPlay8Address* address;
                 IDirectPlay8Address** addresses;
-                DWORD count = 0;
                 DWORD size;
                 DWORD type;
                 struct { char ansi[0x100]; WCHAR wide[0x80]; } text;
@@ -1114,7 +1122,7 @@ void NetRace::ServiceNetwork()
                         address->Release();
                     }
                 } else {
-                    addresses = 0;
+                    DWORD count = 0;
                     HRESULT hr = peer->GetLocalHostAddresses(0, &count, 0);
                     if (hr != (HRESULT)0x80158100) {
                         DEBUG_LOG("error: %s", DXErrorString(hr));
@@ -1152,19 +1160,17 @@ void NetRace::ServiceNetwork()
         if (unk860) {
             MsgPlayerInfo messages[19];
             BufferDesc buffer; DWORD handle;
-            MsgPlayerInfo* out = messages;
             Lock();
             unk860 = 0;
             int count = m_players.size();
             for (i = 0; (int)i < count; i++) {
-                                out->type = 0;
-                out->sub = 1;
-                out->unk2c = m_players[i]->unk2c;
-                out->unk24 = m_players[i]->unk24;
-                out->id = m_players[i]->id;
-                out->unk20 = m_players[i]->unk20;
-                strcpy(out->name, m_players[i]->name);
-                out++;
+                messages[i].type = 0;
+                messages[i].sub = 1;
+                messages[i].unk2c = m_players[i]->unk2c;
+                messages[i].unk24 = m_players[i]->unk24;
+                messages[i].id = m_players[i]->id;
+                messages[i].unk20 = m_players[i]->unk20;
+                strcpy(messages[i].name, m_players[i]->name);
             }
             Unlock();
             buffer.size = count * sizeof(MsgPlayerInfo);
@@ -1174,16 +1180,14 @@ void NetRace::ServiceNetwork()
         if (unk85c) {
             MsgState messages[8];
             BufferDesc buffer; DWORD handle;
-            MsgState* out = messages;
             Lock();
             unk85c = 0;
             int count = m_players.size();
             for (i = 0; (int)i < count; i++) {
-                                out->type = 0;
-                out->sub = 0;
-                out->id = m_players[i]->id;
-                out->state = m_players[i]->state;
-                out++;
+                messages[i].type = 0;
+                messages[i].sub = 0;
+                messages[i].id = m_players[i]->id;
+                messages[i].state = m_players[i]->state;
             }
             Unlock();
             buffer.size = count * sizeof(MsgState);

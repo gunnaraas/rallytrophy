@@ -58,8 +58,8 @@ void Car::UpdateLights()
     LightsBody* body = v->body;
     front.x = front.y = front.z = 0.0f;
     rear.x = rear.y = rear.z = 0.0f;
-    front.z = body->unkb4;
-    rear.z = body->unka8;
+    front.z = body->frontZ;
+    rear.z = body->rearZ;
     float level;
     intact = 0;
     i = 0;

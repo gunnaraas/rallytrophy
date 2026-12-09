@@ -4,6 +4,7 @@
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
+#include "model_triangle_cache.h"
 #include "debug_log.h"
 #include <math.h>
 #include <string.h>
@@ -162,7 +163,7 @@ void RaceSession::PickBestPlayer()
 // FUNCTION: RALLYTROPHY 0x495080
 void RaceSession::DrawCountdown(RaceMode* mode)
 {
-    int active = *(volatile int*)&mode->running;
+    int active = mode->running;
     if (active) {
         int time = mode->m_time;
         if (time >= 1000) {
@@ -203,11 +204,7 @@ void RaceSession::DrawCountdown(RaceMode* mode)
             Color color;
             color.value = 0xffffffff;
             float scaled = t * 255.5f;
-            int alpha;
-            __asm {
-                fld scaled
-                fistp alpha
-            }
+            int alpha = FloatToInt(scaled);
             color.a = 255 - (BYTE)alpha;
             ((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(m_countdown);
             ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);
@@ -257,6 +254,12 @@ inline void SetViewColor(RaceDeviceSlots* device, float z, float x, float y)
 // Pass 2026-11-13: 548 -> 496 insns differ, 5724 -> 5672 bytes (size now exact). IdentityMatrix ctor-less + stores inline (EH state before the stores), states 1/9 as 3-case switch (1,-2,-1,default so VC6 emits a compare chain) , ringIndex before memset, m_view stores after the car loads. Remaining: slot order (quit/result, wait/accum/phase/timer), register choice (eax/cl vs ecx/al for m_active loads), IsJoined edi pre-load.
 // 2026-12-05 (asm->inline-helper sweep): the three raw fld/fistp blocks (fpsInt, limitInt, limit2Int) through a file-local FloatToInt: byte-identical (5676/2886), not kept.
 // 2026-12-06 (iteration 62, t4): m_view loaded into a local before m_car (view->target/local stores then precede the last DAT_00508d9c store: the first 40 instructions now match), SetViewColor takes (z, x, y) so its inlined temps spill in the original's order (the first 130 instructions now match), `speech` check split into `if (!speech && running && !demo)` + `if (!demo)` like the original's jump-threaded double demo test; insdiff lines 815 -> 761, size still 5676. Left: quit/speech zero stores and demo reload order at Slot4, slot order (quit/phase/timer), esi reload at loop head, tail join duplicated after Present (ebx/edi reload hoisted into the Present edge). No effect: demo != 0, local copies of mode/input, moving accum/timer/phase before ringIndex, quit/speech order, listener local.
+// 2026-12-08 (iteration 73): the +8 bytes were two opposite tail-merge errors: states 1/9 merged their -1/-2/demo arms into one SetVolume tail (-38 bytes) while both state=10 award exits duplicated the `first = 1; view = -1` tail (+39). States 1/9 now set quit/result in a 1/-1/-2 switch and call `if (r != 0) SetVolume` after it: the original's per-arm SetVolume copies, the shared -1/-2/default blocks and the D/T layout now come out (all state-1/9 calls align); chunk as `speed == 3 ? 16 : 4` (setne form), best place as its own block local `bestPlace` (shares view's slot). insns 496 -> 476, 3493 -> 3490 bytes, size 5680 -> 5716: the state=10 tail duplication is left. Its cause: the original keeps the zero in eax from the first `!DAT_00501454` test (`cmp [g],eax` chain) so the single-player exit stores awards=0 as an immediate and cross-jumps into the multi-player block; ours makes the zero late in edi (bestRank then takes ebx and `this` spills). No effect: `== 0` forms, chained first/awards, a separate `records` local, zero stores before the if, bestRank scope, inverted single test, `if (awards)` per branch, store order of quit/result (emitted in a fixed order whatever the source order), declaration order. Not kept: `speed` read before clock.Update (-3 insns, moves a global read across a call).
+// 2026-12-08 (iteration 74): bestRank declared per branch (bestPlace stays shared): the zero is now born in eax at the first `!DAT_00501454` test (`cmp [g],eax` chain, first/awards stores after the chain), the single branch gets bestRank=edi, bestPlace=edx, this=ebx and immediate exit stores like the original; the loop region still gives the loop's bestRank ebx and spills `this` (original: bestRank in memory). Both state=10 exits now write the tail themselves (`first = 1; DAT_00565508 = k; state = 10; awards = 0; view = -1; break;`): VC6 cross-jumps the single exit into the multi exit's `state/awards/view` like the original. Left: the single exit CSEs `1` into eax (first and DAT_00565508), so `first = 1` cannot join the shared suffix and the shared block ends in `view=-1; jmp` instead of `jmp TAIL`; the loop allocation. insns (insdiff --norm, original side) 346 -> 319, 3490 -> 3463 bytes, size 5716 -> 5700. Findings: machine-level cross-jump needs a common suffix of 3+ stores (2 stack stores never merge; exits threaded to a tail are duplicated after the merge pass), so `state = 10; awards = 0;` alone never merges. No effect / worse: removing the redundant single-exit awards=0, per-branch `if (awards)` (else forms), a tooFar flag, a goto label (VC6 copies the label block), `if (!DAT_00501458)` order swap, both best locals per branch (368), single-only `rank` local (393), best locals or first/awards stores before the chain (stores then precede the chain), dead first=0, chain in an inline helper, typed DWORD/1u stores, RTM compiler.
+// 2026-12-08 (iteration 75): 5700 -> 5688 bytes, 3463 -> 3496 differing (slot shifts), insdiff --norm original-side lines 319 -> 78. Kept: speed/chunk read DAT_0050146c directly with chunk computed before total (no `speed` local: the original keeps the global in edi and chunk in ecx, ours spilled chunk and div'd from memory); phase/accum/timer initialised in that order and before `m_unk34->unk0 = local->unk24` (fixes the scratch-register rotation of the whole loop top); `m_unk18 = 1` before SetVolume(0) and `state = 0` before FUN_00458940 in case 7 (the original stores before the call); `m_mode->Draw/Slot16/DrawOverlay` instead of the cached `mode` (the original reloads m_mode into esi there); `float* limits = m_stage->unk24d8` taken before rand() (the original holds it in esi: this also moved `this` out of ebx in the phase-0 block, fixed the Present tail join, and let a shared `int bestRank` next to bestPlace give the original's r==1 allocation: zero in eax, bestRank edi in the single branch and in memory in the loop, `this` in ebx); BUG FIX `state = (DAT_00501458 != 0) + 3` (was != 1; the original compares with the zero register). Left (+16 bytes): the state=10 exits (+17: single exit still CSEs `1` into eax for first/DAT_00565508; original exits are `DAT=k` + `state=10; awards=0; jmp` into the shared `first=1; view=-1` block, but VC6 duplicates any jmp target of <= 2 stores (probe) and only cross-jumps >= 3), the esi reload at the loop head instead of the latch (+3), demo held in ecx for the first `if (demo)` (orig longer), scratch rotation in the demo time-limit block, the m_unk34->FUN_00458b30 args and the BeginScene calls (0 bytes), ctx light/fog store schedule, `mov ecx,eax` receiver at FUN_00491110. No effect: `demo && ...` merged test, swapped compare, `if (!demo)` with swapped arms (worse layout), named `rank` in the loop, struct copies for the ctx stores (lea form), fall-through exits (duplicated, 5712-5720), `DAT; state; awards; first; view; break` exits (CSE, 5708), inline LocalPlayer() getter.
+// 2026-12-08 (iteration 76): 5688 -> 5684 bytes (insdiff --norm original side 78, one of them now end padding). Kept: the single exit is `DAT_00565508 = 1; goto tooFar;` into the multi exit (`tooFar: state = 10; awards = 0; first = 1; view = -1; break;`, loop counter `i` declared before the loop so the goto may cross it): the single exit is now the original `mov [DAT],1; jmp` (no CSE of 1, a 4-store label block is not copied). Left: the multi exit still writes `first/view` itself instead of the original `jmp` into the shared `first = 1; view = -1` block (+14). Findings (real file and /FAs probes): VC6 copies any jmp target block of <= 2 stores into the jumper, also blocks shrunk by a cross-jump, and runs no cross-jump after that copy; cross-jumping only merges a jumper into the code that FALLS THROUGH into its jump target (any length, 2 stores merge there); two jumpers to the same label never merge, even with 3+ common stores (probe p7), so the original's `jmp first=1/view=-1` needs that block to fall into the exits' target at cross-jump time. No effect / worse: exits falling into `if (awards)` (VC6 threads awards=0 and copies the tail, 5712), goto into a 2-store `state/awards` label (copied, 5712), `goto done` to the shared block (5712), labels at the end of the r==1 block or of the r chain (threaded away, 5684), r chain as an inner switch (5688, 82), per-branch `if (awards)` (5716), single exit with full tail (CSE, 5708), `while (... && !quit && phase != 2)` (same code), phase/accum/timer after the m_unk34 store (141 lines). (Not merged 2026-12-08: the goto into the sibling branch costs readability for 4 bytes in a non-exact function; the committed body stays at 5688.)
+// 2026-12-08 (iteration 79): nothing kept (5688, insdiff --norm 78 original-side lines). Exits: the blocker is VC6 copying the 2-store `first = 1; view = -1` join into every unconditional jumper (threaded or goto). With that join made uncopyable (test-only extra store), exits written as `DAT_00565508 = k; state = 10; awards = 0;` falling into `if (awards)` thread past it and the multi exit comes out exactly like the original (`DAT=2; state=10; awards=0; jmp join`), but the single exit then also jumps to the join (two jumpers, 2 stores: no merge into the multi exit); with awards opaque (volatile, test only) the single exit merges into the multi exit like the original but nothing threads (join stays after multi). Still copied (no gain): exits as if/else arms with `else if (awards)` (5716), inverted multi test (5716), `if (state == 10) awards = 0; else if (awards)` (5712), per-branch joins (5736), a tooFar flag (probe), screenshot block removed (still copied: no size budget). r chain as inner switch (5692, case 1 first or last: VC6 tests -1 first), r==1 as last if arm (layout follows source). Loop-head esi reload: `!= 0` test, for(;;), do/while (5628, 352 lines), renaming view, local m/input at the loop end and after it: no change. `Player* player = m->m_localPlayer` before FUN_00491110: 77 lines, same bytes. No int-indexed element stores in the differing hunks (iteration 77 lever does not apply).
+// 2026-12-09 (iteration 102, rung 2): 5688 bytes, insdiff --norm 123 -> 47 lines with three one-use temps (NOT kept, steering for a partial gain): `int t = dm->m_time + dt;` in the demo time-limit test (123 -> 99, with `RaceMode* dm = m_mode` for its three uses), `int fz = mode->frozen;` before m_unk34->FUN_00458b30 (99 -> 55) and `int now = m_mode->m_time;` before FUN_00491110 (55 -> 47); size unchanged. The goto exit (iteration 76) again gives 5684. No effect: demo != 0, phase/accum/timer after the m_unk34 store (175), permutations of the six ctx light stores (VC6 hoists the loads whatever the source order), 120 orders of the demo arm and of the else arm of the state init (current order best), first/startPending chained or hoisted above the if (5676/53 lines but zero ends in edx), `if (!demo)` swapped arms (5680/59), Car local or reordered terms in the time test, `Car* lc = local->car`, reordered stores in the unk1c907 block, mm/lp locals for FUN_00491110. Left: both state=10 exits (+2 stores, ~14 bytes), esi reload at the loop head/latch (+3), zero in edx instead of eax at the first demo test, ctx store pairing.
 int RaceSession::FUN_00493650(int demo)
 {
     int quit = 0;
@@ -306,10 +309,10 @@ int RaceSession::FUN_00493650(int demo)
     memset(ring, 0, sizeof(ring));
     DAT_0056b0bc->ClearKeys();
     Player* local = m_mode->m_localPlayer;
-    m_unk34->unk0 = local->unk24;
+    int phase = 0;
     DWORD accum = 0;
     int timer = 0xdac;
-    int phase = 0;
+    m_unk34->unk0 = local->unk24;
     int state;
     int first;
     int startPending;
@@ -360,8 +363,8 @@ int RaceSession::FUN_00493650(int demo)
             }
             DAT_0056b0c8->FUN_00432c00();
             if (!DAT_0056b0ac->m_active) {
-                DAT_0056b0b0->SetVolume(0);
                 m_unk18 = 1;
+                DAT_0056b0b0->SetVolume(0);
                 m_unk34->FUN_004588d0();
                 DAT_0056b0b0->Update();
                 if (state == 0) {
@@ -429,9 +432,8 @@ int RaceSession::FUN_00493650(int demo)
             if (m_unk20) {
                 elapsed = 1000 / m_fps;
             }
-            int speed = DAT_0050146c;
+            DWORD chunk = DAT_0050146c == 3 ? 16 : 4;
             DWORD total = accum + elapsed;
-            DWORD chunk = speed != 3 ? 4 : 16;
             if (total < chunk) {
                 accum = total;
                 continue;
@@ -439,10 +441,10 @@ int RaceSession::FUN_00493650(int demo)
             accum = total % chunk;
             total -= accum;
             int dt = total;
-            if (speed == 3) {
+            if (DAT_0050146c == 3) {
                 total >>= 2;
                 dt = total;
-            } else if (speed == 4) {
+            } else if (DAT_0050146c == 4) {
                 total <<= 2;
                 dt = total;
             }
@@ -574,9 +576,9 @@ int RaceSession::FUN_00493650(int demo)
                 TextRenderer* text = DAT_0056b0c8->text;
                 text->color = 0xffffffff;
                 if (!m_unk30 && !demo && !m_unk1b) {
-                    mode->Draw();
-                    mode->Slot16();
-                    mode->DrawOverlay();
+                    m_mode->Draw();
+                    m_mode->Slot16();
+                    m_mode->DrawOverlay();
                 }
                 DAT_0056aeb0.FUN_0048e660();
                 DAT_0056aeb0.FUN_004031e0(text, 0, 0);
@@ -589,8 +591,8 @@ int RaceSession::FUN_00493650(int demo)
                             DAT_0056b0b0->SetVolume(0x7f);
                         }
                         if (m_mode->FUN_004890e0(first) == 1) {
-                            m_unk34->FUN_00458940();
                             state = 0;
+                            m_unk34->FUN_00458940();
                             m_unk18 = 0;
                         }
                         first = 0;
@@ -618,22 +620,25 @@ int RaceSession::FUN_00493650(int demo)
                             }
                             state = 9;
                             if (!DAT_00501454 && !DAT_00501464 && DAT_00565500 && DAT_005654fc) {
-                                int bestRank = 1000;
                                 first = 0;
                                 awards = 0;
-                                view = 1000;
+                                int bestPlace = 1000;
+                                int bestRank = 1000;
                                 if (DAT_00501458) {
                                     Player* p = m->m_localPlayers[0];
-                                    if (p->unk1a5c < view) {
-                                        view = p->unk1a5c;
+                                    if (p->unk1a5c < bestPlace) {
+                                        bestPlace = p->unk1a5c;
                                     }
                                     if (p->unk1a60 < bestRank) {
                                         bestRank = p->unk1a60;
                                     }
-                                    if (view > 3 && DAT_00501480) {
+                                    if (bestPlace > 3 && DAT_00501480) {
+                                        first = 1;
                                         DAT_00565508 = 1;
                                         state = 10;
                                         awards = 0;
+                                        view = -1;
+                                        break;
                                     } else {
                                         if (m_unk1a) {
                                             first = DAT_0056b0c8->FUN_00452380(bestRank, p);
@@ -655,9 +660,9 @@ int RaceSession::FUN_00493650(int demo)
                                             }
                                         } else {
                                             awards = 0x10;
-                                            if (view == 1) {
+                                            if (bestPlace == 1) {
                                                 awards = 0x11;
-                                            } else if (view <= 3) {
+                                            } else if (bestPlace <= 3) {
                                                 awards = 0x14;
                                             }
                                         }
@@ -671,8 +676,8 @@ int RaceSession::FUN_00493650(int demo)
                                 } else {
                                     for (int i = 0; i < (int)m->m_localPlayers.size(); i++) {
                                         Player* p = m->m_localPlayers[i];
-                                        if (p->unk1a5c < view) {
-                                            view = p->unk1a5c;
+                                        if (p->unk1a5c < bestPlace) {
+                                            bestPlace = p->unk1a5c;
                                         }
                                         if (p->unk1a60 < bestRank) {
                                             bestRank = p->unk1a60;
@@ -706,16 +711,19 @@ int RaceSession::FUN_00493650(int demo)
                                         }
                                     } else {
                                         awards |= 0x10;
-                                        if (view == 1) {
+                                        if (bestPlace == 1) {
                                             awards |= 1;
-                                        } else if (view <= 6) {
+                                        } else if (bestPlace <= 6) {
                                             awards |= 8;
                                         }
                                     }
-                                    if (view > 6 && DAT_00501480) {
+                                    if (bestPlace > 6 && DAT_00501480) {
+                                        first = 1;
                                         DAT_00565508 = 2;
                                         state = 10;
                                         awards = 0;
+                                        view = -1;
+                                        break;
                                     }
                                 }
                                 if (awards) {
@@ -772,7 +780,7 @@ int RaceSession::FUN_00493650(int demo)
                             DAT_0056b0b0->SetVolume(0x7f);
                         }
                         m_unk18 = 0;
-                        if (m_mode->FUN_0048a070(first) == 1) {
+                        if (m_mode->DrawStageResults(first) == 1) {
                             if (DAT_00565500) {
                                 state = 5;
                                 first = 1;
@@ -791,7 +799,7 @@ int RaceSession::FUN_00493650(int demo)
                             DAT_0056b0b0->SetVolume(0x7f);
                         }
                         m_unk18 = 0;
-                        if (m_mode->FUN_0048a920(first) == 1) {
+                        if (m_mode->DrawTotalResults(first) == 1) {
                             if (DAT_005654fc) {
                                 state = 6;
                                 first = 1;
@@ -832,28 +840,20 @@ int RaceSession::FUN_00493650(int demo)
                                 quit = 1;
                                 result = 1;
                             }
-                            DAT_0056b0b0->SetVolume(0x7f);
-                            first = 0;
-                            break;
-                        case -2:
-                            quit = 1;
-                            result = -2;
-                            DAT_0056b0b0->SetVolume(0x7f);
-                            first = 0;
                             break;
                         case -1:
                             quit = 1;
                             result = -1;
-                            DAT_0056b0b0->SetVolume(0x7f);
-                            first = 0;
                             break;
-                        default:
-                            if (r != 0) {
-                                DAT_0056b0b0->SetVolume(0x7f);
-                            }
-                            first = 0;
+                        case -2:
+                            quit = 1;
+                            result = -2;
                             break;
                         }
+                        if (r != 0) {
+                            DAT_0056b0b0->SetVolume(0x7f);
+                        }
+                        first = 0;
                         break;
                     }
                     case 9: {
@@ -871,28 +871,20 @@ int RaceSession::FUN_00493650(int demo)
                                 quit = 1;
                                 result = 1;
                             }
-                            DAT_0056b0b0->SetVolume(0x7f);
-                            first = 0;
-                            break;
-                        case -2:
-                            quit = 1;
-                            result = -2;
-                            DAT_0056b0b0->SetVolume(0x7f);
-                            first = 0;
                             break;
                         case -1:
                             quit = 1;
                             result = -1;
-                            DAT_0056b0b0->SetVolume(0x7f);
-                            first = 0;
                             break;
-                        default:
-                            if (r != 0) {
-                                DAT_0056b0b0->SetVolume(0x7f);
-                            }
-                            first = 0;
+                        case -2:
+                            quit = 1;
+                            result = -2;
                             break;
                         }
+                        if (r != 0) {
+                            DAT_0056b0b0->SetVolume(0x7f);
+                        }
+                        first = 0;
                         break;
                     }
                     case 8:
@@ -962,10 +954,11 @@ int RaceSession::FUN_00493650(int demo)
                         int speechId;
                         int splitTime = local->unk1884[10];
                         phase = 1;
+                        float* limits = m_stage->unk24d8;
                         if ((rand() & 0xff) < 0x5c) {
                             speechId = 0x21;
                         } else {
-                            float limit = m_stage->unk24d8[0] * 1000.0f;
+                            float limit = limits[0] * 1000.0f;
                             int limitInt;
                             __asm {
                                 fld limit
@@ -974,7 +967,7 @@ int RaceSession::FUN_00493650(int demo)
                             if (splitTime < limitInt) {
                                 speechId = rand() % 3 + 0x2c;
                             } else {
-                                float limit2 = m_stage->unk24d8[1] * 1000.0f;
+                                float limit2 = limits[1] * 1000.0f;
                                 int limit2Int;
                                 __asm {
                                     fld limit2
@@ -1008,7 +1001,7 @@ int RaceSession::FUN_00493650(int demo)
                                 DAT_00565508 = 0;
                             } else {
                                 m->SubmitRecords(1);
-                                state = (DAT_00501458 != 1) + 3;
+                                state = (DAT_00501458 != 0) + 3;
                             }
                             first = 1;
                             if (!m->Slot7()) {
@@ -1321,24 +1314,15 @@ int RaceSession::RunAttract(RaceMode* mode)
     return 1;
 }
 
-// NONMATCHING: RALLYTROPHY 0x4921d0
-// 3125 vs 3171 bytes; same structure and calls as 0x492e40 plus the demomode and round loops. Differences:
-// register allocation, stack layout (A/B/C slots) and the shared zero register of the loop counters.
-// Tried 2026-10-30 night: ~30 variants; pad[12]/&pad[8] (unused CarInput arg) restores the 0x98 frame (281->260 insns); step ternary forms, block[4] as tasks, local declaration order, volatile rect zero stores no help; still differs: original stack order is result,number,title,(tasks|name|rect),16B unknown,text (ours puts the scoped block lowest), rect built from 4 immediate stores + reload, unk2c - best load order.
+// FUNCTION: RALLYTROPHY 0x4921d0
 // demo != 0: replays data/replay/demomode<N>.rep; else one pass per local player. Returns the last loop result.
-// Re-pass 2026-11-01: ~20 variants (block locals hoisted to function scope in several orders, pad/result/number/title declaration order, u=mode->unk2c local/volatile/StageProgress* forms for the unk2c-best load order, pad 10-14); all 260-292 insns differ, a unk2c local drops 30 bytes the wrong way; locals hoisting does not move the block slot. Still 3125 vs 3171 bytes.
-// Pass 2026-11-13: 260 -> 197 insns differ (3125 -> 3156 vs 3171 bytes): result assigned after DAT_00565508 and per-branch (result = F(1)); idx + 1 instead of a `next` local; m_localPlayers[i] indexed twice in the zeroing loop; ReplayName::Assign inlines its Eos, Append keeps total inside if (n>0); G5_endFrame-style FUN_00432b00 call after the demo name's scope; (a default RectArg ctor + volatile zero stores gave 211 -> 197 but is a volatile hack, not kept: the original stores four immediates and reloads them). Open: 0x4923xx unk2c load order, camera far plane fld/fstp, zero reg for rect stores, delete m_unk0c via ecx.
-// Rung 10 2026-12-05: 1535 -> 1493 differing bytes, 3154 -> 3168 vs 3171 bytes, insdiff --norm 371 -> 18 lines. Levers: the
-// "rect" is a float colour (RectArg; renderer Clear slot 0x58, as ShadowColor) passed as a temporary; `cameraDistance` local
-// (fld/fstp far plane, as RunAttract); `step = unk28; step += 8 / 3` (load before the test); named `stageNumber` and
-// `font` locals; std::char_traits<char>::copy in ReplayName::Append/CameraName::Assign (xstring's _Tr::copy). The seven
-// 1.00 debug-log sites are restored with DEBUG_LOG (no effect on the 1.01 code here). Left: the single-player loop's
-// Slot10 vtable load (orig eax after the m_car store; ours edx hoisted; 11 store-order permutations, no-car-local and
-// self/game locals tried) and the frame: orig result -140, number -136, title -128, block -112, 16B unused -96,
-// text -80, total -64, digits -60 (32B?), CarInput arg -28; ours puts the block lowest (-140). pad[12] still steers it.
+// Exact with tagged steering: the frame follows VC6's slot weight (references / declared size, heaviest nearest esp),
+// so pad, number, tasks and digits are declared at the sizes that give the original's slot order; a named local in the
+// last-player branch shifts the scratch-register rotation so the Slot10 vtable load lands in eax.
+// History: analysis/history/unk_491fb0.md
 int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
 {
-    int pad[12];
+    int pad[4]; // fakematch: 16-byte frame block for the unused CarInput argument; with the sizes below it gives the original slot order
     int result;
     m_unk30 = demo;
     DAT_00565508 = 0;
@@ -1348,7 +1332,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     LoadingLabel* label = new LoadingLabel;
     TitleString text;
     TitleString title;
-    char number[8];
+    char number[5]; // fakematch: declared size sets the slot weight (refs / size), which orders the frame like the original
     int rally = mode->unk28;
     title += FUN_00405380(rally + 0xb4);
     title += " - ";
@@ -1398,7 +1382,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     FUN_004701b0((char*)stage + 0x1c4);
     DEBUG_LOG("upload textures");
     {
-    LoadTask* tasks[3];
+    LoadTask* tasks[8]; // fakematch: only 3 used; the original's shared tasks/name slot is 32 bytes
     tasks[0] = (LoadTask*)((char*)stage + 0xd4);
     tasks[1] = (LoadTask*)((char*)DAT_0056b0c8 + 0x1393e4);
     tasks[2] = (LoadTask*)((char*)DAT_0056b0c8 + 0x139404);
@@ -1410,7 +1394,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     text += FUN_00405380(0x138);
     label->size = 50;
     label->SetText(text.c_str());
-    label->x = label->y = 0.5f;
+    label->y = label->x = 0.5f; // fakematch: this chain order is part of the frame recipe (slot weights)
     int done = 1;
     for (int t = 0; t < 3; t++) {
         LoadTask* task = tasks[t];
@@ -1434,7 +1418,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     m_mode = mode;
     DAT_005654fc = 0;
     DAT_00565500 = 0;
-    m_unk34 = new CarInput(DAT_0056b0cc, &pad[8]);
+    m_unk34 = new CarInput(DAT_0056b0cc, pad);
     m_unk34->FUN_004588d0();
     if (m_unk30) {
         Player* player = mode->m_localPlayers[0];
@@ -1445,7 +1429,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
         DAT_0056b0c8->FUN_00432b30(1, 1);
         {
         ReplayName name;
-        char digits[16];
+        char digits[32]; // fakematch: 32 bytes puts digits at the original's slot (-60)
         _itoa(m_unk30, digits, 10);
         name.Assign("data/replay/demomode");
         name.Append(digits);
@@ -1453,7 +1437,6 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
         car->FUN_00465530(name.c_str());
         FUN_00493650(1);
         }
-        DAT_0056b0c8->FUN_00432b00();
     } else {
         int step = mode->unk28;
         if (DAT_00501458) {
@@ -1521,7 +1504,8 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
             }
             for (int idx = 0; idx < (int)mode->m_localPlayers.size();) {
                 if (idx + 1 == (int)mode->m_localPlayers.size()) {
-                    DAT_005654fc = mode->unk248;
+                    int value = mode->unk248; // fakematch: named local shifts VC6's scratch-register rotation so the later Slot10 vtable load lands in eax
+                    DAT_005654fc = value;
                     DAT_00565500 = 1;
                 } else {
                     DAT_005654fc = 0;
@@ -1559,6 +1543,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
             }
         }
     }
+    DAT_0056b0c8->FUN_00432b00();
     if (DAT_0056b0b0) {
         for (int i = 0x20; i < 0x44; i++) {
             DAT_0056b0b0->ReleaseSpeech(i);

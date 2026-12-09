@@ -822,6 +822,32 @@ void WrappedGlyphFont::Printf(RenderDevice* device, float x, float y, const char
 // pos0.x, pos1.x, pos0.y, pos1.y. Measure now returns Vec2 (hidden return slot gives the extra EH state).
 // Remaining: the original keeps `fmul 0.5` inside both y arms (join starts at `test ebp`), ours cross-jumps the fmul;
 // tried per-arm /2, 0.5f, casts, double/float temps, ternary, loop-guard forms (none keeps both fmuls).
+// 2026-12-08 (rung 3, ~30 compiles): the missing 6 bytes are that fmul 0.5 (original: A arm fmul; jmp to `test ebp`, B arm
+// fmul; test; fsubp). No gain from: swapped if/else arms, separate x/y ifs (780 bytes, regs change), ternary on the whole
+// or the subtrahend, shared `half` local (393), CenterOrigin forceinline helper / ternary subtrahend (782 bytes but 465
+// differing, ebx/ebp swap), 0.5* operand order, count<=0 guard, while/countdown loops, cached lw/lh locals.
+// 2026-12-09 (rung 2, ~65 compiles): 776 -> 782 bytes (= original), insdiff --norm 3 -> 0 lines, 9 differing bytes left.
+// Levers: the extra parentheses in `size.y = y - ((size.y - size.y / sy) * 0.5)` stop VC6 cross-jumping the fmul 0.5 of the
+// two arms (the arm's own fmul stays before the jmp, as in the original); `(glyph->w * scaleX) * sx` gives the original
+// fmul order. Left: only frame slots, the original keeps pen in the dead `text` parameter slot (0x5c) and baseY in the local
+// at 0xc, ours has them swapped (and `left` in its own slot). No change from: declaration order and placement of
+// pen/baseY (top, before wcslen, before vf35, after quad, after Measure), y->baseY / x->pen in the size init, extra baseY
+// references, left at function/loop scope, `pen += bearing` in place (768 bytes, 345 differing), ternary y (second flags
+// test, ebx/ebp map shifts), comma-ternary, per-arm /2.0 /2 0.5f (1.0/2) (double) casts, float/double temps.
+// 2026-12-09 (rung 1, ~95 compiles, /FAs slot names): ours has baseY=text slot, pen fresh, left=flags; VC6 defers the
+// x87-register pen's home (pen gets the text slot only when baseY is gone, pen is volatile, or pen is not enregistered).
+// No slot change from: pen refs in size init/newline, extra left/bearing refs, register/volatile, block scopes, if/else
+// vs continue vs switch, inline float& AddTo, pen = left copy, one reused temp for bearing/advance/line/space advance.
+// 2026-12-09 (rung 1 slot pass, ~75 compiles): target slots are bearing/advance=y, left=text, baseY=new, pen=text (shared with
+// left). Memory locals pack by weighted count (needs bearing > left > baseY; ours baseY > bearing > left), then the x87 pen.
+// Probes that reach the target slots but change code: baseY stored before wcslen (29 bytes) or before the wrapping test;
+// extra real refs ranking bearing > left > baseY (+8 bearing, +4 left; +1/+4 gives left > bearing and left takes y).
+// No change: self-assignments, t/u reused temps (x87-only roles add no rank), `w == 0` continue, `count != 0` /
+// wrapping-else bodies, one-line pen/baseY decl, line temp removed, address-taken baseY.
+// 2026-12-09 (rung 5, ~230 compiles): permute.py (2 seeds, 26 rounds), reorder.py (10 rounds), declorder.py (no asm groups) and 6 own variants
+// (pointer/do-while loops, pen as x reference, left folded into pen, bearing+pen operand order, pen/baseY decl order): best stays 9 differing bytes at 782.
+// 2026-12-09 (rung 6, 93 compiles): not a symbol-table reactor: 0..30 unused typedefs at the file top, after the last include, and 0..30
+// dummy static functions right before PrintWide all leave 9 differing bytes at 782 (other 52 functions stay exact).
 void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const unsigned short* text, int flags,
                                  float sx, float sy)
 {
@@ -841,7 +867,7 @@ void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const u
     Vec2 size = Measure(text, sx, sy); // the text size, then reused as the pen position (same slots as the original)
     if (!(flags & 1)) {
         size.x = x - (size.x - size.x / sx) * 0.5;
-        size.y = y - (size.y - size.y / sy) * 0.5;
+        size.y = y - ((size.y - size.y / sy) * 0.5);
     } else {
         size.x = x - size.x * 0.5;
         size.y = y - size.y * 0.5;
@@ -868,7 +894,7 @@ void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const u
                 float left = pen + bearing;
                 size.x += bearing * sx;
                 quad.position[0].x = size.x;
-                quad.position[1].x = glyph->w * scaleX * sx + size.x;
+                quad.position[1].x = (glyph->w * scaleX) * sx + size.x;
                 quad.position[0].y = size.y;
                 quad.position[1].y = lineH * scaleY * sy + size.y;
                 quad.uv[0].x = glyph->u0;

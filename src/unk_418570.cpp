@@ -7,6 +7,7 @@ extern "C" void fun_004bd000(void* p);
 extern "C" float fun_004b3800(float* p, float* org, float* e1, float* e2, float* out); // closest point on triangle, returns dist^2
 float TriClosest4b(float* p, float* org, float* e1, float* e2, float* out); // C++ linkage: may throw, unlike the extern "C" original name
 #pragma comment(linker, "/alternatename:?TriClosest4b@@YAMPAM0000@Z=_fun_004b3800")
+#pragma comment(linker, "/alternatename:?SweepSphereEdge@@YADPAM0M0000@Z=_fun_004b4090")
 extern float DAT_004e134c, DAT_004e1348;
 extern Tri* DAT_00508500;
 struct V3p { float x, y, z; };
@@ -213,7 +214,7 @@ void TriCollector::Gather(TriMesh* m)
 
 extern float DAT_004e134c, DAT_004e138c, DAT_004e1408, DAT_004e1348;
 extern "C" char __cdecl fun_004b3ee0(float* pt, float* n, float* a, float* b, float* c); // point in triangle
-extern "C" char __cdecl fun_004b4090(float* org, float* dir, float r, float* a, float* b, float* t, float* hit); // sphere vs edge
+char __cdecl SweepSphereEdge(float* org, float* dir, float r, float* a, float* b, float* t, float* hit); // sphere vs edge
 
 struct SphY { Vec3 c; float d; ~SphY() {} };
 struct EmptyD { ~EmptyD() {} };
@@ -228,6 +229,8 @@ struct SphX { Vec3 c; float d; SphX(const Vec3& p, float r) : c(p) { d = r; } ~S
 // Round 2 (Q): 199 -> 181 insns (2124 bytes): `Vec3 mn, mx;` per-component org copies, `CTri* chain = 0;` declared before `first`, `p = hits.begin()` before the loop. Rejected: sph.c.x last via helpers (HalfCS/SC), chained/temp hx forms, int-copy sm forms, non-volatile first (2051 bytes but 361 insns).
 // 2026-12-06 (rung 10): 2124 -> 2053 bytes (orig 2054), 1178 -> 1097 differing, 181 -> 103 insns differ; volatile and the second `chain` list variable gone. Evidence: the original stores `first` to its slot AND keeps it in ebp in loop 1 (`mov [esp+0x10],edx; mov ebp,edx`), and loop 2's entry jumps past the `mov ebp,[esp+0x10]` reload, so ebp and the slot are ONE variable that VC6 enregisters in loop 1 and keeps in memory in loop 2 (org wins ebx there). A diagnostic with extra org uses reproduced exactly that split; the natural lever is fewer `first` uses: `Vec3& n = first->n;` for the plane dots/q/point test. Also: `continue` exits in both loops, `num = first->d - num;` (fsubr), e3 = c - b (original order), `Vec3 e = org + dir * bestT` (temp passed straight to operator+), `bestT, bestTri, edge, hit` / `bestTri = first; edge = k;` store order. Open: callee-saved rotation in loop 1 (original this=esi, begin=edi, first=ebp; ours first=esi, this=edi, begin=ebp) and the prologue schedule it drags, tail `inv` kept on the FPU, edge loaded early at loop exit. Rejected: cc/ctor forms for sm/mn/mx (they drop org uses and give first ebx again: 173-385 insns), first declared after the loop-1 iterator (375), separate loop-2 iterator t (375), inline Append(first,last,t) and &first (no effect), m0..m2 mark pointers (no effect).
 // 2026-12-06 (rung 2, Sonnet): 2053 -> 2054 bytes (size now equal), 1097 -> 470 differing, 103 -> 155 insns differ: `CTri** p = hits.begin();` moved up to sit after the mn/mx init, before the min/max compares (first drops out of ebp, now in a scratch reg in loop 1; position-sensitive: other spots give 523-545 at 2054 or 1097 at 2053). Rejected: tail inv via forceinline/struct/declare-then-assign/operand swap (identical output; orig keeps inv in memory), `last == 0` test, first/last decl moves above e/d2 (375-391 insns), self alias, i/p moved after sph/sm/dv.
+// 2026-12-08 (rung 10, Opus, ~105 compiles, no gain, 470 kept): mapped the rotation: loop 1 orig this=esi/begin=edi/org=ebx/first=ebp, t=edx, s reuses this's reg; 470 basin gives t=esi, first=edx; 1097 basin (p after mn/mx -= r) gives t=edx right but first=esi/this=edi/begin=ebp, and its loop-1 body is otherwise identical after renaming (its `or ebp,-1` edge init and the tail both follow from begin's reg being free). Tail is the same kind of rotation (orig edge=ebp, bestTri=edx, zero=eax). No change (both basins): hits[i] / p[i] / *p++ / ++i / int i / for-scoped i, t at function scope, CTri*& t, int/ushort s, int** e / TVert** v / per-iteration copies of first in loop 2, first/last decl scan (11 spots), last-before-first, list-append flips/chains, Vec3 e default-ctor+assign, outN *= / compound forms, edge/bestTri def order, reorder.py over the prologue. Worse: separate loop-2 iterator (cur = first / = head / reuse last: coalesces with first, takes ebx, 1675-1683), first->n instead of n (1683), whole loop 1 as __forceinline helper (1098-1821), *(Vec3*)outN = bestTri->n (edge then gets ebp as orig, but 1286 overall).
+// 2026-12-09 (rung 1, Sonnet, ~70 compiles + permute 190, no byte gain, 470 kept): retyped e/dv/mn/mx/hitPtV/q/n (e1-e3 as ScenePoint: 2030 bytes, 1749 differing, so Vec3) and the final tail vector to ScenePoint and declared the edge sweep as SweepSphereEdge (alternatename to _fun_004b4090): call sequence now equals the original (0x40b0c0 x2+1, 0x419f00, 0x4b4090 x3) but bytes unchanged at 470 (call targets are relocations). sm/sph.c as ScenePoint: 2050 bytes, 1626 differing (extra EH state), so they stay Vec3. Rejected: first=0 before e (488-540), *p reloads (CSE'd), list-append forms (483-1840), sph.c/edge/num/a decl moves (470-480), p-use raising. permute.py only found 115 insns via int-copy steering (1274 bytes), not applied.
 // Old history:
 // reason: first draft; original frame 0xc4 keeps all pseudocode locals (no reuse), 0x418b90 EH states for Vec3 temps differ
 float SweepQuery::Cast(float r, float* org, float* dir, float* outPt, float* outN)
@@ -235,12 +238,12 @@ float SweepQuery::Cast(float r, float* org, float* dir, float* outPt, float* out
     float d2 = dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2];
     if (d2 == DAT_004e134c)
         return ((TriCollector*)this)->Closest(r, org, outPt, outN);
-    Vec3 e = *(Vec3*)org; e += *(Vec3*)dir;
-    Vec3 dv = *(Vec3*)dir;
+    ScenePoint e = *(ScenePoint*)org; e += *(ScenePoint*)dir;
+    ScenePoint dv = *(ScenePoint*)dir;
     SphY sph;
     Vec3 sm; sm.x = org[0]; sm.x += e.x; sm.y = org[1]; sm.z = org[2]; sm.y += e.y; sm.z += e.z;
     sm.x *= 0.5f; sm.y *= 0.5f; sm.z *= 0.5f;
-    sph.c = sm; sph.d = (float)sqrt(d2) * 0.5f + r;
+    sph.c = sm; sph.d = (float)sqrt(d2) * 0.5f + r; // sm/sph keep Vec3: a ScenePoint sph.c adds an EH state (2050 bytes, 1626 differing)
     CTri* first = 0;
     CTri* last = 0;
     Vec3 mn, mx; mn.x = org[0]; mn.y = org[1]; mn.z = org[2]; mx.x = org[0]; mx.y = org[1]; mx.z = org[2];
@@ -277,10 +280,10 @@ float SweepQuery::Cast(float r, float* org, float* dir, float* outPt, float* out
     float bestT = 1.0f;
     int edge = -1;
     CTri* bestTri = 0;
-    Vec3 hitPtV;
+    ScenePoint hitPtV;
     EmptyD z7;
     for (; first != 0; first = first->next) {
-        Vec3& n = first->n;
+        ScenePoint& n = *(ScenePoint*)&first->n; // the decomp keeps two vector classes (CTri stores Vec3)
         float den = n.z * dir[2];
         den = n.y * dir[1] + den;
         den = n.x * dir[0] + den;
@@ -303,8 +306,8 @@ float SweepQuery::Cast(float r, float* org, float* dir, float* outPt, float* out
         e2 -= *(Vec3*)pa;
         Vec3 e3(*(Vec3*)pc);
         e3 -= *(Vec3*)pb;
-        Vec3 q(*(Vec3*)org);
-        q += *(Vec3*)dir * tt;
+        ScenePoint q(*(ScenePoint*)org);
+        q += *(ScenePoint*)dir * tt;
         q -= n * r;
         if (fun_004b3ee0(&q.x, &n.x, pa, pb, pc)) {
             bestT = tt;
@@ -314,15 +317,15 @@ float SweepQuery::Cast(float r, float* org, float* dir, float* outPt, float* out
         } else {
             if (*first->e[0] == 0) {
                 *first->e[0] = 1;
-                if (fun_004b4090(org, dir, r, pa, pb, &bestT, &hitPtV.x)) { bestTri = first; edge = 1; }
+                if (SweepSphereEdge(org, dir, r, pa, pb, &bestT, &hitPtV.x)) { bestTri = first; edge = 1; }
             }
             if (*first->e[1] == 0) {
                 *first->e[1] = 1;
-                if (fun_004b4090(org, dir, r, pb, pc, &bestT, &hitPtV.x)) { bestTri = first; edge = 2; }
+                if (SweepSphereEdge(org, dir, r, pb, pc, &bestT, &hitPtV.x)) { bestTri = first; edge = 2; }
             }
             if (*first->e[2] == 0) {
                 *first->e[2] = 1;
-                if (fun_004b4090(org, dir, r, pc, pa, &bestT, &hitPtV.x)) { bestTri = first; edge = 3; }
+                if (SweepSphereEdge(org, dir, r, pc, pa, &bestT, &hitPtV.x)) { bestTri = first; edge = 3; }
             }
         }
     }
@@ -335,7 +338,7 @@ float SweepQuery::Cast(float r, float* org, float* dir, float* outPt, float* out
             } else if (edge == 0) {
                 outN[0] = bestTri->n.x; outN[1] = bestTri->n.y; outN[2] = bestTri->n.z;
             } else {
-                Vec3 e = *(Vec3*)org + *(Vec3*)dir * bestT;
+                ScenePoint e = *(ScenePoint*)org + *(ScenePoint*)dir * bestT;
                 float vx = e.x - outPt[0], vy = e.y - outPt[1], vz = e.z - outPt[2];
                 float inv = DAT_004e1348 / (float)sqrt(vz * vz + vy * vy + vx * vx);
                 outN[0] = vx * inv; outN[1] = vy * inv; outN[2] = vz * inv;

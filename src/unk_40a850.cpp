@@ -1,5 +1,6 @@
 // Prop-vs-cars physics step (0x40a850).
 #include "unk_40a850.h"
+#include "scene_object.h"
 
 struct USph { float x, y, z, r; USph() {} ~USph() {} };
 struct UPod { float x, y, z; };
@@ -65,20 +66,21 @@ inline void SetFi(float* f, int x, float y, int z) { *(int*)&f[0] = x; f[1] = y;
 // CSEs &list->items into a temp), `self`/`this`, a forceinline Count()/HitCars(self, list) helper, a volatile-read init of the list local,
 // declaring the list after hit/i, a Live(item) helper for the state tests, a separate item temp, a Neg(float) sign helper (+43 bytes by value).
 // Open: the original keeps `this` and the list in two named homes (-0x44/-0x54) with no third volatile slot; ay/az sign tests hoist `fld ay`.
+// 2026-12-08 steering cleanup: removed `self = this` and the volatile carListHold (plain this/carList): 2088/1472 differing -> 2064/1662 (loop bound on `list->` instead: 2068/1675). The volatile hold bought 190 bytes; restore only if the rest matches.
+// 2026-12-08 natural-form pass (3 compiles): for-loop over carList->items.Size() instead of do/while, propBox local dropped: 2064/1662 -> 2084/1668 (size gap 34 -> 14); original keeps this/list/i/hits in frame slots, no natural form found.
+// 2026-12-09 structural pass (~75 compiles, insdiff --norm 204 -> 248 lines but size 2084 -> 2098 = original, diff bytes 1668 -> 1399): do/while with `i` declared before the guard (Size calls now 2 like the original, was 3); drag product via ScenePoint operator* 0x40b0c0 (calls now match); ay/az corner updates as `{ float t = a + (neg ? mn : mx); if (neg) mn = t; else mx = t; }` (hoists fld like the original). No effect: decl/scope orders of a/b/car/it, list/this/time/st positions, v0/w0/bx/m/lo/hi permutations (all 120), car->body extra uses, sign temp. Open: original spills this/list/i/hits and keeps car in edi (ours keeps this in edi), sphere-pointer stores ordering, ax group form.
 // Behaviour: tumbling prop. Each step it collects the cars (carList items) whose body overlaps it (box test FUN_004ad1d0 + contact 0x41d7d0), counts hits and
 // marks the prop active; while active it sweeps the oriented box's AABB into the shared query, applies gravity (mass * -14.715 = 1.5 g) and drag
 // (speedSq * k along -dir), integrates/collides/responds, and goes inactive once velocity and its change are below 0.001 or after 30 s.
 // original: FUN_0040a850
+// Merge review 2026-12-09 (insdiff with autojunk off): base 202 lines; do-while Size fix alone 287, + ternary corner updates 246 at 2098 bytes: both worse by line count, NOT merged. Only the ScenePoint operator* retype is kept (byte-identical, 202, original call target).
 void U40A850Prop::Fn(int dt)
 {
     U40A850List* carList = list;
     time += dt;
-    U40A850Prop* self = this;
-    U40A850List* volatile carListHold = carList;
     int hits = 0;
-    int i = 0;
     if (0 < carList->items.Size()) {
-        do {
+        for (int i = 0; i < carList->items.Size(); i++) {
             U40A850Item* it = carList->items[i];
             if (carList->Accept(it) && carList->items[i]->state != 3 && carList->items[i]->state != 2) {
                 U40A850Car* car = it->car;
@@ -87,8 +89,7 @@ void U40A850Prop::Fn(int dt)
                 Vec3 d = *(Vec3*)a->pos; d -= *(Vec3*)b->pos;
                 float distSq = d.x * d.x; distSq = d.z * d.z + distSq; distSq = d.y * d.y + distSq;
                 if (distSq <= 1000.0f) {
-                    float* propBox = (float*)a->box + 1;
-                    if (FUN_004ad1d0(propBox, (float*)b->box + 1, a->mat[0], b->mat[0], a->pos, b->pos)) {
+                    if (FUN_004ad1d0((float*)a->box + 1, (float*)b->box + 1, a->mat[0], b->mat[0], a->pos, b->pos)) {
                         car->applied = 1;
                         if (it->flag48 == 0 && a->FUN_0041d7d0(b, 1)) {
                             hits++;
@@ -97,11 +98,10 @@ void U40A850Prop::Fn(int dt)
                     }
                 }
             }
-            i++;
-        } while (i < carListHold->items.Size());
+        }
         if (hits) {
-            self->active = 1;
-            self->time = 0;
+            active = 1;
+            time = 0;
         }
     }
     if (active) {
@@ -171,7 +171,7 @@ void U40A850Prop::Fn(int dt)
             dir.x = invLen * dir.x;
             dir.y = dir.y * invLen;
             dir.z = dir.z * invLen;
-            UPod r = ((UV3*)&dir)->Mul(-(speedSq * k));
+            ScenePoint r = (*(ScenePoint*)&dir) * -(speedSq * k); // ScenePoint operator* (0x40b0c0); Vec3 and ScenePoint are the original's one vector class
             c->force[0] += r.x;
             c->force[1] += r.y;
             c->force[2] += r.z;

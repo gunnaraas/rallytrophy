@@ -16,6 +16,7 @@ extern "C" void __cdecl RT_SceneNode_Detach(void);
 #pragma comment(linker, "/alternatename:_RT_SceneNode_Detach=?Detach@SceneNode@@QAEXXZ")
 
 // FUNCTION: RALLYTROPHY 0x468c40
+// Reloads the texture list and mesh root with the given argument once the textures have been loaded.
 void Car::FUN_00468c40(int a)
 {
     CarModelView* v = (CarModelView*)this;
@@ -103,37 +104,37 @@ void Car::FUN_00468c70(int a)
             if (v->part202c) v->part202c->flags |= 1;
             if (v->part1f6c) v->part1f6c->flags |= 1;
         } else {
-            BYTE k = DAT_004fb0fe[v->model * 12];
+            BYTE shownIntact = DAT_004fb0fe[v->model * 12];
             if (v->eff2018) {
-                if (k) v->eff2018->flags &= 0xfe;
+                if (shownIntact) v->eff2018->flags &= 0xfe;
                 else v->eff2018->flags |= 1;
             }
             if (v->part2028) {
-                if (k) v->part2028->flags &= 0xfe;
+                if (shownIntact) v->part2028->flags &= 0xfe;
                 else v->part2028->flags |= 1;
             }
             if (v->eff201c) {
-                if (k) v->eff201c->flags &= 0xfe;
+                if (shownIntact) v->eff201c->flags &= 0xfe;
                 else v->eff201c->flags |= 1;
             }
             if (v->part202c) {
-                if (k) v->part202c->flags &= 0xfe;
+                if (shownIntact) v->part202c->flags &= 0xfe;
                 else v->part202c->flags |= 1;
             }
             if (v->part2020) {
-                if (k) v->part2020->flags &= 0xfe;
+                if (shownIntact) v->part2020->flags &= 0xfe;
                 else v->part2020->flags |= 1;
             }
             if (v->part2024) {
-                if (k) v->part2024->flags &= 0xfe;
+                if (shownIntact) v->part2024->flags &= 0xfe;
                 else v->part2024->flags |= 1;
             }
             if (v->eff200c) {
-                if (k) v->eff200c->flags &= 0xfe;
+                if (shownIntact) v->eff200c->flags &= 0xfe;
                 else v->eff200c->flags |= 1;
             }
             if (v->eff2048) {
-                if (k) v->eff2048->flags &= 0xfe;
+                if (shownIntact) v->eff2048->flags &= 0xfe;
                 else v->eff2048->flags |= 1;
             }
             if (v->part2054) v->part2054->flags |= 1;
@@ -243,9 +244,12 @@ void Car::SetCockpitView(int cockpit)
 }
 
 // FUNCTION: RALLYTROPHY 0x4693a0
-// Test the alternate-blend flag as `o->unk9c & 0x4000`, not ((BYTE*)o)[0x9d] & 0x40: it settles the a/b/1/2
+// Switches the car between the intact and the damaged model: on damage every live material (liveNodes) gets a fixed
+// flat-colour blend setup, otherwise the materials are restored from the saved copies (savedNodes, walked in step);
+// the lamp state is reset too.
+// Test the alternate-blend flag as `orig->unk9c & 0x4000`, not ((BYTE*)o)[0x9d] & 0x40: it settles the live/saved/1/2
 // register order.
-// Loop is `while(a){if(!b)break;}` with the else branch loading b then a.
+// Loop is `while(live){if(!saved)break;}` with the else branch loading saved then live.
 // History: analysis/history/unk_468c40.md
 void Car::FUN_004693a0(int mode)
 {
@@ -254,69 +258,69 @@ void Car::FUN_004693a0(int mode)
         return;
     v->damaged = mode;
     if (mode) {
-        ModelNode* a = v->nodes1;
-        ModelNode* b = v->nodes2;
-        while (a) {
-            if (!b) break;
-            ModelMaterial* m = a->data;
-            m->quad40.a = 1.0f;
-            m->quad40.b = 1.0f;
-            m->quad40.c = 1.0f;
-            m->quad40.d = 0;
-            *(volatile int*)&m->unk9c = 2; // fakematch: keeps the flag test after the quad stores
-            m->unk24 = 2;
-            ModelMaterial* o = b->data;
-            m->quad60.a = 0;
-            m->quad60.b = 0;
-            m->quad60.c = 0;
-            m->quad60.d = 0;
-            m->quad70.a = 1.0f;
-            m->quad70.b = 1.0f;
-            m->quad70.c = 1.0f;
-            m->quad70.d = 1.0f;
-            m->unk38 = 0;
-            m->quad50.a = 0;
-            m->quad50.b = 0;
-            m->quad50.c = 0;
-            m->quad50.d = 0;
-            m->unk28 = 3;
-            m->unk20 = 4;
-            m->unk2c = 1;
-            m->unk30 = 1;
-            m->blend18 = 5;
-            m->blend1c = 6;
-            if (o->unk9c & 0x4000) {
-                m->unk30 = 3;
-                m->unk24 = 4;
-                m->unk34 = 1;
+        ModelNode* live = v->liveNodes;
+        ModelNode* saved = v->savedNodes;
+        while (live) {
+            if (!saved) break;
+            ModelMaterial* mat = live->data;
+            mat->quad40.a = 1.0f;
+            mat->quad40.b = 1.0f;
+            mat->quad40.c = 1.0f;
+            mat->quad40.d = 0;
+            *(volatile int*)&mat->unk9c = 2; // fakematch: keeps the flag test after the quad stores
+            mat->unk24 = 2;
+            ModelMaterial* orig = saved->data;
+            mat->quad60.a = 0;
+            mat->quad60.b = 0;
+            mat->quad60.c = 0;
+            mat->quad60.d = 0;
+            mat->quad70.a = 1.0f;
+            mat->quad70.b = 1.0f;
+            mat->quad70.c = 1.0f;
+            mat->quad70.d = 1.0f;
+            mat->unk38 = 0;
+            mat->quad50.a = 0;
+            mat->quad50.b = 0;
+            mat->quad50.c = 0;
+            mat->quad50.d = 0;
+            mat->unk28 = 3;
+            mat->unk20 = 4;
+            mat->unk2c = 1;
+            mat->unk30 = 1;
+            mat->blend18 = 5;
+            mat->blend1c = 6;
+            if (orig->unk9c & 0x4000) {
+                mat->unk30 = 3;
+                mat->unk24 = 4;
+                mat->unk34 = 1;
             }
-            a = a->next;
-            b = b->next;
-            m->unk98 = 0xf;
+            live = live->next;
+            saved = saved->next;
+            mat->unk98 = 0xf;
         }
     } else {
-        ModelNode* b = v->nodes2;
-        ModelNode* a = v->nodes1;
-        while (a && b) {
-            ModelMaterial* m = a->data;
-            ModelMaterial* o = b->data;
-            m->unk38 = o->unk38;
-            m->quad40 = o->quad40;
-            m->quad60 = o->quad60;
-            m->quad70 = o->quad70;
-            m->quad50 = o->quad50;
-            m->unk9c = o->unk9c;
-            m->unk20 = o->unk20;
-            m->unk24 = o->unk24;
-            a = a->next;
-            m->unk28 = o->unk28;
-            m->unk2c = o->unk2c;
-            m->unk30 = o->unk30;
-            m->unk34 = o->unk34;
-            m->blend18 = o->blend18;
-            m->blend1c = o->blend1c;
-            m->unk98 = o->unk98;
-            b = b->next;
+        ModelNode* saved = v->savedNodes;
+        ModelNode* live = v->liveNodes;
+        while (live && saved) {
+            ModelMaterial* mat = live->data;
+            ModelMaterial* orig = saved->data;
+            mat->unk38 = orig->unk38;
+            mat->quad40 = orig->quad40;
+            mat->quad60 = orig->quad60;
+            mat->quad70 = orig->quad70;
+            mat->quad50 = orig->quad50;
+            mat->unk9c = orig->unk9c;
+            mat->unk20 = orig->unk20;
+            mat->unk24 = orig->unk24;
+            live = live->next;
+            mat->unk28 = orig->unk28;
+            mat->unk2c = orig->unk2c;
+            mat->unk30 = orig->unk30;
+            mat->unk34 = orig->unk34;
+            mat->blend18 = orig->blend18;
+            mat->blend1c = orig->blend1c;
+            mat->unk98 = orig->unk98;
+            saved = saved->next;
         }
         if (v->lamp) {
             if (v->flag1bcfc)
@@ -328,12 +332,13 @@ void Car::FUN_004693a0(int mode)
 }
 
 // FUNCTION: RALLYTROPHY 0x4695c0
+// Body alpha: while damaged, sets the alpha of every live material to fade * 0.75.
 void Car::FUN_004695c0(float fade)
 {
     CarModelView* v = (CarModelView*)this;
     if (v->damaged) {
         fade *= 0.75f;
-        for (ModelNode* n = v->nodes1; n; n = n->next)
+        for (ModelNode* n = v->liveNodes; n; n = n->next)
             n->data->quad40.d = fade;
     }
 }

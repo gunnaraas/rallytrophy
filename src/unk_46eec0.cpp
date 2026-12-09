@@ -171,6 +171,8 @@ inline float ViewDepth(const float* m, const Vec3& p)
 // 2026-12-05 (math.h f-wrapper sweep): sqrtf/powf/cosf/sinf, each single or all: 1198 -> 1199 bytes, 303 -> 307 insdiff lines; not kept.
 // 2026-12-06 rung 10 (Sonnet): 1198 -> 444 differing bytes (1765 -> 1758 vs 1767), insdiff --norm 280 -> 132 lines. Levers: the near-plane compare reads the near bits through an inlined by-value helper `FloatBits(*(float*)&camera->nearBits)` (its param temp lands in the dead camera slot [ebp+0xc], reproducing the dead store, the mov ecx/cmp ecx,eax and mov edx,eax of the clamp); the view-matrix depth in a ViewDepth(m, p) helper; ls as one expression; R copied per component (x through the FPU, so ScaleVec's first multiply becomes `fld k; fmul st,st(1)` as in the original); inv as double with a float copy for x (original keeps inv on the FPU stack and pops it); the volatile on FlareUV's `ms` removed (CSE temps now match). Left: z/y operand order of the depth sum (VC6 commutes every source spelling), normal store order x,y,z (source order has no effect), R.y/R.z operand order, hoisting of the -sn temp across the first DrawQuad (the original computes -sn once before DrawQuad #1 and keeps it in a param temp; `float nsn = -sn` before the first call gave 1762 bytes but the same insdiff count).
 // 2026-12-06 merge review: the two steers above (the FloatBits(*(float*)&nearBits) round trip and `double inv` + `float k`) were NOT kept: no steering in an inexact function. Without them (nearZ int copy, float inv) the rest of the pass is 1747 vs 1767 bytes, 1284 differing, but insdiff --norm 305 -> 159 lines; the untagged volatile on FlareUV's ms is gone.
+// 2026-12-09 rung 2 size gap (Sonnet, ~90 compiles): 1747 -> 1758 vs 1767 bytes, differing 1284 -> 374, insdiff --norm 79 -> 46 lines, all plain code. Levers: the near clamp as the sibling's idiom (`float n = nearBits; if (bits(depth) <= bits(n)) depth = n;`: n takes the dead camera slot [ebp+0xc], reproducing the dead store, mov ecx/cmp ecx,eax and mov edx,eax; no helper, no round trip); the normalise through yy/zz copies (`d.x = inv * d.x; d.y = yy * inv; d.z = zz * inv`, inv now popped like the original); ls as `(x*x + z*z) + y*y`; normal stores in x,y,z order; R/U copied with the early `float rx = camera->right.x` before the uv constants and `Vec3 R/U` after them, then `s = size; R.x = s * rx; R.y *= s; R.z *= s`. Left: normal base register (VC6 puts the loop pointer on the 2nd stored member, the original on the 3rd: source order only moves it), U scale `fld st(0); fmul U.x` form (u2/u3 `k` locals 50/56 lines), Dot operand order (the fld lands on the -d temp in every spelling, incl. the sibling's Dot formula), corner-loop fld placement, FlareUV: the original stores -sn to two temps (ms and the second call's arg) and pops it, ours keeps it on the FPU (nsn local / ms parameter / sn = -sn: 102 / 74 / 50 lines). Rejected: ClampMin int helper (81), FloatBits round trip.
+// Merge review 2026-12-09: merged without the single-use `zz`/`yy` copies in the normalise and the `rx` duplicate of R.x (steering in a non-exact function): 1750 bytes, insdiff 79 -> 66 (the agent's form: 1758 / 374 differing / 46 lines, a lead if the rest goes exact).
 void CityLight::Render(RenderDevice* device, Camera* camera)
 {
     Vec3 d;
@@ -184,23 +186,22 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
     }
     const float* m = device->GetViewMatrix();
     float depth = ViewDepth(m, *(Vec3*)&position) - size;
-    int dz = *(int*)&depth;
-    int nearZ = camera->nearBits;
-    if (dz <= nearZ) {
-        *(int*)&depth = nearZ;
+    float n = *(float*)&camera->nearBits;
+    if (*(int*)&depth <= *(int*)&n) {
+        depth = n;
     }
-    float ls = d.x * d.x + d.z * d.z + d.y * d.y;
+    float ls = (d.x * d.x + d.z * d.z) + d.y * d.y;
     float inv = 1.0f / (float)sqrt(ls);
-    d.x *= inv;
-    d.y *= inv;
-    d.z *= inv;
+    d.x = inv * d.x;
+    d.y = d.y * inv;
+    d.z = d.z * inv;
     EffectVertex quad[4];
     Vec3 c = *(Vec3*)&position;
     c -= *(Vec3*)&(*(ScenePoint*)&d * 1.0f);
     for (int i = 0; i < 4; i++) {
         quad[i].normal.x = axis.x;
-        quad[i].normal.z = axis.z;
         quad[i].normal.y = axis.y;
+        quad[i].normal.z = axis.z;
         quad[i].v2 = quad[i].u2 = 0;
         quad[i].position.x = c.x;
         quad[i].position.y = c.y;
@@ -209,12 +210,12 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
     }
     quad[0].u = quad[3].u = quad[0].v = quad[1].v = 0;
     quad[1].u = quad[2].u = quad[2].v = quad[3].v = 1.0f;
-    Vec3 R;
-    R.x = camera->right.x;
-    R.y = camera->right.y;
-    R.z = camera->right.z;
+    Vec3 R = camera->right;
     Vec3 U = camera->up;
-    ScaleVec(R, size);
+    float s = size;
+    R.x = s * R.x;
+    R.y *= s;
+    R.z *= s;
     ScaleVec(U, size);
     quad[0].position -= R;
     quad[0].position += U;

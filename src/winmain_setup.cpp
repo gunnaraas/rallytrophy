@@ -12,7 +12,18 @@
 // compiles: first/last return forms (FALSE, found, (int)found, found=false; return found), separate ok flag, int found,
 // continue form, while form, duplicated trailing returns, extra guard exits, a compiled predecessor, and moving the
 // function into winmain.cpp after 0x4a1fe0 all still merge the two return-0 epilogues.
+// 2026-12-08 (rung 3, Sonnet, ~20 compiles): still 451/461; v100log has no logs. goto fail label, switch(found), ternary
+// 2026-12-08 (merge review): moved into winmain.cpp between 0x4a1fe0 and 0x4a2440 (its original TU position): no change (451 bytes, 265 differing); reverted.
+// found ? helper : 0, forceinline helpers for the device scan / mode scan, bool return type, extra count<=0 exit, j-based and
+// count-based tail values: the early return-0 epilogue still merges with the adapter-miss one every time.
+// 2026-12-09 (rung 2, Sonnet, ~75 compiles, insdiff --norm stays 9 +/- lines, 451/461, 265 differing): the original's early return-0
+// epilogue is inline after `jne` and the adapter-count `jle` jumps back to it; the loop-miss epilogue is a fall-through clone (same layout as
+// a miss path that returns different bytes: miss `return 1` or no return gives the original layout, so the miss and early return blocks are
+// distinct in the original but both fold to xor eax,eax). Tried: goto fail with the label inside the early if, while/else/break-out loop forms,
+// constant-folding spellings of 0 on the early and the miss return ((int)false, i-i, found&0, found, !found ...), dead stores before either
+// return, forceinline Fail() helpers on either/both returns; all merge again (or change the miss return value: found^1, j<0 give 4 lines but wrong size).
 // original: FUN_004a2270
+// 2026-12-09 (merge check): `return (0);` (redundant parentheses, the iteration-95 lever) on the early return, the miss return or both: no change (451/265, 9 lines).
 int FUN_004a2270(void)
 {
     bool found = false;

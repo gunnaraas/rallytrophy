@@ -14,6 +14,9 @@
 // head (`Node* head = m_samples.m_head;` feeding the find loop and the `node == head` unlink test); with that and the
 // unlink written out the tail matches instruction for instruction (383 bytes), but sample still never reaches ebp:
 // 64 loop-form x counter-type x local-copy variants and forceinline ClearSample(vector&, Sample*) helpers (369/376) fail.
+// 2026-12-09 rung 2 (~90 compiles, no gain, insdiff --norm stays 58, 385 bytes): 49 loop-form pairs (idx/ref/ptr/!=/
+// reversed/++i/declared-outside), plain/inline/forceinline ClearVoices helpers (160-175 lines, worse), DropRef inline
+// for the first part, refs as local, data as local, `Sample* s = sample` result-variable forms; none put sample in ebp.
 // Drops one reference; frees the sample when none remain. Returns the sample
 // if it is still referenced, otherwise 0.
 // original: T_56b0b0::ReleaseSample

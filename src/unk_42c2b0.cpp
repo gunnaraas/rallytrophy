@@ -155,7 +155,7 @@ public:
     void FUN_00435ca0(int a, int b, int c, int d, int e, float f); // 0x435ca0
 };
 
-extern int DAT_004f7548[];             // text ids of the value row's first three entries (index value - 1)
+extern int DAT_004f7548[];             // text ids of the value row's first three entries (index stage - 1)
 extern unsigned char DAT_0057ba35, DAT_0057ba43, DAT_0057ba4d, DAT_0057ba4e, DAT_0057ba4f, DAT_0057ba50;
 
 // Layout constants (the original multiplies const * scale: fld const; fmul mem).
@@ -243,10 +243,10 @@ GameScreen1E9C::GameScreen1E9C()
     m_state = 0;
     unk124 = 0;
     carClass = 0;
-    count = 1;
+    rally = 1;
     value0 = 1;
     value1 = 1;
-    value = 1;
+    stage = 1;
 }
 
 // FUNCTION: RALLYTROPHY 0x42c360
@@ -437,37 +437,37 @@ int GameScreen1E9C::Frame()
             switch (m_selected) {
             case 0:
                 if (mode) {
-                    value1 = value;
+                    value1 = stage;
                 } else {
-                    value0 = value;
+                    value0 = stage;
                 }
                 AdjustValue(&mode, dx, 0, 1);
                 if (mode) {
-                    value = value1;
-                    if (limitA[count - 1] + 3 < value) {
-                        value = limitA[count - 1] + 3;
+                    stage = value1;
+                    if (limitA[rally - 1] + 3 < stage) {
+                        stage = limitA[rally - 1] + 3;
                     }
                 } else {
-                    value = value0;
+                    stage = value0;
                 }
                 break;
             case 1:
-                AdjustValue(&count, dx, 1, 5);
+                AdjustValue(&rally, dx, 1, 5);
                 if (!mode) {
-                    if (limitA[count - 1] + 3 < value) {
-                        value = limitA[count - 1] + 3;
+                    if (limitA[rally - 1] + 3 < stage) {
+                        stage = limitA[rally - 1] + 3;
                     }
                 } else {
-                    if (limitB[count - 1] < value) {
-                        value = limitB[count - 1];
+                    if (limitB[rally - 1] < stage) {
+                        stage = limitB[rally - 1];
                     }
                 }
                 break;
             case 2:
                 if (!mode) {
-                    AdjustValue(&value, dx, 1, limitA[count - 1] + 3);
+                    AdjustValue(&stage, dx, 1, limitA[rally - 1] + 3);
                 } else {
-                    AdjustValue(&value, dx, 1, limitB[count - 1]);
+                    AdjustValue(&stage, dx, 1, limitB[rally - 1]);
                 }
                 break;
             case 3:
@@ -502,28 +502,28 @@ int GameScreen1E9C::Frame()
                     break;
                 case 1:
                     x = H4b_valueX * s;
-                    _itoa(count, buf, 10);
+                    _itoa(rally, buf, 10);
                     str.AssignCall(buf);
                     str.Append("/");
                     _itoa(5, buf, 10);
                     str.Append(buf);
-                    DrawSelector(text, (std::string*)&str, x, y, H4b_valueW * DAT_0056aea8, selected, count, 1, 5);
+                    DrawSelector(text, (std::string*)&str, x, y, H4b_valueW * DAT_0056aea8, selected, rally, 1, 5);
                     break;
                 case 2:
                     x = H4b_valueX * s;
                     if (!mode) {
-                        if (value <= 3) {
-                            str.Assign(FUN_00405380(DAT_004f7548[value - 1]));
+                        if (stage <= 3) {
+                            str.Assign(FUN_00405380(DAT_004f7548[stage - 1]));
                         } else {
-                            _itoa(value - 3, buf, 10);
+                            _itoa(stage - 3, buf, 10);
                             str.Assign(buf);
                         }
                     } else {
-                        _itoa(value, buf, 10);
+                        _itoa(stage, buf, 10);
                         str.Assign(buf);
                     }
-                    DrawSelector(text, (std::string*)&str, x, y, H4b_valueW * DAT_0056aea8, selected, value, 1,
-                                 !mode ? limitA[count - 1] + 3 : limitB[count - 1]);
+                    DrawSelector(text, (std::string*)&str, x, y, H4b_valueW * DAT_0056aea8, selected, stage, 1,
+                                 !mode ? limitA[rally - 1] + 3 : limitB[rally - 1]);
                     break;
                 case 3:
                     x = H4b_valueX * s;
@@ -548,9 +548,9 @@ int GameScreen1E9C::Frame()
     }
     int r = m_selected;
     if (mode) {
-        value1 = value;
+        value1 = stage;
     } else {
-        value0 = value;
+        value0 = stage;
     }
     if (done || DAT_0057b9f4) {
         r = -1;
@@ -696,18 +696,18 @@ void GameScreen1E9C::DrawRanking()
     y = DAT_004e1620 * DAT_0056aeac;
     line.Assign(FUN_00405380(0x19));
     line.Append(": ");
-    line.Append(FUN_00405380(0xb4 + count));
+    line.Append(FUN_00405380(0xb4 + rally));
     text->Printf(DAT_0056b0ac, x, y, line.c_str());
     x = DAT_004e15f8 * DAT_0056aea8;
     y = DAT_004e1624 * DAT_0056aeac;
     line.Assign(FUN_00405380(0xf9));
     line.Append(": ");
     if (mode == 0) {
-        if (value > 3) {
-            line.Append(FUN_00405380(0xb1 + count * 10 + value));
+        if (stage > 3) {
+            line.Append(FUN_00405380(0xb1 + rally * 10 + stage));
         }
     } else {
-        line.Append(FUN_00405380(limitA[count - 1] + (count * 5 + 0x5a) * 2 + value));
+        line.Append(FUN_00405380(limitA[rally - 1] + (rally * 5 + 0x5a) * 2 + stage));
     }
     text->Printf(DAT_0056b0ac, x, y, line.c_str());
     int n = carClass;
@@ -720,13 +720,13 @@ void GameScreen1E9C::DrawRanking()
     for (int i = 0; i < 10; i++) {
         RecordEntry* rec;
         if (mode == 0) {
-            if (value <= 3) {
-                rec = ((GameView*)m_game)->records.FUN_00490010(count - 1, value - 1, i, n);
+            if (stage <= 3) {
+                rec = ((GameView*)m_game)->records.FUN_00490010(rally - 1, stage - 1, i, n);
             } else {
-                rec = ((GameView*)m_game)->records.FUN_0048ffd0(count - 1, value - 4, i, n);
+                rec = ((GameView*)m_game)->records.FUN_0048ffd0(rally - 1, stage - 4, i, n);
             }
         } else {
-            rec = ((GameView*)m_game)->records.FUN_0048ffd0(count - 1, limitA[count - 1] + value - 1, i, n);
+            rec = ((GameView*)m_game)->records.FUN_0048ffd0(rally - 1, limitA[rally - 1] + stage - 1, i, n);
         }
         x = DAT_004e15e8 * DAT_0056aea8;
         itoa(i + 1, buf, 10);
@@ -744,7 +744,7 @@ void GameScreen1E9C::DrawRanking()
         x = H4D_COLCLASS * DAT_0056aea8;
         text->Printf(DAT_0056b0ac, x, y, FUN_00405380(rec->unk1f + 0x138));
         x = (H4D_COLTIME + H4D_TIMEOFS) * DAT_0056aea8;
-        FormatTime((mode != 1 && value > 3) ? rec->splits[10] : rec->time, timeBuf);
+        FormatTime((mode != 1 && stage > 3) ? rec->splits[10] : rec->time, timeBuf);
         text->Printf(DAT_0056b0ac, x - text->GetWidth(timeBuf, 0) * DAT_0056aea8 * 0.5f, y, timeBuf);
         x = (H4D_COLDATE + H4D_DATEOFS) * DAT_0056aea8;
         GetDateFormatA(0x400, 0, (SYSTEMTIME*)rec->unk20, NULL, timeBuf, 0x20);

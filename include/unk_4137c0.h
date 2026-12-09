@@ -57,6 +57,7 @@ class FlareString : public FlareStringBase {
 public:
     FlareString() {}
     __forceinline FlareString(const char* s) { Assign(s); }
+    __forceinline explicit FlareString(const TmpString& t) { AssignTmp(t, 0, std::string::npos); }
     ~FlareString() { Tidy(true); }
 };
 // Same string, destructor expanded inline (the last local of the function).

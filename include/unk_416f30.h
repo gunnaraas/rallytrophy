@@ -5,9 +5,14 @@
 #include <vector>
 #include "scene_object.h"
 
+struct PropPoint : ScenePoint {
+    PropPoint() {}
+    PropPoint(const PropPoint& o) : ScenePoint(o) {}
+    __forceinline PropPoint& operator=(const PropPoint& o) { x = o.x; y = o.y; z = o.z; return *this; }
+};
 struct StageProp {                         // 0x24 bytes: a path segment (start, end; Load reads both), its length, nearest checkpoint
-    ScenePoint a;                          // implicit copy (std::_Construct 0x418220), operator= (0x418270), destructor
-    ScenePoint b;
+    PropPoint a;                           // implicit copy (std::_Construct 0x418220), operator= (0x418270), destructor
+    PropPoint b;
     float length;
     int checkpoint;
     int flag;                              // 0x20

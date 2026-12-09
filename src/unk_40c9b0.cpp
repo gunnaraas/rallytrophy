@@ -12,6 +12,7 @@
 #include "load_progress.h"
 #include "unk_414330.h"
 #include "x87_cross.h"
+#include "scene_object.h"
 #include "debug_log.h"
 
 class StageLightVector : public std::vector<StCityLight*> {
@@ -202,9 +203,24 @@ struct StPathFull {
     unsigned int res;
 };
 
+struct StMeshMats { BYTE pad[0x30]; std::vector<BYTE**> mats; };   // first mesh of an object: material slots at +0x30
 struct StCell { BYTE d[0xb0]; StCell(); ~StCell(); };   // 0x40c520 / 0x40c5e0
 struct StF3 { StF3() {} ~StF3() {} float v[3]; };   // empty ctor/dtor: gives the original's EH state per vector local
-struct StI3 { StI3() {} ~StI3() {} int v[3]; };
+struct StMix { StMix() {} ~StMix() {} int a; float b; int c; };   // int/float/int copy of the sign's extent fields
+
+static inline void Normalize(float* v)
+{
+    float inv = DAT_004e1348 / (float)sqrt(v[2] * v[2] + v[1] * v[1] + v[0] * v[0]);
+    v[0] = inv * v[0];
+    v[1] = inv * v[1];
+    v[2] = inv * v[2];
+}
+
+// Loading-bar update of one phase: `done / total` of the phase's span.
+static inline void Progress(LoadingLabel* label, float done, float total, const LoadSpan& phase)
+{
+    label->SetProgress((done / total) * phase.span + phase.start);
+}
 
 static inline const char* NameOf(void* p)    // object name (std::string at +0x114), "" when empty
 {
@@ -221,12 +237,14 @@ static inline const char* NameOf(void* p)    // object name (std::string at +0x1
 // Tried 2026-11-01 re-pass: now 8636 vs 8656 bytes, 1115 insns differ; swapping idx/p scratch slot a->c (alloc byte stays at [ebp+0xb], original [ebp+0x13]) and moving/reordering the i/n/num declarations (10 variants) change nothing or worsen; original has i at [ebp-0x3c] below num[8] (-0x28) and the colModel string (-0x38) while ours puts i/n at -0x20/-0x24 above them, and num at -0x3c - slot assignment is not driven by declaration position; Bal sweeps pointless (call sequence already identical).
 // Pass 2026-11-13: 1034 -> 972 insns differ, 8616 -> 8644 bytes (orig 8656): StVirt::Prepare takes 1 (push 1 at all three sites), PushBack args copied to a local, mf1.v38 loop as i++ then progress with repeated VEC(0x38)[i], net->stage read before idx*0x5e8 and idx = a, S414Vec3 struct copies for bounds[0..5] and s->body->pos; open: s/body reloaded from memory in the original (ours caches in esi/edi), label reloaded from this+0x1364 each time (using it helps bytes, not insns), p in edi in the v48/mf3.v28 loops, frame 0x258 vs 0x250.
 // Pass 2026-11-16 (inline-budget check): 972 -> 967 insns differ, 8644 -> 8648 bytes. Not an inlining difference: the original has no inline push_back here (17 insert calls, ours 18; the missing one is the checkpoint tail, which the original cross-jumps into the sign_ tail via `jmp 0x40dc02`). Checkpoint test now `== 0` with the plain-object block as else (original layout: checkpoint falls through, plain is out of line). Shared-s single push (-67 bytes, 1000 insns) and (void*&)s pushes (s in memory like the original, 1033 insns) were worse; open: sign_ s at [ebp+0xc] with new-temp at [ebp-0x3c], cross-jump of the two sign tails.
+// 2026-12-08: removed the volatile stores/pun on the dead sign copy c (now a typed StMix {int,float,int} local): 5252 -> 5245 differing, size 8649 unchanged.
 // 2026-11-18 (kept: state B): float ext[3]/int c[3] -> StF3/StI3 locals with empty ctor/dtor (the original's EH states 63/64/67) and the cell array as `new StCell[cells]` (EH state 69): 8648 -> 8649 bytes (orig 8656), K 5273 -> 5263. Measured, NOT kept: C = B + colModel appends via real std::string::append through a cast (struct StAppender : std::string, LEVER15; lea order now as original) 8652 bytes, K 5276; D = C + ai-path appends the same way 8655, K 5286; E = D with plain c stores (no volatile) 8655, K 5279, EH sequence `...62,64,65,64,66,67,68,67,59,69,59,70,59,71,72,73,72,78,72,74,75,74,76,77,76,79,72,80,72,71,59` (only two 59 stores differ from the original; saved as scratch/stateE.cpp in the workspace). Failed: StPathLate as a real std::string subclass (extra base EH state + inline dtor, 8689 bytes = +34 gap; Bal(N) no effect), end Bal(1) sweep 0..10 (8655..8694), BYTE lodMask (K +8). Open: frame 0x258 vs 0x250, sign/checkpoint tail cross-jump direction.
 // original: FUN_0040c9b0
 // 2026-12-04 (merge): the FPU control-word pair is 16-bit (`unsigned short`, as defined at 0x4a7d90/0x4a7da0): 5263 -> 5252.
 // 2026-12-06 (vector sweep, not kept): collision-block loop as `n < VEC(0x58).size()` and `total = VEC(0x58).size()` (std::vector view instead of the raw 0x5c/0x60 size): 5252 -> 5252 differing, 947 -> 933 insns, but 8649 -> 8643 bytes; total alone 5269. The original keeps the guard ahead of the loop (no rotation), which the raw form gives.
 // 2026-12-05 (rung 10, debug-log lever: dead here): the 1.00 twin is at 0x40b330..0x40d338 (v100.py/v100log.py start at 0x40c120 is mid-function, so v100log lists 14 of 19 sites). 19 logger calls in 1.00; 3 survive in 1.01 as StageLog calls (the collision-mesh errors, already here); the 16 dropped ones are restored with DEBUG_LOG at their 1.00 positions and arguments. Result: 8649 vs 8656 bytes unchanged, 5252 -> 5253 differing bytes, insdiff output identical with and without the logs (2459 lines); single sites 1-5 give 5253, 6-19 give 5252. Macro spellings `if (0)`, `1 ? (void)0 :`, dead StageLog: same code (5252/5253); a live-looking guard: 9021 bytes. 1.00 has frame 0x22c and no SetProgress calls, so the 1.01 edit added the progress updates; frame 0x258 vs 0x250 stays open.
 // 2026-12-05 (merge): kept the eleven size-neutral restored logs; the five that cost 1 byte ("- Loading track: %s", "Store Objects", "imp obj: %s", "Track blocks", "Name check") are left out until the extra byte is understood.
+// 2026-12-09 (structure pass): insdiff 1249 -> 750 lines, 5245 -> 5250 differing bytes, 8649 -> 8628 bytes (orig 8656). BEHAVIOUR FIXES: the sky/sun loop walks mf2.v48 (was v28), the parts loop adds a start only when the name starts with "start" (`== 0`; was inverted), the mesh material slots are pointers to material pointers (double load at [ecx]; was single). Levers: Progress(label, done, total, phase) helper (the original computes size before ++i: inline argument order), label reloaded from this+0x1364 per call, StModelFile padded to 0x80 (frame spacing), p as a block-local void* (was a pun on the parameter slot), race index as its own local, unsigned sky-loop counter (-71 lines), collision-blocks loop as `n < VEC(0x58).size()` with n++ in the header and `void* m = new StColModel` (no conversion temp), StMeshMats typed vector for the material slots, StMsg(first,last) iterator-range ctor for the throw messages, ScenePoint grid copies, int light colour copies, Normalize helper for the light frame. Not kept: unsigned counters in the other five loops (+8..+98 lines), lodMask `<= 2` (same as `< 3`). Open: frame/slot layout (this at -0xec vs -0xe4), objects-loop i in memory in the original, track-blocks entry pointer in [ebp+0x10], throw reloads [p+0x118], sign/checkpoint tail cross-jump and EH order 64,59,66.
 Stage::Stage(int a, int b, int c, int d)
 {
     char num[8];
@@ -279,8 +297,8 @@ Stage::Stage(int a, int b, int c, int d)
     StPath line;                                     // function-scope strings: destroyed at the end
     StPath text;
     StNetInfo* net = (StNetInfo*)DAT_00501450;
-    a = net->raceIndex;
-        text += FUN_00405380(a + 0xb4);
+    int race = net->raceIndex;
+    text += FUN_00405380(race + 0xb4);
     text += " - ";
     if (DAT_00501458 == 0) {
         text += FUN_00405380(0x1a);
@@ -292,14 +310,13 @@ Stage::Stage(int a, int b, int c, int d)
         text += " ";
         text += FUN_00405380(0x1b);
         text += " ";
-        int st = net->stage; _itoa(st - IV((BYTE*)DAT_0056b0c8, 0x3680 + a * 0x5e8), num, 10);
+        int st = net->stage; _itoa(st - IV((BYTE*)DAT_0056b0c8, 0x3680 + race * 0x5e8), num, 10);
         text += num;
     }
     text += "\n";
     line.Assign(text, 0, std::string::npos);
     line += FUN_00405380(0x137);
     ((LoadingLabel*)AT(int, 0x1364))->SetText(line.c_str());
-    LoadingLabel* label = (LoadingLabel*)AT(int, 0x1364);   // progress updates below
 
     // model file names
     StPath stageModel(root);
@@ -318,22 +335,21 @@ Stage::Stage(int a, int b, int c, int d)
     StModelFile mf2(skyModel.c_str(), texDir.c_str(), &AT(StTexCache, 0xd4), &AT(BYTE, 0xc0), 0);
 
     // sky / sun from the sky model
-    for (i = 0; i < (int)mf2.v28.size(); ) {
-        void* p = mf2.v28[i];
-        const char* nm = NameOf(p);
-        if (_stricmp(nm, "sky") == 0) {
-            i++;
+    for (unsigned int obj = 0; obj < mf2.v48.size(); ) {
+        void* p = mf2.v48[obj];
+        if (_stricmp(NameOf(p), "sky") == 0) {
+            obj++;
             AT(void*, 0x18) = p;
             IV(p, 0x8) = 0;
         } else {
-            if (_stricmp(nm, "sun") == 0) {
+            if (_stricmp(NameOf(p), "sun") == 0) {
                 AT(int, 0x1c) = IV(p, 0x14);
                 AT(int, 0x20) = IV(p, 0x18);
                 AT(int, 0x24) = IV(p, 0x1c);
             }
             if (p)
                 delete (StVirt*)p;
-            i++;
+            obj++;
         }
     }
     for (void** node = (void**)AT(void*, 0xc0); node != 0; ) {       // materials list of the sky model
@@ -349,36 +365,32 @@ Stage::Stage(int a, int b, int c, int d)
         if (IV(p, 4) == 2) {
             if (IV(p, 0x124) == 1) {
                 float fz = AT(float, 0x24), fy = AT(float, 0x20), fx = AT(float, 0x1c);
-                float c1 = AT(float, 0x1e0), c0 = AT(float, 0x1dc);
+                int c1 = AT(int, 0x1e0), c0 = AT(int, 0x1dc);
                 IV(p, 8) = 126;
-                FV(p, 0x12c) = c1;
-                FV(p, 0x128) = c0;
-                FV(p, 0x130) = AT(float, 0x1e4);
-                if (DAT_004e139c < fz * fz + fy * fy + fx * fx) {
+                IV(p, 0x12c) = c1;
+                IV(p, 0x128) = c0;
+                IV(p, 0x130) = AT(int, 0x1e4);
+                if (fz * fz + fy * fy + fx * fx > DAT_004e139c) {
                     float nx = -AT(float, 0x1c);
                     float nz = -AT(float, 0x24);
                     float len = (float)sqrt(nx * nx + nz * nz);
-                    if (DAT_004e13c8 < len) {
+                    if (len > DAT_004e13c8) {
+                        float dx = nx / len;
                         float dz = nz / len;
                         float k = DAT_004e1348 - FV(p, 0x44) * FV(p, 0x44);
                         if (k <= DAT_004e134c)
                             k = DAT_004e134c;
+                        float s = (float)sqrt(k);
                         float* f = (float*)p;
                         f[0xd] = 1.0f;
                         f[0xe] = 0.0f;
                         f[0xc] = 0.0f;
-                        f[0x10] = (float)sqrt(k) * (nx / len);
-                        f[0x12] = (float)sqrt(k) * dz;
+                        f[0x10] = s * dx;
+                        f[0x12] = s * dz;
                         X87Cross(&f[8], &f[0xc], &f[0x10]);
-                        float inv = DAT_004e1348 / (float)sqrt(f[10] * f[10] + f[9] * f[9] + f[8] * f[8]);
-                        f[8] = inv * f[8];
-                        f[9] = inv * f[9];
-                        f[10] = inv * f[10];
+                        Normalize(&f[8]);
                         X87Cross(&f[0xc], &f[0x10], &f[8]);
-                        inv = DAT_004e1348 / (float)sqrt(f[0xe] * f[0xe] + f[0xd] * f[0xd] + f[0xc] * f[0xc]);
-                        f[0xc] = inv * f[0xc];
-                        f[0xd] = inv * f[0xd];
-                        f[0xe] = inv * f[0xe];
+                        Normalize(&f[0xc]);
                     }
                 }
             } else if (IV(p, 0x124) == 2 && IV(p, 0x10c) != 0) {
@@ -392,9 +404,9 @@ Stage::Stage(int a, int b, int c, int d)
             if (IV(p, 4) == 1) {
                 ((StSceneObj*)p)->Place(&AT(float, 0x1d0));
                 if ((IV(p, 0xc) & 0x80) != 0) {
-                    BYTE* mesh = (BYTE*)((StMeshList*)((BYTE*)p + 0x124))->At(0);
-                    for (unsigned int k = 0; IV(mesh, 0x34) != 0 && k < (unsigned int)((IV(mesh, 0x38) - IV(mesh, 0x34)) >> 2); k++) {
-                        BYTE* e = *(BYTE**)(IV(mesh, 0x34) + k * 4);
+                    StMeshMats* mesh = (StMeshMats*)((StMeshList*)((BYTE*)p + 0x124))->At(0);
+                    for (unsigned int k = 0; k < mesh->mats.size(); k++) {
+                        BYTE* e = *mesh->mats[k];
                         IV(e, 0x40) = 0x3e800000;
                         IV(e, 0x44) = 0x3e800000;
                         IV(e, 0x48) = 0x3e800000;
@@ -403,8 +415,7 @@ Stage::Stage(int a, int b, int c, int d)
             }
         }
         VEC(0x28).PushBack(p);
-        i++;
-        label->SetProgress(((float)i / (float)(int)mf1.v48.size()) * DAT_00508490.span + DAT_00508490.start);
+        Progress((LoadingLabel*)AT(int, 0x1364), ++i, (int)mf1.v48.size(), DAT_00508490);
     }
 
     // model 1 list at +0x38
@@ -415,15 +426,13 @@ Stage::Stage(int a, int b, int c, int d)
         ((StVirt*)VEC(0x38)[i])->Prepare(1);
         ((StSceneObj2*)VEC(0x38)[i])->Refresh();
         IV(VEC(0x38)[i], 8) = 1;
-        i++;
-        label->SetProgress(((float)i / (float)(int)mf1.v38.size()) * DAT_00508488.span + DAT_00508488.start);
+        Progress((LoadingLabel*)AT(int, 0x1364), ++i, (int)mf1.v38.size(), DAT_00508488);
     }
 
     // model 1 parts (+0x28): splits, starts, signs, checkpoints, plain objects
-    int lodMask = (DAT_0050141c < 3) ? 0x40 : 0;
-    void*& p = *(void**)&a;
+    int lodMask = (DAT_0050141c > 2) ? 0 : 0x40;
     for (i = 0; i < (int)mf1.v28.size(); ) {
-        p = mf1.v28[i];
+        void* p = mf1.v28[i];
         if (IV(p, 4) == 3) {
             VEC(0x78).PushBack(p);
             if (_strnicmp(NameOf(p), "z", 1) == 0)
@@ -445,7 +454,7 @@ Stage::Stage(int a, int b, int c, int d)
             i++;
         } else {
             int kind = IV(p, 0x11c);
-            if ((kind == 5 || kind == 7) && _strnicmp(NameOf(p), "start", 5) != 0) {
+            if ((kind == 5 || kind == 7) && _strnicmp(NameOf(p), "start", 5) == 0) {
                 RAW->AddStart(p);
                 i++;
                 continue;
@@ -455,10 +464,10 @@ Stage::Stage(int a, int b, int c, int d)
                 *(S414Vec3*)s->pos = *(S414Vec3*)((BYTE*)p + 0x14);
                 memcpy(s->mat, (BYTE*)p + 0x20, 0x40);
                 StF3 ext; ext.v[0] = 250.0f; ext.v[1] = 200.0f; ext.v[2] = 250.0f;
-                StI3 c;
-                ((volatile int*)c.v)[0] = IV(p, 0xb8);
-                ((volatile int*)c.v)[2] = IV(p, 0xc0);
-                *(volatile float*)&c.v[1] = FV(p, 0xa4) * DAT_004e13c4 + FV(p, 0xb0) * DAT_004e1390;
+                StMix c;
+                c.a = IV(p, 0xb8);
+                c.c = IV(p, 0xc0);
+                c.b = FV(p, 0xa4) * DAT_004e13c4 + FV(p, 0xb0) * DAT_004e1390;
                 s->body = new StBody(p, 150.0f, ext.v, (float*)((BYTE*)p + 0xb8));
                 s->body->SetCollision2(p);
                 *(S414Vec3*)s->body->pos = *(S414Vec3*)((BYTE*)p + 0x14);
@@ -468,16 +477,12 @@ Stage::Stage(int a, int b, int c, int d)
                 i++;
             } else if (_strnicmp(NameOf(p), "checkpoint", 10) == 0) {
                 StSign* s = new StSign;
-                ((int*)s->pos)[0] = IV(p, 0x14);
-                ((int*)s->pos)[1] = IV(p, 0x18);
-                ((int*)s->pos)[2] = IV(p, 0x1c);
+                *(S414Vec3*)s->pos = *(S414Vec3*)((BYTE*)p + 0x14);
                 memcpy(s->mat, (BYTE*)p + 0x20, 0x40);
                 StF3 ext; ext.v[0] = 100.0f; ext.v[1] = 100.0f; ext.v[2] = 100.0f;
                 s->body = new StBody(p, 25.0f, ext.v, (float*)((BYTE*)p + 0xb8));
                 s->body->SetCollision3(p);
-                s->body->pos[0] = FV(p, 0x14);
-                s->body->pos[1] = FV(p, 0x18);
-                s->body->pos[2] = FV(p, 0x1c);
+                *(S414Vec3*)s->body->pos = *(S414Vec3*)((BYTE*)p + 0x14);
                 s->f4c = 1.45f;
                 s->Sync();
                 VEC(0x88).PushBack(s);
@@ -491,43 +496,32 @@ Stage::Stage(int a, int b, int c, int d)
     }
 
     // grid from the model bounds
-    *(S414Vec3*)&AT(float, 0x164) = *(S414Vec3*)&mf1.bounds[0];
-    *(S414Vec3*)&AT(float, 0x170) = *(S414Vec3*)&mf1.bounds[3];
-    AT(float, 0x188) = mf1.bounds[6];
-    AT(float, 0x18c) = mf1.bounds[7];
-    AT(float, 0x190) = mf1.bounds[8];
+    *(ScenePoint*)&AT(float, 0x164) = *(ScenePoint*)&mf1.bounds[0];
+    *(ScenePoint*)&AT(float, 0x170) = *(ScenePoint*)&mf1.bounds[3];
+    *(ScenePoint*)&AT(float, 0x188) = *(ScenePoint*)&mf1.bounds[6];
     AT(int, 0x194) = RoundF((AT(float, 0x170) - AT(float, 0x164)) / AT(float, 0x188) + DAT_004e138c);
-    float rz = (AT(float, 0x178) - AT(float, 0x16c)) / AT(float, 0x190) + DAT_004e138c;
-    AT(int, 0x198) = RoundF(rz);
+    AT(int, 0x198) = RoundF((AT(float, 0x178) - AT(float, 0x16c)) / AT(float, 0x190) + DAT_004e138c);
     AT(float, 0x170) = (float)AT(int, 0x194) * AT(float, 0x188) + AT(float, 0x164);
     AT(float, 0x178) = (float)AT(int, 0x198) * AT(float, 0x190) + AT(float, 0x16c);
-    {
-        float diff[3];
-        ((S414Vec3*)&AT(float, 0x170))->Sub(diff, &AT(float, 0x164));
-        AT(float, 0x17c) = diff[0];
-        AT(float, 0x180) = diff[1];
-        AT(float, 0x184) = diff[2];
-    }
+    *(ScenePoint*)&AT(float, 0x17c) = *(ScenePoint*)&AT(float, 0x170) - *(ScenePoint*)&AT(float, 0x164);
     int cells = AT(int, 0x198) * AT(int, 0x194);
     {
         AT(StCell*, 0x19c) = new StCell[cells];
     }
     {
-        float x0 = AT(float, 0x188) * DAT_004e138c + AT(float, 0x164);
-        float z = AT(float, 0x190) * DAT_004e138c + AT(float, 0x16c);
-        BYTE* row = AT(BYTE*, 0x19c);
+        ScenePoint c(*(ScenePoint*)&AT(float, 0x164));
+        c.x = AT(float, 0x188) * DAT_004e138c + c.x;
+        float z = AT(float, 0x190) * DAT_004e138c + c.z;
         for (int r = 0; r < AT(int, 0x198); r++) {
-            float x = x0;
-            BYTE* cell = row;
+            float x = c.x;
             for (int cc = 0; cc < AT(int, 0x194); cc++) {
+                StCell* cell = &AT(StCell*, 0x19c)[r * AT(int, 0x194) + cc];
                 FV(cell, 0) = x;
                 FV(cell, 4) = 0.0f;
                 FV(cell, 8) = z;
-                cell += 0xb0;
                 x += AT(float, 0x188);
             }
             z += AT(float, 0x190);
-            row += AT(int, 0x194) * 0xb0;
         }
     }
     DEBUG_LOG("Create track blocks");
@@ -551,23 +545,20 @@ Stage::Stage(int a, int b, int c, int d)
     for (i = 0; i < (int)mf3.v38.size(); ) {
         void* t3 = mf3.v38[i]; VEC(0x58).PushBack(t3);
         ((StVirt*)VEC(0x58)[i])->Prepare(1);
-        i++;
-        label->SetProgress(((float)i / (float)(int)mf3.v38.size()) * DAT_00508480.span + DAT_00508480.start);
+        Progress((LoadingLabel*)AT(int, 0x1364), ++i, (int)mf3.v38.size(), DAT_00508480);
     }
     DEBUG_LOG("Create collision blocks");
-    for (n = 0; AT(int, 0x5c) != 0 && n < (unsigned int)((AT(int, 0x60) - AT(int, 0x5c)) >> 2); ) {
+    for (n = 0; n < VEC(0x58).size(); n++) {
         void* o = VEC(0x58)[n];
-        StColModel* m = new StColModel(o, 0);
-        m->Update();
-        m->tree->Build(0x10);
+        void* m = new StColModel(o, 0);         // the cell/collision lists hold the model pointer itself
+        ((StColModel*)m)->Update();
+        ((StColModel*)m)->tree->Build(0x10);
         VEC(0x154).PushBack(m);
         void* cell = RAW->Cell((float*)((BYTE*)o + 0xb8));
         VECP(cell, 0x80).PushBack(m);
         if (o)
             delete (StVirt*)o;
-        int total = AT(int, 0x5c) == 0 ? 0 : (AT(int, 0x60) - AT(int, 0x5c)) >> 2;
-        n++;
-        label->SetProgress(((float)(int)n / (float)total) * DAT_00508478.span + DAT_00508478.start);
+        Progress((LoadingLabel*)AT(int, 0x1364), (int)(n + 1), VEC(0x58).size(), DAT_00508478);
     }
     DEBUG_LOG("Create collision objects");
     for (i = 0; i < (int)mf3.v28.size(); ) {
@@ -576,15 +567,11 @@ Stage::Stage(int a, int b, int c, int d)
             BYTE* mesh = (BYTE*)((StMeshList*)((BYTE*)p + 0x124))->At(0);
             if (IV(mesh, 0x40) == 0) {
                 StageLog("FATAL ERROR: collision mesh %s has no vertices.", NameOf(p));
-                StMsg msg;
-                msg.Format(msg.begin(), msg.end(), "collision mesh %s has no vertices", NameOf(p));
-                throw StLogicError(msg);
+                throw StLogicError(StMsg("collision mesh %s has no vertices", NameOf(p)));
             }
             if (IV(mesh, 0x44) == 0) {
                 StageLog("FATAL ERROR: collision mesh %s has no triangles.", NameOf(p));
-                StMsg msg;
-                msg.Format(msg.begin(), msg.end(), "collision mesh %s has no triangles", NameOf(p));
-                throw StLogicError(msg);
+                throw StLogicError(StMsg("collision mesh %s has no triangles", NameOf(p)));
             }
             ((StVirt*)p)->Prepare(1);
             StColModel* m = new StColModel(p, 0);
@@ -598,8 +585,7 @@ Stage::Stage(int a, int b, int c, int d)
         }
         if (p)
             delete (StVirt*)p;
-        i++;
-        label->SetProgress(((float)i / (float)(int)mf3.v28.size()) * DAT_00508470.span + DAT_00508470.start);
+        Progress((LoadingLabel*)AT(int, 0x1364), ++i, (int)mf3.v28.size(), DAT_00508470);
     }
 
     DEBUG_LOG("Load resetpoints");

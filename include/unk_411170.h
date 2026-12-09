@@ -107,6 +107,19 @@ public:
     S6Object* object;                         // 0x18
     BYTE unk1c[0x88 - 0x1c];
     std::vector<U40A7B0Owner*> elems;         // 0x88
+    BYTE pad98[0xd4 - 0x98];
+    ModelTextures modelTextures;              // 0xd4 (1-byte empty class)
+    BYTE padd5[0xf4 - 0xd5];
+    ModelRoot modelRoot;                      // 0xf4 (1-byte empty class)
+    BYTE padf5[0x6ac - 0xf5];
+    S6Sky* sky;                               // 0x6ac
+    S6Hook* hook;                             // 0x6b0
+    BYTE pad6b4[0x9e8 - 0x6b4];
+    int needsRefresh;                         // 0x9e8: FUN_00411170 calls Refresh() when set
+    BYTE pad9ec[0x1374 - 0x9ec];
+    int hasHandle;                            // 0x1374: add the handle's value to the collector when set (guess)
+    BYTE pad1378[0x13a4 - 0x1378];
+    S6Handle* handle;                         // 0x13a4
 };
 struct S6Ctx : GrowArray {};              // draw context: growable array at +0x124
 #endif

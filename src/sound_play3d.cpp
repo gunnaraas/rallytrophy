@@ -2,25 +2,13 @@
 #include "rallytrophy.h"
 #include "sound_transform.h"
 
-// NONMATCHING: RALLYTROPHY 0x499770
-// Register allocation only: the original (ebp frame from the inline x87 transform) keeps this in [ebp-4], the
-// source in esi and i/offset in ebx/edi and spills the voice index into the argument slot; ours keeps this in ebx.
-// 2026-12-04: ~40 compiles. `bool free` local (as in Play) is worse here (563 -> 572, sete); a local volatile SoundFlags& for the three flag clears (not kept, not exact) gives 583 bytes/409
-// differing; the same via volatile bitfields in sound.h also gives 583/409 but breaks Update3D (712 bytes, 462 differing),
-// and a volatile member breaks sound.cpp/unk_49b630.cpp compiles; `point` declared before `matrix` helps (439 -> ~436). Ref/ptr/size-local/int-i loop shapes and flag orders were worse.
-// 2026-12-05 (rung 10, ~110 compiles): 563 -> 566 bytes, 436 -> 89 differing. Loop exact with Play's form (sample cached
-// before the loop, `Voice* voices = m_voices3D.begin();` re-read per iteration) and matrix declared before point again
-// (store order matrix, point, result as in Update3D). Left: (1) every eax/ecx/edx temp from the rate fallback on is
-// rotated one register: the original reloads source->sample there into eax (the register of the earlier compare's
-// load, as Update3D does), ours into ecx; 72 binding/rate/owner/store-order variants, Voice&, a sample local, ternary
-// rate, declaration moves all keep ecx (only storing voice->sample AFTER the file call gives eax: 586 bytes/41 with the
-// volatile clears, not the original order); (2) the three flag clears need separate RMWs (volatile SoundFlags& gives
-// them: 587/83, the extra byte is `and ecx` vs the short `and eax` from (1)); (3) the final handle load is hoisted
-// above the culled store (same open problem as Play).
+// FUNCTION: RALLYTROPHY 0x499770
+// Exact: with Voice::active volatile (include/sound.h; the Miles EOS callbacks clear it) the final active store stays
+// above the start call's handle load, as in the original. No source steering.
+// History: analysis/history/sound_play3d.md
 // Plays a 3D source on its voice or on a free 3D voice, positioned in
 // listener space (m_view) by an inline x87 transform.
 // original: T_56b0b0::Play3D
-// 2026-12-05 (asm->inline-helper sweep): TRANSFORM_POINT as X87Xform with direct arguments: same 89 bytes / 62 insdiff lines, not kept.
 void T_56b0b0::Play3D(SoundSource* source)
 {
     if (m_paused || m_disabled) {
@@ -51,7 +39,7 @@ void T_56b0b0::Play3D(SoundSource* source)
     voice->owner = source;
     if (voice->sample != source->sample) {
         voice->sample = source->sample;
-        AIL_set_3D_sample_file((H3DSAMPLE)voice->handle, source->sample->data);
+        AIL_set_3D_sample_file((H3DSAMPLE)m_voices3D[index].handle, source->sample->data);
     }
     int rate = source->rate;
     int loops = 1;
@@ -76,9 +64,9 @@ void T_56b0b0::Play3D(SoundSource* source)
     AIL_set_3D_position(handle, position.x, position.y, position.z);
     AIL_set_3D_velocity_vector(handle, source->velocity.x * 0.001f, source->velocity.y * 0.001f,
                                source->velocity.z * 0.001f);
-    source->flags.changed = 0;
-    source->flags.changed3D = 0;
-    source->flags.changedFile = 0;
+    source->flags &= ~SOUND_CHANGED_2D;
+    source->flags &= ~SOUND_CHANGED_3D;
+    source->flags &= ~SOUND_CHANGED_SAMPLE;
     source->playing = 1;
     source->culled = 0;
     voice->active = 1;

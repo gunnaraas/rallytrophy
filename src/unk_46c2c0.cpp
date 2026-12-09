@@ -255,6 +255,7 @@ static inline void WheelAddTorque(float* t, const Vec3& v) { float x = t[0]; t[0
 // 2026-12-05 (asm->inline-helper sweep): inertia transform and cross as X87Xform/X87Cross calls with direct arguments (the point2/matrix2/result2 and a/b/result pointer locals were the hand-written parameter homes): insdiff --norm 547 -> 491 lines, 2847 bytes / 3505 size unchanged; WHEEL_XFORM_ROW/WHEEL_CROSS macros dropped. Not kept: X87XformT for the contact point (547, 3508), a file-local rotation helper for axle/forward (490 lines but 2854 bytes).
 // 2026-12-06 (structure pass): 2847 -> 2526 bytes, size 3505 -> 3515 (orig 3573), insdiff --norm 691 -> 578 lines. Worked: `vel` and `arm` declared at first use (EH state 4 now stored right before the FUN_004204f0 call, as in the original; states 4/6/8/0xb/0xd at the original sites), `arm` as a fieldwise Vec3 declared before the body->force adds (orig sequential x,y,z stores), `ld` as an address-taken float local (original keeps the load in a stack slot; the int form is 2851 bytes). Not kept: lon z held in a float local / ref temp (lon z is read straight from the call result in the original, never stored; every form gave 2524-2827 bytes but larger size), POD arm (EH state 0xc), WheelBody::velocity as Vec3, forceinline Vec3-returning arm helper (not inlined by MSVC6), Vec3 lon at first use (extra EH state), fabs CSE variants (original re-reads fabs(lonVel) in the slip-ratio division), params.z/rest/lonN operand-order variants (no change). Left: frame 0xf0 vs 0xe4 (arm is a separate slot; the original's arm shares the hidden-return temp slot), lon z kept in the x87 stack, localPos load order, fabs(lonVel) sharing.
 // 2026-12-06 (merge review): the agent's address-taken `float ld` pun (2526 bytes) was dropped as steering for a partial gain; merged without it: 3510 bytes, 2851 differing (positional), insdiff --norm 491 -> 390 changed lines.
+// 2026-12-09 (iteration 105, rung 2, ~70 compiles): calls.py's three `!` rows are name-only (same addresses 0x4204f0, 0x4b5850, 0x414330); retyping r = contact - centre to ScenePoint gave 3488 bytes / insdiff 269 (worse, not kept). Kept: `lonN = (g * slipRatio) / h` (insdiff --norm 258 -> 250, bytes unchanged). Not kept (steering): a one-use `float gg = g * g` (or `ll = lonN * lonN`) puts g on the x87 stack as in the original (246/247 lines, 3512 bytes): VC6 gives the register to lonN otherwise; the original keeps g in st and lonN in [ebp-0x10]. No effect: declaration order of r/axis/tmp (all 6 orders), F/arm in own scopes, effInv/k spellings, `S->latScale * load` orders, absLon local, const-ref lon temp (297 lines). Left: lon.z read from the call result and never stored (x87 only), frame 0xf0 vs 0xe4 (original: tmp shares arm's slot at -0xcc, r/axis at -0xe4/-0xd8, operator- temp at -0xf0), ld store at [ebp-0x24], fabs(lonVel) re-read in the slip-ratio division.
 void Wheel::UpdateForces()
 {
     unk268 = unk264;
@@ -408,7 +409,7 @@ void Wheel::UpdateForces()
         if (h < 0.001f) {
             h = 0.001f;
         }
-        float lonN = g * slipRatio / h;
+        float lonN = (g * slipRatio) / h;
         float rest = g * g - lonN * lonN;
         float latN;
         if ((*(int*)&rest & 0x80000000) != 0) {

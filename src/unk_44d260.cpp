@@ -16,33 +16,6 @@ extern void (__stdcall *DAT_0059b2f8)(SYSTEMTIME*); // GetLocalTime
 #include "unk_46bb90.h"
 
 // ---- Group FB-1 ----
-// One player's record in a slot file (0x74 bytes, starting with its own size).
-struct FB1_PlayerRecord {
-    int size;                          // 0x74
-    char name[0x20];
-    int unk20;
-    int unk24;
-    int unk2c;
-    int results[10];
-    int unk1a50;
-    int unk1a54;
-    int unk1a5c;
-    int unk1a60;
-    int startSlot;
-    int unk1a68;
-    int unk1a64;
-};
-// The statistics block at car + 0x1c874 (0x8c bytes) with the three arrays it owns.
-struct FB1_Stats {
-    BYTE unk0[0x74];
-    int count74;
-    int count78;
-    int count7c;
-    void* array80;
-    void* array84;
-    void* array88;
-};
-
 // The path string as the original builds it: constructor calls the out-of-line _Tidy (0x402700), the destructor is
 // std::string::_Tidy(true) expanded inline (the first site in a function may call it instead), and assign/append
 // sites are pinned: out of line (0x404ba0/0x403ba0) or expanded around _Grow (0x402980) and _Eos (0x402960).
@@ -158,17 +131,23 @@ public:
     unsigned int reserve;
 };
 
-// One 0x74-byte player record of a slot file.
-struct FB2_Record {
-    int size;                          // 0x00
+// One 0x74-byte player record of a slot file (written by SaveSlot, read by LoadSlot); the tail mirrors Player+0x1a50.
+struct SlotPlayerRecord {
+    int size;                          // 0x00: 0x74
     char name[0x20];                   // 0x04
-    int id;                            // 0x24
-    int unk28;                         // 0x28
-    int flags;                         // 0x2c
-    int stats[10];                     // 0x30
-    int tail[7];                       // 0x58
+    int id;                            // 0x24: Player::unk20
+    int unk28;                         // 0x28: Player::unk24
+    int flags;                         // 0x2c: Player::unk2c (bit 0 = LoadSlot's single-player test)
+    int results[10];                   // 0x30: stage results (Player+0x1a28)
+    int resultCount;                   // 0x58: entries used in results (Player::unk1a50)
+    int unk5c;                         // 0x5c: Player::unk1a54
+    int place;                         // 0x60: Player::unk1a5c
+    int rank;                          // 0x64: Player::unk1a60 (championship rank)
+    int startSlot;                     // 0x68
+    int unk6c;                         // 0x6c: Player::unk1a68
+    int unk70;                         // 0x70: Player::unk1a64
 };
-
+typedef char SlotPlayerRecord_size[(sizeof(SlotPlayerRecord) == 0x74) ? 1 : -1];
 
 // ---- Group FB-3: LoadRelay, SaveRelay, SaveStats ----
 extern int DAT_00501460;
@@ -201,6 +180,18 @@ struct FB3_Save {
     BYTE header[0x6c];
     FB3_Body body;
 };
+// Career arrays addressed from the object start: per-step times at +0x58d, 0x28-byte split blocks from +0x69.
+struct FB3_Splits {
+    BYTE v[0x28];
+};
+#pragma pack(push, 1)              // the float array starts at an unaligned +0x58d
+struct FB3_Career {
+    BYTE unk0[0x69];
+    FB3_Splits splits[1];              // 0x69: indexed by step
+    BYTE unk91[0x58d - 0x91];
+    float stageTime[1];                // 0x58d: indexed by step
+};
+#pragma pack(pop)
 #define FB3_BODY(self) (&((FB3_Save*)(self))->body)
 
 enum { FB3_BODY_SIZE = 0x5a5 };         // bytes of the career body stored in relay.sav
@@ -219,7 +210,7 @@ void SaveGame::SaveSlot(int slot)
     FillHeader();
     File* file;
     FB1_Path path;
-    FB1_PlayerRecord rec;
+    SlotPlayerRecord rec;
     if (DAT_00501458) {
         path.AssignCall("savegame/arcade", strlen("savegame/arcade"));
     } else {
@@ -237,55 +228,55 @@ void SaveGame::SaveSlot(int slot)
     file->Write(this, 0x6c);
     rec.size = 0x74;
     if (DAT_00501458) {
-        RaceMode* race = (RaceMode*)DAT_00501450;
+        RaceMode* race = DAT_00501450;
         for (int i = 0; i < (int)race->m_players.size(); i++) {
             Player* p = race->m_players[i];
             strcpy(rec.name, p->name);
-            rec.unk20 = p->unk20;
-            rec.unk24 = p->unk24;
-            rec.unk2c = p->unk2c;
+            rec.id = p->unk20;
+            rec.unk28 = p->unk24;
+            rec.flags = p->unk2c;
             for (int j = 0; j < 10; j++) {
                 rec.results[j] = p->unk1a28[j];
             }
-            rec.unk1a50 = p->unk1a50;
-            rec.unk1a54 = p->unk1a54;
-            rec.unk1a5c = p->unk1a5c;
-            rec.unk1a60 = p->unk1a60;
+            rec.resultCount = p->unk1a50;
+            rec.unk5c = p->unk1a54;
+            rec.place = p->unk1a5c;
+            rec.rank = p->unk1a60;
             rec.startSlot = p->startSlot;
-            rec.unk1a68 = p->unk1a68;
-            rec.unk1a64 = p->unk1a64;
+            rec.unk6c = p->unk1a68;
+            rec.unk70 = p->unk1a64;
             file->Write(&rec, 0x74);
         }
     } else {
-        RaceMode* race = (RaceMode*)DAT_00501450;
+        RaceMode* race = DAT_00501450;
         for (int i = 0; i < (int)race->m_players.size(); i++) {
             Player* p = race->m_players[i];
             strcpy(rec.name, p->name);
-            rec.unk20 = p->unk20;
-            rec.unk24 = p->unk24;
-            rec.unk2c = p->unk2c;
+            rec.id = p->unk20;
+            rec.unk28 = p->unk24;
+            rec.flags = p->unk2c;
             for (int j = 0; j < 10; j++) {
                 rec.results[j] = p->unk1a28[j];
             }
-            rec.unk1a50 = p->unk1a50;
-            rec.unk1a54 = p->unk1a54;
-            rec.unk1a5c = p->unk1a5c;
-            rec.unk1a60 = p->unk1a60;
+            rec.resultCount = p->unk1a50;
+            rec.unk5c = p->unk1a54;
+            rec.place = p->unk1a5c;
+            rec.rank = p->unk1a60;
             rec.startSlot = p->startSlot;
-            rec.unk1a68 = p->unk1a68;
-            rec.unk1a64 = p->unk1a64;
+            rec.unk6c = p->unk1a68;
+            rec.unk70 = p->unk1a64;
             file->Write(&rec, 0x74);
             if (p->local) {
-                FB1_Stats* stats = (FB1_Stats*)((BYTE*)p->car + 0x1c874);
+                CarSnapshot* stats = &((CarSnapView*)p->car)->snapshot[2];
                 file->Write(stats, 0x8c);
-                if (stats->count74) {
-                    file->Write(stats->array80, stats->count74 * 4);
+                if (stats->size[0]) {
+                    file->Write(stats->buffer[0], stats->size[0] * 4);
                 }
-                if (stats->count78) {
-                    file->Write(stats->array84, stats->count78 * 4);
+                if (stats->size[1]) {
+                    file->Write(stats->buffer[1], stats->size[1] * 4);
                 }
-                if (stats->count7c) {
-                    file->Write(stats->array88, stats->count7c * 4);
+                if (stats->size[2]) {
+                    file->Write(stats->buffer[2], stats->size[2] * 4);
                 }
             }
         }
@@ -305,7 +296,7 @@ void SaveGame::SaveSlot(int slot)
 int SaveGame::LoadSlot(int slot)
 {
     int magic1, magic2;
-    FB2_Record rec;
+    SlotPlayerRecord rec;
     FB2_LoadPath path;
     if (DAT_00501458) {
         path.Set("savegame/arcade");
@@ -348,16 +339,16 @@ fail:
             p->unk24 = rec.unk28;
             p->unk2c = rec.flags;
             for (int k = 0; k < 10; k++) {
-                int t = rec.stats[k];
+                int t = rec.results[k];
                 p->unk1a28[k] = t;
             }
-            p->unk1a50 = rec.tail[0];
-            p->unk1a54 = rec.tail[1];
-            p->unk1a5c = rec.tail[2];
-            p->unk1a60 = rec.tail[3];
-            p->startSlot = rec.tail[4];
-            p->unk1a68 = rec.tail[5];
-            p->unk1a64 = rec.tail[6];
+            p->unk1a50 = rec.resultCount;
+            p->unk1a54 = rec.unk5c;
+            p->unk1a5c = rec.place;
+            p->unk1a60 = rec.rank;
+            p->startSlot = rec.startSlot;
+            p->unk1a68 = rec.unk6c;
+            p->unk1a64 = rec.unk70;
             race->AddPlayer(p);
         }
         for (int j = remaining; j > 0; j--) {
@@ -368,16 +359,16 @@ fail:
             p->unk24 = rec.unk28;
             p->unk2c = rec.flags;
             for (int k = 0; k < 10; k++) {
-                int t = rec.stats[k];
+                int t = rec.results[k];
                 p->unk1a28[k] = t;
             }
-            p->unk1a50 = rec.tail[0];
-            p->unk1a54 = rec.tail[1];
-            p->unk1a5c = rec.tail[2];
-            p->unk1a60 = rec.tail[3];
-            p->startSlot = rec.tail[4];
-            p->unk1a68 = rec.tail[5];
-            p->unk1a64 = rec.tail[6];
+            p->unk1a50 = rec.resultCount;
+            p->unk1a54 = rec.unk5c;
+            p->unk1a5c = rec.place;
+            p->unk1a60 = rec.rank;
+            p->startSlot = rec.startSlot;
+            p->unk1a68 = rec.unk6c;
+            p->unk1a64 = rec.unk70;
             p->FUN_00491130();
             race->AddPlayer(p);
         }
@@ -401,16 +392,16 @@ fail:
                 DAT_00501460 = 1;
             }
             for (int k = 0; k < 10; k++) {
-                int t = rec.stats[k];
+                int t = rec.results[k];
                 p->unk1a28[k] = t;
             }
-            p->unk1a50 = rec.tail[0];
-            p->unk1a54 = rec.tail[1];
-            p->unk1a5c = rec.tail[2];
-            p->unk1a60 = rec.tail[3];
-            p->startSlot = rec.tail[4];
-            p->unk1a68 = rec.tail[5];
-            p->unk1a64 = rec.tail[6];
+            p->unk1a50 = rec.resultCount;
+            p->unk1a54 = rec.unk5c;
+            p->unk1a5c = rec.place;
+            p->unk1a60 = rec.rank;
+            p->startSlot = rec.startSlot;
+            p->unk1a68 = rec.unk6c;
+            p->unk1a64 = rec.unk70;
             p->FUN_00491130();
             race->AddPlayer(p);
             Car* car = p->car;
@@ -439,16 +430,16 @@ fail:
             p->unk24 = rec.unk28;
             p->unk2c = rec.flags;
             for (int k = 0; k < 10; k++) {
-                int t = rec.stats[k];
+                int t = rec.results[k];
                 p->unk1a28[k] = t;
             }
-            p->unk1a50 = rec.tail[0];
-            p->unk1a54 = rec.tail[1];
-            p->unk1a5c = rec.tail[2];
-            p->unk1a60 = rec.tail[3];
-            p->startSlot = rec.tail[4];
-            p->unk1a68 = rec.tail[5];
-            p->unk1a64 = rec.tail[6];
+            p->unk1a50 = rec.resultCount;
+            p->unk1a54 = rec.unk5c;
+            p->unk1a5c = rec.place;
+            p->unk1a60 = rec.rank;
+            p->startSlot = rec.startSlot;
+            p->unk1a68 = rec.unk6c;
+            p->unk1a64 = rec.unk70;
             race->AddPlayer(p);
         }
     }
@@ -461,28 +452,13 @@ fail:
     return 1;
 }
 
-// NONMATCHING: RALLYTROPHY 0x44deb0
-// 2026-11-16 r27 (not kept): `return level < 0;` (always false) unmerges exit 3 (119 -> 111 insns, 1318 bytes) but emits test/setl where the original has xor eax,eax, so it is a fake gain. Exits 1/2 still merge; original returns int (xor eax,eax), ours bool (xor al,al) - the header's return type is a lead (check unk_4303e0.cpp caller).
+// FUNCTION: RALLYTROPHY 0x44deb0
 // The target deletes the file (dtor 0x4a4d90 + operator delete, no Close call) on bad headers; it Closes only on success.
-// Candidate is 1259/1321 bytes with 947 differing bytes. The target uses a 0x48 frame and local failure epilogues;
-// candidate uses a 0x44 frame and merges the three failure exits into one shared tail. Both use the per-player 10-dword stack temporary.
-// Tried 2026-10-31: 132 insns now (was 142: per-use car->snapshot[2] and a local CarSnapshot* per buffer block, dropped the bogus Close on bad headers). No source form stopped the failure-exit tail merge (return 0 vs false, nested else, goto, cipher/race decl positions, race copies per branch); int return (xor eax,eax) is right per the callers but changing the header affects other files.
-// Tried 2026-11-04 (ws-X): reading the player stats temp through a volatile int* keeps VC6 from turning the 10-dword copy loop into rep movs like the original (norm 229->208, 132->128 insns). Epilogue duplication of the done/stage failure exits is robust against: operator delete/scalar delete, alias pointers, inline helper returns, casts, decl order of race/player/cipher (toy tests: identical exits always cross-jump when the epilogue has >=4 pops; only differing code before the epilogue unmerges them). Per-block CarSnapshot* s / size temps: worse (138-150 insns).
-// Tried 2026-11-01 re-pass: 13 variants (int return via header + return 0, result local, volatile zero return, folded return exprs size-size/done&0/stage-stage, volatile level/DAT reads, store-order swap of level/stage, volatile loop stores, separate loop pointer); int return alone is 132 insns too and the three failure epilogues still merge into one tail (volatile zero return unmerges the tail but adds a spilled return slot, 129 insns, 1302 bytes); original also has 0x10 more below the cipher temp, not explained; 132 insns, too far for permute.
-// 2026-11-16 r25: `in += 0x28` before the AI stats copy-out, `s` alias hoisted above the size test in buffer blocks 1/2, player stats loop through `int t = vt[k]` (128 -> 119 insns, 1270 -> 1281 bytes; failure exits still merge, 3 separate epilogues = the 40 byte gap).
-// 2026-11-16 r28: block 0 as `int n = s->size[0]` (test/new/memcpy) with `in += s->size[0] * 4` reloaded, `int u8 = unk8c` before the flags store, level/stage stores hoisted (DAT_00501464 = 1; DAT_0050132c = ...->level before the rally/stage loads): 75 -> 31 insns, 1317 -> 1320 bytes. Left: tail level load uses eax not ecx (mov eax,1 order) and the frame is 4 bytes smaller (0x50 vs 0x54).
-// 2026-11-16 r30 (no gain, 31 insns/1320 bytes): tail eax/ecx unchanged by `one` local, level local, `return DAT_00501472`, chain assignment, r=1 reuse; cipher at function scope/top (72-75 insns), race hoisted before cipher (53-64), cipher scope widened over memcpy/in (89 insns) all worse. Orig EH: cipher shares its slot with later buffer1 temp; orig has 3 temp slots (-60,-56 cipher,-52) where ours has 2.
-// 2026-11-18: ~25 slot/tail variants, no gain (14 norm lines, frame 0x44 vs 0x48 stays): per-block new alias (p=new;member=p) on blocks 0/1/2 and combos (22-146 insns, worse), cipher unscoped/words local, player/loop/AI temp forms, return DAT=1 / one local / level local before delete[].
-// 2026-12-03: `DAT_0050145c = 1;` moved first in the tail store group (1320 -> 1321 bytes, 50 -> 26 differing; size now equals the original). ~20 more tail variants (one local, return DAT, chain, level local, store order permutations) keep level in eax / the final reload in eax vs the original ecx; the rest is the frame 0x50 vs 0x54.
-// 2026-12-03 (sb): cipher as a temporary `FB3_Cipher().Decrypt(...)` (31 differing, 31 insns), cipher at function scope (912), two cipher locals in the block (30): no gain over 26; frame stays 0x44.
-// 2026-12-04 (rung 7, ~27 compiles): raw offsets removed (StageTable via GameView::stageTable, FB3_BODY_SIZE / sizeof() for the stream steps, typed `FB3_Save* save`, `FB3_Stats tmp`, `CarSnapshot* saved`); still 26 bytes (frame 0x44 vs 0x48): the typed forms are neutral. Worse: body pointer local (966), including unk_45e480.h (CarObject; 438), player->car->FUN_0046be50 direct (438), size/4 (847), int magic[2], extra volatile slot.
-// 2026-12-04 (rung 10, ~650 compiles mostly batch): 26 -> 1 byte. The stats temp is ONE function-scope `FB3_Stats tmp` reused by the player copy and every AI copy (slot evidence: the original's player and AI copies use the same [esp+0x30]); that alone gives the 0x48 frame and the original slot order (cipher gets its own slot). Also dropped scaffolding with no byte effect: volatile read (an `int t` temp already blocks rep movs), `int n`, three per-block `s` locals, `zero` local, `base`/`car` pair. Left: the stage==1 loop's new-temp sits in race's slot [esp+0x18] instead of the cipher's [esp+0x28]. No effect on it (all exactly 1 byte): 256 combos of decl hoists (race/player/used/magic/ai/zero/inline decrypt), cipher scope/helper/file-block, loop1 forms (named ai, do/while, inline AddAI helpers), race copies, buffer-block forms. Slot packing is decided before register allocation (identical code, different packing), so the cause is an IR-level source shape not yet found.
-// 2026-12-04 (rung 10, SaveRelay pass, ~10 compiles): still 1 byte. /FAs map: the misplaced temp is $T for the stage==1 loop's `new Player` (shares race's slot -76 in ours, the cipher's -60 in the original). Probes: a race reference after the if/else (race home live across the loop) does NOT move it, so the sharing is not liveness of race's home; car/used/s declaration hoists, car read before the if (84), inverted if/else (508) no gain.
-// 2026-12-05 (last-mile, ~60 compiles): still 1 byte. A packing model that reproduces our layout AND a probe layout (race read from the global in the else loop: all three new-Player temps then share one slot): variables in descending reference count (ties: first reference); each takes the most recently created slot that is free over its lifetime, else a new slot; slots are laid out in creation order; an address-taken local (cipher, magic0/1) never shares. Under it the original needs the cipher's slot free for the stage==1 loop temp only (the first new-Player temp still goes to car's slot, the else-loop temp still gets its own). The original unwind map confirms state 1 (cipher) and state 3 (loop temp) both use ebp-0x3c. No form made the cipher slot shareable: 4-byte cipher class, no ctor / no dtor, expression temporary (1-byte temp lands at -81; 4-byte temp alone at -60), by-reference inline helper, if / do-while(0) block, function scope. No effect on the loop temp either: `player` reused for the AI players, function-scope `i`, braceless if/for, extra block, whole-loop / body inline helpers, declare-then-assign `ai`. Worse: tail or delete[] duplicated into both arms (977 / 438), loop from 1 (504), `FB3_Stats tmp` in the else block (26). v100.py / v100log.py: no 1.00 difference, no dropped logs.
-// 2026-12-06 (rung 1, ~14 compiles): still 1 byte. No gain: stage==1 loop through a global race read (worse, race reloaded into ecx not edi), named `np` / `r2` locals, `race->unk28` re-store after AddPlayer (717), cipher as expression temporary (31), one magic local (compile fail), tmp declared after DAT store, do/while loop.
+// Scope decides the stack layout: the size/read/close/delete/decrypt steps and the cipher share one block, and the
+// stats temp `tmp` is declared in the else block, so the stage==1 loop temp reuses the cipher's slot (NOTES.md, iteration 67).
+// History: analysis/history/unk_44d260.md
 int SlotStore::LoadRelay()
 {
-    FB3_Stats tmp;
     DAT_00501472 = 0;
     if (!File::Exists("savegame/relay.sav")) {
         return false;
@@ -500,12 +476,13 @@ int SlotStore::LoadRelay()
         delete file;
         return false;
     }
-    int size = file->GetSize() - 8;
-    BYTE* buffer = new BYTE[size];
-    file->Read(buffer, size);
-    file->Close();
-    delete file;
+    BYTE* buffer;
     {
+        int size = file->GetSize() - 8;
+        buffer = new BYTE[size];
+        file->Read(buffer, size);
+        file->Close();
+        delete file;
         FB3_Cipher cipher;
         cipher.Decrypt((DWORD*)buffer, DAT_004fa2e4, size >> 2);
     }
@@ -524,7 +501,7 @@ int SlotStore::LoadRelay()
         delete[] buffer;
         return false;
     }
-    RaceMode* race = (RaceMode*)DAT_00501450;
+    RaceMode* race = DAT_00501450;
     race->unk28 = rally;
     race->unk2c = stage;
     Player* player = new Player(1, 0);
@@ -546,6 +523,7 @@ int SlotStore::LoadRelay()
             race->AddPlayer(new Player(PLAYER_AI, i + 1));
         }
     } else {
+        FB3_Stats tmp;
         Car* car = player->car;
         CarSnapshot* s = &((CarSnapView*)car)->snapshot[2];
         s->Clear();
@@ -605,7 +583,7 @@ void SlotStore::SaveRelay(char level, char advance)
     FB3_Stats tmp;
     int magic0 = 0x63777472;
     int magic1 = 0x20020109;
-    RaceMode* race = (RaceMode*)DAT_00501450;
+    RaceMode* race = DAT_00501450;
     CarSnapView* car = (CarSnapView*)race->m_localPlayer->car;
     int slot = 1;
     if (advance) {
@@ -665,7 +643,7 @@ inline float FB3_PassFloat(float v) { return v; }
 // FUNCTION: RALLYTROPHY 0x44e650
 void SlotStore::SaveStats()
 {
-    RaceMode* race = (RaceMode*)DAT_00501450;
+    RaceMode* race = DAT_00501450;
     int stage = race->unk28;
     Player* player = race->m_localPlayer;
     int step = race->unk2c;
@@ -674,8 +652,9 @@ void SlotStore::SaveStats()
         index += 2;
     }
     step += index;
-    *(float*)((char*)this + step * 4 + 0x58d) = FB3_PassFloat(player->unk1a20);
-    memcpy((char*)this + step * 0x28 + 0x69, &player->unk1884[1], 0x28);
+    FB3_Career* career = (FB3_Career*)this;
+    career->stageTime[step] = FB3_PassFloat(player->unk1a20);
+    memcpy(&career->splits[step], &player->unk1884[1], sizeof(FB3_Splits));
 }
 
 // original: FUN_0044e6a0 (never reads this)
@@ -722,7 +701,7 @@ inline int FB1_Count(const PlayerVector& v) { return v.begin() == 0 ? 0 : (int)(
 // History: analysis/history/unk_44d260.md
 void SaveGame::FillHeader()
 {
-    RaceMode* race = (RaceMode*)DAT_00501450;
+    RaceMode* race = DAT_00501450;
     int* position = FB1_GAME->position;
     kind = FB1_Count(race->m_localPlayers);
     index = position[0] + 1;
@@ -731,7 +710,7 @@ void SaveGame::FillHeader()
     Player* local = race->m_localPlayer;
     count1 = local->unk1a5c;
     count2 = local->unk1a60;
-    strcpy(text, (const char*)local);
+    strcpy(text, local->name);
     remaining = FB1_Count(race->m_players) - FB1_Count(race->m_localPlayers);
     DAT_0059b2f8(&when);
 }

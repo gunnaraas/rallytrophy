@@ -267,18 +267,27 @@ static __forceinline void CopyVec3(float* d, const float* s)
     d[2] = s[2];
 }
 
-// NONMATCHING: RALLYTROPHY 0x4bb170
-// Segment b-a, its length and unit direction, and the plane distance of a along it. Original keeps diff in x87
-// registers with y/z spilled through two stack temporaries (31 insns / 142 bytes differ, 152 vs 167 bytes).
-// 2026-12-04 rung 3 (~40 compiles): the original stores b to diff and to a stack temp (t1/t2 reused as t1-a1) with
-// fst pairs and chains dir[i]=diff[i]=d. Tried float locals, V3 struct/array locals, ctor+Sub struct (181+ bytes),
-// double d0 (158 bytes, 144 differ), Scale3 helper, chained d0=(diff[0]=..): VC6 turns pure copies into eax movs,
-// never the fst pair. Best was a chained-local rewrite at 154 bytes / 141 differing: not kept (1 byte, much less readable).
-// 2026-12-06 rung 10 (~300 mini-bench compiles): a pointer-based CopyVec3(diff, b) keeps the real b->diff stores and the
-// y/z temporaries (VC6 folds plain member copies); x subtracted+stored first, dir[1]/dir[2] from the locals, len, then
-// dir[0] = x last (x stays on the x87 stack under len: fstp len; fstp dir0). Front through fsqrt is now identical.
-// Left: the original reloads len (fstp len, fld len, fdivr) and scales dir from MEMORY (dir[1..2] not forwarded from the
-// y/z locals; ours forwards them and uses fst/fxch). Scale3/Norm3 pointer helpers, int-copy of dir, chains, Set3: no gain.
+// Scale a vector in place / dot product with the operand order of the original (see Update).
+static __forceinline void Scale3(float* v, float s)
+{
+    v[0] *= s;
+    v[1] *= s;
+    v[2] *= s;
+}
+
+static __forceinline float Dot3(const float* p, const float* q)
+{
+    return p[2] * q[2] + p[1] * q[1] + p[0] * q[0];
+}
+
+// FUNCTION: RALLYTROPHY 0x4bb170
+// Segment b-a, its length and unit direction, and the plane distance of a along it.
+// Exact: dir[1]/dir[2] are stored after len and scaled through Scale3, so dir is re-read from memory; Dot3(a, dir)
+// gives the a*dir operand order.
+// fakematch: `*p + 0` is the only form that makes VC6 emit `fld len; fdivr 1.0f` instead of `fld 1.0f; fdiv len`.
+// 2026-12-09 iteration 114: tried plain 1.0f/len, const& Scale3, Len3 helper, Div3/Recip helpers, `this` alias (size ok,
+// but fdiv not fdivr), int/double literals: none give fdivr; `*(len*1.0f)` is equally steering.
+// History: analysis/history/unk_4ba440.md
 void SegmentInfo::Update()
 {
     CopyVec3(diff, b);
@@ -287,15 +296,13 @@ void SegmentInfo::Update()
     float y = diff[1] - a[1], z = diff[2] - a[2];
     diff[1] = y;
     diff[2] = z;
-    dir[1] = y;
-    dir[2] = z;
     len = (float)sqrt(diff[2] * diff[2] + diff[1] * diff[1] + diff[0] * diff[0]);
     dir[0] = x;
-    float inv = 1.0f / len;
-    dir[0] *= inv;
-    dir[1] *= inv;
-    dir[2] *= inv;
-    dist = a[2] * dir[2] + a[1] * dir[1] + a[0] * dir[0];
+    dir[1] = y;
+    dir[2] = z;
+    float* p = &len; // fakematch: len read through a pointer so VC6 reloads it for the reciprocal
+    Scale3(dir, 1.0f / (*p + 0)); // fakematch: see above
+    dist = Dot3(a, dir);
 }
 
 // original: 0x4ba620 etc. follow

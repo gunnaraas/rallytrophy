@@ -31,13 +31,27 @@ struct Pod3 { float x, y, z; Pod3& operator+=(const Vec3& o) { x += o.x; y += o.
 // state after the call and loads the arguments before the callee-saved pushes, as the original does (the S414Vec3::Sub spelling of
 // 2026-11-13 could not). Left: the det/s/t slots (orig s=[40], det/t=[44], ours swapped: orig s has more references; a separate
 // `det` local, `r` for the result, decl orders all merge to the same frame) and one fewer duplicated `e >= 0` fragment than the original.
+// 2026-12-08 (rung 2, ~190 compiles incl. two bitmask sweeps): insdiff --norm 43 -> 19 lines (1442 vs 1473 bytes; the byte gap grew because
+// more tails merge). ??DPS@@ vs ??DScenePoint@@ is only a name (alternatename), not a different helper. The R(s<0) numer >= denom leaf must be
+// written `e = d + d + dist + a` (no parens) so it merges with the last region's t >= denom leaf like the original (jmp 0x4b3ca1); the
+// second `e >= 0` group written inverted (`if (e < 0) {-e>=c.. else ..} else {t=0; e=dist}`) restores the original's second e>=0 fragment. Left:
+// 3 hunks: the orig keeps the first group's -e>=c leaf inline (second group jumps into it) while ours shares the leaf with another site, and
+// the s/e slots (orig s=[0x40], e=[0x48]; ours swapped: refs of e are not what sorts them, extra e refs/`r` result local changed nothing).
+// 2026-12-09 (rung 3, ~130 compiles): 1442 -> 1473 bytes (original size), 832 -> 90 differing, insdiff --norm 15 -> 4 lines. Levers: (1) both
+// `s = 0; if (e >= 0) ... else ...` groups written `else { t = 1.0f; if (-e >= c) { e = ... } else { t = -(e / c); ... } }` (the t = 1.0f store
+// ahead of the compare changes VC6's tail-merging so both groups keep their own e >= 0 fragment, as the original); (2) the result in a separate
+// `r` (the original's e slot is then shared with r: e's slot is right); (3) fakematch: `s *= (float)inv; t = f8 * (float)inv;` (VC6 does not round at
+// the cast, so the code equals the double product; it just keeps inv in the register: 9 -> 4 lines). Left: s/t slots swapped (orig s=[0x40], t=[0x44]; a
+// separate tmp0/numer for the `t = d + b` / `numer` temporaries swaps them but adds a 4-byte frame slot) and the group leaf's `mov t,1.0` sits before the compare.
+// Failed: leaf order/paren sweeps (64 combos), compare spellings, g1/g2 plain/inverted/swapped-arm combos, decl orders (24), det local, inverted-arm forms.
+// Merge review 2026-12-09: merged (1) and (2) (1475 bytes, insdiff 15 -> 9). NOT merged: (3), the `(float)inv` casts (1473 = size, 90 differing, 4 lines): steering that also changes source semantics; only for an exact match.
 float __cdecl TriClosest4b(float* point, float* origin, float* e1, float* e2, float* out)
 {
     ScenePoint diff = *(ScenePoint*)origin - *(ScenePoint*)point;
     float a = e1[0]*e1[0] + e1[1]*e1[1] + e1[2]*e1[2];
     float b = e1[0]*e2[0] + e2[2]*e1[2] + e2[1]*e1[1];
     float c = e2[0]*e2[0] + e2[1]*e2[1] + e2[2]*e2[2];
-    float d, e, s, t, f8, tmp, numer, denom;
+    float d, e, s, t, f8, tmp, numer, denom, r; // r: the squared distance (separate from e)
     d = diff.x*e1[0]; d = diff.y*e1[1] + d; d = diff.z*e1[2] + d;
     e = diff.y*e2[1]; e = diff.z*e2[2] + e; e = diff.x*e2[0] + e;
     float dist = diff.y*diff.y; dist = diff.z*diff.z + dist; dist = diff.x*diff.x + dist;
@@ -50,35 +64,41 @@ float __cdecl TriClosest4b(float* point, float* origin, float* e1, float* e2, fl
                 if (d < 0.0f) {
                     t = 0.0f;
                     {
-                        if (-d >= a) { s = 1.0f; e = (d + d + dist) + a; }
-                        else { s = -(d / a); e = s * d + dist; }
+                        if (-d >= a) { s = 1.0f; r = (d + d + dist) + a; }
+                        else { s = -(d / a); r = s * d + dist; }
                     }
                 } else {
                     s = 0.0f;
                     {
-                        if (e >= 0.0f) { t = 0.0f; e = dist; }
-                        else if (-e >= c) { e = (e + e + dist) + c; t = 1.0f; }
-                        else { t = -(e / c); e = t * e + dist; }
+                        if (e >= 0.0f) { t = 0.0f; r = dist; }
+                        else {
+                            t = 1.0f;
+                            if (-e >= c) { r = (e + e + dist) + c; }
+                            else { t = -(e / c); r = t * e + dist; }
+                        }
                     }
                 }
             } else {
                 s = 0.0f;
                 {
-                        if (e >= 0.0f) { t = 0.0f; e = dist; }
-                        else if (-e >= c) { e = (e + e + dist) + c; t = 1.0f; }
-                        else { t = -(e / c); e = t * e + dist; }
+                        if (e >= 0.0f) { t = 0.0f; r = dist; }
+                        else {
+                            t = 1.0f;
+                            if (-e >= c) { r = (e + e + dist) + c; }
+                            else { t = -(e / c); r = t * e + dist; }
+                        }
                     }
             }
         } else if (f8 < 0.0f) {
             t = 0.0f;
-            if (d >= 0.0f) { s = 0.0f; e = dist; }
-            else if (-d >= a) { s = 1.0f; e = (d + d + dist) + a; }
-            else { s = -(d / a); e = s * d + dist; }
+            if (d >= 0.0f) { s = 0.0f; r = dist; }
+            else if (-d >= a) { s = 1.0f; r = (d + d + dist) + a; }
+            else { s = -(d / a); r = s * d + dist; }
         } else {
             double inv = 1.0 / t;
             s = (float)(inv * s);
             t = (float)(inv * f8);
-            e = ((t*c + s*b + (e + e)) * t + (t*b + s*a + (d + d)) * s) + dist;
+            r = ((t*c + s*b + (e + e)) * t + (t*b + s*a + (d + d)) * s) + dist;
         }
     } else {
         if (s < 0.0f) {
@@ -87,13 +107,13 @@ float __cdecl TriClosest4b(float* point, float* origin, float* e1, float* e2, fl
             if (tmp > t) {
                 numer = tmp - t;
                 denom = (a - (b + b)) + c;
-                if (numer >= denom) { s = 1.0f; t = 0.0f; e = (d + d + dist) + a; }
-                else { s = numer / denom; t = 1.0f - s; e = ((t*c + s*b + (e + e)) * t + (t*b + s*a + (d + d)) * s) + dist; }
+                if (numer >= denom) { s = 1.0f; t = 0.0f; r = d + d + dist + a; }
+                else { s = numer / denom; t = 1.0f - s; r = ((t*c + s*b + (e + e)) * t + (t*b + s*a + (d + d)) * s) + dist; }
             } else {
                 s = 0.0f;
-                if (tmp <= 0.0f) { t = 1.0f; e = (e + e + dist) + c; }
-                else if (e >= 0.0f) { t = 0.0f; e = dist; }
-                else { t = -(e / c); e = t * e + dist; }
+                if (tmp <= 0.0f) { t = 1.0f; r = (e + e + dist) + c; }
+                else if (e >= 0.0f) { t = 0.0f; r = dist; }
+                else { t = -(e / c); r = t * e + dist; }
             }
         } else if (f8 < 0.0f) {
             t = e + b;
@@ -101,21 +121,21 @@ float __cdecl TriClosest4b(float* point, float* origin, float* e1, float* e2, fl
             if (tmp > t) {
                 numer = tmp - t;
                 denom = (a - (b + b)) + c;
-                if (numer >= denom) { t = 1.0f; s = 0.0f; e = e + e + dist + c; }
-                else { t = numer / denom; s = 1.0f - t; e = ((t*c + s*b + (e + e)) * t + (t*b + s*a + (d + d)) * s) + dist; }
+                if (numer >= denom) { t = 1.0f; s = 0.0f; r = e + e + dist + c; }
+                else { t = numer / denom; s = 1.0f - t; r = ((t*c + s*b + (e + e)) * t + (t*b + s*a + (d + d)) * s) + dist; }
             } else {
                 t = 0.0f;
-                if (tmp <= 0.0f) { s = 1.0f; e = d + d + dist + a; }
-                else if (d >= 0.0f) { s = 0.0f; e = dist; }
-                else { s = -(d / a); e = s * d + dist; }
+                if (tmp <= 0.0f) { s = 1.0f; r = d + d + dist + a; }
+                else if (d >= 0.0f) { s = 0.0f; r = dist; }
+                else { s = -(d / a); r = s * d + dist; }
             }
         } else {
             t = ((e + c) - b) - d;
-            if (t <= 0.0f) { s = 0.0f; t = 1.0f; e = e + e + dist + c; }
+            if (t <= 0.0f) { s = 0.0f; t = 1.0f; r = e + e + dist + c; }
             else {
                 denom = (a - (b + b)) + c;
-                if (t >= denom) { s = 1.0f; t = 0.0f; e = d + d + dist + a; }
-                else { s = t / denom; t = 1.0f - s; e = ((t*c + s*b + (e + e)) * t + (t*b + s*a + (d + d)) * s) + dist; }
+                if (t >= denom) { s = 1.0f; t = 0.0f; r = d + d + dist + a; }
+                else { s = t / denom; t = 1.0f - s; r = ((t*c + s*b + (e + e)) * t + (t*b + s*a + (d + d)) * s) + dist; }
             }
         }
     }
@@ -125,34 +145,37 @@ float __cdecl TriClosest4b(float* point, float* origin, float* e1, float* e2, fl
         AddOut(px, py, pz, out, *(PS*)e1 * s);
         AddOut(px, py, pz, out, *(PS*)e2 * t);
     }
-    return (float)fabs(e);
+    return (float)fabs(r);
 }
 
-// NONMATCHING: RALLYTROPHY 0x4b3dd0
+// FUNCTION: RALLYTROPHY 0x4b3dd0
+// Exact 2026-12-08 (rung 2): the vector is ScenePoint (cast from the Vec3 params), t is summed y,x,z as a += chain, `t = t / lengthSq`
+// is a plain statement, and the direction components are read into locals z,y,x before lengthSq.
 // Closest point to `point` on the segment from `start` to `start + dir`.
-// 257 vs 267 bytes: original sums the dot as y,x,z (VC6 reorders to x,z,y for every source order tried) and
-// lays the t >= lengthSq arm out first with a float temp for t / lengthSq.
-// 2026-12-06 (rung 10, ~60 compiles): the size gap is a shared call tail. The original pushes `ecx` (= dir, no copy) in the
-// t >= lengthSq arm and the operator* temp in the other, then both jump to ONE `mov ecx,esi; call operator+` and a shared copy
-// to *out; only the operator* temp sets EH state 1 (no conditional-destruction flag). Ours: separate if/else arms duplicate the
-// tail (308 bytes), a ?: over *dir / *dir * t gives 270 bytes but adds a flag byte (state-init store + `mov ecx,1`); named step
-// Vec3, const Vec3& to the ?:, Vec3(*dir) arm, reversed ?: all 274-309. The y,x,z dot IS reachable: `float t = rel.y * dir->y;
-// t += rel.x * dir->x; t += rel.z * dir->z;` gives the original's fld/fmul order exactly, but then lengthSq compiles z*z first
-// (accumulating into the z slot) for every spelling tried (expression, chain, helper, SquaredLength(), 6 term perms), so the
-// net differing bytes grow; a Dot3 helper restores lengthSq but puts t back to x,z,y. Not adopted.
+// History: analysis/history/unk_4b3050.md
 void __cdecl FUN_004b3dd0(const Vec3* point, const Vec3* start, const Vec3* dir, Vec3* out)
 {
-    Vec3 rel = *point - *start;
-    float t = rel.x * dir->x + rel.y * dir->y + rel.z * dir->z;
+    // Vec3 params cast to ScenePoint: the original's vector class has the out-of-line operators 0x414330/0x40b0c0/0x419f00.
+    const ScenePoint& P = *(const ScenePoint*)point;
+    const ScenePoint& S = *(const ScenePoint*)start;
+    const ScenePoint& D = *(const ScenePoint*)dir;
+    ScenePoint& O = *(ScenePoint*)out;
+    ScenePoint rel = P - S;
+    float t = rel.y * D.y;
+    t += rel.x * D.x;
+    t += rel.z * D.z;
     if (t <= 0.0f) {
-        *out = *start;
+        O = S;
         return;
     }
-    float lengthSq = dir->x * dir->x + dir->y * dir->y + dir->z * dir->z;
+    float dz = D.z, dy = D.y, dx = D.x;
+    float lengthSq = dx * dx + dy * dy + dz * dz;
     if (t >= lengthSq)
-        *out = *start + *dir;
-    else
-        *out = *start + *dir * (t /= lengthSq);
+        O = S + D;
+    else {
+        t = t / lengthSq;
+        O = S + D * t;
+    }
 }
 
 extern int DAT_00502418[3][2]; // {2,1}, {0,2}, {1,0}: the two axes kept when projecting along axis i
@@ -232,6 +255,8 @@ static inline float Length(const ScenePoint& v) { return (float)sqrt(v.x * v.x +
 // (`ScenePoint ap = vp;` etc.) for each of the 15 subsets of ab/ap/f/ac (69-279); u.x = inv * ab.x for one or all three; inv
 // removed with `ab.x * (1.0f / len)` x3 or `ab.x / len` (CSE not done: 604-665 bytes, size 898/896). In the original the first
 // dot loads u.z, u.y first (u left, ap right) but the x term loads ap.x first; ours reverses the z/y terms.
+// 2026-12-08 (rung 1, ~70 compiles, no change, still 16 bytes): the four hunks are all commutative load orders; VC6 canonicalises written order per term (8 per-term Dot orders identical), so they depend on operand kind. `u.x = ab.x * (inv = 1.0f / Length(ab))` does produce the original's `fld st(0); fmul ab.x` (hunk 1 gone) but the named inv spoils later register choice (66 bytes; also in a block, at other decl points). Not working: EdgeVec subclass InvLength() member called x3 (no CSE, 745-898), ScaleInto/Normalize forceinline helpers (16 / 702), Dot3 by-value floats (22), DotP pointers, per-statement double/float partial products inside Dot (55-537), declaration-order swaps of ap/ac/f (84-546), StoreWeights inline helper and double/ratio*q forms for out->x (16).
+// 2026-12-08 (rung 7, ~45 compiles, no change kept, still 16 bytes): types re-derived, no real change. `double ratio` (steering) fixes the q * ratio hunk (16 -> 11 with `static const float one` for the y term, 12 without; the QWORD 1.0 then needs a float constant) but leaves hunk 1 plus the u/ap dot load orders (3 hunks); double inv/q/r/den, `inv` assigned inside u.x (61), double-returning Dot/Length helpers (11 / 247), const/assign-declared inv, (double)-cast u.x, u.x/y/z statement orders, o[0..2] and ScenePoint& views of out, named wx/wy temps, q - q*ratio for y: 16 or worse.
 // Barycentric weights (out->x, y, z for a, b, c) of the point p inside triangle (a, b, c).
 void __cdecl FUN_004b3470(float* a, float* b, float* c, float* p, Vec3Slot* out)
 {
@@ -293,6 +318,9 @@ static __forceinline bool SmallestRoot(float a, float b, float c, float& u)
 // memory as in the original; the flat form kept them in x87 registers), and `ScenePoint e, w;` default-constructed then assigned: the two
 // adjacent EH state stores fold (the original has no state-0 store; the copy-constructed form kept it and hoisted the argument loads above the pushes).
 // 2026-12-06 (rung 10, Sonnet, ~105 compiles, no change): left is scheduling only (original loads b before a, `mov ecx,[b+4]` after the first fsub, e.x fstp between the e.y/e.z int stores) plus ee/side/b2 slot numbering. Tried: direct casts without va/vd, vb/vo reference locals (83), a __forceinline SubInl by value (not inlined: 981/841), float-array copies (797-844), all member-wise copy/subtract orders (best 77, copy x,y,z then subtract x,y,z, not kept: same schedule diff). Not tried: hand operator= store orders, a first use of b before va.
+// 2026-12-08 (iteration 75, ~85 compiles, no change kept): 83 stays. Locals wz/wy/wx for w (`float wz = w.z; ... ew = wz*e.z + wy*e.y + wx*e.x`) flip the ew product to the original's `fld w.z; fmul e.z` order (83 -> 77, steering, not kept); operand order, e/w decl order and Dot3 helpers do not. Prologue (b before a, `mov ecx,[b+4]` after the first fsub) unmoved by: x/y/z copy+subtract orders, bx/ax temps (130-824), SubInto helper (852), w-before-e (107). Slots ee/side/b2/t = 0x54/0x58/0x64/0x60 in the original vs 0x60/0x58/0x54/0x64 here: 19 operand-commuting rewrites, SmallestRoot for the cylinder roots, t declared earlier/later and ref-count probes never moved them.
+// 2026-12-09 (rung 3, ~45 compiles, no change kept; insdiff --norm 16 lines, 83 bytes): in the original the x of e/w is folded (`fld b.x; fsub a.x`, no x copy) while y/z are copied then subtracted; the same-shape forms (copy then per-field `-= a[i]`, either order, interleaved e/w, ctor/operator- forms) give 77 at best (hand-written per-field subtracts), copies-before-subtracts matches e's first 18 lines but loses the w.x fold (1037 bytes), ctor forms shrink to 1009-1021. Prologue scheduling (mov ecx,[b+4] after the first fsub) is unmoved.
+// 2026-12-09 (rung 9, 1 compile, no change kept; 1.00 at 0x4afa40, class changed): the 1.00 prologue (first ~36 lines: b before a, e/w copies, `mov ecx,[b+4]` after the first fsub) is byte-identical to 1.01, so the prologue scheduling is not what the developers edited and 1.00 adds no layout hint for it. The 1.00 -> 1.01 edit is the dot product w.e (ew): 1.00 computes it right after w (`fst w.z; fmul e.z ...`, left on the x87 stack across wd/ww/ed/ee) and tests |side| later; 1.01 moves ew into the non-parallel branch. Our source already has the 1.01 form; the 1.00 form (ew hoisted above wd) compiles to a spilled ew and the same prologue diff, so it only confirms the prologue is independent of ew.
 char __cdecl SweepSphereEdge(float* org, float* dir, float r, float* a, float* b, float* tBest, float* hit)
 {
     const ScenePoint& va = *(ScenePoint*)a;
@@ -359,6 +387,8 @@ static __forceinline float Row(const ScenePoint& d, const float* m) { return d.x
 // recompute and `fstp`), the final test as `if (u*u + v*v > w*w*K) {} else mask |= bit`, and a `switch (kind) { case 1; case 2 }` in the
 // flag-4 loop (dec/je/dec/jne). Left: the original keeps the mask in [esp+0x10] and `end` in ebx (ours: mask in ebx, end reloaded from
 // [esp+0x18], frame slots shifted 4); address-taken mask via pointer/array/struct/volatile, declaration order, extra refs: no effect or steering.
+// 2026-12-08 (iteration 81, ~30 compiles): 991 vs 997 and 691 unchanged. No effect: end-first load order (end lands in edx, worse), per-branch it/end/mask locals, `<`/swapped compare, const end, late mask init, SetBit(mask&/ptr)/Or(value) helpers (all fold to register or), int mask/bit, extra end refs (early return, in-loop test: worse).
+// 2026-12-09 (rung 2, ~58 compiles, no change kept; insdiff --norm 44 lines before/after): the original's register map is end=ebx, node->id hoisted in ebp, mask in memory (`or [esp+0x10],edi`); ours puts mask in ebx and spills end (mask weight too high: dropping two of its three ors flips the map). Only `volatile mask` reproduces the map (24 lines, adds rmw mov/or/mov = steering). No effect: node->id local (loop/branch/function scope, const, id operand swap), decl-order permutations of it/end/bit/mask (24), mask via array/ref/ptr/struct/bitfield/union/float pun (all fold to register or worse), per-branch mask with returns (313), copy return, do/while, `<`/ptrdiff conditions. Dead `if (it == end) break;` in loop: 27 lines but mask takes ebp (steering).
 unsigned int __fastcall SpecialsMask(SceneNode* node)
 {
     DrawContext* ctx = DAT_00581de4;

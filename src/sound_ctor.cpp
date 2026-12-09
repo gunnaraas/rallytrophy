@@ -1,16 +1,23 @@
 // T_56b0b0::T_56b0b0 (0x4983a0): Miles Sound System wrapper constructor.
 #include "rallytrophy.h"
 
-// NONMATCHING: RALLYTROPHY 0x4983a0
-// Same instruction stream except the deque's first iterator: the original calls the out-of-line
-// const_iterator() (0x49b540) while we inline it, so the zero register (ebx vs edx) and EH state 0xa differ.
-// 2026-12-03 tried without gain: #pragma inline_depth 1-4 (502/521 bytes), earlier pop_front/const_iterator uses in the TU,
-// auto_inline(off) dummy, extra inline load (no size-budget effect).
-// 2026-12-06 (rung 10, Sonnet): 521/515 -> 515/515, 406 -> 27 differing. The out-of-line const_iterator() call is an
-// inline-budget effect: 10 or more discarded inlinable calls anywhere in the ctor (position does not matter, 9 do not
-// work) make VC6 inline one fewer deque iterator ctor, as the original does. Zeroing m_speech with a plain loop
-// (rep stos with edi set up first) got 39 -> 27 with that steer, but 406 -> 409 without it, so memset stays. Left: rep stos should follow the EH state store (0xb) and `mov ecx,esi`
-// for Startup() should come 5 stores later. Not exact, so the ten discarded `m_voices.size();` calls were NOT merged (AGENTS.md: no steering in inexact functions); without them 521/515.
+// Element access of the listener matrix (row, column) and of a vector (0 = x, 1 = y, 2 = z).
+static inline float& At(Matrix& m, int r, int c) { return m.m[r][c]; }
+static inline float& At(Vector3& v, int i) { return (&v.x)[i]; }
+
+// Rows 1-3 of the identity.
+static inline void SetIdentityRows(Matrix& m)
+{
+    m.m[1][0] = m.m[1][2] = m.m[1][3] = 0.0f;
+    m.m[2][0] = m.m[2][1] = m.m[2][3] = 0.0f;
+    m.m[3][0] = m.m[3][1] = m.m[3][2] = 0.0f;
+    m.m[1][1] = m.m[2][2] = m.m[3][3] = 1.0f;
+}
+
+// FUNCTION: RALLYTROPHY 0x4983a0
+// Why it matches: the accessor stores fence `mov ecx,esi` after position.x, and the accessor/helper expansions spend
+// the inline budget that makes VC6 call the deque's const_iterator() (0x49b540) out of line, as the original does.
+// History: analysis/history/sound_ctor.md
 // original: T_56b0b0::T_56b0b0
 T_56b0b0::T_56b0b0()
 {
@@ -20,15 +27,17 @@ T_56b0b0::T_56b0b0()
     m_disabled = true;
     m_stream = 0;
     m_streamVolume = 100;
-    memset(m_speech, 0, sizeof(m_speech));
+    for (int i = 0; i < 0x44; i++) {
+        m_speech[i] = 0;
+    }
     m_speechPriority = -1;
-    m_listener.m[0][1] = m_listener.m[0][2] = m_listener.m[0][3] = 0.0f;
-    m_listener.m[0][0] = 1.0f;
-    m_position.x = m_position.y = m_position.z = 0.0f;
-    m_listener.m[1][0] = m_listener.m[1][2] = m_listener.m[1][3] = 0.0f;
-    m_listener.m[2][0] = m_listener.m[2][1] = m_listener.m[2][3] = 0.0f;
-    m_listener.m[3][0] = m_listener.m[3][1] = m_listener.m[3][2] = 0.0f;
-    m_listener.m[1][1] = m_listener.m[2][2] = m_listener.m[3][3] = 1.0f;
+    // fakematch: row 0 and the position go through the At() accessors, rows 1-3 through a plain-store helper. A store
+    // to an inline accessor's result is a point `mov ecx,esi` (Startup's this) is not hoisted above, and the
+    // accessors plus the helper spend the inline budget that keeps one deque iterator ctor out of line.
+    At(m_listener, 0, 1) = At(m_listener, 0, 2) = At(m_listener, 0, 3) = 0.0f;
+    At(m_listener, 0, 0) = 1.0f;
+    At(m_position, 0) = At(m_position, 1) = At(m_position, 2) = 0.0f;
+    SetIdentityRows(m_listener);
     m_velocity.x = m_velocity.y = m_velocity.z = 0.0f;
     Startup();
     InitializeCriticalSection(&m_lock);

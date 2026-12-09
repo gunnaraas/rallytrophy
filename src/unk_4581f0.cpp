@@ -122,16 +122,6 @@ inline void Scale(Vec3& v, float s)
     v.z *= s;
 }
 
-// Erase of the whole vector with copy as a call and _Destroy as a call, like the original's inline erase.
-struct M2_IntVec : std::vector<int> {
-    void EraseAll()
-    {
-        iterator s = std::copy(end(), end(), begin());
-        _Destroy(s, end());
-        _Last = s;
-    }
-};
-
 // Registers the car's world box (the body's local box, enlarged, rotated into the world) with the stage.
 // NONMATCHING: RALLYTROPHY 0x4581f0
 // 931 vs 923 bytes. Logic and EH state order (lo, hi, ax, ay, az, mn, mx, h, sphere) match; the frame layout (h sits above ay in
@@ -143,8 +133,12 @@ struct M2_IntVec : std::vector<int> {
 // Pass 2026-11-15: erase as M2_IntVec::EraseAll (copy + _Destroy both calls, call list now matches), ax/ay/az scaled with the written-out `hi.c - lo.c` (CSE), Extend per component with sign word + loaded edge: 134 -> 91 insns differ, 925 -> 915 bytes. Left: h/radius tail (original stores h to memory), mx(mn) copy order, Collect-arg order.
 // Pass 2026-11-17 (~30 variants, no gain): early/late point/result/trans decls, h forms, `double r = sqrt(..)` kept on the FPU with radius stored after center (917 bytes, sqrt-on-stack shape matches, 92 insns); h slot above ay still unresolved.
 // original: FUN_004581f0
+// 2026-12-09 (iteration 95, rung 2): calls.py names (Noop403130 = _Destroy, RaceScene::FUN_004114c0 = Collect) are naming only, same addresses. Size 915 -> 923 EXACT, insdiff --norm 112 -> 32: radius kept as double and stored after the center (center copied per component so x stays on the FPU), `sqrt((h.z *= 0.5f) * h.z + ...)` gives the original's fst, sphere pointer written through the owner (v->query.sphere, edi+0x1490), `M2_Sphere sphere` declared after h.z += mn.z, mn/trans/point/result declared inside the ay scaling (Extend2 for ax: mn + e operand order). Tried without gain: float r, h via pointers, mode/sphere store order, EraseAll spellings, Extend x-shared sum, other decl positions (grid of 60). Left: ay scaling setups one slot early, ax first-component fld before the mx copy, tail store order (mode store, _Last) and the SEH restore after the last call.
 // 2026-12-05 (asm->inline-helper sweep): M2_TRANSFORM_ADD as X87XformT (direct or via trans): byte-identical count (295/915), not kept.
 // 2026-12-06 (rung 10): unreviewed M2_Vec inline-member scale/Len helpers (operator*=, 10 Len spellings) gave 887 bytes/332 differ: worse than 915/295, dropped.
+// Merge review 2026-12-09: `(h.z *= 0.5f) * h.z` (unsequenced) replaced by `h.z *= 0.5f;` before the sqrt, and the Extend2 copy dropped for Extend: both plain and better (923 bytes, 106 differing, insdiff --norm 32 vs the agent's 34).
+// 2026-12-09 (loop 96, rung 1): `q->mode = 0x11` written before EraseAll: 106 -> 83 differing bytes (still 923, insdiff 30). No gain: other mode/sphere store positions, mx per-component copy, ~1500 declaration-position grid for mn/trans/point/result among the ay/az scaling statements (floor 83).
+// 2026-12-09 (rung 7, ~12 compiles): M2_IntVec::EraseAll replaced by the real `q->v.erase(q->v.begin(), q->v.end())` (identical object code, 923/83/insdiff 18, hand twin dropped); query min/max as two Vec3 members assigned whole: worse (insdiff 38); mode store at each of 7 positions after EraseAll: all 18 (the compiler hoists it). Types (sphere/Vec3 dtor states, vector<int>) already match ehmap; no shared-header type change indicated.
 void Car::FUN_004581f0()
 {
     M2_Car* v = (M2_Car*)this;
@@ -166,16 +160,16 @@ void Car::FUN_004581f0()
     ax.y *= hi.x - lo.x;
     ax.z *= hi.x - lo.x;
     ay.x *= hi.y - lo.y;
+    Vec3 mn;
+    const float* trans = body->pos;
     ay.y *= hi.y - lo.y;
+    const float* point = (const float*)&lo;
+    float* result = (float*)&mn;
     ay.z *= hi.y - lo.y;
     az.x *= hi.z - lo.z;
     az.y *= hi.z - lo.z;
     az.z *= hi.z - lo.z;
-    const float* trans = body->pos;
-    Vec3 mn;
     {
-        const float* point = (const float*)&lo;
-        float* result = (float*)&mn;
         M2_TRANSFORM_ADD();
     }
     Vec3 mx(mn);
@@ -189,16 +183,19 @@ void Car::FUN_004581f0()
     h.x *= 0.5f;
     h.y *= 0.5f;
     h.z *= 0.5f;
-    M2_Sphere sphere;
-    sphere.radius = (float)sqrt(h.z * h.z + h.y * h.y + h.x * h.x);
+    double r = sqrt(h.z * h.z + h.y * h.y + h.x * h.x);
     h.x += mn.x;
     h.y += mn.y;
     h.z += mn.z;
-    sphere.center = h;
+    M2_Sphere sphere;
+    sphere.center.x = h.x;
+    sphere.center.y = h.y;
+    sphere.center.z = h.z;
+    sphere.radius = (float)r;
     M2_Query* q = &v->query;
-    ((M2_IntVec*)&q->v)->EraseAll();
     q->mode = 0x11;
-    q->sphere = &sphere;
+    q->v.erase(q->v.begin(), q->v.end());
+    v->query.sphere = &sphere;
     q->minX = mn.x;
     q->minY = mn.y;
     q->minZ = mn.z;

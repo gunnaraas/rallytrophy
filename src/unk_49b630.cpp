@@ -10,13 +10,16 @@ SoundSource::SoundSource()
     Reset();
 }
 
-// NONMATCHING: RALLYTROPHY 0x49b670
-// Same stores; the compiler schedules the 0.1f stores before the sample/flag stores (20 bytes differ).
-// 2026-12-03 tried: group reorders (46 worse), chained assigns, float lo/hi locals, __forceinline store-group helpers (no change), volatile barriers (25-71 worse).
-// 2026-12-04 (rung 7) tried ~60 more: random statement swaps, 8 hand orders, chained assigns for bools/min/max, float hi local, 0.1 stores moved after position; VC6 canonicalizes the order (20 bytes unchanged) or worsens (22-65). No typed-member lever: all members already typed, no raw offsets here.
-// 2026-12-04 (loop): the original loads 0.1f into edx before the sample/bool stores but sinks the two 0.1f stores after them; forceinline SetDistances/SetNear/SetFar helpers in six placements: 20 bytes at best (44-46 when the near pair moves first).
-// 2026-12-04 (rung 10): ~1800 bench compiles, still 20. It is the /G6 scheduler: zero stores have no successors, so the sample/bool group waits until every edx chain (store pair -> next constant load) has gone. The original layout needs that group and the 0.1f pair to be level, which our build gives only when the -1.0f pair is absent/unregistered, or when a basic-block boundary sits before position (a real `if (this == 0) return;` there gives the exact order plus the branch). No code-free source form makes that boundary: 630 group orders, 900 random statement moves, {}/do-while/switch/for/label/__asm/try wrappers, folded ifs, inline Vector3 Zero/Fill/Set/operator=, memset, temp Vector3, this-copy, static inline second half, char/bitfield bools, 24 compiler flags.
-// 2026-12-05 (rung 10, after the DrawField tail-merge lever): ~15 more: member copies (far = baseMax, near = baseMin, max = min, loopEnd = voice, near-first copies) all 20 (22 for the copy-first order); identical-arm if/else around the position group or sample store (this/loopStart/state/position.x conditions) keep the branch (114-132B) or stay at 20.
+// fakematch: int-indexed store (VC6 schedules it after the sample/flag stores, like the original)
+static __forceinline void SetDistance(SoundSource* s, int k, float v)
+{
+    (&s->baseMinDistance)[k] = v;
+}
+
+// FUNCTION: RALLYTROPHY 0x49b670
+// Exact: the 0.1f distance pair goes through the int-indexed SetDistance helper, which VC6 schedules after the
+// sample/flag stores like the original (constant member addresses are scheduled first).
+// History: analysis/history/unk_49b630.md
 void SoundSource::Reset()
 {
     sample = 0;
@@ -27,8 +30,8 @@ void SoundSource::Reset()
     loopEnd = -1;
     baseMinDistance = 0.001f;
     nearDistance = 0.001f;
-    baseMaxDistance = 0.1f;
-    farDistance = 0.1f;
+    SetDistance(this, 1, 0.1f); // baseMaxDistance
+    SetDistance(this, 3, 0.1f); // farDistance
     position.z = 0.0f;
     position.y = 0.0f;
     position.x = 0.0f;
@@ -42,8 +45,7 @@ void SoundSource::Reset()
     velocity.z = 0.0f;
     velocity.y = 0.0f;
     velocity.x = 0.0f;
-    SoundFlags none = {0, 0, 0, 0};
-    flags = none;
+    flags = 0;
     playing = 0;
     culled = 0;
     state = 0;
@@ -88,7 +90,7 @@ void SoundSource::SetSample(Sample* s)
 {
     if (s != sample) {
         sample = s;
-        *(volatile unsigned*)&flags |= 0x100;
+        flags |= SOUND_CHANGED_SAMPLE;
     }
 }
 
@@ -106,9 +108,9 @@ void SoundSource::SetVolume(int v)
             rolloff = v * (1.0f / 127.0f);
             baseMinDistance = nearDistance * rolloff + 0.001f;
             baseMaxDistance = farDistance * rolloff + 0.1f;
-            *(volatile unsigned*)&flags |= 0x24;
+            flags |= SOUND_CHANGED_VOLUME | SOUND_CHANGED_DISTANCES;
         } else {
-            *(volatile unsigned*)&flags |= 0x4;
+            flags |= SOUND_CHANGED_VOLUME;
         }
     }
 }
@@ -118,7 +120,7 @@ void SoundSource::SetRate(int r)
 {
     if (r != rate) {
         rate = r;
-        *(volatile unsigned*)&flags |= 0x8;
+        flags |= SOUND_CHANGED_RATE;
     }
 }
 
@@ -129,7 +131,7 @@ void SoundSource::SetRange(float nearDist, float farDist)
     farDistance = farDist;
     baseMinDistance = nearDist * rolloff + 0.001f;
     baseMaxDistance = farDist * rolloff + 0.1f;
-    *(volatile unsigned*)&flags |= 0x20;
+    flags |= SOUND_CHANGED_DISTANCES;
 }
 
 // FUNCTION: RALLYTROPHY 0x49b880
@@ -138,7 +140,7 @@ void SoundSource::SetPosition(const Vector3* p)
     position.x = p->x;
     position.y = p->y;
     position.z = p->z;
-    *(volatile unsigned*)&flags |= 0x40;
+    flags |= SOUND_CHANGED_POSITION;
 }
 
 // Module-end guard pair VC6 emits for files that include the STL headers:

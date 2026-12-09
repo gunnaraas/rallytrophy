@@ -110,6 +110,8 @@ static const float A4_TITLE_Y = 142.0f;  // 0x4e17e4
 // this one array (separate externs let VC6 turn the icon copy into a rep movs).
 
 // FUNCTION: RALLYTROPHY 0x43d770
+// Copies the six default names and icon indices from the profile and lays out the "Player n:" captions and name
+// positions, one row every 42 pixels.
 PlayerNameMenu::PlayerNameMenu()
 {
     m_selected = 0;
@@ -159,7 +161,7 @@ void PlayerNameMenu::Setup(MenuGame* game)
         return;
     }
     m_game = game;
-    iconTexture = *(void**)((BYTE*)game + 0x1390f8);
+    iconTexture = game->flags;
     m_state = 1;
     int row = 0;
     int col = 0;
@@ -196,6 +198,7 @@ void PlayerNameMenu::Setup(MenuGame* game)
 }
 
 // FUNCTION: RALLYTROPHY 0x43de10
+// Frees the name plate sprite and its texture; does nothing if the screen was never set up.
 // original: FUN_0043de10 (vtable slot 2)
 void PlayerNameMenu::Release()
 {
@@ -209,6 +212,8 @@ void PlayerNameMenu::Release()
 }
 
 // FUNCTION: RALLYTROPHY 0x43de50
+// Entry point: loads the default names into the edit buffers, shows one row in career mode, builds the captions and
+// runs the screen; returns the selected item, or -1 when cancelled.
 // original: FUN_0043de50
 int PlayerNameMenu::Open(MenuGame* game, NetRace* net_)
 {
@@ -245,7 +250,7 @@ int PlayerNameMenu::Run()
     int picked = 0;
     DAT_0056b0bc->ClearKeys();
     TextRenderer* text = m_game->text;
-    TextRenderer* nameText = *(TextRenderer**)((BYTE*)m_game + 0x1390bc);
+    TextRenderer* nameText = m_game->rankText;
     nameText->scaleX = DAT_0056aea8 * 1.5f;
     int first = 1;
     int typing = 0;
@@ -517,6 +522,7 @@ int PlayerNameMenu::Run()
 // FUNCTION: RALLYTROPHY 0x43ee70
 // Evidence: ev_da7ed8b81af567d9496d671ab8bdb1d8721ec075f7a0c69f6cf4463f594c899a.
 // Reuse the row counter for arrow rectangles to reproduce the original temporary slots.
+// Pushes the hit rectangles: a row per name, Continue, Back, then a left and a right arrow per used row.
 // original: FUN_0043ee70 (builds the hit rectangles: 6 name rows, Continue, Back, 2 arrow rects per row)
 void PlayerNameMenu::BuildRects()
 {
@@ -570,6 +576,7 @@ void PlayerNameMenu::BuildRects()
 }
 
 // FUNCTION: RALLYTROPHY 0x43f400
+// Draws the 12x24 pixel text cursor quad at (x, y) from the cursor cell of the font material.
 // original: FUN_0043f400 (thiscall that reads only this->game; the by-value Color parameter gives EH state 0)
 void PlayerNameMenu::DrawTextCursor(RenderDevice* device, float x, float y, Color color)
 {
@@ -591,6 +598,7 @@ void PlayerNameMenu::DrawTextCursor(RenderDevice* device, float x, float y, Colo
 }
 
 // FUNCTION: RALLYTROPHY 0x43f570
+// Takes the row count from the profile and places the Continue and Back captions below the name rows.
 // History: analysis/history/unk_43d770.md
 void PlayerNameMenu::SetupLabels()
 {
@@ -606,6 +614,7 @@ void PlayerNameMenu::SetupLabels()
 
 // FUNCTION: RALLYTROPHY 0x43f740
 // Evidence: ev_458b690eef42d1cb1d8756b8afed275ba2a1f4a75d7b04d9eb77dc29442b42b0.
+// Draws the 512x256 "linename" plate behind the name rows with its top left corner at (x, y) in 1024x768 units.
 // Construct Color after the arrays; assign it later to preserve EH and store scheduling.
 void PlayerNameMenu::DrawPlate(float x, float y)
 {
@@ -626,6 +635,7 @@ void PlayerNameMenu::DrawPlate(float x, float y)
 }
 
 // FUNCTION: RALLYTROPHY 0x43f8b0
+// Cheat names: "KALJAKOPPA" unlocks the profile (returns 1), "QUALIFY" toggles DAT_00501480.
 // original: FUN_0043f8b0 (thiscall that never reads this; the two strcmp loops are the inlined intrinsic)
 int PlayerNameMenu::CheckCheatName(const char* name)
 {

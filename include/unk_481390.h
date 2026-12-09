@@ -113,7 +113,7 @@ public:
     float unk20;                       // 0x20
     float unk24;                       // 0x24: node-interpolated value
     float unk28;                       // 0x28
-    BYTE unk2c[0x30 - 0x2c];
+    float unk2c;                       // 0x2c: position along the current segment (0..1)
     float unk30;                       // 0x30
     float unk34;                       // 0x34: steering offset
     BYTE unk38[0x3c - 0x38];
@@ -259,7 +259,7 @@ public:
     int unk1004;                       // 0x1004
     int unk1008;                       // 0x1008
     BYTE unk100c[0x1334 - 0x100c];     // 0x100c: passed to ViewManager::FUN_00458150
-    int unk1334;                       // 0x1334
+    int skipInput;                     // 0x1334
     float unk1338;                     // 0x1338
     BYTE unk133c[0x1340 - 0x133c];
     float unk1340;                     // 0x1340
@@ -951,7 +951,7 @@ public:
     int unk1a18;                       // 0x1a18: splits passed
     int unk1a1c;                       // 0x1a1c
     float unk1a20;                     // 0x1a20
-    int unk1a24;                       // 0x1a24: stage results, indexed by unk1a50
+    int stageTimes;                    // 0x1a24: stage results, indexed by unk1a50
     int unk1a28[10];                   // 0x1a28
     int unk1a50;                       // 0x1a50: entries used in unk1a28
     int unk1a54;                       // 0x1a54
@@ -1126,7 +1126,8 @@ public:
     struct RaceCamera* m_camera;       // 0x34
     int unk38;                         // 0x38
     int m_time;                        // 0x3c
-    int running;                       // 0x40: started: set once tick counter reaches 10 and unk44 is set; ends the intro
+    volatile int running;              // 0x40: started: set once tick counter reaches 10 and unk44 is set; ends the intro
+                                       // volatile: every mode's ctor/Reset/Slot4/Update and the start polls order it as a fresh load/store
     int unk44;                         // 0x44
     int held;                          // 0x48: with running clear it keeps the clock from advancing
     int frozen;                        // 0x4c: not simulating: gates the stage update
@@ -1188,8 +1189,8 @@ public:
     void FUN_00488690();
     int FUN_004890e0(int unused);
     int FUN_004899a0(int unused);      // result screen 1 (rally summary)
-    int FUN_0048a070(int recompute);   // stage results, sorted by stage time
-    int FUN_0048a920(int sort);        // totals, sorted by total time
+    int DrawStageResults(int recompute);   // stage results, sorted by stage time
+    int DrawTotalResults(int sort);    // totals, sorted by total time
     void FUN_00488880(struct ViewPoint* view);
     int FUN_0048b080(int award);       // 0x48b080
     int FUN_0048b620(int reset);       // 0x48b620
@@ -1418,7 +1419,7 @@ public:
     void FUN_00484100();
     void DrawMessages();               // 0x483f60
 
-    int unk844;                        // 0x844
+    volatile int unk844;               // 0x844: host's state; written by OnMessage on the DirectPlay thread
     int unk848;                        // 0x848
     int m_host;                        // 0x84c
     int unk850;                        // 0x850
@@ -1499,7 +1500,7 @@ public:
     void SetUnk844(int value);         // 0x4811b0
 
     int unk844;                        // 0x844
-    int unk848;                        // 0x848
+    int warmupTicks;                   // 0x848: ticks since the start, running at 10 and canStart
 };
 
 extern char DAT_00564718[];            // RandomName buffer
@@ -1556,11 +1557,11 @@ public:
     virtual void Slot6();              // 0x4031e0
     BYTE unk4[0x14 - 4];
     float pos[3];                      // 0x14: camera position
-    float unk20[3];                    // 0x20: body frame rows
+    Vec3 unk20;                        // 0x20: body frame rows
     float unk2c;
-    float unk30[3];
+    Vec3 unk30;
     float unk3c;
-    float unk40[3];                    // 0x40: negated body axis
+    Vec3 unk40;                    // 0x40: negated body axis
     BYTE unk4c[0x60 - 0x4c];
     float m0[3];                       // 0x60: view matrix, rows 0x10 apart
     float unk6c;

@@ -359,6 +359,12 @@ public:
     ~ReplayFile();
     void Read(void* dst, int bytes);                  // 0x4a5e00
     void Close();                                     // 0x4a5d00
+    void ReadInt(int& v) { Read(&v, 4); }
+    void ReadArray(int*& dst, int n)                  // allocate n ints and read them
+    {
+        dst = (int*)PoolAlloc(n * 4);
+        Read(dst, n * 4);
+    }
     BYTE data[0x4078];
 };
 extern bool FileExists(const char* path);             // 0x4a6050
@@ -378,6 +384,7 @@ public:
     ReplayCar(const char* name);                      // 0x490b90 (other cars)
     void ReadSetup(CarRecord* r);                     // 0x490fb0
     void Finish();                                    // 0x491130
+    BYTE* Body() const { return body; }
     BYTE unk0[0x20];
     int unk20, unk24;
     BYTE* body;                                       // +0x28: car body
@@ -388,7 +395,7 @@ public:
     int id;                                           // +0x1a14
     BYTE unk1a18[8];
     float unk1a20;
-    int unk1a24;
+    int stageTimes;
     int blk2[10];                                     // +0x1a28
     int unk1a50, unk1a54, unk1a58;
     BYTE unk1a5c[0x1a6c - 0x1a5c];
@@ -402,9 +409,15 @@ struct GhostTrack {                                   // car body +0x1c874
     void Reset();                                     // 0x46bbc0
 };
 struct GhostLog { void Read(ReplayFile* f); };        // car body +0x1bed0, 0x401b00
-class CarBody { public: void FUN_0046be50(int mode); };
+class CarBody {
+public:
+    void FUN_0046be50(int mode);
+    GhostTrack* Track() { return (GhostTrack*)((BYTE*)this + 0x1c874); }
+    GhostLog* Log() { return (GhostLog*)((BYTE*)this + 0x1bed0); }
+};
 
-static inline int Bal(int a) { return a + 1; }  // discarded calls: inline-budget ballast
+static inline void CloseReplay(ReplayFile* f) { f->Close(); delete f; }
+
 // NONMATCHING: RALLYTROPHY 0x403ca0
 // 2026-11-16: `double t = rec.r.a2c; car->unk1a20 = (float)t;` gives the original's fld/fstp copy, but the int copies then rotate registers (edx for eax), 22 insns. The mov esi,eax placement (car bound before the Read pushes) is the real blocker; ~65 car-form variants leave it.
 // Calling convention (thiscall on the header, bool result), object sizes, constructor arguments, the PathText
@@ -423,6 +436,13 @@ static inline int Bal(int a) { return a + 1; }  // discarded calls: inline-budge
 // 2026-11-16 F13: group helpers (PickCar ternary, ReadRec/ReadCar/ReadGroup Read+ReadSetup, CopyRec field copies, PickInto out-param, New0/NewD arms), all 2^3 combinations + ~12 more: 10 insns unchanged, mov esi,eax still hoisted.
 // 2026-11-18: real std::string members tried, no gain: RpStd derived local with real ctor/append (1162-1075 bytes at every N 0..20, 744+ differing; real ctor calls assign out of line 0x404ba0 where the target expands Grow/memcpy/Eos); real append(s) via cast twin for the two AppendCall sites (N>=10-11 gives the identical 1117 bytes/27 differing, no change).
 // 2026-12-04 (rung 10): the late `mov esi,eax` is a register-choice effect, not a source position: VC6's post-RA scheduler sinks the copy to the call whenever the Read's `lea` does not reuse eax (ReadLight 0x4b16eb shows the same sink). With `float d = rec.r.a2c; car->unk1a20 = d;` plus ONE extra scratch temp at the loop top (probe `DAT_probe = DAT_probe2;` before the ternary, or between `race` and `cars`), every byte except the probe matches: lea ecx/edx, copy sunk, fld/fstp, all later registers. So the original allocated one more scratch register there with no surviving instruction. Not found in ~600 compiles: prelude orders with/without temps (400 random), typed header view with bool/BYTE flags (identical code), `new ReplayCar(i + 1, 0)` (VC6 folds i+1 to 1 in the i==0 arm, identical code), first/human flags, index copies, loop forms (do/while, count+1 bounds, ++i), if/else, chained/out-param/member-inline car forms (also in a mini bench). No 1.00 witness (replay code is new in 1.01). Kept the 27-byte form.
+// 2026-12-08 (rung 1, ~60 compiles): LoadRelay-style scoping did not move the car copy: blocks around rec/has/body/g, j/has/body/rec/car hoists, car declared outside the loop, ctor arms as if/else with temps or swapped/negated tests, CarRecord* rp alias, dead locals (hdr, float, car, f, race copies; all eliminated early), `int a`/`float d` copy temps: all stay 44 diff lines (float d) or worse; `mov esi,eax` still hoisted before the Read pushes and lea takes eax.
+// 2026-12-08 (rung 1, y2, ~17 compiles): loop-top pointer locals (body/g/gd, race/file/this copies, first flag), void*/placement-new car forms, per-arm temps, i/cars locals, null-checks: all stay 27 (no float d) or 38 (float d); the extra scratch register before the Read lea is still unfound.
+// 2026-12-09 (rung 7, types, ~20 compiles): the car is a Player (ReadSetup = Player::FUN_00490fb0(name), 0x1a88 bytes, unk1a20 is the float distance, as in SaveReplay's rec.d); file-local twin already mirrors its members. Tested: File::Read returning int like the real File (rallytrophy.h), ReplayCar with a dtor, ctor args (int)"dummy"/default arg, const CarRecord& alias, ReadSetup(const char*), sizeof rec, `int t` loop temps (the 44d260 idiom), unsigned/short/<= loop forms (size moves 1115-1119, 166+ differing), if/else car, double temp: all identical to the 27-byte form (insdiff 16) or worse (double: 38/48). Real unk_481390.h cannot be included (NetRace/CarBody/TextRenderer redefinitions). No type hypothesis changes eax liveness at the Read lea; lead stays the unfound scratch register.
+// 2026-12-08 steering cleanup (merge): the discarded Bal() inline-budget ballast calls removed (dummy statements in a non-exact function, LOOP.md rule; same ruling as 2026-12-06): 1117/27 -> 1177/830 (built/differing). The ballast stood in for inline expansions the original spends here and we lack (NOTES 'VC6 inline budget': spent from the end backwards); finding those real inline sites (hand-expanded STL, inline accessors/ctors) is the lead, and the ballast count is the measure of how many are missing.
+// 2026-12-08 (inline sites, iteration 84): the ten Bal() were real inline expansions the original spends: ReadInt(magic1/magic2/has), car->Body(), CloseReplay(f) at both exits, ReplayFile::ReadArray at the three ghost arrays, CarBody::Track()/Log(): 1177/830 -> 1117/27 (back to the ballast result, no dummies). Header field reads must stay raw (HI/HB accessors reorder the loads); indexed Count(k)/Data(k) accessors reload and grow the code.
+// 2026-12-08 (rung 1, n2, ~30 compiles): float accessors (`CarRecord::A2c()`, `ReplayCar::SetRate(float)` forceinline) give fld/fstp like `float d` but stay at 38 with the hoisted `mov esi,eax`; accessor `this` temps for a20/a24, struct Rec with R()/All() helpers (size 1122+, 400+ differing), negated ternary (65), rec declared after car, ++i, sz local, race inside the loop: no gain; kept the 27-byte form.
+// 2026-12-09 (rung 9): no 1.00 witness exists. The 1.00 exe has no "savegame/replay" or "dummy" string (only savegame/rally, savegame/arcade, replay/demo.ini), so the replay save/load code is new in 1.01 and v100 "none" is correct; no compiles spent, source unchanged.
 bool ReplayHeader::Load(int index)
 {
     ReplayPath name("savegame/replay");
@@ -435,11 +455,10 @@ bool ReplayHeader::Load(int index)
     {
         f = new ReplayFile(name.c_str(), 0x81);
         int magic2, magic1;
-        f->Read(&magic1, 4);
-        f->Read(&magic2, 4);
+        f->ReadInt(magic1);
+        f->ReadInt(magic2);
         if (magic1 != 0x198bf3ae || magic2 != 0x20020109) {
-            f->Close();
-            delete f;
+            CloseReplay(f);
             return false;
         }
         {
@@ -475,33 +494,28 @@ bool ReplayHeader::Load(int index)
                 car->unk1a6c = rec.r.a1cc;
                 car->Finish();
                 race->FUN_00485f60(car);
-                BYTE* body = car->body;
-                GhostTrack* g = (GhostTrack*)(body + 0x1c874);
+                CarBody* body = (CarBody*)car->Body();
+                GhostTrack* g = body->Track();
                 g->Reset();
                 f->Read(g, 0x8c);
                 if (g->count[0]) {
-                    g->data[0] = (int*)PoolAlloc(g->count[0] * 4);
-                    f->Read(g->data[0], g->count[0] * 4);
+                    f->ReadArray(g->data[0], g->count[0]);
                 }
                 if (g->count[1]) {
-                    g->data[1] = (int*)PoolAlloc(g->count[1] * 4);
-                    f->Read(g->data[1], g->count[1] * 4);
+                    f->ReadArray(g->data[1], g->count[1]);
                 }
                 if (g->count[2]) {
-                    g->data[2] = (int*)PoolAlloc(g->count[2] * 4);
-                    f->Read(g->data[2], g->count[2] * 4);
+                    f->ReadArray(g->data[2], g->count[2]);
                 }
-                ((CarBody*)body)->FUN_0046be50(2);
+                body->FUN_0046be50(2);
                 int has;
-                f->Read(&has, 4);
+                f->ReadInt(has);
                 if (has)
-                    ((GhostLog*)(body + 0x1bed0))->Read(f);
+                    body->Log()->Read(f);
             }
             race->FUN_0048f600(f);
-            Bal(0); Bal(1); Bal(2); Bal(3); Bal(4); Bal(5); Bal(6); Bal(7); Bal(8); Bal(9);  // inline-budget ballast (no code)
 
-            f->Close();
-            delete f;
+            CloseReplay(f);
             return true;
         }
     }
