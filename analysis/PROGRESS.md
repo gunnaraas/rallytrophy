@@ -32,6 +32,7 @@ file (queue and log), and leaves `python3 -I tools/match.py` fully passing.
 
 ## Log
 
+- 2026-12-09 (loop iteration 111, rung 7 types, 6 Sonnet): no new exact. Car::FUN_004581f0 uses the real std::vector erase (twin removed, same code); lead found: volatile SoundSource::flags (scratch: Play3D size-exact 80 -> 41, Play 16 -> 8), see NOTES.
 - 2026-12-09 (loop iteration 110, rung 6 context, 6 Sonnet, ~600 compiles): no symbol-table reactors among six size-exact near misses (Interp, NearestCheckpoint, PrintWide, Poll, StageGrid::Build, DrawRepair); history lines only.
 - 2026-12-09 (loop iteration 109, rung 5 brute force, 6 Sonnet, ~1300 compiles): MeshSet::Interp, NearestCheckpoint, PrintWide, CarLight::Render, StageGrid::Build, Tri3::Overlap all unchanged; history lines only.
 - 2026-12-09 (loop iteration 108, rung 4 readability, 6 Sonnet): unk_411170 (StageConfigLoader members named, 279 -> 20 raw sites), unk_44d260, unk_441370, unk_464ab0, unk_42c2b0 typed/named; unk_468c40 renames held back. Finding: LoadConfig exactness depends on VC6 symbol-table state (declaration count / identifier spelling in its unit); fakematch pad split keeps it.

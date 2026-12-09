@@ -423,6 +423,9 @@ typedef void Inst_408ef0();
 // declared after ConfigEntry (TH in statement_reader.h, referenced by MakeTH at the end of this file) becomes the predecessor of op+
 // and the epilogues are cloned (347 bytes). A real original counterpart is unknown. Rejected at review: TH/MakeTH add code
 // with no counterpart in the game; the lead is a REAL header inline with a catch declared after ConfigEntry.
+// 2026-12-09 (rung 7, 0 compiles): types already right. The VC6 <string> template is `basic_string(_L) += _R` for operator+(const _E*, const basic_string&)
+// (the overload used by `c + s`; (const string&, const char*) is 0x409130, which matches). calls.py shows the same call set as the original
+// (_Grow x2, _Eos, _Xlen, assign(str,pos,n) out of line); the only delta is the 19-byte cloned epilogue (operator_delete at +0x13e vs +0x12b), so no type or overload change can help.
 // SYMBOL: ??Hstd@@YA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@0@PBDABV10@@Z
 // operator+(const char*, const string&)
 typedef void Inst_408fd0();

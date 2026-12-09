@@ -122,16 +122,6 @@ inline void Scale(Vec3& v, float s)
     v.z *= s;
 }
 
-// Erase of the whole vector with copy as a call and _Destroy as a call, like the original's inline erase.
-struct M2_IntVec : std::vector<int> {
-    void EraseAll()
-    {
-        iterator s = std::copy(end(), end(), begin());
-        _Destroy(s, end());
-        _Last = s;
-    }
-};
-
 // Registers the car's world box (the body's local box, enlarged, rotated into the world) with the stage.
 // NONMATCHING: RALLYTROPHY 0x4581f0
 // 931 vs 923 bytes. Logic and EH state order (lo, hi, ax, ay, az, mn, mx, h, sphere) match; the frame layout (h sits above ay in
@@ -148,6 +138,7 @@ struct M2_IntVec : std::vector<int> {
 // 2026-12-06 (rung 10): unreviewed M2_Vec inline-member scale/Len helpers (operator*=, 10 Len spellings) gave 887 bytes/332 differ: worse than 915/295, dropped.
 // Merge review 2026-12-09: `(h.z *= 0.5f) * h.z` (unsequenced) replaced by `h.z *= 0.5f;` before the sqrt, and the Extend2 copy dropped for Extend: both plain and better (923 bytes, 106 differing, insdiff --norm 32 vs the agent's 34).
 // 2026-12-09 (loop 96, rung 1): `q->mode = 0x11` written before EraseAll: 106 -> 83 differing bytes (still 923, insdiff 30). No gain: other mode/sphere store positions, mx per-component copy, ~1500 declaration-position grid for mn/trans/point/result among the ay/az scaling statements (floor 83).
+// 2026-12-09 (rung 7, ~12 compiles): M2_IntVec::EraseAll replaced by the real `q->v.erase(q->v.begin(), q->v.end())` (identical object code, 923/83/insdiff 18, hand twin dropped); query min/max as two Vec3 members assigned whole: worse (insdiff 38); mode store at each of 7 positions after EraseAll: all 18 (the compiler hoists it). Types (sphere/Vec3 dtor states, vector<int>) already match ehmap; no shared-header type change indicated.
 void Car::FUN_004581f0()
 {
     M2_Car* v = (M2_Car*)this;
@@ -203,7 +194,7 @@ void Car::FUN_004581f0()
     sphere.radius = (float)r;
     M2_Query* q = &v->query;
     q->mode = 0x11;
-    ((M2_IntVec*)&q->v)->EraseAll();
+    q->v.erase(q->v.begin(), q->v.end());
     v->query.sphere = &sphere;
     q->minX = mn.x;
     q->minY = mn.y;

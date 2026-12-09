@@ -2214,3 +2214,20 @@ natural code:
   inline/static/template helper forms and #pragma optimize variants (Build) also changed nothing.
 - Conclusion for the near-miss set: the residues are body-level register/slot tie-breaks; next passes need structural
   hypotheses (rung 7 types/layout, rung 9 outside evidence), not context or brute force.
+
+## Iteration 111 (2026-12-09): rung 7 types; volatile SoundSource::flags lead
+
+- **Lead: `volatile SoundFlags flags` (SoundSource +0x5c, include/sound.h).** The original clears/sets flag groups with
+  separate load/and/store sequences everywhere (Play3D, Play, Update3D, unk_49b630's setters), which is volatile
+  codegen; ours already reaches for it by steering (sound.cpp Update3D's `volatile SoundFlags&` fakematch,
+  unk_49b630.cpp's `*(volatile unsigned*)&flags`). Scratch test with the member volatile: Play3D 566 -> 586 = size,
+  80 -> 41 differing; Play 0x4995d0 16 -> 8; Update 0x499f80 moves away (1278 -> 1327 of 1298); sound.cpp:277 and
+  unk_49b630.cpp:49 stop compiling (whole-struct copies of the flags). A Miles callback thread writing the flags would
+  explain a volatile member. Next: one agent owning include/sound.h and all sound files, make the copies compile
+  naturally, measure every sound function, and run the full match (LoadConfig/SnowFall/0x4a2440 see sound.h).
+- Car::FUN_004581f0: the hand-written vector twin replaced by the real `std::vector<int>::erase(begin(), end())`
+  (identical code). Car::PhysicsStep: the original calls CarBody/PhysBody/ColBody/RespBody methods on one pointer (a
+  base-class chain behind the file-local W5_Body; needs shared headers).
+- std operator+ 0x408fd0 is VC6's <string> template already; its 19-byte delta is the cloned epilogue that depends on
+  the preceding function (2026-12-06/08 finding). SlotMenu::Frame's last hunk is a `[ptr+len]` load order of the
+  string-append family (global-cause audit's 14 swapped append sites).
