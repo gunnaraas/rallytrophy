@@ -1914,3 +1914,25 @@ natural code:
   header, local30 initialised at its declaration). ViewManager 0x456b10 324 -> 311 (G2_Normalize via a `len` local).
 - No gain: RasteriseObject (35 lines; original places a later-declared local below an earlier one), MeshSetLoader::Load
   (needs a `self` alias).
+
+## Iteration 93 (2026-12-08): rung 2 size gaps — one exact
+
+- AIDriver::FUN_0049d720 EXACT: dir/nearest typed ScenePoint (the original calls ScenePoint::operator- at 0x414330;
+  our PV/Vec3 subtraction gave a different copy-out and the 6-byte gap). The ScenePoint/Vec3 casts bridge two vector
+  classes this decomp keeps apart; the original probably had one (operator- out of line, Length() inline). A merge of
+  those classes is a readability task for later. Lesson: when calls.py names a different callee, adopt the original's
+  callee type first — it can fix the code shape and the relocation target together.
+- CarBody::Integrate 517 -> 523 (size exact, insdiff 98 -> 22): member reads into a local `IV t = { f.x, f.y, f.z }`
+  instead of `*(IV*)&force` (the cast kept the member addresses in esi/edi), and the zero stores through the file's Z3
+  helper. A by-value Scaled() helper is much worse (561 bytes); the explicit per-block form with its own `k` is the
+  original's shape.
+- Behaviour audit (call-target multisets of all NONMATCHING functions vs the original): no behaviour difference beyond
+  the GameG8 cleanup call fixed in iteration 92; the rest are inline-vs-call splits and naming.
+- No gain: sound ctor 0x4983a0 (needs ~10 more real inline expansions so the deque iterator ctor at 0x49b540 is called,
+  not inlined; store-only helpers spend no budget), FUN_004ac920 (edi reload placement at the y-loop back edge),
+  PtRot::Rot (original hand-written asm, parked).
+- TriClosest4b 0x4b3800 insdiff 43 -> 19 (size 1469 -> 1442 of 1473: the gap now sits in leaves VC6 tail-merges
+  differently). Spelling decides tail merging: two leaves merge only when their expressions are written identically
+  (`e = d + d + dist + a` with and without parentheses differ), and an inverted `if (e < 0) {..} else {..}` group keeps
+  its own copy of a leaf that the `if (e >= 0)` spelling shares. In VC6 codegen `e < 0` and `!(e >= 0)` take the same
+  path for NaN (both test C0), so the inversion is behaviour-neutral.

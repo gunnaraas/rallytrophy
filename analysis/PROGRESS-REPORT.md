@@ -15,15 +15,15 @@ _Updated 2026-12-08 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 1990 / 2085 (95.44%) | 546,600 / 742,384 (73.63%) |
-| &nbsp;&nbsp;of which C++ | 1959 / 2085 (93.96%) | 512,588 / 742,384 (69.05%) |
+| Byte-exact | 1991 / 2085 (95.49%) | 547,149 / 742,384 (73.70%) |
+| &nbsp;&nbsp;of which C++ | 1960 / 2085 (94.00%) | 513,137 / 742,384 (69.12%) |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 31 | 34,012 |
-| Written, not yet exact | 95 | 195,784 |
+| Written, not yet exact | 94 | 195,235 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     █████████████████████░░░░░░░░░ 69.05% of code bytes
-exact   ██████████████████████░░░░░░░░ 73.63% of code bytes
+C++     █████████████████████░░░░░░░░░ 69.12% of code bytes
+exact   ██████████████████████░░░░░░░░ 73.70% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -111,7 +111,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Game controllers / DirectInput | `0x4952e0`–`0x498360` | 50 / 51 / 51 | 91.0% | 100.0% | `████████████` |
 | Sound (Miles) | `0x498360`–`0x49b630` | 43 / 49 / 49 | 68.0% | 100.0% | `████████████` |
 | Sound sources | `0x49b630`–`0x49b8e0` | 12 / 12 / 12 | 100.0% | 100.0% | `████████████` |
-| AI driver | `0x49b8e0`–`0x49f910` | 23 / 28 / 28 | 31.0% | 100.0% | `████████████` |
+| AI driver | `0x49b8e0`–`0x49f910` | 24 / 28 / 28 | 34.4% | 100.0% | `████████████` |
 | AI path | `0x49f910`–`0x49fee0` | 8 / 8 / 8 | 100.0% | 100.0% | `████████████` |
 | AI driver opponents | `0x49fee0`–`0x4a14e0` | 7 / 8 / 8 | 79.4% | 100.0% | `████████████` |
 | AI path nodes | `0x4a14e0`–`0x4a16a0` | 7 / 7 / 7 | 100.0% | 100.0% | `████████████` |

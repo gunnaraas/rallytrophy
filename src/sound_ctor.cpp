@@ -11,6 +11,7 @@
 // work) make VC6 inline one fewer deque iterator ctor, as the original does. Zeroing m_speech with a plain loop
 // (rep stos with edi set up first) got 39 -> 27 with that steer, but 406 -> 409 without it, so memset stays. Left: rep stos should follow the EH state store (0xb) and `mov ecx,esi`
 // for Startup() should come 5 stores later. Not exact, so the ten discarded `m_voices.size();` calls were NOT merged (AGENTS.md: no steering in inexact functions); without them 521/515.
+// 2026-12-08 (rung 2, Sonnet): 8 more compiles, no gain (521/515, insdiff --norm 143): member-init lists (plain and with allocators), empty Vector3()/Matrix() ctors, inline Vector3::Zero()/Set chains (stores-only helpers spend no budget), SOUND_DEVICELIST_TWIN (515 bytes but drops the allocator byte store at [esi], so wrong). ehmap: original states 1-4 are Matrix/Matrix/Vector3/Vector3 dtors (shared 0x402c90), only states 0, 0xa, 0xb are stored. Original ebx zero register is forced by the iterator ctor call clobbering edx.
 // original: T_56b0b0::T_56b0b0
 T_56b0b0::T_56b0b0()
 {

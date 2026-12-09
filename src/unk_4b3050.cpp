@@ -31,6 +31,12 @@ struct Pod3 { float x, y, z; Pod3& operator+=(const Vec3& o) { x += o.x; y += o.
 // state after the call and loads the arguments before the callee-saved pushes, as the original does (the S414Vec3::Sub spelling of
 // 2026-11-13 could not). Left: the det/s/t slots (orig s=[40], det/t=[44], ours swapped: orig s has more references; a separate
 // `det` local, `r` for the result, decl orders all merge to the same frame) and one fewer duplicated `e >= 0` fragment than the original.
+// 2026-12-08 (rung 2, ~190 compiles incl. two bitmask sweeps): insdiff --norm 43 -> 19 lines (1442 vs 1473 bytes; the byte gap grew because
+// more tails merge). ??DPS@@ vs ??DScenePoint@@ is only a name (alternatename), not a different helper. The R(s<0) numer >= denom leaf must be
+// written `e = d + d + dist + a` (no parens) so it merges with the last region's t >= denom leaf like the original (jmp 0x4b3ca1); the
+// second `e >= 0` group written inverted (`if (e < 0) {-e>=c.. else ..} else {t=0; e=dist}`) restores the original's second e>=0 fragment. Left:
+// 3 hunks: the orig keeps the first group's -e>=c leaf inline (second group jumps into it) while ours shares the leaf with another site, and
+// the s/e slots (orig s=[0x40], e=[0x48]; ours swapped: refs of e are not what sorts them, extra e refs/`r` result local changed nothing).
 float __cdecl TriClosest4b(float* point, float* origin, float* e1, float* e2, float* out)
 {
     ScenePoint diff = *(ScenePoint*)origin - *(ScenePoint*)point;
@@ -57,16 +63,17 @@ float __cdecl TriClosest4b(float* point, float* origin, float* e1, float* e2, fl
                     s = 0.0f;
                     {
                         if (e >= 0.0f) { t = 0.0f; e = dist; }
-                        else if (-e >= c) { e = (e + e + dist) + c; t = 1.0f; }
+                        else if (-e >= c) { t = 1.0f; e = (e + e + dist) + c; }
                         else { t = -(e / c); e = t * e + dist; }
                     }
                 }
             } else {
                 s = 0.0f;
                 {
-                        if (e >= 0.0f) { t = 0.0f; e = dist; }
-                        else if (-e >= c) { e = (e + e + dist) + c; t = 1.0f; }
-                        else { t = -(e / c); e = t * e + dist; }
+                        if (e < 0.0f) {
+                            if (-e >= c) { t = 1.0f; e = (e + e + dist) + c; }
+                            else { t = -(e / c); e = t * e + dist; }
+                        } else { t = 0.0f; e = dist; }
                     }
             }
         } else if (f8 < 0.0f) {
@@ -87,7 +94,7 @@ float __cdecl TriClosest4b(float* point, float* origin, float* e1, float* e2, fl
             if (tmp > t) {
                 numer = tmp - t;
                 denom = (a - (b + b)) + c;
-                if (numer >= denom) { s = 1.0f; t = 0.0f; e = (d + d + dist) + a; }
+                if (numer >= denom) { s = 1.0f; t = 0.0f; e = d + d + dist + a; }
                 else { s = numer / denom; t = 1.0f - s; e = ((t*c + s*b + (e + e)) * t + (t*b + s*a + (d + d)) * s) + dist; }
             } else {
                 s = 0.0f;

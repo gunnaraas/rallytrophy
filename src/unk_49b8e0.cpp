@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <math.h>
 #include "unk_414330.h"
+#include "scene_object.h"
 struct PV { float x, y, z; PV operator-(const PV& o) const; };
 #pragma comment(linker, "/alternatename:??GPV@@QBE?AU0@ABU0@@Z=?Sub@S414Vec3@@QBEXPAMPBM@Z")          // POD twin of Vec3: the original's n1/n2/flat/diff carry no EH state
 static inline void SubV(const void* a, const void* b, void* out) { *(PV*)out = *(const PV*)a - *(const PV*)b; }
@@ -696,32 +697,32 @@ void AIDriver::FUN_0049d560(int full)
     player->unk1a7c = bestIndex;
 }
 
-// NONMATCHING: RALLYTROPHY 0x49d720
-// Same calls and EH layout (two Vec3 locals); the original copies each operator- result field by field while it
-// accumulates the squares (y, z, x order, x*x spilled, sqrt kept on the FPU stack as double) and is 65 bytes longer.
-// 2026-12-04 (AI wave): Vec3::Length() written twice per compare (`if (dir.Length() < best) best = dir.Length();`, the original recomputes the sqrt after the compare) 306 -> 157 differing bytes, 484 -> 555 size; a dummy `float r = best; return r;` tail gives 542 bytes / 153 differing (not kept: steering-only, not exact). Tried ~30 variants: double best/mid temps, float temps (476-525 bytes), ternaries, PV copy for the last step (486), sqrt(sum) spellings, declaration order: none better. The original keeps x*x spilled and reads the last z straight from the operator- result.
-// 2026-12-06 (rung 10): the whole gap is the last block. There the original keeps z as an FPU register value read straight from the operator- result (`fld [eax+8]`, never stored to dir.z) and reuses it in both sqrts (`fld st(1)`), while x/y go through dir; blocks 1-2 already match. `double z = dir.z;` + `if (dir.Length() < best) best = (float)sqrt(dir.y * dir.y + z * z + dir.x * dir.x);` reproduces the true branch exactly (yy, z*z from the register, + xx) but the compare's Length still reloads dir.z and dir.z is still stored (559 bytes, 194). Also tried: fresh PV/Vec3/POD-with-Length locals for the last difference (copy, RVO, copy-ctor, 3-float ctor, field assigns: 486-597 bytes), by-value LenV(PV)/Vec3 helpers (550-597), free helpers in every term order (full sqrt CSE, 506), ternary/early-return/len-local/reference tails, F by reference, no Vec3 dtor, `dir = *point - nearest` with the real Vec3 operator- (identical to now), float z / double z in other places, sqrt of (double)z in compare and/or true branch (508-559). In a mini bench nothing short of a register z reproduces it.
-// 2026-12-08 (iteration 77, Sonnet, ~20 compiles): member-length struct (AiDir::LengthYZX/ZYX), last block via PV temp / const PV& temp / SubV in place of nearest with a `float z` and different sqrt term trees (sqrt CSE'd: 486-541 bytes, 201-236 differing), reading z from the temp for the compare only, local len0 (559/369): none beat 555 bytes / 157 differing. Term order z,y,x vs y,z,x is canonicalised.
+// FUNCTION: RALLYTROPHY 0x49d720
+// Exact 2026-12-08: dir/nearest are ScenePoint (the original calls ScenePoint::operator-, whose copy-assign and
+// by-member returns make VC6 read the last z straight from the result); Length() is the Vec3 one.
+// The casts bridge two vector types this decomp keeps apart (ScenePoint has the original's out-of-line operator-
+// 0x414330, Vec3 the inline Length() whose sqrt is recomputed per use); the original probably had one class. Not steering.
 // Distance from `point` to the segment's three-part polyline: node a -> unk28[0] -> unk28[1] -> node b.
+// History: analysis/history/unk_49b8e0.md
 float AIDriver::FUN_0049d720(Vec3* point, AiSegment* seg)
 {
-    Vec3 dir;
-    Vec3 nearest;
-    SubV(&seg->unk28[0], seg->a, &dir);
-    FUN_004b3dd0(point, (Vec3*)seg->a, &dir, &nearest);
-    SubV(point, &nearest, &dir);
-    float best = dir.Length();
-    SubV(&seg->unk28[1], &seg->unk28[0], &dir);
-    FUN_004b3dd0(point, (Vec3*)&seg->unk28[0], &dir, &nearest);
-    SubV(point, &nearest, &dir);
-    if (dir.Length() < best) {
-        best = dir.Length();
+    ScenePoint dir;
+    ScenePoint nearest;
+    dir = *(ScenePoint*)&seg->unk28[0] - *(ScenePoint*)seg->a;
+    FUN_004b3dd0(point, (Vec3*)seg->a, (Vec3*)&dir, (Vec3*)&nearest);
+    dir = *(ScenePoint*)point - nearest;
+    float best = ((Vec3*)&dir)->Length();
+    dir = *(ScenePoint*)&seg->unk28[1] - *(ScenePoint*)&seg->unk28[0];
+    FUN_004b3dd0(point, (Vec3*)&seg->unk28[0], (Vec3*)&dir, (Vec3*)&nearest);
+    dir = *(ScenePoint*)point - nearest;
+    if (((Vec3*)&dir)->Length() < best) {
+        best = ((Vec3*)&dir)->Length();
     }
-    SubV(seg->b, &seg->unk28[1], &dir);
-    FUN_004b3dd0(point, (Vec3*)&seg->unk28[1], &dir, &nearest);
-    SubV(point, &nearest, &dir);
-    if (dir.Length() < best) {
-        best = dir.Length();
+    dir = *(ScenePoint*)seg->b - *(ScenePoint*)&seg->unk28[1];
+    FUN_004b3dd0(point, (Vec3*)&seg->unk28[1], (Vec3*)&dir, (Vec3*)&nearest);
+    dir = *(ScenePoint*)point - nearest;
+    if (((Vec3*)&dir)->Length() < best) {
+        best = ((Vec3*)&dir)->Length();
     }
     return best;
 }
