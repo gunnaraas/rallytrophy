@@ -32,6 +32,7 @@ file (queue and log), and leaves `python3 -I tools/match.py` fully passing.
 
 ## Log
 
+- 2026-12-09 (loop iteration 104, rung 2, 5 Sonnet + 1 Opus): std::vector<StageProp>::insert EXACT; RespBody::Respond 492 -> 366; ColModel::ColModel 380 -> 279; Config::ParseString 57 -> 28; StageGrid::FillCells 518 -> 504; AIDriver 0x49c130 lead only.
 - 2026-12-09 (loop iteration 103, rungs 1-2, 5 Sonnet + 1 Opus): StageConfigLoader::LoadConfig EXACT; StageScreen::Layout 261 -> 115; QueueSpeech 114 -> 79; ServiceNetwork 151 -> 124; SceneSetup 66 -> 64; FUN_004ab910 no gain. Triage table refreshed.
 - 2026-12-09 (loop iteration 102, rung 2 size gaps, 5 Sonnet + 1 Opus): StageConfigLoader::LoadConfig size-exact 465 -> 36 differing; LoadEffect 472 -> 305; ProjectMeshes 279 -> 234; CityLight 79 -> 66; Slot3 1446 -> 1394; RaceSession no gain (steering lead).
 - 2026-12-09 (loop iteration 101, rung 1 slot-packing pass, 5 Sonnet + 1 Opus): no exacts; PrintWide, SnowFall::InitParticles, Poll, CarLight::Render, StageGrid::Build, Play unchanged (history). VC6 slot-rank rule recorded; slotmap.py documents its esp-frame limit.

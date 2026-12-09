@@ -85,48 +85,13 @@ int PropStage::NearSphere(const float* p, float r)
     return hit;
 }
 
-// NONMATCHING: RALLYTROPHY 0x417ee0
+// FUNCTION: RALLYTROPHY 0x417ee0
+// Exact (2026-12-09): StageProp's points are PropPoint (ScenePoint + a __forceinline operator=), so the inlined
+// StageProp::operator= copies a/b singly instead of calling ScenePoint::operator= twice per site. The call
+// pattern and all 818 bytes then match; the dtor call resolves to the folded empty function 0x402c90.
+// fakematch: the __forceinline PropPoint::operator= (plain ScenePoint::operator= is not inlined at that depth).
 // SYMBOL: ?insert@?$vector@UStageProp@@V?$allocator@UStageProp@@@std@@@std@@QAEXPAUStageProp@@IABU3@@Z
-// std::vector<StageProp>::insert(iterator, size_type, const StageProp&), the real VC6 template instance (Load's
-// push_back calls it out of line), as for S10Elem at 0x416a40. 766 vs 818 bytes, 419 differing: the call pattern
-// N C C C D F C C C = is right (op= inlined in the branch-2 fill and copy_backward, called in the last fill), but VC6 will not
-// inline ScenePoint::operator= inside the inlined StageProp::operator= (two calls per site; the original copies
-// seven floats singly there), and M/last swap esi/edi as before.
-// 2026-12-06 rung 10: replaced the PropVec::Ins hand twin (804 bytes, 391 differing) by the real template: the
-// element StageProp = {ScenePoint a, b; float length; int checkpoint; int flag} with implicit copy/assign/dtor
-// makes _Construct 0x418220 and the implicit operator= 0x418270 exact as generated code. Measured (~250 compiles):
-// an op= of 9 scalar statements (flat or through a.x..) is called in the branch-2 fill and copy_backward and inlined
-// in the last fill; 7 statements: called only in the branch-2 fill; 5 statements (POD Pt) inline all three; nested Pt::operator= is inlined only
-// with a 1-statement body (memcpy: right call pattern, but pointer-temp copies and op= 73 bytes); inline_depth
-// pragmas, dtor/ctor/void-return variants change nothing. Next: what makes c2 inline a 3-statement
-// ScenePoint::operator= at depth 3 here (S10Elem's memcpy operator= inlines at that depth).
-// Old history (PropVec::Ins hand twin):
-// Was SYMBOL: ?Ins@PropVec@@QAEXPAUStageProp@@IABU2@@Z
-// Layout twin of std::vector<StageProp>: 0x417ee0 is its insert(pos, n, x), emitted out of line (the loader
-// calls it), with _Construct (0x418220) and the per-element _Destroy (empty, folded to 0x402c90) as calls.
-// allocator.destroy(p): a thiscall on the element that the linker folded into the empty function 0x402c90.
-// The in-class body of StageProp::operator= (inlined at two of the three copy loops).
-// Was: 797 vs 818 bytes: the three branches, calls and loops are in place. Open: M lives in esi (ours edi, swapped with
-// last), and the two inlined element copies address the element from +0x14 (ours +0x8); a plain-order copy helper
-// and a derived operator= twin did not change that.
-// Tried 2026-10-30 night: cached last/M locals, M-first compares, int-typed/reordered/by-reference CopyProp bodies, P+M hoist, else-without-guard; none moved M/last registers or the +0x14 element base (int copies and reversed order made it worse); 3rd-loop lea base still differs.
-// Tried 2026-11-01 re-pass (baseline 132 insns differ): S10Vec volatile first, self-pointer last, volatile M/X, sz local, M-first cmp, raw/ref/local-src/hoisted-flag/reversed/indexed copy loops, *F=X in last loop; best 99-103 only by changing byte count or structure (rejected); register swap M/last and the +0x14 copy base unchanged.
-// Tried 2026-11-11: the real std::vector<T>::insert instance (as for 0x416a40) with a twin element type. It needs
-// operator= inlined at two sites and called at the third (true with 6-7 copy statements, e.g. one 3- or 4-float
-// sub-struct plus single floats; 9 single copies give two calls, two sub-structs none) and the element anchored at
-// +0x14 (4-float sub-struct first). Best layouts still swap M and last (esi/edi), the same residual as this body.
-// 2026-11-13 pass: third branch reads `last` once into a local (Oe, as the STL's _Oend): M/last swap fixed, 132 -> 94 insns differ, 797 -> 804 bytes. Left: third-loop copy_backward element copy (original biases pointers at +0x14, 5 insns less) and the P+M fill loop.
-// Follow-up: the original calls operator= only at the last of its three sites (calls N C C C D F C C C =). Nine single
-// copies (the layout its _Construct/operator= helpers show) give calls at both fill sites here; {3-float, 2-float
-// sub-structs + singles} gives the original's pattern but different copy code. Not moved by: how the instance is
-// forced (address-of, push_back, insert, resize), earlier fill/copy_backward/operator= uses, ten operator= shapes.
-// 2026-11-20 (agent, ~33 compiles, not merged): real std::vector<Elem>::insert instance again. Only the element
-// `struct { P4 a; float v[3]; Pr pr; }` (P4 = float[4], Pr = {float; int}; 36 bytes) with
-// `operator=(o) { a = o.a; v[0..2] singly; pr = o.pr; }` gives the original's call pattern (N C C C D F C C C =,
-// operator= out of line at the last site only) and the +0x14 element base, but 830 bytes / 423 differing: its inlined
-// copy moves P4 through a pointer temp where the original loads the int pair first, then seven single floats. Nine
-// singles: 2 calls (754); implicit operator=: rep movs (714). A compiled predecessor or moving the instance changes
-// nothing for any shape. Next: an operator= spelling as cheap as that one that copies seven singles.
+// History: analysis/history/unk_416f30.md
 typedef void (std::vector<StageProp>::*PropInsert)(StageProp*, unsigned int, const StageProp&);
 PropInsert g_propInsert_417ee0 = &std::vector<StageProp>::insert; // the address-of forces the out-of-line instance
 
@@ -260,6 +225,7 @@ extern float DAT_004e138c;                                                    //
 // sum in a local `sx`; operand order of the x/z midpoint sums; StageNearestCheckpoint (0x414dc0) and MeshAt (0x4a6800)
 // are thiscall member calls; Ins through AppendProp (v->last); the sqrt assigned back into dx (`fstp st(2)` tail).
 // 2026-12-04 rung 0: fixed 1 relocation target (_itoa buffer DAT_005084f4, not DAT_00508440).
+// 2026-12-09: 0x417ee0 exact via PropPoint (forceinline op=) as StageProp::a/b.
 // 2026-12-06: real StageProp/ScenePoint locals and props.push_back(prop) (the out-of-line insert 0x417ee0); still exact.
 // Loads data/stage<N>.apf props, then models/animal_run.bmf.
 void PropStage::Load()

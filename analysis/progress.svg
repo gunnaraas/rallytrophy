@@ -79,9 +79,7 @@
 <rect x="155.0" y="120" width="0.6" height="36" fill="#3fb950"/>
 <rect x="155.2" y="120" width="2.6" height="36" fill="#3fb950"/>
 <rect x="157.8" y="120" width="3.5" height="36" fill="#e3b341"/>
-<rect x="161.3" y="120" width="0.6" height="36" fill="#3fb950"/>
-<rect x="161.5" y="120" width="1.2" height="36" fill="#e3b341"/>
-<rect x="162.7" y="120" width="0.6" height="36" fill="#3fb950"/>
+<rect x="161.3" y="120" width="1.7" height="36" fill="#3fb950"/>
 <rect x="163.0" y="120" width="1.6" height="36" fill="#3fb950"/>
 <rect x="164.8" y="120" width="1.6" height="36" fill="#3fb950"/>
 <rect x="166.4" y="120" width="3.1" height="36" fill="#e3b341"/>
@@ -530,9 +528,9 @@
 <text x="1018" y="292" fill="#e6edf3">91% exact / 100% written</text>
 <text x="260" y="318" text-anchor="end" fill="#e6edf3">4. Stage scene and collision</text>
 <rect x="270" y="304" width="740" height="18" rx="2" fill="#484f58"/>
-<rect x="270" y="304" width="377.2" height="18" fill="#3fb950"/>
-<rect x="647.2" y="304" width="362.8" height="18" fill="#e3b341"/>
-<text x="1018" y="318" fill="#e6edf3">51% exact / 100% written</text>
+<rect x="270" y="304" width="383.9" height="18" fill="#3fb950"/>
+<rect x="653.9" y="304" width="356.1" height="18" fill="#e3b341"/>
+<text x="1018" y="318" fill="#e6edf3">52% exact / 100% written</text>
 <text x="260" y="344" text-anchor="end" fill="#e6edf3">5. StageTable/control/credits screens</text>
 <rect x="270" y="330" width="740" height="18" rx="2" fill="#484f58"/>
 <rect x="270" y="330" width="604.2" height="18" fill="#3fb950"/>

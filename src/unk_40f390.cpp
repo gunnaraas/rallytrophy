@@ -31,6 +31,7 @@ static __forceinline int RoundF(float v)
 // 2026-12-05 (math.h f-wrapper sweep): no gain: sqrtf at all three sites gives 674 -> 670 insdiff lines but 2148 -> 2149 bytes (size gap +30 unchanged); not kept.
 // 2026-12-06 (vector sweep, not kept): the cell is a StageLoader (0xb0 bytes, std::vector<int> w0..w4 at 0x60..0xa0; the raw size/index forms match the original's size() shape). Any std::vector inline in this function (w0.size() in the loop heads only, or operator[] only) stops VC6 strength-reducing the inner x/y loops that the original strength-reduces: 2370 -> 2110..2145 bytes (orig 2340), 411 -> 606..624 insns. So the original did not call vector inlines here.
 // 2026-12-06 (rung 10, Sonnet, ~60 compiles): 674 -> 628 insdiff --norm lines (bytes still 2370 vs 2340). Levers kept: `x1 > g->cols` / `y1 > g->rows` operand order (-30 lines) and `float dx = FV(c, 0); dx -= FV(obj, ..);` split subtraction in all five loops (-16; gives the original's fld c / fsub obj). Findings: the header-vector conversion does not apply here (FillCells touches no records48/records2c; GridPtrVec is Build-only); typed StageLoader/GridCell vectors (all five lists or loop 1 only) again lose the inner-loop strength reduction (2109..2142 bytes, 960-1050 lines) because VC6 then enregisters cell/obj/this instead of the original's cell(ebx)/x0(edi)/cell-ptr(esi): the real gap is register priority (orig keeps cell in ebx and gx in eax/[ebp-0x1c]; ours gx in edi, cell spilled). No effect: register/const BYTE* cell, address-taken gx, hoisted/reordered gx/gy/i decls, int i, alias cell copies, CellAt forceinline helper, obj/lim as function-scope variables, operand-swapped radius+obj sums, ch/cw diag forms. A `#define obj <elem->node expr>` in loop 2 (no named obj) gives 619 lines/2367 bytes but is a re-read hack, not kept.
+// 2026-12-09 (rung 2, ~200 compiles): loop 2 d2 as `dx = FV(c,0)-p.x; dy = FV(c,8)-p.z; dx*dx+dy*dy` (the original's fld c/fsub p order) and loop-2 bounds order x0,y1,x1,y0 (24 orders tried per loop): 518 -> 504 insdiff --norm lines, 2150 -> 2091 differing, size 2370 -> 2367. No effect: cw/ch/diag operand forms, gx/cell/gy declaration forms and positions, struct {y,x} for gx/gy, volatile/address-taken gx, extra cell reads, p position (arm/function/cell scope: 627-666 lines). Cause left: the original keeps cell in ebx and gx in memory/eax, ours puts gx in edi (frame 0x80 vs 0x78; loop-2 obj in ebx then spilled).
 void StageGrid::FillCells()
 {
     StageGrid* g = this;
@@ -78,8 +79,10 @@ void StageGrid::FillCells()
                     float rd = r + diag;
                     int nx = RoundF(rd * invW) + 1;
                     int ny = RoundF(rd * invH) + 1;
-                    int x0 = gx - nx, x1 = nx + gx;
-                    int y1 = gy + ny, y0 = gy - ny;
+                    int x0 = gx - nx;
+                    int y1 = gy + ny;
+                    int x1 = nx + gx;
+                    int y0 = gy - ny;
                     if (x0 < 0) x0 = 0;
                     if (x1 > g->cols) x1 = g->cols;
                     if (y0 < 0) y0 = 0;
@@ -91,7 +94,9 @@ void StageGrid::FillCells()
                     for (y = y0; y < y1; y++) {
                         for (x = x0; x < x1; x++) {
                             BYTE* c = g->cells + (g->cols * y + x) * 0xb0;
-                            float d2 = (FV(c, 0) - p.x) * (FV(c, 0) - p.x) + (FV(c, 8) - p.z) * (FV(c, 8) - p.z);
+                            float dx = FV(c, 0) - p.x;
+                            float dy = FV(c, 8) - p.z;
+                            float d2 = dx * dx + dy * dy;
                             if (d2 < lim)
                                 ((TimedLists*)(c + 0xc))->InsertA(IV(IV(cell, 0x74), i * 4), (float)sqrt(d2) - FV(obj, 0xc4));
                         }

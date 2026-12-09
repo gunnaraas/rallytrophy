@@ -2107,3 +2107,19 @@ natural code:
 - SceneSetup 66 -> 64 (char num[20], FlareString ctor). Lead: file-local copy types with an inline copy ctor give
   2914 = size / 38 lines, but the shared ConfigVector2/3 cannot get one (two exact functions break).
 - No gain: FUN_004ab910 (the original's zero register needs one more zero store in its first throw).
+
+## Iteration 104 (2026-12-09): vector<StageProp>::insert exact
+
+- std::vector<StageProp>::insert EXACT (247 -> 0): the 52-byte gap was VC6 not inlining ScenePoint::operator= inside
+  the inlined StageProp::operator=. StageProp's points are now PropPoint (ScenePoint + __forceinline operator=;
+  fakematch-tagged, only unk_416f30.cpp sees it).
+- RespBody::Respond 492 -> 366: ScenePoint friction vector, `tg = tl * invDt` kept apart from tl, dir read as one Vec3
+  copy, sign arms in the original's order, cap compares written mem-vs-reg (`fp.x > cap`).
+- ColModel::ColModel 380 -> 279: per-loop `{ int i; ... }` scopes put this/srcT in the original's slots; after
+  SetTriple the triangle is re-read as `((ColTriRaw*)tris)[i]` (the 0x41a890 alias-lifetime lever).
+- Config::ParseString 57 -> 28: loop indexes the global buffer with `pos` (separate test and char loads). Left: the
+  second throw's filename temp is an out-of-line assign(s, n) in the original.
+- StageGrid::FillCells 518 -> 504: loop 2 distance split into dx/dy like the other four loops. Root cause is register
+  choice (original: cell in ebx, gx in memory).
+- AIDriver 0x49c130 not merged (318 -> 651 lines despite a closer masked shape). Shared blocker with 0x49d970/0x49e3d0:
+  VC6 folds `n.y * k` once it sees `n.y = 0`; the original keeps the multiply.

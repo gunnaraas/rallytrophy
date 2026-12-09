@@ -45,6 +45,13 @@ struct ConfigStringErase {
 // do-while with a pre-test, c-first vs inQuote-first branch order (407 but different layout), twin Assign() for the
 // literal -> string of either throw (size 1051/1064, wrong half: the original's call is the m_message copy inside
 // file_error's ctor, which a twin cannot reach). Left: inQuote lands in ebx/string in edi (swapped), 18-byte copy.
+// 2026-12-09 (rung 2, ~55 compiles): scanning DAT_00507e84[pos] with pos itself as the cursor (`while (DAT[pos]) { c = DAT[pos++]; ... }`)
+// gives the original's loop exactly (insdiff --norm 57 -> 28 lines, 413 -> 272 differing; size 1103 -> 1106, the unused `p` is gone). Left: only
+// the last string temp (the m_filename -> std::string of the SECOND throw) is an assign(s, n) call in the original, inline here (+34 bytes).
+// Probes show VC6's budget cuts sites from the end in AST order (two probes in the loop cut the FIRST throw's filename temp, never the second's),
+// so the original is not a plain budget shift. No gain: Probe() calls at 1-4 positions, one/two/three-level inline add helpers, explicit
+// std::string(m_filename) / named msg / named filename locals, Str() wrappers, ThrowMissing() helper (not expanded: 855 bytes), real erase()
+// (857 bytes: its expansion eats the budget, hence the twin), `m_value.append(1, c)`, for(;*p;) / c = *p; p++ loop forms.
 // 2026-12-05 (debug-log lever): not applicable. The 1.00 logger sites here are all file_error's "file error: %s %s", which 1.01 still calls (empty FUN_00402c90, already in the header ctor); no compiled-out log to restore.
 void Config::ParseString(ConfigStringEntry* entry)
 {
@@ -54,9 +61,8 @@ void Config::ParseString(ConfigStringEntry* entry)
         throw file_error(m_filename, "missing string\n");
     }
     ((ConfigStringErase*)&entry->m_value)->Erase(0, std::string::npos);
-    const char* p = &DAT_00507e84[pos];
-    while (*p) {
-        char c = *p++;
+    while (DAT_00507e84[pos]) {
+        char c = DAT_00507e84[pos++];
         if (c == '"') {
             if (inQuote) {
                 return;
