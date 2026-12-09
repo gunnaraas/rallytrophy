@@ -846,6 +846,8 @@ void WrappedGlyphFont::Printf(RenderDevice* device, float x, float y, const char
 // wrapping-else bodies, one-line pen/baseY decl, line temp removed, address-taken baseY.
 // 2026-12-09 (rung 5, ~230 compiles): permute.py (2 seeds, 26 rounds), reorder.py (10 rounds), declorder.py (no asm groups) and 6 own variants
 // (pointer/do-while loops, pen as x reference, left folded into pen, bearing+pen operand order, pen/baseY decl order): best stays 9 differing bytes at 782.
+// 2026-12-09 (rung 6, 93 compiles): not a symbol-table reactor: 0..30 unused typedefs at the file top, after the last include, and 0..30
+// dummy static functions right before PrintWide all leave 9 differing bytes at 782 (other 52 functions stay exact).
 void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const unsigned short* text, int flags,
                                  float sx, float sy)
 {

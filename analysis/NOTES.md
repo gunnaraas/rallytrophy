@@ -2203,3 +2203,14 @@ natural code:
   structure]: brute force only finishes a function after a structural insight. Leads per function are in their notes
   (Interp: idx's normal pointer as a multi-use variable; NearestCheckpoint: how Find is called; Build: a register-only
   loop-2 counter; PrintWide: slot weights bearing > left > baseY; CarLight: quad y/z operand order).
+
+## Iteration 110 (2026-12-09): rung 6 context, no reactors
+
+- Symbol-table reactor test (0..30 unused typedefs at file top / after the includes, dummy structs or functions right
+  before the function, ~600 compiles) on six size-exact near misses: MeshSet::Interp, NearestCheckpoint, PrintWide,
+  T_56b0b4::Poll, StageGrid::Build, ServiceMenu::DrawRepair (+ ServiceMenu::Init): no count changed one byte. The
+  iteration-108 effect is specific to a few functions (LoadConfig, SnowFall ctor, FUN_004a2440), not a general lever
+  for near misses. Function position in the file, Find's declaration shapes (NearestCheckpoint), naked predecessors,
+  inline/static/template helper forms and #pragma optimize variants (Build) also changed nothing.
+- Conclusion for the near-miss set: the residues are body-level register/slot tie-breaks; next passes need structural
+  hypotheses (rung 7 types/layout, rung 9 outside evidence), not context or brute force.
