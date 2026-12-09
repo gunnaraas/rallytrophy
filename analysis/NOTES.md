@@ -2123,3 +2123,24 @@ natural code:
   choice (original: cell in ebx, gx in memory).
 - AIDriver 0x49c130 not merged (318 -> 651 lines despite a closer masked shape). Shared blocker with 0x49d970/0x49e3d0:
   VC6 folds `n.y * k` once it sees `n.y = 0`; the original keeps the multiply.
+
+## Iteration 105 (2026-12-09): the zero-fold lever
+
+- **Zero-component fold (AIDriver 0x49c130/0x49d970/0x49e3d0).** The original keeps products like `n.y * forward.y`
+  after `n.y = 0`; ours folded them away. Cause: the original scales the whole vector after zeroing one component
+  (`v.y = 0; ... v.x *= k; v.y *= k; v.z *= k;`). VC6 propagates a stored constant into later reads, but `v.y * k`
+  only becomes 0 in a later fold, so the store is still `mov [v.y],0` yet later reads are no longer replaced. The
+  fakematch `ScaleVec` in unk_49fee0.cpp (0x4a0420) is the same effect and can likely become this natural form.
+  Also: reading a member through an inline ScenePoint::operator= is not linked to an earlier store to it.
+  Results: 0x49e3d0 differing 2258 -> 1731, size 3537 -> 3569 of 3592 (merged although insdiff rose 683 -> 754: the
+  three near-identical arms align one arm off; GNU listing diff 587 -> 400); 0x49c130 318 -> 292 (3881 of 3877);
+  0x49d970 247 -> 245. Open: 0x49d970's `dir.y*dir.y` after its loop (nothing scales it).
+- U40A850Body 0x41fc60 515 -> 296, gap 71 -> 15: ScenePoint copies scaled in place, the original's store back of
+  c->v, sign arms and compares in the original's order, reciprocals x/y/z neg-first.
+- U40A850Body 0x41d7d0 1100 -> 952: the original's 34 EH states (SphC empty dtor, tmp scoped in the Test block),
+  parenthesised plane sums (VC6 otherwise reorders; parentheses do change VC6 code), `float* Bn` induction pointer.
+- ColBody::Collide 789 -> 706, gap 40 -> 29: frame now the original's 0x178 (cp hoisted, nrm scoped). Steering lead:
+  negated plane-3 d raises &ax's use count (666 lines).
+- Wheel::UpdateForces 258 -> 250: `(g * slipRatio) / h`. Measure only after match.py rebuilds the object (insdiff
+  reads build/obj; a stale object misled one check this iteration).
+- CarObject ctor: no gain; the gap is the material loop node VC6 keeps in edi (the original reloads it per arm).

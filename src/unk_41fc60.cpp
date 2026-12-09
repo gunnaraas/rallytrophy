@@ -1,12 +1,15 @@
 // 0x41fc60: resolve accumulated contacts of a car body into linear/angular impulses. Types: include/unk_41fc60.h.
 #include "unk_41fc60.h"
+#include "scene_object.h"
 
 extern float DAT_004e134c, DAT_004e1348, DAT_004e1448;
 Vec3 FUN_004203e0(const Vec3& a, const Vec3& b);   // cross product
 
 #define F(p, o) (*(float*)((char*)(p) + (o)))
+#define SP(p, o) (*(ScenePoint*)((char*)(p) + (o)))
 #define V(p, o) (*(Vec3*)((char*)(p) + (o)))
 #define BITS(x) (*(int*)&(x))
+inline int Bits(const float& f) { return *(const int*)&f; }
 
 // Plain (ctor-less) vector: copies are dword moves, like the original's by-value copies of contact vectors.
 struct V3 { float x, y, z; };
@@ -93,6 +96,7 @@ inline void CrossAsm(float* o, const float* a, const float* b)
 // Tried 2026-11-16 pass (r31): reorder.py hill climb on the pos/neg reciprocal stores (385 -> 382 insns, 1727 -> 1738 bytes); scalar px..nz accumulators, V3i (copy-ctor-less Vec3) copies of v/n in loop 1 stayed or got worse (385-421 insns).
 // Tried 2026-12-06 (iteration 58, Sonnet, rung 10): 1737 -> 1796 bytes (original 1861), 284 -> 306 of 564 instructions aligned. Levers: Vec3 compound ops for the original's `fld x; fsub; int-copy y,z` shape (`Vec3 r(pt); r -= pos;`, `d -= pos14`, `*(Vec3*)(this+0x1fc) += j`, `+= FUN_004203e0(j, r2)` with no named temp); a plain V3 copy of c->v in loop 1 (v.x stays on the FPU stack, v.y/v.z go through dword temps; also moves the loop counter to a stack slot like the original); `if ((pen = -pen) > DAT)` / `if ((spd = -spd) > thresh)` for the original's `fchs; fst; fcomp`; lp/ln assigned per component. No 1.00 twin exists (v100.py finds none). Still open: the original holds the loop-2 contact pointer in a stack slot with edi = &c->imp, accumulates only three of the six sums on the FPU, and keeps the last d component on the FPU (`fsub; fst; fmul`).
 // 2026-12-06 merge review: the agent's separate `float vx = c->v[0]` next to the V3 copy (306 of 564 original insns aligned) was NOT kept (a second read of the same field to steer x87 use); with vv.x the pass is 1790 bytes, 1605 differing, 299 of 564 aligned (from 284). The Vec3 field casts use the V(this, off) accessor next to F().
+// 2026-12-09 (iteration 105, rung 2, ~90 compiles): 1790 -> 1846 bytes (original 1861), differing 1605 -> 1543, insdiff --norm 515 -> 296 lines. Levers: ScenePoint copy-ctor locals (vv, t, j: the x copy folds, y/z go through dword temps; t/j scaled in place per component), write-back of the unchanged c->v after the scale (the original stores v.x/y/z back; behaviour-neutral), neg.z then neg.y loaded from DAT separately (keeps both on the FPU), `neg.x > DAT` compare direction, reciprocals in x,y,z / neg,pos order, Bits(const float&) helper (the constant lands in a temp like the original), w products as `tx = w.x; if (sign) tx *= neg.x; else tx *= pos.x` (fld before the test), `c = base + i` in the for step (loop 1 then keeps the counter in memory like the original). Still open: original keeps cnt in edi and base in ebx (we swap them), neg.y/z/pos.y/z arms use `fxch; fadd mem; fxch` and `test [t.y],edx` (we hoist fld + faddp), thresh is an int copy in the original, r/r2 copy scheduling, `V += cross` operand order (original: result + this), loop-2 pointer setup (edi = c+0x34, ebx = c). No header edits needed except possibly ImpStage float member at 0x1080.
 void U40A850Body::FUN_0041fc60(void* stage, void* unused)
 {
     unsigned cnt = *(unsigned*)((char*)this + 0x23c);
@@ -101,62 +105,67 @@ void U40A850Body::FUN_0041fc60(void* stage, void* unused)
     }
     Vec3 pos, neg;
     ImpStage* st = (ImpStage*)stage;
-    pos.x = 0.0f; pos.y = 0.0f; pos.z = 0.0f;
-    neg.x = 0.0f; neg.y = neg.z = DAT_004e134c;
-    float thresh = (st == 0) ? 1000.0f : F(st, 0x1080);
+    pos.x = pos.y = pos.z = 0.0f;
+    neg.z = DAT_004e134c; neg.y = DAT_004e134c; neg.x = 0.0f;
+    float thresh;
+    if (st != 0) thresh = F(st, 0x1080); else thresh = 1000.0f;
     ImpContact* base = *(ImpContact**)((char*)this + 0x238);
     ImpContact* c = base;
     unsigned i;
-    for (i = 0; i < cnt; i++, c++) {
-        V3 vv = *(V3*)c->v;
+    for (i = 0; i < cnt; i++, c = base + i) {
+        ScenePoint vv(*(ScenePoint*)c->v);
         float dot = vv.y * c->n[1] + vv.z * c->n[2] + vv.x * c->n[0];
         if ((BITS(dot) & 0x80000000) == 0) {
             c->active = 0;
         } else {
             c->active = 1;
-            float ix = c->n[0] * dot, iy = c->n[1] * dot, iz = c->n[2] * dot;
-            c->imp[0] = ix; c->imp[1] = iy; c->imp[2] = iz;
-            if ((BITS(ix) & 0x80000000) == 0) pos.x = pos.x + ix; else neg.x = neg.x + ix;
-            if ((BITS(iy) & 0x80000000) == 0) pos.y = pos.y + iy; else neg.y = neg.y + iy;
-            if ((BITS(iz) & 0x80000000) == 0) pos.z = pos.z + iz; else neg.z = neg.z + iz;
+            ScenePoint t(*(ScenePoint*)c->n);
+            t.x *= dot; t.y *= dot; t.z *= dot;
+            *(ScenePoint*)c->v = vv;
+            *(ScenePoint*)c->imp = t;
+            if (BITS(t.x) & 0x80000000) neg.x = neg.x + t.x; else pos.x = pos.x + t.x;
+            if (BITS(t.y) & 0x80000000) neg.y = neg.y + t.y; else pos.y = pos.y + t.y;
+            if (BITS(t.z) & 0x80000000) neg.z = neg.z + t.z; else pos.z = pos.z + t.z;
         }
     }
-    if (BITS(pos.x) < 0x3a83126f) pos.x = 0.001f;
-    if (BITS(pos.y) < 0x3a83126f) pos.y = 0.001f;
-    if (BITS(pos.z) < 0x3a83126f) pos.z = 0.001f;
-    if (DAT_004e1448 < neg.x) neg.x = -0.001f;
-    if (DAT_004e1448 < neg.y) neg.y = DAT_004e1448;
-    if (DAT_004e1448 < neg.z) neg.z = DAT_004e1448;
-    neg.y = DAT_004e1348 / neg.y;
-    pos.z = DAT_004e1348 / pos.z;
-    neg.z = DAT_004e1348 / neg.z;
+    if (BITS(pos.x) < Bits(0.001f)) pos.x = 0.001f;
+    if (BITS(pos.y) < Bits(0.001f)) pos.y = 0.001f;
+    if (BITS(pos.z) < Bits(0.001f)) pos.z = 0.001f;
+    if (neg.x > DAT_004e1448) neg.x = -0.001f;
+    if (neg.y > DAT_004e1448) neg.y = DAT_004e1448;
+    if (neg.z > DAT_004e1448) neg.z = DAT_004e1448;
     neg.x = DAT_004e1348 / neg.x;
-    pos.y = DAT_004e1348 / pos.y;
+    neg.y = DAT_004e1348 / neg.y;
+    neg.z = DAT_004e1348 / neg.z;
     pos.x = DAT_004e1348 / pos.x;
+    pos.y = DAT_004e1348 / pos.y;
+    pos.z = DAT_004e1348 / pos.z;
 
     c = base;
     for (unsigned k = 0; k < *(unsigned*)((char*)this + 0x23c); k++, c++) {
         if (c->active != 0) {
         Vec3 w(*(Vec3*)c->imp);
-        float tx = w.x * (((BITS(w.x) & 0x80000000) != 0) ? neg.x : pos.x);
-        float ty = w.y * (((BITS(w.y) & 0x80000000) != 0) ? neg.y : pos.y);
-        float tz = w.z * (((BITS(w.z) & 0x80000000) != 0) ? neg.z : pos.z);
+        float tx = w.x; if ((BITS(w.x) & 0x80000000) != 0) tx *= neg.x; else tx *= pos.x;
+        float ty = w.y; if ((BITS(w.y) & 0x80000000) != 0) ty *= neg.y; else ty *= pos.y;
+        float tz = w.z; if ((BITS(w.z) & 0x80000000) != 0) tz *= neg.z; else tz *= pos.z;
         w.x = tx * c->imp[0]; w.y = ty * c->imp[1]; w.z = tz * c->imp[2];
         float pen = w.y * c->n[1]; pen = w.x * c->n[0] + pen; pen = w.z * c->n[2] + pen;
         if ((pen = -pen) > DAT_004e134c) {
-        Vec3 r(*(Vec3*)c->pt), rn, av;
-        r -= V(this, 0x224);
-        rn = FUN_004203e0(r, *(Vec3*)c->n);
+        ScenePoint r(*(ScenePoint*)c->pt);
+        Vec3 rn, av;
+        r -= SP(this, 0x224);
+        rn = FUN_004203e0(*(Vec3*)&r, *(Vec3*)c->n);
         Xform(&av.x, &rn.x, (float*)((char*)this + 0x15c));
         CrossAsm(&rn.x, &av.x, &r.x);
         float inv = DAT_004e1348 / (rn.y * c->n[1] + rn.z * c->n[2] + rn.x * c->n[0] + F(this, 0x130));
         float jj = inv * pen + inv * pen;
-        Vec3 j(c->n[0] * jj, c->n[1] * jj, c->n[2] * jj);
-        V(this, 0x1fc) += j;
+        ScenePoint j(*(ScenePoint*)c->n);
+        j.x *= jj; j.y *= jj; j.z *= jj;
+        SP(this, 0x1fc) += j;
         {
-            Vec3 r2(*(Vec3*)c->pt);
-            r2 -= V(this, 0x224);
-            V(this, 0x208) += FUN_004203e0(j, r2);
+            ScenePoint r2(*(ScenePoint*)c->pt);
+            r2 -= SP(this, 0x224);
+            V(this, 0x208) += FUN_004203e0(*(Vec3*)&j, *(Vec3*)&r2);
         }
         if (st != 0) {
             float spd = c->n[1] * c->imp[1]; spd = c->n[0] * c->imp[0] + spd; spd = c->n[2] * c->imp[2] + spd;
