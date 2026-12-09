@@ -211,6 +211,10 @@ void Sky::Render(SkyDevice* device, Camera* camera)
 // hasLens/prev load order, extra dead camera->fov read. Also: moving P/A/B (or A/B, or B) into the loop body = +8 bytes (1449);
 // tx/ty as const, inline (s*prev) twice (+17 bytes), v reused for s/ty, s function-level: all identical code. Orig keeps tx on the
 // FP stack with `fst s` + `fld s` for ty (ours dups s); orig y at [ebp+0x14] (dt slot), v/s/ty at [ebp+0x10] (world slot), ours reversed.
+// 2026-12-08 (iteration 91, ~40 compiles): 549 -> 538 bytes, 58 -> 54 insns by `a = fabsf(n.z)` before `q = eyePosition` and ty before tx
+// (reverses the 12-06 tx/ty order). No gain: a after ToScreen/before Slot38, d.Length hoist, y*s/prev*s operand order, one-expression s, k local, hasLens order, const Vec3& eye, camera->hasLens direct (worse).
+// 2026-12-08 follow-up (~45 more compiles): calls.py shows the same call sequence (only the ScenePoint/Vec3 operator names differ in the dump), and 1-12 Probe() calls at start/mid/loop/end change nothing (not an inline-budget gap; the 4 bytes are the register-swap fallout in the loop prologue).
+// Camera* cam local (top or after prev), extra camera->hasLens in loop, SkyLayer* lay local, dead Camera* in loop, layerCount local: 544-548 (worse); fov local 1445, eye0 copy 1487, ls local 1455 (size worse).
 void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
 {
     int hasLens = camera->hasLens;
@@ -243,8 +247,8 @@ void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
     Vec2 corner;
     corner.x = clip.x - half.x;
     corner.y = clip.y - half.y;
-    Vec3 q = camera->eyePosition;
     float a = fabsf(n.z);
+    Vec3 q = camera->eyePosition;
     Vec3 r = q + direction;
     Vec3 d = r - q;
     float sc = 150.0f / (r - q).Length();
@@ -288,8 +292,8 @@ void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
         if ((BYTE)c > 2) {
             float s = g * l->params[SkyParams::OffsetGain] + 1.0f;
             s = s * l->params[SkyParams::Scale] * 0.5f;
-            float tx = s * prev;
             float ty = s * y;
+            float tx = s * prev;
             P.x = corner.x * l->params[SkyParams::Parallax] + half.x;
             P.y = corner.y * l->params[SkyParams::Parallax] + half.y;
             float ang = phase * l->params[SkyParams::RotationGain];

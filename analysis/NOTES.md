@@ -1879,3 +1879,18 @@ natural code:
   the steering bans cover single-use copies, duplicates, aliases and holders.
 - RaceMode 0x48b080: `int z = 0` declared after the award block and used for the row counter and flags, plus the
   bonus copy, puts count/min in the original's ebx/ebp (743); the flags pushes still fold to `push 0`. Not merged.
+
+## Iteration 91 (2026-12-08): size gaps; a structural fix for GameG7::StartRace
+
+- GameG7::StartRace insdiff --norm 654 -> 88 lines (frame 0x8bc and the callee-saved register map now the
+  original's): case 0 sets `state` first and then `limit` from `r != 0` in its own if/else (VC6 stops threading the
+  two limit=5 jumps); case 3 reads the selection through screen accessors `SelectedClass()`/`SelectedValue()` (one
+  more use of the `&screen59e4` temp flips the whole register map: without them 689 lines); the rally loop's
+  savedStages/savedFirst (locals) are stored after the player loops. One-use Player setters that serialise the
+  new-player stores (80 lines) were not merged. Lead: taking carClass/carValue's address serialises the same stores,
+  so the original may pass those arrays somewhere by address.
+- Probes ruled out the inline budget for Sky::Update (calls match; the 4 bytes come from the this/camera register swap
+  in the loop prologue).
+- No gain: SlotMenu::Frame (one AppendChar hunk), MenuScreen2A8 0x42a210 (byte mask, ~170 forms tried incl. bitfields),
+  0x4a7d30 (FPU control word; only an asm block matched: likely hand-written in the original), T_56b0b0::Update
+  (the helpful named local is single-use).

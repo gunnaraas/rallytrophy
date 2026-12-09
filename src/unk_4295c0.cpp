@@ -339,6 +339,7 @@ extern float DAT_005012f8;             // draw distance
 // (`mov eax,[eax]`, a3 store, [6] load hoisted; 49 bytes differ). It takes ecx, giving the original schedule byte for byte, only
 // while eax (the GetCaps pointer) is still live, e.g. a later `caps[1]` read; dead uses, scopes, ctors, member helpers,
 // refs, forceinline, int return, volatile, memcpy and bitfield-insert forms all stay eax or fold.
+// 2026-12-08 (iteration 91, 5 more compiles, nothing kept): W{DWORD} struct deref copy, `c=(c&0xff)>>2`, `m=*c&0xff; m>>2&1`, `/4&1` all fold (158-159 bytes).
 void MenuScreen2A8::FUN_0042a210(int arg)
 {
     DAT_005012e4 = ((BYTE)*DAT_0056b0ac->GetCaps() >> 2) & 1; // bit 2: render-to-texture support

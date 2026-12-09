@@ -991,6 +991,8 @@ public:
     int unk12c[0x20][2];               // 0x12c: (car class, ...) per entry
     int unk22c;                        // 0x22c
     BYTE unk230[0x24c - 0x230];
+    int SelectedClass() { return unk12c[unk124][0]; }
+    int SelectedValue() { return unk22c; }
 };
 
 class GameG7 {
@@ -1048,6 +1050,7 @@ public:
 // Rung 10 (2026-12-06, Sonnet): restored the 3 dropped 1.00 debug logs ('SetChampionshipUpdate' before race.unk248 = 1, 'set sound track' / 'ok' around the result == -2 exit; bytes and EH map unchanged, 2432 / 1823). Register map of the diff: original this=esi, 1=edi, state=ebp, case-3 i/cars/P=esi/edi/ebx (priority i > cars > P > state); ours state=esi, i=edi, P=ebx, cars=ebp (state outranks them). Not sensitive to state reference count (state = 1 in case 2), a later use of state, limit used after the loop, do-while vs while. 1.00 also keeps state=ebp with this spilled, so it is not a 1.01 edit.
 // Rung 2 (2026-12-06, Sonnet, ~50 compiles): nothing kept. Instruction streams match once registers are masked except that the original stores &trackSelect in a frame slot (lea ebp,[this+N]; mov [esp+N],ebp before LoadRallyData) and reloads it, while ours rematerializes this+N; tracks live from the top / direct trackSelect. / ref / forceinline GetStageCount+LoadRallyData helpers / loop-scoped alias all compile the same or +12 bytes. Also neutral: register keyword, hoisting i/cars/p/j/batch/a/b/result/session, unsigned/long state, for(;;), do-while, limit first. state as short gives 1676 differing but 2448 bytes; signed char 2420 bytes.
 // Rung 3 (2026-12-08, Sonnet, ~12 compiles): nothing kept. Frame gap (original 0x8bc, ours 0x8b4) is the batch-loop counter j: the original keeps j in a slot ([esp+0x40], load/inc/store with batch at [esp+0x20]) and `this` in ebp for the whole stage loop, ours gives ebp to j and reloads this from its slot. Neutral: j hoisted to function scope, unsigned j, ++j, while-form j, decl/init reorder of state/resumed/stage/rally, `(next = state) < limit`.
+// Size gap (2026-12-08, Opus, ~110 compiles): 1823 -> 1563 differing, insdiff --norm 654 -> 78 lines, frame and register map now the original's. Structural, not regalloc: case 0 sets state, then limit by `r != 0` (VC6 no longer threads the limit=5 jumps); case 3 reads the selection through inline SelectedClass/SelectedValue accessors (one more use of the &screen59e4 temp: this=esi, 1=edi, state=ebp, cars=edi as in the original); savedStages/savedFirst stored after the player loops, `first = 1` before GetStageCount, `savedFirst = 1` before `stages += 1 - first`; SetIcon/SetCarClass/SetCarValue inline setters serialise the new-player stores. Left: case 4 computes the stage into esi in the original (eax here, so case 1's tail merges, -4 bytes, everything after shifts); a single-use `int s = trackSelect.curStage; stage = s + 1;` gives it and 40 bytes (eax/ecx/edx scratch choices in the stage loop) but is steering, not merged. Aliasing probe: taking carClass/carValue's address serialises the same stores. No effect: this-use probes, j=i reuse, tracks forms, rally/stage accessors, named local/chained m_localPlayer, SetStage helper. (Merge review 2026-12-08: the one-use SetIcon/SetCarClass/SetCarValue setters are steering in a non-exact function and were NOT merged (80 -> 88 insdiff lines without them; restore, tagged fakematch, only if exact); the SelectedClass/SelectedValue screen accessors are kept as the screen's natural interface: without them 689 lines.)
 // Front-end race start: runs the mode / career / name / car / track screens as a state machine, creates the
 // players and runs every stage of the selected rallies (service area before each pair of stages).
 int GameG7::StartRace()
@@ -1079,12 +1082,12 @@ int GameG7::StartRace()
             if (r == 3) {
                 state = 2;
                 DAT_00501334 = 1;
-                limit = 5;
-            } else if (r != 0) {
-                state = 1;
-                limit = 5;
             } else {
                 state = 1;
+            }
+            if (r != 0) {
+                limit = 5;
+            } else {
                 limit = 4;
             }
             break;
@@ -1117,16 +1120,15 @@ int GameG7::StartRace()
         case 3: {
             int i;
             for (i = 0; i < DAT_00501334;) {
-                G7_Screen59E4* cars = &screen59e4;
-                if (cars->Run((MenuGame*)this, i, 0) == -1) {
+                if (screen59e4.Run((MenuGame*)this, i, 0) == -1) {
                     if (i == 0) {
                         state = 2;
                         break;
                     }
                     i--;
                 } else {
-                    carClass[i] = cars->unk12c[cars->unk124][0];
-                    carValue[i] = screen59e4.unk22c;
+                    carClass[i] = screen59e4.SelectedClass();
+                    carValue[i] = screen59e4.SelectedValue();
                     i++;
                 }
             }
@@ -1197,11 +1199,9 @@ int GameG7::StartRace()
                 first = stage;
                 stages = 1;
             } else {
-                stages = tracks->GetStageCount(rally);
                 first = 1;
+                stages = tracks->GetStageCount(rally);
             }
-            savedStages = stages;
-            savedFirst = first;
             for (i = 0; i < (int)race.m_players.size(); i++) {
                 race.m_players[i]->FUN_004913e0();
                 race.m_players[i]->FUN_00491450();
@@ -1211,12 +1211,14 @@ int GameG7::StartRace()
                 Car* car = race.m_players[i]->car;
                 car->FUN_00465e90(((G7_RaceMode*)&race)->FUN_0048e800(rally, first));
             }
+            savedStages = stages;
+            savedFirst = first;
         } else {
             first = race.unk2c;
             stages = tracks->GetStageCount(rally);
             savedStages = stages;
-            stages += 1 - first;
             savedFirst = 1;
+            stages += 1 - first;
             resumed = 0;
             for (int k = 1; k < rally; k++) {
                 int n = tracks->GetStageCount(k);
