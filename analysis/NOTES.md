@@ -2293,3 +2293,14 @@ natural code:
   the original keeps minutes/10 in a register before the ones idiv; ~16 forms), unk_4ba440's `1.0f / (*p + 0)` (VC6
   keeps len in a register; a `this` alias reaches size but fdiv not fdivr), unk_414750 AddPoint's x*x double temp and
   float-cast compare (natural forms CSE the squares the original recomputes; ~35 forms).
+
+## Iteration 115 (2026-12-09): rung 1 second pass with today's levers, no gain
+
+- Six size-exact near misses (CarLight::Render 11, Tri3::Overlap 14, SnowFall::InitParticles 15, FUN_004b3470 16,
+  SkidMarks::AddSegment 20, FUN_004ad1d0 21) re-tried with volatile members, the call fence, double/accumulated
+  sums and the inline budget: none moved. Their residues are x87 commutative operand order, int load/store placement
+  between x87 ops, and frame-slot numbering; none involves a member reload, a fenced call or an inline helper, so
+  the iteration-112..114 levers do not reach them.
+- FUN_004b3470: `double ratio` + a `static const float one` and `(float)inv` on u.x only reach 6 differing (all
+  steering, not kept). The last three hunks load `u` first in u.z*ap.z, u.y*ap.y, u.x*ac.x: VC6 canonicalises every
+  written order, so the lead is how `u` is produced/typed (a normalised-vector helper returning a value).
