@@ -27,6 +27,7 @@ struct StModelFile {                   // loaded .bmf (0x80 bytes, ctor 0x4af950
     std::vector<void*> v38;            // 0x38
     std::vector<void*> v48;            // 0x48 objects
     float bounds[9];                   // 0x58 .. 0x7c
+    int unk7c;                         // 0x7c (the original frame spaces the three model files 0x80 apart)
 };
 struct StCityLight {                   // 0x16c bytes
     StCityLight(void* src, StTexCache* tc, Sprite* a, Sprite* b); // 0x46eec0

@@ -2024,3 +2024,21 @@ natural code:
 - No gain: WindowRain ctor (zero kept in ebp longer in the original: 3-byte vs 7-byte stores), FUN_004a2270 (two
   identical `return 0` blocks the original keeps apart; parentheses, spellings and helpers all cross-jump),
   StageSoundLoader (this/zero register swap; the Snd() getter closes the size but is steering).
+
+## Iteration 99 (2026-12-09): rung 2 size gaps, three behaviour bugs in Stage::Stage
+
+- Stage::Stage BEHAVIOUR FIXES, each checked in the original: the sky/sun loop walks mf2.v48 (mf2 at [ebp-0x264],
+  the loop reads [ebp-0x218] = +0x4c, the v48 begin; we walked v28), the parts loop calls AddStart when
+  `_strnicmp(name, "start", 5) == 0` (test eax,eax; jne skip; we had it inverted), and the mesh material slots are
+  loaded twice (`mov ecx,[ecx+edx*4]; mov ecx,[ecx]`) before the three 0.25f stores (we wrote into the slot array).
+  insdiff 1249 -> 750 (8649 -> 8628 bytes of 8656): a Progress(label, done, total, phase) helper used at every
+  progress update (argument order computes size before ++i), StModelFile padded to 0x80, block-local `p`, unsigned
+  sky-loop counter, typed material vector, Normalize helper for the light frame.
+- TrackSelectMenu::Setup insdiff 72 -> 0 at the original size (2932 -> 48 differing, slot numbers only): the time
+  digits as named locals `int d = t / 10 % 10; int cs = t & 1;` put t in ebp and the string in ebx as in the
+  original; the old `info == rally` register steer reverted to `r == 0`. Left: the original stores the masked t into
+  t's own home slot (`and ebp,1; mov [esp+0x20],ebp`): t is a memory local modified in place, needs more real uses.
+- CarRain ctor insdiff 108 -> 68 (size 1065 -> 1073 of 1048): per-vertex store groups with one trailing increment
+  statement. RaceMode 0x48b080: a one-use SetPoints setter gives 274 -> 96 at size, rejected as steering (lead).
+- No gain: File::OpenArchiveEntry (ebx pushed at entry in the original; the matched sibling 0x4a5920 sinks it like
+  ours), T_56b0b0::ReleaseSample (sample in ebp through the first loop in the original).

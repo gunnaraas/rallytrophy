@@ -591,6 +591,7 @@ TrackSelectMenu::~TrackSelectMenu()
 // Pass 2 2026-11-13: TC_ASSIGN_PLUS passes the TC_Plus temporary straight to AssignT (original reuses the returned eax, no extra lea): 4716 -> 4672 bytes, 3062 -> 2932 differing, normalised diff 500 -> 86; left: r spill/head reload (frame 0x14c vs 0x150) and k in ebx/pointer in ebp instead of k in memory/pointer in ebx.
 // Pass 1 2026-11-13: `r == 0` in the k loop became `info == rally` (r no longer outranks info, so ebp=r/esi=info as in the original; differing bytes 3415 -> 3062, normalised insn diff 977 -> 500); left: r is not spilled/reloaded at the loop head, k loop keeps k in ebx not memory, frame 0x14c vs 0x150. ~50 variants incl. bool first, r10 hoists, k/ns locals: none better.
 // Iteration 80 (2026-12-08): size gap closed, 4672 -> 4683: the counter step is `r1 = r + 1` (shared with the _itoa argument, kept in a slot) and `r = r1` at the end of the body instead of r++; 2932 -> 2468 differing bytes. Left: original has r in ebp (xor ebp,ebp before the loop, reloaded at the top) and info in esi, mine swaps them (r1 adds weight to r); frame 0x14c vs 0x150, ebp pushed lazily. ~58 variants: info/r/r1 declaration order and position, while/do-while, ri copy, r1 in name/desc/k-loop (all three flip r to ebp but r1 then takes esi), stageBase hoist, rally[r] forms, r=r1 placement: none better. NOT MERGED (merge review 2026-12-08): `r = r1` at the loop end is a duplicate-variable step, steering in a non-exact function; recorded as a lead for when the rest matches.
+// Iteration 99 rung 2 (2026-12-09): size gap closed 4672 -> 4683 and insdiff --norm 72 -> 0 (differing bytes 2932 -> 48, all [esp+X] slot numbers): the time text digits as named locals `int d = t / 10 % 10; int cs = t & 1;` (t then lands in ebp and the string pointer in ebx like the original, which also frees the `r == 0` test: the k==5 check is back to `r == 0`). Left: the original keeps t/d digit temps in slots 0x20/0x24 (below k), mine puts d and cs in the shared slot area; ~100 compiles + 2026-12-09 /FAs pass (~25 more: own `{}` block around the appends, cs in its own block, cs/d order and declaration before t, unsigned types, t = cs): /FAs shows cs shares slot -308 with the inline string-length temp n$62957 and amount1 while the original has two separate slots at -332/-328 above k (k at -324, ours -328); d is register-only. No variant moves cs; scopes of d/cs (function, r loop, k loop), order, char/const types, t &= 1, r1 forms, reference to the time string (worse).
 void TrackSelectMenu::Setup(MenuGame* game)
 {
     if (m_state) {
@@ -641,7 +642,7 @@ void TrackSelectMenu::Setup(MenuGame* game)
             TC_S(info->lengthText[k]).AssignB(DAT_005070b0);
             TC_ASSIGN_PLUS(key, section, "Length")
             info->length[k] = config.GetFloat(key.c_str());
-            if (info == rally && k == 5) {
+            if (r == 0 && k == 5) {
                 info->length[5] = 4.8f;
             }
             TC_ASSIGN_PLUS(key, section, "Time")
@@ -649,8 +650,10 @@ void TrackSelectMenu::Setup(MenuGame* game)
             _itoa(t / 100, number, 10);
             TC_S(info->timeText[k]).AssignB(number);
             TC_S(info->timeText[k]).AppendNC(1, '.');
-            TC_S(info->timeText[k]).AppendNC(1, (char)('0' + t / 10 % 10));
-            TC_S(info->timeText[k]).AppendNC(1, (char)('0' + (t & 1)));
+            int d = t / 10 % 10;
+            int cs = t & 1;
+            TC_S(info->timeText[k]).AppendNC(1, (char)('0' + d));
+            TC_S(info->timeText[k]).AppendNC(1, (char)('0' + cs));
             TC_ASSIGN_PLUS(key, section, "Surface1Type")
             int type1 = config.GetInt(key.c_str());
             TC_ASSIGN_PLUS(key, section, "Surface1Amount")

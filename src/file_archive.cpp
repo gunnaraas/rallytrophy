@@ -150,6 +150,7 @@ int FUN_004a5920(const char* name)
 // setne form of the return. Tried without effect: goto done, do{}while(0) (1254 bytes but 897 differing), for/cond/dowhile
 // slash loops, volatile result, address-taken result, array/struct result, else-arm stores, dead locals, ctor/assign leaf.
 // 2026-12-06 merge review: NOT adopted. `return result != 0;` is a steer (the original returns result itself, mov eax,[result]; ours then emits setne); without it the single-exit form builds 1281 bytes, 926 differing, no gain. Lead: what keeps the 4-pop epilogue shared and ebx pushed at entry in the original.
+// 2026-12-09 (rung 2, ~110 compiles incl. 6 permute rounds; insdiff --norm stays 19): matched sibling FUN_004a5920 sinks push ebx to the slash>0 block too, so the original's entry-level push ebx needs something live/shared outside that block; register keyword, hoisted index/leaf, length-used-later, bool result, two-return and goto forms, loop rewrites: none move it (best 10 lines only with the `!= 0` steer).
 int File::OpenArchiveEntry(const char* name, int mode, int probe)
 {
     int result = 0;

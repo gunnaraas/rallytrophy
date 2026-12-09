@@ -62,6 +62,7 @@ inline void CopyBits(Vec3* dst, const Vec3& src)
 // guard, `while (j--)` vertex loop (the SnowFall/RainEffect form): 482 -> 435 bytes differ, 1065 vs 1048.
 // 2026-11-13: triangleCount stored before vertexCount (original order): 59 -> 55 insns differ, 435 -> 423 bytes. Tried ~35 more: u2/v2 hoisted first (3 pairs, split 4th), EffectVertex* u2/v2 cursors, cursor order permutations (all worse); still differs: frame 8 bytes larger than the original (stack slots), vptr/new-size/state=9 hoisted to the top, spilled u2/v2 cursor stores.
 // 2026-11-16: one full initial-member inline helper and four contiguous store-group helpers are byte-neutral (423 bytes / 55 insns, 1065 vs 1048); no source change adopted.
+// Rung 2 2026-12-09 (~85 compiles): vertex loop rewritten as one store group per vertex (pair of u2/v2 zeros, colour, normal, u, v) with all six cursor increments in one trailing statement per vertex (no per-store increments): insdiff --norm 108 -> 68 lines, 1065 -> 1073 bytes vs 1048, 423 -> 431 bytes differ (insdiff is the better measure); dec [mem] loop tail and the memory-add u2/v2 cursors now appear. Tried and worse: three head pairs + trailing 4th pair (138-154), loop counter forms (for/do/--j), helper-free orders of the add group (68-150), pair position per vertex (hill climb plateau 68). Not the WindowRain pattern: zero already lives in edi (66 edi stores, one imm store, same counts as the original). Remaining: vptr/new-size lea+push hoisted above the zero stores, original keeps a third head pair of u2/v2.
 // Rung 10 2026-12-06 (analysis only, no source change): original loop head stores u2/v2 zeros for vertices 0-2 as three consecutive pairs (cursors kept in [esp+0x28]/[esp+0x10] with add [mem],0x2c), then colour/normal/u/v per vertex with the 4th u2/v2 stores trailing vertices 0 and 1, adds grouped after each vertex; ours merges cursor advances into +0x2c displacements. Prologue: original stores the vptr first and interleaves the two lea of the new size between zero stores (we hoist both ahead of the zeros and sink the vptr).
 CarRain::CarRain(int count)
 {
@@ -121,30 +122,34 @@ CarRain::CarRain(int count)
     DWORD* pColor = &v[0].color;
     int j = count;
     while (j--) {
-        *pColor = 0xffffffff; pColor += 11;
-        pNormal[0] = 0; pNormal[1] = 0; pNormal[2] = 0; pNormal += 11;
-        *pU = 0.25f; pU += 11;
-        *pV = 0.5f; pV += 11;
-        *pU2 = 0; pU2 += 11;
-        *pV2 = 0; pV2 += 11;
-        *pColor = 0xffffffff; pColor += 11;
-        pNormal[0] = 0; pNormal[1] = 0; pNormal[2] = 0; pNormal += 11;
-        *pU = 0.5f; pU += 11;
-        *pV = 0.5f; pV += 11;
-        *pU2 = 0; pU2 += 11;
-        *pV2 = 0; pV2 += 11;
-        *pColor = 0xffffffff; pColor += 11;
-        pNormal[0] = 0; pNormal[1] = 0; pNormal[2] = 0; pNormal += 11;
-        *pU = 0.5f; pU += 11;
-        *pV = 1.0f; pV += 11;
-        *pU2 = 0; pU2 += 11;
-        *pV2 = 0; pV2 += 11;
-        *pColor = 0xffffffff; pColor += 11;
-        pNormal[0] = 0; pNormal[1] = 0; pNormal[2] = 0; pNormal += 11;
-        *pU = 0.25f; pU += 11;
-        *pV = 1.0f; pV += 11;
-        *pU2 = 0; pU2 += 11;
-        *pV2 = 0; pV2 += 11;
+        *pColor = 0xffffffff;
+        pNormal[0] = 0; pNormal[1] = 0; pNormal[2] = 0;
+        *pU = .25f;
+        *pV = .5f;
+        *pU2 = 0;
+        *pV2 = 0;
+        pColor += 11; pNormal += 11; pU += 11; pV += 11; pU2 += 11; pV2 += 11;
+        *pU2 = 0;
+        *pV2 = 0;
+        *pColor = 0xffffffff;
+        pNormal[0] = 0; pNormal[1] = 0; pNormal[2] = 0;
+        *pU = .5f;
+        *pV = .5f;
+        pColor += 11; pNormal += 11; pU += 11; pV += 11; pU2 += 11; pV2 += 11;
+        *pU2 = 0;
+        *pV2 = 0;
+        *pColor = 0xffffffff;
+        pNormal[0] = 0; pNormal[1] = 0; pNormal[2] = 0;
+        *pU = .5f;
+        *pV = 1.0f;
+        pColor += 11; pNormal += 11; pU += 11; pV += 11; pU2 += 11; pV2 += 11;
+        *pU2 = 0;
+        *pV2 = 0;
+        *pColor = 0xffffffff;
+        pNormal[0] = 0; pNormal[1] = 0; pNormal[2] = 0;
+        *pU = .25f;
+        *pV = 1.0f;
+        pColor += 11; pNormal += 11; pU += 11; pV += 11; pU2 += 11; pV2 += 11;
     }
     }
     unk8 = 0;
