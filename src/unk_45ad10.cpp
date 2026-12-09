@@ -322,54 +322,6 @@ extern int DAT_0050145c;
 float DAT_00509418;                    // 0x509418: Car+0x1380
 float DAT_0050941c;                    // 0x50941c: Car+0x137c
 
-// x87 transform of the vector *point by the 3x3 part of *matrix (row vectors) plus *trans, written to *result. The
-// original is an inline function with an assembler body: its argument temporaries live in stack slots.
-inline void W5_Xform(const float* matrix, const float* point, float* result, const float* trans)
-{
-    __asm {
-        mov ecx, point
-        mov edx, matrix
-        mov eax, result
-        mov ebx, trans
-        fld dword ptr [ecx]
-        fmul dword ptr [edx]
-        fld dword ptr [ecx]
-        fmul dword ptr [edx+4]
-        fld dword ptr [ecx]
-        fmul dword ptr [edx+8]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+16]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+20]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+24]
-        fxch st(2)
-        faddp st(5), st
-        faddp st(3), st
-        faddp st(1), st
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+32]
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+36]
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+40]
-        fxch st(2)
-        faddp st(5), st
-        faddp st(3), st
-        faddp st(1), st
-        fxch st(2)
-        fadd dword ptr [ebx]
-        fxch st(1)
-        fadd dword ptr [ebx+4]
-        fxch st(2)
-        fadd dword ptr [ebx+8]
-        fxch st(1)
-        fstp dword ptr [eax]
-        fstp dword ptr [eax+8]
-        fstp dword ptr [eax+4]
-    }
-}
-
 inline float W5_PassFloat(float v)
 {
     return v;
@@ -396,7 +348,7 @@ struct W5_Body {
     BYTE unk1fc[0x214 - 0x1fc];
     float dt;                          // 0x214
     BYTE unk218[0x224 - 0x218];
-    float centre[3];                   // 0x224
+    Vec3 centre;                       // 0x224: centre of mass
     void FUN_0041c010();               // 0x41c010: integrate / clear forces
     void FUN_0041c540();               // 0x41c540
     void FUN_0041c390();               // 0x41c390
@@ -1420,6 +1372,28 @@ void Car::FUN_0045b900(int dt)
 }
 
 
+// Vector copies between a Vec3 and a float[3] (the Vec3 side is read/written through its pointer, as the original
+// does for the body position).
+static inline void W5_Copy(float* d, const Vec3& s) { d[0] = s.x; d[1] = s.y; d[2] = s.z; }
+static inline void W5_Set(Vec3& d, const float* s) { d.x = s[0]; d.y = s[1]; d.z = s[2]; }
+
+// Squared length (VC6 orders the terms itself; this grouping gives z, x, y, the original has x, z, y).
+static inline float W5_LengthSq(const Vec3& v) { return v.y * v.y + (v.z * v.z + v.x * v.x); }
+
+// Dot product, summed z, y, x.
+static inline float W5_Dot(const Vec3& a, const Vec3& b) { return a.y * b.y + a.z * b.z + a.x * b.x; }
+
+// The force f applied at the world point p: added to the body force, and (f x (p - centre)) to the torque.
+static inline void W5_AddForceAt(W5_Body* b, const Vec3& f, const Vec3& p)
+{
+    Vec3 arm;
+    W6_AddTo(b->force, f);
+    arm.x = p.x - b->centre.x;
+    arm.y = p.y - b->centre.y;
+    arm.z = p.z - b->centre.z;
+    *(Vec3*)b->torque += FUN_004203e0(f, arm);
+}
+
 #define V ((W5_Car*)this)
 
 // NONMATCHING: RALLYTROPHY 0x45bc20
@@ -1438,6 +1412,7 @@ void Car::FUN_0045b900(int dt)
 // Tried 2026-10-31 re-pass (257->246 insns): the original sums wheel radii as (r3+r2+r1)+r0 from four loaded locals (the draft summed r0..r3 in a different rounding order); also tried prologue int-copy of dt, Vec3 decl orders, torque field-wise add, volatile/pointer n counter loops (no gain). Still differs: n/loop counters and posp/rotp spilled to frame in original, EH state 3 persistent Vec3s, Xform temp slots.
 // 2026-12-06 (rung 10, Sonnet, ~75 compiles): 1523 -> 1505 differing bytes at 2002. Kept: W5_Xform parameter order (matrix first; 24 orders tried, 8 give 1509), saved[] stored in the original's order 1,0,3,2 (24 orders tried). Findings: dropping both pointer locals (b->rot / b->position everywhere) reproduces the original's frame homes (n and loop count in slots, edx/esi spilled right after the savedPos copy) but costs +4 bytes and 1608 differing; posp/rotp const/volatile/plain grid: only volatile rotp keeps 2002; drag as one in-place Vec3 (copy ctor then *=k, k expression x3, helper) makes VC6 store k to a slot (1575-1628, 1983-1988 bytes); arm/arm2 as Vec3(...) temporaries inside the cross call reproduce the original's pushes-before-arm-stores order (insn ratio .729 -> .747) but cost 70-95 bytes; Vec3 typed position/savedPos, W5_Scale/W5_Dot helpers, Dot as statements, rate store forms (plain, *1.0f, double, volatile) all no gain (original's `fld rate; fstp DAT` never produced; PassFloat inlines to an int copy). v100.py twin matches except offsets: no debug logs here.
 // Pass 2026-11-16 (245->242 insns, 1964->1986 of 2002): drag built as Vec3 drag(drag0.x*k, drag0.y*k, drag0.z*k) from a copy (k stays in a register as the original); tried PassFloat/volatile centre stores, arm field-wise, expression k, volatile n/i: no gain.
+// 2026-12-08 (rung 3, Opus, ~100 compiles): 1505 -> 276 differing bytes at 2002 (frame and EH states now match). No pointer locals (b->rot/b->position CSEs are the compiler's), drag a function-level Vec3 scaled in place, wp2 inside the speed block, both force-at-point sites one inline W5_AddForceAt (arm declared before the force add, f passed as the operator* temporary), vel copy-constructed, savedPos/position copied through W5_Copy/W5_Set (position via its pointer, savedPos direct), delta = savedPos copy -= position, Dot rows as Vec3 refs (row 0 through the rot CSE), centre copied out and back through a Vec3. The function is at its inline budget: any extra inline site (Scale, AeroFactor, centre +=, first-component temp in AddTo) turns a torque/force add into a call. Open: rate store fld/fstp (and gravity ctor store order), Xform param stores hoisted above the radius sum (radius loads rebased on this+0x1070), drag/normalise x scaled as fld st(0); fmul x, squared-length term order x,z,y, down tail (fstp st(4) then * speed2), block-2 param store order, centre copy-in scheduled early.
 void Car::PhysicsStep(float dt)
 {
     W5_Body* b = V->body;
@@ -1448,15 +1423,10 @@ void Car::PhysicsStep(float dt)
     V->saved[0] = b->in14c[0];
     V->saved[3] = b->in14c[3];
     V->saved[2] = b->in14c[2];
-    Vec3* posp = (Vec3*)b->position;
-    float* volatile rotp = b->rot;
-    V->savedMat = *(W5_Mat*)rotp;
-    V->savedPos[0] = b->position[0];
-    V->savedPos[1] = posp->y;
-    V->savedPos[2] = posp->z;
+    V->savedMat = *(W5_Mat*)b->rot;
+    W5_Copy(V->savedPos, *(Vec3*)b->position);
     b->dt = dt;
     Vec3& force = *(Vec3*)b->force;
-    Vec3& torque = *(Vec3*)b->torque;
     force += gravity;
     int i;
     {
@@ -1467,14 +1437,12 @@ void Car::PhysicsStep(float dt)
             }
         }
         if (n == 4) {
-            force += gravity * 0.5f;
+            W6_AddTo(b->force, gravity * 0.5f);
         }
     }
     Vec3 wp;
-    Vec3 vel;
-    vel.x = b->velocity[0]; vel.y = b->velocity[1]; vel.z = b->velocity[2];
-    Vec3 wp2;
-    float speed2 = vel.x * vel.x; speed2 = vel.z * vel.z + speed2; speed2 = vel.y * vel.y + speed2;
+    Vec3 vel(*(Vec3*)b->velocity);
+    float speed2 = W5_LengthSq(vel);
     float e;
     {
         float q0 = V->wheel[0].radius, q1 = V->wheel[1].radius, q2 = V->wheel[2].radius, q3 = V->wheel[3].radius;
@@ -1484,33 +1452,40 @@ void Car::PhysicsStep(float dt)
         e = (float)ex;
     }
     {
-        W5_Xform(rotp, (const float*)&V->dragPoint, (float*)&wp, (const float*)posp);
-        Vec3 drag0 = *(Vec3*)&b->rot[4];
-        float k = -(e * V->dragScale * speed2);
-        Vec3 drag(drag0.x * k, drag0.y * k, drag0.z * k);
-        force += drag;
-        Vec3 arm(wp.x - b->centre[0], wp.y - b->centre[1], wp.z - b->centre[2]);
-        torque += FUN_004203e0(drag, arm);
+        const float* matrix = b->rot;
+        const float* point = (const float*)&V->dragPoint;
+        float* result = (float*)&wp;
+        const float* trans = b->position;
+        W6_XFORM_ADD();
     }
+    Vec3 drag = *(Vec3*)&b->rot[4];
+    float k = -(e * V->dragScale * speed2);
+    drag.x *= k;
+    drag.y *= k;
+    drag.z *= k;
+    W5_AddForceAt(b, drag, wp);
     if (speed2 > 1.0f) {
-        float sq = vel.x * vel.x; sq = vel.z * vel.z + sq; sq = vel.y * vel.y + sq;
-        float inv = 1.0f / (float)sqrt(sq);
+        Vec3 wp2;
+        float inv = 1.0f / (float)sqrt(W5_LengthSq(vel));
         vel.x = vel.x * inv;
         vel.y = vel.y * inv;
         vel.z = vel.z * inv;
         float down;
         {
-            float d0 = vel.z * b->rot[2] + vel.y * b->rot[1] + vel.x * b->rot[0];
-            float d1 = vel.z * b->rot[6] + vel.y * b->rot[5] + vel.x * b->rot[4];
-            float d2 = vel.z * b->rot[10] + vel.y * b->rot[9] + vel.x * b->rot[8];
+            float d0 = W5_Dot(vel, *(Vec3*)b->rot);
+            float d1 = W5_Dot(vel, *(Vec3*)&b->rot[4]);
+            float d2 = W5_Dot(vel, *(Vec3*)&b->rot[8]);
             float sc = V->damage * 0.4f + 1.0f;
             down = (d2 * V->aero.z * d2 + d1 * V->aero.y * d1 + d0 * V->aero.x * d0) * sc * speed2;
         }
-        W5_Xform(rotp, (const float*)&V->downPoint, (float*)&wp2, (const float*)posp);
-        Vec3 arm2(wp2.x - b->centre[0], wp2.y - b->centre[1], wp2.z - b->centre[2]);
-        const Vec3& f = vel * -down;
-        force += f;
-        torque += FUN_004203e0(f, arm2);
+        {
+            const float* matrix = b->rot;
+            const float* point = (const float*)&V->downPoint;
+            float* result = (float*)&wp2;
+            const float* trans = b->position;
+            W6_XFORM_ADD();
+        }
+        W5_AddForceAt(b, vel * -down, wp2);
     }
     ApplySuspensionForces();
     b->FUN_0041c010();
@@ -1527,17 +1502,15 @@ void Car::PhysicsStep(float dt)
     FUN_004581f0();
     V->airborne = b->FUN_0041ca70(V->query, 0);
     if (V->airborne) {
-        Vec3 delta = *(Vec3*)V->savedPos;
-        delta.x -= posp->x;
-        delta.y -= posp->y;
-        delta.z -= posp->z;
+        Vec3 delta(*(Vec3*)V->savedPos);
+        delta -= *(Vec3*)b->position;
         b->FUN_0041ef60(this, V->stage, 1);
         b->in14c[0] = V->saved[0];
         b->in14c[1] = V->saved[1];
         b->in14c[2] = V->saved[2];
         b->in14c[3] = V->saved[3];
-        *posp = *(Vec3*)V->savedPos;
-        *(W5_Mat*)rotp = V->savedMat;
+        W5_Set(*(Vec3*)b->position, V->savedPos);
+        *(W5_Mat*)b->rot = V->savedMat;
         b->FUN_0041c390();
         b->FUN_0041c540();
         b->FUN_0041c220(V->stepA, V->stepB);
@@ -1545,12 +1518,17 @@ void Car::PhysicsStep(float dt)
             delta.x *= 0.05f;
             delta.y *= 0.05f;
             delta.z *= 0.05f;
-            *posp += delta;
-            float cy = b->centre[1];
-            float cz = b->centre[2];
-            b->centre[0] += delta.x;
-            b->centre[1] = cy + delta.y;
-            b->centre[2] = cz + delta.z;
+            *(Vec3*)b->position += delta;
+            Vec3 centre; // the centre of mass moves with the body (copied out and back, as the original)
+            centre.x = b->centre.x;
+            centre.y = b->centre.y;
+            centre.z = b->centre.z;
+            centre.x += delta.x;
+            centre.y += delta.y;
+            centre.z += delta.z;
+            b->centre.x = centre.x;
+            b->centre.y = centre.y;
+            b->centre.z = centre.z;
         }
     } else {
         b->FUN_0041c220(V->stepA, V->stepB);
@@ -2112,13 +2090,14 @@ void Car::FUN_0045da60(float a)
 
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration. The pair is only emitted
 // when the translation unit instantiates the STL statics (the other functions of this file do); with the static
-// initialiser above the compiler numbers them _$E27 / _$E26 in this merged file.
+// initialiser above the compiler numbers them _$E26 / _$E25 in this merged file (the numbers move with the reference-bound
+// temporaries of the whole file: PhysicsStep binding none since 2026-12-08 took them from 27/26 to 26/25).
 
 // FUNCTION: RALLYTROPHY 0x45da90
-// SYMBOL: _$E27
+// SYMBOL: _$E26
 typedef void Generated_45da90();
 
 // FUNCTION: RALLYTROPHY 0x45dab0
-// SYMBOL: _$E26
+// SYMBOL: _$E25
 typedef void Generated_45dab0();
 

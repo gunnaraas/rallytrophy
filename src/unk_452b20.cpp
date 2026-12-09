@@ -670,6 +670,24 @@ inline void H_Normalize1(float* v)
     float inv = 1.0f / len; v[0] = v[0] * inv; v[1] = (1.0f / len) * v[1]; v[2] = (1.0f / len) * v[2];
 }
 
+// Same scaling with the squares summed x, z, y (part2020) and z, y, x (part2024).
+inline void H_NormalizeXZY(float* v)
+{
+    float s = v[0] * v[0];
+    s = v[2] * v[2] + s;
+    s = v[1] * v[1] + s;
+    float len = (float)sqrt(s);
+    v[0] = v[0] * (1.0f / len); v[1] = (1.0f / len) * v[1]; v[2] = (1.0f / len) * v[2];
+}
+inline void H_NormalizeZYX(float* v)
+{
+    float s = v[2] * v[2];
+    s = v[1] * v[1] + s;
+    s = v[0] * v[0] + s;
+    float len = (float)sqrt(s);
+    v[0] = v[0] * (1.0f / len); v[1] = (1.0f / len) * v[1]; v[2] = (1.0f / len) * v[2];
+}
+
 // NONMATCHING: RALLYTROPHY 0x453940
 // Logic complete (5010 of 5036 bytes; 3310 differing bytes). The trunk and hood angles now match the target's register
 // Pass 2026-11-13: insdiff lines 489->229, size 5077->4994 (orig 5036): H_Normalize tail as v[0]*(1/len), (1/len)*v[1], (1/len)*v[2] (indicators match; H_Normalize1 keeps inv local for v[0]); part2020/2024 build the difference as block-local H_V3 dir2 = B - A (result written in place, no copy into a function-scope dir); part2020 A first then A.x -= t before A.z. Still differs: A/B frame offsets (orig A=-0x50, B=-0x40 with 4-byte gap; a pad subclass did not help), sum-chain scheduling (mov/faddp order), hood m[9] = -m[6] reload (fstp;fld;fchs), the first Normalize1 extra fld st(0).
@@ -678,6 +696,7 @@ inline void H_Normalize1(float* v)
 // the 12-byte frame/rotation-local displacement, three inline normalisations, and offset-add operand order.
 // Tried 2026-10-30 night: 336->282 insns via A/B declared B-first and the second dir via a dir2 temp copy (adds the original's extra 12-byte frame slot, but also an extra copy: 5064 vs 5036 bytes); dummy locals, dir-first, loc/d swap, acc/w reorders did nothing; still differs: hole above loc, inlined normalise schedule, x/y order of lenSq.
 // 2026-12-05 (math.h f-wrapper sweep): cosf/sinf/sqrtf/powf over 13 sites (all, singles, greedy): best 3298 -> 3297 bytes but insdiff 229 -> 245; not kept.
+// 2026-12-08 (rung 3): part2020/2024 normalise via H_NormalizeXZY/ZYX (tail now fmul st,st(1) like the original), A copied and A.x -= t before B (fld hoisted after A.x copy): insdiff 364 -> 355 lines, 3298 -> 3297 bytes, size 4994 -> 5002 (orig 5036). Size gap is frame layout: the original frame is 0x11c (ours 0x110); loc sits at -0x64, w at -0x5c, d at -0x88 (disp32 refs, ~27 bytes) with a 20-byte unreferenced hole; a 16-byte pad subclass for A/loc reproduced A=-0x50/B=-0x40 but not the rest (steering, dropped); function-scope dir for the second block adds a copy (+53 bytes). Hood m[9] fstp;fld;fchs reload still open.
 void Car::FUN_00453940(float k)
 {
     H_Car* V = (H_Car*)this;
@@ -951,19 +970,13 @@ scaled:
         if (V->part2020) {
             H_Part* q = V->part2020;
             H_Vec A(q->pos);
-            H_Vec B(q->pos);
             A.x -= t;
+            H_Vec B(q->pos);
             A.z = q->boxMin;
             B.z = q->boxMax;
             A.y = A.y - loc.y * 0.024f;
             H_V3 dir2 = B - A;
-            float lp = dir2.x * dir2.x;
-            lp = dir2.z * dir2.z + lp;
-            lp = dir2.y * dir2.y + lp; // original: (x*x + z*z) + y*y
-            float inv = 1.0f / (float)sqrt(lp);
-            dir2.x = dir2.x * inv;
-            dir2.y = dir2.y * inv;
-            dir2.z = dir2.z * inv;
+            H_NormalizeXZY(&dir2.x);
             *(H_V3*)&q->matrix.m[8] = dir2;
             H_Cross(&up.x, &dir2.x, &q->matrix.m[0]);
             H_Cross(&dir2.x, &V->part2020->matrix.m[0], &V->part2020->matrix.m[4]);
@@ -972,20 +985,14 @@ scaled:
         }
         if (V->part2024) {
             H_Part* q = V->part2024;
-            H_Vec B(q->pos);
             H_Vec A(q->pos);
-            A.z = q->boxMin;
             A.x -= t;
+            H_Vec B(q->pos);
+            A.z = q->boxMin;
             B.z = q->boxMax;
             A.y = A.y - loc.y * 0.024f;
             H_V3 dir2 = B - A;
-            float lq = dir2.z * dir2.z;
-            lq = dir2.y * dir2.y + lq;
-            lq = dir2.x * dir2.x + lq; // original: (z*z + y*y) + x*x on the dir slots
-            float inv = 1.0f / (float)sqrt(lq);
-            dir2.x = dir2.x * inv;
-            dir2.y = dir2.y * inv;
-            dir2.z = dir2.z * inv;
+            H_NormalizeZYX(&dir2.x);
             *(H_V3*)&q->matrix.m[8] = dir2;
             H_Cross(&up.x, &dir2.x, &q->matrix.m[0]);
             H_Cross(&dir2.x, &V->part2024->matrix.m[0], &V->part2024->matrix.m[4]);

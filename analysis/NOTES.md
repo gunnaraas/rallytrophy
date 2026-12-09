@@ -1732,3 +1732,18 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
 - Open leads (no natural form found): the original keeps a pointer local in memory across calls where ours keeps it
   in a register (ConvertImageFormat `src`, CarObject ctor's material iterator, StageScene::LoadEffect `kind`): only
   `volatile` or an alias reproduces it, which is steering.
+
+## Iteration 82 (2026-12-08): pointer locals that the original never had
+
+- Car::PhysicsStep 1505 -> 276 differing at its size: the volatile `rotp` and the `posp` local were the first
+  divergence. The original keeps b->rot and b->position as compiler CSE temps (spilled), so removing hand-made
+  pointer locals gave the original frame and EH states. Check other functions for pointer locals the source never
+  needed (the same held for Screen1378::Slot3: dropping `self = this` and `race = net` removed spill slots).
+- PhysicsStep sits exactly at VC6's inline budget: one more inline site turns a later force/torque add into a call.
+  When an inline helper unexpectedly stays out of line, count the function's inline expansions.
+- Dropping a reference-bound temporary (`const Vec3& f = ...`) renumbers the file's `_$E` static-initialiser symbols.
+- A plane offset as a named `PlaneD(point, normal)` helper and Sub() results fed straight to X87Cross gave
+  ColModel 0x41a890 the original's size (327 -> 239).
+- Rejected as steering (recorded): a one-use `Snd()` accessor for DAT_0056b0b0 (LoadSoundFiles size gap closed)
+  and a redundant `tr = tris + i` re-assignment (ColModel 0x419f30 size gap closed). Both are leads: the original
+  reloads the global/member at those points.
