@@ -2370,3 +2370,17 @@ natural code:
   VC6's operand order to the original's `fld local; fmul member`; accumulated sums z, y, x.
 - No gain: Mat4Local::Multiply (ebp frame, likely hand asm like its Mat4 neighbours), U40A850Prop::Fn (volatile i
   gives 214 lines, steering), Car::ProcessContacts (original loads look alias-blocked behind stores).
+
+## Iteration 120 (2026-12-09): rung 3 + two near misses, one exact
+
+- T_56b0b0::ReleaseSample 0x499340 EXACT: register ranking again. On top of the iteration-118 size-exact variant (head
+  cached in a local, Remove expanded in place), `int refs = --sample->refs;` before `Sample* result = sample;` gives
+  the decrement temp one more source reference and VC6 ranks it into edi like the original. Both pieces fakematch.
+- ParallelShadow::ProjectMeshes 0x471ab0: insdiff 234 -> 201 (1126 -> 1110 differing), natural: face indexed per
+  iteration, the vertex counters incremented in the original's order, EmitVertex taking the WORD index.
+- AIDriver::FUN_0049e3d0: 1731 -> 1667 differing (unk48.y store after side.y as in the original); a one-use
+  `following` temp re-pairs the arms (86 insdiff lines) but is steering, not merged.
+- NetRace::ServiceNetwork: steered variant 1898/1898 bytes, 164 differing, 10 lines (do/while(0) around the chat
+  block for the zero register, NameKey value copy, int temps for BYTE fields, messages[20]); its natural part alone
+  is worse (144 vs 124 lines), so the source is unchanged.
+- StageGrid::FillCells: diag sum accumulated (1 byte). WinMain setup: still 1 byte (the empty-list jle target).

@@ -848,8 +848,9 @@ void ParallelShadow::RenderToTexture(ShadowCaster* lead)
 
 
 // Adds a caster vertex to the output mesh unless its remap slot already holds an index.
-inline WORD EmitVertex(WORD* slot, ShadowVertex* src)
+inline WORD EmitVertex(WORD vi, ShadowVertex* src)
 {
+    WORD* slot = &g_shadowRemap[vi];
     WORD n = *slot;
     if (n == 0xffff) {
         n = (WORD)g_shadowVertexBase;
@@ -872,8 +873,8 @@ inline WORD EmitVertex(WORD* slot, ShadowVertex* src)
         q = dd.y * g_shadowAxes.vy + q;
         q = dd.x * g_shadowAxes.vx + q;
         g_shadowVertexOut->v = q + 0.5f;
-        g_shadowVertexOut++;
         g_shadowVertexCount++;
+        g_shadowVertexOut++;
         g_shadowVertexBase++;
     }
     return n;
@@ -892,6 +893,7 @@ inline WORD EmitVertex(WORD* slot, ShadowVertex* src)
 // 2026-12-06 merge review: NOT adopted. The 1072 state needs `((ShadowMeshNodeRaw*)node)->Size()` (a cast of the typed node to the hand raw view; begin ? end-begin : 0); without that cast the WORD i0 / idx[k] form alone is 1122, worse than 1093. Lead: the original's count helper is the `begin ? end - begin : 0` ternary, not std::vector::size().
 // 2026-12-09 (rung 2, ~90 compiles): size 1770 -> 1788 (= original), insdiff --norm 279 -> 227, 1093 -> 1071 differing. `for (i = 0; ...)` (the dead i = 0 store makes the At() argument a literal and gives the original's join before the loop test: count in a slot, no threaded begin==0 exit) + `WORD i0 = idx[0]` with v1/v2/remap slots read from idx[1]/idx[2] + count through the raw node view (as the 2026-12-06 note). Header ShadowMeshNode swaps (own vector class with size()/operator[]/MeshCount) and typed size()/MeshCount() all gave 1797-1811 bytes; count helpers (inline/forceinline/ref/out-param), reversed arms, empty(), raw-all node, literal At(0), z/int zero vars: no gain. Left: register map (original obj edi, list esi, i ebp; ours ebx/edi/esi), the three EmitVertex tails (vertex counters: original loads/increments g_shadowVertexCount and Base separately).
 // Merge review 2026-12-09: the `((ShadowMeshNodeRaw*)node)->Size()` cast (1788 = size, insdiff 227) stays rejected as a pun of the typed node; merged the typed ternary `count = node->meshes.begin() ? node->meshes.end() - node->meshes.begin() : 0` with `for (i = 0; ...)` and `WORD i0` / idx[1], idx[2] re-reads: 1785 bytes, insdiff 279 -> 234.
+// 2026-12-09 (iteration 120, rung 3b, ~120 compiles): 1785 -> 1791 bytes (orig 1788), insdiff --norm 234 -> 201, 1126 -> 1110 differing. Kept (all natural): face indexed `f = &table->faces[i][j]` instead of f++ (1126 -> 1041; the original keeps f in a slot, cp in ebp), `g_shadowVertexCount++` before `g_shadowVertexOut++` in EmitVertex (234 -> 215), EmitVertex takes the WORD vertex index (`and reg,0xffff` before the remap lookup like the original; 215 -> 201). Not helped: volatile Count/Base/Out (header probes: 1768-1955 bytes, 211-543 insdiff), all 48 spellings of the v0 plane sum (VC6 canonicalises; accumulated `q = a; q = b + q;` gives the original x,y,z order but the x/y operand order inside terms stays swapped, 238), cp declared late / for-init comma / cp from f per iteration, f/cp/idx fully indexed, `count : i` / default-i-then-override / separate zero var (push ebp not reproduced), unsigned/int i0, post-increment Base. Left: loop head (original keeps zero in ebp for At(0), the begin test and the i store; ours pushes literals), plane operand order for x/y terms, counter groups (original reloads the second counter after the first store).
 void ParallelShadow::ProjectMeshes(ShadowCaster* obj)
 {
     unsigned i = 0;
@@ -914,7 +916,8 @@ void ParallelShadow::ProjectMeshes(ShadowCaster* obj)
         memset(g_shadowRemap, 0xff, nv * 2);
         WORD* idx = mesh->indices;
         ShadowVertex* verts = mesh->vertices;
-        for (unsigned j = 0; j < nf; j++, f++, cp += 8, idx += 3) {
+        for (unsigned j = 0; j < nf; j++, cp += 8, idx += 3) {
+            ShadowFace* f = &table->faces[i][j];
             float dn = f->nz * LightRow(2).z + f->ny * LightRow(2).y + f->nx * LightRow(2).x;
             if (!(*(unsigned*)&dn & 0x80000000)) {
                 continue;
@@ -948,9 +951,9 @@ void ParallelShadow::ProjectMeshes(ShadowCaster* obj)
                     goto skip;
                 }
             }
-            n0 = EmitVertex(&g_shadowRemap[i0], v0);
-            n1 = EmitVertex(&g_shadowRemap[idx[1]], v1);
-            n2 = EmitVertex(&g_shadowRemap[idx[2]], v2);
+            n0 = EmitVertex(i0, v0);
+            n1 = EmitVertex(idx[1], v1);
+            n2 = EmitVertex(idx[2], v2);
             *g_shadowIndexOut++ = n0;
             *g_shadowIndexOut++ = n1;
             *g_shadowIndexOut++ = n2;
