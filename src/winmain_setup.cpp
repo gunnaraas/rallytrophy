@@ -3,6 +3,7 @@
 // Returns whether the saved device, adapter and display mode (including refresh
 // rate and anti-aliasing) are still available, selecting them if so.
 // NONMATCHING: RALLYTROPHY 0x4a2270
+// Now 461/461 bytes, 1 differing (a jle target): see the 2026-12-09 iteration 118 line below. Older note:
 // 452/461 bytes: the original keeps separate epilogues for "!found" (shared with an empty adapter list) and for
 // "no adapter matched"; ours merges them into one. Also eax/ecx for the sound pointer and mov ebp,edx order.
 // Tried: nested if(found), else-branch, guard (!found || count <= 0), guarded do/while, return found.
@@ -22,6 +23,11 @@
 // distinct in the original but both fold to xor eax,eax). Tried: goto fail with the label inside the early if, while/else/break-out loop forms,
 // constant-folding spellings of 0 on the early and the miss return ((int)false, i-i, found&0, found, !found ...), dead stores before either
 // return, forceinline Fail() helpers on either/both returns; all merge again (or change the miss return value: found^1, j<0 give 4 lines but wrong size).
+// 2026-12-09 (iteration 118, rung 3b, ~50 compiles): 461/461, 265 -> 1 differing byte (insdiff 9 -> 1 line). The adapter loop as
+// `for (;;) { if (j >= count) return 0; ... j++; }` (test at the top, third return site) keeps the early inline epilogue and the miss clone
+// apart, giving the original size; only the rel8 of the count<=0 jle differs (original jumps back to the early epilogue, ours to the miss clone).
+// Same 1 byte with break+return 0 after, do/while(true), goto, bool/braced returns, !(j<count); folding the count test into the early
+// check, an explicit count<=0 exit, do/while or if-guarded do/while, `count <= j`, j declared first all give other sizes or diffs.
 // original: FUN_004a2270
 // 2026-12-09 (merge check): `return (0);` (redundant parentheses, the iteration-95 lever) on the early return, the miss return or both: no change (451/265, 9 lines).
 int FUN_004a2270(void)
@@ -36,10 +42,10 @@ int FUN_004a2270(void)
             DAT_0056b988 = i;
         }
     }
-    if (!found) {
-        return 0;
-    }
-    for (int j = 0; j < DAT_0056b968.m_count; j++) {
+    if (!found) return 0;
+    int j = 0;
+    for (;;) {
+        if (j >= DAT_0056b968.m_count) return 0;
         if (!memcmp(DAT_0056b968[j].adapter->GetGuid(), &DAT_0056b8c8.adapter, sizeof(GUID))) {
             int width = DAT_0056b8c8.width;
             int height = DAT_0056b8c8.height;
@@ -62,6 +68,6 @@ int FUN_004a2270(void)
             }
             return found != 0;
         }
+        j++;
     }
-    return 0;
 }

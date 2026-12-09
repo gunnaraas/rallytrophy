@@ -2337,3 +2337,22 @@ natural code:
   16 lines; a natural spelling of "assign inside each arm" is the lead.
 - ConvertImageFormat 0x4ab010: fmt0 loop body equals the original with the pointer advanced in the for-step (341 ->
   340). ColModel ctor: no gain (the second new[] size is CSE'd by ours, recomputed by the original).
+
+## Iteration 118 (2026-12-09): rung 3 second pass (least-tried), two exact
+
+- Config::ParseString 0x405670 EXACT: two discarded `m_entries.size()` calls before the first throw (fakematch, the
+  same inline-budget ballast as Config::Validate) leave the second throw's filename temp an out-of-line assign().
+  One call does nothing; two after the erase/loop give the size but not the bytes; three cut too much.
+- SpecialsMask 0x4b3050 EXACT. New lever, **reference-count ranking**: VC6 ranks register candidates by source
+  reference counts before it merges identical tails. Six `mask |= bit` statements made mask win ebx; the original's
+  layout has five (kind 1 shares the inner-sphere `or`), so mask lives on the stack and `end` gets ebx. Fakematch
+  pieces: no `end` local (loop reads m_end), `goto hit` into the shared `or`, and `k = kind - 1; if (k == 0) goto
+  hit; switch (k) { case 1: }` for the original's dec/je/dec/jne. When the original spills a variable ours keeps in a
+  register, count its references.
+- FUN_004a2270 (WinMain setup): 461/461, 265 -> 1 differing byte, natural: the adapter loop with the count test at the
+  top (`for (;;) { if (j >= count) return 0; ... j++; }`) keeps the early epilogue apart. Left: the jle for an empty
+  list jumps to the miss clone, the original to the early epilogue.
+- T_56b0b0::ReleaseSample 0x499340: 58 -> 21 insdiff lines, natural single exit through `Sample* result` (sample in ebp
+  like the original). Steered variant (local head, Remove expanded) is size-exact at 16 lines; left: the dec temp in edi.
+- No gain: File::OpenArchiveEntry (the original pushes ebx at entry, ours inside the slash block), RespBody::Respond
+  (the sqrt block and loop-1 flag if/else reproduce locally but shift later hunks; induction-pointer bases differ).

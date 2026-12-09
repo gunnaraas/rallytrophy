@@ -17,38 +17,48 @@
 // 2026-12-09 rung 2 (~90 compiles, no gain, insdiff --norm stays 58, 385 bytes): 49 loop-form pairs (idx/ref/ptr/!=/
 // reversed/++i/declared-outside), plain/inline/forceinline ClearVoices helpers (160-175 lines, worse), DropRef inline
 // for the first part, refs as local, data as local, `Sample* s = sample` result-variable forms; none put sample in ebp.
+// 2026-12-09 iteration 118 (rung 3b, ~55 compiles): the single-exit form `Sample* result = sample; if (--result->refs <= 0)
+// { ... result = 0; } return result;` (result holds the sample in ebp like the original's `mov eax,ebp` before the jg)
+// moves 385 -> 404 bytes, 357 -> 199 differing, insdiff --norm 58 -> 21 (kept, natural). With additionally a local
+// `head = m_samples.m_head`, a `for (node = head; ...)` find and Remove expanded in place (compare with the local head
+// in ebp): 402 bytes (original size), 56 differing, 16 insdiff lines, only left: the dec temp (`mov edi,[ebp+14]; dec edi`,
+// push edi at entry; ours edx) and its store before `mov eax,ebp`, and pop order from that. Not kept (expanded
+// Remove is steering, function not exact). Tried for the edi temp, no change: int refs locals (--/-1/-=), i/j declared at
+// function scope or shared with refs, result before the null test, `result && --result->refs`, loop-1 helper
+// DropRef forceinline (378), Sample* const/ref/register copies, milesMemory branch order, local `data`.
 // Drops one reference; frees the sample when none remain. Returns the sample
-// if it is still referenced, otherwise 0.
+// if it is still referenced, otherwise 0 (one exit through `result`).
 // original: T_56b0b0::ReleaseSample
 Sample* T_56b0b0::ReleaseSample(Sample* sample)
 {
     if (!sample) {
         return 0;
     }
-    if (--sample->refs > 0) {
-        return sample;
-    }
-    if (sample->milesMemory) {
-        AIL_mem_free_lock(sample->data);
-    } else {
-        operator delete(sample->data);
-    }
-    for (unsigned i = 0; i < m_voices.size(); i++) {
-        if (m_voices[i].sample == sample) {
-            m_voices[i].sample = 0;
+    Sample* result = sample;
+    if (--result->refs <= 0) {
+        if (result->milesMemory) {
+            AIL_mem_free_lock(result->data);
+        } else {
+            operator delete(result->data);
         }
-    }
-    for (unsigned j = 0; j < m_voices3D.size(); j++) {
-        if (m_voices3D[j].sample == sample) {
-            m_voices3D[j].sample = 0;
+        for (unsigned i = 0; i < m_voices.size(); i++) {
+            if (m_voices[i].sample == sample) {
+                m_voices[i].sample = 0;
+            }
         }
+        for (unsigned j = 0; j < m_voices3D.size(); j++) {
+            if (m_voices3D[j].sample == sample) {
+                m_voices3D[j].sample = 0;
+            }
+        }
+        ObjectList<Sample*>::Node* node = m_samples.Find(sample);
+        if (node) {
+            delete node->data;
+            m_samples.Remove(node);
+        }
+        result = 0;
     }
-    ObjectList<Sample*>::Node* node = m_samples.Find(sample);
-    if (node) {
-        delete node->data;
-        m_samples.Remove(node);
-    }
-    return 0;
+    return result;
 }
 
 // Compiler-generated functions emitted by this function (STL / implicit members).
