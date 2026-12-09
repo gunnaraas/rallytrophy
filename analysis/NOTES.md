@@ -1991,3 +1991,22 @@ natural code:
 - No gain: ParallelShadow::Prepare (x-term load order in four sums, push/pop placement).
 - Process: try_variants.py WIPES its RT_TRY_DIR; one agent pointed it at the workspace root and lost the workspace
   (LOOP.md wording fixed: a new empty subfolder).
+
+## Iteration 97 (2026-12-09): rung 1 structure — a behaviour bug and an insdiff fix
+
+- tools/insdiff.py used difflib.unified_diff, whose SequenceMatcher has autojunk on: in long listings it treats
+  frequent instruction lines as junk and misaligns near-identical blocks (Car 0x453940's two part blocks read 402
+  lines where the real count is 78). Now SequenceMatcher(autojunk=False), like calls.py and twins.py. Counts from
+  before 2026-12-09 01:00 are not comparable with later ones on long functions.
+- ColBody::Collide BEHAVIOUR FIX: both list appends did `tail = t; if (head) tail->next = t;` (t->next = t, the list
+  never linked past its head). The original links `if (!head) head = t; else tail->next = t; tail = t;` (its +0x14
+  stores never write a register into its own node). insdiff 1202 -> 789 (size 3423 -> 3383) with the structural
+  method: literal `return 0` exits, sph/pl declared after the head test (EH state 5), x87 locals before nested ifs in
+  the box test, member-wise hit records, `int touch = dd <= rr`, and the old `Vec3 dead` steering local removed.
+- Car::FUN_00453940 insdiff 144 -> 78 (5032 of 5036): the dir2 row stored element by element instead of through an
+  `*(H_V3*)&m[8]` cast copy (the cast made VC6 recompute the address), `A.x -= t` after the A/B copies, redundant
+  parentheses for fmul operand order, `w` built in place so wb lives in w.z's slot (fixes the loc/w slot swap open
+  since iteration 85). The size-exact variant without the w change has 752 differing bytes / 82 lines.
+- SweepQuery::Cast: ScenePoint retype + SweepSphereEdge declaration: call targets now the original's, bytes unchanged.
+- Rejected at merge: GameG8 RunService (one-use helper: 393 -> 180 lines, but steering for a partial gain; StartRace
+  runs a different service sequence). Lead: one more `this` use at rally-loop depth gives the original's register map.

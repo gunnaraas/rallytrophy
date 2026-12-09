@@ -50,7 +50,34 @@ inline void Xform(float* result, const float* point, const float* matrix, const 
     }
 }
 
-static __forceinline bool In(float a, float b, float lo, float hi) { return a >= lo && b <= hi; }
+// Adds the edge e to the lower or upper corner of the box, per component, by the sign bit of e
+// (the same helper as Car::FUN_004581f0's in unk_4581f0.cpp).
+inline void Extend(const Vec3& e, Vec3& mn, Vec3& mx)
+{
+    unsigned int sign = 0x80000000;
+    unsigned int sx = *(unsigned int*)&e.x;
+    float a = e.x;
+    if (sign & sx) { float t = a; t = t + mn.x; mn.x = t; } else { float t = a; t = t + mx.x; mx.x = t; }
+    unsigned int sy = *(unsigned int*)&e.y;
+    float b = e.y;
+    if (sign & sy) { float t = b; t = t + mn.y; mn.y = t; } else { float t = b; t = t + mx.y; mx.y = t; }
+    unsigned int sz = *(unsigned int*)&e.z;
+    float c = e.z;
+    if (sign & sz) { float t = c; t = t + mn.z; mn.z = t; } else { float t = c; t = t + mx.z; mx.z = t; }
+}
+
+// Outcode of a vertex against the six box planes, cached in the vertex's flag word (0x100 = computed).
+static inline unsigned int VertMask(TVert* v, const CPlane* pl)
+{
+    unsigned int c = v->pad;
+    if (c == 0) {
+        c = CPMask::Mask(&pl[0].n.x, &v->x);
+        v->pad = c | 0x100;
+    } else {
+        c &= 0x3f;
+    }
+    return c;
+}
 
 #define NEG(f) (*(unsigned int*)&(f) & 0x80000000)
 
@@ -63,14 +90,15 @@ static __forceinline bool In(float a, float b, float lo, float hi) { return a >=
 // 2026-11-04: EH stores/calls now identical to the original: sph is a CPlane (sph.d = bp[9] is kept), Tri3 has an empty ctor/dtor + Init() so ta/tb are states 15/16 declared before the loop, pt is a ScenePoint (operator+ = 0x419f00 ScenePoint), `if (head == 0) return 0;` before the model pass. Remaining: frame 0x170 vs 0x178 (result/cnt/t slot reuse), epilogue/register roles.
 // Tried 2026-11-01 re-pass: overlap test as `a >= lo && b <= hi` through a forceinline In() (752->751, +13 bytes); the original preloads the second vertex value (fld tv4->y; fld tv6->y; jb pops it) which no helper signature, temp pair, double args, & or ! forms reproduced; ey/ez chains (original hoists fld ey before the sign test, mov ecx,[ey]) unchanged by float/unsigned temps; x87 mnemonic streams otherwise agree.
 // 2026-12-06 (agent t2, ~45 compiles, not kept unless noted): kept `nHits = 0; if (b == 0) return nHits; int result = 0;` (2810 -> 2806 bytes, size equal). Not kept: literal `return 0` on every exit + flat while loop + `if (head == 0) return 0;` (3410 bytes; same code as nested form); literal early exits + late `int result` after Init (3463 bytes, +40, but then both ehvec_dtor calls and the early b==0 epilogue line up with the original: the original returns result only at the end, from a spilled zero at [ebp-0x104]); wrapping pl/sph in an inner scope (3385 bytes; dtor lands before the head test but the final dtor disappears); `Vec3& AX = ax` alias, `const Vec3& tn = t->n` hoist, head/tail decl moves (no effect or worse). Open: the original keeps the entry zero in eax and &ax in edi (lea edi,[ecx+0x20]) and `t` in the dead q slot [ebp+8] with &t->n in ebx; ours puts the zero in edx.
+// 2026-12-09 (loop 97, rung 1, structural, ~75 compiles): insdiff --norm 1472 -> 1131 lines (size 3423 -> 3383, 2806 -> 2915 bytes: the size moved, judge by lines). BEHAVIOUR FIX: both list appends did `tail = t; tail->next = t` (t->next = t, a self-loop); now `if (head == 0) head = t; else tail->next = t; tail = t;` as the original (pass 1 duplicates `tail = t` into both arms). Structure now as the original: literal `return 0` exits, sph then pl declared after the head test (EH 5 -> ehvec), `int result` after HashMap::Init, `mx = mn` before the ex selects, ey/ez through the Extend helper of unk_4581f0.cpp (sign word + loaded edge; a plain `a + mn.x` body is 1239), box test as preloaded x87 locals `yb`/`ya` in nested ifs (as TriCollector::Contact 0x419770), mask pass with a VertMask() helper (same as 0x41d7d0's Mask) iterating `scan` and relinking a saved `cur`, plane d as `pt.x * n.x + ...` (gives the original's n.z-first loads), `int touch = dd <= rr` (setle, as 0x419770), memberwise hit stores (a Vec3 `hit->pt = cp` made three strength-reduced hit pointers), `tn = &t->n` (ebx as the original), for loops with `t = t->next, gen++`, `result = 2` before `nHits = cnt`. CPMask::Mask / Tri3::Init are 0x41ba60 / 0x4b5920 (CarBody::PlaneMask / CShape::Init): names only. Left (register map, not structure): edi holds &pos where the original keeps &ax (so the entry zero lands in edx and the plane code differs); the first-loop `it` gets ebx where the original spills it to [ebp+8]; in the main loop t wins edi and m is spilled (biased +4) where the original spills t to [ebp+8] and keeps m in edi (a probe without the six `hit->tri = t` stores flips it; e-key, w0..w2, loop-form, copy-variable, decl-order variants do not). Not kept: ScenePoint/POD copies of t->c (EH state 0x11 / hoisted), Vec3& or float* alias for ax (spilled), by-value ScenePoint sphere helper (not inlined), unsigned index loop (jbe), two-return VertMask (c spilled).
+// Merge review 2026-12-09: the old `Vec3 dead;` steering local (EH state 8) removed: insdiff --norm (autojunk off, fixed tool) 825 -> 789 without it, base was 1202. The list-append self-loop fix verified against the original (no `mov [reg+0x14],reg` self store).
 int ColBody::Collide(TriCollector* q, int unused)
 {
     CBox* b = box;
     nHits = 0;
     if (b == 0) {
-        return nHits;
+        return 0;
     }
-    int result = 0;
     float* bp = b->mn;
     Vec3 ex = ax;
     Vec3 ey = ay;
@@ -86,145 +114,122 @@ int ColBody::Collide(TriCollector* q, int unused)
     ez.y = (bp[5] - bp[2]) * ez.y;
     ez.z = (bp[5] - bp[2]) * ez.z;
     Xform(&mn.x, bp, &ax.x, &pos.x);
-    mx.x = mn.x;
-    float sx = mn.x + ex.x;
-    if (NEG(ex.x)) mn.x = sx; else mx.x = sx;
-    mx.y = mn.y;
-    float sy = mn.y + ex.y;
-    if (NEG(ex.y)) mn.y = sy; else mx.y = sy;
-    mx.z = mn.z;
-    float sz = mn.z + ex.z;
-    if (NEG(ex.z)) mn.z = sz; else mx.z = sz;
-    if (NEG(ey.x)) mn.x = ey.x + mn.x; else mx.x = ey.x + mx.x;
-    if (NEG(ey.y)) mn.y = ey.y + mn.y; else mx.y = ey.y + mx.y;
-    if (NEG(ey.z)) mn.z = ey.z + mn.z; else mx.z = ey.z + mx.z;
-    if (NEG(ez.x)) mn.x = ez.x + mn.x; else mx.x = ez.x + mx.x;
-    if (NEG(ez.y)) mn.y = ez.y + mn.y; else mx.y = ez.y + mx.y;
-    if (NEG(ez.z)) mn.z = ez.z + mn.z; else mx.z = ez.z + mx.z;
+    mx = mn;
+    if (NEG(ex.x)) mn.x = mn.x + ex.x; else mx.x = mn.x + ex.x;
+    if (NEG(ex.y)) mn.y = mn.y + ex.y; else mx.y = mn.y + ex.y;
+    if (NEG(ex.z)) mn.z = mn.z + ex.z; else mx.z = mn.z + ex.z;
+    Extend(ey, mn, mx);
+    Extend(ez, mn, mx);
 
     // keep the triangles whose box overlaps the body's box
     CTri* head = 0;
     CTri* tail = 0;
-    CTri** it = (CTri**)q->hits.begin();
-    CTri** end = (CTri**)q->hits.end();
-    if (it != end) {
-        do {
+    for (CTri** it = (CTri**)q->hits.begin(); it != (CTri**)q->hits.end(); it++) {
             CTri* t = *it;
-            unsigned short s = t->sel;
-            TVert** tv = (TVert**)t->v;
-            if (In(tv[(s >> 6) & 3]->y, tv[(s >> 4) & 3]->y, mn.y, mx.y)
-                && In(tv[(s >> 2) & 3]->x, tv[s & 3]->x, mn.x, mx.x)
-                && In(tv[(s & 0xc00) >> 10]->z, tv[(s >> 8) & 3]->z, mn.z, mx.z)) {
-                *(int*)t->v[0] = 0;
-                *(int*)t->v[2] = 0;
-                *(int*)t->v[1] = 0;
-                *t->e[1] = 0;
-                *t->e[0] = 0;
-                *t->e[2] = 0;
-                t->next = 0;
-                tail = t;
-                if (head != 0) {
-                    tail->next = t;
-                } else {
-                    head = t;
+            unsigned int s = t->sel;
+            float yb = t->v[(s >> 4) & 3]->y;
+            float ya = t->v[(s >> 6) & 3]->y;
+            if (ya >= mn.y && yb <= mx.y) {
+                float xb = t->v[s & 3]->x;
+                float xa = t->v[(s >> 2) & 3]->x;
+                if (xa >= mn.x && xb <= mx.x) {
+                    float zb = t->v[(s >> 8) & 3]->z;
+                    float za = t->v[(s >> 10) & 3]->z;
+                    if (za >= mn.z && zb <= mx.z) {
+                        t->v[0]->pad = 0;
+                        t->v[2]->pad = 0;
+                        t->v[1]->pad = 0;
+                        *t->e[1] = 0;
+                        *t->e[0] = 0;
+                        *t->e[2] = 0;
+                        t->next = 0;
+                        if (head == 0) {
+                            head = t;
+                            tail = t;
+                        } else {
+                            tail->next = t;
+                            tail = t;
+                        }
+                    }
                 }
             }
-            it++;
-        } while (it != end);
-        if (head != 0) {
+    }
+    if (head == 0) {
+        return 0;
+    }
+    {
             CPlane sph;
             CPlane pl[6];
             ScenePoint pt;
-            Vec3 dead;
             Xform(&sph.n.x, bp + 6, &ax.x, &pos.x);
             sph.d = bp[9];
             pt = *(ScenePoint*)&(bp[2] * az) + *(ScenePoint*)&pos;
             pl[0].n = az;
-            pl[0].d = pl[0].n.x * pt.x + pl[0].n.y * pt.y + pl[0].n.z * pt.z;
+            pl[0].d = pt.x * pl[0].n.x + pt.y * pl[0].n.y + pt.z * pl[0].n.z;
             pt = *(ScenePoint*)&(bp[5] * az) + *(ScenePoint*)&pos;
             pl[1].n = -az;
-            pl[1].d = pl[1].n.x * pt.x + pl[1].n.y * pt.y + pl[1].n.z * pt.z;
+            pl[1].d = pt.x * pl[1].n.x + pt.y * pl[1].n.y + pt.z * pl[1].n.z;
             pt = *(ScenePoint*)&(bp[0] * ax) + *(ScenePoint*)&pos;
             pl[2].n = ax;
-            pl[2].d = pl[2].n.x * pt.x + pl[2].n.y * pt.y + pl[2].n.z * pt.z;
+            pl[2].d = pt.x * pl[2].n.x + pt.y * pl[2].n.y + pt.z * pl[2].n.z;
             pt = *(ScenePoint*)&(bp[3] * ax) + *(ScenePoint*)&pos;
             pl[3].n = -ax;
-            pl[3].d = pl[3].n.x * pt.x + pl[3].n.y * pt.y + pl[3].n.z * pt.z;
+            pl[3].d = pt.x * pl[3].n.x + pt.y * pl[3].n.y + pt.z * pl[3].n.z;
             pt = *(ScenePoint*)&(bp[1] * ay) + *(ScenePoint*)&pos;
             pl[4].n = ay;
-            pl[4].d = pl[4].n.x * pt.x + pl[4].n.y * pt.y + pl[4].n.z * pt.z;
+            pl[4].d = pt.x * pl[4].n.x + pt.y * pl[4].n.y + pt.z * pl[4].n.z;
             pt = *(ScenePoint*)&(bp[4] * ay) + *(ScenePoint*)&pos;
             pl[5].n = -ay;
-            pl[5].d = pl[5].n.x * pt.x + pl[5].n.y * pt.y + pl[5].n.z * pt.z;
+            pl[5].d = pt.x * pl[5].n.x + pt.y * pl[5].n.y + pt.z * pl[5].n.z;
 
             // keep the triangles not entirely outside one of the planes
-            CTri* cur = head;
+            CTri* scan = head;
             head = 0;
             tail = 0;
-            do {
-                unsigned int c0 = *(unsigned int*)cur->v[0];
-                if (c0 == 0) {
-                    c0 = CPMask::Mask(&pl[0].n.x, &cur->v[0]->x);
-                    *(unsigned int*)cur->v[0] = c0 | 0x100;
-                } else {
-                    c0 &= 0x3f;
-                }
-                unsigned int c1 = *(unsigned int*)cur->v[1];
-                if (c1 == 0) {
-                    c1 = CPMask::Mask(&pl[0].n.x, &cur->v[1]->x);
-                    *(unsigned int*)cur->v[1] = c1 | 0x100;
-                } else {
-                    c1 &= 0x3f;
-                }
-                c0 &= c1;
-                unsigned int c2 = *(unsigned int*)cur->v[2];
-                if (c2 == 0) {
-                    c2 = CPMask::Mask(&pl[0].n.x, &cur->v[2]->x);
-                    *(unsigned int*)cur->v[2] = c2 | 0x100;
-                } else {
-                    c2 &= 0x3f;
-                }
-                CTri* next = cur->next;
-                c0 &= c2;
-                if (c0 == 0) {
+            while (scan != 0) {
+                CTri* cur = scan;
+                unsigned int c = VertMask(scan->v[0], pl);
+                c &= VertMask(scan->v[1], pl);
+                c &= VertMask(scan->v[2], pl);
+                scan = scan->next;
+                if (c == 0) {
                     cur->next = 0;
-                    tail = cur;
-                    if (head != 0) {
-                        tail->next = cur;
-                    } else {
+                    if (head == 0) {
                         head = cur;
+                    } else {
+                        tail->next = cur;
                     }
+                    tail = cur;
                 }
-                cur = next;
-            } while (cur != 0);
+            }
 
             if (head == 0) {
-                return result;
+                return 0;
             }
             ColModel* model = box->model;
             model->Transform(&ax.x, &pos.x);
             model->ClearInts();
             DAT_00508510.Init();
+            int result = 0;
             Tri3 ta, tb;
             CHit* hit = hits;
             CTri* mt = (CTri*)model->tris;
             int nTris = model->nTris;
-            CTri* t = head;
             int cnt = 0;
             int gen = 1;
-            do {
+            for (CTri* t = head; t != 0; t = t->next, gen++) {
+                CTri* m = mt;
                 const float* v0 = &t->v[0]->x;
                 const float* v1 = &t->v[1]->x;
                 const float* v2 = &t->v[2]->x;
-                ta.Init(v0, v1, v2, &t->n.x, t->d);
-                CTri* m = mt;
-                int n = nTris;
-                if (n != 0) {
-                    do {
+                const Vec3* tn = &t->n;
+                ta.Init(v0, v1, v2, &tn->x, t->d);
+                for (int n = nTris; n != 0; n--, m++) {
                         float rr = (m->r + t->r) * (m->r + t->r);
                         float dx = t->c[0] - m->c[0], dy = t->c[1] - m->c[1], dz = t->c[2] - m->c[2];
                         float dd = dz * dz + dy * dy + dx * dx; // original sums z,y then x
-                        if (*(int*)&dd <= *(int*)&rr) {
+                        int touch = *(int*)&dd <= *(int*)&rr;
+                        if (touch) {
                             const float* w0 = &m->v[0]->x;
                             const float* w1 = &m->v[1]->x;
                             const float* w2 = &m->v[2]->x;
@@ -234,24 +239,36 @@ int ColBody::Collide(TriCollector* q, int unused)
                                 if (*m->e[0] != gen && ta.EdgeDist(w0, w1, &cp.x, &nrm.x) < DAT_004e1348) {
                                     *m->e[0] = gen;
                                     hit->tri = t;
-                                    hit->pt = cp;
-                                    hit->n = t->n;
+                                    hit->pt.x = cp.x;
+                                    hit->pt.y = cp.y;
+                                    hit->pt.z = cp.z;
+                                    hit->n.x = tn->x;
+                                    hit->n.y = tn->y;
+                                    hit->n.z = tn->z;
                                     hit++;
                                     cnt++;
                                 }
                                 if (*m->e[1] != gen && ta.EdgeDist(w1, w2, &cp.x, &nrm.x) != DAT_004e1348) {
                                     *m->e[1] = gen;
                                     hit->tri = t;
-                                    hit->pt = cp;
-                                    hit->n = t->n;
+                                    hit->pt.x = cp.x;
+                                    hit->pt.y = cp.y;
+                                    hit->pt.z = cp.z;
+                                    hit->n.x = tn->x;
+                                    hit->n.y = tn->y;
+                                    hit->n.z = tn->z;
                                     hit++;
                                     cnt++;
                                 }
                                 if (*m->e[2] != gen && ta.EdgeDist(w2, w0, &cp.x, &nrm.x) != DAT_004e1348) {
                                     *m->e[2] = gen;
                                     hit->tri = t;
-                                    hit->pt = cp;
-                                    hit->n = t->n;
+                                    hit->pt.x = cp.x;
+                                    hit->pt.y = cp.y;
+                                    hit->pt.z = cp.z;
+                                    hit->n.x = tn->x;
+                                    hit->n.y = tn->y;
+                                    hit->n.z = tn->z;
                                     hit++;
                                     cnt++;
                                 }
@@ -259,42 +276,47 @@ int ColBody::Collide(TriCollector* q, int unused)
                                 if (DAT_00508510.Find((unsigned int)m, (int)t->e[0]) == 0 && tb.EdgeDist(v0, v1, &cp.x, &nrm.x) < DAT_004e1348) {
                                     DAT_00508510.Insert((unsigned int)m, (int)t->e[0]);
                                     hit->tri = t;
-                                    hit->pt = cp;
-                                    hit->n = t->n;
+                                    hit->pt.x = cp.x;
+                                    hit->pt.y = cp.y;
+                                    hit->pt.z = cp.z;
+                                    hit->n.x = tn->x;
+                                    hit->n.y = tn->y;
+                                    hit->n.z = tn->z;
                                     hit++;
                                     cnt++;
                                 }
                                 if (DAT_00508510.Find((unsigned int)m, (int)t->e[1]) == 0 && tb.EdgeDist(v1, v2, &cp.x, &nrm.x) < DAT_004e1348) {
                                     DAT_00508510.Insert((unsigned int)m, (int)t->e[1]);
                                     hit->tri = t;
-                                    hit->pt = cp;
-                                    hit->n = t->n;
+                                    hit->pt.x = cp.x;
+                                    hit->pt.y = cp.y;
+                                    hit->pt.z = cp.z;
+                                    hit->n.x = tn->x;
+                                    hit->n.y = tn->y;
+                                    hit->n.z = tn->z;
                                     hit++;
                                     cnt++;
                                 }
                                 if (DAT_00508510.Find((unsigned int)m, (int)t->e[2]) == 0 && tb.EdgeDist(v2, v0, &cp.x, &nrm.x) < DAT_004e1348) {
                                     DAT_00508510.Insert((unsigned int)m, (int)t->e[2]);
                                     hit->tri = t;
-                                    hit->pt = cp;
-                                    hit->n = t->n;
+                                    hit->pt.x = cp.x;
+                                    hit->pt.y = cp.y;
+                                    hit->pt.z = cp.z;
+                                    hit->n.x = tn->x;
+                                    hit->n.y = tn->y;
+                                    hit->n.z = tn->z;
                                     hit++;
                                     cnt++;
                                 }
                             }
                         }
-                        m++;
-                        n--;
-                    } while (n != 0);
                 }
-                t = t->next;
-                gen++;
-            } while (t != 0);
+            }
             if (cnt != 0) {
-                nHits = cnt;
                 result = 2;
+                nHits = cnt;
             }
             return result;
-        }
     }
-    return result;
 }

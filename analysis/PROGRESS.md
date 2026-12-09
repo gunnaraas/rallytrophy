@@ -32,6 +32,7 @@ file (queue and log), and leaves `python3 -I tools/match.py` fully passing.
 
 ## Log
 
+- 2026-12-09 (loop iteration 97, rung 1 structural, 2 Sonnet + 2 Opus): ColBody::Collide BEHAVIOUR FIX (list append self-loop) and insdiff 1202 -> 789; Car::FUN_00453940 144 -> 78; SweepQuery::Cast original call targets; GameG8 RunService rejected (steering). tools/insdiff.py: autojunk off (it misaligned long listings).
 - 2026-12-09 (loop iteration 96, rung 1 near misses, 5 Sonnet + 1 Opus): CarBody::Integrate EXACT (ScenePoint copy ctor), ColModel::ColModel 0x41a890 EXACT (alias lifetime, decl order, block scope). T_56b0b4::Poll 180 -> 18, Car::FUN_004581f0 106 -> 83. No gain: PrintWide (x87 register-variable slots, Opus), ParallelShadow::Prepare.
 - 2026-12-09 (loop iteration 95, rung 2, 6 Sonnet): size-exact: PrintWide (782, 9 bytes left; redundant parentheses steer VC6), Car::FUN_004581f0 (923, insdiff 112 -> 32), TraceNodeSweep 153 -> 147. Rejected: CarEmitterC::Render ternary (steering). No gain: SpecialsMask, SkySampleBilinear.
 - 2026-12-08 (loop iteration 94, ScenePoint lever, 6 Sonnet): FUN_004b3dd0 EXACT. AIDriver 0x49d970 insdiff 542 -> 339 (loop index reuse). Original call targets now in AIDriver 0x49ffa0, RainEffect::Update, Car::UpdateWheelContact (151 -> 147). ShadowUpdater::Update: no gain (original asm transform).
