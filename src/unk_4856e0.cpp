@@ -99,7 +99,7 @@ public:
 };
 
 // FUNCTION: RALLYTROPHY 0x485bb0
-// A volatile running store preserves the target's LoadOverlays receiver setup order; exact 456-byte match.
+// The volatile running store preserves the target's LoadOverlays receiver setup order; exact 456-byte match.
 RaceMode::RaceMode()
 {
     unk240 = 0;
@@ -120,7 +120,7 @@ RaceMode::RaceMode()
     m_bars = 0;
     m_cursor = 0;
     m_localPlayer = 0;
-    *(volatile int*)&running = 0;
+    running = 0;
     held = 0;
     m_image = 0;
     LoadOverlays();
@@ -1213,7 +1213,7 @@ void RaceMode::FUN_00488690()
 
 
 // FUNCTION: RALLYTROPHY 0x4890e0
-// The volatile read of running keeps the cdecl stack pop ahead of the load (scheduling barrier).
+// The read of the volatile running keeps the cdecl stack pop ahead of the load.
 // Draws the pre-race waiting screen: a status line in the middle (waiting for
 // players / start) and the player list. Returns whether the start can proceed.
 int RaceMode::FUN_004890e0(int unused)
@@ -1236,7 +1236,7 @@ int RaceMode::FUN_004890e0(int unused)
             }
         } else {
             label = FUN_00405380(0x11e);
-            if (*(volatile int*)&DAT_00501450->running) {
+            if (DAT_00501450->running) {
                 ready = 1;
             }
         }

@@ -146,8 +146,11 @@ enum {
 // One Miles sample handle (0x14 bytes).
 struct Voice {
     HSAMPLE handle;      // 0x0 (H3DSAMPLE for 3D voices)
-    int unk4;            // 0x4
-    int active;          // 0x8
+    // 0x4, 0x8: written on the Miles thread (OnSampleEnd clears active, PlayNextSpeech(1) from it sets both). volatile:
+    // each store stays in source order (PlayNextSpeech's active/unk4 before the start push, Play3D's active before the
+    // handle load, AllocateVoices' template init) and Stop/Stop3D test a fresh load.
+    volatile int unk4;   // 0x4
+    volatile int active; // 0x8
     SoundSource* owner;  // 0xc
     Sample* sample;      // 0x10: sample last bound to the handle
 };
@@ -383,7 +386,9 @@ public:
     HSTREAM m_stream;                    // 0x140
     int m_streamVolume;                  // 0x144
     Sample* m_speech[0x44];              // 0x148
-    int m_speechPriority;                // 0x258
+    // 0x258: guarded by m_lock, which PlayNextSpeech takes on the Miles thread. volatile: StopSpeech's clear stays
+    // after the queue flush, before the unlock's push (a plain store is scheduled below it).
+    volatile int m_speechPriority;
     std::deque<SpeechItem> m_speechQueue; // 0x25c
     int m_volume;                        // 0x28c
     int m_volumeDirty;                   // 0x290

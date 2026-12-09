@@ -1126,7 +1126,8 @@ public:
     struct RaceCamera* m_camera;       // 0x34
     int unk38;                         // 0x38
     int m_time;                        // 0x3c
-    int running;                       // 0x40: started: set once tick counter reaches 10 and unk44 is set; ends the intro
+    volatile int running;              // 0x40: started: set once tick counter reaches 10 and unk44 is set; ends the intro
+                                       // volatile: every mode's ctor/Reset/Slot4/Update and the start polls order it as a fresh load/store
     int unk44;                         // 0x44
     int held;                          // 0x48: with running clear it keeps the clock from advancing
     int frozen;                        // 0x4c: not simulating: gates the stage update
@@ -1418,7 +1419,7 @@ public:
     void FUN_00484100();
     void DrawMessages();               // 0x483f60
 
-    int unk844;                        // 0x844
+    volatile int unk844;               // 0x844: host's state; written by OnMessage on the DirectPlay thread
     int unk848;                        // 0x848
     int m_host;                        // 0x84c
     int unk850;                        // 0x850

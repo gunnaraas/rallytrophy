@@ -24,6 +24,11 @@ static inline float& At(Matrix& m, int r, int c) { return m.m[r][c]; }
 // position (with adjacent swaps), reorder.py, random store shuffles (one reached 84 bytes only by an unnatural order),
 // init list for the six scalar stores (moves them before the deque: 320). Behaviour identical (same stores).
 // Merge review 2026-12-09: the accessor is merged as a file-local `At(m, r, c)` (same 515/100/10): adding Matrix::operator() to include/sound.h breaks three exact functions in other files (LoadConfig 0x411600, SnowFall::SnowFall 0x474c50, FUN_004a2440: the same trio a ConfigVector copy ctor broke in iteration 103).
+// 2026-12-09 (iteration 113, rung 7, ~15 compiles): volatile m_speechPriority (include/sound.h) puts its -1 store right
+// after rep stos (100 -> 50 differing); zeroing m_speech with a plain loop is then better than memset (50 -> 38, insdiff
+// 10 -> 2 lines). Left: `mov ecx,esi` for Startup() lands before the velocity stores, not before matrix row 1. It goes
+// right before the first matrix row written WITHOUT At(): rows 1-3 + diagonal plain (the original's spot) drops the
+// inline budget below ~8 At() calls (521 bytes); rows 3 + diagonal plain give 20 differing (mixed spellings, not kept).
 // original: T_56b0b0::T_56b0b0
 T_56b0b0::T_56b0b0()
 {
@@ -33,7 +38,9 @@ T_56b0b0::T_56b0b0()
     m_disabled = true;
     m_stream = 0;
     m_streamVolume = 100;
-    memset(m_speech, 0, sizeof(m_speech));
+    for (int i = 0; i < 0x44; i++) {
+        m_speech[i] = 0;
+    }
     m_speechPriority = -1;
     At(m_listener, 0, 1) = At(m_listener, 0, 2) = At(m_listener, 0, 3) = 0.0f;
     At(m_listener, 0, 0) = 1.0f;

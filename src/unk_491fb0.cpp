@@ -163,7 +163,7 @@ void RaceSession::PickBestPlayer()
 // FUNCTION: RALLYTROPHY 0x495080
 void RaceSession::DrawCountdown(RaceMode* mode)
 {
-    int active = *(volatile int*)&mode->running;
+    int active = mode->running;
     if (active) {
         int time = mode->m_time;
         if (time >= 1000) {

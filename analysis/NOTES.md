@@ -2254,3 +2254,24 @@ natural code:
   slot-label loop, 1.01 calls RefreshSlots). Car::PhysicsStep: 1.01 edited only the drag-site torque add
   (`fld torque.x; fadd [cross]`), the downforce site keeps the 1.00 order: the two sites need different source and a
   shared inline helper cannot give both.
+
+## Iteration 113 (2026-12-09): volatile members, round two (Play3D, QueueSpeech exact; 38 casts removed)
+
+- **include/sound.h:** Voice::active and Voice::unk4 volatile (OnSampleEnd and PlayNextSpeech run on the Miles thread;
+  every original access is a fresh load/store in source order), T_56b0b0::m_speechPriority volatile (guarded by
+  m_lock, taken by PlayNextSpeech on the Miles thread; StopSpeech's clear stays before the unlock push). NOT volatile:
+  Voice::owner (Play and OnSampleEnd keep it in a register), Voice::sample (volatile breaks Play and RemoveSource).
+  Result: Play3D 0x499770 EXACT (12 -> 0, no steering), QueueSpeech 0x49a680 EXACT (494 -> 0: volatile priority, a
+  scalar `Sample* sample` local with the SpeechItem built before push_back, and the iteration-103 one-use pop_front
+  helper, now tagged fakematch), ctor 0x4983a0 100 -> 38 (plain zero loop for m_speech instead of memset). All 23
+  volatile casts in sound.cpp removed (Stop/Stop3D need a `Voice* voice` local, as Update3D has: volatile blocks the
+  address folding of the indexed form).
+- **include/unk_481390.h / unk_4843e0.h:** RaceMode::running (base class of every race mode), NetRace::unk844
+  (OnMessage writes it on the DirectPlay thread) and T_56b0b8::m_joined (DirectPlay CONNECT_COMPLETE/TERMINATE)
+  volatile: 15 casts removed in unk_481390/4807d0/4856e0/4843e0/48f130/48f670/491fb0, every function byte-identical.
+  For `running` no cross-thread writer was found: the evidence is that no original function caches it (13 steering
+  sites in 6 files). Rejected (each breaks an exact function, so the original caches them): held, unk868/unk86c,
+  unk87c, unk858; `mode`/`kind` are parameters.
+- Method that worked twice: list the members reached through `*(volatile T*)&` in several exact functions, make the
+  member volatile, keep it only if every user stays exact. Remaining single-site volatile casts (unk_46c2c0 forceA,
+  unk_46eec0 m[12..15], unk_459890 dead, unk_479170 age) are file-local and need their own evidence.

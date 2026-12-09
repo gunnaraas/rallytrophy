@@ -46,7 +46,7 @@ public:
     int m_providerFound;                       // 0x01c
     int m_connected;                           // 0x020
     NetRace* m_race;                           // 0x024: the race receiving player events
-    int m_joined;                              // 0x028: connect completed, cleared on terminate
+    volatile int m_joined;                     // 0x028: connect completed, cleared on terminate (DirectPlay thread)
     HRESULT m_result;                          // 0x02c
     WCHAR m_hostName[0x100];                   // 0x030: "connect host[:port]" / lobby hostname
     int m_port;                                // 0x230: 0x7274 by default

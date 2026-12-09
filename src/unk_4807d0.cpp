@@ -48,7 +48,7 @@ void SingleRace::Slot4(int mode)
     warmupTicks = 0;
     m_time = -3000;
     intro = 1;
-    *(volatile int*)&running = 0; // scheduling barrier: puts the begin-pointer load before the frozen store
+    running = 0;
     frozen = 1;
     held = mode;
     for (i = 0; i < m_players.size(); i++) {
@@ -90,7 +90,7 @@ void SingleRace::Reset(int mode)
     warmupTicks = 0;
     m_time = -3000;
     intro = 1;
-    *(volatile int*)&running = 0; // fakematch: scheduling barrier, orders the player-vector load before the frozen store
+    running = 0;
     frozen = 1;
     held = mode;
     int state = (mode != 0) + 1;
@@ -117,7 +117,7 @@ void SingleRace::Update(int dt)
     }
     int time = m_time;
     m_time = time + dt;
-    if (m_time >= 1000 || ((volatile SingleRace*)this)->running == 0) {
+    if (m_time >= 1000 || !running) {
         intro = 0;
     }
     frozen = m_time < 0 || (!running && !held);

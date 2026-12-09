@@ -120,7 +120,7 @@ void GhostRace::Slot4(int mode)
     }
     m_stage->FUN_00411260();
     tickCount = 0;
-    *(volatile int*)&running = 0; // fakematch: scheduling barrier, pins the late "pop edi" between the running and frozen stores
+    running = 0;
     frozen = 1;
     unk7ac = -1;
 }
@@ -139,7 +139,7 @@ void GhostRace::Reset(int mode)
     m_stage->FUN_00411260();
     m_stage->FUN_00416ef0(state);
     tickCount = 0;
-    *(volatile int*)&running = 0; // fakematch: scheduling barrier, pins the late "pop edi" between the running and frozen stores
+    running = 0;
     frozen = 1;
     unk7ac = -1;
 }

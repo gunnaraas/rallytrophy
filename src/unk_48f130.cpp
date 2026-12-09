@@ -32,7 +32,7 @@ void ReplayRace::Slot4(int)
     tickCount = 0;
     m_time = -3000;
     intro = 1;
-    *(volatile int*)&running = 0; // fakematch: scheduling barrier, orders the player-vector load before the frozen store
+    running = 0;
     frozen = 1;
     held = 1;
     unk44 = 1;
@@ -56,7 +56,7 @@ void ReplayRace::Reset(int)
     tickCount = 0;
     m_time = -3000;
     intro = 1;
-    *(volatile int*)&running = 0; // fakematch: scheduling barrier, orders the player-vector load before the frozen store
+    running = 0;
     frozen = 1;
     held = 1;
     for (unsigned int i = 0; i < m_players.size(); i++) {
