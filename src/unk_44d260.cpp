@@ -16,33 +16,6 @@ extern void (__stdcall *DAT_0059b2f8)(SYSTEMTIME*); // GetLocalTime
 #include "unk_46bb90.h"
 
 // ---- Group FB-1 ----
-// One player's record in a slot file (0x74 bytes, starting with its own size).
-struct FB1_PlayerRecord {
-    int size;                          // 0x74
-    char name[0x20];
-    int unk20;
-    int unk24;
-    int unk2c;
-    int results[10];
-    int unk1a50;
-    int unk1a54;
-    int unk1a5c;
-    int unk1a60;
-    int startSlot;
-    int unk1a68;
-    int unk1a64;
-};
-// The statistics block at car + 0x1c874 (0x8c bytes) with the three arrays it owns.
-struct FB1_Stats {
-    BYTE unk0[0x74];
-    int count74;
-    int count78;
-    int count7c;
-    void* array80;
-    void* array84;
-    void* array88;
-};
-
 // The path string as the original builds it: constructor calls the out-of-line _Tidy (0x402700), the destructor is
 // std::string::_Tidy(true) expanded inline (the first site in a function may call it instead), and assign/append
 // sites are pinned: out of line (0x404ba0/0x403ba0) or expanded around _Grow (0x402980) and _Eos (0x402960).
@@ -158,17 +131,23 @@ public:
     unsigned int reserve;
 };
 
-// One 0x74-byte player record of a slot file.
-struct FB2_Record {
-    int size;                          // 0x00
+// One 0x74-byte player record of a slot file (written by SaveSlot, read by LoadSlot); the tail mirrors Player+0x1a50.
+struct SlotPlayerRecord {
+    int size;                          // 0x00: 0x74
     char name[0x20];                   // 0x04
-    int id;                            // 0x24
-    int unk28;                         // 0x28
-    int flags;                         // 0x2c
-    int stats[10];                     // 0x30
-    int tail[7];                       // 0x58
+    int id;                            // 0x24: Player::unk20
+    int unk28;                         // 0x28: Player::unk24
+    int flags;                         // 0x2c: Player::unk2c (bit 0 = LoadSlot's single-player test)
+    int results[10];                   // 0x30: stage results (Player+0x1a28)
+    int resultCount;                   // 0x58: entries used in results (Player::unk1a50)
+    int unk5c;                         // 0x5c: Player::unk1a54
+    int place;                         // 0x60: Player::unk1a5c
+    int rank;                          // 0x64: Player::unk1a60 (championship rank)
+    int startSlot;                     // 0x68
+    int unk6c;                         // 0x6c: Player::unk1a68
+    int unk70;                         // 0x70: Player::unk1a64
 };
-
+typedef char SlotPlayerRecord_size[(sizeof(SlotPlayerRecord) == 0x74) ? 1 : -1];
 
 // ---- Group FB-3: LoadRelay, SaveRelay, SaveStats ----
 extern int DAT_00501460;
@@ -201,6 +180,18 @@ struct FB3_Save {
     BYTE header[0x6c];
     FB3_Body body;
 };
+// Career arrays addressed from the object start: per-step times at +0x58d, 0x28-byte split blocks from +0x69.
+struct FB3_Splits {
+    BYTE v[0x28];
+};
+#pragma pack(push, 1)              // the float array starts at an unaligned +0x58d
+struct FB3_Career {
+    BYTE unk0[0x69];
+    FB3_Splits splits[1];              // 0x69: indexed by step
+    BYTE unk91[0x58d - 0x91];
+    float stageTime[1];                // 0x58d: indexed by step
+};
+#pragma pack(pop)
 #define FB3_BODY(self) (&((FB3_Save*)(self))->body)
 
 enum { FB3_BODY_SIZE = 0x5a5 };         // bytes of the career body stored in relay.sav
@@ -219,7 +210,7 @@ void SaveGame::SaveSlot(int slot)
     FillHeader();
     File* file;
     FB1_Path path;
-    FB1_PlayerRecord rec;
+    SlotPlayerRecord rec;
     if (DAT_00501458) {
         path.AssignCall("savegame/arcade", strlen("savegame/arcade"));
     } else {
@@ -237,55 +228,55 @@ void SaveGame::SaveSlot(int slot)
     file->Write(this, 0x6c);
     rec.size = 0x74;
     if (DAT_00501458) {
-        RaceMode* race = (RaceMode*)DAT_00501450;
+        RaceMode* race = DAT_00501450;
         for (int i = 0; i < (int)race->m_players.size(); i++) {
             Player* p = race->m_players[i];
             strcpy(rec.name, p->name);
-            rec.unk20 = p->unk20;
-            rec.unk24 = p->unk24;
-            rec.unk2c = p->unk2c;
+            rec.id = p->unk20;
+            rec.unk28 = p->unk24;
+            rec.flags = p->unk2c;
             for (int j = 0; j < 10; j++) {
                 rec.results[j] = p->unk1a28[j];
             }
-            rec.unk1a50 = p->unk1a50;
-            rec.unk1a54 = p->unk1a54;
-            rec.unk1a5c = p->unk1a5c;
-            rec.unk1a60 = p->unk1a60;
+            rec.resultCount = p->unk1a50;
+            rec.unk5c = p->unk1a54;
+            rec.place = p->unk1a5c;
+            rec.rank = p->unk1a60;
             rec.startSlot = p->startSlot;
-            rec.unk1a68 = p->unk1a68;
-            rec.unk1a64 = p->unk1a64;
+            rec.unk6c = p->unk1a68;
+            rec.unk70 = p->unk1a64;
             file->Write(&rec, 0x74);
         }
     } else {
-        RaceMode* race = (RaceMode*)DAT_00501450;
+        RaceMode* race = DAT_00501450;
         for (int i = 0; i < (int)race->m_players.size(); i++) {
             Player* p = race->m_players[i];
             strcpy(rec.name, p->name);
-            rec.unk20 = p->unk20;
-            rec.unk24 = p->unk24;
-            rec.unk2c = p->unk2c;
+            rec.id = p->unk20;
+            rec.unk28 = p->unk24;
+            rec.flags = p->unk2c;
             for (int j = 0; j < 10; j++) {
                 rec.results[j] = p->unk1a28[j];
             }
-            rec.unk1a50 = p->unk1a50;
-            rec.unk1a54 = p->unk1a54;
-            rec.unk1a5c = p->unk1a5c;
-            rec.unk1a60 = p->unk1a60;
+            rec.resultCount = p->unk1a50;
+            rec.unk5c = p->unk1a54;
+            rec.place = p->unk1a5c;
+            rec.rank = p->unk1a60;
             rec.startSlot = p->startSlot;
-            rec.unk1a68 = p->unk1a68;
-            rec.unk1a64 = p->unk1a64;
+            rec.unk6c = p->unk1a68;
+            rec.unk70 = p->unk1a64;
             file->Write(&rec, 0x74);
             if (p->local) {
-                FB1_Stats* stats = (FB1_Stats*)((BYTE*)p->car + 0x1c874);
+                CarSnapshot* stats = &((CarSnapView*)p->car)->snapshot[2];
                 file->Write(stats, 0x8c);
-                if (stats->count74) {
-                    file->Write(stats->array80, stats->count74 * 4);
+                if (stats->size[0]) {
+                    file->Write(stats->buffer[0], stats->size[0] * 4);
                 }
-                if (stats->count78) {
-                    file->Write(stats->array84, stats->count78 * 4);
+                if (stats->size[1]) {
+                    file->Write(stats->buffer[1], stats->size[1] * 4);
                 }
-                if (stats->count7c) {
-                    file->Write(stats->array88, stats->count7c * 4);
+                if (stats->size[2]) {
+                    file->Write(stats->buffer[2], stats->size[2] * 4);
                 }
             }
         }
@@ -305,7 +296,7 @@ void SaveGame::SaveSlot(int slot)
 int SaveGame::LoadSlot(int slot)
 {
     int magic1, magic2;
-    FB2_Record rec;
+    SlotPlayerRecord rec;
     FB2_LoadPath path;
     if (DAT_00501458) {
         path.Set("savegame/arcade");
@@ -348,16 +339,16 @@ fail:
             p->unk24 = rec.unk28;
             p->unk2c = rec.flags;
             for (int k = 0; k < 10; k++) {
-                int t = rec.stats[k];
+                int t = rec.results[k];
                 p->unk1a28[k] = t;
             }
-            p->unk1a50 = rec.tail[0];
-            p->unk1a54 = rec.tail[1];
-            p->unk1a5c = rec.tail[2];
-            p->unk1a60 = rec.tail[3];
-            p->startSlot = rec.tail[4];
-            p->unk1a68 = rec.tail[5];
-            p->unk1a64 = rec.tail[6];
+            p->unk1a50 = rec.resultCount;
+            p->unk1a54 = rec.unk5c;
+            p->unk1a5c = rec.place;
+            p->unk1a60 = rec.rank;
+            p->startSlot = rec.startSlot;
+            p->unk1a68 = rec.unk6c;
+            p->unk1a64 = rec.unk70;
             race->AddPlayer(p);
         }
         for (int j = remaining; j > 0; j--) {
@@ -368,16 +359,16 @@ fail:
             p->unk24 = rec.unk28;
             p->unk2c = rec.flags;
             for (int k = 0; k < 10; k++) {
-                int t = rec.stats[k];
+                int t = rec.results[k];
                 p->unk1a28[k] = t;
             }
-            p->unk1a50 = rec.tail[0];
-            p->unk1a54 = rec.tail[1];
-            p->unk1a5c = rec.tail[2];
-            p->unk1a60 = rec.tail[3];
-            p->startSlot = rec.tail[4];
-            p->unk1a68 = rec.tail[5];
-            p->unk1a64 = rec.tail[6];
+            p->unk1a50 = rec.resultCount;
+            p->unk1a54 = rec.unk5c;
+            p->unk1a5c = rec.place;
+            p->unk1a60 = rec.rank;
+            p->startSlot = rec.startSlot;
+            p->unk1a68 = rec.unk6c;
+            p->unk1a64 = rec.unk70;
             p->FUN_00491130();
             race->AddPlayer(p);
         }
@@ -401,16 +392,16 @@ fail:
                 DAT_00501460 = 1;
             }
             for (int k = 0; k < 10; k++) {
-                int t = rec.stats[k];
+                int t = rec.results[k];
                 p->unk1a28[k] = t;
             }
-            p->unk1a50 = rec.tail[0];
-            p->unk1a54 = rec.tail[1];
-            p->unk1a5c = rec.tail[2];
-            p->unk1a60 = rec.tail[3];
-            p->startSlot = rec.tail[4];
-            p->unk1a68 = rec.tail[5];
-            p->unk1a64 = rec.tail[6];
+            p->unk1a50 = rec.resultCount;
+            p->unk1a54 = rec.unk5c;
+            p->unk1a5c = rec.place;
+            p->unk1a60 = rec.rank;
+            p->startSlot = rec.startSlot;
+            p->unk1a68 = rec.unk6c;
+            p->unk1a64 = rec.unk70;
             p->FUN_00491130();
             race->AddPlayer(p);
             Car* car = p->car;
@@ -439,16 +430,16 @@ fail:
             p->unk24 = rec.unk28;
             p->unk2c = rec.flags;
             for (int k = 0; k < 10; k++) {
-                int t = rec.stats[k];
+                int t = rec.results[k];
                 p->unk1a28[k] = t;
             }
-            p->unk1a50 = rec.tail[0];
-            p->unk1a54 = rec.tail[1];
-            p->unk1a5c = rec.tail[2];
-            p->unk1a60 = rec.tail[3];
-            p->startSlot = rec.tail[4];
-            p->unk1a68 = rec.tail[5];
-            p->unk1a64 = rec.tail[6];
+            p->unk1a50 = rec.resultCount;
+            p->unk1a54 = rec.unk5c;
+            p->unk1a5c = rec.place;
+            p->unk1a60 = rec.rank;
+            p->startSlot = rec.startSlot;
+            p->unk1a68 = rec.unk6c;
+            p->unk1a64 = rec.unk70;
             race->AddPlayer(p);
         }
     }
@@ -510,7 +501,7 @@ int SlotStore::LoadRelay()
         delete[] buffer;
         return false;
     }
-    RaceMode* race = (RaceMode*)DAT_00501450;
+    RaceMode* race = DAT_00501450;
     race->unk28 = rally;
     race->unk2c = stage;
     Player* player = new Player(1, 0);
@@ -592,7 +583,7 @@ void SlotStore::SaveRelay(char level, char advance)
     FB3_Stats tmp;
     int magic0 = 0x63777472;
     int magic1 = 0x20020109;
-    RaceMode* race = (RaceMode*)DAT_00501450;
+    RaceMode* race = DAT_00501450;
     CarSnapView* car = (CarSnapView*)race->m_localPlayer->car;
     int slot = 1;
     if (advance) {
@@ -652,7 +643,7 @@ inline float FB3_PassFloat(float v) { return v; }
 // FUNCTION: RALLYTROPHY 0x44e650
 void SlotStore::SaveStats()
 {
-    RaceMode* race = (RaceMode*)DAT_00501450;
+    RaceMode* race = DAT_00501450;
     int stage = race->unk28;
     Player* player = race->m_localPlayer;
     int step = race->unk2c;
@@ -661,8 +652,9 @@ void SlotStore::SaveStats()
         index += 2;
     }
     step += index;
-    *(float*)((char*)this + step * 4 + 0x58d) = FB3_PassFloat(player->unk1a20);
-    memcpy((char*)this + step * 0x28 + 0x69, &player->unk1884[1], 0x28);
+    FB3_Career* career = (FB3_Career*)this;
+    career->stageTime[step] = FB3_PassFloat(player->unk1a20);
+    memcpy(&career->splits[step], &player->unk1884[1], sizeof(FB3_Splits));
 }
 
 // original: FUN_0044e6a0 (never reads this)
@@ -709,7 +701,7 @@ inline int FB1_Count(const PlayerVector& v) { return v.begin() == 0 ? 0 : (int)(
 // History: analysis/history/unk_44d260.md
 void SaveGame::FillHeader()
 {
-    RaceMode* race = (RaceMode*)DAT_00501450;
+    RaceMode* race = DAT_00501450;
     int* position = FB1_GAME->position;
     kind = FB1_Count(race->m_localPlayers);
     index = position[0] + 1;
@@ -718,7 +710,7 @@ void SaveGame::FillHeader()
     Player* local = race->m_localPlayer;
     count1 = local->unk1a5c;
     count2 = local->unk1a60;
-    strcpy(text, (const char*)local);
+    strcpy(text, local->name);
     remaining = FB1_Count(race->m_players) - FB1_Count(race->m_localPlayers);
     DAT_0059b2f8(&when);
 }

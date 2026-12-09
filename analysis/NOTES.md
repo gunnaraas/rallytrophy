@@ -2174,3 +2174,22 @@ natural code:
 - 0x4ac920 (no change): hi/lo slot order follows the compare/use order, not declarations; the residue is the four
   fistp temps ranked above the PxQ structs (the original ranks them with hi/lo) and a split edi restore in the y loop.
 - No gain: CarRain ctor (cursor spill tie-break among five equal-weight cursors), AIDriver 0x49f1f0.
+
+## Iteration 108 (2026-12-09): rung 4 readability; LoadConfig is fragile
+
+- Readability passes (all functions stay exact): unk_411170.cpp (StageConfigLoader members named after their ini
+  keys, ~279 raw FLD/F sites -> 20 ForceRange CP2o calls; RaceScene members), unk_44d260.cpp (save slots: one
+  SlotPlayerRecord, CarSnapshot reuse, typed career view), unk_441370.cpp (TrackSelectMenu button texts, carClass),
+  unk_464ab0.cpp (MirrorBody axes/centre), unk_42c2b0.cpp (rally/stage selectors).
+- **LoadConfig 0x411600 depends on the translation unit's symbol table.** Adding one unused typedef/struct/member
+  anywhere in its unit or headers flips it (~20-25% of counts match, no monotone pattern); comments and blank lines do
+  not. Pure renames in a header it includes (include/unk_468c40.h via unk_411170.h) also flip it, and bisecting finds no
+  single culprit name. So the effect is VC6 symbol-table hashing/ordering feeding a tie-break in its register/operand
+  choices, not the declaration count alone. This contradicts the 2026-11-13/17 conclusion (declaration count and names
+  "dead/ruled out") for this function. The current match keeps a fakematch split of an unknown 0x188-byte pad into six
+  (include/unk_411600.h). SnowFall 0x474c50 and FUN_004a2440 are likely the same kind (they flipped together with
+  LoadConfig twice). The unk_468c40.h renames (MaterialQuad diffuse/..., ModelLight, glow[8], ...) are held back
+  for this reason (saved copies in the iteration-108 scratchpad, not committed).
+- Consequence for NONMATCHING near misses: some may be one symbol-table perturbation from exact. A sweep that adds
+  0..N dummy typedefs (scratch only) to a near miss's unit would measure this; if it matches, the result is a
+  fakematch to tag, not a source fix.

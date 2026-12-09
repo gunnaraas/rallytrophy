@@ -32,6 +32,7 @@ file (queue and log), and leaves `python3 -I tools/match.py` fully passing.
 
 ## Log
 
+- 2026-12-09 (loop iteration 108, rung 4 readability, 6 Sonnet): unk_411170 (StageConfigLoader members named, 279 -> 20 raw sites), unk_44d260, unk_441370, unk_464ab0, unk_42c2b0 typed/named; unk_468c40 renames held back. Finding: LoadConfig exactness depends on VC6 symbol-table state (declaration count / identifier spelling in its unit); fakematch pad split keeps it.
 - 2026-12-09 (loop iteration 107, rung 3, 6 Sonnet): TriClosest4b 15 -> 9 lines (gap 31 -> 2); Sky::Update, GameG8 0x433bc0, 0x4ac920, CarRain ctor, AIDriver 0x49f1f0 no merged gain (register-role leads recorded). Rung 3: two iterations without an exact match, next iteration moves to rung 4.
 - 2026-12-09 (loop iteration 106, rung 3, 6 Sonnet): sound ctor 143 -> 10 lines (size-exact, inline accessor); sound Update 93 -> 85; FUN_004a0e60 fakematch removed (zero-fold form); SweepSphereEdge, 0x42a210, Poll, 0x49ffa0 no gain. Triage table refreshed.
 - 2026-12-09 (loop iteration 105, rung 2, 4 Sonnet + 2 Opus): zero-fold lever found (scale the zeroed component too): AIDriver 0x49e3d0 2258 -> 1731 differing, 0x49c130 318 -> 292, 0x49d970 247 -> 245; U40A850Body 0x41fc60 515 -> 296; 0x41d7d0 1100 -> 952; ColBody::Collide 789 -> 706; Wheel::UpdateForces 258 -> 250; CarObject ctor no gain.

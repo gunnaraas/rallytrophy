@@ -313,7 +313,7 @@ struct TSE_RallyInfo {
     TSE_Str16 recordTime[12];
     TSE_Str16 recordSpeed[12];
     TSE_Str16 recordTopSpeed[12];
-    int unk5a8[3];
+    int carClass[3];
     Sprite* photo;
     Sprite* stageInfo[12];
 };
@@ -595,13 +595,13 @@ void TrackSelectMenu::Setup(MenuGame* game)
     float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
     float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
     TC_S(title).AssignA(FUN_00405380(0x101));
-    unk40 = -1;
+    selection = -1;
     textScaleX = sx * 32.0f;
     textScaleY = sy * 16.0f;
-    TC_S(unk44).AssignA(FUN_00405380(0x17));
-    TC_S(unk54).AssignA(FUN_00405380(0x18));
-    TC_S(unk64).AssignA(FUN_00405380(0x19));
-    TC_S(unk74).AssignA(FUN_00405380(0x1a));
+    TC_S(continueText).AssignA(FUN_00405380(0x17));
+    TC_S(backText).AssignA(FUN_00405380(0x18));
+    TC_S(countryText).AssignA(FUN_00405380(0x19));
+    TC_S(specialStageText).AssignA(FUN_00405380(0x1a));
     TC_S(labels[0]).AssignA(FUN_00405380(0xf9));
     TC_S(labels[1]).AssignA(FUN_00405380(0xfa));
     TC_S(labels[2]).AssignA(FUN_00405380(0xfb));
@@ -846,7 +846,7 @@ void TrackSelectMenu::LoadRallyData()
                 TD_S(info->recordSpeed[k]).AssignC(DAT_005070b0);
             }
             TD_S(info->recordTopSpeed[k]).AssignC(record->name);
-            info->unk5a8[k] = record->car;
+            info->carClass[k] = record->car;
         }
     }
 }
@@ -860,7 +860,7 @@ void TrackSelectMenu::Release()
         for (r = 0; r < rallyCount; r++) {
             if (rally[r].photo) {
                 delete rally[r].photo->texture;
-                delete *(Texture**)((BYTE*)rally[r].photo + 4);
+                delete *(Texture**)&rally[r].photo->unk04;
             }
             delete rally[r].photo;
             int k;
@@ -1238,7 +1238,7 @@ int TrackSelectMenu::Run()
                 char number[32];
                 switch (i) {
                 case 0:
-                    text->Print(DAT_0056b0ac, x, y, unk64.c_str(), 0, 1.0f, 1.0f);
+                    text->Print(DAT_0056b0ac, x, y, countryText.c_str(), 0, 1.0f, 1.0f);
                     x = TSE_COUNTX * sx;
                     itoa(curRally + 1, number, 10);
                     ((TSE_Str*)&buf)->AssignInline(number);
@@ -1248,7 +1248,7 @@ int TrackSelectMenu::Run()
                     DrawSelector(text, &buf, x, y, TSE_COUNTW * sx, selected, curRally, 0, availableRallies - 1);
                     break;
                 case 1:
-                    text->Print(DAT_0056b0ac, x, y, unk74.c_str(), 0, 1.0f, 1.0f);
+                    text->Print(DAT_0056b0ac, x, y, specialStageText.c_str(), 0, 1.0f, 1.0f);
                     x = TSE_COUNTX * sx;
                     itoa(curStage - lo + 1, number, 10);
                     ((TSE_Str*)&buf)->AssignInline(number);
@@ -1259,12 +1259,12 @@ int TrackSelectMenu::Run()
                     break;
                 case 2:
                     y = TSE_STEP * sy + y;
-                    text->Print(DAT_0056b0ac, x, y, unk44.c_str(), 0, 1.0f, 1.0f);
+                    text->Print(DAT_0056b0ac, x, y, continueText.c_str(), 0, 1.0f, 1.0f);
                     break;
                 case 3:
                     y = TSE_BACKY * sy;
                     x = TSE_LISTX * sx;
-                    text->Print(DAT_0056b0ac, x, y, unk54.c_str(), 0, 1.0f, 1.0f);
+                    text->Print(DAT_0056b0ac, x, y, backText.c_str(), 0, 1.0f, 1.0f);
                     break;
                 }
                 y = TSE_STEP * sy + y;
@@ -1327,7 +1327,7 @@ void TrackSelectMenu::DrawDetails()
     float x;
     sx = DAT_0056b0ac->GetWidth() * (1.0f / 1024.0f);
     sy = DAT_0056b0ac->GetHeight() * (1.0f / 768.0f);
-    TextRenderer* text = *(TextRenderer**)((BYTE*)m_game + 0x1390bc);
+    TextRenderer* text = m_game->rankText;
     ((TF_Text*)text)->SetColor((*(Color*)&DAT_00508c14));
     y = TF_Y0 * sy;
     for (i = 0, r = &rally[curRally]; i < 4; i++) {
@@ -1356,7 +1356,7 @@ void TrackSelectMenu::DrawDetails()
             text->Print(DAT_0056b0ac, x, y2, ts.c_str(), 0, 1.0f, 1.0f);
             text->SetScaleX(DAT_0056aea8);
             y2 = dy + y2;
-            const char* ct = FUN_00405380(0x138 + r->unk5a8[curStage]);
+            const char* ct = FUN_00405380(0x138 + r->carClass[curStage]);
             text->Print(DAT_0056b0ac, (TF_INDENT + TF_X2) * sx, y2, ct, 0, 1.0f, 1.0f);
             if (r->recordSpeed[curStage].size() > 0) {
                 y2 = 30.0f * sy + y2;
@@ -1425,7 +1425,7 @@ void TrackSelectMenu::DrawDescription()
 {
     float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
     float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
-    TSG_Font* font = *(TSG_Font**)((BYTE*)m_game + 0x1390bc);
+    TSG_Font* font = (TSG_Font*)m_game->rankText;
     font->SetColor(DAT_00508c14.value);
     float y = TSG_DESC_Y * sy;
     float x = TSG_DESC_X * sx;

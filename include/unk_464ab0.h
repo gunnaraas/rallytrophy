@@ -10,11 +10,11 @@ extern int DAT_00501308;               // mirror enabled (option)
 // The Car body as the mirror camera reads it (Car+0x24).
 struct MirrorBody {
     BYTE unk0[0x20];
-    float row0[3];                     // 0x20
+    float axisX[3];                     // 0x20 (guess: local right axis)
     float unk2c;
-    float row1[3];                     // 0x30
+    float axisY[3];                     // 0x30 (guess: local up axis)
     float unk3c;
-    Vec3 row2;                         // 0x40 (negated into the view)
+    Vec3 axisZ;                         // 0x40 (negated into the view) (guess: local forward axis)
     BYTE unk4c[0x60 - 0x4c];
     float m0[3];                       // 0x60: matrix rows (stride 0x10), translation at 0x90
     float unk6c;
@@ -24,9 +24,9 @@ struct MirrorBody {
     BYTE unk8c[0xa4 - 0x8c];
     float unka4;                       // 0xa4
     BYTE unka8[0xb0 - 0xa8];
-    float unkb0;                       // 0xb0
+    float eyeBlendY;                       // 0xb0 (blended 0.85 with m0[17] into eye.y)
     float frontZ;                      // 0xb4 (front z offset, as Car::UpdateLights reads it)
-    Vec3 unkb8;                        // 0xb8
+    Vec3 centre;                        // 0xb8 (guess: reference position, eye x/y/z source)
 };
 
 // The Stage fields copied into the draw context (Car+0x14fc).

@@ -23,16 +23,16 @@ public:
     MenuLabel toggle[2];                // 0xd4: texts 0x35 and 0x2a (not positioned)
     Sprite* box;                       // 0x11c: data/menu/highscorebox.tga
     Sprite* flags;                     // 0x120: the Game's flag sheet (Game+0x1390f8)
-    int unk124;                        // 0x124: 0 (ctor)
-    int count;                        // 0x128: 1 (ctor)
-    int value;                        // 0x12c: 1 (ctor)
+    int unk124;                        // 0x124: 0 (ctor, never read)
+    int rally;                        // 0x128: 1 (ctor): rally 1..5 (selector, indexes limitA/limitB, text 0xb4 + rally)
+    int stage;                        // 0x12c: 1 (ctor): selected stage row, 1..limit (guess)
     int carClass;                      // 0x130: 0 (ctor): car class filter of the ranking (0 = all classes, 1..22), item 3
     int mode;                        // 0x134: 0 (Setup)
     int value0;                        // 0x138: 1 (ctor)
     int value1;                        // 0x13c: 1 (ctor)
     int limitA[5];                  // 0x140: TrackSelectMenu count[i].limitA (+0x2c), copied in Setup
     int limitB[5];                  // 0x154: TrackSelectMenu count[i].limitB (+0x30)
-    int unk168;                        // 0x168
+    int unk168;                        // 0x168: unused
 };
 
 #endif

@@ -24,7 +24,7 @@ struct RallyInfo {
     std::string recordTime[12];        // 0x368
     std::string recordSpeed[12];       // 0x428
     std::string recordTopSpeed[12];    // 0x4e8
-    BYTE unk5a8[12];                   // 0x5a8: per-stage record car class (LoadRallyData)
+    BYTE carClass[12];                   // 0x5a8: per-stage record car class (LoadRallyData)
     Sprite* photo;                     // 0x5b4: Sprite+0 InfoPhotoWire.tga, Sprite+4 InfoPhotoFull.tga
     Sprite* stageInfo[12];             // 0x5b8: StageInfo<k+1>.tga
 };
@@ -85,11 +85,11 @@ public:
     int unk34;                         // 0x34
     float textScaleX;                  // 0x38: screen width / 1024 * 32
     float textScaleY;                  // 0x3c: screen height / 768 * 16
-    int unk40;                         // 0x40: -1 after Setup
-    std::string unk44;                 // 0x44: text 0x17 "Continue"
-    std::string unk54;                 // 0x54: text 0x18 "Back"
-    std::string unk64;                 // 0x64: text 0x19 "Country"
-    std::string unk74;                 // 0x74: text 0x1a "Special Stage"
+    int selection;                      // 0x40: -1 after Setup (guess: highlighted item)
+    std::string continueText;                 // 0x44: text 0x17 "Continue"
+    std::string backText;                 // 0x54: text 0x18 "Back"
+    std::string countryText;                 // 0x64: text 0x19 "Country"
+    std::string specialStageText;                 // 0x74: text 0x1a "Special Stage"
     std::string labels[12];            // 0x84: Location, Length, Time, Surface, Stage Record, "" ...
     Sprite* trackBook;                 // 0x144: data/menu/TrackBook.tga
     RallyInfo rally[5];                // 0x148
