@@ -1936,3 +1936,18 @@ natural code:
   (`e = d + d + dist + a` with and without parentheses differ), and an inverted `if (e < 0) {..} else {..}` group keeps
   its own copy of a leaf that the `if (e >= 0)` spelling shares. In VC6 codegen `e < 0` and `!(e >= 0)` take the same
   path for NaN (both test C0), so the inversion is behaviour-neutral.
+
+## Iteration 94 (2026-12-08): the ScenePoint lever across six functions
+
+- FUN_004b3dd0 EXACT: Vec3 params viewed as ScenePoint (the original's out-of-line operators 0x414330/0x40b0c0/0x419f00),
+  t summed y,x,z as a += chain, `t = t / lengthSq` as its own statement, direction read into z,y,x locals for lengthSq.
+  The old "lengthSq goes z*z first for every spelling" finding was a symptom of the Vec3 form.
+- AIDriver 0x49d970 insdiff 542 -> 339: the loop advances `index` itself (the original reuses its slot) instead of a
+  copy `k`; the ScenePoint retype alone was neutral. Retype also kept (byte-identical, original call targets) in
+  AIDriver 0x49ffa0 and RainEffect::Update; Car::UpdateWheelContact 151 -> 147 with a branch-order swap.
+- The retype fixes call targets but not shapes on its own: of six functions it made one exact. It is the first step
+  whenever calls.py shows Vec3/PV operators against 0x414330/0x40b0c0/0x419f00; the structure work comes after.
+- Rejected at merge: RainEffect `float thr = threshold` (size-exact 3324 but insdiff 653 -> 680: frame-temp
+  coincidence), UpdateWheelContact's extra W6_Rd() read (steering accessor for a partial gain).
+- ShadowUpdater::Update: the centre-transform __asm is the same hand-written x87 Xform the original has elsewhere
+  (fxch/faddp st(5) schedule), not a decomp artefact; it belongs to the original-asm question, not the conversion list.

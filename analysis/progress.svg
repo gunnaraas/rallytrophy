@@ -277,8 +277,8 @@
 <rect x="1111.7" y="120" width="3.5" height="36" fill="#3fb950"/>
 <rect x="1115.4" y="120" width="3.1" height="36" fill="#3fb950"/>
 <rect x="1118.5" y="120" width="1.5" height="36" fill="#e3b341"/>
-<rect x="1120.1" y="120" width="4.0" height="36" fill="#e3b341"/>
-<rect x="1124.1" y="120" width="0.6" height="36" fill="#3fb950"/>
+<rect x="1120.1" y="120" width="3.6" height="36" fill="#e3b341"/>
+<rect x="1123.7" y="120" width="1.1" height="36" fill="#3fb950"/>
 <rect x="1124.8" y="120" width="1.6" height="36" fill="#e3b341"/>
 <rect x="1126.4" y="120" width="4.7" height="36" fill="#3fb950"/>
 <rect x="1131.2" y="120" width="0.7" height="36" fill="#3fb950"/>
@@ -906,9 +906,9 @@
 <text x="1018" y="2476" fill="#e6edf3">100% exact / 100% written</text>
 <text x="260" y="2502" text-anchor="end" fill="#e6edf3">88. Collision geometry</text>
 <rect x="270" y="2488" width="740" height="18" rx="2" fill="#484f58"/>
-<rect x="270" y="2488" width="62.3" height="18" fill="#3fb950"/>
-<rect x="332.3" y="2488" width="677.7" height="18" fill="#e3b341"/>
-<text x="1018" y="2502" fill="#e6edf3">8% exact / 100% written</text>
+<rect x="270" y="2488" width="101.0" height="18" fill="#3fb950"/>
+<rect x="371.0" y="2488" width="639.0" height="18" fill="#e3b341"/>
+<text x="1018" y="2502" fill="#e6edf3">14% exact / 100% written</text>
 <text x="260" y="2528" text-anchor="end" fill="#e6edf3">89. Bounding-sphere geometry</text>
 <rect x="270" y="2514" width="740" height="18" rx="2" fill="#484f58"/>
 <rect x="270" y="2514" width="740.0" height="18" fill="#3fb950"/>

@@ -8,6 +8,7 @@
 #include "unk_474c50.h"
 #include "unk_472c90.h"
 #include "unk_479170.h"
+#include "scene_object.h"
 #include <math.h>
 #include <stdlib.h>
 
@@ -223,6 +224,17 @@ inline void Set(Vec3& a, const Vec3& b)
     a.z = b.z;
 }
 
+// The original has one vector class (ScenePoint); the decomp's Vec3 members are viewed as it here.
+inline const ScenePoint& SP(const Vec3& v) { return (const ScenePoint&)v; }
+inline void Set(ScenePoint& a, const ScenePoint& b)
+{
+    a.x = b.x;
+    a.y = b.y;
+    a.z = b.z;
+}
+inline void Set(Vec3& a, const ScenePoint& b) { Set((ScenePoint&)a, b); }
+inline void Set(ScenePoint& a, const Vec3& b) { Set(a, SP(b)); }
+
 #pragma auto_inline(off)
 TriVector::iterator TriVector::Erase(iterator first, iterator last) { return erase(first, last); }
 #pragma auto_inline(on)
@@ -271,6 +283,8 @@ struct RainMatrix {
 // 2026-12-06 rung 10 (Sonnet, ~85 compiles, no gain, 3324 bytes / 2376 differing unchanged): found that the original's y/z lens scale is `fld y; fmul k` (k in the dead camera slot [ebp+0xc]) where ours is `fld k; fmul y`; named k, volatile k, double k, `y = y * k`, `y = k * y`, a forceinline ScaleVec(wind, 0.05f / scale) helper all emit ours (VC6 canonicalises). qa/qb/qc/qd declaration order (24 perms) does not move the frame slots (orig layout qc,qa,qb,qd; ours qb,qa,qc,qd). World-matrix store order is canonicalised by the compiler (row-order source gives identical bytes). Both CROSS sites as direct-argument X87Cross: 364 insns vs 313 (worse again; orig stores fwd to its own slot AND to the b arg temp, so fwd is a real local). Without `volatile self` ours has this=ebx but camera=edi/v=esi (orig camera=esi, v=edi; w shares edi with v): 475 insns differ even after swapping esi/edi, 3316 bytes.
 // 2026-12-08 steering cleanup: removed `RainEffect* volatile self = this;` (plain member reads): 3324/2376 differing with it -> 3316/2749 without (this=ebx, camera/vertex roles swapped as noted above). Restore it only if the rest ever matches.
 // 2026-12-08 natural-form pass (4 compiles): camera position int-pun copy replaced by typed float stores into world.m[12..14] (identical bytes, 3316/2749); half local / decl order of half and p[1] -= fall: no change.
+// 2026-12-08 rung 2 cont. (~40 compiles): the only [ebp-0x124] reload in the original is `this` re-read for splashSizeOld/New after tri took ebx (register priority tri > this there; ours keeps this in ebx). Plain `float thr = threshold;` before the drop loop gives size 3324 (2749 -> 2408 bytes) but insdiff 651 -> 678 lines and no this spill. No effect: sizes/splashDrawCount locals, s/sv/step declaration moves, qc,qa,qb,qd order, tri->normal/v0..v2 locals, v[0..3] indexing, camera-> instead of fwd->, dropDrawCount local; camera=esi/v=edi roles never flipped.
+// Merge review 2026-12-08: `float thr = threshold;` NOT kept: it reaches 3324 bytes (2408 differing) but insdiff --norm rises 653 -> 680, so the size match is from the frame temp, not the structure. The ScenePoint retype alone is byte-identical (3316/2749, 653) with the original call targets.
 void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, float dt)
 {
     if (DAT_00501428 == 0) {
@@ -285,7 +299,7 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
     world.m[12] = camera->position.x;
     world.m[13] = camera->position.y;
     world.m[14] = camera->position.z;
-    Vec3 wind;
+    ScenePoint wind;
     if (camera->hasLens) {
         wind.x = world.m[12] - camera->lensPos[0];
         wind.y = world.m[13] - camera->lensPos[1];
@@ -299,9 +313,9 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
         wind.z = 0;
         wind.y = 0;
     }
-    wind += velocity * 0.05f;
-    Vec3 qa, qc, qb, qd;
-    Vec3 right;
+    wind += (const ScenePoint&)velocity * 0.05f;
+    ScenePoint qa, qc, qb, qd;
+    ScenePoint right;
     qa.x = wind.x;
     qa.y = wind.y;
     qa.z = wind.z;
@@ -313,7 +327,7 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
     Vec3* fwd = &camera->forward;
     Vec3* cb = fwd;
     Vec3* ca = &camera->up;
-    Vec3* cresult = &right;
+    Vec3* cresult = (Vec3*)&right;
     CROSS();
     float w = streakWidth;
     qa -= (right * w) * 0.5f;
@@ -336,7 +350,7 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
             p[0] = (int)((float)(rand() & 0x3fff) * 3.9999390f);
             p[2] = (int)((float)(rand() & 0x3fff) * 3.9999390f);
         }
-        Vec3 rel;
+        ScenePoint rel;
         rel.x = (float)((p[0] - offX) & 0xffff) * unit;
         rel.y = (float)((p[1] - offY) & 0xffff) * unit;
         rel.z = (float)((p[2] - offZ) & 0xffff) * unit;
@@ -373,7 +387,7 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
     sphere.center.y = camera->position.y;
     sphere.center.z = camera->position.z;
     sphere.radius = 20.0f;
-    Vec3 lo, hi;
+    ScenePoint lo, hi;
     Set(lo, camera->position);
     Set(hi, camera->position);
     lo.x -= 20.0f;
@@ -411,33 +425,33 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
             }
             s->delay &= 0xff;
             CollTri* tri = (*r)[rand() % r->size()];
-            Vec3 e = tri->v1->pos;
-            e -= tri->v0->pos;
+            ScenePoint e = (const ScenePoint&)tri->v1->pos;
+            e -= (const ScenePoint&)tri->v0->pos;
             float el; el = e.z * e.z; el = e.y * e.y + el; el = e.x * e.x + el;
             float inv = 1.0f / (float)sqrt(el);
             e.x *= inv;
             e.y *= inv;
             e.z *= inv;
-            Vec3 axis;
-            cb = &e;
+            ScenePoint axis;
+            cb = (Vec3*)&e;
             ca = &tri->normal;
-            cresult = &axis;
+            cresult = (Vec3*)&axis;
             CROSS();
             float u = (float)(rand() & 0x3ff) * (1.0f / 1024.0f);
             float f1 = 1.0f - u;
             float f2 = (float)(rand() & 0x3ff) * f1 * (1.0f / 1024.0f);
             float f3 = f1 - f2;
-            Vec3 pos;
-            Set(pos, tri->v0->pos * u + tri->v1->pos * f2 + tri->v2->pos * f3);
-            pos += tri->normal * 0.02f;
+            ScenePoint pos;
+            Set(pos, SP(tri->v0->pos) * u + SP(tri->v1->pos) * f2 + SP(tri->v2->pos) * f3);
+            pos += SP(tri->normal) * 0.02f;
             Set(s->pos, pos);
             Set(s->axisA, axis);
             Set(s->axisB, e);
             Set(s->normal, tri->normal);
         }
         if (s->pos.z * fwd->z + s->pos.y * fwd->y + s->pos.x * fwd->x >= eyeDot) {
-            Vec3 A = s->axisA;
-            Vec3 B = s->axisB;
+            ScenePoint A = (const ScenePoint&)s->axisA;
+            ScenePoint B = (const ScenePoint&)s->axisB;
             float t = (float)s->delay * 0.003921569f;
             float size = t * splashSizeOld + (1.0f - t) * splashSizeNew;
             A.x *= size;
@@ -446,10 +460,10 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
             B.x *= size;
             B.y *= size;
             B.z *= size;
-            Set(sv[0].position, (s->pos - A) + B);
-            Set(sv[1].position, (s->pos + A) + B);
-            Set(sv[2].position, (s->pos + A) - B);
-            Set(sv[3].position, (s->pos - A) - B);
+            Set(sv[0].position, (SP(s->pos) - A) + B);
+            Set(sv[1].position, (SP(s->pos) + A) + B);
+            Set(sv[2].position, (SP(s->pos) + A) - B);
+            Set(sv[3].position, (SP(s->pos) - A) - B);
             Set(sv[0].normal, s->normal);
             Set(sv[1].normal, s->normal);
             Set(sv[2].normal, s->normal);

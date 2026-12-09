@@ -2,6 +2,7 @@
 // Merged from the work groups W3 (steering geometry, timing, SetBrake), W4 (PostUpdate, Update), W5 (PhysicsStep),
 // W6 (suspension, wheel contact, brakes) and W7 (Reset / PlaceOnTrack). File-local helpers keep their group prefix.
 #include "unk_481390.h"
+#include "scene_object.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "unk_47c460.h"
@@ -1627,6 +1628,8 @@ void Car::ApplySuspensionForces()
 // 2026-12-05 (rung 10, dead-log pass): DEBUG_LOG("false contact") after the failed Surface() contact clear (1.00 position): no byte changes (1132/669), not kept.
 // 2026-12-05 (asm->inline-helper sweep): W6_XFORM_ROW as X87Xform with direct arguments: 669 -> 668 bytes, insdiff 230 -> 232; not kept.
 // 2026-12-08 (steering cleanup): removed the volatile nz walking pointer, the volatile int copy of rideHeight and the volatile raw read of 0x4e1c1c (now W7_kOne + rideTop: same fld [const]; fadd order). Clean form: 1132/669 -> 1125/565 (insdiff 228 -> 149 lines): Surface() takes c->hitNormal[i]/hitDepth[i]/hitPoint[i] and the normal copies index hitNormal[i] (one IV, nz/nz-2 pair gone), no `ly` local (wp[-1] re-read as the original), `float rideHeight` local right after rideTop (the original's int copy to a slot), loadForce written rotation[5] * loadScale (orig fld loadScale first). Left: 19 bytes short, mostly VC6's hoisted `xor ecx,ecx` zero register for the contact stores (orig immediates; a W6_SetContact helper changed nothing); the original bases the normal IV at .z (`add edx,-8; mov edx,[edx]`); prologue slot stores; pNew branch order.
+// 2026-12-08 (rung 2, Sonnet): ScenePoint operator* now used for the `world -= up * dist` step (calls.py: 0x368 operator* matches; Cast/ContactList are naming-only for Trace/Surface). Body->depth read through W6_Rd (orig `fld depth; fld st(1)` comp order now matches) and the pNew bounce branch written first: insdiff 236 -> 226 lines, 1125 -> 1124 bytes (differing bytes 565 -> 726). Tried, no gain: ScenePoint dir/world locals, contact flag ternary/int-flag/if-else orders, `touching` local, comp expression orders (5), volatile flag read. Left: VC6 hoists `xor ecx,ecx` for the 3 contact=0 stores + test (orig uses immediates), normal IV base.
+// Merge review 2026-12-08: the extra W6_Rd(&c->body->depth) read was dropped (a steering accessor, not allowed for a partial gain); without it 1122 bytes, insdiff --norm 151 -> 147 (base 1125/565 differing).
 void Car::UpdateWheelContact()
 {
     W6_Car* c = (W6_Car*)this;
@@ -1690,14 +1693,14 @@ void Car::UpdateWheelContact()
         float a = (t2 - prev) * c->invDt;
         float vel;
         if (t2 < pNew) {
-            if (pNew <= wp[-1] - W6_Rd(&r[-3])) {
-                t2 = pNew;
-                ((int*)wp)[0x16c / 4] = 0;
-                vel = vNew;
-            } else {
+            if (pNew > wp[-1] - W6_Rd(&r[-3])) {
                 ((int*)wp)[0x16c / 4] = 0;
                 vel = (float)fabs(vNew) * -0.7f;
                 t2 = wp[-1] - W6_Rd(&r[-3]);
+            } else {
+                t2 = pNew;
+                ((int*)wp)[0x16c / 4] = 0;
+                vel = vNew;
             }
         } else {
             if (t2 > wp[-1] - W6_Rd(&r[-3])) {
@@ -1717,7 +1720,7 @@ void Car::UpdateWheelContact()
         r[0] = vel;
         wp[-0x114 / 4] = t2;
         if (((int*)wp)[0x16c / 4]) {
-            world -= *(Vec3*)&c->body->rotation[4] * dist;
+            *(ScenePoint*)&world -= *(ScenePoint*)&c->body->rotation[4] * dist; // original's vector class is ScenePoint (0x40b0c0)
             if (!c->query.Surface(radius + 0.01f, &world, c->hitNormal[i], c->hitDepth[i], c->hitPoint[i], surfP)) {
                 ((int*)wp)[0x16c / 4] = 0;
             } else {

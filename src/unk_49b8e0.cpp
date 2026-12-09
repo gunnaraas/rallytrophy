@@ -735,6 +735,8 @@ float AIDriver::FUN_0049d950(float unused)
 
 __forceinline static void CopyXZ(Vec3& d, const Vec3& s) { d.x = s.x; d.z = s.z; }
 __forceinline static void SetV(Vec3& d, const Vec3& s) { d.x = s.x; d.y = s.y; d.z = s.z; }
+__forceinline static void SetV(Vec3& d, const ScenePoint& s) { d.x = s.x; d.y = s.y; d.z = s.z; }
+__forceinline static void CopyXZ(ScenePoint& d, const ScenePoint& s) { d.x = s.x; d.z = s.z; }
 
 extern float DAT_004e1348, DAT_004e27c0;
 // NONMATCHING: RALLYTROPHY 0x49d970
@@ -747,6 +749,7 @@ extern float DAT_004e1348, DAT_004e27c0;
 // 2026-11-16 r29: Sub/Eval call sites already match structurally (only the callee symbol differs); SubV/PV for dir/dir2/unk60/unkc8/unkd4 (all combos), t/len2 reorders, unk48 temps all 145-490 insns vs 144; kept sideways.z negated after the subtract (144 -> 140 insns).
 // 2026-12-06 rung 10 (Sonnet, ~55 compiles): 2600 -> 2608 bytes (orig 2631), differing bytes 2113 -> 1631: the blend `m` is now computed in the if arm with the x store in each arm and the z store shared (`m = unk80` in the else), the original's tail-merged shape (the 31-byte shortfall was mostly this); `sideways.x/z = unk48.x/z` copies then `-=` pos (aligns the frame slots with the original: car/pts/vel2 offsets now agree). Not fixed: original keeps sl on the FPU with two dead `fld st(0)` copies and stores t then reloads (all-float/double split/order variants tried, 8 forms), stores f1 after the Eval arg pushes, loads unk80 before lateral.x in the else arm (operand order is canonicalised), copies only unk48.z into sideways (a `float sx` local for the x difference breaks the frame alignment; reusing inv/len1/t/u too), k1 in ecx not ebx (non-volatile/index+1/k+1 forms are far worse), statement order of f1/len2/spline stores (6 permutations, current best).
 // 2026-12-08 steering cleanup: removed `int* pk = &k` + volatile k1 read (k1 gone, next = At(k + 1)), the volatile .y reads in the dir/dir2 squared lengths and the u34 dot; plain code 2608 -> 2572 bytes, 1631 -> 1777 differing bytes (the steering bought ~146 bytes and 36 of size). Tried: single-expression sums, x,z,y order, k1 = index + 1 / declared earlier, AiLenSq/AiDot helpers (1781): no change. Follow-up (~25 compiles): the volatile .y reads only mattered because VC6 folds y*y once it has seen dir.y = 0 (the original keeps all three products); AiVec3 with converting ctor/operator= and a LenSq() member (1780), dir.y/dir2.y zeros read from DAT_004e134c (1825-1856, worse), k1 declared after acc (1779) all fail to defeat the fold; dropping the dir.y = 0 stores gives 1742 but changes behaviour, so not kept.
+// 2026-12-08 (ScenePoint lever, Sonnet, ~55 compiles): dir/dir2/vel/fwd/vel2/sideways and the unk60/unkc8/unkd4 differences now go through ScenePoint::operator- (0x414330): call targets match the original except one extra call in the loop switch (the original tail-merges all three dir2 calls, ours merges two) and SplineCoefficients::Eval vs PathSpline::Eval (symbol only); `index` is advanced in the loop instead of a copy `k` (insdiff --norm 553 -> 340 lines, 2572 -> 2580 bytes, differing bytes 1777 -> 1847); unkc8 reads player->car->body like unkd4. Tried without gain: Step/StepXZ forceinline helpers (13 calls, +40..70 bytes), u0/u1 pointer locals for the shared lea (no CSE into ebx), switch case orders/default/y zeros inside cases, k1 variable forms (k1 = k+1, k1++, early/late; 800+ lines or no change), DAT_004e134c for sideways.y/unk48.y/unkc8.y/unkd4.y (+16..32 bytes, same lines), ScenePoint for lateral/sideways/vel/fwd/vel2 (identical output). Left: loop dir2 tail merge, shared `lea ebx` CSE of the seg pointer, the 3-term y sums for segLen/len2/u34 (VC6 folds y*y), original keeps k1 in memory.
 float AIDriver::FUN_0049d970()
 {
     Vec3Slot sideways;
@@ -788,22 +791,22 @@ float AIDriver::FUN_0049d970()
             look = 36.0f;
         }
     }
+    int k1 = index + 1;
     int phase = unkc0;
-    int k = index;
-    Vec3 dir;
-    Vec3 dir2;
+    ScenePoint dir;
+    ScenePoint dir2;
     switch (phase) {
     case 0:
-        dir = *(Vec3*)&seg->unk28[0] - *(Vec3*)seg->a;
-        CopyXZ(dir2, *(Vec3*)&seg->unk28[1] - *(Vec3*)&seg->unk28[0]);
+        dir = *(ScenePoint*)&seg->unk28[0] - *(ScenePoint*)seg->a;
+        dir2 = *(ScenePoint*)&seg->unk28[1] - *(ScenePoint*)&seg->unk28[0];
         break;
     case 1:
-        dir = *(Vec3*)&seg->unk28[1] - *(Vec3*)&seg->unk28[0];
-        CopyXZ(dir2, *(Vec3*)seg->b - *(Vec3*)&seg->unk28[1]);
+        dir = *(ScenePoint*)&seg->unk28[1] - *(ScenePoint*)&seg->unk28[0];
+        dir2 = *(ScenePoint*)seg->b - *(ScenePoint*)&seg->unk28[1];
         break;
     case 2:
-        dir = *(Vec3*)seg->b - *(Vec3*)&seg->unk28[1];
-        CopyXZ(dir2, *(Vec3*)&next->unk28[0] - *(Vec3*)seg->b);
+        dir = *(ScenePoint*)seg->b - *(ScenePoint*)&seg->unk28[1];
+        dir2 = *(ScenePoint*)&next->unk28[0] - *(ScenePoint*)seg->b;
         break;
     }
     dir.y = 0;
@@ -814,22 +817,23 @@ float AIDriver::FUN_0049d970()
         phase++;
         if (phase > 2) {
             phase = 0;
-            k++;
-            seg = path->At(k);
-            next = path->At(k + 1);
+            index++;
+            k1++;
+            seg = path->At(index);
+            next = path->At(k1);
         }
         switch (phase) {
         case 0:
-            dir = *(Vec3*)&seg->unk28[0] - *(Vec3*)seg->a;
-            CopyXZ(dir2, *(Vec3*)&seg->unk28[1] - *(Vec3*)&seg->unk28[0]);
+            dir = *(ScenePoint*)&seg->unk28[0] - *(ScenePoint*)seg->a;
+            CopyXZ(dir2, *(ScenePoint*)&seg->unk28[1] - *(ScenePoint*)&seg->unk28[0]);
             break;
         case 1:
-            dir = *(Vec3*)&seg->unk28[1] - *(Vec3*)&seg->unk28[0];
-            CopyXZ(dir2, *(Vec3*)seg->b - *(Vec3*)&seg->unk28[1]);
+            dir = *(ScenePoint*)&seg->unk28[1] - *(ScenePoint*)&seg->unk28[0];
+            CopyXZ(dir2, *(ScenePoint*)seg->b - *(ScenePoint*)&seg->unk28[1]);
             break;
         case 2:
-            dir = *(Vec3*)seg->b - *(Vec3*)&seg->unk28[1];
-            CopyXZ(dir2, *(Vec3*)&next->unk28[0] - *(Vec3*)seg->b);
+            dir = *(ScenePoint*)seg->b - *(ScenePoint*)&seg->unk28[1];
+            CopyXZ(dir2, *(ScenePoint*)&next->unk28[0] - *(ScenePoint*)seg->b);
             break;
         }
         dir.y = 0;
@@ -837,7 +841,7 @@ float AIDriver::FUN_0049d970()
         acc += (float)sqrt(dir.x * dir.x + dir.z * dir.z);
     }
     unk17c = (int)seg;
-    AiSegment* seg2 = path->At(k + 2);
+    AiSegment* seg2 = path->At(index + 2);
     float slq = dir.z * dir.z; slq = dir.x * dir.x + slq; slq = dir.y * dir.y + slq;
     double sl = sqrt(slq);
     float segLen = (float)sl;
@@ -912,7 +916,7 @@ float AIDriver::FUN_0049d970()
     }
     unk24 = seg->a->unk24;
     unkec = seg->unk14;
-    SetV(*(Vec3*)&unk60, *(Vec3*)&unk14c - *(Vec3*)&unk140);
+    SetV(*(Vec3*)&unk60, *(ScenePoint*)&unk14c - *(ScenePoint*)&unk140);
     // perpendicular of the path direction, normalised in the plane
     lateral.x = unk60.z;
     lateral.z = -unk60.x;
@@ -942,9 +946,9 @@ float AIDriver::FUN_0049d970()
     sideways.z = inv2 * sideways.z;
     float u34 = sideways.y * forward.y; u34 = sideways.z * forward.z + u34; u34 = sideways.x * forward.x + u34;
     unk34 = u34;
-    SetV(*(Vec3*)&unkc8, *(Vec3*)&unk3c - ((CarBodyV*)car->body)->position);
+    SetV(*(Vec3*)&unkc8, *(ScenePoint*)&unk3c - *(ScenePoint*)&((CarBodyV*)player->car->body)->position);
     unkc8.y = 0;
-    SetV(*(Vec3*)&unkd4, *(Vec3*)&unk140 - ((CarBodyV*)player->car->body)->position);
+    SetV(*(Vec3*)&unkd4, *(ScenePoint*)&unk140 - *(ScenePoint*)&((CarBodyV*)player->car->body)->position);
     unkd4.y = 0;
     return 0.0f;
 }

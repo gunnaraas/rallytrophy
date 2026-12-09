@@ -3,6 +3,7 @@
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
+#include "scene_object.h"
 #include <math.h>
 
 extern int DAT_0050132c;               // difficulty class
@@ -81,7 +82,18 @@ static inline void Normalize(Vec3& v)
     v.z *= inv;
 }
 
+// ScenePoint view of a Vec3 (the decomp keeps two vector classes the original probably had as one).
+static inline const ScenePoint& SP(const Vec3& v) { return (const ScenePoint&)v; }
+
 // NONMATCHING: RALLYTROPHY 0x49ffa0
+// 2026-12-08 (iteration 94, ~55 compiles): rel/r3/v4/diff retyped ScenePoint (SP() cast helper): calls.py now equals the
+// original (0x414330 x4, 0x419f00 x3, same relocation targets), but size stays 1142 and the raw diff 507 (the Vec3 operators
+// gave the same stream shape). Tried, no gain: ownVel/ownFwd/otherFwd as ScenePoint; `ob` declared at five other places;
+// obstacles[i] spelling for single stores (else exits, valid, y=0: 1133-1140 B, worse); distance as double / inline sqrt /
+// two Length() calls / flipped && order (fld st(0)+fcomp stays); ScenePoint assign into ob->unk0 (1116 B). The dead unk0.y copy
+// IS kept by `{ float* py = &ob->unk0.y; *py = 0; }` (or int/ref forms of the zero store), but then VC6 merges the two
+// valid = 0 exits (jne to the shared else, 1134 B) in every spelling tried (idx/ptr/int exits, flipped or ! <= conditions).
+// Remaining gap lives after 0x2db: dead y copy (6 B) + ob base +4 vs +8 + the ownBody->vx lea CSE.
 // 2026-12-06 (rung 10, new hypotheses): 1142 -> 1142 bytes, 931 -> 507 differing bytes. Plain code now: the out-of-line
 // Vec3 operator- / operator+ (0x414330 / 0x419f00) return Vec3 by value (`rel = a - b;`, `Vec3 diff = a - b;`
 // constructed in place at the original's 0x58 slot: the EH states 4,5,6,7,8,6,9,10 and the 0xc0 frame stay exact
@@ -104,9 +116,9 @@ static inline void Normalize(Vec3& v)
 // build's temporaries, EH state numbers and register allocation (original: this in edi) differ.
 void AIDriver::FUN_0049ffa0()
 {
-    AVec3 rel;
-    AVec3 r3;
-    AVec3 v4;
+    ScenePoint rel;
+    ScenePoint r3;
+    ScenePoint v4;
     Car* ownCar = player->car;
     AiBody* own = (AiBody*)ownCar->body;
     unk554 = 0;
@@ -119,14 +131,14 @@ void AIDriver::FUN_0049ffa0()
         Normalize(dir);
         Car* oc = listeners[i]->car;
         AiBody* ownBody = (AiBody*)ownCar->body;
-        rel = ((AiBody*)oc->body)->position - ownBody->position;
+        rel = SP(((AiBody*)oc->body)->position) - SP(ownBody->position);
         rel.y = 0;
-        Vec3 diff = ((AiBody*)oc->body)->position - ownBody->position;
+        ScenePoint diff = SP(((AiBody*)oc->body)->position) - SP(ownBody->position);
         diff.y = 0;
-        r3 = (((AiBody*)oc->body)->position + *(Vec3*)&((AiBody*)oc->body)->vx) - (ownBody->position + *(Vec3*)&ownBody->vx);
+        r3 = (SP(((AiBody*)oc->body)->position) + *(ScenePoint*)&((AiBody*)oc->body)->vx) - (SP(ownBody->position) + *(ScenePoint*)&ownBody->vx);
         r3.y = 0;
         AiBody* ocb = (AiBody*)oc->body;
-        v4 = (ocb->position + *(Vec3*)&ocb->vx) - ownBody->position;
+        v4 = (SP(ocb->position) + *(ScenePoint*)&ocb->vx) - SP(ownBody->position);
         v4.y = 0;
         float along = diff.z * forward.z;
         along = diff.y * forward.y + along;
@@ -147,7 +159,7 @@ void AIDriver::FUN_0049ffa0()
         }
         Obstacle* ob = &obstacles[i];
         float distance;
-        if (along > 0.0f && ((distance = rel.Length()) < 30.0f || (distance < 40.0f && unk164 == 1))) {
+        if (along > 0.0f && ((distance = ((Vec3&)rel).Length()) < 30.0f || (distance < 40.0f && unk164 == 1))) {
             if (ownSpeed > otherSpeed || unk164 == 1) {
                 unkbc = 1;
                 ob->valid = 1;

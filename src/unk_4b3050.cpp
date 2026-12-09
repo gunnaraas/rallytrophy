@@ -135,37 +135,34 @@ float __cdecl TriClosest4b(float* point, float* origin, float* e1, float* e2, fl
     return (float)fabs(e);
 }
 
-// NONMATCHING: RALLYTROPHY 0x4b3dd0
+// FUNCTION: RALLYTROPHY 0x4b3dd0
+// Exact 2026-12-08 (rung 2): the vector is ScenePoint (cast from the Vec3 params), t is summed y,x,z as a += chain, `t = t / lengthSq`
+// is a plain statement, and the direction components are read into locals z,y,x before lengthSq.
 // Closest point to `point` on the segment from `start` to `start + dir`.
-// 257 vs 267 bytes: original sums the dot as y,x,z (VC6 reorders to x,z,y for every source order tried) and
-// lays the t >= lengthSq arm out first with a float temp for t / lengthSq.
-// 2026-12-06 (rung 10, ~60 compiles): the size gap is a shared call tail. The original pushes `ecx` (= dir, no copy) in the
-// t >= lengthSq arm and the operator* temp in the other, then both jump to ONE `mov ecx,esi; call operator+` and a shared copy
-// to *out; only the operator* temp sets EH state 1 (no conditional-destruction flag). Ours: separate if/else arms duplicate the
-// tail (308 bytes), a ?: over *dir / *dir * t gives 270 bytes but adds a flag byte (state-init store + `mov ecx,1`); named step
-// Vec3, const Vec3& to the ?:, Vec3(*dir) arm, reversed ?: all 274-309. The y,x,z dot IS reachable: `float t = rel.y * dir->y;
-// t += rel.x * dir->x; t += rel.z * dir->z;` gives the original's fld/fmul order exactly, but then lengthSq compiles z*z first
-// (accumulating into the z slot) for every spelling tried (expression, chain, helper, SquaredLength(), 6 term perms), so the
-// net differing bytes grow; a Dot3 helper restores lengthSq but puts t back to x,z,y. Not adopted.
-// 2026-12-08 (rung 3, ~35 compiles, nothing adopted): the original's arm A is `push ecx (dir); push &ret; jmp` into the shared
-// `mov ecx,esi; call operator+`, arm B stores t/lengthSq back to t's slot (fld t; fdiv st,st(1); fstp t; reload; push) where ours emits
-// fdivr [t] straight into the arg slot. Failed: `const Vec3*` step (AddrOf helper: 261, no EH state store; named Vec3 + pointer: 255),
-// scalar `k = t >= lengthSq ? 1.0f : t / lengthSq` then one operator* (269, push order differs), (double) casts on the division (261),
-// k/t as separate named locals (298 or 308), DotInto(float&) / Dot3 helpers (no change). y,x,z t plus any lengthSq term order or
-// chain (12 forms) is 255 bytes / 108 diff; x,z,y chain for lengthSq with x,y,z t is 257 / 91 diff (still not exact).
+// History: analysis/history/unk_4b3050.md
 void __cdecl FUN_004b3dd0(const Vec3* point, const Vec3* start, const Vec3* dir, Vec3* out)
 {
-    Vec3 rel = *point - *start;
-    float t = rel.x * dir->x + rel.y * dir->y + rel.z * dir->z;
+    // Vec3 params cast to ScenePoint: the original's vector class has the out-of-line operators 0x414330/0x40b0c0/0x419f00.
+    const ScenePoint& P = *(const ScenePoint*)point;
+    const ScenePoint& S = *(const ScenePoint*)start;
+    const ScenePoint& D = *(const ScenePoint*)dir;
+    ScenePoint& O = *(ScenePoint*)out;
+    ScenePoint rel = P - S;
+    float t = rel.y * D.y;
+    t += rel.x * D.x;
+    t += rel.z * D.z;
     if (t <= 0.0f) {
-        *out = *start;
+        O = S;
         return;
     }
-    float lengthSq = dir->x * dir->x + dir->y * dir->y + dir->z * dir->z;
+    float dz = D.z, dy = D.y, dx = D.x;
+    float lengthSq = dx * dx + dy * dy + dz * dz;
     if (t >= lengthSq)
-        *out = *start + *dir;
-    else
-        *out = *start + *dir * (t /= lengthSq);
+        O = S + D;
+    else {
+        t = t / lengthSq;
+        O = S + D * t;
+    }
 }
 
 extern int DAT_00502418[3][2]; // {2,1}, {0,2}, {1,0}: the two axes kept when projecting along axis i
