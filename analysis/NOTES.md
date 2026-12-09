@@ -1867,3 +1867,15 @@ natural code:
   0-byte / 4-wrong-target source). reorder.py cannot help here: it will not move stores through the `p` reference
   past reads through `pos`.
 - SkidMarks::AddSegment: reorder.py exhausted its behaviour-preserving orders without beating the source.
+
+## Iteration 90 (2026-12-08): register-ranking levers
+
+- Copies and splits (rank.txt) did not repeat iteration 89's win on six register-choice near misses. VC6 copy-propagates
+  a plain copy of a parameter or index away (ServiceMenu::Init, MeshSet::Interp: identical bytes); a copy only moves
+  the ranking when it lives across a branch or call that the original's value also spans (Player's `isLocal`).
+- T_56b0b0::Play 34 -> 16 with plain code: `Sample* sample = source->sample;` named once at the top (replacing four
+  `source->sample` reads) together with the start call written `AIL_start_sample(m_voices[index].handle)`. Either alone
+  is worse (343/240 for the hoist). A multi-use named local for a repeated member read is ordinary code, not steering;
+  the steering bans cover single-use copies, duplicates, aliases and holders.
+- RaceMode 0x48b080: `int z = 0` declared after the award block and used for the row counter and flags, plus the
+  bonus copy, puts count/min in the original's ebx/ebp (743); the flags pushes still fold to `push 0`. Not merged.

@@ -31,17 +31,23 @@
 // shifts. Tried on top of it: block-scoped/early sample locals, voice->sample->rate, inline helper, `&m_voices[index]` forms
 // (last/ref/begin()+i/unsigned/copy of index), indexed handle in the other calls (all 81-87); ternary in the call (51),
 // ternary/!loop/else forms for loops (83-86), HSAMPLE& handle, declared-early handle, Voice& v, store order (32 best, wrong order).
+// 2026-12-08 (rank rung, ~110 compiles, kept 34): an early `Sample* smp = source->sample;` declared BEFORE `int index` (loop, compare, set_file and
+// rate all use it) + AIL_start_sample(m_voices[index].handle) reaches 331 bytes / 16 differing (head, loop, tail rotation all match; fakematch
+// candidate, not kept: not exact). Left: the original stores playing(edi) then active(esi) then loads the handle; ours emits active, loads the
+// handle, then stores playing. Store orders (all 6, 3 start forms), header/owner orders (24), indexed handle in other calls (32 subsets: 45 worse),
+// copies of index (slot) at 5 positions, local handle/Voice&/Voice* for the start, decl of smp at 5 positions (others 81-111): no change from 16.
 // original: T_56b0b0::Play
 // Plays a 2D source on its voice, or on a free voice other than the speech
 // voice 0 (preferring one that already holds the source's sample).
+// 2026-12-08 (merge review, iteration 90): the agent's 16-byte form kept: `sample` named once at the top for all four uses and the start call through `m_voices[index].handle` (plain readable code, not a copy; 331/16). Hoisting `sample` alone gives 343/240. Left: original stores playing, then active, then loads/pushes the handle; ours stores active, loads the handle, then stores playing.
 void T_56b0b0::Play(SoundSource* source)
 {
     if (m_paused || m_disabled) {
         return;
     }
+    Sample* sample = source->sample;
     int index = source->voice;
     if (index == -1) {
-        Sample* sample = source->sample;
         for (unsigned i = 1; i < m_voices.size(); i++) {
             Voice* voices = m_voices.begin();
             if (voices[i].sample == sample && !voices[i].active) {
@@ -62,14 +68,14 @@ void T_56b0b0::Play(SoundSource* source)
     }
     source->voice = index;
     voice->owner = source;
-    if (voice->sample != source->sample) {
-        voice->sample = source->sample;
-        AIL_set_sample_file(voice->handle, source->sample->data, 0);
+    if (voice->sample != sample) {
+        voice->sample = sample;
+        AIL_set_sample_file(voice->handle, sample->data, 0);
     }
     int rate = source->rate;
     int loops = 1;
     if (!rate) {
-        rate = source->sample->rate;
+        rate = sample->rate;
     }
     if (source->loop) {
         loops = 0;
@@ -83,5 +89,5 @@ void T_56b0b0::Play(SoundSource* source)
     source->flags.changed = 0;
     source->playing = 1;
     voice->active = 1;
-    AIL_start_sample(voice->handle);
+    AIL_start_sample(m_voices[index].handle);
 }
