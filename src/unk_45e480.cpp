@@ -1671,8 +1671,6 @@ static __forceinline void HingeAxes(Vec3& a, Vec3& b, float angle)
         (d)[4] = (c).z * (c).y; \
     } while (0)
 
-// Discarded calls that spend the inliner budget (LoadTextures).
-
 // original: FUN_00462350
 // FUNCTION: RALLYTROPHY 0x462350
 // HingeAxes uses math.h cosf/sinf. Error path is a real `throw std::runtime_error((std::string(...) +
@@ -2139,6 +2137,7 @@ static inline FlareState* StateOf(FlareSprite* s)
 // free-count DEC reduce the mismatch; target still differs in register/scheduling choices and sprite-list updates.
 // Loads the flare sprites, the light, window and overlay textures of the car from its data directory.
 // 2026-12-08 steering cleanup (merge): the discarded Bal() inline-budget ballast calls removed (dummy statements in a non-exact function, LOOP.md rule; same ruling as 2026-12-06): 2926/35 -> 3129/1459 (built/differing). The ballast stood in for inline expansions the original spends here and we lack (NOTES 'VC6 inline budget': spent from the end backwards); finding those real inline sites (hand-expanded STL, inline accessors/ctors) is the lead, and the ballast count is the measure of how many are missing.
+// 2026-12-08 m2 (~100 compiles): 3129/1459 -> 2926/35 without ballast. The two missing inline expansions sit after the Mph assign (Bal probes: two sites after it give 2926/35, before it 3108): the meters blocks now set blend.src and state.unk98 through BlendOf/StateOf like their other blend/state stores (both blocks, symmetric; neutral picks among 11 stores: src, unk98; color60/color40/unk24/unk9c cost 16-34 bytes). Light-sprite accessor sweeps (64 compiles, orders x BlendOf/StateOf/MaterialOf subsets) never change the size; StateOf on unka0 (with unk9c) gives 32, same hunk otherwise (single-use accessor, not kept).
 void Car::LoadTextures(const std::string& dir)
 {
     CarTextureView* v = (CarTextureView*)this;
@@ -2286,7 +2285,7 @@ void Car::LoadTextures(const std::string& dir)
         s = (FlareSprite*)new Sprite;
         v->metersKmh = s;
         s->texture = v->cache->Load(b.c_str(), 0x441);
-        s->blend.src = 5;
+        BlendOf(s)->src = 5;
         BlendOf(s)->dst = 6;
         s->material.color60[0] = 1.0f;
         s->material.color60[1] = 1.0f;
@@ -2298,7 +2297,7 @@ void Car::LoadTextures(const std::string& dir)
         s->material.color40[2] = 1.0f;
         s->material.color40[3] = 1.0f;
         s->blend.unk24 = 2;
-        s->state.unk98 = 0xf;
+        StateOf(s)->unk98 = 0xf;
         s->state.unk9c = 2;
         v->sprites.AddTail(s);
 
@@ -2306,7 +2305,7 @@ void Car::LoadTextures(const std::string& dir)
         s = (FlareSprite*)new Sprite;
         v->metersMph = s;
         s->texture = v->cache->Load(b.c_str(), 0x441);
-        s->blend.src = 5;
+        BlendOf(s)->src = 5;
         BlendOf(s)->dst = 6;
         s->material.color60[0] = 1.0f;
         s->material.color60[1] = 1.0f;
@@ -2318,7 +2317,7 @@ void Car::LoadTextures(const std::string& dir)
         s->material.color40[2] = 1.0f;
         s->material.color40[3] = 1.0f;
         s->blend.unk24 = 2;
-        s->state.unk98 = 0xf;
+        StateOf(s)->unk98 = 0xf;
         s->state.unk9c = 2;
         v->sprites.AddTail(s);
     }
@@ -2329,7 +2328,6 @@ void Car::LoadTextures(const std::string& dir)
         v->cubeMap = cube;
         environment->SetTexture(cube, 0x80, 0);
     }
-    // inline-budget spenders: keep the early-return _Tidy calls out of line (exactly 2; 0-1 and 3+ change the size)
 }
 
 // ===== wiring helpers (0x4644b0 - 0x464940) =====

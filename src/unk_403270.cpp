@@ -359,6 +359,12 @@ public:
     ~ReplayFile();
     void Read(void* dst, int bytes);                  // 0x4a5e00
     void Close();                                     // 0x4a5d00
+    void ReadInt(int& v) { Read(&v, 4); }
+    void ReadArray(int*& dst, int n)                  // allocate n ints and read them
+    {
+        dst = (int*)PoolAlloc(n * 4);
+        Read(dst, n * 4);
+    }
     BYTE data[0x4078];
 };
 extern bool FileExists(const char* path);             // 0x4a6050
@@ -378,6 +384,7 @@ public:
     ReplayCar(const char* name);                      // 0x490b90 (other cars)
     void ReadSetup(CarRecord* r);                     // 0x490fb0
     void Finish();                                    // 0x491130
+    BYTE* Body() const { return body; }
     BYTE unk0[0x20];
     int unk20, unk24;
     BYTE* body;                                       // +0x28: car body
@@ -402,7 +409,14 @@ struct GhostTrack {                                   // car body +0x1c874
     void Reset();                                     // 0x46bbc0
 };
 struct GhostLog { void Read(ReplayFile* f); };        // car body +0x1bed0, 0x401b00
-class CarBody { public: void FUN_0046be50(int mode); };
+class CarBody {
+public:
+    void FUN_0046be50(int mode);
+    GhostTrack* Track() { return (GhostTrack*)((BYTE*)this + 0x1c874); }
+    GhostLog* Log() { return (GhostLog*)((BYTE*)this + 0x1bed0); }
+};
+
+static inline void CloseReplay(ReplayFile* f) { f->Close(); delete f; }
 
 // NONMATCHING: RALLYTROPHY 0x403ca0
 // 2026-11-16: `double t = rec.r.a2c; car->unk1a20 = (float)t;` gives the original's fld/fstp copy, but the int copies then rotate registers (edx for eax), 22 insns. The mov esi,eax placement (car bound before the Read pushes) is the real blocker; ~65 car-form variants leave it.
@@ -425,6 +439,7 @@ class CarBody { public: void FUN_0046be50(int mode); };
 // 2026-12-08 (rung 1, ~60 compiles): LoadRelay-style scoping did not move the car copy: blocks around rec/has/body/g, j/has/body/rec/car hoists, car declared outside the loop, ctor arms as if/else with temps or swapped/negated tests, CarRecord* rp alias, dead locals (hdr, float, car, f, race copies; all eliminated early), `int a`/`float d` copy temps: all stay 44 diff lines (float d) or worse; `mov esi,eax` still hoisted before the Read pushes and lea takes eax.
 // 2026-12-08 (rung 1, y2, ~17 compiles): loop-top pointer locals (body/g/gd, race/file/this copies, first flag), void*/placement-new car forms, per-arm temps, i/cars locals, null-checks: all stay 27 (no float d) or 38 (float d); the extra scratch register before the Read lea is still unfound.
 // 2026-12-08 steering cleanup (merge): the discarded Bal() inline-budget ballast calls removed (dummy statements in a non-exact function, LOOP.md rule; same ruling as 2026-12-06): 1117/27 -> 1177/830 (built/differing). The ballast stood in for inline expansions the original spends here and we lack (NOTES 'VC6 inline budget': spent from the end backwards); finding those real inline sites (hand-expanded STL, inline accessors/ctors) is the lead, and the ballast count is the measure of how many are missing.
+// 2026-12-08 (inline sites, iteration 84): the ten Bal() were real inline expansions the original spends: ReadInt(magic1/magic2/has), car->Body(), CloseReplay(f) at both exits, ReplayFile::ReadArray at the three ghost arrays, CarBody::Track()/Log(): 1177/830 -> 1117/27 (back to the ballast result, no dummies). Header field reads must stay raw (HI/HB accessors reorder the loads); indexed Count(k)/Data(k) accessors reload and grow the code.
 bool ReplayHeader::Load(int index)
 {
     ReplayPath name("savegame/replay");
@@ -437,11 +452,10 @@ bool ReplayHeader::Load(int index)
     {
         f = new ReplayFile(name.c_str(), 0x81);
         int magic2, magic1;
-        f->Read(&magic1, 4);
-        f->Read(&magic2, 4);
+        f->ReadInt(magic1);
+        f->ReadInt(magic2);
         if (magic1 != 0x198bf3ae || magic2 != 0x20020109) {
-            f->Close();
-            delete f;
+            CloseReplay(f);
             return false;
         }
         {
@@ -477,32 +491,28 @@ bool ReplayHeader::Load(int index)
                 car->unk1a6c = rec.r.a1cc;
                 car->Finish();
                 race->FUN_00485f60(car);
-                BYTE* body = car->body;
-                GhostTrack* g = (GhostTrack*)(body + 0x1c874);
+                CarBody* body = (CarBody*)car->Body();
+                GhostTrack* g = body->Track();
                 g->Reset();
                 f->Read(g, 0x8c);
                 if (g->count[0]) {
-                    g->data[0] = (int*)PoolAlloc(g->count[0] * 4);
-                    f->Read(g->data[0], g->count[0] * 4);
+                    f->ReadArray(g->data[0], g->count[0]);
                 }
                 if (g->count[1]) {
-                    g->data[1] = (int*)PoolAlloc(g->count[1] * 4);
-                    f->Read(g->data[1], g->count[1] * 4);
+                    f->ReadArray(g->data[1], g->count[1]);
                 }
                 if (g->count[2]) {
-                    g->data[2] = (int*)PoolAlloc(g->count[2] * 4);
-                    f->Read(g->data[2], g->count[2] * 4);
+                    f->ReadArray(g->data[2], g->count[2]);
                 }
-                ((CarBody*)body)->FUN_0046be50(2);
+                body->FUN_0046be50(2);
                 int has;
-                f->Read(&has, 4);
+                f->ReadInt(has);
                 if (has)
-                    ((GhostLog*)(body + 0x1bed0))->Read(f);
+                    body->Log()->Read(f);
             }
             race->FUN_0048f600(f);
 
-            f->Close();
-            delete f;
+            CloseReplay(f);
             return true;
         }
     }

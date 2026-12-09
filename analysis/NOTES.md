@@ -1767,3 +1767,24 @@ only with `// fakematch:` in an exact function). Each function's history line re
   budget' and 'Inline budget for vector push_back').
 - ReadBatch: an agent's test-before-store order scored better but the original stores the three indices before the
   bounds test; behaviour order wins.
+
+## Iteration 84 (2026-12-08): the ballast had real counterparts
+
+The Bal() ballast removed in iteration 83 stood for real inline expansions; three functions got all of it back with
+natural code:
+- ReplayHeader::Load 830 -> 27 (as with 10 ballast calls): typed inline helpers the original plausibly had —
+  `ReplayFile::ReadInt(int&)`, `ReadArray(int*&, n)` (alloc + read, x3, the biggest lever), `CloseReplay(f)`
+  (close + delete, both exits), `ReplayCar::Body()`, `CarBody::Track()/Log()`. Each inline accessor costs one
+  budget unit even when it emits no code.
+- StageConfigLoader::LoadConfig 4247 -> 489 (ballast version 496): LensFlareSettings assigned SetSnd-style (out-of-line
+  _Grow) instead of a fully expanded operator=, and the stage-name copy as a `NameStr` twin (J_Path pattern: inline
+  allocator copy + member zeroing, declared-only Assign mapped to assign with /alternatename).
+- Car::LoadTextures 1459 -> 35 (ballast version 35): the overlay-meter blocks write blend.src/state.unk98 through the
+  BlendOf/StateOf accessors they already use for the sibling fields (two expansions after the Mph assign).
+- Probing method: put N Bal() calls at a position as a temporary measuring stick to find WHERE and HOW MANY
+  expansions are missing, then replace them with real inline sites (never merge the probes).
+- 0x4abf30: the original spends roughly 14 expansions BEFORE its first throw (Bal probes at the start: 14-22 give
+  2034/110); `File file(name, 0xa1)` / `Error()` are plain calls in our source — an inline File class (ctor/Error
+  inline) is the likely real site. Open.
+- Car::PhysicsStep 56 -> 51 (named `weight` for the gravity vector, saved[] in order); single-use float copies of
+  rate/dt reach 32 but are temp-copy steering, not merged.

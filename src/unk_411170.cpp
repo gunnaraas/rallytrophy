@@ -197,6 +197,22 @@ static __forceinline void AppS(std::string& d, const char* s)
     }
 }
 
+// A copy of the stage name: the constructor zeroes the members inline and calls assign(x, 0, npos) out of line.
+struct NameStr {
+    std::allocator<char> al;
+    char* p;
+    unsigned n, r;
+    NameStr(const std::string& x) : al(*(const std::allocator<char>*)&x)
+    {
+        p = 0, n = 0, r = 0;
+        Assign(x, 0, std::string::npos);
+    }
+    ~NameStr() { typedef std::string S; ((S*)this)->~S(); }
+    void Assign(const std::string& x, unsigned pos, unsigned cnt);
+    operator std::string&() { return *(std::string*)this; }
+};
+#pragma comment(linker, "/alternatename:?Assign@NameStr@@QAEXABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@II@Z=?assign@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@ABV12@II@Z")
+
 // assign(const char*) with _Grow expanded but _Eos left as a call (T7-T9Sound).
 struct XS : std::string {
     void EosX(unsigned n);
@@ -247,6 +263,7 @@ struct XS : std::string {
 // 2026-12-05 (rung 10, eax/cl string lead): not this shape; the string sites' registers already match. The gap is the tail's edi = 0 register constant (cmp eax,edi / push edi / sub eax,edi for case 0) with the loop counter in the dead path slot. No edit.
 // 2026-12-06 (vector sweep, no edit here): 487 -> 496 differing (size unchanged) only because the dead S6Vec struct left the header; an unused plain struct declaration in the TU moves this function's register choice (re-adding `struct S6Vec { U40A7B0Owner** first, ** last; };` gives 487 again). Noise, not a lead.
 // 2026-12-08 steering cleanup (merge): the discarded Bal() inline-budget ballast calls removed (dummy statements in a non-exact function, LOOP.md rule; same ruling as 2026-12-06): 8615/496 -> 8942/4247 (built/differing). The ballast stood in for inline expansions the original spends here and we lack (NOTES 'VC6 inline budget': spent from the end backwards); finding those real inline sites (hand-expanded STL, inline accessors/ctors) is the lead, and the ballast count is the measure of how many are missing.
+// 2026-12-08 (rung 6, inline budget): the real missing sites were (1) LensFlareSettings is SetSnd-style (out-of-line _Grow), not a fully expanded operator=, and (2) the stage-name copy `std::string name(x)` is NameStr: allocator copy ctor + zeroed members inline, assign(x, 0, npos) out of line (the original's ctor does not expand assign; the allocator member init is the inline site that moves the budget: a plain char copy of it gave 9518 bytes). 8942/4247 -> 8615/489 (built/differing) with no ballast. Left as before: the original keeps constant 0 in edi across the tail and spills the loop counter to [ebp+8] (alias `int& i = *(int*)&path` and plain `int i` give identical code; volatile pointer to i gives 8587/565); t.n + t.p in AppS no change.
 void StageConfigLoader::LoadConfig(const char* path)
 {
     const int* r_;
@@ -293,7 +310,7 @@ void StageConfigLoader::LoadConfig(const char* path)
     col = cfg.GetVector4("InteriorWindowColor");
     Set4(&FLD(float, 0x208), col.values[0] * 0.003921569f, col.values[1] * 0.003921569f, col.values[2] * 0.003921569f, col.values[3] * 0.003921569f);
     FLD(int, 0x218) = cfg.GetInt("LensFlare");
-    FLD(std::string, 0x21c) = cfg.GetString("LensFlareSettings");
+    SetSnd(FLD(std::string, 0x21c), cfg.GetString("LensFlareSettings"));
     FLD(float, 0x1a0) = cfg.GetFloat("FlareAlphaScale");
     *(Raw4*)&FLD(int, 0x65c) = *(Raw4*)&cfg.GetVector4("SplashColor1");
     *(Raw4*)&FLD(int, 0x66c) = *(Raw4*)&cfg.GetVector4("SplashColor2");
@@ -541,7 +558,8 @@ void StageConfigLoader::LoadConfig(const char* path)
     cfg.Close();
     char buf[12];
     itoa(FLD(int, 4), buf, 10);
-    std::string name(FLD(std::string, 8));
+    NameStr nm(FLD(std::string, 8));
+    std::string& name = nm;
     AppS(name, "data/stagetimes");
     AppS(name, buf);
     AppS(name, ".ini");
@@ -550,7 +568,7 @@ void StageConfigLoader::LoadConfig(const char* path)
     int level = DAT_0050132c;
     if (DAT_00501464 == 3 || DAT_00501454 != 0)
         level = 1;
-    int& i = *(int*)&path;
+    int i;
     if (DAT_00501460) {
         switch (level) {
         case 0: CP3(0x24d8, cfg.GetVector3("CommentTimesFTCNovice")); break;
