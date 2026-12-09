@@ -97,7 +97,7 @@ Tools (from the workspace):
 - `python3 -I tools/match.py --quiet src/<file>.cpp`: built/original size and differing bytes per function.
 - `python3 -I tools/insdiff.py --norm src/<file>.cpp 0xADDR`: aligned instruction diff. Start here.
 - `tools/sizegap.py`, `tools/slotmap.py`, `tools/calls.py`, `tools/ehmap.py`, `tools/try_variants.py`
-  (set `RT_TRY_DIR` inside the workspace), `tools/idiom.py`: see tools/README.md.
+  (set `RT_TRY_DIR` to a new empty subfolder of the workspace: the tool wipes that directory), `tools/idiom.py`: see tools/README.md.
 
 Method: find the first differing hunk, form a hypothesis from the levers, test it, keep what lowers the differing
 bytes at the original size. At least 25 NEW compile cycles per function unless it goes exact; earlier

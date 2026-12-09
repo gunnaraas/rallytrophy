@@ -105,29 +105,23 @@ inline void Rot3(float* o, const float* v, const float* m)
 }
 
 
-// NONMATCHING: RALLYTROPHY 0x41c010
-// built 523 vs original 523 bytes (143 differ, insdiff --norm 98 -> 22 lines; EBP frame and the Rot3 block match). Left (older text, see 2026-12-08): the original reads force/torque.x straight into st0
-// and copies only y,z to stack temps with k=dt in a stack slot, and its zero stores sit after the angMom adds; ours keeps x in a temp and hoists the
-// stores. Tried Scale/ScaleBy/by-value/AddScaled/pointer helper shapes.
-// 2026-12-04 (rung 3): ~60 more forms (float x,y,z locals, t.y/t.z-only temps, k-first/by-value/reference helper params, ZA/ZB zero helpers, int-aliased k):
-// none beat 422 without a DWORD alias on k (`*(DWORD*)&k = *(DWORD*)&dt` + t.y/t.z copies + zero-store helper + `m.x = t.x + m.x` gives 523 bytes, 352 differ, but is steering-only and not exact, so not kept). x*k always goes through a temp, never stays in st0.
-// 2026-12-08 (rung 2): size closed. Plain `IV t = { force.x, force.y, force.z }; float k = dt; t.x *= k; ...; linMom += t;` (members, no `*(IV*)&force` cast, which put force/torque in esi/edi) plus the zero stores as Z3(force) etc. (z,y,x order). Left 22 lines: original does `fld y; fmul k` (we do `fld k; fmul y`, k*y/y*k/helper/by-value/IVm method/DV forms all identical) and does not hoist the torque.y/z copies above the first fstp. ~45 compiles.
-// 2026-12-06 (rung 10): out-of-line Vec3::operator* (`linMom += force * dt`) 483 bytes, 482 differ: worse (it adds calls); reverted.
-
+// FUNCTION: RALLYTROPHY 0x41c010
+// Scaling goes through ScenePoint's inline copy constructor (`ScenePoint t(force)`): its dead x copy folds away, so
+// x*k stays in st0 while y,z go through stack temps, as in the original. History: analysis/history/unk_41b9e0.md
 void CarBody::Integrate()
 {
     {
-        IV t = { force.x, force.y, force.z };
+        ScenePoint t(force);
         float k = dt;
         t.x *= k; t.y *= k; t.z *= k;
-        *(IV*)&linMom += t;
+        linMom += t;
     }
     linMom += force2;
     {
-        IV u = { torque.x, torque.y, torque.z };
+        ScenePoint t(torque);
         float k = dt;
-        u.x *= k; u.y *= k; u.z *= k;
-        *(IV*)&angMom += u;
+        t.x *= k; t.y *= k; t.z *= k;
+        angMom += t;
     }
     angMom += torque2;
     Z3(force); Z3(torque); Z3(force2); Z3(torque2);

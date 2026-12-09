@@ -486,6 +486,7 @@ struct Quad4 { float a, b, c, d; };
 // 2026-12-05 (rung 10, dead-log pass): DEBUG_LOG("numpolys: %i", g_shadowTriangleCount) before the triangle-count test (1.00 position): no byte changes (3336/388), not kept.
 // 2026-12-05 (asm->inline-helper sweep): the light-basis cross block (offset DAT_00509680 operands, immediates in the original) as X87Cross: 3346 bytes, insdiff 78 -> 120 (a helper loads its pointers from stack homes); dropping the leading empty `__asm { }` is byte-identical. Neither kept.
 // 2026-12-06 (rung 10, CullSphere lever): not applicable: the only 0xb8..0xc4 accesses are READS of a caster's sphere (o->center/o->radius) and camera->radius, which a typed CullSphere would compile identically; no store group to move. Not tried further.
+// 2026-12-09 (rung 1, ~50 compiles): 388 unchanged. Calls 0x4b5540 is only a name (ViewMat::Multiply vs Mat4Local::Multiply, same address). x-term fld order (c.x*N.x, dir.x*fwd->x) is insensitive to operand/sum order, parens, += vs =, Dot() helper, local copies (cx copy 387), Vec3& / pointer aliases, float-array reads; early return, declaration order of fwd/dir (417 worse), 0.5f/ and 1.01f statement order, flag-op spellings: no change.
 void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* context, Camera* camera, int unused2)
 {
     __asm { }

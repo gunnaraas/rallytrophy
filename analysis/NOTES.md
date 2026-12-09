@@ -1970,3 +1970,24 @@ natural code:
   lead: the original keeps the lens scale on the x87 stack across the join). In 0x4581f0 an unsequenced
   `(h.z *= 0.5f) * h.z` and a duplicated Extend2 helper: the plain statement form was better.
 - No gain: SpecialsMask (mask in memory vs register: only volatile reproduces it), SkySampleBilinear (pitch CSE).
+
+## Iteration 96 (2026-12-09): rung 1 near misses — two exact
+
+- CarBody::Integrate EXACT: `ScenePoint t(force)` (the inline copy constructor) instead of `IV t = { f.x, f.y, f.z }`.
+  The copy ctor's dead x copy folds away, so x*k stays in st0 and y,z go through stack temps like the original. Also
+  removes the `*(IV*)&linMom` casts (linMom/angMom are ScenePoint). The ScenePoint lever again: the original's vector
+  class, used for locals too, not only for operator calls.
+- ColModel::ColModel 0x41a890 EXACT: after SetTriple, access the triangle as `tris[i]` instead of through the `t` alias
+  so `t` dies and its register is reused; `float* n` declared after the vertex references; `p1` before `p0`; `e2`
+  declared before them; the e2/e1/X87Cross block in its own `{}` (moves the EH state store). A pointer alias that
+  stays live longer than the original's keeps a register busy: end an alias's life where the original does.
+- T_56b0b4::Poll 180 -> 18 (frame slots only): a `continue` instead of `break` in one switch case (the switch is the
+  last statement of a do-while, so both reach the loop test) moves VC6's tail-merge anchor.
+- Car::FUN_004581f0 106 -> 83: `q->mode = 0x11` before EraseAll() (independent members).
+- Frame slots of x87 register variables (PrintWide, Opus, ~95 compiles): compile with /FAs to read VC6's own slot
+  names per local (ws scratch `fas.sh`; tools/slotmap.py is the repo tool). VC6 assigns home slots to memory locals
+  before x87 register variables, so a memory local takes a dead parameter slot the original gives the register
+  variable; every source form that flips it also changes the code. Open.
+- No gain: ParallelShadow::Prepare (x-term load order in four sums, push/pop placement).
+- Process: try_variants.py WIPES its RT_TRY_DIR; one agent pointed it at the workspace root and lost the workspace
+  (LOOP.md wording fixed: a new empty subfolder).

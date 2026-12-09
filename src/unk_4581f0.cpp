@@ -147,6 +147,7 @@ struct M2_IntVec : std::vector<int> {
 // 2026-12-05 (asm->inline-helper sweep): M2_TRANSFORM_ADD as X87XformT (direct or via trans): byte-identical count (295/915), not kept.
 // 2026-12-06 (rung 10): unreviewed M2_Vec inline-member scale/Len helpers (operator*=, 10 Len spellings) gave 887 bytes/332 differ: worse than 915/295, dropped.
 // Merge review 2026-12-09: `(h.z *= 0.5f) * h.z` (unsequenced) replaced by `h.z *= 0.5f;` before the sqrt, and the Extend2 copy dropped for Extend: both plain and better (923 bytes, 106 differing, insdiff --norm 32 vs the agent's 34).
+// 2026-12-09 (loop 96, rung 1): `q->mode = 0x11` written before EraseAll: 106 -> 83 differing bytes (still 923, insdiff 30). No gain: other mode/sphere store positions, mx per-component copy, ~1500 declaration-position grid for mn/trans/point/result among the ay/az scaling statements (floor 83).
 void Car::FUN_004581f0()
 {
     M2_Car* v = (M2_Car*)this;
@@ -201,8 +202,8 @@ void Car::FUN_004581f0()
     sphere.center.z = h.z;
     sphere.radius = (float)r;
     M2_Query* q = &v->query;
-    ((M2_IntVec*)&q->v)->EraseAll();
     q->mode = 0x11;
+    ((M2_IntVec*)&q->v)->EraseAll();
     v->query.sphere = &sphere;
     q->minX = mn.x;
     q->minY = mn.y;

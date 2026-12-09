@@ -834,6 +834,10 @@ void WrappedGlyphFont::Printf(RenderDevice* device, float x, float y, const char
 // pen/baseY (top, before wcslen, before vf35, after quad, after Measure), y->baseY / x->pen in the size init, extra baseY
 // references, left at function/loop scope, `pen += bearing` in place (768 bytes, 345 differing), ternary y (second flags
 // test, ebx/ebp map shifts), comma-ternary, per-arm /2.0 /2 0.5f (1.0/2) (double) casts, float/double temps.
+// 2026-12-09 (rung 1, ~95 compiles, /FAs slot names): ours has baseY=text slot, pen fresh, left=flags; VC6 defers the
+// x87-register pen's home (pen gets the text slot only when baseY is gone, pen is volatile, or pen is not enregistered).
+// No slot change from: pen refs in size init/newline, extra left/bearing refs, register/volatile, block scopes, if/else
+// vs continue vs switch, inline float& AddTo, pen = left copy, one reused temp for bearing/advance/line/space advance.
 void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const unsigned short* text, int flags,
                                  float sx, float sy)
 {
