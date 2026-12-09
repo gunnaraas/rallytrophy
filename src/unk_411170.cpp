@@ -157,6 +157,8 @@ static inline int RoundF(float v)
     return r;
 }
 
+// Float member copy of a config vector (as Copy3 in LoadCarIni); the CP macros copy as ints.
+static inline void Copy3(float* d, const ConfigVector3& c) { d[0] = c.values[0]; d[1] = c.values[1]; d[2] = c.values[2]; }
 static __forceinline void Set4(float* d, float a, float b, float c, float e) { d[0] = a; d[1] = b; d[2] = c; d[3] = e; }
 #define FLD(T, o) (*(T*)((unsigned char*)this + (o)))
 #define CP2(o, e) { r_ = (const int*)&(e); FLD(int, o) = r_[0]; FLD(int, (o) + 4) = r_[1]; }
@@ -255,17 +257,12 @@ struct XS : std::string {
 #pragma comment(linker, "/alternatename:?CopyX@XS@@QAEXI@Z=?_Copy@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")
 #pragma comment(linker, "/alternatename:?EosX@XS@@QAEXI@Z=?_Eos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")
 
-// NONMATCHING: RALLYTROPHY 0x411600
-// Tried 2026-10-31: switch(level), pointer-walk loops, name = copy of this+8 (not empty), SetSnd (out-of-line _Grow via /alternatename overlay) for R0-T6 sounds, 13 trailing discarded Bal(1) (10-15 tried; 13/14 best): 1306->680 insns. Still differs: cfg at ebp-0x20 not ebp-0x7c (frame 0x84 vs 0x70: VC6 does not share the buf/RoundF temp slots; block-scoping buf, decl order, plain/forceinline RoundF, Raw2/Raw3 tmp copies all no help), Vector2/3 copy load/store interleave.
-// Tried 2026-10-31 re-pass: declaration order of cfg/fog/col/buf/name (all permutations tried) never moves cfg off ebp-0x20 (frame stays 0x84); block-scoped buf, buf in a forceinline helper, loop counter volatile (sizes 8613/8593 closer but insns differ rises) and a RoundF macro with function-scope float temp (size 9042) all no help; the original has the inlined RoundF float spill at ebp-0x10 and r temps at the top of the frame with cfg lowest, ours puts them below cfg.
-// 2026-11-11: itoa buffer char buf[12] (was 32) gives the original frame (sub esp,0x70): 5221 -> 1258 bytes differ, 579 -> 209 insns.
-// 2026-11-13: T7-T9Sound assign = _Grow expanded with max_size/_Tidy/_Copy/_Eos as calls (XS::Asg), AppS uses std::string::npos, 0 < n, char_traits::copy into a local dest: 1258 -> 490 bytes, 209 -> 124 insns, size 8584 -> 8615 (orig 8628). Left: original keeps constant 0 in edi across the tail (loop counter spills to [ebp+8], p reuses this/ebx; ours puts i/p/level in ebx/esi/edi), SunColor multiply scheduling.
-// 2026-12-05 (rung 10, eax/cl string lead): not this shape; the string sites' registers already match. The gap is the tail's edi = 0 register constant (cmp eax,edi / push edi / sub eax,edi for case 0) with the loop counter in the dead path slot. No edit.
-// 2026-12-06 (vector sweep, no edit here): 487 -> 496 differing (size unchanged) only because the dead S6Vec struct left the header; an unused plain struct declaration in the TU moves this function's register choice (re-adding `struct S6Vec { U40A7B0Owner** first, ** last; };` gives 487 again). Noise, not a lead.
-// 2026-12-08 steering cleanup (merge): the discarded Bal() inline-budget ballast calls removed (dummy statements in a non-exact function, LOOP.md rule; same ruling as 2026-12-06): 8615/496 -> 8942/4247 (built/differing). The ballast stood in for inline expansions the original spends here and we lack (NOTES 'VC6 inline budget': spent from the end backwards); finding those real inline sites (hand-expanded STL, inline accessors/ctors) is the lead, and the ballast count is the measure of how many are missing.
-// 2026-12-08 (rung 6, inline budget): the real missing sites were (1) LensFlareSettings is SetSnd-style (out-of-line _Grow), not a fully expanded operator=, and (2) the stage-name copy `std::string name(x)` is NameStr: allocator copy ctor + zeroed members inline, assign(x, 0, npos) out of line (the original's ctor does not expand assign; the allocator member init is the inline site that moves the budget: a plain char copy of it gave 9518 bytes). 8942/4247 -> 8615/489 (built/differing) with no ballast. Left as before: the original keeps constant 0 in edi across the tail and spills the loop counter to [ebp+8] (alias `int& i = *(int*)&path` and plain `int i` give identical code; volatile pointer to i gives 8587/565); t.n + t.p in AppS no change.
-// 2026-12-08 (rung 1, register zero): one function-level `int* p = &FLD(int, 0x250c)` shared by both CommentTimes loops (declared before `level`) instead of one per branch: 489 -> 465 differing, size 8615 -> 8609 (gap 13 -> 19, still open). No form of the register zero found: `int i = 0`/`z` locals used in the Load args, the FTC test and the switch fold away (identical code); a flag assigned 0/1 on a path puts z in memory (578); do-while/comma/split-counter loops, p at the top or before NameStr (818/4765) no help. Size gap is allocation, not missing expansions: the original's zero web (edi) pushes i to [ebp+8] and coalesces p with this (`add ebx,0x250c`); without a zero web ours gives i the register this vacates.
-// 2026-12-09 (rung 2, size gap; behaviour checked: tail strings, globals, case/factor pairing, EH states and the call sequence all equal the original's): 8609/465 -> 8628/36 (size exact), insdiff --norm 159 -> 12. (1) The split times are indexed `(&FLD(int, 0x24e4))[i]` / `(&FLD(int, 0x250c))[i]`, no `p` local: VC6's own IV pointer coalesces with this (`add ebx,0x250c`), which frees edi for the zero web and spills i to [ebp+8] as in the original. (2) `ConfigVector3 v` declared once per branch before its loop (EH states 4/5 set once, as the original). (3) `char buf[8]`: buf at ebp-0x30 must end below the RoundF temp at ebp-0x28 (frame 0x70). (4) FTC default without the q temp. Left: SunColorStatic's first fld is scheduled above the SunColorDynamic loads (original: after the first dynamic store, as if it depended on it; dynamic-first multiplies reproduce the shape with the wrong chain, struct/array/pointer/helper copies and multiply spellings no help), and the FTC default `fld DAT_00501510` operand order: a one-use `{ float t = v.values[1]; ... RoundF(t * DAT_00501510 * 1000.0f); }` fixes it but flips an AppS lea order back unless the count of one-use q temps changes too (e.g. FTC case 0 without q: 33 bytes, SunColor hunk only); numbering noise, steering, not kept.
+// FUNCTION: RALLYTROPHY 0x411600
+// Why it matches: the sun colours are copied with the float Copy3 helper and the static one is scaled through a
+// `float* w` (LoadCarIni 0x462350 does the same with its wiper angles): VC6 then issues the static x load after
+// the first dynamic store, as the original. The FTC default splits `q = v; q = q * G; q = q * 1000` (fld v first);
+// the split times are indexed off this, buf is char[8], v is declared once per branch (see the 2026-12-09 lines).
+// History: analysis/history/unk_411170.md
 void StageConfigLoader::LoadConfig(const char* path)
 {
     const int* r_;
@@ -296,11 +293,12 @@ void StageConfigLoader::LoadConfig(const char* path)
     FLD(float, 0x1c4) *= 0.003921569f;
     FLD(float, 0x1c8) *= 0.003921569f;
     FLD(float, 0x1cc) *= 0.003921569f;
-    CP3(0x1d0, cfg.GetVector3("SunColorStatic"));
-    CP3(0x1dc, cfg.GetVector3("SunColorDynamic"));
-    FLD(float, 0x1d0) *= 0.003921569f;
-    FLD(float, 0x1d4) *= 0.003921569f;
-    FLD(float, 0x1d8) *= 0.003921569f;
+    Copy3(&FLD(float, 0x1d0), cfg.GetVector3("SunColorStatic"));
+    Copy3(&FLD(float, 0x1dc), cfg.GetVector3("SunColorDynamic"));
+    float* w = &FLD(float, 0x1d0);
+    w[0] *= 0.003921569f;
+    w[1] *= 0.003921569f;
+    w[2] *= 0.003921569f;
     FLD(float, 0x1dc) *= 0.003921569f;
     FLD(float, 0x1e0) *= 0.003921569f;
     FLD(float, 0x1e4) *= 0.003921569f;
@@ -592,7 +590,7 @@ void StageConfigLoader::LoadConfig(const char* path)
                 break;
             default:
                 (&FLD(int, 0x24e4))[i] = RoundF(v.values[1] * 1000.0f);
-                (&FLD(int, 0x250c))[i] = RoundF(v.values[1] * DAT_00501510 * 1000.0f);
+                { float q = v.values[1]; q = q * DAT_00501510; q = q * 1000.0f; (&FLD(int, 0x250c))[i] = RoundF(q); }
                 break;
             }
         }

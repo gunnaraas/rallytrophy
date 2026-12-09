@@ -544,6 +544,7 @@ static const float K130 = 130.0f;
 // Tried 2026-10-31: rewrote from the disassembly (local sx/sy, DrawPhoto/DrawBook(entry, avail), second text renderer at game+0x1390bc, per-iteration std::string, k-switch for the entry fields, avail0 colour/0x71 block) 842->683 insns; tried ~35 variants (decl order of scalars has no effect, bool/int selected, volatile/addressed first/avail0, m_game vs cached game, float vs int scale copies); still differs: original keeps 0 in esi/ebx as one shared constant register and the frame is 0xc bytes smaller (locals sx 0x1c, sy 0x28, y 0x18, x tmp 0x14), register allocation drifts the whole body.
 // Tried 2026-11-01 re-pass: 11 more variants (shared zero for exitFlag/done/wait, zero arg to Print, first, done/text decl order, per-iteration std::string s, y/r4/sa/sb/ia/ib placement, sx/sy split decl); none below 683 insns differ (best equal to base; built 4320 vs orig 4128 bytes, frame 0xd8 vs 0xcc); still differs: whole-body regalloc drift (orig keeps 0 in esi, ours edi/ebx) and 0xc bytes extra frame, not within permuter range.
 // 2026-12-06 (rung 10, ~85 compiles): 2408 -> ~1396 differing bytes, insn-diff lines 767 -> 359, but size 4128 -> 4156 (bool selected adds EH byte stores). Evidence-based changes: `m_selected += dir; int sel = m_selected;` (store before the copy); case 0 range test as `delta + unk124[0] < cnt && delta + unk124[0] >= 0` (whole case-0 block now identical); `bool selected` (orig stores a byte and masks `and edx,0xff`); Color rc then Vec2 one; case 0 reads unk124[0] in place (no `cur` local, orig CSEs it into a slot) with `float xs = K350 * sx` declared before the first FUN call; row string "/" via AppendInl (real AppendStd expands _Eos inline, orig calls it); case 1 `float xa = K250 * sx` as a named local before the avail test (K230*sx stays an argument; orig loads 230 twice, 250 once); case 3 re-computes `x = K54 * sx` after `y = K610 * sy` (orig reloads pool 0x4e145c there). Tried and worse: real std::string row string (2657), if/else colour select, ib/ia through `text->` (441 lines), int selected, Bal(1) after the appends, AppendStd for both appends (1319 bytes but 4152 and more lines). Open: ia/ib block wants `text` (edi) but hoists ib above stores, case 3 Print arg order (y loaded after the pushes), two extra EH byte-state stores, frame 0xd4 vs 0xcc, AppendInl len preload at the buf site.
+// 2026-12-09 (rung 2, ~90 compiles): 4156 -> 4116 bytes (orig 4128), insdiff --norm 261 -> 115. Levers: `int ret = 1; if (...) { ret = -1; Play(2); } return ret;` (tail shape as original: eax=1 before the branch, esi=-1); `K15 * sy` / `K48 * sy` constants in the tail loop (the literals were hoisted out of the loop as 15*sy/48*sy, the original recomputes them per pass; this was the size gap); ia/ib block and the 0.75 scale block read the cached `text` (edi, as original) instead of m_game->text (the avail Print and 0x71 block stay on m_game->text: `text` there gives 422 lines). Tried, no gain: drop xs/xa named floats (+70/+28 lines), Vec2 one before/after rc/SetColorObj, if/else colour select in case 2 (457), literal K575/K798 Print args, float or DWORD ia/ib, ib read via other renderer. Open: case 1 spinner passes `Color c` (extra EH state 0xe, orig has none; `*(Color*)&DAT_00508c08` removes it: 103 lines but pun, size 4104), ib is read before the text2 colour store (orig after), row-loop head (rc/one stores, y/x slots 0x18/0x14 vs 0x14/0x10), frame 0xd4 vs 0xcc.
 int StageScreen::Layout()
 {
     float x;
@@ -745,18 +746,18 @@ int StageScreen::Layout()
                 }
                 y = K42 * sy + y;
             }
-            int ia = *(int*)&m_game->text->scaleX;
-            m_game->text->SetColorObj(Color(DAT_0050892c));
+            int ia = *(int*)&text->scaleX;
+            text->SetColorObj(Color(DAT_0050892c));
             text2->SetColorObj(Color(DAT_0050892c));
-            int ib = *(int*)&m_game->text->scaleY;
-            m_game->text->scaleX = *(float*)&ia * 0.85f;
-            m_game->text->scaleY = *(float*)&ib * 0.85f;
+            int ib = *(int*)&text->scaleY;
+            text->scaleX = *(float*)&ia * 0.85f;
+            text->scaleY = *(float*)&ib * 0.85f;
             if (avail) {
                 m_game->text->Print(DAT_0056b0ac, K576 * sx, K424 * sy, entry->s1.ptr ? entry->s1.ptr : "", 0, 1.0f, 1.0f);
             }
             if (avail0) {
-                m_game->text->SetColor(0xff740000);
-                m_game->text->Print(DAT_0056b0ac, 760.0f * sx - m_game->text->GetWidth(FUN_00405380(0x71), 0) * 0.5f, 633.0f * sy,
+                text->SetColor(0xff740000);
+                text->Print(DAT_0056b0ac, 760.0f * sx - text->GetWidth(FUN_00405380(0x71), 0) * 0.5f, 633.0f * sy,
                             FUN_00405380(0x71), 0, 1.0f, 1.0f);
             }
             y = K450 * sy;
@@ -779,22 +780,22 @@ int StageScreen::Layout()
                 }
                 text2->scaleX = sa;
                 text2->scaleY = sb;
-                float y2 = 15.0f * sy + y;
+                float y2 = K15 * sy + y;
                 x = (K25 + K575) * sx;
                 text2->Print(DAT_0056b0ac, x, y2, v->ptr ? v->ptr : "", 0, 1.0f, 1.0f);
                 x = (K25 + K798) * sx;
                 text2->Print(DAT_0056b0ac, x, y2, u->ptr ? u->ptr : "", 0, 1.0f, 1.0f);
-                y = 48.0f * sy + y;
+                y = K48 * sy + y;
                 *(int*)&text2->scaleX = ia;
                 *(int*)&text2->scaleY = ib;
             }
             if (DAT_00501334 > 1) {
-                m_game->text->scaleX = DAT_0056aea8 * 0.75f;
-                m_game->text->scaleY = DAT_0056aeac * 0.75f;
-                m_game->text->SetColorObj(Color(0x99000000));
-                m_game->text->Printf(DAT_0056b0ac, DAT_0056aea8 * 58.0f, DAT_0056aeac * 184.0f, "%s %i: %s", FUN_00405380(0x94),
+                text->scaleX = DAT_0056aea8 * 0.75f;
+                text->scaleY = DAT_0056aeac * 0.75f;
+                text->SetColorObj(Color(0x99000000));
+                text->Printf(DAT_0056b0ac, DAT_0056aea8 * 58.0f, DAT_0056aeac * 184.0f, "%s %i: %s", FUN_00405380(0x94),
                              unk238 + 1, (char*)DAT_00501300 + 0x38 + unk238 * 30);
-                m_game->text->SetScale(DAT_0056aea8, DAT_0056aeac);
+                text->SetScale(DAT_0056aea8, DAT_0056aeac);
             }
             ((MenuGame*)DAT_0056b0c8)->FUN_00435b60(1, 2, 0, 0, 1, -1.0f);
             ((MenuGame*)DAT_0056b0c8)->FUN_00435b60(4, 1, 0, 1, 1, -1.0f);
@@ -806,11 +807,12 @@ int StageScreen::Layout()
         DAT_0057ba20 = 0;
         DAT_0057ba24 = 0;
     }
+    int ret = 1;
     if (exitFlag || DAT_0057b9f4) {
+        ret = -1;
         m_game->Play(2);
-        return -1;
     }
-    return 1;
+    return ret;
 }
 
 

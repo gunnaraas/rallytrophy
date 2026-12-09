@@ -2089,3 +2089,21 @@ natural code:
   grouping, struct copy of R; single-use zz/yy copies and an rx duplicate rejected). Screen1378::Slot3 1446 -> 1394
   (text renderer in the BeginScene block, lobby counter declared first).
 - No gain: RaceSession 0x493650 (three one-use temps give 123 -> 47 lines: lead only).
+
+## Iteration 103 (2026-12-09): LoadConfig exact
+
+- StageConfigLoader::LoadConfig EXACT (36 -> 0). SunColor: the original issues the static x load after the first
+  dynamic store. Found by scanning the original for the same "store one member, then load another" shape in matched
+  code: LoadCarIni (0x462350) copies with a float Copy3 helper and scales through a pointer local. The same here
+  (Copy3 for both colours, `float* w = &static; w[0..2] *= k`) reproduces it. The FTC default needs the split
+  `q = v; q = q * G; q = q * 1000` like its sibling cases. The match is sensitive to the function's local count.
+  Lever: when a scheduling hunk resists, search matched functions for the same shape and copy their source form.
+- StageScreen::Layout 261 -> 115 (4156 -> 4116 of 4128): the named loop constants K15/K48 (literals were hoisted out of
+  the loop), the single exit `int ret = 1; ... return ret;`, cached `text` in two blocks.
+- QueueSpeech 114 -> 79 (plain `for (; !q.empty(); q.pop_front()) {}`). A one-use pop_front helper reaches the size
+  (887, 6 lines) by shifting VC6's inline budget: lead if the last two hunks fall.
+- NetRace::ServiceNetwork 151 -> 124 (messages[i] indexing). Not merged: NameKey puns, one-use int temps for BYTE
+  fields, a do { } while (0) around the chat block (1902/30 lines; moves the cached zero's live range).
+- SceneSetup 66 -> 64 (char num[20], FlareString ctor). Lead: file-local copy types with an inline copy ctor give
+  2914 = size / 38 lines, but the shared ConfigVector2/3 cannot get one (two exact functions break).
+- No gain: FUN_004ab910 (the original's zero register needs one more zero store in its first throw).
