@@ -1817,3 +1817,14 @@ natural code:
   `const CameraOffset& o`. Adjacent DAT_ globals always used together are worth trying as one struct.
 - No gain: MeshSet::Interp (3), Stage::NearestCheckpoint (8; count/pointer layout confirmed plain), 0x4b3470 (16;
   `double ratio` reaches 12 but needs a steering constant), Tri3::Overlap (14; Tri3 still an opaque 0x34-byte struct).
+
+## Iteration 87 (2026-12-08): rung 7 continued, no gain
+
+- Six near misses (0x4ad1d0 21, ServiceMenu::Init 25, SkidMarks::AddSegment 20, StageGrid::Build 12,
+  T_56b0b0::Play 34, RaceMode 0x48b080) took no type, layout or arithmetic-form lever; each history line lists the
+  forms tried. Remaining hunks are register choice (induction start in eax vs esi; count/min in ebx/ebp) and single
+  load/store slots.
+- RaceMode 0x48b080: a `Player** pp` cursor do-while (inside the existing count > 0 guard), inline header x
+  expressions and no `z` holder give 1427/829 (size gap 17 -> 5); a single-use `int bonus` copy reaches 757 but is
+  steering in a non-exact function and was not merged.
+- Triage table regenerated (98 NONMATCHING); the old one still listed functions that went exact weeks ago.

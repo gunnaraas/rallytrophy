@@ -3473,6 +3473,7 @@ typedef void Generated_48b050();
 // Reusing one variable for min and the row counter changes nothing.
 // 2026-12-08 (iteration 73, ~22 compiles, NOT applied): 0x48a070/0x48a920 idioms again. Header Prints as `sx * 184.0f` expressions with xRank/xCar/xPoints after them: 750 -> 785 (volatile self kept) / 848 (no volatile). Without `volatile self` and with `int z = 0` as flags AND row counter (`z++`, do-while): sizes 1392-1416, row loop and `inc ebp; push ebp` match, but flags pushes fold to `push 0` after the first Draw and `this` stays in ebx (copy kept at [esp] too); z at function top = 1424/847. Default-constructed `Color color; color.value = X;` = identical (750). do-while `int i` row counter with volatile self = 768. The unmatched core is the same: unfoldable zero in ebp, `this` spilled only, and a never-read zero store at [esp+0x38] next to the ih slot.
 // 2026-12-08 (steering cleanup): removed `RaceMode* volatile self = this` and volatile z (now plain `int z = 0`). Steering bought: 1410 built/750 differing -> 1405/828 plain. Plain retries (i=z, done=z) identical, 828.
+// 2026-12-08 (rung 7, ~60 compiles, partial): named `int bonus = DAT_004ff054[i]` in the award loop (its extra local takes the callee-saved register, so `this` is spilled at entry like the original): 1405/828 -> 1405/757 and 315 -> 223 differing insns. Header Prints as `sx * 184.0f` expressions with xRank/xName/xCar/xPoints declared after them, plus a do-while row loop over a `Player**` cursor with `int row` and a `Player* p` local: 1426 built/757 differing (194 insns). Not reproduced: count/min stay in ebp/ebx (original ebx/ebp; ternary, decl order, extra count uses, commuted add all unchanged), and the zero held in ebp for every header flags argument (all non-volatile zero forms still fold to `push 0` after the first Draw; z as row counter keeps only the first). (Merge review 2026-12-08: the single-use `int bonus = DAT_004ff054[i]` copy is temp-copy steering in a non-exact function and was NOT merged: without it 1427/829 (the cursor loop, inline header x expressions and dropped z kept for readability and the 17 -> 5 size gap). Restore it, tagged fakematch, only if the rest goes exact.)
 int RaceMode::FUN_0048b080(int award)
 {
     TextRenderer* text = DAT_0056b0c8->text;
@@ -3497,51 +3498,55 @@ int RaceMode::FUN_0048b080(int award)
     ih = DAT_0056b0ac->GetHeight();
     float sx = iw * 0.0009765625f;
     float sy = ih * 0.0013020834f;
-    int z = 0;
-    this->m_image->Draw(DAT_0056b0ac, z);
+    this->m_image->Draw(DAT_0056b0ac, 0);
     Color color(0xffffffff);
     text->color = color.value;
     text->SetScale(sx, sy);
     static Vec2 title;                    // original: function-local static with an empty ctor/dtor
     title.y = 27.0f;
-    title.x = DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(FUN_00405380(0x10c), z) * 0.5f;
-    text->Print(DAT_0056b0ac, title.x, title.y * sy, FUN_00405380(0x10c), z, 1.0f, 1.0f);
+    title.x = DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(FUN_00405380(0x10c), 0) * 0.5f;
+    text->Print(DAT_0056b0ac, title.x, title.y * sy, FUN_00405380(0x10c), 0, 1.0f, 1.0f);
     float sxs = sx * 0.85f;
     text->SetScale(sxs, sy * 0.85f);
-    float xRank = sx * 184.0f;
     float yHead = sy * 76.0f;
-    text->Print(DAT_0056b0ac, xRank, yHead, FUN_00405380(0x95), z, 1.0f, 1.0f);
-    float xCar = sx * 510.0f;
-    text->Print(DAT_0056b0ac, xCar, yHead, FUN_00405380(0x61), z, 1.0f, 1.0f);
-    float xPoints = sx * 794.0f;
-    text->Print(DAT_0056b0ac, xPoints, yHead, FUN_00405380(0x10d), z, 1.0f, 1.0f);
-    float xName = sx * 234.0f;
+    text->Print(DAT_0056b0ac, sx * 184.0f, yHead, FUN_00405380(0x95), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, sx * 510.0f, yHead, FUN_00405380(0x61), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, sx * 794.0f, yHead, FUN_00405380(0x10d), 0, 1.0f, 1.0f);
     float y = sy * 116.0f;
+    float xRank = sx * 184.0f;
+    float xName = sx * 234.0f;
+    float xCar = sx * 510.0f;
+    float xPoints = sx * 794.0f;
     if (DAT_00565490 > 0) {
         Player* local = this->m_localPlayer;
         float room = xCar - xName - 10.0f;
-        for (int i = 0; i < DAT_00565490; i++) {
+        int row = 0;
+        Player** pp = DAT_00565494;
+        do {
+            Player* p = *pp;
             char points[12];
             char rank[28]; // 2026-11-11: sized to the original frame (was 12; +16 could equally be in points; 1398 -> 1413 of 1422 bytes)
-            color.value = DAT_00565494[i] == local ? DAT_00508bf0 : 0xffffffff;
+            color.value = p == local ? DAT_00508bf0 : 0xffffffff;
             text->color = color.value;
-            _itoa(DAT_00565494[i]->unk1a54, points, 10);
-            _itoa(i + 1, rank, 10);
-            text->Print(DAT_0056b0ac, xRank - text->GetWidth(rank, z), y, rank, z, 1.0f, 1.0f);
-            text->Print(DAT_0056b0ac, xCar, y, FUN_00405380(DAT_00565494[i]->unk2c + 0x138), z, 1.0f, 1.0f);
-            text->Print(DAT_0056b0ac, xPoints, y, points, z, 1.0f, 1.0f);
+            _itoa(p->unk1a54, points, 10);
+            row++;
+            _itoa(row, rank, 10);
+            text->Print(DAT_0056b0ac, xRank - text->GetWidth(rank, 0), y, rank, 0, 1.0f, 1.0f);
+            text->Print(DAT_0056b0ac, xCar, y, FUN_00405380(p->unk2c + 0x138), 0, 1.0f, 1.0f);
+            text->Print(DAT_0056b0ac, xPoints, y, points, 0, 1.0f, 1.0f);
             text->scaleX = 1.0f;
-            float scale = room / text->GetWidth(DAT_00565494[i]->name, z);
+            float scale = room / text->GetWidth(p->name, 0);
             if (scale > 0.85f) {
                 scale = 0.85f;
             }
             text->scaleX = scale * sx;
-            text->Print(DAT_0056b0ac, xName, y, DAT_00565494[i]->name, z, 1.0f, 1.0f);
+            text->Print(DAT_0056b0ac, xName, y, p->name, 0, 1.0f, 1.0f);
             text->scaleX = sxs;
-            DAT_0056b0c8->FUN_004360c0(DAT_0056aea8 * 194.0f, y + sy * 6.0f, 32.0f, 16.0f, DAT_00565494[i]->unk20);
+            DAT_0056b0c8->FUN_004360c0(DAT_0056aea8 * 194.0f, y + sy * 6.0f, 32.0f, 16.0f, p->unk20);
             y += sy * 28.0f;
             ((RaceDeviceSlots*)DAT_0056b0ac)->Slot32(3);
-        }
+            pp++;
+        } while (row < DAT_00565490);
     }
     color.value = 0xffffffff;
     text->color = color.value;
@@ -3555,8 +3560,8 @@ int RaceMode::FUN_0048b080(int award)
         DAT_0056b0bc->ClearKeys();
     }
     text->SetScale(sx, sy);
-    text->Print(DAT_0056b0ac, DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(FUN_00405380(0x117), z) * 0.5f, sy * 710.0f,
-                FUN_00405380(0x117), z, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(FUN_00405380(0x117), 0) * 0.5f, sy * 710.0f,
+                FUN_00405380(0x117), 0, 1.0f, 1.0f);
     return result;
 }
 

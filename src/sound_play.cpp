@@ -25,6 +25,12 @@
 // the call (51-85). Only an int-indexed AIL_start_sample(m_voices[index].handle) changes the head: rate push/handle load then
 // match the original (push eax; mov eax,[esi]) but source->sample moves to ebx (no reload, 329 bytes, 81 differing) and the
 // final handle load still interleaves with the stores; no follow-up tweak (decl order, loops/rate forms, flag helpers) fixed both.
+// 2026-12-08 (rung 7, ~65 compiles, no gain, stays 34): the head differs because the original pushes rate before loading the handle
+// (handle temp lands in eax, the register rotation then matches), ours loads the handle first. Only m_voices[index].handle in
+// AIL_start_sample reproduces that head (329 bytes, 81): it keeps index live, so source->sample is CSE'd into ebx and the rest
+// shifts. Tried on top of it: block-scoped/early sample locals, voice->sample->rate, inline helper, `&m_voices[index]` forms
+// (last/ref/begin()+i/unsigned/copy of index), indexed handle in the other calls (all 81-87); ternary in the call (51),
+// ternary/!loop/else forms for loops (83-86), HSAMPLE& handle, declared-early handle, Voice& v, store order (32 best, wrong order).
 // original: T_56b0b0::Play
 // Plays a 2D source on its voice, or on a free voice other than the speech
 // voice 0 (preferring one that already holds the source's sample).
