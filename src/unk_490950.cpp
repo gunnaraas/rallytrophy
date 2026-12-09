@@ -4,6 +4,7 @@
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
+#include "model_triangle_cache.h"
 
 extern ConfigKey DAT_004ff3e8[];       // 58 keys of data/settings/cpuNN.ini
 extern char DAT_004ff5b8[];            // "data/settings/cpu01.ini" (digits patched)
@@ -736,11 +737,7 @@ void Player::FUN_00491e20(Stage* stage)
     float skill = ai[rally * 8 + index + 1] * 0.01f;
     float error = ai[rally - 1] * 0.01f;
     float fatal = ai[rally + 4] * 163.84f;
-    int fatalLimit;
-    __asm {
-        fld fatal
-        fistp fatalLimit
-    }
+    int fatalLimit = FloatToInt(fatal);
     float rest = 1.0f - skill;
     int i;
     for (i = 0; i < 10; i++) {
@@ -750,11 +747,7 @@ void Player::FUN_00491e20(Stage* stage)
         if ((rand() & 0x3fff) < fatalLimit) {
             t += (float)(rand() & 0xfff);
         }
-        int rounded;
-        __asm {
-            fld t
-            fistp rounded
-        }
+        int rounded = FloatToInt(t);
         unk1884[1 + i] = rounded - rounded % 10;
         if (i > 0) {
             unk1884[1 + i] += unk1884[i];

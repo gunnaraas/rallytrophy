@@ -4,6 +4,7 @@
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
+#include "model_triangle_cache.h"
 #include "debug_log.h"
 #include <math.h>
 #include <string.h>
@@ -203,11 +204,7 @@ void RaceSession::DrawCountdown(RaceMode* mode)
             Color color;
             color.value = 0xffffffff;
             float scaled = t * 255.5f;
-            int alpha;
-            __asm {
-                fld scaled
-                fistp alpha
-            }
+            int alpha = FloatToInt(scaled);
             color.a = 255 - (BYTE)alpha;
             ((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(m_countdown);
             ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);

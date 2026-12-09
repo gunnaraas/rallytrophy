@@ -1705,3 +1705,16 @@ template members, the 123 normal-order sites in NONMATCHING code are our hand-ex
   branch jumps straight to the tyre loop (behaviour fix, iteration 79).
 - 1.00/1.01 source diffs explain doubled stores: 1.00 has Set3f(tint) then f134 = 0; 1.01 adds a colour block after
   it, so both stores are real (CarObject ctor, no alias needed).
+
+## Iteration 80 (2026-12-08): branch layout via a flag; FloatToInt conversions
+
+- VC6 lays an `if (a && b) else` pair out with the else block first whatever the source order; the original's
+  layout (save block first, reject after it) came from a flag: `int ok = 1; if (kind > 0 && F() == 0) ok = 0;
+  if (ok) {save} else {reject}` (SlotMenu::Frame 1950 -> 237 differing, a `volatile` removed). Try this when the
+  original's block order is the reverse of every if/else form.
+- A `C_Str* p = ...; p->Op(...)` local for a string member evaluates `this` first, like the original's
+  hand-expanded std::string sites (SlotMenu::Frame erase/assign).
+- Raw `__asm { fld x; fistp y }` blocks in exact functions convert to FloatToInt() byte-for-byte (0x487920,
+  0x491e20 x2, 0x495080); the inline-asm count is 34 -> 31.
+- A loop step written as `r1 = r + 1; ... r = r1;` closes TrackSelectMenu::Setup's size gap (4672 -> 4683) but is a
+  duplicate variable (steering): not merged, recorded as a lead.

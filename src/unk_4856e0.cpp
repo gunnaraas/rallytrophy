@@ -9,6 +9,7 @@
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
+#include "model_triangle_cache.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdarg.h>
@@ -1132,12 +1133,7 @@ void RaceMode::FUN_00487920()
     Color color(0xffffffff);
     text->color = color.value;
     float value = m_localPlayer->car->unk1f140;
-    int rounded;
-    __asm {
-        fld value
-        fistp rounded
-    }
-    int distance = rounded;
+    int distance = FloatToInt(value);
     const char* label;
     if (DAT_00501300[0]) {                // profile option: miles instead of kilometres
         distance = (int)(distance * 0.6213712f);
