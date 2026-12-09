@@ -1032,11 +1032,14 @@ int NetRace::GetUnk844()
 // Merge review 2026-12-09: merged only the messages[i] indexing and the address/count declarations (1941 bytes, insdiff 151 -> 124). NOT merged (steering in a non-exact function): the NameKey struct puns on message.name and Player::unk1830/1834, the one-use int temps a/b/c for the BYTE fields (if the original reads dwords, the Player field types are the lead), and the one-use `peer` local in the chat block. All together: 1943, 93 lines.
 // 2026-12-09 iteration 113 (rung 7, 3 compiles): RaceMode::running is now volatile: byte-neutral here (1941/1410, insdiff 124). The original tests every volatile flag as `xor ebp,ebp; cmp [m],ebp` (unk85c, running): the per-block zero register, ours `mov eax,[m]; test`. unk858 volatile breaks NetRace ctor/OnMessage (not volatile); `int sum = 0` above the running test: 1930/1407 but insdiff 140 (not kept).
 // 2026-12-09 iteration 120 (rung 3b, ~85 compiles, volatile running/unk844 already in): kept the natural parts only (peer read after the message buffer setup in the chat block, `Player* player` hoisted above the clock loop's unk34 test, `DWORD id = player->id` read after the delta*other test where the original loads it): 1941 -> 1937 bytes, insdiff 124 -> 96. STEERED variant (scratch only, not merged) is size-EXACT 1898/1898, insdiff 10, 164 differing bytes (1410 before): the chat block wrapped in `do { if (...) {...} } while (0);` (any other wrapper, break/goto/for-once/while, gives 73 lines; the do-while moves the cached zero's start to the chat guard, as the 2026-12-09 rung 2 lead), the name read as `struct NameKey { int a, b; } name = *(NameKey*)RandomName(8);` (value copy; a pointer copy re-reads), message.name[0..7] and player->unk1830 stored from it, and one-use int temps for the three BYTE message fields (the original loads dwords: Player fields are int, MsgPlayerInfo's BYTE; an int temp keeps the dword load). Frame 0x36c vs 0x390: MsgPlayerInfo messages[20] gives 0x390 (164 bytes) but the original's text/array base is 0xa0 vs ours 0x84. Left in the steered variant: (1) `mov [esp+N],eax` of name[0] sinks after the SendTo pushes (original stores it right after the load; 120 statement orders of the six name/buffer stores all give 10 lines), (2) the vtable load `mov edx,[edi]` of the unk860/unk85c SendTo sits right after Unlock in ours, after the buffer.data store in the original (size/data order, one-use peer locals, DAT_0056b0b8->m_peer: no effect or +60 lines). Tried and failed: free inline function for the chat block (107), `m_players[i]->` repeated instead of a player local in the clock loop (42-59), nested/guarded forms of the chat block (73).
+// 2026-12-09 iteration 121 (rung 3b, ~330 compiles incl. sweeps): kept natural parts only (1941 bytes, insdiff 124 -> 116): `WCHAR wide[0x100]` (the text struct is 0x300 bytes, so the frame is 0x390 with MsgPlayerInfo messages[19]; no pad needed), message.sub stored before message.type (original order), host loop index its own variable (the original keeps it at a different slot from the first loops' i and from peer). STEERED variant is now 2 insdiff lines, 22 differing bytes, 1898/1898 (scratch best_2lines.cpp, not merged): iteration-120 steering plus (a) ONE function-scope `BufferDesc buffer; DWORD handle;` shared by the unk860/unk85c/clock blocks while the chat and name blocks keep block-local ones (all five local or all shared: 125-164 bytes; this reproduces the original's slots 0x28/0x30 and 0x40/0x48), (b) `WCHAR wide[0x100]` + messages[19] (frame 0x390 exactly, no messages[20] pad), (c) a separate loop index for the host player loop (peer no longer shares i's slot), (d) message.sub before message.type. Only left: `mov [msg+2],eax` (name[0]) sinks below the SendTo pushes (original stores it right after the load); 120 orders of the five later stores, memcpy, struct copy, seq/pointer forms, one extra copy, buffer stores before the name copy: all keep it (or break size).
 // Merge review 2026-12-09: the kept `peer` and `id` locals are one-use temps (steering, function not exact); without them
 // (only `Player* player` hoisted) it is 144 lines, worse than the current 124, so the source is unchanged. Steered variant:
 // analysis lead file not in repo (scratch leads/servicenetwork_4831c0_10lines.cpp, 1898 bytes, 164 differing, 10 lines).
 void NetRace::ServiceNetwork()
 {
+    BufferDesc buffer;
+    DWORD handle;
     unsigned int i;
     if (DAT_0056b0b8) {
         DAT_0056b0b8->FUN_00485610();
@@ -1071,8 +1074,8 @@ void NetRace::ServiceNetwork()
     if (unk858 && m_hostPlayer && m_localPlayer) {
         MsgChatLine message;
         BufferDesc buffer; DWORD handle;
-        message.type = 0;
         message.sub = 6;
+        message.type = 0;
         Lock();
         Player* local = m_localPlayer;
         gcd_compute_response(FUN_004a1820(), (const char*)&local->unk1830, message.text);
@@ -1085,14 +1088,14 @@ void NetRace::ServiceNetwork()
     }
     if (m_host) {
         Lock();
-        for (i = 0; i < m_players.size(); i++) {
-            Player* player = m_players[i];
+        for (unsigned int h = 0; h < m_players.size(); h++) {
+            Player* player = m_players[h];
             int flags = player->unk182c;
             if (!(flags & 1)) {
                 MsgName message;
                 BufferDesc buffer; DWORD handle;
-                message.type = 0;
                 message.sub = 5;
+                message.type = 0;
                 int* name = (int*)RandomName(8);
                 int b = name[1];
                 int a = name[0];
@@ -1111,7 +1114,7 @@ void NetRace::ServiceNetwork()
                 IDirectPlay8Address** addresses;
                 DWORD size;
                 DWORD type;
-                struct { char ansi[0x100]; WCHAR wide[0x80]; } text;
+                struct { char ansi[0x100]; WCHAR wide[0x100]; } text;
                 player->unk182c = 7;
                 size = 0x100;
                 text.wide[0] = 0;
@@ -1163,7 +1166,6 @@ void NetRace::ServiceNetwork()
         IDirectPlay8Peer* peer = DAT_0056b0b8->m_peer;
         if (unk860) {
             MsgPlayerInfo messages[19];
-            BufferDesc buffer; DWORD handle;
             Lock();
             unk860 = 0;
             int count = m_players.size();
@@ -1183,7 +1185,6 @@ void NetRace::ServiceNetwork()
         }
         if (unk85c) {
             MsgState messages[8];
-            BufferDesc buffer; DWORD handle;
             Lock();
             unk85c = 0;
             int count = m_players.size();
@@ -1206,7 +1207,6 @@ void NetRace::ServiceNetwork()
             }
             sum >>= 3;
             MsgClock message;
-            BufferDesc buffer; DWORD handle;
             message.type = 0;
             message.sub = 4;
             buffer.size = sizeof(message);

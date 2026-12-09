@@ -2384,3 +2384,16 @@ natural code:
   block for the zero register, NameKey value copy, int temps for BYTE fields, messages[20]); its natural part alone
   is worse (144 vs 124 lines), so the source is unchanged.
 - StageGrid::FillCells: diag sum accumulated (1 byte). WinMain setup: still 1 byte (the empty-list jle target).
+
+## Iteration 121 (2026-12-09): rung 3 + two near misses, no exact
+
+- NetRace::ServiceNetwork 0x4831c0: natural 124 -> 116 lines (the text struct's wide buffer is 0x100 WCHARs, which
+  explains the original's 0x390 frame; message.sub stored before message.type; the host loop has its own index; one
+  function-scope BufferDesc/handle shared by the three late blocks, block-local ones in the chat and name blocks:
+  the original's exact slot layout). The steered variant (iteration 120 steering + these) is 1898/1898 bytes,
+  22 differing, 2 insdiff lines: only the name[0] store sinks below the SendTo pushes.
+- CarEmitterC::Render: steered variant 2113 bytes, 100 differing, 14 lines (pos declared inside the depth block);
+  left: lens copy load rotation and the x depth term operand order. Source unchanged.
+- No gain: ShadowUpdater::Update (original spills g2/g4/len/z: frame 16 bytes larger), SweepQuery::Cast (first/this/
+  begin register ranking; two basins), Car::UpdateWheelContact (hit-array IV base .z in the original), CityLight::
+  Render (the original CSEs -sn across the first DrawQuad and stores it twice). Dead FlareSet helper removed.

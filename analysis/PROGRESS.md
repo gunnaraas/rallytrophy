@@ -33,6 +33,7 @@ file (queue and log), and leaves `python3 -I tools/match.py` fully passing.
 ## Log
 
 - 2026-12-09 daily checkpoint: 1975 -> 2002 / 83 of 2085 (96.0%, +27 since the 2026-12-08 checkpoint, iterations 65-114), DIFF 0 / COMPILE FAILED 0, reloccheck 0 definite in MATCH functions. Best levers of the day: volatile members written by the Miles/DirectPlay threads (sound flags, Voice, speech priority, race state: 4 exact, 42 volatile casts removed), the call fence (inline-accessor stores pin `mov ecx,this`), Copy3/zero-fold/parenthesisation. Rungs 5, 6 and 9 gave nothing on the size-exact near misses. PR #95 merged; the loop continues on loop-20261209.
+- 2026-12-09 (loop iteration 121, rung 3 + near misses, 6 Sonnet): no new exact; ServiceNetwork natural 124 -> 116 and its steered variant at 22 bytes / 2 lines; CarEmitterC steered variant 14 lines.
 - 2026-12-09 (loop iteration 120, rung 3 + near misses, 6 Sonnet): ReleaseSample EXACT (fakematch: refs temp ranking + expanded Remove); ProjectMeshes 234 -> 201, AIDriver 0x49e3d0 1731 -> 1667 differing; ServiceNetwork steered variant 10 lines not merged.
 - 2026-12-09 (loop iteration 119, rung 3, 6 Sonnet): natural gains: StageScreen::Layout size-exact 115 -> 46 insdiff lines, AIDriver 0x49d970 245 -> 100, U40A850Body 0x41fc60 296 -> 219; no new exact.
 - 2026-12-09 (loop iteration 118, rung 3 second pass, 6 Sonnet): Config::ParseString and SpecialsMask EXACT (fakematch: inline-budget ballast; reference-count ranking via a shared goto tail); WinMain setup 0x4a2270 1 byte left, ReleaseSample 58 -> 21 insdiff lines.
