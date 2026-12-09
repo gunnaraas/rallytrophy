@@ -32,6 +32,7 @@ file (queue and log), and leaves `python3 -I tools/match.py` fully passing.
 
 ## Log
 
+- 2026-12-09 daily checkpoint: 1975 -> 2002 / 83 of 2085 (96.0%, +27 since the 2026-12-08 checkpoint, iterations 65-114), DIFF 0 / COMPILE FAILED 0, reloccheck 0 definite in MATCH functions. Best levers of the day: volatile members written by the Miles/DirectPlay threads (sound flags, Voice, speech priority, race state: 4 exact, 42 volatile casts removed), the call fence (inline-accessor stores pin `mov ecx,this`), Copy3/zero-fold/parenthesisation. Rungs 5, 6 and 9 gave nothing on the size-exact near misses. PR #95 merged; the loop continues on loop-20261209.
 - 2026-12-09 (loop iteration 114, rung 10 + fakematch cleanup, 2 Opus + 3 Sonnet): sound ctor 0x4983a0 EXACT (call-fence lever); Update 0x499f80 size-exact 310 -> 60; three fakematch cleanups found no natural replacement.
 - 2026-12-09 (loop iteration 113, rung 7 volatile members, 2 Opus): Play3D 0x499770 and QueueSpeech 0x49a680 EXACT; Voice::active/unk4, m_speechPriority, RaceMode::running, NetRace::unk844, m_joined volatile; 38 volatile casts removed; ctor 100 -> 38.
 - 2026-12-09 (loop iteration 112, rung 9 + sound flags, 5 Sonnet + 1 Opus): T_56b0b0::Play 0x4995d0 EXACT via volatile SoundSource::flags/playing (sound.h, enum bits); Play3D 80 -> 12, Update 523 -> 310; four fakematches removed; rung 9 witnesses no gain.
