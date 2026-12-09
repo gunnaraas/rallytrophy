@@ -9,7 +9,7 @@
 #include "unk_414330.h"
 #include "scene_object.h"
 struct PV { float x, y, z; PV operator-(const PV& o) const; };
-#pragma comment(linker, "/alternatename:??GPV@@QBE?AU0@ABU0@@Z=?Sub@S414Vec3@@QBEXPAMPBM@Z")          // POD twin of Vec3: the original's n1/n2/flat/diff carry no EH state
+#pragma comment(linker, "/alternatename:??GPV@@QBE?AU0@ABU0@@Z=?Sub@S414Vec3@@QBEXPAMPBM@Z")          // POD twin of Vec3: the original's n1/n2/diff carry no EH state
 static inline void SubV(const void* a, const void* b, void* out) { *(PV*)out = *(const PV*)a - *(const PV*)b; }
 
 extern int DAT_0050132c;               // difficulty class
@@ -260,6 +260,7 @@ extern float DAT_00500cfc;
 // Pass 2026-12-09 (rung 2, ~61 compiles): tail n1/n2/n3/P share one ScenePoint n (Scale/+=/-=, operator- for unk54 and P), Q an AiPoint copy, unk134 via AiSpline::Set, A.y/B.y reset to the global zero, arm2 copies C.y from the car (original mov), n/flat init interleaved: size 3839->3795, bytes differ 2901->2785, insdiff 318->651 (arms now misalign in SequenceMatcher; gnu diff of listings 314->409). Left: the original keeps n.y*k and n.y*forward.y (VC6 folds them after n.y = 0; only an int-typed store `*(int*)&n.y = 0` reproduces it, steering), dead m store (fst dA / mov dB at [0x68]; m-variable forms are eliminated or add fcompp), dA kept on the FPU stack, n3 fst+dot, unk3c operand order, fxch/fdiv vs fdivr in arms.
 // Merge review 2026-12-09: NOT merged (insdiff --norm 318 -> 651, size 3839 -> 3795 of 3877, differing 2901 -> 2785). Lead: the shared ScenePoint n slot (EH state 5), AiSpline::Set for unk134, the A.y/B.y zero resets and arm 2's C.y copy look like the original's shape (masked diff 222 -> 125); the blocker is VC6 folding n.y*k once n.y = 0 (only an int store keeps it, as in 0x49d970/0x49e3d0).
 // 2026-12-09 (Opus, from 0x49e3d0): n1/n2/n3 now scale y with x and z (`n1.y *= il1`): VC6 propagates a stored constant 0 into later reads (0*x folded away), but a component scaled after its zero store (`v.y *= k`, as the original's full-vector normalise/scale does) is folded only after propagation: the store stays `mov [v.y],0` and later reads of v.y are kept, so n1.y*w, n2.y*w and the n3.y*forward.y term are real multiplies as in the original; unk3c.y = 0 before the n3 normalise and unk3c.x/z scaled by the just-stored unk78 (the original keeps it in st(0)). 3839 -> 3881 bytes (orig 3877), insdiff --norm 318 -> 292, gnu diff 314 -> 290, differing 2901 -> 2984. Lead: the shared-n form of 2026-12-09 should now be retried (n1.y + unk140.y stays in a register only when n2.y = 0 kills the same variable).
+// 2026-12-09 (iteration 116, rung 2b, ~14 compiles): ehmap shows 8 EH states (nearest, A-D, flat, n, Q); flat and the shared tail vector n (n1/n2/n3, y scaled by il) are ScenePoint objects declared together before flat is filled, P and n3 stay POD (PV): state stores 6 (n) and 7 (Q) now sit where the original has them, size 3881 (orig 3877), insdiff --norm 292->288, differing bytes 2984->3114. Variants: n1-only ScenePoint (no flat) 3925/291; flat only 3911/285 (but state 7 at P); flat+PV P/n3 separate n1/n2/n3 3869/301; Q as ScenePoint or built later or inside the if: no gain/worse (297/395). Left: the original keeps n.y*n.y in d1s from memory (mov [n.y],0 late) and has no Q copy at P (P shares the n slot).
 #define POS ((Vec3*)&((CarBodyV*)car->body)->position)
 // original sums |nearest|^2 as (x*x + z*z) + y*y
 #define NLEN(v) ((float)sqrt(((v).x * (v).x + (v).z * (v).z) + (v).y * (v).y))
@@ -410,39 +411,41 @@ float AIDriver::FUN_0049c130()
     SubV(&unk14c, &unk140, &unk54);
     float w = (DAT_004e1348 - unk28) * seg->a->unk24 + seg->b->unk24 * unk28;
     unk20 = w;
-    PV flat; flat.x = POS->x; flat.y = 0; flat.z = POS->z;
+    ScenePoint flat;
+    ScenePoint n;
+    flat.x = POS->x; flat.y = 0; flat.z = POS->z;
 
     // Distances from the car to the two edges of the track at the target point.
-    PV n1; n1.x = -unk54.z; n1.y = 0; n1.z = unk54.x;
-    double s1 = sqrt(n1.z * n1.z + n1.x * n1.x); float il1 = DAT_004e1348 / s1; // unrounded sqrt stays on the FPU stack
-    n1.x *= il1;
-    n1.y *= il1; // 0 * il1: scaled anyway, so VC6 no longer treats n1.y as 0 and keeps n1.y * w
-    n1.z *= il1;
-    n1.x *= w;
-    n1.y = n1.y * w; // original multiplies the stored 0
-    n1.z *= w;
-    n1.x += unk140.x;
-    n1.y += unk140.y;
-    n1.z += unk140.z;
-    n1.x -= flat.x;
-    n1.z -= flat.z;
-    float d1s = n1.z * n1.z; d1s = n1.x * n1.x + d1s; d1s = n1.y * n1.y + d1s;
+    n.x = -unk54.z; n.y = 0; n.z = unk54.x;
+    double s1 = sqrt(n.z * n.z + n.x * n.x); float il1 = DAT_004e1348 / s1; // unrounded sqrt stays on the FPU stack
+    n.x *= il1;
+    n.y *= il1; // 0 * il1: scaled anyway, so VC6 no longer treats n.y as 0 and keeps n.y * w
+    n.z *= il1;
+    n.x *= w;
+    n.y = n.y * w; // original multiplies the stored 0
+    n.z *= w;
+    n.x += unk140.x;
+    n.y += unk140.y;
+    n.z += unk140.z;
+    n.x -= flat.x;
+    n.z -= flat.z;
+    float d1s = n.z * n.z; d1s = n.x * n.x + d1s; d1s = n.y * n.y + d1s;
     float d1 = (float)sqrt(d1s);
     unk18 = d1;
-    PV n2; n2.x = unk54.z; n2.y = 0; n2.z = -unk54.x;
-    double s2 = sqrt(n2.x * n2.x + n2.z * n2.z); float il2 = DAT_004e1348 / s2; // unrounded sqrt stays on the FPU stack
-    n2.x *= il2;
-    n2.y *= il2;
-    n2.z *= il2;
-    n2.x *= w;
-    n2.y = n2.y * w; // original multiplies the stored 0
-    n2.z *= w;
-    n2.x += unk140.x;
-    n2.y += unk140.y;
-    n2.z += unk140.z;
-    n2.x -= flat.x;
-    n2.z -= flat.z;
-    float d2s = n2.z * n2.z; d2s = n2.x * n2.x + d2s; d2s = n2.y * n2.y + d2s;
+    n.x = unk54.z; n.y = 0; n.z = -unk54.x;
+    double s2 = sqrt(n.x * n.x + n.z * n.z); float il2 = DAT_004e1348 / s2; // unrounded sqrt stays on the FPU stack
+    n.x *= il2;
+    n.y *= il2;
+    n.z *= il2;
+    n.x *= w;
+    n.y = n.y * w; // original multiplies the stored 0
+    n.z *= w;
+    n.x += unk140.x;
+    n.y += unk140.y;
+    n.z += unk140.z;
+    n.x -= flat.x;
+    n.z -= flat.z;
+    float d2s = n.z * n.z; d2s = n.x * n.x + d2s; d2s = n.y * n.y + d2s;
     float d2 = (float)sqrt(d2s);
     unk1c = d2;
     float w2 = w + w;
@@ -457,23 +460,22 @@ float AIDriver::FUN_0049c130()
         unk1c = -d2;
     }
 
-    Vec3 P;
+    PV P;
     // Unit sideways vector; the result is the (negated) heading component along it.
-    Vec3 n3;
-    n3.x = unk54.z;
-    n3.y = 0;
-    n3.z = -unk54.x;
+    n.x = unk54.z;
+    n.y = 0;
+    n.z = -unk54.x;
     unk3c.y = 0;
-    double s3 = sqrt(n3.x * n3.x + n3.z * n3.z); float il3 = DAT_004e1348 / s3; // unrounded sqrt stays on the FPU stack
-    n3.x *= il3;
-    n3.y *= il3;
-    n3.z *= il3;
-    // original keeps the n3.y (= 0) term
-    float rs = n3.z * forward.z; rs = n3.y * forward.y + rs; rs = n3.x * forward.x + rs;
+    double s3 = sqrt(n.x * n.x + n.z * n.z); float il3 = DAT_004e1348 / s3; // unrounded sqrt stays on the FPU stack
+    n.x *= il3;
+    n.y *= il3;
+    n.z *= il3;
+    // original keeps the n.y (= 0) term
+    float rs = n.z * forward.z; rs = n.y * forward.y + rs; rs = n.x * forward.x + rs;
     float result = -rs;
     unk78 = unk7c;
-    unk3c.x = n3.x * unk78 + unk140.x;
-    unk3c.z = n3.z * unk78 + unk140.z;
+    unk3c.x = n.x * unk78 + unk140.x;
+    unk3c.z = n.z * unk78 + unk140.z;
 
     SubV(&unk3c, POS, &P);
     P.y = 0;

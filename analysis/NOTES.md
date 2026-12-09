@@ -2304,3 +2304,19 @@ natural code:
 - FUN_004b3470: `double ratio` + a `static const float one` and `(float)inv` on u.x only reach 6 differing (all
   steering, not kept). The last three hunks load `u` first in u.z*ap.z, u.y*ap.y, u.x*ac.x: VC6 canonicalises every
   written order, so the lead is how `u` is produced/typed (a normalised-vector helper returning a value).
+
+## Iteration 116 (2026-12-09): rung 2 second pass (size gaps)
+
+- MeshSetLoader::Load 0x401cf0: insdiff 349 -> 128 lines with two natural changes: MsgError::Copy no longer pre-zeroes
+  ptr/len/res before Tidy(false) (Tidy sets them; the original has no such stores), and the vertex loop is
+  `for (; m > 0; m--)` like the first loop instead of `if (m > 0) do ... while (--m)`. Left: this in ebp (original
+  esi), `count += n` as load/add/store, the walking pointer's base offset in the b group.
+- AIDriver::FUN_0049c130: ehmap shows 8 destructible objects (nearest, A, B, C, D, flat, one shared n, Q); `flat`
+  and a single `ScenePoint n` reused for n1/n2/n3 reproduce the original's EH states (insdiff 292 -> 288). Left: P
+  shares n's slot in the original, and n.y*n.y stays in d1s.
+- RaceMode::FUN_0048b080: 274 -> 84 lines reached only with steering (one-use SetPoints setter, one-use rank-loop
+  `Player* p`, `(*pp)->` reads, `int done` declared between sx and sy); not exact, not merged. Left: header Prints
+  2/3 `push ebp` flags and row-loop scratch registers.
+- No gain: RasteriseObject (h memory-homed in the original, no source reason found), Car::FUN_00453940 (H_Cross must
+  stay inline asm: the header documents the original's asm body; a C++ cross is 5438 bytes / 1644 lines),
+  FUN_004ac920 (only the y-loop edi plumbing is left: the original merges the height copy into the loop tail).
