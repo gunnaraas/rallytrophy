@@ -43,6 +43,7 @@ static __forceinline void S2(int* m, int a, int b, int v) { m[a] = v; m[b] = v; 
 // 2026-12-08 (iteration 81, j6, ~45 compiles): call and store counts equal the original (46 calls, 83 [esi] stores), so no missing statement; the 16-byte gap is the water block's private tail pair (A: reload,store,jmp END; B: reload,xor,store,jmp END) which ours merges into the shared STORE tail: cross-jump runs after register allocation and merges when regs match (ours ecx, original water ecx / shared edx), and the shared reg flips with the register rotation after the river/waterfall texture loads (original loads tex1/tex2 late into eax/ecx with 0xf in ecx; ours hoists tex2 into edx and 0xf into eax). No effect: return/volatile/typed store on the water arm, kind in an int[1] or ref-helper (threads the cascade, +55), kind==2 at the sx select (2110/890, kept), kind reassign moved/removed (+45), tex-load source positions, sx/vx order in the arms, ternary cascade.
 // 2026-12-08 steering cleanup: removed volatile `namep` (raw 0xa8 pointer, now m[0x2a] re-read like the other m[] fields) and `volatile int kindv` (plain `kind = 2/3/6`): 2110/890 differing -> 2101/1281. The kindv spill bought the cascade-join reload and ~390 bytes; restore if the rest ever matches.
 // 2026-12-08 natural-form pass (4 compiles): MatName(m) forceinline helper for the name-or-default read + else-if cascade: 1281 -> 1278; a break-out cascade gave the same; kind stays unspilled (cascade still threaded).
+// 2026-12-08 (iteration 85, n5, ~20 compiles): waterfall block moved last under `if (kind != 2 && kind != 3) { 4/5/6 chain } else { waterfall }` (the original lays the river/water blocks out first, waterfall last, with cmp 2/3 je W): 2101/1278 -> 2107/1260. Kind still threaded through the cascade (arm kind=2 falls straight into the waterfall block) where the original joins and reloads edi from [esp+0x10]; no effect: forceinline EffectKind() helper with single or multiple returns (2098..2143), goto KIND join, struct/int[1]/unsigned/long kind, copy `k2 = kind`. Only volatile blocks the threading.
 void StageScene::LoadEffect(int* p)
 {
     int* m = (int*)p[0];                               // the mesh's material
@@ -53,7 +54,81 @@ void StageScene::LoadEffect(int* p)
 
     TexScroller* s;
 
-    if (kind == 2 || kind == 3) {
+    if (kind != 2 && kind != 3) {
+        if (kind == 4) {
+            if (AT(int, 0x868) == 0) {
+                AT(Texture*, 0x86c) = LOADER->Load("data/global/effects/river1_1.tga", 0x40);
+                AT(Texture*, 0x870) = LOADER->Load("data/global/effects/river1_2.tga", 0x40);
+                AT(int, 0x868) = 1;
+                Config cfg;
+                cfg.Define(DAT_004f3b70, 2);
+                cfg.Load("data/global/effects/river1.ini", true, false, 0);
+                DAT_00508418 = *(EffectUV*)&cfg.GetVector2("Fx1UVScale");
+                DAT_00508410 = *(EffectUV*)&cfg.GetVector2("Fx1UVSpeed");
+            }
+            S4(m, 0x18, 0x19, 0x1a, 0x1b, 0x3f800000);
+            S2(m, 0x26, 0xe, 0xf);
+            S4(m, 0x1c, 0x1d, 0x10, 0x11, 0);
+            m[0] = AT(int, 0x86c);
+            m[1] = AT(int, 0x870);
+            S2(m, 0x1e, 0x1f, 0);
+            m[0x27] = 2; m[6] = 5; m[7] = 6; m[9] = 4; m[0x28] = 0; m[0x12] = 0; m[0x13] = 0x3f000000;
+            float sx, sy, vx, vy;
+            sx = DAT_00508418.x; sy = DAT_00508418.y; vx = DAT_00508410.x; vy = DAT_00508410.y;
+            s = new TexScroller((DynamicMesh*)PV, sx, sy, vx, vy);
+            goto STORE;
+        } else if (kind == 5) {
+            if (AT(int, 0x874) == 0) {
+                AT(Texture*, 0x878) = LOADER->Load("data/global/effects/river2_1.tga", 0x40);
+                AT(Texture*, 0x87c) = LOADER->Load("data/global/effects/river2_2.tga", 0x40);
+                AT(int, 0x874) = 1;
+                Config cfg;
+                cfg.Define(DAT_004f3b70, 2);
+                cfg.Load("data/global/effects/river2.ini", true, false, 0);
+                DAT_00508408 = *(EffectUV*)&cfg.GetVector2("Fx1UVScale");
+                DAT_00508400 = *(EffectUV*)&cfg.GetVector2("Fx1UVSpeed");
+            }
+            S4(m, 0x18, 0x19, 0x1a, 0x1b, 0x3f800000);
+            S2(m, 0x26, 0xe, 0xf);
+            S4(m, 0x1c, 0x1d, 0x10, 0x11, 0);
+            m[0] = AT(int, 0x878);
+            m[1] = AT(int, 0x87c);
+            S2(m, 0x1e, 0x1f, 0);
+            m[0x27] = 2; m[6] = 5; m[7] = 6; m[9] = 4; m[0x28] = 0; m[0x12] = 0; m[0x13] = 0x3f000000;
+            float sx, sy, vx, vy;
+            sx = DAT_00508408.x; sy = DAT_00508408.y; vx = DAT_00508400.x; vy = DAT_00508400.y;
+            s = new TexScroller((DynamicMesh*)PV, sx, sy, vx, vy);
+            goto STORE;
+        } else if (kind == 6) {
+            if (AT(int, 0x880) == 0) {
+                int len = strlen(DAT_004f3ba0);
+                AT(int, 0x880) = 1;
+                Texture** slot = (Texture**)((BYTE*)this + 0x884);
+                for (int i = 0; i < 0x20; i++) {
+                    int lo = i % 10;
+                    DAT_004f3ba0[len - 6] = (char)(i / 10) + '0';
+                    DAT_004f3ba0[len - 5] = (char)lo + '0';
+                    slot[i] = LOADER->Load(DAT_004f3ba0, 0x40);
+                }
+                AT(int, 0x904) = AT(int, 0x884);
+                Config cfg;
+                cfg.Define(DAT_004f3b80, 4);
+                cfg.Load("data/global/effects/water.ini", true, false, 0);
+                DAT_005083f8 = *(EffectUV*)&cfg.GetVector2("FxUVScale");
+                DAT_005083f0 = *(EffectUV*)&cfg.GetVector2("Fx1UVSpeed");
+                DAT_005083e8 = *(EffectUV*)&cfg.GetVector2("Fx2UVSpeed");
+                DAT_005083e0 = cfg.GetFloat("FxAnimSpeed");
+            }
+            S4(m, 0x19, 0x18, 0x1a, 0x1b, 0x3f800000);
+            S4(m, 0x1d, 0x1c, 0x1e, 0x1f, 0);
+            S4(m, 0x11, 0x10, 0x12, 0x13, 0x3f800000);
+            m[0x26] = 0xf; m[0x27] = 2; m[6] = 5; m[7] = 6; m[9] = 4; m[0x28] = 0; m[0xe] = 0x18;
+            m[1] = AT(int, 0x904);
+            WaterAnimator* w = new WaterAnimator((DynamicMesh*)PV, (WaterOwner*)this, DAT_005083e0,
+                                                 (Vec2*)&DAT_005083f8, (Vec2*)&DAT_005083f0, (Vec2*)&DAT_005083e8);
+            PV[5] = (int)w;
+        }
+    } else {
         if (AT(int, 0x85c) == 0) {
             AT(Texture*, 0x860) = LOADER->Load("data/global/effects/waterfall_1.tga", 0x40);
             AT(Texture*, 0x864) = LOADER->Load("data/global/effects/waterfall_2.tga", 0x40);
@@ -82,78 +157,6 @@ void StageScene::LoadEffect(int* p)
         }
         s = new TexScroller((DynamicMesh*)PV, sx, sy, vx, vy);
         goto STORE;
-    } else if (kind == 4) {
-        if (AT(int, 0x868) == 0) {
-            AT(Texture*, 0x86c) = LOADER->Load("data/global/effects/river1_1.tga", 0x40);
-            AT(Texture*, 0x870) = LOADER->Load("data/global/effects/river1_2.tga", 0x40);
-            AT(int, 0x868) = 1;
-            Config cfg;
-            cfg.Define(DAT_004f3b70, 2);
-            cfg.Load("data/global/effects/river1.ini", true, false, 0);
-            DAT_00508418 = *(EffectUV*)&cfg.GetVector2("Fx1UVScale");
-            DAT_00508410 = *(EffectUV*)&cfg.GetVector2("Fx1UVSpeed");
-        }
-        S4(m, 0x18, 0x19, 0x1a, 0x1b, 0x3f800000);
-        S2(m, 0x26, 0xe, 0xf);
-        S4(m, 0x1c, 0x1d, 0x10, 0x11, 0);
-        m[0] = AT(int, 0x86c);
-        m[1] = AT(int, 0x870);
-        S2(m, 0x1e, 0x1f, 0);
-        m[0x27] = 2; m[6] = 5; m[7] = 6; m[9] = 4; m[0x28] = 0; m[0x12] = 0; m[0x13] = 0x3f000000;
-        float sx, sy, vx, vy;
-        sx = DAT_00508418.x; sy = DAT_00508418.y; vx = DAT_00508410.x; vy = DAT_00508410.y;
-        s = new TexScroller((DynamicMesh*)PV, sx, sy, vx, vy);
-        goto STORE;
-    } else if (kind == 5) {
-        if (AT(int, 0x874) == 0) {
-            AT(Texture*, 0x878) = LOADER->Load("data/global/effects/river2_1.tga", 0x40);
-            AT(Texture*, 0x87c) = LOADER->Load("data/global/effects/river2_2.tga", 0x40);
-            AT(int, 0x874) = 1;
-            Config cfg;
-            cfg.Define(DAT_004f3b70, 2);
-            cfg.Load("data/global/effects/river2.ini", true, false, 0);
-            DAT_00508408 = *(EffectUV*)&cfg.GetVector2("Fx1UVScale");
-            DAT_00508400 = *(EffectUV*)&cfg.GetVector2("Fx1UVSpeed");
-        }
-        S4(m, 0x18, 0x19, 0x1a, 0x1b, 0x3f800000);
-        S2(m, 0x26, 0xe, 0xf);
-        S4(m, 0x1c, 0x1d, 0x10, 0x11, 0);
-        m[0] = AT(int, 0x878);
-        m[1] = AT(int, 0x87c);
-        S2(m, 0x1e, 0x1f, 0);
-        m[0x27] = 2; m[6] = 5; m[7] = 6; m[9] = 4; m[0x28] = 0; m[0x12] = 0; m[0x13] = 0x3f000000;
-        float sx, sy, vx, vy;
-        sx = DAT_00508408.x; sy = DAT_00508408.y; vx = DAT_00508400.x; vy = DAT_00508400.y;
-        s = new TexScroller((DynamicMesh*)PV, sx, sy, vx, vy);
-        goto STORE;
-    } else if (kind == 6) {
-        if (AT(int, 0x880) == 0) {
-            int len = strlen(DAT_004f3ba0);
-            AT(int, 0x880) = 1;
-            Texture** slot = (Texture**)((BYTE*)this + 0x884);
-            for (int i = 0; i < 0x20; i++) {
-                int lo = i % 10;
-                DAT_004f3ba0[len - 6] = (char)(i / 10) + '0';
-                DAT_004f3ba0[len - 5] = (char)lo + '0';
-                slot[i] = LOADER->Load(DAT_004f3ba0, 0x40);
-            }
-            AT(int, 0x904) = AT(int, 0x884);
-            Config cfg;
-            cfg.Define(DAT_004f3b80, 4);
-            cfg.Load("data/global/effects/water.ini", true, false, 0);
-            DAT_005083f8 = *(EffectUV*)&cfg.GetVector2("FxUVScale");
-            DAT_005083f0 = *(EffectUV*)&cfg.GetVector2("Fx1UVSpeed");
-            DAT_005083e8 = *(EffectUV*)&cfg.GetVector2("Fx2UVSpeed");
-            DAT_005083e0 = cfg.GetFloat("FxAnimSpeed");
-        }
-        S4(m, 0x19, 0x18, 0x1a, 0x1b, 0x3f800000);
-        S4(m, 0x1d, 0x1c, 0x1e, 0x1f, 0);
-        S4(m, 0x11, 0x10, 0x12, 0x13, 0x3f800000);
-        m[0x26] = 0xf; m[0x27] = 2; m[6] = 5; m[7] = 6; m[9] = 4; m[0x28] = 0; m[0xe] = 0x18;
-        m[1] = AT(int, 0x904);
-        WaterAnimator* w = new WaterAnimator((DynamicMesh*)PV, (WaterOwner*)this, DAT_005083e0,
-                                             (Vec2*)&DAT_005083f8, (Vec2*)&DAT_005083f0, (Vec2*)&DAT_005083e8);
-        PV[5] = (int)w;
     }
     return;
 STORE:

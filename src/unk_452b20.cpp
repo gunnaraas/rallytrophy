@@ -418,10 +418,12 @@ struct H_Matrix {
     void SetIdentity()
     {
         m[1] = m[2] = m[3] = 0.0f;
-        m[4] = m[6] = m[7] = 0.0f;
-        m[8] = m[9] = m[11] = 0.0f;
+        m[6] = m[7] = 0.0f;
+        m[9] = m[11] = 0.0f;
         m[12] = m[13] = m[14] = 0.0f;
         m[0] = m[5] = m[10] = m[15] = 1.0f;
+        m[4] = 0.0f;
+        m[8] = 0.0f;
     }
     void FromAxisAngle(const Vec3* axis, float angle); // 0x4b5760
     void Concat(const H_Matrix* other);                // 0x4b55e0 (thiscall, ret 4)
@@ -697,6 +699,7 @@ inline void H_NormalizeZYX(float* v)
 // Tried 2026-10-30 night: 336->282 insns via A/B declared B-first and the second dir via a dir2 temp copy (adds the original's extra 12-byte frame slot, but also an extra copy: 5064 vs 5036 bytes); dummy locals, dir-first, loc/d swap, acc/w reorders did nothing; still differs: hole above loc, inlined normalise schedule, x/y order of lenSq.
 // 2026-12-05 (math.h f-wrapper sweep): cosf/sinf/sqrtf/powf over 13 sites (all, singles, greedy): best 3298 -> 3297 bytes but insdiff 229 -> 245; not kept.
 // 2026-12-08 (rung 3): part2020/2024 normalise via H_NormalizeXZY/ZYX (tail now fmul st,st(1) like the original), A copied and A.x -= t before B (fld hoisted after A.x copy): insdiff 364 -> 355 lines, 3298 -> 3297 bytes, size 4994 -> 5002 (orig 5036). Size gap is frame layout: the original frame is 0x11c (ours 0x110); loc sits at -0x64, w at -0x5c, d at -0x88 (disp32 refs, ~27 bytes) with a 20-byte unreferenced hole; a 16-byte pad subclass for A/loc reproduced A=-0x50/B=-0x40 but not the rest (steering, dropped); function-scope dir for the second block adds a copy (+53 bytes). Hood m[9] fstp;fld;fchs reload still open.
+// 2026-12-08 (iteration 85, frame probe): inline-budget probes (1-32 Probe() calls at the start or end) change nothing, so the gap is not expansions. The unwind map (ehmap) puts loc/w/A/B at -0x68/-0x5c/-0x50/-0x40: `w` is a part201c-scope local (not a sibling block that shares A's slot), so the `{ }` around the w block is gone (frame 0x110 -> 0x11c, size 5002 -> 5038, differing 3297 -> 3165); hood `m[9] = s; m[6] = -s` and SetIdentity writing m[4]/m[8] last (original order) reach 5036 bytes / 2680 differing. Still differs: the original loads A.x first and holds `A.x - t` across the A/B copies, loc/w slots swapped (orig loc -0x68, w -0x5c; ours loc -0x5c, w -0x68 after ~20 layouts incl. 16-byte pads on A/B/loc/w and block nesting), hood m[9] = -m[6] reload (fstp;fld;fchs), the first Normalize1 extra fld st(0).
 void Car::FUN_00453940(float k)
 {
     H_Car* V = (H_Car*)this;
@@ -764,8 +767,8 @@ void Car::FUN_00453940(float k)
         float c = (float)cos(angle);
         float s = (float)sin(angle);
         m.m[5] = c;
+        m.m[9] = s;
         m.m[6] = -s;
-        m.m[9] = -m.m[6];
         m.m[10] = c;
         V->hood->matrix.Multiply(&V->hoodMatrix, &m);
     }
@@ -999,22 +1002,20 @@ scaled:
             V->part2024->pos.z = V->part2024->pos.z - loc.z * 0.008f;
             H_AddPos(&V->part2024->pos, &V->iniOffset);
         }
-        {
-            float wa = loc.x * -0.3f;
-            float wb = loc.z * -0.2f;
-            float n = (float)sqrt(wb * wb + wa * wa + 1.0f);
-            float inv = 1.0f / n;
-            H_Vec w(wa * inv, inv, wb * inv);
-            H_Matrix tmp;
-            H_Cross(&w.x, &fwd.x, &tmp.m[0]);
-            tmp.m[4] = w.x;
-            tmp.m[5] = w.y;
-            tmp.m[6] = w.z;
-            H_Cross(&tmp.m[0], &tmp.m[4], &tmp.m[8]);
-            float angle = V->steer * -0.2617994f;
-            p->matrix.FromAxisAngle(&up, angle);
-            p->matrix.Concat(&tmp);
-        }
+        float wa = loc.x * -0.3f;
+        float wb = loc.z * -0.2f;
+        float n = (float)sqrt(wb * wb + wa * wa + 1.0f);
+        float inv = 1.0f / n;
+        H_Vec w(wa * inv, inv, wb * inv);
+        H_Matrix tmp;
+        H_Cross(&w.x, &fwd.x, &tmp.m[0]);
+        tmp.m[4] = w.x;
+        tmp.m[5] = w.y;
+        tmp.m[6] = w.z;
+        H_Cross(&tmp.m[0], &tmp.m[4], &tmp.m[8]);
+        float angle = V->steer * -0.2617994f;
+        p->matrix.FromAxisAngle(&up, angle);
+        p->matrix.Concat(&tmp);
     }
     this->FUN_00454d10();
     if (V->lamps.Size() != 0) {

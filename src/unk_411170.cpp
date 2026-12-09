@@ -264,6 +264,7 @@ struct XS : std::string {
 // 2026-12-06 (vector sweep, no edit here): 487 -> 496 differing (size unchanged) only because the dead S6Vec struct left the header; an unused plain struct declaration in the TU moves this function's register choice (re-adding `struct S6Vec { U40A7B0Owner** first, ** last; };` gives 487 again). Noise, not a lead.
 // 2026-12-08 steering cleanup (merge): the discarded Bal() inline-budget ballast calls removed (dummy statements in a non-exact function, LOOP.md rule; same ruling as 2026-12-06): 8615/496 -> 8942/4247 (built/differing). The ballast stood in for inline expansions the original spends here and we lack (NOTES 'VC6 inline budget': spent from the end backwards); finding those real inline sites (hand-expanded STL, inline accessors/ctors) is the lead, and the ballast count is the measure of how many are missing.
 // 2026-12-08 (rung 6, inline budget): the real missing sites were (1) LensFlareSettings is SetSnd-style (out-of-line _Grow), not a fully expanded operator=, and (2) the stage-name copy `std::string name(x)` is NameStr: allocator copy ctor + zeroed members inline, assign(x, 0, npos) out of line (the original's ctor does not expand assign; the allocator member init is the inline site that moves the budget: a plain char copy of it gave 9518 bytes). 8942/4247 -> 8615/489 (built/differing) with no ballast. Left as before: the original keeps constant 0 in edi across the tail and spills the loop counter to [ebp+8] (alias `int& i = *(int*)&path` and plain `int i` give identical code; volatile pointer to i gives 8587/565); t.n + t.p in AppS no change.
+// 2026-12-08 (rung 1, register zero): one function-level `int* p = &FLD(int, 0x250c)` shared by both CommentTimes loops (declared before `level`) instead of one per branch: 489 -> 465 differing, size 8615 -> 8609 (gap 13 -> 19, still open). No form of the register zero found: `int i = 0`/`z` locals used in the Load args, the FTC test and the switch fold away (identical code); a flag assigned 0/1 on a path puts z in memory (578); do-while/comma/split-counter loops, p at the top or before NameStr (818/4765) no help. Size gap is allocation, not missing expansions: the original's zero web (edi) pushes i to [ebp+8] and coalesces p with this (`add ebx,0x250c`); without a zero web ours gives i the register this vacates.
 void StageConfigLoader::LoadConfig(const char* path)
 {
     const int* r_;
@@ -565,6 +566,7 @@ void StageConfigLoader::LoadConfig(const char* path)
     AppS(name, ".ini");
     cfg.Define(DAT_004f3a80, 0x1a);
     cfg.Load(name.c_str(), true, false, 0);
+    int* p = &FLD(int, 0x250c);
     int level = DAT_0050132c;
     if (DAT_00501464 == 3 || DAT_00501454 != 0)
         level = 1;
@@ -575,7 +577,6 @@ void StageConfigLoader::LoadConfig(const char* path)
         case 2: CP3(0x24d8, cfg.GetVector3("CommentTimesFTCExpert")); break;
         default: CP3(0x24d8, cfg.GetVector3("CommentTimesFTCIntermediate")); break;
         }
-        int* p = &FLD(int, 0x250c);
         for (i = 0; i < 10; i++) {
             DAT_004f3bc8[11] = (char)(i + '0');
             ConfigVector3 v; v = cfg.GetVector3("CPUFTCSplit0");
@@ -601,7 +602,6 @@ void StageConfigLoader::LoadConfig(const char* path)
         case 2: CP3(0x24d8, cfg.GetVector3("CommentTimesExpert")); break;
         default: CP3(0x24d8, cfg.GetVector3("CommentTimesIntermediate")); break;
         }
-        int* p = &FLD(int, 0x250c);
         for (i = 0; i < 10; i++) {
             DAT_004f3bd8[8] = (char)(i + '0');
             ConfigVector3 v; v = cfg.GetVector3("CPUSplit0");

@@ -1788,3 +1788,20 @@ natural code:
   inline) is the likely real site. Open.
 - Car::PhysicsStep 56 -> 51 (named `weight` for the gravity vector, saved[] in order); single-use float copies of
   rate/dt reach 32 but are temp-copy steering, not merged.
+
+## Iteration 85 (2026-12-08): probe results and frame layout
+
+- ConvertImageFormat back to 2317/1313 (its ballast-era numbers) with real inline helpers after the last throw:
+  RowBytes, SetFormat (per branch), SetGrey, Green, NewPalette. Counting seen there: void statement helpers count
+  one expansion each; value helpers counted here but not in 0x4ab910/0x4abf30; identity helpers and helpers nested
+  in helpers add nothing.
+- Probes can rule the inline budget OUT: Screen1378::Slot3 and Car 0x453940 did not move with 1-32 probes, so their
+  gaps are register allocation / frame layout, not missing expansions.
+- Frame layout from scopes: Car 0x453940 had a 12-byte frame shortfall because one block (`w`, `tmp`) sat in its
+  own `{ }` sharing slots with a sibling; the original's locals belong to the enclosing `if` block. Removing the
+  extra braces gave the original frame (0x110 -> 0x11c) and, with two store reorders, the original size.
+- StageScene::LoadEffect: the original lays out the 4/5/6 arms first and the waterfall (kind 2/3) last:
+  `if (kind != 2 && kind != 3) { 4/5/6 } else { waterfall }`; VC6 still threads `kind` through the cascade where the
+  original reloads it at a join.
+- Open question for review: the 2026-12-06 ruling rejected a file-static `outOfMemory` pointer in 0x4abf30, but
+  exact VidImage::Create uses the same static for 0x50216c and both come from one original source file.
