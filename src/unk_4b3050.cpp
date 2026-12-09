@@ -37,13 +37,21 @@ struct Pod3 { float x, y, z; Pod3& operator+=(const Vec3& o) { x += o.x; y += o.
 // second `e >= 0` group written inverted (`if (e < 0) {-e>=c.. else ..} else {t=0; e=dist}`) restores the original's second e>=0 fragment. Left:
 // 3 hunks: the orig keeps the first group's -e>=c leaf inline (second group jumps into it) while ours shares the leaf with another site, and
 // the s/e slots (orig s=[0x40], e=[0x48]; ours swapped: refs of e are not what sorts them, extra e refs/`r` result local changed nothing).
+// 2026-12-09 (rung 3, ~130 compiles): 1442 -> 1473 bytes (original size), 832 -> 90 differing, insdiff --norm 15 -> 4 lines. Levers: (1) both
+// `s = 0; if (e >= 0) ... else ...` groups written `else { t = 1.0f; if (-e >= c) { e = ... } else { t = -(e / c); ... } }` (the t = 1.0f store
+// ahead of the compare changes VC6's tail-merging so both groups keep their own e >= 0 fragment, as the original); (2) the result in a separate
+// `r` (the original's e slot is then shared with r: e's slot is right); (3) fakematch: `s *= (float)inv; t = f8 * (float)inv;` (VC6 does not round at
+// the cast, so the code equals the double product; it just keeps inv in the register: 9 -> 4 lines). Left: s/t slots swapped (orig s=[0x40], t=[0x44]; a
+// separate tmp0/numer for the `t = d + b` / `numer` temporaries swaps them but adds a 4-byte frame slot) and the group leaf's `mov t,1.0` sits before the compare.
+// Failed: leaf order/paren sweeps (64 combos), compare spellings, g1/g2 plain/inverted/swapped-arm combos, decl orders (24), det local, inverted-arm forms.
+// Merge review 2026-12-09: merged (1) and (2) (1475 bytes, insdiff 15 -> 9). NOT merged: (3), the `(float)inv` casts (1473 = size, 90 differing, 4 lines): steering that also changes source semantics; only for an exact match.
 float __cdecl TriClosest4b(float* point, float* origin, float* e1, float* e2, float* out)
 {
     ScenePoint diff = *(ScenePoint*)origin - *(ScenePoint*)point;
     float a = e1[0]*e1[0] + e1[1]*e1[1] + e1[2]*e1[2];
     float b = e1[0]*e2[0] + e2[2]*e1[2] + e2[1]*e1[1];
     float c = e2[0]*e2[0] + e2[1]*e2[1] + e2[2]*e2[2];
-    float d, e, s, t, f8, tmp, numer, denom;
+    float d, e, s, t, f8, tmp, numer, denom, r; // r: the squared distance (separate from e)
     d = diff.x*e1[0]; d = diff.y*e1[1] + d; d = diff.z*e1[2] + d;
     e = diff.y*e2[1]; e = diff.z*e2[2] + e; e = diff.x*e2[0] + e;
     float dist = diff.y*diff.y; dist = diff.z*diff.z + dist; dist = diff.x*diff.x + dist;
@@ -56,36 +64,41 @@ float __cdecl TriClosest4b(float* point, float* origin, float* e1, float* e2, fl
                 if (d < 0.0f) {
                     t = 0.0f;
                     {
-                        if (-d >= a) { s = 1.0f; e = (d + d + dist) + a; }
-                        else { s = -(d / a); e = s * d + dist; }
+                        if (-d >= a) { s = 1.0f; r = (d + d + dist) + a; }
+                        else { s = -(d / a); r = s * d + dist; }
                     }
                 } else {
                     s = 0.0f;
                     {
-                        if (e >= 0.0f) { t = 0.0f; e = dist; }
-                        else if (-e >= c) { t = 1.0f; e = (e + e + dist) + c; }
-                        else { t = -(e / c); e = t * e + dist; }
+                        if (e >= 0.0f) { t = 0.0f; r = dist; }
+                        else {
+                            t = 1.0f;
+                            if (-e >= c) { r = (e + e + dist) + c; }
+                            else { t = -(e / c); r = t * e + dist; }
+                        }
                     }
                 }
             } else {
                 s = 0.0f;
                 {
-                        if (e < 0.0f) {
-                            if (-e >= c) { t = 1.0f; e = (e + e + dist) + c; }
-                            else { t = -(e / c); e = t * e + dist; }
-                        } else { t = 0.0f; e = dist; }
+                        if (e >= 0.0f) { t = 0.0f; r = dist; }
+                        else {
+                            t = 1.0f;
+                            if (-e >= c) { r = (e + e + dist) + c; }
+                            else { t = -(e / c); r = t * e + dist; }
+                        }
                     }
             }
         } else if (f8 < 0.0f) {
             t = 0.0f;
-            if (d >= 0.0f) { s = 0.0f; e = dist; }
-            else if (-d >= a) { s = 1.0f; e = (d + d + dist) + a; }
-            else { s = -(d / a); e = s * d + dist; }
+            if (d >= 0.0f) { s = 0.0f; r = dist; }
+            else if (-d >= a) { s = 1.0f; r = (d + d + dist) + a; }
+            else { s = -(d / a); r = s * d + dist; }
         } else {
             double inv = 1.0 / t;
             s = (float)(inv * s);
             t = (float)(inv * f8);
-            e = ((t*c + s*b + (e + e)) * t + (t*b + s*a + (d + d)) * s) + dist;
+            r = ((t*c + s*b + (e + e)) * t + (t*b + s*a + (d + d)) * s) + dist;
         }
     } else {
         if (s < 0.0f) {
@@ -94,13 +107,13 @@ float __cdecl TriClosest4b(float* point, float* origin, float* e1, float* e2, fl
             if (tmp > t) {
                 numer = tmp - t;
                 denom = (a - (b + b)) + c;
-                if (numer >= denom) { s = 1.0f; t = 0.0f; e = d + d + dist + a; }
-                else { s = numer / denom; t = 1.0f - s; e = ((t*c + s*b + (e + e)) * t + (t*b + s*a + (d + d)) * s) + dist; }
+                if (numer >= denom) { s = 1.0f; t = 0.0f; r = d + d + dist + a; }
+                else { s = numer / denom; t = 1.0f - s; r = ((t*c + s*b + (e + e)) * t + (t*b + s*a + (d + d)) * s) + dist; }
             } else {
                 s = 0.0f;
-                if (tmp <= 0.0f) { t = 1.0f; e = (e + e + dist) + c; }
-                else if (e >= 0.0f) { t = 0.0f; e = dist; }
-                else { t = -(e / c); e = t * e + dist; }
+                if (tmp <= 0.0f) { t = 1.0f; r = (e + e + dist) + c; }
+                else if (e >= 0.0f) { t = 0.0f; r = dist; }
+                else { t = -(e / c); r = t * e + dist; }
             }
         } else if (f8 < 0.0f) {
             t = e + b;
@@ -108,21 +121,21 @@ float __cdecl TriClosest4b(float* point, float* origin, float* e1, float* e2, fl
             if (tmp > t) {
                 numer = tmp - t;
                 denom = (a - (b + b)) + c;
-                if (numer >= denom) { t = 1.0f; s = 0.0f; e = e + e + dist + c; }
-                else { t = numer / denom; s = 1.0f - t; e = ((t*c + s*b + (e + e)) * t + (t*b + s*a + (d + d)) * s) + dist; }
+                if (numer >= denom) { t = 1.0f; s = 0.0f; r = e + e + dist + c; }
+                else { t = numer / denom; s = 1.0f - t; r = ((t*c + s*b + (e + e)) * t + (t*b + s*a + (d + d)) * s) + dist; }
             } else {
                 t = 0.0f;
-                if (tmp <= 0.0f) { s = 1.0f; e = d + d + dist + a; }
-                else if (d >= 0.0f) { s = 0.0f; e = dist; }
-                else { s = -(d / a); e = s * d + dist; }
+                if (tmp <= 0.0f) { s = 1.0f; r = d + d + dist + a; }
+                else if (d >= 0.0f) { s = 0.0f; r = dist; }
+                else { s = -(d / a); r = s * d + dist; }
             }
         } else {
             t = ((e + c) - b) - d;
-            if (t <= 0.0f) { s = 0.0f; t = 1.0f; e = e + e + dist + c; }
+            if (t <= 0.0f) { s = 0.0f; t = 1.0f; r = e + e + dist + c; }
             else {
                 denom = (a - (b + b)) + c;
-                if (t >= denom) { s = 1.0f; t = 0.0f; e = d + d + dist + a; }
-                else { s = t / denom; t = 1.0f - s; e = ((t*c + s*b + (e + e)) * t + (t*b + s*a + (d + d)) * s) + dist; }
+                if (t >= denom) { s = 1.0f; t = 0.0f; r = d + d + dist + a; }
+                else { s = t / denom; t = 1.0f - s; r = ((t*c + s*b + (e + e)) * t + (t*b + s*a + (d + d)) * s) + dist; }
             }
         }
     }
@@ -132,7 +145,7 @@ float __cdecl TriClosest4b(float* point, float* origin, float* e1, float* e2, fl
         AddOut(px, py, pz, out, *(PS*)e1 * s);
         AddOut(px, py, pz, out, *(PS*)e2 * t);
     }
-    return (float)fabs(e);
+    return (float)fabs(r);
 }
 
 // FUNCTION: RALLYTROPHY 0x4b3dd0

@@ -2160,3 +2160,17 @@ natural code:
   the zero-fold form). ScaleVec keeps a narrower fakematch (y/z read into locals first; 27 plain spellings fail).
 - No gain: SweepSphereEdge (prologue load order), MenuScreen2A8 0x42a210 (VC6 folds `& 0xff` in every pure spelling),
   T_56b0b4::Poll (slot ranks; per-case locals reach 12 only with a one-use copy), AIDriver 0x49ffa0.
+
+## Iteration 107 (2026-12-09): rung 3, register-role diagnoses
+
+- TriClosest4b 15 -> 9 lines, gap 31 -> 2 bytes: in both `s = 0` groups the leaf default `t = 1.0f` is set before the
+  `-e >= c` compare (else-arm overrides), which stops VC6 merging the two groups' heads; a separate `r` for the
+  squared distance (Eberly's sqrDist) puts e in the original's slot. Lead (steering, not merged): `s *= (float)inv`.
+- GameG8 0x433bc0 (no change): a dead extra use of `this` at rally-loop depth flips this=edi/zero=ebx (247 -> 99
+  lines); extra reads of `rally` in the state loop promote it to ebp. The original's source has a real extra `this`
+  and `rally` reference there.
+- Sky::Update (not merged): ScenePoint locals (the original calls the ScenePoint +/- operators) plus a one-use `fov`
+  local reach 1441 = size, 363 differing; without the local the retype is worse (553, 99 lines).
+- 0x4ac920 (no change): hi/lo slot order follows the compare/use order, not declarations; the residue is the four
+  fistp temps ranked above the PxQ structs (the original ranks them with hi/lo) and a split edi restore in the y loop.
+- No gain: CarRain ctor (cursor spill tie-break among five equal-weight cursors), AIDriver 0x49f1f0.
