@@ -373,6 +373,7 @@ static __forceinline float Row(const ScenePoint& d, const float* m) { return d.x
 // flag-4 loop (dec/je/dec/jne). Left: the original keeps the mask in [esp+0x10] and `end` in ebx (ours: mask in ebx, end reloaded from
 // [esp+0x18], frame slots shifted 4); address-taken mask via pointer/array/struct/volatile, declaration order, extra refs: no effect or steering.
 // 2026-12-08 (iteration 81, ~30 compiles): 991 vs 997 and 691 unchanged. No effect: end-first load order (end lands in edx, worse), per-branch it/end/mask locals, `<`/swapped compare, const end, late mask init, SetBit(mask&/ptr)/Or(value) helpers (all fold to register or), int mask/bit, extra end refs (early return, in-loop test: worse).
+// 2026-12-09 (rung 2, ~58 compiles, no change kept; insdiff --norm 44 lines before/after): the original's register map is end=ebx, node->id hoisted in ebp, mask in memory (`or [esp+0x10],edi`); ours puts mask in ebx and spills end (mask weight too high: dropping two of its three ors flips the map). Only `volatile mask` reproduces the map (24 lines, adds rmw mov/or/mov = steering). No effect: node->id local (loop/branch/function scope, const, id operand swap), decl-order permutations of it/end/bit/mask (24), mask via array/ref/ptr/struct/bitfield/union/float pun (all fold to register or worse), per-branch mask with returns (313), copy return, do/while, `<`/ptrdiff conditions. Dead `if (it == end) break;` in loop: 27 lines but mask takes ebp (steering).
 unsigned int __fastcall SpecialsMask(SceneNode* node)
 {
     DrawContext* ctx = DAT_00581de4;

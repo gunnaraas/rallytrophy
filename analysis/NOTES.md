@@ -1951,3 +1951,22 @@ natural code:
   coincidence), UpdateWheelContact's extra W6_Rd() read (steering accessor for a partial gain).
 - ShadowUpdater::Update: the centre-transform __asm is the same hand-written x87 Xform the original has elsewhere
   (fxch/faddp st(5) schedule), not a decomp artefact; it belongs to the original-asm question, not the conversion list.
+
+## Iteration 95 (2026-12-09): rung 2 size gaps — three size-exact, no exact
+
+- Redundant parentheses change VC6's output. In PrintWide, `y - ((a - b) * 0.5)` keeps each arm's own `fmul 0.5`
+  (no cross-jump into the shared tail), and `(w * scaleX) * sx` gives the original's fmul order where the unparenthesised
+  `w * scaleX * sx` (same meaning) does not. VC6 keeps parentheses in its expression tree long enough to affect
+  tail merging and operand order. Try them before reordering statements. PrintWide: 776 -> 782 (size-exact), 9 bytes
+  left (frame slots of pen/baseY).
+- Car::FUN_004581f0 915 -> 923 (size-exact), insdiff 112 -> 32: radius computed as double and stored after the
+  per-component centre copy; sphere pointer stored through the owner (`v->query.sphere`, the third
+  function after Stage 0x417540 and ViewManager 0x456b10: the owner, not the trace local, stores the sphere pointer); declarations of mn/trans/point/result and the sphere moved to where
+  the original's EH/vector loads place them.
+- TraceNodeSweep insdiff 153 -> 147: the final test written in the original's load order (`DAT_00581e20 >= one`), the
+  den/t tests as nested ifs, and the first dot computed only when the triangle is not two-sided (as the original).
+- Rejected at merge: CarEmitterC::Render's `k = 0.03f / (hasLens ? (scale = LensView(..)) : (cam = *view, scale = 1))`
+  (size-exact, insdiff 150 -> 74, but steering for a partial gain; plain if/else with the same helper stays at 150;
+  lead: the original keeps the lens scale on the x87 stack across the join). In 0x4581f0 an unsequenced
+  `(h.z *= 0.5f) * h.z` and a duplicated Extend2 helper: the plain statement form was better.
+- No gain: SpecialsMask (mask in memory vs register: only volatile reproduces it), SkySampleBilinear (pitch CSE).

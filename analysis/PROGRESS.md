@@ -32,6 +32,7 @@ file (queue and log), and leaves `python3 -I tools/match.py` fully passing.
 
 ## Log
 
+- 2026-12-09 (loop iteration 95, rung 2, 6 Sonnet): size-exact: PrintWide (782, 9 bytes left; redundant parentheses steer VC6), Car::FUN_004581f0 (923, insdiff 112 -> 32), TraceNodeSweep 153 -> 147. Rejected: CarEmitterC::Render ternary (steering). No gain: SpecialsMask, SkySampleBilinear.
 - 2026-12-08 (loop iteration 94, ScenePoint lever, 6 Sonnet): FUN_004b3dd0 EXACT. AIDriver 0x49d970 insdiff 542 -> 339 (loop index reuse). Original call targets now in AIDriver 0x49ffa0, RainEffect::Update, Car::UpdateWheelContact (151 -> 147). ShadowUpdater::Update: no gain (original asm transform).
 - 2026-12-08 (loop iteration 93, rung 2 size gaps, 6 Sonnet): AIDriver::FUN_0049d720 EXACT (ScenePoint locals: the original calls ScenePoint::operator-). CarBody::Integrate size-exact 517 -> 523, insdiff 98 -> 22. TriClosest4b insdiff 43 -> 19 (tail-merge spelling). No gain: sound ctor 0x4983a0 (inline budget), FUN_004ac920, PtRot::Rot (original asm). Behaviour audit of all NONMATCHING call targets: nothing beyond the GameG8 fix.
 - 2026-12-08 (loop iteration 92, structural method, 4 Sonnet + 2 Opus): CarObject::~CarObject EXACT (null-checked glow deletes) and GameG7::StartRace EXACT (Opus; two fakematch pieces). GameG8 0x433bc0: behaviour fix (FUN_00432b30 only after victory or quit, verified in the original). Stage 0x417540 insdiff 462 -> 410, ViewManager 0x456b10 324 -> 311. No gain: RasteriseObject, MeshSetLoader::Load.
