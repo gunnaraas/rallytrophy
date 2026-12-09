@@ -1036,21 +1036,24 @@ public:
     int LoadRelay();                   // 0x44deb0 (returns int: test eax,eax)
     void SaveRelay(int level, int advance); // 0x44e3e0 (int arguments: the level is pushed from an int)
 };
+// fakematch: one-use inline setters; they serialise the new-player stores (load, store, load, store) as in the original.
+class G7_Player : public Player {
+public:
+    void SetIcon(int v) { unk20 = v; }
+    void SetCarClass(int v) { unk2c = v; }
+    void SetCarValue(int v) { unk24 = v; }
+};
 class G7_Session {
 public:
     void FUN_0048e660();               // 0x48e660 (empty, folded)
 };
 
-// NONMATCHING: RALLYTROPHY 0x433220
-// 2456 vs 2435 bytes; control flow, calls, EH states and stack arrays match. Register allocation differs (the
-// original keeps &trackSelect in ebp/[esp+0x38] across the rally loop and this in ebp in the stage loop; frame 8 bytes larger).
-// Tried 2026-10-30 night: 20 variants (local declaration/order incl. per-rally locals and limit/rallies, tracks alias/reference/none/early, this-volatile/const alias, MenuGame* alias, for-loop, stage=rally init); none beat 380 insns (limit-first gave 377 by breaking the loop shape); VC6 keeps this=edi/state=esi/1=ebx where the original has esi/ebp/edi plus two more frame dwords.
-// Tried 2026-11-01 re-pass: 22 more variants (decl order of state/stage/rally/resumed/limit, volatile/self limit, for/while forms, per-rally locals hoisted/reordered, carClass order, batch ternary, rallies/DAT_00501468 order); all 377-386 insns, nothing closer (ternary batch 379, limit inlined into while-body 377 but shape differs); main-loop regalloc (this=esi/state=ebp/1=edi, +8 frame) still unexplained.
-// Round 16 (2026-11-15): ~45 more variants, nothing kept (381 insns / 2432 bytes unchanged). Decl scope/order of i, stages, rallies, tracks, state and limit change nothing (VC6 shares slots by liveness); case-order permutations 375 insns but +9 bytes and a new epilogue hunk; tracks assigned twice / conditionally kept in a register but added dead code (397). Root is the main-loop permutation: original state=ebp, loop vars i/cars/P=esi/edi/ebx; ours state=esi.
-// Rung 10 (2026-12-06, Sonnet): restored the 3 dropped 1.00 debug logs ('SetChampionshipUpdate' before race.unk248 = 1, 'set sound track' / 'ok' around the result == -2 exit; bytes and EH map unchanged, 2432 / 1823). Register map of the diff: original this=esi, 1=edi, state=ebp, case-3 i/cars/P=esi/edi/ebx (priority i > cars > P > state); ours state=esi, i=edi, P=ebx, cars=ebp (state outranks them). Not sensitive to state reference count (state = 1 in case 2), a later use of state, limit used after the loop, do-while vs while. 1.00 also keeps state=ebp with this spilled, so it is not a 1.01 edit.
-// Rung 2 (2026-12-06, Sonnet, ~50 compiles): nothing kept. Instruction streams match once registers are masked except that the original stores &trackSelect in a frame slot (lea ebp,[this+N]; mov [esp+N],ebp before LoadRallyData) and reloads it, while ours rematerializes this+N; tracks live from the top / direct trackSelect. / ref / forceinline GetStageCount+LoadRallyData helpers / loop-scoped alias all compile the same or +12 bytes. Also neutral: register keyword, hoisting i/cars/p/j/batch/a/b/result/session, unsigned/long state, for(;;), do-while, limit first. state as short gives 1676 differing but 2448 bytes; signed char 2420 bytes.
-// Rung 3 (2026-12-08, Sonnet, ~12 compiles): nothing kept. Frame gap (original 0x8bc, ours 0x8b4) is the batch-loop counter j: the original keeps j in a slot ([esp+0x40], load/inc/store with batch at [esp+0x20]) and `this` in ebp for the whole stage loop, ours gives ebp to j and reloads this from its slot. Neutral: j hoisted to function scope, unsigned j, ++j, while-form j, decl/init reorder of state/resumed/stage/rally, `(next = state) < limit`.
-// Size gap (2026-12-08, Opus, ~110 compiles): 1823 -> 1563 differing, insdiff --norm 654 -> 78 lines, frame and register map now the original's. Structural, not regalloc: case 0 sets state, then limit by `r != 0` (VC6 no longer threads the limit=5 jumps); case 3 reads the selection through inline SelectedClass/SelectedValue accessors (one more use of the &screen59e4 temp: this=esi, 1=edi, state=ebp, cars=edi as in the original); savedStages/savedFirst stored after the player loops, `first = 1` before GetStageCount, `savedFirst = 1` before `stages += 1 - first`; SetIcon/SetCarClass/SetCarValue inline setters serialise the new-player stores. Left: case 4 computes the stage into esi in the original (eax here, so case 1's tail merges, -4 bytes, everything after shifts); a single-use `int s = trackSelect.curStage; stage = s + 1;` gives it and 40 bytes (eax/ecx/edx scratch choices in the stage loop) but is steering, not merged. Aliasing probe: taking carClass/carValue's address serialises the same stores. No effect: this-use probes, j=i reuse, tracks forms, rally/stage accessors, named local/chained m_localPlayer, SetStage helper. (Merge review 2026-12-08: the one-use SetIcon/SetCarClass/SetCarValue setters are steering in a non-exact function and were NOT merged (80 -> 88 insdiff lines without them; restore, tagged fakematch, only if exact); the SelectedClass/SelectedValue screen accessors are kept as the screen's natural interface: without them 689 lines.)
+// FUNCTION: RALLYTROPHY 0x433220
+// Matches with: case 0 sets state, then limit from `r != 0` in its own if/else; the selection read through the
+// screen's SelectedClass/SelectedValue accessors; saved stages/first stored after the player loops; the car local
+// before service.Run and the split SaveRelay test; plus two fakematch pieces (the case-4 `picked` local and the
+// G7_Player setters).
+// History: analysis/history/unk_4303e0.md
 // Front-end race start: runs the mode / career / name / car / track screens as a state machine, creates the
 // players and runs every stage of the selected rallies (service area before each pair of stages).
 int GameG7::StartRace()
@@ -1144,7 +1147,8 @@ int GameG7::StartRace()
                 rally = trackSelect.curRally + 1;
                 state = 5;
                 if (DAT_00501464 >= 2) {
-                    stage = trackSelect.curStage + 1;
+                    int picked = trackSelect.curStage; // fakematch: single-use local puts the stage in esi
+                    stage = picked + 1;
                 }
             }
             break;
@@ -1173,9 +1177,9 @@ int GameG7::StartRace()
         for (i = 0; i < DAT_00501334; i++) {
             Player* player = new Player(i + 1, 0);
             player->FUN_00490fb0(DAT_00501338[i]);
-            player->unk20 = DAT_005013ec[i];
-            player->unk2c = carClass[i] + 1;
-            player->unk24 = carValue[i];
+            ((G7_Player*)player)->SetIcon(DAT_005013ec[i]); // fakematch: see G7_Player
+            ((G7_Player*)player)->SetCarClass(carClass[i] + 1);
+            ((G7_Player*)player)->SetCarValue(carValue[i]);
             player->FUN_00491130();
             player->active = 0;
             race.AddPlayer(player);
@@ -1252,7 +1256,8 @@ int GameG7::StartRace()
             race.Slot10(2, 1);
             for (int p = 0; p < DAT_00501334; p++) {
                 race.m_localPlayer = race.m_localPlayers[p];
-                if (service.Run((MenuGame*)this, p, race.m_localPlayer->car) == -1) {
+                Car* car = race.m_localPlayer->car;
+                if (service.Run((MenuGame*)this, p, car) == -1) {
                     ((MenuScreen*)&service)->Release();
                     return -1;
                 }
@@ -1290,8 +1295,11 @@ int GameG7::StartRace()
                 int result = s->Run(&race, 0, a, b);
                 race.Slot11(1, 1);
                 s->Shutdown();
-                if (DAT_00501472 && !(first & 1) && race.m_localPlayers[0]->unk1a50 >= first) {
-                    ((G7_SlotStore*)slots)->SaveRelay(first + 1, 0);
+                if (DAT_00501472 && !(first & 1)) {
+                    Player* lead = race.m_localPlayers[0];
+                    if (lead->unk1a50 >= first) {
+                        ((G7_SlotStore*)slots)->SaveRelay(first + 1, 0);
+                    }
                 }
                 FUN_00430f60();
                 if (result != 1) {
@@ -1367,6 +1375,9 @@ public:
     int unk124;                        // 0x124: selected entry
     BYTE unk128[4];
     struct { int a; int b; } entries[32]; // 0x12c
+    int unk22c;                        // 0x22c (game+0x5c10)
+    int SelectedClass() { return entries[unk124].a; }
+    int SelectedValue() { return unk22c; }
 };
 // The race session object at +0x139080 with the empty function 0x48e660.
 class G8_Session : public RaceSession {
@@ -1396,7 +1407,6 @@ public:
     BYTE unk2df4[0x3aec - 0x2df4];
     TrackSelectMenu trackSelect;       // 0x3aec
     CareerData career;                 // 0x59e4
-    int unk5c10;                       // 0x5c10
     BYTE unk5c14[0x139080 - 0x5c14];
     G8_Session session;                // 0x139080
 };
@@ -1423,6 +1433,7 @@ extern G8_Opponent DAT_004f7c30[];
 // Tried 2026-11-01 re-pass: 17 more variants (volatile self/this alias, local g for this, init order/chains, zero-store tweaks, decl moves of mode/limit/arcade, load order); none beats 191 insns; diff is the edi/ebx/ebp priority swap (orig this=edi zero=ebx one=ebp; ours zero=edi one=ebx this=ebp), not within permuter range.
 // Tried 2026-11-15 (round 18, ~45 compiles): inline vs local menu/career alias, d/e temp folding, rally-1 local, lastA/lastB store forms and orders, `1 == n`/`n-1 == 0`/one-variable compares, init/zero-store order, dropping constant stores to probe weights (this/zero/one allocation never flips; this stays lowest). Best stays 186 insns; no kept change.
 // Tried 2026-12-06 (rung 10, ~85 compiles, Sonnet): 1.00 witness has this=edi/one=ebx/rally=ebp (no DAT_00508f60 store; 1.01 added it, which only moves `xor ebx,ebx` first). Truncation probes: roles match the original (this=edi, zero=ebx, one=ebp) while `this` is dead in the AI-player loop (return before `trackSelect.LoadRallyData()`), and flip to this=ebp once `this` is live through it. `this` loses the allocation to the CSE'd `&service` temp (volatile `menu` flips it: 186 -> 159 insns) and the k+1 temp; ONE extra live `this` use at loop depth (`DAT_00508f60 = (int)this;` in the AI loop, inner t loop or while(n>0)) gives this=edi, 807 -> ~740 bytes, 186 -> 130 insns, size 1848 (not a legit statement; dead uses do not count). No natural statement found: r2->r merge, menu as reference/inner-scope/direct service., k loop as do-while/slot var/idx local, statement reorders in the AI loop, m ternary, `return -1` for goto done, local via mode.m_localPlayer: all neutral or worse.
+// 2026-12-08 (Opus, ~45 compiles + one reorder.py run): insdiff --norm 374 -> 395 lines (807 -> 1329 differing, size 1840 -> 1848 = original) because of a BEHAVIOUR FIX: the original jumps from the victory test straight to the `mode` destructor (0x4342b2) and calls FUN_00432b30 only after the victory video or on quit (tail-merged at 0x4342a7); the old `quit:` label ran it on every exit (the minimal label-in-if fix alone is 497 lines). Now the quit sites call FUN_00432b30 then `goto done`, as StartRace does. StartRace lessons applied: lastA/lastB as two separate ifs (`mode == 0` sets unk248 and lastB on the last rally, then `mode <= 1` sets lastA; VC6 threads the jumps like the original's block order; the else-if chain is +3 lines, +4 bytes); CareerData gets SelectedClass/SelectedValue (unk22c replaces GameG8::unk5c10), `menu`/`info`/`fa`/`c` aliases dropped for direct `service.`/`trackSelect.rally[rally - 1].firstArcade/numArcade` (neutral or -4 lines). Register map is still this=ebp/zero=edi/limit=ebx (original this=edi/zero=ebx/rally=ebp, limit in memory); the `goto done` tail form decides which webs win: `goto done` after the victory block gives zero=ebx and limit in memory but this/rally swapped (426 lines). No effect or worse: do-while state loop (+4 bytes), named AI index/opponent pointer (removes the original's recompute after the call), TrackSelectMenu* tracks alias (467), reorder.py (s/n stores, 1 byte).
 int GameG8::FUN_00433bc0()
 {
     DAT_00508f60 = 0;
@@ -1432,10 +1443,6 @@ int GameG8::FUN_00433bc0()
     int state, carClass, stage, rally, unk1c, arcade, limit, count, s, n, m, k, t, r, r2, s0, n0;
     BYTE lastA, lastB;
     Player* local;
-    ServiceMenu* menu;
-    CareerData* c;
-    RallyInfo* info;
-    int* fa;
     int d, e;
     state = 0;
     carClass = 0;
@@ -1463,8 +1470,7 @@ int GameG8::FUN_00433bc0()
             } else if (r == 4) {
                 state = 2;
             } else if (r == 3) {
-                r = screen24fc.FUN_0042ec40(this);
-                if (r == -1) {
+                if (screen24fc.FUN_0042ec40(this) == -1) {
                     state = 1;
                 } else {
                     rally = mode.unk28;
@@ -1479,13 +1485,12 @@ int GameG8::FUN_00433bc0()
             state = (r == -1) ? 1 : 3;
             break;
         case 3:
-            c = &career;
-            if (c->FUN_00421e30(this, 0, 0) == -1) {
+            if (career.FUN_00421e30(this, 0, 0) == -1) {
                 state = 0;
             } else {
                 state = 4;
-                carClass = c->entries[c->unk124].a;
-                unk1c = unk5c10;
+                carClass = career.SelectedClass();
+                unk1c = career.SelectedValue();
             }
             break;
         case 4:
@@ -1541,14 +1546,12 @@ int GameG8::FUN_00433bc0()
     local = mode.m_localPlayer;
     trackSelect.LoadRallyData();
     while (count > 0) {
-        info = &trackSelect.rally[rally - 1];
-        fa = &info->firstArcade;
         if (DAT_00501464 == 2) {
             s = stage;
             n = 1;
         } else {
-            s = *fa + 1;
-            n = fa[-1];
+            s = trackSelect.rally[rally - 1].firstArcade + 1;
+            n = trackSelect.rally[rally - 1].numArcade;
         }
         if (arcade) {
             for (k = 1; k < rally; k++) {
@@ -1557,7 +1560,7 @@ int GameG8::FUN_00433bc0()
                     DAT_005014b0[k] = r;
                 }
             }
-            r = s - *fa;
+            r = s - trackSelect.rally[rally - 1].firstArcade;
             if (r <= 1) {
                 if (rally - 1 > DAT_0050149c) {
                     DAT_0050149c = rally - 1;
@@ -1580,7 +1583,7 @@ int GameG8::FUN_00433bc0()
         }
         n0 = n;
         s0 = s;
-        if (DAT_00501464 == 0 && s == *fa + 1) {
+        if (DAT_00501464 == 0 && s == trackSelect.rally[rally - 1].firstArcade + 1) {
             ShowCountryVideo(rally);
         }
         while (n > 0) {
@@ -1588,17 +1591,17 @@ int GameG8::FUN_00433bc0()
             if (n >= 2) {
                 m = 2;
             }
-            menu = &service;
-            menu->Init(rally, s, m);
-            menu->Setup((MenuGame*)this);
-            r = menu->Run((MenuGame*)this, 0, local->car);
-            menu->Release();
+            service.Init(rally, s, m);
+            service.Setup((MenuGame*)this);
+            r = service.Run((MenuGame*)this, 0, local->car);
+            service.Release();
             if (r == -1) {
                 goto done;
             }
             for (t = 0; t < m; t++) {
                 if (DAT_0057b9f4) {
-                    goto quit;
+                    FUN_00432b30(0, 0);
+                    goto done;
                 }
                 lastA = 0;
                 lastB = 0;
@@ -1606,11 +1609,10 @@ int GameG8::FUN_00433bc0()
                     if (DAT_00501464 == 0) {
                         mode.unk248 = 1;
                         if (count == 1) {
-                            lastA = lastB = 1;
-                        } else {
-                            lastA = 1;
+                            lastB = 1;
                         }
-                    } else if (DAT_00501464 <= 1) {
+                    }
+                    if (DAT_00501464 <= 1) {
                         lastA = 1;
                     }
                 } else {
@@ -1620,7 +1622,7 @@ int GameG8::FUN_00433bc0()
                 mode.unk2c = s;
                 FUN_00431c50();
                 session.FUN_0048e660();
-                d = *fa + 1;
+                d = trackSelect.rally[rally - 1].firstArcade + 1;
                 e = (rally - 1) * 2;
                 mode.SetUnk844(DAT_004f7c08[s - d + e]);
                 mode.SendGrid(0);
@@ -1631,7 +1633,8 @@ int GameG8::FUN_00433bc0()
                     s++;
                     n--;
                 } else if (r2 == -2) {
-                    goto quit;
+                    FUN_00432b30(0, 0);
+                    goto done;
                 } else {
                     for (k = 0; k < (int)mode.m_players.size(); k++) {
                         mode.m_players[k]->FUN_00491430();
@@ -1651,9 +1654,8 @@ int GameG8::FUN_00433bc0()
     if (DAT_00501464 == 0 && mode.m_localPlayer->unk1a60 == 1) {
         FUN_00432b00();
         PlayVictory();
+        FUN_00432b30(0, 0);
     }
-quit:
-    FUN_00432b30(0, 0);
 done:
     return -1;
 }

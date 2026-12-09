@@ -15,15 +15,15 @@ _Updated 2026-12-08 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 1988 / 2085 (95.35%) | 541,889 / 742,384 (72.99%) |
-| &nbsp;&nbsp;of which C++ | 1957 / 2085 (93.86%) | 507,877 / 742,384 (68.41%) |
+| Byte-exact | 1990 / 2085 (95.44%) | 546,600 / 742,384 (73.63%) |
+| &nbsp;&nbsp;of which C++ | 1959 / 2085 (93.96%) | 512,588 / 742,384 (69.05%) |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 31 | 34,012 |
-| Written, not yet exact | 97 | 200,495 |
+| Written, not yet exact | 95 | 195,784 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     █████████████████████░░░░░░░░░ 68.41% of code bytes
-exact   ██████████████████████░░░░░░░░ 72.99% of code bytes
+C++     █████████████████████░░░░░░░░░ 69.05% of code bytes
+exact   ██████████████████████░░░░░░░░ 73.63% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -43,7 +43,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Graphics options screen | `0x4295c0`–`0x42c2b0` | 11 / 12 / 12 | 98.5% | 100.0% | `████████████` |
 | High score screen | `0x42c2b0`–`0x42e930` | 12 / 12 / 12 | 100.0% | 100.0% | `████████████` |
 | Load game screen | `0x42e930`–`0x4303e0` | 10 / 10 / 10 | 100.0% | 100.0% | `████████████` |
-| Game object | `0x4303e0`–`0x437ea0` | 48 / 50 / 50 | 86.3% | 100.0% | `████████████` |
+| Game object | `0x4303e0`–`0x437ea0` | 49 / 50 / 50 | 94.1% | 100.0% | `████████████` |
 | MenuScreen base | `0x437ea0`–`0x439080` | 59 / 59 / 59 | 100.0% | 100.0% | `████████████` |
 | Rect helpers | `0x439080`–`0x439170` | 5 / 5 / 5 | 100.0% | 100.0% | `████████████` |
 | MenuScreenA48 | `0x439170`–`0x43a390` | 9 / 9 / 9 | 100.0% | 100.0% | `████████████` |
@@ -68,7 +68,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Car update and physics | `0x45ad10`–`0x45dac0` | 11 / 14 / 14 | 41.5% | 100.0% | `████████████` |
 | Car sun factor | `0x45dac0`–`0x45de90` | 3 / 3 / 3 | 100.0% | 100.0% | `████████████` |
 | Car lights update | `0x45de90`–`0x45e480` | 3 / 3 / 3 | 100.0% | 100.0% | `████████████` |
-| Car constructor file | `0x45e480`–`0x464ab0` | 21 / 24 / 24 | 27.2% | 100.0% | `████████████` |
+| Car constructor file | `0x45e480`–`0x464ab0` | 22 / 24 / 24 | 36.0% | 100.0% | `████████████` |
 | Rear-view mirror | `0x464ab0`–`0x4654c0` | 27 / 27 / 27 | 100.0% | 100.0% | `████████████` |
 | Car replay and network state | `0x4654c0`–`0x465e90` | 13 / 13 / 13 | 100.0% | 100.0% | `████████████` |
 | Car setup | `0x465e90`–`0x4666a0` | 7 / 7 / 7 | 100.0% | 100.0% | `████████████` |

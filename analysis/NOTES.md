@@ -1894,3 +1894,23 @@ natural code:
 - No gain: SlotMenu::Frame (one AppendChar hunk), MenuScreen2A8 0x42a210 (byte mask, ~170 forms tried incl. bitfields),
   0x4a7d30 (FPU control word; only an asm block matched: likely hand-written in the original), T_56b0b0::Update
   (the helpful named local is single-use).
+
+## Iteration 92 (2026-12-08): structural method — two exact, one behaviour bug fixed
+
+- CarObject::~CarObject EXACT: `if (p) delete p;` on the two glow deletes of the first light loop. VC6 copies a
+  base address (`lea eax,[esi+off]; mov ebp,eax`) when one array is accessed more often in a loop than another; the
+  redundant null checks (period style, no behaviour change) tip the count. Found by deleting single accesses until the
+  copy appeared or vanished — a cheap way to find what a register copy depends on.
+- GameG7::StartRace EXACT (insdiff 88 -> 0): a car local before service.Run and the SaveRelay test split into two ifs
+  fixed the stage-loop scratch registers; two fakematch pieces remain (case-4 `picked` local, G7_Player setters).
+- GameG8::FUN_00433bc0: BEHAVIOUR FIX. The original calls FUN_00432b30 only after a victory or on the two quit paths
+  (both jump to 0x4342a7); a normal exit without a victory skips it (jne 0x4342b2). Our `quit:` label ran it on every
+  exit. Fixed (insdiff 374 -> 395: correct behaviour first). Lesson: read the original's exits and labels, not only
+  its instruction diff; a merged label can hide a behaviour difference that still compiles to similar bytes.
+- Sphere-pointer stores: in both Stage 0x417540 and ViewManager 0x456b10 the original writes the trace's sphere
+  pointer through the OWNER (`V->trace.sphere`, this+0x13e4), not the trace local the neighbouring stores use. Two
+  independent finds: probably an inline setter on the owner in the original. Worth checking in other trace users.
+- Stage 0x417540 insdiff 462 -> 410 (phase wrap `x = x - (float)floor(x)` after `x += ...`, the loop step in the for
+  header, local30 initialised at its declaration). ViewManager 0x456b10 324 -> 311 (G2_Normalize via a `len` local).
+- No gain: RasteriseObject (35 lines; original places a later-declared local below an earlier one), MeshSetLoader::Load
+  (needs a `self` alias).

@@ -1294,18 +1294,11 @@ char* CarCopy(char* dst, const char* src, size_t n)
     return (char*)memcpy(dst, src, n);
 }
 
-// NONMATCHING: RALLYTROPHY 0x461a40
+// FUNCTION: RALLYTROPHY 0x461a40
 // SYMBOL: ??1CarObject@@QAE@XZ
-// 2274 vs 2276 bytes: everything matches (member destruction order, all 79 EH states, the inline list/array
-// destructors) except the first light loop, where the original materialises &lightFrontRight[0] as
-// `lea eax,[esi+0x1bd94]; mov ebp,eax` and the build has `lea ebp,[esi+0x1bd94]` (30 source forms tried).
-// Tried 2026-10-30 night: 9 more (shared r/l pointer locals, r[i-3] indexing, do-while, ptr-walk, &arr[0][i]) plus permute -r 20; none gave the extra mov; the 73 differing insns are only +2 jump-offset shifts from the one missing mov.
-// Tried 2026-10-31 re-pass: 15 more (forceinline Id()/Id2() pointer helpers, volatile base pointer, char* base walk, split fl/fr cursors, fr[k-3] do-while, comma-increment) plus permute -r 40; all stay at 73 insns (just the missing `mov ebp,eax` after lea eax).
-// Tried 2026-11-16 (r26): 38 more (r aliases via &*, +0, casts, (char*)+off, self->, countdown/do-while/while, comma-init, r[-3]/(r-3), l=r-3, register, reassign r after loop); all 73 insns. volatile r gives 2276 bytes/23 insns but only by switching to index-form addressing (not the original shape), so rejected.
-// Tried 2026-12-06 rung 10 (~70 compiles, still 73 insns): the 1.00 build has the SAME `lea eax,[esi+0x1c430]; mov ebx,eax` before its light loop (counter in ebp there, so it is source-shaped, not a 1.01 edit). New forms that change nothing: 6-element overlay fl[i+3], LightRec(*)[3] 2D cast, CarLight** walkers, reference-to-array, LightRec&/LightRec* per-iteration locals, t=r two-step copy, l=fl+3, glow pointer g walked with r, i as j/unsigned/short/uchar, ne/pre/while/do-while/i=1..3 loops, forceinline helpers (whole loop, per-pair, per-light, by-reference). Separate l and r base pointers (C/D forms) or two loops make VC6 merge them by a `sub` and cost +16 bytes, so the original has ONE light IV with left = r - 0x54.
-// Tried 2026-12-06 rung 10 corpus pass (~40 more compiles, still 73 insns): idiom.py -e over the 1483 matched functions finds `lea eax,[reg+imm]; mov reg,eax` only in memcpy/rep-movs destinations (SaveRelay `out = buffer + K`, CarRain::Render memcpy(&liveHood..)) and gcdkeyc value_for_key `valuePtr = value[valueIndex]` (runtime index); our deque inlines (struct assign through [ebp]) show it too. None is a plain member-array loop pointer. Also no change: index &lightFrontRight[i - 4], r = lightFrontLeft + 3 / &lightFrontLeft[3] / (LightRec*)lightFrontLeft + 3 with r[-3]/r[i-3], chain r = e = base, extra dead use/definition of r (r = 0 after, r = 0 before, if (r) wrapper), r + (i - i) / (i & 0), LightRec& alias, volatile r (+8 bytes), two-pointer l = r - 3 (+21 bytes).
-// Tried 2026-12-08 rung 2 (~20 compiles, still 73 insns): function-top fr hoist (+26 bytes), fr[-3]/fr->/fr=&fr[1]/fr=fr+1 walkers, g glow walker beside fr, do-while and countdown (glow[5-i]) forms, fl[0]/fl[3] walker, comma-init orders (fr=base,i=0 / i=0,fr=base / fr=(i=0,base) / fr=base+(i=0)), fl+3 and char*+sizeof bases, const fr0 copy, one r shared with the lightRear loop; the only change is the missing `mov ebp,eax`.
-// Tried 2026-12-08 rung 10 fresh eyes (~110 compiles, still 73 insns; probe = stand-alone class with the loop skeleton, reproduces the build): separate counters per loop (i/j/k, for-scoped) and renamed i (a/b/c/idx/n/x); fr[i-3]/fl[i+3] bases, inline/forceinline identity returns (IdI/IdF/Self()/Right()), shifted index ranges (i=2..4, 3..5, 5..7), (lightFrontLeft+3)[i], (&lightFrontLeft[3])[i], LightRec(*)[3] pointer, references and V** to the .light fields, if (p) delete p (free: same code), dead locals and if (1) {} else DebugLog(&lightFrontRight[i]) before/in the loop, i -= 4 starts; none gives the copy. Mechanism found: `lea r1,X; mov r2,r1` with r1 dead appears when the IV init is CSE'd with the implicit __ehvec_dtor argument of the same array (probe: `lea ebx,[esi+252]; mov edi,ebx`, ebx kept to the dtor call), but only while a callee-saved register is free; under the original's pressure the CSE is undone cleanly (no eax copy), so that is not the original's cause either.
+// Matches with the null checks on the two glow deletes in the first light loop: the glow array then has more
+// accesses in the loop than the light arrays, which makes VC6 copy &lightFrontRight[0] (`lea eax; mov ebp,eax`).
+// History: analysis/history/unk_45e480.md
 CarObject::~CarObject()
 {
     delete shadow;
@@ -1316,8 +1309,8 @@ CarObject::~CarObject()
     delete glow[0];
     delete glow[1];
     for (i = 0; i < 3; i++) {
-        delete glow[2 + i];
-        delete glow[5 + i];
+        if (glow[2 + i]) delete glow[2 + i];
+        if (glow[5 + i]) delete glow[5 + i];
         delete lightFrontLeft[i].light;
         delete lightFrontRight[i].light;
     }
