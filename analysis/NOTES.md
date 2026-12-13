@@ -2483,3 +2483,18 @@ natural code:
 - RaceMode::FUN_0048b080: the lost 84-line steered variant rebuilt, then 86 -> 12 lines with a named
   `int carIdx = (*pp)->unk2c + 0x138;` call argument (whole row loop matches); lead saved.
 - No gain: Car::LoadTextures (35: the barrier moves the 1.0f load but hoists the `b` EH state store), Car 0x4581f0.
+
+## Iteration 128 (2026-12-13): lead follow-ups with levers (k)-(m); no exact
+
+- Tri3::Overlap steered 14 -> 4 bytes (lead saved): a volatile self-store of y between the x,y and z fabs
+  declarations places `xor ecx,ecx`; a volatile read of normal[0] in the v0 dot flips its x-term. Left: the
+  normal / t->v pointer load order before the first fld.
+- SceneSetup::FUN_004137c0 steered 38 -> 34 lines (lead saved): V2n/V3n plus volatile stores at 0x730 (keeps the -1
+  stores in source order), 0x820 and sprite b's 0x64.
+- RaceMode::FUN_0048b080: the original's dead `award` argument slot holds only compiler temps and the `points`
+  _itoa buffer; a `(char*)&award` buffer pun gives the original frame and sx/sy slots (lead saved), hunks (1)-(3)
+  remain.
+- Car::LoadTextures: the late `mov byte [ebp-4],1` is the state reset after the light sprite's `new`, not b's
+  construction (ehmap); every volatile barrier at 0x1c also pulls that state store up. No non-volatile barrier found.
+- No gain: ReplayHeader::Load (VC6 eliminates every extra int temp before the Read), FUN_004ad1d0 (scheduler
+  placement of the A.y load; the dead centerA.x copy must stay).
