@@ -2533,3 +2533,22 @@ All six stayed where they were; what is left in each is now pinned down:
 - Car::PhysicsStep steered lead 32 -> 25 bytes (one hunk: `this` loaded into edi earlier in the original).
 - No gain: FUN_004b3470 (6-byte lead stays), MenuScreen2A8::FUN_0042a210 (the original loads the whole dword and
   masks; ours loads the byte).
+
+## Iteration 131 (2026-12-13): slot rule and lever (n) applied; behaviour fix in Poll
+
+- T_56b0b4::Poll: 18 -> 8 differing, frame exact. **Behaviour fix**: case 11's two arms read case 11's own `x`
+  (slot 0x10 in the original; that code is byte-identical now), not an uninitialised `stale`; the earlier "bug in
+  the original" reading was ours. Left: the this / player*20 reload order at both outer back edges. Slot-rule
+  addition: a float read but never assigned has an empty live range and joins the most recently created slot at
+  its point in the processing order.
+- Car::PhysicsStep: 51 -> 34 differing: the drag copy through the existing W5_Set helper (natural) puts the
+  `mov edi,[this]` hoist where the original has it. The steered variant is at 8 bytes (lead saved; left: the
+  squared-length term order at both W5_LengthSq sites).
+- StageGrid::Build: a shared `unsigned done` (loop-1 progress value, loop-2 counter) gives 8 bytes but is steering
+  (not merged, lead saved). `add eax,-4` is VC6 shortening `lea eax,[eax-4]` when an unnamed reloaded `last` is
+  copied to d first and then dies into f = value - 1; every named form gives `sub`/`lea eax,[ecx-4]`. Fild temps
+  inside a loop with EH objects get a new slot instead of joining the latest compatible one.
+- Car::FUN_004581f0: the lo/ax slot swap persists; M2_TRANSFORM_ADD is an __asm macro that hides lo's reads from
+  the reference count; converting it to C++ is the next lead (and is asm-to-convert anyway).
+- No gain: ParallelShadow::Prepare (288 lever-(n) variants, VC6 canonicalises), FUN_004b3470 (lever (n) at both
+  dot sites: the load orders never move).

@@ -616,13 +616,16 @@ void T_56b0b4::CreateEffects()
 // 2026-12-09 (rung 3, ~60 compiles): no gain over 18. Per-case locals for the stale temp in cases 1/2/3 put them at esp+0x10 and the value/x group at 0x14 (the original's order, 20 bytes) but case 11's uninitialised reader then lands in reacquired's slot (0x20); `float a = stale0` form 12 bytes, still stale0 in the wrong slot (it needs the same rank as the three locals). Also no change: fewer stale refs (cases 2/3 powf(fabsf(..)) direct), pressed from value (+4 bytes), raw/x/y splits of x, steer local in case 1 (own slot), stale at loop/device scope with local copies in any subset of cases 1-3.
 // 2026-12-09 (rung 6, 67 compiles): not a symbol-table reactor. 0..30 unused typedefs at file top, after the last include, and right before Poll (odd counts), plus 1-5 dummy functions before it, and Poll moved to the end of the file: all stay at 18 differing bytes. The file has no naked/asm function, so the naked-predecessor effect does not apply.
 // 2026-12-13 (iteration 129, rung 3b, ~42 compiles): no gain over 18 (stale/value+x slots 0x14/0x10 swapped). stale as float[1]/struct (+4 frame, 48 bytes), volatile (+44 bytes), double, init 0, address-taken ptr, `float& stale` pun (23); self-assign/+=0/*1 ref inflaters (optimised out, 18); x at function scope, x+=x forms, long/LONG value, value-first (584), bool pressed (603), od->data direct (630), stale moved to for/device/after-data scope, reacquired order: all 18 or worse.
+// 2026-12-13 (iteration 131, rung 3b, ~145 compiles): 18 -> 8 differing bytes (18 -> 2 insns), frame now exact. The original's case 11 arms read slot 0x10, which is case 11's own x (just stored and sign-tested), so they are powf(fabsf(x), ..), not an uninitialised read of the shared temp: with that, x11 and the case 11 fabs temps share 0x10 with case 1's steering value and value/x1 take 0x14 (no cross-iteration `stale` is left; cases 2/3 now pass fabsf(..) straight to powf, same bytes). Left: at both outer-loop back edges ours reloads edx=this before eax=player*20 (original: eax first). b0 (arms reading stale) had the right order; it flips with case 11's reads, not with stale's liveness (stale read after the loop, L1) or x11's count alone. No effect (all 8 bytes): stale/steering scope (fn/for/do/case), case 2/3 named vs direct, `x = fabsf(x)` or a named fabs local in the arms, x one name for cases 1/11 (12), local declaration order (info/count/data/j/od/i), Acquire `>= 0` form (identical), ++i, InputDevice&. Also measured: a never-assigned float read in the arms (the old 'bug' reading) is placed like an empty-range variable that joins the most recently created slot: with 2 refs it lands in reacquired's slot, 3 in count's, 4 in steering's (the original layout), 5 in value's; no code-neutral +2 exists (redundant `else if` tests, unreachable reads, copies are all dropped before counting).
+// Merge review 2026-12-13: merged. This is a behaviour fix as well: case 11's two arms read case 11's own x (slot 0x10 holds
+// it in the original; that code is byte-identical now), not an uninitialised `stale`, so the earlier "bug in the original" reading
+// was ours. 18 -> 8 differing; the frame is exact; left: the this/player*20 reload order at both outer back edges.
 int T_56b0b4::Poll(Controls* controls, int player)
 {
     if (!controls) {
         return 0;
     }
     int reacquired = 0;
-    float stale; // case 11 reads this before assigning it (bug in the original)
     for (unsigned i = 0; i < m_players[player - 1].devices.size(); i++) {
         InputDevice* input = &m_devices[m_players[player - 1].devices[i]];
         IDirectInputDevice8A* device = input->device;
@@ -664,12 +667,11 @@ int T_56b0b4::Poll(Controls* controls, int player)
                 if (DAT_00569e5a) {
                     DigitalSteering(x, controls);
                 } else {
-                    stale = fabsf(x);
-                    stale = powf(stale, DAT_00501488);
+                    float steering = powf(fabsf(x), DAT_00501488);
                     if (*(unsigned*)&x & 0x80000000) {
-                        stale = -stale;
+                        steering = -steering;
                     }
-                    controls->SetSteering(stale);
+                    controls->SetSteering(steering);
                 }
                 break;
             }
@@ -683,8 +685,7 @@ int T_56b0b4::Poll(Controls* controls, int player)
                     }
                     input->calibrated |= 1;
                 }
-                stale = fabsf((value - input->ranges[0].min) * input->ranges[0].scale);
-                controls->SetThrottle(powf(stale, DAT_0050148c));
+                controls->SetThrottle(powf(fabsf((value - input->ranges[0].min) * input->ranges[0].scale), DAT_0050148c));
                 continue;
             }
             case 3: {
@@ -697,8 +698,7 @@ int T_56b0b4::Poll(Controls* controls, int player)
                     }
                     input->calibrated |= 2;
                 }
-                stale = fabsf((value - input->ranges[1].min) * input->ranges[1].scale);
-                controls->SetBrake(powf(stale, DAT_00501490));
+                controls->SetBrake(powf(fabsf((value - input->ranges[1].min) * input->ranges[1].scale), DAT_00501490));
                 break;
             }
             case 11: {
@@ -716,10 +716,10 @@ int T_56b0b4::Poll(Controls* controls, int player)
                 x = x + x - DAT_004e1348;
                 if (*(unsigned*)&x & 0x80000000) {
                     controls->SetThrottle(0.0f);
-                    controls->SetBrake(powf(fabsf(stale), DAT_00501490));
+                    controls->SetBrake(powf(fabsf(x), DAT_00501490));
                 } else {
                     controls->SetBrake(0.0f);
-                    controls->SetThrottle(powf(fabsf(stale), DAT_0050148c));
+                    controls->SetThrottle(powf(fabsf(x), DAT_0050148c));
                 }
                 break;
             }
