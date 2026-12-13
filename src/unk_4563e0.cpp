@@ -1047,29 +1047,15 @@ void FUN_00457b10()
     DAT_00508c98.z = CameraTable::presets[6].lookAt[2];
 }
 
-// NONMATCHING: RALLYTROPHY 0x458150
+// FUNCTION: RALLYTROPHY 0x458150
+// Matches with the x look-at read through the global (see the fakematch below); bytes and relocation targets equal.
 // built 77 vs original 100 bytes: the original loads pos.x onto the FP stack first (fld [eax]; fadd st,st(1); fstp st(0) later),
 // copies y/z through edx/ecx and re-reads 6c/70 from memory for the += offset; ours folds x into the add. Tried Vec3 and float locals.
 // 2026-12-03: ~25 more forms (float x local kept for the add + separate dat_74 = pos->x, chained y/z stores, Vec3 copy, double x): best 85 bytes/17 differ (x local + chained y/z, x stored last); none reproduce the fstp st(0) pop.
 // 2026-12-05 rung 10 (~4000 bench compiles): 77 -> 100 bytes (= orig), 29 -> 9 differing. The six globals are preset 7
-// itself (presets[6] = 0x508d68: lookAt, position), so the function writes through `CameraPreset& p`; the look-at x add
-// through a named `float a` keeps x on the x87 stack (fld [eax]; fld a; fadd st,st(1); late fstp st(0)). Copy order from
-// a 720-order sweep. Left: the fstp st(0) and the position[1] store sit one slot off. No effect: x locals, Vec3 copies,
-// Set3f/SetV by-value setters, Vec3 operator+=, offset as float[3], pointer/reference/index spellings, 1800 orders with
-// the add among the copies, split/two-step adds.
 // original: FUN_00458150 (thiscall that never reads this; the fixed in-car camera, preset 7)
 // Preset 7 follows the viewport position: position = pos, look-at = pos + the configured Camera7 look-at (saved at load).
-// 2026-12-06 (rung 10, fresh eyes): still 100/9. Orig order: lookAt1=y, pos0=x, lookAt0=x+a, lookAt2=z (via eax), fstp st(0), pos1=y, fld lookAt1, pos2=z; ours pops before the lookAt2 store and stores pos1 after the fadd. No effect: chained z stores (13/22), commuted adds, z/y float locals (96 bytes), z-first adds (20), pos1 after lookAt2 (103/7).
-// 2026-12-06 exhaustive order sweeps (try_variants): all 720 orders of the six copy stores (best at size: the current L0 P0 L1 P2 P1 L2, 9 bytes; L0 P0 L1 L2 P2 P1 gives 5 bytes at 103), then 144 tails (6 add orders x {no local, `a` for x, `x = x + c` form, a/b/c locals} over the 6 best orders): nothing below 9 at 100 bytes, and only the x-offset local (as now) keeps the size. The pos1 store / fstp st(0) placement is not a statement-order effect.
-// 2026-12-08 (rung 1, ~20 compiles): interleaved add orders from the original listing (L1 P0 L0 A0 L2 P1 A1 P2 A2 and 7 more: 90-99 bytes, 18-25 differing), a/b/c offset locals, x local, y local, forceinline AddOffset/AddXOffset helpers: all 100/9 or worse; the pop and the position[1] store stay two slots early/late.
-// 2026-12-08 (rung 2, ~135 compiles): int-indexed inline helpers (Cp(float*, int k, v) / Ad) per NOTES 77/78 on the adds, on every subset of the six copies (2 orders x 63 masks), and a k-loop for the copies: adds through Ad change nothing (100/9); indexed copies cost 3-5 bytes and 7+ insn diffs (best near miss: 5 differing at 103 bytes, store order L0 P0 L1 L2 P2 P1 with only lookAt[0] through Cp); the pop/position[1] slots do not move.
-// 2026-12-08 (rung 7, ~10 compiles): types re-derived (presets[6] CameraPreset float[3] members, offset globals are plain floats at 0x508c98/9c/a0, viewport = Vec3 at car+0x100c): viewport as const float*/Vec3&/Vec3*, float* l = p.lookAt alias, offset read through const float* o, `a` hoisted first, `x = lookAt[0]+c` commuted, x local: all 100/9 or worse (96-97 bytes, 10-14 differing). No type change moves the pop or the position[1] store.
-// 2026-12-08 (rung 7, struct): the three offset globals are now one POD `CameraOffset DAT_00508c98 {x,y,z}` (header, ctor, loader, this fn converted; no other users). With the adds written `lookAt[i] = lookAt[i] + o.i` through `const CameraOffset& o`: 100 bytes, 9 -> 2 differing (same pop / position[1] slot diff, other bytes now equal). `+=` forms: 9-10 differing; by-value copy 34; 10 store orders re-swept with the struct: none better.
-// 2026-12-08 (rung 9, ~95 compiles): 1.00 is "same" at 0x452240; no sibling copies a preset and adds an offset (the two callers in unk_491fb0 only pass car+0x100c; other presets[] uses are G2_TRANSFORM_ADD reads). Store order L0 P0 P1 P2 L1 L2 (24-order re-sweep with the struct adds) gives 0 differing bytes at 100, but reloccheck shows the y/z adds commuted: ours fld [o.y]; fadd [lookAt1], original fld [lookAt1]; fadd [o.y] (4 wrong targets; the previous order had the same swap plus P1/P2, 6). Every spelling that keeps the x87 x copy (late fstp st(0)) loads the offset first: commuted adds, +=, o as ref/ptr/direct x p as ref/ptr/direct, float* / float[3] / Vec3 offset, separate float globals, offset defined/declared before presets, AddOffset inline helpers, x/y add placements. Forms that load lookAt first (direct float/array/Vec3 globals with p as a ref, the helpers) fold the x add into fadd [o.x] (96 bytes, 10 differing).
-// 2026-12-08 (rung 10, fresh eyes, ~115 compiles): the operand order follows the offset access, not the source order. A reference/pointer to the offset used 2+ times is loaded first (offset-first everywhere); a single-use ref or direct `DAT_00508c98.y` loses to the look-at (look-at-first, which y/z need) but then x folds (`fadd [o.x]`, 96 bytes) unless the x offset goes through a float local: `const float offsetX = DAT_00508c98.x;` + `lookAt[0] + offsetX` + direct `DAT_00508c98.y/.z` adds gives every add operand in the original order (x kept on the stack, y/z look-at first) at 100 bytes, 9 differing: now only scheduling (our fstp st(0) before the lookAt[2] store and fld lookAt[1] before the position[1] store; orig the reverse). 8 store orders re-tried with it (best 9 at 100, 5 at 103 with L0 P0 L1 L2 P2 P1). No effect on the order: lookAt through other refs/pointers/const refs, do-while/for blocks, helpers, Vec3 +=, chained/position-sourced copies. Next: full reorder.py sweep on the offsetX form.
-// 2026-12-13 (iteration 123, rung 3b, ~45 compiles): goal was the relocation targets (bytes already MATCH, 4 swapped targets: y and z adds loaded offset-first). The operand order follows the use count of the offset reference: `o` used for x and z (y through the global) keeps 100 bytes / 0 differing and fixes the y pair (2 swapped targets left, z: ours fld o.z; fadd lookAt[2], orig the reverse). Making z lookAt-first with o still used for x: z through the global/another ref/`o.z+...` forms fold the x add (96 bytes, 10 differing); offsetX local forms keep the right operand order but the pop is one slot early (100/9). No effect: dummy second uses of o, (&o)[0], float& oz, 0*o.x, l[] refs, offsetX/a hoisted before the copies, 4 pointer/ref spellings. Left: z pair only.
-// Merge review 2026-12-13: the mixed `const CameraOffset& o` (x/z through o, y direct) is aliasing for steering in a
-// non-exact function; NOT merged, source unchanged.
+// History: analysis/history/unk_4563e0.md
 void ViewManager::FUN_00458150(void* viewport)
 {
     const Vec3* pos = (const Vec3*)viewport;
@@ -1080,8 +1066,10 @@ void ViewManager::FUN_00458150(void* viewport)
     p.position[2] = pos->z;
     p.lookAt[1] = pos->y;
     p.lookAt[2] = pos->z;
-    const CameraOffset& o = DAT_00508c98;
-    p.lookAt[0] = p.lookAt[0] + o.x; p.lookAt[1] = p.lookAt[1] + o.y; p.lookAt[2] = p.lookAt[2] + o.z;
+    // fakematch: x reads the look-at through the global, not p: ranks it below the offset so x is offset-first (fld DAT_00508c98.x; fadd st,st(1)) while y/z stay look-at-first
+    p.lookAt[0] = CameraTable::presets[6].lookAt[0] + DAT_00508c98.x;
+    p.lookAt[1] = p.lookAt[1] + DAT_00508c98.y;
+    p.lookAt[2] = p.lookAt[2] + DAT_00508c98.z;
 }
 
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.

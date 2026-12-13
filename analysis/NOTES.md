@@ -2423,3 +2423,18 @@ natural code:
 - ViewManager::FUN_00458150 (bytes exact, relocation targets swapped): the offset add's operand order follows the use
   count of the offset reference; a mixed alias (x/z through a reference, y direct) cuts the swapped targets 4 -> 2
   but is steering. SnowFall::InitParticles, WindowRain ctor, ModelFile::ReadBatch: no gain (history lines).
+
+## Iteration 124 (2026-12-13): rung 3 + one near-exact (Opus); one exact
+
+- ViewManager::FUN_00458150 EXACT (bytes were already equal, 4 relocation targets swapped). New lever, **operand rank
+  by base spelling**: for an x87 add VC6 loads first the operand whose base ranks higher: an offset reference used 2+
+  times > the local reference `p` > the offset global read directly > the presets global read directly. y/z need
+  `p` against the direct offset (look-at first); x needs the offset first, so x reads presets[6] directly (fakematch).
+  When an fld/fadd operand order is wrong and statement order does not move it, change how each base is spelled.
+- RainEffect::Update: 762 -> 474 insdiff lines (3316 -> 3278 bytes): lo/hi copied from world.m[12..14] instead of
+  camera->position (fewer camera references: camera in esi, v in edi as the original), rel.z before rel.y, splash
+  loop as an end pointer.
+- SceneSetup::FUN_004137c0: digit stores split in the original's order (1442 -> 1438); a steered variant with
+  file-local V2n/V3n copy types is size-exact at 250 differing / 40 lines.
+- No gain: ServiceMenu::DrawRepair (17 bytes: int stores interleaved with the x87 chain), ParallelShadow::Prepare
+  (388: plane-sum operand order), Wheel::UpdateForces (a greedy `ld` snapshot at 5 of 13 sites: steering, not merged).

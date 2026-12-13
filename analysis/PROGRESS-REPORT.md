@@ -15,15 +15,15 @@ _Updated 2026-12-13 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 2006 / 2085 (96.21%) | 571,624 / 742,384 (77.00%) |
-| &nbsp;&nbsp;of which C++ | 1975 / 2085 (94.72%) | 537,612 / 742,384 (72.42%) |
+| Byte-exact | 2007 / 2085 (96.26%) | 571,724 / 742,384 (77.01%) |
+| &nbsp;&nbsp;of which C++ | 1976 / 2085 (94.77%) | 537,712 / 742,384 (72.43%) |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 31 | 34,012 |
-| Written, not yet exact | 79 | 170,760 |
+| Written, not yet exact | 78 | 170,660 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     ██████████████████████░░░░░░░░ 72.42% of code bytes
-exact   ███████████████████████░░░░░░░ 77.00% of code bytes
+C++     ██████████████████████░░░░░░░░ 72.43% of code bytes
+exact   ███████████████████████░░░░░░░ 77.01% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -60,7 +60,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Bonus unlocks | `0x452380`–`0x452530` | 5 / 5 / 5 | 100.0% | 100.0% | `████████████` |
 | Front-end videos | `0x452530`–`0x452b20` | 4 / 4 / 4 | 100.0% | 100.0% | `████████████` |
 | Car animation and driver models | `0x452b20`–`0x4563e0` | 11 / 12 / 12 | 65.0% | 100.0% | `████████████` |
-| Car camera | `0x4563e0`–`0x4581f0` | 20 / 22 / 22 | 52.4% | 100.0% | `████████████` |
+| Car camera | `0x4563e0`–`0x4581f0` | 21 / 22 / 22 | 53.7% | 100.0% | `████████████` |
 | Car collision | `0x4581f0`–`0x458700` | 4 / 5 / 5 | 27.2% | 100.0% | `████████████` |
 | Car input | `0x458700`–`0x459230` | 28 / 28 / 28 | 100.0% | 100.0% | `████████████` |
 | Car environment map | `0x459230`–`0x459890` | 7 / 7 / 7 | 100.0% | 100.0% | `████████████` |

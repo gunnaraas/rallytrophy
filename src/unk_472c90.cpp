@@ -285,6 +285,7 @@ struct RainMatrix {
 // 2026-12-08 natural-form pass (4 compiles): camera position int-pun copy replaced by typed float stores into world.m[12..14] (identical bytes, 3316/2749); half local / decl order of half and p[1] -= fall: no change.
 // 2026-12-08 rung 2 cont. (~40 compiles): the only [ebp-0x124] reload in the original is `this` re-read for splashSizeOld/New after tri took ebx (register priority tri > this there; ours keeps this in ebx). Plain `float thr = threshold;` before the drop loop gives size 3324 (2749 -> 2408 bytes) but insdiff 651 -> 678 lines and no this spill. No effect: sizes/splashDrawCount locals, s/sv/step declaration moves, qc,qa,qb,qd order, tri->normal/v0..v2 locals, v[0..3] indexing, camera-> instead of fwd->, dropDrawCount local; camera=esi/v=edi roles never flipped.
 // Merge review 2026-12-08: `float thr = threshold;` NOT kept: it reaches 3324 bytes (2408 differing) but insdiff --norm rises 653 -> 680, so the size match is from the frame temp, not the structure. The ScenePoint retype alone is byte-identical (3316/2749, 653) with the original call targets.
+// 2026-12-13 (iteration 124, rung 3b, ~45 compiles): insdiff --norm 762 -> 474 lines (3278 vs 3324 bytes, 2834 differing; bytes rose though lines fell). Natural: lo/hi copied from world.m[12..14] instead of camera->position (fewer camera refs flips camera=esi/v=edi like the original; either Set(lo/hi, camera->position) flips it back, 769), rel.z computed before rel.y (548 -> 540), splash loop as `for (RainSplash* e = s + splashDrawCount; s < e; s++)` (540 -> 474; counted local nsp 510). No effect: sphere.center from world (worse), r declared elsewhere/reference, local self for splashSize*, thr local (596), nearP/farP locals, drop-loop count/pointer forms, reorder.py on the splash setup (worse). Left: the original keeps r=&query.tris in a stack slot and tri in ebx with this spilled in the splash loop (ours keeps this in ebx, tri in edx), vf51 arg temps, CROSS slot reuse of dead param slots.
 void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, float dt)
 {
     if (DAT_00501428 == 0) {
@@ -352,8 +353,8 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
         }
         ScenePoint rel;
         rel.x = (float)((p[0] - offX) & 0xffff) * unit;
-        rel.y = (float)((p[1] - offY) & 0xffff) * unit;
         rel.z = (float)((p[2] - offZ) & 0xffff) * unit;
+        rel.y = (float)((p[1] - offY) & 0xffff) * unit;
         rel.x -= half;
         rel.z -= half;
         rel.y -= half;
@@ -388,8 +389,12 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
     sphere.center.z = camera->position.z;
     sphere.radius = 20.0f;
     ScenePoint lo, hi;
-    Set(lo, camera->position);
-    Set(hi, camera->position);
+    lo.x = world.m[12];
+    lo.y = world.m[13];
+    lo.z = world.m[14];
+    hi.x = world.m[12];
+    hi.y = world.m[13];
+    hi.z = world.m[14];
     lo.x -= 20.0f;
     lo.z -= 20.0f;
     hi.x += 20.0f;
@@ -410,7 +415,7 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
     bool searched = false;
     bool found = false;
     int shown = 0;
-    for (int j = 0; j < splashDrawCount; j++, s++) {
+    for (RainSplash* e = s + splashDrawCount; s < e; s++) {
         s->delay -= step;
         if (s->delay < 0) {
             if (!searched) {
