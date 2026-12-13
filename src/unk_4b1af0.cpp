@@ -42,6 +42,7 @@ struct PStr {
 // 2026-12-08 (steering cleanup): volatile stores/tests removed (plain p[0..2] stores, plain t[k] >= nverts): 969/970 bytes, 604 diff -> 953/970, 621 diff. The volatile form bought 16 bytes of size and 17 diff bytes; restore if the ebx/ebp swap is ever solved.
 // 2026-12-08 (cleanup pass 2): index stores moved after the bounds test (plain, steering-free; idx is unreachable after the throw): 973/970 bytes, 575 diff (better than the volatile form's 604). With the stores before the test and `unsigned short a` hoist: 953, 621. (Merge review 2026-12-08: the test-before-store order (973/575) was NOT kept: the original stores the three indices before the bounds test; restored the store-first plain form.)
 // 2026-12-06 (merge review): the agent's extra volatile third store + `unsigned short a` read (604 -> 601) was not merged: steering kept for a partial gain.
+// 2026-12-13 (iteration 123, rung 3b, ~14 compiles): no change kept (still 953/970, 621 diff, 92 insdiff lines). Tried: for(i=0,p=idx;...) without the ntris guard, mesh ntris store hoisted before the loops (949, 595 diff but 117 insns), short ntris (967, 642), new unsigned short[ntris*3], one-line and late ntris declarations, idx allocated after tmp, DynamicMesh allocated after tmp (947, 671), Read(t,6): all unchanged or worse. Best partial: unsigned short loop counter j (962, 600 diff, same 92 insns) changes behaviour for ntris > 65535 so not kept. file=ebx/ntris=ebp swap remains.
 void ModelFile::ReadBatch(File* file, ModelOut* out)
 {
     int mat = FUN_004af230(file);

@@ -2411,3 +2411,15 @@ natural code:
 - No gain (history lines only): CarObject ctor (node kept in edi, the original keeps it in memory), FUN_004ab910 (the
   original's zero register is live across PoolAlloc: a zero use before the call), Car::FUN_0045cc30 (re-reading the
   spring top gives the size but reshapes the sqrt tree). U40A850Body 0x41d7d0: agent stopped at wrap-up, not merged.
+
+## Iteration 123 (2026-12-13): rung 3 (least-tried), natural gains
+
+- FUN_004abf30: 1900 -> 2030 bytes (orig 2034), insdiff 158 -> 120: the bits-per-pixel switch as an if/else-if chain
+  (more test nodes before the throws raise VC6's inline budget, so two more std::string expansions inline like the
+  original). The original's layout is still a switch (cmp/je x3, default first) plus extra test nodes that fold away:
+  a switch plus six discarded `if (header[16] == 1) {}` reaches 2034 bytes / 110 differing / 62 lines (steering).
+- U40A850Body::FUN_0041d7d0: 5174 -> 4782 differing, size gap -126 -> -104: cull loop 2 counts up
+  (`while (i < ntris) { t = &tris[i]; i++; ... }`) and c2 is declared before c1.
+- ViewManager::FUN_00458150 (bytes exact, relocation targets swapped): the offset add's operand order follows the use
+  count of the offset reference; a mixed alias (x/z through a reference, y direct) cuts the swapped targets 4 -> 2
+  but is steering. SnowFall::InitParticles, WindowRain ctor, ModelFile::ReadBatch: no gain (history lines).
