@@ -152,9 +152,7 @@
 <rect x="683.2" y="120" width="5.4" height="36" fill="#e3b341"/>
 <rect x="688.6" y="120" width="1.0" height="36" fill="#3fb950"/>
 <rect x="689.6" y="120" width="1.6" height="36" fill="#e3b341"/>
-<rect x="691.2" y="120" width="5.3" height="36" fill="#3fb950"/>
-<rect x="696.5" y="120" width="1.7" height="36" fill="#e3b341"/>
-<rect x="698.2" y="120" width="1.9" height="36" fill="#3fb950"/>
+<rect x="691.2" y="120" width="8.9" height="36" fill="#3fb950"/>
 <rect x="700.1" y="120" width="2.7" height="36" fill="#e3b341"/>
 <rect x="702.8" y="120" width="5.7" height="36" fill="#3fb950"/>
 <rect x="708.5" y="120" width="5.0" height="36" fill="#e3b341"/>
@@ -706,9 +704,8 @@
 <text x="1018" y="1462" fill="#e6edf3">74% exact / 100% written</text>
 <text x="260" y="1488" text-anchor="end" fill="#e6edf3">49. Car light glows</text>
 <rect x="270" y="1474" width="740" height="18" rx="2" fill="#484f58"/>
-<rect x="270" y="1474" width="210.9" height="18" fill="#3fb950"/>
-<rect x="480.9" y="1474" width="529.1" height="18" fill="#e3b341"/>
-<text x="1018" y="1488" fill="#e6edf3">28% exact / 100% written</text>
+<rect x="270" y="1474" width="740.0" height="18" fill="#3fb950"/>
+<text x="1018" y="1488" fill="#e6edf3">100% exact / 100% written</text>
 <text x="260" y="1514" text-anchor="end" fill="#e6edf3">50. City lens flares</text>
 <rect x="270" y="1500" width="740" height="18" rx="2" fill="#484f58"/>
 <rect x="270" y="1500" width="300.2" height="18" fill="#3fb950"/>

@@ -2452,3 +2452,18 @@ natural code:
 - No gain: Tri3::Overlap (14: the x-term operand order flips with unrelated temp names, so it is a remote ranking),
   Car::FUN_004581f0 (83; `volatile int mode` gives 61), ParallelShadow::Prepare (388: lever (i) did not move the
   x-term loads).
+
+## Iteration 126 (2026-12-13): near-exact pass (2 Opus + 4 Sonnet); one exact
+
+- CarLight::Render EXACT (11 bytes): r through a local reference used 2+ times (lever (i)) fixes the quad[0] y/z
+  operand order; a ta block for quad[0].y fixes the `+= u.y` order; a **volatile store is a scheduling barrier**
+  (VC6 does not move other memory stores above it), which held the quad[3].y integer copy after the quad[0].z store.
+  All three are fakematch. New lever (k): an integer copy scheduled too early can be held behind a volatile store.
+- SkidMarks::AddSegment steered to 10 bytes (lead saved): the linked arm is exact with an int-pun y local stored last
+  and the `v[0] = v[1]` chain; the else arm needs z stored after y without a z local (a z local moves a later temp
+  to eax).
+- StageGrid::Build (12): `add eax,-4` occurs in the exe only at these two sites and in `Ucopy(last - M)` pushed
+  arguments; every in-place copy-loop form gives `sub`. A separate loop-2 counter puts every slot right except the
+  fild temps (lead saved).
+- No gain: ServiceMenu::Init (25: stageNo+1 computed before the R lea), FUN_004ad1d0 (21: int load placement
+  inside the centre sum), ReplayHeader::Load (27: one extra live scratch register at the loop top).
