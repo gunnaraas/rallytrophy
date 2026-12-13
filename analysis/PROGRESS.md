@@ -33,6 +33,7 @@ file (queue and log), and leaves `python3 -I tools/match.py` fully passing.
 ## Log
 
 - 2026-12-12 daily checkpoint (overdue: the loop was paused 2026-12-09 to 2026-12-12): 2002 -> 2006 / 79 of 2085 (96.2%, +4 since the 2026-12-09 checkpoint, iterations 115-122), DIFF 0 / COMPILE FAILED 0, reloccheck 0 definite in MATCH functions. Exact: Config::ParseString, SpecialsMask, T_56b0b0::ReleaseSample, NetRace::ServiceNetwork. Best lever: register ranking by source reference counts (an extra or missing reference decides which variable gets a register; 2 of the 4 exact), plus near-miss follow-ups from saved steered variants (2 of the 4). Large natural gains: Screen1378::Slot3 1394 -> 885 insdiff lines, StageScreen::Layout size-exact, AIDriver 0x49d970 245 -> 100. PR #96 merged; the loop continues on loop-20261213.
+- 2026-12-13 (loop iteration 129, 2 Opus + 4 Sonnet, near-exact): no new exact; remaining causes pinned (block layout, slot packing); steered leads FUN_004b3470 6 bytes, Car::PhysicsStep 32.
 - 2026-12-13 (loop iteration 128, 2 Opus + 4 Sonnet, levers k-m on leads): no new exact; Tri3::Overlap steered lead 14 -> 4 bytes, SceneSetup lead 38 -> 34 lines.
 - 2026-12-13 (loop iteration 127, 2 Opus + 4 Sonnet, lead follow-ups): ServiceMenu::DrawRepair, SkidMarks::AddSegment and CarEmitterC::Render EXACT (lever (k), int-copy register rotation, constructor-built lens).
 - 2026-12-13 (loop iteration 126, 2 Opus + 4 Sonnet near-exact): CarLight::Render EXACT (reference rank + volatile-store scheduling barrier, fakematch).

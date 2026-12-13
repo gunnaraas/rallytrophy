@@ -2498,3 +2498,18 @@ natural code:
   construction (ehmap); every volatile barrier at 0x1c also pulls that state store up. No non-volatile barrier found.
 - No gain: ReplayHeader::Load (VC6 eliminates every extra int temp before the Read), FUN_004ad1d0 (scheduler
   placement of the A.y load; the dead centerA.x copy must stay).
+
+## Iteration 129 (2026-12-13): six near-exact functions, levers (i)-(m); no exact
+
+All six stayed where they were; what is left in each is now pinned down:
+- FUN_004a2270 (1 byte): block layout, not scheduling: the rotated adapter loop's `jle` copies the loop-top test and
+  goes wherever it exits; the original exits to the early `!found` epilogue (a cloned return block), every source
+  form that merges the two returns gives one epilogue (451 bytes). Needs a synthetic study of when VC6 clones a
+  multi-predecessor return block for a loop exit.
+- Stage::NearestCheckpoint (8): the count after `call Find` goes to edi in the original, eax in ours; every form
+  that keeps the count a variable moves `this` to ebp for the whole function.
+- WrappedGlyphFont::PrintWide (9) and T_56b0b4::Poll (18): instruction streams identical, only two frame slots
+  swapped (slot packing by weighted reference count); no code-neutral reference change found.
+- FUN_004b3470 (16): steered 6-byte variant rebuilt (lead saved); left: u loaded before the freshly stored ap/ac
+  values in the dot products.
+- Car::PhysicsStep (51): `float rate = V->rate; float step = V->dt;` locals reach 32 (steering; lead saved).

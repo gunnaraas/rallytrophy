@@ -35,6 +35,13 @@
 // break + `return found != 0` after the loop (same 1 byte), `{ return 0; }` braces, for(int j=0;;j++), count <= j (3 bytes). No fakematch kept.
 // original: FUN_004a2270
 // 2026-12-09 (merge check): `return (0);` (redundant parentheses, the iteration-95 lever) on the early return, the miss return or both: no change (451/265, 9 lines).
+// 2026-12-13 (iteration 129, rung 3b, ~90 compiles): still 461/461, 1 differing byte (insdiff 1 line, --norm 0). The guard jle copies the loop-top
+// test's target, so it can only reach the early epilogue if the loop exit and the !found return are one block, and every such form (goto fail at the
+// early return or into the loop top, label before the loop, while(found && j<count), for(;found;), nested/else forms) moves that block after the loop
+// with no clone (451). Also no change: compiled/catch/naked predecessor and placing it in winmain.cpp after 0x4a1fe0 on the current shape, explicit guard
+// (count<=0 gets its own epilogue, 475; `!found || count<=0` 455), do/while with a non-branch first statement (first iteration peeled, 494), search loop
+// with break then the match block after the loop (same 1 byte), forceinline adapter-scan helper (same 1 byte / 451), miss spellings j&0, j*0, !found,
+// found (same 1 byte), j<0 (466), found-1 (469). Variant generator: scratch/gen.py.
 int FUN_004a2270(void)
 {
     bool found = false;
