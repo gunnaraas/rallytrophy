@@ -15,15 +15,15 @@ _Updated 2026-12-13 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 2009 / 2085 (96.35%) | 573,672 / 742,384 (77.27%) |
-| &nbsp;&nbsp;of which C++ | 1978 / 2085 (94.87%) | 539,660 / 742,384 (72.69%) |
+| Byte-exact | 2012 / 2085 (96.50%) | 579,013 / 742,384 (77.99%) |
+| &nbsp;&nbsp;of which C++ | 1981 / 2085 (95.01%) | 545,001 / 742,384 (73.41%) |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 31 | 34,012 |
-| Written, not yet exact | 76 | 168,712 |
+| Written, not yet exact | 73 | 163,371 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     ██████████████████████░░░░░░░░ 72.69% of code bytes
-exact   ███████████████████████░░░░░░░ 77.27% of code bytes
+C++     ██████████████████████░░░░░░░░ 73.41% of code bytes
+exact   ███████████████████████░░░░░░░ 77.99% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -52,7 +52,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Player-name screen | `0x43d770`–`0x43f9e0` | 16 / 16 / 16 | 100.0% | 100.0% | `████████████` |
 | Race options screen | `0x43f9e0`–`0x441370` | 10 / 10 / 10 | 100.0% | 100.0% | `████████████` |
 | Track-selection screen | `0x441370`–`0x445e80` | 25 / 25 / 25 | 100.0% | 100.0% | `████████████` |
-| Service-area screen | `0x445e80`–`0x44b930` | 20 / 22 / 22 | 78.0% | 100.0% | `████████████` |
+| Service-area screen | `0x445e80`–`0x44b930` | 21 / 22 / 22 | 87.8% | 100.0% | `████████████` |
 | Replay menu | `0x44b930`–`0x44d260` | 12 / 12 / 12 | 100.0% | 100.0% | `████████████` |
 | Save-game files | `0x44d260`–`0x44ea60` | 9 / 9 / 9 | 100.0% | 100.0% | `████████████` |
 | Slot menu | `0x44ea60`–`0x450ee0` | 12 / 13 / 13 | 63.4% | 100.0% | `████████████` |
@@ -86,7 +86,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Water animator | `0x46fa80`–`0x46fdf0` | 6 / 6 / 6 | 100.0% | 100.0% | `████████████` |
 | Car shadows (ParallelShadow) | `0x46fdf0`–`0x472c90` | 66 / 69 / 69 | 43.1% | 100.0% | `████████████` |
 | Rain and view-matrix inverse | `0x472c90`–`0x4741a0` | 9 / 10 / 10 | 37.7% | 100.0% | `████████████` |
-| Skid marks | `0x4741a0`–`0x474c50` | 11 / 12 / 12 | 63.2% | 100.0% | `████████████` |
+| Skid marks | `0x4741a0`–`0x474c50` | 12 / 12 / 12 | 100.0% | 100.0% | `████████████` |
 | Snowfall | `0x474c50`–`0x4758b0` | 6 / 7 / 7 | 88.1% | 100.0% | `████████████` |
 | Sky | `0x4758b0`–`0x476490` | 13 / 14 / 14 | 51.1% | 100.0% | `████████████` |
 | Texture scroller and window rain | `0x476490`–`0x477370` | 18 / 19 / 19 | 74.9% | 100.0% | `████████████` |
@@ -95,7 +95,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Particle pool | `0x478870`–`0x478be0` | 6 / 6 / 6 | 100.0% | 100.0% | `████████████` |
 | Effect base and sprite tables | `0x478be0`–`0x479170` | 31 / 31 / 31 | 100.0% | 100.0% | `████████████` |
 | Car emitter B | `0x479170`–`0x47b4c0` | 13 / 13 / 13 | 100.0% | 100.0% | `████████████` |
-| Car emitter C | `0x47b4c0`–`0x47c3d0` | 8 / 9 / 9 | 44.3% | 100.0% | `████████████` |
+| Car emitter C | `0x47b4c0`–`0x47c3d0` | 9 / 9 / 9 | 100.0% | 100.0% | `████████████` |
 | Emitter constants | `0x47c3d0`–`0x47c460` | 6 / 6 / 6 | 100.0% | 100.0% | `████████████` |
 | Car particle emitter | `0x47c460`–`0x47ef80` | 24 / 24 / 24 | 100.0% | 100.0% | `████████████` |
 | GameSpy SDK (third-party; out of scope) | `0x47ef80`–`0x4807d0` | 33 / 33 / 33 | 100.0% | 100.0% | `████████████` |

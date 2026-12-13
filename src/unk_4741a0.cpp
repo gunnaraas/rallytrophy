@@ -242,51 +242,25 @@ __forceinline void SkVertA(SkidSeg* s, int k, BYTE a)
     ((BYTE*)&s->v[k].color)[3] = a;
 }
 
-__forceinline void SkVertV(SkidSeg* s, int k, float v)
-{
-    s->v[k].v = v;
-}
-
-__forceinline void SkVert(SkidSeg* s, int k, BYTE a, float v)
-{
-    SkVertA(s, k, a);
-    SkVertV(s, k, v);
-}
-
 // Start of a continued mark: copy the previous segment's far edge, alpha and v.
 __forceinline void SkLink(SkidSeg* s, SkidSeg* p)
 {
     s->a.x = p->b.x;
-    s->a.y = p->b.y;
+    int y = *(int*)&p->b.y; // fakematch: int copy loaded early, stored last (original sinks the a.y store)
     s->a.z = p->b.z;
     BYTE pa = ((BYTE*)&p->v[3].color)[3];
     float v = p->v[3].v;
-    SkVert(s, 0, pa, v);
-    SkVert(s, 1, pa, v);
+    SkVertA(s, 0, pa);
+    SkVertA(s, 1, pa);
+    s->v[0].v = s->v[1].v = v; // fakematch: chained store gives the original fst v[1] / fstp v[0] order
+    *(int*)&s->a.y = y;
 }
 
-// NONMATCHING: RALLYTROPHY 0x4746b0
-// 955 vs 972 bytes, 607 differing bytes. Keep componentwise scaling: REA target evidence
-// ev_67f3ea7db45baa110e290e5d865f5e9d6c3f59005a093d7d924247edaa3d24f2 has no 0x40b0c0 scale-helper call.
-// Ring-advance, corner-base CSE, and Cross/Scale argument homes remain different (PE observations).
-// Tried 2026-10-30 night: 30+ variants; local width + __forceinline SkCopy(dst, a+side) (copies straight from the call's eax pointer) took 90->58 insns; still differs: ebx kept as zero reg in the original (ours hoists lea ebx,&s->b / xor edx later), inv/side scale fld order, fst/fstp pair order, p->b copy scheduling.
-// Tried 2026-10-31 re-pass: 18 more variants (volatile zero reg zz for isNew/linked/v, componentwise delta, scale order permutations, double reciprocal, volatile cur/width, pos copied via Vec3 local, local pointer to s->b, side decl moved into branch); none beat 58 insns differ (several worse, up to 82); mesh volatile/WORD idioms do not apply (no mesh pointers). Still 58 insns, too far for permute.py.
-// Tried 2026-11-13: `Vec3 side;` declared before `delta -= s->a` (55 -> 42 insns, 970 -> 966 bytes; side no longer gets the byte EH-state store). No effect: store-order swaps of v[0].v/v[1].v, pragma optimize s/t/g/y/a, `Z = 0` zero-register local (constant folded, worse 52), inv-scale forms, side before delta (62).
-// 2026-11-15 r17: 42 -> 29 insns, 966 -> 972 bytes (size now exact): x87-kept double inv/w (double inv = 1.0f/len, ix copy for delta.x, double w, wx copy for side.x) give the original fld/fmul st,st(1) scaling; Cross args via a Vec3* pd local (delta pointer evaluated first). Open: zero register ebx (xor before isNew cmp), lea ebx,&s->b placed at the delta ctor not the b stores, fst/fstp order of v[0]/v[1].v copy; ~40 zero-reg/CSE variants no effect.
-// 2026-11-17: 29 -> 24 insns (size 972): u stores as v[1]=v[2], v[0]=v[3]; v[2].v=v[3].v order. No effect: SkCopy/local ref for s->b, v[0]/v[1].v order, pv local, `!= zero` local, delta componentwise. Open: zero reg ebx (xor after b stores, before isNew cmp).
-// 2026-11-18: ebx-pointer (&s->b hoisted to first b store) beats the zero reg (3 zero stores). No effect/worse: s->b = *pos (198), cur->b stores (55), delta from cur->b (61) or componentwise (78), b+-side componentwise (136), chained linked=v1=v0=0, linked-first order. v[0].v = v[1].v = p->v[3].v gives the original fst 0x64 / fstp 0x38 order but score stays 49.
-// 2026-12-04 rung 6: 42 more variants, all 167 bytes / 24 insns or worse. Opaque zero locals (pos==0, !pos, id!=id, alpha!=alpha, count&0) are folded to immediates like literals, so no zero register; per-scope/per-use Z, memset zeros, linked-first, act local, bool isNew, b-store/alpha-store order, u store order: no effect or worse (up to 986 bytes). Context: predecessor Expire() is compiled (no naked function in this TU), so the naked-predecessor effect does not apply.
-// 2026-12-05 (rung 10): 167 -> 49 bytes (size 972, 14 insn lines; both `if (isNew)` arms left). Evidence: 1.00 inlines Expire and has the same mid-function `xor ebx,ebx`, so the zero register is the compiler's constant, placed wherever ebx is free; it only needed ebx not to hold &s->b early. Levers: alpha stores and the b copy go through `cur` (SkCopy(cur->b, *pos) after the alpha stores) with `SkidSeg* s = cur` declared after them (the lea for &s->b then sits at the delta copy, ebx serves as copy temp and zero); `Vec3 delta; Vec3 side; SkCopy(delta, s->b);` gives the x/y loads through esi and z through ebx. No effect/worse: ring-advance orders (2 x 60 sweep, current order best), head local, struct assignment, Vec3(x,y,z) ctor, second pointer local. Open: store scheduling in the two arms; 36 SkCopy orders + 15 per-field orders reach 37-43 with no clean pattern (else arm wants A0, x, A1, Z0, y/z, Z1 emitted; linked arm stores a.y last after fst v[1]/fstp v[0]).
-// 2026-12-08 (w3, ~27 compiles): still 28 bytes. No effect/worse: linked-arm orders (x,z,pa,A0,A1,v,y and 5 more), s->a = p->b / *pos struct copies (976 bytes, 586+), alpha-v0-first else order, px/py/pz or Vec3 pp locals for pos (worse), float zero local for v=0.
-// 2026-12-08 (e2, ~75 compiles): 28 -> 20 bytes (972). Lever: int-indexed vertex helpers (SkVertA/SkVertV/SkVert, NOTES 77) and the linked arm as SkLink(s, prev) with the natural a.x/a.y/a.z order, then alpha+v per vertex; else arm order A0, x, A1, v0, y, z, v1 through SkVertA/SkVertV. Left: linked arm still stores a.y before the alpha pair (original last); else arm x store after both alpha stores and loads. No effect/worse: float locals for the loaded fields (592), y float temp stored last (48), seg[head] indexed helper (592), hoisting p, per-arm orders with y last (30+).
-// 2026-12-08 (q4 rung 7, ~55 compiles): still 20 bytes (972). No effect/worse: linked arm with a.y last (loaded early or late, SkA(s, 1, y) int-indexed, SkB(p, k) indexed source loads, float locals x/y/z/v: 30-41, locals 573+), v1-then-v0 order (SkVertV(1) before (0), matches the original fst/fstp but 21 because a.y stays early), SkCopy(s->a, p->b) / const Vec3& b forms (21), indexed a.x/y/z stores in both arms (20), else-arm orders with helpers (A0 x y z A1 V0 V1 21, 6 more 21-31). Lead: both original arms sink the a.y store (linked: after the v stores; else: y and z after A1, v0, loads before A1), no natural form found.
+// FUNCTION: RALLYTROPHY 0x4746b0
+// Matches through int copies of the a.y (and a.z) fields: VC6 loads them early and stores them late, as the
+// original does; the scratch registers of later temps follow the count of such locals (x, y, z in the else arm).
 // Appends one tyre-mark quad at pos; pos == 0 closes the current mark.
-// 2026-12-05 (math.h f-wrapper sweep): sqrtf: 49 -> 51 bytes; not kept.
-// 2026-12-06 (rung 10, CullSphere/inline-member lever): 49 -> 28 bytes (972). The 0xb8..0xcc culling-sphere block is not touched here (0xb8/0xbc are SkidSeg v[3].u/v), so the lever is the store groups: inline members (Vec3::Set, EffectVertex::SetAlpha/Alpha(), SkidSeg::Begin/SetAlphaV in 7 body orders) reached 41 at best, a free SkStart helper 54; the else arm ignores every member/helper form. Per-statement sweeps (210 else orders, 420 linked orders, 44 float-local v copies) found the kept plain order: a.x first, then the alpha pair, then a.y/a.z, with v[0].v = 0 before a.y in the else arm. Left: linked arm fst/fstp issued right after a.x (original after the alpha pair) and a.y stored last; else arm stores alpha1 before the y/z loads, so y loads into eax (original keeps a in al and reuses edx).
-// 2026-12-08 (r5 rung 9, ~80 compiles): still 20 bytes (972). 1.00 witness (function starts at 0x46eae0; v100.py's 0x46ec00 is mid-function): the only source change is Expire() inlined in 1.00 (declared inline there); with `inline` on Expire our source gives the 1.00 bytes except the same 12 arm lines (ring advance with esi as zero register reproduced exactly), and both builds have byte-identical arms, so the arm schedule is stable across register contexts. Arm analysis: original y (and z in the else arm) is loaded early into edx and stored late; else order A0 x y z A1 v0 v1 gives the original registers (y edx, z ecx; 21 bytes) but stores y/z before A1/v0; a later A1 frees eax and y takes it. No effect/worse: alpha byte via Rgba struct cast, char*, or a union {DWORD color; struct {BYTE cb,cg,cr,ca;};} member (plain union stores let loads pass the alpha stores but y still loads late), 36-form else sweep (helper/cast/union alpha x helper/plain v x 2 orders: 20-31), y-last linked orders (21-39), float y temp (41, x87), Pod3 struct copies (587+), by-value Vec3/float SkStart helper (not inlined / x87), const Vec3& SkStart helper (50), prev-> direct (564+), int a (20).
-// 2026-12-08 (rung 5, tools/reorder.py -r 60 -s 11, ~200 behaviour-preserving orders): search space exhausted, no order beats the source (20).
-// 2026-12-09 (iteration 115, rung 1b, ~2 compiles): still 20 bytes (972), 10 insdiff lines. Else arm with `Vec3 pp = *pos` copy between the A0/x and A1 stores to force y/z loads early: 56 lines, worse. Levers (a)-(d) judged not applicable: no member the original re-loads (the diff is store scheduling of A1/v/y only), no call or inline-result store in the arms, no x87 sums involved, no helper budget effect (arms byte-identical across contexts per 12-08 r5).
-// 2026-12-13 (iteration 126, rung 3b, ~58 compiles): still 20 bytes (972), 10 insdiff lines; source unchanged. Steered best (scratch/best_steered.cpp, 9->10 bytes, 2 insdiff lines, NOT exact): linked arm as `s->a.x=; int y = *(int*)&p->b.y; s->a.z=; A0; A1; s->v[0].v = s->v[1].v = v; *(int*)&s->a.y = y;` is exact for the linked arm (y loaded early into an int local, stored last, chained v stores); else arm `A0; x; int y (pun); z; A1; v0=0; y; v1=0` leaves only the z store (original stores z after y). Else arm with both y and z as int locals makes the arm exact but newId-1 temp then takes eax not edx (23 bytes, 44 lines, register cascade). No effect/worse: DWORD-pun yy/zz outside order (34), z-only local (20/24), struct YZ copy (12/6), z via pointer (18/24), outer-scope y/z decl, u-computation forms, linked z local, natural chain-only forms (21/8, 30/12).
+// History: analysis/history/unk_4741a0.md
 void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, int newId)
 {
     if (!pos) {
@@ -322,12 +296,17 @@ void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, i
             linked = 1;
         } else {
             SkVertA(s, 0, a);
-            s->a.x = pos->x;
+            // fakematch: int copies load y/z before the alpha store and store them after v[0].v; the extra x
+            // local keeps the later scratch-register rotation (newId - 1 in edx) in step with the original.
+            int x = *(int*)&pos->x;
+            *(int*)&s->a.x = x;
+            int y = *(int*)&pos->y;
+            int z = *(int*)&pos->z;
             SkVertA(s, 1, a);
-            SkVertV(s, 0, 0);
-            s->a.y = pos->y;
-            s->a.z = pos->z;
-            SkVertV(s, 1, 0);
+            s->v[0].v = 0;
+            *(int*)&s->a.y = y;
+            *(int*)&s->a.z = z;
+            s->v[1].v = 0;
             linked = 0;
         }
         float u = (float)(newId - 1) * 0.25f;

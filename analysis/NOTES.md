@@ -2467,3 +2467,19 @@ natural code:
   fild temps (lead saved).
 - No gain: ServiceMenu::Init (25: stageNo+1 computed before the R lea), FUN_004ad1d0 (21: int load placement
   inside the centre sum), ReplayHeader::Load (27: one extra live scratch register at the loop top).
+
+## Iteration 127 (2026-12-13): lead follow-ups + lever (k); three exact
+
+- ServiceMenu::DrawRepair EXACT (17 bytes): lever (k), a volatile pos[0].y store between the uv[2].x and uv[1].x
+  stores holds the copy behind the fst (fakematch). Also natural: the bar width as `(d * DAT_0056aea8) * 402.0f + x`;
+  the old spelling matched the bytes but swapped the two fmul constants' relocation targets.
+- SkidMarks::AddSegment EXACT (20 bytes, from the iteration-126 lead): int copies of a.x/a.y/a.z (fakematch). VC6
+  hands eax/ecx/edx to temps in turn, so the number of such int copies before a later temp decides its register: when
+  one extra local fixes a spot but shifts every later scratch register, add or remove one more int temp earlier.
+- CarEmitterC::Render EXACT (from the 10-line lead). The lens copy rotation was the EH state store, not the scheduler:
+  a constructor runs before its state store, so `LensMat lens(camera); lens.SetPos(...)` reproduces the copy
+  schedule (natural). `pc = *pos` (operator= from a ScenePoint view) fixes the pc/f slots. Steering: the LensView
+  ?: scale, the L alias, split m4/m8 products, accumulated v[2]/v[3].x sums.
+- RaceMode::FUN_0048b080: the lost 84-line steered variant rebuilt, then 86 -> 12 lines with a named
+  `int carIdx = (*pp)->unk2c + 0x138;` call argument (whole row loop matches); lead saved.
+- No gain: Car::LoadTextures (35: the barrier moves the 1.0f load but hoists the `b` EH state store), Car 0x4581f0.
