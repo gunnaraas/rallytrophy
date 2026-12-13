@@ -11,6 +11,8 @@
 struct PV { float x, y, z; PV operator-(const PV& o) const; };
 #pragma comment(linker, "/alternatename:??GPV@@QBE?AU0@ABU0@@Z=?Sub@S414Vec3@@QBEXPAMPBM@Z")          // POD twin of Vec3: the original's n1/n2/diff carry no EH state
 static inline void SubV(const void* a, const void* b, void* out) { *(PV*)out = *(const PV*)a - *(const PV*)b; }
+__forceinline static void SetV(Vec3& d, const Vec3& s) { d.x = s.x; d.y = s.y; d.z = s.z; }
+__forceinline static void SetV(Vec3& d, const ScenePoint& s) { d.x = s.x; d.y = s.y; d.z = s.z; }
 
 extern int DAT_0050132c;               // difficulty class
 extern float DAT_004e1348;
@@ -248,6 +250,16 @@ float AIDriver::FUN_0049c100()
 // The look-ahead distance used to turn a length into a spline step (1.25 in the data section).
 extern float DAT_00500cfc;
 
+// unk134 as the spline parameter block: x, y, z = t, t^2, t^3 for Vec3Slot::Spline.
+struct AiSpline : Vec3Slot {
+    void Set(float t)
+    {
+        x = t;
+        y = t * t;
+        z = y * t;
+    }
+};
+
 // NONMATCHING: RALLYTROPHY 0x49c130
 // Target point and lateral offset along the AI path. Logic complete; instruction scheduling and stack slots
 // not matched.
@@ -261,6 +273,10 @@ extern float DAT_00500cfc;
 // Merge review 2026-12-09: NOT merged (insdiff --norm 318 -> 651, size 3839 -> 3795 of 3877, differing 2901 -> 2785). Lead: the shared ScenePoint n slot (EH state 5), AiSpline::Set for unk134, the A.y/B.y zero resets and arm 2's C.y copy look like the original's shape (masked diff 222 -> 125); the blocker is VC6 folding n.y*k once n.y = 0 (only an int store keeps it, as in 0x49d970/0x49e3d0).
 // 2026-12-09 (Opus, from 0x49e3d0): n1/n2/n3 now scale y with x and z (`n1.y *= il1`): VC6 propagates a stored constant 0 into later reads (0*x folded away), but a component scaled after its zero store (`v.y *= k`, as the original's full-vector normalise/scale does) is folded only after propagation: the store stays `mov [v.y],0` and later reads of v.y are kept, so n1.y*w, n2.y*w and the n3.y*forward.y term are real multiplies as in the original; unk3c.y = 0 before the n3 normalise and unk3c.x/z scaled by the just-stored unk78 (the original keeps it in st(0)). 3839 -> 3881 bytes (orig 3877), insdiff --norm 318 -> 292, gnu diff 314 -> 290, differing 2901 -> 2984. Lead: the shared-n form of 2026-12-09 should now be retried (n1.y + unk140.y stays in a register only when n2.y = 0 kills the same variable).
 // 2026-12-09 (iteration 116, rung 2b, ~14 compiles): ehmap shows 8 EH states (nearest, A-D, flat, n, Q); flat and the shared tail vector n (n1/n2/n3, y scaled by il) are ScenePoint objects declared together before flat is filled, P and n3 stay POD (PV): state stores 6 (n) and 7 (Q) now sit where the original has them, size 3881 (orig 3877), insdiff --norm 292->288, differing bytes 2984->3114. Variants: n1-only ScenePoint (no flat) 3925/291; flat only 3911/285 (but state 7 at P); flat+PV P/n3 separate n1/n2/n3 3869/301; Q as ScenePoint or built later or inside the if: no gain/worse (297/395). Left: the original keeps n.y*n.y in d1s from memory (mov [n.y],0 late) and has no Q copy at P (P shares the n slot).
+// 2026-12-13 (iteration 125, rung 3b, ~58 compiles): AiSpline moved above the function and unk134 set via AiSpline::Set(t) (6 sites), unk54 via SetV(operator-) (SetV declarations moved up beside SubV), d1s/d2s as one-expression sums (x,y,z / x,z,y): insdiff --norm 288 -> 224, size 3881 -> 3838 (orig 3877), differing 3114 -> 3154. Tried without gain: shared-zero as double z0 (chained or per-site C.y/D.y/A.y/B.y: zero then lives on the FPU stack as in the original, but size drops to 3862-3844 and arms misalign, gnu diff 500+; steered `double z0` + chain only gives 262 vs 266), double dA from an inline sqrt (dA stays in st(0) but the compare becomes fld st(1)/fcompp, original dups before dB), local unk140 reference/pointer (224, size 3819), t as double/split divide forms (fdivr vs original fxch+fdiv unchanged), Set through a local AiSpline reference. Left: original zero held in st(0) from C.y through the arms, dA dup + fcomp st(1), unk134 stores through ecx (lea hoisted), ebp zero register for the unk16c/unk30 stores, tail n/P slot sharing.
+// Merge review 2026-12-13: merged the AiSpline Set and the SetV(unk54, unk14c - unk140) copy; the d1s/d2s one-expression sums
+// were NOT merged (they change the float summation order: y + (x + z) -> (x + y) + z), so the old chained sums stay: 3838 bytes,
+// 3151 differing, insdiff --norm 288 -> 234 by the merger's count (224 with the reordered sums).
 #define POS ((Vec3*)&((CarBodyV*)car->body)->position)
 // original sums |nearest|^2 as (x*x + z*z) + y*y
 #define NLEN(v) ((float)sqrt(((v).x * (v).x + (v).z * (v).z) + (v).y * (v).y))
@@ -320,18 +336,14 @@ float AIDriver::FUN_0049c130()
         unk140.z = unk134.Spline(prev->unk28[1].z, seg->a->z, seg->unk28[0].z, seg->unk28[1].z);
         float t2 = t + inv0;
         if (t2 <= DAT_004e1348) {
-            unk134.x = t2;
-            unk134.y = t2 * t2;
-            unk134.z = t2 * t2 * t2;
+            ((AiSpline*)&unk134)->Set(t2);
             unk14c.x = unk134.Spline(prev->unk28[1].x, seg->a->x, seg->unk28[0].x, seg->unk28[1].x);
             unk14c.z = unk134.Spline(prev->unk28[1].z, seg->a->z, seg->unk28[0].z, seg->unk28[1].z);
         } else {
             float t3 = t2 - DAT_004e1348;
             t3 = t3 * len0;
             t3 = t3 * inv1;
-            unk134.x = t3;
-            unk134.y = t3 * t3;
-            unk134.z = t3 * t3 * t3;
+            ((AiSpline*)&unk134)->Set(t3);
             unk14c.x = unk134.Spline(seg->a->x, seg->unk28[0].x, seg->unk28[1].x, seg->b->x);
             unk14c.z = unk134.Spline(seg->a->z, seg->unk28[0].z, seg->unk28[1].z, seg->b->z);
         }
@@ -355,18 +367,14 @@ float AIDriver::FUN_0049c130()
         unk140.z = unk134.Spline(seg->a->z, seg->unk28[0].z, seg->unk28[1].z, seg->b->z);
         float t2 = t + inv1;
         if (t2 <= DAT_004e1348) {
-            unk134.x = t2;
-            unk134.y = t2 * t2;
-            unk134.z = t2 * t2 * t2;
+            ((AiSpline*)&unk134)->Set(t2);
             unk14c.x = unk134.Spline(seg->a->x, seg->unk28[0].x, seg->unk28[1].x, seg->b->x);
             unk14c.z = unk134.Spline(seg->a->z, seg->unk28[0].z, seg->unk28[1].z, seg->b->z);
         } else {
             float t3 = t2 - DAT_004e1348;
             t3 = t3 * len1;
             t3 = t3 * inv2;
-            unk134.x = t3;
-            unk134.y = t3 * t3;
-            unk134.z = t3 * t3 * t3;
+            ((AiSpline*)&unk134)->Set(t3);
             unk14c.x = unk134.Spline(seg->unk28[0].x, seg->unk28[1].x, seg->b->x, next->unk28[0].x);
             unk14c.z = unk134.Spline(seg->unk28[0].z, seg->unk28[1].z, seg->b->z, next->unk28[0].z);
         }
@@ -390,25 +398,21 @@ float AIDriver::FUN_0049c130()
         unk140.z = unk134.Spline(seg->unk28[0].z, seg->unk28[1].z, seg->b->z, next->unk28[0].z);
         float t2 = t + inv2;
         if (t2 <= DAT_004e1348) {
-            unk134.x = t2;
-            unk134.y = t2 * t2;
-            unk134.z = t2 * t2 * t2;
+            ((AiSpline*)&unk134)->Set(t2);
             unk14c.x = unk134.Spline(seg->unk28[0].x, seg->unk28[1].x, seg->b->x, next->unk28[0].x);
             unk14c.z = unk134.Spline(seg->unk28[0].z, seg->unk28[1].z, seg->b->z, next->unk28[0].z);
         } else {
             float t3 = t2 - DAT_004e1348;
             t3 = t3 * len2;
             t3 = t3 * inv3;
-            unk134.x = t3;
-            unk134.y = t3 * t3;
-            unk134.z = t3 * t3 * t3;
+            ((AiSpline*)&unk134)->Set(t3);
             unk14c.x = unk134.Spline(seg->unk28[1].x, seg->b->x, next->unk28[0].x, next->unk28[1].x);
             unk14c.z = unk134.Spline(seg->unk28[1].z, seg->b->z, next->unk28[0].z, next->unk28[1].z);
         }
     }
 
     // Direction from the target point to the look-ahead point, and the track width at the car.
-    SubV(&unk14c, &unk140, &unk54);
+    SetV(*(Vec3*)&unk54, *(ScenePoint*)&unk14c - *(ScenePoint*)&unk140);
     float w = (DAT_004e1348 - unk28) * seg->a->unk24 + seg->b->unk24 * unk28;
     unk20 = w;
     ScenePoint flat;
@@ -742,8 +746,6 @@ float AIDriver::FUN_0049d950(float unused)
 }
 
 __forceinline static void CopyXZ(Vec3& d, const Vec3& s) { d.x = s.x; d.z = s.z; }
-__forceinline static void SetV(Vec3& d, const Vec3& s) { d.x = s.x; d.y = s.y; d.z = s.z; }
-__forceinline static void SetV(Vec3& d, const ScenePoint& s) { d.x = s.x; d.y = s.y; d.z = s.z; }
 __forceinline static void CopyXZ(ScenePoint& d, const ScenePoint& s) { d.x = s.x; d.z = s.z; }
 
 extern float DAT_004e1348, DAT_004e27c0;
@@ -977,16 +979,6 @@ struct AiVec3 : ScenePoint {
     AiVec3& operator=(const ScenePoint& o) { ScenePoint::operator=(o); return *this; }
     float LengthXZY() const { return (float)sqrt(x * x + z * z + y * y); } // Length() in this code's term order
     float LengthXZ() const { return (float)sqrt(x * x + z * z); }        // horizontal length
-};
-
-// unk134 as the spline parameter block: x, y, z = t, t^2, t^3 for Vec3Slot::Spline.
-struct AiSpline : Vec3Slot {
-    void Set(float t)
-    {
-        x = t;
-        y = t * t;
-        z = y * t;
-    }
 };
 
 // NONMATCHING: RALLYTROPHY 0x49e3d0

@@ -2438,3 +2438,17 @@ natural code:
   file-local V2n/V3n copy types is size-exact at 250 differing / 40 lines.
 - No gain: ServiceMenu::DrawRepair (17 bytes: int stores interleaved with the x87 chain), ParallelShadow::Prepare
   (388: plane-sum operand order), Wheel::UpdateForces (a greedy `ld` snapshot at 5 of 13 sites: steering, not merged).
+
+## Iteration 125 (2026-12-13): near-exact pass (Opus + 5 Sonnet); one exact
+
+- MeshSet::Interp EXACT (3 differing bytes: the idx normal loads addressed [b + idx*12], original [idx*12 + b]). The
+  offset becomes the base only when the pointer is a variable used more than once; a second read folded into the
+  reference's own definition (`nb[nb ? idx : idx]`, fakematch) keeps nb a variable without moving the *12 hoist order.
+  Copy-propagation removes plain extra reads (`(void)nb`, `nb = nb`, two definitions).
+- AIDriver::FUN_0049c130: insdiff 288 -> 234 (3881 -> 3838 bytes): unk134 through AiSpline::Set at 6 sites, unk54 via
+  SetV(unk14c - unk140). One-expression d1s/d2s sums reach 224 but change the float summation order: not merged.
+- CarEmitterC::Render steered variant 14 -> 10 lines (lever (i): lens.m read through `const float* L` in the helper
+  fixes the lens fmul orders, the x depth term and the frame slots); left: the lens copy load rotation.
+- No gain: Tri3::Overlap (14: the x-term operand order flips with unrelated temp names, so it is a remote ranking),
+  Car::FUN_004581f0 (83; `volatile int mode` gives 61), ParallelShadow::Prepare (388: lever (i) did not move the
+  x-term loads).
