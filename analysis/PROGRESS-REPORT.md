@@ -15,15 +15,15 @@ _Updated 2026-12-09 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 2002 / 2085 (96.02%) | 567,258 / 742,384 (76.41%) |
-| &nbsp;&nbsp;of which C++ | 1971 / 2085 (94.53%) | 533,246 / 742,384 (71.83%) |
+| Byte-exact | 2006 / 2085 (96.21%) | 571,624 / 742,384 (77.00%) |
+| &nbsp;&nbsp;of which C++ | 1975 / 2085 (94.72%) | 537,612 / 742,384 (72.42%) |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 31 | 34,012 |
-| Written, not yet exact | 83 | 175,126 |
+| Written, not yet exact | 79 | 170,760 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     ██████████████████████░░░░░░░░ 71.83% of code bytes
-exact   ███████████████████████░░░░░░░ 76.41% of code bytes
+C++     ██████████████████████░░░░░░░░ 72.42% of code bytes
+exact   ███████████████████████░░░░░░░ 77.00% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -35,7 +35,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 |---|---|---|---|---|---|
 | Startup helpers | `0x401000`–`0x404d50` | 63 / 66 / 66 | 78.4% | 100.0% | `████████████` |
 | Language / text table | `0x404d50`–`0x405580` | 13 / 13 / 13 | 100.0% | 100.0% | `████████████` |
-| Config files | `0x405580`–`0x409690` | 32 / 34 / 34 | 91.3% | 100.0% | `████████████` |
+| Config files | `0x405580`–`0x409690` | 33 / 34 / 34 | 97.9% | 100.0% | `████████████` |
 | Stage scene and collision | `0x409690`–`0x420490` | 186 / 201 / 201 | 51.9% | 100.0% | `████████████` |
 | StageTable/control/credits screens | `0x420490`–`0x4266c0` | 38 / 39 / 39 | 81.7% | 100.0% | `████████████` |
 | Mode select screen | `0x4266c0`–`0x427600` | 9 / 9 / 9 | 100.0% | 100.0% | `████████████` |
@@ -100,7 +100,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Car particle emitter | `0x47c460`–`0x47ef80` | 24 / 24 / 24 | 100.0% | 100.0% | `████████████` |
 | GameSpy SDK (third-party; out of scope) | `0x47ef80`–`0x4807d0` | 33 / 33 / 33 | 100.0% | 100.0% | `████████████` |
 | Single-player race mode | `0x4807d0`–`0x481390` | 13 / 13 / 13 | 100.0% | 100.0% | `████████████` |
-| Network race mode | `0x481390`–`0x4843e0` | 52 / 53 / 53 | 84.2% | 100.0% | `████████████` |
+| Network race mode | `0x481390`–`0x4843e0` | 53 / 53 / 53 | 100.0% | 100.0% | `████████████` |
 | Networking / DirectPlay | `0x4843e0`–`0x4856e0` | 19 / 19 / 19 | 100.0% | 100.0% | `████████████` |
 | Race-mode base class | `0x4856e0`–`0x48f130` | 123 / 124 / 124 | 96.3% | 100.0% | `████████████` |
 | Replay race mode | `0x48f130`–`0x48f670` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |
@@ -109,7 +109,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Player | `0x490950`–`0x491fb0` | 32 / 32 / 32 | 100.0% | 100.0% | `████████████` |
 | Race session | `0x491fb0`–`0x4952e0` | 13 / 14 / 14 | 56.6% | 100.0% | `████████████` |
 | Game controllers / DirectInput | `0x4952e0`–`0x498360` | 50 / 51 / 51 | 91.0% | 100.0% | `████████████` |
-| Sound (Miles) | `0x498360`–`0x49b630` | 47 / 49 / 49 | 86.5% | 100.0% | `████████████` |
+| Sound (Miles) | `0x498360`–`0x49b630` | 48 / 49 / 49 | 89.7% | 100.0% | `████████████` |
 | Sound sources | `0x49b630`–`0x49b8e0` | 12 / 12 / 12 | 100.0% | 100.0% | `████████████` |
 | AI driver | `0x49b8e0`–`0x49f910` | 24 / 28 / 28 | 34.4% | 100.0% | `████████████` |
 | AI path | `0x49f910`–`0x49fee0` | 8 / 8 / 8 | 100.0% | 100.0% | `████████████` |
@@ -120,7 +120,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | File / archive I/O | `0x4a4b10`–`0x4a6600` | 27 / 28 / 28 | 81.3% | 100.0% | `████████████` |
 | Engine image/font/model files | `0x4a9b60`–`0x4b2830` | 67 / 73 / 73 | 65.9% | 100.0% | `████████████` |
 | Scene-object base | `0x4b2830`–`0x4b3050` | 14 / 14 / 14 | 100.0% | 100.0% | `████████████` |
-| Collision geometry | `0x4b3050`–`0x4b44e0` | 2 / 6 / 6 | 13.7% | 100.0% | `████████████` |
+| Collision geometry | `0x4b3050`–`0x4b44e0` | 3 / 6 / 6 | 33.2% | 100.0% | `████████████` |
 | Bounding-sphere geometry | `0x4b47e0`–`0x4b5110` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |
 | Transform math and message pump | `0x4b5140`–`0x4b6ac0` | 13 / 18 / 18 | 65.1% | 100.0% | `████████████` |
 | Keyboard/mouse input hooks | `0x4b6ac0`–`0x4b7390` | 13 / 13 / 13 | 100.0% | 100.0% | `████████████` |

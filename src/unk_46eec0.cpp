@@ -143,18 +143,6 @@ inline void FlareUV(EffectVertex* v, float c, float s)
     v[3].v = c + (0.5f - ms);
 }
 
-inline EffectVertex* FlareSet(EffectVertex* quad, const Vec3& d, Camera* camera, float& cs, float& sn)
-{
-    float rightAngle = (d.z * camera->right.z + d.y * camera->right.y + d.x * camera->right.x) * 0.7f;
-    float upAngle = (d.z * camera->up.z + d.y * camera->up.y + d.x * camera->up.x) * 0.7f;
-    float ang = rightAngle + upAngle;
-    ang = ang * 3.1415927f;
-    cs = (float)cos(ang) * 0.5f;
-    sn = (float)sin(ang) * 0.5f;
-    FlareUV(quad, cs, sn);
-    return quad;
-}
-
 inline float ViewDepth(const float* m, const Vec3& p)
 {
     return p.z * m[10] + p.y * m[6] + m[2] * p.x + m[14];
@@ -173,6 +161,7 @@ inline float ViewDepth(const float* m, const Vec3& p)
 // 2026-12-06 merge review: the two steers above (the FloatBits(*(float*)&nearBits) round trip and `double inv` + `float k`) were NOT kept: no steering in an inexact function. Without them (nearZ int copy, float inv) the rest of the pass is 1747 vs 1767 bytes, 1284 differing, but insdiff --norm 305 -> 159 lines; the untagged volatile on FlareUV's ms is gone.
 // 2026-12-09 rung 2 size gap (Sonnet, ~90 compiles): 1747 -> 1758 vs 1767 bytes, differing 1284 -> 374, insdiff --norm 79 -> 46 lines, all plain code. Levers: the near clamp as the sibling's idiom (`float n = nearBits; if (bits(depth) <= bits(n)) depth = n;`: n takes the dead camera slot [ebp+0xc], reproducing the dead store, mov ecx/cmp ecx,eax and mov edx,eax; no helper, no round trip); the normalise through yy/zz copies (`d.x = inv * d.x; d.y = yy * inv; d.z = zz * inv`, inv now popped like the original); ls as `(x*x + z*z) + y*y`; normal stores in x,y,z order; R/U copied with the early `float rx = camera->right.x` before the uv constants and `Vec3 R/U` after them, then `s = size; R.x = s * rx; R.y *= s; R.z *= s`. Left: normal base register (VC6 puts the loop pointer on the 2nd stored member, the original on the 3rd: source order only moves it), U scale `fld st(0); fmul U.x` form (u2/u3 `k` locals 50/56 lines), Dot operand order (the fld lands on the -d temp in every spelling, incl. the sibling's Dot formula), corner-loop fld placement, FlareUV: the original stores -sn to two temps (ms and the second call's arg) and pops it, ours keeps it on the FPU (nsn local / ms parameter / sn = -sn: 102 / 74 / 50 lines). Rejected: ClampMin int helper (81), FloatBits round trip.
 // Merge review 2026-12-09: merged without the single-use `zz`/`yy` copies in the normalise and the `rx` duplicate of R.x (steering in a non-exact function): 1750 bytes, insdiff 79 -> 66 (the agent's form: 1758 / 374 differing / 46 lines, a lead if the rest goes exact).
+// 2026-12-09 iteration 121 rung 3b (Sonnet, ~65 compiles): re-applied the rung-2 lead (yy/zz, rx: 1758 / 374 differing / 46 lines) and tried on top of it: FlareUV `ms` as a separate parameter (-sn computed at the call), `float nsn = -sn` before the first call or after it, `sn = -sn` between the calls, `0 - sn` / `sn * -1.0f` second argument, `double sn` (1766 bytes, 49 lines, but -sn is then stored as a double), `double cs`; all 8 operand orders of the U scale with and without a `k` local, a member-function ScaleVec, `*=` forms; Dot(-d, axis), nd local, hand-written sums, const Vec3& nd. None beat 46 lines. Finding: the original stores -sn twice (fst A; fstp B) before the first DrawQuad (B = the first call's ms, A = the second call's s), so the 9-byte size gap is the two spills across the call; every spelling here keeps -sn on the FPU or in one slot. Left: that spill pair, `fld st(0); fmul U.x` form of the U scale (VC6 commutes every spelling), Dot operand order, normal base register.
 void CityLight::Render(RenderDevice* device, Camera* camera)
 {
     Vec3 d;

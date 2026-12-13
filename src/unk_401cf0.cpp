@@ -46,7 +46,7 @@ struct MsgError : std::exception {                   // std::logic_error layout:
     MsgError(const MsgStr& s) : std::exception(""), str(s) {}
     virtual ~MsgError();
     struct Copy {
-        Copy(const MsgStr& x) : alloc(x.alloc) { ptr = 0; len = 0; res = 0; Tidy(false); Assign(x, 0, std::string::npos); }
+        Copy(const MsgStr& x) : alloc(x.alloc) { Tidy(false); Assign(x, 0, std::string::npos); }
         ~Copy();
         void Tidy(bool built);                       // 0x402700
         Copy& Assign(const MsgStr& x, unsigned int pos, unsigned int n);   // 0x4024f0
@@ -66,6 +66,7 @@ struct MsgError : std::exception {                   // std::logic_error layout:
 // Pass 2026-12-06 (rung 10, ~50 compiles, 884 -> 873 differing bytes, 1183 -> 1208 vs 1213): (1) the 1.00 build has `DEBUG_LOG("error in name")` in the else of the frame-name test (restored; byte-neutral here); (2) the message string is `MsgStr msg; msg = "Invalid frame '";` (default ctor = Tidy call, then operator= = assign(s)) so the EH state-3 store lands before the first _Grow call like the original, not at the first append; (3) the x of each vertex is read through the MSVert pointer (`vp->v[0]`) and y..w through the walking float pointer, which gives the original's two induction pointers (ebx = v, ecx = v + 5 floats); (4) `file->parts[k]` per iteration loads begin() after the loop guard like the original. A real std::string/std::logic_error gives 1217 bytes (_Tidy inline, not a call), so the twin stays. Measured but NOT kept as steering: reading frames through a local `int* fp = &frames` (new MV[*fp], nf = *fp) reproduces the original's reload of frames and the load/add/store of count (795 differing, 1225 bytes); `volatile int* fp` 685 (1228 bytes). Open: why the original forgets the stored frames value (esi/edi roles: this in esi spilled to [esp+0x18], file in edi) and the 0x48 frame.
 // Pass 2026-12-08 (rung 3, ~65 compiles, no change kept: 873 differing, 1208 vs 1213): frames is forwarded in ebx because the store and all reads go through `this`; reading it through a second pointer to the same object (`MeshSetLoader* self = this; new MV[self->frames]; nf = self->frames`, store still via this) breaks that CSE and reproduces the original's reloads of frames, the load/add/store of count and the early `this` slot (795 differing, 177-195 insns differ) but costs +12 bytes (1225) and rotates esi/edi/ebp/ebx roles (this->ebp, file->esi, sl spilled); declaring self anywhere, using it for count/elems/owner/tint, `int* fp = &frames`, total-local count sums, count = count + t forms, `int c = count` all leave the roles unchanged. Steering (alias), not merged.
 // Pass 2026-12-08 (iteration 92 structure pass, ~75 compiles, no change kept: insdiff --norm 425 -> 425 lines, 203 insns, 1208 vs 1213): the original homes `this` at [esp+0x18] and keeps no register for frames (esi reused as the hoisted frames temp at the count loop, nf reloaded via the slot), ours holds the size() temp in ebx all function long. Not moving it: free forceinline LoadImpl (not inlined: 387 lines), struct copy `tint = *(MeshVec*)first->pivot` (1212 bytes, lea form, 471), n0 local / chained / unsigned / `if (frames)` first-statement forms (size 1213 with n0 but 436), inline Get/Set/AddCount helpers, count = count + n forms, decl-order and scope moves of i/el/e/nf/px/py, nf read directly as `frames` (all byte-identical to base). Alias `self->frames` only for nf is the best shape (350 lines, 177 insns, prologue matches, but 1220 bytes and this lands in ebx): steering, not kept.
+// Pass 2026-12-09 (iteration 116, rung 2b, ~8 compiles): MsgError::Copy no longer pre-zeroes ptr/len/res before Tidy(false) (Tidy sets them; the original has no such stores): insdiff lines 349 -> 247, size 1208 -> 1196 vs 1213 (further from the original size, but the throw tail and the three dead stores match now), 884 differing bytes. Scoping the inner subs loop index (own unsigned j) changed nothing. Vertex loop as `for (; m > 0; m--)` (the form of the first loop; was `if (m > 0) do ... while`) kept: insdiff 247 -> 128 lines, 1196 -> 1202 bytes, 904 differing bytes. Measured, not kept: a/b element pointers both declared first (1214 bytes, 765 differing, but 318 lines); Put3 forceinline helper for both groups (1166 bytes, 172 lines, one-use steering); nrm/pos walking pointers (worse); `MeshSetLoader* self = this; nf = self->frames` on top (1206 bytes, 101 lines, 847 differing: steering, not kept); volatile self (1214, 119). Remaining: this in ebp instead of esi, count load/add/store (ours add [mem]), ecx base at v+2 floats instead of v+5 in the vertex loop, edi vs 0xffffffff in the new-state stores (91-92).
 void MeshSetLoader::Load(MSModelFile* file)
 {
     frames = file->parts.size();
@@ -125,8 +126,7 @@ void MeshSetLoader::Load(MSModelFile* file)
                     MSVert* vp = sb->verts;
                     float* v = (float*)vp;
                     int m = sb->n;
-                    if (m > 0)
-                        do {
+                    for (; m > 0; m--) {
                             MeshVec* a = &d->a[idx];
                             a->f[0] = vp->v[0];
                             a->f[1] = v[1];
@@ -138,7 +138,7 @@ void MeshSetLoader::Load(MSModelFile* file)
                             d++;
                             v += 11;
                             vp++;
-                        } while (--m != 0);
+                        }
                 }
             } else {
                 DEBUG_LOG("error in name");

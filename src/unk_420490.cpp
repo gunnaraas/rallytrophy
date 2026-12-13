@@ -468,7 +468,7 @@ void StageScreen::LoadCars()
 
 extern void __cdecl FUN_004c19bc();                          // _ftol on the value of the last ini lookup (guess)
 extern DWORD (__stdcall* DAT_0059b2f8)();
-extern DWORD DAT_00508c08;
+extern Color DAT_00508c08;
 extern int DAT_00501334;
 extern DWORD DAT_0050892c;
 extern void __cdecl FUN_00423670(StageScreen* s, short sel, StageEntry* e, float sy); // guess: argument meaning
@@ -545,6 +545,7 @@ static const float K130 = 130.0f;
 // Tried 2026-11-01 re-pass: 11 more variants (shared zero for exitFlag/done/wait, zero arg to Print, first, done/text decl order, per-iteration std::string s, y/r4/sa/sb/ia/ib placement, sx/sy split decl); none below 683 insns differ (best equal to base; built 4320 vs orig 4128 bytes, frame 0xd8 vs 0xcc); still differs: whole-body regalloc drift (orig keeps 0 in esi, ours edi/ebx) and 0xc bytes extra frame, not within permuter range.
 // 2026-12-06 (rung 10, ~85 compiles): 2408 -> ~1396 differing bytes, insn-diff lines 767 -> 359, but size 4128 -> 4156 (bool selected adds EH byte stores). Evidence-based changes: `m_selected += dir; int sel = m_selected;` (store before the copy); case 0 range test as `delta + unk124[0] < cnt && delta + unk124[0] >= 0` (whole case-0 block now identical); `bool selected` (orig stores a byte and masks `and edx,0xff`); Color rc then Vec2 one; case 0 reads unk124[0] in place (no `cur` local, orig CSEs it into a slot) with `float xs = K350 * sx` declared before the first FUN call; row string "/" via AppendInl (real AppendStd expands _Eos inline, orig calls it); case 1 `float xa = K250 * sx` as a named local before the avail test (K230*sx stays an argument; orig loads 230 twice, 250 once); case 3 re-computes `x = K54 * sx` after `y = K610 * sy` (orig reloads pool 0x4e145c there). Tried and worse: real std::string row string (2657), if/else colour select, ib/ia through `text->` (441 lines), int selected, Bal(1) after the appends, AppendStd for both appends (1319 bytes but 4152 and more lines). Open: ia/ib block wants `text` (edi) but hoists ib above stores, case 3 Print arg order (y loaded after the pushes), two extra EH byte-state stores, frame 0xd4 vs 0xcc, AppendInl len preload at the buf site.
 // 2026-12-09 (rung 2, ~90 compiles): 4156 -> 4116 bytes (orig 4128), insdiff --norm 261 -> 115. Levers: `int ret = 1; if (...) { ret = -1; Play(2); } return ret;` (tail shape as original: eax=1 before the branch, esi=-1); `K15 * sy` / `K48 * sy` constants in the tail loop (the literals were hoisted out of the loop as 15*sy/48*sy, the original recomputes them per pass; this was the size gap); ia/ib block and the 0.75 scale block read the cached `text` (edi, as original) instead of m_game->text (the avail Print and 0x71 block stay on m_game->text: `text` there gives 422 lines). Tried, no gain: drop xs/xa named floats (+70/+28 lines), Vec2 one before/after rc/SetColorObj, if/else colour select in case 2 (457), literal K575/K798 Print args, float or DWORD ia/ib, ib read via other renderer. Open: case 1 spinner passes `Color c` (extra EH state 0xe, orig has none; `*(Color*)&DAT_00508c08` removes it: 103 lines but pun, size 4104), ib is read before the text2 colour store (orig after), row-loop head (rc/one stores, y/x slots 0x18/0x14 vs 0x14/0x10), frame 0xd4 vs 0xcc.
+// 2026-12-09 (rung 3b, iteration 119, ~80 compiles): insdiff --norm 115 -> 46, size 4116 -> 4128 (exact). Kept: row-string appends via AppendCopy (the char_traits::copy form: whole two-append hunk identical), `Color rc; Vec2 one; rc = Color(...)` (default-then-override: state 0xc and rc store as original), case 2 tail as if (!selected) / else with one SetColorObj per arm (the original's duplicated store+jmp tails), DAT_00508c08 declared as a Color object so the spinner argument is passed without a temporary (no extra EH state 0xe; Color(DAT_00508c08.value) for SetColorObj), SetScale for the 0.75 pair (tail block identical). Open: `one` stores are hoisted above the colour select (orig: after the rc store), ia/ib are loaded into esi/ebx early (orig: edx then eax after the colour stores; volatile ia/ib and reordering the reads do not move them), avail Print wants `text` (edi) but `text` there flips text/zero registers (ranking: every text reference added flips edi/ebx; removing one elsewhere costs a load), case 3 Print arg order. Tried, no gain: x/xs/xa reuse of the shared x, r4/y/x declaration scope and order, if/else with Color temporaries, ternary of Color temporaries (+72 bytes), zero-store padding (exitFlag = 0; done = 0), SetScale pairs elsewhere to cut `text` references.
 int StageScreen::Layout()
 {
     float x;
@@ -698,33 +699,33 @@ int StageScreen::Layout()
             for (int r4 = 0; r4 < 4; r4++) {
                 x = K54 * sx;
                 bool selected = (m_selected == r4);
-                Color rc(selected ? DAT_00508c0c : DAT_00508c04);
+                Color rc;
+                rc = Color(selected ? DAT_00508c0c : DAT_00508c04);
                 Vec2 one(1.0f, 1.0f);
                 text->SetColorObj(rc);
                 StagePathText s0; std::string& s = *(std::string*)&s0;
                 switch (r4) {
                 case 0: {
                     text->Print(DAT_0056b0ac, x, y, strB.ptr ? strB.ptr : "", 0, 1.0f, 1.0f);
-                    float xs = K350 * sx;
+                    x = K350 * sx;
                     char buf[32];
                     FUN_004c1902(unk124[0] + 1, buf, 10);
                     s.assign(buf);
-                    s0.AppendInl("/");
+                    s0.AppendCopy("/");
                     int cnt = unk124[1];
                     FUN_004c1902(cnt, buf, 10);
-                    s0.AppendInl(buf);
-                    DrawSelector(text, &s, xs, y, K130 * sx, selected, unk124[0], 0, cnt - 1);
+                    s0.AppendCopy(buf);
+                    DrawSelector(text, &s, x, y, K130 * sx, selected, unk124[0], 0, cnt - 1);
                     break;
                 }
                 case 1: {
                     if (!avail) {
-                        text->SetColorObj(Color(DAT_00508c08));
+                        text->SetColorObj(Color(DAT_00508c08.value));
                     }
                     text->Print(DAT_0056b0ac, x, y, strC.ptr ? strC.ptr : "", 0, 1.0f, 1.0f);
                     float xa = K250 * sx;
                     if (!avail) {
-                        Color c(DAT_00508c08);
-                        DrawSpinner(text, &pair[unk22c], xa, y, K230 * sx, 1, c, 0, 0, 0);
+                        DrawSpinner(text, &pair[unk22c], xa, y, K230 * sx, 1, DAT_00508c08, 0, 0, 0);
                     } else {
                         DrawSelector(text, &pair[unk22c], xa, y, K230 * sx, selected, unk22c, 0, 1);
                     }
@@ -732,11 +733,11 @@ int StageScreen::Layout()
                 }
                 case 2:
                     if (!avail) {
-                        text->SetColorObj(Color(DAT_00508c08));
+                        text->SetColorObj(Color(DAT_00508c08.value));
                     }
                     y = K42 * sy + y;
                     text->Print(DAT_0056b0ac, x, y, strA.ptr ? strA.ptr : "", 0, 1.0f, 1.0f);
-                    text->SetColorObj(Color(selected ? DAT_00508c0c : DAT_00508c04));
+                    if (!selected) text->SetColorObj(Color(DAT_00508c04)); else text->SetColorObj(Color(DAT_00508c0c));
                     break;
                 case 3:
                     y = K610 * sy;
@@ -790,8 +791,7 @@ int StageScreen::Layout()
                 *(int*)&text2->scaleY = ib;
             }
             if (DAT_00501334 > 1) {
-                text->scaleX = DAT_0056aea8 * 0.75f;
-                text->scaleY = DAT_0056aeac * 0.75f;
+                text->SetScale(DAT_0056aea8 * 0.75f, DAT_0056aeac * 0.75f);
                 text->SetColorObj(Color(0x99000000));
                 text->Printf(DAT_0056b0ac, DAT_0056aea8 * 58.0f, DAT_0056aeac * 184.0f, "%s %i: %s", FUN_00405380(0x94),
                              unk238 + 1, (char*)DAT_00501300 + 0x38 + unk238 * 30);

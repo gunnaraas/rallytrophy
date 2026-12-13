@@ -257,6 +257,7 @@ static inline float Length(const ScenePoint& v) { return (float)sqrt(v.x * v.x +
 // dot loads u.z, u.y first (u left, ap right) but the x term loads ap.x first; ours reverses the z/y terms.
 // 2026-12-08 (rung 1, ~70 compiles, no change, still 16 bytes): the four hunks are all commutative load orders; VC6 canonicalises written order per term (8 per-term Dot orders identical), so they depend on operand kind. `u.x = ab.x * (inv = 1.0f / Length(ab))` does produce the original's `fld st(0); fmul ab.x` (hunk 1 gone) but the named inv spoils later register choice (66 bytes; also in a block, at other decl points). Not working: EdgeVec subclass InvLength() member called x3 (no CSE, 745-898), ScaleInto/Normalize forceinline helpers (16 / 702), Dot3 by-value floats (22), DotP pointers, per-statement double/float partial products inside Dot (55-537), declaration-order swaps of ap/ac/f (84-546), StoreWeights inline helper and double/ratio*q forms for out->x (16).
 // 2026-12-08 (rung 7, ~45 compiles, no change kept, still 16 bytes): types re-derived, no real change. `double ratio` (steering) fixes the q * ratio hunk (16 -> 11 with `static const float one` for the y term, 12 without; the QWORD 1.0 then needs a float constant) but leaves hunk 1 plus the u/ap dot load orders (3 hunks); double inv/q/r/den, `inv` assigned inside u.x (61), double-returning Dot/Length helpers (11 / 247), const/assign-declared inv, (double)-cast u.x, u.x/y/z statement orders, o[0..2] and ScenePoint& views of out, named wx/wy temps, q - q*ratio for y: 16 or worse.
+// 2026-12-09 (iteration 115, rung 1b, ~60 compiles, no change kept, still 16 bytes): combining levers (c)+(a) reaches 6 differing bytes / 0 insdiff --norm lines: `double ratio` + a file-scope `static const float one = 1.0f` for the y term (hunk 2, 16 -> 11) and `double inv = 1.0f / Length(ab); u.x = ab.x * (float)inv;` (hunk 1, 11 -> 6; y/z keep `* inv`). All steering, so not kept. The last 6 bytes are three commutative load orders (u.z*ap.z, u.y*ap.y, u.x*ac.x: original loads u first, ours the other operand); all Dot term orders/arg orders, named dot floats, Dot(..)*u, per-field subtracts leave them or break the function (477-607).
 // Barycentric weights (out->x, y, z for a, b, c) of the point p inside triangle (a, b, c).
 void __cdecl FUN_004b3470(float* a, float* b, float* c, float* p, Vec3Slot* out)
 {
@@ -374,21 +375,16 @@ char __cdecl SweepSphereEdge(float* org, float* dir, float r, float* a, float* b
 }
 
 static __forceinline float Row(const ScenePoint& d, const float* m) { return d.x * m[0] + d.y * m[1] + d.z * m[2]; }
-// NONMATCHING: RALLYTROPHY 0x4b3050
-// 922 vs 997 bytes. Logic decoded from the asm (two copies of the loop, flag-4 and world-position variants). The
-// original keeps the mask in a stack slot with `end` in ebx, stores d.z and the dot products through stack temporaries
-// (fst/fld) and the cone test as one x87 chain; ours schedules registers differently.
-// Bit mask over the draw context's special (shadow caster) nodes: bit i is set when node i, a caster of the same
-// layer, reaches `node` (kind 1: always; otherwise its bounding sphere meets the node's sphere or the node's sphere
-// lies in the caster's cone). The node's own sphere is its bounds when flag 4 is set, else its world position.
-// 2026-12-06 (rung 10, ~30 compiles): 843 -> 691 differing bytes (991 vs 997), 338 -> 44 differing instruction lines. No missing helper:
-// the extra code was the sphere radius being read from the node at every use (no `radius` local: `fld/fsub [ecx+0xc4]`), the cone dots
-// as one inline row helper Row(d, &m[i]) (a plain expression let VC6 CSE the depth dot into w; the helper keeps the original's separate
-// recompute and `fstp`), the final test as `if (u*u + v*v > w*w*K) {} else mask |= bit`, and a `switch (kind) { case 1; case 2 }` in the
-// flag-4 loop (dec/je/dec/jne). Left: the original keeps the mask in [esp+0x10] and `end` in ebx (ours: mask in ebx, end reloaded from
-// [esp+0x18], frame slots shifted 4); address-taken mask via pointer/array/struct/volatile, declaration order, extra refs: no effect or steering.
-// 2026-12-08 (iteration 81, ~30 compiles): 991 vs 997 and 691 unchanged. No effect: end-first load order (end lands in edx, worse), per-branch it/end/mask locals, `<`/swapped compare, const end, late mask init, SetBit(mask&/ptr)/Or(value) helpers (all fold to register or), int mask/bit, extra end refs (early return, in-loop test: worse).
-// 2026-12-09 (rung 2, ~58 compiles, no change kept; insdiff --norm 44 lines before/after): the original's register map is end=ebx, node->id hoisted in ebp, mask in memory (`or [esp+0x10],edi`); ours puts mask in ebx and spills end (mask weight too high: dropping two of its three ors flips the map). Only `volatile mask` reproduces the map (24 lines, adds rmw mov/or/mov = steering). No effect: node->id local (loop/branch/function scope, const, id operand swap), decl-order permutations of it/end/bit/mask (24), mask via array/ref/ptr/struct/bitfield/union/float pun (all fold to register or worse), per-branch mask with returns (313), copy return, do/while, `<`/ptrdiff conditions. Dead `if (it == end) break;` in loop: 27 lines but mask takes ebp (steering).
+// FUNCTION: RALLYTROPHY 0x4b3050
+// Why it matches (2026-12-09, iteration 118, rung 3b): VC6 ranks register candidates by their reference counts before it merges
+// identical tails. The original's mask is the one that loses (stack slot, `or [esp+0x10],edi`), `end` takes ebx and node->id is hoisted
+// into ebp; the old source had six `mask |= bit` statements (the flag-4 loop's case 1 is merged into the inner-sphere one only later), so mask won
+// ebx. Five statements flip the choice. Three fakematch pieces get there with the original's code layout: (1) `end` is not a local, the loop
+// condition reads ctx->specials.m_end (a CSE'd temp that outranks mask); (2) in the flag-4 loop kind 1 jumps into the inner-sphere
+// `mask |= bit` (goto hit; d/distSq/reach declared above so the jump skips no initialiser); (3) the dispatch is `k = kind - 1; if (k == 0)
+// goto hit; switch (k) { case 1: }`, which gives the original's dec/je/dec/jne (a switch on kind with `case 1: goto hit` instead makes VC6 merge the
+// inner-sphere and cone `or` blocks, one `or` short).
+// History: analysis/history/unk_4b3050.md
 unsigned int __fastcall SpecialsMask(SceneNode* node)
 {
     DrawContext* ctx = DAT_00581de4;
@@ -396,24 +392,25 @@ unsigned int __fastcall SpecialsMask(SceneNode* node)
         return 0;
     SceneNode** it = ctx->specials.m_data;
     unsigned int mask = 0;
-    SceneNode** end = ctx->specials.m_end;
-    unsigned int bit = 1;
+    unsigned int bit = 1;    // fakematch: no `end` local; the loop conditions read ctx->specials.m_end
     if (node->flags & 4) {
-        for (; it != end; ++it, bit <<= 1) {
+        for (; it != ctx->specials.m_end; ++it, bit <<= 1) {
             ShadowObject* s = (ShadowObject*)*it;
             if (!(s->id & node->id))
                 continue;
-            switch (s->kind) {
-            case 1:
-                mask |= bit;
-                break;
-            case 2: {
-                ScenePoint d = *(ScenePoint*)&s->world.m[12];
+            ScenePoint d;          // fakematch: declared above so `goto hit` skips no initialiser
+            float distSq, reach;
+            int k = s->kind - 1;   // fakematch: kind 1 -> hit, kind 2 -> case 1 below (gives dec/je/dec/jne)
+            if (k == 0) goto hit;
+            switch (k) {
+            case 1: {
+                d = *(ScenePoint*)&s->world.m[12];
                 d -= node->boundsA.c;
-                float distSq = d.x * d.x + d.y * d.y + d.z * d.z;
-                float reach = s->f158 + node->boundsA.d;
+                distSq = d.x * d.x + d.y * d.y + d.z * d.z;
+                reach = s->f158 + node->boundsA.d;
                 if (distSq < reach * reach) {
                     if (distSq < node->boundsA.d * node->boundsA.d) {
+                    hit:    // fakematch: shared by kind 1 (five mask |= statements instead of six)
                         mask |= bit;
                     } else {
                         if (FloatBits(Row(d, &s->world.m[8])) & 0x80000000) {
@@ -433,7 +430,7 @@ unsigned int __fastcall SpecialsMask(SceneNode* node)
             }
         }
     } else {
-        for (; it != end; ++it, bit <<= 1) {
+        for (; it != ctx->specials.m_end; ++it, bit <<= 1) {
             ShadowObject* s = (ShadowObject*)*it;
             if (!(s->id & node->id))
                 continue;

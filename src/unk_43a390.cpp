@@ -509,12 +509,13 @@ void Screen1378::Layout()
 // ev_d0320ad31102fdbe186138a6333006379715eb281e74b440e51f34d3f4d12b57.
 // Pass 2026-12-09 (rung 2, ~40 compiles, no change kept): non-volatile `self = this` alias (folds, byte-identical), text declared inside the BeginScene block / after vf38 (5016/3362, insdiff 1446 -> 1401), game/text/big re-reads per phase, text via game->text, n-local for count, net local, sel/unk2c locals, count=0 at the top, no sx/sy locals, swapped big/text loads: none reaches 5003. `std::string line` moved into the lobby block drops insdiff to 1143 (5011) but removes the original's unconditional ctor/_Tidy at the top, so it is rejected as a structure change. Allocation order in the original is esi=game, edi=text, ebx=pooled zero, ebp=this with this/text/big also stored to home slots; ours spills text and this whenever zero is pooled. Follow-up (~80 compiles total): kept `text` declared inside the BeginScene block (5016/3364, insdiff 1401) and the lobby loop counter `i` declared first in the function and used by `for (; i < count; i++)` (5009/3354, insdiff 1394; the loop now keeps its counter in memory like the original). Raw insdiff hunks past the prologue are mostly zero pooling (original cmp/mov with ebx, ours test/immediate) and this-in-ebp vs ebx; the string append region has the original's call sequence. Still open: ebx zero + ebp this.
 // 2026-12-09 (rung 2 continued, ~80 compiles total, merged): text declared inside the BeginScene block, and the lobby loop counter `int i = 0` declared first in the function (the loop is `for (; i < count; i++)`; i lives at [esp+0x20] as in the original loop): 5019 -> 5009 bytes (orig 5003), insdiff 1446 -> 1394, differing 3343 -> 3354. Left: the original keeps a pooled zero in ebx through the first rows (cmp ecx,ebx / push ebx) and this in ebp (ours ebx); the string-append hunks already have the original call sequence.
+// 2026-12-09 (iteration 117, rung 2b, ~50 compiles, kept): (1) lobby row message id merged into one Print (`int msg = 0x12f; if (state == 2) { Print(colB); msg = 0x130; } Print(colC, FUN(msg))`: the original has one shared FUN call, size 5009 -> 4972, insdiff 1394 -> 1074); (2) the button switch's last arm is `case 2:` not `default:` (the original tests all three values, 1074 -> 907); (3) `int sel = (j == m_selected)` (original does sete), host test as `!= 0` first; (4) the `int i = 0` top-declared counter dropped again (loop-local `i`: ebx pools zero and ebp holds this as in the original, differing bytes 3172 -> 2895) and `text` loaded right after `big` instead of inside the BeginScene block (2895 -> 2807, prologue now matches the original up to frame size); (5) `Color white(0xffffffff)` (white-store schedule now as original). Result: built 4962 vs 5003, 2806 differing, insdiff --norm 1394 -> 878. No volatile/fence lever needed: m_joined is already volatile and only read once. Tried without gain: ping/pointer-walking forms of the lobby draw loop (e pointer, entries[k].x, int* ping), uv store source order (compiler reschedules), `int j = 0` top-declared, permutations of i/game/big/text declaration order, status int local. Left: frame 0xa4 vs 0xb8 (5 slots), two per-branch tails in case 1 are merged by VC6 here but not in the original, uv/pos store schedule in the draw loop, string rows' ebp/ebx swap.
 // original: FUN_0043b1d0 (vtable slot 3, Draw)
 void Screen1378::Slot3(int noPresent)
 {
-    int i = 0; // lobby loop counter, declared first: keeps its zero in a register through the first rows
     MenuGame* game = m_game;
     TextRenderer* big = *(TextRenderer**)((BYTE*)game + 0x1390bc);
+    TextRenderer* text = game->text;
     float sx = DAT_0056aea8;
     big->scaleX = sx;
     float sy = DAT_0056aeac;
@@ -527,7 +528,6 @@ void Screen1378::Slot3(int noPresent)
     std::string line;
     game->UpdateVideo();
     if (DAT_0056b0ac->BeginScene()) {
-        TextRenderer* text = game->text;
         DAT_0056b0ac->vf38(0);
         game->DrawVideo(0);
         text->scaleX = DAT_0056aea8 * 2.0f;
@@ -536,8 +536,7 @@ void Screen1378::Slot3(int noPresent)
         text->Print(DAT_0056b0ac, 54.0f * DAT_0056aea8, 142.0f * DAT_0056aeac, FUN_00405380(0x12d), 0, 1.0f, 1.0f);
         text->SetScale(DAT_0056aea8, DAT_0056aeac);
         BuildRects();
-        Color white;
-        white.value = 0xffffffff;
+        Color white(0xffffffff);
         text->color = white.value;
         text->Print(DAT_0056b0ac, colA, rowTop, FUN_00405380(0x94), 0, 1.0f, 1.0f);
         text->Print(DAT_0056b0ac, colB, rowTop, FUN_00405380(0x61), 0, 1.0f, 1.0f);
@@ -549,7 +548,7 @@ void Screen1378::Slot3(int noPresent)
             // Snapshot the players under the session lock.
             net->Lock();
             count = net->m_players.size();
-            for (; i < count; i++) {
+            for (int i = 0; i < count; i++) {
                 Player* p = net->m_players[i];
                 LobbyEntry* out = &entries[i];
                 strcpy(out->name, p->name);
@@ -594,12 +593,12 @@ void Screen1378::Slot3(int noPresent)
                 ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);
                 big->Print(DAT_0056b0ac, colA, ly, e->name, 0, 1.0f, 1.0f);
                 big->Printf(DAT_0056b0ac, colD, ly, "%i", e->ping);
+                int msg = 0x12f;
                 if (e->state == 2) {
                     big->Print(DAT_0056b0ac, colB, ly, FUN_00405380(e->unk28 + 0x138), 0, 1.0f, 1.0f);
-                    big->Print(DAT_0056b0ac, colC, ly, FUN_00405380(0x130), 0, 1.0f, 1.0f);
-                } else {
-                    big->Print(DAT_0056b0ac, colC, ly, FUN_00405380(0x12f), 0, 1.0f, 1.0f);
+                    msg = 0x130;
                 }
+                big->Print(DAT_0056b0ac, colC, ly, FUN_00405380(msg), 0, 1.0f, 1.0f);
                 ly += lineH;
             }
             big->SetScale(DAT_0056aea8, DAT_0056aeac);
@@ -683,13 +682,13 @@ void Screen1378::Slot3(int noPresent)
                 text->Print(DAT_0056b0ac, bx, by, FUN_00405380(0x2c), 0, 1.0f, 1.0f);
                 break;
             case 1:
-                if (net->m_host == 0) {
-                    text->Print(DAT_0056b0ac, bx, by, FUN_00405380(0x17 + (unk2c ? 0x118 : 0)), 0, 1.0f, 1.0f);
-                } else {
+                if (net->m_host != 0) {
                     text->Print(DAT_0056b0ac, bx, by, FUN_00405380(0x7d + (unk2c ? 0xb2 : 0)), 0, 1.0f, 1.0f);
+                } else {
+                    text->Print(DAT_0056b0ac, bx, by, FUN_00405380(0x17 + (unk2c ? 0x118 : 0)), 0, 1.0f, 1.0f);
                 }
                 break;
-            default:
+            case 2:
                 by = 610.0f * DAT_0056aeac;
                 text->Print(DAT_0056b0ac, bx, by, FUN_00405380(0x30), 0, 1.0f, 1.0f);
                 break;

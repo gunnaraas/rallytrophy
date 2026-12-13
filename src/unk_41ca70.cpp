@@ -81,6 +81,18 @@ static inline unsigned int VertMask(TVert* v, const CPlane* pl)
 
 #define NEG(f) (*(unsigned int*)&(f) & 0x80000000)
 
+static __forceinline void Record(CHit*& hit, CTri* t, const Vec3& cp, const Vec3& n)
+{
+    hit->tri = t;
+    hit->pt.x = cp.x;
+    hit->pt.y = cp.y;
+    hit->pt.z = cp.z;
+    hit->n.x = n.x;
+    hit->n.y = n.y;
+    hit->n.z = n.z;
+    hit++;
+}
+
 // original: FUN_0041ca70
 // NONMATCHING: RALLYTROPHY 0x41ca70
 // 2026-11-16 r27 (not kept): literal `return 0` early exits + late `result` gave 695 -> 683 insns but left the exact size (3423 -> 3408) and +6 bytes. Original has 4 ret: its first exit reuses the entry `xor eax,eax` zero in eax, so its epilogue differs and is not merged; ours keeps zero in edx, exits merge (2 ret). Lever: get the entry zero into eax.
@@ -93,6 +105,9 @@ static inline unsigned int VertMask(TVert* v, const CPlane* pl)
 // 2026-12-09 (loop 97, rung 1, structural, ~75 compiles): insdiff --norm 1472 -> 1131 lines (size 3423 -> 3383, 2806 -> 2915 bytes: the size moved, judge by lines). BEHAVIOUR FIX: both list appends did `tail = t; tail->next = t` (t->next = t, a self-loop); now `if (head == 0) head = t; else tail->next = t; tail = t;` as the original (pass 1 duplicates `tail = t` into both arms). Structure now as the original: literal `return 0` exits, sph then pl declared after the head test (EH 5 -> ehvec), `int result` after HashMap::Init, `mx = mn` before the ex selects, ey/ez through the Extend helper of unk_4581f0.cpp (sign word + loaded edge; a plain `a + mn.x` body is 1239), box test as preloaded x87 locals `yb`/`ya` in nested ifs (as TriCollector::Contact 0x419770), mask pass with a VertMask() helper (same as 0x41d7d0's Mask) iterating `scan` and relinking a saved `cur`, plane d as `pt.x * n.x + ...` (gives the original's n.z-first loads), `int touch = dd <= rr` (setle, as 0x419770), memberwise hit stores (a Vec3 `hit->pt = cp` made three strength-reduced hit pointers), `tn = &t->n` (ebx as the original), for loops with `t = t->next, gen++`, `result = 2` before `nHits = cnt`. CPMask::Mask / Tri3::Init are 0x41ba60 / 0x4b5920 (CarBody::PlaneMask / CShape::Init): names only. Left (register map, not structure): edi holds &pos where the original keeps &ax (so the entry zero lands in edx and the plane code differs); the first-loop `it` gets ebx where the original spills it to [ebp+8]; in the main loop t wins edi and m is spilled (biased +4) where the original spills t to [ebp+8] and keeps m in edi (a probe without the six `hit->tri = t` stores flips it; e-key, w0..w2, loop-form, copy-variable, decl-order variants do not). Not kept: ScenePoint/POD copies of t->c (EH state 0x11 / hoisted), Vec3& or float* alias for ax (spilled), by-value ScenePoint sphere helper (not inlined), unsigned index loop (jbe), two-return VertMask (c spilled).
 // 2026-12-09 (loop 98, rung 2, ~80 compiles): insdiff --norm 789 -> 706 (size 3383 -> 3394 of 3423). Kept: `Vec3 cp` declared once before the loops (after ta/tb) while `Vec3 nrm` stays in the Overlap block: the original's frame (0x178) has nrm in its own slot at ebp-0xa0 instead of sharing the plane temporaries' slot, cp shares; `pl[0].n = az` before the plane-0 `pt =` (n-first for plane 0 only: 750 -> 706; other planes worse); first loop caches `end` in a local. Steering lead, NOT kept (not exact): `pl[3].d = -(pt.x * ax.x + pt.y * ax.y + pt.z * ax.z)` (or `pt.x * -ax.x + ...`) raises ax's use count so VC6 keeps &ax in edi and the entry zero in eax as the original (first 370 lines then match): 706 -> 672/666 lines; the same for az/ay planes, or d via az for plane 0/1, is worse. Open register map: the original keeps &az in ebx for planes 0-1 and &pos spilled at [ebp+8] (ours: &pos in ebx, &az spilled); in the first loop `it`/`end` both spilled ([ebp+8], [ebp-0x30]) and in the main loop t spilled / m in edi (ours the reverse): these cost ~9/14/12 bytes at the Find/Init/Overlap calls. No effect: Vec3 alias or `const ScenePoint& P` for pos/az, `&pos.x` vs `&pos` spelling, `return nHits`/zero locals for the entry zero, do-while mask loop (the original keeps the entry test), c0/c1/c2 mask locals, TVert* locals, AxisPlanes helper (911+), address-taken t, m/gen declaration moves.
 // Merge review 2026-12-09: the old `Vec3 dead;` steering local (EH state 8) removed: insdiff --norm (autojunk off, fixed tool) 825 -> 789 without it, base was 1202. The list-append self-loop fix verified against the original (no `mov [reg+0x14],reg` self store).
+// 2026-12-09 (iteration 122, rung 3b, ~60 compiles): insdiff --norm 706 -> 628 lines (size 3394 -> 3389 of 3423, 2927 -> 2484 differing bytes). Kept (all natural, behaviour-neutral): `pl[0].d` and `pl[3].n` written through az.x / -ax.x member reads (more source references to ax/az: VC6 then keeps &ax in edi and the entry zero in eax as the original, the earlier `-(...)` steering without its fchs); `dx/dy/dz = m->c - t->c` (m first); one-expression `VertMask(v0) & VertMask(v1) & VertMask(v2)`. Tried, no gain: the same member-read form for pl[1]/pl[2]/pl[4]/pl[5] n or d (+10..+90 lines), pl[0].n after pl[0].d, a Record() forceinline helper for the six hit stores (same bytes: no t-count change), e0/e1/e2 locals for t->e (+4), m as `&mt[n]` index, while/do-while outer loop (same), end() in the loop test (same), rr via float/double temp or swapped (same), c0/c1 separate mask locals. Open: &az is not an address candidate (az.x reads are this+off), so pos wins ebx and &az is spilled where the original keeps &az in ebx and &pos at [ebp+8]; original accumulates `c = M0; c &= M1; c &= M2` in ebx with each inline result in eax/ecx, ours keeps c in memory in the one-expression form (lines fewer, structure worse); main loop still has t in edi and m spilled.
+// Merge review 2026-12-09: kept the statement form `c = M0; c &= M1; c &= M2;` (the original's structure; 638 lines, 3385 bytes,
+// 2481 differing) instead of the one-expression mask (628 lines, 2484 differing); the Record() helper is kept (byte-neutral, six uses).
 int ColBody::Collide(TriCollector* q, int unused)
 {
     CBox* b = box;
@@ -168,7 +183,7 @@ int ColBody::Collide(TriCollector* q, int unused)
             sph.d = bp[9];
             pl[0].n = az;
             pt = *(ScenePoint*)&(bp[2] * az) + *(ScenePoint*)&pos;
-            pl[0].d = pt.x * pl[0].n.x + pt.y * pl[0].n.y + pt.z * pl[0].n.z;
+            pl[0].d = pt.x * az.x + pt.y * az.y + pt.z * az.z;
             pt = *(ScenePoint*)&(bp[5] * az) + *(ScenePoint*)&pos;
             pl[1].n = -az;
             pl[1].d = pt.x * pl[1].n.x + pt.y * pl[1].n.y + pt.z * pl[1].n.z;
@@ -176,7 +191,7 @@ int ColBody::Collide(TriCollector* q, int unused)
             pl[2].n = ax;
             pl[2].d = pt.x * ax.x + pt.y * ax.y + pt.z * ax.z;
             pt = *(ScenePoint*)&(bp[3] * ax) + *(ScenePoint*)&pos;
-            pl[3].n = -ax;
+            pl[3].n.x = -ax.x; pl[3].n.y = -ax.y; pl[3].n.z = -ax.z;
             pl[3].d = pt.x * pl[3].n.x + pt.y * pl[3].n.y + pt.z * pl[3].n.z;
             pt = *(ScenePoint*)&(bp[1] * ay) + *(ScenePoint*)&pos;
             pl[4].n = ay;
@@ -230,7 +245,7 @@ int ColBody::Collide(TriCollector* q, int unused)
                 ta.Init(v0, v1, v2, &tn->x, t->d);
                 for (int n = nTris; n != 0; n--, m++) {
                         float rr = (m->r + t->r) * (m->r + t->r);
-                        float dx = t->c[0] - m->c[0], dy = t->c[1] - m->c[1], dz = t->c[2] - m->c[2];
+                        float dx = m->c[0] - t->c[0], dy = m->c[1] - t->c[1], dz = m->c[2] - t->c[2];
                         float dd = dz * dz + dy * dy + dx * dx; // original sums z,y then x
                         int touch = *(int*)&dd <= *(int*)&rr;
                         if (touch) {
@@ -241,76 +256,28 @@ int ColBody::Collide(TriCollector* q, int unused)
                                 Vec3 nrm;
                                 if (*m->e[0] != gen && ta.EdgeDist(w0, w1, &cp.x, &nrm.x) < DAT_004e1348) {
                                     *m->e[0] = gen;
-                                    hit->tri = t;
-                                    hit->pt.x = cp.x;
-                                    hit->pt.y = cp.y;
-                                    hit->pt.z = cp.z;
-                                    hit->n.x = tn->x;
-                                    hit->n.y = tn->y;
-                                    hit->n.z = tn->z;
-                                    hit++;
-                                    cnt++;
+                                    Record(hit, t, cp, *tn); cnt++;
                                 }
                                 if (*m->e[1] != gen && ta.EdgeDist(w1, w2, &cp.x, &nrm.x) != DAT_004e1348) {
                                     *m->e[1] = gen;
-                                    hit->tri = t;
-                                    hit->pt.x = cp.x;
-                                    hit->pt.y = cp.y;
-                                    hit->pt.z = cp.z;
-                                    hit->n.x = tn->x;
-                                    hit->n.y = tn->y;
-                                    hit->n.z = tn->z;
-                                    hit++;
-                                    cnt++;
+                                    Record(hit, t, cp, *tn); cnt++;
                                 }
                                 if (*m->e[2] != gen && ta.EdgeDist(w2, w0, &cp.x, &nrm.x) != DAT_004e1348) {
                                     *m->e[2] = gen;
-                                    hit->tri = t;
-                                    hit->pt.x = cp.x;
-                                    hit->pt.y = cp.y;
-                                    hit->pt.z = cp.z;
-                                    hit->n.x = tn->x;
-                                    hit->n.y = tn->y;
-                                    hit->n.z = tn->z;
-                                    hit++;
-                                    cnt++;
+                                    Record(hit, t, cp, *tn); cnt++;
                                 }
                                 tb.Init(w0, w1, w2, &m->n.x, m->d);
                                 if (DAT_00508510.Find((unsigned int)m, (int)t->e[0]) == 0 && tb.EdgeDist(v0, v1, &cp.x, &nrm.x) < DAT_004e1348) {
                                     DAT_00508510.Insert((unsigned int)m, (int)t->e[0]);
-                                    hit->tri = t;
-                                    hit->pt.x = cp.x;
-                                    hit->pt.y = cp.y;
-                                    hit->pt.z = cp.z;
-                                    hit->n.x = tn->x;
-                                    hit->n.y = tn->y;
-                                    hit->n.z = tn->z;
-                                    hit++;
-                                    cnt++;
+                                    Record(hit, t, cp, *tn); cnt++;
                                 }
                                 if (DAT_00508510.Find((unsigned int)m, (int)t->e[1]) == 0 && tb.EdgeDist(v1, v2, &cp.x, &nrm.x) < DAT_004e1348) {
                                     DAT_00508510.Insert((unsigned int)m, (int)t->e[1]);
-                                    hit->tri = t;
-                                    hit->pt.x = cp.x;
-                                    hit->pt.y = cp.y;
-                                    hit->pt.z = cp.z;
-                                    hit->n.x = tn->x;
-                                    hit->n.y = tn->y;
-                                    hit->n.z = tn->z;
-                                    hit++;
-                                    cnt++;
+                                    Record(hit, t, cp, *tn); cnt++;
                                 }
                                 if (DAT_00508510.Find((unsigned int)m, (int)t->e[2]) == 0 && tb.EdgeDist(v2, v0, &cp.x, &nrm.x) < DAT_004e1348) {
                                     DAT_00508510.Insert((unsigned int)m, (int)t->e[2]);
-                                    hit->tri = t;
-                                    hit->pt.x = cp.x;
-                                    hit->pt.y = cp.y;
-                                    hit->pt.z = cp.z;
-                                    hit->n.x = tn->x;
-                                    hit->n.y = tn->y;
-                                    hit->n.z = tn->z;
-                                    hit++;
-                                    cnt++;
+                                    Record(hit, t, cp, *tn); cnt++;
                                 }
                             }
                         }

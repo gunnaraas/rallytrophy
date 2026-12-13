@@ -216,6 +216,11 @@ void Sky::Render(SkyDevice* device, Camera* camera)
 // 2026-12-08 follow-up (~45 more compiles): calls.py shows the same call sequence (only the ScenePoint/Vec3 operator names differ in the dump), and 1-12 Probe() calls at start/mid/loop/end change nothing (not an inline-budget gap; the 4 bytes are the register-swap fallout in the loop prologue).
 // Camera* cam local (top or after prev), extra camera->hasLens in loop, SkyLayer* lay local, dead Camera* in loop, layerCount local: 544-548 (worse); fov local 1445, eye0 copy 1487, ls local 1455 (size worse).
 // 2026-12-09 (iteration 107, rung 3, ~75 compiles): point/q/r/d retyped ScenePoint (the original calls the ScenePoint +/- and
+// 2026-12-09 (iteration 117, rung 2b, ~45 compiles): size now 1441 = original, 538 -> 256 differing bytes, insdiff 85 -> 78 lines, by
+// `double tx = s * prev;` declared after `float ty = y * s;` (tx held on the x87 stack across cos/sin; ty first, y*s operand order).
+// No gain: double ty/s/cs/sn, sin before cos, tx/ty order, P declared per-iteration (insdiff 46 but +12 bytes), y2/y0 result variables,
+// one-expression s, forceinline XOf/YOf store helpers for P/A/B (no call fence: frame addresses), fused phase, ar inline.
+// Left: camera/this swap; orig `fst s` + ty over s's slot (ours dups s with fld st(0)); call-arg lea/push scheduling (orig after sin).
 // Merge review 2026-12-09: NOT merged. The ScenePoint retype alone is worse (1437 bytes, 553 differing, insdiff 85 -> 99); the size-exact form (1441, 363 differing, 99 lines) needs the one-use `float fov = camera->fov;` local (steering). Lead: the original's extra frame slot near prev = kHalfPi / fov * w, and camera=esi / this=ebx.
 void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
 {
@@ -294,8 +299,9 @@ void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
         if ((BYTE)c > 2) {
             float s = g * l->params[SkyParams::OffsetGain] + 1.0f;
             s = s * l->params[SkyParams::Scale] * 0.5f;
-            float ty = s * y;
-            float tx = s * prev;
+            // tx stays on the x87 stack across cos/sin, so it is a double.
+            double tx = s * prev;
+            float ty = y * s;
             P.x = corner.x * l->params[SkyParams::Parallax] + half.x;
             P.y = corner.y * l->params[SkyParams::Parallax] + half.y;
             float ang = phase * l->params[SkyParams::RotationGain];

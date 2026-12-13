@@ -9,7 +9,7 @@
 #include "unk_414330.h"
 #include "scene_object.h"
 struct PV { float x, y, z; PV operator-(const PV& o) const; };
-#pragma comment(linker, "/alternatename:??GPV@@QBE?AU0@ABU0@@Z=?Sub@S414Vec3@@QBEXPAMPBM@Z")          // POD twin of Vec3: the original's n1/n2/flat/diff carry no EH state
+#pragma comment(linker, "/alternatename:??GPV@@QBE?AU0@ABU0@@Z=?Sub@S414Vec3@@QBEXPAMPBM@Z")          // POD twin of Vec3: the original's n1/n2/diff carry no EH state
 static inline void SubV(const void* a, const void* b, void* out) { *(PV*)out = *(const PV*)a - *(const PV*)b; }
 
 extern int DAT_0050132c;               // difficulty class
@@ -260,6 +260,7 @@ extern float DAT_00500cfc;
 // Pass 2026-12-09 (rung 2, ~61 compiles): tail n1/n2/n3/P share one ScenePoint n (Scale/+=/-=, operator- for unk54 and P), Q an AiPoint copy, unk134 via AiSpline::Set, A.y/B.y reset to the global zero, arm2 copies C.y from the car (original mov), n/flat init interleaved: size 3839->3795, bytes differ 2901->2785, insdiff 318->651 (arms now misalign in SequenceMatcher; gnu diff of listings 314->409). Left: the original keeps n.y*k and n.y*forward.y (VC6 folds them after n.y = 0; only an int-typed store `*(int*)&n.y = 0` reproduces it, steering), dead m store (fst dA / mov dB at [0x68]; m-variable forms are eliminated or add fcompp), dA kept on the FPU stack, n3 fst+dot, unk3c operand order, fxch/fdiv vs fdivr in arms.
 // Merge review 2026-12-09: NOT merged (insdiff --norm 318 -> 651, size 3839 -> 3795 of 3877, differing 2901 -> 2785). Lead: the shared ScenePoint n slot (EH state 5), AiSpline::Set for unk134, the A.y/B.y zero resets and arm 2's C.y copy look like the original's shape (masked diff 222 -> 125); the blocker is VC6 folding n.y*k once n.y = 0 (only an int store keeps it, as in 0x49d970/0x49e3d0).
 // 2026-12-09 (Opus, from 0x49e3d0): n1/n2/n3 now scale y with x and z (`n1.y *= il1`): VC6 propagates a stored constant 0 into later reads (0*x folded away), but a component scaled after its zero store (`v.y *= k`, as the original's full-vector normalise/scale does) is folded only after propagation: the store stays `mov [v.y],0` and later reads of v.y are kept, so n1.y*w, n2.y*w and the n3.y*forward.y term are real multiplies as in the original; unk3c.y = 0 before the n3 normalise and unk3c.x/z scaled by the just-stored unk78 (the original keeps it in st(0)). 3839 -> 3881 bytes (orig 3877), insdiff --norm 318 -> 292, gnu diff 314 -> 290, differing 2901 -> 2984. Lead: the shared-n form of 2026-12-09 should now be retried (n1.y + unk140.y stays in a register only when n2.y = 0 kills the same variable).
+// 2026-12-09 (iteration 116, rung 2b, ~14 compiles): ehmap shows 8 EH states (nearest, A-D, flat, n, Q); flat and the shared tail vector n (n1/n2/n3, y scaled by il) are ScenePoint objects declared together before flat is filled, P and n3 stay POD (PV): state stores 6 (n) and 7 (Q) now sit where the original has them, size 3881 (orig 3877), insdiff --norm 292->288, differing bytes 2984->3114. Variants: n1-only ScenePoint (no flat) 3925/291; flat only 3911/285 (but state 7 at P); flat+PV P/n3 separate n1/n2/n3 3869/301; Q as ScenePoint or built later or inside the if: no gain/worse (297/395). Left: the original keeps n.y*n.y in d1s from memory (mov [n.y],0 late) and has no Q copy at P (P shares the n slot).
 #define POS ((Vec3*)&((CarBodyV*)car->body)->position)
 // original sums |nearest|^2 as (x*x + z*z) + y*y
 #define NLEN(v) ((float)sqrt(((v).x * (v).x + (v).z * (v).z) + (v).y * (v).y))
@@ -410,39 +411,41 @@ float AIDriver::FUN_0049c130()
     SubV(&unk14c, &unk140, &unk54);
     float w = (DAT_004e1348 - unk28) * seg->a->unk24 + seg->b->unk24 * unk28;
     unk20 = w;
-    PV flat; flat.x = POS->x; flat.y = 0; flat.z = POS->z;
+    ScenePoint flat;
+    ScenePoint n;
+    flat.x = POS->x; flat.y = 0; flat.z = POS->z;
 
     // Distances from the car to the two edges of the track at the target point.
-    PV n1; n1.x = -unk54.z; n1.y = 0; n1.z = unk54.x;
-    double s1 = sqrt(n1.z * n1.z + n1.x * n1.x); float il1 = DAT_004e1348 / s1; // unrounded sqrt stays on the FPU stack
-    n1.x *= il1;
-    n1.y *= il1; // 0 * il1: scaled anyway, so VC6 no longer treats n1.y as 0 and keeps n1.y * w
-    n1.z *= il1;
-    n1.x *= w;
-    n1.y = n1.y * w; // original multiplies the stored 0
-    n1.z *= w;
-    n1.x += unk140.x;
-    n1.y += unk140.y;
-    n1.z += unk140.z;
-    n1.x -= flat.x;
-    n1.z -= flat.z;
-    float d1s = n1.z * n1.z; d1s = n1.x * n1.x + d1s; d1s = n1.y * n1.y + d1s;
+    n.x = -unk54.z; n.y = 0; n.z = unk54.x;
+    double s1 = sqrt(n.z * n.z + n.x * n.x); float il1 = DAT_004e1348 / s1; // unrounded sqrt stays on the FPU stack
+    n.x *= il1;
+    n.y *= il1; // 0 * il1: scaled anyway, so VC6 no longer treats n.y as 0 and keeps n.y * w
+    n.z *= il1;
+    n.x *= w;
+    n.y = n.y * w; // original multiplies the stored 0
+    n.z *= w;
+    n.x += unk140.x;
+    n.y += unk140.y;
+    n.z += unk140.z;
+    n.x -= flat.x;
+    n.z -= flat.z;
+    float d1s = n.z * n.z; d1s = n.x * n.x + d1s; d1s = n.y * n.y + d1s;
     float d1 = (float)sqrt(d1s);
     unk18 = d1;
-    PV n2; n2.x = unk54.z; n2.y = 0; n2.z = -unk54.x;
-    double s2 = sqrt(n2.x * n2.x + n2.z * n2.z); float il2 = DAT_004e1348 / s2; // unrounded sqrt stays on the FPU stack
-    n2.x *= il2;
-    n2.y *= il2;
-    n2.z *= il2;
-    n2.x *= w;
-    n2.y = n2.y * w; // original multiplies the stored 0
-    n2.z *= w;
-    n2.x += unk140.x;
-    n2.y += unk140.y;
-    n2.z += unk140.z;
-    n2.x -= flat.x;
-    n2.z -= flat.z;
-    float d2s = n2.z * n2.z; d2s = n2.x * n2.x + d2s; d2s = n2.y * n2.y + d2s;
+    n.x = unk54.z; n.y = 0; n.z = -unk54.x;
+    double s2 = sqrt(n.x * n.x + n.z * n.z); float il2 = DAT_004e1348 / s2; // unrounded sqrt stays on the FPU stack
+    n.x *= il2;
+    n.y *= il2;
+    n.z *= il2;
+    n.x *= w;
+    n.y = n.y * w; // original multiplies the stored 0
+    n.z *= w;
+    n.x += unk140.x;
+    n.y += unk140.y;
+    n.z += unk140.z;
+    n.x -= flat.x;
+    n.z -= flat.z;
+    float d2s = n.z * n.z; d2s = n.x * n.x + d2s; d2s = n.y * n.y + d2s;
     float d2 = (float)sqrt(d2s);
     unk1c = d2;
     float w2 = w + w;
@@ -457,23 +460,22 @@ float AIDriver::FUN_0049c130()
         unk1c = -d2;
     }
 
-    Vec3 P;
+    PV P;
     // Unit sideways vector; the result is the (negated) heading component along it.
-    Vec3 n3;
-    n3.x = unk54.z;
-    n3.y = 0;
-    n3.z = -unk54.x;
+    n.x = unk54.z;
+    n.y = 0;
+    n.z = -unk54.x;
     unk3c.y = 0;
-    double s3 = sqrt(n3.x * n3.x + n3.z * n3.z); float il3 = DAT_004e1348 / s3; // unrounded sqrt stays on the FPU stack
-    n3.x *= il3;
-    n3.y *= il3;
-    n3.z *= il3;
-    // original keeps the n3.y (= 0) term
-    float rs = n3.z * forward.z; rs = n3.y * forward.y + rs; rs = n3.x * forward.x + rs;
+    double s3 = sqrt(n.x * n.x + n.z * n.z); float il3 = DAT_004e1348 / s3; // unrounded sqrt stays on the FPU stack
+    n.x *= il3;
+    n.y *= il3;
+    n.z *= il3;
+    // original keeps the n.y (= 0) term
+    float rs = n.z * forward.z; rs = n.y * forward.y + rs; rs = n.x * forward.x + rs;
     float result = -rs;
     unk78 = unk7c;
-    unk3c.x = n3.x * unk78 + unk140.x;
-    unk3c.z = n3.z * unk78 + unk140.z;
+    unk3c.x = n.x * unk78 + unk140.x;
+    unk3c.z = n.z * unk78 + unk140.z;
 
     SubV(&unk3c, POS, &P);
     P.y = 0;
@@ -746,6 +748,7 @@ __forceinline static void CopyXZ(ScenePoint& d, const ScenePoint& s) { d.x = s.x
 
 extern float DAT_004e1348, DAT_004e27c0;
 // NONMATCHING: RALLYTROPHY 0x49d970
+// Now 2612 vs 2631 bytes (2026-12-09 iteration 119 line below). Older note:
 // 2560 vs 2631 bytes; logic complete (racing-line target: spline point, look-ahead point, lateral target, steer
 // inputs unk34/unkc8/unkd4). Differences: stack layout of the Vec3 locals (vel/fwd/vel2 at +0xb0/+0xa4/+0x88 in the
 // original), the original copies only x and z into dir2 and keeps dir.y/dir2.y in the length sums (the build folds the
@@ -757,6 +760,7 @@ extern float DAT_004e1348, DAT_004e27c0;
 // 2026-12-08 steering cleanup: removed `int* pk = &k` + volatile k1 read (k1 gone, next = At(k + 1)), the volatile .y reads in the dir/dir2 squared lengths and the u34 dot; plain code 2608 -> 2572 bytes, 1631 -> 1777 differing bytes (the steering bought ~146 bytes and 36 of size). Tried: single-expression sums, x,z,y order, k1 = index + 1 / declared earlier, AiLenSq/AiDot helpers (1781): no change. Follow-up (~25 compiles): the volatile .y reads only mattered because VC6 folds y*y once it has seen dir.y = 0 (the original keeps all three products); AiVec3 with converting ctor/operator= and a LenSq() member (1780), dir.y/dir2.y zeros read from DAT_004e134c (1825-1856, worse), k1 declared after acc (1779) all fail to defeat the fold; dropping the dir.y = 0 stores gives 1742 but changes behaviour, so not kept.
 // 2026-12-08 (ScenePoint lever, Sonnet, ~55 compiles): dir/dir2/vel/fwd/vel2/sideways and the unk60/unkc8/unkd4 differences now go through ScenePoint::operator- (0x414330): call targets match the original except one extra call in the loop switch (the original tail-merges all three dir2 calls, ours merges two) and SplineCoefficients::Eval vs PathSpline::Eval (symbol only); `index` is advanced in the loop instead of a copy `k` (insdiff --norm 553 -> 340 lines, 2572 -> 2580 bytes, differing bytes 1777 -> 1847); unkc8 reads player->car->body like unkd4. Tried without gain: Step/StepXZ forceinline helpers (13 calls, +40..70 bytes), u0/u1 pointer locals for the shared lea (no CSE into ebx), switch case orders/default/y zeros inside cases, k1 variable forms (k1 = k+1, k1++, early/late; 800+ lines or no change), DAT_004e134c for sideways.y/unk48.y/unkc8.y/unkd4.y (+16..32 bytes, same lines), ScenePoint for lateral/sideways/vel/fwd/vel2 (identical output). Left: loop dir2 tail merge, shared `lea ebx` CSE of the seg pointer, the 3-term y sums for segLen/len2/u34 (VC6 folds y*y), original keeps k1 in memory.
 // 2026-12-09 (Opus, from 0x49e3d0): `sideways.y = inv2 * sideways.y` keeps the sideways.y*forward.y term (a component scaled after its zero store is folded only after constant propagation, so it is stored as 0 but not known as 0): 2580 -> 2596 bytes, 1855 -> 1847 differing, insdiff 247 -> 245. The dir/dir2 y*y terms after the loop are a different case (no scale between the zero and the use; not solved).
+// 2026-12-09 (iteration 119, rung 3b, Sonnet, ~68 compiles): 2596 -> 2612 bytes (orig 2631), differing 1847 -> 1309, insdiff --norm 245 -> 100 lines. Register-candidate lever: the original keeps `index` (and path, phase, k1, acc) in memory with ebx free, so the `&seg->unk28[n]` lea is CSE'd into ebx in both dir/dir2 switches and the loop (the single dir2 tail merge and 19+ bytes of size gap); ours gave ebx to `index`. At(owner->unk1a7c) / At(owner->unk1a7c + 1) read the member instead of a local (as 0x49e3d0 does) and `int index = owner->unk1a7c` is a second read right before `phase` (the original stores index there, after the car loads): index is no longer a register candidate. `int k1 = index + 1` after the dir.y/dir2.y zero stores (the original stores k1 after them). Tried without gain: seg2 = At(k1 + 1) (path takes ebx, 2616/554), dir2 declared before pts/at the top (slot layout does not follow declaration order; frame 0xe0 vs 0xe8, dir2 after acc instead of before pts), chained dir2.y = dir.y = 0, AiVec3 dir/dir2 with LengthXZY(), pointer/reference reads of dir for the sums, vel2 assignment permutations (5), look declared before vel/vel2/body, lateral/sideways double temps (lx/lz/sz, 6 forms), unk80/unk11c operand swaps (canonicalised), the unk48->sideways copy forms (z int copy, x = unk48.x - pos.x: 2596/113), t as `double over`/two-step (b: 1284 bytes, 2620, one dead copy instead of the original's two). Leads: (1) the y*y terms of sl and len2 (original keeps all three products; ours folds them once dir.y = 0 is stored): `*(int*)&dir.y = 0` keeps them (2608 bytes) but VC6 then shares one `xor ecx,ecx` for the int zeros (original: separate immediates) and the frame/order gets worse (1668 bytes, 462 lines), so it is not kept; (2) the else arm of u: `double segLenD = segLen; u2 = (u - 1.0f) * segLenD` reproduces the original's `fld segLen; fxch; fsub 1.0; fmul st,st(1); fxch; fstp st(0)` (insdiff 100 -> 86, 2620 bytes, 1323) but is a steering duplicate, so not kept; (3) frame: original dir2 sits right after index (before pts) and the frame is 8 bytes larger.
 float AIDriver::FUN_0049d970()
 {
     Vec3Slot sideways;
@@ -770,9 +774,8 @@ float AIDriver::FUN_0049d970()
     Player* owner = player;
     Car* car = owner->car;
     AiPath* path = owner->FUN_00491e10();
-    int index = owner->unk1a7c;
-    AiSegment* seg = path->At(index);
-    AiSegment* next = path->At(index + 1);
+    AiSegment* seg = path->At(owner->unk1a7c);
+    AiSegment* next = path->At(owner->unk1a7c + 1);
     CarBody* body = car->body;
     Vec3 vel;
     vel.x = body->velocity[0];
@@ -798,7 +801,7 @@ float AIDriver::FUN_0049d970()
             look = 36.0f;
         }
     }
-    int k1 = index + 1;
+    int index = owner->unk1a7c;
     int phase = unkc0;
     ScenePoint dir;
     ScenePoint dir2;
@@ -818,6 +821,7 @@ float AIDriver::FUN_0049d970()
     }
     dir.y = 0;
     dir2.y = 0;
+    int k1 = index + 1;
     double ls0 = sqrt(dir.x * dir.x + dir.z * dir.z);
     float acc = (DAT_004e1348 - (float)unkc4) * ls0;
     while (acc < look) {
@@ -997,6 +1001,9 @@ struct AiSpline : Vec3Slot {
 // 2026-12-06 (merge review): the double field reads (dist0/dist1), `double zero` holder, Len2D double parameter and double sz/nz/width temps were dropped as steering for a partial gain; merged without them: 3568 bytes (orig 3592), 2789 -> 2525 differing, insdiff --norm 839 -> 781 changed lines. The agent's full version (2307 bytes, 3601) used them.
 // 2026-12-08 (rung 10, Opus, ~105 compiles): 2525 -> 2258 differing (3568 -> 3537 bytes vs 3592), insdiff --norm 779 -> 733 lines, raw diff 967 -> 733; typed only. Worked: the later .y zeros read DAT_004e134c (the .rdata 0.0f; VC6 CSEs the global load and holds it in st(0) from v2.y through every case like the original's fld/fst, no holder variable needed); dist0/dist1 as repeated member calls in the conditions (`v0.LengthXZY() < v1.LengthXZY() && v0.LengthXZY() < ...`: a CSE'd inline member keeps y/z on the x87 stack, `fld y; fld z; fld st(0)...`, a named dist local or a free/static helper does not) with the original's x,z,y term order, which matches dist0 and dist1 exactly; a file-local `AiVec3 : Vec3` with LengthXZY()/LengthXZ() members for the vectors (same members added to Vec3 in unk_481390.h changed SaveGame::LoadSlot and SnowFall::SnowFall elsewhere, so they stay local); LengthXZ() for every 2D length (side and n normalise now exact: `fst side.z; fld st(1); fmul st,st(2)`), n swap as `px = n.x; n.x = n.z; n.z = -px`; AiSpline (now a Vec3Slot with an inline Set(t): unk134 goes through ebx as in the original; Spline replaces the duplicate Eval declaration); typed unk2c/unk24/unk80/unkec; case 3 `v2.y = p.y` int copy; the two volatiles removed. Hypotheses that failed: float locals/accessors/by-value PV or scalar helpers for y,z (VC6 copy-propagates plain float copies of stack memory; only conversions or member-call CSEs survive), zyx-order free Length, ScaleXZ member / CSE'd `cap / speed` / LengthXZ in the speed test (k still consumed by `fmul [p.z]` + jmp), width written twice (identical code). `double width` reproduces the original arm exactly (`fld side.x; fmul st,st(1)`, pop at the end, no tail merge) and so does a QWORD `1.0` (wrong constant), so width and k are double-held in the original. Left: speed-cap arm, width arm, case-body n copies (original fld's n.y and spills y/z to two temps in z,y order), lazy v2 compare consumes z (`fmulp`; original keeps it, `fstp st(1)`), n.y*forward.y term folded without the volatile (original reloads n.y), frame slots (n at -132 vs -124, len0/len1 above it).
 // 2026-12-09 (rung 2, Opus, ~95 compiles): 3537 -> 3569 bytes (orig 3592), 2258 -> 1731 differing, gnu diff of normalised listings 587 -> 400 (insdiff --norm 683 -> 754: SequenceMatcher pairs the three near-identical arms one arm off, hunks -327,8/+326,227 and -375,224/+593,4). The n.y*forward.y fold: VC6 propagates a stored constant 0 into later reads (0*x folded away), but a component scaled after its zero store (`v.y *= k`, as the original's full-vector normalise/scale does) is folded only after propagation: the store stays `mov [v.y],0` and later reads of v.y are kept; n.y *= kN reproduces the tail, p.y *= k the cap arm's second zero store. `n = unk48` through ScenePoint::operator= (a reference read of this->unk48 is not matched to the earlier unk48.y = 0 store, so n.y - pos.y is computed as in the original); the arms' n = u0 - a etc. through ScenePoint::operator- (0x414330; restores the frame slots the copy moved); AiVec3 now derives from ScenePoint, p is a ScenePoint (operator* 0x40b0c0 / operator+ 0x419f00 as called). Tried without gain: v0/v1/v2 = n - p instead of SubV (1740), cap-arm statement orders and k*p forms (k still consumed), lenN inlined, pz swap form. Left: speed-cap/width arms (k/width kept on the FPU), case-body n copies, frame slots.
+// 2026-12-09 (iteration 120, rung 3b, ~40 compiles): 3569 -> 3573 bytes (orig 3592), 1731 -> 1633 differing, insdiff --norm 754 -> 86 (the old figure was mostly SequenceMatcher pairing arms one off). Kept: the next-segment index in a named local before the cur/next shuffle (`int following = player->unk1a7c + i + 2;` then At(following): the three arms line up again, -98 bytes differing) and unk48.y = 0 written after side.y (4 bytes closer). Tried without gain: p.z/p.y order and `k` as double, repeated `p.x * (cap / speed)` (1726 differing, same arm), speed as double (+19 bytes, 2241), `double width` (3580 bytes but 1695 differing, steering), loop as for(;;) with break (2985), index forms i + 2 + unk1a7c (canonicalised), side.y = 0.0f / side stores in other orders, LengthXZ with double/float locals or z-first order (worse), n.LengthXZY() as a local / expanded sqrt in the three term orders (worse). Left: speed-cap arm keeps k on the FPU in the original (fld p.z; fmul st,st(1); pop at the merge), the x87 squares of side/n/v2 (original keeps z live, `fstp st(1)`), arm-1 n term order (ours y,z,x vs original x,z,y) and frame slots one dword off.
+// Merge review 2026-12-09: the one-use `following` temp is steering (not exact) and was NOT merged; without it: 3573 bytes, 1667
+// differing (was 1731), insdiff --norm 750 (the 86-line figure needs the temp: it re-pairs the three arms).
 float AIDriver::FUN_0049e3d0()
 {
     AiVec3 n;
@@ -1173,10 +1180,10 @@ float AIDriver::FUN_0049e3d0()
     unk24 = (DAT_004e1348 - unk2c) * cur->a->unk24 + cur->b->unk24 * unk2c;
     unkec = cur->unk14;
     SetV(*(Vec3*)&unk60, *(Vec3*)&unk14c - *(Vec3*)&unk140);
-    unk48.y = 0;
     side.x = unk60.z;
     side.z = -unk60.x;
     side.y = 0;
+    unk48.y = 0;
     float inv = DAT_004e1348 / side.LengthXZ();
     side.x = side.x * inv;
     side.z = side.z * inv;

@@ -107,6 +107,9 @@ void Mat4::Mul(const Mat4& o)
 // (1 worse than the j loop), so it was not kept.
 // 2026-12-06 (rung 10): same asm-body frame as Mat4::Mul (this homed at [ebp-4], ebx loop counter); 1.00 identical; no
 // shared helper does this row loop. Left as C++.
+// 2026-12-09 (iteration 119, rung 3b): 5 variants (countdown rows + unrolled j float 136/103 insdiff, same with double and
+// accumulated sums 141/105, accumulated float s 135/100, index form 119 bytes 141/95, x/y/z locals 136/103) vs 134/100: none better
+// at size; the original ebp frame and per-row a-pointer reload are hand asm, so no source lever reaches it.
 void Mat4Local::Multiply(const float* a, const Mat4Local& b)
 {
     float* r = m;

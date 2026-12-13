@@ -97,6 +97,9 @@ inline void CrossAsm(float* o, const float* a, const float* b)
 // Tried 2026-12-06 (iteration 58, Sonnet, rung 10): 1737 -> 1796 bytes (original 1861), 284 -> 306 of 564 instructions aligned. Levers: Vec3 compound ops for the original's `fld x; fsub; int-copy y,z` shape (`Vec3 r(pt); r -= pos;`, `d -= pos14`, `*(Vec3*)(this+0x1fc) += j`, `+= FUN_004203e0(j, r2)` with no named temp); a plain V3 copy of c->v in loop 1 (v.x stays on the FPU stack, v.y/v.z go through dword temps; also moves the loop counter to a stack slot like the original); `if ((pen = -pen) > DAT)` / `if ((spd = -spd) > thresh)` for the original's `fchs; fst; fcomp`; lp/ln assigned per component. No 1.00 twin exists (v100.py finds none). Still open: the original holds the loop-2 contact pointer in a stack slot with edi = &c->imp, accumulates only three of the six sums on the FPU, and keeps the last d component on the FPU (`fsub; fst; fmul`).
 // 2026-12-06 merge review: the agent's separate `float vx = c->v[0]` next to the V3 copy (306 of 564 original insns aligned) was NOT kept (a second read of the same field to steer x87 use); with vv.x the pass is 1790 bytes, 1605 differing, 299 of 564 aligned (from 284). The Vec3 field casts use the V(this, off) accessor next to F().
 // 2026-12-09 (iteration 105, rung 2, ~90 compiles): 1790 -> 1846 bytes (original 1861), differing 1605 -> 1543, insdiff --norm 515 -> 296 lines. Levers: ScenePoint copy-ctor locals (vv, t, j: the x copy folds, y/z go through dword temps; t/j scaled in place per component), write-back of the unchanged c->v after the scale (the original stores v.x/y/z back; behaviour-neutral), neg.z then neg.y loaded from DAT separately (keeps both on the FPU), `neg.x > DAT` compare direction, reciprocals in x,y,z / neg,pos order, Bits(const float&) helper (the constant lands in a temp like the original), w products as `tx = w.x; if (sign) tx *= neg.x; else tx *= pos.x` (fld before the test), `c = base + i` in the for step (loop 1 then keeps the counter in memory like the original). Still open: original keeps cnt in edi and base in ebx (we swap them), neg.y/z/pos.y/z arms use `fxch; fadd mem; fxch` and `test [t.y],edx` (we hoist fld + faddp), thresh is an int copy in the original, r/r2 copy scheduling, `V += cross` operand order (original: result + this), loop-2 pointer setup (edi = c+0x34, ebx = c). No header edits needed except possibly ImpStage float member at 0x1080.
+// 2026-12-09 (iteration 119, rung 3b, ~60 compiles): 1846 -> 1841 bytes (original 1861), differing 1543 -> 1563, insdiff --norm 296 -> 216 lines. Worked: reading the rotation rows (this+0x20) and position (this+0x14) through local float pointers m/p flips VC6's operand order for `local * member` to the original's `fld local; fmul member`, and `(d.z -= p[2]) * m[2]` gives the original's `fst`; sums accumulated z,y,x (`a = ..; a += ..`) for lp and the 0x250/0x254/0x258 stores; `spd * inv > F(this,0x240)` gives the original's `fcom mem; jne`. No effect or worse: base declared before cnt (321), k < cnt in loop 2 (302, 1834 bytes), c = base + k in loop 2 (1862 bytes but 331), separate dz copy, component-wise d (fsubr order), second pointer vp = c->v (292), re-reading base for loop 2 (232), BITS test/mask spellings, volatile reads of t, AccV `+=` operand order (VC6 canonicalises result+this to this+result), thresh as int pun and q pointer for 0x240 (-4 lines each, dropped as steering). Still open: cnt/base registers (edi/ebx swapped), the loop-1/loop-2 second induction pointers (orig edi = c+0x34 in loop 2, ours c+0x38), `fadd mem` accumulate arms (ours hoists fld t.y above the sign test), EH state 7 store position.
+// Merge review 2026-12-09: kept with `d.z -= p[2]` as its own statement (natural; 219 lines, 1844 bytes, 1550 differing) instead of the
+// in-expression `(d.z -= p[2]) * m[2]` (216 lines); the pointer locals and accumulated sums are kept as natural (no fakematch tag).
 void U40A850Body::FUN_0041fc60(void* stage, void* unused)
 {
     unsigned cnt = *(unsigned*)((char*)this + 0x23c);
@@ -171,25 +174,28 @@ void U40A850Body::FUN_0041fc60(void* stage, void* unused)
             float spd = c->n[1] * c->imp[1]; spd = c->n[0] * c->imp[0] + spd; spd = c->n[2] * c->imp[2] + spd;
             if (thresh < (spd = -spd)) {
                 Vec3 d(*(Vec3*)c->pt);
-                d -= V(this, 0x14);
+                // Rotation rows and position read through local pointers (the original multiplies `fld local; fmul member`); sums accumulated z, y, x.
+                const float* m = &F(this, 0x20);
+                const float* p = &F(this, 0x14);
+                d.x -= p[0]; d.y -= p[1]; d.z -= p[2];
                 Vec3 lp, ln;
-                lp.x = d.z * F(this, 0x28) + d.y * F(this, 0x24) + d.x * F(this, 0x20);
-                lp.y = d.x * F(this, 0x30) + (d.y * F(this, 0x34) + d.z * F(this, 0x38));
-                lp.z = d.x * F(this, 0x40) + (d.y * F(this, 0x44) + d.z * F(this, 0x48));
+                float a = d.z * m[2]; a += d.y * m[1]; a += d.x * m[0]; lp.x = a;
+                float b = d.z * m[6]; b += d.y * m[5]; b += d.x * m[4]; lp.y = b;
+                float e = d.z * m[10]; e += d.y * m[9]; e += d.x * m[8]; lp.z = e;
                 ln.x = F(this, 0x24) * c->n[1] + F(this, 0x28) * c->n[2] + c->n[0] * F(this, 0x20);
                 ln.y = c->n[0] * F(this, 0x30) + (F(this, 0x38) * c->n[2] + F(this, 0x34) * c->n[1]);
                 ln.z = c->n[0] * F(this, 0x40) + (F(this, 0x48) * c->n[2] + F(this, 0x44) * c->n[1]);
                 st->AddContact(&lp.x, &ln.x, spd);
-                if (F(this, 0x240) < spd * inv) {
+                if (spd * inv > F(this, 0x240)) {
                     F(this, 0x25c) = c->n[0];
                     F(this, 0x260) = c->n[1];
                     F(this, 0x264) = c->n[2];
-                    F(this, 0x250) = j.z * F(this, 0x28) + j.y * F(this, 0x24) + j.x * F(this, 0x20);
-                    float t254 = j.z * F(this, 0x38); t254 = j.y * F(this, 0x34) + t254; F(this, 0x254) = j.x * F(this, 0x30) + t254;
+                    float s250 = j.z * m[2]; s250 += j.y * m[1]; s250 += j.x * m[0]; F(this, 0x250) = s250;
+                    float s254 = j.z * m[6]; s254 += j.y * m[5]; s254 += j.x * m[4]; F(this, 0x254) = s254;
+                    float s258 = j.z * m[10]; s258 += j.y * m[9]; s258 += j.x * m[8]; F(this, 0x258) = s258;
                     F(this, 0x24c) = lp.z;
                     F(this, 0x248) = lp.y;
                     F(this, 0x244) = lp.x;
-                    float t258 = j.z * F(this, 0x48); t258 = j.y * F(this, 0x44) + t258; F(this, 0x258) = j.x * F(this, 0x40) + t258;
                     F(this, 0x240) = spd * inv;
                 }
             }
