@@ -851,6 +851,10 @@ void WrappedGlyphFont::Printf(RenderDevice* device, float x, float y, const char
 // 2026-12-13 (iteration 129, rung 3b, ~45 compiles): still 782 bytes, 9 differing (slots only). No change from: pen/baseY in a file-local
 // struct (all three forms; both moved = 86 bytes), baseY declared after vf35, pen assigned late, y/baseY merged in place (774, 510), p/text pointer
 // loops (784-799), swapped left/advance operand order, double left/bearing, pen=left;pen+=advance (95), left+=bearing (15), dummy bearing=bearing.
+// 2026-12-13 (iteration 130, slot study, ~30 compiles / ~350 probe functions, see NOTES "stack slots" study): counts are post-CSE, pre-tail-merge, flat
+// (loop/if weight 1, `+=` = 2): baseY 4, bearing 3, advance 3, left 2, x87 pen = 3 home refs packed last. Target slots need left +2 and bearing +1
+// (measured exact slots); only cross-jumped duplicates add refs code-neutrally and none fits here. No change: left/bearing reused for x87-only line/space
+// advance (byte-identical, no rank), volatile baseY/left/bearing, baseY as float[1]/struct, baseY declared before wcslen, phantom (void)/copy/CSE refs.
 void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const unsigned short* text, int flags,
                                  float sx, float sy)
 {

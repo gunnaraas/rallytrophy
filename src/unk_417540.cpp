@@ -116,6 +116,10 @@ struct V24 {
 // Merge review 2026-12-09: the int-bit copies of rate and of the obj+0x14..0x1c position (380 -> 290 with them) are type
 // puns (steering) and were NOT merged; the natural part (ov/o2 scoped per branch, the 0x139c/0x13a0 zero stores after
 // the DIR copy, the split lerp) is merged: 2345 bytes, insdiff --norm 380 -> 320 lines.
+// 2026-12-13 (iteration 130, rung 3b, ~52 compiles, insdiff --norm 535 -> 525 lines, 2345 -> 2339 bytes, orig 2332, 55 hunks vs 57): kept (natural): plain float ph local `ph = F13a0 + (...)/F234; F13a0 = ph - floor(ph)` (-6 bytes, +8 lines alone), record pointer r loaded after the time store (-4 lines), `float up[3] = {0,1,0}` declared before the 0x1394 zero store (-14 lines). Steered variant (scratch/steered.cpp, 512 lines, size unchanged): Erase(first, *(void* volatile*)&last) and a volatile store of hi.z keep the lea/arg loads behind the x87 chain and put the sph int stores right before the call, but the EH state store and sph store order still differ. No effect: px/py/pz decl permutations, REC via E24 indexing, lerp reorderings, DIR memberwise (2345) / r3-r0 subtract (2325 bytes, 541 lines, different code), POS += as scalar adds (2333 bytes but 563 lines), up[] positions. Left: Erase lea/arg hoist (+62/-53), AnimCross/DIR copy (+26/-36), POS.z += operand order.
+// Merge review 2026-12-13: merged all three (2345 -> 2339 bytes, insdiff --norm 320 -> 307 by the merger's count; 312 without ph).
+// ph checked against the original: it also keeps the sum on the FPU, stores it to a float temp and passes the unrounded
+// value to floor; it additionally stores the sum to the member before the call (overwritten after it), which ph lacks.
 void Stage::FUN_00417540(Player* player, int time, int dt)
 {
     int car = *(int*)((BYTE*)player + 0x28);
@@ -172,6 +176,7 @@ void Stage::FUN_00417540(Player* player, int time, int dt)
             F(0x1380, float) = r[2];
             F(0x1370, int) = local30;
             F(0x137c, float) = r[1];
+            float up[3] = { 0.0f, 1.0f, 0.0f };
             F(0x1394, int) = 0;
             *(AnimVec*)&DIR = *(AVec*)&r[3];
             DIR -= *(AVec*)&r[0];
@@ -179,10 +184,6 @@ void Stage::FUN_00417540(Player* player, int time, int dt)
             F(0x13a0, int) = 0;
             F(0x136c, unsigned int) = idx;
             F(0x1374, int) = 1;
-            float up[3];
-            up[0] = 0.0f;
-            up[1] = 1.0f;
-            up[2] = 0.0f;
             DIR *= DAT_004e1348 / DIR.Length();
             AnimCross(up, &F(0x1390, float), &F(0x1384, float));
             if (F(0x13ec, int) == 1) {
@@ -218,10 +219,10 @@ tail:
             }
         }
         f5 = (float)dt * DAT_004e1400;
-        r = REC(cur);
         F(0x1370, int) = F(0x1370, int) + dt;
-        F(0x13a0, float) += (f5 * F(0x23c, float) * rate) / F(0x234, float);
-        F(0x13a0, float) = F(0x13a0, float) - (float)floor(F(0x13a0, float));
+        r = REC(cur);
+        float ph = F(0x13a0, float) + (f5 * F(0x23c, float) * rate) / F(0x234, float);
+        F(0x13a0, float) = ph - (float)floor(ph);
         f5 = f5 * rate + F(0x139c, float);
         F(0x139c, float) = f5;
         if (r[6] < f5) {

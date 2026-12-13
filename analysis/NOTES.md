@@ -2513,3 +2513,23 @@ All six stayed where they were; what is left in each is now pinned down:
 - FUN_004b3470 (16): steered 6-byte variant rebuilt (lead saved); left: u loaded before the freshly stored ap/ac
   values in the dot products.
 - Car::PhysicsStep (51): `float rate = V->rate; float step = V->dt;` locals reach 32 (steering; lead saved).
+
+## Iteration 130 (2026-12-13): leads + a frame-slot study; one exact
+
+- Tri3::Overlap EXACT (from the 4-byte lead). New lever (n), **expression dot vs accumulated-sum dot per call site**:
+  VC6 orders the x87 operands of the products differently for `a.z*b.z + a.y*b.y + a.x*b.x` and for a running
+  sum `s = z; s += y; s += x`; mixing the two per call site fixes x-term orders that commuting cannot (u0 through
+  DotSum, u1/u2 through Dot is the fakematch; the three plane dots through DotSum are natural). The v0 volatile
+  read of the lead was what caused its last load-order hunk.
+- **Frame-slot rule** (study, analysis/SLOTS.md): VC6 ranks frame locals by counted references (def 1, read 1,
+  `+=` 2; no loop weighting; counted after CSE/copy-prop/DSE, before tail merging), packs from the top count down
+  into the first compatible slot, offers dead parameter slots first, and lays new slots out in creation order. The
+  only code-neutral way to add a reference is code duplicated in branches that VC6 merges back (`if (a || b) S;` as
+  `if (a) S; else if (b) S;`). Applied to PrintWide (needs bearing > left > baseY; no code-neutral form found) and
+  to Poll (3 more stale references flip the slots; a twice-written tail is the lead).
+- Stage::FUN_00417540: 2345 -> 2339 bytes, insdiff 320 -> 307: the phase update through `float ph` (the original
+  also keeps the sum on the FPU and passes it unrounded to floor), `r = REC(cur)` after the time store, `up[]`
+  initialised in its declaration.
+- Car::PhysicsStep steered lead 32 -> 25 bytes (one hunk: `this` loaded into edi earlier in the original).
+- No gain: FUN_004b3470 (6-byte lead stays), MenuScreen2A8::FUN_0042a210 (the original loads the whole dword and
+  masks; ours loads the byte).
