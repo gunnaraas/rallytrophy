@@ -42,6 +42,7 @@ inline void SetProjection(RaceDeviceSlots* device, float fov, float nearPlane, f
 }
 
 // Transforms *point by *matrix (row vectors, translation at +0x30) into *result.
+// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define MIRROR_TRANSFORM() \
     __asm mov ecx, point \
     __asm mov edx, matrix \

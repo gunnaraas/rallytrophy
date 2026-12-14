@@ -8,6 +8,7 @@
 struct FileNameView { void* stream; std::string name; };
 static __forceinline const std::string& FName(File* f) { return ((FileNameView*)f)->name; }
 
+struct TriBuf { TriBuf() {} ~TriBuf() {} unsigned short s[4]; };
 template<int N> struct TmpN { TmpN() {} ~TmpN() {} unsigned int r[N]; };
 struct V11 { unsigned int f[11]; };
 struct BStr {
@@ -45,6 +46,8 @@ struct PStr {
 // 2026-12-13 (iteration 123, rung 3b, ~14 compiles): no change kept (still 953/970, 621 diff, 92 insdiff lines). Tried: for(i=0,p=idx;...) without the ntris guard, mesh ntris store hoisted before the loops (949, 595 diff but 117 insns), short ntris (967, 642), new unsigned short[ntris*3], one-line and late ntris declarations, idx allocated after tmp, DynamicMesh allocated after tmp (947, 671), Read(t,6): all unchanged or worse. Best partial: unsigned short loop counter j (962, 600 diff, same 92 insns) changes behaviour for ntris > 65535 so not kept. file=ebx/ntris=ebp swap remains.
 // 2026-12-13 (iteration 143, rung 3b, ~12 compiles): `*p++ = t[k]` stores and unsigned compares `t[k] >= (unsigned)nverts` (natural): insdiff --norm 92 -> 65 lines, 954/970, 626 diff bytes (was 953, 621; bytes slightly worse but far fewer differing instructions; remaining hunks are the file=ebx/ntris=ebp swap and its consequences). No effect: t via pointer, short t, unsigned nverts (956, 68), reversed test order (67), `i < ntris` / `0 < n` guards, ntris*3*sizeof(short).
 // 2026-12-13 merge review (iteration 143): the `(unsigned)nverts` compares were NOT kept: the original tests with jge (signed, int promotion of t[k]), the cast gives jae; kept only the `*p++ = t[k]` stores (agent-measured 69 insdiff --norm lines alone).
+// 2026-12-14 (iteration 155, rung 3b, ~36 compiles): the triangle record read into a class temp (TriBuf, same shape as TmpN: ctor/dtor, `tri.s[k]` reads) instead of a plain `unsigned short t[4]` local: stores through p now kill the t loads like the original (word loads for the stores, separate dword&0xffff loads for the compares, no hoisted dword CSE), 954/970 -> 969/970, 626 -> 455 differing, insdiff --norm 71 -> 49 lines; only the file=ebx/ntris=ebp swap and its consequences remain. Plain local, pointer to local array, union/bitfield views, short t, inline compare helper, p via mesh member, `!=`/no-guard loop tests: no gain. A pointer into the vertex scratch (t = (unsigned short*)r) gives 963/970 and 44 lines but shrinks the frame by 8 bytes.
+// 2026-12-14 merge review: kept TriBuf: the original's unwind map has a second destructible local (state 3, parent = the record temp's state 2), so a class temp here is evidence-backed, not steering. 954 -> 969 bytes, 626 -> 455.
 void ModelFile::ReadBatch(File* file, ModelOut* out)
 {
     int mat = FUN_004af230(file);
@@ -54,6 +57,7 @@ void ModelFile::ReadBatch(File* file, ModelOut* out)
     BmfVertex* v = new BmfVertex[nverts];
     unsigned short* idx = (unsigned short*)operator new(ntris * 6);
     TmpN<11> tmp; unsigned int* r = tmp.r;
+    TriBuf tri;
     int i; unsigned int* q;
     if (nverts > 0) for (i = nverts, q = (unsigned int*)v + 5; i > 0; i--, q += 11) {
         file->Read(r, 0x2c);
@@ -62,10 +66,9 @@ void ModelFile::ReadBatch(File* file, ModelOut* out)
     }
     unsigned short* p;
     i = 0; if (ntris > 0) for (p = idx; i < ntris; i++) {
-        unsigned short t[4];
-        file->Read(t, 8);
-        *p++ = t[0]; *p++ = t[1]; *p++ = t[2];
-        if (t[0] >= nverts || t[1] >= nverts || t[2] >= nverts)
+        file->Read(tri.s, 8);
+        *p++ = tri.s[0]; *p++ = tri.s[1]; *p++ = tri.s[2];
+        if (tri.s[0] >= nverts || tri.s[1] >= nverts || tri.s[2] >= nverts)
             throw file_error(FName(file), *(std::string*)&BStr("BMF batch chunk failed due to illegal vertex index"));
     }
     *(short*)((char*)mesh + 0xe) = ntris;

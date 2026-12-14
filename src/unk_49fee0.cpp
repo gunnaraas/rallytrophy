@@ -513,6 +513,7 @@ float AIDriver::FUN_004a0e60(Obstacle* ob, Vec3* unused)
 
 // Transforms *point in place by the 4x4 matrix (row vectors, translation in row 3); the same
 // hand-written x87 block as the sound module's TRANSFORM_POINT, storing back into the point.
+// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define TRANSFORM_IN_PLACE() \
     __asm mov ecx, point \
     __asm mov edx, matrix \

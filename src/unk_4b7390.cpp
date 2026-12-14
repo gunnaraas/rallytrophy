@@ -58,6 +58,7 @@ void Timer::Reset()
     m_start = timeGetTime();
 }
 
+// asm-kept: rdtsc has no VC6 C/C++ form (no __rdtsc intrinsic before VC7).
 // FUNCTION: RALLYTROPHY 0x4b7620
 __int64 Timer::GetCycles()
 {

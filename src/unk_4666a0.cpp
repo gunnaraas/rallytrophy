@@ -286,6 +286,7 @@ inline int FloatToInt(float f)
 }
 
 // Transforms *point by the rotation *matrix (rows 0x10 apart) and adds *trans into *result.
+// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define TRANSFORM_ADD() \
     __asm mov ecx, point \
     __asm mov edx, matrix \

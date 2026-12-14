@@ -396,6 +396,7 @@ public:
 };
 
 // out = point * mtx (rotation rows 0x10 apart) + trans; inline assembler in the original.
+// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define G2_TRANSFORM_ADD() \
     __asm mov ecx, point \
     __asm mov edx, mtx \

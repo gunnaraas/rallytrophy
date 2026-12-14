@@ -21,6 +21,7 @@
 // Work group S7: particle emission (0x469a20) and tyre tracks (0x46a000).
 // Transforms the vector `in` by the 3x3 rows at `mat` and adds `trans` (body frame to world), as the inline
 // matrix multiply of the original does (same macro as unk_47c460.cpp).
+// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define BODY_TRANSFORM() \
     __asm mov ecx, in \
     __asm mov edx, mat \

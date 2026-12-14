@@ -17,7 +17,8 @@ _Updated 2026-12-14 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 |---|---|---|
 | Byte-exact | 2019 / 2085 (96.83%) | 595,054 / 742,384 (80.15%) |
 | &nbsp;&nbsp;of which C++ | 1987 / 2085 (95.30%) | 559,040 / 742,384 (75.30%) |
-| &nbsp;&nbsp;of which inline assembly (to convert) | 32 | 36,014 |
+| &nbsp;&nbsp;of which C++ around the original's own inline assembly (kept) | 29 | 33,727 |
+| &nbsp;&nbsp;of which inline assembly (to convert) | 3 | 2,287 |
 | Written, not yet exact | 66 | 147,330 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 

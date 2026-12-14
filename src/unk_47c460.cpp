@@ -101,6 +101,7 @@ inline void Scale(Vec3& a, float k)
 }
 
 // local point -> world: point * rotation (rows at matrix) + trans, a hand-written x87 block in the original
+// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define TRANSFORM_POINT() \
     __asm mov ecx, point \
     __asm mov edx, matrix \
@@ -180,6 +181,7 @@ static const float SPEED_SCALE_C = 1.0f / 35.0f;             // 0x4e23a4
 
 // Same block as X87XformT (include/x87_xform.h); kept only for SpawnCoreC, where the helper call schedules differently.
 // Transforms the vector in ECX-load order by the 3x3 rows at ptr EDX and adds the vector at EBX.
+// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define BODY_TRANSFORM() \
     __asm mov ecx, in \
     __asm mov edx, mat \

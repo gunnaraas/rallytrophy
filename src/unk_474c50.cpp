@@ -232,6 +232,7 @@ void SnowFall::InitParticles()
 }
 
 // out = a x b, a hand-written x87 block in the original (operands in stack slots)
+// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define CROSS() \
     __asm mov ecx, ca \
     __asm mov edx, cb \

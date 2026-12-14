@@ -767,6 +767,8 @@ extern float DAT_004e1348, DAT_004e27c0;
 // 2026-12-13 (iteration 137, rung 3b, ~8 compiles): unchanged 2612 / 1309 / insdiff --norm 100. Tried without gain: dir/dir2 declaration order, index/phase order, spare 8-byte locals before pts or after w (dropped as unused, no frame change), sl as one expression x,z,y (179 insns raw, same bytes), seg2 = At(index + 2) moved after segLen (2620 bytes, worse). Left: unchanged leads (y*y terms of sl/len2 folded, frame 8 bytes, k1 in memory).
 // 2026-12-14 (iteration 146, rung 3b, ~35 compiles): vel2 = struct copy of body->velocity (`*(Vec3*)body->velocity`, int moves like the original), fwd kept as x,z,y member stores (a struct copy of fwd is worse: x,y,z order): insdiff --norm 100 -> 94, differing 1309 -> 1287, size 2612 unchanged; everything before the sl sum now matches. Tried without gain: vel2/fwd/vel ctor forms (2576-2604 bytes, 227+ lines), do-while loop shape (identical), unkd4 = AsSlot(operator- result) Vec3Slot struct assign (89 lines but 2608 bytes, 1289 differing, extra lea base for the stores; unkc8/unk60 the same way worse), sl as float segLen only (101), sideways = unk48 struct copies (102-108), lateral store order, unk48.y late, unk28/seg2/k1 placement, spline t store order (no change). Left: y*y terms of sl/len2 (the same fold also keeps dir2 below pts/w in the frame), sl dups before t.
 // Merge review 2026-12-14 (iteration 146): `Vec3 vel2 = *(Vec3*)body->velocity;` kept as the file's existing float[3]-as-Vec3 view idiom (26 such casts here); the clean fix is typing CarBody::velocity as a 3-float struct in the shared headers (about 30 uses, not done).
+// 2026-12-14 (iteration 155, rung 3b, ~34 compiles): u2 as one expression `(u - 1.0f) * segLen * f2` (same association): 2612 -> 2616 bytes (orig 2631), insdiff --norm 94 -> 92, differing 1287 -> 1319 (the 4-byte shift moves later code; the else arm now only differs in scheduling). Tried without gain: the join fold of the y*y terms is the whole size gap (-10 bytes each in sl and len2): it only breaks when ONE path stores y as an int (`*(int*)&dir.y = 0` in the loop alone keeps both sums, insdiff 99, but VC6 shares one `xor ecx,ecx` for the two int zeros where the original has immediates; volatile float, float*, forceinline ZeroY, zeros placed after acc/ls0, no zero on either path: all fold or worse); CopyXZ for the pre-loop dir2 (identical), lateral.z via double (identical), else-arm unk48.x operand orders/`m = unk80` first/pointer read (canonicalised or 123 lines), SetV in x,z,y order for unkc8 (identical), sideways.x = unk48.x - pos.x with z copied (2604/104: z stays on the FPU via fst, original int-copies it), `double segLen` (QWORD spill, 1881), (u-1)*(segLen*f2) (2620/1292/92, re-association), 1-3 initialised unused locals (lever s: no effect). Left: y*y terms, t dups (`fld st(0); fld st(1)`, fstp+fld before the compare), lateral.z fst vs fstp+fld, sideways z int copy, unkc8 store order x,z,y.
+// 2026-12-14 merge review: kept the one-expression u2 (same association as the two statements): size 2612 -> 2616 toward 2631, insdiff 94 -> 92; differing bytes 1287 -> 1319 only from the 4-byte shift. The loop-only int pun on dir.y/dir2.y (y*y terms back) is steering and was not kept.
 float AIDriver::FUN_0049d970()
 {
     Vec3Slot sideways;
@@ -920,8 +922,7 @@ float AIDriver::FUN_0049d970()
         unk14c.x = spline->Eval(pts[0].x, pts[1].x, pts[2].x, pts[3].x);
         unk14c.z = spline->Eval(pts[0].y, pts[1].y, pts[2].y, pts[3].y);
     } else {
-        float u2 = (u - 1.0f) * segLen;
-        u2 = u2 * f2;
+        float u2 = (u - 1.0f) * segLen * f2;
         spline->t = u2;
         spline->t2 = u2 * u2;
         spline->t3 = u2 * u2 * u2;

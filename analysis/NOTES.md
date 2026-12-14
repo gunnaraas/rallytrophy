@@ -2876,3 +2876,23 @@ All six stayed where they were; what is left in each is now pinned down:
   dot product without evidence; ReadBatch 626 -> 619 with a count-down loop and p[-3] reads).
 - tools/vc6.sh: from inside a distrobox without Wine (the desktop app's `claude` box), hop to the host with
   distrobox-host-exec and enter rt-vc6.
+
+## Iteration 155 (2026-12-14): ReadBatch to 1 byte of the original size; the original's own asm is kept
+
+- Decision (2026-12-14, the user asked for the most accurate, research-useful decompilation and left the open questions
+  to me): assembly the original developers wrote by hand stays assembly. Tag `// asm-kept: <evidence>` above the
+  `#define` or `// FUNCTION:` marker; progress.py counts those functions as "C++ around the original's own inline
+  assembly (kept)" (29), apart from "inline assembly (to convert)" (3: md5 _emit 0x47fd00, static-init stubs
+  0x48f100/0x48f120). Rule written into AGENTS.md. Tagged: the 27 x87 transform/cross macros, ViewObject's cross,
+  Get/SetFpuControlWord (fstcw/fldcw), Timer::GetCycles (rdtsc), the DirectInput8Create import thunk.
+- outOfMemory (0x50216c): one data object, so no second file-local static in unk_4ab910.cpp (it would be a different
+  object). Merging unk_4aaca0.cpp with unk_4ab910.cpp would be the accurate form only if they are one original TU;
+  FUN_004ab910 changing size under the static argues against it. Left open as a lead.
+- ModelFile::ReadBatch: the triangle record read into a class temp (`TriBuf`, empty ctor/dtor like TmpN). Evidence:
+  the original's unwind map has a second destructible local (state 3, parent = the record temp's state 2).
+  954 -> 969 bytes (original 970), 626 -> 455; the file/ntris ebx/ebp swap remains.
+- SweepQuery::Cast: the x-first dot product spelling makes VC6 emit the original's z-first load order. 470 -> 466.
+  Remaining: `first` weighs more than this/begin/org in the register ranking.
+- AIDriver 0x49d970: u2 as one expression, 2612 -> 2616 (original 2631). The size gap is the two folded y*y terms;
+  only an int pun on one path brings them back (steering).
+- U40A850Body 0x41d7d0, MeshSetLoader::Load: no gain (no real address-taking source for ntris; idx/s slot tie).

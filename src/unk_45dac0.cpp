@@ -16,6 +16,7 @@ void BarycentricWeights(const SunVertex* a, const SunVertex* b, const SunVertex*
                         Vec3* weights); // 0x4b3470
 
 // Transforms *point by *matrix (row vectors, translation at +0x30) into *result.
+// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define SUN_TRANSFORM() \
     __asm mov ecx, point \
     __asm mov edx, matrix \

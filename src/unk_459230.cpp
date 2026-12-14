@@ -12,6 +12,7 @@ void FUN_0048e660_plain();          // the folded empty function 0x48e660
 static DrawContext s_context;       // 0x508dc8
 
 // Transforms *in by the 3x3 rows at *mat and adds *trans into *out (inline matrix multiply).
+// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define ENV_TRANSFORM() \
     __asm mov ecx, in \
     __asm mov edx, mat \

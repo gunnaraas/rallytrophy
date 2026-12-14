@@ -5,6 +5,7 @@
 #include "unk_45de90.h"
 
 // Transforms *in by the 3x3 rows at *mat and adds *trans (body frame to world) into *out.
+// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define LIGHT_TRANSFORM() \
     __asm mov ecx, in \
     __asm mov edx, mat \

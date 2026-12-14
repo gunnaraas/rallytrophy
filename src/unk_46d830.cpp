@@ -322,6 +322,7 @@ void CarRain::Update(float dt)
 
 // Transforms *point by *matrix (row vectors, translation in row 3) into *result: the original's
 // hand-written x87 block (also used by the sound module); pointer locals are reloaded into registers.
+// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define CAR_TRANSFORM_POINT() \
     __asm mov ecx, point \
     __asm mov edx, matrix \

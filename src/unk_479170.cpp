@@ -237,6 +237,7 @@ static const float C1_SPEED_LO = 5.0f, C1_SPEED_HI = 40.0f;   // 0x4e2194, 0x4e2
 static const float C1_SLIP2_LO = 4.0f, C1_SLIP2_HI = 35.0f;   // 0x4e219c, 0x4e21a0
 
 // local point -> world: point * rotation (rows at matrix) + trans, a hand-written x87 block in the original
+// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define TRANSFORM_POINT() \
     __asm mov ecx, point \
     __asm mov edx, matrix \

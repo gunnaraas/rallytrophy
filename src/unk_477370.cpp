@@ -232,6 +232,7 @@ static const float kSpeedLo = 12.0f, kSpeedHi = 40.0f; // 0x4e20ac, 0x4e20b0
 static const float kLatLo = 10.0f, kLatHi = 40.0f;     // 0x4e20b4, 0x4e20b8
 
 // local point -> world: point * rotation (rows at matrix) + trans, a hand-written x87 block in the original
+// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define TRANSFORM_POINT() \
     __asm mov ecx, point \
     __asm mov edx, matrix \

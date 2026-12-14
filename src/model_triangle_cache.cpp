@@ -341,6 +341,7 @@ void MeshList::Insert(const MeshModel* mesh, float radius)
 unsigned int dat_00577bc4;
 unsigned short dat_00577bc0;
 
+// asm-kept: fldcw has no VC6 C/C++ form (_controlfp is a CRT call, not this instruction).
 // FUNCTION: RALLYTROPHY 0x4a7d90
 // original: FUN_004a7d90 (SetFpuControlWord)
 void SetFpuControlWord(unsigned short control)
@@ -348,6 +349,7 @@ void SetFpuControlWord(unsigned short control)
     __asm fldcw control
 }
 
+// asm-kept: fstcw/fldcw have no VC6 C/C++ form (_controlfp is a CRT call, not these instructions).
 // FUNCTION: RALLYTROPHY 0x4a7da0
 // original: FUN_004a7da0 (GetFpuControlWord)
 unsigned short GetFpuControlWord()

@@ -190,6 +190,7 @@ struct G_Car {
 };
 
 // Transforms the vector `in` by the 3x3 rows at `mat` and adds `trans` (the inline matrix multiply of the original).
+// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define G_TRANSFORM_ADD() \
     __asm mov ecx, in \
     __asm mov edx, mat \
@@ -232,6 +233,7 @@ struct G_Car {
     __asm fstp dword ptr [eax+8] \
     __asm fstp dword ptr [eax+4]
 // The same multiply with the translation row inside the matrix (+0x30..0x38).
+// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define G_TRANSFORM() \
     __asm mov ecx, in \
     __asm mov edx, mat \

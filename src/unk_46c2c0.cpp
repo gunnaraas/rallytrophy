@@ -37,6 +37,7 @@ static const float kMinLoad = 0.01f;   // 0x4e1edc
 static float Pacejka(float x, float B, float C, float D, float E);
 // x87 transform of the vector *point by the 3x3 part of *matrix (row vectors) plus *trans, written to *result; the
 // original is hand-written assembler whose pointer operands live in stack locals.
+// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define WHEEL_XFORM_ADD() \
     __asm mov ecx, point \
     __asm mov edx, matrix \
@@ -79,6 +80,7 @@ static float Pacejka(float x, float B, float C, float D, float E);
     __asm fstp dword ptr [eax+8] \
     __asm fstp dword ptr [eax+4]
 // The same without a translation, outputs stored x, y, z.
+// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define WHEEL_XFORM() \
     __asm mov ecx, point \
     __asm mov edx, matrix \

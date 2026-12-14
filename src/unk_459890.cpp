@@ -170,6 +170,7 @@ typedef char ContactView_check7[CV_OFFSET(hood) == 0x1f68 ? 1 : -1];
 typedef char ContactView_check8[CV_OFFSET(brake) == 0x133c ? 1 : -1];
 // Transforms the vector `in` by the 3x3 rows at `mat` and adds `trans` (body frame to world), as the inline
 // matrix multiply of the original does (same macro as unk_469630.cpp).
+// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define BODY_TRANSFORM() \
     __asm mov ecx, in \
     __asm mov edx, mat \
@@ -212,6 +213,7 @@ typedef char ContactView_check8[CV_OFFSET(brake) == 0x133c ? 1 : -1];
     __asm fstp dword ptr [eax+8] \
     __asm fstp dword ptr [eax+4]
 // The same multiply with the translation in the matrix itself (+0x30..0x38).
+// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define MATRIX_TRANSFORM() \
     __asm mov ecx, in \
     __asm mov edx, mat \

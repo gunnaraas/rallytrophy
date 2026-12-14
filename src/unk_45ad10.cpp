@@ -393,6 +393,7 @@ struct W5_Car {
 // ---- W6 helpers ----
 // x87 transforms of a vector by the body matrix, as in the original (hand-written assembler, operands in
 // stack locals): same macros as the Wheel file.
+// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define W6_XFORM_ADD() \
     __asm mov ecx, point \
     __asm mov edx, matrix \
@@ -434,6 +435,7 @@ struct W5_Car {
     __asm fstp dword ptr [eax] \
     __asm fstp dword ptr [eax+8] \
     __asm fstp dword ptr [eax+4]
+// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define W6_XFORM() \
     __asm mov ecx, point \
     __asm mov edx, matrix \
@@ -468,6 +470,7 @@ struct W5_Car {
     __asm fstp dword ptr [eax] \
     __asm fstp dword ptr [eax+4] \
     __asm fstp dword ptr [eax+8]
+// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define W6_XFORM_ROW() \
     __asm mov ecx, point \
     __asm mov edx, matrix \
@@ -794,6 +797,7 @@ struct W7_Stage {
 };
 
 // Transforms *point by the rotation *matrix (rows 0x10 apart), adds *trans and stores the result in *result.
+// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define W7_TRANSFORM_ADD() \
     __asm mov ecx, point \
     __asm mov edx, matrix \
@@ -836,6 +840,7 @@ struct W7_Stage {
     __asm fstp dword ptr [eax+8] \
     __asm fstp dword ptr [eax+4]
 // The same with the translation row of the matrix (matrix+0x30) instead of *trans.
+// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define W7_TRANSFORM() \
     __asm mov ecx, point \
     __asm mov edx, matrix \
@@ -878,6 +883,7 @@ struct W7_Stage {
     __asm fstp dword ptr [eax+4]
 
 // out = a x b of the three-float vectors (inline assembler in the original: the operands are loaded from the stack).
+// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define W7_CROSS() \
     __asm mov ecx, a \
     __asm mov edx, b \

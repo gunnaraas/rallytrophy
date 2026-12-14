@@ -35,6 +35,7 @@ struct ViewVector {
     float x, y, z;
 };
 
+// asm-kept: the cross product is the original's hand-written x87 block (fsubp st(5) schedule; same as W7_CROSS).
 // FUNCTION: RALLYTROPHY 0x4b78f0
 // original: FUN_004b78f0
 void ViewObject::UpdateBasis()
