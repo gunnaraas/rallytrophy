@@ -2984,3 +2984,9 @@ All six stayed where they were; what is left in each is now pinned down:
 - 3 Sonnet (smaller rounds, token pacing): RainEffect::Update, ColBody::Collide, ConvertImageFormat: no gains, history
   lines only. ConvertImageFormat: the FUN_004ab910 levers (indexed reads, direct width*height) do not transfer; the
   open lead is the ebx/ebp zero/src register swap (reference-count rank).
+
+## Iteration 163 (2026-12-14)
+
+- SweepSphereEdge: per-field `e.x -= va.x; ...` after the member-wise copy (one spelling for the block, the
+  original's per-field shape): 83 -> 77, size exact. AIDriver 0x49ffa0, LoadSoundFiles: no gains (history lines);
+  LoadSoundFiles' open leads all need a new technique (single dtor tail with f/f2 in separate slots).

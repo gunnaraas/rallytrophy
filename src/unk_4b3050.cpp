@@ -302,15 +302,21 @@ static __forceinline bool SmallestRoot(float a, float b, float c, float& u)
 // 2026-12-09 (rung 3, ~45 compiles, no change kept; insdiff --norm 16 lines, 83 bytes): in the original the x of e/w is folded (`fld b.x; fsub a.x`, no x copy) while y/z are copied then subtracted; the same-shape forms (copy then per-field `-= a[i]`, either order, interleaved e/w, ctor/operator- forms) give 77 at best (hand-written per-field subtracts), copies-before-subtracts matches e's first 18 lines but loses the w.x fold (1037 bytes), ctor forms shrink to 1009-1021. Prologue scheduling (mov ecx,[b+4] after the first fsub) is unmoved.
 // 2026-12-09 (rung 9, 1 compile, no change kept; 1.00 at 0x4afa40, class changed): the 1.00 prologue (first ~36 lines: b before a, e/w copies, `mov ecx,[b+4]` after the first fsub) is byte-identical to 1.01, so the prologue scheduling is not what the developers edited and 1.00 adds no layout hint for it. The 1.00 -> 1.01 edit is the dot product w.e (ew): 1.00 computes it right after w (`fst w.z; fmul e.z ...`, left on the x87 stack across wd/ww/ed/ee) and tests |side| later; 1.01 moves ew into the non-parallel branch. Our source already has the 1.01 form; the 1.00 form (ew hoisted above wd) compiles to a spilled ew and the same prologue diff, so it only confirms the prologue is independent of ew.
 // 2026-12-13 (iteration 140, rung 3b, ~330 compiles incl. 720-variant sweep): 83 stays (1029 = original). Found: the prologue/EH-store schedule diff is driven by WHERE the `t = 0.0f` store sits in the first basic block. With `float t = 0.0f;` anywhere before `dd` (and after e/w) the first 25 instructions match the original exactly (the early store takes the slot that moves `mov [esp+4c],1` after the first fsub), but the store itself is then scheduled early (extra `mov [t],0` beside the EH store, missing late one; 201 bytes incl. slots). After dd (current) the store is late as in the original but the prologue is the old diff. All 720 orderings of wd/ww/ed/ee/dd/t: current best. Also inert: 1-8 extra initialised int/float locals (lever s), POD P3 for e/w (835), p declared at top (582), separate tc temp for the cylinder root (639), e/w bind/decl/statement orders, x-first per-field forms. Lead: need an early IR node that sinks to the original's late `mov [t],0` slot (a phantom node with no instruction of its own).
+// 2026-12-14 (iteration 163, rung 3b, ~14 compiles): 83 -> 77 differing bytes (size 1029 = original, insdiff --norm still 16 lines): kept per-field `e.x -= va.x; ...` / `w.x -= va.x; ...` after the member-wise copy (natural). No change: e copied after the va/vd bindings (b-first), t = 0 right after `side` (584 bytes), k temp for b2 (681), c2 factored as ee*(r*r-ww) (508), (1.0f/ee) multiply (342), dir[i] read through vd (101), x-first per-field e/w (844, size 1013). Slots ee/side/b2/t still 0x60/0x58/0x54/0x64 vs original 0x54/0x58/0x64/0x60 (b2 outranks ee by count); left: prologue schedule + those slots.
+// 2026-12-14 merge review: kept. e and w are already copied member-wise, so the per-field subtract keeps one spelling for the whole block (no operator mix), and it matches the original's per-field shape (x folded, y/z copied then subtracted); not a reschedule-only spelling.
 char __cdecl SweepSphereEdge(float* org, float* dir, float r, float* a, float* b, float* tBest, float* hit)
 {
     const ScenePoint& va = *(ScenePoint*)a;
     const ScenePoint& vd = *(ScenePoint*)dir;
     ScenePoint e, w;
     e = *(ScenePoint*)b;
-    e -= va;
+    e.x -= va.x;
+    e.y -= va.y;
+    e.z -= va.z;
     w = *(ScenePoint*)org;
-    w -= va;
+    w.x -= va.x;
+    w.y -= va.y;
+    w.z -= va.z;
     float wd = w.x * dir[0] + w.y * dir[1] + w.z * dir[2];
     float ww = w.z * w.z + w.y * w.y + w.x * w.x;
     float ed = e.x * dir[0] + e.y * dir[1] + e.z * dir[2];
