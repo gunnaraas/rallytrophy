@@ -478,9 +478,12 @@ inline float G2_PassFloat(float v)
 
 inline void G2_NormalizeZXY(float* p)
 {
-    float s = p[2] * p[2];
-    s = p[0] * p[0] + s;
-    s = p[1] * p[1] + s;
+    float z = p[2];
+    float y = p[1];
+    float x = p[0];
+    float s = z * z;
+    s = x * x + s;
+    s = y * y + s;
     float inv = 1.0f / (float)sqrt(s);
     p[0] *= inv;
     p[1] *= inv;
@@ -520,6 +523,8 @@ inline float G2_NormLen(float* p)
 // 2026-12-06 merge review: view 6 spells its rows uniformly as &V->matrix[0/4/8] (404 norm lines); the agent's `row0 = matrix` (the local alias) with rows 1-2 via V->matrix gave 402, and all three via the local alias 710.
 // 2026-12-08 (iteration 81, ~70 compiles): 406 -> 324 insdiff lines, 2473 -> 2042 differing bytes, size 3493. Prologue and zone-block asm operands now match: `matrix` declared before `V->dt = dt` (keeps the dt slot [ebp+8] free for the first asm operand local `trans`, as in the original), trans/mtx/point/result declared in that order, zoneFov read before the camPos copies, look-at tail rows via the `matrix` local. No effect: renaming matrix/pos, V->pos instead of pos, trace/cam declaration order (trace late gives cam=esi). Open: zoneFov should be fld/fstp (x87) not an int copy; chase block cam=ebx/trace=esi (trace lea after the loop); local.z/y sphere/d x87 order.
 // 2026-12-08 (iteration 83, ~85 compiles): insdiff --norm 324 -> 311 lines, 2042 -> 1461 differing bytes, size 3493 -> 3497. Kept: G2_Normalize takes the length first (`float len = sqrt(..); float inv = 1.0f / len;`, 324 -> 313) and `V->trace.sphere = &sph` through V (the original stores it via edi+0x24c, not esi; 313 -> 311, 2041 -> 1461 bytes). No effect or worse: zoneFov through accessor/chained store/double/neg/fabs forms (the original's fld/fstp temp never appears), trace declared late or at 8 other points, trace local removed (338), V->trace.Erase args (311 but +6 bytes), member-wise boxMin/boxMax (378), cam as reference, hit.y via cam, commuted/reordered normalise multiplies in view 6 (original keeps inv in st0 for the first multiply: fst/fmulp; still open), chase cam=ebx/trace=esi register swap still open.
+// 2026-12-13 (iteration 133, rung 3b, ~78 compiles): insdiff --norm 269 -> 171 lines, 1461 -> 1221 differing bytes, size 3497 -> 3491 (orig 3489). Kept: look-at builds row2 from float components and subtracts pos like view 6 (rows via V->matrix), its crosses name the live locals (G2_CROSS_OF(row0, row2, up) with up = worldUp, G2_CROSS_OF(row1, row0, row2): 258 -> 213, -6 bytes); G2_NormalizeZXY reads x/y/z into locals (the original loads z, y, x); view 7 asm operands declared trans, mtx, point, result like the other blocks (fixes the int-register rotation of view 7's tail and view 6's head: 213 -> 193); view 8 crosses declare b, a, dst (the original's lea/store order: -> 185); view 6's first branch copies up into its own asm operand `a` (the original stores it inside the branch: -> 171). No effect: c += p0 member-wise or through references (c.y/c.z still p0-first), view 7 struct copy / V->matrix memcpy, nearPlane before the memcpy, matrix local removed (pure CSE, identical), G2_Normalize as inv * p[i] / unnamed reciprocal / double len / NormLen (the original's `fst inv; fmul st,st(1)` x-held form never appears; component locals in G2_Normalize: 232-243), trace declared after the loop with Erase args via V (187-215, +6 bytes: box stores go through lea; member-wise box stores give direct [reg+0x14] but 242-318), cam replaced by V->camPos / fewer cam references (cam stays esi, trace ebx). Leads: `V->nearPlane = G2_kNearRigid` moved before the view 6 row pointers gives 167 lines (view 6 head matches) but +1 byte and 1380 bytes; a one-use `float nearPlane` in view 7 gives 205 at the earlier base. Frame: `this` now ranks below the three asm-operand slot groups (ours -0x10, original -0x1c; mtx/b/point groups shifted by 4), ~45 instructions.
+// Merge review 2026-12-13: view 6's `const float* a = up;` (a one-use copy of a pointer local) is steering in a non-exact function and was reverted (185 lines, per the agent); the rest is kept.
 #define V ((G2_View*)this)
 void ViewManager::FUN_00456b10(float dt)
 {
@@ -693,18 +698,18 @@ void ViewManager::FUN_00456b10(float dt)
             f[1] = 0.0f;
             f[2] = 1.0f;
             {
-                float* dst = &rows.m[0];
                 const float* b = f;
                 const float* a = &n.x;
+                float* dst = &rows.m[0];
                 G2_CROSS();
             }
             rows.m[4] = n.x;
             rows.m[5] = n.y;
             rows.m[6] = n.z;
             {
-                float* dst = &rows.m[8];
                 const float* b = &rows.m[4];
                 const float* a = &rows.m[0];
+                float* dst = &rows.m[8];
                 G2_CROSS();
             }
             ((G2_Matrix*)matrix)->Concat(rows);
@@ -716,9 +721,9 @@ void ViewManager::FUN_00456b10(float dt)
             G2_Body* body = V->car->body;
             G2_P3 q = *(G2_P3*)CameraTable::presets[7].position;
             const float* trans = (const float*)&body->pos;
+            const float* mtx = body->matrix;
             const float* point = (const float*)&q;
             float* result = pos;
-            const float* mtx = body->matrix;
             G2_TRANSFORM_ADD();
             memcpy(matrix, body->matrix, sizeof(V->matrix));
             V->nearPlane = G2_kNearMount;
@@ -765,29 +770,24 @@ void ViewManager::FUN_00456b10(float dt)
         pos[0] = V->camPos.x;
         pos[1] = V->camPos.y;
         pos[2] = V->camPos.z;
-        float* row0 = &matrix[0];
-        float* row1 = &matrix[4];
-        float* row2 = &matrix[8];
-        *(Vec3*)row2 = V->target;
-        float up[3];
-        up[0] = 0.0f;
-        up[1] = 1.0f;
-        up[2] = 0.0f;
-        *(Vec3*)row2 -= *(Vec3*)pos;
+        float* row0 = &V->matrix[0];
+        float* row1 = &V->matrix[4];
+        float* row2 = &V->matrix[8];
+        row2[0] = V->target.x;
+        row2[1] = V->target.y;
+        row2[2] = V->target.z;
+        float worldUp[3];
+        worldUp[0] = 0.0f;
+        worldUp[1] = 1.0f;
+        worldUp[2] = 0.0f;
+        row2[0] -= pos[0];
+        row2[1] -= pos[1];
+        row2[2] -= pos[2];
         G2_Normalize(row2);
-        {
-            float* dst = row0;
-            const float* b = row2;
-            const float* a = up;
-            G2_CROSS();
-        }
+        const float* up = worldUp;
+        G2_CROSS_OF(row0, row2, up);
         G2_NormalizeZXY(row0);
-        {
-            float* dst = row1;
-            const float* b = row0;
-            const float* a = row2;
-            G2_CROSS();
-        }
+        G2_CROSS_OF(row1, row0, row2);
     }
 finish:
     V->nearPlane = G2_kNearMount;

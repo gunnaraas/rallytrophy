@@ -2569,3 +2569,18 @@ All six stayed where they were; what is left in each is now pinned down:
   (original loads demo into ecx, zero in eax), likely shifting the scratch rotation of later hunks.
 - ParallelShadow::RasteriseObject: a volatile m[12] += h (h memory-homed) gives 1372 bytes / 20 lines (lead
   saved); an extra pre-CSE read of mesh flips the mesh register to the original's.
+
+## Iteration 133 (2026-12-13): six least-tried functions; four natural gains, no exact
+
+- ViewManager::FUN_00456b10: 269 -> 185 insdiff lines, 1461 -> 1259 differing, 3497 -> 3491 bytes (orig 3489).
+  The asm-macro operand locals follow the original's load/store order when declared in that order (lever l on
+  inline-asm operands): view 7 trans, mtx, point, result; view 8 b, a, dst. G2_NormalizeZXY reads z, y, x into
+  locals. The look-at block builds row2 component-wise like view 6. The agent's one-use `a = up` copy in view 6
+  (-14 lines) was reverted at merge as steering.
+- StageSoundLoader::LoadSoundFiles: indexing `src[i]` instead of stepping `src++` swaps this/i into the original's
+  ebp/ebx (192 -> 116 lines; size 1837 -> 1841, the cloned path-dtor early return is the rest).
+- TraceNodeSweep: p computed inside the `cnt != 0` block plus a scripted 360-order declaration sweep: 123 -> 111.
+- RespBody::Respond: `depth > limit` and a separate `k = k + invInertia` statement: 684 -> 655. The original has
+  a fourth hidden Vec3 return temp (frame 0xc larger).
+- TriClosest4b: the s/t slots are swapped by web count (24 t defs vs 19 s); needs a code-neutral +1 s reference.
+- CarRain::CarRain: ours hoists `new CarDrop[count]` above the member stores; the original keeps it after them.

@@ -106,6 +106,7 @@ struct SndPath {
 // 2026-12-05 (rung 10, dead-log pass): 1.00 logs 'Load pacenotes' (after the two clears), 'Loading pacenotes' (after the magic/version check) and 'load soundfile %s' with path.c_str() (before the .spf Exists). Restored here: identical code (1837/814). Plain std::string (+=, =) with the three logs: sites 2-3 append and 7-8 _Eos inline (1973/1417). Any 3 extra inline expansions (e.g. an inline getter for DAT_0056b0b0 at its 3 sites) give the original's exact string call pattern (append(s,n) out of line twice, _Grow/_Eos calls up to .spf, _Eos inline in the loop; nested phase 2 needs 4, the return-path dtor counts one) at 1818 bytes, but ebx/ebp stay swapped and the `this` spill slot is missing (ebx/ebp-swapped diff 330 lines vs 314 here): not kept.
 // 2026-12-08 (k1): inline getter Snd() for DAT_0056b0b0 (3 sites, the three-extra-inline-calls lever) closes the size gap: 1822 == 1822 bytes, 807 differing (register swap ebx/ebp unchanged). No effect: decl-order permutations of the 4 int locals, shared zero local, i hoisted, count2 in the loop test, pointer/char* NpfRec steppers (1822/807 or worse), extra zero inits (+4..+8 bytes). NOT MERGED (merge review 2026-12-08): the one-use Snd() accessor is steering in a non-exact function (same ruling as Car::LoadTextures' MaterialOf); keep it as the size lever for when the ebx/ebp swap is solved.
 // 2026-12-09 (rung 2, w6): base without Snd() stays 1837/1822, 814 differing, insdiff --norm 194. Snd() getter would give 1822 size-exact/190 lines (steering, not kept). ~45 compiles, none better than 194: NpfRec cursor forms (r++ in for/body, pointer loop test, recs[i] via AT field, id* local), loop bound via AT(0x24cc) (201), Read straight into the member field (273), phase 2 nested in if(Exists) (1791 bytes, 170 lines but shrinks the frame: f/f2 share a slot, not the original), src via AT(0x24d4)[i] (207), hoisted i/tmp/count, AppendA npos-first, this alias, Vector3/float[3] members, clear-order swap, extra AT(4) read in loop. Left: ebx(this)/ebp(zero,i) swap, NpfRec +0x20 base bias, early-return epilogue.
+// 2026-12-13 (iteration 133, rung 3b, ~42 compiles): indexing the SoundSource array (`src[i]`, AddSource(&src[i])) instead of the src++ stepper fixes the ebx(this)/ebp(i) swap: insdiff --norm 192 -> 116 lines (size 1841/1822, 985 differing bytes: more bytes, far fewer lines). Left: NpfRec +0x20 base bias, early-return path dtor cloned (+30 bytes; nesting phase 2 in if(Exists) gives 92 lines but 1795 bytes, f/f2 share a slot), AppendA loads npos after strlen (original before, len as memory operand), lea-temp rotation in the Read(&local) pushes. No effect: hoisted stage int (worse, takes a register), shared num buffer (1819 bytes, 217 lines), count2 loop test, Read order swap, p/char* NpfRec forms, AppendA operand forms.
 void StageSoundLoader::LoadSoundFiles()
 {
     int idx, count2, ver, magic;
@@ -163,21 +164,21 @@ void StageSoundLoader::LoadSoundFiles()
         AT(int, 0x24d0) = count2;
         SoundSource* src = new SoundSource[count2];
         AT(SoundSource*, 0x24d4) = src;
-        for (int i = 0; i < AT(int, 0x24d0); i++, src++) {
+        for (int i = 0; i < AT(int, 0x24d0); i++) {
             Vector3 pos;
             f2.Read(&pos, 0xc);
             f2.Read(&idx, 4);
             SfxRec* r = (SfxRec*)(DAT_0056b0c8 + idx * 0x20 + 0x139490);
             path.AssignB("data/soundfx/");
             path.AppendS(r);
-            src->is3D = true;
-            src->loop = true;
-            src->SetSample(DAT_0056b0b0->LoadSample(path.c_str()));
-            src->SetVolume(r->volume * DAT_0050143c / 100);
-            src->SetRange(r->nearDist, r->farDist);
+            src[i].is3D = true;
+            src[i].loop = true;
+            src[i].SetSample(DAT_0056b0b0->LoadSample(path.c_str()));
+            src[i].SetVolume(r->volume * DAT_0050143c / 100);
+            src[i].SetRange(r->nearDist, r->farDist);
             pos.y = pos.y + r->height;
-            src->SetPosition(&pos);
-            DAT_0056b0b0->AddSource(src);
+            src[i].SetPosition(&pos);
+            DAT_0056b0b0->AddSource(&src[i]);
         }
     }
     f2.Close();
