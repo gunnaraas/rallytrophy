@@ -2552,3 +2552,20 @@ All six stayed where they were; what is left in each is now pinned down:
   the reference count; converting it to C++ is the next lead (and is asm-to-convert anyway).
 - No gain: ParallelShadow::Prepare (288 lever-(n) variants, VC6 canonicalises), FUN_004b3470 (lever (n) at both
   dot sites: the load orders never move).
+
+## Iteration 132 (2026-12-13): leads and three rung-3 functions; no exact
+
+- T_56b0b4::Poll (8 bytes, ~300 compiles): x11 really sits in slot 0x10 (the iteration-131 behaviour fix is
+  confirmed). The this / player*20 back-edge reload order follows x11's reference count and the number of calls in
+  cases 1/3, not counts on `this` or the temp (a numbering-dependent tie-break is plausible).
+- Car::PhysicsStep steered 8 bytes: the LengthSq term order does not follow the sum's spelling at all; the drag
+  construction decides it (W5_Set drag: z,y,x; copy-init drag: x,z,y but the edi hoist is lost).
+- Stage::Stage: `void* s = new StSign` (PushBack takes `void* const&`; the original passes &s) reproduces the s/body
+  reloads, 1404 -> 1290 lines, but needs a cast at every use: not merged (lead saved).
+- MenuScreen2A8::FUN_0042a210: a union copy masked with 0xff plus a live GetCaps pointer gives the original
+  `mov ecx,[eax]; and ecx,0xff` sequence; the only way found to keep the pointer live costs one load (lead saved).
+  tools/try_variants.py cannot test variants that add a helper above the target function.
+- RaceSession::FUN_00493650: the first hunk is a hoisted `xor edx,edx` zero register after the m_unk34 store
+  (original loads demo into ecx, zero in eax), likely shifting the scratch rotation of later hunks.
+- ParallelShadow::RasteriseObject: a volatile m[12] += h (h memory-homed) gives 1372 bytes / 20 lines (lead
+  saved); an extra pre-CSE read of mesh flips the mesh register to the original's.
