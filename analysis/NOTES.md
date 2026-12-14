@@ -2863,3 +2863,16 @@ All six stayed where they were; what is left in each is now pinned down:
 - RaceSession::FUN_00493650: three raw fld/fistp asm blocks -> the existing FloatToInt helper (byte-identical; no
   asm left in the body). Lead: the this/view slot swap comes from the exits' extra `view = -1` references.
 - History only: ConvertImageFormat.
+
+## Iteration 154 (2026-12-14): FUN_004abf30 size closed; three agents cut off by the usage limit
+
+- FUN_004abf30: both RLE branches read width before height, the type-9 branch reads img->stride like type 10
+  (no stride local): 2030 -> 2034 = original, 772 -> 478.
+- StageScene::LoadEffect: MatName as `if (!n) n = default; return n;`, river1's m[0]/m[1] stores after the tail
+  stores (independent plain stores): 431 -> 412 lines, 1246 -> 1245.
+- ColModel::ColModel: typed t[k].v[0..2] / tr->n[1] = 1.0f instead of raw int offsets (byte-identical).
+- Stage::Stage, SweepQuery::Cast, ModelFile::ReadBatch: agents stopped at the weekly usage limit; their partial
+  edits were measured and not kept (Stage size 8647 -> 8633 away from 8656; Cast 470 -> 466 only by re-associating a
+  dot product without evidence; ReadBatch 626 -> 619 with a count-down loop and p[-3] reads).
+- tools/vc6.sh: from inside a distrobox without Wine (the desktop app's `claude` box), hop to the host with
+  distrobox-host-exec and enter rt-vc6.

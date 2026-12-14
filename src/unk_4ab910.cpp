@@ -119,6 +119,7 @@ unsigned int* __fastcall FUN_004ab910(ImgW5* img, int)
 // 2026-12-13 (iteration 123, rung 3b, ~65 compiles): format from header[16] as an if/else-if chain instead of switch: 2 more string expansions inline (1900 -> 2030 bytes vs 2034, 829 -> 772 differing, insdiff 158 -> 120; only the two logic_error-copy _Eos calls at sites 2/3 stay out of line). The inline budget follows how many tests precede the throws: 3-6 discarded `if (header[16]==1) {}` after the original switch give 2032/559 (88 lines) and 6 give 2034/110 (62 lines; steering, not kept); a hybrid `if (==16) ... else switch` 764/112; the chain emits jne layout where the original has cmp/je x3 + default first (switch layout), so a natural source with more test nodes AND a switch is still the lead. Not it: preset format + switch, ternary, palette switch as if chain (1175), second switch (2055), case 8, local bpp (int/uchar), uchar/char/bool top and typed `type` local with the extra tests (529, top cl/dl swap stays), file-static string pointer (54 lines, different data object).
 // 2026-12-14 (iteration 144, rung 3b, ~75 compiles): `unsigned char top` with the if-chain format (cl/dl top/type swap gone, insdiff 120 -> 88 lines, 2030 vs 2034, raw differing 772 -> 864), RLE `total` local dropped and w loaded before h in the 0x9 branch (lever u): 2032 bytes/101 lines alone; dropping total in both RLE branches alone gives 2034 bytes/616 differing/110 lines, but the original keeps total (imul esi,edx stored before the top test) and every form that keeps it in both branches lands 118-125 lines; top as `header[17]&32` / bool / header read in place, done+=n placements, palette test as switch, hoisted top/bpp/width reads, format switch (1900 bytes) all no better. Left: total spill in the RLE branches, the two logic_error-copy _Eos calls (2+2 bytes), 0x4abf30 string temps.
 // Merge review 2026-12-14 (iteration 144): NOT merged. The 120 -> 88 line gain needs `total` dropped from the RLE branches (and w/h order differing per branch), but the original computes total (imul, stored before the top test) and differing bytes rose 772 -> 864; `unsigned char top` alone is worse (2028 bytes, 121 lines).
+// 2026-12-14 (iteration 154, rung 3b, ~22 compiles): RLE branches load width before height (`int w=..; int h=..; int total=w*h`) and the 0x9 branch drops its `stride` local (reads img->stride like the 0xa branch): 2030 -> 2034 bytes (size gap closed), 772 -> 478 differing, insdiff 122 -> 112 lines. Not it: top as uchar on this base (2032/786, 99 lines), h*w order, x/done order, 0x9 step/row swap (2025), uchar top via ?: or declared early. Left: total spill/top test (test cl,cl vs cmp reg,ebx) and top/type register swap, format chain layout, two _Eos calls.
 int __fastcall FUN_004abf30(ImgW5* img, int, const char* name)
 {
     File file(name,0xa1);
@@ -169,11 +170,11 @@ int __fastcall FUN_004abf30(ImgW5* img, int, const char* name)
             for (int y=0; y<img->height; row-=stride, ++y) file.Read(row,stride);
         }
     } else if (header[2]==9) {
-        int h=img->height; int w=img->width; int total=w*h;
+        int w=img->width; int h=img->height; int total=w*h;
         int x=0, done=0;
-        unsigned char* row; int step, stride;
-        if (top) { row=img->pixels; stride=img->stride; step=stride; }
-        else { row=img->pixels+(h-1)*img->stride; stride=img->stride; step=-stride; }
+        unsigned char* row; int step;
+        if (top) { row=img->pixels; step=img->stride; }
+        else { row=img->pixels+(h-1)*img->stride; step=-img->stride; }
         while (done<total) {
             int packet=((ImageFileOps*)&file)->ReadByte();
             if (packet&128) {
@@ -182,19 +183,19 @@ int __fastcall FUN_004abf30(ImgW5* img, int, const char* name)
                 unsigned char v=((ImageFileOps*)&file)->ReadByte();
                 for (; n>0; --n) {
                     row[x++]=v;
-                    if (x>=stride) { x=0; row+=step; }
+                    if (x>=img->stride) { x=0; row+=step; }
                 }
             } else {
                 int n=(packet&127)+1;
                 done+=n;
                 for (; n>0; --n) {
                     row[x++]=((ImageFileOps*)&file)->ReadByte();
-                    if (x>=stride) { x=0; row+=step; }
+                    if (x>=img->stride) { x=0; row+=step; }
                 }
             }
         }
     } else if (header[2]==10) {
-        int h=img->height; int w=img->width; int total=w*h;
+        int w=img->width; int h=img->height; int total=w*h;
         int x=0, done=0;
         unsigned char* row; int step;
         if (top) { step=img->stride; row=img->pixels; }

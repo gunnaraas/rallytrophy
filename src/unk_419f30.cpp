@@ -81,6 +81,7 @@ struct LL { float x, y, z; LL() {} ~LL() {} };
 // 2026-12-13 (iteration 135, rung 3b, ~60 compiles): 2394 -> 2389 bytes (orig 2386), 1433 -> 1268 differing, insdiff --norm 279 -> 134 lines. Plain changes: a/c/b read from TR.v[] before `tr = &TR` (so tr gets esi like the original), edge id stored through TR.e[K] (tris reloaded), edge insert `id = next; e->id = id; e->lo = LO; next++; e->hi = HI`. Together they gave the gain (each alone ~0). No gain: size-recompute for the W new[] (nVerts direct, nv copies, W before V, helpers; the -16 hunk), q via local ColVert* va (2386 bytes but 145 lines, wrong fld order), q via pa[] (worse, 181), cursor loop (622), a/b/c orders/unsigned, double kk, prefix-sum loop forms. Left: `float* n = tr->n` early (orig add esi,0x18 before first Sub) is steering; nVerts in edi for prefix loop; W size recompute; first EDGE jmp/reload tail.
 // 2026-12-14 (iteration 146, rung 3b, ~30 compiles): 1268 -> 1242 differing, insdiff --norm 134 -> 124 lines, size 2389 (orig 2386). Natural change: the triOk cursor `to` replaced by `triOk[i] = 1` (drops the early ecx load of the cursor in the filter-loop preheader). No gain: `to` init in the for header / after st,tp / to++ at body end (128), triOk[i] store position, prefix-sum loop forms (while, cnt local, total-n), ey/ez int-copy interleave in the p3 block (scheduler output identical), W size via nVerts member / V via member / LW distinct type (2391, 216 lines) / forceinline NewV helper (138). Left: the -4 frame slot is the CSE'd `nv*16+4` of the second new[] (orig recomputes from edi, no spill); fsub vs int-copy scheduling in the p3/p1 distance blocks; *to-store scheduling after the remap stores.
 // 2026-12-14 (iteration 153, rung 3b, ~40 compiles): 2389 -> 2380 bytes (orig 2386), 1242 -> 761 differing, insdiff --norm 264 -> 251 lines (match.py count). Natural changes: the first verts new[] reads the nVerts member while W keeps the nv copy (the second size stops being CSE'd into a stack temp: the -16 hunk is gone), the prefix-sum loop indexes remap[i] instead of a cur pointer. No gain: member-store group reversed (1254), nt copy for the nTris news, nv in the prefix loop, iz read after ey -= (1130-1269), p3 block int-copy/ex order (identical), q via pa[] (1028), q operand order (identical), TR.e[] in the e fixup (identical), filter loop tp = st + i (1849). Left: orig computes the W size after `xor eax,eax` (scheduling), `*triOk = 1` right after nTris++ (orig keeps the cursor store there), fld vert before fmul n in the plane-distance sum, edge-loop register ranks.
+// 2026-12-14 (iteration 154, rung 3b, ~25 compiles): no byte gain (2380 vs 2386, 761 differing, insdiff --norm 251). Natural cleanup kept (identical output): ColTriRaw.v[] for the tris int stores/reads (no ti[k*16+N] raw offsets), `tr->n[1] = 1.0f`, ti2 alias dropped. No gain: `to` cursor with *to=1 after nTris++ (1637 differing), triOk[i]=1 reordered around nTris++/remap stores (identical or +3), q as const ColVert& (806), q operand order / single-expression sum (identical), wverts via &wverts[a] / reversed lea operands (identical), W local base (1238), table as EdgeEnt* (identical), nv after V (identical), while-form / swapped nVerts++ in the weld loop (identical / 767), iz read after ey -= in the first filter block (788). Left: cursor store timing, fld vert before fmul n, scratch register rotation (orig V size in edx, W size in eax; ours ecx/edx).
 ColModel::ColModel(void* meshp, int)
 {
     ColSrcMesh* mesh = (ColSrcMesh*)meshp;
@@ -164,14 +165,13 @@ ColModel::ColModel(void* meshp, int)
     }
     }
     ColTriRaw* t = (ColTriRaw*)tris;
-    int* ti = (int*)t;
     int k = 0;
     { int i;
     for (i = 0; i < srcT; i++) {
         if (triOk[i] != 0) {
-            ti[k * 16 + 10] = remap[st[i].a] - 1;
-            ti[k * 16 + 11] = remap[st[i].b] - 1;
-            ti[k * 16 + 12] = remap[st[i].c] - 1;
+            t[k].v[0] = remap[st[i].a] - 1;
+            t[k].v[1] = remap[st[i].b] - 1;
+            t[k].v[2] = remap[st[i].c] - 1;
             t[k].id = (short)st[i].obj->kind;
             k++;
         }
@@ -181,7 +181,7 @@ ColModel::ColModel(void* meshp, int)
     memset(remap, 0, nVerts * 4);
     { int i;
     for (i = 0; i < nTris; i++) {
-        int a = ti[i * 16 + 10], b = ti[i * 16 + 11], c = ti[i * 16 + 12];
+        int a = t[i].v[0], b = t[i].v[1], c = t[i].v[2];
         int m1 = a < b ? a : b;
         int m2 = b < c ? b : c;
         if (c < a) a = c;
@@ -205,7 +205,7 @@ ColModel::ColModel(void* meshp, int)
     { int i;
     for (i = 0; i < nTris; i++) {
         int a = TR.v[0]; int c = TR.v[2]; int b = TR.v[1];
-        ColTriRaw* tr = &TR; int* ti2 = (int*)tr;
+        ColTriRaw* tr = &TR;
         tr->v[0] = (int)((char*)wverts + a * 0x10);
         tr->v[1] = (int)((char*)wverts + b * 0x10);
         tr->v[2] = (int)((char*)wverts + c * 0x10);
@@ -217,7 +217,7 @@ ColModel::ColModel(void* meshp, int)
             tr->id = 0x13;
             pad24 = 0;
             tr->n[0] = 0;
-            ti2[7] = 0x3f800000;
+            tr->n[1] = 1.0f;
             tr->n[2] = 0;
         } else {
             DV3 u;

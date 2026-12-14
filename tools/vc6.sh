@@ -8,6 +8,10 @@ TOOLCHAIN=$(cd "$(dirname "$0")/../toolchain" && pwd)
 if [ -z "$CONTAINER_ID" ] && [ ! -f /run/.containerenv ]; then
 	exec distrobox enter rt-vc6 -- "$0" "$@"
 fi
+# Inside another distrobox without Wine: hop to the host, then into rt-vc6.
+if ! command -v wine >/dev/null 2>&1 && command -v distrobox-host-exec >/dev/null 2>&1; then
+	exec distrobox-host-exec distrobox enter rt-vc6 -- "$0" "$@"
+fi
 
 tool=$1
 shift
