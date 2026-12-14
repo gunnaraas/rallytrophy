@@ -222,6 +222,20 @@ void Sky::Render(SkyDevice* device, Camera* camera)
 // one-expression s, forceinline XOf/YOf store helpers for P/A/B (no call fence: frame addresses), fused phase, ar inline.
 // Left: camera/this swap; orig `fst s` + ty over s's slot (ours dups s with fld st(0)); call-arg lea/push scheduling (orig after sin).
 // Merge review 2026-12-09: NOT merged. The ScenePoint retype alone is worse (1437 bytes, 553 differing, insdiff 85 -> 99); the size-exact form (1441, 363 differing, 99 lines) needs the one-use `float fov = camera->fov;` local (steering). Lead: the original's extra frame slot near prev = kHalfPi / fov * w, and camera=esi / this=ebx.
+// 2026-12-13 (iteration 143, rung 3b, ~80 compiles): 256 -> 92 differing bytes, insdiff 170 -> 61 lines (1441 = original), natural:
+// P/A/B constructed in the loop after a `continue` for the dim layers (P before its stores, A/B after sin; the EH state 13 store
+// moves into the loop, which also fixes the camera=esi/this=ebx swap and the `mov bl,0xd` placement; inside the if block they
+// reshuffle the frame, +12 bytes), `s *= y` in place of ty (y gets dt's slot, cs h's slot), `Color color; color.value = ~0`
+// (ctor store after `test eax,eax`). Left: color vs s tie for the camera/world slots (+1 color reference flips it: steering),
+// vw/vh and point/d slot ties, n.y operand order (all spellings canonicalise), q-copy and A.x/push scheduling one x87 op early,
+// state store at quad[1]. Steered `Vec2 A; A.x = ..; Vec2 B;` is 89 bytes (not kept). No gain: no e/len/px/ar/g/hit locals,
+// double len, q assign forms, A/B ctor forms, viewport decl order/scope.
+// Merge review 2026-12-13 (iteration 143): `s *= y` (s reused for the y half-size) is a slot steer and was NOT kept; with the plain `float ty = y * s;` the result is the same 92 differing bytes and 32 insdiff --norm lines (better than the agent's 61). `Color color; color.value = ...` kept: with `Color color(0xffffffff);` it is 99 bytes, 34 lines.
+// 2026-12-14 (iteration 144, rung 3b, ~70 compiles): 92 -> 66 differing bytes, insdiff --norm 32 -> 24 lines (1441 = original), natural:
+// `Vec2 half(w * 0.5f, h * 0.5f);` (constructor in place of member stores) schedules the q copy like the original (lever m).
+// Left: n.y operand order (n.y *= inv, n.Y(), const float* row, double inv/len, inv inlined, n.x/n.z order: no change), A.x/push
+// interleave after fsin and the quad[2] state store (A/B decl placements, A/B/P ctors, A.x-before-B, operand orders, double/float
+// tx, Vec2* out: no fix; P ctor +2 bytes), slot ties color/s (s *= y steer still 66 bytes, 14 lines), point/d, vw/vh.
 void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
 {
     int hasLens = camera->hasLens;
@@ -248,9 +262,7 @@ void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
     float w = (float)iw;
     int ih = device->height;
     float h = (float)ih;
-    Vec2 half;
-    half.x = w * 0.5f;
-    half.y = h * 0.5f;
+    Vec2 half(w * 0.5f, h * 0.5f);
     Vec2 corner;
     corner.x = clip.x - half.x;
     corner.y = clip.y - half.y;
@@ -288,36 +300,39 @@ void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
     if (!(DAT_00501428 && DAT_0050142c) && last > 1) {
         last = 1;
     }
-    Color color(0xffffffff);
-    Vec2 P, A, B;
+    Color color;
+    color.value = 0xffffffff;
     for (int i = last; i >= 0; i--) {
         SkyLayer* l = &layers[i];
         float e = l->params[SkyParams::AlphaExponent];
         float v = (float)pow(a, e) * t * 255.0f;
         int c = FloatToInt(v);
         color.a = color.b = color.g = color.r = (BYTE)c;
-        if ((BYTE)c > 2) {
-            float s = g * l->params[SkyParams::OffsetGain] + 1.0f;
-            s = s * l->params[SkyParams::Scale] * 0.5f;
-            // tx stays on the x87 stack across cos/sin, so it is a double.
-            double tx = s * prev;
-            float ty = y * s;
-            P.x = corner.x * l->params[SkyParams::Parallax] + half.x;
-            P.y = corner.y * l->params[SkyParams::Parallax] + half.y;
-            float ang = phase * l->params[SkyParams::RotationGain];
-            float cs = (float)cos(ang);
-            float sn = (float)sin(ang);
-            A.x = cs * tx;
-            A.y = sn * ty;
-            B.x = -(sn * tx);
-            B.y = cs * ty;
-            quad[0] = P - A - B;
-            quad[1] = P + A - B;
-            quad[2] = P + A + B;
-            quad[3] = P - A + B;
-            device->SetTexture(l);
-            device->DrawRect(quad, color, 1.0f, 1.0f);
+        if ((BYTE)c <= 2) {
+            continue;
         }
+        float s = g * l->params[SkyParams::OffsetGain] + 1.0f;
+        s = s * l->params[SkyParams::Scale] * 0.5f;
+        // tx stays on the x87 stack across cos/sin, so it is a double.
+        double tx = s * prev;
+        float ty = y * s;
+        Vec2 P;
+        P.x = corner.x * l->params[SkyParams::Parallax] + half.x;
+        P.y = corner.y * l->params[SkyParams::Parallax] + half.y;
+        float ang = phase * l->params[SkyParams::RotationGain];
+        float cs = (float)cos(ang);
+        float sn = (float)sin(ang);
+        Vec2 A, B;
+        A.x = cs * tx;
+        A.y = sn * ty;
+        B.x = -(sn * tx);
+        B.y = cs * ty;
+        quad[0] = P - A - B;
+        quad[1] = P + A - B;
+        quad[2] = P + A + B;
+        quad[3] = P - A + B;
+        device->SetTexture(l);
+        device->DrawRect(quad, color, 1.0f, 1.0f);
     }
 }
 

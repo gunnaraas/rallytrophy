@@ -50,6 +50,7 @@ struct HitBody {
     float centre[3];                   // 0xb8
     BYTE unkc4[0x124 - 0xc4];
     DentMeshList meshes;               // 0x124
+    DentMesh* Mesh(int i) { return meshes.At(i); }
 };
 // The hood and trunk crash models (Car+0x1f68 / 0x1f6c).
 struct HitPart {
@@ -58,18 +59,31 @@ struct HitPart {
     float matrix[16];                  // 0x20
     BYTE unk60[0x124 - 0x60];
     DentMeshList meshes;               // 0x124
+    DentMesh* Mesh(int i) { return meshes.At(i); }
 };
 struct HitPlayer {
     BYTE unk0[0x30];
     int noDamage;                      // 0x30
 };
+// Component-wise copy constructor (like ScenePoint, no destructor): the copies and the record cursors then follow
+// the original (cursor based on pos.z, x/z/y store order).
 struct HitVec {
+    HitVec() {}
+    HitVec(const HitVec& o) { x = o.x; y = o.y; z = o.z; }
     float x, y, z;
+    HitVec operator-(const HitVec& o) const
+    {
+        HitVec d;
+        d.x = x - o.x;
+        d.y = y - o.y;
+        d.z = z - o.z;
+        return d;
+    }
 };
 struct HitRec {                        // 0x28 bytes
     float strength;                    // 0x00
-    float pos[3];                      // 0x04: local point
-    float dir[3];                      // 0x10
+    HitVec pos;                        // 0x04: local point
+    HitVec dir;                        // 0x10
     float f1c;                         // 0x1c: factor 0..1
     float f20;                         // 0x20: factor * 0.2
     float f24;                         // 0x24: factor * 0.7 + 0.1
@@ -81,6 +95,8 @@ struct HitWheel {                      // 0x330 bytes, from Car+0x28
     float brakeDamage;                 // 0x2a0
     float steerDamage;                 // 0x2a4
     BYTE unk2a8[0x330 - 0x2a8];
+    float Brake() const { return brakeDamage; }
+    float Steer() const { return steerDamage; }
 };
 struct HitSpring {                     // 0x34 bytes, from Car+0xce8
     HitVec pos;                      // 0x00
@@ -300,6 +316,11 @@ void Car::AddContact(Vec3* a, Vec3* b, float strength)
 // 2026-12-09 (iteration 98, structural method, ~60 compiles + 60-permutation sweep): insdiff --norm 426 -> 199 lines, 2810 -> 1740 differing, 3711 -> 3703 (orig 3722). Levers: dropped the `recs` pointer local (v->rec[i] indexing, also for the trunk/hood loops), At(0) for the body mesh through a fresh v->body read, f0a4 through a fresh v->body read, and the transform pointer declarations in mat, trans, centreP, in, out order (body slot now -0x48 as in the original). Calls audit: DentMeshList::At/DentMesh::Dent/ContactView::ApplyWheel are names only (same 0x4a6800/0x4b9830/0x45a7a0 targets). No effect: !count / cnt local / merged early-out, InvertRigid taking the pos pointer, copy-construct of PartMatrix, dy forms, reading body via local or v->body for the other uses. Left: centre-address CSE temp is at -0x4c in ours vs -0x98 (deepest) in the original, early-out zero in eax not ecx, trunk/hood PartMatrix copy loads hoisted above the rep movs, wheel loop spills.
 // Merge review 2026-12-09: the agent's one-use `HitBody* b2 = v->body` temp (199 lines, 1740) is steering; merged the plain `v->body->meshes.At(0)` (203 lines, 1743 differing, 3703 bytes; base 426 / 2810 / 3711).
 // 2026-12-09 (iteration 119, rung 3b, ~45 compiles): no kept change (base 203 insdiff lines, 3703/3722). Tried: volatile count (all uses: 463 lines; loop 1 only: 197 but moves the loop-entry load, steering); Rec() accessor/while-loop/shared i for the first-loop count load (no effect, VC6 hoists the int load over the float stores; the original keeps it after them); InvertRigid with a pos pointer or tz local, Pos()/Mat() accessors, stores inside the helper (fld tz stays hoisted above the rep movs, original loads it after the m12/m13 stores); trunk/hood loop `mat` declared first (fixes the loop-head lea order, net 0 lines); Clamp01 returning float (197, size 3715, but keeps values on the x87 stack unlike the original's in-place clamp), by-reference form (no change); SetDamage/DmgPair/HitWheel* hw/DentPart helpers for the brake/steer stores (original fld/fstp pair not reproduced, int copies stay; any extra inline helper flips the function to a 343-line state); i/r register swap in the dent loop (v->rec[i] spellings, loop-scoped i, one shared i: no effect). Lead: the original loads count/tz after stores and keeps the wheel cursor in edi with the counter on the stack, i.e. its stores go through pointers VC6 cannot disambiguate.
+// 2026-12-13 (iteration 136, rung 3b, ~50 compiles): kept (natural spelling only, insdiff --norm 430 -> 401 lines, 1743 -> 1692 differing, 3703 -> 3708 of 3722): lamp loop reads through v->rec[i9] instead of an HitRec* (the second s*dir[2] is recomputed after the hitB store as in the original, fixes 0x45a60x hunk) and the loop-1 f1c/f20/f24 stores written through v->rec[i1] (count reload moves to the loop tail as in the original; loop 1 now exact). Tried, no gain: v->rec[i] spelling in loops 2-8 (worse, 509-547 lines), float-store forms for brake/steerDamage (a, b stay int copies; original is fld/fstp, also Clamp01 by reference and float* store: worse), tz via pointer in InvertRigid (391 lines but reloads tz three times, not the original), null-test spellings of trunk/hood (original test ebx,ebx, ours cmp ebx,ecx), loop shapes and call-site spellings of loop 2 (register swap i/ptr stays), lastPos copy variants. Left: trunk/hood tz load hoisted above rep movs, loop-2 i/ptr registers, wheel store fld/fstp, scratch-register rotation in the tail.
+// 2026-12-14 (iteration 148, rung 3b, ~125 compiles): kept (natural), insdiff --norm 401 -> 241 lines, 1692 -> 364 differing, 3708 -> 3722 bytes (size now equal): HitVec gets a component-wise copy constructor and operator-, HitRec pos/dir typed HitVec, the wheel and front-zone distances as `HitVec d = wp - r->pos` (front point a HitVec p with p.y = 0: the original keeps p.x/p.z in the wp/local slot at -0x54/-0x4c and negates pos.y with fchs), rear zone reads the body local (original reads [ebp-0x48] in the loop), HitWheel::Brake()/Steer() accessors (fld brakeDamage before fadd extra, lever q), wheel-1 k = f1c read before g, and the k product spellings re-tuned per loop (local-count reactor flips them; each now follows the original's fmul order except the rear zone). Tried, no gain: memcpy for the part matrix copy, declaration orders of the transform pointers (24 permutations), rear-zone dy first (right cursor base but y loaded first), every rear k spelling (A/F/G/I each flip another loop). Left: rear-zone cursor base and f1c order, spring cursor in ebx (original edx) and b/a copied with mov instead of fld/fstp in the wheel loop, dent-loop i/cursor register swap, trunk/hood tz/pos loads hoisted above rep movs and cmp ebx,ecx null test.
+// Merge review 2026-12-14 (iteration 148): the rear-zone k product was put back to `(3 - 2t) * t * t * f1c` (the agent's `k * f1c * t; k * t` re-associates the product without evidence: the rear zone's fmul order still differs; 364 -> 365 differing). The other two k rewrites keep the same association.
+// 2026-12-14 (iteration 149, rung 3b, ~75 compiles): kept (natural), insdiff --norm 241 -> 215 lines, 365 -> 322 differing, 3722 bytes (size equal): rear zone reads pos through `const HitVec& p = r->pos` (cursor now based on pos.x, rear zone exact; a `float rad` first also moves the base but hoists the f24 load); wheel-2 k split as `(3 - 2t) * f1c; k = k * t * t` (same association, fmul order now right and the rear zone keeps its order); `wp` copied before `b` (reorder.py, -2 bytes); one `mesh` variable reused for the body, trunk and hood meshes (original shares their slot, -22 bytes); HitBody/HitPart::Mesh(i) inline accessor (gives the original's `mov eax,[esi+0x24]; lea ecx,[eax+0x124]`). Tried, no gain: dent-loop i/cursor spellings (reference, v->rec[i2] everywhere, pointer arithmetic, while loop), trunk/hood copy forms (float stores, m[14] store, HitVec row copy, memcpy, memcpy operator=, PartMatrix::M() result stores, LoadInverse helper with reference or pointer: pos/tz loads stay hoisted above rep movs; the m[14] store is forwarded, so VC6 tracks inv2 as scalars), `(part = v->trunk) != 0`, DentPart inline helper (233, k orders flip), Clamp01(float&) on zones (no change) or on a/b (316), d2 `+=` forms and r2/d2 declaration order (no slot change), HitWheel&/HitWheel*/float& dmg references in the wheel loop (240-261), SetDamage member/SetFloat/PassFloat on the brake/steer stores (int copies stay). Lead: `float b = PassFloat(v->wheel[w].Steer())` (nested inline float return) gives the original's fld/fstp for b and fixes the wheel-2 k copy register (eax/ecx/edx rotation, lever l), but shifts every later scratch register by one (308 lines); the stores also need fld/fstp (two fewer int temps: total shift 3 = none), and no store spelling produced them: they seem to follow the IV allocation (original keeps the wheelDamage cursor in ecx and the spring cursor in edx over the tail, ours the spring cursor in ebx). Left: dent-loop i/cursor registers (edi/ebx swapped), trunk/hood pos/tz loads hoisted above rep movs, `cmp ebx,ecx` trunk null test, wheel tail (IV registers, fld/fstp copies), slot order of the wheel-1 d2/r2 pair.
+// Merge review 2026-12-14 (iteration 149): merged without the shared `mesh` variable for the body/trunk/hood meshes (a variable reused only to share the original's stack slot is steering while not exact); the trunk/hood keep their own `pm` locals: 365 -> 344 differing (322 with the reuse). The rear-zone `const HitVec& p` alias, the wheel-2 k split (same association), the b/wp order and the Mesh(i) accessors (every HitBody/HitPart mesh read) were kept.
 void Car::ProcessContacts()
 {
     ContactView* v = (ContactView*)this;
@@ -377,19 +398,19 @@ void Car::ProcessContacts()
         } else if (*(int*)&k > 0x3f800000) {
             k = 1.0f;
         }
-        r->f1c = k;
-        r->f20 = k * 0.2f;
-        r->f24 = k * 0.7f + 0.1f;
+        v->rec[i1].f1c = k;
+        v->rec[i1].f20 = k * 0.2f;
+        v->rec[i1].f24 = k * 0.7f + 0.1f;
     }
 
     // dents in the body mesh
-    DentMesh* mesh = v->body->meshes.At(0);
+    DentMesh* mesh = v->body->Mesh(0);
     for (i2 = 0; i2 < v->count; i2++) {
         HitRec* r = &v->rec[i2];
         float fx = r->f1c;
         float fy = r->f20;
         float fz = r->f24;
-        mesh->Dent(r->pos, fx, fy, fz);
+        mesh->Dent(&r->pos.x, fx, fy, fz);
         v->zone74c += fx * 0.005f;
         if ((rand() & 0xff) < 0x40) {
             v->zone758 += fx * 0.01f;
@@ -410,7 +431,7 @@ void Car::ProcessContacts()
     HitPart* part = v->trunk;
     if (part) {
         PartMatrix inv2;
-        DentMesh* pm = part->meshes.At(0);
+        DentMesh* pm = part->Mesh(0);
         inv2 = *(PartMatrix*)part->matrix;
         *(int*)&inv2.m[12] = *(int*)&part->pos[0];
         *(int*)&inv2.m[13] = *(int*)&part->pos[1];
@@ -418,7 +439,7 @@ void Car::ProcessContacts()
         for (i3 = 0; i3 < v->count; i3++) {
             HitRec* r = &v->rec[i3];
             Vec3 local;
-            const float* in = r->pos;
+            const float* in = &r->pos.x;
             float* out = (float*)&local;
             const float* mat = inv2.m;
             MATRIX_TRANSFORM();
@@ -431,7 +452,7 @@ void Car::ProcessContacts()
     part = v->hood;
     if (part) {
         PartMatrix inv2;
-        DentMesh* pm = part->meshes.At(0);
+        DentMesh* pm = part->Mesh(0);
         inv2 = *(PartMatrix*)part->matrix;
         *(int*)&inv2.m[12] = *(int*)&part->pos[0];
         *(int*)&inv2.m[13] = *(int*)&part->pos[1];
@@ -439,7 +460,7 @@ void Car::ProcessContacts()
         for (i4 = 0; i4 < v->count; i4++) {
             HitRec* r = &v->rec[i4];
             Vec3 local;
-            const float* in = r->pos;
+            const float* in = &r->pos.x;
             float* out = (float*)&local;
             const float* mat = inv2.m;
             MATRIX_TRANSFORM();
@@ -460,16 +481,14 @@ void Car::ProcessContacts()
             HitVec wp = v->spring[w].pos;
             for (i5 = 0; i5 < v->count; i5++) {
                 HitRec* r = &v->rec[i5];
-                float dx = wp.x - r->pos[0];
-                float dy = wp.y - r->pos[1];
-                float dz = wp.z - r->pos[2];
-                float d2 = dx * dx; d2 = dz * dz + d2; d2 = dy * dy + d2;
+                HitVec d = wp - r->pos;
+                float d2 = d.x * d.x; d2 = d.z * d.z + d2; d2 = d.y * d.y + d2;
                 float rad = r->f24;
                 float r2 = rad * rad;
                 if (d2 < r2) {
+                    float k = r->f1c;
                     float g = r->f20;
                     float g2 = g * g;
-                    float k = r->f1c;
                     if (d2 > g2) {
                         float t = (r2 - d2) * (1.0f / (r2 - g2));
                         k = (3.0f - (t + t)) * r->f1c * t * t;
@@ -481,16 +500,14 @@ void Car::ProcessContacts()
                 v->wheelDamage[w] = 1.0f;
             }
         }
-        if (v->wheel[w].brakeDamage < 1.0f) {
-            float a = v->wheel[w].brakeDamage + extra;
-            float b = v->wheel[w].steerDamage;
+        if (v->wheel[w].Brake() < 1.0f) {
+            float a = v->wheel[w].Brake() + extra;
             HitVec wp = v->wheel[w].pos;
+            float b = v->wheel[w].Steer();
             for (i6 = 0; i6 < v->count; i6++) {
                 HitRec* r = &v->rec[i6];
-                float dx = wp.x - r->pos[0];
-                float dy = wp.y - r->pos[1];
-                float dz = wp.z - r->pos[2];
-                float d2 = dx * dx; d2 = dz * dz + d2; d2 = dy * dy + d2;
+                HitVec d = wp - r->pos;
+                float d2 = d.x * d.x; d2 = d.z * d.z + d2; d2 = d.y * d.y + d2;
                 float rad = r->f24 * 1.5f;
                 float r2 = rad * rad;
                 if (d2 < r2) {
@@ -499,7 +516,7 @@ void Car::ProcessContacts()
                     float k = r->f1c;
                     if (d2 > g2) {
                         float t = (r2 - d2) * (1.0f / (r2 - g2));
-                        k = (3.0f - (t + t)); k = k * r->f1c * t; k = k * t;
+                        k = (3.0f - (t + t)) * r->f1c; k = k * t * t;
                     }
                     if ((rand() & 0x7f) < 0x28) {
                         b += k * 0.03f;
@@ -526,15 +543,15 @@ void Car::ProcessContacts()
 
     // front zone
     if (v->zone750 < 1.0f) {
-        float px = *centreP;
-        float pz = body->f0b4 - 0.25f;
+        HitVec p;
+        p.x = *centreP;
+        p.y = 0.0f;
+        p.z = body->f0b4 - 0.25f;
         float acc = v->zone750;
         for (i7 = 0; i7 < v->count; i7++) {
             HitRec* r = &v->rec[i7];
-            float dx = px - r->pos[0];
-            float dy = -r->pos[1];
-            float dz = pz - r->pos[2];
-            float d2 = dx * dx; d2 = dz * dz + d2; d2 = dy * dy + d2;
+            HitVec d = p - r->pos;
+            float d2 = d.x * d.x; d2 = d.z * d.z + d2; d2 = d.y * d.y + d2;
             float rad = r->f24;
             float r2 = rad * rad;
             if (d2 < r2) {
@@ -543,7 +560,7 @@ void Car::ProcessContacts()
                 float k = r->f1c;
                 if (d2 > g2) {
                     float t = (r2 - d2) * (1.0f / (r2 - g2));
-                    k = (3.0f - (t + t)) * t * t * r->f1c;
+                    k = (3.0f - (t + t)); k = k * t * t; k = k * r->f1c;
                 }
                 if ((rand() & 0x7f) < 0x23) {
                     acc += k * 0.03f;
@@ -562,8 +579,9 @@ void Car::ProcessContacts()
         float acc = v->zone754;
         for (i8 = 0; i8 < v->count; i8++) {
             HitRec* r = &v->rec[i8];
-            float dx = r->pos[0];
-            float dy = r->pos[1] - v->body->f0a4;
+            const HitVec& p = r->pos;
+            float dx = p.x;
+            float dy = p.y - body->f0a4;
             float d2 = dx * dx + dy * dy;
             float rad = r->f24;
             float r2 = rad * rad;
@@ -598,12 +616,11 @@ void Car::ProcessContacts()
     bool lamp2 = false;
     bool lamp3 = false;
     for (i9 = 0; i9 < v->count; i9++) {
-        HitRec* r = &v->rec[i9];
-        float s = r->strength;
+        float s = v->rec[i9].strength;
         if (s > 10.0f) {
-            float px = s * r->dir[0];
-            float py = s * r->dir[1];
-            float pz = s * r->dir[2];
+            float px = s * v->rec[i9].dir.x;
+            float py = s * v->rec[i9].dir.y;
+            float pz = s * v->rec[i9].dir.z;
             if (pz < -10.0f) {
                 lamp0 = true;
             } else if (pz > 10.0f) {
@@ -628,10 +645,10 @@ void Car::ProcessContacts()
                 v->hitA = 1;
             }
         } else if (s > 15.0f) {
-            if (s * r->dir[2] < -15.0f) {
+            if (s * v->rec[i9].dir.z < -15.0f) {
                 v->hitB = 1;
             }
-            if (s * r->dir[2] > 15.0f) {
+            if (s * v->rec[i9].dir.z > 15.0f) {
                 v->hitA = 1;
             }
         }

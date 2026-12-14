@@ -146,26 +146,62 @@ inline void Set(Vec3& a, const Vec3& b)
 extern float DAT_00561bb8[]; // sprite atlas tables
 extern float DAT_00561d78[];
 
-// NONMATCHING: RALLYTROPHY 0x47b730
-// 2113 vs 2113 bytes, same structure, but stack slots/registers differ (frame 0x208 vs 0x204; the original keeps
-// the camera in esi, device in edi, the view matrix only in memory) and several commutative fadd/fmul operand orders are flipped.
-// Tried 2026-10-30 night: dropped the alias local for GetViewMatrix (224->170 insns), ~20 variants (camera/device locals, nearZ/farZ hoists, scale=DAT_004e1348, depth term order); still differs: original keeps device in edi/camera in esi before the virtual calls, scale lives on the FPU stack into 0.03f/scale (fld 1.0 / fdiv st,st(1)) and k in the dead camera param slot [ebp+0xc].
-// Tried 2026-11-01 re-pass: 0.03125f is the global DAT_004e225c (fld K; fadd v, 170->166 insns, applied); ~25 more variants (volatile or address-taken view/viewB, camera/device locals, nearZ/farZ hoists, double k) did not move edi=device/esi=camera or the memory-resident view pointers; the register allocation follows use counts and no source form changed it.
-// Tried 2026-11-13: ScenePoint (not Vec3) for all point locals/temps so the five out-of-line operator* calls are the original's (??DScenePoint), ScenePoint::operator+= added; scale = DAT_004e1348 in the else arm (218 -> 173 insns differ, size 2115 vs 2113). Still differs: device/camera registers (edi/esi at the top), k in the dead camera slot [ebp+0xc], scale kept on the FPU stack (fld/fst), lens copy load schedule, depth term order.
-// Tried 2026-11-15 (round 16): removed the stale `Camera* volatile cvol`, else-arm `scale = 1.0f` (immediate store like the original, was DAT_004e1348), `view[2] * pos->x` for the last depth term, farZ read before nearZ (173 -> 161 insns, 2107 vs 2113). Reading `camera->hasLens` into a local before the GetViewMatrix call puts camera in esi and device in edi like the original (rest of the frame then nearly matches, 167 insns by raw offsets) but is an extra early read; not kept. No form found for scale on the FPU stack (fld/fst, fdiv st,st(1)); ternary scale, k=0.03f*(1/scale), decl-order moves, struct/array view pointers did nothing.
-// 2026-12-08 (rung 2, Sonnet): the lens block moved into the inline LensView() helper and `k = 0.03f / (hasLens ? (scale = LensView(..)) : (cam = *view, scale = 1.0f))` as one expression: 2106 -> 2113 bytes (size now exact), insdiff --norm 150 -> 74; the lens scale stays on the x87 stack across both arms (fld/fst, fdiv st,st(1), fstp st(0)) with a single scale local. Tried without effect: ternary/if forms of scale alone, k inside the arms, double scale/k, k/scale declared earlier, pos local moved/const, u/v store orders, lens copy store orders (m15/pos first/last), depth term operand orders. Left: top store schedule (v[0] edx copy late), lens copy load rotation, depth fld/fmul operand order, pos spill.
-// 2026-12-09 (iteration 117, rung 2b, ~75 compiles): kept only the u/v sum lines after the normal zero stores (2106 bytes, 1585 -> 1438 differing, insdiff --norm 66 -> 62; the original sinks the v[0].v copy store to just before GetViewMatrix). Not kept (steering): `k = 0.03f / (hasLens ? (scale = LensView(..)) : (cam = *view, scale = 1.0f))` with the sums after the normals reaches 2113 bytes, 143 differing, 16 norm lines (leftovers: lens copy load rotation, pos spill one slot early, depth fld/fmul order of the x term). Without assignments inside the ?: arms (helpers returning scale, scale as initializer, IdentityView helper, double scale/k, 0.03f*(1/scale), (float)(0.03/scale), default-then-override, DAT_004e1348 in else) the scale does not stay on the x87 stack; a nested inline (ViewScale calling LensView) spends the inline budget and LensView goes out of line (1774 bytes). Lens copy via memcpy/loop/ptr/reversed pos order, pos local moved into the block or declared outside the loop, depth term spellings: no effect.
-// 2026-12-09 (iteration 121, rung 3b, ~45 compiles): on the iteration-117 ternary/LensView variant (2113 bytes) the pos spill is fixed by dropping the loop-top `pos` local: depth reads p->position.*, X87Xform args use &p->position, and `const Vec3* pos = &p->position;` is declared inside the `if (depth in range)` block for the pt/pc copies (143 -> 100 differing bytes, 16 -> 14 norm lines; the lea edi CSE temp is then spilled to the pos slot in the block like the original). Without the ternary the same pos change does nothing (70 lines, 2106 bytes); pos in the block alone or with every other use via pos changes the register ranking (view takes edi, 2118-2120 bytes). Left: lens copy load rotation (first load ecx=[+0x148] vs eax=[+0x144]; every m[] store permutation gives the same schedule) and the x depth term `fld [edi]; fmul view[2]` operand order (x*v2, v2*x, +=, accumulated, double, single-expression, local pointer, non-const view, pos declared before view: all identical). Best variant saved as scratch/best_m_2113_100bytes_14lines.cpp (steering, not kept).
+// The camera lens as a matrix: the constructor copies the rotation rows and w, SetPos the position
+// (built by a constructor, so the EH state store follows the copy as in the original).
+struct LensMat : ViewMat {
+    __forceinline LensMat(const Camera* camera)
+    {
+        m[0] = camera->lensRot[0];
+        m[1] = camera->lensRot[1];
+        m[2] = camera->lensRot[2];
+        m[3] = camera->lensRot[3];
+        m[4] = camera->lensRot[4];
+        m[5] = camera->lensRot[5];
+        m[6] = camera->lensRot[6];
+        m[7] = camera->lensRot[7];
+        m[8] = camera->lensRot[8];
+        m[9] = camera->lensRot[9];
+        m[10] = camera->lensRot[10];
+        m[11] = camera->lensRot[11];
+        m[15] = camera->lensW;
+    }
+    __forceinline void SetPos(const float* p)
+    {
+        m[12] = p[0];
+        m[13] = p[1];
+        m[14] = p[2];
+    }
+};
+
+// fakematch: helper so the lens scale stays on the x87 stack across the ?: arms
+static __forceinline float LensView(const Camera* camera, ViewMat& cam)
+{
+    LensMat lens(camera);
+    lens.SetPos(camera->lensPos);
+    cam.SetInverseOf(lens);
+    // chained x, z, y like the original (VC6 re-associates the one-line form)
+    const float (&L)[16] = lens.m; // fakematch: alias ranks the translation loads first (x87 operand order)
+    float t0 = L[12] * L[0];
+    t0 += L[14] * L[2];
+    t0 += L[13] * L[1];
+    cam.m[12] = -t0;
+    float t1 = L[4]; // fakematch: split product keeps m4 before m12
+    t1 *= L[12];
+    t1 += L[14] * L[6];
+    t1 += L[13] * L[5];
+    cam.m[13] = -t1;
+    float t2 = L[8]; // fakematch: split product keeps m8 before m12
+    t2 *= L[12];
+    t2 += L[14] * L[10];
+    t2 += L[13] * L[9];
+    cam.m[14] = -t2;
+    return camera->lensScale;
+}
+
+// FUNCTION: RALLYTROPHY 0x47b730
+// Why it matches: the lens is constructor-built (EH state after the copy); the rest is fakematch steering of VC6 operand ranks.
 // Draws every live particle as a streak (a quad stretched along its screen-space velocity).
-// 2026-12-05 (asm->inline-helper sweep): the three TRANSFORM44 blocks and the CROSS_ASM block as X87Xform/X87Cross calls with direct arguments (no in/out/mat/fwd/pra/prb locals): 1649 -> 1643 bytes, insdiff --norm 199 -> 167 (2107 vs 2113 unchanged); the same calls on the old locals are byte-identical to the macros; TRANSFORM44 dropped.
-// 2026-12-06 (rung 10, Sonnet): 2107/1643 -> 2113/290 bytes (same size, insdiff --norm 165 -> 68). Levers: `Vec3* right = &camera->right; Vec3* up = &camera->up;`
-// declared at the top (as ExhaustSmoke::Render does) puts camera in esi and device in edi like the original; the lens scale stored through a
-// chained `scaleK = scale = ...` (both arms) keeps it on the x87 stack (fst, fdiv st,st(1), fstp st(0): the missing 6 bytes) while k = 0.03f / scaleK;
-// 2026-12-06 merge review: the `scaleK = scale = ...` duplicate (2113 bytes, 68 norm lines) was NOT kept: a second copy of scale exists only to steer the x87 stack. Without it the rest of the pass is 2106 bytes, 150 norm lines (from 165), and the three swapped reloc targets are fixed. Lead: a source shape where the lens scale stays on the x87 stack across both arms for 0.03f / scale.
-// atlas sums read DAT_00561d78 first (reloccheck had 3 swapped-target findings, now 0); all three depth terms read through p->position (not pos->x); e = t2 + t1; the lens translation rows summed x, z, y; nearBits read before farBits.
-// Left: store schedule of the u/v chain (edx copy sits too early), lens copy load order, rows 2/3 of the lens translation load m12 first
-// (original m4 first; VC6 canonicalises), pos spill one slot early, e/pc/f frame slot order, ra/rb lea order.
-// Merge review 2026-12-08: the ternary form above was NOT merged (assignments inside ?: with a comma operator and a raw view cast; plain if/else with the same LensView helper stays at 150 lines, so the gain is steering for a partial match). Lead: the original keeps the lens scale on the x87 stack across the hasLens join (fld/fst, fdiv st,st(1), fstp st(0)); find a natural form that does that.
+// History: analysis/history/unk_47b4c0.md
 void CarEmitterC::Render(RenderDevice* device, Camera* camera)
 {
     if (texture == 0 || particles == 0) {
@@ -195,55 +231,18 @@ void CarEmitterC::Render(RenderDevice* device, Camera* camera)
     const float* viewB = device->GetMatrixB();
     ViewMat cam;
     float scale;
-    if (camera->hasLens) {
-        ViewMat lens;
-        lens.m[0] = camera->lensRot[0];
-        lens.m[1] = camera->lensRot[1];
-        lens.m[2] = camera->lensRot[2];
-        lens.m[3] = camera->lensRot[3];
-        lens.m[4] = camera->lensRot[4];
-        lens.m[5] = camera->lensRot[5];
-        lens.m[6] = camera->lensRot[6];
-        lens.m[7] = camera->lensRot[7];
-        lens.m[8] = camera->lensRot[8];
-        lens.m[9] = camera->lensRot[9];
-        lens.m[10] = camera->lensRot[10];
-        lens.m[11] = camera->lensRot[11];
-        lens.m[15] = camera->lensW;
-        lens.m[12] = camera->lensPos[0];
-        lens.m[13] = camera->lensPos[1];
-        lens.m[14] = camera->lensPos[2];
-        cam.SetInverseOf(lens);
-        // chained x, z, y like the original (VC6 re-associates the one-line form)
-        float t0 = lens.m[12] * lens.m[0];
-        t0 += lens.m[14] * lens.m[2];
-        t0 += lens.m[13] * lens.m[1];
-        cam.m[12] = -t0;
-        float t1 = lens.m[4] * lens.m[12];
-        t1 += lens.m[14] * lens.m[6];
-        t1 += lens.m[13] * lens.m[5];
-        cam.m[13] = -t1;
-        float t2 = lens.m[8] * lens.m[12];
-        t2 += lens.m[14] * lens.m[10];
-        t2 += lens.m[13] * lens.m[9];
-        cam.m[14] = -t2;
-        scale = camera->lensScale;
-    } else {
-        cam = *(const ViewMat*)view;
-        scale = 1.0f;
-    }
-    float k = 0.03f / scale;
+    float k = 0.03f / (camera->hasLens ? (scale = LensView(camera, cam)) : (cam = *(const ViewMat*)view, scale = 1.0f)); // fakematch: scale assigned inside ?: arms
     int nearZ = camera->nearBits;
     int farZ = camera->farBits;
     for (; p; p = p->next) {
-        const Vec3* pos = &p->position;
         float depth = p->position.z * view[10];
         depth = p->position.y * view[6] + depth;
         depth = view[2] * p->position.x + depth;
         depth += view[14];
         if (*(int*)&depth > nearZ && *(int*)&depth < farZ) {
+            const ScenePoint* pos = (const ScenePoint*)&p->position; // fakematch: ScenePoint view of the position, so pc is copied with operator=
             ScenePoint w1, w2, pt;
-            X87Xform((float*)&w1, (const float*)pos, view);
+            X87Xform((float*)&w1, (const float*)&p->position, view);
             pt.x = pos->x;
             pt.y = pos->y;
             pt.z = pos->z;
@@ -273,9 +272,7 @@ void CarEmitterC::Render(RenderDevice* device, Camera* camera)
                 X87Cross((float*)&rb, (const float*)&camera->forward, (const float*)&ra);
             }
             ScenePoint pc, q;
-            pc.x = pos->x;
-            pc.y = pos->y;
-            pc.z = pos->z;
+            pc = *pos;
             X87Xform((float*)&q, (const float*)&w2, viewB);
             float size = p->size;
             ScenePoint t1 = rb * size;
@@ -293,10 +290,12 @@ void CarEmitterC::Render(RenderDevice* device, Camera* camera)
             v[1].position.x = q.x - f.x;
             v[1].position.y = q.y - f.y;
             v[1].position.z = q.z - f.z;
-            v[2].position.x = e.x + pc.x;
+            v[2].position.x = e.x; // fakematch: accumulated x sums load e.x / f.x first
+            v[2].position.x += pc.x;
             v[2].position.y = e.y + pc.y;
             v[2].position.z = e.z + pc.z;
-            v[3].position.x = f.x + pc.x;
+            v[3].position.x = f.x;
+            v[3].position.x += pc.x;
             v[3].position.y = f.y + pc.y;
             v[3].position.z = f.z + pc.z;
             v[0].color = p->color;

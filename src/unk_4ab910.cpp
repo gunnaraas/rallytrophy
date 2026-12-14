@@ -17,6 +17,7 @@ extern void __cdecl PoolFree(void*);
 // 2026-12-08 iteration 85 (~12 compiles): 2 discarded inline calls anywhere before the throw give 1552/1221 (1 does nothing, 3-6 the same as 2): the copy's _Eos is the only expansion short. No real site found before the throw: Ident()/accessor-style h/w loads (initialiser or assignment), an ArgbBytes(w,h) size helper, a NewArgb(count) alloc helper (with or without a probe) are not counted; an AllocOrThrow() inline helper wrapping the alloc+throw collapses the strings (1152/1417); the ConvertImageFormat TU content prepended to this file changes nothing (no TU-context effect).
 // 2026-12-09 iteration 103 (~60 compiles, no change, insdiff --norm 155): the zero register EXISTS only with >=1 more zero store in the first throw than ours (1-8 volatile zero stores there flip the null test and all 8 h guards to `cmp esi,zero`, but the zero lands in ecx and splits in the throw block; the original keeps it in ebp across the whole string ctor); Bal(1) x2 inlines _Eos (143 lines) without making the zero exist. Not it: result/void* split, `if (result)` wrapper with the throw after (708), row hoisted to function scope (280, 1504 bytes), named string / logic_error(const char*) / named exception / assign() forms (155-216), std::string(P, strlen(P)) or char_traits::length (puts the zero in ebp and gives the cmp guards, but orders the scas before the Tidy stores and w guards also turn cmp: 189-199 lines). Left: the missing zero use inside the throw and what keeps the zero range alive past `or ecx,-1`.
 // 2026-12-09 iteration 122, rung 3b (~38 compiles, no change kept, 1548/1304/155): the zero register is hoisted to the dominator block and placed before its first use in it, so its register depends on whether that use is before the PoolAlloc call: a volatile zero store BEFORE the call (any form) puts the zero live across the call in ebp and makes the whole first throw identical to the original (xor eax,eax, [38]/[3c]=ebp, [34]=edx, cmp eax,ebp, all h guards cmp); with Bal(1) x2 for the inline _Eos that is 130 lines (steering, 1556 bytes). Zero stores AFTER the call (in the throw, or `vz` after the alloc) put the zero in ecx right after the call (cmp eax,ecx; 164-195). The original therefore has a zero use before the call in the entry block that emits no code; `T* r=0; r=alloc`, `top=0` offset, `+base` (0) size/index terms (the last inlines _Eos like Bal x2: 143) are folded and do not make it exist. Hand-written CStr/AStr string temps (as 0x4ab010, 3 plain zero stores) also create the ebp zero at the top (147/177 lines, 1448/1392 bytes) but are puns and change the throw. Not kept; lead: find a natural pre-call zero use.
+// 2026-12-14 (iteration 147, rung 3b, ~32 compiles): natural gains 155 -> 145 insdiff --norm lines (size 1548 / 1304 unchanged; the built size counts the 32-byte jump table + nop, real code is 8 bytes short of the original): cases 1/2 advance `++s` in the for-increment like case 5 (-4), case 5 declares g before `b|=b>>5` (-6). Rejected: y=0 / y-counted loop, w before h, h*w / <<2 size, `0<h`, `== (T*)0`, `int z=0` use, ++s placement variants in case 1. Left: the zero register still absent (all `cmp esi,ebp` guards, case 3/4 row in ebp vs eax, edi/esi string-pointer swap) and the inline _Eos at the last copy.
 unsigned int* __fastcall FUN_004ab910(ImgW5* img, int)
 {
     int h = img->height;
@@ -38,8 +39,8 @@ unsigned int* __fastcall FUN_004ab910(ImgW5* img, int)
         row=img->pixels;
         for (; h>0; --h, row+=img->stride) {
             unsigned short* s=(unsigned short*)row;
-            for (int x=w; x>0; --x) {
-                unsigned int v=*s++, b=(v&31)<<3, g=(v&0x3e0)<<6, r=(v&0x7c00)<<9;
+            for (int x=w; x>0; --x, ++s) {
+                unsigned int v=*s, b=(v&31)<<3, g=(v&0x3e0)<<6, r=(v&0x7c00)<<9;
                 *d++=((g&0x1fe000|r&0xffe0001f|b)>>5)|r|g|b|0xff000000;
             }
         }
@@ -48,8 +49,8 @@ unsigned int* __fastcall FUN_004ab910(ImgW5* img, int)
         row=img->pixels;
         for (; h>0; --h, row+=img->stride) {
             unsigned short* s=(unsigned short*)row;
-            for (int x=w; x>0; --x) {
-                unsigned int v=*s++, b=(v&31)<<3, g=(v&0x7e0)<<5, r=(v&0xf800)<<8;
+            for (int x=w; x>0; --x, ++s) {
+                unsigned int v=*s, b=(v&31)<<3, g=(v&0x7e0)<<5, r=(v&0xf800)<<8;
                 *d++=((((g>>1)&0x1fe000)|(r&0xffe0001f)|b)>>5)|r|g|b|0xff000000;
             }
         }
@@ -74,8 +75,8 @@ unsigned int* __fastcall FUN_004ab910(ImgW5* img, int)
             unsigned short* s=(unsigned short*)row;
             for (int x=w; x>0; --x, ++s) {
                 unsigned int v=*s;
-                unsigned int b=(v&31)<<3; b|=b>>5;
-                unsigned int g=(v&0x3e0)<<6;
+                unsigned int b=(v&31)<<3;
+                unsigned int g=(v&0x3e0)<<6; b|=b>>5;
                 unsigned int r=(v&0x7c00)<<9;
                 g|=(g>>5)&0xff00;
                 unsigned int a=v&0x8000;
@@ -115,6 +116,10 @@ unsigned int* __fastcall FUN_004ab910(ImgW5* img, int)
 // 2026-12-08 steering cleanup (merge): the six discarded Bal(1) calls removed (steering in a non-exact function): 2032/559 -> 1900/829; the size drop (134 bytes) shows the std::string ops go out of line without them, so the original has real inline expansions here that ours lacks (a lead: hand-expanded string helpers, inline accessors).
 // 2026-12-08 inline-site hunt (Sonnet, ~55 compiles): the original's third string site is the most expanded one (ctor assign fully inline with max_size/_Xlen, logic_error copy _Grow + inline _Eos); ours is shaped like sites 1-2. Statements BEFORE the first throw raise it: 2 real inline calls (`int m=Mode(Mode(0xa1))`) -> 2030 bytes/740 differing, >=14 -> 2034/110, 3-4 same as 2, 5 drops back; discarded Bal after throw 1 overshoots (2161), trailing ones shrink it (1739); value-used accessors for header reads (Le16, Fld, a TgaHeader struct with 9 getters) all land AFTER the sites and shrink them (1758-1993); unused inline definitions, `std::logic_error(const char*)`, named msg local, PxStr twin with inline _Eos at site 3 (1937 but 920 differing) gave nothing. No natural inline site before throw 1 found.
 // 2026-12-08 iteration 85 (~25 compiles): calls.py: at site 3 ours calls _Eos in the string ctor and assign for the logic_error copy; the original inlines both (copy = _Tidy+_Grow calls). Probes: 2 discarded inline calls anywhere before site 3 (start, after the header read, before the palette or the pixel alloc) give 2030/740 with only the two _Eos left out of line; after site 3 they shrink it (1798); 4 -> 2032/817, 8 -> 1993, 14 at the header -> 2161 (overshoot), 14 at the start with the file-static outOfMemory -> 2034/106 (the old ballast state). Real candidates tried before site 3: Le16() header-field helper (x3, not counted), SetEntry() palette helper (byte args 1896/1412, uint args 1984/1441: copy expands but the ctor collapses, palette code changes), SetDepth() bpp/bytesPerPixel/stride helper (1937/1500, same shape), +SetSize() (1904/1459), FormatForDepth() switch helper (1947/1454). The file-static outOfMemory alone: 829 -> 825 (not kept, see 2026-12-06 review). Open.
+// 2026-12-13 (iteration 123, rung 3b, ~65 compiles): format from header[16] as an if/else-if chain instead of switch: 2 more string expansions inline (1900 -> 2030 bytes vs 2034, 829 -> 772 differing, insdiff 158 -> 120; only the two logic_error-copy _Eos calls at sites 2/3 stay out of line). The inline budget follows how many tests precede the throws: 3-6 discarded `if (header[16]==1) {}` after the original switch give 2032/559 (88 lines) and 6 give 2034/110 (62 lines; steering, not kept); a hybrid `if (==16) ... else switch` 764/112; the chain emits jne layout where the original has cmp/je x3 + default first (switch layout), so a natural source with more test nodes AND a switch is still the lead. Not it: preset format + switch, ternary, palette switch as if chain (1175), second switch (2055), case 8, local bpp (int/uchar), uchar/char/bool top and typed `type` local with the extra tests (529, top cl/dl swap stays), file-static string pointer (54 lines, different data object).
+// 2026-12-14 (iteration 144, rung 3b, ~75 compiles): `unsigned char top` with the if-chain format (cl/dl top/type swap gone, insdiff 120 -> 88 lines, 2030 vs 2034, raw differing 772 -> 864), RLE `total` local dropped and w loaded before h in the 0x9 branch (lever u): 2032 bytes/101 lines alone; dropping total in both RLE branches alone gives 2034 bytes/616 differing/110 lines, but the original keeps total (imul esi,edx stored before the top test) and every form that keeps it in both branches lands 118-125 lines; top as `header[17]&32` / bool / header read in place, done+=n placements, palette test as switch, hoisted top/bpp/width reads, format switch (1900 bytes) all no better. Left: total spill in the RLE branches, the two logic_error-copy _Eos calls (2+2 bytes), 0x4abf30 string temps.
+// Merge review 2026-12-14 (iteration 144): NOT merged. The 120 -> 88 line gain needs `total` dropped from the RLE branches (and w/h order differing per branch), but the original computes total (imul, stored before the top test) and differing bytes rose 772 -> 864; `unsigned char top` alone is worse (2028 bytes, 121 lines).
+// 2026-12-14 (iteration 154, rung 3b, ~22 compiles): RLE branches load width before height (`int w=..; int h=..; int total=w*h`) and the 0x9 branch drops its `stride` local (reads img->stride like the 0xa branch): 2030 -> 2034 bytes (size gap closed), 772 -> 478 differing, insdiff 122 -> 112 lines. Not it: top as uchar on this base (2032/786, 99 lines), h*w order, x/done order, 0x9 step/row swap (2025), uchar top via ?: or declared early. Left: total spill/top test (test cl,cl vs cmp reg,ebx) and top/type register swap, format chain layout, two _Eos calls.
 int __fastcall FUN_004abf30(ImgW5* img, int, const char* name)
 {
     File file(name,0xa1);
@@ -124,7 +129,7 @@ int __fastcall FUN_004abf30(ImgW5* img, int, const char* name)
     file.Read(header,18);
     ((ImageFileOps*)&file)->Skip(header[0]);
     int count=header[5]|header[6]<<8;
-    switch (header[16]) { case 16: img->format=1; break; case 24: img->format=3; break; case 32: img->format=7; break; default: img->format=0; }
+    if (header[16]==16) img->format=1; else if (header[16]==24) img->format=3; else if (header[16]==32) img->format=7; else img->format=0;
     if (header[2]==1 || header[2]==9) {
         img->palette=(unsigned char*)PoolAlloc(0x300);
         if (!img->palette) throw std::logic_error(std::string(PTR_s_Out_of_memory_0050216c));
@@ -165,11 +170,11 @@ int __fastcall FUN_004abf30(ImgW5* img, int, const char* name)
             for (int y=0; y<img->height; row-=stride, ++y) file.Read(row,stride);
         }
     } else if (header[2]==9) {
-        int h=img->height; int w=img->width; int total=w*h;
+        int w=img->width; int h=img->height; int total=w*h;
         int x=0, done=0;
-        unsigned char* row; int step, stride;
-        if (top) { row=img->pixels; stride=img->stride; step=stride; }
-        else { row=img->pixels+(h-1)*img->stride; stride=img->stride; step=-stride; }
+        unsigned char* row; int step;
+        if (top) { row=img->pixels; step=img->stride; }
+        else { row=img->pixels+(h-1)*img->stride; step=-img->stride; }
         while (done<total) {
             int packet=((ImageFileOps*)&file)->ReadByte();
             if (packet&128) {
@@ -178,19 +183,19 @@ int __fastcall FUN_004abf30(ImgW5* img, int, const char* name)
                 unsigned char v=((ImageFileOps*)&file)->ReadByte();
                 for (; n>0; --n) {
                     row[x++]=v;
-                    if (x>=stride) { x=0; row+=step; }
+                    if (x>=img->stride) { x=0; row+=step; }
                 }
             } else {
                 int n=(packet&127)+1;
                 done+=n;
                 for (; n>0; --n) {
                     row[x++]=((ImageFileOps*)&file)->ReadByte();
-                    if (x>=stride) { x=0; row+=step; }
+                    if (x>=img->stride) { x=0; row+=step; }
                 }
             }
         }
     } else if (header[2]==10) {
-        int h=img->height; int w=img->width; int total=w*h;
+        int w=img->width; int h=img->height; int total=w*h;
         int x=0, done=0;
         unsigned char* row; int step;
         if (top) { step=img->stride; row=img->pixels; }
@@ -282,6 +287,8 @@ static __forceinline void ClampChannel(float& v)
 // 2026-12-08 rung 2 (Sonnet), insdiff --norm stays 4 lines (1085): const params, y/x decl placement and step forms, y!=height, fy/a/b commuted or split, hm1/wm1 hoists, local height copy h in fy/alloc/loop/post (all unify to same code), post-loop statement orders (6-20 worse), shared Scale16 forceinline for fy/fx, row helper (69 worse), int y; the y-loop head reload `mov edi,[ebp+0xc]` (orig restores edi=ecx before the back-edge jb) never moved.
 // 2026-12-09 rung 3 (Sonnet): slot order is a function of the compare/use order of hi/lo (declaration order, names and clamp spelling change nothing: fixed permutation [3,0,4,1,6,2,7,5] of the use index); 300 random hi/lo declaration orders, RoundF/FloatToInt/RoundTo/raw-asm result forms (r temps stay above the PxQ structs, ib..ia too), by-value Clamp helpers (constants fold, norm 48), Below() helpers, product/fy spellings, permute.py 12 rounds: no gain, insdiff --norm stays 4. Original keeps r at the same rank as hi/lo (below the structs); ours ranks r above.
 // 2026-12-09 iteration 116, rung 2b (Sonnet): only the y-loop edi plumbing is left (+5: ours has a back-edge landing pad `jmp; mov edi,[ebp+0xc]`, the original restores edi=ecx at the tail before jb and serves exit and back edge with one copy). New forms, all identical code (4 norm lines, 1085): break-form loop, do/while with guard, y++, x loop as x++/while/!=, hm=height-1 local, dst/px/pre-declared dst forms, y declared at function scope after src, local decl order (y first: +11 worse), post-loop height store first. Count-down y loop 26 worse. Levers (a) volatile and (b) call fence do not apply (no member cached, no inline-result store); (d) budget: no inline helper is out of line here.
+// 2026-12-14 (iteration 145, rung 3b, ~40 compiles): still 4 norm lines, 1085 vs 1080. No gain (4 = same, else worse): alloc into dst first (12), height/width store order (6), format store after palette (6), b from src*(iy+1) forms (10/63), dst[y*width+x] (208), const oh/ow locals for img->width/height in the loop (30-176), x/y declared at function scope, wm=width-1 hoist, ptr-add b (20), one Convert call (17), src initialised from pixels (17), oldFormat read late (18), width countdown (89), ty/sy placement (32-39), alloc spelled height*width*4 / <<2 / height*(width*4) (4), cond order (9). Frame hint: original src slot is above y (-0x20 vs -0x24), ours has y above src, same edi-head plumbing remains.
+// 2026-12-14 (iteration 151, rung 3b, ~48 compiles): still 4 norm lines, 1085 vs 1080; the iteration-147 sibling pattern (ebp zero after PoolAlloc) does not apply here (the zero is already ecx and shared with y=0). No gain (4 = same, else worse): img->height=y after the loop (21), y declared outside/while/for(;;) forms, 0<height-y (20), y+1<=height (13), y<=height-1 (47), (y*65536) div (20), hm/ih/q locals inside the loop (4), ih for the iy test (204), ty/sy before iy (51) or before the x loop (4), b before a / ternary b (4), entry test swapped (9), alloc order / format store after palette (12/6), Convert ternary (17), signed y (8), if(height) wrapper (5). Left: only the y-loop edi restore (ours: head pad + exit copy; original: one `mov edi,ecx` before the back-edge jb) and y/src slot order.
 void __fastcall FUN_004ac920(ImgW5* img, int edx, unsigned int width, unsigned int height, unsigned int format)
 {
     struct PxQ { unsigned char b,g,r,a; };

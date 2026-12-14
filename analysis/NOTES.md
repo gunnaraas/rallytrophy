@@ -2411,3 +2411,468 @@ natural code:
 - No gain (history lines only): CarObject ctor (node kept in edi, the original keeps it in memory), FUN_004ab910 (the
   original's zero register is live across PoolAlloc: a zero use before the call), Car::FUN_0045cc30 (re-reading the
   spring top gives the size but reshapes the sqrt tree). U40A850Body 0x41d7d0: agent stopped at wrap-up, not merged.
+
+## Iteration 123 (2026-12-13): rung 3 (least-tried), natural gains
+
+- FUN_004abf30: 1900 -> 2030 bytes (orig 2034), insdiff 158 -> 120: the bits-per-pixel switch as an if/else-if chain
+  (more test nodes before the throws raise VC6's inline budget, so two more std::string expansions inline like the
+  original). The original's layout is still a switch (cmp/je x3, default first) plus extra test nodes that fold away:
+  a switch plus six discarded `if (header[16] == 1) {}` reaches 2034 bytes / 110 differing / 62 lines (steering).
+- U40A850Body::FUN_0041d7d0: 5174 -> 4782 differing, size gap -126 -> -104: cull loop 2 counts up
+  (`while (i < ntris) { t = &tris[i]; i++; ... }`) and c2 is declared before c1.
+- ViewManager::FUN_00458150 (bytes exact, relocation targets swapped): the offset add's operand order follows the use
+  count of the offset reference; a mixed alias (x/z through a reference, y direct) cuts the swapped targets 4 -> 2
+  but is steering. SnowFall::InitParticles, WindowRain ctor, ModelFile::ReadBatch: no gain (history lines).
+
+## Iteration 124 (2026-12-13): rung 3 + one near-exact (Opus); one exact
+
+- ViewManager::FUN_00458150 EXACT (bytes were already equal, 4 relocation targets swapped). New lever, **operand rank
+  by base spelling**: for an x87 add VC6 loads first the operand whose base ranks higher: an offset reference used 2+
+  times > the local reference `p` > the offset global read directly > the presets global read directly. y/z need
+  `p` against the direct offset (look-at first); x needs the offset first, so x reads presets[6] directly (fakematch).
+  When an fld/fadd operand order is wrong and statement order does not move it, change how each base is spelled.
+- RainEffect::Update: 762 -> 474 insdiff lines (3316 -> 3278 bytes): lo/hi copied from world.m[12..14] instead of
+  camera->position (fewer camera references: camera in esi, v in edi as the original), rel.z before rel.y, splash
+  loop as an end pointer.
+- SceneSetup::FUN_004137c0: digit stores split in the original's order (1442 -> 1438); a steered variant with
+  file-local V2n/V3n copy types is size-exact at 250 differing / 40 lines.
+- No gain: ServiceMenu::DrawRepair (17 bytes: int stores interleaved with the x87 chain), ParallelShadow::Prepare
+  (388: plane-sum operand order), Wheel::UpdateForces (a greedy `ld` snapshot at 5 of 13 sites: steering, not merged).
+
+## Iteration 125 (2026-12-13): near-exact pass (Opus + 5 Sonnet); one exact
+
+- MeshSet::Interp EXACT (3 differing bytes: the idx normal loads addressed [b + idx*12], original [idx*12 + b]). The
+  offset becomes the base only when the pointer is a variable used more than once; a second read folded into the
+  reference's own definition (`nb[nb ? idx : idx]`, fakematch) keeps nb a variable without moving the *12 hoist order.
+  Copy-propagation removes plain extra reads (`(void)nb`, `nb = nb`, two definitions).
+- AIDriver::FUN_0049c130: insdiff 288 -> 234 (3881 -> 3838 bytes): unk134 through AiSpline::Set at 6 sites, unk54 via
+  SetV(unk14c - unk140). One-expression d1s/d2s sums reach 224 but change the float summation order: not merged.
+- CarEmitterC::Render steered variant 14 -> 10 lines (lever (i): lens.m read through `const float* L` in the helper
+  fixes the lens fmul orders, the x depth term and the frame slots); left: the lens copy load rotation.
+- No gain: Tri3::Overlap (14: the x-term operand order flips with unrelated temp names, so it is a remote ranking),
+  Car::FUN_004581f0 (83; `volatile int mode` gives 61), ParallelShadow::Prepare (388: lever (i) did not move the
+  x-term loads).
+
+## Iteration 126 (2026-12-13): near-exact pass (2 Opus + 4 Sonnet); one exact
+
+- CarLight::Render EXACT (11 bytes): r through a local reference used 2+ times (lever (i)) fixes the quad[0] y/z
+  operand order; a ta block for quad[0].y fixes the `+= u.y` order; a **volatile store is a scheduling barrier**
+  (VC6 does not move other memory stores above it), which held the quad[3].y integer copy after the quad[0].z store.
+  All three are fakematch. New lever (k): an integer copy scheduled too early can be held behind a volatile store.
+- SkidMarks::AddSegment steered to 10 bytes (lead saved): the linked arm is exact with an int-pun y local stored last
+  and the `v[0] = v[1]` chain; the else arm needs z stored after y without a z local (a z local moves a later temp
+  to eax).
+- StageGrid::Build (12): `add eax,-4` occurs in the exe only at these two sites and in `Ucopy(last - M)` pushed
+  arguments; every in-place copy-loop form gives `sub`. A separate loop-2 counter puts every slot right except the
+  fild temps (lead saved).
+- No gain: ServiceMenu::Init (25: stageNo+1 computed before the R lea), FUN_004ad1d0 (21: int load placement
+  inside the centre sum), ReplayHeader::Load (27: one extra live scratch register at the loop top).
+
+## Iteration 127 (2026-12-13): lead follow-ups + lever (k); three exact
+
+- ServiceMenu::DrawRepair EXACT (17 bytes): lever (k), a volatile pos[0].y store between the uv[2].x and uv[1].x
+  stores holds the copy behind the fst (fakematch). Also natural: the bar width as `(d * DAT_0056aea8) * 402.0f + x`;
+  the old spelling matched the bytes but swapped the two fmul constants' relocation targets.
+- SkidMarks::AddSegment EXACT (20 bytes, from the iteration-126 lead): int copies of a.x/a.y/a.z (fakematch). VC6
+  hands eax/ecx/edx to temps in turn, so the number of such int copies before a later temp decides its register: when
+  one extra local fixes a spot but shifts every later scratch register, add or remove one more int temp earlier.
+- CarEmitterC::Render EXACT (from the 10-line lead). The lens copy rotation was the EH state store, not the scheduler:
+  a constructor runs before its state store, so `LensMat lens(camera); lens.SetPos(...)` reproduces the copy
+  schedule (natural). `pc = *pos` (operator= from a ScenePoint view) fixes the pc/f slots. Steering: the LensView
+  ?: scale, the L alias, split m4/m8 products, accumulated v[2]/v[3].x sums.
+- RaceMode::FUN_0048b080: the lost 84-line steered variant rebuilt, then 86 -> 12 lines with a named
+  `int carIdx = (*pp)->unk2c + 0x138;` call argument (whole row loop matches); lead saved.
+- No gain: Car::LoadTextures (35: the barrier moves the 1.0f load but hoists the `b` EH state store), Car 0x4581f0.
+
+## Iteration 128 (2026-12-13): lead follow-ups with levers (k)-(m); no exact
+
+- Tri3::Overlap steered 14 -> 4 bytes (lead saved): a volatile self-store of y between the x,y and z fabs
+  declarations places `xor ecx,ecx`; a volatile read of normal[0] in the v0 dot flips its x-term. Left: the
+  normal / t->v pointer load order before the first fld.
+- SceneSetup::FUN_004137c0 steered 38 -> 34 lines (lead saved): V2n/V3n plus volatile stores at 0x730 (keeps the -1
+  stores in source order), 0x820 and sprite b's 0x64.
+- RaceMode::FUN_0048b080: the original's dead `award` argument slot holds only compiler temps and the `points`
+  _itoa buffer; a `(char*)&award` buffer pun gives the original frame and sx/sy slots (lead saved), hunks (1)-(3)
+  remain.
+- Car::LoadTextures: the late `mov byte [ebp-4],1` is the state reset after the light sprite's `new`, not b's
+  construction (ehmap); every volatile barrier at 0x1c also pulls that state store up. No non-volatile barrier found.
+- No gain: ReplayHeader::Load (VC6 eliminates every extra int temp before the Read), FUN_004ad1d0 (scheduler
+  placement of the A.y load; the dead centerA.x copy must stay).
+
+## Iteration 129 (2026-12-13): six near-exact functions, levers (i)-(m); no exact
+
+All six stayed where they were; what is left in each is now pinned down:
+- FUN_004a2270 (1 byte): block layout, not scheduling: the rotated adapter loop's `jle` copies the loop-top test and
+  goes wherever it exits; the original exits to the early `!found` epilogue (a cloned return block), every source
+  form that merges the two returns gives one epilogue (451 bytes). Needs a synthetic study of when VC6 clones a
+  multi-predecessor return block for a loop exit.
+- Stage::NearestCheckpoint (8): the count after `call Find` goes to edi in the original, eax in ours; every form
+  that keeps the count a variable moves `this` to ebp for the whole function.
+- WrappedGlyphFont::PrintWide (9) and T_56b0b4::Poll (18): instruction streams identical, only two frame slots
+  swapped (slot packing by weighted reference count); no code-neutral reference change found.
+- FUN_004b3470 (16): steered 6-byte variant rebuilt (lead saved); left: u loaded before the freshly stored ap/ac
+  values in the dot products.
+- Car::PhysicsStep (51): `float rate = V->rate; float step = V->dt;` locals reach 32 (steering; lead saved).
+
+## Iteration 130 (2026-12-13): leads + a frame-slot study; one exact
+
+- Tri3::Overlap EXACT (from the 4-byte lead). New lever (n), **expression dot vs accumulated-sum dot per call site**:
+  VC6 orders the x87 operands of the products differently for `a.z*b.z + a.y*b.y + a.x*b.x` and for a running
+  sum `s = z; s += y; s += x`; mixing the two per call site fixes x-term orders that commuting cannot (u0 through
+  DotSum, u1/u2 through Dot is the fakematch; the three plane dots through DotSum are natural). The v0 volatile
+  read of the lead was what caused its last load-order hunk.
+- **Frame-slot rule** (study, analysis/SLOTS.md): VC6 ranks frame locals by counted references (def 1, read 1,
+  `+=` 2; no loop weighting; counted after CSE/copy-prop/DSE, before tail merging), packs from the top count down
+  into the first compatible slot, offers dead parameter slots first, and lays new slots out in creation order. The
+  only code-neutral way to add a reference is code duplicated in branches that VC6 merges back (`if (a || b) S;` as
+  `if (a) S; else if (b) S;`). Applied to PrintWide (needs bearing > left > baseY; no code-neutral form found) and
+  to Poll (3 more stale references flip the slots; a twice-written tail is the lead).
+- Stage::FUN_00417540: 2345 -> 2339 bytes, insdiff 320 -> 307: the phase update through `float ph` (the original
+  also keeps the sum on the FPU and passes it unrounded to floor), `r = REC(cur)` after the time store, `up[]`
+  initialised in its declaration.
+- Car::PhysicsStep steered lead 32 -> 25 bytes (one hunk: `this` loaded into edi earlier in the original).
+- No gain: FUN_004b3470 (6-byte lead stays), MenuScreen2A8::FUN_0042a210 (the original loads the whole dword and
+  masks; ours loads the byte).
+
+## Iteration 131 (2026-12-13): slot rule and lever (n) applied; behaviour fix in Poll
+
+- T_56b0b4::Poll: 18 -> 8 differing, frame exact. **Behaviour fix**: case 11's two arms read case 11's own `x`
+  (slot 0x10 in the original; that code is byte-identical now), not an uninitialised `stale`; the earlier "bug in
+  the original" reading was ours. Left: the this / player*20 reload order at both outer back edges. Slot-rule
+  addition: a float read but never assigned has an empty live range and joins the most recently created slot at
+  its point in the processing order.
+- Car::PhysicsStep: 51 -> 34 differing: the drag copy through the existing W5_Set helper (natural) puts the
+  `mov edi,[this]` hoist where the original has it. The steered variant is at 8 bytes (lead saved; left: the
+  squared-length term order at both W5_LengthSq sites).
+- StageGrid::Build: a shared `unsigned done` (loop-1 progress value, loop-2 counter) gives 8 bytes but is steering
+  (not merged, lead saved). `add eax,-4` is VC6 shortening `lea eax,[eax-4]` when an unnamed reloaded `last` is
+  copied to d first and then dies into f = value - 1; every named form gives `sub`/`lea eax,[ecx-4]`. Fild temps
+  inside a loop with EH objects get a new slot instead of joining the latest compatible one.
+- Car::FUN_004581f0: the lo/ax slot swap persists; M2_TRANSFORM_ADD is an __asm macro that hides lo's reads from
+  the reference count; converting it to C++ is the next lead (and is asm-to-convert anyway).
+- No gain: ParallelShadow::Prepare (288 lever-(n) variants, VC6 canonicalises), FUN_004b3470 (lever (n) at both
+  dot sites: the load orders never move).
+
+## Iteration 132 (2026-12-13): leads and three rung-3 functions; no exact
+
+- T_56b0b4::Poll (8 bytes, ~300 compiles): x11 really sits in slot 0x10 (the iteration-131 behaviour fix is
+  confirmed). The this / player*20 back-edge reload order follows x11's reference count and the number of calls in
+  cases 1/3, not counts on `this` or the temp (a numbering-dependent tie-break is plausible).
+- Car::PhysicsStep steered 8 bytes: the LengthSq term order does not follow the sum's spelling at all; the drag
+  construction decides it (W5_Set drag: z,y,x; copy-init drag: x,z,y but the edi hoist is lost).
+- Stage::Stage: `void* s = new StSign` (PushBack takes `void* const&`; the original passes &s) reproduces the s/body
+  reloads, 1404 -> 1290 lines, but needs a cast at every use: not merged (lead saved).
+- MenuScreen2A8::FUN_0042a210: a union copy masked with 0xff plus a live GetCaps pointer gives the original
+  `mov ecx,[eax]; and ecx,0xff` sequence; the only way found to keep the pointer live costs one load (lead saved).
+  tools/try_variants.py cannot test variants that add a helper above the target function.
+- RaceSession::FUN_00493650: the first hunk is a hoisted `xor edx,edx` zero register after the m_unk34 store
+  (original loads demo into ecx, zero in eax), likely shifting the scratch rotation of later hunks.
+- ParallelShadow::RasteriseObject: a volatile m[12] += h (h memory-homed) gives 1372 bytes / 20 lines (lead
+  saved); an extra pre-CSE read of mesh flips the mesh register to the original's.
+
+## Iteration 133 (2026-12-13): six least-tried functions; four natural gains, no exact
+
+- ViewManager::FUN_00456b10: 269 -> 185 insdiff lines, 1461 -> 1259 differing, 3497 -> 3491 bytes (orig 3489).
+  The asm-macro operand locals follow the original's load/store order when declared in that order (lever l on
+  inline-asm operands): view 7 trans, mtx, point, result; view 8 b, a, dst. G2_NormalizeZXY reads z, y, x into
+  locals. The look-at block builds row2 component-wise like view 6. The agent's one-use `a = up` copy in view 6
+  (-14 lines) was reverted at merge as steering.
+- StageSoundLoader::LoadSoundFiles: indexing `src[i]` instead of stepping `src++` swaps this/i into the original's
+  ebp/ebx (192 -> 116 lines; size 1837 -> 1841, the cloned path-dtor early return is the rest).
+- TraceNodeSweep: p computed inside the `cnt != 0` block plus a scripted 360-order declaration sweep: 123 -> 111.
+- RespBody::Respond: `depth > limit` and a separate `k = k + invInertia` statement: 684 -> 655. The original has
+  a fourth hidden Vec3 return temp (frame 0xc larger).
+- TriClosest4b: the s/t slots are swapped by web count (24 t defs vs 19 s); needs a code-neutral +1 s reference.
+- CarRain::CarRain: ours hoists `new CarDrop[count]` above the member stores; the original keeps it after them.
+
+## Iteration 134 (2026-12-13): StageScreen::Layout exact; four natural gains
+
+- StageScreen::Layout 0x421fa0 EXACT (Opus, ~22 compiles; 2313 differing -> 0). Natural: float ia/ib copies instead
+  of int puns, m_game->rankText instead of a raw offset, the avail Print through the cached `text`, KTitleX/KTitleY
+  constants (the original has a second 54.0f pool entry). Steering (tagged): the `one = (1, 1)` stores written in
+  both arms of the colour select, and one r4 counter shared by both row loops (lever o).
+  New lever (p): a store in a loop's single tail can be hoisted out of the loop as invariant; writing it in both arms
+  of a branch keeps it in the loop, and VC6 cross-jumps the identical arms back into one tail afterwards.
+- CityLight::Render: FlareUV takes `const float& s` plus an explicit `ms`, caller `nsn = -sn`: 66 -> 42 lines
+  (1750 -> 1759 of 1767 bytes). The by-value form reproduces the first call's `fst A; fstp B` exactly.
+- ShadowUpdater::Update: f4 before f8, `unsigned i` declared above the clip scaling, asm operand locals hoisted
+  before len: 314 -> 304 lines, 1714 -> 1723 of 1750 bytes.
+- U40A850Body::FUN_0041fc60: `F(this, 0x240) < spd * inv` and the Bits() helper in loop 1: 402 -> 392. The -17 byte
+  gap is eight missing `fxch` (VC6 head-merges the identical arm loads).
+- AIDriver::FUN_0049ffa0: two Length() calls instead of `distance` give the original fcom (87 lines) but +68
+  differing bytes: not merged. ParallelShadow::ProjectMeshes: no gain (zero-register `cmp ecx,ebp` open).
+
+## Iteration 135 (2026-12-13): six natural gains, no exact
+
+- Wheel::UpdateForces (Opus): 250 -> 179 lines, 3510 -> 3536 of 3573 bytes. Reading `load` through an inline
+  accessor (now the member Wheel::Load(), all 11 reads) makes VC6 load it before the rest of each expression and
+  hold it in st, as the original does (fld member early, fmul st,st(n), fstp st(0) later): evidence the original read
+  it through an inlined accessor. Also `u = u * u; unk310 = 1.0f - u;` and the stiction `dir = slip` after lq.
+  The agent's one-use FloatBits / BodyMass / BodyInvMass / WheelUnk26c helpers (-> 160 lines) were not merged.
+- ColModel::ColModel: a/c/b and the edge ids read through the existing TR macro (tris[i]) so tris is reloaded as in
+  the original, plus the edge insert as `id = next; e->id = id; ...; next++;`: 279 -> 134 lines.
+- MeshSetLoader::Load: the tint stores through `int* t = (int*)tint.f` stop VC6 forwarding `frames`, so it reloads
+  from this like the original: 257 -> 233 lines, 1202 -> 1210 of 1213 bytes.
+- U40A850Prop::Fn: `Vec3 g(0,0,0); g.y = mass * -14.715f` plus behaviour-neutral swaps from tools/reorder.py:
+  202 -> 193 lines, 2084 -> 2090 of 2098 bytes.
+- ColBody::Collide: VertMask with two returns: 638 -> 623. The agent's `int* te1` (only e[1] hoisted) is steering;
+  without it `pl[3].n = -ax` is worse.
+- std::operator+ 0x408fd0: the 19-byte gap is epilogue cloning caused by the preceding late instance's catch handler
+  (not the body); park it until that instance is understood.
+
+## Iteration 136 (2026-12-13): Car::FUN_00453940 to original size; three more natural gains
+
+- Car::FUN_00453940 (Opus): 5032 -> 5036 bytes (= original), 3309 -> 114 differing. The file-local H_Cross(a, b, dst)
+  duplicate of the x87 cross block is replaced by the shared X87Cross(o, a, b) (include/x87_cross.h): with the output
+  pointer first, VC6's right-to-left argument evaluation stores the operand pointers in the original's b, a, o order.
+  Normalise sums as one expression (same order), H_Normalize1 folded into H_Normalize, trunk/hood rotation rows
+  written in full (m[8] = 0 between m[6] and the m[9] read gives the original's fstp/fld/fchs reload).
+  Left: the driver normalise's v0 multiply form (st(0) vs memory operand) and the part2020/2024 `A.x -= t` load slot.
+- GameG8::FUN_00433bc0: `state = 4` after carClass = SelectedClass(): 470 -> 426 lines (zero lands in ebx), but
+  1848 -> 1840 bytes (no longer size-exact). One extra plain `this` use at loop depth >= 2 flips this to edi.
+- Car::ProcessContacts: record fields written as v->rec[i] in loop 1 and the lamp loop: 430 -> 401 lines,
+  3703 -> 3708 of 3722 bytes.
+- Car::FUN_0045cc30: a Spring::Top() accessor in the clamp gives the exact size (3623) but flips the sphere-radius
+  sqrt tree (146 lines); Car::UpdateWheelContact: the gap is a hoisted zero register (xor ecx,ecx).
+- Screen1378::Slot3: the -48 bytes are mostly case 1's merged host/not-host Print arms (original keeps them apart).
+
+## Iteration 137 (2026-12-13): Car::FUN_00453940 exact; lever (r) on three more functions
+
+- Car::FUN_00453940 EXACT (Opus follow-up, ~160 compiles; 114 differing -> 0). Natural: part2020/2024 build A and B
+  by member copies after default construction (the copy constructor's stores held the A.x load back). Steering
+  (tagged): basis normalise through an H_V3 view (x, y, z square order; every v[i] spelling gave z,y,x or y,z,x),
+  and a driver-row normalise with a double inv (the original's `fld x; fmul st,st(1)`). New reactor: the function's
+  x87 operand orders (e.g. `steer += noise`) flip with its local-symbol count, so keep its declarations as they are.
+- Lever (r), the shared X87Cross(o, a, b) with the output first, also helped Stage::FUN_00417540 (525 -> 501 lines,
+  AnimCross removed) and RainEffect::Update (474 -> 439, plus lo/hi built in their initialisers -> 433; CROSS macro
+  removed). On RasteriseObject the stores already matched.
+- ParallelShadow::RasteriseObject: `t = (float)half - kTwo` (h no longer feeds t) memory-homes h like the original
+  without volatile: 1371 -> 1372 bytes (= original), 758 -> 38 differing. Left: the At() push/lea position and
+  the mesh / clear-pointer register pair.
+- AIDriver 0x49f1f0 / 0x49d970: thin pass, no change.
+
+## Iteration 138 (2026-12-13): Car::PhysicsStep exact (steered); near-miss pass
+
+- Car::PhysicsStep 0x45bc20 EXACT (Opus, ~420 compiles, mostly scripted sweeps; 34 -> 0). Heavy, all tagged steering:
+  the lead's rate/step temps, double k, `-(down + 0.0f)`; W5_LengthSq with `(float)(double)(x*x)` first (x, z, y at the
+  speed2 site without moving the EH state-4 store) and W5_LengthSqN from named squares (normalise site); six unused
+  initialised int locals (lever s).
+  Lever (s) measured: only INITIALISED locals count (uninitialised declarations and reference aliases do not); type
+  and position do not matter; in PhysicsStep the torque-add operand order cycles with the count with period 8. The
+  squared-length term order did not follow the count: it follows how each component is read (a component read
+  through a pointer/reference goes first).
+- ParallelShadow::RasteriseObject: CROSS() macro replaced by X87Cross (byte-neutral, no asm macro left in the body).
+  Its e1/e2 frame slots need one more counted e1 reference (a probe read gives the original slots); the mesh register
+  and the At() push/lea position are still open (38 bytes).
+- Poll (8 bytes), FUN_004b3470 (16; lead 6), MenuScreen2A8 0x42a210 (38): no change. Poll's back-edge order did not
+  move with any single added local; MenuScreen's `and ecx,0xff` needs the GetCaps pointer live past the e4 store.
+
+## Iteration 139 (2026-12-13): TriClosest4b exact; lever (s) sweeps inert elsewhere
+
+- TriClosest4b 0x4b3800 EXACT (Opus, ~290 compiles). Natural: Eberly's own variables (separate det, t as fT, the
+  test `s + t <= det`, tmp0/tmp1 for the `d + b` / `e + b` sums that used to reuse t) give t fewer counted references,
+  so s ranks first and takes the dead 0x40 parameter slot (t takes 0x44, shared with tmp0: no new frame slot);
+  `float inv = (float)(1.0 / det)`; fresh locals for each out partial sum (AddOut now takes the inputs by value).
+  Steering (tagged): the two `s = 0` groups differ in their e >= 0 store order, and the three `t = 1` leaves use three
+  bracketings of one sum; together they reproduce the original's tail merging.
+- Lever (s) sweeps (N = 1..12 initialised unused locals, several positions) changed nothing in T_56b0b4::Poll,
+  AIDriver::FUN_0049f1f0, FUN_004b3470 or MenuScreen2A8::FUN_0042a210: byte-identical output for every N.
+
+## Iteration 140 (2026-12-13): six small-gap functions; no change
+
+- No code merged; history lines only. Findings:
+  - ParallelShadow::RasteriseObject (38): the e1/e2 slot order follows the counted-reference total, not lifetime
+    (e1 +1 -> original; tie -> ours; e1 +2 / e2 +1 -> original). No code-free e1 reference exists in the body (no
+    branch before e1 for lever o), so it looks unreachable without new code.
+  - T_56b0b0::Update (60): steered lead at 2 bytes (one-use copies of m[3][c] in InvertRigid; left: the first y term's
+    operand order), saved as leads/sound_update_499f80_2bytes.cpp.
+  - SweepSphereEdge (83): `float t = 0.0f;` before dd makes the first ~25 instructions exact but schedules the t store
+    early; the original has an instruction-free early node that shifts the schedule while t's store stays late.
+  - ServiceMenu::Init (25), FUN_004ad1d0 (21): every spelling canonicalises to the same hunk; levers s/t inert.
+  - FUN_004a7d30 (55): the original computes the FPU control word in one hand-written inline-asm block (2026-12-05
+    finding); waits on the asm-counting question.
+
+## Iteration 141 (2026-12-13): five targets; no change
+
+- No code merged; history lines only. Findings:
+  - T_56b0b0::Update (60; steered lead 2): the original's `fld m[1][2]` waits for the z/y translation stores but not
+    for x or the m_position loads; ours always loads it right after the rep movs. A store fence on the y store
+    (lever k) gets 9 bytes; read-barrier accessors 14-24. Pointer spellings drop real dependencies (VC6 alias quirk).
+  - SkySampleBilinear (181): the original re-reads m->pitch / m->height instead of CSE-ing them (volatile reads ->
+    40 lines from 49): suspect an aliasing store between the reads or a real member type; lead saved.
+  - Car::LoadTextures (35), SlotMenu::Frame (223 bytes, one AppendChar `ptr + len` load-order hunk = the -2 gap),
+    ReplayHeader::Load (27): no change; each is one scheduling/register hunk.
+
+## Iteration 142 (2026-12-13): SkySampleBilinear exact (natural)
+
+- SkySampleBilinear 0x4bbb30 (was +6 bytes, 181 differing): exact with plain C++. The four texel tests read
+  `m->bits[row + (col >> 3)] & (1 << (col & 7))` directly instead of through p0/p1/b0/b1 locals; with the locals VC6
+  kept pitch CSE'd in a register, spilled r0 and gave r1 eax. New lever (u): one-use pointer/mask locals can keep a
+  member CSE'd that the original re-reads; write the indexing inline. Side finding: VC6 drops a load CSE across the
+  int64 temp stores of a `(float)unsigned` conversion. Member-type check: `volatile int height, pitch` was worse.
+- History lines only: SnowFall::InitParticles (15, all frame slots), PrintWide (9, slots), Stage::NearestCheckpoint (8,
+  count register = this's edi), FUN_004a2270 (1, the count<=0 guard's jump target is the early !found epilogue),
+  AIDriver::FUN_0049f1f0 (163; frame layout mapped, closest shape saved as leads/aidriver_49f1f0_k2.cpp).
+
+## Iteration 143 (2026-12-13): Sky::Update 256 -> 92 bytes (natural); larger-gap pass
+
+- Sky::Update 0x475eb0: P/A/B now built inside the layer loop after a `continue` for dim layers, so the EH state-13
+  store moves into the loop as in the original; that one change also fixed the camera=esi/this=ebx swap and the
+  `mov bl,0xd` placement. `Color color; color.value = ~0` puts the store after `test eax,eax` (ctor form: 99 bytes).
+  The agent's `s *= y` slot reuse was rejected: plain `float ty` gives the same 92 bytes and fewer lines (32 vs 61).
+  Left: color vs s slot tie, vw/vh and point/d ties, n.y operand order, two one-instruction x87 scheduling shifts.
+- ModelFile::ReadBatch: `*p++ = t[k]` stores (natural): 92 -> 69 insdiff lines. The agent's `(unsigned)nverts`
+  compares were rejected: the original uses jge (signed).
+- History lines only: SweepQuery::Cast (a 2053-byte basin with ~300 lines exists but loses the size match),
+  WindowRain/CarRain ctors (register-ranking hunks), ParallelShadow::Prepare (lever s dead here).
+
+## Iteration 144 (2026-12-14): File::OpenArchiveEntry exact; five natural gains
+
+- File::OpenArchiveEntry 0x4a5430 exact: single exit plus a second `return result;` closing the probe branch
+  (fakematch-tagged); an exit inside ebx's live region makes VC6 save ebx in the prologue (one shared epilogue).
+- MeshSetLoader::Load: loop test re-reads `frames` each iteration (no hoisted count): 1210 -> 1213 = original,
+  788 -> 54 differing. The agent's in-loop one-use `nf` was dropped (identical output).
+- RaceMode::FUN_0048b080: ternary `scored`, (*pp)-> reads in the row loop, `done` declared earlier: size closed
+  (1422), 829 -> 772 differing, 274 -> 185 lines. An unreported one-use Player* local was removed at merge.
+- Sky::Update: `Vec2 half(w * 0.5f, h * 0.5f)` (ctor before the EH state store, lever m): 92 -> 66, 32 -> 24 lines.
+  The two "one x87 instruction early" hunks have separate causes. Leads: leads/sky_frame.py (frame offsets from /FAs),
+  leads/sky_update_s1_steer.cpp (s *= y steer, 14 lines; color/s slot swap left).
+- Car::UpdateWheelContact: inline surfaceType read (572 -> 569). Rejected: accumulated `comp` (changes float
+  association; the original computes depth + ((dist + radius) - local.y)).
+- FUN_004abf30: not merged (its line gain needed `total` dropped; the original computes total; bytes 772 -> 864).
+
+## Iteration 145 (2026-12-14): Car::FUN_0045cc30 137 -> 88 lines (natural retype)
+
+- Car::FUN_0045cc30 0x45cc30: file-local W7_Wheel pos/local/normal and W7_Car::hitNormal retyped from float
+  triples to ScenePoint, with struct copies (`ScenePoint qp(w->local)`, `w->normal = v->hitNormal[i]`): VC6 then bases
+  the wheel and normal induction pointers at .z like the original; `u.y -= v->rideHeight - rr` (member reload).
+  3613 -> 3614 (3623), 1152 -> 838 differing, 137 -> 88 lines. Lead: UpdateWheelContact has the same .z-base symptom
+  (its W6 hitNormal is float[4][3]); try the same retype there. The iteration-122 reload clamp on top reaches 3625
+  (+2, 93 lines): only the sqrt tree then differs, and it flips with unrelated edits.
+- ParallelShadow::ProjectMeshes: indexed stores plus one pointer advance: 1791 -> 1787 (1788), 1110 -> 1095.
+- ShadowUpdater::Update: redundant (double) casts in atan2 dropped (304 -> 300 lines).
+- MeshSetLoader::Load: a biased-pointer (v + 5, v[-4..0]) form with a redundant guard reaches 33 bytes and a one-use
+  append temp 12; both steering, saved as leads, not merged.
+- History lines only: FUN_004ac920 (loop-head pad / src-y slot swap), CityLight::Render (the -sn temp takes the dead
+  device parameter slot; the original gives it a frame slot: the whole 8-byte gap).
+
+## Iteration 146 (2026-12-14): five natural gains (UpdateWheelContact 569 -> 235, SceneSetup size closed)
+
+- Car::UpdateWheelContact: W6 hitNormal as ScenePoint[4] + struct copy (.z-based IV), surface id read as
+  c->wheelSurface[i] (reloaded after each store like the original), W6_Pair struct copy, &tyreMat[type], one
+  `contact = 0` after the inner if/else (2 zero stores give immediates; 3 make VC6 hoist xor ecx), comp/compare use
+  the x87 product hFrac * t (the original's `fld st(1)`), W6_Body::Depth() (only depth read; lever q):
+  1119 -> 1138 (1144), 569 -> 235, 100 -> 62 lines. Steered 1144/115 lead saved. Rejected: split local.y sum.
+- SceneSetup::FUN_004137c0: size/loc copied field-wise from the config references (`ConfigVector2 size =
+  { s2.values[0], s2.values[1] }`): size closed (2914), 1438 -> 250 differing. Replaces the old copy-ctor steers.
+- StageScene::LoadEffect: typed ConfigVector2 field copies (de-pun): 1278 -> 1246. Rejected again: plain ifs in the
+  name cascade (the original jumps to the join after a match) and the MatNameView double read (pun view).
+- AIDriver::FUN_0049d970: `Vec3 vel2 = *(Vec3*)body->velocity` (file idiom): 1309 -> 1287.
+- ColModel::ColModel: triOk[i] instead of a cursor: 1268 -> 1242. ConvertImageFormat: rowBytes before h (-2 bytes).
+
+## Iteration 147 (2026-12-14): StageGrid::FillCells typed (2090 -> 1694); SceneSetup 250 -> 213
+
+- StageGrid::FillCells 0x40f390: `ch` before `cw`, float literals instead of DAT_ constants (the original loads
+  diag first), typed SceneNode reads, the five cell lists through StageIntVec::Size()/first[i] via a file-local
+  CellLists view, loop 2's `Vec3Slot p` scoped to the `!= 2` arm (no EH -1 store in the else arm, as the original):
+  2367 -> 2349 (2340), 2090 -> 1694 differing, 771 -> 644 lines. Left: register ranks in the list loops, frame 0x7c
+  vs 0x78, else-arm c/n placement.
+- SceneSetup::FUN_004137c0: 0x76c/0x74c tail stores later (plain independent stores): 250 -> 213.
+- GameG8::FUN_00433bc0: `while (state < limit)` loop test at the top: 1355 -> 1297.
+- FUN_004ab910: ++s in the for-increment for cases 1/2, g before b|=b>>5: 155 -> 145 lines. Every remaining hunk is the
+  original's zero register (ebp) from just after PoolAlloc.
+- History lines only: ViewManager::FUN_00456b10, U40A850Body::FUN_0041fc60.
+
+## Iteration 148 (2026-12-14): Car::ProcessContacts size closed, 1692 -> 365
+
+- Car::ProcessContacts 0x459910: file-local HitVec gets a component-wise copy ctor and operator-; HitRec::pos/dir
+  become HitVec (the record cursor moves to pos.z as in the original); `HitVec d = wp - r->pos` distances, front zone
+  `HitVec p` with p.y = 0 (the original's fchs is 0 - pos.y), rear zone reads body->f0a4 through the body local,
+  HitWheel::Brake()/Steer() at every read (lever q): 3708 -> 3722 = original, 1692 -> 365 differing. A rear-zone k
+  re-association was reverted at merge. Lead: VC6 bases a strength-reduced cursor on the second address the loop body
+  references (statement order of x/y/z moves it).
+- AIDriver::FUN_0049e3d0: `double width` (the original keeps width on the FPU): 3573 -> 3586 (3592), 1667 -> 1526.
+  Rejected: an accumulated unk34 local (operand-order steer).
+- RainEffect::Update: camera->forward reads in eyeDot (3268 -> 3274, 263 -> 259 lines). Rejected: crossing straight
+  into s->axisA (drops a temp + copy the original likely has; size moved 24 bytes away).
+- History only: StageGrid::Build (add eax,-4 vs sub eax,4 at GridInsert), U40A850Prop::Fn (pun drag form rejected),
+  ColBody::Collide (asymmetric e1 hoist rejected).
+
+## Iteration 149 (2026-12-14): Car::ProcessContacts 365 -> 344; RespBody::Respond size closed
+
+- Car::ProcessContacts 0x459910: rear zone through `const HitVec& p = r->pos` (cursor based on pos.x as the
+  original), wheel-2 k split at the same association, `wp` copy before the Steer() read, HitBody/HitPart::Mesh(i)
+  accessors: 365 -> 344. Rejected at merge: one `mesh` variable reused for body/trunk/hood (slot sharing, 322).
+- RespBody::Respond 0x41ef60: posS/negS declared after limit/c: 3295 -> 3319 = original, 2721 -> 2696.
+- History only: Wheel::UpdateForces (chain folding moved size away), Stage::FUN_00417540 (~38 compiles, no gain),
+  Car::UpdateWheelContact (steered lead 1144/104 at scratchpad leads/steered_UpdateWheelContact_104.cpp),
+  AIDriver::FUN_0049c130 (steered lead with one-use double temps and a SetD helper, 539 -> 502 lines).
+
+## Iteration 150 (2026-12-14): U40A850Body::FUN_0041d7d0 size gap -104 -> -5
+
+- U40A850Body::FUN_0041d7d0 0x41d7d0: contact velocity copied as floats then scaled in place through a file-local
+  `Scale(Vec3&, float)` (the original stores v and multiplies from memory), c1 puns to plain float copies, c1
+  record order tri/pt/n/v like c2, typed mat/pos Transform arguments, Mask() in VertMask's two-return form with
+  `c = M0; c &= M1; c &= M2` (one c slot and the original's `and` test): 5917 -> 6016 (6021), 1212 -> 923 lines.
+  Lead: passing &ntris to a real call makes both cull loops count up and reload ntris like the original, so the
+  original's ntris looks address-taken.
+- AIDriver::FUN_0049ffa0: ownFwd/otherFwd copied field by field from Forward(): 1142 -> 1146 (1149), 90 -> 72 lines.
+- StageSoundLoader::LoadSoundFiles: `NpfRec* r = recs + i` (5 uses) removes the +0x20 base bias: 985 -> 812.
+- History/leads only: Car::FUN_004581f0 (one-use ExtendFirst helper rejected; 67 and a volatile 45 lead saved),
+  TraceNodeSweep, std::operator+ (no compiles: emission-order effect, see history).
+
+## Iteration 151 (2026-12-14): Stage::Stage 1404 -> 908 lines; U40A850Body::FUN_0041d7d0 4780 -> 3697
+
+- Stage::Stage 0x40c9b0: loading loops as `for (...; i++)` with `Progress(..., i + 1, ...)` (increment-then-store
+  after the call; mf1.v38 loop now identical), one shared `i++` after the parts-loop if/else chain, typed pointer
+  vector views (StSignVec/StObjVec/StEntryVec, all the folded insert at 0x4bc680) so pushes go by reference from the
+  value's own slot, `n < VEC(0x38).size()` top-tested loops, SceneNode::flags for lodMask, `StAiPath* path` local,
+  unk0/stageCount stores; StageLightVector + its alternatename removed (VEC(0x68).PushBack): 8628 -> 8636 (8656),
+  5250 -> 5199, 1404 -> 908 lines. Lead: sky loop as `for (int obj = 0; ...; obj++)` gives 4950 differing / 994 lines.
+- U40A850Body::FUN_0041d7d0: plane d as accumulated x, z, y sums in all six planes (the original's grouping), `CTri*
+  A = head` declared after v1: 6016 -> 6018 (6021), 4780 -> 3697, 923 -> 810 lines. Lead: the original's ntris
+  behaves address-taken (a dead `if (0) Probe(&ntris)` reproduces the cull loops; 621 lines, saved as a lead).
+- ShadowUpdater::Update: mesh loop walks an iterator next to `i` (begin loaded before the clip scaling as the
+  original): 1109 -> 1098. Rejected: angle written back into z (slot reuse).
+- History only: CarRain::CarRain, FUN_004ac920 (the +5 is one y-loop edi restore), Screen1378::Slot3.
+
+## Iteration 152 (2026-12-14): Stage::Stage gap -20 -> -6, 908 -> 617 lines
+
+- Stage::Stage 0x40c9b0: SetStart(StStart&, x, y, z) for the 7 start positions, StPathLate's _Tidy stores in
+  res/len/ptr order, ScenePoint copies for the sign/checkpoint positions, an StMix(const int*) constructor (EH
+  state store after the copies), the grid block on the typed stage.h members (vec164/vec170/vec188/unk194/unk198),
+  appends through std::char_traits<char>::length/copy/assign as <xstring> does: 8636 -> 8650 (8656), 5199 -> 5131,
+  908 -> 617 lines, frame 0x258 = original.
+- Car::FUN_0045cc30: Erase(q->first, q->last) through q, query bounds stored in struct order: 838 -> 824.
+- CarObject::CarObject: parameter copies reordered (VC6 emits a group of independent stores last-first; the
+  original's f/g/c and e/d loads now match): 8636 -> 8622.
+- History only: WindowRain::WindowRain, CityLight::Render, ParallelShadow::Prepare (plane-0 operand ranking lead:
+  reference counts of DAT_00509500 vs c).
+
+## Iteration 153 (2026-12-14): Stage::Stage 5131 -> 4909, frame layout identical; ColModel 1242 -> 761
+
+- Stage::Stage 0x40c9b0: `char num[6]` (an 8-byte array is 8-aligned and left a hole; the frame layout now matches),
+  objects/parts loops read the element as `SceneNode* node` with `void* p = node` as the pushed handle (the original
+  keeps the node in edi across new/ctor/Show; an address-taken p is reloaded after calls), parts loop with the
+  `== 1` push first and one trailing i++ (its push cross-jumps into the plain-object push as in the original):
+  8650 -> 8647 (8656), 5131 -> 4909. Rejected at merge: collision-object `void* m` with casts at every use.
+- ColModel::ColModel: prefix sums through remap[i] (no cur pointer), first allocation sized by the nVerts member:
+  2389 -> 2380 (2386), 1242 -> 761.
+- ViewManager::FUN_00456b10: zone fov clamp as one store after the if/else: 1259 -> 1252.
+- U40A850Body::FUN_0041fc60: the sibling's Scale(ScenePoint&, float), `const float* ip = c->imp` (6 reads): 392 -> 377 lines.
+- RaceSession::FUN_00493650: three raw fld/fistp asm blocks -> the existing FloatToInt helper (byte-identical; no
+  asm left in the body). Lead: the this/view slot swap comes from the exits' extra `view = -1` references.
+- History only: ConvertImageFormat.
+
+## Iteration 154 (2026-12-14): FUN_004abf30 size closed; three agents cut off by the usage limit
+
+- FUN_004abf30: both RLE branches read width before height, the type-9 branch reads img->stride like type 10
+  (no stride local): 2030 -> 2034 = original, 772 -> 478.
+- StageScene::LoadEffect: MatName as `if (!n) n = default; return n;`, river1's m[0]/m[1] stores after the tail
+  stores (independent plain stores): 431 -> 412 lines, 1246 -> 1245.
+- ColModel::ColModel: typed t[k].v[0..2] / tr->n[1] = 1.0f instead of raw int offsets (byte-identical).
+- Stage::Stage, SweepQuery::Cast, ModelFile::ReadBatch: agents stopped at the weekly usage limit; their partial
+  edits were measured and not kept (Stage size 8647 -> 8633 away from 8656; Cast 470 -> 466 only by re-associating a
+  dot product without evidence; ReadBatch 626 -> 619 with a count-down loop and p[-3] reads).
+- tools/vc6.sh: from inside a distrobox without Wine (the desktop app's `claude` box), hop to the host with
+  distrobox-host-exec and enter rt-vc6.

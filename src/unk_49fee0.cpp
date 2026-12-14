@@ -117,6 +117,8 @@ static inline const ScenePoint& SP(const Vec3& v) { return (const ScenePoint&)v;
 // Logic complete (1110 vs 1149 bytes). The original has four Vec3 objects (EH state 4) alive before the loop and
 // reads the results of the out-of-line Vec3 +/- (0x419f00/0x414330) straight from the returned pointers; the
 // build's temporaries, EH state numbers and register allocation (original: this in edi) differ.
+// 2026-12-13 (iteration 134, rung 3b, ~45 compiles): not exact. Found: (1) calling ((Vec3&)rel).Length() twice instead of the `distance` local gives the original `fcom` (no fld st(0)): insdiff --norm 90 -> 87 but raw 507 -> 575, 1140 B (not kept). (2) the lea [ebp+0x1cc] CSE of &ownBody->vx (call arg) that turns later vx reads into [ecx] is cut by reading `((AiBody*)ownCar->body)->vx` in the ownSpeed dot product only (steering): with (1) norm 82, raw 320, 1142 B (saved in scratch/best_steered_320raw_82norm.cpp). Tried, no gain: own->vx spellings, speed block moved earlier (worse), ForwardSpeed inline helper (1116 B), reload of vy/vz (no-op), test reads reloaded (worse), unk0.z/x/y store orders, py/volatile y store (kept dead copy but merges the valid=0 exits, 1134 B). Left: call-arg scratch regs (eax/ecx vs ecx/edx, lever l), otherFwd/ownFwd copy schedule, ob base +4 vs +8 with the dead unk0.y copy.
+// 2026-12-14 (iteration 150, rung 3b, ~30 compiles): ownFwd/otherFwd copied field by field (x, y, z; the Vec3 copy constructor schedules differently): 1142 -> 1146 B, insdiff --norm 90 -> 72, raw 507 -> 520 (shifted offsets; ownFwd alone: 1142 B, norm 86, raw 471). Tried, no gain: double ownSpeed/otherSpeed/along (worse), ownVel field-wise, ownVel/ownFwd swapped, unk554 after ownVel, otherFwd after the ownSpeed block (182), Vec3Slot struct copies for unk0 (1157 B), unk40 (86), unk4c (90, 1135 B). Left: lea [ebp+0x1cc] CSE, call-arg scratch regs, fld st(0)+fcomp vs fcom, ob base +4 vs +8.
 void AIDriver::FUN_0049ffa0()
 {
     ScenePoint rel;
@@ -127,7 +129,10 @@ void AIDriver::FUN_0049ffa0()
     unk554 = 0;
     Vec3 ownVel(*(Vec3*)&own->vx);
     ownVel.y = 0;
-    Vec3 ownFwd(own->Forward());
+    Vec3 ownFwd;
+    ownFwd.x = own->Forward().x;
+    ownFwd.y = own->Forward().y;
+    ownFwd.z = own->Forward().z;
     unkbc = 0;
     for (unsigned i = 0; i < listeners.size(); i++) {
         Vec3 dir(*(Vec3*)&forward);
@@ -146,7 +151,10 @@ void AIDriver::FUN_0049ffa0()
         float along = diff.z * forward.z;
         along = diff.y * forward.y + along;
         along = diff.x * forward.x + along;
-        Vec3 otherFwd(ocb->Forward());
+        Vec3 otherFwd;
+        otherFwd.x = ocb->Forward().x;
+        otherFwd.y = ocb->Forward().y;
+        otherFwd.z = ocb->Forward().z;
         float ownSpeed = 0;
         if (ownBody->vx * ownBody->vx + ownBody->vy * ownBody->vy + ownBody->vz * ownBody->vz > 0.0f) {
             ownSpeed = ownFwd.y * ownBody->vy;

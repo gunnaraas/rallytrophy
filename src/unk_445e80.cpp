@@ -453,6 +453,8 @@ inline int FloatToInt(float f)
 // 2026-12-08 (c4, ~45 compiles, nothing kept): stageNo (the [ebp+0xc] home) as the loop variable (for-increment, top ++stageNo, pre-loop ++, copy n0): i elimination breaks, 1758-1963 bytes; per-iteration pointer locals at the loop top (all five string arrays / names only / captions only): 148 / 25 / 1777; rallyNo/stageNo/count re-stored after the loop to keep esi live: +25..+1989 bytes worse; `first = stageNo + 1` local before Config / before the loop / as loop bound, do-while, n-driven loop: 1775-2061; R as local, `1 + stageNo + i`, `n + R`: 49 / 25. The 3-insn prologue stays at 25.
 // 2026-12-08 (rung 7, types, ~62 compiles, nothing kept): unsigned n/i/firstArcade/count/stageNo/rallyNo params and rally/stage/stageCount members, short/long i, i declared outside the loop, n written as i+stageNo+1 / 1+i+stageNo / stageNo+i+1, members (stage, rally) read instead of the params, --rallyNo/-= 1 forms, cached cur/firstStage/nStages locals, rallyNo*10+0xbe, i != count / i <= count-1 (25 / 27 / 31 bytes, or 1600-1970 when the IV changes); the 3-insn prologue (IV in esi vs eax) stays at 25.
 // 2026-12-08 (rank.txt lever, ~40 compiles, nothing kept): stageNo copies (pre-decrement `first`, post-decrement s at function top / after Config / after path / in loop, `first` after firstArcade), stageNo left unmutated with members stage=stageNo-1 (2786-2789 bytes, 1965 worse), rallyNo copies rn/r0 for the ==0 test and the name id, loop copies k=i / m=n / cnt=count, n declared outside the loop, member-store orders (stage/rally/stageCount/decrement positions: 29-53 or 1683-1986), --x in the member stores: all canonicalise to the same 25 bytes or worse; the IV start stays in esi.
+// 2026-12-13 (iteration 126, rung 3b, ~46 compiles, nothing kept): levers (i)/(j): folded second reads `(x ? x : x)` on stageNo/rallyNo/count/firstArcade/i at each use site and member store (n, b3, ==5, R, ==0, name id, itoa, rally/stage/stageCount stores): the preheader stays at 25 bytes / 3 insns when the fold is on a store or an unused site, and 1744-2010 bytes worse when it hits a loop use (IV changes); reference locals for rallyNo/stageNo, member reads (rally/stage/stageCount), hoisted `zero` bool (1981), firstArcade moved to the loop head, dead nn/sn temps: all 25 or much worse.
+// 2026-12-13 (iteration 140, rung 3b, ~54 compiles, nothing kept): levers (s)/(t)/(p)/(q): extra initialised locals (zz/z1/pz), temp-reuse n forms (n+=i, i+1+stageNo, stageNo+(i+1), n=stageNo+i;n++), separate nn for b3, hoisted first/base/sn1 locals (1727-1812 worse), hoisted rallyNo==0 test and nested ifs, rn const copy, decrement/member-store order (29-53), count>i, do-while, section declared late, early return on count<=0: all 25 bytes / 3 insns or far worse; IV start stays in esi.
 void ServiceMenu::Init(int rallyNo, int stageNo, int count)
 {
     stageCount = count;
@@ -1317,23 +1319,10 @@ void ServiceMenu::DrawTune()
     }
 }
 
-// NONMATCHING: RALLYTROPHY 0x44a420
-// Now 2256 = 2256 bytes, 70 differing: see the 2026-12-05 line; the notes above it describe older states (register swap, volatile k) that are fixed.
-// Same structure and constants (built 2206 vs 2256 bytes). VC6 hoists the zero constant into ebx for the entry block
-// (the loop index reuses it) where the original keeps -1 in ebx and the loop index in ebp, so registers and frame slots
-// differ (the original also has a separate memory loop counter for the damage loop).
-// Tried 2026-10-30 night: 277->176 via damage loop on a separate int j with float* dp walking damage[] (repair read as dp[-14], same data), x/y decl swap, bool selected; still differs: original keeps -1 in ebx (or ebx,-1 / push ebx) where we push imm, and first-loop index/pointer regs (ebp/ebx) are swapped; z=-1 volatile store, white locals, Color/int variants did not move it.
-// Tried 2026-11-01 re-pass: 176->168 insns (1105->925 bytes): damage loop as a do-while over `float* dp` with a volatile down-counter k=7 (the original has dp walking in ebp, the count in a [esp+0x24] slot, no guard), y(248) assigned before x(601) so the slot stores follow the original; ~25 variants (decl order of i/dp/k, loop forms, -1 via int/white temp, ptr walk of SMH_PartText, i==unk2c, unsigned i, if/else colour) did not change the remaining diff: first loop has i/ptr in ebx/ebp swapped vs the original's ebp/ebx and -1 lands in ebp not ebx after the loop (so DrawQuad pushes ebp), loop x/y slots 0x14/0x18 swapped; the original has no EH states in the loop so empty-dtor colour structs do not apply.
-// 2026-11-12: 30 more variants (loop tp pointer, if/else and SetColorObj colour, direct text->color, x/y decl swap, k/dp declaration placement): unchanged 165 insns; i/tp and -1/dp register pairs stay swapped.
-// 2026-11-13 round 2: 65->63 insns (x(339) computed before y(262)); ~45 more variants on the -1/dp ebx/ebp swap (white int/Color locals, separate white for the loop, col set inside loop, dp/k/col order, loop forms, repair[7-k], float dv=*dp) all 65 or worse.
-// 2026-11-15 round 15: 63->62 insns (u and v both initialised before the level tests); k-- order, y+=, dp++ order, SetColorObj/scale/x/y reorders, non-volatile k all no gain.
-// 2026-11-17: an extra col.value=-1 store inside the damage loop (before its DrawQuad) fixes the ebx/ebp swap (insdiff 150->131) but adds 7 bytes (or ebx + spill); no zero-code way found to raise the -1 weight. Loop-tail/dp++/k order, Color(-1) temp, text->color direct, dv local: no gain.
-// 2026-12-05 rung 10: 1066 -> 70 differing bytes, size 2255 -> 2256 (exact), volatile counter gone. The one-byte gap was three `fld [ebp+0]` (dp in ebp, +3) against two `push ebx` for -1 (-2). Levers: (1) the two damage-bar quads go through DrawQuad with `col` by value like the first one (not vf66 with col.value), so -1 stays in ebx; (2) the damage loop is a plain `for (i = 0; i < 7; i++)` over damage[i]/repair[i] (VC6 makes the walking pointer and the down-counter in memory itself); (3) `col.value = 0xff000000` before the font lookup and `x = DAT * 607` as its own statement fix the three black Prints; (4) colour set with SetColorObj(Color(..)) after x/y in the 0.75 block, final scale as SetScale: Color temporaries and their position rotate eax/ecx/edx for all later temps (a plain `text->color =` there costs 70 more bytes). Left (13 insns, same instructions, int/x87 interleave only): the vf35(&damageBar) push and one pos.y store in the first bar quad, the 1.0f pushes and y copy in the second, and the colour load one slot late in the 0.75 block (original: fld x; mov eax,colour; fmul). Statement-order sweeps of both quad blocks (280 orders), split y stores, named Color/DWORD colour locals, a hoisted string local: no change.
-// 2026-12-08 (iteration 75 agent): 70 -> 17 differing, size 2256: the bar width as `DAT_0056aea8 * (d * 402.0f) + x` (product of d*402 first, then the scale) fixed three of four hunks; left is the first bar quad (damageBar vf35 push and one ecx reload one slot early). Temps for x/y/w, vf35 moved (breaks size), pos/uv/dev locals, chain order, 0.75-block colour/scale locals, 22 random statement orders of the bar quad: no gain.
-// 2026-12-08 (rung-2 agent): still 17. ~30 more compiles on the first bar quad: split/reversed pos y stores around the uv[1].x/uv[2].x pair, uv temps and swapped uv pair, x/y/uv statement moves, vf35 placed after d/x/y/uv (size 2225 or 2260), `Sprite* bar` local before/at the call (47), cast receiver: no gain. Original puts `mov [esp+2c],ecx` after `fst [58]` and the vf35 ecx reload/lea/push after `fstp [50]`; ours schedules the int stores and call setup one slot earlier.
-// 2026-12-08 (rung 9 agent): 1.00 witness (v100.py maps only the tail, 'changed' ratio 0.52; real 1.00 start is 0x446980): 1.00 has the SAME first-bar-quad hunk as the 1.01 original (mov [34],eax; fst; mov [2c],ecx; fstp; mov ecx,ds; lea; fmul; push) in a different frame, so the original's source shape there is stable across builds; the only 1.00/1.01 edit is an extra non-inline-ctor object (Color-like, EH state 3, ctor call with 0) at entry, unrelated to the hunk. ~55 compiles, still 17: statement orders/splits of the pos/uv group, uv[2].x-first, d forms (ternary/zero-first), vf35 position, uv width temp/const, x/y/uv decl-order moves, 22 random orders of the whole block: no gain.
-// 2026-12-09 (rung 6, context): not a symbol-table reactor. 0..30 unused typedefs at the file top and after the last include, 0..30 forward struct decls after the last include, and 0..30 dummy static functions right before this function: all 124 compiles leave 17 differing bytes (ServiceMenu::Init stays 25 too).
+// FUNCTION: RALLYTROPHY 0x44a420
+// Exact since iteration 127: the first bar quad's pos[0].y store is volatile, so VC6 keeps it after the uv[2].x fst like the original.
 // original: FUN_0044a420 (page 2 of Draw)
+// History: analysis/history/unk_445e80.md
 void ServiceMenu::DrawRepair()
 {
     TextRenderer* text = m_game->text;
@@ -1409,9 +1398,11 @@ void ServiceMenu::DrawRepair()
         uv[2].y = uv[3].y = 0.28125f;
         y = DAT_0056aeac * 551.0f;
         pos[0].x = pos[3].x = x;
-        pos[0].y = pos[1].y = y;
-        uv[1].x = uv[2].x = d * 0.779296875f;
-        pos[1].x = pos[2].x = DAT_0056aea8 * (d * 402.0f) + x;
+        pos[1].y = y;
+        uv[2].x = d * 0.779296875f;
+        *(volatile float*)&pos[0].y = y; // fakematch: volatile store keeps this copy behind the uv[2].x fst, as in the original
+        uv[1].x = d * 0.779296875f;
+        pos[1].x = pos[2].x = (d * DAT_0056aea8) * 402.0f + x;
         pos[2].y = pos[3].y = DAT_0056aeac * 22.0f + y;
         DAT_0056b0ac->vf35(&damageBar);
         ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);

@@ -15,12 +15,6 @@
 #include "scene_object.h"
 #include "debug_log.h"
 
-class StageLightVector : public std::vector<StCityLight*> {
-public:
-    void Insert(iterator pos, unsigned int n, StCityLight* const& value);
-};
-#pragma comment(linker, "/alternatename:?Insert@StageLightVector@@QAEXPAPAUStCityLight@@IABQAU2@@Z=?insert@?$vector@PAXV?$allocator@PAX@std@@@std@@QAEXPAPAXIABQAX@Z")
-
 extern float DAT_005012f8, DAT_004e13cc, DAT_004e139c, DAT_004e13c8, DAT_004e1348, DAT_004e134c;
 extern float DAT_004e13c4, DAT_004e1390, DAT_004e138c;
 extern char DAT_00508440[];            // _itoa scratch buffer
@@ -50,7 +44,21 @@ struct StPtrVecIns : std::vector<void*> {
     void PushBack(void* const& x) { Ins(end(), 1, x); }
 };
 #define VEC(off) (*(StPtrVecIns*)((BYTE*)this + (off)))
+// The sign/checkpoint list holds StSign*; its insert is the same folded instance (0x4bc680).
+struct StSignVec : std::vector<StSign*> {
+    void Ins(iterator pos, unsigned int n, StSign* const& x);         // 0x4bc680
+    void PushBack(StSign* const& x) { Ins(end(), 1, x); }
+};
+struct StObjVec : std::vector<StSceneObj*> {
+    void Ins(iterator pos, unsigned int n, StSceneObj* const& x);     // 0x4bc680
+    void PushBack(StSceneObj* const& x) { Ins(end(), 1, x); }
+};
+struct StEntryVec : std::vector<StGridEntry*> {
+    void Ins(iterator pos, unsigned int n, StGridEntry* const& x);    // 0x4bc680
+    void PushBack(StGridEntry* const& x) { Ins(end(), 1, x); }
+};
 #define VECP(p, off) (*(StPtrVecIns*)((BYTE*)(p) + (off)))
+#define VECT(T, p, off) (*(T*)((BYTE*)(p) + (off)))   // a pointer vector viewed with its element type
 #define RAW ((StStageRaw*)this)
 
 static inline int RoundF(float v)
@@ -89,14 +97,14 @@ struct StPathLate {
     bool Grow(unsigned int n, bool trim);                               // 0x402980
     StPathLate& operator+=(const char* s)
     {
-        unsigned int m = strlen(s);
+        unsigned int m = std::char_traits<char>::length(s);
         if (std::string::npos - len <= m) {
             std::_Xlen();
         }
         unsigned int n;
         if (0 < m && Grow(n = m + len, false)) {
-            memcpy(ptr + len, s, m);
-            ptr[len = n] = 0;
+            std::char_traits<char>::copy(ptr + len, s, m);
+            std::char_traits<char>::assign(ptr[len = n], char(0));
         }
         return *this;
     }
@@ -141,9 +149,9 @@ struct StPathFull {
         if ((StString*)this == &x) {
             Erase(n, std::string::npos);
             Erase(0, 0);
-        } else if (0 < n && n == x.len && Refcnt(x.ptr) < 0xfe) {
+        } else if (0 < n && n == x.len && Refcnt(x.c_str()) < 0xfe) {
             Tidy(true);
-            ptr = x.ptr;
+            ptr = (char*)x.c_str();
             len = x.len;
             res = x.res;
             ++Refcnt(ptr);
@@ -183,15 +191,15 @@ struct StPathFull {
             Copy(n);
         return true;
     }
-    StPathFull& operator+=(const char* s)
+    StPathFull& operator+=(const char* s) { return Append(s, std::char_traits<char>::length(s)); }
+    StPathFull& Append(const char* s, unsigned int m)
     {
-        unsigned int m = strlen(s);
         if (std::string::npos - len <= m)
             std::_Xlen();
         unsigned int n;
         if (0 < m && GrowInline(n = len + m, false)) {
-            memcpy(ptr + len, s, m);
-            ptr[len = n] = 0;
+            std::char_traits<char>::copy(ptr + len, s, m);
+            std::char_traits<char>::assign(ptr[len = n], char(0));
         }
         return *this;
     }
@@ -206,7 +214,7 @@ struct StPathFull {
 struct StMeshMats { BYTE pad[0x30]; std::vector<BYTE**> mats; };   // first mesh of an object: material slots at +0x30
 struct StCell { BYTE d[0xb0]; StCell(); ~StCell(); };   // 0x40c520 / 0x40c5e0
 struct StF3 { StF3() {} ~StF3() {} float v[3]; };   // empty ctor/dtor: gives the original's EH state per vector local
-struct StMix { StMix() {} ~StMix() {} int a; float b; int c; };   // int/float/int copy of the sign's extent fields
+struct StMix { StMix(const int* src) { a = src[0]; c = src[2]; } ~StMix() {} int a; float b; int c; };   // int/float/int copy of the sign's extent fields
 
 static inline void Normalize(float* v)
 {
@@ -214,6 +222,13 @@ static inline void Normalize(float* v)
     v[0] = inv * v[0];
     v[1] = inv * v[1];
     v[2] = inv * v[2];
+}
+
+static inline void SetStart(StStart& s, float x, float y, float z)
+{
+    s.position[0] = x;
+    s.position[1] = y;
+    s.position[2] = z;
 }
 
 // Loading-bar update of one phase: `done / total` of the phase's span.
@@ -245,9 +260,16 @@ static inline const char* NameOf(void* p)    // object name (std::string at +0x1
 // 2026-12-05 (rung 10, debug-log lever: dead here): the 1.00 twin is at 0x40b330..0x40d338 (v100.py/v100log.py start at 0x40c120 is mid-function, so v100log lists 14 of 19 sites). 19 logger calls in 1.00; 3 survive in 1.01 as StageLog calls (the collision-mesh errors, already here); the 16 dropped ones are restored with DEBUG_LOG at their 1.00 positions and arguments. Result: 8649 vs 8656 bytes unchanged, 5252 -> 5253 differing bytes, insdiff output identical with and without the logs (2459 lines); single sites 1-5 give 5253, 6-19 give 5252. Macro spellings `if (0)`, `1 ? (void)0 :`, dead StageLog: same code (5252/5253); a live-looking guard: 9021 bytes. 1.00 has frame 0x22c and no SetProgress calls, so the 1.01 edit added the progress updates; frame 0x258 vs 0x250 stays open.
 // 2026-12-05 (merge): kept the eleven size-neutral restored logs; the five that cost 1 byte ("- Loading track: %s", "Store Objects", "imp obj: %s", "Track blocks", "Name check") are left out until the extra byte is understood.
 // 2026-12-09 (structure pass): insdiff 1249 -> 750 lines, 5245 -> 5250 differing bytes, 8649 -> 8628 bytes (orig 8656). BEHAVIOUR FIXES: the sky/sun loop walks mf2.v48 (was v28), the parts loop adds a start only when the name starts with "start" (`== 0`; was inverted), the mesh material slots are pointers to material pointers (double load at [ecx]; was single). Levers: Progress(label, done, total, phase) helper (the original computes size before ++i: inline argument order), label reloaded from this+0x1364 per call, StModelFile padded to 0x80 (frame spacing), p as a block-local void* (was a pun on the parameter slot), race index as its own local, unsigned sky-loop counter (-71 lines), collision-blocks loop as `n < VEC(0x58).size()` with n++ in the header and `void* m = new StColModel` (no conversion temp), StMeshMats typed vector for the material slots, StMsg(first,last) iterator-range ctor for the throw messages, ScenePoint grid copies, int light colour copies, Normalize helper for the light frame. Not kept: unsigned counters in the other five loops (+8..+98 lines), lodMask `<= 2` (same as `< 3`). Open: frame/slot layout (this at -0xec vs -0xe4), objects-loop i in memory in the original, track-blocks entry pointer in [ebp+0x10], throw reloads [p+0x118], sign/checkpoint tail cross-jump and EH order 64,59,66.
+// 2026-12-13 (iteration 132, rung 3b, ~45 compiles): sign/checkpoint objects held as `void* s` (PushBack takes it by reference, as the original passes &s at [ebp+0xc] / [ebp-0x20]; typed StSign* made s a register-cached local and the body pointer was forwarded instead of reloaded): 8628 -> 8640 bytes, 5250 -> 5042 differing, insdiff --norm 1404 -> 1290 lines. Not kept: one shared tail after the sign/checkpoint branches (8574-8576 bytes, no line gain), parts loop on its own block-scoped index (1278 lines but p/index frame slots swap, 0 real bytes gained, saved as scratch/var_j1.cpp), function-scope p (+70..230 lines), signed sky-loop index (+68), p-as-StSceneObj* temp at the split push, kind 5/7 start test split (+53 bytes, no tail merge), start-store source order (12 permutations: same code, scheduling is fixed by the compiler). Open: i (index) is cached in edi across calls where the original keeps edi for p and reloads i from [ebp+0x10]; frame 0x25c vs 0x258 (ours has an extra 4-byte slot at -0x24 and the new-temp at -0x34 instead of -0x3c); sign->checkpoint tail jump direction; start-store scheduling.
+// Merge review 2026-12-13: the `void* s` form casts to StSign* at every use (a pun that only makes s address-taken):
+// steering in a non-exact function, NOT merged (lead saved); source unchanged (8628 bytes, 5250 differing).
+// 2026-12-14 (iteration 151, rung 3b, ~70 compiles): insdiff --norm 1404 -> 908 lines, 5250 -> 5199 differing, 8628 -> 8636 bytes (orig 8656). Kept (natural): loops counted as `for (...; i++)` with Progress(..., i + 1, ...) (objects, mf1.v38, mf3.v38, mf3.v28: the original's lea edi,[i+1] / store-after-call shape, mf1.v38 loop now identical); the sign/checkpoint/plain arms share one trailing i++ (sign tail kept, checkpoint jumps back into it as in the original); typed pointer-vector views (StSignVec/StObjVec/StEntryVec, same folded insert) so s, part and e are pushed by reference from their own slots; track-block and release loops as `n < VEC(0x38).size()` (unrotated, as original); objects-loop light pushed through VEC(0x68) (StageLightVector alias removed); lodMask test on SceneNode::flags (byte test); StPathFull copy uses x.c_str() as VC6 assign does; `StAiPath* path` local (stored at [ebp+8], Load through it); `float* f` declared before k (no p copy); unk0/stageCount member stores. Not kept: parts loop with one header/trailing i++ (1031 lines, 8666 bytes), sky loop `for (int obj...; obj++)` (994 lines but 4950 differing bytes, 8645 bytes: only the head's ecx copy differs), own index per loop (no effect / worse), _itoa(unk0) (+5 lines), Progress(const int&) (+40), SceneTransform view for the light frame (+63), struct copy for the sign matrix. Open: p in edi in the objects/parts loops (ours in eax, reloads), kind-2 ==1 push cross-jumped with the light push instead of the lodMask push, start-store scheduling, frame 0x25c vs 0x258 (string slot order, part slot), collision-loop n/m param slots swapped.
+// 2026-12-14 (iteration 152, rung 3b, ~80 compiles): insdiff --norm 908 -> 617 lines, 5199 -> 5131 differing, 8636 -> 8650 bytes (orig 8656), frame now 0x258 as original. Kept (natural): SetStart(start, x, y, z) helper for the seven start positions (stores now in the original order but for one 5.0 store and the 0x130 fstp); StPathLate _Tidy stores as res/len/ptr; sign/checkpoint position copies as ScenePoint assignments (pos copies identical); StMix built by a constructor from the extent fields (EH state after the copies, as original); grid block on the typed members vec164/vec170/vec188/unk194/unk198 (fild/fmul and address CSE now exact; the cell loop on typed members was worse, left as AT); StPathLate/StPathFull appends through std::char_traits<char>::length/copy/assign as <xstring> does (-150 lines in the appends and the ai-path tail; the extra inline locals also fixed the second Normalize x87 order). Not kept: sky loop as signed/header-increment/continue forms (8640 bytes, +20..+40 lines), parts loop with kind-2 (and split) folded into the trailing i++ (8651 bytes, 4583 differing but +53 lines: i becomes a loop register in edi) or a single header i++ (8661, +58), void* light (+86), per-site Normalize sum forms and alias locals (worse), block-scoped num (frame 0x250), light colour fields as a struct copy (+19). Open: p in edi in the objects/parts loops (ours eax; light takes edi), kind-2 ==1 push cross-jumped into the light push instead of the lodMask push, colModel ctor/first append registers (npos/len load order), num above colModel in the frame (-0x28 vs ours -0x40), track-block loop register rotation (eax vs ecx), sky loop counter in ecx.
+// 2026-12-14 (iteration 153, rung 3b, ~85 compiles): insdiff --norm 617 -> 374 lines, 5131 -> 4901 differing, 8650 -> 8633 bytes (orig 8656; the gap grew because wrong extra reloads/temp stores were removed, see below). Kept (natural): `char num[6]` (an 8-byte array is 8-aligned and left a hole: frame layout now identical to the original, -245 bytes); objects and parts loops read the element as `SceneNode* node` with `void* p = node` as the pushed handle (the original keeps the node in edi across new/ctor/Show and reloads the address-taken p only after stores/calls; an address-taken p is always reloaded after a call, probe-checked), light ctor/Show take node, so light loses edi as in the original (objects-loop head, `mov eax,edx` copy and light code now identical); `float* f = (float*)p` taken right after the id store and used for the colour stores (one reload instead of three, as original); parts loop with one trailing i++, the == 1 push written first and the light branch ending in `i++; continue;` (no call sinking into the light push: the == 1 push is now cross-jumped into the plain-object push, the whole parts loop is identical); collision-object model as `void* m` like the collision-block loop (pushed from its own slot, no conversion temps: loop identical but the throw sites); StPathLate _Tidy stores back to ptr/len/res (bytes now match with the original frame). Not kept: signed sky counter in any form (for/while/header increment + continue/function i/int Count helper: never carries the counter in ecx, and the extra diamond temp shifts the scratch rotation of everything after: +63..+94 lines), StNodeVec view for the p pushes (+19 bytes, no cross-jump), node for the else-branch type test too (it follows a store, the original reloads p: +23), hoisted `int st` before the caption branch (+334), _itoa(net->stage - ...) without st (+338), real std::string::append / xstring-shaped append(s, length(s)) + _Eos for colModel (identical code), templated StPathLate, num[5] (same as 6), num[7..16]. Steered lead (not kept, one-use temp): `int st = net->stage; _itoa(st, num, 10);` in the first caption branch too: 374 -> 359 lines, 4896. Open (size -23): sky loop -15 (original: signed counter, `xor ecx,ecx` init and `mov ecx,eax` after both increments, i.e. the head's counter load hoisted into the predecessors; ours unsigned, `inc [mem]`), throw sites -12 (the original reloads [p+0x118] after StageLog; VC6 /Oa CSEs it across the call in ours and in probes), start-store scheduling, colModel ctor/first append and track-block loop scratch registers one step off (rotation), ai-path/colModel append lea operand order.
+// Merge review 2026-12-14 (iteration 153): merged without the collision-object `void* m` (a void* with a cast at every use is a pun; StColModel* m gives 8647 bytes / 4909 differing, closer in size than the agent's 8633 / 4901), and the parts-loop 0x124 tests read through node like the rest of the typed reads (byte-identical). Kept `float* f = (float*)p` (the raw view taken from the untyped handle; from node it is 51 insdiff lines worse).
 Stage::Stage(int a, int b, int c, int d)
 {
-    char num[8];
+    char num[6];
     int i;
     unsigned int n;
 
@@ -260,8 +282,8 @@ Stage::Stage(int a, int b, int c, int d)
     AT(int, 0x870) = 0; AT(int, 0x874) = 0; AT(int, 0x878) = 0; AT(int, 0x87c) = 0; AT(int, 0x880) = 0;
     AT(int, 0x13a4) = 0; AT(int, 0x13ec) = 0; AT(int, 0x13f0) = 0; AT(int, 0xa00) = 0;
     AT(int, 0xe8) = 1;
-    AT(int, 0x0) = a;
-    AT(int, 0x4) = b;
+    unk0 = a;
+    stageCount = b;
 
     // track directory: data/tracks/track<a>/ (the original pushes the first argument here)
     _itoa(a, DAT_00508440, 10);
@@ -280,13 +302,13 @@ Stage::Stage(int a, int b, int c, int d)
 
     AT(float, 0x130) = DAT_005012f8 * DAT_004e13cc;
     // start grid positions (7 starts)
-    starts[0].position[0] = 0.0f;  starts[0].position[1] = 5.0f; starts[0].position[2] = 3.0f;
-    starts[1].position[0] = 1.5f;  starts[1].position[1] = 5.0f; starts[1].position[2] = 3.0f;
-    starts[2].position[0] = -1.5f; starts[2].position[1] = 5.0f; starts[2].position[2] = 1.0f;
-    starts[3].position[0] = 1.5f;  starts[3].position[1] = 5.0f; starts[3].position[2] = -1.0f;
-    starts[4].position[0] = -1.5f; starts[4].position[1] = 5.0f; starts[4].position[2] = -3.0f;
-    starts[5].position[0] = 1.5f;  starts[5].position[1] = 5.0f; starts[5].position[2] = -5.0f;
-    starts[6].position[0] = -1.5f; starts[6].position[1] = 5.0f; starts[6].position[2] = -7.0f;
+    SetStart(starts[0], 0.0f, 5.0f, 3.0f);
+    SetStart(starts[1], 1.5f, 5.0f, 3.0f);
+    SetStart(starts[2], -1.5f, 5.0f, 1.0f);
+    SetStart(starts[3], 1.5f, 5.0f, -1.0f);
+    SetStart(starts[4], -1.5f, 5.0f, -3.0f);
+    SetStart(starts[5], 1.5f, 5.0f, -5.0f);
+    SetStart(starts[6], -1.5f, 5.0f, -7.0f);
     AT(int, 0x9e8) = 0; AT(int, 0xa04) = 0; AT(int, 0xa08) = 0; AT(int, 0x130c) = 0;
     AT(int, 0x6ac) = 0; AT(int, 0x6b0) = 0; AT(int, 0x9dc) = 0; AT(int, 0x9e0) = 0;
     AT(int, 0x18) = 0; AT(int, 0x9e4) = 0; AT(int, 0x1c) = 0;
@@ -360,16 +382,18 @@ Stage::Stage(int a, int b, int c, int d)
     }
 
     // stage objects (model 1, list at +0x48)
-    for (i = 0; i < (int)mf1.v48.size(); ) {
-        void* p = mf1.v48[i];
-        if (IV(p, 4) == 2) {
-            if (IV(p, 0x124) == 1) {
+    for (i = 0; i < (int)mf1.v48.size(); i++) {
+        SceneNode* node = (SceneNode*)mf1.v48[i];
+        void* p = node;                       // the untyped handle the lists take by reference (lives in memory)
+        if (node->type == 2) {
+            if (IV(node, 0x124) == 1) {
                 float fz = AT(float, 0x24), fy = AT(float, 0x20), fx = AT(float, 0x1c);
                 int c1 = AT(int, 0x1e0), c0 = AT(int, 0x1dc);
-                IV(p, 8) = 126;
-                IV(p, 0x12c) = c1;
-                IV(p, 0x128) = c0;
-                IV(p, 0x130) = AT(int, 0x1e4);
+                node->id = 126;
+                float* f = (float*)p;         // light object view: colour ints at 0x128.., frame floats at 0x20..
+                IV(f, 0x12c) = c1;
+                IV(f, 0x128) = c0;
+                IV(f, 0x130) = AT(int, 0x1e4);
                 if (fz * fz + fy * fy + fx * fx > DAT_004e139c) {
                     float nx = -AT(float, 0x1c);
                     float nz = -AT(float, 0x24);
@@ -377,11 +401,10 @@ Stage::Stage(int a, int b, int c, int d)
                     if (len > DAT_004e13c8) {
                         float dx = nx / len;
                         float dz = nz / len;
-                        float k = DAT_004e1348 - FV(p, 0x44) * FV(p, 0x44);
+                        float k = DAT_004e1348 - f[0x11] * f[0x11];
                         if (k <= DAT_004e134c)
                             k = DAT_004e134c;
                         float s = (float)sqrt(k);
-                        float* f = (float*)p;
                         f[0xd] = 1.0f;
                         f[0xe] = 0.0f;
                         f[0xc] = 0.0f;
@@ -393,14 +416,14 @@ Stage::Stage(int a, int b, int c, int d)
                         Normalize(&f[0xc]);
                     }
                 }
-            } else if (IV(p, 0x124) == 2 && IV(p, 0x10c) != 0) {
-                StCityLight* light = new StCityLight(p, &AT(StTexCache, 0xd4), &AT(Sprite, 0x6b4), &AT(Sprite, 0x788));
-                ((StShow*)p)->Show();
-                (*(StageLightVector*)((BYTE*)this + 0x68)).Insert((*(StageLightVector*)((BYTE*)this + 0x68)).end(), 1, light);
+            } else if (IV(node, 0x124) == 2 && node->parent != 0) {
+                StCityLight* light = new StCityLight(node, &AT(StTexCache, 0xd4), &AT(Sprite, 0x6b4), &AT(Sprite, 0x788));
+                ((StShow*)node)->Show();
+                VEC(0x68).PushBack(light);
                 VEC(0x28).PushBack(light);
             }
         } else {
-            IV(p, 8) = 1;
+            node->id = 1;
             if (IV(p, 4) == 1) {
                 ((StSceneObj*)p)->Place(&AT(float, 0x1d0));
                 if ((IV(p, 0xc) & 0x80) != 0) {
@@ -415,43 +438,44 @@ Stage::Stage(int a, int b, int c, int d)
             }
         }
         VEC(0x28).PushBack(p);
-        Progress((LoadingLabel*)AT(int, 0x1364), ++i, (int)mf1.v48.size(), DAT_00508490);
+        Progress((LoadingLabel*)AT(int, 0x1364), i + 1, (int)mf1.v48.size(), DAT_00508490);
     }
 
     // model 1 list at +0x38
-    for (i = 0; i < (int)mf1.v38.size(); ) {
+    for (i = 0; i < (int)mf1.v38.size(); i++) {
         void* t = mf1.v38[i];
         VEC(0x38).PushBack(t);
         ((StSceneObj*)VEC(0x38)[i])->Place(&AT(float, 0x1d0));
         ((StVirt*)VEC(0x38)[i])->Prepare(1);
         ((StSceneObj2*)VEC(0x38)[i])->Refresh();
         IV(VEC(0x38)[i], 8) = 1;
-        Progress((LoadingLabel*)AT(int, 0x1364), ++i, (int)mf1.v38.size(), DAT_00508488);
+        Progress((LoadingLabel*)AT(int, 0x1364), i + 1, (int)mf1.v38.size(), DAT_00508488);
     }
 
     // model 1 parts (+0x28): splits, starts, signs, checkpoints, plain objects
     int lodMask = (DAT_0050141c > 2) ? 0 : 0x40;
     for (i = 0; i < (int)mf1.v28.size(); ) {
-        void* p = mf1.v28[i];
-        if (IV(p, 4) == 3) {
-            VEC(0x78).PushBack(p);
+        SceneNode* node = (SceneNode*)mf1.v28[i];
+        void* p = node;
+        if (node->type == 3) {
+            StSceneObj* part = (StSceneObj*)p;
+            VECT(StObjVec, this, 0x78).PushBack(part);
             if (_strnicmp(NameOf(p), "z", 1) == 0)
-                IV(p, 0x130) = 1;
-            i++;
-        } else if (IV(p, 4) == 2) {
-            if (IV(p, 0x124) != 1) {          // the == 1 block sits out of line after the loop (VC6: if (!x) A else B)
-                if (IV(p, 0x124) == 2) {
-                    StCityLight* light = new StCityLight(p, &AT(StTexCache, 0xd4), &AT(Sprite, 0x6b4), &AT(Sprite, 0x788));
-                    VEC(0x68).PushBack(light);
-                    VEC(0x28).PushBack(light);
-                }
-            } else {
+                IV(part, 0x130) = 1;
+        } else if (node->type == 2) {
+            // the == 1 block sits out of line after the loop (VC6: if (!x) A else B)
+            // (2026-12-14: written == 1 first; its push is cross-jumped into the plain-object push below)
+            if (IV(node, 0x124) == 1) {
                 VEC(0x68).PushBack(p);
+            } else if (IV(node, 0x124) == 2) {
+                StCityLight* light = new StCityLight(node, &AT(StTexCache, 0xd4), &AT(Sprite, 0x6b4), &AT(Sprite, 0x788));
+                VEC(0x68).PushBack(light);
+                VEC(0x28).PushBack(light);
+                i++;
+                continue;
             }
-            i++;
         } else if (_strnicmp(NameOf(p), "split", 5) == 0) {
             RAW->AddSplit(p);
-            i++;
         } else {
             int kind = IV(p, 0x11c);
             if ((kind == 5 || kind == 7) && _strnicmp(NameOf(p), "start", 5) == 0) {
@@ -461,49 +485,45 @@ Stage::Stage(int a, int b, int c, int d)
             }
             if (_strnicmp(NameOf(p), "sign_", 5) == 0) {
                 StSign* s = new StSign;
-                *(S414Vec3*)s->pos = *(S414Vec3*)((BYTE*)p + 0x14);
+                *(ScenePoint*)s->pos = *(ScenePoint*)((BYTE*)p + 0x14);
                 memcpy(s->mat, (BYTE*)p + 0x20, 0x40);
                 StF3 ext; ext.v[0] = 250.0f; ext.v[1] = 200.0f; ext.v[2] = 250.0f;
-                StMix c;
-                c.a = IV(p, 0xb8);
-                c.c = IV(p, 0xc0);
+                StMix c((int*)((BYTE*)p + 0xb8));
                 c.b = FV(p, 0xa4) * DAT_004e13c4 + FV(p, 0xb0) * DAT_004e1390;
                 s->body = new StBody(p, 150.0f, ext.v, (float*)((BYTE*)p + 0xb8));
                 s->body->SetCollision2(p);
-                *(S414Vec3*)s->body->pos = *(S414Vec3*)((BYTE*)p + 0x14);
+                *(ScenePoint*)s->body->pos = *(ScenePoint*)((BYTE*)p + 0x14);
                 s->f4c = 1.45f;
                 s->Sync();
-                VEC(0x88).PushBack(s);
-                i++;
+                VECT(StSignVec, this, 0x88).PushBack(s);
             } else if (_strnicmp(NameOf(p), "checkpoint", 10) == 0) {
                 StSign* s = new StSign;
-                *(S414Vec3*)s->pos = *(S414Vec3*)((BYTE*)p + 0x14);
+                *(ScenePoint*)s->pos = *(ScenePoint*)((BYTE*)p + 0x14);
                 memcpy(s->mat, (BYTE*)p + 0x20, 0x40);
                 StF3 ext; ext.v[0] = 100.0f; ext.v[1] = 100.0f; ext.v[2] = 100.0f;
                 s->body = new StBody(p, 25.0f, ext.v, (float*)((BYTE*)p + 0xb8));
                 s->body->SetCollision3(p);
-                *(S414Vec3*)s->body->pos = *(S414Vec3*)((BYTE*)p + 0x14);
+                *(ScenePoint*)s->body->pos = *(ScenePoint*)((BYTE*)p + 0x14);
                 s->f4c = 1.45f;
                 s->Sync();
-                VEC(0x88).PushBack(s);
-                i++;
+                VECT(StSignVec, this, 0x88).PushBack(s);
             } else {
-                if ((IV(p, 0xc) & lodMask) == 0)
+                if ((((SceneNode*)p)->flags & lodMask) == 0)
                     VEC(0x68).PushBack(p);
-                i++;
             }
         }
+        i++;
     }
 
     // grid from the model bounds
-    *(ScenePoint*)&AT(float, 0x164) = *(ScenePoint*)&mf1.bounds[0];
-    *(ScenePoint*)&AT(float, 0x170) = *(ScenePoint*)&mf1.bounds[3];
-    *(ScenePoint*)&AT(float, 0x188) = *(ScenePoint*)&mf1.bounds[6];
-    AT(int, 0x194) = RoundF((AT(float, 0x170) - AT(float, 0x164)) / AT(float, 0x188) + DAT_004e138c);
-    AT(int, 0x198) = RoundF((AT(float, 0x178) - AT(float, 0x16c)) / AT(float, 0x190) + DAT_004e138c);
-    AT(float, 0x170) = (float)AT(int, 0x194) * AT(float, 0x188) + AT(float, 0x164);
-    AT(float, 0x178) = (float)AT(int, 0x198) * AT(float, 0x190) + AT(float, 0x16c);
-    *(ScenePoint*)&AT(float, 0x17c) = *(ScenePoint*)&AT(float, 0x170) - *(ScenePoint*)&AT(float, 0x164);
+    *(ScenePoint*)&vec164 = *(ScenePoint*)&mf1.bounds[0];
+    *(ScenePoint*)&vec170 = *(ScenePoint*)&mf1.bounds[3];
+    *(ScenePoint*)&vec188 = *(ScenePoint*)&mf1.bounds[6];
+    unk194 = RoundF((vec170.x - vec164.x) / vec188.x + DAT_004e138c);
+    unk198 = RoundF((vec170.z - vec164.z) / vec188.z + DAT_004e138c);
+    vec170.x = (float)unk194 * vec188.x + vec164.x;
+    vec170.z = (float)unk198 * vec188.z + vec164.z;
+    *(ScenePoint*)&vec17c = *(ScenePoint*)&vec170 - *(ScenePoint*)&vec164;
     int cells = AT(int, 0x198) * AT(int, 0x194);
     {
         AT(StCell*, 0x19c) = new StCell[cells];
@@ -525,11 +545,11 @@ Stage::Stage(int a, int b, int c, int d)
         }
     }
     DEBUG_LOG("Create track blocks");
-    for (n = 0; AT(int, 0x3c) != 0 && n < (unsigned int)((AT(int, 0x40) - AT(int, 0x3c)) >> 2); n++) {
+    for (n = 0; n < VEC(0x38).size(); n++) {
         StGridEntry* e = new StGridEntry(VEC(0x38)[n]);
-        VEC(0x134).PushBack(e);
+        VECT(StEntryVec, this, 0x134).PushBack(e);
         void* cell = RAW->Cell((float*)((BYTE*)e->d[1] + 0xb8));
-        VECP(cell, 0x60).PushBack(e);
+        VECT(StEntryVec, cell, 0x60).PushBack(e);
     }
 
     // collision model (c.bmf)
@@ -542,10 +562,10 @@ Stage::Stage(int a, int b, int c, int d)
 
     for (i = 0; i < (int)mf3.v48.size(); i++)
     { void* t = mf3.v48[i]; VEC(0x48).PushBack(t); }
-    for (i = 0; i < (int)mf3.v38.size(); ) {
+    for (i = 0; i < (int)mf3.v38.size(); i++) {
         void* t3 = mf3.v38[i]; VEC(0x58).PushBack(t3);
         ((StVirt*)VEC(0x58)[i])->Prepare(1);
-        Progress((LoadingLabel*)AT(int, 0x1364), ++i, (int)mf3.v38.size(), DAT_00508480);
+        Progress((LoadingLabel*)AT(int, 0x1364), i + 1, (int)mf3.v38.size(), DAT_00508480);
     }
     DEBUG_LOG("Create collision blocks");
     for (n = 0; n < VEC(0x58).size(); n++) {
@@ -561,7 +581,7 @@ Stage::Stage(int a, int b, int c, int d)
         Progress((LoadingLabel*)AT(int, 0x1364), (int)(n + 1), VEC(0x58).size(), DAT_00508478);
     }
     DEBUG_LOG("Create collision objects");
-    for (i = 0; i < (int)mf3.v28.size(); ) {
+    for (i = 0; i < (int)mf3.v28.size(); i++) {
         void* p = mf3.v28[i];
         if (IV(p, 4) == 1) {
             BYTE* mesh = (BYTE*)((StMeshList*)((BYTE*)p + 0x124))->At(0);
@@ -585,7 +605,7 @@ Stage::Stage(int a, int b, int c, int d)
         }
         if (p)
             delete (StVirt*)p;
-        Progress((LoadingLabel*)AT(int, 0x1364), ++i, (int)mf3.v28.size(), DAT_00508470);
+        Progress((LoadingLabel*)AT(int, 0x1364), i + 1, (int)mf3.v28.size(), DAT_00508470);
     }
 
     DEBUG_LOG("Load resetpoints");
@@ -599,20 +619,21 @@ Stage::Stage(int a, int b, int c, int d)
     RAW->F415370();
     DEBUG_LOG("Add objects to buffer");
     AT(StModelCache, 0xf4).Preload(*(std::vector<void*>*)&VEC(0x68));
-    for (n = 0; AT(int, 0x3c) != 0 && n < (unsigned int)((AT(int, 0x40) - AT(int, 0x3c)) >> 2); n++)
+    for (n = 0; n < VEC(0x38).size(); n++)
         AT(StModelCache, 0xf4).Release(VEC(0x38)[n]);
     AT(StModelCache, 0xf4).Release(AT(void*, 0x18));
     RestoreSceneControlWord(fpcw);
     DEBUG_LOG("init environment");
     RAW->SetTextures((const std::string*)&texDir);
-    AT(StAiPath*, 0x1368) = new StAiPath;
+    StAiPath* path = new StAiPath;
+    AT(StAiPath*, 0x1368) = path;
     if (d != 0) {
         StPathFull ai(root);
         ai += "data/stage";
         ai += _itoa(stageCount, DAT_00508440, 10);
         ai += ".ai";
         DEBUG_LOG("load aidata: %s", ai.c_str());
-        AT(StAiPath*, 0x1368)->Load(ai.c_str());
+        path->Load(ai.c_str());
         DEBUG_LOG("aidata ok");
     }
     RAW->LoadAnimals();

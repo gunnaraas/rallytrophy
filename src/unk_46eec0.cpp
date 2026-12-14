@@ -130,9 +130,8 @@ inline float Dot(const Vec3& a, const Vec3& b)
 }
 
 // Rotated texture coordinates of the flare quad: the unit square turned by (c, s) about its centre.
-inline void FlareUV(EffectVertex* v, float c, float s)
+inline void FlareUV(EffectVertex* v, float c, const float& s, float ms)
 {
-    float ms = -s;
     v[0].u = 0.5f - c - s;
     v[0].v = 0.5f - ms - c;
     v[1].u = c + 0.5f - s;
@@ -162,6 +161,9 @@ inline float ViewDepth(const float* m, const Vec3& p)
 // 2026-12-09 rung 2 size gap (Sonnet, ~90 compiles): 1747 -> 1758 vs 1767 bytes, differing 1284 -> 374, insdiff --norm 79 -> 46 lines, all plain code. Levers: the near clamp as the sibling's idiom (`float n = nearBits; if (bits(depth) <= bits(n)) depth = n;`: n takes the dead camera slot [ebp+0xc], reproducing the dead store, mov ecx/cmp ecx,eax and mov edx,eax; no helper, no round trip); the normalise through yy/zz copies (`d.x = inv * d.x; d.y = yy * inv; d.z = zz * inv`, inv now popped like the original); ls as `(x*x + z*z) + y*y`; normal stores in x,y,z order; R/U copied with the early `float rx = camera->right.x` before the uv constants and `Vec3 R/U` after them, then `s = size; R.x = s * rx; R.y *= s; R.z *= s`. Left: normal base register (VC6 puts the loop pointer on the 2nd stored member, the original on the 3rd: source order only moves it), U scale `fld st(0); fmul U.x` form (u2/u3 `k` locals 50/56 lines), Dot operand order (the fld lands on the -d temp in every spelling, incl. the sibling's Dot formula), corner-loop fld placement, FlareUV: the original stores -sn to two temps (ms and the second call's arg) and pops it, ours keeps it on the FPU (nsn local / ms parameter / sn = -sn: 102 / 74 / 50 lines). Rejected: ClampMin int helper (81), FloatBits round trip.
 // Merge review 2026-12-09: merged without the single-use `zz`/`yy` copies in the normalise and the `rx` duplicate of R.x (steering in a non-exact function): 1750 bytes, insdiff 79 -> 66 (the agent's form: 1758 / 374 differing / 46 lines, a lead if the rest goes exact).
 // 2026-12-09 iteration 121 rung 3b (Sonnet, ~65 compiles): re-applied the rung-2 lead (yy/zz, rx: 1758 / 374 differing / 46 lines) and tried on top of it: FlareUV `ms` as a separate parameter (-sn computed at the call), `float nsn = -sn` before the first call or after it, `sn = -sn` between the calls, `0 - sn` / `sn * -1.0f` second argument, `double sn` (1766 bytes, 49 lines, but -sn is then stored as a double), `double cs`; all 8 operand orders of the U scale with and without a `k` local, a member-function ScaleVec, `*=` forms; Dot(-d, axis), nd local, hand-written sums, const Vec3& nd. None beat 46 lines. Finding: the original stores -sn twice (fst A; fstp B) before the first DrawQuad (B = the first call's ms, A = the second call's s), so the 9-byte size gap is the two spills across the call; every spelling here keeps -sn on the FPU or in one slot. Left: that spill pair, `fld st(0); fmul U.x` form of the U scale (VC6 commutes every spelling), Dot operand order, normal base register.
+// 2026-12-13 (iteration 134, rung 3b, ~400 compiles incl. sweeps): 1750 -> 1759 vs 1767 bytes, insdiff --norm 66 -> 42 lines (differing bytes 1200 -> 1208). FlareUV takes `const float& s` and an explicit `ms`; caller `float nsn = -sn; FlareUV(quad, cs, sn, nsn); ... FlareUV(quad, cs, -sn, -nsn);`: the second call's s/ms now come from memory like the original. With `float s` by value the first call matches the original exactly (fst A; fstp B) but the second call copies A through ecx into [ebp+8] (47-56 lines, 1768 bytes); const ref drops A (frame 4 bytes small, the original's t2 sits at [ebp-0x38], ours at the dead param slot [ebp+8]). Also tried: 5x4x10 sweep of s/ms by-value/ref/internal x call arg forms (nsn, s2, -sn, -nsn), R/U as Vec3& locals (lever i), s/k locals for U scale, v[3] operand spellings: none beat 42. Left: A spill slot, R/U `fld y; fmul st,st(1)` form, normal base register, int-copy scheduling.
+// 2026-12-14 (iteration 145, rung 3b, ~45 compiles): no gain, 1759 / 1208 differing / 42 lines unchanged. Tried: ScaleVec for R too, all four ScaleVec operand spellings, split s/s2 locals for R/U (42 each); R scale through `double s` (135); 1-5 initialised float locals before quad (46, lever s); pointer loop for the quad init (139); 12 random group-order shuffles of the init loop body (47-66); nsn as double (69), second call `-sn, sn` (125) or `nsn, sn` (94). Finding: the original's -sn temp A sits at a normal slot [ebp-0x38] below c (-0x44..-0x3c), our nsn takes the dead device param slot [ebp+8], which is what makes the frame 4 bytes small and shifts every slot; nothing natural keeps it out of [ebp+8].
+// 2026-12-14 (iteration 152, rung 3b, ~75 compiles): no gain, 1759 / 1208 differing / 42 lines unchanged. Tried: R/U scale in 7 spellings (size direct, s local, ScaleVec for both: 75-124 insns), Dot operand order (2 argument orders x 14 term spellings in a file-local helper, const-ref/pointer/local -d and axis: Vec3 nd locals grow the frame to 1791-1809), ls in all 6 term orders as one expression and as accumulated sums (best q: x,z,y accumulated: 71 insns but 44 insdiff lines, worse), Vec3::Length/SquaredLength for the normalise, exponent/ang/col/depth spellings, second FlareUV call as (nsn, sn) (1728 bytes, 215). Left: inv popped via `fld mem; fmul st,st(1)` in the normalise (VC6 keeps `fld st(0)` for y/z without yy/zz copies), A spill slot, Dot loads the -d temp first.
 void CityLight::Render(RenderDevice* device, Camera* camera)
 {
     Vec3 d;
@@ -252,9 +254,10 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
         ang = ang * 3.1415927f;
         float cs = (float)cos(ang) * 0.5f;
         float sn = (float)sin(ang) * 0.5f;
-        FlareUV(quad, cs, sn);
+        float nsn = -sn;
+        FlareUV(quad, cs, sn, nsn);
         device->DrawQuad(quad, flare, depth);
-        FlareUV(quad, cs, -sn);
+        FlareUV(quad, cs, -sn, -nsn);
         device->DrawQuad(quad, flare, depth);
     }
 }

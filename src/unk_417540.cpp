@@ -2,6 +2,7 @@
 #include <math.h>
 #include <stdlib.h>
 #include "unk_417540.h"
+#include "x87_cross.h"
 
 extern float DAT_004e1330, DAT_004e1404, DAT_004e1348, DAT_004e1400, DAT_004e13dc;
 extern float DAT_004e13f4, DAT_004e13f8, DAT_004e13fc, DAT_004e138c;
@@ -12,34 +13,6 @@ static __forceinline int RoundF(float v)
     __asm { fld v }
     __asm { fistp r }
     return r;
-}
-
-// cresult = ca x cb, a hand-written x87 block in the original.
-inline void AnimCross(const float* ca, const float* cb, float* cresult)
-{
-    __asm mov ecx, ca
-    __asm mov edx, cb
-    __asm mov eax, cresult
-    __asm fld dword ptr [ecx+4]
-    __asm fmul dword ptr [edx+8]
-    __asm fld dword ptr [ecx+8]
-    __asm fmul dword ptr [edx]
-    __asm fld dword ptr [ecx]
-    __asm fmul dword ptr [edx+4]
-    __asm fld dword ptr [ecx+8]
-    __asm fmul dword ptr [edx+4]
-    __asm fld dword ptr [ecx]
-    __asm fmul dword ptr [edx+8]
-    __asm fld dword ptr [ecx+4]
-    __asm fmul dword ptr [edx]
-    __asm fxch st(2)
-    __asm fsubp st(5), st
-    __asm fsubp st(3), st
-    __asm fsubp st(1), st
-    __asm fxch st(2)
-    __asm fstp dword ptr [eax]
-    __asm fstp dword ptr [eax+4]
-    __asm fstp dword ptr [eax+8]
 }
 
 struct AVec {
@@ -116,6 +89,12 @@ struct V24 {
 // Merge review 2026-12-09: the int-bit copies of rate and of the obj+0x14..0x1c position (380 -> 290 with them) are type
 // puns (steering) and were NOT merged; the natural part (ov/o2 scoped per branch, the 0x139c/0x13a0 zero stores after
 // the DIR copy, the split lerp) is merged: 2345 bytes, insdiff --norm 380 -> 320 lines.
+// 2026-12-13 (iteration 130, rung 3b, ~52 compiles, insdiff --norm 535 -> 525 lines, 2345 -> 2339 bytes, orig 2332, 55 hunks vs 57): kept (natural): plain float ph local `ph = F13a0 + (...)/F234; F13a0 = ph - floor(ph)` (-6 bytes, +8 lines alone), record pointer r loaded after the time store (-4 lines), `float up[3] = {0,1,0}` declared before the 0x1394 zero store (-14 lines). Steered variant (scratch/steered.cpp, 512 lines, size unchanged): Erase(first, *(void* volatile*)&last) and a volatile store of hi.z keep the lea/arg loads behind the x87 chain and put the sph int stores right before the call, but the EH state store and sph store order still differ. No effect: px/py/pz decl permutations, REC via E24 indexing, lerp reorderings, DIR memberwise (2345) / r3-r0 subtract (2325 bytes, 541 lines, different code), POS += as scalar adds (2333 bytes but 563 lines), up[] positions. Left: Erase lea/arg hoist (+62/-53), AnimCross/DIR copy (+26/-36), POS.z += operand order.
+// Merge review 2026-12-13: merged all three (2345 -> 2339 bytes, insdiff --norm 320 -> 307 by the merger's count; 312 without ph).
+// ph checked against the original: it also keeps the sum on the FPU, stores it to a float temp and passes the unrounded
+// value to floor; it additionally stores the sum to the member before the call (overwritten after it), which ph lacks.
+// 2026-12-13 (iteration 137, rung 3b, ~6 compiles): the file-local AnimCross block replaced by the shared X87Cross(o, a, b) (output first) at both call kinds (record cross, obj cross x2): insdiff --norm 525 -> 501 lines, size unchanged (2339, 1862 differing bytes). No effect: o2/ov declaration order swapped (503), o3 local for the output (501). Left: same as it.130 (Erase lea/arg hoist, DIR copy, POS.z += order, obj+0x14 int-bit copy at the tail which is a pun and not kept).
+// 2026-12-14 (iteration 149, rung 3b, ~38 compiles, no change kept: 2339 bytes, insdiff --norm 501): no effect (identical 501): r0 index forms (idx*0x24+base, int r0, flag temp), flag-test address spellings in the scan loop, px/pz decl order, extra initialised locals (lever s, 1-3), F244 compare spellings (VC6 normalises), trace pointer after Erase args, trace->mode/sphere store position, rate store after dv.z, dv.z/hi/lo statement order. Worse: r instead of r0 (510), REC(idx)[8] float test (539), `rate`/`f4` as double (523), e244 local/reference (507/515), `trace->lo = lo` struct copies (539), b2 inlined (519), rate as int copy (520), member-first ph forms: `F13a0 = ph = ...` adds the original's pre-floor member store but +12 bytes (2351, 504), `F13a0 += ...` (511). Left unchanged: original keeps rate in an int-copied slot and dv at ebp-0x44 (ours -0x40), compares `fld f4; fcomp F244` (ours reversed), Erase lea/arg hoist, DIR copy via lea eax.
 void Stage::FUN_00417540(Player* player, int time, int dt)
 {
     int car = *(int*)((BYTE*)player + 0x28);
@@ -172,6 +151,7 @@ void Stage::FUN_00417540(Player* player, int time, int dt)
             F(0x1380, float) = r[2];
             F(0x1370, int) = local30;
             F(0x137c, float) = r[1];
+            float up[3] = { 0.0f, 1.0f, 0.0f };
             F(0x1394, int) = 0;
             *(AnimVec*)&DIR = *(AVec*)&r[3];
             DIR -= *(AVec*)&r[0];
@@ -179,12 +159,8 @@ void Stage::FUN_00417540(Player* player, int time, int dt)
             F(0x13a0, int) = 0;
             F(0x136c, unsigned int) = idx;
             F(0x1374, int) = 1;
-            float up[3];
-            up[0] = 0.0f;
-            up[1] = 1.0f;
-            up[2] = 0.0f;
             DIR *= DAT_004e1348 / DIR.Length();
-            AnimCross(up, &F(0x1390, float), &F(0x1384, float));
+            X87Cross(&F(0x1384, float), up, &F(0x1390, float));
             if (F(0x13ec, int) == 1) {
                 int n = F(0x13f0, int);
                 F(0x13f8 + n * 8, unsigned int) = idx;
@@ -218,10 +194,10 @@ tail:
             }
         }
         f5 = (float)dt * DAT_004e1400;
-        r = REC(cur);
         F(0x1370, int) = F(0x1370, int) + dt;
-        F(0x13a0, float) += (f5 * F(0x23c, float) * rate) / F(0x234, float);
-        F(0x13a0, float) = F(0x13a0, float) - (float)floor(F(0x13a0, float));
+        r = REC(cur);
+        float ph = F(0x13a0, float) + (f5 * F(0x23c, float) * rate) / F(0x234, float);
+        F(0x13a0, float) = ph - (float)floor(ph);
         f5 = f5 * rate + F(0x139c, float);
         F(0x139c, float) = f5;
         if (r[6] < f5) {
@@ -300,7 +276,7 @@ tail:
             q = ((AVec*)ov)->z * ((AVec*)ov)->z + q;
             *(AVec*)ov *= DAT_004e1348 / (float)sqrt(q);
             *(AVec*)o2 = *(AVec*)&F(0x1384, float);
-            AnimCross(ov, o2, (float*)(obj + 0x30));
+            X87Cross((float*)(obj + 0x30), ov, o2);
             *(float*)(obj + 0x14) = F(0x1378, float);
             *(float*)(obj + 0x18) = F(0x137c, float);
             *(float*)(obj + 0x1c) = F(0x1380, float);
@@ -311,7 +287,7 @@ tail:
         float* o2 = (float*)(obj + 0x20);
         *(AVec*)ov = DIR;
         *(AVec*)o2 = *(AVec*)&F(0x1384, float);
-        AnimCross(ov, o2, (float*)(obj + 0x30));
+        X87Cross((float*)(obj + 0x30), ov, o2);
         *(float*)(obj + 0x14) = F(0x1378, float);
         *(float*)(obj + 0x18) = F(0x137c, float);
         *(float*)(obj + 0x1c) = F(0x1380, float);

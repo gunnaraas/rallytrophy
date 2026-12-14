@@ -154,6 +154,7 @@ public:
     float steer;                       // 0x2a4: steer angle in units of 5 degrees
     int side;                          // 0x2a8
     float load;                        // 0x2ac
+    float Load() const { return load; } // UpdateForces reads the load through this accessor (each read is loaded before the rest of its expression)
     struct TyreSurface* surface;                       // 0x2b0
     Vec3 normal;                       // 0x2b4: (0, 1, 0)
     Vec3 params;                       // 0x2c0: x = 0.005, y = 2.0, z = 0

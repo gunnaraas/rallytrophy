@@ -42,6 +42,9 @@ struct PStr {
 // 2026-12-08 (steering cleanup): volatile stores/tests removed (plain p[0..2] stores, plain t[k] >= nverts): 969/970 bytes, 604 diff -> 953/970, 621 diff. The volatile form bought 16 bytes of size and 17 diff bytes; restore if the ebx/ebp swap is ever solved.
 // 2026-12-08 (cleanup pass 2): index stores moved after the bounds test (plain, steering-free; idx is unreachable after the throw): 973/970 bytes, 575 diff (better than the volatile form's 604). With the stores before the test and `unsigned short a` hoist: 953, 621. (Merge review 2026-12-08: the test-before-store order (973/575) was NOT kept: the original stores the three indices before the bounds test; restored the store-first plain form.)
 // 2026-12-06 (merge review): the agent's extra volatile third store + `unsigned short a` read (604 -> 601) was not merged: steering kept for a partial gain.
+// 2026-12-13 (iteration 123, rung 3b, ~14 compiles): no change kept (still 953/970, 621 diff, 92 insdiff lines). Tried: for(i=0,p=idx;...) without the ntris guard, mesh ntris store hoisted before the loops (949, 595 diff but 117 insns), short ntris (967, 642), new unsigned short[ntris*3], one-line and late ntris declarations, idx allocated after tmp, DynamicMesh allocated after tmp (947, 671), Read(t,6): all unchanged or worse. Best partial: unsigned short loop counter j (962, 600 diff, same 92 insns) changes behaviour for ntris > 65535 so not kept. file=ebx/ntris=ebp swap remains.
+// 2026-12-13 (iteration 143, rung 3b, ~12 compiles): `*p++ = t[k]` stores and unsigned compares `t[k] >= (unsigned)nverts` (natural): insdiff --norm 92 -> 65 lines, 954/970, 626 diff bytes (was 953, 621; bytes slightly worse but far fewer differing instructions; remaining hunks are the file=ebx/ntris=ebp swap and its consequences). No effect: t via pointer, short t, unsigned nverts (956, 68), reversed test order (67), `i < ntris` / `0 < n` guards, ntris*3*sizeof(short).
+// 2026-12-13 merge review (iteration 143): the `(unsigned)nverts` compares were NOT kept: the original tests with jge (signed, int promotion of t[k]), the cast gives jae; kept only the `*p++ = t[k]` stores (agent-measured 69 insdiff --norm lines alone).
 void ModelFile::ReadBatch(File* file, ModelOut* out)
 {
     int mat = FUN_004af230(file);
@@ -61,7 +64,7 @@ void ModelFile::ReadBatch(File* file, ModelOut* out)
     i = 0; if (ntris > 0) for (p = idx; i < ntris; i++) {
         unsigned short t[4];
         file->Read(t, 8);
-        p[0] = t[0]; p[1] = t[1]; p[2] = t[2]; p += 3;
+        *p++ = t[0]; *p++ = t[1]; *p++ = t[2];
         if (t[0] >= nverts || t[1] >= nverts || t[2] >= nverts)
             throw file_error(FName(file), *(std::string*)&BStr("BMF batch chunk failed due to illegal vertex index"));
     }
