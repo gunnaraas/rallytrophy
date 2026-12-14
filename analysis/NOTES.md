@@ -2691,3 +2691,14 @@ All six stayed where they were; what is left in each is now pinned down:
   - ServiceMenu::Init (25), FUN_004ad1d0 (21): every spelling canonicalises to the same hunk; levers s/t inert.
   - FUN_004a7d30 (55): the original computes the FPU control word in one hand-written inline-asm block (2026-12-05
     finding); waits on the asm-counting question.
+
+## Iteration 141 (2026-12-13): five targets; no change
+
+- No code merged; history lines only. Findings:
+  - T_56b0b0::Update (60; steered lead 2): the original's `fld m[1][2]` waits for the z/y translation stores but not
+    for x or the m_position loads; ours always loads it right after the rep movs. A store fence on the y store
+    (lever k) gets 9 bytes; read-barrier accessors 14-24. Pointer spellings drop real dependencies (VC6 alias quirk).
+  - SkySampleBilinear (181): the original re-reads m->pitch / m->height instead of CSE-ing them (volatile reads ->
+    40 lines from 49): suspect an aliasing store between the reads or a real member type; lead saved.
+  - Car::LoadTextures (35), SlotMenu::Frame (223 bytes, one AppendChar `ptr + len` load-order hunk = the -2 gap),
+    ReplayHeader::Load (27): no change; each is one scheduling/register hunk.
