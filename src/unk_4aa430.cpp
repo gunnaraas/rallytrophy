@@ -161,6 +161,7 @@ void WrappedGlyphFont::Printf(RenderDevice* device, float x, float y, const char
 // advance (byte-identical, no rank), volatile baseY/left/bearing, baseY as float[1]/struct, baseY declared before wcslen, phantom (void)/copy/CSE refs.
 // 2026-12-13 (iteration 142, rung 3b, ~10 compiles): still 782 bytes, 9 differing (slots only). No change: continue instead of `if (w != 0)`, split
 // clamp `if (index<0) ..; else if (index>=mapCount) ..`, size.x = size.x + .., (float)glyph->a, advance + left. w>0 / w<0 duplicated body: 968 bytes (767 differing).
+// 2026-12-14 (iteration 166, rung 3b, ~4 compiles): still 782 bytes, 9 differing (slots only), insdiff --norm 0 lines. New context (merged TU, typed Sprite, static buffers) changes nothing: pointer loop `for (p = text; count > 0; p++, count--)` 776 bytes/82 differing; vf35 before pen/baseY decls 40 differing; quad.scale/color store order swapped 9 (unchanged).
 void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const unsigned short* text, int flags,
                                  float sx, float sy)
 {

@@ -695,50 +695,6 @@ public:
     void SetInverseOf(const float* src);   // original: FUN_00472c90
     float m[16];
 };
-inline void TraceXform(float* o, const float* p, const float* m)
-{
-    __asm {
-        mov ecx, p
-        mov edx, m
-        mov eax, o
-        fld dword ptr [ecx]
-        fmul dword ptr [edx]
-        fld dword ptr [ecx]
-        fmul dword ptr [edx+4]
-        fld dword ptr [ecx]
-        fmul dword ptr [edx+8]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+0x10]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+0x14]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+0x18]
-        fxch st(2)
-        faddp st(5), st
-        faddp st(3), st
-        faddp st(1), st
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+0x20]
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+0x24]
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+0x28]
-        fxch st(2)
-        faddp st(5), st
-        faddp st(3), st
-        faddp st(1), st
-        fxch st(2)
-        fadd dword ptr [edx+0x30]
-        fxch st(1)
-        fadd dword ptr [edx+0x34]
-        fxch st(2)
-        fadd dword ptr [edx+0x38]
-        fxch st(1)
-        fstp dword ptr [eax]
-        fstp dword ptr [eax+8]
-        fstp dword ptr [eax+4]
-    }
-}
 __forceinline void AddTo(Vec3& a, const Vec3& b) { a.x = a.x + b.x; a.y = a.y + b.y; a.z = a.z + b.z; }
 __forceinline void Sub3(float* o, const float* a, const float* b) { o[0] = a[0] - b[0]; o[1] = a[1] - b[1]; o[2] = a[2] - b[2]; }
 struct GV3 { float v[3]; GV3() {} ~GV3() {} };
@@ -763,6 +719,7 @@ float __cdecl TriTestB(void* model, unsigned short* tri, void* verts, float* pt)
 // 2026-12-14 (iteration 150, rung 3b, ~18 compiles, no change kept): tv dropped for p[-6] (1615, 159 lines, worse), p = tv + 6 again (1625, 120), -RAD/-r compare as !(d < -r), first dot with d += , while form of the i loop, for(;;) form of the cnt loop, tv/model/twoSided order, t/t2/den declared at outer scope: all unchanged (1645, 111 lines). Left: begin in ebx with tv spilled, early i store, s[13]+RAD operand order.
 // 2026-12-14 (iteration 156, rung 3b, ~28 compiles): kept (insdiff --norm 111 -> 107, differing bytes 917 -> 909, size still 1645 vs 1635): `s[13] + nf[0x31]` for the sphere-limit test (fixes the original's fld s[13]; fadd RAD operand order) and `dir[0] * tv[0]` for the third dot term. Tried without gain: sl reference for s[13] (113), dir[4], `p` declared first in the iteration (155), while(cnt) with if dropped (115), den test as !(a > b) / >=, r*r >= eq / !(r*r < eq) (fcomp st(1)+fstp instead of fcompp), early-declared i with `for (i = 0;`, best before i, vector reference, dir for the other two loop dots (111). `dir[0] * p[-6]` gives size 1643 but 126 lines/919 bytes (kept dir[0]*tv[0]). Left: early i store, begin in ebx with tv spilled and p = lea [tv_slot+24], den-fail pop inline (ours shares the pop with the loop tail: extra jmp hop), fxch before fcompp, tv held in edx (orig) vs reloaded (ours), copy-register rotation at the hit copy.
 // 2026-12-14 merge review: NOT kept: `s[13] + nf[0x31]` spells RAD differently from the `-RAD` in the same test only to steer the operand order (steering); dir[0] alone measures 917 / 111 (no gain), so the file is unchanged.
+// 2026-12-14 (iteration 166, rung 3b, ~6 compiles, new TU context): kept the natural cleanup of dropping the byte-identical TraceXform copy for the shared Xform (same bytes, 1645 / 917 / 205 lines unchanged); the file-static 0x581de8/e20/e24/e28 already address as the original does (no load-width or direct/indirect hunk in insdiff); `int i` (917/205) and signed loop test (925/204) no gain. Left as before: early i store, begin in ebx with tv spilled, s[13]+RAD operand order.
 float __cdecl TraceNodeSweep(TraceNode* n)
 {
     float* nf = (float*)n;
@@ -781,8 +738,8 @@ float __cdecl TraceNodeSweep(TraceNode* n)
             m.m[12] = -(w[14] * w[2] + w[13] * w[1] + w[12] * w[0]);
             m.m[13] = -(w[14] * w[6] + w[13] * w[5] + w[12] * w[4]);
             m.m[14] = -(w[14] * w[10] + w[13] * w[9] + w[8] * w[12]);
-            TraceXform(loc.a, DAT_00581de8.a, m.m);
-            TraceXform(loc.b, DAT_00581de8.b, m.m);
+            Xform(loc.a, DAT_00581de8.a, m.m);
+            Xform(loc.b, DAT_00581de8.b, m.m);
             loc.Update();
             seg = &loc;
         }

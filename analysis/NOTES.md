@@ -3013,3 +3013,8 @@ All six stayed where they were; what is left in each is now pinned down:
   0x4a974b..0x4aa44d; now file-statics. The TU needs the full-layout defines; under SPRITE_EH_LAYOUT `Sprite::unk60`
   is a SpriteColor whose operator float* moved DrawNameTagWide's movzx/int temp: writing `sprite.unk60.v[i]` keeps it
   exact. All 63 functions of the three files exact as before; PrintWide 9, FUN_004ad1d0 21 unchanged.
+
+## Iteration 166 (2026-12-14)
+
+- In the merged TUs: TraceNodeSweep now uses the shared Xform (the TraceXform copy was byte-identical); PrintWide's 9
+  bytes are frame-slot ranks only, unaffected by the TU. No byte changes.
