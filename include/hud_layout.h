@@ -8,8 +8,7 @@ struct HudVec2 {
     ~HudVec2() {}
 };
 
-extern HudVec2 DAT_005083d8;
-extern HudVec2 DAT_005083d0;
-extern HudVec2 DAT_005082d0[32]; // trail corner uv table
+// DAT_005083d8, DAT_005083d0 and the trail corner uv table DAT_005082d0[32] are file-statics of src/unk_409690.cpp
+// (2026-12-14 TU audit: referenced only from 0x40b122..0x40b7cb).
 
 #endif

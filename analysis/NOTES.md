@@ -3018,3 +3018,23 @@ All six stayed where they were; what is left in each is now pinned down:
 
 - In the merged TUs: TraceNodeSweep now uses the shared Xform (the TraceXform copy was byte-identical); PrintWide's 9
   bytes are frame-slot ranks only, unaffected by the TU. No byte changes.
+
+## Iteration 167 (2026-12-14): TU audit part 2 (interleave evidence)
+
+- Strongest TU evidence: interleaving. When the original places one of our files' functions between another file's
+  functions, both are one object file (the linker keeps an object's code together). Backed by mutable .data/.bss
+  objects (stores or `_$E` initialisers) referenced only from the combined range. Tools: tools/tu/ (merge, `_$E`
+  renumbering by exact bytes, comment multiset check).
+- Merged, all byte-neutral (full match identical apart from `_$E` names; reloccheck 0 definite):
+  - src/winmain.cpp <- winmain_preinit, winmain_helper, winmain, winmain_setup, winmain_cleanup, winmain_init. The
+    preamble (extra includes, initialiser globals) sits before FUN_004a3060, not at the top: FUN_004a2440 (symbol-table
+    reactor) flips with more declarations before it. Globals stay extern in rallytrophy.h for the same reason.
+  - src/unk_409690.cpp <- unk_409690, unk_4097a0, unk_40a7b0, unk_40a850, unk_40b560; HudVec2 globals 0x5083d0..dc and
+    the uv table 0x5082d0 are file-statics (externs removed from include/hud_layout.h).
+  - src/unk_40c280.cpp <- unk_40c280, unk_40c830, unk_40c9b0, unk_40ebc0, unk_40f390, unk_410720 (the Stage module);
+    the seven LoadSpan globals 0x508460..0x508494 are file-statics (include/load_progress.h); three RoundF copies -> one.
+  - src/unk_404ba0.cpp <- unk_404ba0, unk_402d70, unk_403270 (replay/language arrays as real std::string arrays).
+- Not merged: language.cpp into unk_404ba0 (FUN_00404d50 -> 70 differing); config.cpp shares reader-state objects
+  0x507e7c/80/84 and 0x508284/88/8c with language (solid evidence, untested). Other interleave clusters seen, untested:
+  41c390..41fc60 (5 files), 414fe0+415370, 416240+416260, 416f30+417540, 419f00/419f30/41a890, 4af950+4af960, input.
+- No gain: MenuScreen2A8 0x42a210 (all ideas recorded).
