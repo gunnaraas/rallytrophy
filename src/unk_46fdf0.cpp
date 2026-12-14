@@ -10,6 +10,7 @@
 #include <math.h>
 #include <string.h>
 #include "x87_xform.h"
+#include "x87_cross.h"
 #include "scene_object.h"
 
 extern "C" void __cdecl fun_004bd000(void*);
@@ -985,32 +986,6 @@ BYTE* g_scanline;                      // 0x50953c
 
 static const float kInvFixed = 1.0f / 65536.0f; // 0x4e1fc0
 
-// Cross product r = a x b as a hand-written x87 block (the original's inline assembler).
-#define CROSS() \
-    __asm mov ecx, ca \
-    __asm mov edx, cb \
-    __asm mov eax, cresult \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx] \
-    __asm fxch st(2) \
-    __asm fsubp st(5), st \
-    __asm fsubp st(3), st \
-    __asm fsubp st(1), st \
-    __asm fxch st(2) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+4] \
-    __asm fstp dword ptr [eax+8]
-
 static const float kFixedOne = 65536.0f; // 0x4e1ff4
 static const float kTwo = 2.0f;          // 0x4e1b44
 
@@ -1041,6 +1016,7 @@ static const float kTwo = 2.0f;          // 0x4e1b44
 // 2026-12-09 (iteration 116, rung 2b, ~30 compiles, nothing kept): call fence via a forceinline `float& Cell(m, i)` on the m13 store (alone, with m12, with a later `if (h < 0)` use of h) leaves push/lea above the fadd (the plain reference helper does not fence; the use probe grows the size to 1393); double t/a/b/h/m13Scaled (any subset, accumulated double m12/m13 sums) 1369-1376 bytes, 613-758 diff, h stays on the x87 stack; volatile h alone 1376/598 diff, plus volatile faceCount read in the tri loop condition 1382, mesh->vertices read in the body 1382: none reaches 1372 or beats 758 clean. Left: h memory-homed (`fst [h]`, `fadd [h]`), push/lea after the m13 fadd, mesh edx / pointer esi.
 // 2026-12-13 (iteration 132, rung 3b, ~40 compiles, nothing kept): clean source unchanged (1371/1372, 758 diff, insdiff --norm 35). With the old volatile m12 pair it is 1372/38 diff, 20 insdiff lines (left: second `fadd [h]` after the At() lea, mesh edx / clear pointer esi); `m13` as volatile store/read, `v13` temp, `ml` list local: worse. Mesh register: an extra pre-CSE read of mesh (`if (!mesh->faceCount) continue;` after idx) flips it to the original's edx/esi (10 insdiff lines) but adds a test (1380 bytes; `<= 0`, `< 1`, `(unsigned)== 0u`, `0 >=` 1374-1384); `mesh2` alias for faceCount/vertexCount, `ShadowMesh&`, no mesh local (`node->begin[i]->`, 1382), idx declared first, vc hoist, `(int)` count cast, bare `mesh->faceCount;`: no effect or worse. Lead: find a real mesh read that costs no code (it must be counted before CSE); steered variant in scratch/steered_volatile_m12.cpp of that workspace.
 // 2026-12-13 (iteration 137, rung 3b, ~45 compiles): natural change kept: `float t = (float)half - kTwo;` (h no longer feeds t) makes h memory-homed like the original (`fst/fadd [h]`, no volatile): 1371/1372, 758 diff, 35 insdiff -> 1372/1372, 38 diff, 22 insdiff (left: push/lea of the At() call sit before the m12 fld instead of between the two stores; mesh esi / clear pointer edx vs original edx/esi). No effect: X87Cross output-first or swapped (stores already match), ca/cb/cresult orders, cross declared later (worse), v2-first (worse), m12/m13 commutes, Cell() fence helper on m12 (same) / m13 (48), m13 first (26), At before m12 or m13 (worse), fc/vc hoists, pointer end clear loop, int i, mesh const/outside.
+// 2026-12-13 (iteration 138, rung 3b, ~76 compiles): kept (natural, byte-neutral 38/38): the CROSS() asm macro and its ca/cb/cresult locals replaced by the shared X87Cross(&cross.x, &e1.x, &e2.x), whose right-to-left argument homes give the original's b, a, o store order. e1/e2 slot swap SOLVED as a lever: e1 needs one more counted reference than e2 (probe `if (e1.x == kTwo) return;` after the cross gives the original e1 -0x58 / e2 -0x64 and pointer homes exactly; an extra e2 read does nothing); no code-neutral form found: e1 -= *v0 operator (either side), `e1.x = e1.x - v0->x`, Vec3 e1(*v1), reference/pointer alias, (void)e1, cast argument, both copies before the subtractions (code order follows source). push/lea: lever (k) `*(volatile float*)&m[12] = m[12] + h;` puts push after the m12 store (31 -> 30 insns) but lea stays after the m13 fadd (orig before); both stores volatile, m13 first, volatile h read worse; direct DAT_00509600.m spellings, row pointer/reference, At() after the globals: same or worse. Lever (s) (surf/o/lx/proj/tri/x locals added or removed): no flip anywhere. Mesh register: verts read in the body (1369), do-while tri loop (60), pv alias / ProjVertex& clear loop (48), split mesh decl, k at function scope: same or worse. Steered variant: scratch/steered_k12.cpp.
 void ParallelShadow::RasteriseObject(ShadowCaster* obj)
 {
     DAT_00509600.Multiply(obj->world.m, DAT_00509640);
@@ -1088,10 +1064,7 @@ void ParallelShadow::RasteriseObject(ShadowCaster* obj)
             e2.x -= v0->x;
             e2.y -= v0->y;
             e2.z -= v0->z;
-            Vec3* ca = &e1;
-            Vec3* cb = &e2;
-            Vec3* cresult = &cross;
-            CROSS();
+            X87Cross(&cross.x, &e1.x, &e2.x);
             float ly = g_lightDir.y, lz = g_lightDir.z; float d = cross.x * g_lightDir.x + lz * cross.z + ly * cross.y;
             if (*(int*)&d > 0) {
                 continue;

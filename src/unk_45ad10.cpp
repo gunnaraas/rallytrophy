@@ -1373,8 +1373,11 @@ void Car::FUN_0045b900(int dt)
 static inline void W5_Copy(float* d, const Vec3& s) { d[0] = s.x; d[1] = s.y; d[2] = s.z; }
 static inline void W5_Set(Vec3& d, const float* s) { d.x = s[0]; d.y = s[1]; d.z = s[2]; }
 
-// Squared length (VC6 orders the terms itself; this grouping gives z, x, y, the original has x, z, y).
-static inline float W5_LengthSq(const Vec3& v) { return v.y * v.y + (v.z * v.z + v.x * v.x); }
+// Squared length, summed x, z, y as the original (VC6 canonicalises a plain one-expression sum to z, x, y).
+// fakematch: the (float)(double) round trip on x*x keeps x first at the speed2 site
+static inline float W5_LengthSq(const Vec3& v) { return (float)(double)(v.x * v.x) + v.z * v.z + v.y * v.y; }
+// fakematch: one-use named squares keep the x, z, y order at the normalise site
+static inline float W5_LengthSqN(const Vec3& v) { float a = v.x * v.x; float c = v.z * v.z; return v.y * v.y + (a + c); }
 
 // Dot product, summed z, y, x.
 static inline float W5_Dot(const Vec3& a, const Vec3& b) { return a.y * b.y + a.z * b.z + a.x * b.x; }
@@ -1392,40 +1395,24 @@ static inline void W5_AddForceAt(W5_Body* b, const Vec3& f, const Vec3& p)
 
 #define V ((W5_Car*)this)
 
-// NONMATCHING: RALLYTROPHY 0x45bc20
+// FUNCTION: RALLYTROPHY 0x45bc20
 // original: FUN_0045bc20
-// Best tested source form: 1946/2002 bytes, 1529 differing bytes outside relocations. A volatile rotp pointer
-// improves the target's frame-home shape; direct centre updates reduce the differing bytes further. Volatile posp,
-// loop-counter, and radius-local variants are worse. Reordering speed2 to y/z/x emits the target's x/z/y square
-// sequence without changing the total mismatch count; hoisting wp2 to match the persistent Vec3 lifetime helps.
-// Remaining differences include EH state numbers (target: 3 persistent Vec3 locals), transform argument slots,
-// the radius-sum FPU stack, and post-collision centre-of-mass update order. Evidence: ev_c92c59602c67fd58248c61d5b8be6532014a74b970e4fb2582dd1e42d5e74d32.
-// Pass 2026-11-17 (ws10, 240->232 insns, 1989->2002 of 2002 = exact size, insdiff 530->~490 lines): savedPos[1..2] read through posp (original `lea esi,[ebx+0x14]; [esi+4]`), centre[1] also cached in a float local (cy, cz), V->dt stored before V->rate. Tried without gain: drag built in place from a Vec3 copy (frame 0x84, size 1983), arm/drag as float[3] PODs (EH states 4,3,5,6 vs orig 4,3,5,7), const-ref named cross-product temps, dropping volatile rotp (1975 bytes, worse). Orig facts: frame 0x8c (ours 0x90), wp2 persistent, arm at -0x38, cross-product return temp at -0x2c shared by both calls, n/loop count in frame slots, rate stored via fld/fstp.
-// Pass 2026-11-16b (1594->1450 differing bytes, 242->240 insns, 1986->1989 of 2002): centre[2] update reads cz into a float local first (int copy-in, fld/fadd/fstp-to-member as the original's centre[1..2] shape). Tried: 2-float YZ struct temp (1451 bytes but 2013 size), delayed centre.x store via local/double/duplicate store (R1/R2: no effect), dup store on cz, double cz, cy+cz locals: all worse.
+// Exact with tagged steering: rate/step temps, double k, -(down + 0.0f), the two squared-length spellings and six
+// unused locals (the x87 operand orders of the torque adds follow the local count).
 // One physics step of dt seconds: gravity, aerodynamic drag and downforce, suspension, brakes, drivetrain, tyre
 // forces, rigid body integration and the collision with the stage (restoring the pose when the body hit).
-// Tried 2026-10-31: 24 variants (PassFloat removal/order, volatile posp/rotp, gravity local, radius-sum helpers, Vec3 local order/vel field copy, const-ref f, centre volatile stores); best is field-wise vel copy plus wp declared with wp2 (270->257 insns); EH states, radius-sum FPU stack and Xform temp slots still differ.
-// Tried 2026-10-31 re-pass (257->246 insns): the original sums wheel radii as (r3+r2+r1)+r0 from four loaded locals (the draft summed r0..r3 in a different rounding order); also tried prologue int-copy of dt, Vec3 decl orders, torque field-wise add, volatile/pointer n counter loops (no gain). Still differs: n/loop counters and posp/rotp spilled to frame in original, EH state 3 persistent Vec3s, Xform temp slots.
-// 2026-12-06 (rung 10, Sonnet, ~75 compiles): 1523 -> 1505 differing bytes at 2002. Kept: W5_Xform parameter order (matrix first; 24 orders tried, 8 give 1509), saved[] stored in the original's order 1,0,3,2 (24 orders tried). Findings: dropping both pointer locals (b->rot / b->position everywhere) reproduces the original's frame homes (n and loop count in slots, edx/esi spilled right after the savedPos copy) but costs +4 bytes and 1608 differing; posp/rotp const/volatile/plain grid: only volatile rotp keeps 2002; drag as one in-place Vec3 (copy ctor then *=k, k expression x3, helper) makes VC6 store k to a slot (1575-1628, 1983-1988 bytes); arm/arm2 as Vec3(...) temporaries inside the cross call reproduce the original's pushes-before-arm-stores order (insn ratio .729 -> .747) but cost 70-95 bytes; Vec3 typed position/savedPos, W5_Scale/W5_Dot helpers, Dot as statements, rate store forms (plain, *1.0f, double, volatile) all no gain (original's `fld rate; fstp DAT` never produced; PassFloat inlines to an int copy). v100.py twin matches except offsets: no debug logs here.
-// Pass 2026-11-16 (245->242 insns, 1964->1986 of 2002): drag built as Vec3 drag(drag0.x*k, drag0.y*k, drag0.z*k) from a copy (k stays in a register as the original); tried PassFloat/volatile centre stores, arm field-wise, expression k, volatile n/i: no gain.
-// 2026-12-08 (rung 3, Opus, ~100 compiles): 1505 -> 276 differing bytes at 2002 (frame and EH states now match). No pointer locals (b->rot/b->position CSEs are the compiler's), drag a function-level Vec3 scaled in place, wp2 inside the speed block, both force-at-point sites one inline W5_AddForceAt (arm declared before the force add, f passed as the operator* temporary), vel copy-constructed, savedPos/position copied through W5_Copy/W5_Set (position via its pointer, savedPos direct), delta = savedPos copy -= position, Dot rows as Vec3 refs (row 0 through the rot CSE), centre copied out and back through a Vec3. The function is at its inline budget: any extra inline site (Scale, AeroFactor, centre +=, first-component temp in AddTo) turns a torque/force add into a call. Open: rate store fld/fstp (and gravity ctor store order), Xform param stores hoisted above the radius sum (radius loads rebased on this+0x1070), drag/normalise x scaled as fld st(0); fmul x, squared-length term order x,z,y, down tail (fstp st(4) then * speed2), block-2 param store order, centre copy-in scheduled early.
-// 2026-12-08b (steering cleanup + PhysicsStep pass, ~70 compiles): 276 -> 56 differing at 2002, no steering. `Vec3 wp` declared right before the first Xform block (not before vel) stops VC6 hoisting the Xform parameter stores above the radius sum (166 -> 72); both Xform blocks assign matrix, trans, point, result in that order; `Vec3 centre = b->centre` copy-init (copy-in after the position add, 276 -> 166 with the next two); the down term as `factor = (...) * sc; down = factor * speed2` (pops before * speed2); `vel.x *= (inv = 1/sqrt(..))` (fld st(0); fmul x); plain `DAT_00509418 = V->rate` (W5_PassFloat dropped: frees an inline site, fixes the torque add order). Left: rate store via fld/fstp + gravity ctor store order, LengthSq x/z order at both sites, drag x as fld st(0) (the `drag.x *= (k = ...)` form fixes it but moves EH state 4 later: 91), the second force add commuted, fchs/push order before it. No gain: LengthSq groupings, SquaredLength(), W5_Downforce helper (budget), dt/rate order, b->centre = centre (1999 bytes).
-// 2026-12-08c (rung 1, Opus, ~95 compiles): 56 -> 32 differing at 2002. `float rate = V->rate;` gives the original's fld/fstp rate store (saved[] then stores in natural 0,1,2,3 order); `float weight = mass * 9.81f; gravity(0, -weight, 0)` gives the x,y,z ctor store order; `float step = V->dt;` flips the commuted adds back (gravity*0.5, torque 1, force 2 all match; without it 47). Left: LengthSq x/z order at both sites, drag.x fld st(0), edi reload placement, fchs/push before the second force. VC6 canonicalises every one-expression sum (pairs higher offset first: z,x / y,x; flat a+b+c -> z,y,x; across inline helpers too: SqSum(x,z), Dot(v,v), member, pointer forms); only a statement chain (s = x*x; s += z*z; s += y*y) gives x,z,y, but at site 1 it moves EH state 4 below the first force add (out-param: 72-85; return form makes speed2 a copy: k operands and down tail flip, 867; direct statements: 1998 bytes). Site 2 chain alone: 50 (EH 5 store after the faddp, torque 2 commutes). drag.x: k*x, x*k, double k, `*= (k = ..)` (76), k before drag: no gain. (Merge review 2026-12-08: the single-use `float rate`/`float step` copies are temp-copy steering in a non-exact function and were NOT merged; without them 51 differing (weight local and saved[] order kept). Restore them (tagged fakematch) only if the rest goes exact.)
-// 2026-12-09 (rung 7, Sonnet, ~9 compiles): 51 -> 51 differing at 2002, no change kept. calls.py shows the original's body methods are split over classes (CarBody::Integrate/Damp, PhysBody::FUN_0041c540/0041c390, ColBody::Collide, RespBody::Respond; single-offset calls, no this-adjust) and the two scale products call the ScenePoint operator* (same bytes as Vec3's): neither changes codegen at the call sites. Type-level tests: torque add as W6_AddTorque (1975 bytes, 1038 differing) or Vec3 temp + W6_AddTo (2000, 1508) both exceed the inline budget; `-down * vel` (2003, 682); `vel * (0.0f - down)` and rate via (float)(double) or *1.0f: same 51; rate stored before gravity: 91.
-// 2026-12-09 (rung 9, Sonnet, ~7 compiles): 51 -> 51 differing at 2002, no change kept. v100 (1.00 at 0x455a20, class changed) differs from 1.01 only by layout numbers, plus (a) the first force-at-point torque add (drag site): 1.00 `fld [cross]; fadd torque.x`, 1.01 `fld torque.x; fadd [cross]`, while the second site (downforce) is `fld [cross]; fadd torque.x` in BOTH builds (so the devs edited only the drag site; our shared helper gives the 1.01 shape at site 1 and the wrong one at site 2, same as the 1.00 shape the helper never produces for `+=`), and (b) a new `mov ecx,edi; call` (one extra method call on this before the collision call) in 1.01, which our source already has. Everything else (rate fld/fstp store, gravity ctor order, drag fld st(0), LengthSq order, fchs/push order) is byte-identical in 1.00, so those are old source shapes, not 1.01 edits. Tried: template<bool> helper with W6_AddTorque at site 2 (1948 bytes, 1012 differing: both sites became calls, budget), site 2 written out with Vec3 temp/const-ref plus field-wise torque add (2031 bytes, 1605).
-// 2026-12-13 (iteration 129, rung 3b, ~48 compiles): 51 -> 51 differing at 2002, no change kept. Best steered variant (scratch/v32.cpp, 32 differing, 3 insdiff --norm hunks): `float rate = V->rate; float step = V->dt;` (this order only; step first gives 1654) stored as DAT = step / rate. Left there: edi (this) reload placed after the e load instead of before the drag int copy, drag.x `fld st(0); fmul x` (orig) vs `fld x; fmul st,st(1)`, fchs before push. Tried without gain: drag k forms (x*k, k*x, double k, k-before-drag, ds local, split k, component orders, `(k = ..)` forms 76, row-pointer ctor 1992 bytes); the down negation as `0.0f - down`/`(float)-(double)down` fixes fchs/push but commutes the site-1 torque add (41); named nd local 2005 bytes.
-// 2026-12-13 (iteration 130, rung 3b, ~65 compiles): 51 -> 51 differing at 2002, no change kept. Best steered variant (scratch/best25.cpp in the ws4 workspace, 25 differing, 1 insdiff --norm hunk): iteration-129 lead (`float rate`, `float step`) plus `double k = -(..); drag.x *= (float)k;` (gives the original's fld st(0); fmul x, but commutes the site-1 torque add) plus `vel * -(down + 0.0f)` (fixes the fchs/push order AND flips the site-1 torque add back: the two commutations cancel; `0.0f - down` and `(float)-(double)down` give 28, `-1.0f * down` 710). Only left there: `mov edi,[this]` placed after the e load instead of before the drag int copy. Tried for that without gain: dragScale as float/const-ref local before or after the drag copy (34-2006 bytes), car pointer local, k before drag (2000 bytes), drag copy via const ref/ctor/body pointer spellings, (void)V->dragScale and volatile read (2011), commuted k product order (same 25). Per-site torque spelling via template<bool> with a Vec3& t local or W6_AddTorque shape in one branch: 1948-2016 bytes (budget) or 37 (the commute just moves to the other site).
-// 2026-12-13 (iteration 131, rung 3b, ~55 compiles): 51 -> 34 differing at 2002 (natural change kept: `Vec3 drag; W5_Set(drag, &b->rot[4]);` instead of the copy-init, which also fixes the `mov edi,[this]` placement before the drag int copy). Best steered variant (scratch/best8_steered.cpp in ws w5): that plus the iteration-130 steering (`float rate/step` temps, `double k` + `(float)k`, `vel * -(down + 0.0f)`) = 8 differing, 0 insdiff --norm lines; the only left difference is the squared-length term order at both LengthSq sites (ours z,x,y; original x,z,y; W5_Set flips it, the copy-init form had it right but loses the edi hoist; LengthSq groupings, chain forms, W5_SetV/W5_SetR/W5_Row helpers, const float* row, drag declared earlier or later, vel via W5_Set, dragScale temps before/after drag, e*ds product temps, drag before wp, k before drag, tools/reorder.py: no gain). Lead: find what ranks vel.x above vel.z in the sums while drag is built by float assignments.
-// Merge review 2026-12-13: merged the W5_Set drag copy (natural; replaces the Vec3 pointer cast): 51 -> 34 differing,
-// insdiff --norm 18 -> 16 by the merger's count. The steered 8-byte variant is not merged (not exact).
-// 2026-12-13 (iteration 132, rung 3b, ~130 compiles): lead's three fakematch pieces carried over (8 differing, 0 insdiff --norm lines; saved as scratch/best8_steered.cpp, not merged). LengthSq per-site sweep: 24 expression/accumulated(float,double) forms x 6 term orders at both sites, each site alone (others fixed), pointer/const float* params, W5_Dot(v,v), by-value, local-copy forms, direct vel.x*vel.x at the call site (942 bytes: inline budget) on both the W5_Set and the copy-init drag: every spelling emits the same z,y,x (W5_Set) or z,x,y (copy-init) order, source order and grouping only move between 8 and 10-12 (the x,z,y source gives 48); accumulated float sums are far worse (830+). The order is not a function of the sum's spelling. Left: x,z,y order at both sites.
+// History: analysis/history/unk_45ad10.md
 void Car::PhysicsStep(float dt)
 {
     W5_Body* b = V->body;
+    // fakematch: six unused locals: VC6's x87 operand order (both torque adds) follows the local-symbol count
+    int pad0 = 0, pad1 = 0, pad2 = 0, pad3 = 0, pad4 = 0, pad5 = 0;
     float weight = b->mass * 9.81f;
     Vec3 gravity(0.0f, -weight, 0.0f);
-    DAT_0050941c = V->dt;
-    DAT_00509418 = V->rate;
+    float rate = V->rate; // fakematch: temp copies give the fld/fstp stores
+    float step = V->dt; // fakematch: see rate
+    DAT_0050941c = step;
+    DAT_00509418 = rate;
     V->saved[0] = b->in14c[0];
     V->saved[1] = b->in14c[1];
     V->saved[2] = b->in14c[2];
@@ -1467,15 +1454,15 @@ void Car::PhysicsStep(float dt)
     }
     Vec3 drag;
     W5_Set(drag, &b->rot[4]);
-    float k = -(e * V->dragScale * speed2);
-    drag.x *= k;
+    double k = -(e * V->dragScale * speed2); // fakematch: double k gives fld st(0); fmul x
+    drag.x *= (float)k;
     drag.y *= k;
     drag.z *= k;
     W5_AddForceAt(b, drag, wp);
     if (speed2 > 1.0f) {
         Vec3 wp2;
         float inv;
-        vel.x *= (inv = 1.0f / (float)sqrt(W5_LengthSq(vel)));
+        vel.x *= (inv = 1.0f / (float)sqrt(W5_LengthSqN(vel)));
         vel.y = vel.y * inv;
         vel.z = vel.z * inv;
         float down;
@@ -1494,7 +1481,7 @@ void Car::PhysicsStep(float dt)
             float* result = (float*)&wp2;
             W6_XFORM_ADD();
         }
-        W5_AddForceAt(b, vel * -down, wp2);
+        W5_AddForceAt(b, vel * -(down + 0.0f), wp2); // fakematch: flips fchs/push order and the torque add
     }
     ApplySuspensionForces();
     b->FUN_0041c010();

@@ -2650,3 +2650,19 @@ All six stayed where they were; what is left in each is now pinned down:
   without volatile: 1371 -> 1372 bytes (= original), 758 -> 38 differing. Left: the At() push/lea position and
   the mesh / clear-pointer register pair.
 - AIDriver 0x49f1f0 / 0x49d970: thin pass, no change.
+
+## Iteration 138 (2026-12-13): Car::PhysicsStep exact (steered); near-miss pass
+
+- Car::PhysicsStep 0x45bc20 EXACT (Opus, ~420 compiles, mostly scripted sweeps; 34 -> 0). Heavy, all tagged steering:
+  the lead's rate/step temps, double k, `-(down + 0.0f)`; W5_LengthSq with `(float)(double)(x*x)` first (x, z, y at the
+  speed2 site without moving the EH state-4 store) and W5_LengthSqN from named squares (normalise site); six unused
+  initialised int locals (lever s).
+  Lever (s) measured: only INITIALISED locals count (uninitialised declarations and reference aliases do not); type
+  and position do not matter; in PhysicsStep the torque-add operand order cycles with the count with period 8. The
+  squared-length term order did not follow the count: it follows how each component is read (a component read
+  through a pointer/reference goes first).
+- ParallelShadow::RasteriseObject: CROSS() macro replaced by X87Cross (byte-neutral, no asm macro left in the body).
+  Its e1/e2 frame slots need one more counted e1 reference (a probe read gives the original slots); the mesh register
+  and the At() push/lea position are still open (38 bytes).
+- Poll (8 bytes), FUN_004b3470 (16; lead 6), MenuScreen2A8 0x42a210 (38): no change. Poll's back-edge order did not
+  move with any single added local; MenuScreen's `and ecx,0xff` needs the GetCaps pointer live past the e4 store.
