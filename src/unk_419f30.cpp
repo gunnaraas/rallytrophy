@@ -79,6 +79,7 @@ struct LL { float x, y, z; LL() {} ~LL() {} };
 // Merge review 2026-12-09: merged without the one-use `float* n = tr->n` alias before the Sub calls (steering; 277 -> 279 lines without it).
 // 2026-12-09 (iteration 117, rung 2b): no gain, source unchanged (2394 vs 2386, 1433 differing, insdiff --norm 279). Tried ~45 compiles: a/b/c read straight from TR.v[] before `tr = &TR` in orders abc..cba (orig loads +0x28,+0x30,+0x2c = a,c,b into edi,eax,ebx; best 275-277 lines but 2396 bytes and 1516-1519 differing, ours puts a in ebx and tr in edi); declaration orders of a/b/c, ti2 removed, `id` declared outside EDGE, table/remap local copies, table const/EdgeEnt* (all identical output); edge search hi-first, while-form, id=next order, nested if/else (worse or equal); W size via nVerts member, unsigned, volatile nv, W/V order, W after tris (2386 bytes but wrong order, 1568 differing), verts/wverts stores after both news (the second new[] size stays CSE'd into a stack temp, `lea` + `mov [ebp-N],eax`, where the orig recomputes `mov eax,edi; shl 4; add 4`: that is the -16 byte hunk at line 142). Lead: orig keeps table in ebx and id in edi in the edge loop with tr in esi; ours has tr in edi, id in ebx and table on the stack.
 // 2026-12-13 (iteration 135, rung 3b, ~60 compiles): 2394 -> 2389 bytes (orig 2386), 1433 -> 1268 differing, insdiff --norm 279 -> 134 lines. Plain changes: a/c/b read from TR.v[] before `tr = &TR` (so tr gets esi like the original), edge id stored through TR.e[K] (tris reloaded), edge insert `id = next; e->id = id; e->lo = LO; next++; e->hi = HI`. Together they gave the gain (each alone ~0). No gain: size-recompute for the W new[] (nVerts direct, nv copies, W before V, helpers; the -16 hunk), q via local ColVert* va (2386 bytes but 145 lines, wrong fld order), q via pa[] (worse, 181), cursor loop (622), a/b/c orders/unsigned, double kk, prefix-sum loop forms. Left: `float* n = tr->n` early (orig add esi,0x18 before first Sub) is steering; nVerts in edi for prefix loop; W size recompute; first EDGE jmp/reload tail.
+// 2026-12-14 (iteration 146, rung 3b, ~30 compiles): 1268 -> 1242 differing, insdiff --norm 134 -> 124 lines, size 2389 (orig 2386). Natural change: the triOk cursor `to` replaced by `triOk[i] = 1` (drops the early ecx load of the cursor in the filter-loop preheader). No gain: `to` init in the for header / after st,tp / to++ at body end (128), triOk[i] store position, prefix-sum loop forms (while, cnt local, total-n), ey/ez int-copy interleave in the p3 block (scheduler output identical), W size via nVerts member / V via member / LW distinct type (2391, 216 lines) / forceinline NewV helper (138). Left: the -4 frame slot is the CSE'd `nv*16+4` of the second new[] (orig recomputes from edi, no spill); fsub vs int-copy scheduling in the p3/p1 distance blocks; *to-store scheduling after the remap stores.
 ColModel::ColModel(void* meshp, int)
 {
     ColSrcMesh* mesh = (ColSrcMesh*)meshp;
@@ -98,9 +99,8 @@ ColModel::ColModel(void* meshp, int)
     memset(triOk, 0, srcT * 4);
     ColSrcTri* st = VM->tris;
     ColSrcTri* tp = VM->tris;
-    int* to = triOk;
     { int i;
-    for (i = 0; i < srcT; i++, tp++, to++) {
+    for (i = 0; i < srcT; i++, tp++) {
         if (tp->obj->kind < 0x11) {
             int ic = tp->c, ia = tp->a, ib = tp->b;
             float* vb = VM->verts;
@@ -120,7 +120,7 @@ ColModel::ColModel(void* meshp, int)
                     ex = p1->x - p3->x; ey -= p3->y; ez -= p3->z;
                     if (ey * ey + ez * ez + ex * ex > DAT_004e134c) {
                         nTris++;
-                        *to = 1;
+                        triOk[i] = 1;
                         remap[tp->a] = 1;
                         remap[tp->b] = 1;
                         remap[tp->c] = 1;

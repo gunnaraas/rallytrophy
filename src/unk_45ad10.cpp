@@ -563,13 +563,19 @@ struct W6_Wheel {
 // The body at Car+0x24 (the part the suspension reads; the rest is WheelBody).
 struct W6_Body : public WheelBody {
     float depth;                       // 0x230
+    float Depth() const { return depth; }
+};
+
+// Two per surface tyre parameters (copied as one struct into the wheel at 0x2c0).
+struct W6_Pair {
+    int a, b;
 };
 
 // The Stage at Car+0x14fc: per surface id tables.
 struct W6_Stage {
     BYTE unk0[0x24c];
     int surfaceType[80];               // 0x24c
-    int pair[30][2];                   // 0x38c
+    W6_Pair pair[30];                  // 0x38c
     float grip[30];                    // 0x47c
 };
 
@@ -612,7 +618,7 @@ struct W6_Car {
     BYTE unk1500[0x1680 - 0x1500];
     BYTE tyreMat[30][0x40];            // 0x1680
     BYTE unk1e00[4];
-    float hitNormal[4][3];             // 0x1e04
+    ScenePoint hitNormal[4];           // 0x1e04
     float lastLoad[4];                 // 0x1e34
     int wheelSurface[4];               // 0x1e44
     float hitPoint[4][3];              // 0x1e54
@@ -1626,6 +1632,8 @@ void Car::ApplySuspensionForces()
 // 2026-12-13 (iteration 136, rung 3b, ~14 compiles): no kept change (1122/572, insdiff 103). Tried, no gain: `int touching = flag; if (touching != 0)` (105), the bounce flag clear hoisted before the inner if so only two zero stores remain (size unchanged at 1122, 594 bytes, insdiff 109: VC6 still keeps the zero in ecx; the hoist is not driven by the store count), lever (q) as a W6_Body::Depth() member accessor for the comp read (insdiff 103 -> 100 but 1124 bytes / 726 differing: partial, not kept; header change would be `float Depth() const`). Left: the -22 byte gap is the hoisted `xor ecx,ecx` (3 zero stores + the flag test as `cmp [flag],ecx` vs the original's immediates and `mov eax,[flag]; test eax,eax`) plus the prologue int-copy schedule.
 // 2026-12-14 (iteration 144, rung 3b, ~42 compiles): kept natural gains 103 -> 96 insdiff --norm lines, 1122 -> 1119 bytes, 572 -> 566 differing: no `type` local (surfaceType[*surfP] inline), comp as an accumulated sum (`comp = depth; comp += dist + radius; comp -= local.y`, lever c: depth loaded first), local.y accumulated. Tried, no gain: Surface stores as int copies, pair row pointer, body local (139), volatile surfP (fails to compile), loadScale/rotation[5] source order and accumulated forms (VC6 ranks rotation[5] first regardless), inverted/flag-local dist branch (102/110), double dist (113), d = dist (104), rideHeight declared at use (136), flag test forms >0/==1/unsigned/&1/local (xor ecx stays: it comes from the zero stores, not the test), const surfP, 1-3 dummy initialised locals (lever s: no effect). Left: xor ecx hoist (shifts eax/ecx/edx rotation), *surfP reload after the flag/normal stores (orig reloads, ours CSEs: ~8 bytes of the gap), IV base at .z, rideHeight slot rank (orig 0x28 below prev, ours topmost).
 // Merge review 2026-12-14 (iteration 144): only the inlined surfaceType read was kept. The accumulated `comp = depth; comp += dist + radius; comp -= local.y` changes the float association: the original computes depth + ((dist + radius) - local.y) (fld st(1); fadd radius; fsub local.y; faddp), the form already here. The split `local.y +=` (one byte) was dropped too.
+// 2026-12-14 (iteration 146, rung 3b, ~75 compiles): kept natural gains 100 -> 64 insdiff --norm lines, 1119 -> 1138 bytes, 569 -> 239 differing. The hoisted `xor ecx,ecx` is gone: VC6 keeps 0 in a register once there are 3 zero stores to the flag (any 2 give immediates), so the bounce clear is one `contact = 0` after the inner if/else (VC6 copies it back into both arms as the original). hitNormal is ScenePoint[4] with a struct copy into the wheel normal (IV now based at .z, `add edx,-8` x read), the surface id is read as c->wheelSurface[i] (VC6 reloads it after each store like the original), stage pair as W6_Pair struct copy, tyre pointer as &tyreMat[type], comp/compare/arm-B use the x87 product hFrac * t (one register copy as the original; dist only for the later Surface step), x = rideTop/product - rideHeight in both arms (rideHeight slot rank 0x28 as the original), world/unused/local declared at the loop top (EH state 0 = world as the original), local.y accumulated (fld [esi-4]; fadd radius), W6_Body::Depth() accessor (lever q: fld depth; fld st(1)). Steered best (scratch/v30 in the iteration workspace): 30 lines, 1144/1144 bytes, 115 differing, adding `int type = surfaceType[...]` before the normal copy (type load first, tyre store after the y copy), `int comp2/limit` locals for the bump-stop compare (eax rotation, as ApplySuspensionForces) and an explicit W6_Pair::operator= (orig `lea eax,[pair]; mov eax,[eax+4]`). Left in that variant: loadForce fld loadScale/fmul rot[5] order (flips with local-count changes: lever s), matrix load schedule, dir.x fstp before the EH state 3 store, vNew/pNew slots swapped (0x20/0x24), latch order of the surface IV.
+// Merge review 2026-12-14 (iteration 146): the split `local.y = wp[-1]; local.y += radius;` was dropped (plain sum: 1138 bytes, 235 differing, 62 lines, better than the agent's 239/64); W6_Body::Depth() kept as lever (q): it is the only depth read in the file (without it 1136 / 688 / 71). The agent's edit of the iteration-144 history line (*surfP -> c->wheelSurface[i]) was reverted to the original text. Steered 1144/115 variant saved as scratchpad leads/steered_best_UpdateWheelContact.cpp.
 void Car::UpdateWheelContact()
 {
     W6_Car* c = (W6_Car*)this;
@@ -1633,19 +1641,18 @@ void Car::UpdateWheelContact()
     float loadForce = c->body->rotation[5] * c->loadScale * 9.81f;
     float* r = &c->spring[0].vel;
     float* wp = &c->wheel[0].pos[2];
-    int* surfP = &c->wheelSurface[0];
     for (int i = 0; i < 4; i++) {
+        Vec3 world;
+        Vec3 unused;
+        Vec3 local;
         float rideTop = r[-2] + c->rideHeight;
         float rideHeight = c->rideHeight;
-        Vec3 local;
         local.x = wp[-2];
         local.z = wp[0];
         float t = W7_kOne + rideTop;
         local.y = wp[-1] + radius;
         const float* matrix = c->body->rotation;
         const float* point = (const float*)&local;
-        Vec3 world;
-        Vec3 unused;
         float* result = (float*)&world;
         W6_XFORM_ROW();
         Vec3 dir = *(Vec3*)&c->body->rotation[4];
@@ -1658,20 +1665,20 @@ void Car::UpdateWheelContact()
         world.z += c->body->position[2];
         float hFrac = c->query.Trace(radius, &world, &dir, 0, 0);
         float dist = hFrac * t;
-        float comp = c->body->depth + (dist + radius - local.y);
+        // comp and the rideTop test use the x87 product hFrac * t, not the stored dist (the original's operands)
+        float comp = c->body->Depth() + (hFrac * t + radius - local.y);
         if (comp < 0.0f) {
             comp = 0.0f;
         }
         wp[0x134 / 4] = comp;
-        float d;
-        if (dist >= rideTop) {
+        float x;
+        if (hFrac * t >= rideTop) {
             ((int*)wp)[0x16c / 4] = 0;
-            d = rideTop;
+            x = rideTop - rideHeight;
         } else {
             ((int*)wp)[0x16c / 4] = 1;
-            d = hFrac * t; // the original takes the unstored product here (rounding point)
+            x = hFrac * t - rideHeight;
         }
-        float x = d - rideHeight;
         if (x < 0.0f) {
             x = 0.0f;
         }
@@ -1690,14 +1697,13 @@ void Car::UpdateWheelContact()
         float vel;
         if (t2 < pNew) {
             if (pNew > wp[-1] - W6_Rd(&r[-3])) {
-                ((int*)wp)[0x16c / 4] = 0;
                 vel = (float)fabs(vNew) * -0.7f;
                 t2 = wp[-1] - W6_Rd(&r[-3]);
             } else {
                 t2 = pNew;
-                ((int*)wp)[0x16c / 4] = 0;
                 vel = vNew;
             }
+            ((int*)wp)[0x16c / 4] = 0;
         } else {
             if (t2 > wp[-1] - W6_Rd(&r[-3])) {
                 if (a < 0.0f) {
@@ -1717,20 +1723,16 @@ void Car::UpdateWheelContact()
         wp[-0x114 / 4] = t2;
         if (((int*)wp)[0x16c / 4]) {
             *(ScenePoint*)&world -= *(ScenePoint*)&c->body->rotation[4] * dist; // original's vector class is ScenePoint (0x40b0c0)
-            if (!c->query.Surface(radius + 0.01f, &world, c->hitNormal[i], c->hitDepth[i], c->hitPoint[i], surfP)) {
+            if (!c->query.Surface(radius + 0.01f, &world, &c->hitNormal[i], c->hitDepth[i], c->hitPoint[i], &c->wheelSurface[i])) {
                 ((int*)wp)[0x16c / 4] = 0;
             } else {
                 W6_Stage* st = c->stage;
-                wp[0x188 / 4] = c->hitNormal[i][0];
-                wp[0x18c / 4] = c->hitNormal[i][1];
-                ((int*)wp)[0x184 / 4] = (int)this + ((st->surfaceType[*surfP] + 0x5a) << 6);
-                wp[0x190 / 4] = c->hitNormal[i][2];
-                wp[0x1fc / 4] = W6_PassFloat(st->grip[*surfP]);
-                ((int*)wp)[0x194 / 4] = st->pair[*surfP][0];
-                ((int*)wp)[0x198 / 4] = st->pair[*surfP][1];
+                ((void**)wp)[0x184 / 4] = c->tyreMat[st->surfaceType[c->wheelSurface[i]]];
+                *(ScenePoint*)&wp[0x188 / 4] = c->hitNormal[i];
+                wp[0x1fc / 4] = W6_PassFloat(st->grip[c->wheelSurface[i]]);
+                *(W6_Pair*)&wp[0x194 / 4] = st->pair[c->wheelSurface[i]];
             }
         }
-        surfP++;
         wp += 0x330 / 4;
         r += 0x34 / 4;
     }

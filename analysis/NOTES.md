@@ -2755,3 +2755,17 @@ All six stayed where they were; what is left in each is now pinned down:
   append temp 12; both steering, saved as leads, not merged.
 - History lines only: FUN_004ac920 (loop-head pad / src-y slot swap), CityLight::Render (the -sn temp takes the dead
   device parameter slot; the original gives it a frame slot: the whole 8-byte gap).
+
+## Iteration 146 (2026-12-14): five natural gains (UpdateWheelContact 569 -> 235, SceneSetup size closed)
+
+- Car::UpdateWheelContact: W6 hitNormal as ScenePoint[4] + struct copy (.z-based IV), surface id read as
+  c->wheelSurface[i] (reloaded after each store like the original), W6_Pair struct copy, &tyreMat[type], one
+  `contact = 0` after the inner if/else (2 zero stores give immediates; 3 make VC6 hoist xor ecx), comp/compare use
+  the x87 product hFrac * t (the original's `fld st(1)`), W6_Body::Depth() (only depth read; lever q):
+  1119 -> 1138 (1144), 569 -> 235, 100 -> 62 lines. Steered 1144/115 lead saved. Rejected: split local.y sum.
+- SceneSetup::FUN_004137c0: size/loc copied field-wise from the config references (`ConfigVector2 size =
+  { s2.values[0], s2.values[1] }`): size closed (2914), 1438 -> 250 differing. Replaces the old copy-ctor steers.
+- StageScene::LoadEffect: typed ConfigVector2 field copies (de-pun): 1278 -> 1246. Rejected again: plain ifs in the
+  name cascade (the original jumps to the join after a match) and the MatNameView double read (pun view).
+- AIDriver::FUN_0049d970: `Vec3 vel2 = *(Vec3*)body->velocity` (file idiom): 1309 -> 1287.
+- ColModel::ColModel: triOk[i] instead of a cursor: 1268 -> 1242. ConvertImageFormat: rowBytes before h (-2 bytes).
