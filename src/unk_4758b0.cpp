@@ -231,6 +231,11 @@ void Sky::Render(SkyDevice* device, Camera* camera)
 // state store at quad[1]. Steered `Vec2 A; A.x = ..; Vec2 B;` is 89 bytes (not kept). No gain: no e/len/px/ar/g/hit locals,
 // double len, q assign forms, A/B ctor forms, viewport decl order/scope.
 // Merge review 2026-12-13 (iteration 143): `s *= y` (s reused for the y half-size) is a slot steer and was NOT kept; with the plain `float ty = y * s;` the result is the same 92 differing bytes and 32 insdiff --norm lines (better than the agent's 61). `Color color; color.value = ...` kept: with `Color color(0xffffffff);` it is 99 bytes, 34 lines.
+// 2026-12-14 (iteration 144, rung 3b, ~70 compiles): 92 -> 66 differing bytes, insdiff --norm 32 -> 24 lines (1441 = original), natural:
+// `Vec2 half(w * 0.5f, h * 0.5f);` (constructor in place of member stores) schedules the q copy like the original (lever m).
+// Left: n.y operand order (n.y *= inv, n.Y(), const float* row, double inv/len, inv inlined, n.x/n.z order: no change), A.x/push
+// interleave after fsin and the quad[2] state store (A/B decl placements, A/B/P ctors, A.x-before-B, operand orders, double/float
+// tx, Vec2* out: no fix; P ctor +2 bytes), slot ties color/s (s *= y steer still 66 bytes, 14 lines), point/d, vw/vh.
 void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
 {
     int hasLens = camera->hasLens;
@@ -257,9 +262,7 @@ void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
     float w = (float)iw;
     int ih = device->height;
     float h = (float)ih;
-    Vec2 half;
-    half.x = w * 0.5f;
-    half.y = h * 0.5f;
+    Vec2 half(w * 0.5f, h * 0.5f);
     Vec2 corner;
     corner.x = clip.x - half.x;
     corner.y = clip.y - half.y;

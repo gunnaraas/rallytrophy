@@ -1628,6 +1628,8 @@ void Car::ApplySuspensionForces()
 // Merge review 2026-12-08: the extra W6_Rd(&c->body->depth) read was dropped (a steering accessor, not allowed for a partial gain); without it 1122 bytes, insdiff --norm 151 -> 147 (base 1125/565 differing).
 // 2026-12-09 (iteration 121, rung 3b, ~150 compiles): no gain kept (1122/572, insdiff 103). Tried: `contact` int* local for the flag stores (CSE folds it, same xor ecx), `local.y = radius + wp[-1]` and accumulated `y = wp[-1]; y += radius` (fixes the fld [esi-4]; fadd radius order, insdiff unchanged), non-volatile walking `nz = &hitNormal[0][2]` with nz-2/nz+0x12/nz+0x1e (size 1139, insdiff 125, nz becomes a separate slot IV: worse), all 24 orders of the four normal-copy stores (best 94 with z-first, size unchanged; not the original order, not kept), all 120 declaration orders of radius/loadForce/r/wp/surfP (best 101). Left: IV base at hitNormal.x instead of .z, hoisted xor ecx, frame slots radius/surfP swapped (orig radius -0x1c, surfP -0x18), 22 bytes short.
 // 2026-12-13 (iteration 136, rung 3b, ~14 compiles): no kept change (1122/572, insdiff 103). Tried, no gain: `int touching = flag; if (touching != 0)` (105), the bounce flag clear hoisted before the inner if so only two zero stores remain (size unchanged at 1122, 594 bytes, insdiff 109: VC6 still keeps the zero in ecx; the hoist is not driven by the store count), lever (q) as a W6_Body::Depth() member accessor for the comp read (insdiff 103 -> 100 but 1124 bytes / 726 differing: partial, not kept; header change would be `float Depth() const`). Left: the -22 byte gap is the hoisted `xor ecx,ecx` (3 zero stores + the flag test as `cmp [flag],ecx` vs the original's immediates and `mov eax,[flag]; test eax,eax`) plus the prologue int-copy schedule.
+// 2026-12-14 (iteration 144, rung 3b, ~42 compiles): kept natural gains 103 -> 96 insdiff --norm lines, 1122 -> 1119 bytes, 572 -> 566 differing: no `type` local (surfaceType[*surfP] inline), comp as an accumulated sum (`comp = depth; comp += dist + radius; comp -= local.y`, lever c: depth loaded first), local.y accumulated. Tried, no gain: Surface stores as int copies, pair row pointer, body local (139), volatile surfP (fails to compile), loadScale/rotation[5] source order and accumulated forms (VC6 ranks rotation[5] first regardless), inverted/flag-local dist branch (102/110), double dist (113), d = dist (104), rideHeight declared at use (136), flag test forms >0/==1/unsigned/&1/local (xor ecx stays: it comes from the zero stores, not the test), const surfP, 1-3 dummy initialised locals (lever s: no effect). Left: xor ecx hoist (shifts eax/ecx/edx rotation), *surfP reload after the flag/normal stores (orig reloads, ours CSEs: ~8 bytes of the gap), IV base at .z, rideHeight slot rank (orig 0x28 below prev, ours topmost).
+// Merge review 2026-12-14 (iteration 144): only the inlined surfaceType read was kept. The accumulated `comp = depth; comp += dist + radius; comp -= local.y` changes the float association: the original computes depth + ((dist + radius) - local.y) (fld st(1); fadd radius; fsub local.y; faddp), the form already here. The split `local.y +=` (one byte) was dropped too.
 void Car::UpdateWheelContact()
 {
     W6_Car* c = (W6_Car*)this;
@@ -1723,10 +1725,9 @@ void Car::UpdateWheelContact()
                 ((int*)wp)[0x16c / 4] = 0;
             } else {
                 W6_Stage* st = c->stage;
-                int type = st->surfaceType[*surfP];
                 wp[0x188 / 4] = c->hitNormal[i][0];
                 wp[0x18c / 4] = c->hitNormal[i][1];
-                ((int*)wp)[0x184 / 4] = (int)this + ((type + 0x5a) << 6);
+                ((int*)wp)[0x184 / 4] = (int)this + ((st->surfaceType[*surfP] + 0x5a) << 6);
                 wp[0x190 / 4] = c->hitNormal[i][2];
                 wp[0x1fc / 4] = W6_PassFloat(st->grip[*surfP]);
                 ((int*)wp)[0x194 / 4] = st->pair[*surfP][0];

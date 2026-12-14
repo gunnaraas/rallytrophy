@@ -3481,15 +3481,14 @@ typedef void Generated_48b050();
 // 2026-12-09 (iteration 116, rung 2b, ~45 compiles, NOT applied): on top of setter + `int row` at scope, three more levers reach 84 insdiff lines / 1420 bytes / 6 differing hunks (from 274 / 1427): (1) `Player* p = DAT_00565494[k]; p->unk1a60 = k + 1;` in the rank loop, which makes VC6 hold the zero in ebp (`xor ebp,ebp`, `push ebp` for Draw, title GetWidth/Print and header Print 1); (2) the row loop reads `(*pp)->` instead of a `p` local (cursor in edi like the original); (3) `int done = 0;` declared between sx and sy (done is spilled to the stack as in the original, its zero stored from ebp). Setter and k-loop `p` are both needed (without the setter 174 lines, without the k-loop p 108). Left: header Prints 2 and 3 still fold the flags to `push 0` (using `row` there changes nothing), loop scratch registers (unk2c temp edx vs eax; device global loaded before the x argument instead of after), final tail device load order. Volatile done, volatile-free xCar/yHead variants, decl orders, itoa order, named car-name temp: no gain.
 // 2026-12-13 (iteration 127, rung 3b, ~50 compiles, NOT applied): rebuilt the iteration-116 variant (setter + row at scope + k-loop p + (*pp)-> + done between sx and sy): 1420 bytes, 86 insdiff +/- lines (base 1427, 276). New: a named `int carIdx = (*pp)->unk2c + 0x138;` passed to FUN_00405380 in the row loop makes the whole row loop match (86 -> 12 lines, 1418 bytes; saved variant in the iteration's scratch, steering only). Left: (1) `or eax,-1; mov [color],eax` scheduled before the sx/sy loads (orig after), (2) title.y store before the fmul (orig after), (3) header Prints 2 and 3 push 0 instead of ebp (every variable/temp form folds; str/x temps, row/done as flags, row/done/sy/sx decl placement unchanged), (4) frame 0x5c vs 0x58: iw/ih fild temp sits in the dead award slot and sy shares it (orig: temp at 0x2c, sy at 0x10, sx at 0x14). No-iw/ih form: 1423 bytes, same lines. Natural-only row/done moves on the base are worse (294/265/283 lines).
 // 2026-12-13 (iteration 128, rung 3b, ~65 compiles, NOT applied): from the iteration-127 steered lead (1418 bytes, 706 differing, 10 insdiff --norm lines). New finding on hunk (4): the original's dead `award` slot holds only the title fild temp, the header `sx * 184` CSE temp, the `points` _itoa buffer (lea [award]: a 12-byte buffer at the 4-byte arg slot) and the tail title temp; no named local. Ours lets `iw` take the slot and sy share it. `_itoa(..., (char*)&award, 10)` (pun, frame 0x58, sx/sy at the original 0x14/0x10, 1400 bytes, 688 differing, 10 lines; temps then stay out of the slot) is the only form that moved it; points as char[4]/char[8]/int/function-scope/other declaration spots, sx/sy/iw/ih declared at top, iw/ih in a block, one reused int, no iw/ih (1421 bytes, same 10 lines), award reused as done (sy/sx order right, done takes the slot) or result: no fix. (1) color store first: direct scaleX/scaleY stores, color before Draw, row after color, scale-first order unchanged or worse. (2) title.y: a `half` float split, `title.x -=`, double half, title.y after title.x unchanged or worse. (3) not re-tried beyond the notes.
+// 2026-12-14 (iteration 144, rung 3b, ~42 compiles): natural-only rework, 1427/829/274 insdiff lines -> 1422/772/175: ternary `scored = count < 6 ? count : 6`, row loop reads `(*pp)->` (no p local; cursor in edi), `int done = 0;` declared between sx and sy (done spilled like the original), `int row = 0` inside the if block as before. Steered p-local in the rank loop (1422/795/266) and `+=`/commuted award add (worse, 288) not kept. No effect: count/room/yHead/local/row placement, `++row` in _itoa, iw/ih dropped (181 lines, 1416). Still open: `this` is promoted to ebp (original spills it, count ebx, min ebp, award scratch edx/edi/ecx), header Prints 2/3 flags (xor ebp,ebp zero), color store order, tail device load order.
+// Merge review 2026-12-14 (iteration 144): the agent's file also had a one-use `Player* p = DAT_00565494[k];` in the rank loop (not in its report); removed: 1422/1422 bytes, 772 differing, 185 insdiff --norm lines (175 with it).
 int RaceMode::FUN_0048b080(int award)
 {
     TextRenderer* text = DAT_0056b0c8->text;
     if (award) {
         int count = DAT_00565490;
-        int scored = count;
-        if (scored >= 6) {
-            scored = 6;
-        }
+        int scored = count < 6 ? count : 6;
         for (int i = 0; i < scored; i++) {
             Player* p = DAT_00565494[i];
             int old = p->unk1a54;
@@ -3504,6 +3503,7 @@ int RaceMode::FUN_0048b080(int award)
     iw = DAT_0056b0ac->GetWidth();
     ih = DAT_0056b0ac->GetHeight();
     float sx = iw * 0.0009765625f;
+    int done = 0;
     float sy = ih * 0.0013020834f;
     this->m_image->Draw(DAT_0056b0ac, 0);
     Color color(0xffffffff);
@@ -3530,26 +3530,25 @@ int RaceMode::FUN_0048b080(int award)
         int row = 0;
         Player** pp = DAT_00565494;
         do {
-            Player* p = *pp;
             char points[12];
             char rank[28]; // 2026-11-11: sized to the original frame (was 12; +16 could equally be in points; 1398 -> 1413 of 1422 bytes)
-            color.value = p == local ? DAT_00508bf0 : 0xffffffff;
+            color.value = *pp == local ? DAT_00508bf0 : 0xffffffff;
             text->color = color.value;
-            _itoa(p->unk1a54, points, 10);
+            _itoa((*pp)->unk1a54, points, 10);
             row++;
             _itoa(row, rank, 10);
             text->Print(DAT_0056b0ac, xRank - text->GetWidth(rank, 0), y, rank, 0, 1.0f, 1.0f);
-            text->Print(DAT_0056b0ac, xCar, y, FUN_00405380(p->unk2c + 0x138), 0, 1.0f, 1.0f);
+            text->Print(DAT_0056b0ac, xCar, y, FUN_00405380((*pp)->unk2c + 0x138), 0, 1.0f, 1.0f);
             text->Print(DAT_0056b0ac, xPoints, y, points, 0, 1.0f, 1.0f);
             text->scaleX = 1.0f;
-            float scale = room / text->GetWidth(p->name, 0);
+            float scale = room / text->GetWidth((*pp)->name, 0);
             if (scale > 0.85f) {
                 scale = 0.85f;
             }
             text->scaleX = scale * sx;
-            text->Print(DAT_0056b0ac, xName, y, p->name, 0, 1.0f, 1.0f);
+            text->Print(DAT_0056b0ac, xName, y, (*pp)->name, 0, 1.0f, 1.0f);
             text->scaleX = sxs;
-            DAT_0056b0c8->FUN_004360c0(DAT_0056aea8 * 194.0f, y + sy * 6.0f, 32.0f, 16.0f, p->unk20);
+            DAT_0056b0c8->FUN_004360c0(DAT_0056aea8 * 194.0f, y + sy * 6.0f, 32.0f, 16.0f, (*pp)->unk20);
             y += sy * 28.0f;
             ((RaceDeviceSlots*)DAT_0056b0ac)->Slot32(3);
             pp++;
@@ -3557,7 +3556,6 @@ int RaceMode::FUN_0048b080(int award)
     }
     color.value = 0xffffffff;
     text->color = color.value;
-    int done = 0;
     int result = 0;
     if (DAT_0057ba35) {
         done = 1;

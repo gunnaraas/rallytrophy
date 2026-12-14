@@ -2725,3 +2725,18 @@ All six stayed where they were; what is left in each is now pinned down:
   compares were rejected: the original uses jge (signed).
 - History lines only: SweepQuery::Cast (a 2053-byte basin with ~300 lines exists but loses the size match),
   WindowRain/CarRain ctors (register-ranking hunks), ParallelShadow::Prepare (lever s dead here).
+
+## Iteration 144 (2026-12-14): File::OpenArchiveEntry exact; five natural gains
+
+- File::OpenArchiveEntry 0x4a5430 exact: single exit plus a second `return result;` closing the probe branch
+  (fakematch-tagged); an exit inside ebx's live region makes VC6 save ebx in the prologue (one shared epilogue).
+- MeshSetLoader::Load: loop test re-reads `frames` each iteration (no hoisted count): 1210 -> 1213 = original,
+  788 -> 54 differing. The agent's in-loop one-use `nf` was dropped (identical output).
+- RaceMode::FUN_0048b080: ternary `scored`, (*pp)-> reads in the row loop, `done` declared earlier: size closed
+  (1422), 829 -> 772 differing, 274 -> 185 lines. An unreported one-use Player* local was removed at merge.
+- Sky::Update: `Vec2 half(w * 0.5f, h * 0.5f)` (ctor before the EH state store, lever m): 92 -> 66, 32 -> 24 lines.
+  The two "one x87 instruction early" hunks have separate causes. Leads: leads/sky_frame.py (frame offsets from /FAs),
+  leads/sky_update_s1_steer.cpp (s *= y steer, 14 lines; color/s slot swap left).
+- Car::UpdateWheelContact: inline surfaceType read (572 -> 569). Rejected: accumulated `comp` (changes float
+  association; the original computes depth + ((dist + radius) - local.y)).
+- FUN_004abf30: not merged (its line gain needed `total` dropped; the original computes total; bytes 772 -> 864).

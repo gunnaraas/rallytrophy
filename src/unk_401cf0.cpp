@@ -68,6 +68,8 @@ struct MsgError : std::exception {                   // std::logic_error layout:
 // Pass 2026-12-08 (iteration 92 structure pass, ~75 compiles, no change kept: insdiff --norm 425 -> 425 lines, 203 insns, 1208 vs 1213): the original homes `this` at [esp+0x18] and keeps no register for frames (esi reused as the hoisted frames temp at the count loop, nf reloaded via the slot), ours holds the size() temp in ebx all function long. Not moving it: free forceinline LoadImpl (not inlined: 387 lines), struct copy `tint = *(MeshVec*)first->pivot` (1212 bytes, lea form, 471), n0 local / chained / unsigned / `if (frames)` first-statement forms (size 1213 with n0 but 436), inline Get/Set/AddCount helpers, count = count + n forms, decl-order and scope moves of i/el/e/nf/px/py, nf read directly as `frames` (all byte-identical to base). Alias `self->frames` only for nf is the best shape (350 lines, 177 insns, prologue matches, but 1220 bytes and this lands in ebx): steering, not kept.
 // Pass 2026-12-09 (iteration 116, rung 2b, ~8 compiles): MsgError::Copy no longer pre-zeroes ptr/len/res before Tidy(false) (Tidy sets them; the original has no such stores): insdiff lines 349 -> 247, size 1208 -> 1196 vs 1213 (further from the original size, but the throw tail and the three dead stores match now), 884 differing bytes. Scoping the inner subs loop index (own unsigned j) changed nothing. Vertex loop as `for (; m > 0; m--)` (the form of the first loop; was `if (m > 0) do ... while`) kept: insdiff 247 -> 128 lines, 1196 -> 1202 bytes, 904 differing bytes. Measured, not kept: a/b element pointers both declared first (1214 bytes, 765 differing, but 318 lines); Put3 forceinline helper for both groups (1166 bytes, 172 lines, one-use steering); nrm/pos walking pointers (worse); `MeshSetLoader* self = this; nf = self->frames` on top (1206 bytes, 101 lines, 847 differing: steering, not kept); volatile self (1214, 119). Remaining: this in ebp instead of esi, count load/add/store (ours add [mem]), ecx base at v+2 floats instead of v+5 in the vertex loop, edi vs 0xffffffff in the new-state stores (91-92).
 // 2026-12-13 (iteration 135, rung 3b, ~68 compiles): the tint stores go through a local `int* t = (int*)tint.f` (was a cast per store): the pointer store kills VC6's forwarding of `frames`, so nf and the two new MV[] sizes reload it from this like the original: insdiff --norm 257 -> 233 lines, 1202 -> 1210 bytes (orig 1213), 904 -> 788 differing. Left: this/file registers (ours file=esi, this=ebp; original this=esi + home slot, file=edi), prologue fs:0 order and frame 0x40 vs 0x48, vertex loop induction base v+2 floats vs v+5 (pre-increment, vp->v[k] and reorder forms all worse), movsx order of name[5]/name[6]. Also tried: volatile frames/count (1209-1222, 285+ lines), escape stores of this, local `parts` reference (1203 bytes, 210 lines, 868 differing: smaller line count but further in bytes, not kept), inline alloc helper taking this (identical), `self` alias (steering, 212 lines), loop-form/statement-order variants (all identical or worse).
+// 2026-12-14 (iteration 144, rung 3b, ~44 compiles): nf is read per iteration inside the k loop (`for (k = 0; k < frames; k++) { int nf = frames; ...`, no hoisted copy before the loop): 1210 -> 1213 bytes (exact size), 788 -> 54 differing, insdiff --norm 233 -> 85 lines; prologue, registers and frame now match. Left: v[1..5] base in the vertex loop (ours ecx = v+2 floats, original v+5; offset-indexed v+1..5 forms, v = vp->v, const float*, per-iteration v all worse: 310+ lines), idx/sublist slot swap [esp+0x20/0x24], `file->parts[0]` deref scratch (edx vs ecx; front()/begin()/temp forms identical or worse), register rotation of the two memcpy append sites (memcpy arg order, n split forms identical or worse).
+// Merge review 2026-12-14 (iteration 144): the in-loop `int nf = frames;` (one use) was dropped; `idx >= frames` directly gives the same 1213 bytes / 54 differing / 36 insdiff --norm lines.
 void MeshSetLoader::Load(MSModelFile* file)
 {
     frames = file->parts.size();
@@ -106,15 +108,14 @@ void MeshSetLoader::Load(MSModelFile* file)
                 v++;
             }
         }
-        int nf = frames;
-        for (int k = 0; k < nf; k++) {
+        for (int k = 0; k < frames; k++) {
             MSPart* p = (MSPart*)file->parts[k];
             const char* name = p->name;
             if (name == 0)
                 name = "";
             if (strnicmp(name, "frame", 5) == 0 && strlen(name) >= 7) {
                 int idx = name[5] * 10 + name[6] - 0x210;
-                if (idx < 0 || idx >= nf) {
+                if (idx < 0 || idx >= frames) {
                     MsgStr msg;
                     msg = "Invalid frame '";
                     msg += name;
