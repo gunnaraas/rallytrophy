@@ -426,6 +426,7 @@ typedef void Inst_408ef0();
 // lands elsewhere or does not help. A body with a real catch handler (operator new in try, catch(...) { delete; throw; })
 // as predecessor gives the 347-byte clone. Natural fix still unknown (string::_Copy emitted last would do the same).
 // 2026-12-14 merge review: NOT kept: config_guard.h adds a template instance with no counterpart in the game (same reason TH/MakeTH was rejected); the code stays NONMATCHING 328/347. Variant saved as scratchpad leads/config_opplus_guard/.
+// 2026-12-14 (iteration 164, rung 3b, ~1 compile): re-read all 7 passes; the body is already the stock VC6 template (operator+ = basic_string(_L) += _R), so no library-style rewrite (Grow(len+n)/Eos) can change the 19-byte cloned epilogue; the gap is purely the emission order (predecessor needs a catch handler). No new natural lead; stopped early.
 // SYMBOL: ??Hstd@@YA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@0@PBDABV10@@Z
 // operator+(const char*, const string&)
 typedef void Inst_408fd0();

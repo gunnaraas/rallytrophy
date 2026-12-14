@@ -2990,3 +2990,17 @@ All six stayed where they were; what is left in each is now pinned down:
 - SweepSphereEdge: per-field `e.x -= va.x; ...` after the member-wise copy (one spelling for the block, the
   original's per-field shape): 83 -> 77, size exact. AIDriver 0x49ffa0, LoadSoundFiles: no gains (history lines);
   LoadSoundFiles' open leads all need a new technique (single dtor tail with f/f2 in separate slots).
+
+## Iteration 164 (2026-12-14): TU boundary audit
+
+- Scripted scan of absolute .text references into .rdata/.data/.bss mapped to src files: 75 objects referenced only
+  from 2-4 adjacent files; only mutable .data/.bss objects exclusive to a range count as evidence (literals and float
+  constants are pooled). Merged: unk_4ba440 + unk_4bb260 + unk_4bb3a0 -> src/unk_4ba440.cpp (0x581de8 SegmentInfoGlobal,
+  0x581e20/24/28 referenced only from 0x4bb231..0x4bb97f; now file-statics). Bytes identical (TraceNodeSweep 917).
+- Font TU (model_triangle_cache 0x4a9520.. + text_renderer_name_tag + unk_4aa430 + PrintWrapped): good evidence (.bss
+  text buffers 0x579bd8/0x579fd8/0x57a7d8 exclusive to 0x4a974b..0x4aa44d), but the merge needs the full-layout defines,
+  under which the exact DrawNameTagWide 0x4a9b40 regresses to 34 (lineH movzx/int temp slot). Not merged; lead: re-match
+  DrawNameTagWide under the full layout, then merge (saved: scratchpad leads/font_tu_merge_rejected.cpp).
+- std::operator+ 0x408fd0: the string COMDATs 0x408a60..0x409670 have no catch handler and all are first called from
+  config.cpp, so no TU boundary explains its cloned epilogue.
+- No gain: ServiceMenu::Init.
