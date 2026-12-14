@@ -526,6 +526,7 @@ inline float G2_NormLen(float* p)
 // 2026-12-13 (iteration 133, rung 3b, ~78 compiles): insdiff --norm 269 -> 171 lines, 1461 -> 1221 differing bytes, size 3497 -> 3491 (orig 3489). Kept: look-at builds row2 from float components and subtracts pos like view 6 (rows via V->matrix), its crosses name the live locals (G2_CROSS_OF(row0, row2, up) with up = worldUp, G2_CROSS_OF(row1, row0, row2): 258 -> 213, -6 bytes); G2_NormalizeZXY reads x/y/z into locals (the original loads z, y, x); view 7 asm operands declared trans, mtx, point, result like the other blocks (fixes the int-register rotation of view 7's tail and view 6's head: 213 -> 193); view 8 crosses declare b, a, dst (the original's lea/store order: -> 185); view 6's first branch copies up into its own asm operand `a` (the original stores it inside the branch: -> 171). No effect: c += p0 member-wise or through references (c.y/c.z still p0-first), view 7 struct copy / V->matrix memcpy, nearPlane before the memcpy, matrix local removed (pure CSE, identical), G2_Normalize as inv * p[i] / unnamed reciprocal / double len / NormLen (the original's `fst inv; fmul st,st(1)` x-held form never appears; component locals in G2_Normalize: 232-243), trace declared after the loop with Erase args via V (187-215, +6 bytes: box stores go through lea; member-wise box stores give direct [reg+0x14] but 242-318), cam replaced by V->camPos / fewer cam references (cam stays esi, trace ebx). Leads: `V->nearPlane = G2_kNearRigid` moved before the view 6 row pointers gives 167 lines (view 6 head matches) but +1 byte and 1380 bytes; a one-use `float nearPlane` in view 7 gives 205 at the earlier base. Frame: `this` now ranks below the three asm-operand slot groups (ours -0x10, original -0x1c; mtx/b/point groups shifted by 4), ~45 instructions.
 // Merge review 2026-12-13: view 6's `const float* a = up;` (a one-use copy of a pointer local) is steering in a non-exact function and was reverted (185 lines, per the agent); the rest is kept.
 // 2026-12-14 (iteration 147, rung 3b, ~42 compiles): no natural gain, source unchanged (3491, 1259 bytes, 341 diff lines). Tried: view 6 nearPlane before the row pointers (335 lines but 3492/1395 bytes), view 6/look-at x (or x,y,z) stored through V->matrix[8..10] (original stores x with a direct [reg+0x40] then leas the row: all 338-439, direct xyz gives 3486 but int copies), nearPlane between the row2 stores (no change), lo/hi forms hi(lo)/swap/assign, trace->sphere, cam tail via V->camPos (identical: CSE'd), G2_NormalizeZXY in view 6, G2_Normalize with double inv / x-first local / inv*p. Steered variant (not kept): `p[0] *= (inv = 1.0f / len);` in G2_Normalize gives the original's x-held fst/fmulp in view 6 (341 -> 330 lines, 1463 bytes).
+// 2026-12-14 (iteration 153, rung 3b, ~18 compiles): kept the fov clamp written as a single store (`if (angle > zoneFov) angle = zoneFov; else if (angle < min) angle = min; V->fov = angle;`): 1259 -> 1252 differing bytes, 341 -> 331 insdiff lines, size 3491 unchanged. No effect or worse: float/double zoneFov forms, zoneFov after the camPos copies (3488 but 2343 bytes), local copy as a struct or via a float temp (the original has the dead z/y copies, removing them is worse), trace declared after the loop, lo/hi order and hi(lo), cam indexed by i in the box loop, view 8 n built member-wise, double inv in G2_NormLen. Left: original holds zone->fov in x87 across the camPos copies (fld/fstp temp), cam=ebx/trace=esi swap, x-held inv in the normalises (only the steered `p[0] *= (inv = ..)` form), frame slots.
 #define V ((G2_View*)this)
 void ViewManager::FUN_00456b10(float dt)
 {
@@ -578,13 +579,11 @@ void ViewManager::FUN_00456b10(float dt)
             if (angle > 1.0f) {
                 angle = V->car->body->size * 3.0f / angle * 1.5707964f;
                 if (angle > zoneFov) {
-                    V->fov = zoneFov;
-                } else {
-                    if (angle < 0.28274336f) {
-                        angle = 0.28274336f;
-                    }
-                    V->fov = angle;
+                    angle = zoneFov;
+                } else if (angle < 0.28274336f) {
+                    angle = 0.28274336f;
                 }
+                V->fov = angle;
             } else {
                 V->fov = 0.28274336f;
             }

@@ -2848,3 +2848,18 @@ All six stayed where they were; what is left in each is now pinned down:
   original's f/g/c and e/d loads now match): 8636 -> 8622.
 - History only: WindowRain::WindowRain, CityLight::Render, ParallelShadow::Prepare (plane-0 operand ranking lead:
   reference counts of DAT_00509500 vs c).
+
+## Iteration 153 (2026-12-14): Stage::Stage 5131 -> 4909, frame layout identical; ColModel 1242 -> 761
+
+- Stage::Stage 0x40c9b0: `char num[6]` (an 8-byte array is 8-aligned and left a hole; the frame layout now matches),
+  objects/parts loops read the element as `SceneNode* node` with `void* p = node` as the pushed handle (the original
+  keeps the node in edi across new/ctor/Show; an address-taken p is reloaded after calls), parts loop with the
+  `== 1` push first and one trailing i++ (its push cross-jumps into the plain-object push as in the original):
+  8650 -> 8647 (8656), 5131 -> 4909. Rejected at merge: collision-object `void* m` with casts at every use.
+- ColModel::ColModel: prefix sums through remap[i] (no cur pointer), first allocation sized by the nVerts member:
+  2389 -> 2380 (2386), 1242 -> 761.
+- ViewManager::FUN_00456b10: zone fov clamp as one store after the if/else: 1259 -> 1252.
+- U40A850Body::FUN_0041fc60: the sibling's Scale(ScenePoint&, float), `const float* ip = c->imp` (6 reads): 392 -> 377 lines.
+- RaceSession::FUN_00493650: three raw fld/fistp asm blocks -> the existing FloatToInt helper (byte-identical; no
+  asm left in the body). Lead: the this/view slot swap comes from the exits' extra `view = -1` references.
+- History only: ConvertImageFormat.

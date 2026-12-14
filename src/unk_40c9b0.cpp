@@ -91,7 +91,7 @@ struct StPath {
 };
 static inline int Bal(int a) { return a; }
 struct StPathLate {
-    StPathLate(const StString& x) : alloc(x.alloc) { res = 0; len = 0; ptr = 0; Assign(x, 0, std::string::npos); }
+    StPathLate(const StString& x) : alloc(x.alloc) { ptr = 0; len = 0; res = 0; Assign(x, 0, std::string::npos); }
     ~StPathLate();                                                      // 0x430720
     StPathLate& Assign(const StString& x, unsigned int pos, unsigned int n); // 0x4024f0
     bool Grow(unsigned int n, bool trim);                               // 0x402980
@@ -265,9 +265,11 @@ static inline const char* NameOf(void* p)    // object name (std::string at +0x1
 // steering in a non-exact function, NOT merged (lead saved); source unchanged (8628 bytes, 5250 differing).
 // 2026-12-14 (iteration 151, rung 3b, ~70 compiles): insdiff --norm 1404 -> 908 lines, 5250 -> 5199 differing, 8628 -> 8636 bytes (orig 8656). Kept (natural): loops counted as `for (...; i++)` with Progress(..., i + 1, ...) (objects, mf1.v38, mf3.v38, mf3.v28: the original's lea edi,[i+1] / store-after-call shape, mf1.v38 loop now identical); the sign/checkpoint/plain arms share one trailing i++ (sign tail kept, checkpoint jumps back into it as in the original); typed pointer-vector views (StSignVec/StObjVec/StEntryVec, same folded insert) so s, part and e are pushed by reference from their own slots; track-block and release loops as `n < VEC(0x38).size()` (unrotated, as original); objects-loop light pushed through VEC(0x68) (StageLightVector alias removed); lodMask test on SceneNode::flags (byte test); StPathFull copy uses x.c_str() as VC6 assign does; `StAiPath* path` local (stored at [ebp+8], Load through it); `float* f` declared before k (no p copy); unk0/stageCount member stores. Not kept: parts loop with one header/trailing i++ (1031 lines, 8666 bytes), sky loop `for (int obj...; obj++)` (994 lines but 4950 differing bytes, 8645 bytes: only the head's ecx copy differs), own index per loop (no effect / worse), _itoa(unk0) (+5 lines), Progress(const int&) (+40), SceneTransform view for the light frame (+63), struct copy for the sign matrix. Open: p in edi in the objects/parts loops (ours in eax, reloads), kind-2 ==1 push cross-jumped with the light push instead of the lodMask push, start-store scheduling, frame 0x25c vs 0x258 (string slot order, part slot), collision-loop n/m param slots swapped.
 // 2026-12-14 (iteration 152, rung 3b, ~80 compiles): insdiff --norm 908 -> 617 lines, 5199 -> 5131 differing, 8636 -> 8650 bytes (orig 8656), frame now 0x258 as original. Kept (natural): SetStart(start, x, y, z) helper for the seven start positions (stores now in the original order but for one 5.0 store and the 0x130 fstp); StPathLate _Tidy stores as res/len/ptr; sign/checkpoint position copies as ScenePoint assignments (pos copies identical); StMix built by a constructor from the extent fields (EH state after the copies, as original); grid block on the typed members vec164/vec170/vec188/unk194/unk198 (fild/fmul and address CSE now exact; the cell loop on typed members was worse, left as AT); StPathLate/StPathFull appends through std::char_traits<char>::length/copy/assign as <xstring> does (-150 lines in the appends and the ai-path tail; the extra inline locals also fixed the second Normalize x87 order). Not kept: sky loop as signed/header-increment/continue forms (8640 bytes, +20..+40 lines), parts loop with kind-2 (and split) folded into the trailing i++ (8651 bytes, 4583 differing but +53 lines: i becomes a loop register in edi) or a single header i++ (8661, +58), void* light (+86), per-site Normalize sum forms and alias locals (worse), block-scoped num (frame 0x250), light colour fields as a struct copy (+19). Open: p in edi in the objects/parts loops (ours eax; light takes edi), kind-2 ==1 push cross-jumped into the light push instead of the lodMask push, colModel ctor/first append registers (npos/len load order), num above colModel in the frame (-0x28 vs ours -0x40), track-block loop register rotation (eax vs ecx), sky loop counter in ecx.
+// 2026-12-14 (iteration 153, rung 3b, ~85 compiles): insdiff --norm 617 -> 374 lines, 5131 -> 4901 differing, 8650 -> 8633 bytes (orig 8656; the gap grew because wrong extra reloads/temp stores were removed, see below). Kept (natural): `char num[6]` (an 8-byte array is 8-aligned and left a hole: frame layout now identical to the original, -245 bytes); objects and parts loops read the element as `SceneNode* node` with `void* p = node` as the pushed handle (the original keeps the node in edi across new/ctor/Show and reloads the address-taken p only after stores/calls; an address-taken p is always reloaded after a call, probe-checked), light ctor/Show take node, so light loses edi as in the original (objects-loop head, `mov eax,edx` copy and light code now identical); `float* f = (float*)p` taken right after the id store and used for the colour stores (one reload instead of three, as original); parts loop with one trailing i++, the == 1 push written first and the light branch ending in `i++; continue;` (no call sinking into the light push: the == 1 push is now cross-jumped into the plain-object push, the whole parts loop is identical); collision-object model as `void* m` like the collision-block loop (pushed from its own slot, no conversion temps: loop identical but the throw sites); StPathLate _Tidy stores back to ptr/len/res (bytes now match with the original frame). Not kept: signed sky counter in any form (for/while/header increment + continue/function i/int Count helper: never carries the counter in ecx, and the extra diamond temp shifts the scratch rotation of everything after: +63..+94 lines), StNodeVec view for the p pushes (+19 bytes, no cross-jump), node for the else-branch type test too (it follows a store, the original reloads p: +23), hoisted `int st` before the caption branch (+334), _itoa(net->stage - ...) without st (+338), real std::string::append / xstring-shaped append(s, length(s)) + _Eos for colModel (identical code), templated StPathLate, num[5] (same as 6), num[7..16]. Steered lead (not kept, one-use temp): `int st = net->stage; _itoa(st, num, 10);` in the first caption branch too: 374 -> 359 lines, 4896. Open (size -23): sky loop -15 (original: signed counter, `xor ecx,ecx` init and `mov ecx,eax` after both increments, i.e. the head's counter load hoisted into the predecessors; ours unsigned, `inc [mem]`), throw sites -12 (the original reloads [p+0x118] after StageLog; VC6 /Oa CSEs it across the call in ours and in probes), start-store scheduling, colModel ctor/first append and track-block loop scratch registers one step off (rotation), ai-path/colModel append lea operand order.
+// Merge review 2026-12-14 (iteration 153): merged without the collision-object `void* m` (a void* with a cast at every use is a pun; StColModel* m gives 8647 bytes / 4909 differing, closer in size than the agent's 8633 / 4901), and the parts-loop 0x124 tests read through node like the rest of the typed reads (byte-identical). Kept `float* f = (float*)p` (the raw view taken from the untyped handle; from node it is 51 insdiff lines worse).
 Stage::Stage(int a, int b, int c, int d)
 {
-    char num[8];
+    char num[6];
     int i;
     unsigned int n;
 
@@ -381,15 +383,17 @@ Stage::Stage(int a, int b, int c, int d)
 
     // stage objects (model 1, list at +0x48)
     for (i = 0; i < (int)mf1.v48.size(); i++) {
-        void* p = mf1.v48[i];
-        if (IV(p, 4) == 2) {
-            if (IV(p, 0x124) == 1) {
+        SceneNode* node = (SceneNode*)mf1.v48[i];
+        void* p = node;                       // the untyped handle the lists take by reference (lives in memory)
+        if (node->type == 2) {
+            if (IV(node, 0x124) == 1) {
                 float fz = AT(float, 0x24), fy = AT(float, 0x20), fx = AT(float, 0x1c);
                 int c1 = AT(int, 0x1e0), c0 = AT(int, 0x1dc);
-                IV(p, 8) = 126;
-                IV(p, 0x12c) = c1;
-                IV(p, 0x128) = c0;
-                IV(p, 0x130) = AT(int, 0x1e4);
+                node->id = 126;
+                float* f = (float*)p;         // light object view: colour ints at 0x128.., frame floats at 0x20..
+                IV(f, 0x12c) = c1;
+                IV(f, 0x128) = c0;
+                IV(f, 0x130) = AT(int, 0x1e4);
                 if (fz * fz + fy * fy + fx * fx > DAT_004e139c) {
                     float nx = -AT(float, 0x1c);
                     float nz = -AT(float, 0x24);
@@ -397,7 +401,6 @@ Stage::Stage(int a, int b, int c, int d)
                     if (len > DAT_004e13c8) {
                         float dx = nx / len;
                         float dz = nz / len;
-                        float* f = (float*)p;
                         float k = DAT_004e1348 - f[0x11] * f[0x11];
                         if (k <= DAT_004e134c)
                             k = DAT_004e134c;
@@ -413,14 +416,14 @@ Stage::Stage(int a, int b, int c, int d)
                         Normalize(&f[0xc]);
                     }
                 }
-            } else if (IV(p, 0x124) == 2 && IV(p, 0x10c) != 0) {
-                StCityLight* light = new StCityLight(p, &AT(StTexCache, 0xd4), &AT(Sprite, 0x6b4), &AT(Sprite, 0x788));
-                ((StShow*)p)->Show();
+            } else if (IV(node, 0x124) == 2 && node->parent != 0) {
+                StCityLight* light = new StCityLight(node, &AT(StTexCache, 0xd4), &AT(Sprite, 0x6b4), &AT(Sprite, 0x788));
+                ((StShow*)node)->Show();
                 VEC(0x68).PushBack(light);
                 VEC(0x28).PushBack(light);
             }
         } else {
-            IV(p, 8) = 1;
+            node->id = 1;
             if (IV(p, 4) == 1) {
                 ((StSceneObj*)p)->Place(&AT(float, 0x1d0));
                 if ((IV(p, 0xc) & 0x80) != 0) {
@@ -452,27 +455,27 @@ Stage::Stage(int a, int b, int c, int d)
     // model 1 parts (+0x28): splits, starts, signs, checkpoints, plain objects
     int lodMask = (DAT_0050141c > 2) ? 0 : 0x40;
     for (i = 0; i < (int)mf1.v28.size(); ) {
-        void* p = mf1.v28[i];
-        if (IV(p, 4) == 3) {
+        SceneNode* node = (SceneNode*)mf1.v28[i];
+        void* p = node;
+        if (node->type == 3) {
             StSceneObj* part = (StSceneObj*)p;
             VECT(StObjVec, this, 0x78).PushBack(part);
             if (_strnicmp(NameOf(p), "z", 1) == 0)
                 IV(part, 0x130) = 1;
-            i++;
-        } else if (IV(p, 4) == 2) {
-            if (IV(p, 0x124) != 1) {          // the == 1 block sits out of line after the loop (VC6: if (!x) A else B)
-                if (IV(p, 0x124) == 2) {
-                    StCityLight* light = new StCityLight(p, &AT(StTexCache, 0xd4), &AT(Sprite, 0x6b4), &AT(Sprite, 0x788));
-                    VEC(0x68).PushBack(light);
-                    VEC(0x28).PushBack(light);
-                }
-            } else {
+        } else if (node->type == 2) {
+            // the == 1 block sits out of line after the loop (VC6: if (!x) A else B)
+            // (2026-12-14: written == 1 first; its push is cross-jumped into the plain-object push below)
+            if (IV(node, 0x124) == 1) {
                 VEC(0x68).PushBack(p);
+            } else if (IV(node, 0x124) == 2) {
+                StCityLight* light = new StCityLight(node, &AT(StTexCache, 0xd4), &AT(Sprite, 0x6b4), &AT(Sprite, 0x788));
+                VEC(0x68).PushBack(light);
+                VEC(0x28).PushBack(light);
+                i++;
+                continue;
             }
-            i++;
         } else if (_strnicmp(NameOf(p), "split", 5) == 0) {
             RAW->AddSplit(p);
-            i++;
         } else {
             int kind = IV(p, 0x11c);
             if ((kind == 5 || kind == 7) && _strnicmp(NameOf(p), "start", 5) == 0) {
@@ -508,8 +511,8 @@ Stage::Stage(int a, int b, int c, int d)
                 if ((((SceneNode*)p)->flags & lodMask) == 0)
                     VEC(0x68).PushBack(p);
             }
-            i++;
         }
+        i++;
     }
 
     // grid from the model bounds

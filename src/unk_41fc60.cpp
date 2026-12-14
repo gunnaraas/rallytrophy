@@ -9,6 +9,7 @@ Vec3 FUN_004203e0(const Vec3& a, const Vec3& b);   // cross product
 #define SP(p, o) (*(ScenePoint*)((char*)(p) + (o)))
 #define V(p, o) (*(Vec3*)((char*)(p) + (o)))
 #define BITS(x) (*(int*)&(x))
+static inline void Scale(ScenePoint& v, float k) { v.x *= k; v.y *= k; v.z *= k; }
 inline int Bits(const float& f) { return *(const int*)&f; }
 
 // Plain (ctor-less) vector: copies are dword moves, like the original's by-value copies of contact vectors.
@@ -102,6 +103,7 @@ inline void CrossAsm(float* o, const float* a, const float* b)
 // in-expression `(d.z -= p[2]) * m[2]` (216 lines); the pointer locals and accumulated sums are kept as natural (no fakematch tag).
 // 2026-12-13 (iteration 134, rung 3b, ~42 compiles): 1844 -> 1842 bytes (original 1861), differing 1550 -> 1544, insdiff --norm 402 -> 392 lines. Kept (natural): `F(this, 0x240) < spd * inv` and Bits(t.x/y/z) in the loop-1 sign tests. The -17 byte gap is 8 missing fxch: the original accumulates the y/z arms as `fxch st(k); fadd [t.y]; fxch st(k)` with `test [t.y],edx` (constant kept in edx), ours hoists one shared `fld t.y` above the sign test and uses faddp (VC6 head-merges the identical arm loads); operand order (t.y + neg.y), += form, int-array pun, const float* tp, volatile read of t.y in one arm, unsigned >> 31 and `< 0` tests all gave the same hoist or worse. No effect or worse: reversed 0x25c/0x260/0x264 store order (414), lp stores before the 0x258 sum, AddRev(d, s) with `s + d` (canonicalised to this + result, so the original's `fld [eax]; fadd this` for V += cross stays open), const ref to the cross result (reads a stack temp, 423), `k < cnt` in loop 2 (409), `c++`/byte-offset step in loop 1 (437), base re-read for loop 2 (443), Bits(dot) (402), Bits(w.x) in loop 2 (neutral). Still open: edi/ebx cnt/base swap, thresh as int copy (steering), `fld x; fsub; int-copy y,z` for r/r2, the loop-1 fxch accumulate arms.
 // 2026-12-14 (iteration 147, rung 3b, ~42 compiles): no natural gain, source unchanged (1842 bytes, 1544 differing, 392 lines). Steps loop 2 as `c = base + k` gives 1858 bytes / 1509 differing but 459 lines (edi = c, original edi = c+0x34 with c kept in a stack slot), so not kept. No effect: ternary thresh (402), `for (i = 0, c = base; ...)`, c declared inside loop 1 (451), `ScenePoint& vr` for v (509), loop-1 bound read from this+0x23c (416), `n` pointer local in loop 2 (451), `ScenePoint r(pt.x - p.x, pt.y, pt.z)` (443), mixed `+=`/`x = x + t` accumulate arms and swapped spd/ln operands (canonicalised, identical), BITS() on t.y/t.z or t.x (402/392), lp stores moved between the 0x250/0x254/0x258 sums (identical; VC6 schedules them), `spd * inv > F(0x240)` (1844 bytes). Steered but not kept: `Vec3 tq = cross; V.x = tq.x + V.x ...` for the 0x208 add gives 1852 bytes / 1526 differing but 423 lines. Still open: cnt/base edi/ebx, loop-2 induction pointers, thresh int copy, loop-1 fxch arms, inv frame slot (orig ebp-0x20, ours -0x30).
+// 2026-12-14 (iteration 153, rung 3b, ~42 compiles): 1842 bytes (original 1861), differing 1544 -> 1549, insdiff --norm 392 -> 377 lines. Kept (natural): file-local Scale(ScenePoint&, float) for the loop-1 impulse t (copy of n scaled in place; 392 -> 380 together with ip) and for j, and `const float* ip = c->imp` in loop 2 for the imp reads (387 alone; lever g). Steered, not kept: thresh as a one-float struct copy (F1) gives the original's int copy of st+0x1080 (hunk closes, but 380 -> 390 lines without Scale; 380 with it). No effect or worse: base[i]/base[k] indexing in either loop (441-451), Scale on c->imp in place with t re-read (1857 bytes but 518 lines), double accumulators for pos/neg (1926), sign-test spellings (u, +=, t + neg, aliases, z-first order), initialised dummy locals (no effect), n/v/ip+1 pointer locals in loops, np pointer in loop 2 (394-434), accumulated dot. Still open: cnt/base edi/ebx, loop-1 IV (orig eax = c+0x20), loop-1 fxch accumulate arms and `test mem,edx` with the constant held in edx, loop-2 edi = c+0x34.
 void U40A850Body::FUN_0041fc60(void* stage, void* unused)
 {
     unsigned cnt = *(unsigned*)((char*)this + 0x23c);
@@ -125,7 +127,7 @@ void U40A850Body::FUN_0041fc60(void* stage, void* unused)
         } else {
             c->active = 1;
             ScenePoint t(*(ScenePoint*)c->n);
-            t.x *= dot; t.y *= dot; t.z *= dot;
+            Scale(t, dot);
             *(ScenePoint*)c->v = vv;
             *(ScenePoint*)c->imp = t;
             if (Bits(t.x) & 0x80000000) neg.x = neg.x + t.x; else pos.x = pos.x + t.x;
@@ -149,11 +151,12 @@ void U40A850Body::FUN_0041fc60(void* stage, void* unused)
     c = base;
     for (unsigned k = 0; k < *(unsigned*)((char*)this + 0x23c); k++, c++) {
         if (c->active != 0) {
+        const float* ip = c->imp;
         Vec3 w(*(Vec3*)c->imp);
         float tx = w.x; if ((BITS(w.x) & 0x80000000) != 0) tx *= neg.x; else tx *= pos.x;
         float ty = w.y; if ((BITS(w.y) & 0x80000000) != 0) ty *= neg.y; else ty *= pos.y;
         float tz = w.z; if ((BITS(w.z) & 0x80000000) != 0) tz *= neg.z; else tz *= pos.z;
-        w.x = tx * c->imp[0]; w.y = ty * c->imp[1]; w.z = tz * c->imp[2];
+        w.x = tx * ip[0]; w.y = ty * ip[1]; w.z = tz * ip[2];
         float pen = w.y * c->n[1]; pen = w.x * c->n[0] + pen; pen = w.z * c->n[2] + pen;
         if ((pen = -pen) > DAT_004e134c) {
         ScenePoint r(*(ScenePoint*)c->pt);
@@ -165,7 +168,7 @@ void U40A850Body::FUN_0041fc60(void* stage, void* unused)
         float inv = DAT_004e1348 / (rn.y * c->n[1] + rn.z * c->n[2] + rn.x * c->n[0] + F(this, 0x130));
         float jj = inv * pen + inv * pen;
         ScenePoint j(*(ScenePoint*)c->n);
-        j.x *= jj; j.y *= jj; j.z *= jj;
+        Scale(j, jj);
         SP(this, 0x1fc) += j;
         {
             ScenePoint r2(*(ScenePoint*)c->pt);
@@ -173,7 +176,7 @@ void U40A850Body::FUN_0041fc60(void* stage, void* unused)
             V(this, 0x208) += FUN_004203e0(*(Vec3*)&j, *(Vec3*)&r2);
         }
         if (st != 0) {
-            float spd = c->n[1] * c->imp[1]; spd = c->n[0] * c->imp[0] + spd; spd = c->n[2] * c->imp[2] + spd;
+            float spd = c->n[1] * ip[1]; spd = c->n[0] * ip[0] + spd; spd = c->n[2] * ip[2] + spd;
             if (thresh < (spd = -spd)) {
                 Vec3 d(*(Vec3*)c->pt);
                 // Rotation rows and position read through local pointers (the original multiplies `fld local; fmul member`); sums accumulated z, y, x.

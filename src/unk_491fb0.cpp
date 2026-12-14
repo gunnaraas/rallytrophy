@@ -261,6 +261,7 @@ inline void SetViewColor(RaceDeviceSlots* device, float z, float x, float y)
 // 2026-12-08 (iteration 79): nothing kept (5688, insdiff --norm 78 original-side lines). Exits: the blocker is VC6 copying the 2-store `first = 1; view = -1` join into every unconditional jumper (threaded or goto). With that join made uncopyable (test-only extra store), exits written as `DAT_00565508 = k; state = 10; awards = 0;` falling into `if (awards)` thread past it and the multi exit comes out exactly like the original (`DAT=2; state=10; awards=0; jmp join`), but the single exit then also jumps to the join (two jumpers, 2 stores: no merge into the multi exit); with awards opaque (volatile, test only) the single exit merges into the multi exit like the original but nothing threads (join stays after multi). Still copied (no gain): exits as if/else arms with `else if (awards)` (5716), inverted multi test (5716), `if (state == 10) awards = 0; else if (awards)` (5712), per-branch joins (5736), a tooFar flag (probe), screenshot block removed (still copied: no size budget). r chain as inner switch (5692, case 1 first or last: VC6 tests -1 first), r==1 as last if arm (layout follows source). Loop-head esi reload: `!= 0` test, for(;;), do/while (5628, 352 lines), renaming view, local m/input at the loop end and after it: no change. `Player* player = m->m_localPlayer` before FUN_00491110: 77 lines, same bytes. No int-indexed element stores in the differing hunks (iteration 77 lever does not apply).
 // 2026-12-09 (iteration 102, rung 2): 5688 bytes, insdiff --norm 123 -> 47 lines with three one-use temps (NOT kept, steering for a partial gain): `int t = dm->m_time + dt;` in the demo time-limit test (123 -> 99, with `RaceMode* dm = m_mode` for its three uses), `int fz = mode->frozen;` before m_unk34->FUN_00458b30 (99 -> 55) and `int now = m_mode->m_time;` before FUN_00491110 (55 -> 47); size unchanged. The goto exit (iteration 76) again gives 5684. No effect: demo != 0, phase/accum/timer after the m_unk34 store (175), permutations of the six ctx light stores (VC6 hoists the loads whatever the source order), 120 orders of the demo arm and of the else arm of the state init (current order best), first/startPending chained or hoisted above the if (5676/53 lines but zero ends in edx), `if (!demo)` swapped arms (5680/59), Car local or reordered terms in the time test, `Car* lc = local->car`, reordered stores in the unk1c907 block, mm/lp locals for FUN_00491110. Left: both state=10 exits (+2 stores, ~14 bytes), esi reload at the loop head/latch (+3), zero in edx instead of eax at the first demo test, ctx store pairing.
 // 2026-12-13 (iteration 132, rung 3b, ~48 compiles): nothing kept (5688, insdiff --norm 226 lines unchanged). The first differing hunk is the zero/demo test after `m_unk34->unk0 = ...` (original: `mov ecx,[demo]; xor eax,eax; cmp ecx,eax`, ours `xor edx,edx` hoisted above the store and `cmp [demo],edx`); its scratch rotation (eax/ecx/edx start) explains the later rotated hunks (time-limit test, FUN_00458b30 args, SetViewColor temps at the loop view). No effect: `int d = demo`, `demo != quit`, accum/phase swaps, ringIndex/ring/speech/soundTimer declaration orders, m_unk34 input local removed or used throughout, for(;;)-style loop test, exit through `self`, `return quit ? result : result`, five store orders of both state=10 exits (kfsav is today's order; others 5708), time-test forms (reordered/swapped/`car->`/local Car or RaceMode: no change; one-use temps give 190-205 lines as in iteration 102). New: a result variable `tooFar` (set 1/2 in the exits, then `if (tooFar) { DAT=tooFar; state=10; awards=0; } else if (awards) state=8;` before the shared first/view tail) shrinks the build to 5680 (sizegap -8) but flag stores in memory and CSE of DAT make 3520 bytes differ and the exits no longer look like the original (not kept; saved as scratch/v_n0.cpp). `if (demo == 0)` first with `else if (1)` second arm: 5680 / 3486 bytes but 251 lines (scratch/v_d3.cpp). Left: the esi reload sits in the loop head and the exit (original: once in the latch after the FUN_004b69f0 call), the zero/demo start of the rotation, the exits.
+// 2026-12-14 (iteration 153, rung 3b, ~66 compiles + a 144-compile reorder.py run): kept the three raw fld/fistp blocks as the FloatToInt helper (fpsInt, both split-time limits inline; byte-identical, no asm left in the body); still 5688 / 3496 bytes, insdiff --norm 123 changed lines. Findings: (1) the this-spill / view slot swap ([ebp-0x1c]/[ebp-0x20]) comes from the exits' extra `view = -1` references: exits written as `DAT_00565508 = k; state = 10; awards = 0;` falling into `if (awards)` give the original's slots (this at -0x1c) but VC6 copies the 2-store `first/view` join into both exits (5712 / 3499; same with `state != 10 &&`/`state == 9 &&` guards, join order view/first, awards/state order); (2) every remaining non-exit hunk is one scratch-register rotation step (eax/ecx/edx) at free-choice temps right after a `mov eax,[demo]; test eax,eax` (orig reuses eax, ours takes ecx): the time test, FUN_00458b30 args, Update/Slot1 vtables, the second SetViewColor (orig has the third call's schedule), the unk1c907 block, FUN_00491110, the latch push. No effect (identical bytes): reversed / m_stage-spelled / float / ScenePoint (unk_4b7a40.h's real DrawContext types) ctx copies (ScenePoint for both groups: 3494 but other schedule), a separate startView local, view ternary, accum as int, phase/accum chained (before the store; after it 175 lines), input/mode locals at the first store, unused initialised local, input/m_unk34 spellings at FUN_00458b30/FUN_00458940, m local at the latch, inner loop braces removed, quit/phase split break, 1..12 dummy typedefs before the function (no symbol-table reactor), `demo != 0`/`dt + time`/RaceMode local in the time test. Worse: single/multi branches swapped (255 lines), first/startPending hoisted (5680 but 132 lines).
 int RaceSession::FUN_00493650(int demo)
 {
     int quit = 0;
@@ -569,11 +570,7 @@ int RaceSession::FUN_00493650(int demo)
                 if (!demo) {
                     DrawCountdown(mode);
                 }
-                int fpsInt;
-                __asm {
-                    fld fps
-                    fistp fpsInt
-                }
+                int fpsInt = FloatToInt(fps);
                 TextRenderer* text = DAT_0056b0c8->text;
                 text->color = 0xffffffff;
                 if (!m_unk30 && !demo && !m_unk1b) {
@@ -959,22 +956,10 @@ int RaceSession::FUN_00493650(int demo)
                         if ((rand() & 0xff) < 0x5c) {
                             speechId = 0x21;
                         } else {
-                            float limit = limits[0] * 1000.0f;
-                            int limitInt;
-                            __asm {
-                                fld limit
-                                fistp limitInt
-                            }
-                            if (splitTime < limitInt) {
+                            if (splitTime < FloatToInt(limits[0] * 1000.0f)) {
                                 speechId = rand() % 3 + 0x2c;
                             } else {
-                                float limit2 = limits[1] * 1000.0f;
-                                int limit2Int;
-                                __asm {
-                                    fld limit2
-                                    fistp limit2Int
-                                }
-                                if (splitTime < limit2Int) {
+                                if (splitTime < FloatToInt(limits[1] * 1000.0f)) {
                                     speechId = rand() % 6 + 0x26;
                                 } else {
                                     speechId = rand() % 4 + 0x22;
