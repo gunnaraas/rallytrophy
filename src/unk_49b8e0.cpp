@@ -996,6 +996,8 @@ struct AiVec3 : ScenePoint {
 // 2026-12-09 (iteration 120, rung 3b, ~40 compiles): 3569 -> 3573 bytes (orig 3592), 1731 -> 1633 differing, insdiff --norm 754 -> 86 (the old figure was mostly SequenceMatcher pairing arms one off). Kept: the next-segment index in a named local before the cur/next shuffle (`int following = player->unk1a7c + i + 2;` then At(following): the three arms line up again, -98 bytes differing) and unk48.y = 0 written after side.y (4 bytes closer). Tried without gain: p.z/p.y order and `k` as double, repeated `p.x * (cap / speed)` (1726 differing, same arm), speed as double (+19 bytes, 2241), `double width` (3580 bytes but 1695 differing, steering), loop as for(;;) with break (2985), index forms i + 2 + unk1a7c (canonicalised), side.y = 0.0f / side stores in other orders, LengthXZ with double/float locals or z-first order (worse), n.LengthXZY() as a local / expanded sqrt in the three term orders (worse). Left: speed-cap arm keeps k on the FPU in the original (fld p.z; fmul st,st(1); pop at the merge), the x87 squares of side/n/v2 (original keeps z live, `fstp st(1)`), arm-1 n term order (ours y,z,x vs original x,z,y) and frame slots one dword off.
 // Merge review 2026-12-09: the one-use `following` temp is steering (not exact) and was NOT merged; without it: 3573 bytes, 1667
 // differing (was 1731), insdiff --norm 750 (the 86-line figure needs the temp: it re-pairs the three arms).
+// 2026-12-14 (iteration 148, rung 3b, ~30 compiles): 3573 -> 3590 bytes (orig 3592), 1667 -> 1523 differing, insdiff --norm 750 -> 725. Kept (natural): `double width` (the original holds it on the FPU for both arm stores: -141 differing) and the unk34 dot as an accumulated sum `u34 = n.y*fy; u34 = n.z*fz + u34; u34 = n.x*fx + u34` (the file's idiom; -3 bytes, -9 lines). No gain: double inv/kN/lenN/speed/k, kN without lenN, 1-4 initialised unused locals (lever s: 3584 bytes/1729 differing, worse), swapped operand spellings in the width/else arms (canonicalised), return forms (0.0f/gap.y/v2.y), total and unk24 term orders.
+// Merge review 2026-12-14 (iteration 148): kept `double width` only (the original keeps width on the FPU for both arm stores). The accumulated `float u34` for unk34 was NOT kept: a local only to swap operand order (steering while not exact).
 float AIDriver::FUN_0049e3d0()
 {
     AiVec3 n;
@@ -1180,7 +1182,7 @@ float AIDriver::FUN_0049e3d0()
     side.x = side.x * inv;
     side.z = side.z * inv;
     if (unk114) {
-        float width = (DAT_004e1348 - unk11c) * unk88 + unk80 * unk11c;
+        double width = (DAT_004e1348 - unk11c) * unk88 + unk80 * unk11c;
         unk48.x = side.x * width + unk140.x;
         unk48.z = side.z * width + unk140.z;
     } else {

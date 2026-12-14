@@ -2782,3 +2782,18 @@ All six stayed where they were; what is left in each is now pinned down:
 - FUN_004ab910: ++s in the for-increment for cases 1/2, g before b|=b>>5: 155 -> 145 lines. Every remaining hunk is the
   original's zero register (ebp) from just after PoolAlloc.
 - History lines only: ViewManager::FUN_00456b10, U40A850Body::FUN_0041fc60.
+
+## Iteration 148 (2026-12-14): Car::ProcessContacts size closed, 1692 -> 365
+
+- Car::ProcessContacts 0x459910: file-local HitVec gets a component-wise copy ctor and operator-; HitRec::pos/dir
+  become HitVec (the record cursor moves to pos.z as in the original); `HitVec d = wp - r->pos` distances, front zone
+  `HitVec p` with p.y = 0 (the original's fchs is 0 - pos.y), rear zone reads body->f0a4 through the body local,
+  HitWheel::Brake()/Steer() at every read (lever q): 3708 -> 3722 = original, 1692 -> 365 differing. A rear-zone k
+  re-association was reverted at merge. Lead: VC6 bases a strength-reduced cursor on the second address the loop body
+  references (statement order of x/y/z moves it).
+- AIDriver::FUN_0049e3d0: `double width` (the original keeps width on the FPU): 3573 -> 3586 (3592), 1667 -> 1526.
+  Rejected: an accumulated unk34 local (operand-order steer).
+- RainEffect::Update: camera->forward reads in eyeDot (3268 -> 3274, 263 -> 259 lines). Rejected: crossing straight
+  into s->axisA (drops a temp + copy the original likely has; size moved 24 bytes away).
+- History only: StageGrid::Build (add eax,-4 vs sub eax,4 at GridInsert), U40A850Prop::Fn (pun drag form rejected),
+  ColBody::Collide (asymmetric e1 hoist rejected).
