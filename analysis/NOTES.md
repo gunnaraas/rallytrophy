@@ -3074,9 +3074,11 @@ All six stayed where they were; what is left in each is now pinned down:
 
 ## Iteration 170 (2026-12-14)
 
-- sound.cpp <- sound_dtor.cpp: the SOUND_DEVICELIST_TWIN layout twin is gone. DeviceList derives from
-  std::vector<DeviceInfo> with a destructor body (an empty inline hook, tagged `// fakematch:`): VC6 then keeps the
-  base ~vector's _Destroy out of line (0x403130) as the original does. One layout for every sound.h user.
+- sound.cpp <- sound_dtor.cpp (committed, then reverted in the same iteration): removing the SOUND_DEVICELIST_TWIN
+  layout twin works for every sound.h user (DeviceList : std::vector<DeviceInfo> with a destructor body, an empty
+  inline hook: VC6 then keeps ~vector's _Destroy out of line, 0x403130, as the original), but the extra declarations
+  reach rallytrophy.h and flip SnowFall::SnowFall 0x474c50 (4 bytes, the known declaration-count reactor). Reverted.
+  Retry with unk_474c50.cpp in the acceptance set (keep the declaration count reached through rallytrophy.h equal).
 - unk_441370 + unk_445e80 are TWO TUs: the 12 "shared objects" are pooled string literals, and the range holds two
   ctype<wchar_t>::id initialiser pairs (one per TU). New check in tools/tu/README.md. The weaker pairs
   (unk_4243b0/unk_458700, unk_411170/unk_4303e0) are module-to-module globals, not TUs.
