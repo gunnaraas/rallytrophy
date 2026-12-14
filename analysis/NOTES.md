@@ -2769,3 +2769,16 @@ All six stayed where they were; what is left in each is now pinned down:
   name cascade (the original jumps to the join after a match) and the MatNameView double read (pun view).
 - AIDriver::FUN_0049d970: `Vec3 vel2 = *(Vec3*)body->velocity` (file idiom): 1309 -> 1287.
 - ColModel::ColModel: triOk[i] instead of a cursor: 1268 -> 1242. ConvertImageFormat: rowBytes before h (-2 bytes).
+
+## Iteration 147 (2026-12-14): StageGrid::FillCells typed (2090 -> 1694); SceneSetup 250 -> 213
+
+- StageGrid::FillCells 0x40f390: `ch` before `cw`, float literals instead of DAT_ constants (the original loads
+  diag first), typed SceneNode reads, the five cell lists through StageIntVec::Size()/first[i] via a file-local
+  CellLists view, loop 2's `Vec3Slot p` scoped to the `!= 2` arm (no EH -1 store in the else arm, as the original):
+  2367 -> 2349 (2340), 2090 -> 1694 differing, 771 -> 644 lines. Left: register ranks in the list loops, frame 0x7c
+  vs 0x78, else-arm c/n placement.
+- SceneSetup::FUN_004137c0: 0x76c/0x74c tail stores later (plain independent stores): 250 -> 213.
+- GameG8::FUN_00433bc0: `while (state < limit)` loop test at the top: 1355 -> 1297.
+- FUN_004ab910: ++s in the for-increment for cases 1/2, g before b|=b>>5: 155 -> 145 lines. Every remaining hunk is the
+  original's zero register (ebp) from just after PoolAlloc.
+- History lines only: ViewManager::FUN_00456b10, U40A850Body::FUN_0041fc60.

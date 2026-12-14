@@ -17,6 +17,7 @@ extern void __cdecl PoolFree(void*);
 // 2026-12-08 iteration 85 (~12 compiles): 2 discarded inline calls anywhere before the throw give 1552/1221 (1 does nothing, 3-6 the same as 2): the copy's _Eos is the only expansion short. No real site found before the throw: Ident()/accessor-style h/w loads (initialiser or assignment), an ArgbBytes(w,h) size helper, a NewArgb(count) alloc helper (with or without a probe) are not counted; an AllocOrThrow() inline helper wrapping the alloc+throw collapses the strings (1152/1417); the ConvertImageFormat TU content prepended to this file changes nothing (no TU-context effect).
 // 2026-12-09 iteration 103 (~60 compiles, no change, insdiff --norm 155): the zero register EXISTS only with >=1 more zero store in the first throw than ours (1-8 volatile zero stores there flip the null test and all 8 h guards to `cmp esi,zero`, but the zero lands in ecx and splits in the throw block; the original keeps it in ebp across the whole string ctor); Bal(1) x2 inlines _Eos (143 lines) without making the zero exist. Not it: result/void* split, `if (result)` wrapper with the throw after (708), row hoisted to function scope (280, 1504 bytes), named string / logic_error(const char*) / named exception / assign() forms (155-216), std::string(P, strlen(P)) or char_traits::length (puts the zero in ebp and gives the cmp guards, but orders the scas before the Tidy stores and w guards also turn cmp: 189-199 lines). Left: the missing zero use inside the throw and what keeps the zero range alive past `or ecx,-1`.
 // 2026-12-09 iteration 122, rung 3b (~38 compiles, no change kept, 1548/1304/155): the zero register is hoisted to the dominator block and placed before its first use in it, so its register depends on whether that use is before the PoolAlloc call: a volatile zero store BEFORE the call (any form) puts the zero live across the call in ebp and makes the whole first throw identical to the original (xor eax,eax, [38]/[3c]=ebp, [34]=edx, cmp eax,ebp, all h guards cmp); with Bal(1) x2 for the inline _Eos that is 130 lines (steering, 1556 bytes). Zero stores AFTER the call (in the throw, or `vz` after the alloc) put the zero in ecx right after the call (cmp eax,ecx; 164-195). The original therefore has a zero use before the call in the entry block that emits no code; `T* r=0; r=alloc`, `top=0` offset, `+base` (0) size/index terms (the last inlines _Eos like Bal x2: 143) are folded and do not make it exist. Hand-written CStr/AStr string temps (as 0x4ab010, 3 plain zero stores) also create the ebp zero at the top (147/177 lines, 1448/1392 bytes) but are puns and change the throw. Not kept; lead: find a natural pre-call zero use.
+// 2026-12-14 (iteration 147, rung 3b, ~32 compiles): natural gains 155 -> 145 insdiff --norm lines (size 1548 / 1304 unchanged; the built size counts the 32-byte jump table + nop, real code is 8 bytes short of the original): cases 1/2 advance `++s` in the for-increment like case 5 (-4), case 5 declares g before `b|=b>>5` (-6). Rejected: y=0 / y-counted loop, w before h, h*w / <<2 size, `0<h`, `== (T*)0`, `int z=0` use, ++s placement variants in case 1. Left: the zero register still absent (all `cmp esi,ebp` guards, case 3/4 row in ebp vs eax, edi/esi string-pointer swap) and the inline _Eos at the last copy.
 unsigned int* __fastcall FUN_004ab910(ImgW5* img, int)
 {
     int h = img->height;
@@ -38,8 +39,8 @@ unsigned int* __fastcall FUN_004ab910(ImgW5* img, int)
         row=img->pixels;
         for (; h>0; --h, row+=img->stride) {
             unsigned short* s=(unsigned short*)row;
-            for (int x=w; x>0; --x) {
-                unsigned int v=*s++, b=(v&31)<<3, g=(v&0x3e0)<<6, r=(v&0x7c00)<<9;
+            for (int x=w; x>0; --x, ++s) {
+                unsigned int v=*s, b=(v&31)<<3, g=(v&0x3e0)<<6, r=(v&0x7c00)<<9;
                 *d++=((g&0x1fe000|r&0xffe0001f|b)>>5)|r|g|b|0xff000000;
             }
         }
@@ -48,8 +49,8 @@ unsigned int* __fastcall FUN_004ab910(ImgW5* img, int)
         row=img->pixels;
         for (; h>0; --h, row+=img->stride) {
             unsigned short* s=(unsigned short*)row;
-            for (int x=w; x>0; --x) {
-                unsigned int v=*s++, b=(v&31)<<3, g=(v&0x7e0)<<5, r=(v&0xf800)<<8;
+            for (int x=w; x>0; --x, ++s) {
+                unsigned int v=*s, b=(v&31)<<3, g=(v&0x7e0)<<5, r=(v&0xf800)<<8;
                 *d++=((((g>>1)&0x1fe000)|(r&0xffe0001f)|b)>>5)|r|g|b|0xff000000;
             }
         }
@@ -74,8 +75,8 @@ unsigned int* __fastcall FUN_004ab910(ImgW5* img, int)
             unsigned short* s=(unsigned short*)row;
             for (int x=w; x>0; --x, ++s) {
                 unsigned int v=*s;
-                unsigned int b=(v&31)<<3; b|=b>>5;
-                unsigned int g=(v&0x3e0)<<6;
+                unsigned int b=(v&31)<<3;
+                unsigned int g=(v&0x3e0)<<6; b|=b>>5;
                 unsigned int r=(v&0x7c00)<<9;
                 g|=(g>>5)&0xff00;
                 unsigned int a=v&0x8000;

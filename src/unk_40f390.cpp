@@ -9,7 +9,7 @@
 #include "unk_40fcc0.h"
 #include "x87_xform.h"
 
-extern float DAT_004e1348, DAT_004e13b4, DAT_004e138c, DAT_004e13d4, DAT_004e13d0;
+extern float DAT_004e13b4;
 
 static __forceinline int RoundF(float v)
 {
@@ -22,6 +22,10 @@ static __forceinline int RoundF(float v)
 #define FV(p, o) (*(float*)((BYTE*)(p) + (o)))
 #define IV(p, o) (*(int*)((BYTE*)(p) + (o)))
 
+// A grid cell (a StageLoader, 0xb0 bytes) seen through its five own lists at 0x60..0xa0 (StageLoader::w0..w4). The
+// original reads them with StageIntVec's inline Size(); std::vector's size() there stops the x/y strength reduction.
+struct CellLists { BYTE pad[0x60]; StageIntVec list[5]; };
+
 // NONMATCHING: RALLYTROPHY 0x40f390
 // reason: built 2370 vs 2340 bytes, frame 0x80 vs 0x78, 411 insns differ (844 insdiff lines); regalloc: orig keeps gx/gy in eax/edx and cell in ebx, ours gx in edi.
 // 2026-12-08: removed the five `*(volatile float*)&diag` reads (plain diag): 2370 bytes / 2150 differing, identical to the volatile version (steering bought nothing).
@@ -33,26 +37,28 @@ static __forceinline int RoundF(float v)
 // 2026-12-06 (rung 10, Sonnet, ~60 compiles): 674 -> 628 insdiff --norm lines (bytes still 2370 vs 2340). Levers kept: `x1 > g->cols` / `y1 > g->rows` operand order (-30 lines) and `float dx = FV(c, 0); dx -= FV(obj, ..);` split subtraction in all five loops (-16; gives the original's fld c / fsub obj). Findings: the header-vector conversion does not apply here (FillCells touches no records48/records2c; GridPtrVec is Build-only); typed StageLoader/GridCell vectors (all five lists or loop 1 only) again lose the inner-loop strength reduction (2109..2142 bytes, 960-1050 lines) because VC6 then enregisters cell/obj/this instead of the original's cell(ebx)/x0(edi)/cell-ptr(esi): the real gap is register priority (orig keeps cell in ebx and gx in eax/[ebp-0x1c]; ours gx in edi, cell spilled). No effect: register/const BYTE* cell, address-taken gx, hoisted/reordered gx/gy/i decls, int i, alias cell copies, CellAt forceinline helper, obj/lim as function-scope variables, operand-swapped radius+obj sums, ch/cw diag forms. A `#define obj <elem->node expr>` in loop 2 (no named obj) gives 619 lines/2367 bytes but is a re-read hack, not kept.
 // 2026-12-09 (rung 2, ~200 compiles): loop 2 d2 as `dx = FV(c,0)-p.x; dy = FV(c,8)-p.z; dx*dx+dy*dy` (the original's fld c/fsub p order) and loop-2 bounds order x0,y1,x1,y0 (24 orders tried per loop): 518 -> 504 insdiff --norm lines, 2150 -> 2091 differing, size 2370 -> 2367. No effect: cw/ch/diag operand forms, gx/cell/gy declaration forms and positions, struct {y,x} for gx/gy, volatile/address-taken gx, extra cell reads, p position (arm/function/cell scope: 627-666 lines). Cause left: the original keeps cell in ebx and gx in memory/eax, ours puts gx in edi (frame 0x80 vs 0x78; loop-2 obj in ebx then spilled).
 // 2026-12-09 (iteration 120, rung 3b, ~75 compiles): diag as `float s = ch * ch; s += cw * cw; sqrt(s)` (accumulated form) fixes the diag prologue hunk: 504 -> 502 insdiff --norm lines, 2091 -> 2090 differing, size unchanged 2367 (kept, natural). Also with `lim = diag; lim *= K; lim += r;` in all five loops: 484 lines (diag-first fld order) but not kept (steering, no byte gain). Found: `x1 = x0 + nx * 2` (fewer gx refs) flips cell into ebx and g into edi/ecx (all x: 651 lines, subsets 482-733, best mask loops {2,3,5} 482 at 2371), so the cell/gx priority is count-sensitive, but g then leaves esi and the prologue differs; same for y1 = y0 + ny*2 (742-792). No effect: (void)cell refs, duplicated head tests (folded), gx/gy decl forms (in-loop, for-init), cell index operand order, volatile gx/gy/cell (610-750 worse), i++ once after if/else (616), lim operand order/double/after-loop square/volatile square, double ch/cw. Left: cell(ebx)/gx register choice with g kept in esi at entry; loop-2 lim fp block scheduled around the XformT arg setup (orig contiguous); else-arm i++ tail.
+// 2026-12-14 (iteration 147, rung 3b, ~100 compiles): 771 -> 644 insdiff --norm lines, 2090 -> 1694 differing, size 2367 -> 2349 (gap +27 -> +9). Kept (natural): ch declared before cw (diag prologue fld order); 0.5f/1.0f/100.0f/25.0f literals for DAT_004e138c/1348/13d4/13d0 (exe values; lim's fld diag; fmul const); loop 1/2 obj typed SceneNode* (boundsA.c/.d, type, local.m, position: g->radius now loaded first); the five lists read as StageIntVec Size()/first[i] through the CellLists view (gx/cell slots -0x1c/-0x2c and esi=g at entry now as original); loop-2 `Vec3Slot p` declared right before X87XformT inside the != 2 arm (frame and the else arm's missing EH store as original, state-0 store placement). No gain: separate loop counters, one i++ after the if/else, int i, x0/x1/y0/y1 orders in loops 1/3, else-arm c forms (c + 0xc in loop, k index, CellLists step), RoundF as one __asm block/inline, margin as a plain float copy (+1 byte), this vs g, cell index forms, diag from g-> directly; real std::vector size() (StageLoader w0..w4) still loses the strength reduction (2142 bytes); retyping StageLoader::w0..w4 as StageIntVec breaks a matched ctor/dtor in unk_40c280.cpp. Left: register names in the list loops (orig cell ebx, i ecx, list begin esi, x0 edi; ours cell edi, i esi, begin ecx, x0 ebx), frame 0x7c vs 0x78, else-arm c init before the n test and n in a register.
+// Merge review 2026-12-14 (iteration 147): merged as reported. CellLists is a second view of the StageLoader cell layout (pad[0x60] + StageIntVec list[5]); it replaces ten raw IV(cell, 0x64..0xa8) offsets. The clean fix (StageLoader::w0..w4 as StageIntVec) breaks a matched ctor/dtor in unk_40c280.cpp.
 void StageGrid::FillCells()
 {
     StageGrid* g = this;
-    float invW = DAT_004e1348 / g->cellW;
+    float invW = 1.0f / g->cellW;
     int mbits = *(int*)&DAT_004e13b4;
     float margin = *(float*)&mbits;
     int gy = 0, gx;
-    float invH = DAT_004e1348 / g->cellH;
-    float cw = g->cellW;
+    float invH = 1.0f / g->cellH;
     float ch = g->cellH;
+    float cw = g->cellW;
     float s = ch * ch;
     s += cw * cw;
     float diag = (float)sqrt(s);
     for (; gy < g->rows; gy++) {
         for (gx = 0; gx < g->cols; gx++) {
-            BYTE* cell = g->cells + (g->cols * gy + gx) * 0xb0;
+            CellLists* cell = (CellLists*)g->cells + (g->cols * gy + gx);
             unsigned int i;
-            for (i = 0; i < (unsigned int)(IV(cell, 0x64) == 0 ? 0 : (IV(cell, 0x68) - IV(cell, 0x64)) >> 2); i++) {
-                int obj = IV(IV(IV(cell, 0x64) + i * 4, 0), 4);
-                float r = g->radius + FV(obj, 0xc4);
+            for (i = 0; i < cell->list[0].Size(); i++) {
+                SceneNode* obj = ((GridNodeRef*)cell->list[0].first[i])->node;
+                float r = g->radius + obj->boundsA.d;
                 int nx = RoundF((r + diag) * invW) + 1;
                 int ny = RoundF((r + diag) * invH) + 1;
                 int x0 = gx - nx, x1 = nx + gx;
@@ -61,25 +67,24 @@ void StageGrid::FillCells()
                 if (x1 > g->cols) x1 = g->cols;
                 if (y0 < 0) y0 = 0;
                 if (y1 > g->rows) y1 = g->rows;
-                float lim = diag * DAT_004e138c + r;
+                float lim = diag * 0.5f + r;
                 lim = lim * lim;
                 int y, x;
                 for (y = y0; y < y1; y++) {
                     for (x = x0; x < x1; x++) {
                         BYTE* c = g->cells + (g->cols * y + x) * 0xb0;
-                        float dx = FV(c, 0); dx -= FV(obj, 0xb8);
-                        float dy = FV(c, 8); dy -= FV(obj, 0xc0);
+                        float dx = FV(c, 0); dx -= obj->boundsA.c.x;
+                        float dy = FV(c, 8); dy -= obj->boundsA.c.z;
                         float d2 = dx * dx + dy * dy;
                         if (d2 < lim)
-                            ((TimedLists*)(c + 0xc))->InsertB(IV(IV(cell, 0x64), i * 4), (float)sqrt(d2) - FV(obj, 0xc4));
+                            ((TimedLists*)(c + 0xc))->InsertB(cell->list[0].first[i], (float)sqrt(d2) - obj->boundsA.d);
                     }
                 }
             }
-            for (i = 0; i < (unsigned int)(IV(cell, 0x74) == 0 ? 0 : (IV(cell, 0x78) - IV(cell, 0x74)) >> 2); ) {
-                Vec3Slot p;
-                int obj = IV(IV(IV(cell, 0x74) + i * 4, 0), 4);
-                if (IV(obj, 4) != 2) {
-                    float r = g->radius + FV(obj, 0xc4);
+            for (i = 0; i < cell->list[1].Size(); ) {
+                SceneNode* obj = ((GridNodeRef*)cell->list[1].first[i])->node;
+                if (obj->type != 2) {
+                    float r = g->radius + obj->boundsA.d;
                     float rd = r + diag;
                     int nx = RoundF(rd * invW) + 1;
                     int ny = RoundF(rd * invH) + 1;
@@ -91,9 +96,10 @@ void StageGrid::FillCells()
                     if (x1 > g->cols) x1 = g->cols;
                     if (y0 < 0) y0 = 0;
                     if (y1 > g->rows) y1 = g->rows;
-                    float lim = diag * DAT_004e138c + r;
+                    float lim = diag * 0.5f + r;
                     lim = lim * lim;
-                    X87XformT(&p.x, &FV(obj, 0xb8), &FV(obj, 0x20), &FV(obj, 0x14));
+                    Vec3Slot p;
+                    X87XformT(&p.x, &obj->boundsA.c.x, obj->local.m, &obj->position.x);
                     int y, x;
                     for (y = y0; y < y1; y++) {
                         for (x = x0; x < x1; x++) {
@@ -102,7 +108,7 @@ void StageGrid::FillCells()
                             float dy = FV(c, 8) - p.z;
                             float d2 = dx * dx + dy * dy;
                             if (d2 < lim)
-                                ((TimedLists*)(c + 0xc))->InsertA(IV(IV(cell, 0x74), i * 4), (float)sqrt(d2) - FV(obj, 0xc4));
+                                ((TimedLists*)(c + 0xc))->InsertA(cell->list[1].first[i], (float)sqrt(d2) - obj->boundsA.d);
                         }
                     }
                     i++;
@@ -110,14 +116,14 @@ void StageGrid::FillCells()
                     int n = g->rows * g->cols;
                     BYTE* c = g->cells + 0xc;
                     for (; n > 0; n--) {
-                        ((TimedLists*)c)->InsertA(IV(IV(cell, 0x74), i * 4), 0.0f);
+                        ((TimedLists*)c)->InsertA(cell->list[1].first[i], 0.0f);
                         c += 0xb0;
                     }
                     i++;
                 }
             }
-            for (i = 0; i < (unsigned int)(IV(cell, 0x84) == 0 ? 0 : (IV(cell, 0x88) - IV(cell, 0x84)) >> 2); i++) {
-                int obj = IV(IV(cell, 0x84), i * 4);
+            for (i = 0; i < cell->list[2].Size(); i++) {
+                int obj = cell->list[2].first[i];
                 float r = margin + FV(obj, 0x28);
                 int nx = RoundF((r + diag) * invW) + 1;
                 int ny = RoundF((r + diag) * invH) + 1;
@@ -127,7 +133,7 @@ void StageGrid::FillCells()
                 if (x1 > g->cols) x1 = g->cols;
                 if (y0 < 0) y0 = 0;
                 if (y1 > g->rows) y1 = g->rows;
-                float lim = diag * DAT_004e138c + r;
+                float lim = diag * 0.5f + r;
                 lim = lim * lim;
                 int y, x;
                 for (y = y0; y < y1; y++)
@@ -139,10 +145,10 @@ void StageGrid::FillCells()
                             ((TimedLists*)(c + 0xc))->PushC(obj);
                     }
             }
-            for (i = 0; i < (unsigned int)(IV(cell, 0x94) == 0 ? 0 : (IV(cell, 0x98) - IV(cell, 0x94)) >> 2); i++) {
+            for (i = 0; i < cell->list[3].Size(); i++) {
                 float rd = diag;
-                int obj = IV(IV(cell, 0x94), i * 4);
-                rd += DAT_004e13d4;
+                int obj = cell->list[3].first[i];
+                rd += 100.0f;
                 int nx = RoundF(rd * invW) + 1;
                 int ny = RoundF(rd * invH) + 1;
                 int x0 = gx - nx, x1 = nx + gx;
@@ -151,7 +157,7 @@ void StageGrid::FillCells()
                 if (x1 > g->cols) x1 = g->cols;
                 if (y0 < 0) y0 = 0;
                 if (y1 > g->rows) y1 = g->rows;
-                float lim = diag * DAT_004e138c + DAT_004e13d4;
+                float lim = diag * 0.5f + 100.0f;
                 lim = lim * lim;
                 int y, x;
                 for (y = y0; y < y1; y++)
@@ -163,10 +169,10 @@ void StageGrid::FillCells()
                             ((TimedLists*)(c + 0xc))->PushD(obj);
                     }
             }
-            for (i = 0; i < (unsigned int)(IV(cell, 0xa4) == 0 ? 0 : (IV(cell, 0xa8) - IV(cell, 0xa4)) >> 2); i++) {
+            for (i = 0; i < cell->list[4].Size(); i++) {
                 float rd = diag;
-                int obj = IV(IV(cell, 0xa4), i * 4);
-                rd += DAT_004e13d0;
+                int obj = cell->list[4].first[i];
+                rd += 25.0f;
                 int nx = RoundF(rd * invW) + 1;
                 int ny = RoundF(rd * invH) + 1;
                 int x0 = gx - nx, x1 = nx + gx;
@@ -175,7 +181,7 @@ void StageGrid::FillCells()
                 if (x1 > g->cols) x1 = g->cols;
                 if (y0 < 0) y0 = 0;
                 if (y1 > g->rows) y1 = g->rows;
-                float lim = diag * DAT_004e138c + DAT_004e13d0;
+                float lim = diag * 0.5f + 25.0f;
                 lim = lim * lim;
                 int y, x;
                 for (y = y0; y < y1; y++)
