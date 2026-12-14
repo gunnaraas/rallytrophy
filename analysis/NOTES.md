@@ -3071,3 +3071,12 @@ All six stayed where they were; what is left in each is now pinned down:
     scene_sphere.cpp (struct now in include/scene_object.h); ClearKeys/0x4b73b0 unk_4b7390 -> input.cpp (key state).
 - Next TU lead without interleave: unk_441370 + unk_445e80 (adjacent, 12 mutable objects shared by nobody else).
   Weaker: unk_4243b0/unk_458700 (4), unk_411170/unk_4303e0 (3).
+
+## Iteration 170 (2026-12-14)
+
+- sound.cpp <- sound_dtor.cpp: the SOUND_DEVICELIST_TWIN layout twin is gone. DeviceList derives from
+  std::vector<DeviceInfo> with a destructor body (an empty inline hook, tagged `// fakematch:`): VC6 then keeps the
+  base ~vector's _Destroy out of line (0x403130) as the original does. One layout for every sound.h user.
+- unk_441370 + unk_445e80 are TWO TUs: the 12 "shared objects" are pooled string literals, and the range holds two
+  ctype<wchar_t>::id initialiser pairs (one per TU). New check in tools/tu/README.md. The weaker pairs
+  (unk_4243b0/unk_458700, unk_411170/unk_4303e0) are module-to-module globals, not TUs.

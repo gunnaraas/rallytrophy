@@ -11,3 +11,8 @@ Evidence that files are one TU: their functions interleave in the original's add
 - `verify.py NEW OLD...` compares the multiset of `//` lines: a merge must not lose comment or history lines.
 
 After a merge: every exact function stays exact, no NONMATCHING one gets worse, reloccheck 0 definite in MATCH.
+
+TU-count check (iteration 170): the compiler emits exactly one `ctype<wchar_t>::id` guard/atexit initialiser pair (a
+25-byte function followed by a 12-byte one) per TU that includes <locale>/<string> streams. Two pairs in a candidate
+range mean two TUs, whatever adjacency or shared literals suggest (unk_441370 + unk_445e80: pairs at 0x445e50/0x445e70
+and 0x44b900/0x44b920, so two TUs). A wrong merge shows up as a missing `_$E` function in match.py.
