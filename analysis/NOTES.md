@@ -3038,3 +3038,18 @@ All six stayed where they were; what is left in each is now pinned down:
   0x507e7c/80/84 and 0x508284/88/8c with language (solid evidence, untested). Other interleave clusters seen, untested:
   41c390..41fc60 (5 files), 414fe0+415370, 416240+416260, 416f30+417540, 419f00/419f30/41a890, 4af950+4af960, input.
 - No gain: MenuScreen2A8 0x42a210 (all ideas recorded).
+
+## Iteration 168 (2026-12-14): TU audit part 3
+
+- Merged by interleave (byte-neutral; full match identical apart from names, reloccheck 0 definite):
+  unk_414fe0 <- unk_415370; unk_416240 <- unk_416260; unk_416f30 <- unk_417540; unk_41c390 <- unk_41ca70, unk_41ef60,
+  unk_41fc60 (one Xform/CrossAsm each); unk_419f00 <- unk_419f30, unk_41a890 (the two ColModel ctors now carry SYMBOL
+  lines); unk_4af950 <- unk_4af960; input.cpp <- input_mouse, input_static_init, input_deque (`#pragma inline_depth()`
+  restored after the key queue, `_$E` anchors rebound; renum.py picked a look-alike stub once: reloccheck caught it).
+- config.cpp <- language.cpp by shared mutable reader state 0x507e7c/80/84 and 0x508284/88/8c (only these two files);
+  include/statement_reader.h removed. 0x507e7c/80 are file-statics; the other four stay extern in rallytrophy.h because
+  removing them flips StageConfigLoader::LoadConfig (declaration-count reactor). std::operator+ unchanged (48).
+- Left: unk_41d7d0 belongs to the 0x41c390 TU (enclosed by it) but its header defines CTri/Plane/CContact differently
+  from unk_41ca70.h: needs one collision-type unification across unk_41ca70.h, unk_41d7d0.h, unk_418b90.h, unk_4b2530.h
+  (the latter already aliases CTri). unk_4b7390.cpp: ClearKeys/0x4b73b0 belong to the input TU, the rest (Timer, strings,
+  registry) is probably another TU: needs a split.
