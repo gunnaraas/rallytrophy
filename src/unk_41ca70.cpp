@@ -73,10 +73,9 @@ static inline unsigned int VertMask(TVert* v, const CPlane* pl)
     if (c == 0) {
         c = CPMask::Mask(&pl[0].n.x, &v->x);
         v->pad = c | 0x100;
-    } else {
-        c &= 0x3f;
+        return c;
     }
-    return c;
+    return c & 0x3f;
 }
 
 #define NEG(f) (*(unsigned int*)&(f) & 0x80000000)
@@ -108,6 +107,8 @@ static __forceinline void Record(CHit*& hit, CTri* t, const Vec3& cp, const Vec3
 // 2026-12-09 (iteration 122, rung 3b, ~60 compiles): insdiff --norm 706 -> 628 lines (size 3394 -> 3389 of 3423, 2927 -> 2484 differing bytes). Kept (all natural, behaviour-neutral): `pl[0].d` and `pl[3].n` written through az.x / -ax.x member reads (more source references to ax/az: VC6 then keeps &ax in edi and the entry zero in eax as the original, the earlier `-(...)` steering without its fchs); `dx/dy/dz = m->c - t->c` (m first); one-expression `VertMask(v0) & VertMask(v1) & VertMask(v2)`. Tried, no gain: the same member-read form for pl[1]/pl[2]/pl[4]/pl[5] n or d (+10..+90 lines), pl[0].n after pl[0].d, a Record() forceinline helper for the six hit stores (same bytes: no t-count change), e0/e1/e2 locals for t->e (+4), m as `&mt[n]` index, while/do-while outer loop (same), end() in the loop test (same), rr via float/double temp or swapped (same), c0/c1 separate mask locals. Open: &az is not an address candidate (az.x reads are this+off), so pos wins ebx and &az is spilled where the original keeps &az in ebx and &pos at [ebp+8]; original accumulates `c = M0; c &= M1; c &= M2` in ebx with each inline result in eax/ecx, ours keeps c in memory in the one-expression form (lines fewer, structure worse); main loop still has t in edi and m spilled.
 // Merge review 2026-12-09: kept the statement form `c = M0; c &= M1; c &= M2;` (the original's structure; 638 lines, 3385 bytes,
 // 2481 differing) instead of the one-expression mask (628 lines, 2484 differing); the Record() helper is kept (byte-neutral, six uses).
+// 2026-12-13 (iteration 135, rung 3b, ~50 compiles): insdiff --norm 638 -> 574 lines (size 3385 -> 3401 of 3423, differing bytes 2481 -> 2898: shifted, judge by lines). Kept: `pl[3].n = -ax` (the original has the unary-minus call there: call count now 39 = 39), VertMask with two returns (mask loop now matches the original's c-in-ebx shape), `te1 = t->e[1]` hoisted (two uses; te0/te2/all three are worse). Tried, no gain: t/m register flip via tc/tr/td/tcx/mc locals, `tail == 0` for the second head test (loop test at top, +9 bytes, 582), pl[0]/pl[2]/pl[3] n/d spellings (597-664), first-loop it/end/decl-order variants, inner loop forms (572-584). Cause of the remaining -22 bytes: the original keeps t spilled in [ebp+8] and m in edi, with the outer loop entered by `jmp` to a bottom test (head != 0 not elided); ours keeps t in edi, no entry jmp.
+// Merge review 2026-12-13: `int* te1` (only e[1] hoisted out of the loop) is steering and was not merged; without it `pl[3].n = -ax` is worse (652 lines), so only the VertMask two-return form is kept: 638 -> 623 lines, 3385 -> 3381 bytes.
 int ColBody::Collide(TriCollector* q, int unused)
 {
     CBox* b = box;

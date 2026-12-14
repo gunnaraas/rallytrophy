@@ -259,6 +259,8 @@ static inline void WheelAddTorque(float* t, const Vec3& v) { float x = t[0]; t[0
 // 2026-12-13 (iteration 124, rung 3b, ~75 compiles): `ld` is now a float snapshot of `load` taken inside the && condition (`*(const int*)&(ld = load) > ...`, so the load happens after the active test as in the original) and read through `ld` at 5 sites (params.z, invLoad, lonForce, latForce, k); the other 8 reads stay on the member (greedy per-site pick): 3510 -> 3499 bytes (orig 3573), 2851 -> 2512 differing, insdiff --norm 250 -> 238 lines. Mixed ld/load use is the greedy optimum, not a derived rule; it may count as steering at merge (fallback = the pre-iteration source). No effect: lon length sum spellings (3513), slipRatio/blendSpeed/relax spellings, peakLat2 operand order, (double)(float)fabs in the lat relax (325, worse). Left: localPos load/store register order, lon z in x87, frame 0xf0 vs 0xe4, fabs(lonVel) re-read.
 // Merge review 2026-12-13: the `ld` snapshot assigned inside the condition and read at 5 of 13 sites chosen greedily is
 // steering (cf. the 2026-12-06 review); NOT merged, source unchanged (3510 bytes, 2851 differing, 250 lines).
+// 2026-12-13 (iteration 135, rung 3b, ~84 compiles): 3510 -> 3547 bytes (orig 3573), 2851 -> 2477 differing, insdiff --norm 250 -> 160 lines. Kept (natural): the load test as FloatBits(load) (an inline by-value helper: its parameter home is the original's [ebp-0x24] store, which the merged `int ld` never made); member reads of load/unk26c/body->mass/body->invMass through file-local inline getters WheelLoad/WheelUnk26c/BodyMass/BodyInvMass (the getter result is loaded first and held in st, as at every original site: params.z, unk314, latForce, effInv/k; all 11 load sites, 3542 bytes / 197 lines alone); `u = u * u; unk310 = 1.0f - u`; `(load * unk31c) * unk310 * peakLat2` (same tree, the explicit group stops VC6 reordering the chain; a direct `load` read there gives the same); `dir = slip` after the lq/len lines and `dir.x *= inv` (orig loads slip.y/z then fmul st,st(1)). No effect / worse: localPos copy spellings, fabs(lonVel) forms (fabsf/double/absLon/fabs(unk2f0): VC6 CSEs every form; the original recomputes it in the slip-ratio division and the lat relax), float ld snapshot at all sites (296-304), volatile load reads (231), Vec3 X()/Y()/Z() getters (no effect on locals), Square()/roll-product helpers, limLon inlined, effInv accumulation forms. Not kept: FloatBits(spin) in the aligning-torque sign test (reproduces the orig [ebp-0x44] store but misses its `mov eax,edx` copy and shifts later scratch registers: 197 -> 206), lon length as one expression `z*z + y*y + lx2` (175-177 lines but 12 bytes smaller: the sqrt then reuses the sum). Left: lon.z/lat.z held in x87 (orig [z,y,z] stack), fabs(lonVel) re-reads, len fstp/fld reload, held spin product in the final torque, localPos load order.
+// Merge review 2026-12-13: the one-use FloatBits/BodyMass/BodyInvMass/WheelUnk26c helpers are steering and were not merged; the load getter became the member Wheel::Load() (all 11 reads). Merged: 250 -> 179 lines (3510 -> 3536 bytes); the agent's full form was 160.
 void Wheel::UpdateForces()
 {
     unk268 = unk264;
@@ -326,16 +328,16 @@ void Wheel::UpdateForces()
 
         // Load dependent tyre coefficients from the surface block.
         TyreSurface* S = surface;
-        float L = load * 0.001f;
+        float L = Load() * 0.001f;
         float L2 = L * L;
         float stiffLat = L2 * S->p10 + L * S->p14;
         float peakLat = sinf(2.0 * atan(L / S->loadRef)) * S->peakScale;
         float stiffLon = L2 * S->p28 + L * S->p2c;
         float peakLon = L * S->p34 + S->p30;
         float peakLat2 = L * S->p3c + S->p38;
-        params.z = (peakLat2 + peakLon) * load * 0.5f;
+        params.z = (peakLat2 + peakLon) * Load() * 0.5f;
         float ratio = peakLon * peakLat / (peakLat2 * stiffLat);
-        float invLoad = 1.0f / (load * peakLat2);
+        float invLoad = 1.0f / (Load() * peakLat2);
 
         // Contact velocity along the ground directions.
         float latVel; latVel = vel.x * lat.x; latVel = vel.z * lat.z + latVel; latVel = vel.y * lat.y + latVel;
@@ -367,7 +369,7 @@ void Wheel::UpdateForces()
         value = slipRatio;
         unk2f0 = lonVel;
         unk304 = slipSpeed0;
-        float slipRatioN = slipRatio * stiffLat / (load * peakLon);
+        float slipRatioN = slipRatio * stiffLat / (Load() * peakLon);
 
         // Lateral slip tangent, relaxed in the same way.
         unk2f4 = (latVel - unk2f4 * (float)fabs(lonVel)) * unk2e8 * DAT_0050941c + unk2f4;
@@ -396,7 +398,7 @@ void Wheel::UpdateForces()
         if (side >= 2) {
             fy = -fy;
         }
-        fy = load * S->latScale * fy * peakLat2;
+        fy = Load() * S->latScale * fy * peakLat2;
 
         // Combined slip, friction circle.
         float comb = sqrtf(latSlip * latSlip + slipRatioN * slipRatioN);
@@ -423,8 +425,8 @@ void Wheel::UpdateForces()
         if (!(alpha < 0.0f)) {
             latN = -latN;
         }
-        float lonForce = load * lonN * peakLon;
-        float latForce = load * latN * peakLat2 + unk26c * fy;
+        float lonForce = Load() * lonN * peakLon;
+        float latForce = Load() * latN * peakLat2 + unk26c * fy;
 
         // Weakens the rolling resistance terms for large slip angles.
         float limit = params.x * 1.5707964f;
@@ -432,10 +434,11 @@ void Wheel::UpdateForces()
             unk310 = 1.0f;
         } else {
             float u = (float)fabs(latVel) * (((float)fabs(alpha) - limit) / (1.5707964f - limit)) / params.y;
-            unk310 = 1.0f - u * u;
+            u = u * u;
+            unk310 = 1.0f - u;
         }
-        unk310 = load * unk31c * unk310 * peakLat2;
-        unk314 = unk328 * unk318 * load * peakLon;
+        unk310 = (Load() * unk31c) * unk310 * peakLat2;
+        unk314 = unk328 * unk318 * Load() * peakLon;
         torqueB.z = (float)fabs(sinf(alpha) * latForce) * S->alignScale;
         if ((*(int*)&spin & 0x80000000) != 0) {
             torqueB.z = -torqueB.z;
@@ -452,14 +455,14 @@ void Wheel::UpdateForces()
                 Vec3 slip, dir;
                 slip = latVel * lat;
                 slip += slipSpeed0 * lon;
-                dir = slip;
                 float lq = slip.z * slip.z; lq = slip.y * slip.y + lq; lq = slip.x * slip.x + lq;
+                dir = slip;
                 float len = sqrtf(lq);
                 if (len > 0.00001f) {
                     float inv = 1.0f / len;
-                    dir.x = slip.x * inv;
-                    dir.y = slip.y * inv;
-                    dir.z = slip.z * inv;
+                    dir.x *= inv;
+                    dir.y *= inv;
+                    dir.z *= inv;
                 }
                 Vec3 r, axis, tmp;
                 r = contact - *(Vec3*)body->centre;
@@ -467,7 +470,7 @@ void Wheel::UpdateForces()
                 X87Xform((float*)&tmp, (const float*)&axis, body->inertia);
                 X87Cross((float*)&axis, (const float*)&tmp, (const float*)&r);
                 float effInv = body->invMass + (axis.z * dir.z + axis.y * dir.y + axis.x * dir.x);
-                float k = load * len / (body->mass * effInv * 9.81f);
+                float k = Load() * len / (body->mass * effInv * 9.81f);
                 if (latStick) {
                     latForce = latForce * blendSpeed - (dir.z * lat.z + dir.y * lat.y + dir.x * lat.x) * (1.0f - blendSpeed) * k * DAT_00509418;
                 }
@@ -495,7 +498,7 @@ void Wheel::UpdateForces()
         arm.y = contact.y - body->centre[1];
         arm.z = contact.z - body->centre[2];
         WheelAddTorque(body->torque, FUN_004203e0(F, arm));
-        unk2e4 = load * S->grip;
+        unk2e4 = Load() * S->grip;
     } else {
         unk2f4 = unk2f8 = unk314 = unk310 = unk30c = params.z = torqueB.x = torqueB.y = torqueB.z = unk2e4 = forceA.x = forceA.y = forceA.z = 0.0f;
     }

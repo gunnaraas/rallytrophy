@@ -2601,3 +2601,21 @@ All six stayed where they were; what is left in each is now pinned down:
   gap is eight missing `fxch` (VC6 head-merges the identical arm loads).
 - AIDriver::FUN_0049ffa0: two Length() calls instead of `distance` give the original fcom (87 lines) but +68
   differing bytes: not merged. ParallelShadow::ProjectMeshes: no gain (zero-register `cmp ecx,ebp` open).
+
+## Iteration 135 (2026-12-13): six natural gains, no exact
+
+- Wheel::UpdateForces (Opus): 250 -> 179 lines, 3510 -> 3536 of 3573 bytes. Reading `load` through an inline
+  accessor (now the member Wheel::Load(), all 11 reads) makes VC6 load it before the rest of each expression and
+  hold it in st, as the original does (fld member early, fmul st,st(n), fstp st(0) later): evidence the original read
+  it through an inlined accessor. Also `u = u * u; unk310 = 1.0f - u;` and the stiction `dir = slip` after lq.
+  The agent's one-use FloatBits / BodyMass / BodyInvMass / WheelUnk26c helpers (-> 160 lines) were not merged.
+- ColModel::ColModel: a/c/b and the edge ids read through the existing TR macro (tris[i]) so tris is reloaded as in
+  the original, plus the edge insert as `id = next; e->id = id; ...; next++;`: 279 -> 134 lines.
+- MeshSetLoader::Load: the tint stores through `int* t = (int*)tint.f` stop VC6 forwarding `frames`, so it reloads
+  from this like the original: 257 -> 233 lines, 1202 -> 1210 of 1213 bytes.
+- U40A850Prop::Fn: `Vec3 g(0,0,0); g.y = mass * -14.715f` plus behaviour-neutral swaps from tools/reorder.py:
+  202 -> 193 lines, 2084 -> 2090 of 2098 bytes.
+- ColBody::Collide: VertMask with two returns: 638 -> 623. The agent's `int* te1` (only e[1] hoisted) is steering;
+  without it `pl[3].n = -ax` is worse.
+- std::operator+ 0x408fd0: the 19-byte gap is epilogue cloning caused by the preceding late instance's catch handler
+  (not the body); park it until that instance is understood.

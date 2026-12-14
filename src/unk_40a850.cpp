@@ -75,11 +75,13 @@ inline void SetFi(float* f, int x, float y, int z) { *(int*)&f[0] = x; f[1] = y;
 // (speedSq * k along -dir), integrates/collides/responds, and goes inactive once velocity and its change are below 0.001 or after 30 s.
 // original: FUN_0040a850
 // Merge review 2026-12-09 (insdiff with autojunk off): base 202 lines; do-while Size fix alone 287, + ternary corner updates 246 at 2098 bytes: both worse by line count, NOT merged. Only the ScenePoint operator* retype is kept (byte-identical, 202, original call target).
+// 2026-12-13 (iteration 135, rung 3b, ~150 compiles incl. reorder.py): kept natural: g as `Vec3 g(0,0,0)` after the dt store with `g.y = mass * -14.715f` assigned separately (original stores g.y and reloads it; 392 -> 391 insdiff lines, size 2084 -> 2090), plus reorder.py swaps (hits/time/carList decl order, Shared.minX store after sphere, dir.x/y scaling order): 377 lines, 1667 differing bytes, gap -8. Further reorder round gave 1650 bytes but 385 lines (saved scratch/r2.cpp, not kept). No effect: dropping the Size guard (498 lines, same as do/while), do/while + g (498), `else if` for the final active = 0 (409, -7 bytes), vel copy before the force add (375 lines but copies hoisted above the force stores, wrong order). Open: this/list/i slot ranking (original has them above lo/hi/ax/ay/az), original frame is 4 bytes larger, int-copy register rotation (edx,eax,ecx).
+// Merge review 2026-12-13: kept; `Vec3 g(0,0,0); g.y = mass * -14.715f` read as the natural gravity-vector idiom (the dead g.y zero store is not emitted).
 void U40A850Prop::Fn(int dt)
 {
-    U40A850List* carList = list;
-    time += dt;
     int hits = 0;
+    time += dt;
+    U40A850List* carList = list;
     if (0 < carList->items.Size()) {
         for (int i = 0; i < carList->items.Size(); i++) {
             U40A850Item* it = carList->items[i];
@@ -151,26 +153,27 @@ void U40A850Prop::Fn(int dt)
         USph sp; sp.x = s.x; sp.y = s.y; sp.z = s.z; sp.r = rad;
         U40A850Pool::Shared.v.Erase(U40A850Pool::Shared.v.begin(), U40A850Pool::Shared.v.end());
         U40A850Stage* st = stage;
-        U40A850Pool::Shared.minX = mn.x;
         U40A850Pool::Shared.sphere = &sp;
         U40A850Pool::Shared.maxX = mx.x;
         U40A850Pool::Shared.minY = mn.y;
         U40A850Pool::Shared.minZ = mn.z;
         U40A850Pool::Shared.mode = 0x11;
+        U40A850Pool::Shared.minX = mn.x;
         U40A850Pool::Shared.maxY = mx.y;
         U40A850Pool::Shared.maxZ = mx.z;
         st->Collect(&U40A850Pool::Shared, &sp.x);
 
         U40A850Body* c = body;
         c->dt = (float)dt * 0.001f;
-        Vec3 g(0.0f, c->mass * -14.715f, 0.0f);
+        Vec3 g(0.0f, 0.0f, 0.0f);
+        g.y = c->mass * -14.715f;
         SetFi(c->force, *(int*)&c->force[0], c->force[1] + g.y, *(int*)&c->force[2]);
         Vec3 dir = *(Vec3*)c->vel;
         float speedSq = dir.z * dir.z + dir.y * dir.y + dir.x * dir.x;
         if (speedSq > 0.1f) {
             float invLen = 1.0f / (float)sqrt(dir.x * dir.x + (dir.z * dir.z + dir.y * dir.y));
-            dir.x = invLen * dir.x;
             dir.y = dir.y * invLen;
+            dir.x = invLen * dir.x;
             dir.z = dir.z * invLen;
             ScenePoint r = (*(ScenePoint*)&dir) * -(speedSq * k); // ScenePoint operator* (0x40b0c0); Vec3 and ScenePoint are the original's one vector class
             c->force[0] += r.x;
