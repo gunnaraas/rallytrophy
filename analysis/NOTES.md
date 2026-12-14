@@ -2635,3 +2635,18 @@ All six stayed where they were; what is left in each is now pinned down:
 - Car::FUN_0045cc30: a Spring::Top() accessor in the clamp gives the exact size (3623) but flips the sphere-radius
   sqrt tree (146 lines); Car::UpdateWheelContact: the gap is a hoisted zero register (xor ecx,ecx).
 - Screen1378::Slot3: the -48 bytes are mostly case 1's merged host/not-host Print arms (original keeps them apart).
+
+## Iteration 137 (2026-12-13): Car::FUN_00453940 exact; lever (r) on three more functions
+
+- Car::FUN_00453940 EXACT (Opus follow-up, ~160 compiles; 114 differing -> 0). Natural: part2020/2024 build A and B
+  by member copies after default construction (the copy constructor's stores held the A.x load back). Steering
+  (tagged): basis normalise through an H_V3 view (x, y, z square order; every v[i] spelling gave z,y,x or y,z,x),
+  and a driver-row normalise with a double inv (the original's `fld x; fmul st,st(1)`). New reactor: the function's
+  x87 operand orders (e.g. `steer += noise`) flip with its local-symbol count, so keep its declarations as they are.
+- Lever (r), the shared X87Cross(o, a, b) with the output first, also helped Stage::FUN_00417540 (525 -> 501 lines,
+  AnimCross removed) and RainEffect::Update (474 -> 439, plus lo/hi built in their initialisers -> 433; CROSS macro
+  removed). On RasteriseObject the stores already matched.
+- ParallelShadow::RasteriseObject: `t = (float)half - kTwo` (h no longer feeds t) memory-homes h like the original
+  without volatile: 1371 -> 1372 bytes (= original), 758 -> 38 differing. Left: the At() push/lea position and
+  the mesh / clear-pointer register pair.
+- AIDriver 0x49f1f0 / 0x49d970: thin pass, no change.

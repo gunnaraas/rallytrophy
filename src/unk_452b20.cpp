@@ -625,10 +625,24 @@ inline float H_Ratio(float a, float b)
 // Unit-length scaling of a three-float vector (inline function in the original).
 inline void H_Normalize(float* v)
 {
-    float len = (float)sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
-    v[0] = v[0] * (1.0f / len); v[1] = (1.0f / len) * v[1]; v[2] = (1.0f / len) * v[2];
+    // fakematch: reading the row as x/y/z members (not v[0..2]) makes VC6 sum the squares x, y, z like the original
+    H_V3* p = (H_V3*)v;
+    float len = (float)sqrt(p->x * p->x + p->y * p->y + p->z * p->z);
+    p->x = p->x * (1.0f / len); p->y = (1.0f / len) * p->y; p->z = (1.0f / len) * p->z;
 }
 
+// The same scaling at the driver basis, where the original multiplies x as `fld x; fmul st,st(1)`.
+inline void H_NormalizeDriver(float* v)
+{
+    // fakematch: H_V3 view as in H_Normalize
+    H_V3* p = (H_V3*)v;
+    float len = (float)sqrt(p->x * p->x + p->y * p->y + p->z * p->z);
+    // fakematch: a double inv used for x and narrowed for y/z gives the original's x operand order
+    double inv = 1.0f / len;
+    p->x *= inv;
+    p->y *= (float)inv;
+    p->z *= (float)inv;
+}
 // Same scaling with the squares summed x, z, y (part2020) and z, y, x (part2024).
 inline void H_NormalizeXZY(float* v)
 {
@@ -647,19 +661,12 @@ inline void H_NormalizeZYX(float* v)
     v[0] = v[0] * (1.0f / len); v[1] = (1.0f / len) * v[1]; v[2] = (1.0f / len) * v[2];
 }
 
-// NONMATCHING: RALLYTROPHY 0x453940
-// Logic complete (5010 of 5036 bytes; 3310 differing bytes). The trunk and hood angles now match the target's register
-// Pass 2026-11-13: insdiff lines 489->229, size 5077->4994 (orig 5036): H_Normalize tail as v[0]*(1/len), (1/len)*v[1], (1/len)*v[2] (indicators match; H_Normalize1 keeps inv local for v[0]); part2020/2024 build the difference as block-local H_V3 dir2 = B - A (result written in place, no copy into a function-scope dir); part2020 A first then A.x -= t before A.z. Still differs: A/B frame offsets (orig A=-0x50, B=-0x40 with 4-byte gap; a pad subclass did not help), sum-chain scheduling (mov/faddp order), hood m[9] = -m[6] reload (fstp;fld;fchs), the first Normalize1 extra fld st(0).
-// Re-pass 2026-11-01: sums rewritten in the asm's fadd order (chained temps in H_Normalize/H_Normalize1/lenSq, loc.* dot as z,y,x chain written into loc directly), H_AddPos as fld o; fadd p via a temp, one function-scope H_V3 dir puts the float temps in the original's -0x34 slot (insdiff 362->237 lines); still differs: dir/A/B Vec copy order at the part2020/2024 blocks, normalise tail (fld st(0); fmul mem vs fld mem; fmul st,st(1)), lea/pointer-setup order in H_Cross sites, EH-state init order at 0xd8/0xc8.
-// x87 divides; staged a2/b1 and wrapped-phase locals align the wiper arithmetic schedule. Remaining issues include
-// the 12-byte frame/rotation-local displacement, three inline normalisations, and offset-add operand order.
-// Tried 2026-10-30 night: 336->282 insns via A/B declared B-first and the second dir via a dir2 temp copy (adds the original's extra 12-byte frame slot, but also an extra copy: 5064 vs 5036 bytes); dummy locals, dir-first, loc/d swap, acc/w reorders did nothing; still differs: hole above loc, inlined normalise schedule, x/y order of lenSq.
-// 2026-12-05 (math.h f-wrapper sweep): cosf/sinf/sqrtf/powf over 13 sites (all, singles, greedy): best 3298 -> 3297 bytes but insdiff 229 -> 245; not kept.
-// 2026-12-08 (rung 3): part2020/2024 normalise via H_NormalizeXZY/ZYX (tail now fmul st,st(1) like the original), A copied and A.x -= t before B (fld hoisted after A.x copy): insdiff 364 -> 355 lines, 3298 -> 3297 bytes, size 4994 -> 5002 (orig 5036). Size gap is frame layout: the original frame is 0x11c (ours 0x110); loc sits at -0x64, w at -0x5c, d at -0x88 (disp32 refs, ~27 bytes) with a 20-byte unreferenced hole; a 16-byte pad subclass for A/loc reproduced A=-0x50/B=-0x40 but not the rest (steering, dropped); function-scope dir for the second block adds a copy (+53 bytes). Hood m[9] fstp;fld;fchs reload still open.
-// 2026-12-08 (iteration 85, frame probe): inline-budget probes (1-32 Probe() calls at the start or end) change nothing, so the gap is not expansions. The unwind map (ehmap) puts loc/w/A/B at -0x68/-0x5c/-0x50/-0x40: `w` is a part201c-scope local (not a sibling block that shares A's slot), so the `{ }` around the w block is gone (frame 0x110 -> 0x11c, size 5002 -> 5038, differing 3297 -> 3165); hood `m[9] = s; m[6] = -s` and SetIdentity writing m[4]/m[8] last (original order) reach 5036 bytes / 2680 differing. Still differs: the original loads A.x first and holds `A.x - t` across the A/B copies, loc/w slots swapped (orig loc -0x68, w -0x5c; ours loc -0x5c, w -0x68 after ~20 layouts incl. 16-byte pads on A/B/loc/w and block nesting), hood m[9] = -m[6] reload (fstp;fld;fchs), the first Normalize1 extra fld st(0).
-// 2026-12-09 (iteration 97, rung 1, structural): 2680 -> 752 differing bytes at 5036 (dir row stored per element `q->matrix.m[8] = dir2.x` so VC6 reuses esi=&q->matrix like the original, the cast struct copy took its own lea; A.x -= t after the A/B copies and z stores; `(loc.x * gain1) + keep1 * ...` parentheses; driver `angle` declared before `tmp`), then `w` built in place with wb stored in w.z (the original keeps wb in w.z's slot): loc/w frame slots now the original's (-0x68/-0x5c), size 5032 / 3309 positional bytes but unjunked insdiff 144 -> 78 lines (tools/insdiff.py --norm reads 202 -> 402 only because difflib autojunk misaligns the two part2020/2024 blocks). Size gap fully explained: the hood `m[9] = -m[6]` reload (original +8: fchs;fstp;fld;fchs) and the driver normalise `fld st(0)`/`fstp st(0)` inv copy (ours +4). VC6 forwards the m[6] store in every form tried (pointer, accessor At/operator(), chained `-(m[6] = -s)`, double s, inline SetRotX(c, s), even a volatile read). ~216 normalise expression combos (inv local/CSE, *=, param helper, double): none gives v0 `fld v0; fmul st,st(1)` with v1/v2 CSE style. Left: those two, A.x fld hoisting above the copies (original loads A.x right after its copy), H_Cross pointer-store order.
-// 2026-12-09 (iteration 116, rung 2b): size gap is only the hood m[9]/m[6] reload (-4 net) and the driver normalise copy; H_Cross is an __asm helper, so its pointer-slot order is fixed by the helper. Tried H_Normalize in place of H_Normalize1 at the driver (insdiff 78 -> 80, worse); volatile-member/call-fence/double levers have no handle here (matrix is a local H_Matrix, shared headers off limits). Typed C++ H_Cross (a1*b2-a2*b1 ... stored x,y,z) tried: size 5438, 4266 differing, insdiff 1644 (the original is inline assembler, cf. X87Cross in include/x87_cross.h, so the helper stays). No gain, source unchanged.
-// 2026-12-13 (iteration 136, rung 3b, ~85 compiles): 3309 -> 114 differing bytes at 5036 (size 5032 -> 5036), insdiff --norm 200 -> 71. Natural: the cross product is the shared X87Cross(o, a, b) from x87_cross.h (output first: VC6 evaluates the inline args right to left, so the pointer stores now come b, a, o like the original; H_Cross removed); the normalise squares summed in one expression (fixes the mov/faddp interleave at all three basis sites; the driver now uses H_Normalize, H_Normalize1 removed); trunk/hood write the X rotation rows m[4] = 0, m[5], m[6], m[8] = 0, m[9], m[10] (SetIdentity back to plain order): the m[8] store between m[6] and the hood's `m[9] = -m[6]` stops VC6 forwarding m[6], giving the original fstp/fld/fchs reload; unused `H_V3 dir` dropped. Left: driver normalise v0 is `fld st(0); fmul v0` where the original has `fld v0; fmul st,st(1)` (inv-local forms give v1/v2 the same shape plus fstp st(0); an extra float temp elsewhere also flips it, so it depends on function-wide x87 candidates), and part2020/2024 `A.x -= t` loads A.x after the whole A copy instead of right after A.x's copy (all 90 statement orders swept, implicit/plain copy ctors, accessor X(), operator-=: no gain; a one-use `float ax = A.x - t` before B moves it after A.z only, 49 lines but 5040 bytes).
+// FUNCTION: RALLYTROPHY 0x453940
+// Matches: basis rows normalised through an x/y/z view (square order), the driver row through a double inv (x operand order),
+// and part2020/2024 build A and B by member copies after default construction, so the A.x load is not held behind
+// copy-constructor stores. This function reacts to its local-symbol count: one added or merged local flips the x87
+// operand order of `steer += noise` (and others), so keep the declarations as they are.
+// History: analysis/history/unk_452b20.md
 void Car::FUN_00453940(float k)
 {
     H_Car* V = (H_Car*)this;
@@ -775,7 +782,7 @@ void Car::FUN_00453940(float k)
         basis.m[9] = o->matrix.m[9];
         basis.m[10] = o->matrix.m[10];
         X87Cross(&basis.m[0], &up.x, &basis.m[8]);
-        H_Normalize(&basis.m[0]);
+        H_NormalizeDriver(&basis.m[0]);
         X87Cross(&basis.m[4], &basis.m[8], &basis.m[0]);
         float angle = steer * 1.5707964f;
         H_Matrix tmp;
@@ -935,8 +942,14 @@ scaled:
         }
         if (V->part2020) {
             H_Part* q = V->part2020;
-            H_Vec A(q->pos);
-            H_Vec B(q->pos);
+            H_Vec A;
+            H_Vec B;
+            A.x = q->pos.x;
+            A.y = q->pos.y;
+            A.z = q->pos.z;
+            B.x = q->pos.x;
+            B.y = q->pos.y;
+            B.z = q->pos.z;
             A.z = q->boxMin;
             B.z = q->boxMax;
             A.x -= t;
@@ -953,8 +966,14 @@ scaled:
         }
         if (V->part2024) {
             H_Part* q = V->part2024;
-            H_Vec A(q->pos);
-            H_Vec B(q->pos);
+            H_Vec A;
+            H_Vec B;
+            A.x = q->pos.x;
+            A.y = q->pos.y;
+            A.z = q->pos.z;
+            B.x = q->pos.x;
+            B.y = q->pos.y;
+            B.z = q->pos.z;
             A.z = q->boxMin;
             B.z = q->boxMax;
             A.x -= t;

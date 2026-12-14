@@ -2,6 +2,7 @@
 #include <math.h>
 #include <stdlib.h>
 #include "unk_417540.h"
+#include "x87_cross.h"
 
 extern float DAT_004e1330, DAT_004e1404, DAT_004e1348, DAT_004e1400, DAT_004e13dc;
 extern float DAT_004e13f4, DAT_004e13f8, DAT_004e13fc, DAT_004e138c;
@@ -12,34 +13,6 @@ static __forceinline int RoundF(float v)
     __asm { fld v }
     __asm { fistp r }
     return r;
-}
-
-// cresult = ca x cb, a hand-written x87 block in the original.
-inline void AnimCross(const float* ca, const float* cb, float* cresult)
-{
-    __asm mov ecx, ca
-    __asm mov edx, cb
-    __asm mov eax, cresult
-    __asm fld dword ptr [ecx+4]
-    __asm fmul dword ptr [edx+8]
-    __asm fld dword ptr [ecx+8]
-    __asm fmul dword ptr [edx]
-    __asm fld dword ptr [ecx]
-    __asm fmul dword ptr [edx+4]
-    __asm fld dword ptr [ecx+8]
-    __asm fmul dword ptr [edx+4]
-    __asm fld dword ptr [ecx]
-    __asm fmul dword ptr [edx+8]
-    __asm fld dword ptr [ecx+4]
-    __asm fmul dword ptr [edx]
-    __asm fxch st(2)
-    __asm fsubp st(5), st
-    __asm fsubp st(3), st
-    __asm fsubp st(1), st
-    __asm fxch st(2)
-    __asm fstp dword ptr [eax]
-    __asm fstp dword ptr [eax+4]
-    __asm fstp dword ptr [eax+8]
 }
 
 struct AVec {
@@ -120,6 +93,7 @@ struct V24 {
 // Merge review 2026-12-13: merged all three (2345 -> 2339 bytes, insdiff --norm 320 -> 307 by the merger's count; 312 without ph).
 // ph checked against the original: it also keeps the sum on the FPU, stores it to a float temp and passes the unrounded
 // value to floor; it additionally stores the sum to the member before the call (overwritten after it), which ph lacks.
+// 2026-12-13 (iteration 137, rung 3b, ~6 compiles): the file-local AnimCross block replaced by the shared X87Cross(o, a, b) (output first) at both call kinds (record cross, obj cross x2): insdiff --norm 525 -> 501 lines, size unchanged (2339, 1862 differing bytes). No effect: o2/ov declaration order swapped (503), o3 local for the output (501). Left: same as it.130 (Erase lea/arg hoist, DIR copy, POS.z += order, obj+0x14 int-bit copy at the tail which is a pun and not kept).
 void Stage::FUN_00417540(Player* player, int time, int dt)
 {
     int car = *(int*)((BYTE*)player + 0x28);
@@ -185,7 +159,7 @@ void Stage::FUN_00417540(Player* player, int time, int dt)
             F(0x136c, unsigned int) = idx;
             F(0x1374, int) = 1;
             DIR *= DAT_004e1348 / DIR.Length();
-            AnimCross(up, &F(0x1390, float), &F(0x1384, float));
+            X87Cross(&F(0x1384, float), up, &F(0x1390, float));
             if (F(0x13ec, int) == 1) {
                 int n = F(0x13f0, int);
                 F(0x13f8 + n * 8, unsigned int) = idx;
@@ -301,7 +275,7 @@ tail:
             q = ((AVec*)ov)->z * ((AVec*)ov)->z + q;
             *(AVec*)ov *= DAT_004e1348 / (float)sqrt(q);
             *(AVec*)o2 = *(AVec*)&F(0x1384, float);
-            AnimCross(ov, o2, (float*)(obj + 0x30));
+            X87Cross((float*)(obj + 0x30), ov, o2);
             *(float*)(obj + 0x14) = F(0x1378, float);
             *(float*)(obj + 0x18) = F(0x137c, float);
             *(float*)(obj + 0x1c) = F(0x1380, float);
@@ -312,7 +286,7 @@ tail:
         float* o2 = (float*)(obj + 0x20);
         *(AVec*)ov = DIR;
         *(AVec*)o2 = *(AVec*)&F(0x1384, float);
-        AnimCross(ov, o2, (float*)(obj + 0x30));
+        X87Cross((float*)(obj + 0x30), ov, o2);
         *(float*)(obj + 0x14) = F(0x1378, float);
         *(float*)(obj + 0x18) = F(0x137c, float);
         *(float*)(obj + 0x1c) = F(0x1380, float);

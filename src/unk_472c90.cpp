@@ -239,30 +239,7 @@ inline void Set(ScenePoint& a, const Vec3& b) { Set(a, SP(b)); }
 TriVector::iterator TriVector::Erase(iterator first, iterator last) { return erase(first, last); }
 #pragma auto_inline(on)
 
-#define CROSS() \
-    __asm mov ecx, ca \
-    __asm mov edx, cb \
-    __asm mov eax, cresult \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx] \
-    __asm fxch st(2) \
-    __asm fsubp st(5), st \
-    __asm fsubp st(3), st \
-    __asm fsubp st(1), st \
-    __asm fxch st(2) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+4] \
-    __asm fstp dword ptr [eax+8]
+#include "x87_cross.h"
 
 // File-scope matrix with an empty destructor and no constructor: the identity stores are written inline after the EH state store.
 struct RainMatrix {
@@ -286,6 +263,7 @@ struct RainMatrix {
 // 2026-12-08 rung 2 cont. (~40 compiles): the only [ebp-0x124] reload in the original is `this` re-read for splashSizeOld/New after tri took ebx (register priority tri > this there; ours keeps this in ebx). Plain `float thr = threshold;` before the drop loop gives size 3324 (2749 -> 2408 bytes) but insdiff 651 -> 678 lines and no this spill. No effect: sizes/splashDrawCount locals, s/sv/step declaration moves, qc,qa,qb,qd order, tri->normal/v0..v2 locals, v[0..3] indexing, camera-> instead of fwd->, dropDrawCount local; camera=esi/v=edi roles never flipped.
 // Merge review 2026-12-08: `float thr = threshold;` NOT kept: it reaches 3324 bytes (2408 differing) but insdiff --norm rises 653 -> 680, so the size match is from the frame temp, not the structure. The ScenePoint retype alone is byte-identical (3316/2749, 653) with the original call targets.
 // 2026-12-13 (iteration 124, rung 3b, ~45 compiles): insdiff --norm 762 -> 474 lines (3278 vs 3324 bytes, 2834 differing; bytes rose though lines fell). Natural: lo/hi copied from world.m[12..14] instead of camera->position (fewer camera refs flips camera=esi/v=edi like the original; either Set(lo/hi, camera->position) flips it back, 769), rel.z computed before rel.y (548 -> 540), splash loop as `for (RainSplash* e = s + splashDrawCount; s < e; s++)` (540 -> 474; counted local nsp 510). No effect: sphere.center from world (worse), r declared elsewhere/reference, local self for splashSize*, thr local (596), nearP/farP locals, drop-loop count/pointer forms, reorder.py on the splash setup (worse). Left: the original keeps r=&query.tris in a stack slot and tri in ebx with this spilled in the splash loop (ours keeps this in ebx, tri in edx), vf51 arg temps, CROSS slot reuse of dead param slots.
+// 2026-12-13 (iteration 137, rung 3b, ~50 compiles): insdiff --norm 474 -> 433 lines, 3278 -> 3268 vs 3324 bytes, 2834 -> 2820 differing. Natural: both CROSS() blocks are the shared X87Cross(out, a, b) (macro removed; site 2 direct args alone 474 -> 439, the pointer-store order now matches; site 1 identical either way), lo/hi built with the +-20 in their initialisers (439 -> 433). No effect: ca/cb/cresult declaration order (6 perms, 474/475), fov/near/far locals or int copies (437-443), vf51 hoisted (454), Set(lo/hi, camera->position) (658-671), query stores without lo/hi locals (447), lo/hi after Clear (451), count/index forms of the splash loop (469-726), r/bools/eyeDot declaration moves, tri pick via query.tris/Tris()/size local. Left: this spill [ebp-0x124] with tri in ebx, vf51 args through dead param slots (+22 bytes), lo/hi int copies, Set(pos, ...) and axisA temps (+35/+27 bytes).
 void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, float dt)
 {
     if (DAT_00501428 == 0) {
@@ -326,10 +304,7 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
     qc.x = qc.y = qc.z = 0;
     qd.x = qd.y = qd.z = 0;
     Vec3* fwd = &camera->forward;
-    Vec3* cb = fwd;
-    Vec3* ca = &camera->up;
-    Vec3* cresult = (Vec3*)&right;
-    CROSS();
+    X87Cross(&right.x, &camera->up.x, &camera->forward.x);
     float w = streakWidth;
     qa -= (right * w) * 0.5f;
     qc += (right * w) * 0.5f;
@@ -389,18 +364,12 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
     sphere.center.z = camera->position.z;
     sphere.radius = 20.0f;
     ScenePoint lo, hi;
-    lo.x = world.m[12];
-    lo.y = world.m[13];
-    lo.z = world.m[14];
-    hi.x = world.m[12];
-    hi.y = world.m[13];
-    hi.z = world.m[14];
-    lo.x -= 20.0f;
-    lo.z -= 20.0f;
-    hi.x += 20.0f;
-    lo.y -= 20.0f;
-    hi.y += 20.0f;
-    hi.z += 20.0f;
+    lo.x = world.m[12] - 20.0f;
+    lo.y = world.m[13] - 20.0f;
+    lo.z = world.m[14] - 20.0f;
+    hi.x = world.m[12] + 20.0f;
+    hi.y = world.m[13] + 20.0f;
+    hi.z = world.m[14] + 20.0f;
     Tris()->Clear();
     query.queryKind = 0xf;
     query.queryMin.z = lo.z;
@@ -438,10 +407,7 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
             e.y *= inv;
             e.z *= inv;
             ScenePoint axis;
-            cb = (Vec3*)&e;
-            ca = &tri->normal;
-            cresult = (Vec3*)&axis;
-            CROSS();
+            X87Cross(&axis.x, &tri->normal.x, &e.x);
             float u = (float)(rand() & 0x3ff) * (1.0f / 1024.0f);
             float f1 = 1.0f - u;
             float f2 = (float)(rand() & 0x3ff) * f1 * (1.0f / 1024.0f);
