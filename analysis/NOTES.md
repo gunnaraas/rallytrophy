@@ -2807,3 +2807,16 @@ All six stayed where they were; what is left in each is now pinned down:
 - History only: Wheel::UpdateForces (chain folding moved size away), Stage::FUN_00417540 (~38 compiles, no gain),
   Car::UpdateWheelContact (steered lead 1144/104 at scratchpad leads/steered_UpdateWheelContact_104.cpp),
   AIDriver::FUN_0049c130 (steered lead with one-use double temps and a SetD helper, 539 -> 502 lines).
+
+## Iteration 150 (2026-12-14): U40A850Body::FUN_0041d7d0 size gap -104 -> -5
+
+- U40A850Body::FUN_0041d7d0 0x41d7d0: contact velocity copied as floats then scaled in place through a file-local
+  `Scale(Vec3&, float)` (the original stores v and multiplies from memory), c1 puns to plain float copies, c1
+  record order tri/pt/n/v like c2, typed mat/pos Transform arguments, Mask() in VertMask's two-return form with
+  `c = M0; c &= M1; c &= M2` (one c slot and the original's `and` test): 5917 -> 6016 (6021), 1212 -> 923 lines.
+  Lead: passing &ntris to a real call makes both cull loops count up and reload ntris like the original, so the
+  original's ntris looks address-taken.
+- AIDriver::FUN_0049ffa0: ownFwd/otherFwd copied field by field from Forward(): 1142 -> 1146 (1149), 90 -> 72 lines.
+- StageSoundLoader::LoadSoundFiles: `NpfRec* r = recs + i` (5 uses) removes the +0x20 base bias: 985 -> 812.
+- History/leads only: Car::FUN_004581f0 (one-use ExtendFirst helper rejected; 67 and a volatile 45 lead saved),
+  TraceNodeSweep, std::operator+ (no compiles: emission-order effect, see history).

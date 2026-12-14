@@ -17,6 +17,14 @@ struct BodyTail {                      // contact bookkeeping at the end of a bo
 #define B1(p) ((BodyTail*)(p))
 #define FL(p, o) (*(float*)((char*)(p) + (o)))
 
+// Scales a vector in place.
+static inline void Scale(Vec3& v, float k)
+{
+    v.x *= k;
+    v.y *= k;
+    v.z *= k;
+}
+
 // DOT2: the original chains dot2 z,y,x for the shA edges and x,z,y for the shB edges.
 #define DOT2_ZYX float dot2 = dv.z * Bn[2]; dot2 = dv.y * Bn[1] + dot2; dot2 = dv.x * Bn[0] + dot2;
 #define DOT2_XZY float dot2 = dv.x * Bn[0]; dot2 = dv.z * Bn[2] + dot2; dot2 = dv.y * Bn[1] + dot2;
@@ -24,16 +32,16 @@ struct BodyTail {                      // contact bookkeeping at the end of a bo
     { \
         Vec3 va = ((CPointVel*)this)->PointVel(hit); \
         Vec3 vb = ((CPointVel*)other)->PointVel(hit); \
-        va.x = va.x + v1.x; va.y = va.y + v1.y; va.z = va.z + v1.z; \
-        vb.x = vb.x + v2.x; vb.y = vb.y + v2.y; vb.z = vb.z + v2.z; \
+        va += v1; \
+        vb += v2; \
         Vec3 dv = va; dv.x = va.x - vb.x; dv.y = va.y - vb.y; dv.z = va.z - vb.z; \
         float dot = dv.z * An[2]; dot = dv.y * An[1] + dot; dot = dv.x * An[0] + dot; \
         if (*(unsigned int*)&dot & 0x80000000) { \
-            *(int*)&c1->pt.x = *(int*)&hit.x; *(int*)&c1->pt.y = *(int*)&hit.y; *(int*)&c1->pt.z = *(int*)&hit.z; \
-            c1->n.x = An[0]; c1->n.y = An[1]; c1->n.z = An[2]; \
             c1->tri = A; \
-            *(int*)&c1->v.x = *(int*)&dv.x; *(int*)&c1->v.y = *(int*)&dv.y; *(int*)&c1->v.z = *(int*)&dv.z; \
-            c1->v.x = f1 * c1->v.x; c1->v.y = f1 * c1->v.y; c1->v.z = f1 * c1->v.z; \
+            c1->pt.x = hit.x; c1->pt.y = hit.y; c1->pt.z = hit.z; \
+            c1->n.x = An[0]; c1->n.y = An[1]; c1->n.z = An[2]; \
+            c1->v.x = dv.x; c1->v.y = dv.y; c1->v.z = dv.z; \
+            Scale(c1->v, f1); \
             c1++; \
             B1(this)->cnt = B1(this)->cnt + 1; \
         } \
@@ -45,7 +53,7 @@ struct BodyTail {                      // contact bookkeeping at the end of a bo
                 c2->pt.x = hit.x; c2->pt.y = hit.y; c2->pt.z = hit.z; \
                 c2->n.x = Bn[0]; c2->n.y = Bn[1]; c2->n.z = Bn[2]; \
                 c2->v.x = dv.x; c2->v.y = dv.y; c2->v.z = dv.z; \
-                c2->v.x = f2 * c2->v.x; c2->v.y = f2 * c2->v.y; c2->v.z = f2 * c2->v.z; \
+                Scale(c2->v, f2); \
                 c2++; \
                 B1(other)->cnt = B1(other)->cnt + 1; \
             } \
@@ -132,14 +140,13 @@ struct SphC {
 };
 static inline unsigned int Mask(int* cell, Plane* planes)
 {
-    unsigned int m;
-    if (*cell == 0) {
+    unsigned int m = *cell;
+    if (m == 0) {
         m = FUN_0041ba60((float*)planes, (float*)(cell + 1));
         *cell = m | 0x100;
-    } else {
-        m = *cell & 0x3f;
+        return m;
     }
-    return m;
+    return m & 0x3f;
 }
 // NONMATCHING: RALLYTROPHY 0x41d7d0
 // NONMATCHING: centre-point Xform x87 block (box+0x1c through mat, pos) now inline asm like the original; frame matches; rest (plane build, triangle loop, register/stack allocation) differs (5502 of 6021 bytes, 5419 differing).
@@ -152,6 +159,7 @@ static inline unsigned int Mask(int* cell, Plane* planes)
 // Merge review 2026-12-13: merged only the up-counting cull loop 2 and c2 declared before c1 (natural): 5917 bytes, 4782
 // differing, insdiff --norm 941 -> 908 by the merger's count. The agent's int-bit copies of c2->pt/n (puns) and the mp/pp row
 // pointers were NOT merged (not exact).
+// 2026-12-14 (iteration 150, rung 3b, ~65 compiles): size 5917 -> 6016 of 6021 (-104 -> -5), insdiff --norm 1212 -> 923 lines, differing bytes 4782 -> 4780. Kept (natural): contact velocities copied as floats then scaled in place by a file-local Scale(Vec3&, float) (the original stores v then fmuls it from memory: closes the -18 bytes per c2 record and drops the c1 int puns; c1 pt/v puns removed too, same code), c1 record in the c2 order tri/pt/n/v (c1 stores now as the original), `va += v1` (same code), v1/v2 by Vec3 copy of the typed vel field and Transform(&mat[0][0], pos) (no FL offsets left but 0x130), Mask() in the sibling VertMask two-return form with `c = M0; c &= M1; c &= M2;` (orig: one c slot, `and` test). Alternative (not kept, size farther): `CTri* A = head;` plus c1 declared before c2 (the original computes A, c1, c2 in that order): 6000 bytes, 917 lines, 4461 differing, but `other` then leaves esi during the cull (-27 bytes there). Tried, no gain: `c2->v = dv` / `c2->pt = hit` / `c1->v = dv` struct copies (strength-reduced &c->v IVs, 6085+), int copy of c2->v (Bn takes edi), shB.Init/Test via B->n, no Bn/An locals, a2..a0 declaration order, cnt++ before c2++, mass sum commuted (same code), plane-0 term orders (VC6 still loads the z term first), `(c & M2) == 0` (test instead of and), int Mask. Probe: passing &ntris to a call makes both cull loops count up with ntris reloaded each pass exactly like the original, so the original's ntris looks address-taken/escaped (an inline `int&` helper or a volatile pointer does not do it). Left: cull loops count down, plane d term order, c2 record store schedule, mask result merge (orig converges in eax and stores c after the join), tm/this register roles in the setup.
 int U40A850Body::FUN_0041d7d0(U40A850Body* other, int flag)
 {
     float* bx = (float*)box;
@@ -215,7 +223,7 @@ int U40A850Body::FUN_0041d7d0(U40A850Body* other, int flag)
 
     // cull the other body's triangles against this body's box
     ColModel* om = *B1(other)->model;
-    om->Transform(&FL(other, 0x20), &FL(other, 0x14));
+    om->Transform(&other->mat[0][0], other->pos);
     CTri* tris = (CTri*)om->tris;
     int ntris = om->nTris;
     int i;
@@ -229,10 +237,10 @@ int U40A850Body::FUN_0041d7d0(U40A850Body* other, int flag)
         CTri* t = &tris[i]; i++;
         int near1 = cc.Contains(t->c, t->r);
         if (near1) {
-            unsigned int m0 = Mask(t->v[0], planes);
-            unsigned int m1 = Mask(t->v[1], planes);
-            unsigned int m2 = Mask(t->v[2], planes);
-            if ((m0 & m1 & m2) == 0) {
+            unsigned int c = Mask(t->v[0], planes);
+            c &= Mask(t->v[1], planes);
+            c &= Mask(t->v[2], planes);
+            if (c == 0) {
                 t->next = 0;
                 if (head != 0) {
                     tail->next = t;
@@ -249,18 +257,16 @@ int U40A850Body::FUN_0041d7d0(U40A850Body* other, int flag)
 
     // this body's triangles against the surviving ones
     ColModel* tm = *B1(this)->model;
-    tm->Transform(&FL(this, 0x20), &FL(this, 0x14));
+    tm->Transform(&this->mat[0][0], this->pos);
     tm->ClearInts();
     DAT_00508510.Init();
     CShape shA, shB;
     CContact* c2 = B1(other)->contacts + B1(other)->cnt;
     CContact* c1 = B1(this)->contacts + B1(this)->cnt;
-    Vec3 v1;
-    *(int*)&v1.x = *(int*)&FL(this, 0x1cc); *(int*)&v1.y = *(int*)&FL(this, 0x1d0); *(int*)&v1.z = *(int*)&FL(this, 0x1d4);
+    Vec3 v1 = *(Vec3*)this->vel;
     int hits = 0;
     int gen = 1;
-    Vec3 v2;
-    *(int*)&v2.x = *(int*)&FL(other, 0x1cc); *(int*)&v2.y = *(int*)&FL(other, 0x1d0); *(int*)&v2.z = *(int*)&FL(other, 0x1d4);
+    Vec3 v2 = *(Vec3*)other->vel;
     float f = DAT_004e1348 / (FL(this, 0x130) + FL(other, 0x130));
     float f1 = FL(this, 0x130) * f;
     float f2 = FL(other, 0x130) * f;

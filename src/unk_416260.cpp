@@ -107,6 +107,7 @@ struct SndPath {
 // 2026-12-08 (k1): inline getter Snd() for DAT_0056b0b0 (3 sites, the three-extra-inline-calls lever) closes the size gap: 1822 == 1822 bytes, 807 differing (register swap ebx/ebp unchanged). No effect: decl-order permutations of the 4 int locals, shared zero local, i hoisted, count2 in the loop test, pointer/char* NpfRec steppers (1822/807 or worse), extra zero inits (+4..+8 bytes). NOT MERGED (merge review 2026-12-08): the one-use Snd() accessor is steering in a non-exact function (same ruling as Car::LoadTextures' MaterialOf); keep it as the size lever for when the ebx/ebp swap is solved.
 // 2026-12-09 (rung 2, w6): base without Snd() stays 1837/1822, 814 differing, insdiff --norm 194. Snd() getter would give 1822 size-exact/190 lines (steering, not kept). ~45 compiles, none better than 194: NpfRec cursor forms (r++ in for/body, pointer loop test, recs[i] via AT field, id* local), loop bound via AT(0x24cc) (201), Read straight into the member field (273), phase 2 nested in if(Exists) (1791 bytes, 170 lines but shrinks the frame: f/f2 share a slot, not the original), src via AT(0x24d4)[i] (207), hoisted i/tmp/count, AppendA npos-first, this alias, Vector3/float[3] members, clear-order swap, extra AT(4) read in loop. Left: ebx(this)/ebp(zero,i) swap, NpfRec +0x20 base bias, early-return epilogue.
 // 2026-12-13 (iteration 133, rung 3b, ~42 compiles): indexing the SoundSource array (`src[i]`, AddSource(&src[i])) instead of the src++ stepper fixes the ebx(this)/ebp(i) swap: insdiff --norm 192 -> 116 lines (size 1841/1822, 985 differing bytes: more bytes, far fewer lines). Left: NpfRec +0x20 base bias, early-return path dtor cloned (+30 bytes; nesting phase 2 in if(Exists) gives 92 lines but 1795 bytes, f/f2 share a slot), AppendA loads npos after strlen (original before, len as memory operand), lea-temp rotation in the Read(&local) pushes. No effect: hoisted stage int (worse, takes a register), shared num buffer (1819 bytes, 217 lines), count2 loop test, Read order swap, p/char* NpfRec forms, AppendA operand forms.
+// 2026-12-14 (iteration 150, rung 3b, ~8 compiles): a local `NpfRec* r = recs + i` for the per-record id/Read(+0x14/+0x20) accesses (5 uses, natural) removes the +0x20 base bias: 1838/1822 bytes (was 1841), 812 differing bytes (was 985), insdiff --norm 118 lines (116 before: bias hunk gone, scratch-register hunks shifted). Nesting phase 2 in if(Exists) on top: 94 lines but 1792 bytes (f/f2 share a slot, as before), not kept. No effect: len+ptr in AppendA memcpy. Left: lea/edx scratch rotation in the Read(&local) pushes, AppendA load order, early-return path dtor clone (+30).
 void StageSoundLoader::LoadSoundFiles()
 {
     int idx, count2, ver, magic;
@@ -132,15 +133,16 @@ void StageSoundLoader::LoadSoundFiles()
             NpfRec* recs = new NpfRec[count];
             AT(NpfRec*, 0x24c8) = recs;
             for (int i = 0; i < count; i++) {
+                NpfRec* r = recs + i;
                 for (int j = 0; j < 4; j++) {
                     int tmp;
                     f.Read(&tmp, 4);
-                    recs[i].id[j] = (char)tmp;
+                    r->id[j] = (char)tmp;
                     if (tmp != -1)
                         DAT_0056b0b0->LoadSpeech(tmp);
                 }
-                f.Read((char*)&recs[i] + 0x14, 0xc);
-                f.Read((char*)&recs[i] + 0x20, 0xc);
+                f.Read((char*)r + 0x14, 0xc);
+                f.Read((char*)r + 0x20, 0xc);
             }
         }
         f.Close();
