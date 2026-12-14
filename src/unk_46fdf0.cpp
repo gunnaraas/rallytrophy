@@ -900,6 +900,7 @@ inline WORD EmitVertex(WORD vi, ShadowVertex* src)
 // Merge review 2026-12-09: the `((ShadowMeshNodeRaw*)node)->Size()` cast (1788 = size, insdiff 227) stays rejected as a pun of the typed node; merged the typed ternary `count = node->meshes.begin() ? node->meshes.end() - node->meshes.begin() : 0` with `for (i = 0; ...)` and `WORD i0` / idx[1], idx[2] re-reads: 1785 bytes, insdiff 279 -> 234.
 // 2026-12-09 (iteration 120, rung 3b, ~120 compiles): 1785 -> 1791 bytes (orig 1788), insdiff --norm 234 -> 201, 1126 -> 1110 differing. Kept (all natural): face indexed `f = &table->faces[i][j]` instead of f++ (1126 -> 1041; the original keeps f in a slot, cp in ebp), `g_shadowVertexCount++` before `g_shadowVertexOut++` in EmitVertex (234 -> 215), EmitVertex takes the WORD vertex index (`and reg,0xffff` before the remap lookup like the original; 215 -> 201). Not helped: volatile Count/Base/Out (header probes: 1768-1955 bytes, 211-543 insdiff), all 48 spellings of the v0 plane sum (VC6 canonicalises; accumulated `q = a; q = b + q;` gives the original x,y,z order but the x/y operand order inside terms stays swapped, 238), cp declared late / for-init comma / cp from f per iteration, f/cp/idx fully indexed, `count : i` / default-i-then-override / separate zero var (push ebp not reproduced), unsigned/int i0, post-increment Base. Left: loop head (original keeps zero in ebp for At(0), the begin test and the i store; ours pushes literals), plane operand order for x/y terms, counter groups (original reloads the second counter after the first store).
 // 2026-12-13 (iteration 134, rung 3b, ~40 compiles, nothing kept): original structure read from its listing: i lives in a slot, count in another (the zero register ebp is only the shared constant), inner loop is f += 0x20 / cp += 8 floats / idx += 3 with nf itself counted down (`dec`/jne) and cp = f+0x18 set after the nf test. Tried: `for (; i < count; ...)` without the i = 0 reset (A: zero in a register for At(0)/count slot like the original, 1781 bytes, 1021 diff but insdiff 211 vs 201, so not kept; with `unsigned z = i; At(z)` 203/1022, steered, in scratch/steered_z_A.cpp), f++/cp += 8 with j or nf counted down (nf>0, nf!=0, cp in for-init, nv/nf/cp declaration orders: 1787 bytes, 1092 diff, insdiff 222-232), count else-arm `: i` / if forms, obj->faceTable read in the loop, int types, all 6 EmitVertex counter orders (201-273). Left: original compares begin against the zero register (`cmp ecx,ebp`; ours `test`), register map (original obj edi, list esi, i slot, nf esi, cp ebp), counter groups.
+// 2026-12-14 (iteration 145, rung 3b, ~48 compiles): kept (natural): index stores as `g_shadowIndexOut[0..2] = n0..n2; g_shadowIndexOut += 3;` 1791 -> 1787 bytes (orig 1788), 1110 -> 1095 differing, insdiff --norm 201 -> 203 (size/bytes closer, lines flat). Not kept: `for (; i < count; ...)` zero-register form (1781, 1021 diff, 211 lines; i/zero lands in edi and obj in ebx vs original ebp/edi: zero var out-ranks obj), z/At(0)/ml-pointer/table-first/count if-forms and `!begin ? 0 :` / const / int count / `list` pointer for begin (CSE'd back to edi; original keeps begin in a slot): 1777-1791, no gain; n[3] array and inline `*out++ = EmitVertex()` worse (1804). Left: loop-head register map, begin slot, EmitVertex tails.
 void ParallelShadow::ProjectMeshes(ShadowCaster* obj)
 {
     unsigned i = 0;
@@ -960,9 +961,10 @@ void ParallelShadow::ProjectMeshes(ShadowCaster* obj)
             n0 = EmitVertex(i0, v0);
             n1 = EmitVertex(idx[1], v1);
             n2 = EmitVertex(idx[2], v2);
-            *g_shadowIndexOut++ = n0;
-            *g_shadowIndexOut++ = n1;
-            *g_shadowIndexOut++ = n2;
+            g_shadowIndexOut[0] = n0;
+            g_shadowIndexOut[1] = n1;
+            g_shadowIndexOut[2] = n2;
+            g_shadowIndexOut += 3;
             g_shadowTriangleCount++;
     skip:;
         }

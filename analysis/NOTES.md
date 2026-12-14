@@ -2740,3 +2740,18 @@ All six stayed where they were; what is left in each is now pinned down:
 - Car::UpdateWheelContact: inline surfaceType read (572 -> 569). Rejected: accumulated `comp` (changes float
   association; the original computes depth + ((dist + radius) - local.y)).
 - FUN_004abf30: not merged (its line gain needed `total` dropped; the original computes total; bytes 772 -> 864).
+
+## Iteration 145 (2026-12-14): Car::FUN_0045cc30 137 -> 88 lines (natural retype)
+
+- Car::FUN_0045cc30 0x45cc30: file-local W7_Wheel pos/local/normal and W7_Car::hitNormal retyped from float
+  triples to ScenePoint, with struct copies (`ScenePoint qp(w->local)`, `w->normal = v->hitNormal[i]`): VC6 then bases
+  the wheel and normal induction pointers at .z like the original; `u.y -= v->rideHeight - rr` (member reload).
+  3613 -> 3614 (3623), 1152 -> 838 differing, 137 -> 88 lines. Lead: UpdateWheelContact has the same .z-base symptom
+  (its W6 hitNormal is float[4][3]); try the same retype there. The iteration-122 reload clamp on top reaches 3625
+  (+2, 93 lines): only the sqrt tree then differs, and it flips with unrelated edits.
+- ParallelShadow::ProjectMeshes: indexed stores plus one pointer advance: 1791 -> 1787 (1788), 1110 -> 1095.
+- ShadowUpdater::Update: redundant (double) casts in atan2 dropped (304 -> 300 lines).
+- MeshSetLoader::Load: a biased-pointer (v + 5, v[-4..0]) form with a redundant guard reaches 33 bytes and a one-use
+  append temp 12; both steering, saved as leads, not merged.
+- History lines only: FUN_004ac920 (loop-head pad / src-y slot swap), CityLight::Render (the -sn temp takes the dead
+  device parameter slot; the original gives it a frame slot: the whole 8-byte gap).

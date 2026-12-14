@@ -683,9 +683,9 @@ class W7_Wheel {
 public:
     void Reset();                      // 0x46c6b0
     BYTE unk0[0x14];
-    float posX, posY, posZ;            // 0x14
+    ScenePoint pos;                    // 0x14
     BYTE unk20[0x124 - 0x20];
-    float localX, localY, localZ;      // 0x124
+    ScenePoint local;                  // 0x124
     BYTE unk130[0x260 - 0x130];
     float distance;                    // 0x260
     BYTE unk264[0x27c - 0x264];
@@ -694,7 +694,7 @@ public:
     int contact;                       // 0x298
     BYTE unk29c[0x2b0 - 0x29c];
     BYTE* surface;                     // 0x2b0
-    float normalX, normalY, normalZ;   // 0x2b4
+    ScenePoint normal;                 // 0x2b4
     float grip0, grip1;                // 0x2c0
     BYTE unk2c8[0x328 - 0x2c8];
     float f328;                        // 0x328
@@ -776,10 +776,6 @@ inline float W7_PassFloat(float v)
 {
     return v;
 }
-
-struct W7_V3 {
-    float x, y, z;
-};
 
 struct W7_Stage {
     BYTE unk0[0x24c];
@@ -950,7 +946,7 @@ struct W7_Car {
     BYTE unk14f8[4];
     W7_Stage* stage;                   // 0x14fc
     BYTE unk1500[0x1e04 - 0x1500];
-    W7_V3 hitNormal[4];                // 0x1e04
+    ScenePoint hitNormal[4];           // 0x1e04
     int z1e34[4];                      // 0x1e34
     int wheelSurface[4];               // 0x1e44
     Vec3 hitA[4];                      // 0x1e54
@@ -1779,6 +1775,7 @@ void Car::SetupBrakes()
 // Merge review 2026-12-09: merged without the one-use W7_Spring::Top() accessor and the one-use W7_Length helper (steering; W7_Length alone changes nothing) and with `rr = tyreRadius; rr *= W7_kTyreScale` (the workspace file had a `/ 2.2222222f` probe). Kept: ScenePoint retype (original call targets), field-wise qp, rh order: 3613 bytes, insdiff 141 -> 137. Lead: the Top() recompute is +8 bytes toward the size if the function ever goes exact.
 // 2026-12-09 (iteration 122, rung 3b, ~65 compiles): no kept change (3613 bytes, insdiff 137, 1152 differing, as before). Size lever FOUND, not kept: the spring clamp as `float top = v->spring[i].top; if (f > w->localY - top) { top = v->spring[i].top; f = w->localY - top; }` (a second read of the member, or a separate `float top2` local, in the then-branch) reproduces the original's `fld top; fld localY; fsub st,st(1); fld f; fcompp` compare and the then-branch reload exactly and moves the size to 3623 = original (+10), but insdiff rises 137 -> 146 because the sphere-radius sqrt hunk (x*x+y*y+z*z tree, fld st(2)/fmulp st(3) vs fxch) then changes shape for no visible reason (any variant that reloads `top` triggers it; unused locals/declaration scope of the local do not). Lead: find what keeps that sqrt tree in the original's shape while the clamp reloads (steering, would need // fakematch: and exactness). Tried, no gain: a volatile W7_Spring::top (file-local twin; single read through a local changes nothing, double read = 3617/151), the clamp as ternary/negated/double top/g/g-first forms (3613-3621, 149-159), z1354 loop forms (down-count, own j scope, before/after z1374), moving z20a8/z20b8 after the loop, swapping v1408 and k1414 (the scheduler emits the same bytes for any source order of those stores; the original keeps v1408 before k1414 and the loop setup after z20ac), qp built field-wise with y = localY + rr (size -12, no gain), a/rr declaration order and function-scope declarations.
 // 2026-12-13 (iteration 136, rung 3b, ~25 compiles): no kept change (3613, insdiff 137, 1152 differing). Spring clamp as the NATURAL form `if (f > w->localY - sp.Top()) f = w->localY - sp.Top();` with a file-local W7_Spring::Top() member accessor (lever q, header change would be Spring::Top()) reaches 3623 = original size but insdiff 146 (2082 differing bytes): the same sqrt-tree change as iteration 122. Not fixed by: SquaredLength replaced by a helper summing in any of 4 orders (all identical: sums are canonicalised), a ScenePoint difference local with accumulated/double sums (149), `double dd` (146), `r += margin` / `margin + sqrt` forms (146), top/bottom declaration swap (146). W7_Wheel::LocalY() accessor at all three localY reads (152) or only the g/lower read (137, no change); W7_Spring::Rest() accessor for `a` (146). Lead: the sqrt hunk flips with any reload of `top` in the clamp, so it is a function-wide x87 allocation effect, not local to the sphere code.
+// 2026-12-14 (iteration 145, rung 3b, ~85 compiles): 3613 -> 3614 bytes (orig 3623), insdiff --norm 137 -> 88 lines, 1152 -> 838 differing bytes. Kept (natural types): W7_Wheel pos/local as ScenePoint members (`ScenePoint qp(w->local)`, `ScenePoint u(w->pos)`) rebase the wheel IV at local.z like the original (edi=&localZ) and make u re-read pos.y after the `pos.y = f` store; hitNormal[4] and W7_Wheel::normal as ScenePoint with `w->normal = v->hitNormal[i]` rebase the normal IV at .z ([esi-8]/[eax-8]); `u.y -= v->rideHeight - rr` (orig fld [rideHeight], not rh); `len` declared before qp (after wp: EH order wp, qp). The spring-top reload clamp now costs only the sqrt hunk: on top of this it is 3625 bytes (+2: one fxch in the sqrt tree), insdiff 93; the sqrt tree flips with unrelated loop edits (wheel retype alone flips it bad, the hitNormal retype flips it back; not local counts, names, statement splits or sqrt spellings). Left: sqrt tree vs reload, top store schedule (v1408/z20ac after the z1354 rep stos setup), query-box store order, `dir *= k` fmul/push interleave in loops 1-3, qp int loads before `fstp a`. Lead: UpdateWheelContact has the same .z IV symptom; its hitNormal is float[4][3] (W6 view): a ScenePoint retype may help there too.
 void Car::FUN_0045cc30(StartPosition* start, void* world)
 {
     W7_Car* v = (W7_Car*)this;
@@ -1883,7 +1880,7 @@ void Car::FUN_0045cc30(StartPosition* start, void* world)
         for (i = 0; i < 4; i++) {
             Vec3 wp;
             {
-                const float* point = &v->wheel[i].localX;
+                const float* point = &v->wheel[i].local.x;
                 float* result = (float*)&wp;
                 const float* matrix = (const float*)&body->right;
                 W7_TRANSFORM();
@@ -1944,7 +1941,7 @@ void Car::FUN_0045cc30(StartPosition* start, void* world)
             body->fwd.y = rear - front;
             body->right.y = 0;
             body->right.z = 0;
-            body->fwd.z = v->wheel[0].posZ - v->wheel[2].posZ;
+            body->fwd.z = v->wheel[0].pos.z - v->wheel[2].pos.z;
             W7_Normalize(a);
             float* dst = &body->up.x;
             W7_CROSS();
@@ -1957,7 +1954,7 @@ void Car::FUN_0045cc30(StartPosition* start, void* world)
     for (i = 0; i < 4; i++) {
         Vec3 wp;
         {
-            const float* point = &v->wheel[i].localX;
+            const float* point = &v->wheel[i].local.x;
             const float* matrix = (const float*)&body->right;
             float* result = (float*)&wp;
             W7_TRANSFORM();
@@ -1988,8 +1985,8 @@ void Car::FUN_0045cc30(StartPosition* start, void* world)
         float a = v->spring[i].rest + v->rideHeight;
         float rh = v->rideHeight;
         Vec3 wp;
-        Vec3 qp(w->localX, w->localY, w->localZ);
         float len = a + W7_kOne;
+        ScenePoint qp(w->local);
         qp.y += rr;
         {
             const float* point = (const float*)&qp;
@@ -2022,12 +2019,12 @@ void Car::FUN_0045cc30(StartPosition* start, void* world)
             if (e < 0.0f)
                 e = 0.0f;
         }
-        float f = w->localY - e;
+        float f = w->local.y - e;
         float top = v->spring[i].top;
-        float g = w->localY - top;
+        float g = w->local.y - top;
         if (f > g)
             f = g;
-        v->spring[i].lower = w->localY - f;
+        v->spring[i].lower = w->local.y - f;
         v->spring[i].lowerRate = 0;
         v->hitNormal[i].x = 0;
         v->hitNormal[i].z = 0;
@@ -2040,10 +2037,10 @@ void Car::FUN_0045cc30(StartPosition* start, void* world)
         v->wheelSurface[i] = 0;
         v->z1e34[i] = 0;
         v->skid[i].Expire();
-        w->posY = f;
+        w->pos.y = f;
         if (w->contact) {
-            Vec3 u(w->posX, w->posY, w->posZ);
-            u.y -= rh - rr;
+            ScenePoint u(w->pos);
+            u.y -= v->rideHeight - rr;
             {
                 const float* trans = (const float*)&v->body->pos;
                 const float* matrix = (const float*)&v->body->right;
@@ -2055,9 +2052,7 @@ void Car::FUN_0045cc30(StartPosition* start, void* world)
                 w->contact = 0;
             } else {
                 int s = v->stage->surfaceType[v->wheelSurface[i]];
-                w->normalX = v->hitNormal[i].x;
-                w->normalY = v->hitNormal[i].y;
-                w->normalZ = v->hitNormal[i].z;
+                w->normal = v->hitNormal[i];
                 w->surface = (BYTE*)((W7_Block*)this + s + 0x5a);
                 w->f328 = W7_PassFloat(v->stage->value[v->wheelSurface[i]]);
                 const W7_Pair* pr = &v->stage->pair[v->wheelSurface[i]];

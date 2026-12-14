@@ -30,6 +30,7 @@ static __forceinline float Dot3(const float* t, const float* r) { return t[2] * 
 // Merge review 2026-12-09: `double zl = z / len; double xl = x / len;` are one-use temps (steering, not exact) and
 // differing bytes rose 1125 -> 1143; NOT merged, source unchanged.
 // 2026-12-13 (iteration 134, rung 3b, ~45 compiles): natural: f4 before f8 (original order), `unsigned i = 0` hoisted above the clip scaling (original loads meshes.begin there), mA/mT/mO/mP pointer locals hoisted out of the asm block to just before len (interleave with sqrt like the original): 1125 -> 1107 differing bytes, 1714 -> 1723 size, insdiff 314 -> 304. Variant with the pointer locals before `float z` gives 979 bytes but 317 insdiff lines (scratch/vG.cpp). No gain: sqrtf len, named zl/xl, atan2(z/(double)len, ...) (300 lines but 1194 bytes), z*z+x*x term orders (normalised), accumulated-sum test/len, double z, cm-based cam reads, p[12..14] store order. Left: len spilled to a float temp (original fdiv mem), z int-copy scheduled before fld x, EH/frame 0x224, Xform asm block.
+// 2026-12-14 (iteration 145, rung 3b, ~22 compiles): natural: atan2(z / len, x / len) without the redundant (double) casts (insdiff 304 -> 300, size 1723 same, differing 1107 -> 1109). No gain: double len, sqrtf len, z / (double)len (1725 bytes, 308 lines), z*z+x*x term orders, z/x declaration order, extra initialised int locals (reactor, 309), double ang, n != 0 loop test (307), meshes.size() without cast, one-use aliases of z. Left as in iteration 134.
 void ShadowUpdater::Update(ShadowBody* body, ShadowBody* cam, const float* centre, float radius)
 {
     Mat4Local invBody, invCam, prod, invProd;
@@ -65,7 +66,7 @@ void ShadowUpdater::Update(ShadowBody* body, ShadowBody* cam, const float* centr
     float* mO = &w.x;
     const float* mP = centre;
     float len = (float)sqrt(x * x + z * z);
-    float ang = (float)((atan2((double)(z / len), (double)(x / len)) + DAT_004e2a20) * DAT_004e2a18);
+    float ang = (float)((atan2(z / len, x / len) + DAT_004e2a20) * DAT_004e2a18);
 
     {
         __asm {
