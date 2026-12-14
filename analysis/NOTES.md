@@ -2835,3 +2835,16 @@ All six stayed where they were; what is left in each is now pinned down:
 - ShadowUpdater::Update: mesh loop walks an iterator next to `i` (begin loaded before the clip scaling as the
   original): 1109 -> 1098. Rejected: angle written back into z (slot reuse).
 - History only: CarRain::CarRain, FUN_004ac920 (the +5 is one y-loop edi restore), Screen1378::Slot3.
+
+## Iteration 152 (2026-12-14): Stage::Stage gap -20 -> -6, 908 -> 617 lines
+
+- Stage::Stage 0x40c9b0: SetStart(StStart&, x, y, z) for the 7 start positions, StPathLate's _Tidy stores in
+  res/len/ptr order, ScenePoint copies for the sign/checkpoint positions, an StMix(const int*) constructor (EH
+  state store after the copies), the grid block on the typed stage.h members (vec164/vec170/vec188/unk194/unk198),
+  appends through std::char_traits<char>::length/copy/assign as <xstring> does: 8636 -> 8650 (8656), 5199 -> 5131,
+  908 -> 617 lines, frame 0x258 = original.
+- Car::FUN_0045cc30: Erase(q->first, q->last) through q, query bounds stored in struct order: 838 -> 824.
+- CarObject::CarObject: parameter copies reordered (VC6 emits a group of independent stores last-first; the
+  original's f/g/c and e/d loads now match): 8636 -> 8622.
+- History only: WindowRain::WindowRain, CityLight::Render, ParallelShadow::Prepare (plane-0 operand ranking lead:
+  reference counts of DAT_00509500 vs c).
