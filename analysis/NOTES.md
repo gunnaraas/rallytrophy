@@ -2797,3 +2797,13 @@ All six stayed where they were; what is left in each is now pinned down:
   into s->axisA (drops a temp + copy the original likely has; size moved 24 bytes away).
 - History only: StageGrid::Build (add eax,-4 vs sub eax,4 at GridInsert), U40A850Prop::Fn (pun drag form rejected),
   ColBody::Collide (asymmetric e1 hoist rejected).
+
+## Iteration 149 (2026-12-14): Car::ProcessContacts 365 -> 344; RespBody::Respond size closed
+
+- Car::ProcessContacts 0x459910: rear zone through `const HitVec& p = r->pos` (cursor based on pos.x as the
+  original), wheel-2 k split at the same association, `wp` copy before the Steer() read, HitBody/HitPart::Mesh(i)
+  accessors: 365 -> 344. Rejected at merge: one `mesh` variable reused for body/trunk/hood (slot sharing, 322).
+- RespBody::Respond 0x41ef60: posS/negS declared after limit/c: 3295 -> 3319 = original, 2721 -> 2696.
+- History only: Wheel::UpdateForces (chain folding moved size away), Stage::FUN_00417540 (~38 compiles, no gain),
+  Car::UpdateWheelContact (steered lead 1144/104 at scratchpad leads/steered_UpdateWheelContact_104.cpp),
+  AIDriver::FUN_0049c130 (steered lead with one-use double temps and a SetD helper, 539 -> 502 lines).
