@@ -2666,3 +2666,14 @@ All six stayed where they were; what is left in each is now pinned down:
   and the At() push/lea position are still open (38 bytes).
 - Poll (8 bytes), FUN_004b3470 (16; lead 6), MenuScreen2A8 0x42a210 (38): no change. Poll's back-edge order did not
   move with any single added local; MenuScreen's `and ecx,0xff` needs the GetCaps pointer live past the e4 store.
+
+## Iteration 139 (2026-12-13): TriClosest4b exact; lever (s) sweeps inert elsewhere
+
+- TriClosest4b 0x4b3800 EXACT (Opus, ~290 compiles). Natural: Eberly's own variables (separate det, t as fT, the
+  test `s + t <= det`, tmp0/tmp1 for the `d + b` / `e + b` sums that used to reuse t) give t fewer counted references,
+  so s ranks first and takes the dead 0x40 parameter slot (t takes 0x44, shared with tmp0: no new frame slot);
+  `float inv = (float)(1.0 / det)`; fresh locals for each out partial sum (AddOut now takes the inputs by value).
+  Steering (tagged): the two `s = 0` groups differ in their e >= 0 store order, and the three `t = 1` leaves use three
+  bracketings of one sum; together they reproduce the original's tail merging.
+- Lever (s) sweeps (N = 1..12 initialised unused locals, several positions) changed nothing in T_56b0b4::Poll,
+  AIDriver::FUN_0049f1f0, FUN_004b3470 or MenuScreen2A8::FUN_0042a210: byte-identical output for every N.
