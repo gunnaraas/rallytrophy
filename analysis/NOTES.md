@@ -2677,3 +2677,17 @@ All six stayed where they were; what is left in each is now pinned down:
   bracketings of one sum; together they reproduce the original's tail merging.
 - Lever (s) sweeps (N = 1..12 initialised unused locals, several positions) changed nothing in T_56b0b4::Poll,
   AIDriver::FUN_0049f1f0, FUN_004b3470 or MenuScreen2A8::FUN_0042a210: byte-identical output for every N.
+
+## Iteration 140 (2026-12-13): six small-gap functions; no change
+
+- No code merged; history lines only. Findings:
+  - ParallelShadow::RasteriseObject (38): the e1/e2 slot order follows the counted-reference total, not lifetime
+    (e1 +1 -> original; tie -> ours; e1 +2 / e2 +1 -> original). No code-free e1 reference exists in the body (no
+    branch before e1 for lever o), so it looks unreachable without new code.
+  - T_56b0b0::Update (60): steered lead at 2 bytes (one-use copies of m[3][c] in InvertRigid; left: the first y term's
+    operand order), saved as leads/sound_update_499f80_2bytes.cpp.
+  - SweepSphereEdge (83): `float t = 0.0f;` before dd makes the first ~25 instructions exact but schedules the t store
+    early; the original has an instruction-free early node that shifts the schedule while t's store stays late.
+  - ServiceMenu::Init (25), FUN_004ad1d0 (21): every spelling canonicalises to the same hunk; levers s/t inert.
+  - FUN_004a7d30 (55): the original computes the FPU control word in one hand-written inline-asm block (2026-12-05
+    finding); waits on the asm-counting question.

@@ -100,6 +100,7 @@ static __forceinline void AddTailInline(ObjectList<SoundSource*>& list, SoundSou
 // and x's first two terms load m[3][c] first in the original (fld m32; fmul m02), ours the row element; the 12 x operand /
 // += / x+t spellings, all 6 y/z/x computation orders x 2 store orders, a float* view, Dot3(row, row) helpers (1301 bytes),
 // direct m_view code, early row-0 reads and `Matrix&`/`Vector3&` locals do not move either.
+// 2026-12-13 (iteration 140, rung 3b, ~110 compiles): stays 1298/60/8 lines. Best steered variant (60 -> 2 differing bytes, insdiff --norm 0 lines; only the first y term's fld/fmul operand order m[3][2]/m[1][2] is swapped): InvertRigid with one-use temps for the translation, `float t2y = m[3][2]` before y (used only in y's first term) and `float t2x = m[3][2], t1x, t0x` before x (x terms as m[0][c] * t_c). Temps in x alone: 52/6 lines; in z or all three or shared at the top: worse (1290 bytes). Unused initialised locals have no effect. Operand swaps, double/const/ref/pointer temps, a temp on the row element m[1][2] (35 bytes, hoist returns), all 6 compute x 6 store orders: no gain. Saved as scratch/v102.cpp in the workspace. Lead: the temps only matter by turning the first fld into a late load; the remaining swap needs the y first term loaded row-first while scheduled late.
 void T_56b0b0::Update()
 {
     if (m_disabled) {
