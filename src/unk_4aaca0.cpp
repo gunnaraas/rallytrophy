@@ -8,6 +8,14 @@
 // PTR_s_Out_of_memory_0050216c everything measured identical (all exact functions exact, same bytes); with the single
 // static `outOfMemory` (AStr takes `const char* const&`): FUN_004ab910 53 -> 51 differing bytes (insdiff --norm 8 -> 4:
 // the edi/esi string-pointer swap is gone), FUN_004abf30 478 -> 474 (110 -> 102), ConvertImageFormat 335 -> 331 lines.
+// 2026-12-14 (iteration 161, TU question): the former unk_4acd60.cpp functions at 0x4acd60 Downsample, 0x4ad110 Blit and 0x4ad1d0 FUN_004ad1d0 were appended
+// (their file kept only WrappedGlyphFont::PrintWrapped 0x4aa690, which lies inside the font TU unk_4aa430 and is not part of this range).
+// Evidence: 0x4ac920+1080 -> 0x4acd60 and 0x4acd60..0x4ade40 are contiguous with no unaccounted bytes; the "Trying to downsample..." literal 0x5021b4 (used at 0x4ad02e)
+// follows "Bitmap not loaded" 0x5021a0 with no gap and ends at 0x5021e8, where the next used block starts (vertexbuffer messages of 0x4ae4b0); no function of
+// 0x4acd60..0x4ade40 touches any other .data address; Downsample calls only this module (0x4ab910, ConvertImageFormat 0x4ab010). Weak points: the literals are COMDATs
+// (ordering in the PE is not first-use order, so adjacency alone cannot exclude a data-less TU in between) and 0x4ad1d0 (OBB overlap test, called from game code
+// 0x40a967/0x458637/0x481f0c/0x48f5b4) has no data reference at all, so its membership rests on contiguity only. Merged: every exact function stays exact, the NONMATCHING
+// sizes and insdiff --norm counts are unchanged (ConvertImageFormat 1241 bytes/333 lines, FUN_004ab910 51/6, FUN_004abf30 474/104, FUN_004ac920 886/6, FUN_004ad1d0 21/8).
 #include <string.h>
 #include <string>
 #include <stdexcept>
@@ -15,14 +23,21 @@
 #include "unk_4aaca0.h"
 #include "unk_4ab010.h"
 #include "unk_4ab910.h"
+#include <math.h>
+#include "unk_4acd60.h"
+#include "unk_481390.h"
 
 // File-static in the original TU (0x50216c): an extern pointer gives the strlen copy the other register.
 // 2026-12-14 merge review: adopted. This resolves the open outOfMemory question (NOTES iteration 85 / 155): the earlier objection was that a second file-static in a separate file is a different object; in the merged TU there is one static, it resolves to 0x50216c (reloccheck 0 definite), and the original's references to it all come from this TU.
+// 2026-12-14 merge review (iteration 161): adopted Downsample 0x4acd60 (uses the pool string 0x5021b4) and Blit 0x4ad110 (image code, contiguous); FUN_004ad1d0 (an OBB overlap test called from game code, no data references: contiguity only) and its BoxWorldPoint helper stay in src/unk_4acd60.cpp with PrintWrapped. All bytes identical to before.
 static const char* outOfMemory = "Out of memory";
 extern "C" void __cdecl fun_004bd000(void* p);
 extern "C" void* __cdecl fun_004c1276(int bytes);
 extern "C" int __cdecl fun_004aac50(int fmt);
 extern "C" unsigned int* __fastcall fun_004ab910(VidImage* p);
+struct CvtTwin { void Conv(unsigned fmt); };
+#pragma comment(linker, "/alternatename:?Conv@CvtTwin@@QAEXI@Z=?ConvertImageFormat@@YIXPAUImgW5@@HI@Z")
+extern float DAT_004e138c;
 
 // FUNCTION: RALLYTROPHY 0x4aaca0
 VidImage* VidImage::Init0()
@@ -624,4 +639,86 @@ void __fastcall FUN_004ac920(ImgW5* img, int edx, unsigned int width, unsigned i
     img->width=width; img->height=height; img->stride=width*4; img->bpp=32; img->bytesPerPixel=4;
     if (format!=0xffffffff) { ((ImageOps*)img)->Convert(format); return; }
     ((ImageOps*)img)->Convert(oldFormat);
+}
+
+struct TX { unsigned char b, g, r, a; };
+// FUNCTION: RALLYTROPHY 0x4acd60
+// Texel bytes via a plain struct (no Color EH state); output row cursor walks in the for-increment; ConvertImageFormat called through a thiscall twin so no edx is set.
+void BitmapOps::Downsample(int xShift, int yShift, int outputFormat)
+{
+    int shift = xShift + yShift;
+    if (shift != 0) {
+        int w = *(volatile int*)&width >> xShift;
+        int h = height >> yShift;
+        int pw = 1;
+        while (pw < width) pw <<= 1;
+        int ph = 1;
+        while (ph < height) ph <<= 1;
+        if (pw != width || ph != height)
+            throw std::logic_error(std::string("Trying to downsample bitmap which isn't power of 2."));
+        int oldFormat = format;
+        unsigned* src;
+        if (bpp != 4) {
+            src = fun_004ab910(this);
+            fun_004bd000(data);
+        } else src = (unsigned*)data;
+        fun_004bd000(palette);
+        format = 7;
+        unsigned* dst = (unsigned*)fun_004c1276(h * w * 4);
+        data = (unsigned char*)dst;
+        palette = 0;
+        unsigned* cur = dst;
+        int y, x;
+        int dx = 1 << xShift;
+        int dy = 1 << yShift;
+        for (y = 0; y < h; cur += w, ++y) {
+            int top = y << yShift;
+            unsigned* out = cur;
+            int bottom = top + dy;
+            for (x = 0; x < w; ++x) {
+                int left = x << xShift;
+                unsigned b = 0, g = 0, r = 0, a = 0;
+                int right = left + dx;
+                unsigned* row = src + width * top;
+                for (int yy = top; yy < bottom; ++yy) {
+                    for (int xx = left; xx < right; ++xx) {
+                        TX pixel; *(unsigned*)&pixel = row[xx];
+                        b += (unsigned)pixel.b;
+                        g += (unsigned)pixel.g;
+                        r += (unsigned)pixel.r;
+                        a += (unsigned)pixel.a;
+                    }
+                    row += width;
+                }
+                *out++ = ((((r >> shift) & 255) | ((a >> shift) << 8)) << 8 |
+                          ((g >> shift) & 255)) << 8 | ((b >> shift) & 255);
+            }
+        }
+        fun_004bd000(src);
+        pitch = w * 4;
+        width = w;
+        height = h;
+        bits = 32;
+        bpp = 4;
+        if (outputFormat != -1) ((CvtTwin*)this)->Conv(outputFormat);
+        else ((CvtTwin*)this)->Conv(oldFormat);
+    }
+}
+
+// Copies a w x h pixel rectangle from source into this image; does nothing when the formats differ.
+// FUNCTION: RALLYTROPHY 0x4ad110
+void BitmapOps::Blit(VidImage* source, int x, int y, int sourceX, int sourceY, int w, int h)
+{
+    if (format != source->format) {
+        return;
+    }
+    int sourcePitch = source->pitch;
+    unsigned char* src = source->data + sourceX * source->bpp + sourceY * sourcePitch;
+    unsigned char* dst = data + x * bpp + y * pitch;
+    int rowBytes = w * bpp;
+    for (int row = 0; row < h; row++) {
+        memcpy(dst, src, rowBytes);
+        dst += pitch;
+        src += sourcePitch;
+    }
 }

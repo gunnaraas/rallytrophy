@@ -2967,3 +2967,14 @@ All six stayed where they were; what is left in each is now pinned down:
   Size call, this=esi/list=edi): 1667 -> 1657, size 2090 -> 2074 (further from 2098; the for-guard was padding).
 - Rejected: WindowRain accumulator spelling of u1/v1 (steering, lever c).
 - No gain: CityLight::Render, CarObject::CarObject.
+
+## Iteration 161 (2026-12-14)
+
+- Image TU extended: Downsample 0x4acd60 (uses the pool string 0x5021b4) and Blit 0x4ad110 moved into
+  src/unk_4aaca0.cpp; FUN_004ad1d0 (OBB test called from game code, contiguity only) stays in src/unk_4acd60.cpp with
+  PrintWrapped. Bytes identical.
+- Natural gains: Screen1378::Slot3 C4_AppendEos written like std::string::append (Grow/Eos on len + length):
+  size 4955 -> 5008 of 5003, insdiff 885 -> 787; Stage 0x417540 sph declared at first use + AnimVec(x,y,z) ctor for
+  `down` (EH state order as the original): insdiff 501 -> 469; ShadowUpdater uu/vv temps folded (1098 -> 1096).
+- Rejected: RaceSession first/startPending hoist (the original keeps them in each arm).
+- From now on rounds are 3 Sonnet agents (~25 compiles), paced by the 5-hour usage window (user request).

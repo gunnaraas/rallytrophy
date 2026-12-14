@@ -45,7 +45,7 @@ struct AVec {
 
 // Locals of the update are Vec3-like objects with an empty destructor (cleanup states 0-8 in the original) and
 // the hit sphere is a 16-byte object of the same kind; the direction scale returns a plain AVec (no state).
-struct AnimVec : AVec { ~AnimVec() {} AnimVec& operator=(const AVec& v) { x = v.x; y = v.y; z = v.z; return *this; } };
+struct AnimVec : AVec { AnimVec() {} AnimVec(float x_, float y_, float z_) { x = x_; y = y_; z = z_; } ~AnimVec() {} AnimVec& operator=(const AVec& v) { x = v.x; y = v.y; z = v.z; return *this; } };
 struct AnimSphere { float x, y, z, r; ~AnimSphere() {} };
 struct AnimDir { AVec Scale(float k) const; };          // 0x40b0c0 (Vec3::operator*(float)), hidden POD result
 struct AnimTrace {                                      // the hit collector at Stage + 0x13b8 (AnimalTrace layout)
@@ -95,6 +95,7 @@ struct V24 {
 // value to floor; it additionally stores the sum to the member before the call (overwritten after it), which ph lacks.
 // 2026-12-13 (iteration 137, rung 3b, ~6 compiles): the file-local AnimCross block replaced by the shared X87Cross(o, a, b) (output first) at both call kinds (record cross, obj cross x2): insdiff --norm 525 -> 501 lines, size unchanged (2339, 1862 differing bytes). No effect: o2/ov declaration order swapped (503), o3 local for the output (501). Left: same as it.130 (Erase lea/arg hoist, DIR copy, POS.z += order, obj+0x14 int-bit copy at the tail which is a pun and not kept).
 // 2026-12-14 (iteration 149, rung 3b, ~38 compiles, no change kept: 2339 bytes, insdiff --norm 501): no effect (identical 501): r0 index forms (idx*0x24+base, int r0, flag temp), flag-test address spellings in the scan loop, px/pz decl order, extra initialised locals (lever s, 1-3), F244 compare spellings (VC6 normalises), trace pointer after Erase args, trace->mode/sphere store position, rate store after dv.z, dv.z/hi/lo statement order. Worse: r instead of r0 (510), REC(idx)[8] float test (539), `rate`/`f4` as double (523), e244 local/reference (507/515), `trace->lo = lo` struct copies (539), b2 inlined (519), rate as int copy (520), member-first ph forms: `F13a0 = ph = ...` adds the original's pre-floor member store but +12 bytes (2351, 504), `F13a0 += ...` (511). Left unchanged: original keeps rate in an int-copied slot and dv at ebp-0x44 (ours -0x40), compares `fld f4; fcomp F244` (ours reversed), Erase lea/arg hoist, DIR copy via lea eax.
+// 2026-12-14 (iteration 161, rung 3b, ~35 compiles, insdiff --norm 501 -> 469 lines, 2339 bytes unchanged, orig 2332, 1862 -> 1861 differing): kept (natural): `AnimSphere sph;` declared at its first use after the lo/hi arithmetic (EH state 3 store now lands right before the Erase call as in the original, 501 -> 481), and `AnimVec down(0, DAT*DAT, 0)` built by a Vec3(x,y,z) constructor so its stores precede the state-8 store (481 -> 469). Steered variant not kept: SetColour(*(float*)&F(0x13a0, int)) gives the original's `mov eax,[mem]; push eax` argument (469 -> 458, 2336 bytes) but mixes int/float spellings of one member. No effect or worse: sph store order r,y,z,x; `AVec* dir` local for the DIR copy (copy fuses, 2316 bytes, 505 lines); a/b both copied before the y adds (524); up declared before `DIR *=` or before the cross (475); AVec up; down.x = down.z = 0; f4 <= F244 branch order (VC6 normalises); px/pz decl swap (px/pz still take a fresh slot: frame 0x9c vs 0x90, the original shares them with n2); float stores for the 0x139c/0x13a0 zeros (495); o2 as three float stores (463 lines but +8 bytes: fld/fstp instead of int copies); obj+0x14 as AVec copy from POS (2245 bytes, re-bases). Left: frame layout (px/pz slots, a/b rank, down vs n1/lo rank), Erase lea/arg hoist, DIR copy through eax, mov edi,1 CSE, SetColour argument load.
 void Stage::FUN_00417540(Player* player, int time, int dt)
 {
     int car = *(int*)((BYTE*)player + 0x28);
@@ -215,7 +216,6 @@ tail:
 
         AnimVec lo;
         AnimVec hi;
-        AnimSphere sph;                // x y z radius
         lo.x = POS.x - DAT_004e13dc;
         int py = *(int*)&POS.y;
         int pz = *(int*)&POS.z;
@@ -231,6 +231,7 @@ tail:
         hi.x += DAT_004e13dc;
         hi.y += rad;
         hi.z += DAT_004e13dc;
+        AnimSphere sph;                // x y z radius
         *(int*)&sph.x = px;
         *(int*)&sph.y = py;
         *(int*)&sph.z = pz;
@@ -258,10 +259,7 @@ tail:
         b += ((AnimDir*)&DIR)->Scale(*(float*)(obj + 0xa8));
         AnimVec n1;
         AnimVec n2;
-        AnimVec down;
-        down.y = DAT_004e13f8 * DAT_004e13fc;
-        down.x = 0.0f;
-        down.z = 0.0f;
+        AnimVec down(0.0f, DAT_004e13f8 * DAT_004e13fc, 0.0f);
         float h1 = ((AnimalTrace*)trace)->Cast(0.1f, &a.x, &down.x, &n1.x, 0);
         float h2 = ((AnimalTrace*)trace)->Cast(0.1f, &b.x, &down.x, &n2.x, 0);
         ((AnimalPart*)F(0x13a4, int))->SetColour(F(0x13a0, float));
