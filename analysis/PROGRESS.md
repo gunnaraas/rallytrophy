@@ -33,6 +33,7 @@ file (queue and log), and leaves `python3 -I tools/match.py` fully passing.
 ## Log
 
 - 2026-12-12 daily checkpoint (overdue: the loop was paused 2026-12-09 to 2026-12-12): 2002 -> 2006 / 79 of 2085 (96.2%, +4 since the 2026-12-09 checkpoint, iterations 115-122), DIFF 0 / COMPILE FAILED 0, reloccheck 0 definite in MATCH functions. Exact: Config::ParseString, SpecialsMask, T_56b0b0::ReleaseSample, NetRace::ServiceNetwork. Best lever: register ranking by source reference counts (an extra or missing reference decides which variable gets a register; 2 of the 4 exact), plus near-miss follow-ups from saved steered variants (2 of the 4). Large natural gains: Screen1378::Slot3 1394 -> 885 insdiff lines, StageScreen::Layout size-exact, AIDriver 0x49d970 245 -> 100. PR #96 merged; the loop continues on loop-20261213.
+- 2026-12-13 (loop iteration 134, 1 Opus + 5 Sonnet): StageScreen::Layout 0x421fa0 exact; natural gains in CityLight::Render (66 -> 42), ShadowUpdater::Update (314 -> 304), U40A850Body 0x41fc60 (402 -> 392).
 - 2026-12-13 (loop iteration 133, 1 Opus + 5 Sonnet): no new exact; natural gains in ViewManager 0x456b10 (269 -> 185 lines), StageSoundLoader (192 -> 116), TraceNodeSweep (123 -> 111), RespBody::Respond (684 -> 655).
 - 2026-12-13 (loop iteration 132, 1 Opus + 5 Sonnet): no new exact; leads saved for Stage::Stage, MenuScreen2A8, RasteriseObject.
 - 2026-12-13 (loop iteration 131, 2 Opus + 4 Sonnet): Poll 18 -> 8 bytes with a behaviour fix (case 11 reads x, not an uninitialised local); Car::PhysicsStep 51 -> 34.

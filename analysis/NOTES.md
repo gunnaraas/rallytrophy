@@ -2584,3 +2584,20 @@ All six stayed where they were; what is left in each is now pinned down:
   a fourth hidden Vec3 return temp (frame 0xc larger).
 - TriClosest4b: the s/t slots are swapped by web count (24 t defs vs 19 s); needs a code-neutral +1 s reference.
 - CarRain::CarRain: ours hoists `new CarDrop[count]` above the member stores; the original keeps it after them.
+
+## Iteration 134 (2026-12-13): StageScreen::Layout exact; four natural gains
+
+- StageScreen::Layout 0x421fa0 EXACT (Opus, ~22 compiles; 2313 differing -> 0). Natural: float ia/ib copies instead
+  of int puns, m_game->rankText instead of a raw offset, the avail Print through the cached `text`, KTitleX/KTitleY
+  constants (the original has a second 54.0f pool entry). Steering (tagged): the `one = (1, 1)` stores written in
+  both arms of the colour select, and one r4 counter shared by both row loops (lever o).
+  New lever (p): a store in a loop's single tail can be hoisted out of the loop as invariant; writing it in both arms
+  of a branch keeps it in the loop, and VC6 cross-jumps the identical arms back into one tail afterwards.
+- CityLight::Render: FlareUV takes `const float& s` plus an explicit `ms`, caller `nsn = -sn`: 66 -> 42 lines
+  (1750 -> 1759 of 1767 bytes). The by-value form reproduces the first call's `fst A; fstp B` exactly.
+- ShadowUpdater::Update: f4 before f8, `unsigned i` declared above the clip scaling, asm operand locals hoisted
+  before len: 314 -> 304 lines, 1714 -> 1723 of 1750 bytes.
+- U40A850Body::FUN_0041fc60: `F(this, 0x240) < spd * inv` and the Bits() helper in loop 1: 402 -> 392. The -17 byte
+  gap is eight missing `fxch` (VC6 head-merges the identical arm loads).
+- AIDriver::FUN_0049ffa0: two Length() calls instead of `distance` give the original fcom (87 lines) but +68
+  differing bytes: not merged. ParallelShadow::ProjectMeshes: no gain (zero-register `cmp ecx,ebp` open).

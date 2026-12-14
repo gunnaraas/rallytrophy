@@ -29,6 +29,7 @@ static __forceinline float Dot3(const float* t, const float* r) { return t[2] * 
 // 2026-12-09 (iteration 121, rung 3b): ang from named double zl = z/len, xl = x/len (x87-stack doubles): insdiff 174 -> 160, size 1714 -> 1715, differing 1125 -> 1143 (kept: natural, closer in size/structure). No gain: float zl/xl, sqrtf len, double len, double x/z (x double gives fcompp, original fcomp mem), decl order invAxes/clip/q (slots ignore it; original slot order has invAxes below invCam, ours swapped; ref-count nudges on invCam/invAxes did nothing), g1..g4 as volatile locals / outer-scope g2,g4 / separate uu,vv / accumulated sums / statement reorders (VC6 forwards every single-use g into the u/v trees; the original spills g2,g4 to temps, which with len and the z copy explains the 16 extra frame bytes 0x224 vs 0x214, still unexplained).
 // Merge review 2026-12-09: `double zl = z / len; double xl = x / len;` are one-use temps (steering, not exact) and
 // differing bytes rose 1125 -> 1143; NOT merged, source unchanged.
+// 2026-12-13 (iteration 134, rung 3b, ~45 compiles): natural: f4 before f8 (original order), `unsigned i = 0` hoisted above the clip scaling (original loads meshes.begin there), mA/mT/mO/mP pointer locals hoisted out of the asm block to just before len (interleave with sqrt like the original): 1125 -> 1107 differing bytes, 1714 -> 1723 size, insdiff 314 -> 304. Variant with the pointer locals before `float z` gives 979 bytes but 317 insdiff lines (scratch/vG.cpp). No gain: sqrtf len, named zl/xl, atan2(z/(double)len, ...) (300 lines but 1194 bytes), z*z+x*x term orders (normalised), accumulated-sum test/len, double z, cm-based cam reads, p[12..14] store order. Left: len spilled to a float temp (original fdiv mem), z int-copy scheduled before fld x, EH/frame 0x224, Xform asm block.
 void ShadowUpdater::Update(ShadowBody* body, ShadowBody* cam, const float* centre, float radius)
 {
     Mat4Local invBody, invCam, prod, invProd;
@@ -58,15 +59,15 @@ void ShadowUpdater::Update(ShadowBody* body, ShadowBody* cam, const float* centr
         x = cam->matB[4];
         z = cam->matB[6];
     }
+    V3E w;
+    float* mA = body->matA;
+    float* mT = body->pos;
+    float* mO = &w.x;
+    const float* mP = centre;
     float len = (float)sqrt(x * x + z * z);
     float ang = (float)((atan2((double)(z / len), (double)(x / len)) + DAT_004e2a20) * DAT_004e2a18);
 
-    V3E w;
     {
-        float* mA = body->matA;
-        float* mT = body->pos;
-        float* mO = &w.x;
-        const float* mP = centre;
         __asm {
             mov ecx, mP
             mov edx, mA
@@ -158,6 +159,7 @@ void ShadowUpdater::Update(ShadowBody* body, ShadowBody* cam, const float* centr
     for (int j = 0; j < 16; j++)
         q.m[j] = clip.m[j];
     float* cl = clip.m;
+    unsigned i = 0;
     cl[0] = cl[0] * k * DAT_004e138c;
     cl[1] = cl[1] * k;
     cl[4] = cl[4] * k * DAT_004e138c;
@@ -172,9 +174,9 @@ void ShadowUpdater::Update(ShadowBody* body, ShadowBody* cam, const float* centr
     q.m[5] = q.m[5] * DAT_004e1be8;
     q.m[8] = q.m[8] * DAT_004e1e88;
     q.m[9] = q.m[9] * DAT_004e1be8;
-    float f8 = DAT_004e138c - cl[13];
     float f4 = cl[12] + ang;
-    for (unsigned i = 0; i < (unsigned)meshes.size(); i++) {
+    float f8 = DAT_004e138c - cl[13];
+    for (; i < (unsigned)meshes.size(); i++) {
         ShadowMesh* m = meshes[i];
         ShadowVertex* v = m->verts;
         for (int n = m->count; n > 0; n--) {
