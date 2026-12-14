@@ -12,6 +12,7 @@
 #include "unk_4766d0.h"
 #include "unk_46d830.h"
 #include "unk_46d720.h"
+#include "x87_cross.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -418,12 +419,10 @@ struct H_Matrix {
     void SetIdentity()
     {
         m[1] = m[2] = m[3] = 0.0f;
-        m[6] = m[7] = 0.0f;
-        m[9] = m[11] = 0.0f;
+        m[4] = m[6] = m[7] = 0.0f;
+        m[8] = m[9] = m[11] = 0.0f;
         m[12] = m[13] = m[14] = 0.0f;
         m[0] = m[5] = m[10] = m[15] = 1.0f;
-        m[4] = 0.0f;
-        m[8] = 0.0f;
     }
     void FromAxisAngle(const Vec3* axis, float angle); // 0x4b5760
     void Concat(const H_Matrix* other);                // 0x4b55e0 (thiscall, ret 4)
@@ -602,37 +601,6 @@ struct H_Car {
     int replayMode;                    // 0x1befc
 };
 
-// Cross product *dst = *a x *b as a hand-written x87 block (inline assembler in the original; the pointers live in
-// stack locals).
-inline void H_Cross(const float* a, const float* b, float* dst)
-{
-    __asm {
-        mov ecx, a
-        mov edx, b
-        mov eax, dst
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+8]
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx]
-        fld dword ptr [ecx]
-        fmul dword ptr [edx+4]
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+4]
-        fld dword ptr [ecx]
-        fmul dword ptr [edx+8]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx]
-        fxch st(2)
-        fsubp st(5), st
-        fsubp st(3), st
-        fsubp st(1), st
-        fxch st(2)
-        fstp dword ptr [eax]
-        fstp dword ptr [eax+4]
-        fstp dword ptr [eax+8]
-    }
-}
-
 // Adds the offset to a position (inline function with pointer arguments in the original).
 inline void H_AddPos(H_Vec* p, const Vec3* o)
 {
@@ -657,19 +625,8 @@ inline float H_Ratio(float a, float b)
 // Unit-length scaling of a three-float vector (inline function in the original).
 inline void H_Normalize(float* v)
 {
-    float s = v[0] * v[0];
-    s = s + v[1] * v[1];
-    s = s + v[2] * v[2];
-    float len = (float)sqrt(s);
+    float len = (float)sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
     v[0] = v[0] * (1.0f / len); v[1] = (1.0f / len) * v[1]; v[2] = (1.0f / len) * v[2];
-}
-inline void H_Normalize1(float* v)
-{
-    float s = v[0] * v[0];
-    s = s + v[1] * v[1];
-    s = s + v[2] * v[2];
-    float len = (float)sqrt(s);
-    float inv = 1.0f / len; v[0] = v[0] * inv; v[1] = (1.0f / len) * v[1]; v[2] = (1.0f / len) * v[2];
 }
 
 // Same scaling with the squares summed x, z, y (part2020) and z, y, x (part2024).
@@ -702,10 +659,10 @@ inline void H_NormalizeZYX(float* v)
 // 2026-12-08 (iteration 85, frame probe): inline-budget probes (1-32 Probe() calls at the start or end) change nothing, so the gap is not expansions. The unwind map (ehmap) puts loc/w/A/B at -0x68/-0x5c/-0x50/-0x40: `w` is a part201c-scope local (not a sibling block that shares A's slot), so the `{ }` around the w block is gone (frame 0x110 -> 0x11c, size 5002 -> 5038, differing 3297 -> 3165); hood `m[9] = s; m[6] = -s` and SetIdentity writing m[4]/m[8] last (original order) reach 5036 bytes / 2680 differing. Still differs: the original loads A.x first and holds `A.x - t` across the A/B copies, loc/w slots swapped (orig loc -0x68, w -0x5c; ours loc -0x5c, w -0x68 after ~20 layouts incl. 16-byte pads on A/B/loc/w and block nesting), hood m[9] = -m[6] reload (fstp;fld;fchs), the first Normalize1 extra fld st(0).
 // 2026-12-09 (iteration 97, rung 1, structural): 2680 -> 752 differing bytes at 5036 (dir row stored per element `q->matrix.m[8] = dir2.x` so VC6 reuses esi=&q->matrix like the original, the cast struct copy took its own lea; A.x -= t after the A/B copies and z stores; `(loc.x * gain1) + keep1 * ...` parentheses; driver `angle` declared before `tmp`), then `w` built in place with wb stored in w.z (the original keeps wb in w.z's slot): loc/w frame slots now the original's (-0x68/-0x5c), size 5032 / 3309 positional bytes but unjunked insdiff 144 -> 78 lines (tools/insdiff.py --norm reads 202 -> 402 only because difflib autojunk misaligns the two part2020/2024 blocks). Size gap fully explained: the hood `m[9] = -m[6]` reload (original +8: fchs;fstp;fld;fchs) and the driver normalise `fld st(0)`/`fstp st(0)` inv copy (ours +4). VC6 forwards the m[6] store in every form tried (pointer, accessor At/operator(), chained `-(m[6] = -s)`, double s, inline SetRotX(c, s), even a volatile read). ~216 normalise expression combos (inv local/CSE, *=, param helper, double): none gives v0 `fld v0; fmul st,st(1)` with v1/v2 CSE style. Left: those two, A.x fld hoisting above the copies (original loads A.x right after its copy), H_Cross pointer-store order.
 // 2026-12-09 (iteration 116, rung 2b): size gap is only the hood m[9]/m[6] reload (-4 net) and the driver normalise copy; H_Cross is an __asm helper, so its pointer-slot order is fixed by the helper. Tried H_Normalize in place of H_Normalize1 at the driver (insdiff 78 -> 80, worse); volatile-member/call-fence/double levers have no handle here (matrix is a local H_Matrix, shared headers off limits). Typed C++ H_Cross (a1*b2-a2*b1 ... stored x,y,z) tried: size 5438, 4266 differing, insdiff 1644 (the original is inline assembler, cf. X87Cross in include/x87_cross.h, so the helper stays). No gain, source unchanged.
+// 2026-12-13 (iteration 136, rung 3b, ~85 compiles): 3309 -> 114 differing bytes at 5036 (size 5032 -> 5036), insdiff --norm 200 -> 71. Natural: the cross product is the shared X87Cross(o, a, b) from x87_cross.h (output first: VC6 evaluates the inline args right to left, so the pointer stores now come b, a, o like the original; H_Cross removed); the normalise squares summed in one expression (fixes the mov/faddp interleave at all three basis sites; the driver now uses H_Normalize, H_Normalize1 removed); trunk/hood write the X rotation rows m[4] = 0, m[5], m[6], m[8] = 0, m[9], m[10] (SetIdentity back to plain order): the m[8] store between m[6] and the hood's `m[9] = -m[6]` stops VC6 forwarding m[6], giving the original fstp/fld/fchs reload; unused `H_V3 dir` dropped. Left: driver normalise v0 is `fld st(0); fmul v0` where the original has `fld v0; fmul st,st(1)` (inv-local forms give v1/v2 the same shape plus fstp st(0); an extra float temp elsewhere also flips it, so it depends on function-wide x87 candidates), and part2020/2024 `A.x -= t` loads A.x after the whole A copy instead of right after A.x's copy (all 90 statement orders swept, implicit/plain copy ctors, accessor X(), operator-=: no gain; a one-use `float ax = A.x - t` before B moves it after A.z only, 49 lines but 5040 bytes).
 void Car::FUN_00453940(float k)
 {
     H_Car* V = (H_Car*)this;
-    H_V3 dir;
     if (V->wiperOn && V->wiper) {
         float t = V->wiperPhase + V->wiperPhase;
         if (!(t < 1.0f)) {
@@ -755,8 +712,10 @@ void Car::FUN_00453940(float k)
         m.SetIdentity();
         float c = (float)cos(angle);
         float s = (float)sin(angle);
+        m.m[4] = 0.0f;
         m.m[5] = c;
         m.m[6] = s;
+        m.m[8] = 0.0f;
         m.m[9] = -s;
         m.m[10] = c;
         V->trunk->matrix.Multiply(&V->trunkMatrix, &m);
@@ -768,9 +727,11 @@ void Car::FUN_00453940(float k)
         m.SetIdentity();
         float c = (float)cos(angle);
         float s = (float)sin(angle);
+        m.m[4] = 0.0f;
         m.m[5] = c;
-        m.m[9] = s;
         m.m[6] = -s;
+        m.m[8] = 0.0f;
+        m.m[9] = -m.m[6];
         m.m[10] = c;
         V->hood->matrix.Multiply(&V->hoodMatrix, &m);
     }
@@ -813,9 +774,9 @@ void Car::FUN_00453940(float k)
         basis.m[8] = o->matrix.m[8];
         basis.m[9] = o->matrix.m[9];
         basis.m[10] = o->matrix.m[10];
-        H_Cross(&up.x, &basis.m[8], &basis.m[0]);
-        H_Normalize1(&basis.m[0]);
-        H_Cross(&basis.m[8], &basis.m[0], &basis.m[4]);
+        X87Cross(&basis.m[0], &up.x, &basis.m[8]);
+        H_Normalize(&basis.m[0]);
+        X87Cross(&basis.m[4], &basis.m[8], &basis.m[0]);
         float angle = steer * 1.5707964f;
         H_Matrix tmp;
         tmp.FromAxisAngle(&fwd, angle);
@@ -830,9 +791,9 @@ void Car::FUN_00453940(float k)
         basis.m[8] = V->vec2068.x;
         basis.m[9] = V->vec2068.y;
         basis.m[10] = V->vec2068.z;
-        H_Cross(&up.x, &basis.m[8], &basis.m[0]);
+        X87Cross(&basis.m[0], &up.x, &basis.m[8]);
         H_Normalize(&basis.m[0]);
-        H_Cross(&basis.m[8], &basis.m[0], &basis.m[4]);
+        X87Cross(&basis.m[4], &basis.m[8], &basis.m[0]);
         float r = ((H_Drive*)((BYTE*)this + 0xdb8))->GetSmoothedRpm() / V->rpmScale;
         if (r > 1.0f) {
             r = 1.0f;
@@ -846,9 +807,9 @@ void Car::FUN_00453940(float k)
         basis.m[8] = V->vec205c.x;
         basis.m[9] = V->vec205c.y;
         basis.m[10] = V->vec205c.z;
-        H_Cross(&up.x, &basis.m[8], &basis.m[0]);
+        X87Cross(&basis.m[0], &up.x, &basis.m[8]);
         H_Normalize(&basis.m[0]);
-        H_Cross(&basis.m[8], &basis.m[0], &basis.m[4]);
+        X87Cross(&basis.m[4], &basis.m[8], &basis.m[0]);
         float r = V->body->vel.Length() * 3.6f / V->speedScale;
         if (r > 1.0f) {
             r = 1.0f;
@@ -985,8 +946,8 @@ scaled:
             q->matrix.m[8] = dir2.x;
             q->matrix.m[9] = dir2.y;
             q->matrix.m[10] = dir2.z;
-            H_Cross(&up.x, &dir2.x, &q->matrix.m[0]);
-            H_Cross(&dir2.x, &V->part2020->matrix.m[0], &V->part2020->matrix.m[4]);
+            X87Cross(&q->matrix.m[0], &up.x, &dir2.x);
+            X87Cross(&V->part2020->matrix.m[4], &dir2.x, &V->part2020->matrix.m[0]);
             V->part2020->pos.z = V->part2020->pos.z - loc.z * 0.008f;
             H_AddPos(&V->part2020->pos, &V->iniOffset);
         }
@@ -1003,8 +964,8 @@ scaled:
             q->matrix.m[8] = dir2.x;
             q->matrix.m[9] = dir2.y;
             q->matrix.m[10] = dir2.z;
-            H_Cross(&up.x, &dir2.x, &q->matrix.m[0]);
-            H_Cross(&dir2.x, &V->part2024->matrix.m[0], &V->part2024->matrix.m[4]);
+            X87Cross(&q->matrix.m[0], &up.x, &dir2.x);
+            X87Cross(&V->part2024->matrix.m[4], &dir2.x, &V->part2024->matrix.m[0]);
             V->part2024->pos.z = V->part2024->pos.z - loc.z * 0.008f;
             H_AddPos(&V->part2024->pos, &V->iniOffset);
         }
@@ -1017,11 +978,11 @@ scaled:
         w.y = inv;
         w.z = inv * w.z;
         H_Matrix tmp;
-        H_Cross(&w.x, &fwd.x, &tmp.m[0]);
+        X87Cross(&tmp.m[0], &w.x, &fwd.x);
         tmp.m[4] = w.x;
         tmp.m[5] = w.y;
         tmp.m[6] = w.z;
-        H_Cross(&tmp.m[0], &tmp.m[4], &tmp.m[8]);
+        X87Cross(&tmp.m[8], &tmp.m[0], &tmp.m[4]);
         float angle = V->steer * -0.2617994f;
         p->matrix.FromAxisAngle(&up, angle);
         p->matrix.Concat(&tmp);

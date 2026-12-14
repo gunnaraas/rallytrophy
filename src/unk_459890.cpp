@@ -300,6 +300,7 @@ void Car::AddContact(Vec3* a, Vec3* b, float strength)
 // 2026-12-09 (iteration 98, structural method, ~60 compiles + 60-permutation sweep): insdiff --norm 426 -> 199 lines, 2810 -> 1740 differing, 3711 -> 3703 (orig 3722). Levers: dropped the `recs` pointer local (v->rec[i] indexing, also for the trunk/hood loops), At(0) for the body mesh through a fresh v->body read, f0a4 through a fresh v->body read, and the transform pointer declarations in mat, trans, centreP, in, out order (body slot now -0x48 as in the original). Calls audit: DentMeshList::At/DentMesh::Dent/ContactView::ApplyWheel are names only (same 0x4a6800/0x4b9830/0x45a7a0 targets). No effect: !count / cnt local / merged early-out, InvertRigid taking the pos pointer, copy-construct of PartMatrix, dy forms, reading body via local or v->body for the other uses. Left: centre-address CSE temp is at -0x4c in ours vs -0x98 (deepest) in the original, early-out zero in eax not ecx, trunk/hood PartMatrix copy loads hoisted above the rep movs, wheel loop spills.
 // Merge review 2026-12-09: the agent's one-use `HitBody* b2 = v->body` temp (199 lines, 1740) is steering; merged the plain `v->body->meshes.At(0)` (203 lines, 1743 differing, 3703 bytes; base 426 / 2810 / 3711).
 // 2026-12-09 (iteration 119, rung 3b, ~45 compiles): no kept change (base 203 insdiff lines, 3703/3722). Tried: volatile count (all uses: 463 lines; loop 1 only: 197 but moves the loop-entry load, steering); Rec() accessor/while-loop/shared i for the first-loop count load (no effect, VC6 hoists the int load over the float stores; the original keeps it after them); InvertRigid with a pos pointer or tz local, Pos()/Mat() accessors, stores inside the helper (fld tz stays hoisted above the rep movs, original loads it after the m12/m13 stores); trunk/hood loop `mat` declared first (fixes the loop-head lea order, net 0 lines); Clamp01 returning float (197, size 3715, but keeps values on the x87 stack unlike the original's in-place clamp), by-reference form (no change); SetDamage/DmgPair/HitWheel* hw/DentPart helpers for the brake/steer stores (original fld/fstp pair not reproduced, int copies stay; any extra inline helper flips the function to a 343-line state); i/r register swap in the dent loop (v->rec[i] spellings, loop-scoped i, one shared i: no effect). Lead: the original loads count/tz after stores and keeps the wheel cursor in edi with the counter on the stack, i.e. its stores go through pointers VC6 cannot disambiguate.
+// 2026-12-13 (iteration 136, rung 3b, ~50 compiles): kept (natural spelling only, insdiff --norm 430 -> 401 lines, 1743 -> 1692 differing, 3703 -> 3708 of 3722): lamp loop reads through v->rec[i9] instead of an HitRec* (the second s*dir[2] is recomputed after the hitB store as in the original, fixes 0x45a60x hunk) and the loop-1 f1c/f20/f24 stores written through v->rec[i1] (count reload moves to the loop tail as in the original; loop 1 now exact). Tried, no gain: v->rec[i] spelling in loops 2-8 (worse, 509-547 lines), float-store forms for brake/steerDamage (a, b stay int copies; original is fld/fstp, also Clamp01 by reference and float* store: worse), tz via pointer in InvertRigid (391 lines but reloads tz three times, not the original), null-test spellings of trunk/hood (original test ebx,ebx, ours cmp ebx,ecx), loop shapes and call-site spellings of loop 2 (register swap i/ptr stays), lastPos copy variants. Left: trunk/hood tz load hoisted above rep movs, loop-2 i/ptr registers, wheel store fld/fstp, scratch-register rotation in the tail.
 void Car::ProcessContacts()
 {
     ContactView* v = (ContactView*)this;
@@ -377,9 +378,9 @@ void Car::ProcessContacts()
         } else if (*(int*)&k > 0x3f800000) {
             k = 1.0f;
         }
-        r->f1c = k;
-        r->f20 = k * 0.2f;
-        r->f24 = k * 0.7f + 0.1f;
+        v->rec[i1].f1c = k;
+        v->rec[i1].f20 = k * 0.2f;
+        v->rec[i1].f24 = k * 0.7f + 0.1f;
     }
 
     // dents in the body mesh
@@ -598,12 +599,11 @@ void Car::ProcessContacts()
     bool lamp2 = false;
     bool lamp3 = false;
     for (i9 = 0; i9 < v->count; i9++) {
-        HitRec* r = &v->rec[i9];
-        float s = r->strength;
+        float s = v->rec[i9].strength;
         if (s > 10.0f) {
-            float px = s * r->dir[0];
-            float py = s * r->dir[1];
-            float pz = s * r->dir[2];
+            float px = s * v->rec[i9].dir[0];
+            float py = s * v->rec[i9].dir[1];
+            float pz = s * v->rec[i9].dir[2];
             if (pz < -10.0f) {
                 lamp0 = true;
             } else if (pz > 10.0f) {
@@ -628,10 +628,10 @@ void Car::ProcessContacts()
                 v->hitA = 1;
             }
         } else if (s > 15.0f) {
-            if (s * r->dir[2] < -15.0f) {
+            if (s * v->rec[i9].dir[2] < -15.0f) {
                 v->hitB = 1;
             }
-            if (s * r->dir[2] > 15.0f) {
+            if (s * v->rec[i9].dir[2] > 15.0f) {
                 v->hitA = 1;
             }
         }

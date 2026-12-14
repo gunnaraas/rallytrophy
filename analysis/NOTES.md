@@ -2619,3 +2619,19 @@ All six stayed where they were; what is left in each is now pinned down:
   without it `pl[3].n = -ax` is worse.
 - std::operator+ 0x408fd0: the 19-byte gap is epilogue cloning caused by the preceding late instance's catch handler
   (not the body); park it until that instance is understood.
+
+## Iteration 136 (2026-12-13): Car::FUN_00453940 to original size; three more natural gains
+
+- Car::FUN_00453940 (Opus): 5032 -> 5036 bytes (= original), 3309 -> 114 differing. The file-local H_Cross(a, b, dst)
+  duplicate of the x87 cross block is replaced by the shared X87Cross(o, a, b) (include/x87_cross.h): with the output
+  pointer first, VC6's right-to-left argument evaluation stores the operand pointers in the original's b, a, o order.
+  Normalise sums as one expression (same order), H_Normalize1 folded into H_Normalize, trunk/hood rotation rows
+  written in full (m[8] = 0 between m[6] and the m[9] read gives the original's fstp/fld/fchs reload).
+  Left: the driver normalise's v0 multiply form (st(0) vs memory operand) and the part2020/2024 `A.x -= t` load slot.
+- GameG8::FUN_00433bc0: `state = 4` after carClass = SelectedClass(): 470 -> 426 lines (zero lands in ebx), but
+  1848 -> 1840 bytes (no longer size-exact). One extra plain `this` use at loop depth >= 2 flips this to edi.
+- Car::ProcessContacts: record fields written as v->rec[i] in loop 1 and the lamp loop: 430 -> 401 lines,
+  3703 -> 3708 of 3722 bytes.
+- Car::FUN_0045cc30: a Spring::Top() accessor in the clamp gives the exact size (3623) but flips the sphere-radius
+  sqrt tree (146 lines); Car::UpdateWheelContact: the gap is a hoisted zero register (xor ecx,ecx).
+- Screen1378::Slot3: the -48 bytes are mostly case 1's merged host/not-host Print arms (original keeps them apart).
