@@ -31,6 +31,8 @@ static __forceinline float Dot3(const float* t, const float* r) { return t[2] * 
 // differing bytes rose 1125 -> 1143; NOT merged, source unchanged.
 // 2026-12-13 (iteration 134, rung 3b, ~45 compiles): natural: f4 before f8 (original order), `unsigned i = 0` hoisted above the clip scaling (original loads meshes.begin there), mA/mT/mO/mP pointer locals hoisted out of the asm block to just before len (interleave with sqrt like the original): 1125 -> 1107 differing bytes, 1714 -> 1723 size, insdiff 314 -> 304. Variant with the pointer locals before `float z` gives 979 bytes but 317 insdiff lines (scratch/vG.cpp). No gain: sqrtf len, named zl/xl, atan2(z/(double)len, ...) (300 lines but 1194 bytes), z*z+x*x term orders (normalised), accumulated-sum test/len, double z, cm-based cam reads, p[12..14] store order. Left: len spilled to a float temp (original fdiv mem), z int-copy scheduled before fld x, EH/frame 0x224, Xform asm block.
 // 2026-12-14 (iteration 145, rung 3b, ~22 compiles): natural: atan2(z / len, x / len) without the redundant (double) casts (insdiff 304 -> 300, size 1723 same, differing 1107 -> 1109). No gain: double len, sqrtf len, z / (double)len (1725 bytes, 308 lines), z*z+x*x term orders, z/x declaration order, extra initialised int locals (reactor, 309), double ang, n != 0 loop test (307), meshes.size() without cast, one-use aliases of z. Left as in iteration 134.
+// 2026-12-14 (iteration 151, rung 3b, ~64 compiles): natural: loop walks a `meshes.begin()` iterator declared next to `unsigned i = 0` (original loads the vector begin before the clip scaling), and the atan2 angle is written back into z (original keeps ang in z's dead arg slot [ebp+0xc], as it does f4): insdiff 300 -> 279, differing 1109 -> 1085, size 1723 -> 1714. Variants kept in scratch: x read before z (988 bytes but 304 lines), atan2((double)z / len, ...) (272 lines, 1209 bytes), d[] normalise as double dy + CSE'd r[2] (core fsqrt/fstp st(2) matches, 270 lines but 1234 bytes: d[2] reloads from r so eax stays busy and the X87Cross pointer setup moves late; needs D2 held on the x87 stack plus a copy for the square). No gain: d[] as V3D struct, len in a struct member / via pointer / CSE'd sqrt twice, sqrtf len, z*z+x*x and x/z reads via cm, invProd/invCam Dot3 term order and base spellings (VC6 canonicalises), moving the z read before the p zero stores (the z int copy still hoists above the invProd sums), one iterator vs index, f4 reuse alone (299).
+// Merge review 2026-12-14 (iteration 151): kept the mesh iterator only. Writing the angle back into `z` (dropping `ang`) reuses a variable just to share the original's slot (steering while not exact).
 void ShadowUpdater::Update(ShadowBody* body, ShadowBody* cam, const float* centre, float radius)
 {
     Mat4Local invBody, invCam, prod, invProd;
@@ -161,6 +163,7 @@ void ShadowUpdater::Update(ShadowBody* body, ShadowBody* cam, const float* centr
         q.m[j] = clip.m[j];
     float* cl = clip.m;
     unsigned i = 0;
+    std::vector<ShadowMesh*>::iterator it = meshes.begin();
     cl[0] = cl[0] * k * DAT_004e138c;
     cl[1] = cl[1] * k;
     cl[4] = cl[4] * k * DAT_004e138c;
@@ -177,8 +180,8 @@ void ShadowUpdater::Update(ShadowBody* body, ShadowBody* cam, const float* centr
     q.m[9] = q.m[9] * DAT_004e1be8;
     float f4 = cl[12] + ang;
     float f8 = DAT_004e138c - cl[13];
-    for (; i < (unsigned)meshes.size(); i++) {
-        ShadowMesh* m = meshes[i];
+    for (; i < (unsigned)meshes.size(); i++, it++) {
+        ShadowMesh* m = *it;
         ShadowVertex* v = m->verts;
         for (int n = m->count; n > 0; n--) {
             float g1 = cl[8] * v->pos[2] + cl[4] * v->pos[1] + cl[0] * v->pos[0];

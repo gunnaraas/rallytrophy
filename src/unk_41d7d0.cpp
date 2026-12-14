@@ -160,6 +160,8 @@ static inline unsigned int Mask(int* cell, Plane* planes)
 // differing, insdiff --norm 941 -> 908 by the merger's count. The agent's int-bit copies of c2->pt/n (puns) and the mp/pp row
 // pointers were NOT merged (not exact).
 // 2026-12-14 (iteration 150, rung 3b, ~65 compiles): size 5917 -> 6016 of 6021 (-104 -> -5), insdiff --norm 1212 -> 923 lines, differing bytes 4782 -> 4780. Kept (natural): contact velocities copied as floats then scaled in place by a file-local Scale(Vec3&, float) (the original stores v then fmuls it from memory: closes the -18 bytes per c2 record and drops the c1 int puns; c1 pt/v puns removed too, same code), c1 record in the c2 order tri/pt/n/v (c1 stores now as the original), `va += v1` (same code), v1/v2 by Vec3 copy of the typed vel field and Transform(&mat[0][0], pos) (no FL offsets left but 0x130), Mask() in the sibling VertMask two-return form with `c = M0; c &= M1; c &= M2;` (orig: one c slot, `and` test). Alternative (not kept, size farther): `CTri* A = head;` plus c1 declared before c2 (the original computes A, c1, c2 in that order): 6000 bytes, 917 lines, 4461 differing, but `other` then leaves esi during the cull (-27 bytes there). Tried, no gain: `c2->v = dv` / `c2->pt = hit` / `c1->v = dv` struct copies (strength-reduced &c->v IVs, 6085+), int copy of c2->v (Bn takes edi), shB.Init/Test via B->n, no Bn/An locals, a2..a0 declaration order, cnt++ before c2++, mass sum commuted (same code), plane-0 term orders (VC6 still loads the z term first), `(c & M2) == 0` (test instead of and), int Mask. Probe: passing &ntris to a call makes both cull loops count up with ntris reloaded each pass exactly like the original, so the original's ntris looks address-taken/escaped (an inline `int&` helper or a volatile pointer does not do it). Left: cull loops count down, plane d term order, c2 record store schedule, mask result merge (orig converges in eax and stores c after the join), tm/this register roles in the setup.
+// 2026-12-14 (iteration 151, rung 3b, ~65 compiles): size 6016 -> 6018 of 6021 (-5 -> -3), differing bytes 4780 -> 3697, insdiff --norm 923 -> 810 lines. Kept (natural): plane d as accumulated sums `d = N.x * p.x; d += ...; d += ...` (lever c; every plane now loads the x term first like the original, and plane 4 is (x + z) + y as its instructions show; alone 923 -> 807 lines), `CTri* A = head;` declared after v1 with `for (; A != 0; ...)` (the original copies head to A before hits/gen: frame slots of the Bn IV/f2 now as the original, 3697 bytes). ntris escape (lead 1): no visible `&ntris` in the original (its slot -0x58 is shared with b2), but synthetic probes show VC6 keeps a count-up loop with ntris reloaded each pass ONLY when ntris's address escapes to a real call, and a dead one is enough: `if (0) Probe(&ntris);` gives the original's zero loop instruction for instruction (inline out-param helpers, references, asm reads, struct members, redefinitions, i used after the loop all still reverse). Best steered variant (scratch/v_probe.cpp in the iteration-151 workspace): that dead escape plus `CTri* A = head;` and c1 before c2 ahead of the contact pointers: 6031 bytes, 621 lines (cull loop and t=ebx/other=esi roles as the original; for-loop or t++ cull forms are worse there). Tried, no gain: single-exit Mask (m or separate r), `(M0 & M1 & M2) == 0`, reversed Mask branch, `int c`, c1/c2 record store orders (4 each), hits/gen swap, A = head at other positions, c1 before c2 (6000 bytes). Left: the natural source of the ntris escape, c2 record store schedule (31 lines x6), mask merge register, head shares hits (orig: gen), this slot -0x24 vs -0x20.
+// Merge review 2026-12-14 (iteration 151): merged. The plane-d accumulated sums are one uniform form for all six planes (the file's own d2 accumulator idiom), and their x, z, y grouping follows the original's instructions (plane 4 regroups from x + (z + y) to (x + z) + y as the original computes it). The dead `if (0) Probe(&ntris)` variant (621 lines) is a lead only: scratchpad leads/u40a850body_41d7d0_probe_621.cpp.
 int U40A850Body::FUN_0041d7d0(U40A850Body* other, int flag)
 {
     float* bx = (float*)box;
@@ -179,14 +181,16 @@ int U40A850Body::FUN_0041d7d0(U40A850Body* other, int flag)
         N.x = m.x;
         N.y = m.y;
         N.z = m.z;
-        planes[0].d = (N.x * p.x + N.z * p.z) + N.y * p.y;
+        float d = N.x * p.x; d += N.z * p.z; d += N.y * p.y;
+        planes[0].d = d;
     }
     {
         const Vec3& m = *(Vec3*)&this->mat[2][0];
         p = *(ScenePoint*)&(bx[6] * m) + *(ScenePoint*)&this->pos[0];
         Vec3& N = *(Vec3*)planes[1].n;
         N = -m;
-        planes[1].d = (N.x * p.x + N.z * p.z) + N.y * p.y;
+        float d = N.x * p.x; d += N.z * p.z; d += N.y * p.y;
+        planes[1].d = d;
     }
     {
         const Vec3& m = *(Vec3*)&this->mat[0][0];
@@ -195,14 +199,16 @@ int U40A850Body::FUN_0041d7d0(U40A850Body* other, int flag)
         N.x = m.x;
         N.y = m.y;
         N.z = m.z;
-        planes[2].d = (N.x * p.x + N.y * p.y) + p.z * N.z;
+        float d = N.x * p.x; d += N.y * p.y; d += N.z * p.z;
+        planes[2].d = d;
     }
     {
         const Vec3& m = *(Vec3*)&this->mat[0][0];
         p = *(ScenePoint*)&(bx[4] * m) + *(ScenePoint*)&this->pos[0];
         Vec3& N = *(Vec3*)planes[3].n;
         N = -m;
-        planes[3].d = (N.x * p.x + p.z * N.z) + p.y * N.y;
+        float d = N.x * p.x; d += N.z * p.z; d += N.y * p.y;
+        planes[3].d = d;
     }
     {
         const Vec3& m = *(Vec3*)&this->mat[1][0];
@@ -211,14 +217,16 @@ int U40A850Body::FUN_0041d7d0(U40A850Body* other, int flag)
         N.x = m.x;
         N.y = m.y;
         N.z = m.z;
-        planes[4].d = N.x * p.x + (p.z * N.z + p.y * N.y);
+        float d = N.x * p.x; d += N.z * p.z; d += N.y * p.y;
+        planes[4].d = d;
     }
     {
         const Vec3& m = *(Vec3*)&this->mat[1][0];
         p = *(ScenePoint*)&(bx[5] * m) + *(ScenePoint*)&this->pos[0];
         Vec3& N = *(Vec3*)planes[5].n;
         N = -m;
-        planes[5].d = (N.x * p.x + p.z * N.z) + p.y * N.y;
+        float d = N.x * p.x; d += N.z * p.z; d += N.y * p.y;
+        planes[5].d = d;
     }
 
     // cull the other body's triangles against this body's box
@@ -264,13 +272,14 @@ int U40A850Body::FUN_0041d7d0(U40A850Body* other, int flag)
     CContact* c2 = B1(other)->contacts + B1(other)->cnt;
     CContact* c1 = B1(this)->contacts + B1(this)->cnt;
     Vec3 v1 = *(Vec3*)this->vel;
+    CTri* A = head;
     int hits = 0;
     int gen = 1;
     Vec3 v2 = *(Vec3*)other->vel;
     float f = DAT_004e1348 / (FL(this, 0x130) + FL(other, 0x130));
     float f1 = FL(this, 0x130) * f;
     float f2 = FL(other, 0x130) * f;
-    for (CTri* A = head; A != 0; A = A->next, gen++) {
+    for (; A != 0; A = A->next, gen++) {
         CTri* bt = (CTri*)tm->tris;
         float* An = A->n;
         float* a0 = (float*)(A->v[0] + 1);

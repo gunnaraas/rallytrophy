@@ -2820,3 +2820,18 @@ All six stayed where they were; what is left in each is now pinned down:
 - StageSoundLoader::LoadSoundFiles: `NpfRec* r = recs + i` (5 uses) removes the +0x20 base bias: 985 -> 812.
 - History/leads only: Car::FUN_004581f0 (one-use ExtendFirst helper rejected; 67 and a volatile 45 lead saved),
   TraceNodeSweep, std::operator+ (no compiles: emission-order effect, see history).
+
+## Iteration 151 (2026-12-14): Stage::Stage 1404 -> 908 lines; U40A850Body::FUN_0041d7d0 4780 -> 3697
+
+- Stage::Stage 0x40c9b0: loading loops as `for (...; i++)` with `Progress(..., i + 1, ...)` (increment-then-store
+  after the call; mf1.v38 loop now identical), one shared `i++` after the parts-loop if/else chain, typed pointer
+  vector views (StSignVec/StObjVec/StEntryVec, all the folded insert at 0x4bc680) so pushes go by reference from the
+  value's own slot, `n < VEC(0x38).size()` top-tested loops, SceneNode::flags for lodMask, `StAiPath* path` local,
+  unk0/stageCount stores; StageLightVector + its alternatename removed (VEC(0x68).PushBack): 8628 -> 8636 (8656),
+  5250 -> 5199, 1404 -> 908 lines. Lead: sky loop as `for (int obj = 0; ...; obj++)` gives 4950 differing / 994 lines.
+- U40A850Body::FUN_0041d7d0: plane d as accumulated x, z, y sums in all six planes (the original's grouping), `CTri*
+  A = head` declared after v1: 6016 -> 6018 (6021), 4780 -> 3697, 923 -> 810 lines. Lead: the original's ntris
+  behaves address-taken (a dead `if (0) Probe(&ntris)` reproduces the cull loops; 621 lines, saved as a lead).
+- ShadowUpdater::Update: mesh loop walks an iterator next to `i` (begin loaded before the clip scaling as the
+  original): 1109 -> 1098. Rejected: angle written back into z (slot reuse).
+- History only: CarRain::CarRain, FUN_004ac920 (the +5 is one y-loop edi restore), Screen1378::Slot3.
