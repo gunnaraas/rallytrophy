@@ -108,9 +108,11 @@ struct SndPath {
 // 2026-12-09 (rung 2, w6): base without Snd() stays 1837/1822, 814 differing, insdiff --norm 194. Snd() getter would give 1822 size-exact/190 lines (steering, not kept). ~45 compiles, none better than 194: NpfRec cursor forms (r++ in for/body, pointer loop test, recs[i] via AT field, id* local), loop bound via AT(0x24cc) (201), Read straight into the member field (273), phase 2 nested in if(Exists) (1791 bytes, 170 lines but shrinks the frame: f/f2 share a slot, not the original), src via AT(0x24d4)[i] (207), hoisted i/tmp/count, AppendA npos-first, this alias, Vector3/float[3] members, clear-order swap, extra AT(4) read in loop. Left: ebx(this)/ebp(zero,i) swap, NpfRec +0x20 base bias, early-return epilogue.
 // 2026-12-13 (iteration 133, rung 3b, ~42 compiles): indexing the SoundSource array (`src[i]`, AddSource(&src[i])) instead of the src++ stepper fixes the ebx(this)/ebp(i) swap: insdiff --norm 192 -> 116 lines (size 1841/1822, 985 differing bytes: more bytes, far fewer lines). Left: NpfRec +0x20 base bias, early-return path dtor cloned (+30 bytes; nesting phase 2 in if(Exists) gives 92 lines but 1795 bytes, f/f2 share a slot), AppendA loads npos after strlen (original before, len as memory operand), lea-temp rotation in the Read(&local) pushes. No effect: hoisted stage int (worse, takes a register), shared num buffer (1819 bytes, 217 lines), count2 loop test, Read order swap, p/char* NpfRec forms, AppendA operand forms.
 // 2026-12-14 (iteration 150, rung 3b, ~8 compiles): a local `NpfRec* r = recs + i` for the per-record id/Read(+0x14/+0x20) accesses (5 uses, natural) removes the +0x20 base bias: 1838/1822 bytes (was 1841), 812 differing bytes (was 985), insdiff --norm 118 lines (116 before: bias hunk gone, scratch-register hunks shifted). Nesting phase 2 in if(Exists) on top: 94 lines but 1792 bytes (f/f2 share a slot, as before), not kept. No effect: len+ptr in AppendA memcpy. Left: lea/edx scratch rotation in the Read(&local) pushes, AppendA load order, early-return path dtor clone (+30).
+// 2026-12-14 (iteration 158, rung 3b, ~30 compiles): magic/ver as a header struct `struct { int magic, ver; } h` (natural: the file header's two ints, in file order) gives 1838/1822 bytes, 807 differing (was 812), insdiff --norm 116 lines (unchanged). The original keeps ONE path-dtor expansion (the early .spf-missing exit jumps into the shared tail, pops before the `je`) and f/f2 in separate slots (f at esp+0x4c, f2 at +0x40c4): f2 as function-scope object after `return` keeps the slots but clones the dtor (+30); every nested form (if(Exists), goto/label, do-while+break, for(;;)+break) shares f's slot (1792 bytes, 92 lines, frame 0x40c0 vs 0x8138); goto over `File f2` is error C2362; ctor-before-Exists gives 1857/139. No effect: SfxRec::c_str() accessor or `x->ptr ? x->ptr : ""` in AppendS, ptr+len vs len+ptr in AppendS memcpy, decl-order permutations of idx/count2/header, 3-exit form (`if (magic bad) { f2.Close(); return; }`, 1856/121). Left: AppendS register roles (orig M in esi, src via eax; ours M in edi, src in esi), Read(&local) lea rotation one step behind (orig ecx,edx,eax), early-exit dtor clone.
 void StageSoundLoader::LoadSoundFiles()
 {
-    int idx, count2, ver, magic;
+    int idx, count2;
+    struct { int magic, ver; } h;
     AT(NpfRec*, 0x24c8) = 0;
     AT(int, 0x24cc) = 0;
     SndPath path(AT(std::string, 8));
@@ -124,9 +126,9 @@ void StageSoundLoader::LoadSoundFiles()
     if (File::Exists(path.c_str())) {
         File f;
         f.Open(path.c_str(), 0x81);
-        f.Read(&magic, 4);
-        f.Read(&ver, 4);
-        if (magic == 0x1234 && ver == 100) {
+        f.Read(&h.magic, 4);
+        f.Read(&h.ver, 4);
+        if (h.magic == 0x1234 && h.ver == 100) {
             int count;
             f.Read(&count, 4);
             AT(int, 0x24cc) = count;
@@ -159,9 +161,9 @@ void StageSoundLoader::LoadSoundFiles()
         return;
     File f2;
     f2.Open(path.c_str(), 0x81);
-    f2.Read(&magic, 4);
-    f2.Read(&ver, 4);
-    if (magic == 0x3100 && ver == 100) {
+    f2.Read(&h.magic, 4);
+    f2.Read(&h.ver, 4);
+    if (h.magic == 0x3100 && h.ver == 100) {
         f2.Read(&count2, 4);
         AT(int, 0x24d0) = count2;
         SoundSource* src = new SoundSource[count2];

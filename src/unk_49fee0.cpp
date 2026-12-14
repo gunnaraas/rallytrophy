@@ -119,6 +119,7 @@ static inline const ScenePoint& SP(const Vec3& v) { return (const ScenePoint&)v;
 // build's temporaries, EH state numbers and register allocation (original: this in edi) differ.
 // 2026-12-13 (iteration 134, rung 3b, ~45 compiles): not exact. Found: (1) calling ((Vec3&)rel).Length() twice instead of the `distance` local gives the original `fcom` (no fld st(0)): insdiff --norm 90 -> 87 but raw 507 -> 575, 1140 B (not kept). (2) the lea [ebp+0x1cc] CSE of &ownBody->vx (call arg) that turns later vx reads into [ecx] is cut by reading `((AiBody*)ownCar->body)->vx` in the ownSpeed dot product only (steering): with (1) norm 82, raw 320, 1142 B (saved in scratch/best_steered_320raw_82norm.cpp). Tried, no gain: own->vx spellings, speed block moved earlier (worse), ForwardSpeed inline helper (1116 B), reload of vy/vz (no-op), test reads reloaded (worse), unk0.z/x/y store orders, py/volatile y store (kept dead copy but merges the valid=0 exits, 1134 B). Left: call-arg scratch regs (eax/ecx vs ecx/edx, lever l), otherFwd/ownFwd copy schedule, ob base +4 vs +8 with the dead unk0.y copy.
 // 2026-12-14 (iteration 150, rung 3b, ~30 compiles): ownFwd/otherFwd copied field by field (x, y, z; the Vec3 copy constructor schedules differently): 1142 -> 1146 B, insdiff --norm 90 -> 72, raw 507 -> 520 (shifted offsets; ownFwd alone: 1142 B, norm 86, raw 471). Tried, no gain: double ownSpeed/otherSpeed/along (worse), ownVel field-wise, ownVel/ownFwd swapped, unk554 after ownVel, otherFwd after the ownSpeed block (182), Vec3Slot struct copies for unk0 (1157 B), unk40 (86), unk4c (90, 1135 B). Left: lea [ebp+0x1cc] CSE, call-arg scratch regs, fld st(0)+fcomp vs fcom, ob base +4 vs +8.
+// 2026-12-14 (iteration 158, rung 3b, ~35 compiles): ownFwd copied x, z, y (the original's order): raw 524 -> 520 differing bytes, 1146 B, norm 72 (otherFwd permutations: no change; ownFwd/unk0 other orders: no gain, unk0 with y copied last drops the dead copy: 1133 B). Not kept (scratch/v_a.cpp): two `((Vec3&)rel).Length()` calls instead of `distance` give the original's fcom (norm 69) but 1144 B, raw 527; dead unk0.y copy via py/ref/int/idx forms again merges the exits (1136 B, norm 82); own-> instead of ownBody-> in r3/v4/speed worse. Left: lea [ebp+0x1cc] CSE, call-arg scratch regs, dead unk0.y copy, ob base +4 vs +8.
 void AIDriver::FUN_0049ffa0()
 {
     ScenePoint rel;
@@ -131,8 +132,8 @@ void AIDriver::FUN_0049ffa0()
     ownVel.y = 0;
     Vec3 ownFwd;
     ownFwd.x = own->Forward().x;
-    ownFwd.y = own->Forward().y;
     ownFwd.z = own->Forward().z;
+    ownFwd.y = own->Forward().y;
     unkbc = 0;
     for (unsigned i = 0; i < listeners.size(); i++) {
         Vec3 dir(*(Vec3*)&forward);

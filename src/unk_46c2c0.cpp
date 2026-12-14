@@ -265,6 +265,8 @@ static inline void WheelAddTorque(float* t, const Vec3& v) { float x = t[0]; t[0
 // Merge review 2026-12-13: the one-use FloatBits/BodyMass/BodyInvMass/WheelUnk26c helpers are steering and were not merged; the load getter became the member Wheel::Load() (all 11 reads). Merged: 250 -> 179 lines (3510 -> 3536 bytes); the agent's full form was 160.
 // 2026-12-14 (iteration 149, rung 3b, ~12 compiles): lon length as `lx2 = x*x; lonLen2 = y*y + z*z + lx2` in one expression (sqrt argument spelling has no effect): 3536 -> 3524 bytes (orig 3573), 2853 -> 2826 differing, insdiff --norm 179 -> 176 lines (373 -> 370 raw). Not kept (steering): double zv/yv for the compare (3548 bytes, 2795 differing, 373 lines), also in the sqrt/scale (3541, 2775, 376); lat length as one expression (373 lines). Left: lon.z/lon.y held in x87 straight from the call result, ld copy store at the load test, u/spin hunks.
 // Merge review 2026-12-14 (iteration 149): NOT merged. Folding the lonLen2 assignment chain into one expression moves the size away from the original (3536 -> 3524 vs 3573) for 3 fewer lines.
+// 2026-12-14 (iteration 158, rung 3b, ~42 compiles): size gap -37 -> -20: double locals for the lon components the original keeps on the FPU (`double zz = lon.z; double yy = lon.y; double xx = lon.x`, used in the lonLen2 compare only; the sqrt/normalise keep float reads), and `matrix = body->rotation;` repeated before the forward-axis WHEEL_XFORM (the original re-stores its matrix home for each block): 3536 -> 3553 bytes (orig 3573), 2853 -> 2589 differing, insdiff --norm 179 -> 169 lines. No further XFORM blocks in the original (its 4 x87 blocks are the 3 macro uses + X87Xform). Not kept: double f4 for unk2f4 in the lat relax (3531, 163 lines), fabs(-lonVel) in the slip-ratio division (reproduces the re-fabs but adds an fchs: 3541), double xx also in the sqrt (3548, 2515 differing, 171), zz/yy in the sqrt/normalise (3538-3555, 170-207 lines), u-expression operand orders (canonicalised, no effect), const-ref/field-wise lon copies (EH state change). Left: z copy store before the compare (orig reads z straight from the call result), ld store at the load test, fabs(lonVel) re-reads in slip-ratio and lat relax, spin sign-test copy, u den-first order.
+// 2026-12-14 merge review: kept the per-block `matrix = body->rotation;` re-store (the original re-homes the matrix before each asm block, as the existing code already does for the second block): 3536 -> 3539, 2853 -> 2821, insdiff 179 -> 176. Dropped the one-use `double zz/yy/xx` widening copies (steering; 3553 / 2589 / 169 saved as leads/wheel_updateforces_doublecopies_3553.cpp).
 void Wheel::UpdateForces()
 {
     unk268 = unk264;
@@ -293,6 +295,7 @@ void Wheel::UpdateForces()
         point = axle;
         result = (float*)&axleW;
         WHEEL_XFORM();
+        matrix = body->rotation;
         point = forward;
         result = (float*)&forwardW;
         WHEEL_XFORM();

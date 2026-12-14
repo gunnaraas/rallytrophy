@@ -1,3 +1,8 @@
+# static_init_stubs.cpp (removed 2026-12-14, iteration 158)
+
+Verbatim contents of the former asm file (PE-exact transcriptions of 0x48f100 / 0x48f120):
+
+```
 // Module-end STL static initialiser pair of the race-mode TU (src/unk_4856e0.cpp), kept as PE-exact assembly.
 // It is the guard + atexit(0x402c90) pair the compiler emits when std::ctype<unsigned short>::id is instantiated;
 // unk_4856e0.cpp includes <string> with `#define private public`, which suppresses that instantiation, so the pair
@@ -57,3 +62,4 @@ void FUN_0048f120()
         _emit 0c3h
     }
 }
+```

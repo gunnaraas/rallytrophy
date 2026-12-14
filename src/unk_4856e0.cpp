@@ -3,9 +3,14 @@
 // analysis/racemode-base.md for the function map. Types are in
 // include/unk_481390.h (shared with the network race module).
 // LapString (0x487b50) calls std::string internals that VC6 declares private.
+// 2026-12-14 (iteration 158): the private->public hack covers only <xstring> (the std::string members LapString needs).
+// <string> is then included normally: its <istream>/<xlocale> chain instantiates std::ctype<unsigned short>::id, which
+// gives the module-end guard-bit + atexit(empty dtor 0x402c90) pair at 0x48f100/0x48f120. With the hack around the
+// whole of <string> that instantiation was suppressed, which is why the pair used to be kept as assembly.
 #define private public
-#include <string>
+#include <xstring>
 #undef private
+#include <string>
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
@@ -3788,3 +3793,14 @@ skip:
 // Empty destructor thunk the function-local static `title` of 0x48b080 registers with atexit.
 typedef void Generated_48b610();
 
+
+// Module-end STL static initialiser pair: guard bit 0 of 0x5826d5, then atexit(0x402c90), the empty destructor of
+// std::ctype<unsigned short>::id (see the include note at the top of this file).
+
+// FUNCTION: RALLYTROPHY 0x48f100
+// SYMBOL: _$E91
+typedef void Generated_48f100();
+
+// FUNCTION: RALLYTROPHY 0x48f120
+// SYMBOL: _$E90
+typedef void Generated_48f120();

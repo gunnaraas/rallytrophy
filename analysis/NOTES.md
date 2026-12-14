@@ -2923,3 +2923,17 @@ All six stayed where they were; what is left in each is now pinned down:
   no counterpart in the game, as TH/MakeTH before); ProjectMeshes f++ cursor (reverses evidence-backed indexed f,
   second mesh index, insdiff worse; the agent's rename had also rewritten a history line, restored).
 - No gain: Sky::Update (66), T_56b0b0::Update (60; steered 2-byte lead saved).
+
+## Iteration 158 (2026-12-14): no inline assembly left to convert
+
+- Static-init stubs 0x48f100/0x48f120 are now compiler output: the module-end guard + atexit pair of
+  std::ctype<unsigned short>::id (empty dtor 0x402c90). unk_4856e0.cpp wrapped all of <string> in
+  `#define private public`, which suppressed that instantiation; limiting the hack to <xstring> and including
+  <string> normally brings the pair back (`typedef void Generated_...` markers, SYMBOL _$E91/_$E90).
+  src/static_init_stubs.cpp is gone (contents in analysis/history/static_init_stubs.md). progress.py: inline
+  assembly to convert = 0; the only asm left is the original's own (asm-kept).
+- Natural gains: AIDriver 0x49ffa0 ownFwd copied x,z,y as the original (524 -> 520); Wheel::UpdateForces re-homes
+  `matrix` before each asm block like the original (2853 -> 2821); LoadSoundFiles header read into a
+  `struct { int magic, ver; }` (812 -> 807).
+- Rejected: one-use `double zz/yy/xx` widening copies in UpdateForces (would reach 3553 / 2589; lead saved).
+- No gain: FUN_004ac920 (+5 = loop-head edi restore placement).
