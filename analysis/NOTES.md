@@ -2713,3 +2713,15 @@ All six stayed where they were; what is left in each is now pinned down:
 - History lines only: SnowFall::InitParticles (15, all frame slots), PrintWide (9, slots), Stage::NearestCheckpoint (8,
   count register = this's edi), FUN_004a2270 (1, the count<=0 guard's jump target is the early !found epilogue),
   AIDriver::FUN_0049f1f0 (163; frame layout mapped, closest shape saved as leads/aidriver_49f1f0_k2.cpp).
+
+## Iteration 143 (2026-12-13): Sky::Update 256 -> 92 bytes (natural); larger-gap pass
+
+- Sky::Update 0x475eb0: P/A/B now built inside the layer loop after a `continue` for dim layers, so the EH state-13
+  store moves into the loop as in the original; that one change also fixed the camera=esi/this=ebx swap and the
+  `mov bl,0xd` placement. `Color color; color.value = ~0` puts the store after `test eax,eax` (ctor form: 99 bytes).
+  The agent's `s *= y` slot reuse was rejected: plain `float ty` gives the same 92 bytes and fewer lines (32 vs 61).
+  Left: color vs s slot tie, vw/vh and point/d ties, n.y operand order, two one-instruction x87 scheduling shifts.
+- ModelFile::ReadBatch: `*p++ = t[k]` stores (natural): 92 -> 69 insdiff lines. The agent's `(unsigned)nverts`
+  compares were rejected: the original uses jge (signed).
+- History lines only: SweepQuery::Cast (a 2053-byte basin with ~300 lines exists but loses the size match),
+  WindowRain/CarRain ctors (register-ranking hunks), ParallelShadow::Prepare (lever s dead here).
