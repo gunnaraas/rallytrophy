@@ -23,65 +23,6 @@ struct QuadPoints {
 
 extern "C" size_t __cdecl FUN_004c2414(const unsigned short* s);   // wcslen
 
-// FUNCTION: RALLYTROPHY 0x4aa690
-// The lw temp is assigned inside the else branch (not in the condition); keep decl order float line, word, int
-// start, out, i.
-// History: analysis/history/unk_4acd60.md
-void WrappedGlyphFont::PrintWrapped(RenderDevice* device, float x, float y,
-                                   const unsigned short* text, int flags, float sx, float sy)
-{
-    int n = (int)FUN_004c2414(text);
-    if (n) {
-        device->vf35((Sprite*)((char*)this + 0x48));
-        QuadPoints quad; quad.Init(color);
-        float line = DAT_004e134c;
-        float word = 0.0f;
-        int start = 0, out = 0, i = 0;
-        for (; i < n; ++i) {
-            unsigned short c = text[i];
-            char separator = 0;
-            if (c == 32 || c == 10) separator = 1;
-            int advance = 0;
-            if (c == 32) advance = spaceW;
-            else if (!separator) {
-                int index = c - firstChar;
-                int glyph = 0;
-                if (index >= 0 && index < mapCount) glyph = map[index];
-                FontGlyph* g = glyphs + glyph;
-                advance = g->b + g->w + spacing + g->a;
-            }
-            advance = (int)((float)advance * scaleX);
-            if (separator || word + (float)advance >= wrapWidth) {
-                float fa = (float)advance;
-                float lw;
-                if (word + fa >= wrapWidth) {
-                    word = 0.0f;
-                    for (int k = start; k < i; k++) DAT_00577bcc[out++] = text[k];
-                    DAT_00577bcc[out++] = 10;
-                    start = i;
-                    --i;
-                    line = DAT_004e134c;
-                } else if (line + word >= wrapWidth) {
-                    DAT_00577bcc[out++] = 10;
-                    line = DAT_004e134c;
-                } else {
-                    lw = line + word; word = 0.0f;
-                    for (int k = start; k < i; k++) DAT_00577bcc[out++] = text[k];
-                    line = lw + fa;
-                    DAT_00577bcc[out++] = text[i];
-                    start = i + 1;
-                }
-            } else word += (float)advance;
-        }
-        if (word + line >= wrapWidth) DAT_00577bcc[out++] = 10;
-        for (int k = start; k < i; k++) DAT_00577bcc[out++] = text[k];
-        DAT_00577bcc[out] = 0;
-        wrapping = 0;
-        PrintWide(device, x, y, DAT_00577bcc, flags, sx, sy);
-        wrapping = 1;
-    }
-}
-
 // Transform each coordinate separately into a float before subtracting the two
 // world-space points. These stores are significant on the x87.
 static __forceinline void BoxWorldPoint(Vec3* o, const float* p, const float* m, const float* t)

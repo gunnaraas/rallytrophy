@@ -3004,3 +3004,12 @@ All six stayed where they were; what is left in each is now pinned down:
 - std::operator+ 0x408fd0: the string COMDATs 0x408a60..0x409670 have no catch handler and all are first called from
   config.cpp, so no TU boundary explains its cloned epilogue.
 - No gain: ServiceMenu::Init.
+
+## Iteration 165 (2026-12-14): the font module is one TU
+
+- src/unk_4aa430.cpp now holds the whole font module: the font block of model_triangle_cache.cpp (0x4a9520 ..
+  PrintWide 0x4a97f0), all of text_renderer_name_tag.cpp (removed), the old unk_4aa430.cpp and PrintWrapped (from
+  unk_4acd60.cpp). Evidence: the .bss text buffers 0x579bd8/0x579fd8/0x57a7d8 are referenced only from
+  0x4a974b..0x4aa44d; now file-statics. The TU needs the full-layout defines; under SPRITE_EH_LAYOUT `Sprite::unk60`
+  is a SpriteColor whose operator float* moved DrawNameTagWide's movzx/int temp: writing `sprite.unk60.v[i]` keeps it
+  exact. All 63 functions of the three files exact as before; PrintWide 9, FUN_004ad1d0 21 unchanged.
