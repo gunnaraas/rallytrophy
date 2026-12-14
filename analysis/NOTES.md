@@ -2937,3 +2937,18 @@ All six stayed where they were; what is left in each is now pinned down:
   `struct { int magic, ver; }` (812 -> 807).
 - Rejected: one-use `double zz/yy/xx` widening copies in UpdateForces (would reach 3553 / 2589; lead saved).
 - No gain: FUN_004ac920 (+5 = loop-head edi restore placement).
+
+## Iteration 159 (2026-12-14): one earlier acceptance reverted
+
+- AIDriver 0x49c130: AiSpline::SetD (accepted in iteration 156) REVERTED. The 0x49e3d0 pass showed the original's
+  spline stores there are exactly the plain Set sequence and SetD makes every site worse, so the original had one
+  Set; a double twin used in one function is a context steer. 0x49c130 back to 3838 / 3153 (double dA and the z,y,x
+  sums kept). Lesson: a helper twin that differs only in intermediate width needs evidence from EVERY caller.
+- RespBody::Respond: q.y/q.z as one-expression sums (same grouping as the chain, original load order), arm copy
+  before the force add: 2696 -> 2695, insdiff 341 -> 337 (agent count incl. headers).
+- Rejected: ViewManager 0x456b10 row2 written through two spellings (matrix[9]/[10] vs row2[]).
+- FUN_004ab910: allocation size read from img->width*img->height (original load order) and indexed s[x] source reads
+  in cases 2/4/6/7 instead of a walking cursor: 1548 -> 1556 = original (1524 code + 32-byte switch table; the
+  functions.csv size 1523 omits the table), 1304 -> 53 differing, insdiff 145 -> 8. Left: Out-of-memory string pointer
+  edi/esi swap and two epilogue reload orders.
+- No gain: CarRain::CarRain, AIDriver 0x49e3d0.
