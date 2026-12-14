@@ -7,6 +7,7 @@ Evidence that files are one TU: their functions interleave in the original's add
 - `merge.py OUT FILE...` merges src files into one, top-level items ordered by function marker address.
 - `renum.py SRC.cpp [--dry]` rebinds `// SYMBOL: _$E<n>` anchors to the compiler's new static-initialiser numbering
   (matched by exact bytes against build/obj/<name>.obj); merging changes the `_$E` counter.
+- `interleave_scan.py` lists A..B..A runs of src files in address order (the interleave evidence).
 - `verify.py NEW OLD...` compares the multiset of `//` lines: a merge must not lose comment or history lines.
 
 After a merge: every exact function stays exact, no NONMATCHING one gets worse, reloccheck 0 definite in MATCH.

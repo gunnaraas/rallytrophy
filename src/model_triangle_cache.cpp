@@ -334,8 +334,38 @@ void MeshList::Insert(const MeshModel* mesh, float radius)
 }
 
 // x87 control word of the last SaveFpuControlWord() call (set by 0x4a7d30).
-unsigned int dat_00577bc4;
-unsigned short dat_00577bc0;
+static unsigned int dat_00577bc4;
+static unsigned short dat_00577bc0;
+
+// Why it matches: the original builds the forced control word in one hand-written asm block (mov ax,control; and/or/and; mov forced,ax;
+// fldcw forced) with C-style tests on the stack word, and returns it as a 16-bit value (mov ax,cx).
+// History: analysis/history/winmain.md
+// asm-kept: fstcw/fldcw have no VC6 C form (_controlfp is a CRT call); the original builds the new word in one hand-written block.
+// FUNCTION: RALLYTROPHY 0x4a7d30
+// SYMBOL: ?FUN_004a7d30@@YGGXZ
+// original: FUN_004a7d30
+unsigned short __stdcall FUN_004a7d30(void)
+{
+    unsigned short control;
+    unsigned short forced;
+    __asm fstcw control
+    // Force 64-bit precision (bits 8-9 cleared, 0x3f exception masks set) and round-to-nearest (bits 10-11 cleared).
+    if ((control & 0x300) || (control & 0x3f) != 0x3f || (control & 0xc00)) {
+        __asm {
+            mov ax, control
+            and ax, 0xfcff
+            or ax, 0x3f
+            and ax, 0xf3ff
+            mov forced, ax
+            fldcw forced
+        }
+    }
+    if (!dat_00577bc4) {
+        dat_00577bc0 = control;
+        dat_00577bc4 = 1;
+    }
+    return control;
+}
 
 // asm-kept: fldcw has no VC6 C/C++ form (_controlfp is a CRT call, not this instruction).
 // FUNCTION: RALLYTROPHY 0x4a7d90

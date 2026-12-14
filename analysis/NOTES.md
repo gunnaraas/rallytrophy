@@ -3053,3 +3053,21 @@ All six stayed where they were; what is left in each is now pinned down:
   from unk_41ca70.h: needs one collision-type unification across unk_41ca70.h, unk_41d7d0.h, unk_418b90.h, unk_4b2530.h
   (the latter already aliases CTri). unk_4b7390.cpp: ClearKeys/0x4b73b0 belong to the input TU, the rest (Timer, strings,
   registry) is probably another TU: needs a split.
+
+## Iteration 169 (2026-12-14): interleave scan over the whole map; collision types unified
+
+- tools/tu/interleave_scan.py: every A..B..A run of src files in address order. After this round the only interleaves
+  left are linker-placed template instances (0x414490 List<RenderDevice*>::RemoveNode, 0x4aecf0 AddTail), the folded
+  empty ctor 0x490ad0 and the import thunk 0x4a4b06: not TU evidence.
+- Merged / moved (byte-neutral; full match identical, reloccheck 0 definite):
+  - unk_4018f0 <- unk_401cf0 (MeshSetLoader::Load between 0x401c30 and MeshSet::Interp 0x4021b0).
+  - unk_41c390 <- unk_41d7d0 after unifying the collision types: CTri/CHit(ex CContact)/CPlane(ex Plane) defined once in
+    include/unk_41ca70.h; unk_41d7d0.h includes it; the dead `#define CTri BodyCollisionTriangle` in unk_4b2530.h removed.
+  - sound.cpp <- sound_ctor, _generated, _load_sample, _play, _play3d, _queue_speech, _release_sample, _update
+    (sound_dtor.cpp stays: it needs SOUND_DEVICELIST_TWIN, a layout the other sound code cannot share).
+  - file.cpp <- file_archive, file_reset; unk_481390 <- qsort_comparator (ComparePlayersTotal).
+  - Splits: FUN_004a7d30 winmain.cpp -> model_triangle_cache.cpp (writes the x87 control-word globals 0x577bc0/c4 that
+    only 0x4a7da0 reads; now file-statics there); TriangleCircumcircle::Calculate 0x4b4cd0 mesh_triangle_cache ->
+    scene_sphere.cpp (struct now in include/scene_object.h); ClearKeys/0x4b73b0 unk_4b7390 -> input.cpp (key state).
+- Next TU lead without interleave: unk_441370 + unk_445e80 (adjacent, 12 mutable objects shared by nobody else).
+  Weaker: unk_4243b0/unk_458700 (4), unk_411170/unk_4303e0 (3).

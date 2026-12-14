@@ -1,17 +1,8 @@
 // Timer, string conversion and registry helpers (0x4b7390-0x4b777f).
 #include "rallytrophy.h"
 
-// FUNCTION: RALLYTROPHY 0x4b7390
-void T_56b0bc::ClearKeys()
-{
-    memset(DAT_0057ba28, 0, sizeof(DAT_0057ba28));
-}
-
-// FUNCTION: RALLYTROPHY 0x4b73b0
-void FUN_004b73b0(int value)
-{
-    DAT_0057bc58 = value;
-}
+// 2026-12-14: ClearKeys 0x4b7390 and FUN_004b73b0 moved to input.cpp (the key-state TU: the deque COMDATs 0x4b73c0..0x4b7490 and the
+// hook 0x4b6f90 use the same state); the rest of this file (Timer, strings, registry from 0x4b7520) is another TU.
 
 // 0x4b73c0-0x4b751f: std::deque instances emitted in input_deque.cpp.
 

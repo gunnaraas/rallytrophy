@@ -568,9 +568,6 @@ public:
 };
 AdapterArray g_displayAdapters;
 
-unsigned short DAT_00577bc0;
-unsigned int DAT_00577bc4;
-
 // Import thunk at 0x4a4b00 (jmp through IAT slot 0x4e12ec); the imported function takes no arguments and the
 // original does not name it.
 extern "C" void __stdcall FUN_004a4b00(void);
@@ -1309,33 +1306,6 @@ int SoundStaticInitializer()
 }
 
 
-// Why it matches: the original builds the forced control word in one hand-written asm block (mov ax,control; and/or/and; mov forced,ax;
-// fldcw forced) with C-style tests on the stack word, and returns it as a 16-bit value (mov ax,cx).
-// History: analysis/history/winmain.md
-// asm-kept: fstcw/fldcw have no VC6 C form (_controlfp is a CRT call); the original builds the new word in one hand-written block.
-// FUNCTION: RALLYTROPHY 0x4a7d30
-// SYMBOL: ?FUN_004a7d30@@YGGXZ
-// original: FUN_004a7d30
-unsigned short __stdcall FUN_004a7d30(void)
-{
-    unsigned short control;
-    unsigned short forced;
-    __asm fstcw control
-    // Force 64-bit precision (bits 8-9 cleared, 0x3f exception masks set) and round-to-nearest (bits 10-11 cleared).
-    if ((control & 0x300) || (control & 0x3f) != 0x3f || (control & 0xc00)) {
-        __asm {
-            mov ax, control
-            and ax, 0xfcff
-            or ax, 0x3f
-            and ax, 0xf3ff
-            mov forced, ax
-            fldcw forced
-        }
-    }
-    if (!DAT_00577bc4) {
-        DAT_00577bc0 = control;
-        DAT_00577bc4 = 1;
-    }
-    return control;
-}
+// 2026-12-14: FUN_004a7d30 moved to model_triangle_cache.cpp (it writes the x87 control-word globals 0x577bc0/0x577bc4 that only that
+// TU's 0x4a7da0 reads, and the address lies inside its 0x4a65c0..0x4a94c0 range).
 
