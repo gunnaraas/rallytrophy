@@ -2978,3 +2978,9 @@ All six stayed where they were; what is left in each is now pinned down:
   `down` (EH state order as the original): insdiff 501 -> 469; ShadowUpdater uu/vv temps folded (1098 -> 1096).
 - Rejected: RaceSession first/startPending hoist (the original keeps them in each arm).
 - From now on rounds are 3 Sonnet agents (~25 compiles), paced by the 5-hour usage window (user request).
+
+## Iteration 162 (2026-12-14)
+
+- 3 Sonnet (smaller rounds, token pacing): RainEffect::Update, ColBody::Collide, ConvertImageFormat: no gains, history
+  lines only. ConvertImageFormat: the FUN_004ab910 levers (indexed reads, direct width*height) do not transfer; the
+  open lead is the ebx/ebp zero/src register swap (reference-count rank).
