@@ -2896,3 +2896,19 @@ All six stayed where they were; what is left in each is now pinned down:
 - AIDriver 0x49d970: u2 as one expression, 2612 -> 2616 (original 2631). The size gap is the two folded y*y terms;
   only an int pun on one path brings them back (steering).
 - U40A850Body 0x41d7d0, MeshSetLoader::Load: no gain (no real address-taking source for ntris; idx/s slot tie).
+
+## Iteration 156 (2026-12-14): five exact through the asm-kept rule
+
+- Mat4::Mul, Mat4Local::Multiply, SceneTransform::Multiply, PtRot::Rot (unk_4b5140.cpp) and FUN_004a7d30 (winmain.cpp)
+  EXACT as the original's own inline assembly (`// asm-kept:` with evidence: asm-body frame `push ecx; mov [ebp-4],ecx`,
+  dec/jne row loops, fxch/faddp st(5) schedules; fstcw/fldcw). FUN_004a7d30 also needed its real return type,
+  `unsigned short` (header; the original returns the 16-bit word in ax).
+- Research finding: PtRot::Rot's original asm does `lea edx, mat` on its pointer parameter, so it multiplies by the
+  stack words at the parameter's address, not by the matrix. The only caller (0x41bab0) pushes a pointer, so this is a
+  bug in the shipped game, kept as written and documented at the function.
+- Scan for more whole-body asm in the remaining NONMATCHING originals: none (the asm-body frame occurs only in these
+  four); x87 st(5) blocks inside the others already use the shared helpers.
+- AIDriver 0x49c130: AiSpline::SetD (t^2 held as a double over two stores), double dA, d1s/d2s summed z,y,x (the
+  original's load order): 3838 -> 3850 of 3877, 3151 -> 2728. One-use widening copies (pz, qy, qz) reach 3872 but are
+  steering (lead saved).
+- Rejected: StageGrid::FillCells arm swap (inverts the original's block layout), TraceNodeSweep's mixed RAD/nf spelling.

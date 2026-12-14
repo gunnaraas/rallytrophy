@@ -690,7 +690,7 @@ int FUN_004053e0(char c);
 void FUN_00405410(void);
 int FUN_00405440(void);
 int FUN_004054f0(char* word);
-unsigned int __stdcall FUN_004a7d30(void);
+unsigned short __stdcall FUN_004a7d30(void);
 void FUN_00404d50(void);
 extern char DAT_0056ae78[20];          /* decoded product key, "XXXX-XXXX-XXXX-XXXX" */
 extern unsigned char DAT_0056b0d8[20]; /* stored product key blob (4 x {xor byte, 4 data bytes}) */

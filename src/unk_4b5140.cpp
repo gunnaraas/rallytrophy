@@ -1,6 +1,5 @@
 #include "unk_4b5140.h"
 #include <math.h>
-#include "x87_xform.h"
 
 // Constants verified in the executable: 0x4e1348 = 1, 0x4e134c = 0,
 // 0x4e138c = 0.5; DAT_00502430 is the cyclic index table {1, 2, 0}.
@@ -85,64 +84,214 @@ BasisMatrix::BasisMatrix(const FV3& a,const FV3& b,const FV3& c)
     m[15]=1;
 }
 
-// NONMATCHING: RALLYTROPHY 0x4b5490
-// this = this * o (row vectors). The original is a hand-scheduled x87 loop (inline assembly in the source); the
-// compiler's own loop code differs.
-// 2026-12-06 (rung 10): frame `push ecx; mov [ebp-4],ecx; mov ecx,[ebp-4]` is a hand-written asm body (Codex had the exact
-// asm 2026-10-26); 1.00 identical. Unrolled-j countdown 152/173, 164 differing; per-input accumulators 206, 199. Not kept.
+// asm-kept: the original's hand-written inline assembly: asm-body frame (push ecx; mov [ebp-4],ecx; mov ecx,[ebp-4]),
+// a dec/jne row loop counted in eax and an fxch/faddp st(5) x87 schedule VC6 does not emit from C or C++.
+// FUNCTION: RALLYTROPHY 0x4b5490
+// this = this * o for 4x4 row-major matrices (row vectors), computed in place one row at a time.
+// Matches as the original's own __asm body: `this` spilled by the compiler for `mov ecx, this`, no saved registers.
+// History: analysis/history/unk_4b5140.md
 void Mat4::Mul(const Mat4& o)
 {
-    for (int row = 0; row < 4; row++) {
-        float* r = &m[row * 4];
-        float a0 = r[0], a1 = r[1], a2 = r[2], a3 = r[3];
-        for (int j = 0; j < 4; j++)
-            r[j] = a0 * o.m[j] + a1 * o.m[4 + j] + a2 * o.m[8 + j] + a3 * o.m[12 + j];
+    // For each of the four rows r of this: r = r * o (r[j] = sum over k of r[k] * o.m[4k + j]).
+    __asm {
+        mov ecx, this               // ecx = current row of this
+        mov edx, o                  // edx = o.m
+        mov eax, 4                  // row count
+    row_loop:
+        fld dword ptr [ecx]         // a0 = this row [0]
+        fld dword ptr [edx]
+        fmul st, st(1)              // r0 = a0 * o[0]
+        fld dword ptr [edx+0x04]
+        fmul st, st(2)              // r1 = a0 * o[1]
+        fld dword ptr [edx+0x08]
+        fmul st, st(3)              // r2 = a0 * o[2]
+        fld dword ptr [edx+0x0c]
+        fmulp st(4), st             // r3 = a0 * o[3]; stack r2 r1 r0 r3
+        fld dword ptr [ecx+4]       // a1 = this row [1]
+        fld dword ptr [edx+0x10]
+        fmul st, st(1)
+        fld dword ptr [edx+0x14]
+        fmul st, st(2)
+        fxch st(1)
+        faddp st(5), st             // r0 += a1 * o[4]
+        fld dword ptr [edx+0x18]
+        fmul st, st(2)
+        fxch st(1)
+        faddp st(4), st             // r1 += a1 * o[5]
+        fld dword ptr [edx+0x1c]
+        fmulp st(2), st
+        faddp st(2), st             // r2 += a1 * o[6]
+        faddp st(4), st             // r3 += a1 * o[7]
+        fld dword ptr [ecx+8]       // a2 = this row [2]
+        fld dword ptr [edx+0x20]
+        fmul st, st(1)
+        fld dword ptr [edx+0x24]
+        fmul st, st(2)
+        fxch st(1)
+        faddp st(5), st             // r0 += a2 * o[8]
+        fld dword ptr [edx+0x28]
+        fmul st, st(2)
+        fxch st(1)
+        faddp st(4), st             // r1 += a2 * o[9]
+        fld dword ptr [edx+0x2c]
+        fmulp st(2), st
+        faddp st(2), st             // r2 += a2 * o[10]
+        faddp st(4), st             // r3 += a2 * o[11]
+        fld dword ptr [ecx+12]      // a3 = this row [3]
+        fld dword ptr [edx+0x30]
+        fmul st, st(1)
+        fld dword ptr [edx+0x34]
+        fmul st, st(2)
+        fxch st(1)
+        faddp st(5), st             // r0 += a3 * o[12]
+        fld dword ptr [edx+0x38]
+        fmul st, st(2)
+        fxch st(1)
+        faddp st(4), st             // r1 += a3 * o[13]
+        fld dword ptr [edx+0x3c]
+        fmulp st(2), st
+        faddp st(2), st             // r2 += a3 * o[14]
+        faddp st(4), st             // r3 += a3 * o[15]
+        fxch st(2)                  // stack r0 r1 r2 r3
+        fstp dword ptr [ecx]
+        fstp dword ptr [ecx+0x04]
+        fstp dword ptr [ecx+0x08]
+        fstp dword ptr [ecx+0x0c]
+        add ecx, 0x10
+        dec eax
+        jne row_loop
     }
 }
 
-// NONMATCHING: RALLYTROPHY 0x4b5540
-// this = a * b for affine matrices: rotation rows from the 3x3 products, translation row a[3] * R(b) + b[3].
-// Original is a hand-scheduled x87 loop (inline assembly in the source).
-// 2026-12-04 (rung 3): the unrolled-j + countdown form from SceneTransform::Multiply gave 130/145, 135 differing
-// (1 worse than the j loop), so it was not kept.
-// 2026-12-06 (rung 10): same asm-body frame as Mat4::Mul (this homed at [ebp-4], ebx loop counter); 1.00 identical; no
-// shared helper does this row loop. Left as C++.
-// 2026-12-09 (iteration 119, rung 3b): 5 variants (countdown rows + unrolled j float 136/103 insdiff, same with double and
-// accumulated sums 141/105, accumulated float s 135/100, index form 119 bytes 141/95, x/y/z locals 136/103) vs 134/100: none better
-// at size; the original ebp frame and per-row a-pointer reload are hand asm, so no source lever reaches it.
+// asm-kept: the original's hand-written inline assembly: asm-body frame (push ecx; push ebx; mov [ebp-4],ecx), a dec/jne
+// row loop counted in ebx and an fxch/faddp st(4) x87 schedule VC6 does not emit from C or C++.
+// FUNCTION: RALLYTROPHY 0x4b5540
+// this = a * b for affine matrices: rotation rows are the 3x3 products, translation row a[3] * R(b) + b[3].
+// Matches as the original's own __asm body; the compiler saves ebx because the block uses it.
+// History: analysis/history/unk_4b5140.md
 void Mat4Local::Multiply(const float* a, const Mat4Local& b)
 {
-    float* r = m;
-    for (int row = 0; row < 4; row++, a += 4, r += 4) {
-        float a0 = a[0], a1 = a[1], a2 = a[2];
-        for (int j = 0; j < 3; j++)
-            r[j] = a0 * b.m[j] + a1 * b.m[4 + j] + a2 * b.m[8 + j];
+    // Each row i: m row i [0..2] = a row i [0..2] * the 3x3 part of b (the fourth column is left alone);
+    // then the translation row m[12..14] += b.m[12..14].
+    __asm {
+        mov ecx, a                  // ecx = current row of a
+        mov edx, b                  // edx = b.m
+        mov eax, this               // eax = current row of this
+        mov ebx, 4                  // row count
+    row_loop:
+        fld dword ptr [ecx]         // a0
+        fld dword ptr [edx]
+        fmul st, st(1)              // r0 = a0 * b[0]
+        fld dword ptr [edx+0x04]
+        fmul st, st(2)              // r1 = a0 * b[1]
+        fld dword ptr [edx+0x08]
+        fmulp st(3), st             // r2 = a0 * b[2]; stack r1 r0 r2
+        fld dword ptr [ecx+4]       // a1
+        fld dword ptr [edx+0x10]
+        fmul st, st(1)
+        fld dword ptr [edx+0x14]
+        fmul st, st(2)
+        fld dword ptr [edx+0x18]
+        fmulp st(3), st
+        fxch st(1)
+        faddp st(4), st             // r0 += a1 * b[4]
+        faddp st(2), st             // r1 += a1 * b[5]
+        faddp st(3), st             // r2 += a1 * b[6]
+        fld dword ptr [ecx+8]       // a2
+        fld dword ptr [edx+0x20]
+        fmul st, st(1)
+        fld dword ptr [edx+0x24]
+        fmul st, st(2)
+        fld dword ptr [edx+0x28]
+        fmulp st(3), st
+        fxch st(1)
+        faddp st(4), st             // r0 += a2 * b[8]
+        faddp st(2), st             // r1 += a2 * b[9]
+        faddp st(3), st             // r2 += a2 * b[10]
+        fxch st(1)                  // stack r0 r1 r2
+        fstp dword ptr [eax]
+        fstp dword ptr [eax+0x04]
+        fstp dword ptr [eax+0x08]
+        add ecx, 0x10
+        add eax, 0x10
+        dec ebx
+        jne row_loop
+        fld dword ptr [eax-0x10]    // translation row += b[12..14]
+        fadd dword ptr [edx+0x30]
+        fld dword ptr [eax-0x0c]
+        fadd dword ptr [edx+0x34]
+        fld dword ptr [eax-0x08]
+        fadd dword ptr [edx+0x38]
+        fxch st(2)
+        fstp dword ptr [eax-0x10]
+        fstp dword ptr [eax-0x0c]
+        fstp dword ptr [eax-0x08]
     }
-    m[12] += b.m[12];
-    m[13] += b.m[13];
-    m[14] += b.m[14];
 }
 
 
-// NONMATCHING: RALLYTROPHY 0x4b55e0
-// this = this * other for affine matrices (see Mat4Local::Multiply); the original is a hand-scheduled x87 loop.
-// 2026-12-04 (rung 3): ~17 variants (unrolled j, countdown row loop, a0-grouped accumulators, double temps, do/while,
-// pointer vs index rows): best 120/137 bytes, 128 differing; original is a hand-written asm frame (ecx spilled to
-// [ebp-4], a0..a2 reloaded per product) that VC6 codegen never produces. Unrolled j + countdown (110 -> 120) not kept: the original is inline asm, so
-// a closer size is meaningless and the plain loop reads better.
-// 2026-12-06 (rung 10): 1.00 identical; no shared helper fits (X87Xform/X87XformT store translation-added rows). Left as C++.
+// asm-kept: the original's hand-written inline assembly: asm-body frame (push ecx; mov [ebp-4],ecx; mov ecx,[ebp-4]),
+// a dec/jne row loop counted in eax and an fxch/faddp st(4) x87 schedule VC6 does not emit from C or C++.
+// FUNCTION: RALLYTROPHY 0x4b55e0
+// this = this * other for affine matrices (see Mat4Local::Multiply), in place.
+// Matches as the original's own __asm body (same block as Mat4Local::Multiply with the output row in ecx).
+// History: analysis/history/unk_4b5140.md
 void SceneTransform::Multiply(const SceneTransform* other)
 {
-    const float* o = other->m;
-    float* r = m;
-    for (int row = 0; row < 4; row++, r += 4) {
-        float a0 = r[0], a1 = r[1], a2 = r[2];
-        for (int j = 0; j < 3; j++)
-            r[j] = a0 * o[j] + a1 * o[4 + j] + a2 * o[8 + j];
+    // In place, each row i: m row i [0..2] = m row i [0..2] * the 3x3 part of other (fourth column left alone);
+    // then the translation row m[12..14] += other->m[12..14].
+    __asm {
+        mov ecx, this               // ecx = current row of this
+        mov edx, other              // edx = other->m
+        mov eax, 4                  // row count
+    row_loop:
+        fld dword ptr [ecx]         // a0
+        fld dword ptr [edx]
+        fmul st, st(1)              // r0 = a0 * b[0]
+        fld dword ptr [edx+0x04]
+        fmul st, st(2)              // r1 = a0 * b[1]
+        fld dword ptr [edx+0x08]
+        fmulp st(3), st             // r2 = a0 * b[2]; stack r1 r0 r2
+        fld dword ptr [ecx+4]       // a1
+        fld dword ptr [edx+0x10]
+        fmul st, st(1)
+        fld dword ptr [edx+0x14]
+        fmul st, st(2)
+        fld dword ptr [edx+0x18]
+        fmulp st(3), st
+        fxch st(1)
+        faddp st(4), st             // r0 += a1 * b[4]
+        faddp st(2), st             // r1 += a1 * b[5]
+        faddp st(3), st             // r2 += a1 * b[6]
+        fld dword ptr [ecx+8]       // a2
+        fld dword ptr [edx+0x20]
+        fmul st, st(1)
+        fld dword ptr [edx+0x24]
+        fmul st, st(2)
+        fld dword ptr [edx+0x28]
+        fmulp st(3), st
+        fxch st(1)
+        faddp st(4), st             // r0 += a2 * b[8]
+        faddp st(2), st             // r1 += a2 * b[9]
+        faddp st(3), st             // r2 += a2 * b[10]
+        fxch st(1)                  // stack r0 r1 r2
+        fstp dword ptr [ecx]
+        fstp dword ptr [ecx+0x04]
+        fstp dword ptr [ecx+0x08]
+        add ecx, 0x10
+        dec eax
+        jne row_loop
+        fld dword ptr [ecx-0x10]    // translation row += other->m[12..14]
+        fadd dword ptr [edx+0x30]
+        fld dword ptr [ecx-0x0c]
+        fadd dword ptr [edx+0x34]
+        fld dword ptr [ecx-0x08]
+        fadd dword ptr [edx+0x38]
+        fxch st(2)
+        fstp dword ptr [ecx-0x10]
+        fstp dword ptr [ecx-0x0c]
+        fstp dword ptr [ecx-0x08]
     }
-    m[12] += o[12];
-    m[13] += o[13];
-    m[14] += o[14];
 }
 
 // FUNCTION: RALLYTROPHY 0x4b5670
@@ -187,18 +336,56 @@ void RawMatrix::FromAxisAngle(const Vec3& axis, float angle)
     m[5] = axis.y * axis.y * t + c;
     m[3] = m[7] = m[11] = m[14] = m[13] = m[12] = 0;
 }
-// NONMATCHING: RALLYTROPHY 0x4b5850
-// Row vector times a 3x3 rotation plus the translation row. The original reads the matrix through the ADDRESS OF
-// the pointer parameter (`lea edx, [ebp+0xc]`, inline-assembly bug), so it multiplies by stack words instead of
-// *mat; `&mat` below reproduces that. The x87 body is the X87Xform schedule instruction for instruction; only the
-// argument setup and the three result stores (named `r` slots in the original's own asm) differ.
-// 2026-12-06 (rung 10): plain C++ body (123/149, 141 differing, insdiff --norm 80) -> X87Xform helper (154/149, 118
-// differing, 20 lines). With mat->m instead of &mat it is 148/149, 52 differing, but that would fix the original's bug.
-// 2026-12-08 (iteration 77, rung 1): the original is hand-written inline asm (this store/reload in the prologue, lea of the parameter slot and stack result temps right before the x87 block, results copied out with fld/mov pairs); the 5-byte gap is that scaffolding, which typed C++ cannot produce. Not worked further.
-// 2026-12-08 (iteration 93, rung 2, ~3 compiles): temp ScenePoint t + copy-construct r(t.x,t.y,t.z): 162/149, insdiff --norm 25 lines, worse; reverted. Parked with the other original-asm functions (open question to the user on how they count).
+// asm-kept: the original's hand-written inline assembly: `this`/parameter/local operands set up right before the
+// X87Xform fxch/faddp st(5) schedule, results stored by name into the local (fstp [ebp-0x14]), then the C++ copy-out.
+// FUNCTION: RALLYTROPHY 0x4b5850
+// Row vector times a 3x3 rotation plus the translation row, returned by value. The original's asm takes the
+// ADDRESS of the pointer parameter (`lea edx, mat` instead of `mov`), so it multiplies by stack words instead of
+// *mat; kept as written. Matches as the original's own __asm block; the copy-out of r is compiler code.
+// History: analysis/history/unk_4b5140.md
 ScenePoint PtRot::Rot(const Mat4* mat)
 {
     ScenePoint r;
-    X87Xform(&r.x, &x, (const float*)&mat);
+    __asm {
+        mov ecx, this               // ecx = (x, y, z)
+        lea edx, mat                // edx = &mat, not mat: the original's bug (see above)
+        lea eax, r                  // unused: the results are stored into r by name
+        fld dword ptr [ecx]
+        fmul dword ptr [edx]
+        fld dword ptr [ecx]
+        fmul dword ptr [edx+0x04]
+        fld dword ptr [ecx]
+        fmul dword ptr [edx+0x08]
+        fld dword ptr [ecx+4]
+        fmul dword ptr [edx+0x10]
+        fld dword ptr [ecx+4]
+        fmul dword ptr [edx+0x14]
+        fld dword ptr [ecx+4]
+        fmul dword ptr [edx+0x18]
+        fxch st(2)
+        faddp st(5), st
+        faddp st(3), st
+        faddp st(1), st
+        fld dword ptr [ecx+8]
+        fmul dword ptr [edx+0x20]
+        fld dword ptr [ecx+8]
+        fmul dword ptr [edx+0x24]
+        fld dword ptr [ecx+8]
+        fmul dword ptr [edx+0x28]
+        fxch st(2)
+        faddp st(5), st
+        faddp st(3), st
+        faddp st(1), st
+        fxch st(2)
+        fadd dword ptr [edx+0x30]
+        fxch st(1)
+        fadd dword ptr [edx+0x34]
+        fxch st(2)
+        fadd dword ptr [edx+0x38]
+        fxch st(1)
+        fstp r.x                    // r = (x, y, z) * rotation + translation
+        fstp r.z
+        fstp r.y
+    }
     return r;
 }

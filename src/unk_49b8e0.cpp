@@ -258,6 +258,14 @@ struct AiSpline : Vec3Slot {
         y = t * t;
         z = y * t;
     }
+    // t^2 stays on the FPU stack for t^3
+    void SetD(float t)
+    {
+        x = t;
+        double tt = t * t;
+        y = tt;
+        z = t * tt;
+    }
 };
 
 // NONMATCHING: RALLYTROPHY 0x49c130
@@ -278,6 +286,8 @@ struct AiSpline : Vec3Slot {
 // were NOT merged (they change the float summation order: y + (x + z) -> (x + y) + z), so the old chained sums stay: 3838 bytes,
 // 3151 differing, insdiff --norm 288 -> 234 by the merger's count (224 with the reordered sums).
 // 2026-12-14 (iteration 149, rung 3b, ~40 compiles): steered variant (saved as scratch/steered_v3.cpp, NOT kept: one-use temps) gets insdiff --norm 539 -> 502, size 3838 -> 3856, differing 3151 -> 3060: `double la = X.Length(); double lb = NLEN(nearest); t = la / lb;` in the three arms (reproduces the original's `fxch st(1); fdiv st,st(1)` instead of fdivr, 539 -> 517) and a double t^2 in the arms' AiSpline::Set (`double tt = t*t; y = tt; z = t * tt`: original's `fld t; fmul st,st(1)` for z, 517 -> 502; the shared Set cannot change, 0x49e3d0 gets worse). No gain: `C.y = D.y =` chain 542, double z0 zero holder (842+), double dA/dB in any form (501-518), dC local, inline-sqrt dA/dB in x,y,z / x,z,y term orders, il1 as a one-expression `1.0 / sqrt(..)` (543-555), unk134.x/y/z through SetD in the arms 530. Left: zero held in st(0) from C.y through the arms, dA dup + fcomp st(1), unk134 stores through ecx, tail n/P slot sharing.
+// 2026-12-14 (iteration 156, rung 3b, ~34 compiles): AiSpline::SetD (t^2 held as a double across the y and z stores, as in 0x49e3d0) in the six arm sites, `double pz = P.z` for lp, `double qy, qz` for the Q norm, `double dA`, d1s/d2s summed z, y, x (n.y is 0 there, so the value is unchanged; the original loads the y term second): size 3838 -> 3872 (orig 3877), differing bytes 3151 -> 3174, insdiff --norm lines (match.py then insdiff, +/- count) 236 -> 214. No gain: NLEND unrounded divisor (268), tail Vec3Slot alias for unk140 (size 3857/3835, insdiff 212/230), Q built inside the if (330), one-expression qs (233), unrounded sqrt for iq (239), double dB (229), double t (590), unk78 operand swap (same), chained unk18 = d1 (same). Left: la/lb fxch+fdiv (needs a one-use double temp), zero held on the FPU stack from C.y, unk140 via ebx, ebp zero register, P/Q slot sharing.
+// 2026-12-14 merge review: kept SetD (t^2 used by two stores, as `double width` in 0x49e3d0), double dA (two compares) and the z,y,x d1s/d2s order (the original loads the y term second). Dropped the one-use `double pz` / `double qy, qz` widening copies (steering: 3872 bytes / 3174 / 214 lines, saved as leads/aidriver_49c130_doublecopies_3872.cpp). Kept state: 3838 -> 3850 of 3877, 3151 -> 2728 differing, insdiff 236 -> 217.
 #define POS ((Vec3*)&((CarBodyV*)car->body)->position)
 // original sums |nearest|^2 as (x*x + z*z) + y*y
 #define NLEN(v) ((float)sqrt(((v).x * (v).x + (v).z * (v).z) + (v).y * (v).y))
@@ -314,7 +324,7 @@ float AIDriver::FUN_0049c130()
     float len3 = (float)sqrt(D.z * D.z + D.x * D.x);
     float total = len2 + len1 + len0;
 
-    float dA = A.Length();
+    double dA = A.Length();
     float dB = B.Length();
     float t;
     if (dA < dB && (float)sqrt(C.z * C.z + C.x * C.x) > dA) {
@@ -337,14 +347,14 @@ float AIDriver::FUN_0049c130()
         unk140.z = unk134.Spline(prev->unk28[1].z, seg->a->z, seg->unk28[0].z, seg->unk28[1].z);
         float t2 = t + inv0;
         if (t2 <= DAT_004e1348) {
-            ((AiSpline*)&unk134)->Set(t2);
+            ((AiSpline*)&unk134)->SetD(t2);
             unk14c.x = unk134.Spline(prev->unk28[1].x, seg->a->x, seg->unk28[0].x, seg->unk28[1].x);
             unk14c.z = unk134.Spline(prev->unk28[1].z, seg->a->z, seg->unk28[0].z, seg->unk28[1].z);
         } else {
             float t3 = t2 - DAT_004e1348;
             t3 = t3 * len0;
             t3 = t3 * inv1;
-            ((AiSpline*)&unk134)->Set(t3);
+            ((AiSpline*)&unk134)->SetD(t3);
             unk14c.x = unk134.Spline(seg->a->x, seg->unk28[0].x, seg->unk28[1].x, seg->b->x);
             unk14c.z = unk134.Spline(seg->a->z, seg->unk28[0].z, seg->unk28[1].z, seg->b->z);
         }
@@ -368,14 +378,14 @@ float AIDriver::FUN_0049c130()
         unk140.z = unk134.Spline(seg->a->z, seg->unk28[0].z, seg->unk28[1].z, seg->b->z);
         float t2 = t + inv1;
         if (t2 <= DAT_004e1348) {
-            ((AiSpline*)&unk134)->Set(t2);
+            ((AiSpline*)&unk134)->SetD(t2);
             unk14c.x = unk134.Spline(seg->a->x, seg->unk28[0].x, seg->unk28[1].x, seg->b->x);
             unk14c.z = unk134.Spline(seg->a->z, seg->unk28[0].z, seg->unk28[1].z, seg->b->z);
         } else {
             float t3 = t2 - DAT_004e1348;
             t3 = t3 * len1;
             t3 = t3 * inv2;
-            ((AiSpline*)&unk134)->Set(t3);
+            ((AiSpline*)&unk134)->SetD(t3);
             unk14c.x = unk134.Spline(seg->unk28[0].x, seg->unk28[1].x, seg->b->x, next->unk28[0].x);
             unk14c.z = unk134.Spline(seg->unk28[0].z, seg->unk28[1].z, seg->b->z, next->unk28[0].z);
         }
@@ -399,14 +409,14 @@ float AIDriver::FUN_0049c130()
         unk140.z = unk134.Spline(seg->unk28[0].z, seg->unk28[1].z, seg->b->z, next->unk28[0].z);
         float t2 = t + inv2;
         if (t2 <= DAT_004e1348) {
-            ((AiSpline*)&unk134)->Set(t2);
+            ((AiSpline*)&unk134)->SetD(t2);
             unk14c.x = unk134.Spline(seg->unk28[0].x, seg->unk28[1].x, seg->b->x, next->unk28[0].x);
             unk14c.z = unk134.Spline(seg->unk28[0].z, seg->unk28[1].z, seg->b->z, next->unk28[0].z);
         } else {
             float t3 = t2 - DAT_004e1348;
             t3 = t3 * len2;
             t3 = t3 * inv3;
-            ((AiSpline*)&unk134)->Set(t3);
+            ((AiSpline*)&unk134)->SetD(t3);
             unk14c.x = unk134.Spline(seg->unk28[1].x, seg->b->x, next->unk28[0].x, next->unk28[1].x);
             unk14c.z = unk134.Spline(seg->unk28[1].z, seg->b->z, next->unk28[0].z, next->unk28[1].z);
         }
@@ -434,7 +444,7 @@ float AIDriver::FUN_0049c130()
     n.z += unk140.z;
     n.x -= flat.x;
     n.z -= flat.z;
-    float d1s = n.z * n.z; d1s = n.x * n.x + d1s; d1s = n.y * n.y + d1s;
+    float d1s = n.z * n.z; d1s = n.y * n.y + d1s; d1s = n.x * n.x + d1s;
     float d1 = (float)sqrt(d1s);
     unk18 = d1;
     n.x = unk54.z; n.y = 0; n.z = -unk54.x;
@@ -450,7 +460,7 @@ float AIDriver::FUN_0049c130()
     n.z += unk140.z;
     n.x -= flat.x;
     n.z -= flat.z;
-    float d2s = n.z * n.z; d2s = n.x * n.x + d2s; d2s = n.y * n.y + d2s;
+    float d2s = n.z * n.z; d2s = n.y * n.y + d2s; d2s = n.x * n.x + d2s;
     float d2 = (float)sqrt(d2s);
     unk1c = d2;
     float w2 = w + w;

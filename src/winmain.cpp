@@ -1036,41 +1036,32 @@ void FUN_004a49b0(void)
     }
 }
 
-// NONMATCHING: RALLYTROPHY 0x4a7d30
-// 83/87 bytes: the original keeps the control word in an 8-byte frame (dword load, 16-bit ops reloaded from memory);
-// ours folds them into registers. fstcw/fldcw are the only inline asm (no C equivalent, as in model_triangle_cache.cpp).
-// 2026-12-04 (loop rung 3): ~27 compiles all 83/87 (55 differ): control as ushort/uint/union/array/struct, forced via fstcw/pointer/
-// volatile/goto/reordered tests, short return type (needs header change, symbol mismatch). Pointer escapes only grew it to 89.
-// 2026-12-04 follow-up: tried return type unsigned short (header + SYMBOL ?FUN_004a7d30@@YGGXZ; callers still exact) plus ~17 more variants
-// (saved as ushort/int/uint, early flag read, byte low-test, reordered if): saved stays in eax with a dword store of forced; the original keeps
-// saved in ecx and does the word ops from memory. No gain, reverted to unsigned int.
-// 2026-12-05 (rung 10): the original computes forced in ONE inline-asm block: `__asm { mov ax, control; and ax, 0xfcff;
-// or ax, 0x3f; and ax, 0xf3ff; mov forced, ax; fldcw forced }` with C tests on `control` itself (no saved copy) and an
-// unsigned short return (header + SYMBOL ?FUN_004a7d30@@YGGXZ) is byte-exact (87). Not applied: a multi-instruction asm
-// block breaks the AGENTS.md rule; C forms of forced (compound/one expression/pointer re-read/inline fldcw helper) stay 78-83.
-// 2026-12-08 (n4): 3 more compiles (uint saved via fstcw WORD PTR, one-expression forced, ushort+uint copy) all 83/87, 55 differ; unchanged.
-// 2026-12-08 (u4): 2 more compiles (saved=control with control reads in stores/return: 86/87, 65 differ; no saved copy: 83/87, 55); no gain, only the asm block is exact.
-// 2026-12-13 (iteration 140, rung 3b, ~11 compiles): forced as uint, volatile control/forced/saved-pointer (84-108 bytes), uchar low-byte test,
-// flag read into a local, store-order swap (53 differ, not kept), asm block for forced (92 bytes, 7 insdiff lines: only asm closes it); all 83/87 or worse, 31 insdiff lines; unchanged.
-// SYMBOL: ?FUN_004a7d30@@YGIXZ
+// Why it matches: the original builds the forced control word in one hand-written asm block (mov ax,control; and/or/and; mov forced,ax;
+// fldcw forced) with C-style tests on the stack word, and returns it as a 16-bit value (mov ax,cx).
+// History: analysis/history/winmain.md
+// asm-kept: fstcw/fldcw have no VC6 C form (_controlfp is a CRT call); the original builds the new word in one hand-written block.
+// FUNCTION: RALLYTROPHY 0x4a7d30
+// SYMBOL: ?FUN_004a7d30@@YGGXZ
 // original: FUN_004a7d30
-unsigned int __stdcall FUN_004a7d30(void)
+unsigned short __stdcall FUN_004a7d30(void)
 {
     unsigned short control;
     unsigned short forced;
     __asm fstcw control
-    unsigned int saved = *(unsigned int*)&control;
-    // Force 64-bit precision and round-to-nearest, remembering the original word once.
-    if ((saved & 0x300) || (saved & 0x3f) != 0x3f || (saved & 0xc00)) {
-        forced = control;
-        forced &= 0xfcff;
-        forced |= 0x3f;
-        forced &= 0xf3ff;
-        __asm fldcw forced
+    // Force 64-bit precision (bits 8-9 cleared, 0x3f exception masks set) and round-to-nearest (bits 10-11 cleared).
+    if ((control & 0x300) || (control & 0x3f) != 0x3f || (control & 0xc00)) {
+        __asm {
+            mov ax, control
+            and ax, 0xfcff
+            or ax, 0x3f
+            and ax, 0xf3ff
+            mov forced, ax
+            fldcw forced
+        }
     }
     if (!DAT_00577bc4) {
-        DAT_00577bc0 = saved;
+        DAT_00577bc0 = control;
         DAT_00577bc4 = 1;
     }
-    return (unsigned short)saved;
+    return control;
 }
