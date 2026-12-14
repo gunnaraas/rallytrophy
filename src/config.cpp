@@ -420,6 +420,12 @@ typedef void Inst_408ef0();
 // (the overload used by `c + s`; (const string&, const char*) is 0x409130, which matches). calls.py shows the same call set as the original
 // (_Grow x2, _Eos, _Xlen, assign(str,pos,n) out of line); the only delta is the 19-byte cloned epilogue (operator_delete at +0x13e vs +0x12b), so no type or overload change can help.
 // 2026-12-13 (iteration 135, rung 3b, ~4 compiles): inline keyword on the use site, result via a local, address-of only (no call), explicit template instantiation: all still 328 / 48 differing bytes; cause stays the late emission order (predecessor without a catch handler).
+// 2026-12-14 (iteration 157, rung 3b, ~28 compiles): EXACT. Late-block order follows definition position: a function template defined
+// between <string> and rallytrophy.h (own header, address taken at file scope) is emitted right before op+ (after the
+// header-inline group); one defined before <string>, after statement_reader.h, in the .cpp, or with a catch-less body
+// lands elsewhere or does not help. A body with a real catch handler (operator new in try, catch(...) { delete; throw; })
+// as predecessor gives the 347-byte clone. Natural fix still unknown (string::_Copy emitted last would do the same).
+// 2026-12-14 merge review: NOT kept: config_guard.h adds a template instance with no counterpart in the game (same reason TH/MakeTH was rejected); the code stays NONMATCHING 328/347. Variant saved as scratchpad leads/config_opplus_guard/.
 // SYMBOL: ??Hstd@@YA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@0@PBDABV10@@Z
 // operator+(const char*, const string&)
 typedef void Inst_408fd0();

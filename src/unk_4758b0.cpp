@@ -236,6 +236,7 @@ void Sky::Render(SkyDevice* device, Camera* camera)
 // Left: n.y operand order (n.y *= inv, n.Y(), const float* row, double inv/len, inv inlined, n.x/n.z order: no change), A.x/push
 // interleave after fsin and the quad[2] state store (A/B decl placements, A/B/P ctors, A.x-before-B, operand orders, double/float
 // tx, Vec2* out: no fix; P ctor +2 bytes), slot ties color/s (s *= y steer still 66 bytes, 14 lines), point/d, vw/vh.
+// 2026-12-14 (iteration 157, rung 3b, ~48 compiles): no natural gain (stays 66 bytes, 24 lines). Steered variant (saved as scratch/best_steered.cpp in workspace w4): `s *= y;` instead of `ty` (fixes the y/s/cs frame slots) plus `float& ny = n.y;` used in the length and the scale (fixes the n.y operand order) = 64 bytes, 10 insdiff lines, left: A.x/pushes one op early and the state store (quad[0] and quad[1]). A one-use `float ny = n.y` also fixes n.y but moves an earlier EH state store; any extra initialised local = 1443 bytes. Reordering A/B/sin/cos, B before A: worse or same.
 void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
 {
     int hasLens = camera->hasLens;

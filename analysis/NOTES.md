@@ -2912,3 +2912,14 @@ All six stayed where they were; what is left in each is now pinned down:
   original's load order): 3838 -> 3850 of 3877, 3151 -> 2728. One-use widening copies (pz, qy, qz) reach 3872 but are
   steering (lead saved).
 - Rejected: StageGrid::FillCells arm swap (inverts the original's block layout), TraceNodeSweep's mixed RAD/nf spelling.
+
+## Iteration 157 (2026-12-14): MD5Transform is real C
+
+- MD5Transform 0x47fd00 (GameSpy md5c.c): the 2250-byte `_emit` transcription replaced by the plain RFC 1321 body
+  (Decode, 64 FF/GG/HH/II rounds, MD5_memset); byte-exact on the first compile. Renamed from FUN_0047fd00. The earlier
+  note that the RFC body "compiled differently" no longer holds (the helpers are the real Decode / MD5_memset).
+  Inline assembly left to convert: 2 compiler-generated static-init stubs (37 bytes).
+- Rejected: std::operator+ 0x408fd0 made exact by a phantom template with a catch handler emitted before it (code with
+  no counterpart in the game, as TH/MakeTH before); ProjectMeshes f++ cursor (reverses evidence-backed indexed f,
+  second mesh index, insdiff worse; the agent's rename had also rewritten a history line, restored).
+- No gain: Sky::Update (66), T_56b0b0::Update (60; steered 2-byte lead saved).

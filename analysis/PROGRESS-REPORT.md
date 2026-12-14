@@ -16,14 +16,14 @@ _Updated 2026-12-14 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 | | Functions | Code bytes |
 |---|---|---|
 | Byte-exact | 2024 / 2085 (97.07%) | 595,745 / 742,384 (80.25%) |
-| &nbsp;&nbsp;of which C++ | 1987 / 2085 (95.30%) | 559,040 / 742,384 (75.30%) |
+| &nbsp;&nbsp;of which C++ | 1988 / 2085 (95.35%) | 561,290 / 742,384 (75.61%) |
 | &nbsp;&nbsp;of which C++ around the original's own inline assembly (kept) | 34 | 34,418 |
-| &nbsp;&nbsp;of which inline assembly (to convert) | 3 | 2,287 |
+| &nbsp;&nbsp;of which inline assembly (to convert) | 2 | 37 |
 | Written, not yet exact | 61 | 146,639 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     ███████████████████████░░░░░░░ 75.30% of code bytes
+C++     ███████████████████████░░░░░░░ 75.61% of code bytes
 exact   ████████████████████████░░░░░░ 80.25% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```

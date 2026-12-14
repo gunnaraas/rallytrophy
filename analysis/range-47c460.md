@@ -127,7 +127,7 @@ Product: Rally Trophy uses the **GameSpy "gcdkey" client** (`gcdkeyc.c`) with `g
 - 0x47fb80 `ListRemove(node, list)`: unlinks (fixes `prev->next` and `next->prev`); handles node==0 by taking `list->next`.
 
 ### Byte-match progress
-- All 33 GameSpy SDK bodies match the shipped executable: all 19 `gcdkeyc.c` functions (`0x47ef80`–`0x47fb80`), all ten MD5 functions (`0x47fbb0`–`0x4806f0`), and all four `nonport.c` functions (`0x480740`–`0x480780`). `MD5Transform` (`0x47fd00`) is represented by an exact 2,250-byte PE instruction transcription after the reconstructed RFC 1321 body compiled differently under VC6. The range analysis above remains based on plain PE disassembly and is descriptive evidence, not original SDK source. The SDK remains excluded from the Rust behavior port.
+- All 33 GameSpy SDK bodies match the shipped executable: all 19 `gcdkeyc.c` functions (`0x47ef80`–`0x47fb80`), all ten MD5 functions (`0x47fbb0`–`0x4806f0`), and all four `nonport.c` functions (`0x480740`–`0x480780`). `MD5Transform` (`0x47fd00`) was an exact 2,250-byte PE instruction transcription until 2026-12-14, when the plain RFC 1321 body (calling `Decode` and `MD5_memset`) compiled byte-exact. The range analysis above remains based on plain PE disassembly and is descriptive evidence, not original SDK source. The SDK remains excluded from the Rust behavior port.
 
 ### M3: md5c.c (RFC 1321, 0x47fbb0 - 0x48073f)
 - 0x47fbb0 `MD5Init(ctx)` (40 bytes; ctx: `state[4]` +0, `count[2]` +0x10/+0x14, `buffer[64]` +0x18, total 0x58). 0x47fbe0 `MD5Update(ctx, input, len)` (calls memcpy-like 0x480670 and Transform 0x47fd00). 0x47fc90 `MD5Final(digest, ctx)` (pads with 0x80 from 0x4fe658, `Encode` 0x4805d0, `memset` 0x480690). 0x47fd00 `MD5Transform(state, block)` (2250 bytes, straight-line FF/GG/HH/II with immediates, `Decode` 0x480620 first). 0x4805d0 `Encode(out, in, len)`, 0x480620 `Decode(out, in, len)`, 0x480670 `MD5_memcpy(dst, src, n)` (rep movs), 0x480690 `MD5_memset(dst, val, n)` (rep stos), 0x4806c0 `to_hex(digest16, out)` (16 x `sprintf("%02x")`), 0x4806f0 `MD5Digest(data, len, hexout)` (ctx 0x58 on stack + hex).
@@ -190,7 +190,7 @@ Frame legend: **SEH** = `fs:0` prologue with `push -1, push handler`; **FPU** = 
 | 0x47fbb0 | 40 | cdecl | MD5Init | 0x4806f8 |
 | 0x47fbe0 | 167 | cdecl | MD5Update | 0x47fccc, 0x47fcd9, 0x48070c |
 | 0x47fc90 | 110 | cdecl | MD5Final | 0x48071b |
-| 0x47fd00 | 2250 | cdecl | MD5Transform (64 rounds, no loop; exact PE-byte transcription) | 0x47fc38, 0x47fc53 |
+| 0x47fd00 | 2250 | cdecl | MD5Transform (64 rounds, no loop; RFC 1321 C, exact since 2026-12-14) | 0x47fc38, 0x47fc53 |
 | 0x4805d0 | 72 | cdecl | Encode(out, in, len) (word -> 4 bytes) | 0x47fca4, 0x47fce6 |
 | 0x480620 | 77 | cdecl | Decode(out, in, len) | 0x47fd20 |
 | 0x480670 | 31 | cdecl | MD5_memcpy (rep movs) | 0x47fc2e, 0x47fc7a |
