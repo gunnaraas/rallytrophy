@@ -2952,3 +2952,18 @@ All six stayed where they were; what is left in each is now pinned down:
   functions.csv size 1523 omits the table), 1304 -> 53 differing, insdiff 145 -> 8. Left: Out-of-memory string pointer
   edi/esi swap and two epilogue reload orders.
 - No gain: CarRain::CarRain, AIDriver 0x49e3d0.
+
+## Iteration 160 (2026-12-14): the image module is one TU
+
+- src/unk_4aaca0.cpp now holds the former unk_4aaca0.cpp + unk_4ab010.cpp + unk_4ab910.cpp (0x4aaca0..0x4ac9xx).
+  Evidence: the pointer variable 0x50216c ("Out of memory") is referenced only from this range, and the TU's .data
+  block is one literal pool (0x50216c ptr, "Bugbear Entertainment Ltd. " for FUN_004ac730, "Out of memory",
+  "Bitmap not loaded", "Trying to downsample..." used at 0x4ad02e in src/unk_4acd60.cpp: that file may belong to the
+  same TU, untested). The plain merge is byte-identical; with the single `static const char* outOfMemory` everywhere
+  FUN_004ab910 53 -> 51 (string-pointer edi/esi swap gone), FUN_004abf30 478 -> 474, ConvertImageFormat 335 -> 331
+  lines. Resolves the outOfMemory question from iteration 85/155. Lesson: when a fix needs a file-static that another
+  file already defines, test whether the files are one original TU (shared data block, references confined to the range).
+- U40A850Prop::Fn: do/while under the existing guard with the bound re-read through `list->` (original's single guard
+  Size call, this=esi/list=edi): 1667 -> 1657, size 2090 -> 2074 (further from 2098; the for-guard was padding).
+- Rejected: WindowRain accumulator spelling of u1/v1 (steering, lever c).
+- No gain: CityLight::Render, CarObject::CarObject.

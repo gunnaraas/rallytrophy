@@ -79,13 +79,16 @@ inline void SetFi(float* f, int x, float y, int z) { *(int*)&f[0] = x; f[1] = y;
 // Merge review 2026-12-13: kept; `Vec3 g(0,0,0); g.y = mass * -14.715f` read as the natural gravity-vector idiom (the dead g.y zero store is not emitted).
 // 2026-12-14 (iteration 148, rung 3b, ~20 compiles): drag force added with `*(ScenePoint*)c->force += dir * -(speedSq * k)` (header operator+=, reads the 0x40b0c0 result through eax like the original instead of copying it to a local): 377 -> 372 insdiff lines, 2090 -> 2076 bytes (gap -8 -> -22), 1667 -> 1675 differing. Not kept (re-association of speedSq/sqrt argument, no evidence): SquaredLength() for both = 352 lines but 2066 bytes; original's sqrt argument is a separate non-CSE'd x*x kept on the x87 stack, no spelling reproduced it. do/while or `int i` before the guard: 484-488 lines. Original adds force as `fld temp; fadd force` (local struct with x = o.x + x gives 367 lines, steering, not kept).
 // Merge review 2026-12-14 (iteration 148): NOT merged. The `*(ScenePoint*)c->force += ...` drag form adds two pun casts and moves away from the original (2090 -> 2076 bytes vs 2098, 1667 -> 1675 differing) for 5 fewer lines.
+// 2026-12-14 (iteration 160, rung 3b, ~24 compiles): do/while with `int i = 0` before the guard (one guard Size call like the original) and the loop bound read as `list->items.Size()` (this->list re-read, carList kept for the guard/Accept/items): this=esi/list=edi now as in the original, 2090 -> 2073 bytes (gap -8 -> -25), 1667 -> 1582 differing, insdiff 377 -> 184 lines. Variants: state test via `it` twice = 167 lines but 2065/1712 and i spills like the original (not kept); items[i]->state twice (original's form) = 2074/1657/187 because `it` then spills and i takes ebx (original: it=ebx, i/hits in slots; ref-count ranking, no natural extra `it` reference found); ++i / comma forms identical; list-> everywhere 274 lines. Left: original loads the sign word into ecx (`mov ecx,[ay]; test eax,ecx`, 9 sites, ~4 bytes each) where we emit `test [ay],eax`; XformT operand-pointer spill placement; i/hits slot homes.
+// 2026-12-14 merge review: kept the do/while loop under the existing size guard with the bound re-read through `list->` (the original has one guard Size call, re-reads this->list at the bound, and this=esi/list=edi now match), with the state test kept as `items[i]->state` twice (the `it->state` second test is a mixed spelling, not kept). 2090 -> 2074 (size further from 2098: the redundant for-guard was padding), 1667 -> 1657 differing, insdiff 193 -> 187 (merger count).
 void U40A850Prop::Fn(int dt)
 {
     int hits = 0;
     time += dt;
     U40A850List* carList = list;
+    int i = 0;
     if (0 < carList->items.Size()) {
-        for (int i = 0; i < carList->items.Size(); i++) {
+        do {
             U40A850Item* it = carList->items[i];
             if (carList->Accept(it) && carList->items[i]->state != 3 && carList->items[i]->state != 2) {
                 U40A850Car* car = it->car;
@@ -103,7 +106,8 @@ void U40A850Prop::Fn(int dt)
                     }
                 }
             }
-        }
+            i++;
+        } while (i < list->items.Size());
         if (hits) {
             active = 1;
             time = 0;
