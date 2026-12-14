@@ -2702,3 +2702,14 @@ All six stayed where they were; what is left in each is now pinned down:
     40 lines from 49): suspect an aliasing store between the reads or a real member type; lead saved.
   - Car::LoadTextures (35), SlotMenu::Frame (223 bytes, one AppendChar `ptr + len` load-order hunk = the -2 gap),
     ReplayHeader::Load (27): no change; each is one scheduling/register hunk.
+
+## Iteration 142 (2026-12-13): SkySampleBilinear exact (natural)
+
+- SkySampleBilinear 0x4bbb30 (was +6 bytes, 181 differing): exact with plain C++. The four texel tests read
+  `m->bits[row + (col >> 3)] & (1 << (col & 7))` directly instead of through p0/p1/b0/b1 locals; with the locals VC6
+  kept pitch CSE'd in a register, spilled r0 and gave r1 eax. New lever (u): one-use pointer/mask locals can keep a
+  member CSE'd that the original re-reads; write the indexing inline. Side finding: VC6 drops a load CSE across the
+  int64 temp stores of a `(float)unsigned` conversion. Member-type check: `volatile int height, pitch` was worse.
+- History lines only: SnowFall::InitParticles (15, all frame slots), PrintWide (9, slots), Stage::NearestCheckpoint (8,
+  count register = this's edi), FUN_004a2270 (1, the count<=0 guard's jump target is the early !found epilogue),
+  AIDriver::FUN_0049f1f0 (163; frame layout mapped, closest shape saved as leads/aidriver_49f1f0_k2.cpp).

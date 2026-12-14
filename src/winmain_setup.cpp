@@ -42,6 +42,9 @@
 // (count<=0 gets its own epilogue, 475; `!found || count<=0` 455), do/while with a non-branch first statement (first iteration peeled, 494), search loop
 // with break then the match block after the loop (same 1 byte), forceinline adapter-scan helper (same 1 byte / 451), miss spellings j&0, j*0, !found,
 // found (same 1 byte), j<0 (466), found-1 (469). Variant generator: scratch/gen.py.
+// 2026-12-13 (iteration 142, rung 3b, ~80 compiles): still 461/461, 1 differing byte (insdiff --norm 0). The original guard jle jumps BACK to the early epilogue
+// while the loop-bottom exit falls into a clone; new tries all 451 or unchanged: `if (found) for(;;)` / break+return 0, `!found ||` in the loop top, if/else around the scan,
+// goto fail with the label inside a `!found` block (goto from the loop top, goto after a for-loop, return 0 after), and permute.py (12 rounds, no gain).
 int FUN_004a2270(void)
 {
     bool found = false;
