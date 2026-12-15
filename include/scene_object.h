@@ -1,6 +1,10 @@
 #ifndef SCENE_OBJECT_H
 #define SCENE_OBJECT_H
 
+// 2026-12-15 (iteration 223): ScenePoint and Vec3 are one class (include/vec3.h); the struct below is the old text.
+#include "vec3.h"
+typedef Vec3 ScenePoint;
+#if 0
 struct ScenePoint {
     ScenePoint() {}
     ScenePoint(float x_, float y_, float z_) { x = x_; y = y_; z = z_; }
@@ -34,6 +38,7 @@ struct ScenePoint {
     float& operator[](int axis) { return (&x)[axis]; } // 2026-12-15 (iteration 219): BoundsNode's min/max are indexed by axis
     float x, y, z;
 };
+#endif
 
 struct SceneTransform {
     SceneTransform() {}

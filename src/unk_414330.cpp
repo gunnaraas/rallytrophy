@@ -32,6 +32,8 @@ struct Holder6b0 {
 
 // FUNCTION: RALLYTROPHY 0x414330
 // SYMBOL: ??GScenePoint@@QBE?AU0@ABU0@@Z
+// 2026-12-15 (iteration 223): ScenePoint is a typedef of Vec3; the symbol is now
+// SYMBOL: ??GVec3@@QBE?AV0@ABV0@@Z
 // ScenePoint::operator- (twin of operator+ at 0x419f00): the dead zero store is VC6's return-value flag for an
 // object with a dtor.
 // History: analysis/history/unk_414330.md
@@ -40,7 +42,7 @@ ScenePoint ScenePoint::operator-(const ScenePoint& other) const
     return ScenePoint(x - other.x, y - other.y, z - other.z);
 }
 // Callers that still use the POD view reach the same code.
-#pragma comment(linker, "/alternatename:?Sub@S414Vec3@@QBEXPAMPBM@Z=??GScenePoint@@QBE?AU0@ABU0@@Z")
+#pragma comment(linker, "/alternatename:?Sub@S414Vec3@@QBEXPAMPBM@Z=??GVec3@@QBE?AV0@ABV0@@Z")
 
 // FUNCTION: RALLYTROPHY 0x414360
 int Holder6b0::Func414360()

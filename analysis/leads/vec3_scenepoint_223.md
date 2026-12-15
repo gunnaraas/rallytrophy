@@ -80,3 +80,16 @@ of 0x419f00 / 0x414330 / 0x40b0c0 get dated successors (`??HVec3@@QBE?AV0@ABV0@@
    UpdateSpringPoints / G_Body, iteration 222). Each conversion is a per-file single compile; identity casts are
    byte-neutral but change the inline/symbol counts only if helpers are removed.
 5. Rename ScenePoint -> Vec3 in code later (comment lines unchanged), one header per round.
+
+## Iteration 224 measurements (2026-12-15)
+
+- Landed (analysis/NOTES.md, "Iteration 224 (Vec3 = ScenePoint)"). Groups: A = TUs without unk_45e480.h / unk_46c2c0.h
+  (LoadConfig, SnowFall), B = TUs with them (FUN_004a2440, LoadSlot, SunFactor). A declaration moved into vec3.h from a header
+  B already includes shifts only A (net 0 in B, position does not matter).
+- Shifts relative to the probe: k*v + CrossProduct in vec3.h = A +6, B 0 (SnowFall exact, LoadConfig not). AsVec3 removal from
+  model_triangle_cache.h: B -4 (LoadSlot exact, FUN_004a2440 not). FUN_004b3dd0 in vec3.h: +5 everywhere. inline
+  `operator*=(float)` member: +4 (or 3). FUN_004a2440 DIFF at probe-relative 0-5, 7-11, 46, 60;
+  exact at 15 and 17 (k-scan, assuming AsVec3 = 4) besides the iteration-223 set.
+  LoadSlot DIFF at 0, 1, 4, 5. PtRot retirement (all TUs, ~-17..-20): B exact, A needs +3 more = the k*v move. SunFactor:
+  file-top typedefs k = 1..5 DIFF on the final header state; settled by a field-wise hit copy (tagged). CheckTriangles: exact
+  with the plain loop (the old fakematch now gives the other order).

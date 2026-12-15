@@ -25,6 +25,8 @@ static inline int TrailFloatToInt(float value)
 }
 // FUNCTION: RALLYTROPHY 0x40b0c0
 // SYMBOL: ??DScenePoint@@QBE?AU0@M@Z
+// 2026-12-15 (iteration 223): ScenePoint is a typedef of Vec3; the symbol is now
+// SYMBOL: ??DVec3@@QBE?AV0@M@Z
 ScenePoint ScenePoint::operator*(float scale) const
 {
     return ScenePoint(scale * x, scale * y, scale * z);

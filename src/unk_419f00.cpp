@@ -93,6 +93,8 @@ static __forceinline float PlaneD(const ScenePoint& a, const ColVec& n) { return
 
 // FUNCTION: RALLYTROPHY 0x419f00
 // SYMBOL: ??HScenePoint@@QBE?AU0@ABU0@@Z
+// 2026-12-15 (iteration 223): ScenePoint is a typedef of Vec3; the symbol is now
+// SYMBOL: ??HVec3@@QBE?AV0@ABV0@@Z
 ScenePoint ScenePoint::operator+(const ScenePoint& other) const
 {
     return ScenePoint(x + other.x, y + other.y, z + other.z);

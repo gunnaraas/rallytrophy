@@ -22,7 +22,10 @@ static SkidFrustum s_frustum;       // 0x508f68
 // height from boundsA.b (0xb4 / 0xb0) and world.m[17] (0xa4), the camera axes local.m rows 0 / 1 / 2 (0x20 / 0x30 / 0x40), the world rows at 0x60 / 0x70 / 0x80.
 // The negated rows are the original's Vec3 (Vec3::operator-() 0x4203b0), which this decomp spells apart from ScenePoint / float rows: AsVec3 names them as one.
 static inline Vec3& AsVec3(float* row) { return *(Vec3*)row; }
+// 2026-12-15 (iteration 224): ScenePoint is a typedef of Vec3: the ScenePoint overload is an identity and is gone (the eyes read boundsA.c directly):
+#if 0
 static inline Vec3& AsVec3(ScenePoint& p) { return *(Vec3*)&p; }
+#endif
 
 void FUN_0048e660_plain();          // the folded empty function 0x48e660
 
@@ -98,7 +101,7 @@ void Car::SetupMirrorCamera(ViewManager* view)
     s_view.nearPlane = 1.0f;
     s_view.farPlane = 100.0f;
     CarBody* body = car->body;
-    Vec3 eye = AsVec3(body->boundsA.c);
+    Vec3 eye = body->boundsA.c;
     eye.z = body->boundsA.b.z;
     eye.y = body->boundsA.b.y * 0.85f + body->world.m[17] * 0.15f;
     const float* matrix = body->world.m;
@@ -160,7 +163,7 @@ void Car::DrawMirror(float dt)
     s_view.fov = 1.5707964f;
     s_view.nearPlane = 1.0f;
     s_view.farPlane = 100.0f;
-    Vec3 eye = AsVec3(car->body->boundsA.c);
+    Vec3 eye = car->body->boundsA.c;
     eye.z = car->body->boundsA.b.z;
     eye.y = car->body->boundsA.b.y * 0.85f + car->body->world.m[17] * 0.15f;
     const float* matrix = car->body->world.m;

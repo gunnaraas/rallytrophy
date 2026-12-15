@@ -321,11 +321,11 @@ CarBody::CarBody(const ModelObject* proto, float m, const RawVec3* s, const RawV
     Z3(angMom);
     invMass = inv;
     SetScale(*(const DV3*)s);
-    PtRot* pu = &up;
+    Vec3* pu = &up;
     pu->x = u->x;
     pu->y = u->y;
     pu->z = u->z;
-    centre = position + up.Rot(&local);
+    centre = position + up * local;
     Z3(force);
     Z3(torque);
     Z3(force2);
@@ -1478,7 +1478,10 @@ typedef char ImpOffsetCheck[(offsetof(CarBody, position) == 0x14 && offsetof(Car
                              && offsetof(CarBody, maxImpact) == 0x240 && offsetof(CarBody, hitPos) == 0x244 && offsetof(CarBody, hitImpulse) == 0x250
                              && offsetof(CarBody, hitNormal) == 0x25c && offsetof(ImpStage, speedThreshold) == 0x1080) ? 1 : -1];
 #define BITS(x) (*(int*)&(x))
+// 2026-12-15 (iteration 223): ScenePoint is a typedef of Vec3, so the ScenePoint overload below is the Vec3 one at the top of the file.
+#if 0
 static inline void Scale(ScenePoint& v, float k) { v.x *= k; v.y *= k; v.z *= k; }
+#endif
 inline int Bits(const float& f) { return *(const int*)&f; }
 
 // Plain (ctor-less) vector: copies are dword moves, like the original's by-value copies of contact vectors.

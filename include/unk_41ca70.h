@@ -34,7 +34,10 @@ struct CHit {                   // 0x50-byte contact record (array at body+0x238
     char p30[0x50 - 0x30];
 };
 
+// 2026-12-15 (iteration 224): operator*(float, const Vec3&) 0x420430 is declared once, in include/vec3.h. Old line:
+#if 0
 Vec3 operator*(float k, const Vec3& v); // 0x420430
+#endif
 struct CPMask { static unsigned int Mask(const float* planes, const float* p); }; // 0x41ba60
 
 struct CPlane {                 // plane with empty ctor/dtor (eh vector ctor 0x4c11f4 / dtor 0x4c1116)

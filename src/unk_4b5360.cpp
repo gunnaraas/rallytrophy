@@ -285,7 +285,13 @@ void RawMatrix::FromAxisAngle(const Vec3& axis, float angle)
 // ADDRESS of the pointer parameter (`lea edx, mat` instead of `mov`), so it multiplies by stack words instead of
 // *mat; kept as written. Matches as the original's own __asm block; the copy-out of r is compiler code.
 // History: analysis/history/unk_4b5140.md
+// 2026-12-15 (iteration 224): 0x4b5850 is Vec3::operator*(const SceneTransform&) (PtRot retired). With the reference parameter
+// `lea edx, mat` is the natural spelling of the bug above: in inline asm a reference parameter names its pointer slot.
+// SYMBOL: ??DVec3@@QBE?AV0@ABUSceneTransform@@@Z
+#if 0
 ScenePoint PtRot::Rot(const SceneTransform* mat)
+#endif
+Vec3 Vec3::operator*(const SceneTransform& mat) const
 {
     ScenePoint r;
     __asm {

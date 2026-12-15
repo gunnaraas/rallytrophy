@@ -348,6 +348,9 @@ struct CarSub {                        // object at Car+0x14fc
     class AiPath* aiPath;              // 0x1368
 };
 
+// 2026-12-15 (iteration 223): Vec3 is in include/vec3.h (one class with ScenePoint, which is a typedef of it). Old text:
+#include "vec3.h"
+#if 0
 // A 3D vector with an (empty) destructor, which gives its users an EH frame.
 class Vec3 {
 public:
@@ -381,6 +384,7 @@ public:
     }
     float x, y, z;
 };
+#endif
 
 class AiNode;
 class AiSegment;

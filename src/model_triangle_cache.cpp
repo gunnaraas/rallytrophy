@@ -101,15 +101,22 @@ void ModelObject::UpdateBoundsFromMesh()
 // FUNCTION: RALLYTROPHY 0x4a7920
 // Returns 0 when any triangle repeats a vertex index or has a zero-length edge.
 // The mesh assignment must sit inside j's initialiser (`j = (mesh = At(i), 0)`) for the back-edge reload order.
+// 2026-12-15 (iteration 224): no longer: since Vec3 = ScenePoint the plain `mesh = meshes.At(i)` before the j loop is exact.
 // History: analysis/history/model_triangle_cache.md
 int ModelObject::CheckTriangles()
 {
     int ok = 1;
     int count = meshes.Count();
     for (int i = 0; i < count; i++) {
+        // 2026-12-15 (iteration 224): with Vec3 = ScenePoint the plain mesh fetch is exact (the reload order is a symbol-count
+        // tie: the initialiser form below now gives the other order); the fakematch is retired. Old text:
+#if 0
         MeshNode* mesh;
         // fakematch: fetching the mesh inside j's initialiser gives the original's reload order after the triangle loop
         for (unsigned j = (mesh = meshes.At(i), 0); j < mesh->chunks.size(); j++) {
+#endif
+        MeshNode* mesh = meshes.At(i);
+        for (unsigned j = 0; j < mesh->chunks.size(); j++) {
             const SceneVertex* vertices = mesh->chunks[j]->vertices;
             const unsigned short* index = mesh->chunks[j]->indices;
             for (int t = mesh->chunks[j]->triangleCount; t > 0; t--, index += 3) {
@@ -117,9 +124,9 @@ int ModelObject::CheckTriangles()
                 int good = 1;
                 if (a == b || a == c || b == c)
                     good = 0;
-                const Vec3& p0 = AsVec3(vertices[a].position);
-                const Vec3& p1 = AsVec3(vertices[b].position);
-                const Vec3& p2 = AsVec3(vertices[c].position);
+                const Vec3& p0 = vertices[a].position;
+                const Vec3& p1 = vertices[b].position;
+                const Vec3& p2 = vertices[c].position;
                 Vec3 edge = p1 - p0;
                 if (edge.SquaredLength() == 0)
                     good = 0;

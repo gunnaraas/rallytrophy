@@ -62,7 +62,10 @@ void BarycentricWeights(const SunVertex* a, const SunVertex* b, const SunVertex*
     __asm fstp dword ptr [eax+8] \
     __asm fstp dword ptr [eax+4]
 
+// 2026-12-15 (iteration 224): SunMesh (include/unk_45dac0.h) holds the parts vector; this view of it is gone:
+#if 0
 struct SunMeshV { BYTE unk0[0x30]; std::vector<SunPart*> parts; };
+#endif
 // False when p is more than r below the centre c, or outside the vertical cylinder of radius r around it.
 static inline bool SphereHit(const float* c, float r, const Vec3& p)
 {
@@ -76,6 +79,7 @@ static inline bool SphereHit(const float* c, float r, const Vec3& p)
 // FUNCTION: RALLYTROPHY 0x45dac0
 // The record cursor at +0x18 is VC6 strength reduction of list[j].field; only tri walks by hand.
 // The sphere test reads cx/cy/cz through one centre pointer in inline SphereHit; `Vec3 cand(p); cand.y -= t;`.
+// 2026-12-15 (iteration 224): hit is copied field-wise (fakematch, see the copy).
 // History: analysis/history/unk_45dac0.md
 float Car::SunFactor(void* models)
 {
@@ -116,9 +120,9 @@ float Car::SunFactor(void* models)
             continue;
         }
         for (unsigned i = 0; i < tris->size(); i++) {
-            int n = ((SunMeshV*)mesh)->parts[i]->count;
-            SunVertex* verts = ((SunMeshV*)mesh)->parts[i]->vertices;
-            const unsigned short* idx = ((SunMeshV*)mesh)->parts[i]->indices;
+            int n = mesh->parts[i]->count;
+            SunVertex* verts = mesh->parts[i]->vertices;
+            const unsigned short* idx = mesh->parts[i]->indices;
             SunTri* tri = (*tris)[i];
             if (!n) {
                 continue;
@@ -146,7 +150,15 @@ float Car::SunFactor(void* models)
                                     hitA = a;
                                     hitB = b;
                                     hitC = c;
+                                    // 2026-12-15 (iteration 224): fakematch: field-wise copy for `hit = cand` (Vec3's operator= is the
+                                    // user-written field-wise one since Vec3 = ScenePoint; the inline call flips the edx/ebx reload
+                                    // order at the block exit, 4 bytes). Holds Car::SunFactor 0x45dac0. Old line:
+#if 0
                                     hit = cand;
+#endif
+                                    hit.x = cand.x;
+                                    hit.y = cand.y;
+                                    hit.z = cand.z;
                                     hits++;
                                 }
                             }

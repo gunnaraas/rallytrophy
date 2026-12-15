@@ -5031,3 +5031,47 @@ byte-identical to the pre-sweep sources.
   ModelObject::CheckTriangles 0x4a7920). Plan and probe patch: analysis/leads/vec3_scenepoint_223.md(.patch.probe) —
   next: a header shift for the four reactors from real Vec3 declarations, then per-file fixes for the two new ones.
   97 std::string stand-in classes tagged fakematch (comment-only, verified at merge).
+
+## Iteration 224 (Vec3 = ScenePoint) (2026-12-15)
+
+Landed the iteration-223 plan: include/vec3.h holds the one vector class, `typedef Vec3 ScenePoint;` in scene_object.h (old struct
+and old Vec3 class in `#if 0`), SYMBOL successors for 0x419f00 / 0x414330 / 0x40b0c0, the alternatename pragmas name Vec3's
+symbols, the four duplicate overload bridges (Scale unk_41b9e0, Set x3 unk_472c90, SetV / CopyXZ unk_49b8e0, Pod3::operator+=
+unk_4b3470) in `#if 0`.
+- PtRot retired (include/unk_41b9e0.h): 0x4b5850 is `Vec3 Vec3::operator*(const SceneTransform& m) const` (src/unk_4b5360.cpp,
+  asm-kept body unchanged; a reference parameter is why the original's asm says `lea edx, mat`), CarBody::up is a Vec3, the
+  CarBody ctor writes `position + up * local`, unk_46c2c0.cpp's `up * RotMatrix` view became `* (const SceneTransform&)`.
+  Removes the Vec3::operator*(RotMatrix) phantom and the PtRot suspect row; all users byte-identical (ctor 0x41bab0 EH identical).
+- `Vec3 operator*(float k, const Vec3& v)` (0x420430) declared once in vec3.h; the five header copies (unk_46c2c0.h, unk_4758b0.h,
+  unk_46fdf0.h, unk_41ca70.h, unk_4b3050.h's ScenePoint spelling) are in `#if 0`. CrossProduct stays in cross_product.h.
+- Residue (symbol count mod 64; weights measured: free prototype = 1 + params, k*v and CrossProduct 3 each, FUN_004b3dd0 ~5,
+  model_triangle_cache.h's AsVec3 ~4, an inline 1-parameter member ~4, PtRot ~-(17..20)). The six tie functions split into an
+  "A" group (LoadConfig, SnowFall: TUs without unk_45e480.h / unk_46c2c0.h) and a "B" group (FUN_004a2440, LoadSlot, SunFactor:
+  TUs with them); moving a declaration B already had into vec3.h shifts only A. Final: PtRot merge (all TUs) puts B exact,
+  the k*v move (+3, A only) puts A exact; tagged `fakematch:` in vec3.h. Measured dead ends (probe-relative shifts): FUN_004a2440
+  DIFF at 0-5, 7-11, 46, 60; B exact at 14, 15, 18, 22, 24, 43, 48, 50 (FUN_004a2440 also 17); A exact set is the 13 of
+  iteration 223 (complete). FUN_004b3dd0 / CrossProduct / an inline operator*=(float) in vec3.h and AsVec3 removal each tried,
+  none settles both groups on its own (details: analysis/leads/vec3_scenepoint_223.md, iteration-224 lines).
+- ModelObject::CheckTriangles 0x4a7920: exact with the plain `MeshNode* mesh = meshes.At(i);` before the j loop: the old
+  `j = (mesh = At(i), 0)` fakematch is retired (kept in `#if 0`). Its AsVec3 calls are gone; the header's AsVec3 helper is now
+  unused but kept as residue (`fakematch:` tag: removing it moves the B group by ~4).
+- Car::SunFactor 0x45dac0: no file-local declaration shift found (k = 1..5 typedefs DIFF; the real SunMesh/SunMeshV merge, kept,
+  is neutral; grouped declarations / hits++ first no). Held by a field-wise `hit` copy (the user-written operator= inline call
+  flips the edx/ebx reload order), tagged `fakematch:`.
+- Identity conversions (byte-identical): AsVec3(ScenePoint&) in unk_49b8e0.cpp and unk_464ab0.cpp, SP() in unk_472c90.cpp,
+  AsVec3 in model_triangle_cache.cpp. Not done (budget): the remaining `(Vec3*)&` / `(ScenePoint*)` casts, FUN_004b3dd0's
+  ScenePoint casts (unk_4b3470.cpp), `Vec3 v(body->vel)` forms; W4_Vec3 is not a pure duplicate (no dtor, SetBits / Zero).
+- Full: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 0 definite (105); relocset 7; ehcheck 5 definite
+  functions (findings only renamed ScenePoint -> Vec3); phantoms 861 -> 857 definite (no new row; rows now name Vec3).
+  NONMATCHING drift (tie noise): better ColBody::Collide 2407 -> 2393, Respond 2695 -> 2692; worse Sky::Update 66 -> 786
+  (1443 bytes), SweepQuery::Cast 466 -> 1626 (2050), ViewManager::FUN_00456b10 1252 -> 2074, Wheel::UpdateForces 2821 -> 2870,
+  ParallelShadow::Prepare 388 -> 404, FUN_0041fc60 1538 -> 1539.
+- ~90 single-file compiles (scans included), 2 full runs.
+- Merge review (iteration 224): accepted. Vec3 = ScenePoint (include/vec3.h), PtRot retired (0x4b5850 is
+  Vec3::operator*(const SceneTransform&)), phantoms 861 -> 857, CheckTriangles' old fakematch retired. Steering kept,
+  tagged: the reactor residue in vec3.h (real declarations moved there), SunFactor's field-wise hit copy, the unused
+  AsVec3 helper in model_triangle_cache.h. Symbol-count drift in NONMATCHING functions (sources unchanged): Sky::Update
+  66 -> 786 and SweepQuery::Cast 466 -> 1626 differing (also ViewManager::FUN_00456b10 1252 -> 2074, Wheel::UpdateForces
+  2821 -> 2870, ParallelShadow::Prepare 388 -> 404; ColBody::Collide 2407 -> 2393 better) — these functions are
+  count-sensitive, so their old near-miss numbers were partly the count; when working them, scan the count first (as for
+  the reactors). Remaining identity casts (Vec3*)&/(ScenePoint*), FUN_004b3dd0, `Vec3 v(body->vel)`: next round.

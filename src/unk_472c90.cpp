@@ -225,7 +225,12 @@ inline void Set(Vec3& a, const Vec3& b)
 }
 
 // The original has one vector class (ScenePoint); the decomp's Vec3 members are viewed as it here.
+// 2026-12-15 (iteration 224): ScenePoint is a typedef of Vec3, so SP is an identity and is gone:
+#if 0
 inline const ScenePoint& SP(const Vec3& v) { return (const ScenePoint&)v; }
+#endif
+// 2026-12-15 (iteration 223): ScenePoint is a typedef of Vec3, so the three ScenePoint overloads below are Set(Vec3&, const Vec3&) above.
+#if 0
 inline void Set(ScenePoint& a, const ScenePoint& b)
 {
     a.x = b.x;
@@ -234,6 +239,7 @@ inline void Set(ScenePoint& a, const ScenePoint& b)
 }
 inline void Set(Vec3& a, const ScenePoint& b) { Set((ScenePoint&)a, b); }
 inline void Set(ScenePoint& a, const Vec3& b) { Set(a, SP(b)); }
+#endif
 
 #pragma auto_inline(off)
 TriVector::iterator TriVector::Erase(iterator first, iterator last) { return erase(first, last); }
@@ -417,8 +423,8 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
             float f2 = (float)(rand() & 0x3ff) * f1 * (1.0f / 1024.0f);
             float f3 = f1 - f2;
             ScenePoint pos;
-            Set(pos, SP(tri->v0->pos) * u + SP(tri->v1->pos) * f2 + SP(tri->v2->pos) * f3);
-            pos += SP(tri->normal) * 0.02f;
+            Set(pos, tri->v0->pos * u + tri->v1->pos * f2 + tri->v2->pos * f3);
+            pos += tri->normal * 0.02f;
             Set(s->pos, pos);
             Set(s->axisA, axis);
             Set(s->axisB, e);
@@ -435,10 +441,10 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
             B.x *= size;
             B.y *= size;
             B.z *= size;
-            Set(sv[0].position, (SP(s->pos) - A) + B);
-            Set(sv[1].position, (SP(s->pos) + A) + B);
-            Set(sv[2].position, (SP(s->pos) + A) - B);
-            Set(sv[3].position, (SP(s->pos) - A) - B);
+            Set(sv[0].position, (s->pos - A) + B);
+            Set(sv[1].position, (s->pos + A) + B);
+            Set(sv[2].position, (s->pos + A) - B);
+            Set(sv[3].position, (s->pos - A) - B);
             Set(sv[0].normal, s->normal);
             Set(sv[1].normal, s->normal);
             Set(sv[2].normal, s->normal);

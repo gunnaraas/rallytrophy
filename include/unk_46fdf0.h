@@ -39,7 +39,10 @@ extern BYTE g_shadowLutR[256];         // 0x5619f8
 extern BYTE g_shadowLutG[256];         // 0x5618f8
 extern BYTE g_shadowLutB[256];         // 0x5617f8
 
+// 2026-12-15 (iteration 224): operator*(float, const Vec3&) 0x420430 is declared once, in include/vec3.h. Old line:
+#if 0
 Vec3 operator*(float k, const Vec3& v); // 0x420430 (cdecl, hidden return pointer)
+#endif
 
 // A clear colour passed by value to the renderer (empty ctor/dtor: gives its users an EH state).
 class ShadowColor {

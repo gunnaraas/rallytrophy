@@ -14,13 +14,16 @@ static inline int FloatBits(const float& f) { return *(const int*)&f; }
 static inline float AbsF(float f) { return (float)fabs(f); }
 
 struct PS { float x,y,z; PS operator*(float) const; };
-#pragma comment(linker, "/alternatename:??DPS@@QBE?AU0@M@Z=??DScenePoint@@QBE?AU0@M@Z")
+#pragma comment(linker, "/alternatename:??DPS@@QBE?AU0@M@Z=??DVec3@@QBE?AV0@M@Z")
 // x = px + q.x (etc.), each sum also stored to out
 static inline void AddOut(float& x, float& y, float& z, float px, float py, float pz, float* out, const PS& q) { x = px + q.x; out[0] = x; y = py + q.y; out[1] = y; z = pz + q.z; out[2] = z; }
 struct P3 { float x,y,z; };
 struct Pod3 { float x, y, z; Pod3& operator+=(const Vec3& o) { x += o.x; y += o.y; z += o.z; return *this; }
-    Pod3& operator+=(const PS& o) { x += o.x; y += o.y; z += o.z; return *this; }
+    Pod3& operator+=(const PS& o) { x += o.x; y += o.y; z += o.z; return *this; } };
+// 2026-12-15 (iteration 223): ScenePoint is a typedef of Vec3; the ScenePoint operator+= of Pod3 was (the Vec3 one above):
+#if 0
     Pod3& operator+=(const ScenePoint& o) { x += o.x; y += o.y; z += o.z; return *this; } };
+#endif
 #pragma comment(linker, "/alternatename:_fun_004b3800=?TriClosest4b@@YAMPAM0000@Z")
 #pragma comment(linker, "/alternatename:_fun_004b4090=?SweepSphereEdge@@YADPAM0M0000@Z")
 // FUNCTION: RALLYTROPHY 0x4b3800

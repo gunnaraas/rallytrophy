@@ -104,6 +104,9 @@ struct Quat {                           // 0x14c: orientation quaternion of the 
 };
 
 
+// 2026-12-15 (iteration 224): PtRot was the one vector class (include/vec3.h) under another name: 0x4b5850 is
+// Vec3::operator*(const SceneTransform&), CarBody::up is a Vec3. Old text:
+#if 0
 struct PtRot {
     ~PtRot() {}                          // vector at body+0x218, rotated through 0x4b5850
     float x, y, z;
@@ -112,6 +115,7 @@ struct PtRot {
 #endif
     ScenePoint Rot(const SceneTransform* m); // 0x4b5850
 };
+#endif
 
 // 2026-12-15 (iteration 217): CarBody is a ModelObject (SceneNode): pos / rot / world / box..boxC / meshHead / d128 are SceneNode::position / local /
 // world / boundsA and ModelObject::meshes / triangleCache. The ctor's EH map (states 1..21: 0x134 .. 0x224, 0x244, 0x250, 0x25c, 0x26c, 0x278)
@@ -179,7 +183,11 @@ public:
     ScenePoint force2;                  // 0x1fc
     ScenePoint torque2;                 // 0x208
     float dt;                           // 0x214
+// 2026-12-15 (iteration 224): up is a Vec3 (PtRot retired). Old line:
+#if 0
     PtRot up;                           // 0x218
+#endif
+    Vec3 up;                            // 0x218
     ScenePoint centre;                  // 0x224
 #if 0 // 2026-12-15 (iteration 216): float depth (UpdateWheelContact's compress term, PlaceAt's base height)
     DWORD d230;

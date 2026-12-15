@@ -308,7 +308,7 @@ void Wheel::UpdateForces()
         lat = CrossProduct(normal, forwardW);
         float latLen2; latLen2 = lat.y * lat.y; latLen2 = lat.x * lat.x + latLen2; latLen2 = latLen2 + lat.z * lat.z;
         if (latLen2 < 0.0001f) {
-            lat = *(Vec3*)up * *(const RotMatrix*)body->rotation;
+            lat = *(Vec3*)up * *(const SceneTransform*)body->rotation;
         } else {
             float inv = 1.0f / sqrtf(latLen2);
             lat.x = inv * lat.x;
