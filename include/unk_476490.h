@@ -5,22 +5,8 @@
 #ifndef UNK_476490_H
 #define UNK_476490_H
 
-// A mesh of 0x2c-byte vertices drawn by the device (ctor 0x4baf40, dtor 0x4baf90, 0x38 bytes).
-class DynamicMesh {
-public:
-    DynamicMesh();                     // 0x4baf40
-    ~DynamicMesh();                    // 0x4baf90
-    Sprite* material;                  // 0x00
-    EffectVertex* vertices;            // 0x04: new[] array of vertexCount vertices
-    WORD* indices;                     // 0x08
-    WORD vertexCount;                  // 0x0c
-    WORD triangleCount;                // 0x0e
-    BYTE unk10[8];
-    void* owner;                       // 0x18
-    BYTE unk1c[8];
-    int unk24;                         // 0x24
-    BYTE unk28[0x38 - 0x28];
-};
+// DynamicMesh (ctor 0x4baf40, dtor 0x4baf90): include/dynamic_mesh.h (2026-12-14, iteration 175).
+#include "dynamic_mesh.h"
 
 // Base of the Stage animators (ctor 0x4bb130, vtable 0x4e1fb4: slot 0 dtor 0x46fe90, slot 1 pure virtual).
 class StageAnimator {

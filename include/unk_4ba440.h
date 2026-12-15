@@ -2,6 +2,7 @@
 // Range 0x4ba440-0x4bb240: shadow caster hierarchy, view frustum, dynamic mesh, stage animator base.
 #include <string>
 #include "scene_object.h"
+#include "dynamic_mesh.h"
 
 // ShadowCaster hierarchy (SceneNode + 0x54 bytes, vtables 0x4e2a28 / 0x4e2a4c / 0x4e2a70).
 // Three members with empty destructors (unwind states 1-3 of the ctor: this+0x128, +0x138, +0x148).
@@ -107,25 +108,7 @@ public:
     int idx[18];                       // 0xd0
 };
 
-struct DynMeshObj { virtual ~DynMeshObj(); };
-class DynamicMesh {
-public:
-    DynamicMesh();                                  // original: FUN_004baf40
-    DynamicMesh(const DynamicMesh& o);              // original: FUN_004baf70
-    DynamicMesh* Copy(const DynamicMesh* o);        // original: FUN_004bafe0
-    ~DynamicMesh();                                 // original: FUN_004baf90
-    int f0;
-    SceneVertex* verts;                // 0x04
-    unsigned short* tris;              // 0x08
-    unsigned short nVerts;             // 0x0c
-    unsigned short nTris;              // 0x0e
-    int f10;
-    DynMeshObj* obj;                   // 0x14
-    float f18, f1c;
-    int f20;
-    float f24;
-    int f28, f2c, f30, f34;
-};
+// DynamicMesh: include/dynamic_mesh.h (2026-12-14, iteration 175).
 
 class StageAnimatorBase {
 public:

@@ -1,19 +1,280 @@
+#define CARBODY_FULL_LAYOUT   // the full CarBody of unk_41b9e0.h; hides the partial view of unk_481390.h in this TU
+// 2026-12-14 (iteration 175, type A): one TU with the former unk_41c390.cpp (0x41c390..): the HashMap DAT_00508510 (its `_$E` 0x41ba30, right after the pair 0x41b9f0) is referenced only from these two
+// files (iteration 174). The partial `CarBody` view of unk_481390.h is hidden here by CARBODY_FULL_LAYOUT (the Stage TUs' STAGE_FULL_LAYOUT pattern); defining the full class for every user
+// of unk_481390.h (reached by all files through rallytrophy.h) flips 242 functions, so the other users keep the partial view. `_$E` numbers renumbered (renum.py).
 // CarBody (Car+0x24 rigid body): lifecycle and integrator, 0x41b9e0-0x41c3?? Types: include/unk_41b9e0.h.
 // 2026-12-14 (TU split, iteration 172): BodyAttachRef::Update 0x41b9e0 moved to unk_41b7f0.cpp (it precedes the pair 0x41b9f0, i.e. belongs to the TU of 0x41b7f0); this file is the TU 0x41ba30..0x41c220.
 #include "unk_41b9e0.h"
 #include "unk_402d70.h"
+// 2026-12-14 (iteration 168): one TU with the former unk_41ca70.cpp, unk_41ef60.cpp and unk_41fc60.cpp
+// (ColBody::Collide 0x41ca70, RespBody::Respond 0x41ef60 and FUN_0041fc60 sit between SetCollision3 0x41ca00 and operator-
+// 0x4203b0 of this file in the original; unk_41d7d0.cpp (0x41d7d0) is the fourth member, left separate: its header declares a
+// different CTri/Plane/CContact than unk_41ca70.h, so it needs a type unification first). Xform/CrossAsm copies unified.
+// 2026-12-14 (iteration 169): CTri/CHit(CContact)/CPlane(Plane) unified in unk_41ca70.h; unk_41d7d0.cpp (U40A850Body::FUN_0041d7d0
+// 0x41d7d0) merged in at its address position and deleted.
+// Car rigid-body integration (PhysBody) and Vec3 helpers.
+#include <string>
+#include "unk_481390.h"
+#include "unk_41c390.h"
+#include "scene_object.h"
+#include "unk_41ca70.h"
+#include "unk_41ef60.h"
+#include "unk_41fc60.h"
+#include <math.h>
+// 0x41d7d0: body-vs-body collision (triangle model against triangle model). Types: include/unk_41d7d0.h.
+#include "unk_41d7d0.h"
+#include "unk_419f00.h"
 
 extern float DAT_004e1348;
 
 // Compiler-generated $E initialiser and atexit registration of this global.
 HashMap DAT_00508510;
 
+extern float DAT_004e138c;
+extern double DAT_004e1438; // 0.9999
+extern double DAT_004e1430; // 1.0001
+extern float DAT_004e1348;
+
+static inline const Vec3* Addr(const Vec3& v) { return &v; }
+
+// Hand-written x87 blocks (inline assembler in the original; the pointers live in stack locals).
+// Point times a 4x4 row-vector matrix, translation in row 3.
+inline void Xform(float* o, const float* p, const float* m)
+{
+    __asm {
+        mov ecx, p
+        mov edx, m
+        mov eax, o
+        fld dword ptr [ecx]
+        fmul dword ptr [edx]
+        fld dword ptr [ecx]
+        fmul dword ptr [edx+4]
+        fld dword ptr [ecx]
+        fmul dword ptr [edx+8]
+        fld dword ptr [ecx+4]
+        fmul dword ptr [edx+0x10]
+        fld dword ptr [ecx+4]
+        fmul dword ptr [edx+0x14]
+        fld dword ptr [ecx+4]
+        fmul dword ptr [edx+0x18]
+        fxch st(2)
+        faddp st(5), st
+        faddp st(3), st
+        faddp st(1), st
+        fld dword ptr [ecx+8]
+        fmul dword ptr [edx+0x20]
+        fld dword ptr [ecx+8]
+        fmul dword ptr [edx+0x24]
+        fld dword ptr [ecx+8]
+        fmul dword ptr [edx+0x28]
+        fxch st(2)
+        faddp st(5), st
+        faddp st(3), st
+        faddp st(1), st
+        fxch st(2)
+        fadd dword ptr [edx+0x30]
+        fxch st(1)
+        fadd dword ptr [edx+0x34]
+        fxch st(2)
+        fadd dword ptr [edx+0x38]
+        fxch st(1)
+        fstp dword ptr [eax]
+        fstp dword ptr [eax+8]
+        fstp dword ptr [eax+4]
+    }
+}
+
+// Vector times the rotation part of the matrix.
+inline void Rot(float* o, const float* p, const float* m)
+{
+    __asm {
+        mov ecx, p
+        mov edx, m
+        mov eax, o
+        fld dword ptr [ecx]
+        fmul dword ptr [edx]
+        fld dword ptr [ecx]
+        fmul dword ptr [edx+4]
+        fld dword ptr [ecx]
+        fmul dword ptr [edx+8]
+        fld dword ptr [ecx+4]
+        fmul dword ptr [edx+0x10]
+        fld dword ptr [ecx+4]
+        fmul dword ptr [edx+0x14]
+        fld dword ptr [ecx+4]
+        fmul dword ptr [edx+0x18]
+        fxch st(2)
+        faddp st(5), st
+        faddp st(3), st
+        faddp st(1), st
+        fld dword ptr [ecx+8]
+        fmul dword ptr [edx+0x20]
+        fld dword ptr [ecx+8]
+        fmul dword ptr [edx+0x24]
+        fld dword ptr [ecx+8]
+        fmul dword ptr [edx+0x28]
+        fxch st(2)
+        faddp st(5), st
+        faddp st(3), st
+        faddp st(1), st
+        fxch st(2)
+        fstp dword ptr [eax]
+        fstp dword ptr [eax+4]
+        fstp dword ptr [eax+8]
+    }
+}
+
+extern float DAT_004e1348;
+extern HashMap DAT_00508510;
+extern unsigned int __cdecl FUN_0041ba60(const float* planes, const float* p);   // plane outcode
+
+struct BodyTail {                      // contact bookkeeping at the end of a body
+    char u0[0x234];
+    ColModel** model;                  // 0x234
+    CHit* contacts;                // 0x238
+    int cnt;                           // 0x23c
+};
+#define B1(p) ((BodyTail*)(p))
+#define FL(p, o) (*(float*)((char*)(p) + (o)))
+
+// Scales a vector in place.
+static inline void Scale(Vec3& v, float k)
+{
+    v.x *= k;
+    v.y *= k;
+    v.z *= k;
+}
+
+// DOT2: the original chains dot2 z,y,x for the shA edges and x,z,y for the shB edges.
+#define DOT2_ZYX float dot2 = dv.z * Bn[2]; dot2 = dv.y * Bn[1] + dot2; dot2 = dv.x * Bn[0] + dot2;
+#define DOT2_XZY float dot2 = dv.x * Bn[0]; dot2 = dv.z * Bn[2] + dot2; dot2 = dv.y * Bn[1] + dot2;
+#define RECORD(DOT2) \
+    { \
+        Vec3 va = ((CPointVel*)this)->PointVel(hit); \
+        Vec3 vb = ((CPointVel*)other)->PointVel(hit); \
+        va += v1; \
+        vb += v2; \
+        Vec3 dv = va; dv.x = va.x - vb.x; dv.y = va.y - vb.y; dv.z = va.z - vb.z; \
+        float dot = dv.z * An[2]; dot = dv.y * An[1] + dot; dot = dv.x * An[0] + dot; \
+        if (*(unsigned int*)&dot & 0x80000000) { \
+            c1->tri = A; \
+            c1->pt.x = hit.x; c1->pt.y = hit.y; c1->pt.z = hit.z; \
+            c1->n.x = An[0]; c1->n.y = An[1]; c1->n.z = An[2]; \
+            c1->v.x = dv.x; c1->v.y = dv.y; c1->v.z = dv.z; \
+            Scale(c1->v, f1); \
+            c1++; \
+            B1(this)->cnt = B1(this)->cnt + 1; \
+        } \
+        if (flag != 0) { \
+            dv = -dv; \
+            DOT2 \
+            if (*(unsigned int*)&dot2 & 0x80000000) { \
+                c2->tri = B; \
+                c2->pt.x = hit.x; c2->pt.y = hit.y; c2->pt.z = hit.z; \
+                c2->n.x = Bn[0]; c2->n.y = Bn[1]; c2->n.z = Bn[2]; \
+                c2->v.x = dv.x; c2->v.y = dv.y; c2->v.z = dv.z; \
+                Scale(c2->v, f2); \
+                c2++; \
+                B1(other)->cnt = B1(other)->cnt + 1; \
+            } \
+        } \
+        hits++; \
+    }
+
+// Point times a 3x3 row-vector matrix (rows 0x10 apart) plus translation t, as hand-written x87 (inline assembler in the original).
+inline void XformT(float* o, const float* p, const float* m, const float* t)
+{
+    __asm {
+        mov ecx, p
+        mov edx, m
+        mov eax, o
+        mov ebx, t
+        fld dword ptr [ecx]
+        fmul dword ptr [edx]
+        fld dword ptr [ecx]
+        fmul dword ptr [edx+4]
+        fld dword ptr [ecx]
+        fmul dword ptr [edx+8]
+        fld dword ptr [ecx+4]
+        fmul dword ptr [edx+0x10]
+        fld dword ptr [ecx+4]
+        fmul dword ptr [edx+0x14]
+        fld dword ptr [ecx+4]
+        fmul dword ptr [edx+0x18]
+        fxch st(2)
+        faddp st(5), st
+        faddp st(3), st
+        faddp st(1), st
+        fld dword ptr [ecx+8]
+        fmul dword ptr [edx+0x20]
+        fld dword ptr [ecx+8]
+        fmul dword ptr [edx+0x24]
+        fld dword ptr [ecx+8]
+        fmul dword ptr [edx+0x28]
+        fxch st(2)
+        faddp st(5), st
+        faddp st(3), st
+        faddp st(1), st
+        fxch st(2)
+        fadd dword ptr [ebx]
+        fxch st(1)
+        fadd dword ptr [ebx+4]
+        fxch st(2)
+        fadd dword ptr [ebx+8]
+        fxch st(1)
+        fstp dword ptr [eax]
+        fstp dword ptr [eax+8]
+        fstp dword ptr [eax+4]
+    }
+}
+
+struct Sph {
+    float x, y, z, r;
+    int Contains(const float* p, float extra) const
+    {
+        float rr = extra + r;
+        struct V { int x; float y, z; } c;
+        *(int*)&c.y = *(int*)&y;
+        float rr2 = rr * rr;
+        float dx = x - p[0];
+        *(int*)&c.z = *(int*)&z;
+        float dy = c.y - p[1];
+        float dz = c.z - p[2];
+        float d2 = dx * dx; d2 = dz * dz + d2; d2 = dy * dy + d2;
+        return *(int*)&d2 <= *(int*)&rr2;
+    }
+};
+struct SphC {
+    float x, y, z, r;
+    ~SphC() {}
+    int Contains(const float* p, float extra) const
+    {
+        float rr = extra + r;
+        float rr2 = rr * rr;
+        float dx = x - p[0];
+        float dy = y - p[1];
+        float dz = z - p[2];
+        float d2 = dx * dx; d2 = dz * dz + d2; d2 = dy * dy + d2;
+        return *(int*)&d2 <= *(int*)&rr2;
+    }
+};
+static inline unsigned int Mask(int* cell, CPlane* planes)
+{
+    unsigned int m = *cell;
+    if (m == 0) {
+        m = FUN_0041ba60((float*)planes, (float*)(cell + 1));
+        *cell = m | 0x100;
+        return m;
+    }
+    return m & 0x3f;
+}
+
 // FUNCTION: RALLYTROPHY 0x41ba30
-// SYMBOL: _$E14
+// SYMBOL: _$E15
 void Anchor41ba30();
 
 // FUNCTION: RALLYTROPHY 0x41ba40
-// SYMBOL: _$E16
+// SYMBOL: _$E17
 void Anchor41ba40();
 
 
@@ -38,6 +299,66 @@ unsigned int CarBody::PlaneMask(const float* planes, const float* p)
     return mask;
 }
 
+
+// FUNCTION: RALLYTROPHY 0x41bab0
+// Zero-store groups live in inline free helpers (Z3) so they keep source position against EH-state and vtable stores.
+// History: analysis/history/unk_41b9e0.md
+
+
+CarBody::CarBody(const CarBody* proto, float m, const DWORD* s, const DWORD* u)
+{
+    float inv = DAT_004e1348 / m;
+    mass = m;
+    Z3(vel);
+    Z3(angVel);
+    Z3(linMom);
+    attach = 0;
+    d230 = 0;
+    Z3(angMom);
+    invMass = inv;
+    SetScale(*(DV3*)s);
+    DWORD* pu = (DWORD*)&up;
+    pu[0] = u[0];
+    pu[1] = u[1];
+    pu[2] = u[2];
+    centre = pos + up.Rot(&rot);
+    Z3(force);
+    Z3(torque);
+    Z3(force2);
+    *(DWORD*)&dt = 0x3c23d70a;
+    Z3(torque2);
+    mesh.Insert(((CarBody*)proto)->mesh.At(0), 0.0f);
+    CopyMeshTransform();
+    src14c.Init(&rot);
+    inertia.m[3] = 0; inertia.m[2] = 0; inertia.m[1] = 0;
+    inertia.m[7] = 0; inertia.m[6] = 0; inertia.m[4] = 0;
+    inertia.m[11] = 0; inertia.m[9] = 0; inertia.m[8] = 0;
+    inertia.m[14] = 0; inertia.m[13] = 0; inertia.m[12] = 0;
+    inertia.m[0] = inertia.m[5] = inertia.m[10] = inertia.m[15] = 1.0f;
+    FUN_0041bed0();
+    elems = new BodyElem[0x100];
+    d24c = 0;
+    d240.x = 0;
+    d240.z = 0;
+    d240.y = 0;
+    d268 = 0;
+    d23c = 0;
+    id = -1;
+}
+
+// FUNCTION: RALLYTROPHY 0x41bd50
+// SYMBOL: ??_GCarBody@@UAEPAXI@Z
+// CarBody scalar deleting destructor
+typedef void Generated_41bd50();
+
+
+// FUNCTION: RALLYTROPHY 0x41bd70
+CarBody::~CarBody()
+{
+    delete attach;
+    delete[] elems;
+}
+
 // FUNCTION: RALLYTROPHY 0x41be00
 void CarBody::Reset()
 {
@@ -55,6 +376,27 @@ void CarBody::Reset()
     src14c.Init(&rot);
     FUN_0041c540();
     d23c = 0;
+}
+
+// FUNCTION: RALLYTROPHY 0x41bed0
+void CarBody::FUN_0041bed0()
+{
+    // inertia = rot with rows scaled by the inverse scale, then multiplied by the rotation transpose
+    inertia = rot;
+    float sx = scaleInv.x;
+    Mat4* mi = &inertia;
+    mi->m[0] *= sx; mi->m[1] *= sx; mi->m[2] *= sx;
+    float sy = scaleInv.y;
+    inertia.m[4] *= sy; inertia.m[5] *= sy; inertia.m[6] *= sy;
+    float sz = scaleInv.z;
+    inertia.m[8] *= sz; inertia.m[9] *= sz; inertia.m[10] *= sz;
+    Mat4 t;
+    const float* r = rot.m;
+    t.m[0] = r[0];  t.m[1] = r[4];  t.m[2] = r[8];  t.m[3] = r[3];
+    t.m[4] = r[1];  t.m[5] = r[5];  t.m[6] = r[9];  t.m[7] = r[7];
+    t.m[8] = r[2];  t.m[9] = r[6];  t.m[10] = r[10]; t.m[11] = r[11];
+    t.m[12] = r[12]; t.m[13] = r[13]; t.m[14] = r[14]; t.m[15] = r[15];
+    inertia.Mul(t);
 }
 
 // Hand-written x87 block in the original (inline assembler, pointers live in stack locals, which is what gives
@@ -134,82 +476,1041 @@ void CarBody::Damp(float a, float b)
     Rot3(&angVel.x, &angMom.x, inertia.m);
 }
 
-// FUNCTION: RALLYTROPHY 0x41bed0
-void CarBody::FUN_0041bed0()
+// FUNCTION: RALLYTROPHY 0x41c390
+void PhysBody::FUN_0041c390()
 {
-    // inertia = rot with rows scaled by the inverse scale, then multiplied by the rotation transpose
-    inertia = rot;
-    float sx = scaleInv.x;
-    Mat4* mi = &inertia;
-    mi->m[0] *= sx; mi->m[1] *= sx; mi->m[2] *= sx;
-    float sy = scaleInv.y;
-    inertia.m[4] *= sy; inertia.m[5] *= sy; inertia.m[6] *= sy;
-    float sz = scaleInv.z;
-    inertia.m[8] *= sz; inertia.m[9] *= sz; inertia.m[10] *= sz;
-    Mat4 t;
-    const float* r = rot.m;
-    t.m[0] = r[0];  t.m[1] = r[4];  t.m[2] = r[8];  t.m[3] = r[3];
-    t.m[4] = r[1];  t.m[5] = r[5];  t.m[6] = r[9];  t.m[7] = r[7];
-    t.m[8] = r[2];  t.m[9] = r[6];  t.m[10] = r[10]; t.m[11] = r[11];
-    t.m[12] = r[12]; t.m[13] = r[13]; t.m[14] = r[14]; t.m[15] = r[15];
-    inertia.Mul(t);
+    Vec3 off;
+    q.ToMatrix(m);
+    Xform(&off.x, &a, m);
+    v224[0] = *(DWORD*)&pos.x;
+    v224[1] = *(DWORD*)&pos.y;
+    v224[2] = *(DWORD*)&pos.z;
+    *(float*)&v224[0] = off.x + *(float*)&v224[0];
+    *(float*)&v224[1] = off.y + *(float*)&v224[1];
+    *(float*)&v224[2] = off.z + *(float*)&v224[2];
+    Refresh();
+    const DWORD* r = (const DWORD*)Addr(v19c * t130);
+    v1cc[0] = r[0];
+    v1cc[1] = r[1];
+    v1cc[2] = r[2];
+    Rot(&v1d8.x, &v1a8.x, basis);
 }
 
-// FUNCTION: RALLYTROPHY 0x41bd70
-CarBody::~CarBody()
+struct QuatTmp {
+    float x, y, z, w;
+    ~QuatTmp() {}
+};
+
+// FUNCTION: RALLYTROPHY 0x41c540
+// Declare dq BEFORE the products (gives the original's lea ecx / EH state 2 placement).
+// A single-trip for loop (folds only by constant propagation) separates the products from the k scaling.
+// History: analysis/history/unk_41c390.md
+void PhysBody::FUN_0041c540()
 {
-    delete attach;
-    delete[] elems;
+    Vec3 w = v1d8;
+    Vec3 off;
+    Xform(&off.x, &a, m);
+    v224[0] = *(DWORD*)&pos.x;
+    v224[1] = *(DWORD*)&pos.y;
+    v224[2] = *(DWORD*)&pos.z;
+    Vec3* V = (Vec3*)v224;
+    *V += *(Vec3*)&(*(ScenePoint*)v1cc * dt);
+    { Vec3* W = (Vec3*)v224; W->x = off.x + W->x; W->y = off.y + W->y; W->z = off.z + W->z; }
+    QuatTmp dq;
+    Quat* qp = &q;
+    float py, pz, pw, px;
+    // fakematch: the original has a block boundary between the four products and their scaling (dq is constructed
+    // first, yet the products are evaluated in place); a branch that only constant propagation removes gives it.
+    // `int once = 1; if (once)` and a loop over the scaling/add/normalise statements are byte-identical.
+    for (int i = 0; i < 1; i++) {
+        py = w.x * qp->z + w.y * qp->w - w.z * qp->x;
+        pz = (float)(double)(w.y * qp->x) + w.z * qp->w - w.x * qp->y; // fakematch: the cast puts this term first
+        pw = -(w.x * qp->x) - w.y * qp->y - w.z * qp->z;
+        px = w.z * qp->y + w.x * qp->w - w.y * qp->z;
+    }
+    float k = dt * 0.5f;
+    dq.x = k * px;
+    dq.y = k * py;
+    dq.z = k * pz;
+    dq.w = k * pw;
+    qp->x = dq.x + qp->x;
+    qp->y = dq.y + qp->y;
+    qp->z = dq.z + qp->z;
+    qp->w = dq.w + qp->w;
+    float n3 = q.w, n2 = q.z, n1 = q.y, n0 = q.x;
+    float n = n3 * n3 + n2 * n2 + n1 * n1 + n0 * n0;
+    if (n < DAT_004e1438 || n > DAT_004e1430) {
+        float s = DAT_004e1348 / (float)sqrt(n);
+        float* f = &q.x;
+        f[0] = s * q.x;
+        f[1] = s * f[1];
+        f[2] = s * f[2];
+        f[3] = s * f[3];
+    }
+    q.ToMatrix(m);
+    Vec3* pp = &pos;
+    Xform(&off.x, &a, m);
+    *(DWORD*)&pp->x = v224[0];
+    *(DWORD*)&pp->y = v224[1];
+    *(DWORD*)&pp->z = v224[2];
+    pp->x -= off.x;
+    pp->y -= off.y;
+    pp->z -= off.z;
+    const DWORD* r = (const DWORD*)&(*(ScenePoint*)&off + *(ScenePoint*)&pos);
+    v224[0] = r[0];
+    v224[1] = r[1];
+    v224[2] = r[2];
+    Refresh();
+    Rot(&v1d8.x, &v1a8.x, basis);
+}
+
+// FUNCTION: RALLYTROPHY 0x41c920
+void PhysBody::SetCollision(CollisionPart* part)
+{
+    id230 = part->id;
+    collision = new CollisionModel(part, 0);
+}
+
+// FUNCTION: RALLYTROPHY 0x41c990
+void PhysBody::SetCollision2(CollisionPart* part)
+{
+    id230 = part->id;
+    collision = new CollisionModel(part, 0, 0);
+}
+
+// FUNCTION: RALLYTROPHY 0x41ca00
+void PhysBody::SetCollision3(CollisionPart* part)
+{
+    id230 = part->id;
+    collision = new CollisionModel(part, 0, 1);
+}
+
+// Car body vs. triangle-list collision.
+
+extern float DAT_004e1348;
+
+inline void Xform(float* result, const float* point, const float* matrix, const float* trans)
+{
+    __asm {
+        mov ecx, point
+        mov edx, matrix
+        mov eax, result
+        mov ebx, trans
+        fld dword ptr [ecx]
+        fmul dword ptr [edx]
+        fld dword ptr [ecx]
+        fmul dword ptr [edx+4]
+        fld dword ptr [ecx]
+        fmul dword ptr [edx+8]
+        fld dword ptr [ecx+4]
+        fmul dword ptr [edx+16]
+        fld dword ptr [ecx+4]
+        fmul dword ptr [edx+20]
+        fld dword ptr [ecx+4]
+        fmul dword ptr [edx+24]
+        fxch st(2)
+        faddp st(5), st
+        faddp st(3), st
+        faddp st(1), st
+        fld dword ptr [ecx+8]
+        fmul dword ptr [edx+32]
+        fld dword ptr [ecx+8]
+        fmul dword ptr [edx+36]
+        fld dword ptr [ecx+8]
+        fmul dword ptr [edx+40]
+        fxch st(2)
+        faddp st(5), st
+        faddp st(3), st
+        faddp st(1), st
+        fxch st(2)
+        fadd dword ptr [ebx]
+        fxch st(1)
+        fadd dword ptr [ebx+4]
+        fxch st(2)
+        fadd dword ptr [ebx+8]
+        fxch st(1)
+        fstp dword ptr [eax]
+        fstp dword ptr [eax+8]
+        fstp dword ptr [eax+4]
+    }
+}
+
+// Adds the edge e to the lower or upper corner of the box, per component, by the sign bit of e
+// (the same helper as Car::FUN_004581f0's in unk_4581f0.cpp).
+inline void Extend(const Vec3& e, Vec3& mn, Vec3& mx)
+{
+    unsigned int sign = 0x80000000;
+    unsigned int sx = *(unsigned int*)&e.x;
+    float a = e.x;
+    if (sign & sx) { float t = a; t = t + mn.x; mn.x = t; } else { float t = a; t = t + mx.x; mx.x = t; }
+    unsigned int sy = *(unsigned int*)&e.y;
+    float b = e.y;
+    if (sign & sy) { float t = b; t = t + mn.y; mn.y = t; } else { float t = b; t = t + mx.y; mx.y = t; }
+    unsigned int sz = *(unsigned int*)&e.z;
+    float c = e.z;
+    if (sign & sz) { float t = c; t = t + mn.z; mn.z = t; } else { float t = c; t = t + mx.z; mx.z = t; }
+}
+
+// Outcode of a vertex against the six box planes, cached in the vertex's flag word (0x100 = computed).
+static inline unsigned int VertMask(TVert* v, const CPlane* pl)
+{
+    unsigned int c = v->pad;
+    if (c == 0) {
+        c = CPMask::Mask(&pl[0].n.x, &v->x);
+        v->pad = c | 0x100;
+        return c;
+    }
+    return c & 0x3f;
+}
+
+#define NEG(f) (*(unsigned int*)&(f) & 0x80000000)
+
+static __forceinline void Record(CHit*& hit, CTri* t, const Vec3& cp, const Vec3& n)
+{
+    hit->tri = t;
+    hit->pt.x = cp.x;
+    hit->pt.y = cp.y;
+    hit->pt.z = cp.z;
+    hit->n.x = n.x;
+    hit->n.y = n.y;
+    hit->n.z = n.z;
+    hit++;
+}
+
+// original: FUN_0041ca70
+// NONMATCHING: RALLYTROPHY 0x41ca70
+// 2026-11-16 r27 (not kept): literal `return 0` early exits + late `result` gave 695 -> 683 insns but left the exact size (3423 -> 3408) and +6 bytes. Original has 4 ret: its first exit reuses the entry `xor eax,eax` zero in eax, so its epilogue differs and is not merged; ours keeps zero in edx, exits merge (2 ret). Lever: get the entry zero into eax.
+// NONMATCHING: size now equal (3423) but frame is 8 bytes smaller (0x170 vs 0x178) and register roles differ (original keeps &ax in edi and &pos in a spill slot, t in memory, hit in esi)
+// 2026-11-13: flat `while (it != end)` + `if (head == 0) return 0;` (early epilogue now inline like the original), mask pass fixed (c0/c1 = Mask result, `while (cur)`), top-level `int result`, hit/mt/nTris/t/cnt/gen decl order: +47 -> 0 bytes, 711 -> 695 insns differ; pl[] stays at -0xfc vs -0x100, op*/op+ plane code still differs
+// Tried 2026-10-31: base pointer bp=&box->mn for mn/mx/ctr/rad (b+4 as in the original), mn/mx select-then-store form, extra Vec3 (EH state 5 before pl), decl-order sweeps of mn/mx/ex/ey/ez/bp; 772->752 insns; still differs: frame 12 bytes smaller (original keeps sphR, one more spill, locals at different slots), early b==0 return is an inline epilogue (original has 4 separate return epilogues, ours merges them).
+// 2026-11-04: EH stores/calls now identical to the original: sph is a CPlane (sph.d = bp[9] is kept), Tri3 has an empty ctor/dtor + Init() so ta/tb are states 15/16 declared before the loop, pt is a ScenePoint (operator+ = 0x419f00 ScenePoint), `if (head == 0) return 0;` before the model pass. Remaining: frame 0x170 vs 0x178 (result/cnt/t slot reuse), epilogue/register roles.
+// Tried 2026-11-01 re-pass: overlap test as `a >= lo && b <= hi` through a forceinline In() (752->751, +13 bytes); the original preloads the second vertex value (fld tv4->y; fld tv6->y; jb pops it) which no helper signature, temp pair, double args, & or ! forms reproduced; ey/ez chains (original hoists fld ey before the sign test, mov ecx,[ey]) unchanged by float/unsigned temps; x87 mnemonic streams otherwise agree.
+// 2026-12-06 (agent t2, ~45 compiles, not kept unless noted): kept `nHits = 0; if (b == 0) return nHits; int result = 0;` (2810 -> 2806 bytes, size equal). Not kept: literal `return 0` on every exit + flat while loop + `if (head == 0) return 0;` (3410 bytes; same code as nested form); literal early exits + late `int result` after Init (3463 bytes, +40, but then both ehvec_dtor calls and the early b==0 epilogue line up with the original: the original returns result only at the end, from a spilled zero at [ebp-0x104]); wrapping pl/sph in an inner scope (3385 bytes; dtor lands before the head test but the final dtor disappears); `Vec3& AX = ax` alias, `const Vec3& tn = t->n` hoist, head/tail decl moves (no effect or worse). Open: the original keeps the entry zero in eax and &ax in edi (lea edi,[ecx+0x20]) and `t` in the dead q slot [ebp+8] with &t->n in ebx; ours puts the zero in edx.
+// 2026-12-09 (loop 97, rung 1, structural, ~75 compiles): insdiff --norm 1472 -> 1131 lines (size 3423 -> 3383, 2806 -> 2915 bytes: the size moved, judge by lines). BEHAVIOUR FIX: both list appends did `tail = t; tail->next = t` (t->next = t, a self-loop); now `if (head == 0) head = t; else tail->next = t; tail = t;` as the original (pass 1 duplicates `tail = t` into both arms). Structure now as the original: literal `return 0` exits, sph then pl declared after the head test (EH 5 -> ehvec), `int result` after HashMap::Init, `mx = mn` before the ex selects, ey/ez through the Extend helper of unk_4581f0.cpp (sign word + loaded edge; a plain `a + mn.x` body is 1239), box test as preloaded x87 locals `yb`/`ya` in nested ifs (as TriCollector::Contact 0x419770), mask pass with a VertMask() helper (same as 0x41d7d0's Mask) iterating `scan` and relinking a saved `cur`, plane d as `pt.x * n.x + ...` (gives the original's n.z-first loads), `int touch = dd <= rr` (setle, as 0x419770), memberwise hit stores (a Vec3 `hit->pt = cp` made three strength-reduced hit pointers), `tn = &t->n` (ebx as the original), for loops with `t = t->next, gen++`, `result = 2` before `nHits = cnt`. CPMask::Mask / Tri3::Init are 0x41ba60 / 0x4b5920 (CarBody::PlaneMask / CShape::Init): names only. Left (register map, not structure): edi holds &pos where the original keeps &ax (so the entry zero lands in edx and the plane code differs); the first-loop `it` gets ebx where the original spills it to [ebp+8]; in the main loop t wins edi and m is spilled (biased +4) where the original spills t to [ebp+8] and keeps m in edi (a probe without the six `hit->tri = t` stores flips it; e-key, w0..w2, loop-form, copy-variable, decl-order variants do not). Not kept: ScenePoint/POD copies of t->c (EH state 0x11 / hoisted), Vec3& or float* alias for ax (spilled), by-value ScenePoint sphere helper (not inlined), unsigned index loop (jbe), two-return VertMask (c spilled).
+// 2026-12-09 (loop 98, rung 2, ~80 compiles): insdiff --norm 789 -> 706 (size 3383 -> 3394 of 3423). Kept: `Vec3 cp` declared once before the loops (after ta/tb) while `Vec3 nrm` stays in the Overlap block: the original's frame (0x178) has nrm in its own slot at ebp-0xa0 instead of sharing the plane temporaries' slot, cp shares; `pl[0].n = az` before the plane-0 `pt =` (n-first for plane 0 only: 750 -> 706; other planes worse); first loop caches `end` in a local. Steering lead, NOT kept (not exact): `pl[3].d = -(pt.x * ax.x + pt.y * ax.y + pt.z * ax.z)` (or `pt.x * -ax.x + ...`) raises ax's use count so VC6 keeps &ax in edi and the entry zero in eax as the original (first 370 lines then match): 706 -> 672/666 lines; the same for az/ay planes, or d via az for plane 0/1, is worse. Open register map: the original keeps &az in ebx for planes 0-1 and &pos spilled at [ebp+8] (ours: &pos in ebx, &az spilled); in the first loop `it`/`end` both spilled ([ebp+8], [ebp-0x30]) and in the main loop t spilled / m in edi (ours the reverse): these cost ~9/14/12 bytes at the Find/Init/Overlap calls. No effect: Vec3 alias or `const ScenePoint& P` for pos/az, `&pos.x` vs `&pos` spelling, `return nHits`/zero locals for the entry zero, do-while mask loop (the original keeps the entry test), c0/c1/c2 mask locals, TVert* locals, AxisPlanes helper (911+), address-taken t, m/gen declaration moves.
+// Merge review 2026-12-09: the old `Vec3 dead;` steering local (EH state 8) removed: insdiff --norm (autojunk off, fixed tool) 825 -> 789 without it, base was 1202. The list-append self-loop fix verified against the original (no `mov [reg+0x14],reg` self store).
+// 2026-12-09 (iteration 122, rung 3b, ~60 compiles): insdiff --norm 706 -> 628 lines (size 3394 -> 3389 of 3423, 2927 -> 2484 differing bytes). Kept (all natural, behaviour-neutral): `pl[0].d` and `pl[3].n` written through az.x / -ax.x member reads (more source references to ax/az: VC6 then keeps &ax in edi and the entry zero in eax as the original, the earlier `-(...)` steering without its fchs); `dx/dy/dz = m->c - t->c` (m first); one-expression `VertMask(v0) & VertMask(v1) & VertMask(v2)`. Tried, no gain: the same member-read form for pl[1]/pl[2]/pl[4]/pl[5] n or d (+10..+90 lines), pl[0].n after pl[0].d, a Record() forceinline helper for the six hit stores (same bytes: no t-count change), e0/e1/e2 locals for t->e (+4), m as `&mt[n]` index, while/do-while outer loop (same), end() in the loop test (same), rr via float/double temp or swapped (same), c0/c1 separate mask locals. Open: &az is not an address candidate (az.x reads are this+off), so pos wins ebx and &az is spilled where the original keeps &az in ebx and &pos at [ebp+8]; original accumulates `c = M0; c &= M1; c &= M2` in ebx with each inline result in eax/ecx, ours keeps c in memory in the one-expression form (lines fewer, structure worse); main loop still has t in edi and m spilled.
+// Merge review 2026-12-09: kept the statement form `c = M0; c &= M1; c &= M2;` (the original's structure; 638 lines, 3385 bytes,
+// 2481 differing) instead of the one-expression mask (628 lines, 2484 differing); the Record() helper is kept (byte-neutral, six uses).
+// 2026-12-13 (iteration 135, rung 3b, ~50 compiles): insdiff --norm 638 -> 574 lines (size 3385 -> 3401 of 3423, differing bytes 2481 -> 2898: shifted, judge by lines). Kept: `pl[3].n = -ax` (the original has the unary-minus call there: call count now 39 = 39), VertMask with two returns (mask loop now matches the original's c-in-ebx shape), `te1 = t->e[1]` hoisted (two uses; te0/te2/all three are worse). Tried, no gain: t/m register flip via tc/tr/td/tcx/mc locals, `tail == 0` for the second head test (loop test at top, +9 bytes, 582), pl[0]/pl[2]/pl[3] n/d spellings (597-664), first-loop it/end/decl-order variants, inner loop forms (572-584). Cause of the remaining -22 bytes: the original keeps t spilled in [ebp+8] and m in edi, with the outer loop entered by `jmp` to a bottom test (head != 0 not elided); ours keeps t in edi, no entry jmp.
+// Merge review 2026-12-13: `int* te1` (only e[1] hoisted out of the loop) is steering and was not merged; without it `pl[3].n = -ax` is worse (652 lines), so only the VertMask two-return form is kept: 638 -> 623 lines, 3385 -> 3381 bytes.
+// 2026-12-14 (iteration 148, rung 3b, ~38 compiles): insdiff --norm 623 -> 544 lines (size 3381 -> 3401 of 3423, differing bytes 2482 -> 2805: shifted, judge by lines). Kept: `int e1 = (int)t->e[1]` hoisted out of the inner loop (two uses, Find+Insert; e[0] alone 577, e[2] 617, e[0]+e[2] 553, all three 619, e[1] declared inside the Overlap block 623; position among the loop-top locals is irrelevant) and `int result = 0` declared at the top (544 vs 545; result after the entry zeros). Tried, no gain: shared `CTri* t` for the first/main/mask loops (548-627), me0..me2 hoists of m->e (same), end() in the first loop test, nTris/mt inline (620), VertMask(t, i, pl) index form (identical code: VC6 CSEs v), pl[3].n = -ax / pl[1] / pl[5] memberwise / pl[0].d via pl[0].n (574-772), `int c`, `!c`, cur declared with c (same). Left: mask loop keeps c in memory because v takes ebx (original: c in ebx, v re-read from scan->v[i] after each call); main loop still t in edi / m spilled, no entry jmp.
+// Merge review 2026-12-14 (iteration 148): NOT merged. The `int e1 = (int)t->e[1]` hoist is asymmetric (only edge 1 of three; like the rejected te1 hoist) and raised differing bytes (2482 -> 2805); the `int result = 0` move alone is 2481 bytes / 622 lines, not worth moving the declaration away from its use.
+// 2026-12-14 (iteration 162, rung 3b, ~13 compiles): nothing kept; insdiff --norm stays 961 lines (size 3381 of 3423, 2482 differing). Tried: index loop `list[i]` for the first pass (3388 bytes, 963 lines: sub/sar count test, not the original's pointer compare), `while (it != end) t = *it++` (3379, 964), `tail == 0` for the second head test (3393, 981; fewer-line only with the old baseline), `pl[3].n = -ax` (3383, 1042), w0..w2 as inline `&m->v[i]->x` (1022), `touch` local removed (3376, 972), `Vec3 mn, mx` declared before ex/ey/ez (984), `tn` local removed (identical). Still open: original keeps `it` in [ebp+8]/`end` in [ebp-0x30] in the first loop (ours: it in ebx) and &pos in ebx for planes 2-5 (ours &pos spilled to [ebp+8], this copy in ebx).
+int ColBody::Collide(TriCollector* q, int unused)
+{
+    CBox* b = box;
+    nHits = 0;
+    if (b == 0) {
+        return 0;
+    }
+    float* bp = b->mn;
+    Vec3 ex = ax;
+    Vec3 ey = ay;
+    Vec3 ez = az;
+    Vec3 mn, mx;
+    ex.x = (bp[3] - bp[0]) * ex.x;
+    ex.y = (bp[3] - bp[0]) * ex.y;
+    ex.z = (bp[3] - bp[0]) * ex.z;
+    ey.x = (bp[4] - bp[1]) * ey.x;
+    ey.y = (bp[4] - bp[1]) * ey.y;
+    ey.z = (bp[4] - bp[1]) * ey.z;
+    ez.x = (bp[5] - bp[2]) * ez.x;
+    ez.y = (bp[5] - bp[2]) * ez.y;
+    ez.z = (bp[5] - bp[2]) * ez.z;
+    Xform(&mn.x, bp, &ax.x, &pos.x);
+    mx = mn;
+    if (NEG(ex.x)) mn.x = mn.x + ex.x; else mx.x = mn.x + ex.x;
+    if (NEG(ex.y)) mn.y = mn.y + ex.y; else mx.y = mn.y + ex.y;
+    if (NEG(ex.z)) mn.z = mn.z + ex.z; else mx.z = mn.z + ex.z;
+    Extend(ey, mn, mx);
+    Extend(ez, mn, mx);
+
+    // keep the triangles whose box overlaps the body's box
+    CTri* head = 0;
+    CTri* tail = 0;
+    CTri** it = (CTri**)q->hits.begin();
+    CTri** end = (CTri**)q->hits.end();
+    for (; it != end; it++) {
+            CTri* t = *it;
+            unsigned int s = t->sel;
+            float yb = t->v[(s >> 4) & 3]->y;
+            float ya = t->v[(s >> 6) & 3]->y;
+            if (ya >= mn.y && yb <= mx.y) {
+                float xb = t->v[s & 3]->x;
+                float xa = t->v[(s >> 2) & 3]->x;
+                if (xa >= mn.x && xb <= mx.x) {
+                    float zb = t->v[(s >> 8) & 3]->z;
+                    float za = t->v[(s >> 10) & 3]->z;
+                    if (za >= mn.z && zb <= mx.z) {
+                        t->v[0]->pad = 0;
+                        t->v[2]->pad = 0;
+                        t->v[1]->pad = 0;
+                        *t->e[1] = 0;
+                        *t->e[0] = 0;
+                        *t->e[2] = 0;
+                        t->next = 0;
+                        if (head == 0) {
+                            head = t;
+                            tail = t;
+                        } else {
+                            tail->next = t;
+                            tail = t;
+                        }
+                    }
+                }
+            }
+    }
+    if (head == 0) {
+        return 0;
+    }
+    {
+            CPlane sph;
+            CPlane pl[6];
+            ScenePoint pt;
+            Xform(&sph.n.x, bp + 6, &ax.x, &pos.x);
+            sph.d = bp[9];
+            pl[0].n = az;
+            pt = *(ScenePoint*)&(bp[2] * az) + *(ScenePoint*)&pos;
+            pl[0].d = pt.x * az.x + pt.y * az.y + pt.z * az.z;
+            pt = *(ScenePoint*)&(bp[5] * az) + *(ScenePoint*)&pos;
+            pl[1].n = -az;
+            pl[1].d = pt.x * pl[1].n.x + pt.y * pl[1].n.y + pt.z * pl[1].n.z;
+            pt = *(ScenePoint*)&(bp[0] * ax) + *(ScenePoint*)&pos;
+            pl[2].n = ax;
+            pl[2].d = pt.x * ax.x + pt.y * ax.y + pt.z * ax.z;
+            pt = *(ScenePoint*)&(bp[3] * ax) + *(ScenePoint*)&pos;
+            pl[3].n.x = -ax.x; pl[3].n.y = -ax.y; pl[3].n.z = -ax.z;
+            pl[3].d = pt.x * pl[3].n.x + pt.y * pl[3].n.y + pt.z * pl[3].n.z;
+            pt = *(ScenePoint*)&(bp[1] * ay) + *(ScenePoint*)&pos;
+            pl[4].n = ay;
+            pl[4].d = pt.x * pl[4].n.x + pt.y * pl[4].n.y + pt.z * pl[4].n.z;
+            pt = *(ScenePoint*)&(bp[4] * ay) + *(ScenePoint*)&pos;
+            pl[5].n = -ay;
+            pl[5].d = pt.x * pl[5].n.x + pt.y * pl[5].n.y + pt.z * pl[5].n.z;
+
+            // keep the triangles not entirely outside one of the planes
+            CTri* scan = head;
+            head = 0;
+            tail = 0;
+            while (scan != 0) {
+                CTri* cur = scan;
+                unsigned int c = VertMask(scan->v[0], pl);
+                c &= VertMask(scan->v[1], pl);
+                c &= VertMask(scan->v[2], pl);
+                scan = scan->next;
+                if (c == 0) {
+                    cur->next = 0;
+                    if (head == 0) {
+                        head = cur;
+                    } else {
+                        tail->next = cur;
+                    }
+                    tail = cur;
+                }
+            }
+
+            if (head == 0) {
+                return 0;
+            }
+            ColModel* model = box->model;
+            model->Transform(&ax.x, &pos.x);
+            model->ClearInts();
+            DAT_00508510.Init();
+            int result = 0;
+            Tri3 ta, tb;
+            Vec3 cp;
+            CHit* hit = hits;
+            CTri* mt = (CTri*)model->tris;
+            int nTris = model->nTris;
+            int cnt = 0;
+            int gen = 1;
+            for (CTri* t = head; t != 0; t = t->next, gen++) {
+                CTri* m = mt;
+                const float* v0 = &t->v[0]->x;
+                const float* v1 = &t->v[1]->x;
+                const float* v2 = &t->v[2]->x;
+                const Vec3* tn = &t->n;
+                ta.Init(v0, v1, v2, &tn->x, t->d);
+                for (int n = nTris; n != 0; n--, m++) {
+                        float rr = (m->r + t->r) * (m->r + t->r);
+                        float dx = m->c[0] - t->c[0], dy = m->c[1] - t->c[1], dz = m->c[2] - t->c[2];
+                        float dd = dz * dz + dy * dy + dx * dx; // original sums z,y then x
+                        int touch = *(int*)&dd <= *(int*)&rr;
+                        if (touch) {
+                            const float* w0 = &m->v[0]->x;
+                            const float* w1 = &m->v[1]->x;
+                            const float* w2 = &m->v[2]->x;
+                            if (ta.Overlap(w0, w1, w2, &m->n.x, m->d)) {
+                                Vec3 nrm;
+                                if (*m->e[0] != gen && ta.EdgeDist(w0, w1, &cp.x, &nrm.x) < DAT_004e1348) {
+                                    *m->e[0] = gen;
+                                    Record(hit, t, cp, *tn); cnt++;
+                                }
+                                if (*m->e[1] != gen && ta.EdgeDist(w1, w2, &cp.x, &nrm.x) != DAT_004e1348) {
+                                    *m->e[1] = gen;
+                                    Record(hit, t, cp, *tn); cnt++;
+                                }
+                                if (*m->e[2] != gen && ta.EdgeDist(w2, w0, &cp.x, &nrm.x) != DAT_004e1348) {
+                                    *m->e[2] = gen;
+                                    Record(hit, t, cp, *tn); cnt++;
+                                }
+                                tb.Init(w0, w1, w2, &m->n.x, m->d);
+                                if (DAT_00508510.Find((unsigned int)m, (int)t->e[0]) == 0 && tb.EdgeDist(v0, v1, &cp.x, &nrm.x) < DAT_004e1348) {
+                                    DAT_00508510.Insert((unsigned int)m, (int)t->e[0]);
+                                    Record(hit, t, cp, *tn); cnt++;
+                                }
+                                if (DAT_00508510.Find((unsigned int)m, (int)t->e[1]) == 0 && tb.EdgeDist(v1, v2, &cp.x, &nrm.x) < DAT_004e1348) {
+                                    DAT_00508510.Insert((unsigned int)m, (int)t->e[1]);
+                                    Record(hit, t, cp, *tn); cnt++;
+                                }
+                                if (DAT_00508510.Find((unsigned int)m, (int)t->e[2]) == 0 && tb.EdgeDist(v2, v0, &cp.x, &nrm.x) < DAT_004e1348) {
+                                    DAT_00508510.Insert((unsigned int)m, (int)t->e[2]);
+                                    Record(hit, t, cp, *tn); cnt++;
+                                }
+                            }
+                        }
+                }
+            }
+            if (cnt != 0) {
+                result = 2;
+                nHits = cnt;
+            }
+            return result;
+    }
+}
+// NONMATCHING: RALLYTROPHY 0x41d7d0
+// NONMATCHING: centre-point Xform x87 block (box+0x1c through mat, pos) now inline asm like the original; frame matches; rest (plane build, triangle loop, register/stack allocation) differs (5502 of 6021 bytes, 5419 differing).
+// Tried 2026-10-31: plane n/d via Vec3 view with the original d sum load order, Vec3 cc/p + 2 dead Vec3 (EH state 3), rad next to cc, cull compare as int bits (dx*dx+dz*dz+dy*dy) 1399->1348 insns; still differs: this/box register roles (orig ebx/esi), EH state-0 store before plane ctor, temps at -0xd0/-0xe0, loop induction vars, frame 0x284.
+// Tried 2026-11-01 re-pass: x87 stream now identical to the original (532 ops): contact dots are z,y,x order, plane2 d is x,y,z, both cull sums are x,z,y chained, dd compare as int bits, dv built field-wise with dot chained, v1/v2 velocities copied as ints; 1348->1323 insns; still differs: this/box register roles, frame 0x284 vs 0x278, EH states, temps at -0xd0/-0xe0, loop induction vars.
+// Pass 2026-11-13: this=ebx/box=esi via direct this->mat/pos paths (no row/pos aliases); dv = -dv in place (6 unary-minus temps like the original); A->n kept in An; contact v/pt copied int/member-wise (struct copies made &c->pt induction vars); no cx/cy/cz locals; tmp declared after q. 1348 -> 1058 insns differ, size 5700 -> 5842 of 6021. Still differs: An/B-pointer register roles (orig edi=An, ebx=c1, esi=c2, B pointers on stack), plane-stage load scheduling, frame 0x278 vs 0x284.
+// Pass 2026-11-16: inlined Sph/SphC::Contains (setle returns, S414Sphere form) for both sphere culls, Edge `!= DAT` on shA e[1]/e[2], c1 declared after v1/v2, Mask() helper for the vertex-mask cells; 1058 -> 874 insns differ, size 5842 -> 5898 of 6021. Still differs: cull loop counts down (orig keeps i + ntris spilled), c1/c2 register roles, EH state store before plane ctor.
+// Pass 2026-12-09 (rung 2, ~95 compiles): EH map now the original's (SphC gets an empty dtor = state 0; tmp/hit inside the Test block = states 14/15; v1/v2 declared after shA/shB), member-wise plane normals through a `m` row reference with parenthesised d sums (x87check: plane trees equal the original), Bn = B->n local (IV base +0x20 like the original), c1++ before the count increment; insdiff 1100 -> 952, size 5898 -> 5895. Open: (1) the original's c1/c2 velocity is stored then scaled from memory (int copies give that, but then the B induction pointer takes edi from An: insdiff 1530; float copies for both give c1=ebx/c2=esi/An=edi but size 5787, insdiff 762); (2) both cull loops count up in the original (ntris reloaded from a slot; ours count down: om->nTris bound, t++ and shared-counter forms all reversed); (3) va += v1 fadd operand order; (4) frame 0x280 vs 0x284.
+// 2026-12-13 (iteration 123, rung 3b, ~45 compiles): cull loop 2 as `while (i < ntris) { t = &tris[i]; i++; }` (counts up like the original; differing bytes 5174 -> 4649), c2 declared before c1 (insdiff 1259 -> 1212 lines, size 5895 -> 5917). No effect: const float* row/pos pointers for the plane build (lever g), int copies of c2 pt/n, unsigned/!= bounds, om->nTris bound, declaration swaps of hits/gen/head/tail/f1/f2, k-count-up inner loop (worse). Worse: int copy of c2->v (insdiff 2050), Mask as a j-loop (size 5835, 1254), float copies of c1->v (size 5787 but insdiff 1222, drops the stored-then-scaled reload the original has). Open: loop 1 (zeroing) still counts down while the original keeps ntris in a stack slot and counts up; c1/c2/An register roles.
+// Merge review 2026-12-13: merged only the up-counting cull loop 2 and c2 declared before c1 (natural): 5917 bytes, 4782
+// differing, insdiff --norm 941 -> 908 by the merger's count. The agent's int-bit copies of c2->pt/n (puns) and the mp/pp row
+// pointers were NOT merged (not exact).
+// 2026-12-14 (iteration 150, rung 3b, ~65 compiles): size 5917 -> 6016 of 6021 (-104 -> -5), insdiff --norm 1212 -> 923 lines, differing bytes 4782 -> 4780. Kept (natural): contact velocities copied as floats then scaled in place by a file-local Scale(Vec3&, float) (the original stores v then fmuls it from memory: closes the -18 bytes per c2 record and drops the c1 int puns; c1 pt/v puns removed too, same code), c1 record in the c2 order tri/pt/n/v (c1 stores now as the original), `va += v1` (same code), v1/v2 by Vec3 copy of the typed vel field and Transform(&mat[0][0], pos) (no FL offsets left but 0x130), Mask() in the sibling VertMask two-return form with `c = M0; c &= M1; c &= M2;` (orig: one c slot, `and` test). Alternative (not kept, size farther): `CTri* A = head;` plus c1 declared before c2 (the original computes A, c1, c2 in that order): 6000 bytes, 917 lines, 4461 differing, but `other` then leaves esi during the cull (-27 bytes there). Tried, no gain: `c2->v = dv` / `c2->pt = hit` / `c1->v = dv` struct copies (strength-reduced &c->v IVs, 6085+), int copy of c2->v (Bn takes edi), shB.Init/Test via B->n, no Bn/An locals, a2..a0 declaration order, cnt++ before c2++, mass sum commuted (same code), plane-0 term orders (VC6 still loads the z term first), `(c & M2) == 0` (test instead of and), int Mask. Probe: passing &ntris to a call makes both cull loops count up with ntris reloaded each pass exactly like the original, so the original's ntris looks address-taken/escaped (an inline `int&` helper or a volatile pointer does not do it). Left: cull loops count down, plane d term order, c2 record store schedule, mask result merge (orig converges in eax and stores c after the join), tm/this register roles in the setup.
+// 2026-12-14 (iteration 151, rung 3b, ~65 compiles): size 6016 -> 6018 of 6021 (-5 -> -3), differing bytes 4780 -> 3697, insdiff --norm 923 -> 810 lines. Kept (natural): plane d as accumulated sums `d = N.x * p.x; d += ...; d += ...` (lever c; every plane now loads the x term first like the original, and plane 4 is (x + z) + y as its instructions show; alone 923 -> 807 lines), `CTri* A = head;` declared after v1 with `for (; A != 0; ...)` (the original copies head to A before hits/gen: frame slots of the Bn IV/f2 now as the original, 3697 bytes). ntris escape (lead 1): no visible `&ntris` in the original (its slot -0x58 is shared with b2), but synthetic probes show VC6 keeps a count-up loop with ntris reloaded each pass ONLY when ntris's address escapes to a real call, and a dead one is enough: `if (0) Probe(&ntris);` gives the original's zero loop instruction for instruction (inline out-param helpers, references, asm reads, struct members, redefinitions, i used after the loop all still reverse). Best steered variant (scratch/v_probe.cpp in the iteration-151 workspace): that dead escape plus `CTri* A = head;` and c1 before c2 ahead of the contact pointers: 6031 bytes, 621 lines (cull loop and t=ebx/other=esi roles as the original; for-loop or t++ cull forms are worse there). Tried, no gain: single-exit Mask (m or separate r), `(M0 & M1 & M2) == 0`, reversed Mask branch, `int c`, c1/c2 record store orders (4 each), hits/gen swap, A = head at other positions, c1 before c2 (6000 bytes). Left: the natural source of the ntris escape, c2 record store schedule (31 lines x6), mask merge register, head shares hits (orig: gen), this slot -0x24 vs -0x20.
+// Merge review 2026-12-14 (iteration 151): merged. The plane-d accumulated sums are one uniform form for all six planes (the file's own d2 accumulator idiom), and their x, z, y grouping follows the original's instructions (plane 4 regroups from x + (z + y) to (x + z) + y as the original computes it). The dead `if (0) Probe(&ntris)` variant (621 lines) is a lead only: scratchpad leads/u40a850body_41d7d0_probe_621.cpp.
+// 2026-12-14 (iteration 155, rung 3b, ~12 compiles): no gain, nothing kept. ntris escape: the original's ntris load/store happens right after om->Transform and its slot is shared with b2, so no real call takes its address; tried `const int`, `int* pn = &ntris` bound read through the pointer, ntris read before Transform, zero loop as `while (i < ntris) { z = &tris[i]; i++; }` and as `for (...; i++, z++)` with a separate z pointer, separate for-scoped i/j for the two loops (size 6001, insdiff 433 lines vs 461 but bytes 4612: farther from 6021, not kept), hits/gen declaration swap: the zero loop still counts down. Slot finding: the original keeps hits at ebp-0x38 and head shares gen's slot (-0x3c); ours puts head with hits at -0x1c and A in -0x34, which pushes f1/f2 and this one slot down (this -0x24 vs -0x20). Left: the ntris source, this slot, head/gen sharing.
+int U40A850Body::FUN_0041d7d0(U40A850Body* other, int flag)
+{
+    float* bx = (float*)box;
+    if (bx == 0) {
+        return 0;
+    }
+    SphC cc;
+    CPlane planes[6];
+    ScenePoint p;
+    Vec3 q;
+    XformT(&cc.x, bx + 7, &this->mat[0][0], this->pos);
+        cc.r = bx[10];
+    {
+        const Vec3& m = *(Vec3*)&this->mat[2][0];
+        p = *(ScenePoint*)&(bx[3] * m) + *(ScenePoint*)&this->pos[0];
+        Vec3& N = planes[0].n;
+        N.x = m.x;
+        N.y = m.y;
+        N.z = m.z;
+        float d = N.x * p.x; d += N.z * p.z; d += N.y * p.y;
+        planes[0].d = d;
+    }
+    {
+        const Vec3& m = *(Vec3*)&this->mat[2][0];
+        p = *(ScenePoint*)&(bx[6] * m) + *(ScenePoint*)&this->pos[0];
+        Vec3& N = planes[1].n;
+        N = -m;
+        float d = N.x * p.x; d += N.z * p.z; d += N.y * p.y;
+        planes[1].d = d;
+    }
+    {
+        const Vec3& m = *(Vec3*)&this->mat[0][0];
+        p = *(ScenePoint*)&(bx[1] * m) + *(ScenePoint*)&this->pos[0];
+        Vec3& N = planes[2].n;
+        N.x = m.x;
+        N.y = m.y;
+        N.z = m.z;
+        float d = N.x * p.x; d += N.y * p.y; d += N.z * p.z;
+        planes[2].d = d;
+    }
+    {
+        const Vec3& m = *(Vec3*)&this->mat[0][0];
+        p = *(ScenePoint*)&(bx[4] * m) + *(ScenePoint*)&this->pos[0];
+        Vec3& N = planes[3].n;
+        N = -m;
+        float d = N.x * p.x; d += N.z * p.z; d += N.y * p.y;
+        planes[3].d = d;
+    }
+    {
+        const Vec3& m = *(Vec3*)&this->mat[1][0];
+        p = *(ScenePoint*)&(bx[2] * m) + *(ScenePoint*)&this->pos[0];
+        Vec3& N = planes[4].n;
+        N.x = m.x;
+        N.y = m.y;
+        N.z = m.z;
+        float d = N.x * p.x; d += N.z * p.z; d += N.y * p.y;
+        planes[4].d = d;
+    }
+    {
+        const Vec3& m = *(Vec3*)&this->mat[1][0];
+        p = *(ScenePoint*)&(bx[5] * m) + *(ScenePoint*)&this->pos[0];
+        Vec3& N = planes[5].n;
+        N = -m;
+        float d = N.x * p.x; d += N.z * p.z; d += N.y * p.y;
+        planes[5].d = d;
+    }
+
+    // cull the other body's triangles against this body's box
+    ColModel* om = *B1(other)->model;
+    om->Transform(&other->mat[0][0], other->pos);
+    CTri* tris = (CTri*)om->tris;
+    int ntris = om->nTris;
+    int i;
+    for (i = 0; i < ntris; i++) {
+        tris[i].v[0]->pad = 0; tris[i].v[1]->pad = 0; tris[i].v[2]->pad = 0;
+        *tris[i].e[0] = 0; *tris[i].e[1] = 0; *tris[i].e[2] = 0;
+    }
+    CTri* head = 0;
+    CTri* tail = 0;
+    i = 0; while (i < ntris) {
+        CTri* t = &tris[i]; i++;
+        int near1 = cc.Contains(t->c, t->r);
+        if (near1) {
+            unsigned int c = Mask(&t->v[0]->pad, planes);
+            c &= Mask(&t->v[1]->pad, planes);
+            c &= Mask(&t->v[2]->pad, planes);
+            if (c == 0) {
+                t->next = 0;
+                if (head != 0) {
+                    tail->next = t;
+                } else {
+                    head = t;
+                }
+                tail = t;
+            }
+        }
+    }
+    if (head == 0) {
+        return 0;
+    }
+
+    // this body's triangles against the surviving ones
+    ColModel* tm = *B1(this)->model;
+    tm->Transform(&this->mat[0][0], this->pos);
+    tm->ClearInts();
+    DAT_00508510.Init();
+    CShape shA, shB;
+    CHit* c2 = B1(other)->contacts + B1(other)->cnt;
+    CHit* c1 = B1(this)->contacts + B1(this)->cnt;
+    Vec3 v1 = *(Vec3*)this->vel;
+    CTri* A = head;
+    int hits = 0;
+    int gen = 1;
+    Vec3 v2 = *(Vec3*)other->vel;
+    float f = DAT_004e1348 / (FL(this, 0x130) + FL(other, 0x130));
+    float f1 = FL(this, 0x130) * f;
+    float f2 = FL(other, 0x130) * f;
+    for (; A != 0; A = A->next, gen++) {
+        CTri* bt = (CTri*)tm->tris;
+        float* An = &A->n.x;
+        float* a0 = &A->v[0]->x;
+        float* a1 = &A->v[1]->x;
+        float* a2 = &A->v[2]->x;
+        shA.Init(a0, a1, a2, An, A->d);
+        for (int k = tm->nTris; k != 0; k--, bt++) {
+            CTri* B = bt;
+            int near2 = ((Sph*)A)->Contains(B->c, B->r);
+            if (near2) {
+                float* b0 = &B->v[0]->x;
+                float* b1 = &B->v[1]->x;
+                float* b2 = &B->v[2]->x;
+                float* Bn = &B->n.x;
+                if (shA.Test(b0, b1, b2, Bn, B->d)) {
+                    Vec3 hit;
+                    Vec3 tmp;
+                    if ((int)*B->e[0] != gen && shA.Edge(b0, b1, (float*)&hit, (float*)&tmp) < DAT_004e1348) {
+                        *B->e[0] = gen;
+                        RECORD(DOT2_ZYX)
+                    }
+                    if ((int)*B->e[1] != gen && shA.Edge(b1, b2, (float*)&hit, (float*)&tmp) != DAT_004e1348) {
+                        *B->e[1] = gen;
+                        RECORD(DOT2_ZYX)
+                    }
+                    if ((int)*B->e[2] != gen && shA.Edge(b2, b0, (float*)&hit, (float*)&tmp) != DAT_004e1348) {
+                        *B->e[2] = gen;
+                        RECORD(DOT2_ZYX)
+                    }
+                    shB.Init(b0, b1, b2, Bn, B->d);
+                    if (DAT_00508510.Find((unsigned int)B, (int)A->e[0]) == 0 &&
+                        shB.Edge(a0, a1, (float*)&hit, (float*)&tmp) < DAT_004e1348) {
+                        DAT_00508510.Insert((unsigned int)B, (int)A->e[0]);
+                        RECORD(DOT2_XZY)
+                    }
+                    if (DAT_00508510.Find((unsigned int)B, (int)A->e[1]) == 0 &&
+                        shB.Edge(a1, a2, (float*)&hit, (float*)&tmp) < DAT_004e1348) {
+                        DAT_00508510.Insert((unsigned int)B, (int)A->e[1]);
+                        RECORD(DOT2_XZY)
+                    }
+                    if (DAT_00508510.Find((unsigned int)B, (int)A->e[2]) == 0 &&
+                        shB.Edge(a2, a0, (float*)&hit, (float*)&tmp) < DAT_004e1348) {
+                        DAT_00508510.Insert((unsigned int)B, (int)A->e[2]);
+                        RECORD(DOT2_XZY)
+                    }
+                }
+            }
+        }
+    }
+    return hits;
 }
 
 
-// FUNCTION: RALLYTROPHY 0x41bab0
-// Zero-store groups live in inline free helpers (Z3) so they keep source position against EH-state and vtable stores.
-// History: analysis/history/unk_41b9e0.md
+// Car body contact response: turns the contact records into forces/torques on the body.
 
+struct PV { float x, y, z; };
+struct PVm { float x, y, z; PV operator*(float k) const; };   // 0x40b0c0, POD result read through eax
+Vec3 FUN_004203e0(const Vec3& a, const Vec3& b); // 0x4203e0 cross product
+extern float DAT_004e1348;
+extern float DAT_004e1448;
+extern float DAT_004e134c;
+extern float DAT_004e1444;
+extern float DAT_004e1440;
+extern float DAT_004e13dc;
 
-CarBody::CarBody(const CarBody* proto, float m, const DWORD* s, const DWORD* u)
+#define NEG(f) (*(unsigned int*)&(f) & 0x80000000)
+#define V(o) (*(Vec3*)((char*)this + (o)))
+#define BF(o) (*(float*)((char*)this + (o)))
+#define SF(o) (*(float*)((char*)stage + (o)))
+// Stage per-surface tables indexed by the triangle's id.
+#define SID(c) (*(short*)((c)->tri + 0x10))
+
+inline int FB(float f) { return *(int*)&f; }
+
+// Hand-written x87 blocks (inline assembler in the original).
+
+inline void CrossAsm(float* o, const float* a, const float* b)
 {
-    float inv = DAT_004e1348 / m;
-    mass = m;
-    Z3(vel);
-    Z3(angVel);
-    Z3(linMom);
-    attach = 0;
-    d230 = 0;
-    Z3(angMom);
-    invMass = inv;
-    SetScale(*(DV3*)s);
-    DWORD* pu = (DWORD*)&up;
-    pu[0] = u[0];
-    pu[1] = u[1];
-    pu[2] = u[2];
-    centre = pos + up.Rot(&rot);
-    Z3(force);
-    Z3(torque);
-    Z3(force2);
-    *(DWORD*)&dt = 0x3c23d70a;
-    Z3(torque2);
-    mesh.Insert(((CarBody*)proto)->mesh.At(0), 0.0f);
-    CopyMeshTransform();
-    src14c.Init(&rot);
-    inertia.m[3] = 0; inertia.m[2] = 0; inertia.m[1] = 0;
-    inertia.m[7] = 0; inertia.m[6] = 0; inertia.m[4] = 0;
-    inertia.m[11] = 0; inertia.m[9] = 0; inertia.m[8] = 0;
-    inertia.m[14] = 0; inertia.m[13] = 0; inertia.m[12] = 0;
-    inertia.m[0] = inertia.m[5] = inertia.m[10] = inertia.m[15] = 1.0f;
-    FUN_0041bed0();
-    elems = new BodyElem[0x100];
-    d24c = 0;
-    d240.x = 0;
-    d240.z = 0;
-    d240.y = 0;
-    d268 = 0;
-    d23c = 0;
-    id = -1;
+    __asm {
+        mov ecx, a
+        mov edx, b
+        mov eax, o
+        fld dword ptr [ecx+4]
+        fmul dword ptr [edx+8]
+        fld dword ptr [ecx+8]
+        fmul dword ptr [edx]
+        fld dword ptr [ecx]
+        fmul dword ptr [edx+4]
+        fld dword ptr [ecx+8]
+        fmul dword ptr [edx+4]
+        fld dword ptr [ecx]
+        fmul dword ptr [edx+8]
+        fld dword ptr [ecx+4]
+        fmul dword ptr [edx]
+        fxch st(2)
+        fsubp st(5), st
+        fsubp st(3), st
+        fsubp st(1), st
+        fxch st(2)
+        fstp dword ptr [eax]
+        fstp dword ptr [eax+4]
+        fstp dword ptr [eax+8]
+    }
 }
 
-// FUNCTION: RALLYTROPHY 0x41bd50
-// SYMBOL: ??_GCarBody@@UAEPAXI@Z
-// CarBody scalar deleting destructor
-typedef void Generated_41bd50();
+// Force at a point: accumulates force and torque (Vec3 members at +0x1e4 / +0x1f0).
+static __forceinline void AddWorldForce(RespBody* b, const Vec3& f, const Vec3& pt)
+{
+    Vec3* fa = (Vec3*)((char*)b + 0x1e4);
+    fa->x = f.x + fa->x;
+    fa->y = f.y + fa->y;
+    fa->z = f.z + fa->z;
+    Vec3 arm(pt);
+    arm -= *(Vec3*)((char*)b + 0x224);
+    *(Vec3*)((char*)b + 0x1f0) += FUN_004203e0(f, arm);
+}
+
+// original: FUN_0041ef60
+// NONMATCHING: RALLYTROPHY 0x41ef60
+// Tried 2026-10-30 night: first loop rewritten with Vec3 v/c locals, direct PointVel pointer use, sign-branch order and negS compare flipped, 24 declaration-order permutations of posS/negS/limit/c (740->734 insns); loops 2-3 differ structurally (original has inlined Vec3 helper/normalize/operator* temps, 3319 vs our 3079 bytes), not reachable by local variants.
+// Tried 2026-11-01 re-pass: re-derived every float sum association from the original x87 (pen, k denominator, dn, t2, p/q/F projections, work, first-loop d), fixed the depth test to read h[12..14] (n*d) not h[9..11]; e0..e2 now (a*s)*h[12] via a Vec3 copy; 740->712 insns, 3122 of 3319 bytes; still differs structurally (inlined Vec3 helper temps, per-axis select copies through int slots).
+// 2026-11-16 round 29: no gain (589 insns, 3345/3319); tried loop counter spill/address-taken/volatile, h/c/limit decl orders, second-sqrt for inv (CSE'd back), n=h+8 bias pointer, arm/r/l as direct Vec3(h[i]-BF()) (arm: 3321 bytes, 113 hunks but 597 insns), none lowered insns.
+// NONMATCHING: Xform (this+0x15c) and cross-product x87 blocks now inline asm like the original; frame matches; remaining diffs are register/stack allocation and statement order (3107 of 3319 bytes, 2990 differing).
+// 2026-12-06 (rung 10, Sonnet): 3345 -> 3287 bytes (orig 3319), 2692 -> 2758 differing (byte count worse only because the code no longer happens to align; matching instruction lines 572 -> 684 of 933). Levers: cross product declared as returning Vec3 so `V(0x208) += FUN_004203e0(F, arm)` and the AddWorldForce helper (`-g` temp, force + torque) read the result through eax like the original; `if (depth * k > maxImpact)` / `(depth = -(..)) > limit` compare shapes; if/else on the sign instead of a ternary (keeps `fld a.x` before the branch); typed RespBody members (m[12], contacts, hitPos...) because operand order follows how a field is spelled; typed RespContact records, with the first loop using a walking pointer for the fields plus `contacts[i].active` (gives the original's two pointer induction variables and the loop counter in a stack slot). Still open: original zeroes through edx and keeps ebx = record pointer / edi = record + 0x20 (loop 2: 0x28, loop 3: 0x44; ours picks +0x18/+0x38/+0x48), so our prologue pushes ebx first; frame slot order of posS/negS/fp/fn is swapped.
+// 2026-12-09 (rung 2, Sonnet, ~70 compiles): insdiff --norm 492 -> 366, 3287 -> 3298 bytes (orig 3319), 2758 -> 2729 differing. Levers: friction vector as ScenePoint (`vel -= n->operator*(dot)` reads the 0x40b0c0 result through eax), `tl` float used only for len and a separate `tg = tl * invDt` (tl stays an x87 value), `inv` from a second sqrt(t2), dir re-read as a Vec3 copy with fx/fy/fz all computed before the sign branches (fn arm first), cap tests written `fp.x > cap`. No gain: ct->active in loop 1 (3271 bytes, insdiff 359, 2946 differing: one induction pointer instead of the original's ebx/edi pair), double tl, declaration-order permutations of posS/negS/fp/fn/c/limit (no effect), explicit Vec3 add helper for the two cross-product accumulations (original: x = this + c at V(0x208), x = c + this in AddWorldForce), operand spelling of the q/m products. Open: zero kept in edx (ours ebx, so ebx is pushed at entry), the second sqrt is CSE'd back into tl, frame 0x10c vs 0x100.
+// 2026-12-09 (iteration 118, rung 3b, ~70 compiles): no gain kept (best stays 3298 bytes, insdiff 366). Found: (a) `double t2d` accumulated z,y,x (`t2d = z*z; t2d += y*y; t2d += x*x`) + `if ((float)t2d > K)` + `float t2 = (float)t2d` + `double tl = sqrt(t2d)` + second `sqrt(t2)` stops the sqrt CSE and gives the original's `fst [vz]; fmul [vz]`, `fst [t2]; fcom K`, two fsqrt, tl on the x87 stack (needs `ct->len = (float)tl`; `ct->dir[2] = vel.z = inv * vel.z` gives the `fst`/`fstp` z pair); but every spelling that fixed that block moved later hunks and the total went 366 -> 378..435. (b) v.x as a `double vx` (original holds v.x on the x87 stack across the flag if/else, `fstp [ct->v[0]]` at the store) is the right shape for the flag arm (insdiff 428 with the (a) block, 464 alone). (c) Dead ends: single `float ff = ct->f` in loop 3 (386/392), `fp.x = fx + fp.x` / `+=` spellings (VC6 re-commutes: no change), union Vec3 member for dir, ct->active / `ct = &contacts[i]` per-iteration pointer in loop 1 (one induction pointer, 3275-3285 bytes), removing/adding reads in loop 3 (IV base stays dir[2]=0x48). Open: the IV bases (orig 0x20/0x28/0x44, ours 0x18/0x38/0x48) do not follow the first/last/only-read field of the loop in any of ~8 probes; fp/fn fz add keeps `fadd [mem]` (commuted) where the original has `fld fp.z; fadd st,st(1)`.
+// 2026-12-13 (iteration 133, rung 3b, ~58 compiles): insdiff --norm 684 -> 655, 3298 -> 3295 bytes (orig 3319), 2729 -> 2721 differing. Kept (natural): `depth > limit` instead of `limit < depth` (-6 lines), and k's invInertia add as its own statement `k = k + invInertia;` (-23 lines). Probe results: (1) a local `RespContact* base = contacts` with `base[i].active` in loop 1 gives the original's ebx/edi pair (ebx = record, edi = record+const) but costs a spilled base slot and shifts zero to edi when declared late (v8: 830) or pushes ebx early when declared at the top (v9: 734; zero then lands in edx like the original); every placement was worse overall, saved in scratch/v9.cpp. (2) IV base offsets (orig 0x20/0x28/0x44, ours 0x18/0x38/0x48) did not move with dot/av statement order. (3) Original frame is 0xc larger: it has one more distinct Vec3 hidden-return temp (-0x118,-0x10c,-0x100,-0xf4 vs ours 3), so every temp after the first FUN_004204f0 call is 12 bytes off; scope moves of v/av/F/rn/bv to function scope did not add it. (4) No effect: operand commutation of imp/f/tg/bounce/dk/cap (canonicalised), `double` for depth/bounce/imp/k (worse), `(depth = -(..)) > limit`, chained vs separate zero stores, flipped compares of grip/maxImpact/t2/pen. Open: mass*K operand order in cap (orig fld mass; fmul K), fp/fn fz add (orig `fld fp.z; fadd st,st(1)`), the third/fourth hidden Vec3 temp.
+// 2026-12-14 (iteration 149, rung 3b, ~32 compiles): 3295 -> 3319 bytes (size gap closed), 2721 -> 2696 differing, insdiff --norm 655 -> 655. Kept (natural): declaration order limit, c, posS, negS (the zero stores and Vec3 c copy now sit where the original has them in size). No gain: reusing r for the 0x208 cross (3232 bytes, 752 lines: the original recomputes arm), r built per component (759), arm without its brace scope (655, 3298), cap = K * mass / local K (canonicalised / 671), SurfaceGrip inline accessor for SF(0x42c..) at both or one site (665-674), float cf = ct->f in loop 3 (719; the original keeps f on the x87 stack across the m.* stores, ours reloads it), cf*(d*m) one-expression forms (660), double cf (683), posS/negS/limit other orders (656-659). Open: zero in edx (ours ebx pushed first), the fourth hidden Vec3 temp (orig -0x118, ours -0x10c), original's second fsqrt keeping tl on x87.
+// 2026-12-14 (iteration 159, rung 3b, ~30 compiles): 3319 bytes kept, 2696 -> 2695 differing, insdiff --norm lines 341 -> 337. Kept (natural): q.y/q.z written as one-expression sums (fld m; fmul n order like the original), `Vec3 arm` built before `V(0x1fc) += F`. No gain: zero stores before limit/c (3295 bytes), ct->imp[] instead of av in the sign sums (369), explicit vel component subtract through a pointer (360), cap = mass; cap *= K (349), per-loop counters (361), i = 0 at top (353), arm copy after the first force add (353), base pointer for active (488, 3307), double w0 / sg temp / SF*w0 (354-365), fz inline (402). Open: zero in edx (ours ebx), original loads fld mass; fmul K, ct->f held on x87 in loop 3, IV bases.
+void RespBody::Respond(void* car, void* stage, int flag)
+{
+    if (contactCount == 0) {
+        return;
+    }
+    float limit;
+    if (car != 0) {
+        limit = *(float*)((char*)car + 0x1080);
+    } else {
+        limit = 1000.0f;
+    }
+    Vec3 c = *(Vec3*)((char*)this + 0x1cc);
+    Vec3 posS;
+    posS.x = posS.y = posS.z = 0.0f;
+    Vec3 negS;
+    negS.x = negS.y = negS.z = 0.0f;
+    unsigned int i;
+    RespContact* ct = contacts;
+    for (i = 0; i < contactCount; i++, ct++) {
+        Vec3 v;
+        Vec3 av;
+        if (flag != 0) {
+            v = c;
+            Vec3* w = &FUN_004204f0(*(Vec3*)ct->pt);
+            v.x = c.x + w->x;
+            float ty = c.y + w->y;
+            *(int*)&v.y = *(int*)&ty;
+            float tz = c.z + w->z;
+            *(int*)&v.z = *(int*)&tz;
+        } else {
+            v.x = ct->v[0];
+            *(int*)&v.y = *(int*)&ct->v[1];
+            *(int*)&v.z = *(int*)&ct->v[2];
+        }
+        float d = v.x * ct->n[0]; d = v.y * ct->n[1] + d; d = v.z * ct->n[2] + d;
+        if (NEG(d) == 0) {
+            contacts[i].active = 0;
+        } else {
+            contacts[i].active = 1;
+            av.x = ct->n[0] * d; av.y = ct->n[1] * d; av.z = ct->n[2] * d;
+            ct->v[1] = v.y;
+            ct->v[2] = v.z;
+            ct->v[0] = v.x;
+            ct->imp[0] = av.x;
+            ct->imp[1] = av.y;
+            ct->imp[2] = av.z;
+            if (NEG(av.x) != 0) negS.x = negS.x + av.x; else posS.x = posS.x + av.x;
+            if (NEG(av.y) != 0) negS.y = negS.y + av.y; else posS.y = posS.y + av.y;
+            if (NEG(av.z) != 0) negS.z = negS.z + av.z; else posS.z = posS.z + av.z;
+        }
+    }
+    if (*(int*)&posS.x < FB(0.001f)) posS.x = 0.001f;
+    if (*(int*)&posS.y < FB(0.001f)) posS.y = 0.001f;
+    if (*(int*)&posS.z < FB(0.001f)) posS.z = 0.001f;
+    if (negS.x > DAT_004e1448) negS.x = -0.001f;
+    if (negS.y > DAT_004e1448) negS.y = -0.001f;
+    if (negS.z > DAT_004e1448) negS.z = -0.001f;
+    negS.x = DAT_004e1348 / negS.x;
+    negS.y = DAT_004e1348 / negS.y;
+    negS.z = DAT_004e1348 / negS.z;
+    posS.x = DAT_004e1348 / posS.x;
+    posS.y = DAT_004e1348 / posS.y;
+    posS.z = DAT_004e1348 / posS.z;
+    float one = DAT_004e1348; float invDt = one / dt;
+
+    Vec3 fp, fn;                    // accumulated impulse per axis (positive / negative parts)
+    fp.x = fp.y = fp.z = 0.0f;
+    fn.x = fn.y = fn.z = 0.0f;
+    ct = contacts;
+    for (i = 0; i < contactCount; i++, ct++) {
+        if (ct->active != 0) {
+            Vec3 a = *(Vec3*)ct->imp;
+            float tx; if (NEG(a.x)) tx = a.x * negS.x; else tx = a.x * posS.x;
+            float ty; if (NEG(a.y)) ty = a.y * negS.y; else ty = a.y * posS.y;
+            float tz; if (NEG(a.z)) tz = a.z * negS.z; else tz = a.z * posS.z;
+            a.x = tx * ct->imp[0];
+            a.y = ty * ct->imp[1];
+            a.z = tz * ct->imp[2];
+            float pen = a.x * ct->n[0]; pen = a.z * ct->n[2] + pen; pen = -(a.y * ct->n[1] + pen);
+            if (pen > DAT_004e134c) {
+                Vec3 r = *(Vec3*)ct->pt;
+                r -= *(Vec3*)((char*)this + 0x224);
+                Vec3 rn;
+                Vec3 bv;
+                rn = FUN_004203e0(r, *(Vec3*)ct->n);
+                Xform(&bv.x, &rn.x, (float*)((char*)this + 0x15c));
+                CrossAsm(&rn.x, &bv.x, &r.x);
+                float k = rn.x * ct->n[0]; k = rn.z * ct->n[2] + k; k = rn.y * ct->n[1] + k; k = k + invInertia;
+                k = DAT_004e1348 / k;
+                float imp = k * pen;
+
+                // tangential (friction) direction: velocity minus its normal component
+                ScenePoint vel(*(ScenePoint*)ct->v);
+                vel -= ((ScenePoint*)ct->n)->operator*(ct->v[2] * ct->n[2] + ct->v[1] * ct->n[1] + ct->v[0] * ct->n[0]);
+                float t2 = vel.z * vel.z + vel.y * vel.y + vel.x * vel.x;
+                if (t2 > DAT_004e1444) {
+                    float tl = (float)sqrt(t2);
+                    float inv = DAT_004e1348 / (float)sqrt(t2);
+                    vel.x = inv * vel.x;
+                    ct->dir[0] = vel.x;
+                    vel.y = vel.y * inv;
+                    ct->dir[1] = vel.y;
+                    vel.z = inv * vel.z;
+                    ct->len = tl;
+                    ct->dir[2] = vel.z;
+                    float grip = SF(0x42c + SID(ct) * 4) * DAT_004e1440;
+                    float tg = tl * invDt;
+                    float f = imp * invDt;
+                    if (tg < grip) {
+                        f = (tg / grip) * f;
+                    }
+                    ct->f = f;
+                    Vec3 dd = *(Vec3*)ct->dir;
+                    float fx = dd.x * f, fy = dd.y * f, fz = f * dd.z;
+                    if (NEG(dd.x) != 0) fn.x = fn.x - fx; else fp.x = fp.x + fx;
+                    if (NEG(dd.y) != 0) fn.y = fn.y - fy; else fp.y = fp.y + fy;
+                    if (NEG(dd.z) != 0) fn.z = fn.z - fz; else fp.z = fp.z + fz;
+                } else {
+                    ct->active = 0;
+                }
+                float bounce = SF(0x29c + SID(ct) * 4) * imp;
+                Vec3 F = *(Vec3*)ct->n;
+                F.x = F.x * bounce;
+                F.y = F.y * bounce;
+                F.z = F.z * bounce;
+                {
+                    Vec3 arm(*(Vec3*)ct->pt);
+                    V(0x1fc) += F;
+                    arm -= V(0x224);
+                    V(0x208) += FUN_004203e0(F, arm);
+                }
+                if (car != 0) {
+                    float depth = ct->imp[0] * ct->n[0]; depth = ct->imp[2] * ct->n[2] + depth; depth = -(ct->imp[1] * ct->n[1] + depth);
+                    if (depth > limit) {
+                        Vec3 l = *(Vec3*)ct->pt;
+                        l -= *(Vec3*)((char*)this + 0x14);
+                        Vec3 p;
+                        p.x = l.z * m[2] + l.y * m[1] + l.x * m[0];
+                        p.y = l.z * m[6] + l.y * m[5] + l.x * m[4];
+                        p.z = l.z * m[10] + l.y * m[9] + l.x * m[8];
+                        Vec3 q;
+                        q.x = m[2] * ct->n[2]; q.x = m[1] * ct->n[1] + q.x; q.x = ct->n[0] * m[0] + q.x;
+                        q.y = m[6] * ct->n[2] + m[5] * ct->n[1] + ct->n[0] * m[4];
+                        q.z = m[10] * ct->n[2] + m[9] * ct->n[1] + ct->n[0] * m[8];
+                        ((Car*)car)->AddContact(&p, &q, depth);
+                        float dk = depth * k;
+                        if (dk > maxImpact) {
+                            hitNormal[0] = ct->n[0];
+                            hitNormal[1] = ct->n[1];
+                            hitNormal[2] = ct->n[2];
+                            hitImpulse[0] = F.z * m[2] + F.y * m[1] + F.x * m[0];
+                            hitImpulse[1] = F.z * m[6] + F.y * m[5] + F.x * m[4];
+                            hitPos[2] = p.z;
+                            hitPos[1] = p.y;
+                            hitPos[0] = p.x;
+                            hitImpulse[2] = F.z * m[10] + F.y * m[9] + F.x * m[8];
+                            maxImpact = dk;
+                        }
+                    }
+                }
+            } else {
+                ct->active = 0;
+            }
+        }
+    }
+
+    float cap = mass * DAT_004e1440;
+    if (*(int*)&fp.x > *(int*)&cap) fp.x = cap / fp.x; else fp.x = 1.0f;
+    if (*(int*)&fp.y > *(int*)&cap) fp.y = cap / fp.y; else fp.y = 1.0f;
+    if (*(int*)&fp.z > *(int*)&cap) fp.z = cap / fp.z; else fp.z = 1.0f;
+    if (*(int*)&fn.x > *(int*)&cap) fn.x = cap / fn.x; else fn.x = 1.0f;
+    if (*(int*)&fn.y > *(int*)&cap) fn.y = cap / fn.y; else fn.y = 1.0f;
+    if (*(int*)&fn.z > *(int*)&cap) fn.z = cap / fn.z; else fn.z = 1.0f;
+
+    ct = contacts;
+    for (i = 0; i < contactCount; i++, ct++) {
+        if (ct->active != 0) {
+            Vec3 unused3;
+            Vec3 m;
+            Vec3 d = *(Vec3*)ct->dir;
+            *(int*)&m.x = NEG(d.x) != 0 ? *(int*)&fn.x : *(int*)&fp.x;
+            *(int*)&m.y = NEG(d.y) != 0 ? *(int*)&fn.y : *(int*)&fp.y;
+            float m2 = (NEG(d.z) != 0) ? fn.z : fp.z;
+            m.x = d.x * m.x;
+            m.y = d.y * m.y;
+            m.x = ct->f * m.x;
+            m.y = ct->f * m.y;
+            m.z = ct->f * (m2 * d.z);
+            float w0 = d.x * m.x; w0 = w0 + d.z * m.z; w0 = w0 + d.y * m.y; float work = w0 * SF(0x42c + SID(ct) * 4);
+            if (*(int*)((char*)stage + 0x4cc + SID(ct) * 4) != 0 && ct->len > DAT_004e13dc && work > bestWork) {
+                bestWork = work;
+                workPos[0] = ct->pt[0];
+                workPos[1] = ct->pt[1];
+                workPos[2] = ct->pt[2];
+                workNormal[0] = ct->n[0];
+                workNormal[1] = ct->n[1];
+                workNormal[2] = ct->n[2];
+            }
+            Vec3 g = *(Vec3*)ct->dir;
+            g.x = g.x * work;
+            g.y = g.y * work;
+            g.z = g.z * work;
+            AddWorldForce(this, -g, *(Vec3*)ct->pt);
+        }
+    }
+    FUN_0041c010();
+    contactCount = 0;
+}
+
+// (second half: former src/unk_41fc60.cpp; it redefines V)
+#undef V
+#undef NEG
+// 0x41fc60: resolve accumulated contacts of a car body into linear/angular impulses. Types: include/unk_41fc60.h.
+
+extern float DAT_004e134c, DAT_004e1348, DAT_004e1448;
+Vec3 FUN_004203e0(const Vec3& a, const Vec3& b);   // cross product
+
+#define F(p, o) (*(float*)((char*)(p) + (o)))
+#define SP(p, o) (*(ScenePoint*)((char*)(p) + (o)))
+#define V(p, o) (*(Vec3*)((char*)(p) + (o)))
+#define BITS(x) (*(int*)&(x))
+static inline void Scale(ScenePoint& v, float k) { v.x *= k; v.y *= k; v.z *= k; }
+inline int Bits(const float& f) { return *(const int*)&f; }
+
+// Plain (ctor-less) vector: copies are dword moves, like the original's by-value copies of contact vectors.
+struct V3 { float x, y, z; };
+// Hand-written x87 blocks (inline assembler in the original).
+
+
+// NONMATCHING: RALLYTROPHY 0x41fc60
+// NONMATCHING: Xform (this+0x15c) and cross-product x87 blocks now inline asm like the original (shape matches); frame already matched; first loop/EH-state structure and slot allocation still differ (1719 of 1861 bytes, 1634 differing).
+// Tried 2026-10-30 night: 17 variants (function-scope Vec3 for EH state 1, v write-back in loop 1, Vec3 copies of n/v/imp/pt, n passed as *(Vec3*)c->n, dot/decl/loop-form changes) only moved 393 to 387-402 insns; original keeps loop-1 accumulators on the FPU stack, copies n/v/imp/pt through Vec3 temps (EH states 5,7,0xa) and is 185 bytes larger, needs a whole-function Vec3-operator rewrite.
+// Tried 2026-11-01 re-pass: fixed dot/pen/denominator/lp/ln/torque sums and the spd data (imp, not v) to the original's fadd order and fields, n passed as c->n; 10 more loop-1 v-copy/writeback variants (Vec3 copies, int-routed v1/v2, holder Vec3, volatile reads) stayed at 379-393 insns; still needs the whole-function Vec3 rewrite (built 1677 vs 1861 bytes).
+// Tried 2026-11-13 pass: kept neg.y = neg.z = DAT and lp/ln as constructed Vec3(x,y,z) (397 -> 385 insns, 1732 -> 1727 bytes); r2/j as Vec3 copy of pt/n then scaled in place gives bigger size (1749-1755) but 408+ insns; rejected loop-count forms (i = cnt; i--), k<cnt loop 2, Vec3 copy of v, unsigned/int/float-compare tests on dot, k134c local (all 393-404 insns).
+// Tried 2026-11-16 pass (r31): reorder.py hill climb on the pos/neg reciprocal stores (385 -> 382 insns, 1727 -> 1738 bytes); scalar px..nz accumulators, V3i (copy-ctor-less Vec3) copies of v/n in loop 1 stayed or got worse (385-421 insns).
+// Tried 2026-12-06 (iteration 58, Sonnet, rung 10): 1737 -> 1796 bytes (original 1861), 284 -> 306 of 564 instructions aligned. Levers: Vec3 compound ops for the original's `fld x; fsub; int-copy y,z` shape (`Vec3 r(pt); r -= pos;`, `d -= pos14`, `*(Vec3*)(this+0x1fc) += j`, `+= FUN_004203e0(j, r2)` with no named temp); a plain V3 copy of c->v in loop 1 (v.x stays on the FPU stack, v.y/v.z go through dword temps; also moves the loop counter to a stack slot like the original); `if ((pen = -pen) > DAT)` / `if ((spd = -spd) > thresh)` for the original's `fchs; fst; fcomp`; lp/ln assigned per component. No 1.00 twin exists (v100.py finds none). Still open: the original holds the loop-2 contact pointer in a stack slot with edi = &c->imp, accumulates only three of the six sums on the FPU, and keeps the last d component on the FPU (`fsub; fst; fmul`).
+// 2026-12-06 merge review: the agent's separate `float vx = c->v[0]` next to the V3 copy (306 of 564 original insns aligned) was NOT kept (a second read of the same field to steer x87 use); with vv.x the pass is 1790 bytes, 1605 differing, 299 of 564 aligned (from 284). The Vec3 field casts use the V(this, off) accessor next to F().
+// 2026-12-09 (iteration 105, rung 2, ~90 compiles): 1790 -> 1846 bytes (original 1861), differing 1605 -> 1543, insdiff --norm 515 -> 296 lines. Levers: ScenePoint copy-ctor locals (vv, t, j: the x copy folds, y/z go through dword temps; t/j scaled in place per component), write-back of the unchanged c->v after the scale (the original stores v.x/y/z back; behaviour-neutral), neg.z then neg.y loaded from DAT separately (keeps both on the FPU), `neg.x > DAT` compare direction, reciprocals in x,y,z / neg,pos order, Bits(const float&) helper (the constant lands in a temp like the original), w products as `tx = w.x; if (sign) tx *= neg.x; else tx *= pos.x` (fld before the test), `c = base + i` in the for step (loop 1 then keeps the counter in memory like the original). Still open: original keeps cnt in edi and base in ebx (we swap them), neg.y/z/pos.y/z arms use `fxch; fadd mem; fxch` and `test [t.y],edx` (we hoist fld + faddp), thresh is an int copy in the original, r/r2 copy scheduling, `V += cross` operand order (original: result + this), loop-2 pointer setup (edi = c+0x34, ebx = c). No header edits needed except possibly ImpStage float member at 0x1080.
+// 2026-12-09 (iteration 119, rung 3b, ~60 compiles): 1846 -> 1841 bytes (original 1861), differing 1543 -> 1563, insdiff --norm 296 -> 216 lines. Worked: reading the rotation rows (this+0x20) and position (this+0x14) through local float pointers m/p flips VC6's operand order for `local * member` to the original's `fld local; fmul member`, and `(d.z -= p[2]) * m[2]` gives the original's `fst`; sums accumulated z,y,x (`a = ..; a += ..`) for lp and the 0x250/0x254/0x258 stores; `spd * inv > F(this,0x240)` gives the original's `fcom mem; jne`. No effect or worse: base declared before cnt (321), k < cnt in loop 2 (302, 1834 bytes), c = base + k in loop 2 (1862 bytes but 331), separate dz copy, component-wise d (fsubr order), second pointer vp = c->v (292), re-reading base for loop 2 (232), BITS test/mask spellings, volatile reads of t, AccV `+=` operand order (VC6 canonicalises result+this to this+result), thresh as int pun and q pointer for 0x240 (-4 lines each, dropped as steering). Still open: cnt/base registers (edi/ebx swapped), the loop-1/loop-2 second induction pointers (orig edi = c+0x34 in loop 2, ours c+0x38), `fadd mem` accumulate arms (ours hoists fld t.y above the sign test), EH state 7 store position.
+// Merge review 2026-12-09: kept with `d.z -= p[2]` as its own statement (natural; 219 lines, 1844 bytes, 1550 differing) instead of the
+// in-expression `(d.z -= p[2]) * m[2]` (216 lines); the pointer locals and accumulated sums are kept as natural (no fakematch tag).
+// 2026-12-13 (iteration 134, rung 3b, ~42 compiles): 1844 -> 1842 bytes (original 1861), differing 1550 -> 1544, insdiff --norm 402 -> 392 lines. Kept (natural): `F(this, 0x240) < spd * inv` and Bits(t.x/y/z) in the loop-1 sign tests. The -17 byte gap is 8 missing fxch: the original accumulates the y/z arms as `fxch st(k); fadd [t.y]; fxch st(k)` with `test [t.y],edx` (constant kept in edx), ours hoists one shared `fld t.y` above the sign test and uses faddp (VC6 head-merges the identical arm loads); operand order (t.y + neg.y), += form, int-array pun, const float* tp, volatile read of t.y in one arm, unsigned >> 31 and `< 0` tests all gave the same hoist or worse. No effect or worse: reversed 0x25c/0x260/0x264 store order (414), lp stores before the 0x258 sum, AddRev(d, s) with `s + d` (canonicalised to this + result, so the original's `fld [eax]; fadd this` for V += cross stays open), const ref to the cross result (reads a stack temp, 423), `k < cnt` in loop 2 (409), `c++`/byte-offset step in loop 1 (437), base re-read for loop 2 (443), Bits(dot) (402), Bits(w.x) in loop 2 (neutral). Still open: edi/ebx cnt/base swap, thresh as int copy (steering), `fld x; fsub; int-copy y,z` for r/r2, the loop-1 fxch accumulate arms.
+// 2026-12-14 (iteration 147, rung 3b, ~42 compiles): no natural gain, source unchanged (1842 bytes, 1544 differing, 392 lines). Steps loop 2 as `c = base + k` gives 1858 bytes / 1509 differing but 459 lines (edi = c, original edi = c+0x34 with c kept in a stack slot), so not kept. No effect: ternary thresh (402), `for (i = 0, c = base; ...)`, c declared inside loop 1 (451), `ScenePoint& vr` for v (509), loop-1 bound read from this+0x23c (416), `n` pointer local in loop 2 (451), `ScenePoint r(pt.x - p.x, pt.y, pt.z)` (443), mixed `+=`/`x = x + t` accumulate arms and swapped spd/ln operands (canonicalised, identical), BITS() on t.y/t.z or t.x (402/392), lp stores moved between the 0x250/0x254/0x258 sums (identical; VC6 schedules them), `spd * inv > F(0x240)` (1844 bytes). Steered but not kept: `Vec3 tq = cross; V.x = tq.x + V.x ...` for the 0x208 add gives 1852 bytes / 1526 differing but 423 lines. Still open: cnt/base edi/ebx, loop-2 induction pointers, thresh int copy, loop-1 fxch arms, inv frame slot (orig ebp-0x20, ours -0x30).
+// 2026-12-14 (iteration 153, rung 3b, ~42 compiles): 1842 bytes (original 1861), differing 1544 -> 1549, insdiff --norm 392 -> 377 lines. Kept (natural): file-local Scale(ScenePoint&, float) for the loop-1 impulse t (copy of n scaled in place; 392 -> 380 together with ip) and for j, and `const float* ip = c->imp` in loop 2 for the imp reads (387 alone; lever g). Steered, not kept: thresh as a one-float struct copy (F1) gives the original's int copy of st+0x1080 (hunk closes, but 380 -> 390 lines without Scale; 380 with it). No effect or worse: base[i]/base[k] indexing in either loop (441-451), Scale on c->imp in place with t re-read (1857 bytes but 518 lines), double accumulators for pos/neg (1926), sign-test spellings (u, +=, t + neg, aliases, z-first order), initialised dummy locals (no effect), n/v/ip+1 pointer locals in loops, np pointer in loop 2 (394-434), accumulated dot. Still open: cnt/base edi/ebx, loop-1 IV (orig eax = c+0x20), loop-1 fxch accumulate arms and `test mem,edx` with the constant held in edx, loop-2 edi = c+0x34.
+void U40A850Body::FUN_0041fc60(void* stage, void* unused)
+{
+    unsigned cnt = *(unsigned*)((char*)this + 0x23c);
+    if (cnt == 0) {
+        return;
+    }
+    Vec3 pos, neg;
+    ImpStage* st = (ImpStage*)stage;
+    pos.x = pos.y = pos.z = 0.0f;
+    neg.z = DAT_004e134c; neg.y = DAT_004e134c; neg.x = 0.0f;
+    float thresh;
+    if (st != 0) thresh = F(st, 0x1080); else thresh = 1000.0f;
+    ImpContact* base = *(ImpContact**)((char*)this + 0x238);
+    ImpContact* c = base;
+    unsigned i;
+    for (i = 0; i < cnt; i++, c = base + i) {
+        ScenePoint vv(*(ScenePoint*)c->v);
+        float dot = vv.y * c->n[1] + vv.z * c->n[2] + vv.x * c->n[0];
+        if ((BITS(dot) & 0x80000000) == 0) {
+            c->active = 0;
+        } else {
+            c->active = 1;
+            ScenePoint t(*(ScenePoint*)c->n);
+            Scale(t, dot);
+            *(ScenePoint*)c->v = vv;
+            *(ScenePoint*)c->imp = t;
+            if (Bits(t.x) & 0x80000000) neg.x = neg.x + t.x; else pos.x = pos.x + t.x;
+            if (Bits(t.y) & 0x80000000) neg.y = neg.y + t.y; else pos.y = pos.y + t.y;
+            if (Bits(t.z) & 0x80000000) neg.z = neg.z + t.z; else pos.z = pos.z + t.z;
+        }
+    }
+    if (BITS(pos.x) < Bits(0.001f)) pos.x = 0.001f;
+    if (BITS(pos.y) < Bits(0.001f)) pos.y = 0.001f;
+    if (BITS(pos.z) < Bits(0.001f)) pos.z = 0.001f;
+    if (neg.x > DAT_004e1448) neg.x = -0.001f;
+    if (neg.y > DAT_004e1448) neg.y = DAT_004e1448;
+    if (neg.z > DAT_004e1448) neg.z = DAT_004e1448;
+    neg.x = DAT_004e1348 / neg.x;
+    neg.y = DAT_004e1348 / neg.y;
+    neg.z = DAT_004e1348 / neg.z;
+    pos.x = DAT_004e1348 / pos.x;
+    pos.y = DAT_004e1348 / pos.y;
+    pos.z = DAT_004e1348 / pos.z;
+
+    c = base;
+    for (unsigned k = 0; k < *(unsigned*)((char*)this + 0x23c); k++, c++) {
+        if (c->active != 0) {
+        const float* ip = c->imp;
+        Vec3 w(*(Vec3*)c->imp);
+        float tx = w.x; if ((BITS(w.x) & 0x80000000) != 0) tx *= neg.x; else tx *= pos.x;
+        float ty = w.y; if ((BITS(w.y) & 0x80000000) != 0) ty *= neg.y; else ty *= pos.y;
+        float tz = w.z; if ((BITS(w.z) & 0x80000000) != 0) tz *= neg.z; else tz *= pos.z;
+        w.x = tx * ip[0]; w.y = ty * ip[1]; w.z = tz * ip[2];
+        float pen = w.y * c->n[1]; pen = w.x * c->n[0] + pen; pen = w.z * c->n[2] + pen;
+        if ((pen = -pen) > DAT_004e134c) {
+        ScenePoint r(*(ScenePoint*)c->pt);
+        Vec3 rn, av;
+        r -= SP(this, 0x224);
+        rn = FUN_004203e0(*(Vec3*)&r, *(Vec3*)c->n);
+        Xform(&av.x, &rn.x, (float*)((char*)this + 0x15c));
+        CrossAsm(&rn.x, &av.x, &r.x);
+        float inv = DAT_004e1348 / (rn.y * c->n[1] + rn.z * c->n[2] + rn.x * c->n[0] + F(this, 0x130));
+        float jj = inv * pen + inv * pen;
+        ScenePoint j(*(ScenePoint*)c->n);
+        Scale(j, jj);
+        SP(this, 0x1fc) += j;
+        {
+            ScenePoint r2(*(ScenePoint*)c->pt);
+            r2 -= SP(this, 0x224);
+            V(this, 0x208) += FUN_004203e0(*(Vec3*)&j, *(Vec3*)&r2);
+        }
+        if (st != 0) {
+            float spd = c->n[1] * ip[1]; spd = c->n[0] * ip[0] + spd; spd = c->n[2] * ip[2] + spd;
+            if (thresh < (spd = -spd)) {
+                Vec3 d(*(Vec3*)c->pt);
+                // Rotation rows and position read through local pointers (the original multiplies `fld local; fmul member`); sums accumulated z, y, x.
+                const float* m = &F(this, 0x20);
+                const float* p = &F(this, 0x14);
+                d.x -= p[0]; d.y -= p[1]; d.z -= p[2];
+                Vec3 lp, ln;
+                float a = d.z * m[2]; a += d.y * m[1]; a += d.x * m[0]; lp.x = a;
+                float b = d.z * m[6]; b += d.y * m[5]; b += d.x * m[4]; lp.y = b;
+                float e = d.z * m[10]; e += d.y * m[9]; e += d.x * m[8]; lp.z = e;
+                ln.x = F(this, 0x24) * c->n[1] + F(this, 0x28) * c->n[2] + c->n[0] * F(this, 0x20);
+                ln.y = c->n[0] * F(this, 0x30) + (F(this, 0x38) * c->n[2] + F(this, 0x34) * c->n[1]);
+                ln.z = c->n[0] * F(this, 0x40) + (F(this, 0x48) * c->n[2] + F(this, 0x44) * c->n[1]);
+                st->AddContact(&lp.x, &ln.x, spd);
+                if (F(this, 0x240) < spd * inv) {
+                    F(this, 0x25c) = c->n[0];
+                    F(this, 0x260) = c->n[1];
+                    F(this, 0x264) = c->n[2];
+                    float s250 = j.z * m[2]; s250 += j.y * m[1]; s250 += j.x * m[0]; F(this, 0x250) = s250;
+                    float s254 = j.z * m[6]; s254 += j.y * m[5]; s254 += j.x * m[4]; F(this, 0x254) = s254;
+                    float s258 = j.z * m[10]; s258 += j.y * m[9]; s258 += j.x * m[8]; F(this, 0x258) = s258;
+                    F(this, 0x24c) = lp.z;
+                    F(this, 0x248) = lp.y;
+                    F(this, 0x244) = lp.x;
+                    F(this, 0x240) = spd * inv;
+                }
+            }
+        }
+        }
+        }
+    }
+    FUN_0041c010();
+    *(int*)((char*)this + 0x23c) = 0;
+}
+
+// FUNCTION: RALLYTROPHY 0x4203b0
+// SYMBOL: ??GVec3@@QBE?AV0@XZ
+Vec3 Vec3::operator-() const
+{
+    return Vec3(-x, -y, -z);
+}
+
+// FUNCTION: RALLYTROPHY 0x4203e0
+Vec3 FUN_004203e0(const Vec3& a, const Vec3& b)
+{
+    return Vec3(b.z * a.y - a.z * b.y, a.z * b.x - b.z * a.x, b.y * a.x - b.x * a.y);
+}
+
+// FUNCTION: RALLYTROPHY 0x420430
+// SYMBOL: ??D@YA?AVVec3@@MABV0@@Z
+Vec3 operator*(float k, const Vec3& v)
+{
+    return v * k;
+}
+
+

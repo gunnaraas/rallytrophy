@@ -44,7 +44,7 @@ static __forceinline void ObjInsert(ObjVec* v, int* P, unsigned int M, const int
 }
 
 // FUNCTION: RALLYTROPHY 0x4b2530
-void ModelLoader::Attach(void* obj, int parent)
+void ModelFile::Attach(void* obj, int parent)
 {
     if (parent) ((ModelPart*)obj)->SetParent((*(std::vector<void*>*)((char*)this+0x48))[parent-1]);
     else {

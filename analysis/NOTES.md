@@ -3220,3 +3220,30 @@ All six stayed where they were; what is left in each is now pinned down:
 - Next: type unifications that unblock evidenced merges: CarBody (unk_41b9e0.h vs unk_481390.h), ModelFile/DynamicMesh
   + duplicated BStr/Name/Bal/Ins0 helpers (0x4af230..0x4b2360 reader TU), DrawQueueX/DrawQueue (view_static_init +
   unk_4b7a40), Stage/TextureLoader (unk_40c790 + unk_4137c0).
+
+## Iteration 175 (types A/B) (2026-12-14): two evidenced TU merges unblocked
+
+- (A) unk_41c390.cpp -> unk_41b9e0.cpp (HashMap DAT_00508510). Putting the full `CarBody` (unk_41b9e0.h: ModelBase base, Mat4/Mat4Src/PtRot/... members) in the
+  partial view's place in unk_481390.h (reached by every file through rallytrophy.h) was measured: MATCH 2024 -> 1782 / DIFF 242 (every file sees the extra
+  definitions: SnowFall and LoadConfig reactors flip and the declaration count moves the rest), plus 7 compile failures from the user files (`position/axes/forward/velocity` float arrays,
+  `BodyMeshList` already used by unk_45e480.cpp, `MeshList` clashing with model_triangle_cache.h). Reverted. Kept: the Stage TUs' pattern: unk_481390.h hides its partial CarBody when
+  CARBODY_FULL_LAYOUT is defined, and the merged src/unk_41b9e0.cpp defines it first (so the merged TU has one CarBody, the full class). Byte-neutral: 18/18, `_$E14/16` -> `_$E15/17`.
+  The partial and full view still coexist across TUs (the other users never see the full class).
+- (B) unk_4137c0.cpp -> unk_40c790.cpp. The blocker was only TextureLoader (identical class in unk_4758b0.h and unk_474c50.h, the old source renamed one copy): now defined once in
+  include/texture_loader.h, included by both headers at the same place (declaration count unchanged: SnowFall exact). No Stage clash: 0x4137c0 is a SceneSetup raw-offset view, not a
+  second `Stage` definition, so the Stage body TU takes it with STAGE_FULL_LAYOUT defined (47/47 marked, 5 NONMATCHING as before).
+
+## Iteration 175 (types C/D) (2026-12-14): view_static_init + unk_4b7a40 and the model-file reader TU merged
+
+- (D) DrawQueue: one definition in include/unk_4b7a40.h (was DrawQueueX in unk_4bc680.h, declared DrawQueue in unk_4b7a40.h); QDevice of
+  unk_4bc680.h is DrawDevice (slots 0x8c SetTexture, 0xb0 SetMatrix, 0xb8 SetMatrix2, 0x100/0x104 DrawItem/DrawItem2, frame at +0x24 added).
+  view_static_init.cpp merged into unk_4b7a40.cpp (DAT_0057bda0 + _$E anchors renumbered: 0x4b7a10 E14, 0x4b7a20 E16, 0x4b7a30 E15).
+- (C) ModelFile: one class in include/unk_4af950.h (ctor 0x4af950, readers, Attach 0x4b2530); BmfReader/BmfMaterialMethods (unk_4af960.h),
+  ModelLoader (unk_4b13c0.h) and the two ModelFile views are gone; unk_4b13c0.h/unk_4b1af0.h deleted. ModelOut is SceneEntry (verts/count40/
+  count44; data4c renamed polys, unsigned int*; EntryMesh is a typedef of DynamicMesh). DynamicMesh: include/dynamic_mesh.h (names of the
+  unk_476490.h view, trailing fields of the unk_4ba440.h view; vertices is EffectVertex*, unk_4baf40.cpp casts to SceneVertex).
+  A BmfPointerVector-typed member breaks ReadMaterialList/ctor (kept the cast), the 0x4b13c0 overload is ReadMeshChunk (match.py cannot
+  resolve overloaded names).
+- Helpers: Name/FName and CopyModelVector/CopyVec unified; dead Ins0/V11 dropped. BStr could NOT be unified: with _Eos out of line
+  ReadBatchSmall is 961 vs 963 bytes, with it inline ReadMesh is 1330 vs 1328 -> BStr (ReadMesh) and BatchStr (batch readers) stay,
+  commented in the source. Merged: unk_4af230.cpp <- unk_4af950, unk_4b13c0, unk_4b1af0.

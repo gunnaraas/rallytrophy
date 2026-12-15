@@ -1,5 +1,5 @@
 // 2026-12-14 (iteration 173): split from the former unk_4bc680.cpp (three TUs, pairs 0x4bc880 and 0x4bc940 and the instance 0x4bc680
-// in mesh_triangle_cache.cpp's segment): this file keeps the name for DrawQueueX (0x4bc970..0x4bcf30); CStr is unk_4bc8b0.cpp.
+// in mesh_triangle_cache.cpp's segment): this file keeps the name for DrawQueue (0x4bc970..0x4bcf30); CStr is unk_4bc8b0.cpp.
 // End of game code: vector<void*> instantiations, char* holder, draw queue.
 #include <string.h>
 #include <stdlib.h>
@@ -9,7 +9,7 @@ extern int __cdecl DrawCompare(const void* a, const void* b); // 0x4bcd50 (qsort
 
 // FUNCTION: RALLYTROPHY 0x4bc970
 // Reserves 0x4000 entries in each of the three lists.
-DrawQueueX::DrawQueueX()
+DrawQueue::DrawQueue()
 {
     one = 1;
     zero = 0;
@@ -20,7 +20,7 @@ DrawQueueX::DrawQueueX()
 
 // FUNCTION: RALLYTROPHY 0x4bcb50
 // Draws the sorted opaque list (a) and the transparent list (b) in lockstep, switching texture/matrix on change, then clears both.
-void DrawQueueX::Flush(QDevice* device, int flag)
+void DrawQueue::Flush(DrawDevice* device, int flag)
 {
     if (a.size() > 0)
         qsort(&a[0], a.size(), 4, DrawCompare);
@@ -62,7 +62,7 @@ void DrawQueueX::Flush(QDevice* device, int flag)
 
 // FUNCTION: RALLYTROPHY 0x4bce80
 // Draws and clears the overlay list (c), recording how many items it held.
-void DrawQueueX::Begin(QDevice* device)
+void DrawQueue::Begin(DrawDevice* device)
 {
     unsigned n = c.size();
     count = n;

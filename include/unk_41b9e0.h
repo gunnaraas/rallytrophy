@@ -1,6 +1,7 @@
 /* Car rigid body (Car+0x24, vtable 0x4e140c): ctor 0x41bab0, dtor 0x41bd70, integrator 0x41c010. See analysis/range-409690.md. */
 #ifndef UNK_41B9E0_H
 #define UNK_41B9E0_H
+// 2026-12-14 (iteration 175): the full CarBody; src/unk_41b9e0.cpp (merged with the former unk_41c390.cpp) defines CARBODY_FULL_LAYOUT before including unk_481390.h, whose partial CarBody view (rest of the module users) stays hidden there.
 #include <string>
 #include <windows.h>
 #include "scene_object.h"

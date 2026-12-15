@@ -1,8 +1,8 @@
 #ifndef UNK_4AF960_H
 #define UNK_4AF960_H
 #include <string.h>
-#include "unk_4af950.h"
-#include "unk_4b13c0.h"
+#include "unk_4af230.h"
+#include "unk_4b83a0.h"
 #include "scene_object.h"
 #include "unk_481390.h"
 
@@ -32,11 +32,6 @@ struct BmfString : public ModelRecordString {
     void Append(unsigned int, char); // 0x408d10
     std::string& Str() { return *(std::string*)this; }
 };
-// Member-call view of BmfReader::ReadMaterial using the existing ModelFile layout.
-class BmfMaterialMethods : public ModelFile {
-public:
-    Sprite* ReadMaterial(File*); // 0x4b0180
-};
 class BmfPointerVector : public std::vector<void*> {
 public:
     void Insert(iterator, unsigned int, void* const&); // 0x4bc680
@@ -53,15 +48,5 @@ struct BmfTag {
     unsigned int size, capacity;
     unsigned int value;
 };
-class BmfReader {
-public:
-    BmfReader(const char* path, const char* dir, BmfTextures* textures, List<Sprite*>* materials, int flags); // 0x4af950
-    Sprite* ReadMaterial(File*); // 0x4b0180
-    BmfTextures* textures;
-    List<Sprite*>* materials;
-    BmfString path;
-    std::vector<void*> materialRefs, parts, blocks, objects;
-    Vector3 a, b, c;
-    bool enabled;
-};
+// 2026-12-14 (iteration 175): BmfReader and BmfMaterialMethods are gone; the loader class is ModelFile (unk_4af950.h).
 #endif

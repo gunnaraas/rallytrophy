@@ -9,11 +9,11 @@
 // SYMBOL: ??0DynamicMesh@@QAE@XZ
 DynamicMesh::DynamicMesh()
 {
-    f0 = 0;
-    verts = 0;
-    tris = 0;
-    nVerts = 0;
-    nTris = 0;
+    material = 0;
+    vertices = 0;
+    indices = 0;
+    vertexCount = 0;
+    triangleCount = 0;
     obj = 0;
     f18 = 0;
     f1c = 0;
@@ -36,16 +36,16 @@ DynamicMesh::DynamicMesh(const DynamicMesh& o)
 // FUNCTION: RALLYTROPHY 0x4bafe0
 DynamicMesh* DynamicMesh::Copy(const DynamicMesh* o)
 {
-    nVerts = o->nVerts;
-    f0 = o->f0;
+    vertexCount = o->vertexCount;
+    material = o->material;
     f18 = o->f18;
     f24 = o->f24;
     f1c = o->f1c;
-    nTris = o->nTris;
-    verts = new SceneVertex[nVerts];
-    tris = new unsigned short[nTris * 3];
-    memcpy(verts, o->verts, nVerts * sizeof(SceneVertex));
-    memcpy(tris, o->tris, nTris * 3 * 2);
+    triangleCount = o->triangleCount;
+    vertices = (EffectVertex*)new SceneVertex[vertexCount];
+    indices = new unsigned short[triangleCount * 3];
+    memcpy(vertices, o->vertices, vertexCount * sizeof(SceneVertex));
+    memcpy(indices, o->indices, triangleCount * 3 * 2);
     f28 = 0;
     f2c = 0;
     f30 = 0;
@@ -57,9 +57,9 @@ DynamicMesh* DynamicMesh::Copy(const DynamicMesh* o)
 // FUNCTION: RALLYTROPHY 0x4baf90
 DynamicMesh::~DynamicMesh()
 {
-    if (verts)
-        delete[] verts;
-    delete[] tris;
+    if (vertices)
+        delete[] (SceneVertex*)vertices;
+    delete[] indices;
     if (obj)
         delete obj;
 }

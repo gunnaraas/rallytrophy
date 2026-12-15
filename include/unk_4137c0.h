@@ -1,4 +1,5 @@
-/* Race scene setup (0x4137c0): flares/sky from the flare ini, weather, skid marks, car environment sprites.
+/* 2026-12-14 (iteration 175): src/unk_4137c0.cpp merged into src/unk_40c790.cpp (the Stage body TU); TextureLoader unified in texture_loader.h.
+ * Race scene setup (0x4137c0): flares/sky from the flare ini, weather, skid marks, car environment sprites.
  * Include after unk_481390.h, rallytrophy.h, unk_47c460.h, unk_4758b0.h, unk_474c50.h, unk_472c90.h and
  * unk_465e90.h. Layout is raw (offsets in the source); the owning class is unknown. */
 #ifndef UNK_4137C0_H

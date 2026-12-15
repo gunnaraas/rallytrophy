@@ -13,7 +13,9 @@
 #include <math.h>
 #include <string.h>
 
-// A car's rigid body (only the vectors this module passes on).
+// A car's rigid body (only the vectors this module passes on). The full class is in include/unk_41b9e0.h; the TU of
+// the body code (src/unk_41b9e0.cpp) defines CARBODY_FULL_LAYOUT first, as the Stage TUs do with STAGE_FULL_LAYOUT.
+#ifndef CARBODY_FULL_LAYOUT
 struct CarBody {
     BYTE unk0[0x14];
     float position[3];                 // 0x14: positionA/B of FUN_004ad1d0
@@ -31,6 +33,7 @@ struct CarBody {
     float velocity[3];                 // 0x1cc
     class Vec3 FUN_004204f0(const class Vec3& point); // 0x4204f0: world point -> body frame (out of line, hidden return pointer)
 };
+#endif
 int FUN_004ad1d0(float* a0, float* b0, float* a1, float* b1, float* a2, float* b2); // boxes overlap
 
 class Stage;

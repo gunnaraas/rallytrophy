@@ -1,7 +1,11 @@
+// The transparent-pass draw queue global (0x57bda0): compiler-generated static initialiser, atexit registration and
+// destructor thunk. The queue's constructor is DrawQueue::DrawQueue (src/unk_4bc680.cpp).
 // DrawContext (0x4b7a40-0x4b8340): per-frame scene draw lists.
 #include <string.h>
 #include <stdlib.h>
 #include "unk_4b7a40.h"
+
+DrawQueue DAT_0057bda0;
 
 // Item draw call: slot 6 of the scene node vtable.
 class DrawItem {
@@ -11,6 +15,19 @@ public:
 };
 
 extern "C" void __cdecl Thunk_004b7c70();
+
+// FUNCTION: RALLYTROPHY 0x4b7a10
+// SYMBOL: _$E14
+void Anchor4b7a10();
+
+// FUNCTION: RALLYTROPHY 0x4b7a20
+// SYMBOL: _$E16
+void Anchor4b7a20();
+
+// FUNCTION: RALLYTROPHY 0x4b7a30
+// SYMBOL: _$E15
+void Anchor4b7a30();
+
 
 // FUNCTION: RALLYTROPHY 0x4b7a40
 DrawContext::DrawContext()
@@ -158,7 +175,7 @@ void DrawContext::DrawViews(DrawDevice* device, void* view)
     device->Slot94();
     for (int i = 0; i < specials.m_count; i++)
         device->Slot9c(specials.m_data[i], i);
-    device->Slotb0(1);
+    device->SetMatrix(1);
     for (SceneNode** it = solids.m_data; it != solids.m_end; ++it) {
         if (*it)
             (*it)->Draw(device, view, &DAT_0057bda0);
@@ -195,3 +212,4 @@ void DrawContext::StampVisible()
     for (p = specials.m_data; p != specials.m_end; p++)
         (*p)->stamp = stamp;
 }
+

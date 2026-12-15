@@ -97,7 +97,7 @@ public:
     virtual void Slot80();
     virtual void Slot84(int state, int value);
     virtual int Slot88(int what);
-    virtual void Slot8c();
+    virtual void SetTexture(int tex);                   // 0x8c (draw queue: texture key)
     virtual void Slot90(int a, void* b, float c, float d, float e);
     virtual void Slot94();
     virtual void Slot98();
@@ -106,7 +106,30 @@ public:
     virtual void Slota4();
     virtual void Slota8();
     virtual void Slotac();
-    virtual void Slotb0(int a);
+    virtual void SetMatrix(int flag);                   // 0xb0 (null matrix)
+    virtual void Slotb4();
+    virtual void SetMatrix2(void* m, int flag);         // 0xb8 (matrix, flag)
+    virtual void Slotbc();
+    virtual void Slotc0();
+    virtual void Slotc4();
+    virtual void Slotc8();
+    virtual void Slotcc();
+    virtual void Slotd0();
+    virtual void Slotd4();
+    virtual void Slotd8();
+    virtual void Slotdc();
+    virtual void Slote0();
+    virtual void Slote4();
+    virtual void Slote8();
+    virtual void Slotec();
+    virtual void Slotf0();
+    virtual void Slotf4();
+    virtual void Slotf8();
+    virtual void Slotfc();
+    virtual void DrawItem(void* item);                  // 0x100
+    virtual void DrawItem2(void* item, int flag);       // 0x104
+    int pad[8];
+    int frame;                                          // 0x24 (after the vptr: this+0x24)
 };
 
 // The view-frustum helper (global 0x57bc88) and the transparent-pass queue (global 0x57bda0).
@@ -119,10 +142,21 @@ public:
     int TestBoundsB(SceneBounds* bounds);               // 0x4bab80
     int TestSized(SceneBounds* bounds, SceneTransform* world, float size); // 0x4bad30
 };
+// 2026-12-14 (iteration 175): the one definition (was DrawQueueX in unk_4bc680.h, defined as the 0x57bda0 global in
+// view_static_init.cpp; here only Flush/Begin were visible). The vectors a/b/c are the opaque, transparent and overlay lists.
 class DrawQueue {
 public:
-    void Flush(DrawDevice* device, int flag);                                      // 0x4bcb50
+    DrawQueue();                                        // 0x4bc970
+    void Flush(DrawDevice* device, int flag);           // 0x4bcb50
     void Begin(DrawDevice* device);                     // 0x4bce80
+    int one;                                            // 0x0
+    int unk4[2];
+    int count;                                          // 0xc
+    int zero;                                           // 0x10
+    char body[0x6014 - 0x14];
+    std::vector<void*> a;                               // 0x6014
+    std::vector<void*> b;                               // 0x6024
+    std::vector<void*> c;                               // 0x6034
 };
 // Global vector at 0x581db4: its size() and erase() are out of line (0x414460, 0x484380) in the inlined resize(0).
 class DrawVec : public std::vector<void*> {

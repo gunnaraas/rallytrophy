@@ -1,6 +1,120 @@
 #define RT_FILE_CHUNK_HELPERS // File::Tell/Skip/AtEnd/Error (see rallytrophy.h)
+// 2026-12-14 (iteration 175): the model-file reader TU 0x4af230..0x4b2360: unk_4af950, unk_4b13c0 and unk_4b1af0 merged in (this file keeps the lowest-address name). Evidence: the non-COMDAT reader helpers 0x4af230..0x4af890 are called only from inside this range (byte scan of .text, iteration 174), one pair segment. Types unified first: ModelFile (unk_4af950.h, was ModelFile x2 + BmfReader + ModelLoader), DynamicMesh (dynamic_mesh.h), ModelOut -> SceneEntry; one Name()/CopyVec(); the dead Ins0/V11 helpers dropped. All functions identical to before except none changed bytes.
 #include "unk_4af230.h"
 #include <string.h>
+// 2026-12-14 (TU merge): unk_4af960.cpp merged in (this file keeps the lowest-address name). Evidence: unk_4af960 holds 0x4af950, 0x4afec0, 0x4b0180, 0x4b0a30, 0x4b0e90 and this file's 0x4afe20, 0x4b0920, 0x4b0cd0 sit between them (interleave); 0x50233c is read from both halves (a constant, not mutable). RT_FILE_CHUNK_HELPERS is defined once at the very top (the old unk_4af960 half compiles identically with it). All 8 functions exact, no byte changes.
+#include "unk_4af950.h"
+#include "unk_4b8b10.h"
+#include "unk_40c280.h"
+#include <math.h>
+// BMF model chunk readers (0x4b13c0-0x4b1af0).
+#include "unk_4ba440.h"
+#include "view_object.h"
+#include "unk_481390.h"
+// BMF model chunk readers: batch (0x2c / 0x24 byte vertices), vertex array and polylist.
+#include <string>
+#include <stdexcept>
+
+extern int DAT_0057b95c;
+struct BmfFileName { void* stream; std::string name; };
+static __forceinline const std::string& Name(File* f) { return ((BmfFileName*)f)->name; }
+#define WORD(p,n) (((unsigned int*)(p))[n])
+#define FLOAT(p,n) (((float*)(p))[n])
+struct BStr {
+    std::allocator<char> alloc; char* ptr; unsigned int len; unsigned int res;
+    void Tidy(bool b);
+    bool Grow(unsigned int n, bool trim);
+    void Eos(unsigned int n);
+    BStr(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al) {
+        Tidy(false);
+        unsigned int n = strlen(s);
+        if (Grow(n, true)) { memcpy(ptr, s, n); Eos(n); }
+    }
+    ~BStr() { Tidy(true); }
+};
+#pragma comment(linker, "/alternatename:?Tidy@BStr@@QAEX_N@Z=?_Tidy@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEX_N@Z")
+#pragma comment(linker, "/alternatename:?Eos@BStr@@QAEXI@Z=?_Eos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")
+#pragma comment(linker, "/alternatename:?Grow@BStr@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
+static inline int Bal(int a) { return a; }
+struct MatStr : std::string { void AssignStd(const char* s) { assign(s); } };
+struct InsStr : std::string {
+    bool Grow(unsigned int n, bool trim);
+    void Eos(unsigned int n);
+    void InsReal(const std::string& x) { insert(0, x); }
+};
+#pragma comment(linker, "/alternatename:?Eos@InsStr@@QAEXI@Z=?_Eos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")
+#pragma comment(linker, "/alternatename:?Grow@InsStr@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
+struct MatView { char pad[0xa4]; std::string name; };
+static __forceinline void Set3(float* d, float x, float y, float z) { d[0] = x; d[1] = y; d[2] = z; }
+static __forceinline void Set4(float* d, float x, float y, float z, float w) { d[0] = x; d[1] = y; d[2] = z; d[3] = w; }
+
+// std::string built from a C string in one class: _Tidy (0x402700) and assign(s, n) (0x404ba0) as calls, the
+// object's cleanup state set after the assign returns.
+struct BmfDirString {
+    BmfDirString(const char* s, const std::allocator<char>& a = std::allocator<char>()) : alloc(a)
+    {
+        Tidy(false);
+        AssignText(s, strlen(s));
+    }
+    ~BmfDirString() { ((std::string*)this)->~basic_string(); }
+    void Tidy(bool built);                       // 0x402700
+    void AssignText(const char*, unsigned int);  // 0x404ba0
+    void Append(unsigned int, char);             // 0x408d10
+    std::string& Str() { return *(std::string*)this; }
+    std::allocator<char> alloc;
+    char* ptr;
+    unsigned int size, capacity;
+};
+static __forceinline void Zero3(Vector3& v) { v.x = v.y = v.z = 0; }
+
+static __forceinline void CopyVec(Vector3& dest, const Vector3* src)
+{
+    const int* p = (const int*)src;
+    int x = p[0];
+    int y = p[1];
+    int z = p[2];
+    int* d = (int*)&dest;
+    d[0] = x;
+    d[1] = y;
+    d[2] = z;
+}
+
+struct V3 { float x, y, z; };
+struct NegSrc { float* Negate(float* out) const; }; // 0x4203b0 Vec3::operator-
+
+// Layout view of File: stream pointer then name.
+
+struct BmfVertex { // 0x2c bytes, empty ctor/dtor (eh vector ctor 0x4c11f4)
+    BmfVertex() {}
+    ~BmfVertex() {}
+    char b[0x2c];
+};
+
+struct TriBuf { TriBuf() {} ~TriBuf() {} unsigned short s[4]; };
+template<int N> struct TmpN { TmpN() {} ~TmpN() {} unsigned int r[N]; };
+// 2026-12-14 (iteration 175): the batch readers' string temp. Same std::string-from-literal construction as BStr, but with
+// _Eos expanded inline: measured, a single BStr (either form) breaks ReadBatchSmall (Eos out of line: 961 vs 963 bytes) or
+// ReadMesh (Eos inline: 1330 vs 1328), so the two contexts keep their own expansion (the inline-depth budget differs).
+struct BatchStr {
+    std::allocator<char> alloc; char* ptr; unsigned int len; unsigned int res;
+    void Tidy(bool b);
+    bool Grow(unsigned int n, bool trim);
+    BatchStr(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al) {
+        Tidy(false);
+        unsigned int n = strlen(s);
+        if (Grow(n, true)) { memcpy(ptr, s, n); len = n; ptr[n] = 0; }
+    }
+    ~BatchStr() { Tidy(true); }
+};
+#pragma comment(linker, "/alternatename:?Tidy@BatchStr@@QAEX_N@Z=?_Tidy@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEX_N@Z")
+#pragma comment(linker, "/alternatename:?Grow@BatchStr@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
+
+struct PStr {
+    std::allocator<char> alloc; char* ptr; unsigned int len; unsigned int res;
+    void AssignCall(const char* s, unsigned int n);
+    PStr(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { ptr = 0; len = 0; res = 0; AssignCall(s, strlen(s)); }
+    ~PStr() { if (ptr != 0) { if (((unsigned char*)ptr)[-1] != 0 && ((unsigned char*)ptr)[-1] != 255) --((unsigned char*)ptr)[-1]; else alloc.deallocate(ptr - 1, res + 2); } }
+};
 
 // FUNCTION: RALLYTROPHY 0x4af230
 int __cdecl FUN_004af230(File* file)
@@ -69,18 +183,6 @@ void __cdecl FUN_004af710(File* file, ModelChunk* chunk)
     file->Skip(chunk->end - *(int*)((char*)chunk + 8) - 5);
 }
 
-static __forceinline void CopyModelVector(Vector3& dest, const Vector3* src)
-{
-    const int* p = (const int*)src;
-    int x = p[0];
-    int y = p[1];
-    int z = p[2];
-    int* d = (int*)&dest;
-    d[0] = x;
-    d[1] = y;
-    d[2] = z;
-}
-
 // FUNCTION: RALLYTROPHY 0x4af730
 ModelPartRecord* __cdecl FUN_004af730(File* file)
 {
@@ -89,13 +191,13 @@ ModelPartRecord* __cdecl FUN_004af730(File* file)
     result.name.Assign(*name, 0, std::string::npos);
     result.value = FUN_004af230(file);
     result.transform = *FUN_004af500(file);
-    CopyModelVector(result.first, FUN_004af4b0(file));
-    CopyModelVector(result.second, FUN_004af4b0(file));
+    CopyVec(result.first, FUN_004af4b0(file));
+    CopyVec(result.second, FUN_004af4b0(file));
     result.flags = FUN_004af230(file);
-    CopyModelVector(result.third, FUN_004af4b0(file));
+    CopyVec(result.third, FUN_004af4b0(file));
     result.scalar = FUN_004af490(file);
-    CopyModelVector(result.fourth, FUN_004af4b0(file));
-    CopyModelVector(result.fifth, FUN_004af4b0(file));
+    CopyVec(result.fourth, FUN_004af4b0(file));
+    CopyVec(result.fifth, FUN_004af4b0(file));
     return &result;
 }
 
@@ -125,3 +227,574 @@ unsigned int __cdecl FUN_004af890(const std::string& name)
     }
     return result;
 }
+
+// FUNCTION: RALLYTROPHY 0x4af950
+// The a,b,c zero stores each go through the inline Zero3 helper, which pins their source position.
+// History: analysis/history/unk_4af960.md
+ModelFile::ModelFile(const char* filename, const char* dir, BmfTextures* cache, List<Sprite*>* mats, int flags)
+{
+    DAT_0057b95c = flags;
+    Zero3(trackA);
+    Zero3(trackB);
+    Zero3(trackC);
+    enabled = true;
+    path.AssignText(dir, strlen(dir));
+    textures = cache;
+    materials = mats;
+    File file(filename, 0x81);
+    BmfDirString directory(dir);
+    if (!directory.Str().empty() && directory.Str()[directory.Str().size()-1] != '/')
+        directory.Append(1, '/');
+    ModelNamedValue* chunk = FUN_004af560(&file);
+    BmfTag tag(*chunk);
+    if ((*(std::string*)&tag) != "MAIN") {
+        std::string message("BMF main chunk loading failed");
+        throw file_error(Name(&file), message);
+    }
+
+    while ((unsigned int)FUN_004a5fc0(&file) < tag.value) {
+        chunk = FUN_004af560(&file);
+        if (chunk->name == "MATERIALLIST")
+            ReadMaterialList(&file);
+        else if (chunk->name == "HIERARCHY")
+            ReadHierarchy(&file);
+        else if (chunk->name == "TRACK")
+            ReadTrack(&file);
+        else
+            FUN_004af710(&file, (ModelChunk*)chunk);
+    }
+}
+
+// FUNCTION: RALLYTROPHY 0x4afe20
+ModelFile::~ModelFile()
+{
+}
+
+// FUNCTION: RALLYTROPHY 0x4afec0
+void ModelFile::ReadMaterialList(File* file)
+{
+    int count = FUN_004af230(file);
+    BmfPointerVector& refs = *(BmfPointerVector*)&materialRefs;
+    refs.reserve(count);
+    while (count-- > 0) {
+        ModelNamedValue* chunk = FUN_004af560(file);
+        if (chunk->name != "MATERIAL") {
+            std::string message("BMF Material list chunk read failed");
+            throw file_error(Name(file), message);
+        }
+        void* material = ReadMaterial(file);
+        refs.Insert(refs.end(), 1, material);
+    }
+}
+
+// FUNCTION: RALLYTROPHY 0x4b0180
+// Texture3 prefix insert is the real std::string::insert(0, s) on InsStr (Grow/Eos out of line, InsReal wrapper).
+// Exactly two trailing Bal(1) calls (the inline budget is sensitive: 2 matches, 1/3+ do not).
+// History: analysis/history/unk_4af960.md
+Sprite* ModelFile::ReadMaterial(File* file)
+{
+    int a = FUN_004af230(file);
+    int b = FUN_004af230(file);
+    int c = FUN_004af230(file);
+    int d = FUN_004af230(file);
+    int e = FUN_004af230(file);
+    Vector3 c0, c1, c2, c3;
+    static std::string name;
+    static BmfPath texture;
+    static BmfPath texture2;
+    static BmfPath texture3;
+    float power;
+    int f, g, h, i, j;
+    file->Read(&c0, 12);
+    file->Read(&c1, 12);
+    file->Read(&c2, 12);
+    file->Read(&c3, 12);
+    file->Read(&power, 4);
+    file->Read(&f, 4);
+    file->Read(&g, 4);
+    file->Read(&h, 4);
+    file->Read(&i, 4);
+    file->Read(&j, 4);
+    const std::string* r;
+    r = FUN_004af270(file); ((ModelRecordString*)&name)->Assign(*r, 0, std::string::npos);
+    r = FUN_004af270(file); ((ModelRecordString*)&texture)->Assign(*r, 0, std::string::npos);
+    r = FUN_004af270(file); ((ModelRecordString*)&texture2)->Assign(*r, 0, std::string::npos);
+    r = FUN_004af270(file); ((ModelRecordString*)&texture3)->Assign(*r, 0, std::string::npos);
+    for (List<Sprite*>::Node* scan = materials->m_head; scan; scan = scan->next)
+    {
+        Sprite* sp = scan->data;
+        if (name == ((MatView*)sp)->name)
+            return sp;
+    }
+    Sprite* result = new Sprite;
+    WORD(result,4) = a;
+    WORD(result,5) = b;
+    WORD(result,6) = c;
+    WORD(result,7) = d;
+    WORD(result,3) = e;
+    Set3(&FLOAT(result,0x1c), c0.x, c0.y, c0.z);
+    WORD(result,0x1f) = 0;
+    Set4(&FLOAT(result,0x10), c1.x, c1.y, c1.z, *(float*)&h);
+    Set3(&FLOAT(result,0x18), c2.x, c2.y, c2.z);
+    WORD(result,0x1b) = 0;
+    Set3(&FLOAT(result,0x14), c3.x, c3.y, c3.z);
+    WORD(result,0x17) = 0;
+    FLOAT(result,0x20) = power * 100.0f;
+    if (d != 1) {
+        WORD(result,9) = 2;
+        WORD(result,12) = 3;
+    }
+    WORD(result,0x2e) = *(volatile int*)&f;
+    WORD(result,0x2f) = g;
+    if (FLOAT(result,0x20) < 0.99f) WORD(result,0x20) = 0;
+    WORD(result,0x27) = i;
+    WORD(result,0x2d) = j;
+    *(std::string*)((char*)result + 0xa4) = name.c_str();
+    if (textures) {
+        if (texture != "") {
+            texture.Prefix(0, path.Str(), 0, std::string::npos);
+            WORD(result,0) = (unsigned int)textures->Load(texture.c_str(), 0x40);
+        }
+        if (texture2 != "") {
+            texture2.Prefix(0, path.Str(), 0, std::string::npos);
+            WORD(result,1) = (unsigned int)textures->Load(texture2.c_str(), 0x40);
+        }
+        if ((DAT_0057b95c & 1) && texture3 != "") {
+            ((InsStr*)&texture3)->InsReal(path.Str());
+            WORD(result,2) = (unsigned int)textures->LoadSpecial(texture3.c_str(), 0x40);
+        }
+    }
+    List<Sprite*>::Node* node = materials->m_free;
+    if (!node) {
+        node = new List<Sprite*>::Node;
+        if (node) { node->prev = 0; node->next = 0; node->data = 0; }
+        else node = 0;
+    } else {
+        materials->m_free = node->next;
+        --materials->m_freeCount;
+    }
+    List<Sprite*>::Node* tail = materials->m_tail;
+    node->data = result;
+    node->prev = tail;
+    node->next = 0;
+    if (tail) tail->next = node;
+    else materials->m_head = node;
+    materials->m_tail = node;
+    ++materials->m_count;
+    Bal(1); Bal(1);
+    return result;
+}
+
+// FUNCTION: RALLYTROPHY 0x4b0920
+void ModelFile::ReadTrack(File* file)
+{
+    CopyVec(trackA, FUN_004af4b0(file));
+    CopyVec(trackB, FUN_004af4b0(file));
+    CopyVec(trackC, FUN_004af4b0(file));
+    int count = FUN_004af230(file);
+    while (count-- > 0) {
+        int start = file->Tell();
+        ModelNamedValue* chunk = FUN_004af560(file);
+        unsigned int end = chunk->value + start - file->Tell();
+        if (chunk->name.compare("MODEL") == 0) {
+            ReadBlock(file, (unsigned int*)end);
+        } else {
+            FUN_004af710(file, (ModelChunk*)chunk);
+        }
+    }
+}
+
+struct BlkVec : StageIntVec { unsigned int SizeCall(); }; // 0x414460 out of line
+void __cdecl StageConstruct(int* p, const int& v); // 0x403140
+static __forceinline void BlkInsert(BlkVec* v, int* P, unsigned int M, const int& X)
+{
+    if ((unsigned int)(v->end - v->last) < M) {
+        unsigned int m2 = (M < v->Size() ? v->Size() : M);
+        unsigned int n = v->SizeCall() + m2;
+        int* s = v->allocator.allocate(n, (void*)0);
+        int* q = v->Ucopy(v->first, P, s);
+        v->Ufill(q, M, &X);
+        v->Ucopy(P, v->last, q + M);
+        v->Destroy(v->first, v->last);
+        StageFree(v->first);
+        v->end = s + n;
+        v->last = s + v->SizeCall() + M;
+        v->first = s;
+    } else if ((unsigned int)(v->last - P) < M) {
+        v->Ucopy(P, v->last, P + M);
+        v->Ufill(v->last, M - (v->last - P), &X);
+        for (int* p = P; p != v->last; ++p)
+            *p = X;
+        v->last += M;
+    } else {
+        v->Ucopy(v->last - M, v->last, v->last);
+        int* d = v->last;
+        for (int* f = v->last - M; P != f; )
+            *--d = *--f;
+        for (int* p = P; p != P + M; ++p)
+            *p = X;
+        v->last += M;
+    }
+}
+
+// FUNCTION: RALLYTROPHY 0x4b0a30
+// m_v38.push_back is an inlined vector::insert(end(), 1, x) with out-of-line Size() (BlkInsert, see StageInsert).
+void ModelFile::ReadBlock(File* file, unsigned int* size)
+{
+    SceneEntry* entry = ReadMeshChunk(file, (unsigned int)size);
+    size = (unsigned int*)new BmfObject;
+    ((BmfObject*)size)->name = "block";
+    ((BmfObject*)size)->meshes.Insert(entry, 0.0f);
+    unsigned int* dest = (unsigned int*)&((BmfObject*)size)->boundsA;
+    unsigned int* src = (unsigned int*)entry;
+    unsigned int u = src[1];
+    dest[0] = src[0];
+    unsigned int v = src[2]; dest[1] = u;
+    u = src[3]; dest[2] = v;
+    v = src[4]; dest[3] = u;
+    u = src[5]; dest[4] = v;
+    v = src[6]; dest[5] = u;
+    u = src[7]; dest[6] = v;
+    v = src[8]; dest[7] = u;
+    u = src[9]; dest[8] = v;
+    v = src[10]; dest[9] = u;
+    unsigned char flags = *(unsigned char*)&src[11];
+    dest[10] = v;
+    *(unsigned char*)&dest[11] = flags;
+    delete entry;
+    BlkVec* vec = (BlkVec*)&blocks;
+    BlkInsert(vec, vec->last, 1, (int&)size);
+}
+
+// FUNCTION: RALLYTROPHY 0x4b0cd0
+void ModelFile::ReadHierarchy(File* file)
+{
+    int count = FUN_004af230(file);
+    while (count-- > 0) {
+        ModelNamedValue* chunk = FUN_004af560(file);
+        if (chunk->name.compare("LIGHT") == 0) {
+            ReadLight(file);
+        } else if (chunk->name.compare("MESH") == 0) {
+            ReadMesh(file);
+        } else if (chunk->name.compare("CAMERA") == 0) {
+            ReadCamera(file);
+        } else if (chunk->name.compare("CAMERA2") == 0) {
+            ReadCamera2(file);
+        } else {
+            FUN_004af710(file, (ModelChunk*)chunk);
+        }
+    }
+}
+
+
+// FUNCTION: RALLYTROPHY 0x4b0e90
+// Second position copy is field-wise (not Cp/operator=); translation clear via a ScenePoint& after a plain memcpy.
+// First position and bounds are ScenePoint copies; Bal(1) still needs >= 4.
+// History: analysis/history/unk_4af960.md
+void ModelFile::ReadMesh(File* file)
+{
+    ModelPartRecord* record = FUN_004af730(file);
+    FUN_004af230(file);
+    BmfObject* object = new BmfObject;
+    ((ModelRecordString*)&object->name)->Assign(*(std::string*)record, 0, std::string::npos);
+    object->flags |= (unsigned char)FUN_004af890(*(std::string*)record);
+    object->position = *(ScenePoint*)&record->first;
+    memcpy(&object->local, &record->transform, sizeof(object->local));
+    // As in ModelLoader::ReadLight: the translation clear through a reference is issued ahead of the copy.
+    ScenePoint& translation = *(ScenePoint*)&object->local.m[12];
+    translation.x = translation.y = translation.z = 0;
+    object->position.x = record->first.x;
+    object->position.y = record->first.y;
+    object->position.z = record->first.z;
+    object->boundsA.a = *(ScenePoint*)&record->fourth;
+    object->boundsA.b = *(ScenePoint*)&record->fifth;
+    object->boundsA.c = *(ScenePoint*)&record->third;
+    object->boundsA.d = record->scalar;
+    if (record->flags & 1) object->boundsA.flags |= 1;
+    if (record->flags & 2) object->boundsA.flags |= 2;
+    EntryVec3 scale;
+    float* m = object->local.m;
+    double ls = sqrt(m[2]*m[2] + m[1]*m[1] + m[0]*m[0]); scale.x = (float)ls;
+    double ls1 = sqrt(object->local.m[6]*object->local.m[6] + object->local.m[5]*object->local.m[5] + object->local.m[4]*object->local.m[4]); scale.y = (float)ls1;
+    double ls2 = sqrt(object->local.m[10]*object->local.m[10] + object->local.m[9]*object->local.m[9] + object->local.m[8]*object->local.m[8]); scale.z = (float)ls2;
+    float k = 1.0f / (float)sqrt(m[2]*m[2] + m[1]*m[1] + m[0]*m[0]);
+    m[0] = k*m[0]; m[1] = k*m[1]; m[2] = k*m[2];
+    k = 1.0f / (float)sqrt(object->local.m[6]*object->local.m[6] + object->local.m[5]*object->local.m[5] + object->local.m[4]*object->local.m[4]);
+    object->local.m[4] = k*object->local.m[4]; object->local.m[5] = k*object->local.m[5]; object->local.m[6] = k*object->local.m[6];
+    k = 1.0f / (float)sqrt(object->local.m[10]*object->local.m[10] + object->local.m[9]*object->local.m[9] + object->local.m[8]*object->local.m[8]);
+    object->local.m[8] = k*object->local.m[8]; object->local.m[9] = k*object->local.m[9]; object->local.m[10] = k*object->local.m[10];
+    Attach(object, record->value);
+    int start = FUN_004a5fc0(file);
+    ModelNamedValue* chunk = FUN_004af560(file);
+    BmfTag tag(*chunk);
+    if ((*(std::string*)&tag) != "MODEL") {
+        BStr message("BMF mesh chunk read failed");
+        throw file_error(Name(file), *(std::string*)&message);
+    }
+    tag.value += start - FUN_004a5fc0(file);
+    SceneEntry* entry = ReadMeshChunk(file, tag.value);
+    ((MeshModel*)entry)->Translate(&record->second.x);
+    ((MeshModel*)entry)->Scale(&scale.x);
+    if (!(object->boundsA.flags & 3)) ((MeshModel*)entry)->ComputeBoundsAndSphere();
+    object->meshes.Insert(entry, 0.0f);
+    delete entry;
+    Bal(1); Bal(1); Bal(1); Bal(1); Bal(1);
+}
+
+
+
+// FUNCTION: RALLYTROPHY 0x4b13c0
+// The entry's first 0x30 bytes are a SceneBounds (same fields ModelFile::ReadMesh fills); the third vector is stored
+// through its typed ScenePoint members (a plain field-wise copy that VC6 forwards).
+// History: analysis/history/unk_4b13c0.md
+SceneEntry* ModelFile::ReadMeshChunk(File* file, unsigned int size)
+{
+    SceneEntry* e = new SceneEntry;
+    int start = FUN_004a5fc0(file);
+    Vector3 center, min;
+    ScenePoint max;
+    int flags = FUN_004af230(file);
+    center = *FUN_004af4b0(file);
+    float radius = FUN_004af490(file);
+    min = *FUN_004af4b0(file);
+    max = *(ScenePoint*)FUN_004af4b0(file);
+    SceneBounds* bounds = (SceneBounds*)e; // EntryBase: the entry starts with its bounds
+    bounds->c = *(ScenePoint*)&center;
+    bounds->d = bounds->e = radius;
+    bounds->a = *(ScenePoint*)&min;
+    bounds->b = max;
+    if (flags & 1)
+        bounds->flags |= 1;
+    if (flags & 2)
+        bounds->flags |= 2;
+    while ((unsigned)(FUN_004a5fc0(file) - start) < size) {
+        ModelNamedValue* n = FUN_004af560(file);
+        if (n->name.compare("VERTEXLIST") == 0)
+            ReadVertices(file, e);
+        else if (n->name.compare("POLYLIST") == 0)
+            ReadPolylist(file, e);
+        else if (n->name.compare("BATCH") == 0)
+            ReadBatch(file, e);
+        else if (n->name.compare("BATCH2") == 0)
+            ReadBatchSmall(file, e);
+        else
+            FUN_004af710(file, (ModelChunk*)n);
+    }
+    return e;
+}
+
+// FUNCTION: RALLYTROPHY 0x4b1640
+// sizeof(ShadowObject) is 0x178 (its empty-destructor members sit at 0x128/0x138/0x148 as in the unwind table).
+// Plain memcpy into o->local; the translation clear goes through a ScenePoint& (not the copy through a
+// SceneTransform&).
+// History: analysis/history/unk_4b13c0.md
+void ModelFile::ReadLight(File* file)
+{
+    ModelPartRecord* rec = FUN_004af730(file);
+    int type = FUN_004af230(file);
+    ShadowObject* o;
+    if (type == 0)
+        o = new ShadowObject;
+    else if (type == 1)
+        o = new ShadowObjectB;
+    else
+        o = new ShadowCaster;
+    Vector3 v = *FUN_004af4b0(file);
+    float vx = v.x, vy = v.y, vz = v.z;
+    float a = FUN_004af490(file);
+    FUN_004af230(file);
+    FUN_004af490(file);
+    FUN_004af490(file);
+    int flag = FUN_004af230(file);
+    FUN_004af490(file);
+    float b = FUN_004af490(file);
+    float c = FUN_004af490(file);
+    float d = FUN_004af490(file);
+    o->q128.a = vx;
+    o->q128.b = vy;
+    o->q128.d = 0;
+    o->q128.c = vz;
+    o->f174 = a;
+    o->f170 = d;
+    o->f16c = c;
+    if (flag)
+        o->f158 = b;
+    else
+        o->f158 = 10000.0f;
+    ((ModelRecordString*)&o->name)->Assign(*(std::string*)rec, 0, std::string::npos);
+    o->position = *(ScenePoint*)&rec->first;
+    memcpy(&o->local, &rec->transform, sizeof(SceneTransform));
+    // The translation row is cleared through a reference: under /Oa VC6 does not see it overlap the copy and
+    // issues the clear first, as the 1.01 code does, so the copied translation survives (1.00 cleared it after).
+    ScenePoint& translation = *(ScenePoint*)&o->local.m[12];
+    translation.x = translation.y = translation.z = 0;
+    o->boundsA.c = *(ScenePoint*)&rec->first;
+    o->position.x = rec->first.x;
+    o->position.y = rec->first.y;
+    o->position.z = rec->first.z;
+    o->boundsA.a = *(ScenePoint*)&rec->fourth;
+    o->boundsA.b = *(ScenePoint*)&rec->fifth;
+    o->boundsA.d = rec->scalar;
+    o->boundsA.flags &= ~3;
+    Attach(o, rec->value);
+}
+
+// FUNCTION: RALLYTROPHY 0x4b18b0
+// ReadLight form: translation cleared through a ScenePoint& after a plain memcpy; second position copy is field-wise,
+// the first an operator= copy.
+// History: analysis/history/unk_4b13c0.md
+void ModelFile::ReadCamera(File* file)
+{
+    ModelPartRecord* rec = FUN_004af730(file);
+    ViewObject* view = new ViewObject;
+    view->nearPlane = FUN_004af490(file);
+    view->farPlane = FUN_004af490(file);
+    float fov = FUN_004af490(file);
+    view->fov = fov;
+    view->name.Assign(*(std::string*)&rec->name, 0, std::string::npos);
+    view->position = *(ScenePoint*)&rec->first;
+    memcpy(&view->local, &rec->transform, sizeof(view->local));
+    // As in ReadLight: the translation clear goes through a reference so VC6 issues it ahead of the copy.
+    ScenePoint& translation = *(ScenePoint*)&view->local.m[12];
+    translation.x = translation.y = translation.z = 0;
+    view->position.x = rec->first.x;
+    view->position.y = rec->first.y;
+    view->position.z = rec->first.z;
+    Attach(view, rec->value);
+}
+
+// FUNCTION: RALLYTROPHY 0x4b19b0
+void ModelFile::ReadCamera2(File* file)
+{
+    ModelPartRecord* rec = FUN_004af730(file);
+    ViewObject* view = new ViewObject;
+    view->nearPlane = FUN_004af490(file);
+    view->farPlane = FUN_004af490(file);
+    view->fov = FUN_004af490(file);
+    view->flag = FUN_004af230(file) != 0;
+    view->name.Assign(*(std::string*)&rec->name, 0, std::string::npos);
+    view->position = *(ScenePoint*)&rec->first;
+    *(ScenePoint*)&view->local.m[0] = *(ScenePoint*)rec->transform.m[0];
+    *(ScenePoint*)&view->local.m[4] = *(ScenePoint*)rec->transform.m[2];
+    *(ScenePoint*)&view->local.m[8] = (ScenePoint&)-*(Vec3*)rec->transform.m[1];
+    view->local.m[12] = view->local.m[13] = view->local.m[14] = 0;
+    view->position = *(ScenePoint*)&rec->first;
+    Attach(view, rec->value);
+}
+
+
+// NONMATCHING: RALLYTROPHY 0x4b1af0 (inlined std::string/throw construction differs from original)
+// Tried 2026-10-31 re-pass: if(i<n) for(q=...;;) guard loops bloat (+100 bytes) here, only the plain for(i=n,q=v+5;i>0;i--,q+=11) form works; ntris read through an address-taken pointer (ntris spilled like the original) 91->67; still differs: file/ntris-counter ebx/ebp swapped (file gets ebp), mov ecx,esi/lea d placement vs jle, r[7]/r[8] reload rotation, tri-loop store interleave; per-store block temps, p[0..2], p+=3 and PStr/BStr variants no effect.
+// Tried 2026-11-01 twin-idiom re-pass: ReadBatchSmall's named temp for vertex word 6 + volatile first two tri stores, plain ntris (no address-taken pn) 67->34 (969 vs 970 bytes); still differs: file/ntris registers swapped (original file=ebx, ntris=ebp; ours reversed; cnt copies, f aliases, countdown loop, volatile file no effect), lea esi/mov ecx,esi before jle, third add esi,2 one slot early; permute -r 40 found nothing better.
+// 2026-11-18: ReadBatchSmall's explicit guards (if (nverts > 0) on loop 1; i = 0; if (ntris > 0) for (p = idx; ...) on loop 2) 70 -> 62 and fixes the jle/mov ecx,esi and third add esi,2 scheduling hunks; file/ntris ebx/ebp swap remains (nt copy, ntris*3*2, declaration order, mid-ctor decls no effect).
+// 2026-12-03: ntris*3*2 / (ntris*3)<<1, mid-decl order, nt copy, File* const alias, countdown loop 2 all unchanged (604 B) or worse; the 1 byte is just lea eax,[ebp+ebp*2+0] (ebp base forces disp8), so it is purely the file=ebx/ntris=ebp swap.
+// 2026-12-04 (loop, ~45 compiles): unsigned/short ntris, end-pointer/countdown loops, const std::string& name, File& alias, extra FName use, mesh store order (575 differing, steering only, not kept), permute.py 162 rounds and reorder.py (0 reorderable blocks): the file/ntris ebx/ebp swap stays.
+// 2026-12-05 (debug-log lever): not applicable. The 1.00 logger sites here are all file_error's "file error: %s %s", which 1.01 still calls (empty FUN_00402c90, already in the header ctor); no compiled-out log to restore.
+// 2026-12-06 (loop rung 2, ~14 compiles): ReadBatchSmall's `unsigned short a = t[0]; p++` form with all three stores volatile 604 -> 601 (only the file/ntris ebx/ebp swap remains; Small has file=ebp, ntris=ebx and matches, so the original Big has extra ntris weight). No effect: t[3], t outside loop, TmpN decl order, &tmp.r[0], ntris*3*2, unsigned ntris, i != 0, ntris > i, mesh store order, new order, File* f alias; V11 local 914.
+// 2026-12-08 (steering cleanup): volatile stores/tests removed (plain p[0..2] stores, plain t[k] >= nverts): 969/970 bytes, 604 diff -> 953/970, 621 diff. The volatile form bought 16 bytes of size and 17 diff bytes; restore if the ebx/ebp swap is ever solved.
+// 2026-12-08 (cleanup pass 2): index stores moved after the bounds test (plain, steering-free; idx is unreachable after the throw): 973/970 bytes, 575 diff (better than the volatile form's 604). With the stores before the test and `unsigned short a` hoist: 953, 621. (Merge review 2026-12-08: the test-before-store order (973/575) was NOT kept: the original stores the three indices before the bounds test; restored the store-first plain form.)
+// 2026-12-06 (merge review): the agent's extra volatile third store + `unsigned short a` read (604 -> 601) was not merged: steering kept for a partial gain.
+// 2026-12-13 (iteration 123, rung 3b, ~14 compiles): no change kept (still 953/970, 621 diff, 92 insdiff lines). Tried: for(i=0,p=idx;...) without the ntris guard, mesh ntris store hoisted before the loops (949, 595 diff but 117 insns), short ntris (967, 642), new unsigned short[ntris*3], one-line and late ntris declarations, idx allocated after tmp, DynamicMesh allocated after tmp (947, 671), Read(t,6): all unchanged or worse. Best partial: unsigned short loop counter j (962, 600 diff, same 92 insns) changes behaviour for ntris > 65535 so not kept. file=ebx/ntris=ebp swap remains.
+// 2026-12-13 (iteration 143, rung 3b, ~12 compiles): `*p++ = t[k]` stores and unsigned compares `t[k] >= (unsigned)nverts` (natural): insdiff --norm 92 -> 65 lines, 954/970, 626 diff bytes (was 953, 621; bytes slightly worse but far fewer differing instructions; remaining hunks are the file=ebx/ntris=ebp swap and its consequences). No effect: t via pointer, short t, unsigned nverts (956, 68), reversed test order (67), `i < ntris` / `0 < n` guards, ntris*3*sizeof(short).
+// 2026-12-13 merge review (iteration 143): the `(unsigned)nverts` compares were NOT kept: the original tests with jge (signed, int promotion of t[k]), the cast gives jae; kept only the `*p++ = t[k]` stores (agent-measured 69 insdiff --norm lines alone).
+// 2026-12-14 (iteration 155, rung 3b, ~36 compiles): the triangle record read into a class temp (TriBuf, same shape as TmpN: ctor/dtor, `tri.s[k]` reads) instead of a plain `unsigned short t[4]` local: stores through p now kill the t loads like the original (word loads for the stores, separate dword&0xffff loads for the compares, no hoisted dword CSE), 954/970 -> 969/970, 626 -> 455 differing, insdiff --norm 71 -> 49 lines; only the file=ebx/ntris=ebp swap and its consequences remain. Plain local, pointer to local array, union/bitfield views, short t, inline compare helper, p via mesh member, `!=`/no-guard loop tests: no gain. A pointer into the vertex scratch (t = (unsigned short*)r) gives 963/970 and 44 lines but shrinks the frame by 8 bytes.
+// 2026-12-14 merge review: kept TriBuf: the original's unwind map has a second destructible local (state 3, parent = the record temp's state 2), so a class temp here is evidence-backed, not steering. 954 -> 969 bytes, 626 -> 455.
+void ModelFile::ReadBatch(File* file, SceneEntry* out)
+{
+    int mat = FUN_004af230(file);
+    int nverts = FUN_004af230(file);
+    int ntris = FUN_004af230(file);
+    DynamicMesh* mesh = new DynamicMesh;
+    BmfVertex* v = new BmfVertex[nverts];
+    unsigned short* idx = (unsigned short*)operator new(ntris * 6);
+    TmpN<11> tmp; unsigned int* r = tmp.r;
+    TriBuf tri;
+    int i; unsigned int* q;
+    if (nverts > 0) for (i = nverts, q = (unsigned int*)v + 5; i > 0; i--, q += 11) {
+        file->Read(r, 0x2c);
+        q[-5] = r[0]; q[-4] = r[1]; q[-3] = r[2]; q[-2] = r[3]; q[-1] = r[4]; q[0] = r[5];
+        unsigned int c = r[6] | 0xff000000; q[1] = c; q[2] = r[7]; q[3] = r[8]; q[4] = r[7]; q[5] = r[8];
+    }
+    unsigned short* p;
+    i = 0; if (ntris > 0) for (p = idx; i < ntris; i++) {
+        file->Read(tri.s, 8);
+        *p++ = tri.s[0]; *p++ = tri.s[1]; *p++ = tri.s[2];
+        if (tri.s[0] >= nverts || tri.s[1] >= nverts || tri.s[2] >= nverts)
+            throw file_error(Name(file), *(std::string*)&BatchStr("BMF batch chunk failed due to illegal vertex index"));
+    }
+    mesh->triangleCount = ntris;
+    mesh->vertexCount = nverts;
+    mesh->indices = idx;
+    mesh->vertices = (EffectVertex*)v;
+    mesh->material = (Sprite*)materialRefs[mat];
+    out->meshes.push_back(mesh);
+}
+
+// FUNCTION: RALLYTROPHY 0x4b1ec0
+// Record temp sized to the record (TmpN<9>), vertex cursor based at word 5, explicit `if (n > 0)` guards on both
+// loops. The three index stores are volatile with p++ after the first two; the first index is read into an unsigned
+// short before the third p++. The volatile casts only steer scheduling; the original source form is unknown.
+// History: analysis/history/unk_4b1af0.md
+void ModelFile::ReadBatchSmall(File* file, SceneEntry* out)
+{
+    int mat = FUN_004af230(file);
+    int nverts = FUN_004af230(file);
+    int ntris = FUN_004af230(file);
+    DynamicMesh* mesh = new DynamicMesh;
+    BmfVertex* v = new BmfVertex[nverts];
+    unsigned short* idx = (unsigned short*)operator new(ntris * 6);
+    TmpN<9> tmp; unsigned int* r = tmp.r;
+    int i; unsigned int* q;
+    if (nverts > 0) for (i = nverts, q = (unsigned int*)v + 5; i > 0; i--, q += 11) {
+        file->Read(r, 0x24);
+        q[-5] = r[0]; q[-4] = r[1]; q[-3] = r[2]; q[-2] = r[3]; q[-1] = r[4]; q[0] = r[5];
+        unsigned int c = r[6] | 0xff000000; q[1] = c; q[2] = r[7]; q[3] = r[8]; q[4] = r[7]; q[5] = r[8];
+    }
+    unsigned short* p;
+    i = 0; if (ntris > 0) for (p = idx; i < ntris; i++) {
+        unsigned short t[4];
+        file->Read(t, 6);
+        *(volatile unsigned short*)p = t[0]; p++; *(volatile unsigned short*)p = t[1]; p++; *(volatile unsigned short*)p = t[2];
+        unsigned short a = t[0]; p++;
+        if (a >= nverts || (*(volatile int*)&t[1] & 0xffff) >= nverts || (*(volatile int*)&t[2] & 0xffff) >= nverts)
+            throw file_error(Name(file), *(std::string*)&BatchStr("BMF batch chunk failed due to illegal vertex index"));
+    }
+    mesh->triangleCount = ntris;
+    mesh->vertexCount = nverts;
+    mesh->indices = idx;
+    mesh->vertices = (EffectVertex*)v;
+    mesh->material = (Sprite*)materialRefs[mat];
+    out->meshes.push_back(mesh);
+}
+
+// FUNCTION: RALLYTROPHY 0x4b2290
+void ModelFile::ReadVertices(File* file, SceneEntry* out)
+{
+    int n = FUN_004af230(file);
+    EntryVec3* a = new EntryVec3[n];
+    out->verts = a;
+    out->count40 = n;
+    file->Read(a, n * 12);
+}
+
+// FUNCTION: RALLYTROPHY 0x4b2330
+void ModelFile::ReadPolylist(File* file, SceneEntry* out)
+{
+    int n = FUN_004af230(file);
+    out->count44 = n;
+    int bytes = n << 4;
+    unsigned int* p = (unsigned int*)operator new(bytes);
+    out->polys = p;
+    file->Read(p, bytes);
+    int i = 0; unsigned int* q;
+    if (i < n) for (q = p;;) {
+        unsigned int k = *q;
+        if (k >= materialRefs.size()) {
+            PStr msg("BMF polylist chunk failed: illegal material index");
+            throw file_error(Name(file), *(std::string*)&msg);
+        }
+        *q = (unsigned int)materialRefs[k];
+        i++; q += 4; if (i >= n) break;
+    }
+}
+

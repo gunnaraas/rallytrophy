@@ -4,11 +4,8 @@
 #ifndef UNK_474C50_H
 #define UNK_474C50_H
 
-// The texture loader the Stage hands to weather effects (0x4aef30 loads a file with load flags).
-class TextureLoader {
-public:
-    Texture* Load(const char* name, int flags); // 0x4aef30
-};
+// The texture loader the Stage hands to weather effects: include/texture_loader.h (unified with unk_4758b0.h, iteration 175).
+#include "texture_loader.h"
 
 // A renderable batch of quads (0x38 bytes; ctor 0x4baf40, dtor 0x4baf90).
 class Mesh {
