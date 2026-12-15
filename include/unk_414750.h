@@ -33,15 +33,25 @@ struct ZoneInfo {
     float axisC[3];                       // 0x40
     BYTE unk4c[0x128 - 0x4c];
     float radius;                         // 0x128
+    // 2026-12-15 (iteration 234): the word at 0x130 is the zone's value (G1_Zone::value: ViewManager::UpdateZone copies it to MirrorView::zoneValue;
+    // Stage::Stage sets it to 1 for the "z" camera parts). Old line:
+#if 0
     BYTE unk12c[0x1c8 - 0x12c];
+#endif
+    BYTE unk12c[0x130 - 0x12c];
+    int value;                            // 0x130
+    BYTE unk134[0x1c8 - 0x134];
     char always;                          // 0x1c8
 };
+// 2026-12-15 (iteration 234): ZoneStage is the Stage (Stage::FindCameraZone over Stage::cameraZones, include/stage.h); old text:
+#if 0
 struct ZoneStage {
     BYTE unk0[0x7c];
     ZoneInfo** first;                     // 0x7c
     ZoneInfo** last;                      // 0x80
     ZoneInfo* FindZone(const float* p);   // 0x414870
 };
+#endif
 
 // 0x48-byte checkpoint record with an (empty) destructor.
 // 2026-12-15 (iteration 231, reverted): TrackPoint as `SceneTransform matrix; float distance; int index;` or with `Vec3 pos;` (+ drops the
@@ -56,7 +66,10 @@ struct TrackPoint {
     int index;                            // 0x44
     TrackPoint() {}
     ~TrackPoint() {}
+    void Destroy(int flag);               // 0x4147a0: scalar deleting destructor (Stage's TrackPointVec destroys the records through it; was StRecord48::Destroy, 2026-12-15 iteration 234)
 };
+// 2026-12-15 (iteration 234): TrackVec is Stage::trackPoints (TrackPointVec, include/stage.h) and TrackOwner is the Stage (Stage::AddPoint); both retired:
+#if 0
 // vector<TrackPoint> as laid out by VC6 (allocator pad, first/last/end); insert is the 0x416a40 instance shared with S10Vec::Insert.
 struct TrackVec {
     int pad0;
@@ -67,20 +80,26 @@ struct TrackVec {
     void Insert(TrackPoint* pos, unsigned n, const TrackPoint* val); // 0x416a40
     void push_back(const TrackPoint& x) { Insert(last, 1, &x); }
 };
+#endif
 // 2026-12-15 (iteration 231): m is a SceneTransform (was `float m[16];`).
 struct TrackBody { BYTE unk0[0x60]; SceneTransform m; };
 struct TrackObj { BYTE unk0[0x24]; TrackBody* body; };
+#if 0 // 2026-12-15 (iteration 234): the Stage (see above)
 struct TrackOwner {
     BYTE unk0[0x9ec];
     TrackObj* obj;                        // 0x9ec
     TrackVec pts;                         // 0x9f0
     void AddPoint();                      // 0x4149d0
 };
+#endif
+// 2026-12-15 (iteration 234): StageResetLoader is the Stage (Stage::LoadReset, include/stage.h). Old text:
+#if 0
 // Stage object: loads data/reset<stage id>.bin (count + 0x48-byte checkpoint records).
 class StageResetLoader {
 public:
     void LoadReset();                     // 0x414b20
 };
+#endif
 // 2026-12-15 (iteration 222): 0x414750 is std::string::_Freeze itself (instantiated in src/unk_414750.cpp); the view is retired.
 #if 0
 // VC6 reference-counted string layout used by the buffer freeze helper.

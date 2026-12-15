@@ -463,7 +463,11 @@ tail:
         trace->hi.x = hi.x;
         trace->hi.y = hi.y;
         trace->hi.z = hi.z;
+#if 0 // 2026-12-15 (iteration 234): RaceScene is the Stage, CollectInSphere is a Stage member; old line:
         ((RaceScene*)this)->CollectInSphere((TriCollector*)trace, (S6Sphere*)&sph);
+#endif
+        // 2026-12-15 (iteration 234): AnimTrace / AnimSphere stay the stand-ins of TriCollector / S414Sphere (the sphere here has an empty dtor: EH state).
+        CollectInSphere((TriCollector*)trace, (S414Sphere*)&sph);
 
         int obj = *(int*)((int)SV->animal + 0xc);
         AnimVec a;

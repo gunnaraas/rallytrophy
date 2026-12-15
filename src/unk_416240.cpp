@@ -19,6 +19,8 @@ extern void* __cdecl S10Alloc(int bytes);   // 0x4c1276
 extern void __cdecl S10Free(void* p);       // 0x4bd000
 
 
+// 2026-12-15 (iteration 234): NpfRec moved to include/stage.h (Stage::npfRecs). Old text:
+#if 0
 struct NpfRec {            // 0x2c bytes: 4 speech ids, two Vector3 at 0x14 and 0x20 (array through the EH iterators)
     char id[4];
     char pad4[0x10];
@@ -27,6 +29,7 @@ struct NpfRec {            // 0x2c bytes: 4 speech ids, two Vector3 at 0x14 and 
     NpfRec() {}
     ~NpfRec();             // 0x40b480
 };
+#endif
 typedef char NpfRec_size_check[sizeof(NpfRec) == 0x2c ? 1 : -1];
 struct SfxRec {            // sound table entry (stride 0x20) in the Game object at +0x139490
     BYTE alloc;
@@ -136,17 +139,19 @@ SampleHolder* Stage::SoundForRoll(int i)
 // 2026-12-14 (iteration 150, rung 3b, ~8 compiles): a local `NpfRec* r = recs + i` for the per-record id/Read(+0x14/+0x20) accesses (5 uses, natural) removes the +0x20 base bias: 1838/1822 bytes (was 1841), 812 differing bytes (was 985), insdiff --norm 118 lines (116 before: bias hunk gone, scratch-register hunks shifted). Nesting phase 2 in if(Exists) on top: 94 lines but 1792 bytes (f/f2 share a slot, as before), not kept. No effect: len+ptr in AppendA memcpy. Left: lea/edx scratch rotation in the Read(&local) pushes, AppendA load order, early-return path dtor clone (+30).
 // 2026-12-14 (iteration 158, rung 3b, ~30 compiles): magic/ver as a header struct `struct { int magic, ver; } h` (natural: the file header's two ints, in file order) gives 1838/1822 bytes, 807 differing (was 812), insdiff --norm 116 lines (unchanged). The original keeps ONE path-dtor expansion (the early .spf-missing exit jumps into the shared tail, pops before the `je`) and f/f2 in separate slots (f at esp+0x4c, f2 at +0x40c4): f2 as function-scope object after `return` keeps the slots but clones the dtor (+30); every nested form (if(Exists), goto/label, do-while+break, for(;;)+break) shares f's slot (1792 bytes, 92 lines, frame 0x40c0 vs 0x8138); goto over `File f2` is error C2362; ctor-before-Exists gives 1857/139. No effect: SfxRec::c_str() accessor or `x->ptr ? x->ptr : ""` in AppendS, ptr+len vs len+ptr in AppendS memcpy, decl-order permutations of idx/count2/header, 3-exit form (`if (magic bad) { f2.Close(); return; }`, 1856/121). Left: AppendS register roles (orig M in esi, src via eax; ours M in edi, src in esi), Read(&local) lea rotation one step behind (orig ecx,edx,eax), early-exit dtor clone.
 // 2026-12-14 (iteration 163, rung 3b, ~0 compiles): re-read all history, ehmap (no EH frame to compare) and sizegap: gap is the cloned early-return path dtor (+30) offset by -19/-5/-4/-3 in AppendA/AppendS; every remedy for that (nesting, goto, do-while, for(;;), ctor-before-Exists, 3-exit) is already recorded, so no new compiles were spent. No change kept.
-void StageSoundLoader::LoadSoundFiles()
+// 2026-12-15 (iteration 234): Stage member (was StageSoundLoader::LoadSoundFiles: number = stageCount, dir = name (the StString
+// stand-in of the std::string), npfRecs / npfCount, sfxCount = pointCount, sfx = sounds24d4).
+void Stage::LoadSoundFiles()
 {
     int idx, count2;
     struct { int magic, ver; } h;
     npfRecs = 0;
     npfCount = 0;
-    SndPath path(dir);
+    SndPath path(*(std::string*)&name);
     path.AppendOut("data/stage", strlen("data/stage"));
     {
         char num[8];
-        _itoa(number, num, 10);
+        _itoa(stageCount, num, 10);
         path.AppendOut(num, strlen(num));
     }
     path.AppendA(".npf");
@@ -176,11 +181,11 @@ void StageSoundLoader::LoadSoundFiles()
         }
         f.Close();
     }
-    path.Assign(dir, 0, std::string::npos);
+    path.Assign(*(std::string*)&name, 0, std::string::npos);
     path.AppendA("data/stage");
     {
         char num[8];
-        _itoa(number, num, 10);
+        _itoa(stageCount, num, 10);
         path.AppendA(num);
     }
     path.AppendA(".spf");
@@ -192,10 +197,10 @@ void StageSoundLoader::LoadSoundFiles()
     f2.Read(&h.ver, 4);
     if (h.magic == 0x3100 && h.ver == 100) {
         f2.Read(&count2, 4);
-        sfxCount = count2;
+        pointCount = count2;
         SoundSource* src = new SoundSource[count2];
-        sfx = src;
-        for (int i = 0; i < sfxCount; i++) {
+        sounds24d4 = src;
+        for (int i = 0; i < pointCount; i++) {
             Vector3 pos;
             f2.Read(&pos, 0xc);
             f2.Read(&idx, 4);
@@ -226,7 +231,7 @@ S10Zone* Stage::FindZone(float* p)
 {
     S10Zone* found = 0;
     TimedLists* lists = &Cell(p)->lists;
-    if (signCount != 0 && lists->e.size() != 0) {
+    if (npfCount != 0 && lists->e.size() != 0) {   // 2026-12-15 (iteration 234): signCount renamed npfCount
         float best = 1000000.0f;
         for (int i = 0; i < (int)lists->e.size(); i++) {
             float q[3] = {p[0], p[1], p[2]};

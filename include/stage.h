@@ -23,6 +23,8 @@
 // Owned objects (only their destructors matter here).
 class SceneNode; class Sky; class WeatherEffect; class AiPath; class StageLoader;   // real classes (2026-12-15, iteration 193)
 struct S10Zone; class File;   // 2026-12-15 (iteration 221): Stage::FindZone / Save
+#include "unk_418570.h"           // 2026-12-15 (iteration 234): TriCollector (Stage::CollectNearPoint / CollectInSphere)
+#include "unk_414330.h"           // 2026-12-15 (iteration 234): S414Sphere (the query sphere: Contains 0x414370)
 // 2026-12-15 (iteration 221): StCell and its two pointer-vector helpers moved here from src/unk_40c790.cpp (struct StCell was only forward-declared in this header).
 // 2026-12-15 (iteration 229): StPtrVecIns / StEntryVec moved to include/unk_40c280.h (the cell's members); old text:
 #if 0
@@ -59,13 +61,29 @@ class SBodyAttach { public: ~SBodyAttach(); };     // 0x41b990
 #if 0
 class SOwner40A7B0 { public: ~SOwner40A7B0(); };   // 0x40a7b0
 #endif
+// 2026-12-15 (iteration 234): SOwner40A7B0 is U40A7B0Owner (include/unk_40a7b0.h: dtor 0x40a7b0, Sync / Set58; the handle is m_target): Stage::signs
+// holds U40A7B0Owner* (SyncElements / SetRace / StepElements, src/unk_411170.cpp). Old line:
+#if 0
 class SOwner40A7B0 { public: ~SOwner40A7B0(); BYTE pad[0x50]; int handle; };   // 0x40a7b0 (U40A7B0Owner: 0x50 is its m_target)
+#endif
+#include "unk_40a7b0.h"
 class SOwnedSet { public: ~SOwnedSet(); };         // 0x401c30
 // SSky (dtor 0x475a10) was the stand-in for Sky; Stage::sky is a Sky* since iteration 193.
 // SAiPath (dtor 0x49f9e0) was the stand-in for AiPath; Stage::aiPath is an AiPath* since iteration 193.
 struct StSoundSrc { Sample* sample; BYTE b[0x6c]; ~StSoundSrc(); };            // 0x70 bytes, dtor 0x49b6e0
 struct StSound88 { BYTE b[0x70]; Sample* sample; BYTE c[0x14]; ~StSound88(); }; // 0x88 bytes, dtor 0x40f380
+// 2026-12-15 (iteration 234): StSign2c is the .npf speech record NpfRec (moved here from src/unk_416240.cpp; Stage::LoadSoundFiles fills it). Old line:
+#if 0
 struct StSign2c { BYTE b[0x2c]; ~StSign2c(); };                                 // 0x2c bytes, dtor 0x40b480
+#endif
+struct NpfRec {            // 0x2c bytes: 4 speech ids, two Vector3 at 0x14 and 0x20 (array through the EH iterators)
+    char id[4];
+    char pad4[0x10];
+    float pointA[3];       // 0x14
+    float pointB[3];       // 0x20
+    NpfRec() {}
+    ~NpfRec();             // 0x40b480
+};
 
 // Empty-destructor value members (unwind through 0x402c90; arrays through the EH vector iterators with 0x490ad0).
 struct StVec3 { float x, y, z; ~StVec3() {} };
@@ -75,7 +93,10 @@ struct StE48 { StE48() {} ~StE48() {} BYTE b[0x48]; };
 struct StStart { StStart() {} ~StStart() {} float position[3]; };
 // Records with a virtual destructor: the inlined vector destructor calls their scalar deleting dtor (0x4147a0) directly.
 struct StRecord24 { void Destroy(int flag); BYTE b[0x24]; };
+// 2026-12-15 (iteration 234): StRecord48 is TrackPoint (include/unk_414750.h; Stage::trackPoints at 0x9f0, Stage::AddPoint 0x4149d0); old line:
+#if 0
 struct StRecord48 { void Destroy(int flag); BYTE b[0x48]; };
+#endif
 // Sound sample holder (0x2c bytes; ctor 0x40c6f0, dtor 0x40c700 = SampleHolder's).
 // 2026-12-15 (iteration 229): StSample is SampleHolder (include/unk_40c280.h: ctor 0x40c6f0, dtor 0x40c700, 0x2c bytes); old line:
 #if 0
@@ -141,6 +162,14 @@ template <class T> struct StRecVec : StVecBase<T> {
             f->Destroy(0);
     }
     ~StRecVec() { Destroy(first, last); operator delete(first); first = 0; last = 0; end = 0; }
+};
+
+// 2026-12-15 (iteration 234): the track point records (0x48 bytes, TrackPoint of include/unk_414750.h): the vector's destructor destroys them through
+// their scalar deleting destructor 0x4147a0 (as StRecord48 did); the insert is the out-of-line 0x416a40 (TrackVec::Insert, retired with TrackOwner).
+#include "unk_414750.h"
+struct TrackPointVec : StRecVec<TrackPoint> {
+    void Insert(TrackPoint* pos, unsigned n, const TrackPoint* val); // 0x416a40
+    void push_back(const TrackPoint& x) { Insert(last, 1, &x); }
 };
 
 // The game's intrusive list (0x14 bytes). A node with a user destructor is deleted through its scalar deleting
@@ -226,6 +255,14 @@ public:
     void Load();                           // 0x416f30: stage<N>.apf path records and the roaming animal
     void Reset();                          // 0x417430
     int NearSphere(const float* p, float r); // 0x417e60
+    // 2026-12-15 (iteration 234): the RaceScene view (include/unk_411170.h) is retired: these are its methods, `this` is the Stage (src/unk_411170.cpp).
+    void CollectNearPoint(TriCollector* out, S414Sphere* pos);  // 0x4114c0: collision meshes of pos's cell whose sphere contains pos
+    void CollectInSphere(TriCollector* out, S414Sphere* sph);   // 0x411520: collision meshes of the cell whose sphere touches sph (XZ)
+    void AddPoint();                       // 0x4149d0: appends a track point when the recorded body moved > 10 units
+    ZoneInfo* FindCameraZone(const float* p); // 0x414870: the camera zone whose view cone holds p (ZoneStage::FindZone, view retired)
+    void LoadReset();                      // 0x414b20: data/reset<N>.bin into the checkpoint records (StageResetLoader view retired)
+    void LoadSoundFiles();                 // 0x416260: stage<N>.npf speech records and stage<N>.spf positional sounds (StageSoundLoader view retired)
+    void InitEnvironment(const class FlareString& dir); // 0x4137c0: flares / sky, weather effect, skid sprite, car environment map (SceneSetup view retired)
 
     int trackNumber;                               // 0x000: track number
     int stageCount;                         // 0x004: stage number
@@ -242,8 +279,14 @@ public:
     StPtrVecOut<void> colObjs48;               // 0x048
     StVecD<int> colBlocks;                     // 0x058
     StVecD<int> preloadObjs;                     // 0x068
+#if 0 // 2026-12-15 (iteration 234): the type-3 parts of model 1 are the camera zones (ZoneInfo, include/unk_414750.h; Stage::FindCameraZone 0x414870)
     StVecD<int> partObjs;                     // 0x078
+#endif
+    StVecD<ZoneInfo*> cameraZones;            // 0x078: the type-3 (camera) parts of model 1 (Stage::Stage), scanned by FindCameraZone
+#if 0 // 2026-12-15 (iteration 234): U40A7B0Owner (see SOwner40A7B0 above)
     StVecD<SOwner40A7B0*> signs;         // 0x088
+#endif
+    StVecD<U40A7B0Owner*> signs;         // 0x088: the props / signs (U40A7B0Owner: Sync, Set58, m_target = the handle CollectHandles adds)
     StList<StNodeD> list98;                 // 0x098
     StList<StNode> listac;                  // 0x0ac
     StList<StNode> listc0;                  // 0x0c0
@@ -283,9 +326,16 @@ public:
     Sprite* sprite9dc;                      // 0x9dc
     Sprite* sprite9e0;                      // 0x9e0
     Texture* carEnvTex;                     // 0x9e4: CarBodyEnv<stage>.tga (SceneSetup)
+    // 2026-12-15 (iteration 234): the track recorder (TrackOwner view retired, include/unk_414750.h): CollectVisible 0x411170 calls AddPoint 0x4149d0 while
+    // 0x9e8 is set; AddPoint reads the body of the object at 0x9ec and appends to the TrackPoint vector at 0x9f0. Old lines:
+#if 0
     int unk9e8;                             // 0x9e8
     int unk9ec;                             // 0x9ec
     StRecVec<StRecord48> recs9f0;           // 0x9f0
+#endif
+    int trackRecording;                     // 0x9e8: CollectVisible adds a track point each frame while set
+    TrackObj* trackObj;                     // 0x9ec: the recorded object (its body at +0x24)
+    TrackPointVec trackPoints;              // 0x9f0
     int unka00;                             // 0xa00
     int checkpointCount;                             // 0xa04
     StE48* arra08;                          // 0xa08
@@ -336,10 +386,17 @@ public:
     SampleHolder samples1e48[16];               // 0x1e48
     SampleHolder samples2108[16];               // 0x2108
     std::string names23c8[16];              // 0x23c8
+#if 0 // 2026-12-15 (iteration 234): the .npf speech records (Stage::LoadSoundFiles 0x416260; StageSoundLoader view retired)
     StSign2c* signs24c8;                    // 0x24c8
     int signCount;                            // 0x24cc
+#endif
+    NpfRec* npfRecs;                        // 0x24c8: speech records of stage<N>.npf
+    int npfCount;                           // 0x24cc
     int pointCount;                            // 0x24d0
+#if 0 // 2026-12-15 (iteration 234): the positional sounds of stage<N>.spf are SoundSource (Stage::LoadSoundFiles)
     StSoundSrc* sounds24d4;                 // 0x24d4
+#endif
+    SoundSource* sounds24d4;                // 0x24d4: pointCount positional sounds (stage<N>.spf)
     StVec3 vec24d8;                         // 0x24d8: speech thresholds
     int aiBaseTimes[10];                        // 0x24e4
     int aiTimeSpread[10];                        // 0x250c

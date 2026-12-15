@@ -94,17 +94,25 @@ struct StStageRaw {                    // Stage methods of other modules
 #endif
     void AddSplit(void* p);            // 0x4150b0
     void AddStart(void* p);            // 0x414fe0
+#if 0 // 2026-12-15 (iteration 234): Stage::LoadReset 0x414b20 (include/stage.h)
     void F414b20();
+#endif
+#if 0 // 2026-12-15 (iteration 234): Stage::LoadSoundFiles 0x416260 (include/stage.h)
     void F416260();
+#endif
     void Build();                      // 0x40fcc0
     void Fill();                       // 0x40f390
 #if 0
     void ScanEffects();                // 0x410380
 #endif
     void F415370();
+#if 0 // 2026-12-15 (iteration 234): Stage::InitEnvironment 0x4137c0 (include/stage.h)
     void SetTextures(const std::string* dir); // 0x4137c0
+#endif
+#if 0 // 2026-12-15 (iteration 234): Stage::Load / Stage::Reset (include/stage.h; Stage::Stage calls them directly)
     void LoadAnimals();                // 0x416f30
     void Finish();                     // 0x417430
+#endif
 };
 // StAiPath (ctor 0x49f910, Load 0x49faf0) was the stand-in for AiPath (unk_481390.h); unused since iteration 193.
 #endif

@@ -1,5 +1,8 @@
 // Car collision broadphase members (0x4581f0-0x4586cf, module end pair 0x4586d0/0x4586f0).
 // Map: analysis/range-4563e0.md section 2.
+// 2026-12-15 (iteration 234): the full Stage first (Car::stage calls Stage::CollectNearPoint; the M2_Stage view is retired).
+#include "unk_4843e0.h"   // before rallytrophy.h (stage.h includes it): the full NetSession
+#include "stage.h"
 #include "unk_45e480.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
@@ -32,9 +35,12 @@ struct M2_Stage {
     void Collect(M2_Query* query, QuerySphere* sphere); // 0x4114c0
 };
 #endif
+// 2026-12-15 (iteration 234): M2_Stage is the Stage (Collect = Stage::CollectNearPoint 0x4114c0). Old text:
+#if 0
 struct M2_Stage {
     void Collect(TriCollector* query, SceneSphere* sphere); // 0x4114c0
 };
+#endif
 
 // The local box of the body (body+0x234).
 struct M2_Box {
@@ -71,7 +77,10 @@ struct M2_Car {
     BYTE unk1498[0x14f4 - 0x1498];
     int hits;                          // 0x14f4
     int applied;                       // 0x14f8
+#if 0 // 2026-12-15 (iteration 234): the Stage
     M2_Stage* stage;                   // 0x14fc
+#endif
+    Stage* stage;                      // 0x14fc
 };
 
 // Transforms *point by the rotation *matrix (rows 0x10 apart), adds *trans and stores the result in *result.
@@ -225,7 +234,7 @@ void Car::CollectNearbyGeometry()
     q->mx[0] = mx.x;
     q->mx[1] = mx.y;
     q->mx[2] = mx.z;
-    v->stage->Collect(q, &sphere);
+    v->stage->CollectNearPoint(q, (S414Sphere*)&sphere);   // 2026-12-15 (iteration 234): SceneSphere is the query sphere S414Sphere (Contains 0x414370)
 }
 
 // Tests this car against another: when the bodies are close enough and their boxes overlap, both count a hit.

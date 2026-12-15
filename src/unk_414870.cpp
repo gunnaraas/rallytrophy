@@ -1,5 +1,7 @@
 // Stage checkpoint / zone helpers 0x414750-0x414fb0.
 // 2026-12-14 (iteration 173): split off unk_414750.cpp: zone/checkpoint helpers 0x414870..0x414fb0 (segment 0x414861..0x416de0).
+// 2026-12-15 (iteration 234): the full Stage first (Stage::AddPoint, the TrackOwner view is retired).
+#include "stage.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -14,12 +16,13 @@ extern float DAT_004e13e0;
 // registers). Sum each dot product in three statements like d2 (one expression makes VC6 emit the z term first);
 // `double best` seeded from DAT_004e13e0.
 // History: analysis/history/unk_414750.md
-ZoneInfo* ZoneStage::FindZone(const float* p)
+// 2026-12-15 (iteration 234): Stage member (was ZoneStage::FindZone; first / last = Stage::cameraZones).
+ZoneInfo* Stage::FindCameraZone(const float* p)
 {
     ZoneInfo* found = 0;
     double best = DAT_004e13e0;
     float d2;
-    for (ZoneInfo** it = first; it != last; ++it) {
+    for (ZoneInfo** it = cameraZones.first; it != cameraZones.last; ++it) {
         ZoneInfo* z = *it;
         F3 d;
         d.x = p[0];
@@ -74,22 +77,23 @@ static __forceinline double SumSq(double z, double y) { double yy = y * y; retur
 // computing y*y in its own statement (VC6 otherwise squares the top-of-stack z first). Keeps push_back for the insert.
 // 2026-12-09 (iteration 114): ~35 compiles of fakematch-free forms (plain sum compared and sqrt'd, float/double locals, LenSq/Len forceinline helpers, every x/y/z association): all 296-318 bytes vs 324, 116-154 differing; VC6 CSEs the squares, only the xx double temp + SumSq keep the original's partial reuse.
 // History: analysis/history/unk_414750.md
-void TrackOwner::AddPoint()
+// 2026-12-15 (iteration 234): Stage member (was TrackOwner::AddPoint: obj = trackObj, pts = trackPoints).
+void Stage::AddPoint()
 {
-    int n = pts.Size();
+    int n = trackPoints.Size();
     int i = n - 1;
-    TrackObj* o = obj;
+    TrackObj* o = trackObj;
     TrackBody* body = o->body;
     Vec3 pos(body->m.translation());
-    TrackPoint* p = pts.first;
+    TrackPoint* p = trackPoints.first;
     Vec3 d = pos - *(Vec3*)p[i].pos;
     double xx = d.x * d.x;  // fakematch: double temp keeps x*x live on the x87 stack across the sqrt
     if ((float)(d.z * d.z + d.y * d.y + xx) > 100.0f) {  // fakematch: float cast gives the fcomp dword compare
         TrackPoint tp;
         tp.index = n;
         memcpy(&tp, &o->body->m, 0x40);
-        tp.distance = (float)sqrt(xx + SumSq(d.z, d.y)) + pts.first[i].distance;
-        pts.push_back(tp);
+        tp.distance = (float)sqrt(xx + SumSq(d.z, d.y)) + trackPoints.first[i].distance;
+        trackPoints.push_back(tp);
     }
 }
 
@@ -173,15 +177,19 @@ Checkpoint* Stage::GetCheckpoint(int index)
 }
 
 extern char DAT_005084e4[];               // _itoa scratch buffer
+// 2026-12-15 (iteration 234): ResetRec is Stage's StE48 (same empty ctor / dtor, 0x48 bytes); old line:
+#if 0
 struct ResetRec { char b[0x48]; ResetRec() {} ~ResetRec() {} };   // ctor/dtor are the folded empty 0x402c90
+#endif
 
 // FUNCTION: RALLYTROPHY 0x414b20
-void StageResetLoader::LoadReset()
+// 2026-12-15 (iteration 234): Stage member (was StageResetLoader::LoadReset on raw offsets: 8 = name, 4 = stageCount, 0xa08 = arra08,
+// 0xa04 = checkpointCount, 0xa00 = unka00, the last record's word at 0x40). The track directory is the StString stand-in of a std::string.
+void Stage::LoadReset()
 {
-    char* self = (char*)this;
-    std::string path = *(std::string*)(self + 8) + "data/reset";
+    std::string path = *(std::string*)&name + "data/reset";
     char* num = DAT_005084e4;
-    _itoa(*(int*)(self + 4), num, 10);
+    _itoa(stageCount, num, 10);
     path += num;
     path += ".bin";
     if (!File::Exists(path.c_str())) return;
@@ -189,10 +197,10 @@ void StageResetLoader::LoadReset()
     f.Open(path.c_str(), 0x81);
     int count;
     f.Read(&count, 4);
-    ResetRec* recs = new ResetRec[count];
-    *(ResetRec**)(self + 0xa08) = recs;
+    StE48* recs = new StE48[count];
+    arra08 = recs;
     for (int i = 0; i < count; i++) f.Read(&recs[i], 0x48);
     f.Close();
-    *(int*)(self + 0xa04) = count;
-    if (0 < count) *(int*)(self + 0xa00) = ((int*)&recs[count - 1])[16];
+    checkpointCount = count;
+    if (0 < count) unka00 = ((int*)&recs[count - 1])[16];
 }

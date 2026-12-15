@@ -1,103 +1,129 @@
 #define private public
 #define protected public
 // Race scene small methods (0x411170-0x411520).
+// 2026-12-15 (iteration 234): these are Stage members (the RaceScene view is retired, include/unk_411170.h): `this` is the
+// Stage built by 0x40c9b0 (obj18 at 0x18, signs at 0x88, texCache 0xd4, modelCache 0xf4, sky 0x6ac, the weather effect 0x6b0,
+// 0x9e8 / 0x1374 / 0x13a4 as in Stage::Stage and Stage::Reset), and the callers already call them as Stage:: (unk_464ab0,
+// unk_459230, unk_491fb0, the RaceMode files). Old include lines:
+#if 0
 #include <windows.h>
 #include <string.h>
 #pragma intrinsic(memcpy)
 #include "unk_481390.h"
 #include "unk_411170.h"
+#endif
+#include "stage.h"
+#include <windows.h>
+#include <string.h>
+#pragma intrinsic(memcpy)
+#include "unk_481390.h"
+#include "unk_411170.h"
+#include "unk_4758b0.h"             // Sky
+#include "unk_474c50.h"             // WeatherEffect
+#include "unk_40a850.h"             // U40A850Prop (Stage::StepElements)
 
 
 // FUNCTION: RALLYTROPHY 0x411170
-void RaceScene::CollectVisible(float* view, S6Ctx* ctx)
+// 2026-12-15 (iteration 234): argument casts: CollectHandles takes the draw context as its GrowArray view (the array at
+// +0x124), Sky / WeatherEffect / SceneNode::Render take the device and the view under their own view names
+// (SkyDevice / RenderDevice, Camera): the same objects, not unified yet.
+void Stage::CollectVisible(ViewManager* view, DrawContext* context)
 {
-    Visit(Cell(view + 5), ctx);
-    if (hasHandle != 0)
-        ctx->Add(handle->value);
-    if (needsRefresh != 0)
-        Refresh();
+    CollectHandles(Cell(view->pos), (GrowArray*)context);
+    if (unk1374 != 0)
+        ((GrowArray*)context)->Add((int)owned13a4->owner);
+    if (trackRecording != 0)
+        AddPoint();
 }
 // FUNCTION: RALLYTROPHY 0x411260
 // elems is a real std::vector<U40A7B0Owner*>; plain `i < elems.size()` / elems[i] is exact.
+// 2026-12-15 (iteration 234): elems is Stage::signs (StVecD<U40A7B0Owner*>: Size() / first[i], same code); Finish is Stage::Reset.
 // History: analysis/history/unk_411170.md
-void RaceScene::SyncElements()
+void Stage::SyncElements()
 {
-    for (unsigned int i = 0; i < elems.size(); i++)
-        elems[i]->Sync();
-    Finish();
+    for (unsigned int i = 0; i < signs.Size(); i++)
+        signs.first[i]->Sync();
+    Reset();
 }
 
 // FUNCTION: RALLYTROPHY 0x4112a0
 // History: analysis/history/unk_411170.md
-void RaceScene::SetRace(void* race)
+void Stage::SetRace(RaceMode* race)
 {
-    for (unsigned int i = 0; i < elems.size(); i++)
-        elems[i]->Set58((int)race, (int)this);
+    for (unsigned int i = 0; i < signs.Size(); i++)
+        signs.first[i]->Set58((int)race, (int)this);
 }
 
 // FUNCTION: RALLYTROPHY 0x4112e0
 // Exact with std::vector elems and plain `i < elems.size()`.
 // History: analysis/history/unk_411170.md
-void RaceScene::StepElements(int a)
+void Stage::StepElements(int a)
 {
-    for (unsigned int i = 0; i < elems.size(); i++)
-        ((S6Elem*)elems[i])->Fn(a);
+    for (unsigned int i = 0; i < signs.Size(); i++)
+        ((U40A850Prop*)signs.first[i])->Fn(a);   // 2026-12-15 (iteration 234): the prop view of the owner (was the S6Elem view)
 }
 
 // FUNCTION: RALLYTROPHY 0x411320
-void RaceScene::ReloadModels(int a)
+void Stage::ReloadModels(int a)
 {
-    modelRoot.Reload(a);
-    modelTextures.Upload(a);
+    ((ModelRoot*)&modelCache)->Reload(a);  // 2026-12-15 (iteration 234): StModelCache / ModelRoot are both ModelCacheState stand-ins (Reload 0x4ae1f0)
+    texCache.Upload((RenderDevice*)a);
 }
 
+// fakematch: 2026-12-15 (iteration 234): the original reads the projection through float-returning accessors (the retired S6View's
+// Get124 / Get128 / Get12c: fld/fstp onto the argument slots); MirrorView (unk_481390.h) declares none, a header change there moves
+// the symbol-count reactors. Delete these when MirrorView gets its accessors.
+static inline float NearPlane(MirrorView* v) { return v->nearPlane; }
+static inline float FarPlane(MirrorView* v) { return v->farPlane; }
+static inline float Fov(MirrorView* v) { return v->fov; }
+
 // FUNCTION: RALLYTROPHY 0x411350
-void RaceScene::RenderSky(S6Device* dev, S6View* view)
+void Stage::RenderSky(RaceDeviceSlots* device, ViewManager* view)
 {
-    object->x = view->x;
-    object->y = view->y;
-    object->z = view->z;
+    obj18->position.x = view->pos[0];
+    obj18->position.y = view->pos[1];
+    obj18->position.z = view->pos[2];
     float saved = view->farPlane;
     view->farPlane = 3000.0f;
-    dev->vcc(view->Get12c(), 1.0f, view->Get124(), view->Get128(), 1);
-    S6Object* obj = object;
-    dev->v84(5, 0);
-    dev->va8(8);
-    obj->v4(0);
-    obj->v14(dev, view);
+    device->SetClear(Fov(view), 1.0f, NearPlane(view), FarPlane(view), 1);
+    SceneNode* obj = obj18;
+    device->SetRenderState(5, 0);
+    device->Slot42(8);
+    obj->Slot1(0);
+    obj->Render((RenderDevice*)device, (Camera*)view);
     if (sky != 0)
-        sky->Render((SkyDevice*)dev, (Camera*)view);
-    dev->v80(3);
+        sky->Render((SkyDevice*)device, (Camera*)view);
+    device->Slot32(3);
     view->farPlane = saved;
-    dev->vcc(view->Get12c(), 1.0f, view->Get124(), view->Get128(), 1);
-    dev->v84(5, 1);
-    dev->va8(4);
+    device->SetClear(Fov(view), 1.0f, NearPlane(view), FarPlane(view), 1);
+    device->SetRenderState(5, 1);
+    device->Slot42(4);
 }
 
 // FUNCTION: RALLYTROPHY 0x411460
-void RaceScene::UpdateWeather(int a, int b, int c, int d)
+void Stage::UpdateWeather(RaceDeviceSlots* device, ViewManager* view, DrawContext* context, float dt)
 {
-    if (hook != 0)
-        hook->v4(a, b, c, this, d);
+    if (obj6b0 != 0)
+        obj6b0->Update((RenderDevice*)device, (Camera*)view, (int)context, (int)this, dt);
 }
 
 // FUNCTION: RALLYTROPHY 0x411490
-void RaceScene::UpdateSky(SkyDevice* dev, Camera* cam, SkyWorld* world, float dt)
+void Stage::UpdateSky(RaceDeviceSlots* device, ViewManager* view, DrawContext* context, float dt)
 {
     if (sky != 0)
-        sky->Update(dev, cam, world, dt);
+        sky->Update((SkyDevice*)device, (Camera*)view, (SkyWorld*)context, dt);
 }
 
 // FUNCTION: RALLYTROPHY 0x4114c0
 // S6Inner stays a std::vector<S6Item*>; changing it to avoid the volatile Item() would break 0x411520, which shares
 // S6Inner.
 // History: analysis/history/unk_411170.md
-void RaceScene::CollectNearPoint(TriCollector* out, S6Pos* pos)
+void Stage::CollectNearPoint(TriCollector* out, S414Sphere* pos)
 {
-    S6Inner* in = &Cell((float*)pos)->in;
+    S6Inner* in = (S6Inner*)&Cell((float*)pos)->lists;
     for (int i = 0; i < in->Size(); i++) {
         S6Item* it = in->Item(i);
-        if (pos->Near(&it->x, it->r))
+        if (pos->Contains(&it->x, it->r))
             out->Gather(it->mesh);
     }
 }
@@ -106,9 +132,9 @@ struct S6Delta : U40Empty { float x, y, z; };
 
 // FUNCTION: RALLYTROPHY 0x411520
 // History: analysis/history/unk_411170.md
-void RaceScene::CollectInSphere(TriCollector* out, S6Sphere* sph)
+void Stage::CollectInSphere(TriCollector* out, S414Sphere* sph)
 {
-    S6Inner* in = &Cell((float*)sph)->in;
+    S6Inner* in = (S6Inner*)&Cell((float*)sph)->lists;
     for (int i = 0; i < in->Size(); i++) {
         S6Item* it = in->Item(i);
         S6Delta d;

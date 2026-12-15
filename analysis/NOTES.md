@@ -5568,3 +5568,63 @@ Note for the counter: attempts per note are better counted by "compiles" than da
   use, not steering in an exact function. Fonts (TextRenderer = WrappedGlyphFont, ~190 uses in 6 files) deferred — next header round.
   The `((RaceScene*)this)->CollectInSphere(...)` view cast in Stage::FUN_00417540 (unk_416f30.cpp) predates this round (only the
   collector type changed); it goes when Stage and RaceScene become one class (lead since iteration 228).
+
+## Iteration 234 (Stage = RaceScene) (2026-12-15)
+
+- Evidence that the views are the Stage (ctor 0x40c9b0, layout include/stage.h): every RaceScene offset is a Stage member (0x18 obj18,
+  0x88 signs, 0xd4 texCache, 0xf4 modelCache, 0x6ac sky, 0x6b0 the weather effect, 0x9e8 / 0x1374 / 0x13a4 zeroed by Stage::Stage /
+  Stage::Reset), and the callers (unk_464ab0, unk_459230, unk_491fb0, the RaceMode files) already called them as Stage:: (the phantom
+  rows "declared Stage::X, real RaceScene::X"). TrackOwner (0x9ec obj, 0x9f0 points), ZoneStage (0x7c/0x80 = the vector at 0x78, filled
+  with the type-3 camera parts of model 1 in Stage::Stage), StageResetLoader (raw 4/8/0xa00/0xa04/0xa08), SceneSetup (`*(Stage*)this`)
+  and StageSoundLoader (0x4/0x8/0x24c8..0x24d4) read only Stage offsets; their callers are Stage::Stage or Stage methods.
+- Done (all Stage members, declared in include/stage.h):
+  - src/unk_411170.cpp: CollectVisible / SyncElements / SetRace / StepElements / ReloadModels / RenderSky / UpdateWeather / UpdateSky /
+    CollectNearPoint / CollectInSphere are Stage:: with the signatures the partial Stage of unk_481390.h already declared
+    (ViewManager*, DrawContext*, RaceDeviceSlots*, RaceMode*). RaceScene and its member views (S6Sky = Sky, S6Device = RaceDeviceSlots,
+    S6Object = SceneNode, S6Hook = WeatherEffect, S6View = ViewManager, S6Handle = MeshSet, S6Ctx = DrawContext, S6Pos/S6Sphere =
+    S414Sphere, S6Elem = U40A850Prop, S6Cell = StageLoader) are in `#if 0` (include/unk_411170.h). Visit = CollectHandles, Cell = Stage::Cell,
+    Finish = Stage::Reset, Refresh = Stage::AddPoint. stage.h is included first there.
+  - Stage::signs is `StVecD<U40A7B0Owner*>` (SOwner40A7B0 retired; CollectHandles reads m_target).
+  - Stage::AddPoint 0x4149d0 (was TrackOwner::AddPoint, src/unk_414870.cpp, stage.h first): 0x9e8 trackRecording, 0x9ec trackObj,
+    0x9f0 trackPoints = `TrackPointVec : StRecVec<TrackPoint>` (the StRecord48 stand-in is TrackPoint; its Destroy 0x4147a0 and the
+    insert 0x416a40 moved with it: the same two phantom rows, renamed). TrackVec / TrackOwner in `#if 0`.
+  - Stage::FindCameraZone 0x414870 (was ZoneStage::FindZone; Stage::FindZone 0x416980 is the sound zone, so a new name):
+    Stage::cameraZones (was partObjs, `StVecD<ZoneInfo*>`); ZoneInfo gets `value` at 0x130. ViewManager::UpdateZone calls
+    `stage->FindCameraZone(&position.x)` (G1_Zone / G1_Stage retired, src/unk_4563e0.cpp includes stage.h first, unk_4843e0.h before it).
+    ViewManager::zone / prevZone are `ZoneInfo*` (include/unk_481390.h; the void* lines kept in `#if 0`).
+  - Stage::LoadReset 0x414b20 (StageResetLoader retired; ResetRec = StE48; raw offsets gone), Stage::LoadSoundFiles 0x416260
+    (StageSoundLoader of unk_416260.h retired; NpfRec moved to stage.h and Stage::npfRecs / npfCount replace StSign2c signs24c8 /
+    signCount; sounds24d4 is SoundSource*), Stage::InitEnvironment 0x4137c0 (was SceneSetup::FUN_004137c0 with `Stage& st = *(Stage*)this`;
+    "init environment" is the log line before its call; the local `sky` shadows the member, so the two member uses are `this->sky`).
+    Stage::Stage calls LoadReset / LoadSoundFiles / InitEnvironment / Load / Reset directly: StStageRaw::F414b20 / F416260 / SetTextures /
+    LoadAnimals / Finish in `#if 0` (include/unk_40c9b0.h).
+  - View casts removed: `((RaceScene*)this)->CollectInSphere` (Stage::FUN_00417540), `((G1_Stage*)stage)->FindZone`, G2_Grid (G2_View::stage
+    is Stage*), M2_Stage (M2_Car::stage is Stage*, src/unk_4581f0.cpp includes stage.h first).
+- Interim casts, tagged in the source: the sphere parameter is S414Sphere* (Contains 0x414370 is its method); M2 / G2 pass SceneSphere /
+  G2_Sphere and FUN_00417540 its AnimSphere through `(S414Sphere*)` (lead: one sphere class: SceneSphere + Contains(const float*, float)
+  0x414370, then the casts go); CollectVisible passes the DrawContext as CollectHandles' GrowArray view; Sky / WeatherEffect /
+  SceneNode::Render take the device and view under their view names (SkyDevice / RenderDevice, Camera); ReloadModels reaches
+  ModelCacheState::Reload through the ModelRoot stand-in (StModelCache is the ModelCacheState stand-in); CollectNearPoint / CollectInSphere
+  read the cell's lists.c through S6Inner (its volatile Item() keeps 0x411520 exact; std::vector<S6Item*> costs 3 insns, history file).
+- fakematch (exact function): Stage::RenderSky reads near / far / fov through three file-static float-returning helpers: the original's
+  fld/fstp argument pushes come from accessors (the retired S6View's Get124/128/12c); with plain member reads 239 vs 258 bytes. Delete them
+  when MirrorView gets real accessors (unk_481390.h: a reactor header).
+- Reactors: LoadConfig 0x411600 flipped with stage.h in its TU; probed (k typedefs, not kept): exact residues relative to the state then =
+  {2, 12, 15, 16, 17, 35, 36, 38, 41, 42, 46, 48, 49, 50, 53, 55, 57} (the iteration-199 table shifted by 52). Settled by real retirements
+  only: S6Cell (-3), StStageRaw::LoadAnimals / Finish (-2), Stage::LoadReset with StStageRaw::F414b20 and StageResetLoader gone (-2) = -7.
+  The later steps (InitEnvironment, LoadSoundFiles, ViewManager zone types) kept it exact. FUN_004a2440, LoadSlot, SnowFall, SunFactor,
+  CheckTriangles unchanged after the unk_481390.h zone change (measured). No residue declarations.
+- Per-function results identical in every touched TU (Stage::Stage 8646/4904, StageGrid::Build 1716/12, FillCells 2349/1693,
+  NearestCheckpoint 478/8, FUN_00417540 2334/1802, FUN_00456b10 2068, InitEnvironment 213, LoadSoundFiles 807, CollectNearbyGeometry 83).
+- Leads (not done): StageGrid (count48/records48 = checkpointCount/arra08, records2c/count2c = npfRecs/npfCount, objs/nodes/allRefs
+  = preloadObjs/gridEntries/objs144: the vector types must keep ~Stage's dtor code, Build/FillCells re-measured); StageSounds (unk_414fe0.h:
+  0x15f8/0x15fc/0x1600/0x24d0/0x24d4, the four SampleHolder tables): StSound88's sample word is at 0x70 where AmbientSound has SoundSource,
+  check that layout first, then PlayAll / StopAll / UpdateAmbient become real (their partial-Stage rows go); StageConfigLoader::LoadConfig
+  (its fields at Stage 0x1a0..0x6ac / 0x23c8.. overlap stage.h's StageScene / vec2s / e10 / names23c8: merge the layouts) and W7_Stage
+  (the same config fields + Collect); U40A850Stage (U40A850Query is a TriCollector view) and TrackGrid (WeatherEffect::Update's int
+  parameters are DrawContext* / Stage*); TrackObj / TrackBody are Car / CarBody views; the cell item list (TimedLists::c as S6Item*).
+- Merge review (iteration 234): accepted. RaceScene, ZoneStage, StageResetLoader, StageSoundLoader, SceneSetup, G1/G2/M2 stage views are
+  Stage (members in stage.h); `((RaceScene*)this)` cast and zone views gone; LoadConfig re-settled by real retirements only (-7);
+  phantoms 744 -> 715. New steering (tagged, exact function): RenderSky's three file-static float accessors (real fix: MirrorView
+  accessors in a reactor header). Remaining tagged casts are lead items (one sphere class with Contains 0x414370; DrawContext as
+  GrowArray; SkyDevice/RenderDevice/Camera view names; ModelRoot; S6Inner volatile Item()).

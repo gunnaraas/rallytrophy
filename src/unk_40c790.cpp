@@ -591,7 +591,7 @@ Stage::Stage(int a, int b, int c, int d)
     SetStart(starts[4], -1.5f, 5.0f, -3.0f);
     SetStart(starts[5], 1.5f, 5.0f, -5.0f);
     SetStart(starts[6], -1.5f, 5.0f, -7.0f);
-    unk9e8 = 0; checkpointCount = 0; arra08 = 0; sectionCount = 0;
+    trackRecording = 0; checkpointCount = 0; arra08 = 0; sectionCount = 0;
     sky = 0; obj6b0 = 0; sprite9dc = 0; sprite9e0 = 0;
     obj18 = 0; carEnvTex = 0; vec1c.x = 0.0f;
     vec1c.y = 1000.0f;
@@ -741,7 +741,7 @@ Stage::Stage(int a, int b, int c, int d)
         void* p = node;
         if (node->type == 3) {
             StSceneObj* part = (StSceneObj*)p;
-            VECT(StObjVec, this, partObjs).push_back(part);
+            VECT(StObjVec, this, cameraZones).push_back(part);   // 2026-12-15 (iteration 234): partObjs renamed cameraZones
             if (_strnicmp(NameOf(p), "z", 1) == 0)
                 ((StNodeKind*)part)->param130 = 1;
         } else if (node->type == 2) {
@@ -891,8 +891,10 @@ Stage::Stage(int a, int b, int c, int d)
     }
 
     DEBUG_LOG("Load resetpoints");
-    RAW->F414b20();
-    RAW->F416260();
+    // 2026-12-15 (iteration 234): F414b20 is Stage::LoadReset (StageResetLoader view retired); old line: RAW->F414b20();
+    LoadReset();
+    // 2026-12-15 (iteration 234): Stage::LoadSoundFiles (StStageRaw::F416260 retired); old line: RAW->F416260();
+    LoadSoundFiles();
     DEBUG_LOG("Build objects");
     RAW->Build();
     DEBUG_LOG("Build pvs");
@@ -906,7 +908,9 @@ Stage::Stage(int a, int b, int c, int d)
     modelCache.Release(obj18);
     RestoreSceneControlWord(fpcw);
     DEBUG_LOG("init environment");
-    RAW->SetTextures((const std::string*)&texDir);
+    // 2026-12-15 (iteration 234): Stage::InitEnvironment (texDir's StPath and FlareString are both std::string stand-ins); old line:
+    // RAW->SetTextures((const std::string*)&texDir);
+    InitEnvironment(*(const FlareString*)&texDir);
     AiPath* path = new AiPath;
     aiPath = path;
     if (d != 0) {
@@ -918,8 +922,11 @@ Stage::Stage(int a, int b, int c, int d)
         path->Load(ai.c_str());
         DEBUG_LOG("aidata ok");
     }
-    RAW->LoadAnimals();
-    RAW->Finish();
+    // 2026-12-15 (iteration 234): the real Stage members (StStageRaw::LoadAnimals / Finish were views of Stage::Load / Reset); old lines:
+    // RAW->LoadAnimals();
+    // RAW->Finish();
+    Load();
+    Reset();
 
 }
 
@@ -1008,7 +1015,7 @@ Stage::~Stage()
         DAT_0056b0b0->ReleaseSample(sounds15fc[k].sample);
     }
     delete[] sounds15fc;
-    delete[] signs24c8;
+    delete[] npfRecs;   // 2026-12-15 (iteration 234): was signs24c8
     delete[] sounds24d4;
 }
 
@@ -1651,11 +1658,12 @@ STORE:
 void Stage::CollectHandles(StageLoader* cell, GrowArray* out)
 {
     cell->lists.Collect(out);
-    SOwner40A7B0**& first = signs.first;
+    // 2026-12-15 (iteration 234): signs holds U40A7B0Owner* (was SOwner40A7B0*, its `handle` is m_target).
+    U40A7B0Owner**& first = signs.first;
     for (unsigned int i = 0; i < signs.Size(); i++) {
-        int handle = first[i]->handle;
+        U40A7B0Target* handle = first[i]->m_target;
         if (handle != 0)
-            out->Add(handle);
+            out->Add((int)handle);
     }
 }
 
@@ -1707,15 +1715,19 @@ void Stage::CellCoords(float* pos, int* x, int* z)
 // 2026-12-14 (iteration 146, rung 3b, ~40 compiles): size/loc copied field-wise from the GetVector2/3 references (`ConfigVector2 size = { s2.values[0], s2.values[1] }`, plain aggregate init, natural): size now EXACT 2914 (was 2901), differing 1438 -> 250, insdiff --norm 64 -> 38; the AddLayer args are reloaded from the stack as in the original without invented copy-ctor types. Tried, no gain: const-reference/pointer/memcpy/block/declaration-order/reverse-order copies, forceinline Cp2/Cp3 helpers (49 lines), tail store groups in a forceinline helper or permuted (-1 and 0xb stores), skid/sprite int store moves. Open: skid fstp/int interleave and push ebx/lea placement, sprite push 0xd4 and fstp positions, 76c/840 and 74c/820 (0xb in edx) tail scheduling.
 // 2026-12-14 (iteration 147, rung 3b, ~120 compiles): tail store-order search (random moves of the 76c/840 -1 and 74c/820 0xb stores among the tail stores, plain independent stores, natural): insdiff --norm 38 -> 32, differing 250 -> 213 (size stays EXACT 2914). Tried, no gain: skid ints/SetF/plain/SetI interleave orders (A-D: 261+), sprite a 70..24 plain/after new b (p1-p4: worse), rc field-wise/3-field/direct/double (much worse), unsigned ~0u -1 stores, 0xb copied from 74c. Open: skid fstp/int interleave and push ebx/lea placement, sprite b push 0xd4 and fstp 0x60-0x68 positions.
 // 2026-12-14 (iteration 187, Stage TU, ~2 compiles): re-measured in the merged TU (here since iteration 175): 213 differing, insdiff --norm 86 lines, same as before the merge. Plain skid stores instead of SetV3: 224 (worse, as pre-merge). Left (unchanged by the merge): frame slots (rings [esp+0x38] in the original vs ours 0x48; new-temp/glowSize/size copy 0x3c vs 0x38; num 0x5c vs 0x4c; the original packs rings below the shared temps), skid/sprite fstp/int interleave, tail -1/0xb scheduling.
-void SceneSetup::FUN_004137c0(const FlareString& dir)
+// 2026-12-15 (iteration 234): Stage member (was SceneSetup::FUN_004137c0 with `Stage& st = *(Stage*)this`; Stage::Stage calls it after its
+// "init environment" log line, the StStageRaw::SetTextures view is retired): flares / sky, weather, skid sprite, car environment map.
+void Stage::InitEnvironment(const FlareString& dir)
 {
+#if 0 // 2026-12-15 (iteration 234): `this` is the Stage
     Stage& st = *(Stage*)this;                         // SceneSetup is Stage's own setup step (raw-offset view per iteration 175)
-    if (Live(st.scene).hasFlares != 0) {
+#endif
+    if (Live(scene).hasFlares != 0) {
         char mapKey[10] = "Ring00Map";
         char sizeKey[20] = "Ring00SizeSharpness";
         char locKey[18] = "Ring00ScaleLocRot";
         FlareString path;
-        path.AssignTmp(FlarePath("data/global/flares/", Live(st.scene).flarePath), 0, std::string::npos);
+        path.AssignTmp(FlarePath("data/global/flares/", Live(scene).flarePath), 0, std::string::npos);
         Config config;
         config.Define(FlareKeys, 0x33);
         if (!config.Load(path.c_str(), true, false, 0)) {
@@ -1724,17 +1736,17 @@ void SceneSetup::FUN_004137c0(const FlareString& dir)
             throw std::logic_error(*(std::string*)&MissingText2(msg, pp));
         }
         Sky* sky = new Sky;
-        st.sky = sky;
-        Bits(sky->direction.x) = Bits(st.vec1c.x);
-        Bits(sky->direction.y) = Bits(st.vec1c.y);
-        Bits(sky->direction.z) = Bits(st.vec1c.z);
+        this->sky = sky;   // the member (the local `sky` is the new Sky)
+        Bits(sky->direction.x) = Bits(vec1c.x);
+        Bits(sky->direction.y) = Bits(vec1c.y);
+        Bits(sky->direction.z) = Bits(vec1c.z);
         int rings = config.GetInt("NumberOfRings");
         path.Assign("data/global/flares/");
         FlareString layer(*(TmpString*)&path);
         const char* glow = config.GetString("GlowMap");
         layer.Append(glow, strlen(glow));
         float glowSize = config.GetFloat("GlowSize");
-        sky->SetBase(layer.c_str(), (TextureLoader*)&st.texCache, glowSize);
+        sky->SetBase(layer.c_str(), (TextureLoader*)&texCache, glowSize);
         for (int i = 0; i < rings; i++) {
             char t = "0123456789"[i / 10];
             char o = "0123456789"[i % 10];
@@ -1748,72 +1760,72 @@ void SceneSetup::FUN_004137c0(const FlareString& dir)
             const ConfigVector3& l3 = config.GetVector3(locKey);
             ConfigVector3 loc = { l3.values[0], l3.values[1], l3.values[2] };
             const char* lp = layer.ptr; if (lp == 0) lp = NullStr::Get();
-            st.sky->AddLayer(lp, (TextureLoader*)&st.texCache, size.values[0], size.values[1], loc.values[0], loc.values[1], loc.values[2]);
+            this->sky->AddLayer(lp, (TextureLoader*)&texCache, size.values[0], size.values[1], loc.values[0], loc.values[1], loc.values[2]);
         }
     }
-    if (Live(st.scene).weather != 0) switch (Live(st.scene).weather) {
+    if (Live(scene).weather != 0) switch (Live(scene).weather) {
     case 1:
-        st.obj6b0 = new RainEffect((TextureLoader*)&st.texCache, 0x400, 0x200);
+        obj6b0 = new RainEffect((TextureLoader*)&texCache, 0x400, 0x200);
         break;
     case 2:
-        st.obj6b0 = new SnowFall((TextureLoader*)&st.texCache, 0x1000);
+        obj6b0 = new SnowFall((TextureLoader*)&texCache, 0x1000);
         break;
     }
-#define loader ((TextureLoader*)&st.texCache)
+#define loader ((TextureLoader*)&texCache)
     FlareStringInl skid;
     skid.AssignTmp(MissingText2(dir, "SkidMark1.tga"), 0, std::string::npos);
     Texture* sk = loader->Load(skid.c_str(), 0x40);
-    st.sprites908[0].unk60[3] = 0;
-    SetV3(st.sprites908[0].unk60[0], st.sprites908[0].unk60[1], st.sprites908[0].unk60[2], SceneVec3(this, 0x1b8), SceneVec3(this, 0x1bc), SceneVec3(this, 0x1c0));
-    st.sprites908[0].unk70[0] = 0;
-    st.sprites908[0].unk70[3] = 0;
-    st.sprites908[0].unk70[1] = 0;
-    st.sprites908[0].unk70[2] = 0;
-    st.sprites908[0].unk50[0] = 0;
-    st.sprites908[0].unk50[1] = 0;
-    st.sprites908[0].unk50[2] = 0;
-    st.sprites908[0].unk50[3] = 0;
-    st.sprites908[0].texture = sk;
-    st.sprites908[0].unk24 = 4;
-    st.sprites908[0].unk98 = 0xd;
-    st.sprites908[0].unk9c = 2;
-    st.sprites908[0].unk18 = 5;
-    st.sprites908[0].unk1c = 6;
-    st.sprites908[0].unk40[0] = 0;
-    st.sprites908[0].unk40[1] = 0;
-    st.sprites908[0].unk40[2] = 0;
-    st.sprites908[0].unk40[3] = 1.0f;
-    st.sprites908[0].unka0 = 0xf;
+    sprites908[0].unk60[3] = 0;
+    SetV3(sprites908[0].unk60[0], sprites908[0].unk60[1], sprites908[0].unk60[2], SceneVec3(this, 0x1b8), SceneVec3(this, 0x1bc), SceneVec3(this, 0x1c0));
+    sprites908[0].unk70[0] = 0;
+    sprites908[0].unk70[3] = 0;
+    sprites908[0].unk70[1] = 0;
+    sprites908[0].unk70[2] = 0;
+    sprites908[0].unk50[0] = 0;
+    sprites908[0].unk50[1] = 0;
+    sprites908[0].unk50[2] = 0;
+    sprites908[0].unk50[3] = 0;
+    sprites908[0].texture = sk;
+    sprites908[0].unk24 = 4;
+    sprites908[0].unk98 = 0xd;
+    sprites908[0].unk9c = 2;
+    sprites908[0].unk18 = 5;
+    sprites908[0].unk1c = 6;
+    sprites908[0].unk40[0] = 0;
+    sprites908[0].unk40[1] = 0;
+    sprites908[0].unk40[2] = 0;
+    sprites908[0].unk40[3] = 1.0f;
+    sprites908[0].unka0 = 0xf;
 
     FlareStringInl env;
     env.AssignTmp(MissingText2(dir, "CarBodyEnv"), 0, std::string::npos);
     {
         char num[20];
-        FUN_004c1902(st.stageCount, num, 10);
+        FUN_004c1902(stageCount, num, 10);
         env.Add(num);
     }
     env.Add(".tga");
-    st.carEnvTex = loader->Load(env.c_str(), 0x40);
-    env.AssignTmp(*(TmpString*)&st.name, 0, std::string::npos);
+    carEnvTex = loader->Load(env.c_str(), 0x40);
+    env.AssignTmp(*(TmpString*)&name, 0, std::string::npos);
     env.Add("textures/particles.tga");
-    FlareRect rc = Live(st.scene).flareRect;
-    st.sprite9dc = new Sprite;
-    st.sprite9dc->texture = loader->Load(env.c_str(), 0x40);
-    SetF(st.sprite9dc->unk60[0], rc.v[0]);
-    SetI(st.sprite9dc->unk98, 0xd);
-    SetI(st.sprite9dc->unk9c, 2);
-    SetF(st.sprite9dc->unk60[1], rc.v[1]);
-    SetI(st.sprite9dc->unk18, 5);
-    SetI(st.sprite9dc->unk1c, 2);
-    SetF(st.sprite9dc->unk60[2], rc.v[2]);
-    SetI(Bits(st.sprite9dc->unk60[3]), 0);
-    SetI(Bits(st.sprite9dc->unk70[0]), 0);
-    SetI(Bits(st.sprite9dc->unk70[1]), 0);
-    SetI(Bits(st.sprite9dc->unk70[2]), 0);
-    SetI(Bits(st.sprite9dc->unk70[3]), 0);
-    SetI(st.sprite9dc->unk24, 4);
+    FlareRect rc = Live(scene).flareRect;
+    sprite9dc = new Sprite;
+    sprite9dc->texture = loader->Load(env.c_str(), 0x40);
+    SetF(sprite9dc->unk60[0], rc.v[0]);
+    SetI(sprite9dc->unk98, 0xd);
+    SetI(sprite9dc->unk9c, 2);
+    SetF(sprite9dc->unk60[1], rc.v[1]);
+    SetI(sprite9dc->unk18, 5);
+    SetI(sprite9dc->unk1c, 2);
+    SetF(sprite9dc->unk60[2], rc.v[2]);
+    SetI(Bits(sprite9dc->unk60[3]), 0);
+    SetI(Bits(sprite9dc->unk70[0]), 0);
+    SetI(Bits(sprite9dc->unk70[1]), 0);
+    SetI(Bits(sprite9dc->unk70[2]), 0);
+    SetI(Bits(sprite9dc->unk70[3]), 0);
+    SetI(sprite9dc->unk24, 4);
     Sprite* b = new Sprite;
-    b->texture = st.sprite9dc->texture;
+    b->texture = sprite9dc->texture;
     SetF(b->unk60[0], rc.v[0]);
     SetI(b->unk98, 0xd);
     SetI(b->unk9c, 2);
@@ -1822,40 +1834,40 @@ void SceneSetup::FUN_004137c0(const FlareString& dir)
     SetI(b->unk1c, 6);
     SetI(Bits(b->unk60[3]), 0);
     SetF(b->unk60[2], rc.v[2]);
-    st.sprite9e0 = b;
+    sprite9e0 = b;
     SetI(Bits(b->unk70[0]), 0);
     SetI(Bits(b->unk70[1]), 0);
     SetI(Bits(b->unk70[2]), 0);
     SetI(Bits(b->unk70[3]), 0);
     SetI(b->unk24, 4);
-    st.sprite6b4.unk60[0] = 0;
-    st.sprite6b4.unk60[1] = 0;
-    st.sprite6b4.unk60[2] = 0;
-    st.sprite6b4.unk60[3] = 0;
-    st.sprite788.unkb8 = -1;
-    st.sprite6b4.unk70[0] = 0;
-    st.sprite6b4.unk70[1] = 0;
-    st.sprite6b4.unk70[2] = 0;
-    st.sprite6b4.unk70[3] = 0;
-    st.sprite788.unk60[0] = 0;
-    st.sprite788.unk60[1] = 0;
-    st.sprite788.unk60[2] = 0;
-    st.sprite788.unk60[3] = 0;
-    st.sprite6b4.unk18 = 2;
-    st.sprite6b4.unk1c = 2;
-    st.sprite6b4.unk9c = 2;
-    st.sprite6b4.unk3c = 1;
-    st.sprite6b4.unk98 = 0xb;
-    st.sprite788.unk18 = 2;
-    st.sprite788.unk1c = 2;
-    st.sprite788.unk98 = 0xb;
-    st.sprite788.unk70[0] = 0;
-    st.sprite6b4.unkb8 = -1;
-    st.sprite788.unk70[1] = 0;
-    st.sprite788.unk70[2] = 0;
-    st.sprite788.unk70[3] = 0;
-    st.sprite788.unk9c = 2;
-    st.sprite788.unk3c = 1;
+    sprite6b4.unk60[0] = 0;
+    sprite6b4.unk60[1] = 0;
+    sprite6b4.unk60[2] = 0;
+    sprite6b4.unk60[3] = 0;
+    sprite788.unkb8 = -1;
+    sprite6b4.unk70[0] = 0;
+    sprite6b4.unk70[1] = 0;
+    sprite6b4.unk70[2] = 0;
+    sprite6b4.unk70[3] = 0;
+    sprite788.unk60[0] = 0;
+    sprite788.unk60[1] = 0;
+    sprite788.unk60[2] = 0;
+    sprite788.unk60[3] = 0;
+    sprite6b4.unk18 = 2;
+    sprite6b4.unk1c = 2;
+    sprite6b4.unk9c = 2;
+    sprite6b4.unk3c = 1;
+    sprite6b4.unk98 = 0xb;
+    sprite788.unk18 = 2;
+    sprite788.unk1c = 2;
+    sprite788.unk98 = 0xb;
+    sprite788.unk70[0] = 0;
+    sprite6b4.unkb8 = -1;
+    sprite788.unk70[1] = 0;
+    sprite788.unk70[2] = 0;
+    sprite788.unk70[3] = 0;
+    sprite788.unk9c = 2;
+    sprite788.unk3c = 1;
 #undef loader
 }
 

@@ -1682,8 +1682,13 @@ public:
     BYTE unk1dd[3];
     int reset;                         // 0x1e0: restart the smoothing (ctor 1)
     int autoZone;                      // 0x1e4: automatic zone-driven camera selection
+    // 2026-12-15 (iteration 234): the camera zones are ZoneInfo (include/unk_414750.h; Stage::FindCameraZone 0x414870 returns them). Old lines:
+#if 0
     void* zone;                        // 0x1e8: current camera zone (Stage::0x414870)
     void* prevZone;                    // 0x1ec: candidate zone
+#endif
+    struct ZoneInfo* zone;             // 0x1e8: current camera zone (Stage::FindCameraZone 0x414870)
+    struct ZoneInfo* prevZone;         // 0x1ec: candidate zone
     // Note (G2, FUN_00456b10): the camera step uses +0x1f0 as the look-at target and +0x1fc as the camera position, the
     // reverse of the names below; the names are kept because the other functions only copy the pair around.
     Vec3 eye;                          // 0x1f0: eye output (empty destructors: EH states 1-4 of the constructor)

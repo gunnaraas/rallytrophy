@@ -73,8 +73,10 @@ TmpString FlarePath(const char* prefix, const FlareString& name); // 0x408fd0: o
 
 TmpString MissingText2(const FlareString& prefix, const char* name); // 0x409130
 
+#if 0 // 2026-12-15 (iteration 234): SceneSetup is the Stage (Stage::InitEnvironment, include/stage.h)
 class SceneSetup {
 public:
     void FUN_004137c0(const FlareString& dir); // 0x4137c0 (thiscall, ret 4)
 };
+#endif
 #endif

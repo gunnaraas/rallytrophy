@@ -4,6 +4,9 @@
 // include/unk_4563e0.h.
 // Work groups: G1/G1b (statics, 0x456490-0x4569e0), G2 (0x456b10; helpers G2_), G3 (0x4578c0, 0x457b10, 0x458150, module
 // end; helpers G3).
+// 2026-12-15 (iteration 234): the full Stage first (Stage::FindCameraZone / CollectInSphere; the G1_Stage / G2_Grid views are retired).
+#include "unk_4843e0.h"   // before rallytrophy.h (stage.h includes it): the full NetSession
+#include "stage.h"
 #include "nullstr.h"
 #include <string>
 #include "unk_45e480.h"
@@ -47,6 +50,8 @@ struct G1_Car {
     void SetCockpit(int cockpit);      // 0x4691e0
 };
 #endif
+// 2026-12-15 (iteration 234): G1_Zone is ZoneInfo (include/unk_414750.h, value at 0x130) and G1_Stage::FindZone is Stage::FindCameraZone. Old text:
+#if 0
 // The Stage's camera-zone lookup (the zone object has the value copied into the view at +0x130).
 struct G1_Zone {
     BYTE unk0[0x130];
@@ -55,6 +60,7 @@ struct G1_Zone {
 struct G1_Stage {
     G1_Zone* FindZone(const Vec3* position); // 0x414870
 };
+#endif
 
 // The std::vector<Car*> of the ViewManager as the constructor expands vector::reserve inline: _Construct (0x403140)
 // stays a call.
@@ -267,7 +273,7 @@ void ViewManager::UpdateZone()
     if (autoZone) {
         CarBody* body = target->body;
         Vec3 position(body->position);
-        G1_Zone* z = ((G1_Stage*)stage)->FindZone(&position);
+        ZoneInfo* z = stage->FindCameraZone(&position.x);
         if (z != zone) {
             if (z != prevZone) {
                 zoneCount = 0;
@@ -357,6 +363,8 @@ inline void G2_CopyCorner(float* corner, const Vec3& v)
     corner[1] = v.y;
     corner[2] = v.z;
 }
+// 2026-12-15 (iteration 234): G2_Grid is the Stage (G2_View::stage is ViewManager::stage; CollectNear is Stage::CollectInSphere). Old text:
+#if 0
 class G2_Grid {
 public:
 #if 0 // 2026-12-15 (iteration 233): TriCollector
@@ -364,6 +372,7 @@ public:
 #endif
     void CollectNear(TriCollector* out, G2_Sphere* sphere); // 0x411520
 };
+#endif
 
 // 2026-12-15 (iteration 233): G2_Trace is TriCollector (include/unk_418570.h; Erase / Cast are TriVector::Erase and TriCollector::Cast). Old text:
 #if 0
@@ -409,7 +418,10 @@ public:
     float dt;                          // 0x1c4
     BYTE unk1c8[4];
     G2_Car* car;                       // 0x1cc
+#if 0 // 2026-12-15 (iteration 234): the Stage
     G2_Grid* stage;                    // 0x1d0
+#endif
+    Stage* stage;                      // 0x1d0
     int view;                          // 0x1d4
     BYTE unk1d8[0x1e0 - 0x1d8];
     int flag1e0;                       // 0x1e0
@@ -687,7 +699,7 @@ void ViewManager::FUN_00456b10(float dt)
             G2_CopyCorner(trace->mx, hi);
             trace->limit = 0x11;
             V->trace.sphere = &sph;
-            V->stage->CollectNear(trace, &sph);
+            V->stage->CollectInSphere(trace, (S414Sphere*)&sph);   // 2026-12-15 (iteration 234): G2_Sphere (SceneSphere with the local's EH state) is the query sphere S414Sphere
             float t = trace->Cast(0.1f, &p0.x, &d.x, 0, 0);
             if (t < 0.999f) {
                 Vec3 hit(p0);

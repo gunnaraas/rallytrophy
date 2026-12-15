@@ -7,6 +7,12 @@
 #include "unk_468c40.h"
 #include "unk_418570.h" // 2026-12-15 (iteration 233): TriCollector / TriMesh (RaceScene::CollectNearPoint / CollectInSphere)
 
+// 2026-12-15 (iteration 234): RaceScene is the Stage (include/stage.h; its methods are Stage members in src/unk_411170.cpp). Its member
+// views are retired with it: S6Sky = Sky (unk_4758b0.h), S6Device = RaceDeviceSlots, S6Object = SceneNode (Stage::obj18), S6Hook =
+// WeatherEffect (Stage::obj6b0), S6View = ViewManager, S6Handle = MeshSet (Stage::owned13a4, `owner` at +0xc), S6Ctx = DrawContext,
+// S6Pos / S6Sphere = S414Sphere (unk_414330.h), S6Elem = U40A850Prop (unk_40a850.h). S6Item / S6Inner / S6Cell stay (views of the cell's
+// collision item, TimedLists and StageLoader; see NOTES iteration 234). Old text:
+#if 0
 class SkyDevice;
 class Camera;
 class SkyWorld;
@@ -14,8 +20,12 @@ struct S6Sky {                                 // the sky at scene+0x6ac
     void Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt); // 0x475eb0
     void Render(SkyDevice* device, Camera* camera);                         // 0x475c00
 };
+#endif
+#if 0 // 2026-12-15 (iteration 234): U40A850Prop::Fn 0x40a850 (include/unk_40a850.h; Stage::StepElements)
 struct S6Elem { void Fn(int a); };            // original: FUN_0040a850
+#endif
 
+#if 0 // 2026-12-15 (iteration 234): RaceScene member views, retired (see above)
 // Device with a vtable; only the used slots are real (0x80, 0x84, 0xa8, 0xcc).
 class S6Device {
 public:
@@ -71,6 +81,7 @@ struct S6View {                               // draw context / view
 
 struct S6Handle { BYTE unk0[0xc]; int value; };   // object at scene+0x13a4
 
+#endif
 // 2026-12-15 (iteration 233): the first word is the item's collision mesh (passed to TriCollector::Gather 0x418a70). Old line:
 #if 0
 struct S6Item { int id; int pad[6]; float x; float y; float z; float r; };   // x at 0x1c, r at 0x28
@@ -84,17 +95,22 @@ struct S6Inner {
     // fakematch: volatile re-read keeps the original's indexed reload instead of a strength-reduced pointer walk
     S6Item* Item(int i) { return (*(S6Item** volatile*)&first)[i]; }
 };
+#if 0 // 2026-12-15 (iteration 234): the cell is StageLoader (Stage::Cell 0x411080); S6Inner is the view of its TimedLists (lists.c at +0x20)
 struct S6Cell {
     BYTE unk0[0xc];
     S6Inner in;
 };
+#endif
+#if 0 // 2026-12-15 (iteration 234): S414Sphere (unk_414330.h), Contains 0x414370
 struct S6Pos { float x, y, z, r; int Near(float* center, float radius); }; // original: FUN_00414370
 typedef S6Pos S6Sphere;
+#endif
 // 2026-12-15 (iteration 233): S6Collector is TriCollector (include/unk_418570.h); its Add is TriCollector::Gather. Old line:
 #if 0
 struct S6Collector { void Add(int id); };     // original: FUN_00418a70
 #endif
 
+#if 0 // 2026-12-15 (iteration 234): RaceScene is the Stage (see above)
 class RaceScene {
 public:
     void CollectVisible(float* view, struct S6Ctx* ctx);
@@ -130,4 +146,5 @@ public:
     S6Handle* handle;                         // 0x13a4
 };
 struct S6Ctx : GrowArray {};              // draw context: growable array at +0x124
+#endif
 #endif
