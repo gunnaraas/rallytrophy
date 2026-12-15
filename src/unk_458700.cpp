@@ -72,8 +72,8 @@ CarInput::~CarInput()
 // FUNCTION: RALLYTROPHY 0x458880
 void CarInput::Reset()
 {
-    FUN_004588d0();
-    FUN_00458940();
+    StopEffects();
+    ClearOneShots();
     steerAnalog = 0;
     throttleAnalog = 0;
     brakeAnalog = 0;
@@ -96,7 +96,7 @@ void CarInput::Reset()
 }
 
 // FUNCTION: RALLYTROPHY 0x4588d0
-void CarInput::FUN_004588d0()
+void CarInput::StopEffects()
 {
     if (effect70) {
         effect70->SetParameters(0, 0, 0);
@@ -116,7 +116,7 @@ void CarInput::FUN_004588d0()
 }
 
 // FUNCTION: RALLYTROPHY 0x458940
-void CarInput::FUN_00458940()
+void CarInput::ClearOneShots()
 {
     button28 = 0;
     cameraButton = 0;
@@ -145,41 +145,41 @@ void CarInput::SetBrake(float value)
 }
 
 // FUNCTION: RALLYTROPHY 0x4589b0
-void CarInput::FUN_004589b0(int pressed)
+void CarInput::SetSteerLeft(int pressed)
 {
     steerAnalog = 0;
     steerLeft = pressed;
 }
 
 // FUNCTION: RALLYTROPHY 0x4589d0
-void CarInput::FUN_004589d0(int pressed)
+void CarInput::SetSteerRight(int pressed)
 {
     steerAnalog = 0;
     steerRight = pressed;
 }
 
 // FUNCTION: RALLYTROPHY 0x4589f0
-void CarInput::FUN_004589f0(int pressed)
+void CarInput::SetThrottleDigital(int pressed)
 {
     throttleAnalog = 0;
     throttleDigital = pressed;
 }
 
 // FUNCTION: RALLYTROPHY 0x458a10
-void CarInput::FUN_00458a10(int pressed)
+void CarInput::SetBrakeDigital(int pressed)
 {
     brakeAnalog = 0;
     brakeDigital = pressed;
 }
 
 // FUNCTION: RALLYTROPHY 0x458a30
-void CarInput::FUN_00458a30(int pressed)
+void CarInput::SetHandbrake(int pressed)
 {
     handbrakeDigital = pressed;
 }
 
 // FUNCTION: RALLYTROPHY 0x458a40
-void CarInput::FUN_00458a40(int pressed)
+void CarInput::SetReverse(int pressed)
 {
     button24 = pressed;
 }
@@ -191,13 +191,13 @@ void CarInput::FUN_00458a50()
 }
 
 // FUNCTION: RALLYTROPHY 0x458a60
-void CarInput::FUN_00458a60()
+void CarInput::RequestCameraChange()
 {
     cameraButton = 1;
 }
 
 // FUNCTION: RALLYTROPHY 0x458a70
-void CarInput::FUN_00458a70()
+void CarInput::ToggleMirror()
 {
     DAT_00501308 = !DAT_00501308;
 }
@@ -209,19 +209,19 @@ void CarInput::FUN_00458a90()
 }
 
 // FUNCTION: RALLYTROPHY 0x458aa0
-void CarInput::FUN_00458aa0()
+void CarInput::ToggleGauges()
 {
     DAT_00501310 ^= 1;
 }
 
 // FUNCTION: RALLYTROPHY 0x458ab0
-void CarInput::FUN_00458ab0()
+void CarInput::RequestReset()
 {
     resetButton = 1;
 }
 
 // FUNCTION: RALLYTROPHY 0x458ac0
-void CarInput::FUN_00458ac0(int delta)
+void CarInput::StepFollowedPlayer(int delta)
 {
     step += delta;
 }
@@ -322,7 +322,7 @@ inline int FloatToInt(float f)
 // register
 // choice (car leaves ebx); use plain `timerA -= dtMs; timerB -= dtMs;` with the bools in-block.
 // History: analysis/history/unk_458700.md
-void CarInput::FUN_00458b30(Car* carPtr, int dtMs, int flag)
+void CarInput::Update(Car* carPtr, int dtMs, int flag)
 {
 IC_Car* car = (IC_Car*)carPtr;
     float dt = dtMs * 0.001f;
@@ -501,26 +501,26 @@ IC_Car* car = (IC_Car*)carPtr;
     float th = throttle;
     float hb = handbrake;
     car->throttle = th;
-    ((Car*)car)->FUN_0045da60(brake);
+    ((Car*)car)->SetBrake(brake);
     car->handbrake = hb;
     if (flag == 0) {
         if (unk0) {
-            FUN_004590d0(carPtr, dt);
+            ShiftGears(carPtr, dt);
         } else {
-            FUN_004591c0(carPtr, dt);
+            ApplyGearRequests(carPtr, dt);
         }
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x4590b0
-void Car::FUN_004590b0()
+void Car::ShiftToSelectedGear()
 {
     IC_Car* car = (IC_Car*)this;
     car->drive.ShiftTo(car->drive.SelectGear());
 }
 
 // FUNCTION: RALLYTROPHY 0x4590d0
-void CarInput::FUN_004590d0(Car* carPtr, float dt)
+void CarInput::ShiftGears(Car* carPtr, float dt)
 {
     IC_Car* car = (IC_Car*)carPtr;
     shiftTimerUp = shiftTimerUp - dt;
@@ -559,7 +559,7 @@ void CarInput::FUN_004590d0(Car* carPtr, float dt)
 }
 
 // FUNCTION: RALLYTROPHY 0x4591c0
-void CarInput::FUN_004591c0(Car* carPtr, float dt)
+void CarInput::ApplyGearRequests(Car* carPtr, float dt)
 {
     IC_Car* car = (IC_Car*)carPtr;
     if (step != 0) {

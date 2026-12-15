@@ -217,7 +217,7 @@ void Car::Draw459270(ViewManager* view, DrawContext* context)
         ((RaceDeviceSlots*)DAT_0056b0ac)->SetRenderState(0xd, 0);
         s_context.FUN_004b7c80((RaceDeviceSlots*)DAT_0056b0ac, (ViewManager*)&lv);
         if (((EnvDevice*)DAT_0056b0ac)->BeginScene()) {
-            stage->FUN_00411350((RaceDeviceSlots*)DAT_0056b0ac, (ViewManager*)&lv);
+            stage->RenderSky((RaceDeviceSlots*)DAT_0056b0ac, (ViewManager*)&lv);
             s_context.FUN_004b8160((RaceDeviceSlots*)DAT_0056b0ac, (ViewManager*)&lv);
             ((EnvDevice*)DAT_0056b0ac)->EndScene();
         }

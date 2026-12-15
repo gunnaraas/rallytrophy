@@ -91,7 +91,7 @@ inline void SetProjection(RaceDeviceSlots* device, float fov, float nearPlane, f
 // caller's `view` matrix and projection.
 // Evaluating eye height through body->m0[17] before declaring the matrix alias reproduces the target's in-place
 // `add eax,0x60` schedule. Exact 645-byte match, 47 relocations.
-void Car::FUN_00464c10(ViewManager* view)
+void Car::SetupMirrorCamera(ViewManager* view)
 {
     MirrorCar* car = (MirrorCar*)this;
     s_view.fov = 1.5707964f;
@@ -151,7 +151,7 @@ int MirrorCar::CanSee(MirrorObject* object)
 // Reuse the member expression for eye height before declaring the matrix pointer to get the in-place `add
 // eax,0x60` schedule.
 // History: analysis/history/unk_464ab0.md
-void Car::FUN_00464ef0(float dt)
+void Car::DrawMirror(float dt)
 {
     MirrorCar* car = (MirrorCar*)this;
     if (!DAT_00501308) {
@@ -220,12 +220,12 @@ void Car::FUN_00464ef0(float dt)
     SetProjection((RaceDeviceSlots*)DAT_0056b0ac, s_view.fov, s_view.nearPlane, s_view.farPlane);
     s_context.FUN_004b7c80((RaceDeviceSlots*)DAT_0056b0ac, (ViewManager*)&s_view);
     DAT_00501450->DrawShadowsExcept((int)&s_context, (int)&s_view, (Car*)this);
-    car->stage->FUN_00411350((RaceDeviceSlots*)DAT_0056b0ac, (ViewManager*)&s_view);
+    car->stage->RenderSky((RaceDeviceSlots*)DAT_0056b0ac, (ViewManager*)&s_view);
     s_context.FUN_004b8160((RaceDeviceSlots*)DAT_0056b0ac, (ViewManager*)&s_view);
     DAT_00501450->DrawLightsExcept((int)&s_context, (int)&s_view, (Car*)this);
     device = (RaceDeviceSlots*)DAT_0056b0ac;
     device->SetRenderState(1, 1);
-    DAT_00501450->FUN_00488880((ViewPoint*)&s_view);
+    DAT_00501450->DrawNameTags((ViewPoint*)&s_view);
     device = (RaceDeviceSlots*)DAT_0056b0ac;
     device->Slot32(3);
     car->stage->FUN_00411460((RaceDeviceSlots*)DAT_0056b0ac, (ViewManager*)&s_view, &s_context, 0.0f);

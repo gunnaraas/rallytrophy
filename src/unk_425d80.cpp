@@ -152,7 +152,7 @@ void __fastcall FUN_00425e50(MenuGame* game)
     DAT_0056b0bc->ClearKeys();
     DAT_0056b0ac->SetRenderState(5, 0);
     DAT_0056b0ac->vf42(8);
-    ((GameView*)game)->FUN_00432b30(2, 0);
+    ((GameView*)game)->SwitchMusic(2, 0);
     Timer timer;
     timer.Reset();
     while (FUN_004b69f0(0) && !done) {

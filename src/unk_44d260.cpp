@@ -335,7 +335,7 @@ fail:
         for (int i = 0; i < n; i++) {
             file->Read(&rec, 0x74);
             Player* p = new Player(i + 1, 0);
-            p->FUN_00490fb0(rec.name);
+            p->SetName(rec.name);
             p->unk20 = rec.id;
             strcpy(DAT_00501338[i], rec.name);
             DAT_005013ec[i] = rec.id;
@@ -357,7 +357,7 @@ fail:
         for (int j = remaining; j > 0; j--) {
             file->Read(&rec, 0x74);
             Player* p = new Player((int)"data/AI/ai1.ini");
-            p->FUN_00490fb0(rec.name);
+            p->SetName(rec.name);
             p->unk20 = rec.id;
             p->unk24 = rec.unk28;
             p->unk2c = rec.flags;
@@ -372,7 +372,7 @@ fail:
             p->startSlot = rec.startSlot;
             p->unk1a68 = rec.unk6c;
             p->unk1a64 = rec.unk70;
-            p->FUN_00491130();
+            p->CreateCar();
             race->AddPlayer(p);
         }
     } else {
@@ -385,7 +385,7 @@ fail:
         for (int i = 0; i < n; i++) {
             file->Read(&rec, 0x74);
             Player* p = new Player(i + 1, 0);
-            p->FUN_00490fb0(rec.name);
+            p->SetName(rec.name);
             p->unk20 = rec.id;
             strcpy(DAT_00501338[i], rec.name);
             DAT_005013ec[i] = rec.id;
@@ -405,7 +405,7 @@ fail:
             p->startSlot = rec.startSlot;
             p->unk1a68 = rec.unk6c;
             p->unk1a64 = rec.unk70;
-            p->FUN_00491130();
+            p->CreateCar();
             race->AddPlayer(p);
             Car* car = p->car;
             CarSnapshot* s = &((CarSnapView*)car)->snapshot[2];
@@ -423,12 +423,12 @@ fail:
                 s->buffer[2] = (BYTE*)operator new(s->size[2] * 4);
                 file->Read(s->buffer[2], s->size[2] * 4);
             }
-            car->FUN_0046be50(2);
+            car->RestoreSnapshot(2);
         }
         for (int j = 0; j < remaining; j++) {
             file->Read(&rec, 0x74);
             Player* p = new Player(PLAYER_AI, j + 1);
-            p->FUN_00490fb0(rec.name);
+            p->SetName(rec.name);
             p->unk20 = rec.id;
             p->unk24 = rec.unk28;
             p->unk2c = rec.flags;
@@ -508,7 +508,7 @@ int SlotStore::LoadRelay()
     race->unk28 = rally;
     race->unk2c = stage;
     Player* player = new Player(1, 0);
-    player->FUN_00490fb0(save->body.name);
+    player->SetName(save->body.name);
     int kind = save->body.kind;
     strcpy(DAT_00501338[0], save->body.name);
     player->unk20 = kind;
@@ -516,7 +516,7 @@ int SlotStore::LoadRelay()
     int u8 = save->body.unk8c;
     player->unk24 = u8;
     player->unk2c = save->body.flags & 0xff;
-    player->FUN_00491130();
+    player->CreateCar();
     race->AddPlayer(player);
     if (!(save->body.flags & 1)) {
         DAT_00501460 = 1;
@@ -548,7 +548,7 @@ int SlotStore::LoadRelay()
             memcpy(s->buffer[2], in, s->size[2] * 4);
             in += s->size[2] * 4;
         }
-        car->FUN_0046be50(2);
+        car->RestoreSnapshot(2);
         memcpy(&tmp, in, sizeof(FB3_Stats));
         in += sizeof(FB3_Stats);
         for (int k = 0; k < 10; k++) { int t = tmp.v[k]; player->unk1a28[k] = t; } // the temp keeps VC6 from turning the loop into rep movs

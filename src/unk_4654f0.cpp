@@ -17,7 +17,7 @@ inline int FloatToInt(float f)
 
 // original: FUN_004654f0
 // FUNCTION: RALLYTROPHY 0x4654f0
-void Car::FUN_004654f0(int mode)
+void Car::SetReplayMode(int mode)
 {
     CarReplayView* v = (CarReplayView*)this;
     if (v->mode)
@@ -28,13 +28,13 @@ void Car::FUN_004654f0(int mode)
 }
 
 // FUNCTION: RALLYTROPHY 0x465530
-void Car::FUN_00465530(const char* name)
+void Car::LoadReplay(const char* name)
 {
     ((CarReplayView*)this)->recorder.Load(name);
 }
 
 // FUNCTION: RALLYTROPHY 0x465550
-void Car::FUN_00465550(const char* name)
+void Car::SaveReplay(const char* name)
 {
     ((CarReplayView*)this)->recorder.Save(name);
 }
@@ -206,11 +206,11 @@ static __forceinline void CopyVector(float* to, const float* from)
 // the 13 body dwords are in plain packet order (rotation words through local `b`, position/velocities through
 // V->body).
 // History: analysis/history/unk_4654f0.md
-void Car::FUN_004658a0(PlayerSample* packet)
+void Car::SetState(PlayerSample* packet)
 {
     CarStateData* state = (CarStateData*)packet;
     V->throttle = ByteToUnitF(state->throttle);
-    FUN_0045da60(ByteToUnitF(state->brake));
+    SetBrake(ByteToUnitF(state->brake));
     Controls(V)->clutch = ByteToUnitF(state->clutch);
     Drive(V)->handbrake = ByteToUnitF(state->handbrake);
     Controls(V)->steerSet = 1;
@@ -242,7 +242,7 @@ void Car::FUN_004658a0(PlayerSample* packet)
         V->spring[i].load = (float)state->load[i] * 0.003921569f;
         V->spring[i].travel = V->wheel[i].topY - V->wheel[i].pos[1];
     }
-    FUN_004581f0();
+    CollectNearbyGeometry();
     float t = V->rideA * 0.45f;
     for (i = 0; i < 4; i++) {
         StateWheel* w = &V->wheel[i];
@@ -302,7 +302,7 @@ static unsigned char ClampScale(float v, float scale, int lo, int hi)
 
 // original: FUN_00465d80 (declared with CarSetup*, really the wear packet)
 // FUNCTION: RALLYTROPHY 0x465d80
-void Car::FUN_00465d80(CarSetup* setup)
+void Car::SetState2(CarSetup* setup)
 {
     CarWearData* state = (CarWearData*)setup;
     CarStateView* v = (CarStateView*)this;

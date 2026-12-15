@@ -3607,3 +3607,102 @@ Stage member type conflicts of iterations 191/192 resolved with the real classes
 - Stand-ins SSky and SAiPath are now unused in stage.h (kept as comment-carrying declarations); SVirtual still types objs28/38/134/144.
 - Merge review (iteration 193): both accepted. The stand-ins left unused (SSky, SAiPath in stage.h; StAiPath in
   unk_40c9b0.h) are now comment lines naming their addresses and replacements.
+
+## Iteration 194 (names: Car/CarInput/Player) - 2026-12-15
+
+Member functions named by address got names from their strings, fields, callers and the range docs. Renames only (declaration, definition, calls, the SYMBOL marker of SetSuspensionPreset and the /alternatename of GetAiPath); comment lines are unchanged. Left as FUN_ for thin evidence: Player 0x491350/0x4913e0/0x491410/0x491430/0x491450 (reset/save-restore of unk1a50..unk1a68, direction unknown), CarInput 0x458a50 (button28 has no reader), 0x458a90 (DAT_0050130c has no reader), 0x458ad0 (replay restart), Car 0x469630 (shadow casters plus environment map, no single role).
+
+| class | address | name | evidence |
+|---|---|---|---|
+| CarInput | 0x458b30 | Update | FFB decay of +0x68, drives the four ForceEffects every 100 ms, calls the gear-shift path (range doc 0x458b30) |
+| CarInput | 0x4588d0 | StopEffects | SetParameters(0,0,0) on the four effects, feedback and timers cleared |
+| CarInput | 0x458940 | ClearOneShots | zeroes button28/cameraButton/resetButton; called every frame before Update |
+| CarInput | 0x4589b0 / 0x4589d0 | SetSteerLeft / SetSteerRight | Poll cases 6/7 (action names 0xa9/0xad), steerLeft/steerRight; DigitalSteering calls both |
+| CarInput | 0x4589f0 / 0x458a10 | SetThrottleDigital / SetBrakeDigital | Poll cases 4/5, throttleDigital/brakeDigital, mirror the analog SetThrottle/SetBrake |
+| CarInput | 0x458a30 | SetHandbrake | Poll case 8, handbrakeDigital read by Update |
+| CarInput | 0x458a40 | SetReverse | Poll case 15, button24 read only by ShiftGears: shifts to gear -1 below speed^2 100 |
+| CarInput | 0x458a60 | RequestCameraChange | cameraButton consumed by the race loop: cycles DAT_00501328 over the six camera presets |
+| CarInput | 0x458ab0 | RequestReset | resetButton consumed by the race loop: Slot13 reset if the car is nearly still |
+| CarInput | 0x458a70 / 0x458aa0 | ToggleMirror / ToggleGauges | flip DAT_00501308 (read by the rear-view mirror code) / DAT_00501310 (read by DrawGauges) |
+| CarInput | 0x458ac0 | StepFollowedPlayer | adds +-1 to `step`, which the race loop adds to m_followed |
+| CarInput | 0x4590d0 / 0x4591c0 | ShiftGears / ApplyGearRequests | auto gear choice with 1.4 s up/down timers (human) / replay ShiftBy(step)+ShiftTo(gearRequest) |
+| Player | 0x490fb0 | SetName | strcpy into name; callers pass profile/record names |
+| Player | 0x491110 | SetRetired | sets flagged/flagTime (-60000 when cleared); callers pass retire=1 with the race time |
+| Player | 0x491130 | CreateCar | new AIDriver + new Car(setup, ...) stored in car, car->player = this |
+| Player | 0x4912a0 / 0x491370 | ResetRaceState / ResetStageTimes | lock, clear sample rings and car state, flagTime=-60000 / clear split table (60000 steps) |
+| Player | 0x491df0 / 0x491e10 | UpdateAI / GetAiPath | forwards to AIDriver::FUN_0049c020 / returns car->sub->aiPath |
+| Player | 0x491f70 | GetStageTime | (&stageTimes)[unk1a50]; results table sorts and formats players by it |
+| Player | 0x491620 / 0x491490 | QueueSample / HandleMessage | queues a type-0 sample into the pending ring / one network message, returns its length (existing comments) |
+| Player | 0x4916a0 / 0x491950 | ApplyReceivedSamples / InterpolateInput | takes the received samples over and steps the car to `time` / interpolates the two samples around t into the car inputs |
+| Player | 0x491e20 | SimulateStageTimes | per-split times of an AI opponent from the skill table with rand() error (existing comment) |
+| Car | 0x4670c0 / 0x4672c0 / 0x467440 | StartSounds / StopSounds / UpdateSounds | range-4666a0.md: Play+AddSource loops / Stop+RemoveSource / per-frame pitch and volume |
+| Car | 0x464530 | AttachStage | stores the stage, light level, skid textures, wetness and emitter textures |
+| Car | 0x464800 | ResetState | zeroes skid marks, history rings, messages (messageTime -60000); called from Player::ResetRaceState |
+| Car | 0x4654f0 / 0x465530 / 0x465550 | SetReplayMode / LoadReplay / SaveReplay | range-4649f0.md (recorder.Start / Load / Save) |
+| Car | 0x4658a0 / 0x465d80 | SetState / SetState2 | apply a CarState / CarState2 packet (GetState/GetState2 are their existing counterparts) |
+| Car | 0x452b20 | UpdatePointVelocities | body->FUN_004204f0 (point velocity) of four body points into point0..3 |
+| Car | 0x452eb0 | UpdateSpringPoints | body-frame accelerations of the spring points and the two SpringFollower updates (range doc) |
+| Car | 0x453940 / 0x454d10 | UpdateVisuals / UpdateDriverTilt | wipers, flaps, driver, lamps (own comment) / tilt of driver parts from the acceleration (header comment) |
+| Car | 0x46bc90 / 0x46be50 | SaveSnapshot / RestoreSnapshot | copy setup, damage, wheels, lamps, meshes into snapshot[slot] / back via the five setters |
+| Car | 0x4590b0 | ShiftToSelectedGear | drive.ShiftTo(drive.SelectGear()) |
+| Car | 0x4581f0 / 0x458590 / 0x458690 | CollectNearbyGeometry / CollideWithCar / ApplyCarCollisions | stage->Collect over the body's box sphere / box test of two cars counts hits / applies counted hits to the body |
+| Car | 0x4697c0 / 0x4699d0 / 0x469a00 | UpdateLighting / UpdateShadowTarget / RenderShadow | ambient colour into part nodes / shadowTarget.Update / shadow->Render |
+| Car | 0x469e20 / 0x469ea0 | ClearPartPositions / UpdateSurfaceMix | range doc / per-wheel dust-surface mix weights accumulated and normalised |
+| Car | 0x46a200 / 0x46a850 | DrawGauges / FlushMessageQueue | gauge needle textures (DAT_00501310) / queue.Flush(time) |
+| Car | 0x4688f0 / 0x468980 | RespawnAtCheckpoint / RespawnAtIndex | range-46a8a0 doc: checkpoint +-delta / Checkpoint idx, both call PlaceAt |
+| Car | 0x468720 / 0x4689b0 | DetectStuck / UpdateCheckpoints | stuckState/stuckTime thresholds then RaceMode::Slot13 / checkpoint plane test, passed++, player times |
+| Car | 0x468bd0 / 0x468c00 | EnableTyreTracks / DisableTyreTracks | tracks=1 + trail Expire / tracks=0 |
+| Car | 0x464c10 / 0x464ef0 | SetupMirrorCamera / DrawMirror | rear-view mirror camera / second scene pass (range doc F1) |
+| Car | 0x468c40 / 0x468c70 / 0x4693a0 / 0x4695c0 | ReloadTextures / BuildVisibleParts / SetMaterialMode / SetBodyAlpha | texture Upload+Reload / hide bits on parts / live vs saved materials / alpha fade*0.75 |
+| Car | 0x45a850 / 0x45a890 | RepairAll / RepairBody | range doc and header comment |
+| Car | 0x45b2c0 / 0x45b390 / 0x45b900 | BeginFrame / EndFrame / Update | timing setup, accumulator zeroing / acceleration, emitters / step (range docs) |
+| Car | 0x45cc30 / 0x45da60 | PlaceAt / SetBrake | places at a StartPosition then 100 PhysicsStep(0.01) settle steps / brake = forceBrake ? 1 : a |
+| Car | 0x465e90 / 0x466500 / 0x466520 / 0x466590 / 0x466610 | LoadTyreDynamics / SetGearingPreset / SetSuspensionPreset / SetBalancePreset / SetSteeringPreset | tire<N>dynamics.ini load (data/global/dynamics) and the four preset setters, value[0..4] (range-4649f0.md) |
+
+## Iteration 194 (names: RaceMode/Game/AI/RaceScene/StageSounds/GameView/G9_Game) - 2026-12-15
+
+Member functions named by address now carry names from their bodies, callers and strings. Code, declarations and
+calls only; comment lines (history quoting the old FUN_ names) are unchanged. Left as FUN_ for thin evidence:
+RaceScene 0x411170 (visible-set pass, role unclear), 0x411460 (one virtual hook call), StageSounds 0x4161c0-0x416220
+(index accessors with no caller), RaceMode 0x486f80 (message id 0x118 unknown), 0x48cca0 (message screen, trigger
+unclear), G9_Game 0x434dd0/0x434df0 (menu entries not identified), AIDriver 0x49c100, 0x49d060, 0x49d720, 0x49d950,
+0x49d970, 0x49e3d0, 0x49f1f0, 0x49f400, 0x4a0420, 0x4a0e60, 0x4a1050.
+
+| Address | Name | Evidence |
+|---|---|---|
+| RaceScene 0x411260 / 0x4112a0 / 0x4112e0 | SyncElements / SetRace / StepElements | loops over elems calling Sync() then Finish(); Set58(race, this); Fn(step) |
+| 0x411320 | ReloadModels | modelRoot.Reload + modelTextures.Upload; caller RaceMode reload after device restore |
+| 0x411350 / 0x411490 | RenderSky / UpdateSky | far plane 3000, renders sky object then sky->Render; sky->Update(dt) |
+| 0x4114c0 / 0x411520 | CollectNearPoint / CollectInSphere | grid cell items added to the collector when near the point / inside the sphere |
+| StageSounds 0x416010 / 0x416050 / 0x4160c0 | PlayAll / StopAll / UpdateAmbient | Play/Stop of ambientTrack and all point sources; ambient timer with random min/max time and volume |
+| GameView 0x452380 / 0x452470 | UnlockCarsForRank / UnlockCarsForRankEach | MarkCarUnlocked(car) by finishing rank (1/2/3 vs 1/3/6 per difficulty DAT_0050132c); callers: single local player vs loop over local players |
+| RaceMode 0x48f500 | ResetFlaggedPlayers | flagged 5 s, no car contact: player->FUN_00491110(0,0) |
+| 0x486130 / 0x486200 / 0x486650 | AttachStage / StopRecorders / ReloadModels | Car::FUN_00464530(stage) per car; Car recorder mode 0 (Stop); stage and car model reload with the device |
+| 0x48e720 / 0x48e770 / 0x48e7b0 | StartSounds / StopSounds / UpdateSounds | per car: sources Play / Stop / Car::UpdateSounds(dt); callers at race start, end, draw |
+| 0x48e4c0 | DrawCursor | MouseCursor.tga quad at the mouse point |
+| 0x48e840 / 0x48e9b0 / 0x48eb20 / 0x48ecf0 / 0x48ee00 | DrawSliderLeft / DrawSliderRight / DrawSliderBar / DrawSlider / AdjustVolume | glyph cells and bar scaled by n (0..100) composed by 0x48ecf0; 0x48ee00 clamps 0..100 with a sound |
+| 0x487200 / 0x4873b0 | DrawBars / DrawBarsLeft | m_bars (onscreenbars.tga) / m_barsLeft quads |
+| 0x488420 | UpdateSplit | 3 s split tracker, SplitDelta against fastest other player |
+| 0x4877a0 / 0x487b50 / 0x487920 | DrawRaceTime / DrawLapCounter / DrawDistance | "%i%i:%i%i:%i%i" time; "N/M" lap text; km or miles text |
+| 0x487560 / 0x488690 / 0x4880f0 | DrawStandings / DrawPlayerStatus / DrawPosition | rank, name, time table; name + status strings; "N/6" |
+| 0x487080 / 0x487e00 / 0x488880 | DrawCarMessage / DrawLapTimes / DrawNameTags | message ids 0x172-0x179 from Car state; record, run, last lap, best lap rows; tags over other cars |
+| 0x4890e0 | WaitingScreen | status line (waiting for players / start), returns ready |
+| 0x4899a0 / 0x48b080 / 0x48b620 / 0x48c7e0 | RallySummary / PointsScreen / ReplayBar / AwardsScreen | state 3 summary; points per rank (DAT_004ff054) + qsort; seven buttons with TAB toggle; text chosen by the awards flags |
+| 0x489300 / 0x48d7f0 | InGameMenu / OptionsMenu | resume/options/restart/quit entries; four volume sliders + back |
+| Game 0x4309b0 / 0x4309d0 | SaveHighscores / Run | records save of highscores.hs; game.ini load, front-end loop, cleanup (called from WinMain) |
+| 0x430eb0 / 0x430f60 / 0x431c50 / 0x431f40 | DeleteTextRenderers / BuildFrontEnd / ReleaseFrontEnd / CreateUiResources | five TextRenderers freed; ImageMainMenu.tga, line sprites, labels; releases screens; MenuItems/pacenotes/Flags/surebox sprites |
+| 0x432e10 / 0x434300 / 0x434e00 | RunMainMenu / RunNetworkGame / LoadMainMenuLayout | returns chosen entry 0..6; loading0.tga + net.StartSession; data/extras/mainmenu.ini rectangles |
+| 0x435430 / 0x4355a0 | DrawCursor / DrawMainLine | cursor quad of sprite1390d8; 512x32 strip of linemain |
+| GameView 0x432a00 / 0x432b30 | GetMenuItems / SwitchMusic | returns menuItems; OpenStream of music set with crossfade |
+| G9_Game 0x434a50 / 0x434ba0 | RunReplays / RunDemo | ReplayMenu Run + RunAttract; data/replay/demo.ini ghost race |
+| AIDriver 0x49ba70 / 0x49bf50 / 0x49bfa0 / 0x49c020 | Reset / ClearTick / UpdateForward / Update | clears state like Init; per-tick accumulators; flat normalised forward; per-tick driver (called by Player) |
+| 0x49c130 | UpdatePathTarget | target point and lateral offset along the path |
+| 0x49d480 / 0x49d4b0 / 0x49d510 / 0x49d560 | SetCarSteering / SetCarPedals / SteerToAxis / FindNearestSegment | write Car steer/throttle/brake; steer / wheel angle clamped -1..1; nearest AI segment index |
+| 0x49f1e0 / 0x49f560 / 0x49f790 / 0x49f7d0 | UpdateStuck / UpdateStuckState / SetSkill / UpdateWander | stuck state 1..4 timers; skill[3] from DAT_00500d78 by difficulty; random wander of the 0x124-0x130 factors |
+| 0x49fee0 / 0x49ffa0 / 0x4a1390 | CheckObstacles / ScanObstacles / BuildObstacleCorners | speed gate then scan; fills obstacles[]; eight world-space box corners |
+
+Verification: see the commit message for the matcher, reloccheck and relocset results.
+- Merge review (iteration 194): both accepted (about 147 member functions named; 34 left FUN_ with reasons). Least
+  certain names, to recheck when better evidence turns up: RaceMode::InGameMenu/PointsScreen/AwardsScreen,
+  AIDriver::UpdatePathTarget, GameView::UnlockCarsForRankEach, Car::UpdateSpringPoints/SetMaterialMode,
+  CarInput::SetReverse/ToggleMirror.

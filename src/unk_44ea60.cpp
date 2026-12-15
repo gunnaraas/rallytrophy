@@ -357,7 +357,7 @@ int SlotMenu::Frame()
                         }
                         if (ok) {
                             strcpy(records[m_selected - 2].name, labels[m_selected].text.c_str());
-                            C_PROFILE->FUN_00490fb0(records[m_selected - 2].name);
+                            C_PROFILE->SetName(records[m_selected - 2].name);
                             C_PROFILE->FUN_0044d260(m_selected - 2);
                             RefreshSlots();
                             editing = 0;
@@ -702,7 +702,7 @@ void SlotMenu::RefreshSlots()
 // original: FUN_00450a70 (thiscall that never reads this; the by-value Color parameter gives EH state 0)
 void SlotMenu::DrawCaret(RenderDevice* device, float x, float y, Color color)
 {
-    void* material = DAT_0056b0c8->FUN_00432a00();
+    void* material = DAT_0056b0c8->GetMenuItems();
     HudPoint uv[4];
     HudPoint pos[4];
     uv[0].x = uv[3].x = 0.25f;

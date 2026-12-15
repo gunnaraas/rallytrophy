@@ -820,7 +820,7 @@ void FUN_004a3ca0(const char* commandLine)
 {
     Game* game = new Game();
     if (DAT_0056b0b8->FUN_004853d0()) {
-        game->FUN_00434300();
+        game->RunNetworkGame();
     } else {
         FUN_004a3e40();
         if (!DAT_0057b9f4) {
@@ -840,7 +840,7 @@ void FUN_004a3ca0(const char* commandLine)
                         delete loading;
                     }
                     if (!DAT_0057b9f4) {
-                        game->FUN_004309d0();
+                        game->Run();
                     }
                 }
             }

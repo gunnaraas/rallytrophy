@@ -159,10 +159,10 @@ void RecPool::Push(Car* car, int clock)
     RecSample* a = (RecSample*)cur;
     CarStateView* v = (CarStateView*)car;
     if (((RecSample*)cur)->state.time == clock) {
-        car->FUN_004658a0((PlayerSample*)a);
+        car->SetState((PlayerSample*)a);
         int tm = a->flagTime;
         if ((float)(clock - tm) < DAT_004e133c)
-            player->FUN_00491110(1, tm);
+            player->SetRetired(1, tm);
     } else if (nx != 0) {
         RecSample* b = (RecSample*)nx;
         float t = (float)(clock - a->state.time);
@@ -171,7 +171,7 @@ void RecPool::Push(Car* car, int clock)
         float s1 = (float)(b->state.steer - 0x80) * DAT_004e1338;
         float steer = (s1 - s0) * t + s0;
         SetControl(v->throttle, Lerp8(t, a->state.throttle, b->state.throttle));
-        car->FUN_0045da60(Lerp8(t, a->state.brake, b->state.brake));
+        car->SetBrake(Lerp8(t, a->state.brake, b->state.brake));
         SetControl(v->clutch, Lerp8(t, a->state.brake, b->state.brake));
         v->steer = steer;
         v->steerSet = 1;
@@ -179,7 +179,7 @@ void RecPool::Push(Car* car, int clock)
         SetControl(v->handbrake, Lerp8(t, a->state.handbrake, b->state.handbrake));
         int tm = a->flagTime;
         if ((float)(clock - tm) < DAT_004e133c)
-            player->FUN_00491110(1, tm);
+            player->SetRetired(1, tm);
     } else {
         cur = 0;
     }

@@ -5,7 +5,7 @@
 #include "unk_452380.h"
 
 // FUNCTION: RALLYTROPHY 0x452380
-int GameView::FUN_00452380(int position, Player* p)
+int GameView::UnlockCarsForRank(int position, Player* p)
 {
     int r = 0;
     switch (DAT_0050132c) {
@@ -52,7 +52,7 @@ int MarkCarUnlocked(int model)
 }
 
 // FUNCTION: RALLYTROPHY 0x452470
-int GameView::FUN_00452470(int position, Player* p)
+int GameView::UnlockCarsForRankEach(int position, Player* p)
 {
     int r = 0;
     switch (DAT_0050132c) {

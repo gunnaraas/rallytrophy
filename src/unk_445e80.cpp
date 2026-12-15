@@ -632,13 +632,13 @@ int ServiceMenu::Run(MenuGame* game, int playerIndex, Car* car)
     m_selected = 0;
     int r = Frame();
     if (r != -1) {
-        car->FUN_00465e90(tune[0]);
-        car->FUN_00466500(tune[1]);
-        car->FUN_00466520(tune[2]);
-        car->FUN_00466590(tune[3]);
-        car->FUN_00466610(tune[4]);
+        car->LoadTyreDynamics(tune[0]);
+        car->SetGearingPreset(tune[1]);
+        car->SetSuspensionPreset(tune[2]);
+        car->SetBalancePreset(tune[3]);
+        car->SetSteeringPreset(tune[4]);
         if (repair[0]) {
-            car->FUN_0045a890();
+            car->RepairBody();
         }
         if (repair[1]) {
             car->ResetZone1();

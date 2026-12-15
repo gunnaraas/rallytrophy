@@ -414,7 +414,7 @@ SoundHolder416000::SoundHolder416000()
 extern int DAT_0050143c;
 
 // FUNCTION: RALLYTROPHY 0x416010
-void StageSounds::FUN_00416010()
+void StageSounds::PlayAll()
 {
     SoundSource* p;
     int n;
@@ -434,7 +434,7 @@ void StageSounds::FUN_00416010()
 }
 
 // FUNCTION: RALLYTROPHY 0x416050
-void StageSounds::FUN_00416050()
+void StageSounds::StopAll()
 {
     if (ambientTrack != 0)
         DAT_0056b0b0->Stop(ambientTrack);
@@ -461,7 +461,7 @@ void StageSounds::FUN_00416050()
 }
 
 // FUNCTION: RALLYTROPHY 0x4160c0
-void StageSounds::FUN_004160c0(int dt)
+void StageSounds::UpdateAmbient(int dt)
 {
     int i = 0;
     int off = 0;

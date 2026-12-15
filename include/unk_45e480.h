@@ -374,13 +374,13 @@ public:
     void FUN_00455ec0(const std::string& dir);                   // 0x455ec0
     void FUN_004560a0(const std::string& dir);                   // 0x4560a0
     void SetCockpit(int cockpit);                                // 0x4691e0
-    void FUN_00465e90(int value);                                // 0x465e90
-    void FUN_00466500(int value);                                // 0x466500
-    void FUN_00466520(int value);                                // 0x466520
-    void FUN_00466590(int value);                                // 0x466590
-    void FUN_00466610(int value);                                // 0x466610
+    void LoadTyreDynamics(int value);                                // 0x465e90
+    void SetGearingPreset(int value);                                // 0x466500
+    void SetSuspensionPreset(int value);                                // 0x466520
+    void SetBalancePreset(int value);                                // 0x466590
+    void SetSteeringPreset(int value);                                // 0x466610
     void FUN_0048e660();                                         // 0x48e660 (empty, folded)
-    void FUN_0045a850();                                         // 0x45a850
+    void RepairAll();                                         // 0x45a850
 
     int setup[5];                      // 0x00: CarSetup values (default 2; +0x8 = 2 set by the ctor)
     BYTE unk14[0x24 - 0x14];

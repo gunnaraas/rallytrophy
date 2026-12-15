@@ -727,31 +727,31 @@ int T_56b0b4::Poll(Controls* controls, int player)
                 break;
             }
             case 6:
-                controls->FUN_004589b0(pressed);
+                controls->SetSteerLeft(pressed);
                 break;
             case 7:
-                controls->FUN_004589d0(pressed);
+                controls->SetSteerRight(pressed);
                 break;
             case 4:
-                controls->FUN_004589f0(pressed);
+                controls->SetThrottleDigital(pressed);
                 break;
             case 5:
-                controls->FUN_00458a10(pressed);
+                controls->SetBrakeDigital(pressed);
                 break;
             case 8:
-                controls->FUN_00458a30(pressed);
+                controls->SetHandbrake(pressed);
                 break;
             case 15:
-                controls->FUN_00458a40(pressed);
+                controls->SetReverse(pressed);
                 break;
             case 13:
                 if (pressed) {
-                    controls->FUN_00458ab0();
+                    controls->RequestReset();
                 }
                 break;
             case 12:
                 if (pressed) {
-                    controls->FUN_00458a60();
+                    controls->RequestCameraChange();
                 }
                 break;
             case 14:
@@ -761,17 +761,17 @@ int T_56b0b4::Poll(Controls* controls, int player)
                 break;
             case 16:
                 if (pressed) {
-                    controls->FUN_00458a70();
+                    controls->ToggleMirror();
                 }
                 break;
             case 10:
                 if (pressed) {
-                    controls->FUN_00458ac0(1);
+                    controls->StepFollowedPlayer(1);
                 }
                 break;
             case 9:
                 if (pressed) {
-                    controls->FUN_00458ac0(-1);
+                    controls->StepFollowedPlayer(-1);
                 }
                 break;
             case 17:
@@ -781,7 +781,7 @@ int T_56b0b4::Poll(Controls* controls, int player)
                 break;
             case 18:
                 if (pressed) {
-                    controls->FUN_00458aa0();
+                    controls->ToggleGauges();
                 }
                 break;
             }
@@ -802,8 +802,8 @@ void T_56b0b4::DigitalSteering(float steering, Controls* controls)
     } else if (steering < -0.1f) {
         left = 1;
     }
-    controls->FUN_004589d0(right);
-    controls->FUN_004589b0(left);
+    controls->SetSteerRight(right);
+    controls->SetSteerLeft(left);
 }
 
 // FUNCTION: RALLYTROPHY 0x497010

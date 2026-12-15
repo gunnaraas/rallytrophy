@@ -580,7 +580,7 @@ void PlayerNameMenu::BuildRects()
 // original: FUN_0043f400 (thiscall that reads only this->game; the by-value Color parameter gives EH state 0)
 void PlayerNameMenu::DrawTextCursor(RenderDevice* device, float x, float y, Color color)
 {
-    void* material = ((GameView*)m_game)->FUN_00432a00();
+    void* material = ((GameView*)m_game)->GetMenuItems();
     HudPoint uv[4];
     HudPoint pos[4];
     uv[0].x = uv[3].x = 0.25f;

@@ -134,21 +134,21 @@ public:
     Checkpoint* FUN_00414fb0(int index);
     Stage(int a, int b, int c, int d);  // 0x40c9b0
     ~Stage();                          // 0x40ebc0
-    void FUN_00411320(int a);
-    void FUN_00411260();
-    void FUN_004112a0(class RaceMode* race);
+    void ReloadModels(int a);
+    void SyncElements();
+    void SetRace(class RaceMode* race);
     void FUN_00416ec0(void* data);     // 0x416ec0
     void FUN_00416ef0(int mode);       // 0x416ef0
     void FUN_00417540(class Player* player, int time, int dt); // 0x417540
     Checkpoint* NearestCheckpoint(Vec3* position, int flag); // nearest checkpoint
-    void FUN_004112e0(int dt);
-    void FUN_004160c0(int dt);         // 0x4160c0: advance the stage by dt ms
-    void FUN_00416010();               // 0x416010: begin the race loop
-    void FUN_00416050();               // 0x416050: end the race loop
+    void StepElements(int dt);
+    void UpdateAmbient(int dt);         // 0x4160c0: advance the stage by dt ms
+    void PlayAll();               // 0x416010: begin the race loop
+    void StopAll();               // 0x416050: end the race loop
     void FUN_00411170(class ViewManager* view, class DrawContext* context); // 0x411170
-    void FUN_00411350(class RaceDeviceSlots* device, class ViewManager* view); // 0x411350
+    void RenderSky(class RaceDeviceSlots* device, class ViewManager* view); // 0x411350
     void FUN_00411460(class RaceDeviceSlots* device, class ViewManager* view, class DrawContext* context, float dt); // 0x411460
-    void FUN_00411490(class RaceDeviceSlots* device, class ViewManager* view, class DrawContext* context, float dt); // 0x411490
+    void UpdateSky(class RaceDeviceSlots* device, class ViewManager* view, class DrawContext* context, float dt); // 0x411490
 
     int unk0;                               // 0x000: track number
     int stageCount;                         // 0x004: stage number

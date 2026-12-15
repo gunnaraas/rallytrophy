@@ -163,7 +163,7 @@ void Car::InitSounds(const std::string& dir)
 void Car::ReleaseSounds()
 {
     CarSoundView* v = (CarSoundView*)this;
-    FUN_004672c0();
+    StopSounds();
     if (DAT_0056b0b0) {
         int i;
         for (i = 0; i < 3; i++) {
@@ -183,7 +183,7 @@ void Car::ReleaseSounds()
 }
 
 // FUNCTION: RALLYTROPHY 0x4670c0
-void Car::FUN_004670c0()
+void Car::StartSounds()
 {
     CarSoundView* v = (CarSoundView*)this;
     int i;
@@ -238,7 +238,7 @@ void Car::FUN_004670c0()
 }
 
 // FUNCTION: RALLYTROPHY 0x4672c0
-void Car::FUN_004672c0()
+void Car::StopSounds()
 {
     CarSoundView* v = (CarSoundView*)this;
     int i;
@@ -375,7 +375,7 @@ inline int FloatToInt(float f)
 // ((y*y + z*z) + x*x as a member, z read before the pointer add), the averages overwrite the sums, the world
 // positions are named engine/exhaust (VC6 breaks their slot tie by name). The TRANSFORM_ADD macros are inline asm.
 // History: analysis/history/unk_4666a0.md
-void Car::FUN_00467440(int dt)
+void Car::UpdateSounds(int dt)
 {
     CarSoundView* v = (CarSoundView*)this;
     int i;

@@ -321,7 +321,7 @@ static __forceinline void Put2x(float* d, const TyreF2& r, const float* k)
 // Put3x has a volatile d[2] store (fakematch); the record and cp are derived from surface[i] inside the loop body,
 // cp = &zStiffness.v[1] gives the +0x18 bias, and __forceinline Put3 / Put3x / Put2y helpers fix the operand orders.
 // History: analysis/history/unk_465e90.md
-void Car::FUN_00465e90(int value)
+void Car::LoadTyreDynamics(int value)
 {
     CarSetupView* v = (CarSetupView*)this;
     unsigned int checksum[5] = { 0x660b, 0xe153, 0x8cb3, 0xb053, 0x080e };
@@ -388,7 +388,7 @@ void Car::FUN_00465e90(int value)
 }
 // original: FUN_00466500
 // FUNCTION: RALLYTROPHY 0x466500
-void Car::FUN_00466500(int value)
+void Car::SetGearingPreset(int value)
 {
     CarSetupView* v = (CarSetupView*)this;
     v->setup.value[1] = value;
@@ -401,13 +401,13 @@ static __forceinline void SetRate(CarSetupView* v, int wheel, float rate)
 }
 
 // FUNCTION: RALLYTROPHY 0x466520
-// SYMBOL: ?FUN_00466520@Car@@QAEXH@Z
+// SYMBOL: ?SetSuspensionPreset@Car@@QAEXH@Z
 // original: FUN_00466520
 // Suspension preset: the four setup-derived values are stored before the four ApplyWheel calls.
 // The rates are `wheel[n].rate` of a typed CarWheelSetup array (stride 0x34) written through a forceinline
 // SetRate(v, n, rate).
 // History: analysis/history/unk_465e90.md
-void Car::FUN_00466520(int value)
+void Car::SetSuspensionPreset(int value)
 {
     CarSetupView* v = (CarSetupView*)this;
     v->setup.value[2] = value;
@@ -423,7 +423,7 @@ void Car::FUN_00466520(int value)
 
 // original: FUN_00466590
 // FUNCTION: RALLYTROPHY 0x466590
-void Car::FUN_00466590(int value)
+void Car::SetBalancePreset(int value)
 {
     CarSetupView* v = (CarSetupView*)this;
     v->setup.value[3] = value;
@@ -448,7 +448,7 @@ void Car::FUN_00466590(int value)
 
 // original: FUN_00466610
 // FUNCTION: RALLYTROPHY 0x466610
-void Car::FUN_00466610(int value)
+void Car::SetSteeringPreset(int value)
 {
     CarSetupView* v = (CarSetupView*)this;
     float scale[5] = { 0.75f, 0.875f, 1.0f, 1.125f, 1.25f };

@@ -52,7 +52,7 @@ void SingleRace::Slot4(int mode)
     frozen = 1;
     held = mode;
     for (i = 0; i < m_players.size(); i++) {
-        m_players[i]->ai->FUN_0049ba70();
+        m_players[i]->ai->Reset();
     }
     if (!mode) {
         unk44 = 0;
@@ -60,12 +60,12 @@ void SingleRace::Slot4(int mode)
     for (i = 0; i < m_players.size(); i++) {
         Car* car = m_players[i]->car;
         car->FUN_0048e660();
-        car->FUN_0045cc30(&m_stage->starts[m_players[i]->startSlot], DAT_0057b980);
-        car->FUN_004654f0(0);
+        car->PlaceAt(&m_stage->starts[m_players[i]->startSlot], DAT_0057b980);
+        car->SetReplayMode(0);
         m_players[i]->unk1a7c = -1;
-        m_players[i]->FUN_004912a0();
+        m_players[i]->ResetRaceState();
         if (!mode) {
-            m_players[i]->FUN_00491370();
+            m_players[i]->ResetStageTimes();
         }
         if (!m_players[i]->local) {
             for (j = 0; j < m_players.size(); j++) {
@@ -75,10 +75,10 @@ void SingleRace::Slot4(int mode)
             }
         }
     }
-    m_stage->FUN_00411260();
+    m_stage->SyncElements();
     for (k = 0; k < m_players.size(); k++) {
-        m_players[k]->car->FUN_00465e90(unk844);
-        m_players[k]->ai->FUN_0049f790(m_stage->unk0 - 1);
+        m_players[k]->car->LoadTyreDynamics(unk844);
+        m_players[k]->ai->SetSkill(m_stage->unk0 - 1);
     }
 }
 
@@ -97,10 +97,10 @@ void SingleRace::Reset(int mode)
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Car* car = m_players[i]->car;
         m_players[i]->FUN_00491350();
-        car->FUN_004654f0(state);
-        car->FUN_00469e20();
+        car->SetReplayMode(state);
+        car->ClearPartPositions();
     }
-    m_stage->FUN_00411260();
+    m_stage->SyncElements();
 }
 
 // FUNCTION: RALLYTROPHY 0x480a50
@@ -110,7 +110,7 @@ void SingleRace::Reset(int mode)
 void SingleRace::Update(int dt)
 {
     unsigned int i, j;
-    FUN_0048f500();
+    ResetFlaggedPlayers();
     warmupTicks++;
     if (warmupTicks >= 10 && unk44) {
         running = 1;
@@ -135,13 +135,13 @@ void SingleRace::Update(int dt)
                 }
                 if (car) {
                     car->skipInput = skip;
-                    car->FUN_0045b2c0(camera, time, dt);
+                    car->BeginFrame(camera, time, dt);
                 }
             } else {
-                car->FUN_0045b2c0(camera, time, dt);
+                car->BeginFrame(camera, time, dt);
             }
         }
-        m_stage->FUN_004112a0(this);
+        m_stage->SetRace(this);
     }
     for (int done = 0; done < dt; ) {
         int step = dt - done;
@@ -152,37 +152,37 @@ void SingleRace::Update(int dt)
             Car* car = m_players[i]->car;
             if (m_players[i] != m_localPlayer) {
                 if (!held) {
-                    m_players[i]->FUN_00491df0((float)step, 0);
+                    m_players[i]->UpdateAI((float)step, 0);
                 }
             } else {
                 if (!held) {
-                    m_players[i]->FUN_00491df0((float)step, 1);
+                    m_players[i]->UpdateAI((float)step, 1);
                 }
             }
-            car->FUN_0045b900(step);
+            car->Update(step);
         }
         for (i = 0; i < m_players.size(); i++) {
             if (!m_players[i]->flagged) {
                 Car* car = m_players[i]->car;
                 for (j = i + 1; j < m_players.size(); j++) {
                     if (!m_players[j]->flagged) {
-                        car->FUN_00458590(m_players[j]->car);
+                        car->CollideWithCar(m_players[j]->car);
                     }
                 }
             }
         }
-        m_stage->FUN_004112e0(step);
+        m_stage->StepElements(step);
         for (i = 0; i < m_players.size(); i++) {
-            m_players[i]->car->FUN_00458690();
+            m_players[i]->car->ApplyCarCollisions();
         }
         done += step;
     }
     if (dt > 0) {
         for (i = 0; i < m_players.size(); i++) {
             Player* player = m_players[i];
-            player->car->FUN_0045b390();
+            player->car->EndFrame();
             if (player->unk30 && player != m_localPlayer) {
-                player->FUN_00491110(1, m_time);
+                player->SetRetired(1, m_time);
             }
         }
     }
@@ -297,13 +297,13 @@ void SingleRace::Slot6()
 // Draws the race scene (seven draw passes of the base class).
 void SingleRace::Draw()
 {
-    FUN_00487200();
-    FUN_004877a0();
-    FUN_00487b50();
-    FUN_004873b0();
-    FUN_00487e00();
-    FUN_004880f0();
-    FUN_00488420();
+    DrawBars();
+    DrawRaceTime();
+    DrawLapCounter();
+    DrawBarsLeft();
+    DrawLapTimes();
+    DrawPosition();
+    UpdateSplit();
 }
 
 // FUNCTION: RALLYTROPHY 0x481160
@@ -318,8 +318,8 @@ int SingleRace::Slot13(Player* player)
         if (lap < 0) {
             lap += m_stage->unka04;
         }
-        player->FUN_00491110(1, m_time);
-        car->FUN_00468980(lap);
+        player->SetRetired(1, m_time);
+        car->RespawnAtIndex(lap);
         result = 1;
     }
     return result;

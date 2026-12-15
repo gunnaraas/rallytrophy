@@ -147,7 +147,7 @@ struct GhostTrack {                                   // car body +0x1c874
 struct GhostLog { void Read(ReplayFile* f); };        // car body +0x1bed0, 0x401b00
 class CarBody {
 public:
-    void FUN_0046be50(int mode);
+    void RestoreSnapshot(int mode);
     GhostTrack* Track() { return (GhostTrack*)((BYTE*)this + 0x1c874); }
     GhostLog* Log() { return (GhostLog*)((BYTE*)this + 0x1bed0); }
 };
@@ -246,7 +246,7 @@ bool ReplayHeader::Load(int index)
                 if (g->count[2]) {
                     f->ReadArray(g->data[2], g->count[2]);
                 }
-                body->FUN_0046be50(2);
+                body->RestoreSnapshot(2);
                 int has;
                 f->ReadInt(has);
                 if (has)

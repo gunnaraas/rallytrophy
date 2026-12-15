@@ -9,7 +9,7 @@
 #include <math.h>
 
 // FUNCTION: RALLYTROPHY 0x468720
-void Car::FUN_00468720(float dt)
+void Car::DetectStuck(float dt)
 {
     RaceCar* v = (RaceCar*)this;
     int touching = 0;
@@ -63,7 +63,7 @@ check:
 }
 
 // FUNCTION: RALLYTROPHY 0x4688f0
-void Car::FUN_004688f0(int mode)
+void Car::RespawnAtCheckpoint(int mode)
 {
     RaceCar* v = (RaceCar*)this;
     Checkpoint* cp;
@@ -79,22 +79,22 @@ void Car::FUN_004688f0(int mode)
         if (!cp)
             cp = ((Stage*)v->stage)->NearestCheckpoint(&v->body->position, mode);
     }
-    FUN_0045cc30((StartPosition*)&cp->position, cp);
+    PlaceAt((StartPosition*)&cp->position, cp);
     if (v->view)
         v->view->FUN_004566e0();
     v->unk1f2bc++;
 }
 
 // FUNCTION: RALLYTROPHY 0x468980
-void Car::FUN_00468980(int lap)
+void Car::RespawnAtIndex(int lap)
 {
     RaceCar* v = (RaceCar*)this;
     Checkpoint* cp = ((Stage*)v->stage)->FUN_00414fb0(lap);
-    FUN_0045cc30((StartPosition*)&cp->position, cp);
+    PlaceAt((StartPosition*)&cp->position, cp);
 }
 
 // FUNCTION: RALLYTROPHY 0x4689b0
-void Car::FUN_004689b0(int ms)
+void Car::UpdateCheckpoints(int ms)
 {
     RaceCar* v = (RaceCar*)this;
     int sections = v->stage->sections;
@@ -145,7 +145,7 @@ void Car::FUN_004689b0(int ms)
 }
 
 // FUNCTION: RALLYTROPHY 0x468bd0
-void Car::FUN_00468bd0()
+void Car::EnableTyreTracks()
 {
     RaceCar* v = (RaceCar*)this;
     v->tracks = 1;
@@ -157,7 +157,7 @@ void Car::FUN_00468bd0()
 }
 
 // FUNCTION: RALLYTROPHY 0x468c00
-void Car::FUN_00468c00()
+void Car::DisableTyreTracks()
 {
     RaceCar* v = (RaceCar*)this;
     v->tracks = 0;

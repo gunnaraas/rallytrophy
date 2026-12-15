@@ -66,7 +66,7 @@ void CarSnapshot::Clear()
 }
 
 // FUNCTION: RALLYTROPHY 0x46bc90
-CarSnapshot* Car::FUN_0046bc90(int slot)
+CarSnapshot* Car::SaveSnapshot(int slot)
 {
     CarSnapView* c = (CarSnapView*)this;
     CarSnapshot* s = &c->snapshot[slot];
@@ -123,16 +123,16 @@ CarSnapshot* Car::FUN_0046bc90(int slot)
 }
 
 // FUNCTION: RALLYTROPHY 0x46be50
-void Car::FUN_0046be50(int slot)
+void Car::RestoreSnapshot(int slot)
 {
     CarSnapView* c = (CarSnapView*)this;
     int i;
-    FUN_00465e90(c->snapshot[slot].setup[0]);
+    LoadTyreDynamics(c->snapshot[slot].setup[0]);
     CarSnapshot* s = &c->snapshot[slot];
-    FUN_00466500(s->setup[1]);
-    FUN_00466520(s->setup[2]);
-    FUN_00466590(s->setup[3]);
-    FUN_00466610(s->setup[4]);
+    SetGearingPreset(s->setup[1]);
+    SetSuspensionPreset(s->setup[2]);
+    SetBalancePreset(s->setup[3]);
+    SetSteeringPreset(s->setup[4]);
     c->damage[0] = s->damage[0];
     c->damage[1] = s->damage[1];
     c->damage[2] = s->damage[2];

@@ -58,39 +58,39 @@ struct Obstacle {
 class AIDriver {
 public:
     AIDriver(Player* player);       // 0x49b8e0
-    void FUN_0049c020(float dt, int local);
-    void FUN_0049ba70();            // Reset
-    void FUN_0049f790(int stage);   // SetSkill
+    void Update(float dt, int local);
+    void Reset();            // Reset
+    void SetSkill(int stage);   // SetSkill
     ~AIDriver();                    // 0x49ba00
     void AddListener(Player* player) { listeners.push_back(player); }
     void Init();                    // 0x49bb80: defaults, then data/extras/ai_<car>.ini
-    void FUN_0049bf50();            // per-tick clear
-    void FUN_0049bfa0();            // heading from the car body
+    void ClearTick();            // per-tick clear
+    void UpdateForward();            // heading from the car body
     // Path tracking and small helpers (0x49c020-0x49f7d0). docs: analysis/range-49b630.md.
     float FUN_0049c100();
-    void FUN_0049d480(float steer);
-    void FUN_0049d4b0();
-    float FUN_0049d510(float steer);
-    void FUN_0049d560(int full);
+    void SetCarSteering(float steer);
+    void SetCarPedals();
+    float SteerToAxis(float steer);
+    void FindNearestSegment(int full);
     float FUN_0049d720(Vec3* point, class AiSegment* segment);
     float FUN_0049d950(float unused);
-    void FUN_0049f1e0();
+    void UpdateStuck();
     int FUN_0049f1f0(Player* other);
     void FUN_0049f400();
-    void FUN_0049f560(float dt);
-    void FUN_0049f7d0();
+    void UpdateStuckState(float dt);
+    void UpdateWander();
     // Defined in the other parts of the AI driver module.
-    float FUN_0049c130();
+    float UpdatePathTarget();
     void FUN_0049d060();
     float FUN_0049d970();
     float FUN_0049e3d0();
-    void FUN_0049fee0();
+    void CheckObstacles();
     // Opponent scan (0x49fee0-0x4a14af).
-    void FUN_0049ffa0();
+    void ScanObstacles();
     void FUN_004a0420();
     float FUN_004a0e60(Obstacle* ob, Vec3* unused);
     float FUN_004a1050(Obstacle* ob, Vec3* dir, int side);
-    void FUN_004a1390(Obstacle* ob, struct AiBody* src);
+    void BuildObstacleCorners(Obstacle* ob, struct AiBody* src);
     int unk0;
     std::vector<Player*> listeners;    // 0x04
     Player* player;                    // 0x14
@@ -171,53 +171,53 @@ struct CarWheel {
 class Car {
 public:
     Car(void* a, int b, int c, int d, int e, int f, int g); // 0x45e480
-    void FUN_00464800();
-    void FUN_0045da60(float a);
+    void ResetState();
+    void SetBrake(float a);
     ~Car();                            // 0x461a40
-    void FUN_004654f0(int mode);
-    void FUN_00469e20();
-    void FUN_00468980(int lap);
+    void SetReplayMode(int mode);
+    void ClearPartPositions();
+    void RespawnAtIndex(int lap);
     void GetState(struct CarState* state);    // 0x465570
     void GetState2(struct CarState2* state);  // 0x465c40
     void FUN_0048e660();               // empty (folded)
-    void FUN_0045a850();               // 0x45a850
-    void FUN_0045b2c0(void* camera, int time, int dt);
-    void FUN_0045b900(int dt);
-    int FUN_00458590(Car* other);     // collide with another car
-    void FUN_00458690();
-    void FUN_0045b390();
-    void FUN_004688f0(int mode);
-    void FUN_004693a0(int mode);       // car setup passes (slots 18/22)
-    void FUN_004695c0(float fade);
-    void FUN_00468c70(int a);
+    void RepairAll();               // 0x45a850
+    void BeginFrame(void* camera, int time, int dt);
+    void Update(int dt);
+    int CollideWithCar(Car* other);     // collide with another car
+    void ApplyCarCollisions();
+    void EndFrame();
+    void RespawnAtCheckpoint(int mode);
+    void SetMaterialMode(int mode);       // car setup passes (slots 18/22)
+    void SetBodyAlpha(float fade);
+    void BuildVisibleParts(int a);
     void FUN_00469630(int a, int b, int c, Car* viewer); // slot 19
-    void FUN_004697c0(int a, int b);   // slots 20/23
-    void FUN_00469a00(int a, int b);   // slots 21/24
-    void FUN_00464530(Stage* stage, int b);
-    struct CarSnapshot* FUN_0046bc90(int a);
-    void FUN_0046be50(int a);
-    void FUN_00468c40(int a);
-    void FUN_004670c0();
-    void FUN_004672c0();
-    void FUN_00467440(int a);
-    void FUN_0045cc30(struct StartPosition* start, void* world);
-    void FUN_0045cc30(const class Vec3& start, struct IdentityMatrix* world); // same function, start given as a temporary Vec3
-    void FUN_00464c10(class ViewManager* view);
-    void FUN_00464ef0(float dt);
-    void FUN_0046a200();
-    void FUN_0046a850();
-    void FUN_00465530(const char* name);   // load the replay file
-    void FUN_00465550(const char* name);   // save the replay file
-    void FUN_00465e90(int value);
-    void FUN_00466500(int value);
-    void FUN_00466520(int value);
-    void FUN_00466590(int value);
-    void FUN_00466610(int value);
-    void FUN_00468bd0();               // 0x468bd0
-    void FUN_004658a0(PlayerSample* sample); // 0x4658a0: apply a network sample
-    void FUN_00468c00();               // 0x468c00
-    void FUN_00465d80(CarSetup* setup); // 0x465d80
-    void FUN_0045a890();               // 0x45a890
+    void UpdateLighting(int a, int b);   // slots 20/23
+    void RenderShadow(int a, int b);   // slots 21/24
+    void AttachStage(Stage* stage, int b);
+    struct CarSnapshot* SaveSnapshot(int a);
+    void RestoreSnapshot(int a);
+    void ReloadTextures(int a);
+    void StartSounds();
+    void StopSounds();
+    void UpdateSounds(int a);
+    void PlaceAt(struct StartPosition* start, void* world);
+    void PlaceAt(const class Vec3& start, struct IdentityMatrix* world); // same function, start given as a temporary Vec3
+    void SetupMirrorCamera(class ViewManager* view);
+    void DrawMirror(float dt);
+    void DrawGauges();
+    void FlushMessageQueue();
+    void LoadReplay(const char* name);   // load the replay file
+    void SaveReplay(const char* name);   // save the replay file
+    void LoadTyreDynamics(int value);
+    void SetGearingPreset(int value);
+    void SetSuspensionPreset(int value);
+    void SetBalancePreset(int value);
+    void SetSteeringPreset(int value);
+    void EnableTyreTracks();               // 0x468bd0
+    void SetState(PlayerSample* sample); // 0x4658a0: apply a network sample
+    void DisableTyreTracks();               // 0x468c00
+    void SetState2(CarSetup* setup); // 0x465d80
+    void RepairBody();               // 0x45a890
 
     union {
         CarSetup setup;                // 0x00: five setup values (replay header, message 1/3)
@@ -280,18 +280,18 @@ public:
     void ReleaseSounds();              // 0x466fe0
     void UpdateSurfaceSound();         // 0x468550
     // Work group S4 (src/unk_468720.cpp, include/unk_468720.h)
-    void FUN_00468720(float dt);       // 0x468720: stuck detection
-    void FUN_004689b0(int ms);         // 0x4689b0: checkpoint / lap tracking
+    void DetectStuck(float dt);       // 0x468720: stuck detection
+    void UpdateCheckpoints(int ms);         // 0x4689b0: checkpoint / lap tracking
     // work group S5 (unk_468c40.cpp, model parts)
     void SetCockpitView(int cockpit);    // 0x4691e0
     // Work group S6/S8 (0x469630-0x46a89f): render transforms, lighting, shadow, surface mix, gauges.
-    void FUN_004699d0(int a, int b);   // 0x4699d0
-    void FUN_00469ea0(float k);        // 0x469ea0
+    void UpdateShadowTarget(int a, int b);   // 0x4699d0
+    void UpdateSurfaceMix(float k);        // 0x469ea0
     // Work group S7 (unk_469630.cpp): particle emission and tyre tracks.
     void EmitEffects(float a, float b, float c); // 0x469a20
     void UpdateTyreTracks();           // 0x46a000
     // Work group X2 (unk_4654f0.cpp, replay and network state glue)
-    void FUN_004581f0();               // 0x4581f0: called by SetState after the wheels are placed
+    void CollectNearbyGeometry();               // 0x4581f0: called by SetState after the wheels are placed
     // Work group WG2 (unk_45e480.cpp, car.ini loader)
     void LoadCarIni(const char* path, unsigned int checksum); // 0x462350
     // Work group WG3 (unk_45e480.cpp, tire.ini loader and wiring helpers)
@@ -326,12 +326,12 @@ public:
     void ApplySuspensionForces();      // 0x45c400
     void UpdateWheelContact();         // 0x45c700
     void SetupBrakes();                // 0x45cb80
-    void FUN_004590b0();               // 0x4590b0: replay hook
-    void FUN_00452b20();               // 0x452b20
-    void FUN_00452eb0(float dt);       // 0x452eb0
-    void FUN_00453940(float k);        // 0x453940
+    void ShiftToSelectedGear();               // 0x4590b0: replay hook
+    void UpdatePointVelocities();               // 0x452b20
+    void UpdateSpringPoints(float dt);       // 0x452eb0
+    void UpdateVisuals(float k);        // 0x453940
     // Work group F/H/I (src/unk_452b20.cpp, Car animation and driver models)
-    void FUN_00454d10();               // 0x454d10: tilt of the driver and co-driver parts from the acceleration
+    void UpdateDriverTilt();               // 0x454d10: tilt of the driver and co-driver parts from the acceleration
     void LoadDriver(const char* dir);  // 0x455070
     // Work group G7 (src/unk_459230.cpp, environment map)
     void Draw459270(class ViewManager* view, class DrawContext* context); // 0x459270
@@ -425,21 +425,21 @@ public:
     Checkpoint* FUN_00414fb0(int index);
     Stage(int a, int b, int c, int d);  // 0x40c9b0
     ~Stage();                          // 0x40ebc0
-    void FUN_00411320(int a);
-    void FUN_00411260();
-    void FUN_004112a0(class RaceMode* race);
+    void ReloadModels(int a);
+    void SyncElements();
+    void SetRace(class RaceMode* race);
     void FUN_00416ec0(void* data);     // 0x416ec0
     void FUN_00416ef0(int mode);       // 0x416ef0
     void FUN_00417540(class Player* player, int time, int dt); // 0x417540
     Checkpoint* NearestCheckpoint(Vec3* position, int flag); // nearest checkpoint
-    void FUN_004112e0(int dt);
-    void FUN_004160c0(int dt);         // 0x4160c0: advance the stage by dt ms
-    void FUN_00416010();               // 0x416010: begin the race loop
-    void FUN_00416050();               // 0x416050: end the race loop
+    void StepElements(int dt);
+    void UpdateAmbient(int dt);         // 0x4160c0: advance the stage by dt ms
+    void PlayAll();               // 0x416010: begin the race loop
+    void StopAll();               // 0x416050: end the race loop
     void FUN_00411170(class ViewManager* view, class DrawContext* context); // 0x411170
-    void FUN_00411350(class RaceDeviceSlots* device, class ViewManager* view); // 0x411350
+    void RenderSky(class RaceDeviceSlots* device, class ViewManager* view); // 0x411350
     void FUN_00411460(class RaceDeviceSlots* device, class ViewManager* view, class DrawContext* context, float dt); // 0x411460
-    void FUN_00411490(class RaceDeviceSlots* device, class ViewManager* view, class DrawContext* context, float dt); // 0x411490
+    void UpdateSky(class RaceDeviceSlots* device, class ViewManager* view, class DrawContext* context, float dt); // 0x411490
     int unk0;
     int stageCount;                    // 0x04
     BYTE unk08[0x1a4 - 0x08];
@@ -786,14 +786,14 @@ public:
 class StageTable;
 class GameView {
 public:
-    void* FUN_00432a00();              // returns the field at 0x1390d4
+    void* GetMenuItems();              // returns the field at 0x1390d4
     int FUN_00437220(int a);           // 0x437220: confirmation dialog, -1 while open
-    void FUN_00432b30(int a, int b);   // 0x432b30
+    void SwitchMusic(int a, int b);   // 0x432b30
     void FUN_00432b00();               // 0x432b00
-    void FUN_004309b0();
+    void SaveHighscores();
     void FUN_00432c00();               // 0x432c00: per-frame update
-    int FUN_00452380(int rank, Player* player); // 0x452380: stores the stage result; bit 0/1 = new record
-    int FUN_00452470(int rank, Player* player); // 0x452470
+    int UnlockCarsForRank(int rank, Player* player); // 0x452380: stores the stage result; bit 0/1 = new record
+    int UnlockCarsForRankEach(int rank, Player* player); // 0x452470
     void ShowCountryVideo(int n);      // 0x4526e0: plays data/video/country<n>.bik with captions
     BYTE unk0[0x3aec];
     BYTE stageTable[0x5c30 - 0x3aec];  // 0x3aec: StageTable
@@ -871,24 +871,24 @@ public:
     void Init();                       // 0x490fe0
     void FUN_004913e0();
     void FUN_00491410();
-    void FUN_00490fb0(const char* name);
-    void FUN_00491110(int retire, int time);
-    void FUN_00491e20(Stage* stage);   // 0x491e20
-    void FUN_00491df0(float dt, int local); // forwards to AIDriver::FUN_0049c020
+    void SetName(const char* name);
+    void SetRetired(int retire, int time);
+    void SimulateStageTimes(Stage* stage);   // 0x491e20
+    void UpdateAI(float dt, int local); // forwards to AIDriver::FUN_0049c020
     void FUN_00491350();
-    void FUN_004912a0();
-    void FUN_00491370();
+    void ResetRaceState();
+    void ResetStageTimes();
     void FUN_00491430();
     void FUN_00491450();
-    class AiPath* FUN_00491e10();
-    void FUN_00491620(const void* packet); // 0x491620: queue a received sample
-    void FUN_004916a0(int time);
-    void FUN_00491950(int time);
-    void FUN_00491130();
-    int FUN_00491f70();
+    class AiPath* GetAiPath();
+    void QueueSample(const void* packet); // 0x491620: queue a received sample
+    void ApplyReceivedSamples(int time);
+    void InterpolateInput(int time);
+    void CreateCar();
+    int GetStageTime();
     void Lock();                       // 0x491470
     void Unlock();                     // 0x491480
-    int FUN_00491490(const void* data, int size); // handles one message, returns its size
+    int HandleMessage(const void* data, int size); // handles one message, returns its size
 
     char name[0x20];                   // 0x00
     int unk20;                         // 0x20
@@ -1162,53 +1162,53 @@ public:
     std::vector<UIRect*> m_ui;         // 0x834: 7 HUD rectangles
 
     // Base-class methods (0x487200-0x488420).
-    void FUN_0048f500();               // 0x48f500
-    void FUN_00487200();
+    void ResetFlaggedPlayers();               // 0x48f500
+    void DrawBars();
     void SplitDelta(int delta);        // 0x4884e0 (the same function as DrawSplitDelta, called with this in ecx)
-    void FUN_004873b0();
-    void FUN_0048e4c0(HudPoint position);
-    void FUN_0048e840(float x, float y, float w, float h, Color color, int flag);
-    void FUN_0048e9b0(float x, float y, float w, float h, Color color, int flag);
-    void FUN_0048eb20(float x, float y, float w, float h, int n);
-    void FUN_0048ecf0(float x, float y, int a, int b);
+    void DrawBarsLeft();
+    void DrawCursor(HudPoint position);
+    void DrawSliderLeft(float x, float y, float w, float h, Color color, int flag);
+    void DrawSliderRight(float x, float y, float w, float h, Color color, int flag);
+    void DrawSliderBar(float x, float y, float w, float h, int n);
+    void DrawSlider(float x, float y, int a, int b);
     void FUN_00486f80();
-    void FUN_00488690();
-    int FUN_004890e0(int unused);
-    int FUN_004899a0(int unused);      // result screen 1 (rally summary)
+    void DrawPlayerStatus();
+    int WaitingScreen(int unused);
+    int RallySummary(int unused);      // result screen 1 (rally summary)
     int DrawStageResults(int recompute);   // stage results, sorted by stage time
     int DrawTotalResults(int sort);    // totals, sorted by total time
-    void FUN_00488880(struct ViewPoint* view);
-    int FUN_0048b080(int award);       // 0x48b080
-    int FUN_0048b620(int reset);       // 0x48b620
-    int FUN_0048c7e0(int unused, BYTE flags); // 0x48c7e0
-    void FUN_00487080();
-    void FUN_00487e00();
-    void FUN_004880f0();
-    void FUN_00487560();
-    void FUN_004877a0();
-    void FUN_00487920();
-    void FUN_00487b50();
-    void FUN_00488420();
+    void DrawNameTags(struct ViewPoint* view);
+    int PointsScreen(int award);       // 0x48b080
+    int ReplayBar(int reset);       // 0x48b620
+    int AwardsScreen(int unused, BYTE flags); // 0x48c7e0
+    void DrawCarMessage();
+    void DrawLapTimes();
+    void DrawPosition();
+    void DrawStandings();
+    void DrawRaceTime();
+    void DrawDistance();
+    void DrawLapCounter();
+    void UpdateSplit();
     void AddPlayer(Player* player);    // 0x485f60
     void LoadOverlays();               // 0x486240
     void BuildHud();                   // 0x48ee60
-    void FUN_00486130(Stage* stage);
+    void AttachStage(Stage* stage);
     void CreateStage(int a, int b);    // 0x486180
-    void FUN_00486200();
+    void StopRecorders();
     void FreeSprites();                // 0x486590
     void DeleteStage();                // 0x486620
-    void FUN_00486650(int a);
+    void ReloadModels(int a);
     void DeleteGhost();                // 0x48dde0
-    void FUN_0048e720();
-    void FUN_0048e770();
-    void FUN_0048e7b0(int a);
+    void StartSounds();
+    void StopSounds();
+    void UpdateSounds(int a);
     int GetStageValue();               // 0x48e820
     int PauseMenu(int reset, int noRestart); // 0x48cf80
     int NameMenu(int reset);           // 0x48bd10
     int FUN_0048cca0(int unused, int variant); // 0x48cca0
-    int FUN_0048d7f0(bool init);       // 0x48d7f0
-    int FUN_00489300(int reset);       // 0x489300
-    void FUN_0048ee00(int* value, int delta); // 0x48ee00: adds delta to a 0..100 volume (does not use this)
+    int OptionsMenu(bool init);       // 0x48d7f0
+    int InGameMenu(int reset);       // 0x489300
+    void AdjustVolume(int* value, int delta); // 0x48ee00: adds delta to a 0..100 volume (does not use this)
     void SubmitRecords(BYTE finished); // 0x4866b0
     void SubmitRally();                // 0x486d20
     void LoadReplay();                 // 0x48de10

@@ -740,9 +740,9 @@ void Car::ApplyWheel(int n)
 }
 
 // FUNCTION: RALLYTROPHY 0x45a850
-void Car::FUN_0045a850()
+void Car::RepairAll()
 {
-    FUN_0045a890();
+    RepairBody();
     ResetZone1();
     ResetZone2();
     ResetZone3();
@@ -753,7 +753,7 @@ void Car::FUN_0045a850()
 }
 
 // FUNCTION: RALLYTROPHY 0x45a890
-void Car::FUN_0045a890()
+void Car::RepairBody()
 {
     CarDamageView* v = (CarDamageView*)this;
     v->zone0 = 0;

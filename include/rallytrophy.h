@@ -425,8 +425,8 @@ class Game {
 public:
     Game();                // 0x4303e0
     ~Game();               // 0x430760
-    void FUN_004309d0();   // runs the game (menus and races)
-    void FUN_00434300();   // alternative entry used when T_56b0b8::FUN_004853d0() is set
+    void Run();   // runs the game (menus and races)
+    void RunNetworkGame();   // alternative entry used when T_56b0b8::FUN_004853d0() is set
 
 private:
     char m_data[0x139894];

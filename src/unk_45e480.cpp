@@ -1273,16 +1273,16 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
         modelCache->Release(obj1ff0);
     }
     SetLightIntensity(1.0f);
-    FUN_00465e90(1);
-    FUN_00466500(2);
-    FUN_00466520(2);
-    FUN_00466590(2);
-    FUN_00466610(2);
+    LoadTyreDynamics(1);
+    SetGearingPreset(2);
+    SetSuspensionPreset(2);
+    SetBalancePreset(2);
+    SetSteeringPreset(2);
     DEBUG_LOG("reset race");
     Reset();
     DEBUG_LOG("repair car");
     FUN_0048e660();
-    FUN_0045a850();
+    RepairAll();
     for (CarList<MaterialSprite*>::Node* node = ((CarList<MaterialSprite*>::Node*)&materials)->Next(); node; node = node->Next()) {
         MaterialSprite* orig = node->Data();
         MaterialSprite* copy = new MaterialSprite;
@@ -2447,7 +2447,7 @@ static __forceinline void SetEffectTexture(Effect* e, void* tex)
 // Store the five emitter textures through an Effect* (SetEffectTexture); a derived-member store schedules
 // differently.
 // History: analysis/history/unk_45e480.md
-void Car::FUN_00464530(Stage* stage, int)
+void Car::AttachStage(Stage* stage, int)
 {
     StageCarView* v = (StageCarView*)this;
     CarObject* c = (CarObject*)this;
@@ -2570,7 +2570,7 @@ void Car::AttachLights()
 
 // original: FUN_00464800
 // FUNCTION: RALLYTROPHY 0x464800
-void Car::FUN_00464800()
+void Car::ResetState()
 {
     CarObject* car = (CarObject*)this;
     for (int n = 0; n < 4; n++) {

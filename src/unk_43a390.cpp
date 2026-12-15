@@ -245,7 +245,7 @@ int Screen1378::Frame()
             int unk = Z6_DATA->unk5c10;
             player->unk2c = cls + 1;
             player->unk24 = unk;
-            player->FUN_00490fb0(DAT_00501338[0]);
+            player->SetName(DAT_00501338[0]);
             player->unk20 = DAT_005013ec[0];
             player->Unlock();
             n->SendPlayerInfo();

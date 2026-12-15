@@ -39,14 +39,14 @@ void ReplayRace::Slot4(int)
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Car* car = m_players[i]->car;
         car->FUN_0048e660();
-        car->FUN_0045cc30(&m_stage->starts[m_players[i]->startSlot], DAT_0057b980);
-        car->FUN_004654f0(0);
-        m_players[i]->FUN_004912a0();
+        car->PlaceAt(&m_stage->starts[m_players[i]->startSlot], DAT_0057b980);
+        car->SetReplayMode(0);
+        m_players[i]->ResetRaceState();
     }
     if (m_data) {
         m_stage->FUN_00416ec0(m_data);
     }
-    m_stage->FUN_00411260();
+    m_stage->SyncElements();
 }
 
 // FUNCTION: RALLYTROPHY 0x48f260
@@ -62,10 +62,10 @@ void ReplayRace::Reset(int)
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Car* car = m_players[i]->car;
         m_players[i]->FUN_00491350();
-        car->FUN_004654f0(2);
-        car->FUN_00469e20();
+        car->SetReplayMode(2);
+        car->ClearPartPositions();
     }
-    m_stage->FUN_00411260();
+    m_stage->SyncElements();
     m_stage->FUN_00416ef0(2);
 }
 
@@ -73,7 +73,7 @@ void ReplayRace::Reset(int)
 // One simulation step of dt ms (the replay drives the cars): the physics runs in steps of at most 4 ms.
 void ReplayRace::Update(int dt)
 {
-    FUN_0048f500();
+    ResetFlaggedPlayers();
     if (++tickCount >= 10 && unk44) {
         running = 1;
     }
@@ -94,9 +94,9 @@ void ReplayRace::Update(int dt)
             if (camera->target != car) {
                 camera = 0;
             }
-            car->FUN_0045b2c0(camera, time, dt);
+            car->BeginFrame(camera, time, dt);
         }
-        m_stage->FUN_004112a0(this);
+        m_stage->SetRace(this);
     }
     for (int done = 0; done < dt;) {
         int step = dt - done;
@@ -104,27 +104,27 @@ void ReplayRace::Update(int dt)
             step = 4;
         }
         for (i = 0; i < m_players.size(); i++) {
-            m_players[i]->car->FUN_0045b900(step);
+            m_players[i]->car->Update(step);
         }
         for (i = 0; i < m_players.size(); i++) {
             if (!m_players[i]->flagged) {
                 Car* car = m_players[i]->car;
                 for (unsigned int j = i + 1; j < m_players.size(); j++) {
                     if (!m_players[j]->flagged) {
-                        car->FUN_00458590(m_players[j]->car);
+                        car->CollideWithCar(m_players[j]->car);
                     }
                 }
             }
         }
-        m_stage->FUN_004112e0(step);
+        m_stage->StepElements(step);
         for (i = 0; i < m_players.size(); i++) {
-            m_players[i]->car->FUN_00458690();
+            m_players[i]->car->ApplyCarCollisions();
         }
         done += step;
     }
     if (dt > 0) {
         for (i = 0; i < m_players.size(); i++) {
-            m_players[i]->car->FUN_0045b390();
+            m_players[i]->car->EndFrame();
         }
     }
     if (!running && !held) {
@@ -136,7 +136,7 @@ void ReplayRace::Update(int dt)
 // Players that have been flagged long enough and whose car is not in contact with any other unflagged car are reset
 // by FUN_00491110(0, 0).
 // History: analysis/history/unk_48f130.md
-void RaceMode::FUN_0048f500()
+void RaceMode::ResetFlaggedPlayers()
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
@@ -153,7 +153,7 @@ void RaceMode::FUN_0048f500()
                         }
                     }
                 }
-                player->FUN_00491110(0, 0);
+                player->SetRetired(0, 0);
             }
         }
     next:;

@@ -145,7 +145,7 @@ inline void Scale(Vec3& v, float s)
 // 2026-12-13 (iteration 131, rung 3b, ~50 compiles): steered lead reproduced (volatile mode after erase: 61 differing, insdiff 16). Extend2 for ax only (y/z as `mn.c + e.c` summed before the sign test, x pre-summed `mn.x + ax.x` before `Vec3 mx(mn)`, non-volatile mode) fixes the y/z fld/fadd order: 78 differing, insdiff 14 steered (saved as scratch/best_steered.cpp); natural Extend2 alone (x old form) 103/18, worse than committed 83/18, so not kept. lo/ax slots stay swapped (lo -0x64, ax -0x70; original lo -0x70, ax -0x64) with Extend, Extend2, ax-before-lo declaration (worse), assign-vs-construct spellings, `x = x * d` spellings, sign read dropped: no spelling moves it, likely because M2_TRANSFORM_ADD is asm and hides lo's 3 reads from the reference count (original reads lo in C++). Mode store grid after erase (7 positions, volatile) and 30 mn/trans/point/result declaration positions: floor stays. Left: lo/ax slots, fld before `mov eax,[mn.x]`, mx.z store after the sign test, ay setup order, mode store after the lea/loads.
 // 2026-12-14 (iteration 150, rung 3b, ~75 compiles + ~2900 grid/reorder variants): 83 -> 67 differing, insdiff --norm 18 -> 12 (923 bytes). Kept (natural): ax extend as ExtendFirst (mx starts equal to mn, so both arms store `mn.c + e.c`: fld mn/fadd e hoisted as the original) with `Vec3 mn, mx;` declared together and `mx = mn;` after the transform (the copy ctor or memberwise copy leave the fld after the mx.z store). Left: (1) ay scaling: original issues add edx,0x14 (trans) after `fmul ay.y`, ours before it; 1000-cell grid of trans/point/result positions, reorder.py (750 orders), X87XformT with named or direct args, operand spellings, dx/dy locals (slot added, worse), local-count probes: floor 67. (2) tail: the mode store sinks to the end when written after the erase (90), and goes above the calls when before it (67); original stores _Last, mode, sphere in order with mn.x/mn.y loads ahead. Query derived from vector<int> (calls then alias mode; still sinks), Reset/Begin/SetMode/SetBox inline members (clear()/extra inline level un-inlines erase, 900 bytes), v->query spellings, reference q, tail reorder.py: no gain. Steered lead: `volatile int mode` stored after erase gives 45 differing / insdiff 10 (scratch only); a volatile sphere pointer gives 52 (blocks the mn loads too).
 // Merge review 2026-12-14 (iteration 150): NOT merged. ExtendFirst is a one-use copy of Extend that relies on mx == mn to store mn.c + e.c in both arms (a one-use helper, steering while not exact). Saved as scratchpad leads/car_4581f0_extendfirst_67.cpp (67 differing); a `volatile int mode` steer on top reaches 45 (leads/car_4581f0_volatile_mode_45.cpp).
-void Car::FUN_004581f0()
+void Car::CollectNearbyGeometry()
 {
     M2_Car* v = (M2_Car*)this;
     M2_Body* body = v->body;
@@ -216,7 +216,7 @@ void Car::FUN_004581f0()
 // FUNCTION: RALLYTROPHY 0x458590
 // Box locals are typed `M2_Box*` (the +4 comes from passing `box->lo`), and `a` is declared before `b`.
 // History: analysis/history/unk_4581f0.md
-int Car::FUN_00458590(Car* other)
+int Car::CollideWithCar(Car* other)
 {
     M2_Car* v = (M2_Car*)this;
     M2_Body* a = v->body;
@@ -242,7 +242,7 @@ int Car::FUN_00458590(Car* other)
 // Applies the collisions counted since the last call to the body.
 // FUNCTION: RALLYTROPHY 0x458690
 // original: FUN_00458690
-void Car::FUN_00458690()
+void Car::ApplyCarCollisions()
 {
     M2_Car* v = (M2_Car*)this;
     if (v->hits > 0) {

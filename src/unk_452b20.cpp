@@ -117,7 +117,7 @@ static __forceinline void H_Cp(F_Vec& d, const F_Vec* r) { d.x = r->x; d.y = r->
 // Lever: operand/parameter order (l before a) decides which add operand VC6 fld's first; helper pins the p stores.
 static __forceinline void H_P(Vec3& p, const Vec3& l, const Vec3& a) { p.x = a.x + l.x; *(int*)&p.y = *(int*)&a.y; *(int*)&p.z = *(int*)&a.z; p.y += l.y; p.z += l.z; }
 /* FUNCTION: RALLYTROPHY 0x452b20 */
-void Car::FUN_00452b20()
+void Car::UpdatePointVelocities()
 {
     F_CarView* c = (F_CarView*)this;
     Vec3 p;
@@ -290,7 +290,7 @@ static inline void G_Set(Vec3& v, float x, float y, float z) { v.x = x; v.y = y;
 extern float DAT_004e1ae8; // 0.0100000007 (the next float above 0.01f), read from .rdata
 // Body-frame accelerations of the four spring points and the two SpringFollower updates.
 // 2026-11-11: the second spring point reads body+0xa8 (was body+0x88, a wrong field): 1899 -> 200 bytes, size exact.
-void Car::FUN_00452eb0(float dt)
+void Car::UpdateSpringPoints(float dt)
 {
     Vec3 p;
     Vec3 world;
@@ -670,7 +670,7 @@ inline void H_NormalizeZYX(float* v)
 // copy-constructor stores. This function reacts to its local-symbol count: one added or merged local flips the x87
 // operand order of `steer += noise` (and others), so keep the declarations as they are.
 // History: analysis/history/unk_452b20.md
-void Car::FUN_00453940(float k)
+void Car::UpdateVisuals(float k)
 {
     H_Car* V = (H_Car*)this;
     if (V->wiperOn && V->wiper) {
@@ -1009,7 +1009,7 @@ scaled:
         p->matrix.FromAxisAngle(&up, angle);
         p->matrix.Concat(&tmp);
     }
-    this->FUN_00454d10();
+    this->UpdateDriverTilt();
     if (V->lamps.Size() != 0) {
         float sum = 0.0f;
         for (int j = 0; j < 4; j++) {
@@ -1139,7 +1139,7 @@ __forceinline void F2_Copy4(F2_V& d, const F2_V& s) { d.x = s.x; d.y = s.y; d.z 
 // The volatile v.y/v.z scales stay (`v.y *= k` with a k local in both branches); `static axis` is declared after the
 // second normalise (plain `d.x *= -0.3f; d.y = 1.0f; d.z *= -0.2f`); r1 is copied by F2_Copy4 before the r1 pointer.
 // History: analysis/history/unk_452b20.md
-void Car::FUN_00454d10()
+void Car::UpdateDriverTilt()
 {
     F2_CarView* c = (F2_CarView*)this;
     F2_V v = c->ctrl;

@@ -17,7 +17,7 @@ extern "C" void __cdecl RT_SceneNode_Detach(void);
 
 // FUNCTION: RALLYTROPHY 0x468c40
 // Reloads the texture list and mesh root with the given argument once the textures have been loaded.
-void Car::FUN_00468c40(int a)
+void Car::ReloadTextures(int a)
 {
     CarModelView* v = (CarModelView*)this;
     if (v->texturesLoaded) {
@@ -33,7 +33,7 @@ static inline void SetVisible(ModelPart* part, int visible) { if (visible) part-
 // The visibility write goes through the inline SetVisible; the inverted `visible = 1` branch gives `jne X; jmp end`.
 // Use direct list->data expressions so the old-buffer argument lands after the rep movs.
 // History: analysis/history/unk_468c40.md
-void Car::FUN_00468c70(int a)
+void Car::BuildVisibleParts(int a)
 {
     CarModelView* v = (CarModelView*)this;
     CarPtrArray* list = (CarPtrArray*)a;
@@ -251,7 +251,7 @@ void Car::SetCockpitView(int cockpit)
 // register order.
 // Loop is `while(live){if(!saved)break;}` with the else branch loading saved then live.
 // History: analysis/history/unk_468c40.md
-void Car::FUN_004693a0(int mode)
+void Car::SetMaterialMode(int mode)
 {
     CarModelView* v = (CarModelView*)this;
     if (mode == v->damaged)
@@ -333,7 +333,7 @@ void Car::FUN_004693a0(int mode)
 
 // FUNCTION: RALLYTROPHY 0x4695c0
 // Body alpha: while damaged, sets the alpha of every live material to fade * 0.75.
-void Car::FUN_004695c0(float fade)
+void Car::SetBodyAlpha(float fade)
 {
     CarModelView* v = (CarModelView*)this;
     if (v->damaged) {

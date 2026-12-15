@@ -34,7 +34,7 @@ void FUN_004b3dd0(const Vec3* p, const Vec3* a, const Vec3* dir, Vec3* out);
 extern "C" void fun_00491e10();
 extern "C" void fun_0049fe70();
 extern "C" void fun_0049d720();
-#pragma comment(linker, "/alternatename:_fun_00491e10=?FUN_00491e10@Player@@QAEPAVAiPath@@XZ")
+#pragma comment(linker, "/alternatename:_fun_00491e10=?GetAiPath@Player@@QAEPAVAiPath@@XZ")
 #pragma comment(linker, "/alternatename:_fun_0049fe70=?At@AiPath@@QAEPAVAiSegment@@H@Z")
 #pragma comment(linker, "/alternatename:_fun_0049d720=?FUN_0049d720@AIDriver@@QAEMPAVVec3@@PAVAiSegment@@@Z")
 extern "C" void fun_00414330();
@@ -66,7 +66,7 @@ AIDriver::~AIDriver()
 
 // FUNCTION: RALLYTROPHY 0x49ba70
 // Reset: clears the state of the driver between races.
-void AIDriver::FUN_0049ba70()
+void AIDriver::Reset()
 {
     unk558 = 0;
     unk104 = 0;
@@ -166,7 +166,7 @@ void AIDriver::Init()
 
 // FUNCTION: RALLYTROPHY 0x49bf50
 // Per-tick clear of the accumulators.
-void AIDriver::FUN_0049bf50()
+void AIDriver::ClearTick()
 {
     unk568 = 0;
     unk564 = 0;
@@ -195,7 +195,7 @@ static __forceinline void Normalize(Vec3Slot& v)
 // Heading of the car: its forward vector flattened to the ground and normalised.
 // Read `c->body` in each statement from a Car* local (one CarBody* local changes the register chain).
 // History: analysis/history/unk_49b8e0.md
-void AIDriver::FUN_0049bfa0()
+void AIDriver::UpdateForward()
 {
     Car* c = player->car;
     forward.x = c->body->rot.m[8];
@@ -205,18 +205,18 @@ void AIDriver::FUN_0049bfa0()
 }
 
 // FUNCTION: RALLYTROPHY 0x49c020
-void AIDriver::FUN_0049c020(float dt, int local)
+void AIDriver::Update(float dt, int local)
 {
     unk118 = dt;
-    FUN_0049bf50();
+    ClearTick();
     if (player->unk1a7c == -1) {
-        FUN_0049d560(1);
+        FindNearestSegment(1);
     } else {
-        FUN_0049d560(0);
+        FindNearestSegment(0);
     }
-    FUN_0049bfa0();
+    UpdateForward();
     if (!local) {
-        FUN_0049f7d0();
+        UpdateWander();
         if (unk114) {
             int time = DAT_00501450->m_time;
             if (time > 10000) {
@@ -226,22 +226,22 @@ void AIDriver::FUN_0049c020(float dt, int local)
             }
         }
         float steer = FUN_0049c100();
-        FUN_0049fee0();
+        CheckObstacles();
         FUN_0049f400();
         FUN_0049e3d0();
         FUN_0049d060();
-        FUN_0049d480(steer);
-        FUN_0049d4b0();
-        FUN_0049f1e0();
+        SetCarSteering(steer);
+        SetCarPedals();
+        UpdateStuck();
         return;
     }
-    FUN_0049c130();
+    UpdatePathTarget();
 }
 
 // FUNCTION: RALLYTROPHY 0x49c100
 float AIDriver::FUN_0049c100()
 {
-    float target = FUN_0049c130();
+    float target = UpdatePathTarget();
     FUN_0049d970();
     return FUN_0049d950(target);
 }
@@ -284,14 +284,14 @@ struct AiSpline : Vec3Slot {
 #define POS ((Vec3*)&((CarBodyV*)car->body)->position)
 // original sums |nearest|^2 as (x*x + z*z) + y*y
 #define NLEN(v) ((float)sqrt(((v).x * (v).x + (v).z * (v).z) + (v).y * (v).y))
-float AIDriver::FUN_0049c130()
+float AIDriver::UpdatePathTarget()
 {
     Vec3 nearest;
     unk28 = 0;
     unk14c.y = 0;
     unk140.y = 0;
     Car* car = player->car;
-    AiPath* path = player->FUN_00491e10();
+    AiPath* path = player->GetAiPath();
     int index = player->unk1a7c;
     AiSegment* seg = path->At(index);
     AiSegment* next = path->At(index + 1);
@@ -544,7 +544,7 @@ struct CarBodyVelocity {
 // History: analysis/history/unk_49b8e0.md
 void AIDriver::FUN_0049d060()
 {
-    AiPath* path = player->FUN_00491e10();
+    AiPath* path = player->GetAiPath();
     int idx = player->unk1a7c;
     AiSegment* seg = path->At(idx);
     Car* car = player->car;
@@ -634,16 +634,16 @@ void AIDriver::FUN_0049d060()
 }
 
 // FUNCTION: RALLYTROPHY 0x49d480
-void AIDriver::FUN_0049d480(float steer)
+void AIDriver::SetCarSteering(float steer)
 {
-    float value = FUN_0049d510(steer);
+    float value = SteerToAxis(steer);
     Car* car = player->car;
     *(float*)&car->unk134c = value;
     car->unk1350 = 1;
 }
 
 // FUNCTION: RALLYTROPHY 0x49d4b0
-void AIDriver::FUN_0049d4b0()
+void AIDriver::SetCarPedals()
 {
     Car* car = player->car;
     if (throttle > 1.0f) {
@@ -654,11 +654,11 @@ void AIDriver::FUN_0049d4b0()
     if (brake > 1.0f) {
         brake = 1.0f;
     }
-    car->FUN_0045da60(brake);
+    car->SetBrake(brake);
 }
 
 // FUNCTION: RALLYTROPHY 0x49d510
-float AIDriver::FUN_0049d510(float steer)
+float AIDriver::SteerToAxis(float steer)
 {
     Car* car = player->car;
     float value = steer / ((car->unk1c + car->unk18) * 0.5f);
@@ -675,12 +675,12 @@ float AIDriver::FUN_0049d510(float steer)
 // Finds the path segment closest to the car; stores its index in Player::unk1a7c; `full`: all, else next 5+prev.
 // Every path funnels into one trailing `unk1a7c = bestIndex`; VC6 clones that store per exit as the original.
 // History: analysis/history/unk_49b8e0.md
-void AIDriver::FUN_0049d560(int full)
+void AIDriver::FindNearestSegment(int full)
 {
     Car* car = player->car;
     float best = 10000.0f;
     int bestIndex = -1;
-    AiPath* path = player->FUN_00491e10();
+    AiPath* path = player->GetAiPath();
     Vec3 pos = ((CarBodyV*)car->body)->position;
     if (!full) {
         for (int i = 0; i < 5; i++) {
@@ -702,8 +702,8 @@ void AIDriver::FUN_0049d560(int full)
             bestIndex = previous;
         }
     } else {
-        for (unsigned i = 0; i < player->FUN_00491e10()->m_segments.size(); i++) {
-            float d = FUN_0049d720(&pos, player->FUN_00491e10()->m_segments[i]);
+        for (unsigned i = 0; i < player->GetAiPath()->m_segments.size(); i++) {
+            float d = FUN_0049d720(&pos, player->GetAiPath()->m_segments[i]);
             if (d < best) {
                 best = d;
                 bestIndex = i;
@@ -787,7 +787,7 @@ float AIDriver::FUN_0049d970()
     unk28 = 0;
     Player* owner = player;
     Car* car = owner->car;
-    AiPath* path = owner->FUN_00491e10();
+    AiPath* path = owner->GetAiPath();
     AiSegment* seg = path->At(owner->unk1a7c);
     AiSegment* next = path->At(owner->unk1a7c + 1);
     CarBody* body = car->body;
@@ -1015,7 +1015,7 @@ float AIDriver::FUN_0049e3d0()
 #define sp (*(AiSpline*)&unk134)
     unk28 = 0;
     Car* car = player->car;
-    AiPath* path = player->FUN_00491e10();
+    AiPath* path = player->GetAiPath();
     AiSegment* cur = path->At(player->unk1a7c);
     AiSegment* next = path->At(player->unk1a7c + 1);
     AiSegment* prev = path->At(player->unk1a7c - 1);
@@ -1225,9 +1225,9 @@ float AIDriver::FUN_0049e3d0()
 
 
 // FUNCTION: RALLYTROPHY 0x49f1e0
-void AIDriver::FUN_0049f1e0()
+void AIDriver::UpdateStuck()
 {
-    FUN_0049f560(unk118);
+    UpdateStuckState(unk118);
 }
 
 struct AiVelocity {
@@ -1342,7 +1342,7 @@ void AIDriver::FUN_0049f400()
 }
 
 // FUNCTION: RALLYTROPHY 0x49f560
-void AIDriver::FUN_0049f560(float dt)
+void AIDriver::UpdateStuckState(float dt)
 {
     int active = 0;
     int inRange = 0;
@@ -1403,7 +1403,7 @@ void AIDriver::FUN_0049f560(float dt)
 
 // FUNCTION: RALLYTROPHY 0x49f790
 // SetSkill: copies the three skill multipliers of a difficulty.
-void AIDriver::FUN_0049f790(int stage)
+void AIDriver::SetSkill(int stage)
 {
     skill[0] = DAT_00500d78[stage][0];
     skill[1] = DAT_00500d78[stage][1];
@@ -1411,7 +1411,7 @@ void AIDriver::FUN_0049f790(int stage)
 }
 
 // FUNCTION: RALLYTROPHY 0x49f7d0
-void AIDriver::FUN_0049f7d0()
+void AIDriver::UpdateWander()
 {
     int difficulty = DAT_0050132c;
     if (unk124 == unk12c) {

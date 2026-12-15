@@ -1125,7 +1125,7 @@ void Car::UpdateSteering(float dt)
 // FUNCTION: RALLYTROPHY 0x45b2c0
 // prevVel.SetBits(body velocity) is a typed helper; the store order matters.
 // History: analysis/history/unk_45ad10.md
-void Car::FUN_0045b2c0(void* camera, int time, int dt)
+void Car::BeginFrame(void* camera, int time, int dt)
 {
     W4_CarView* v = (W4_CarView*)this;
     v->clock = time;
@@ -1150,7 +1150,7 @@ void Car::FUN_0045b2c0(void* camera, int time, int dt)
 // FUNCTION: RALLYTROPHY 0x45b390
 // StagePointCopy preserves the target's integer y-copy before the x87 x-load. The explicit z
 // delta store reproduces its stack spill. Evidence: `ev_482eda42dbfbd7e19e133ac34ae46d58a20274d24bb34531c85f16e68882584a`.
-void Car::FUN_0045b390()
+void Car::EndFrame()
 {
     W4_CarView* v = (W4_CarView*)this;
     if (v->shadow) {
@@ -1183,7 +1183,7 @@ void Car::FUN_0045b390()
         }
     }
     UpdateLights();
-    FUN_00453940(dtSec);
+    UpdateVisuals(dtSec);
     Stage* stage = v->stage;
     W4_Vec3* position = &v->body->pos;
     Checkpoint* cp = stage->NearestCheckpoint((Vec3*)position, 0);
@@ -1305,12 +1305,12 @@ void Car::FUN_0045b390()
 }
 
 // FUNCTION: RALLYTROPHY 0x45b900
-void Car::FUN_0045b900(int dt)
+void Car::Update(int dt)
 {
     W4_CarView* v = (W4_CarView*)this;
     W4_Body* body = v->body;
     if (v->player->state == 1)
-        FUN_004590b0();
+        ShiftToSelectedGear();
     v->dtSec = dt * 0.001f;
     v->invDt = 1000.0f / dt;
     float dtClock = (v->clock - v->prevClock) * 0.001f;
@@ -1325,22 +1325,22 @@ void Car::FUN_0045b900(int dt)
     }
     W4_Vec3* vel = &v->vel;
     vel->Set(v->body->velocity);
-    FUN_00452b20();
+    UpdatePointVelocities();
     PhysicsStep(dtSec);
     v->vel.SetBits(v->body->velocity - v->vel);
     v->vel *= v->invDt;
-    FUN_00452eb0(dtSec);
+    UpdateSpringPoints(dtSec);
     if (v->replayMode != 2) {
         int s = v->player->state;
         if (s == 1 || (s == 0 && v->player->local))
-            FUN_004689b0(dt);
+            UpdateCheckpoints(dt);
     }
     v->clock += dt;
     UpdateSteering(dtSec);
     if (v->camera)
         v->camera->Update(dtSec);
     if (!v->noVisual) {
-        FUN_00469ea0(dtSec);
+        UpdateSurfaceMix(dtSec);
         v->timer1418 -= dtSec;
         if (v->timer1418 <= 0) {
             v->timer1418 += 0.02f;
@@ -1371,7 +1371,7 @@ void Car::FUN_0045b900(int dt)
             v->maxSpeed2 = speed2;
         if (v->ringMonotonic == 0)
             UpdateSurfaceSound();
-        FUN_00468720(dtSec);
+        DetectStuck(dtSec);
     }
 }
 
@@ -1503,7 +1503,7 @@ void Car::PhysicsStep(float dt)
     b->FUN_0041c010();
     int wasAirborne = V->airborne == 0;
     b->FUN_0041c540();
-    FUN_004581f0();
+    CollectNearbyGeometry();
     V->airborne = b->FUN_0041ca70(V->query, 0);
     if (V->airborne) {
         Vec3 delta(*(Vec3*)V->savedPos);
@@ -1786,7 +1786,7 @@ void Car::SetupBrakes()
 // 2026-12-13 (iteration 136, rung 3b, ~25 compiles): no kept change (3613, insdiff 137, 1152 differing). Spring clamp as the NATURAL form `if (f > w->localY - sp.Top()) f = w->localY - sp.Top();` with a file-local W7_Spring::Top() member accessor (lever q, header change would be Spring::Top()) reaches 3623 = original size but insdiff 146 (2082 differing bytes): the same sqrt-tree change as iteration 122. Not fixed by: SquaredLength replaced by a helper summing in any of 4 orders (all identical: sums are canonicalised), a ScenePoint difference local with accumulated/double sums (149), `double dd` (146), `r += margin` / `margin + sqrt` forms (146), top/bottom declaration swap (146). W7_Wheel::LocalY() accessor at all three localY reads (152) or only the g/lower read (137, no change); W7_Spring::Rest() accessor for `a` (146). Lead: the sqrt hunk flips with any reload of `top` in the clamp, so it is a function-wide x87 allocation effect, not local to the sphere code.
 // 2026-12-14 (iteration 145, rung 3b, ~85 compiles): 3613 -> 3614 bytes (orig 3623), insdiff --norm 137 -> 88 lines, 1152 -> 838 differing bytes. Kept (natural types): W7_Wheel pos/local as ScenePoint members (`ScenePoint qp(w->local)`, `ScenePoint u(w->pos)`) rebase the wheel IV at local.z like the original (edi=&localZ) and make u re-read pos.y after the `pos.y = f` store; hitNormal[4] and W7_Wheel::normal as ScenePoint with `w->normal = v->hitNormal[i]` rebase the normal IV at .z ([esi-8]/[eax-8]); `u.y -= v->rideHeight - rr` (orig fld [rideHeight], not rh); `len` declared before qp (after wp: EH order wp, qp). The spring-top reload clamp now costs only the sqrt hunk: on top of this it is 3625 bytes (+2: one fxch in the sqrt tree), insdiff 93; the sqrt tree flips with unrelated loop edits (wheel retype alone flips it bad, the hitNormal retype flips it back; not local counts, names, statement splits or sqrt spellings). Left: sqrt tree vs reload, top store schedule (v1408/z20ac after the z1354 rep stos setup), query-box store order, `dir *= k` fmul/push interleave in loops 1-3, qp int loads before `fstp a`. Lead: UpdateWheelContact has the same .z IV symptom; its hitNormal is float[4][3] (W6 view): a ScenePoint retype may help there too.
 // 2026-12-14 (iteration 152, rung 3b, ~32 compiles): 3614 bytes (orig 3623), insdiff --norm 88 -> 84 lines, 838 -> 824 differing bytes. Kept (natural): `q->Erase(q->first, q->last)` (reads the range through q like the original; moves the `lea edi`/push order), query bounds stored in struct order minX,minY,minZ,maxX,maxY,maxZ (the original's 0x14..0x28 order). No gain: `k = -kRay; dir.x *= k` split (90), `double k` (211), dir built component-wise from up*k (131), mode/sphere store swap, mx before mn (102), mn/mx declaration swap, z20ac after the z1354 loop or after z20b8, asm-macro operand declaration permutations (6, worse or equal), hitNormal store permutations (84-89; y,z,x gives 777 bytes but 89 lines), spring-top reload clamp variants (3625/89 with `top = v->spring[i].top` in the then-branch; 3616-3621/93-99 with direct re-read), initialised dummy locals as symbol-count reactor (no effect or worse). Left: sqrt tree vs reload clamp, mode-store position after Erase, `dir *= k` fmul/push interleave, settle-loop `fld st(0); fmul [dir.x]` operand order.
-void Car::FUN_0045cc30(StartPosition* start, void* world)
+void Car::PlaceAt(StartPosition* start, void* world)
 {
     W7_Car* v = (W7_Car*)this;
     W7_Body* body = v->body;
@@ -2071,7 +2071,7 @@ void Car::FUN_0045cc30(StartPosition* start, void* world)
             }
         }
     }
-    FUN_004581f0();
+    CollectNearbyGeometry();
     body->ClearForces();
     v->step = 0.01f;
     v->stepMax = 100.0f;
@@ -2087,7 +2087,7 @@ void Car::FUN_0045cc30(StartPosition* start, void* world)
 }
 
 // FUNCTION: RALLYTROPHY 0x45da60
-void Car::FUN_0045da60(float a)
+void Car::SetBrake(float a)
 {
     W3_CarView* v = (W3_CarView*)this;
     v->brake = v->forceBrake ? 1.0f : a;

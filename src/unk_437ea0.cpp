@@ -278,7 +278,7 @@ void MenuScreen::DrawCellA(float x, float y, float w, float h, Color color, int 
     pos[1].x = x + w; pos[1].y = y;
     pos[2].x = x + w; pos[2].y = y + h;
     pos[3].x = x; pos[3].y = y + h;
-    DAT_0056b0ac->vf35((Sprite*)((GameView*)m_game)->FUN_00432a00());
+    DAT_0056b0ac->vf35((Sprite*)((GameView*)m_game)->GetMenuItems());
     ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }
 
@@ -300,7 +300,7 @@ void MenuScreen::DrawCellB(float x, float y, float w, float h, Color color, int 
     pos[1].x = x + w; pos[1].y = y;
     pos[2].x = x + w; pos[2].y = y + h;
     pos[3].x = x; pos[3].y = y + h;
-    DAT_0056b0ac->vf35((Sprite*)((GameView*)m_game)->FUN_00432a00());
+    DAT_0056b0ac->vf35((Sprite*)((GameView*)m_game)->GetMenuItems());
     ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }
 
@@ -483,7 +483,7 @@ void MenuScreen::DrawSelector(TextRenderer* text, std::string* value, float x, f
 // FUNCTION: RALLYTROPHY 0x438f40
 void MenuScreen::DrawCursor(HudPoint position)
 {
-    m_game->FUN_00435430(position);
+    m_game->DrawCursor(position);
 }
 
 // FUNCTION: RALLYTROPHY 0x438f90
@@ -532,7 +532,7 @@ void MenuScreen::DrawBar(float x, float y, float w, float h, int value)
     pos[2].x = x + w; pos[2].y = y + h;
     pos[3].x = x; pos[3].y = y + h;
     color.value = -1;
-    DAT_0056b0ac->vf35((Sprite*)((GameView*)m_game)->FUN_00432a00());
+    DAT_0056b0ac->vf35((Sprite*)((GameView*)m_game)->GetMenuItems());
     ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
     float fill = (value * 2.24f + 16.0f) * 0.00390625f;
     uv[0].y = uv[1].y = 0.25f;

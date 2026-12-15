@@ -56,33 +56,33 @@ void GhostRace::Update(int dt)
     }
     if (car) {
         car->skipInput = skip;
-        car->FUN_0045b2c0(m_camera, time, dt);
-        m_stage->FUN_004112a0(this);
+        car->BeginFrame(m_camera, time, dt);
+        m_stage->SetRace(this);
         for (int done = 0; done < dt;) {
             int step = dt - done;
             if (step > 4) {
                 step = 4;
             }
-            car->FUN_0045b900(step);
-            m_stage->FUN_004112e0(step);
-            car->FUN_00458690();
+            car->Update(step);
+            m_stage->StepElements(step);
+            car->ApplyCarCollisions();
             done += step;
         }
-        car->FUN_0045b390();
+        car->EndFrame();
     }
     if (running && m_ghost) {
         Car* ghost = m_ghost->car;
         ghost->skipInput = 0;
-        ghost->FUN_0045b2c0(0, time, dt);
+        ghost->BeginFrame(0, time, dt);
         for (int done = 0; done < dt;) {
             int step = dt - done;
             if (step > 4) {
                 step = 4;
             }
-            ghost->FUN_0045b900(step);
+            ghost->Update(step);
             done += step;
         }
-        ghost->FUN_0045b390();
+        ghost->EndFrame();
     }
     if (!running) {
         m_time = time;
@@ -104,21 +104,21 @@ void GhostRace::Slot4(int mode)
     Car* car = player->car;
     m_time = -3000;
     car->FUN_0048e660();
-    car->FUN_0045cc30(&m_stage->starts[player->startSlot], DAT_0057b980);
-    car->FUN_004654f0(0);
-    player->FUN_004912a0();
+    car->PlaceAt(&m_stage->starts[player->startSlot], DAT_0057b980);
+    car->SetReplayMode(0);
+    player->ResetRaceState();
     if (!mode) {
-        player->FUN_00491370();
+        player->ResetStageTimes();
         unk44 = 0;
     }
     if (m_ghost) {
         Car* ghostCar = m_ghost->car;
         ghostCar->FUN_0048e660();
-        ghostCar->FUN_0045cc30(&m_stage->starts[m_ghost->startSlot], DAT_0057b980);
-        ghostCar->FUN_004654f0(2);
-        m_ghost->FUN_004912a0();
+        ghostCar->PlaceAt(&m_stage->starts[m_ghost->startSlot], DAT_0057b980);
+        ghostCar->SetReplayMode(2);
+        m_ghost->ResetRaceState();
     }
-    m_stage->FUN_00411260();
+    m_stage->SyncElements();
     tickCount = 0;
     running = 0;
     frozen = 1;
@@ -134,9 +134,9 @@ void GhostRace::Reset(int mode)
     m_time = -3000;
     intro = 1;
     player->FUN_00491350();
-    car->FUN_004654f0(state);
-    car->FUN_00469e20();
-    m_stage->FUN_00411260();
+    car->SetReplayMode(state);
+    car->ClearPartPositions();
+    m_stage->SyncElements();
     m_stage->FUN_00416ef0(state);
     tickCount = 0;
     running = 0;
@@ -149,7 +149,7 @@ void GhostRace::Slot8()
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
         if (m_players[i]->unk40 == 3) {
-            m_players[i]->FUN_00491e20(m_stage);
+            m_players[i]->SimulateStageTimes(m_stage);
         }
     }
 }
@@ -158,9 +158,9 @@ void GhostRace::Slot8()
 // Draws the HUD, the standings and the split difference to the reference.
 void GhostRace::Draw()
 {
-    FUN_00487200();
-    FUN_004877a0();
-    FUN_00487920();
+    DrawBars();
+    DrawRaceTime();
+    DrawDistance();
     Player* local = m_localPlayer;
     int split = local->unk1a18;
     if (split != unk828) {
@@ -174,7 +174,7 @@ void GhostRace::Draw()
         }
     }
     if (showStandings) {
-        FUN_00487560();
+        DrawStandings();
     }
 }
 
@@ -266,7 +266,7 @@ void GhostRace::Slot10(int a, int b)
         Player* player = m_players[i];
         Car* car = player->car;
         if (car && player->unk40 != 3 && (b || player->active)) {
-            car->FUN_0046bc90(a);
+            car->SaveSnapshot(a);
         }
     }
 }
@@ -278,7 +278,7 @@ void GhostRace::Slot11(int a, int b)
         Player* player = m_players[i];
         Car* car = player->car;
         if (car && player->unk40 != 3 && (b || player->active)) {
-            car->FUN_0046be50(a);
+            car->RestoreSnapshot(a);
         }
     }
 }

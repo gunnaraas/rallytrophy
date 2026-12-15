@@ -288,7 +288,7 @@ int RaceSession::FUN_00493650(int demo)
     world.m[12] = world.m[13] = world.m[14] = 0.0f;
     world.m[0] = world.m[5] = world.m[10] = world.m[15] = 1.0f;
     car->FUN_0048e660();
-    car->FUN_0045cc30(Vec3(0.0f, 5.0f, 3.0f), (struct IdentityMatrix*)&world);
+    car->PlaceAt(Vec3(0.0f, 5.0f, 3.0f), (struct IdentityMatrix*)&world);
 
     m_unk18 = 0;
     m_followed = 0;
@@ -339,13 +339,13 @@ int RaceSession::FUN_00493650(int demo)
     if (DAT_00501454 && !DAT_00501470) {
         m_unk18 = 0;
     }
-    m_mode->FUN_0048e720();
-    m_stage->FUN_00416010();
+    m_mode->StartSounds();
+    m_stage->PlayAll();
     int speech = 0;
     quit = 0;
     m_mode->Slot4(demo);
     m_view->FUN_00456780(view);
-    m_unk34->FUN_00458940();
+    m_unk34->ClearOneShots();
     int awards;
     int soundTimer = 0;
     int resumed = 1;
@@ -370,7 +370,7 @@ int RaceSession::FUN_00493650(int demo)
             if (!DAT_0056b0ac->m_active) {
                 m_unk18 = 1;
                 DAT_0056b0b0->SetVolume(0);
-                m_unk34->FUN_004588d0();
+                m_unk34->StopEffects();
                 DAT_0056b0b0->Update();
                 if (state == 0) {
                     state = 1;
@@ -414,7 +414,7 @@ int RaceSession::FUN_00493650(int demo)
                 first = 1;
                 m_unk18 = 1;
                 DAT_0056b0b0->SetVolume(0);
-                m_unk34->FUN_004588d0();
+                m_unk34->StopEffects();
             }
             if (!speech && m_mode->running && !demo) {
                 speech = 1;
@@ -455,7 +455,7 @@ int RaceSession::FUN_00493650(int demo)
             }
             DAT_0056b0d0 += dt;
             float dtSec = (float)total * 0.001f;
-            m_stage->FUN_004160c0(dt);
+            m_stage->UpdateAmbient(dt);
             if (demo) {
                 if (m_mode->m_time + dt >= m_car->unk1bef4) {
                     if (m_unk30) {
@@ -491,10 +491,10 @@ int RaceSession::FUN_00493650(int demo)
             ringIndex %= 8;
             if (!m_unk18) {
                 CarInput* input = m_unk34;
-                input->FUN_00458940();
+                input->ClearOneShots();
                 if (!demo) {
                     RaceMode* mode = m_mode;
-                    m_unk34->FUN_00458b30(car, dt, mode->frozen);
+                    m_unk34->Update(car, dt, mode->frozen);
                     if (mode->unk54) {
                         car->unk1338 = 0;
                     }
@@ -531,17 +531,17 @@ int RaceSession::FUN_00493650(int demo)
             mode->DrawSetup((int)ctx, (ViewPoint*)v);
             ctx->Slot1(v);
             ctx->FUN_004b7c80(DEVICE, v);
-            car->FUN_00464c10(v);
+            car->SetupMirrorCamera(v);
             mode->DrawCars((int)ctx, (int)v, dt);
             if (DEVICE->BeginScene()) {
                 DEVICE->SetMatrix(v->m0, 1);
                 SetViewColor(DEVICE, v->fov, v->nearPlane, v->farPlane);
-                m_stage->FUN_00411350(DEVICE, v);
-                mode->FUN_0048e7b0(dt);
+                m_stage->RenderSky(DEVICE, v);
+                mode->UpdateSounds(dt);
                 mode->DrawShadows((int)ctx, (int)v);
                 ctx->FUN_004b8160(DEVICE, v);
                 mode->DrawLights((int)ctx, (int)v);
-                mode->FUN_00488880((ViewPoint*)v);
+                mode->DrawNameTags((ViewPoint*)v);
                 DEVICE->Slot44(1);
                 DEVICE->Slot32(3);
                 m_stage->FUN_00411460(DEVICE, v, ctx, dtSec);
@@ -552,16 +552,16 @@ int RaceSession::FUN_00493650(int demo)
                 DEVICE->SetRenderState(5, 0);
                 DEVICE->Slot42(8);
                 DEVICE->SetRenderState(0xd, 0);
-                m_stage->FUN_00411490(DEVICE, v, ctx, dtSec);
+                m_stage->UpdateSky(DEVICE, v, ctx, dtSec);
                 DEVICE->Slot32(3);
                 if (!demo && !m_unk1b) {
-                    car->FUN_00464ef0(dtSec);
-                    car->FUN_0046a200();
-                    car->FUN_0046a850();
+                    car->DrawMirror(dtSec);
+                    car->DrawGauges();
+                    car->FlushMessageQueue();
                     if (car->unk1f138) {
                         mode->FUN_00486f80();
                     }
-                    mode->FUN_00487080();
+                    mode->DrawCarMessage();
                 }
                 DEVICE->Slot32(3);
                 DEVICE->Slot38(0);
@@ -591,9 +591,9 @@ int RaceSession::FUN_00493650(int demo)
                         if (DAT_0056b0ac->m_active) {
                             DAT_0056b0b0->SetVolume(0x7f);
                         }
-                        if (m_mode->FUN_004890e0(first) == 1) {
+                        if (m_mode->WaitingScreen(first) == 1) {
                             state = 0;
-                            m_unk34->FUN_00458940();
+                            m_unk34->ClearOneShots();
                             m_unk18 = 0;
                         }
                         first = 0;
@@ -604,7 +604,7 @@ int RaceSession::FUN_00493650(int demo)
                         }
                         RaceMode* m = m_mode;
                         m_unk18 = 0;
-                        int r = m->FUN_0048b620(first);
+                        int r = m->ReplayBar(first);
                         int command = m->unk23c;
                         m->unk23c = -1;
                         if (command != -1) {
@@ -612,7 +612,7 @@ int RaceSession::FUN_00493650(int demo)
                         }
                         if (r == 1) {
                             if (DAT_00501470) {
-                                m_unk34->FUN_00458940();
+                                m_unk34->ClearOneShots();
                                 m_unk18 = 0;
                                 state = 0;
                                 quit = 1;
@@ -642,7 +642,7 @@ int RaceSession::FUN_00493650(int demo)
                                         break;
                                     } else {
                                         if (m_unk1a) {
-                                            first = DAT_0056b0c8->FUN_00452380(bestRank, p);
+                                            first = DAT_0056b0c8->UnlockCarsForRank(bestRank, p);
                                             if (bestRank == 1) {
                                                 awards = 1;
                                             } else {
@@ -684,7 +684,7 @@ int RaceSession::FUN_00493650(int demo)
                                             bestRank = p->unk1a60;
                                         }
                                         if (m_unk1a) {
-                                            first |= DAT_0056b0c8->FUN_00452470(p->unk1a60, p);
+                                            first |= DAT_0056b0c8->UnlockCarsForRankEach(p->unk1a60, p);
                                         }
                                     }
                                     if (first & 1) {
@@ -763,7 +763,7 @@ int RaceSession::FUN_00493650(int demo)
                             DAT_0056b0b0->SetVolume(0x7f);
                         }
                         m_unk18 = 0;
-                        if (m_mode->FUN_004899a0(first) == 1) {
+                        if (m_mode->RallySummary(first) == 1) {
                             if (DAT_00501464 == 3) {
                                 quit = 1;
                                 result = 1;
@@ -819,7 +819,7 @@ int RaceSession::FUN_00493650(int demo)
                             DAT_0056b0b0->SetVolume(0x7f);
                         }
                         m_unk18 = 0;
-                        if (m_mode->FUN_0048b080(first) == 1) {
+                        if (m_mode->PointsScreen(first) == 1) {
                             quit = 1;
                             result = 1;
                             state = 0;
@@ -831,10 +831,10 @@ int RaceSession::FUN_00493650(int demo)
                         if (demo) {
                             m_unk18 = 0;
                         }
-                        int r = m_mode->FUN_00489300(first);
+                        int r = m_mode->InGameMenu(first);
                         switch (r) {
                         case 1:
-                            m_unk34->FUN_00458940();
+                            m_unk34->ClearOneShots();
                             m_unk18 = 0;
                             state = 0;
                             if (demo) {
@@ -865,7 +865,7 @@ int RaceSession::FUN_00493650(int demo)
                         int r = m_mode->PauseMenu(first, DAT_00565500);
                         switch (r) {
                         case 1:
-                            m_unk34->FUN_00458940();
+                            m_unk34->ClearOneShots();
                             m_unk18 = 0;
                             state = 0;
                             if (demo) {
@@ -893,7 +893,7 @@ int RaceSession::FUN_00493650(int demo)
                             DAT_0056b0b0->SetVolume(0x7f);
                         }
                         m_unk18 = 0;
-                        if (m_mode->FUN_0048c7e0(first, (BYTE)awards) == 1) {
+                        if (m_mode->AwardsScreen(first, (BYTE)awards) == 1) {
                             state = 9;
                             first = 1;
                         } else {
@@ -999,21 +999,21 @@ int RaceSession::FUN_00493650(int demo)
                                 m_view->FUN_004566e0();
                             }
                         } else if (DAT_00501454) {
-                            m_mode->m_localPlayer->FUN_00491110(1, m_mode->m_time);
+                            m_mode->m_localPlayer->SetRetired(1, m_mode->m_time);
                         }
                         RaceMode* m = m_mode;
                         timer = -1;
                         if (m->Slot7() || m->unk54) {
-                            m->FUN_00486200();
+                            m->StopRecorders();
                         }
                     }
                 }
             }
         }
     }
-    m_unk34->FUN_004588d0();
-    m_mode->FUN_0048e770();
-    m_stage->FUN_00416050();
+    m_unk34->StopEffects();
+    m_mode->StopSounds();
+    m_stage->StopAll();
     if (DAT_0056b0b0) {
         DAT_0056b0b0->StopSpeech();
         DAT_0056b0b0->Update();
@@ -1213,7 +1213,7 @@ int RaceSession::RunAttract(RaceMode* mode)
     label->x = 0.0f;
     label->y = 0.5f;
     label->SetProgress(0.0f);
-    DAT_0056b0c8->FUN_00432b30(3, 0);
+    DAT_0056b0c8->SwitchMusic(3, 0);
     ViewManager* view = new ViewManager;
     m_view = view;
     DrawContext* helper = new DrawContext;
@@ -1256,7 +1256,7 @@ int RaceSession::RunAttract(RaceMode* mode)
     }
     delete label;
     CreateCountdown();
-    mode->FUN_00486650((int)DAT_0056b0ac);
+    mode->ReloadModels((int)DAT_0056b0ac);
     ((ObjA*)((char*)DAT_0056b0c8 + 0x139424))->FUN_004ae1f0(DAT_0056b0ac);
     if (DAT_0056b0b0) {
         for (int i = 0x20; i < 0x44; i++) {
@@ -1267,7 +1267,7 @@ int RaceSession::RunAttract(RaceMode* mode)
     DAT_005654fc = 0;
     DAT_00565500 = 0;
     m_unk34 = new CarInput(DAT_0056b0cc, &pad[4]);
-    m_unk34->FUN_004588d0();
+    m_unk34->StopEffects();
     int step = mode->unk28 + 8;
     if (!DAT_00501458) {
         step = mode->unk28 + 3;
@@ -1279,7 +1279,7 @@ int RaceSession::RunAttract(RaceMode* mode)
     m_car = car;
     DAT_00565500 = 0;
     mode->Slot10(0, 0);
-    DAT_0056b0c8->FUN_00432b30(step, 1);
+    DAT_0056b0c8->SwitchMusic(step, 1);
     FUN_00493650(1);
     DAT_0056b0c8->FUN_00432b00();
     if (DAT_0056b0b0) {
@@ -1351,7 +1351,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     label->x = 0.0f;
     label->y = 0.5f;
     label->SetProgress(0.0f);
-    DAT_0056b0c8->FUN_00432b30(3, 0);
+    DAT_0056b0c8->SwitchMusic(3, 0);
     ViewManager* view = new ViewManager;
     m_view = view;
     DrawContext* helper = new DrawContext;
@@ -1397,7 +1397,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     }
     delete label;
     CreateCountdown();
-    mode->FUN_00486650((int)DAT_0056b0ac);
+    mode->ReloadModels((int)DAT_0056b0ac);
     ((ObjA*)((char*)DAT_0056b0c8 + 0x139424))->FUN_004ae1f0(DAT_0056b0ac);
     if (DAT_0056b0b0) {
         for (int i = 0x20; i < 0x44; i++) {
@@ -1408,14 +1408,14 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     DAT_005654fc = 0;
     DAT_00565500 = 0;
     m_unk34 = new CarInput(DAT_0056b0cc, pad);
-    m_unk34->FUN_004588d0();
+    m_unk34->StopEffects();
     if (m_unk30) {
         Player* player = mode->m_localPlayers[0];
         player->active = 1;
         mode->m_localPlayer = player;
         Car* car = player->car;
         m_car = car;
-        DAT_0056b0c8->FUN_00432b30(1, 1);
+        DAT_0056b0c8->SwitchMusic(1, 1);
         {
         ReplayName name;
         char digits[32]; // fakematch: 32 bytes puts digits at the original's slot (-60)
@@ -1423,7 +1423,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
         name.Assign("data/replay/demomode");
         name.Append(digits);
         name.Append(".rep");
-        car->FUN_00465530(name.c_str());
+        car->LoadReplay(name.c_str());
         FUN_00493650(1);
         }
     } else {
@@ -1441,7 +1441,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
                 }
                 for (int i = 0; i < (int)mode->m_localPlayers.size(); i++) {
                     mode->m_localPlayers[i]->active = 0;
-                    mode->m_localPlayers[i]->FUN_00491370();
+                    mode->m_localPlayers[i]->ResetStageTimes();
                 }
                 for (int idx = 0; idx < (int)mode->m_localPlayers.size();) {
                     if (idx + 1 == (int)mode->m_localPlayers.size() && DAT_00501464 == 2) {
@@ -1454,9 +1454,9 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
                     p->active = 1;
                     mode->m_localPlayer = p;
                     m_car = car;
-                    car->FUN_0045a850();
+                    car->RepairAll();
                     mode->Slot10(0, 0);
-                    DAT_0056b0c8->FUN_00432b30(step, 1);
+                    DAT_0056b0c8->SwitchMusic(step, 1);
                     DEBUG_LOG("enter loop");
                     int r = FUN_00493650(0);
                     mode->SendState(3);
@@ -1465,9 +1465,9 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
                         mode->Slot10(1, 0);
                         DEBUG_LOG("update records");
                         mode->SubmitRecords(0);
-                        m_car->FUN_0045a850();
+                        m_car->RepairAll();
                         DEBUG_LOG("set replay music");
-                        DAT_0056b0c8->FUN_00432b30(1, 1);
+                        DAT_0056b0c8->SwitchMusic(1, 1);
                         DEBUG_LOG("enter loop");
                         r = FUN_00493650(1);
                         p->active = 0;
@@ -1489,7 +1489,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
             mode->Slot8();
             for (int i = 0; i < (int)mode->m_localPlayers.size(); i++) {
                 mode->m_localPlayers[i]->active = 0;
-                mode->m_localPlayers[i]->FUN_00491370();
+                mode->m_localPlayers[i]->ResetStageTimes();
             }
             for (int idx = 0; idx < (int)mode->m_localPlayers.size();) {
                 if (idx + 1 == (int)mode->m_localPlayers.size()) {
@@ -1506,7 +1506,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
                 p->active = 1;
                 mode->m_localPlayer = p;
                 mode->Slot10(0, 0);
-                DAT_0056b0c8->FUN_00432b30(step, 1);
+                DAT_0056b0c8->SwitchMusic(step, 1);
                 int r = FUN_00493650(0);
                 mode->SendState(3);
                 if (r > 0) {
@@ -1519,7 +1519,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
                     mode->SubmitRally();
                     m_car->FUN_0048e660();
                     mode->Slot11(0, 0);
-                    DAT_0056b0c8->FUN_00432b30(1, 1);
+                    DAT_0056b0c8->SwitchMusic(1, 1);
                     result = FUN_00493650(1);
                     p->active = 0;
                 } else {

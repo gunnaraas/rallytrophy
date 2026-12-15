@@ -35,7 +35,7 @@ struct MulThis { MulPod* Mul(MulPod* out, const RotMatrix* m) const; };
 // Flattened velocity is a copy-constructed Vec3 with y cleared afterwards (`Vec3 v(*(Vec3*)&body->vx); v.y = 0;`),
 // tested via v.Length(). Keep `Car* car` / `AiBody* body` as two named locals and `unk110 = 0` before the copy.
 // History: analysis/history/unk_49fee0.md
-void AIDriver::FUN_0049fee0()
+void AIDriver::CheckObstacles()
 {
     unkb0 = unk110;
     Car* car = player->car;
@@ -44,7 +44,7 @@ void AIDriver::FUN_0049fee0()
     Vec3 v(*(Vec3*)&body->vx);
     v.y = 0;
     if (v.Length() > DAT_004e134c) {
-        FUN_0049ffa0();
+        ScanObstacles();
         if (unk554)
             FUN_004a0420();
         else
@@ -121,7 +121,7 @@ static inline const ScenePoint& SP(const Vec3& v) { return (const ScenePoint&)v;
 // 2026-12-14 (iteration 150, rung 3b, ~30 compiles): ownFwd/otherFwd copied field by field (x, y, z; the Vec3 copy constructor schedules differently): 1142 -> 1146 B, insdiff --norm 90 -> 72, raw 507 -> 520 (shifted offsets; ownFwd alone: 1142 B, norm 86, raw 471). Tried, no gain: double ownSpeed/otherSpeed/along (worse), ownVel field-wise, ownVel/ownFwd swapped, unk554 after ownVel, otherFwd after the ownSpeed block (182), Vec3Slot struct copies for unk0 (1157 B), unk40 (86), unk4c (90, 1135 B). Left: lea [ebp+0x1cc] CSE, call-arg scratch regs, fld st(0)+fcomp vs fcom, ob base +4 vs +8.
 // 2026-12-14 (iteration 158, rung 3b, ~35 compiles): ownFwd copied x, z, y (the original's order): raw 524 -> 520 differing bytes, 1146 B, norm 72 (otherFwd permutations: no change; ownFwd/unk0 other orders: no gain, unk0 with y copied last drops the dead copy: 1133 B). Not kept (scratch/v_a.cpp): two `((Vec3&)rel).Length()` calls instead of `distance` give the original's fcom (norm 69) but 1144 B, raw 527; dead unk0.y copy via py/ref/int/idx forms again merges the exits (1136 B, norm 82); own-> instead of ownBody-> in r3/v4/speed worse. Left: lea [ebp+0x1cc] CSE, call-arg scratch regs, dead unk0.y copy, ob base +4 vs +8.
 // 2026-12-14 (iteration 163, rung 3b, ~21 compiles): no gain, 1146 B / raw 520 / norm 72 unchanged. Tried: otherFwd copy z,y order (521), ownFwd copied at loop top (1160 B), speed blocks swapped (1124 B), otherFwd declared at otherSpeed (raw 503 but norm 182, 1142 B), unk40 store permutations (210: 1143 B raw 515 norm 81; others no change), own-> in r3 only (norm 61 but 1159 B raw 950; adding own-> to v4/diff worse), ownBody vx via SP(Vec3*)/ownCar->body respellings (no change), dropping the dead ownVel local (1113 B). Left: lea CSE of own vx, call-arg scratch regs, fcom, dead unk0.y copy, ob base +4 vs +8.
-void AIDriver::FUN_0049ffa0()
+void AIDriver::ScanObstacles()
 {
     ScenePoint rel;
     ScenePoint r3;
@@ -183,7 +183,7 @@ void AIDriver::FUN_0049ffa0()
                 ob->leftDone = 0;
                 ob->rightDone = 0;
                 ob->side = 0;
-                FUN_004a1390(ob, ocb);
+                BuildObstacleCorners(ob, ocb);
                 ob->unk4c.x = ocb->Forward().x;
                 ob->unk4c.z = ocb->Forward().z;
                 ob->unk4c.y = ocb->Forward().y;
@@ -647,7 +647,7 @@ inline void XformInPlace(Vec3Slot* point, const float* matrix)
 
 // FUNCTION: RALLYTROPHY 0x4a1390
 // History: analysis/history/unk_49fee0.md
-void AIDriver::FUN_004a1390(Obstacle* ob, AiBody* src)
+void AIDriver::BuildObstacleCorners(Obstacle* ob, AiBody* src)
 {
     // The eight corners of the body's local bounding box, min/max picked per axis.
     int n = 0;
