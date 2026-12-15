@@ -364,7 +364,7 @@ void RaceMode::DrawSetup(int a, ViewPoint* view)
     m_ghostVisible = 0;
     if (m_ghost && running) {
         Car* car = m_ghost->car;
-        int expiry = car->replayEndTime;
+        int expiry = car->recorder.lastTime;
         if (m_time < expiry) {
             Vec3 d = view->position;
             Vec3* pos = (Vec3*)&car->body->pos;
@@ -407,7 +407,7 @@ void RaceMode::DrawSetupExcept(int a, ViewPoint* view, Car* skip)
     m_ghostVisible = 0;
     if (m_ghost && running) {
         Car* car = m_ghost->car;
-        int expiry = car->replayEndTime;
+        int expiry = car->recorder.lastTime;
         if (m_time < expiry) {
             Vec3 d = view->position;
             Vec3* pos = (Vec3*)&car->body->pos;
@@ -2499,12 +2499,12 @@ void RaceMode::SaveReplay(Player* player)
     rep += ".rep";
     Car* car = player->car;
     { int t = player->carModel; DAT_00565370.unk2c = t; }
-    { int t = car->setup.value[0]; DAT_00565370.setup.value[0] = t; }
-    { int t = car->setup.value[1]; DAT_00565370.setup.value[1] = t; }
-    { int t = car->setup.value[2]; DAT_00565370.setup.value[2] = t; }
-    { int t = car->setup.value[3]; DAT_00565370.setup.value[3] = t; }
+    { int t = car->setup[0]; DAT_00565370.setup.value[0] = t; }
+    { int t = car->setup[1]; DAT_00565370.setup.value[1] = t; }
+    { int t = car->setup[2]; DAT_00565370.setup.value[2] = t; }
+    { int t = car->setup[3]; DAT_00565370.setup.value[3] = t; }
     DAT_00565370.magic = 0x20010730;
-    { int t = car->setup.value[4]; DAT_00565370.setup.value[4] = t; }
+    { int t = car->setup[4]; DAT_00565370.setup.value[4] = t; }
     File file;
     file.Open(ini.c_str(), 0x82);
     file.Write(&DAT_00565370, 0x1c);

@@ -143,7 +143,7 @@ void RaceMode::ResetFlaggedPlayers()
         Player* player = m_players[i];
         if (player->flagged && (float)(m_time - player->flagTime) >= 5000.0f) {
             Car* car = player->car;
-            if (!car->contact) {
+            if (!car->blk14e8.applied) {
                 unsigned int j;
                 for (j = 0; j < m_players.size(); j++) {
                     if (j != i && !m_players[j]->flagged) {

@@ -371,8 +371,9 @@ struct TexView {
 // 2026-12-09 (iteration 122, rung 3b, ~35 compiles, no source change kept): ehmap shows the original's `new` temps in the dead param slots [ebp+0x10/0x1c/0x20/0x8] (states 78-123), so node sharing g's slot is natural; the loop node still takes edi in ours while the original keeps it in memory with edi free as scratch. Tried: one function-scope `MaterialSprite* ms` for all arms (390, same bytes), `data = it.Data()` once per iteration (13620, insdiff 540), `ms = (MaterialSprite*)m` (13630, 512), `it` declared at function top / before a18 / before nightCar (identical), final copy loop with function-scope node (identical), wheel loop `double rearC`/store reorder (+4 insdiff), hood/trunk zero-store groups moved around 1fec/1fd8/1fb0 (identical: VC6 sorts the constant stores whatever the source order). driverDir declaration moved before `int level` or before the first Set3f: 8636 -> 8622 differing bytes but insdiff 386 -> 388, not kept; its position barely moves the rep movs (the original interleaves it after the 0x1274 load). Leads: node/edi remains the main arm-size gap (~15-25 bytes/arm group); no register-count variant changes it.
 // 2026-12-14 (iteration 152, rung 3b, ~75 compiles): 13661 bytes unchanged, differing 8636 -> 8622, insdiff --norm 386 unchanged. Kept (natural): the argument copies written `flags = g; model = c; slot = f;` and `kind = d; arg1bcec = e;` (VC6 emits such a group with its last statement first: the original's f/g/c and e/d loads and stores are now exact). Ruled out, identical bytes: SetSpringDamp by reference, const-ref params, swapped (rate, mode) params, enum mode type, all damp-call orders (VC6 sorts that store block); the 0x8 store at 3 positions, drive-light Set4f/f174/bits orders (norm 402-412), window flags expression orders (canonicalised), c1c |= 0x100, w/c1c declaration order, "#E" arm b87 before flags, `continue` replaced by a lampTex test (jump-threaded to identical code). Damp pairs as 2-iteration loops are not unrolled (+lines). Float lampA/lampOpacity/lampB with a float f4c: fld/fstp copies (B alone 13678 but 8773 bytes, norm 373). A shared SetLampMaterial helper for the 4 light arms and "#E": 13696/13702 but 8751+ bytes, norm 457. Findings: (1) node keeps edi by reference count: replacing even one arm's `it.Data()` with `(MaterialSprite*)m` moves it from [ebp+0x20] to [ebp+0x18] (still edi), all 8 frees edi (13630), so the original's node has our count but loses edi to something else; adding 1-30 one-use locals at the top changes nothing (not a candidate limit). (2) With the argument-copy order fixed, v14 (+0x14) and a18 (+0x18) now take the original's dead-parameter slots; only c1c (ours +0xc, orig +0x1c) and w (ours +0x1c, orig +0xc) stay swapped: both have 2 defs + 9 reads (an 11:11 tie the original gives to c1c).
 // 2026-12-14 (iteration 160, rung 3b, ~12 compiles, no source change kept): 13661 bytes / 8622 differing / insdiff --norm 386 unchanged. Tried, all neutral or worse: rearC inlined into the divide (13657, 390), wheel-loop int copies moved after both divides (390), damp ints through locals dm1/dm2 (392), the whole SetSpringDamp group moved before the Set3f block (8627, 422), c1c assigned in every switch arm instead of `= 0` (13645, 8744), w clamp as ternary (identical) or through an inline Clamp255 helper (same bytes, 390; w has 1 def + 9 reads, c1c/w slots unchanged). sizegap -v attributes -51 bytes to the driverDir/damp region but the raw diff shows only a 5-byte net shift there (ours hoists the driverDir rep movs/digit cluster above the 0xd9c Set3f; the orig keeps it after the last damp fstp, and ours defers the final damp fstp [0xd80] past the zero stores and the `test al,al`); the size gap is spread over the material arms (node in edi) as before.
-// SYMBOL: ??0CarObject@@QAE@PAVCarTextureCache@@HHHHHI@Z
-CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
+// SYMBOL: ??0Car@@QAE@PAVCarTextureCache@@HHHHHI@Z
+// 2026-12-15 (iteration 210): the SYMBOL was ??0CarObject@@QAE@PAVCarTextureCache@@HHHHHI@Z (CarObject is renamed Car).
+Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
 {
     // ---- phase B/C: counters, the shared caches, default values ----
     int i;
@@ -412,7 +413,7 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     crashSample[6] = 0;
     crashHead = 0;
     for (i = 0; i < 8; i++) {
-        crashSlot[i].flag = 0;
+        crashSlot[i].id = 0;
     }
     setup[2] = 2;
     hitA = 0;
@@ -848,13 +849,13 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     vec2030.x = vec2030.y = vec2030.z = 0;
     vec203c.x = vec203c.y = vec203c.z = 0;
     if (row->hasInterior || (flags & 1)) {
-        ((Car*)this)->LoadDriver(driverDir); // 2026-12-15 (iteration 208): was FUN_00455070(driverDir) (CarObject has no such method)
+        LoadDriver(driverDir); // 2026-12-15 (iteration 208): was FUN_00455070(driverDir) (CarObject has no such method); 2026-12-15 (iteration 210): was ((Car*)this)->LoadDriver(driverDir) (one Car class now)
         if (row->hasInterior) {
             LoadWipers(dir);
             LoadRainDrops(dir);
         }
     }
-    ((Car*)this)->SetCockpitView(0); // 2026-12-15 (iteration 208): was SetCockpit(0)
+    SetCockpitView(0); // 2026-12-15 (iteration 208): was SetCockpit(0); 2026-12-15 (iteration 210): was ((Car*)this)->SetCockpitView(0)
     AttachLights();
 
     // ---- phase G: free the owned objects of both model files ----
@@ -1281,7 +1282,7 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     SetBalancePreset(2);
     SetSteeringPreset(2);
     DEBUG_LOG("reset race");
-    ((Car*)this)->ResetState(); // 2026-12-15 (iteration 208): was Reset()
+    ResetState(); // 2026-12-15 (iteration 208): was Reset(); 2026-12-15 (iteration 210): was ((Car*)this)->ResetState()
     DEBUG_LOG("repair car");
     FUN_0048e660();
     RepairAll();
@@ -1308,11 +1309,12 @@ char* CarCopy(char* dst, const char* src, size_t n)
 }
 
 // FUNCTION: RALLYTROPHY 0x461a40
-// SYMBOL: ??1CarObject@@QAE@XZ
+// SYMBOL: ??1Car@@QAE@XZ
+// 2026-12-15 (iteration 210): the SYMBOL was ??1CarObject@@QAE@XZ (CarObject is renamed Car).
 // Matches with the null checks on the two glow deletes in the first light loop: the glow array then has more
 // accesses in the loop than the light arrays, which makes VC6 copy &lightFrontRight[0] (`lea eax; mov ebp,eax`).
 // History: analysis/history/unk_45e480.md
-CarObject::~CarObject()
+Car::~Car()
 {
     delete shadow;
     int i;
@@ -2454,7 +2456,7 @@ static __forceinline void SetEffectTexture(Effect* e, void* tex)
 void Car::AttachStage(Stage* stage, int)
 {
     StageCarView* v = (StageCarView*)this;
-    CarObject* c = (CarObject*)this;
+    Car* c = this;
     StageWiring* w = (StageWiring*)stage;
     v->stage = w;
     if (v->kind != 0) {
@@ -2501,7 +2503,7 @@ void Car::AttachStage(Stage* stage, int)
 // FUNCTION: RALLYTROPHY 0x464680
 void Car::ResetControls()
 {
-    CarObject* car = (CarObject*)this;
+    Car* car = this;
     car->handbrake = 0;
     car->brake = 0;
     car->throttle = 0;
@@ -2576,7 +2578,7 @@ void Car::AttachLights()
 // FUNCTION: RALLYTROPHY 0x464800
 void Car::ResetState()
 {
-    CarObject* car = (CarObject*)this;
+    Car* car = this;
     for (int n = 0; n < 4; n++) {
         car->mix[n] = 0;
     }
@@ -2594,15 +2596,15 @@ void Car::ResetState()
     for (int m = 0; m < 8; m++) {
         car->steerHist[m] = 0;
     }
-    car->unk1f2b0[0] = 0;
-    car->unk1f2b0[1] = 0;
-    car->unk1f2b0[2] = 0;
-    car->unk1f2b0[4] = 0;
-    car->unk1f2b0[3] = 0;
-    car->unk1f2b0[5] = 0;
-    car->unk1f2b0[6] = 0;
-    car->unk1f2b0[7] = 0;
-    car->unk1f2b0[8] = 0;
+    car->respawnSpeechTime = 0;
+    car->hitSpeechTime = 0;
+    car->placeSpeechTime = 0;
+    car->hardHits = 0;
+    car->respawnCount = 0;
+    car->windowBreaks = 0;
+    car->lightBreaks = 0;
+    car->hardCount = 0;
+    car->softCount = 0;
     car->contactCount = 0;
     std::vector<int>& first = car->vec1430.v;
     first.erase(first.begin(), first.end());
@@ -2610,7 +2612,7 @@ void Car::ResetState()
     second.erase(second.begin(), second.end());
     car->crashHead = 0;
     for (int k = 0; k < 8; k++) {
-        car->crashSlot[k].flag = 0;
+        car->crashSlot[k].id = 0;
     }
     car->messageId = 0;
     car->messageTime = -60000;
@@ -2680,7 +2682,7 @@ typedef void Generated_4649e0();
 typedef void Generated_4649f0();
 
 // FUNCTION: RALLYTROPHY 0x464a50
-void CarObject::ResetMessage()
+void Car::ResetMessage()
 {
     messageId = 0;
     messageTime = -60000;

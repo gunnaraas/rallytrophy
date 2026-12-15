@@ -439,7 +439,7 @@ void NetRace::FUN_00481e20()
                 player->SetRetired(1, m_time);
             } else if (player->flagged && (float)(m_time - player->flagTime) >= 5000.0f) {
                 Car* car = player->car;
-                if (!car->contact) {
+                if (!car->blk14e8.applied) {
                     unsigned int j;
                     for (j = 0; j < m_players.size(); j++) {
                         if (j != i && !m_players[j]->flagged) {
@@ -1004,11 +1004,11 @@ void NetRace::SendSetup(BYTE value)
     Car* car = m_localPlayer->car;
     message.type = 1;
     message.sub = 3;
-    message.setup[0] = car->unk0;
-    message.setup[1] = car->unk4;
-    message.setup[2] = car->unk8;
-    message.setup[3] = car->unkc;
-    message.setup[4] = car->unk10;
+    message.setup[0] = car->setup[0];
+    message.setup[1] = car->setup[1];
+    message.setup[2] = car->setup[2];
+    message.setup[3] = car->setup[3];
+    message.setup[4] = car->setup[4];
     message.value = value;
     buffer.size = sizeof(message);
     buffer.data = &message;
@@ -1402,7 +1402,7 @@ void NetRace::SendStartTimes()
 int NetRace::Slot14(Player* player)
 {
     int result = player->active;
-    if (!result && held && player->car && player->car->replayEndTime >= m_time) {
+    if (!result && held && player->car && player->car->recorder.lastTime >= m_time) {
         result = 1;
     }
     return result;

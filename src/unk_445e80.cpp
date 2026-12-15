@@ -618,11 +618,11 @@ int ServiceMenu::Run(MenuGame* game, int playerIndex, Car* car)
     player = playerIndex;
     Setup(game);
     mode = 0;
-    tuneOrig[0] = car->unk0;
-    tuneOrig[1] = car->unk4;
-    tuneOrig[2] = car->unk8;
-    tuneOrig[3] = car->unkc;
-    tuneOrig[4] = car->unk10;
+    tuneOrig[0] = car->setup[0];
+    tuneOrig[1] = car->setup[1];
+    tuneOrig[2] = car->setup[2];
+    tuneOrig[3] = car->setup[3];
+    tuneOrig[4] = car->setup[4];
     for (int i = 0; i < 5; i++) {
         tune[i] = tuneOrig[i];
     }

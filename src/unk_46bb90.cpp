@@ -73,7 +73,7 @@ CarSnapshot* Car::SaveSnapshot(int slot)
     CarSnapshot* s = &c->snapshot[slot];
     int i;
     s->Clear();
-    int a = setup.value[0], b = setup.value[1], d = setup.value[2], e = setup.value[3], f = setup.value[4];
+    int a = setup[0], b = setup[1], d = setup[2], e = setup[3], f = setup[4];
     s->setup[0] = a;
     s->setup[1] = b;
     s->setup[2] = d;

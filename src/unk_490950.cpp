@@ -246,16 +246,16 @@ void Player::CreateCar()
 
     int isLocal = local; // fakematch: copy of local; gives the original's register ranking (mode=esi, setup=ebp)
     int a = DAT_00501428, b = DAT_0050142c, mode = 0, flag = 1, index;
-    BYTE* setup;
+    CarTextureCache* setup;
     if (isLocal) {
         index = DAT_00501424;
-        setup = DAT_0056b0c8->textures1;
+        setup = (CarTextureCache*)DAT_0056b0c8->textures1;
         mode = 1;
     } else {
         index = DAT_00501420;
         if (b > DAT_004ff5dc[index]) b = DAT_004ff5dc[index];
         if (a > DAT_004ff5f0[index]) a = DAT_004ff5f0[index];
-        setup = DAT_0056b0c8->textures2;
+        setup = (CarTextureCache*)DAT_0056b0c8->textures2;
     }
     if (roundState == 2) { mode = 4; flag = 0; b = 0; a = 0; setup = 0; }
     Car* c = new Car(setup, carModel, index, b, flag, a, mode);
@@ -386,7 +386,7 @@ void Player::UpdateAI(float dt, int local)
 // FUNCTION: RALLYTROPHY 0x491e10
 AiPath* Player::GetAiPath()
 {
-    return car->stage->aiPath;
+    return ((CarSub*)car->blk14e8.stage)->aiPath;
 }
 
 // FUNCTION: RALLYTROPHY 0x491f70
@@ -714,7 +714,7 @@ void Player::InterpolateInput(int t)
     float t3 = v3;
     c->handbrake = t2;
     c->steerAnalog = v4;
-    c->clutch = t3;
+    c->drivetrain.clutch = t3;
     c->analog = 1;
 }
 

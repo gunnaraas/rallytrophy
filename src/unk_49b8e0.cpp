@@ -1303,9 +1303,9 @@ void AIDriver::UpdateTractionLimits()
     int count = 0;
     Car* car = player->car;
     for (int i = 0; i < 4; i++) {
-        CarWheel* wheel = &car->wheels[i];
+        Wheel* wheel = &car->wheel[i];
         if (wheel->touching && wheel->active) {
-            float v = car->wheels[i].value;
+            float v = car->wheel[i].value;
             count++;
             sum += v;
             if (v > max) {
@@ -1355,13 +1355,13 @@ void AIDriver::UpdateStuckState(float dt)
     if (stuckCooldown < 0.0f) {
         Car* car = player->car;
         for (int i = 0; i < 4; i++) {
-            if (car->wheels[i].active) {
+            if (car->wheel[i].active) {
                 active++;
                 int surface = car->wheelSurface[i];
                 if (surface < 5) {
                     inRange++;
                 }
-                int grip = car->stage->surface[surface];
+                int grip = ((CarSub*)car->blk14e8.stage)->surface[surface];
                 if (grip) {
                     surfaced++;
                     if (grip > 1) {

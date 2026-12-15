@@ -144,13 +144,13 @@ void RaceSession::UpdateViewport(int keep)
         Car* car = player->car;
         ViewManager* view = m_view;
         view->local = player->local != 0;
-        DAT_00508db4 = car->viewOffset;
-        DAT_00508db8 = car->unkff8;
-        DAT_00508dbc = car->unkffc;
-        DAT_00508d94 = car->unk1000;
-        DAT_00508d98 = car->unk1004;
-        DAT_00508d9c = car->unk1008;
-        view->FUN_00458150(car->unk100c);
+        DAT_00508db4 = car->interiorLoc.x;
+        DAT_00508db8 = car->interiorLoc.y;
+        DAT_00508dbc = car->interiorLoc.z;
+        DAT_00508d94 = car->bumperLoc.x;
+        DAT_00508d98 = car->bumperLoc.y;
+        DAT_00508d9c = car->bumperLoc.z;
+        view->FUN_00458150(&car->hoodLoc);
         view->SetTarget(car, m_stage);
         view->PlaceCamera();
     }
@@ -285,15 +285,15 @@ int RaceSession::FUN_00493650(int demo)
     int wait = 0;
     ViewManager* camera = m_view; // loaded before the car: puts the view pointer in the first register like the original
     Car* car = m_car;
-    DAT_00508db4 = car->viewOffset;
-    DAT_00508db8 = car->unkff8;
-    DAT_00508dbc = car->unkffc;
-    DAT_00508d94 = car->unk1000;
-    DAT_00508d98 = car->unk1004;
+    DAT_00508db4 = car->interiorLoc.x;
+    DAT_00508db8 = car->interiorLoc.y;
+    DAT_00508dbc = car->interiorLoc.z;
+    DAT_00508d94 = car->bumperLoc.x;
+    DAT_00508d98 = car->bumperLoc.y;
     camera->target = 0;
     camera->local = 1;
-    DAT_00508d9c = car->unk1008;
-    camera->FUN_00458150(car->unk100c);
+    DAT_00508d9c = car->bumperLoc.z;
+    camera->FUN_00458150(&car->hoodLoc);
     IdentityMatrix world;
     world.m[1] = world.m[2] = world.m[3] = 0.0f;
     world.m[4] = world.m[6] = world.m[7] = 0.0f;
@@ -470,7 +470,7 @@ int RaceSession::FUN_00493650(int demo)
             float dtSec = (float)total * 0.001f;
             m_stage->UpdateAmbient(dt);
             if (demo) {
-                if (m_mode->m_time + dt >= m_car->replayEndTime) {
+                if (m_mode->m_time + dt >= m_car->recorder.lastTime) {
                     if (m_unk30) {
                         phase = 2;
                     } else {

@@ -167,6 +167,10 @@ struct CarWheel {
     float value;                       // 0x68
     BYTE unk6c[0x330 - 0x6c];
 };
+// 2026-12-15 (iteration 210, Car plan step 5): Car is one class now, include/unk_45e480.h (the complete layout and every
+// Car method; the former CarObject). Only the forward declaration stays here; the old partial view is kept below, disabled.
+class Car;
+#if 0
 // A car (0x465xxx module); only the fields this module reads.
 class Car {
 public:
@@ -336,6 +340,7 @@ public:
     // Work group G7 (src/unk_459230.cpp, environment map)
     void Draw459270(class ViewManager* view, class DrawContext* context); // 0x459270
 };
+#endif
 struct CarSub {                        // object at Car+0x14fc
     BYTE unk0[0x33c];
     int surface[1];                    // 0x33c: per surface index (read by FUN_0049f560)

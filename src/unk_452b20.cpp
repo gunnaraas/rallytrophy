@@ -1597,7 +1597,7 @@ public:
 
 // original: FUN_00455ec0 (thiscall, loads wipers.bmf of the car directory)
 // FUNCTION: RALLYTROPHY 0x455ec0
-void CarObject::LoadWipers(const std::string& dir)
+void Car::LoadWipers(const std::string& dir)
 {
     J_CarView* v = (J_CarView*)this;
     v->wiperPresent = 0;
@@ -1690,7 +1690,7 @@ public:
 // FUNCTION: RALLYTROPHY 0x4560a0
 // Evidence: ev_046b6a95d3842d3fb060ae2ee4e5601ea23699ece8452983e9576767a3153def.
 // A named append destination preserves the target pointer/count register allocation.
-void CarObject::LoadRainDrops(const std::string& dir)
+void Car::LoadRainDrops(const std::string& dir)
 {
     J_RainView* v = (J_RainView*)this;
     if (set1ff8 == 0) {

@@ -4334,3 +4334,43 @@ The two old SYMBOL lines are the only `//` lines changed (rewritten in place, qu
 - Merge review (iteration 209): accepted. All 28 Car-user TUs include unk_45e480.h with identical per-file results;
   only the two _$E SYMBOL markers in unk_41b9e0.cpp changed (_$E19/_$E21; the plan's _$E20 was the dtor stub). Next:
   step 5, the switch (unk_481390.h keeps `class Car;`, CarObject becomes Car).
+
+## Iteration 210 (Car plan step 5, one Car class) (2026-12-15)
+
+Step 5 of analysis/leads/car_unification_206.md: Car is one class, include/unk_45e480.h (the former CarObject: complete
+layout, ctor/dtor, every Car method). include/unk_481390.h keeps `class Car;`; its old partial Car body sits in an `#if 0`
+block under a dated pointer line (CarSetup/CarSub/CarWheel stay until step 6).
+- Methods: the old Car's 93 declarations were checked against src/: all but FUN_0048e660 (already declared on CarObject,
+  called by the ctor and five call sites) and the PlaceAt(const Vec3&, IdentityMatrix*) overload (a call-site spelling of
+  0x45cc30, src/unk_491fb0.cpp 304) are defined as Car::. The 16 already on CarObject stay; the other 74 lines were copied
+  verbatim (with their work-group comments) into the class under a dated line. Old ctor/dtor declarations dropped.
+- Renames: CarObject -> Car (class, CAR_OFFSET / Car_*_check typedefs, unk_45e480.cpp ctor/dtor/ResetMessage, unk_452b20.cpp
+  LoadWipers/LoadRainDrops); `CarObject* x = (CarObject*)this` -> `Car* x = this` (unk_45e480.cpp 3, unk_45ad10.cpp 4);
+  PhysicsStep's `#define V ((CarObject*)this)` is gone (`this->`, dated line). SYMBOLs `??0Car@@QAE@PAVCarTextureCache@@HHHHHI@Z`
+  / `??1Car@@QAE@XZ` (old text in dated lines; both MATCH / NONMATCHING found in the built object). The ctor's three interim
+  `((Car*)this)->LoadDriver / SetCockpitView(0) / ResetState()` are plain calls (trailing history kept and extended).
+- Old member uses (section 1 list): unk0..unk10 -> setup[0..4] (unk_445e80, unk_481390), setup.value[] -> setup[]
+  (unk_46bb90, unk_4856e0), contact -> blk14e8.applied (unk_481390, unk_48f130), replayEndTime -> recorder.lastTime
+  (unk_481390, unk_4856e0 x2, unk_491fb0), viewOffset..unk1008 -> interiorLoc/bumperLoc.x/y/z and unk100c -> &hoodLoc
+  (unk_491fb0 x2), wheels -> wheel (Wheel*, unk_49b8e0; CarWheel now unused), stage -> ((CarSub*)blk14e8.stage) (unk_49b8e0
+  surface, unk_490950 aiPath), clutch -> drivetrain.clutch (unk_490950). `new Car` (unk_490950 Player::CreateCar): the local
+  `setup` is `CarTextureCache*`, the two GameView reads cast (GameView keeps BYTE textures1/2).
+- Reactors: the switch alone flipped FUN_004a2440 0x4a2440 (winmain, 3099 / 1973) and SaveGame::LoadSlot 0x44d6a0
+  (unk_44d260, 2059 vs 2053 / 1220); LoadConfig and SnowFall stayed exact. Unused-typedef probes at the file top: winmain
+  exact for k = 14..16 (not 0..13), LoadSlot for k = 6..16 (not 0..5). Settled in include/unk_45e480.h with +14 real
+  members from the car views (tagged `fakematch:`, dated): contactTimer/effectsTimer/tracksTimer 0x1414 (was float timer[3];
+  Car::Update counts them down in 0.02 s steps for ProcessContacts / EmitEffects / UpdateTyreTracks), overlayRpmMax,
+  overlaySpeedMax, interiorRpmMax, interiorSpeedMax 0x1f08 (was BYTE unk1f08[0x10]; CarIniView), the nine words 0x1f2b0
+  (was int unk1f2b0[9]: respawn/hit/place speech times, respawnCount, hardHits, windowBreaks, lightBreaks, hardCount,
+  softCount; CarSoundView, CarDamageView, the respawn and light views; ResetState writes them in the old order) and
+  CarSlot12 id/aux/timeout (CarSoundView's CrashSlot). Measured +12 first (winmain exact at +2..+4 more), then +14: both exact.
+- Lead: CarSlot12 is CrashSlot (include/unk_4666a0.h); using CrashSlot directly is -3 symbols for the reactors. CarModelCache
+  is ModelCacheState (include/unk_4ade80.h: ctor 0x4ade40, dtor 0x4ade80, Release 0x4ae0e0, Reload 0x4ae1f0); CarEventQueue
+  is TrailQueue (include/unk_40b560.h: push 0x40b580, 0x40b600; unk90 = time[4], unka0 = used[4], unka4 = head).
+- Merge review (iteration 210): accepted. Car is one class (CarObject renamed; unk_481390.h keeps `class Car;`). The
+  switch flipped FUN_004a2440 and SaveGame::LoadSlot (not predicted by the planning probe); 14 real members named from
+  the car views restore both (tagged fakematch:). Leads: two declarations carried over from the old Car are not defined
+  as Car:: — FUN_0048e660 (0x48e660 is the shared empty destructor) and the PlaceAt(const Vec3&, IdentityMatrix*)
+  overload that unk_491fb0.cpp uses to call 0x45cc30 — give those calls their real targets. Duplicate types: CarSlot12 =
+  CrashSlot, CarModelCache = ModelCacheState, CarEventQueue = TrailQueue. Interim cast ((CarSub*)blk14e8.stage). Next:
+  plan steps 6 (CarWheel/CarSub/CarSetup clean-ups) and 7 (file-local views to members).
