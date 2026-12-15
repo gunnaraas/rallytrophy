@@ -1,7 +1,11 @@
 // Save-game file code (0x44d260-0x44ea5f). Map: analysis/range-44b930.md section 2; classes in include/unk_44d260.h.
 // Work groups: FB-1 (SaveSlot, GetSlotInfo, FillHeader, module end: prefix FB1_), FB-2 (LoadSlot), FB-3 (LoadRelay,
 // SaveRelay, SaveStats).
+#include "nullstr.h"
 #include <string>
+// 2026-12-14 (iteration 180) fakematch: declaration-count tie. unk_41b9e0.h forward-declares MeshList (LoadConfig 0x411600 needs that with the single Texture layout); LoadSlot 0x44d6a0 needs the complete class, as it had before.
+// 2026-12-14 (iteration 181): with one RenderDevice layout unk_41b9e0.h includes mesh_list.h itself (LoadConfig exact again), so the tagged include here is gone.
+#include "unk_45e480.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
@@ -61,7 +65,7 @@ public:
             }
         }
     }
-    const char* c_str() const { return ptr ? ptr : ""; }
+    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
     std::allocator<char> alloc;
     char* ptr;
     unsigned int len;
@@ -95,7 +99,7 @@ public:
     void Append(const char* s, unsigned int n); // 0x403ba0
     void Add(const char* s) { Append(s, strlen(s)); }
     void Set(const char* s) { Assign(s, strlen(s)); }
-    const char* c_str() const { return ptr ? ptr : ""; }
+    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
     std::allocator<char> alloc;
     char* ptr;
     unsigned int len;
@@ -124,7 +128,7 @@ public:
     void Append(const char* s, unsigned int n); // 0x403ba0
     void Add(const char* s) { Append(s, strlen(s)); }
     void Set(const char* s) { Assign(s, strlen(s)); }
-    const char* c_str() const { return ptr ? ptr : ""; }
+    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
     std::allocator<char> alloc;
     char* ptr;
     unsigned int len;
@@ -234,14 +238,14 @@ void SaveGame::SaveSlot(int slot)
             strcpy(rec.name, p->name);
             rec.id = p->unk20;
             rec.unk28 = p->unk24;
-            rec.flags = p->unk2c;
+            rec.flags = p->carModel;
             for (int j = 0; j < 10; j++) {
-                rec.results[j] = p->unk1a28[j];
+                rec.results[j] = p->results[j];
             }
-            rec.resultCount = p->unk1a50;
+            rec.resultCount = p->resultCount;
             rec.unk5c = p->unk1a54;
-            rec.place = p->unk1a5c;
-            rec.rank = p->unk1a60;
+            rec.place = p->place;
+            rec.rank = p->rank;
             rec.startSlot = p->startSlot;
             rec.unk6c = p->unk1a68;
             rec.unk70 = p->unk1a64;
@@ -254,14 +258,14 @@ void SaveGame::SaveSlot(int slot)
             strcpy(rec.name, p->name);
             rec.id = p->unk20;
             rec.unk28 = p->unk24;
-            rec.flags = p->unk2c;
+            rec.flags = p->carModel;
             for (int j = 0; j < 10; j++) {
-                rec.results[j] = p->unk1a28[j];
+                rec.results[j] = p->results[j];
             }
-            rec.resultCount = p->unk1a50;
+            rec.resultCount = p->resultCount;
             rec.unk5c = p->unk1a54;
-            rec.place = p->unk1a5c;
-            rec.rank = p->unk1a60;
+            rec.place = p->place;
+            rec.rank = p->rank;
             rec.startSlot = p->startSlot;
             rec.unk6c = p->unk1a68;
             rec.unk70 = p->unk1a64;
@@ -332,20 +336,20 @@ fail:
         for (int i = 0; i < n; i++) {
             file->Read(&rec, 0x74);
             Player* p = new Player(i + 1, 0);
-            p->FUN_00490fb0(rec.name);
+            p->SetName(rec.name);
             p->unk20 = rec.id;
             strcpy(DAT_00501338[i], rec.name);
             DAT_005013ec[i] = rec.id;
             p->unk24 = rec.unk28;
-            p->unk2c = rec.flags;
+            p->carModel = rec.flags;
             for (int k = 0; k < 10; k++) {
                 int t = rec.results[k];
-                p->unk1a28[k] = t;
+                p->results[k] = t;
             }
-            p->unk1a50 = rec.resultCount;
+            p->resultCount = rec.resultCount;
             p->unk1a54 = rec.unk5c;
-            p->unk1a5c = rec.place;
-            p->unk1a60 = rec.rank;
+            p->place = rec.place;
+            p->rank = rec.rank;
             p->startSlot = rec.startSlot;
             p->unk1a68 = rec.unk6c;
             p->unk1a64 = rec.unk70;
@@ -354,22 +358,22 @@ fail:
         for (int j = remaining; j > 0; j--) {
             file->Read(&rec, 0x74);
             Player* p = new Player((int)"data/AI/ai1.ini");
-            p->FUN_00490fb0(rec.name);
+            p->SetName(rec.name);
             p->unk20 = rec.id;
             p->unk24 = rec.unk28;
-            p->unk2c = rec.flags;
+            p->carModel = rec.flags;
             for (int k = 0; k < 10; k++) {
                 int t = rec.results[k];
-                p->unk1a28[k] = t;
+                p->results[k] = t;
             }
-            p->unk1a50 = rec.resultCount;
+            p->resultCount = rec.resultCount;
             p->unk1a54 = rec.unk5c;
-            p->unk1a5c = rec.place;
-            p->unk1a60 = rec.rank;
+            p->place = rec.place;
+            p->rank = rec.rank;
             p->startSlot = rec.startSlot;
             p->unk1a68 = rec.unk6c;
             p->unk1a64 = rec.unk70;
-            p->FUN_00491130();
+            p->CreateCar();
             race->AddPlayer(p);
         }
     } else {
@@ -382,27 +386,27 @@ fail:
         for (int i = 0; i < n; i++) {
             file->Read(&rec, 0x74);
             Player* p = new Player(i + 1, 0);
-            p->FUN_00490fb0(rec.name);
+            p->SetName(rec.name);
             p->unk20 = rec.id;
             strcpy(DAT_00501338[i], rec.name);
             DAT_005013ec[i] = rec.id;
             p->unk24 = rec.unk28;
-            p->unk2c = rec.flags;
+            p->carModel = rec.flags;
             if (n == 1 && !(rec.flags & 1)) {
                 DAT_00501460 = 1;
             }
             for (int k = 0; k < 10; k++) {
                 int t = rec.results[k];
-                p->unk1a28[k] = t;
+                p->results[k] = t;
             }
-            p->unk1a50 = rec.resultCount;
+            p->resultCount = rec.resultCount;
             p->unk1a54 = rec.unk5c;
-            p->unk1a5c = rec.place;
-            p->unk1a60 = rec.rank;
+            p->place = rec.place;
+            p->rank = rec.rank;
             p->startSlot = rec.startSlot;
             p->unk1a68 = rec.unk6c;
             p->unk1a64 = rec.unk70;
-            p->FUN_00491130();
+            p->CreateCar();
             race->AddPlayer(p);
             Car* car = p->car;
             CarSnapshot* s = &((CarSnapView*)car)->snapshot[2];
@@ -420,23 +424,23 @@ fail:
                 s->buffer[2] = (BYTE*)operator new(s->size[2] * 4);
                 file->Read(s->buffer[2], s->size[2] * 4);
             }
-            car->FUN_0046be50(2);
+            car->RestoreSnapshot(2);
         }
         for (int j = 0; j < remaining; j++) {
             file->Read(&rec, 0x74);
             Player* p = new Player(PLAYER_AI, j + 1);
-            p->FUN_00490fb0(rec.name);
+            p->SetName(rec.name);
             p->unk20 = rec.id;
             p->unk24 = rec.unk28;
-            p->unk2c = rec.flags;
+            p->carModel = rec.flags;
             for (int k = 0; k < 10; k++) {
                 int t = rec.results[k];
-                p->unk1a28[k] = t;
+                p->results[k] = t;
             }
-            p->unk1a50 = rec.resultCount;
+            p->resultCount = rec.resultCount;
             p->unk1a54 = rec.unk5c;
-            p->unk1a5c = rec.place;
-            p->unk1a60 = rec.rank;
+            p->place = rec.place;
+            p->rank = rec.rank;
             p->startSlot = rec.startSlot;
             p->unk1a68 = rec.unk6c;
             p->unk1a64 = rec.unk70;
@@ -505,15 +509,15 @@ int SlotStore::LoadRelay()
     race->unk28 = rally;
     race->unk2c = stage;
     Player* player = new Player(1, 0);
-    player->FUN_00490fb0(save->body.name);
+    player->SetName(save->body.name);
     int kind = save->body.kind;
     strcpy(DAT_00501338[0], save->body.name);
     player->unk20 = kind;
     DAT_005013ec[0] = kind;
     int u8 = save->body.unk8c;
     player->unk24 = u8;
-    player->unk2c = save->body.flags & 0xff;
-    player->FUN_00491130();
+    player->carModel = save->body.flags & 0xff;
+    player->CreateCar();
     race->AddPlayer(player);
     if (!(save->body.flags & 1)) {
         DAT_00501460 = 1;
@@ -545,18 +549,18 @@ int SlotStore::LoadRelay()
             memcpy(s->buffer[2], in, s->size[2] * 4);
             in += s->size[2] * 4;
         }
-        car->FUN_0046be50(2);
+        car->RestoreSnapshot(2);
         memcpy(&tmp, in, sizeof(FB3_Stats));
         in += sizeof(FB3_Stats);
-        for (int k = 0; k < 10; k++) { int t = tmp.v[k]; player->unk1a28[k] = t; } // the temp keeps VC6 from turning the loop into rep movs
+        for (int k = 0; k < 10; k++) { int t = tmp.v[k]; player->results[k] = t; } // the temp keeps VC6 from turning the loop into rep movs
         int used = save->body.stage - 1;
-        player->unk1a50 = used;
+        player->resultCount = used;
         for (int i = 0; i < 0x13; i++) {
             Player* ai = new Player(PLAYER_AI, i + 1);
             memcpy(&tmp, in, sizeof(FB3_Stats));
             in += sizeof(FB3_Stats);
-            memcpy(ai->unk1a28, &tmp, sizeof(FB3_Stats));
-            ai->unk1a50 = used;
+            memcpy(ai->results, &tmp, sizeof(FB3_Stats));
+            ai->resultCount = used;
             race->AddPlayer(ai);
         }
     }
@@ -626,7 +630,7 @@ void SlotStore::SaveRelay(char level, char advance)
     }
     for (int i = 0; i < (int)race->m_players.size(); i++) {
         Player* p = race->m_players[i];
-        for (int k = 0; k < 10; k++) tmp.v[k] = p->unk1a28[k];
+        for (int k = 0; k < 10; k++) tmp.v[k] = p->results[k];
         memcpy(out, &tmp, sizeof(FB3_Stats));
         out += sizeof(FB3_Stats);
     }
@@ -654,7 +658,7 @@ void SlotStore::SaveStats()
     step += index;
     FB3_Career* career = (FB3_Career*)this;
     career->stageTime[step] = FB3_PassFloat(player->unk1a20);
-    memcpy(&career->splits[step], &player->unk1884[1], sizeof(FB3_Splits));
+    memcpy(&career->splits[step], &player->splitTimes[1], sizeof(FB3_Splits));
 }
 
 // original: FUN_0044e6a0 (never reads this)
@@ -708,8 +712,8 @@ void SaveGame::FillHeader()
     value = position[1] + 1;
     pad2c = DAT_0050132c;
     Player* local = race->m_localPlayer;
-    count1 = local->unk1a5c;
-    count2 = local->unk1a60;
+    count1 = local->place;
+    count2 = local->rank;
     strcpy(text, local->name);
     remaining = FB1_Count(race->m_players) - FB1_Count(race->m_localPlayers);
     DAT_0059b2f8(&when);

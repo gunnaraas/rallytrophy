@@ -9,16 +9,9 @@
 
 extern "C" void* fun_004aef30();
 
+// 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
 // Float to int with the x87 default rounding (inline assembler, as in the original).
-inline int FloatToInt(float f)
-{
-    int i;
-    __asm {
-        fld f
-        fistp i
-    }
-    return i;
-}
+#include "float_to_int.h"
 
 // A file-static 4x4 matrix (0x561b08) the constructor resets to identity.
 static SkyMatrix s_skyMatrix;
@@ -42,6 +35,8 @@ typedef void Generated_4758d0();
 // SYMBOL: _$E19
 typedef void Generated_4758e0();
 
+// 2026-12-14 (iteration 187): chained stores written in ascending index order; the chain stores right to left, so the
+// original's first store per group is the highest index (reloccheck consistency finding).
 // FUNCTION: RALLYTROPHY 0x4758f0
 Sky::Sky()
 {
@@ -49,12 +44,12 @@ Sky::Sky()
     direction.x = direction.y = direction.z = 0.0f;
     hasBase = 0;
     visibility = 0.0f;
-    s_skyMatrix.m[3] = s_skyMatrix.m[2] = s_skyMatrix.m[1] = 0.0f;
-    s_skyMatrix.m[7] = s_skyMatrix.m[6] = s_skyMatrix.m[4] = 0.0f;
-    s_skyMatrix.m[11] = s_skyMatrix.m[9] = s_skyMatrix.m[8] = 0.0f;
-    s_skyMatrix.m[14] = s_skyMatrix.m[13] = s_skyMatrix.m[12] = 0.0f;
+    s_skyMatrix.m[1] = s_skyMatrix.m[2] = s_skyMatrix.m[3] = 0.0f;
+    s_skyMatrix.m[4] = s_skyMatrix.m[6] = s_skyMatrix.m[7] = 0.0f;
+    s_skyMatrix.m[8] = s_skyMatrix.m[9] = s_skyMatrix.m[11] = 0.0f;
+    s_skyMatrix.m[12] = s_skyMatrix.m[13] = s_skyMatrix.m[14] = 0.0f;
     scale = 0.1f;
-    s_skyMatrix.m[15] = s_skyMatrix.m[10] = s_skyMatrix.m[5] = s_skyMatrix.m[0] = 1.0f;
+    s_skyMatrix.m[0] = s_skyMatrix.m[5] = s_skyMatrix.m[10] = s_skyMatrix.m[15] = 1.0f;
 }
 
 // FUNCTION: RALLYTROPHY 0x4759f0
@@ -236,6 +231,7 @@ void Sky::Render(SkyDevice* device, Camera* camera)
 // Left: n.y operand order (n.y *= inv, n.Y(), const float* row, double inv/len, inv inlined, n.x/n.z order: no change), A.x/push
 // interleave after fsin and the quad[2] state store (A/B decl placements, A/B/P ctors, A.x-before-B, operand orders, double/float
 // tx, Vec2* out: no fix; P ctor +2 bytes), slot ties color/s (s *= y steer still 66 bytes, 14 lines), point/d, vw/vh.
+// 2026-12-14 (iteration 157, rung 3b, ~48 compiles): no natural gain (stays 66 bytes, 24 lines). Steered variant (saved as scratch/best_steered.cpp in workspace w4): `s *= y;` instead of `ty` (fixes the y/s/cs frame slots) plus `float& ny = n.y;` used in the length and the scale (fixes the n.y operand order) = 64 bytes, 10 insdiff lines, left: A.x/pushes one op early and the state store (quad[0] and quad[1]). A one-use `float ny = n.y` also fixes n.y but moves an earlier EH state store; any extra initialised local = 1443 bytes. Reordering A/B/sin/cos, B before A: worse or same.
 void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
 {
     int hasLens = camera->hasLens;

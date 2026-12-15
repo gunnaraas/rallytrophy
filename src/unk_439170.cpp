@@ -48,7 +48,7 @@ struct NR_Vec {
 #pragma comment(linker, "/alternatename:?Insert@NR_Vec@@QAEXPAPAVUIRect@@IABQAV2@@Z=?insert@?$vector@PAXV?$allocator@PAX@std@@@std@@QAEXPAPAXIABQAX@Z")
 typedef char NR_VectorLayoutCheck[sizeof(NR_Vec) == sizeof(std::vector<UIRect*>) ? 1 : -1];
 static float NR_Y = 262.0f;
-static float NR_Margin = 10.0f;
+// NR_Margin (10.0f) is the pooled literal 0x4e1330 in the original: written as the literal (iteration 188).
 static float NR_X = 54.0f;
 static float NR_Step = 42.0f;
 
@@ -90,9 +90,9 @@ struct NS_String {
 #pragma comment(linker, "/alternatename:?Grow@NS_String@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
 #pragma comment(linker, "/alternatename:?Eos@NS_String@@QAEXI@Z=?_Eos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")
 #define NS_TEXT(text) (*(NS_String*)&(text))
-static float NS_X = 54.0f;
-static float NS_Y = 262.0f;
-static float NS_Step = 42.0f;
+// NS_X is NR_X: one static serves both menus (the original has one literal, iteration 188).
+// NS_Y is NR_Y: one static serves both menus (the original has one literal, iteration 188).
+// NS_Step is NR_Step: one static serves both menus (the original has one literal, iteration 188).
 static float NS_BackY = 610.0f;
 
 /* FUNCTION: RALLYTROPHY 0x439310 */
@@ -103,27 +103,27 @@ void MenuScreenA48::Setup(MenuGame* game)
     if (m_state) return;
     float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
     float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
-    NS_TEXT(items[0].text).AssignA(FUN_00405380(0x119));
-    NS_TEXT(items[1].text).AssignA(FUN_00405380(0x11a));
-    NS_TEXT(items[2].text).AssignA(FUN_00405380(0x11c));
-    NS_TEXT(items[3].text).AssignA(FUN_00405380(0x11b));
-    NS_TEXT(items[4].text).AssignB(FUN_00405380(0x18));
-    NS_TEXT(onOff[0].text).AssignB(FUN_00405380(2));
-    NS_TEXT(onOff[1].text).AssignB(FUN_00405380(1));
-    NS_TEXT(four[0].text).AssignB(FUN_00405380(9));
-    NS_TEXT(four[1].text).AssignB(FUN_00405380(10));
-    NS_TEXT(four[2].text).AssignB(FUN_00405380(11));
-    NS_TEXT(four[3].text).AssignB(FUN_00405380(0x26));
-    NS_TEXT(seven[0].text).AssignB(FUN_00405380(0x28));
+    NS_TEXT(items[0].text).AssignA(GetText(0x119));
+    NS_TEXT(items[1].text).AssignA(GetText(0x11a));
+    NS_TEXT(items[2].text).AssignA(GetText(0x11c));
+    NS_TEXT(items[3].text).AssignA(GetText(0x11b));
+    NS_TEXT(items[4].text).AssignB(GetText(0x18));
+    NS_TEXT(onOff[0].text).AssignB(GetText(2));
+    NS_TEXT(onOff[1].text).AssignB(GetText(1));
+    NS_TEXT(four[0].text).AssignB(GetText(9));
+    NS_TEXT(four[1].text).AssignB(GetText(10));
+    NS_TEXT(four[2].text).AssignB(GetText(11));
+    NS_TEXT(four[3].text).AssignB(GetText(0x26));
+    NS_TEXT(seven[0].text).AssignB(GetText(0x28));
     NS_TEXT(seven[1].text).AssignB("0.5s");
     NS_TEXT(seven[2].text).AssignB("1.0s");
     NS_TEXT(seven[3].text).AssignB("1.5s");
     NS_TEXT(seven[4].text).AssignB("2.0s");
     NS_TEXT(seven[5].text).AssignB("2.5s");
     NS_TEXT(seven[6].text).AssignB("3.0s");
-    float y = NS_Y * sy;
-    float x = NS_X * sx;
-    float step = NS_Step * sy;
+    float y = NR_Y * sy;
+    float x = NR_X * sx;
+    float step = NR_Step * sy;
     for (int i = 0; i < 5; ++i) {
         items[i].unk20 = -1;
         items[i].x = x;
@@ -166,7 +166,7 @@ int MenuScreenA48::Frame()
     TextRenderer* text = m_game->text;
     int first = 1;
     int wait = 0;
-    while (FUN_004b69f0(wait) && !done && !clicked) {
+    while (PumpMessages(wait) && !done && !clicked) {
         if (net) {
             net->ServiceNetwork();
         }
@@ -270,9 +270,9 @@ int MenuScreenA48::Frame()
             text->SetColorObj(Color(DAT_00508bfc));
             text->scaleX = DAT_0056aea8 * 2.0f;
             text->scaleY = DAT_0056aeac * 2.0f;
-            text->Print(DAT_0056b0ac, B2_titleX * DAT_0056aea8, B2_titleY * DAT_0056aeac, FUN_00405380(0x3f), 0, 1.0f, 1.0f);
+            text->Print(DAT_0056b0ac, B2_titleX * DAT_0056aea8, B2_titleY * DAT_0056aeac, GetText(0x3f), 0, 1.0f, 1.0f);
             text->SetScale(DAT_0056aea8, DAT_0056aeac);
-            game->FUN_00435de0(517.0f, 243.0f);
+            game->DrawLineBox(517.0f, 243.0f);
             HudPoint scale = *game->GetScale();
             for (int i = 0; i < 5; i++) {
                 int selected = (i == m_selected);
@@ -300,7 +300,7 @@ int MenuScreenA48::Frame()
                     break;
                 }
             }
-            ((MenuGame*)DAT_0056b0c8)->FUN_00435b60(1, 4, 0, 1, 1, -1.0f);
+            ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, 4, 0, 1, 1, -1.0f);
             DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
             DAT_0056b0ac->EndScene();
             DAT_0056b0ac->Present();
@@ -323,7 +323,7 @@ int MenuScreenA48::Frame()
 void MenuScreenA48::BuildRects()
 {
     NR_Point top, bottom;
-    float y = NR_Y - NR_Margin;
+    float y = NR_Y - 10.0f;
     UIRect* r;
     for (int i = 0; i < 4; ++i) {
         top.x = NR_X;

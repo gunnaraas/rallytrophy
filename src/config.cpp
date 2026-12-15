@@ -1,9 +1,106 @@
 // Key/value configuration files (.ini style), e.g. data/language/language.ini.
 // private -> public only so that the block at the end of this file can name std::string::_Tidy (see there).
-#define private public
+// 2026-12-14 (TU split, iteration 172): config TU, 0x4053e0..0x409590 and the ConfigEntry constructor COMDAT 0x409670 (after its pair 0x409640); language.cpp (0x404c80..0x4053a0)
+// 2026-12-14 (TU split, iteration 172): is the TU before it. The reader state 0x507e7c/80 is only referenced from here (file-statics).
+// 2026-12-14 (iteration 184): the `#define private public` / `#undef private` pair around the include is removed (VC6 accepts &std::string::_Tidy without it); with the hack <string> suppressed the ctype<wchar_t>::id guard/atexit pair (ends this TU at 0x409640/0x409660), now our object has it.
 #include "rallytrophy.h"
-#undef private
-#include "statement_reader.h"
+
+// Private to this file.
+// (The reader state is referenced only from 0x404d50..0x409670; the other four objects, 0x507e84 and
+// 0x508284/88/8c, stay externs in rallytrophy.h, see the header note.)
+static int DAT_00507e7c;          /* read position within the current statement */
+static int DAT_00507e80;          /* length of the current statement */
+
+// FUNCTION: RALLYTROPHY 0x4053e0
+// Word separators of the text format.
+int IsSeparator(char c)
+{
+    if (c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == ',' || c == '{' || c == '}') {
+        return 1;
+    }
+    return 0;
+}
+
+// FUNCTION: RALLYTROPHY 0x405410
+// Skips the rest of the line (comments).
+void SkipComment(void)
+{
+    char c = 0;
+    while (DAT_00508284 < DAT_00508288) {
+        if (c == '\n') {
+            break;
+        }
+        c = DAT_0050828c[DAT_00508284++];
+    }
+}
+
+// FUNCTION: RALLYTROPHY 0x405440
+// Reads the next ';'-terminated statement into DAT_00507e84; returns its length.
+int ReadStatement(void)
+{
+    DAT_00507e7c = 0;
+    int started = 0;
+    int length = 0;
+    while (DAT_00508284 < DAT_00508288) {
+        char c = DAT_0050828c[DAT_00508284++];
+        if (c == ';') {
+            if (started) {
+                goto done;
+            }
+        } else if (c != '#') {
+            if (started) {
+                DAT_00507e84[length++] = c;
+            } else if (!IsSeparator(c)) {
+                started = 1;
+                DAT_00507e84[length++] = c;
+            }
+        } else {
+            SkipComment();
+            if (started) {
+                goto done;
+            }
+        }
+    }
+    DAT_00507e80 = 0;
+    return 0;
+done:
+    DAT_00507e84[length] = 0;
+    DAT_00507e80 = length;
+    return length;
+}
+
+// FUNCTION: RALLYTROPHY 0x4054f0
+// original: FUN_004054f0
+// Keep `i` read from the global before the test (edi pushed before the jl); assigning i = pos first merges i and pos.
+// Copies the next word of the current statement into `word`; returns its length.
+// History: analysis/history/language.md
+int __cdecl ReadWord(char* word)
+{
+    int length = 0;
+    int started = 0;
+    char c;
+    int i = DAT_00507e7c;
+    int end = DAT_00507e80;
+    if (DAT_00507e7c >= end) {
+        return 0;
+    }
+    char* p = &DAT_00507e84[DAT_00507e7c];
+    while (*p) {
+        c = *p;
+        i++;
+        if (!IsSeparator(c)) {
+            word[length++] = c;
+            started = 1;
+        } else if (started) {
+            break;
+        }
+        p = &DAT_00507e84[i];
+    }
+    DAT_00507e7c = i;
+    word[length] = 0;
+    return length;
+}
+
 
 // FUNCTION: RALLYTROPHY 0x405580
 Config::Config()
@@ -68,12 +165,31 @@ void Config::ParseString(ConfigStringEntry* entry)
     throw file_error(m_filename, "missing string\n");
 }
 
+
+// Forces the std::string/logic_error members that only other code reaches into this object.
+void UseStringMembers(std::string& s, const char* c)
+{
+    s = c + s;
+}
+
+// Address-taking forces the out-of-line members that other code calls.
+std::string& (std::string::*const g_append)(size_t, char) = &std::string::append;
+std::string& (std::string::*const g_erase)(size_t, size_t) = &std::string::erase;
+// _Tidy must be compiled before file_error's constructor (see 0x409390). A direct reference from this file's own
+// code puts it in the first group of late instances; the references that inlined string code makes do not.
+// What the original source did to get the same order is unknown.
+void (std::string::*const g_tidy)(bool) = &std::string::_Tidy;
+
+// FUNCTION: RALLYTROPHY 0x405aa0
+// SYMBOL: ??0file_error@@QAE@ABV0@@Z
+typedef void Generated_405aa0();
+
 // FUNCTION: RALLYTROPHY 0x405b70
 // Parses one integer token.
 void Config::ParseInt(ConfigIntEntry* entry)
 {
     char word[256];
-    if (!FUN_004054f0(word)) {
+    if (!ReadWord(word)) {
         throw file_error(m_filename, "missing integer value\n");
     }
     entry->m_value = atoi(word);
@@ -84,7 +200,7 @@ void Config::ParseInt(ConfigIntEntry* entry)
 void Config::ParseFloat(ConfigFloatEntry* entry)
 {
     char word[256];
-    if (!FUN_004054f0(word)) {
+    if (!ReadWord(word)) {
         throw file_error(m_filename, "missing float value\n");
     }
     entry->m_value = (float)atof(word);
@@ -94,11 +210,11 @@ void Config::ParseFloat(ConfigFloatEntry* entry)
 void Config::ParseVector2(ConfigVector2Entry* entry)
 {
     char word[256];
-    if (!FUN_004054f0(word)) {
+    if (!ReadWord(word)) {
         throw file_error(m_filename, "missing Vector2 value\n");
     }
     entry->m_value.values[0] = (float)atof(word);
-    if (!FUN_004054f0(word)) {
+    if (!ReadWord(word)) {
         throw file_error(m_filename, "missing Vector2 value\n");
     }
     entry->m_value.values[1] = (float)atof(word);
@@ -108,15 +224,15 @@ void Config::ParseVector2(ConfigVector2Entry* entry)
 void Config::ParseVector3(ConfigVector3Entry* entry)
 {
     char word[256];
-    if (!FUN_004054f0(word)) {
+    if (!ReadWord(word)) {
         throw file_error(m_filename, "missing Vector3 value\n");
     }
     entry->m_value.values[0] = (float)atof(word);
-    if (!FUN_004054f0(word)) {
+    if (!ReadWord(word)) {
         throw file_error(m_filename, "missing Vector3 value\n");
     }
     entry->m_value.values[1] = (float)atof(word);
-    if (!FUN_004054f0(word)) {
+    if (!ReadWord(word)) {
         throw file_error(m_filename, "missing Vector3 value\n");
     }
     entry->m_value.values[2] = (float)atof(word);
@@ -126,19 +242,19 @@ void Config::ParseVector3(ConfigVector3Entry* entry)
 void Config::ParseVector4(ConfigVector4Entry* entry)
 {
     char word[256];
-    if (!FUN_004054f0(word)) {
+    if (!ReadWord(word)) {
         throw file_error(m_filename, "missing Vector4 value\n");
     }
     entry->m_value.values[0] = (float)atof(word);
-    if (!FUN_004054f0(word)) {
+    if (!ReadWord(word)) {
         throw file_error(m_filename, "missing Vector4 value\n");
     }
     entry->m_value.values[1] = (float)atof(word);
-    if (!FUN_004054f0(word)) {
+    if (!ReadWord(word)) {
         throw file_error(m_filename, "missing Vector4 value\n");
     }
     entry->m_value.values[2] = (float)atof(word);
-    if (!FUN_004054f0(word)) {
+    if (!ReadWord(word)) {
         throw file_error(m_filename, "missing Vector4 value\n");
     }
     entry->m_value.values[3] = (float)atof(word);
@@ -172,8 +288,8 @@ int Config::Load(const char* filename, bool requireAll, bool verifyChecksum,
     DAT_00508284 = 0;
     m_filename = filename;
     char word[1024];
-    while (FUN_00405440()) {
-        if (!FUN_004054f0(word)) {
+    while (ReadStatement()) {
+        if (!ReadWord(word)) {
             throw file_error(filename, "missing variable name\n");
         }
         ConfigEntry* entry = Find(word);
@@ -184,7 +300,7 @@ int Config::Load(const char* filename, bool requireAll, bool verifyChecksum,
             message += "'\n";
             throw file_error(filename, message);
         }
-        if (!FUN_004054f0(word) || strcmp(word, "=")) {
+        if (!ReadWord(word) || strcmp(word, "=")) {
             throw file_error(filename, "missing '='\n");
         }
         switch (entry->m_type) {
@@ -204,12 +320,6 @@ int Config::Load(const char* filename, bool requireAll, bool verifyChecksum,
         return Validate();
     }
     return 1;
-}
-
-// FUNCTION: RALLYTROPHY 0x409670
-inline ConfigEntry::ConfigEntry()
-{
-    m_assigned = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x4076c0
@@ -380,6 +490,24 @@ typedef void Inst_408a60();
 // SYMBOL: ??0?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAE@ABV01@@Z
 // string(const string&)
 typedef void Inst_408a80();
+void CopyFileError(file_error* dest, const file_error& source)
+{
+    new (dest) file_error(source);
+}
+
+// FUNCTION: RALLYTROPHY 0x408ba0
+// SYMBOL: ??0logic_error@std@@QAE@ABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@1@@Z
+typedef void Generated_408ba0();
+#pragma inline_depth(0)
+#pragma auto_inline(off)
+void ConstructLogicError(std::logic_error* dest, const std::string& message)
+{
+    new (dest) std::logic_error(message);
+}
+
+#pragma auto_inline(on)
+#pragma inline_depth()
+
 
 // FUNCTION: RALLYTROPHY 0x408d10
 // SYMBOL: ?append@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@ID@Z
@@ -420,6 +548,15 @@ typedef void Inst_408ef0();
 // (the overload used by `c + s`; (const string&, const char*) is 0x409130, which matches). calls.py shows the same call set as the original
 // (_Grow x2, _Eos, _Xlen, assign(str,pos,n) out of line); the only delta is the 19-byte cloned epilogue (operator_delete at +0x13e vs +0x12b), so no type or overload change can help.
 // 2026-12-13 (iteration 135, rung 3b, ~4 compiles): inline keyword on the use site, result via a local, address-of only (no call), explicit template instantiation: all still 328 / 48 differing bytes; cause stays the late emission order (predecessor without a catch handler).
+// 2026-12-14 (iteration 157, rung 3b, ~28 compiles): EXACT. Late-block order follows definition position: a function template defined
+// between <string> and rallytrophy.h (own header, address taken at file scope) is emitted right before op+ (after the
+// header-inline group); one defined before <string>, after statement_reader.h, in the .cpp, or with a catch-less body
+// lands elsewhere or does not help. A body with a real catch handler (operator new in try, catch(...) { delete; throw; })
+// as predecessor gives the 347-byte clone. Natural fix still unknown (string::_Copy emitted last would do the same).
+// 2026-12-14 merge review: NOT kept: config_guard.h adds a template instance with no counterpart in the game (same reason TH/MakeTH was rejected); the code stays NONMATCHING 328/347. Variant saved as scratchpad leads/config_opplus_guard/.
+// 2026-12-14 (iteration 164, rung 3b, ~1 compile): re-read all 7 passes; the body is already the stock VC6 template (operator+ = basic_string(_L) += _R), so no library-style rewrite (Grow(len+n)/Eos) can change the 19-byte cloned epilogue; the gap is purely the emission order (predecessor needs a catch handler). No new natural lead; stopped early.
+// 2026-12-14 (iteration 174, rung 3b, ~15 compiles): emission-order probes, all still 328/347 and 37 other functions exact: removing g_tidy and g_append (both unnecessary for the matches, only g_erase is needed) or UseStringMembers; ConfigEntry ctor moved to file top. The late block is insensitive to them: always [direct group ending _Copy][logger, file_error ctor/_G/~, ~ConfigEntry/_G][op+ x3]; the original has no ~ConfigEntry in 0x408a60..0x409670 (its predecessor of op+ is _Copy via append(str,pos,n)), so ~ConfigEntry/_GConfigEntry (vtable-driven, emitted from our ConfigEntry ctor) sit between _Copy and op+. Lead: make the ConfigEntry vtable functions come after op+ (or from another TU) without a new class.
+// 2026-12-14 (iteration 174, +2 compiles): moving the ConfigEntry ctor 0x409670 into unk_409690.cpp (config.cpp then only references it) does not help: op+ stays 328, Config::Define breaks (768 vs 760, 455 bytes; the ctor is no longer inlined there) and 0x409670 goes DIFF in unk_409690.cpp. Reverted.
 // SYMBOL: ??Hstd@@YA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@0@PBDABV10@@Z
 // operator+(const char*, const string&)
 typedef void Inst_408fd0();
@@ -460,38 +597,9 @@ typedef void Inst_409570();
 // file_error::~file_error
 typedef void Inst_409590();
 
-
-// Forces the std::string/logic_error members that only other code reaches into this object.
-void UseStringMembers(std::string& s, const char* c)
+// FUNCTION: RALLYTROPHY 0x409670
+inline ConfigEntry::ConfigEntry()
 {
-    s = c + s;
+    m_assigned = 0;
 }
 
-// Address-taking forces the out-of-line members that other code calls.
-std::string& (std::string::*const g_append)(size_t, char) = &std::string::append;
-std::string& (std::string::*const g_erase)(size_t, size_t) = &std::string::erase;
-// _Tidy must be compiled before file_error's constructor (see 0x409390). A direct reference from this file's own
-// code puts it in the first group of late instances; the references that inlined string code makes do not.
-// What the original source did to get the same order is unknown.
-void (std::string::*const g_tidy)(bool) = &std::string::_Tidy;
-
-// FUNCTION: RALLYTROPHY 0x405aa0
-// SYMBOL: ??0file_error@@QAE@ABV0@@Z
-typedef void Generated_405aa0();
-void CopyFileError(file_error* dest, const file_error& source)
-{
-    new (dest) file_error(source);
-}
-
-// FUNCTION: RALLYTROPHY 0x408ba0
-// SYMBOL: ??0logic_error@std@@QAE@ABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@1@@Z
-typedef void Generated_408ba0();
-#pragma inline_depth(0)
-#pragma auto_inline(off)
-void ConstructLogicError(std::logic_error* dest, const std::string& message)
-{
-    new (dest) std::logic_error(message);
-}
-
-#pragma auto_inline(on)
-#pragma inline_depth()

@@ -1,0 +1,81 @@
+--- a/include/rallytrophy.h
++++ b/include/rallytrophy.h
+@@ -419,19 +419,8 @@
+     char m_data[0xac];
+ };
+ 
+-// The game itself (0x139894 bytes). The full layout is include/unk_4303e0.h (its TU defines GAME_FULL_LAYOUT).
+-#ifndef GAME_FULL_LAYOUT
+-class Game {
+-public:
+-    Game();                // 0x4303e0
+-    ~Game();               // 0x430760
+-    void FUN_004309d0();   // runs the game (menus and races)
+-    void FUN_00434300();   // alternative entry used when T_56b0b8::FUN_004853d0() is set
+-
+-private:
+-    char m_data[0x139894];
+-};
+-#endif
++// The game itself (0x139894 bytes): the one definition is include/unk_4303e0.h (single layout since iteration 182).
++// (history: this header held an opaque Game view under #ifndef GAME_FULL_LAYOUT, defined by unk_4303e0.cpp)
+ 
+ // Full-screen image such as the loading screen (0x48 bytes). The typed layout is include/loading_screen.h
+ // (its TU defines LOADING_SCREEN_FULL_LAYOUT).
+--- a/src/unk_4303e0.cpp
++++ b/src/unk_4303e0.cpp
+@@ -1,7 +1,7 @@
+ // Game (0x4303e0-0x437e9f): the front-end/game singleton at DAT_0056b0c8. Map: analysis/range-4303e0.md; class in
+ // include/unk_4303e0.h.
+ // Work groups: G1 (lifecycle, menu label ctor/dtor, module-end stubs; prefix G1_), G2..G17 (see the map).
+-#define GAME_FULL_LAYOUT                // the full Game class of unk_4303e0.h replaces rallytrophy.h's
++// (GAME_FULL_LAYOUT was defined here: the full Game class of unk_4303e0.h replaced rallytrophy.h's opaque view; removed in iteration 182)
+ #include "debug_log.h"
+ #include <string>
+ #include "unk_481390.h"
+--- a/src/winmain.cpp
++++ b/src/winmain.cpp
+@@ -11,7 +11,22 @@
+ // globals stay `extern` in rallytrophy.h (removing declarations from it would flip the reactors).
+ // 2026-12-14 (TU split, iteration 172): this file is now only the TU 0x4a19f0..0x4a49b0 (pair 0x4a4a80); the TUs 0x4a1760..0x4a19b0 and 0x4a4ae0 went to
+ // winmain_preinit.cpp and winmain_init.cpp (see there): the interleave was the static-initialiser stubs of the first TU, not shared code.
++#define _WIN32_DCOM // CoInitializeEx (before the first <windows.h>, as in rallytrophy.h)
++#include "unk_481390.h"
++#include "unk_4843e0.h"
+ #include "rallytrophy.h"
++#include "unk_450ee0.h"
++#include "unk_445e80.h"
++#include "unk_43f9e0.h"
++#include "unk_439170.h"
++#include "unk_43c590.h"
++#include "unk_43a390.h"
++#include "unk_43d770.h"
++#include "unk_44ea60.h"
++#include "unk_44b930.h"
++#include "unk_441370.h"
++#include "unk_45e480.h"
++#include "unk_4303e0.h"
+ // <iostream> declares the static ios_base::Init (0x56b97d) and _Winit (0x56b97c) objects; in this module it is
+ // included after the particle pool.
+ #include <iostream>
+--- a/src/unk_403230.cpp
++++ b/src/unk_403230.cpp
+@@ -16,6 +16,7 @@
+ extern float DAT_005070d8, DAT_005070dc;
+ extern int (*DAT_0059b2f8)();                 // Bink/clock import slot: millisecond counter
+ 
++class Game; // the one definition is include/unk_4303e0.h
+ extern Game* DAT_0056b0c8;
+ class GameView {                              // the game object seen as its view; see include/unk_481390.h
+ public:
+--- a/include/unk_41b9e0.h
++++ b/include/unk_41b9e0.h
+@@ -8,7 +8,7 @@
+ 
+ // 2026-12-14 (iteration 180): with one Texture layout in every TU the complete mesh_list.h include (iteration 179) flips LoadConfig 0x411600 again; the forward declaration is exact. Users of CarBody::Meshes() include mesh_list.h themselves.
+ // 2026-12-14 (iteration 181): with one RenderDevice layout the complete include is exact for LoadConfig again (and LoadSlot no longer needs its own).
+-#include "mesh_list.h"
++class MeshList;
+ struct MeshNode;
+ 
+ class BodyAttach {                      // object owned at body+0x234 (dtor 0x41b990)

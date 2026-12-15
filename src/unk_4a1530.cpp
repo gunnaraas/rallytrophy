@@ -6,8 +6,8 @@
 // FUNCTION: RALLYTROPHY 0x4a1530
 AiSegment::AiSegment(int unused)
 {
-    unk40 = 0;
-    unk44 = 0;
+    offsetControl0 = 0;
+    offsetControl1 = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x4a15e0

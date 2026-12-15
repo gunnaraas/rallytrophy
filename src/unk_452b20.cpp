@@ -2,6 +2,7 @@
 // section 4. Work groups F (lamp points 0x452b20, interior tilt 0x454d10), G (springs 0x452eb0), H (0x453940 and its
 // static thunks), I (LoadDriver 0x455070) and J (wipers 0x455ec0, rain 0x4560a0); file-local helpers carry the
 // group prefix.
+#include "nullstr.h"
 #include <string>
 #include "unk_481390.h"
 #include "unk_4843e0.h"
@@ -116,7 +117,7 @@ static __forceinline void H_Cp(F_Vec& d, const F_Vec* r) { d.x = r->x; d.y = r->
 // Lever: operand/parameter order (l before a) decides which add operand VC6 fld's first; helper pins the p stores.
 static __forceinline void H_P(Vec3& p, const Vec3& l, const Vec3& a) { p.x = a.x + l.x; *(int*)&p.y = *(int*)&a.y; *(int*)&p.z = *(int*)&a.z; p.y += l.y; p.z += l.z; }
 /* FUNCTION: RALLYTROPHY 0x452b20 */
-void Car::FUN_00452b20()
+void Car::UpdatePointVelocities()
 {
     F_CarView* c = (F_CarView*)this;
     Vec3 p;
@@ -190,6 +191,7 @@ struct G_Car {
 };
 
 // Transforms the vector `in` by the 3x3 rows at `mat` and adds `trans` (the inline matrix multiply of the original).
+// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define G_TRANSFORM_ADD() \
     __asm mov ecx, in \
     __asm mov edx, mat \
@@ -232,6 +234,7 @@ struct G_Car {
     __asm fstp dword ptr [eax+8] \
     __asm fstp dword ptr [eax+4]
 // The same multiply with the translation row inside the matrix (+0x30..0x38).
+// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define G_TRANSFORM() \
     __asm mov ecx, in \
     __asm mov edx, mat \
@@ -287,7 +290,7 @@ static inline void G_Set(Vec3& v, float x, float y, float z) { v.x = x; v.y = y;
 extern float DAT_004e1ae8; // 0.0100000007 (the next float above 0.01f), read from .rdata
 // Body-frame accelerations of the four spring points and the two SpringFollower updates.
 // 2026-11-11: the second spring point reads body+0xa8 (was body+0x88, a wrong field): 1899 -> 200 bytes, size exact.
-void Car::FUN_00452eb0(float dt)
+void Car::UpdateSpringPoints(float dt)
 {
     Vec3 p;
     Vec3 world;
@@ -490,10 +493,6 @@ struct H_Flap {
     BYTE unk0[0x20];
     H_Matrix matrix;                   // 0x20
 };
-struct H_Drive {
-    float GetShiftProgress();          // 0x46b1d0
-    float GetSmoothedRpm();            // 0x46ba60
-};
 struct H_Body {
     BYTE unk0[0x20];
     float m[11];                       // 0x20: rows 0x20/0x30/0x40
@@ -520,7 +519,9 @@ struct H_PtrVec {
 struct H_Car {
     BYTE unk0[0x24];
     H_Body* body;                      // 0x24
-    BYTE unk28[0xfe8 - 0x28];
+    BYTE unk28[0xdb8 - 0x28];
+    Drivetrain drive;                  // 0xdb8 (0x1e8 bytes)
+    BYTE unkfa0[0xfe8 - 0xfa0];
     float unkfe8;                      // 0xfe8
     float thrLo;                       // 0xfec
     float thrHi;                       // 0xff0
@@ -667,7 +668,7 @@ inline void H_NormalizeZYX(float* v)
 // copy-constructor stores. This function reacts to its local-symbol count: one added or merged local flips the x87
 // operand order of `steer += noise` (and others), so keep the declarations as they are.
 // History: analysis/history/unk_452b20.md
-void Car::FUN_00453940(float k)
+void Car::UpdateVisuals(float k)
 {
     H_Car* V = (H_Car*)this;
     if (V->wiperOn && V->wiper) {
@@ -801,7 +802,7 @@ void Car::FUN_00453940(float k)
         X87Cross(&basis.m[0], &up.x, &basis.m[8]);
         H_Normalize(&basis.m[0]);
         X87Cross(&basis.m[4], &basis.m[8], &basis.m[0]);
-        float r = ((H_Drive*)((BYTE*)this + 0xdb8))->GetSmoothedRpm() / V->rpmScale;
+        float r = V->drive.GetSmoothedRpm() / V->rpmScale;
         if (r > 1.0f) {
             r = 1.0f;
         }
@@ -846,7 +847,7 @@ void Car::FUN_00453940(float k)
     if (V->replayMode == 2) {
         level = V->level20a0;
     } else {
-        level = ((H_Drive*)((BYTE*)this + 0xdb8))->GetShiftProgress();
+        level = V->drive.GetShiftProgress();
         if (V->handbrake > 0.01f) {
             if (level < V->handbrake) {
                 level = V->handbrake;
@@ -1006,7 +1007,7 @@ scaled:
         p->matrix.FromAxisAngle(&up, angle);
         p->matrix.Concat(&tmp);
     }
-    this->FUN_00454d10();
+    this->UpdateDriverTilt();
     if (V->lamps.Size() != 0) {
         float sum = 0.0f;
         for (int j = 0; j < 4; j++) {
@@ -1136,7 +1137,7 @@ __forceinline void F2_Copy4(F2_V& d, const F2_V& s) { d.x = s.x; d.y = s.y; d.z 
 // The volatile v.y/v.z scales stay (`v.y *= k` with a k local in both branches); `static axis` is declared after the
 // second normalise (plain `d.x *= -0.3f; d.y = 1.0f; d.z *= -0.2f`); r1 is copied by F2_Copy4 before the r1 pointer.
 // History: analysis/history/unk_452b20.md
-void Car::FUN_00454d10()
+void Car::UpdateDriverTilt()
 {
     F2_CarView* c = (F2_CarView*)this;
     F2_V v = c->ctrl;
@@ -1451,7 +1452,7 @@ void Car::LoadDriver(const char* dir)
     LoadDriverModelFile driver(path.c_str(), dir, c->cache, c->materials, 0);
     for (i = 0; i < (int)driver.parts.size(); i++) {
         LoadDriverPart* part = driver.parts[i];
-        const char* name = !part->name ? "" : part->name;
+        const char* name = !part->name ? NullStr::Get() : part->name;
         if (!strcmp(name, "driver_body")) {
             LoadDriverObject* o = new LoadDriverObject(part);
             c->driverBody = o;
@@ -1474,7 +1475,7 @@ void Car::LoadDriver(const char* dir)
     LoadDriverModelFile coDriver(path.c_str(), dir, c->cache, c->materials, 0);
     for (i = 0; i < (int)coDriver.parts.size(); i++) {
         LoadDriverPart* part = coDriver.parts[i];
-        const char* name = !part->name ? "" : part->name;
+        const char* name = !part->name ? NullStr::Get() : part->name;
         if (!strcmp(name, "co_driver_body")) {
             LoadDriverObject* o = new LoadDriverObject(part);
             c->coDriverBody = o;
@@ -1497,7 +1498,7 @@ void Car::LoadDriver(const char* dir)
 #define LOADDRIVER_OPTIONAL(FILE, SLOT)                                                              \
     ASSIGN(path, dir);                                                                               \
     APPEND(path, FILE);                                                                              \
-    if (FUN_004a6050(path.c_str())) {                                                                \
+    if (FileExists(path.c_str())) {                                                                \
         LoadDriverModelFile file(path.c_str(), dir, c->cache, c->materials, 0);                      \
         LoadDriverMeshSet* set = new LoadDriverMeshSet;                                              \
         c->SLOT = set;                                                                               \
@@ -1587,7 +1588,7 @@ public:
             Eos(n);
         }
     }
-    const char* c_str() const { return ptr ? ptr : ""; }
+    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
     std::allocator<char> alloc;
     char* ptr;
     unsigned int len;
@@ -1596,7 +1597,7 @@ public:
 
 // original: FUN_00455ec0 (thiscall, loads wipers.bmf of the car directory)
 // FUNCTION: RALLYTROPHY 0x455ec0
-void CarObject::FUN_00455ec0(const std::string& dir)
+void Car::LoadWipers(const std::string& dir)
 {
     J_CarView* v = (J_CarView*)this;
     v->wiperPresent = 0;
@@ -1606,7 +1607,7 @@ void CarObject::FUN_00455ec0(const std::string& dir)
     }
     J_Path path(dir);
     path.Add("wipers.bmf");
-    if (!FUN_004a6050(path.c_str())) {
+    if (!FileExists(path.c_str())) {
         return;
     }
     ModelFile file(path.c_str(), dir.c_str(), textureCache, &materials, 0);
@@ -1678,7 +1679,7 @@ public:
             Eos(n);
         }
     }
-    const char* c_str() const { return ptr ? ptr : ""; }
+    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
     std::allocator<char> alloc;
     char* ptr;
     unsigned int len;
@@ -1689,7 +1690,7 @@ public:
 // FUNCTION: RALLYTROPHY 0x4560a0
 // Evidence: ev_046b6a95d3842d3fb060ae2ee4e5601ea23699ece8452983e9576767a3153def.
 // A named append destination preserves the target pointer/count register allocation.
-void CarObject::FUN_004560a0(const std::string& dir)
+void Car::LoadRainDrops(const std::string& dir)
 {
     J_RainView* v = (J_RainView*)this;
     if (set1ff8 == 0) {
@@ -1697,7 +1698,7 @@ void CarObject::FUN_004560a0(const std::string& dir)
     }
     J_Path2 path(dir);
     path.AddInline("rain_drop.bmf");
-    if (!FUN_004a6050(path.c_str())) {
+    if (!FileExists(path.c_str())) {
         return;
     }
     {

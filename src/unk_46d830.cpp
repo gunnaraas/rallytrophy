@@ -1,4 +1,5 @@
 // CarRain (0x46d830-0x46e84f, vtable 0x4e1f3c). Map: analysis/range-46d830.md section 3.
+#include "nullstr.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
@@ -10,16 +11,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+// 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
 // Float to int with the x87 default rounding (inline assembler, as in the original).
-inline int FloatToInt(float f)
-{
-    int i;
-    __asm {
-        fld f
-        fistp i
-    }
-    return i;
-}
+#include "float_to_int.h"
 
 static const float kDropSizeStep = 5.3710937e-5f; // 0x4e1f60 (0x386147ae): 0.055 / 1024
 static const float kDropPeriod = 0.25f;       // 0x4e1f38: seconds a drop takes to run its course
@@ -68,6 +62,7 @@ inline void CopyBits(Vec3* dst, const Vec3& src)
 // 2026-12-13 (iteration 133, rung 3b, ~250 compiles): sizegap shows the +25 is the vertex loop (spill-code hunks +72/-70/+37/-22/+20 bytes) plus the prologue: ours hoists the operator new call (size lea, push, state 9, vptr) above all member stores; the original keeps push/state 9 early but the call and vptr store after the stores. Tried: new count read from dropCount/a local, drops new moved before/after hood, trunkPos, mesh, indices (all worse: 122-231 lines vs 123), unk8 first, dropCount last, drops = 0 removed; 228 of the 720 declaration orders of the six vertex cursors (none under 123 lines, 1073 bytes). Left: why VC6 hoists the new call above the this-> stores here.
 // 2026-12-13 (iteration 143, rung 3b, ~130 compiles): drops/dropCount/unk8 moved first, new via local or dropCount, mesh via this, per-vertex pointer forms (p++, p[k], 155-170 lines), one-statement-per-line reorder.py (37 aligned but 70 insdiff lines, 1064 bytes) and a 250-step adjacent-swap hill climb on the loop (plateau 68 lines, 429 bytes at best): no natural gain, source unchanged.
 // 2026-12-14 (iteration 151, rung 3b, ~42 compiles): layout-order member init (6 orders), index loop forms (ix[k]/ix+=6, w counter, i*4, WORD v), u2/v2 increments placed right after their stores (A-D: 68-71 lines), new moved mid-way through the zero stores, dead initialised locals (no effect), dropCount for count, for(;j>0;j--), vertices read via m or inside the guard: none beat 68 insdiff lines / 431 bytes (layout-order L1 gives 450 bytes, index loop ix[k] gives 1063 bytes but 513 differ); source unchanged.
+// 2026-12-14 (iteration 159, rung 3b, ~12 compiles): vertices via a local pointer (1077 bytes, 199 lines), mesh stores via m / count (1062-1073 bytes, 142-147 lines), unk24/owner/material order, drops-new after mesh (1081, 178), unk8 moved early (874 differ), index loop on dropCount (same): none beat 1073 bytes / 431 differ / 123 insdiff lines; source unchanged.
 CarRain::CarRain(int count)
 {
     savedTrunk.m[5] = savedTrunk.m[10] = savedTrunk.m[15] = savedTrunk.m[0] = 1.0f;
@@ -209,7 +204,7 @@ void CarRain::Init(RainScene* scene)
         }
         SceneObject* obj = scene->objects[i];
         if (obj->type == 1) {
-            const char* name = "";
+            const char* name = NullStr::Get();
             if (obj->name != 0) {
                 name = obj->name;
             }
@@ -218,9 +213,9 @@ void CarRain::Init(RainScene* scene)
                 memcpy(&savedBody, obj->matrix, sizeof(savedBody));
                 {
                     int* dst = (int*)&bodyPos;
-                    dst[0] = obj->unk14;
-                    dst[1] = obj->unk18;
-                    dst[2] = obj->unk1c;
+                    dst[0] = obj->posX;
+                    dst[1] = obj->posY;
+                    dst[2] = obj->posZ;
                 }
             }
             if (_stricmp(name, "rain_hood") == 0) {
@@ -228,9 +223,9 @@ void CarRain::Init(RainScene* scene)
                 memcpy(&savedHood, obj->matrix, sizeof(savedHood));
                 {
                     int* dst = (int*)&hoodPos;
-                    dst[0] = obj->unk14;
-                    dst[1] = obj->unk18;
-                    dst[2] = obj->unk1c;
+                    dst[0] = obj->posX;
+                    dst[1] = obj->posY;
+                    dst[2] = obj->posZ;
                 }
             }
             if (_stricmp(name, "rain_trunk") == 0) {
@@ -238,9 +233,9 @@ void CarRain::Init(RainScene* scene)
                 memcpy(&savedTrunk, obj->matrix, sizeof(savedTrunk));
                 {
                     int* dst = (int*)&trunkPos;
-                    dst[0] = obj->unk14;
-                    dst[1] = obj->unk18;
-                    dst[2] = obj->unk1c;
+                    dst[0] = obj->posX;
+                    dst[1] = obj->posY;
+                    dst[2] = obj->posZ;
                 }
             }
         }
@@ -322,6 +317,7 @@ void CarRain::Update(float dt)
 
 // Transforms *point by *matrix (row vectors, translation in row 3) into *result: the original's
 // hand-written x87 block (also used by the sound module); pointer locals are reloaded into registers.
+// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define CAR_TRANSFORM_POINT() \
     __asm mov ecx, point \
     __asm mov edx, matrix \

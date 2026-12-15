@@ -166,4 +166,9 @@ public:
     SceneName name;                    // 0x114
 };
 
+struct TriangleCircumcircle {
+    float center_radius[4];
+    void Calculate(const float* p0, const float* p1, const float* p2);
+};
+
 #endif

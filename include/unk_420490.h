@@ -164,12 +164,12 @@ public:
     InlStr strC;                       // 0xe4
     std::string pair[2];               // 0xf4
     InlStr strD;                       // 0x114
-    int unk124[2];                     // 0x124: selected index, number of listed cars
+    int carSel[2];                     // 0x124: selected index, number of listed cars
     struct { int car; int flag; } list[32]; // 0x12c: car id and availability flag
 
-    int unk22c;                        // 0x22c
-    Holder1* unk230;                   // 0x230
-    Holder1* unk234;                   // 0x234
+    int pairIndex;                     // 0x22c: index into pair[] (two-valued option of the chosen car)
+    Holder1* carBookNo;                // 0x230: carbook_no.tga item
+    Holder1* carNo;                    // 0x234: car_no.tga item
     int unk238;                        // 0x238
     int count;                         // 0x23c
     StageEntry* entries;               // 0x240

@@ -4,7 +4,9 @@
 // include/unk_4563e0.h.
 // Work groups: G1/G1b (statics, 0x456490-0x4569e0), G2 (0x456b10; helpers G2_), G3 (0x4578c0, 0x457b10, 0x458150, module
 // end; helpers G3).
+#include "nullstr.h"
 #include <string>
+#include "unk_45e480.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
@@ -174,7 +176,7 @@ ViewManager::~ViewManager()
 // original: FUN_00456660
 // FUNCTION: RALLYTROPHY 0x456660
 // Sets the followed Car and Stage; the previous Car leaves the cockpit view.
-void ViewManager::FUN_00456660(Car* car, Stage* s)
+void ViewManager::SetTarget(Car* car, Stage* s)
 {
     if (target && car != target)
         ((G1_Car*)target)->SetCockpit(0);
@@ -187,7 +189,7 @@ void ViewManager::FUN_00456660(Car* car, Stage* s)
 // original: FUN_004566e0
 // FUNCTION: RALLYTROPHY 0x4566e0
 // Places the camera at the preset of the current view and restarts the smoothing.
-void ViewManager::FUN_004566e0()
+void ViewManager::PlaceCamera()
 {
     G1_Body* body = ((G1_Car*)target)->body;
     FUN_004578c0((float*)&eye, (float*)&look);
@@ -201,7 +203,7 @@ void ViewManager::FUN_004566e0()
 // original: FUN_00456780
 // FUNCTION: RALLYTROPHY 0x456780
 // Selects the camera view 0..8, or -1 for the automatic zone-driven selection.
-void ViewManager::FUN_00456780(int v)
+void ViewManager::SelectView(int v)
 {
     if (v == -1) {
         autoZone = 1;
@@ -214,7 +216,7 @@ void ViewManager::FUN_00456780(int v)
         zone = 0;
         prevZone = 0;
         view = v;
-        FUN_004566e0();
+        PlaceCamera();
         if (v == 8 && target) {
             ((G1_Car*)target)->SetCockpit(1);
             goto done;
@@ -233,7 +235,7 @@ done:
 // 1 - stiffness^dt, then places the camera at the car position plus the smoothed offsets.
 // Keep `dt = (float)pow(stiffness, dt); dt = 1.0f - dt;` as two statements: it moves the scheduler's `push ebp` slot.
 // History: analysis/history/unk_4563e0.md
-void ViewManager::FUN_00456820(float dt)
+void ViewManager::UpdateFollowCamera(float dt)
 {
     G1_Body* body = ((G1_Car*)target)->body;
     if (!autoZone || !zone) {
@@ -256,7 +258,7 @@ void ViewManager::FUN_00456820(float dt)
 // FUNCTION: RALLYTROPHY 0x4569e0
 // Zone scan: with the automatic camera, finds the camera zone at the car position and, after the same zone has been
 // seen for more than five frames, switches to it (no zone: a random preset).
-void ViewManager::FUN_004569e0()
+void ViewManager::UpdateZone()
 {
     if (autoZone) {
         G1_Body* body = ((G1_Car*)target)->body;
@@ -277,7 +279,7 @@ void ViewManager::FUN_004569e0()
                         view = rand() % 9;
                     if (!local && view == 8)
                         view = 7;
-                    FUN_004566e0();
+                    PlaceCamera();
                 } else {
                     zoneValue = z->value;
                 }
@@ -396,6 +398,7 @@ public:
 };
 
 // out = point * mtx (rotation rows 0x10 apart) + trans; inline assembler in the original.
+// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define G2_TRANSFORM_ADD() \
     __asm mov ecx, point \
     __asm mov edx, mtx \
@@ -527,6 +530,8 @@ inline float G2_NormLen(float* p)
 // Merge review 2026-12-13: view 6's `const float* a = up;` (a one-use copy of a pointer local) is steering in a non-exact function and was reverted (185 lines, per the agent); the rest is kept.
 // 2026-12-14 (iteration 147, rung 3b, ~42 compiles): no natural gain, source unchanged (3491, 1259 bytes, 341 diff lines). Tried: view 6 nearPlane before the row pointers (335 lines but 3492/1395 bytes), view 6/look-at x (or x,y,z) stored through V->matrix[8..10] (original stores x with a direct [reg+0x40] then leas the row: all 338-439, direct xyz gives 3486 but int copies), nearPlane between the row2 stores (no change), lo/hi forms hi(lo)/swap/assign, trace->sphere, cam tail via V->camPos (identical: CSE'd), G2_NormalizeZXY in view 6, G2_Normalize with double inv / x-first local / inv*p. Steered variant (not kept): `p[0] *= (inv = 1.0f / len);` in G2_Normalize gives the original's x-held fst/fmulp in view 6 (341 -> 330 lines, 1463 bytes).
 // 2026-12-14 (iteration 153, rung 3b, ~18 compiles): kept the fov clamp written as a single store (`if (angle > zoneFov) angle = zoneFov; else if (angle < min) angle = min; V->fov = angle;`): 1259 -> 1252 differing bytes, 341 -> 331 insdiff lines, size 3491 unchanged. No effect or worse: float/double zoneFov forms, zoneFov after the camPos copies (3488 but 2343 bytes), local copy as a struct or via a float temp (the original has the dead z/y copies, removing them is worse), trace declared after the loop, lo/hi order and hi(lo), cam indexed by i in the box loop, view 8 n built member-wise, double inv in G2_NormLen. Left: original holds zone->fov in x87 across the camPos copies (fld/fstp temp), cam=ebx/trace=esi swap, x-held inv in the normalises (only the steered `p[0] *= (inv = ..)` form), frame slots.
+// 2026-12-14 (iteration 159, rung 3b, ~38 compiles): view 6 writes row2 y/z through the function's `matrix` local (matrix[9], matrix[10]) with the nearPlane store after row2[0]: 3491 -> 3488 bytes (orig 3489), 1252 -> 1215 differing bytes, insdiff lines 183 -> 180 (178/1225 with nearPlane after y). No effect: row2 x/y direct via V->matrix then pointer (CSE-identical), box store order (limit/boxMin/boxMax permutations identical), trace declared after the loop (cam=esi still, 3497), cam tail via V->camPos (identical), 1-4 dead initialised locals (lever s: +1..+2 bytes, worse). Worse: matrix[8] x write (1203 bytes but 205 lines; xyz 3490/1449; xz 3486/1376), same change in the look-at tail (t2 3483/1176/212, int-copy blowup with y too). Left: cam=ebx/trace=esi swap with late trace lea, zoneFov fld/fstp temp, x-held inv in the normalises, row2 x/y direct with z through lea.
+// 2026-12-14 merge review: NOT kept: row2[0] through `row2` but y/z through `matrix[9]`/`matrix[10]` spells one row two ways (steering); the nearPlane store move alone measures 3491 / 1252 / 181 (no gain).
 #define V ((G2_View*)this)
 void ViewManager::FUN_00456b10(float dt)
 {
@@ -982,7 +987,7 @@ void ViewManager::FUN_004578c0(float* eye, float* look)
 static inline int G3InlineBalance(int a) { return a + 1; }
 static inline const char* G3TextOf(const TmpString& s)
 {
-    const char* text = "";
+    const char* text = NullStr::Get();
     if (s.ptr) text = s.ptr;
     return text;
 }
@@ -997,7 +1002,7 @@ static inline const char* G3TextOf(const TmpString& s)
 // The discarded G3InlineBalance calls before the macro (14) spend the inliner budget so the runtime_error copy keeps
 // its out-of-line _Tidy/assign calls (same trick as Car::LoadTiresIni); fewer than ~13 leave the copy inlined.
 // original: FUN_00457b10 (stdcall; ViewManager camera.txt loader)
-void FUN_00457b10()
+void LoadCameraPresets()
 {
     Config config;
     config.Define(G3CameraKeys, 36);

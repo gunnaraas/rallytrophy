@@ -33,9 +33,9 @@ void AiPath::Load(const char* path)
         AiNode* node = new AiNode;
         file->Read(node, 12);
         node->index = i;
-        file->Read(&node->unk24, 4);
+        file->Read(&node->width, 4);
         file->Read(&node->unk28, 4);
-        file->Read(&node->unk2c, 4);
+        file->Read(&node->offset, 4);
         m_nodes.push_back(node);
     }
     file->Read(&segmentCount, 4);
@@ -45,10 +45,10 @@ void AiPath::Load(const char* path)
         segment->unkc = 2;
         file->Read(&segment->unk8, 4);
         file->Read(&segment->unk14, 4);
-        file->Read(&segment->unk28[0], 12);
-        file->Read(&segment->unk28[1], 12);
-        file->Read(&segment->unk40, 4);
-        file->Read(&segment->unk44, 4);
+        file->Read(&segment->control[0], 12);
+        file->Read(&segment->control[1], 12);
+        file->Read(&segment->offsetControl0, 4);
+        file->Read(&segment->offsetControl1, 4);
         m_segments.push_back(segment);
     }
     file->Close();

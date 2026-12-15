@@ -12,7 +12,7 @@ extern const char* DAT_004fe7a0[8]; // command names (first: "connect")
 // The store to the volatile m_joined pins the scheduling boundary before the first string copy.
 // Assembly: ev_e7edf0c1386c788396302f812d79cb68be449215a9f3002adddd2dfbabb39df6
 // Pseudocode: ev_1afaf7da59c895b3f9bed067f57010ad1a993c52ce4efac8acc63aa16cd3d8f5
-T_56b0b8::T_56b0b8()
+NetSession::NetSession()
 {
     m_peer = 0;
     m_lobby = 0;
@@ -43,7 +43,7 @@ T_56b0b8::T_56b0b8()
 }
 
 // FUNCTION: RALLYTROPHY 0x4844a0
-T_56b0b8::~T_56b0b8()
+NetSession::~NetSession()
 {
     Release();
     DAT_00565368 = 0;
@@ -51,7 +51,7 @@ T_56b0b8::~T_56b0b8()
 
 // FUNCTION: RALLYTROPHY 0x4844b0
 // Creates the peer and lobby objects and selects the TCP/IP provider.
-HRESULT T_56b0b8::Initialize()
+HRESULT NetSession::Initialize()
 {
     m_lobbyConnection = 0;
     HRESULT hr = CoCreateInstance(DAT_004e2810, 0, 1, DAT_004e2800, (void**)&m_peer);
@@ -110,7 +110,7 @@ HRESULT T_56b0b8::Initialize()
 // FUNCTION: RALLYTROPHY 0x484680
 // Reads the network options from the command line. "+connect" or "+host"
 // marks the game as launched for a network session.
-void T_56b0b8::ParseCommandLine()
+void NetSession::ParseCommandLine()
 {
     int connect = 0;
     int host = 0;
@@ -138,7 +138,7 @@ void T_56b0b8::ParseCommandLine()
                         break;
                     }
                 }
-                FUN_004b7710(m_hostName, DAT_00564f68, -1);
+                CopyAnsiToWide(m_hostName, DAT_00564f68, -1);
                 if (port) {
                     m_port = atoi(port);
                 }
@@ -151,7 +151,7 @@ void T_56b0b8::ParseCommandLine()
             break;
         case 1:
             if (hasArg) {
-                FUN_004b7710(m_playerName, DAT_0056b0c4->GetArg(i + 1), -1);
+                CopyAnsiToWide(m_playerName, DAT_0056b0c4->GetArg(i + 1), -1);
                 i++;
             }
             break;
@@ -168,7 +168,7 @@ void T_56b0b8::ParseCommandLine()
             break;
         case 3:
             if (hasArg) {
-                FUN_004b7710(m_sessionName, DAT_0056b0c4->GetArg(i + 1), -1);
+                CopyAnsiToWide(m_sessionName, DAT_0056b0c4->GetArg(i + 1), -1);
                 i++;
             }
             break;
@@ -228,7 +228,7 @@ void T_56b0b8::ParseCommandLine()
 
 // FUNCTION: RALLYTROPHY 0x484a90
 // Index of a command name in the table (case-insensitive), 8 if unknown.
-int T_56b0b8::FindCommand(const char* name)
+int NetSession::FindCommand(const char* name)
 {
     int i;
     for (i = 0; i < 8; i++) {
@@ -241,7 +241,7 @@ int T_56b0b8::FindCommand(const char* name)
 
 // FUNCTION: RALLYTROPHY 0x484ac0
 // Leaves the current session (ending it when hosting) and releases DirectPlay.
-void T_56b0b8::Close()
+void NetSession::Close()
 {
     IDirectPlay8Peer* peer = m_peer;
     if (peer) {
@@ -261,7 +261,7 @@ void T_56b0b8::Close()
 }
 
 // FUNCTION: RALLYTROPHY 0x484b20
-HRESULT T_56b0b8::Release()
+HRESULT NetSession::Release()
 {
     DAT_00565368 = 0;
     if (m_peer) {
@@ -278,7 +278,7 @@ HRESULT T_56b0b8::Release()
 }
 
 // FUNCTION: RALLYTROPHY 0x484b70
-HRESULT __stdcall T_56b0b8::PeerCallback(void* context, DWORD type, void* message)
+HRESULT __stdcall NetSession::PeerCallback(void* context, DWORD type, void* message)
 {
     if (DAT_00565368) {
         DAT_00565368->OnPeerMessage(type, message);
@@ -287,7 +287,7 @@ HRESULT __stdcall T_56b0b8::PeerCallback(void* context, DWORD type, void* messag
 }
 
 // FUNCTION: RALLYTROPHY 0x484b90
-HRESULT __stdcall T_56b0b8::LobbyCallback(void* context, DWORD type, void* message)
+HRESULT __stdcall NetSession::LobbyCallback(void* context, DWORD type, void* message)
 {
     if (DAT_00565368) {
         return DAT_00565368->OnLobbyMessage(type, message);
@@ -298,7 +298,7 @@ HRESULT __stdcall T_56b0b8::LobbyCallback(void* context, DWORD type, void* messa
 // FUNCTION: RALLYTROPHY 0x484bc0
 // The volatile m_joined store keeps the target's TERMINATE_SESSION store order,
 // including the saved-EDI pop between the joined and result writes.
-HRESULT T_56b0b8::OnPeerMessage(DWORD type, void* message)
+HRESULT NetSession::OnPeerMessage(DWORD type, void* message)
 {
     switch (type) {
     case 0xffff000e: { // DPN_MSGID_INDICATE_CONNECT
@@ -391,7 +391,7 @@ static const WCHAR kLobbyPort[] = L"port";
 // Each branch has its own size/valueType locals (the host one inside its `if`); read settings->deviceAddresses[0] in
 // the test and the call. The rally info is indexed as plain DAT_004fe7c0[rally].info[k], like OnPeerMessage's copy.
 // History: analysis/history/unk_4843e0.md
-HRESULT T_56b0b8::OnLobbyMessage(DWORD type, void* message)
+HRESULT NetSession::OnLobbyMessage(DWORD type, void* message)
 {
     switch (type) {
     case 0x8002: { // DPL_MSGID_CONNECT
@@ -459,7 +459,7 @@ HRESULT T_56b0b8::OnLobbyMessage(DWORD type, void* message)
 // Store order: hostAddress, deviceAddress; playerName before hostAddress; maxPlayers/sessionName before ss.rally.
 // deviceAddressCount = 1 before memset(&info); pending arm is `if (hr == PENDING) hr = 0; return hr;`; delete[].
 // History: analysis/history/unk_4843e0.md
-HRESULT T_56b0b8::Start()
+HRESULT NetSession::Start()
 {
     if (!m_lobbied || !m_providerFound) {
         return 0x80070057; // E_INVALIDARG
@@ -577,13 +577,13 @@ HRESULT T_56b0b8::Start()
 }
 
 // FUNCTION: RALLYTROPHY 0x4853d0
-int T_56b0b8::FUN_004853d0()
+int NetSession::IsLobbied()
 {
     return m_lobbied;
 }
 
 // FUNCTION: RALLYTROPHY 0x4853e0
-int T_56b0b8::GetStatus()
+int NetSession::GetStatus()
 {
     int status = -1;
     if (m_result == 0x15800e) {
@@ -596,7 +596,7 @@ int T_56b0b8::GetStatus()
 }
 
 // FUNCTION: RALLYTROPHY 0x485400
-void T_56b0b8::FUN_00485400()
+void NetSession::HostSendSettings()
 {
     if (m_host) {
         SessionDesc desc;
@@ -636,7 +636,7 @@ void T_56b0b8::FUN_00485400()
 }
 
 // FUNCTION: RALLYTROPHY 0x485540
-void T_56b0b8::SetSessionDesc(DWORD maxPlayers)
+void NetSession::SetSessionDesc(DWORD maxPlayers)
 {
     if (m_host) {
         SessionDesc desc;
@@ -661,7 +661,7 @@ void T_56b0b8::SetSessionDesc(DWORD maxPlayers)
 }
 
 // FUNCTION: RALLYTROPHY 0x485610
-void T_56b0b8::FUN_00485610()
+void NetSession::ResendSettings()
 {
     if (m_host && GetStatus() == 1 && InterlockedExchange(&unk10, 0)) {
         SettingsMessage message;

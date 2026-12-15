@@ -57,7 +57,7 @@ struct DmgLight {
 };
 struct DmgWheel {
     BYTE unk0[0x2a0];
-    float brake;                       // 0x2a0 (Car+0x2c8): brake damage
+    float brakeDamage;                 // 0x2a0 (Car+0x2c8): brake damage
     float steer;                       // 0x2a4 (Car+0x2cc): steering damage
     BYTE unk2a8[0x330 - 0x2a8];
 };
@@ -84,15 +84,15 @@ struct CarDamageView {
     DmgWheel wheel[4];                 // 0x28
     DmgSpring spring[4];               // 0xce8
     BYTE unkdb8[0x114c - 0xdb8];
-    float tabA[5];                     // 0x114c (front grip base per setup)
+    float frontConst[5];               // 0x114c (front grip base per setup)
     BYTE unk1160[0x11b8 - 0x1160];
-    float tabB[5];                     // 0x11b8
-    float tabC[5];                     // 0x11cc
+    float frontBump[5];                // 0x11b8
+    float frontRebound[5];             // 0x11cc
     BYTE unk11e0[0x1210 - 0x11e0];
-    float tabD[5];                     // 0x1210 (rear)
+    float rearConst[5];                // 0x1210 (rear)
     BYTE unk1224[0x127c - 0x1224];
-    float tabE[5];                     // 0x127c
-    float tabF[5];                     // 0x1290
+    float rearBump[5];                 // 0x127c
+    float rearRebound[5];              // 0x1290
     BYTE unk12a4[0x1f68 - 0x12a4];
     DmgBody* hoodCrash;                // 0x1f68
     DmgBody* trunkCrash;               // 0x1f6c
@@ -108,8 +108,8 @@ struct CarDamageView {
     BYTE unk1be90[0x1be9c - 0x1be90];
     DmgSprite* glow[8];                // 0x1be9c
     BYTE unk1bebc[0x1c730 - 0x1bebc];
-    int unk1c730;                      // 0x1c730
-    int unk1c734;                      // 0x1c734
+    int hitA;                      // 0x1c730
+    int hitB;                      // 0x1c734
     int noFrontLight;                  // 0x1c738
     float wheelDamage[4];              // 0x1c73c
     float zone0;                       // 0x1c74c

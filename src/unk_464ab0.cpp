@@ -1,6 +1,8 @@
+// 2026-12-14 (iteration 173): SkidFrustum ctor/dtor 0x4653f0/0x465460 are implicit COMDAT members placed after the module pair 0x4653c0; not split.
 // Rear-view mirror (0x464ab0-0x4653ef, stub 0x4653c0; SkidFrustum ctor/dtor 0x4653f0/0x465460).
 // Map: analysis/range-4649f0.md section 1.
 #include <string>
+#include "unk_45e480.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
@@ -18,16 +20,9 @@ static SkidFrustum s_frustum;       // 0x508f68
 
 void FUN_0048e660_plain();          // the folded empty function 0x48e660
 
+// 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
 // Float to int with the x87 default rounding (inline assembler, as in the original).
-inline int FloatToInt(float f)
-{
-    int i;
-    __asm {
-        fld f
-        fistp i
-    }
-    return i;
-}
+#include "float_to_int.h"
 
 // Passes a float through an inline function's parameter (the copy then goes through the FPU).
 inline float PassFloat(float v)
@@ -42,6 +37,7 @@ inline void SetProjection(RaceDeviceSlots* device, float fov, float nearPlane, f
 }
 
 // Transforms *point by *matrix (row vectors, translation at +0x30) into *result.
+// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define MIRROR_TRANSFORM() \
     __asm mov ecx, point \
     __asm mov edx, matrix \
@@ -89,7 +85,7 @@ inline void SetProjection(RaceDeviceSlots* device, float fov, float nearPlane, f
 // caller's `view` matrix and projection.
 // Evaluating eye height through body->m0[17] before declaring the matrix alias reproduces the target's in-place
 // `add eax,0x60` schedule. Exact 645-byte match, 47 relocations.
-void Car::FUN_00464c10(ViewManager* view)
+void Car::SetupMirrorCamera(ViewManager* view)
 {
     MirrorCar* car = (MirrorCar*)this;
     s_view.fov = 1.5707964f;
@@ -149,7 +145,7 @@ int MirrorCar::CanSee(MirrorObject* object)
 // Reuse the member expression for eye height before declaring the matrix pointer to get the in-place `add
 // eax,0x60` schedule.
 // History: analysis/history/unk_464ab0.md
-void Car::FUN_00464ef0(float dt)
+void Car::DrawMirror(float dt)
 {
     MirrorCar* car = (MirrorCar*)this;
     if (!DAT_00501308) {
@@ -187,7 +183,7 @@ void Car::FUN_00464ef0(float dt)
     s_context.ClearViews();
     FUN_0048e660_plain();
     MirrorStage* stage = (MirrorStage*)car->stage;
-    car->stage->FUN_00411170((ViewManager*)&s_view, &s_context);
+    car->stage->CollectVisible((ViewManager*)&s_view, &s_context);
     MirrorContext* ctx = (MirrorContext*)&s_context;
     ctx->unk188 = stage->unk1c4;
     ctx->unk188 = stage->unk1c4;
@@ -218,15 +214,15 @@ void Car::FUN_00464ef0(float dt)
     SetProjection((RaceDeviceSlots*)DAT_0056b0ac, s_view.fov, s_view.nearPlane, s_view.farPlane);
     s_context.FUN_004b7c80((RaceDeviceSlots*)DAT_0056b0ac, (ViewManager*)&s_view);
     DAT_00501450->DrawShadowsExcept((int)&s_context, (int)&s_view, (Car*)this);
-    car->stage->FUN_00411350((RaceDeviceSlots*)DAT_0056b0ac, (ViewManager*)&s_view);
+    car->stage->RenderSky((RaceDeviceSlots*)DAT_0056b0ac, (ViewManager*)&s_view);
     s_context.FUN_004b8160((RaceDeviceSlots*)DAT_0056b0ac, (ViewManager*)&s_view);
     DAT_00501450->DrawLightsExcept((int)&s_context, (int)&s_view, (Car*)this);
     device = (RaceDeviceSlots*)DAT_0056b0ac;
     device->SetRenderState(1, 1);
-    DAT_00501450->FUN_00488880((ViewPoint*)&s_view);
+    DAT_00501450->DrawNameTags((ViewPoint*)&s_view);
     device = (RaceDeviceSlots*)DAT_0056b0ac;
     device->Slot32(3);
-    car->stage->FUN_00411460((RaceDeviceSlots*)DAT_0056b0ac, (ViewManager*)&s_view, &s_context, 0.0f);
+    car->stage->UpdateWeather((RaceDeviceSlots*)DAT_0056b0ac, (ViewManager*)&s_view, &s_context, 0.0f);
     device = (RaceDeviceSlots*)DAT_0056b0ac;
     device->Slot32(3);
     device = (RaceDeviceSlots*)DAT_0056b0ac;

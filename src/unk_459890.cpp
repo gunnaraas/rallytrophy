@@ -1,6 +1,7 @@
 // Car damage and contacts, first half (0x459890-0x45ad0f, stub 0x45ace0). Map: analysis/range-459890.md section 1.
 // Work group W1: the contact append, ApplyWheel, the repair helpers and the damage getters. The Car members
 // read their fields through CarDamageView (include/unk_459890.h); offsets from CarObject (unk_45e480.h).
+#include "unk_45e480.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
@@ -15,16 +16,9 @@
 // ---- ProcessContacts draft: file-local types ----
 // Car damage and contacts (0x459890-0x45ad0f). Map: analysis/range-459890.md section 1.
 // Work group W2: ProcessContacts (0x459910). The Car fields are read through the raw view below.
+// 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
 // Float to int with the x87 default rounding (inline assembler, as in unk_479170.h).
-inline int FloatToInt(float f)
-{
-    int i;
-    __asm {
-        fld f
-        fistp i
-    }
-    return i;
-}
+#include "float_to_int.h"
 static const float kHitScale = 1.0f / 30.0f;
 extern int DAT_0050145c;               // damage enabled (0 in modes without damage)
 struct DentMesh {
@@ -151,25 +145,26 @@ struct ContactView {
     int breaks;                        // 0x1f2c4
     BYTE unk1f2c8[4];
     int hardCount;                     // 0x1f2cc
-    int mediumCount;                   // 0x1f2d0
+    int softCount;                     // 0x1f2d0
     float lastPos[3];                  // 0x1f2d4
     float hardPos[3];                  // 0x1f2e0
     int hardVolume;                    // 0x1f2ec
-    float mediumPos[3];                // 0x1f2f0
-    int mediumVolume;                  // 0x1f2fc
+    float softPos[3];                  // 0x1f2f0
+    int softVolume;                    // 0x1f2fc
     void ApplyWheel(int n);            // 0x45a7a0
 };
 #define CV_OFFSET(m) ((int)&((ContactView*)0)->m)
 typedef char ContactView_check1[CV_OFFSET(lamp) == 0x1bcf0 ? 1 : -1];
 typedef char ContactView_check2[CV_OFFSET(rec) == 0x1c914 ? 1 : -1];
 typedef char ContactView_check3[CV_OFFSET(count) == 0x1f114 ? 1 : -1];
-typedef char ContactView_check4[CV_OFFSET(mediumVolume) == 0x1f2fc ? 1 : -1];
+typedef char ContactView_check4[CV_OFFSET(softVolume) == 0x1f2fc ? 1 : -1];
 typedef char ContactView_check5[CV_OFFSET(zone74c) == 0x1c74c ? 1 : -1];
 typedef char ContactView_check6[CV_OFFSET(spring) == 0xce8 ? 1 : -1];
 typedef char ContactView_check7[CV_OFFSET(hood) == 0x1f68 ? 1 : -1];
 typedef char ContactView_check8[CV_OFFSET(brake) == 0x133c ? 1 : -1];
 // Transforms the vector `in` by the 3x3 rows at `mat` and adds `trans` (body frame to world), as the inline
 // matrix multiply of the original does (same macro as unk_469630.cpp).
+// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define BODY_TRANSFORM() \
     __asm mov ecx, in \
     __asm mov edx, mat \
@@ -212,6 +207,7 @@ typedef char ContactView_check8[CV_OFFSET(brake) == 0x133c ? 1 : -1];
     __asm fstp dword ptr [eax+8] \
     __asm fstp dword ptr [eax+4]
 // The same multiply with the translation in the matrix itself (+0x30..0x38).
+// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define MATRIX_TRANSFORM() \
     __asm mov ecx, in \
     __asm mov edx, mat \
@@ -321,6 +317,7 @@ void Car::AddContact(Vec3* a, Vec3* b, float strength)
 // Merge review 2026-12-14 (iteration 148): the rear-zone k product was put back to `(3 - 2t) * t * t * f1c` (the agent's `k * f1c * t; k * t` re-associates the product without evidence: the rear zone's fmul order still differs; 364 -> 365 differing). The other two k rewrites keep the same association.
 // 2026-12-14 (iteration 149, rung 3b, ~75 compiles): kept (natural), insdiff --norm 241 -> 215 lines, 365 -> 322 differing, 3722 bytes (size equal): rear zone reads pos through `const HitVec& p = r->pos` (cursor now based on pos.x, rear zone exact; a `float rad` first also moves the base but hoists the f24 load); wheel-2 k split as `(3 - 2t) * f1c; k = k * t * t` (same association, fmul order now right and the rear zone keeps its order); `wp` copied before `b` (reorder.py, -2 bytes); one `mesh` variable reused for the body, trunk and hood meshes (original shares their slot, -22 bytes); HitBody/HitPart::Mesh(i) inline accessor (gives the original's `mov eax,[esi+0x24]; lea ecx,[eax+0x124]`). Tried, no gain: dent-loop i/cursor spellings (reference, v->rec[i2] everywhere, pointer arithmetic, while loop), trunk/hood copy forms (float stores, m[14] store, HitVec row copy, memcpy, memcpy operator=, PartMatrix::M() result stores, LoadInverse helper with reference or pointer: pos/tz loads stay hoisted above rep movs; the m[14] store is forwarded, so VC6 tracks inv2 as scalars), `(part = v->trunk) != 0`, DentPart inline helper (233, k orders flip), Clamp01(float&) on zones (no change) or on a/b (316), d2 `+=` forms and r2/d2 declaration order (no slot change), HitWheel&/HitWheel*/float& dmg references in the wheel loop (240-261), SetDamage member/SetFloat/PassFloat on the brake/steer stores (int copies stay). Lead: `float b = PassFloat(v->wheel[w].Steer())` (nested inline float return) gives the original's fld/fstp for b and fixes the wheel-2 k copy register (eax/ecx/edx rotation, lever l), but shifts every later scratch register by one (308 lines); the stores also need fld/fstp (two fewer int temps: total shift 3 = none), and no store spelling produced them: they seem to follow the IV allocation (original keeps the wheelDamage cursor in ecx and the spring cursor in edx over the tail, ours the spring cursor in ebx). Left: dent-loop i/cursor registers (edi/ebx swapped), trunk/hood pos/tz loads hoisted above rep movs, `cmp ebx,ecx` trunk null test, wheel tail (IV registers, fld/fstp copies), slot order of the wheel-1 d2/r2 pair.
 // Merge review 2026-12-14 (iteration 149): merged without the shared `mesh` variable for the body/trunk/hood meshes (a variable reused only to share the original's stack slot is steering while not exact); the trunk/hood keep their own `pm` locals: 365 -> 344 differing (322 with the reuse). The rear-zone `const HitVec& p` alias, the wheel-2 k split (same association), the b/wp order and the Mesh(i) accessors (every HitBody/HitPart mesh read) were kept.
+// 2026-12-14 (iteration 182, read-only pass, 0 compiles): not retried; history already records ~300 compiles of this family (iterations 98-149). Remaining 344 bytes by insdiff --norm: loop-2 i/ptr register swap (orig i=edi, cursor=ebx), trunk/hood `test ebx,ebx` vs `cmp ebx,ecx` and tz load hoisted above rep movs, stack-slot/scratch rotation in the tail; all already listed as tried above.
 void Car::ProcessContacts()
 {
     ContactView* v = (ContactView*)this;
@@ -379,17 +376,17 @@ void Car::ProcessContacts()
         } else if (r->strength > 6.0f) {
             float f = kHitScale * r->strength * 127.0f;
             int vol = FloatToInt(f);
-            if (vol > v->mediumVolume) {
+            if (vol > v->softVolume) {
                 if (vol > 0x7f) {
                     vol = 0x7f;
                 } else if (vol < 0) {
                     vol = 0;
                 }
-                v->mediumVolume = vol;
-                v->mediumCount++;
-                v->mediumPos[0] = centre.x;
-                v->mediumPos[1] = centre.y;
-                v->mediumPos[2] = centre.z;
+                v->softVolume = vol;
+                v->softCount++;
+                v->softPos[0] = centre.x;
+                v->softPos[1] = centre.y;
+                v->softPos[2] = centre.z;
             }
         }
         float k = (r->strength - lo) * inv;
@@ -721,13 +718,13 @@ void Car::ApplyWheel(int n)
     CarDamageView* v = (CarDamageView*)this;
     float base, b, c;
     if (n < 2) {
-        base = v->tabA[v->setup];
-        b = v->tabB[v->setup];
-        c = v->tabC[v->setup];
+        base = v->frontConst[v->setup];
+        b = v->frontBump[v->setup];
+        c = v->frontRebound[v->setup];
     } else {
-        base = v->tabD[v->setup];
-        b = v->tabE[v->setup];
-        c = v->tabF[v->setup];
+        base = v->rearConst[v->setup];
+        b = v->rearBump[v->setup];
+        c = v->rearRebound[v->setup];
     }
     float d = v->wheelDamage[n];
     v->spring[n].a = (1.0f - d * 0.45f) * base;
@@ -737,9 +734,9 @@ void Car::ApplyWheel(int n)
 }
 
 // FUNCTION: RALLYTROPHY 0x45a850
-void Car::FUN_0045a850()
+void Car::RepairAll()
 {
-    FUN_0045a890();
+    RepairBody();
     ResetZone1();
     ResetZone2();
     ResetZone3();
@@ -750,7 +747,7 @@ void Car::FUN_0045a850()
 }
 
 // FUNCTION: RALLYTROPHY 0x45a890
-void Car::FUN_0045a890()
+void Car::RepairBody()
 {
     CarDamageView* v = (CarDamageView*)this;
     v->zone0 = 0;
@@ -780,8 +777,8 @@ void Car::FUN_0045a890()
     v->lamp[1].state = 0;
     v->lamp[2].state = 0;
     v->lamp[3].state = 0;
-    v->unk1c730 = 0;
-    v->unk1c734 = 0;
+    v->hitA = 0;
+    v->hitB = 0;
     v->latch[0] = 0;
     RebuildLights();
 }
@@ -886,7 +883,7 @@ void Car::ResetBrakeDamage()
 {
     CarDamageView* v = (CarDamageView*)this;
     for (int i = 0; i < 4; i++) {
-        v->wheel[i].brake = 0;
+        v->wheel[i].brakeDamage = 0;
     }
     v->latch[4] = 0;
 }
@@ -918,7 +915,7 @@ float Car::GetBrakeDamage()
     CarDamageView* v = (CarDamageView*)this;
     float sum = 0;
     for (int i = 0; i < 4; i++) {
-        sum += v->wheel[i].brake;
+        sum += v->wheel[i].brakeDamage;
     }
     sum *= 0.5f;
     int bits = *(int*)&sum;

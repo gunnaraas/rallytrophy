@@ -9,6 +9,12 @@
 #include "unk_439170.h"
 #include "unk_43c590.h"
 #include "unk_43d770.h"
+#include "unk_445e80.h"
+#include "unk_44ea60.h"
+#include "unk_44b930.h"
+#include "unk_441370.h"
+#include "unk_45e480.h"
+#include "unk_4303e0.h"
 #include <math.h>
 #include <string.h>
 #include <vector>
@@ -17,10 +23,11 @@
 
 
 // ---- from group draft Z6 ----
-class Z6_Game : public MenuGame {
-public:
-    int FUN_004368a0(MenuScreen* screen);
-};
+// 2026-12-15 (iteration 203): Z6_Game is gone: Game::ConfirmExit (include/unk_4303e0.h).
+// class Z6_Game : public MenuGame {
+// public:
+//     int ConfirmExit(MenuScreen* screen);
+// };
 struct Z6_Mouse {
     float x, y;
 };
@@ -36,11 +43,12 @@ public:
     int unk5c10;                       // 0x5c10
 };
 #define Z6_DATA ((Z6_GameData*)DAT_0056b0c8)
-struct Z6_MenuView {
-    BYTE unk0[0x2df4];
-    MenuManager menu;                  // 0x2df4
-};
-#define Z6_MENU ((Z6_MenuView*)DAT_0056b0c8)
+// 2026-12-15 (iteration 203): Z6_MenuView is gone: Game::menu (0x2df4).
+// struct Z6_MenuView {
+//     BYTE unk0[0x2df4];
+//     MenuManager menu;                  // 0x2df4
+// };
+// #define Z6_MENU ((Z6_MenuView*)DAT_0056b0c8)
 
 
 // ---- from group draft Z7 ----
@@ -57,8 +65,7 @@ extern int DAT_004f8d24[];             // by m_ghostMode
 extern int DAT_004f8d2c[];             // by m_damage
 extern int DAT_004f8d34[];             // by m_cars
 extern const char* DAT_004f8d44[];     // by m_option4 (filled by the ctor, 0x43a3c0)
-static const char C4_SEP[] = ": ";     // 0x4f75c8
-static const char C4_SPACE[] = " ";    // 0x4f2e40
+// ": " (": ", 0x4f75c8) and " " (" ", 0x4f2e40) are pooled string literals in the original: written as the literals (iteration 188).
 class C4_LineCall {
 public:
     void Append(const char* text, unsigned int length); // std::string::append(const char*, size_t), target call 0x403ba0
@@ -99,10 +106,9 @@ static __forceinline void C4_AppendEos(std::string& line, const char* text)
         std::_Xlen();
     }
     if (length > 0) {
-        unsigned int total = s.len + length;
-        if (s.Grow(total, false)) {
+        if (s.Grow(s.len + length, false)) {
             std::char_traits<char>::copy(s.ptr + s.len, text, length);
-            s.Eos(total);
+            s.Eos(s.len + length);
         }
     }
 }
@@ -129,7 +135,7 @@ Screen1378::Screen1378()
     unk24 = 0;
     unk28 = 0;
     m_selected = 1;
-    DAT_004f8d44[0] = FUN_00405380(0x28);
+    DAT_004f8d44[0] = GetText(0x28);
 }
 
 // FUNCTION: RALLYTROPHY 0x43a420
@@ -234,7 +240,7 @@ int Screen1378::Frame()
     unk2c = 0;
     int entered = 0;
     int joined = 0;
-    while (FUN_004b69f0(wait) && !quit && !finished) {
+    while (PumpMessages(wait) && !quit && !finished) {
         m_game->Update();
         NetRace* n = net;
         n->ServiceNetwork();
@@ -245,9 +251,9 @@ int Screen1378::Frame()
             player->Lock();
             int cls = Z6_DATA->table[Z6_DATA->index].value;
             int unk = Z6_DATA->unk5c10;
-            player->unk2c = cls + 1;
+            player->carModel = cls + 1;
             player->unk24 = unk;
-            player->FUN_00490fb0(DAT_00501338[0]);
+            player->SetName(DAT_00501338[0]);
             player->unk20 = DAT_005013ec[0];
             player->Unlock();
             n->SendPlayerInfo();
@@ -280,7 +286,7 @@ int Screen1378::Frame()
             }
         }
         if (DAT_0057ba43) {
-            if (((Z6_Game*)m_game)->FUN_004368a0(this)) {
+            if (((Game*)m_game)->ConfirmExit(this)) {
                 quit = 1;
             }
         }
@@ -293,7 +299,7 @@ int Screen1378::Frame()
             switch (m_selected) {
             case 0:
                 if (unk2c == 0) {
-                    Z6_MENU->menu.Run((MenuGame*)DAT_0056b0c8, net);
+                    ((Game*)DAT_0056b0c8)->menu.Run((MenuGame*)DAT_0056b0c8, net);
                     DAT_0056b0bc->ClearKeys();
                 }
                 break;
@@ -302,7 +308,7 @@ int Screen1378::Frame()
                     NetRace* m = net;
                     if (m->m_host) {
                         if (count > 1) {
-                            m->FUN_00482510();
+                            m->CloseLobbyAndSendGrid();
                             m->SendState(3);
                             unk2c = 1;
                         } else {
@@ -315,7 +321,7 @@ int Screen1378::Frame()
                 }
                 break;
             case 2:
-                if (((Z6_Game*)m_game)->FUN_004368a0(this)) {
+                if (((Game*)m_game)->ConfirmExit(this)) {
                     quit = 1;
                 }
                 break;
@@ -363,14 +369,14 @@ int Screen1378::Frame()
         if (DAT_0057ba20) {
             if (m_items[2]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
                 m_game->Play(1);
-                if (((Z6_Game*)m_game)->FUN_004368a0(this)) {
+                if (((Game*)m_game)->ConfirmExit(this)) {
                     quit = 1;
                 }
             }
             if (m_items[0]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
                 m_game->Play(1);
                 if (unk2c == 0) {
-                    Z6_MENU->menu.Run((MenuGame*)DAT_0056b0c8, net);
+                    ((Game*)DAT_0056b0c8)->menu.Run((MenuGame*)DAT_0056b0c8, net);
                 }
             }
             if (m_items[1]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
@@ -379,7 +385,7 @@ int Screen1378::Frame()
                     NetRace* m2 = net;
                     if (m2->m_host) {
                         if (count > 1) {
-                            m2->FUN_00482510();
+                            m2->CloseLobbyAndSendGrid();
                             m2->SendState(3);
                             unk2c = 1;
                         } else {
@@ -397,7 +403,7 @@ int Screen1378::Frame()
         DAT_0057ba24 = 0;
         Slot3(0);
     }
-    FUN_00438d00();
+    DeleteItemRects();
     int r;
     if (!quit && net->IsJoined()) {
         r = (joined != 0) + 1;
@@ -512,11 +518,12 @@ void Screen1378::Layout()
 // 2026-12-09 (iteration 117, rung 2b, ~50 compiles, kept): (1) lobby row message id merged into one Print (`int msg = 0x12f; if (state == 2) { Print(colB); msg = 0x130; } Print(colC, FUN(msg))`: the original has one shared FUN call, size 5009 -> 4972, insdiff 1394 -> 1074); (2) the button switch's last arm is `case 2:` not `default:` (the original tests all three values, 1074 -> 907); (3) `int sel = (j == m_selected)` (original does sete), host test as `!= 0` first; (4) the `int i = 0` top-declared counter dropped again (loop-local `i`: ebx pools zero and ebp holds this as in the original, differing bytes 3172 -> 2895) and `text` loaded right after `big` instead of inside the BeginScene block (2895 -> 2807, prologue now matches the original up to frame size); (5) `Color white(0xffffffff)` (white-store schedule now as original). Result: built 4962 vs 5003, 2806 differing, insdiff --norm 1394 -> 878. No volatile/fence lever needed: m_joined is already volatile and only read once. Tried without gain: ping/pointer-walking forms of the lobby draw loop (e pointer, entries[k].x, int* ping), uv store source order (compiler reschedules), `int j = 0` top-declared, permutations of i/game/big/text declaration order, status int local. Left: frame 0xa4 vs 0xb8 (5 slots), two per-branch tails in case 1 are merged by VC6 here but not in the original, uv/pos store schedule in the draw loop, string rows' ebp/ebx swap.
 // 2026-12-13 (iteration 136, rung 3b, ~38 compiles, no change kept): lobby msg as `const char* msg` assigned FUN(0x130)/FUN(0x12f) per arm gives the original's `push imm; jmp shared call` shape and drops the msg hunk (size 4955 -> 4967, gap -48 -> -36) but raises differing bytes 2805 -> 2858 and insdiff 885 -> 933 (frame/alignment drift), so not adopted; per-arm temps in case 1 (host/else Print) unmerge the two tails (4991, gap -12) but push the 1.0 args after FUN unlike the original (original keeps them before FUN yet does not merge the arms: A reads DAT before by, B by before DAT; case 0/2 share their call FUN tail in the original); arm order, case order, by+=0, `(unk2c?..:0)+k`, comma-ternary msg, msg in both arms as int, AppendEos tweaks (Eos(s.len+length) 815 insdiff but 5033 bytes; memcpy for copy 4940/837 but 3130 bytes), uv store reorder (rescheduled): no gain. Left: orig keeps AppendEos text spilled to a home slot with length in esi, total in ebp (ours: text esi, length ebp, total ebx), case 1 arm tails.
 // 2026-12-14 (iteration 151, rung 3b, ~22 compiles, no change kept): C4_AppendEos with `total = s.len + length` hoisted above the Xlen check (or above `if (length > 0)`) gives insdiff 885 -> 706 (size 4913, gap -90, differing 3114; above the guard only: 2798 bytes, insdiff 959), because VC6 then drops the text spill and hoists the lea before the compare, which the original does not; `Grow(total = ...)` in the condition and `length != 0` / `length` guards are byte-identical or worse (jbe vs je); Eos(s.len+length) 5008/787/3088; Grow(total)+Eos(s.len+length) 5018/787/3108; `Color col` moved after the pos stores 2796 differing but insdiff 897; col before vf35 4971/3075; pos declared before uv 4967/3085; loop counter k declared outside and icon pointer arithmetic: byte-identical. Left: original ranks length(esi) > total(ebp) > text(spilled) in the string rows while ours gives text esi, length ebp, total ebx (global ebx/ebp allocation); lobby loop keeps big in ebx in the original, ours spills it; case 1 arms differ in DAT/by load order so VC6 does not merge them in the original.
+// 2026-12-14 (iteration 161, rung 3b, ~32 compiles): C4_AppendEos without the `total` local (`Grow(s.len + length, false)` and `Eos(s.len + length)`, like std::string::append): built 4955 -> 5008 bytes (orig 5003, gap -48 -> +5), insdiff --norm 885 -> 787, differing bytes 2805 -> 3088 (alignment drift). Tried without gain: swapped host arms, folded id forms in case 1 (VC6 canonicalises), per-arm `const char* msg` (4967/933 again), title-print operand commutes (folded), `length != 0`/`>=`/`npos - length` guards, memcpy copy, AppendInline without total (5009/855), colD inline (5021/918). Left: ours holds colD in ebx across the lobby draw loop and spills big (orig big in ebx, colD read per use); case 1 arms merge their FUN tail (orig: host arm shares it with case 2, other arm and case 0 keep own).
 // original: FUN_0043b1d0 (vtable slot 3, Draw)
 void Screen1378::Slot3(int noPresent)
 {
     MenuGame* game = m_game;
-    TextRenderer* big = *(TextRenderer**)((BYTE*)game + 0x1390bc);
+    TextRenderer* big = game->rankText;
     TextRenderer* text = game->text;
     float sx = DAT_0056aea8;
     big->scaleX = sx;
@@ -535,15 +542,15 @@ void Screen1378::Slot3(int noPresent)
         text->scaleX = DAT_0056aea8 * 2.0f;
         text->scaleY = DAT_0056aeac * 2.0f;
         text->color = DAT_00508bfc;
-        text->Print(DAT_0056b0ac, 54.0f * DAT_0056aea8, 142.0f * DAT_0056aeac, FUN_00405380(0x12d), 0, 1.0f, 1.0f);
+        text->Print(DAT_0056b0ac, 54.0f * DAT_0056aea8, 142.0f * DAT_0056aeac, GetText(0x12d), 0, 1.0f, 1.0f);
         text->SetScale(DAT_0056aea8, DAT_0056aeac);
         BuildRects();
         Color white(0xffffffff);
         text->color = white.value;
-        text->Print(DAT_0056b0ac, colA, rowTop, FUN_00405380(0x94), 0, 1.0f, 1.0f);
-        text->Print(DAT_0056b0ac, colB, rowTop, FUN_00405380(0x61), 0, 1.0f, 1.0f);
-        text->Print(DAT_0056b0ac, colC, rowTop, FUN_00405380(0x132), 0, 1.0f, 1.0f);
-        text->Print(DAT_0056b0ac, colE - text->GetWidth(FUN_00405380(0x131), 0), rowTop, FUN_00405380(0x131), 0, 1.0f,
+        text->Print(DAT_0056b0ac, colA, rowTop, GetText(0x94), 0, 1.0f, 1.0f);
+        text->Print(DAT_0056b0ac, colB, rowTop, GetText(0x61), 0, 1.0f, 1.0f);
+        text->Print(DAT_0056b0ac, colC, rowTop, GetText(0x132), 0, 1.0f, 1.0f);
+        text->Print(DAT_0056b0ac, colE - text->GetWidth(GetText(0x131), 0), rowTop, GetText(0x131), 0, 1.0f,
                     1.0f);
         count = 0;
         if (DAT_0056b0b8->GetStatus() == 1) {
@@ -559,7 +566,7 @@ void Screen1378::Slot3(int noPresent)
                 out->state = st;
                 out->ping = net->GetLatency(p);
                 if (st == 2) {
-                    out->unk28 = p->unk2c;
+                    out->unk28 = p->carModel;
                 }
             }
             net->Unlock();
@@ -597,54 +604,54 @@ void Screen1378::Slot3(int noPresent)
                 big->Printf(DAT_0056b0ac, colD, ly, "%i", e->ping);
                 int msg = 0x12f;
                 if (e->state == 2) {
-                    big->Print(DAT_0056b0ac, colB, ly, FUN_00405380(e->unk28 + 0x138), 0, 1.0f, 1.0f);
+                    big->Print(DAT_0056b0ac, colB, ly, GetText(e->unk28 + 0x138), 0, 1.0f, 1.0f);
                     msg = 0x130;
                 }
-                big->Print(DAT_0056b0ac, colC, ly, FUN_00405380(msg), 0, 1.0f, 1.0f);
+                big->Print(DAT_0056b0ac, colC, ly, GetText(msg), 0, 1.0f, 1.0f);
                 ly += lineH;
             }
             big->SetScale(DAT_0056aea8, DAT_0056aeac);
         // Session description, one "label: value" line per row.
         float y = rowY;
-        C4_AssignEos(line, FUN_00405380(0x19));
-        ((C4_LineCall*)&line)->Append(C4_SEP, strlen(C4_SEP));
-        const char* rallyName = FUN_00405380(DAT_0056b0b8->m_rallyInfo[0] + 0xb4);
+        C4_AssignEos(line, GetText(0x19));
+        ((C4_LineCall*)&line)->Append(": ", strlen(": "));
+        const char* rallyName = GetText(DAT_0056b0b8->m_rallyInfo[0] + 0xb4);
         ((C4_LineCall*)&line)->Append(rallyName, strlen(rallyName));
         big->Print(DAT_0056b0ac, colF, y, line.c_str(), 0, 1.0f, 1.0f);
         y = rowY + rowH;
-        C4_AssignEos(line, FUN_00405380(0x133));
-        C4_AppendEos(line, C4_SEP);
+        C4_AssignEos(line, GetText(0x133));
+        C4_AppendEos(line, ": ");
         if (DAT_0056b0b8->m_rallyInfo[2]) {
-            C4_AppendEos(line, FUN_00405380(0x2a));
-            C4_AppendEos(line, C4_SPACE);
+            C4_AppendEos(line, GetText(0x2a));
+            C4_AppendEos(line, " ");
         }
-        C4_AppendEos(line, FUN_00405380(DAT_004f8d14[DAT_0056b0b8->m_rallyInfo[3]]));
+        C4_AppendEos(line, GetText(DAT_004f8d14[DAT_0056b0b8->m_rallyInfo[3]]));
         big->Print(DAT_0056b0ac, colF, y, line.c_str(), 0, 1.0f, 1.0f);
         y += rowH;
-        line = FUN_00405380(0x1a);
-        C4_AppendEos(line, C4_SEP);
+        line = GetText(0x1a);
+        C4_AppendEos(line, ": ");
         char buf[16];
         itoa(DAT_0056b0b8->m_rallyInfo[1], buf, 10);
         C4_AppendEos(line, buf);
         big->Print(DAT_0056b0ac, colF, y, line.c_str(), 0, 1.0f, 1.0f);
         y += rowH;
-        line = FUN_00405380(0x11a);
-        C4_AppendEos(line, C4_SEP);
-        C4_AppendEos(line, FUN_00405380(DAT_004f8d24[DAT_0056b0b8->m_ghostMode]));
+        line = GetText(0x11a);
+        C4_AppendEos(line, ": ");
+        C4_AppendEos(line, GetText(DAT_004f8d24[DAT_0056b0b8->m_ghostMode]));
         big->Print(DAT_0056b0ac, colF, y, line.c_str(), 0, 1.0f, 1.0f);
         y += rowH;
-        line = FUN_00405380(0x119);
-        C4_AppendEos(line, C4_SEP);
-        C4_AppendEos(line, FUN_00405380(DAT_004f8d2c[DAT_0056b0b8->m_damage]));
+        line = GetText(0x119);
+        C4_AppendEos(line, ": ");
+        C4_AppendEos(line, GetText(DAT_004f8d2c[DAT_0056b0b8->m_damage]));
         big->Print(DAT_0056b0ac, colF, y, line.c_str(), 0, 1.0f, 1.0f);
         y += rowH;
-        line = FUN_00405380(0x11c);
-        C4_AppendEos(line, C4_SEP);
-        line += FUN_00405380(DAT_004f8d34[DAT_0056b0b8->m_cars]);
+        line = GetText(0x11c);
+        C4_AppendEos(line, ": ");
+        line += GetText(DAT_004f8d34[DAT_0056b0b8->m_cars]);
         big->Print(DAT_0056b0ac, colF, y, line.c_str(), 0, 1.0f, 1.0f);
         y += rowH;
-        C4_AssignInline(line, FUN_00405380(0x11b));
-        C4_AppendInline(line, C4_SEP);
+        C4_AssignInline(line, GetText(0x11b));
+        C4_AppendInline(line, ": ");
         C4_AppendInline(line, DAT_004f8d44[DAT_0056b0b8->m_option4]);
         big->Print(DAT_0056b0ac, colF, y, line.c_str(), 0, 1.0f, 1.0f);
         }
@@ -653,18 +660,18 @@ void Screen1378::Slot3(int noPresent)
         const char* status = 0;
         switch (DAT_0056b0b8->GetStatus()) {
         case -1:
-            status = FUN_00405380(0x121);
+            status = GetText(0x121);
             break;
         case 0:
-            status = FUN_00405380(0x120);
+            status = GetText(0x120);
             break;
         case 1:
             if (!DAT_0056b0b8->m_joined) {
-                status = FUN_00405380(0x122);
+                status = GetText(0x122);
             } else if (net->m_host == 0) {
-                status = FUN_00405380(0x11e);
+                status = GetText(0x11e);
             } else {
-                status = FUN_00405380(0x11d);
+                status = GetText(0x11d);
             }
             break;
         }
@@ -674,25 +681,25 @@ void Screen1378::Slot3(int noPresent)
         // The three buttons.
         float bx = DAT_0056aea8 * 54.0f; // original: both read before FUN_00435b60, bx kept for all three rows
         float by = DAT_0056aeac * 262.0f;
-        ((MenuGame*)DAT_0056b0c8)->FUN_00435b60(1, 2, 1, 1, 0, -1.0f);
+        ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, 2, 1, 1, 0, -1.0f);
         for (int j = 0; j < 3; j++) {
             Color col(0);
             col.value = (j == m_selected) ? DAT_00508c0c : DAT_00508c04;
             text->color = col.value;
             switch (j) {
             case 0:
-                text->Print(DAT_0056b0ac, bx, by, FUN_00405380(0x2c), 0, 1.0f, 1.0f);
+                text->Print(DAT_0056b0ac, bx, by, GetText(0x2c), 0, 1.0f, 1.0f);
                 break;
             case 1:
                 if (net->m_host != 0) {
-                    text->Print(DAT_0056b0ac, bx, by, FUN_00405380(0x7d + (unk2c ? 0xb2 : 0)), 0, 1.0f, 1.0f);
+                    text->Print(DAT_0056b0ac, bx, by, GetText(0x7d + (unk2c ? 0xb2 : 0)), 0, 1.0f, 1.0f);
                 } else {
-                    text->Print(DAT_0056b0ac, bx, by, FUN_00405380(0x17 + (unk2c ? 0x118 : 0)), 0, 1.0f, 1.0f);
+                    text->Print(DAT_0056b0ac, bx, by, GetText(0x17 + (unk2c ? 0x118 : 0)), 0, 1.0f, 1.0f);
                 }
                 break;
             case 2:
                 by = 610.0f * DAT_0056aeac;
-                text->Print(DAT_0056b0ac, bx, by, FUN_00405380(0x30), 0, 1.0f, 1.0f);
+                text->Print(DAT_0056b0ac, bx, by, GetText(0x30), 0, 1.0f, 1.0f);
                 break;
             }
             by += DAT_0056aeac * 42.0f;

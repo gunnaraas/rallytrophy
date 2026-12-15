@@ -11,7 +11,9 @@ class Wheel;
 
 // A std::string (VC6 layout) as the Wheel constructor assigns its name: _Grow stays out of line (0x402980) while the
 // rest of assign is expanded inline.
-struct NameString {
+// 2026-12-15 (iteration 207): the Wheel header's own names WheelNameString / WheelTyreSurface (they were NameString /
+// TyreSurface, renamed by a #define in unk_45e480.h; unk_4666a0.h and unk_465e90.h have different types of those names).
+struct WheelNameString {
     bool Grow(unsigned int n, bool trim); // 0x402980
     void Assign(const char* s)
     {
@@ -71,7 +73,7 @@ public:
 };
 
 // The tyre/surface parameter block a wheel points at (Wheel+0x2b0); floats only.
-struct TyreSurface {
+struct WheelTyreSurface {
     float grip;                        // 0x00: scales the load reported at Wheel+0x2e4
     float alignScale;                  // 0x04: scales the aligning torque at Wheel+0x2e0
     float latScale;                    // 0x08: scales the lateral Pacejka output
@@ -106,7 +108,11 @@ struct WheelBody {
     Vec3 FUN_004204f0(const Vec3& point); // 0x4204f0: velocity of a world point (out of line, hidden return pointer)
 };
 
-Vec3 FUN_004203e0(const Vec3& a, const Vec3& b); // cross product a x b (cdecl, hidden return pointer)
+// 2026-12-15 (iteration 207): CrossProduct is the one in include/cross_product.h (cross product a x b, cdecl, hidden return pointer).
+#include "cross_product.h"
+#if 0 // 2026-12-15 (iteration 207): superseded, kept for its comment
+Vec3 CrossProduct(const Vec3& a, const Vec3& b); // cross product a x b (cdecl, hidden return pointer)
+#endif
 Vec3 operator*(float k, const Vec3& v); // 0x420430 (cdecl, hidden return pointer)
 
 class Wheel : public EffectBase {
@@ -130,55 +136,58 @@ public:
     float forward[3];                  // 0x40
     BYTE unk4c[0x114 - 0x4c];
     BYTE nameStorage[0x10];            // 0x114: std::string name = "tire null obj" (constructed by the base)
-    NameString& Name() { return *(NameString*)nameStorage; }
+    WheelNameString& Name() { return *(WheelNameString*)nameStorage; }
     Vec3 vec124;                       // 0x124 (empty ctor/dtor: EH unwind entry 1)
     Car* car;                          // 0x130: owner
     TireObject tire;                   // 0x134 (size 0x12c): model object
     float radius;                      // 0x260: 0.3
-    float unk264;                      // 0x264
-    float unk268;                      // 0x268: radius-like factor, loaded from 0x264 by UpdateForces
-    float unk26c;                      // 0x26c
+    float tireRadius;                  // 0x264
+    float rollRadius;                  // 0x268: radius-like factor, loaded from 0x264 by UpdateForces
+    float invRadius;                   // 0x26c
     float inertia;                     // 0x270: wheel inertia (divisor in IntegrateSpin)
-    float unk274;                      // 0x274
-    float unk278;                      // 0x278
+    float invInertia;                  // 0x274
+    float tireMass;                    // 0x278
     float unk27c;                      // 0x27c
     float extraTorque;                 // 0x280
     float spin;                        // 0x284: angular velocity
     float slipA;                       // 0x288
     float slipB;                       // 0x28c
     float angle;                       // 0x290: spin angle
-    float unk294;  /* combined slip (UpdateForces) */                        // 0x294
+    float combinedSlip;                /* combined slip (UpdateForces) */                        // 0x294
     int active;                        // 0x298: CarWheel.active
     int touching;                      // 0x29c: CarWheel.touching
-    float unk2a0;                      // 0x2a0
+    float brakeDamage;                 // 0x2a0
     float steer;                       // 0x2a4: steer angle in units of 5 degrees
     int side;                          // 0x2a8
     float load;                        // 0x2ac
     float Load() const { return load; } // UpdateForces reads the load through this accessor (each read is loaded before the rest of its expression)
+    struct WheelTyreSurface* surface;                       // 0x2b0
+#if 0 // 2026-12-15 (iteration 207): superseded (the type was TyreSurface), kept for its comment
     struct TyreSurface* surface;                       // 0x2b0
+#endif
     Vec3 normal;                       // 0x2b4: (0, 1, 0)
     Vec3 params;                       // 0x2c0: x = 0.005, y = 2.0, z = 0
     Vec3 forceA;                       // 0x2cc
     Vec3 torqueB;                      // 0x2d8
-    float unk2e4;                      // 0x2e4
-    float unk2e8;                      // 0x2e8
-    float unk2ec;                      // 0x2ec
-    float unk2f0;                      // 0x2f0
-    float unk2f4;                      // 0x2f4
-    float unk2f8;                      // 0x2f8
-    float unk2fc;                      // 0x2fc
+    float gripForce;                   // 0x2e4
+    float latRelaxRate;                // 0x2e8
+    float lonRelaxRate;                // 0x2ec
+    float lastLonVel;                  // 0x2f0
+    float latSlipState;                // 0x2f4
+    float lonSlipState;                // 0x2f8
+    float slipAngle;                   // 0x2fc
     float value;                       // 0x300: CarWheel.value
-    float unk304;                      // 0x304
-    float unk308;                      // 0x308
+    float lonSlipSpeed;                // 0x304
+    float latSlipSpeed;                // 0x308
     float unk30c;                      // 0x30c
     float unk310;                      // 0x310
     float unk314;                      // 0x314
-    float unk318;                      // 0x318: 0.0004
-    float unk31c;                      // 0x31c: 0.0004
-    float unk320;                      // 0x320: 1.5
-    float unk324;                      // 0x324: 2.0
-    float unk328;                      // 0x328
-    float share;                       // 0x32c: drive torque share
+    float invFfFrictionLoad;           // 0x318: 0.0004
+    float invFfCenteringLoad;          // 0x31c: 0.0004
+    float ffFrictionOffset;            // 0x320: 1.5
+    float ffCenteringOffset;           // 0x324: 2.0
+    float friction;                    // 0x328
+    float driveShare;                  // 0x32c: drive torque share
 };
 
 #endif

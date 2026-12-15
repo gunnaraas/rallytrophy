@@ -16,17 +16,32 @@ struct RespContact {            // 0x50-byte contact record
     float len;                  // 0x4c
 };
 
+struct RespCar {                // the part of the car Respond reads (Car+0x1080)
+    char unk0[0x1080];
+    float limit;                // 0x1080: impact limit
+};
+
 class RespBody {                // the car rigid body (see ColBody / PhysBody for other views)
 public:
     char u0[0x14];
-    float pos[3];                         // +0x14
+    Vec3 pos;                             // +0x14
     float m[12];                          // +0x20 rotation rows (stride 0x10)
     char u1[0x12c - 0x50];
     float mass;                           // +0x12c
     float invInertia;                     // +0x130
-    char u2[0x214 - 0x134];
+    char u2[0x15c - 0x134];
+    float inertia[16];                    // +0x15c: inertia matrix (4x4)
+    char u2b[0x1cc - 0x19c];
+    Vec3 vel;                             // +0x1cc
+    char u2c[0x1e4 - 0x1d8];
+    Vec3 force;                           // +0x1e4
+    Vec3 torque;                          // +0x1f0
+    Vec3 force2;                          // +0x1fc
+    Vec3 torque2;                         // +0x208
     float dt;                             // +0x214
-    char u3[0x238 - 0x218];
+    char u3[0x224 - 0x218];
+    Vec3 centre;                          // +0x224
+    char u3b[0x238 - 0x230];
     RespContact* contacts;                // +0x238 (0x50-byte records)
     unsigned int contactCount;            // +0x23c
     float maxImpact;                      // +0x240

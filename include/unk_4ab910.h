@@ -15,5 +15,5 @@ public:
 };
 unsigned int* __fastcall FUN_004ab910(ImgW5*, int);
 int __fastcall FUN_004abf30(ImgW5*, int, const char*);
-int __fastcall FUN_004ac730(ImgW5*, int, const char*);
+int __fastcall SaveImageTga(ImgW5*, int, const char*);
 void __fastcall FUN_004ac920(ImgW5*, int, unsigned int, unsigned int, unsigned int);

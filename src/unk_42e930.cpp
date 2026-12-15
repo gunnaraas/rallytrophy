@@ -2,10 +2,12 @@
 // Map: analysis/range-4266c0.md module 5; class in include/unk_42e930.h.
 // Work groups: H5a (lifecycle, Setup, Run, module end: prefix H5a_), and the others.
 #include <string>
+#include <stddef.h>
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "unk_450ee0.h"
+#include "hud_prims.h"
 #include "unk_44ea60.h"
 #include "unk_42e930.h"
 #include <math.h>
@@ -27,16 +29,11 @@ static const float H5a_PITCH = 42.0f;    // row pitch
 
 
 // ---- from group draft H5b ----
-struct H5b_WarpPoint {
-    H5b_WarpPoint(float px, float py)
-    {
-        x = px;
-        y = py;
-    }
-    ~H5b_WarpPoint() {}
-    float x, y;
-};
-#define H5B_SAVE (*(SaveGame**)((BYTE*)m_game + 0x2dcc))
+// 2026-12-15 (iteration 203): H5b_WarpPoint is WarpPoint in include/hud_prims.h.
+// File-local view of the Game object: the save object at +0x2dcc (Game::save in unk_4303e0.h is an untyped GameSave).
+// 2026-12-15: the view is gone; MenuGame::save (include/unk_450ee0.h) is the SaveGame* at +0x2dcc.
+typedef char AssertSaveMenuGameSave[offsetof(MenuGame, save) == 0x2dcc ? 1 : -1];
+#define H5B_SAVE (m_game->save)
 
 
 // ---- from group draft H5c ----
@@ -133,11 +130,11 @@ void GameScreen24FC::Setup(MenuGame* game)
     m_state = 1;
     float x = H5a_LEFT * DAT_0056aea8;
     float y = H5a_TOP * DAT_0056aeac;
-    labels[0].text = FUN_00405380(0x99);
+    labels[0].text = GetText(0x99);
     labels[0].x = x;
     labels[0].y = y;
     y = H5a_BACKY * DAT_0056aeac;
-    labels[1].text = FUN_00405380(0x18);
+    labels[1].text = GetText(0x18);
     labels[1].x = x;
     labels[1].y = y;
     float sx = H5a_COLX * DAT_0056aea8;
@@ -177,7 +174,7 @@ int GameScreen24FC::Frame()
     int first = 1;
     RefreshSlots();
     int wait = 0;
-    while (FUN_004b69f0(wait) && !done && !clicked) {
+    while (PumpMessages(wait) && !done && !clicked) {
         int hit;
         m_game->Update();
         mouse = *(HudPoint*)&DAT_0057ba00;
@@ -216,7 +213,7 @@ int GameScreen24FC::Frame()
                            (m_items[2]->GetBottomRight().x - m_items[2]->GetTopLeft().x) * 0.5f;
                 float cy = m_items[2]->GetTopLeft().y +
                            (m_items[2]->GetBottomRight().y - m_items[2]->GetTopLeft().y) * 0.5f;
-                ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&H5b_WarpPoint(cx * sx, cy * sy));
+                ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&WarpPoint(cx * sx, cy * sy));
             } else if (m_selected >= 2 && m_selected <= 9) {
                 if (H5B_SAVE->LoadSlot(m_selected - 2)) {
                     m_game->Play(1);
@@ -255,7 +252,7 @@ int GameScreen24FC::Frame()
                        (m_items[m_selected]->GetBottomRight().x - m_items[m_selected]->GetTopLeft().x) * 0.5f;
             float cy = m_items[m_selected]->GetTopLeft().y +
                        (m_items[m_selected]->GetBottomRight().y - m_items[m_selected]->GetTopLeft().y) * 0.5f;
-            ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&H5b_WarpPoint(cx * sx, cy * sy));
+            ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&WarpPoint(cx * sx, cy * sy));
         }
         if (DAT_0057ba20) {
             if (m_items[1]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
@@ -269,7 +266,7 @@ int GameScreen24FC::Frame()
                            (m_items[2]->GetBottomRight().x - m_items[2]->GetTopLeft().x) * 0.5f;
                 float cy = m_items[2]->GetTopLeft().y +
                            (m_items[2]->GetBottomRight().y - m_items[2]->GetTopLeft().y) * 0.5f;
-                ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&H5b_WarpPoint(cx * sx, cy * sy));
+                ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&WarpPoint(cx * sx, cy * sy));
             }
             hit = HitTest(mouse, 2, 9);
             if (hit != -1) {
@@ -293,44 +290,37 @@ int GameScreen24FC::Frame()
     return r;
 }
 
-struct H5f_Point {
-    H5f_Point() {}
-    H5f_Point(const H5f_Point& other); // 0x424300
-    ~H5f_Point() {}
-    float x, y;
-};
-class H5f_Rect {
-public:
-    H5f_Rect(H5f_Point topLeft, HudPoint bottomRight); // 0x4390a0
-    float data[5];
-};
+// 2026-12-15 (iteration 203): H5f_Point is HudPointOut in include/hud_prims.h.
+// 2026-12-15 (iteration 203): H5f_Rect is HudRectNew in include/hud_prims.h.
+// 2026-12-14 (iteration 187, reloccheck): the title rect bottom is pitch + top (was TOP + top), the back rect bottom is
+// pitch + backY and the column rect is 430 wide (was PITCH): same bytes, different original constants.
 // FUNCTION: RALLYTROPHY 0x42f360
 // History: analysis/history/unk_42e930.md
 void GameScreen24FC::BuildRects()
 {
     float top;
     UIRect* rect;
-    H5f_Point a;
+    HudPointOut a;
     HudPoint b;
     top = H5a_TOP - 20.0f;
     b.x = H5a_LEFT + 420.0f;
     a.x = H5a_LEFT;
     a.y = top;
-    b.y = H5a_TOP + top;
-    rect = (UIRect*)new H5f_Rect(a, b);
+    b.y = H5a_PITCH + top;
+    rect = (UIRect*)new HudRectNew(a, b);
     m_items.push_back(rect);
     b.x = H5a_LEFT + 200.0f;
     a.x = H5a_LEFT;
     a.y = H5a_BACKY - 10.0f;
-    b.y = H5a_BACKY + H5a_PITCH;
-    rect = (UIRect*)new H5f_Rect(a, b);
+    b.y = H5a_PITCH + H5a_BACKY;
+    rect = (UIRect*)new HudRectNew(a, b);
     m_items.push_back(rect);
     for (int i = 0; i < 8; i++) {
-        b.x = H5a_COLX + H5a_PITCH;
+        b.x = H5a_COLX + 430.0f;
         a.x = H5a_COLX;
         a.y = i * H5a_PITCH + top;
         b.y = (i + 1) * H5a_PITCH + top;
-        rect = (UIRect*)new H5f_Rect(a, b);
+        rect = (UIRect*)new HudRectNew(a, b);
         m_items.push_back(rect);
     }
 }
@@ -340,7 +330,7 @@ void GameScreen24FC::BuildRects()
 // History: analysis/history/unk_42e930.md
 void GameScreen24FC::DrawField(int k)
 {
-    TextRenderer* text = *(TextRenderer**)((BYTE*)m_game + 0x1390bc);
+    TextRenderer* text = m_game->rankText;
     std::string left;
     std::string right;
     Color color(DAT_00508c04);
@@ -349,7 +339,7 @@ void GameScreen24FC::DrawField(int k)
     char buf[0x20];
     char dateBuf[0x20];
     if (records[k].kind == 1) {
-        H5d_L.AssignA(FUN_00405380(0x9a));
+        H5d_L.AssignA(GetText(0x9a));
         H5d_L.AppendA(": ");
         text->color = color.value;
         text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
@@ -358,7 +348,7 @@ void GameScreen24FC::DrawField(int k)
     } else if (records[k].kind == 0) {
         return;
     } else {
-        H5d_L.AssignA(FUN_00405380(0x96));
+        H5d_L.AssignA(GetText(0x96));
         H5d_L.AppendA(": ");
         text->color = color.value;
         text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
@@ -369,13 +359,13 @@ void GameScreen24FC::DrawField(int k)
     }
     y = DAT_0056aeac * 18.0f + y;
     x = DAT_0056aea8 * 485.0f;
-    H5d_L.AssignA(FUN_00405380(0x9f));
+    H5d_L.AssignA(GetText(0x9f));
     H5d_L.AppendA(": ");
     text->color = color.value;
     text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
-    H5d_L.AssignB(FUN_00405380(0xb4 + records[k].index));
+    H5d_L.AssignB(GetText(0xb4 + records[k].index));
     H5d_L.AppendA(" ");
-    H5d_L.AppendA(FUN_00405380(0x1b));
+    H5d_L.AppendA(GetText(0x1b));
     H5d_L.AppendA(" ");
     int v = records[k].value;
     if (DAT_00501458) {
@@ -388,7 +378,7 @@ void GameScreen24FC::DrawField(int k)
     if (records[k].kind == 1) {
         y = DAT_0056aeac * 18.0f + y;
         x = DAT_0056aea8 * 485.0f;
-        H5d_L.AssignB(FUN_00405380(0xa0));
+        H5d_L.AssignB(GetText(0xa0));
         H5d_L.AppendA(": ");
         text->color = color.value;
         text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
@@ -402,7 +392,7 @@ void GameScreen24FC::DrawField(int k)
         text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
         y = DAT_0056aeac * 18.0f + y;
         x = DAT_0056aea8 * 485.0f;
-        H5d_L.AssignC(FUN_00405380(0xa1));
+        H5d_L.AssignC(GetText(0xa1));
         H5d_L.AppendD(": ");
         text->color = color.value;
         text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
@@ -417,7 +407,7 @@ void GameScreen24FC::DrawField(int k)
     }
     y = DAT_0056aeac * 18.0f + y;
     x = DAT_0056aea8 * 485.0f;
-    H5d_L.AssignC(FUN_00405380(0x171));
+    H5d_L.AssignC(GetText(0x171));
     H5d_L.AppendC(": ");
     text->color = color.value;
     text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);

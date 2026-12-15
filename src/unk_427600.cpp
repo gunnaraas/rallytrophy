@@ -1,13 +1,26 @@
 // GameScreen11A4 (0x427600-0x4295bf): the menu screen embedded in the Game object at +0x11a4. Map:
 // analysis/range-4266c0.md module 2; class in include/unk_427600.h.
 // Work groups: H2a (ctor/dtors, Setup, Release, Run, vector insert 0x4293c0, module-end stubs; prefix H2a_).
+#include "nullstr.h"
 #include <string>
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "unk_450ee0.h"
+#include "unk_445e80.h"
+#include "unk_43f9e0.h"
+#include "unk_439170.h"
+#include "unk_43c590.h"
+#include "unk_43a390.h"
+#include "unk_43d770.h"
+#include "unk_44ea60.h"
+#include "unk_44b930.h"
+#include "unk_441370.h"
+#include "unk_45e480.h"
+#include "hud_prims.h"
 #include "unk_452380.h"
 #include "unk_427600.h"
+#include "unk_4303e0.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -24,10 +37,12 @@ extern float DAT_004e156c;   // 142.0f
 extern float DAT_004e1578;   // 520.0f
 extern float DAT_00508bd8;
 
-class H2b_Game {
-public:
-    void FUN_00437e20(float a, float b, float c, float d, int e); // 0x437e20 (ret 0x14)
-};
+// 2026-12-15 (iteration 204): H2b_Game is gone: Game::FUN_00437e20 (include/unk_4303e0.h); the old text follows.
+// class H2b_Game {
+// public:
+//     void FUN_00437e20(float a, float b, float c, float d, int e); // 0x437e20 (ret 0x14)
+// };
+
 static const float H2b_firstY = 262.0f;      // 0x4e155c (.rdata in the original: read as constants)
 static const float H2b_step = 42.0f;         // 0x4e1560
 static const float H2b_backY = 610.0f;       // 0x4e1564
@@ -35,29 +50,13 @@ static const float H2b_toggleW = 64.0f;      // 0x4e1570
 static const float H2b_listW = 350.0f;       // 0x4e1574
 
 // The mouse warp temporary: inline ctor, empty dtor (as ServiceMenu::Frame).
-struct H2b_WarpPoint {
-    H2b_WarpPoint(float px, float py)
-    {
-        x = px;
-        y = py;
-    }
-    ~H2b_WarpPoint() {}
-    float x, y;
-};
+// 2026-12-15 (iteration 203): H2b_WarpPoint is WarpPoint in include/hud_prims.h.
 
 
 // ---- from group draft H2c ----
-struct H2c_Point {
-    H2c_Point(const H2c_Point& other); // 0x424300
-    ~H2c_Point() {}
-    float x, y;
-};
+// 2026-12-15 (iteration 203): H2c_Point is HudPointOut in include/hud_prims.h.
 // The HUD rectangle constructor (0x4390a0) as the loader calls it.
-class H2c_Rect {
-public:
-    H2c_Rect(H2c_Point topLeft, HudPoint bottomRight); // 0x4390a0
-    float f[5];
-};
+// 2026-12-15 (iteration 203): H2c_Rect is HudRectNew in include/hud_prims.h.
 // A corner passed by value to the out-of-line UIRect setters.
 struct H2c_Corner {
     H2c_Corner(float px, float py) { x = px; y = py; }
@@ -103,7 +102,7 @@ public:
     }
     void Tidy(bool built);             // 0x402700
     void Assign(const char* s, unsigned int n); // 0x404ba0
-    const char* c_str() const { return ptr ? ptr : ""; }
+    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
     std::allocator<char> alloc;
     char* ptr;
     unsigned int len;
@@ -121,7 +120,7 @@ public:
     UIRect** unk1d0;
 };
 #define H2c_NEW(ul, lr) \
-    (rect = (UIRect*)new H2c_Rect(*(const H2c_Point*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)))
+    (rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)))
 #define H2c_ADD(ul, lr) \
     do { \
         H2c_NEW(ul, lr); \
@@ -148,9 +147,9 @@ GameScreen11A4::GameScreen11A4()
 {
     m_selected = 0;
     m_state = 0;
-    texts[0].text = FUN_00405380(9);
-    texts[1].text = FUN_00405380(10);
-    texts[2].text = FUN_00405380(11);
+    texts[0].text = GetText(9);
+    texts[1].text = GetText(10);
+    texts[2].text = GetText(11);
     values3[0].text = "3";
     values3[1].text = "6";
     values3[2].text = "9";
@@ -242,7 +241,7 @@ int GameScreen11A4::Frame()
     TextRenderer* text = m_game->text;
     int first = 1;
     int wait = 0;
-    while (FUN_004b69f0(wait) && !done && !clicked) {
+    while (PumpMessages(wait) && !done && !clicked) {
         m_game->Update();
         mouse = *(HudPoint*)&DAT_0057ba00;
         if (first) {
@@ -337,7 +336,7 @@ int GameScreen11A4::Frame()
                            (m_items[m_selected]->GetBottomRight().x - m_items[m_selected]->GetTopLeft().x) * 0.5f);
             int cy = (int)(m_items[m_selected]->GetTopLeft().y +
                            (m_items[m_selected]->GetBottomRight().y - m_items[m_selected]->GetTopLeft().y) * 0.5f);
-            ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&H2b_WarpPoint(cx * sx, cy * sy));
+            ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&WarpPoint(cx * sx, cy * sy));
         }
         if (DAT_0057ba20) {
             if (m_items[5]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
@@ -396,13 +395,13 @@ int GameScreen11A4::Frame()
             text->scaleY = DAT_0056aeac * 2.0f;
             switch (DAT_00501464) {
             case 2:
-                text->Print(DAT_0056b0ac, DAT_004e1568 * DAT_0056aea8, DAT_004e156c * DAT_0056aeac, FUN_00405380(0x37), 0, 1.0f, 1.0f);
+                text->Print(DAT_0056b0ac, DAT_004e1568 * DAT_0056aea8, DAT_004e156c * DAT_0056aeac, GetText(0x37), 0, 1.0f, 1.0f);
                 break;
             case 1:
-                text->Print(DAT_0056b0ac, DAT_004e1568 * DAT_0056aea8, DAT_004e156c * DAT_0056aeac, FUN_00405380(0x36), 0, 1.0f, 1.0f);
+                text->Print(DAT_0056b0ac, DAT_004e1568 * DAT_0056aea8, DAT_004e156c * DAT_0056aeac, GetText(0x36), 0, 1.0f, 1.0f);
                 break;
             case 0:
-                text->Print(DAT_0056b0ac, DAT_004e1568 * DAT_0056aea8, DAT_004e156c * DAT_0056aeac, FUN_00405380(0x35), 0, 1.0f, 1.0f);
+                text->Print(DAT_0056b0ac, DAT_004e1568 * DAT_0056aea8, DAT_004e156c * DAT_0056aeac, GetText(0x35), 0, 1.0f, 1.0f);
                 break;
             }
             text->SetScale(DAT_0056aea8, DAT_0056aeac);
@@ -433,7 +432,7 @@ int GameScreen11A4::Frame()
                     y = H2b_backY * sy;
                 }
                 text->color = col.value;
-                text->Print(DAT_0056b0ac, x, y, FUN_00405380(DAT_004f6b04[i]), 0, 1.0f, 1.0f);
+                text->Print(DAT_0056b0ac, x, y, GetText(DAT_004f6b04[i]), 0, 1.0f, 1.0f);
                 HudPoint pos;
                 pos.x = DAT_00508bd8 * DAT_0056aea8;
                 pos.y = y;
@@ -459,8 +458,8 @@ int GameScreen11A4::Frame()
             } else if (DAT_00501464 == 2) {
                 n = 3;
             }
-            ((MenuGame*)DAT_0056b0c8)->FUN_00435b60(1, n, 1, 1, 1, -1.0f);
-            ((H2b_Game*)DAT_0056b0c8)->FUN_00437e20(DAT_004e1578 * DAT_0056aea8, H2b_firstY * DAT_0056aeac,
+            ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, n, 1, 1, 1, -1.0f);
+            ((Game*)DAT_0056b0c8)->FUN_00437e20(DAT_004e1578 * DAT_0056aea8, H2b_firstY * DAT_0056aeac,
                                                     (H2b_listW + 24.0f) * DAT_0056aea8, (H2b_step - 6.0f) * DAT_0056aeac, 2);
             DrawCursor(mouse);
             DAT_0056b0ac->EndScene();
@@ -471,7 +470,7 @@ int GameScreen11A4::Frame()
         DAT_0057ba24 = 0;
     }
     int r = m_selected;
-    FUN_00438d00();
+    DeleteItemRects();
     if (done || DAT_0057b9f4) {
         r = -1;
         m_game->Play(2);

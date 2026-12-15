@@ -40,21 +40,37 @@ public:
     int unk20;                         // 0x20 (-1 once set up)
 };
 
+class SlotMenu;                        // include/unk_44ea60.h
+class SaveGame;                        // include/unk_44d260.h
+class ReplayFiles;                     // include/unk_404100.h
+// 2026-12-15 (iteration 206): was `class ReplayStore;                     // include/unk_44b930.h` (one replay store class now).
 // The game object (DAT_0056b0c8) as the menu screens use it (module-local view; methods of other modules).
 class MenuGame {
 public:
     void Update();                     // 0x432c00: per-frame update
     void UpdateVideo();                // 0x432a10: advance the background video
-    void FUN_00432a40();               // 0x432a40: draw the background video frame (if one is loaded)
+    void RenderVideo();               // 0x432a40: draw the background video frame (if one is loaded)
     void DrawVideo(int flag);          // 0x432a60
     HudPoint* GetScale();              // 0x4329e0: sets and returns the (1, 1) pair at +0x1390cc
-    void FUN_00435de0(float a, float b); // 0x435de0
-    void FUN_00435f50(float a, float b); // 0x435f50
-    void FUN_00435b60(int a, int b, int c, int d, int e, float f); // 0x435b60 (on DAT_0056b0c8)
-    void FUN_00435430(HudPoint position); // 0x435430: draw the cursor at a point
-    BYTE unk0[0x1390bc];
+    void DrawLineBox(float a, float b); // 0x435de0
+    void DrawLineLoadSave(float a, float b); // 0x435f50
+    void DrawMenuFrame(int a, int b, int c, int d, int e, float f); // 0x435b60 (on DAT_0056b0c8)
+    void DrawCursor(HudPoint position); // 0x435430: draw the cursor at a point
+    // 2026-12-15 (iteration 206 merge): stand-in: the body is Game::FUN_00437770; this MenuGame declaration (carried over from the old
+    // file-local MenuGame in unk_4856e0.cpp) names no function of its own. Lead: call it through Game once unk_4856e0.cpp includes unk_4303e0.h.
+    int FUN_00437770(int a);           // 0x437770: second confirmation dialog (Game::FUN_00437770; ConfirmDialog 0x437220 is on GameView)
+    SlotMenu* GetSlotMenu() { return (SlotMenu*)slotMenu; }
+    BYTE unk0[0x2008];
+    BYTE slotMenu[0x2dcc - 0x2008];    // 0x2008: SlotMenu (Game::slots)
+    SaveGame* save;                    // 0x2dcc: the 0x614-byte save object
+    // 2026-12-15 (iteration 206): was `ReplayStore* replayStore;          // 0x2dd0: the 0x70-byte replay store`
+    ReplayFiles* replayStore;          // 0x2dd0: the 0x70-byte replay store
+    BYTE unk2dd4[0x1390bc - 0x2dd4];
     TextRenderer* rankText;            // 0x1390bc: ranking / name text
     BYTE unk1390c0[4];
+    // 2026-12-15: the Game ctor (0x430cf0) creates 0x1390c4 from fonts/mpFont32 (GameView / Game call it smallText) and
+    // 0x1390c8 from mpfont32ariel; the menu screens' `text` is the mpFont32 one. A union with smallText and a named
+    // 0x1390c8 member flipped SaveGame::LoadSlot (0x44d6a0), so the name stays `text` here.
     TextRenderer* text;                // 0x1390c4
     BYTE unk1390c8[0x1390f8 - 0x1390c8];
     Sprite* flags;                     // 0x1390f8: the flag sheet
@@ -96,7 +112,7 @@ public:
                      int value, int lo, int hi); // 0x438810: arrows around a centred label
     void DrawIconCell(TextRenderer* text, SpriteCell* cell, float x, float y, int selected, int icon, int a, int b); // 0x438990 (ret 0x20)
     void AdjustValue(int* value, int delta, int lo, int hi); // 0x438c40
-    void FUN_00438d00();               // 0x438d00: clear and delete the item rectangles
+    void DeleteItemRects();               // 0x438d00: clear and delete the item rectangles
     void DrawSelector(TextRenderer* text, std::string* value, float x, float y, float w, int selected, int current,
                       int lo, int hi); // 0x438dc0 (ret 0x24): value centred between the two arrows
     int HitTest(HitPoint position, int first, int last); // 0x438f90

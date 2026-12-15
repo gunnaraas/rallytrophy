@@ -1,4 +1,5 @@
 // Car sounds (0x4666a0-0x46871f, stub 0x4686f0). Map: analysis/range-4666a0.md section 2.
+#include "unk_45e480.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
@@ -6,6 +7,11 @@
 #include "unk_4666a0.h"
 #include <math.h>
 #include <stdlib.h>
+#include <stddef.h>
+
+// The Car as the sound update sees it: the drivetrain at +0xdb8 (CarSoundView has no member there).
+// 2026-12-15 (iteration 199): CarSoundView::drive (unk_4666a0.h) is that member now; the CarDriveView struct is gone.
+typedef char CarSoundView_drive_check[offsetof(CarSoundView, drivetrain) == 0xdb8 ? 1 : -1];
 
 // Keys of the car Sounds.ini (0x4fdba0, 25 entries).
 ConfigKey SoundKeys[25] = {
@@ -40,7 +46,7 @@ ConfigKey SoundKeys[25] = {
     do { \
         const ConfigVector3& c_ = (src); \
         (dst).low = c_.values[0]; \
-        (dst).unk4 = c_.values[1]; \
+        (dst).rateDivisor = c_.values[1]; \
         (dst).high = c_.values[2]; \
     } while (0)
 
@@ -163,7 +169,7 @@ void Car::InitSounds(const std::string& dir)
 void Car::ReleaseSounds()
 {
     CarSoundView* v = (CarSoundView*)this;
-    FUN_004672c0();
+    StopSounds();
     if (DAT_0056b0b0) {
         int i;
         for (i = 0; i < 3; i++) {
@@ -183,7 +189,7 @@ void Car::ReleaseSounds()
 }
 
 // FUNCTION: RALLYTROPHY 0x4670c0
-void Car::FUN_004670c0()
+void Car::StartSounds()
 {
     CarSoundView* v = (CarSoundView*)this;
     int i;
@@ -238,7 +244,7 @@ void Car::FUN_004670c0()
 }
 
 // FUNCTION: RALLYTROPHY 0x4672c0
-void Car::FUN_004672c0()
+void Car::StopSounds()
 {
     CarSoundView* v = (CarSoundView*)this;
     int i;
@@ -274,18 +280,12 @@ void Car::FUN_004672c0()
     }
 }
 
+// 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
 // Float to int with the x87 default rounding (inline assembler, as in the original).
-inline int FloatToInt(float f)
-{
-    int i;
-    __asm {
-        fld f
-        fistp i
-    }
-    return i;
-}
+#include "float_to_int.h"
 
 // Transforms *point by the rotation *matrix (rows 0x10 apart) and adds *trans into *result.
+// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define TRANSFORM_ADD() \
     __asm mov ecx, point \
     __asm mov edx, matrix \
@@ -374,7 +374,7 @@ inline int FloatToInt(float f)
 // ((y*y + z*z) + x*x as a member, z read before the pointer add), the averages overwrite the sums, the world
 // positions are named engine/exhaust (VC6 breaks their slot tie by name). The TRANSFORM_ADD macros are inline asm.
 // History: analysis/history/unk_4666a0.md
-void Car::FUN_00467440(int dt)
+void Car::UpdateSounds(int dt)
 {
     CarSoundView* v = (CarSoundView*)this;
     int i;
@@ -389,7 +389,7 @@ void Car::FUN_00467440(int dt)
                 q->id = 0;
             }
         }
-        if (v->state != 2) {
+        if (v->replayMode != 2) {
             if (DAT_0050147c) {
                 if (v->flagA && v->raceTime - v->lastA > 5000) {
                     int id;
@@ -466,7 +466,7 @@ void Car::FUN_00467440(int dt)
     v->softVolume = 0;
 
     {
-        float smoothed = ((Drivetrain*)((char*)this + 0xdb8))->GetSmoothedRpm();
+        float smoothed = v->drivetrain.GetSmoothedRpm();
         float rpm = smoothed + v->throttleRpm * v->throttle;
         float fade[3];
         int volumes[3];
@@ -479,7 +479,7 @@ void Car::FUN_00467440(int dt)
             volumes[i] = volume;
             if (volume) {
                 int rate = layer->sample->rate;
-                layer->source.SetRate((int)((float)rate * rpm / layer->range.unk4));
+                layer->source.SetRate((int)((float)rate * rpm / layer->range.rateDivisor));
             }
             layer->source.SetVolume(volume * DAT_00501438[0] / 100);
         }
@@ -492,7 +492,7 @@ void Car::FUN_00467440(int dt)
             volumes[i] = volume;
             if (volume) {
                 int rate = layer->sample->rate;
-                layer->source.SetRate((int)((float)rate * rpm / layer->range.unk4));
+                layer->source.SetRate((int)((float)rate * rpm / layer->range.rateDivisor));
             }
             layer->source.SetVolume(volume * DAT_00501438[0] / 100);
         }
@@ -532,7 +532,7 @@ void Car::FUN_00467440(int dt)
         int counts[4];
         int ids[4];
         for (i = 0; i < 4; i++) {
-            if (v->wheel[i].contact && v->wheelSurface[i] < 15) {
+            if (v->wheel[i].active && v->wheelSurface[i] < 15) {
                 int surf = v->wheelSurface[i];
                 int j;
                 for (j = 0; j < nIds; j++) {
@@ -578,14 +578,14 @@ void Car::FUN_00467440(int dt)
         int n = 0;
         for (i = 0; i < 4; i++) {
             SoundWheel* w = &v->wheel[i];
-            if (w->contact) {
-                sum68 += w->v68;
+            if (w->active) {
+                sum68 += w->value;
                 // fakematch: the three loaded temps give the original's fld + faddp without fxch
-                float x64 = w->v64;
+                float x64 = w->slipAngle;
                 sum64 += x64;
-                float x6c = w->v6c;
+                float x6c = w->lonSlipSpeed;
                 sum6c += x6c;
-                float x70 = w->v70;
+                float x70 = w->latSlipSpeed;
                 sum70 += x70;
                 n++;
             }
@@ -670,7 +670,7 @@ void Car::UpdateSurfaceSound()
         d.y = 0;
         if (LengthSquared(d) < 100.0f) {
             d.y = 0;
-            if ((float)fabs(d.x * z->dirX + d.y * z->unk24 + d.z * z->dirZ) < 0.5f) {
+            if ((float)fabs(d.x * z->dirX + d.y * z->dirY + d.z * z->dirZ) < 0.5f) {
                 v->ring[v->ringHead] = z;
                 v->ringHead = (v->ringHead + 1) & 15;
                 for (i = 0; i < 4; i++) {

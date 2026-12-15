@@ -1,5 +1,6 @@
 // AI driver, part 2 (0x49fee0-0x4a14af): opponent scan and obstacle geometry.
 // Obstacles are the other cars in front of this driver; see analysis/range-49b630.md section 4.
+#include "unk_45e480.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
@@ -35,7 +36,7 @@ struct MulThis { MulPod* Mul(MulPod* out, const RotMatrix* m) const; };
 // Flattened velocity is a copy-constructed Vec3 with y cleared afterwards (`Vec3 v(*(Vec3*)&body->vx); v.y = 0;`),
 // tested via v.Length(). Keep `Car* car` / `AiBody* body` as two named locals and `unk110 = 0` before the copy.
 // History: analysis/history/unk_49fee0.md
-void AIDriver::FUN_0049fee0()
+void AIDriver::CheckObstacles()
 {
     unkb0 = unk110;
     Car* car = player->car;
@@ -44,8 +45,8 @@ void AIDriver::FUN_0049fee0()
     Vec3 v(*(Vec3*)&body->vx);
     v.y = 0;
     if (v.Length() > DAT_004e134c) {
-        FUN_0049ffa0();
-        if (unk554)
+        ScanObstacles();
+        if (obstacleCount)
             FUN_004a0420();
         else
             unk164 = 0;
@@ -119,20 +120,22 @@ static inline const ScenePoint& SP(const Vec3& v) { return (const ScenePoint&)v;
 // build's temporaries, EH state numbers and register allocation (original: this in edi) differ.
 // 2026-12-13 (iteration 134, rung 3b, ~45 compiles): not exact. Found: (1) calling ((Vec3&)rel).Length() twice instead of the `distance` local gives the original `fcom` (no fld st(0)): insdiff --norm 90 -> 87 but raw 507 -> 575, 1140 B (not kept). (2) the lea [ebp+0x1cc] CSE of &ownBody->vx (call arg) that turns later vx reads into [ecx] is cut by reading `((AiBody*)ownCar->body)->vx` in the ownSpeed dot product only (steering): with (1) norm 82, raw 320, 1142 B (saved in scratch/best_steered_320raw_82norm.cpp). Tried, no gain: own->vx spellings, speed block moved earlier (worse), ForwardSpeed inline helper (1116 B), reload of vy/vz (no-op), test reads reloaded (worse), unk0.z/x/y store orders, py/volatile y store (kept dead copy but merges the valid=0 exits, 1134 B). Left: call-arg scratch regs (eax/ecx vs ecx/edx, lever l), otherFwd/ownFwd copy schedule, ob base +4 vs +8 with the dead unk0.y copy.
 // 2026-12-14 (iteration 150, rung 3b, ~30 compiles): ownFwd/otherFwd copied field by field (x, y, z; the Vec3 copy constructor schedules differently): 1142 -> 1146 B, insdiff --norm 90 -> 72, raw 507 -> 520 (shifted offsets; ownFwd alone: 1142 B, norm 86, raw 471). Tried, no gain: double ownSpeed/otherSpeed/along (worse), ownVel field-wise, ownVel/ownFwd swapped, unk554 after ownVel, otherFwd after the ownSpeed block (182), Vec3Slot struct copies for unk0 (1157 B), unk40 (86), unk4c (90, 1135 B). Left: lea [ebp+0x1cc] CSE, call-arg scratch regs, fld st(0)+fcomp vs fcom, ob base +4 vs +8.
-void AIDriver::FUN_0049ffa0()
+// 2026-12-14 (iteration 158, rung 3b, ~35 compiles): ownFwd copied x, z, y (the original's order): raw 524 -> 520 differing bytes, 1146 B, norm 72 (otherFwd permutations: no change; ownFwd/unk0 other orders: no gain, unk0 with y copied last drops the dead copy: 1133 B). Not kept (scratch/v_a.cpp): two `((Vec3&)rel).Length()` calls instead of `distance` give the original's fcom (norm 69) but 1144 B, raw 527; dead unk0.y copy via py/ref/int/idx forms again merges the exits (1136 B, norm 82); own-> instead of ownBody-> in r3/v4/speed worse. Left: lea [ebp+0x1cc] CSE, call-arg scratch regs, dead unk0.y copy, ob base +4 vs +8.
+// 2026-12-14 (iteration 163, rung 3b, ~21 compiles): no gain, 1146 B / raw 520 / norm 72 unchanged. Tried: otherFwd copy z,y order (521), ownFwd copied at loop top (1160 B), speed blocks swapped (1124 B), otherFwd declared at otherSpeed (raw 503 but norm 182, 1142 B), unk40 store permutations (210: 1143 B raw 515 norm 81; others no change), own-> in r3 only (norm 61 but 1159 B raw 950; adding own-> to v4/diff worse), ownBody vx via SP(Vec3*)/ownCar->body respellings (no change), dropping the dead ownVel local (1113 B). Left: lea CSE of own vx, call-arg scratch regs, fcom, dead unk0.y copy, ob base +4 vs +8.
+void AIDriver::ScanObstacles()
 {
     ScenePoint rel;
     ScenePoint r3;
     ScenePoint v4;
     Car* ownCar = player->car;
     AiBody* own = (AiBody*)ownCar->body;
-    unk554 = 0;
+    obstacleCount = 0;
     Vec3 ownVel(*(Vec3*)&own->vx);
     ownVel.y = 0;
     Vec3 ownFwd;
     ownFwd.x = own->Forward().x;
-    ownFwd.y = own->Forward().y;
     ownFwd.z = own->Forward().z;
+    ownFwd.y = own->Forward().y;
     unkbc = 0;
     for (unsigned i = 0; i < listeners.size(); i++) {
         Vec3 dir(*(Vec3*)&forward);
@@ -181,14 +184,14 @@ void AIDriver::FUN_0049ffa0()
                 ob->leftDone = 0;
                 ob->rightDone = 0;
                 ob->side = 0;
-                FUN_004a1390(ob, ocb);
+                BuildObstacleCorners(ob, ocb);
                 ob->unk4c.x = ocb->Forward().x;
                 ob->unk4c.z = ocb->Forward().z;
                 ob->unk4c.y = ocb->Forward().y;
                 ob->unk40.x = ocb->vx;
                 ob->unk40.y = ocb->vy;
                 ob->unk40.z = ocb->vz;
-                unk554++;
+                obstacleCount++;
             } else {
                 ob->valid = 0;
             }
@@ -231,9 +234,9 @@ void AIDriver::FUN_004a0420()
 
     // Unit vectors of the velocity (vel) and of the lateral axis (axis).
     Vec3 vel;
-    vel.x = car->body->velocity[0];
+    vel.x = car->body->vel.x;
     vel.y = 0.0f;
-    vel.z = car->body->velocity[2];
+    vel.z = car->body->vel.z;
     float len = (float)sqrt(vel.z * vel.z + vel.x * vel.x);
     ScaleVec(vel, 1.0f / len); // y is 0 but scaled with the rest: VC6 keeps the y terms of the dot products
     Vec3 axis(*(Vec3*)&unkd4);
@@ -250,7 +253,7 @@ void AIDriver::FUN_004a0420()
             if (r != -1.0f) {
                 if (best < r) {
                     best = r;
-                    unk104 = i;
+                    scanIndex = i;
                 }
                 found = 1;
                 obstacles[i].side = 1;
@@ -287,9 +290,9 @@ void AIDriver::FUN_004a0420()
     do {
         float f;
         again = 0;
-        int idx = unk104;
+        int idx = scanIndex;
         leftSum += FUN_004a1050(&obstacles[idx], (Vec3*)&dir, 1);
-        obstacles[unk104].leftDone = 1;
+        obstacles[scanIndex].leftDone = 1;
         if (leftSum == 0.0f) {
             dir.x = 0.0f;
             dir.y = 1.0f;
@@ -331,18 +334,18 @@ void AIDriver::FUN_004a0420()
                 dotA1 += nz * axis.z;
                 dotA1 += n.y * axis.y;
             }
-            if (best2 <= f && !listeners[unk104]->local) {
+            if (best2 <= f && !listeners[scanIndex]->local) {
                 continue;
             }
             if (f == -1.0f) {
                 continue;
             }
-            if (!listeners[unk104]->local) {
-                unk104 = i;
+            if (!listeners[scanIndex]->local) {
+                scanIndex = i;
                 best2 = f;
             } else {
                 best2 = 0.0f;
-                unk104 = i;
+                scanIndex = i;
             }
         }
         if (!calls) again = 0;
@@ -357,8 +360,8 @@ void AIDriver::FUN_004a0420()
     do {
         float f;
         again = 0;
-        rightSum += FUN_004a1050(&obstacles[unk104], (Vec3*)&dir, 0);
-        obstacles[unk104].rightDone = 1;
+        rightSum += FUN_004a1050(&obstacles[scanIndex], (Vec3*)&dir, 0);
+        obstacles[scanIndex].rightDone = 1;
         if (rightSum == 0.0f) {
             dir.x = 0.0f;
             dir.y = 1.0f;
@@ -400,18 +403,18 @@ void AIDriver::FUN_004a0420()
                 dotA2 += nz * axis.z;
                 dotA2 += n.y * axis.y;
             }
-            if (best2 <= f && !listeners[unk104]->local) {
+            if (best2 <= f && !listeners[scanIndex]->local) {
                 continue;
             }
             if (f == -1.0f) {
                 continue;
             }
-            if (!listeners[unk104]->local) {
-                unk104 = i;
+            if (!listeners[scanIndex]->local) {
+                scanIndex = i;
                 best2 = f;
             } else {
                 best2 = 0.0f;
-                unk104 = i;
+                scanIndex = i;
             }
         }
         if (!calls) again = 0;
@@ -427,13 +430,13 @@ void AIDriver::FUN_004a0420()
     if (right < dotA1 + dotV1) {
         unk110 = dotA2;
         unk558 = 2;
-        if (dotA2 < 0.0f && (!listeners[unk104]->local || ((Vec3*)car->body->velocity)->Length() < 5.0f)) {
+        if (dotA2 < 0.0f && (!listeners[scanIndex]->local || ((Vec3*)&car->body->vel)->Length() < 5.0f)) {
             unk110 = 0.0f;
         }
     } else {
         unk110 = -dotA1;
         unk558 = 1;
-        if (unk110 > 0.0f && (!listeners[unk104]->local || ((Vec3*)car->body->velocity)->Length() < 5.0f)) {
+        if (unk110 > 0.0f && (!listeners[scanIndex]->local || ((Vec3*)&car->body->vel)->Length() < 5.0f)) {
             unk110 = 0.0f;
         }
     }
@@ -444,17 +447,17 @@ void AIDriver::FUN_004a0420()
         limit = DAT_00500e98 + 0.03f;
     }
     if (limit < unk110) {
-        if (!FUN_0049f1f0(listeners[unk104])) {
+        if (!FUN_0049f1f0(listeners[scanIndex])) {
             unk110 = 0.1f;
-        } else if (!listeners[unk104]->local) {
+        } else if (!listeners[scanIndex]->local) {
             unk110 = 0.1f;
         }
     } else if (unk110 < -limit) {
-        if (!FUN_0049f1f0(listeners[unk104]) || !listeners[unk104]->local) {
+        if (!FUN_0049f1f0(listeners[scanIndex]) || !listeners[scanIndex]->local) {
             unk110 = -0.1f;
         }
     }
-    if (((Vec3*)car->body->velocity)->Length() < 1.0f) {
+    if (((Vec3*)&car->body->vel)->Length() < 1.0f) {
         unk110 = 0.0f;
     }
 }
@@ -513,6 +516,7 @@ float AIDriver::FUN_004a0e60(Obstacle* ob, Vec3* unused)
 
 // Transforms *point in place by the 4x4 matrix (row vectors, translation in row 3); the same
 // hand-written x87 block as the sound module's TRANSFORM_POINT, storing back into the point.
+// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define TRANSFORM_IN_PLACE() \
     __asm mov ecx, point \
     __asm mov edx, matrix \
@@ -644,7 +648,7 @@ inline void XformInPlace(Vec3Slot* point, const float* matrix)
 
 // FUNCTION: RALLYTROPHY 0x4a1390
 // History: analysis/history/unk_49fee0.md
-void AIDriver::FUN_004a1390(Obstacle* ob, AiBody* src)
+void AIDriver::BuildObstacleCorners(Obstacle* ob, AiBody* src)
 {
     // The eight corners of the body's local bounding box, min/max picked per axis.
     int n = 0;

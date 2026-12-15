@@ -40,16 +40,9 @@ CarParticles::~CarParticles()
 {
 }
 
+// 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
 // Float to int with the x87 default rounding (inline assembler, as in the original).
-inline int FloatToInt(float f)
-{
-    int i;
-    __asm {
-        fld f
-        fistp i
-    }
-    return i;
-}
+#include "float_to_int.h"
 
 // FUNCTION: RALLYTROPHY 0x47c4f0
 // Sets the particle colour from an RGB triple in 0..1.
@@ -101,6 +94,7 @@ inline void Scale(Vec3& a, float k)
 }
 
 // local point -> world: point * rotation (rows at matrix) + trans, a hand-written x87 block in the original
+// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define TRANSFORM_POINT() \
     __asm mov ecx, point \
     __asm mov edx, matrix \
@@ -156,13 +150,13 @@ inline void BodyTransform(Vec3* out, const Vec3* in, const float* m, const Vec3*
 #define PBODY ((CarBody*)s_body)
 
 // Body-relative vectors: right axis (0x20), forward axis (0x40), velocity (0x1cc).
-#define BODY_RIGHT (*(Vec3*)PBODY->axes)
-#define BODY_FORWARD (*(Vec3*)PBODY->forward)
-#define BODY_VELOCITY (*(Vec3*)PBODY->velocity)
+#define BODY_RIGHT (*(Vec3*)PBODY->rot.m)
+#define BODY_FORWARD (*(Vec3*)&PBODY->rot.m[8])
+#define BODY_VELOCITY (*(Vec3*)&PBODY->vel)
 
 // VC6 loads const float objects from memory instead of folding them, which
 // the guarded function statics below (1 / (hi - lo)) rely on.
-static const float RAND_SCALE = 1.0f / 32767.0f;       // 0x4e22b4
+// RAND_SCALE (1.0f / 32767.0f, 0x4e22b4) is kInv32767: one static serves both (iteration 188).
 static const float SIZE_SMALL = 0.02f;                 // 0x4e22b8
 static const float SIZE_LARGE = 0.05f;                 // 0x4e22bc
 static const float SCALE_A = 256.0f;                   // 0x4e22c4
@@ -180,6 +174,7 @@ static const float SPEED_SCALE_C = 1.0f / 35.0f;             // 0x4e23a4
 
 // Same block as X87XformT (include/x87_xform.h); kept only for SpawnCoreC, where the helper call schedules differently.
 // Transforms the vector in ECX-load order by the 3x3 rows at ptr EDX and adds the vector at EBX.
+// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define BODY_TRANSFORM() \
     __asm mov ecx, in \
     __asm mov edx, mat \
@@ -449,21 +444,21 @@ Particle* CarParticles::SpawnCoreA(float rate)
     Particle* p = DAT_0056ae90.head;
     DAT_0056ae90.head = p->next;
     Vec3 local = *(Vec3*)&PCAR->position;
-    float h = PCAR->unk264;
+    float h = PCAR->radius;
     local.y -= h;
     local.x += 0.05f - (rand() & 0xff) * 0.000390625f;
-    const float* trans = PBODY->position;
-    const float* mat = PBODY->axes;
+    const float* trans = &PBODY->pos.x;
+    const float* mat = PBODY->rot.m;
     const float* in = (const float*)&local;
     float* out = (float*)&p->position;
     X87XformT(out, in, mat, trans);
-    Vec3 v = BODY_VELOCITY * ((rand() * RAND_SCALE) * 0.25f + 0.7f);
+    Vec3 v = BODY_VELOCITY * ((rand() * kInv32767) * 0.25f + 0.7f);
     v += PBODY->FUN_004204f0(p->position);
     p->velocity.x = v.x;
     p->velocity.y = v.y;
     p->velocity.z = v.z;
-    float r1 = rand() * RAND_SCALE;
-    float r2 = rand() * RAND_SCALE;
+    float r1 = rand() * kInv32767;
+    float r2 = rand() * kInv32767;
     rand();
     float lon = PCAR->slipLong;
     p->velocity -= BODY_FORWARD * lon * 0.2f * r1;
@@ -708,6 +703,8 @@ void CarParticles::Kind8(float scale, float age)
 // FUNCTION: RALLYTROPHY 0x47dc10
 // Spawn core C. local is copy-constructed from the car position (places the delayed push edi); side is
 // accumulated (side = slipLat; side *= r2; side *= 0.15f), which loads slipLat before r2.
+// 2026-12-14 (iteration 179): with the single CarBody definition the `p->velocity += BODY_RIGHT * side` operand order flipped (4 bytes); a no-op store to velocity.y restores it (fakematch, see NOTES iteration 179).
+// 2026-12-14 (iteration 180, ~15 compiles): original adds x as `fld vel.x; fadd o.x` but y,z as `fld o.y; fadd vel.y` (mixed). Natural forms tried without removing the no-op, all keep the 4-byte flip: Vec3& alias for the whole velocity chain, `s_body->Right()` / cast inline for BODY_RIGHT (also with s_body->Forward()), r3 after the side block, `kind` before `side`, lon inlined (worse). The fakematch stays.
 Particle* CarParticles::SpawnCoreC(float rate)
 {
     static float kSlip = 1.0f / (SLIP_C_HI - SLIP_C_LO);
@@ -750,22 +747,22 @@ Particle* CarParticles::SpawnCoreC(float rate)
     Particle* nx = p->next;
     DAT_0056ae90.head = nx;
     Vec3 local = *(Vec3*)&PCAR->position;
-    float h = PCAR->unk264;
+    float h = PCAR->radius;
     local.y -= h;
     local.x += 0.05f - (rand() & 0xff) * 0.000390625f;
-    const float* trans = PBODY->position;
-    const float* mat = PBODY->axes;
+    const float* trans = &PBODY->pos.x;
+    const float* mat = PBODY->rot.m;
     const float* in = (const float*)&local;
     float* out = (float*)&p->position;
     BODY_TRANSFORM(); // the X87XformT helper builds 4 bytes off here (2026-12-06); A and B use the helper
-    Vec3 vv = BODY_VELOCITY * ((rand() * RAND_SCALE) * 0.25f + 0.7f);
+    Vec3 vv = BODY_VELOCITY * ((rand() * kInv32767) * 0.25f + 0.7f);
     vv += PBODY->FUN_004204f0(p->position);
     p->velocity.x = vv.x;
     p->velocity.y = vv.y;
     p->velocity.z = vv.z;
-    float r1 = rand() * RAND_SCALE;
-    float r2 = rand() * RAND_SCALE;
-    float r3 = rand() * RAND_SCALE;
+    float r1 = rand() * kInv32767;
+    float r2 = rand() * kInv32767;
+    float r3 = rand() * kInv32767;
     float push = BODY_VELOCITY.Length() * SPEED_SCALE_C;
     if (*(int*)&push < 0) {
         push = 0.0f;
@@ -781,6 +778,7 @@ Particle* CarParticles::SpawnCoreC(float rate)
     } else if (PCAR->slipLat > 0.0f) {
         side = PCAR->slipLat; side *= r2; side *= 0.15f;
     }
+    p->velocity.y = p->velocity.y; // fakematch: no-op store; breaks the x87 operand-order tie of the next line (fld [esi+0x1c] first), see NOTES iteration 179
     p->velocity += BODY_RIGHT * side;
     p->velocity.y = (fabsf(PCAR->slipLat) * 0.2f + push * 4.0f) * r3 + p->velocity.y + 3.0f;
     float j1 = (float)((rand() & 0x3fff) - 0x1fff) * 3.0517578125e-5f;

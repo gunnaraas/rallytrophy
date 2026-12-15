@@ -9,7 +9,7 @@
 
 
 // FUNCTION: RALLYTROPHY 0x411170
-void RaceScene::FUN_00411170(float* view, S6Ctx* ctx)
+void RaceScene::CollectVisible(float* view, S6Ctx* ctx)
 {
     Visit(Cell(view + 5), ctx);
     if (hasHandle != 0)
@@ -20,7 +20,7 @@ void RaceScene::FUN_00411170(float* view, S6Ctx* ctx)
 // FUNCTION: RALLYTROPHY 0x411260
 // elems is a real std::vector<U40A7B0Owner*>; plain `i < elems.size()` / elems[i] is exact.
 // History: analysis/history/unk_411170.md
-void RaceScene::FUN_00411260()
+void RaceScene::SyncElements()
 {
     for (unsigned int i = 0; i < elems.size(); i++)
         elems[i]->Sync();
@@ -29,7 +29,7 @@ void RaceScene::FUN_00411260()
 
 // FUNCTION: RALLYTROPHY 0x4112a0
 // History: analysis/history/unk_411170.md
-void RaceScene::FUN_004112a0(void* race)
+void RaceScene::SetRace(void* race)
 {
     for (unsigned int i = 0; i < elems.size(); i++)
         elems[i]->Set58((int)race, (int)this);
@@ -38,27 +38,27 @@ void RaceScene::FUN_004112a0(void* race)
 // FUNCTION: RALLYTROPHY 0x4112e0
 // Exact with std::vector elems and plain `i < elems.size()`.
 // History: analysis/history/unk_411170.md
-void RaceScene::FUN_004112e0(int a)
+void RaceScene::StepElements(int a)
 {
     for (unsigned int i = 0; i < elems.size(); i++)
         ((S6Elem*)elems[i])->Fn(a);
 }
 
 // FUNCTION: RALLYTROPHY 0x411320
-void RaceScene::FUN_00411320(int a)
+void RaceScene::ReloadModels(int a)
 {
     modelRoot.Reload(a);
     modelTextures.Upload(a);
 }
 
 // FUNCTION: RALLYTROPHY 0x411350
-void RaceScene::FUN_00411350(S6Device* dev, S6View* view)
+void RaceScene::RenderSky(S6Device* dev, S6View* view)
 {
     object->x = view->x;
     object->y = view->y;
     object->z = view->z;
-    float saved = view->unk128;
-    view->unk128 = 3000.0f;
+    float saved = view->farPlane;
+    view->farPlane = 3000.0f;
     dev->vcc(view->Get12c(), 1.0f, view->Get124(), view->Get128(), 1);
     S6Object* obj = object;
     dev->v84(5, 0);
@@ -68,21 +68,21 @@ void RaceScene::FUN_00411350(S6Device* dev, S6View* view)
     if (sky != 0)
         sky->Render((SkyDevice*)dev, (Camera*)view);
     dev->v80(3);
-    view->unk128 = saved;
+    view->farPlane = saved;
     dev->vcc(view->Get12c(), 1.0f, view->Get124(), view->Get128(), 1);
     dev->v84(5, 1);
     dev->va8(4);
 }
 
 // FUNCTION: RALLYTROPHY 0x411460
-void RaceScene::FUN_00411460(int a, int b, int c, int d)
+void RaceScene::UpdateWeather(int a, int b, int c, int d)
 {
     if (hook != 0)
         hook->v4(a, b, c, this, d);
 }
 
 // FUNCTION: RALLYTROPHY 0x411490
-void RaceScene::FUN_00411490(SkyDevice* dev, Camera* cam, SkyWorld* world, float dt)
+void RaceScene::UpdateSky(SkyDevice* dev, Camera* cam, SkyWorld* world, float dt)
 {
     if (sky != 0)
         sky->Update(dev, cam, world, dt);
@@ -92,7 +92,7 @@ void RaceScene::FUN_00411490(SkyDevice* dev, Camera* cam, SkyWorld* world, float
 // S6Inner stays a std::vector<S6Item*>; changing it to avoid the volatile Item() would break 0x411520, which shares
 // S6Inner.
 // History: analysis/history/unk_411170.md
-void RaceScene::FUN_004114c0(S6Collector* out, S6Pos* pos)
+void RaceScene::CollectNearPoint(S6Collector* out, S6Pos* pos)
 {
     S6Inner* in = &Cell((float*)pos)->in;
     for (int i = 0; i < in->Size(); i++) {
@@ -106,7 +106,7 @@ struct S6Delta : U40Empty { float x, y, z; };
 
 // FUNCTION: RALLYTROPHY 0x411520
 // History: analysis/history/unk_411170.md
-void RaceScene::FUN_00411520(S6Collector* out, S6Sphere* sph)
+void RaceScene::CollectInSphere(S6Collector* out, S6Sphere* sph)
 {
     S6Inner* in = &Cell((float*)sph)->in;
     for (int i = 0; i < in->Size(); i++) {

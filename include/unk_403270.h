@@ -58,9 +58,10 @@ public:
     void Draw(float t);
 };
 
+// 2026-12-15 (iteration 206): ReplayHeader is gone; its Load(int) 0x403ca0 is ReplayFiles::Load (include/unk_404100.h). Old text:
 // Header of a savegame/replayN.dat (0x70 bytes).
-struct ReplayHeader {
-    unsigned char raw[0x70];
-    bool Load(int index);                             // 0x403ca0: reads savegame/replay<index>.dat
-};
+// struct ReplayHeader {
+//     unsigned char raw[0x70];
+//     bool Load(int index);                             // 0x403ca0: reads savegame/replay<index>.dat
+// };
 #endif

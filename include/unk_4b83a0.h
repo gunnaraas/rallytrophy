@@ -3,8 +3,9 @@
 #ifndef UNK_4B83A0_H
 #define UNK_4B83A0_H
 #include <vector>
+#include "dynamic_mesh.h"
 
-class EntryMesh { public: char pad[0x38]; EntryMesh(const EntryMesh&); ~EntryMesh(); };           // 0x4baf90 (copy ctor 0x4baf70 is used by operator=)
+typedef DynamicMesh EntryMesh;                                                                       // 0x4baf90 (copy ctor 0x4baf70 is used by operator=); one definition since 2026-12-14 (iteration 175)
 struct EntryVec3 { float x, y, z; EntryVec3() {} ~EntryVec3() {} };      // 12 bytes
 struct EntryMat { float m[15]; EntryMat() {} ~EntryMat() {} };           // 0x3c bytes
 struct EntryMatSet { EntryMat* mats; int count; int extra; };            // 12 bytes
@@ -36,7 +37,7 @@ public:
     MeshVec meshes;                                  // 0x30
     int count40, count44;                            // 0x40 (vertex count), 0x44
     EntryVec3* verts;                                // 0x48
-    float* data4c;                                   // 0x4c: count44 * 16 bytes
+    unsigned int* polys;                             // 0x4c: count44 records of 16 bytes (material, then three words)
     int pad50;
     SetVec sets;                  // 0x54
 };

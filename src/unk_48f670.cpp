@@ -1,5 +1,6 @@
 // Ghost race mode GhostRace (0x48f670-0x48fe1f, vtable 0x4e2708). Types are in
 // include/unk_481390.h; see analysis/racemode-base.md for the base class.
+#include "unk_45e480.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
@@ -56,33 +57,33 @@ void GhostRace::Update(int dt)
     }
     if (car) {
         car->skipInput = skip;
-        car->FUN_0045b2c0(m_camera, time, dt);
-        m_stage->FUN_004112a0(this);
+        car->BeginFrame(m_camera, time, dt);
+        m_stage->SetRace(this);
         for (int done = 0; done < dt;) {
             int step = dt - done;
             if (step > 4) {
                 step = 4;
             }
-            car->FUN_0045b900(step);
-            m_stage->FUN_004112e0(step);
-            car->FUN_00458690();
+            car->Update(step);
+            m_stage->StepElements(step);
+            car->ApplyCarCollisions();
             done += step;
         }
-        car->FUN_0045b390();
+        car->EndFrame();
     }
     if (running && m_ghost) {
         Car* ghost = m_ghost->car;
         ghost->skipInput = 0;
-        ghost->FUN_0045b2c0(0, time, dt);
+        ghost->BeginFrame(0, time, dt);
         for (int done = 0; done < dt;) {
             int step = dt - done;
             if (step > 4) {
                 step = 4;
             }
-            ghost->FUN_0045b900(step);
+            ghost->Update(step);
             done += step;
         }
-        ghost->FUN_0045b390();
+        ghost->EndFrame();
     }
     if (!running) {
         m_time = time;
@@ -94,7 +95,7 @@ void GhostRace::Slot4(int mode)
 {
     unk7a8 = 0;
     showStandings = 0;
-    unk828 = 0;
+    standingsSplit = 0;
     DeleteGhost();
     if (!mode && DAT_00501464 == 3 && DAT_00501304) {
         LoadReplay();
@@ -104,21 +105,21 @@ void GhostRace::Slot4(int mode)
     Car* car = player->car;
     m_time = -3000;
     car->FUN_0048e660();
-    car->FUN_0045cc30(&m_stage->starts[player->startSlot], DAT_0057b980);
-    car->FUN_004654f0(0);
-    player->FUN_004912a0();
+    car->PlaceAt(&m_stage->starts[player->startSlot], DAT_0057b980);
+    car->SetReplayMode(0);
+    player->ResetRaceState();
     if (!mode) {
-        player->FUN_00491370();
+        player->ResetStageTimes();
         unk44 = 0;
     }
     if (m_ghost) {
         Car* ghostCar = m_ghost->car;
         ghostCar->FUN_0048e660();
-        ghostCar->FUN_0045cc30(&m_stage->starts[m_ghost->startSlot], DAT_0057b980);
-        ghostCar->FUN_004654f0(2);
-        m_ghost->FUN_004912a0();
+        ghostCar->PlaceAt(&m_stage->starts[m_ghost->startSlot], DAT_0057b980);
+        ghostCar->SetReplayMode(2);
+        m_ghost->ResetRaceState();
     }
-    m_stage->FUN_00411260();
+    m_stage->SyncElements();
     tickCount = 0;
     running = 0;
     frozen = 1;
@@ -133,11 +134,11 @@ void GhostRace::Reset(int mode)
     unk7a8 = 0;
     m_time = -3000;
     intro = 1;
-    player->FUN_00491350();
-    car->FUN_004654f0(state);
-    car->FUN_00469e20();
-    m_stage->FUN_00411260();
-    m_stage->FUN_00416ef0(state);
+    player->ClearRetired();
+    car->SetReplayMode(state);
+    car->ClearPartPositions();
+    m_stage->SyncElements();
+    m_stage->SetReplayMode(state);
     tickCount = 0;
     running = 0;
     frozen = 1;
@@ -148,8 +149,8 @@ void GhostRace::Reset(int mode)
 void GhostRace::Slot8()
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
-        if (m_players[i]->unk40 == 3) {
-            m_players[i]->FUN_00491e20(m_stage);
+        if (m_players[i]->roundState == 3) {
+            m_players[i]->SimulateStageTimes(m_stage);
         }
     }
 }
@@ -158,23 +159,23 @@ void GhostRace::Slot8()
 // Draws the HUD, the standings and the split difference to the reference.
 void GhostRace::Draw()
 {
-    FUN_00487200();
-    FUN_004877a0();
-    FUN_00487920();
+    DrawBars();
+    DrawRaceTime();
+    DrawDistance();
     Player* local = m_localPlayer;
-    int split = local->unk1a18;
-    if (split != unk828) {
+    int split = local->splitsPassed;
+    if (split != standingsSplit) {
         FUN_0048fb10();
     }
     if (split > 0) {
-        int time = local->unk1884[split];
+        int time = local->splitTimes[split];
         int since = m_time - time;
         if (since >= 0 && since < 3000) {
             SplitDelta(time - splitTime);
         }
     }
     if (showStandings) {
-        FUN_00487560();
+        DrawStandings();
     }
 }
 
@@ -186,11 +187,11 @@ void GhostRace::Draw()
 void GhostRace::FUN_0048fb10()
 {
     Player* local = m_localPlayer;
-    int split = local->unk1a18;
-    unk828 = split;
+    int split = local->splitsPassed;
+    standingsSplit = split;
     if (DAT_00501464 == 3) {
         RecordTable* table = &DAT_0056b0c8->records;
-        RecordEntry* record = table->FUN_0048ffd0(unk28 - 1, unk2c - 1, 0, 0);
+        RecordEntry* record = table->GetRecordSkip3(unk28 - 1, unk2c - 1, 0, 0);
         splitTime = record->splits[split];
         return;
     }
@@ -199,7 +200,7 @@ void GhostRace::FUN_0048fb10()
     unsigned int i;
     for (i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
-        if (player->unk1a18 >= split) {
+        if (player->splitsPassed >= split) {
             DAT_00565494[DAT_00565490++] = player;
         }
     }
@@ -214,13 +215,13 @@ void GhostRace::FUN_0048fb10()
     if (rank == 1) {
         ref = rank;
     }
-    splitTime = DAT_00565494[ref]->unk1884[split];
+    splitTime = DAT_00565494[ref]->splitTimes[split];
     unk7ac = rank;
     int shown = count < 6 ? count : 6;
-    unk82c = shown;
+    entryCount = shown;
     int k;
     if (rank <= 4) {
-        for (k = 0; k < unk82c; k++) {
+        for (k = 0; k < entryCount; k++) {
             m_entries[k].rank = k + 1;
         }
     } else if (rank <= count - 2) {
@@ -235,12 +236,12 @@ void GhostRace::FUN_0048fb10()
     Player* leader = DAT_00565494[0];
     m_entries[0].player = leader;
     m_entries[0].rank = 1;
-    FormatTime(leader->unk1884[split], m_entries[0].time);
-    int best = leader->unk1884[split];
+    FormatTime(leader->splitTimes[split], m_entries[0].time);
+    int best = leader->splitTimes[split];
     for (k = 1; k < 6; k++) {
         Player* player = DAT_00565494[m_entries[k].rank - 1];
         m_entries[k].player = player;
-        FormatTimeDelta(player->unk1884[split] - best, m_entries[k].time);
+        FormatTimeDelta(player->splitTimes[split] - best, m_entries[k].time);
     }
 }
 
@@ -251,9 +252,9 @@ int CompareSplits(const void* a, const void* b)
     Player* left = *(Player**)a;
     Player* right = *(Player**)b;
     int result = 0;
-    if (right->unk1884[DAT_005654e8 + 1] < left->unk1884[DAT_005654e8 + 1]) {
+    if (right->splitTimes[DAT_005654e8 + 1] < left->splitTimes[DAT_005654e8 + 1]) {
         result = 1;
-    } else if (left->unk1884[DAT_005654e8 + 1] < right->unk1884[DAT_005654e8 + 1]) {
+    } else if (left->splitTimes[DAT_005654e8 + 1] < right->splitTimes[DAT_005654e8 + 1]) {
         result = -1;
     }
     return result;
@@ -265,8 +266,8 @@ void GhostRace::Slot10(int a, int b)
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
         Car* car = player->car;
-        if (car && player->unk40 != 3 && (b || player->active)) {
-            car->FUN_0046bc90(a);
+        if (car && player->roundState != 3 && (b || player->active)) {
+            car->SaveSnapshot(a);
         }
     }
 }
@@ -277,8 +278,8 @@ void GhostRace::Slot11(int a, int b)
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
         Car* car = player->car;
-        if (car && player->unk40 != 3 && (b || player->active)) {
-            car->FUN_0046be50(a);
+        if (car && player->roundState != 3 && (b || player->active)) {
+            car->RestoreSnapshot(a);
         }
     }
 }

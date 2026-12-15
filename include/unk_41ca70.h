@@ -14,7 +14,7 @@ struct CTri {                   // collision triangle, 0x40 bytes (same as Tri w
     Vec3 n;                     // 0x18 plane normal
     float d;                    // 0x24 plane distance
     TVert* v[3];                // 0x28
-    int* e[3];                  // 0x34 edge generation marks
+    int* e[3];                  // 0x34 shared edge cells (generation marks)
 };
 
 struct CBox {                   // object at body+0x234 (0x34 bytes)
@@ -30,7 +30,8 @@ struct CHit {                   // 0x50-byte contact record (array at body+0x238
     CTri* tri;                  // 0x08
     Vec3 pt;                    // 0x0c
     Vec3 n;                     // 0x18
-    char p24[0x50 - 0x24];
+    Vec3 v;                     // 0x24 contact velocity (body-vs-body, 0x41d7d0)
+    char p30[0x50 - 0x30];
 };
 
 Vec3 operator*(float k, const Vec3& v); // 0x420430

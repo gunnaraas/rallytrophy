@@ -88,11 +88,8 @@ public:
 };
 #undef SKY_SLOT
 
-// The texture loader behind Stage+0xd4 (another module).
-class TextureLoader {
-public:
-    Texture* Load(const char* path, int flags); // 0x4aef30
-};
+// The texture loader behind Stage+0xd4 (another module): include/texture_loader.h (unified with unk_474c50.h, iteration 175).
+#include "texture_loader.h"
 
 Vec3 operator*(float k, const Vec3& v); // 0x420430 (cdecl, hidden return pointer)
 

@@ -45,13 +45,18 @@ ASM = re.compile(r"__asm|__declspec\(naked\)|_emit")
 
 
 def marked():
-    """Returns (exact, near, asm): asm = exact functions whose body is (partly) inline assembly."""
-    exact, near, asm = set(), set(), set()
+    """Returns (exact, near, asm, kept): asm = exact functions whose body is (partly) inline assembly still to
+    convert; kept = exact functions whose only assembly is tagged `// asm-kept:` (the original's own hand-written
+    assembly, or linker stubs), which stays assembly on purpose."""
+    exact, near, asm, kept = set(), set(), set(), set()
     for path in glob.glob(os.path.join(ROOT, "src", "**", "*.c*"), recursive=True):
         lines = open(path, errors="replace").read().split("\n")
         # macros that expand to inline assembly count as assembly where they are used
-        macros = [m.group(1) for m in re.finditer(r"#define\s+(\w+)\(\)[^\n]*\\\n(?:[^\n]*\\\n)*?[^\n]*__asm", "\n".join(lines))]
+        text = "\n".join(lines)
+        macros = [m.group(1) for m in re.finditer(r"#define\s+(\w+)\(\)[^\n]*\\\n(?:[^\n]*\\\n)*?[^\n]*__asm", text)]
+        kept_macros = [n for n in macros if re.search(r"// asm-kept:[^\n]*\n#define\s+%s\(\)" % n, text)]
         asm_re = re.compile(ASM.pattern + "".join(r"|\b%s\(" % n for n in macros))
+        own_re = re.compile(ASM.pattern + "".join(r"|\b%s\(" % n for n in macros if n not in kept_macros))
         hits = [(i, MARKER.search(l)) for i, l in enumerate(lines)]
         hits = [(i, m) for i, m in hits if m]
         for k, (i, m) in enumerate(hits):
@@ -68,9 +73,10 @@ def marked():
                 j -= 1
             naked_above = j >= 0 and lines[j].strip() == "__declspec(naked)"
             code = "\n".join(re.sub(r"//.*", "", l) for l in seg)  # comments that mention __asm are not assembly
+            tagged = any("// asm-kept:" in l for l in lines[max(0, i - 3):i])  # tag just above the marker
             if asm_re.search(code) or naked_above:
-                asm.add(addr)
-    return exact, near - exact, asm & exact
+                (kept if tagged or not own_re.search(code) and not naked_above else asm).add(addr)
+    return exact, near - exact, asm & exact, kept & exact
 
 
 def modules():
@@ -209,11 +215,13 @@ def bar(fraction, width=30):
 def summary():
     """Returns (markdown, svg text)."""
     sizes = game_functions()
-    exact, near, asm = marked()
+    exact, near, asm, kept = marked()
     exact &= set(sizes)
     asm &= exact
+    kept &= exact
     asm_n, asm_b = len(asm), sum(sizes[a] for a in asm)
-    c_n, c_b = len(exact) - asm_n, sum(sizes[a] for a in exact) - asm_b
+    kept_n, kept_b = len(kept), sum(sizes[a] for a in kept)
+    c_n, c_b = len(exact) - asm_n - kept_n, sum(sizes[a] for a in exact) - asm_b - kept_b
     near &= set(sizes)
     total_n, total_b = len(sizes), sum(sizes.values())
     exact_n, exact_b = len(exact), sum(sizes[a] for a in exact)
@@ -231,6 +239,7 @@ def summary():
         f"| {exact_b:,} / {total_b:,} ({100 * exact_b / total_b:.2f}%) |",
         f"| &nbsp;&nbsp;of which C++ | {c_n} / {total_n} ({100 * c_n / total_n:.2f}%) "
         f"| {c_b:,} / {total_b:,} ({100 * c_b / total_b:.2f}%) |",
+        f"| &nbsp;&nbsp;of which C++ around the original's own inline assembly (kept) | {kept_n} | {kept_b:,} |",
         f"| &nbsp;&nbsp;of which inline assembly (to convert) | {asm_n} | {asm_b:,} |",
         f"| Written, not yet exact | {near_n} | {near_b:,} |",
         f"| Written in total | {written_n} / {total_n} ({100 * written_n / total_n:.2f}%) "

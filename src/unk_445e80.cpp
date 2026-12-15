@@ -12,7 +12,20 @@
 #include <string.h>
 #include <vector>
 #include "unk_44ea60.h"
+#include "unk_43f9e0.h"
+#include "unk_439170.h"
+#include "unk_43c590.h"
+#include "unk_43a390.h"
+#include "unk_43d770.h"
+#include "unk_44b930.h"
+#include "unk_441370.h"
+#include "unk_45e480.h"
+#include "hud_prims.h"
+#include "unk_4303e0.h"
 
+
+// File-local view of the Game singleton: the slot screen embedded at +0x2008 (Game::slots in unk_4303e0.h).
+// 2026-12-15: the view is gone; MenuGame::GetSlotMenu() (include/unk_450ee0.h) returns it.
 // ---- Group SM-A ----
 // The repairtimes.ini key table (12 integer keys).
 ConfigKey SMA_Keys[12] = {
@@ -135,14 +148,13 @@ struct SME_WarpPoint {
 };
 // The game object's confirmation dialog (0x4368a0).
 // Layout constants of the 1024x768 design space (the original does not fold the sum).
-static const float SME_ROWY = 552.0f;
-static const float SME_ROWPAD = 16.0f;
-static const float SME_COLX = 598.0f;
-static const float SME_COLW = 400.0f;
-class SME_Game : public MenuGame {
-public:
-    int FUN_004368a0(MenuScreen* screen);
-};
+// SME_ROWY (552.0f) and SME_COLX (598.0f) are the .data globals SMD_TUNEY / SMD_TUNEX (0x4f9fa0 / 0x4f9f9c): one definition serves both (iteration 188).
+// SME_ROWPAD (16.0f) and SME_COLW (400.0f, 0x4e15c4) are pooled float literals in the original: written as the literals (iteration 188).
+// 2026-12-15 (iteration 204): SME_Game is gone: Game::ConfirmExit (include/unk_4303e0.h); the old text follows.
+// class SME_Game : public MenuGame {
+// public:
+//     int ConfirmExit(MenuScreen* screen);
+// };
 
 
 // ---- from group draft V6 ----
@@ -180,10 +192,11 @@ extern const int SMH_PartSprite[7]; // 0x4f9d0c
 
 // ---- from group draft V9 ----
 extern int DAT_00501334;               // human player count
-struct SMI_Name {
-    char text[30];
-};
-extern SMI_Name DAT_00501338[];        // player-name table (stride 30)
+// 2026-12-15 (iteration 204): SMI_Name is gone: DAT_00501338 is unk_43d770.h's char[6][30]; the old text follows.
+// struct SMI_Name {
+//     char text[30];
+// };
+// extern SMI_Name DAT_00501338[];        // player-name table (stride 30)
 extern int DAT_0050145c;
 extern int DAT_00501458;
 static float SMI_TITLEX = 54.0f; // 0x4f9f84 (writable .data in the original, not .rdata)
@@ -199,10 +212,10 @@ ServiceMenu::ServiceMenu()
     m_selected = 0;
     mode = 0;
     totalTime = 60;
-    unk24 = 0;
-    unk28 = 0;
+    stageRow = 0;
+    tuneRow = 0;
     timeLeft = 60;
-    unk2c = 0;
+    repairRow = 0;
     SMA_C(damageIcons)
     SMA_D(damageIcons)
     damageIcons.unk9c = 2;
@@ -404,15 +417,16 @@ void ServiceMenu::UnloadTextures()
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
 // Float to int with the x87 default rounding (inline assembler, as in the original).
-inline int FloatToInt(float f)
-{
-    int i;
-    __asm {
-        fld f
-        fistp i
-    }
-    return i;
-}
+// 2026-12-15 (iteration 204): FloatToInt is the one in unk_479170.h (included through unk_45e480.h); the old text follows.
+// inline int FloatToInt(float f)
+// {
+//     int i;
+//     __asm {
+//         fld f
+//         fistp i
+//     }
+//     return i;
+// }
 
 // NONMATCHING: RALLYTROPHY 0x4470a0
 // Was: 2806 vs 2806 bytes; 65 differing bytes. The code and every std::string inline/out-of-line decision match; left: the
@@ -455,6 +469,7 @@ inline int FloatToInt(float f)
 // 2026-12-08 (rank.txt lever, ~40 compiles, nothing kept): stageNo copies (pre-decrement `first`, post-decrement s at function top / after Config / after path / in loop, `first` after firstArcade), stageNo left unmutated with members stage=stageNo-1 (2786-2789 bytes, 1965 worse), rallyNo copies rn/r0 for the ==0 test and the name id, loop copies k=i / m=n / cnt=count, n declared outside the loop, member-store orders (stage/rally/stageCount/decrement positions: 29-53 or 1683-1986), --x in the member stores: all canonicalise to the same 25 bytes or worse; the IV start stays in esi.
 // 2026-12-13 (iteration 126, rung 3b, ~46 compiles, nothing kept): levers (i)/(j): folded second reads `(x ? x : x)` on stageNo/rallyNo/count/firstArcade/i at each use site and member store (n, b3, ==5, R, ==0, name id, itoa, rally/stage/stageCount stores): the preheader stays at 25 bytes / 3 insns when the fold is on a store or an unused site, and 1744-2010 bytes worse when it hits a loop use (IV changes); reference locals for rallyNo/stageNo, member reads (rally/stage/stageCount), hoisted `zero` bool (1981), firstArcade moved to the loop head, dead nn/sn temps: all 25 or much worse.
 // 2026-12-13 (iteration 140, rung 3b, ~54 compiles, nothing kept): levers (s)/(t)/(p)/(q): extra initialised locals (zz/z1/pz), temp-reuse n forms (n+=i, i+1+stageNo, stageNo+(i+1), n=stageNo+i;n++), separate nn for b3, hoisted first/base/sn1 locals (1727-1812 worse), hoisted rallyNo==0 test and nested ifs, rn const copy, decrement/member-store order (29-53), count>i, do-while, section declared late, early return on count<=0: all 25 bytes / 3 insns or far worse; IV start stays in esi.
+// 2026-12-14 (iteration 164, rung 3b, ~13 compiles, nothing kept): fresh angles: key declared per use (81 insns off), stageNames before/after the section string (137), stage/rally/stageCount members read instead of params (128/4/46), i declared outside the for, const n0 copy, firstArcade decrement split, rallyName after the GetInt calls (10), float len split decl, n = i + 1 + stageNo operand order: all 4 insns (the IV start stageNo+1 in esi instead of eax) or far worse. Original stores the IV to the stageNo home slot [ebp+0xc] from eax before the R lea; still a register-allocation difference.
 void ServiceMenu::Init(int rallyNo, int stageNo, int count)
 {
     stageCount = count;
@@ -473,14 +488,14 @@ void ServiceMenu::Init(int rallyNo, int stageNo, int count)
     std::string full(path);
     full += "/data/info.ini";
     config.Load(full.c_str(), true, false, 0);
-    rallyName = FUN_00405380(0xb5 + rallyNo);
+    rallyName = GetText(0xb5 + rallyNo);
     config.GetInt("NumberOfStages");
     config.GetInt("NumberOfExpertStages");
     config.GetInt("NumberOfArcadeStages");
     int firstArcade = config.GetInt("FirstArcadeStage") - 1;
     for (int i = 0; i < count; i++) {
         int n = stageNo + 1 + i;
-        stageNames[i] = FUN_00405380((rallyNo * 5 + 0x5f) * 2 + n);
+        stageNames[i] = GetText((rallyNo * 5 + 0x5f) * 2 + n);
         std::string section("Stage");
         if (DAT_00501458) {
             n -= firstArcade;
@@ -493,7 +508,7 @@ void ServiceMenu::Init(int rallyNo, int stageNo, int count)
         _itoa(stageNo + 1 + i, b3, 10);
         section += b3;
         std::string key;
-        stageCaptions[i] = FUN_00405380(0x1b);
+        stageCaptions[i] = GetText(0x1b);
         stageCaptions[i] += ' ';
         stageCaptions[i] += b2;
         key = section + "Length";
@@ -513,9 +528,9 @@ void ServiceMenu::Init(int rallyNo, int stageNo, int count)
         text[2] = "0123456789"[tenth];
         stageLengths[i] = text;
         if (DAT_00501300[0]) {
-            stageLengths[i] += FUN_00405380(0xf);
+            stageLengths[i] += GetText(0xf);
         } else {
-            stageLengths[i] += FUN_00405380(0xe);
+            stageLengths[i] += GetText(0xe);
         }
         key = section + "Time";
         int t = config.GetInt(key.c_str());
@@ -535,7 +550,7 @@ void ServiceMenu::Init(int rallyNo, int stageNo, int count)
             _itoa(amount1, b2, 10);
             ((C_Str*)&stageSurfaces[i])->AssignInline(b2);
             stageSurfaces[i] += "% ";
-            stageSurfaces[i] += FUN_00405380(type + 0xf1);
+            stageSurfaces[i] += GetText(type + 0xf1);
             stageSurfaces[i] += "\n";
         }
         key = section + "Surface2Type";
@@ -546,7 +561,7 @@ void ServiceMenu::Init(int rallyNo, int stageNo, int count)
             _itoa(amount2, b2, 10);
             stageSurfaces[i] += b2;
             stageSurfaces[i] += "% ";
-            stageSurfaces[i] += FUN_00405380(type + 0xf1);
+            stageSurfaces[i] += GetText(type + 0xf1);
         }
     }
 }
@@ -600,14 +615,14 @@ void ServiceMenu::RecalcTimeLeft()
 // FUNCTION: RALLYTROPHY 0x447c70
 int ServiceMenu::Run(MenuGame* game, int playerIndex, Car* car)
 {
-    unk30 = playerIndex;
+    player = playerIndex;
     Setup(game);
     mode = 0;
-    tuneOrig[0] = car->unk0;
-    tuneOrig[1] = car->unk4;
-    tuneOrig[2] = car->unk8;
-    tuneOrig[3] = car->unkc;
-    tuneOrig[4] = car->unk10;
+    tuneOrig[0] = car->setup[0];
+    tuneOrig[1] = car->setup[1];
+    tuneOrig[2] = car->setup[2];
+    tuneOrig[3] = car->setup[3];
+    tuneOrig[4] = car->setup[4];
     for (int i = 0; i < 5; i++) {
         tune[i] = tuneOrig[i];
     }
@@ -633,13 +648,13 @@ int ServiceMenu::Run(MenuGame* game, int playerIndex, Car* car)
     m_selected = 0;
     int r = Frame();
     if (r != -1) {
-        car->FUN_00465e90(tune[0]);
-        car->FUN_00466500(tune[1]);
-        car->FUN_00466520(tune[2]);
-        car->FUN_00466590(tune[3]);
-        car->FUN_00466610(tune[4]);
+        car->LoadTyreDynamics(tune[0]);
+        car->SetGearingPreset(tune[1]);
+        car->SetSuspensionPreset(tune[2]);
+        car->SetBalancePreset(tune[3]);
+        car->SetSteeringPreset(tune[4]);
         if (repair[0]) {
-            car->FUN_0045a890();
+            car->RepairBody();
         }
         if (repair[1]) {
             car->ResetZone1();
@@ -680,7 +695,7 @@ int ServiceMenu::Frame()
     BuildRects();
     int first = 1;
     int wait = 0;
-    while (FUN_004b69f0(wait) && !done && !picked) {
+    while (PumpMessages(wait) && !done && !picked) {
         int hit;
         if (DAT_00501454) {
             DAT_00501450->ServiceNetwork();
@@ -729,10 +744,10 @@ int ServiceMenu::Frame()
                 hit = HitTest(mouse, 6, stageCount + 5);
                 if (hit != -1) {
                     int row = hit - 6;
-                    if (unk24 != row) {
+                    if (stageRow != row) {
                         m_game->Play(0);
                     }
-                    unk24 = row;
+                    stageRow = row;
                     if (DAT_0057ba20) {
                         DAT_0057ba20 = 0;
                         DAT_0057ba24 = 0;
@@ -744,10 +759,10 @@ int ServiceMenu::Frame()
                 hit = HitTest(mouse, 6, 10);
                 if (hit != -1) {
                     int row = hit - 6;
-                    if (unk28 != row) {
+                    if (tuneRow != row) {
                         m_game->Play(0);
                     }
-                    unk28 = row;
+                    tuneRow = row;
                     if (DAT_0057ba20) {
                         DAT_0057ba20 = 0;
                         DAT_0057ba24 = 0;
@@ -759,10 +774,10 @@ int ServiceMenu::Frame()
                 hit = HitTest(mouse, 6, 12);
                 if (hit != -1) {
                     int row = hit - 6;
-                    if (unk2c != row) {
+                    if (repairRow != row) {
                         m_game->Play(0);
                     }
-                    unk2c = row;
+                    repairRow = row;
                     if (DAT_0057ba20) {
                         DAT_0057ba20 = 0;
                         DAT_0057ba24 = 0;
@@ -773,9 +788,9 @@ int ServiceMenu::Frame()
             }
         } else if (mode == 2) {
             if (m_selected == 1) {
-                hit = HitTest(mouse, unk1198, unk1198 + 4);
+                hit = HitTest(mouse, tuneRectFirst, tuneRectFirst + 4);
                 if (hit != -1) {
-                    tune[unk28] = hit - unk1198;
+                    tune[tuneRow] = hit - tuneRectFirst;
                     if (DAT_0057ba20) {
                         DAT_0057ba20 = 0;
                         DAT_0057ba24 = 0;
@@ -806,7 +821,7 @@ int ServiceMenu::Frame()
             m_game->Play(0);
         }
         if (back) {
-            if (mode == 0 && ((SME_Game*)m_game)->FUN_004368a0(this)) {
+            if (mode == 0 && ((Game*)m_game)->ConfirmExit(this)) {
                 done = 1;
             } else if (mode == 1) {
                 int idx = m_selected;
@@ -817,11 +832,11 @@ int ServiceMenu::Frame()
                 ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, cy * DAT_0056aeac));
                 mode = 0;
             } else if (mode == 2) {
-                int idx = unk119c;
+                int idx = rowRectFirst;
                 if (m_selected == 1) {
-                    idx += unk28;
+                    idx += tuneRow;
                 } else if (m_selected == 2) {
-                    idx += unk2c;
+                    idx += repairRow;
                 }
                 float cx = m_items[idx]->GetTopLeft().x +
                            (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;
@@ -834,7 +849,7 @@ int ServiceMenu::Frame()
             if (mode == 0) {
                 switch (m_selected) {
                 case 3:
-                    ((SlotMenu*)((BYTE*)m_game + 0x2008))->Run(m_game);
+                    m_game->GetSlotMenu()->Run(m_game);
                     DAT_0056b0bc->ClearKeys();
                     continue;
                 case 4:
@@ -842,12 +857,12 @@ int ServiceMenu::Frame()
                     picked = 1;
                     break;
                 case 5:
-                    if (((SME_Game*)m_game)->FUN_004368a0(this)) {
+                    if (((Game*)m_game)->ConfirmExit(this)) {
                         done = 1;
                     }
                     break;
                 default: {
-                    int idx = unk119c;
+                    int idx = rowRectFirst;
                     mode = 1;
                     float cx = m_items[idx]->GetTopLeft().x +
                                (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;
@@ -860,20 +875,20 @@ int ServiceMenu::Frame()
             } else if (mode == 1) {
                 switch (m_selected) {
                 case 1:
-                    if (CanTune(unk28)) {
+                    if (CanTune(tuneRow)) {
                         mode = 2;
-                        int idx = tune[unk28] + unk1198;
+                        int idx = tune[tuneRow] + tuneRectFirst;
                         float cx = m_items[idx]->GetTopLeft().x +
                                    (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;
                         ((MouseInput*)DAT_0056b0c0)->SetPosition(
-                            (Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, (SME_ROWY + SME_ROWPAD) * DAT_0056aeac));
+                            (Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, (SMD_TUNEY + 16.0f) * DAT_0056aeac));
                     } else {
                         m_game->Play(3);
                     }
                     break;
                 case 2:
-                    if (CanRepair(unk2c)) {
-                        repair[unk2c] ^= 1;
+                    if (CanRepair(repairRow)) {
+                        repair[repairRow] ^= 1;
                     } else {
                         m_game->Play(3);
                     }
@@ -882,7 +897,7 @@ int ServiceMenu::Frame()
             } else if (mode == 2) {
                 mode = 1;
                 if (m_selected == 1) {
-                    int idx = unk119c + unk28;
+                    int idx = rowRectFirst + tuneRow;
                     float cx = m_items[idx]->GetTopLeft().x +
                                (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;
                     float cy = m_items[idx]->GetTopLeft().y +
@@ -930,13 +945,13 @@ int ServiceMenu::Frame()
             } else if (mode == 1) {
                 switch (m_selected) {
                 case 0: {
-                    unk24 += vert;
-                    if (unk24 < 0) {
-                        unk24 = stageCount - 1;
-                    } else if (unk24 > stageCount - 1) {
-                        unk24 = 0;
+                    stageRow += vert;
+                    if (stageRow < 0) {
+                        stageRow = stageCount - 1;
+                    } else if (stageRow > stageCount - 1) {
+                        stageRow = 0;
                     }
-                    int idx = unk119c + unk24;
+                    int idx = rowRectFirst + stageRow;
                     float cx = m_items[idx]->GetTopLeft().x +
                                (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;
                     float cy = m_items[idx]->GetTopLeft().y +
@@ -945,13 +960,13 @@ int ServiceMenu::Frame()
                     break;
                 }
                 case 1: {
-                    unk28 += vert;
-                    if (unk28 < 0) {
-                        unk28 = 4;
-                    } else if (unk28 > 4) {
-                        unk28 = 0;
+                    tuneRow += vert;
+                    if (tuneRow < 0) {
+                        tuneRow = 4;
+                    } else if (tuneRow > 4) {
+                        tuneRow = 0;
                     }
-                    int idx = unk119c + unk28;
+                    int idx = rowRectFirst + tuneRow;
                     float cx = m_items[idx]->GetTopLeft().x +
                                (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;
                     float cy = m_items[idx]->GetTopLeft().y +
@@ -961,13 +976,13 @@ int ServiceMenu::Frame()
                     break;
                 }
                 case 2: {
-                    unk2c += vert;
-                    if (unk2c < 0) {
-                        unk2c = 6;
-                    } else if (unk2c > 6) {
-                        unk2c = 0;
+                    repairRow += vert;
+                    if (repairRow < 0) {
+                        repairRow = 6;
+                    } else if (repairRow > 6) {
+                        repairRow = 0;
                     }
-                    int idx = unk119c + unk2c;
+                    int idx = rowRectFirst + repairRow;
                     float cx = m_items[idx]->GetTopLeft().x +
                                (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;
                     float cy = m_items[idx]->GetTopLeft().y +
@@ -981,27 +996,27 @@ int ServiceMenu::Frame()
         } else if (horiz != 0) {
             if (m_selected == 1) {
                 if (mode == 2) {
-                    FUN_00438c40(&tune[unk28], horiz, 0, 4);
-                    int idx = tune[unk28] + unk1198;
+                    FUN_00438c40(&tune[tuneRow], horiz, 0, 4);
+                    int idx = tune[tuneRow] + tuneRectFirst;
                     float cx = m_items[idx]->GetTopLeft().x +
                                (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;
                     ((MouseInput*)DAT_0056b0c0)->SetPosition(
-                        (Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, (SME_ROWY + SME_ROWPAD) * DAT_0056aeac));
+                        (Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, (SMD_TUNEY + 16.0f) * DAT_0056aeac));
                 }
             }
         }
         if (mode == 2) {
             float x = DAT_0057ba00;
-            float lo = SME_COLX * DAT_0056aea8;
+            float lo = SMD_TUNEX * DAT_0056aea8;
             if (x < lo) {
                 x = lo;
             } else {
-                float hi = (SME_COLX + SME_COLW) * DAT_0056aea8;
+                float hi = (SMD_TUNEX + 400.0f) * DAT_0056aea8;
                 if (x > hi) {
                     x = hi;
                 }
             }
-            float y = (SME_ROWY + SME_ROWPAD) * DAT_0056aeac;
+            float y = (SMD_TUNEY + 16.0f) * DAT_0056aeac;
             ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&SME_WarpPoint(x, y));
         }
         RecalcTimeLeft();
@@ -1010,7 +1025,7 @@ int ServiceMenu::Frame()
         DAT_0057ba20 = 0;
         DAT_0057ba24 = 0;
     }
-    FUN_00438d00();
+    DeleteItemRects();
     int r = m_selected;
     if (done || DAT_0057b9f4) {
         r = -1;
@@ -1037,7 +1052,7 @@ void ServiceMenu::DrawInfo()
     if (mode > 0) {
         int i;
         for (i = 0; i < stageCount; i++) {
-            bool selected = (unk24 == i);
+            bool selected = (stageRow == i);
             if (selected) {
                 pos[0].x = pos[3].x = DAT_0056aea8 * 602.0f;
                 uv[0].x = uv[3].x = 0.0f;
@@ -1058,7 +1073,7 @@ void ServiceMenu::DrawInfo()
             text->Print(DAT_0056b0ac, x, y, stageCaptions[i].c_str(), 0, 1.0f, 1.0f);
             y = DAT_0056aeac * 42.0f + y;
         }
-        int sel = unk24;
+        int sel = stageRow;
         y = DAT_0056aeac * 212.0f;
         x = DAT_0056aea8 * 785.0f;
         x = x - text->GetWidth(stageTimes[sel].c_str(), 0);
@@ -1070,16 +1085,16 @@ void ServiceMenu::DrawInfo()
         text->Print(DAT_0056b0ac, x, y, stageLengths[sel].c_str(), 0, 1.0f, 1.0f);
         y = DAT_0056aeac * 550.0f;
         x = DAT_0056aea8 * 608.0f;
-        text->Print(DAT_0056b0ac, x, y, FUN_00405380(0xfe), 0, 1.0f, 1.0f);
-        x = DAT_0056aea8 * 999.0f - text->GetWidth(FUN_00405380(0xf9), 0);
-        text->Print(DAT_0056b0ac, x, y, FUN_00405380(0xf9), 0, 1.0f, 1.0f);
+        text->Print(DAT_0056b0ac, x, y, GetText(0xfe), 0, 1.0f, 1.0f);
+        x = DAT_0056aea8 * 999.0f - text->GetWidth(GetText(0xf9), 0);
+        text->Print(DAT_0056b0ac, x, y, GetText(0xf9), 0, 1.0f, 1.0f);
         y = DAT_0056aeac * 200.0f;
-        text = *(TextRenderer**)((BYTE*)m_game + 0x1390bc);
+        text = m_game->rankText;
         x = DAT_0056aea8 * 601.0f;
         text->color = 0xff000000;
-        text->Print(DAT_0056b0ac, x, y, FUN_00405380(0x72), 0, 1.0f, 1.0f);
+        text->Print(DAT_0056b0ac, x, y, GetText(0x72), 0, 1.0f, 1.0f);
         x = DAT_0056aea8 * 806.0f;
-        text->Print(DAT_0056b0ac, x, y, FUN_00405380(0xfa), 0, 1.0f, 1.0f);
+        text->Print(DAT_0056b0ac, x, y, GetText(0xfa), 0, 1.0f, 1.0f);
         y = DAT_0056aeac * 580.0f;
         x = DAT_0056aea8 * 613.0f;
         text->Print(DAT_0056b0ac, x, y, stageSurfaces[sel].c_str(), 0, 1.0f, 1.0f);
@@ -1089,7 +1104,7 @@ void ServiceMenu::DrawInfo()
         int rally1 = rally + 1;
         y = DAT_0056aeac * 620.0f;
         int stage1 = stage + sel + 1;
-        text->Print(DAT_0056b0ac, x, y, FUN_00405380(0xff), 0, 1.0f, 1.0f);
+        text->Print(DAT_0056b0ac, x, y, GetText(0xff), 0, 1.0f, 1.0f);
         y = DAT_0056aeac * 15.0f + y;
         
         x = DAT_0056aea8 * 32.0f + x;
@@ -1097,13 +1112,13 @@ void ServiceMenu::DrawInfo()
         y = DAT_0056aeac * 15.0f + y;
         text->Print(DAT_0056b0ac, x, y, ((SMF_Rally*)((BYTE*)DAT_0056b0c8 + 0x39a4))[rally1].c[stage1].c_str(), 0, 1.0f, 1.0f);
         y = DAT_0056aeac * 15.0f + y;
-        text->Print(DAT_0056b0ac, x, y, FUN_00405380(0x138 + *((BYTE*)DAT_0056b0c8 + rally1 * 1512 + stage1 + 0x3bf3)),
+        text->Print(DAT_0056b0ac, x, y, GetText(0x138 + *((BYTE*)DAT_0056b0c8 + rally1 * 1512 + stage1 + 0x3bf3)),
                     0, 1.0f, 1.0f);
         std::string& extra = ((SMF_Rally*)((BYTE*)DAT_0056b0c8 + 0x39a4))[rally1].b[stage1];
         if (extra.size() > 0) {
             y = DAT_0056aeac * 30.0f + y;
             x = x - DAT_0056aea8 * 32.0f;
-            text->Print(DAT_0056b0ac, x, y, FUN_00405380(0x100), 0, 1.0f, 1.0f);
+            text->Print(DAT_0056b0ac, x, y, GetText(0x100), 0, 1.0f, 1.0f);
             y = DAT_0056aeac * 15.0f + y;
             x = DAT_0056aea8 * 32.0f + x;
             text->Print(DAT_0056b0ac, x, y, extra.c_str(), 0, 1.0f, 1.0f);
@@ -1163,13 +1178,13 @@ void ServiceMenu::DrawTune()
         static const int G_left[5] = { 0, 140, 142, 144, 146 };
         static const int G_right[5] = { 0, 141, 143, 145, 147 };
         color = Color(0xFFFFFFFF);
-        DAT_0056b0ac->vf35(&partSprites[G_icon[unk28]]);
+        DAT_0056b0ac->vf35(&partSprites[G_icon[tuneRow]]);
         ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
         for (i = 0; i < 5; i++) {
-            bool selected = unk28 == i;
+            bool selected = tuneRow == i;
             color.value = selected ? DAT_00508c0c : DAT_00508c04;
             lil->color = color.value;
-            lil->Print(DAT_0056b0ac, x, y, FUN_00405380(G_names[i]), 0, 1.0f, 1.0f);
+            lil->Print(DAT_0056b0ac, x, y, GetText(G_names[i]), 0, 1.0f, 1.0f);
             y = DAT_0056aeac * 42.0f + y;
         }
         DAT_0056b0ac->vf35(&damageIcons);
@@ -1212,7 +1227,7 @@ void ServiceMenu::DrawTune()
         uv[2].y = uv[3].y = 1.0f;
         ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
         // selector marker for the original tuning
-        x = ((float)tuneOrig[unk28] * 80.0f + 601.0f) * DAT_0056aea8;
+        x = ((float)tuneOrig[tuneRow] * 80.0f + 601.0f) * DAT_0056aea8;
         y = DAT_0056aeac * 551.0f;
         pos[0].x = pos[3].x = x;
         pos[0].y = pos[1].y = y;
@@ -1235,7 +1250,7 @@ void ServiceMenu::DrawTune()
             uv[1].x = uv[2].x = 1.0f;
             uv[2].y = uv[3].y = 0.5f;
         }
-        int row = unk28;
+        int row = tuneRow;
         x = ((float)tune[row] * 80.0f + 601.0f) * DAT_0056aea8;
         y = DAT_0056aeac * 551.0f;
         pos[0].x = pos[3].x = x;
@@ -1247,16 +1262,16 @@ void ServiceMenu::DrawTune()
         y = DAT_0056aeac * 580.0f;
         color.value = 0xFF000000;
         bigText->color = color.value;
-        if (unk28 == 0) {
+        if (tuneRow == 0) {
             for (i = 0; i < 5; i++) {
                 x = ((float)i * 80.0f + 641.0f) * DAT_0056aea8;
-                const char* text = FUN_00405380(G_values[i]);
+                const char* text = GetText(G_values[i]);
                 float half = bigText->GetWidth(text, 0) * 0.5f;
                 bigText->Print(DAT_0056b0ac, x - half, y, text, 0, 1.0f, 1.0f);
             }
         } else {
-            const char* left = FUN_00405380(G_left[unk28]);
-            const char* right = FUN_00405380(G_right[unk28]);
+            const char* left = GetText(G_left[tuneRow]);
+            const char* right = GetText(G_right[tuneRow]);
             bigText->Print(DAT_0056b0ac, DAT_0056aea8 * 617.0f, y, left, 0, 1.0f, 1.0f);
             x = DAT_0056aea8 * 985.0f - bigText->GetWidth(right, 0);
             bigText->Print(DAT_0056b0ac, x, y, right, 0, 1.0f, 1.0f);
@@ -1266,9 +1281,9 @@ void ServiceMenu::DrawTune()
         lil->SetColorObj(Color(DAT_00508c04));
         x = DAT_0056aea8 * 804.0f;
         y = DAT_0056aeac * 192.0f;
-        lil->Print(DAT_0056b0ac, x, y, FUN_00405380(0x73), 0, 1.0f, 1.0f);
+        lil->Print(DAT_0056b0ac, x, y, GetText(0x73), 0, 1.0f, 1.0f);
         x = DAT_0056aea8 * 604.0f;
-        lil->Print(DAT_0056b0ac, x, y, FUN_00405380(0x77), 0, 1.0f, 1.0f);
+        lil->Print(DAT_0056b0ac, x, y, GetText(0x77), 0, 1.0f, 1.0f);
         lil->SetColorObj(Color(DAT_00508c04));
         int cost = tuneTime[row];
         lil->scaleX = DAT_0056aea8 * 1.5f;
@@ -1296,19 +1311,19 @@ void ServiceMenu::DrawTune()
         bigText->wrapWidth = DAT_0056aea8 * 387.0f;
         switch (row) {
         case 0:
-            bigText->Print(DAT_0056b0ac, x, y, FUN_00405380(393), 0, 1.0f, 1.0f);
+            bigText->Print(DAT_0056b0ac, x, y, GetText(393), 0, 1.0f, 1.0f);
             break;
         case 1:
-            bigText->Print(DAT_0056b0ac, x, y, FUN_00405380(390), 0, 1.0f, 1.0f);
+            bigText->Print(DAT_0056b0ac, x, y, GetText(390), 0, 1.0f, 1.0f);
             break;
         case 2:
-            bigText->Print(DAT_0056b0ac, x, y, FUN_00405380(396), 0, 1.0f, 1.0f);
+            bigText->Print(DAT_0056b0ac, x, y, GetText(396), 0, 1.0f, 1.0f);
             break;
         case 3:
-            bigText->Print(DAT_0056b0ac, x, y, FUN_00405380(400), 0, 1.0f, 1.0f);
+            bigText->Print(DAT_0056b0ac, x, y, GetText(400), 0, 1.0f, 1.0f);
             break;
         case 4:
-            bigText->Print(DAT_0056b0ac, x, y, FUN_00405380(404), 0, 1.0f, 1.0f);
+            bigText->Print(DAT_0056b0ac, x, y, GetText(404), 0, 1.0f, 1.0f);
             break;
         }
         bigText->wrap = 0;
@@ -1343,13 +1358,13 @@ void ServiceMenu::DrawRepair()
     if (mode > 0) {
         int i;
         col.value = -1;
-        DAT_0056b0ac->vf35(&partSprites[SMH_PartSprite[unk2c]]);
+        DAT_0056b0ac->vf35(&partSprites[SMH_PartSprite[repairRow]]);
         ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);
         for (i = 0; i < 7; i++) {
-            bool selected = (unk2c == i);
+            bool selected = (repairRow == i);
             col.value = selected ? DAT_00508c0c : DAT_00508c04;
             text->color = col.value;
-            text->Print(DAT_0056b0ac, x, y, FUN_00405380(SMH_PartText[i]), 0, 1.0f, 1.0f);
+            text->Print(DAT_0056b0ac, x, y, GetText(SMH_PartText[i]), 0, 1.0f, 1.0f);
             y = DAT_0056aeac * 42.0f + y;
         }
         DAT_0056b0ac->vf35(&damageIcons);
@@ -1388,8 +1403,8 @@ void ServiceMenu::DrawRepair()
             }
             y = DAT_0056aeac * 42.0f + y;
         }
-        float d = damage[unk2c];
-        if (repair[unk2c]) {
+        float d = damage[repairRow];
+        if (repair[repairRow]) {
             d = 0.0f;
         }
         x = DAT_0056aea8 * 600.0f;
@@ -1423,27 +1438,27 @@ void ServiceMenu::DrawRepair()
         text2->Print(DAT_0056b0ac, x, y, "0%", 0, 1.0f, 1.0f);
         x = DAT_0056aea8 * 995.0f - text2->GetWidth("100%", 0);
         text2->Print(DAT_0056b0ac, x, y, "100%", 0, 1.0f, 1.0f);
-        x = DAT_0056aea8 * 801.0f - text2->GetWidth(FUN_00405380(0x74), 0) * 0.5f;
-        text2->Print(DAT_0056b0ac, x, y, FUN_00405380(0x74), 0, 1.0f, 1.0f);
+        x = DAT_0056aea8 * 801.0f - text2->GetWidth(GetText(0x74), 0) * 0.5f;
+        text2->Print(DAT_0056b0ac, x, y, GetText(0x74), 0, 1.0f, 1.0f);
         text->scaleX = DAT_0056aea8 * 0.75f;
         text->scaleY = DAT_0056aeac * 0.75f;
         x = DAT_0056aea8 * 804.0f;
         y = DAT_0056aeac * 192.0f;
         text->SetColorObj(Color(DAT_00508c04));
-        text->Print(DAT_0056b0ac, x, y, FUN_00405380(0x73), 0, 1.0f, 1.0f);
+        text->Print(DAT_0056b0ac, x, y, GetText(0x73), 0, 1.0f, 1.0f);
         x = DAT_0056aea8 * 604.0f;
-        text->Print(DAT_0056b0ac, x, y, FUN_00405380(0x76), 0, 1.0f, 1.0f);
+        text->Print(DAT_0056b0ac, x, y, GetText(0x76), 0, 1.0f, 1.0f);
         text->scaleX = DAT_0056aea8 * 1.5f;
         text->scaleY = DAT_0056aeac * 1.5f;
         text->SetColorObj(Color(DAT_00508c04));
-        int cost = repairTime[unk2c];
+        int cost = repairTime[repairRow];
         itoa(cost, buf, 10);
         y = DAT_0056aeac * 200.0f;
         x = DAT_0056aea8 * 785.0f;
         x -= text->GetWidth(buf, 0);
         text->Print(DAT_0056b0ac, x, y, buf, 0, 1.0f, 1.0f);
         int left = timeLeft;
-        if (left < cost && !repair[unk2c]) {
+        if (left < cost && !repair[repairRow]) {
             text->SetColor(0xffd14a4f);
         } else {
             text->SetColorObj(Color(DAT_00508c04));
@@ -1539,7 +1554,7 @@ void ServiceMenu::BuildRects()
     rect = (UIRect*)new SMD_Rect(a, b);
     m_items.push_back(rect);
     n++;
-    unk119c = n;
+    rowRectFirst = n;
     i = 0;
     n += 7;
     for (; i < 7; i++) {
@@ -1550,7 +1565,7 @@ void ServiceMenu::BuildRects()
         rect = (UIRect*)new SMD_Rect(a, b);
         m_items.push_back(rect);
     }
-    unk1198 = n;
+    tuneRectFirst = n;
     for (i = 0; i < 5; i++) {
         a.x = i * 80.8f + SMD_TUNEX;
         a.y = SMD_TUNEY;
@@ -1577,13 +1592,13 @@ void ServiceMenu::Slot3(int skipPresent)
         text->scaleX = DAT_0056aea8 * 2.0f;
         text->SetColorObj(Color(DAT_00508bfc));
         text->scaleY = DAT_0056aeac * 2.0f;
-        text->Print(DAT_0056b0ac, SMI_TITLEX * DAT_0056aea8, SMI_TITLEY * DAT_0056aeac, FUN_00405380(0x75), 0, 1.0f,
+        text->Print(DAT_0056b0ac, SMI_TITLEX * DAT_0056aea8, SMI_TITLEY * DAT_0056aeac, GetText(0x75), 0, 1.0f,
                     1.0f);
         text->scaleX = DAT_0056aea8 * 3.0f;
         text->SetColorObj(Color(DAT_00508bfc));
         text->scaleY = DAT_0056aeac * 3.0f;
-        float x = DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(FUN_00405380(rally + 0xb5), 0) * 0.5f;
-        text->Print(DAT_0056b0ac, x, SMI_RALLYY * DAT_0056aeac, FUN_00405380(rally + 0xb5), 0, 1.0f, 1.0f);
+        float x = DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(GetText(rally + 0xb5), 0) * 0.5f;
+        text->Print(DAT_0056b0ac, x, SMI_RALLYY * DAT_0056aeac, GetText(rally + 0xb5), 0, 1.0f, 1.0f);
         text->SetScale(DAT_0056aea8, DAT_0056aeac);
         x = DAT_0056aea8 * 54.0f;
         float y = DAT_0056aeac * 262.0f;
@@ -1610,7 +1625,7 @@ void ServiceMenu::Slot3(int skipPresent)
             bool selected = m_selected == i;
             col.value = selected ? DAT_00508c0c : DAT_00508c04;
             text->color = col.value;
-            text->Print(DAT_0056b0ac, x, y, FUN_00405380(DAT_004f9ca8[i]), 0, 1.0f, 1.0f);
+            text->Print(DAT_0056b0ac, x, y, GetText(DAT_004f9ca8[i]), 0, 1.0f, 1.0f);
             y = DAT_0056aeac * 42.0f + y;
         }
         switch (m_selected) {
@@ -1633,8 +1648,8 @@ void ServiceMenu::Slot3(int skipPresent)
         if (DAT_00501334 > 1) {
             text->SetScale(DAT_0056aea8 * 0.75f, DAT_0056aeac * 0.75f);
             text->color = 0x99000000;
-            text->Printf(DAT_0056b0ac, DAT_0056aea8 * 58.0f, DAT_0056aeac * 184.0f, "%s %i: %s", FUN_00405380(0x94),
-                         unk30 + 1, DAT_00501338[unk30].text);
+            text->Printf(DAT_0056b0ac, DAT_0056aea8 * 58.0f, DAT_0056aeac * 184.0f, "%s %i: %s", GetText(0x94),
+                         player + 1, DAT_00501338[player]);
             text->SetScale(DAT_0056aea8, DAT_0056aeac);
         }
         DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());

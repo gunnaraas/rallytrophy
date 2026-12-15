@@ -5,6 +5,7 @@
 #ifndef STAGE_H
 #define STAGE_H
 #define STAGE_FULL_LAYOUT
+#include "nullstr.h"
 #include <memory>
 #include <string>
 #include <string.h>
@@ -16,12 +17,13 @@
 #include "unk_40c830.h"
 
 // Owned objects (only their destructors matter here).
+class SceneNode; class Sky; class WeatherEffect; class AiPath; struct StCell;   // real classes (2026-12-15, iteration 193)
 class SVirtual { public: virtual ~SVirtual(); };   // slot 0 = scalar deleting dtor
 class SBodyAttach { public: ~SBodyAttach(); };     // 0x41b990
 class SOwner40A7B0 { public: ~SOwner40A7B0(); };   // 0x40a7b0
 class SOwnedSet { public: ~SOwnedSet(); };         // 0x401c30
-class SSky { public: ~SSky(); };                   // 0x475a10
-class SAiPath { public: ~SAiPath(); };             // 0x49f9e0
+// SSky (dtor 0x475a10) was the stand-in for Sky; Stage::sky is a Sky* since iteration 193.
+// SAiPath (dtor 0x49f9e0) was the stand-in for AiPath; Stage::aiPath is an AiPath* since iteration 193.
 struct StSoundSrc { Sample* sample; BYTE b[0x6c]; ~StSoundSrc(); };            // 0x70 bytes, dtor 0x49b6e0
 struct StSound88 { BYTE b[0x70]; Sample* sample; BYTE c[0x14]; ~StSound88(); }; // 0x88 bytes, dtor 0x40f380
 struct StSign2c { BYTE b[0x2c]; ~StSign2c(); };                                 // 0x2c bytes, dtor 0x40b480
@@ -46,6 +48,7 @@ struct StQuery {
     int unk24, unk28;
 };
 
+// 2026-12-15 (iteration 193): obj18 SceneNode*, cells19c StCell*, sky Sky*, obj6b0 WeatherEffect* (Rain/Snow), aiPath AiPath* now use the real classes (forward-declared above; the stand-ins SVirtual/SSky/SAiPath stay for the other members). StString stays: a `struct StString : TmpString` (base dtor does the Tidy) raised Stage::Stage 4909 -> 6505 differing bytes.
 // std::string layout whose destructor is the out-of-line _Tidy(true) (0x402700).
 struct StString {
     StString(const std::allocator<char>& a = std::allocator<char>()) : alloc(a) { Tidy(false); }
@@ -58,7 +61,7 @@ struct StString {
     StString& Append(const char* s, unsigned int n);                   // 0x403ba0
     StString& operator=(const char* s) { return Assign(s, strlen(s)); }
     StString& operator+=(const char* s) { return Append(s, strlen(s)); }
-    const char* c_str() const { return ptr == 0 ? "" : ptr; }
+    const char* c_str() const { return ptr == 0 ? NullStr::Get() : ptr; }
     std::allocator<char> alloc;
     char* ptr;
     unsigned int len;
@@ -128,79 +131,87 @@ template <class N> struct StList {
 
 class Stage {
 public:
-    Checkpoint* FUN_00414fb0(int index);
+    Checkpoint* GetCheckpoint(int index);
     Stage(int a, int b, int c, int d);  // 0x40c9b0
     ~Stage();                          // 0x40ebc0
-    void FUN_00411320(int a);
-    void FUN_00411260();
-    void FUN_004112a0(class RaceMode* race);
-    void FUN_00416ec0(void* data);     // 0x416ec0
-    void FUN_00416ef0(int mode);       // 0x416ef0
+    void ReloadModels(int a);
+    void SyncElements();
+    void SetRace(class RaceMode* race);
+    void LoadSaveBlock(void* data);     // 0x416ec0
+    void SetReplayMode(int mode);       // 0x416ef0
     void FUN_00417540(class Player* player, int time, int dt); // 0x417540
     Checkpoint* NearestCheckpoint(Vec3* position, int flag); // nearest checkpoint
-    void FUN_004112e0(int dt);
-    void FUN_004160c0(int dt);         // 0x4160c0: advance the stage by dt ms
-    void FUN_00416010();               // 0x416010: begin the race loop
-    void FUN_00416050();               // 0x416050: end the race loop
-    void FUN_00411170(class ViewManager* view, class DrawContext* context); // 0x411170
-    void FUN_00411350(class RaceDeviceSlots* device, class ViewManager* view); // 0x411350
-    void FUN_00411460(class RaceDeviceSlots* device, class ViewManager* view, class DrawContext* context, float dt); // 0x411460
-    void FUN_00411490(class RaceDeviceSlots* device, class ViewManager* view, class DrawContext* context, float dt); // 0x411490
+    void StepElements(int dt);
+    void UpdateAmbient(int dt);         // 0x4160c0: advance the stage by dt ms
+    void PlayAll();               // 0x416010: begin the race loop
+    void StopAll();               // 0x416050: end the race loop
+    void CollectVisible(class ViewManager* view, class DrawContext* context); // 0x411170
+    void RenderSky(class RaceDeviceSlots* device, class ViewManager* view); // 0x411350
+    void UpdateWeather(class RaceDeviceSlots* device, class ViewManager* view, class DrawContext* context, float dt); // 0x411460
+    void UpdateSky(class RaceDeviceSlots* device, class ViewManager* view, class DrawContext* context, float dt); // 0x411490
 
-    int unk0;                               // 0x000: track number
+    int trackNumber;                               // 0x000: track number
     int stageCount;                         // 0x004: stage number
     StString name;                          // 0x008: track directory (std::string layout)
-    SVirtual* obj18;                        // 0x018
+    SceneNode* obj18;                       // 0x018
     StVec3 vec1c;                           // 0x01c
-    StPtrVecOut<SVirtual> objs28;           // 0x028
-    StPtrVecOut<SVirtual> objs38;           // 0x038
-    StPtrVecOut<void> ptrs48;               // 0x048
-    StVecD<int> ints58;                     // 0x058
-    StVecD<int> ints68;                     // 0x068
-    StVecD<int> ints78;                     // 0x078
-    StVecD<SOwner40A7B0*> owners88;         // 0x088
+    StPtrVecOut<SVirtual> sceneObjs;           // 0x028
+    StPtrVecOut<SVirtual> blockObjs;           // 0x038
+    StPtrVecOut<void> colObjs48;               // 0x048
+    StVecD<int> colBlocks;                     // 0x058
+    StVecD<int> preloadObjs;                     // 0x068
+    StVecD<int> partObjs;                     // 0x078
+    StVecD<SOwner40A7B0*> signs;         // 0x088
     StList<StNodeD> list98;                 // 0x098
     StList<StNode> listac;                  // 0x0ac
     StList<StNode> listc0;                  // 0x0c0
     StTexCache texCache;                    // 0x0d4
     StModelCache modelCache;                // 0x0f4
     float unk130;                           // 0x130
-    std::vector<SVirtual*> objs134;         // 0x134
+    std::vector<SVirtual*> gridEntries;         // 0x134
     std::vector<SVirtual*> objs144;         // 0x144
-    std::vector<SBodyAttach*> attach154;    // 0x154
+    std::vector<SBodyAttach*> colModels;    // 0x154
     StVec3 vec164;                          // 0x164
     StVec3 vec170;                          // 0x170
     StVec3 vec17c;                          // 0x17c
     StVec3 vec188;                          // 0x188
-    int unk194;                             // 0x194
-    int unk198;                             // 0x198
-    StageLoader* cells19c;                  // 0x19c: grid cells (0xb0 bytes each)
+    int gridCols;                             // 0x194
+    int gridRows;                             // 0x198
+    StCell* cells19c;                     // 0x19c: grid cells (0xb0 bytes each)
     StageScene scene;                       // 0x1a0 (0x1a0 bytes; its destructor is inlined here)
     BYTE pad340[0x38c - 0x340];
     StVec2 vec2s[20];                       // 0x38c
     BYTE pad42c[0x65c - 0x42c];
     StE10 e10[4];                           // 0x65c
     int unk69c[4];                          // 0x69c
-    SSky* sky;                              // 0x6ac
-    SVirtual* obj6b0;                       // 0x6b0
+    Sky* sky;                               // 0x6ac
+    WeatherEffect* obj6b0;                       // 0x6b0
     Sprite sprite6b4;                       // 0x6b4
     Sprite sprite788;                       // 0x788
-    BYTE pad85c[0x908 - 0x85c];
+    int waterfallLoaded;                    // 0x85c: waterfall_1/2.tga loaded (StageScene::LoadEffect)
+    Texture* waterfallTex[2];               // 0x860
+    int river1Loaded;                       // 0x868
+    Texture* river1Tex[2];                  // 0x86c
+    int river2Loaded;                       // 0x874
+    Texture* river2Tex[2];                  // 0x878
+    int lakeLoaded;                         // 0x880
+    Texture* lakeFrames[0x20];              // 0x884: water_loop frames
+    Texture* lakeTex;                       // 0x904: the first frame, the lake material's texture
     Sprite sprites908[1];                   // 0x908
     Sprite* sprite9dc;                      // 0x9dc
     Sprite* sprite9e0;                      // 0x9e0
-    int unk9e4;                             // 0x9e4
+    Texture* carEnvTex;                     // 0x9e4: CarBodyEnv<stage>.tga (SceneSetup)
     int unk9e8;                             // 0x9e8
     int unk9ec;                             // 0x9ec
     StRecVec<StRecord48> recs9f0;           // 0x9f0
     int unka00;                             // 0xa00
-    int unka04;                             // 0xa04
+    int checkpointCount;                             // 0xa04
     StE48* arra08;                          // 0xa08
     StE48 e48[32];                          // 0xa0c
-    int unk130c;                            // 0x130c: splits per section
+    int sectionCount;                            // 0x130c: splits per section
     StStart starts[7];                      // 0x1310
-    int unk1364;                            // 0x1364: loading label
-    SAiPath* aiPath;                        // 0x1368
+    int loadingLabel;                            // 0x1364: loading label
+    AiPath* aiPath;                           // 0x1368
     int unk136c;                            // 0x136c
     int unk1370;                            // 0x1370
     int unk1374;                            // 0x1374
@@ -225,11 +236,16 @@ public:
     StSample samples2108[16];               // 0x2108
     std::string names23c8[16];              // 0x23c8
     StSign2c* signs24c8;                    // 0x24c8
-    int unk24cc;                            // 0x24cc
-    int unk24d0;                            // 0x24d0
+    int signCount;                            // 0x24cc
+    int pointCount;                            // 0x24d0
     StSoundSrc* sounds24d4;                 // 0x24d4
     StVec3 vec24d8;                         // 0x24d8: speech thresholds
-    int unk24e4[10];                        // 0x24e4
-    int unk250c[10];                        // 0x250c
+    int aiBaseTimes[10];                        // 0x24e4
+    int aiTimeSpread[10];                        // 0x250c
 };
+// 2026-12-14 (iteration 191): the named blob at 0x85c..0x908 keeps every offset (compile-time check).
+#include <stddef.h>
+typedef char StageOffsetCheck[(offsetof(Stage, waterfallLoaded) == 0x85c && offsetof(Stage, lakeFrames) == 0x884
+                               && offsetof(Stage, lakeTex) == 0x904 && offsetof(Stage, sprites908) == 0x908
+                               && offsetof(Stage, carEnvTex) == 0x9e4) ? 1 : -1];
 #endif

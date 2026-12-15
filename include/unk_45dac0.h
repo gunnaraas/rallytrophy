@@ -46,7 +46,7 @@ struct SunModel {
     unsigned flags;                    // 0x0c
     BYTE unk10[0xb8 - 0x10];
     float centreX;                     // 0xb8
-    float unkbc;
+    float centreY;
     float centreZ;                     // 0xc0
     float radius;                      // 0xc4
     BYTE unkc8[4];

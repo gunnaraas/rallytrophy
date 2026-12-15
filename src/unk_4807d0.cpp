@@ -1,6 +1,7 @@
 // Single-player race mode SingleRace (0x4807d0-0x48138f, vtable 0x4e23ac): the
 // race-mode class for a normal race. It derives from RaceMode (base ctor
 // 0x485bb0, dtor 0x485da0) like the network race mode.
+#include "unk_45e480.h"
 #include "unk_481390.h"
 #include "rallytrophy.h"
 #include <stdlib.h>
@@ -52,7 +53,7 @@ void SingleRace::Slot4(int mode)
     frozen = 1;
     held = mode;
     for (i = 0; i < m_players.size(); i++) {
-        m_players[i]->ai->FUN_0049ba70();
+        m_players[i]->ai->Reset();
     }
     if (!mode) {
         unk44 = 0;
@@ -60,12 +61,12 @@ void SingleRace::Slot4(int mode)
     for (i = 0; i < m_players.size(); i++) {
         Car* car = m_players[i]->car;
         car->FUN_0048e660();
-        car->FUN_0045cc30(&m_stage->starts[m_players[i]->startSlot], DAT_0057b980);
-        car->FUN_004654f0(0);
-        m_players[i]->unk1a7c = -1;
-        m_players[i]->FUN_004912a0();
+        car->PlaceAt(&m_stage->starts[m_players[i]->startSlot], DAT_0057b980);
+        car->SetReplayMode(0);
+        m_players[i]->segmentIndex = -1;
+        m_players[i]->ResetRaceState();
         if (!mode) {
-            m_players[i]->FUN_00491370();
+            m_players[i]->ResetStageTimes();
         }
         if (!m_players[i]->local) {
             for (j = 0; j < m_players.size(); j++) {
@@ -75,10 +76,10 @@ void SingleRace::Slot4(int mode)
             }
         }
     }
-    m_stage->FUN_00411260();
+    m_stage->SyncElements();
     for (k = 0; k < m_players.size(); k++) {
-        m_players[k]->car->FUN_00465e90(unk844);
-        m_players[k]->ai->FUN_0049f790(m_stage->unk0 - 1);
+        m_players[k]->car->LoadTyreDynamics(unk844);
+        m_players[k]->ai->SetSkill(m_stage->trackNumber - 1);
     }
 }
 
@@ -96,11 +97,11 @@ void SingleRace::Reset(int mode)
     int state = (mode != 0) + 1;
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Car* car = m_players[i]->car;
-        m_players[i]->FUN_00491350();
-        car->FUN_004654f0(state);
-        car->FUN_00469e20();
+        m_players[i]->ClearRetired();
+        car->SetReplayMode(state);
+        car->ClearPartPositions();
     }
-    m_stage->FUN_00411260();
+    m_stage->SyncElements();
 }
 
 // FUNCTION: RALLYTROPHY 0x480a50
@@ -110,7 +111,7 @@ void SingleRace::Reset(int mode)
 void SingleRace::Update(int dt)
 {
     unsigned int i, j;
-    FUN_0048f500();
+    ResetFlaggedPlayers();
     warmupTicks++;
     if (warmupTicks >= 10 && unk44) {
         running = 1;
@@ -135,13 +136,13 @@ void SingleRace::Update(int dt)
                 }
                 if (car) {
                     car->skipInput = skip;
-                    car->FUN_0045b2c0(camera, time, dt);
+                    car->BeginFrame(camera, time, dt);
                 }
             } else {
-                car->FUN_0045b2c0(camera, time, dt);
+                car->BeginFrame(camera, time, dt);
             }
         }
-        m_stage->FUN_004112a0(this);
+        m_stage->SetRace(this);
     }
     for (int done = 0; done < dt; ) {
         int step = dt - done;
@@ -152,37 +153,37 @@ void SingleRace::Update(int dt)
             Car* car = m_players[i]->car;
             if (m_players[i] != m_localPlayer) {
                 if (!held) {
-                    m_players[i]->FUN_00491df0((float)step, 0);
+                    m_players[i]->UpdateAI((float)step, 0);
                 }
             } else {
                 if (!held) {
-                    m_players[i]->FUN_00491df0((float)step, 1);
+                    m_players[i]->UpdateAI((float)step, 1);
                 }
             }
-            car->FUN_0045b900(step);
+            car->Update(step);
         }
         for (i = 0; i < m_players.size(); i++) {
             if (!m_players[i]->flagged) {
                 Car* car = m_players[i]->car;
                 for (j = i + 1; j < m_players.size(); j++) {
                     if (!m_players[j]->flagged) {
-                        car->FUN_00458590(m_players[j]->car);
+                        car->CollideWithCar(m_players[j]->car);
                     }
                 }
             }
         }
-        m_stage->FUN_004112e0(step);
+        m_stage->StepElements(step);
         for (i = 0; i < m_players.size(); i++) {
-            m_players[i]->car->FUN_00458690();
+            m_players[i]->car->ApplyCarCollisions();
         }
         done += step;
     }
     if (dt > 0) {
         for (i = 0; i < m_players.size(); i++) {
             Player* player = m_players[i];
-            player->car->FUN_0045b390();
+            player->car->EndFrame();
             if (player->unk30 && player != m_localPlayer) {
-                player->FUN_00491110(1, m_time);
+                player->SetRetired(1, m_time);
             }
         }
     }
@@ -191,16 +192,9 @@ void SingleRace::Update(int dt)
     }
 }
 
+// 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
 // Float to int with the x87 default rounding (inline assembler, as in the original).
-inline int FloatToInt(float f)
-{
-    int i;
-    __asm {
-        fld f
-        fistp i
-    }
-    return i;
-}
+#include "float_to_int.h"
 
 // FUNCTION: RALLYTROPHY 0x480ce0
 // Estimates the stage time of every player still driving: distance along the stage interpolated between the
@@ -213,28 +207,28 @@ void SingleRace::Slot6()
     unsigned int i;
     DEBUG_LOG("finish race");
     Stage* stage = m_stage;
-    int count = stage->unka04;
+    int count = stage->checkpointCount;
     if (count < 1) {
         return;
     }
     int last = count - 1;
-    float closing = (stage->FUN_00414fb0(last)->position - stage->FUN_00414fb0(0)->position).Length();
+    float closing = (stage->GetCheckpoint(last)->position - stage->GetCheckpoint(0)->position).Length();
     int rally = DAT_00501468;
-    float total = closing + stage->FUN_00414fb0(last)->distance;
+    float total = closing + stage->GetCheckpoint(last)->distance;
     float scaled = rally * total;
     DEBUG_LOG("laplen/totlen: %f/%f", total, scaled);
     for (i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
         int finished = player->unk30;
-        if (finished || player->unk40 != 1) {
+        if (finished || player->roundState != 1) {
             continue;
         }
         CarBody* body = player->car->body;
         Pos3 position;
-        position.x = body->position[0];
-        position.y = body->position[1];
-        position.z = body->position[2];
-        int laps = player->unk1a1c;
+        position.x = body->pos.x;
+        position.y = body->pos.y;
+        position.z = body->pos.z;
+        int laps = player->laps;
         float before = laps * total;
         DEBUG_LOG("lapped dist: %f", before);
         int index = stage->NearestCheckpoint((Vec3*)&position, 0)->index;
@@ -245,36 +239,36 @@ void SingleRace::Slot6()
         float progress;
         float span;
         if (index != 0 && index != last) {
-            a -= stage->FUN_00414fb0(prev)->position;
-            b -= stage->FUN_00414fb0(next)->position;
+            a -= stage->GetCheckpoint(prev)->position;
+            b -= stage->GetCheckpoint(next)->position;
             float d1 = a.Length();
             float d2 = b.Length();
-            progress = stage->FUN_00414fb0(next)->distance;
-            progress -= stage->FUN_00414fb0(prev)->distance;
+            progress = stage->GetCheckpoint(next)->distance;
+            progress -= stage->GetCheckpoint(prev)->distance;
             DEBUG_LOG("rp distance: %f", progress);
             progress *= d1 / (d2 + d1);
             DEBUG_LOG("modulated: %f", progress);
-            progress += stage->FUN_00414fb0(prev)->distance;
+            progress += stage->GetCheckpoint(prev)->distance;
             DEBUG_LOG("this lap len: %f", progress);
             before += progress;
-        } else if (player->unk1a18 % 10 < 2) {
-            span = closing + stage->FUN_00414fb0(1)->distance;
-            a -= stage->FUN_00414fb0(last)->position;
-            b -= stage->FUN_00414fb0(1)->position;
+        } else if (player->splitsPassed % 10 < 2) {
+            span = closing + stage->GetCheckpoint(1)->distance;
+            a -= stage->GetCheckpoint(last)->position;
+            b -= stage->GetCheckpoint(1)->position;
             float d1 = a.Length();
             float d2 = b.Length();
             span *= d2 / (d1 + d2);
-            progress = stage->FUN_00414fb0(1)->distance - span;
+            progress = stage->GetCheckpoint(1)->distance - span;
             if (progress < 0.0f) {
                 progress = 0.0f;
             }
             before += progress;
         } else {
             prev = last - 1;
-            float base = stage->FUN_00414fb0(prev)->distance;
-            span = closing + stage->FUN_00414fb0(last)->distance - stage->FUN_00414fb0(prev)->distance;
-            a -= stage->FUN_00414fb0(prev)->position;
-            b -= stage->FUN_00414fb0(0)->position;
+            float base = stage->GetCheckpoint(prev)->distance;
+            span = closing + stage->GetCheckpoint(last)->distance - stage->GetCheckpoint(prev)->distance;
+            a -= stage->GetCheckpoint(prev)->position;
+            b -= stage->GetCheckpoint(0)->position;
             float d1 = a.Length();
             progress = d1 / (b.Length() + d1) * span + base;
             if (progress > total) {
@@ -286,8 +280,8 @@ void SingleRace::Slot6()
         int rounded = FloatToInt(scaled / before * m_time);
         stage = m_stage;
         ((int*)&player->stageTimes)[stage->stageCount] = rounded;
-        player->unk1a1c = DAT_00501468;
-        player->unk1a50 = stage->stageCount;
+        player->laps = DAT_00501468;
+        player->resultCount = stage->stageCount;
         player->unk30 = 1;
     }
     DEBUG_LOG("finish done");
@@ -297,13 +291,13 @@ void SingleRace::Slot6()
 // Draws the race scene (seven draw passes of the base class).
 void SingleRace::Draw()
 {
-    FUN_00487200();
-    FUN_004877a0();
-    FUN_00487b50();
-    FUN_004873b0();
-    FUN_00487e00();
-    FUN_004880f0();
-    FUN_00488420();
+    DrawBars();
+    DrawRaceTime();
+    DrawLapCounter();
+    DrawBarsLeft();
+    DrawLapTimes();
+    DrawPosition();
+    UpdateSplit();
 }
 
 // FUNCTION: RALLYTROPHY 0x481160
@@ -314,12 +308,12 @@ int SingleRace::Slot13(Player* player)
     int result = 0;
     if (!player->unk30) {
         Car* car = player->car;
-        int lap = car->unk1f120 - 3;
+        int lap = car->checkpoint - 3;
         if (lap < 0) {
-            lap += m_stage->unka04;
+            lap += m_stage->checkpointCount;
         }
-        player->FUN_00491110(1, m_time);
-        car->FUN_00468980(lap);
+        player->SetRetired(1, m_time);
+        car->RespawnAtIndex(lap);
         result = 1;
     }
     return result;
@@ -337,19 +331,19 @@ void SingleRace::SetUnk844(int value)
 void SingleRace::SendGrid(int newRace)
 {
     unsigned int i;
-    if (!newRace && (m_players[0]->unk1a5c || m_players[0]->unk1a60)) {
+    if (!newRace && (m_players[0]->place || m_players[0]->rank)) {
         unsigned int count = m_players.size();
-        if (m_players[0]->unk1a5c) {
+        if (m_players[0]->place) {
             for (i = 0; i < m_players.size(); i++) {
-                m_players[i]->startSlot = count - m_players[i]->unk1a5c + 1;
+                m_players[i]->startSlot = count - m_players[i]->place + 1;
             }
         } else {
             for (i = 0; i < m_players.size(); i++) {
-                m_players[i]->startSlot = count - m_players[i]->unk1a60 + 1;
+                m_players[i]->startSlot = count - m_players[i]->rank + 1;
             }
         }
         for (i = 0; i < m_players.size(); i++) {
-            m_players[i]->unk1a70 = m_players[i]->startSlot;
+            m_players[i]->assignedStartSlot = m_players[i]->startSlot;
         }
     } else {
         for (i = 0; i < m_players.size(); i++) {
@@ -364,7 +358,7 @@ void SingleRace::SendGrid(int newRace)
             }
         }
         for (i = 0; i < m_players.size(); i++) {
-            m_players[i]->unk1a70 = m_players[i]->startSlot;
+            m_players[i]->assignedStartSlot = m_players[i]->startSlot;
         }
     }
 }

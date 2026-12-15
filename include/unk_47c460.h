@@ -116,7 +116,7 @@ struct ParticleCar {
     BYTE unk00[0x14];
     Vec3 position;                     // 0x14
     BYTE unk20[0x264 - 0x20];
-    float unk264;                      // 0x264: height of the contact point below the position
+    float radius;                      // 0x264: height of the contact point below the position
     BYTE unk268[0x288 - 0x268];
     float slipLong;                    // 0x288
     float slipLat;                     // 0x28c

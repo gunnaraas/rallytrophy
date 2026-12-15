@@ -1,6 +1,7 @@
 // AI driver, part 1 (0x49b8e0-0x49f8df): the computer players' driving logic.
 // This part of the file holds the path tracking and small helpers; see
 // analysis/range-49b630.md for the function map.
+#include "unk_45e480.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
@@ -34,7 +35,7 @@ void FUN_004b3dd0(const Vec3* p, const Vec3* a, const Vec3* dir, Vec3* out);
 extern "C" void fun_00491e10();
 extern "C" void fun_0049fe70();
 extern "C" void fun_0049d720();
-#pragma comment(linker, "/alternatename:_fun_00491e10=?FUN_00491e10@Player@@QAEPAVAiPath@@XZ")
+#pragma comment(linker, "/alternatename:_fun_00491e10=?GetAiPath@Player@@QAEPAVAiPath@@XZ")
 #pragma comment(linker, "/alternatename:_fun_0049fe70=?At@AiPath@@QAEPAVAiSegment@@H@Z")
 #pragma comment(linker, "/alternatename:_fun_0049d720=?FUN_0049d720@AIDriver@@QAEMPAVVec3@@PAVAiSegment@@@Z")
 extern "C" void fun_00414330();
@@ -66,15 +67,15 @@ AIDriver::~AIDriver()
 
 // FUNCTION: RALLYTROPHY 0x49ba70
 // Reset: clears the state of the driver between races.
-void AIDriver::FUN_0049ba70()
+void AIDriver::Reset()
 {
     unk558 = 0;
-    unk104 = 0;
-    unk158 = 0;
-    unk15c = 0;
-    unk160 = 0;
-    unk18 = 0;
-    unk1c = 0;
+    scanIndex = 0;
+    stuckState = 0;
+    stuckTime = 0;
+    stuckCooldown = 0;
+    leftEdgeDist = 0;
+    rightEdgeDist = 0;
     unk78 = 0;
     unk84 = 0;
     unk174 = 0;
@@ -90,7 +91,7 @@ void AIDriver::FUN_0049ba70()
     *(int*)&unk14c.z = 0;
     *(int*)&unk140.z = 0;
     unk17c = 0;
-    unk180 = 0;
+    curSegment = 0;
     unk560 = 0;
     unk168 = 0;
     listeners.resize(0);
@@ -114,12 +115,12 @@ void AIDriver::Init()
     tuning[1] = DAT_00500d04;
     tuning[2] = DAT_00500d18;
     unk558 = 0;
-    unk104 = 0;
-    unk158 = 0;
-    unk15c = 0;
-    unk160 = 0;
-    unk18 = 0;
-    unk1c = 0;
+    scanIndex = 0;
+    stuckState = 0;
+    stuckTime = 0;
+    stuckCooldown = 0;
+    leftEdgeDist = 0;
+    rightEdgeDist = 0;
     unk78 = 0;
     unk84 = 0;
     unk110 = 0;
@@ -137,14 +138,14 @@ void AIDriver::Init()
     *(int*)&unk14c.z = 0;
     *(int*)&unk140.z = 0;
     unk17c = 0;
-    unk180 = 0;
+    curSegment = 0;
     unk560 = 0;
     unk168 = 0;
     StoreTuning345(tuning);
     Config config;
     config.Define(DAT_00500d38, 8);
     char number[32];
-    int id = player->unk2c;
+    int id = player->carModel;
     _itoa(id, number, 10);
     std::string path("data/extras/ai_");
     path += number;
@@ -166,7 +167,7 @@ void AIDriver::Init()
 
 // FUNCTION: RALLYTROPHY 0x49bf50
 // Per-tick clear of the accumulators.
-void AIDriver::FUN_0049bf50()
+void AIDriver::ClearTick()
 {
     unk568 = 0;
     unk564 = 0;
@@ -195,28 +196,28 @@ static __forceinline void Normalize(Vec3Slot& v)
 // Heading of the car: its forward vector flattened to the ground and normalised.
 // Read `c->body` in each statement from a Car* local (one CarBody* local changes the register chain).
 // History: analysis/history/unk_49b8e0.md
-void AIDriver::FUN_0049bfa0()
+void AIDriver::UpdateForward()
 {
     Car* c = player->car;
-    forward.x = c->body->forward[0];
+    forward.x = c->body->rot.m[8];
     forward.y = 0;
-    forward.z = c->body->forward[2];
+    forward.z = c->body->rot.m[10];
     Normalize(forward);
 }
 
 // FUNCTION: RALLYTROPHY 0x49c020
-void AIDriver::FUN_0049c020(float dt, int local)
+void AIDriver::Update(float dt, int local)
 {
-    unk118 = dt;
-    FUN_0049bf50();
-    if (player->unk1a7c == -1) {
-        FUN_0049d560(1);
+    lastDt = dt;
+    ClearTick();
+    if (player->segmentIndex == -1) {
+        FindNearestSegment(1);
     } else {
-        FUN_0049d560(0);
+        FindNearestSegment(0);
     }
-    FUN_0049bfa0();
+    UpdateForward();
     if (!local) {
-        FUN_0049f7d0();
+        UpdateWander();
         if (unk114) {
             int time = DAT_00501450->m_time;
             if (time > 10000) {
@@ -225,25 +226,25 @@ void AIDriver::FUN_0049c020(float dt, int local)
                 unk11c = time * 0.0001f;
             }
         }
-        float steer = FUN_0049c100();
-        FUN_0049fee0();
-        FUN_0049f400();
+        float steer = ComputeSteer();
+        CheckObstacles();
+        UpdateTractionLimits();
         FUN_0049e3d0();
         FUN_0049d060();
-        FUN_0049d480(steer);
-        FUN_0049d4b0();
-        FUN_0049f1e0();
+        SetCarSteering(steer);
+        SetCarPedals();
+        UpdateStuck();
         return;
     }
-    FUN_0049c130();
+    UpdatePathTarget();
 }
 
 // FUNCTION: RALLYTROPHY 0x49c100
-float AIDriver::FUN_0049c100()
+float AIDriver::ComputeSteer()
 {
-    float target = FUN_0049c130();
+    float target = UpdatePathTarget();
     FUN_0049d970();
-    return FUN_0049d950(target);
+    return ProportionalSteer(target);
 }
 
 // original: FUN_004a7f30 is Vec3Slot::Spline (a Catmull-Rom spline through p1..p2 with x,y,z = t, t^2, t^3).
@@ -278,43 +279,46 @@ struct AiSpline : Vec3Slot {
 // were NOT merged (they change the float summation order: y + (x + z) -> (x + y) + z), so the old chained sums stay: 3838 bytes,
 // 3151 differing, insdiff --norm 288 -> 234 by the merger's count (224 with the reordered sums).
 // 2026-12-14 (iteration 149, rung 3b, ~40 compiles): steered variant (saved as scratch/steered_v3.cpp, NOT kept: one-use temps) gets insdiff --norm 539 -> 502, size 3838 -> 3856, differing 3151 -> 3060: `double la = X.Length(); double lb = NLEN(nearest); t = la / lb;` in the three arms (reproduces the original's `fxch st(1); fdiv st,st(1)` instead of fdivr, 539 -> 517) and a double t^2 in the arms' AiSpline::Set (`double tt = t*t; y = tt; z = t * tt`: original's `fld t; fmul st,st(1)` for z, 517 -> 502; the shared Set cannot change, 0x49e3d0 gets worse). No gain: `C.y = D.y =` chain 542, double z0 zero holder (842+), double dA/dB in any form (501-518), dC local, inline-sqrt dA/dB in x,y,z / x,z,y term orders, il1 as a one-expression `1.0 / sqrt(..)` (543-555), unk134.x/y/z through SetD in the arms 530. Left: zero held in st(0) from C.y through the arms, dA dup + fcomp st(1), unk134 stores through ecx, tail n/P slot sharing.
+// 2026-12-14 (iteration 156, rung 3b, ~34 compiles): AiSpline::SetD (t^2 held as a double across the y and z stores, as in 0x49e3d0) in the six arm sites, `double pz = P.z` for lp, `double qy, qz` for the Q norm, `double dA`, d1s/d2s summed z, y, x (n.y is 0 there, so the value is unchanged; the original loads the y term second): size 3838 -> 3872 (orig 3877), differing bytes 3151 -> 3174, insdiff --norm lines (match.py then insdiff, +/- count) 236 -> 214. No gain: NLEND unrounded divisor (268), tail Vec3Slot alias for unk140 (size 3857/3835, insdiff 212/230), Q built inside the if (330), one-expression qs (233), unrounded sqrt for iq (239), double dB (229), double t (590), unk78 operand swap (same), chained unk18 = d1 (same). Left: la/lb fxch+fdiv (needs a one-use double temp), zero held on the FPU stack from C.y, unk140 via ebx, ebp zero register, P/Q slot sharing.
+// 2026-12-14 merge review: kept SetD (t^2 used by two stores, as `double width` in 0x49e3d0), double dA (two compares) and the z,y,x d1s/d2s order (the original loads the y term second). Dropped the one-use `double pz` / `double qy, qz` widening copies (steering: 3872 bytes / 3174 / 214 lines, saved as leads/aidriver_49c130_doublecopies_3872.cpp). Kept state: 3838 -> 3850 of 3877, 3151 -> 2728 differing, insdiff 236 -> 217.
+// 2026-12-14 (iteration 159) re-review: SetD reverted. In 0x49e3d0 the original's spline stores are exactly the plain Set sequence (SetD there makes every site worse), so the original had one Set; a double twin used only here is a context steer, not the source. Without SetD: 3838 bytes, 3153 differing, insdiff 221 (double dA and the z,y,x sums kept).
 #define POS ((Vec3*)&((CarBodyV*)car->body)->position)
 // original sums |nearest|^2 as (x*x + z*z) + y*y
 #define NLEN(v) ((float)sqrt(((v).x * (v).x + (v).z * (v).z) + (v).y * (v).y))
-float AIDriver::FUN_0049c130()
+float AIDriver::UpdatePathTarget()
 {
     Vec3 nearest;
-    unk28 = 0;
+    segmentPos = 0;
     unk14c.y = 0;
     unk140.y = 0;
     Car* car = player->car;
-    AiPath* path = player->FUN_00491e10();
-    int index = player->unk1a7c;
+    AiPath* path = player->GetAiPath();
+    int index = player->segmentIndex;
     AiSegment* seg = path->At(index);
     AiSegment* next = path->At(index + 1);
     AiSegment* prev = path->At(index - 1);
-    unk180 = seg;
+    curSegment = seg;
 
-    Vec3 A; A.x = seg->unk28[0].x - seg->a->x; A.z = seg->unk28[0].z - seg->a->z; A.y = 0;
+    Vec3 A; A.x = seg->control[0].x - seg->a->x; A.z = seg->control[0].z - seg->a->z; A.y = 0;
     float len0 = (float)sqrt(A.z * A.z + A.x * A.x);
     FUN_004b3dd0(POS, (Vec3*)seg->a, &A, &nearest);
     SubV(&nearest, POS, &A);
     A.y = 0;
-    Vec3 B; B.x = seg->unk28[1].x - seg->unk28[0].x; B.z = seg->unk28[1].z - seg->unk28[0].z; B.y = 0;
+    Vec3 B; B.x = seg->control[1].x - seg->control[0].x; B.z = seg->control[1].z - seg->control[0].z; B.y = 0;
     float len1 = (float)sqrt(B.z * B.z + B.x * B.x);
-    FUN_004b3dd0(POS, (Vec3*)(&seg->unk28[0]), &B, &nearest);
+    FUN_004b3dd0(POS, (Vec3*)(&seg->control[0]), &B, &nearest);
     SubV(&nearest, POS, &B);
     B.y = 0;
-    Vec3 C; C.x = seg->b->x - seg->unk28[1].x; C.z = seg->b->z - seg->unk28[1].z; C.y = 0;
+    Vec3 C; C.x = seg->b->x - seg->control[1].x; C.z = seg->b->z - seg->control[1].z; C.y = 0;
     float len2 = (float)sqrt(C.z * C.z + C.x * C.x);
-    FUN_004b3dd0(POS, (Vec3*)(&seg->unk28[1]), &C, &nearest);
+    FUN_004b3dd0(POS, (Vec3*)(&seg->control[1]), &C, &nearest);
     SubV(&nearest, POS, &C);
     C.y = DAT_004e134c;
-    Vec3 D; D.x = next->unk28[0].x - seg->b->x; D.z = next->unk28[0].z - seg->b->z; D.y = DAT_004e134c;
+    Vec3 D; D.x = next->control[0].x - seg->b->x; D.z = next->control[0].z - seg->b->z; D.y = DAT_004e134c;
     float len3 = (float)sqrt(D.z * D.z + D.x * D.x);
     float total = len2 + len1 + len0;
 
-    float dA = A.Length();
+    double dA = A.Length();
     float dB = B.Length();
     float t;
     if (dA < dB && (float)sqrt(C.z * C.z + C.x * C.x) > dA) {
@@ -325,28 +329,28 @@ float AIDriver::FUN_0049c130()
         A += *POS;
         A -= *(Vec3*)seg->a;
         A.y = 0;
-        SubV((&seg->unk28[0]), seg->a, &nearest);
+        SubV((&seg->control[0]), seg->a, &nearest);
         t = A.Length() / NLEN(nearest);
         unkc4 = (int)t;
         unk134.x = t;
-        unk28 = t * len0 / total;
+        segmentPos = t * len0 / total;
         unk134.y = t * t;
         unk134.z = t * t * t;
-        unk7c = unk134.Spline(prev->unk44, seg->a->unk2c, seg->unk40, seg->unk44);
-        unk140.x = unk134.Spline(prev->unk28[1].x, seg->a->x, seg->unk28[0].x, seg->unk28[1].x);
-        unk140.z = unk134.Spline(prev->unk28[1].z, seg->a->z, seg->unk28[0].z, seg->unk28[1].z);
+        pathOffset = unk134.Spline(prev->offsetControl1, seg->a->offset, seg->offsetControl0, seg->offsetControl1);
+        unk140.x = unk134.Spline(prev->control[1].x, seg->a->x, seg->control[0].x, seg->control[1].x);
+        unk140.z = unk134.Spline(prev->control[1].z, seg->a->z, seg->control[0].z, seg->control[1].z);
         float t2 = t + inv0;
         if (t2 <= DAT_004e1348) {
             ((AiSpline*)&unk134)->Set(t2);
-            unk14c.x = unk134.Spline(prev->unk28[1].x, seg->a->x, seg->unk28[0].x, seg->unk28[1].x);
-            unk14c.z = unk134.Spline(prev->unk28[1].z, seg->a->z, seg->unk28[0].z, seg->unk28[1].z);
+            unk14c.x = unk134.Spline(prev->control[1].x, seg->a->x, seg->control[0].x, seg->control[1].x);
+            unk14c.z = unk134.Spline(prev->control[1].z, seg->a->z, seg->control[0].z, seg->control[1].z);
         } else {
             float t3 = t2 - DAT_004e1348;
             t3 = t3 * len0;
             t3 = t3 * inv1;
             ((AiSpline*)&unk134)->Set(t3);
-            unk14c.x = unk134.Spline(seg->a->x, seg->unk28[0].x, seg->unk28[1].x, seg->b->x);
-            unk14c.z = unk134.Spline(seg->a->z, seg->unk28[0].z, seg->unk28[1].z, seg->b->z);
+            unk14c.x = unk134.Spline(seg->a->x, seg->control[0].x, seg->control[1].x, seg->b->x);
+            unk14c.z = unk134.Spline(seg->a->z, seg->control[0].z, seg->control[1].z, seg->b->z);
         }
     } else if ((float)sqrt(C.z * C.z + C.x * C.x) > dB) {
         // Nearest to the middle edge.
@@ -354,30 +358,30 @@ float AIDriver::FUN_0049c130()
         float inv1 = DAT_00500cfc / len1;
         float inv2 = DAT_00500cfc / len2;
         B += *POS;
-        B -= *(Vec3*)(&seg->unk28[0]);
+        B -= *(Vec3*)(&seg->control[0]);
         B.y = 0;
-        SubV((&seg->unk28[1]), (&seg->unk28[0]), &nearest);
+        SubV((&seg->control[1]), (&seg->control[0]), &nearest);
         t = B.Length() / NLEN(nearest);
         unkc4 = (int)t;
         unk134.x = t;
-        unk28 = (t * len1 + len0) / total;
+        segmentPos = (t * len1 + len0) / total;
         unk134.y = t * t;
         unk134.z = t * t * t;
-        unk7c = unk134.Spline(seg->a->unk2c, seg->unk40, seg->unk44, seg->b->unk2c);
-        unk140.x = unk134.Spline(seg->a->x, seg->unk28[0].x, seg->unk28[1].x, seg->b->x);
-        unk140.z = unk134.Spline(seg->a->z, seg->unk28[0].z, seg->unk28[1].z, seg->b->z);
+        pathOffset = unk134.Spline(seg->a->offset, seg->offsetControl0, seg->offsetControl1, seg->b->offset);
+        unk140.x = unk134.Spline(seg->a->x, seg->control[0].x, seg->control[1].x, seg->b->x);
+        unk140.z = unk134.Spline(seg->a->z, seg->control[0].z, seg->control[1].z, seg->b->z);
         float t2 = t + inv1;
         if (t2 <= DAT_004e1348) {
             ((AiSpline*)&unk134)->Set(t2);
-            unk14c.x = unk134.Spline(seg->a->x, seg->unk28[0].x, seg->unk28[1].x, seg->b->x);
-            unk14c.z = unk134.Spline(seg->a->z, seg->unk28[0].z, seg->unk28[1].z, seg->b->z);
+            unk14c.x = unk134.Spline(seg->a->x, seg->control[0].x, seg->control[1].x, seg->b->x);
+            unk14c.z = unk134.Spline(seg->a->z, seg->control[0].z, seg->control[1].z, seg->b->z);
         } else {
             float t3 = t2 - DAT_004e1348;
             t3 = t3 * len1;
             t3 = t3 * inv2;
             ((AiSpline*)&unk134)->Set(t3);
-            unk14c.x = unk134.Spline(seg->unk28[0].x, seg->unk28[1].x, seg->b->x, next->unk28[0].x);
-            unk14c.z = unk134.Spline(seg->unk28[0].z, seg->unk28[1].z, seg->b->z, next->unk28[0].z);
+            unk14c.x = unk134.Spline(seg->control[0].x, seg->control[1].x, seg->b->x, next->control[0].x);
+            unk14c.z = unk134.Spline(seg->control[0].z, seg->control[1].z, seg->b->z, next->control[0].z);
         }
     } else {
         // Nearest to the last edge (second corner point to node b).
@@ -385,36 +389,36 @@ float AIDriver::FUN_0049c130()
         float inv2 = DAT_00500cfc / len2;
         float inv3 = DAT_00500cfc / len3;
         C += *POS;
-        C -= *(Vec3*)(&seg->unk28[1]);
+        C -= *(Vec3*)(&seg->control[1]);
         C.y = DAT_004e134c;
-        SubV(seg->b, (&seg->unk28[1]), &nearest);
+        SubV(seg->b, (&seg->control[1]), &nearest);
         t = C.Length() / NLEN(nearest);
         unkc4 = (int)t;
         unk134.x = t;
-        unk28 = (t * len2 + len1 + len0) / total;
+        segmentPos = (t * len2 + len1 + len0) / total;
         unk134.y = t * t;
         unk134.z = t * t * t;
-        unk7c = unk134.Spline(seg->unk40, seg->unk44, seg->b->unk2c, next->unk40);
-        unk140.x = unk134.Spline(seg->unk28[0].x, seg->unk28[1].x, seg->b->x, next->unk28[0].x);
-        unk140.z = unk134.Spline(seg->unk28[0].z, seg->unk28[1].z, seg->b->z, next->unk28[0].z);
+        pathOffset = unk134.Spline(seg->offsetControl0, seg->offsetControl1, seg->b->offset, next->offsetControl0);
+        unk140.x = unk134.Spline(seg->control[0].x, seg->control[1].x, seg->b->x, next->control[0].x);
+        unk140.z = unk134.Spline(seg->control[0].z, seg->control[1].z, seg->b->z, next->control[0].z);
         float t2 = t + inv2;
         if (t2 <= DAT_004e1348) {
             ((AiSpline*)&unk134)->Set(t2);
-            unk14c.x = unk134.Spline(seg->unk28[0].x, seg->unk28[1].x, seg->b->x, next->unk28[0].x);
-            unk14c.z = unk134.Spline(seg->unk28[0].z, seg->unk28[1].z, seg->b->z, next->unk28[0].z);
+            unk14c.x = unk134.Spline(seg->control[0].x, seg->control[1].x, seg->b->x, next->control[0].x);
+            unk14c.z = unk134.Spline(seg->control[0].z, seg->control[1].z, seg->b->z, next->control[0].z);
         } else {
             float t3 = t2 - DAT_004e1348;
             t3 = t3 * len2;
             t3 = t3 * inv3;
             ((AiSpline*)&unk134)->Set(t3);
-            unk14c.x = unk134.Spline(seg->unk28[1].x, seg->b->x, next->unk28[0].x, next->unk28[1].x);
-            unk14c.z = unk134.Spline(seg->unk28[1].z, seg->b->z, next->unk28[0].z, next->unk28[1].z);
+            unk14c.x = unk134.Spline(seg->control[1].x, seg->b->x, next->control[0].x, next->control[1].x);
+            unk14c.z = unk134.Spline(seg->control[1].z, seg->b->z, next->control[0].z, next->control[1].z);
         }
     }
 
     // Direction from the target point to the look-ahead point, and the track width at the car.
     SetV(*(Vec3*)&unk54, *(ScenePoint*)&unk14c - *(ScenePoint*)&unk140);
-    float w = (DAT_004e1348 - unk28) * seg->a->unk24 + seg->b->unk24 * unk28;
+    float w = (DAT_004e1348 - segmentPos) * seg->a->width + seg->b->width * segmentPos;
     unk20 = w;
     ScenePoint flat;
     ScenePoint n;
@@ -434,9 +438,9 @@ float AIDriver::FUN_0049c130()
     n.z += unk140.z;
     n.x -= flat.x;
     n.z -= flat.z;
-    float d1s = n.z * n.z; d1s = n.x * n.x + d1s; d1s = n.y * n.y + d1s;
+    float d1s = n.z * n.z; d1s = n.y * n.y + d1s; d1s = n.x * n.x + d1s;
     float d1 = (float)sqrt(d1s);
-    unk18 = d1;
+    leftEdgeDist = d1;
     n.x = unk54.z; n.y = 0; n.z = -unk54.x;
     double s2 = sqrt(n.x * n.x + n.z * n.z); float il2 = DAT_004e1348 / s2; // unrounded sqrt stays on the FPU stack
     n.x *= il2;
@@ -450,9 +454,9 @@ float AIDriver::FUN_0049c130()
     n.z += unk140.z;
     n.x -= flat.x;
     n.z -= flat.z;
-    float d2s = n.z * n.z; d2s = n.x * n.x + d2s; d2s = n.y * n.y + d2s;
+    float d2s = n.z * n.z; d2s = n.y * n.y + d2s; d2s = n.x * n.x + d2s;
     float d2 = (float)sqrt(d2s);
-    unk1c = d2;
+    rightEdgeDist = d2;
     float w2 = w + w;
     if (d2 > w2 || d1 > w2) {
         unk16c = 1;
@@ -460,9 +464,9 @@ float AIDriver::FUN_0049c130()
         unk16c = 0;
     }
     if (d2 > w2) {
-        unk18 = -d1;
+        leftEdgeDist = -d1;
     } else if (d1 > w2) {
-        unk1c = -d2;
+        rightEdgeDist = -d2;
     }
 
     PV P;
@@ -478,7 +482,7 @@ float AIDriver::FUN_0049c130()
     // original keeps the n.y (= 0) term
     float rs = n.z * forward.z; rs = n.y * forward.y + rs; rs = n.x * forward.x + rs;
     float result = -rs;
-    unk78 = unk7c;
+    unk78 = pathOffset;
     unk3c.x = n.x * unk78 + unk140.x;
     unk3c.z = n.z * unk78 + unk140.z;
 
@@ -508,7 +512,7 @@ float AIDriver::FUN_0049c130()
         SubV(&unk3c, POS, &diff);
         diff.y = 0;
         float v = (rand() % 3000) * 0.00033333333f + 2.0f;
-        if (unk18 < unk1c) {
+        if (leftEdgeDist < rightEdgeDist) {
             v = -v;
         }
         unk88 = v;
@@ -541,8 +545,8 @@ struct CarBodyVelocity {
 // History: analysis/history/unk_49b8e0.md
 void AIDriver::FUN_0049d060()
 {
-    AiPath* path = player->FUN_00491e10();
-    int idx = player->unk1a7c;
+    AiPath* path = player->GetAiPath();
+    int idx = player->segmentIndex;
     AiSegment* seg = path->At(idx);
     Car* car = player->car;
     Vec3 vel;
@@ -595,7 +599,7 @@ void AIDriver::FUN_0049d060()
     if (curve < 0.0f) {
         curve = -curve;
     }
-    if (curve > 70.0f && unk180 != last) {
+    if (curve > 70.0f && curSegment != last) {
         if (vel.Length() > 10.0f) {
             throttle = 0;
             brake = 1.0f;
@@ -631,34 +635,34 @@ void AIDriver::FUN_0049d060()
 }
 
 // FUNCTION: RALLYTROPHY 0x49d480
-void AIDriver::FUN_0049d480(float steer)
+void AIDriver::SetCarSteering(float steer)
 {
-    float value = FUN_0049d510(steer);
+    float value = SteerToAxis(steer);
     Car* car = player->car;
-    *(float*)&car->unk134c = value;
-    car->unk1350 = 1;
+    car->steerAnalog = value;
+    car->analog = 1;
 }
 
 // FUNCTION: RALLYTROPHY 0x49d4b0
-void AIDriver::FUN_0049d4b0()
+void AIDriver::SetCarPedals()
 {
     Car* car = player->car;
     if (throttle > 1.0f) {
         throttle = 1.0f;
     }
     float t = throttle;
-    car->unk1338 = t;
+    car->throttle = t;
     if (brake > 1.0f) {
         brake = 1.0f;
     }
-    car->FUN_0045da60(brake);
+    car->SetBrake(brake);
 }
 
 // FUNCTION: RALLYTROPHY 0x49d510
-float AIDriver::FUN_0049d510(float steer)
+float AIDriver::SteerToAxis(float steer)
 {
     Car* car = player->car;
-    float value = steer / ((car->unk1c + car->unk18) * 0.5f);
+    float value = steer / ((car->lockRight + car->lockLeft) * 0.5f);
     if (value < -1.0f) {
         return -1.0f;
     }
@@ -672,16 +676,16 @@ float AIDriver::FUN_0049d510(float steer)
 // Finds the path segment closest to the car; stores its index in Player::unk1a7c; `full`: all, else next 5+prev.
 // Every path funnels into one trailing `unk1a7c = bestIndex`; VC6 clones that store per exit as the original.
 // History: analysis/history/unk_49b8e0.md
-void AIDriver::FUN_0049d560(int full)
+void AIDriver::FindNearestSegment(int full)
 {
     Car* car = player->car;
     float best = 10000.0f;
     int bestIndex = -1;
-    AiPath* path = player->FUN_00491e10();
+    AiPath* path = player->GetAiPath();
     Vec3 pos = ((CarBodyV*)car->body)->position;
     if (!full) {
         for (int i = 0; i < 5; i++) {
-            unsigned index = player->unk1a7c + i;
+            unsigned index = player->segmentIndex + i;
             if (index >= path->m_segments.size()) {
                 index -= path->m_segments.size();
             }
@@ -691,7 +695,7 @@ void AIDriver::FUN_0049d560(int full)
                 bestIndex = index;
             }
         }
-        int previous = player->unk1a7c - 1;
+        int previous = player->segmentIndex - 1;
         if (previous < 0) {
             previous += path->m_segments.size();
         }
@@ -699,15 +703,15 @@ void AIDriver::FUN_0049d560(int full)
             bestIndex = previous;
         }
     } else {
-        for (unsigned i = 0; i < player->FUN_00491e10()->m_segments.size(); i++) {
-            float d = FUN_0049d720(&pos, player->FUN_00491e10()->m_segments[i]);
+        for (unsigned i = 0; i < player->GetAiPath()->m_segments.size(); i++) {
+            float d = FUN_0049d720(&pos, player->GetAiPath()->m_segments[i]);
             if (d < best) {
                 best = d;
                 bestIndex = i;
             }
         }
     }
-    player->unk1a7c = bestIndex;
+    player->segmentIndex = bestIndex;
 }
 
 // FUNCTION: RALLYTROPHY 0x49d720
@@ -721,18 +725,18 @@ float AIDriver::FUN_0049d720(Vec3* point, AiSegment* seg)
 {
     ScenePoint dir;
     ScenePoint nearest;
-    dir = *(ScenePoint*)&seg->unk28[0] - *(ScenePoint*)seg->a;
+    dir = *(ScenePoint*)&seg->control[0] - *(ScenePoint*)seg->a;
     FUN_004b3dd0(point, (Vec3*)seg->a, (Vec3*)&dir, (Vec3*)&nearest);
     dir = *(ScenePoint*)point - nearest;
     float best = ((Vec3*)&dir)->Length();
-    dir = *(ScenePoint*)&seg->unk28[1] - *(ScenePoint*)&seg->unk28[0];
-    FUN_004b3dd0(point, (Vec3*)&seg->unk28[0], (Vec3*)&dir, (Vec3*)&nearest);
+    dir = *(ScenePoint*)&seg->control[1] - *(ScenePoint*)&seg->control[0];
+    FUN_004b3dd0(point, (Vec3*)&seg->control[0], (Vec3*)&dir, (Vec3*)&nearest);
     dir = *(ScenePoint*)point - nearest;
     if (((Vec3*)&dir)->Length() < best) {
         best = ((Vec3*)&dir)->Length();
     }
-    dir = *(ScenePoint*)seg->b - *(ScenePoint*)&seg->unk28[1];
-    FUN_004b3dd0(point, (Vec3*)&seg->unk28[1], (Vec3*)&dir, (Vec3*)&nearest);
+    dir = *(ScenePoint*)seg->b - *(ScenePoint*)&seg->control[1];
+    FUN_004b3dd0(point, (Vec3*)&seg->control[1], (Vec3*)&dir, (Vec3*)&nearest);
     dir = *(ScenePoint*)point - nearest;
     if (((Vec3*)&dir)->Length() < best) {
         best = ((Vec3*)&dir)->Length();
@@ -741,9 +745,9 @@ float AIDriver::FUN_0049d720(Vec3* point, AiSegment* seg)
 }
 
 // FUNCTION: RALLYTROPHY 0x49d950
-float AIDriver::FUN_0049d950(float unused)
+float AIDriver::ProportionalSteer(float unused)
 {
-    return (skill[2] + tuning[3]) * (unk110 - unk34) * unk124;
+    return (skill[2] + tuning[3]) * (unk110 - steerOffset) * unk124;
 }
 
 __forceinline static void CopyXZ(Vec3& d, const Vec3& s) { d.x = s.x; d.z = s.z; }
@@ -765,8 +769,13 @@ extern float DAT_004e1348, DAT_004e27c0;
 // 2026-12-09 (Opus, from 0x49e3d0): `sideways.y = inv2 * sideways.y` keeps the sideways.y*forward.y term (a component scaled after its zero store is folded only after constant propagation, so it is stored as 0 but not known as 0): 2580 -> 2596 bytes, 1855 -> 1847 differing, insdiff 247 -> 245. The dir/dir2 y*y terms after the loop are a different case (no scale between the zero and the use; not solved).
 // 2026-12-09 (iteration 119, rung 3b, Sonnet, ~68 compiles): 2596 -> 2612 bytes (orig 2631), differing 1847 -> 1309, insdiff --norm 245 -> 100 lines. Register-candidate lever: the original keeps `index` (and path, phase, k1, acc) in memory with ebx free, so the `&seg->unk28[n]` lea is CSE'd into ebx in both dir/dir2 switches and the loop (the single dir2 tail merge and 19+ bytes of size gap); ours gave ebx to `index`. At(owner->unk1a7c) / At(owner->unk1a7c + 1) read the member instead of a local (as 0x49e3d0 does) and `int index = owner->unk1a7c` is a second read right before `phase` (the original stores index there, after the car loads): index is no longer a register candidate. `int k1 = index + 1` after the dir.y/dir2.y zero stores (the original stores k1 after them). Tried without gain: seg2 = At(k1 + 1) (path takes ebx, 2616/554), dir2 declared before pts/at the top (slot layout does not follow declaration order; frame 0xe0 vs 0xe8, dir2 after acc instead of before pts), chained dir2.y = dir.y = 0, AiVec3 dir/dir2 with LengthXZY(), pointer/reference reads of dir for the sums, vel2 assignment permutations (5), look declared before vel/vel2/body, lateral/sideways double temps (lx/lz/sz, 6 forms), unk80/unk11c operand swaps (canonicalised), the unk48->sideways copy forms (z int copy, x = unk48.x - pos.x: 2596/113), t as `double over`/two-step (b: 1284 bytes, 2620, one dead copy instead of the original's two). Leads: (1) the y*y terms of sl and len2 (original keeps all three products; ours folds them once dir.y = 0 is stored): `*(int*)&dir.y = 0` keeps them (2608 bytes) but VC6 then shares one `xor ecx,ecx` for the int zeros (original: separate immediates) and the frame/order gets worse (1668 bytes, 462 lines), so it is not kept; (2) the else arm of u: `double segLenD = segLen; u2 = (u - 1.0f) * segLenD` reproduces the original's `fld segLen; fxch; fsub 1.0; fmul st,st(1); fxch; fstp st(0)` (insdiff 100 -> 86, 2620 bytes, 1323) but is a steering duplicate, so not kept; (3) frame: original dir2 sits right after index (before pts) and the frame is 8 bytes larger.
 // 2026-12-13 (iteration 137, rung 3b, ~8 compiles): unchanged 2612 / 1309 / insdiff --norm 100. Tried without gain: dir/dir2 declaration order, index/phase order, spare 8-byte locals before pts or after w (dropped as unused, no frame change), sl as one expression x,z,y (179 insns raw, same bytes), seg2 = At(index + 2) moved after segLen (2620 bytes, worse). Left: unchanged leads (y*y terms of sl/len2 folded, frame 8 bytes, k1 in memory).
+// 2026-12-14 (iteration 146, rung 3b, ~35 compiles): vel2 = struct copy of body->velocity (`*(Vec3*)&body->vel`, int moves like the original), fwd kept as x,z,y member stores (a struct copy of fwd is worse: x,y,z order): insdiff --norm 100 -> 94, differing 1309 -> 1287, size 2612 unchanged; everything before the sl sum now matches. Tried without gain: vel2/fwd/vel ctor forms (2576-2604 bytes, 227+ lines), do-while loop shape (identical), unkd4 = AsSlot(operator- result) Vec3Slot struct assign (89 lines but 2608 bytes, 1289 differing, extra lea base for the stores; unkc8/unk60 the same way worse), sl as float segLen only (101), sideways = unk48 struct copies (102-108), lateral store order, unk48.y late, unk28/seg2/k1 placement, spline t store order (no change). Left: y*y terms of sl/len2 (the same fold also keeps dir2 below pts/w in the frame), sl dups before t.
+// Merge review 2026-12-14 (iteration 146): `Vec3 vel2 = *(Vec3*)&body->vel;` kept as the file's existing float[3]-as-Vec3 view idiom (26 such casts here); the clean fix is typing CarBody::velocity as a 3-float struct in the shared headers (about 30 uses, not done).
 // 2026-12-14 (iteration 146, rung 3b, ~35 compiles): vel2 = struct copy of body->velocity (`*(Vec3*)body->velocity`, int moves like the original), fwd kept as x,z,y member stores (a struct copy of fwd is worse: x,y,z order): insdiff --norm 100 -> 94, differing 1309 -> 1287, size 2612 unchanged; everything before the sl sum now matches. Tried without gain: vel2/fwd/vel ctor forms (2576-2604 bytes, 227+ lines), do-while loop shape (identical), unkd4 = AsSlot(operator- result) Vec3Slot struct assign (89 lines but 2608 bytes, 1289 differing, extra lea base for the stores; unkc8/unk60 the same way worse), sl as float segLen only (101), sideways = unk48 struct copies (102-108), lateral store order, unk48.y late, unk28/seg2/k1 placement, spline t store order (no change). Left: y*y terms of sl/len2 (the same fold also keeps dir2 below pts/w in the frame), sl dups before t.
 // Merge review 2026-12-14 (iteration 146): `Vec3 vel2 = *(Vec3*)body->velocity;` kept as the file's existing float[3]-as-Vec3 view idiom (26 such casts here); the clean fix is typing CarBody::velocity as a 3-float struct in the shared headers (about 30 uses, not done).
+// 2026-12-14 (iteration 179): the two lines above refer to the CarBody `velocity` float[3] used through casts; since the single CarBody definition (include/unk_41b9e0.h) the member is typed (`vel`), the code was edited accordingly.
+// 2026-12-14 (iteration 155, rung 3b, ~34 compiles): u2 as one expression `(u - 1.0f) * segLen * f2` (same association): 2612 -> 2616 bytes (orig 2631), insdiff --norm 94 -> 92, differing 1287 -> 1319 (the 4-byte shift moves later code; the else arm now only differs in scheduling). Tried without gain: the join fold of the y*y terms is the whole size gap (-10 bytes each in sl and len2): it only breaks when ONE path stores y as an int (`*(int*)&dir.y = 0` in the loop alone keeps both sums, insdiff 99, but VC6 shares one `xor ecx,ecx` for the two int zeros where the original has immediates; volatile float, float*, forceinline ZeroY, zeros placed after acc/ls0, no zero on either path: all fold or worse); CopyXZ for the pre-loop dir2 (identical), lateral.z via double (identical), else-arm unk48.x operand orders/`m = unk80` first/pointer read (canonicalised or 123 lines), SetV in x,z,y order for unkc8 (identical), sideways.x = unk48.x - pos.x with z copied (2604/104: z stays on the FPU via fst, original int-copies it), `double segLen` (QWORD spill, 1881), (u-1)*(segLen*f2) (2620/1292/92, re-association), 1-3 initialised unused locals (lever s: no effect). Left: y*y terms, t dups (`fld st(0); fld st(1)`, fstp+fld before the compare), lateral.z fst vs fstp+fld, sideways z int copy, unkc8 store order x,z,y.
+// 2026-12-14 merge review: kept the one-expression u2 (same association as the two statements): size 2612 -> 2616 toward 2631, insdiff 94 -> 92; differing bytes 1287 -> 1319 only from the 4-byte shift. The loop-only int pun on dir.y/dir2.y (y*y terms back) is steering and was not kept.
 float AIDriver::FUN_0049d970()
 {
     Vec3Slot sideways;
@@ -776,22 +785,22 @@ float AIDriver::FUN_0049d970()
     unk140.y = 0;
     Vec2 pts[5];
     float w[4];
-    unk28 = 0;
+    segmentPos = 0;
     Player* owner = player;
     Car* car = owner->car;
-    AiPath* path = owner->FUN_00491e10();
-    AiSegment* seg = path->At(owner->unk1a7c);
-    AiSegment* next = path->At(owner->unk1a7c + 1);
+    AiPath* path = owner->GetAiPath();
+    AiSegment* seg = path->At(owner->segmentIndex);
+    AiSegment* next = path->At(owner->segmentIndex + 1);
     CarBody* body = car->body;
     Vec3 vel;
-    vel.x = body->velocity[0];
-    vel.z = body->velocity[2];
+    vel.x = body->vel.x;
+    vel.z = body->vel.z;
     vel.y = 0;
     Vec3 fwd;
-    fwd.x = body->forward[0];
-    fwd.z = body->forward[2];
-    fwd.y = body->forward[1];
-    Vec3 vel2 = *(Vec3*)body->velocity;
+    fwd.x = body->rot.m[8];
+    fwd.z = body->rot.m[10];
+    fwd.y = body->rot.m[9];
+    Vec3 vel2 = *(Vec3*)&body->vel;
     float look = 5.0f;
     if (vel2.Length() > DAT_004e134c) {
         look = (vel2.y * fwd.y + vel2.z * fwd.z + vel2.x * fwd.x) * DAT_00500d00 + DAT_004e1348;
@@ -804,22 +813,22 @@ float AIDriver::FUN_0049d970()
             look = 36.0f;
         }
     }
-    int index = owner->unk1a7c;
+    int index = owner->segmentIndex;
     int phase = unkc0;
     ScenePoint dir;
     ScenePoint dir2;
     switch (phase) {
     case 0:
-        dir = *(ScenePoint*)&seg->unk28[0] - *(ScenePoint*)seg->a;
-        dir2 = *(ScenePoint*)&seg->unk28[1] - *(ScenePoint*)&seg->unk28[0];
+        dir = *(ScenePoint*)&seg->control[0] - *(ScenePoint*)seg->a;
+        dir2 = *(ScenePoint*)&seg->control[1] - *(ScenePoint*)&seg->control[0];
         break;
     case 1:
-        dir = *(ScenePoint*)&seg->unk28[1] - *(ScenePoint*)&seg->unk28[0];
-        dir2 = *(ScenePoint*)seg->b - *(ScenePoint*)&seg->unk28[1];
+        dir = *(ScenePoint*)&seg->control[1] - *(ScenePoint*)&seg->control[0];
+        dir2 = *(ScenePoint*)seg->b - *(ScenePoint*)&seg->control[1];
         break;
     case 2:
-        dir = *(ScenePoint*)seg->b - *(ScenePoint*)&seg->unk28[1];
-        dir2 = *(ScenePoint*)&next->unk28[0] - *(ScenePoint*)seg->b;
+        dir = *(ScenePoint*)seg->b - *(ScenePoint*)&seg->control[1];
+        dir2 = *(ScenePoint*)&next->control[0] - *(ScenePoint*)seg->b;
         break;
     }
     dir.y = 0;
@@ -838,16 +847,16 @@ float AIDriver::FUN_0049d970()
         }
         switch (phase) {
         case 0:
-            dir = *(ScenePoint*)&seg->unk28[0] - *(ScenePoint*)seg->a;
-            CopyXZ(dir2, *(ScenePoint*)&seg->unk28[1] - *(ScenePoint*)&seg->unk28[0]);
+            dir = *(ScenePoint*)&seg->control[0] - *(ScenePoint*)seg->a;
+            CopyXZ(dir2, *(ScenePoint*)&seg->control[1] - *(ScenePoint*)&seg->control[0]);
             break;
         case 1:
-            dir = *(ScenePoint*)&seg->unk28[1] - *(ScenePoint*)&seg->unk28[0];
-            CopyXZ(dir2, *(ScenePoint*)seg->b - *(ScenePoint*)&seg->unk28[1]);
+            dir = *(ScenePoint*)&seg->control[1] - *(ScenePoint*)&seg->control[0];
+            CopyXZ(dir2, *(ScenePoint*)seg->b - *(ScenePoint*)&seg->control[1]);
             break;
         case 2:
-            dir = *(ScenePoint*)seg->b - *(ScenePoint*)&seg->unk28[1];
-            CopyXZ(dir2, *(ScenePoint*)&next->unk28[0] - *(ScenePoint*)seg->b);
+            dir = *(ScenePoint*)seg->b - *(ScenePoint*)&seg->control[1];
+            CopyXZ(dir2, *(ScenePoint*)&next->control[0] - *(ScenePoint*)seg->b);
             break;
         }
         dir.y = 0;
@@ -866,39 +875,39 @@ float AIDriver::FUN_0049d970()
     switch (phase) {
     case 0:
         pts[0].x = seg->a->x; pts[0].y = seg->a->z;
-        pts[1].x = seg->unk28[0].x; pts[1].y = seg->unk28[0].z;
-        pts[2].x = seg->unk28[1].x; pts[2].y = seg->unk28[1].z;
+        pts[1].x = seg->control[0].x; pts[1].y = seg->control[0].z;
+        pts[2].x = seg->control[1].x; pts[2].y = seg->control[1].z;
         pts[3].x = seg->b->x; pts[3].y = seg->b->z;
-        pts[4].x = next->unk28[0].x; pts[4].y = next->unk28[0].z;
-        w[0] = *(float*)&seg->a->unk2c; w[1] = *(float*)&seg->unk40;
-        w[2] = *(float*)&seg->unk44; w[3] = *(float*)&seg->b->unk2c;
+        pts[4].x = next->control[0].x; pts[4].y = next->control[0].z;
+        w[0] = *(float*)&seg->a->offset; w[1] = *(float*)&seg->offsetControl0;
+        w[2] = *(float*)&seg->offsetControl1; w[3] = *(float*)&seg->b->offset;
         break;
     case 1:
-        pts[0].x = seg->unk28[0].x; pts[0].y = seg->unk28[0].z;
-        pts[1].x = seg->unk28[1].x; pts[1].y = seg->unk28[1].z;
+        pts[0].x = seg->control[0].x; pts[0].y = seg->control[0].z;
+        pts[1].x = seg->control[1].x; pts[1].y = seg->control[1].z;
         pts[2].x = seg->b->x; pts[2].y = seg->b->z;
-        pts[3].x = next->unk28[0].x; pts[3].y = next->unk28[0].z;
-        pts[4].x = next->unk28[1].x; pts[4].y = next->unk28[1].z;
-        w[0] = *(float*)&seg->unk40; w[1] = *(float*)&seg->unk44;
-        w[2] = *(float*)&seg->b->unk2c; w[3] = *(float*)&next->unk40;
+        pts[3].x = next->control[0].x; pts[3].y = next->control[0].z;
+        pts[4].x = next->control[1].x; pts[4].y = next->control[1].z;
+        w[0] = *(float*)&seg->offsetControl0; w[1] = *(float*)&seg->offsetControl1;
+        w[2] = *(float*)&seg->b->offset; w[3] = *(float*)&next->offsetControl0;
         break;
     case 2:
-        pts[0].x = seg->unk28[1].x; pts[0].y = seg->unk28[1].z;
+        pts[0].x = seg->control[1].x; pts[0].y = seg->control[1].z;
         pts[1].x = seg->b->x; pts[1].y = seg->b->z;
-        pts[2].x = next->unk28[0].x; pts[2].y = next->unk28[0].z;
-        pts[3].x = next->unk28[1].x; pts[3].y = next->unk28[1].z;
+        pts[2].x = next->control[0].x; pts[2].y = next->control[0].z;
+        pts[3].x = next->control[1].x; pts[3].y = next->control[1].z;
         pts[4].x = next->b->x; pts[4].y = next->b->z;
-        w[0] = *(float*)&seg->unk44; w[1] = *(float*)&seg->b->unk2c;
-        w[2] = *(float*)&next->unk40; w[3] = *(float*)&next->unk44;
+        w[0] = *(float*)&seg->offsetControl1; w[1] = *(float*)&seg->b->offset;
+        w[2] = *(float*)&next->offsetControl0; w[3] = *(float*)&next->offsetControl1;
         break;
     case 3:
         pts[0].x = seg->b->x; pts[0].y = seg->b->z;
-        pts[1].x = next->unk28[0].x; pts[1].y = next->unk28[0].z;
-        pts[2].x = next->unk28[1].x; pts[2].y = next->unk28[1].z;
+        pts[1].x = next->control[0].x; pts[1].y = next->control[0].z;
+        pts[2].x = next->control[1].x; pts[2].y = next->control[1].z;
         pts[3].x = next->b->x; pts[3].y = next->b->z;
-        pts[4].x = seg2->unk28[0].x; pts[4].y = seg2->unk28[0].z;
-        w[0] = *(float*)&seg->b->unk2c; w[1] = *(float*)&next->unk40;
-        w[2] = *(float*)&next->unk44; w[3] = *(float*)&next->b->unk2c;
+        pts[4].x = seg2->control[0].x; pts[4].y = seg2->control[0].z;
+        w[0] = *(float*)&seg->b->offset; w[1] = *(float*)&next->offsetControl0;
+        w[2] = *(float*)&next->offsetControl1; w[3] = *(float*)&next->b->offset;
         break;
     }
     float f1 = (float)(DAT_00500cfc / sl);
@@ -909,7 +918,7 @@ float AIDriver::FUN_0049d970()
     PathSpline* spline = (PathSpline*)&unk134;
     spline->t2 = t * t;
     spline->t3 = t * t * t;
-    unk80 = spline->Eval(w[0], w[1], w[2], w[3]);
+    pathWidth = spline->Eval(w[0], w[1], w[2], w[3]);
     unk140.x = spline->Eval(pts[0].x, pts[1].x, pts[2].x, pts[3].x);
     unk140.z = spline->Eval(pts[0].y, pts[1].y, pts[2].y, pts[3].y);
     float u = t + f1;
@@ -920,15 +929,14 @@ float AIDriver::FUN_0049d970()
         unk14c.x = spline->Eval(pts[0].x, pts[1].x, pts[2].x, pts[3].x);
         unk14c.z = spline->Eval(pts[0].y, pts[1].y, pts[2].y, pts[3].y);
     } else {
-        float u2 = (u - 1.0f) * segLen;
-        u2 = u2 * f2;
+        float u2 = (u - 1.0f) * segLen * f2;
         spline->t = u2;
         spline->t2 = u2 * u2;
         spline->t3 = u2 * u2 * u2;
         unk14c.x = spline->Eval(pts[1].x, pts[2].x, pts[3].x, pts[4].x);
         unk14c.z = spline->Eval(pts[1].y, pts[2].y, pts[3].y, pts[4].y);
     }
-    unk24 = seg->a->unk24;
+    unk24 = seg->a->width;
     unkec = seg->unk14;
     SetV(*(Vec3*)&unk60, *(ScenePoint*)&unk14c - *(ScenePoint*)&unk140);
     // perpendicular of the path direction, normalised in the plane
@@ -942,11 +950,11 @@ float AIDriver::FUN_0049d970()
     lateral.z = inv * lateral.z;
     float m;
     if (unk114 != 0) {
-        m = (1.0f - unk11c) * unk88 + unk80 * unk11c;
+        m = (1.0f - unk11c) * unk88 + pathWidth * unk11c;
         unk48.x = m * lateral.x + unk140.x;
     } else {
-        unk48.x = unk80 * lateral.x + unk140.x;
-        m = unk80;
+        unk48.x = pathWidth * lateral.x + unk140.x;
+        m = pathWidth;
     }
     unk48.z = m * lateral.z + unk140.z;
     sideways.y = 0;
@@ -960,7 +968,7 @@ float AIDriver::FUN_0049d970()
     sideways.y = inv2 * sideways.y;
     sideways.z = inv2 * sideways.z;
     float u34 = sideways.y * forward.y; u34 = sideways.z * forward.z + u34; u34 = sideways.x * forward.x + u34;
-    unk34 = u34;
+    steerOffset = u34;
     SetV(*(Vec3*)&unkc8, *(ScenePoint*)&unk3c - *(ScenePoint*)&((CarBodyV*)player->car->body)->position);
     unkc8.y = 0;
     SetV(*(Vec3*)&unkd4, *(ScenePoint*)&unk140 - *(ScenePoint*)&((CarBodyV*)player->car->body)->position);
@@ -999,25 +1007,26 @@ struct AiVec3 : ScenePoint {
 // differing (was 1731), insdiff --norm 750 (the 86-line figure needs the temp: it re-pairs the three arms).
 // 2026-12-14 (iteration 148, rung 3b, ~30 compiles): 3573 -> 3590 bytes (orig 3592), 1667 -> 1523 differing, insdiff --norm 750 -> 725. Kept (natural): `double width` (the original holds it on the FPU for both arm stores: -141 differing) and the unk34 dot as an accumulated sum `u34 = n.y*fy; u34 = n.z*fz + u34; u34 = n.x*fx + u34` (the file's idiom; -3 bytes, -9 lines). No gain: double inv/kN/lenN/speed/k, kN without lenN, 1-4 initialised unused locals (lever s: 3584 bytes/1729 differing, worse), swapped operand spellings in the width/else arms (canonicalised), return forms (0.0f/gap.y/v2.y), total and unk24 term orders.
 // Merge review 2026-12-14 (iteration 148): kept `double width` only (the original keeps width on the FPU for both arm stores). The accumulated `float u34` for unk34 was NOT kept: a local only to swap operand order (steering while not exact).
+// 2026-12-14 (iteration 159, rung 3b, ~30 compiles): no kept change (3586 of 3592, 1526 differing, insdiff --norm 736). AiSpline::SetD at the nine sp.Set sites: all 3610/2252/810, t sites only 3596/2039/759, t2 arms only 3590/1957/764, else arms only 3590/2054/802 (the original's Set stores are already the plain Set instruction sequence: fld t; fmul t; fst y; fmul t; fstp z, only the scheduling of the next call's argument loads differs, so SetD is not the original shape here). unk34 term permutations (6) are canonicalised; accumulated float u34 3590/1523/727 (steering, not kept); unk80 operand swap / const float& / accumulated store in the else arm unchanged; unk80 in a one-use local m (z line only) 1519/732 (steering). Left: the speed-cap arm (original keeps k in st(0), final fld p.z; fmul st,st(1), pop after the merge; ours fmul consumes k + jmp: +4 bytes), arm tails.
 float AIDriver::FUN_0049e3d0()
 {
     AiVec3 n;
     AiVec3 side;
     ScenePoint p;
 #define sp (*(AiSpline*)&unk134)
-    unk28 = 0;
+    segmentPos = 0;
     Car* car = player->car;
-    AiPath* path = player->FUN_00491e10();
-    AiSegment* cur = path->At(player->unk1a7c);
-    AiSegment* next = path->At(player->unk1a7c + 1);
-    AiSegment* prev = path->At(player->unk1a7c - 1);
+    AiPath* path = player->GetAiPath();
+    AiSegment* cur = path->At(player->segmentIndex);
+    AiSegment* next = path->At(player->segmentIndex + 1);
+    AiSegment* prev = path->At(player->segmentIndex - 1);
 
     // Where the car will be in 1.43 seconds (horizontal speed capped at 15).
     CarBody* body = car->body;
-    p.x = body->velocity[0];
+    p.x = body->vel.x;
     float xx = p.x * p.x;
-    p.y = body->velocity[1];
-    p.z = body->velocity[2];
+    p.y = body->vel.y;
+    p.z = body->vel.z;
     p.y = 0;
     float speed = (float)sqrt(xx + p.z * p.z);
     if (speed > DAT_00500d08) {
@@ -1026,7 +1035,7 @@ float AIDriver::FUN_0049e3d0()
         p.y = p.y * k; // p.y is 0: VC6 folds the product after propagation, so it stores 0 but no longer knows p.y
         p.z = p.z * k;
     }
-    p = *(ScenePoint*)car->body->position + p * DAT_00500d00;
+    p = car->body->pos + p * DAT_00500d00;
     p.y = 0;
 
     // Advance while the next segment is closer than the current one.
@@ -1039,13 +1048,13 @@ float AIDriver::FUN_0049e3d0()
         if (dCur > dNext) {
             prev = cur;
             cur = next;
-            next = path->At(player->unk1a7c + i + 2);
+            next = path->At(player->segmentIndex + i + 2);
         }
         i++;
     } while (dCur > dNext);
 
-#define u0 ((Vec3*)&cur->unk28[0])
-#define u1 ((Vec3*)&cur->unk28[1])
+#define u0 ((Vec3*)&cur->control[0])
+#define u1 ((Vec3*)&cur->control[1])
 
     // The segment is three pieces: a -> u0, u0 -> u1, u1 -> b; find the n p on each.
     AiVec3 v0;
@@ -1075,8 +1084,8 @@ float AIDriver::FUN_0049e3d0()
 
     // Gap between this segment's end and the next segment's first corner.
     AiVec3 gap;
-    gap.x = ((Vec3*)&next->unk28[0])->x - ((Vec3*)cur->b)->x;
-    gap.z = ((Vec3*)&next->unk28[0])->z - ((Vec3*)cur->b)->z;
+    gap.x = ((Vec3*)&next->control[0])->x - ((Vec3*)cur->b)->x;
+    gap.z = ((Vec3*)&next->control[0])->z - ((Vec3*)cur->b)->z;
     gap.y = DAT_004e134c;
     float lenGap = gap.LengthXZ();
     float total = len2 + len1 + len0;
@@ -1095,14 +1104,14 @@ float AIDriver::FUN_0049e3d0()
         t /= n.LengthXZY();
         unk2c = t * len0 / total;
         sp.Set(t);
-        unk80 = sp.Spline(prev->unk44, cur->a->unk2c, cur->unk40, cur->unk44);
-        unk140.x = sp.Spline(prev->unk28[1].x, ((Vec3*)cur->a)->x, u0->x, u1->x);
-        unk140.z = sp.Spline(prev->unk28[1].z, ((Vec3*)cur->a)->z, u0->z, u1->z);
+        pathWidth = sp.Spline(prev->offsetControl1, cur->a->offset, cur->offsetControl0, cur->offsetControl1);
+        unk140.x = sp.Spline(prev->control[1].x, ((Vec3*)cur->a)->x, u0->x, u1->x);
+        unk140.z = sp.Spline(prev->control[1].z, ((Vec3*)cur->a)->z, u0->z, u1->z);
         float t2 = t + step0;
         if (t2 <= DAT_004e1348) {
             sp.Set(t2);
-            unk14c.x = sp.Spline(prev->unk28[1].x, ((Vec3*)cur->a)->x, u0->x, u1->x);
-            unk14c.z = sp.Spline(prev->unk28[1].z, ((Vec3*)cur->a)->z, u0->z, u1->z);
+            unk14c.x = sp.Spline(prev->control[1].x, ((Vec3*)cur->a)->x, u0->x, u1->x);
+            unk14c.z = sp.Spline(prev->control[1].z, ((Vec3*)cur->a)->z, u0->z, u1->z);
         } else {
             t2 = (t2 - DAT_004e1348) * len0; // original chains ((t2-1)*len)*step through one temp
             t2 = t2 * step1;
@@ -1124,7 +1133,7 @@ float AIDriver::FUN_0049e3d0()
         t /= n.LengthXZY();
         unk2c = (t * len1 + len0) / total;
         sp.Set(t);
-        unk80 = sp.Spline(cur->a->unk2c, cur->unk40, cur->unk44, cur->b->unk2c);
+        pathWidth = sp.Spline(cur->a->offset, cur->offsetControl0, cur->offsetControl1, cur->b->offset);
         unk140.x = sp.Spline(((Vec3*)cur->a)->x, u0->x, u1->x, ((Vec3*)cur->b)->x);
         unk140.z = sp.Spline(((Vec3*)cur->a)->z, u0->z, u1->z, ((Vec3*)cur->b)->z);
         float t2 = t + step1;
@@ -1136,8 +1145,8 @@ float AIDriver::FUN_0049e3d0()
             t2 = (t2 - DAT_004e1348) * len1; // original chains ((t2-1)*len)*step through one temp
             t2 = t2 * step2;
             sp.Set(t2);
-            unk14c.x = sp.Spline(u0->x, u1->x, ((Vec3*)cur->b)->x, ((Vec3*)&next->unk28[0])->x);
-            unk14c.z = sp.Spline(u0->z, u1->z, ((Vec3*)cur->b)->z, ((Vec3*)&next->unk28[0])->z);
+            unk14c.x = sp.Spline(u0->x, u1->x, ((Vec3*)cur->b)->x, ((Vec3*)&next->control[0])->x);
+            unk14c.z = sp.Spline(u0->z, u1->z, ((Vec3*)cur->b)->z, ((Vec3*)&next->control[0])->z);
         }
     } else {
         // Nearest to the last piece.
@@ -1153,26 +1162,26 @@ float AIDriver::FUN_0049e3d0()
         t /= n.LengthXZY();
         unk2c = (t * len2 + len1 + len0) / total;
         sp.Set(t);
-        unk80 = sp.Spline(cur->unk40, cur->unk44, cur->b->unk2c, next->unk40);
-        unk140.x = sp.Spline(u0->x, u1->x, ((Vec3*)cur->b)->x, ((Vec3*)&next->unk28[0])->x);
-        unk140.z = sp.Spline(u0->z, u1->z, ((Vec3*)cur->b)->z, ((Vec3*)&next->unk28[0])->z);
+        pathWidth = sp.Spline(cur->offsetControl0, cur->offsetControl1, cur->b->offset, next->offsetControl0);
+        unk140.x = sp.Spline(u0->x, u1->x, ((Vec3*)cur->b)->x, ((Vec3*)&next->control[0])->x);
+        unk140.z = sp.Spline(u0->z, u1->z, ((Vec3*)cur->b)->z, ((Vec3*)&next->control[0])->z);
         float t2 = t + step2;
         if (t2 <= DAT_004e1348) {
             sp.Set(t2);
-            unk14c.x = sp.Spline(u0->x, u1->x, ((Vec3*)cur->b)->x, ((Vec3*)&next->unk28[0])->x);
-            unk14c.z = sp.Spline(u0->z, u1->z, ((Vec3*)cur->b)->z, ((Vec3*)&next->unk28[0])->z);
+            unk14c.x = sp.Spline(u0->x, u1->x, ((Vec3*)cur->b)->x, ((Vec3*)&next->control[0])->x);
+            unk14c.z = sp.Spline(u0->z, u1->z, ((Vec3*)cur->b)->z, ((Vec3*)&next->control[0])->z);
         } else {
             t2 = (t2 - DAT_004e1348) * len2; // original chains ((t2-1)*len)*step through one temp
             t2 = t2 * stepGap;
             sp.Set(t2);
-            unk14c.x = sp.Spline(u1->x, ((Vec3*)cur->b)->x, ((Vec3*)&next->unk28[0])->x, next->unk28[1].x);
-            unk14c.z = sp.Spline(u1->z, ((Vec3*)cur->b)->z, ((Vec3*)&next->unk28[0])->z, next->unk28[1].z);
+            unk14c.x = sp.Spline(u1->x, ((Vec3*)cur->b)->x, ((Vec3*)&next->control[0])->x, next->control[1].x);
+            unk14c.z = sp.Spline(u1->z, ((Vec3*)cur->b)->z, ((Vec3*)&next->control[0])->z, next->control[1].z);
         unk14c.y = 0.0f;
         }
     }
 
     // Blend the node values and take the line direction.
-    unk24 = (DAT_004e1348 - unk2c) * cur->a->unk24 + cur->b->unk24 * unk2c;
+    unk24 = (DAT_004e1348 - unk2c) * cur->a->width + cur->b->width * unk2c;
     unkec = cur->unk14;
     SetV(*(Vec3*)&unk60, *(Vec3*)&unk14c - *(Vec3*)&unk140);
     side.x = unk60.z;
@@ -1183,17 +1192,17 @@ float AIDriver::FUN_0049e3d0()
     side.x = side.x * inv;
     side.z = side.z * inv;
     if (unk114) {
-        double width = (DAT_004e1348 - unk11c) * unk88 + unk80 * unk11c;
+        double width = (DAT_004e1348 - unk11c) * unk88 + pathWidth * unk11c;
         unk48.x = side.x * width + unk140.x;
         unk48.z = side.z * width + unk140.z;
     } else {
-        unk48.x = unk80 * side.x + unk140.x;
-        unk48.z = unk80 * side.z + unk140.z;
+        unk48.x = pathWidth * side.x + unk140.x;
+        unk48.z = pathWidth * side.z + unk140.z;
     }
 
     // Steering offset: the target's side of the car's heading.
     n = *(ScenePoint*)&unk48;
-    n -= *(ScenePoint*)car->body->position;
+    n -= car->body->pos;
     n.y = 0;
     float px = n.x;
     n.x = n.z;
@@ -1203,7 +1212,7 @@ float AIDriver::FUN_0049e3d0()
     n.x = n.x * kN;
     n.y = n.y * kN; // n.y is 0; scaling it anyway is what keeps the original's n.y * forward.y term below
     n.z = n.z * kN;
-    unk34 = n.y * forward.y + n.z * forward.z + n.x * forward.x;
+    steerOffset = n.y * forward.y + n.z * forward.z + n.x * forward.x;
 
     SetV(*(Vec3*)&unkc8, *(Vec3*)&unk3c - ((CarBodyV*)player->car->body)->position);
     ((Vec3*)&unkc8)->y = 0;
@@ -1217,9 +1226,9 @@ float AIDriver::FUN_0049e3d0()
 
 
 // FUNCTION: RALLYTROPHY 0x49f1e0
-void AIDriver::FUN_0049f1e0()
+void AIDriver::UpdateStuck()
 {
-    FUN_0049f560(unk118);
+    UpdateStuckState(lastDt);
 }
 
 struct AiVelocity {
@@ -1245,6 +1254,7 @@ static __forceinline float Len(AiVelocity v) { return (float)sqrt(v.z * v.z + v.
 // 2026-12-13 (iteration 137, rung 3b, ~28 compiles): 522 bytes / 163 differing / insdiff --norm 36 unchanged. Tried without gain: x as double local, q1 term orders, AiVelocity built with aggregate init / per-field assigns in 3 orders / t member-wise in 3 orders then Len(t) (496 bytes, 302 differing, y/z CSE'd with q1), declaration order of b vs a, ctor AiVelocity(x,y,z) with Len(AiVelocity(ax, a.y = ay, a.z)) in 3 declaration orders (516-519 bytes, 323-334 differing, 32-34 insns). Left: y fld+fst+fstp and z int-copy param slots at [10]/[14] vs ours [44]/[40].
 // 2026-12-13 (iteration 139, rung 3b, ~45 compiles): lever (s) sweep, N = 1..12 initialised unused int locals at the top: 522 bytes / 163 differing / insdiff --norm 36 for every N (no reaction at all; also 9 more variants: before result, after me, float/int after ratio, N=3/8); same on the ctor variant Len(AiVelocity(ax, a.y = ay, a.z)) for N = 0..8 (519 bytes / 334 differing / 24 lines, constant). This function has no count-sensitive operand order; the gap is the y/z home and param slots, not an x87 order flip.
 // 2026-12-13 (iteration 142, rung 3b, ~85 compiles): 522 bytes / 163 differing / insdiff --norm 36 unchanged (nothing kept). Original frame read: a = [30..38] in memory with a.x never written, speed1's y/z operands are separate scalar temps [14]/[10] (not a struct: z sits below y; they share slots with q2/bxx and speed1), x stays on the FPU. Tried: scalar Len3(x,y,z) with a.y/a.z, `a.y = ay` chains or ay/az locals (a fully scalarised, y*y/z*z CSE'd with q1: 471 bytes); a 2x2x2x2x2 grid of ay/az local defs x order x Len3 vs memberwise t (471-520 bytes, 314-336 differing); a with a user ctor (non-POD) + ctor-built or memberwise temp, Len by value/const ref/member Length (499-522, 159-334; the temp keeps the y fst/fstp and no CSE but lands in offset's slot [40]/[44] as a struct); t = a; t.y = a.y = va[1] / = ay (522-528). Finding: a stays in memory only when a second struct temp exists (c1/k2 shapes); the missing piece is a temp that is scalarised (fields in [10]/[14]) yet not copy-propagated into a's homes.
+// 2026-12-14 (iteration 181, 2 compiles): 522 bytes / 163 differing / 36 unchanged baseline. q1 from va[1]/va[2] directly: 533 bytes / 324 differing; q1 from t.y/t.z/t.x: 521 bytes / 342 differing. Both worse, reverted; remaining levers are the ones listed above (y/z param slots).
 int AIDriver::FUN_0049f1f0(Player* other)
 {
     int result = 0;
@@ -1260,9 +1270,9 @@ int AIDriver::FUN_0049f1f0(Player* other)
     if (closeness < DAT_004e1348) {
         closeness = 1.0f;
     }
-    float* va = me->car->body->velocity;
+    float* va = &me->car->body->vel.x;
     float ax = va[0]; AiVelocity a; a.y = va[1]; a.z = va[2];
-    AiVelocity b = *(AiVelocity*)theirs->body->velocity;
+    AiVelocity b = *(AiVelocity*)&theirs->body->vel;
     AiVelocity t = a; t.x = ax; t.y = a.y; float speed1 = Len(t);
     float speed2 = b.Length();
     float ratio = speed1 / speed2;
@@ -1285,7 +1295,7 @@ int AIDriver::FUN_0049f1f0(Player* other)
 }
 
 // FUNCTION: RALLYTROPHY 0x49f400
-void AIDriver::FUN_0049f400()
+void AIDriver::UpdateTractionLimits()
 {
     float sum = 0.0f;
     float min = 1.0f;
@@ -1293,9 +1303,9 @@ void AIDriver::FUN_0049f400()
     int count = 0;
     Car* car = player->car;
     for (int i = 0; i < 4; i++) {
-        CarWheel* wheel = &car->wheels[i];
+        Wheel* wheel = &car->wheel[i];
         if (wheel->touching && wheel->active) {
-            float v = car->wheels[i].value;
+            float v = car->wheel[i].value;
             count++;
             sum += v;
             if (v > max) {
@@ -1333,25 +1343,25 @@ void AIDriver::FUN_0049f400()
 }
 
 // FUNCTION: RALLYTROPHY 0x49f560
-void AIDriver::FUN_0049f560(float dt)
+void AIDriver::UpdateStuckState(float dt)
 {
     int active = 0;
     int inRange = 0;
     int surfaced = 0;
     int rough = 0;
-    if (!(unk160 < 0.0f)) {
-        unk160 -= dt;
+    if (!(stuckCooldown < 0.0f)) {
+        stuckCooldown -= dt;
     }
-    if (unk160 < 0.0f) {
+    if (stuckCooldown < 0.0f) {
         Car* car = player->car;
         for (int i = 0; i < 4; i++) {
-            if (car->wheels[i].active) {
+            if (car->wheel[i].active) {
                 active++;
                 int surface = car->wheelSurface[i];
                 if (surface < 5) {
                     inRange++;
                 }
-                int grip = car->sub->surface[surface];
+                int grip = ((CarSub*)car->blk14e8.stage)->surface[surface];
                 if (grip) {
                     surfaced++;
                     if (grip > 1) {
@@ -1361,40 +1371,40 @@ void AIDriver::FUN_0049f560(float dt)
             }
         }
         if (surfaced > 0) {
-            unk158 = 4;
-            unk15c += dt;
-        } else if (active == 0 && car->unk142c == 0) {
-            unk158 = 1;
-            unk15c += dt;
+            stuckState = 4;
+            stuckTime += dt;
+        } else if (active == 0 && car->airborne == 0) {
+            stuckState = 1;
+            stuckTime += dt;
         } else {
-            float* v = car->body->velocity;
+            float* v = &car->body->vel.x;
             if (v[0] * v[0] + v[1] * v[1] + v[2] * v[2] < 1.0f) {
-                if (car->unk142c != 0) {
-                    unk158 = 2;
-                    unk15c += dt;
+                if (car->airborne != 0) {
+                    stuckState = 2;
+                    stuckTime += dt;
                 } else if (inRange < 4) {
-                    unk158 = 3;
-                    unk15c += dt;
+                    stuckState = 3;
+                    stuckTime += dt;
                 }
             } else {
-                unk158 = 0;
-                unk15c = 0;
+                stuckState = 0;
+                stuckTime = 0;
                 return;
             }
         }
-        if (unk158 == 1 && DAT_00501518 * 1000.0f < unk15c
-            || unk158 == 2 && DAT_0050151c * 1000.0f < unk15c
-            || unk158 == 3 && DAT_00501520 * 1000.0f < unk15c
-            || (float)unk158 == 4000.0f && (unk15c > DAT_00501524 || rough != 0 && unk15c > DAT_00501528)) {
+        if (stuckState == 1 && DAT_00501518 * 1000.0f < stuckTime
+            || stuckState == 2 && DAT_0050151c * 1000.0f < stuckTime
+            || stuckState == 3 && DAT_00501520 * 1000.0f < stuckTime
+            || (float)stuckState == 4000.0f && (stuckTime > DAT_00501524 || rough != 0 && stuckTime > DAT_00501528)) {
             DAT_00501450->Slot13(player);
-            unk160 = 1000.0f;
+            stuckCooldown = 1000.0f;
         }
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x49f790
 // SetSkill: copies the three skill multipliers of a difficulty.
-void AIDriver::FUN_0049f790(int stage)
+void AIDriver::SetSkill(int stage)
 {
     skill[0] = DAT_00500d78[stage][0];
     skill[1] = DAT_00500d78[stage][1];
@@ -1402,7 +1412,7 @@ void AIDriver::FUN_0049f790(int stage)
 }
 
 // FUNCTION: RALLYTROPHY 0x49f7d0
-void AIDriver::FUN_0049f7d0()
+void AIDriver::UpdateWander()
 {
     int difficulty = DAT_0050132c;
     if (unk124 == unk12c) {

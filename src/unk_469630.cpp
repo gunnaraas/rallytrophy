@@ -1,6 +1,7 @@
 // Car render transforms, lighting, shadow hook, surface mix and gauges (0x469630-0x46a89f, stub 0x46a870).
 // Map: analysis/range-4666a0.md section 5. The Car members read their fields through the raw views of
 // include/unk_469630.h.
+#include "unk_45e480.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
@@ -21,6 +22,7 @@
 // Work group S7: particle emission (0x469a20) and tyre tracks (0x46a000).
 // Transforms the vector `in` by the 3x3 rows at `mat` and adds `trans` (body frame to world), as the inline
 // matrix multiply of the original does (same macro as unk_47c460.cpp).
+// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define BODY_TRANSFORM() \
     __asm mov ecx, in \
     __asm mov edx, mat \
@@ -65,7 +67,7 @@
 static const float kInv32767 = 1.0f / 32767.0f;
 
 // FUNCTION: RALLYTROPHY 0x469630
-void Car::FUN_00469630(int a, int b, int c, Car* viewer)
+void Car::DrawCar(int a, int b, int c, Car* viewer)
 {
     CarRenderView* v = (CarRenderView*)this;
     RenderBody* body = v->body;
@@ -110,13 +112,13 @@ void Car::FUN_00469630(int a, int b, int c, Car* viewer)
         }
         v->shadow->Prepare(DAT_0056b0ac, a, (void*)b, target, 1);
     }
-    if (v->unk1bce4 && visible) {
+    if (v->cubeMap && visible) {
         v->Draw459270(a, (void*)b);
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x4697c0
-void Car::FUN_004697c0(int a, int b)
+void Car::UpdateLighting(int a, int b)
 {
     CarRenderView* v = (CarRenderView*)this;
     RenderBody* body = v->body;
@@ -161,7 +163,7 @@ void Car::FUN_004697c0(int a, int b)
             d->diffuse[1] = 1.0f;
             d->diffuse[2] = 1.0f;
         }
-        FUN_004699d0(a, b);
+        UpdateShadowTarget(a, b);
         ColourPart* p = v->colourA;
         if (p && p->scene->IsCurrent()) {
             p->SetColour(v->colourScaleA);
@@ -181,7 +183,7 @@ void Car::FUN_004697c0(int a, int b)
 }
 
 // FUNCTION: RALLYTROPHY 0x4699d0
-void Car::FUN_004699d0(int a, int b)
+void Car::UpdateShadowTarget(int a, int b)
 {
     CarRenderView* v = (CarRenderView*)this;
     if (v->shadowMode == 1) {
@@ -191,7 +193,7 @@ void Car::FUN_004699d0(int a, int b)
 }
 
 // FUNCTION: RALLYTROPHY 0x469a00
-void Car::FUN_00469a00(int a, int b)
+void Car::RenderShadow(int a, int b)
 {
     CarRenderView* v = (CarRenderView*)this;
     if (v->shadow) {
@@ -270,7 +272,7 @@ void Car::EmitEffects(float a, float b, float c)
 
 
 // FUNCTION: RALLYTROPHY 0x469e20
-void Car::FUN_00469e20()
+void Car::ClearPartPositions()
 {
     CarMixView* v = (CarMixView*)this;
     for (int j = 0; j < 4; j++) {
@@ -283,7 +285,7 @@ void Car::FUN_00469e20()
 }
 
 // FUNCTION: RALLYTROPHY 0x469ea0
-void Car::FUN_00469ea0(float k)
+void Car::UpdateSurfaceMix(float k)
 {
     CarMixView* v = (CarMixView*)this;
     for (int i = 0; i < 4; i++) {
@@ -364,7 +366,7 @@ void Car::UpdateTyreTracks()
 // FUNCTION: RALLYTROPHY 0x46a200
 // Color is default-constructed (EH state 2) and assigned afterwards; Color color(0xffffffff) stores the
 // value before the state byte.
-void Car::FUN_0046a200()
+void Car::DrawGauges()
 {
     CarGaugeView* v = (CarGaugeView*)this;
 #define TEX ((GaugeTextures*)DAT_0056b0c8)
@@ -480,7 +482,7 @@ void RotateQuad(float* out, float base, float fraction, float a, float b, float 
 }
 
 // FUNCTION: RALLYTROPHY 0x46a850
-void Car::FUN_0046a850()
+void Car::FlushMessageQueue()
 {
     ((CarGaugeView*)this)->queue.Flush(((CarGaugeView*)this)->time);
 }

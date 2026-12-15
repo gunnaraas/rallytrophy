@@ -1,6 +1,7 @@
 // Player (0x490950-0x491f7f, class Player, 0x1a88 bytes). This file holds the
 // constructors, destructor and init (group B1); see analysis/range-48fe20.md.
 #include <string.h>
+#include "unk_45e480.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
@@ -12,20 +13,26 @@ extern char DAT_004ff5d0[];            // "Track1Rate1" (digits patched)
 extern int DAT_00501460;
 extern int DAT_0050132c;
 
+// File-local view of the Game singleton (DAT_0056b0c8): the two shared car texture caches (Game::textures1 / textures2
+// in unk_4303e0.h, 0x20 bytes each) that Car's constructor takes as its set-up block.
+// 2026-12-15 (iteration 200): the members of the former RaceGameView now live in GameView (include/unk_481390.h):
+//     BYTE textures1[0x20];              // 0x1393e4: local player's cache
+//     BYTE textures2[0x20];              // 0x139404: shared cache
+
 // FUNCTION: RALLYTROPHY 0x490950
 // Stores in the order time, 173c, 1738, b88, b8c, 1724 with unkba0 = 0 AFTER them (as the 1.00 inlined ctors).
 // History: analysis/history/unk_490950.md
 void SampleBuffer::Reset()
 {
-    unkba0 = 0;
+    pendingCount = 0;
     time = -5000;
-    unk173c = -6000;
-    unk1738 = -6000;
-    unkb88 = -5000;
-    unkb8c.value[0] = -6000;
-    unk1724.value[0] = -6000;
+    timeFrom = -6000;
+    timeTo = -6000;
+    lastFixTime = -5000;
+    lastFix.value[0] = -6000;
+    newestFix.value[0] = -6000;
     count = 0;
-    unk1768 = 0;
+    interpolating = 0;
     for (int i = 0; i < 32; i++) {
         pending[i].time = -3000;
         received[i].time = -3000;
@@ -38,18 +45,18 @@ void SampleBuffer::Reset()
 void Player::Init()
 {
     InitializeCriticalSection(&section);
-    unk1a14 = 0;
+    bestLapTime = 0;
     aiTable = 0;
     ai = 0;
     name[0] = 0;
     unk20 = 0;
-    unk34 = 1;
+    isHost = 1;
     local = 1;
     active = 1;
     unk182c = 0;
     unk1838 = 0;
     unk1828 = 1;
-    unk40 = 0;
+    roundState = 0;
     id = 0;
     state = 0;
     unk17ec = 0;
@@ -60,8 +67,8 @@ void Player::Init()
     flagged = 0;
     flagTime = -60000;
     car = 0;
-    unk2c = 0;
-    unk1a18 = 0;
+    carModel = 0;
+    splitsPassed = 0;
     unk30 = 0;
     unk24 = 1;
     samples.Reset();
@@ -70,18 +77,18 @@ void Player::Init()
     stageTimes = 0;
     unk1818 = 10000;
     unk1814 = 0;
-    unk181c = 0;
-    unk1820 = 0;
-    FUN_004913e0();
-    FUN_00491410();
-    unk1a5c = 0;
-    unk1a60 = 0;
+    hostClockOffset = 0;
+    reportedClockOffset = 0;
+    ResetRallyProgress();
+    ClearChampionship();
+    place = 0;
+    rank = 0;
     unk1a64 = 0;
     startSlot = 0;
-    unk1a70 = 0;
-    unk1a74 = 0;
+    assignedStartSlot = 0;
+    startSlotAssigned = 0;
     int t = 60000;
-    int* p = &unk1884[(0x1888 - 0x1884) / 4];
+    int* p = &splitTimes[(0x1888 - 0x1884) / 4];
     do {
         *p = t;
         t += 60000;
@@ -98,11 +105,11 @@ Player::Player(int a, int remote)
     Init();
     id = a;
     if (remote) {
-        unk40 = 2;
-        unk34 = 0;
+        roundState = 2;
+        isHost = 0;
         local = 0;
     } else {
-        unk40 = 0;
+        roundState = 0;
     }
 }
 
@@ -113,10 +120,10 @@ Player::Player(const WCHAR* playerName, DWORD playerId, int host, int isLocal)
 {
     Init();
     id = playerId;
-    unk34 = host;
+    isHost = host;
     local = isLocal;
-    FUN_004b7730(name, playerName, 0x1e);
-    unk40 = 0;
+    CopyWideToAnsi(name, playerName, 0x1e);
+    roundState = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x490b90
@@ -124,8 +131,8 @@ Player::Player(const WCHAR* playerName, DWORD playerId, int host, int isLocal)
 Player::Player(int unused)
 {
     Init();
-    unk40 = 1;
-    unk34 = 0;
+    roundState = 1;
+    isHost = 0;
     local = 0;
 }
 
@@ -136,9 +143,9 @@ Player::Player(int unused)
 Player::Player(PlayerKind kind, int index)
 {
     Init();
-    unk34 = 0;
+    isHost = 0;
     local = 0;
-    unk40 = 3;
+    roundState = 3;
     aiTable = new float[50];
     DAT_004ff5b8[0x11] = '0' + index / 10;
     DAT_004ff5b8[0x12] = '0' + index % 10;
@@ -149,15 +156,15 @@ Player::Player(PlayerKind kind, int index)
     unk20 = config.GetInt("Nationality");
     if (DAT_00501460) {
         switch (DAT_0050132c) {
-        case 0: unk2c = config.GetInt("CarModelFTCNovice"); break;
-        case 2: unk2c = config.GetInt("CarModelFTCExpert"); break;
-        default: unk2c = config.GetInt("CarModelFTCIntermediate"); break;
+        case 0: carModel = config.GetInt("CarModelFTCNovice"); break;
+        case 2: carModel = config.GetInt("CarModelFTCExpert"); break;
+        default: carModel = config.GetInt("CarModelFTCIntermediate"); break;
         }
     } else {
         switch (DAT_0050132c) {
-        case 0: unk2c = config.GetInt("CarModelNovice"); break;
-        case 2: unk2c = config.GetInt("CarModelExpert"); break;
-        default: unk2c = config.GetInt("CarModelIntermediate"); break;
+        case 0: carModel = config.GetInt("CarModelNovice"); break;
+        case 2: carModel = config.GetInt("CarModelExpert"); break;
+        default: carModel = config.GetInt("CarModelIntermediate"); break;
         }
     }
     float* ai = aiTable;
@@ -198,14 +205,14 @@ Player::~Player()
 
 // FUNCTION: RALLYTROPHY 0x490fb0
 // Sets the player's name.
-void Player::FUN_00490fb0(const char* newName)
+void Player::SetName(const char* newName)
 {
     strcpy(name, newName);
 }
 
 // FUNCTION: RALLYTROPHY 0x491110
 // Marks the player as finished (retire != 0, with the given time) or clears the result.
-void Player::FUN_00491110(int retire, int time)
+void Player::SetRetired(int retire, int time)
 {
     flagged = retire;
     if (retire) {
@@ -228,9 +235,9 @@ extern int DAT_00501458;
 // Matches with the fakematch copy `isLocal` of `local` (register ranking mode=esi, setup=ebp, a=ebx) and the
 // unk40==2 zeroing order mode, flag, b, a, setup.
 // History: analysis/history/unk_490950.md
-void Player::FUN_00491130()
+void Player::CreateCar()
 {
-    if (car || unk40 == 3) {
+    if (car || roundState == 3) {
         return;
     }
     if (DAT_00501458 && !DAT_00501454) {
@@ -239,30 +246,30 @@ void Player::FUN_00491130()
 
     int isLocal = local; // fakematch: copy of local; gives the original's register ranking (mode=esi, setup=ebp)
     int a = DAT_00501428, b = DAT_0050142c, mode = 0, flag = 1, index;
-    BYTE* setup;
+    CarTextureCache* setup;
     if (isLocal) {
         index = DAT_00501424;
-        setup = (BYTE*)DAT_0056b0c8 + 0x1393e4;
+        setup = (CarTextureCache*)DAT_0056b0c8->textures1;
         mode = 1;
     } else {
         index = DAT_00501420;
         if (b > DAT_004ff5dc[index]) b = DAT_004ff5dc[index];
         if (a > DAT_004ff5f0[index]) a = DAT_004ff5f0[index];
-        setup = (BYTE*)DAT_0056b0c8 + 0x139404;
+        setup = (CarTextureCache*)DAT_0056b0c8->textures2;
     }
-    if (unk40 == 2) { mode = 4; flag = 0; b = 0; a = 0; setup = 0; }
-    Car* c = new Car(setup, unk2c, index, b, flag, a, mode);
+    if (roundState == 2) { mode = 4; flag = 0; b = 0; a = 0; setup = 0; }
+    Car* c = new Car(setup, carModel, index, b, flag, a, mode);
     car = c;
     c->player = this;
 }
 
 // FUNCTION: RALLYTROPHY 0x491350
-void Player::FUN_00491350()
+void Player::ClearRetired()
 {
     flagged = 0;
     flagTime = -60000;
     if (car) {
-        car->FUN_004693a0(0);
+        car->SetMaterialMode(0);
     }
 }
 
@@ -279,31 +286,31 @@ void Player::Unlock()
 }
 
 // FUNCTION: RALLYTROPHY 0x4912a0
-void Player::FUN_004912a0()
+void Player::ResetRaceState()
 {
     Lock();
-    unk1884[0] = 0;
+    splitTimes[0] = 0;
     unk30 = 0;
     samples.Reset();
     for (int i = 0; i < 8; i++) {
         ring[i] = 0;
     }
     unk1810 = 0;
-    unk181c = 0;
+    hostClockOffset = 0;
     unk1814 = 0;
     unk1818 = 0;
-    unk1820 = 0;
+    reportedClockOffset = 0;
     Unlock();
     Car* c = car;
-    c->FUN_00464800();
-    if (unk40 != 2) {
-        c->FUN_004693a0(0);
+    c->ResetState();
+    if (roundState != 2) {
+        c->SetMaterialMode(0);
     }
-    c->unk1338 = 0;
-    c->FUN_0045da60(1.0f);
-    c->unk1340 = 0;
-    c->unk134c = 0;
-    c->unk1350 = 1;
+    c->throttle = 0;
+    c->SetBrake(1.0f);
+    c->handbrake = 0;
+    c->steerAnalog = 0;
+    c->analog = 1;
     unk50 = 0;
     unk4c = 0;
     ping = 0;
@@ -312,13 +319,13 @@ void Player::FUN_004912a0()
 }
 
 // FUNCTION: RALLYTROPHY 0x491370
-void Player::FUN_00491370()
+void Player::ResetStageTimes()
 {
     Lock();
-    unk1884[0] = 0;
+    splitTimes[0] = 0;
     unk30 = 0;
-    unk1a18 = 0;
-    unk1a1c = 0;
+    splitsPassed = 0;
+    laps = 0;
     unk50 = 0;
     unk4c = 0;
     ping = 0;
@@ -326,10 +333,10 @@ void Player::FUN_00491370()
     unk1a20 = 0;
     stageTimes = 0;
     for (int i = 0; i < 9; i++) {
-        unk1884[(0x19f0 - 0x1884) / 4 + i] = 0;
+        splitTimes[(0x19f0 - 0x1884) / 4 + i] = 0;
     }
     int time = 60000;
-    int* split = &unk1884[1];
+    int* split = &splitTimes[1];
     do {
         *split = time;
         time += 60000;
@@ -339,53 +346,53 @@ void Player::FUN_00491370()
 }
 
 // FUNCTION: RALLYTROPHY 0x4913e0
-void Player::FUN_004913e0()
+void Player::ResetRallyProgress()
 {
-    unk1a50 = 0;
-    unk1a5c = 0;
-    memset(unk1a28, 0, sizeof unk1a28);
-    FUN_00491370();
+    resultCount = 0;
+    place = 0;
+    memset(results, 0, sizeof results);
+    ResetStageTimes();
 }
 
 // FUNCTION: RALLYTROPHY 0x491410
-void Player::FUN_00491410()
+void Player::ClearChampionship()
 {
     unk1a54 = 0;
-    unk1a60 = 0;
+    rank = 0;
     unk1a68 = 0;
     unk1a64 = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x491430
-void Player::FUN_00491430()
+void Player::RestoreChampionship()
 {
-    unk1a60 = unk1a64;
+    rank = unk1a64;
     unk1a54 = unk1a68;
 }
 
 // FUNCTION: RALLYTROPHY 0x491450
-void Player::FUN_00491450()
+void Player::SaveChampionship()
 {
-    unk1a64 = unk1a60;
+    unk1a64 = rank;
     unk1a68 = unk1a54;
 }
 
 // FUNCTION: RALLYTROPHY 0x491df0
-void Player::FUN_00491df0(float dt, int local)
+void Player::UpdateAI(float dt, int local)
 {
-    ai->FUN_0049c020(dt, local);
+    ai->Update(dt, local);
 }
 
 // FUNCTION: RALLYTROPHY 0x491e10
-AiPath* Player::FUN_00491e10()
+AiPath* Player::GetAiPath()
 {
-    return car->sub->aiPath;
+    return ((CarSub*)car->blk14e8.stage)->aiPath;
 }
 
 // FUNCTION: RALLYTROPHY 0x491f70
-int Player::FUN_00491f70()
+int Player::GetStageTime()
 {
-    return (&stageTimes)[unk1a50];
+    return (&stageTimes)[resultCount];
 }
 
 #define K255 (1.0f / 255)
@@ -437,13 +444,13 @@ void FUN_00491c10(SampleBuffer* buffer, PlayerSample* from, PlayerSample* to, in
 // FUNCTION: RALLYTROPHY 0x491620
 // Queues the sample of a type 0 message: into a free slot of the pending ring, else over the
 // oldest slot that is older than the new sample.
-void Player::FUN_00491620(const void* packet)
+void Player::QueueSample(const void* packet)
 {
     PlayerSample* sample = (PlayerSample*)((BYTE*)packet + 2);
     int slot = -1;
     Lock();
-    if (samples.unkba0 < 32) {
-        slot = samples.unkba0++;
+    if (samples.pendingCount < 32) {
+        slot = samples.pendingCount++;
     } else {
         int oldest = sample->time;
         for (int i = 0; i < 32; i++) {
@@ -465,46 +472,46 @@ void Player::FUN_00491620(const void* packet)
 // delta live. Case 3 is memcpy(appearance); delta is the plain if-form `delta = time; if (sections > 0) delta -=
 // ...`. Handles one network message about this player and returns its length.
 // History: analysis/history/unk_490950.md
-int Player::FUN_00491490(const void* data, int size)
+int Player::HandleMessage(const void* data, int size)
 {
     const BYTE* p = (const BYTE*)data;
     int length = size;
     switch (p[1]) {
     case 0:
-        unk1884[0]++;
-        FUN_00491620(p);
+        splitTimes[0]++;
+        QueueSample(p);
         return 0x5e;
     case 1:
         Lock();
-        if (*(int*)(p + 2) > samples.unk1724.value[0]) {
-            samples.unk1724 = *(CarSetup*)(p + 2);
+        if (*(int*)(p + 2) > samples.newestFix.value[0]) {
+            samples.newestFix = *(CarSetup*)(p + 2);
         }
-        unk1820 = *(short*)(p + 0x16);
+        reportedClockOffset = *(short*)(p + 0x16);
         Unlock();
         return 0x18;
     case 2: {
         const MsgStage* msg = (const MsgStage*)p;
         Lock();
         float distance = msg->unk7;
-        unk1884[1 + msg->stage] = msg->time;
-        unk1a18 = msg->stage + 1;
+        splitTimes[1 + msg->stage] = msg->time;
+        splitsPassed = msg->stage + 1;
         unk1a20 = distance;
         Stage* stage = DAT_00501450->m_stage;
-        int perSection = stage->unk130c;
+        int perSection = stage->sectionCount;
         int total = DAT_00501468 * perSection;
-        if (unk1a18 % perSection == 0) {
-            int sections = unk1a1c;
+        if (splitsPassed % perSection == 0) {
+            int sections = laps;
             int delta = msg->time;
             if (sections > 0)
-                delta -= unk1884[sections * perSection];
-            unk1884[(0x19f0 - 0x1884) / 4 + sections] = delta;
-            unk1a1c++;
+                delta -= splitTimes[sections * perSection];
+            splitTimes[(0x19f0 - 0x1884) / 4 + sections] = delta;
+            laps++;
         }
-        if (unk1a18 >= total) {
+        if (splitsPassed >= total) {
             int index = stage->stageCount;
             unk30 = 1;
             (&stageTimes)[index] = msg->time;
-            unk1a50 = index;
+            resultCount = index;
         }
         Unlock();
         return sizeof(MsgStage);
@@ -526,27 +533,27 @@ int Player::FUN_00491490(const void* data, int size)
 // FUNCTION: RALLYTROPHY 0x4916a0
 // Takes the received samples over, then moves the car up to the newest sample not later than
 // `time`, stepping the physics and interpolating in between.
-void Player::FUN_004916a0(int time)
+void Player::ApplyReceivedSamples(int time)
 {
     Lock();
-    int n = samples.unkba0;
+    int n = samples.pendingCount;
     memcpy((BYTE*)&samples + 8, (BYTE*)&samples + 0xba4, 0xb80);
     samples.count = n;
     BYTE appearancePending = unk17e8;
-    samples.unkb8c = samples.unk1724;
+    samples.lastFix = samples.newestFix;
     if (appearancePending && car) {
         Car* c = car;
         unk17e8 = 0;
-        c->FUN_00465e90(appearance[2]);
-        c->FUN_00466500(appearance[3]);
-        c->FUN_00466520(appearance[4]);
-        c->FUN_00466590(appearance[5]);
-        c->FUN_00466610(appearance[6]);
+        c->LoadTyreDynamics(appearance[2]);
+        c->SetGearingPreset(appearance[3]);
+        c->SetSuspensionPreset(appearance[4]);
+        c->SetBalancePreset(appearance[5]);
+        c->SetSteeringPreset(appearance[6]);
         if (appearance[7]) {
-            c->FUN_0045a890();
+            c->RepairBody();
         }
-        c->FUN_0046bc90(2);
-        c->FUN_0046bc90(0);
+        c->SaveSnapshot(2);
+        c->SaveSnapshot(0);
     }
     Unlock();
     int newest = samples.time;
@@ -566,11 +573,11 @@ void Player::FUN_004916a0(int time)
         int delta = time - latest;
         ring[unk1810] = delta;
         unk1810 = (unk1810 + 1) & 7;
-        unk181c = 0;
+        hostClockOffset = 0;
         for (int i = 0; i < 8; i++) {
-            unk181c += ring[i];
+            hostClockOffset += ring[i];
         }
-        unk181c = unk181c >> 3;
+        hostClockOffset = hostClockOffset >> 3;
         if (delta > unk1814) {
             unk1814 = delta;
         }
@@ -587,15 +594,15 @@ void Player::FUN_004916a0(int time)
             limit = time - flagTime;
         }
         if ((float)age < 5000.0f && age < limit) {
-            FUN_00491110(1, sent);
+            SetRetired(1, sent);
         }
         samples.time = newest;
-        car->FUN_00468bd0();
-        car->FUN_004658a0(best);
+        car->EnableTyreTracks();
+        car->SetState(best);
         int dt = time - newest;
         if (dt > 300) {
             dt = 300;
-            FUN_00491110(1, time);
+            SetRetired(1, time);
         }
         int step = dt >> 4;
         if (step <= 4) {
@@ -604,23 +611,23 @@ void Player::FUN_004916a0(int time)
             step = step >= 12 ? 12 : 8;
         }
         if (dt > 0) {
-            car->FUN_0045b2c0(0, newest, dt);
+            car->BeginFrame(0, newest, dt);
             for (int done = 0; done < dt; ) {
                 int chunk = dt - done;
                 if (chunk > step) {
                     chunk = step;
                 }
-                FUN_00491950(newest + done);
-                car->FUN_0045b900(chunk);
+                InterpolateInput(newest + done);
+                car->Update(chunk);
                 done += chunk;
             }
-            car->FUN_0045b390();
+            car->EndFrame();
         }
-        car->FUN_00468c00();
+        car->DisableTyreTracks();
     }
-    if (samples.unkb8c.value[0] > samples.unkb88) {
-        samples.unkb88 = samples.unkb8c.value[0];
-        car->FUN_00465d80(&samples.unkb8c);
+    if (samples.lastFix.value[0] > samples.lastFixTime) {
+        samples.lastFixTime = samples.lastFix.value[0];
+        car->SetState2(&samples.lastFix);
     }
 }
 
@@ -631,7 +638,7 @@ void Player::FUN_004916a0(int time)
 // FUNCTION: RALLYTROPHY 0x491950
 // Sets the car's steering/throttle inputs for the time `t` by interpolating (or extrapolating)
 // the two received samples around it.
-void Player::FUN_00491950(int t)
+void Player::InterpolateInput(int t)
 {
     int nextTime = t + 1500;
     int i;
@@ -665,22 +672,22 @@ void Player::FUN_00491950(int t)
         return;
     }
     if (next) {
-        if (!samples.unk1768 || samples.unk173c != latest || samples.unk1738 != nextTime) {
+        if (!samples.interpolating || samples.timeFrom != latest || samples.timeTo != nextTime) {
             FUN_00491c10(&samples, cur, next, 1);
-            samples.unk173c = latest;
-            samples.unk1738 = nextTime;
-            samples.unk1768 = 1;
+            samples.timeFrom = latest;
+            samples.timeTo = nextTime;
+            samples.interpolating = 1;
         }
-    } else if (samples.unk1738 != before || samples.unk173c != latest) {
+    } else if (samples.timeTo != before || samples.timeFrom != latest) {
         FUN_00491c10(&samples, prev, cur, 0);
         short word = cur->unkc;
-        samples.unk173c = latest;
-        samples.unk1738 = before;
-        samples.unk1768 = 0;
+        samples.timeFrom = latest;
+        samples.timeTo = before;
+        samples.interpolating = 0;
         float direction = (float)word * (1.0f / 16383);
         samples.line[4].slope = direction * (1.0f / 128);
     }
-    t -= samples.unk173c;
+    t -= samples.timeFrom;
     float dt = (float)t;
     float v0 = dt * samples.line[0].slope + samples.line[0].offset;
     float v1 = dt * samples.line[1].slope + samples.line[1].offset;
@@ -701,14 +708,14 @@ void Player::FUN_00491950(int t)
         v4 = -1.0f;
     }
     Car* c = car;
-    c->unk1338 = v0;
-    c->FUN_0045da60(v1);
+    c->throttle = v0;
+    c->SetBrake(v1);
     float t2 = v2;
     float t3 = v3;
-    c->unk1340 = t2;
-    c->unk134c = *(int*)&v4;
-    c->unkf80 = t3;
-    c->unk1350 = 1;
+    c->handbrake = t2;
+    c->steerAnalog = v4;
+    c->drivetrain.clutch = t3;
+    c->analog = 1;
 }
 
 // Computes the stage times of a simulated opponent from its skill table: each of the ten
@@ -716,17 +723,17 @@ void Player::FUN_00491950(int t)
 // Matched 2026-11-13: target[i] written out twice (raises its use weight so VC6 steps the 0x250c array and
 // reaches 0x24e4 by runtime offset); base read first, target after the unk1a50 store.
 // FUNCTION: RALLYTROPHY 0x491e20
-void Player::FUN_00491e20(Stage* stage)
+void Player::SimulateStageTimes(Stage* stage)
 {
-    int rally = stage->unk0;
+    int rally = stage->trackNumber;
     unk30 = 1;
-    unk1a1c = 1;
-    int* base = stage->unk24e4;
+    laps = 1;
+    int* base = stage->aiBaseTimes;
     int index = stage->stageCount;
-    unk1a50 = index;
-    int* target = stage->unk250c;
+    resultCount = index;
+    int* target = stage->aiTimeSpread;
     float* ai = aiTable;
-    unk1a18 = 10;
+    splitsPassed = 10;
     float skill = ai[rally * 8 + index + 1] * 0.01f;
     float error = ai[rally - 1] * 0.01f;
     float fatal = ai[rally + 4] * 163.84f;
@@ -741,12 +748,12 @@ void Player::FUN_00491e20(Stage* stage)
             t += (float)(rand() & 0xfff);
         }
         int rounded = FloatToInt(t);
-        unk1884[1 + i] = rounded - rounded % 10;
+        splitTimes[1 + i] = rounded - rounded % 10;
         if (i > 0) {
-            unk1884[1 + i] += unk1884[i];
+            splitTimes[1 + i] += splitTimes[i];
         }
     }
-    (&stageTimes)[index] = unk1884[10];
+    (&stageTimes)[index] = splitTimes[10];
 }
 
 // original: 0x491f80 is the guard-byte stub that registers the empty destructor

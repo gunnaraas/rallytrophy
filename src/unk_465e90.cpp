@@ -1,5 +1,6 @@
 // Car setup (0x465e90-0x46669f): tyre dynamics loader and the four preset setters.
 // Map: analysis/range-4649f0.md section 3 (file F4; stub 0x466670).
+#include "unk_45e480.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
@@ -321,7 +322,7 @@ static __forceinline void Put2x(float* d, const TyreF2& r, const float* k)
 // Put3x has a volatile d[2] store (fakematch); the record and cp are derived from surface[i] inside the loop body,
 // cp = &zStiffness.v[1] gives the +0x18 bias, and __forceinline Put3 / Put3x / Put2y helpers fix the operand orders.
 // History: analysis/history/unk_465e90.md
-void Car::FUN_00465e90(int value)
+void Car::LoadTyreDynamics(int value)
 {
     CarSetupView* v = (CarSetupView*)this;
     unsigned int checksum[5] = { 0x660b, 0xe153, 0x8cb3, 0xb053, 0x080e };
@@ -366,7 +367,7 @@ void Car::FUN_00465e90(int value)
         cStiffness[4] = (char)(ones + '0');
         zFriction[4] = (char)(ones + '0');
         xFriction[4] = (char)(ones + '0');
-        TyreSurface* s_ = &v->surface[i];
+        TyreSurface* s_ = &v->tyreSurface[i];
         float* cp = &s_->zStiffness.v[1];
         s_->rollingResistance = config.GetFloat(rollingResistance) * scale->rollingResistance;
         s_->inducedDrag = config.GetFloat(inducedDrag) * scale->inducedDrag;
@@ -388,26 +389,26 @@ void Car::FUN_00465e90(int value)
 }
 // original: FUN_00466500
 // FUNCTION: RALLYTROPHY 0x466500
-void Car::FUN_00466500(int value)
+void Car::SetGearingPreset(int value)
 {
     CarSetupView* v = (CarSetupView*)this;
     v->setup.value[1] = value;
-    v->drive.SetGearing(value);
+    v->drivetrain.SetGearing(value);
 }
 
 static __forceinline void SetRate(CarSetupView* v, int wheel, float rate)
 {
-    v->wheel[wheel].rate = rate;
+    v->spring[wheel].rate = rate;
 }
 
 // FUNCTION: RALLYTROPHY 0x466520
-// SYMBOL: ?FUN_00466520@Car@@QAEXH@Z
+// SYMBOL: ?SetSuspensionPreset@Car@@QAEXH@Z
 // original: FUN_00466520
 // Suspension preset: the four setup-derived values are stored before the four ApplyWheel calls.
 // The rates are `wheel[n].rate` of a typed CarWheelSetup array (stride 0x34) written through a forceinline
 // SetRate(v, n, rate).
 // History: analysis/history/unk_465e90.md
-void Car::FUN_00466520(int value)
+void Car::SetSuspensionPreset(int value)
 {
     CarSetupView* v = (CarSetupView*)this;
     v->setup.value[2] = value;
@@ -423,38 +424,38 @@ void Car::FUN_00466520(int value)
 
 // original: FUN_00466590
 // FUNCTION: RALLYTROPHY 0x466590
-void Car::FUN_00466590(int value)
+void Car::SetBalancePreset(int value)
 {
     CarSetupView* v = (CarSetupView*)this;
     v->setup.value[3] = value;
     switch (value) {
     case 0:
-        v->balance = v->balanceLevel[0];
+        v->balance = v->brakeBalance[0];
         break;
     case 1:
-        v->balance = (v->balanceLevel[1] + v->balanceLevel[0]) * 0.5f;
+        v->balance = (v->brakeBalance[1] + v->brakeBalance[0]) * 0.5f;
         break;
     case 2:
-        v->balance = v->balanceLevel[1];
+        v->balance = v->brakeBalance[1];
         break;
     case 3:
-        v->balance = (v->balanceLevel[2] + v->balanceLevel[1]) * 0.5f;
+        v->balance = (v->brakeBalance[2] + v->brakeBalance[1]) * 0.5f;
         break;
     case 4:
-        v->balance = v->balanceLevel[2];
+        v->balance = v->brakeBalance[2];
         break;
     }
 }
 
 // original: FUN_00466610
 // FUNCTION: RALLYTROPHY 0x466610
-void Car::FUN_00466610(int value)
+void Car::SetSteeringPreset(int value)
 {
     CarSetupView* v = (CarSetupView*)this;
     float scale[5] = { 0.75f, 0.875f, 1.0f, 1.125f, 1.25f };
     v->setup.value[4] = value;
-    v->steerRange = v->steerBase * scale[value];
-    v->steerRange2 = v->steerBase2 * scale[value];
+    v->steerRange = v->tireTurnAngleIn * scale[value];
+    v->steerRange2 = v->tireTurnAngleOut * scale[value];
 }
 
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.

@@ -1,0 +1,213 @@
+// 2026-12-14 (TU split, iteration 172): third TU of the former unk_404ba0.cpp (0x403230..0x403ba0, pair 0x403c60): the loading screen. std::string::append 0x403ba0 is the
+// 2026-12-14 (TU split, iteration 172): instance the replay TU (unk_403c90.cpp) calls too.
+// Loading screen object (0x403270-0x403ca0): background quads, "LoadingT<n>.tga" textures, progress bar,
+// plus the replay file code of 0x403ca0-0x404b9f (loader, SaveReplay/SaveChamp/Write/WriteState/Load; one TU) and the std::string::append(const char*, size_t) instantiation.
+#include <windows.h>
+#include <stdlib.h>
+#include <string.h>
+#include "rallytrophy.h"
+#include "unk_403270.h"
+#include "unk_4018f0.h"
+
+extern int __cdecl atexit(void (__cdecl *callback)(void));
+extern float DAT_005070d8, DAT_005070dc;
+extern const char* GetText(int index);   // text by index
+extern char DAT_005070b8[];                   // scratch buffer filled by _itoa
+extern float DAT_005070d8, DAT_005070dc;
+extern int (*DAT_0059b2f8)();                 // Bink/clock import slot: millisecond counter
+
+class Game; // the one definition is include/unk_4303e0.h
+extern Game* DAT_0056b0c8;
+class GameView {                              // the game object seen as its view; see include/unk_481390.h
+public:
+    void FUN_00432c00();                      // 0x432c00: per-frame update
+};
+
+extern void* __cdecl PoolAlloc(unsigned int bytes);   // 0x4c1276 (operator new)
+static __forceinline int RoundF(float v)
+{
+    int r;
+    __asm { fld v }
+    __asm { fistp r }
+    return r;
+}
+
+// FUNCTION: RALLYTROPHY 0x403230
+void InitDat5070d8()
+{
+    DAT_005070d8 = 32.0f;
+    DAT_005070dc = 600.0f;
+}
+
+void __cdecl Noop403260();
+// FUNCTION: RALLYTROPHY 0x403250
+void Register403260()
+{
+    atexit(Noop403260);
+}
+
+template class std::basic_string<char>;
+#include "loading_replay.h"
+
+// FUNCTION: RALLYTROPHY 0x403270
+LoadScreen::LoadScreen()
+{
+    back = 0;
+    quad = 0;
+    lastDraw = 0;
+    lastLevel = 0;
+    text = GetText(0x136);
+    font = 0;
+    offset = 0;
+    scale = 0;
+    mode = 0;
+}
+
+// FUNCTION: RALLYTROPHY 0x403380
+LoadScreen::~LoadScreen()
+{
+    Cleanup();
+}
+
+// FUNCTION: RALLYTROPHY 0x4033f0
+// colorA[3] stored through volatile pins "pop edi" after the colorA stores, before wrapV.
+void LoadScreen::Init(int level)
+{
+    _itoa(level, DAT_005070b8, 10);
+    PathText path;
+    path.AssignGrow("data/menu/LoadingT");
+    path.AppendCall(DAT_005070b8);
+    path.AppendCall(".tga");
+    back = new SpriteB(DAT_0056b0ac, path.c_str(), 1, 1);
+    path.AssignInline("data/menu/LoadingT");
+    path.AppendInline(DAT_005070b8);
+    path.AppendInline("C.tga");
+    front = new SpriteB(DAT_0056b0ac, path.c_str(), 1, 1);
+    front->SetBlend(5, 6);
+    quad = new SpriteA;
+    quad->res = new Res403("data/menu/loadpattern.tga", 0x841, 1);
+    quad->res->Load(DAT_0056b0ac);
+    SpriteA* q = quad;
+    q->f9c = 2;
+    q->blendSrc = 5;
+    q->blendDst = 6;
+    q->wrapU = 2;
+    q->colorA[0] = 1.0f;
+    q->colorA[1] = 1.0f;
+    q->colorA[2] = 1.0f;
+    *(volatile float*)&q->colorA[3] = 1.0f;
+    q->wrapV = 2;
+    q->colorB[0] = 1.0f;
+    q->colorB[1] = 1.0f;
+    q->colorB[2] = 1.0f;
+    q->colorB[3] = 1.0f;
+}
+
+// FUNCTION: RALLYTROPHY 0x403770
+void LoadScreen::Cleanup()
+{
+    SpriteB* b = back;
+    if (b)
+        delete b;
+    SpriteB* f = front;
+    if (f)
+        delete f;
+    SpriteA* q = quad;
+    if (q) {
+        delete q->res;
+        q = quad;
+        delete q;
+    }
+    back = 0;
+    front = 0;
+    quad = 0;
+}
+
+// FUNCTION: RALLYTROPHY 0x4037e0
+void LoadScreen::SetText(const char* s)
+{
+    text = s;
+}
+
+struct Col403 {                                      // packed ARGB colour with an empty destructor
+    DWORD argb;
+    Col403(DWORD c) : argb(c) {}
+    ~Col403() {}
+};
+
+struct Pt403 {
+    float x, y;
+    Pt403();
+    ~Pt403();
+};
+
+// FUNCTION: RALLYTROPHY 0x403890
+void LoadScreen::Draw(float t)
+{
+    int now = DAT_0059b2f8();
+    if ((unsigned)(now - lastDraw) >= 0x28 || t >= 1.0f) {
+        if ((unsigned)(now - lastLevel) > 0x96) {
+            if (DAT_00501454) {
+                int v = mode == 0 ? RoundF(t * 50.0f) : RoundF(t * 50.0f) + 0x32;
+                if (v < 0)
+                    v = 0;
+                else if (v > 100)
+                    v = 100;
+                *(int*)(DAT_00501450->session + 0x17ec) = v;
+                DAT_00501450->SendByte((BYTE)v);
+            }
+            lastLevel = now;
+        }
+        ((GameView*)DAT_0056b0c8)->FUN_00432c00();
+        lastDraw = now;
+        if ((char)DAT_0056b0ac->m_active) {
+            Pt403 pos[4];
+            Pt403 uv[4];
+            Col403 white(0xffffffff);
+            float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
+            float sy = DAT_0056b0ac->GetHeight() * 0.0013020833721384406f;
+            uv[2].x = t;
+            uv[1].x = t;
+            pos[0].x = 0;
+            pos[3].x = 0;
+            pos[1].y = 687.0f;
+            pos[0].y = 687.0f;
+            pos[3].y = 719.0f;
+            pos[2].y = 719.0f;
+            uv[1].y = 0;
+            uv[0].y = 0;
+            uv[3].y = 1.0f;
+            uv[2].y = 1.0f;
+            uv[3].x = 0;
+            pos[1].x = pos[2].x = t * 1024.0f;
+            uv[0].x = 0;
+            for (int i = 0; i < 4; i++) {
+                pos[i].x *= sx;
+                pos[i].y *= sy;
+            }
+            if (DAT_0056b0ac->BeginScene()) {
+                DAT_0056b0ac->SetRenderState(5, 0);
+                DAT_0056b0ac->vf42(8);
+                DAT_0056b0ac->vf38(0);
+                back->Draw(DAT_0056b0ac, 0);
+                ((float*)front)[0xf] = t * scale + offset;
+                front->Draw(DAT_0056b0ac, 0);
+                DAT_0056b0ac->vf35((Sprite*)quad);
+                DAT_0056b0ac->vf66((HudPoint*)pos, (HudPoint*)uv, white.argb, 1.0f, 1.0f);
+                TextRenderer* tr = (TextRenderer*)font;
+                tr->color = white.argb;
+                tr->scaleX = sx;
+                tr->scaleY = sy;
+                tr->Print(DAT_0056b0ac, DAT_005070d8 * sx, DAT_005070dc * sy, text.c_str(), 0, 1.0f, 1.0f);
+                DAT_0056b0ac->EndScene();
+                DAT_0056b0ac->Present();
+            }
+        }
+    }
+}
+
+// FUNCTION: RALLYTROPHY 0x403ba0
+// SYMBOL: ?append@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@PBDI@Z
+// std::string::append(const char*, size_t)
+typedef void Inst_403ba0();
+

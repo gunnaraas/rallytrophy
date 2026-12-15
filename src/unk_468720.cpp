@@ -1,5 +1,6 @@
 // Car race state (0x468720-0x468c3f, stub 0x468c10): stuck detection, respawn, checkpoint and lap
 // tracking, tyre-track switch. Map: analysis/range-4666a0.md section 3.
+#include "unk_45e480.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
@@ -9,7 +10,7 @@
 #include <math.h>
 
 // FUNCTION: RALLYTROPHY 0x468720
-void Car::FUN_00468720(float dt)
+void Car::DetectStuck(float dt)
 {
     RaceCar* v = (RaceCar*)this;
     int touching = 0;
@@ -35,12 +36,12 @@ void Car::FUN_00468720(float dt)
     }
     if (ground > 0) {
         v->stuckState = 4;
-    } else if (touching == 0 && v->unk142c == 0) {
+    } else if (touching == 0 && v->airborne == 0) {
         v->stuckState = 1;
     } else {
         Vec3* vel = &v->body->velocity;
         if (vel->x * vel->x + vel->y * vel->y + vel->z * vel->z < 1.0f) {
-            if (v->unk142c && lt15 < 4) {
+            if (v->airborne && lt15 < 4) {
                 v->stuckState = 2;
             } else if (lt5 < 4) {
                 v->stuckState = 3;
@@ -63,7 +64,7 @@ check:
 }
 
 // FUNCTION: RALLYTROPHY 0x4688f0
-void Car::FUN_004688f0(int mode)
+void Car::RespawnAtCheckpoint(int mode)
 {
     RaceCar* v = (RaceCar*)this;
     Checkpoint* cp;
@@ -71,30 +72,30 @@ void Car::FUN_004688f0(int mode)
         int index = v->checkpoint - mode;
         if (index < 0)
             index = 0;
-        cp = ((Stage*)v->stage)->FUN_00414fb0(index);
+        cp = ((Stage*)v->stage)->GetCheckpoint(index);
         if (!cp)
             cp = ((Stage*)v->stage)->NearestCheckpoint(&v->body->position, mode);
     } else {
-        cp = ((Stage*)v->stage)->FUN_00414fb0(v->checkpoint);
+        cp = ((Stage*)v->stage)->GetCheckpoint(v->checkpoint);
         if (!cp)
             cp = ((Stage*)v->stage)->NearestCheckpoint(&v->body->position, mode);
     }
-    FUN_0045cc30((StartPosition*)&cp->position, cp);
+    PlaceAt((StartPosition*)&cp->position, cp);
     if (v->view)
-        v->view->FUN_004566e0();
-    v->unk1f2bc++;
+        v->view->PlaceCamera();
+    v->respawnCount++;
 }
 
 // FUNCTION: RALLYTROPHY 0x468980
-void Car::FUN_00468980(int lap)
+void Car::RespawnAtIndex(int lap)
 {
     RaceCar* v = (RaceCar*)this;
-    Checkpoint* cp = ((Stage*)v->stage)->FUN_00414fb0(lap);
-    FUN_0045cc30((StartPosition*)&cp->position, cp);
+    Checkpoint* cp = ((Stage*)v->stage)->GetCheckpoint(lap);
+    PlaceAt((StartPosition*)&cp->position, cp);
 }
 
 // FUNCTION: RALLYTROPHY 0x4689b0
-void Car::FUN_004689b0(int ms)
+void Car::UpdateCheckpoints(int ms)
 {
     RaceCar* v = (RaceCar*)this;
     int sections = v->stage->sections;
@@ -117,7 +118,7 @@ void Car::FUN_004689b0(int ms)
                         float oldMax = v->player->maxSpeed;
                         if (speed > oldMax)
                             v->player->maxSpeed = speed;
-                        int t = ms + v->unk1f148;
+                        int t = ms + v->raceTime;
                         t -= t % 10;
                         if (v->passed > v->player->last) {
                             if (v->passed % sections == 0) {
@@ -145,7 +146,7 @@ void Car::FUN_004689b0(int ms)
 }
 
 // FUNCTION: RALLYTROPHY 0x468bd0
-void Car::FUN_00468bd0()
+void Car::EnableTyreTracks()
 {
     RaceCar* v = (RaceCar*)this;
     v->tracks = 1;
@@ -157,11 +158,11 @@ void Car::FUN_00468bd0()
 }
 
 // FUNCTION: RALLYTROPHY 0x468c00
-void Car::FUN_00468c00()
+void Car::DisableTyreTracks()
 {
     RaceCar* v = (RaceCar*)this;
     v->tracks = 0;
-    v->unk1f114 = 0;
+    v->contactCount = 0;
 }
 
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.

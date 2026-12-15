@@ -66,18 +66,20 @@ SkidMarks::SkidMarks()
     int q = DAT_00501428;
     quality = q;
     capacity = 0x80 >> (2 - q);
-    cur = (SkidSeg*)((BYTE*)this + 0x90);
+    cur = seg - 1;                 // one before seg[0]: the ring advances before it writes
     texture = 0;
     active = 0;
     linked = 0;
     head = -1;
     count = 0;
     prev = 0;
-    unk144 = 0.4f;
+    fullWidth = 0.4f;
     width = 0.2f;
     lastLength = 0;
     id = 0;
     unk8 = 0;
+// 2026-12-15 (iteration 197): the per-vertex stores through `mark` as typed seg[i].v[j] members (position/normal/color/u/v/u2/v2)
+// built 660 bytes against 696 (original) with the same store order, so the raw walk stays; cur = seg - 1 replaced this+0x90 (exact).
     BYTE* mark = (BYTE*)seg + 0x1c;
     for (int i = 0; i < 128; i++, mark += sizeof(SkidSeg)) {
         *(DWORD*)(mark + 0x14) = -1;
@@ -171,7 +173,7 @@ void SkidMarks::Reset()
     linked = 0;
     head = -1;
     count = 0;
-    cur = (SkidSeg*)((BYTE*)this + 0x90);
+    cur = seg - 1;                 // one before seg[0]: the ring advances before it writes
     prev = 0;
     lastLength = 0;
     id = 0;

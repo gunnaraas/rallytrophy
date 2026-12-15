@@ -1,10 +1,12 @@
 // Car::UpdateLights (0x45de90-0x45e44d, stub 0x45e450). Map: analysis/range-459890.md section 4.
+#include "unk_45e480.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "unk_45de90.h"
 
 // Transforms *in by the 3x3 rows at *mat and adds *trans (body frame to world) into *out.
+// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define LIGHT_TRANSFORM() \
     __asm mov ecx, in \
     __asm mov edx, mat \
@@ -80,7 +82,7 @@ void Car::UpdateLights()
                 trans = body->pos;
                 mat = body->m;
                 in = (const float*)&front;
-                out = (float*)&v->position;
+                out = (float*)&v->lightPos;
                 LIGHT_TRANSFORM();
                 rec->dead = 1;
                 rec->light->Show();
@@ -105,7 +107,7 @@ void Car::UpdateLights()
                 trans = body->pos;
                 mat = body->m;
                 in = (const float*)&front;
-                out = (float*)&v->position;
+                out = (float*)&v->lightPos;
                 LIGHT_TRANSFORM();
                 rec->dead = 1;
                 rec->light->Show();
@@ -136,7 +138,7 @@ void Car::UpdateLights()
             trans = body->pos;
             mat = body->m;
             in = (const float*)&rear;
-            out = (float*)&v->position;
+            out = (float*)&v->lightPos;
             LIGHT_TRANSFORM();
             LightSprite* glow = i == 0 ? v->glow0 : v->glow1;
             if (glow) {
@@ -160,19 +162,19 @@ void Car::UpdateLights()
             trans = body->pos;
             mat = body->m;
             in = (const float*)&rear;
-            out = (float*)&v->position;
+            out = (float*)&v->lightPos;
             LIGHT_TRANSFORM();
             rec->dead = 1;
             rec->light->Show();
         }
     }
-    bool braking = v->unk133c > 0.0f;
-    bool reversing = v->unkf8c == -1;
-    if (v->unk1be90) {
+    bool braking = v->brake > 0.0f;
+    bool reversing = v->gear == -1;
+    if (v->sprite1be90) {
         if (braking) {
-            *v->unk1be90 = v->unk1be98;
+            *v->sprite1be90 = v->lightsBraking;
         } else {
-            *v->unk1be90 = v->unk1be94;
+            *v->sprite1be90 = v->lightsLit;
         }
     }
     for (i = 0; i < 2; i++) {

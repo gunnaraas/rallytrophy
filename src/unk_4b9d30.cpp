@@ -33,6 +33,7 @@ static __forceinline float Dot3(const float* t, const float* r) { return t[2] * 
 // 2026-12-14 (iteration 145, rung 3b, ~22 compiles): natural: atan2(z / len, x / len) without the redundant (double) casts (insdiff 304 -> 300, size 1723 same, differing 1107 -> 1109). No gain: double len, sqrtf len, z / (double)len (1725 bytes, 308 lines), z*z+x*x term orders, z/x declaration order, extra initialised int locals (reactor, 309), double ang, n != 0 loop test (307), meshes.size() without cast, one-use aliases of z. Left as in iteration 134.
 // 2026-12-14 (iteration 151, rung 3b, ~64 compiles): natural: loop walks a `meshes.begin()` iterator declared next to `unsigned i = 0` (original loads the vector begin before the clip scaling), and the atan2 angle is written back into z (original keeps ang in z's dead arg slot [ebp+0xc], as it does f4): insdiff 300 -> 279, differing 1109 -> 1085, size 1723 -> 1714. Variants kept in scratch: x read before z (988 bytes but 304 lines), atan2((double)z / len, ...) (272 lines, 1209 bytes), d[] normalise as double dy + CSE'd r[2] (core fsqrt/fstp st(2) matches, 270 lines but 1234 bytes: d[2] reloads from r so eax stays busy and the X87Cross pointer setup moves late; needs D2 held on the x87 stack plus a copy for the square). No gain: d[] as V3D struct, len in a struct member / via pointer / CSE'd sqrt twice, sqrtf len, z*z+x*x and x/z reads via cm, invProd/invCam Dot3 term order and base spellings (VC6 canonicalises), moving the z read before the p zero stores (the z int copy still hoists above the invProd sums), one iterator vs index, f4 reuse alone (299).
 // Merge review 2026-12-14 (iteration 151): kept the mesh iterator only. Writing the angle back into `z` (dropping `ang`) reuses a variable just to share the original's slot (steering while not exact).
+// 2026-12-14 (iteration 161, rung 3b, ~32 compiles): natural: the loop's u/v written as `v->u = g1 + g3 + f4; v->v = f8 - g2 - g4;` without the uu/vv temps: differing 1098 -> 1096, insdiff lines 162 -> 158 (size 1723 same). No gain: g1..g4 as accumulators/expressions in any mix, all four as inline Row3 helpers (1729), PutUV/PutU/PutV inline helpers, u stored through a separate float* (1102), raw float* vertex walk, f8 before f4 (1099, f4/f8 arg slots still swapped vs original +0xc/+8), second uses of g's (they stay on the x87 stack instead of spilling). The original computes g1, g2(spill), g3, g4(spill) BEFORE the v->u store; ours forwards g2/g4 past that store, so no VC6-natural source found that blocks the forward. Left as in iteration 151.
 void ShadowUpdater::Update(ShadowBody* body, ShadowBody* cam, const float* centre, float radius)
 {
     Mat4Local invBody, invCam, prod, invProd;
@@ -188,9 +189,7 @@ void ShadowUpdater::Update(ShadowBody* body, ShadowBody* cam, const float* centr
             float g2 = cl[9] * v->pos[2] + cl[5] * v->pos[1] + cl[1] * v->pos[0];
             float g3 = q.m[0] * v->normal[0]; g3 = q.m[8] * v->normal[2] + g3; g3 = q.m[4] * v->normal[1] + g3;
             float g4 = q.m[1] * v->normal[0]; g4 = q.m[9] * v->normal[2] + g4; g4 = q.m[5] * v->normal[1] + g4;
-            float uu = g3 + g1; uu = uu + f4;
-            float vv = f8 - g2; vv = vv - g4;
-            v->u = uu; v->v = vv;
+            v->u = g1 + g3 + f4; v->v = f8 - g2 - g4;
             v++;
         }
     }

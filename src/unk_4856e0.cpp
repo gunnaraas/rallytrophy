@@ -3,12 +3,23 @@
 // analysis/racemode-base.md for the function map. Types are in
 // include/unk_481390.h (shared with the network race module).
 // LapString (0x487b50) calls std::string internals that VC6 declares private.
+// 2026-12-14 (iteration 158): the private->public hack covers only <xstring> (the std::string members LapString needs).
+// <string> is then included normally: its <istream>/<xlocale> chain instantiates std::ctype<unsigned short>::id, which
+// gives the module-end guard-bit + atexit(empty dtor 0x402c90) pair at 0x48f100/0x48f120. With the hack around the
+// whole of <string> that instantiation was suppressed, which is why the pair used to be kept as assembly.
+// 2026-12-14 (iteration 185): hack kept; no public std::string call reproduces the out-of-line _Grow/_Eos/_Split calls (see analysis/NOTES.md).
 #define private public
-#include <string>
+#include "nullstr.h"
+#include <xstring>
 #undef private
+#include <string>
+#include "unk_45e480.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
+#include "unk_404100.h"
+#include "unk_450ee0.h"
+#include "stage_record.h"
 #include "model_triangle_cache.h"
 #include <math.h>
 #include <stdio.h>
@@ -80,23 +91,24 @@ void RaceMode::AddPlayer(Player* player)
 // HudPoint (2D point with copy constructor and empty destructor) is in unk_481390.h.
 
 // A HUD rectangle (0x14 bytes): corners and an enabled flag.
-class UIRect {
-public:
-    UIRect(HudPoint topLeft, HudPoint bottomRight)   // 0x4390a0
-    {
-        left = topLeft.x;
-        top = topLeft.y;
-        right = bottomRight.x;
-        bottom = bottomRight.y;
-        enabled = 1;
-    }
-    ~UIRect();                                     // 0x48e660 (empty, called out of line)
-    HudPoint GetTopLeft();                         // 0x4243d0 (returns through a hidden pointer)
-    HudPoint GetBottomRight();                     // 0x4243f0
-    int Contains(HudPoint point);                  // 0x4390d0: point in screen pixels
-    float left, top, right, bottom;
-    int enabled;
-};
+// 2026-12-15 (iteration 206): the file-local UIRect is gone (the same class is in include/unk_450ee0.h). Old text:
+// class UIRect {
+// public:
+//     UIRect(HudPoint topLeft, HudPoint bottomRight)   // 0x4390a0
+//     {
+//         left = topLeft.x;
+//         top = topLeft.y;
+//         right = bottomRight.x;
+//         bottom = bottomRight.y;
+//         enabled = 1;
+//     }
+//     ~UIRect();                                     // 0x48e660 (empty, called out of line)
+//     HudPoint GetTopLeft();                         // 0x4243d0 (returns through a hidden pointer)
+//     HudPoint GetBottomRight();                     // 0x4243f0
+//     int Contains(HudPoint point);                  // 0x4390d0: point in screen pixels
+//     float left, top, right, bottom;
+//     int enabled;
+// };
 
 // FUNCTION: RALLYTROPHY 0x485bb0
 // The volatile running store preserves the target's LoadOverlays receiver setup order; exact 456-byte match.
@@ -281,7 +293,7 @@ int RaceMode::Slot13(Player* player)
     int result = 0;
     Car* car = player->car;
     if (car) {
-        car->FUN_004688f0(3);
+        car->RespawnAtCheckpoint(3);
         result = 1;
     }
     return result;
@@ -336,26 +348,26 @@ void RaceMode::DrawSetup(int a, ViewPoint* view)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
-        if (player->unk40 != 3 && Slot14(player)) {
+        if (player->roundState != 3 && Slot14(player)) {
             Car* car = player->car;
             if (car) {
                 if (player->flagged) {
-                    car->FUN_004693a0(1);
-                    car->FUN_004695c0(0.25f);
+                    car->SetMaterialMode(1);
+                    car->SetBodyAlpha(0.25f);
                 } else {
-                    car->FUN_004693a0(0);
+                    car->SetMaterialMode(0);
                 }
-                car->FUN_00468c70(a);
+                car->BuildVisibleParts(a);
             }
         }
     }
     m_ghostVisible = 0;
     if (m_ghost && running) {
         Car* car = m_ghost->car;
-        int expiry = car->unk1bef4;
+        int expiry = car->recorder.lastTime;
         if (m_time < expiry) {
             Vec3 d = view->position;
-            Vec3* pos = (Vec3*)car->body->position;
+            Vec3* pos = (Vec3*)&car->body->pos;
             d -= *pos;
             double range = DAT_005012f8 * 1.5;
             float xx = d.x * d.x;
@@ -365,9 +377,9 @@ void RaceMode::DrawSetup(int a, ViewPoint* view)
                 float sq = (float)sqrt(y * y + z * z + xx);
                 float r;
                 *(volatile float*)&r = ((float)(int)sq - 10.0f) * 0.02f;
-                car->FUN_004695c0(r);
+                car->SetBodyAlpha(r);
                 m_ghostVisible = 1;
-                car->FUN_00468c70(a);
+                car->BuildVisibleParts(a);
             }
         }
     }
@@ -379,26 +391,26 @@ void RaceMode::DrawSetupExcept(int a, ViewPoint* view, Car* skip)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
-        if (player->unk40 != 3 && Slot14(player)) {
+        if (player->roundState != 3 && Slot14(player)) {
             Car* car = player->car;
             if (car && car != skip) {
                 if (player->flagged) {
-                    car->FUN_004693a0(1);
-                    car->FUN_004695c0(0.25f);
+                    car->SetMaterialMode(1);
+                    car->SetBodyAlpha(0.25f);
                 } else {
-                    car->FUN_004693a0(0);
+                    car->SetMaterialMode(0);
                 }
-                car->FUN_00468c70(a);
+                car->BuildVisibleParts(a);
             }
         }
     }
     m_ghostVisible = 0;
     if (m_ghost && running) {
         Car* car = m_ghost->car;
-        int expiry = car->unk1bef4;
+        int expiry = car->recorder.lastTime;
         if (m_time < expiry) {
             Vec3 d = view->position;
-            Vec3* pos = (Vec3*)car->body->position;
+            Vec3* pos = (Vec3*)&car->body->pos;
             d -= *pos;
             double range = DAT_005012f8 * 1.5;
             float xx = d.x * d.x;
@@ -408,9 +420,9 @@ void RaceMode::DrawSetupExcept(int a, ViewPoint* view, Car* skip)
                 float sq = (float)sqrt(y * y + z * z + xx);
                 float r;
                 *(volatile float*)&r = ((float)(int)sq - 10.0f) * 0.02f;
-                car->FUN_004695c0(r);
+                car->SetBodyAlpha(r);
                 m_ghostVisible = 1;
-                car->FUN_00468c70(a);
+                car->BuildVisibleParts(a);
             }
         }
     }
@@ -424,15 +436,15 @@ void RaceMode::DrawCars(int a, int b, int c)
         viewer = 0;
     }
     for (unsigned int i = 0; i < m_players.size(); i++) {
-        if (m_players[i]->unk40 != 3 && Slot14(m_players[i])) {
+        if (m_players[i]->roundState != 3 && Slot14(m_players[i])) {
             Car* car = m_players[i]->car;
             if (car) {
-                car->FUN_00469630(b, a, c, viewer);
+                car->DrawCar(b, a, c, viewer);
             }
         }
     }
     if (m_ghostVisible) {
-        m_ghost->car->FUN_00469630(b, a, c, 0);
+        m_ghost->car->DrawCar(b, a, c, 0);
     }
 }
 
@@ -441,15 +453,15 @@ void RaceMode::DrawShadows(int a, int b)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
-        if (player->unk40 != 3 && Slot14(m_players[i])) {
+        if (player->roundState != 3 && Slot14(m_players[i])) {
             Car* car = m_players[i]->car;
             if (car) {
-                car->FUN_004697c0(b, a);
+                car->UpdateLighting(b, a);
             }
         }
     }
     if (m_ghostVisible) {
-        m_ghost->car->FUN_004697c0(b, a);
+        m_ghost->car->UpdateLighting(b, a);
     }
 }
 
@@ -458,10 +470,10 @@ void RaceMode::DrawLights(int a, int b)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
-        if (player->unk40 != 3 && Slot14(m_players[i])) {
+        if (player->roundState != 3 && Slot14(m_players[i])) {
             Car* car = m_players[i]->car;
             if (car) {
-                car->FUN_00469a00(b, a);
+                car->RenderShadow(b, a);
             }
         }
     }
@@ -472,10 +484,10 @@ void RaceMode::DrawLightsExcept(int a, int b, Car* skip)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
-        if (player->unk40 != 3 && Slot14(m_players[i])) {
+        if (player->roundState != 3 && Slot14(m_players[i])) {
             Car* car = m_players[i]->car;
             if (car && car != skip) {
-                car->FUN_00469a00(b, a);
+                car->RenderShadow(b, a);
             }
         }
     }
@@ -486,27 +498,27 @@ void RaceMode::DrawShadowsExcept(int a, int b, Car* skip)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
-        if (player->unk40 != 3 && Slot14(m_players[i])) {
+        if (player->roundState != 3 && Slot14(m_players[i])) {
             Car* car = m_players[i]->car;
             if (car && car != skip) {
-                car->FUN_004697c0(b, a);
+                car->UpdateLighting(b, a);
             }
         }
     }
     if (m_ghostVisible) {
-        m_ghost->car->FUN_004697c0(b, a);
+        m_ghost->car->UpdateLighting(b, a);
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x485a50
-int CompareByFUN_00491f70(const void* a, const void* b)
+int CompareByStageTime(const void* a, const void* b)
 {
     Player* left = *(Player**)a;
     Player* right = *(Player**)b;
-    if (left->FUN_00491f70() > right->FUN_00491f70()) {
+    if (left->GetStageTime() > right->GetStageTime()) {
         return 1;
     }
-    if (left->FUN_00491f70() < right->FUN_00491f70()) {
+    if (left->GetStageTime() < right->GetStageTime()) {
         return -1;
     }
     return strcmp(left->name, right->name);
@@ -519,9 +531,9 @@ int CompareByTotal(const void* a, const void* b)
     Player* right = *(Player**)b;
     int leftTotal = 0;
     int rightTotal = 0;
-    for (int i = 0; i < left->unk1a50; i++) {
-        leftTotal += left->unk1a28[i];
-        rightTotal += right->unk1a28[i];
+    for (int i = 0; i < left->resultCount; i++) {
+        leftTotal += left->results[i];
+        rightTotal += right->results[i];
     }
     if (rightTotal < leftTotal) {
         return 1;
@@ -547,12 +559,12 @@ int CompareBy1a54(const void* a, const void* b)
 }
 
 // FUNCTION: RALLYTROPHY 0x486130
-void RaceMode::FUN_00486130(Stage* stage)
+void RaceMode::AttachStage(Stage* stage)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
-        if (m_players[i]->unk40 != 3) {
-            m_players[i]->FUN_00491130();
-            m_players[i]->car->FUN_00464530(stage, 0);
+        if (m_players[i]->roundState != 3) {
+            m_players[i]->CreateCar();
+            m_players[i]->car->AttachStage(stage, 0);
         }
     }
 }
@@ -561,16 +573,16 @@ void RaceMode::FUN_00486130(Stage* stage)
 void RaceMode::CreateStage(int a, int b)
 {
     m_stage = new Stage(unk28, unk2c, a, b);
-    FUN_00486130(m_stage);
+    AttachStage(m_stage);
 }
 
 // FUNCTION: RALLYTROPHY 0x486200
-void RaceMode::FUN_00486200()
+void RaceMode::StopRecorders()
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Car* car = m_players[i]->car;
         if (car) {
-            car->FUN_004654f0(0);
+            car->SetReplayMode(0);
         }
     }
 }
@@ -603,14 +615,14 @@ void RaceMode::DeleteStage()
 }
 
 // FUNCTION: RALLYTROPHY 0x486650
-void RaceMode::FUN_00486650(int a)
+void RaceMode::ReloadModels(int a)
 {
     if (m_stage) {
-        m_stage->FUN_00411320(a);
+        m_stage->ReloadModels(a);
     }
     for (unsigned int i = 0; i < m_players.size(); i++) {
-        if (m_players[i]->unk40 != 3) {
-            m_players[i]->car->FUN_00468c40(a);
+        if (m_players[i]->roundState != 3) {
+            m_players[i]->car->ReloadTextures(a);
         }
     }
 }
@@ -628,8 +640,8 @@ void RaceMode::Slot10(int a, int b)
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
         Car* car = player->car;
-        if (car && player->unk40 != 3) {
-            car->FUN_0046bc90(a);
+        if (car && player->roundState != 3) {
+            car->SaveSnapshot(a);
         }
     }
 }
@@ -640,50 +652,50 @@ void RaceMode::Slot11(int a, int b)
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
         Car* car = player->car;
-        if (car && player->unk40 != 3) {
-            car->FUN_0046be50(a);
+        if (car && player->roundState != 3) {
+            car->RestoreSnapshot(a);
         }
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x48e720
-void RaceMode::FUN_0048e720()
+void RaceMode::StartSounds()
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
         Car* car = player->car;
-        if (car && Slot14(player) && player->unk40 != 2) {
-            car->FUN_004670c0();
+        if (car && Slot14(player) && player->roundState != 2) {
+            car->StartSounds();
         }
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x48e770
-void RaceMode::FUN_0048e770()
+void RaceMode::StopSounds()
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
         Car* car = player->car;
-        if (car && player->unk40 != 2) {
-            car->FUN_004672c0();
+        if (car && player->roundState != 2) {
+            car->StopSounds();
         }
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x48e7b0
-void RaceMode::FUN_0048e7b0(int a)
+void RaceMode::UpdateSounds(int a)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
         Car* car = player->car;
-        if (car && Slot14(player) && player->unk40 != 2) {
-            car->FUN_00467440(a);
+        if (car && Slot14(player) && player->roundState != 2) {
+            car->UpdateSounds(a);
         }
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x48e800
-int __stdcall FUN_0048e800(int a, int b)
+int __stdcall GetTyreDynamicsId(int a, int b)
 {
     return DAT_004ff068[a * 10 + b];
 }
@@ -698,7 +710,7 @@ int RaceMode::GetStageValue()
 // Draws the 32x32 quad (uv inset 0.01) of the sprite at +0x250.
 // Order: SetQuad first, then the point-view position block, colour last (as 0x48eb20).
 // History: analysis/history/unk_4856e0.md
-void RaceMode::FUN_0048e4c0(HudPoint mouse)
+void RaceMode::DrawCursor(HudPoint mouse)
 {
     Vec2 uv[4]; Vec2 position[4]; Color color;
     Vec2* p = (Vec2*)&mouse;
@@ -717,7 +729,7 @@ void RaceMode::FUN_0048e4c0(HudPoint mouse)
 // Draws one 1/8-wide glyph cell of the HUD texture (flag selects the right half).
 // The x, y arguments are read as one Vec2 (struct copy into position[0]).
 // History: analysis/history/unk_4856e0.md
-void RaceMode::FUN_0048e840(float x, float y, float w, float h, Color color, int flag)
+void RaceMode::DrawSliderLeft(float x, float y, float w, float h, Color color, int flag)
 {
     Vec2 uv[4];
     Vec2 position[4];
@@ -732,13 +744,13 @@ void RaceMode::FUN_0048e840(float x, float y, float w, float h, Color color, int
     position[2].x = position[1].x = p->x + w;
     position[3].x = p->x;
     position[3].y = position[2].y = p->y + h;
-    ((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(DAT_0056b0c8->FUN_00432a00());
+    ((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(DAT_0056b0c8->GetMenuItems());
     ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x48e9b0
 // Mirror cell of 0x48e840: uv + 0.125 (double) .. + 0.25. Same point-view form.
-void RaceMode::FUN_0048e9b0(float x, float y, float w, float h, Color color, int flag)
+void RaceMode::DrawSliderRight(float x, float y, float w, float h, Color color, int flag)
 {
     Vec2 uv[4];
     Vec2 position[4];
@@ -753,7 +765,7 @@ void RaceMode::FUN_0048e9b0(float x, float y, float w, float h, Color color, int
     position[2].x = position[1].x = p->x + w;
     position[3].x = p->x;
     position[3].y = position[2].y = p->y + h;
-    ((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(DAT_0056b0c8->FUN_00432a00());
+    ((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(DAT_0056b0c8->GetMenuItems());
     ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);
 }
 
@@ -761,7 +773,7 @@ void RaceMode::FUN_0048e9b0(float x, float y, float w, float h, Color color, int
 // Draws the bar: full strip, then the part scaled by n.
 // SetQuad first, then the point-view position block (struct copy of x, y), colour last.
 // History: analysis/history/unk_4856e0.md
-void RaceMode::FUN_0048eb20(float x, float y, float w, float h, int n)
+void RaceMode::DrawSliderBar(float x, float y, float w, float h, int n)
 {
     Vec2 uv[4]; Vec2 position[4]; Color color;
     Vec2* p = (Vec2*)&x;
@@ -772,7 +784,7 @@ void RaceMode::FUN_0048eb20(float x, float y, float w, float h, int n)
     position[3].y = position[2].y = p->y + h;
     position[3].x = p->x;
     color.value = 0xffffffff;
-    ((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(DAT_0056b0c8->FUN_00432a00());
+    ((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(DAT_0056b0c8->GetMenuItems());
     ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);
     uv[0].y = uv[1].y = 0.25f;
     uv[2].y = uv[3].y = 0.5f;
@@ -783,34 +795,34 @@ void RaceMode::FUN_0048eb20(float x, float y, float w, float h, int n)
 }
 
 // FUNCTION: RALLYTROPHY 0x48ecf0
-void RaceMode::FUN_0048ecf0(float x, float y, int a, int b)
+void RaceMode::DrawSlider(float x, float y, int a, int b)
 {
     Color color(0xffffffff);
     float w = DAT_0056aea8 * 32.0f;
     float h = DAT_0056aeac * 32.0f;
-    FUN_0048e840(x, y, w, h, color, b && a > 0);
-    FUN_0048eb20(x + w, y, DAT_0056aea8 * 300.0f - w, DAT_0056aeac * 32.0f, a);
-    FUN_0048e9b0(DAT_0056aea8 * 300.0f + x, y, w, h, color, b && a < 100);
+    DrawSliderLeft(x, y, w, h, color, b && a > 0);
+    DrawSliderBar(x + w, y, DAT_0056aea8 * 300.0f - w, DAT_0056aeac * 32.0f, a);
+    DrawSliderRight(DAT_0056aea8 * 300.0f + x, y, w, h, color, b && a < 100);
 }
 
 // FUNCTION: RALLYTROPHY 0x48ee00
-void RaceMode::FUN_0048ee00(int* value, int delta)
+void RaceMode::AdjustVolume(int* value, int delta)
 {
     *value += delta;
     if (*value < 0) {
         *value = 0;
-        DAT_0056b0c8->sounds[1].FUN_0049b730();
+        DAT_0056b0c8->soundLimit.FUN_0049b730();
     } else if (*value > 100) {
         *value = 100;
-        DAT_0056b0c8->sounds[1].FUN_0049b730();
+        DAT_0056b0c8->soundLimit.FUN_0049b730();
     } else {
-        DAT_0056b0c8->sounds[0].FUN_0049b730();
+        DAT_0056b0c8->soundMove.FUN_0049b730();
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x487200
 // Draws the m_bars image; the quad corners are stored in order, not via SetQuad.
-void RaceMode::FUN_00487200()
+void RaceMode::DrawBars()
 {
     float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
     float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
@@ -829,7 +841,7 @@ void RaceMode::FUN_00487200()
 
 // FUNCTION: RALLYTROPHY 0x4873b0
 // Same as 0x487200 with DAT_00565460 and m_barsLeft.
-void RaceMode::FUN_004873b0()
+void RaceMode::DrawBarsLeft()
 {
     float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
     float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
@@ -847,7 +859,7 @@ void RaceMode::FUN_004873b0()
 }
 
 // FUNCTION: RALLYTROPHY 0x487b30
-int FUN_00487b30(const char* format, ...)
+int FormatHudText(const char* format, ...)
 {
     va_list args;
     va_start(args, format);
@@ -949,9 +961,9 @@ draw:
 // Split tracker: shows the split difference for 3 seconds; once the local player has passed a split the others have
 // passed too (within a minute), the difference to the fastest of them is taken and shown.
 // FUNCTION: RALLYTROPHY 0x488420
-void RaceMode::FUN_00488420()
+void RaceMode::UpdateSplit()
 {
-    int splits = m_localPlayer->unk1a18;
+    int splits = m_localPlayer->splitsPassed;
     int index = unk7a8;
     if (!(index > 0 && m_time - m_splitTime < 3000)) {
         if (splits <= index)
@@ -960,14 +972,14 @@ void RaceMode::FUN_00488420()
         int bestTime = m_time + 60000;
         for (unsigned int i = 0; i < m_players.size(); i++) {
             Player* player = m_players[i];
-            if (player != m_localPlayer && player->unk1a18 > index && player->unk1884[index + 1] < bestTime) {
+            if (player != m_localPlayer && player->splitsPassed > index && player->splitTimes[index + 1] < bestTime) {
                 best = player;
-                bestTime = player->unk1884[index + 1];
+                bestTime = player->splitTimes[index + 1];
             }
         }
         if (!best)
             return;
-        m_splitDelta = m_localPlayer->unk1884[index + 1] - bestTime;
+        m_splitDelta = m_localPlayer->splitTimes[index + 1] - bestTime;
         m_splitTime = m_time;
         unk7a8 = index + 1;
     }
@@ -977,7 +989,7 @@ void RaceMode::FUN_00488420()
 
 // FUNCTION: RALLYTROPHY 0x4877a0
 // Draws the race time "MM:SS:hh" with the large font.
-void RaceMode::FUN_004877a0()
+void RaceMode::DrawRaceTime()
 {
     TextRenderer* text = DAT_0056b0c8->bigText;
     Color color(0xffffffff);
@@ -985,7 +997,7 @@ void RaceMode::FUN_004877a0()
     int time = 0;
     if (m_localPlayer) {
         if (m_localPlayer->unk30) {
-            time = m_localPlayer->unk1884[m_localPlayer->unk1a18];
+            time = m_localPlayer->splitTimes[m_localPlayer->splitsPassed];
         } else {
             time = m_time;
         }
@@ -1008,10 +1020,10 @@ extern int DAT_00501454;               // race option: shifts the standings tabl
 
 // FUNCTION: RALLYTROPHY 0x487560
 // Draws the standings table: rank, player name and time per line.
-void RaceMode::FUN_00487560()
+void RaceMode::DrawStandings()
 {
     TextRenderer* text = DAT_0056b0c8->text;
-    FUN_004873b0();
+    DrawBarsLeft();
     Color color;
     float xRank = DAT_0056aea8 * 4.0f;
     float xName = DAT_0056aea8 * 44.0f;
@@ -1025,13 +1037,13 @@ void RaceMode::FUN_00487560()
     int i = 0;
     float step = DAT_0056aeac * 20.0f;
     text->SetScale(0.65f * DAT_0056aea8, DAT_0056aeac * 0.65f);
-    for (; i < unk82c; i++) {
+    for (; i < entryCount; i++) {
         Player* player = m_entries[i].player;
         if (player == m_localPlayer) {
             color.value = DAT_00508bf0;
         } else if (i == 0) {
             color.value = DAT_00508be8;
-        } else if (player->unk40 == 0 && DAT_00501334 > 1) {
+        } else if (player->roundState == 0 && DAT_00501334 > 1) {
             color.value = DAT_00508bec;
         } else {
             color.value = 0xffffffff;
@@ -1062,7 +1074,7 @@ void RaceMode::FUN_00486f80()
     TextRenderer* text = DAT_0056b0c8->text;
     float y = DAT_0056aeac * 300.0f;
     float x = DAT_0056b0ac->GetWidth() * 0.5f;
-    x -= text->GetWidth(FUN_00405380(0x118), 0) * 0.5f;
+    x -= text->GetWidth(GetText(0x118), 0) * 0.5f;
     Color color(0xffff0000);
     int time = m_time;
     if (time < 0) {
@@ -1071,17 +1083,17 @@ void RaceMode::FUN_00486f80()
     color.a = 0xff - (time >> 2);
     text->SetScaleX(DAT_0056aeac);
     text->color = color.value;
-    text->Print(DAT_0056b0ac, x, y, FUN_00405380(0x118), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, x, y, GetText(0x118), 0, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x487080
 // Draws the car's pending message (a string id selected from its state)
 // centred, fading out over 5 seconds.
-void RaceMode::FUN_00487080()
+void RaceMode::DrawCarMessage()
 {
     Car* car = m_localPlayer->car;
-    int stamp = car->unk1c90c;
-    int id = car->unk1c908;
+    int stamp = car->messageTime;
+    int id = car->messageId;
     int age = m_time - stamp;
     if (age <= 5000 && id) {
         TextRenderer* text = DAT_0056b0c8->text;
@@ -1118,31 +1130,31 @@ void RaceMode::FUN_00487080()
         }
         float y = DAT_0056aeac * 342.0f;
         float x = DAT_0056b0ac->GetWidth() * 0.5f;
-        x -= text->GetWidth(FUN_00405380(id), 0) * 0.5f;
+        x -= text->GetWidth(GetText(id), 0) * 0.5f;
         text->color = color.value;
         text->SetScaleX(DAT_0056aeac);
-        text->Print(DAT_0056b0ac, x, y, FUN_00405380(id), 0, 1.0f, 1.0f);
+        text->Print(DAT_0056b0ac, x, y, GetText(id), 0, 1.0f, 1.0f);
     }
 }
 
 
 // FUNCTION: RALLYTROPHY 0x487920
 // Draws the driven distance ("12.3" with a unit label) with the large font.
-void RaceMode::FUN_00487920()
+void RaceMode::DrawDistance()
 {
     TextRenderer* text = DAT_0056b0c8->bigText;
     Color color(0xffffffff);
     text->color = color.value;
-    float value = m_localPlayer->car->unk1f140;
+    float value = m_localPlayer->car->distanceDriven;
     int distance = FloatToInt(value);
     const char* label;
     if (DAT_00501300[0]) {                // profile option: miles instead of kilometres
         distance = (int)(distance * 0.6213712f);
-        label = FUN_00405380(0xf);
+        label = GetText(0xf);
     } else {
-        label = FUN_00405380(0xe);
+        label = GetText(0xe);
     }
-    FUN_00487b30("%i.%i", distance / 1000, distance / 100 % 10);
+    FormatHudText("%i.%i", distance / 1000, distance / 100 % 10);
     text->SetScale(DAT_0056aea8 * 0.85f, DAT_0056aeac * 0.85f);
     float x = DAT_0056aea8 * 1014.0f - text->GetWidth(DAT_0056541c, 0);
     text->SetScale(DAT_0056aea8 * 0.85f, DAT_0056aeac * 0.85f);
@@ -1165,10 +1177,10 @@ void RaceMode::FUN_00487920()
 // Builds the table of active players at 0x7b0 and draws "name: status" lines.
 // The collect loop indexes the table with the running count (m_entries[count].player = p; count++), not a walking
 // entry pointer: that keeps the element in eax and its active flag in ebp.
-void RaceMode::FUN_00488690()
+void RaceMode::DrawPlayerStatus()
 {
     TextRenderer* text = DAT_0056b0c8->text;
-    FUN_004873b0();
+    DrawBarsLeft();
     Color color(0xffffffff);
     float x1 = DAT_0056aea8 * 14.0f;
     int count = 0;
@@ -1195,14 +1207,14 @@ void RaceMode::FUN_00488690()
             text->color = color.value;
             text->Printf(DAT_0056b0ac, x1, y, player->name);
             if (player->state == 4) {
-                const char* s = FUN_00405380(0x124);
+                const char* s = GetText(0x124);
                 text->Printf(DAT_0056b0ac, x2, y, "%s: %i %%", s, player->unk17ec);
             } else {
                 const char* s;
                 if (player->state == 3) {
-                    s = FUN_00405380(0x125);
+                    s = GetText(0x125);
                 } else {
-                    s = FUN_00405380(0x130);
+                    s = GetText(0x130);
                 }
                 text->Print(DAT_0056b0ac, x2, y, s, 0, 1.0f, 1.0f);
             }
@@ -1217,7 +1229,7 @@ void RaceMode::FUN_00488690()
 // The read of the volatile running keeps the cdecl stack pop ahead of the load.
 // Draws the pre-race waiting screen: a status line in the middle (waiting for
 // players / start) and the player list. Returns whether the start can proceed.
-int RaceMode::FUN_004890e0(int unused)
+int RaceMode::WaitingScreen(int unused)
 {
     TextRenderer* text = DAT_0056b0c8->text;
     Color color;
@@ -1225,25 +1237,25 @@ int RaceMode::FUN_004890e0(int unused)
     const char* label;
     color.value = 0xffffffff;
     if (DAT_00501454) {
-        if (m_localPlayer->unk34) {
+        if (m_localPlayer->isHost) {
             if (DAT_00501450->AllFinished()) {
-                label = FUN_00405380(0x152);
+                label = GetText(0x152);
                 if (DAT_0057ba35) {
                     ready = 1;
                     DAT_00501450->SendStartTimes();
                 }
             } else {
-                label = FUN_00405380(0x11d);
+                label = GetText(0x11d);
             }
         } else {
-            label = FUN_00405380(0x11e);
+            label = GetText(0x11e);
             if (DAT_00501450->running) {
                 ready = 1;
             }
         }
-        FUN_00488690();
+        DrawPlayerStatus();
     } else {
-        label = FUN_00405380(0x152);
+        label = GetText(0x152);
         if (DAT_0057ba35) {
             ready = 1;
             DAT_00501450->SendStartTimes();
@@ -1256,7 +1268,7 @@ int RaceMode::FUN_004890e0(int unused)
     if (DAT_00501334 > 1) {
         hint->color = 0xaaffffff;
         hint->SetScale(DAT_0056aea8 * 1.25f, DAT_0056aeac * 1.25f);
-        hint->Printf(DAT_0056b0ac, DAT_0056aea8 * 58.0f, DAT_0056aeac * 18.0f, "%s: %s", FUN_00405380(0x94), m_localPlayer->name);
+        hint->Printf(DAT_0056b0ac, DAT_0056aea8 * 58.0f, DAT_0056aeac * 18.0f, "%s: %s", GetText(0x94), m_localPlayer->name);
         hint->SetScale(DAT_0056aea8, DAT_0056aeac);
     }
     return ready;
@@ -1269,46 +1281,46 @@ static const float kRecordLeft = 16.0f;   // record list text x (read from .rdat
 // kRecordLeft is a named `static const float` (VC6 loads a named constant before a literal). Draws the result rows:
 // record, this run, last lap, lap times and best lap.
 // History: analysis/history/unk_4856e0.md
-void RaceMode::FUN_00487e00()
+void RaceMode::DrawLapTimes()
 {
     TextRenderer* text = DAT_0056b0c8->text;
     Color color(0xffffffff);
     text->color = color.value;
     text->SetScale(DAT_0056aea8 * 0.65f, DAT_0056aeac * 0.65f);
     Player* player = m_localPlayer;
-    RecordEntry* record = DAT_0056b0c8->records.FUN_0048ffd0(unk28 - 1, unk2c - 1, 0, 0);
+    RecordEntry* record = DAT_0056b0c8->records.GetRecordSkip3(unk28 - 1, unk2c - 1, 0, 0);
     float x1 = kRecordLeft * DAT_0056aea8;
     int time = m_time;
-    int laps = player->unk1a1c;
+    int laps = player->laps;
     float x2 = DAT_0056aea8 * 240.0f;
     float y = DAT_0056aeac * 10.0f;
     float step = DAT_0056aeac * 20.0f;
     if (laps > 0) {
-        time -= player->unk1884[laps * 10];
+        time -= player->splitTimes[laps * 10];
     }
     if (time < 0) {
         time = 0;
     }
-    text->Print(DAT_0056b0ac, x1, y, FUN_00405380(0x111), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, x1, y, GetText(0x111), 0, 1.0f, 1.0f);
     FormatTime(record->time, DAT_005653fc);
     text->Print(DAT_0056b0ac, x2, y, DAT_005653fc, 0, 1.0f, 1.0f);
     y += step;
-    text->Print(DAT_0056b0ac, x1, y, FUN_00405380(0x110), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, x1, y, GetText(0x110), 0, 1.0f, 1.0f);
     FormatTime(time, DAT_005653fc);
     text->Print(DAT_0056b0ac, x2, y, DAT_005653fc, 0, 1.0f, 1.0f);
     if (laps > 0) {
         y += step;
-        text->Print(DAT_0056b0ac, x1, y, FUN_00405380(0x112), 0, 1.0f, 1.0f);
-        FormatTime(player->unk1884[90 + laps], DAT_005653fc);
+        text->Print(DAT_0056b0ac, x1, y, GetText(0x112), 0, 1.0f, 1.0f);
+        FormatTime(player->splitTimes[90 + laps], DAT_005653fc);
         text->Print(DAT_0056b0ac, x2, y, DAT_005653fc, 0, 1.0f, 1.0f);
         y += step;
-        int best = player->unk1884[91];
+        int best = player->splitTimes[91];
         for (int i = 0; i < laps; i++) {
-            if (player->unk1884[91 + i] < best) {
-                best = player->unk1884[91 + i];
+            if (player->splitTimes[91 + i] < best) {
+                best = player->splitTimes[91 + i];
             }
         }
-        text->Print(DAT_0056b0ac, x1, y, FUN_00405380(0x113), 0, 1.0f, 1.0f);
+        text->Print(DAT_0056b0ac, x1, y, GetText(0x113), 0, 1.0f, 1.0f);
         FormatTime(best, DAT_005653fc);
         text->Print(DAT_0056b0ac, x2, y, DAT_005653fc, 0, 1.0f, 1.0f);
     }
@@ -1318,26 +1330,26 @@ void RaceMode::FUN_00487e00()
 // FUNCTION: RALLYTROPHY 0x4880f0
 // The second distance copies the vector field by field and subtracts z through a local (stored back to delta).
 // Draws the local player's standing "N/6" with its label.
-void RaceMode::FUN_004880f0()
+void RaceMode::DrawPosition()
 {
     TextRenderer* text = DAT_0056b0c8->text;
     Player* local = m_localPlayer;
     int rank = 1;
     if (local->unk30) {
-        int mine = local->FUN_00491f70();
+        int mine = local->GetStageTime();
         for (unsigned int i = 0; i < m_players.size(); i++) {
             Player* player = m_players[i];
-            if (player != local && player->active && player->unk30 && player->FUN_00491f70() < mine) {
+            if (player != local && player->active && player->unk30 && player->GetStageTime() < mine) {
                 rank++;
             }
         }
     } else {
         Car* car = local->car;
-        int count = m_stage->unka04;
-        int current = car->unk1f120;
+        int count = m_stage->checkpointCount;
+        int current = car->checkpoint;
         int next = current + 1;
         if (current == 0 || current == count - 1) {
-            if (local->unk1a18 % 10 < 2) {
+            if (local->splitsPassed % 10 < 2) {
                 current = 0;
                 next = 1;
             } else {
@@ -1347,19 +1359,19 @@ void RaceMode::FUN_004880f0()
         }
         CarBodyV* body = (CarBodyV*)car->body;
         Vec3 delta = body->position;
-        delta -= m_stage->FUN_00414fb0(next)->position;
+        delta -= m_stage->GetCheckpoint(next)->position;
         float distance = delta.x * delta.x + delta.z * delta.z + delta.y * delta.y;
         for (unsigned int i = 0; i < m_players.size(); i++) {
             Player* player = m_players[i];
             if (player != local && player->active) {
-                if (player->unk1a18 > local->unk1a18) {
+                if (player->splitsPassed > local->splitsPassed) {
                     rank++;
-                } else if (player->unk1a18 == local->unk1a18) {
+                } else if (player->splitsPassed == local->splitsPassed) {
                     Car* other = player->car;
-                    int otherCurrent = other->unk1f120;
+                    int otherCurrent = other->checkpoint;
                     int otherNext = otherCurrent + 1;
                     if (otherCurrent == 0 || otherCurrent == count - 1) {
-                        if (player->unk1a18 % 10 < 2) {
+                        if (player->splitsPassed % 10 < 2) {
                             otherCurrent = 0;
                             otherNext = 1;
                         } else {
@@ -1370,9 +1382,9 @@ void RaceMode::FUN_004880f0()
                     if (otherCurrent > current) {
                         rank++;
                     } else if (otherCurrent == current) {
-                        Vec3& src = *(Vec3*)other->body->position;
+                        Vec3& src = *(Vec3*)&other->body->pos;
                         delta.x = src.x; delta.y = src.y; delta.z = src.z;
-                        Vec3& e = m_stage->FUN_00414fb0(otherNext)->position;
+                        Vec3& e = m_stage->GetCheckpoint(otherNext)->position;
                         delta.x -= e.x;
                         delta.y -= e.y;
                         float z = delta.z - e.z;
@@ -1392,7 +1404,7 @@ void RaceMode::FUN_004880f0()
     float x2 = DAT_0056aea8 * 270.0f;
     float row = DAT_0056aeac * 20.0f;
     float y = row * 4.0f + DAT_0056aeac * 32.0f;
-    text->Print(DAT_0056b0ac, x1, y, FUN_00405380(0x114), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, x1, y, GetText(0x114), 0, 1.0f, 1.0f);
     text->Printf(DAT_0056b0ac, x2, y, "%i/6", rank);
     text->SetScale(DAT_0056aea8, DAT_0056aeac);
 }
@@ -1458,7 +1470,7 @@ inline void RmXform(float* o, const float* p, const float* m)
 // FUNCTION: RALLYTROPHY 0x488880
 // The transform is the inline-asm Xform block, as in the original; the local declaration order sets the frame layout.
 // Draws name tags over the other players' cars.
-void RaceMode::FUN_00488880(ViewPoint* view)
+void RaceMode::DrawNameTags(ViewPoint* view)
 {
     if (DAT_00501300[3]) {
         Player* tagged[6];
@@ -1467,13 +1479,13 @@ void RaceMode::FUN_00488880(ViewPoint* view)
         Vec3Slot positions[6];
         for (unsigned int i = 0; i < m_players.size(); i++) {
             Player* player = m_players[i];
-            int state = player->unk40;
+            int state = player->roundState;
             if (Slot14(player) && !player->local && state != 3) {
                 CarBody* body = player->car->body;
-                Vec3 local = *(Vec3*)body->unkb8;
+                Vec3 local = *(Vec3*)&body->boxC;
                 Vec3 world;
-                local.y = body->unkb0;
-                RmXform(&world.x, &local.x, body->matrix);
+                local.y = body->boxB.y;
+                RmXform(&world.x, &local.x, body->world.m);
                 world.y += 0.5f;
                 Vec3Slot& p = positions[count];
                 p.x = world.x;
@@ -1593,18 +1605,18 @@ void LapString::AppendFill(size_t n, char c)
 // FUNCTION: RALLYTROPHY 0x487b50
 // char buffer[4] (the original overflows it for 4+ digit numbers); sx/sy are copies of scale multiplied in place.
 // Draws the lap counter "N/M" with the large font, with a unit label under it.
-void RaceMode::FUN_00487b50()
+void RaceMode::DrawLapCounter()
 {
     LapString lapText;
     Color color(0xffffffff);
     TextRenderer* text = DAT_0056b0c8->bigText;
-    int lap = m_localPlayer->unk1a1c + 1;
+    int lap = m_localPlayer->laps + 1;
     int laps = DAT_00501468;
     text->color = color.value;
     if (lap > laps) {
         lap = laps;
     }
-    const char* label = FUN_00405380(0x10f);
+    const char* label = GetText(0x10f);
     text->SetScale(DAT_0056aea8 * 0.85f, DAT_0056aeac * 0.85f);
     float y = DAT_00565480.y * DAT_0056aeac;
     float x2 = DAT_00565480.x * DAT_0056aea8;
@@ -1641,30 +1653,47 @@ public:
     float* GetPosition();              // 0x4243c0
     void SetPosition(Vec2* position);  // 0x4b6d00
 };
-struct StageRecord {                   // DAT_0056b0c8 + 0x367c, 0x5e8 bytes each
-    int best;                          // +0x00 (the start time is read as the int at +0x04)
-    BYTE unk4[0x5e8 - 4];
-};
-class MenuGame {                       // DAT_0056b0c8
-public:
-    int FUN_00437220(int a);           // confirmation dialog result (-1 = still open)
-    int FUN_00437770(int a);
-};
-class ProfileList {                    // DAT_0056b0c8 + 0x2dd0
-public:
-    void FUN_00404100(int index, const char* name);
-    void FUN_00404930(int index, void* slot);
-};
+// 2026-12-15 (iteration 206): StageRecord and the two views moved to include/stage_record.h (one copy shared with src/unk_491fb0.cpp). Old text:
+// struct StageRecord {                   // DAT_0056b0c8 + 0x367c, 0x5e8 bytes each
+//     int best;                          // +0x00 (the start time is read as the int at +0x04)
+//     BYTE unk4[0x5e8 - 4];
+// };
+// 2026-12-15 (iteration 205): the +0x367c base is a second, one-int-earlier view of the per-stage record array that
+// StageRecordGameView (below) places at +0x3680. Both are BYTE padding in GameView (unk2dd4), so they stay file-local.
+// struct StageRecordGameView {
+//     BYTE unk0[0x3680];
+//     StageRecord records[1];            // 0x3680
+// };
+// struct StageRecordBaseView {
+//     BYTE unk0[0x367c];
+//     StageRecord records[1];            // 0x367c
+// };
+// 2026-12-15 (iteration 206): the file-local MenuGame is gone (include/unk_450ee0.h declares the class; ConfirmDialog 0x437220 is GameView::ConfirmDialog, FUN_00437770 is declared
+// on the header MenuGame). Old text:
+// class MenuGame {                       // DAT_0056b0c8
+// public:
+//     int ConfirmDialog(int a);           // confirmation dialog result (-1 = still open)
+//     int FUN_00437770(int a);
+// };
+// 2026-12-15 (iteration 206): ReplayFilesView is gone (Game+0x2dd0 is ReplayFiles, include/unk_404100.h; FUN_00404100 is SaveReplay,
+// FUN_00404930 is Load(int, ReplayRecord*)). Old text:
+// class ReplayFilesView {                // DAT_0056b0c8 + 0x2dd0
+// public:
+//     void FUN_00404100(int index, const char* name);
+//     void FUN_00404930(int index, void* slot);
+// };
 class CaretDrawer {                    // DAT_0056b0c8 + 0x2008
 public:
-    void FUN_00450a70(class RenderDevice* device, float x, float y, DWORD color);
+    void DrawCaret(class RenderDevice* device, float x, float y, DWORD color);
 };
 // The two members of DAT_0056b0c8 the name menu uses (the global is a GameView elsewhere).
+// 2026-12-15 (iteration 200): the profiles member of the former NameMenuGame now lives in GameView (include/unk_481390.h,
+// as replayStore, read through ProfileList):
+//     ProfileList* profiles;             // 0x2dd0
+// GameView has no member for the SlotMenu's caret drawer (slotMenu is bytes; SlotMenu is not included here), so the view stays for it.
 struct NameMenuGame {
     BYTE unk0[0x2008];
     CaretDrawer caret;                 // 0x2008: SlotMenu, only its caret drawer is called
-    BYTE unk2009[0x2dd0 - 0x2009];
-    ProfileList* profiles;             // 0x2dd0
 };
 extern char DAT_005070b0[];            // empty text
 extern int DAT_00501464;               // game mode (0..3)
@@ -1694,10 +1723,10 @@ int RaceMode::PauseMenu(int reset, int noRestart)
     if (DAT_00501464 == 1 || DAT_00501464 == 0) {
         int stage = unk28;
         int time = unk2c;
-        int best = ((StageTable*)((char*)DAT_0056b0c8 + 0x3aec))->FUN_00443620(stage);
+        int best = DAT_0056b0c8->GetStageTable()->FUN_00443620(stage);
         if (DAT_00501458) {
-            best = ((StageRecord*)((char*)DAT_0056b0c8 + 0x367c))[stage].best;
-            time -= ((StageRecord*)((char*)DAT_0056b0c8 + 0x3680))[unk28].best;
+            best = ((StageRecordBaseView*)DAT_0056b0c8)->records[stage].best;
+            time -= ((StageRecordGameView*)DAT_0056b0c8)->records[unk28].best;
         }
         if (time == best) {
             atBest = 1;
@@ -1820,45 +1849,45 @@ int RaceMode::PauseMenu(int reset, int noRestart)
                     if (DAT_00501464 == 0) {
                         int stage = unk28;
                         int time = unk2c;
-                        int best = ((StageTable*)((char*)DAT_0056b0c8 + 0x3aec))->FUN_00443620(stage);
+                        int best = DAT_0056b0c8->GetStageTable()->FUN_00443620(stage);
                         if (DAT_00501458) {
-                            best = ((StageRecord*)((char*)DAT_0056b0c8 + 0x367c))[stage].best;
-                            time -= ((StageRecord*)((char*)DAT_0056b0c8 + 0x3680))[unk28].best;
+                            best = ((StageRecordBaseView*)DAT_0056b0c8)->records[stage].best;
+                            time -= ((StageRecordGameView*)DAT_0056b0c8)->records[unk28].best;
                         }
                         if (time == best) {
-                            if (stage == ((StageTable*)((char*)DAT_0056b0c8 + 0x3aec))->FUN_00443580()) {
-                                text.assign(FUN_00405380(0x17));
+                            if (stage == DAT_0056b0c8->GetStageTable()->FUN_00443580()) {
+                                text.assign(GetText(0x17));
                             } else {
-                                text.assign(FUN_00405380(0x157));
+                                text.assign(GetText(0x157));
                             }
                         } else {
-                            text.assign(FUN_00405380(0x156));
+                            text.assign(GetText(0x156));
                         }
                     } else if (DAT_00501464 == 1) {
                         int stage = unk28;
                         int time = unk2c;
-                        int best = ((StageTable*)((char*)DAT_0056b0c8 + 0x3aec))->FUN_00443620(stage);
+                        int best = DAT_0056b0c8->GetStageTable()->FUN_00443620(stage);
                         if (DAT_00501458) {
-                            best = ((StageRecord*)((char*)DAT_0056b0c8 + 0x367c))[stage].best;
-                            time -= ((StageRecord*)((char*)DAT_0056b0c8 + 0x3680))[unk28].best;
+                            best = ((StageRecordBaseView*)DAT_0056b0c8)->records[stage].best;
+                            time -= ((StageRecordGameView*)DAT_0056b0c8)->records[unk28].best;
                         }
                         if (time == best) {
-                            text.assign(FUN_00405380(0x17));
+                            text.assign(GetText(0x17));
                         } else {
-                            text.assign(FUN_00405380(0x156));
+                            text.assign(GetText(0x156));
                         }
                     }
                     if (DAT_00501334 > 1 && !noRestart) {
-                        text.assign(FUN_00405380(0x155));
+                        text.assign(GetText(0x155));
                     }
                 }
                 break;
             case 1:
                 if (DAT_00501464 == 3 || DAT_00501464 == 2) {
-                    text.assign(FUN_00405380(0x153));
+                    text.assign(GetText(0x153));
                 }
                 if (DAT_00501464 == 1 || DAT_00501464 == 0) {
-                    text.assign(FUN_00405380(0x154));
+                    text.assign(GetText(0x154));
                 }
                 if (!showSecond) {
                     text.assign(DAT_005070b0);
@@ -1867,9 +1896,9 @@ int RaceMode::PauseMenu(int reset, int noRestart)
                 break;
             case 2:
                 if (DAT_00501454 == 0) {
-                    text.assign(FUN_00405380(0x1e));
+                    text.assign(GetText(0x1e));
                 } else {
-                    text.assign(FUN_00405380(0x30));
+                    text.assign(GetText(0x30));
                 }
                 break;
             }
@@ -1880,7 +1909,7 @@ int RaceMode::PauseMenu(int reset, int noRestart)
     }
 done:
     if (unk240) {
-        int answer = ((MenuGame*)DAT_0056b0c8)->FUN_00437220(0);
+        int answer = DAT_0056b0c8->ConfirmDialog(0);
         if (answer > -1) {
             unk240 = 0;
             if (answer == 0) {
@@ -1889,7 +1918,7 @@ done:
         }
     }
     float* mouse = ((MouseView*)DAT_0056b0c0)->GetPosition();
-    FUN_0048e4c0(*(HudPoint*)mouse);
+    DrawCursor(*(HudPoint*)mouse);
     return result;
 }
 // The device in DAT_0056b0ac as the menus use it: a character queue (slot 8 reads one
@@ -1924,9 +1953,9 @@ int RaceMode::NameMenu(int reset)
     int result = 0;
     m_image->Draw(DAT_0056b0ac, 0);
     if (reset) {
-        ProfileList* profiles = ((NameMenuGame*)DAT_0056b0c8)->profiles;
+        ReplayFiles* files = DAT_0056b0c8->replayStore;
         for (int i = 0; i < 8; i++) {
-            profiles->FUN_00404930(i, &m_slots[i]);
+            files->Load(i, (ReplayRecord*)&m_slots[i]);
         }
         TEXT_DEVICE->textInput = 0;
         unk24c = 0;
@@ -2035,9 +2064,9 @@ int RaceMode::NameMenu(int reset)
                 if (M_TEXT.size() > 0) {
                     m_editing = 0;
                     TEXT_DEVICE->textInput = 0;
-                    ProfileList* profiles = ((NameMenuGame*)DAT_0056b0c8)->profiles;
-                    profiles->FUN_00404100(unk24c - 2, M_TEXT.c_str());
-                    profiles->FUN_00404930(unk24c - 2, &m_slots[unk24c - 2]);
+                    ReplayFiles* files = DAT_0056b0c8->replayStore;
+                    files->SaveReplay(unk24c - 2, M_TEXT.c_str());
+                    files->Load(unk24c - 2, (ReplayRecord*)&m_slots[unk24c - 2]);
                 }
             } else {
                 switch (unk24c) {
@@ -2115,12 +2144,12 @@ int RaceMode::NameMenu(int reset)
         rowColor.value = (i == unk24c) ? MenuColors::selected.value : MenuColors::normal.value;
         big->color = rowColor.value;
         if (i == 0) {
-            const char* label = FUN_00405380(0x19c);
+            const char* label = GetText(0x19c);
             float x = DAT_0056aea8 * 500.0f - big->GetWidth(label, 0);
             float y = DAT_0056aeac * 150.0f;
             big->Print(DAT_0056b0ac, x, y, label, 0, 1.0f, 1.0f);
         } else if (i == 1) {
-            const char* label = FUN_00405380(0x18);
+            const char* label = GetText(0x18);
             float x = DAT_0056aea8 * 500.0f - big->GetWidth(label, 0);
             float y = DAT_0056aeac * 520.0f;
             big->Print(DAT_0056b0ac, x, y, label, 0, 1.0f, 1.0f);
@@ -2140,11 +2169,11 @@ int RaceMode::NameMenu(int reset)
                 }
                 if (m_caret) {
                     float caretX = big->GetWidth(M_TEXT.c_str(), 0) + x;
-                    ((NameMenuGame*)DAT_0056b0c8)->caret.FUN_00450a70(DAT_0056b0ac, caretX, y, rowColor.value);
+                    ((NameMenuGame*)DAT_0056b0c8)->caret.DrawCaret(DAT_0056b0ac, caretX, y, rowColor.value);
                 }
             } else {
                 if (m_slots[i - 2].empty)
-                    big->Print(DAT_0056b0ac, x, y, FUN_00405380(0x27), 0, 1.0f, 1.0f);
+                    big->Print(DAT_0056b0ac, x, y, GetText(0x27), 0, 1.0f, 1.0f);
                 else
                     big->Print(DAT_0056b0ac, x, y, m_slots[i - 2].name, 0, 1.0f, 1.0f);
             }
@@ -2165,7 +2194,7 @@ int RaceMode::NameMenu(int reset)
         }
     }
     float* position = ((MouseView*)DAT_0056b0c0)->GetPosition();
-    FUN_0048e4c0(*(HudPoint*)position);
+    DrawCursor(*(HudPoint*)position);
     // fakematch: discarded size() calls spend VC6's per-function inline budget (6 or 7 work) so the string helpers
     // above stay calls; what the original spent it on is unknown (see NOTES, "VC6 inline budget").
     (void)M_TEXT.size();
@@ -2193,7 +2222,13 @@ ReplayHeader DAT_00565370;
 ReplayHeader DAT_00565390;
 
 #define RECORDS (&DAT_0056b0c8->records)
-#define STAGES ((StageTable*)((BYTE*)DAT_0056b0c8 + 0x3aec))
+// File-local views of the Game singleton (DAT_0056b0c8): the stage table at +0x3aec (Game::trackSelect) and the
+// per-stage record array at +0x3680 (the +0x367c base used elsewhere is the same array minus one int).
+// 2026-12-15 (iteration 200): the stage table member of the former StageTableGameView now lives in GameView (include/unk_481390.h,
+// read through GetStageTable()):
+//     StageTable stages;                 // 0x3aec
+// (StageRecordGameView is defined with the other views near the top of the file, iteration 205.)
+#define STAGES (DAT_0056b0c8->GetStageTable())
 
 // A std::string whose append(const char*, n) the original calls out of line (0x403ba0) at every site.
 typedef std::string StdString;
@@ -2237,16 +2272,16 @@ void RaceMode::SubmitRecords(BYTE finished)
                 Player* p = m_players[i];
                 if (p->active && p->unk30 && !p->local) {
                     strcpy(record.name, p->name);
-                    record.unk1f = (BYTE)p->unk2c;
+                    record.unk1f = (BYTE)p->carModel;
                     record.unk1e = (BYTE)p->unk20;
                     for (int k = 0; k < 10; k++) {
-                        record.splits[k] = p->unk1884[1 + k];
+                        record.splits[k] = p->splitTimes[1 + k];
                     }
                     record.time = 0;
                     record.SetUnk5c(p->unk1a20);
                     if (DAT_00501458) {
-                        for (int lap = 0; lap < p->unk1a1c; lap++) {
-                            record.time = p->unk1884[91 + lap];
+                        for (int lap = 0; lap < p->laps; lap++) {
+                            record.time = p->splitTimes[91 + lap];
                             RECORDS->FUN_004901b0(&record, unk28 - 1, unk2c - 1);
                             if (DAT_00501471) {
                                 DAT_0056b0c8->remoteRecords->FUN_004901b0(&record, unk28 - 1, unk2c - 1);
@@ -2270,16 +2305,16 @@ void RaceMode::SubmitRecords(BYTE finished)
         Player* p = m_localPlayer;
         m_newRecord = 0;
         strcpy(record.name, p->name);
-        record.unk1f = (BYTE)p->unk2c;
+        record.unk1f = (BYTE)p->carModel;
         record.unk1e = (BYTE)p->unk20;
         for (int k = 0; k < 10; k++) {
-            record.splits[k] = p->unk1884[1 + k];
+            record.splits[k] = p->splitTimes[1 + k];
         }
         record.time = 0;
         record.SetUnk5c(p->unk1a20);
         if (DAT_00501458) {
-            for (int lap = 0; lap < p->unk1a1c; lap++) {
-                record.time = p->unk1884[91 + lap];
+            for (int lap = 0; lap < p->laps; lap++) {
+                record.time = p->splitTimes[91 + lap];
                 if (!DAT_00501473) {
                     if (RECORDS->FUN_004901b0(&record, unk28 - 1, unk2c - 1)) {
                         m_newRecord = 1;
@@ -2290,13 +2325,13 @@ void RaceMode::SubmitRecords(BYTE finished)
                 }
             }
         } else {
-            RecordEntry* entry = RECORDS->FUN_0048ffd0(unk28 - 1, unk2c - 1, 0, 0);
+            RecordEntry* entry = RECORDS->GetRecordSkip3(unk28 - 1, unk2c - 1, 0, 0);
             int sum = 0;
             for (int i = 0; i < 10; i++) {
-                int a = p->unk1884[1 + i];
+                int a = p->splitTimes[1 + i];
                 int b = entry->splits[1 + i];
                 if (i) {
-                    a -= p->unk1884[i];
+                    a -= p->splitTimes[i];
                     b -= entry->splits[i];
                 }
                 FormatTime(a, m_stageTimes[i]);
@@ -2304,14 +2339,14 @@ void RaceMode::SubmitRecords(BYTE finished)
                 FormatSessionTime(a - b, m_stageDeltas[i]);
                 sum += a - b;
             }
-            p->unk1884[100] = sum;
+            p->splitTimes[100] = sum;
             FormatSessionTime(sum, m_totalDelta);
-            FormatTime(p->unk1884[10], m_totalTime);
+            FormatTime(p->splitTimes[10], m_totalTime);
             FormatTime(entry->splits[10], m_recordTotalTime);
             strcpy(m_playerName, p->name);
             strcpy(m_recordName, entry->name);
-            m_carText = FUN_00405380(0x138 + p->unk2c);
-            m_recordCarText = FUN_00405380(0x138 + entry->unk1f);
+            m_carText = GetText(0x138 + p->carModel);
+            m_recordCarText = GetText(0x138 + entry->unk1f);
             if (!DAT_00501473) {
                 m_newRecord = RECORDS->FUN_00490050(&record, unk28 - 1, unk2c - 1);
                 if (DAT_00501471) {
@@ -2323,9 +2358,9 @@ void RaceMode::SubmitRecords(BYTE finished)
             }
         }
     }
-    DAT_0056b0c8->FUN_004309b0();
+    DAT_0056b0c8->SaveHighscores();
     if (DAT_00501471) {
-        DAT_0056b0c8->remoteRecords->FUN_00490820("data/highscores/sessionscores.hs");
+        DAT_0056b0c8->remoteRecords->Save("data/highscores/sessionscores.hs");
     }
 }
 
@@ -2350,15 +2385,15 @@ void RaceMode::SubmitRally()
         mode = 2;
         for (unsigned int i = 0; i < m_players.size(); i++) {
             Player* p = m_players[i];
-            if (p->unk1a50 == stages && !p->local && !DAT_00501473) {
+            if (p->resultCount == stages && !p->local && !DAT_00501473) {
                 strcpy(record.name, p->name);
-                record.unk1f = (BYTE)p->unk2c;
+                record.unk1f = (BYTE)p->carModel;
                 record.unk1e = (BYTE)p->unk20;
                 memset(record.splits, 0, sizeof(record.splits));
                 record.time = 0;
                 record.SetUnk5c(p->unk1a20);
                 for (int k = 0; k < stages; k++) {
-                    record.time += p->unk1a28[k];
+                    record.time += p->results[k];
                 }
                 RECORDS->FUN_00490310(&record, rally - 1, 2);
                 if (DAT_00501471) {
@@ -2370,15 +2405,15 @@ void RaceMode::SubmitRally()
         mode = DAT_0050132c;
     }
     Player* p = m_localPlayer;
-    if (p->unk1a50 == stages) {
+    if (p->resultCount == stages) {
         strcpy(record.name, p->name);
-        record.unk1f = (BYTE)p->unk2c;
+        record.unk1f = (BYTE)p->carModel;
         record.unk1e = (BYTE)p->unk20;
         memset(record.splits, 0, sizeof(record.splits));
         record.time = 0;
         record.SetUnk5c(p->unk1a20);
         for (int k = 0; k < stages; k++) {
-            record.time += p->unk1a28[k];
+            record.time += p->results[k];
         }
         if (!DAT_00501473) {
             RECORDS->FUN_00490310(&record, rally - 1, mode);
@@ -2387,9 +2422,9 @@ void RaceMode::SubmitRally()
             }
         }
     }
-    DAT_0056b0c8->FUN_004309b0();
+    DAT_0056b0c8->SaveHighscores();
     if (DAT_00501471) {
-        DAT_0056b0c8->remoteRecords->FUN_00490820("data/highscores/sessionscores.hs");
+        DAT_0056b0c8->remoteRecords->Save("data/highscores/sessionscores.hs");
     }
 }
 
@@ -2424,19 +2459,19 @@ void RaceMode::LoadReplay()
         file.Close();
         if (DAT_00565390.magic == 0x20010730) {
             Player* ghost = new Player(0, 1);
-            ghost->unk2c = DAT_00565390.unk2c;
+            ghost->carModel = DAT_00565390.unk2c;
             m_ghost = ghost;
-            ghost->FUN_00491130();
+            ghost->CreateCar();
             Car* car = ghost->car;
-            car->FUN_00464530(m_stage, 0);
-            car->FUN_00465e90(DAT_00565390.setup.value[0]);
-            car->FUN_00466500(DAT_00565390.setup.value[1]);
-            car->FUN_00466520(DAT_00565390.setup.value[2]);
-            car->FUN_00466590(DAT_00565390.setup.value[3]);
-            car->FUN_00466610(DAT_00565390.setup.value[4]);
-            car->FUN_00465530(rep.c_str());
-            car->FUN_00468c40((int)DAT_0056b0ac);
-            car->FUN_004693a0(1);
+            car->AttachStage(m_stage, 0);
+            car->LoadTyreDynamics(DAT_00565390.setup.value[0]);
+            car->SetGearingPreset(DAT_00565390.setup.value[1]);
+            car->SetSuspensionPreset(DAT_00565390.setup.value[2]);
+            car->SetBalancePreset(DAT_00565390.setup.value[3]);
+            car->SetSteeringPreset(DAT_00565390.setup.value[4]);
+            car->LoadReplay(rep.c_str());
+            car->ReloadTextures((int)DAT_0056b0ac);
+            car->SetMaterialMode(1);
         }
     } else {
         file.Close();
@@ -2463,25 +2498,25 @@ void RaceMode::SaveReplay(Player* player)
     rep = path;
     rep += ".rep";
     Car* car = player->car;
-    { int t = player->unk2c; DAT_00565370.unk2c = t; }
-    { int t = car->setup.value[0]; DAT_00565370.setup.value[0] = t; }
-    { int t = car->setup.value[1]; DAT_00565370.setup.value[1] = t; }
-    { int t = car->setup.value[2]; DAT_00565370.setup.value[2] = t; }
-    { int t = car->setup.value[3]; DAT_00565370.setup.value[3] = t; }
+    { int t = player->carModel; DAT_00565370.unk2c = t; }
+    { int t = car->setup[0]; DAT_00565370.setup.value[0] = t; }
+    { int t = car->setup[1]; DAT_00565370.setup.value[1] = t; }
+    { int t = car->setup[2]; DAT_00565370.setup.value[2] = t; }
+    { int t = car->setup[3]; DAT_00565370.setup.value[3] = t; }
     DAT_00565370.magic = 0x20010730;
-    { int t = car->setup.value[4]; DAT_00565370.setup.value[4] = t; }
+    { int t = car->setup[4]; DAT_00565370.setup.value[4] = t; }
     File file;
     file.Open(ini.c_str(), 0x82);
     file.Write(&DAT_00565370, 0x1c);
     file.Close();
-    car->FUN_00465550(rep.c_str());
+    car->SaveReplay(rep.c_str());
 }
 
 // FUNCTION: RALLYTROPHY 0x4899a0
 // The local static (ScreenPoint 340,555; guard 0x5653f8) is never read; its atexit thunk is 0x48a060.
 // Rally summary screen: title, the three result columns and the continue prompt.
 // Returns 1 when a key was pressed (the keys are cleared).
-int RaceMode::FUN_004899a0(int unused)
+int RaceMode::RallySummary(int unused)
 {
     TextRenderer* text = DAT_0056b0c8->text;
     int result = 0;
@@ -2504,25 +2539,25 @@ int RaceMode::FUN_004899a0(int unused)
         text->color = color.value;
         Vec2 pos;
         pos.y = 27.0f;
-        pos.x = DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(FUN_00405380(0x102), 0) * 0.5f;
-        text->Print(DAT_0056b0ac, pos.x, sy * 27.0f, FUN_00405380(0x102), 0, 1.0f, 1.0f);
+        pos.x = DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(GetText(0x102), 0) * 0.5f;
+        text->Print(DAT_0056b0ac, pos.x, sy * 27.0f, GetText(0x102), 0, 1.0f, 1.0f);
         color.value = 0xfffbb44f;
         text->color = color.value;
-        pos.x = DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(FUN_00405380(0x103), 0) * 0.5f;
+        pos.x = DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(GetText(0x103), 0) * 0.5f;
         if (m_newRecord) {
-            text->Print(DAT_0056b0ac, pos.x, sy * 685.0f, FUN_00405380(0x103), 0, 1.0f, 1.0f);
+            text->Print(DAT_0056b0ac, pos.x, sy * 685.0f, GetText(0x103), 0, 1.0f, 1.0f);
         }
         text->SetScale(sx * 0.85f, sy * 0.85f);
         color.value = 0xffffffff;
         text->color = color.value;
         float y1 = sy * 91.0f;
         float x1 = sx * 153.0f;
-        text->Print(DAT_0056b0ac, x1, y1, FUN_00405380(0x104), 0, 1.0f, 1.0f);
+        text->Print(DAT_0056b0ac, x1, y1, GetText(0x104), 0, 1.0f, 1.0f);
         float x3 = sx * 652.0f;
-        text->Print(DAT_0056b0ac, x3, y1, FUN_00405380(0x105), 0, 1.0f, 1.0f);
+        text->Print(DAT_0056b0ac, x3, y1, GetText(0x105), 0, 1.0f, 1.0f);
         float y2 = sy * 219.0f;
-        text->Print(DAT_0056b0ac, x1, y2, FUN_00405380(0x106), 0, 1.0f, 1.0f);
-        text->Print(DAT_0056b0ac, x3, y2, FUN_00405380(0x106), 0, 1.0f, 1.0f);
+        text->Print(DAT_0056b0ac, x1, y2, GetText(0x106), 0, 1.0f, 1.0f);
+        text->Print(DAT_0056b0ac, x3, y2, GetText(0x106), 0, 1.0f, 1.0f);
         float y3 = sy * 123.0f;
         text->Print(DAT_0056b0ac, x1, y3, m_playerName, 0, 1.0f, 1.0f);
         text->Print(DAT_0056b0ac, x3, y3, m_recordName, 0, 1.0f, 1.0f);
@@ -2552,9 +2587,9 @@ int RaceMode::FUN_004899a0(int unused)
             text->SetColor(ColorArg(0xffffffff));
             y += step;
         }
-        float xr = sx * 243.0f - text->GetWidth(FUN_00405380(0x107), 0);
+        float xr = sx * 243.0f - text->GetWidth(GetText(0x107), 0);
         float y5 = sy * 635.0f;
-        text->Print(DAT_0056b0ac, xr, y5, FUN_00405380(0x107), 0, 1.0f, 1.0f);
+        text->Print(DAT_0056b0ac, xr, y5, GetText(0x107), 0, 1.0f, 1.0f);
         text->Print(DAT_0056b0ac, sx * 243.0f, y5, m_totalTime, 0, 1.0f, 1.0f);
         text->Print(DAT_0056b0ac, sx * 742.0f, y5, m_recordTotalTime, 0, 1.0f, 1.0f);
         DWORD tint;
@@ -2573,8 +2608,8 @@ int RaceMode::FUN_004899a0(int unused)
         text->SetScale(sx, sy);
     }
     int width = DAT_0056b0ac->GetWidth();
-    text->Print(DAT_0056b0ac, width * 0.5f - text->GetWidth(FUN_00405380(0x117), 0) * 0.5f,
-        DAT_0056aeac * 710.0f, FUN_00405380(0x117), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, width * 0.5f - text->GetWidth(GetText(0x117), 0) * 0.5f,
+        DAT_0056aeac * 710.0f, GetText(0x117), 0, 1.0f, 1.0f);
     return result;
 }
 
@@ -2617,7 +2652,7 @@ public:
             Eos(n);
         }
     }
-    const char* c_str() const { return ptr ? ptr : ""; }
+    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
     std::allocator<char> alloc;
     char* ptr;
     unsigned int len;
@@ -2629,7 +2664,7 @@ public:
 // Localised name of a player's car type (strings 0x138 onward; index = Player::unk2c).
 static inline const char* CarTypeName(int type)
 {
-    return FUN_00405380(type + 0x138);
+    return GetText(type + 0x138);
 }
 
 // FUNCTION: RALLYTROPHY 0x48a070
@@ -2644,8 +2679,8 @@ int RaceMode::DrawStageResults(int recompute)
     TextRenderer* text = DAT_0056b0c8->text;
     int stageCount = m_stage->stageCount;
     if (recompute) {
-        unk79c = 0;
-    } else if (unk79c) {
+        resultsFinal = 0;
+    } else if (resultsFinal) {
         goto draw;
     }
     {
@@ -2653,22 +2688,22 @@ int RaceMode::DrawStageResults(int recompute)
         int unfinished = 0;
         for (unsigned int j = 0; j < m_players.size(); j++) {
             Player* player = m_players[j];
-            if (player->unk1a50 == stageCount) {
+            if (player->resultCount == stageCount) {
                 DAT_00565494[DAT_00565490++] = player;
             } else if (player->active) {
                 unfinished++;
             }
         }
         if (unfinished == 0) {
-            unk79c = 1;
+            resultsFinal = 1;
         }
-        qsort(DAT_00565494, DAT_00565490, 4, CompareByFUN_00491f70);
+        qsort(DAT_00565494, DAT_00565490, 4, CompareByStageTime);
         for (int i = 0; i < DAT_00565490; i++) {
             Player* p = DAT_00565494[i];
-            p->unk1a5c = i + 1;
+            p->place = i + 1;
             p->unk1a58 = i + 1;
         }
-        if (unk79c && DAT_00501454) {
+        if (resultsFinal && DAT_00501454) {
             SendGrid(0);
         }
     }
@@ -2683,18 +2718,18 @@ draw:
     text->scaleY = sy;
     text->color = color.value;
     static Vec2 titlePos;
-    LapText title(FUN_00405380(0x108));
+    LapText title(GetText(0x108));
     title.Append(" - ", strlen(" - "));
-    int stageIndex = m_stage->unk0;
-    const char* name = FUN_00405380(stageIndex + 0xb4);
+    int stageIndex = m_stage->trackNumber;
+    const char* name = GetText(stageIndex + 0xb4);
     title.Append(name, strlen(name));
     title.Append(" ", strlen(" "));
-    name = FUN_00405380(0x1a);
+    name = GetText(0x1a);
     title.Append(name, strlen(name));
     title.Append(" ", strlen(" "));
     int shown;
     if (DAT_00501458) {
-        shown = stageCount - ((StageRecord*)((BYTE*)DAT_0056b0c8 + 0x3680))[stageIndex].best;
+        shown = stageCount - ((StageRecordGameView*)DAT_0056b0c8)->records[stageIndex].best;
     } else {
         shown = stageCount;
     }
@@ -2707,9 +2742,9 @@ draw:
     float sx85 = sx * 0.85f;
     text->SetScale(sx85, sy * 0.85f);
     float y76 = sy * 76.0f;
-    text->Print(DAT_0056b0ac, sx * 184.0f, y76, FUN_00405380(0x95), 0, 1.0f, 1.0f);
-    text->Print(DAT_0056b0ac, sx * 510.0f, y76, FUN_00405380(0x61), 0, 1.0f, 1.0f);
-    text->Print(DAT_0056b0ac, sx * 794.0f, y76, FUN_00405380(0xfb), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, sx * 184.0f, y76, GetText(0x95), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, sx * 510.0f, y76, GetText(0x61), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, sx * 794.0f, y76, GetText(0xfb), 0, 1.0f, 1.0f);
     float y = sy * 116.0f;
     float x184 = sx * 184.0f;
     float x234 = sx * 234.0f;
@@ -2718,7 +2753,7 @@ draw:
     ((RaceDeviceSlots*)DAT_0056b0ac)->Slot32(3);
     int refTime;
     if (DAT_00565490) {
-        refTime = DAT_00565494[0]->FUN_00491f70();
+        refTime = DAT_00565494[0]->GetStageTime();
     }
     int i = 0;
     if (DAT_00565490 > 0) {
@@ -2728,7 +2763,7 @@ draw:
                 color.value = DAT_00508bf0;
             } else if (i == 0) {
                 color.value = DAT_00508be8;
-            } else if (DAT_00565494[i]->unk40 == 0 && DAT_00501334 > 1) {
+            } else if (DAT_00565494[i]->roundState == 0 && DAT_00501334 > 1) {
                 color.value = DAT_00508bec;
             } else {
                 color.value = 0xffffffff;
@@ -2736,16 +2771,16 @@ draw:
             text->color = color.value;
             char timeText[12];
             if (i == 0) {
-                FormatTime(DAT_00565494[i]->FUN_00491f70(), timeText);
-                DAT_00565494[i]->unk1884[100] = 0;
+                FormatTime(DAT_00565494[i]->GetStageTime(), timeText);
+                DAT_00565494[i]->splitTimes[100] = 0;
             } else {
-                FormatSessionTime(DAT_00565494[i]->FUN_00491f70() - refTime, timeText);
-                DAT_00565494[i]->unk1884[100] = DAT_00565494[i]->FUN_00491f70() - refTime;
+                FormatSessionTime(DAT_00565494[i]->GetStageTime() - refTime, timeText);
+                DAT_00565494[i]->splitTimes[100] = DAT_00565494[i]->GetStageTime() - refTime;
             }
             char rank[32]; // 2026-11-11: sized to the original frame (was 12; 165 -> 154 insns)
             _itoa(i + 1, rank, 10);
             text->Print(DAT_0056b0ac, x184 - text->GetWidth(rank, 0), y, rank, 0, 1.0f, 1.0f);
-            text->Print(DAT_0056b0ac, x510, y, CarTypeName(DAT_00565494[i]->unk2c), 0, 1.0f, 1.0f);
+            text->Print(DAT_0056b0ac, x510, y, CarTypeName(DAT_00565494[i]->carModel), 0, 1.0f, 1.0f);
             text->Print(DAT_0056b0ac, x894 - text->GetWidth(timeText, 0), y, timeText, 0, 1.0f, 1.0f);
             text->scaleX = 1.0f;
             float scale = (x510 - x234 - 10.0f) / text->GetWidth(DAT_00565494[i]->name, 0);
@@ -2770,15 +2805,15 @@ draw:
     if (DAT_0057ba20) {
         pressed = 1;
     }
-    int done = unk79c;
-    if (DAT_00501454 && m_localPlayer->unk1a74 == 0) {
+    int done = resultsFinal;
+    if (DAT_00501454 && m_localPlayer->startSlotAssigned == 0) {
         done = 0;
     }
     const char* label;
     if (done) {
-        label = FUN_00405380(0x117);
+        label = GetText(0x117);
     } else {
-        label = FUN_00405380(0x11d);
+        label = GetText(0x11d);
     }
     if (pressed && done) {
         result = 1;
@@ -2805,7 +2840,7 @@ int RaceMode::DrawTotalResults(int sort)
         qsort(DAT_00565494, DAT_00565490, 4, CompareByTotal);
         for (int i = 0; i < DAT_00565490; i++) {
             Player* p = DAT_00565494[i];
-            p->unk1a5c = i + 1;
+            p->place = i + 1;
         }
     }
     int pressed = 0;
@@ -2820,9 +2855,9 @@ int RaceMode::DrawTotalResults(int sort)
     text->scaleY = sy;
     text->color = color.value;
     static Vec2 titlePos;
-    title.Assign(FUN_00405380(0x10a));
+    title.Assign(GetText(0x10a));
     title.Append(" - ", strlen(" - "));
-    const char* name = FUN_00405380(m_stage->unk0 + 0xb4);
+    const char* name = GetText(m_stage->trackNumber + 0xb4);
     title.Append(name, strlen(name));
     titlePos.y = 45.0f;
     titlePos.x = DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(title.c_str(), 0) * 0.5f;
@@ -2830,9 +2865,9 @@ int RaceMode::DrawTotalResults(int sort)
     float sx85 = sx * 0.85f;
     text->SetScale(sx85, sy * 0.85f);
     float y76 = sy * 76.0f;
-    text->Print(DAT_0056b0ac, sx * 184.0f, y76, FUN_00405380(0x95), 0, 1.0f, 1.0f);
-    text->Print(DAT_0056b0ac, sx * 510.0f, y76, FUN_00405380(0x61), 0, 1.0f, 1.0f);
-    text->Print(DAT_0056b0ac, sx * 794.0f, y76, FUN_00405380(0xfb), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, sx * 184.0f, y76, GetText(0x95), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, sx * 510.0f, y76, GetText(0x61), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, sx * 794.0f, y76, GetText(0xfb), 0, 1.0f, 1.0f);
     float y = sy * 116.0f;
     float x184 = sx * 184.0f;
     float x234 = sx * 234.0f;
@@ -2847,16 +2882,16 @@ int RaceMode::DrawTotalResults(int sort)
                 color.value = DAT_00508bf0;
             } else if (i == 0) {
                 color.value = DAT_00508be8;
-            } else if (DAT_00565494[i]->unk40 == 0 && DAT_00501334 > 1) {
+            } else if (DAT_00565494[i]->roundState == 0 && DAT_00501334 > 1) {
                 color.value = DAT_00508bec;
             } else {
                 color.value = 0xffffffff;
             }
             text->color = color.value;
             int total = 0;
-            int count = DAT_00565494[i]->unk1a50;
+            int count = DAT_00565494[i]->resultCount;
             for (int k = 0; k < count; k++) {
-                total += DAT_00565494[i]->unk1a28[k];
+                total += DAT_00565494[i]->results[k];
             }
             char timeText[12];
             if (i == 0) {
@@ -2868,7 +2903,7 @@ int RaceMode::DrawTotalResults(int sort)
             char rank[32]; // 2026-11-11: sized to the original frame (was 12; 1088 -> 605 bytes differ)
             _itoa(i + 1, rank, 10);
             text->Print(DAT_0056b0ac, x184 - text->GetWidth(rank, 0), y, rank, 0, 1.0f, 1.0f);
-            text->Print(DAT_0056b0ac, x510, y, CarTypeName(DAT_00565494[i]->unk2c), 0, 1.0f, 1.0f);
+            text->Print(DAT_0056b0ac, x510, y, CarTypeName(DAT_00565494[i]->carModel), 0, 1.0f, 1.0f);
             text->Print(DAT_0056b0ac, x894 - text->GetWidth(timeText, 0), y, timeText, 0, 1.0f, 1.0f);
             text->scaleX = 1.0f;
             float scale = (x510 - x234 - 10.0f) / text->GetWidth(DAT_00565494[i]->name, 0);
@@ -2895,8 +2930,8 @@ int RaceMode::DrawTotalResults(int sort)
         DAT_0056b0bc->ClearKeys();
     }
     text->SetScale(sx, sy);
-    text->Print(DAT_0056b0ac, DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(FUN_00405380(0x117), 0) * 0.5f,
-        sy * 710.0f, FUN_00405380(0x117), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(GetText(0x117), 0) * 0.5f,
+        sy * 710.0f, GetText(0x117), 0, 1.0f, 1.0f);
     return result;
 }
 
@@ -3081,18 +3116,18 @@ int RaceMode::FUN_0048cca0(int unused, int variant)
     int result = 0;
     float step = DAT_0056aeac * 64.0f;
     text->SetScale(DAT_0056aea8 * 1.2f, DAT_0056aeac * 1.2f);
-    text->Print(DAT_0056b0ac, DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(FUN_00405380(0x166), 0) * 0.5f, y0, FUN_00405380(0x166), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(GetText(0x166), 0) * 0.5f, y0, GetText(0x166), 0, 1.0f, 1.0f);
     float y = y2;
     text->SetColor(ColorArg(0xffffffff));
     text->SetScale(DAT_0056aea8, DAT_0056aeac);
     if (variant) {
         int id = OddVariant((char)variant) ? 0x162 : 0x161;
-        text->Print(DAT_0056b0ac, DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(FUN_00405380(id), 0) * 0.5f, y, FUN_00405380(id), 0, 1.0f, 1.0f);
+        text->Print(DAT_0056b0ac, DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(GetText(id), 0) * 0.5f, y, GetText(id), 0, 1.0f, 1.0f);
         y += step;
     }
-    text->Print(DAT_0056b0ac, DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(FUN_00405380(0x167), 0) * 0.5f, y, FUN_00405380(0x167), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(GetText(0x167), 0) * 0.5f, y, GetText(0x167), 0, 1.0f, 1.0f);
     text->SetScale(DAT_0056aea8, DAT_0056aeac);
-    text->Print(DAT_0056b0ac, DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(FUN_00405380(0x117), 0) * 0.5f, DAT_0056aeac * 710.0f, FUN_00405380(0x117), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(GetText(0x117), 0) * 0.5f, DAT_0056aeac * 710.0f, GetText(0x117), 0, 1.0f, 1.0f);
     int pressed = 0; if (DAT_0057ba28[13]) pressed = 1;
     if (DAT_0057ba20 || pressed) {
         result = 1;
@@ -3112,9 +3147,10 @@ extern DWORD DAT_00508bfc;             // menu text colour
 extern DWORD DAT_00508c04;             // menu entry colour
 extern DWORD DAT_00508c0c;             // selected menu entry colour
 extern float DAT_0057ba00;
-
 // A sound object inside the game object (offset from DAT_0056b0c8).
-#define SOUND_AT(offset) ((GameSound*)((BYTE*)DAT_0056b0c8 + (offset)))
+// 2026-12-14: tried GameView members for these (0x139294 lies inside sounds[0], whose size is 0x150): any added declaration in unk_481390.h flips the LoadConfig reactor, so the macro stays.
+// 2026-12-15 (iteration 199): GameView has soundMove/soundSelect/soundBack/soundLimit now (Game's names); the SOUND_AT macro is gone.
+
 
 // FUNCTION: RALLYTROPHY 0x48d7f0
 // The race options menu: five entries (four volume sliders with +/- arrows, and "back"), driven by the keyboard
@@ -3122,7 +3158,7 @@ extern float DAT_0057ba00;
 // Title colour via inline SetColorObj(Color(...)); item (1, 1) scale assigned in both arms; cursor is an RM_Pt
 // temporary.
 // History: analysis/history/unk_4856e0.md
-int RaceMode::FUN_0048d7f0(bool init)
+int RaceMode::OptionsMenu(bool init)
 {
     float scaleX = DAT_0056b0ac->GetWidth() * 0.0009765625f;
     float scaleY = DAT_0056b0ac->GetHeight() * (1.0f / 768.0f);
@@ -3147,7 +3183,7 @@ int RaceMode::FUN_0048d7f0(bool init)
         if (unk24c == 4) {
             result = minusOne;
         } else {
-            SOUND_AT(0x139294)->FUN_0049b730();
+            DAT_0056b0c8->soundSelect.FUN_0049b730();
         }
     }
     int dir = 0;
@@ -3172,7 +3208,7 @@ int RaceMode::FUN_0048d7f0(bool init)
         if (unk24c != i) {
             if (m_ui[i]->Contains(*((MouseHud*)DAT_0056b0c0)->GetPosition())) {
                 unk24c = i;
-                SOUND_AT(0x139224)->FUN_0049b730();
+                DAT_0056b0c8->soundMove.FUN_0049b730();
             }
         }
     }
@@ -3198,16 +3234,16 @@ int RaceMode::FUN_0048d7f0(bool init)
     if (step) {
         switch (unk24c) {
         case 0:
-            FUN_0048ee00(&DAT_00501438[0], step * 10);
+            AdjustVolume(&DAT_00501438[0], step * 10);
             break;
         case 1:
-            FUN_0048ee00(&DAT_00501438[1], step * 10);
+            AdjustVolume(&DAT_00501438[1], step * 10);
             break;
         case 2:
-            FUN_0048ee00(&DAT_00501438[2], step * 10);
+            AdjustVolume(&DAT_00501438[2], step * 10);
             break;
         case 3:
-            FUN_0048ee00(&DAT_00501438[3], step * 10);
+            AdjustVolume(&DAT_00501438[3], step * 10);
             break;
         }
     }
@@ -3226,23 +3262,23 @@ int RaceMode::FUN_0048d7f0(bool init)
         position.y = (i * 43.0f + 233.0f) * DAT_0056aeac;
         switch (i) {
         case 0:
-            FUN_0048ecf0(position.x, position.y, DAT_00501438[0], selected);
-            text->Print(DAT_0056b0ac, DAT_0056aea8 * 127.0f, position.y, FUN_00405380(0x5c), 0, scale.x, scale.y);
+            DrawSlider(position.x, position.y, DAT_00501438[0], selected);
+            text->Print(DAT_0056b0ac, DAT_0056aea8 * 127.0f, position.y, GetText(0x5c), 0, scale.x, scale.y);
             break;
         case 1:
-            FUN_0048ecf0(position.x, position.y, DAT_00501438[1], selected);
-            text->Print(DAT_0056b0ac, DAT_0056aea8 * 127.0f, position.y, FUN_00405380(0x5d), 0, scale.x, scale.y);
+            DrawSlider(position.x, position.y, DAT_00501438[1], selected);
+            text->Print(DAT_0056b0ac, DAT_0056aea8 * 127.0f, position.y, GetText(0x5d), 0, scale.x, scale.y);
             break;
         case 2:
-            FUN_0048ecf0(position.x, position.y, DAT_00501438[2], selected);
-            text->Print(DAT_0056b0ac, DAT_0056aea8 * 127.0f, position.y, FUN_00405380(0x5e), 0, scale.x, scale.y);
+            DrawSlider(position.x, position.y, DAT_00501438[2], selected);
+            text->Print(DAT_0056b0ac, DAT_0056aea8 * 127.0f, position.y, GetText(0x5e), 0, scale.x, scale.y);
             break;
         case 3:
-            FUN_0048ecf0(position.x, position.y, DAT_00501438[3], selected);
-            text->Print(DAT_0056b0ac, DAT_0056aea8 * 127.0f, position.y, FUN_00405380(0x5f), 0, scale.x, scale.y);
+            DrawSlider(position.x, position.y, DAT_00501438[3], selected);
+            text->Print(DAT_0056b0ac, DAT_0056aea8 * 127.0f, position.y, GetText(0x5f), 0, scale.x, scale.y);
             break;
         case 4:
-            text->Print(DAT_0056b0ac, DAT_0056aea8 * 127.0f, DAT_0056aeac * 627.0f, FUN_00405380(0x18), 0, scale.x, scale.y);
+            text->Print(DAT_0056b0ac, DAT_0056aea8 * 127.0f, DAT_0056aeac * 627.0f, GetText(0x18), 0, scale.x, scale.y);
             break;
         }
     }
@@ -3263,7 +3299,7 @@ extern int DAT_00501464;
 // 0;` after the showRestart test.
 // Title colour via the inline SetColorObj(Color(...)) between the two scale stores.
 // History: analysis/history/unk_4856e0.md
-int RaceMode::FUN_00489300(int reset)
+int RaceMode::InGameMenu(int reset)
 {
     TextRenderer* big = DAT_0056b0c8->bigText;
     TextRenderer* smallText = DAT_0056b0c8->smallText;
@@ -3278,7 +3314,7 @@ int RaceMode::FUN_00489300(int reset)
     smallText->scaleX = DAT_0056aea8 * 2.0f;
     smallText->SetColorObj(Color(DAT_00508bfc));
     smallText->scaleY = DAT_0056aeac * 2.0f;
-    smallText->Print(DAT_0056b0ac, DAT_0056aea8 * 54.0f, DAT_0056aeac * 142.0f, FUN_00405380(0xae), 0, 1.0f, 1.0f);
+    smallText->Print(DAT_0056b0ac, DAT_0056aea8 * 54.0f, DAT_0056aeac * 142.0f, GetText(0xae), 0, 1.0f, 1.0f);
     smallText->SetScale(DAT_0056aea8, DAT_0056aeac);
     int showRestart = 1;
     if (DAT_00501454 || DAT_00501472) {
@@ -3376,25 +3412,25 @@ menu:
                 big->color = color.value;
                 switch (i) {
                 case 0:
-            { const float x = DAT_0056b0ac->GetWidth() * 0.5f - big->GetWidth(FUN_00405380(0x17), 0) * 0.5f;
- big->Print(DAT_0056b0ac, x, y, FUN_00405380(0x17), 0, 1.0f, 1.0f); }
+            { const float x = DAT_0056b0ac->GetWidth() * 0.5f - big->GetWidth(GetText(0x17), 0) * 0.5f;
+ big->Print(DAT_0056b0ac, x, y, GetText(0x17), 0, 1.0f, 1.0f); }
                     break;
                 case 1:
-            { const float x = DAT_0056b0ac->GetWidth() * 0.5f - big->GetWidth(FUN_00405380(0x2c), 0) * 0.5f;
- big->Print(DAT_0056b0ac, x, y, FUN_00405380(0x2c), 0, 1.0f, 1.0f); }
+            { const float x = DAT_0056b0ac->GetWidth() * 0.5f - big->GetWidth(GetText(0x2c), 0) * 0.5f;
+ big->Print(DAT_0056b0ac, x, y, GetText(0x2c), 0, 1.0f, 1.0f); }
                     break;
                 case 2:
                     if (DAT_00501464 != 1 && DAT_00501464 != 0) {
-                        { const float x = DAT_0056b0ac->GetWidth() * 0.5f - big->GetWidth(FUN_00405380(0x153), 0) * 0.5f;
- big->Print(DAT_0056b0ac, x, y, FUN_00405380(0x153), 0, 1.0f, 1.0f); }
+                        { const float x = DAT_0056b0ac->GetWidth() * 0.5f - big->GetWidth(GetText(0x153), 0) * 0.5f;
+ big->Print(DAT_0056b0ac, x, y, GetText(0x153), 0, 1.0f, 1.0f); }
                     } else {
-                        { const float x = DAT_0056b0ac->GetWidth() * 0.5f - big->GetWidth(FUN_00405380(0x154), 0) * 0.5f;
- big->Print(DAT_0056b0ac, x, y, FUN_00405380(0x154), 0, 1.0f, 1.0f); }
+                        { const float x = DAT_0056b0ac->GetWidth() * 0.5f - big->GetWidth(GetText(0x154), 0) * 0.5f;
+ big->Print(DAT_0056b0ac, x, y, GetText(0x154), 0, 1.0f, 1.0f); }
                     }
                     break;
                 case 3:
-            { const float x = DAT_0056b0ac->GetWidth() * 0.5f - big->GetWidth(FUN_00405380(0x1e), 0) * 0.5f;
- big->Print(DAT_0056b0ac, x, y, FUN_00405380(0x1e), 0, 1.0f, 1.0f); }
+            { const float x = DAT_0056b0ac->GetWidth() * 0.5f - big->GetWidth(GetText(0x1e), 0) * 0.5f;
+ big->Print(DAT_0056b0ac, x, y, GetText(0x1e), 0, 1.0f, 1.0f); }
                     break;
                 }
                 y += step;
@@ -3404,13 +3440,13 @@ menu:
     }
 subMenu:
     if (unk244) {
-        if (FUN_0048d7f0(false) == -1) {
+        if (OptionsMenu(false) == -1) {
             unk244 = 0;
         }
     }
 done:
     if (unk240) {
-        int answer = DAT_0056b0c8->FUN_00437220(0);
+        int answer = DAT_0056b0c8->ConfirmDialog(0);
         if (answer > -1) {
             unk240 = 0;
             if (answer == 0) {
@@ -3419,7 +3455,7 @@ done:
         }
     }
     HudPoint* mouse = ((MouseHud*)DAT_0056b0c0)->GetPosition();
-    FUN_0048e4c0(*mouse);
+    DrawCursor(*mouse);
     return result;
 }
 // Destructor thunks of the function-local statics (the atexit callbacks): the empty ~ScreenPoint/~Vec2,
@@ -3483,7 +3519,7 @@ typedef void Generated_48b050();
 // 2026-12-13 (iteration 128, rung 3b, ~65 compiles, NOT applied): from the iteration-127 steered lead (1418 bytes, 706 differing, 10 insdiff --norm lines). New finding on hunk (4): the original's dead `award` slot holds only the title fild temp, the header `sx * 184` CSE temp, the `points` _itoa buffer (lea [award]: a 12-byte buffer at the 4-byte arg slot) and the tail title temp; no named local. Ours lets `iw` take the slot and sy share it. `_itoa(..., (char*)&award, 10)` (pun, frame 0x58, sx/sy at the original 0x14/0x10, 1400 bytes, 688 differing, 10 lines; temps then stay out of the slot) is the only form that moved it; points as char[4]/char[8]/int/function-scope/other declaration spots, sx/sy/iw/ih declared at top, iw/ih in a block, one reused int, no iw/ih (1421 bytes, same 10 lines), award reused as done (sy/sx order right, done takes the slot) or result: no fix. (1) color store first: direct scaleX/scaleY stores, color before Draw, row after color, scale-first order unchanged or worse. (2) title.y: a `half` float split, `title.x -=`, double half, title.y after title.x unchanged or worse. (3) not re-tried beyond the notes.
 // 2026-12-14 (iteration 144, rung 3b, ~42 compiles): natural-only rework, 1427/829/274 insdiff lines -> 1422/772/175: ternary `scored = count < 6 ? count : 6`, row loop reads `(*pp)->` (no p local; cursor in edi), `int done = 0;` declared between sx and sy (done spilled like the original), `int row = 0` inside the if block as before. Steered p-local in the rank loop (1422/795/266) and `+=`/commuted award add (worse, 288) not kept. No effect: count/room/yHead/local/row placement, `++row` in _itoa, iw/ih dropped (181 lines, 1416). Still open: `this` is promoted to ebp (original spills it, count ebx, min ebp, award scratch edx/edi/ecx), header Prints 2/3 flags (xor ebp,ebp zero), color store order, tail device load order.
 // Merge review 2026-12-14 (iteration 144): the agent's file also had a one-use `Player* p = DAT_00565494[k];` in the rank loop (not in its report); removed: 1422/1422 bytes, 772 differing, 185 insdiff --norm lines (175 with it).
-int RaceMode::FUN_0048b080(int award)
+int RaceMode::PointsScreen(int award)
 {
     TextRenderer* text = DAT_0056b0c8->text;
     if (award) {
@@ -3496,7 +3532,7 @@ int RaceMode::FUN_0048b080(int award)
         }
         qsort(DAT_00565494, count, 4, CompareBy1a54);
         for (int k = 0; k < DAT_00565490; k++) {
-            DAT_00565494[k]->unk1a60 = k + 1;
+            DAT_00565494[k]->rank = k + 1;
         }
     }
     int iw, ih;
@@ -3511,14 +3547,14 @@ int RaceMode::FUN_0048b080(int award)
     text->SetScale(sx, sy);
     static Vec2 title;                    // original: function-local static with an empty ctor/dtor
     title.y = 27.0f;
-    title.x = DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(FUN_00405380(0x10c), 0) * 0.5f;
-    text->Print(DAT_0056b0ac, title.x, title.y * sy, FUN_00405380(0x10c), 0, 1.0f, 1.0f);
+    title.x = DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(GetText(0x10c), 0) * 0.5f;
+    text->Print(DAT_0056b0ac, title.x, title.y * sy, GetText(0x10c), 0, 1.0f, 1.0f);
     float sxs = sx * 0.85f;
     text->SetScale(sxs, sy * 0.85f);
     float yHead = sy * 76.0f;
-    text->Print(DAT_0056b0ac, sx * 184.0f, yHead, FUN_00405380(0x95), 0, 1.0f, 1.0f);
-    text->Print(DAT_0056b0ac, sx * 510.0f, yHead, FUN_00405380(0x61), 0, 1.0f, 1.0f);
-    text->Print(DAT_0056b0ac, sx * 794.0f, yHead, FUN_00405380(0x10d), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, sx * 184.0f, yHead, GetText(0x95), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, sx * 510.0f, yHead, GetText(0x61), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, sx * 794.0f, yHead, GetText(0x10d), 0, 1.0f, 1.0f);
     float y = sy * 116.0f;
     float xRank = sx * 184.0f;
     float xName = sx * 234.0f;
@@ -3538,7 +3574,7 @@ int RaceMode::FUN_0048b080(int award)
             row++;
             _itoa(row, rank, 10);
             text->Print(DAT_0056b0ac, xRank - text->GetWidth(rank, 0), y, rank, 0, 1.0f, 1.0f);
-            text->Print(DAT_0056b0ac, xCar, y, FUN_00405380((*pp)->unk2c + 0x138), 0, 1.0f, 1.0f);
+            text->Print(DAT_0056b0ac, xCar, y, GetText((*pp)->carModel + 0x138), 0, 1.0f, 1.0f);
             text->Print(DAT_0056b0ac, xPoints, y, points, 0, 1.0f, 1.0f);
             text->scaleX = 1.0f;
             float scale = room / text->GetWidth((*pp)->name, 0);
@@ -3565,8 +3601,8 @@ int RaceMode::FUN_0048b080(int award)
         DAT_0056b0bc->ClearKeys();
     }
     text->SetScale(sx, sy);
-    text->Print(DAT_0056b0ac, DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(FUN_00405380(0x117), 0) * 0.5f, sy * 710.0f,
-                FUN_00405380(0x117), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(GetText(0x117), 0) * 0.5f, sy * 710.0f,
+                GetText(0x117), 0, 1.0f, 1.0f);
     return result;
 }
 
@@ -3575,7 +3611,7 @@ int RaceMode::FUN_0048b080(int award)
 // Both scale resets use inline SetScale; class name goes through a one-argument inline helper (temp rotation).
 // The car icon index is a named local (takes over edi from `player`).
 // History: analysis/history/unk_4856e0.md
-int RaceMode::FUN_0048b620(int reset)
+int RaceMode::ReplayBar(int reset)
 {
     TextRenderer* text = DAT_0056b0c8->text;
     if (reset) {
@@ -3670,13 +3706,13 @@ int RaceMode::FUN_0048b620(int reset)
         char buffer[16];
         text->SetScale(DAT_0056aea8, DAT_0056aeac);
         text->Print(DAT_0056b0ac, DAT_0056aea8 * 114.0f, DAT_0056aeac * 708.0f, player->name, 0, 1.0f, 1.0f);
-        FormatTime(player->FUN_00491f70(), buffer);
+        FormatTime(player->GetStageTime(), buffer);
         text->Print(DAT_0056b0ac, DAT_0056aea8 * 558.0f, DAT_0056aeac * 708.0f, buffer, 0, 1.0f, 1.0f);
         text->scaleX = DAT_0056aea8 * 0.625f;
         text->scaleY = DAT_0056aeac * 0.625f;
-        text->Print(DAT_0056b0ac, DAT_0056aea8 * 114.0f, DAT_0056aeac * 738.0f, CarTypeName(player->unk2c), 0, 1.0f, 1.0f);
-        if (player->unk1a14) {
-            FormatSessionTime(player->unk1a14, buffer);
+        text->Print(DAT_0056b0ac, DAT_0056aea8 * 114.0f, DAT_0056aeac * 738.0f, CarTypeName(player->carModel), 0, 1.0f, 1.0f);
+        if (player->bestLapTime) {
+            FormatSessionTime(player->bestLapTime, buffer);
             text->Print(DAT_0056b0ac, DAT_0056aea8 * 558.0f, DAT_0056aeac * 738.0f, buffer, 0, 1.0f, 1.0f);
         }
         int icon = player->unk20;
@@ -3700,14 +3736,14 @@ int RaceMode::FUN_0048b620(int reset)
         ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);
     }
     HudPoint* cursor = ((MouseInput*)DAT_0056b0c0)->GetPosition();
-    FUN_0048e4c0(*cursor);
+    DrawCursor(*cursor);
     return result;
 }
 
 // Centred text line used by FUN_0048c7e0.
 #define CENTER_TEXT(index, y) \
-    text->Print(DAT_0056b0ac, DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(FUN_00405380(index), 0) * 0.5f, y, \
-                FUN_00405380(index), 0, 1.0f, 1.0f)
+    text->Print(DAT_0056b0ac, DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(GetText(index), 0) * 0.5f, y, \
+                GetText(index), 0, 1.0f, 1.0f)
 
 // FUNCTION: RALLYTROPHY 0x48c7e0
 // Help screen of the replay/race menu: a title, then lines chosen by `flags` (1/2/4/8 = one of four texts,
@@ -3715,7 +3751,7 @@ int RaceMode::FUN_0048b620(int reset)
 // button was pressed.
 // Own variable for the title's y (yt) with `float y = y0;` after it; colour via inline SetColorObj(Color(...)).
 // History: analysis/history/unk_4856e0.md
-int RaceMode::FUN_0048c7e0(int unused, BYTE flags)
+int RaceMode::AwardsScreen(int unused, BYTE flags)
 {
     TextRenderer* text = DAT_0056b0c8->text;
     m_image->Draw(DAT_0056b0ac, 0);
@@ -3788,3 +3824,14 @@ skip:
 // Empty destructor thunk the function-local static `title` of 0x48b080 registers with atexit.
 typedef void Generated_48b610();
 
+
+// Module-end STL static initialiser pair: guard bit 0 of 0x5826d5, then atexit(0x402c90), the empty destructor of
+// std::ctype<unsigned short>::id (see the include note at the top of this file).
+
+// FUNCTION: RALLYTROPHY 0x48f100
+// SYMBOL: _$E91
+typedef void Generated_48f100();
+
+// FUNCTION: RALLYTROPHY 0x48f120
+// SYMBOL: _$E90
+typedef void Generated_48f120();

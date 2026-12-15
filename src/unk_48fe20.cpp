@@ -78,7 +78,7 @@ void RecordTable::FUN_0048fe40()
 }
 
 // FUNCTION: RALLYTROPHY 0x48ffd0
-RecordEntry* RecordTable::FUN_0048ffd0(int a, int b, int c, int d)
+RecordEntry* RecordTable::GetRecordSkip3(int a, int b, int c, int d)
 {
     int group = a;
     if (group) {
@@ -88,7 +88,7 @@ RecordEntry* RecordTable::FUN_0048ffd0(int a, int b, int c, int d)
 }
 
 // FUNCTION: RALLYTROPHY 0x490010
-RecordEntry* RecordTable::FUN_00490010(int a, int b, int c, int d)
+RecordEntry* RecordTable::GetRecord(int a, int b, int c, int d)
 {
     int group = a;
     if (group) {
@@ -275,7 +275,7 @@ void RecordTable::FUN_00490470(const char* file)
 
 // FUNCTION: RALLYTROPHY 0x490820
 // Saves the table (when dirty) as the current file version, enciphered.
-void RecordTable::FUN_00490820(const char* file)
+void RecordTable::Save(const char* file)
 {
     if (dirty) {
         File stream;

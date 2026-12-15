@@ -1,10 +1,12 @@
 // RaceOptionsMenu (0x43f9e0-0x44136f): the race options screen. Map: analysis/range-43d770.md section 2; class in
 // include/unk_43f9e0.h. Work group B1 (lifecycle, Setup, Run, module end), prefix B1_.
+#include "nullstr.h"
 #include <string>
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "unk_450ee0.h"
+#include "hud_prims.h"
 #include "unk_43f9e0.h"
 #include <math.h>
 #include <stdlib.h>
@@ -20,52 +22,10 @@ static float B2_COLW = 400.0f;   // value column width (0x4e1834; plain static: 
 
 // ---- layout loader (0x440890) helpers ----
 // A 2D point whose copy constructor is out of line (0x424300) and whose destructor is empty.
-struct B3_Point {
-    B3_Point(const B3_Point& other);   // 0x424300
-    ~B3_Point() {}
-    float x, y;
-};
-class B3_Rect {
-public:
-    B3_Rect(B3_Point topLeft, HudPoint bottomRight);   // 0x4390a0
-    float f[5];
-};
+// 2026-12-15 (iteration 203): B3_Point is HudPointOut in include/hud_prims.h.
+// 2026-12-15 (iteration 203): B3_Rect is HudRectNew in include/hud_prims.h.
 // A std::string (same layout) whose _Grow (0x402980) and _Eos (0x402960) stay out of line, as in the original.
-class B3_String {
-public:
-    B3_String(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
-    {
-        Tidy(false);
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            memcpy(ptr, s, n);
-            Eos(n);
-        }
-    }
-    ~B3_String() { Free(true); }
-    static unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }
-    void Free(bool built)              // std::string::_Tidy, expanded inline
-    {
-        if (!built || ptr == 0) {
-        } else if (Refcnt(ptr) == 0 || Refcnt(ptr) == 255) {
-            alloc.deallocate(ptr - 1, reserve + 2);
-        } else {
-            --Refcnt(ptr);
-        }
-        ptr = 0, len = 0, reserve = 0;
-    }
-    void Tidy(bool built);             // 0x402700
-    bool Grow(unsigned int n, bool trim); // 0x402980
-    void Eos(unsigned int n);          // 0x402960
-    const char* c_str() const { return ptr ? ptr : ""; }
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int reserve;
-};
-#pragma comment(linker, "/alternatename:?Tidy@B3_String@@QAEX_N@Z=?_Tidy@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEX_N@Z")
-#pragma comment(linker, "/alternatename:?Grow@B3_String@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
-#pragma comment(linker, "/alternatename:?Eos@B3_String@@QAEXI@Z=?_Eos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")
+// 2026-12-15 (iteration 203): B3_String is PinnedString in include/hud_prims.h.
 #pragma comment(linker, "/alternatename:??0B3_Point@@QAE@ABU0@@Z=?Assign@Pair@@QAEPAU1@PBU1@@Z")
 #pragma comment(linker, "/alternatename:??0B3_Rect@@QAE@UB3_Point@@VHudPoint@@@Z=??0A_Rect@@QAE@VHudPoint@@0@Z")
 // VC6 vector layout with each call/inline boundary pinned to the target loader.
@@ -140,13 +100,13 @@ struct B3_RectVector {
 typedef char B3_RectVectorLayoutCheck[sizeof(B3_RectVector) == sizeof(std::vector<UIRect*>) ? 1 : -1];
 #define B3_ADD(ul, lr) \
     do { \
-        rect = (UIRect*)new B3_Rect(*(const B3_Point*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
+        rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
         m_items.push_back(rect); \
     } while (0)
 
 #define B3_ADD_LAST(ul, lr) \
     do { \
-        rect = (UIRect*)new B3_Rect(*(const B3_Point*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
+        rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
         ((B3_RectVector*)&m_items)->PushBackExpanded(rect); \
     } while (0)
 
@@ -196,19 +156,19 @@ void RaceOptionsMenu::Setup(MenuGame* game)
     }
     float xs = DAT_0056b0ac->GetWidth() * 0.0009765625f;
     float ys = DAT_0056b0ac->GetHeight() * 0.0013020834f;
-    title = FUN_00405380(0x46);
+    title = GetText(0x46);
     textScaleX = xs * 32.0f;
     unk40 = -1;
     textScaleY = ys * 16.0f;
-    items[0].text = FUN_00405380(0x48);
-    items[1].text = FUN_00405380(0x49);
-    items[2].text = FUN_00405380(0x4c);
-    items[3].text = FUN_00405380(0x19a);
-    items[4].text = FUN_00405380(0x18);
-    onOff[0].text = FUN_00405380(2);
-    onOff[1].text = FUN_00405380(1);
-    units[0].text = FUN_00405380(0x1f);
-    units[1].text = FUN_00405380(0x20);
+    items[0].text = GetText(0x48);
+    items[1].text = GetText(0x49);
+    items[2].text = GetText(0x4c);
+    items[3].text = GetText(0x19a);
+    items[4].text = GetText(0x18);
+    onOff[0].text = GetText(2);
+    onOff[1].text = GetText(1);
+    units[0].text = GetText(0x1f);
+    units[1].text = GetText(0x20);
     float y = B1_firstY * ys;
     float x = B1_textX * xs;
     float step = B1_step * ys;
@@ -227,7 +187,7 @@ void RaceOptionsMenu::Release()
     if (m_state) {
         m_state = 0;
         m_game = 0;
-        FUN_00438d00();
+        DeleteItemRects();
     }
 }
 
@@ -261,7 +221,7 @@ int RaceOptionsMenu::Frame()
     TextRenderer* text = m_game->text;
     int first = 1;
     int wait = 0;
-    while (FUN_004b69f0(wait) && !done && !clicked) {
+    while (PumpMessages(wait) && !done && !clicked) {
         if (net) {
             net->ServiceNetwork();
         }
@@ -371,9 +331,9 @@ int RaceOptionsMenu::Frame()
             text->SetColorObj(Color(DAT_00508bfc));
             text->scaleX = DAT_0056aea8 * 2.0f;
             text->scaleY = DAT_0056aeac * 2.0f;
-            text->Print(DAT_0056b0ac, B1_titleX * DAT_0056aea8, B1_titleY * DAT_0056aeac, FUN_00405380(0x3b), 0, 1.0f, 1.0f);
+            text->Print(DAT_0056b0ac, B1_titleX * DAT_0056aea8, B1_titleY * DAT_0056aeac, GetText(0x3b), 0, 1.0f, 1.0f);
             text->SetScale(DAT_0056aea8, DAT_0056aeac);
-            game->FUN_00435de0(517.0f, 243.0f);
+            game->DrawLineBox(517.0f, 243.0f);
             HudPoint scale = *game->GetScale();
             for (int i = 0; i < 5; i++) {
                 int selected = (i == m_selected);
@@ -401,7 +361,7 @@ int RaceOptionsMenu::Frame()
                     break;
                 }
             }
-            ((MenuGame*)DAT_0056b0c8)->FUN_00435b60(1, 4, 0, 1, 1, -1.0f);
+            ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, 4, 0, 1, 1, -1.0f);
             DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
             DAT_0056b0ac->EndScene();
             DAT_0056b0ac->Present();
@@ -427,7 +387,7 @@ void RaceOptionsMenu::LoadLayout()
     Config config;
     UIRect* rect;
     config.Define(DAT_004f8f58, 0x1a);
-    B3_String path("data/extras/racemenu.ini");
+    PinnedString path("data/extras/racemenu.ini");
     config.Load(path.c_str(), true, false, 0);
     B3_ADD("UnitsText_UpperLeft", "UnitsText_LowerRight");
     B3_ADD("GhostCarText_UpperLeft", "GhostCarText_LowerRight");

@@ -37,7 +37,7 @@ public:
     void BuildRects();                 // 0x43ad80
     void Layout();                     // 0x43afa0
     int HitTest(HitPoint position, int first, int last); // 0x438f90 (MenuScreen method)
-    void FUN_00438d00();               // 0x438d00: clear the item rectangles
+    void DeleteItemRects();               // 0x438d00: clear the item rectangles
 
     NetRace* net;                      // 0x20
     Sprite* unk24;                     // 0x24

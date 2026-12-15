@@ -1,11 +1,13 @@
 // MenuScreen2A8 (0x4295c0-0x42c2af): the graphics/detail options screen at MenuManager+0x2a8. Map:
 // analysis/range-4266c0.md module 3; class in include/unk_4295c0.h.
 // Work groups: H3a (UIRect setters, lifecycle, Setup, detail apply, Run, module-end stubs; prefix H3a_).
+#include "nullstr.h"
 #include <string>
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "unk_450ee0.h"
+#include "hud_prims.h"
 #include "unk_4295c0.h"
 #include <math.h>
 #include <stdlib.h>
@@ -30,53 +32,11 @@ public:
 // ---- from group draft H3b ----
 
 // ---- from group draft H3c ----
-struct H3c_Point {
-    H3c_Point(const H3c_Point& other); // 0x424300
-    ~H3c_Point() {}
-    float x, y;
-};
-class H3c_Rect {
-public:
-    H3c_Rect(H3c_Point upperLeft, HudPoint lowerRight); // 0x4390a0
-    int fields[5];
-};
+// 2026-12-15 (iteration 203): H3c_Point is HudPointOut in include/hud_prims.h.
+// 2026-12-15 (iteration 203): H3c_Rect is HudRectNew in include/hud_prims.h.
 // A std::string (same layout) whose _Grow (0x402980) and _Eos (0x402960) stay out of line, as in the original.
-class H3c_String {
-public:
-    H3c_String(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
-    {
-        Tidy(false);
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            memcpy(ptr, s, n);
-            Eos(n);
-        }
-    }
-    ~H3c_String() { Free(true); }
-    static unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }
-    void Free(bool built)              // std::string::_Tidy, expanded inline
-    {
-        if (!built || ptr == 0) {
-        } else if (Refcnt(ptr) == 0 || Refcnt(ptr) == 255) {
-            alloc.deallocate(ptr - 1, reserve + 2);
-        } else {
-            --Refcnt(ptr);
-        }
-        ptr = 0, len = 0, reserve = 0;
-    }
-    void Tidy(bool built);             // 0x402700
-    bool Grow(unsigned int n, bool trim); // 0x402980
-    void Eos(unsigned int n);          // 0x402960
-    const char* c_str() const { return ptr ? ptr : ""; }
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int reserve;
-};
+// 2026-12-15 (iteration 203): H3c_String is PinnedString in include/hud_prims.h.
 
-#pragma comment(linker, "/alternatename:?Tidy@H3c_String@@QAEX_N@Z=?_Tidy@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEX_N@Z")
-#pragma comment(linker, "/alternatename:?Grow@H3c_String@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
-#pragma comment(linker, "/alternatename:?Eos@H3c_String@@QAEXI@Z=?_Eos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")
 #pragma comment(linker, "/alternatename:??0H3c_Point@@QAE@ABU0@@Z=?Assign@Pair@@QAEPAU1@PBU1@@Z")
 #pragma comment(linker, "/alternatename:??0H3c_Rect@@QAE@UH3c_Point@@VHudPoint@@@Z=??0A_Rect@@QAE@VHudPoint@@0@Z")
 // VC6 vector layout with each call/inline boundary pinned to the target loader.
@@ -203,20 +163,20 @@ extern ConfigKey DAT_004f6e18[];
 static inline int H3c_Nop(int a) { return a + 1; }
 #define H3c_ADD(ul, lr) \
     do { \
-        rect = (UIRect*)new H3c_Rect(*(const H3c_Point*)&config.GetVector2(ul), \
+        rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2(ul), \
                                      *(const HudPoint*)&config.GetVector2(lr)); \
         m_items.push_back(rect); \
     } while (0)
 
 #define H3c_ADD_PENULTIMATE(ul, lr) \
     do { \
-        rect = (UIRect*)new H3c_Rect(*(const H3c_Point*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
+        rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
         ((H3c_RectVector*)&m_items)->PushBackExpanded(rect); \
     } while (0)
 
 #define H3c_ADD_FINAL(ul, lr) \
     do { \
-        rect = (UIRect*)new H3c_Rect(*(const H3c_Point*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
+        rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
         ((H3c_RectVector*)&m_items)->PushBackFinal(rect); \
     } while (0)
 
@@ -266,41 +226,41 @@ void MenuScreen2A8::Setup(MenuGame* game)
     }
     float xs = DAT_0056b0ac->GetWidth() * 0.0009765625f;
     float ys = DAT_0056b0ac->GetHeight() * 0.0013020834f;
-    title = FUN_00405380(0x4d);
+    title = GetText(0x4d);
     textScaleX = xs * 32.0f;
     unk40 = -1;
     textScaleY = ys * 16.0f;
-    items[0].text = FUN_00405380(0x4e);
-    items[1].text = FUN_00405380(0x4f);
-    items[7].text = FUN_00405380(0x50);
-    items[6].text = FUN_00405380(0x51);
-    items[5].text = FUN_00405380(0x52);
-    items[2].text = FUN_00405380(0x53);
-    items[3].text = FUN_00405380(0x55);
-    items[4].text = FUN_00405380(0x54);
-    items[8].text = FUN_00405380(0x18);
-    values188[0].text = FUN_00405380(4);
-    values188[1].text = FUN_00405380(5);
-    values188[2].text = FUN_00405380(6);
-    values1f4[0].text = FUN_00405380(4);
-    values1f4[1].text = FUN_00405380(5);
-    values1f4[2].text = FUN_00405380(6);
-    values1f4[3].text = FUN_00405380(8);
-    values284[0].text = FUN_00405380(3);
-    values284[1].text = FUN_00405380(4);
-    values284[2].text = FUN_00405380(5);
-    values284[3].text = FUN_00405380(6);
-    values284[4].text = FUN_00405380(8);
-    onOff[0].text = FUN_00405380(2);
-    onOff[1].text = FUN_00405380(1);
-    values380[0].text = FUN_00405380(4);
-    values380[1].text = FUN_00405380(6);
-    values3c8[0].text = FUN_00405380(2);
-    values3c8[1].text = FUN_00405380(4);
-    values3c8[2].text = FUN_00405380(6);
-    values434[0].text = FUN_00405380(2);
-    values434[1].text = FUN_00405380(0x58);
-    values434[2].text = FUN_00405380(0x5a);
+    items[0].text = GetText(0x4e);
+    items[1].text = GetText(0x4f);
+    items[7].text = GetText(0x50);
+    items[6].text = GetText(0x51);
+    items[5].text = GetText(0x52);
+    items[2].text = GetText(0x53);
+    items[3].text = GetText(0x55);
+    items[4].text = GetText(0x54);
+    items[8].text = GetText(0x18);
+    values188[0].text = GetText(4);
+    values188[1].text = GetText(5);
+    values188[2].text = GetText(6);
+    values1f4[0].text = GetText(4);
+    values1f4[1].text = GetText(5);
+    values1f4[2].text = GetText(6);
+    values1f4[3].text = GetText(8);
+    values284[0].text = GetText(3);
+    values284[1].text = GetText(4);
+    values284[2].text = GetText(5);
+    values284[3].text = GetText(6);
+    values284[4].text = GetText(8);
+    onOff[0].text = GetText(2);
+    onOff[1].text = GetText(1);
+    values380[0].text = GetText(4);
+    values380[1].text = GetText(6);
+    values3c8[0].text = GetText(2);
+    values3c8[1].text = GetText(4);
+    values3c8[2].text = GetText(6);
+    values434[0].text = GetText(2);
+    values434[1].text = GetText(0x58);
+    values434[2].text = GetText(0x5a);
     float y = H3a_firstY * ys;
     float x = H3a_textX * xs;
     float step = H3a_step * ys;
@@ -347,7 +307,8 @@ extern float DAT_005012f8;             // draw distance
 // 2026-12-13 (iteration 132, rung 3b, ~55 compiles, nothing kept): `union{DWORD w; bits b;} u; u.w = *p & 0xff; e4 = u.b.rtt;` with a later volatile `p[1]` read (keeps eax live) gives the original sequence EXCEPT one extra `mov r,[eax+4]` (168 bytes, 32 differ, 1 insdiff hunk); `*(volatile DWORD*)&p[1];` with the plain `(*p&0xff)>>2&1` form folds the mask (162, 41). Without a live p the struct goes to eax (163, 49). Zero-code uses of p (`if(!p)` adds a test; `p-p`, `&0`, `p=0`, dead p[1] reads) are folded away and drop the liveness. Struct/bitfield/DWORD-struct copies, volatile union source, getbits() inline helper: 158-163. Lead: need a code-free use of the GetCaps pointer after the e4 store.
 // 2026-12-13 (iteration 138, rung 3b, ~45 compiles, nothing kept): in-function CapsU union with a live-p use after the e4 store: only `*(volatile DWORD*)&p[1]` (168/32) and `*(volatile char*)(p+4)` (168/33) keep the original sequence, both with the extra `mov ecx,[eax+4]`; `if(p[1]==k)` 178, DAT_005012f0=(int)p 164/57, volatile p 173, p reused after a second GetCaps 170; non-volatile uses (`arg=p[0]`, `|(p[1]&0)`, `(void)q`, `arg=(int)p`, second union copy) fold to 159/46. Local-struct accessor (q) with `(w&0xff)>>2&1` 157/53; int m=c&0xff reused (m==k, arg=m, DAT_005012f0=c&0xff) 159-177. No code-free liveness found.
 // 2026-12-13 (iteration 139, rung 3b, ~36 compiles, nothing kept): lever (s) sweep, N=1..12 initialised unused int locals at the top on (A) the committed source 161/38, (B) the CapsU union copy without volatile 159/46, (C) union plus volatile p[1] read 168/32: every N gave byte-identical results to N=0; no local-count reactor in this function.
-void MenuScreen2A8::FUN_0042a210(int arg)
+// 2026-12-14 (iteration 167, rung 3b, ~0 compiles): read all 10 history lines; the function has no string/UI temporaries, member-order or constructor angles (only the caps byte), so the brief's fresh angles do not apply; stopped early, no new idea beyond the recorded mask/liveness work.
+void MenuScreen2A8::ApplyDetailSettings(int arg)
 {
     DAT_005012e4 = ((BYTE)*DAT_0056b0ac->GetCaps() >> 2) & 1; // bit 2: render-to-texture support
     DAT_005012f4 = DAT_00501418[6] == 0;
@@ -379,7 +340,7 @@ int MenuScreen2A8::Run(MenuGame* game, NetRace* net_)
     do {
         r = Frame();
     } while (r != -1);
-    FUN_0042a210(0);
+    ApplyDetailSettings(0);
     return -1;
 }
 
@@ -406,7 +367,7 @@ int MenuScreen2A8::Frame()
     TextRenderer* text = m_game->text;
     int first = 1;
     int wait = 0;
-    while (FUN_004b69f0(wait) && !done && !clicked) {
+    while (PumpMessages(wait) && !done && !clicked) {
         if (net) {
             net->ServiceNetwork();
         }
@@ -565,9 +526,9 @@ int MenuScreen2A8::Frame()
             text->SetColorObj(Color(DAT_00508bfc));
             text->scaleX = DAT_0056aea8 * 2.0f;
             text->scaleY = DAT_0056aeac * 2.0f;
-            text->Print(DAT_0056b0ac, DAT_004e15a8 * DAT_0056aea8, DAT_004e15ac * DAT_0056aeac, FUN_00405380(0x3c), 0, 1.0f, 1.0f);
+            text->Print(DAT_0056b0ac, DAT_004e15a8 * DAT_0056aea8, DAT_004e15ac * DAT_0056aeac, GetText(0x3c), 0, 1.0f, 1.0f);
             text->SetScale(DAT_0056aea8, DAT_0056aeac);
-            game->FUN_00435de0(517.0f, 243.0f);
+            game->DrawLineBox(517.0f, 243.0f);
             HudPoint scale = *game->GetScale();
             for (int i = 0; i < 9; i++) {
                 int selected = (i == m_selected);
@@ -607,7 +568,7 @@ int MenuScreen2A8::Frame()
                     break;
                 }
             }
-            ((MenuGame*)DAT_0056b0c8)->FUN_00435b60(1, 8, 0, 1, 1, -1.0f);
+            ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, 8, 0, 1, 1, -1.0f);
             DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
             DAT_0056b0ac->EndScene();
             DAT_0056b0ac->Present();
@@ -633,7 +594,7 @@ void MenuScreen2A8::LoadLayout()
     Config config;
     UIRect* rect;
     config.Define(DAT_004f6e18, 0x32);
-    H3c_String path("data/menu/graphicsmenu.ini");
+    PinnedString path("data/menu/graphicsmenu.ini");
     config.Load(path.c_str(), true, false, 0);
     H3c_ADD("ViewDistanceText_UpperLeft", "ViewDistanceText_LowerRight");
     H3c_ADD("TrackDetailText_UpperLeft", "TrackDetailText_LowerRight");

@@ -1,5 +1,6 @@
 // Car environment-map draw (0x459230-0x45988f, stub 0x459860). Map: analysis/range-4563e0.md section 4.
 #include <string>
+#include "unk_45e480.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
@@ -12,6 +13,7 @@ void FUN_0048e660_plain();          // the folded empty function 0x48e660
 static DrawContext s_context;       // 0x508dc8
 
 // Transforms *in by the 3x3 rows at *mat and adds *trans into *out (inline matrix multiply).
+// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define ENV_TRANSFORM() \
     __asm mov ecx, in \
     __asm mov edx, mat \
@@ -97,7 +99,7 @@ void Car::Draw459270(ViewManager* view, DrawContext* context)
     p.x = body->center.x;
     p.y = body->center.y;
     p.z = body->center.z;
-    p.x += body->unkac;
+    p.x += body->boxBx;
     const float* trans = body->pos;
     const float* mat = body->rows;
     p.y += mat[0x24];
@@ -111,7 +113,7 @@ void Car::Draw459270(ViewManager* view, DrawContext* context)
     s_context.ClearViews();
     FUN_0048e660_plain();
     Stage* stage = car->stage;
-    stage->FUN_00411170((ViewManager*)&lv, &s_context);
+    stage->CollectVisible((ViewManager*)&lv, &s_context);
     MirrorContext* ctx = (MirrorContext*)&s_context;
     MirrorStage* ms = (MirrorStage*)stage;
     ctx->unk188 = ms->unk1c4;
@@ -193,8 +195,10 @@ void Car::Draw459270(ViewManager* view, DrawContext* context)
         EnvMat m;
         EnvBuf b;
         Vec3 pad;
-        Vec3 tmp;
-        Vec3* right = (m.SetIdentity(), FUN_004203e0)(&tmp, up, fwd);
+        Vec3 tmp; // fakematch: never read; stands in for the result local the original passed to CrossProduct (frame slot and unwind state)
+        // 2026-12-15 (iteration 207): CrossProduct is the one declaration in include/cross_product.h (by value); the call
+        // keeps its shape through the address of the returned temporary (VC6 accepts it); it was (&tmp, up, fwd) on an EnvVec overload.
+        const Vec3* right = &(m.SetIdentity(), CrossProduct)((const Vec3&)up, (const Vec3&)fwd);
         m.m[0] = right->x;
         m.m[1] = right->y;
         m.m[2] = right->z;
@@ -216,7 +220,7 @@ void Car::Draw459270(ViewManager* view, DrawContext* context)
         ((RaceDeviceSlots*)DAT_0056b0ac)->SetRenderState(0xd, 0);
         s_context.FUN_004b7c80((RaceDeviceSlots*)DAT_0056b0ac, (ViewManager*)&lv);
         if (((EnvDevice*)DAT_0056b0ac)->BeginScene()) {
-            stage->FUN_00411350((RaceDeviceSlots*)DAT_0056b0ac, (ViewManager*)&lv);
+            stage->RenderSky((RaceDeviceSlots*)DAT_0056b0ac, (ViewManager*)&lv);
             s_context.FUN_004b8160((RaceDeviceSlots*)DAT_0056b0ac, (ViewManager*)&lv);
             ((EnvDevice*)DAT_0056b0ac)->EndScene();
         }

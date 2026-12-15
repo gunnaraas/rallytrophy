@@ -69,7 +69,7 @@ public:
     int head;                          // 0x138: ring index of the current segment
     int count;                         // 0x13c
     int id;                            // 0x140
-    float unk144;                      // 0x144: 0.4
+    float fullWidth;                   // 0x144: 0.4
     float width;                       // 0x148: 0.2, half width of the mark
     float lastLength;                  // 0x14c: length of the current segment
     SkidSeg* cur;                      // 0x150

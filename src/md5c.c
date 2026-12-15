@@ -5,7 +5,7 @@
 
 typedef unsigned int UINT4;
 
-void FUN_0047fd00(UINT4 state[4], const unsigned char block[64]); // MD5Transform (md5_transform.c)
+void MD5Transform(UINT4 state[4], const unsigned char block[64]); // md5_transform.c
 
 static unsigned char PADDING[64] = { 0x80 };
 
@@ -38,9 +38,9 @@ void MD5Update(MD5_CTX* context, const unsigned char* input, unsigned int inputL
     partLen = 64 - index;
     if (inputLen >= partLen) {
         MD5_memcpy(&context->buffer[index], input, partLen);
-        FUN_0047fd00(context->state, context->buffer);
+        MD5Transform(context->state, context->buffer);
         for (i = partLen; i + 63 < inputLen; i += 64)
-            FUN_0047fd00(context->state, &input[i]);
+            MD5Transform(context->state, &input[i]);
         index = 0;
     } else
         i = 0;

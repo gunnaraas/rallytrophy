@@ -33,21 +33,36 @@ struct AmbientSound : public SoundSource {
     float minVol, maxVol;              // 0x80, 0x84
 };
 
+struct StageSoundSlot { BYTE d[0x2c]; };   // one table entry (members not known)
+
 class StageSounds {
 public:
     BYTE unk0[0xa0c];
     float placed[0x48 / 4];            // 0xa0c: 0x48-byte records
-    BYTE unk1[0x1310 - 0xa0c - 0x48];
+    BYTE unk1[0x130c - 0xa0c - 0x48];
+    int sectionCount;                  // 0x130c: splits per section (highest checkpoint number + 1)
     Vector3 slots[8];                  // 0x1310: checkpoint positions, indexed by the digit in the name
+    BYTE unk1370[0x15f8 - 0x1370];
+    SoundSource* ambientTrack;         // 0x15f8: the stage's looping background sound
+    AmbientSound* ambient;             // 0x15fc: array of ambientCount slots
+    int ambientCount;                  // 0x1600
+    BYTE unk1604[0x1608 - 0x1604];
+    StageSoundSlot roll[0x10];         // 0x1608: the four 16-entry sound tables (0x2c bytes each)
+    StageSoundSlot ground[0x10];       // 0x18c8
+    StageSoundSlot slide[0x10];        // 0x1b88
+    StageSoundSlot brake[0x10];        // 0x1e48
+    BYTE unk2108[0x24d0 - 0x2108];
+    int pointCount;                    // 0x24d0: positional sounds
+    SoundSource* points;               // 0x24d4: array of pointCount sources
     void FUN_00414fe0(PlaceObj* o);    // 0x414fe0
-    void FUN_004150b0(PlaceObj* o);    // 0x4150b0
-    void FUN_00416010();               // 0x416010
-    void FUN_00416050();               // 0x416050
-    void FUN_004160c0(int dt);         // 0x4160c0
-    BYTE* FUN_004161c0(int i);         // 0x4161c0
-    BYTE* FUN_004161e0(int i);         // 0x4161e0
-    BYTE* FUN_00416200(int i);         // 0x416200
-    BYTE* FUN_00416220(int i);         // 0x416220
+    void AddSplit(PlaceObj* o);    // 0x4150b0
+    void PlayAll();               // 0x416010
+    void StopAll();               // 0x416050
+    void UpdateAmbient(int dt);         // 0x4160c0
+    BYTE* GetRollSound(int i);         // 0x4161c0
+    BYTE* GetGroundSound(int i);         // 0x4161e0
+    BYTE* GetSlideSound(int i);         // 0x416200
+    BYTE* GetBrakeSound(int i);         // 0x416220
 };
 
 struct SoundHolder416000 : public SoundSource {

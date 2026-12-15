@@ -1,4 +1,5 @@
 // CarSnapshot (0x46bb90-0x46c28f, stub 0x46c290). Map: analysis/range-46a8a0.md section 3.
+#include "unk_45e480.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
@@ -37,7 +38,7 @@ void CarSnapshot::Clear()
         angleB[i] = 0;
         angleA[i] = 0;
     }
-    int* block = (int*)&unk44;
+    int* block = (int*)&shiftLimit;
     for (i = 0; i < 8; i++)
         block[i] = 0;
     lamps[0] = 0;
@@ -66,13 +67,13 @@ void CarSnapshot::Clear()
 }
 
 // FUNCTION: RALLYTROPHY 0x46bc90
-CarSnapshot* Car::FUN_0046bc90(int slot)
+CarSnapshot* Car::SaveSnapshot(int slot)
 {
     CarSnapView* c = (CarSnapView*)this;
     CarSnapshot* s = &c->snapshot[slot];
     int i;
     s->Clear();
-    int a = setup.value[0], b = setup.value[1], d = setup.value[2], e = setup.value[3], f = setup.value[4];
+    int a = setup[0], b = setup[1], d = setup[2], e = setup[3], f = setup[4];
     s->setup[0] = a;
     s->setup[1] = b;
     s->setup[2] = d;
@@ -87,7 +88,7 @@ CarSnapshot* Car::FUN_0046bc90(int slot)
         s->angleB[i] = w->GetAngleB();
         s->angleA[i] = w->GetAngleA();
     }
-    s->unk44 = c->GetUnk1c758();
+    s->shiftLimit = c->GetUnk1c758();
     s->lamps[0] = c->lamp[0].state;
     s->lamps[1] = c->lamp[1].state;
     s->lamps[2] = c->lamp[2].state;
@@ -123,16 +124,16 @@ CarSnapshot* Car::FUN_0046bc90(int slot)
 }
 
 // FUNCTION: RALLYTROPHY 0x46be50
-void Car::FUN_0046be50(int slot)
+void Car::RestoreSnapshot(int slot)
 {
     CarSnapView* c = (CarSnapView*)this;
     int i;
-    FUN_00465e90(c->snapshot[slot].setup[0]);
+    LoadTyreDynamics(c->snapshot[slot].setup[0]);
     CarSnapshot* s = &c->snapshot[slot];
-    FUN_00466500(s->setup[1]);
-    FUN_00466520(s->setup[2]);
-    FUN_00466590(s->setup[3]);
-    FUN_00466610(s->setup[4]);
+    SetGearingPreset(s->setup[1]);
+    SetSuspensionPreset(s->setup[2]);
+    SetBalancePreset(s->setup[3]);
+    SetSteeringPreset(s->setup[4]);
     c->damage[0] = s->damage[0];
     c->damage[1] = s->damage[1];
     c->damage[2] = s->damage[2];
@@ -142,7 +143,7 @@ void Car::FUN_0046be50(int slot)
         w->angleB = s->GetAngleB(i);
         w->angleA = s->GetAngleA(i);
     }
-    c->unk1c758 = s->unk44;
+    c->shiftLimit = s->shiftLimit;
     BYTE l0 = s->lamps[0], l1 = s->lamps[1], l2 = s->lamps[2], l3 = s->lamps[3];
     c->lamp[3].state = l3;
     c->lamp[0].state = l0;

@@ -1,40 +1,34 @@
 // Car replay and network state glue (0x4654f0-0x465e5f, stub 0x465e60). Map: analysis/range-4649f0.md section 2.
+#include "unk_45e480.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "unk_4654f0.h"
 
+// 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
 // Float to int with the x87 default rounding (inline assembler, as in the original).
-inline int FloatToInt(float f)
-{
-    int i;
-    __asm {
-        fld f
-        fistp i
-    }
-    return i;
-}
+#include "float_to_int.h"
 
 // original: FUN_004654f0
 // FUNCTION: RALLYTROPHY 0x4654f0
-void Car::FUN_004654f0(int mode)
+void Car::SetReplayMode(int mode)
 {
     CarReplayView* v = (CarReplayView*)this;
-    if (v->mode)
+    if (v->replayMode)
         v->recorder.Stop();
-    v->mode = mode;
+    v->replayMode = mode;
     if (mode)
         v->recorder.Start(mode);
 }
 
 // FUNCTION: RALLYTROPHY 0x465530
-void Car::FUN_00465530(const char* name)
+void Car::LoadReplay(const char* name)
 {
     ((CarReplayView*)this)->recorder.Load(name);
 }
 
 // FUNCTION: RALLYTROPHY 0x465550
-void Car::FUN_00465550(const char* name)
+void Car::SaveReplay(const char* name)
 {
     ((CarReplayView*)this)->recorder.Save(name);
 }
@@ -69,10 +63,10 @@ void Car::GetState(CarState* packet)
         int i;
     state->throttle = ClampByte(V->throttle);
     state->brake = ClampByte(V->brake);
-    state->clutch = ClampByte(V->clutch);
-    state->handbrake = ClampByte(V->handbrake);
+    state->clutch = ClampByte(V->handbrake);
+    state->handbrake = ClampByte(V->clutch);
     {
-        int s = FloatToInt(V->steer * 127.0f) + 128;
+        int s = FloatToInt(V->steerAnalog * 127.0f) + 128;
         if (s < 0)
             s = 0;
         else if (s > 255)
@@ -80,9 +74,9 @@ void Car::GetState(CarState* packet)
         state->steer = s;
     }
     float ring[8];
-    int head = V->steerHead;
+    int head = V->steerIndex;
     for (i = 8; i; i--)
-        ring[8 - i] = V->steerRing[head++ & 7];
+        ring[8 - i] = V->steerHist[head++ & 7];
     float newest = ring[4] + ring[5] + ring[6] + ring[7];
     float oldest = ring[0] + ring[1] + ring[2] + ring[3];
     state->steerRate = FloatToInt((newest * 0.25f - oldest * 0.25f) * 16383.0f);
@@ -90,10 +84,10 @@ void Car::GetState(CarState* packet)
     state->gear = g;
     state->rpm = FloatToInt(V->rpm);
     StateBody* b = V->body;
-    state->body[0] = b->unk14c;
-    state->body[1] = b->unk150;
-    state->body[2] = b->unk154;
-    state->body[3] = b->unk158;
+    state->body[0] = b->rot0;
+    state->body[1] = b->rot1;
+    state->body[2] = b->rot2;
+    state->body[3] = b->rot3;
     state->body[4] = *(int*)&b->position[0];
     state->body[5] = *(int*)&b->position[1];
     state->body[6] = *(int*)&b->position[2];
@@ -104,7 +98,7 @@ void Car::GetState(CarState* packet)
     state->body[11] = b->vel[4];
     state->body[12] = b->vel[5];
     for (i = 0; i < 4; i++) {
-        state->compression[i] = ClampByte((V->wheel[i].topY - V->wheel[i].pos[1]) / V->spring[i].length);
+        state->compression[i] = ClampByte((V->wheel[i].topY - V->wheel[i].position[1]) / V->spring[i].length);
         state->spin[i] = ClampShort(V->wheel[i].spin);
         state->load[i] = ClampShort(V->spring[i].load);
     }
@@ -115,6 +109,7 @@ void Car::GetState(CarState* packet)
 }
 
 // Transforms *point by the rotation *matrix (rows 0x10 apart) and adds *trans into *result.
+// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define TRANSFORM_ADD() \
     __asm mov ecx, point \
     __asm mov edx, matrix \
@@ -166,14 +161,14 @@ inline float ByteToUnitF(int b)
 // return a sub-object pointer. VC6 keeps a store through such a pointer (plus a non-zero offset) in source order,
 // which is what the original shows for the handbrake, steer and rpm stores.
 struct StateControls {
-    float throttle, brake, clutch;     // 0x00
+    float throttle, brake, handbrake;  // 0x00
     BYTE unk0c[8];
     float steer;                       // 0x14
     BYTE steerSet;                     // 0x18
 };
 struct StateDrive {
     BYTE unk0[4];
-    float handbrake;                   // 0x04: Car+0xf80
+    float clutch;                      // 0x04: Car+0xf80
     BYTE unk8[4];
     float rpm;                         // 0x0c: Car+0xf88
     int gear;                          // 0x10: Car+0xf8c
@@ -205,13 +200,13 @@ static __forceinline void CopyVector(float* to, const float* from)
 // the 13 body dwords are in plain packet order (rotation words through local `b`, position/velocities through
 // V->body).
 // History: analysis/history/unk_4654f0.md
-void Car::FUN_004658a0(PlayerSample* packet)
+void Car::SetState(PlayerSample* packet)
 {
     CarStateData* state = (CarStateData*)packet;
     V->throttle = ByteToUnitF(state->throttle);
-    FUN_0045da60(ByteToUnitF(state->brake));
-    Controls(V)->clutch = ByteToUnitF(state->clutch);
-    Drive(V)->handbrake = ByteToUnitF(state->handbrake);
+    SetBrake(ByteToUnitF(state->brake));
+    Controls(V)->handbrake = ByteToUnitF(state->clutch);
+    Drive(V)->clutch = ByteToUnitF(state->handbrake);
     Controls(V)->steerSet = 1;
     Controls(V)->steer = (float)(state->steer - 128) * 0.007874016f;
     int rpm = state->rpm;
@@ -219,10 +214,10 @@ void Car::FUN_004658a0(PlayerSample* packet)
     Drive(V)->gear = gear;
     Drive(V)->rpm = (float)rpm;
     StateBody* b = V->body;
-    b->unk14c = state->body[0];
-    b->unk150 = state->body[1];
-    b->unk154 = state->body[2];
-    b->unk158 = state->body[3];
+    b->rot0 = state->body[0];
+    b->rot1 = state->body[1];
+    b->rot2 = state->body[2];
+    b->rot3 = state->body[3];
     *(int*)&V->body->position[0] = state->body[4];
     *(int*)&V->body->position[1] = state->body[5];
     *(int*)&V->body->position[2] = state->body[6];
@@ -232,21 +227,21 @@ void Car::FUN_004658a0(PlayerSample* packet)
     V->body->vel[3] = state->body[10];
     V->body->vel[4] = state->body[11];
     V->body->vel[5] = state->body[12];
-    b->FUN_0041c390();
+    b->UpdateDerived();
     int i;
     for (i = 0; i < 4; i++) {
         float d = V->spring[i].length;
-        V->wheel[i].pos[1] = V->wheel[i].topY - d * ((float)state->compression[i] * 0.003921569f);
+        V->wheel[i].position[1] = V->wheel[i].topY - d * ((float)state->compression[i] * 0.003921569f);
         V->wheel[i].spin = (float)state->spin[i] * 0.003921569f;
         V->spring[i].load = (float)state->load[i] * 0.003921569f;
-        V->spring[i].travel = V->wheel[i].topY - V->wheel[i].pos[1];
+        V->spring[i].travel = V->wheel[i].topY - V->wheel[i].position[1];
     }
-    FUN_004581f0();
-    float t = V->rideA * 0.45f;
+    CollectNearbyGeometry();
+    float t = V->tireWidth * 0.45f;
     for (i = 0; i < 4; i++) {
         StateWheel* w = &V->wheel[i];
-        Vec3 local(*(Vec3*)w->pos);
-        local.y -= V->rideB - t;
+        Vec3 local(*(Vec3*)w->position);
+        local.y -= V->tireRadius - t;
         Vec3 world;
         {
             const float* trans = V->body->position;
@@ -255,14 +250,14 @@ void Car::FUN_004658a0(PlayerSample* packet)
             float* result = (float*)&world;
             TRANSFORM_ADD();
         }
-        if (!V->query.FUN_00419770(t + 0.01f, (float*)&world, V->hitNormal[i], V->hitDepth[i], V->hitPoint[i], &V->surface[i])) {
+        if (!V->query.FUN_00419770(t + 0.01f, (float*)&world, V->hitNormal[i], V->hitDepth[i], V->hitPoint[i], &V->wheelSurface[i])) {
             w->active = 0;
         } else {
-            int tyre = V->stage->tyre[V->surface[i]];
+            int tyre = V->stage->tyre[V->wheelSurface[i]];
             CopyVector(w->normal, V->hitNormal[i]);
-            w->surface = V->tyre[tyre];
-            { float fr = V->stage->friction[V->surface[i]]; w->friction = fr; }
-            { int* np = (int*)V->stage->normal[V->surface[i]]; *(int*)&w->params[0] = np[0]; *(int*)&w->params[1] = np[1]; }
+            w->surface = V->tyreSurface[tyre];
+            { float fr = V->stage->friction[V->wheelSurface[i]]; w->friction = fr; }
+            { int* np = (int*)V->stage->normal[V->wheelSurface[i]]; *(int*)&w->params[0] = np[0]; *(int*)&w->params[1] = np[1]; }
         }
     }
     V->damageOut = (float)state->damage * 0.003921569f;
@@ -278,7 +273,7 @@ void Car::GetState2(CarState2* packet)
     CarStateView* v = (CarStateView*)this;
     for (int i = 0; i < 4; i++) {
         state->a[i] = ClampScale(v->wheel[i].GetWearA(), 255.0f, 0, 255);
-        state->b[i] = ClampScale(v->wear[i], 255.0f, 0, 255);
+        state->b[i] = ClampScale(v->wheelDamage[i], 255.0f, 0, 255);
         state->c[i] = ClampScale(v->wheel[i].GetWearC(), 255.0f, 0, 255);
     }
     state->damage[0] = ClampScale(v->wearEngine[1], 255.0f, 0, 255);
@@ -301,13 +296,13 @@ static unsigned char ClampScale(float v, float scale, int lo, int hi)
 
 // original: FUN_00465d80 (declared with CarSetup*, really the wear packet)
 // FUNCTION: RALLYTROPHY 0x465d80
-void Car::FUN_00465d80(CarSetup* setup)
+void Car::SetState2(CarSetup* setup)
 {
     CarWearData* state = (CarWearData*)setup;
     CarStateView* v = (CarStateView*)this;
     for (int i = 0; i < 4; i++) {
         v->wheel[i].SetWearA(ByteToUnit(state->a[i]));
-        v->wear[i] = ByteToUnit(state->b[i]);
+        v->wheelDamage[i] = ByteToUnit(state->b[i]);
         v->wheel[i].SetWearC(ByteToUnit(state->c[i]));
     }
     v->wearEngine[1] = ByteToUnit(state->damage[0]);

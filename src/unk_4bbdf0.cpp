@@ -81,14 +81,14 @@ template<> void PluginList::RemoveNode(Node* node)
 }
 
 // FUNCTION: RALLYTROPHY 0x4bbdf0
-T_56b980::T_56b980()
+RenderPluginLoader::RenderPluginLoader()
 {
 }
 
 // FUNCTION: RALLYTROPHY 0x4bbe20
-T_56b980::~T_56b980()
+RenderPluginLoader::~RenderPluginLoader()
 {
-    FUN_004bc120();
+    UnloadPlugins();
     while (m_plugins.m_head) {
         List<Plugin*>::Node* node = m_plugins.m_head;
         if (node->data) {
@@ -105,10 +105,10 @@ T_56b980::~T_56b980()
 
 // FUNCTION: RALLYTROPHY 0x4bbf60
 // Loads a renderer plugin DLL and adds its devices to the device list.
-int T_56b980::FUN_004bbf60(const char* dll)
+int RenderPluginLoader::LoadPlugin(const char* dll)
 {
     HMODULE module = LoadLibraryA(dll);
-    FUN_004a7d30();
+    SaveFpuControlWord();
     if (!module) {
         return 0;
     }
@@ -131,7 +131,7 @@ int T_56b980::FUN_004bbf60(const char* dll)
 // FUNCTION: RALLYTROPHY 0x4bbff0
 // Keeps only the plugin that provides `device` and drops all other devices.
 // Returns 0 if no loaded plugin provides it.
-int T_56b980::FUN_004bbff0(RenderDevice* device)
+int RenderPluginLoader::SelectDevice(RenderDevice* device)
 {
     List<Plugin*>::Node* plugin;
     AdapterNode* entry;
@@ -175,7 +175,7 @@ found:
 
 // FUNCTION: RALLYTROPHY 0x4bc120
 // Forgets all devices and unloads every plugin DLL.
-void T_56b980::FUN_004bc120()
+void RenderPluginLoader::UnloadPlugins()
 {
     m_devices.RemoveAll();
     List<Plugin*>::Node* node = m_plugins.m_head;

@@ -1,3 +1,4 @@
+// 2026-12-14 (iteration 173): IntVec::Resize 0x4b83a0 is a vector<int>::resize instance (COMDAT) sitting in the previous TU's segment 0x4b79f1..0x4b85b0 (pair 0x4b8590); the SceneEntry code 0x4b8640.. is the TU of unk_4b8b10.cpp (pair 0x4b9af0); not split.
 // Scene entry (0x4b83a0-0x4b8b10).
 #include "unk_4b83a0.h"
 #include <string.h>
@@ -19,7 +20,7 @@ SceneEntry::SceneEntry(): flag2c(0), meshes(), sets()
     count40 = 0;
     pad50 = 0;
     verts = 0;
-    data4c = 0;
+    polys = 0;
 }
 
 // The two clears are inlined vector::resize(0) (T x = T() by value is the dead zero store at esp+0x14);
@@ -48,7 +49,7 @@ SceneEntry& SceneEntry::operator=(const SceneEntry& o)
 {
     int i;
     delete[] verts;
-    delete data4c;
+    delete polys;
     for (i = 0; (unsigned)i < meshes.size(); i++)
         delete meshes[i];
     for (i = 0; (unsigned)i < sets.size(); i++) {
@@ -71,9 +72,9 @@ SceneEntry& SceneEntry::operator=(const SceneEntry& o)
     count44 = o.count44;
     if (count40 || count44) {
         verts = new EntryVec3[count40];
-        data4c = new float[count44 * 4];
+        polys = new unsigned int[count44 * 4];
         memcpy(verts, o.verts, count40 * sizeof(EntryVec3));
-        memcpy(data4c, o.data4c, count44 * 16);
+        memcpy(polys, o.polys, count44 * 16);
     }
     for (i = 0; (unsigned)i < o.sets.size(); i++) {
         EntryMatSet* os = o.sets[i];
@@ -97,5 +98,5 @@ SceneEntry::~SceneEntry()
         delete sets[i];
     }
     delete[] verts;
-    delete data4c;
+    delete polys;
 }

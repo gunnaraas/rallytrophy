@@ -18,16 +18,9 @@ extern "C" void fun_0040b0c0();
 #pragma comment(linker, "/alternatename:_fun_004c1998=_rand")
 #pragma comment(linker, "/alternatename:_fun_0040b0c0=??DVec3@@QBE?AV0@M@Z")
 
+// 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
 // Float to int with the x87 default rounding (inline assembler, as in the original).
-inline int FloatToInt(float f)
-{
-    int i;
-    __asm {
-        fld f
-        fistp i
-    }
-    return i;
-}
+#include "float_to_int.h"
 
 // FUNCTION: RALLYTROPHY 0x47b4c0
 CarEmitterC::CarEmitterC()

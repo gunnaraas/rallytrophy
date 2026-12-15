@@ -1,6 +1,7 @@
 // SoundMenu (0x450ee0-0x45237f): the options screen. Map: analysis/range-450ee0.md section 1; classes in
 // include/unk_450ee0.h.
 // Work groups: A (SoundMenu lifecycle: 0x450ee0-0x451430) and B (Frame, 0x451460), prefix SMA_/SMB_.
+#include "nullstr.h"
 #include <string>
 #include "unk_481390.h"
 #include "unk_4843e0.h"
@@ -55,7 +56,7 @@ public:
     void Tidy(bool built);             // 0x402700
     bool Grow(unsigned int n, bool trim); // 0x402980
     void Eos(unsigned int n);          // 0x402960
-    const char* c_str() const { return ptr ? ptr : ""; }
+    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
     std::allocator<char> alloc;
     char* ptr;
     unsigned int len;
@@ -172,19 +173,19 @@ void SoundMenu::Setup(MenuGame* game)
     }
     float xs = DAT_0056b0ac->GetWidth() * 0.0009765625f;
     float ys = DAT_0056b0ac->GetHeight() * 0.0013020834f;
-    head.text = FUN_00405380(0x5b);
+    head.text = GetText(0x5b);
     head.x = xs * 32.0f;
     head.y = ys * 16.0f;
     head.unk20 = -1;
-    items[0].text = FUN_00405380(0x5c);
-    items[1].text = FUN_00405380(0x5d);
-    items[2].text = FUN_00405380(0x5e);
-    items[3].text = FUN_00405380(0x5f);
-    items[4].text = FUN_00405380(0x60);
-    items[5].text = FUN_00405380(0x19b);
-    items[6].text = FUN_00405380(0x18);
-    labels[0].text = FUN_00405380(2);
-    labels[1].text = FUN_00405380(1);
+    items[0].text = GetText(0x5c);
+    items[1].text = GetText(0x5d);
+    items[2].text = GetText(0x5e);
+    items[3].text = GetText(0x5f);
+    items[4].text = GetText(0x60);
+    items[5].text = GetText(0x19b);
+    items[6].text = GetText(0x18);
+    labels[0].text = GetText(2);
+    labels[1].text = GetText(1);
     float y = SMA_SetupListY * ys;
     float x = SMA_SetupListX * xs;
     float step = SMA_SetupStep * ys;
@@ -227,7 +228,7 @@ int SoundMenu::Frame()
     TextRenderer* text = m_game->text;
     int first = 1;
     int wait = 0;
-    while (FUN_004b69f0(wait) && !done && !clicked) {
+    while (PumpMessages(wait) && !done && !clicked) {
         if (net) {
             net->ServiceNetwork();
         }
@@ -338,9 +339,9 @@ int SoundMenu::Frame()
             text->SetColorObj(Color(DAT_00508bfc));
             text->scaleX = DAT_0056aea8 * 2.0f;
             text->scaleY = DAT_0056aeac * 2.0f;
-            text->Print(DAT_0056b0ac, DAT_004e1a6c * DAT_0056aea8, DAT_004e1a70 * DAT_0056aeac, FUN_00405380(0x3d), 0, 1.0f, 1.0f);
+            text->Print(DAT_0056b0ac, DAT_004e1a6c * DAT_0056aea8, DAT_004e1a70 * DAT_0056aeac, GetText(0x3d), 0, 1.0f, 1.0f);
             text->SetScale(DAT_0056aea8, DAT_0056aeac);
-            game->FUN_00435de0(517.0f, 243.0f);
+            game->DrawLineBox(517.0f, 243.0f);
             HudPoint scale = *game->GetScale();
             for (int i = 0; i < 7; i++) {
                 int selected = (i == m_selected);
@@ -374,7 +375,7 @@ int SoundMenu::Frame()
                     break;
                 }
             }
-            ((MenuGame*)DAT_0056b0c8)->FUN_00435b60(1, 6, 0, 1, 1, -1.0f);
+            ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, 6, 0, 1, 1, -1.0f);
             DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
             DAT_0056b0ac->EndScene();
             DAT_0056b0ac->Present();

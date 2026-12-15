@@ -124,14 +124,10 @@ public:
     int m_width;   // 0x4
     int m_height;  // 0x8
     DWORD m_memory; // 0xc: video memory (MB)
-#ifdef RENDER_DEVICE_TEXTURES
     // Typed view of the fields behind unk10 (defined by the model/texture module, include/texture.h).
     char unk10[0x10];
     class VidDevice* textures; // 0x20: texture/surface factory
     int resourceVersion; // 0x24: compared with the chunk resources' version
-#else
-    char unk10[0x18];
-#endif
     char m_active;  // 0x28: rendering possible (window active)
 };
 
@@ -212,7 +208,7 @@ private:
 };
 
 // Archive-backed file lookup; nonzero means a matching asset exists.
-int FUN_004a5920(const char* name);
+int ArchiveHasEntry(const char* name);
 
 typedef RenderDevice DisplayAdapter; // the adapter list holds the device objects themselves
 
@@ -368,12 +364,12 @@ private:
 // Networking (DirectPlay 8): src/unk_4843e0.cpp sees the full class from
 // include/unk_4843e0.h (same layout); other files see this opaque view.
 #ifndef UNK_4843E0_H
-class T_56b0b8 { // 0x4a0 bytes
+class NetSession { // 0x4a0 bytes
 public:
-    T_56b0b8();           // 0x4843e0
-    ~T_56b0b8();          // 0x4844a0
+    NetSession();           // 0x4843e0
+    ~NetSession();          // 0x4844a0
     void FUN_0048e660();
-    int FUN_004853d0();   // non-zero: skip the front end and go straight to FUN_00434300
+    int IsLobbied();   // non-zero: skip the front end and go straight to FUN_00434300
 
 private:
     char m_data[0x4a0];
@@ -398,14 +394,15 @@ struct Plugin { // 8 bytes
 
 typedef List<RenderDevice*>* (*BeGetDevicesFunc)();
 
-class T_56b980 { // renderer plugin loader (0x28 bytes), loads device/bbdx8.dll
+// 2026-12-15 (iteration 196): renamed from T_56b980: loads device/bbdx8.dll (BeGetDevices) and keeps the renderer devices of the loaded plugins.
+class RenderPluginLoader { // renderer plugin loader (0x28 bytes), loads device/bbdx8.dll
 public:
-    T_56b980();                                // 0x4bbdf0
-    ~T_56b980();                               // 0x4bbe20
-    int FUN_004bbf60(const char* dll);         // loads a plugin; returns the device count
-    int FUN_004bbff0(DisplayAdapter* adapter); // selects the adapter
+    RenderPluginLoader();                                // 0x4bbdf0
+    ~RenderPluginLoader();                               // 0x4bbe20
+    int LoadPlugin(const char* dll);         // loads a plugin; returns the device count
+    int SelectDevice(DisplayAdapter* adapter); // selects the adapter
     List<RenderDevice*>* FUN_00403c90();       // all devices
-    void FUN_004bc120();                       // unloads the plugins
+    void UnloadPlugins();                       // unloads the plugins
 
     List<RenderDevice*> m_devices; // 0x0
     List<Plugin*> m_plugins;       // 0x14
@@ -424,18 +421,10 @@ private:
 };
 
 // The game itself (0x139894 bytes). The full layout is include/unk_4303e0.h (its TU defines GAME_FULL_LAYOUT).
-#ifndef GAME_FULL_LAYOUT
-class Game {
-public:
-    Game();                // 0x4303e0
-    ~Game();               // 0x430760
-    void FUN_004309d0();   // runs the game (menus and races)
-    void FUN_00434300();   // alternative entry used when T_56b0b8::FUN_004853d0() is set
-
-private:
-    char m_data[0x139894];
-};
-#endif
+// 2026-12-15 (iteration 200): the opaque Game view that stood here under #ifndef GAME_FULL_LAYOUT is gone; the one
+// definition is include/unk_4303e0.h (winmain.cpp includes it; GAME_FULL_LAYOUT no longer exists). Its member comments:
+// Game() 0x4303e0; ~Game() 0x430760; Run() runs the game (menus and races); RunNetworkGame() alternative entry used
+// when T_56b0b8::FUN_004853d0() is set.
 
 // Full-screen image such as the loading screen (0x48 bytes). The typed layout is include/loading_screen.h
 // (its TU defines LOADING_SCREEN_FULL_LAYOUT).
@@ -453,12 +442,12 @@ private:
 
 extern char DAT_0057b9f4; /* quit requested */
 
-int FUN_004b69f0(int wait); /* pumps window messages; 0 once the game should quit */
+int PumpMessages(int wait); /* pumps window messages; 0 once the game should quit */
 
 // Exceptions the game throws (RTTI exists only for these).
 // Empty in release; identical bodies fold to 0x402c90. Inline with a body: every object gets its own copy at the
 // end, so only header inline functions emitted after it (file_error's constructor) see it as non-throwing.
-inline void FUN_00402c90(const char* format, ...) {}
+inline void DebugLogStub(const char* format, ...) {}
 
 // original: FUN_00405aa0 (implicit copy constructor establishes the layout).
 class file_error : public std::runtime_error {
@@ -467,7 +456,7 @@ public:
         : std::runtime_error("File error: " + message + " " + filename),
           m_message(message), m_filename(filename)
     {
-        FUN_00402c90("file error: %s %s", filename.c_str(), message.c_str());
+        DebugLogStub("file error: %s %s", filename.c_str(), message.c_str());
     }
 
     std::string m_message;  // 0x1c
@@ -507,28 +496,28 @@ BOOL CALLBACK FUN_004a2440(HWND dialog, UINT message, WPARAM wParam, LPARAM lPar
 extern int DAT_0056b984;           /* selected adapter */
 extern int DAT_0056b988;           /* selected sound device */
 extern int DAT_0056b0f8;           /* setup dialog: advanced options enabled */
-const char* FUN_00405330(int index);  /* language name */
+const char* GetLanguageName(int index);  /* language name */
 // WinMain-owned subsystem objects (roles observed from their constructors and
 // call sites in winmain.cpp and the subsystem headers): sound, DirectInput
 // controllers, DirectPlay networking, keyboard hook, mouse hook, renderer DLL.
 extern T_56b0b0* DAT_0056b0b0;
 extern T_56b0b4* DAT_0056b0b4;
-extern T_56b0b8* DAT_0056b0b8;
+extern NetSession* DAT_0056b0b8;
 extern T_56b0bc* DAT_0056b0bc;
 extern T_56b0c0* DAT_0056b0c0;
-extern T_56b980* DAT_0056b980;
-void FUN_004052f0(void);
-void FUN_004a3060(HWND dialog);
-void FUN_004a3170(HWND dialog);
-void FUN_004a3a00(void);
-void FUN_004a3b10(void);
-void FUN_004a3ca0(const char* commandLine);
-void FUN_004a3e40(void);
-void FUN_004a3fe0(void);
-void FUN_004a4cb0(void);
-void FUN_004a7da0(void);
+extern RenderPluginLoader* DAT_0056b980;
+void FreeLanguageTexts(void);
+void FillDisplayModeCombo(HWND dialog);
+void FillRefreshAndAntialiasCombos(HWND dialog);
+void ShutdownSubsystems(void);
+void PlayBugbearLogo(void);
+void RunGameFlow(const char* commandLine);
+void PlayJoWooDLogo(void);
+void PlayIntroVideo(void);
+void FreeArchiveCaches(void);
+unsigned short GetFpuControlWord(void);
 extern RenderDevice* DAT_0056b0ac; /* active renderer device */
-extern void* DAT_0056b0fc[0x40];   /* file data loaded by FUN_004a3930 */
+extern void* DAT_0056b0fc[0x40];   /* file data loaded by LoadShaderFile */
 // Game settings, saved as a 0x98-byte file (see FUN_004a4440 / FUN_004a45c0).
 #define SETTINGS_MAGIC 0x20011015
 struct Settings {
@@ -553,17 +542,17 @@ struct Settings {
 };
 extern Settings DAT_0056b8c8;
 extern int DAT_0056b990;
-bool FUN_004a6050(const char* name); /* file exists */
-int FUN_00405350(void);              /* language count */
-int FUN_004053a0(int index);         /* language id (PRIMARYLANGID) */
-void FUN_004a4440(const char* name);
+bool FileExists(const char* name); /* file exists */
+int GetLanguageCount(void);              /* language count */
+int GetLanguageId(int index);         /* language id (PRIMARYLANGID) */
+void LoadSettingsFile(const char* name);
 extern LARGE_INTEGER DAT_00501530; /* performance counter frequency */
 extern int DAT_0056b0ec, DAT_0056b0f0, DAT_0056b0f4;
 extern int DAT_005015bc[5], DAT_005015d0[5], DAT_005015e4[5], DAT_005015f8[5], DAT_0050160c[5], DAT_00501620[5];
 // Option blocks saved in the progress file (initialised data in .data).
 extern int DAT_00501300[0x41];  /* player profile ("Player 1" at +0x38) */
 extern int DAT_00501408, DAT_0050140c, DAT_00501410, DAT_00501414;
-extern int DAT_00501418[8];     /* detail settings ([0]-[5] set by FUN_004a49b0) */
+extern int DAT_00501418[8];     /* detail settings ([0]-[5] set by AutoDetectDetail) */
 extern int DAT_00501438[6];
 extern int DAT_00501478, DAT_0050147c, DAT_00501480;
 extern int DAT_00501498[0x16];  /* [18]-[21] look like unlock bitmasks */
@@ -588,19 +577,19 @@ struct Progress {
 };
 extern Progress DAT_0056b700;
 extern int DAT_0056b994;
-void FUN_004a4660(const char* name);
-void FUN_004a4870(const char* name);
-void FUN_004a18d0(int microseconds);
-void FUN_004a3930(const char* name, int slot);
-void FUN_004a45c0(const char* name, int flag);
-void FUN_004a49b0(void);
+void LoadProgressFile(const char* name);
+void SaveProgressFile(const char* name);
+void LimitFrameRate(int microseconds);
+void LoadShaderFile(const char* name, int slot);
+void SaveSettingsFile(const char* name, int flag);
+void AutoDetectDetail(void);
 int FUN_004a1fe0(HINSTANCE instance);  /* setup dialog: 1 OK, -1 no 3D device */
-bool FUN_004a3390(HINSTANCE instance); /* opens the display mode and creates subsystems */
+bool OpenWindowAndCreateSubsystems(HINSTANCE instance); /* opens the display mode and creates subsystems */
 extern HWND DAT_0056b0cc;          /* game window */
 extern float DAT_0056aea8, DAT_0056aeac; /* screen size relative to 1024x768 */
 extern int DAT_005012e0, DAT_005012e8, DAT_005012ec;
 extern int DAT_005015b0[], DAT_00501590[];
-void FUN_00405090(int language);
+void LoadLanguageTexts(int language);
 
 // Key/value configuration file (e.g. data/language/language.ini), 20 bytes.
 struct ConfigKey {
@@ -683,31 +672,31 @@ extern char DAT_00507e84[];       /* current statement */
 extern int DAT_00508284;          /* parse position */
 extern int DAT_00508288;          /* parse buffer size */
 extern char* DAT_0050828c;        /* parse buffer */
-const char* FUN_00405360(int index);
-const char* FUN_00405380(int index); /* text by index */
-int FUN_00405390(void);
-int FUN_004053e0(char c);
-void FUN_00405410(void);
-int FUN_00405440(void);
-int FUN_004054f0(char* word);
-unsigned int __stdcall FUN_004a7d30(void);
-void FUN_00404d50(void);
+const char* GetLanguageInitials(int index);
+const char* GetText(int index); /* text by index */
+int GetLanguage(void);
+int IsSeparator(char c);
+void SkipComment(void);
+int ReadStatement(void);
+int ReadWord(char* word);
+unsigned short __stdcall SaveFpuControlWord(void);
+void LoadLanguageList(void);
 extern char DAT_0056ae78[20];          /* decoded product key, "XXXX-XXXX-XXXX-XXXX" */
 extern unsigned char DAT_0056b0d8[20]; /* stored product key blob (4 x {xor byte, 4 data bytes}) */
 extern char DAT_0056b1fc[];            /* product key typed into the key dialog */
 extern char DAT_00501774[];            /* "ERROR" */
 extern char DAT_00501cd4[];            /* invalid key message */
-const char* FUN_004a1820(void);
-int FUN_004a4170(const char* key);     /* validates a product key */
-int FUN_004a4250(HINSTANCE instance);
-void FUN_004a42e0(int keyAccepted);
-BOOL CALLBACK FUN_004a43b0(HWND dialog, UINT message, WPARAM wParam, LPARAM lParam);
+const char* GetProductKey(void);
+int ValidateProductKey(const char* key);     /* validates a product key */
+int PromptProductKey(HINSTANCE instance);
+void StoreProductKey(int keyAccepted);
+BOOL CALLBACK ProductKeyDlgProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lParam);
 
 /* unk_4b7390.cpp */
 extern unsigned char DAT_0057ba28[0x100]; /* key states, indexed by virtual-key code */
 extern int DAT_0057ba20, DAT_0057ba24;
 extern int DAT_0057bc58;
-void FUN_004b73b0(int value);
+void SetKeyRepeatEnabled(int value);
 
 // Frame timer on top of timeGetTime. The first instance raises the multimedia
 // timer resolution; the last one restores it.
@@ -730,10 +719,10 @@ public:
     static int s_refCount;            // 0x57bc80
 };
 
-void FUN_004b7670(WCHAR* dst, const char* src, int len);
-void FUN_004b76c0(char* dst, const WCHAR* src, int len);
-void FUN_004b7710(WCHAR* dst, const char* src, int len);
-void FUN_004b7730(char* dst, const WCHAR* src, int len);
-HRESULT FUN_004b7750(HKEY key, const char* name, const char* value); /* registry string write */
+void AnsiToWide(WCHAR* dst, const char* src, int len);
+void WideToAnsi(char* dst, const WCHAR* src, int len);
+void CopyAnsiToWide(WCHAR* dst, const char* src, int len);
+void CopyWideToAnsi(char* dst, const WCHAR* src, int len);
+HRESULT SetRegistryString(HKEY key, const char* name, const char* value); /* registry string write */
 
 #endif

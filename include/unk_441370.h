@@ -78,7 +78,7 @@ public:
     void DrawSelector(TextRenderer* text, std::string* value, float x, float y, float width, int selected, int current,
                       int lo, int hi); // 0x438dc0
     void FUN_00438c40(int* value, int delta, int lo, int hi); // 0x438c40
-    void FUN_00438d00();               // 0x438d00
+    void DeleteItemRects();               // 0x438d00
 
     TS_Str title;                      // 0x20 (use title.str() for std::string methods): text 0x101 "Select Track"
     int unk30;                         // 0x30

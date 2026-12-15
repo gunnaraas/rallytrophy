@@ -1,4 +1,5 @@
 // Car::SunFactor (0x45dac0-0x45de8f, stub 0x45de60). Map: analysis/range-459890.md section 3.
+#include "unk_45e480.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
@@ -16,6 +17,7 @@ void BarycentricWeights(const SunVertex* a, const SunVertex* b, const SunVertex*
                         Vec3* weights); // 0x4b3470
 
 // Transforms *point by *matrix (row vectors, translation at +0x30) into *result.
+// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define SUN_TRANSFORM() \
     __asm mov ecx, point \
     __asm mov edx, matrix \

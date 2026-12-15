@@ -1,4 +1,5 @@
 // MenuScreen8DC (0x4243b0-0x424a?? excluding the big draw routine 0x424960) and small accessors.
+#include "nullstr.h"
 #include <string>
 #include "unk_481390.h"
 #include "unk_4843e0.h"
@@ -8,6 +9,7 @@
 #include "unk_439170.h"
 #include "unk_43c590.h"
 #include <string.h>
+#include <stddef.h>
 #include <vector>
 
 extern float DAT_0057ba00;
@@ -18,10 +20,17 @@ public:
 };
 extern InputConfig* DAT_0056b0b4_;
 
+// The int at +0x120 of the screen (inside the label array in the header; its use is not known).
+struct MenuScreen8DCValueView {
+    BYTE unk0[0x120];
+    int value;                         // 0x120
+};
+typedef char MenuScreen8DCValueView_check[offsetof(MenuScreen8DCValueView, value) == 0x120 ? 1 : -1];
+
 // FUNCTION: RALLYTROPHY 0x4243b0
 void MenuScreen8DC::SetValue120(int v)
 {
-    *(int*)((BYTE*)this + 0x120) = v;
+    ((MenuScreen8DCValueView*)this)->value = v;
 }
 
 // FUNCTION: RALLYTROPHY 0x4243c0
@@ -61,9 +70,9 @@ MenuScreen8DC::~MenuScreen8DC()
 }
 
 // FUNCTION: RALLYTROPHY 0x424920
-int MenuScreen8DC::Reset(MenuGame* game, int arg)
+int MenuScreen8DC::Reset(MenuGame* game, NetRace* net)
 {
-    *(int*)((BYTE*)this + 0x168) = arg;
+    this->net = net;
     Setup(game);
     while (true) {
         int r = Frame();
@@ -114,7 +123,7 @@ public:
     void Tidy(bool built);             // 0x402700
     bool Grow(unsigned int n, bool trim); // 0x402980
     void Eos(unsigned int n);          // 0x402960
-    const char* c_str() const { return ptr ? ptr : ""; }
+    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
     std::allocator<char> alloc;
     char* ptr;
     unsigned int len;
@@ -192,7 +201,7 @@ int MenuScreen8DC::Frame()
     TextRenderer* text = m_game->text;
     int first = 1;
     int wait = 0;
-    while (FUN_004b69f0(wait) && !done && !clicked) {
+    while (PumpMessages(wait) && !done && !clicked) {
         if (net) {
             net->ServiceNetwork();
         }
@@ -303,9 +312,9 @@ int MenuScreen8DC::Frame()
             text->SetColorObj(Color(DAT_00508bfc));
             text->scaleX = DAT_0056aea8 * 2.0f;
             text->scaleY = DAT_0056aeac * 2.0f;
-            text->Print(DAT_0056b0ac, DAT_004e1504 * DAT_0056aea8, DAT_004e1508 * DAT_0056aeac, FUN_00405380(0x3e), 0, 1.0f, 1.0f);
+            text->Print(DAT_0056b0ac, DAT_004e1504 * DAT_0056aea8, DAT_004e1508 * DAT_0056aeac, GetText(0x3e), 0, 1.0f, 1.0f);
             text->SetScale(DAT_0056aea8, DAT_0056aeac);
-            game->FUN_00435de0(517.0f, 243.0f);
+            game->DrawLineBox(517.0f, 243.0f);
             HudPoint scale = *game->GetScale();
             for (int i = 0; i < 6; i++) {
                 int selected = (i == m_selected);
@@ -332,7 +341,7 @@ int MenuScreen8DC::Frame()
                     break;
                 }
             }
-            ((MenuGame*)DAT_0056b0c8)->FUN_00435b60(1, 5, 0, 1, 1, -1.0f);
+            ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, 5, 0, 1, 1, -1.0f);
             DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
             DAT_0056b0ac->EndScene();
             DAT_0056b0ac->Present();

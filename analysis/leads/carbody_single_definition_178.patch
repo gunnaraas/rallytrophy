@@ -1,0 +1,481 @@
+diff -ruN bak1/include/mesh_list.h w1/include/mesh_list.h
+--- bak1/include/mesh_list.h	1969-12-31 18:00:00.000000000 -0600
++++ w1/include/mesh_list.h	2026-12-14 19:25:45.570090708 -0600
+@@ -0,0 +1,21 @@
++/* Singly linked list of mesh nodes; its own header because CarBody (unk_41b9e0.h, reached through unk_481390.h)
++ * embeds one at +0x124 before MeshNode/MeshModel are defined (model_triangle_cache.h). */
++#ifndef MESH_LIST_H
++#define MESH_LIST_H
++struct MeshModel;
++struct MeshNode;
++
++// Singly linked list of MeshNodes, sorted by ascending radius.
++class MeshList {
++public:
++    MeshList();                                      // 0x40c6f0 (shared with other pointer-only ctors)
++    ~MeshList();                                     // 0x4a66b0
++    MeshList* Copy(const MeshList* source);          // 0x4a65c0
++    void Insert(const MeshModel* mesh, float radius); // 0x4a66e0
++    MeshNode* FindByRadius(float radius);            // 0x4a6790
++    MeshNode* FindByRadiusSquared(float radiusSquared); // 0x4a67d0
++    MeshNode* At(int index);                         // 0x4a6800
++    int Count();                                     // 0x4a6840
++    MeshNode* head;
++};
++#endif
+diff -ruN bak1/include/model_triangle_cache.h w1/include/model_triangle_cache.h
+--- bak1/include/model_triangle_cache.h	2026-12-14 19:25:45.548969162 -0600
++++ w1/include/model_triangle_cache.h	2026-12-14 19:31:41.004898836 -0600
+@@ -3,6 +3,7 @@
+ #ifndef MODEL_TRIANGLE_CACHE_H
+ #define MODEL_TRIANGLE_CACHE_H
+ 
++#include "mesh_list.h"
+ #include "unk_481390.h"
+ #include "rallytrophy.h"
+ #include "unk_47c460.h"
+@@ -31,19 +32,7 @@
+     MeshNode* next;                    // 0x6c
+ };
+ 
+-// Singly linked list of MeshNodes, sorted by ascending radius.
+-class MeshList {
+-public:
+-    MeshList();                                      // 0x40c6f0 (shared with other pointer-only ctors)
+-    ~MeshList();                                     // 0x4a66b0
+-    MeshList* Copy(const MeshList* source);          // 0x4a65c0
+-    void Insert(const MeshModel* mesh, float radius); // 0x4a66e0
+-    MeshNode* FindByRadius(float radius);            // 0x4a6790
+-    MeshNode* FindByRadiusSquared(float radiusSquared); // 0x4a67d0
+-    MeshNode* At(int index);                         // 0x4a6800
+-    int Count();                                     // 0x4a6840
+-    MeshNode* head;
+-};
++// MeshList (sorted list of MeshNodes): include/mesh_list.h.
+ 
+ // Per-triangle plane/circumcircle records built from a mesh (see src/mesh_triangle_cache.cpp).
+ struct MeshTriangleCache {
+diff -ruN bak1/include/unk_41b9e0.h w1/include/unk_41b9e0.h
+--- bak1/include/unk_41b9e0.h	2026-12-14 19:25:45.550068092 -0600
++++ w1/include/unk_41b9e0.h	2026-12-14 19:43:06.702039133 -0600
+@@ -6,6 +6,9 @@
+ #include <windows.h>
+ #include "scene_object.h"
+ 
++class MeshList;                         // include/mesh_list.h
++struct MeshNode;
++
+ class BodyAttach {                      // object owned at body+0x234 (dtor 0x41b990)
+ public:
+     ~BodyAttach();                      // 0x41b990
+@@ -43,6 +46,10 @@
+ inline IV Scale(const IV& v, float k) { IV r; r.x = v.x * k; r.y = v.y * k; r.z = v.z * k; return r; }
+ inline void ScaleBy(IV& v, float k) { v.x = k * v.x; v.y = k * v.y; v.z = k * v.z; }
+ 
++struct PlainMat4 {                      // 4x4 float matrix without constructor or destructor
++    float m[16];
++};
++
+ struct Mat4 {                           // 4x4 float matrix with the empty destructor (EH frame)
+     float m[16];
+     Mat4() {}
+@@ -68,11 +75,6 @@
+     void Init(const Mat4* rot);         // 0x4b5140
+ };
+ 
+-struct MeshList {                       // mesh container at body+0x124
+-    int a, b;
+-    void* At(int i);                    // 0x4a6800
+-    void Insert(void* mesh, float r);   // 0x4a66e0
+-};
+ 
+ struct PtRot {
+     ~PtRot() {}                          // vector at body+0x218, rotated through 0x4b5850
+@@ -90,12 +92,19 @@
+     void Reset();                       // 0x41be00
+     void Integrate();                   // 0x41c010
+     void Damp(float a, float b);        // 0x41c220
++    MeshList& Meshes() { return *(MeshList*)&meshHead; }
++    class Vec3 FUN_004204f0(const class Vec3& point); // 0x4204f0: world point -> body frame (out of line, hidden return pointer)
+     static unsigned int PlaneMask(const float* planes, const float* p); // 0x41ba60
+ 
+     ScenePoint pos;                     // 0x14
+     Mat4 rot;                           // 0x20
+-    BYTE unk60[0x124 - 0x60];
+-    MeshList mesh;                      // 0x124
++    PlainMat4 world;                    // 0x60: 4x4 world matrix (row vectors, translation in row 3); plain: a Mat4 would add an EH state
++    IV box;                             // 0xa0: boxA/B of FUN_004ad1d0 (the box record starts 4 bytes earlier); plain vectors: a ScenePoint would add an EH state
++    IV boxB;                            // 0xac (y at 0xb0)
++    IV boxC;                            // 0xb8
++    BYTE unkc4[0x124 - 0xc4];
++    MeshNode* meshHead;                 // 0x124: the MeshList of the model part (list head), see Meshes()
++    DWORD d128;
+     float mass;                         // 0x12c
+     float invMass;                      // 0x130
+     DV3 scale;                          // 0x134
+diff -ruN bak1/include/unk_481390.h w1/include/unk_481390.h
+--- bak1/include/unk_481390.h	2026-12-14 19:25:45.551508651 -0600
++++ w1/include/unk_481390.h	2026-12-14 19:25:45.570337298 -0600
+@@ -13,27 +13,8 @@
+ #include <math.h>
+ #include <string.h>
+ 
+-// A car's rigid body (only the vectors this module passes on). The full class is in include/unk_41b9e0.h; the TU of
+-// the body code (src/unk_41b9e0.cpp) defines CARBODY_FULL_LAYOUT first, as the Stage TUs do with STAGE_FULL_LAYOUT.
+-#ifndef CARBODY_FULL_LAYOUT
+-struct CarBody {
+-    BYTE unk0[0x14];
+-    float position[3];                 // 0x14: positionA/B of FUN_004ad1d0
+-    float axes[3];                     // 0x20: matrixA/B of FUN_004ad1d0
+-    BYTE unk2c[0x40 - 0x2c];
+-    float forward[3];                  // 0x40
+-    BYTE unk4c[0x60 - 0x4c];
+-    float matrix[16];                  // 0x60: 4x4 world matrix (row vectors, translation in row 3)
+-    float box[3];                      // 0xa0: boxA/B of FUN_004ad1d0 (the box record starts 4 bytes earlier)
+-    float unkac;                       // 0xac
+-    float unkb0;                       // 0xb0
+-    float unkb4;                       // 0xb4
+-    float unkb8[3];                    // 0xb8
+-    BYTE unkc4[0x1cc - 0xc4];
+-    float velocity[3];                 // 0x1cc
+-    class Vec3 FUN_004204f0(const class Vec3& point); // 0x4204f0: world point -> body frame (out of line, hidden return pointer)
+-};
+-#endif
++// A car's rigid body: one definition, include/unk_41b9e0.h (2026-12-14, iteration 178; was a partial view hidden by CARBODY_FULL_LAYOUT).
++#include "unk_41b9e0.h"
+ int FUN_004ad1d0(float* a0, float* b0, float* a1, float* b1, float* a2, float* b2); // boxes overlap
+ 
+ class Stage;
+diff -ruN bak1/src/unk_41b9e0.cpp w1/src/unk_41b9e0.cpp
+--- bak1/src/unk_41b9e0.cpp	2026-12-14 19:25:45.553555390 -0600
++++ w1/src/unk_41b9e0.cpp	2026-12-14 19:43:06.703433132 -0600
+@@ -1,10 +1,10 @@
+-#define CARBODY_FULL_LAYOUT   // the full CarBody of unk_41b9e0.h; hides the partial view of unk_481390.h in this TU
+ // 2026-12-14 (iteration 175, type A): one TU with the former unk_41c390.cpp (0x41c390..): the HashMap DAT_00508510 (its `_$E` 0x41ba30, right after the pair 0x41b9f0) is referenced only from these two
+ // files (iteration 174). The partial `CarBody` view of unk_481390.h is hidden here by CARBODY_FULL_LAYOUT (the Stage TUs' STAGE_FULL_LAYOUT pattern); defining the full class for every user
+ // of unk_481390.h (reached by all files through rallytrophy.h) flips 242 functions, so the other users keep the partial view. `_$E` numbers renumbered (renum.py).
+ // CarBody (Car+0x24 rigid body): lifecycle and integrator, 0x41b9e0-0x41c3?? Types: include/unk_41b9e0.h.
+ // 2026-12-14 (TU split, iteration 172): BodyAttachRef::Update 0x41b9e0 moved to unk_41b7f0.cpp (it precedes the pair 0x41b9f0, i.e. belongs to the TU of 0x41b7f0); this file is the TU 0x41ba30..0x41c220.
+ #include "unk_41b9e0.h"
++#include "mesh_list.h"
+ #include "unk_402d70.h"
+ // 2026-12-14 (iteration 168): one TU with the former unk_41ca70.cpp, unk_41ef60.cpp and unk_41fc60.cpp
+ // (ColBody::Collide 0x41ca70, RespBody::Respond 0x41ef60 and FUN_0041fc60 sit between SetCollision3 0x41ca00 and operator-
+@@ -327,7 +327,7 @@
+     Z3(force2);
+     *(DWORD*)&dt = 0x3c23d70a;
+     Z3(torque2);
+-    mesh.Insert(((CarBody*)proto)->mesh.At(0), 0.0f);
++    Meshes().Insert((const MeshModel*)((CarBody*)proto)->Meshes().At(0), 0.0f); // MeshNode derives MeshModel at offset 0 (defined in model_triangle_cache.h)
+     CopyMeshTransform();
+     src14c.Init(&rot);
+     inertia.m[3] = 0; inertia.m[2] = 0; inertia.m[1] = 0;
+diff -ruN bak1/src/unk_46a8a0.cpp w1/src/unk_46a8a0.cpp
+--- bak1/src/unk_46a8a0.cpp	2026-12-14 19:25:45.555004659 -0600
++++ w1/src/unk_46a8a0.cpp	2026-12-14 19:36:03.447588411 -0600
+@@ -265,8 +265,8 @@
+ int Drivetrain::SelectGear()
+ {
+     CarBody* b = car->body;
+-    Vec3 v(*(const Vec3*)b->velocity);
+-    const Vec3* fwd = (const Vec3*)b->forward;
++    Vec3 v(*(const Vec3*)&b->vel);
++    const Vec3* fwd = (const Vec3*)&b->rot.m[8];
+     float dot = v.x * fwd->x + v.y * fwd->y + v.z * fwd->z;
+     if (*(unsigned*)&dot & 0x80000000)
+         v -= *fwd * dot;
+diff -ruN bak1/src/unk_474c50.cpp w1/src/unk_474c50.cpp
+--- bak1/src/unk_474c50.cpp	2026-12-14 19:25:45.555323918 -0600
++++ w1/src/unk_474c50.cpp	2026-12-14 19:41:49.582243412 -0600
+@@ -33,7 +33,8 @@
+     float* pU = &v[0].u;
+     float* pNormal = &v[0].normal.x;
+     DWORD* pColor = &v[0].color;
+-    for (int j = n; j > 0; j--) {
++    int j = n;
++    while (j--) {
+         *pColor = -1;
+         pColor += 11;
+         pNormal[0] = 0;
+@@ -103,6 +104,7 @@
+ // are read via this->mesh. Loop is `if (n > 0) { ...; int j = n; while (j--) {...} }`. Strided field cursors model
+ // the six per-field vertex pointers (+0x2c steps).
+ // History: analysis/history/unk_474c50.md
++// 2026-12-14 (iteration 178): CarBody now has one definition (declaration count moved again); the loop is back to `int j = n; while (j--)`, which gives the original's reload order. See NOTES iteration 178.
+ // 2026-12-14 (iteration 177): FillSnowVerts' loop is now `for (int j = n; j > 0; j--)`. The reload order after it (ebp/ebx) is a register tie broken by the number of definitions reached through rallytrophy.h; with the single DeviceList layout in sound.h this form gives the original's order (the `while (j--)` form did before that change). See NOTES iterations 171/176/177.
+ SnowFall::SnowFall(TextureLoader* loader, int count_)
+ {
+diff -ruN bak1/src/unk_47c460.cpp w1/src/unk_47c460.cpp
+--- bak1/src/unk_47c460.cpp	2026-12-14 19:25:45.555602118 -0600
++++ w1/src/unk_47c460.cpp	2026-12-14 19:42:40.299480759 -0600
+@@ -157,9 +157,9 @@
+ #define PBODY ((CarBody*)s_body)
+ 
+ // Body-relative vectors: right axis (0x20), forward axis (0x40), velocity (0x1cc).
+-#define BODY_RIGHT (*(Vec3*)PBODY->axes)
+-#define BODY_FORWARD (*(Vec3*)PBODY->forward)
+-#define BODY_VELOCITY (*(Vec3*)PBODY->velocity)
++#define BODY_RIGHT (*(Vec3*)PBODY->rot.m)
++#define BODY_FORWARD (*(Vec3*)&PBODY->rot.m[8])
++#define BODY_VELOCITY (*(Vec3*)&PBODY->vel)
+ 
+ // VC6 loads const float objects from memory instead of folding them, which
+ // the guarded function statics below (1 / (hi - lo)) rely on.
+@@ -454,8 +454,8 @@
+     float h = PCAR->unk264;
+     local.y -= h;
+     local.x += 0.05f - (rand() & 0xff) * 0.000390625f;
+-    const float* trans = PBODY->position;
+-    const float* mat = PBODY->axes;
++    const float* trans = &PBODY->pos.x;
++    const float* mat = PBODY->rot.m;
+     const float* in = (const float*)&local;
+     float* out = (float*)&p->position;
+     X87XformT(out, in, mat, trans);
+@@ -755,8 +755,8 @@
+     float h = PCAR->unk264;
+     local.y -= h;
+     local.x += 0.05f - (rand() & 0xff) * 0.000390625f;
+-    const float* trans = PBODY->position;
+-    const float* mat = PBODY->axes;
++    const float* trans = &PBODY->pos.x;
++    const float* mat = PBODY->rot.m;
+     const float* in = (const float*)&local;
+     float* out = (float*)&p->position;
+     BODY_TRANSFORM(); // the X87XformT helper builds 4 bytes off here (2026-12-06); A and B use the helper
+diff -ruN bak1/src/unk_4807d0.cpp w1/src/unk_4807d0.cpp
+--- bak1/src/unk_4807d0.cpp	2026-12-14 19:25:45.555636548 -0600
++++ w1/src/unk_4807d0.cpp	2026-12-14 19:36:03.447784091 -0600
+@@ -231,9 +231,9 @@
+         }
+         CarBody* body = player->car->body;
+         Pos3 position;
+-        position.x = body->position[0];
+-        position.y = body->position[1];
+-        position.z = body->position[2];
++        position.x = body->pos.x;
++        position.y = body->pos.y;
++        position.z = body->pos.z;
+         int laps = player->unk1a1c;
+         float before = laps * total;
+         DEBUG_LOG("lapped dist: %f", before);
+diff -ruN bak1/src/unk_481390.cpp w1/src/unk_481390.cpp
+--- bak1/src/unk_481390.cpp	2026-12-14 19:25:45.555667498 -0600
++++ w1/src/unk_481390.cpp	2026-12-14 19:36:03.447870721 -0600
+@@ -444,7 +444,7 @@
+                         if (j != i && !m_players[j]->flagged) {
+                             CarBody* own = car->body;
+                             CarBody* other = m_players[j]->car->body;
+-                            if (FUN_004ad1d0(own->box, other->box, own->axes, other->axes, own->position, other->position)) {
++                            if (FUN_004ad1d0(&own->box.x, &other->box.x, own->rot.m, other->rot.m, &own->pos.x, &other->pos.x)) {
+                                 goto next;
+                             }
+                         }
+diff -ruN bak1/src/unk_4856e0.cpp w1/src/unk_4856e0.cpp
+--- bak1/src/unk_4856e0.cpp	2026-12-14 19:25:45.555733648 -0600
++++ w1/src/unk_4856e0.cpp	2026-12-14 19:42:12.075436684 -0600
+@@ -360,7 +360,7 @@
+         int expiry = car->unk1bef4;
+         if (m_time < expiry) {
+             Vec3 d = view->position;
+-            Vec3* pos = (Vec3*)car->body->position;
++            Vec3* pos = (Vec3*)&car->body->pos;
+             d -= *pos;
+             double range = DAT_005012f8 * 1.5;
+             float xx = d.x * d.x;
+@@ -403,7 +403,7 @@
+         int expiry = car->unk1bef4;
+         if (m_time < expiry) {
+             Vec3 d = view->position;
+-            Vec3* pos = (Vec3*)car->body->position;
++            Vec3* pos = (Vec3*)&car->body->pos;
+             d -= *pos;
+             double range = DAT_005012f8 * 1.5;
+             float xx = d.x * d.x;
+@@ -1375,7 +1375,7 @@
+                     if (otherCurrent > current) {
+                         rank++;
+                     } else if (otherCurrent == current) {
+-                        Vec3& src = *(Vec3*)other->body->position;
++                        Vec3& src = *(Vec3*)&other->body->pos;
+                         delta.x = src.x; delta.y = src.y; delta.z = src.z;
+                         Vec3& e = m_stage->FUN_00414fb0(otherNext)->position;
+                         delta.x -= e.x;
+@@ -1475,10 +1475,10 @@
+             int state = player->unk40;
+             if (Slot14(player) && !player->local && state != 3) {
+                 CarBody* body = player->car->body;
+-                Vec3 local = *(Vec3*)body->unkb8;
++                Vec3 local = *(Vec3*)&body->boxC;
+                 Vec3 world;
+-                local.y = body->unkb0;
+-                RmXform(&world.x, &local.x, body->matrix);
++                local.y = body->boxB.y;
++                RmXform(&world.x, &local.x, body->world.m);
+                 world.y += 0.5f;
+                 Vec3Slot& p = positions[count];
+                 p.x = world.x;
+diff -ruN bak1/src/unk_48f130.cpp w1/src/unk_48f130.cpp
+--- bak1/src/unk_48f130.cpp	2026-12-14 19:25:45.555815988 -0600
++++ w1/src/unk_48f130.cpp	2026-12-14 19:31:41.005373506 -0600
+@@ -148,7 +148,7 @@
+                     if (j != i && !m_players[j]->flagged) {
+                         CarBody* own = car->body;
+                         CarBody* other = m_players[j]->car->body;
+-                        if (FUN_004ad1d0(own->box, other->box, own->axes, other->axes, own->position, other->position)) {
++                        if (FUN_004ad1d0(&own->box.x, &other->box.x, own->rot.m, other->rot.m, &own->pos.x, &other->pos.x)) {
+                             goto next;
+                         }
+                     }
+diff -ruN bak1/src/unk_491fb0.cpp w1/src/unk_491fb0.cpp
+--- bak1/src/unk_491fb0.cpp	2026-12-14 19:25:45.555929258 -0600
++++ w1/src/unk_491fb0.cpp	2026-12-14 19:31:41.005786976 -0600
+@@ -481,7 +481,7 @@
+                 }
+                 if (input->resetButton && m_mode->running && m_mode->m_time >= 1000) {
+                     CarBody* body = car->body;
+-                    if (body->velocity[0] * body->velocity[0] + body->velocity[1] * body->velocity[1] + body->velocity[2] * body->velocity[2] <= 1.0f) {
++                    if (body->vel.x * body->vel.x + body->vel.y * body->vel.y + body->vel.z * body->vel.z <= 1.0f) {
+                         m_mode->Slot13(local);
+                     }
+                 }
+diff -ruN bak1/src/unk_49b8e0.cpp w1/src/unk_49b8e0.cpp
+--- bak1/src/unk_49b8e0.cpp	2026-12-14 19:25:45.556039238 -0600
++++ w1/src/unk_49b8e0.cpp	2026-12-14 19:31:41.005607196 -0600
+@@ -198,9 +198,9 @@
+ void AIDriver::FUN_0049bfa0()
+ {
+     Car* c = player->car;
+-    forward.x = c->body->forward[0];
++    forward.x = c->body->rot.m[8];
+     forward.y = 0;
+-    forward.z = c->body->forward[2];
++    forward.z = c->body->rot.m[10];
+     Normalize(forward);
+ }
+ 
+@@ -768,8 +768,8 @@
+ // 2026-12-09 (Opus, from 0x49e3d0): `sideways.y = inv2 * sideways.y` keeps the sideways.y*forward.y term (a component scaled after its zero store is folded only after constant propagation, so it is stored as 0 but not known as 0): 2580 -> 2596 bytes, 1855 -> 1847 differing, insdiff 247 -> 245. The dir/dir2 y*y terms after the loop are a different case (no scale between the zero and the use; not solved).
+ // 2026-12-09 (iteration 119, rung 3b, Sonnet, ~68 compiles): 2596 -> 2612 bytes (orig 2631), differing 1847 -> 1309, insdiff --norm 245 -> 100 lines. Register-candidate lever: the original keeps `index` (and path, phase, k1, acc) in memory with ebx free, so the `&seg->unk28[n]` lea is CSE'd into ebx in both dir/dir2 switches and the loop (the single dir2 tail merge and 19+ bytes of size gap); ours gave ebx to `index`. At(owner->unk1a7c) / At(owner->unk1a7c + 1) read the member instead of a local (as 0x49e3d0 does) and `int index = owner->unk1a7c` is a second read right before `phase` (the original stores index there, after the car loads): index is no longer a register candidate. `int k1 = index + 1` after the dir.y/dir2.y zero stores (the original stores k1 after them). Tried without gain: seg2 = At(k1 + 1) (path takes ebx, 2616/554), dir2 declared before pts/at the top (slot layout does not follow declaration order; frame 0xe0 vs 0xe8, dir2 after acc instead of before pts), chained dir2.y = dir.y = 0, AiVec3 dir/dir2 with LengthXZY(), pointer/reference reads of dir for the sums, vel2 assignment permutations (5), look declared before vel/vel2/body, lateral/sideways double temps (lx/lz/sz, 6 forms), unk80/unk11c operand swaps (canonicalised), the unk48->sideways copy forms (z int copy, x = unk48.x - pos.x: 2596/113), t as `double over`/two-step (b: 1284 bytes, 2620, one dead copy instead of the original's two). Leads: (1) the y*y terms of sl and len2 (original keeps all three products; ours folds them once dir.y = 0 is stored): `*(int*)&dir.y = 0` keeps them (2608 bytes) but VC6 then shares one `xor ecx,ecx` for the int zeros (original: separate immediates) and the frame/order gets worse (1668 bytes, 462 lines), so it is not kept; (2) the else arm of u: `double segLenD = segLen; u2 = (u - 1.0f) * segLenD` reproduces the original's `fld segLen; fxch; fsub 1.0; fmul st,st(1); fxch; fstp st(0)` (insdiff 100 -> 86, 2620 bytes, 1323) but is a steering duplicate, so not kept; (3) frame: original dir2 sits right after index (before pts) and the frame is 8 bytes larger.
+ // 2026-12-13 (iteration 137, rung 3b, ~8 compiles): unchanged 2612 / 1309 / insdiff --norm 100. Tried without gain: dir/dir2 declaration order, index/phase order, spare 8-byte locals before pts or after w (dropped as unused, no frame change), sl as one expression x,z,y (179 insns raw, same bytes), seg2 = At(index + 2) moved after segLen (2620 bytes, worse). Left: unchanged leads (y*y terms of sl/len2 folded, frame 8 bytes, k1 in memory).
+-// 2026-12-14 (iteration 146, rung 3b, ~35 compiles): vel2 = struct copy of body->velocity (`*(Vec3*)body->velocity`, int moves like the original), fwd kept as x,z,y member stores (a struct copy of fwd is worse: x,y,z order): insdiff --norm 100 -> 94, differing 1309 -> 1287, size 2612 unchanged; everything before the sl sum now matches. Tried without gain: vel2/fwd/vel ctor forms (2576-2604 bytes, 227+ lines), do-while loop shape (identical), unkd4 = AsSlot(operator- result) Vec3Slot struct assign (89 lines but 2608 bytes, 1289 differing, extra lea base for the stores; unkc8/unk60 the same way worse), sl as float segLen only (101), sideways = unk48 struct copies (102-108), lateral store order, unk48.y late, unk28/seg2/k1 placement, spline t store order (no change). Left: y*y terms of sl/len2 (the same fold also keeps dir2 below pts/w in the frame), sl dups before t.
+-// Merge review 2026-12-14 (iteration 146): `Vec3 vel2 = *(Vec3*)body->velocity;` kept as the file's existing float[3]-as-Vec3 view idiom (26 such casts here); the clean fix is typing CarBody::velocity as a 3-float struct in the shared headers (about 30 uses, not done).
++// 2026-12-14 (iteration 146, rung 3b, ~35 compiles): vel2 = struct copy of body->velocity (`*(Vec3*)&body->vel`, int moves like the original), fwd kept as x,z,y member stores (a struct copy of fwd is worse: x,y,z order): insdiff --norm 100 -> 94, differing 1309 -> 1287, size 2612 unchanged; everything before the sl sum now matches. Tried without gain: vel2/fwd/vel ctor forms (2576-2604 bytes, 227+ lines), do-while loop shape (identical), unkd4 = AsSlot(operator- result) Vec3Slot struct assign (89 lines but 2608 bytes, 1289 differing, extra lea base for the stores; unkc8/unk60 the same way worse), sl as float segLen only (101), sideways = unk48 struct copies (102-108), lateral store order, unk48.y late, unk28/seg2/k1 placement, spline t store order (no change). Left: y*y terms of sl/len2 (the same fold also keeps dir2 below pts/w in the frame), sl dups before t.
++// Merge review 2026-12-14 (iteration 146): `Vec3 vel2 = *(Vec3*)&body->vel;` kept as the file's existing float[3]-as-Vec3 view idiom (26 such casts here); the clean fix is typing CarBody::velocity as a 3-float struct in the shared headers (about 30 uses, not done).
+ // 2026-12-14 (iteration 155, rung 3b, ~34 compiles): u2 as one expression `(u - 1.0f) * segLen * f2` (same association): 2612 -> 2616 bytes (orig 2631), insdiff --norm 94 -> 92, differing 1287 -> 1319 (the 4-byte shift moves later code; the else arm now only differs in scheduling). Tried without gain: the join fold of the y*y terms is the whole size gap (-10 bytes each in sl and len2): it only breaks when ONE path stores y as an int (`*(int*)&dir.y = 0` in the loop alone keeps both sums, insdiff 99, but VC6 shares one `xor ecx,ecx` for the two int zeros where the original has immediates; volatile float, float*, forceinline ZeroY, zeros placed after acc/ls0, no zero on either path: all fold or worse); CopyXZ for the pre-loop dir2 (identical), lateral.z via double (identical), else-arm unk48.x operand orders/`m = unk80` first/pointer read (canonicalised or 123 lines), SetV in x,z,y order for unkc8 (identical), sideways.x = unk48.x - pos.x with z copied (2604/104: z stays on the FPU via fst, original int-copies it), `double segLen` (QWORD spill, 1881), (u-1)*(segLen*f2) (2620/1292/92, re-association), 1-3 initialised unused locals (lever s: no effect). Left: y*y terms, t dups (`fld st(0); fld st(1)`, fstp+fld before the compare), lateral.z fst vs fstp+fld, sideways z int copy, unkc8 store order x,z,y.
+ // 2026-12-14 merge review: kept the one-expression u2 (same association as the two statements): size 2612 -> 2616 toward 2631, insdiff 94 -> 92; differing bytes 1287 -> 1319 only from the 4-byte shift. The loop-only int pun on dir.y/dir2.y (y*y terms back) is steering and was not kept.
+ float AIDriver::FUN_0049d970()
+@@ -789,14 +789,14 @@
+     AiSegment* next = path->At(owner->unk1a7c + 1);
+     CarBody* body = car->body;
+     Vec3 vel;
+-    vel.x = body->velocity[0];
+-    vel.z = body->velocity[2];
++    vel.x = body->vel.x;
++    vel.z = body->vel.z;
+     vel.y = 0;
+     Vec3 fwd;
+-    fwd.x = body->forward[0];
+-    fwd.z = body->forward[2];
+-    fwd.y = body->forward[1];
+-    Vec3 vel2 = *(Vec3*)body->velocity;
++    fwd.x = body->rot.m[8];
++    fwd.z = body->rot.m[10];
++    fwd.y = body->rot.m[9];
++    Vec3 vel2 = *(Vec3*)&body->vel;
+     float look = 5.0f;
+     if (vel2.Length() > DAT_004e134c) {
+         look = (vel2.y * fwd.y + vel2.z * fwd.z + vel2.x * fwd.x) * DAT_00500d00 + DAT_004e1348;
+@@ -1019,10 +1019,10 @@
+ 
+     // Where the car will be in 1.43 seconds (horizontal speed capped at 15).
+     CarBody* body = car->body;
+-    p.x = body->velocity[0];
++    p.x = body->vel.x;
+     float xx = p.x * p.x;
+-    p.y = body->velocity[1];
+-    p.z = body->velocity[2];
++    p.y = body->vel.y;
++    p.z = body->vel.z;
+     p.y = 0;
+     float speed = (float)sqrt(xx + p.z * p.z);
+     if (speed > DAT_00500d08) {
+@@ -1031,7 +1031,7 @@
+         p.y = p.y * k; // p.y is 0: VC6 folds the product after propagation, so it stores 0 but no longer knows p.y
+         p.z = p.z * k;
+     }
+-    p = *(ScenePoint*)car->body->position + p * DAT_00500d00;
++    p = car->body->pos + p * DAT_00500d00;
+     p.y = 0;
+ 
+     // Advance while the next segment is closer than the current one.
+@@ -1198,7 +1198,7 @@
+ 
+     // Steering offset: the target's side of the car's heading.
+     n = *(ScenePoint*)&unk48;
+-    n -= *(ScenePoint*)car->body->position;
++    n -= car->body->pos;
+     n.y = 0;
+     float px = n.x;
+     n.x = n.z;
+@@ -1265,9 +1265,9 @@
+     if (closeness < DAT_004e1348) {
+         closeness = 1.0f;
+     }
+-    float* va = me->car->body->velocity;
++    float* va = &me->car->body->vel.x;
+     float ax = va[0]; AiVelocity a; a.y = va[1]; a.z = va[2];
+-    AiVelocity b = *(AiVelocity*)theirs->body->velocity;
++    AiVelocity b = *(AiVelocity*)&theirs->body->vel;
+     AiVelocity t = a; t.x = ax; t.y = a.y; float speed1 = Len(t);
+     float speed2 = b.Length();
+     float ratio = speed1 / speed2;
+@@ -1372,7 +1372,7 @@
+             unk158 = 1;
+             unk15c += dt;
+         } else {
+-            float* v = car->body->velocity;
++            float* v = &car->body->vel.x;
+             if (v[0] * v[0] + v[1] * v[1] + v[2] * v[2] < 1.0f) {
+                 if (car->unk142c != 0) {
+                     unk158 = 2;
+diff -ruN bak1/src/unk_49fee0.cpp w1/src/unk_49fee0.cpp
+--- bak1/src/unk_49fee0.cpp	2026-12-14 19:25:45.556112298 -0600
++++ w1/src/unk_49fee0.cpp	2026-12-14 19:31:41.005892036 -0600
+@@ -233,9 +233,9 @@
+ 
+     // Unit vectors of the velocity (vel) and of the lateral axis (axis).
+     Vec3 vel;
+-    vel.x = car->body->velocity[0];
++    vel.x = car->body->vel.x;
+     vel.y = 0.0f;
+-    vel.z = car->body->velocity[2];
++    vel.z = car->body->vel.z;
+     float len = (float)sqrt(vel.z * vel.z + vel.x * vel.x);
+     ScaleVec(vel, 1.0f / len); // y is 0 but scaled with the rest: VC6 keeps the y terms of the dot products
+     Vec3 axis(*(Vec3*)&unkd4);
+@@ -429,13 +429,13 @@
+     if (right < dotA1 + dotV1) {
+         unk110 = dotA2;
+         unk558 = 2;
+-        if (dotA2 < 0.0f && (!listeners[unk104]->local || ((Vec3*)car->body->velocity)->Length() < 5.0f)) {
++        if (dotA2 < 0.0f && (!listeners[unk104]->local || ((Vec3*)&car->body->vel)->Length() < 5.0f)) {
+             unk110 = 0.0f;
+         }
+     } else {
+         unk110 = -dotA1;
+         unk558 = 1;
+-        if (unk110 > 0.0f && (!listeners[unk104]->local || ((Vec3*)car->body->velocity)->Length() < 5.0f)) {
++        if (unk110 > 0.0f && (!listeners[unk104]->local || ((Vec3*)&car->body->vel)->Length() < 5.0f)) {
+             unk110 = 0.0f;
+         }
+     }
+@@ -456,7 +456,7 @@
+             unk110 = -0.1f;
+         }
+     }
+-    if (((Vec3*)car->body->velocity)->Length() < 1.0f) {
++    if (((Vec3*)&car->body->vel)->Length() < 1.0f) {
+         unk110 = 0.0f;
+     }
+ }

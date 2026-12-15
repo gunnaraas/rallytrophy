@@ -1,5 +1,5 @@
+// 2026-12-14 (iteration 173): TextureInsertList::InsertAfter 0x4aed60 is a List<Texture*> template member (COMDAT) placed before pair 0x4aedd0 with the linker-placed instances of unk_4bbdf0.cpp; the TextureCacheState code 0x4aee00.. is the TU; not split.
 // 2026-12-04: typed Texture members (name/uploaded/mipMode) replace char*/int* casts.
-#define TEXTURE_FULL_LAYOUT
 #include "unk_4aed60.h"
 #include <string.h>
 

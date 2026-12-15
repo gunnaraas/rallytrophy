@@ -44,12 +44,14 @@ union VidSlot {
     Sprite* sprite;
 };
 struct BinkVideoLayout {
-    char pad0[4];
+    int format;               // 0x00: texture/surface format picked by PickFormat
     int width;                // 0x04: video width (0x140 or 0x200)
-    char pad1[4];
+    int height;               // 0x08
     int slotCount;            // 0x0c: number of live slots
     VidSlot slots[4];         // 0x10
-    char pad2[0x9c - 0x20];
+    int srcWidth;             // 0x20: Bink summary width
+    int srcHeight;            // 0x24: Bink summary height
+    char pad2[0x9c - 0x28];
     BinkHandle* bink;         // 0x9c
     VidSurface* surface;      // 0xa0: system-memory surface the frame is decoded into
     int copyFlags;            // 0xa4: BinkCopyToBuffer flags

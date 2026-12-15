@@ -1,9 +1,26 @@
-// Buffered disk/archive file access.
 #define RT_FILE_TYPED_LAYOUT
 #include "rallytrophy.h"
 #undef RT_FILE_TYPED_LAYOUT
+#include "file_archive.h"
 #include "rt_fstream.h"
 #include <sys/stat.h>
+#include <string.h>
+// Archive-index cache supporting File's archive-backed lookup.
+
+extern char DAT_005070b0[];                // empty name of a fresh cache
+extern unsigned int DAT_004e2ce4;          // filebuf::openprot
+extern unsigned int DAT_00501d10[256];     // XOR key table
+extern const char DAT_00502134[];          // zlib version string
+extern "C" int inflateInit_(FileZStream* state, const char* version, int stateSize);
+
+static char g_lookupPath[0x104]; // 0x56b9a0: scratch path of FUN_004a5920
+static char g_openPath[0x200];   // 0x56baa4: scratch path of File::OpenArchiveEntry
+
+// Compiler-generated initialiser, atexit registration and destructor thunk of the global.
+static std::vector<FileArchiveCache*> g_archiveCaches;
+// Buffered disk/archive file access.
+// 2026-12-14: one TU with the former file_archive.cpp and file_reset.cpp: File (0x4a4d40..), the archive cache
+// (0x4a4b10, 0x4a5430..) and File::Reset 0x4a4e60 interleave in the original (0x4a4b10..0x4a63b0).
 
 extern unsigned int DAT_004e2ce4; // filebuf::openprot
 extern unsigned int DAT_0056bbb8; // length of the archive signature
@@ -11,12 +28,63 @@ extern unsigned int DAT_00501d10[256]; // XOR key table
 extern char DAT_00501ce4[];            // archive signature
 extern "C" int inflate(FileZStream* state, int flush);
 extern "C" int inflateEnd(FileZStream* state);
+// Exact VC6 reset helper kept out of file.cpp so its caller retains the original EH model.
+
+// FUNCTION: RALLYTROPHY 0x4a4b10
+// original: FUN_004a4b10
+FileArchiveCache::FileArchiveCache()
+{
+    m_name = DAT_005070b0;
+    m_entryCount = 0;
+    m_entries = 0;
+}
+
+// FUNCTION: RALLYTROPHY 0x4a4bd0
+// original: FUN_004a4bd0
+FileArchiveCache::~FileArchiveCache()
+{
+    delete[] m_entries;
+}
+
+// FUNCTION: RALLYTROPHY 0x4a4c60
+// SYMBOL: _$E34
+void Generated_4a4c60();
+
+// FUNCTION: RALLYTROPHY 0x4a4c80
+// SYMBOL: _$E36
+void Generated_4a4c80();
+
+// FUNCTION: RALLYTROPHY 0x4a4c90
+// SYMBOL: _$E35
+// Generated vector destructor thunk; the vector must stay file-static (external linkage adds a dead stack slot).
+// History: analysis/history/file_archive.md
+void Generated_4a4c90();
+
+// FUNCTION: RALLYTROPHY 0x4a4cb0
+// original: FUN_004a4cb0
+void FreeArchiveCaches(void)
+{
+    for (unsigned int i = 0; i < g_archiveCaches.size(); i++) {
+        FileArchiveCache* cache = g_archiveCaches[i];
+        if (cache) {
+            delete cache;
+        }
+    }
+    g_archiveCaches.resize(0);
+}
 
 // FUNCTION: RALLYTROPHY 0x4a4d40
 // SYMBOL: ??0File@@QAE@XZ
 File::File()
 {
     Reset();
+}
+
+// FUNCTION: RALLYTROPHY 0x4a4d90
+// SYMBOL: ??1File@@QAE@XZ
+File::~File()
+{
+    Close();
 }
 
 // FUNCTION: RALLYTROPHY 0x4a4e00
@@ -27,12 +95,26 @@ File::File(const char* name, int mode)
     Open(name, mode);
 }
 
-// FUNCTION: RALLYTROPHY 0x4a4d90
-// SYMBOL: ??1File@@QAE@XZ
-File::~File()
+// FUNCTION: RALLYTROPHY 0x4a4e60
+// original: FUN_004a4e60
+void File::Reset()
 {
-    Close();
+    m_size = -1;
+    m_rawEnd = -1;
+    m_rawOffset = 0;
+    m_position = 0;
+    m_stream = 0;
+    m_name.resize(0);
+    m_encrypted = false;
+    m_compressed = false;
+    m_textMode = false;
+    m_unused68 = 0;
+    m_unused6c = 0;
+    m_cursor = 0;
+    m_windowSize = 0;
 }
+
+
 
 // FUNCTION: RALLYTROPHY 0x4a4f50
 // original: FUN_004a4f50
@@ -68,6 +150,206 @@ bool File::Open(const char* name, int mode)
     return true;
 }
 
+// FUNCTION: RALLYTROPHY 0x4a5430
+// original: FUN_004a5430
+// Looks the file up in the dir.bzf archive beside it; on success the stream is positioned at the payload.
+// Why it matches: single exit (`if (mode & 1) {..}`, `return result;` at the end) plus a second `return result;` closing the
+// probe branch (fakematch): an exit inside ebx's live region makes VC6 save ebx in the prologue with one shared epilogue.
+// History: analysis/history/file_archive.md
+int File::OpenArchiveEntry(const char* name, int mode, int probe)
+{
+    int result = 0;
+    if (mode & 1) {
+        strcpy(g_openPath, name);
+        int length = strlen(g_openPath);
+        int slash = length - 1;
+        while (slash > 0) {
+            char c = g_openPath[slash];
+            if (c == '/' || c == '\\') {
+                break;
+            }
+            slash--;
+        }
+        if (slash > 0) {
+            std::string leaf;
+            leaf = &g_openPath[slash + 1];
+            g_openPath[slash] = '.';
+            g_openPath[slash + 1] = 'b';
+            g_openPath[slash + 2] = 'z';
+            g_openPath[slash + 3] = 'f';
+            g_openPath[slash + 4] = 0;
+
+            int index = -1;
+            for (unsigned int i = 0; i < g_archiveCaches.size(); i++) {
+                if (stricmp(g_archiveCaches[i]->m_name.c_str(), g_openPath) == 0) {
+                    index = i;
+                }
+            }
+            if (index == -1) {
+                struct _stat info;
+                if (_stat(g_openPath, &info) == 0) {
+                    fstream* stream = new fstream(g_openPath, 0x81, DAT_004e2ce4);
+                    m_stream = stream;
+                    if (stream->fail()) {
+                        stream->close();
+                        delete stream;
+                        m_stream = 0;
+                    } else {
+                        FileArchiveCache* cache = new FileArchiveCache;
+                        cache->m_name = g_openPath;
+                        stream->read((char*)cache->m_header, 0xc);
+                        cache->m_entries = new ArchiveEntry[cache->m_entryCount];
+                        stream->read((char*)cache->m_entries, cache->m_entryCount * sizeof(ArchiveEntry));
+                        int total = cache->m_entryCount * sizeof(ArchiveEntry);
+                        unsigned char* bytes = (unsigned char*)cache->m_entries;
+                        for (int i = 0; i < total; i++) {
+                            bytes[i] ^= (unsigned char)DAT_00501d10[i & 0xff];
+                        }
+                        index = g_archiveCaches.size();
+                        g_archiveCaches.insert(g_archiveCaches.end(), cache);
+                        if (probe) {
+                            stream->close();
+                            delete stream;
+                            m_stream = 0;
+                        }
+                    }
+                }
+            } else if (!probe) {
+                m_stream = new fstream(g_openPath, 0x81, DAT_004e2ce4);
+            }
+            if (index != -1) {
+                FileArchiveCache* cache = g_archiveCaches[index];
+                ArchiveEntry* entry = 0;
+                for (unsigned int i = 0; i < cache->m_entryCount; i++) {
+                    if (stricmp(cache->m_entries[i].name, leaf.c_str()) == 0) {
+                        entry = &cache->m_entries[i];
+                        break;
+                    }
+                }
+                if (probe) {
+                    if (entry) {
+                        result = 1;
+                    }
+                    return result; // fakematch: redundant exit inside ebx's live region makes VC6 save ebx in the prologue
+                } else if (entry) {
+                    m_size = entry->size;
+                    m_archiveOffset = entry->offset;
+                    m_compressed = entry->compressed > 0;
+                    m_rawEnd = entry->storedSize;
+                    m_stream->seekg(entry->offset, ios::beg);
+                    result = 1;
+                    if (m_compressed) {
+                        m_zstream.zalloc = 0;
+                        m_zstream.zfree = 0;
+                        m_zstream.opaque = 0;
+                        m_zstream.avail_in = 0;
+                        m_zstream.avail_out = 0;
+                        m_zextra = 0;
+                        inflateInit_(&m_zstream, DAT_00502134, sizeof(FileZStream));
+                    }
+                } else {
+                    m_stream->close();
+                    delete m_stream;
+                    m_stream = 0;
+                }
+            }
+        }
+    }
+    return result;
+}
+
+
+// FUNCTION: RALLYTROPHY 0x4a5920
+// original: FUN_004a5920
+// Does the archive next to this path (dir.bzf) hold an entry for the leaf name?
+int ArchiveHasEntry(const char* name)
+{
+    int found = 0;
+    strcpy(g_lookupPath, name);
+    int length = strlen(g_lookupPath);
+    int slash = length - 1;
+    while (slash > 0) {
+        char c = g_lookupPath[slash];
+        if (c == '/' || c == '\\') {
+            break;
+        }
+        slash--;
+    }
+    if (slash > 0) {
+        std::string leaf;
+        leaf = &g_lookupPath[slash + 1];
+        g_lookupPath[slash] = '.';
+        g_lookupPath[slash + 1] = 'b';
+        g_lookupPath[slash + 2] = 'z';
+        g_lookupPath[slash + 3] = 'f';
+        g_lookupPath[slash + 4] = 0;
+
+        int index = -1;
+        for (unsigned int i = 0; i < g_archiveCaches.size(); i++) {
+            if (stricmp(g_archiveCaches[i]->m_name.c_str(), g_lookupPath) == 0) {
+                index = i;
+            }
+        }
+        if (index == -1) {
+            struct _stat info;
+            if (_stat(g_lookupPath, &info) == 0) {
+                fstream* stream = new fstream(g_lookupPath, 0x81, DAT_004e2ce4);
+                if (stream->fail()) {
+                    stream->close();
+                    delete stream;
+                } else {
+                    FileArchiveCache* cache = new FileArchiveCache;
+                    cache->m_name = g_lookupPath;
+                    stream->read((char*)cache->m_header, 0xc);
+                    cache->m_entries = new ArchiveEntry[cache->m_entryCount];
+                    stream->read((char*)cache->m_entries, cache->m_entryCount * sizeof(ArchiveEntry));
+                    int total = cache->m_entryCount * sizeof(ArchiveEntry);
+                    unsigned char* bytes = (unsigned char*)cache->m_entries;
+                    for (int i = 0; i < total; i++) {
+                        bytes[i] ^= (unsigned char)DAT_00501d10[i & 0xff];
+                    }
+                    index = g_archiveCaches.size();
+                    g_archiveCaches.insert(g_archiveCaches.end(), cache);
+                    stream->close();
+                    delete stream;
+                }
+            }
+        }
+        if (index != -1) {
+            FileArchiveCache* cache = g_archiveCaches[index];
+            ArchiveEntry* entry = 0;
+            for (unsigned int i = 0; i < cache->m_entryCount; i++) {
+                if (stricmp(cache->m_entries[i].name, leaf.c_str()) == 0) {
+                    entry = &cache->m_entries[i];
+                    break;
+                }
+            }
+            if (entry) {
+                found = 1;
+            }
+        }
+    }
+    return found;
+}
+
+// FUNCTION: RALLYTROPHY 0x4a5d00
+// original: FUN_004a5d00
+// m_name is the real std::string member; resize(0) expands to erase(0) with _Tidy/_Grow/_Eos out of line.
+// History: analysis/history/file.md
+void File::Close()
+{
+    if (m_stream) {
+        m_stream->close();
+        delete m_stream;
+        m_stream = 0;
+    }
+    if (m_compressed) {
+        inflateEnd(&m_zstream);
+    }
+    m_name.resize(0);
+    m_size = -1;
+}
+
 // FUNCTION: RALLYTROPHY 0x4a5e00
 // original: FUN_004a5e00
 // Copies up to size bytes out of the decoded window, refilling it when it runs dry.
@@ -94,23 +376,136 @@ int File::Read(void* data, int size)
     return size;
 }
 
-// FUNCTION: RALLYTROPHY 0x4a63b0
-// original: FUN_004a63b0
-void File::CheckRead()
+// FUNCTION: RALLYTROPHY 0x4a5e90
+// original: FUN_004a5e90
+int File::Write(const void* data, int size)
 {
-    if (m_stream == 0 || m_stream->fail()) {
-        throw file_error(m_name.c_str(), "Read error");
-    }
+    m_stream->write((const char*)data, size);
+    CheckWrite();
+    return size;
 }
 
-// FUNCTION: RALLYTROPHY 0x4a61d0
-// original: FUN_004a61d0
-void File::CheckWrite()
+// FUNCTION: RALLYTROPHY 0x4a5ec0
+char __fastcall FileReadByte(void* file)
 {
-    if (m_stream == 0 || m_stream->fail()) {
-        throw file_error(m_name.c_str(), "Write error");
-    }
+    char value;
+    ((File*)file)->Read(&value, 1);
+    return value;
 }
+
+// FUNCTION: RALLYTROPHY 0x4a5ee0
+// original: FUN_004a5ee0
+// Reads one line, skipping leading CR/LF bytes; no terminator is written when size runs out first.
+int File::ReadLine(char* buffer, int size)
+{
+    char* out = buffer;
+    bool started = false;
+    for (unsigned int i = 0; i < (unsigned int)size; i++) {
+        char c = FileReadByte(this);
+        bool lineEnd = false;
+        if (c == '\r' || c == '\n') {
+            lineEnd = true;
+        }
+        if (started) {
+            if (lineEnd) {
+                *out = 0;
+                return 1;
+            }
+        } else if (lineEnd) {
+            continue;
+        }
+        *out = c;
+        started = true;
+        out++;
+    }
+    return 1;
+}
+
+// FUNCTION: RALLYTROPHY 0x4a5f40
+// Skips count bytes by reading them; false only for a negative count.
+bool File::Skip(int count)
+{
+    if (count < 0) {
+        return false;
+    }
+    for (; count > 0; count--) {
+        FileReadByte(this);
+    }
+    return true;
+}
+
+// FUNCTION: RALLYTROPHY 0x4a5f70
+// True once the logical position (minus the archive signature when encrypted) reaches the size.
+int File::AtEnd()
+{
+    if (m_stream == 0) {
+        return 0;
+    }
+    int pos = m_position + (m_cursor - m_windowSize);
+    if (m_encrypted) {
+        pos -= DAT_0056bbb8;
+    }
+    return (unsigned int)pos >= (unsigned int)m_size;
+}
+
+// FUNCTION: RALLYTROPHY 0x4a5fa0
+// Stream failure bits (fail|bad); 0 when no stream is open.
+int File::Error()
+{
+    if (m_stream == 0) {
+        return 0;
+    }
+    return m_stream->fail();
+}
+
+// FUNCTION: RALLYTROPHY 0x4a5fc0
+// Absolute logical position (-1 for a closed file); encrypted files subtract the signature length.
+int File::Tell()
+{
+    if (m_stream == 0) {
+        return -1;
+    }
+    int pos = m_cursor - m_windowSize + m_position;
+    if (m_encrypted) {
+        pos -= DAT_0056bbb8;
+    }
+    return pos;
+}
+
+// FUNCTION: RALLYTROPHY 0x4a5ff0
+// Return the cached size, populating it from the stored filename on first use.
+int File::GetSize()
+{
+    if (m_stream == 0) {
+        return -1;
+    }
+    int& size = m_size;
+    if (size == -1) {
+        struct _stat info;
+        const char* name = m_name.c_str();
+        if (_stat(name, &info) == 0) {
+            size = (int)info.st_size;
+        } else {
+            size = -1;
+        }
+    }
+    return size;
+}
+
+// FUNCTION: RALLYTROPHY 0x4a6050
+// Check the filesystem first, then the game's archive-backed file index.
+bool File::Exists(const char* name)
+{
+    bool found = false;
+    struct _stat info;
+    if (_stat(name, &info) == 0) {
+        found = true;
+    } else if (ArchiveHasEntry(name)) {
+        found = true;
+    }
+    return found;
+}
+
 
 // FUNCTION: RALLYTROPHY 0x4a6090
 // original: FUN_004a6090
@@ -167,150 +562,20 @@ void File::Refill()
     m_position += produced;
 }
 
-// FUNCTION: RALLYTROPHY 0x4a5d00
-// original: FUN_004a5d00
-// m_name is the real std::string member; resize(0) expands to erase(0) with _Tidy/_Grow/_Eos out of line.
-// History: analysis/history/file.md
-void File::Close()
+// FUNCTION: RALLYTROPHY 0x4a61d0
+// original: FUN_004a61d0
+void File::CheckWrite()
 {
-    if (m_stream) {
-        m_stream->close();
-        delete m_stream;
-        m_stream = 0;
+    if (m_stream == 0 || m_stream->fail()) {
+        throw file_error(m_name.c_str(), "Write error");
     }
-    if (m_compressed) {
-        inflateEnd(&m_zstream);
-    }
-    m_name.resize(0);
-    m_size = -1;
 }
 
-// FUNCTION: RALLYTROPHY 0x4a5fc0
-// Absolute logical position (-1 for a closed file); encrypted files subtract the signature length.
-int File::Tell()
+// FUNCTION: RALLYTROPHY 0x4a63b0
+// original: FUN_004a63b0
+void File::CheckRead()
 {
-    if (m_stream == 0) {
-        return -1;
+    if (m_stream == 0 || m_stream->fail()) {
+        throw file_error(m_name.c_str(), "Read error");
     }
-    int pos = m_cursor - m_windowSize + m_position;
-    if (m_encrypted) {
-        pos -= DAT_0056bbb8;
-    }
-    return pos;
-}
-
-// FUNCTION: RALLYTROPHY 0x4a5ff0
-// Return the cached size, populating it from the stored filename on first use.
-int File::GetSize()
-{
-    if (m_stream == 0) {
-        return -1;
-    }
-    int& size = m_size;
-    if (size == -1) {
-        struct _stat info;
-        const char* name = m_name.c_str();
-        if (_stat(name, &info) == 0) {
-            size = (int)info.st_size;
-        } else {
-            size = -1;
-        }
-    }
-    return size;
-}
-
-// FUNCTION: RALLYTROPHY 0x4a5e90
-// original: FUN_004a5e90
-int File::Write(const void* data, int size)
-{
-    m_stream->write((const char*)data, size);
-    CheckWrite();
-    return size;
-}
-
-// FUNCTION: RALLYTROPHY 0x4a5ec0
-char __fastcall FUN_004a5ec0(void* file)
-{
-    char value;
-    ((File*)file)->Read(&value, 1);
-    return value;
-}
-
-// FUNCTION: RALLYTROPHY 0x4a5ee0
-// original: FUN_004a5ee0
-// Reads one line, skipping leading CR/LF bytes; no terminator is written when size runs out first.
-int File::ReadLine(char* buffer, int size)
-{
-    char* out = buffer;
-    bool started = false;
-    for (unsigned int i = 0; i < (unsigned int)size; i++) {
-        char c = FUN_004a5ec0(this);
-        bool lineEnd = false;
-        if (c == '\r' || c == '\n') {
-            lineEnd = true;
-        }
-        if (started) {
-            if (lineEnd) {
-                *out = 0;
-                return 1;
-            }
-        } else if (lineEnd) {
-            continue;
-        }
-        *out = c;
-        started = true;
-        out++;
-    }
-    return 1;
-}
-
-// FUNCTION: RALLYTROPHY 0x4a5f40
-// Skips count bytes by reading them; false only for a negative count.
-bool File::Skip(int count)
-{
-    if (count < 0) {
-        return false;
-    }
-    for (; count > 0; count--) {
-        FUN_004a5ec0(this);
-    }
-    return true;
-}
-
-// FUNCTION: RALLYTROPHY 0x4a5f70
-// True once the logical position (minus the archive signature when encrypted) reaches the size.
-int File::AtEnd()
-{
-    if (m_stream == 0) {
-        return 0;
-    }
-    int pos = m_position + (m_cursor - m_windowSize);
-    if (m_encrypted) {
-        pos -= DAT_0056bbb8;
-    }
-    return (unsigned int)pos >= (unsigned int)m_size;
-}
-
-// FUNCTION: RALLYTROPHY 0x4a5fa0
-// Stream failure bits (fail|bad); 0 when no stream is open.
-int File::Error()
-{
-    if (m_stream == 0) {
-        return 0;
-    }
-    return m_stream->fail();
-}
-
-// FUNCTION: RALLYTROPHY 0x4a6050
-// Check the filesystem first, then the game's archive-backed file index.
-bool File::Exists(const char* name)
-{
-    bool found = false;
-    struct _stat info;
-    if (_stat(name, &info) == 0) {
-        found = true;
-    } else if (FUN_004a5920(name)) {
-        found = true;
-    }
-    return found;
 }

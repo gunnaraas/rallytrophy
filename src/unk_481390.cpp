@@ -1,4 +1,5 @@
 // Network race mode (0x481390-0x4843df): race-mode class for network games.
+#include "unk_45e480.h"
 #include "unk_481390.h"
 #include "gamespy.h"
 #include "unk_4843e0.h"
@@ -6,6 +7,8 @@
 #include "dplay8.h"
 #include <stdlib.h>
 #include <string.h>
+// 2026-12-14: ComparePlayersTotal (0x482850, former qsort_comparator.cpp) sits between 0x4825d0 and 0x4828d0 of this
+// file in the original, so it is the same TU.
 #include "debug_log.h"
 
 const char* DXErrorString(HRESULT hr);  // 0x49e390 in the 1.00 build
@@ -37,8 +40,8 @@ NetRace::NetRace()
     unk858 = 0;
     InitializeCriticalSection(&m_lock);
     m_removed.EraseY(0);
-    unk844 = 0;
-    unk880 = 0;
+    hostState = 0;
+    lastSentStage = 0;
     ClearMessages();
     DAT_00501450 = this;
     m_pingSprite = new Sprite("MenuItems");
@@ -85,42 +88,42 @@ void NetRace::Slot4(int mode)
 {
     unk7a8 = 0;
     m_time = -3000;
-    *(volatile int*)&unk868 = -5000;
-    *(volatile int*)&unk86c = -5000;
-    unk874 = -4000;
+    *(volatile int*)&lastStateSend = -5000;
+    *(volatile int*)&lastExtendedSend = -5000;
+    lastClockSend = -4000;
     intro = 0;
     running = 0;
     *(volatile int*)&held = *(volatile int*)&mode;
     frozen = 1;
     unk864 = 0;
-    unk87c = 0;
+    startPending = 0;
     showStandings = 0;
-    unk828 = 0;
-    unk870 = 0;
-    unk880 = 0;
+    standingsSplit = 0;
+    syncAdjust = 0;
+    lastSentStage = 0;
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Car* car = m_players[i]->car;
         car->FUN_0048e660();
         if (!mode) {
-            m_players[i]->startSlot = m_players[i]->unk1a70;
-            m_players[i]->unk1a74 = 0;
+            m_players[i]->startSlot = m_players[i]->assignedStartSlot;
+            m_players[i]->startSlotAssigned = 0;
         }
-        car->FUN_0045cc30(&m_stage->starts[m_players[i]->startSlot], DAT_0057b980);
-        car->FUN_004654f0(0);
-        m_players[i]->FUN_004912a0();
+        car->PlaceAt(&m_stage->starts[m_players[i]->startSlot], DAT_0057b980);
+        car->SetReplayMode(0);
+        m_players[i]->ResetRaceState();
         if (!mode) {
-            m_players[i]->FUN_00491370();
+            m_players[i]->ResetStageTimes();
         }
         if (DAT_00501314 && !m_players[i]->local) {
-            m_players[i]->FUN_00491110(1, -3000);
+            m_players[i]->SetRetired(1, -3000);
         }
     }
-    unk8d0 = 0;
-    unk8d4 = 0;
+    frameDeltaCount = 0;
+    frameDeltaPos = 0;
     for (int j = 0; j < 8; j++) {
-        unk8d8[j] = 0;
+        frameDeltas[j] = 0;
     }
-    m_stage->FUN_00411260();
+    m_stage->SyncElements();
     if (m_host) {
         ClearMessages();
     }
@@ -133,34 +136,34 @@ void NetRace::Slot4(int mode)
 // History: analysis/history/unk_481390.md
 void NetRace::Update(int dt)
 {
-    unk8d8[unk8d4] = dt;
-    unk8d4 = (unk8d4 + 1) & 7;
-    unk8d0++;
+    frameDeltas[frameDeltaPos] = dt;
+    frameDeltaPos = (frameDeltaPos + 1) & 7;
+    frameDeltaCount++;
     int started = running;
     ServiceNetwork();
-    if (unk870) {
+    if (syncAdjust) {
         int step = dt;
-        if (abs(unk870) < dt) {
-            step = unk870;
+        if (abs(syncAdjust) < dt) {
+            step = syncAdjust;
         }
-        if (unk870 > 0) {
-            unk870 -= step;
+        if (syncAdjust > 0) {
+            syncAdjust -= step;
             dt += step;
         } else {
-            unk870 += step;
+            syncAdjust += step;
             dt -= step;
         }
     }
-    if (unk8d0 == 10 && !held) {
+    if (frameDeltaCount == 10 && !held) {
         SendState(5);
     }
-    if (*(volatile int*)&unk87c) {
-        int elapsed = timeGetTime() - unk878;
+    if (*(volatile int*)&startPending) {
+        int elapsed = timeGetTime() - startStamp;
         if (elapsed >= 4) {
             dt = elapsed - (elapsed & 3);
             running = 1;
             started = 1;
-            *(volatile int*)&unk87c = 0;
+            *(volatile int*)&startPending = 0;
         }
     }
     FUN_00481e20();
@@ -192,7 +195,7 @@ void NetRace::Update(int dt)
                     continue;
                 }
                 if (!local) {
-                    m_players[i]->FUN_004916a0(time);
+                    m_players[i]->ApplyReceivedSamples(time);
                     if (time > 1000) {
                         int age = time - m_players[i]->samples.time;
                         if (m_host && DAT_00501324 && age > DAT_004e2424[DAT_00501324]) {
@@ -213,7 +216,7 @@ void NetRace::Update(int dt)
                         }
                         m_players[i]->unk4c = lag;
                         if (lag || (m_players[i]->unk50 & localBit)) {
-                            m_players[i]->FUN_00491110(1, time);
+                            m_players[i]->SetRetired(1, time);
                         }
                     }
                 }
@@ -221,14 +224,14 @@ void NetRace::Update(int dt)
                 if (m_players[i]->unk4c == 2) {
                     continue;
                 }
-                car->FUN_0045b2c0(camera, time, dt);
+                car->BeginFrame(camera, time, dt);
                 continue;
             } else {
                 m_players[i]->unk4c = 0;
             }
-            car->FUN_0045b2c0(camera, time, dt);
+            car->BeginFrame(camera, time, dt);
         }
-        m_stage->FUN_004112a0(this);
+        m_stage->SetRace(this);
     }
     for (int done = 0; done < dt;) {
         int step = dt - done;
@@ -239,10 +242,10 @@ void NetRace::Update(int dt)
             if (Slot14(m_players[i])) {
                 Car* car = m_players[i]->car;
                 if (m_players[i] != m_localPlayer && !held) {
-                    m_players[i]->FUN_00491950(time + done);
+                    m_players[i]->InterpolateInput(time + done);
                 }
                 if (m_players[i]->unk4c != 2) {
-                    car->FUN_0045b900(step);
+                    car->Update(step);
                 }
             }
         }
@@ -251,15 +254,15 @@ void NetRace::Update(int dt)
                 Car* car = m_players[i]->car;
                 for (unsigned int j = i + 1; j < m_players.size(); j++) {
                     if (!m_players[j]->flagged && Slot14(m_players[j])) {
-                        car->FUN_00458590(m_players[j]->car);
+                        car->CollideWithCar(m_players[j]->car);
                     }
                 }
             }
         }
-        m_stage->FUN_004112e0(step);
+        m_stage->StepElements(step);
         for (i = 0; i < m_players.size(); i++) {
             if (Slot14(m_players[i])) {
-                m_players[i]->car->FUN_00458690();
+                m_players[i]->car->ApplyCarCollisions();
             }
         }
         done += step;
@@ -267,12 +270,12 @@ void NetRace::Update(int dt)
     if (dt > 0) {
         for (i = 0; i < m_players.size(); i++) {
             if (Slot14(m_players[i]) && m_players[i]->unk4c != 2) {
-                m_players[i]->car->FUN_0045b390();
+                m_players[i]->car->EndFrame();
             }
         }
     }
-    if (m_localPlayer->car->unk1f138) {
-        m_localPlayer->FUN_00491110(1, m_time);
+    if (m_localPlayer->car->ringMonotonic) {
+        m_localPlayer->SetRetired(1, m_time);
     }
     if (started) {
         if (!held) {
@@ -288,53 +291,53 @@ void NetRace::Update(int dt)
 // History: analysis/history/unk_481390.md
 void NetRace::Reset(int mode)
 {
-    unk868 = -5000;
-    unk86c = -5000;
+    lastStateSend = -5000;
+    lastExtendedSend = -5000;
     unk7a8 = 0;
     showStandings = 0;
-    unk828 = 0;
+    standingsSplit = 0;
     m_time = -3000;
-    unk874 = -4000;
+    lastClockSend = -4000;
     intro = 1;
     running = 0;
     frozen = 1;
     held = mode;
     unk864 = 0;
-    unk87c = 0;
-    unk870 = 0;
-    unk880 = 0;
+    startPending = 0;
+    syncAdjust = 0;
+    lastSentStage = 0;
     int state = (mode != 0) + 1;
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Car* car = m_players[i]->car;
-        m_players[i]->FUN_00491350();
-        car->FUN_004654f0(state);
-        car->FUN_00469e20();
+        m_players[i]->ClearRetired();
+        car->SetReplayMode(state);
+        car->ClearPartPositions();
     }
-    unk8d0 = 0;
-    unk8d4 = 0;
+    frameDeltaCount = 0;
+    frameDeltaPos = 0;
     for (int j = 0; j < 8; j++) {
-        unk8d8[j] = 0;
+        frameDeltas[j] = 0;
     }
-    m_stage->FUN_00411260();
+    m_stage->SyncElements();
     ClearMessages();
 }
 
 // FUNCTION: RALLYTROPHY 0x482010
 // Rebuilds the standings for the local player's stage: players who reached
 // it sorted by their time there, then the rest by progress.
-void NetRace::FUN_00482010()
+void NetRace::BuildStandings()
 {
-    int stage = m_localPlayer->unk1a18;
+    int stage = m_localPlayer->splitsPassed;
     int behindCount;
     Player* behind[6];
-    unk828 = stage;
+    standingsSplit = stage;
     showStandings = 1;
     behindCount = 0;
     DAT_00565490 = 0;
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
         if (player->active) {
-            if (player->unk1a18 >= stage) {
+            if (player->splitsPassed >= stage) {
                 DAT_00565494[DAT_00565490++] = player;
             } else {
                 behind[behindCount++] = player;
@@ -353,17 +356,17 @@ void NetRace::FUN_00482010()
         m_entries[count + j].player = behind[j];
     }
     if (count) {
-        int best = m_entries[0].player->unk1884[stage];
+        int best = m_entries[0].player->splitTimes[stage];
         FormatTime(best, m_entries[0].time);
         for (j = 1; j < count; j++) {
-            FormatTimeDelta(m_entries[j].player->unk1884[stage] - best, m_entries[j].time);
+            FormatTimeDelta(m_entries[j].player->splitTimes[stage] - best, m_entries[j].time);
         }
     }
     for (j = count; j < 6; j++) {
         m_entries[j].time[0] = 0;
     }
-    unk82c = count + behindCount;
-    for (j = 0; j < unk82c; j++) {
+    entryCount = count + behindCount;
+    for (j = 0; j < entryCount; j++) {
         m_entries[j].rank = j + 1;
     }
 }
@@ -433,21 +436,21 @@ void NetRace::FUN_00481e20()
         Player* player = m_players[i];
         if (Slot14(player)) {
             if (DAT_00501314 && !player->local) {
-                player->FUN_00491110(1, m_time);
+                player->SetRetired(1, m_time);
             } else if (player->flagged && (float)(m_time - player->flagTime) >= 5000.0f) {
                 Car* car = player->car;
-                if (!car->contact) {
+                if (!car->blk14e8.applied) {
                     unsigned int j;
                     for (j = 0; j < m_players.size(); j++) {
                         if (j != i && !m_players[j]->flagged) {
                             CarBody* own = car->body;
                             CarBody* other = m_players[j]->car->body;
-                            if (FUN_004ad1d0(own->box, other->box, own->axes, other->axes, own->position, other->position)) {
+                            if (FUN_004ad1d0(&own->box.x, &other->box.x, own->rot.m, other->rot.m, &own->pos.x, &other->pos.x)) {
                                 goto next;
                             }
                         }
                     }
-                    player->FUN_00491110(0, 0);
+                    player->SetRetired(0, 0);
                 }
             }
         }
@@ -463,35 +466,35 @@ int NetRace::Slot13(Player* player)
     if (player->unk30) {
         return 0;
     }
-    int lap = car->unk1f120 - 3;
+    int lap = car->checkpoint - 3;
     if (lap < 0) {
         if (DAT_00501458) {
-            lap += m_stage->unka04;
+            lap += m_stage->checkpointCount;
         } else {
             lap = 0;
         }
     }
-    player->FUN_00491110(1, m_time);
-    car->FUN_00468980(lap);
+    player->SetRetired(1, m_time);
+    car->RespawnAtIndex(lap);
     return 1;
 }
 
 // FUNCTION: RALLYTROPHY 0x481fa0
 void NetRace::Draw()
 {
-    FUN_00487200();
-    FUN_004877a0();
+    DrawBars();
+    DrawRaceTime();
     if (DAT_00501458) {
-        FUN_00487b50();
+        DrawLapCounter();
     } else {
-        FUN_00487920();
+        DrawDistance();
     }
-    FUN_00488420();
-    if (m_localPlayer->unk1a18 != unk828 || showStandings) {
-        FUN_00482010();
+    UpdateSplit();
+    if (m_localPlayer->splitsPassed != standingsSplit || showStandings) {
+        BuildStandings();
         if (showStandings) {
-            FUN_00487560();
-            FUN_00484100();
+            DrawStandings();
+            DrawPingIcons();
         }
     }
 }
@@ -503,9 +506,9 @@ int ComparePlayers1884(const void* a, const void* b)
     Player* left = *(Player**)a;
     Player* right = *(Player**)b;
     int result = 0;
-    if (right->unk1884[DAT_00564754 + 1] < left->unk1884[DAT_00564754 + 1]) {
+    if (right->splitTimes[DAT_00564754 + 1] < left->splitTimes[DAT_00564754 + 1]) {
         result = 1;
-    } else if (left->unk1884[DAT_00564754 + 1] < right->unk1884[DAT_00564754 + 1]) {
+    } else if (left->splitTimes[DAT_00564754 + 1] < right->splitTimes[DAT_00564754 + 1]) {
         result = -1;
     }
     return result;
@@ -516,25 +519,25 @@ int ComparePlayersStanding(const void* a, const void* b)
 {
     Player* left = *(Player**)a;
     Player* right = *(Player**)b;
-    if (right->unk1a1c < left->unk1a1c) {
+    if (right->laps < left->laps) {
         return -1;
     }
-    if (left->unk1a1c < right->unk1a1c) {
+    if (left->laps < right->laps) {
         return 1;
     }
-    if (right->unk1a18 < left->unk1a18) {
+    if (right->splitsPassed < left->splitsPassed) {
         return -1;
     }
-    if (left->unk1a18 < right->unk1a18) {
+    if (left->splitsPassed < right->splitsPassed) {
         return 1;
     }
     Car* rightCar = right->car;
     Car* leftCar = left->car;
     if (leftCar && rightCar) {
-        if (rightCar->unk1f120 < leftCar->unk1f120) {
+        if (rightCar->checkpoint < leftCar->checkpoint) {
             return -1;
         }
-        if (leftCar->unk1f120 < rightCar->unk1f120) {
+        if (leftCar->checkpoint < rightCar->checkpoint) {
             return 1;
         }
     }
@@ -576,7 +579,7 @@ int NetRace::IsJoined()
 }
 
 // FUNCTION: RALLYTROPHY 0x482510
-void NetRace::FUN_00482510()
+void NetRace::CloseLobbyAndSendGrid()
 {
     if (m_host) {
         DAT_0056b0b8->m_connected = 0;
@@ -592,7 +595,7 @@ bool NetRace::Slot7()
     int stages = m_stage->stageCount;
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
-        if (player->active && player->unk1a50 != stages) {
+        if (player->active && player->resultCount != stages) {
             result = false;
             break;
         }
@@ -710,6 +713,30 @@ int NetRace::GetLatency(Player* player)
     return latency;
 }
 
+// Orders the Player* array of the net grid by total stage time, then by name.
+#include "unk_481390.h"
+#include <string.h>
+
+// FUNCTION: RALLYTROPHY 0x482850
+int ComparePlayersTotal(const void* a, const void* b)
+{
+    Player* left = *(Player**)a;
+    Player* right = *(Player**)b;
+    int leftTotal = 0;
+    int rightTotal = 0;
+    for (int i = 0; i < left->resultCount; i++) {
+        leftTotal += left->results[i];
+        rightTotal += right->results[i];
+    }
+    if (leftTotal > rightTotal) {
+        return 1;
+    }
+    if (leftTotal < rightTotal) {
+        return -1;
+    }
+    return strcmp(left->name, right->name);
+}
+
 // FUNCTION: RALLYTROPHY 0x4828d0
 void NetRace::SetUnk850(int value)
 {
@@ -754,11 +781,11 @@ void NetRace::RemovePlayer(Player* player)
 // FUNCTION: RALLYTROPHY 0x482a40
 void NetRace::AddUnk8c0(int value)
 {
-    unk8c0.push_back(value);
+    removeQueue.push_back(value);
 }
 
 // FUNCTION: RALLYTROPHY 0x482bf0
-void NetRace::FUN_00482bf0(Player* player)
+void NetRace::FlagAuthFailure(Player* player)
 {
     Lock();
     for (unsigned int i = 0; i < m_players.size(); i++) {
@@ -775,7 +802,7 @@ void NetRace::SetHost(Player* player)
 {
     Lock();
     m_hostPlayer = player;
-    player->unk34 = 1;
+    player->isHost = 1;
     if (player == m_localPlayer) {
         m_host = 1;
         unk85c = 1;
@@ -798,7 +825,7 @@ void NetRace::OnReceive(Player* sender, const BYTE* data, DWORD size)
                 length = OnMessage(data, size);
                 break;
             case 1:
-                length = sender->FUN_00491490(data, size);
+                length = sender->HandleMessage(data, size);
                 break;
             }
             size -= length;
@@ -827,7 +854,7 @@ int NetRace::OnMessage(const BYTE* data, int size)
                 player->unk17ec = 0;
             }
             if (player == m_hostPlayer) {
-                unk844 = state;
+                hostState = state;
             }
             if (player == m_localPlayer) {
                 unk848 = state;
@@ -844,9 +871,9 @@ int NetRace::OnMessage(const BYTE* data, int size)
         Player* player = FindPlayer(id);
         if (player) {
             player->Lock();
-            player->unk2c = data[2];
+            player->carModel = data[2];
             player->unk24 = data[3] != 0;
-            player->FUN_00490fb0((const char*)data + 9);
+            player->SetName((const char*)data + 9);
             player->unk20 = data[8];
             player->Unlock();
             unk860 = 1;
@@ -858,11 +885,11 @@ int NetRace::OnMessage(const BYTE* data, int size)
     case 2: {
         DWORD now = timeGetTime();
         DWORD id = m_localPlayer->id;
-        unk878 = now;
-        unk87c = 1;
+        startStamp = now;
+        startPending = 1;
         for (int i = 0; i < data[2]; i++) {
             if (((DWORD*)(data + 3))[i] == id) {
-                unk878 = ((WORD*)(data + 0x1b))[i] + now;
+                startStamp = ((WORD*)(data + 0x1b))[i] + now;
                 break;
             }
         }
@@ -876,8 +903,8 @@ int NetRace::OnMessage(const BYTE* data, int size)
         Player* player = FindPlayer(id);
         if (player) {
             player->Lock();
-            player->unk1a70 = value;
-            player->unk1a74 = 1;
+            player->assignedStartSlot = value;
+            player->startSlotAssigned = 1;
             player->Unlock();
         }
         Unlock();
@@ -886,7 +913,7 @@ int NetRace::OnMessage(const BYTE* data, int size)
     }
     case 4:
         DEBUG_LOG("-RTNET_HCMD_SYNC: %i", *(short*)(data + 2));
-        unk870 = *(short*)(data + 2);
+        syncAdjust = *(short*)(data + 2);
         length = 4;
         break;
     case 5:
@@ -905,7 +932,7 @@ int NetRace::OnMessage(const BYTE* data, int size)
         for (unsigned int i = 0; i < m_players.size(); i++) {
             if (m_players[i]->id == *(DWORD*)(data + 2)) {
                 Player* player = m_players[i];
-                strcpy(player->unk1839, (const char*)data + 6);
+                strcpy(player->chatText, (const char*)data + 6);
                 player->unk182c = 3;
                 break;
             }
@@ -957,7 +984,7 @@ void NetRace::SendPlayerInfo()
     Player* player = m_localPlayer;
     message.type = 0;
     message.sub = 1;
-    message.unk2c = player->unk2c;
+    message.unk2c = player->carModel;
     message.unk24 = player->unk24;
     message.id = player->id;
     message.unk20 = player->unk20;
@@ -977,11 +1004,11 @@ void NetRace::SendSetup(BYTE value)
     Car* car = m_localPlayer->car;
     message.type = 1;
     message.sub = 3;
-    message.setup[0] = car->unk0;
-    message.setup[1] = car->unk4;
-    message.setup[2] = car->unk8;
-    message.setup[3] = car->unkc;
-    message.setup[4] = car->unk10;
+    message.setup[0] = car->setup[0];
+    message.setup[1] = car->setup[1];
+    message.setup[2] = car->setup[2];
+    message.setup[3] = car->setup[3];
+    message.setup[4] = car->setup[4];
     message.value = value;
     buffer.size = sizeof(message);
     buffer.data = &message;
@@ -991,7 +1018,7 @@ void NetRace::SendSetup(BYTE value)
 // FUNCTION: RALLYTROPHY 0x4831b0
 int NetRace::GetUnk844()
 {
-    return unk844;
+    return hostState;
 }
 
 // FUNCTION: RALLYTROPHY 0x4831c0
@@ -1009,15 +1036,15 @@ void NetRace::ServiceNetwork()
     DWORD handle;
     unsigned int i;
     if (DAT_0056b0b8) {
-        DAT_0056b0b8->FUN_00485610();
+        DAT_0056b0b8->ResendSettings();
     }
     UpdateMessages();
     if (m_host) {
-        if (unk8c0.size() > 0) {
-            for (i = 0; i < unk8c0.size(); i++) {
-                RemovePlayer((Player*)unk8c0[i]);
+        if (removeQueue.size() > 0) {
+            for (i = 0; i < removeQueue.size(); i++) {
+                RemovePlayer((Player*)removeQueue[i]);
             }
-            unk8c0.Resize(0);
+            removeQueue.Resize(0);
         }
     }
     if (unk850) {
@@ -1047,7 +1074,7 @@ void NetRace::ServiceNetwork()
         message.type = 0;
         Lock();
         Player* local = m_localPlayer;
-        gcd_compute_response(FUN_004a1820(), (const char*)&local->unk1830, message.text);
+        gcd_compute_response(GetProductKey(), (const char*)&local->unk1830, message.text);
         buffer.size = sizeof(message);
         buffer.data = &message;
         IDirectPlay8Peer* peer = DAT_0056b0b8->m_peer; // fakematch: one-use local, m_peer load after the buffer setup as in the original
@@ -1085,13 +1112,13 @@ void NetRace::ServiceNetwork()
                 size = 0x100;
                 text.wide[0] = 0;
                 text.ansi[0] = 0;
-                if (!player->local || !player->unk34) {
+                if (!player->local || !player->isHost) {
                     HRESULT hr = peer->GetPeerAddress(player->id, &address, 0);
                     if (hr < 0) {
                         DEBUG_LOG("error: %s", DXErrorString(hr));
                     } else if (address) {
                         address->GetComponentByName(L"hostname", text.wide, &size, &type);
-                        FUN_004b7730(text.ansi, text.wide, -1);
+                        CopyWideToAnsi(text.ansi, text.wide, -1);
                         address->Release();
                     }
                 } else {
@@ -1104,7 +1131,7 @@ void NetRace::ServiceNetwork()
                         if (peer->GetLocalHostAddresses(addresses, &count, 0) >= 0) {
                             address = addresses[0];
                             address->GetComponentByName(L"hostname", text.wide, &size, &type);
-                            FUN_004b7730(text.ansi, text.wide, -1);
+                            CopyWideToAnsi(text.ansi, text.wide, -1);
                             for (DWORD j = 0; j < count; j++) {
                                 addresses[j]->Release();
                             }
@@ -1114,7 +1141,7 @@ void NetRace::ServiceNetwork()
                     }
                 }
                 unsigned long address_ = inet_addr(text.ansi);
-                gcd_authenticate_user(player->id, address_, (const char*)&player->unk1830, player->unk1839, ServiceCallback, player);
+                gcd_authenticate_user(player->id, address_, (const char*)&player->unk1830, player->chatText, ServiceCallback, player);
             } else if (flags & 8) {
                 IDirectPlay8Peer* peer = DAT_0056b0b8->m_peer;
                 player->unk182c = 0;
@@ -1138,7 +1165,7 @@ void NetRace::ServiceNetwork()
             for (i = 0; (int)i < count; i++) {
                 messages[i].type = 0;
                 messages[i].sub = 1;
-                int c = m_players[i]->unk2c; // fakematch: int temps keep the original's dword loads of the int Player fields
+                int c = m_players[i]->carModel; // fakematch: int temps keep the original's dword loads of the int Player fields
                 messages[i].unk2c = c;
                 int d = m_players[i]->unk24;
                 messages[i].unk24 = d;
@@ -1168,11 +1195,11 @@ void NetRace::ServiceNetwork()
             buffer.data = messages;
             peer->SendTo(0, &buffer, 1, 0, 0, &handle, 0x28);
         }
-        if (running && m_time - unk874 > 2000) {
-            unk874 = m_time;
+        if (running && m_time - lastClockSend > 2000) {
+            lastClockSend = m_time;
             int sum = 0;
             for (int k = 0; k < 8; k++) {
-                sum += unk8d8[k];
+                sum += frameDeltas[k];
             }
             sum >>= 3;
             MsgClock message;
@@ -1184,9 +1211,9 @@ void NetRace::ServiceNetwork()
             int count = m_players.size();
             for (i = 0; (int)i < count; i++) {
                 Player* player = m_players[i];
-                if (!player->unk34) {
-                    int offset = player->unk181c;
-                    int other = player->unk1820;
+                if (!player->isHost) {
+                    int offset = player->hostClockOffset;
+                    int other = player->reportedClockOffset;
                     int delta = abs(offset) - sum;
                     if (delta > 0) {
                         if (offset < 0) {
@@ -1233,7 +1260,7 @@ void ServiceCallback(int, int status, const char*, void* instance)
 {
     Player* player = (Player*)instance;
     if (!status) {
-        DAT_00501450->FUN_00482bf0(player);
+        DAT_00501450->FlagAuthFailure(player);
     }
 }
 
@@ -1245,19 +1272,19 @@ void NetRace::SendUpdate()
     Player* local = m_localPlayer;
     BufferDesc buffer;
     DWORD handle;
-    int stage = local->unk1a18;
-    if (stage != unk880) {
-        MsgStage message(stage - 1, local->unk1884[stage], local->unk1a20);
-        unk880 = stage;
+    int stage = local->splitsPassed;
+    if (stage != lastSentStage) {
+        MsgStage message(stage - 1, local->splitTimes[stage], local->unk1a20);
+        lastSentStage = stage;
         buffer.size = sizeof(message);
         buffer.data = &message;
         DAT_0056b0b8->m_peer->SendTo(0, &buffer, 1, 0, 0, &handle, 0x28);
     }
     int now = m_time;
-    if (now - unk868 > 100) {
+    if (now - lastStateSend > 100) {
         IDirectPlay8Peer* peer = DAT_0056b0b8->m_peer;
         MsgCarState message;
-        unk868 = now;
+        lastStateSend = now;
         Car* car = local->car;
         message.type = 1;
         message.sub = 0;
@@ -1273,10 +1300,10 @@ void NetRace::SendUpdate()
         }
         buffer.data = &message;
         buffer.size = 0x5e;
-        if (now - unk86c > 1000) {
+        if (now - lastExtendedSend > 1000) {
             message.extended = 1;
             message.unk5f = 1;
-            unk86c = now;
+            lastExtendedSend = now;
             buffer.size = sizeof(message);
             car->GetState2(&message.state2);
             message.state2.time = now;
@@ -1285,9 +1312,9 @@ void NetRace::SendUpdate()
             } else {
                 int sum = 0;
                 for (int j = 0; j < 8; j++) {
-                    sum += unk8d8[j];
+                    sum += frameDeltas[j];
                 }
-                int offset = m_hostPlayer->unk181c;
+                int offset = m_hostPlayer->hostClockOffset;
                 int delta = abs(offset) - (sum >> 3);
                 if (delta < 0) {
                     delta = 0;
@@ -1375,7 +1402,7 @@ void NetRace::SendStartTimes()
 int NetRace::Slot14(Player* player)
 {
     int result = player->active;
-    if (!result && held && player->car && player->car->unk1bef4 >= m_time) {
+    if (!result && held && player->car && player->car->recorder.lastTime >= m_time) {
         result = 1;
     }
     return result;
@@ -1408,7 +1435,7 @@ void NetRace::UpdateMessages()
                 Player* player = m_removed[i];
                 if (!player->unk1828) {
                     NetMessage* message = &m_messages[m_nextMessage];
-                    sprintf(message->text, "%s: %s", player->name, FUN_00405380(0x135));
+                    sprintf(message->text, "%s: %s", player->name, GetText(0x135));
                     message->time = m_time;
                     message->active = 1;
                     player->unk1828 = 1;
@@ -1422,7 +1449,7 @@ void NetRace::UpdateMessages()
         if (unk854) {
             unk854 = 0;
             NetMessage* message = &m_messages[m_nextMessage];
-            sprintf(message->text, "%s: %s", m_hostPlayer->name, FUN_00405380(0x123));
+            sprintf(message->text, "%s: %s", m_hostPlayer->name, GetText(0x123));
             message->time = m_time;
             message->active = 1;
             if (++m_nextMessage >= 4) {
@@ -1438,11 +1465,11 @@ void NetRace::UpdateMessages()
 }
 
 // FUNCTION: RALLYTROPHY 0x484100
-void NetRace::FUN_00484100()
+void NetRace::DrawPingIcons()
 {
     float y = DAT_0056aeac * 12.0f;
     float step = DAT_0056aeac * 20.0f;
-    for (int i = 0; i < unk82c; i++) {
+    for (int i = 0; i < entryCount; i++) {
         DrawEntry(DAT_0056aea8 * 5.0f, y, 2 - m_entries[i].player->ping);
         y += step;
     }

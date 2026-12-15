@@ -3,11 +3,24 @@
 // Work groups: A (lifecycle, Setup, Run, BuildRects: prefix A_), B (RefreshSlots, DrawCaret, Draw), C (Frame: prefix C_),
 // D (DrawField: prefix SMD_).
 #include <string>
+#include <stddef.h>
+#include "nullstr.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "unk_450ee0.h"
+#include "unk_445e80.h"
+#include "unk_43f9e0.h"
+#include "unk_439170.h"
+#include "unk_43c590.h"
+#include "unk_43a390.h"
+#include "unk_43d770.h"
 #include "unk_44ea60.h"
+#include "unk_44b930.h"
+#include "unk_441370.h"
+#include "unk_45e480.h"
+#include "hud_prims.h"
+#include "unk_4303e0.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -35,13 +48,14 @@ static const float A_TITLEY = 142.0f;    // Slot3 header text y
 static const float DF_RIGHT = 908.0f;    // right-aligned record text x
 static const float A_PITCH = 42.0f;      // row pitch
 static const float A_BACKY = 610.0f;     // back text y
+static const float A_TITLEX = 54.0f;     // Slot3 header text x (its own constant at 0x4e19dc)
 static const float A_COLX = 485.0f;      // slot column x
 static const float A_ROWY = 260.0f;      // slot rows y
-static const float A_MARGIN = 20.0f;     // rect margin above the title row
-static const float A_TITLEW = 420.0f;
-static const float A_BACKW = 200.0f;
-static const float A_SLOTW = 430.0f;
-static const float A_BACKMARGIN = 10.0f;
+// A_MARGIN (20.0f) is the pooled literal 0x4e1654 in the original: written as the literal (iteration 188).
+// A_TITLEW (420.0f) is the pooled literal 0x4e16a0 in the original: written as the literal (iteration 188).
+// A_BACKW (200.0f) is the pooled literal 0x4e1648 in the original: written as the literal (iteration 187).
+// A_SLOTW (430.0f) is the pooled literal 0x4e169c in the original: written as the literal (iteration 188).
+// A_BACKMARGIN (10.0f) is the pooled literal 0x4e1330 in the original: written as the literal (iteration 188).
 
 // FUNCTION: RALLYTROPHY 0x44ea60
 SlotMenu::SlotMenu()
@@ -72,11 +86,11 @@ void SlotMenu::Setup(MenuGame* game)
     m_state = 1;
     float x = A_LEFT * DAT_0056aea8;
     float y = A_TOP * DAT_0056aeac;
-    labels[0].text = FUN_00405380(0x170);
+    labels[0].text = GetText(0x170);
     labels[0].x = x;
     labels[0].y = y;
     y = A_BACKY * DAT_0056aeac;
-    labels[1].text = FUN_00405380(0x18);
+    labels[1].text = GetText(0x18);
     labels[1].x = x;
     labels[1].y = y;
     float sx = A_COLX * DAT_0056aea8;
@@ -106,10 +120,11 @@ public:
     int pending;                       // 0x5c: typed characters waiting
 };
 // The game object's confirmation dialog (0x436250), and the profile object at +0x2dcc.
-class C_Game : public MenuGame {
-public:
-    int FUN_00436250(MenuScreen* screen);
-};
+// 2026-12-15 (iteration 204): C_Game is gone: Game::FUN_00436250 (include/unk_4303e0.h); the old text follows.
+// class C_Game : public MenuGame {
+// public:
+//     int FUN_00436250(MenuScreen* screen);
+// };
 class C_Profile : public Player {
 public:
     void FUN_0044d260(int slot);
@@ -141,7 +156,7 @@ struct C_Str {
     void AssignN(const char* s, unsigned int n); // 0x404ba0
     void Assign(const std::string& x, unsigned int pos, unsigned int n); // 0x4024f0
     void Erase(unsigned int pos, unsigned int n); // 0x408de0
-    const char* CStr() const { return ptr ? ptr : ""; }
+    const char* CStr() const { return ptr ? ptr : NullStr::Get(); }
     static unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }
     // assign(x, 0, npos) expanded; the nested erase calls and _Eos stay calls
     void AssignInline(const C_Str* x)
@@ -261,7 +276,11 @@ struct C_Str {
 #define C_STR(s) ((C_Str*)&(s))
 #define C_ASSIGN(dst, src) C_STR(dst)->Assign(src, 0, std::string::npos)
 #define C_ERASE(dst) C_STR(dst)->Erase(0, std::string::npos)
-static __forceinline C_Profile* ProfileOf(void* game) { return *(C_Profile**)((BYTE*)game + 0x2dcc); }
+// File-local view of the Game object (DAT_0056b0c8) at the heap object pointer +0x2dcc (Game::save in unk_4303e0.h
+// is an untyped GameSave there; this module sees it as the profile / slot store).
+// The pointer at Game+0x2dcc (MenuGame::save, a SaveGame in the header) is the profile / slot store here.
+typedef char AssertMenuGameSave[offsetof(MenuGame, save) == 0x2dcc ? 1 : -1];
+static __forceinline C_Profile* ProfileOf(void* game) { return (C_Profile*)((MenuGame*)game)->save; }
 #define C_PROFILE ProfileOf(m_game)
 
 // NONMATCHING: RALLYTROPHY 0x44ed90
@@ -298,7 +317,7 @@ int SlotMenu::Frame()
     ((C_Device*)DAT_0056b0ac)->busy = 1;
     DAT_0056b0ac->vf09();
     int wait = 0;
-    while (FUN_004b69f0(wait) && !done) {
+    while (PumpMessages(wait) && !done) {
         int hit;
         m_game->Update();
         mouse = *(HudPoint*)&DAT_0057ba00;
@@ -349,13 +368,13 @@ int SlotMenu::Frame()
                     if (labels[m_selected].text.length() > 0) {
                         int ok = 0;
                         if (records[m_selected - 2].kind > 0) {
-                            ok = ((C_Game*)m_game)->FUN_00436250(this);
+                            ok = ((Game*)m_game)->FUN_00436250(this);
                         } else {
                             ok = 1;
                         }
                         if (ok) {
                             strcpy(records[m_selected - 2].name, labels[m_selected].text.c_str());
-                            C_PROFILE->FUN_00490fb0(records[m_selected - 2].name);
+                            C_PROFILE->SetName(records[m_selected - 2].name);
                             C_PROFILE->FUN_0044d260(m_selected - 2);
                             RefreshSlots();
                             editing = 0;
@@ -428,7 +447,7 @@ int SlotMenu::Frame()
                     if (labels[m_selected].text.length() > 0) {
                         int ok = 0;
                         if (records[m_selected - 2].kind > 0) {
-                            ok = ((C_Game*)m_game)->FUN_00436250(this);
+                            ok = ((Game*)m_game)->FUN_00436250(this);
                         } else {
                             ok = 1;
                         }
@@ -490,6 +509,8 @@ int SlotMenu::Frame()
 }
 
 // original: FUN_0044fad0 (thiscall; creates the ten hit rectangles)
+// 2026-12-14 (iteration 187, reloccheck): right edges are width + left (the original's fld/fadd operand order); the back
+// rect uses the pooled literal 200.0 (0x4e1648), so A_BACKW is unused.
 // FUNCTION: RALLYTROPHY 0x44fad0
 void SlotMenu::BuildRects()
 {
@@ -497,21 +518,21 @@ void SlotMenu::BuildRects()
     UIRect* rect;
     A_Point a;
     HudPoint b;
-    top = A_TOP - A_MARGIN;
-    b.x = A_LEFT + A_TITLEW;
+    top = A_TOP - 20.0f;
+    b.x = 420.0f + A_LEFT;
     a.x = A_LEFT;
     a.y = top;
     b.y = A_PITCH + top;
     rect = (UIRect*)new A_Rect(a, b);
     m_items.push_back(rect);
-    b.x = A_LEFT + A_BACKW;
+    b.x = A_LEFT + 200.0f;
     a.x = A_LEFT;
-    a.y = A_BACKY - A_BACKMARGIN;
+    a.y = A_BACKY - 10.0f;
     b.y = A_BACKY + A_PITCH;
     rect = (UIRect*)new A_Rect(a, b);
     m_items.push_back(rect);
     for (int i = 0; i < 8; i++) {
-        b.x = A_COLX + A_SLOTW;
+        b.x = 430.0f + A_COLX;
         a.x = A_COLX;
         a.y = i * A_PITCH + top;
         b.y = (i + 1) * A_PITCH + top;
@@ -591,7 +612,7 @@ struct SMD_Str {
 // History: analysis/history/unk_44ea60.md
 void SlotMenu::DrawField(int k)
 {
-    TextRenderer* text = *(TextRenderer**)((BYTE*)m_game + 0x1390bc);
+    TextRenderer* text = m_game->rankText;
     std::string left;
     std::string right;
     Color color(DAT_00508c04);
@@ -600,7 +621,7 @@ void SlotMenu::DrawField(int k)
     char buf[0x20];
     char dateBuf[0x20];
     if (records[k].kind == 1) {
-        SMD_L.AssignA(FUN_00405380(0x9a));
+        SMD_L.AssignA(GetText(0x9a));
         SMD_L.AppendA(": ");
         text->color = color.value;
         text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
@@ -609,7 +630,7 @@ void SlotMenu::DrawField(int k)
     } else if (records[k].kind == 0) {
         return;
     } else {
-        SMD_L.AssignA(FUN_00405380(0x96));
+        SMD_L.AssignA(GetText(0x96));
         SMD_L.AppendA(": ");
         text->color = color.value;
         text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
@@ -620,13 +641,13 @@ void SlotMenu::DrawField(int k)
     }
     y = DAT_0056aeac * 18.0f + y;
     x = DAT_0056aea8 * 485.0f;
-    SMD_L.AssignA(FUN_00405380(0x9f));
+    SMD_L.AssignA(GetText(0x9f));
     SMD_L.AppendA(": ");
     text->color = color.value;
     text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
-    SMD_L.AssignB(FUN_00405380(0xb4 + records[k].index));
+    SMD_L.AssignB(GetText(0xb4 + records[k].index));
     SMD_L.AppendA(" ");
-    SMD_L.AppendA(FUN_00405380(0x1b));
+    SMD_L.AppendA(GetText(0x1b));
     SMD_L.AppendA(" ");
     int v = records[k].value;
     if (DAT_00501458) {
@@ -639,7 +660,7 @@ void SlotMenu::DrawField(int k)
     if (records[k].kind == 1) {
         y = DAT_0056aeac * 18.0f + y;
         x = DAT_0056aea8 * 485.0f;
-        SMD_L.AssignB(FUN_00405380(0xa0));
+        SMD_L.AssignB(GetText(0xa0));
         SMD_L.AppendA(": ");
         text->color = color.value;
         text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
@@ -653,7 +674,7 @@ void SlotMenu::DrawField(int k)
         text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
         y = DAT_0056aeac * 18.0f + y;
         x = DAT_0056aea8 * 485.0f;
-        SMD_L.AssignC(FUN_00405380(0xa1));
+        SMD_L.AssignC(GetText(0xa1));
         SMD_L.AppendD(": ");
         text->color = color.value;
         text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
@@ -668,7 +689,7 @@ void SlotMenu::DrawField(int k)
     }
     y = DAT_0056aeac * 18.0f + y;
     x = DAT_0056aea8 * 485.0f;
-    SMD_L.AssignC(FUN_00405380(0x171));
+    SMD_L.AssignC(GetText(0x171));
     SMD_L.AppendC(": ");
     text->color = color.value;
     text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
@@ -685,11 +706,11 @@ void SlotMenu::DrawField(int k)
 void SlotMenu::RefreshSlots()
 {
     for (int i = 0; i < 8; i++) {
-        (*(SlotStore**)((BYTE*)m_game + 0x2dcc))->GetSlotInfo(i, &records[i]);
+        ((SlotStore*)m_game->save)->GetSlotInfo(i, &records[i]);
         if (records[i].kind) {
             labels[i + 2].text = records[i].name;
         } else {
-            labels[i + 2].text = FUN_00405380(0x27);
+            labels[i + 2].text = GetText(0x27);
         }
     }
 }
@@ -698,7 +719,7 @@ void SlotMenu::RefreshSlots()
 // original: FUN_00450a70 (thiscall that never reads this; the by-value Color parameter gives EH state 0)
 void SlotMenu::DrawCaret(RenderDevice* device, float x, float y, Color color)
 {
-    void* material = DAT_0056b0c8->FUN_00432a00();
+    void* material = DAT_0056b0c8->GetMenuItems();
     HudPoint uv[4];
     HudPoint pos[4];
     uv[0].x = uv[3].x = 0.25f;
@@ -715,6 +736,7 @@ void SlotMenu::DrawCaret(RenderDevice* device, float x, float y, Color color)
     ((RaceDeviceSlots*)device)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }
 
+// 2026-12-14 (iteration 187, reloccheck): the title x is its own 54.0 constant (A_TITLEX, 0x4e19dc), not A_LEFT.
 // FUNCTION: RALLYTROPHY 0x450be0
 // original: FUN_00450be0 (vtable slot 3, Draw)
 // The caret's skip is `goto next` (label at body end), not `continue`: keeps i in ebp; caret uses the `ly` local.
@@ -731,10 +753,10 @@ void SlotMenu::Slot3(int skipPresent)
         text->SetColorObj(Color(DAT_00508bfc));
         text->scaleX = DAT_0056aea8 * 2.0f;
         text->scaleY = DAT_0056aeac * 2.0f;
-        text->Print(DAT_0056b0ac, A_LEFT * DAT_0056aea8, A_TITLEY * DAT_0056aeac, FUN_00405380(0x16f), 0, 1.0f, 1.0f);
+        text->Print(DAT_0056b0ac, A_TITLEX * DAT_0056aea8, A_TITLEY * DAT_0056aeac, GetText(0x16f), 0, 1.0f, 1.0f);
         text->SetScale(DAT_0056aea8, DAT_0056aeac);
-        game->FUN_00435de0(480.0f, 240.0f);
-        game->FUN_00435f50(480.0f, 590.0f);
+        game->DrawLineBox(480.0f, 240.0f);
+        game->DrawLineLoadSave(480.0f, 590.0f);
         for (int i = 0; i < 10; i++) {
             int sel = m_selected;
             int selected = (i == sel);
@@ -767,7 +789,7 @@ void SlotMenu::Slot3(int skipPresent)
         if (m_selected > 1) {
             DrawField(m_selected - 2);
         }
-        ((MenuGame*)DAT_0056b0c8)->FUN_00435b60(1, 1, 1, 1, 1, -1.0f);
+        ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, 1, 1, 1, 1, -1.0f);
         DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
         DAT_0056b0ac->EndScene();
         if (skipPresent != 1) {

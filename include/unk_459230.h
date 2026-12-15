@@ -87,9 +87,9 @@ struct EnvBody {
     float rows[12];                    // 0x20: matrix rows (stride 0x10)
     BYTE unk50[0xa0 - 0x50];
     Vec3 center;                       // 0xa0
-    float unkac;                       // 0xac
-    float unkb0;                       // 0xb0
-    float unkb4;                       // 0xb4
+    float boxBx;                       // 0xac
+    float boxBy;                       // 0xb0
+    float boxBz;                       // 0xb4
 };
 
 // The render-target object at Car+0x1bce4: its cursor at +0x50 (0 = not started).
@@ -144,6 +144,11 @@ public:
     void Concat(const EnvBlock& other);  // 0x4b55e0
 };
 
-Vec3* FUN_004203e0(Vec3* result, const EnvVec& a, const EnvVec& b); // cross product a x b (cdecl; returns its first argument)
+// 2026-12-15 (iteration 207): CrossProduct is the one in include/cross_product.h; this EnvVec view of it
+// (Vec3* CrossProduct(Vec3* result, const EnvVec& a, const EnvVec& b), cdecl, returns its first argument) is gone.
+#include "cross_product.h"
+#if 0 // 2026-12-15 (iteration 207): superseded, kept for its comment
+Vec3* CrossProduct(Vec3* result, const EnvVec& a, const EnvVec& b); // cross product a x b (cdecl; returns its first argument)
+#endif
 
 #endif

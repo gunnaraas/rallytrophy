@@ -1,4 +1,5 @@
 // Wheel (0x46c2c0-0x46d6ef, vtable 0x4e1ee8): one tyre of a Car. Map: analysis/range-46a8a0.md section 4.
+#include "unk_45e480.h"
 #include "unk_481390.h"
 #include "x87_xform.h"
 #include "x87_cross.h"
@@ -25,8 +26,8 @@ struct WheelCar {
 // Only UpdateForces (0x46c790) and the Pacejka helper (0x46d590) are written here; the other functions of the file
 // live in the same source in the original (address order).
 typedef char AssertWheelLoad[offsetof(Wheel, load) == 0x2ac ? 1 : -1];
-typedef char AssertWheelF32c[offsetof(Wheel, share) == 0x32c ? 1 : -1];
-typedef char AssertWheelF264[offsetof(Wheel, unk264) == 0x264 ? 1 : -1];
+typedef char AssertWheelF32c[offsetof(Wheel, driveShare) == 0x32c ? 1 : -1];
+typedef char AssertWheelF264[offsetof(Wheel, tireRadius) == 0x264 ? 1 : -1];
 typedef char AssertWheelF28c[offsetof(Wheel, slipB) == 0x28c ? 1 : -1];
 typedef char AssertBodyCentre[offsetof(WheelBody, centre) == 0x224 ? 1 : -1];
 typedef char AssertBodyTorque[offsetof(WheelBody, torque) == 0x1f0 ? 1 : -1];
@@ -37,6 +38,7 @@ static const float kMinLoad = 0.01f;   // 0x4e1edc
 static float Pacejka(float x, float B, float C, float D, float E);
 // x87 transform of the vector *point by the 3x3 part of *matrix (row vectors) plus *trans, written to *result; the
 // original is hand-written assembler whose pointer operands live in stack locals.
+// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define WHEEL_XFORM_ADD() \
     __asm mov ecx, point \
     __asm mov edx, matrix \
@@ -79,6 +81,7 @@ static float Pacejka(float x, float B, float C, float D, float E);
     __asm fstp dword ptr [eax+8] \
     __asm fstp dword ptr [eax+4]
 // The same without a translation, outputs stored x, y, z.
+// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define WHEEL_XFORM() \
     __asm mov ecx, point \
     __asm mov edx, matrix \
@@ -137,7 +140,7 @@ Wheel::Wheel()
     tire.flags = 0x7f;
     {
         unsigned int n = strlen("tire null obj");
-        NameString& nm = Name();
+        WheelNameString& nm = Name();
         if (nm.Grow(n, true)) {
             char* d = nm.ptr;
             memcpy(d, "tire null obj", n);
@@ -146,17 +149,17 @@ Wheel::Wheel()
         }
     }
     unk8 = 0;
-    unk31c = unk318 = 0.0004f;
-    unk320 = 1.5f;
-    unk324 = 2.0f;
-    unk328 = 0;
+    invFfCenteringLoad = invFfFrictionLoad = 0.0004f;
+    ffFrictionOffset = 1.5f;
+    ffCenteringOffset = 2.0f;
+    friction = 0;
     Reset();
     SetVector(normal, 0, 1.0f, 0);
     touching = 0;
     active = 0;
     ClearVector(forceA);
     surface = 0;
-    unk2a0 = 0;
+    brakeDamage = 0;
     steer = 0;
     radius = 0.3f;
 }
@@ -216,9 +219,9 @@ void Wheel::Reset()
     load = 0;
     angle = 0;
     active = 0;
-    unk2e4 = 0;
+    gripForce = 0;
     params.z = 0;
-    share = 1.0f;
+    driveShare = 1.0f;
     normal.x = 0;
     normal.y = 1.0f;
     normal.z = 0;
@@ -226,13 +229,13 @@ void Wheel::Reset()
     unk30c = 0;
     unk310 = 0;
     unk314 = 0;
-    unk2f4 = 0;
-    unk2f8 = 0;
-    unk2f0 = 0;
+    latSlipState = 0;
+    lonSlipState = 0;
+    lastLonVel = 0;
     value = 0;
-    unk2fc = 0;
-    unk304 = 0;
-    unk308 = 0;
+    slipAngle = 0;
+    lonSlipSpeed = 0;
+    latSlipSpeed = 0;
     params.x = 0.005f;
     params.y = 2.0f;
 }
@@ -263,14 +266,16 @@ static inline void WheelAddTorque(float* t, const Vec3& v) { float x = t[0]; t[0
 // Merge review 2026-12-13: the one-use FloatBits/BodyMass/BodyInvMass/WheelUnk26c helpers are steering and were not merged; the load getter became the member Wheel::Load() (all 11 reads). Merged: 250 -> 179 lines (3510 -> 3536 bytes); the agent's full form was 160.
 // 2026-12-14 (iteration 149, rung 3b, ~12 compiles): lon length as `lx2 = x*x; lonLen2 = y*y + z*z + lx2` in one expression (sqrt argument spelling has no effect): 3536 -> 3524 bytes (orig 3573), 2853 -> 2826 differing, insdiff --norm 179 -> 176 lines (373 -> 370 raw). Not kept (steering): double zv/yv for the compare (3548 bytes, 2795 differing, 373 lines), also in the sqrt/scale (3541, 2775, 376); lat length as one expression (373 lines). Left: lon.z/lon.y held in x87 straight from the call result, ld copy store at the load test, u/spin hunks.
 // Merge review 2026-12-14 (iteration 149): NOT merged. Folding the lonLen2 assignment chain into one expression moves the size away from the original (3536 -> 3524 vs 3573) for 3 fewer lines.
+// 2026-12-14 (iteration 158, rung 3b, ~42 compiles): size gap -37 -> -20: double locals for the lon components the original keeps on the FPU (`double zz = lon.z; double yy = lon.y; double xx = lon.x`, used in the lonLen2 compare only; the sqrt/normalise keep float reads), and `matrix = body->rotation;` repeated before the forward-axis WHEEL_XFORM (the original re-stores its matrix home for each block): 3536 -> 3553 bytes (orig 3573), 2853 -> 2589 differing, insdiff --norm 179 -> 169 lines. No further XFORM blocks in the original (its 4 x87 blocks are the 3 macro uses + X87Xform). Not kept: double f4 for unk2f4 in the lat relax (3531, 163 lines), fabs(-lonVel) in the slip-ratio division (reproduces the re-fabs but adds an fchs: 3541), double xx also in the sqrt (3548, 2515 differing, 171), zz/yy in the sqrt/normalise (3538-3555, 170-207 lines), u-expression operand orders (canonicalised, no effect), const-ref/field-wise lon copies (EH state change). Left: z copy store before the compare (orig reads z straight from the call result), ld store at the load test, fabs(lonVel) re-reads in slip-ratio and lat relax, spin sign-test copy, u den-first order.
+// 2026-12-14 merge review: kept the per-block `matrix = body->rotation;` re-store (the original re-homes the matrix before each asm block, as the existing code already does for the second block): 3536 -> 3539, 2853 -> 2821, insdiff 179 -> 176. Dropped the one-use `double zz/yy/xx` widening copies (steering; 3553 / 2589 / 169 saved as leads/wheel_updateforces_doublecopies_3553.cpp).
 void Wheel::UpdateForces()
 {
-    unk268 = unk264;
+    rollRadius = tireRadius;
     WheelBody* body = (WheelBody*)((Car*)car)->body;
     value = 0.0f;
-    unk2fc = 0.0f;
-    unk304 = 0.0f;
-    unk308 = 0.0f;
+    slipAngle = 0.0f;
+    lonSlipSpeed = 0.0f;
+    latSlipSpeed = 0.0f;
     int ld;
     if (active != 0 && (ld = *(const int*)&load) > *(const int*)&kMinLoad) {
         Vec3 lat, lon, contact;
@@ -291,12 +296,13 @@ void Wheel::UpdateForces()
         point = axle;
         result = (float*)&axleW;
         WHEEL_XFORM();
+        matrix = body->rotation;
         point = forward;
         result = (float*)&forwardW;
         WHEEL_XFORM();
 
         // Ground-plane directions: longitudinal = axle x normal, lateral = normal x forward.
-        lon = FUN_004203e0(axleW, normal);
+        lon = CrossProduct(axleW, normal);
         float lx2 = lon.x * lon.x; float lonLen2; lonLen2 = lon.y * lon.y; lonLen2 = lon.z * lon.z + lonLen2; lonLen2 = lonLen2 + lx2;
         if (lonLen2 < 0.0001f) {
             lon = forwardW;
@@ -306,7 +312,7 @@ void Wheel::UpdateForces()
             lon.y = inv * lon.y;
             lon.z = inv * lon.z;
         }
-        lat = FUN_004203e0(normal, forwardW);
+        lat = CrossProduct(normal, forwardW);
         float latLen2; latLen2 = lat.y * lat.y; latLen2 = lat.x * lat.x + latLen2; latLen2 = latLen2 + lat.z * lat.z;
         if (latLen2 < 0.0001f) {
             lat = *(Vec3*)up * *(const RotMatrix*)body->rotation;
@@ -329,7 +335,7 @@ void Wheel::UpdateForces()
         }
 
         // Load dependent tyre coefficients from the surface block.
-        TyreSurface* S = surface;
+        WheelTyreSurface* S = surface;
         float L = Load() * 0.001f;
         float L2 = L * L;
         float stiffLat = L2 * S->p10 + L * S->p14;
@@ -345,42 +351,42 @@ void Wheel::UpdateForces()
         float latVel; latVel = vel.x * lat.x; latVel = vel.z * lat.z + latVel; latVel = vel.y * lat.y + latVel;
         float lonVel; lonVel = vel.x * lon.x; lonVel = vel.z * lon.z + lonVel; lonVel = vel.y * lon.y + lonVel;
         slipB = latVel;
-        unk308 = latVel;
-        float wheelSpeed = spin * unk268;
+        latSlipSpeed = latVel;
+        float wheelSpeed = spin * rollRadius;
         float slipSpeed0 = wheelSpeed - lonVel;
         slipA = slipSpeed0;
 
         // Slip ratio: direct at speed, relaxed (first order) below the stiction speed.
-        float blendSpeed; blendSpeed = (float)fabs(lonVel) * DAT_0050941c; blendSpeed = blendSpeed * unk2ec; blendSpeed = blendSpeed * 2.0f;
+        float blendSpeed; blendSpeed = (float)fabs(lonVel) * DAT_0050941c; blendSpeed = blendSpeed * lonRelaxRate; blendSpeed = blendSpeed * 2.0f;
         float slipRatio;
         if (!(blendSpeed < 1.0f)) {
             slipRatio = slipSpeed0 / (float)fabs(lonVel);
-            unk2f8 = -slipRatio;
+            lonSlipState = -slipRatio;
         } else {
-            if (((*(int*)&unk2f0 ^ *(int*)&lonVel) & 0x80000000) != 0) {
-                unk2f8 = unk2f8 * -0.7f;
+            if (((*(int*)&lastLonVel ^ *(int*)&lonVel) & 0x80000000) != 0) {
+                lonSlipState = lonSlipState * -0.7f;
             }
-            float dd = ((lonVel - wheelSpeed) - (float)fabs(lonVel) * unk2f8); dd = dd * DAT_0050941c; dd = dd * unk2ec; unk2f8 = dd + unk2f8;
-            if (unk2f8 > 10.0f) {
-                unk2f8 = 10.0f;
-            } else if (unk2f8 < -10.0f) {
-                unk2f8 = -10.0f;
+            float dd = ((lonVel - wheelSpeed) - (float)fabs(lonVel) * lonSlipState); dd = dd * DAT_0050941c; dd = dd * lonRelaxRate; lonSlipState = dd + lonSlipState;
+            if (lonSlipState > 10.0f) {
+                lonSlipState = 10.0f;
+            } else if (lonSlipState < -10.0f) {
+                lonSlipState = -10.0f;
             }
-            slipRatio = -unk2f8;
+            slipRatio = -lonSlipState;
         }
         value = slipRatio;
-        unk2f0 = lonVel;
-        unk304 = slipSpeed0;
+        lastLonVel = lonVel;
+        lonSlipSpeed = slipSpeed0;
         float slipRatioN = slipRatio * stiffLat / (Load() * peakLon);
 
         // Lateral slip tangent, relaxed in the same way.
-        unk2f4 = (latVel - unk2f4 * (float)fabs(lonVel)) * unk2e8 * DAT_0050941c + unk2f4;
+        latSlipState = (latVel - latSlipState * (float)fabs(lonVel)) * latRelaxRate * DAT_0050941c + latSlipState;
         if (blendSpeed < 1.0f) {
-            unk2f4 = (1.0f - blendSpeed) * (float)(latVel / (fabs(lonVel) + 0.0099999997764825821)) + unk2f4 * blendSpeed; // the original's double is (double)0.01f
+            latSlipState = (1.0f - blendSpeed) * (float)(latVel / (fabs(lonVel) + 0.0099999997764825821)) + latSlipState * blendSpeed; // the original's double is (double)0.01f
         }
-        float slipTan = unk2f4;
+        float slipTan = latSlipState;
         float alpha = atanf(slipTan);
-        unk2fc = alpha;
+        slipAngle = alpha;
         float latSlipN = slipTan * invLoad * peakLat;
 
         float t = camber * (invLoad * stiffLon);
@@ -404,7 +410,7 @@ void Wheel::UpdateForces()
 
         // Combined slip, friction circle.
         float comb = sqrtf(latSlip * latSlip + slipRatioN * slipRatioN);
-        unk294 = comb;
+        combinedSlip = comb;
         float blend;
         if (comb > 6.2831855f) {
             blend = 1.0f;
@@ -428,7 +434,7 @@ void Wheel::UpdateForces()
             latN = -latN;
         }
         float lonForce = Load() * lonN * peakLon;
-        float latForce = Load() * latN * peakLat2 + unk26c * fy;
+        float latForce = Load() * latN * peakLat2 + invRadius * fy;
 
         // Weakens the rolling resistance terms for large slip angles.
         float limit = params.x * 1.5707964f;
@@ -439,8 +445,8 @@ void Wheel::UpdateForces()
             u = u * u;
             unk310 = 1.0f - u;
         }
-        unk310 = (Load() * unk31c) * unk310 * peakLat2;
-        unk314 = unk328 * unk318 * Load() * peakLon;
+        unk310 = (Load() * invFfCenteringLoad) * unk310 * peakLat2;
+        unk314 = friction * invFfFrictionLoad * Load() * peakLon;
         torqueB.z = (float)fabs(sinf(alpha) * latForce) * S->alignScale;
         if ((*(int*)&spin & 0x80000000) != 0) {
             torqueB.z = -torqueB.z;
@@ -468,7 +474,7 @@ void Wheel::UpdateForces()
                 }
                 Vec3 r, axis, tmp;
                 r = contact - *(Vec3*)body->centre;
-                axis = FUN_004203e0(r, dir);
+                axis = CrossProduct(r, dir);
                 X87Xform((float*)&tmp, (const float*)&axis, body->inertia);
                 X87Cross((float*)&axis, (const float*)&tmp, (const float*)&r);
                 float effInv = body->invMass + (axis.z * dir.z + axis.y * dir.y + axis.x * dir.x);
@@ -499,12 +505,12 @@ void Wheel::UpdateForces()
         arm.x = contact.x - body->centre[0];
         arm.y = contact.y - body->centre[1];
         arm.z = contact.z - body->centre[2];
-        WheelAddTorque(body->torque, FUN_004203e0(F, arm));
-        unk2e4 = Load() * S->grip;
+        WheelAddTorque(body->torque, CrossProduct(F, arm));
+        gripForce = Load() * S->grip;
     } else {
-        unk2f4 = unk2f8 = unk314 = unk310 = unk30c = params.z = torqueB.x = torqueB.y = torqueB.z = unk2e4 = forceA.x = forceA.y = forceA.z = 0.0f;
+        latSlipState = lonSlipState = unk314 = unk310 = unk30c = params.z = torqueB.x = torqueB.y = torqueB.z = gripForce = forceA.x = forceA.y = forceA.z = 0.0f;
     }
-    torqueB.z = (steer * 0.98100006580352783f + 0.0098100006580352783f) * (spin * unk278 * unk264) + torqueB.z; // the original's floats are 1 ulp above 0.981f / 0.00981f
+    torqueB.z = (steer * 0.98100006580352783f + 0.0098100006580352783f) * (spin * tireMass * tireRadius) + torqueB.z; // the original's floats are 1 ulp above 0.981f / 0.00981f
 }
 
 // FUNCTION: RALLYTROPHY 0x46d590
@@ -528,15 +534,15 @@ void Wheel::IntegrateSpin(float dt)
 {
     float brakeTorque = extraTorque;
     float I = inertia;
-    float wheelTorque = (torqueB.z + forceA.z) * -unk268;
+    float wheelTorque = (torqueB.z + forceA.z) * -rollRadius;
     float driveTorque = 0.0f;
     if (touching) {
-        I += ((WheelCar*)car)->drive.GetReactionTorque() * share * 0.5f; // drivetrain load adds to the inertia
-        driveTorque = ((WheelCar*)car)->drive.GetDriveTorque() * share * 0.5f;
+        I += ((WheelCar*)car)->drive.GetReactionTorque() * driveShare * 0.5f; // drivetrain load adds to the inertia
+        driveTorque = ((WheelCar*)car)->drive.GetDriveTorque() * driveShare * 0.5f;
     }
     I = 1.0f / I;
     spin = (driveTorque + wheelTorque) * I * dt + spin;
-    float f = (unk2e4 * unk268 + brakeTorque) * I * dt;
+    float f = (gripForce * rollRadius + brakeTorque) * I * dt;
     float af = (float)fabs(f);
     float as = (float)fabs(spin);
     if (af > as)

@@ -7,7 +7,9 @@
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "unk_450ee0.h"
+#include "hud_prims.h"
 #include "unk_43d770.h"
+#include "profile_names.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,10 +19,10 @@
 // Layout constants of the constructor (the original reads each from .rdata; sums are not folded).
 static const float A1_NameX = 381.0f;      // 0x4e17f0
 static const float A1_NameXAdd = 58.0f;    // 0x4e14c4
-static const float A1_RowY = 262.0f;       // 0x4e17d8
-static const float A1_RowStep = 42.0f;     // 0x4e17dc
-static const float A1_Up = 8.0f;           // 0x4e1644
-static const float A1_LabelX = 54.0f;      // 0x4e17ec
+// A1_RowY is A3_TOP: one static serves both groups (iteration 188).
+// A1_RowStep is A3_PITCH: one static serves both groups (iteration 188).
+// A1_Up (8.0f) is the pooled literal 0x4e1644 in the original: written as the literal (iteration 188).
+// A1_LabelX is A3_X: one static serves both groups (iteration 188).
 
 
 // ---- from group draft X2 ----
@@ -30,17 +32,8 @@ extern int DAT_004f8f1c[2];            // text ids of the Continue and Back capt
 
 
 // ---- from group draft X3 ----
-struct A3_Point {
-    A3_Point() {}
-    A3_Point(const A3_Point& other);   // 0x424300
-    ~A3_Point() {}
-    float x, y;
-};
-class A3_Rect {
-public:
-    A3_Rect(A3_Point topLeft, HudPoint bottomRight); // 0x4390a0
-    int f[5];
-};
+// 2026-12-15 (iteration 203): A3_Point is HudPointOut in include/hud_prims.h.
+// 2026-12-15 (iteration 203): A3_Rect is HudRectNew in include/hud_prims.h.
 static float A3_X = 54.0f;             // 0x4e17ec: name column x
 static float A3_ARROWX = 762.0f;       // 0x4e17f4: arrow column x
 static float A3_BACKY = 610.0f;        // 0x4e17e8: Back row y
@@ -56,15 +49,7 @@ public:
     int pending;                       // 0x5c: typed characters waiting
 };
 // The mouse-warp temporary: inline constructor and empty destructor (see SME_WarpPoint in unk_445e80.cpp).
-struct A4_WarpPoint {
-    A4_WarpPoint(float px, float py)
-    {
-        x = px;
-        y = py;
-    }
-    ~A4_WarpPoint() {}
-    float x, y;
-};
+// 2026-12-15 (iteration 203): A4_WarpPoint is WarpPoint in include/hud_prims.h.
 // A view of std::string whose assign(const char*) is expanded by hand: the VC6 inline budget runs out part way through
 // Run, so the two sites differ (AssignB calls _Eos 0x402960, AssignC stores the length and terminator inline).
 struct A4_Str {
@@ -102,12 +87,14 @@ struct A4_Str {
 // Constants the original reads from .rdata as separate objects.
 static const float A4_ICONS = 64.0f;   // icon cells (the grid is 4 x 16)
 static const float A4_ONE = 1.0f;
-static const float A4_ARROW_X = 762.0f;  // 0x4e17f4
+// A4_ARROW_X is A3_ARROWX: one static serves both groups (iteration 188).
 static const float A4_TITLE_X = 54.0f;   // 0x4e17e0
 static const float A4_TITLE_Y = 142.0f;  // 0x4e17e4
 // The player profile global DAT_00501300: the six default names are 30-byte slots at +0x38 (0x501338), the six icon
 // indices follow at +0xec (0x5013ec) and the row count is the dword at +0x34. Run writes names and icons back through
 // this one array (separate externs let VC6 turn the icon copy into a rep movs).
+
+// 2026-12-15 (iteration 199): ProfileNamesView moved to include/profile_names.h (it was duplicated in unk_420490.cpp and unk_43d770.cpp).
 
 // FUNCTION: RALLYTROPHY 0x43d770
 // Copies the six default names and icon indices from the profile and lays out the "Player n:" captions and name
@@ -119,15 +106,15 @@ PlayerNameMenu::PlayerNameMenu()
     for (int i = 0; i < 6; i++) {
         name[i] = DAT_00501338[i];
         positions[i].x = (A1_NameX + A1_NameXAdd) * DAT_0056aea8;
-        positions[i].y = ((float)i * A1_RowStep + A1_RowY - A1_Up) * DAT_0056aeac;
-        labels[i].text = FUN_00405380(0x94);
+        positions[i].y = ((float)i * A3_PITCH + A3_TOP - 8.0f) * DAT_0056aeac;
+        labels[i].text = GetText(0x94);
         char number[8];
         _itoa(i + 1, number, 10);
         labels[i].text += " ";
         labels[i].text += number;
         labels[i].text += ":";
-        labels[i].x = A1_LabelX * DAT_0056aea8;
-        labels[i].y = ((float)i * A1_RowStep + A1_RowY) * DAT_0056aeac;
+        labels[i].x = A3_X * DAT_0056aea8;
+        labels[i].y = ((float)i * A3_PITCH + A3_TOP) * DAT_0056aeac;
         icon[i] = DAT_005013ec[i];
     }
 }
@@ -263,7 +250,7 @@ int PlayerNameMenu::Run()
     ((A4_Device*)DAT_0056b0ac)->busy = 1;
     DAT_0056b0ac->vf09();
     int wait = 0;
-    while (FUN_004b69f0(wait) && !done && !picked) {
+    while (PumpMessages(wait) && !done && !picked) {
         int hit;
         m_game->Update();
         if (net) {
@@ -368,7 +355,7 @@ int PlayerNameMenu::Run()
                        (m_items[m_selected]->GetBottomRight().x - m_items[m_selected]->GetTopLeft().x) * 0.5f;
             float cy = m_items[m_selected]->GetTopLeft().y +
                        (m_items[m_selected]->GetBottomRight().y - m_items[m_selected]->GetTopLeft().y) * 0.5f;
-            ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&A4_WarpPoint(cx * sx, cy * sy));
+            ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&WarpPoint(cx * sx, cy * sy));
         }
         if (DAT_0057ba20) {
             if (m_items[7]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
@@ -393,7 +380,7 @@ int PlayerNameMenu::Run()
             }
             if (horiz == 0 && !typing) {
                 hit = HitTest(mouse, 0, rowCount - 1);
-                if (hit != -1 && A4_ARROW_X * DAT_0056aea8 > mouse.x) {
+                if (hit != -1 && A3_ARROWX * DAT_0056aea8 > mouse.x) {
                     typing = 1;
                     if (editing[m_selected]) {
                         editing[m_selected] = 0;
@@ -432,11 +419,11 @@ int PlayerNameMenu::Run()
             text->SetColorObj(Color(DAT_00508bfc));
             text->scaleX = DAT_0056aea8 * 2.0f;
             text->scaleY = DAT_0056aeac * 2.0f;
-            text->Print(DAT_0056b0ac, A4_TITLE_X * DAT_0056aea8, A4_TITLE_Y * DAT_0056aeac, FUN_00405380(0x39), 0, 1.0f, 1.0f);
+            text->Print(DAT_0056b0ac, A4_TITLE_X * DAT_0056aea8, A4_TITLE_Y * DAT_0056aeac, GetText(0x39), 0, 1.0f, 1.0f);
             text->SetScale(DAT_0056aea8, DAT_0056aeac);
             DrawPlate(433.0f, 242.0f);
             int rows = rowCount + 1;
-            ((MenuGame*)DAT_0056b0c8)->FUN_00435b60(1, rows, 1, 1, 1, -1.0f);
+            ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, rows, 1, 1, 1, -1.0f);
             for (int i = 0; i < 8; i++) {
                 if (i < 6 && i >= rowCount) {
                     continue;
@@ -486,7 +473,7 @@ int PlayerNameMenu::Run()
                     }
                 }
                 HudPoint cell;
-                cell.x = A4_ARROW_X * DAT_0056aea8;
+                cell.x = A3_ARROWX * DAT_0056aea8;
                 cell.y = ly - DAT_0056aeac * 4.0f;
                 if (i < rowCount) {
                     col.value = selected ? DAT_00508c0c : DAT_00508c04;
@@ -503,10 +490,10 @@ int PlayerNameMenu::Run()
         DAT_0057ba24 = 0;
     }
     int r = m_selected;
-    FUN_00438d00();
+    DeleteItemRects();
     ((A4_Device*)DAT_0056b0ac)->busy = 0;
     for (int i = 0; i < 6; i++) {
-        memcpy((char*)DAT_00501300 + 0x38 + i * 30, name[i].c_str(), strlen(name[i].c_str()) + 1);
+        memcpy(((ProfileNamesView*)DAT_00501300)->name[i], name[i].c_str(), strlen(name[i].c_str()) + 1);
         DAT_00501300[0x3b + i] = icon[i];
     }
     nameText->SetScale(DAT_0056aea8, DAT_0056aeac);
@@ -529,7 +516,7 @@ void PlayerNameMenu::BuildRects()
     float top;
     int i;
     UIRect* rect;
-    A3_Point a;
+    HudPointOut a;
     HudPoint b;
     top = A3_TOP - 10.0f;
     for (i = 0; i < 6; i++) {
@@ -537,7 +524,7 @@ void PlayerNameMenu::BuildRects()
         a.x = A3_X;
         a.y = i * A3_PITCH + top;
         b.y = (i + 1) * A3_PITCH + top;
-        rect = (UIRect*)new A3_Rect(a, b);
+        rect = (UIRect*)new HudRectNew(a, b);
         if (i >= rowCount)
             rect->enabled = 0;
         m_items.push_back(rect);
@@ -546,20 +533,20 @@ void PlayerNameMenu::BuildRects()
     b.x = A3_X + 420.0f;
     a.y = rowCount * A3_PITCH + top;
     b.y = (rowCount + 1) * A3_PITCH + top;
-    rect = (UIRect*)new A3_Rect(a, b);
+    rect = (UIRect*)new HudRectNew(a, b);
     m_items.push_back(rect);
     b.x = A3_X + 200.0f;
     a.x = A3_X;
     a.y = A3_BACKY - 10.0f;
     b.y = A3_BACKY + 42.0f;
-    rect = (UIRect*)new A3_Rect(a, b);
+    rect = (UIRect*)new HudRectNew(a, b);
     m_items.push_back(rect);
     for (i = 0; i < rowCount; i++) {
         b.x = A3_ARROWX + 32.0f;
         a.x = A3_ARROWX;
         a.y = i * A3_PITCH + top;
         b.y = (i + 1) * A3_PITCH + top;
-        rect = (UIRect*)new A3_Rect(a, b);
+        rect = (UIRect*)new HudRectNew(a, b);
         if (i >= rowCount)
             rect->enabled = 0;
         m_items.push_back(rect);
@@ -567,7 +554,7 @@ void PlayerNameMenu::BuildRects()
         b.x = A3_ARROWX + 128.0f;
         a.y = i * A3_PITCH + top;
         b.y = (i + 1) * A3_PITCH + top;
-        rect = (UIRect*)new A3_Rect(a, b);
+        rect = (UIRect*)new HudRectNew(a, b);
         if (i >= rowCount)
             rect->enabled = 0;
         std::vector<UIRect*>& v = m_items;
@@ -580,7 +567,7 @@ void PlayerNameMenu::BuildRects()
 // original: FUN_0043f400 (thiscall that reads only this->game; the by-value Color parameter gives EH state 0)
 void PlayerNameMenu::DrawTextCursor(RenderDevice* device, float x, float y, Color color)
 {
-    void* material = ((GameView*)m_game)->FUN_00432a00();
+    void* material = ((GameView*)m_game)->GetMenuItems();
     HudPoint uv[4];
     HudPoint pos[4];
     uv[0].x = uv[3].x = 0.25f;
@@ -603,10 +590,10 @@ void PlayerNameMenu::DrawTextCursor(RenderDevice* device, float x, float y, Colo
 void PlayerNameMenu::SetupLabels()
 {
     rowCount = DAT_00501334;
-    labels[6].text = FUN_00405380(DAT_004f8f1c[0]);
+    labels[6].text = GetText(DAT_004f8f1c[0]);
     labels[6].x = DAT_0056aea8 * 54.0f;
     labels[6].y = (rowCount * 42.0f + 262.0f) * DAT_0056aeac;
-    labels[7].text = FUN_00405380(DAT_004f8f1c[1]);
+    labels[7].text = GetText(DAT_004f8f1c[1]);
     labels[7].x = DAT_0056aea8 * 54.0f;
     labels[7].y = A3_BACKY * DAT_0056aeac;
     blinkTick = timeGetTime();

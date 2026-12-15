@@ -6,6 +6,8 @@
  * unk_43c590.h, unk_43a390.h, unk_43d770.h, unk_44ea60.h, unk_44b930.h, unk_441370.h and unk_45e480.h. */
 #ifndef UNK_4303E0_H
 #define UNK_4303E0_H
+#include "unk_404100.h"
+#include "unk_44d260.h"
 
 // The embedded screens with their own modules (unk_42e930.h needs unk_44ea60.h first).
 #include "unk_427600.h"
@@ -22,25 +24,37 @@ public:
     virtual void Setup(MenuGame* game);
     virtual void Release();
     virtual void Slot3(int unused);
-    BYTE unk20[0x23c - 0x20];
+    int Run(MenuGame* game, int player, NetRace* net); // 0x421e30: -1 on back (net is 0 in the single-player front end)
+    BYTE unk20[0x124 - 0x20];
+    int selected;                      // 0x124: selected entry
+    BYTE unk128[4];
+    struct { int carClass; int value; } entries[32]; // 0x12c
+    int value;                         // 0x22c
+    BYTE unk230[0x23c - 0x230];
     int numCars;                       // 0x23c: game.ini NumberOfCars
     BYTE unk240[0x24c - 0x240];
+    int SelectedClass() { return entries[selected].carClass; }
+    int SelectedValue() { return value; }
 };
 
 // The two heap objects at Game+0x2dcc / +0x2dd0 (SaveGame / ReplayStore views elsewhere). Both have an empty
 // out-of-line ctor (folded to 0x403c90) and dtor (folded to 0x48e660).
-class GameSave {                       // 0x614 bytes
-public:
-    GameSave();                        // 0x403c90 (empty, folded)
-    ~GameSave();                       // 0x48e660 (empty, folded)
-    BYTE data[0x614];
-};
-class GameReplays {                    // 0x70 bytes
-public:
-    GameReplays();                     // 0x403c90 (empty, folded)
-    ~GameReplays();                    // 0x48e660 (empty, folded)
-    BYTE data[0x70];
-};
+// 2026-12-15 (iteration 206): GameSave is gone; the object at +0x2dcc is SaveGame (include/unk_44d260.h: SlotRecord header + career body, 0x614 bytes,
+// empty ctor 0x403c90 and dtor 0x48e660). Old text:
+// class GameSave {                       // 0x614 bytes
+// public:
+//     GameSave();                        // 0x403c90 (empty, folded)
+//     ~GameSave();                       // 0x48e660 (empty, folded)
+//     BYTE data[0x614];
+// };
+// 2026-12-15 (iteration 206): GameReplays is gone; the object at +0x2dd0 is ReplayFiles (include/unk_404100.h, same 0x70 bytes, empty ctor 0x403c90
+// and dtor 0x48e660). Old text:
+// class GameReplays {                    // 0x70 bytes
+// public:
+//     GameReplays();                     // 0x403c90 (empty, folded)
+//     ~GameReplays();                    // 0x48e660 (empty, folded)
+//     BYTE data[0x70];
+// };
 
 // One of the 32 sound-effect records at Game+0x139490, loaded from data/soundfx/3dsounds.ini (0x20 bytes). Its
 // ctor/dtor are the std::string ones (0x430700 / 0x430720 after folding).
@@ -66,33 +80,41 @@ class Game {
 public:
     Game();                            // 0x4303e0
     ~Game();                           // 0x430760
-    void FUN_004309d0();               // 0x4309d0: runs the game (menus and races)
-    void FUN_00434300();               // 0x434300: alternative entry (network)
-    void FUN_004309b0();               // 0x4309b0: save the highscore table when dirty
-    void FUN_00434e00();               // 0x434e00: read data/extras/mainmenu.ini into the button rectangles
-    void FUN_00430eb0();               // 0x430eb0: release the five TextRenderers
-    void FUN_00430f60();               // 0x430f60: build the front-end UI resources and labels (once)
-    void FUN_00430cf0();               // 0x430cf0: create the five TextRenderers
-    void FUN_00431c50();               // 0x431c50: release the UI/resource state
-    void FUN_00431f40();               // 0x431f40: create the sprites, hit rectangles and sounds
-    void FUN_00435430(HudPoint p);     // 0x435430: draw the mouse cursor
-    void FUN_004355a0(float x, float y); // 0x4355a0
-    void FUN_00435710(float x, float y); // 0x435710
-    void FUN_00435880(float x, float y); // 0x435880
-    void FUN_004359f0(float x, float y); // 0x4359f0
-    void FUN_00435b60(int a, int b, int c, int d, int e, float f); // 0x435b60
-    void FUN_00435ca0(int a, int b, int c, int d, int e, float f); // 0x435ca0
+    void Run();               // 0x4309d0: runs the game (menus and races)
+    void RunNetworkGame();               // 0x434300: alternative entry (network)
+    void SaveHighscores();               // 0x4309b0: save the highscore table when dirty
+    void LoadMainMenuLayout();               // 0x434e00: read data/extras/mainmenu.ini into the button rectangles
+    void DeleteTextRenderers();               // 0x430eb0: release the five TextRenderers
+    void BuildFrontEnd();               // 0x430f60: build the front-end UI resources and labels (once)
+    void CreateTextRenderers();               // 0x430cf0: create the five TextRenderers
+    void ReleaseFrontEnd();               // 0x431c50: release the UI/resource state
+    void CreateUiResources();               // 0x431f40: create the sprites, hit rectangles and sounds
+    void DrawCursor(HudPoint p);     // 0x435430: draw the mouse cursor
+    void DrawMainLine(float x, float y); // 0x4355a0
+    void DrawQuitLine(float x, float y); // 0x435710
+    void DrawSelectLine(float x, float y); // 0x435880
+    void DrawLongLine(float x, float y); // 0x4359f0
+    void DrawMenuFrame(int a, int b, int c, int d, int e, float f); // 0x435b60
+    void DrawMenuFrameLong(int a, int b, int c, int d, int e, float f); // 0x435ca0
     void FUN_00437cc0(float x, float y, float size); // 0x437cc0
-    void FUN_00436ed0();               // 0x436ed0: background/overlay draw helper
-    int FUN_00437220(int a);           // 0x437220: first confirmation dialog, -1 while open (ret 4)
+    void DrawConfirmBackground();               // 0x436ed0: background/overlay draw helper
+    int ConfirmDialog(int a);           // 0x437220: first confirmation dialog, -1 while open (ret 4)
     int FUN_00437770(int unused);      // 0x437770: second confirmation dialog (same body, other title)
 
-    void FUN_00435de0(float x, float y);
-    void FUN_00435f50(float x, float y);
+    void DrawLineBox(float x, float y);
+    void DrawLineLoadSave(float x, float y);
     void FUN_004360c0(float x, float y, float w, float h, int flag); // 0x4360c0: draws one 64x16 cell of the flags atlas
-    void FUN_00437040(int noPresent);
-    int FUN_00432e10();                // 0x432e10: the front-end menu loop; returns the chosen entry (0..6)
-    int FUN_004368a0(MenuScreen* screen); // 0x4368a0: Yes/No confirmation dialog (1 = confirmed)
+    void DrawMainMenu(int noPresent);
+    int RunMainMenu();                // 0x432e10: the front-end menu loop; returns the chosen entry (0..6)
+    int ConfirmExit(MenuScreen* screen); // 0x4368a0: Yes/No confirmation dialog (1 = confirmed)
+    int FUN_00436250(MenuScreen* screen); // 0x436250: question / Yes / No dialog (1 = Yes; the profile screen's)
+    void FUN_00437e20(float x, float y, float size, float step, int count); // 0x437e20: FUN_00437cc0 cells down a column
+    int StartRace();                   // 0x433220: front-end race start (single player, career, championship)
+    int FUN_00433bc0();                // 0x433bc0: career / championship continuation
+    int RunReplays();                  // 0x434a50: replay (attract) race from the front end
+    int RunDemo();                     // 0x434ba0: demo ghost race
+    int RunOptionsMenu();              // 0x434dd0
+    int RunHighscores();               // 0x434df0
 
     int unk0;                          // 0x00
     ServiceMenu service;               // 0x04 (state 0x00)
@@ -103,8 +125,10 @@ public:
     SlotMenu slots;                    // 0x2008 (0x05)
     GameScreen24FC screen24fc;         // 0x24fc (0x06)
     ReplayMenu replays;                // 0x29e4 (0x07)
-    GameSave* save;                    // 0x2dcc: new'd in the ctor (0x614 bytes)
-    GameReplays* replayStore;          // 0x2dd0: new'd in the ctor (0x70 bytes)
+    // 2026-12-15 (iteration 206): was `GameSave* save;                    // 0x2dcc: new'd in the ctor (0x614 bytes)`
+    SaveGame* save;                    // 0x2dcc: new'd in the ctor (0x614 bytes)
+    // 2026-12-15 (iteration 206): was `GameReplays* replayStore;          // 0x2dd0: new'd in the ctor (0x70 bytes)`
+    ReplayFiles* replayStore;          // 0x2dd0: new'd in the ctor (0x70 bytes)
     GameScreen2DD4 screen2dd4;         // 0x2dd4 (0x08)
     MenuManager menu;                  // 0x2df4 (0x09)
     TrackSelectMenu trackSelect;       // 0x3aec (0x0a)

@@ -11,19 +11,20 @@ conventions are in [`NOTES.md`](NOTES.md); the work queue and log are in
 ## Progress
 
 <!-- progress:begin -->
-_Updated 2026-12-14 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
+_Updated 2026-12-15 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 2019 / 2085 (96.83%) | 595,054 / 742,384 (80.15%) |
-| &nbsp;&nbsp;of which C++ | 1987 / 2085 (95.30%) | 559,040 / 742,384 (75.30%) |
-| &nbsp;&nbsp;of which inline assembly (to convert) | 32 | 36,014 |
-| Written, not yet exact | 66 | 147,330 |
+| Byte-exact | 2024 / 2085 (97.07%) | 595,745 / 742,384 (80.25%) |
+| &nbsp;&nbsp;of which C++ | 1989 / 2085 (95.40%) | 561,315 / 742,384 (75.61%) |
+| &nbsp;&nbsp;of which C++ around the original's own inline assembly (kept) | 34 | 34,418 |
+| &nbsp;&nbsp;of which inline assembly (to convert) | 1 | 12 |
+| Written, not yet exact | 61 | 146,639 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     ███████████████████████░░░░░░░ 75.30% of code bytes
-exact   ████████████████████████░░░░░░ 80.15% of code bytes
+C++     ███████████████████████░░░░░░░ 75.61% of code bytes
+exact   ████████████████████████░░░░░░ 80.25% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -122,7 +123,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Scene-object base | `0x4b2830`–`0x4b3050` | 14 / 14 / 14 | 100.0% | 100.0% | `████████████` |
 | Collision geometry | `0x4b3050`–`0x4b44e0` | 4 / 6 / 6 | 62.1% | 100.0% | `████████████` |
 | Bounding-sphere geometry | `0x4b47e0`–`0x4b5110` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |
-| Transform math and message pump | `0x4b5140`–`0x4b6ac0` | 14 / 18 / 18 | 90.2% | 100.0% | `████████████` |
+| Transform math and message pump | `0x4b5140`–`0x4b6ac0` | 18 / 18 / 18 | 100.0% | 100.0% | `████████████` |
 | Keyboard/mouse input hooks | `0x4b6ac0`–`0x4b7390` | 13 / 13 / 13 | 100.0% | 100.0% | `████████████` |
 | Timer / string / registry helpers | `0x4b7390`–`0x4b7790` | 15 / 15 / 15 | 100.0% | 100.0% | `████████████` |
 | View object | `0x4b77b0`–`0x4b7a40` | 7 / 7 / 7 | 100.0% | 100.0% | `████████████` |
@@ -130,7 +131,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Renderer plugin loader | `0x4bbdf0`–`0x4bc210` | 5 / 5 / 5 | 100.0% | 100.0% | `████████████` |
 | Command line | `0x4bc210`–`0x4bc360` | 3 / 3 / 3 | 100.0% | 100.0% | `████████████` |
 | Draw queue and vector helpers | `0x4bc360`–`0x4bcfc7` | 10 / 10 / 10 | 100.0% | 100.0% | `████████████` |
-| Outside mapped modules |  | 58 / 60 / 60 | 93.9% | 100.0% | `████████████` |
+| Outside mapped modules |  | 59 / 60 / 60 | 94.5% | 100.0% | `████████████` |
 <!-- progress:end -->
 
 `// FUNCTION:` marks a function that has passed the byte matcher;

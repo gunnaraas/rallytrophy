@@ -16,29 +16,29 @@ public:
     CarInput(HWND window, void* unused); // 0x458700 (ret 8)
     ~CarInput();                       // 0x458820
     void Reset();                      // 0x458880
-    void FUN_004588d0();               // 0x4588d0: StopEffects
-    void FUN_00458940();               // 0x458940: ClearOneShots
+    void StopEffects();               // 0x4588d0: StopEffects
+    void ClearOneShots();               // 0x458940: ClearOneShots
     // Set by T_56b0b4::Poll (this class is its `Controls`).
     void SetSteering(float value);     // 0x458950: analog
     void SetThrottle(float value);     // 0x458970: analog
     void SetBrake(float value);        // 0x458990: analog
-    void FUN_004589b0(int pressed);    // 0x4589b0: steer left (digital)
-    void FUN_004589d0(int pressed);    // 0x4589d0: steer right (digital)
-    void FUN_004589f0(int pressed);    // 0x4589f0: throttle (digital)
-    void FUN_00458a10(int pressed);    // 0x458a10: brake (digital)
-    void FUN_00458a30(int pressed);    // 0x458a30: handbrake
-    void FUN_00458a40(int pressed);    // 0x458a40
+    void SetSteerLeft(int pressed);    // 0x4589b0: steer left (digital)
+    void SetSteerRight(int pressed);    // 0x4589d0: steer right (digital)
+    void SetThrottleDigital(int pressed);    // 0x4589f0: throttle (digital)
+    void SetBrakeDigital(int pressed);    // 0x458a10: brake (digital)
+    void SetHandbrake(int pressed);    // 0x458a30: handbrake
+    void SetReverse(int pressed);    // 0x458a40
     void FUN_00458a50();               // 0x458a50: one-shot flag 0x28
-    void FUN_00458a60();               // 0x458a60: camera button
-    void FUN_00458a70();               // 0x458a70: toggles DAT_00501308 (mirror)
+    void RequestCameraChange();               // 0x458a60: camera button
+    void ToggleMirror();               // 0x458a70: toggles DAT_00501308 (mirror)
     void FUN_00458a90();               // 0x458a90: toggles DAT_0050130c
-    void FUN_00458aa0();               // 0x458aa0: toggles DAT_00501310 (HUD gauges)
-    void FUN_00458ab0();               // 0x458ab0: reset button
-    void FUN_00458ac0(int step);       // 0x458ac0: +1 / -1
-    void FUN_00458ad0();               // 0x458ad0 (replay)
-    void FUN_00458b30(Car* car, int dt, int flag); // 0x458b30
-    void FUN_004590d0(Car* car, float dt); // 0x4590d0: gear shifts of the human path
-    void FUN_004591c0(Car* car, float dt); // 0x4591c0: gear shifts requested by the replay
+    void ToggleGauges();               // 0x458aa0: toggles DAT_00501310 (HUD gauges)
+    void RequestReset();               // 0x458ab0: reset button
+    void StepFollowedPlayer(int step);       // 0x458ac0: +1 / -1
+    void UpdateDemo();               // 0x458ad0 (replay)
+    void Update(Car* car, int dt, int flag); // 0x458b30
+    void ShiftGears(Car* car, float dt); // 0x4590d0: gear shifts of the human path
+    void ApplyGearRequests(Car* car, float dt); // 0x4591c0: gear shifts requested by the replay
     int unk0;                          // 0x00: 1 after the constructor; gates the gear-shift path in FUN_00458b30
     int steerAnalog;                   // 0x04: 1 = analog (SetSteering), 0 = digital
     int throttleAnalog;                // 0x08

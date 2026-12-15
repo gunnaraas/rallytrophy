@@ -72,6 +72,15 @@ the point of a matching decomp; the binary already exists.
   `NONMATCHING` with notes is better than the assembly. The only allowed
   `__asm` is a one-instruction idiom the original also used through a helper
   (for example a `fistp` float-to-int helper), never a function body.
+  Exception (2026-12-14): assembly the original developers wrote by hand stays
+  assembly, because rewriting it in C++ would misrepresent the source. Tag it
+  `// asm-kept: <evidence>` directly above the `#define` or the `// FUNCTION:`
+  marker, with a plain-language comment of what it computes; progress.py counts
+  it as "the original's own inline assembly (kept)". Evidence means an
+  instruction schedule VC6 never emits (the x87 transform/cross blocks'
+  `fxch`/`faddp st(5)`), or an instruction with no VC6 C form (`rdtsc`,
+  `fldcw`/`fstcw`), or a linker-generated stub. Converting it is still fine if
+  C++ compiles to the same bytes.
 - **Typed members, never fixed offsets.** Write `obj->radius`, not
   `*(float*)((char*)obj + 0x58)`. If a field is unknown, add it to the struct
   with an offset comment (`float radius; // +0x58`), not a cast at the use site.

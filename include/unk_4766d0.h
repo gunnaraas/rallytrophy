@@ -49,9 +49,9 @@ struct SceneObject {
     BYTE unk0[4];
     int type;                          // 0x04: 1 = mesh object
     BYTE unk8[0x14 - 8];
-    int unk14;                         // 0x14
-    int unk18;                         // 0x18
-    int unk1c;                         // 0x1c
+    int posX;                          // 0x14
+    int posY;                          // 0x18
+    int posZ;                          // 0x1c
     float matrix[16];                  // 0x20
     BYTE unk60[0x118 - 0x60];
     const char* name;                  // 0x118: the std::string's data pointer (null = empty)
@@ -78,9 +78,9 @@ public:
     BYTE unk4[4];
     int unk8;                          // 0x08: zeroed by the ctor
     BYTE unkc[8];
-    int unk14;                         // 0x14: Init copies of three dwords of the window object
-    int unk18;                         // 0x18
-    int unk1c;                         // 0x1c
+    int posX;                          // 0x14: Init copies of three dwords of the window object
+    int posY;                          // 0x18
+    int posZ;                          // 0x1c
     float matrix[16];                  // 0x20: the window object's transform
     BYTE unk60[0xa0 - 0x60];
     MeshBounds bounds;                 // 0xa0: copied from the window mesh data block

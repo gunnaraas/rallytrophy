@@ -3,22 +3,16 @@
 #ifndef MODEL_TRIANGLE_CACHE_H
 #define MODEL_TRIANGLE_CACHE_H
 
+#include "mesh_list.h"
 #include "unk_481390.h"
 #include "rallytrophy.h"
 #include "unk_47c460.h"
 #include "scene_object.h"
 #include "unk_4b8b10.h"
 
+// 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
 // Float to int with the x87 default rounding (inline assembler, as in the original).
-inline int FloatToInt(float f)
-{
-    int i;
-    __asm {
-        fld f
-        fistp i
-    }
-    return i;
-}
+#include "float_to_int.h"
 
 // ScenePoint and Vec3 are the same 12-byte vector; vertex math uses Vec3's out-of-line operators.
 inline const Vec3& AsVec3(const ScenePoint& p) { return (const Vec3&)p; }
@@ -31,19 +25,7 @@ struct MeshNode : public MeshModel {
     MeshNode* next;                    // 0x6c
 };
 
-// Singly linked list of MeshNodes, sorted by ascending radius.
-class MeshList {
-public:
-    MeshList();                                      // 0x40c6f0 (shared with other pointer-only ctors)
-    ~MeshList();                                     // 0x4a66b0
-    MeshList* Copy(const MeshList* source);          // 0x4a65c0
-    void Insert(const MeshModel* mesh, float radius); // 0x4a66e0
-    MeshNode* FindByRadius(float radius);            // 0x4a6790
-    MeshNode* FindByRadiusSquared(float radiusSquared); // 0x4a67d0
-    MeshNode* At(int index);                         // 0x4a6800
-    int Count();                                     // 0x4a6840
-    MeshNode* head;
-};
+// MeshList (sorted list of MeshNodes): include/mesh_list.h.
 
 // Per-triangle plane/circumcircle records built from a mesh (see src/mesh_triangle_cache.cpp).
 struct MeshTriangleCache {

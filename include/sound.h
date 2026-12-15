@@ -304,22 +304,17 @@ public:
     int m_freeCount; // 0x10
 };
 
-// Only the destructor (src/sound_dtor.cpp) defines SOUND_DEVICELIST_TWIN: its m_devices is a std::vector<DeviceInfo>
-// with identical layout whose destructor keeps _Destroy out of line (0x403130), as in the original. Everywhere
-// else the member is the plain std::vector.
-#ifdef SOUND_DEVICELIST_TWIN
-class DeviceList {
+// m_devices: a std::vector<DeviceInfo> in a derived class with a destructor body. The original's ~vector keeps
+// its (empty) _Destroy as an out-of-line call (0x403130); the compiler only does that for the base destructor
+// when it is reached through a derived destructor that has a body (no-op hook below). Identical layout to the
+// plain vector. 2026-12-14: replaces the SOUND_DEVICELIST_TWIN layout twin; one layout for the whole sound TU.
+class DeviceList : public std::vector<DeviceInfo> {
 public:
-    DeviceList() { first = 0; last = 0; end = 0; }
-    ~DeviceList() { Destroy(first, last); alloc.deallocate(first, end - first); first = 0; last = 0; end = 0; }
-    void Destroy(DeviceInfo* f, DeviceInfo* l);
-private:
-    std::allocator<DeviceInfo> alloc;
-    DeviceInfo* first;
-    DeviceInfo* last;
-    DeviceInfo* end;
+    ~DeviceList() { Destroy(begin(), end()); }
+    // fakematch: an empty hook with no counterpart in the game; a destructor body is what makes VC6 keep the base
+    // ~vector's _Destroy call out of line (0x403130) as the original does. Emits no code.
+    void Destroy(DeviceInfo*, DeviceInfo*) {}
 };
-#endif
 
 class T_56b0b0 { // 0x2ac bytes; sound system
 public:
@@ -329,7 +324,7 @@ public:
     void Startup();  // 0x498860
     void Shutdown(); // 0x498950
     // Opens sound output; returns the device actually used.
-    DeviceInfo* FUN_004989c0(int rate, int bits, int channels, int voices, int voices3D, DeviceInfo* wanted, int speakers);
+    DeviceInfo* OpenOutput(int rate, int bits, int channels, int voices, int voices3D, DeviceInfo* wanted, int speakers);
     void AllocateVoices(); // 0x498b20
     void ReleaseVoices();  // 0x498e10
     Sample* LoadSample(const char* name); // 0x498ec0
@@ -357,11 +352,7 @@ public:
     void StopSpeech();                     // 0x49aa00
     void PlayNextSpeech(int lock);         // 0x49ab20
 
-#ifdef SOUND_DEVICELIST_TWIN
     DeviceList m_devices;                // 0x0
-#else
-    std::vector<DeviceInfo> m_devices;   // 0x0
-#endif
     int m_default;                       // 0x10: default device index ("Miles Fast 2D")
     HPROVIDER m_provider;                // 0x14: open 3D provider
     int m_voices3DCount;                 // 0x18

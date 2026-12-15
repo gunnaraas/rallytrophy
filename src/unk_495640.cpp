@@ -75,7 +75,7 @@ extern const GUID DAT_005012d0;   // the game's action-map GUID
 
 // FUNCTION: RALLYTROPHY 0x495640
 // Empty in the release build (a debug trace of an axis GUID).
-void FUN_00495640(const GUID* type)
+void TraceAxisGuid(const GUID* type)
 {
 }
 
@@ -119,7 +119,7 @@ bool GetAxisRange(IDirectInputDevice8A* device, DWORD object, float* min, float*
         ObjectInstance info;
         info.size = sizeof(ObjectInstance);
         if (device->GetObjectInfo(&info, object, 1) >= 0) {
-            FUN_00495640(&info.type);
+            TraceAxisGuid(&info.type);
             int i = -1;
             int j = -1;
             if (!memcmp(&info.type, &DAT_004e2910, sizeof(GUID))) {
@@ -145,7 +145,7 @@ bool GetAxisRange(IDirectInputDevice8A* device, DWORD object, float* min, float*
                 return false;
             }
         } else {
-            FUN_00402c90(kGetAxisRangeError);
+            DebugLogStub(kGetAxisRangeError);
         }
     }
     return ok;
@@ -251,9 +251,9 @@ int T_56b0b4::Init(int unused, int players)
     int i;
     for (i = 0; i < m_playerCount;) {
         _itoa(++i, number, 10);
-        const char* playerText = FUN_00405380(0x94);
+        const char* playerText = GetText(0x94);
         names += playerText;
-        total += strlen(FUN_00405380(0x94));
+        total += strlen(GetText(0x94));
         names += " ";
         names += number;
         names += DAT_00569e6c;
@@ -283,7 +283,7 @@ int T_56b0b4::Init(int unused, int players)
     m_actionFormat.axisMin = DAT_005001a4;
     m_actionFormat.axisMax = DAT_005001a8;
     m_actionFormat.bufferSize = DAT_005001a0;
-    *(DWORD*)m_actionFormat.actionMapName = *(const DWORD*)FUN_00405380(0x3e);
+    *(DWORD*)m_actionFormat.actionMapName = *(const DWORD*)GetText(0x3e);
     DAT_00569e10 = 0;
     for (i = 0; i < m_playerCount; i++) {
         DAT_00569e68 = i;
@@ -310,33 +310,33 @@ int T_56b0b4::Init(int unused, int players)
 // a blank name and flag 0x10.
 void T_56b0b4::SetupActionNames()
 {
-    DAT_004ffb68[0].name = FUN_00405380(0xa3);
-    DAT_004ffb68[1].name = FUN_00405380(0xa4);
-    DAT_004ffb68[2].name = FUN_00405380(0xa5);
-    DAT_004ffb68[3].name = FUN_00405380(0xa6);
-    DAT_004ffb68[4].name = FUN_00405380(0xa7);
-    DAT_004ffb68[5].name = FUN_00405380(0xa8);
-    DAT_004ffb68[6].name = FUN_00405380(0xa9);
-    DAT_004ffb68[7].name = FUN_00405380(0xad);
-    DAT_004ffb68[8].name = FUN_00405380(0xac);
-    DAT_004ffb68[9].name = FUN_00405380(0xaf);
-    DAT_004ffb68[10].name = FUN_00405380(0xae);
-    DAT_004ffb68[11].name = FUN_00405380(0xb0);
-    DAT_004ffb68[12].name = FUN_00405380(0xaa);
-    DAT_004ffb68[13].name = FUN_00405380(0xab);
-    DAT_004ffb68[14].name = FUN_00405380(0xa4);
-    DAT_004ffb68[15].name = FUN_00405380(0xa5);
-    DAT_004ffb68[16].name = FUN_00405380(0xa6);
-    DAT_004ffb68[17].name = FUN_00405380(0xa7);
-    DAT_004ffb68[18].name = FUN_00405380(0xa8);
-    DAT_004ffb68[19].name = FUN_00405380(0xac);
-    DAT_004ffb68[20].name = FUN_00405380(0xae);
+    DAT_004ffb68[0].name = GetText(0xa3);
+    DAT_004ffb68[1].name = GetText(0xa4);
+    DAT_004ffb68[2].name = GetText(0xa5);
+    DAT_004ffb68[3].name = GetText(0xa6);
+    DAT_004ffb68[4].name = GetText(0xa7);
+    DAT_004ffb68[5].name = GetText(0xa8);
+    DAT_004ffb68[6].name = GetText(0xa9);
+    DAT_004ffb68[7].name = GetText(0xad);
+    DAT_004ffb68[8].name = GetText(0xac);
+    DAT_004ffb68[9].name = GetText(0xaf);
+    DAT_004ffb68[10].name = GetText(0xae);
+    DAT_004ffb68[11].name = GetText(0xb0);
+    DAT_004ffb68[12].name = GetText(0xaa);
+    DAT_004ffb68[13].name = GetText(0xab);
+    DAT_004ffb68[14].name = GetText(0xa4);
+    DAT_004ffb68[15].name = GetText(0xa5);
+    DAT_004ffb68[16].name = GetText(0xa6);
+    DAT_004ffb68[17].name = GetText(0xa7);
+    DAT_004ffb68[18].name = GetText(0xa8);
+    DAT_004ffb68[19].name = GetText(0xac);
+    DAT_004ffb68[20].name = GetText(0xae);
     DAT_004ffb68[20].flags = 0x10;
-    DAT_004ffb68[21].name = FUN_00405380(0xaf);
-    DAT_004ffb68[22].name = FUN_00405380(0xad);
-    DAT_004ffb68[23].name = FUN_00405380(0xb0);
-    DAT_004ffb68[24].name = FUN_00405380(0x168);
-    DAT_004ffb68[25].name = FUN_00405380(0x169);
+    DAT_004ffb68[21].name = GetText(0xaf);
+    DAT_004ffb68[22].name = GetText(0xad);
+    DAT_004ffb68[23].name = GetText(0xb0);
+    DAT_004ffb68[24].name = GetText(0x168);
+    DAT_004ffb68[25].name = GetText(0x169);
     for (int i = 26; i < 37; i++) {
         DAT_004ffb68[i].name = " ";
         DAT_004ffb68[i].flags = 0x10;
@@ -727,31 +727,31 @@ int T_56b0b4::Poll(Controls* controls, int player)
                 break;
             }
             case 6:
-                controls->FUN_004589b0(pressed);
+                controls->SetSteerLeft(pressed);
                 break;
             case 7:
-                controls->FUN_004589d0(pressed);
+                controls->SetSteerRight(pressed);
                 break;
             case 4:
-                controls->FUN_004589f0(pressed);
+                controls->SetThrottleDigital(pressed);
                 break;
             case 5:
-                controls->FUN_00458a10(pressed);
+                controls->SetBrakeDigital(pressed);
                 break;
             case 8:
-                controls->FUN_00458a30(pressed);
+                controls->SetHandbrake(pressed);
                 break;
             case 15:
-                controls->FUN_00458a40(pressed);
+                controls->SetReverse(pressed);
                 break;
             case 13:
                 if (pressed) {
-                    controls->FUN_00458ab0();
+                    controls->RequestReset();
                 }
                 break;
             case 12:
                 if (pressed) {
-                    controls->FUN_00458a60();
+                    controls->RequestCameraChange();
                 }
                 break;
             case 14:
@@ -761,17 +761,17 @@ int T_56b0b4::Poll(Controls* controls, int player)
                 break;
             case 16:
                 if (pressed) {
-                    controls->FUN_00458a70();
+                    controls->ToggleMirror();
                 }
                 break;
             case 10:
                 if (pressed) {
-                    controls->FUN_00458ac0(1);
+                    controls->StepFollowedPlayer(1);
                 }
                 break;
             case 9:
                 if (pressed) {
-                    controls->FUN_00458ac0(-1);
+                    controls->StepFollowedPlayer(-1);
                 }
                 break;
             case 17:
@@ -781,7 +781,7 @@ int T_56b0b4::Poll(Controls* controls, int player)
                 break;
             case 18:
                 if (pressed) {
-                    controls->FUN_00458aa0();
+                    controls->ToggleGauges();
                 }
                 break;
             }
@@ -802,8 +802,8 @@ void T_56b0b4::DigitalSteering(float steering, Controls* controls)
     } else if (steering < -0.1f) {
         left = 1;
     }
-    controls->FUN_004589d0(right);
-    controls->FUN_004589b0(left);
+    controls->SetSteerRight(right);
+    controls->SetSteerLeft(left);
 }
 
 // FUNCTION: RALLYTROPHY 0x497010
@@ -1248,7 +1248,7 @@ void T_56b0b4::ConfigureDevices()
         }
     } else {
         ((RenderDeviceSlots*)DAT_0056b0ac)->SetPaused(1);
-        FUN_004b69f0(0);
+        PumpMessages(0);
     }
     m_configImage = image;
     ConfigureParams params;
@@ -1275,7 +1275,7 @@ void T_56b0b4::ConfigureDevices()
     CreateEffects();
     if (!DAT_00569e59) {
         ((RenderDeviceSlots*)DAT_0056b0ac)->SetPaused(0);
-        FUN_004b69f0(0);
+        PumpMessages(0);
     }
 }
 

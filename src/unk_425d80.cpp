@@ -33,7 +33,7 @@ static int DAT_005089c0;
 static int DAT_005089c4;
 static char DAT_005089c8[16];
 static char DAT_005089d8[256];
-extern char __fastcall FUN_004a5ec0(void* file);
+extern char __fastcall FileReadByte(void* file);
 extern int __fastcall FUN_004a5f70(File* file);
 extern void __fastcall FUN_004c1290(int);
 
@@ -58,7 +58,7 @@ typedef void Generated_425e20();
 
 // original: FUN_004263f0 (flush the parsed line into the credit-line vector)
 // FUNCTION: RALLYTROPHY 0x4263f0
-void __stdcall FUN_004263f0()
+void __stdcall AddCreditLine()
 {
     CreditLine* line = new CreditLine;
     line->color = 0;
@@ -99,11 +99,11 @@ void __fastcall LoadCredits(int)
     DAT_005089c0 = 0;
     int escaped = 0;
     while (!FUN_004a5f70(&file)) {
-        char c = FUN_004a5ec0(&file);
+        char c = FileReadByte(&file);
         if (c == '\r')
             continue;
         if (c == '\n') {
-            FUN_004263f0();
+            AddCreditLine();
             escaped = 0;
         } else if (escaped == 0) {
             if (c == '\\') {
@@ -122,16 +122,9 @@ void __fastcall LoadCredits(int)
 extern float DAT_004e1530, DAT_004e13d0, DAT_004e1348, DAT_004e1524, DAT_004e14c0;
 extern double DAT_004e1528;
 
+// 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
 // Float to int with the x87 default rounding (inline assembler, as in the original).
-inline int FloatToInt(float f)
-{
-    int i;
-    __asm {
-        fld f
-        fistp i
-    }
-    return i;
-}
+#include "float_to_int.h"
 extern unsigned char DAT_0057ba35, DAT_0057ba43, DAT_0057ba48;
 // The credits font is a WrappedGlyphFont (ctor 0x4a9520, dtor 0x4a95d0; include/unk_4acd60.h).
 
@@ -145,17 +138,17 @@ void __fastcall FUN_00425e50(MenuGame* game)
 {
     LoadCredits((int)game);
     BinkVideo* video = new BinkVideo("data/video/credits.bik", DAT_0056b0ac, 0);
-    ((T_56b0b8*)video)->FUN_0048e660();
+    ((NetSession*)video)->FUN_0048e660();
     WrappedGlyphFont* text = new WrappedGlyphFont(DAT_0056b0ac, "data/global/fonts/mpfont32ariel", DAT_0056aea8, DAT_0056aeac);
     int done = 0;
     int first = 1;
     DAT_0056b0bc->ClearKeys();
     DAT_0056b0ac->SetRenderState(5, 0);
     DAT_0056b0ac->vf42(8);
-    ((GameView*)game)->FUN_00432b30(2, 0);
+    ((GameView*)game)->SwitchMusic(2, 0);
     Timer timer;
     timer.Reset();
-    while (FUN_004b69f0(0) && !done) {
+    while (PumpMessages(0) && !done) {
         if (first) {
             first = 0;
             DAT_0057ba20 = 0;

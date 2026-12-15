@@ -7,6 +7,13 @@
 #include "unk_46a8a0.h"
 #include <math.h>
 #include <string.h>
+#include <stddef.h>
+
+// File-local view of the Game singleton (DAT_0056b0c8): the game.ini TorqueMultiplier (Game::torqueMultiplier in
+// unk_4303e0.h).
+// 2026-12-15 (iteration 200): the members of the former CarGameView now live in GameView (include/unk_481390.h):
+//     float torqueMultiplier;            // 0x13948c
+typedef char AssertCarGameTorque[offsetof(GameView, torqueMultiplier) == 0x13948c ? 1 : -1];
 
 // Keys of the car engine ini (0x4fdf30, 58 entries).
 ConfigKey DrivetrainKeys[58] = {
@@ -141,7 +148,7 @@ void Drivetrain::LoadConfig(const char* path, unsigned int checksum)
     endRatio = config.GetFloat("EndRatio");
     gearing = -1;
     idleRpm = config.GetFloat("IdleRpm");
-    float powerScale = *(float*)((BYTE*)DAT_0056b0c8 + 0x13948c);
+    float powerScale = DAT_0056b0c8->torqueMultiplier;
     torqueMax = config.GetFloat("TorqueMax") * powerScale;
     curvePoints = config.GetInt("TorqueCurveParams");
     engineFriction = config.GetFloat("EngineFriction");
@@ -265,12 +272,12 @@ int Drivetrain::GetEngagedGear()
 int Drivetrain::SelectGear()
 {
     CarBody* b = car->body;
-    Vec3 v(*(const Vec3*)b->velocity);
-    const Vec3* fwd = (const Vec3*)b->forward;
+    Vec3 v(*(const Vec3*)&b->vel);
+    const Vec3* fwd = (const Vec3*)&b->rot.m[8];
     float dot = v.x * fwd->x + v.y * fwd->y + v.z * fwd->z;
     if (*(unsigned*)&dot & 0x80000000)
         v -= *fwd * dot;
-    float w = v.Length() * 60.0f / (car->wheel[0].unk264 * 6.2831855f);
+    float w = v.Length() * 60.0f / (car->wheel[0].tireRadius * 6.2831855f);
     int g = targetGear;
     if (g <= 0)
         g = 1;
@@ -595,7 +602,7 @@ float Drivetrain::IntegrateEngineSpeed(float dt, float wheelSpeed)
             g *= ratio[gear + 1];
             float g2 = g * g;
             float e2 = endRatio * endRatio;
-            inertia = (e2 * inertiaDriveShaft + g2 * gearInertia[gear + 1] + car->wheel[0].unk270 * 2) * clutch / g2 + inertiaEngine;
+            inertia = (e2 * inertiaDriveShaft + g2 * gearInertia[gear + 1] + car->wheel[0].inertia * 2) * clutch / g2 + inertiaEngine;
         }
         float drive = (1.0f - clutch) * engineTorque * 9.549296f;
         engineSpeed = drive * dt / inertia + (x - engineSpeed) * clutch + engineSpeed;

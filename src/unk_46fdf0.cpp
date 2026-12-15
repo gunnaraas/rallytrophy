@@ -15,16 +15,9 @@
 
 extern "C" void __cdecl fun_004bd000(void*);
 
+// 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
 // Float to int with the x87 default rounding (inline assembler, as in the original).
-inline int FloatToInt(float f)
-{
-    int i;
-    __asm {
-        fld f
-        fistp i
-    }
-    return i;
-}
+#include "float_to_int.h"
 
 #define SHADOW_DEVICE ((ShadowDevice*)DAT_0056b0ac)
 
@@ -56,24 +49,25 @@ Vec2 Vec2::operator/(float s) const
     return Vec2(t * x, t * y);
 }
 
+// 2026-12-14 (iteration 189): ShadowInterface is StageAnimator (stage_animator.h); the names below keep the old spelling.
 // The abstract base's out-of-line destructor (0x46fe80, no callers) and scalar deleting destructor (0x46fe90).
 // fakematch: the classes deriving from ShadowInterface are not in this module's code, so a throwaway derived class
 // emits the vtable and the deleting destructor, and a call with inlining off keeps the destructor out of line.
-class ShadowInterfaceImpl : public ShadowInterface {
+class ShadowInterfaceImpl : public StageAnimator {
 public:
-    virtual void Pure() {}
+    virtual void Update() {}
 };
-ShadowInterface* NewShadowInterface() { return new ShadowInterfaceImpl; }
+StageAnimator* NewShadowInterface() { return new ShadowInterfaceImpl; }
 #pragma inline_depth(0)
-void ReleaseShadowInterface(ShadowInterface* p) { p->ShadowInterface::~ShadowInterface(); }
+void ReleaseShadowInterface(StageAnimator* p) { p->StageAnimator::~StageAnimator(); }
 #pragma inline_depth()
 
 // FUNCTION: RALLYTROPHY 0x46fe80
-// SYMBOL: ??1ShadowInterface@@UAE@XZ
+// SYMBOL: ??1StageAnimator@@UAE@XZ
 typedef void Generated_46fe80();
 
 // FUNCTION: RALLYTROPHY 0x46fe90
-// SYMBOL: ??_GShadowInterface@@UAEPAXI@Z
+// SYMBOL: ??_GStageAnimator@@UAEPAXI@Z
 typedef void Generated_46fe90();
 
 // File-scope objects (original: 11 static initialiser groups at 0x46feb0-0x4701af; each group is a
@@ -92,7 +86,7 @@ public:
 };
 
 static EmptyA s_empty1;
-static ProjVertex s_verts[0x4000];
+ProjVertex g_proj[0x4000];            // 0x5096f8 (was the file static s_verts; 2026-12-14 iteration 188: one name)
 static EmptyA s_empty3;
 static ShadowMat s_mat0;
 static ShadowMat s_mat1;
@@ -101,7 +95,7 @@ static ShadowMat s_mat3;
 static ShadowMat s_mat4;
 static EmptyA s_empty9;
 static EmptyA s_empty10;
-static ClipPlane s_planes[3];
+ShadowPlane g_shadowPlanes[3];        // 0x509500 (was the file static s_planes; 2026-12-14 iteration 188: one name)
 
 // FUNCTION: RALLYTROPHY 0x46feb0
 // SYMBOL: _$E21
@@ -345,15 +339,14 @@ ParallelShadow::ParallelShadow()
     mesh->vertices = new EffectVertex[0x400];
     mesh->indices = new WORD[0xc00];
     EffectVertex* v = mesh->vertices;
-    int offset;
-    for (offset = 0; offset < 0xb000; offset += 0x2c) {
-        *(int*)(offset + (BYTE*)v + 0x18) = -1;
-        *(int*)(offset + (BYTE*)v + 0x24) = 0;
-        *(int*)(offset + (BYTE*)mesh->vertices + 0x28) = 0;
+    for (int k = 0; k < 0x400; k++) {
+        v[k].color = (DWORD)-1;
+        v[k].u2 = 0.0f;
+        mesh->vertices[k].v2 = 0.0f;
         v = mesh->vertices;
-        *(int*)(offset + (BYTE*)v + 0x0c) = 0;
-        *(int*)(offset + (BYTE*)v + 0x10) = 0;
-        *(int*)(offset + (BYTE*)v + 0x14) = 0;
+        v[k].normal.x = 0.0f;
+        v[k].normal.y = 0.0f;
+        v[k].normal.z = 0.0f;
     }
     for (int i = 0; i < 4; ++i)
         casters[i] = 0;
@@ -902,6 +895,8 @@ inline WORD EmitVertex(WORD vi, ShadowVertex* src)
 // 2026-12-09 (iteration 120, rung 3b, ~120 compiles): 1785 -> 1791 bytes (orig 1788), insdiff --norm 234 -> 201, 1126 -> 1110 differing. Kept (all natural): face indexed `f = &table->faces[i][j]` instead of f++ (1126 -> 1041; the original keeps f in a slot, cp in ebp), `g_shadowVertexCount++` before `g_shadowVertexOut++` in EmitVertex (234 -> 215), EmitVertex takes the WORD vertex index (`and reg,0xffff` before the remap lookup like the original; 215 -> 201). Not helped: volatile Count/Base/Out (header probes: 1768-1955 bytes, 211-543 insdiff), all 48 spellings of the v0 plane sum (VC6 canonicalises; accumulated `q = a; q = b + q;` gives the original x,y,z order but the x/y operand order inside terms stays swapped, 238), cp declared late / for-init comma / cp from f per iteration, f/cp/idx fully indexed, `count : i` / default-i-then-override / separate zero var (push ebp not reproduced), unsigned/int i0, post-increment Base. Left: loop head (original keeps zero in ebp for At(0), the begin test and the i store; ours pushes literals), plane operand order for x/y terms, counter groups (original reloads the second counter after the first store).
 // 2026-12-13 (iteration 134, rung 3b, ~40 compiles, nothing kept): original structure read from its listing: i lives in a slot, count in another (the zero register ebp is only the shared constant), inner loop is f += 0x20 / cp += 8 floats / idx += 3 with nf itself counted down (`dec`/jne) and cp = f+0x18 set after the nf test. Tried: `for (; i < count; ...)` without the i = 0 reset (A: zero in a register for At(0)/count slot like the original, 1781 bytes, 1021 diff but insdiff 211 vs 201, so not kept; with `unsigned z = i; At(z)` 203/1022, steered, in scratch/steered_z_A.cpp), f++/cp += 8 with j or nf counted down (nf>0, nf!=0, cp in for-init, nv/nf/cp declaration orders: 1787 bytes, 1092 diff, insdiff 222-232), count else-arm `: i` / if forms, obj->faceTable read in the loop, int types, all 6 EmitVertex counter orders (201-273). Left: original compares begin against the zero register (`cmp ecx,ebp`; ours `test`), register map (original obj edi, list esi, i slot, nf esi, cp ebp), counter groups.
 // 2026-12-14 (iteration 145, rung 3b, ~48 compiles): kept (natural): index stores as `g_shadowIndexOut[0..2] = n0..n2; g_shadowIndexOut += 3;` 1791 -> 1787 bytes (orig 1788), 1110 -> 1095 differing, insdiff --norm 201 -> 203 (size/bytes closer, lines flat). Not kept: `for (; i < count; ...)` zero-register form (1781, 1021 diff, 211 lines; i/zero lands in edi and obj in ebx vs original ebp/edi: zero var out-ranks obj), z/At(0)/ml-pointer/table-first/count if-forms and `!begin ? 0 :` / const / int count / `list` pointer for begin (CSE'd back to edi; original keeps begin in a slot): 1777-1791, no gain; n[3] array and inline `*out++ = EmitVertex()` worse (1804). Left: loop-head register map, begin slot, EmitVertex tails.
+// 2026-12-14 (iteration 157, rung 3b, ~40 compiles): kept (natural): face cursor `f++` with `cp = &f->cz` set per face (dn then reads nz/ny through cp like the original and nx through f) and a separate `m` mesh index in the for-init: 1787 -> 1788 bytes (= original), 1095 -> 1041 differing, insdiff --norm 203 -> 228 (bytes/size closer, lines worse: head loop shape gains a jmp). Not helped: plane sums as PlaneDistXYZ/ZYX accumulated helpers (inline: not inlined, 1461; forceinline: 1796, 1091-1094), pl/v as references (identical), nf countdown / end-pointer f loops, cp/f declaration positions (1104-1111), `for (; i < count;)` on this form (1150), while-loop index (1123), EmitVertex counter permutations on this form (1022-1150 bytes, 242-310 lines; Out++/Count/Base order 1023/246). Left: loop-head register map, plane x-term operand order, EmitVertex tails.
+// 2026-12-14 merge review: NOT kept: f++ reverses iteration 120's evidence-backed indexed f (the original keeps f in a slot), the second mesh index `m` next to `i` is a slot steer, and insdiff rose 203 -> 228 (size 1788 alone does not justify it). The agent's rename also rewrote the 2026-12-09 history line; restored verbatim.
 void ParallelShadow::ProjectMeshes(ShadowCaster* obj)
 {
     unsigned i = 0;

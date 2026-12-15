@@ -6,16 +6,16 @@
 
 extern "C" {
 // FUNCTION: RALLYTROPHY 0x480740
-// SYMBOL: _FUN_00480740
+// SYMBOL: _current_time
 // current_time(): milliseconds since start-up.
-unsigned int FUN_00480740()
+unsigned int current_time()
 {
     return GetTickCount();
 }
 
 // FUNCTION: RALLYTROPHY 0x480780
-// SYMBOL: _FUN_00480780
-char* FUN_00480780(const char* source)
+// SYMBOL: _goastrdup
+char* goastrdup(const char* source)
 {
     if (!source)
         return 0;
@@ -26,17 +26,17 @@ char* FUN_00480780(const char* source)
 }
 
 // FUNCTION: RALLYTROPHY 0x480750
-// SYMBOL: _FUN_00480750
-void FUN_00480750()
+// SYMBOL: _SocketStartUp
+void SocketStartUp()
 {
     WSADATA data;
     WSAStartup(0x101, &data);
 }
 
 // FUNCTION: RALLYTROPHY 0x480770
-// SYMBOL: _FUN_00480770
+// SYMBOL: _SocketShutDown
 // Socket shutdown: the tail call is the WSACleanup import thunk (0x4cf7a2).
-void FUN_00480770()
+void SocketShutDown()
 {
     WSACleanup();
 }

@@ -7,98 +7,9 @@
 #include "unk_481390.h"
 #include "rallytrophy.h"
 
-extern "C" unsigned int* __fastcall fun_004ab910(VidImage*);
-extern "C" void __cdecl fun_004bd000(void*);
-extern "C" void* __cdecl fun_004c1276(int);
-extern void __fastcall ConvertImageFormat(ImgW5*, int unused, unsigned int format); // 0x4ab010
-struct CvtTwin { void Conv(unsigned fmt); };
-#pragma comment(linker, "/alternatename:?Conv@CvtTwin@@QAEXI@Z=?ConvertImageFormat@@YIXPAUImgW5@@HI@Z")
 extern unsigned short DAT_00577bcc[];
 extern float DAT_004e134c;
 extern float DAT_004e138c;
-
-// Copies a w x h pixel rectangle from source into this image; does nothing when the formats differ.
-// FUNCTION: RALLYTROPHY 0x4ad110
-void BitmapOps::Blit(VidImage* source, int x, int y, int sourceX, int sourceY, int w, int h)
-{
-    if (format != source->format) {
-        return;
-    }
-    int sourcePitch = source->pitch;
-    unsigned char* src = source->data + sourceX * source->bpp + sourceY * sourcePitch;
-    unsigned char* dst = data + x * bpp + y * pitch;
-    int rowBytes = w * bpp;
-    for (int row = 0; row < h; row++) {
-        memcpy(dst, src, rowBytes);
-        dst += pitch;
-        src += sourcePitch;
-    }
-}
-
-
-struct TX { unsigned char b, g, r, a; };
-// FUNCTION: RALLYTROPHY 0x4acd60
-// Texel bytes via a plain struct (no Color EH state); output row cursor walks in the for-increment; ConvertImageFormat called through a thiscall twin so no edx is set.
-void BitmapOps::Downsample(int xShift, int yShift, int outputFormat)
-{
-    int shift = xShift + yShift;
-    if (shift != 0) {
-        int w = *(volatile int*)&width >> xShift;
-        int h = height >> yShift;
-        int pw = 1;
-        while (pw < width) pw <<= 1;
-        int ph = 1;
-        while (ph < height) ph <<= 1;
-        if (pw != width || ph != height)
-            throw std::logic_error(std::string("Trying to downsample bitmap which isn't power of 2."));
-        int oldFormat = format;
-        unsigned* src;
-        if (bpp != 4) {
-            src = fun_004ab910(this);
-            fun_004bd000(data);
-        } else src = (unsigned*)data;
-        fun_004bd000(palette);
-        format = 7;
-        unsigned* dst = (unsigned*)fun_004c1276(h * w * 4);
-        data = (unsigned char*)dst;
-        palette = 0;
-        unsigned* cur = dst;
-        int y, x;
-        int dx = 1 << xShift;
-        int dy = 1 << yShift;
-        for (y = 0; y < h; cur += w, ++y) {
-            int top = y << yShift;
-            unsigned* out = cur;
-            int bottom = top + dy;
-            for (x = 0; x < w; ++x) {
-                int left = x << xShift;
-                unsigned b = 0, g = 0, r = 0, a = 0;
-                int right = left + dx;
-                unsigned* row = src + width * top;
-                for (int yy = top; yy < bottom; ++yy) {
-                    for (int xx = left; xx < right; ++xx) {
-                        TX pixel; *(unsigned*)&pixel = row[xx];
-                        b += (unsigned)pixel.b;
-                        g += (unsigned)pixel.g;
-                        r += (unsigned)pixel.r;
-                        a += (unsigned)pixel.a;
-                    }
-                    row += width;
-                }
-                *out++ = ((((r >> shift) & 255) | ((a >> shift) << 8)) << 8 |
-                          ((g >> shift) & 255)) << 8 | ((b >> shift) & 255);
-            }
-        }
-        fun_004bd000(src);
-        pitch = w * 4;
-        width = w;
-        height = h;
-        bits = 32;
-        bpp = 4;
-        if (outputFormat != -1) ((CvtTwin*)this)->Conv(outputFormat);
-        else ((CvtTwin*)this)->Conv(oldFormat);
-    }
-}
 
 struct QuadPoints {
     HudPoint positions[2];
@@ -111,65 +22,6 @@ struct QuadPoints {
 };
 
 extern "C" size_t __cdecl FUN_004c2414(const unsigned short* s);   // wcslen
-
-// FUNCTION: RALLYTROPHY 0x4aa690
-// The lw temp is assigned inside the else branch (not in the condition); keep decl order float line, word, int
-// start, out, i.
-// History: analysis/history/unk_4acd60.md
-void WrappedGlyphFont::PrintWrapped(RenderDevice* device, float x, float y,
-                                   const unsigned short* text, int flags, float sx, float sy)
-{
-    int n = (int)FUN_004c2414(text);
-    if (n) {
-        device->vf35((Sprite*)((char*)this + 0x48));
-        QuadPoints quad; quad.Init(color);
-        float line = DAT_004e134c;
-        float word = 0.0f;
-        int start = 0, out = 0, i = 0;
-        for (; i < n; ++i) {
-            unsigned short c = text[i];
-            char separator = 0;
-            if (c == 32 || c == 10) separator = 1;
-            int advance = 0;
-            if (c == 32) advance = spaceW;
-            else if (!separator) {
-                int index = c - firstChar;
-                int glyph = 0;
-                if (index >= 0 && index < mapCount) glyph = map[index];
-                FontGlyph* g = glyphs + glyph;
-                advance = g->b + g->w + spacing + g->a;
-            }
-            advance = (int)((float)advance * scaleX);
-            if (separator || word + (float)advance >= wrapWidth) {
-                float fa = (float)advance;
-                float lw;
-                if (word + fa >= wrapWidth) {
-                    word = 0.0f;
-                    for (int k = start; k < i; k++) DAT_00577bcc[out++] = text[k];
-                    DAT_00577bcc[out++] = 10;
-                    start = i;
-                    --i;
-                    line = DAT_004e134c;
-                } else if (line + word >= wrapWidth) {
-                    DAT_00577bcc[out++] = 10;
-                    line = DAT_004e134c;
-                } else {
-                    lw = line + word; word = 0.0f;
-                    for (int k = start; k < i; k++) DAT_00577bcc[out++] = text[k];
-                    line = lw + fa;
-                    DAT_00577bcc[out++] = text[i];
-                    start = i + 1;
-                }
-            } else word += (float)advance;
-        }
-        if (word + line >= wrapWidth) DAT_00577bcc[out++] = 10;
-        for (int k = start; k < i; k++) DAT_00577bcc[out++] = text[k];
-        DAT_00577bcc[out] = 0;
-        wrapping = 0;
-        PrintWide(device, x, y, DAT_00577bcc, flags, sx, sy);
-        wrapping = 1;
-    }
-}
 
 // Transform each coordinate separately into a float before subtracting the two
 // world-space points. These stores are significant on the x87.

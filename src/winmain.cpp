@@ -1,51 +1,74 @@
+// 2026-12-14 (TU audit part 2): merged translation unit (0x4a1760..0x4a4af0, plus FUN_004a7d30 which stays here as before):
+// (file kept as src/winmain.cpp) former winmain_preinit.cpp + winmain_helper.cpp + winmain.cpp + winmain_setup.cpp + winmain_cleanup.cpp + winmain_init.cpp.
+// Evidence: the files interleave in address order (the static-initialiser stubs 0x4a1760..0x4a1810 and 0x4a19f0..0x4a1ab0 sit
+// around FUN_004a1820/FUN_004a18d0, FUN_004a2270 inside winmain's 0x4a1fe0..0x4a2440, FUN_004a3a00 inside 0x4a3930..0x4a3b10), and
+// the mutable globals DAT_0056b930/34/38 (written by winmain and setup), DAT_0056b944 and DAT_0056b970 (written, read by setup and
+// cleanup/preinit) are referenced only from this range. Layout deviation (not address order): the preamble block (the extra
+// includes, the static-initialiser globals, AdapterArray, SoundExitHandler) and the _$E anchors 0x4a1760..0x4a1ab0 sit
+// right before FUN_004a3060 instead of at the top: FUN_004a2440 (the setup dialog, a symbol-table reactor, see NOTES.md
+// "declared in rallytrophy.h") flips (3099 bytes, 1973 differing) when more symbols are declared before it (the extra includes of the old winmain_preinit.cpp). Measured
+// with this order: 44/44 as before (FUN_004a2270 461 bytes / 1 differing before and after); reloccheck 0 definite. The
+// globals stay `extern` in rallytrophy.h (removing declarations from it would flip the reactors).
+// 2026-12-14 (TU split, iteration 172): this file is now only the TU 0x4a19f0..0x4a49b0 (pair 0x4a4a80); the TUs 0x4a1760..0x4a19b0 and 0x4a4ae0 went to
+// winmain_preinit.cpp and winmain_init.cpp (see there): the interleave was the static-initialiser stubs of the first TU, not shared code.
+#define _WIN32_DCOM // CoInitializeEx (before the first <windows.h>, as in rallytrophy.h)
+#include "unk_481390.h"
+#include "unk_4843e0.h"
 #include "rallytrophy.h"
+#include "unk_450ee0.h"
+#include "unk_445e80.h"
+#include "unk_43f9e0.h"
+#include "unk_439170.h"
+#include "unk_43c590.h"
+#include "unk_43a390.h"
+#include "unk_43d770.h"
+#include "unk_44ea60.h"
+#include "unk_44b930.h"
+#include "unk_441370.h"
+#include "unk_45e480.h"
+#include "unk_4303e0.h"
+// <iostream> declares the static ios_base::Init (0x56b97d) and _Winit (0x56b97c) objects; in this module it is
+// included after the particle pool.
+#include <iostream>
 
-unsigned short DAT_00577bc0;
-unsigned int DAT_00577bc4;
+// The display adapter list (DAT_0056b968, declared as an Array<AdapterEntry> in rallytrophy.h): preallocates 64
+// entries and frees the storage in an inline destructor. Defined under its own name here, because making the
+// derived class visible in rallytrophy.h shifts the code generated for unrelated files (SnowFall::SnowFall).
+class AdapterArray : public Array<AdapterEntry> {
+public:
+    AdapterArray() : Array<AdapterEntry>(64, 64) {}
+    ~AdapterArray() { operator delete(m_data); }
+};
+AdapterArray g_displayAdapters;
 
-// FUNCTION: RALLYTROPHY 0x4a1820
-// Decodes the stored product key into "XXXX-XXXX-XXXX-XXXX".
-const char* FUN_004a1820(void)
-{
-    DAT_0056ae78[4] = '-';
-    DAT_0056ae78[9] = '-';
-    DAT_0056ae78[14] = '-';
-    DAT_0056ae78[19] = 0;
-    for (int i = 0; i < 4; i++) {
-        DAT_0056ae78[i] = (DAT_0056b0d8[1 + i] ^ DAT_0056b0d8[0]) + i * 7 + 0x6e;
-        DAT_0056ae78[5 + i] = (DAT_0056b0d8[6 + i] + i * 13 - 0x5f) ^ DAT_0056b0d8[5];
-        DAT_0056ae78[10 + i] = (DAT_0056b0d8[11 + i] ^ DAT_0056b0d8[10]) + i * 23 + 0x4c;
-        DAT_0056ae78[15 + i] = (DAT_0056b0d8[16 + i] + i * 54 - 0x16) ^ DAT_0056b0d8[15];
-    }
-    return DAT_0056ae78;
-}
+// FUNCTION: RALLYTROPHY 0x4a19f0
+// SYMBOL: _$E18
+void Anchor4a19f0();
 
-// FUNCTION: RALLYTROPHY 0x4a18d0
-// Frame limiter: owes `microseconds` of waiting, sleeps it off in whole
-// milliseconds once more than 1 ms is owed and carries the overshoot forward.
-void FUN_004a18d0(int microseconds)
-{
-    if (!DAT_0056b0f4) {
-        DAT_0056b0f4 = 1;
-        QueryPerformanceFrequency(&DAT_00501530);
-    }
-    DAT_0056b0ec += microseconds;
-    int owed = DAT_0056b0ec - DAT_0056b0f0;
-    if (owed > 1000) {
-        LARGE_INTEGER start, end;
-        DAT_0056b0ec = owed;
-        QueryPerformanceCounter(&start);
-        Sleep(DAT_0056b0ec / 1000);
-        QueryPerformanceCounter(&end);
-        end.QuadPart = (unsigned __int64)((end.QuadPart - start.QuadPart) * 1000000) / DAT_00501530.QuadPart;
-        DAT_0056b0f0 = end.LowPart - DAT_0056b0ec;
-        DAT_0056b0ec %= 1000;
-    }
-}
+// FUNCTION: RALLYTROPHY 0x4a1a00
+// SYMBOL: _$E20
+void Anchor4a1a00();
+
+// FUNCTION: RALLYTROPHY 0x4a1a30
+// SYMBOL: _$E24
+void Anchor4a1a30();
+
+// FUNCTION: RALLYTROPHY 0x4a1a40
+// SYMBOL: _$E26
+void Anchor4a1a40();
+
+// FUNCTION: RALLYTROPHY 0x4a1a70
+// SYMBOL: _$E29
+void Anchor4a1a70();
+
+// FUNCTION: RALLYTROPHY 0x4a1ab0
+// SYMBOL: _$E31
+void Anchor4a1ab0();
+
 
 // FUNCTION: RALLYTROPHY 0x4a1ad0
 // Stores the directory containing RallyTrophy.exe in the registry as "HDPath".
-void FUN_004a1ad0(void)
+void StoreInstallPath(void)
 {
     int i;
 
@@ -61,7 +84,7 @@ void FUN_004a1ad0(void)
         DAT_0056b300[i] = 0;
     }
 
-    FUN_004b7750(DAT_0056b0a8, DAT_00501634, DAT_0056b300);
+    SetRegistryString(DAT_0056b0a8, DAT_00501634, DAT_0056b300);
 }
 
 // FUNCTION: RALLYTROPHY 0x4a1b40
@@ -69,7 +92,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR commandLine
 {
     srand(timeGetTime());
     RegCreateKeyExA(HKEY_LOCAL_MACHINE, "Software\\Bugbear\\Rally Trophy", 0, NULL, 0, KEY_ALL_ACCESS, NULL, &DAT_0056b0a8, NULL);
-    FUN_004a1ad0();
+    StoreInstallPath();
     if (commandLine && (!_stricmp(commandLine, "setup") || !_stricmp(commandLine, "-setup"))) {
         DAT_0056b998 = 1;
     }
@@ -83,85 +106,85 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR commandLine
         }
     }
     DAT_0056b98c = LoadIconA(instance, MAKEINTRESOURCE(0x66));
-    FUN_004a7d30();
+    SaveFpuControlWord();
 
     try {
         try {
             remove("data/highscores/sessionscores.hs");
-            FUN_00404d50();
-            FUN_004a4440("data/device.cfg");
-            FUN_004a4660("data/options.cfg");
-            if (!DAT_0056b998 && !(DAT_0056b0d8[0] & 1) && !FUN_004a4250(instance)) {
+            LoadLanguageList();
+            LoadSettingsFile("data/device.cfg");
+            LoadProgressFile("data/options.cfg");
+            if (!DAT_0056b998 && !(DAT_0056b0d8[0] & 1) && !PromptProductKey(instance)) {
                 return -1;
             }
             int result = FUN_004a1fe0(instance);
             if (DAT_0056b998) {
                 if (result == 1) {
-                    FUN_004a45c0("data/device.cfg", 1);
+                    SaveSettingsFile("data/device.cfg", 1);
                 }
             } else if (result == -1) {
                 MessageBoxA(NULL, "No suitable 3d-devices found", "ERROR", MB_ICONHAND);
-            } else if (result == 1 && DAT_0056b980->FUN_004bbff0(DAT_0056b968[DAT_0056b984].adapter) && FUN_004a3390(instance)) {
+            } else if (result == 1 && DAT_0056b980->SelectDevice(DAT_0056b968[DAT_0056b984].adapter) && OpenWindowAndCreateSubsystems(instance)) {
                 if (DAT_0056b994) {
-                    FUN_004a49b0();
+                    AutoDetectDetail();
                 }
-                FUN_004a45c0("data/device.cfg", 1);
-                FUN_004a3ca0(commandLine);
+                SaveSettingsFile("data/device.cfg", 1);
+                RunGameFlow(commandLine);
             }
         } catch (char* e) {
-            FUN_00402c90("other exception %s", e);
-            FUN_004a3a00();
+            DebugLogStub("other exception %s", e);
+            ShutdownSubsystems();
             throw;
         } catch (int e) {
-            FUN_00402c90("integer exception %i", e);
-            FUN_004a3a00();
+            DebugLogStub("integer exception %i", e);
+            ShutdownSubsystems();
             throw;
         } catch (assertion_error& e) {
-            FUN_00402c90("assertion failure");
-            FUN_00402c90(e.what());
-            FUN_004a3a00();
+            DebugLogStub("assertion failure");
+            DebugLogStub(e.what());
+            ShutdownSubsystems();
             throw;
         } catch (file_error& e) {
-            FUN_00402c90("file error");
-            FUN_00402c90(e.what());
-            FUN_004a3a00();
+            DebugLogStub("file error");
+            DebugLogStub(e.what());
+            ShutdownSubsystems();
             throw;
         } catch (std::logic_error& e) {
-            FUN_00402c90("logic error");
-            FUN_00402c90(e.what());
-            FUN_004a3a00();
+            DebugLogStub("logic error");
+            DebugLogStub(e.what());
+            ShutdownSubsystems();
             throw;
         } catch (std::runtime_error& e) {
-            FUN_00402c90("runtime error: %s", e.what());
-            FUN_004a3a00();
+            DebugLogStub("runtime error: %s", e.what());
+            ShutdownSubsystems();
             throw;
         } catch (exception& e) {
-            FUN_00402c90("exception: %s", e.what());
-            FUN_004a3a00();
+            DebugLogStub("exception: %s", e.what());
+            ShutdownSubsystems();
             throw;
         } catch (...) {
-            FUN_00402c90("exception catched");
-            FUN_004a3a00();
+            DebugLogStub("exception catched");
+            ShutdownSubsystems();
             throw;
         }
     } catch (file_error& e) {
-        FUN_00402c90("file error");
-        FUN_00402c90(e.what());
+        DebugLogStub("file error");
+        DebugLogStub(e.what());
         MessageBoxA(NULL, e.what(), "ERROR", MB_ICONHAND);
     } catch (std::runtime_error& e) {
-        FUN_00402c90("runtime error");
-        FUN_00402c90(e.what());
+        DebugLogStub("runtime error");
+        DebugLogStub(e.what());
         MessageBoxA(NULL, e.what(), "ERROR", MB_ICONHAND);
     } catch (std::logic_error& e) {
-        FUN_00402c90("logic error");
-        FUN_00402c90(e.what());
+        DebugLogStub("logic error");
+        DebugLogStub(e.what());
         MessageBoxA(NULL, e.what(), "ERROR", MB_ICONHAND);
     } catch (exception& e) {
-        FUN_00402c90("unknown exception");
-        FUN_00402c90(e.what());
+        DebugLogStub("unknown exception");
+        DebugLogStub(e.what());
         MessageBoxA(NULL, e.what(), "ERROR", MB_ICONHAND);
     }
-    FUN_004a3a00();
+    ShutdownSubsystems();
     CoUninitialize();
     if (DAT_0056b0c4) {
         delete DAT_0056b0c4;
@@ -175,9 +198,9 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR commandLine
 // Returns 1 to start the game, -1 if no plugin could be loaded.
 int FUN_004a1fe0(HINSTANCE instance)
 {
-    DAT_0056b980 = new T_56b980();
+    DAT_0056b980 = new RenderPluginLoader();
     DAT_0056b0b0 = new T_56b0b0();
-    if (!DAT_0056b980->FUN_004bbf60("device/bbdx8.dll")) {
+    if (!DAT_0056b980->LoadPlugin("device/bbdx8.dll")) {
         return -1;
     }
     AdapterNode* node = DAT_0056b980->FUN_00403c90()->m_head;
@@ -217,6 +240,94 @@ int FUN_004a1fe0(HINSTANCE instance)
     }
     return result;
 }
+
+// Returns whether the saved device, adapter and display mode (including refresh
+// rate and anti-aliasing) are still available, selecting them if so.
+// NONMATCHING: RALLYTROPHY 0x4a2270
+// Now 461/461 bytes, 1 differing (a jle target): see the 2026-12-09 iteration 118 line below. Older note:
+// 452/461 bytes: the original keeps separate epilogues for "!found" (shared with an empty adapter list) and for
+// "no adapter matched"; ours merges them into one. Also eax/ecx for the sound pointer and mov ebp,edx order.
+// Tried: nested if(found), else-branch, guard (!found || count <= 0), guarded do/while, return found.
+// 2026-12-06 (rung 10, Sonnet): 452/461, 330 -> 265 differing. `i` declared before the iterator (xor edi before mov ebp),
+// DAT_0056b984 = j stored before `refresh` is read, and the device list read through a local `snd = DAT_0056b0b0`
+// (gives eax for the size() `this`): only the cloned early-exit epilogue (10 bytes) is left. No lever found for it in ~35
+// compiles: first/last return forms (FALSE, found, (int)found, found=false; return found), separate ok flag, int found,
+// continue form, while form, duplicated trailing returns, extra guard exits, a compiled predecessor, and moving the
+// function into winmain.cpp after 0x4a1fe0 all still merge the two return-0 epilogues.
+// 2026-12-08 (rung 3, Sonnet, ~20 compiles): still 451/461; v100log has no logs. goto fail label, switch(found), ternary
+// 2026-12-08 (merge review): moved into winmain.cpp between 0x4a1fe0 and 0x4a2440 (its original TU position): no change (451 bytes, 265 differing); reverted.
+// found ? helper : 0, forceinline helpers for the device scan / mode scan, bool return type, extra count<=0 exit, j-based and
+// count-based tail values: the early return-0 epilogue still merges with the adapter-miss one every time.
+// 2026-12-09 (rung 2, Sonnet, ~75 compiles, insdiff --norm stays 9 +/- lines, 451/461, 265 differing): the original's early return-0
+// epilogue is inline after `jne` and the adapter-count `jle` jumps back to it; the loop-miss epilogue is a fall-through clone (same layout as
+// a miss path that returns different bytes: miss `return 1` or no return gives the original layout, so the miss and early return blocks are
+// distinct in the original but both fold to xor eax,eax). Tried: goto fail with the label inside the early if, while/else/break-out loop forms,
+// constant-folding spellings of 0 on the early and the miss return ((int)false, i-i, found&0, found, !found ...), dead stores before either
+// return, forceinline Fail() helpers on either/both returns; all merge again (or change the miss return value: found^1, j<0 give 4 lines but wrong size).
+// 2026-12-09 (iteration 118, rung 3b, ~50 compiles): 461/461, 265 -> 1 differing byte (insdiff 9 -> 1 line). The adapter loop as
+// `for (;;) { if (j >= count) return 0; ... j++; }` (test at the top, third return site) keeps the early inline epilogue and the miss clone
+// apart, giving the original size; only the rel8 of the count<=0 jle differs (original jumps back to the early epilogue, ours to the miss clone).
+// Same 1 byte with break+return 0 after, do/while(true), goto, bool/braced returns, !(j<count); folding the count test into the early
+// check, an explicit count<=0 exit, do/while or if-guarded do/while, `count <= j`, j declared first all give other sizes or diffs.
+// 2026-12-09 (iteration 120, rung 3b, ~42 compiles): still 461/461, 1 differing byte (the count<=0 jle goes to the miss clone, original to the early epilogue).
+// Tried on top of the iteration-118 shape: combined `!found || j >= count` inside the loop (451), `!found || count <= 0` early (455, or 494 with do/while),
+// while/for-with-return-after (451), `int j` before or after the early check (j first moves xor ebp: 16 bytes), goto fail with one shared label at the end
+// (K/Q: 461, same 1 byte; with the label also used by the loop test: 451), `return found`/`return false` spellings (same 1 byte or 468), result-variable
+// break + `return found != 0` after the loop (same 1 byte), `{ return 0; }` braces, for(int j=0;;j++), count <= j (3 bytes). No fakematch kept.
+// original: FUN_004a2270
+// 2026-12-09 (merge check): `return (0);` (redundant parentheses, the iteration-95 lever) on the early return, the miss return or both: no change (451/265, 9 lines).
+// 2026-12-13 (iteration 129, rung 3b, ~90 compiles): still 461/461, 1 differing byte (insdiff 1 line, --norm 0). The guard jle copies the loop-top
+// test's target, so it can only reach the early epilogue if the loop exit and the !found return are one block, and every such form (goto fail at the
+// early return or into the loop top, label before the loop, while(found && j<count), for(;found;), nested/else forms) moves that block after the loop
+// with no clone (451). Also no change: compiled/catch/naked predecessor and placing it in winmain.cpp after 0x4a1fe0 on the current shape, explicit guard
+// (count<=0 gets its own epilogue, 475; `!found || count<=0` 455), do/while with a non-branch first statement (first iteration peeled, 494), search loop
+// with break then the match block after the loop (same 1 byte), forceinline adapter-scan helper (same 1 byte / 451), miss spellings j&0, j*0, !found,
+// found (same 1 byte), j<0 (466), found-1 (469). Variant generator: scratch/gen.py.
+// 2026-12-13 (iteration 142, rung 3b, ~80 compiles): still 461/461, 1 differing byte (insdiff --norm 0). The original guard jle jumps BACK to the early epilogue
+// while the loop-bottom exit falls into a clone; new tries all 451 or unchanged: `if (found) for(;;)` / break+return 0, `!found ||` in the loop top, if/else around the scan,
+// goto fail with the label inside a `!found` block (goto from the loop top, goto after a for-loop, return 0 after), and permute.py (12 rounds, no gain).
+int FUN_004a2270(void)
+{
+    bool found = false;
+    T_56b0b0* snd = DAT_0056b0b0;
+    unsigned int i = 0;
+    std::vector<DeviceInfo>::iterator it = snd->m_devices.begin();
+    for (; i < snd->m_devices.size(); i++, it++) {
+        if (!strcmp(it->name, DAT_0056b8c8.device)) {
+            found = true;
+            DAT_0056b988 = i;
+        }
+    }
+    if (!found) return 0;
+    int j = 0;
+    for (;;) {
+        if (j >= DAT_0056b968.m_count) return 0;
+        if (!memcmp(DAT_0056b968[j].adapter->GetGuid(), &DAT_0056b8c8.adapter, sizeof(GUID))) {
+            int width = DAT_0056b8c8.width;
+            int height = DAT_0056b8c8.height;
+            int bpp = DAT_0056b8c8.bpp;
+            DAT_0056b984 = j;
+            int refresh = DAT_0056b8c8.refresh;
+            int antialias = DAT_0056b8c8.antialias;
+            found = false;
+            std::vector<DisplayMode*>* modes = DAT_0056b968[j].adapter->GetModes();
+            for (unsigned int k = 0; k < modes->size(); k++) {
+                DisplayMode* mode = (*modes)[k];
+                if (mode->width == width && mode->height == height && mode->bpp == bpp) {
+                    for (int r = 0; r < mode->refreshCount; r++) {
+                        if (mode->refresh[r] == refresh && (!antialias || (mode->antialias & (1 << antialias)))) {
+                            found = true;
+                            break;
+                        }
+                    }
+                }
+            }
+            return found != 0;
+        }
+        j++;
+    }
+}
+
 
 // FUNCTION: RALLYTROPHY 0x4a2440
 // Keep declaration order, but initialize found after binding devices: VC6
@@ -311,15 +422,15 @@ BOOL CALLBACK FUN_004a2440(HWND dialog, UINT message, WPARAM wParam, LPARAM lPar
         SendDlgItemMessageA(dialog, 0x3ef, CB_SETITEMDATA, item, 2);
         SendDlgItemMessageA(dialog, 0x3ef, CB_SETCURSEL, DAT_0056b8c8.mipFilter, 0);
 
-        for (int k = 0; k < FUN_00405350(); k++) {
-            item = SendDlgItemMessageA(dialog, 0x3f3, CB_ADDSTRING, 0, (LPARAM)FUN_00405330(k));
+        for (int k = 0; k < GetLanguageCount(); k++) {
+            item = SendDlgItemMessageA(dialog, 0x3f3, CB_ADDSTRING, 0, (LPARAM)GetLanguageName(k));
             SendDlgItemMessageA(dialog, 0x3f3, CB_SETITEMDATA, item, k);
         }
-        if (DAT_0056b8c8.language >= FUN_00405350()) {
+        if (DAT_0056b8c8.language >= GetLanguageCount()) {
             DAT_0056b8c8.language = 0;
         }
-        SendDlgItemMessageA(dialog, 0x3f3, CB_SELECTSTRING, (WPARAM)-1, (LPARAM)FUN_00405330(DAT_0056b8c8.language));
-        if (FUN_00405350() < 2) {
+        SendDlgItemMessageA(dialog, 0x3f3, CB_SELECTSTRING, (WPARAM)-1, (LPARAM)GetLanguageName(DAT_0056b8c8.language));
+        if (GetLanguageCount() < 2) {
             EnableWindow(GetDlgItem(dialog, 0x3f3), FALSE);
             EnableWindow(GetDlgItem(dialog, 0x40d), FALSE);
         }
@@ -342,7 +453,7 @@ BOOL CALLBACK FUN_004a2440(HWND dialog, UINT message, WPARAM wParam, LPARAM lPar
         SendMessageA(dialog, WM_SETICON, ICON_SMALL, (LPARAM)DAT_0056b98c);
         SendDlgItemMessageA(dialog, 0x3fb, BM_SETIMAGE, IMAGE_BITMAP, (LPARAM)DAT_0056b964);
         SendDlgItemMessageA(dialog, 0x3fc, BM_SETIMAGE, IMAGE_BITMAP, (LPARAM)DAT_0056b960);
-        FUN_004a3060(dialog);
+        FillDisplayModeCombo(dialog);
         return TRUE;
     } else if (message == WM_COMMAND) {
         if (LOWORD(wParam) == IDOK) {
@@ -393,7 +504,7 @@ BOOL CALLBACK FUN_004a2440(HWND dialog, UINT message, WPARAM wParam, LPARAM lPar
             case 1000:
                 if (data != DAT_0056b984) {
                     DAT_0056b984 = data;
-                    FUN_004a3060(dialog);
+                    FillDisplayModeCombo(dialog);
                     return TRUE;
                 }
                 break;
@@ -407,7 +518,7 @@ BOOL CALLBACK FUN_004a2440(HWND dialog, UINT message, WPARAM wParam, LPARAM lPar
                 std::vector<DisplayMode*>* modes = DAT_0056b968[DAT_0056b984].adapter->GetModes();
                 DAT_0056b968[DAT_0056b984].modeIndex = data;
                 DAT_0056b968[DAT_0056b984].mode = (*modes)[data];
-                FUN_004a3170(dialog);
+                FillRefreshAndAntialiasCombos(dialog);
                 return TRUE;
             }
             case 0x3f4:
@@ -443,9 +554,10 @@ BOOL CALLBACK FUN_004a2440(HWND dialog, UINT message, WPARAM wParam, LPARAM lPar
     return FALSE;
 }
 
+
 // FUNCTION: RALLYTROPHY 0x4a3060
 // Fills the display mode combo box with the selected adapter's modes.
-void FUN_004a3060(HWND dialog)
+void FillDisplayModeCombo(HWND dialog)
 {
     SendDlgItemMessageA(dialog, 0x3e9, CB_RESETCONTENT, 0, 0);
     std::vector<DisplayMode*>* modes = DAT_0056b968[DAT_0056b984].adapter->GetModes();
@@ -461,13 +573,13 @@ void FUN_004a3060(HWND dialog)
             SendDlgItemMessageA(dialog, 0x3e9, CB_SETCURSEL, item, 0);
         }
     }
-    FUN_004a3170(dialog);
+    FillRefreshAndAntialiasCombos(dialog);
 }
 
 // FUNCTION: RALLYTROPHY 0x4a3170
 // Fills the refresh rate (0x3f4) and anti-aliasing (0x3f5) combo boxes for the
 // selected mode and stores the resulting choices.
-void FUN_004a3170(HWND dialog)
+void FillRefreshAndAntialiasCombos(HWND dialog)
 {
     SendDlgItemMessageA(dialog, 0x3f4, CB_RESETCONTENT, 0, 0);
     SendDlgItemMessageA(dialog, 0x3f5, CB_RESETCONTENT, 0, 0);
@@ -520,7 +632,7 @@ void FUN_004a3170(HWND dialog)
 // FUNCTION: RALLYTROPHY 0x4a3390
 // Opens the game window in the selected display mode, configures the renderer,
 // loads the shaders and creates the input, sound and game subsystems.
-bool FUN_004a3390(HINSTANCE instance)
+bool OpenWindowAndCreateSubsystems(HINSTANCE instance)
 {
     DAT_0056b0ac = DAT_0056b968[DAT_0056b984].adapter;
     if (DAT_0056b0ac->GetCaps()[1] & 8) {
@@ -547,7 +659,7 @@ bool FUN_004a3390(HINSTANCE instance)
     }
 
     DeviceInfo* wanted = &DAT_0056b0b0->m_devices[DAT_0056b988];
-    DeviceInfo* device = DAT_0056b0b0->FUN_004989c0(DAT_005015b0[DAT_0056b8c8.sampleRate], 16, 2, 4,
+    DeviceInfo* device = DAT_0056b0b0->OpenOutput(DAT_005015b0[DAT_0056b8c8.sampleRate], 16, 2, 4,
         DAT_00501590[DAT_0056b8c8.voices], wanted, DAT_0056b8c8.speakers);
     if (device != wanted) {
         memset(DAT_0056b8c8.device, 0, sizeof(DAT_0056b8c8.device));
@@ -568,30 +680,30 @@ bool FUN_004a3390(HINSTANCE instance)
     DAT_0056b0ac->vf38(0);
 
     memset(DAT_0056b0fc, 0, sizeof(DAT_0056b0fc));
-    FUN_004a3930("data/shaders/BodyAlphaCube.sha", 1);
-    FUN_004a3930("data/shaders/BodyConstCube.sha", 2);
-    FUN_004a3930("data/shaders/WindowAlphaCube.sha", 3);
-    FUN_004a3930("data/shaders/WindowConstCube.sha", 4);
-    FUN_004a3930("data/shaders/OpacityConstCube.sha", 5);
-    FUN_004a3930("data/shaders/BodyAlphaStandard.sha", 6);
-    FUN_004a3930("data/shaders/BodyConstStandard.sha", 7);
-    FUN_004a3930("data/shaders/WindowAlphaStandard.sha", 8);
-    FUN_004a3930("data/shaders/WindowConstStandard.sha", 9);
-    FUN_004a3930("data/shaders/OpacityConstStandard.sha", 10);
-    FUN_004a3930("data/shaders/WindowLodAlphaCube.sha", 11);
-    FUN_004a3930("data/shaders/WindowLodConstCube.sha", 12);
-    FUN_004a3930("data/shaders/WindowLodAlphaStandard.sha", 13);
-    FUN_004a3930("data/shaders/WindowLodConstStandard.sha", 14);
-    FUN_004a3930("data/shaders/WaterFall.sha", 15);
-    FUN_004a3930("data/shaders/CarShader.sha", 16);
-    FUN_004a3930("data/shaders/DamagedWindow.sha", 17);
-    FUN_004a3930("data/shaders/Shadow.sha", 18);
-    FUN_004a3930("data/shaders/dirt.sha", 19);
-    FUN_004a3930("data/shaders/DirtAlphaCube.sha", 20);
-    FUN_004a3930("data/shaders/DirtConstCube.sha", 22);
-    FUN_004a3930("data/shaders/DirtAlphaStandard.sha", 21);
-    FUN_004a3930("data/shaders/DirtConstStandard.sha", 23);
-    FUN_004a3930("data/shaders/Lake.sha", 24);
+    LoadShaderFile("data/shaders/BodyAlphaCube.sha", 1);
+    LoadShaderFile("data/shaders/BodyConstCube.sha", 2);
+    LoadShaderFile("data/shaders/WindowAlphaCube.sha", 3);
+    LoadShaderFile("data/shaders/WindowConstCube.sha", 4);
+    LoadShaderFile("data/shaders/OpacityConstCube.sha", 5);
+    LoadShaderFile("data/shaders/BodyAlphaStandard.sha", 6);
+    LoadShaderFile("data/shaders/BodyConstStandard.sha", 7);
+    LoadShaderFile("data/shaders/WindowAlphaStandard.sha", 8);
+    LoadShaderFile("data/shaders/WindowConstStandard.sha", 9);
+    LoadShaderFile("data/shaders/OpacityConstStandard.sha", 10);
+    LoadShaderFile("data/shaders/WindowLodAlphaCube.sha", 11);
+    LoadShaderFile("data/shaders/WindowLodConstCube.sha", 12);
+    LoadShaderFile("data/shaders/WindowLodAlphaStandard.sha", 13);
+    LoadShaderFile("data/shaders/WindowLodConstStandard.sha", 14);
+    LoadShaderFile("data/shaders/WaterFall.sha", 15);
+    LoadShaderFile("data/shaders/CarShader.sha", 16);
+    LoadShaderFile("data/shaders/DamagedWindow.sha", 17);
+    LoadShaderFile("data/shaders/Shadow.sha", 18);
+    LoadShaderFile("data/shaders/dirt.sha", 19);
+    LoadShaderFile("data/shaders/DirtAlphaCube.sha", 20);
+    LoadShaderFile("data/shaders/DirtConstCube.sha", 22);
+    LoadShaderFile("data/shaders/DirtAlphaStandard.sha", 21);
+    LoadShaderFile("data/shaders/DirtConstStandard.sha", 23);
+    LoadShaderFile("data/shaders/Lake.sha", 24);
 
     if ((DAT_0056b0ac->vf76(1) && DAT_0056b0ac->vf76(3) && DAT_0056b0ac->vf76(11)) ||
         (DAT_0056b0ac->vf76(2) && DAT_0056b0ac->vf76(4) && DAT_0056b0ac->vf76(12))) {
@@ -604,17 +716,17 @@ bool FUN_004a3390(HINSTANCE instance)
 
     DAT_0056b0bc = new T_56b0bc();
     DAT_0056b0c0 = new T_56b0c0();
-    FUN_004b73b0(1);
-    FUN_00405090(DAT_0056b8c8.language);
+    SetKeyRepeatEnabled(1);
+    LoadLanguageTexts(DAT_0056b8c8.language);
     DAT_0056b0b4 = new T_56b0b4(DAT_0056b0cc, 1);
-    DAT_0056b0b8 = new T_56b0b8();
+    DAT_0056b0b8 = new NetSession();
     DAT_0056b0b8->FUN_0048e660();
     return true;
 }
 
 // FUNCTION: RALLYTROPHY 0x4a3930
 // Loads a whole file into memory and hands it to the renderer.
-void FUN_004a3930(const char* name, int slot)
+void LoadShaderFile(const char* name, int slot)
 {
     File file;
     file.Open(name, 0x81);
@@ -624,16 +736,66 @@ void FUN_004a3930(const char* name, int slot)
     DAT_0056b0ac->LoadFileData(name, data, file.GetSize(), slot);
 }
 
+// Shuts down the game's subsystems and frees loaded files.
+// FUNCTION: RALLYTROPHY 0x4a3a00
+// original: FUN_004a3a00
+// The tested pointer stays in ecx as the destructor's `this`; operator delete gets a local copy taken inside the if.
+// History: analysis/history/winmain_cleanup.md
+void ShutdownSubsystems(void)
+{
+    for (int i = 0; i < 0x40; i++) {
+        if (DAT_0056b0fc[i]) {
+            operator delete(DAT_0056b0fc[i]);
+        }
+    }
+    if (DAT_0056b0bc) {
+        delete DAT_0056b0bc;
+    }
+    DAT_0056b0bc = 0;
+    if (DAT_0056b0c0) {
+        delete DAT_0056b0c0;
+    }
+    DAT_0056b0c0 = 0;
+    if (DAT_0056b0b4) {
+        delete DAT_0056b0b4;
+    }
+    DAT_0056b0b4 = 0;
+    if (DAT_0056b0b0) {
+        delete DAT_0056b0b0;
+    }
+    DAT_0056b0b0 = 0;
+    if (DAT_0056b0ac) {
+        DAT_0056b0ac->Release();
+        DAT_0056b0ac = 0;
+    }
+    if (DAT_0056b980) {
+        // fakematch: destroyed through the global and freed through a copy taken inside the if; a plain
+        // `delete DAT_0056b980` keeps the pointer in esi and copies it to ecx (3 bytes off).
+        RenderPluginLoader* loader = DAT_0056b980;
+        DAT_0056b980->~RenderPluginLoader();
+        operator delete(loader);
+        DAT_0056b980 = 0;
+    }
+    if (DAT_0056b0b8) {
+        delete DAT_0056b0b8;
+    }
+    DAT_0056b0b8 = 0;
+    FreeLanguageTexts();
+    FreeArchiveCaches();
+    GetFpuControlWord();
+}
+
+
 // FUNCTION: RALLYTROPHY 0x4a3b10
 // Plays the Bugbear logo video until it ends or Escape/Enter/Space/a click skips it.
-void FUN_004a3b10(void)
+void PlayBugbearLogo(void)
 {
     BinkVideo* video = new BinkVideo("data/video/bugbear.bik", DAT_0056b0ac, 1);
     int done = 0;
     int first = 1;
     DAT_0056b0ac->SetRenderState(5, 0);
     DAT_0056b0ac->vf42(8);
-    while (FUN_004b69f0(0) && !done) {
+    while (PumpMessages(0) && !done) {
         if (first) {
             DAT_0056b0bc->ClearKeys();
             DAT_0057ba20 = 0;
@@ -655,7 +817,7 @@ void FUN_004a3b10(void)
             }
             break;
         default:
-            FUN_004a18d0(500);
+            LimitFrameRate(500);
             break;
         }
     }
@@ -669,17 +831,17 @@ void FUN_004a3b10(void)
 
 // FUNCTION: RALLYTROPHY 0x4a3ca0
 // Top-level game flow: front-end videos, loading screen, the game, then saves options.
-void FUN_004a3ca0(const char* commandLine)
+void RunGameFlow(const char* commandLine)
 {
     Game* game = new Game();
-    if (DAT_0056b0b8->FUN_004853d0()) {
-        game->FUN_00434300();
+    if (DAT_0056b0b8->IsLobbied()) {
+        game->RunNetworkGame();
     } else {
-        FUN_004a3e40();
+        PlayJoWooDLogo();
         if (!DAT_0057b9f4) {
-            FUN_004a3b10();
+            PlayBugbearLogo();
             if (!DAT_0057b9f4) {
-                FUN_004a3fe0();
+                PlayIntroVideo();
                 if (!DAT_0057b9f4) {
                     LoadingScreen* loading = new LoadingScreen(DAT_0056b0ac, "data/menu/loading0.tga", 0, 1);
                     DAT_0056b0ac->SetRenderState(5, 0);
@@ -693,7 +855,7 @@ void FUN_004a3ca0(const char* commandLine)
                         delete loading;
                     }
                     if (!DAT_0057b9f4) {
-                        game->FUN_004309d0();
+                        game->Run();
                     }
                 }
             }
@@ -702,19 +864,19 @@ void FUN_004a3ca0(const char* commandLine)
     if (game) {
         delete game;
     }
-    FUN_004a4870("data/options.cfg");
+    SaveProgressFile("data/options.cfg");
 }
 
 // FUNCTION: RALLYTROPHY 0x4a3e40
 // Plays the JoWooD logo video (same loop as FUN_004a3b10, plus unused cycle counts).
-void FUN_004a3e40(void)
+void PlayJoWooDLogo(void)
 {
     BinkVideo* video = new BinkVideo("data/video/jowood.bik", DAT_0056b0ac, 1);
     int done = 0;
     int first = 1;
     DAT_0056b0ac->SetRenderState(5, 0);
     DAT_0056b0ac->vf42(8);
-    while (FUN_004b69f0(0) && !done) {
+    while (PumpMessages(0) && !done) {
         if (first) {
             DAT_0056b0bc->ClearKeys();
             DAT_0057ba20 = 0;
@@ -738,7 +900,7 @@ void FUN_004a3e40(void)
             Timer::GetCycles();
             break;
         default:
-            FUN_004a18d0(500);
+            LimitFrameRate(500);
             break;
         }
     }
@@ -752,14 +914,14 @@ void FUN_004a3e40(void)
 
 // FUNCTION: RALLYTROPHY 0x4a3fe0
 // Plays the intro video (same loop as FUN_004a3b10).
-void FUN_004a3fe0(void)
+void PlayIntroVideo(void)
 {
     BinkVideo* video = new BinkVideo("data/video/intro.bik", DAT_0056b0ac, 1);
     int done = 0;
     int first = 1;
     DAT_0056b0ac->SetRenderState(5, 0);
     DAT_0056b0ac->vf42(8);
-    while (FUN_004b69f0(0) && !done) {
+    while (PumpMessages(0) && !done) {
         if (first) {
             DAT_0056b0bc->ClearKeys();
             DAT_0057ba20 = 0;
@@ -781,7 +943,7 @@ void FUN_004a3fe0(void)
             }
             break;
         default:
-            FUN_004a18d0(500);
+            LimitFrameRate(500);
             break;
         }
     }
@@ -796,7 +958,7 @@ void FUN_004a3fe0(void)
 // FUNCTION: RALLYTROPHY 0x4a4170
 // Checks a "XXXX-XXXX-XXXX-XXXX" product key: hex digits from the first three
 // groups, modulo 0xffff and xored with a magic value, must equal the last group.
-int FUN_004a4170(const char* key)
+int ValidateProductKey(const char* key)
 {
     char buf[20] = "0x";
     __int64 value;
@@ -817,28 +979,28 @@ int FUN_004a4170(const char* key)
 
 // FUNCTION: RALLYTROPHY 0x4a4250
 // Shows the product key dialog until a valid key is entered or the user cancels.
-int FUN_004a4250(HINSTANCE instance)
+int PromptProductKey(HINSTANCE instance)
 {
     int accepted;
     for (;;) {
-        if (DialogBoxParamA(instance, MAKEINTRESOURCE(0x69), NULL, FUN_004a43b0, 0) == IDCANCEL) {
+        if (DialogBoxParamA(instance, MAKEINTRESOURCE(0x69), NULL, ProductKeyDlgProc, 0) == IDCANCEL) {
             accepted = 0;
             break;
         }
-        if (FUN_004a4170(DAT_0056b1fc)) {
+        if (ValidateProductKey(DAT_0056b1fc)) {
             accepted = 1;
             break;
         }
         MessageBoxA(NULL, DAT_00501cd4, DAT_00501774, MB_ICONHAND | MB_SYSTEMMODAL);
     }
-    FUN_004a42e0(accepted);
+    StoreProductKey(accepted);
     return accepted;
 }
 
 // FUNCTION: RALLYTROPHY 0x4a42e0
 // Stores the typed product key obfuscated in the registry blob; bit 0 of the
 // first xor byte records whether the key was accepted.
-void FUN_004a42e0(int keyAccepted)
+void StoreProductKey(int keyAccepted)
 {
     DAT_0056b0d8[0] = rand() & 0xfe;
     DAT_0056b0d8[5] = rand() & 0xfe;
@@ -857,7 +1019,7 @@ void FUN_004a42e0(int keyAccepted)
 
 // FUNCTION: RALLYTROPHY 0x4a43b0
 // Product key dialog: edit control 0x3f9 holds the key.
-BOOL CALLBACK FUN_004a43b0(HWND dialog, UINT message, WPARAM wParam, LPARAM lParam)
+BOOL CALLBACK ProductKeyDlgProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lParam)
 {
     if (message == WM_INITDIALOG) {
         SetDlgItemTextA(dialog, 0x3f9, DAT_0056b1fc);
@@ -877,11 +1039,11 @@ BOOL CALLBACK FUN_004a43b0(HWND dialog, UINT message, WPARAM wParam, LPARAM lPar
 
 // FUNCTION: RALLYTROPHY 0x4a4440
 // Loads the settings file, falling back to defaults if it's missing or invalid.
-void FUN_004a4440(const char* name)
+void LoadSettingsFile(const char* name)
 {
     File file;
     bool valid = false;
-    if (FUN_004a6050(name)) {
+    if (FileExists(name)) {
         file.Open(name, 0x81);
         if (file.GetSize() == sizeof(Settings)) {
             file.Read(&DAT_0056b8c8, sizeof(Settings));
@@ -910,8 +1072,8 @@ void FUN_004a4440(const char* name)
         DAT_0056b990 = 1;
         int lang = PRIMARYLANGID(GetUserDefaultLangID());
         DAT_0056b8c8.language = 0;
-        for (int i = 1; i < FUN_00405350(); i++) {
-            if (FUN_004053a0(i) == lang) {
+        for (int i = 1; i < GetLanguageCount(); i++) {
+            if (GetLanguageId(i) == lang) {
                 DAT_0056b8c8.language = i;
                 break;
             }
@@ -922,7 +1084,7 @@ void FUN_004a4440(const char* name)
 
 // FUNCTION: RALLYTROPHY 0x4a45c0
 // Writes the 0x98-byte settings block to a file.
-void FUN_004a45c0(const char* name, int flag)
+void SaveSettingsFile(const char* name, int flag)
 {
     DAT_0056b8c8.unk7e = flag != 0;
     File file(name, 0x82);
@@ -933,11 +1095,11 @@ void FUN_004a45c0(const char* name, int flag)
 // FUNCTION: RALLYTROPHY 0x4a4660
 // Loads the progress file (current or previous version) into the option
 // blocks, then re-checks the stored product key.
-void FUN_004a4660(const char* name)
+void LoadProgressFile(const char* name)
 {
     File file;
     bool valid = false;
-    if (FUN_004a6050(name)) {
+    if (FileExists(name)) {
         file.Open(name, 0x81);
         if (file.GetSize() == sizeof(Progress)) {
             file.Read(&DAT_0056b700, sizeof(Progress));
@@ -954,7 +1116,7 @@ void FUN_004a4660(const char* name)
         }
     }
     if (!valid) {
-        FUN_004a42e0(0);
+        StoreProductKey(0);
         DAT_0056b994 = 1;
     } else {
         memcpy(DAT_00501300, DAT_0056b700.player, sizeof(DAT_00501300));
@@ -973,8 +1135,8 @@ void FUN_004a4660(const char* name)
         DAT_00501498[19] = 0x15155;
         DAT_00501498[20] = 0x155555;
         DAT_00501498[21] = 0x3fffff;
-        if (!FUN_004a4170(FUN_004a1820())) {
-            FUN_004a42e0(0);
+        if (!ValidateProductKey(GetProductKey())) {
+            StoreProductKey(0);
         }
     }
     DAT_0056b1fc[MAX_PATH - 1] = 0;
@@ -983,7 +1145,7 @@ void FUN_004a4660(const char* name)
 
 // FUNCTION: RALLYTROPHY 0x4a4870
 // Saves the option blocks and product key blob to the progress file.
-void FUN_004a4870(const char* name)
+void SaveProgressFile(const char* name)
 {
     DAT_0056b700.magic = PROGRESS_MAGIC;
     memcpy(DAT_0056b700.player, DAT_00501300, sizeof(DAT_00501300));
@@ -1005,7 +1167,7 @@ void FUN_004a4870(const char* name)
 
 // FUNCTION: RALLYTROPHY 0x4a49b0
 // Picks a detail level (0-4) from the renderer's capabilities and video memory.
-void FUN_004a49b0(void)
+void AutoDetectDetail(void)
 {
     if (DAT_0056b0ac) {
         DWORD memory;
@@ -1036,41 +1198,6 @@ void FUN_004a49b0(void)
     }
 }
 
-// NONMATCHING: RALLYTROPHY 0x4a7d30
-// 83/87 bytes: the original keeps the control word in an 8-byte frame (dword load, 16-bit ops reloaded from memory);
-// ours folds them into registers. fstcw/fldcw are the only inline asm (no C equivalent, as in model_triangle_cache.cpp).
-// 2026-12-04 (loop rung 3): ~27 compiles all 83/87 (55 differ): control as ushort/uint/union/array/struct, forced via fstcw/pointer/
-// volatile/goto/reordered tests, short return type (needs header change, symbol mismatch). Pointer escapes only grew it to 89.
-// 2026-12-04 follow-up: tried return type unsigned short (header + SYMBOL ?FUN_004a7d30@@YGGXZ; callers still exact) plus ~17 more variants
-// (saved as ushort/int/uint, early flag read, byte low-test, reordered if): saved stays in eax with a dword store of forced; the original keeps
-// saved in ecx and does the word ops from memory. No gain, reverted to unsigned int.
-// 2026-12-05 (rung 10): the original computes forced in ONE inline-asm block: `__asm { mov ax, control; and ax, 0xfcff;
-// or ax, 0x3f; and ax, 0xf3ff; mov forced, ax; fldcw forced }` with C tests on `control` itself (no saved copy) and an
-// unsigned short return (header + SYMBOL ?FUN_004a7d30@@YGGXZ) is byte-exact (87). Not applied: a multi-instruction asm
-// block breaks the AGENTS.md rule; C forms of forced (compound/one expression/pointer re-read/inline fldcw helper) stay 78-83.
-// 2026-12-08 (n4): 3 more compiles (uint saved via fstcw WORD PTR, one-expression forced, ushort+uint copy) all 83/87, 55 differ; unchanged.
-// 2026-12-08 (u4): 2 more compiles (saved=control with control reads in stores/return: 86/87, 65 differ; no saved copy: 83/87, 55); no gain, only the asm block is exact.
-// 2026-12-13 (iteration 140, rung 3b, ~11 compiles): forced as uint, volatile control/forced/saved-pointer (84-108 bytes), uchar low-byte test,
-// flag read into a local, store-order swap (53 differ, not kept), asm block for forced (92 bytes, 7 insdiff lines: only asm closes it); all 83/87 or worse, 31 insdiff lines; unchanged.
-// SYMBOL: ?FUN_004a7d30@@YGIXZ
-// original: FUN_004a7d30
-unsigned int __stdcall FUN_004a7d30(void)
-{
-    unsigned short control;
-    unsigned short forced;
-    __asm fstcw control
-    unsigned int saved = *(unsigned int*)&control;
-    // Force 64-bit precision and round-to-nearest, remembering the original word once.
-    if ((saved & 0x300) || (saved & 0x3f) != 0x3f || (saved & 0xc00)) {
-        forced = control;
-        forced &= 0xfcff;
-        forced |= 0x3f;
-        forced &= 0xf3ff;
-        __asm fldcw forced
-    }
-    if (!DAT_00577bc4) {
-        DAT_00577bc0 = saved;
-        DAT_00577bc4 = 1;
-    }
-    return (unsigned short)saved;
-}
+// 2026-12-14: FUN_004a7d30 moved to model_triangle_cache.cpp (it writes the x87 control-word globals 0x577bc0/0x577bc4 that only that
+// TU's 0x4a7da0 reads, and the address lies inside its 0x4a65c0..0x4a94c0 range).
+

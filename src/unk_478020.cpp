@@ -9,16 +9,9 @@
 #include <math.h>
 #include <stdlib.h>
 
+// 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
 // Float to int with the x87 default rounding (inline assembler, as in the original).
-inline int FloatToInt(float f)
-{
-    int i;
-    __asm {
-        fld f
-        fistp i
-    }
-    return i;
-}
+#include "float_to_int.h"
 
 struct SinCos { float cos, sin; };
 extern SinCos DAT_00561ec0[1024]; // sin/cos table

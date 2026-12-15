@@ -10,7 +10,9 @@ struct StTexCache {                    // Stage+0xd4 (0x20 bytes)
     StTexCache();                      // 0x4aee00
     ~StTexCache();                     // 0x4aee20
     void SetDetail(int level);         // 0x4aeec0
-    BYTE d[0x20];
+    BYTE d[0x14];
+    int unk14;                         // 0x14: set to 1 by the Stage constructor
+    BYTE d2[0x08];
 };
 struct StModelCache {                  // Stage+0xf4 (0x3c bytes)
     StModelCache();                    // 0x4ade40
@@ -86,5 +88,5 @@ struct StStageRaw {                    // Stage methods of other modules
     void LoadAnimals();                // 0x416f30
     void Finish();                     // 0x417430
 };
-struct StAiPath { StAiPath(); void Load(const char* path); };   // 0x49f910 / 0x49faf0
+// StAiPath (ctor 0x49f910, Load 0x49faf0) was the stand-in for AiPath (unk_481390.h); unused since iteration 193.
 #endif

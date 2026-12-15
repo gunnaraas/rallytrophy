@@ -1,13 +1,16 @@
 // GameSpy gcdkeyc.c: CD-key validation client (UDP to key.gamespy.com), compiled as C.
 // Third-party SDK code recorded for byte matching; see analysis/range-47c460.md.
 #include "gamespy.h"
+// 2026-12-14 (iteration 187): current_time is declared before <stdlib.h> brings in rand: MSVC's C front end
+// evaluates the operands of `rand() ^ current_time()` in reverse declaration order, so send_auth calls rand first
+// like the original (reloccheck consistency finding). nonport.h comes ahead of the system headers.
+unsigned int current_time(void);   // nonport.c, 0x480740
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #include <winsock.h>
 
-unsigned int current_time(void);   // nonport.c, 0x480740
 void SocketStartUp(void);          // nonport.c, 0x480750
 void SocketShutDown(void);         // nonport.c, 0x480770
 char* goastrdup(const char* src);  // nonport.c, 0x480780
