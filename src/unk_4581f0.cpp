@@ -14,6 +14,9 @@ extern float DAT_004e13a0;
 // 2026-12-15 (iteration 203): the file-local QuerySphere (Vec3 center; float radius) is QuerySphere (include/unk_472c90.h).
 // The terrain/stage object at Car+0x14fc: collects the surface triangles inside a sphere.
 
+// 2026-12-15 (iteration 233): M2_Query is TriCollector (Car::vec1464, include/unk_418570.h; mode = limit) and the query sphere is SceneSphere
+// (QuerySphere has its members: Vec3 center, float radius). Old text:
+#if 0
 // The query object at Car+0x1464: an index vector followed by the world box and the sphere pointer.
 class M2_Query {
 public:
@@ -27,6 +30,10 @@ public:
 
 struct M2_Stage {
     void Collect(M2_Query* query, QuerySphere* sphere); // 0x4114c0
+};
+#endif
+struct M2_Stage {
+    void Collect(TriCollector* query, SceneSphere* sphere); // 0x4114c0
 };
 
 // The local box of the body (body+0x234).
@@ -57,7 +64,10 @@ struct M2_Car {
     BYTE unk0[0x24];
     M2_Body* body;                     // 0x24
     BYTE unk28[0x1464 - 0x28];
+#if 0 // 2026-12-15 (iteration 233): TriCollector
     M2_Query query;                    // 0x1464
+#endif
+    TriCollector query;                // 0x1464
     BYTE unk1498[0x14f4 - 0x1498];
     int hits;                          // 0x14f4
     int applied;                       // 0x14f8
@@ -200,21 +210,21 @@ void Car::CollectNearbyGeometry()
     h.x += mn.x;
     h.y += mn.y;
     h.z += mn.z;
-    QuerySphere sphere;
+    SceneSphere sphere;
     sphere.center.x = h.x;
     sphere.center.y = h.y;
     sphere.center.z = h.z;
     sphere.radius = (float)r;
-    M2_Query* q = &v->query;
-    q->mode = 0x11;
-    q->v.erase(q->v.begin(), q->v.end());
+    TriCollector* q = &v->query;
+    q->limit = 0x11;
+    q->hits.erase(q->hits.begin(), q->hits.end());
     v->query.sphere = &sphere;
-    q->minX = mn.x;
-    q->minY = mn.y;
-    q->minZ = mn.z;
-    q->maxX = mx.x;
-    q->maxY = mx.y;
-    q->maxZ = mx.z;
+    q->mn[0] = mn.x;
+    q->mn[1] = mn.y;
+    q->mn[2] = mn.z;
+    q->mx[0] = mx.x;
+    q->mx[1] = mx.y;
+    q->mx[2] = mx.z;
     v->stage->Collect(q, &sphere);
 }
 

@@ -24,7 +24,7 @@ __forceinline void CopyV(Vec3& d, const Vec3& s)
 
 // fakematch: the volatile stores keep the three translation stores the original overwrites (16 sequential
 // load/store pairs, then position x/y on top); a plain copy lets VC6 drop them.
-struct TmpLV : public ViewMat {
+struct TmpLV : public SceneTransform {
     TmpLV(LightSource* c) {
         m[0] = c->matrix.m[0];
         m[1] = c->matrix.m[1];
@@ -71,7 +71,7 @@ CityLight::CityLight(LightSource* source, TextureLoader* loader, Sprite* glowSpr
     if (child) {
         TmpLV tmp(child);
         tmp.m[14] = child->position.z;
-        ((LightView*)&matrix)->Concat(tmp);
+        ((SceneTransform*)&matrix)->Multiply(&tmp);
     }
     position14.Set(matrix.translation);
     matrix.translation.Clear();

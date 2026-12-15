@@ -1645,6 +1645,8 @@ public:
     BYTE unk1c8[0x1cc - 0x1c8];
 };
 
+// 2026-12-15 (iteration 233): ViewTrace is TriCollector (include/unk_418570.h): ViewManager::buffer is the camera's sweep query. Old text:
+#if 0
 // A 0x34-byte buffer (as CarTrace of include/unk_45e480.h): a vector with the capacity limit 0x11 stored at +0x30.
 struct ViewTrace {
     ViewTrace() { limit = 0x11; }
@@ -1652,6 +1654,8 @@ struct ViewTrace {
     BYTE unk10[0x30 - 0x10];
     int limit;                         // 0x30
 };
+#endif
+#include "unk_418570.h"
 
 // The 0x254-byte camera of the race session, the chase/replay camera of a Car (ctor 0x456490, vtable 0x4e1b74).
 // Map: analysis/range-4563e0.md section 1.3. The camera presets (CameraPreset, include/unk_4563e0.h) live in a static
@@ -1686,7 +1690,10 @@ public:
     Vec3 look;                         // 0x1fc: look-at output
     Vec3 smoothEye;                    // 0x208: eye relative to the car, smoothed
     Vec3 smoothLook;                   // 0x214
+#if 0 // 2026-12-15 (iteration 233): TriCollector
     ViewTrace buffer;                  // 0x220: reserve(0x400) by the ctor; the limit 0x11 is at 0x250
+#endif
+    TriCollector buffer;               // 0x220: reserve(0x400) by the ctor; the limit 0x11 is at 0x250
 };
 
 // The growable array of rallytrophy.h (Array<T>), for module files that do not

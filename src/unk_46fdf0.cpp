@@ -79,7 +79,7 @@ public:
 };
 
 // A 4x4 matrix whose constructor and destructor are out of line (the initialisers jump to them).
-class ShadowMat : public ViewMat {
+class ShadowMat : public SceneTransform {
 public:
     ShadowMat();
     ~ShadowMat();
@@ -584,7 +584,7 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         half.y *= 0.5f;
         half.z *= 0.5f;
         X87Xform(&g_shadowSphere.centre.x, &half.x, (const float*)&camera->right);
-        DAT_005095c0 = *(ViewMat*)&camera->right;
+        DAT_005095c0 = *(SceneTransform*)&camera->right;
         DAT_00509680.m[0] = lightMatrix.m[0];
         DAT_00509680.m[1] = lightMatrix.m[1];
         DAT_00509680.m[2] = lightMatrix.m[2];
@@ -606,7 +606,7 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         DAT_00509640.m[12] = -(DAT_00509680.m[12] * DAT_00509680.m[0] + DAT_00509680.m[14] * DAT_00509680.m[2] + DAT_00509680.m[13] * DAT_00509680.m[1]);
         DAT_00509640.m[13] = -(DAT_00509680.m[12] * DAT_00509680.m[4] + DAT_00509680.m[14] * DAT_00509680.m[6] + DAT_00509680.m[13] * DAT_00509680.m[5]);
         DAT_00509640.m[14] = -(DAT_00509680.m[12] * DAT_00509680.m[8] + DAT_00509680.m[14] * DAT_00509680.m[10] + DAT_00509680.m[13] * DAT_00509680.m[9]);
-        DAT_00509600.Multiply((const float*)&camera->right, DAT_00509640);
+        DAT_00509600.Multiply((const SceneTransform*)&camera->right, &DAT_00509640);
 
         Vec3 corners[8];
         corners[0].x = corners[1].x = corners[4].x = corners[5].x = lo.x;
@@ -808,7 +808,7 @@ void ParallelShadow::RenderToTexture(ModelObject* lead)
     }
     int vx, vy, vw, vh;
     SHADOW_DEVICE->GetViewport(&vx, &vy, &vw, &vh);
-    ViewMat proj;
+    SceneTransform proj;
     memset(&proj, 0, sizeof(proj));
     proj.m[0] = 1.0f / DAT_005096e0;
     proj.m[5] = 1.0f / DAT_005096dc;
@@ -1024,7 +1024,7 @@ static const float kTwo = 2.0f;          // 0x4e1b44
 // 2026-12-13 (iteration 140, rung 3b, ~80 compiles, nothing kept): e1/e2 slots are COUNT-ranked, not live-range: probes after the cross (e1+1 -> original slots; e1+1,e2+1 tie -> ours; e2 read then e1 read -> ours; e1+2,e2+1 -> original; e1+1,e2+2 -> ours), so e1 needs a real counted read. No-code references count 0 (explicit e1.~Vec3(), discarded e1.X(), (void)&e1, const Vec3& alias read, e1 = e1); spellings e1/e2 -= *v0, e = e - v0, e1.Z() getter, += -v0 (same 38); e2/e1 split ctor+assign (1360, reshuffled); `&e1.x - 3` as e2 address (DSE breaks e2); lever (s) 1-8 unused initialised locals at function top / loop body: slots unchanged (38 or 51/52). The tri body has no branch before the e1 code, so lever (o) cannot reach e1. Mesh: (mesh ? mesh : mesh) selects at verts/idx/vertexCount/faceCount, mesh re-assigned, `meshes` list local, node->begin[i] re-read, duplicated faceCount break in both FillTriangle arms (1434): none flips esi/edx. push/lea: comma forms in At()'s argument and this (alone and with lever k), `first` index variable, list reference after m12: same 38 or worse.
 void ParallelShadow::RasteriseObject(ModelObject* obj)
 {
-    DAT_00509600.Multiply(obj->world.m, DAT_00509640);
+    DAT_00509600.Multiply(&obj->world, &DAT_00509640);
     DAT_00509580.SetInverseOf(DAT_00509600);
     ShadowSurface* surf = surface;
     int half = surf->size >> 1;

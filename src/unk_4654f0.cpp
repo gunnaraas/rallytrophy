@@ -250,7 +250,7 @@ void Car::SetState(PlayerSample* packet)
             float* result = (float*)&world;
             TRANSFORM_ADD();
         }
-        if (!V->query.FUN_00419770(t + 0.01f, (float*)&world, V->hitNormal[i], V->hitDepth[i], V->hitPoint[i], &V->wheelSurface[i])) {
+        if (!V->query.Contact(t + 0.01f, &world, V->hitNormal[i], V->hitDepth[i], V->hitPoint[i], &V->wheelSurface[i])) {
             w->active = 0;
         } else {
             int tyre = V->stage->tyre[V->wheelSurface[i]];

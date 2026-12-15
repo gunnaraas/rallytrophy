@@ -5,6 +5,8 @@
 #include "unk_481390.h"
 #include "unk_419f00.h"
 
+// 2026-12-15 (iteration 233): CTri is Tri (include/unk_418570.h, which now has these fields). Old text:
+#if 0
 struct CTri {                   // collision triangle, 0x40 bytes (same as Tri with the marks filled in)
     float c[3];                 // 0x00 bounding sphere centre
     float r;                    // 0x0c
@@ -16,6 +18,7 @@ struct CTri {                   // collision triangle, 0x40 bytes (same as Tri w
     TVert* v[3];                // 0x28
     int* e[3];                  // 0x34 shared edge cells (generation marks)
 };
+#endif
 
 struct CBox {                   // object at body+0x234 (0x34 bytes)
     ColModel* model;            // 0x00
@@ -27,7 +30,10 @@ struct CBox {                   // object at body+0x234 (0x34 bytes)
 
 struct CHit {                   // 0x50-byte contact record (array at body+0x238)
     char p0[8];
+#if 0 // 2026-12-15 (iteration 233): Tri
     CTri* tri;                  // 0x08
+#endif
+    Tri* tri;                   // 0x08
     Vec3 pt;                    // 0x0c
     Vec3 n;                     // 0x18
     Vec3 v;                     // 0x24 contact velocity (body-vs-body, 0x41d7d0)

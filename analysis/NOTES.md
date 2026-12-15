@@ -5514,3 +5514,57 @@ Note for the counter: attempts per note are better counted by "compiles" than da
   Weight model confirmed: a member-function prototype adds 1 + its parameter count. Open: Mat4Local (0x4b5540) and ViewMat as
   SceneTransform; the older count choices in vec3.h / model_triangle_cache.h / GameView / Car member sets. w2: the dated-attempt-line
   count undercounts effort (SweepSphereEdge: 8 lines, ~330 compiles) — rung 3 should weigh notes' compile counts, not line counts.
+
+## Iteration 233 (query class, fonts, matrices) (2026-12-15)
+
+- Files: include/unk_418570.h, unk_418b90.h, unk_41ca70.h, unk_45e480.h, unk_481390.h, unk_411170.h, unk_4654f0.h, unk_472c90.h,
+  scene_object.h, unk_47b4c0.h, unk_46eec0.h, unk_46fdf0.h; src/unk_418760.cpp, unk_41b9e0.cpp, unk_45e480.cpp, unk_45ad10.cpp,
+  unk_4563e0.cpp, unk_4581f0.cpp, unk_4654f0.cpp, unk_411170.cpp, unk_416f30.cpp, unk_472c90.cpp, unk_47b4c0.cpp, unk_46fdf0.cpp,
+  unk_46eec0.cpp. ~78 single-file compiles (k-probes included, never kept), 2 full runs (baseline + final). Old text in `#if 0` under dated lines.
+- (1) One sweep / collision query class, TriCollector (include/unk_418570.h, 0x34 bytes: hits, head, mn / mx, `SceneSphere* sphere` at 0x2c,
+  limit at 0x30, inline ctor `limit = 0x11`). Evidence: Cast 0x418b90 and ContactList 0x419be0 are called on Car+0x1430 / +0x1464 and on
+  ViewManager+0x220; Walk / Gather / Closest / Contact / ContactList / Cast all read the same fields; Car ctor and ViewManager ctor both
+  store 0x11 at +0x30 after the vector. Retired views: SweepQuery (Cast is TriCollector::Cast, the `((TriCollector*)this)` cast gone),
+  CarTrace (Car::vec1430 / vec1464), ViewTrace (ViewManager::buffer), W6_Query (5 casts in unk_45ad10.cpp now `vec1464.Cast` /
+  `q->ContactList`), G2_Trace (FUN_00456b10), S6Collector (unk_411170.h; its Add 0x418a70 is Gather, S6Item's first word is `TriMesh* mesh`),
+  StateQuery (unk_4654f0.h; FUN_00419770 is Contact, its `(float*)&world` cast gone), M2_Query (unk_4581f0.cpp). Tri and CTri are one
+  triangle record (Tri has CTri's c / r / n / d / e fields; ColBody::Collide's `(CTri**)q->hits.begin()` casts gone). The vector is
+  TriVector (std::vector<Tri*> with out-of-line Erase / Reserve, defined at the end of unk_418760.cpp like IntVector's); Rain's own
+  TriVector (unk_472c90.h, vector<CollTri*>) renamed CollTriVector. QuerySphere (unk_472c90.h) is SceneSphere (same members).
+  - FUN_00456b10 (NONMATCHING): member-wise `trace->mn[i] = lo.x` stores went 2074 -> 2498 differing; the inline helper
+    G2_CopyCorner(float*, const Vec3&) gives the Vec3-copy form back: 2068 (better than 2074). G2_Sphere derives SceneSphere and keeps its
+    empty ctor / dtor (the original local's EH state; SceneSphere itself has none in this decomp: a lead for the sphere class).
+  - ViewManager ctor: the real `buffer.hits.reserve(0x400)` is 329 bytes vs 355 (VC6 inlines _Construct); the G1_IntVec expansion view
+    stays (`((G1_IntVec*)&buffer.hits)->Reserve(0x400)`, the cast it had before).
+  - SweepQuery::Cast 1626, Closest / Contact / ContactList, Walk, Gather, PlaceAt 749, ColBody::Collide, Rain::Update unchanged.
+- (3) ViewMat (unk_47b4c0.h) and LightView (unk_46eec0.h) are SceneTransform: SceneTransform::SetInverseOf 0x472c90 (src/unk_472c90.cpp),
+  ViewMat::Multiply(float*, ViewMat&) calls are SceneTransform::Multiply(a, b) (`&obj->world`, `&DAT_00509640`), LightView::Concat is
+  Multiply(&tmp); LensMat / TmpLV / ShadowMat derive SceneTransform; the DAT_ externs and the RenderCaster members are SceneTransform.
+  ViewMat::Transform had no caller. Not done: Mat4Local (unk_4b9d30.h) and TraceMat (unk_4bb170.cpp): their SetInverseOf take raw float*
+  (ShadowBody::matB, `nf + 0x18`, and `a = &av.x` in ShadowUpdater::Update reads 16 floats from a Vec3 local); 0x4b5540 stays defined as
+  Mat4Local::Multiply. Needs ShadowBody::matB typed SceneTransform and the axes matrix of ShadowUpdater::Update as a real local.
+- (2) Fonts: not done. Game's members as WrappedGlyphFont* need TextRenderer (unk_481390.h) = WrappedGlyphFont first: ~190 uses of
+  lineHeight / SetColorObj / SetColor(ColorArg) 0x4243b0 / SetScale in 6 TUs, DrawNameTag's other signature (ViewPoint*, Player* vs
+  Camera*, const char*), color DWORD vs GlyphColor (dtor), loading_replay.h's own TextRenderer copy and TSG_Font / CaptionFont.
+- Reactors (k-probes with `typedef int` lines at the file top, scratch only): after the TriCollector headers FUN_004a2440 and LoadConfig
+  flipped (LoadSlot, SnowFall, SunFactor, CheckTriangles exact). LoadConfig: exact at +2 / +4 after the S6Collector retirement; FUN_004a2440
+  exact at +5 / +6. Settled by real changes only: the ViewMat retirement (unk_47b4c0.h, which winmain / LoadSlot / SunFactor include, plus
+  SetInverseOf on SceneTransform, weight 2, in every reactor) made FUN_004a2440 exact and kept the other four, and LoadConfig came back
+  exact at the S6Collector-only state (+2 from SetInverseOf, as its probe predicted). A tried S6Pos -> S414Sphere retirement (unk_414330.h
+  include) was exact before the SetInverseOf step and off after it, reverted (S6Pos stays; its Near is S414Sphere::Contains 0x414370).
+  The configuration is exact as a whole; any later declaration change before a reactor still needs its count.
+- Result (full run): MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; the only per-function change is FUN_00456b10 2074 -> 2068;
+  reloccheck 105 findings, 0 definite; relocset 6; ehcheck 500 identical / 2 definite (Validate, CreateTextRenderers, as before);
+  phantoms 753 -> 744 definite (SweepQuery-Cast / CarTrace::Reserve / G2_Trace x2 / W6_Query x2 / S6Collector / LightView::Concat /
+  ViewMat::Multiply rows gone; three rows only renamed their real class), no new finding. Every `//` line of the main repo's versions
+  of the changed files is present.
+- Leads: AnimTrace / AnimalTrace (unk_416f30.cpp, unk_417540.h, Stage+0x13b8) is the same query class but its AnimSphere (x, y, z, r) is
+  not SceneSphere: needs the one sphere class (SceneSphere, G2_Sphere with ctor / dtor, AnimSphere, S6Pos / S414Sphere). Rain's
+  TrackQuery (unk_472c90.h) is TriCollector too (its note: a derived vector type adds EH states to the Rain dtor; check before merging).
+  HitVec (Walk) and G1_IntVec (ViewManager ctor) are inline-expansion views of TriVector. ColTri (unk_419f00.h, with dtor) is Tri.
+- Merge review (iteration 233): accepted. One query class TriCollector (unk_418570.h) retires eight views and their casts;
+  ViewMat/LightView are SceneTransform; reactors settled by these real retirements, no count-only declarations; phantoms 753 -> 744.
+  Noted: G2_CopyCorner is an inline helper in a NONMATCHING function (FUN_00456b10 2074 -> 2068) — plain code, recorded as a lever
+  use, not steering in an exact function. Fonts (TextRenderer = WrappedGlyphFont, ~190 uses in 6 files) deferred — next header round.
+  The `((RaceScene*)this)->CollectInSphere(...)` view cast in Stage::FUN_00417540 (unk_416f30.cpp) predates this round (only the
+  collector type changed); it goes when Stage and RaceScene become one class (lead since iteration 228).

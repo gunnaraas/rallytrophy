@@ -161,21 +161,21 @@ struct SphX { Vec3 c; float d; SphX(const Vec3& p, float r) : c(p) { d = r; } ~S
 // reason: first draft; original frame 0xc4 keeps all pseudocode locals (no reuse), 0x418b90 EH states for Vec3 temps differ
 // 2026-12-15 (iteration 225, 69 compiles): not count-sensitive: k = 0..63 unused typedefs at the TU top (64 compiles) and k = 1,9,17,33,50 right before the function all give 1626 differing; the 466 -> 1626 jump of iteration 224 is structural: it is the old 'sm/sph.c as ScenePoint' result (2050 bytes, 1626), now that Vec3 = ScenePoint the Vec3/ScenePoint split the 466 basin used is gone. insdiff --norm (435 lines): this/first rotation is edi/ebx/esi instead of esi/ebx/ebp, first=0 init and the sm sum schedule (orig keeps edx/eax copies in a different order, ours loads ebx fields first) differ from the prologue on.
 // 2026-12-15 (iteration 226, ~22 compiles incl. Sky's TU): call sequence equals the original (0x40b0c0 x3, 0x419f00, SweepSphereEdge x3). Removing Vec3's user-written operator= (header probe, restored) gives back exactly 466 (2054 bytes). It is a class-level effect: with every Vec3 assignment in this file spelled member-wise (`sph.c.x = sm.x; ...`, TriCollector's P.c / lo / hi / res from pos[] / cp fields; a private-operator= probe shows no other use in the TU) the user-operator= class still gives 1626, and the member-wise sph.c copy is byte-identical to `sph.c = sm`. Locally the original copies sph.c like the user operator= (fst / fstp floats; the implicit one copies through eax), so 466 was the better basin, not the local form. Not kept (no gain). Needs a header decision (NOTES iteration 226).
-float SweepQuery::Cast(float r, float* org, float* dir, float* outPt, float* outN)
+float TriCollector::Cast(float r, float* org, float* dir, float* outPt, float* outN)
 {
     float d2 = dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2];
     if (d2 == DAT_004e134c)
-        return ((TriCollector*)this)->Closest(r, org, outPt, outN);
+        return Closest(r, org, outPt, outN);
     ScenePoint e = *(ScenePoint*)org; e += *(ScenePoint*)dir;
     ScenePoint dv = *(ScenePoint*)dir;
     SphY sph;
     Vec3 sm; sm.x = org[0]; sm.x += e.x; sm.y = org[1]; sm.z = org[2]; sm.y += e.y; sm.z += e.z;
     sm.x *= 0.5f; sm.y *= 0.5f; sm.z *= 0.5f;
     sph.c = sm; sph.d = (float)sqrt(d2) * 0.5f + r; // sm/sph keep Vec3: a ScenePoint sph.c adds an EH state (2050 bytes, 1626 differing)
-    CTri* first = 0;
-    CTri* last = 0;
+    Tri* first = 0;
+    Tri* last = 0;
     Vec3 mn, mx; mn.x = org[0]; mn.y = org[1]; mn.z = org[2]; mx.x = org[0]; mx.y = org[1]; mx.z = org[2];
-    CTri** p = hits.begin();
+    Tri** p = hits.begin();
     if (e.x < mn.x) mn.x = e.x; else if (e.x > mx.x) mx.x = e.x;
     if (e.y < mn.y) mn.y = e.y; else if (e.y > mx.y) mx.y = e.y;
     if (e.z < mn.z) mn.z = e.z; else if (e.z > mx.z) mx.z = e.z;
@@ -183,7 +183,7 @@ float SweepQuery::Cast(float r, float* org, float* dir, float* outPt, float* out
     mx.x += r; mx.y += r; mx.z += r;
     unsigned i = 0;
     for (; i < hits.size(); i++, p++) {
-        CTri* t = *p;
+        Tri* t = *p;
         if (dv.x * t->n.x + dv.y * t->n.y + dv.z * t->n.z >= DAT_004e1408)
             continue;
         unsigned s = t->sel;
@@ -207,7 +207,7 @@ float SweepQuery::Cast(float r, float* org, float* dir, float* outPt, float* out
 
     float bestT = 1.0f;
     int edge = -1;
-    CTri* bestTri = 0;
+    Tri* bestTri = 0;
     ScenePoint hitPtV;
     EmptyD z7;
     for (; first != 0; first = first->next) {
@@ -308,7 +308,7 @@ float TriCollector::Closest(float r, float* pos, float* out, float* nrm)
     for (; i < hits.size(); i++, it++) {
         Tri* t = *it;
         float q = (r + t->r) * (r + t->r);
-        float dx = P.c.x - t->cx, dy = P.c.y - t->cy, dz = P.c.z - t->cz;
+        float dx = P.c.x - t->c[0], dy = P.c.y - t->c[1], dz = P.c.z - t->c[2];
         float d2 = dx * dx + dy * dy + dz * dz;
         if (*(int*)&d2 > *(int*)&q)
             continue;
@@ -367,9 +367,9 @@ float TriCollector::Closest(float r, float* pos, float* out, float* nrm)
         }
         if (nrm != 0) {
             if (hit == 0) {
-                nrm[0] = found->nx;
-                nrm[1] = found->ny;
-                nrm[2] = found->nz;
+                nrm[0] = found->n.x;
+                nrm[1] = found->n.y;
+                nrm[2] = found->n.z;
             } else {
                 nrm[0] = 0.0f;
                 nrm[1] = 0.0f;
@@ -406,7 +406,7 @@ int TriCollector::Contact(float r, Vec3* pos, float* a_, float* b, float* c, int
     for (; i < hits.size(); i++) {
         Tri* t = hits[i];
         float q = (r + t->r) * (r + t->r);
-        float dx = P.c.x - t->cx, dy = P.c.y - t->cy, dz = P.c.z - t->cz;
+        float dx = P.c.x - t->c[0], dy = P.c.y - t->c[1], dz = P.c.z - t->c[2];
         float d2 = dy * dy;
         d2 += dz * dz;
         d2 += dx * dx;
@@ -416,9 +416,9 @@ int TriCollector::Contact(float r, Vec3* pos, float* a_, float* b, float* c, int
         ScenePoint dv(*pos);
         TVert* a = t->v[0];
         dv -= *(ScenePoint*)&a->x;
-        float dp = dv.z * t->nz;
-        dp = dv.y * t->ny + dp;
-        dp = dv.x * t->nx + dp;
+        float dp = dv.z * t->n.z;
+        dp = dv.y * t->n.y + dp;
+        dp = dv.x * t->n.x + dp;
         if (dp < DAT_004e134c)
             continue;
         unsigned s_ = t->sel;
@@ -455,9 +455,9 @@ int TriCollector::Contact(float r, Vec3* pos, float* a_, float* b, float* c, int
                 b[2] = cp.z;
             }
             if (c != 0) {
-                c[0] = t->nx;
-                c[1] = t->ny;
-                c[2] = t->nz;
+                c[0] = t->n.x;
+                c[1] = t->n.y;
+                c[2] = t->n.z;
             }
             if (surf != 0) {
                 *surf = t->id;
@@ -503,7 +503,7 @@ int TriCollector::ContactList(float r, Vec3* pos, float* a_, float* b, float* c,
     int n = 0;
     for (; t != 0; t = t->next) {
         float q = (r + t->r) * (r + t->r);
-        float dx = P.c.x - t->cx, dy = P.c.y - t->cy, dz = P.c.z - t->cz;
+        float dx = P.c.x - t->c[0], dy = P.c.y - t->c[1], dz = P.c.z - t->c[2];
         float d2 = dx * dx + dy * dy + dz * dz;
         int ok = *(int*)&d2 <= *(int*)&q;
         if (!ok)
@@ -511,9 +511,9 @@ int TriCollector::ContactList(float r, Vec3* pos, float* a_, float* b, float* c,
         ScenePoint dv(*pos);
         TVert* a = t->v[0];
         dv -= *(ScenePoint*)&a->x;
-        float dp = dv.z * t->nz;
-        dp = dv.y * t->ny + dp;
-        dp = dv.x * t->nx + dp;
+        float dp = dv.z * t->n.z;
+        dp = dv.y * t->n.y + dp;
+        dp = dv.x * t->n.x + dp;
         if (dp < DAT_004e134c)
             continue;
         ScenePoint* p1 = (ScenePoint*)&t->v[1]->x;
@@ -532,9 +532,9 @@ int TriCollector::ContactList(float r, Vec3* pos, float* a_, float* b, float* c,
                 b[2] = cp.z;
             }
             if (c != 0) {
-                c[0] = t->nx;
-                c[1] = t->ny;
-                c[2] = t->nz;
+                c[0] = t->n.x;
+                c[1] = t->n.y;
+                c[2] = t->n.z;
             }
             if (surf != 0) {
                 *surf = t->id;
@@ -561,3 +561,9 @@ int TriCollector::ContactList(float r, Vec3* pos, float* a_, float* b, float* c,
     a_[2] = ss.z;
     return n;
 }
+
+// 2026-12-15 (iteration 233): the out-of-line vector members TriCollector's users call (Car::vec1430 / vec1464, ViewManager::buffer).
+#pragma auto_inline(off)
+TriVector::iterator TriVector::Erase(iterator first, iterator last) { return erase(first, last); }
+void TriVector::Reserve(unsigned int n) { reserve(n); }
+#pragma auto_inline(on)

@@ -4,6 +4,9 @@
 #ifndef UNK_47B4C0_H
 #define UNK_47B4C0_H
 
+// 2026-12-15 (iteration 233): ViewMat is SceneTransform (include/scene_object.h: SetInverseOf 0x472c90, Multiply(a, b) 0x4b5540; Transform
+// had no caller). Old text:
+#if 0
 // A 4x4 float matrix with an (empty) destructor; Render builds the view matrix of a camera
 // lens in one (unwind entries at ebp-0x1ec and ebp-0xe8).
 class ViewMat {
@@ -20,6 +23,7 @@ public:
     }
     float m[16];
 };
+#endif
 
 class CarEmitterC : public Effect {
 public:

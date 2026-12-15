@@ -13,7 +13,7 @@
 #include <stdlib.h>
 
 // FUNCTION: RALLYTROPHY 0x472c90
-void ViewMat::SetInverseOf(const ViewMat& src)
+void SceneTransform::SetInverseOf(const SceneTransform& src)
 {
     m[0] = src.m[0];
     m[1] = src.m[4];
@@ -242,7 +242,7 @@ inline void Set(ScenePoint& a, const Vec3& b) { Set(a, SP(b)); }
 #endif
 
 #pragma auto_inline(off)
-TriVector::iterator TriVector::Erase(iterator first, iterator last) { return erase(first, last); }
+CollTriVector::iterator CollTriVector::Erase(iterator first, iterator last) { return erase(first, last); }
 #pragma auto_inline(on)
 
 #include "x87_cross.h"
@@ -368,7 +368,7 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
     // splashes
     RainSplash* s = splashes;
     EffectVertex* sv = splashMesh->vertices;
-    QuerySphere sphere;
+    SceneSphere sphere;
     sphere.center.x = camera->position.x;
     sphere.center.y = camera->position.y;
     sphere.center.z = camera->position.z;

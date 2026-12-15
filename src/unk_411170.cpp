@@ -92,13 +92,13 @@ void RaceScene::UpdateSky(SkyDevice* dev, Camera* cam, SkyWorld* world, float dt
 // S6Inner stays a std::vector<S6Item*>; changing it to avoid the volatile Item() would break 0x411520, which shares
 // S6Inner.
 // History: analysis/history/unk_411170.md
-void RaceScene::CollectNearPoint(S6Collector* out, S6Pos* pos)
+void RaceScene::CollectNearPoint(TriCollector* out, S6Pos* pos)
 {
     S6Inner* in = &Cell((float*)pos)->in;
     for (int i = 0; i < in->Size(); i++) {
         S6Item* it = in->Item(i);
         if (pos->Near(&it->x, it->r))
-            out->Add(it->id);
+            out->Gather(it->mesh);
     }
 }
 
@@ -106,7 +106,7 @@ struct S6Delta : U40Empty { float x, y, z; };
 
 // FUNCTION: RALLYTROPHY 0x411520
 // History: analysis/history/unk_411170.md
-void RaceScene::CollectInSphere(S6Collector* out, S6Sphere* sph)
+void RaceScene::CollectInSphere(TriCollector* out, S6Sphere* sph)
 {
     S6Inner* in = &Cell((float*)sph)->in;
     for (int i = 0; i < in->Size(); i++) {
@@ -122,7 +122,7 @@ void RaceScene::CollectInSphere(S6Collector* out, S6Sphere* sph)
         float r = sph->r;
         r += it->r;
         if (dist2 <= r * r)
-            out->Add(it->id);
+            out->Gather(it->mesh);
     }
 }
 

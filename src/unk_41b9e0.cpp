@@ -766,7 +766,7 @@ static inline unsigned int VertMask(TVert* v, const CPlane* pl)
 
 #define NEG(f) (*(unsigned int*)&(f) & 0x80000000)
 
-static __forceinline void Record(CHit*& hit, CTri* t, const Vec3& cp, const Vec3& n)
+static __forceinline void Record(CHit*& hit, Tri* t, const Vec3& cp, const Vec3& n)
 {
     hit->tri = t;
     hit->pt.x = cp.x;
@@ -829,12 +829,12 @@ int ColBody::Collide(TriCollector* q, int unused)
     Extend(ez, mn, mx);
 
     // keep the triangles whose box overlaps the body's box
-    CTri* head = 0;
-    CTri* tail = 0;
-    CTri** it = (CTri**)q->hits.begin();
-    CTri** end = (CTri**)q->hits.end();
+    Tri* head = 0;
+    Tri* tail = 0;
+    Tri** it = q->hits.begin();
+    Tri** end = q->hits.end();
     for (; it != end; it++) {
-            CTri* t = *it;
+            Tri* t = *it;
             unsigned int s = t->sel;
             float yb = t->v[(s >> 4) & 3]->y;
             float ya = t->v[(s >> 6) & 3]->y;
@@ -893,11 +893,11 @@ int ColBody::Collide(TriCollector* q, int unused)
             pl[5].d = pt.x * pl[5].n.x + pt.y * pl[5].n.y + pt.z * pl[5].n.z;
 
             // keep the triangles not entirely outside one of the planes
-            CTri* scan = head;
+            Tri* scan = head;
             head = 0;
             tail = 0;
             while (scan != 0) {
-                CTri* cur = scan;
+                Tri* cur = scan;
                 unsigned int c = VertMask(scan->v[0], pl);
                 c &= VertMask(scan->v[1], pl);
                 c &= VertMask(scan->v[2], pl);
@@ -924,12 +924,12 @@ int ColBody::Collide(TriCollector* q, int unused)
             Tri3 ta, tb;
             Vec3 cp;
             CHit* hit = hits;
-            CTri* mt = (CTri*)model->tris;
+            Tri* mt = (Tri*)model->tris;
             int nTris = model->nTris;
             int cnt = 0;
             int gen = 1;
-            for (CTri* t = head; t != 0; t = t->next, gen++) {
-                CTri* m = mt;
+            for (Tri* t = head; t != 0; t = t->next, gen++) {
+                Tri* m = mt;
                 const float* v0 = &t->v[0]->x;
                 const float* v1 = &t->v[1]->x;
                 const float* v2 = &t->v[2]->x;
@@ -1067,17 +1067,17 @@ int CarBody::FUN_0041d7d0(CarBody* other, int flag)
     // cull the other body's triangles against this body's box
     ColModel* om = *B1(other)->model;
     om->Transform(other->local.m, &other->position.x);
-    CTri* tris = (CTri*)om->tris;
+    Tri* tris = (Tri*)om->tris;
     int ntris = om->nTris;
     int i;
     for (i = 0; i < ntris; i++) {
         tris[i].v[0]->pad = 0; tris[i].v[1]->pad = 0; tris[i].v[2]->pad = 0;
         *tris[i].e[0] = 0; *tris[i].e[1] = 0; *tris[i].e[2] = 0;
     }
-    CTri* head = 0;
-    CTri* tail = 0;
+    Tri* head = 0;
+    Tri* tail = 0;
     i = 0; while (i < ntris) {
-        CTri* t = &tris[i]; i++;
+        Tri* t = &tris[i]; i++;
         int near1 = cc.Contains(t->c, t->r);
         if (near1) {
             unsigned int c = Mask(&t->v[0]->pad, planes);
@@ -1107,7 +1107,7 @@ int CarBody::FUN_0041d7d0(CarBody* other, int flag)
     CHit* c2 = B1(other)->contacts + B1(other)->cnt;
     CHit* c1 = B1(this)->contacts + B1(this)->cnt;
     Vec3 v1 = vel;
-    CTri* A = head;
+    Tri* A = head;
     int hits = 0;
     int gen = 1;
     Vec3 v2 = other->vel;
@@ -1115,14 +1115,14 @@ int CarBody::FUN_0041d7d0(CarBody* other, int flag)
     float f1 = FL(this, 0x130) * f;
     float f2 = FL(other, 0x130) * f;
     for (; A != 0; A = A->next, gen++) {
-        CTri* bt = (CTri*)tm->tris;
+        Tri* bt = (Tri*)tm->tris;
         float* An = &A->n.x;
         float* a0 = &A->v[0]->x;
         float* a1 = &A->v[1]->x;
         float* a2 = &A->v[2]->x;
         shA.Init(a0, a1, a2, An, A->d);
         for (int k = tm->nTris; k != 0; k--, bt++) {
-            CTri* B = bt;
+            Tri* B = bt;
             int near2 = ((Sph*)A)->Contains(B->c, B->r);
             if (near2) {
                 float* b0 = &B->v[0]->x;

@@ -5,6 +5,9 @@
 #include "scene_object.h"
 
 struct TVert { int pad; float x, y, z; };
+// 2026-12-15 (iteration 233): Tri and CTri (include/unk_41ca70.h) are one triangle record; Tri now has CTri's fields (c / n / d / e).
+// Old text:
+#if 0
 struct Tri {                     // 0x40 bytes
     float cx, cy, cz, r;         // bounding sphere
     short id;                    // 0x10
@@ -14,6 +17,18 @@ struct Tri {                     // 0x40 bytes
     char pad[0x28 - 0x24];
     TVert* v[3];                 // 0x28
     char pad2[0x40 - 0x34];
+};
+#endif
+struct Tri {                     // collision triangle, 0x40 bytes
+    float c[3];                  // 0x00 bounding sphere centre
+    float r;                     // 0x0c
+    short id;                    // 0x10
+    unsigned short sel;          // 0x12: packed min/max vertex index per axis
+    Tri* next;                   // 0x14
+    Vec3 n;                      // 0x18 plane normal
+    float d;                     // 0x24 plane distance
+    TVert* v[3];                 // 0x28
+    int* e[3];                   // 0x34 shared edge cells (generation marks)
 };
 struct TriMesh;
 struct TriNode {                 // BVH node
@@ -33,12 +48,32 @@ struct TriNode {                 // BVH node
 };
 struct TriMesh { int pad0; int count; char pad[0x10]; Tri* tris; char pad2[4]; TriNode* root; };
 
+// 2026-12-15 (iteration 233): the one 0x34-byte sweep / collision query class: SweepQuery (include/unk_418b90.h, Cast 0x418b90),
+// CarTrace (Car::vec1430 / vec1464), ViewTrace (ViewManager::buffer) and the file-local W6_Query / G2_Trace were views of it.
+// Old member lines:
+#if 0
 struct TriCollector {
     std::vector<Tri*> hits;      // 0x00 (pad,first,last,end)
     Tri* head;                   // 0x10
     float mn[3], mx[3];          // 0x14, 0x20
     int pad2c;
     int limit;                   // 0x30
+#endif
+// std::vector<Tri*> with the members the original calls out of line (the shared instances: erase 0x484380, reserve 0x4bcf30; as
+// IntVector in include/unk_481390.h). Defined at the end of src/unk_418760.cpp.
+class TriVector : public std::vector<Tri*> {
+public:
+    iterator Erase(iterator first, iterator last);
+    void Reserve(unsigned int n);
+};
+struct TriCollector {
+    TriCollector() { limit = 0x11; }
+    TriVector hits;              // 0x00 (pad,first,last,end); reserve(0x400) by the Car and ViewManager constructors
+    Tri* head;                   // 0x10
+    float mn[3], mx[3];          // 0x14, 0x20
+    SceneSphere* sphere;         // 0x2c: the swept sphere (Stage::Collect fills the triangle list)
+    int limit;                   // 0x30
+    float Cast(float r, float* org, float* dir, float* outPt, float* outN); // 0x418b90 (was SweepQuery::Cast)
     void Walk(TriNode* n);       // 0x418760
     void InsN(Tri** pos, int n, Tri** x); // 0x4bc680: vector<Tri*>::_Insert_n (thiscall, out-of-line instantiation)
     void Gather(TriMesh* m);     // 0x418a70

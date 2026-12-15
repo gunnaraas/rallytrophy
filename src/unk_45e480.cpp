@@ -555,8 +555,8 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     lightsLit = 0;
     lightsBraking = 0;
     sprite1be90 = 0;
-    vec1430.Reserve(0x400);
-    vec1464.Reserve(0x400);
+    vec1430.hits.Reserve(0x400);
+    vec1464.hits.Reserve(0x400);
 
     // ---- phase D: file names, the loaders, the model files ----
     CarString dir("data/cars/car_");
@@ -2633,9 +2633,9 @@ void Car::ResetState()
     car->hardCount = 0;
     car->softCount = 0;
     car->contactCount = 0;
-    std::vector<int>& first = car->vec1430.v;
+    std::vector<Tri*>& first = car->vec1430.hits;
     first.erase(first.begin(), first.end());
-    std::vector<int>& second = car->vec1464.v;
+    std::vector<Tri*>& second = car->vec1464.hits;
     second.erase(second.begin(), second.end());
     car->crashHead = 0;
     for (int k = 0; k < 8; k++) {

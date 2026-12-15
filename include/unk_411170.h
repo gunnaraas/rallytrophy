@@ -5,6 +5,7 @@
 #include "unk_40a7b0.h"
 #include "unk_40b560.h"
 #include "unk_468c40.h"
+#include "unk_418570.h" // 2026-12-15 (iteration 233): TriCollector / TriMesh (RaceScene::CollectNearPoint / CollectInSphere)
 
 class SkyDevice;
 class Camera;
@@ -70,7 +71,11 @@ struct S6View {                               // draw context / view
 
 struct S6Handle { BYTE unk0[0xc]; int value; };   // object at scene+0x13a4
 
+// 2026-12-15 (iteration 233): the first word is the item's collision mesh (passed to TriCollector::Gather 0x418a70). Old line:
+#if 0
 struct S6Item { int id; int pad[6]; float x; float y; float z; float r; };   // x at 0x1c, r at 0x28
+#endif
+struct S6Item { TriMesh* mesh; int pad[6]; float x; float y; float z; float r; }; // x at 0x1c, r at 0x28
 struct S6Inner {
     BYTE unk0[0x24];
     S6Item** first;                           // cell+0x30
@@ -85,7 +90,10 @@ struct S6Cell {
 };
 struct S6Pos { float x, y, z, r; int Near(float* center, float radius); }; // original: FUN_00414370
 typedef S6Pos S6Sphere;
+// 2026-12-15 (iteration 233): S6Collector is TriCollector (include/unk_418570.h); its Add is TriCollector::Gather. Old line:
+#if 0
 struct S6Collector { void Add(int id); };     // original: FUN_00418a70
+#endif
 
 class RaceScene {
 public:
@@ -97,8 +105,8 @@ public:
     void RenderSky(S6Device* dev, S6View* view);
     void UpdateWeather(int a, int b, int c, int d);
     void UpdateSky(SkyDevice* dev, Camera* cam, SkyWorld* world, float dt);
-    void CollectNearPoint(S6Collector* out, S6Pos* pos);
-    void CollectInSphere(S6Collector* out, S6Sphere* sph);
+    void CollectNearPoint(TriCollector* out, S6Pos* pos);
+    void CollectInSphere(TriCollector* out, S6Sphere* sph);
     S6Cell* Cell(float* pos);                 // original: FUN_00411080
     void Visit(S6Cell* cell, S6Ctx* ctx);     // original: FUN_00410f70
     void Refresh();                           // original: FUN_004149d0

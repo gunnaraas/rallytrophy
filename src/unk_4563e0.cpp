@@ -161,7 +161,7 @@ ViewManager::ViewManager()
     zone = 0;
     prevZone = 0;
     zoneCount = 0;
-    ((G1_IntVec*)&buffer.v)->Reserve(0x400);
+    ((G1_IntVec*)&buffer.hits)->Reserve(0x400);
     DAT_00508c98.x = 0.0f;
     DAT_00508c98.y = -0.1f;
     DAT_00508c98.z = 10.0f;
@@ -335,6 +335,9 @@ struct G2_Zone {
 };
 
 // The stage's collision grid (ViewManager+0x1d0): collects the triangles near a sphere.
+// 2026-12-15 (iteration 233): the query buffer is TriCollector (ViewManager::buffer); G2_Sphere is the SceneSphere the query points
+// at, with the empty constructor / destructor of the original's local (its EH state). Old text:
+#if 0
 struct G2_Trace;
 struct G2_Sphere {
     G2_Sphere() {}
@@ -342,11 +345,28 @@ struct G2_Sphere {
     Vec3 center;
     float radius;
 };
+#endif
+struct G2_Sphere : SceneSphere {
+    G2_Sphere() {}
+    ~G2_Sphere() {}
+};
+// A corner of the query box from a Vec3 (inline, the Vec3 copy's member order).
+inline void G2_CopyCorner(float* corner, const Vec3& v)
+{
+    corner[0] = v.x;
+    corner[1] = v.y;
+    corner[2] = v.z;
+}
 class G2_Grid {
 public:
+#if 0 // 2026-12-15 (iteration 233): TriCollector
     void CollectNear(G2_Trace* out, G2_Sphere* sphere); // 0x411520
+#endif
+    void CollectNear(TriCollector* out, G2_Sphere* sphere); // 0x411520
 };
 
+// 2026-12-15 (iteration 233): G2_Trace is TriCollector (include/unk_418570.h; Erase / Cast are TriVector::Erase and TriCollector::Cast). Old text:
+#if 0
 // The 0x34-byte query buffer at ViewManager+0x220 (a CarTrace: vector + box + sphere pointer + limit 0x11).
 struct G2_Trace {
     void Erase(void* first, void* last); // 0x484380 (vector::erase)
@@ -360,6 +380,7 @@ struct G2_Trace {
     G2_Sphere* sphere;                 // 0x2c
     int limit;                         // 0x30
 };
+#endif
 
 // A 4x4 float matrix with an (empty) destructor; the view matrix at ViewManager+0x20 composes with it:
 // this = this * m, the translation row of m added (0x4b55e0, thiscall, ret 4).
@@ -398,7 +419,10 @@ public:
     Vec3 target;                       // 0x1f0
     Vec3 camPos;                       // 0x1fc
     BYTE unk208[0x220 - 0x208];
+#if 0 // 2026-12-15 (iteration 233): TriCollector
     G2_Trace trace;                    // 0x220
+#endif
+    TriCollector trace;                // 0x220
 };
 
 // out = point * mtx (rotation rows 0x10 apart) + trans; inline assembler in the original.
@@ -617,7 +641,7 @@ void ViewManager::FUN_00456b10(float dt)
                 float* result = (float*)&p0;
                 G2_TRANSFORM_ADD();
             }
-            G2_Trace* trace = &V->trace;
+            TriCollector* trace = &V->trace;
             Vec3* cam = &V->camPos;
             Vec3 d(*cam);
             d -= p0;
@@ -658,13 +682,13 @@ void ViewManager::FUN_00456b10(float dt)
                     }
                 }
             }
-            trace->Erase(trace->first, trace->last);
-            trace->boxMin = lo;
-            trace->boxMax = hi;
+            trace->hits.Erase(trace->hits.begin(), trace->hits.end());
+            G2_CopyCorner(trace->mn, lo);
+            G2_CopyCorner(trace->mx, hi);
             trace->limit = 0x11;
             V->trace.sphere = &sph;
             V->stage->CollectNear(trace, &sph);
-            float t = trace->Cast(0.1f, &p0, &d, 0, 0);
+            float t = trace->Cast(0.1f, &p0.x, &d.x, 0, 0);
             if (t < 0.999f) {
                 Vec3 hit(p0);
                 Vec3 e;
@@ -673,7 +697,7 @@ void ViewManager::FUN_00456b10(float dt)
                 e.x = hit.x - p0.x;
                 e.y = hit.y - p0.y;
                 e.z = hit.z - p0.z;
-                if (trace->Cast(0.1f, &p0, &e, 0, 0) < 0.999f) {
+                if (trace->Cast(0.1f, &p0.x, &e.x, 0, 0) < 0.999f) {
                     *cam = p0;
                     *cam += d * t;
                 } else {

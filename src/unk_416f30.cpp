@@ -463,7 +463,7 @@ tail:
         trace->hi.x = hi.x;
         trace->hi.y = hi.y;
         trace->hi.z = hi.z;
-        ((RaceScene*)this)->CollectInSphere((S6Collector*)trace, (S6Sphere*)&sph);
+        ((RaceScene*)this)->CollectInSphere((TriCollector*)trace, (S6Sphere*)&sph);
 
         int obj = *(int*)((int)SV->animal + 0xc);
         AnimVec a;

@@ -286,10 +286,10 @@ extern Vec3 DAT_00509550;
 extern Vec3 DAT_00509560;
 extern Vec3 DAT_00509570;
 extern Vec3 DAT_005096a0, DAT_005096b0;
-extern ViewMat DAT_005095c0;
-extern ViewMat DAT_00509600;
-extern ViewMat DAT_00509640;
-extern ViewMat DAT_00509680;
+extern SceneTransform DAT_005095c0;
+extern SceneTransform DAT_00509600;
+extern SceneTransform DAT_00509640;
+extern SceneTransform DAT_00509680;
 extern float DAT_005096d4;
 extern float DAT_005096d8;
 extern float DAT_005096dc, DAT_005096e0;
@@ -328,7 +328,7 @@ extern int g_pitch;                    // 0x509538
 extern BYTE* g_scanline;               // 0x50953c
 
 // Shadow transform statics used by the rasteriser.
-extern ViewMat DAT_00509580;
+extern SceneTransform DAT_00509580;
 extern Vec3 g_lightDir;                // 0x5095a0
 extern Vec3 g_origin;                  // 0x5095b0
 extern ProjVertex g_proj[0x4000];      // 0x5096f8
@@ -368,7 +368,10 @@ public:
     Sprite spriteA;                    // 0x134: the shadow texture ("ParallelShadow") as a material
     ShadowSurface* surface;            // 0x208: locked system texture (software back end)
     Texture* sysTexture;               // 0x20c: system-memory texture ("sys")
+#if 0 // 2026-12-15 (iteration 233): ViewMat is SceneTransform
     ViewMat lightMatrix;               // 0x210: SetLightMatrix copy (rows right/up/forward)
+#endif
+    SceneTransform lightMatrix;               // 0x210: SetLightMatrix copy (rows right/up/forward)
     Mesh* mesh;                        // 0x250
     int format;                        // 0x254: texture format 1..6, 7
     Sprite spriteB;                    // 0x258: material of the hardware pass; its unk60[0..2] (0x2b8) is the shadow colour, 0..1

@@ -689,11 +689,14 @@ struct W6_Stage {
     float grip[30];                    // 0x47c
 };
 
+// 2026-12-15 (iteration 233): W6_Query is TriCollector (Car::vec1464; Cast 0x418b90, ContactList 0x419be0). Old text:
+#if 0
 // The terrain query at Car+0x1464 (object of the stage collision code; only the two entry points the wheels use).
 struct W6_Query {
     float Trace(float radius, const void* origin, const void* dir, int a, int b); // 0x418b90 (thiscall)
     int Surface(float radius, const void* point, void* normal, void* depth, void* hit, int* surface); // 0x419be0
 };
+#endif
 
 // 2026-12-15 (iteration 215): W6_Car is Car (tireWidth 0x10f8, tireRadius 0x10fc, tireMass 0x1100, invTireMass 0x1104, dt, invDt, vec1464 = query,
 // stageRef.stage, tyreSurface, hitNormal / hitDepth / hitPoint, wheelSurface). Its old text:
@@ -911,7 +914,10 @@ struct W7_Stage {
     W7_Pair pair[1];                   // 0x38c
     BYTE unk394[0x47c - 0x394];
     float value[1];                    // 0x47c
+#if 0 // 2026-12-15 (iteration 233): TriCollector
     void Collect(CarTrace* query, SceneSphere* sphere); // 0x4114c0
+#endif
+    void Collect(TriCollector* query, SceneSphere* sphere); // 0x4114c0
 };
 
 // Transforms *point by the rotation *matrix (rows 0x10 apart), adds *trans and stores the result in *result.
@@ -1810,7 +1816,7 @@ void Car::UpdateWheelContact()
         world.x += body->position.x;
         world.y += body->position.y;
         world.z += body->position.z;
-        float hFrac = ((W6_Query*)&vec1464)->Trace(radius, &world, &dir, 0, 0);
+        float hFrac = vec1464.Cast(radius, &world.x, &dir.x, 0, 0);
         float dist = hFrac * t;
         // comp and the rideTop test use the x87 product hFrac * t, not the stored dist (the original's operands)
         float comp = W6_Depth(body) + (hFrac * t + radius - local.y);
@@ -1873,7 +1879,7 @@ void Car::UpdateWheelContact()
             world -= body->rot.m[4] * dist; // original's vector class is ScenePoint (0x40b0c0)
 #endif
             *(ScenePoint*)&world -= *(ScenePoint*)&body->local.m[4] * dist; // original's vector class is ScenePoint (0x40b0c0)
-            if (!((W6_Query*)&vec1464)->Surface(radius + 0.01f, &world, &hitNormal[i], &hitDepth[i], &hitPoint[i], &wheelSurface[i])) {
+            if (!vec1464.ContactList(radius + 0.01f, &world, &hitNormal[i].x, &hitDepth[i].x, &hitPoint[i].x, &wheelSurface[i])) {
                 ((int*)wp)[0x16c / 4] = 0;
             } else {
                 W6_Stage* st = (W6_Stage*)stageRef.stage;
@@ -2021,16 +2027,16 @@ void Car::PlaceAt(StartPosition* start, void* world)
     mx.x = sphere.center.x + r;
     mx.y = sphere.center.y + r;
     mx.z = sphere.center.z + r;
-    CarTrace* q = &vec1430;
-    q->v.Erase(q->v.begin(), q->v.end());
+    TriCollector* q = &vec1430;
+    q->hits.Erase(q->hits.begin(), q->hits.end());
     q->limit = 0x11;
     vec1430.sphere = &sphere;
-    q->minX = mn.x;
-    q->minY = mn.y;
-    q->minZ = mn.z;
-    q->maxX = mx.x;
-    q->maxY = mx.y;
-    q->maxZ = mx.z;
+    q->mn[0] = mn.x;
+    q->mn[1] = mn.y;
+    q->mn[2] = mn.z;
+    q->mx[0] = mx.x;
+    q->mx[1] = mx.y;
+    q->mx[2] = mx.z;
     v->stage->Collect(q, &sphere);
 
     if (body->fwd.z >= 0.999f && body->up.y >= 0.999f && body->right.x >= 0.999f) {
@@ -2054,7 +2060,7 @@ void Car::PlaceAt(StartPosition* start, void* world)
             dir.x *= (k = -W7_kRay);
             dir.y *= k;
             dir.z *= k;
-            float r = ((W6_Query*)q)->Trace(tireRadius, &wp, &dir, 0, 0);
+            float r = q->Cast(tireRadius, &wp.x, &dir.x, 0, 0);
             if (r < 1.0f) {
                 if (r < best) {
                     best = r;
@@ -2128,7 +2134,7 @@ void Car::PlaceAt(StartPosition* start, void* world)
         dir.x *= (k = -W7_kRay);
         dir.y *= k;
         dir.z *= k;
-        float r = ((W6_Query*)q)->Trace(tireRadius, &wp, &dir, 0, 0);
+        float r = q->Cast(tireRadius, &wp.x, &dir.x, 0, 0);
         if (r < best) {
             best = r;
             if (i < 2)
@@ -2163,7 +2169,7 @@ void Car::PlaceAt(StartPosition* start, void* world)
         dir.x *= k;
         dir.y *= k;
         dir.z *= k;
-        float r = ((W6_Query*)q)->Trace(rr, &wp, &dir, 0, 0);
+        float r = q->Cast(rr, &wp.x, &dir.x, 0, 0);
         float dist = r * len;
         float base = W6_Depth(this->body);
         float c = base + (dist + rr - qp.y);
@@ -2209,7 +2215,7 @@ void Car::PlaceAt(StartPosition* start, void* world)
                 const float* point = (const float*)&u;
                 W7_TRANSFORM_ADD();
             }
-            if (!((W6_Query*)q)->Surface(rr + 0.01f, &wp, &v->hitNormal[i], &hitDepth[i], &hitPoint[i], &wheelSurface[i])) {
+            if (!q->ContactList(rr + 0.01f, &wp, &v->hitNormal[i].x, &hitDepth[i].x, &hitPoint[i].x, &wheelSurface[i])) {
                 w->contact = 0;
             } else {
                 int s = v->stage->surfaceType[wheelSurface[i]];

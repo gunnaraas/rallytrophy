@@ -358,6 +358,9 @@ struct FlareParams {
     float bias;                        // 0x08
 };
 
+// 2026-12-15 (iteration 233): CarTrace is TriCollector (include/unk_418570.h, via unk_481390.h): Car::vec1430 / vec1464 are the sweep
+// query class (Cast 0x418b90, ContactList 0x419be0; its vector reserve 0x4bcf30 / erase 0x484380 out of line). Old text:
+#if 0
 // A 0x34-byte recording buffer (Car+0x1430 and Car+0x1464): a vector with the capacity limit 0x11 stored at +0x30.
 struct CarTrace {
     CarTrace() { limit = 0x11; }
@@ -375,6 +378,7 @@ struct CarTrace {
     SceneSphere* sphere;               // 0x2c: the swept sphere (Stage::Collect fills the triangle list)
     int limit;                         // 0x30
 };
+#endif
 
 // ---------------------------------------------------------------------------------------------
 // CarObject
@@ -725,8 +729,12 @@ public:
     int unk1424;                       // 0x1424
     int unk1428;                       // 0x1428
     int airborne;                      // 0x142c: cleared by ResetControls
+#if 0 // 2026-12-15 (iteration 233): TriCollector
     CarTrace vec1430;                  // 0x1430: state 0x13 (reserve(0x400) by the ctor); +0x1460 = 0x11
     CarTrace vec1464;                  // 0x1464: state 0x14 (reserve(0x400)); +0x1494 = 0x11
+#endif
+    TriCollector vec1430;              // 0x1430: state 0x13 (reserve(0x400) by the ctor); +0x1460 = 0x11
+    TriCollector vec1464;              // 0x1464: state 0x14 (reserve(0x400)); +0x1494 = 0x11
     EmptyBlock<0x10> blk1498;          // 0x1498: state 0x15
     RawMatrix mat14a8;                 // 0x14a8: state 0x16
     // 2026-12-15 (iteration 211): was blk14e8: the stage the car drives on (+0x14) with the contact bookkeeping around it (savedPos restored after

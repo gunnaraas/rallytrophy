@@ -141,7 +141,7 @@ extern float DAT_00561d78[];
 
 // The camera lens as a matrix: the constructor copies the rotation rows and w, SetPos the position
 // (built by a constructor, so the EH state store follows the copy as in the original).
-struct LensMat : ViewMat {
+struct LensMat : SceneTransform {
     __forceinline LensMat(const Camera* camera)
     {
         m[0] = camera->lensRot[0];
@@ -167,7 +167,7 @@ struct LensMat : ViewMat {
 };
 
 // fakematch: helper so the lens scale stays on the x87 stack across the ?: arms
-static __forceinline float LensView(const Camera* camera, ViewMat& cam)
+static __forceinline float LensView(const Camera* camera, SceneTransform& cam)
 {
     LensMat lens(camera);
     lens.SetPos(camera->lensPos);
@@ -222,9 +222,12 @@ void CarEmitterC::Render(RenderDevice* device, Camera* camera)
     v[2].v = v[3].v = v[1].v + DAT_004e225c;
     const float* view = (const float*)device->GetViewMatrix();
     const float* viewB = device->GetMatrixB();
-    ViewMat cam;
+    SceneTransform cam;
     float scale;
+#if 0 // 2026-12-15 (iteration 233): ViewMat is SceneTransform
     float k = 0.03f / (camera->hasLens ? (scale = LensView(camera, cam)) : (cam = *(const ViewMat*)view, scale = 1.0f)); // fakematch: scale assigned inside ?: arms
+#endif
+    float k = 0.03f / (camera->hasLens ? (scale = LensView(camera, cam)) : (cam = *(const SceneTransform*)view, scale = 1.0f)); // fakematch: scale assigned inside ?: arms
     int nearZ = camera->nearBits;
     int farZ = camera->farBits;
     for (; p; p = p->next) {
