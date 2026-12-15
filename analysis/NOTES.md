@@ -5140,3 +5140,79 @@ Dated lines added under both `// NONMATCHING:` notes. ~140 single-file compiles,
   inline Vec3 ones); test an operator-level split, not a type split, in those two functions. Phantoms 857 -> 852.
   Header leads from the phantom section: real HudPoint-copy/A_Rect classes, the protected std::vector helpers, the
   second ModelObject in unk_45e480.h, ShadowCaster vs unk_4ba440.h, SlotStore vs SaveGame for Game::save.
+
+## Iteration 226 (Sky/SweepQuery operator forms) (2026-12-15)
+
+Sky::Update 0x475eb0 (786 differing) and SweepQuery::Cast 0x418b90 (1626): the operator-form lever does not apply, and the drift has one cause.
+- Call targets: calls.py gives the original's call sequence in both (Sky: 0x419f00 +, 0x414330 - x2, 0x420430 k * v; Cast: 0x40b0c0 x3,
+  0x419f00, SweepSphereEdge x3). Every vector operator the original calls out of line is already called out of line; none is inline.
+- Cause: Vec3's user-written operator= (iteration 223 took it from ScenePoint). Header probe (vec3.h without operator=, restored after
+  each compile): Sky::Update 66 bytes, Cast 466 (2054 bytes) exactly, i.e. the pre-224 builds. Other functions of the two TUs under that
+  probe: TriCollector::Closest / Contact / ContactList 0x4193a0 / 0x419770 / 0x419be0 DIFF (their `P.c = *(ScenePoint*)pos`, `lo / hi =`,
+  `res = cp` copies); spelled member-wise (`P.c.x = pos[0]; ...`, `res.x = cp.x; ...`) they are exact under both operator= forms.
+- Class-level, not site-level: with every Vec3 assignment in unk_418760.cpp spelled member-wise (a private-operator= probe shows no other
+  use in the TU) Cast stays at 1626 with the user operator= declared, and `sph.c.x = sm.x; ...` is byte-identical to `sph.c = sm`.
+  Locally the original copies sph.c like the user operator= (fst / fstp floats; the implicit one copies through eax): 466 was the better
+  register basin of the class without a user operator=, not the original's local form. In Sky the `r = q + sc * d` copy is the same
+  dword copy under both; what moves is the Length sum order and the point/d, tx/ty slot ties. A void-returning operator=: no change.
+- The other side: ModelObject (model_triangle_cache.cpp) needs the user operator=. Probe without it: UpdateBoundsFromMesh 0x4a6dc0 and the
+  ctor 0x4a6ac0 are exact again once SceneBounds::operator= copies a / b / c member-wise, but SetBaked 0x4a75a0 stays 885 vs 887 even with
+  its four Vec3 copies member-wise: the original re-reads boundsA.c through a pointer after storing it (`boundsA.a = boundsA.c` through
+  references, i.e. an inline function call), which member-wise copies CSE away. CheckTriangles 0x4a7920 4 bytes (tie). SunFactor exact.
+- So one vector class with one operator= cannot hold all of them: Sky::Update / Cast want a class without a user operator=, SetBaked wants
+  one. Note that the iteration-223 argument for one class (the same out-of-line operators serve Vec3 and ScenePoint users) is weak: the
+  binary folds identical COMDATs (RaceMode::Lock = RaceSession's dtor 0x48e660, the shared empty-dtor `ret`), so separate, identical
+  Vec3::operator+ and ScenePoint::operator+ would also end at one address.
+- Header options (not done, headers out of scope this round): (a) Vec3 without operator= (implicit), SceneBounds::operator= member-wise,
+  TriCollector's copies member-wise (neutral now, verified), and a form for SetBaked still to find; also re-settle the vec3.h residue (an
+  inline member is ~4 in the symbol count: the four reactors) and drop SunFactor's field-wise fakematch (iteration 223: exact with the
+  implicit operator=). (b) Two classes again (ScenePoint with the user operator=, Vec3 without; identical out-of-line operators folded),
+  which is the pre-224 state but contradicts the iteration-224 rule against a second vector type.
+- Source: no code change kept (only dated attempt lines under both NONMATCHING notes). ~23 single-file compiles, 1 full run.
+
+## Iteration 226 (ModelObject and ShadowCaster duplicates) (2026-12-15)
+
+- ModelObject: include/unk_45e480.h no longer has a second class (iteration 208 left the old EffectBase stand-in in `#if 0`); what was left were the
+  `GlowObject : EffectBase` stand-in and the `EffectView::SetParent` casts in src/unk_45e480.cpp. GlowObject is gone: the four rear/brake/reverse glow
+  objects are `new ModelObject(body, (MeshMaterial*)ms, size)` (the glow-copy overload 0x4a6ac0; `MeshMaterial` is the Sprite of the model's material list,
+  the cast is the one model_triangle_cache.cpp already documents; CarBody is a ModelObject so `body` binds directly), `glow[k] = go` needs no cast, the mesh is
+  `go->meshes.At(0)` and the attach is `go->AttachTo(body)` (SceneNode 0x4b2b30). indicatorRpm/Speed, trunkCrash, hoodCrash, wipers attach with `AttachTo(body)` too.
+  EffectView stays for the EffectBase-derived Wheel / SkidMarks / emitters (their base is the EffectBase stand-in, not SceneNode: a separate change, CarLight note NOTES 215).
+- ShadowCaster: the partial `ShadowCaster` of include/unk_46fdf0.h (type 0x04, flags 0x0c, position 0x14, world 0x60, centre 0xb8, radius 0xc4, mesh list 0x124, face table
+  0x128) was never a light caster: it is a ModelObject (SceneNode + MeshList + MeshTriangleCache; centre/radius are boundsA.c / boundsA.d, `casters[4]` are the Car's
+  shadow-tyre / body objects, ParallelShadow::SetCaster takes `RenderCaster*` views of them). include/unk_46fdf0.h is only included by src/unk_46fdf0.cpp (not by
+  unk_481390.h), so the other reactors never saw it. Replaced by ModelObject; ShadowMesh -> MeshChunk (material->kind1c = ShadowMeshInfo::type, count, triangleCount,
+  lightState 0x24 = unk24), ShadowMeshNode -> MeshNode (chunks), ShadowMeshList -> MeshList, ShadowFaceTable / ShadowFace -> MeshTriangleCache::records / TriangleRecord
+  (declared in model_triangle_cache.h now; `records` is `std::vector<TriangleRecord*>`, was `float*`), the input vertex ShadowVertex -> SceneVertex (ShadowVertex stays as the
+  projected output vertex), ShadowDevice::DrawMesh takes a MeshChunk*. Old classes in `#if 0`. ShadowMeshNodeRaw (RasteriseObject's raw view) stays.
+- The real light caster `ShadowCaster : ShadowObject : SceneNode` (include/unk_4ba440.h) is now the Car's: the local `ShadowObject : PolyObject` and `ShadowView` stand-ins of
+  src/unk_45e480.cpp are `#if 0`; the constructor's stores go through SceneNode::id (the car-bit mask, was ShadowView::bits at 0x08), position, local, boundsA.d, name and
+  ShadowObject::q128 / f158..f174; `Car::shadow` is `ShadowCaster*` (unk_45e480.h includes unk_4ba440.h; old line in `#if 0`). The name store keeps the ObjectName view of
+  the SceneName (string stand-in) and the matrix stores a RawMatrix reference of `local` (RawMatrix = SceneTransform, a separate duplicate, not touched).
+- ProjectMeshes (0x471ab0, NONMATCHING): 1787 bytes / 1095 differing -> 1792 / 1059 after the type change; the first spelling (`table->records[i][j]`, one `f`) was 1807 / 1141. The
+  `cp` / `faces` order is the lever (see the dated line above the function). Prepare 404, RasteriseObject 38 unchanged.
+- Reactors (winmain FUN_004a2440, LoadConfig, SaveGame::LoadSlot, SnowFall, Car::SunFactor, ModelObject::CheckTriangles) measured after each header step: all identical to the
+  starting state (FUN_004a2270 1 diff byte, SnowFall::InitParticles 15, the rest exact). Affected TUs (58 files include a changed header): per-function output identical except ProjectMeshes.
+- Left: EffectBase vs SceneNode for Wheel / SkidMarks / emitters (EffectView::SetParent); MeshView::Link; ReflectionObject (ParallelShadow::Create takes the RenderDevice);
+  src/mesh_triangle_cache.cpp's TU-local TriangleRecord / MeshTriangleCache duplicate; RawMatrix vs SceneTransform; the MaterialSprite* -> MeshMaterial* cast at the glow
+  construction sites (MeshMaterial and Sprite are one class: unify when the SYMBOL name of 0x4a6ac0 can change).
+- Result: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 105 findings, 0 definite; relocset 6 (was 7: the ProjectMeshes improvement); ehcheck 5 definite functions; phantoms 852 -> 848 definite (no new row). Every `//` line of the main repo's versions present verbatim. ~45 single-file compiles, 2 full runs.
+
+## Iteration 226 (phantoms: unk_40c790, unk_403c90, unk_44ea60) (2026-12-15)
+
+- Rung 0c on the three TUs (std::string stand-in rows skipped: StPath / StPathLate / StErrStr / StPathFull, ReplayPath, H6Str, C_Str, SMD_Str). Per-function results identical before/after (match.py 42/42 with the same 5 NONMATCHING and the same byte counts, incl. Stage::Stage 8646 / 4904; 7/7 with Load 1117 / 27; 12/12), ehcheck unchanged (0 definite); no exact function flipped.
+- Done: src/unk_40c790.cpp `ModelObj::Refresh` (0x4a6d30) is `((ModelObject*)o)->RebuildTriangleCache()` (include/model_object.h; view in `#if 0`); `StSignVec::Ins` / `StObjVec::Ins` (0x4bc680) retired: the typed views are `typedef std::vector<StSign*> StSignVec` / `<StSceneObj*> StObjVec` and the five pushes are `push_back` (the real vector insert instance, same bytes; old structs in `#if 0`). src/unk_403c90.cpp `GhostTrack` (+ `Reset`) retired: it was `CarSnapshot` (include/unk_46bb90.h, `Clear()` 0x46bbc0; fields `size[3]` / `buffer[3]`), `CarBody::track` is a `CarSnapshot`, `ReplayFile::ReadArray` takes `BYTE*&`.
+- Left, with the header change each needs:
+  - src/unk_403c90.cpp ReplayFile (ctor/dtor/Read/Close 0x4a4e00 / 0x4a4d90 / 0x4a5e00 / 0x4a5d00 are `File`, rallytrophy.h): include/loading_replay.h `NetRace::FUN_0048f600(class ReplayFile*)` must take `File*` (and `FUN_00485f60(class ReplayCar*)` the `Player*`); ReadInt / ReadArray become free forceinline helpers (inline-budget sites, test per function).
+  - ReplayCar (Player: ctor 0x4909b0 / 0x490b90, SetName 0x490fb0, CreateCar 0x491130) and CarBody::RestoreSnapshot (real Car, include/unk_45e480.h): this TU cannot include unk_481390.h because include/loading_replay.h declares its own NetRace / TextRenderer; loading_replay.h must include unk_481390.h (real NetRace / TextRenderer) instead. Then CarBody is Car (log = `recorder` RecPool, track = `snapshot[2]`), ReplayCar is Player (`body` = `car`).
+  - GhostLog::Read (0x401b00 = RecList::ReadFrom(RecFile*)): needs RecFile to be File (include/unk_4018f0.h: RecFile is a second File view) so the replay file can be passed without a cast.
+  - src/unk_40c790.cpp: `StSample::~StSample` / `StCell::~StCell` (include/stage.h; 0x40c700 = SampleHolder dtor, 0x40c5e0 = StageLoader dtor, include/unk_40c280.h): the folded dtors of two unrelated classes; the Stage members must be typed `SampleHolder` / the element type of `new StCell[]` named by the dtor owner. The Stage members signs / partObjs are `StVecD<..>` in stage.h (typed `std::vector<StSign*>` / `<StSceneObj*>` there, the VECT casts go). `StPathFull::NullStr` (0x414480 free function, string stand-in row).
+  - src/unk_44ea60.cpp `A_Point` copy ctor (0x424300 = Pair::Assign, include/unk_420490.h; floats here, dwords there) and `A_Rect` ctor (0x4390a0): a real HudPoint-copy and A_Rect class in a header (same as iterations 222 / 225). include/unk_44ea60.h: `HitPoint::HitPoint` (Pair::Assign), `SlotMenu::Release` (RaceOptionsMenu::Release 0x43ff80), `SlotMenu::HitTest` (MenuScreen::HitTest 0x438f90: SlotMenu must derive MenuScreen).
+- Merge review (iteration 226): all three accepted. Key finding (Opus section): the Sky::Update/SweepQuery::Cast drift
+  is caused by Vec3's user-written operator= (class-level: its mere declaration moves their register ties; without it
+  they are back at exactly 66 / 466), while ModelObject's SetBaked/ctor/UpdateBoundsFromMesh need it. And iteration
+  223's one-class evidence is weak: this binary folds identical functions (shared out-of-line operator addresses do not
+  prove one class). Hypothesis to test next: two classes in the original — an engine point class with the hand-written
+  operator= (scene/model code, 0x4a.. - 0x4bc..) and a game Vec3 without it; check which TUs need which form, and
+  whether the split follows the engine/game boundary, before changing anything. ShadowCaster: the unk_46fdf0.h
+  "ShadowCaster" was a ModelObject; the real ShadowCaster is the Car's; ProjectMeshes 1095 -> 1059; relocset 7 -> 6.

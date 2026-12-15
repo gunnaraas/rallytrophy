@@ -52,6 +52,7 @@
 // `#define NameString NameString_46c2c0` / `#define TyreSurface TyreSurface_46c2c0` pair and its #undefs are gone.
 #include "unk_46c2c0.h"
 #include "unk_4666a0.h"
+#include "unk_4ba440.h"
 #include <stddef.h>
 
 // ---------------------------------------------------------------------------------------------
@@ -759,7 +760,11 @@ public:
     float overlaySpeedMax;             // 0x1f0c
     float interiorRpmMax;              // 0x1f10: interior gauge maxima (UpdateVisuals divides the rpm / speed by them)
     float interiorSpeedMax;            // 0x1f14
+    // 2026-12-15 (iteration 226): typed as the ShadowCaster (include/unk_4ba440.h); old line:
+#if 0
     PolyObject* shadow;                // 0x1f18: ShadowCaster (new 0x178, ctor 0x4ba5a0)
+#endif
+    ShadowCaster* shadow;              // 0x1f18: ShadowCaster (new 0x178, ctor 0x4ba5a0)
     ModelObject* shadowTyre[4];        // 0x1f1c
     ModelObject* obj1f2c;              // 0x1f2c
     SpringFollower follower0;          // 0x1f30: state 0x1e (250.0, 3.5, 0.1 set by the ctor)

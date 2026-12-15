@@ -12,6 +12,7 @@
 #include "unk_47c460.h"
 #include "unk_4741a0.h"
 #include "unk_468c40.h"
+#include "unk_4ba440.h"
 #include <math.h>
 #include <stdlib.h>
 #include "debug_log.h"
@@ -235,6 +236,9 @@ public:
     BYTE data[0x280];
 };
 #endif
+// 2026-12-15 (iteration 226): the drive-light caster is ShadowCaster of include/unk_4ba440.h (ShadowCaster : ShadowObject : SceneNode, ctor 0x4ba5a0, 0x178 bytes;
+// the members ShadowView named are SceneNode::id / position / local / boundsA.d / name and ShadowObject::q128 / f158..f174). Stand-ins follow, disabled:
+#if 0
 // The drive-light caster (Car+0x1f18, 0x178 bytes, ctor 0x4ba5a0): only the fields the constructor sets.
 class ShadowObject : public PolyObject {
 public:
@@ -256,6 +260,7 @@ struct ShadowView {
     BYTE unk138[0x158 - 0x138];
     float f158, f15c, f160, f164, f168, f16c, f170, f174;
 };
+#endif
 // The reflection renderer (Car+0x20ec, 0x330 bytes, ctor 0x4703c0).
 class ReflectionObject {
 public:
@@ -263,6 +268,8 @@ public:
     void Create(RenderDevice* device, int size); // 0x470610
     BYTE data[0x330];
 };
+// 2026-12-15 (iteration 226): GlowObject is ModelObject (include/model_object.h, the glow-copy overload 0x4a6ac0); the stand-in follows, disabled:
+#if 0
 // The glow / window sprite objects (0x12c bytes, ctor 0x4a6ac0).
 class GlowObject : public EffectBase {
 public:
@@ -271,6 +278,7 @@ public:
     GlowObject(CarBody* body, MaterialSprite* material, float size); // 0x4a6ac0
     BYTE data[0x12c - 4];
 };
+#endif
 struct NamedObject {
     BYTE unk0[0x114];
     std::string name;                  // 0x114
@@ -881,33 +889,34 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
         ((EffectView*)&skid[i])->SetParent(body);
         skid[i].SetQuality(slot);
     }
-    ShadowObject* so = new ShadowObject;
-    ShadowView* sv = (ShadowView*)so;
-    Set3f(&sv->f128, shadowTint.x, shadowTint.y, shadowTint.z);
-    Set4f(&sv->f128, 1.0f, 1.0f, 0.85f, 0.0f);
-    sv->f174 = 1.0f;
-    sv->bits = ~(1 << DAT_00508f60) & 0x7f;
+    ShadowCaster* so = new ShadowCaster;
+    Set3f(&so->q128.a, shadowTint.x, shadowTint.y, shadowTint.z);
+    Set4f(&so->q128.a, 1.0f, 1.0f, 0.85f, 0.0f);
+    so->f174 = 1.0f;
+    so->id = ~(1 << DAT_00508f60) & 0x7f;
     shadow = so;
-    sv->f134 = 0;
-    sv->f158 = 150.0f;
-    sv->f16c = 0.08726646751f;
-    sv->f170 = 1.04719758034f;
-    sv->f160 = 0;
-    sv->f164 = 0.06f;
-    sv->f168 = 0;
-    sv->f15c = 2.0f;
-    ((ObjectName*)((BYTE*)sv + 0x114))->Assign("drive light");
-    sv->pos.x = shadowPos.x;
-    sv->pos.y = shadowPos.y;
-    sv->pos.z = shadowPos.z;
-    sv->fc4 = 150.0f;
-    sv->matrix.SetIdentity();
+    so->q128.d = 0;
+    so->f158 = 150.0f;
+    so->f16c = 0.08726646751f;
+    so->f170 = 1.04719758034f;
+    so->f160 = 0;
+    so->f164 = 0.06f;
+    so->f168 = 0;
+    so->f15c = 2.0f;
+    ((ObjectName*)&so->name)->Assign("drive light");
+    so->position.x = shadowPos.x;
+    so->position.y = shadowPos.y;
+    so->position.z = shadowPos.z;
+    so->boundsA.d = 150.0f;
+    // RawMatrix is the SceneTransform (include/unk_46c2c0.h has the 0x4b5760 method)
+    RawMatrix& lm = *(RawMatrix*)&so->local;
+    lm.SetIdentity();
     {
         Vec3 axis(1.0f, 0.0f, 0.0f);
-        sv->matrix.FromAxisAngle(axis, shadowAngle * -0.0174532924f);
+        lm.FromAxisAngle(axis, shadowAngle * -0.0174532924f);
     }
     if (model != 0 || (flags & 1)) {
-        ((EffectView*)so)->SetParent(body);
+        so->AttachTo(body);
     }
     ((EffectView*)&dust)->SetParent(body);
     ((EffectView*)&debris)->SetParent(body);
@@ -915,19 +924,19 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     ((EffectView*)&spray)->SetParent(body);
     ((EffectView*)&smokeB)->SetParent(body);
     if (indicatorRpm) {
-        ((EffectView*)indicatorRpm)->SetParent(body);
+        indicatorRpm->AttachTo(body);
     }
     if (indicatorSpeed) {
-        ((EffectView*)indicatorSpeed)->SetParent(body);
+        indicatorSpeed->AttachTo(body);
     }
     if (trunkCrash) {
-        ((EffectView*)trunkCrash)->SetParent(body);
+        trunkCrash->AttachTo(body);
     }
     if (hoodCrash) {
-        ((EffectView*)hoodCrash)->SetParent(body);
+        hoodCrash->AttachTo(body);
     }
     if (wipers) {
-        ((EffectView*)wipers)->SetParent(body);
+        wipers->AttachTo(body);
     }
     ResetControls();
     if (!(flags & 2) && DAT_0056b0ac->vf76(0x12) && slot != 0) {
@@ -1034,11 +1043,11 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             m->b87 = w;
             lightBrake[0].target = &ms->texture;
             lightBrake[0].off = ms->texture;
-            GlowObject* go = new GlowObject(body, ms, DAT_004e1c38);
-            glow[0] = (ModelObject*)go;
+            ModelObject* go = new ModelObject(body, (MeshMaterial*)ms, DAT_004e1c38); // MeshMaterial is the Sprite (MaterialSprite) of the model's material list
+            glow[0] = go;
             ((CarString*)&((SceneNode*)go)->name)->AssignInline("rearlights left");
-            ***(int***)((BYTE*)((NamedObject*)go)->meshes.At(0) + 0x34) = (int)sprite1be90;
-            ((EffectView*)go)->SetParent(body);
+            ***(int***)((BYTE*)go->meshes.At(0) + 0x34) = (int)sprite1be90;
+            go->AttachTo(body);
         } else if (!strcmp(m->Name(), "#E1 rearlight_right")) {
             m->f38 = a18;
             int fl = m->flags;
@@ -1048,10 +1057,10 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             m->b87 = w;
             lightBrake[1].target = &ms->texture;
             lightBrake[1].off = ms->texture;
-            GlowObject* go = new GlowObject(body, ms, DAT_004e1c38);
-            glow[1] = (ModelObject*)go;
-            ***(int***)((BYTE*)((NamedObject*)go)->meshes.At(0) + 0x34) = (int)sprite1be90;
-            ((EffectView*)go)->SetParent(body);
+            ModelObject* go = new ModelObject(body, (MeshMaterial*)ms, DAT_004e1c38); // MeshMaterial is the Sprite (MaterialSprite) of the model's material list
+            glow[1] = go;
+            ***(int***)((BYTE*)go->meshes.At(0) + 0x34) = (int)sprite1be90;
+            go->AttachTo(body);
         } else if (!strcmp(m->Name(), "#E1 headlight_left")) {
             m->f38 = a18;
             int fl = m->flags;
@@ -1061,10 +1070,10 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             m->b87 = w;
             lightFrontLeft[0].target = &ms->texture;
             lightFrontLeft[0].off = ms->texture;
-            GlowObject* go = new GlowObject(body, ms, DAT_004e1c38);
-            glow[2] = (ModelObject*)go;
-            ***(int***)((BYTE*)((NamedObject*)go)->meshes.At(0) + 0x34) = (int)sprite1be90;
-            ((EffectView*)go)->SetParent(body);
+            ModelObject* go = new ModelObject(body, (MeshMaterial*)ms, DAT_004e1c38); // MeshMaterial is the Sprite (MaterialSprite) of the model's material list
+            glow[2] = go;
+            ***(int***)((BYTE*)go->meshes.At(0) + 0x34) = (int)sprite1be90;
+            go->AttachTo(body);
         } else if (!strcmp(m->Name(), "#E1 headlight_right")) {
             m->f38 = a18;
             int fl = m->flags;
@@ -1074,10 +1083,10 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             m->b87 = w;
             lightFrontRight[0].target = &ms->texture;
             lightFrontRight[0].off = ms->texture;
-            GlowObject* go = new GlowObject(body, ms, DAT_004e1c38);
-            glow[5] = (ModelObject*)go;
-            ***(int***)((BYTE*)((NamedObject*)go)->meshes.At(0) + 0x34) = (int)sprite1be90;
-            ((EffectView*)go)->SetParent(body);
+            ModelObject* go = new ModelObject(body, (MeshMaterial*)ms, DAT_004e1c38); // MeshMaterial is the Sprite (MaterialSprite) of the model's material list
+            glow[5] = go;
+            ***(int***)((BYTE*)go->meshes.At(0) + 0x34) = (int)sprite1be90;
+            go->AttachTo(body);
         } else if (!strcmp(m->Name(), "#E1 window front")) {
             m->f4c = lampOpacity;
             m->b87 = w;

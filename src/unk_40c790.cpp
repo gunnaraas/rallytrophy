@@ -90,6 +90,7 @@ struct StPtrVecIns : std::vector<void*> {
 #endif
 #define VEC(m) (*(StPtrVecIns*)&(m))   // the member viewed as a pointer vector with the shared insert
 // The sign/checkpoint list holds StSign*; its insert is the same folded instance (0x4bc680).
+#if 0   // 2026-12-15 (iteration 226): phantom Ins (0x4bc680 is the real std::vector insert); pushes are push_back on the real vector type below. Old lines:
 struct StSignVec : std::vector<StSign*> {
     void Ins(iterator pos, unsigned int n, StSign* const& x);         // 0x4bc680
     void PushBack(StSign* const& x) { Ins(end(), 1, x); }
@@ -98,6 +99,9 @@ struct StObjVec : std::vector<StSceneObj*> {
     void Ins(iterator pos, unsigned int n, StSceneObj* const& x);     // 0x4bc680
     void PushBack(StSceneObj* const& x) { Ins(end(), 1, x); }
 };
+#endif
+typedef std::vector<StSign*> StSignVec;
+typedef std::vector<StSceneObj*> StObjVec;
 #if 0   // iteration 221: moved to include/stage.h
 struct StEntryVec : std::vector<StGridEntry*> {
     void Ins(iterator pos, unsigned int n, StGridEntry* const& x);    // 0x4bc680
@@ -737,7 +741,7 @@ Stage::Stage(int a, int b, int c, int d)
         void* p = node;
         if (node->type == 3) {
             StSceneObj* part = (StSceneObj*)p;
-            VECT(StObjVec, this, partObjs).PushBack(part);
+            VECT(StObjVec, this, partObjs).push_back(part);
             if (_strnicmp(NameOf(p), "z", 1) == 0)
                 ((StNodeKind*)part)->param130 = 1;
         } else if (node->type == 2) {
@@ -773,7 +777,7 @@ Stage::Stage(int a, int b, int c, int d)
                 s->body->position = ((SceneNode*)p)->position;
                 s->f4c = 1.45f;
                 s->Sync();
-                VECT(StSignVec, this, signs).PushBack(s);
+                VECT(StSignVec, this, signs).push_back(s);
             } else if (_strnicmp(NameOf(p), "checkpoint", 10) == 0) {
                 StSign* s = new StSign;
                 *(ScenePoint*)s->pos = ((SceneNode*)p)->position;
@@ -784,7 +788,7 @@ Stage::Stage(int a, int b, int c, int d)
                 s->body->position = ((SceneNode*)p)->position;
                 s->f4c = 1.45f;
                 s->Sync();
-                VECT(StSignVec, this, signs).PushBack(s);
+                VECT(StSignVec, this, signs).push_back(s);
             } else {
                 if ((((SceneNode*)p)->flags & lodMask) == 0)
                     VEC(preloadObjs).PushBack(p);
@@ -1185,7 +1189,9 @@ void StageGrid::FillCells()
 
 
 struct GridRefPad;
+#if 0   // 2026-12-15 (iteration 226): phantom view of ModelObject (RebuildTriangleCache 0x4a6d30, include/model_object.h); the call goes through the real class
 struct ModelObj { void Refresh(); };               // original: FUN_004a6d30
+#endif
 
 // Hand-written x87 block (inline assembler in the original): c * 3x3 rows of m + t -> o.
 inline void XformT(float* o, const float* c, const float* m, const float* t)
@@ -1309,7 +1315,7 @@ void StageGrid::Build()
             if (o->type != 2 && o->type != 5)
                 o->SetFlag04(1);
             if (o->type == 1)
-                ((ModelObj*)o)->Refresh();
+                ((ModelObject*)o)->RebuildTriangleCache();
         }
         ScenePoint p;
         XformT(&p.x, &o->boundsA.c.x, o->local.m, &o->position.x);

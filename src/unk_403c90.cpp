@@ -5,6 +5,7 @@
 #include <string.h>
 #include <stddef.h>
 #include "rallytrophy.h"
+#include "unk_46bb90.h"
 #include "unk_403270.h"
 #include "unk_404100.h"
 #include "unk_4018f0.h"
@@ -99,9 +100,12 @@ public:
     void Read(void* dst, int bytes);                  // 0x4a5e00
     void Close();                                     // 0x4a5d00
     void ReadInt(int& v) { Read(&v, 4); }
+#if 0   // 2026-12-15 (iteration 226): old line (the buffers are CarSnapshot::buffer, BYTE*)
     void ReadArray(int*& dst, int n)                  // allocate n ints and read them
+#endif
+    void ReadArray(BYTE*& dst, int n)                 // allocate n ints and read them
     {
-        dst = (int*)PoolAlloc(n * 4);
+        dst = (BYTE*)PoolAlloc(n * 4);
         Read(dst, n * 4);
     }
     BYTE data[0x4078];
@@ -141,12 +145,14 @@ public:
     int unk1a6c;
     BYTE unk1a70[0x1a88 - 0x1a70];
 };
+#if 0   // 2026-12-15 (iteration 226): phantom view of CarSnapshot (Reset is CarSnapshot::Clear 0x46bbc0, include/unk_46bb90.h: size[3] / buffer[3]); old lines:
 struct GhostTrack {                                   // car body +0x1c874
     BYTE unk0[0x74];
     int count[3];                                     // +0x74
     int* data[3];                                     // +0x80
     void Reset();                                     // 0x46bbc0
 };
+#endif
 struct GhostLog { void Read(ReplayFile* f); };        // car body +0x1bed0, 0x401b00
 class CarBody {
 public:
@@ -154,8 +160,11 @@ public:
     BYTE unk0[0x1bed0];
     GhostLog log;                                     // 0x1bed0 (the recorder)
     BYTE unk1bed1[0x1c874 - 0x1bed1];
+#if 0   // 2026-12-15 (iteration 226): old line (GhostTrack was a phantom view of CarSnapshot)
     GhostTrack track;                                 // 0x1c874
-    GhostTrack* Track() { return &track; }
+#endif
+    CarSnapshot track;                                // 0x1c874 (Car::snapshot[2])
+    CarSnapshot* Track() { return &track; }
     GhostLog* Log() { return &log; }
 };
 typedef char CarBody_log_check[offsetof(CarBody, log) == 0x1bed0 ? 1 : -1];
@@ -244,17 +253,17 @@ bool ReplayFiles::Load(int index)
                 car->Finish();
                 race->FUN_00485f60(car);
                 CarBody* body = (CarBody*)car->Body();
-                GhostTrack* g = body->Track();
-                g->Reset();
+                CarSnapshot* g = body->Track();
+                g->Clear();
                 f->Read(g, 0x8c);
-                if (g->count[0]) {
-                    f->ReadArray(g->data[0], g->count[0]);
+                if (g->size[0]) {
+                    f->ReadArray(g->buffer[0], g->size[0]);
                 }
-                if (g->count[1]) {
-                    f->ReadArray(g->data[1], g->count[1]);
+                if (g->size[1]) {
+                    f->ReadArray(g->buffer[1], g->size[1]);
                 }
-                if (g->count[2]) {
-                    f->ReadArray(g->data[2], g->count[2]);
+                if (g->size[2]) {
+                    f->ReadArray(g->buffer[2], g->size[2]);
                 }
                 body->RestoreSnapshot(2);
                 int has;
