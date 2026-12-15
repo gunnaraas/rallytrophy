@@ -3365,3 +3365,18 @@ Conclusion: even the "pure partial" Texture view feeds the declaration-count rea
 
 ## Iteration 181 (AIDriver 0x49f1f0), 2026-12-14
 No gain: q1 read from va[] (533 bytes/324 differing) or from t (521/342) is worse than the baseline 522/163; source left at baseline plus one history line.
+
+## Iteration 182 (Car::ProcessContacts)
+
+- 0x459910: stopped early, no compiles. History holds ~300 compiles of the same family (iterations 98-149); size already equal, 344 differing. Remaining hunks (loop-2 i/ptr register swap, trunk/hood null-test and tz-load order, tail scratch rotation) are all recorded as tried. No source change besides a history line.
+
+## Iteration 182 (Game, 2026-12-14)
+- GAME_FULL_LAYOUT removal (patch kept as analysis/leads/game_single_definition_182.patch): rallytrophy.h loses the
+  opaque Game; winmain.cpp includes the 14 headers unk_4303e0.cpp uses (unk_481390.h and unk_4843e0.h before
+  rallytrophy.h, `#define _WIN32_DCOM` first); unk_403230.cpp declares `class Game;`. winmain (FUN_004a2440 exact),
+  unk_4303e0 and unk_403230 stay exact; SnowFall and LoadSlot exact. Only LoadConfig 0x411600 flips (6 bytes, the AppS
+  `lea edi,[eax+edx]` register tie). MeshList forward decl vs include and extra forward decls give 3/6/9 bytes, never 0.
+- Extern lever re-measured on the Game patch (my run, 10 per-file compiles): redeclaring 0-4 of the parser externs
+  already declared in rallytrophy.h in unk_411170.cpp changes nothing (forward MeshList 3 bytes, include 6 bytes for
+  every count) — the iteration-176 lever only worked because those externs were NEW symbols then. A new symbol now
+  would be a phantom. Game unification parked as a lead until LoadConfig's AppS tie gets a real (source-shape) fix.
