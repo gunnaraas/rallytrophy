@@ -1,0 +1,228 @@
+// 2026-12-14 (TU split, iteration 172): the merged unk_4ba440.cpp held five original TUs, cut at the ctype<wchar_t>::id pairs 0x4ba5c0, 0x4baf10,
+// 0x4bb100, 0x4bb140 (tools/tu/boundary_map.py). This file: 0x4ba5f0..0x4bad30 (pair 0x4baf10): the ShadowObject destructor (COMDAT-able virtual dtor, linker-placed here) and the view frustum.
+#include <string>
+#include "unk_4ba440.h"
+#include <math.h>
+#include <string.h>
+
+#include "unk_4ba440_x87.h"
+extern float DAT_004e134c;
+extern float DAT_004e1348;
+
+// FUNCTION: RALLYTROPHY 0x4ba5f0
+ShadowObject::~ShadowObject()
+{
+}
+
+// FUNCTION: RALLYTROPHY 0x4ba600
+// SYMBOL: ??_GShadowObject@@UAEPAXI@Z
+typedef void Generated_4ba600();
+
+// original: 0x4ba620 etc. follow
+
+struct FrW { float x, y, z; FrW(float a, float b, float c) { x = a; y = b; z = c; }
+    void operator*=(float s) { x *= s; y *= s; z *= s; }
+    float Len() { float l = y * y + z * z; return l + x * x; } };
+
+// FUNCTION: RALLYTROPHY 0x4ba620
+// FrW (ctor z=1.0f, inline operator*=, Len() = y*y + z*z, then + x*x), then f = sqrt(w.Len()); radius = f.
+// History: analysis/history/unk_4ba440.md
+void ViewFrustum::Init(FrustumDevice* device)
+{
+    ViewFrustum* self = this;
+    device->SetupFrustum(this);
+    camera = device->GetCameraMatrix();
+    for (int i = 0; i < 6; i++) {
+        ScenePoint t = *(ScenePoint*)&planes[4*i] * planes[4*i+3];
+        XformSelf(&t.x, &t.x, self->camera);
+        float* P = &planes[4*i]; float* T = &tplanes[4*i];
+        Rot(&tplanes[4*i], &planes[4*i], self->camera);
+        float q = t.y * T[1];
+        q = t.z * T[2] + q;
+        q = t.x * T[0] + q;
+        T[3] = q;
+        if (T[0] < DAT_004e134c) idx[i] = 0; else idx[i] = 3;
+        if (T[1] < DAT_004e134c) idx[i+6] = 1; else idx[i+6] = 4;
+        if (T[2] < DAT_004e134c) idx[i+12] = 2; else idx[i+12] = 5;
+    }
+    farD = -planes[7];
+    nearD = planes[3];
+    FrW w(planes[10], planes[18], 1.0f);
+    float f = farD;
+    w *= f;
+    f = (float)sqrt(w.Len());
+    radius = f;
+}
+
+// A vector with an empty destructor and the out-of-line operator- (0x414330): the live copy gives the original its EH frame.
+struct FrVec { float x, y, z; ~FrVec() {} FrVec operator-(const FrVec& o) const; };
+
+// FUNCTION: RALLYTROPHY 0x4ba830
+int ViewFrustum::TestSphere(const SceneBounds* b, const float* m)
+{
+    if (b->flags & 1) {
+        FrVec pt;
+        Xform(&pt.x, &b->c.x, m);
+        const float* cam = camera;
+        FrVec dv = {pt.x - cam[12], pt.y - cam[13], pt.z - cam[14]};
+        float d2 = dv.z * dv.z + dv.y * dv.y + dv.x * dv.x;
+        if (d2 < b->d * b->d)
+            return 1;
+        float r = radius + b->d;
+        if (d2 > r * r)
+            return 0;
+        float f = dv.z * cam[10] + dv.y * cam[9] + dv.x * cam[8];
+        if (f < nearD - b->d)
+            return 0;
+        float fs = farD + b->d;
+        if (*(int*)&f > *(int*)&fs)
+            return 0;
+        int i = 0;
+        const float* p = &tplanes[8] + 1;
+        for (; i < 4; i++, p += 4) {
+            if (pt.z * p[1] + pt.x * p[-1] + pt.y * p[0] + b->d < p[2])
+                return 0;
+        }
+    }
+    return 1;
+}
+
+// Sign test of a float through its bit pattern (the original masks 0x80000000).
+static inline int Negative(float f)
+{
+    float v = f;
+    return (*(unsigned int*)&v & 0x80000000) != 0;
+}
+
+// FUNCTION: RALLYTROPHY 0x4ba9d0
+int ViewFrustum::TestBounds(const SceneBounds* b)
+{
+    const float* bf = (const float*)b;
+    if (b->flags & 1) {
+        FrVec dv = {b->c.x, b->c.y, b->c.z};
+        const float* cam = camera;
+        dv.x = dv.x - cam[12];
+        dv.y = dv.y - cam[13];
+        dv.z = dv.z - cam[14];
+        float d2 = dv.z * dv.z + dv.y * dv.y + dv.x * dv.x;
+        float d2b = b->d * b->d;
+        if (*(int*)&d2 < *(int*)&d2b)
+            return 1;
+        float r = radius + b->d;
+        r = r * r;
+        if (*(int*)&d2 > *(int*)&r)
+            return 0;
+        float f = dv.z * cam[10] + dv.y * cam[9] + dv.x * cam[8];
+        if (f < nearD - b->d)
+            return 0;
+        float fs = farD + b->d;
+        if (*(int*)&f > *(int*)&fs)
+            return 0;
+        int i = 0;
+        const float* p = &tplanes[8] + 1;
+        for (; i < 4; i++, p += 4) {
+            float t = p[-1] * b->c.x;
+            t = p[1] * b->c.z + t;
+            float y = b->c.y;
+            if (t + y * p[0] + b->d < p[2])
+                return 0;
+        }
+        return 1;
+    }
+    if (b->flags & 2) {
+        volatile float* vb = (volatile float*)bf;
+        int i = 0;
+        const int* e = (const int*)((const char*)this + 0xe8);
+        const float* p = (const float*)((const char*)this + 100);
+        for (; i < 6; i++, e++, p += 4) {
+            float a = vb[e[-6]]; float c = vb[e[0]]; float d = vb[e[6]];
+            float v = (d * p[1] + a * p[-1]) + c * p[0] - p[2];
+            if (Negative(v))
+                return 0;
+        }
+    }
+    return 1;
+}
+
+static inline float PlaneDot(float a, float b, float c, const float* p)
+{
+    return a * p[-1] + c * p[1] + b * p[0];
+}
+
+// FUNCTION: RALLYTROPHY 0x4bab80
+int ViewFrustum::TestBoundsB(const SceneBounds* b)
+{
+    const float* bf = (const float*)b;
+    if (b->flags & 2) {
+        int i = 0;
+        const int* e = (const int*)((const char*)this + 0xe8);
+        const float* p = (const float*)((const char*)this + 100);
+        volatile float* vb = (volatile float*)bf;
+        for (; i < 6; i++, e++, p += 4) {
+            float a = vb[e[-6]]; float c = vb[e[0]]; float d = vb[e[6]];
+            float v = (d * p[1] + a * p[-1]) + c * p[0] - p[2];
+            if (*(unsigned*)&v & 0x80000000)
+                return 0;
+        }
+        return 1;
+    }
+    if (b->flags & 1) {
+        FrVec dv = {b->c.x, b->c.y, b->c.z};
+        const float* cam = camera;
+        dv.x = dv.x - cam[12];
+        dv.y = dv.y - cam[13];
+        dv.z = dv.z - cam[14];
+        float d2 = dv.x * dv.x + dv.y * dv.y + dv.z * dv.z;
+        float d2b = b->d * b->d;
+        if (*(int*)&d2 < *(int*)&d2b)
+            return 1;
+        float r = radius + b->d;
+        r = r * r;
+        if (*(int*)&d2 > *(int*)&r)
+            return 0;
+        float f = dv.z * cam[10] + dv.y * cam[9] + dv.x * cam[8];
+        if (f < nearD - b->d)
+            return 0;
+        float fs = farD + b->d;
+        if (*(int*)&f > *(int*)&fs)
+            return 0;
+        int i = 0;
+        const float* p = &tplanes[8] + 1;
+        for (; i < 4; i++, p += 4) {
+            { float t = b->c.z * p[1]; t = b->c.x * p[-1] + t; if (t + b->c.y * p[0] + b->d < p[2]) return 0; }
+        }
+    }
+    return 1;
+}
+
+// FUNCTION: RALLYTROPHY 0x4bad30
+int ViewFrustum::TestSphereMargin(const SceneBounds* b, const float* m, float margin)
+{
+    if (b->flags & 1) {
+        float rr = margin + b->d;
+        FrVec pt = {b->c.x, b->c.y, b->c.z};
+        XformSelf(&pt.x, &pt.x, m);
+        const float* cam = camera;
+        FrVec dv = pt - *(const FrVec*)(cam + 12);
+        float d2 = dv.x * dv.x + dv.z * dv.z + dv.y * dv.y;
+        if (d2 < rr * rr) return 1;
+        {
+            float r = rr + radius;
+            if (d2 > r * r)
+                return 0;
+            float f = dv.x * cam[8] + dv.z * cam[10] + dv.y * cam[9];
+            if (f < nearD - rr)
+                return 0;
+            if (f > rr + farD)
+                return 0;
+            int i = 0;
+            const float* p = &tplanes[8] + 1;
+            for (; i < 4; i++, p += 4) {
+                if (pt.y * p[0] + pt.x * p[-1] + pt.z * p[1] + rr < p[2])
+                    return 0;
+            }
+        }
+    }
+    return 1;
+}
+

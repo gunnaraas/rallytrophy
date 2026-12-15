@@ -1,5 +1,6 @@
 // Collision model helpers (0x419f00, 0x41b190-0x41b990).
 // 2026-12-14 (TU merge): unk_419f30.cpp (ColModel ctor 0x419f30) and unk_41a890.cpp (ctor 0x41a890) merged in. Evidence: both sit between this file's 0x419f00 and 0x41b190 in the original's address order (interleave); no mutable object is shared. The two ColModel ctors now need `// SYMBOL:` markers; the duplicate V3D/LV/LT/LL definitions were dropped. Bytes identical (ColModel 0x419f30 still 2380 bytes / 761 differing).
+// 2026-12-14 (TU split, iteration 172): the tail 0x41b7f0..0x41b990 (ColHolder, ColPtr) is a different TU (pair 0x41b7c0 ends this one at 0x41b730): moved to unk_41b7f0.cpp. The interleave above (0x419f30/0x41a890 between this file's functions) is within one segment and still holds.
 #include <string>
 #include "unk_419f00.h"
 #include <math.h>
@@ -690,36 +691,3 @@ void ColModel::BuildTree(int minTris)
         }
     }
 }
-
-// FUNCTION: RALLYTROPHY 0x41b7f0
-// ColHolder derives from ColPtr, whose inline constructor clears the flag: the flag store then precedes the
-// EH state-0 store (base constructed) as in the original. A ColPtr member with flag(0) in the init list cannot.
-// SYMBOL: ??0ColHolder@@QAE@PAUColOwner@@H@Z
-ColHolder::ColHolder(ColOwner* o, int x)
-{
-    ColSrc* s = (ColSrc*)o->meshes.At(0);
-    p = new ColModel(s, x);
-    f[0] = s->f[0]; f[1] = s->f[1]; f[2] = s->f[2]; f[3] = s->f[3];
-    f[4] = s->f[4]; f[5] = s->f[5]; f[6] = s->f[6]; f[7] = s->f[7];
-    f[8] = s->f[8]; f[9] = s->f[9]; f[10] = s->f[10];
-    flag = s->flag;
-}
-
-// FUNCTION: RALLYTROPHY 0x41b8c0
-// SYMBOL: ??0ColHolder@@QAE@PAUColOwner@@HH@Z
-ColHolder::ColHolder(ColOwner* o, int a, int b)
-{
-    ColSrc* s = (ColSrc*)o->meshes.At(0);
-    p = new ColModel(s, a, b);
-    f[0] = s->f[0]; f[1] = s->f[1]; f[2] = s->f[2]; f[3] = s->f[3];
-    f[4] = s->f[4]; f[5] = s->f[5]; f[6] = s->f[6]; f[7] = s->f[7];
-    f[8] = s->f[8]; f[9] = s->f[9]; f[10] = s->f[10];
-    flag = s->flag;
-}
-
-// FUNCTION: RALLYTROPHY 0x41b990
-ColPtr::~ColPtr()
-{
-    delete p;
-}
-

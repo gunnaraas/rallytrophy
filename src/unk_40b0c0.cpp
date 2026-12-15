@@ -1,0 +1,219 @@
+// 2026-12-14 (TU split, iteration 172): third TU of the split (0x40b0c0..0x40b600, pair 0x40b8a0): Vec3 scale operator, the dynamically initialised HudVec2 globals (file-statics: only
+// 2026-12-14 (TU split, iteration 172): read in this range) and the trail queue.
+#include <string>
+#include <vector>
+#include <windows.h>
+#include "unk_40a7b0.h"
+#include "unk_481390.h"
+#include "rallytrophy.h"
+#include "scene_object.h"
+#include "hud_layout.h"
+#include "unk_40a850_query.h"
+#include "unk_40b560.h"
+
+extern float DAT_004e13a4, DAT_004e13a8, DAT_004e13ac, DAT_004e13b0, DAT_004e1348, DAT_004e1354, DAT_004e1358, DAT_004e138c, DAT_004f2ffc;
+
+
+static inline int TrailFloatToInt(float value)
+{
+    int result;
+    __asm {
+        fld value
+        fistp result
+    }
+    return result;
+}
+// FUNCTION: RALLYTROPHY 0x40b0c0
+// SYMBOL: ??DScenePoint@@QBE?AU0@M@Z
+ScenePoint ScenePoint::operator*(float scale) const
+{
+    return ScenePoint(scale * x, scale * y, scale * z);
+}
+
+// FUNCTION: RALLYTROPHY 0x40b0f0
+U40A850Query::U40A850Query()
+{
+    mode = 0x11;
+}
+
+// Compiler-generated $E initialiser and atexit registration of this global.
+static HudVec2 DAT_005083d8(512.0f, 100.0f);
+static HudVec2 DAT_005083d0(64.0f, 64.0f);
+
+// FUNCTION: RALLYTROPHY 0x40b120
+// SYMBOL: _$E18
+void Anchor40b120();
+
+// FUNCTION: RALLYTROPHY 0x40b140
+// SYMBOL: _$E20
+void Anchor40b140();
+
+// FUNCTION: RALLYTROPHY 0x40b170
+// SYMBOL: _$E23
+void Anchor40b170();
+
+// FUNCTION: RALLYTROPHY 0x40b190
+// SYMBOL: _$E25
+void Anchor40b190();
+
+static HudVec2 DAT_005082d0[32] = {
+    HudVec2(0.0f, 0.0f),
+    HudVec2(0.25f, 0.0f),
+    HudVec2(0.5f, 0.0f),
+    HudVec2(0.75f, 0.0f),
+    HudVec2(0.0f, 0.25f),
+    HudVec2(0.25f, 0.25f),
+    HudVec2(0.5f, 0.25f),
+    HudVec2(0.75f, 0.25f),
+    HudVec2(0.0f, 0.5f),
+    HudVec2(0.25f, 0.5f),
+    HudVec2(0.5f, 0.5f),
+    HudVec2(0.75f, 0.5f),
+    HudVec2(0.0f, 0.75f),
+    HudVec2(0.25f, 0.75f),
+    HudVec2(0.0f, 0.0f),
+    HudVec2(0.0f, 0.0f),
+    HudVec2(0.5f, 0.75f),
+    HudVec2(0.5f, 0.75f),
+    HudVec2(0.5f, 0.75f),
+    HudVec2(0.5f, 0.75f),
+    HudVec2(0.75f, 0.75f),
+    HudVec2(0.5f, 0.75f),
+    HudVec2(0.75f, 0.75f),
+    HudVec2(0.75f, 0.75f),
+    HudVec2(0.75f, 0.75f),
+    HudVec2(0.75f, 0.75f),
+    HudVec2(0.75f, 0.75f),
+    HudVec2(0.75f, 0.75f),
+    HudVec2(0.75f, 0.75f),
+    HudVec2(0.75f, 0.75f),
+    HudVec2(0.75f, 0.75f),
+    HudVec2(0.75f, 0.75f)
+};
+
+// FUNCTION: RALLYTROPHY 0x40b1c0
+// SYMBOL: _$E28
+void Anchor40b1c0();
+
+// FUNCTION: RALLYTROPHY 0x40b450
+// SYMBOL: _$E30
+void Anchor40b450();
+
+// FUNCTION: RALLYTROPHY 0x40b480
+U40B480::~U40B480()
+{
+    int i = 0;
+    do {
+        if (slot[i] != -1) DAT_0056b0b0->ReleaseSpeech(slot[i]);
+        i++;
+    } while (i < 4);
+}
+
+// FUNCTION: RALLYTROPHY 0x40b4e0
+U40B4E0::U40B4E0()
+{
+    for (int i=0;i<4;i++) e4[i].v=-1;
+    Init();
+}
+
+
+// FUNCTION: RALLYTROPHY 0x40b560
+// History: memset(used) gave the right size but the wrong store order. head = 0 first, then a k < 4 clear loop
+// (unrolled to one dword store through lea) is exact.
+void TrailQueue::Clear()
+{
+    head = 0;
+    for (int i = 0; i < 4; i++)
+        used[i] = 0;
+}
+
+// FUNCTION: RALLYTROPHY 0x40b580
+void TrailQueue::Push(int corner, int t)
+{
+    int i = head;
+    time[i] = t;
+    used[i] = 1;
+    quad[i][0] = quad[i][6] = DAT_005082d0[corner].x;
+    quad[i][1] = quad[i][3] = DAT_005082d0[corner].y;
+    float dx = quad[i][0];
+    quad[i][2] = quad[i][4] = dx + DAT_004e13a4;
+    float dy = quad[i][1];
+    quad[i][5] = quad[i][7] = dy + DAT_004e13a4;
+    head = (head + 1) & 3;
+}
+
+// FUNCTION: RALLYTROPHY 0x40b600
+// The cutoff is a named local (cut = now - 5000) and the loop is k < 4: without the local, k < 4 materialises
+// the used[] cursor through eax and only k <= 3 keeps the original's register use (with cmp 3/jle).
+void TrailQueue::Draw(int now)
+{
+    int total = 0, alive = 0;
+    int cut = now - 5000;
+    for (int k = 0; k < 4; k++) {
+        if (used[k]) {
+            int t = time[k];
+            if (t < cut) {
+                used[k] = 0;
+            } else {
+                int age = now - t;
+                if (age < 500) {
+                    float scaled = (float)age * DAT_004e13b0; // original: (age * 0.002) * 255, VC6 regroups the one-liner
+                    scaled = scaled * DAT_004e13ac;
+                    int a = TrailFloatToInt(scaled);
+                    BYTE alpha = (BYTE)a;
+                    ((BYTE*)&color[k])[3] = alpha;
+                    total += alpha;
+                }
+                else if (age > 0x1194)
+                {
+                    float scaled = (float)(age - 0x1194) * DAT_004e13b0;
+                    scaled = scaled * DAT_004e13ac;
+                    int delta = TrailFloatToInt(scaled);
+                    ((BYTE*)&color[k])[3] = (BYTE)(0xff - delta);
+                    total += 0x1fe - (BYTE)(0xff - delta);
+                }
+                else {
+                    ((BYTE*)&color[k])[3] = 0xff;
+                    total += 0xff;
+                }
+                alive++;
+            }
+        }
+    }
+    if (alive == 0 || DAT_00501478 == 0) return;
+    __int64 wideTotal = (unsigned int)total;
+    float s = (float)wideTotal * DAT_004e13a8;
+    if (s < DAT_004e1348) s = 1.0f;
+    int height, width, dimension;
+    float h;
+    HudPoint uv[4];
+    float step;
+    height = ((int*)DAT_0056b0ac)[1];
+    dimension = height;
+    float ys = (float)dimension * DAT_004e1358;
+    width = ((int*)DAT_0056b0ac)[2];
+    dimension = width;
+    float xs = (float)dimension * DAT_004e1354;
+    uv[0].y = uv[1].y = DAT_005083d8.y * xs;
+    uv[2].y = uv[3].y = (DAT_005083d0.y + DAT_005083d8.y) * xs;
+    float fade = (s - DAT_004e1348) * DAT_004f2ffc;
+    float offset = (DAT_005083d0.x * s + fade) * DAT_004e138c;
+    float y = DAT_005083d8.x - offset;
+    y *= ys;
+    h = DAT_005083d0.x * ys;
+    step = DAT_004f2ffc * ys + h;
+    DAT_0056b0ac->vf38(0);
+    Sprite* spr = *(Sprite**)((BYTE*)DAT_0056b0c8 + 0x139488);
+    DAT_0056b0ac->vf35(spr);
+    unsigned i = head;
+    for (int n = 4; n; n--) {
+        if (used[i]) {
+            uv[0].x = uv[3].x = y;
+            uv[1].x = uv[2].x = y + h;
+            DAT_0056b0ac->vf66(uv, (HudPoint*)&quad[i][0], color[i], 1.0f, 1.0f);
+            y += step;
+        }
+        i = (i + 1) & 3;
+    }
+}
+

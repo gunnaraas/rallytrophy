@@ -1,4 +1,5 @@
 // CarBody (Car+0x24 rigid body): lifecycle and integrator, 0x41b9e0-0x41c3?? Types: include/unk_41b9e0.h.
+// 2026-12-14 (TU split, iteration 172): BodyAttachRef::Update 0x41b9e0 moved to unk_41b7f0.cpp (it precedes the pair 0x41b9f0, i.e. belongs to the TU of 0x41b7f0); this file is the TU 0x41ba30..0x41c220.
 #include "unk_41b9e0.h"
 #include "unk_402d70.h"
 
@@ -16,13 +17,6 @@ void Anchor41ba30();
 void Anchor41ba40();
 
 
-// FUNCTION: RALLYTROPHY 0x41b9e0
-void BodyAttachRef::Update()
-{
-    if (p != 0) {
-        p->Update();
-    }
-}
 
 static __forceinline void Z3(ScenePoint& v){ v.z = 0; v.y = 0; v.x = 0; }
 

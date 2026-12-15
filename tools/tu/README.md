@@ -20,3 +20,5 @@ and 0x44b900/0x44b920, so two TUs). A wrong merge shows up as a missing `_$E` fu
 - `boundary_map.py [--all]`: finds every ctype<wchar_t>::id guard/atexit pair in orig/RallyTrophy.exe (157 in .text), cuts the
   marker addresses of src/ into TU segments (a segment ends with its pair), and lists (a) files spanning 2+ segments (split
   candidates), (b) segments holding 2+ files (weak merge candidates), and the merged files with several segments.
+
+(iteration 172) Before merging files, check that no pair lies inside the combined range; iteration 172 split the earlier merges of unk_404ba0, config/language, unk_409690 and unk_40c280 at their pairs.

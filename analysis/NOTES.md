@@ -3106,3 +3106,57 @@ All six stayed where they were; what is left in each is now pinned down:
   0x4aac20), unk_419f00 (1: 0x41b7c0). Interleave can come from COMDAT (inline/template) functions the linker places
   anywhere, so interleave of such functions is not TU evidence; the pair map is stronger. Each case needs: which
   functions are COMDAT-able (inline members, templates, compiler-generated), then split at the pairs.
+
+## Iteration 172 (2026-12-14): the pair map resolves the iteration 167-168 merges (low addresses)
+
+- The ctype<wchar_t>::id pairs inside four merged files show they held 5 / 2 / 4 / 4 original TUs. Cut at the pairs, every function sits
+  in the segment of its address neighbours (no function-level interleave survives), so the interleave evidence of 167-168 was the old
+  per-file split cutting across TUs, not TU evidence. Splits (byte-neutral; full match MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE
+  FAILED 0, reloccheck 0 definite in MATCH, renum.py picks unchanged):
+  - unk_404ba0 -> unk_402c90 (HashMap + std::_Destroy/_Construct instances 0x403130/0x403140, pair 0x403160), unk_403190 (zeroed table ctor,
+    pair 0x4031f0), unk_403230 (loading screen + string::append 0x403ba0, pair 0x403c60), unk_403c90 (replay code + string::assign 0x404ba0,
+    pair 0x404c40); the shared PathText/NetRace/TextRenderer declarations are in include/loading_replay.h (not reached via rallytrophy.h).
+  - language.cpp (0x404c80..0x4053a0, pair 0x4053b0) is its own TU again and owns the two std::string arrays 0x507d00/0x507bc0 with
+    their _$E stubs. The arrays must be defined AFTER the functions: defined before FUN_00404d50 they flip it (ebp/ebx, 70 differing, the
+    iteration 167 finding), although the exe lays the stubs before the language code. config.cpp (0x4053e0.., pair 0x409640) starts with
+    the statement reader the old language.cpp wrongly held (0x4053e0..0x4054f0), so the "reader state shared with language" evidence of
+    iteration 168 was void: 0x507e7c/80 and 0x508284/88/8c are referenced only from config. The ConfigEntry constructor 0x409670 sits after
+    config's pair: an inline (COMDAT) function, kept in config.cpp.
+  - unk_409690 -> unk_409690 (string holders, Bink; pair 0x40a600), unk_40a640 (SceneXform, owner sync, U40A850Prop::Fn; pair 0x40b090),
+    unk_40b0c0 (Vec3 operator*, the HudVec2 globals 0x5083d0..dc / uv table 0x5082d0 as file-statics, TrailQueue; pair 0x40b8a0),
+    unk_40b8d0 (TimedLists + the vector<int>::insert 0x40c280 and vector<TimedEntry> _Ucopy/_Ufill/_Construct 0x40c430..0x40c4a0, template COMDATs
+    of that TU that the old unk_40c280 held; pair 0x40c4c0). unk_40c280 -> unk_40b8d0 | unk_40c520 (StageLoader ctor/dtor) | unk_40c6f0
+    (SampleHolder) | unk_40c790 (the Stage body 0x40c790..0x4110c0 with the LoadSpan file-statics).
+- Stage-body segment 0x40c771..0x4147e0 (unk_40c790, unk_411170, unk_4137c0, unk_414330, unk_414750 head): NOT shown to be one TU. A pair only
+  marks the end of a stream-including TU; pair-less TUs can share a segment. unk_40c790/unk_411170/unk_4137c0/unk_414750 share no mutable global
+  and no type header; only unk_414330 ties to unk_40c790 (unk_414330.h included, DAT_004e1344 pooled literal). Left unmerged.
+- Lesson: before merging by interleave or shared data, cut the candidate range with tools/tu/boundary_map.py; a pair inside the range
+  means several TUs, and the shared state is then a module-to-module global.
+
+## Iteration 172 (2026-12-14): contradictions resolved at the pair boundaries (input, winmain, unk_4ba440, font/image, 419f00)
+
+- Rule used: cut every merged file at the ctype<wchar_t>::id pairs. The interleave that justified the merges was caused by
+  linker-placed static-initialiser stubs (`_$E`, they sit at the START of their TU's range, right after the previous TU's
+  pair) and COMDAT-able members (deleting destructors, inline ctors); real out-of-line functions follow their segment.
+- src/winmain.cpp -> winmain_preinit.cpp (0x4a1760..0x4a19b0: the Zeroed403190/ScenePoint/ParticlePool initialisers, FUN_004a1820,
+  FUN_004a18d0; pair 0x4a19b0), winmain.cpp (0x4a19f0..0x4a49b0, pair 0x4a4a80: iostream Init statics + g_displayAdapters + WinMain..),
+  winmain_init.cpp (0x4a4ae0, after the empty pair 0x4a4ab0; same segment as file.cpp/import_thunks.cpp, lead: probably that TU's head).
+  FUN_004a2440 (declaration-count reactor) stays exact when the TU's preamble (iostream, AdapterArray, `_$E` anchors) sits before
+  FUN_004a1ad0 and the old extra includes (scene_object.h, ...) are dropped from winmain.cpp; with the preamble before
+  FUN_004a3060 and FUN_004a1820/18d0 gone it flipped.
+- src/input.cpp -> input_mouse.cpp (0x4b6ac0..0x4b6d60, pair 0x4b6d90) + input.cpp (keyboard, 0x4b6dc0..0x4b73f0 and the deque dtor 0x4b7490, a
+  COMDAT placed after pair 0x4b7460). The `_$E` anchors at 0x4b6dc0..0x4b6e00 are the keyboard TU's.
+- src/unk_4ba440.cpp -> five TUs: unk_4ba440 (ShadowObject ctors, pair 0x4ba5c0), unk_4ba5f0 (~ShadowObject + deleting dtor COMDAT,
+  ViewFrustum; pair 0x4baf10), unk_4baf40 (DynamicMesh; pair 0x4bb100), unk_4bb130 (StageAnimatorBase ctor alone between pairs
+  0x4bb100/0x4bb140, probably a COMDAT-like inline ctor placed there), unk_4bb170 (SegmentInfo, TraceRay, sky samplers, TraceNodeSweep;
+  the 0x581de8..0x581e28 statics stay file-statics: all references are in 0x4bb231..0x4bb97f). The shared inline x87 helpers moved to
+  include/unk_4ba440_x87.h (included by unk_4ba5f0 and unk_4bb170).
+- src/unk_4aa430.cpp: the font TU ends at pair 0x4aac20; FUN_004aac50 (pixel-format size table) moved to unk_4aaca0.cpp (image TU, which already
+  calls it). The three .bss text buffers stay file-statics of the font TU (nothing in 0x4aac50.. touches them). Still open: model_triangle_cache.cpp's
+  0x4a94c0 shares the font segment 0x4a94b1..0x4aac40.
+- src/unk_419f00.cpp: ColHolder/ColPtr 0x41b7f0..0x41b990 + BodyAttachRef::Update 0x41b9e0 (from unk_41b9e0.cpp) -> unk_41b7f0.cpp (pair 0x41b7c0 ends
+  the ColModel TU at 0x41b730, pair 0x41b9f0 ends the new TU).
+- Full match: MATCH 2024 / NONMATCHING 61 / DIFF 0; reloccheck 0 definite in MATCH. `_$E` picks: renum.py cannot pick the look-alike stubs of
+  winmain_preinit (anchors 0x4a1760..0x4a1810 = E21,18,20,19,26,25,24,31,28,30,29, same as before the merge) or input (0x4b6dc0..0x4b6e00 = E21,18,20,19);
+  set by hand from the group pattern.
+- Not in this task: unk_404ba0, config, unk_409690, unk_40c280 (still hold several pairs).

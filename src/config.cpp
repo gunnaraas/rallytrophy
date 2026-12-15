@@ -1,15 +1,7 @@
-// Languages and the game's text table, loaded from a simple text format:
-// statements end with ';', '#' starts a comment, words are separated by
-// whitespace, ',', '{' or '}'.
-// 2026-12-14 (TU merge): language.cpp (0x404d50..0x4054f0) merged in; the file keeps the config name. Evidence: the
-// statement-reader state 0x507e7c/80/84 and 0x508284/88/8c is read and written by both halves and nowhere else, so
-// the objects are file-statics (0x507e7c/80 here, their externs and include/statement_reader.h removed). The other four
-// (0x507e84, 0x508284/88/8c) stay extern in rallytrophy.h: removing those four lines flips StageConfigLoader::LoadConfig
-// 0x411600 (9 bytes, a declaration-count reactor, see analysis/NOTES.md global-cause audit).
-// language's functions sit contiguously before config's (no function-level interleave). `#define private public`
-// wraps the first include of rallytrophy.h (config's std::string::_Tidy block needs it). Effect: every function stays
-// exact, FUN_00404d50 included (it only broke when language went into unk_404ba0.cpp); std::operator+ 0x408fd0 is
-// unchanged by the merge (328 bytes / 48 differing before and after).
+// Key/value configuration files (.ini style), e.g. data/language/language.ini.
+// private -> public only so that the block at the end of this file can name std::string::_Tidy (see there).
+// 2026-12-14 (TU split, iteration 172): config TU, 0x4053e0..0x409590 and the ConfigEntry constructor COMDAT 0x409670 (after its pair 0x409640); language.cpp (0x404c80..0x4053a0)
+// 2026-12-14 (TU split, iteration 172): is the TU before it. The reader state 0x507e7c/80 is only referenced from here (file-statics).
 #define private public
 #include "rallytrophy.h"
 #undef private
@@ -19,109 +11,6 @@
 // 0x508284/88/8c, stay externs in rallytrophy.h, see the header note.)
 static int DAT_00507e7c;          /* read position within the current statement */
 static int DAT_00507e80;          /* length of the current statement */
-extern int DAT_00507b6c;          /* current language */
-extern int DAT_00507e40;          /* language count */
-// Key/value configuration files (.ini style), e.g. data/language/language.ini.
-// private -> public only so that the block at the end of this file can name std::string::_Tidy (see there).
-
-// FUNCTION: RALLYTROPHY 0x404d50
-// original: FUN_00404d50
-// Reads data/language/language.ini: the language count and, per language, its name, initials and id.
-// tens/ones are computed from (i + 1) directly; a separate `number` local changes the register allocation.
-// History: analysis/history/language.md
-void FUN_00404d50()
-{
-    Config config;
-    config.Define(DAT_004f2598, 0x3d);
-    config.Load("data/language/language.ini", true, false, 0);
-    DAT_00507e40 = config.GetInt("NumLanguages");
-    char nameKey[] = "LanguageName00";
-    char initialsKey[] = "LanguageInitials00";
-    char idKey[] = "LanguageId00";
-    for (int i = 0; i < DAT_00507e40; i++) {
-        int tens = (i + 1) / 10;
-        int ones = (i + 1) % 10;
-        nameKey[12] = '0' + tens;
-        nameKey[13] = '0' + ones;
-        initialsKey[16] = '0' + tens;
-        initialsKey[17] = '0' + ones;
-        idKey[10] = '0' + tens;
-        idKey[11] = '0' + ones;
-        DAT_00507d00[i] = config.GetString(nameKey);
-        DAT_00507bc0[i] = config.GetString(initialsKey);
-        DAT_00507b70[i] = config.GetInt(idKey);
-    }
-    config.Close();
-}
-// FUNCTION: RALLYTROPHY 0x405090
-// Loads the texts of a language from data/language/language_<name>.txt, one per line.
-void FUN_00405090(int language)
-{
-    DAT_00507b6c = language;
-    std::string path("data/language/language_");
-    path += DAT_00507d00[language].c_str();
-    path += ".txt";
-    File file;
-    file.Open(path.c_str(), 0x81);
-    for (int i = 0; i < 0x1a3; i++) {
-        file.ReadLine(DAT_005070e0, sizeof(DAT_005070e0));
-        int length = strlen(DAT_005070e0);
-        if (length > 0) {
-            DAT_005074e0[i] = new char[length + 1];
-            strcpy(DAT_005074e0[i], DAT_005070e0);
-        }
-    }
-    file.Close();
-    DAT_00507e44 = 1;
-}
-
-// FUNCTION: RALLYTROPHY 0x4052f0
-// Frees the texts of the current language.
-void FUN_004052f0(void)
-{
-    if (DAT_00507e44) {
-        DAT_00507e44 = 0;
-        for (int i = 0; i < 0x1a3; i++) {
-            delete DAT_005074e0[i];
-        }
-    }
-}
-
-// FUNCTION: RALLYTROPHY 0x405330
-const char* FUN_00405330(int index)
-{
-    return DAT_00507d00[index].c_str();
-}
-
-// FUNCTION: RALLYTROPHY 0x405350
-int FUN_00405350(void)
-{
-    return DAT_00507e40;
-}
-
-// FUNCTION: RALLYTROPHY 0x405360
-const char* FUN_00405360(int index)
-{
-    return DAT_00507bc0[index].c_str();
-}
-
-// FUNCTION: RALLYTROPHY 0x405380
-const char* FUN_00405380(int index)
-{
-    return DAT_005074e0[index];
-}
-
-// FUNCTION: RALLYTROPHY 0x405390
-int FUN_00405390(void)
-{
-    return DAT_00507b6c;
-}
-
-// FUNCTION: RALLYTROPHY 0x4053a0
-int FUN_004053a0(int index)
-{
-    return DAT_00507b70[index];
-}
 
 // FUNCTION: RALLYTROPHY 0x4053e0
 // Word separators of the text format.
@@ -712,3 +601,4 @@ inline ConfigEntry::ConfigEntry()
 {
     m_assigned = 0;
 }
+

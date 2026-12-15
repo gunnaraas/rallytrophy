@@ -39,6 +39,18 @@ struct CvtTwin { void Conv(unsigned fmt); };
 #pragma comment(linker, "/alternatename:?Conv@CvtTwin@@QAEXI@Z=?ConvertImageFormat@@YIXPAUImgW5@@HI@Z")
 extern float DAT_004e138c;
 
+// FUNCTION: RALLYTROPHY 0x4aac50
+int __cdecl FUN_004aac50(unsigned v)
+{
+    switch (v) {
+    case 1: case 2: case 5: case 6: return 2;
+    case 3: return 3;
+    case 4: case 7: return 4;
+    case 0: return 1;
+    default: return 1;
+    }
+}
+
 // FUNCTION: RALLYTROPHY 0x4aaca0
 VidImage* VidImage::Init0()
 {

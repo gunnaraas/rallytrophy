@@ -3,6 +3,7 @@
 // SpriteColor), under which `sprite.unk60[i]` regressed DrawNameTagWide by 34 bytes (movzx load and int temp slot 0x30 vs
 // 0x34); indexing the member's array directly (`sprite.unk60.v[i]`) restores the exact code. Measured: all 15 font
 // functions exact, PrintWide 9 differing bytes before and after; reloccheck 0 definite.
+// 2026-12-14 (TU split, iteration 172): FUN_004aac50 (0x4aac50, a pixel-format size table) moved to unk_4aaca0.cpp: the ctype<wchar_t>::id pair 0x4aac20 ends this TU, so 0x4aac50 is the first function of the image TU (which already calls it as fun_004aac50). The .bss text buffers stay file-statics here: nothing outside 0x4a974b..0x4aa44d references them, and the image TU's FUN_004aac50 uses none. (The merged range below ends at the pair 0x4aac20.)
 // Merged translation unit (0x4a9520..0x4aac50): the WrappedGlyphFont/GlyphFont text module, formerly spread over
 // model_triangle_cache.cpp (ctor..PrintWide), text_renderer_name_tag.cpp, unk_4aa430.cpp and unk_4acd60.cpp (PrintWrapped)
 // (iteration 165 TU audit). Evidence: 0x579bd8 (Printf text), 0x579fd8 (its wide copy) and 0x57a7d8 (Print/GetWidth/DrawNameTag
@@ -406,18 +407,6 @@ void FUN_004aabd0()
 void FUN_004aabf0()
 {
     atexit(FUN_004aac00);
-}
-
-// FUNCTION: RALLYTROPHY 0x4aac50
-int __cdecl FUN_004aac50(unsigned v)
-{
-    switch (v) {
-    case 1: case 2: case 5: case 6: return 2;
-    case 3: return 3;
-    case 4: case 7: return 4;
-    case 0: return 1;
-    default: return 1;
-    }
 }
 
 // FUNCTION: RALLYTROPHY 0x4aa9c0

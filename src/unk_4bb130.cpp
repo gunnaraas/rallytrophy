@@ -1,0 +1,12 @@
+// 2026-12-14 (TU split, iteration 172): the merged unk_4ba440.cpp held five original TUs, cut at the ctype<wchar_t>::id pairs 0x4ba5c0, 0x4baf10,
+// 0x4bb100, 0x4bb140 (tools/tu/boundary_map.py). This file: 0x4bb130 alone between the pairs 0x4bb100 and 0x4bb140 (a 16-byte inline-looking constructor; no other function in its segment).
+#include <string>
+#include "unk_4ba440.h"
+#include <math.h>
+#include <string.h>
+
+// FUNCTION: RALLYTROPHY 0x4bb130
+StageAnimatorBase::StageAnimatorBase()
+{
+    id = -1;
+}

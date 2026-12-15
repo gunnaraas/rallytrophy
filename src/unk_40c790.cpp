@@ -8,7 +8,8 @@
 // is restored after StageGrid::Build (it was the last item of unk_40f390.cpp), the _$E<n> SYMBOL numbers were renumbered
 // to the merged compile's counter (same bytes). Measured: 50/50 as before; Stage::Stage 8647/4909, FillCells 2349/1694,
 // Build 1716/12, LoadEffect 2107/1245 (before and after); reloccheck 0 definite.
-// Stage loader containers and small helpers (0x40c280-0x40c7e0).
+// 2026-12-14 (TU split, iteration 172): the ctype<wchar_t>::id initialiser pairs inside the former merged unk_40c280.cpp (0x40c4c0, 0x40c4f0, 0x40c6c0, 0x40c750) show its head held
+// 2026-12-14 (TU split, iteration 172): four small TUs (unk_40b8d0.cpp, unk_40c520.cpp, unk_40c6f0.cpp); the Stage body 0x40c790..0x4110c0 is pair-free and stays one file.
 #define STAGE_FULL_LAYOUT   // stage.h defines it too; the TU needs it before unk_481390.h
 #include <string>
 #include "unk_481390.h"
@@ -45,40 +46,6 @@
 #include "unk_474c50.h"
 #include "unk_410720.h"
 
-void __cdecl StageConstruct(int* p, const int& v); // 0x403140 (std::_Construct, out of line in the original)
-
-// VC6 std::vector<int>::insert(iterator P, size_type M, const int& X) with the unreachable arms folded away.
-static __forceinline void StageInsert(StageIntVec* v, int* P, unsigned int M, const int& X)
-{
-    if ((unsigned int)(v->end - v->last) < M) {
-        unsigned int n = v->Size() + (M < v->Size() ? v->Size() : M);
-        int* s = v->allocator.allocate(n, (void*)0);
-        int* q = s;
-        for (int* f = v->first; f != P; ++f, ++q)
-            StageConstruct(q, *f);
-        v->Ufill(q, M, &X);
-        v->Ucopy(P, v->last, q + M);
-        v->Destroy(v->first, v->last);
-        StageFree(v->first);
-        v->end = s + n;
-        v->last = s + v->Size() + M;
-        v->first = s;
-    } else if ((unsigned int)(v->last - P) < M) {
-        v->Ucopy(P, v->last, P + M);
-        v->Ufill(v->last, M - (v->last - P), &X);
-        for (int* p = P; p != v->last; ++p)
-            *p = X;
-        v->last += M;
-    } else {
-        v->Ucopy(v->last - M, v->last, v->last);
-        int* d = v->last;
-        for (int* f = v->last - M; P != f; )
-            *--d = *--f;
-        for (int* p = P; p != P + M; ++p)
-            *p = X;
-        v->last += M;
-    }
-}
 
 extern float DAT_004e138c;
 
@@ -338,57 +305,6 @@ static __forceinline const char* MatName(int* m)
 
 static __forceinline void S4(int* m, int a, int b, int c, int d, int v) { m[a] = v; m[b] = v; m[c] = v; m[d] = v; }
 static __forceinline void S2(int* m, int a, int b, int v) { m[a] = v; m[b] = v; }
-
-// FUNCTION: RALLYTROPHY 0x40c280
-void StageVecs5::InsertBack5(int x)
-{
-    StageIntVec* v = &v4;
-    StageInsert(v, v->last, 1, x);
-}
-
-// FUNCTION: RALLYTROPHY 0x40c430
-StagePair* __stdcall StageUcopy(StagePair* f, StagePair* l, StagePair* d)
-{
-    for (; f != l; ++f, ++d)
-        new (d) StagePair(*f);
-    return d;
-}
-
-// FUNCTION: RALLYTROPHY 0x40c470
-void __stdcall StageUfill(StagePair* d, unsigned int n, StagePair* x)
-{
-    for (; n > 0; --n, ++d)
-        new (d) StagePair(*x);
-}
-
-// FUNCTION: RALLYTROPHY 0x40c4a0
-void __cdecl StageConstructPair(StagePair* p, const StagePair& v)
-{
-    new (p) StagePair(v);
-}
-
-// FUNCTION: RALLYTROPHY 0x40c520
-StageLoader::StageLoader()
-{
-}
-
-// FUNCTION: RALLYTROPHY 0x40c5e0
-StageLoader::~StageLoader()
-{
-}
-
-// FUNCTION: RALLYTROPHY 0x40c6f0
-SampleHolder::SampleHolder() : sample(0)
-{
-}
-
-// FUNCTION: RALLYTROPHY 0x40c700
-// The header's empty-destructor members reproduce the original SEH state 4; the true owner class is still unknown.
-SampleHolder::~SampleHolder()
-{
-    if (sample != 0)
-        DAT_0056b0b0->ReleaseSample((Sample*)sample);
-}
 
 // Compiler-generated $E initialisers and atexit registrations of these globals.
 static LoadSpan DAT_00508490(0.0f, 0.05f);
@@ -1607,3 +1523,4 @@ void StageScene::CellCoords(float* pos, int* x, int* z)
     *x = cx;
     *z = cz;
 }
+

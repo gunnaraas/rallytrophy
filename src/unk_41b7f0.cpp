@@ -1,0 +1,50 @@
+// 2026-12-14 (TU split, iteration 172): 0x41b7f0..0x41b9e0, the TU between the ctype<wchar_t>::id pairs 0x41b7c0 and 0x41b9f0: ColHolder / ColPtr
+// (formerly the tail of unk_419f00.cpp) and BodyAttachRef::Update 0x41b9e0 (formerly the first function of unk_41b9e0.cpp, whose CarBody code
+// 0x41ba30.. is the next TU).
+#include <string>
+#include "unk_419f00.h"
+#include "unk_41b9e0.h"
+
+struct ColSrc { int f[11]; char flag; };
+
+// FUNCTION: RALLYTROPHY 0x41b7f0
+// ColHolder derives from ColPtr, whose inline constructor clears the flag: the flag store then precedes the
+// EH state-0 store (base constructed) as in the original. A ColPtr member with flag(0) in the init list cannot.
+// SYMBOL: ??0ColHolder@@QAE@PAUColOwner@@H@Z
+ColHolder::ColHolder(ColOwner* o, int x)
+{
+    ColSrc* s = (ColSrc*)o->meshes.At(0);
+    p = new ColModel(s, x);
+    f[0] = s->f[0]; f[1] = s->f[1]; f[2] = s->f[2]; f[3] = s->f[3];
+    f[4] = s->f[4]; f[5] = s->f[5]; f[6] = s->f[6]; f[7] = s->f[7];
+    f[8] = s->f[8]; f[9] = s->f[9]; f[10] = s->f[10];
+    flag = s->flag;
+}
+
+// FUNCTION: RALLYTROPHY 0x41b8c0
+// SYMBOL: ??0ColHolder@@QAE@PAUColOwner@@HH@Z
+ColHolder::ColHolder(ColOwner* o, int a, int b)
+{
+    ColSrc* s = (ColSrc*)o->meshes.At(0);
+    p = new ColModel(s, a, b);
+    f[0] = s->f[0]; f[1] = s->f[1]; f[2] = s->f[2]; f[3] = s->f[3];
+    f[4] = s->f[4]; f[5] = s->f[5]; f[6] = s->f[6]; f[7] = s->f[7];
+    f[8] = s->f[8]; f[9] = s->f[9]; f[10] = s->f[10];
+    flag = s->flag;
+}
+
+// FUNCTION: RALLYTROPHY 0x41b990
+ColPtr::~ColPtr()
+{
+    delete p;
+}
+
+
+// FUNCTION: RALLYTROPHY 0x41b9e0
+void BodyAttachRef::Update()
+{
+    if (p != 0) {
+        p->Update();
+    }
+}
+
