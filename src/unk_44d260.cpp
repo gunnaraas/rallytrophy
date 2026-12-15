@@ -271,7 +271,7 @@ void SaveGame::SaveSlot(int slot)
             rec.unk70 = p->unk1a64;
             file->Write(&rec, 0x74);
             if (p->local) {
-                CarSnapshot* stats = &((CarSnapView*)p->car)->snapshot[2];
+                CarSnapshot* stats = &p->car->snapshot[2];
                 file->Write(stats, 0x8c);
                 if (stats->size[0]) {
                     file->Write(stats->buffer[0], stats->size[0] * 4);
@@ -409,7 +409,7 @@ fail:
             p->CreateCar();
             race->AddPlayer(p);
             Car* car = p->car;
-            CarSnapshot* s = &((CarSnapView*)car)->snapshot[2];
+            CarSnapshot* s = &car->snapshot[2];
             s->Clear();
             file->Read(s, 0x8c);
             if (s->size[0]) {
@@ -529,7 +529,7 @@ int SlotStore::LoadRelay()
     } else {
         FB3_Stats tmp;
         Car* car = player->car;
-        CarSnapshot* s = &((CarSnapView*)car)->snapshot[2];
+        CarSnapshot* s = &car->snapshot[2];
         s->Clear();
         CarSnapshot* saved = (CarSnapshot*)in;
         *s = *saved;
@@ -588,7 +588,7 @@ void SlotStore::SaveRelay(char level, char advance)
     int magic0 = 0x63777472;
     int magic1 = 0x20020109;
     RaceMode* race = DAT_00501450;
-    CarSnapView* car = (CarSnapView*)race->m_localPlayer->car;
+    Car* car = race->m_localPlayer->car;
     int slot = 1;
     if (advance) {
         slot = 2;

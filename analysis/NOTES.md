@@ -4564,3 +4564,33 @@ Items (7) LightRec / marker / glow and (8) SoundSlot of iteration 212. Per-file 
   a finding (one EH state per SoundSource, 0x3b..0x42, so separate members are the original layout). Next for the
   views: CarLight : SceneNode (CarLight's exact file unk_46e880.cpp and reactor-reaching unk_46e880.h; own round),
   CarLamp target/off/on as Texture**/Texture*, noFrontLight at 0x1c738.
+
+## Iteration 214 (CarLight as SceneNode) (2026-12-15)
+
+Baseline per-file status recorded from a full non-quiet run before the edits (ctor 13661 / 8622, LoadTextures 2926 / 35, ProcessContacts 3722 / 344,
+FUN_004a2270 1 differing byte, SnowFall::InitParticles 15; every other marked function MATCH); the four reactors (winmain, unk_411170, unk_44d260,
+unk_474c50) compared line by line after items 2 and 3 together: identical, no residue needed.
+- (1) CarLight : SceneNode: evidence holds (EffectBase's ctor 0x4b2830 is SceneNode::SceneNode; unk4/unk8 = type/id, right/up/forward/position = rows of
+  `world` at 0x60, `bounds` 0xb8..0xcc = boundsA.c / d / e / flags). A probe was built (kept at
+  scratchpad/carlight_try, not applied): CarLight's own members removed, `SceneNode::Slot5(void*, void*)` renamed `Render(RenderDevice*, Camera*)`
+  (CarLight::Render overrides slot 5), `SceneBounds::SetOriginSphere(r)` / `Enable()` inline members (`c = ScenePoint(0, 0, 0)`, not three float stores: the
+  three stores sink the z store behind the vptr store and the ctor is 56 bytes off), accessors over `world.m[0/4/8/12]`. Result: ctor, dtor, SetSize,
+  scalar deleting dtor exact; CarLight::Render DIFF 6 bytes: the x term of `Dot(-v, Forward())` loads `[eax]` (the -v temporary) before `[esi+0x80]`
+  where the original loads forward.x first. Tried (all identical 6 bytes): `*(Vec3*)(world.m + 8)`, const accessor, ScenePoint& accessor with a ScenePoint
+  Dot parameter, swapped Dot arguments, swapped operands in the body, a local for the reference, a raw `(BYTE*)this + 0x80` accessor (not a spelling
+  issue of the address); `float bx = b.x` local in Dot makes it worse (1126 bytes, fxch). Reverted: CarLight stays on EffectBase, so the views'
+  Show / SetParent calls (SceneNode::Detach / AttachTo) keep the raw views (LightSprite, CarLightPart, SnapEffect, SnapLight). CarBody is not a
+  SceneNode (it derives ModelBase, whose pos / rot / world / box fields only mirror the SceneNode layout), so AttachLights / RebuildLights would still
+  need `AttachTo(SceneNode*)` with a CarBody*: listed, not cast.
+- (2) Landed: CarLamp is `Texture** target, Texture* off, Texture* on` (constructor: `lampN.target = &ms->texture; lampN.off = ms->texture`; the ".on" use is
+  `Texture::alphaBoost` at +0x60, was `*(int*)(lamp0.on + 0x60)`); SnapLamp in include/unk_46bb90.h is the third copy and keeps its int fields (CarSnapView).
+- (3) Landed: `int noFrontLight` at Car+0x1c738 (split from unk1c738[4]); written by UpdateLights, cleared by RebuildLights. Views' copies became padding.
+- UpdateLights (0x45de90) now reads Car members: body (CarBody::pos / rot / box / boxB), noFrontLight, lightBreaks, lightPos, brake, drivetrain.gear;
+  LightsBody is gone and LightsCar keeps the light records, sprite1be90 / lightsLit / lightsBraking (the first dword written is Sprite's texture: int vs
+  Texture*, not retyped) and the glows (LightSprite::Show). RebuildLights writes `noFrontLight`; the three `((CarSnapView*)car)->snapshot[2]` uses and the
+  `CarSnapView* car` local in src/unk_44d260.cpp are `Car::snapshot[n]` (SaveGame code, LoadSlot MATCH).
+- Views left: LightsCar (Show, sprite1be90), CarDamageView / ContactView (SetParent / Show on DmgSprite, ProcessContacts members), CarSnapView
+  (SnapLamp / SnapLight / SnapEffect / SnapObject parts). Next: the Render x-term tie in CarLight : SceneNode (a different lever than Forward()'s spelling).
+- Merge review (iteration 214): accepted (CarLamp texture types, noFrontLight, UpdateLights and the LoadSlot snapshot
+  on Car members). The reverted CarLight : SceneNode probe is kept in analysis/leads/carlight_scenenode_214/ (only
+  CarLight::Render 6 bytes off, a Dot operand load order) — a good target for a focused round.

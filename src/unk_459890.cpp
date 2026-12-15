@@ -789,7 +789,7 @@ void Car::RebuildLights()
     CarDamageView* v = (CarDamageView*)this;
     int i;
     DmgMesh* mesh = v->body->meshes.At(0);
-    v->noFrontLight = 0;
+    noFrontLight = 0;
     DmgSprite** g = &v->glow[5];
     DmgLight* l = v->lightFrontLeft;
     for (i = 0; i < 3; i++) {

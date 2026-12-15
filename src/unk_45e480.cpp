@@ -999,7 +999,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
         nightCar = true;
     }
     if (lamp0.on) {
-        *(int*)(lamp0.on + 0x60) = v14;
+        lamp0.on->alphaBoost = v14;
     }
 
     // ---- phase I: the materials of the model ----
@@ -1077,8 +1077,8 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             MaterialSprite* ms = it.Data();
             m->f1c = l60;
             m->flags = (m->flags & l58) | l68 | c1c;
-            lamp0.target = (int*)ms;
-            lamp0.off = *(int*)ms;
+            lamp0.target = &ms->texture;
+            lamp0.off = ms->texture;
             if (v14 && m->texture) {
                 ((TexView*)m->texture)->f60 = v14;
             }
@@ -1089,9 +1089,9 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             m->f4c = lampOpacity;
             m->f18 = l5c;
             MaterialSprite* ms = it.Data();
-            lamp1.target = (int*)ms;
+            lamp1.target = &ms->texture;
             m->flags = (m->flags & l58) | l68 | c1c;
-            lamp1.off = *(int*)ms;
+            lamp1.off = ms->texture;
             if (v14 && m->texture) {
                 ((TexView*)m->texture)->f60 = v14;
             }
@@ -1103,8 +1103,8 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             m->f18 = l5c;
             m->flags = (m->flags & l58) | l68 | c1c;
             MaterialSprite* ms = it.Data();
-            lamp2.target = (int*)ms;
-            lamp2.off = *(int*)ms;
+            lamp2.target = &ms->texture;
+            lamp2.off = ms->texture;
             if (v14 && m->texture) {
                 ((TexView*)m->texture)->f60 = v14;
             }
@@ -1116,8 +1116,8 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             MaterialSprite* ms = it.Data();
             m->f1c = l60;
             m->flags = (m->flags & l58) | l68 | c1c;
-            lamp3.target = (int*)ms;
-            lamp3.off = *(int*)ms;
+            lamp3.target = &ms->texture;
+            lamp3.off = ms->texture;
             if (v14 && m->texture) {
                 ((TexView*)m->texture)->f60 = v14;
             }

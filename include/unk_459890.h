@@ -113,7 +113,10 @@ struct CarDamageView {
     BYTE unk1bebc[0x1c730 - 0x1bebc];
     int hitA;                      // 0x1c730
     int hitB;                      // 0x1c734
+#if 0 // 2026-12-15 (iteration 214): Car::noFrontLight now
     int noFrontLight;                  // 0x1c738
+#endif
+    BYTE unk1c738[4];
     float wheelDamage[4];              // 0x1c73c
     float zone0;                       // 0x1c74c
     float zone2;                       // 0x1c750

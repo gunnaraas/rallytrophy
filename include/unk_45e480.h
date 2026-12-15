@@ -286,9 +286,10 @@ struct CarLamp {
         on = 0;
         state = 0;
     }
-    int* target;                       // 0x00
-    int off;                           // 0x04
-    int on;                            // 0x08
+    // 2026-12-15 (iteration 214): was `int* target; int off; int on;` (the constructor writes the material's texture slot, as LightRec::target).
+    Texture** target;                  // 0x00: the material's texture slot
+    Texture* off;                      // 0x04
+    Texture* on;                       // 0x08
     BYTE state;                        // 0x0c
     BYTE unkd[3];
 };
@@ -871,7 +872,10 @@ public:
     Vec3 exhaustLoc;                   // 0x1c724: state 0x46
     int hitA;                          // 0x1c730: cleared by the constructor
     int hitB;                          // 0x1c734
+#if 0 // 2026-12-15 (iteration 214): split out below (UpdateLights / RebuildLights)
     BYTE unk1c738[4];
+#endif
+    int noFrontLight;                  // 0x1c738: 1 when no front light is intact (UpdateLights), cleared by RebuildLights
 #if 0 // 2026-12-15 (iteration 212): the wear values are floats (GetWheelDamage, GetState2)
     int wheelDamage[4];                // 0x1c73c: cleared by the constructor (loop)
 #endif

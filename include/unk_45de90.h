@@ -24,6 +24,9 @@ struct LightsRec {
     int value;                         // 0x18
 };
 
+// 2026-12-15 (iteration 214): body / gear / brake / noFrontLight / broken / lightPos of the view are Car members now (CarBody::pos / rot / box / boxB,
+// Drivetrain::gear, Car::brake / noFrontLight / lightBreaks / lightPos); the old LightsBody and LightsCar follow, disabled, with their member lines verbatim.
+#if 0
 // The car body (Car+0x24): position at +0x14, matrix rows at +0x20, light inputs at +0xa4...
 struct LightsBody {
     BYTE unk0[0x14];
@@ -60,6 +63,21 @@ struct LightsCar {
     int broken;                        // 0x1f2c8: count of broken lights
     BYTE unk1f2cc[0x1f300 - 0x1f2cc];
     Vec3 lightPos;                     // 0x1f300: position of the last broken light
+};
+
+#endif
+
+// The Car as UpdateLights sees it (what is left of the view: the light records, the sprite pointers and the glows).
+struct LightsCar {
+    BYTE unk0[0x1bd40];
+    LightsRec rec[12];                 // 0x1bd40
+    int* sprite1be90;                     // 0x1be90
+    int lightsLit;                      // 0x1be94
+    int lightsBraking;                     // 0x1be98
+    LightSprite* glow0;                // 0x1be9c
+    LightSprite* glow1;                // 0x1bea0
+    LightSprite* glowL[3];             // 0x1bea4
+    LightSprite* glowR[3];             // 0x1beb0
 };
 
 // 2026-12-15 (iteration 211): LightsCar stays. LightRec (unk_45e480.h) has `CarLight* light`, `BYTE flag`, `int mesh`, `int unkc` where

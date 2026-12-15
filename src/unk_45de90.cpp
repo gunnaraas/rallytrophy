@@ -57,15 +57,15 @@ void Car::UpdateLights()
     int intact;
     Vec3 front;
     Vec3 rear;
-    LightsBody* body = v->body;
+    CarBody* body = this->body;
     front.x = front.y = front.z = 0.0f;
     rear.x = rear.y = rear.z = 0.0f;
-    front.z = body->frontZ;
-    rear.z = body->rearZ;
+    front.z = body->boxB.z;
+    rear.z = body->box.z;
     float level;
     intact = 0;
     i = 0;
-    level = (body->unkb0 + body->unka4) * 0.5f;
+    level = (body->boxB.y + body->box.y) * 0.5f;
     rear.y = level;
     front.y = level;
     for (; i < 3; i++) {
@@ -74,15 +74,15 @@ void Car::UpdateLights()
             if (!rec->target || !(*rec->target > 0.3f)) {
                 intact++;
             } else {
-                v->broken++;
+                lightBreaks++;
                 const float* trans;
                 float* out;
                 const float* mat;
                 const float* in;
-                trans = body->pos;
-                mat = body->m;
+                trans = &body->pos.x;
+                mat = body->rot.m;
                 in = (const float*)&front;
-                out = (float*)&v->lightPos;
+                out = &lightPos.x;
                 LIGHT_TRANSFORM();
                 rec->dead = 1;
                 rec->light->Show();
@@ -99,15 +99,15 @@ void Car::UpdateLights()
             if (!rec->target || !(*rec->target > 0.3f)) {
                 intact++;
             } else {
-                v->broken++;
+                lightBreaks++;
                 const float* in;
                 const float* mat;
                 float* out;
                 const float* trans;
-                trans = body->pos;
-                mat = body->m;
+                trans = &body->pos.x;
+                mat = body->rot.m;
                 in = (const float*)&front;
-                out = (float*)&v->lightPos;
+                out = &lightPos.x;
                 LIGHT_TRANSFORM();
                 rec->dead = 1;
                 rec->light->Show();
@@ -121,24 +121,24 @@ void Car::UpdateLights()
         }
     }
     if (intact == 0) {
-        v->noFrontLight = 1;
+        noFrontLight = 1;
     } else {
-        v->noFrontLight = 0;
+        noFrontLight = 0;
     }
     for (i = 0; i < 2; i++) {
         LightsRec* rec = &v->rec[8 + i];
         if (rec->light && !rec->dead && rec->target && *rec->target > 0.3f) {
             rec->dead = 1;
             rec->light->Show();
-            v->broken++;
+            lightBreaks++;
             const float* in;
             const float* mat;
             float* out;
             const float* trans;
-            trans = body->pos;
-            mat = body->m;
+            trans = &body->pos.x;
+            mat = body->rot.m;
             in = (const float*)&rear;
-            out = (float*)&v->lightPos;
+            out = &lightPos.x;
             LIGHT_TRANSFORM();
             LightSprite* glow = i == 0 ? v->glow0 : v->glow1;
             if (glow) {
@@ -154,22 +154,22 @@ void Car::UpdateLights()
         }
         rec = &v->rec[10 + i];
         if (rec->light && !rec->dead && rec->target && *rec->target > 0.3f) {
-            v->broken++;
+            lightBreaks++;
             const float* in;
             const float* mat;
             float* out;
             const float* trans;
-            trans = body->pos;
-            mat = body->m;
+            trans = &body->pos.x;
+            mat = body->rot.m;
             in = (const float*)&rear;
-            out = (float*)&v->lightPos;
+            out = &lightPos.x;
             LIGHT_TRANSFORM();
             rec->dead = 1;
             rec->light->Show();
         }
     }
-    bool braking = v->brake > 0.0f;
-    bool reversing = v->gear == -1;
+    bool braking = brake > 0.0f;
+    bool reversing = drivetrain.gear == -1;
     if (v->sprite1be90) {
         if (braking) {
             *v->sprite1be90 = v->lightsBraking;
