@@ -113,7 +113,7 @@ void Car::UpdateCheckpoints(int ms)
                 if (b >= 0 && b <= 5.0f) {
                     v->passed++;
                     if (v->player) {
-                        float speed = (float)sqrt(v->speedSq) * 3.6f;
+                        float speed = (float)sqrt(speedSq) * 3.6f;
                         float oldMax = v->player->maxSpeed;
                         if (speed > oldMax)
                             v->player->maxSpeed = speed;

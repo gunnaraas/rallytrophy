@@ -4498,3 +4498,35 @@ tables, RecPool::Save / Load.
   (one agent), from both view sections: wheelDamage float, latch bytes 0x1c900, float mix[4], DashPos 0x1ed0,
   stuck timers/speedSq float, CarSpring layout, LightRec/marker/glow types, SoundSlot arrays; each measured against the
   four reactors, residues from real members only.
+
+## Iteration 212 (Car member types for the views) (2026-12-15)
+
+Cheapest-first member types of include/unk_45e480.h from the iteration-211 lists. Per-file match.py results identical before/after for
+unk_45e480, unk_4654f0, unk_459890 (ProcessContacts NM 3722 bytes / 344 differing), winmain, unk_411170, unk_44d260, unk_474c50 (checked after
+every header change); unk_469630, unk_468720, unk_458700 all marked functions match.
+- Landed: (1) `float wheelDamage[4]` (0x1c73c); unk_4654f0 GetState2/SetState2 and unk_459890 (GetWheelDamage, ResetWheelDamage, the
+  apply loop of ApplyWheel, GetState) read it as a Car member. In ProcessContacts the `v->wheelDamage[w]` spelling stays: as a Car
+  member it moves the NM from 344 to 350 differing bytes. (2) `BYTE damageLatch[7]` (0x1c900; finished is the eighth latch byte): ResetZone1..3,
+  ResetBrakeDamage, ResetWheelDamage, ResetSteeringDamage, RepairAll (`finished = 0`), RepairBody use the members. (3) `float mix[4]`
+  (0x1bcac; the view's uses in unk_469630.cpp stay `v->mix`, they sit beside Stage fields that do not exist). (4) dashPos: the
+  EmptyBlock<8> instantiation gets an explicit specialization with `x, y` (anonymous struct in a union with `xy[2]`), like CarSpring. Plain
+  `float x, y` flipped FUN_004a2440 (jumps 2 bytes short: register tie), `float xy[2]` and the union are exact; the union is kept.
+  CarGaugeView is gone: Car::DrawGauges and FlushMessageQueue (unk_469630.cpp) use dashPos, overlay*Location/Size, overlay*Max, metersKmh/Mph,
+  drivetrain, raceTime and queue; CarGaugeView / CarQueue sit in `#if 0` in unk_469630.h. (5) `int stuckState`, `float stuckTime` (0x1f118 /
+  0x1f11c) and `float speedSq` (0x1f13c): RespawnAtCheckpoint reads speedSq as a member. DetectStuck stays on RaceCar: with the stuck members spelled
+  on Car it builds 497 bytes (463 original). (6) CarSpring is already the named EmptyBlock<0x34> specialization (springConst, rest, compress, limit,
+  dampRate); IC_Car is gone: CarInput::Update reads spring[0..1], wheel[0..3].steer / unk310 / unk314 and maxStrength (Wheel fields exist; the
+  two unk31x are unnamed in Wheel) - IC_Car / IC_Body in `#if 0` in unk_458700.cpp.
+- Views dropped: CarGaugeView, IC_Car (+ IC_Body, CarQueue). Not dropped, one reason each:
+  CarDamageView/ContactView (unk_459890): LightRec fields (`int* target`/`int off`/`int on` at 0x0c/0x10/0x18), `void* marker` 0x1bd30,
+  `glow[8]` / hoodCrash / trunkCrash types (7) and the `contacts` HitRec: no evidence-backed type change attempted in the budget.
+  CarMixView / CarRenderView / EmitCar: Stage tables (0x1e8, 0x51c, 0x56c.., 0x69c) are not Stage members. CarStateView, CarSnapView:
+  marker/glow/LightRec (7) and Stage tyre tables. RaceCar: DetectStuck (above), RespawnAtCheckpoint / UpdateCheckpoints (RaceStage/RacePlayer
+  fields, ScenePoint vs Vec3). CarSoundView (8): SoundSlot array-of-struct not started (ten separate members slotSound0..4 / slotSurface0..4
+  need one struct per slot and the EH state numbers follow the member names).
+- Not done: (7) LightRec / marker / glow types and (8) SoundSlot: budget spent (about 45 compiles); next owner starts with LightRec.
+- Reactors: none flipped except the dashPos probe above (reverted to the union spelling before the full run).
+- Merge review (iteration 212): accepted; the dashPos union got a dated fakematch: line at the merge (plain float x, y
+  flips FUN_004a2440, so the union is a declaration shape chosen for the reactor). Left for the next typing round:
+  LightRec/marker 0x1bd30/glow types, the SoundSlot arrays, Stage/CarBody members for CarMixView/CarRenderView/EmitCar,
+  RaceCar's DetectStuck (member spelling builds 497 vs 463 bytes).

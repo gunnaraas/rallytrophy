@@ -377,6 +377,23 @@ struct EmptyBlock<0x34> {
 };
 typedef EmptyBlock<0x34> CarSpring;
 
+// The 8-byte dashboard origin at Car+0x1ed0 (the EmptyBlock<8> instantiation, as for CarSpring: a separate struct would
+// give the constructor/destructor other symbols). Every gauge quad is scaled from it.
+// 2026-12-15 (iteration 212 merge): fakematch: the x/y + xy[2] union is the declaration shape, not evidence: plain `float x, y;` flips FUN_004a2440
+// (winmain.cpp, the declaration-count reactor); `float xy[2]` alone and this union are exact. The gauges read x and y.
+template <>
+struct EmptyBlock<8> {
+    EmptyBlock() {}
+    ~EmptyBlock() {}
+    union {
+        struct {
+            float x;                   // 0x00
+            float y;                   // 0x04
+        };
+        float xy[2];
+    };
+};
+
 // The 0x10-byte member at Car+0x1498 (the EmptyBlock<0x10> instantiation, as for CarSpring): the copy of the body's four
 // state ints (body+0x14c) that PhysicsStep restores after a collision.
 template <>
@@ -779,7 +796,10 @@ public:
     BYTE exhaustTail[0x160 - 0x12c];
     SkidMarks skid[4];                 // 0x2748: state 0x31, stride 0x6558
     BYTE unk1bca8[0x1bcac - 0x1bca8];
+#if 0 // 2026-12-15 (iteration 212): the weights are floats (UpdateSurfaceMix)
     int mix[4];                        // 0x1bcac: cleared by Reset
+#endif
+    float mix[4];                      // 0x1bcac: cleared by Reset
     EmptyInts8 unk1bcbc;            // 0x1bcbc: state 0x32 (overlaps the mix floats written by Reset)
     std::vector<MaterialSprite*> vec1bcc4; // 0x1bcc4: state 0x33 (vector of part pointers)
     std::vector<MaterialSprite*> vec1bcd4; // 0x1bcd4: state 0x34 (vector of objects, SetVectorValue)
@@ -832,26 +852,38 @@ public:
     int hitA;                          // 0x1c730: cleared by the constructor
     int hitB;                          // 0x1c734
     BYTE unk1c738[4];
+#if 0 // 2026-12-15 (iteration 212): the wear values are floats (GetWheelDamage, GetState2)
     int wheelDamage[4];                // 0x1c73c: cleared by the constructor (loop)
+#endif
+    float wheelDamage[4];              // 0x1c73c: cleared by the constructor (loop)
     float damageBody;                  // 0x1c74c
     float damageZone2;                 // 0x1c750
     float damageZone3;                 // 0x1c754
     float damageZone1;                 // 0x1c758
     CarSnapshot snapshot[3];           // 0x1c75c: state 0x47
-    BYTE unk1c900[0x1c907 - 0x1c900];
+    BYTE damageLatch[7];               // 0x1c900: warned once per part: body, zone1..3, brake, wheel, steering (finished follows)
     BYTE finished;                     // 0x1c907
     int messageId;                     // 0x1c908
     int messageTime;                   // 0x1c90c
     float maxStrength;                 // 0x1c910: strongest contact of the step
     EmptyBlock<0x28> contacts[0x100];  // 0x1c914: state 0x48 (256 x 0x28 replay records)
     int contactCount;                  // 0x1f114: cleared by Reset
+#if 0 // 2026-12-15 (iteration 212): named stuckState / stuckTime (DetectStuck, 0x468720)
     int unk1f118;                      // 0x1f118
+#endif
+    int stuckState;                    // 0x1f118: 0 none, 1..4 (DetectStuck, 0x468720)
+#if 0 // (stuckTime, 2026-12-15 iteration 212: the old line)
     int unk1f11c;                      // 0x1f11c
+#endif
+    float stuckTime;                   // 0x1f11c: time in the stuck state
     int checkpoint;                    // 0x1f120: cleared by Reset
     int ring[4];                       // 0x1f124
     int ringIndex;                     // 0x1f134
     int ringMonotonic;                 // 0x1f138
+#if 0 // 2026-12-15 (iteration 212): DetectStuck / RespawnAtCheckpoint read it as a float
     int speedSq;                       // 0x1f13c: cleared by Reset
+#endif
+    float speedSq;                     // 0x1f13c: cleared by Reset
     float distanceDriven;              // 0x1f140
     int passed;                        // 0x1f144: cleared by Reset
     int raceTime;                      // 0x1f148: cleared by Reset

@@ -195,10 +195,12 @@ struct CarMixView {
     std::vector<PartSub*> parts;       // 0x1bcc4 (allocator at +0, begin 0x1bcc8, end 0x1bccc)
 };
 
+#if 0 // 2026-12-15 (iteration 212): superseded by Car::queue (CarEventQueue, include/unk_45e480.h); FlushMessageQueue is a Car member now
 // The message queue embedded at Car+0x1f160 (0x40b600 flushes entries up to a time).
 struct CarQueue {
     void Flush(int time);              // 0x40b600
 };
+#endif
 
 // The texture ids the game object (DAT_0056b0c8) hands to DrawGauges.
 struct GaugeTextures {
@@ -208,6 +210,7 @@ struct GaugeTextures {
     int plain;                         // 0x139104
 };
 
+#if 0 // 2026-12-15 (iteration 212): DrawGauges / FlushMessageQueue use the Car members (dashPos, overlay*, drivetrain, metersKmh/Mph, raceTime, queue)
 // The Car as DrawGauges and the message flush read it (0x46a200, 0x46a850).
 struct CarGaugeView {
     BYTE unk0[0x24];
@@ -230,6 +233,7 @@ struct CarGaugeView {
     BYTE unk1f14c[0x1f160 - 0x1f14c];
     CarQueue queue;                    // 0x1f160
 };
+#endif
 
 void RotateQuad(float* out, float base, float fraction, float a, float b, float c); // 0x46a790
 

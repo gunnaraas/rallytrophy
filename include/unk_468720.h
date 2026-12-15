@@ -94,4 +94,7 @@ struct RaceCar {
 // contactCount). RaceCar stays for DetectStuck, RespawnAtCheckpoint and UpdateCheckpoints: stuckState/stuckTime are `int unk1f118/unk1f11c`
 // on Car (stuckTime is a float), speedSq is int (read as float), CarBody::pos is a ScenePoint where Stage::NearestCheckpoint takes a Vec3*,
 // and UpdateCheckpoints reads RaceStage/RacePlayer fields (checkpoints at Stage+0xa0c, the 0x19f0 time arrays of Player) that Stage/Player lack.
+// 2026-12-15 (iteration 212): Car now has `int stuckState` / `float stuckTime` (0x1f118/0x1f11c) and `float speedSq`; RespawnAtCheckpoint reads speedSq
+// as a Car member. DetectStuck keeps its v->stuckState/stuckTime uses: spelled as Car members they build 497 bytes (463 original; the mix of this and
+// v changes the register schedule), so RaceCar stays for it.
 #endif

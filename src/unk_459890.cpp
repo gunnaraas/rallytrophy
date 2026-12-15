@@ -726,7 +726,7 @@ void Car::ApplyWheel(int n)
         b = v->rearBump[v->setup];
         c = v->rearRebound[v->setup];
     }
-    float d = v->wheelDamage[n];
+    float d = wheelDamage[n];
     v->spring[n].a = (1.0f - d * 0.45f) * base;
     float k = 1.0f - d * 0.96f;
     v->spring[n].b = k * b;
@@ -743,7 +743,7 @@ void Car::RepairAll()
     ResetBrakeDamage();
     ResetWheelDamage();
     ResetSteeringDamage();
-    ((CarDamageView*)this)->latch[7] = 0;
+    finished = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x45a890
@@ -779,7 +779,7 @@ void Car::RepairBody()
     v->lamp[3].state = 0;
     v->hitA = 0;
     v->hitB = 0;
-    v->latch[0] = 0;
+    damageLatch[0] = 0;
     RebuildLights();
 }
 
@@ -859,7 +859,7 @@ void Car::ResetZone1()
 {
     CarDamageView* v = (CarDamageView*)this;
     v->zone1 = 0;
-    v->latch[1] = 0;
+    damageLatch[1] = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x45ab40
@@ -867,7 +867,7 @@ void Car::ResetZone2()
 {
     CarDamageView* v = (CarDamageView*)this;
     v->zone2 = 0;
-    v->latch[2] = 0;
+    damageLatch[2] = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x45ab50
@@ -875,7 +875,7 @@ void Car::ResetZone3()
 {
     CarDamageView* v = (CarDamageView*)this;
     v->zone3 = 0;
-    v->latch[3] = 0;
+    damageLatch[3] = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x45ab60
@@ -885,7 +885,7 @@ void Car::ResetBrakeDamage()
     for (int i = 0; i < 4; i++) {
         v->wheel[i].brakeDamage = 0;
     }
-    v->latch[4] = 0;
+    damageLatch[4] = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x45ab90
@@ -893,10 +893,10 @@ void Car::ResetWheelDamage()
 {
     CarDamageView* v = (CarDamageView*)this;
     for (int i = 0; i < 4; i++) {
-        v->wheelDamage[i] = 0;
+        wheelDamage[i] = 0;
         ApplyWheel(i);
     }
-    v->latch[5] = 0;
+    damageLatch[5] = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x45abc0
@@ -906,7 +906,7 @@ void Car::ResetSteeringDamage()
     for (int i = 0; i < 4; i++) {
         v->wheel[i].steer = 0;
     }
-    v->latch[6] = 0;
+    damageLatch[6] = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x45abf0
@@ -934,7 +934,7 @@ float Car::GetWheelDamage()
     CarDamageView* v = (CarDamageView*)this;
     float sum = 0;
     for (int i = 0; i < 4; i++) {
-        sum += v->wheelDamage[i];
+        sum += wheelDamage[i];
     }
     sum *= 0.5f;
     int bits = *(int*)&sum;
