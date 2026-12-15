@@ -3194,3 +3194,29 @@ All six stayed where they were; what is left in each is now pinned down:
   ctor/dtor), sound (Sample::~Sample), unk_4b83a0 (vector<int>::resize instance), unk_4aed60 (List<Texture*>::InsertAfter).
 - Result: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0 (unchanged; unk_4b3050's two NONMATCHING functions are in unk_4b3470),
   reloccheck 0 definite in MATCH, verify.py: no comment line lost. No `_$E` anchors in the touched files.
+
+## Iteration 174 (segments) (2026-12-14): same-segment merges with positive evidence
+
+- Method: for every (b) segment of tools/tu/boundary_map.py, shared DAT_/FUN_ ids and includes between the files, plus a byte scan of
+  orig/RallyTrophy.exe .text (every E8/E9 rel32 and absolute 4-byte reference) for the callers of each non-COMDAT function. COMDAT members prove nothing.
+- Merged (2): unk_4018f0.cpp -> unk_401270.cpp (RecList is the same class as RecPool: RecList::Stop/Reset/Alloc are declared at 0x4013b0/0x401880/0x4018d0, the
+  RecPool bodies; Append 0x4018f0 follows Alloc 0x4018d0 directly; segment 0x401261..0x401c00, pair 0x401c00). Source order kept (merge.py's address order
+  put Push before Lerp8 and broke compilation). unk_418570.cpp -> unk_4182e0.cpp (BoundsNode 0x4182e0/0x418300/0x418430 is TriNode::Init/Free/Fit2 of
+  unk_418570.h; Ctor 0x4186b0/Dtor 0x4186c0 call them; segment 0x4182d1..0x418750).
+- Evidence found but merge blocked by type/helper clashes (a merge would need header or source unification, out of scope here):
+  | files | evidence | blocker |
+  | unk_41b9e0 + unk_41c390 | HashMap DAT_00508510 (its _$E at the TU start 0x41ba30 after pair 0x41b9f0) referenced only from the two files | `CarBody` is a different class in unk_41b9e0.h and unk_481390.h (C2011) |
+  | unk_4af230 + unk_4af950 + unk_4b13c0 + unk_4b1af0 | reader helpers 0x4af230..0x4af890 (function-static results) called only from 0x4af230..0x4b2360 (all 24/15/12/.. call sites inside the segment) | `ModelFile` declared differently in unk_4af950.h/unk_4b1af0.h, `DynamicMesh` in unk_476490.h, per-file duplicate BStr/Name/Bal/Ins0 string hacks |
+  | view_static_init + unk_4b7a40 | DAT_0057bda0 (_$E 0x4b7a10..0x4b7a30) referenced only from 0x4b7a11..0x4b82f6 | defined as DrawQueueX (unk_4bc680.h), declared DrawQueue (unk_4b7a40.h) |
+  | unk_40c790 + unk_4137c0 | 0x4137c0 has a single caller in all of .text (inside the Stage body), FlareKeys 0x4f3000 referenced only inside it | `Stage` (stage.h) and TextureLoader (unk_4758b0.h vs unk_474c50.h) class redefinitions |
+- No evidence (kept apart): unk_416e70/unk_416f30 (no shared static, helpers have external callers; only Stage members), unk_411170 (its 0x411260..0x4112e0
+  helpers have callers in 0x480976.. etc. outside the segment), unk_414330 (0x414330/0x414460 have 96/72 callers: COMDAT-like Vec3 helpers; only 0x414480 DAT_004e1344 pooled literal
+  shared with unk_40c790), unk_414750 (COMDAT dtor), unk_414870/unk_414fe0/unk_416240 (all entry points have callers outside the segment; shared DAT_0050143c/0056b0b0 are read-only
+  literals/globals), unk_401c10/unk_4024f0 (4024f0 = string COMDAT helpers), unk_45e480/unk_464ab0/unk_4654c0, unk_4a7fd0/unk_4a8560, unk_4a8ae0/unk_4aa430 (COMDAT dtors),
+  unk_490950/unk_4303e0 (0x490ad0 COMDAT), config/unk_409690, sound/sound_dtor (SnowFall reactor), file/winmain_init/import_thunks, unk_4b83a0/unk_4b8b10, unk_4b9b20/unk_4b9d30.
+- op+ 0x408fd0 (iteration 174): emission-order probes and moving the ConfigEntry ctor to unk_409690 (breaks
+  Config::Define: config.cpp needs the ctor inline) did not help; the remaining lead is the late COMDAT order
+  (~ConfigEntry/_GConfigEntry between _Copy and op+ in ours; absent from the original's 0x408a60..0x409670 block).
+- Next: type unifications that unblock evidenced merges: CarBody (unk_41b9e0.h vs unk_481390.h), ModelFile/DynamicMesh
+  + duplicated BStr/Name/Bal/Ins0 helpers (0x4af230..0x4b2360 reader TU), DrawQueueX/DrawQueue (view_static_init +
+  unk_4b7a40), Stage/TextureLoader (unk_40c790 + unk_4137c0).
