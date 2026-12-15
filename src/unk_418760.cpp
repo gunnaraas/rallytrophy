@@ -12,7 +12,10 @@ float TriClosest4b(float* p, float* org, float* e1, float* e2, float* out); // C
 extern float DAT_004e134c, DAT_004e1348;
 extern Tri* DAT_00508500;
 struct V3p { float x, y, z; };
+// 2026-12-15 (iteration 230): V3Diff retired (its Sub is Vec3::operator- 0x414330; Contact / ContactList now write `s += *(Vec3*)pos - cp;`, exact):
+#if 0
 struct V3Diff { float x, y, z; float* Sub(float* out, const float* o) const; }; // 0x414330
+#endif
 
 #define IN_BOX(t, s) \
     (!((t)->v[((s) >> 2) & 3]->x < mn[0]) && (t)->v[(s) & 3]->x <= mx[0] && \
@@ -439,7 +442,6 @@ int TriCollector::Contact(float r, float* pos, float* a_, float* b, float* c, in
         ScenePoint e2(*p2);
         e2 -= *(ScenePoint*)&a->x;
         ScenePoint cp;
-        float tmp[3];
         if (TriClosest4b(pos, &a->x, &e1.x, &e2.x, &cp.x) > rr)
             continue;
         if (n == 0) {
@@ -457,10 +459,7 @@ int TriCollector::Contact(float r, float* pos, float* a_, float* b, float* c, in
                 *surf = t->id;
             }
         }
-        float* d = ((V3Diff*)pos)->Sub(tmp, &cp.x);
-        s.x += d[0];
-        s.y += d[1];
-        s.z += d[2];
+        s += *(Vec3*)pos - cp;
         n++;
     }
     if (n != 0) {
@@ -520,7 +519,6 @@ int TriCollector::ContactList(float r, float* pos, float* a_, float* b, float* c
         ScenePoint e2(*p2);
         e2 -= *(ScenePoint*)&a->x;
         ScenePoint cp;
-        float tmp[3];
         if (TriClosest4b(pos, &a->x, &e1.x, &e2.x, &cp.x) > rr)
             continue;
         if (n == 0) {
@@ -538,10 +536,7 @@ int TriCollector::ContactList(float r, float* pos, float* a_, float* b, float* c
                 *surf = t->id;
             }
         }
-        float* d = ((V3Diff*)pos)->Sub(tmp, &cp.x);
-        ss.x += d[0];
-        ss.y += d[1];
-        ss.z += d[2];
+        ss += *(Vec3*)pos - cp;
         n++;
     }
     if (n != 0) {

@@ -1,9 +1,8 @@
 # tools/ehcheck.py: MATCH functions whose built EH data differs from the original's FuncInfo
-# EH 502 MATCH functions with EH / 497 identical / 5 definite / 0 suspect only (definite findings 7)
+# EH 502 MATCH functions with EH / 498 identical / 4 definite / 0 suspect only (definite findings 6)
 src/config.cpp Config::Validate 0x4079c0: [presence] maxState orig 12 built 11, try blocks orig 0 built 0
 src/unk_409690.cpp BinkVideo::BinkVideo 0x4097a0: [funclet] state 0: target differs: orig [8d 4d ac | e9 f8 bd f5 ff -> 0x430720] built [8d 4d ac | e9 00 00 00 00 -> ??1CStr@@QAE@XZ]
 src/unk_409690.cpp BinkVideo::BinkVideo 0x4097a0: [funclet] state 16: target differs: orig [8d 4d ac | e9 33 bd f5 ff -> 0x430720] built [8d 4d ac | e9 00 00 00 00 -> ??1CStr@@QAE@XZ]
 src/unk_409690.cpp BinkVideo::BinkVideo 0x4097a0: [funclet] state 19: target differs: orig [8d 4d 9c | e9 43 bd f5 ff -> 0x430720] built [8d 4d 9c | e9 00 00 00 00 -> ??1CStr@@QAE@XZ]
 src/unk_418760.cpp TriCollector::Closest 0x4193a0: [funclet] state 4: code differs: orig [8d 4d f4 | e9 f8 d2 f2 ff -> 0x402c90] built [8d 4d d8 | e9 00 00 00 00 -> ??1Vec3@@QAE@XZ]
-src/unk_419f00.cpp ??0ColModel@@QAE@PAXHH@Z 0x41a890: [funclet] state 8: code differs: orig [8d 4d d0 | e9 90 d1 f2 ff -> 0x402c90] built [8d 4d c4 | e9 00 00 00 00 -> ??1Vec3@@QAE@XZ]
 src/unk_4303e0.cpp Game::CreateTextRenderers 0x430cf0: [presence] maxState orig 11 built 5, try blocks orig 0 built 0

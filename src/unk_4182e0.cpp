@@ -26,7 +26,10 @@ float TriClosest4b(float* p, float* org, float* e1, float* e2, float* out); // C
 extern float DAT_004e134c, DAT_004e1348;
 extern Tri* DAT_00508500;
 struct V3p { float x, y, z; };
+// 2026-12-15 (iteration 230): V3Diff was declared and never used here (its Sub is Vec3::operator- 0x414330); retired:
+#if 0
 struct V3Diff { float x, y, z; float* Sub(float* out, const float* o) const; }; // 0x414330
+#endif
 
 // FUNCTION: RALLYTROPHY 0x4182e0
 BoundsNode::BoundsNode()

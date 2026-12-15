@@ -27,9 +27,13 @@ struct RotMatrix {
     ~RotMatrix() {}
     float m[16];
 };
+// 2026-12-15 (iteration 230): MulPod / MulThis retired: 0x4b5850 is the real Vec3::operator*(const SceneTransform&); FUN_004a0420 writes
+// `dir = (const Vec3&)unkd4 * (const SceneTransform&)rot;` (exact, EH map identical). Old text:
+#if 0
 // Result of the out-of-line 0x4b5850 Vec3 * RotMatrix (plain struct: no unwind state) and its thiscall view.
 struct MulPod { float x, y, z; };
 struct MulThis { MulPod* Mul(MulPod* out, const RotMatrix* m) const; };
+#endif
 
 
 // FUNCTION: RALLYTROPHY 0x49fee0
@@ -60,8 +64,14 @@ static inline Vec3 Flat(const Vec3& v)
 }
 
 // Plain result of the out-of-line 0x414330 subtraction (no destructor, so no unwind state) and a thiscall view of it.
+// 2026-12-15 (iteration 230): SubPod / SubThis retired: 0x414330 is the real Vec3::operator-. FUN_004a0420 writes
+// `Vec3 rs = (const Vec3&)obstacles[i].unk0 - car->body->position;` (a named loop-local Vec3, no call while it is alive: exact, ehcheck
+// identical), so the plain result struct was never needed there; ScanObstacles already used the Vec3 operators. Old text:
+#if 0
+// SubPod rs; // loop-local: shares its frame slot with the `up` axes below (old FUN_004a0420 line, 2026-12-15 iteration 230)
 struct SubPod { float x, y, z; };
 struct SubThis { SubPod* Sub(SubPod* out, const SubThis* o) const; }; // 0x414330, returns out
+#endif
 
 // A Vec3 with a field-wise assignment (the original's Vec3 assignment: VC6 drops a dead component copy).
 struct AVec3 : Vec3 {
@@ -223,7 +233,7 @@ void AIDriver::FUN_004a0420()
     float leftSum = 0.0f;
     float rightSum = 0.0f;
     RotMatrix rot;
-    MulPod tmp;
+    // 2026-12-15 (iteration 230): `MulPod tmp;` retired with MulPod.
     int found = 0;
     unsigned int i = 0;
     Vec3 dir;
@@ -268,8 +278,7 @@ void AIDriver::FUN_004a0420()
     for (i = 0; i < listeners.size(); i++) {
         if (obstacles[i].valid && obstacles[i].side != 1) {
             Vec3 p;
-            SubPod rs; // loop-local: shares its frame slot with the `up` axes below
-            ((const SubThis*)&obstacles[i].unk0)->Sub(&rs, (const SubThis*)&car->body->position);
+            Vec3 rs = (const Vec3&)obstacles[i].unk0 - car->body->position;
             p.z = -unkd4.x;
             p.x = unkd4.z;
             rs.y = 0.0f;
@@ -302,8 +311,7 @@ void AIDriver::FUN_004a0420()
                 Vec3 up(0.0f, 1.0f, 0.0f);
                 rot.Set(&up, -leftSum);
             }
-            MulPod* r = ((const MulThis*)&unkd4)->Mul(&tmp, &rot);
-            dir.x = r->x; dir.y = r->y; dir.z = r->z;
+            dir = (const Vec3&)unkd4 * (const SceneTransform&)rot; // 0x4b5850
             dir.y = 0.0f;
         }
         best2 = 1000.0f;
@@ -371,8 +379,7 @@ void AIDriver::FUN_004a0420()
                 Vec3 up(0.0f, 1.0f, 0.0f);
                 rot.Set(&up, rightSum);
             }
-            MulPod* r = ((const MulThis*)&unkd4)->Mul(&tmp, &rot);
-            dir.x = r->x; dir.y = r->y; dir.z = r->z;
+            dir = (const Vec3&)unkd4 * (const SceneTransform&)rot; // 0x4b5850
             dir.y = 0.0f;
         }
         best2 = 1000.0f;

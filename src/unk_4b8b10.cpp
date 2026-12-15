@@ -345,6 +345,11 @@ void MeshModel::Repair()
 
 struct RfV { float p[3]; float n[3]; };
 #define RV ((RfV*)d->vertex)
+// 2026-12-15 (iteration 230): RfDir / RfPod kept. Measured: the Vec3 form (`position = posA * iw; position += posB * w; normal = nrmA * iw;
+// normal += nrmB * w;`, no volatile snapshot, in-body temporaries) is 479 = 479 bytes with 8 differing: the first `+=` emits
+// `fld [eax]; fadd [ecx]` (temp first) where the original has `fld [ecx]; fadd [eax]`. Tried with no change: a SceneVertex* local (477 bytes,
+// 345 differing), a Vec3& position local (480), `d->dirty = 1` moved around the weight / iw lines (8 or 54), `1.0f - w` inline,
+// `* d->weight` (468), `position = position + t` (534, calls 0x419f00). The normal `+=` already matches.
 struct RfPod { float x, y, z; };
 struct RfDir { RfPod* Scale(RfPod* out, float k) const; };           // 0x40b0c0 (Vec3::operator*(float)), hidden POD result
 // FUNCTION: RALLYTROPHY 0x4b95b0

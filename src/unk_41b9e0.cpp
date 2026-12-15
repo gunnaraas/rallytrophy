@@ -1170,8 +1170,11 @@ int CarBody::FUN_0041d7d0(CarBody* other, int flag)
 
 // Car body contact response: turns the contact records into forces/torques on the body.
 
+// 2026-12-15 (iteration 230): PV / PVm retired: unused in this file (the real Vec3::operator*(float) 0x40b0c0 is used where needed). Old text:
+#if 0
 struct PV { float x, y, z; };
 struct PVm { float x, y, z; PV operator*(float k) const; };   // 0x40b0c0, POD result read through eax
+#endif
 // 2026-12-15 (iteration 207): CrossProduct is declared in include/cross_product.h.
 #include "cross_product.h"
 #if 0 // 2026-12-15 (iteration 207): superseded, kept for its comment

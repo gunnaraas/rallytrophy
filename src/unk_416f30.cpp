@@ -101,7 +101,12 @@ struct AVec {
 // the hit sphere is a 16-byte object of the same kind; the direction scale returns a plain AVec (no state).
 struct AnimVec : AVec { AnimVec() {} AnimVec(float x_, float y_, float z_) { x = x_; y = y_; z = z_; } ~AnimVec() {} AnimVec& operator=(const AVec& v) { x = v.x; y = v.y; z = v.z; return *this; } };
 struct AnimSphere { float x, y, z, r; ~AnimSphere() {} };
+// 2026-12-15 (iteration 230): AnimDir retired: 0x40b0c0 is the real Vec3::operator*(float); FUN_00417540 writes
+// `(Vec3&)a += (const Vec3&)DIR * k;` (full-expression temporary; AVec / AnimVec stay as the stand-ins of the members, the casts bridge
+// them). Stage::FUN_00417540 unchanged (2334 bytes / 1802 differing, NONMATCHING as before), ehcheck unchanged. Old text:
+#if 0
 struct AnimDir { AVec Scale(float k) const; };          // 0x40b0c0 (Vec3::operator*(float)), hidden POD result
+#endif
 struct AnimTrace {                                      // the hit collector at Stage + 0x13b8 (AnimalTrace layout)
     int alloc;
     void* first;                                        // 0x04
@@ -464,8 +469,8 @@ tail:
         a.y += DAT_004e13f8;
         b = POS;
         b.y += DAT_004e13f8;
-        a += ((AnimDir*)&DIR)->Scale(*(float*)(obj + 0xb4));
-        b += ((AnimDir*)&DIR)->Scale(*(float*)(obj + 0xa8));
+        (Vec3&)a += (const Vec3&)DIR * *(float*)(obj + 0xb4);
+        (Vec3&)b += (const Vec3&)DIR * *(float*)(obj + 0xa8);
         AnimVec n1;
         AnimVec n2;
         // 2026-12-14 (iteration 189): -2.0f as the pooled literal (was the static DAT_004e13fc) so DAT_004e13f8 loads first as the original; sizes unchanged.

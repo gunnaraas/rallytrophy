@@ -5369,3 +5369,46 @@ Sky::Update 0x475eb0 (786 differing) and SweepQuery::Cast 0x418b90 (1626): the o
   retire the 3-float stand-ins (W4_Vec3::operator- is measured exact in-body; RfDir/RfPod need the `+=` fadd order; ~16 more
   phantom rows to probe one by one; SubPod in unk_49fee0 first). StSample = SampleHolder, StCell = StageLoader landed;
   Stage::list98 blocked (the original's list = constructor-free Node + ObjectList-shaped dtor: one shared template lead).
+
+## Iteration 230 (Vec3 stand-ins A) (2026-12-15)
+
+- Files: src/unk_45ad10.cpp, unk_49fee0.cpp, unk_4b8b10.cpp, unk_416f30.cpp, unk_41b9e0.cpp. ~25 single-file compiles, 1 full run. Old text of every retired stand-in is in `#if 0` under a dated line.
+- unk_45ad10: Car::Update writes `ctrl2 = body->vel - ctrl2;` in its body; W4_SubBits and W4_Vec3::operator- retired (exact, ehcheck identical). W4_Vec3 stays for its other uses (Zero / Set / SetBits / `-=` / EndFrame's `t`, W4_Shadow::pos).
+- unk_49fee0: SubThis/SubPod and MulThis/MulPod retired. FUN_004a0420: `Vec3 rs = (const Vec3&)obstacles[i].unk0 - car->body->position;` and `dir = (const Vec3&)unkd4 * (const SceneTransform&)rot;` (Vec3Slot / RotMatrix are the header stand-ins of Vec3 / SceneTransform, the casts bridge them until the headers retire them; the Vec3 operator* takes a SceneTransform). SubPod question answered: in the loop no call happens while `rs` is alive (only p's empty ctor before it, then plain float code), and even as a named loop-local Vec3 the function stays exact with an identical EH map; the 2026-11-04 note ("exact because Sub returns a plain struct") described an earlier state of ScanObstacles, which uses the Vec3 operators itself today and is unaffected. The `up` Vec3 + `rot.Set` (RawMatrix::FromAxisAngle 0x4b5760) stand-in RotMatrix stays: needs include/ (SceneTransform has no FromAxisAngle; RawMatrix does).
+- unk_4b8b10: RfDir/RfPod kept. In-body Vec3 form is 479 = 479 with 8 differing (the first `+=` emits `fld [eax]; fadd [ecx]`, original `fld [ecx]; fadd [eax]`). Not found: SceneVertex* local (477 / 345), `Vec3&` local (480), dirty store moved (8 / 54), iw inline, `* d->weight` (468 / 416), `position = position + t` (534). Dated line in the source lists them.
+- unk_416f30: AnimDir retired: FUN_00417540 `(Vec3&)a += (const Vec3&)DIR * k;` (Vec3 is the real class; AVec / AnimVec remain the member stand-ins). Unchanged NONMATCHING (2334 / 1802). Retiring AVec itself (Length sum order, operator*= as `k * x`) not attempted.
+- unk_41b9e0: PV / PVm were unused declarations; retired (no function changed).
+
+## Iteration 230 (Vec3 stand-ins B) (2026-12-15)
+
+- ~35 single-file compiles, 1 full run: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 105 / 0 definite; relocset 6; ehcheck 4 definite functions (was 5: ColModel 0x41a890 state 8 resolved); phantoms 783 -> 776 definite. Seven files, src only.
+- Retired (old lines kept in `#if 0` under dated pointer lines): V3Diff (unk_4182e0: declared, never used; unk_418760: TriCollector::Contact / ContactList now `s += *(Vec3*)pos - cp;`, exact, the `tmp` locals gone; SweepQuery::Cast still 2050/2054, 1626 differing); V3D / DV3 (unk_419f00: both sites write `X87Cross(n, &((const Vec3&)(p1 - p0)).x, &((const Vec3&)(p2 - p0)).x);`: the right argument runs first and lives across the second operator call, which is state 8 of 0x41a890 at the e2 slot; the left temporary has no state; exact, and the iteration-219 ehcheck finding is gone; 0x419f30 NONMATCHING unchanged 2380/2386, 761); H_Vec::operator- (unk_452b20: the two A / B / dir2 groups in Car::UpdateVisuals are Vec3, dir2 a Vec3 local; all 12 exact first try, ehcheck 6/6); V3D tmp / V3Sub (unk_4b9d30: `Vec3 r = *(Vec3*)&w - *(Vec3*)cam->pos;` needs `#include "vec3.h"`; ShadowUpdater::Update stays NONMATCHING, 1723 bytes as before, differing 1096 -> 945); TrkVec (unk_414870: `Vec3 pos(*(Vec3*)&body->m[12]); Vec3 d = pos - *(Vec3*)p[i].pos;` exact; the three-float constructor gives fld/fstp, 32 bytes off; Stage::NearestCheckpoint still 478/8); FrVec::operator- (unk_4ba5f0: TestSphereMargin uses `Vec3 pt(b->c)` and Vec3 dv, exact; `Vec3 pt(x, y, z)` is 19 bytes off; FrVec stays for its other uses, without the operator).
+- Rule confirmed: a Vec3 result handed on as `&((const Vec3&)(a - b)).x` is an in-body temporary (no state unless another call runs while it lives), and Vec3 copy-construction from a Vec3 view copies as ints (mov) like the original, where the (x, y, z) constructor copies through the x87.
+
+## Iteration 230 (one list template) (2026-12-15)
+
+- Question (iteration 229): one template shape for List<T> / ObjectList<T> that makes ~Stage exact with Stage::list98 (and listac /
+  listc0) as List<Sprite*> and keeps every other list user. Answer: none found; nothing landed (src/ and include/ identical to the
+  main repo). Measurements and the call-target table: analysis/leads/list_template_230.md. ~60 single-TU compiles, no full run.
+- Evidence: AddTail 0x4aecf0 is exact (no EH frame) as an inline member with `Node() { next = prev = 0; data = 0; }` + `~Node() {}`;
+  RemoveNode is never an inline candidate in the original (RemoveSource 0x499ec0 expands Find twice but calls 0x414490); the
+  destructor's unlink is an inline candidate (0x49ad30, ~RenderPluginLoader 0x4bbe20, ~Car expand it; ~Stage / ~T_56b0b0 call the
+  folded copy 0x414490). 0x4144e0 is List<Sprite*>::RemoveNodeDelete (Sprite dtor 0x4a86d0, inline unlink).
+- Best shape (H6b: inline AddTail / Find / Remove, Node ctor + dtor, dtor `while (m_head) Remove(m_head)`, RemoveNode and
+  RemoveNodeDelete declared only): sound.cpp 48/48 with ObjectList retired (~T_56b0b0, RemoveSource, 0x49ad30, 0x49ada0), unk_4bbdf0
+  7/7, Car TU unchanged; but ~Stage 1977 / 1975 (list98's free loop expands `delete node` where the original calls ??_G 0x49ada0),
+  Reload 0x4ae1f0 847 / 699 (both AddTail calls expand), ReadMaterial needs raw operator new in its in-place expansion, and
+  FUN_004a2440 flips (declaration count). Nine destructor variants for ~Stage (helpers, nesting, type split) give 1977 / 1971 /
+  2004 / 2044 / 2052, never the original's "inline, inline, out of line" free loops.
+- Lead: both remaining misses are inline-budget outcomes in functions full of declared-only stand-ins (non-candidates where the
+  original has refused candidates); make ~Stage's vectors real (iteration-229 `_Destroy` lead) and Reload's PopHead / CacheBatch
+  views real first, then re-measure H6b. The tagged `(List<Sprite*>*)&list98` cast in Stage::Load stays.
+- Merge review (iteration 230): w1 and w2 accepted; w3 (list template) landed only its lead (analysis/leads/list_template_230.md:
+  best shape H6b misses ~Stage by 2 and ModelCacheState::Reload; both look like inline-budget effects of declared-only stand-ins
+  nearby — make ~Stage's vectors real and Reload's PopHeadB/PopHeadC/CacheBatch stand-ins real first). The stand-in retirement
+  leaves casts at the use sites where the MEMBER is still untyped: `(const Vec3&)obstacles[i].unk0`, `(const Vec3&)unkd4`,
+  `(const SceneTransform&)rot` (unk_49fee0), `(const Vec3&)DIR` (unk_416f30, AVec/AnimVec), `*(Vec3*)pos`/`p[i].pos`/
+  `&body->m[12]`/`cam->pos`/`&w` (unk_418760, unk_414870, unk_4b9d30). Accepted: each is now a pointer to a member that should be
+  typed Vec3 — next header round: retype those members (Vec3Slot, AVec/AnimVec, float pos[3] fields, RotMatrix -> SceneTransform
+  with FromAxisAngle) and drop the casts. The `(obj + 0xb4)` / `(cam + 12)` raw offsets predate this round. ehcheck 5 -> 4
+  (0x41a890 state 8 fixed by the in-body cross-product temporaries). RfDir/RfPod stay (8 bytes, one fadd order).

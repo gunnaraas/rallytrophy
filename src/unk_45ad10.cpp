@@ -204,7 +204,10 @@ struct W4_Vec3 {
     }
     float x, y, z;
     float LengthSquared() const { return x * x + y * y + z * z; }
+    // 2026-12-15 (iteration 230): operator- retired, it is the real Vec3::operator- (Car::Update uses it directly).
+#if 0
     W4_Vec3 operator-(const W4_Vec3& o) const; // 0x414330
+#endif
 };
 
 // 2026-12-15 (iteration 204): W4_Camera is the real ViewManager (include/unk_481390.h: Update = UpdateFollowCamera 0x456820,
@@ -292,10 +295,14 @@ static __forceinline void W4_Scale(Vec3& d, float k)
 // ctrl2 = bodyVel - ctrl2, bit for bit, through the out-of-line subtract 0x414330 whose result is a plain (ctor-free) W4_Vec3.
 // The casts bridge the vector types this decomp keeps apart (ScenePoint / Vec3 carry destructors, which would add an EH state
 // to Car::Update); not steering.
+// 2026-12-15 (iteration 230): W4_SubBits retired; Car::Update writes `ctrl2 = body->vel - ctrl2;` in its body (the real
+// Vec3::operator- 0x414330 as a full-expression temporary, no EH state).
+#if 0
 static __forceinline void W4_SubBits(Car* c)
 {
     ((W4_Vec3&)c->ctrl2).SetBits((const W4_Vec3&)c->body->vel - (const W4_Vec3&)c->ctrl2);
 }
+#endif
 static __forceinline void W4_CopyBits(Vec3& d, const ScenePoint& s)
 {
     *(int*)&d.x = *(const int*)&s.x;
@@ -1455,7 +1462,7 @@ void Car::Update(int dt)
     W4_Set(ctrl2, body->vel);
     UpdatePointVelocities();
     PhysicsStep(dtSec);
-    W4_SubBits(this);
+    ctrl2 = body->vel - ctrl2;
     W4_Scale(ctrl2, invDt);
     UpdateSpringPoints(dtSec);
     if (replayMode != 2) {

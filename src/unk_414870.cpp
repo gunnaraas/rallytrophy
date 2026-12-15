@@ -60,7 +60,10 @@ ZoneInfo* ZoneStage::FindZone(const float* p)
 }
 
 // Vector with an empty destructor and the out-of-line operator- (0x414330); the live copies give the original its EH frame.
+// 2026-12-15 (iteration 230): TrkVec retired; AddPoint uses Vec3 (operator- 0x414330; `Vec3 pos(*(Vec3*)&body->m[12])` copies as ints like the original, the three-float constructor gives fld/fstp: 32 bytes differ). Exact:
+#if 0
 struct TrkVec { float x, y, z; ~TrkVec() {} TrkVec operator-(const TrkVec& o) const; };
+#endif
 
 // fakematch: y*y is computed into its own statement first so VC6 squares the deeper x87 value (y) before z.
 static __forceinline double SumSq(double z, double y) { double yy = y * y; return yy + z * z; }
@@ -77,9 +80,9 @@ void TrackOwner::AddPoint()
     int i = n - 1;
     TrackObj* o = obj;
     TrackBody* body = o->body;
-    TrkVec pos = {body->m[12], body->m[13], body->m[14]};
+    Vec3 pos(*(Vec3*)&body->m[12]);
     TrackPoint* p = pts.first;
-    TrkVec d = pos - *(TrkVec*)p[i].pos;
+    Vec3 d = pos - *(Vec3*)p[i].pos;
     double xx = d.x * d.x;  // fakematch: double temp keeps x*x live on the x87 stack across the sqrt
     if ((float)(d.z * d.z + d.y * d.y + xx) > 100.0f) {  // fakematch: float cast gives the fcomp dword compare
         TrackPoint tp;

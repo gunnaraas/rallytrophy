@@ -461,7 +461,10 @@ struct H_Vec {
     }
     ~H_Vec() {}
     H_Vec& operator-=(float k) { x -= k; return *this; }
+    // 2026-12-15 (iteration 230): the two difference sites in Car::UpdateVisuals use Vec3 temporaries (Vec3::operator- 0x414330); stand-in operator retired:
+#if 0
     H_V3 operator-(const H_Vec& o) const; // 0x414330
+#endif
     float x, y, z;
 };
 
@@ -967,8 +970,8 @@ scaled:
         }
         if (V->part2020) {
             H_Part* q = V->part2020;
-            H_Vec A;
-            H_Vec B;
+            Vec3 A;
+            Vec3 B;
             A.x = q->pos.x;
             A.y = q->pos.y;
             A.z = q->pos.z;
@@ -979,7 +982,7 @@ scaled:
             B.z = q->boxMax;
             A.x -= t;
             A.y = A.y - loc.y * 0.024f;
-            H_V3 dir2 = B - A;
+            Vec3 dir2 = B - A;
             H_NormalizeXZY(&dir2.x);
             q->matrix.m[8] = dir2.x;
             q->matrix.m[9] = dir2.y;
@@ -991,8 +994,8 @@ scaled:
         }
         if (V->part2024) {
             H_Part* q = V->part2024;
-            H_Vec A;
-            H_Vec B;
+            Vec3 A;
+            Vec3 B;
             A.x = q->pos.x;
             A.y = q->pos.y;
             A.z = q->pos.z;
@@ -1003,7 +1006,7 @@ scaled:
             B.z = q->boxMax;
             A.x -= t;
             A.y = A.y - loc.y * 0.024f;
-            H_V3 dir2 = B - A;
+            Vec3 dir2 = B - A;
             H_NormalizeZYX(&dir2.x);
             q->matrix.m[8] = dir2.x;
             q->matrix.m[9] = dir2.y;

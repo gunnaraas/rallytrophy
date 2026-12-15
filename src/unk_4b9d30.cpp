@@ -2,6 +2,7 @@
 #include <math.h>
 #include "unk_4b9d30.h"
 #include "x87_cross.h"
+#include "vec3.h"
 
 extern float DAT_004e1398;
 extern float DAT_004e1348;
@@ -11,9 +12,14 @@ extern float DAT_004e1e88;
 extern double DAT_004e2a20;
 extern double DAT_004e2a18;
 
+// 2026-12-15 (iteration 230): V3D (tmp) and V3Sub retired: `Vec3 r = *(Vec3*)&w - *(Vec3*)cam->pos;` is Vec3::operator- 0x414330 (ShadowUpdater::Update stays NONMATCHING, 1723 bytes as before, differing 1096 -> 945):
+#if 0
 struct V3D { float x, y, z; V3D() {} };
+#endif
 struct V3E { float x, y, z; V3E() {} ~V3E() {} };
+#if 0
 struct V3Sub { float x, y, z; float* Sub(float* out, const float* o) const; }; // 0x414330
+#endif
 
 // Translation . row, written z, y, x as the original does (fixes the operand order of the inverse-matrix sums).
 static __forceinline float Dot3(const float* t, const float* r) { return t[2] * r[2] + t[1] * r[1] + t[0] * r[0]; }
@@ -117,15 +123,14 @@ void ShadowUpdater::Update(ShadowBody* body, ShadowBody* cam, const float* centr
     }
     V3E av;
     Mat4Local clip, q, invAxes;
-    V3D tmp;
     float d[3];
     float up[3];
     float u[3];
     float* a = &av.x;
-    float* r = ((V3Sub*)&w)->Sub(&tmp.x, cam->pos);
-    d[0] = r[0];
-    d[1] = r[1];
-    d[2] = r[2];
+    Vec3 r = *(Vec3*)&w - *(Vec3*)cam->pos;
+    d[0] = r.x;
+    d[1] = r.y;
+    d[2] = r.z;
     float s = DAT_004e1348 / sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
     d[0] = s * d[0];
     d[1] = d[1] * s;
