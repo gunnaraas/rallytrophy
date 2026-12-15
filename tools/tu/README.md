@@ -22,3 +22,9 @@ and 0x44b900/0x44b920, so two TUs). A wrong merge shows up as a missing `_$E` fu
   candidates), (b) segments holding 2+ files (weak merge candidates), and the merged files with several segments.
 
 (iteration 172) Before merging files, check that no pair lies inside the combined range; iteration 172 split the earlier merges of unk_404ba0, config/language, unk_409690 and unk_40c280 at their pairs.
+
+2026-12-14 (iteration 183): `#define private public` placed before `<string>` suppresses the ctype<wchar_t>::id
+guard/atexit pair in our object. A source file using that hack therefore shows no pair even when the original TU had
+one, so boundary_map.py sees it as pairless. Before reading a segment as "several pairless TUs", check its files for the
+hack (and whether they use std::string). Example: unk_411170.cpp (LoadConfig) is part of the Stage body TU
+(unk_40c790.cpp) by this argument; NOTES iteration 183.

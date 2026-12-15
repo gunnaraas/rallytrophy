@@ -3380,3 +3380,27 @@ No gain: q1 read from va[] (533 bytes/324 differing) or from t (521/342) is wors
   already declared in rallytrophy.h in unk_411170.cpp changes nothing (forward MeshList 3 bytes, include 6 bytes for
   every count) — the iteration-176 lever only worked because those externs were NEW symbols then. A new symbol now
   would be a phantom. Game unification parked as a lead until LoadConfig's AppS tie gets a real (source-shape) fix.
+
+## Iteration 183 (LoadConfig TU) (2026-12-14): the evidenced TU does not settle the AppS tie; no source change kept
+- Evidence that unk_411170.cpp is part of the Stage body TU (unk_40c790.cpp): (1) LoadConfig uses std::string, and a TU that includes
+  <string> emits a ctype<wchar_t>::id guard/atexit pair (probe: `#include <string>` alone gives the pair; with `#define private public`
+  before it, as unk_411170.cpp does, the pair disappears, which is why our unk_411170.obj has none while unk_40c790/414330/414750.obj do).
+  Segment 0x40c771..0x4147e0 has one pair (0x4147c0), so 40c790 and 411170 cannot be two TUs. (2) A..B..A interleave: Stage body
+  0x40c790..0x4110c0, unk_411170 0x411170..0x411600, then SceneSetup 0x4137c0 (in the Stage TU since iteration 175).
+  unk_414330/unk_414750 (also <string>, pairs in our objs) belong to the same TU by the same argument (COMDAT-like members at its end); they follow
+  LoadConfig, so they cannot change it: not merged here.
+- Preceding code matters: unk_411170.cpp with the ten RaceScene bodies 0x411170..0x411520 removed (declarations kept) flips LoadConfig
+  (6 bytes, the AppS tail). So the tie follows everything compiled before it, function bodies included, not only declaration counts.
+- Merged 411170 into unk_40c790.cpp before 0x4137c0 (RoundF: the TU's one forceinline copy). LoadConfig bytes differing, today's headers / Game patch:
+  A `#define private public` at the TU top (as 411170 had): 6 / 6. B no hack, XS::Asg through the SndStr mirror (`t.p`, `t.r`): 3 / 6.
+  C as B with the two includes at the piece positions (mid-file, as 411170 had): 3 / 6. All other 52 functions of the TU unchanged (5 NONMATCHING
+  as before, SceneSetup 213). Never exact, so the merge was not kept (files restored; Game patch not applied).
+- Conclusion: the right TU puts ~1600 lines of Stage code (Stage::Stage 4909 differing bytes, FillCells, LoadEffect, all NONMATCHING) before
+  LoadConfig, and the tie depends on that preceding code, so the original's environment is not reproducible until those bodies are exact.
+  The merge itself is evidenced (form B is the honest one: no private hack, the pair is emitted) and can be applied once the AppS tie is
+  settled some other way. ~17 compiles.
+- Merge review (iteration 183): the form-B merged Stage TU is kept as analysis/leads/stage_tu_with_loadconfig_183.cpp
+  (evidenced TU; not applied because LoadConfig is 3 bytes off in it). Method consequence: `#define private public`
+  before <string> suppresses the ctype<wchar_t>::id pair, so a file using that hack hides its TU boundary from
+  boundary_map.py; see tools/tu/README.md.
+  The hack is used by 3 files: config.cpp, unk_411170.cpp, unk_4856e0.cpp (next: check the other two's segments).
