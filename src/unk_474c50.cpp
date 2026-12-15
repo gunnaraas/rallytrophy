@@ -33,8 +33,7 @@ static __forceinline void FillSnowVerts(EffectVertex* v, int n)
     float* pU = &v[0].u;
     float* pNormal = &v[0].normal.x;
     DWORD* pColor = &v[0].color;
-    int j = n;
-    while (j--) {
+    for (int j = n; j > 0; j--) {
         *pColor = -1;
         pColor += 11;
         pNormal[0] = 0;
@@ -104,6 +103,7 @@ static __forceinline void FillSnowVerts(EffectVertex* v, int n)
 // are read via this->mesh. Loop is `if (n > 0) { ...; int j = n; while (j--) {...} }`. Strided field cursors model
 // the six per-field vertex pointers (+0x2c steps).
 // History: analysis/history/unk_474c50.md
+// 2026-12-14 (iteration 177): FillSnowVerts' loop is now `for (int j = n; j > 0; j--)`. The reload order after it (ebp/ebx) is a register tie broken by the number of definitions reached through rallytrophy.h; with the single DeviceList layout in sound.h this form gives the original's order (the `while (j--)` form did before that change). See NOTES iterations 171/176/177.
 SnowFall::SnowFall(TextureLoader* loader, int count_)
 {
     if (DAT_00501428 == 2) {

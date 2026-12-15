@@ -3287,3 +3287,23 @@ All six stayed where they were; what is left in each is now pinned down:
   extra class definition): test the single-layout sound.h DeviceList (iteration 170) together with that loop form, so
   sound_dtor.cpp can join sound.cpp honestly. LoadConfig: find why the original's middle append (local buf) loads p
   first while the two literal appends load n first.
+
+## Iteration 177 (sound/SnowFall) (2026-12-14)
+
+- sound_dtor.cpp merged into sound.cpp with the iteration-170 single DeviceList layout (vector<DeviceInfo> + empty
+  `// fakematch:` Destroy hook; SOUND_DEVICELIST_TWIN gone). As predicted, SnowFall::SnowFall 0x474c50 flipped (4 bytes).
+- Fix: the iteration-176 inverted loop polarity. FillSnowVerts `while (j--)` -> `for (int j = n; j > 0; j--)`: SnowFall
+  EXACT with the DeviceList header state. One compile; no other form needed testing (the one extra class definition plus
+  its instantiation flips the polarity the same way as the probe struct).
+
+## Iteration 177 (LoadConfig, 2026-12-14): the middle append is the same source shape; no change kept
+
+- Original EH map (tools/ehmap.py 0x411600): maxState 6, no extra state at the middle append, so no std::string(buf) temporary.
+  The original's three sites are all inline AppS (strlen, npos check, Grow, rep movs, Eos); site 2 differs only in register
+  assignment (p loaded first into ecx, n into edx; `lea edi,[n+p]`) with `lea esi,[ebp-0x30]` as the source. Today's build produces
+  exactly that, so the "different shape" is the allocator tie, not source.
+- Probed in the 4-externs-removed state (~6 compiles; intact state checked for the one that mattered): a separate helper copy
+  (`t.n + t.p`) for one/two/all sites, `AppS(name, itoa(stageNumber, buf, 10))` (differs in both states), `const char* const s`,
+  `const char* num = buf; AppS(name, num)`. Each flips WHICH site matches (adding a helper makes site 1 exact, `num` makes
+  site 2 exact) but none gives all three: the tie follows hidden counts, not the append's shape. Source, header and config.cpp unchanged
+  (unk_411170.cpp 11/11 exact in today's header state).

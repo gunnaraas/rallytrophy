@@ -3,12 +3,15 @@
 // 2026-12-14: one TU with the former sound_ctor/_generated/_load_sample/_play/_play3d/_queue_speech/_release_sample/_update
 // files: their functions interleave with this file's in the original's address order (0x498360..0x49b5f0, all of
 // them). sound_dtor.cpp (0x4985b0, 0x49ada0, 0x49b000) stays apart: it needs the SOUND_DEVICELIST_TWIN layout of sound.h.
+// 2026-12-14 (later): sound_dtor.cpp merged too (0x498650, 0x4985b0, 0x49ada0, 0x49b000); the twin layout is gone, sound.h's DeviceList
+// (vector<DeviceInfo> with a derived destructor body) keeps ~vector's _Destroy out of line for every function.
 #include "rallytrophy.h"
 #include <math.h>
 #include "sound_transform.h"
 // T_56b0b0::T_56b0b0 (0x4983a0): Miles Sound System wrapper constructor.
 // T_56b0b0::LoadSample (0x498ec0): Miles Sound System wrapper.
 #include "debug_log.h"
+// T_56b0b0::~T_56b0b0 (0x498650): Miles Sound System wrapper destructor.
 // T_56b0b0::ReleaseSample (0x499340): Miles Sound System wrapper.
 // T_56b0b0::Play (0x4995d0): Miles Sound System wrapper.
 // T_56b0b0::Play3D (0x499770): Miles Sound System wrapper.
@@ -137,6 +140,23 @@ T_56b0b0::T_56b0b0()
     InitializeCriticalSection(&m_lock);
     m_volume = 0x7f;
     m_volumeDirty = 1;
+}
+
+// Compiler-generated functions emitted by this function (STL / implicit members).
+
+// FUNCTION: RALLYTROPHY 0x4985b0
+// SYMBOL: ??1?$deque@USpeechItem@@V?$allocator@USpeechItem@@@std@@@std@@QAE@XZ
+// std::deque<SpeechItem>::~deque (constructor unwind)
+typedef void Generated_4985b0();
+
+// FUNCTION: RALLYTROPHY 0x498650
+// original: T_56b0b0::~T_56b0b0
+// m_devices is a DeviceList twin (sound.h) whose destructor keeps Destroy() out of line.
+// History: analysis/history/sound_dtor.md
+T_56b0b0::~T_56b0b0()
+{
+    Shutdown();
+    DeleteCriticalSection(&m_lock);
 }
 
 
@@ -1125,11 +1145,22 @@ typedef void Generated_49ad00();
 // List<SoundSource*>::~List (inline RemoveAll, then frees the recycled nodes)
 typedef void Generated_49ad30();
 
+// FUNCTION: RALLYTROPHY 0x49ada0
+// SYMBOL: ??_GNode@?$ObjectList@PAUSample@@@@QAEPAXI@Z
+// ObjectList<Sample*>::Node scalar deleting destructor
+typedef void Generated_49ada0();
+
 
 // FUNCTION: RALLYTROPHY 0x49adc0
 // SYMBOL: ?insert@?$vector@UDeviceInfo@@V?$allocator@UDeviceInfo@@@std@@@std@@QAEXPAUDeviceInfo@@IABU3@@Z
 // std::vector<DeviceInfo>::insert(it, n, x)
 typedef void Generated_49adc0();
+
+// FUNCTION: RALLYTROPHY 0x49b000
+// SYMBOL: ?pop_front@?$deque@USpeechItem@@V?$allocator@USpeechItem@@@std@@@std@@QAEXXZ
+// std::deque<SpeechItem>::pop_front
+typedef void Generated_49b000();
+
 
 // FUNCTION: RALLYTROPHY 0x49b090
 // SYMBOL: ?insert@?$vector@UVoice@@V?$allocator@UVoice@@@std@@@std@@QAEXPAUVoice@@IABU3@@Z
@@ -1214,4 +1245,5 @@ typedef void Generated_49b5a0();
 // SYMBOL: ??1Sample@@QAE@XZ
 // Sample::~Sample (implicit, destroys the name)
 typedef void Generated_49b5f0();
+
 
