@@ -3,6 +3,7 @@
 #define UNK_416F30_H
 #include <windows.h>
 #include <vector>
+#include <string>
 #include "scene_object.h"
 
 struct PropPoint : ScenePoint {
@@ -41,12 +42,20 @@ public:
     void Load();                           // 0x416f30
     void Reset();                          // 0x417430
     int NearSphere(const float* p, float r); // 0x417e60
-    BYTE pad0[0x136c];
+    int unk0;                              // 0x00
+    int stageCount;                        // 0x04: stage number
+    std::string name;                      // 0x08: track directory
+    BYTE pad00[0x98 - 0x18];
+    BYTE list98[0x14];                     // 0x98: StList (Stage::list98), passed on to ModelBlob
+    BYTE pad01[0xd4 - 0xac];
+    BYTE texCache[0x20];                   // 0xd4: StTexCache (Stage::texCache), passed on to ModelBlob
+    BYTE pad0[0x136c - 0xf4];
     int f136c, f1370, f1374;
     float cx, cy, cz;                      // 0x1378
     BYTE pad1[0x139c - 0x1384];
     int f139c;
-    BYTE pad2[0x13a8 - 0x13a0];
+    int f13a0;                             // 0x13a0
+    struct AnimalObj* animal;              // 0x13a4: the roaming animal (Load)
     std::vector<StageProp> props;          // 0x13a8
     std::vector<void*> ptrs;               // 0x13b8
     BYTE pad3[0x13f4 - 0x13c8];

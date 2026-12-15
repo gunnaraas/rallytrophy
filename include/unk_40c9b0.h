@@ -10,7 +10,9 @@ struct StTexCache {                    // Stage+0xd4 (0x20 bytes)
     StTexCache();                      // 0x4aee00
     ~StTexCache();                     // 0x4aee20
     void SetDetail(int level);         // 0x4aeec0
-    BYTE d[0x20];
+    BYTE d[0x14];
+    int unk14;                         // 0x14: set to 1 by the Stage constructor
+    BYTE d2[0x08];
 };
 struct StModelCache {                  // Stage+0xf4 (0x3c bytes)
     StModelCache();                    // 0x4ade40

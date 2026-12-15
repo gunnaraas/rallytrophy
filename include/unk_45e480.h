@@ -71,6 +71,14 @@ struct EmptyInts8 {
     int second;
 };
 
+// The 0x18-byte member at Car+0x14e8 (empty ctor/dtor like EmptyBlock<0x18>); its last word is the stage.
+struct CarStageRef {
+    CarStageRef() {}
+    ~CarStageRef() {}
+    BYTE unk0[0x14];
+    int stage;                         // 0x14: Car+0x14fc
+};
+
 // A 12-byte record of the car (Car+0x1f24c, eight of them); Reset clears its first int.
 struct CarSlot12 {
     int flag;                          // 0x00
@@ -320,6 +328,25 @@ struct CarTrace {
 // ---------------------------------------------------------------------------------------------
 // CarObject
 // ---------------------------------------------------------------------------------------------
+// One suspension record of the car (Car+0xce8 + n*0x34, one per wheel): an EmptyBlock<0x34> with named fields. It stays
+// the EmptyBlock<0x34> instantiation (a separate struct type would give the constructor/destructor other symbols).
+template <>
+struct EmptyBlock<0x34> {
+    EmptyBlock() {}
+    ~EmptyBlock() {}
+    BYTE unk0[0xc];
+    float springConst;                 // 0x0c: frontConst/rearConst[setup[2]]
+    float bump;                        // 0x10: frontBump/rearBump[setup[2]]
+    float rebound;                     // 0x14: frontRebound/rearRebound[setup[2]]
+    float rest;                        // 0x18: frontRest/rearRest[setup[2]]
+    float suspMin;                     // 0x1c
+    float suspMax;                     // 0x20
+    BYTE unk24[0x2c - 0x24];
+    int dampMode;                      // 0x2c: frontBumperLength/rearBumperLength bits
+    float dampRate;                    // 0x30: frontBumperConst/rearBumperConst
+};
+typedef EmptyBlock<0x34> CarSpring;
+
 class CarObject {
 public:
     // Arguments (all but a are stored): a = shared cache block (Game+0x139404) or 0 = own caches,
@@ -359,7 +386,7 @@ public:
     BYTE unk14[0x24 - 0x14];
     PolyObject* body;                  // 0x24: CarBody (new 0x284, ctor 0x41bab0)
     Wheel wheel[4];                    // 0x28: state 0x00 (vector ctor 0x4c11f4, dtor callback 0x46c420), stride 0x330
-    EmptyBlock<0x34> spring[4];        // 0xce8: state 0x01, per-wheel geometry (Car+0xd00 + n*0x34)
+    CarSpring spring[4];               // 0xce8: state 0x01, per-wheel geometry (Car+0xd00 + n*0x34)
     Drivetrain drivetrain;             // 0xdb8: state 0x02 (0x1e8 bytes)
     CarModelCache* modelCache;         // 0xfa0: borrowed (Game+0x139424) or new 0x3c
     CarTextureCache* textureCache;     // 0xfa4: borrowed (arg a) or new 0x20
@@ -381,14 +408,82 @@ public:
     RawVec3 shadowTint;                // 0x109c
     float shadowAngle;                 // 0x10a8
     FlareParams flare[4];              // 0x10ac: front, rear, brake, reverse
-    BYTE unk10dc[0x1338 - 0x10dc];
+    float steeringSpeeds[2];              // 0x10dc
+    float steeringLimit;                  // 0x10e4
+    float steeringReduction;              // 0x10e8
+    float tireTurnAngleIn;                // 0x10ec
+    float tireTurnAngleOut;               // 0x10f0
+    float tireCenteringSpeed;             // 0x10f4
+    float tireWidth;                      // 0x10f8
+    float tireRadius;                     // 0x10fc
+    float tireMass;                       // 0x1100
+    float invTireMass;                    // 0x1104
+    RawVec3 brakeBalance;                 // 0x1108
+    float brakeTorque;                    // 0x1114
+    float handBrakeTorque;                // 0x1118
+    int unk111c;                          // 0x111c
+    float frontCamberAngle;               // 0x1120
+    float frontCamberTravelUp;            // 0x1124
+    float frontCamberTravelDown;          // 0x1128
+    float frontTireMomentOfInertia;       // 0x112c
+    float frontSuspMin;                   // 0x1130
+    float frontSuspMax;                   // 0x1134
+    float frontRest[5];                   // 0x1138
+    float frontConst[5];                  // 0x114c
+    float frontStatic[5];                 // 0x1160
+    float frontInvStatic[5];              // 0x1174
+    float frontInvTravel[5];              // 0x1188
+    float frontRollBar[5];                // 0x119c
+    float frontBumperLength;              // 0x11b0
+    float frontBumperConst;               // 0x11b4
+    float frontBump[5];                   // 0x11b8
+    float frontRebound[5];                // 0x11cc
+    int solidRearAxle;                    // 0x11e0
+    float rearCamberAngle;                // 0x11e4
+    float rearCamberTravelUp;             // 0x11e8
+    float rearCamberTravelDown;           // 0x11ec
+    float rearTireMomentOfInertia;        // 0x11f0
+    float rearSuspMin;                    // 0x11f4
+    float rearSuspMax;                    // 0x11f8
+    float rearRest[5];                    // 0x11fc
+    float rearConst[5];                   // 0x1210
+    float rearStatic[5];                  // 0x1224
+    float rearInvStatic[5];               // 0x1238
+    float rearInvTravel[5];               // 0x124c
+    float rearRollBar[5];                 // 0x1260
+    float rearBumperLength;               // 0x1274
+    float rearBumperConst;                // 0x1278
+    float rearBump[5];                    // 0x127c
+    float rearRebound[5];                 // 0x1290
+    int frontTraction;                    // 0x12a4
+    int rearTraction;                     // 0x12a8
+    float ffFrictionNominalLoad;          // 0x12ac
+    float ffFrictionOffset;               // 0x12b0
+    float ffCenteringNominalLoad;         // 0x12b4
+    float ffCenteringOffset;              // 0x12b8
+    RawVec3 hoodAxisA;                    // 0x12bc
+    RawVec3 hoodAxisB;                    // 0x12c8
+    RawVec3 trunkAxisA;                   // 0x12d4
+    RawVec3 trunkAxisB;                   // 0x12e0
+    BYTE unk12ec[0x12f4 - 0x12ec];
+    float hoodMaxAngle;                   // 0x12f4
+    float trunkMaxAngle;                  // 0x12f8
+    int numWipers;                        // 0x12fc
+    float wiperAnimSpeed;                 // 0x1300
+    float wiperRadius[2];                 // 0x1304
+    float wiper1Angle[2];                 // 0x130c
+    float wiper2Angle[2];                 // 0x1314
+    RawVec3 wiper1Pivot;                  // 0x131c
+    RawVec3 wiper2Pivot;                  // 0x1328
+    int skipInput;                        // 0x1334
     float unk1338;                     // 0x1338: cleared by ResetControls
     int unk133c;                       // 0x133c: cleared by ResetControls
     float unk1340;                     // 0x1340: cleared by ResetControls
     int unk1344;                       // 0x1344: cleared by ResetControls
     BYTE unk1348[0x134c - 0x1348];
     int unk134c;                       // 0x134c: cleared by ResetControls
-    BYTE unk1350[0x1354 - 0x1350];
+    BYTE unk1350;                      // 0x1350: cleared by the constructor
+    BYTE unk1351[0x1354 - 0x1351];
     int unk1354[8];                    // 0x1354: cleared by Reset
     int unk1374;                       // 0x1374: cleared by Reset
     int unk1378;                       // 0x1378: cleared by Reset
@@ -411,7 +506,7 @@ public:
     CarTrace vec1464;                  // 0x1464: state 0x14 (reserve(0x400)); +0x1494 = 0x11
     EmptyBlock<0x10> blk1498;          // 0x1498: state 0x15
     RawMatrix mat14a8;                 // 0x14a8: state 0x16
-    EmptyBlock<0x18> blk14e8;          // 0x14e8: state 0x17 (Car+0x14fc, the stage, lies in 0x14f0..0x1500)
+    CarStageRef blk14e8;               // 0x14e8: state 0x17 (Car+0x14fc, the stage, lies in 0x14f0..0x1500)
     RawMatrix mat1500[6];              // 0x1500: state 0x18
     RawMatrix tyreMat[30];             // 0x1680: state 0x19 (30 surfaces)
     BYTE unk1e00[4];
@@ -420,11 +515,13 @@ public:
     int wheelSurface[4];               // 0x1e44
     Vec3 hitPoint[4];                  // 0x1e54: state 0x1b
     Vec3 hitDepth[4];                  // 0x1e84: state 0x1c
-    BYTE unk1eb4[4];
+    int unk1eb4;                       // 0x1eb4: set to 1 by the constructor
     int damaged;                       // 0x1eb8
     int model;                         // 0x1ebc: arg c
     int slot;                          // 0x1ec0: arg f
-    BYTE unk1ec4[0x1ed0 - 0x1ec4];
+    int tractionMask;                  // 0x1ec4: bit1 front traction wheels, bit0 rear
+    int unk1ec8;                       // 0x1ec8
+    int unk1ecc;                       // 0x1ecc
     EmptyBlock<8> dashPos;             // 0x1ed0: state 0x1d (dashboard position x, y)
     BYTE unk1ed8[0x1f18 - 0x1ed8];
     PolyObject* shadow;                // 0x1f18: ShadowCaster (new 0x178, ctor 0x4ba5a0)
@@ -439,34 +536,39 @@ public:
     ModelObject* obj1ff0;              // 0x1ff0
     ModelObject* wipers;               // 0x1ff4
     OwnedSet* set1ff8;                 // 0x1ff8
-    BYTE unk1ffc[0x2004 - 0x1ffc];
+    int unk1ffc;                       // 0x1ffc
+    BYTE unk2000[0x2004 - 0x2000];
     ModelObject* obj2004;              // 0x2004
     ModelObject* obj2008;              // 0x2008
-    BYTE unk200c[4];
+    int unk200c;                       // 0x200c
     ModelObject* interiorLo;           // 0x2010
     ModelObject* interiorHi;           // 0x2014
     ModelObject* obj2018;              // 0x2018
     ModelObject* obj201c;              // 0x201c
-    BYTE unk2020[0x2028 - 0x2020];
+    int unk2020;                       // 0x2020
+    int unk2024;                       // 0x2024
     ModelObject* obj2028;              // 0x2028
     ModelObject* obj202c;              // 0x202c
     Vec3 vec2030;                      // 0x2030: state 0x22
     Vec3 vec203c;                      // 0x203c: state 0x23
-    BYTE unk2048[0x204c - 0x2048];
+    int unk2048;                       // 0x2048
     ModelObject* steeringLo;           // 0x204c
     ModelObject* steeringHi;           // 0x2050
     ModelObject* indicatorSpeed;       // 0x2054
     ModelObject* indicatorRpm;         // 0x2058
     Vec3 vec205c;                      // 0x205c: state 0x24
     Vec3 vec2068;                      // 0x2068: state 0x25
-    BYTE unk2074[0x2080 - 0x2074];
+    int unk2074;                       // 0x2074
+    int unk2078;                       // 0x2078
+    int unk207c;                       // 0x207c
     OwnedSet* set2080;                 // 0x2080
     OwnedSet* set2084;                 // 0x2084
     OwnedSet* set2088;                 // 0x2088
     OwnedSet* set208c;                 // 0x208c
     OwnedSet* set2090;                 // 0x2090
     OwnedSet* set2094;                 // 0x2094
-    BYTE unk2098[0x20ac - 0x2098];
+    BYTE unk2098[0x20a8 - 0x2098];
+    int unk20a8;                       // 0x20a8
     Vec3 vec20ac;                      // 0x20ac: states 0x26..0x2a
     Vec3 vec20b8;                      // 0x20b8
     Vec3 vec20c4;                      // 0x20c4
@@ -529,7 +631,11 @@ public:
     float throttleRpm;                 // 0x1c714
     Vec3 engineLoc;                    // 0x1c718: state 0x45
     Vec3 exhaustLoc;                   // 0x1c724: state 0x46
-    BYTE unk1c730[0x1c75c - 0x1c730];
+    int unk1c730;                      // 0x1c730: cleared by the constructor
+    int unk1c734;                      // 0x1c734
+    BYTE unk1c738[4];
+    int unk1c73c[4];                   // 0x1c73c: cleared by the constructor (loop)
+    int unk1c74c[4];                   // 0x1c74c
     CarSnapshot snapshot[3];           // 0x1c75c: state 0x47
     BYTE unk1c900[0x1c908 - 0x1c900];
     int messageId;                     // 0x1c908
@@ -544,7 +650,9 @@ public:
     BYTE unk1f140[0x1f144 - 0x1f140];
     int unk1f144;                      // 0x1f144: cleared by Reset
     int unk1f148;                      // 0x1f148: cleared by Reset
-    BYTE unk1f14c[0x1f160 - 0x1f14c];
+    BYTE unk1f14c[0x1f158 - 0x1f14c];
+    BYTE unk1f158;                     // 0x1f158: cleared by the constructor
+    BYTE unk1f159[0x1f160 - 0x1f159];
     CarEventQueue queue;               // 0x1f160: state 0x49 (dtor 0x4649f0)
     BYTE unk1f208[0x1f24c - 0x1f208];
     CarSlot12 slot12[8];               // 0x1f24c: first int cleared by Reset
@@ -612,6 +720,16 @@ typedef char CarObject_snapshot_check[CAROBJECT_OFFSET(snapshot) == 0x1c75c ? 1 
 typedef char CarObject_history_check[CAROBJECT_OFFSET(history) == 0x1c914 ? 1 : -1];
 typedef char CarObject_queue_check[CAROBJECT_OFFSET(queue) == 0x1f160 ? 1 : -1];
 typedef char CarObject_vec1f300_check[CAROBJECT_OFFSET(vec1f300) == 0x1f300 ? 1 : -1];
+typedef char CarObject_tireWidth_check[CAROBJECT_OFFSET(tireWidth) == 0x10f8 ? 1 : -1];
+typedef char CarObject_frontBump_check[CAROBJECT_OFFSET(frontBump) == 0x11b8 && CAROBJECT_OFFSET(rearRebound) == 0x1290 ? 1 : -1];
+typedef char CarObject_ffOffset_check[CAROBJECT_OFFSET(ffCenteringOffset) == 0x12b8 && CAROBJECT_OFFSET(wiper2Pivot) == 0x1328 ? 1 : -1];
+typedef char CarObject_skipInput_check[CAROBJECT_OFFSET(skipInput) == 0x1334 && CAROBJECT_OFFSET(unk1338) == 0x1338 ? 1 : -1];
+typedef char CarObject_tractionMask_check[CAROBJECT_OFFSET(tractionMask) == 0x1ec4 && CAROBJECT_OFFSET(unk1ecc) == 0x1ecc ? 1 : -1];
+typedef char CarObject_unk1c73c_check[CAROBJECT_OFFSET(unk1c73c) == 0x1c73c && CAROBJECT_OFFSET(unk1c74c) == 0x1c74c ? 1 : -1];
+typedef char CarObject_unk2074_check[CAROBJECT_OFFSET(unk2074) == 0x2074 && CAROBJECT_OFFSET(unk20a8) == 0x20a8 && CAROBJECT_OFFSET(unk2048) == 0x2048 ? 1 : -1];
+typedef char CarObject_unk1f158_check[CAROBJECT_OFFSET(unk1f158) == 0x1f158 && CAROBJECT_OFFSET(unk1ffc) == 0x1ffc && CAROBJECT_OFFSET(unk200c) == 0x200c ? 1 : -1];
+typedef char CarObject_stage_check[CAROBJECT_OFFSET(blk14e8) + 0x14 == 0x14fc && CAROBJECT_OFFSET(unk1eb4) == 0x1eb4 ? 1 : -1];
+typedef char CarSpring_size_check[sizeof(CarSpring) == 0x34 ? 1 : -1];
 typedef char CarEventQueue_size_check[sizeof(CarEventQueue) == 0xa8 ? 1 : -1];
 typedef char LightRec_size_check[sizeof(LightRec) == 0x1c ? 1 : -1];
 typedef char CarLamp_size_check[sizeof(CarLamp) == 0x10 ? 1 : -1];

@@ -316,14 +316,14 @@ static inline void Set3f(float* d, float a, float b, float c) { d[0] = a; d[1] =
 static inline void Set4f(float* d, float a, float b, float c, float e) { d[0] = a; d[1] = b; d[2] = c; d[3] = e; }
 // The float at +0xc of spring block k (Car+0xcf4 + k*0x34). An indexed element store: VC6 then reloads setup[2]
 // after each one, as the original does.
-static inline void SetSpringC(EmptyBlock<0x34>* spring, int k, float v) { *(float*)(spring[k].data + 0xc) = v; }
+static inline void SetSpringC(CarSpring* spring, int k, float v) { spring[k].springConst = v; }
 // A store through a wheel reference: VC6 keeps the later `|=` on the flags word as a read-modify-write.
 static inline void SetTouching(Wheel& w) { w.touching = 1; }
 // The damper mode and rate of one spring block (+0x2c, +0x30).
-static inline void SetSpringDamp(EmptyBlock<0x34>* spring, int mode, float rate)
+static inline void SetSpringDamp(CarSpring* spring, int mode, float rate)
 {
-    *(int*)(spring->data + 0x2c) = mode;
-    *(float*)(spring->data + 0x30) = rate;
+    spring->dampMode = mode;
+    spring->dampRate = rate;
 }
 // The name string of a scene object (std::string::assign(const char*) expanded inline, _Grow out of line): the
 // original keeps the buffer pointer from before the copy for the terminator.
@@ -399,129 +399,129 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     textureCache->SetDetail(detail);
     kind = d;
     arg1bcec = e;
-    CF(BYTE, 0x1f158) = 0;
-    CF(BYTE, 0x1350) = 0;
-    CF(int, 0x1c298) = 0;
-    CF(int, 0x1c29c) = 0;
-    CF(int, 0x1c2a0) = 0;
-    CF(int, 0x1c2a4) = 0;
-    CF(int, 0x1c2a8) = 0;
-    CF(int, 0x1c2ac) = 0;
-    CF(int, 0x1c2b0) = 0;
-    CF(int, 0x1f2ac) = 0;
+    unk1f158 = 0;
+    unk1350 = 0;
+    crashSample[0] = 0;
+    crashSample[1] = 0;
+    crashSample[2] = 0;
+    crashSample[3] = 0;
+    crashSample[4] = 0;
+    crashSample[5] = 0;
+    crashSample[6] = 0;
+    unk1f2ac = 0;
     for (i = 0; i < 8; i++) {
-        CF(int, 0x1f24c + i * 12) = 0;
+        slot12[i].flag = 0;
     }
-    CF(int, 0x8) = 2;
-    CF(int, 0x1c730) = 0;
-    CF(int, 0x1c734) = 0;
+    setup[2] = 2;
+    unk1c730 = 0;
+    unk1c734 = 0;
     for (i = 0; i < 4; i++) {
-        CF(int, 0x1c73c + i * 4) = 0;
+        unk1c73c[i] = 0;
     }
     DEBUG_LOG("hood/trunk settings");
-    CF(float, 0x1f84) = 1.0f;
-    CF(float, 0x1f70) = 1.0f;
-    CF(float, 0x1fac) = 1.0f;
-    CF(float, 0x1f98) = 1.0f;
-    CF(float, 0x1fc4) = 1.0f;
-    CF(float, 0x1fb0) = 1.0f;
-    CF(int, 0x1f78) = 0;
-    CF(int, 0x1f74) = 0;
-    CF(int, 0x1f80) = 0;
-    CF(float, 0x1fec) = 1.0f;
-    CF(float, 0x1fd8) = 1.0f;
-    CF(int, 0x1f94) = 0;
-    CF(int, 0x1fb8) = 0;
-    CF(int, 0x1fb4) = 0;
-    CF(int, 0x1fc0) = 0;
-    CF(int, 0x1f7c) = 0;
-    CF(int, 0x1f8c) = 0;
-    CF(int, 0x1f88) = 0;
-    CF(int, 0x1f9c) = 0;
-    CF(int, 0x1f90) = 0;
-    CF(int, 0x1fa8) = 0;
-    CF(int, 0x1fa4) = 0;
-    CF(int, 0x1fa0) = 0;
-    CF(int, 0x1fd4) = 0;
-    CF(float, 0x1f30) = 250.0f;
-    CF(float, 0x1f34) = 3.5f;
-    CF(float, 0x1f38) = 0.100000001f;
-    CF(int, 0x1f40) = 0;
-    CF(float, 0x1f44) = 0.5f;
-    CF(int, 0x1c758) = 0;
-    CF(int, 0x1c750) = 0;
-    CF(int, 0x1c74c) = 0;
-    CF(int, 0x1c754) = 0;
-    CF(int, 0x1f68) = 0;
-    CF(int, 0x1f6c) = 0;
-    CF(int, 0x1fbc) = 0;
-    CF(int, 0x1fcc) = 0;
-    CF(int, 0x1fc8) = 0;
-    CF(int, 0x1fdc) = 0;
-    CF(int, 0x1fd0) = 0;
-    CF(int, 0x1fe8) = 0;
-    CF(int, 0x1fe4) = 0;
-    CF(int, 0x1fe0) = 0;
-    CF(float, 0x1f4c) = 250.0f;
-    CF(float, 0x1f50) = 3.5f;
-    CF(float, 0x1f54) = 0.100000001f;
-    CF(int, 0x1f5c) = 0;
-    CF(float, 0x1f60) = 0.5f;
-    CF(int, 0x14fc) = 0;
-    CF(int, 0x1ff4) = 0;
-    CF(int, 0x1ff8) = 0;
-    CF(int, 0x1ffc) = 0;
-    CF(int, 0x2004) = 0;
-    CF(int, 0x2008) = 0;
-    CF(int, 0x20e8) = 0;
-    CF(int, 0x24) = 0;
-    CF(int, 0x1f18) = 0;
-    CF(int, 0x1bd30) = 0;
-    CF(int, 0x1bd34) = 0;
-    CF(int, 0x1f2c) = 0;
-    CF(int, 0x1ff0) = 0;
-    CF(int, 0x2018) = 0;
-    CF(int, 0x201c) = 0;
-    CF(int, 0x2020) = 0;
-    CF(int, 0x2024) = 0;
-    CF(int, 0x2028) = 0;
-    CF(int, 0x202c) = 0;
-    CF(int, 0x2048) = 0;
-    CF(int, 0x200c) = 0;
-    CF(int, 0x20cc) = 0;
-    CF(int, 0x20c8) = 0;
-    CF(int, 0x20c4) = 0;
-    CF(int, 0x20d8) = 0;
-    CF(int, 0x20d4) = 0;
-    CF(int, 0x20d0) = 0;
-    CF(int, 0x20b4) = 0;
-    CF(int, 0x20b0) = 0;
-    CF(int, 0x20ac) = 0;
-    CF(int, 0x2058) = 0;
-    CF(int, 0x2054) = 0;
-    CF(int, 0x2074) = 0;
-    CF(int, 0x2078) = 0;
-    CF(int, 0x207c) = 0;
-    CF(int, 0x2080) = 0;
-    CF(int, 0x2084) = 0;
-    CF(int, 0x2088) = 0;
-    CF(int, 0x208c) = 0;
-    CF(int, 0x2090) = 0;
-    CF(int, 0x2094) = 0;
-    CF(int, 0x20c0) = 0;
-    CF(int, 0x20bc) = 0;
-    CF(int, 0x20b8) = 0;
-    CF(int, 0x20a8) = 0;
-    CF(int, 0x2010) = 0;
-    CF(int, 0x204c) = 0;
-    CF(int, 0x2014) = 0;
-    CF(int, 0x2050) = 0;
-    CF(int, 0x1ec8) = 0;
-    CF(int, 0x1ecc) = 0;
-    CF(int, 0x1eb4) = 1;
-    CF(int, 0x20ec) = 0;
-    CF(int, 0x1becc) = 0;
-    CF(int, 0x1bce4) = 0;
+    hoodMatrix.m[5] = 1.0f;
+    hoodMatrix.m[0] = 1.0f;
+    hoodMatrix.m[15] = 1.0f;
+    hoodMatrix.m[10] = 1.0f;
+    trunkMatrix.m[5] = 1.0f;
+    trunkMatrix.m[0] = 1.0f;
+    hoodMatrix.m[2] = 0;
+    hoodMatrix.m[1] = 0;
+    hoodMatrix.m[4] = 0;
+    trunkMatrix.m[15] = 1.0f;
+    trunkMatrix.m[10] = 1.0f;
+    hoodMatrix.m[9] = 0;
+    trunkMatrix.m[2] = 0;
+    trunkMatrix.m[1] = 0;
+    trunkMatrix.m[4] = 0;
+    hoodMatrix.m[3] = 0;
+    hoodMatrix.m[7] = 0;
+    hoodMatrix.m[6] = 0;
+    hoodMatrix.m[11] = 0;
+    hoodMatrix.m[8] = 0;
+    hoodMatrix.m[14] = 0;
+    hoodMatrix.m[13] = 0;
+    hoodMatrix.m[12] = 0;
+    trunkMatrix.m[9] = 0;
+    follower0.stiffness = 250.0f;
+    follower0.damping = 3.5f;
+    follower0.rest = 0.100000001f;
+    follower0.lower = 0;
+    follower0.upper = 0.5f;
+    unk1c74c[3] = 0;
+    unk1c74c[1] = 0;
+    unk1c74c[0] = 0;
+    unk1c74c[2] = 0;
+    hoodCrash = 0;
+    trunkCrash = 0;
+    trunkMatrix.m[3] = 0;
+    trunkMatrix.m[7] = 0;
+    trunkMatrix.m[6] = 0;
+    trunkMatrix.m[11] = 0;
+    trunkMatrix.m[8] = 0;
+    trunkMatrix.m[14] = 0;
+    trunkMatrix.m[13] = 0;
+    trunkMatrix.m[12] = 0;
+    follower1.stiffness = 250.0f;
+    follower1.damping = 3.5f;
+    follower1.rest = 0.100000001f;
+    follower1.lower = 0;
+    follower1.upper = 0.5f;
+    blk14e8.stage = 0;
+    wipers = 0;
+    set1ff8 = 0;
+    unk1ffc = 0;
+    obj2004 = 0;
+    obj2008 = 0;
+    exhaustFlag = 0;
+    body = 0;
+    shadow = 0;
+    marker = 0;
+    window[0] = 0;
+    obj1f2c = 0;
+    obj1ff0 = 0;
+    obj2018 = 0;
+    obj201c = 0;
+    unk2020 = 0;
+    unk2024 = 0;
+    obj2028 = 0;
+    obj202c = 0;
+    unk2048 = 0;
+    unk200c = 0;
+    vec20c4.z = 0;
+    vec20c4.y = 0;
+    vec20c4.x = 0;
+    vec20d0.z = 0;
+    vec20d0.y = 0;
+    vec20d0.x = 0;
+    vec20ac.z = 0;
+    vec20ac.y = 0;
+    vec20ac.x = 0;
+    indicatorRpm = 0;
+    indicatorSpeed = 0;
+    unk2074 = 0;
+    unk2078 = 0;
+    unk207c = 0;
+    set2080 = 0;
+    set2084 = 0;
+    set2088 = 0;
+    set208c = 0;
+    set2090 = 0;
+    set2094 = 0;
+    vec20b8.z = 0;
+    vec20b8.y = 0;
+    vec20b8.x = 0;
+    unk20a8 = 0;
+    interiorLo = 0;
+    steeringLo = 0;
+    interiorHi = 0;
+    steeringHi = 0;
+    unk1ec8 = 0;
+    unk1ecc = 0;
+    unk1eb4 = 1;
+    reflection = 0;
+    player = 0;
+    obj1bce4 = 0;
     for (i = 0; i < 4; i++) {
         shadowTyre[i] = 0;
     }
@@ -729,14 +729,14 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     if (row->noLod != row->unk7 && bodyLod) {
         obj1ff0 = new ModelObject(bodyLod);
     }
-    BodyObject* bo = new BodyObject(bodyPart, CF(int, 0x1034), &bodyVecA, &bodyVecB);
+    BodyObject* bo = new BodyObject(bodyPart, *(int*)&bodyParam, &bodyVecA, &bodyVecB);
     body = bo;
     ((ObjectName*)((BYTE*)bo + 0x114))->Assign("Rigidbody of the car");
     {
         for (i = 0; i < 4; i++) {
             ModelFilePart* t = tyre[i];
             SnapMesh* mesh = t->meshes.At(0);
-            float* sp = (float*)spring[i].data;
+            float* sp = (float*)spring[i].unk0;
             sp[0] = t->pivot[0];
             sp[1] = t->pivot[1];
             sp[2] = t->pivot[2];
@@ -779,7 +779,7 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     }
     drivetrain.car = (DriveCar*)this;
     for (i = 0; i < 4; i++) {
-        float radius = CF(float, 0x10fc);
+        float radius = tireRadius;
         wheel[i].unk264 = radius;
         wheel[i].unk26c = 1.0f / radius;
         float k = 1.0f / (radius * 3.14159274f);
@@ -787,58 +787,60 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
         wheel[i].unk2ec = k * 10.0f;
         wheel[i].car = (Car*)this;
         wheel[i].side = i;
-        *(int*)&wheel[i].unk278 = CF(int, 0x1100);
-        float frontC = CF(float, 0x12ac);
+        *(int*)&wheel[i].unk278 = *(int*)&tireMass;
+        float frontC = ffFrictionNominalLoad;
         wheel[i].unk318 = 1.0f / frontC;
-        *(int*)&wheel[i].unk320 = CF(int, 0x12b0);
-        float rearC = CF(float, 0x12b4);
+        *(int*)&wheel[i].unk320 = *(int*)&ffFrictionOffset;
+        float rearC = ffCenteringNominalLoad;
         wheel[i].unk31c = 1.0f / rearC;
-        *(int*)&wheel[i].unk324 = CF(int, 0x12b8);
+        *(int*)&wheel[i].unk324 = *(int*)&ffCenteringOffset;
     }
-    CF(int, 0x1ec4) = 0;
-    if (CF(int, 0x12a4)) {
+    tractionMask = 0;
+    if (frontTraction) {
         SetTouching(wheel[0]);
         SetTouching(wheel[1]);
-        CF(int, 0x1ec4) |= 2;
+        tractionMask |= 2;
     }
-    if (CF(int, 0x12a8)) {
+    if (rearTraction) {
         SetTouching(wheel[3]);
         SetTouching(wheel[2]);
-        CF(int, 0x1ec4) |= 1;
+        tractionMask |= 1;
     }
-    float in1 = CF(float, 0x112c);
+    float in1 = frontTireMomentOfInertia;
     wheel[0].inertia = in1;
     wheel[0].unk274 = 1.0f / in1;
-    float in2 = CF(float, 0x112c);
+    float in2 = frontTireMomentOfInertia;
     wheel[1].inertia = in2;
     wheel[1].unk274 = 1.0f / in2;
-    float in3 = CF(float, 0x11f0);
+    float in3 = rearTireMomentOfInertia;
     wheel[3].inertia = in3;
     wheel[3].unk274 = 1.0f / in3;
-    float in4 = CF(float, 0x11f0);
+    float in4 = rearTireMomentOfInertia;
     wheel[2].inertia = in4;
     wheel[2].unk274 = 1.0f / in4;
-    Set2f(&CF(float, 0xcf8), CF(float, 0x11b8 + setup[2] * 4), CF(float, 0x11cc + setup[2] * 4));
-    Set2f(&CF(float, 0xd2c), CF(float, 0x11b8 + setup[2] * 4), CF(float, 0x11cc + setup[2] * 4));
-    Set2f(&CF(float, 0xd94), CF(float, 0x127c + setup[2] * 4), CF(float, 0x1290 + setup[2] * 4));
-    Set2f(&CF(float, 0xd60), CF(float, 0x127c + setup[2] * 4), CF(float, 0x1290 + setup[2] * 4));
-    SetSpringC(spring, 0, CF(float, 0x114c + setup[2] * 4));
-    SetSpringC(spring, 1, CF(float, 0x114c + setup[2] * 4));
-    SetSpringC(spring, 3, CF(float, 0x1210 + setup[2] * 4));
-    SetSpringC(spring, 2, CF(float, 0x1210 + setup[2] * 4));
+    // Iteration 192: the CF() reads below (bump/rebound sources, damper pairs 0, 2, 3) stay raw: typing them moves the
+    // constructor from 8622 to 8629/8623 differing bytes (VC6 reschedules the copies); the same members are named in the header.
+    Set2f(&spring[0].bump, CF(float, 0x11b8 + setup[2] * 4), CF(float, 0x11cc + setup[2] * 4));
+    Set2f(&spring[1].bump, CF(float, 0x11b8 + setup[2] * 4), CF(float, 0x11cc + setup[2] * 4));
+    Set2f(&spring[3].bump, CF(float, 0x127c + setup[2] * 4), CF(float, 0x1290 + setup[2] * 4));
+    Set2f(&spring[2].bump, CF(float, 0x127c + setup[2] * 4), CF(float, 0x1290 + setup[2] * 4));
+    SetSpringC(spring, 0, frontConst[setup[2]]);
+    SetSpringC(spring, 1, frontConst[setup[2]]);
+    SetSpringC(spring, 3, rearConst[setup[2]]);
+    SetSpringC(spring, 2, rearConst[setup[2]]);
     int level = setup[2];
-    Set3f(&CF(float, 0xd00), CF(float, 0x1138 + level * 4), CF(float, 0x1130), CF(float, 0x1134));
-    Set3f(&CF(float, 0xd34), CF(float, 0x1138 + level * 4), CF(float, 0x1130), CF(float, 0x1134));
-    Set3f(&CF(float, 0xd9c), CF(float, 0x11fc + level * 4), CF(float, 0x11f4), CF(float, 0x11f8));
-    Set3f(&CF(float, 0xd68), CF(float, 0x11fc + level * 4), CF(float, 0x11f4), CF(float, 0x11f8));
+    Set3f(&spring[0].rest, frontRest[level], frontSuspMin, frontSuspMax);
+    Set3f(&spring[1].rest, frontRest[level], frontSuspMin, frontSuspMax);
+    Set3f(&spring[3].rest, rearRest[level], rearSuspMin, rearSuspMax);
+    Set3f(&spring[2].rest, rearRest[level], rearSuspMin, rearSuspMax);
     SetSpringDamp(&spring[0], CF(int, 0x11b0), CF(float, 0x11b4));
-    SetSpringDamp(&spring[1], CF(int, 0x11b0), CF(float, 0x11b4));
+    SetSpringDamp(&spring[1], *(int*)&frontBumperLength, frontBumperConst);
     SetSpringDamp(&spring[3], CF(int, 0x1274), CF(float, 0x1278));
     SetSpringDamp(&spring[2], CF(int, 0x1274), CF(float, 0x1278));
     char driverDir[22] = "data/drivers/driver1/";
     vec20c4.x = vec20c4.y = vec20c4.z = 0;
     vec20d0.x = vec20d0.y = vec20d0.z = 0;
-    driverDir[19] = (char)(CF(BYTE, 0x1030) + '0');
+    driverDir[19] = (char)(driverType + '0');
     vec2030.x = vec2030.y = vec2030.z = 0;
     vec203c.x = vec203c.y = vec203c.z = 0;
     if (row->hasInterior || (flags & 1)) {
@@ -919,15 +921,15 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
         reflection = (PolyObject*)ro;
         ro->Create(DAT_0056b0ac, row->shadowSize);
     }
-    float skidWidth = CF(float, 0x10f8);
+    float skidWidth = tireWidth;
     for (i = 0; i < 4; i++) {
         skid[i].unk144 = skidWidth;
         skid[i].width = skidWidth * 0.5f;
     }
-    int lampA = CF(int, 0x1088);
-    int lampOpacity = CF(int, 0x108c);
-    int lampB = CF(int, 0x1088);
-    int v14 = FloatToInt(CF(float, 0x108c) * 256.0f);
+    int lampA = *(int*)&alphaA;
+    int lampOpacity = *(int*)&alphaB;
+    int lampB = *(int*)&alphaA;
+    int v14 = FloatToInt(alphaB * 256.0f);
     int a18, i54, c1c = 0;
     int t1, t2;
     switch (kind) {
@@ -940,7 +942,7 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
         } else {
             i54 = 2;
             t1 = 4;
-            lampOpacity = CF(int, 0x1088);
+            lampOpacity = *(int*)&alphaA;
         }
         t2 = DAT_0056b0ac->vf76(0xb) ? 0xb : 0xc;
         break;
@@ -953,7 +955,7 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
         } else {
             i54 = 7;
             t1 = 9;
-            lampOpacity = CF(int, 0x1088);
+            lampOpacity = *(int*)&alphaA;
         }
         c1c = 0x100;
         t2 = DAT_0056b0ac->vf76(0xd) ? 0xd : 0xe;
@@ -967,7 +969,7 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     }
     window[1] = t1;
     window[2] = t2;
-    int w = FloatToInt(CF(float, 0x1088) * 256.0f);
+    int w = FloatToInt(alphaA * 256.0f);
     if (w > 255) {
         w = 255;
     }
@@ -989,8 +991,8 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     if (!(flags & 1) && DAT_004fb0f8[model].kind == 2 && DAT_00501428 == 2) {
         nightCar = true;
     }
-    if (CF(int, 0x1bcf8)) {
-        *(int*)(CF(int, 0x1bcf8) + 0x60) = v14;
+    if (lamp0.on) {
+        *(int*)(lamp0.on + 0x60) = v14;
     }
 
     // ---- phase I: the materials of the model ----
@@ -1014,8 +1016,8 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
             m->flags = fl | c1c;
             MaterialSprite* ms = it.Data();
             m->b87 = w;
-            CF(int, 0x1be2c) = (int)ms;
-            CF(int, 0x1be30) = *(int*)ms;
+            lightBrake[0].unkc = (int)ms;
+            lightBrake[0].unk10 = *(int*)ms;
             GlowObject* go = new GlowObject(body, ms, DAT_004e1c38);
             glow[0] = (ModelObject*)go;
             ((CarString*)((BYTE*)go + 0x114))->AssignInline("rearlights left");
@@ -1028,8 +1030,8 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
             m->flags = fl | c1c;
             MaterialSprite* ms = it.Data();
             m->b87 = w;
-            CF(int, 0x1be48) = (int)ms;
-            CF(int, 0x1be4c) = *(int*)ms;
+            lightBrake[1].unkc = (int)ms;
+            lightBrake[1].unk10 = *(int*)ms;
             GlowObject* go = new GlowObject(body, ms, DAT_004e1c38);
             glow[1] = (ModelObject*)go;
             ***(int***)((BYTE*)((NamedObject*)go)->meshes.At(0) + 0x34) = (int)sprite1be90;
@@ -1041,8 +1043,8 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
             m->flags = fl | c1c;
             MaterialSprite* ms = it.Data();
             m->b87 = w;
-            CF(int, 0x1bd4c) = (int)ms;
-            CF(int, 0x1bd50) = *(int*)ms;
+            lightFrontLeft[0].unkc = (int)ms;
+            lightFrontLeft[0].unk10 = *(int*)ms;
             GlowObject* go = new GlowObject(body, ms, DAT_004e1c38);
             glow[2] = (ModelObject*)go;
             ***(int***)((BYTE*)((NamedObject*)go)->meshes.At(0) + 0x34) = (int)sprite1be90;
@@ -1054,8 +1056,8 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
             m->flags = fl | c1c;
             MaterialSprite* ms = it.Data();
             m->b87 = w;
-            CF(int, 0x1bda0) = (int)ms;
-            CF(int, 0x1bda4) = *(int*)ms;
+            lightFrontRight[0].unkc = (int)ms;
+            lightFrontRight[0].unk10 = *(int*)ms;
             GlowObject* go = new GlowObject(body, ms, DAT_004e1c38);
             glow[5] = (ModelObject*)go;
             ***(int***)((BYTE*)((NamedObject*)go)->meshes.At(0) + 0x34) = (int)sprite1be90;

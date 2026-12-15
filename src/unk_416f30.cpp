@@ -15,7 +15,6 @@
 #include "unk_417540.h"
 #include "x87_cross.h"
 
-#define AT_(T, off) (*(T*)((char*)this + (off)))
 extern int DAT_00501454, DAT_00501458, DAT_0050131c;
 extern char DAT_005084f4[];            // _itoa scratch buffer (stage number; only PropStage::Load uses it)
 // Opaque stage-side helpers (not yet typed): checkpoint lookup 0x414dc0, ModelFile 0x4af950/0x4afe20,
@@ -114,10 +113,32 @@ struct V24 {
     unsigned int size() const { return (first == 0 ? 0 : (unsigned int)(last - first)); }
 };
 
-#define F(o, t) (*(t*)((BYTE*)this + (o)))
-#define DIR (*(AVec*)((BYTE*)this + 0x1390))
-#define POS (*(AVec*)((BYTE*)this + 0x1378))
-#define REC(i) ((float*)(F(0x13ac, int) + (i) * 0x24))
+// Typed view of the Stage words the animal update touches (Stage itself is the partial class of unk_481390.h here).
+union AnimWord { int i; float f; };       // zeroed as int, accumulated as float
+struct AnimHist { unsigned int idx; int time; };
+struct AnimStageView {
+    BYTE pad0[0x234];
+    float speedA, speedB, phaseScale, radius, fade, limScale;   // 0x234..0x248
+    BYTE pad1[0x136c - 0x24c];
+    int cur;                              // 0x136c: current record index or -1
+    int ms;                               // 0x1370
+    int active;                           // 0x1374
+    AVec pos;                             // 0x1378
+    AVec vec1384;                         // 0x1384
+    AVec dir;                             // 0x1390
+    AnimWord w139c, w13a0;                // 0x139c, 0x13a0
+    AnimalPart* animal;                   // 0x13a4
+    V24 recs;                             // 0x13a8: path records
+    AnimTrace trace;                      // 0x13b8
+    int mode;                             // 0x13ec
+    int histCount;                        // 0x13f0
+    int histCursor;                       // 0x13f4
+    AnimHist hist[64];                    // 0x13f8
+};
+#define SV ((AnimStageView*)this)
+#define DIR (SV->dir)
+#define POS (SV->pos)
+#define REC(i) ((float*)((int)SV->recs.first + (i) * 0x24))
 
 // Path strings of PropStage::Load: assign (0x4024f0) and append (0x403ba0) out of line, destructor 0x430720.
 struct PropPath {
@@ -150,11 +171,11 @@ extern float DAT_004e138c;                                                    //
 // Loads data/stage<N>.apf props, then models/animal_run.bmf.
 void PropStage::Load()
 {
-    AT_(void*, 0x13a4) = 0;
+    animal = 0;
     if (DAT_00501454 == 0 && DAT_00501458 == 0 && DAT_0050131c != 0) {
-        PropPath path(AT_(std::string, 8));
+        PropPath path(name);
         path += "data/stage";
-        path += _itoa(AT_(int, 4), DAT_005084f4, 10);
+        path += _itoa(stageCount, DAT_005084f4, 10);
         path += ".apf";
         if (!File::Exists(path.c_str()))
             return;
@@ -190,13 +211,13 @@ void PropStage::Load()
                 }
             }
             f.Close();
-            PropPath model(AT_(std::string, 8));
+            PropPath model(name);
             model += "models/animal_run.bmf";
-            PropPath tex(AT_(std::string, 8));
+            PropPath tex(name);
             tex += "textures/";
-            ModelBlob m(model.c_str(), tex.c_str(), &AT_(BYTE, 0xd4), &AT_(BYTE, 0x98), 0);
+            ModelBlob m(model.c_str(), tex.c_str(), texCache, list98, 0);
             AnimalObj* a = new AnimalObj;
-            AT_(AnimalObj*, 0x13a4) = a;
+            animal = a;
             a->Init(&m);
             for (int k = 0; k < m.objects.Size(); k++) {
                 PropVirt* o = m.objects.first[k];
@@ -270,32 +291,32 @@ void Stage::FUN_00417540(Player* player, int time, int dt)
     float f4;
     float f5;
 
-    if (F(0x136c, int) == -1) {
+    if (SV->cur == -1) {
         unsigned int i = 0;
         int local30 = 0;
-        if (F(0x13ec, int) == 2) {
-            if (F(0x13f0, int) <= 0) goto tail;
-            if (!(F(0x13f4, int) < F(0x13f0, int))) F(0x13f4, int) = 0;
-            int k = F(0x13f4, int);
-            int tk = F(0x13fc + k * 8, int);
+        if (SV->mode == 2) {
+            if (SV->histCount <= 0) goto tail;
+            if (!(SV->histCursor < SV->histCount)) SV->histCursor = 0;
+            int k = SV->histCursor;
+            int tk = SV->hist[k].time;
             if (time + dt <= tk) goto tail;
-            idx = F(0x13f8 + k * 8, unsigned int);
+            idx = SV->hist[k].idx;
             float* r0 = REC(idx);
             if (*(int*)&r0[8] == 0) goto tail;
             local30 = (time - tk) + dt;
-            F(0x13f4, int) = k + 1;
+            SV->histCursor = k + 1;
         } else {
             float px = *(float*)(*(int*)(car + 0x24) + 0x14);
             float pz = *(float*)(*(int*)(car + 0x24) + 0x1c);
-            float r2 = F(0x240, float) * F(0x240, float);
+            float r2 = SV->radius * SV->radius;
             float best = r2; best *= DAT_004e1330;
-            float dd = F(0x240, float) - F(0x244, float);
+            float dd = SV->radius - SV->fade;
             float inner = dd * dd;
             int off = 0;
             V24& vec = *(V24*)((BYTE*)this + 0x13a8);
             for (; i < vec.size(); i++, off += 0x24) {
-                if (*(int*)(F(0x13ac, int) + 0x20 + off) != 0) {
-                    float* p = (float*)(F(0x13ac, int) + off);
+                if (*(int*)((int)SV->recs.first + 0x20 + off) != 0) {
+                    float* p = (float*)((int)SV->recs.first + off);
                     float dx = p[0] - px;
                     float pz2; *(int*)&pz2 = *(int*)&p[2];
                     float dz = pz2 - pz;
@@ -309,39 +330,39 @@ void Stage::FUN_00417540(Player* player, int time, int dt)
         }        if (idx != 0xffffffff) {
             r = REC(idx);
             r[8] = 0.0f;
-            if (F(0x13ec, int) != 2) {
-                int lim = RoundF(F(0x248, float) * DAT_004e1404);
+            if (SV->mode != 2) {
+                int lim = RoundF(SV->limScale * DAT_004e1404);
                 if ((rand() & 0x3ff) > lim) goto tail;
             }
-            F(0x1378, float) = r[0];
-            F(0x1380, float) = r[2];
-            F(0x1370, int) = local30;
-            F(0x137c, float) = r[1];
+            SV->pos.x = r[0];
+            SV->pos.z = r[2];
+            SV->ms = local30;
+            SV->pos.y = r[1];
             float up[3] = { 0.0f, 1.0f, 0.0f };
-            F(0x1394, int) = 0;
+            *(int*)&SV->dir.y = 0;
             *(AnimVec*)&DIR = *(AVec*)&r[3];
             DIR -= *(AVec*)&r[0];
-            F(0x139c, int) = 0;
-            F(0x13a0, int) = 0;
-            F(0x136c, unsigned int) = idx;
-            F(0x1374, int) = 1;
+            SV->w139c.i = 0;
+            SV->w13a0.i = 0;
+            *(unsigned int*)&SV->cur = idx;
+            SV->active = 1;
             DIR *= DAT_004e1348 / DIR.Length();
-            X87Cross(&F(0x1384, float), up, &F(0x1390, float));
-            if (F(0x13ec, int) == 1) {
-                int n = F(0x13f0, int);
-                F(0x13f8 + n * 8, unsigned int) = idx;
-                F(0x13fc + n * 8, int) = time;
-                F(0x13f0, int) = n + 1;
+            X87Cross(&SV->vec1384.x, up, &SV->dir.x);
+            if (SV->mode == 1) {
+                int n = SV->histCount;
+                SV->hist[n].idx = idx;
+                SV->hist[n].time = time;
+                SV->histCount = n + 1;
             }
         }
     }
 tail:
-    int cur = F(0x136c, int);
-    if (-1 < cur && F(0x1374, int) != 0) {
+    int cur = SV->cur;
+    if (-1 < cur && SV->active != 0) {
         int b2 = *(int*)(car + 0x24);
         AnimVec dv;
         dv.x = *(float*)(b2 + 0x14);
-        rate = F(0x234, float);
+        rate = SV->speedA;
         *(int*)&dv.y = *(int*)(b2 + 0x18);
         *(int*)&dv.z = *(int*)(b2 + 0x1c);
         dv -= POS;
@@ -349,32 +370,32 @@ tail:
         f4 = dv.z * dv.z + f4;
         f4 = dv.y * dv.y + f4;
         f4 = (float)sqrt(f4);
-        if (f4 < F(0x244, float) + F(0x244, float)) {
-            if (f4 > F(0x244, float)) {
-                f4 = f4 - F(0x244, float);
-                f4 = f4 / F(0x244, float);
-                rate = (DAT_004e1348 - f4) * F(0x238, float);
-                rate += f4 * F(0x234, float);
+        if (f4 < SV->fade + SV->fade) {
+            if (f4 > SV->fade) {
+                f4 = f4 - SV->fade;
+                f4 = f4 / SV->fade;
+                rate = (DAT_004e1348 - f4) * SV->speedB;
+                rate += f4 * SV->speedA;
             } else {
-                rate = F(0x238, float);
+                rate = SV->speedB;
             }
         }
         f5 = (float)dt * DAT_004e1400;
-        F(0x1370, int) = F(0x1370, int) + dt;
+        SV->ms = SV->ms + dt;
         r = REC(cur);
-        float ph = F(0x13a0, float) + (f5 * F(0x23c, float) * rate) / F(0x234, float);
-        F(0x13a0, float) = ph - (float)floor(ph);
-        f5 = f5 * rate + F(0x139c, float);
-        F(0x139c, float) = f5;
+        float ph = SV->w13a0.f + (f5 * SV->phaseScale * rate) / SV->speedA;
+        SV->w13a0.f = ph - (float)floor(ph);
+        f5 = f5 * rate + SV->w139c.f;
+        SV->w139c.f = f5;
         if (r[6] < f5) {
-            F(0x1374, int) = 0;
-            F(0x136c, int) = -1;
+            SV->active = 0;
+            SV->cur = -1;
             return;
         }
         f5 = f5 / r[6];
-        F(0x1378, int) = *(int*)&r[3];
-        F(0x137c, int) = *(int*)&r[4];
-        F(0x1380, int) = *(int*)&r[5];
+        *(int*)&SV->pos.x = *(int*)&r[3];
+        *(int*)&SV->pos.y = *(int*)&r[4];
+        *(int*)&SV->pos.z = *(int*)&r[5];
         POS -= *(AVec*)&r[0];
         POS *= f5;
         POS += *(AVec*)&r[0];
@@ -401,7 +422,7 @@ tail:
         *(int*)&sph.y = py;
         *(int*)&sph.z = pz;
         sph.r = rad;
-        AnimTrace* trace = (AnimTrace*)((BYTE*)this + 0x13b8);
+        AnimTrace* trace = &SV->trace;
         ((AnimalTrace*)trace)->Erase(trace->first, trace->last);
         trace->mode = 0xf;
         trace->sphere = &sph;
@@ -413,7 +434,7 @@ tail:
         trace->hi.z = hi.z;
         ((RaceScene*)this)->FUN_00411520((S6Collector*)trace, (S6Sphere*)&sph);
 
-        int obj = *(int*)(F(0x13a4, int) + 0xc);
+        int obj = *(int*)((int)SV->animal + 0xc);
         AnimVec a;
         AnimVec b;
         a = POS;
@@ -428,7 +449,7 @@ tail:
         AnimVec down(0.0f, DAT_004e13f8 * -2.0f, 0.0f); // -2.0f is the pooled literal DAT_004e13fc
         float h1 = ((AnimalTrace*)trace)->Cast(0.1f, &a.x, &down.x, &n1.x, 0);
         float h2 = ((AnimalTrace*)trace)->Cast(0.1f, &b.x, &down.x, &n2.x, 0);
-        ((AnimalPart*)F(0x13a4, int))->SetColour(F(0x13a0, float));
+        (SV->animal)->SetColour(SV->w13a0.f);
 
         if (h1 < DAT_004e1348 && h2 < DAT_004e1348) {
             float* ov = (float*)(obj + 0x40);
@@ -439,22 +460,22 @@ tail:
             q = ((AVec*)ov)->y * ((AVec*)ov)->y + q;
             q = ((AVec*)ov)->z * ((AVec*)ov)->z + q;
             *(AVec*)ov *= DAT_004e1348 / (float)sqrt(q);
-            *(AVec*)o2 = *(AVec*)&F(0x1384, float);
+            *(AVec*)o2 = *(AVec*)&SV->vec1384.x;
             X87Cross((float*)(obj + 0x30), ov, o2);
-            *(float*)(obj + 0x14) = F(0x1378, float);
-            *(float*)(obj + 0x18) = F(0x137c, float);
-            *(float*)(obj + 0x1c) = F(0x1380, float);
+            *(float*)(obj + 0x14) = SV->pos.x;
+            *(float*)(obj + 0x18) = SV->pos.y;
+            *(float*)(obj + 0x1c) = SV->pos.z;
             *(float*)(obj + 0x18) = (n2.y + n1.y) * DAT_004e138c;
             return;
         }
         float* ov = (float*)(obj + 0x40);
         float* o2 = (float*)(obj + 0x20);
         *(AVec*)ov = DIR;
-        *(AVec*)o2 = *(AVec*)&F(0x1384, float);
+        *(AVec*)o2 = *(AVec*)&SV->vec1384.x;
         X87Cross((float*)(obj + 0x30), ov, o2);
-        *(float*)(obj + 0x14) = F(0x1378, float);
-        *(float*)(obj + 0x18) = F(0x137c, float);
-        *(float*)(obj + 0x1c) = F(0x1380, float);
+        *(float*)(obj + 0x14) = SV->pos.x;
+        *(float*)(obj + 0x18) = SV->pos.y;
+        *(float*)(obj + 0x1c) = SV->pos.z;
     }
 }
 

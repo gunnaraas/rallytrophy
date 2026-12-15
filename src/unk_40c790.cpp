@@ -247,8 +247,8 @@ struct StPathFull {
     unsigned int res;
 };
 
-struct StMeshMats { BYTE pad[0x30]; std::vector<BYTE**> mats; };   // first mesh of an object: material slots at +0x30
-struct StCell { BYTE d[0xb0]; StCell(); ~StCell(); };   // 0x40c520 / 0x40c5e0
+struct StMeshMats { BYTE pad[0x30]; std::vector<BYTE**> mats; int vertCount; int triCount; };   // first mesh of an object: material slots at +0x30
+struct StCell { float x, y, z; BYTE d[0xb0 - 12]; StCell(); ~StCell(); };   // 0x40c520 / 0x40c5e0
 struct StF3 { StF3() {} ~StF3() {} float v[3]; };   // empty ctor/dtor: gives the original's EH state per vector local
 struct StMix { StMix(const int* src) { a = src[0]; c = src[2]; } ~StMix() {} int a; float b; int c; };   // int/float/int copy of the sign's extent fields
 
@@ -518,7 +518,7 @@ Stage::Stage(int a, int b, int c, int d)
     waterfallLoaded = 0; waterfallTex[0] = 0; waterfallTex[1] = 0; river1Loaded = 0; river1Tex[0] = 0;
     river1Tex[1] = 0; river2Loaded = 0; river2Tex[0] = 0; river2Tex[1] = 0; lakeLoaded = 0;
     owned13a4 = 0; query13c8.unk24 = 0; query13c8.unk28 = 0; unka00 = 0;
-    IV(&texCache, 0x14) = 1;                           // StTexCache + 0x14 (0xe8): not named in unk_40c9b0.h
+    texCache.unk14 = 1;                                // StTexCache + 0x14 (0xe8)
     unk0 = a;
     stageCount = b;
 
@@ -600,12 +600,12 @@ Stage::Stage(int a, int b, int c, int d)
         if (_stricmp(NameOf(p), "sky") == 0) {
             obj++;
             obj18 = (SVirtual*)p;
-            IV(p, 0x8) = 0;
+            ((SceneNode*)p)->id = 0;
         } else {
             if (_stricmp(NameOf(p), "sun") == 0) {
-                Bits(vec1c.x) = IV(p, 0x14);
-                Bits(vec1c.y) = IV(p, 0x18);
-                Bits(vec1c.z) = IV(p, 0x1c);
+                Bits(vec1c.x) = Bits(((SceneNode*)p)->position.x);
+                Bits(vec1c.y) = Bits(((SceneNode*)p)->position.y);
+                Bits(vec1c.z) = Bits(((SceneNode*)p)->position.z);
             }
             if (p)
                 delete (StVirt*)p;
@@ -613,10 +613,10 @@ Stage::Stage(int a, int b, int c, int d)
         }
     }
     for (void** node = (void**)listc0.head; node != 0; ) {       // materials list of the sky model
-        BYTE* m = (BYTE*)node[2];
+        Sprite* m = (Sprite*)node[2];
         node = (void**)*node;
-        IV(m, 0x98) = 0xf;
-        IV(m, 0x14) = 0;
+        m->unk98 = 0xf;
+        m->unk14 = 0;
     }
 
     // stage objects (model 1, list at +0x48)
@@ -667,10 +667,10 @@ Stage::Stage(int a, int b, int c, int d)
                 if ((IV(p, 0xc) & 0x80) != 0) {
                     StMeshMats* mesh = (StMeshMats*)((StMeshList*)((BYTE*)p + 0x124))->At(0);
                     for (unsigned int k = 0; k < mesh->mats.size(); k++) {
-                        BYTE* e = *mesh->mats[k];
-                        IV(e, 0x40) = 0x3e800000;
-                        IV(e, 0x44) = 0x3e800000;
-                        IV(e, 0x48) = 0x3e800000;
+                        Sprite* e = (Sprite*)*mesh->mats[k];
+                        Bits(e->unk40[0]) = 0x3e800000;   // 0.25f, copied as an int
+                        Bits(e->unk40[1]) = 0x3e800000;
+                        Bits(e->unk40[2]) = 0x3e800000;
                     }
                 }
             }
@@ -686,7 +686,7 @@ Stage::Stage(int a, int b, int c, int d)
         ((StSceneObj*)VEC(0x38)[i])->Place(Live(scene).placement);
         ((StVirt*)VEC(0x38)[i])->Prepare(1);
         ((StSceneObj2*)VEC(0x38)[i])->Refresh();
-        IV(VEC(0x38)[i], 8) = 1;
+        ((SceneNode*)VEC(0x38)[i])->id = 1;
         Progress((LoadingLabel*)unk1364, i + 1, (int)mf1.v38.size(), DAT_00508488);
     }
 
@@ -774,9 +774,9 @@ Stage::Stage(int a, int b, int c, int d)
             float x = c.x;
             for (int cc = 0; cc < unk194; cc++) {
                 StCell* cell = &((StCell*)cells19c)[r * unk194 + cc];
-                FV(cell, 0) = x;
-                FV(cell, 4) = 0.0f;
-                FV(cell, 8) = z;
+                cell->x = x;
+                cell->y = 0.0f;
+                cell->z = z;
                 x += vec188.x;
             }
             z += vec188.z;
@@ -822,12 +822,12 @@ Stage::Stage(int a, int b, int c, int d)
     for (i = 0; i < (int)mf3.v28.size(); i++) {
         void* p = mf3.v28[i];
         if (IV(p, 4) == 1) {
-            BYTE* mesh = (BYTE*)((StMeshList*)((BYTE*)p + 0x124))->At(0);
-            if (IV(mesh, 0x40) == 0) {
+            StMeshMats* mesh = (StMeshMats*)((StMeshList*)((BYTE*)p + 0x124))->At(0);
+            if (mesh->vertCount == 0) {
                 StageLog("FATAL ERROR: collision mesh %s has no vertices.", NameOf(p));
                 throw StLogicError(StMsg("collision mesh %s has no vertices", NameOf(p)));
             }
-            if (IV(mesh, 0x44) == 0) {
+            if (mesh->triCount == 0) {
                 StageLog("FATAL ERROR: collision mesh %s has no triangles.", NameOf(p));
                 throw StLogicError(StMsg("collision mesh %s has no triangles", NameOf(p)));
             }
@@ -1733,36 +1733,36 @@ void SceneSetup::FUN_004137c0(const FlareString& dir)
     env.Add("textures/particles.tga");
     FlareRect rc = Live(st.scene).flareRect;
     st.sprite9dc = new Sprite;
-    ATP(st.sprite9dc, Texture*, 0) = loader->Load(env.c_str(), 0x40);
-    SetF(ATP(st.sprite9dc, float, 0x60), rc.v[0]);
-    SetI(ATP(st.sprite9dc, int, 0x98), 0xd);
-    SetI(ATP(st.sprite9dc, int, 0x9c), 2);
-    SetF(ATP(st.sprite9dc, float, 0x64), rc.v[1]);
-    SetI(ATP(st.sprite9dc, int, 0x18), 5);
-    SetI(ATP(st.sprite9dc, int, 0x1c), 2);
-    SetF(ATP(st.sprite9dc, float, 0x68), rc.v[2]);
-    SetI(ATP(st.sprite9dc, int, 0x6c), 0);
-    SetI(ATP(st.sprite9dc, int, 0x70), 0);
-    SetI(ATP(st.sprite9dc, int, 0x74), 0);
-    SetI(ATP(st.sprite9dc, int, 0x78), 0);
-    SetI(ATP(st.sprite9dc, int, 0x7c), 0);
-    SetI(ATP(st.sprite9dc, int, 0x24), 4);
+    st.sprite9dc->texture = loader->Load(env.c_str(), 0x40);
+    SetF(st.sprite9dc->unk60[0], rc.v[0]);
+    SetI(st.sprite9dc->unk98, 0xd);
+    SetI(st.sprite9dc->unk9c, 2);
+    SetF(st.sprite9dc->unk60[1], rc.v[1]);
+    SetI(st.sprite9dc->unk18, 5);
+    SetI(st.sprite9dc->unk1c, 2);
+    SetF(st.sprite9dc->unk60[2], rc.v[2]);
+    SetI(Bits(st.sprite9dc->unk60[3]), 0);
+    SetI(Bits(st.sprite9dc->unk70[0]), 0);
+    SetI(Bits(st.sprite9dc->unk70[1]), 0);
+    SetI(Bits(st.sprite9dc->unk70[2]), 0);
+    SetI(Bits(st.sprite9dc->unk70[3]), 0);
+    SetI(st.sprite9dc->unk24, 4);
     Sprite* b = new Sprite;
-    ATP(b, Texture*, 0) = ATP(st.sprite9dc, Texture*, 0);
-    SetF(ATP(b, float, 0x60), rc.v[0]);
-    SetI(ATP(b, int, 0x98), 0xd);
-    SetI(ATP(b, int, 0x9c), 2);
-    SetF(ATP(b, float, 0x64), rc.v[1]);
-    SetI(ATP(b, int, 0x18), 5);
-    SetI(ATP(b, int, 0x1c), 6);
-    SetI(ATP(b, int, 0x6c), 0);
-    SetF(ATP(b, float, 0x68), rc.v[2]);
+    b->texture = st.sprite9dc->texture;
+    SetF(b->unk60[0], rc.v[0]);
+    SetI(b->unk98, 0xd);
+    SetI(b->unk9c, 2);
+    SetF(b->unk60[1], rc.v[1]);
+    SetI(b->unk18, 5);
+    SetI(b->unk1c, 6);
+    SetI(Bits(b->unk60[3]), 0);
+    SetF(b->unk60[2], rc.v[2]);
     st.sprite9e0 = b;
-    SetI(ATP(b, int, 0x70), 0);
-    SetI(ATP(b, int, 0x74), 0);
-    SetI(ATP(b, int, 0x78), 0);
-    SetI(ATP(b, int, 0x7c), 0);
-    SetI(ATP(b, int, 0x24), 4);
+    SetI(Bits(b->unk70[0]), 0);
+    SetI(Bits(b->unk70[1]), 0);
+    SetI(Bits(b->unk70[2]), 0);
+    SetI(Bits(b->unk70[3]), 0);
+    SetI(b->unk24, 4);
     st.sprite6b4.unk60[0] = 0;
     st.sprite6b4.unk60[1] = 0;
     st.sprite6b4.unk60[2] = 0;

@@ -68,7 +68,6 @@ public:
     ErrStr str;
 };
 struct EmptyCall { void Run(); };   // folded empty function 0x48e660
-#define F(T, o) (*(T*)((BYTE*)this + (o)))
 
 // FUNCTION: RALLYTROPHY 0x409690
 NamedHolder::~NamedHolder()
@@ -88,12 +87,13 @@ typedef void Generated_409700();
 // Compiler-generated: no user dtor, so VC6 skips the derived vptr store.
 NamedDerived* NewNamedDerived() { return new NamedDerived; } // forces the vtable/dtor emission
 
+#define vid() ((BinkVideoLayout*)this)   // typed view of the BinkVideo data (only inside BinkVideo members)
 // FUNCTION: RALLYTROPHY 0x4097a0
 BinkVideo::BinkVideo(const char* name, RenderDevice* device, int flags)
 {
-    F(int, 0xa8) = 0;
-    F(int, 0xc) = 0;
-    F(int, 0xa0) = 0;
+    vid()->buffer = 0;
+    vid()->slotCount = 0;
+    vid()->surface = 0;
     int bf = 0;
     if (flags == 0) {
         BinkSetSoundTrack(-1);
@@ -101,76 +101,77 @@ BinkVideo::BinkVideo(const char* name, RenderDevice* device, int flags)
     }
     BinkSetIOSize(0x400000);
     void* h = BinkOpen(name, bf | 0x1000000);
-    F(void*, 0x9c) = h;
+    vid()->bink = (BinkHandle*)h;
     if (h == 0) {
         throw ColLogicError(CStr("Cannot open video"));
     }
     if (flags != 0) {
         BinkSetVolume(h, (DAT_00501448 << 15) / 100);
     }
-    BinkGetSummary(h, (BYTE*)this + 0x20);
-    int width = F(int, 0x20);
-    int height = F(int, 0x24);
+    BinkGetSummary(h, &vid()->srcWidth);
+    int width = vid()->srcWidth;
+    int height = vid()->srcHeight;
     VidDevice* dev = *(VidDevice**)((BYTE*)device + 0x20);
-    F(int, 4) = width;
-    F(int, 8) = height;
-    F(int, 0) = dev->PickFormat(4, 0);
-    if (F(int, 0) != 4) {
-        F(int, 0) = dev->PickFormat(2, 6);
+    vid()->width = width;
+    vid()->height = height;
+    vid()->format = dev->PickFormat(4, 0);
+    if (vid()->format != 4) {
+        vid()->format = dev->PickFormat(2, 6);
     }
     if (width == 0x140 && height == 0xf0) {
-        F(int, 0xc) = 2;
+        vid()->slotCount = 2;
         Sprite* s0 = new Sprite;
-        F(Sprite*, 0x10) = s0;
-        F(Sprite*, 0x14) = new Sprite;
-        VidImage* img = new VidImage(0x100, 0x100, F(int, 0));
+        vid()->slots[0].sprite = s0;
+        vid()->slots[1].sprite = new Sprite;
+        VidImage* img = new VidImage(0x100, 0x100, vid()->format);
         s0->texture = dev->MakeTextureFromImage(new Texture("AviLeft"), img, 0x15, 0);
         if (img) {
             img->~VidImage();
             operator delete(img);
         }
-        img = new VidImage(0x40, 0x100, F(int, 0));
-        F(Sprite*, 0x14)->texture = dev->MakeTextureFromImage(new Texture("AviRight"), img, 0x15, 0);
+        img = new VidImage(0x40, 0x100, vid()->format);
+        vid()->slots[1].sprite->texture = dev->MakeTextureFromImage(new Texture("AviRight"), img, 0x15, 0);
         if (img) {
             img->~VidImage();
             operator delete(img);
         }
     } else if (width == 0x200 && height == 0x180) {
-        F(int, 0xc) = 4;
+        vid()->slotCount = 4;
         Sprite* s0 = new Sprite;
-        F(Sprite*, 0x10) = s0;
-        F(Sprite*, 0x14) = new Sprite;
-        F(Sprite*, 0x18) = new Sprite;
-        F(Sprite*, 0x1c) = new Sprite;
-        s0->texture = dev->MakeTexture(new Texture("avi0"), F(int, 0), 0x100, 0x100, 0x15);
-        F(Sprite*, 0x14)->texture = dev->MakeTexture(new Texture("avi1"), F(int, 0), 0x100, 0x100, 0x15);
-        F(Sprite*, 0x18)->texture = dev->MakeTexture(new Texture("avi2"), F(int, 0), 0x100, 0x80, 0x15);
-        F(Sprite*, 0x1c)->texture = dev->MakeTexture(new Texture("avi3"), F(int, 0), 0x100, 0x80, 0x15);
+        vid()->slots[0].sprite = s0;
+        vid()->slots[1].sprite = new Sprite;
+        vid()->slots[2].sprite = new Sprite;
+        vid()->slots[3].sprite = new Sprite;
+        s0->texture = dev->MakeTexture(new Texture("avi0"), vid()->format, 0x100, 0x100, 0x15);
+        vid()->slots[1].sprite->texture = dev->MakeTexture(new Texture("avi1"), vid()->format, 0x100, 0x100, 0x15);
+        vid()->slots[2].sprite->texture = dev->MakeTexture(new Texture("avi2"), vid()->format, 0x100, 0x80, 0x15);
+        vid()->slots[3].sprite->texture = dev->MakeTexture(new Texture("avi3"), vid()->format, 0x100, 0x80, 0x15);
     } else {
         throw ColLogicError(CStr("Unsupported video resolution", 0));
     }
     Texture* bt = new Texture("bink");
-    F(Texture*, 0xa0) = bt;
-    F(void*, 0xa0) = dev->MakeSurface(bt, F(int, 0), width, F(int, 0x24), 5);
-    switch (F(int, 0)) {
-    case 1: case 5: F(int, 0xa4) = 9; break;
-    case 2: F(int, 0xa4) = 10; break;
-    case 3: F(int, 0xa4) = 1; break;
-    case 6: F(int, 0xa4) = 7; break;
-    case 4: case 7: F(int, 0xa4) = 3; break;
+    vid()->surface = (VidSurface*)bt;
+    vid()->surface = (VidSurface*)dev->MakeSurface(bt, vid()->format, width, vid()->srcHeight, 5);
+    switch (vid()->format) {
+    case 1: case 5: vid()->copyFlags = 9; break;
+    case 2: vid()->copyFlags = 10; break;
+    case 3: vid()->copyFlags = 1; break;
+    case 6: vid()->copyFlags = 7; break;
+    case 4: case 7: vid()->copyFlags = 3; break;
     default: throw ColLogicError(CStr("Invalid video format", 0));
     }
-    for (int i = 0; i < F(int, 0xc); i++) {
-        BYTE* s = F(BYTE*, 0x10 + i * 4);
-        *(int*)(s + 0x9c) = 0xe;
-        *(int*)(s + 0x98) = 0xf;
-        *(float*)(s + 0x60) = 1.0f;
-        *(float*)(s + 0x64) = 1.0f;
-        *(float*)(s + 0x68) = 1.0f;
-        *(float*)(s + 0x6c) = 1.0f;
+    for (int i = 0; i < vid()->slotCount; i++) {
+        Sprite* s = vid()->slots[i].sprite;
+        s->unk9c = 0xe;
+        s->unk98 = 0xf;
+        s->unk60[0] = 1.0f;
+        s->unk60[1] = 1.0f;
+        s->unk60[2] = 1.0f;
+        s->unk60[3] = 1.0f;
     }
     ((EmptyCall*)this)->Run();
 }
+#undef vid
 
 
 typedef int (__stdcall *BinkFn1)(void*);
