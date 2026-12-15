@@ -6,6 +6,7 @@
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "unk_450ee0.h"
+#include "hud_prims.h"
 #include "unk_4266c0.h"
 #include <vector>
 #include <math.h>
@@ -29,52 +30,10 @@ static float H1b_backY = 610.0f;       // 0x4e153c
 
 
 // ---- from group draft H1c ----
-struct H1c_Point {
-    H1c_Point(const H1c_Point& other);   // 0x424300
-    ~H1c_Point() {}
-    float x, y;
-};
-class H1c_Rect {
-public:
-    H1c_Rect(H1c_Point topLeft, HudPoint bottomRight);   // 0x4390a0
-    float f[5];
-};
+// 2026-12-15 (iteration 203): H1c_Point is HudPointOut in include/hud_prims.h.
+// 2026-12-15 (iteration 203): H1c_Rect is HudRectNew in include/hud_prims.h.
 
-class H1c_String {
-public:
-    H1c_String(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
-    {
-        Tidy(false);
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            memcpy(ptr, s, n);
-            Eos(n);
-        }
-    }
-    ~H1c_String() { Free(true); }
-    static unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }
-    void Free(bool built)              // std::string::_Tidy, expanded inline
-    {
-        if (!built || ptr == 0) {
-        } else if (Refcnt(ptr) == 0 || Refcnt(ptr) == 255) {
-            alloc.deallocate(ptr - 1, reserve + 2);
-        } else {
-            --Refcnt(ptr);
-        }
-        ptr = 0, len = 0, reserve = 0;
-    }
-    void Tidy(bool built);             // 0x402700
-    bool Grow(unsigned int n, bool trim); // 0x402980
-    void Eos(unsigned int n);          // 0x402960
-    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int reserve;
-};
-#pragma comment(linker, "/alternatename:?Tidy@H1c_String@@QAEX_N@Z=?_Tidy@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEX_N@Z")
-#pragma comment(linker, "/alternatename:?Grow@H1c_String@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
-#pragma comment(linker, "/alternatename:?Eos@H1c_String@@QAEXI@Z=?_Eos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")
+// 2026-12-15 (iteration 203): H1c_String is PinnedString in include/hud_prims.h.
 
 #pragma comment(linker, "/alternatename:??0H1c_Point@@QAE@ABU0@@Z=?Assign@Pair@@QAEPAU1@PBU1@@Z")
 #pragma comment(linker, "/alternatename:??0H1c_Rect@@QAE@UH1c_Point@@VHudPoint@@@Z=??0A_Rect@@QAE@VHudPoint@@0@Z")
@@ -368,23 +327,23 @@ void GameScreen2DD4::LoadLayout()
 {
     Config config;
     config.Define(DAT_004f69b0, 10);
-    H1c_String filename("data/menu/gamemodemenu.ini");
+    PinnedString filename("data/menu/gamemodemenu.ini");
     config.Load(filename.c_str(), 1, 0, 0);
 
     UIRect* rect;
-    rect = (UIRect*)new H1c_Rect(*(const H1c_Point*)&config.GetVector2("ChampionshipText_UpperLeft"),
+    rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2("ChampionshipText_UpperLeft"),
                       *(HudPoint*)&config.GetVector2("ChampionshipText_LowerRight"));
     ((H1c_RectVector*)&m_items)->PushBack(rect);
-    rect = (UIRect*)new H1c_Rect(*(const H1c_Point*)&config.GetVector2("SingleRaceText_UpperLeft"),
+    rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2("SingleRaceText_UpperLeft"),
                       *(HudPoint*)&config.GetVector2("SingleRaceText_LowerRight"));
     ((H1c_RectVector*)&m_items)->PushBack(rect);
-    rect = (UIRect*)new H1c_Rect(*(const H1c_Point*)&config.GetVector2("SingleStageText_UpperLeft"),
+    rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2("SingleStageText_UpperLeft"),
                       *(HudPoint*)&config.GetVector2("SingleStageText_LowerRight"));
     ((H1c_RectVector*)&m_items)->PushBack(rect);
-    rect = (UIRect*)new H1c_Rect(*(const H1c_Point*)&config.GetVector2("TimeTrialText_UpperLeft"),
+    rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2("TimeTrialText_UpperLeft"),
                       *(HudPoint*)&config.GetVector2("TimeTrialText_LowerRight"));
     ((H1c_RectVector*)&m_items)->PushBack(rect);
-    rect = (UIRect*)new H1c_Rect(*(const H1c_Point*)&config.GetVector2("BackText_UpperLeft"),
+    rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2("BackText_UpperLeft"),
                       *(HudPoint*)&config.GetVector2("BackText_LowerRight"));
     ((H1c_RectVector*)&m_items)->PushBackExpanded(rect);
 }

@@ -4117,3 +4117,45 @@ Conflicts left (names differ, evidence unclear or different granularity): Car+0x
   Research finding: Car+0xf80 is Drivetrain::clutch and Car+0x1340 the handbrake pedal (two views had them crossed);
   the network packet fields keep their own (crossed) names, noted in unk_4654f0.h. Vocabulary conflicts left are
   listed in the car-view section above.
+
+## Iteration 203 (UI primitive copies)
+
+2026-12-15. New shared header include/hud_prims.h (HudPointOut, HudRectNew, WarpPoint, PinnedString); no existing
+include/ class had the needed shape (HudPoint has an inline copy constructor, HitPoint has no destructor, UIRect has an
+inline constructor), so the byte-identical file-local copies were merged into one class each.
+- Replaced: *_Point (A3 B3 G4 G10 H1c H2c H3c H4c H5f M4) -> HudPointOut; *_Rect (same files) -> HudRectNew;
+  *_WarpPoint (A4 H2b H5b G13 G14) -> WarpPoint; *_String (B3 G10 H1c H3c) -> PinnedString. Their alternatename pragmas
+  moved into the header. Per-file match counts unchanged in all nine files (unk_43d770, 4266c0, 43c590, 4295c0, 43f9e0,
+  42c2b0, 42e930, 427600, 4303e0). Comment lines inside the removed classes stay behind the dated pointer lines.
+- Kept: H3a_Point/H3a_Rect (POD point, no EH frame, corner setters only), G15_Point and G16_WarpPoint (constructor takes
+  (y, x), argument order steers the x87 stack), H2c_Corner/H2c_UIRect/H2c_Items/H2c_Vector and H4c_Vec/W3_Vec (partial
+  views with out-of-line members, different from the real UIRect/vector), the four *_RectVector (each pins different
+  call/inline boundaries: B3 inlines Destroy, H1c/G10 call Ucopy/Destroy, H3c differs again), M4_String (Assign inline),
+  H2c_String (assign(s, n) 0x404ba0 out of line), H4b_String and G16_String (own inline budgets), the *_Str views
+  (A4 G4 G14 G15 H4a H5d: each expands std::string::assign differently).
+
+## Iteration 203 (Game/session copies) - 2026-12-15
+
+- **Replaced** (per-file counts unchanged: unk_42c2b0 12/12, unk_43a390 11/11 + 1 NONMATCHING, unk_43c590 11/11, unk_45ad10 12/12 + 2 NONMATCHING, unk_4303e0 50/50 + 1 NONMATCHING): H4a_Rally/H4a_Game (Game::flags, trackSelect.rally[i].numExpert/numArcade) and H4b_Game (Game::DrawMenuFrameLong) in unk_42c2b0.cpp, with the 11 headers of unk_4303e0.cpp added before unk_4303e0.h; Z6_Game (Game::ConfirmExit) and Z6_MenuView (Game::menu) in unk_43a390.cpp; M2_Screen2/M2_Screen5 (MenuScreen2A8::Run / MenuScreenA48::Run) in unk_43c590.cpp; W4_Player (Player; its state at 0x40 is roundState) in unk_45ad10.cpp; G14_Game (Game::ConfirmExit defined as the real member; text is Game::smallText at 0x1390c4, Update/DrawCursor/Play go through MenuGame) in unk_4303e0.cpp. Old class text kept as dated comment blocks.
+- **Kept**: H2b_Game (Game has no 0x437e20 member), Z6_GameData (0x5b08 index/table lies in GameScreen59E4 padding), M2_Screen4 (MenuScreen8DC has no Run), C_Game (0x436250 not in Game), SME_Game (including unk_4303e0.h in unk_445e80.cpp conflicts with the file's own DAT_00501338 / FloatToInt declarations), GameG7/GameG8/G9_Game (their methods StartRace, FUN_00433bc0, RunReplays, RunDemo ... are not declared in Game: header edit), G7_RaceMode/G9_NetRace (GetTyreDynamicsId never reads this), G7_SlotStore (SaveRelay takes ints, real one char), G7_Session/G8_Session/G9_Session/G9_EmptyObject (RaceSession lacks the empty 0x48e660), G9_Input (unk_495640.h must not be included outside its TU), G7_Screen* (placeholders with Run members the real screens lack), G8_Opponent/H4a_Str (not Game classes), G5_Releaseable.
+- Full: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 0 definite (105); relocset 7; no `//` comment line lost. ~17 compiles.
+
+## Iteration 203 (car/physics copies) - 2026-12-15
+
+Replaced (MATCH and exact NONMATCHING output unchanged per file, src/unk_4581f0.cpp 4 / 1, src/unk_45ad10.cpp 12 / 2):
+- unk_4581f0.cpp: M2_Sphere -> QuerySphere (unk_472c90.h; includes 47c460/47b4c0/474c50/472c90 added).
+- unk_45ad10.cpp: W7_Sphere -> SceneSphere (scene_object.h); W3_Wheel -> Wheel (unk_46c2c0.h: row0/row1/row2 = axle/up/forward, damage = steer at 0x2a4); W7_Drive -> Drivetrain, W7_Follower -> SpringFollower (unk_46d720.h), W7_Skid -> SkidMarks (unk_4741a0.h), W7_Queue -> TrailQueue (unk_40b560.h). The old text of the four W7 blobs is kept as a comment block.
+
+Kept (reason):
+- Plain vectors/matrices W3_Vec, W4_Vec3, W5_Mat, F2_V, F2_Rot, G2_P3, QueryPoint-like uses: they are deliberately ctor/dtor-free (Vec3 has an empty destructor, which adds EH frames); no shared plain float triple exists, and one would be a new shared-header type. G2_Matrix / G2_Sphere carry empty ctor/dtor that the original emits (sound.h Matrix has only a dtor).
+- G1_PtrVec, G1_IntVec: inline vector::reserve expansion with local helpers; no real equivalent.
+- W6_Stage / W7_Stage / M2_Stage / G1_Stage / G2_Grid: real Stage (stage.h) has StVec2 vec2s[20] at 0x38c, not pair[30]/grip tables; lacks surfaceType[80] at 0x24c, Collect, FindZone.
+- W7_Wheel: real Wheel has position[3]/float members; the file's UpdateWheelContact-style NONMATCHING function depends on pos/local being ScenePoint (iteration 145 lever), so a swap would flip the sqrt tree.
+- Not attempted (compile budget; need per-member checks against Wheel/CarObject): W4_Wheel, W6_Wheel, the W3..W7 car/body views, G2_Body/Car/Zone/View, F2_CarView/BodyView/Part. Query/Trace views (M2_Query, G2_Trace, W7_Query) need the box + sphere pointer that CarTrace/ViewTrace lack (no new members this round). U40A850*/U40A7B0* are already the shared headers' own types.
+- Merge review (iteration 203): all three accepted; four files touched by two agents merged three-way (one include
+  conflict in unk_42c2b0.cpp resolved by keeping both include sets). include/hud_prims.h gathers the per-file UI
+  copies; its names (HudPointOut, HudRectNew, PinnedString) are provisional: they describe how each differs from
+  HudPoint/UIRect/std::string (out-of-line copy ctor, out-of-line _Grow), and the alternatename pragmas are the
+  copies' existing COMDAT-fold aliases. Lead: Game::ConfirmExit calls Update/DrawCursor/Play through
+  (MenuGame*)this; those belong to Game once its header declares them (with residue planning for the reactors).
+- Merge note (iteration 203): the car agent had rewritten `M2_Sphere sphere` to `QuerySphere sphere` inside the iteration-95 history line in unk_4581f0.cpp; restored verbatim.

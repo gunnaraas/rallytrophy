@@ -7,6 +7,7 @@
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "unk_450ee0.h"
+#include "hud_prims.h"
 #include "unk_4295c0.h"
 #include <math.h>
 #include <stdlib.h>
@@ -31,53 +32,11 @@ public:
 // ---- from group draft H3b ----
 
 // ---- from group draft H3c ----
-struct H3c_Point {
-    H3c_Point(const H3c_Point& other); // 0x424300
-    ~H3c_Point() {}
-    float x, y;
-};
-class H3c_Rect {
-public:
-    H3c_Rect(H3c_Point upperLeft, HudPoint lowerRight); // 0x4390a0
-    int fields[5];
-};
+// 2026-12-15 (iteration 203): H3c_Point is HudPointOut in include/hud_prims.h.
+// 2026-12-15 (iteration 203): H3c_Rect is HudRectNew in include/hud_prims.h.
 // A std::string (same layout) whose _Grow (0x402980) and _Eos (0x402960) stay out of line, as in the original.
-class H3c_String {
-public:
-    H3c_String(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
-    {
-        Tidy(false);
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            memcpy(ptr, s, n);
-            Eos(n);
-        }
-    }
-    ~H3c_String() { Free(true); }
-    static unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }
-    void Free(bool built)              // std::string::_Tidy, expanded inline
-    {
-        if (!built || ptr == 0) {
-        } else if (Refcnt(ptr) == 0 || Refcnt(ptr) == 255) {
-            alloc.deallocate(ptr - 1, reserve + 2);
-        } else {
-            --Refcnt(ptr);
-        }
-        ptr = 0, len = 0, reserve = 0;
-    }
-    void Tidy(bool built);             // 0x402700
-    bool Grow(unsigned int n, bool trim); // 0x402980
-    void Eos(unsigned int n);          // 0x402960
-    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int reserve;
-};
+// 2026-12-15 (iteration 203): H3c_String is PinnedString in include/hud_prims.h.
 
-#pragma comment(linker, "/alternatename:?Tidy@H3c_String@@QAEX_N@Z=?_Tidy@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEX_N@Z")
-#pragma comment(linker, "/alternatename:?Grow@H3c_String@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
-#pragma comment(linker, "/alternatename:?Eos@H3c_String@@QAEXI@Z=?_Eos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")
 #pragma comment(linker, "/alternatename:??0H3c_Point@@QAE@ABU0@@Z=?Assign@Pair@@QAEPAU1@PBU1@@Z")
 #pragma comment(linker, "/alternatename:??0H3c_Rect@@QAE@UH3c_Point@@VHudPoint@@@Z=??0A_Rect@@QAE@VHudPoint@@0@Z")
 // VC6 vector layout with each call/inline boundary pinned to the target loader.
@@ -204,20 +163,20 @@ extern ConfigKey DAT_004f6e18[];
 static inline int H3c_Nop(int a) { return a + 1; }
 #define H3c_ADD(ul, lr) \
     do { \
-        rect = (UIRect*)new H3c_Rect(*(const H3c_Point*)&config.GetVector2(ul), \
+        rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2(ul), \
                                      *(const HudPoint*)&config.GetVector2(lr)); \
         m_items.push_back(rect); \
     } while (0)
 
 #define H3c_ADD_PENULTIMATE(ul, lr) \
     do { \
-        rect = (UIRect*)new H3c_Rect(*(const H3c_Point*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
+        rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
         ((H3c_RectVector*)&m_items)->PushBackExpanded(rect); \
     } while (0)
 
 #define H3c_ADD_FINAL(ul, lr) \
     do { \
-        rect = (UIRect*)new H3c_Rect(*(const H3c_Point*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
+        rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
         ((H3c_RectVector*)&m_items)->PushBackFinal(rect); \
     } while (0)
 
@@ -635,7 +594,7 @@ void MenuScreen2A8::LoadLayout()
     Config config;
     UIRect* rect;
     config.Define(DAT_004f6e18, 0x32);
-    H3c_String path("data/menu/graphicsmenu.ini");
+    PinnedString path("data/menu/graphicsmenu.ini");
     config.Load(path.c_str(), true, false, 0);
     H3c_ADD("ViewDistanceText_UpperLeft", "ViewDistanceText_LowerRight");
     H3c_ADD("TrackDetailText_UpperLeft", "TrackDetailText_LowerRight");

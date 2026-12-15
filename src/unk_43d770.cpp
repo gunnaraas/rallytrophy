@@ -7,6 +7,7 @@
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "unk_450ee0.h"
+#include "hud_prims.h"
 #include "unk_43d770.h"
 #include "profile_names.h"
 #include <math.h>
@@ -31,17 +32,8 @@ extern int DAT_004f8f1c[2];            // text ids of the Continue and Back capt
 
 
 // ---- from group draft X3 ----
-struct A3_Point {
-    A3_Point() {}
-    A3_Point(const A3_Point& other);   // 0x424300
-    ~A3_Point() {}
-    float x, y;
-};
-class A3_Rect {
-public:
-    A3_Rect(A3_Point topLeft, HudPoint bottomRight); // 0x4390a0
-    int f[5];
-};
+// 2026-12-15 (iteration 203): A3_Point is HudPointOut in include/hud_prims.h.
+// 2026-12-15 (iteration 203): A3_Rect is HudRectNew in include/hud_prims.h.
 static float A3_X = 54.0f;             // 0x4e17ec: name column x
 static float A3_ARROWX = 762.0f;       // 0x4e17f4: arrow column x
 static float A3_BACKY = 610.0f;        // 0x4e17e8: Back row y
@@ -57,15 +49,7 @@ public:
     int pending;                       // 0x5c: typed characters waiting
 };
 // The mouse-warp temporary: inline constructor and empty destructor (see SME_WarpPoint in unk_445e80.cpp).
-struct A4_WarpPoint {
-    A4_WarpPoint(float px, float py)
-    {
-        x = px;
-        y = py;
-    }
-    ~A4_WarpPoint() {}
-    float x, y;
-};
+// 2026-12-15 (iteration 203): A4_WarpPoint is WarpPoint in include/hud_prims.h.
 // A view of std::string whose assign(const char*) is expanded by hand: the VC6 inline budget runs out part way through
 // Run, so the two sites differ (AssignB calls _Eos 0x402960, AssignC stores the length and terminator inline).
 struct A4_Str {
@@ -371,7 +355,7 @@ int PlayerNameMenu::Run()
                        (m_items[m_selected]->GetBottomRight().x - m_items[m_selected]->GetTopLeft().x) * 0.5f;
             float cy = m_items[m_selected]->GetTopLeft().y +
                        (m_items[m_selected]->GetBottomRight().y - m_items[m_selected]->GetTopLeft().y) * 0.5f;
-            ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&A4_WarpPoint(cx * sx, cy * sy));
+            ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&WarpPoint(cx * sx, cy * sy));
         }
         if (DAT_0057ba20) {
             if (m_items[7]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
@@ -532,7 +516,7 @@ void PlayerNameMenu::BuildRects()
     float top;
     int i;
     UIRect* rect;
-    A3_Point a;
+    HudPointOut a;
     HudPoint b;
     top = A3_TOP - 10.0f;
     for (i = 0; i < 6; i++) {
@@ -540,7 +524,7 @@ void PlayerNameMenu::BuildRects()
         a.x = A3_X;
         a.y = i * A3_PITCH + top;
         b.y = (i + 1) * A3_PITCH + top;
-        rect = (UIRect*)new A3_Rect(a, b);
+        rect = (UIRect*)new HudRectNew(a, b);
         if (i >= rowCount)
             rect->enabled = 0;
         m_items.push_back(rect);
@@ -549,20 +533,20 @@ void PlayerNameMenu::BuildRects()
     b.x = A3_X + 420.0f;
     a.y = rowCount * A3_PITCH + top;
     b.y = (rowCount + 1) * A3_PITCH + top;
-    rect = (UIRect*)new A3_Rect(a, b);
+    rect = (UIRect*)new HudRectNew(a, b);
     m_items.push_back(rect);
     b.x = A3_X + 200.0f;
     a.x = A3_X;
     a.y = A3_BACKY - 10.0f;
     b.y = A3_BACKY + 42.0f;
-    rect = (UIRect*)new A3_Rect(a, b);
+    rect = (UIRect*)new HudRectNew(a, b);
     m_items.push_back(rect);
     for (i = 0; i < rowCount; i++) {
         b.x = A3_ARROWX + 32.0f;
         a.x = A3_ARROWX;
         a.y = i * A3_PITCH + top;
         b.y = (i + 1) * A3_PITCH + top;
-        rect = (UIRect*)new A3_Rect(a, b);
+        rect = (UIRect*)new HudRectNew(a, b);
         if (i >= rowCount)
             rect->enabled = 0;
         m_items.push_back(rect);
@@ -570,7 +554,7 @@ void PlayerNameMenu::BuildRects()
         b.x = A3_ARROWX + 128.0f;
         a.y = i * A3_PITCH + top;
         b.y = (i + 1) * A3_PITCH + top;
-        rect = (UIRect*)new A3_Rect(a, b);
+        rect = (UIRect*)new HudRectNew(a, b);
         if (i >= rowCount)
             rect->enabled = 0;
         std::vector<UIRect*>& v = m_items;

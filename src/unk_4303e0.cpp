@@ -10,6 +10,7 @@
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "unk_450ee0.h"
+#include "hud_prims.h"
 #include "unk_445e80.h"
 #include "unk_43f9e0.h"
 #include "unk_439170.h"
@@ -365,17 +366,8 @@ void Game::BuildFrontEnd()
 // ---- Group G4 ----
 
 // A point whose copy constructor is out of line (0x424300), and the HUD rectangle taking it by value (0x4390a0).
-struct G4_Point {
-    G4_Point() {}
-    G4_Point(const G4_Point& other);   // 0x424300
-    ~G4_Point() {}
-    float x, y;
-};
-class G4_Rect {
-public:
-    G4_Rect(G4_Point upperLeft, HudPoint lowerRight); // 0x4390a0
-    int fields[5];
-};
+// 2026-12-15 (iteration 203): G4_Point is HudPointOut in include/hud_prims.h.
+// 2026-12-15 (iteration 203): G4_Rect is HudRectNew in include/hud_prims.h.
 
 // std::string::assign(const char*) as the original expands it: _Grow inline with max_size() and _Tidy() as calls,
 // _Eos expanded. The view has the layout of std::string (allocator, _Ptr, _Len, _Res).
@@ -552,16 +544,16 @@ void Game::CreateUiResources()
     G4_Quad(sureBox->unk40, 1.0f);
     sureBox->unk24 = 2;
 
-    G4_Point p1;
+    HudPointOut p1;
     HudPoint p2;
     p1.x = 420.0f;
     p2.x = 512.0f;
     p1.y = 385.0f;
     p2.y = 427.0f;
-    yesRect = (UIRect*)new G4_Rect(p1, p2);
+    yesRect = (UIRect*)new HudRectNew(p1, p2);
     p1.x = 512.0f;
     p2.x = 604.0f;
-    noRect = (UIRect*)new G4_Rect(p1, p2);
+    noRect = (UIRect*)new HudRectNew(p1, p2);
 
     Config config;
     config.Define(DAT_004f76e8, 0x80);
@@ -2054,53 +2046,11 @@ int G9_Game::RunHighscores()
 
 // ---- Group G10 (draft GA) ----
 
-struct G10_Point {
-    G10_Point(const G10_Point& other);     // 0x424300
-    ~G10_Point() {}
-    float x, y;
-};
-class G10_Rect {
-public:
-    G10_Rect(G10_Point topLeft, HudPoint bottomRight);   // 0x4390a0
-    float f[5];
-};
+// 2026-12-15 (iteration 203): G10_Point is HudPointOut in include/hud_prims.h.
+// 2026-12-15 (iteration 203): G10_Rect is HudRectNew in include/hud_prims.h.
 // A std::string (same layout) whose _Grow (0x402980) and _Eos (0x402960) stay out of line, as in the original.
-class G10_String {
-public:
-    G10_String(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
-    {
-        Tidy(false);
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            memcpy(ptr, s, n);
-            Eos(n);
-        }
-    }
-    ~G10_String() { Free(true); }
-    static unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }
-    void Free(bool built)              // std::string::_Tidy, expanded inline
-    {
-        if (!built || ptr == 0) {
-        } else if (Refcnt(ptr) == 0 || Refcnt(ptr) == 255) {
-            alloc.deallocate(ptr - 1, reserve + 2);
-        } else {
-            --Refcnt(ptr);
-        }
-        ptr = 0, len = 0, reserve = 0;
-    }
-    void Tidy(bool built);             // 0x402700
-    bool Grow(unsigned int n, bool trim); // 0x402980
-    void Eos(unsigned int n);          // 0x402960
-    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int reserve;
-};
+// 2026-12-15 (iteration 203): G10_String is PinnedString in include/hud_prims.h.
 
-#pragma comment(linker, "/alternatename:?Tidy@G10_String@@QAEX_N@Z=?_Tidy@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEX_N@Z")
-#pragma comment(linker, "/alternatename:?Grow@G10_String@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
-#pragma comment(linker, "/alternatename:?Eos@G10_String@@QAEXI@Z=?_Eos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")
 #pragma comment(linker, "/alternatename:??0G10_Point@@QAE@ABU0@@Z=?Assign@Pair@@QAEPAU1@PBU1@@Z")
 #pragma comment(linker, "/alternatename:??0G10_Rect@@QAE@UG10_Point@@VHudPoint@@@Z=??0A_Rect@@QAE@VHudPoint@@0@Z")
 // VC6 vector layout with each call/inline boundary pinned to the target loader.
@@ -2170,12 +2120,12 @@ struct G10_RectVector {
 typedef char G10_RectVectorLayoutCheck[sizeof(G10_RectVector) == sizeof(std::vector<UIRect*>) ? 1 : -1];
 #define G10_ADD(ul, lr) \
     do { \
-        rect = (UIRect*)new G10_Rect(*(const G10_Point*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
+        rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
         ((G10_RectVector*)&rects)->PushBack(rect); \
     } while (0)
 #define G10_ADD_LAST(ul, lr) \
     do { \
-        rect = (UIRect*)new G10_Rect(*(const G10_Point*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
+        rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
         ((G10_RectVector*)&rects)->PushBackExpanded(rect); \
     } while (0)
 extern ConfigKey DAT_004f7618[];   // mainmenu.ini key table (14 keys)
@@ -2189,7 +2139,7 @@ void Game::LoadMainMenuLayout()
     Config config;
     UIRect* rect;
     config.Define(DAT_004f7618, 0xe);
-    G10_String path("data/extras/mainmenu.ini");
+    PinnedString path("data/extras/mainmenu.ini");
     config.Load(path.c_str(), true, false, 0);
     G10_ADD("RallyText_UpperLeft", "RallyText_LowerRight");
     G10_ADD("ArcadeText_UpperLeft", "ArcadeText_LowerRight");
@@ -2400,15 +2350,7 @@ public:
 };
 
 // The mouse-warp temporary: inline constructor and empty destructor.
-struct G13_WarpPoint {
-    G13_WarpPoint(float px, float py)
-    {
-        x = px;
-        y = py;
-    }
-    ~G13_WarpPoint() {}
-    float x, y;
-};
+// 2026-12-15 (iteration 203): G13_WarpPoint is WarpPoint in include/hud_prims.h.
 
 // FUNCTION: RALLYTROPHY 0x436250
 // Modal "question / Yes / No" dialog: Left/Right or the mouse pick the answer, Enter or a click confirms, Esc
@@ -2445,7 +2387,7 @@ int GameObj::FUN_00436250(MenuScreen* screen)
             choice = 0;
             float wx = DAT_0056aea8 * 496.0f;
             float wy = DAT_0056aeac * 400.0f;
-            ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&G13_WarpPoint(wx, wy));
+            ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&WarpPoint(wx, wy));
             DAT_0056b0bc->ClearKeys();
             Play(0);
         }
@@ -2453,7 +2395,7 @@ int GameObj::FUN_00436250(MenuScreen* screen)
             choice = 1;
             float wx = DAT_0056aea8 * 528.0f;
             float wy = DAT_0056aeac * 400.0f;
-            ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&G13_WarpPoint(wx, wy));
+            ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&WarpPoint(wx, wy));
             DAT_0056b0bc->ClearKeys();
             Play(0);
         }
@@ -2530,28 +2472,21 @@ int GameObj::FUN_00436250(MenuScreen* screen)
 
 // rallytrophy.h already declares an opaque `Game`; this module-local view is the one the parent merges into class Game.
 // 2026-12-15 (iteration 200): rallytrophy.h no longer declares Game (include/unk_4303e0.h is the one definition).
-class G14_Game : public MenuGame {
-public:
-    int ConfirmExit(MenuScreen* screen); // 0x4368a0: Yes/No confirmation dialog (1 = confirmed)
-    void DrawConfirmBackground();               // 0x436ed0: draws the dialog background
-    void DrawMainMenu(int noPresent);  // 0x437040
-    BYTE unk1390fc[0x139470 - 0x1390fc];
-    UIRect* yesRect;                   // 0x139470
-    UIRect* noRect;                    // 0x139474
-};
+// 2026-12-15 (iteration 203): G14_Game is gone: Game::ConfirmExit (include/unk_4303e0.h; text is Game::smallText at 0x1390c4, Update is MenuGame::Update).
+// class G14_Game : public MenuGame {
+// public:
+//     int ConfirmExit(MenuScreen* screen); // 0x4368a0: Yes/No confirmation dialog (1 = confirmed)
+//     void DrawConfirmBackground();               // 0x436ed0: draws the dialog background
+//     void DrawMainMenu(int noPresent);  // 0x437040
+//     BYTE unk1390fc[0x139470 - 0x1390fc];
+//     UIRect* yesRect;                   // 0x139470
+//     UIRect* noRect;                    // 0x139474
+// };
 
 extern unsigned char DAT_0057ba35, DAT_0057ba43, DAT_0057ba4d, DAT_0057ba4f;
 
 // The mouse-warp temporary: inline constructor and empty destructor.
-struct G14_WarpPoint {
-    G14_WarpPoint(float px, float py)
-    {
-        x = px;
-        y = py;
-    }
-    ~G14_WarpPoint() {}
-    float x, y;
-};
+// 2026-12-15 (iteration 203): G14_WarpPoint is WarpPoint in include/hud_prims.h.
 
 // std::string layout twin: the constructor stays out of line (_Tidy 0x402700, allocator byte read), the destructor
 // is expanded inline.
@@ -2598,7 +2533,7 @@ public:
 
 // original: FUN_004368a0
 // FUNCTION: RALLYTROPHY 0x4368a0
-int G14_Game::ConfirmExit(MenuScreen* screen)
+int Game::ConfirmExit(MenuScreen* screen)
 {
     float x, y;
     int wait = 0;
@@ -2610,7 +2545,7 @@ int G14_Game::ConfirmExit(MenuScreen* screen)
         if (!PumpMessages(wait)) {
             break;
         }
-        Update();
+        ((MenuGame*)this)->Update();
         if (!DAT_0056b0ac->m_active) {
             wait = (int)DAT_0056b0ac;
             continue;
@@ -2626,32 +2561,32 @@ int G14_Game::ConfirmExit(MenuScreen* screen)
             sel = 0;
             float wx = DAT_0056aea8 * 496.0f;
             float wy = DAT_0056aeac * 400.0f;
-            ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&G14_WarpPoint(wx, wy));
+            ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&WarpPoint(wx, wy));
             DAT_0056b0bc->ClearKeys();
-            Play(0);
+            ((MenuGame*)this)->Play(0);
         }
         if (DAT_0057ba4f && sel == 0) {
             sel = 1;
             float wx = DAT_0056aea8 * 528.0f;
             float wy = DAT_0056aeac * 400.0f;
-            ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&G14_WarpPoint(wx, wy));
+            ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&WarpPoint(wx, wy));
             DAT_0056b0bc->ClearKeys();
-            Play(0);
+            ((MenuGame*)this)->Play(0);
         }
         if (yesRect->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition()) && sel == 1) {
             sel = 0;
-            Play(0);
+            ((MenuGame*)this)->Play(0);
         } else if (noRect->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition()) && sel == 0) {
             sel = 1;
-            Play(0);
+            ((MenuGame*)this)->Play(0);
         }
         if (DAT_0057ba35 || DAT_0057ba20) {
-            Play(1);
+            ((MenuGame*)this)->Play(1);
             break;
         }
         if (DAT_0057ba43) {
             sel = 1;
-            Play(1);
+            ((MenuGame*)this)->Play(1);
             break;
         }
         if (screen) {
@@ -2666,7 +2601,7 @@ int G14_Game::ConfirmExit(MenuScreen* screen)
         DrawConfirmBackground();
         y = DAT_0056aeac * 350.0f;
         color.value = DAT_00508c04;
-        TextRenderer* t = text;
+        TextRenderer* t = smallText;
         t->color = color.value;
         x = DAT_0056aea8 * 512.0f - t->GetWidth(GetText(0x21), 0) * 0.5f;
         t->Print(DAT_0056b0ac, x, y, GetText(0x21), 0, 1.0f, 1.0f);
@@ -2693,7 +2628,7 @@ int G14_Game::ConfirmExit(MenuScreen* screen)
         t->Print(DAT_0056b0ac, x, y, GetText(0x23), 0, 1.0f, 1.0f);
         color.value = DAT_00508c04;
         t->color = color.value;
-        DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
+        ((MenuGame*)this)->DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
         DAT_0056b0ac->EndScene();
         DAT_0056b0ac->Present();
     }

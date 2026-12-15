@@ -7,6 +7,7 @@
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "unk_450ee0.h"
+#include "hud_prims.h"
 #include "unk_452380.h"
 #include "unk_427600.h"
 #include <math.h>
@@ -36,29 +37,13 @@ static const float H2b_toggleW = 64.0f;      // 0x4e1570
 static const float H2b_listW = 350.0f;       // 0x4e1574
 
 // The mouse warp temporary: inline ctor, empty dtor (as ServiceMenu::Frame).
-struct H2b_WarpPoint {
-    H2b_WarpPoint(float px, float py)
-    {
-        x = px;
-        y = py;
-    }
-    ~H2b_WarpPoint() {}
-    float x, y;
-};
+// 2026-12-15 (iteration 203): H2b_WarpPoint is WarpPoint in include/hud_prims.h.
 
 
 // ---- from group draft H2c ----
-struct H2c_Point {
-    H2c_Point(const H2c_Point& other); // 0x424300
-    ~H2c_Point() {}
-    float x, y;
-};
+// 2026-12-15 (iteration 203): H2c_Point is HudPointOut in include/hud_prims.h.
 // The HUD rectangle constructor (0x4390a0) as the loader calls it.
-class H2c_Rect {
-public:
-    H2c_Rect(H2c_Point topLeft, HudPoint bottomRight); // 0x4390a0
-    float f[5];
-};
+// 2026-12-15 (iteration 203): H2c_Rect is HudRectNew in include/hud_prims.h.
 // A corner passed by value to the out-of-line UIRect setters.
 struct H2c_Corner {
     H2c_Corner(float px, float py) { x = px; y = py; }
@@ -122,7 +107,7 @@ public:
     UIRect** unk1d0;
 };
 #define H2c_NEW(ul, lr) \
-    (rect = (UIRect*)new H2c_Rect(*(const H2c_Point*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)))
+    (rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)))
 #define H2c_ADD(ul, lr) \
     do { \
         H2c_NEW(ul, lr); \
@@ -338,7 +323,7 @@ int GameScreen11A4::Frame()
                            (m_items[m_selected]->GetBottomRight().x - m_items[m_selected]->GetTopLeft().x) * 0.5f);
             int cy = (int)(m_items[m_selected]->GetTopLeft().y +
                            (m_items[m_selected]->GetBottomRight().y - m_items[m_selected]->GetTopLeft().y) * 0.5f);
-            ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&H2b_WarpPoint(cx * sx, cy * sy));
+            ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&WarpPoint(cx * sx, cy * sy));
         }
         if (DAT_0057ba20) {
             if (m_items[5]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {

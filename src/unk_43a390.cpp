@@ -9,6 +9,12 @@
 #include "unk_439170.h"
 #include "unk_43c590.h"
 #include "unk_43d770.h"
+#include "unk_445e80.h"
+#include "unk_44ea60.h"
+#include "unk_44b930.h"
+#include "unk_441370.h"
+#include "unk_45e480.h"
+#include "unk_4303e0.h"
 #include <math.h>
 #include <string.h>
 #include <vector>
@@ -17,10 +23,11 @@
 
 
 // ---- from group draft Z6 ----
-class Z6_Game : public MenuGame {
-public:
-    int ConfirmExit(MenuScreen* screen);
-};
+// 2026-12-15 (iteration 203): Z6_Game is gone: Game::ConfirmExit (include/unk_4303e0.h).
+// class Z6_Game : public MenuGame {
+// public:
+//     int ConfirmExit(MenuScreen* screen);
+// };
 struct Z6_Mouse {
     float x, y;
 };
@@ -36,11 +43,12 @@ public:
     int unk5c10;                       // 0x5c10
 };
 #define Z6_DATA ((Z6_GameData*)DAT_0056b0c8)
-struct Z6_MenuView {
-    BYTE unk0[0x2df4];
-    MenuManager menu;                  // 0x2df4
-};
-#define Z6_MENU ((Z6_MenuView*)DAT_0056b0c8)
+// 2026-12-15 (iteration 203): Z6_MenuView is gone: Game::menu (0x2df4).
+// struct Z6_MenuView {
+//     BYTE unk0[0x2df4];
+//     MenuManager menu;                  // 0x2df4
+// };
+// #define Z6_MENU ((Z6_MenuView*)DAT_0056b0c8)
 
 
 // ---- from group draft Z7 ----
@@ -278,7 +286,7 @@ int Screen1378::Frame()
             }
         }
         if (DAT_0057ba43) {
-            if (((Z6_Game*)m_game)->ConfirmExit(this)) {
+            if (((Game*)m_game)->ConfirmExit(this)) {
                 quit = 1;
             }
         }
@@ -291,7 +299,7 @@ int Screen1378::Frame()
             switch (m_selected) {
             case 0:
                 if (unk2c == 0) {
-                    Z6_MENU->menu.Run((MenuGame*)DAT_0056b0c8, net);
+                    ((Game*)DAT_0056b0c8)->menu.Run((MenuGame*)DAT_0056b0c8, net);
                     DAT_0056b0bc->ClearKeys();
                 }
                 break;
@@ -313,7 +321,7 @@ int Screen1378::Frame()
                 }
                 break;
             case 2:
-                if (((Z6_Game*)m_game)->ConfirmExit(this)) {
+                if (((Game*)m_game)->ConfirmExit(this)) {
                     quit = 1;
                 }
                 break;
@@ -361,14 +369,14 @@ int Screen1378::Frame()
         if (DAT_0057ba20) {
             if (m_items[2]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
                 m_game->Play(1);
-                if (((Z6_Game*)m_game)->ConfirmExit(this)) {
+                if (((Game*)m_game)->ConfirmExit(this)) {
                     quit = 1;
                 }
             }
             if (m_items[0]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
                 m_game->Play(1);
                 if (unk2c == 0) {
-                    Z6_MENU->menu.Run((MenuGame*)DAT_0056b0c8, net);
+                    ((Game*)DAT_0056b0c8)->menu.Run((MenuGame*)DAT_0056b0c8, net);
                 }
             }
             if (m_items[1]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {

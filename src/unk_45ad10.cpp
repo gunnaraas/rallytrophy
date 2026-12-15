@@ -12,6 +12,9 @@
 #include "unk_47b4c0.h"
 #include "unk_46a8a0.h"
 #include "unk_46c2c0.h"
+#include "unk_46d720.h"
+#include "unk_4741a0.h"
+#include "unk_40b560.h"
 #include <math.h>
 #include <string.h>
 #include <stddef.h>
@@ -51,17 +54,10 @@ struct W3_Vec {
 };
 W3_Vec* CrossProduct(W3_Vec* result, const W3_Vec& a, const W3_Vec& b); // cross product a x b (cdecl; returns its first argument)
 
+// 2026-12-15 (iteration 203): the file-local W3_Wheel is the real Wheel (include/unk_46c2c0.h): row0/row1/row2 are
+// axle/up/forward, `damage` is steer (+0x2a4).
 // One wheel of the car as UpdateSteering sees it (stride 0x330 from Car+0x28): the orientation rows at +0x20.
-struct W3_Wheel {
-    BYTE unk0[0x14];
-    float position[3];                 // 0x14: relative to the body
-    float row0[4];                     // 0x20
-    float row1[4];                     // 0x30
-    float row2[4];                     // 0x40
-    BYTE unk50[0x2a4 - 0x50];
-    float damage;                      // 0x2a4: steering (toe) damage
-    BYTE unk2a8[0x330 - 0x2a8];
-};
+// position: 0x14: relative to the body; row0/row1/row2: 0x20/0x30/0x40; damage: 0x2a4: steering (toe) damage.
 
 struct W3_Spring {
     BYTE unk0[0x24];
@@ -87,7 +83,7 @@ struct W3_CarView {
     float lockRight;                   // 0x1c
     void* camera;                      // 0x20
     W3_Body* body;                     // 0x24
-    W3_Wheel wheel[4];                 // 0x28
+    Wheel wheel[4];                 // 0x28
     W3_Spring spring[4];               // 0xce8
     BYTE unkdb8[0x10dc - 0xdb8];
     float steerRate;                   // 0x10dc
@@ -242,12 +238,13 @@ struct W4_Wheel {
     void UpdateSpinMatrix(float dt);   // 0x46c550
 };
 
-struct W4_Player {
-    BYTE unk0[0x38];
-    int local;                         // 0x38
-    int unk3c;
-    int state;                         // 0x40
-};
+// 2026-12-15 (iteration 203): W4_Player is gone: Player (include/unk_481390.h; its state at 0x40 is roundState).
+// struct W4_Player {
+//     BYTE unk0[0x38];
+//     int local;                         // 0x38
+//     int unk3c;
+//     int state;                         // 0x40
+// };
 
 struct W4_CarView {
     BYTE unk0[0x20];
@@ -289,7 +286,7 @@ struct W4_CarView {
     BYTE unk2714[0x1bca8 - 0x2714];
     int unk1bca8;                      // 0x1bca8
     BYTE unk1bcac[0x1becc - 0x1bcac];
-    W4_Player* player;                 // 0x1becc
+    Player* player;                 // 0x1becc
     W4_Recorder recorder;              // 0x1bed0
     BYTE unk1bed1[0x1befc - 0x1bed1];
     int replayMode;                    // 0x1befc
@@ -728,25 +725,27 @@ struct W7_Spring {                     // 0x34 bytes at Car+0xce8
     BYTE unk2c[0x34 - 0x2c];
 };
 
-class W7_Drive {
-public:
-    void ResetState();                 // 0x46ae30
-};
-class W7_Follower {
-public:
-    void Reset();                      // 0x46d7f0
-    BYTE data[0x1c];
-};
-class W7_Skid {
-public:
-    void Expire();                     // 0x474600
-    BYTE data[0x6558];
-};
-class W7_Queue {
-public:
-    void Clear();                      // 0x40b560
-    BYTE data[0xa8];
-};
+// 2026-12-15 (iteration 203): the file-local W7_Drive, W7_Follower, W7_Skid and W7_Queue are the real Drivetrain
+// (unk_46a8a0.h), SpringFollower (unk_46d720.h), SkidMarks (unk_4741a0.h) and TrailQueue (unk_40b560.h). Their old text:
+// class W7_Drive {
+// public:
+//     void ResetState();                 // 0x46ae30
+// };
+// class W7_Follower {
+// public:
+//     void Reset();                      // 0x46d7f0
+//     BYTE data[0x1c];
+// };
+// class W7_Skid {
+// public:
+//     void Expire();                     // 0x474600
+//     BYTE data[0x6558];
+// };
+// class W7_Queue {
+// public:
+//     void Clear();                      // 0x40b560
+//     BYTE data[0xa8];
+// };
 
 struct W7_Body {
     BYTE unk0[0x14];
@@ -765,10 +764,7 @@ struct W7_Body {
     void ClearForces();                // 0x41be00
 };
 
-struct W7_Sphere {
-    ScenePoint center;
-    float radius;
-};
+// 2026-12-15 (iteration 203): the file-local SceneSphere (ScenePoint center; float radius) is SceneSphere (scene_object.h).
 
 // The terrain query object at Car+0x1430.
 class W7_Query {
@@ -782,7 +778,7 @@ public:
     BYTE unkc[0x14 - 0xc];
     float minX, minY, minZ;            // 0x14
     float maxX, maxY, maxZ;            // 0x20
-    W7_Sphere* sphere;                 // 0x2c
+    SceneSphere* sphere;                 // 0x2c
     int mode;                          // 0x30
 };
 
@@ -802,7 +798,7 @@ struct W7_Stage {
     W7_Pair pair[1];                   // 0x38c
     BYTE unk394[0x47c - 0x394];
     float value[1];                    // 0x47c
-    void Collect(W7_Query* query, W7_Sphere* sphere); // 0x4114c0
+    void Collect(W7_Query* query, SceneSphere* sphere); // 0x4114c0
 };
 
 // Transforms *point by the rotation *matrix (rows 0x10 apart), adds *trans and stores the result in *result.
@@ -942,8 +938,8 @@ struct W7_Car {
     W7_Body* body;                     // 0x24
     W7_Wheel wheel[4];                 // 0x28
     W7_Spring spring[4];               // 0xce8
-    W7_Drive drivetrain;               // 0xdb8
-    BYTE unkdb8[0x10f8 - 0xdb8 - sizeof(W7_Drive)];
+    Drivetrain drivetrain;               // 0xdb8
+    BYTE unkdb8[0x10f8 - 0xdb8 - sizeof(Drivetrain)];
     float tyreRadius;                  // 0x10f8
     float rideHeight;                  // 0x10fc
     BYTE unk1100[0x1160 - 0x1100];
@@ -973,8 +969,8 @@ struct W7_Car {
     Vec3 hitA[4];                      // 0x1e54
     Vec3 hitB[4];                      // 0x1e84
     BYTE unk1eb4[0x1f30 - 0x1eb4];
-    W7_Follower follower0;             // 0x1f30
-    W7_Follower follower1;             // 0x1f4c
+    SpringFollower follower0;             // 0x1f30
+    SpringFollower follower1;             // 0x1f4c
     BYTE unk1f68[0x2098 - 0x1f68];
     float mix0, mix1;                  // 0x2098
     int z20a0, z20a4;                  // 0x20a0
@@ -987,7 +983,7 @@ struct W7_Car {
     W7_EmitterN<0x130> emitter2;       // 0x2358
     W7_EmitterN<0x160> emitter3;       // 0x2488
     W7_EmitterN<0x160> emitter4;       // 0x25e8
-    W7_Skid skid[4];                   // 0x2748
+    SkidMarks skid[4];                   // 0x2748
     BYTE unk1bca8[0x1c910 - 0x1bca8];
     int z1c910;                        // 0x1c910
     BYTE unk1c914[0x1f114 - 0x1c914];
@@ -997,7 +993,7 @@ struct W7_Car {
     int z1f134, z1f138;                // 0x1f134
     BYTE unk1f13c[0x1f15c - 0x1f13c];
     int z1f15c;                        // 0x1f15c
-    W7_Queue queue;                    // 0x1f160
+    TrailQueue queue;                    // 0x1f160
     int ring[16];                      // 0x1f208
     int z1f248;                        // 0x1f248
 };
@@ -1045,8 +1041,8 @@ void Car::UpdateSteering(float dt)
     else tb = (sp1 - dt) * v->frontOut[v->tuning] * v->toeOut + tb;
     float y = tb;
     float steer = v->steer;
-    float l0 = (1.0f - v->wheel[0].damage * 0.5f) * steer - v->wheel[0].damage * 0.25f;
-    float l1 = (1.0f - v->wheel[1].damage * 0.5f) * steer + v->wheel[1].damage * 0.25f;
+    float l0 = (1.0f - v->wheel[0].steer * 0.5f) * steer - v->wheel[0].steer * 0.25f;
+    float l1 = (1.0f - v->wheel[1].steer * 0.5f) * steer + v->wheel[1].steer * 0.25f;
     float a0, a1;
     if (*(unsigned int*)&steer & 0x80000000) {
         a0 = l0 * v->lockRight;
@@ -1056,50 +1052,50 @@ void Car::UpdateSteering(float dt)
         a1 = l1 * v->lockRight;
     }
 
-    W3_Wheel* w = &v->wheel[0];
+    Wheel* w = &v->wheel[0];
     float cosA = cosf(a0);
     float sinA = sinf(a0);
-    w->row2[0] = sinA;
-    w->row2[1] = 0;
-    w->row2[2] = cosA;
+    w->forward[0] = sinA;
+    w->forward[1] = 0;
+    w->forward[2] = cosA;
     float sinToe = sinf(x);
-    w->row1[1] = cosf(x);
-    w->row1[0] = sinToe * cosA;
-    w->row1[2] = -(sinToe * sinA);
-    X87Cross(w->row0, w->row1, w->row2);
+    w->up[1] = cosf(x);
+    w->up[0] = sinToe * cosA;
+    w->up[2] = -(sinToe * sinA);
+    X87Cross(w->axle, w->up, w->forward);
 
     w = &v->wheel[1];
     cosA = cosf(a1);
     sinA = sinf(a1);
-    w->row2[0] = sinA;
-    w->row2[1] = 0;
-    w->row2[2] = cosA;
+    w->forward[0] = sinA;
+    w->forward[1] = 0;
+    w->forward[2] = cosA;
     sinToe = sinf(-y);
-    w->row1[1] = cosf(-y);
-    w->row1[0] = sinToe * cosA;
-    w->row1[2] = -(sinToe * sinA);
-    X87Cross(w->row0, w->row1, w->row2);
+    w->up[1] = cosf(-y);
+    w->up[0] = sinToe * cosA;
+    w->up[2] = -(sinToe * sinA);
+    X87Cross(w->axle, w->up, w->forward);
 
     if (v->fixedRear) {
-        float* row2a = v->wheel[2].row0;
-        float* row3a = v->wheel[3].row0;
+        float* row2a = v->wheel[2].axle;
+        float* row3a = v->wheel[3].axle;
         float ang = atanf((v->wheel[2].position[1] - v->wheel[3].position[1]) /
                                 (v->wheel[2].position[0] - v->wheel[3].position[0]));
         float p = ang - v->camberBase;
         row2a[0] = cosf(p);
-        v->wheel[2].row0[1] = sinf(p);
+        v->wheel[2].axle[1] = sinf(p);
         float q = ang + v->camberBase;
         row3a[0] = cosf(q);
-        v->wheel[3].row0[1] = sinf(q);
+        v->wheel[3].axle[1] = sinf(q);
         W3_Vec tmp;
-        W3_Vec* r = CrossProduct(&tmp, *(W3_Vec*)v->wheel[2].row2, *(W3_Vec*)row2a);
-        v->wheel[2].row1[0] = r->x;
-        v->wheel[2].row1[1] = r->y;
-        v->wheel[2].row1[2] = r->z;
-        r = CrossProduct(&tmp, *(W3_Vec*)v->wheel[3].row2, *(W3_Vec*)row3a);
-        v->wheel[3].row1[0] = r->x;
-        v->wheel[3].row1[1] = r->y;
-        v->wheel[3].row1[2] = r->z;
+        W3_Vec* r = CrossProduct(&tmp, *(W3_Vec*)v->wheel[2].forward, *(W3_Vec*)row2a);
+        v->wheel[2].up[0] = r->x;
+        v->wheel[2].up[1] = r->y;
+        v->wheel[2].up[2] = r->z;
+        r = CrossProduct(&tmp, *(W3_Vec*)v->wheel[3].forward, *(W3_Vec*)row3a);
+        v->wheel[3].up[0] = r->x;
+        v->wheel[3].up[1] = r->y;
+        v->wheel[3].up[2] = r->z;
     } else {
         sp1 = v->spring[2].value;
         tb = v->camberBase;
@@ -1110,22 +1106,22 @@ void Car::UpdateSteering(float dt)
         else x2 = (s3 - dt) * v->rearOut[v->tuning] * v->camberOut + cb0;
         if (sp1 < dt) tb = (dt - sp1) * v->rearIn[v->tuning] * v->camberIn + tb;
         else tb = (sp1 - dt) * v->rearOut[v->tuning] * v->camberOut + tb;
-        W3_Wheel* w3 = &v->wheel[3];
-        w3->row2[0] = 0;
-        w3->row2[1] = 0;
-        w3->row2[2] = 1.0f;
-        w3->row1[2] = 0;
-        w3->row1[1] = cosf(x2);
-        w3->row1[0] = sinf(x2);
-        X87Cross(w3->row0, w3->row1, w3->row2);
-        W3_Wheel* w2 = &v->wheel[2];
-        w2->row1[1] = cosf(-tb);
-        w2->row2[1] = 0;
-        w2->row2[2] = 1.0f;
-        w2->row1[2] = 0;
-        w2->row2[0] = 0;
-        w2->row1[0] = sinf(-tb);
-        X87Cross(w2->row0, w2->row1, w2->row2);
+        Wheel* w3 = &v->wheel[3];
+        w3->forward[0] = 0;
+        w3->forward[1] = 0;
+        w3->forward[2] = 1.0f;
+        w3->up[2] = 0;
+        w3->up[1] = cosf(x2);
+        w3->up[0] = sinf(x2);
+        X87Cross(w3->axle, w3->up, w3->forward);
+        Wheel* w2 = &v->wheel[2];
+        w2->up[1] = cosf(-tb);
+        w2->forward[1] = 0;
+        w2->forward[2] = 1.0f;
+        w2->up[2] = 0;
+        w2->forward[0] = 0;
+        w2->up[0] = sinf(-tb);
+        X87Cross(w2->axle, w2->up, w2->forward);
     }
 }
 
@@ -1318,7 +1314,7 @@ void Car::Update(int dt)
 {
     W4_CarView* v = (W4_CarView*)this;
     W4_Body* body = v->body;
-    if (v->player->state == 1)
+    if (v->player->roundState == 1)
         ShiftToSelectedGear();
     v->dtSec = dt * 0.001f;
     v->invDt = 1000.0f / dt;
@@ -1340,7 +1336,7 @@ void Car::Update(int dt)
     v->vel *= v->invDt;
     UpdateSpringPoints(dtSec);
     if (v->replayMode != 2) {
-        int s = v->player->state;
+        int s = v->player->roundState;
         if (s == 1 || (s == 0 && v->player->local))
             UpdateCheckpoints(dt);
     }
@@ -1367,7 +1363,7 @@ void Car::Update(int dt)
         v->timer1414 -= dtSec;
         if (v->timer1414 <= 0) {
             v->timer1414 += 0.02f;
-            if (v->player->state != 2)
+            if (v->player->roundState != 2)
                 ProcessContacts();
             v->contactCount = 0;
             body->unk240 = 0;
@@ -1864,7 +1860,7 @@ void Car::PlaceAt(StartPosition* start, void* world)
     body->trans[0] = 0;
     body->trans[1] = 0;
     body->trans[2] = 0;
-    W7_Sphere sphere;
+    SceneSphere sphere;
     ScenePoint top(pos);
     ScenePoint bottom(pos);
     bottom -= *(ScenePoint*)&((SceneTransform*)world)->m[4] * W7_kRay;

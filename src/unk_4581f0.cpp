@@ -2,15 +2,16 @@
 // Map: analysis/range-4563e0.md section 2.
 #include "unk_481390.h"
 #include "unk_4843e0.h"
+#include "unk_47c460.h"
+#include "unk_47b4c0.h"
+#include "unk_474c50.h"
+#include "unk_472c90.h"
 #include "rallytrophy.h"
 
 extern float DAT_004e13a0;
 
+// 2026-12-15 (iteration 203): the file-local QuerySphere (Vec3 center; float radius) is QuerySphere (include/unk_472c90.h).
 // The terrain/stage object at Car+0x14fc: collects the surface triangles inside a sphere.
-struct M2_Sphere {
-    Vec3 center;
-    float radius;
-};
 
 // The query object at Car+0x1464: an index vector followed by the world box and the sphere pointer.
 class M2_Query {
@@ -19,12 +20,12 @@ public:
     BYTE unk10[4];
     float minX, minY, minZ;            // 0x14
     float maxX, maxY, maxZ;            // 0x20
-    M2_Sphere* sphere;                 // 0x2c
+    QuerySphere* sphere;                 // 0x2c
     int mode;                          // 0x30
 };
 
 struct M2_Stage {
-    void Collect(M2_Query* query, M2_Sphere* sphere); // 0x4114c0
+    void Collect(M2_Query* query, QuerySphere* sphere); // 0x4114c0
 };
 
 // The local box of the body (body+0x234).
@@ -193,7 +194,7 @@ void Car::CollectNearbyGeometry()
     h.x += mn.x;
     h.y += mn.y;
     h.z += mn.z;
-    M2_Sphere sphere;
+    QuerySphere sphere;
     sphere.center.x = h.x;
     sphere.center.y = h.y;
     sphere.center.z = h.z;

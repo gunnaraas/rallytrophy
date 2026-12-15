@@ -6,6 +6,7 @@
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "unk_450ee0.h"
+#include "hud_prims.h"
 #include "unk_43f9e0.h"
 #include <math.h>
 #include <stdlib.h>
@@ -21,52 +22,10 @@ static float B2_COLW = 400.0f;   // value column width (0x4e1834; plain static: 
 
 // ---- layout loader (0x440890) helpers ----
 // A 2D point whose copy constructor is out of line (0x424300) and whose destructor is empty.
-struct B3_Point {
-    B3_Point(const B3_Point& other);   // 0x424300
-    ~B3_Point() {}
-    float x, y;
-};
-class B3_Rect {
-public:
-    B3_Rect(B3_Point topLeft, HudPoint bottomRight);   // 0x4390a0
-    float f[5];
-};
+// 2026-12-15 (iteration 203): B3_Point is HudPointOut in include/hud_prims.h.
+// 2026-12-15 (iteration 203): B3_Rect is HudRectNew in include/hud_prims.h.
 // A std::string (same layout) whose _Grow (0x402980) and _Eos (0x402960) stay out of line, as in the original.
-class B3_String {
-public:
-    B3_String(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
-    {
-        Tidy(false);
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            memcpy(ptr, s, n);
-            Eos(n);
-        }
-    }
-    ~B3_String() { Free(true); }
-    static unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }
-    void Free(bool built)              // std::string::_Tidy, expanded inline
-    {
-        if (!built || ptr == 0) {
-        } else if (Refcnt(ptr) == 0 || Refcnt(ptr) == 255) {
-            alloc.deallocate(ptr - 1, reserve + 2);
-        } else {
-            --Refcnt(ptr);
-        }
-        ptr = 0, len = 0, reserve = 0;
-    }
-    void Tidy(bool built);             // 0x402700
-    bool Grow(unsigned int n, bool trim); // 0x402980
-    void Eos(unsigned int n);          // 0x402960
-    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int reserve;
-};
-#pragma comment(linker, "/alternatename:?Tidy@B3_String@@QAEX_N@Z=?_Tidy@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEX_N@Z")
-#pragma comment(linker, "/alternatename:?Grow@B3_String@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
-#pragma comment(linker, "/alternatename:?Eos@B3_String@@QAEXI@Z=?_Eos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")
+// 2026-12-15 (iteration 203): B3_String is PinnedString in include/hud_prims.h.
 #pragma comment(linker, "/alternatename:??0B3_Point@@QAE@ABU0@@Z=?Assign@Pair@@QAEPAU1@PBU1@@Z")
 #pragma comment(linker, "/alternatename:??0B3_Rect@@QAE@UB3_Point@@VHudPoint@@@Z=??0A_Rect@@QAE@VHudPoint@@0@Z")
 // VC6 vector layout with each call/inline boundary pinned to the target loader.
@@ -141,13 +100,13 @@ struct B3_RectVector {
 typedef char B3_RectVectorLayoutCheck[sizeof(B3_RectVector) == sizeof(std::vector<UIRect*>) ? 1 : -1];
 #define B3_ADD(ul, lr) \
     do { \
-        rect = (UIRect*)new B3_Rect(*(const B3_Point*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
+        rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
         m_items.push_back(rect); \
     } while (0)
 
 #define B3_ADD_LAST(ul, lr) \
     do { \
-        rect = (UIRect*)new B3_Rect(*(const B3_Point*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
+        rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
         ((B3_RectVector*)&m_items)->PushBackExpanded(rect); \
     } while (0)
 
@@ -428,7 +387,7 @@ void RaceOptionsMenu::LoadLayout()
     Config config;
     UIRect* rect;
     config.Define(DAT_004f8f58, 0x1a);
-    B3_String path("data/extras/racemenu.ini");
+    PinnedString path("data/extras/racemenu.ini");
     config.Load(path.c_str(), true, false, 0);
     B3_ADD("UnitsText_UpperLeft", "UnitsText_LowerRight");
     B3_ADD("GhostCarText_UpperLeft", "GhostCarText_LowerRight");

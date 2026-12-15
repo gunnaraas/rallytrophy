@@ -7,6 +7,7 @@
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "unk_450ee0.h"
+#include "hud_prims.h"
 #include "unk_44ea60.h"
 #include "unk_42e930.h"
 #include <math.h>
@@ -28,15 +29,7 @@ static const float H5a_PITCH = 42.0f;    // row pitch
 
 
 // ---- from group draft H5b ----
-struct H5b_WarpPoint {
-    H5b_WarpPoint(float px, float py)
-    {
-        x = px;
-        y = py;
-    }
-    ~H5b_WarpPoint() {}
-    float x, y;
-};
+// 2026-12-15 (iteration 203): H5b_WarpPoint is WarpPoint in include/hud_prims.h.
 // File-local view of the Game object: the save object at +0x2dcc (Game::save in unk_4303e0.h is an untyped GameSave).
 // 2026-12-15: the view is gone; MenuGame::save (include/unk_450ee0.h) is the SaveGame* at +0x2dcc.
 typedef char AssertSaveMenuGameSave[offsetof(MenuGame, save) == 0x2dcc ? 1 : -1];
@@ -220,7 +213,7 @@ int GameScreen24FC::Frame()
                            (m_items[2]->GetBottomRight().x - m_items[2]->GetTopLeft().x) * 0.5f;
                 float cy = m_items[2]->GetTopLeft().y +
                            (m_items[2]->GetBottomRight().y - m_items[2]->GetTopLeft().y) * 0.5f;
-                ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&H5b_WarpPoint(cx * sx, cy * sy));
+                ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&WarpPoint(cx * sx, cy * sy));
             } else if (m_selected >= 2 && m_selected <= 9) {
                 if (H5B_SAVE->LoadSlot(m_selected - 2)) {
                     m_game->Play(1);
@@ -259,7 +252,7 @@ int GameScreen24FC::Frame()
                        (m_items[m_selected]->GetBottomRight().x - m_items[m_selected]->GetTopLeft().x) * 0.5f;
             float cy = m_items[m_selected]->GetTopLeft().y +
                        (m_items[m_selected]->GetBottomRight().y - m_items[m_selected]->GetTopLeft().y) * 0.5f;
-            ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&H5b_WarpPoint(cx * sx, cy * sy));
+            ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&WarpPoint(cx * sx, cy * sy));
         }
         if (DAT_0057ba20) {
             if (m_items[1]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
@@ -273,7 +266,7 @@ int GameScreen24FC::Frame()
                            (m_items[2]->GetBottomRight().x - m_items[2]->GetTopLeft().x) * 0.5f;
                 float cy = m_items[2]->GetTopLeft().y +
                            (m_items[2]->GetBottomRight().y - m_items[2]->GetTopLeft().y) * 0.5f;
-                ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&H5b_WarpPoint(cx * sx, cy * sy));
+                ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&WarpPoint(cx * sx, cy * sy));
             }
             hit = HitTest(mouse, 2, 9);
             if (hit != -1) {
@@ -297,17 +290,8 @@ int GameScreen24FC::Frame()
     return r;
 }
 
-struct H5f_Point {
-    H5f_Point() {}
-    H5f_Point(const H5f_Point& other); // 0x424300
-    ~H5f_Point() {}
-    float x, y;
-};
-class H5f_Rect {
-public:
-    H5f_Rect(H5f_Point topLeft, HudPoint bottomRight); // 0x4390a0
-    float data[5];
-};
+// 2026-12-15 (iteration 203): H5f_Point is HudPointOut in include/hud_prims.h.
+// 2026-12-15 (iteration 203): H5f_Rect is HudRectNew in include/hud_prims.h.
 // 2026-12-14 (iteration 187, reloccheck): the title rect bottom is pitch + top (was TOP + top), the back rect bottom is
 // pitch + backY and the column rect is 430 wide (was PITCH): same bytes, different original constants.
 // FUNCTION: RALLYTROPHY 0x42f360
@@ -316,27 +300,27 @@ void GameScreen24FC::BuildRects()
 {
     float top;
     UIRect* rect;
-    H5f_Point a;
+    HudPointOut a;
     HudPoint b;
     top = H5a_TOP - 20.0f;
     b.x = H5a_LEFT + 420.0f;
     a.x = H5a_LEFT;
     a.y = top;
     b.y = H5a_PITCH + top;
-    rect = (UIRect*)new H5f_Rect(a, b);
+    rect = (UIRect*)new HudRectNew(a, b);
     m_items.push_back(rect);
     b.x = H5a_LEFT + 200.0f;
     a.x = H5a_LEFT;
     a.y = H5a_BACKY - 10.0f;
     b.y = H5a_PITCH + H5a_BACKY;
-    rect = (UIRect*)new H5f_Rect(a, b);
+    rect = (UIRect*)new HudRectNew(a, b);
     m_items.push_back(rect);
     for (int i = 0; i < 8; i++) {
         b.x = H5a_COLX + 430.0f;
         a.x = H5a_COLX;
         a.y = i * H5a_PITCH + top;
         b.y = (i + 1) * H5a_PITCH + top;
-        rect = (UIRect*)new H5f_Rect(a, b);
+        rect = (UIRect*)new HudRectNew(a, b);
         m_items.push_back(rect);
     }
 }

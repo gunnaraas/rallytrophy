@@ -7,6 +7,7 @@
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "unk_450ee0.h"
+#include "hud_prims.h"
 #include "unk_43f9e0.h"
 #include "unk_439170.h"
 #include "unk_43c590.h"
@@ -24,9 +25,10 @@ static float M1_backY = 610.0f;          // 0x4e17c4
 
 
 // ---- from group draft Y2 ----
-class M2_Screen2 { public: int Run(MenuGame*, NetRace*); };
+// 2026-12-15 (iteration 203): M2_Screen2 / M2_Screen5 are gone: MenuScreen2A8::Run / MenuScreenA48::Run.
+// class M2_Screen2 { public: int Run(MenuGame*, NetRace*); };
 class M2_Screen4 { public: int Run(MenuGame*, NetRace*); };
-class M2_Screen5 { public: int Run(MenuGame*, NetRace*); };
+// class M2_Screen5 { public: int Run(MenuGame*, NetRace*); };
 extern "C" int __stdcall FUN_0042a210(int);
 
 
@@ -36,17 +38,9 @@ static float M3_titleY = 142.0f;   // 0x4e17c0
 
 
 // ---- from group draft Y4 ----
-struct M4_Point {
-    M4_Point(const M4_Point& other); // 0x424300
-    ~M4_Point() {}
-    float x, y;
-};
+// 2026-12-15 (iteration 203): M4_Point is HudPointOut in include/hud_prims.h.
 
-class M4_Rect {
-public:
-    M4_Rect(M4_Point upperLeft, HudPoint lowerRight); // 0x4390a0
-    int fields[5];
-};
+// 2026-12-15 (iteration 203): M4_Rect is HudRectNew in include/hud_prims.h.
 
 class M4_String {
 public:
@@ -90,7 +84,7 @@ extern ConfigKey DAT_004f8da0[];
 
 #define M4_ADD(upper, lower) \
     do { \
-        rect = (UIRect*)new M4_Rect(*(const M4_Point*)&config.GetVector2(upper), \
+        rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2(upper), \
                                     *(const HudPoint*)&config.GetVector2(lower)); \
         std::vector<UIRect*>& v = m_items; \
         v.insert(v.end(), rect); \
@@ -187,10 +181,10 @@ int MenuManager::Run(MenuGame* game, NetRace* session)
         switch (index) {
         case 0: SaveProgressFile("data/options.cfg"); return -1;
         case 1: raceOptions.Run(m_game, net); break;
-        case 2: ((M2_Screen2*)&screen2a8)->Run(m_game, net); break;
+        case 2: screen2a8.Run(m_game, net); break;
         case 3: sound.Run(m_game, net); break;
         case 4: ((M2_Screen4*)&screen8dc)->Run(m_game, net); break;
-        case 5: ((M2_Screen5*)&screena48)->Run(m_game, net); break;
+        case 5: screena48.Run(m_game, net); break;
         }
     }
 }

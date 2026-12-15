@@ -9,7 +9,19 @@
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "unk_450ee0.h"
+#include "unk_445e80.h"
+#include "unk_43f9e0.h"
+#include "unk_439170.h"
+#include "unk_43c590.h"
+#include "unk_43a390.h"
+#include "unk_43d770.h"
+#include "unk_44ea60.h"
+#include "unk_44b930.h"
+#include "unk_441370.h"
+#include "unk_45e480.h"
+#include "hud_prims.h"
 #include "unk_42c2b0.h"
+#include "unk_4303e0.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -18,18 +30,19 @@
 // ---- Group H4a ----
 // The Game object as Setup reads it: the TrackSelectMenu (+0x3aec) count blocks (+0x148, 0x5e8 bytes each) and the
 // flag sheet.
-struct H4a_Rally {
-    BYTE unk0[0x2c];
-    int limitA;                     // 0x2c
-    int limitB;                     // 0x30
-    BYTE unk34[0x5e8 - 0x34];
-};
-struct H4a_Game {
-    BYTE unk0[0x3aec + 0x148];
-    H4a_Rally count[5];                // 0x3c34
-    BYTE unk5ccc[0x1390f8 - (0x3aec + 0x148 + 5 * 0x5e8)];
-    Sprite* flags;                     // 0x1390f8
-};
+// 2026-12-15 (iteration 203): H4a_Rally/H4a_Game are gone: the Game object is include/unk_4303e0.h (flags, trackSelect.rally[i].numExpert/numArcade).
+// struct H4a_Rally {
+//     BYTE unk0[0x2c];
+//     int limitA;                     // 0x2c
+//     int limitB;                     // 0x30
+//     BYTE unk34[0x5e8 - 0x34];
+// };
+// struct H4a_Game {
+//     BYTE unk0[0x3aec + 0x148];
+//     H4a_Rally count[5];                // 0x3c34
+//     BYTE unk5ccc[0x1390f8 - (0x3aec + 0x148 + 5 * 0x5e8)];
+//     Sprite* flags;                     // 0x1390f8
+// };
 // std::string::assign(const char*) expanded by hand (VC6 spends a small inline budget per function): the first four
 // label assigns of Setup call _Eos (0x402960), the last three write the terminator inline.
 struct H4a_Str {
@@ -151,10 +164,11 @@ public:
     unsigned int reserve;
 };
 
-class H4b_Game {
-public:
-    void DrawMenuFrameLong(int a, int b, int c, int d, int e, float f); // 0x435ca0
-};
+// 2026-12-15 (iteration 203): H4b_Game is gone: Game::DrawMenuFrameLong (include/unk_4303e0.h).
+// class H4b_Game {
+// public:
+//     void DrawMenuFrameLong(int a, int b, int c, int d, int e, float f); // 0x435ca0
+// };
 
 extern int DAT_004f7548[];             // text ids of the value row's first three entries (index stage - 1)
 extern unsigned char DAT_0057ba35, DAT_0057ba43, DAT_0057ba4d, DAT_0057ba4e, DAT_0057ba4f, DAT_0057ba50;
@@ -309,10 +323,10 @@ void GameScreen1E9C::Setup(MenuGame* game)
     box->unk40[3] = 1.0f;
     box->unk1c = 6;
     box->unk24 = 2;
-    flags = ((H4a_Game*)m_game)->flags;
+    flags = ((Game*)m_game)->flags;
     for (int i = 0; i < 5; i++) {
-        limitA[i] = ((H4a_Game*)m_game)->count[i].limitA;
-        limitB[i] = ((H4a_Game*)m_game)->count[i].limitB;
+        limitA[i] = ((Game*)m_game)->trackSelect.rally[i].numExpert;
+        limitB[i] = ((Game*)m_game)->trackSelect.rally[i].numArcade;
     }
     BuildRects();
 }
@@ -538,7 +552,7 @@ int GameScreen1E9C::Frame()
                     break;
                 }
             }
-            ((H4b_Game*)DAT_0056b0c8)->DrawMenuFrameLong(-1, 4, 0, 1, 1, 678.0f);
+            ((Game*)DAT_0056b0c8)->DrawMenuFrameLong(-1, 4, 0, 1, 1, 678.0f);
             DrawCursor(mouse);
             DAT_0056b0ac->EndScene();
             DAT_0056b0ac->Present();
@@ -561,17 +575,8 @@ int GameScreen1E9C::Frame()
 }
 
 // ---- Group H4c ----
-struct H4c_Point {
-    H4c_Point() {}
-    H4c_Point(const H4c_Point& other);     // 0x424300
-    ~H4c_Point() {}
-    float x, y;
-};
-class H4c_Rect {
-public:
-    H4c_Rect(H4c_Point topLeft, HudPoint bottomRight);   // 0x4390a0
-    float f[5];
-};
+// 2026-12-15 (iteration 203): H4c_Point is HudPointOut in include/hud_prims.h.
+// 2026-12-15 (iteration 203): H4c_Rect is HudRectNew in include/hud_prims.h.
 static float H4c_x = 54.0f;        // 0x4e15e0
 static float H4c_w = 720.0f;       // 0x4e1650
 // H4c_mid (300.0f, 0x4e1608) is H4b_valueX: one static serves both functions (iteration 188).
@@ -605,7 +610,7 @@ public:
 // History: analysis/history/unk_42c2b0.md
 void GameScreen1E9C::BuildRects()
 {
-    H4c_Point a;
+    HudPointOut a;
     HudPoint b;
     UIRect* rect;
     float top = H4c_base - 20.0f;
@@ -613,49 +618,49 @@ void GameScreen1E9C::BuildRects()
     a.x = H4c_x;
     a.y = top;
     b.y = H4a_step + top;
-    rect = (UIRect*)new H4c_Rect(a, b);
+    rect = (UIRect*)new HudRectNew(a, b);
     std::vector<UIRect*>& items = m_items;
     ((H4c_Vec&)items).insert(((H4c_Vec&)items).end(), 1, rect);
     b.x = H4c_w + H4c_x;
     a.x = H4c_x;
     a.y = H4a_step + top;
     b.y = H4a_step + H4a_step + top;
-    rect = (UIRect*)new H4c_Rect(a, b);
+    rect = (UIRect*)new HudRectNew(a, b);
     ((H4c_Vec&)items).insert(((H4c_Vec&)items).end(), 1, rect);
     b.x = H4c_w + H4c_x;
     a.x = H4c_x;
     a.y = H4a_step + H4a_step + top;
     b.y = H4a_step * 3.0f + top;
-    rect = (UIRect*)new H4c_Rect(a, b);
+    rect = (UIRect*)new HudRectNew(a, b);
     ((H4c_Vec&)items).insert(((H4c_Vec&)items).end(), 1, rect);
     b.x = H4c_w + H4c_x;
     a.x = H4c_x;
     a.y = H4a_step * 3.0f + top;
     b.y = H4a_step * 4.0f + top;
-    rect = (UIRect*)new H4c_Rect(a, b);
+    rect = (UIRect*)new HudRectNew(a, b);
     items.push_back(rect);
     b.x = H4c_x + 200.0f;
     a.x = H4c_x;
     a.y = H4a_backY - 10.0f;
     b.y = H4a_backY + H4a_step;
-    rect = (UIRect*)new H4c_Rect(a, b);
+    rect = (UIRect*)new HudRectNew(a, b);
     items.push_back(rect);
     a.x = 554.0f;
     b.x = 596.0f;
     a.y = 150.0f;
     b.y = 329.0f;
-    rect = (UIRect*)new H4c_Rect(a, b);
+    rect = (UIRect*)new HudRectNew(a, b);
     items.push_back(rect);
     b.x = (a.x = H4b_valueX - 8.0f) + H4c_btn;
     a.y = H4a_step + top;
     b.y = H4a_step * 4.0f + top;
-    rect = (UIRect*)new H4c_Rect(a, b);
+    rect = (UIRect*)new HudRectNew(a, b);
     items.push_back(rect);
     b.y = H4a_step + top;
     a.x = 242.0f;
     b.x = 284.0f;
     a.y = top;
-    rect = (UIRect*)new H4c_Rect(a, b);
+    rect = (UIRect*)new HudRectNew(a, b);
     items.push_back(rect);
 }
 
