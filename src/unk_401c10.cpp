@@ -10,6 +10,7 @@
 #include <string>
 #include <stdexcept>
 #include <string.h>
+#include "unk_4af950.h"
 #include "unk_401cf0.h"
 #include "debug_log.h"
 bool FileExists(const char* name); /* file exists */
@@ -112,7 +113,7 @@ MeshSet::~MeshSet()
 // 2026-12-14 (iteration 145, rung 3b, ~55 compiles): vertex loop wrapped as `if (m > 0) { float* v = (float*)vp + 5; for (...) {... v[-4]..v[0] ...; d++; vp++; v += 11; } }`: the induction base is the declared init (VC6 otherwise picks the SECOND reference's address, v+2 floats; reversed ref order moved it to v+4), and the init inside the guard keeps the lea after the test; vp++ before v += 11 fixes the add order: 1213 bytes, 54 -> 33 differing, insdiff --norm 38 -> 30 lines (kept, natural-ish: biased pointer with negative indices). Steered (NOT kept, saved scratch/g.cpp): `char* d = ptr + len; memcpy(d, s, m);` in MsgStr::operator+= matches both append sites (33 -> 12 differing bytes, 10 lines). Left with it: file->parts[0] deref scratch (edx vs ecx; &/begin()+0/begin()[0] forms identical), idx vs sublist slots [esp+0x20/0x24] (idx count < s count; sl reuse, += idx forms identical; if(idx<0) else if(idx>=frames) split gives 1682 bytes, VC6 does not merge the throw blocks), lea ecx position (one slot before shl esi).
 // Merge review 2026-12-14 (iteration 145): NOT merged (54 -> 33 bytes): the biased `float* v = (float*)vp + 5` with v[-4]..v[0] reads and the redundant `if (m > 0)` guard around the loop are code-shape steering, allowed only if the function goes exact. Saved as scratchpad leads/meshsetloader_biased_33bytes.cpp; with the one-use `char* d = ptr + len` in MsgStr::operator+= it reaches 12 bytes (leads/meshsetloader_12bytes_steer.cpp).
 // 2026-12-14 (iteration 155, rung 3b, ~50 compiles, no change kept: 1213 bytes, 54 differing, 36 insdiff --norm lines): vertex-loop reads: all 64 vp->v[k]/v[k] spellings and 72 statement orders of the a/b groups (with b declared between the groups) leave the base at v+2 floats (best 50 bytes); the induction base only moves with a declared biased init (`float* v = (float*)vp + B` inside an `if (m > 0)` guard, v[k-B] reads: B=3 51, B=4 45, B=5 35, with lead 12 bytes via `char* d = ptr + len`), so no natural spelling found; a walking `*v++` pointer (v+1, +=5/+=6) is worse (681); a MeshVec pos/nrm view is worse (506). With the lead (12 bytes / 8 lines) three hunks are left and none moved: parts[0] deref scratch (edx vs ecx; &parts[0], begin(), front-like and `void* src` temp forms: identical or 1206 bytes), idx/s slots [esp+0x20/0x24] (both count 2, tie breaks to s; reference alias for s.subs 1246 bytes, begin()[i], separate j index, declaring s before idx, idx unsigned, direct d->a[idx].f[k] stores 425: all identical or worse), lea ecx one slot before shl esi (for-init, vp->v + 5, &vp->v[5], add order of d/vp/v: identical or worse). Best steered variant saved at scratchpad leads/meshsetloader_12bytes_steer.cpp.
-void MeshSetLoader::Load(MSModelFile* file)
+void MeshSet::Load(ModelFile* file)
 {
     frames = file->parts.size();
     if (frames != 0) {
@@ -123,7 +124,7 @@ void MeshSetLoader::Load(MSModelFile* file)
         int* t = (int*)tint.f;
         t[0] = px;
         t[2] = pv[2];
-        owner = (Owner*)first;
+        owner = (ModelObject*)first;
         t[1] = py;
         MSSubList* sl = first->meshes.At(0);
         unsigned i;
@@ -134,8 +135,8 @@ void MeshSetLoader::Load(MSModelFile* file)
         if (count > 0) {
             MeshElem* q = el;
             for (int n = count; n != 0; n--) {
-                q->a = (MeshVec*)new MV[frames];
-                q->b = (MeshVec*)new MV[frames];
+                q->a = (MeshPoint*)new MV[frames];
+                q->b = (MeshPoint*)new MV[frames];
                 q++;
             }
         }
@@ -172,11 +173,11 @@ void MeshSetLoader::Load(MSModelFile* file)
                     float* v = (float*)vp;
                     int m = sb->n;
                     for (; m > 0; m--) {
-                            MeshVec* a = &d->a[idx];
+                            MeshPoint* a = &d->a[idx];
                             a->f[0] = vp->v[0];
                             a->f[1] = v[1];
                             a->f[2] = v[2];
-                            MeshVec* b = &d->b[idx];
+                            MeshPoint* b = &d->b[idx];
                             b->f[0] = v[3];
                             b->f[1] = v[4];
                             b->f[2] = v[5];
@@ -273,19 +274,23 @@ void MeshSet::Interp(float t)
     MeshElem* e = elems;
     for (int k = count; k > 0; k--, e++) {
         // positions (a) then normals (b), each a Catmull-Rom spline over four keyframes
-        const MeshVec& p0 = e->a[prev];
-        const MeshVec& p2 = e->a[nxt];
-        const MeshVec& p3 = e->a[nxt2];
-        const MeshVec& p1 = e->a[idx];
+        const MeshPoint& p0 = e->a[prev];
+        const MeshPoint& p2 = e->a[nxt];
+        const MeshPoint& p3 = e->a[nxt2];
+        const MeshPoint& p1 = e->a[idx];
         float* d = e->dst;
         d[0] = sp.Spline(p0.f[0], p1.f[0], p2.f[0], p3.f[0]);
         d[1] = sp.Spline(p0.f[1], p1.f[1], p2.f[1], p3.f[1]);
         d[2] = sp.Spline(p0.f[2], p1.f[2], p2.f[2], p3.f[2]);
-        const MeshVec& q0 = e->b[prev];
+        const MeshPoint& q0 = e->b[prev];
+#if 0 // 2026-12-15 (iteration 228): MeshVec renamed MeshPoint (unk_4b83a0.h has a MeshVec)
         MeshVec* nb = e->b; // fakematch: a pointer local read twice is not copy-propagated, so the idx term addresses [idx*12 + b]
         const MeshVec& q1 = nb[nb ? idx : idx]; // fakematch: second (folded) read of nb, see above
-        const MeshVec& q2 = e->b[nxt];
-        const MeshVec& q3 = e->b[nxt2];
+#endif
+        MeshPoint* nb = e->b; // fakematch: a pointer local read twice is not copy-propagated, so the idx term addresses [idx*12 + b]
+        const MeshPoint& q1 = nb[nb ? idx : idx]; // fakematch: second (folded) read of nb, see above
+        const MeshPoint& q2 = e->b[nxt];
+        const MeshPoint& q3 = e->b[nxt2];
         d[3] = sp.Spline(q0.f[0], q1.f[0], q2.f[0], q3.f[0]);
         d[4] = sp.Spline(q0.f[1], q1.f[1], q2.f[1], q3.f[1]);
         d[5] = sp.Spline(q0.f[2], q1.f[2], q2.f[2], q3.f[2]);

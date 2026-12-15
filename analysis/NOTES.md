@@ -5266,3 +5266,57 @@ Sky::Update 0x475eb0 (786 differing) and SweepQuery::Cast 0x418b90 (1626): the o
   declarations (unk_43a390.h, unk_44b930.h, unk_43d770.h, + Screen1378's) are now tagged fakematch: they hold FUN_004a2440;
   replacing them with a real-declaration residue is an open lead. Also open: the `(UIRect*)new A_Rect(...)` casts (UIRect vs
   A_Rect are likely one class).
+
+## Iteration 228 (near misses) (2026-12-15)
+
+- Rung 1 on the three nearest misses; none went exact, no source change besides one dated attempt line under each `// NONMATCHING:` note. ~42 single-file compiles, 1 full run.
+- Stage::NearestCheckpoint 0x414dc0 (478/8): type finding only. The cell's checkpoint list is `TimedLists::d` (include/unk_40b560.h): the Find call is Stage::Cell 0x411080
+  (StCell*), the original's `add ecx,0xc` is `&cell->lists`, d is at lists+0x30 (TimedLists::PushD 0x40c0d0 fills it with ints). Written on the real types (stage.h first,
+  `&Cell(&position->x)->lists`, checkpointCount) it is the same 8 bytes: the guard count (edi in the original, `this` reused) still lands in eax. CpSection/CpCell can become
+  StCell/TimedLists when someone retires the CpStage view (needs a Checkpoint-typed arra08 in stage.h and a home for the clamp; a plain clamp costs 273).
+- StageGrid::Build 0x40fcc0 (1716/12): a separate register-only loop-2 counter (the original has no home store for it) fixes both fild slots and the push-ecx order; what is
+  left then is a register tie in loops 3/4 (`mov esi,[records2c]; mov eax,[iv]; add eax,esi` in loop 4 vs the folded add) that flips with which variable loops 3/4 use
+  (q + i: both loops swapped; q + k: loop 4 only, 1714). Element types (Checkpoint for 0xa08, an NpfRec-shaped record for 0x24c8) and operand order do not move it.
+  StageGrid itself is a Stage view (count48/records48 = checkpointCount/arra08, records2c/count2c = the .npf records).
+- ReplayFiles::Load 0x403ca0 (1117/27): the 2026-12-04 probe (one global load/store plus `float d` = everything else exact) only works at the loop top or between `race` and
+  `cars` (after Read(this) 58 insns, after the loop 34, at the File open 62-65): a liveness tie at the loop entry, not a temp count. Inline accessors for race/cars,
+  record-read helpers, a named record struct, and class-level ReplayCar edits (declared dtor, Player(int) ctor, class operator new) all leave 27 / 38.
+
+## Iteration 228 (PropStage, ModelFile views) (2026-12-15)
+
+- PropStage retired (include/unk_416f30.h, class in `#if 0`): `Stage::Load` 0x416f30, `Stage::Reset` 0x417430, `Stage::NearSphere` 0x417e60 are Stage members (declared in stage.h's full Stage; NOT in the partial Stage of unk_481390.h: the three
+  declarations there flip LoadConfig 0x411600 (6 bytes, probe: exact again at +6 typedefs; no other TU calls them), tagged in stage.h). src/unk_416f30.cpp includes stage.h first. The Load/Reset/NearSphere bodies use real members:
+  `NearestCheckpoint(&mid, 0)` (no `((Stage*)this)` / StageCheckpointLookup), `recs13a8` = `std::vector<StageProp>` (the props; Stage::~Stage stays exact with it: the StRecord24 stand-in was not needed), `ptrs13b8` = new `StPtrVec<void>` (std::vector<void*> base with the same
+  out-of-line ~vector 0x401bb0 as StPtrVecOut; ~Stage exact), `vec1378` = ScenePoint (was StVec3), `owned13a4` = `MeshSet*` (was SOwnedSet: its destructor 0x401c30 is MeshSet's). The animal's mesh list is reached by name: `a->owner->meshes.At(0)` (MeshSet::owner is a
+  `ModelObject*` now, was `struct Owner { virtual ~Owner(); }*`), `a->owner->id = 0x7f` (SceneNode::id at +8), `mesh->chunks[i]->material->flags98 |= 4` (MeshMaterial gets `flags98` at 0x98 from its pad); the raw `a->model + 0x124` offset, the `(MeshContainer*)` cast, the
+  volatile double-deref loop and AnimalObj / ModelBlob / PropVirt / PropObjVec / MeshContainer / StageCheckpointLookup / LoadCheckpoint stand-ins are gone (`#if 0`). Not renamed: owned13a4 (src/unk_40c790.cpp uses it and is another agent's file).
+- MeshSetLoader was a phantom: 0x401cf0 is `MeshSet::Load(ModelFile*)` (the object is the plain MeshSet of ctor 0x401c10; a derived class would have its own ctor, and `new MeshSetLoader` loses the ctor's `mov edi,eax` result use: 5 hunk bytes). `MSModelFile` (second ModelFile view in unk_401cf0.h) is `ModelFile`
+  (`class ModelFile;` forward in unk_401cf0.h, src/unk_401c10.cpp includes unk_4af950.h). unk_4018f0.h's `MeshVec` (3 floats) clashed with unk_4b83a0.h's MeshVec (vector<EntryMesh*>): renamed MeshPoint. `AnimalPart::SetColour` (unk_417540.h) was MeshSet::Interp 0x4021b0: `AnimStageView::animal` is a MeshSet*.
+  MeshSet::Load stays NONMATCHING 1211 / 816 as before. Left in it: `(MSPart*)file->parts[k]` (ModelFile::parts is vector<EntryMesh*>, the real element is ModelObject; Attach 0x4b2530 reaches parts through `(MeshVec*)&parts`, see iteration 199) and the MSPart / MSMeshes / MSSubList / MSSub views: lead, retype parts as ModelObject* and
+  rewrite Load on ModelObject / MeshNode / MeshChunk (MSPart = ModelObject: ctor 0x4a6910, name 0x118, meshes 0x124).
+- ModelBlob is `ModelFile`; texCache is one class: `TextureCacheState` (new include/texture_cache.h, moved from unk_4aed60.h; `StTexCache` typedef in unk_40c9b0.h, ModelFile takes `TextureCacheState*`, BmfTextures class retired in unk_4af960.h; the word at 0x14 is a union `deferred` / `unk14` because
+  src/unk_40c790.cpp sets `texCache.unk14`). BLOCKED, not done: `Stage::list98` as `List<Sprite*>`. Typing it (List<T> with head / tail / freeList / count / freeCount aliases and RemoveNodeDelete 0x4144e0, probe, reverted) gives ~Stage 1974 bytes vs 1975, 232 differing: the member's inlined
+  ~List (RemoveAll) is not the StList loop of src/unk_40c790.cpp:991 (another agent's file). So Load passes `(List<Sprite*>*)&list98` to the ModelFile constructor: a documented StList stand-in cast, the one remaining cast of that kind (tagged in the source); retire it with the ~Stage loop. CarTextureCache (unk_45e480.h) is still a third view of
+  TextureCacheState, and unk_45e480.h's `class ModelFile` / ModelFilePart / StModelFile (unk_40c9b0.h) are further views of ModelFile / ModelObject: not touched (their TUs build the Car and Stage constructors).
+- fakematch: `PropPoint() {}` is `__forceinline` in unk_416f30.h (dated comment): with the full Stage in the TU VC6 otherwise calls PropPoint::PropPoint() out of line for StageProp::b in Load (1287 bytes / 674 differing); no natural spelling found. `Reserve(ptrs13b8, 256)` keeps the old forceinline helper (member `.reserve(256)` directly is 23 bytes bigger).
+- Reactors: LoadConfig flipped once (the three declarations in the partial Stage; removed, see above); winmain FUN_004a2440, LoadSlot, SnowFall, SunFactor, CheckTriangles unchanged. No residue declarations added.
+- Result: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 105 / 0 definite; relocset 6; ehcheck 5 definite functions (EH per file unchanged); phantoms 811 -> 799 (the removed rows: PropStage's three methods, AnimalPart::SetColour, MeshSetLoader::Load, StTexCache / BmfTextures methods now real TextureCacheState; no new finding). Stage::FUN_00417540 2334 / 1802, ModelFile::ReadBatch 969 / 455, Stage::Stage 8646 / 4904 as before.
+
+## Iteration 228 (phantoms: unk_45ad10, unk_4856e0, unk_4b8b10) (2026-12-15)
+
+- Rung 0c on the three TUs (std::string rows skipped: LapString::Split / AppendFill, LapText::Tidy / Grow / Eos / Append, DefStr::Tidy / AssignCall / Grow / Eos; protected std::vector helper rows skipped: ChunkVec::Insert / Ucopy / Ufill / Destroy / SizeCall). Per-function results identical before/after (match.py 12/12 with UpdateWheelContact 1138 / 235 and PlaceAt 3614 / 749 as before; 123/123 with PointsScreen NONMATCHING as before; 14/14 untouched); ehcheck unchanged (0 definite in all three).
+- Done: src/unk_45ad10.cpp `W5_Body` retired (old text in `#if 0`): PhysicsStep works on the real `CarBody* b = this->body` (position / local.m / vel / force / torque / centre / src14c; Integrate 0x41c010, FUN_0041c540, UpdateDerived 0x41c390, Damp 0x41c220, FUN_0041ca70 / FUN_0041ef60), exact first try; W5_Dot takes a `const float*` row. Remaining puns in PhysicsStep, all from header types: `((int*)&b->src14c)[i]` (Car::blk1498.saved is int[4], Quat is float: saved must be float or a Quat) and `*(RawMatrix*)b->local.m` (RawMatrix vs SceneTransform: one matrix class). `W7_Wheel::Reset` (unused declaration; PlaceAt resets the real Car::wheel[i]) retired. src/unk_4856e0.cpp `CaretDrawer` / `NameMenuGame` retired: `DAT_0056b0c8->GetSlotMenu()->DrawCaret(.., rowColor)` (SlotMenu::DrawCaret 0x450a70, include/unk_44ea60.h now included), 123/123 same.
+- Reverted (would change bytes): `W7_Body::ClearForces` -> `this->body->Reset()` (CarBody::Reset 0x41be00): PlaceAt 3614 -> 3589 bytes / 749 -> 2488 differing, so the call must keep the local `body` (W7_Body view) loaded earlier; `W4_Vec3::operator-` -> real `Vec3::operator-`: Car::Update 795 -> 800 bytes, the Vec3 result adds an EH frame (the original's temporary is ctor-free); `RfDir::Scale` -> `Vec3::operator*(float)` in MeshModel::Refresh: 479 -> 557 bytes, same EH frame (original has none).
+- Left, with the change each needs:
+  - unk_45ad10.cpp W6_Query::Trace / Surface (SweepQuery::Cast 0x418b90, TriCollector::ContactList 0x419be0): Car::vec1464 / vec1430 are `CarTrace` (unk_45e480.h, a third view of the TriCollector layout); CarTrace must be TriCollector (or derive from it, with Cast as a member: SweepQuery is a second view of the same layout) so the five calls need no `(W6_Query*)` cast. W7_Stage::Collect (0x4114c0 is RaceScene::CollectNearPoint, unk_411170.h; Car::stageRef.stage is `Stage*`): Stage needs the member (or Stage / RaceScene one class). CarBody::FUN_0041ca70 / FUN_0041ef60 in unk_41b9e0.h are themselves declarations of ColBody::Collide / RespBody::Respond (comments say so): the owning class names ColBody / RespBody must become CarBody members.
+  - unk_4856e0.cpp MouseView::GetPosition / SetPosition and MouseHud (0x4243c0 free function GetMousePosition, 0x4b6d00): T_56b0c0 (rallytrophy.h) needs `HudPoint* GetPosition()` / `void SetPosition(Vec2*)` (MouseInput in unk_481390.h is a third view); then every `(MouseInput*)DAT_0056b0c0` / `(MouseView*)` / `(MouseHud*)` cast goes.
+  - unk_4b8b10.cpp: nothing changeable here (RfDir::Scale needs a ctor-free Vec3 result; vector / string rows skipped above).
+- Merge review (iteration 228): all three accepted (diffs scanned for raw offsets and view-to-real `this` casts: none).
+  PropStage retired honestly (Load/Reset/NearSphere are Stage members in stage.h, MeshSet::owner is ModelObject*), MSModelFile and
+  ModelBlob are ModelFile, one TextureCacheState (include/texture_cache.h), PhysicsStep on the real CarBody; phantoms 811 -> 791.
+  Steering kept, tagged: `(List<Sprite*>*)&list98` in Stage::Load (retire with Stage::list98 typed and ~Stage's loop in
+  unk_40c790.cpp — next round), `__forceinline PropPoint() {}`. Near misses unchanged (NearestCheckpoint 8, StageGrid::Build 12,
+  ReplayFiles::Load 27); their real-type leads (TimedLists::d for checkpoints, StageGrid as a Stage view) are recorded. New lead
+  from w3: the real Vec3 operator- / operator*(float) at call sites where the original has NO EH frame give an extra EH frame —
+  check whether the original's Vec3 dtor is trivial (no user-declared dtor) while the out-of-line operators stay; that would be
+  a class-level change measured like iteration 227's operator= switch.

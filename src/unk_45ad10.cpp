@@ -404,6 +404,9 @@ float DAT_0050941c;                    // 0x50941c: Car+0x137c
 //     float m[16];
 // };
 
+// 2026-12-15 (iteration 228): PhysicsStep uses the real CarBody (include/unk_41b9e0.h: Integrate 0x41c010, FUN_0041c540, UpdateDerived 0x41c390,
+// Damp 0x41c220, FUN_0041ca70 / FUN_0041ef60 = ColBody::Collide / RespBody::Respond; position / local / vel / force / torque / centre / src14c). The view's old text:
+#if 0
 // The car body (Car+0x24) as PhysicsStep sees it; the methods are the rigid body integrator.
 struct W5_Body {
     BYTE unk0[0x14];
@@ -429,6 +432,7 @@ struct W5_Body {
     int FUN_0041ca70(void* query, int flag); // 0x41ca70: collide with the stage
     void FUN_0041ef60(void* car, void* stage, int flag); // 0x41ef60
 };
+#endif
 
 // The Car as PhysicsStep sees it (view; the real class is Car in unk_481390.h).
 // 2026-12-15 (iteration 205): W5_Car is the real CarObject (include/unk_45e480.h; rate = invDt, saved = blk1498.saved, savedMat =
@@ -793,7 +797,8 @@ static inline float W6_Roll(float a, float b, const float& rate) { float u = a; 
 
 class W7_Wheel {
 public:
-    void Reset();                      // 0x46c6b0
+    // 2026-12-15 (iteration 228): the Reset declaration (0x46c6b0) was a phantom: PlaceAt resets the real Car::wheel[i] (Wheel::Reset, include/unk_46c2c0.h). Old line:
+    // void Reset();                      // 0x46c6b0
     BYTE unk0[0x14];
     ScenePoint pos;                    // 0x14
     BYTE unk20[0x124 - 0x20];
@@ -1511,17 +1516,17 @@ static inline float W5_LengthSq(const Vec3& v) { return (float)(double)(v.x * v.
 static inline float W5_LengthSqN(const Vec3& v) { float a = v.x * v.x; float c = v.z * v.z; return v.y * v.y + (a + c); }
 
 // Dot product, summed z, y, x.
-static inline float W5_Dot(const Vec3& a, const Vec3& b) { return a.y * b.y + a.z * b.z + a.x * b.x; }
+static inline float W5_Dot(const Vec3& a, const float* b) { return a.y * b[1] + a.z * b[2] + a.x * b[0]; }
 
 // The force f applied at the world point p: added to the body force, and (f x (p - centre)) to the torque.
-static inline void W5_AddForceAt(W5_Body* b, const Vec3& f, const Vec3& p)
+static inline void W5_AddForceAt(CarBody* b, const Vec3& f, const Vec3& p)
 {
     Vec3 arm;
-    W6_AddTo(b->force, f);
+    W6_AddTo(&b->force.x, f);
     arm.x = p.x - b->centre.x;
     arm.y = p.y - b->centre.y;
     arm.z = p.z - b->centre.z;
-    *(Vec3*)b->torque += CrossProduct(f, arm);
+    b->torque += CrossProduct(f, arm);
 }
 
 // 2026-12-15 (iteration 210): PhysicsStep spelled its Car members through `#define V ((CarObject*)this)` (undefined after it); with one Car class they are `this->` members.
@@ -1535,7 +1540,7 @@ static inline void W5_AddForceAt(W5_Body* b, const Vec3& f, const Vec3& p)
 // History: analysis/history/unk_45ad10.md
 void Car::PhysicsStep(float dt)
 {
-    W5_Body* b = (W5_Body*)this->body;
+    CarBody* b = this->body;
     // fakematch: six unused locals: VC6's x87 operand order (both torque adds) follows the local-symbol count
     int pad0 = 0, pad1 = 0, pad2 = 0, pad3 = 0, pad4 = 0, pad5 = 0;
     float weight = b->mass * 9.81f;
@@ -1544,14 +1549,14 @@ void Car::PhysicsStep(float dt)
     float step = this->dt; // fakematch: see rate
     DAT_0050941c = step;
     DAT_00509418 = rate;
-    this->blk1498.saved[0] = b->in14c[0];
-    this->blk1498.saved[1] = b->in14c[1];
-    this->blk1498.saved[2] = b->in14c[2];
-    this->blk1498.saved[3] = b->in14c[3];
-    this->mat14a8 = *(RawMatrix*)b->rot;
-    W5_Copy(this->stageRef.savedPos, *(Vec3*)b->position);
+    this->blk1498.saved[0] = ((int*)&b->src14c)[0];
+    this->blk1498.saved[1] = ((int*)&b->src14c)[1];
+    this->blk1498.saved[2] = ((int*)&b->src14c)[2];
+    this->blk1498.saved[3] = ((int*)&b->src14c)[3];
+    this->mat14a8 = *(RawMatrix*)b->local.m;
+    W5_Copy(this->stageRef.savedPos, b->position);
     b->dt = dt;
-    Vec3& force = *(Vec3*)b->force;
+    Vec3& force = b->force;
     force += gravity;
     int i;
     {
@@ -1562,10 +1567,10 @@ void Car::PhysicsStep(float dt)
             }
         }
         if (n == 4) {
-            W6_AddTo(b->force, gravity * 0.5f);
+            W6_AddTo(&b->force.x, gravity * 0.5f);
         }
     }
-    Vec3 vel(*(Vec3*)b->velocity);
+    Vec3 vel(b->vel);
     float speed2 = W5_LengthSq(vel);
     float e;
     {
@@ -1577,14 +1582,14 @@ void Car::PhysicsStep(float dt)
     }
     Vec3 wp;
     {
-        const float* matrix = b->rot;
-        const float* trans = b->position;
+        const float* matrix = b->local.m;
+        const float* trans = &b->position.x;
         const float* point = (const float*)&this->dragPoint;
         float* result = (float*)&wp;
         W6_XFORM_ADD();
     }
     Vec3 drag;
-    W5_Set(drag, &b->rot[4]);
+    W5_Set(drag, &b->local.m[4]);
     double k = -(e * this->dragScale * speed2); // fakematch: double k gives fld st(0); fmul x
     drag.x *= (float)k;
     drag.y *= k;
@@ -1598,16 +1603,16 @@ void Car::PhysicsStep(float dt)
         vel.z = vel.z * inv;
         float down;
         {
-            float d0 = W5_Dot(vel, *(Vec3*)b->rot);
-            float d1 = W5_Dot(vel, *(Vec3*)&b->rot[4]);
-            float d2 = W5_Dot(vel, *(Vec3*)&b->rot[8]);
+            float d0 = W5_Dot(vel, &b->local.m[0]);
+            float d1 = W5_Dot(vel, &b->local.m[4]);
+            float d2 = W5_Dot(vel, &b->local.m[8]);
             float sc = this->damageBody * 0.4f + 1.0f;
             float factor = (d2 * this->aero.z * d2 + d1 * this->aero.y * d1 + d0 * this->aero.x * d0) * sc;
             down = factor * speed2;
         }
         {
-            const float* matrix = b->rot;
-            const float* trans = b->position;
+            const float* matrix = b->local.m;
+            const float* trans = &b->position.x;
             const float* point = (const float*)&this->downPoint;
             float* result = (float*)&wp2;
             W6_XFORM_ADD();
@@ -1615,7 +1620,7 @@ void Car::PhysicsStep(float dt)
         W5_AddForceAt(b, vel * -(down + 0.0f), wp2); // fakematch: flips fchs/push order and the torque add
     }
     ApplySuspensionForces();
-    b->FUN_0041c010();
+    b->Integrate();
     SetupBrakes();
     this->drivetrain.SetThrottle(this->throttle);
     this->drivetrain.ComputeEngineTorque();
@@ -1623,29 +1628,29 @@ void Car::PhysicsStep(float dt)
     for (i = 0; i < 4; i++) {
         this->wheel[i].UpdateForces();
     }
-    b->FUN_0041c010();
+    b->Integrate();
     int wasAirborne = this->airborne == 0;
     b->FUN_0041c540();
     CollectNearbyGeometry();
     this->airborne = b->FUN_0041ca70(&this->vec1464, 0);
     if (this->airborne) {
         Vec3 delta(*(Vec3*)this->stageRef.savedPos);
-        delta -= *(Vec3*)b->position;
+        delta -= b->position;
         b->FUN_0041ef60(this, this->stageRef.stage, 1);
-        b->in14c[0] = this->blk1498.saved[0];
-        b->in14c[1] = this->blk1498.saved[1];
-        b->in14c[2] = this->blk1498.saved[2];
-        b->in14c[3] = this->blk1498.saved[3];
-        W5_Set(*(Vec3*)b->position, this->stageRef.savedPos);
-        *(RawMatrix*)b->rot = this->mat14a8;
+        ((int*)&b->src14c)[0] = this->blk1498.saved[0];
+        ((int*)&b->src14c)[1] = this->blk1498.saved[1];
+        ((int*)&b->src14c)[2] = this->blk1498.saved[2];
+        ((int*)&b->src14c)[3] = this->blk1498.saved[3];
+        W5_Set(b->position, this->stageRef.savedPos);
+        *(RawMatrix*)b->local.m = this->mat14a8;
         b->UpdateDerived();
         b->FUN_0041c540();
-        b->FUN_0041c220(this->stepA, this->stepB);
+        b->Damp(this->stepA, this->stepB);
         if (wasAirborne) {
             delta.x *= 0.05f;
             delta.y *= 0.05f;
             delta.z *= 0.05f;
-            *(Vec3*)b->position += delta;
+            b->position += delta;
             Vec3 centre = b->centre; // the centre of mass moves with the body (copied out and back, as the original)
             centre.x += delta.x;
             centre.y += delta.y;
@@ -1655,7 +1660,7 @@ void Car::PhysicsStep(float dt)
             b->centre.z = centre.z;
         }
     } else {
-        b->FUN_0041c220(this->stepA, this->stepB);
+        b->Damp(this->stepA, this->stepB);
     }
     UpdateWheelContact();
     for (i = 0; i < 4; i++) {

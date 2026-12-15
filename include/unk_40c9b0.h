@@ -6,6 +6,8 @@
 #include <string>
 
 class Sprite;
+// 2026-12-15 (iteration 228): StTexCache is BmfTextures (include/texture_cache.h); old text:
+#if 0
 struct StTexCache {                    // Stage+0xd4 (0x20 bytes)
     StTexCache();                      // 0x4aee00
     ~StTexCache();                     // 0x4aee20
@@ -14,6 +16,9 @@ struct StTexCache {                    // Stage+0xd4 (0x20 bytes)
     int unk14;                         // 0x14: set to 1 by the Stage constructor
     BYTE d2[0x08];
 };
+#endif
+#include "texture_cache.h"
+typedef TextureCacheState StTexCache;  // Stage + 0xd4
 struct StModelCache {                  // Stage+0xf4 (0x3c bytes)
     StModelCache();                    // 0x4ade40
     ~StModelCache();                   // 0x4ade80

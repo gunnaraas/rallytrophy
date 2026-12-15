@@ -7,7 +7,9 @@
 #include "scene_object.h"
 
 struct PropPoint : ScenePoint {
-    PropPoint() {}
+    // 2026-12-15 (iteration 228): fakematch: __forceinline default ctor. With the full Stage (include/stage.h, vector<StageProp> member) in the TU, VC6 calls
+    // PropPoint::PropPoint() out of line for StageProp::b in Stage::Load (1287 bytes, 674 differing); the plain `PropPoint() {}` was inlined before.
+    __forceinline PropPoint() {}
     PropPoint(const PropPoint& o) : ScenePoint(o) {}
     __forceinline PropPoint& operator=(const PropPoint& o) { x = o.x; y = o.y; z = o.z; return *this; }
 };
@@ -47,6 +49,10 @@ public:
     short* indices;                        // 0x24
 };
 
+// 2026-12-15 (iteration 228): PropStage was a view of Stage (include/stage.h); Load / Reset / NearSphere are Stage members now (src/unk_416f30.cpp)
+// and its members are Stage's (name, stageCount, list98, texCache, unk136c.., vec1378, unk139c, unk13a0, owned13a4 = the animal, recs13a8 = the props,
+// ptrs13b8). Old class:
+#if 0
 class PropStage {
 public:
     void Load();                           // 0x416f30
@@ -71,4 +77,5 @@ public:
     BYTE pad3[0x13f4 - 0x13c8];
     int f13f4;
 };
+#endif
 #endif

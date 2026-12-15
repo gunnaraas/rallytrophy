@@ -242,7 +242,7 @@ unsigned int __cdecl ModelPartFlagsFromName(const std::string& name)
 // FUNCTION: RALLYTROPHY 0x4af950
 // The a,b,c zero stores each go through the inline Zero3 helper, which pins their source position.
 // History: analysis/history/unk_4af960.md
-ModelFile::ModelFile(const char* filename, const char* dir, BmfTextures* cache, List<Sprite*>* mats, int flags)
+ModelFile::ModelFile(const char* filename, const char* dir, TextureCacheState* cache, List<Sprite*>* mats, int flags)
 {
     DAT_0057b95c = flags;
     Zero3(trackA);

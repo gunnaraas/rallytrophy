@@ -15,11 +15,15 @@ public:
     BmfObject(); // 0x4a6890
     BmfMeshes meshes;
 };
+// 2026-12-15 (iteration 228): BmfTextures is TextureCacheState (include/texture_cache.h; src/unk_4aed60.cpp defines 0x4aee00..0x4af030); old text:
+#if 0
 class BmfTextures {
 public:
     Texture* Load(const char*, int); // 0x4aef30
     Texture* LoadSpecial(const char*, int); // 0x4af030
 };
+#endif
+#include "texture_cache.h"
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class BmfPath : public std::string {

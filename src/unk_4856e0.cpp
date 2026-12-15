@@ -19,6 +19,7 @@
 #include "rallytrophy.h"
 #include "unk_404100.h"
 #include "unk_450ee0.h"
+#include "unk_44ea60.h"
 #include "stage_record.h"
 #include "model_triangle_cache.h"
 #include <math.h>
@@ -1684,6 +1685,9 @@ public:
 //     void FUN_00404100(int index, const char* name);
 //     void FUN_00404930(int index, void* slot);
 // };
+// 2026-12-15 (iteration 228): CaretDrawer / NameMenuGame are gone: the caret is drawn by the real SlotMenu::DrawCaret (0x450a70, include/unk_44ea60.h)
+// through GameView::GetSlotMenu(). The old text:
+#if 0
 class CaretDrawer {                    // DAT_0056b0c8 + 0x2008
 public:
     void DrawCaret(class RenderDevice* device, float x, float y, DWORD color);
@@ -1697,6 +1701,7 @@ struct NameMenuGame {
     BYTE unk0[0x2008];
     CaretDrawer caret;                 // 0x2008: SlotMenu, only its caret drawer is called
 };
+#endif
 extern char DAT_005070b0[];            // empty text
 extern int DAT_00501464;               // game mode (0..3)
 extern float DAT_0057ba00, DAT_0057ba04;   // mouse position
@@ -2171,7 +2176,7 @@ int RaceMode::NameMenu(int reset)
                 }
                 if (m_caret) {
                     float caretX = big->GetWidth(M_TEXT.c_str(), 0) + x;
-                    ((NameMenuGame*)DAT_0056b0c8)->caret.DrawCaret(DAT_0056b0ac, caretX, y, rowColor.value);
+                    DAT_0056b0c8->GetSlotMenu()->DrawCaret(DAT_0056b0ac, caretX, y, rowColor);
                 }
             } else {
                 if (m_slots[i - 2].empty)

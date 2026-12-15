@@ -3,6 +3,7 @@
 // 0x417430 and NearSphere 0x417e60 in the original). Bytes identical (FUN_00417540 stays 2339 vs 2332, 1861 differing).
 // Stage animals/props (0x416f30 group).
 #include "nullstr.h"
+#include "stage.h"             // 2026-12-15 (iteration 228): the full Stage; Load / Reset / NearSphere are its members (the PropStage view is gone)
 #include "unk_416f30.h"
 #include <string>
 #include <stdlib.h>
@@ -14,9 +15,14 @@
 // 0x417540: per-player update of the roaming animal (picks a path record near the player, walks it, drops a hit sphere).
 #include "unk_417540.h"
 #include "x87_cross.h"
+#include "unk_4af950.h"             // ModelFile (Stage::Load)
+#include "model_triangle_cache.h"    // MeshNode (the animal's mesh)
 
 extern int DAT_00501454, DAT_00501458, DAT_0050131c;
 extern char DAT_005084f4[];            // _itoa scratch buffer (stage number; only PropStage::Load uses it)
+// 2026-12-15 (iteration 228): these stage-side stand-ins are gone: ModelBlob is ModelFile (include/unk_4af950.h), AnimalObj is MeshSetLoader
+// (include/unk_401cf0.h), PropVirt a SceneNode, StageCheckpointLookup::Nearest Stage::NearestCheckpoint, MeshContainer::At MeshList::At (include/mesh_list.h).
+#if 0
 // Opaque stage-side helpers (not yet typed): checkpoint lookup 0x414dc0, ModelFile 0x4af950/0x4afe20,
 // animal object 0x401c10/0x401cf0 and its mesh list (0x4a6800).
 struct ModelBlob;
@@ -46,6 +52,7 @@ struct ModelBlob {                                                             /
 struct StageCheckpointLookup { void* Nearest(const float* pos, int flag); };                // 0x414dc0 (thiscall, ret 8)
 struct MeshContainer { unsigned char* At(int i); };                                    // 0x4a6800 (thiscall, ret 4)
 
+#endif
 extern int DAT_004f6048;
 extern float DAT_004e138c;
 
@@ -127,7 +134,10 @@ struct AnimStageView {
     AVec vec1384;                         // 0x1384
     AVec dir;                             // 0x1390
     AnimWord w139c, w13a0;                // 0x139c, 0x13a0
+#if 0
     AnimalPart* animal;                   // 0x13a4
+#endif
+    MeshSet* animal;                      // 0x13a4 (2026-12-15, iteration 228: was AnimalPart*, a phantom class for MeshSet::Interp)
     V24 recs;                             // 0x13a8: path records
     AnimTrace trace;                      // 0x13b8
     int mode;                             // 0x13ec
@@ -144,10 +154,17 @@ struct AnimStageView {
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct PropPath {
+    // 2026-12-15 (iteration 228): the source is Stage::name (StString, same layout), no longer a std::string view of it; old line:
+#if 0
     PropPath(const std::string& x) : alloc(*(const std::allocator<char>*)&x) { Tidy(false); Assign(x, 0, std::string::npos); }
+#endif
+    PropPath(const StString& x) : alloc(x.alloc) { Tidy(false); Assign(x, 0, std::string::npos); }
     ~PropPath() { ((std::string*)this)->~basic_string(); }
     void Tidy(bool built);                                               // 0x402700
+#if 0
     PropPath& Assign(const std::string& x, unsigned int pos, unsigned int n); // 0x4024f0
+#endif
+    PropPath& Assign(const StString& x, unsigned int pos, unsigned int n); // 0x4024f0
     PropPath& Append(const char* s, unsigned int n);                     // 0x403ba0
     PropPath& operator+=(const char* s) { return Append(s, strlen(s)); }
     const char* c_str() const { return ptr == 0 ? NullStr::Get() : ptr; }
@@ -160,7 +177,9 @@ struct PropPath {
 // Loop locals of PropStage::Load (both have empty destructors: cleanup states 2 and 3).
 // 2026-12-06: the LoadProp/LoadVec3 twins (`struct LoadProp { float v[6]; float length; int checkpoint; int flag; ~LoadProp() {} };`,
 // `struct LoadVec3 { float x, y, z; ~LoadVec3() {} };`) are now the real StageProp and ScenePoint; Load stays exact.
+#if 0 // 2026-12-15 (iteration 228): Checkpoint (include/unk_481390.h)
 struct LoadCheckpoint { BYTE pad[0x44]; int index; };
+#endif
 extern float DAT_004e138c;                                                    // 0.5f
 
 /* FUNCTION: RALLYTROPHY 0x416f30 */
@@ -171,9 +190,9 @@ extern float DAT_004e138c;                                                    //
 // 2026-12-09: 0x417ee0 exact via PropPoint (forceinline op=) as StageProp::a/b.
 // 2026-12-06: real StageProp/ScenePoint locals and props.push_back(prop) (the out-of-line insert 0x417ee0); still exact.
 // Loads data/stage<N>.apf props, then models/animal_run.bmf.
-void PropStage::Load()
+void Stage::Load()
 {
-    animal = 0;
+    owned13a4 = 0;
     if (DAT_00501454 == 0 && DAT_00501458 == 0 && DAT_0050131c != 0) {
         PropPath path(name);
         path += "data/stage";
@@ -200,7 +219,7 @@ void PropStage::Load()
                     mid.x = sx * 0.5f;
                     mid.y *= 0.5f;
                     mid.z *= 0.5f;
-                    LoadCheckpoint* cp = (LoadCheckpoint*)((StageCheckpointLookup*)this)->Nearest(&mid.x, 0);
+                    Checkpoint* cp = NearestCheckpoint(&mid, 0);
                     if (cp) {
                         float dx = prop.b.x - prop.a.x;
                         float dz = prop.b.z - prop.a.z;
@@ -208,7 +227,7 @@ void PropStage::Load()
                         prop.flag = 1;
                         dx = (float)sqrt(dz * dz + dx * dx);
                         prop.length = dx;
-                        props.push_back(prop);
+                        recs13a8.push_back(prop);
                     }
                 }
             }
@@ -217,21 +236,23 @@ void PropStage::Load()
             model += "models/animal_run.bmf";
             PropPath tex(name);
             tex += "textures/";
-            ModelBlob m(model.c_str(), tex.c_str(), texCache, list98, 0);
-            AnimalObj* a = new AnimalObj;
-            animal = a;
-            a->Init(&m);
-            for (int k = 0; k < m.objects.Size(); k++) {
-                PropVirt* o = m.objects.first[k];
+            // 2026-12-15 (iteration 228): the model file is ModelFile; list98 is the same 0x14-byte list as List<Sprite*> (the class's own member would be
+            // List<Sprite*>, but ~Stage 0x40ebc0 then builds 1974 bytes instead of 1975: the StList stand-in stays until src/unk_40c790.cpp's loop is adapted).
+            // fakematch: 2026-12-15 (iteration 228) StList<StNodeD> stand-in cast, see the note above and analysis/NOTES.md iteration 228.
+            ModelFile m(model.c_str(), tex.c_str(), &texCache, (List<Sprite*>*)&list98, 0);
+            MeshSet* a = new MeshSet;
+            owned13a4 = a;
+            a->Load(&m);
+            for (int k = 0; k < (int)m.objects.size(); k++) {
+                SceneNode* o = (SceneNode*)m.objects[k];
                 if (o)
                     delete o;
             }
-            a->active = 1;
-            *(int*)(a->model + 8) = 0x7f;
-            BYTE* mesh = ((MeshContainer*)(a->model + 0x124))->At(0);
-            std::vector<int**>& parts = *(std::vector<int**>*)(mesh + 0x30);
-            for (unsigned i = 0; i < parts.size(); i++)
-                *(unsigned*)((BYTE*)*(*(int*** volatile*)((BYTE*)&parts + 4))[i] + 0x98) |= 4;
+            a->loop = 1;
+            a->owner->id = 0x7f;
+            MeshNode* mesh = a->owner->meshes.At(0);
+            for (unsigned i = 0; i < mesh->chunks.size(); i++)
+                mesh->chunks[i]->material->flags98 |= 4;
         }
     }
 }
@@ -241,22 +262,22 @@ void PropStage::Load()
 // The 0x1378 centre is written through a Vec3 view (cx/cy/cz are adjacent floats) so the cy store schedules before
 // the ptrs load.
 // History: analysis/history/unk_416f30.md
-void PropStage::Reset()
+void Stage::Reset()
 {
     // fakematch: cx/cy/cz written through one 3-float view (a float* pair also works) put the cy store ahead of the
     // ptrs._First load as in the original; plain member stores in any order stay 16 bytes off.
-    struct V { float x, y, z; }& c = *(V*)&cx;
+    ScenePoint& c = vec1378;
     c.y = 0;
-    f136c = -1;
-    f1370 = 0;
-    f1374 = 0;
+    unk136c = -1;
+    unk1370 = 0;
+    unk1374 = 0;
     c.z = 0;
     c.x = 0;
-    f139c = 0;
-    Reserve(ptrs, 256);
-    f13f4 = 0;
-    for (unsigned i = 0; i < props.size(); i++)
-        props[i].flag = 1;
+    unk139c = 0;
+    Reserve(ptrs13b8, 256);
+    saveHead2 = 0;
+    for (unsigned i = 0; i < recs13a8.size(); i++)
+        recs13a8[i].flag = 1;
 }
 
 // NONMATCHING: RALLYTROPHY 0x417540
@@ -451,7 +472,7 @@ tail:
         AnimVec down(0.0f, DAT_004e13f8 * -2.0f, 0.0f); // -2.0f is the pooled literal DAT_004e13fc
         float h1 = ((AnimalTrace*)trace)->Cast(0.1f, &a.x, &down.x, &n1.x, 0);
         float h2 = ((AnimalTrace*)trace)->Cast(0.1f, &b.x, &down.x, &n2.x, 0);
-        (SV->animal)->SetColour(SV->w13a0.f);
+        (SV->animal)->Interp(SV->w13a0.f);
 
         if (h1 < DAT_004e1348 && h2 < DAT_004e1348) {
             float* ov = (float*)(obj + 0x40);
@@ -487,13 +508,13 @@ tail:
 // ScenePoint declared then assigned, `d -= centre`; the named `float sq = d.SquaredLength();` keeps the dead dz
 // store.
 // History: analysis/history/unk_416f30.md
-int PropStage::NearSphere(const float* p, float r)
+int Stage::NearSphere(const float* p, float r)
 {
     int hit = 0;
-    if (f136c != -1) {
+    if (unk136c != -1) {
         ScenePoint d;
         d = *(const ScenePoint*)p;
-        d -= *(const ScenePoint*)&cx;
+        d -= vec1378;
         float sq = d.SquaredLength();
         if (sq <= r * r)
             hit = 1;

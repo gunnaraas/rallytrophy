@@ -12,7 +12,10 @@ int __fastcall FUN_004a5fc0(File* file); // File::Tell
 
 class ModelFile {
 public:
+#if 0
     ModelFile(const char* path, const char* dir, BmfTextures* textures, List<Sprite*>* materials, int flags); // 0x4af950
+#endif
+    ModelFile(const char* path, const char* dir, TextureCacheState* textures, List<Sprite*>* materials, int flags); // 0x4af950
     ~ModelFile();                  // 0x4afe20
     void ReadMaterialList(File*);  // 0x4afec0
     Sprite* ReadMaterial(File*);   // 0x4b0180
@@ -29,7 +32,10 @@ public:
     void ReadVertices(File* file, SceneEntry* out);   // 0x4b2290
     void ReadPolylist(File* file, SceneEntry* out);   // 0x4b2330
     void Attach(void* obj, int parent);               // 0x4b2530
+#if 0
     BmfTextures* textures;         // 0x00
+#endif
+    TextureCacheState* textures;   // 0x00
     List<Sprite*>* materials;      // 0x04: the shared material list
     BmfString path;                // 0x08: texture directory
     std::vector<void*> materialRefs;  // 0x18 (begin 0x1c, end 0x20)

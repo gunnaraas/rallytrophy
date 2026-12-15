@@ -17,6 +17,8 @@
 #include "unk_40c280.h"
 #include "unk_40c830.h"
 #include "model_object.h"
+#include "unk_416f30.h"
+#include "unk_401cf0.h"
 
 // Owned objects (only their destructors matter here).
 class SceneNode; class Sky; class WeatherEffect; class AiPath; struct StCell;   // real classes (2026-12-15, iteration 193)
@@ -115,6 +117,8 @@ template <class T> struct StVecBase {
 };
 // ~vector stays a call (0x401bb0).
 template <class T> struct StPtrVecOut : StVecBase<T*> { ~StPtrVecOut(); };
+// 2026-12-15 (iteration 228): the same out-of-line ~vector (0x401bb0) on a real std::vector, for Stage::Reset (reserve) at 0x13b8.
+template <class T> struct StPtrVec : std::vector<T*> { ~StPtrVec(); };
 // ~vector inlined with _Destroy as a call (0x403130).
 template <class T> struct StVecD : StVecBase<T> {
     void Destroy(T* f, T* l);
@@ -195,6 +199,11 @@ public:
     StSample* SoundForRoll(int i);         // 0x416240: surface sound slot i (0..15) or null
     S10Zone* FindZone(float* p);           // 0x416980: nearest zone to p in its cell (XZ distance < 1000)
     void Save(File* f);                    // 0x416e70: version, saveHead and saveBlock
+    // 2026-12-15 (iteration 228): not declared in the partial Stage of unk_481390.h (no other TU calls them): three more declarations there flip LoadConfig 0x411600 (6 bytes).
+    // 2026-12-15 (iteration 228): the PropStage view is retired: these were its methods; `this` is the Stage (Load / Reset / NearSphere, src/unk_416f30.cpp).
+    void Load();                           // 0x416f30: stage<N>.apf path records and the roaming animal
+    void Reset();                          // 0x417430
+    int NearSphere(const float* p, float r); // 0x417e60
 
     int trackNumber;                               // 0x000: track number
     int stageCount;                         // 0x004: stage number
@@ -266,14 +275,26 @@ public:
     int unk136c;                            // 0x136c
     int unk1370;                            // 0x1370
     int unk1374;                            // 0x1374
+#if 0
     StVec3 vec1378;                         // 0x1378
+#endif
+    ScenePoint vec1378;                     // 0x1378: the roaming animal's centre (Stage::Load / Reset / NearSphere)
     StVec3 vec1384;                         // 0x1384
     StVec3 vec1390;                         // 0x1390
     int unk139c;                            // 0x139c
     int unk13a0;                            // 0x13a0
+#if 0
     SOwnedSet* owned13a4;                   // 0x13a4
+#endif
+    MeshSet* owned13a4;                     // 0x13a4: the roaming animal (PropStage::Load); was an SOwnedSet, whose destructor 0x401c30 is MeshSet's
+#if 0
     StRecVec<StRecord24> recs13a8;          // 0x13a8
+#endif
+    std::vector<StageProp> recs13a8;          // 0x13a8
+#if 0
     StPtrVecOut<void> ptrs13b8;             // 0x13b8
+#endif
+    StPtrVec<void> ptrs13b8;                 // 0x13b8
     StQuery query13c8;                      // 0x13c8: its constructor stores mode 0x11 at 0x13e8
     // 2026-12-15 (iteration 221): the save block of Stage::Save / LoadSaveBlock (S10Stage view retired); old line:
 #if 0

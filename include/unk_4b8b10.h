@@ -10,7 +10,12 @@ struct MeshMaterial {
     int kind1c;                        // 0x1c
     unsigned char pad20[0x60 - 0x20];
     float transparency;                // 0x60
+    // 2026-12-15 (iteration 228): the word at 0x98 is a flag word (Stage::Load sets bit 4 on the animal's materials); the old pad:
+#if 0
     unsigned char pad64[0x9c - 0x64];
+#endif
+    unsigned char pad64[0x98 - 0x64];
+    unsigned flags98;                  // 0x98 (bit 4 set by Stage::Load on the animal model)
     unsigned flags;                    // 0x9c (bit 0x100 selected by 0x4b9b50)
 };
 // Resource a chunk draws with (texture-like object, vtable slot 1 reloads it).
