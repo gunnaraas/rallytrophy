@@ -749,36 +749,35 @@ void Car::RepairAll()
 // FUNCTION: RALLYTROPHY 0x45a890
 void Car::RepairBody()
 {
-    CarDamageView* v = (CarDamageView*)this;
-    v->zone0 = 0;
-    v->body->meshes.At(0)->Repair();
-    if (v->trunkCrash) {
-        v->trunkCrash->meshes.At(0)->Repair();
+    damageBody = 0;
+    body->Meshes().At(0)->Repair();
+    if (trunkCrash) {
+        trunkCrash->meshes.At(0)->Repair();
     }
-    if (v->hoodCrash) {
-        v->hoodCrash->meshes.At(0)->Repair();
+    if (hoodCrash) {
+        hoodCrash->meshes.At(0)->Repair();
     }
-    if (v->lamp[0].target) {
-        *v->lamp[0].target = v->lamp[0].off;
+    if (lamp0.target) {
+        *lamp0.target = lamp0.off;
     }
-    if (v->marker) {
-        v->marker->state = 0;
+    if (marker) {
+        marker->unk38 = 0;
     }
-    if (v->lamp[1].target) {
-        *v->lamp[1].target = v->lamp[1].off;
+    if (lamp1.target) {
+        *lamp1.target = lamp1.off;
     }
-    if (v->lamp[2].target) {
-        *v->lamp[2].target = v->lamp[2].off;
+    if (lamp2.target) {
+        *lamp2.target = lamp2.off;
     }
-    if (v->lamp[3].target) {
-        *v->lamp[3].target = v->lamp[3].off;
+    if (lamp3.target) {
+        *lamp3.target = lamp3.off;
     }
-    v->lamp[0].state = 0;
-    v->lamp[1].state = 0;
-    v->lamp[2].state = 0;
-    v->lamp[3].state = 0;
-    v->hitA = 0;
-    v->hitB = 0;
+    lamp0.state = 0;
+    lamp1.state = 0;
+    lamp2.state = 0;
+    lamp3.state = 0;
+    hitA = 0;
+    hitB = 0;
     damageLatch[0] = 0;
     RebuildLights();
 }

@@ -65,4 +65,8 @@ struct LightsCar {
 // 2026-12-15 (iteration 211): LightsCar stays. LightRec (unk_45e480.h) has `CarLight* light`, `BYTE flag`, `int mesh`, `int unkc` where
 // LightsRec reads LightSprite*, dead, float* target (the mesh value above 0.3) and int* out; Car+0x1c738 (noFrontLight) is padding
 // (unk1c738[4]) and the glows at 0x1be9c..0x1bebc are ModelObject* glow[8] elements, not LightSprite*.
+// 2026-12-15 (iteration 213): LightRec is now `CarLight* light, BYTE broken, float* mesh, Texture** target, Texture* off, int unk14, Texture* on`
+// (`mesh` at +0x08 is MeshModel::Find(position) = the float this view calls target; `target` at +0x0c is the view's `out`; `on` at +0x18 its
+// `value`). The view stays because Show 0x4b2b90 (SceneNode::Detach) and the flags byte at +0x0c are SceneNode members and CarLight derives from
+// EffectBase here (a CarLight : SceneNode change moves CullSphere bounds / position[] / unk8, i.e. the exact CarLight TU unk_46e880.cpp).
 #endif

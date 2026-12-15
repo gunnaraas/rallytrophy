@@ -295,6 +295,7 @@ struct CarLamp {
 
 // One light record (0x1c bytes; 12 per car in five arrays at Car+0x1bd40...): ctor 0x464a70 (the
 // vector constructor iterator calls it), empty destructor (0x402c90).
+#if 0 // 2026-12-15 (iteration 213): superseded by the typed LightRec below
 struct LightRec {
     LightRec();                        // 0x464a70
     ~LightRec() {}
@@ -305,6 +306,22 @@ struct LightRec {
     int unk10;                         // 0x10
     int unk14;                         // 0x14
     int unk18;                         // 0x18
+};
+#endif
+// 2026-12-15 (iteration 213): the field roles, from the readers (UpdateLights 0x45de90, RebuildLights 0x45a980, AttachLights 0x4646c0,
+// the snapshot restore 0x46bb90) and the writer (the constructor's glow-material branches): `mesh` is MeshModel::Find(light position)
+// (0x4b9790, float* in include/unk_4b8b10.h; UpdateLights breaks the light when *mesh > 0.3), `target` is the glow material's texture slot
+// (the constructor stores the material and its first dword, `off`), `on` the value the broken light writes (never set: 0).
+struct LightRec {
+    LightRec();                        // 0x464a70
+    ~LightRec() {}
+    CarLight* light;                   // 0x00: the glow sprite (deleted by ~CarObject)
+    BYTE broken;                       // 0x04: set when the light is broken (was `flag`)
+    float* mesh;                       // 0x08: the damage value of the body mesh nearest the light
+    Texture** target;                  // 0x0c: the glow material's texture slot (the light is on while it holds `off`)
+    Texture* off;                      // 0x10: the texture while intact
+    int unk14;                         // 0x14
+    Texture* on;                       // 0x18: the texture when broken
 };
 
 // The queue at Car+0x1f160 (0xa8 bytes; ctor 0x40b4e0, push 0x40b580, flush 0x40b600): two arrays
@@ -810,7 +827,10 @@ public:
     CarLamp lamp1;                     // 0x1bd00
     CarLamp lamp2;                     // 0x1bd10
     CarLamp lamp3;                     // 0x1bd20
+#if 0 // 2026-12-15 (iteration 213): superseded by the typed marker below
     void* marker;                      // 0x1bd30
+#endif
+    MaterialSprite* marker;            // 0x1bd30: the "windows" material (unk38 = state, unk88 = colour)
     int window[3];                     // 0x1bd34
     LightRec lightFrontLeft[3];        // 0x1bd40: state 0x35
     LightRec lightFrontRight[3];       // 0x1bd94: state 0x36

@@ -46,6 +46,9 @@ struct DmgLamp {
     BYTE state;                        // 0x0c
     BYTE unkd[3];
 };
+// 2026-12-15 (iteration 213): the Car's LightRec (unk_45e480.h) has the types: `float* mesh` at +0x08 (this view: int; MeshModel::Find 0x4b9790
+// returns float*), `Texture** target` at +0x0c, `Texture* off` at +0x10, `Texture* on` at +0x18; `marker` (+0x1bd30) is the "windows"
+// MaterialSprite (state = Sprite::unk38). RepairBody uses the members; the sprite calls (SetParent/Show = SceneNode::AttachTo/Detach) keep this view.
 // One light record (Car+0x1bd40..., stride 0x1c).
 struct DmgLight {
     DmgSprite* sprite;                 // 0x00

@@ -63,6 +63,8 @@ struct SnapLamp {
     BYTE state;                        // 0x0c
     BYTE unkd[3];
 };
+// 2026-12-15 (iteration 213): Car::LightRec has the types (`Texture** target` +0x0c, `Texture* off` +0x10, `Texture* on` +0x18, `float* mesh` +0x08;
+// Car::marker is the "windows" MaterialSprite, mode = Sprite::unk38; glow[] are ModelObject*); the sprite calls (AttachTo/Detach) keep this view.
 // A light (0x1c bytes): glow sprite, state byte and a target dword set to `on` or `off`.
 struct SnapLight {
     SnapEffect* sprite;                // 0x00

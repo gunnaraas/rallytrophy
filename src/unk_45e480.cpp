@@ -1023,8 +1023,8 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             m->flags = fl | c1c;
             MaterialSprite* ms = it.Data();
             m->b87 = w;
-            lightBrake[0].unkc = (int)ms;
-            lightBrake[0].unk10 = *(int*)ms;
+            lightBrake[0].target = &ms->texture;
+            lightBrake[0].off = ms->texture;
             GlowObject* go = new GlowObject(body, ms, DAT_004e1c38);
             glow[0] = (ModelObject*)go;
             ((CarString*)&((SceneNode*)go)->name)->AssignInline("rearlights left");
@@ -1037,8 +1037,8 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             m->flags = fl | c1c;
             MaterialSprite* ms = it.Data();
             m->b87 = w;
-            lightBrake[1].unkc = (int)ms;
-            lightBrake[1].unk10 = *(int*)ms;
+            lightBrake[1].target = &ms->texture;
+            lightBrake[1].off = ms->texture;
             GlowObject* go = new GlowObject(body, ms, DAT_004e1c38);
             glow[1] = (ModelObject*)go;
             ***(int***)((BYTE*)((NamedObject*)go)->meshes.At(0) + 0x34) = (int)sprite1be90;
@@ -1050,8 +1050,8 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             m->flags = fl | c1c;
             MaterialSprite* ms = it.Data();
             m->b87 = w;
-            lightFrontLeft[0].unkc = (int)ms;
-            lightFrontLeft[0].unk10 = *(int*)ms;
+            lightFrontLeft[0].target = &ms->texture;
+            lightFrontLeft[0].off = ms->texture;
             GlowObject* go = new GlowObject(body, ms, DAT_004e1c38);
             glow[2] = (ModelObject*)go;
             ***(int***)((BYTE*)((NamedObject*)go)->meshes.At(0) + 0x34) = (int)sprite1be90;
@@ -1063,8 +1063,8 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             m->flags = fl | c1c;
             MaterialSprite* ms = it.Data();
             m->b87 = w;
-            lightFrontRight[0].unkc = (int)ms;
-            lightFrontRight[0].unk10 = *(int*)ms;
+            lightFrontRight[0].target = &ms->texture;
+            lightFrontRight[0].off = ms->texture;
             GlowObject* go = new GlowObject(body, ms, DAT_004e1c38);
             glow[5] = (ModelObject*)go;
             ***(int***)((BYTE*)((NamedObject*)go)->meshes.At(0) + 0x34) = (int)sprite1be90;
@@ -1135,7 +1135,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             m->flags |= 2;
             m->fc0 = 1;
             m->f38 = 0;
-            marker = m;
+            marker = (MaterialSprite*)m;
         }
         if (m->fbc == 1 && nightCar) {
             int lampTex;
@@ -2351,6 +2351,8 @@ struct CarLightPart {
     BYTE unk15[0x130 - 0x15];
     float intensity;                   // 0x130
 };
+// 2026-12-15 (iteration 213): the Car's LightRec has the settled types (mesh float*, target Texture**, off, on Texture*; the view's `value` at +0x10 is `off`);
+// SetLightIntensity (CarLight::scale, 0x130) uses the members; AttachLights keeps this view for the CarLight SetParent 0x4b2b30 call.
 struct CarLightRec {
     CarLightPart* light;               // 0x00: the CarLight (flag byte at +0xc, intensity float at +0x130)
     BYTE flag;                         // 0x04
@@ -2373,15 +2375,14 @@ struct CarLightsView {
 // FUNCTION: RALLYTROPHY 0x4644b0
 void Car::SetLightIntensity(float level)
 {
-    CarLightsView* v = (CarLightsView*)this;
     for (int i = 0; i < 3; i++) {
-        if (v->rec[i].light) v->rec[i].light->intensity = level;
-        if (v->rec[i + 3].light) v->rec[i + 3].light->intensity = level;
+        if (lightFrontLeft[i].light) lightFrontLeft[i].light->scale = level;
+        if (lightFrontRight[i].light) lightFrontRight[i].light->scale = level;
     }
     for (int j = 0; j < 2; j++) {
-        if (v->rec[j + 6].light) v->rec[j + 6].light->intensity = level;
-        if (v->rec[j + 8].light) v->rec[j + 8].light->intensity = level;
-        if (v->rec[j + 10].light) v->rec[j + 10].light->intensity = level;
+        if (lightRear[j].light) lightRear[j].light->scale = level;
+        if (lightBrake[j].light) lightBrake[j].light->scale = level;
+        if (lightReverse[j].light) lightReverse[j].light->scale = level;
     }
 }
 
@@ -2692,12 +2693,12 @@ void Car::ResetMessage()
 LightRec::LightRec()
 {
     light = 0;
-    flag = 0;
+    broken = 0;
     mesh = 0;
-    unkc = 0;
-    unk10 = 0;
+    target = 0;
+    off = 0;
     unk14 = 0;
-    unk18 = 0;
+    on = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x464a90

@@ -4530,3 +4530,37 @@ every header change); unk_469630, unk_468720, unk_458700 all marked functions ma
   flips FUN_004a2440, so the union is a declaration shape chosen for the reactor). Left for the next typing round:
   LightRec/marker 0x1bd30/glow types, the SoundSlot arrays, Stage/CarBody members for CarMixView/CarRenderView/EmitCar,
   RaceCar's DetectStuck (member spelling builds 497 vs 463 bytes).
+
+## Iteration 213 (Car light/glow/sound types) (2026-12-15)
+
+Items (7) LightRec / marker / glow and (8) SoundSlot of iteration 212. Per-file match.py status recorded before and compared after the item
+(unk_45e480, 45de90, 459890, 46bb90, 4666a0, 44d260, 4654f0, 469630 and the reactors winmain, unk_411170, 44d260, 474c50): identical (ctor 13661 /
+8622, LoadTextures 2926 / 35, ProcessContacts 3722 / 344, every other marked function MATCH); reactors exact after the item, no residue needed.
+- Landed (7): LightRec = `CarLight* light, BYTE broken (was flag), float* mesh, Texture** target, Texture* off, int unk14, Texture* on`.
+  Evidence: UpdateLights 0x45de90 compares `*mesh > 0.3`; RebuildLights 0x45a980 / AttachLights 0x4646c0 store `mesh->Find(&light->name)` where the
+  view's `name` at +0x14 is SceneNode::position and MeshModel::Find 0x4b9790 is `float* Find(const float*)` (include/unk_4b8b10.h); the constructor
+  stores the glow material at +0x0c and its first dword (the Sprite's `texture`) at +0x10 (now `.target = &ms->texture; .off = ms->texture`);
+  the snapshot restore and RebuildLights write `*target = on` / `off`. `on` is never set (0). `void* marker` is `MaterialSprite* marker`: the
+  "windows" material (`marker = m` in LoadTextures, `m` is the file's MatView over the MaterialSprite; the line is `(MaterialSprite*)m`:
+  `it.Data()` instead builds 13664 / 8776); its +0x38 (state/mode, Sprite::unk38) and +0x88 (colour, Sprite::unk88) are read by the views.
+  glow[] stays `ModelObject*`: the constructor 0x4a6ac0 is the glow-copy overload of ModelObject (include/model_triangle_cache.h); the
+  constructor's `(ModelObject*)go` casts come from the file-local GlowObject stand-in (CarBody*/MaterialSprite* arguments) and are left.
+  Uses converted: SetLightIntensity (`light->scale`, CarLight 0x130 = the view's `intensity`) and RepairBody (damageBody, `body->Meshes().At(0)->Repair()`,
+  trunkCrash/hoodCrash `meshes.At(0)->Repair()`, lamp0..3, marker->unk38, hitA/hitB, damageLatch[0]) read Car members; both MATCH.
+- Views not dropped: LightsCar (UpdateLights), CarDamageView/ContactView (RebuildLights, ProcessContacts), CarSnapView. Remaining blocker
+  for all four: the light sprite calls. `Show 0x4b2b90` is SceneNode::Detach and `SetParent 0x4b2b30` SceneNode::AttachTo (src/scene_object.cpp), the
+  flags byte at +0x0c and `position` at +0x14 are SceneNode fields; CarLight derives from EffectBase (empty) with CullSphere bounds / right..position
+  at 0xb8 / 0x60..0x90, so it needs `CarLight : SceneNode` with bounds/position rewritten over SceneNode's boundsA / world (exact TU unk_46e880.cpp, ctor
+  EH and the Render operand order; unk_46e880.h is a reactor include) before the views can call `light->Detach()` and flag members. A second blocker
+  for AttachLights/RebuildLights: AttachTo takes a SceneNode* and Car::body is CarBody* (ModelBase, not a SceneNode). CarLamp.target/off/on are the same
+  Texture slot (the constructor writes `lamp1.target = (int*)ms`): retype to Texture** / Texture* is the cheap next step. UpdateLights also needs
+  `int noFrontLight` at 0x1c738 (still padding in Car) and the gear/brake/lightPos/broken members (not checked).
+- (8) SoundSlot: NOT done, with evidence. Probe (reverted): `struct { SoundSource sound; SurfaceSound* surface; }` as five separate members is
+  byte-neutral (dtor 2276 exact, ctor 13661 / 8622), but `slotArr[5]` of that struct builds the destructor DIFF (2222 vs 2276 bytes, 831 differing) and
+  the constructor 13616 / 9901: an array is one EH state, the original has one state per SoundSource (0x3b..0x42), so the five slots are five separate
+  members (like crashSound0..2, and engineLayer[4] / exhaustLayer[4] being two states, not layer[8]). The view's slot[k] / crash[k] / layer[i + 4] indexing
+  has no Car spelling; CarSoundView stays (the named members stay for the EH states). A per-slot struct type would only rename the members.
+- Merge review (iteration 213): accepted. LightRec and marker typed from their creation sites; the SoundSlot answer is
+  a finding (one EH state per SoundSource, 0x3b..0x42, so separate members are the original layout). Next for the
+  views: CarLight : SceneNode (CarLight's exact file unk_46e880.cpp and reactor-reaching unk_46e880.h; own round),
+  CarLamp target/off/on as Texture**/Texture*, noFrontLight at 0x1c738.
