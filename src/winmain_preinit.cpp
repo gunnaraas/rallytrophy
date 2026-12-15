@@ -10,7 +10,7 @@
 #include "rallytrophy.h"
 // FUNCTION: RALLYTROPHY 0x4a1820
 // Decodes the stored product key into "XXXX-XXXX-XXXX-XXXX".
-const char* FUN_004a1820(void)
+const char* GetProductKey(void)
 {
     DAT_0056ae78[4] = '-';
     DAT_0056ae78[9] = '-';
@@ -28,7 +28,7 @@ const char* FUN_004a1820(void)
 // FUNCTION: RALLYTROPHY 0x4a18d0
 // Frame limiter: owes `microseconds` of waiting, sleeps it off in whole
 // milliseconds once more than 1 ms is owed and carries the overshoot forward.
-void FUN_004a18d0(int microseconds)
+void LimitFrameRate(int microseconds)
 {
     if (!DAT_0056b0f4) {
         DAT_0056b0f4 = 1;

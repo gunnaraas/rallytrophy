@@ -157,7 +157,7 @@ void T_56b0bc::ClearKeys()
 }
 
 // FUNCTION: RALLYTROPHY 0x4b73b0
-void FUN_004b73b0(int value)
+void SetKeyRepeatEnabled(int value)
 {
     DAT_0057bc58 = value;
 }

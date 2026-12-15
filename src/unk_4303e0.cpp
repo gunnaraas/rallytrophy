@@ -93,7 +93,7 @@ Game::~Game()
 // FUNCTION: RALLYTROPHY 0x4309b0
 void Game::SaveHighscores()
 {
-    records.FUN_00490820("data/highscores/highscores.hs");
+    records.Save("data/highscores/highscores.hs");
 }
 
 // ---- Group G2 ----
@@ -159,21 +159,21 @@ void Game::Run() {
         if ((unsigned int)state <= 6) {
             switch (state) {
             case 0:
-                FUN_004a4870("data/options.cfg"); DAT_00501458 = 0; DAT_0050145c = 1; DAT_00501473 = 0;
+                SaveProgressFile("data/options.cfg"); DAT_00501458 = 0; DAT_0050145c = 1; DAT_00501473 = 0;
                 FUN_00433220(this); DAT_00501472 = 0;
                 FUN_004af120(&textures1);
                 FUN_004af120(&textures2);
                 FUN_004adf50(&models);
                 break;
             case 1:
-                DAT_00501472 = 0; FUN_004a4870("data/options.cfg"); DAT_00501458 = 1; DAT_0050145c = 0; DAT_00501473 = 0;
+                DAT_00501472 = 0; SaveProgressFile("data/options.cfg"); DAT_00501458 = 1; DAT_0050145c = 0; DAT_00501473 = 0;
                 FUN_00433bc0(this);
                 FUN_004af120(&textures1);
                 FUN_004af120(&textures2);
                 FUN_004adf50(&models);
                 break;
             case 4:
-                DAT_00501472 = 0; FUN_004a4870("data/options.cfg"); DAT_00501458 = 0; DAT_0050145c = 1; DAT_00501473 = 0;
+                DAT_00501472 = 0; SaveProgressFile("data/options.cfg"); DAT_00501458 = 0; DAT_0050145c = 1; DAT_00501473 = 0;
                 FUN_00434a50(this);
                 FUN_004af120(&textures1);
                 FUN_004af120(&textures2);
@@ -188,7 +188,7 @@ void Game::Run() {
     }
 G2_cleanup:
     FUN_00432b00(this);
-    records.FUN_00490820("data/highscores/highscores.hs");
+    records.Save("data/highscores/highscores.hs");
     FUN_004327d0(this);
     ReleaseFrontEnd();
     DeleteTextRenderers();
@@ -321,13 +321,13 @@ void Game::BuildFrontEnd()
     sprite1390d8->unk1c = 6;
     G3_Quad(sprite1390d8->unk40, 1.0f);
     sprite1390d8->unk24 = 2;
-    labels[0].text = FUN_00405380(0x29);
-    labels[1].text = FUN_00405380(0x2a);
-    labels[2].text = FUN_00405380(0x2c);
-    labels[3].text = FUN_00405380(0x2d);
-    labels[4].text = FUN_00405380(0x19e);
-    labels[5].text = FUN_00405380(0x2f);
-    labels[6].text = FUN_00405380(0x30);
+    labels[0].text = GetText(0x29);
+    labels[1].text = GetText(0x2a);
+    labels[2].text = GetText(0x2c);
+    labels[3].text = GetText(0x2d);
+    labels[4].text = GetText(0x19e);
+    labels[5].text = GetText(0x2f);
+    labels[6].text = GetText(0x30);
     float y = G3_firstY * ys;
     for (int i = 0; i < 7; i++) {
         labels[i].unk20 = -1;
@@ -871,7 +871,7 @@ int Game::RunMainMenu()
     first = 1;
     timeGetTime();
     oldSelection = selection;
-    while (FUN_004b69f0((int)wait)) {
+    while (PumpMessages((int)wait)) {
         if (changed)
             goto six;
         if (leave)
@@ -1030,7 +1030,7 @@ extern int DAT_00501460;
 // Members called with this in ecx whose declarations elsewhere say otherwise.
 class G7_RaceMode {
 public:
-    int FUN_0048e800(int rally, int stage); // 0x48e800 (never reads this)
+    int GetTyreDynamicsId(int rally, int stage); // 0x48e800 (never reads this)
 };
 class G7_SlotStore {
 public:
@@ -1214,7 +1214,7 @@ int GameG7::StartRace()
             for (i = 0; i < (int)race.m_localPlayers.size(); i++) {
                 race.m_players[i]->car->RepairAll();
                 Car* car = race.m_players[i]->car;
-                car->LoadTyreDynamics(((G7_RaceMode*)&race)->FUN_0048e800(rally, first));
+                car->LoadTyreDynamics(((G7_RaceMode*)&race)->GetTyreDynamicsId(rally, first));
             }
             savedStages = stages;
             savedFirst = first;
@@ -1321,7 +1321,7 @@ int GameG7::StartRace()
                     for (i = 0; i < (int)race.m_localPlayers.size(); i++) {
                         race.m_players[i]->car->RepairAll();
                         Car* car = race.m_players[i]->car;
-                        car->LoadTyreDynamics(((G7_RaceMode*)&race)->FUN_0048e800(rally, savedFirst));
+                        car->LoadTyreDynamics(((G7_RaceMode*)&race)->GetTyreDynamicsId(rally, savedFirst));
                     }
                     break;
                 }
@@ -1696,7 +1696,7 @@ public:
 // The network race as the setup code sees it: 0x48e800 is a thiscall that never reads this.
 class G9_NetRace : public NetRace {
 public:
-    int FUN_0048e800(int a, int b);     // 0x48e800 (ret 8)
+    int GetTyreDynamicsId(int a, int b);     // 0x48e800 (ret 8)
 };
 class G9_EmptyObject {                  // *(Game + 0x13910c)
 public:
@@ -1810,7 +1810,7 @@ void Game::RunNetworkGame()
             switch (state) {
             case 0:
                 if (DAT_0056b0b8->GetStatus() == 1) {
-                    FUN_004b7730(DAT_00501338[0], DAT_0056b0b8->m_playerName, 0x1e);
+                    CopyWideToAnsi(DAT_00501338[0], DAT_0056b0b8->m_playerName, 0x1e);
                 }
                 if (game->Names()->Open((MenuGame*)game, &net) == -1) {
                     state = 99;
@@ -1883,7 +1883,7 @@ void Game::RunNetworkGame()
                             net.m_players[i]->car->RepairAll();
                         }
                         Car* car = net.m_players[i]->car;
-                        car->LoadTyreDynamics(((G9_NetRace&)net).FUN_0048e800(rally, stageNo + offset));
+                        car->LoadTyreDynamics(((G9_NetRace&)net).GetTyreDynamicsId(rally, stageNo + offset));
                     }
                     while (stageCount > 0) {
                         int count = stageCount;
@@ -1941,7 +1941,7 @@ void Game::RunNetworkGame()
     done:
         net.CloseSession();
         game->FUN_00432b00();
-        game->Records()->FUN_00490820("data/highscores/highscores.hs");
+        game->Records()->Save("data/highscores/highscores.hs");
         game->FUN_004327d0();
         game->ReleaseFrontEnd();
         game->DeleteTextRenderers();
@@ -2325,7 +2325,7 @@ void Game::FUN_004359f0(float x, float y)
 // FUNCTION: RALLYTROPHY 0x435b60
 // Menu frame: b rows (42 px apart, the first at row a) of the 0x4355a0 strip (c set) or the 0x435880 strip, then if d
 // a cap strip (0x435710 when e, else 0x4355a0) whose y is f in 1024x768 units (-1: 604).
-void Game::FUN_00435b60(int a, int b, int c, int d, int e, float f)
+void Game::DrawMenuFrame(int a, int b, int c, int d, int e, float f)
 {
     float x = DAT_0056aea8 * 48.0f;
     float y = (a * 42.0f + 214.0f) * DAT_0056aeac;
@@ -2425,7 +2425,7 @@ int GameObj::FUN_00436250(MenuScreen* screen)
     Color color;
     DAT_0056b0bc->ClearKeys();
     while (1) {
-        if (!FUN_004b69f0(wait)) {
+        if (!PumpMessages(wait)) {
             break;
         }
         Update();
@@ -2488,11 +2488,11 @@ int GameObj::FUN_00436250(MenuScreen* screen)
         color.value = DAT_00508c04;
         TextRenderer* t = text;
         t->SetColorObj(color);
-        x = DAT_0056aea8 * 512.0f - t->GetWidth(FUN_00405380(0xa2), 0) * 0.5f;
-        t->Print(DAT_0056b0ac, x, y, FUN_00405380(0xa2), 0, 1.0f, 1.0f);
-        std::string line(FUN_00405380(0x22));
+        x = DAT_0056aea8 * 512.0f - t->GetWidth(GetText(0xa2), 0) * 0.5f;
+        t->Print(DAT_0056b0ac, x, y, GetText(0xa2), 0, 1.0f, 1.0f);
+        std::string line(GetText(0x22));
         line += "/";
-        line += FUN_00405380(0x23);
+        line += GetText(0x23);
         y = DAT_0056aeac * 387.0f;
         const char* p = line.c_str();
         x = DAT_0056aea8 * 512.0f - t->GetWidth(p, 0) * 0.5f;
@@ -2500,10 +2500,10 @@ int GameObj::FUN_00436250(MenuScreen* screen)
             color.value = DAT_00508c0c;
         }
         t->SetColorObj(color);
-        t->Print(DAT_0056b0ac, x, y, FUN_00405380(0x22), 0, 1.0f, 1.0f);
+        t->Print(DAT_0056b0ac, x, y, GetText(0x22), 0, 1.0f, 1.0f);
         color.value = DAT_00508c04;
         t->SetColorObj(color);
-        x = x + t->GetWidth(FUN_00405380(0x22), 0);
+        x = x + t->GetWidth(GetText(0x22), 0);
         t->Print(DAT_0056b0ac, x, y, "/", 0, 1.0f, 1.0f);
         x = x + t->GetWidth("/", 0);
         // fakematch: these last two colours are assigned as Color temporaries (the earlier ones store the member);
@@ -2512,7 +2512,7 @@ int GameObj::FUN_00436250(MenuScreen* screen)
             color = Color(DAT_00508c0c);
         }
         t->SetColorObj(color);
-        t->Print(DAT_0056b0ac, x, y, FUN_00405380(0x23), 0, 1.0f, 1.0f);
+        t->Print(DAT_0056b0ac, x, y, GetText(0x23), 0, 1.0f, 1.0f);
         color = Color(DAT_00508c04);
         t->SetColorObj(color);
         DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
@@ -2605,7 +2605,7 @@ int G14_Game::FUN_004368a0(MenuScreen* screen)
     Color color;
     DAT_0056b0bc->ClearKeys();
     while (1) {
-        if (!FUN_004b69f0(wait)) {
+        if (!PumpMessages(wait)) {
             break;
         }
         Update();
@@ -2666,11 +2666,11 @@ int G14_Game::FUN_004368a0(MenuScreen* screen)
         color.value = DAT_00508c04;
         TextRenderer* t = text;
         t->color = color.value;
-        x = DAT_0056aea8 * 512.0f - t->GetWidth(FUN_00405380(0x21), 0) * 0.5f;
-        t->Print(DAT_0056b0ac, x, y, FUN_00405380(0x21), 0, 1.0f, 1.0f);
-        G14_Str line(FUN_00405380(0x22));
+        x = DAT_0056aea8 * 512.0f - t->GetWidth(GetText(0x21), 0) * 0.5f;
+        t->Print(DAT_0056b0ac, x, y, GetText(0x21), 0, 1.0f, 1.0f);
+        G14_Str line(GetText(0x22));
         line.Append("/");
-        line.Append(FUN_00405380(0x23));
+        line.Append(GetText(0x23));
         y = DAT_0056aeac * 387.0f;
         const char* p = line.str().c_str();
         x = DAT_0056aea8 * 512.0f - t->GetWidth(p, 0) * 0.5f;
@@ -2678,17 +2678,17 @@ int G14_Game::FUN_004368a0(MenuScreen* screen)
             color.value = DAT_00508c0c;
         }
         t->color = color.value;
-        t->Print(DAT_0056b0ac, x, y, FUN_00405380(0x22), 0, 1.0f, 1.0f);
+        t->Print(DAT_0056b0ac, x, y, GetText(0x22), 0, 1.0f, 1.0f);
         color.value = DAT_00508c04;
         t->color = color.value;
-        x = x + t->GetWidth(FUN_00405380(0x22), 0);
+        x = x + t->GetWidth(GetText(0x22), 0);
         t->Print(DAT_0056b0ac, x, y, "/", 0, 1.0f, 1.0f);
         x = x + t->GetWidth("/", 0);
         if (sel == 1) {
             color.value = DAT_00508c0c;
         }
         t->color = color.value;
-        t->Print(DAT_0056b0ac, x, y, FUN_00405380(0x23), 0, 1.0f, 1.0f);
+        t->Print(DAT_0056b0ac, x, y, GetText(0x23), 0, 1.0f, 1.0f);
         color.value = DAT_00508c04;
         t->color = color.value;
         DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
@@ -2837,7 +2837,7 @@ public:
 // original: FUN_00437220 (fastcall; confirmation dialog, -1 while open, else the chosen answer)
 // Twin of 0x437770 (tools/twins.py): same body on the same class; originals differ only in title id and EH table.
 // History: analysis/history/unk_4303e0.md
-int Game::FUN_00437220(int a)
+int Game::ConfirmDialog(int a)
 {
     int pressed = 0;
     Color color;
@@ -2875,11 +2875,11 @@ int Game::FUN_00437220(int a)
     color.value = DAT_00508c04;
     float x = DAT_0056aea8 * 512.0f;
     t->color = color.value;
-    x -= t->GetWidth(FUN_00405380(0x21), 0) * 0.5f;
-    t->Print(DAT_0056b0ac, x, y, FUN_00405380(0x21), 0, 1.0f, 1.0f);
-    G16_String text(FUN_00405380(0x22));
+    x -= t->GetWidth(GetText(0x21), 0) * 0.5f;
+    t->Print(DAT_0056b0ac, x, y, GetText(0x21), 0, 1.0f, 1.0f);
+    G16_String text(GetText(0x22));
     text.Append("/");
-    text.Append(FUN_00405380(0x23));
+    text.Append(GetText(0x23));
     y = DAT_0056aeac * 387.0f;
     x = DAT_0056aea8 * 512.0f - t->GetWidth(text.c_str(), 0) * 0.5f;
     int sel = dialogChoice;
@@ -2887,17 +2887,17 @@ int Game::FUN_00437220(int a)
         color.value = DAT_00508c0c;
     }
     t->color = color.value;
-    t->Print(DAT_0056b0ac, x, y, FUN_00405380(0x22), 0, 1.0f, 1.0f);
+    t->Print(DAT_0056b0ac, x, y, GetText(0x22), 0, 1.0f, 1.0f);
     color.value = DAT_00508c04;
     t->color = color.value;
-    x += t->GetWidth(FUN_00405380(0x22), 0);
+    x += t->GetWidth(GetText(0x22), 0);
     t->Print(DAT_0056b0ac, x, y, "/", 0, 1.0f, 1.0f);
     x += t->GetWidth("/", 0);
     if (sel == 1) {
         color.value = DAT_00508c0c;
     }
     t->color = color.value;
-    t->Print(DAT_0056b0ac, x, y, FUN_00405380(0x23), 0, 1.0f, 1.0f);
+    t->Print(DAT_0056b0ac, x, y, GetText(0x23), 0, 1.0f, 1.0f);
     t->SetColorObj(Color(DAT_00508c04));
     if (pressed) return dialogChoice;
     return -1;
@@ -2946,11 +2946,11 @@ int Game::FUN_00437770(int unused)
     color.value = DAT_00508c04;
     float x = DAT_0056aea8 * 512.0f;
     t->color = color.value;
-    x -= t->GetWidth(FUN_00405380(0x19d), 0) * 0.5f;
-    t->Print(DAT_0056b0ac, x, y, FUN_00405380(0x19d), 0, 1.0f, 1.0f);
-    G16_String text(FUN_00405380(0x22));
+    x -= t->GetWidth(GetText(0x19d), 0) * 0.5f;
+    t->Print(DAT_0056b0ac, x, y, GetText(0x19d), 0, 1.0f, 1.0f);
+    G16_String text(GetText(0x22));
     text.Append("/");
-    text.Append(FUN_00405380(0x23));
+    text.Append(GetText(0x23));
     y = DAT_0056aeac * 387.0f;
     x = DAT_0056aea8 * 512.0f - t->GetWidth(text.c_str(), 0) * 0.5f;
     int sel = dialogChoice;
@@ -2958,17 +2958,17 @@ int Game::FUN_00437770(int unused)
         color.value = DAT_00508c0c;
     }
     t->color = color.value;
-    t->Print(DAT_0056b0ac, x, y, FUN_00405380(0x22), 0, 1.0f, 1.0f);
+    t->Print(DAT_0056b0ac, x, y, GetText(0x22), 0, 1.0f, 1.0f);
     color.value = DAT_00508c04;
     t->color = color.value;
-    x += t->GetWidth(FUN_00405380(0x22), 0);
+    x += t->GetWidth(GetText(0x22), 0);
     t->Print(DAT_0056b0ac, x, y, "/", 0, 1.0f, 1.0f);
     x += t->GetWidth("/", 0);
     if (sel == 1) {
         color.value = DAT_00508c0c;
     }
     t->color = color.value;
-    t->Print(DAT_0056b0ac, x, y, FUN_00405380(0x23), 0, 1.0f, 1.0f);
+    t->Print(DAT_0056b0ac, x, y, GetText(0x23), 0, 1.0f, 1.0f);
     t->SetColorObj(Color(DAT_00508c04));
     if (pressed) return dialogChoice;
     return -1;
@@ -3121,7 +3121,7 @@ void Game::FUN_00437040(int noPresent)
         t->SetColorObj(Color(DAT_00508bfc));
         t->scaleX = DAT_0056aea8 * 2.0f;
         t->scaleY = DAT_0056aeac * 2.0f;
-        t->Print(DAT_0056b0ac, G17_titleX * DAT_0056aea8, G17_titleY * DAT_0056aeac, FUN_00405380(0x31), 0, 1.0f,
+        t->Print(DAT_0056b0ac, G17_titleX * DAT_0056aea8, G17_titleY * DAT_0056aeac, GetText(0x31), 0, 1.0f,
                  1.0f);
         t->SetScale(DAT_0056aea8, DAT_0056aeac);
         do {
@@ -3135,7 +3135,7 @@ void Game::FUN_00437040(int noPresent)
             t->Print(DAT_0056b0ac, labels[i].x, labels[i].y, labels[i].text.c_str(), 0, one.x, one.y);
             i++;
         } while (i < 7);
-        game->FUN_00435b60(1, 6, 1, 1, 0, -1.0f);
+        game->DrawMenuFrame(1, 6, 1, 1, 0, -1.0f);
         DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
         DAT_0056b0ac->EndScene();
         if (noPresent != 1) {

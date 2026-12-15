@@ -53,7 +53,7 @@ void Anchor4a1ab0();
 
 // FUNCTION: RALLYTROPHY 0x4a1ad0
 // Stores the directory containing RallyTrophy.exe in the registry as "HDPath".
-void FUN_004a1ad0(void)
+void StoreInstallPath(void)
 {
     int i;
 
@@ -69,7 +69,7 @@ void FUN_004a1ad0(void)
         DAT_0056b300[i] = 0;
     }
 
-    FUN_004b7750(DAT_0056b0a8, DAT_00501634, DAT_0056b300);
+    SetRegistryString(DAT_0056b0a8, DAT_00501634, DAT_0056b300);
 }
 
 // FUNCTION: RALLYTROPHY 0x4a1b40
@@ -77,7 +77,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR commandLine
 {
     srand(timeGetTime());
     RegCreateKeyExA(HKEY_LOCAL_MACHINE, "Software\\Bugbear\\Rally Trophy", 0, NULL, 0, KEY_ALL_ACCESS, NULL, &DAT_0056b0a8, NULL);
-    FUN_004a1ad0();
+    StoreInstallPath();
     if (commandLine && (!_stricmp(commandLine, "setup") || !_stricmp(commandLine, "-setup"))) {
         DAT_0056b998 = 1;
     }
@@ -91,85 +91,85 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR commandLine
         }
     }
     DAT_0056b98c = LoadIconA(instance, MAKEINTRESOURCE(0x66));
-    FUN_004a7d30();
+    SaveFpuControlWord();
 
     try {
         try {
             remove("data/highscores/sessionscores.hs");
-            FUN_00404d50();
-            FUN_004a4440("data/device.cfg");
-            FUN_004a4660("data/options.cfg");
-            if (!DAT_0056b998 && !(DAT_0056b0d8[0] & 1) && !FUN_004a4250(instance)) {
+            LoadLanguageList();
+            LoadSettingsFile("data/device.cfg");
+            LoadProgressFile("data/options.cfg");
+            if (!DAT_0056b998 && !(DAT_0056b0d8[0] & 1) && !PromptProductKey(instance)) {
                 return -1;
             }
             int result = FUN_004a1fe0(instance);
             if (DAT_0056b998) {
                 if (result == 1) {
-                    FUN_004a45c0("data/device.cfg", 1);
+                    SaveSettingsFile("data/device.cfg", 1);
                 }
             } else if (result == -1) {
                 MessageBoxA(NULL, "No suitable 3d-devices found", "ERROR", MB_ICONHAND);
-            } else if (result == 1 && DAT_0056b980->FUN_004bbff0(DAT_0056b968[DAT_0056b984].adapter) && FUN_004a3390(instance)) {
+            } else if (result == 1 && DAT_0056b980->FUN_004bbff0(DAT_0056b968[DAT_0056b984].adapter) && OpenWindowAndCreateSubsystems(instance)) {
                 if (DAT_0056b994) {
-                    FUN_004a49b0();
+                    AutoDetectDetail();
                 }
-                FUN_004a45c0("data/device.cfg", 1);
-                FUN_004a3ca0(commandLine);
+                SaveSettingsFile("data/device.cfg", 1);
+                RunGameFlow(commandLine);
             }
         } catch (char* e) {
-            FUN_00402c90("other exception %s", e);
-            FUN_004a3a00();
+            DebugLogStub("other exception %s", e);
+            ShutdownSubsystems();
             throw;
         } catch (int e) {
-            FUN_00402c90("integer exception %i", e);
-            FUN_004a3a00();
+            DebugLogStub("integer exception %i", e);
+            ShutdownSubsystems();
             throw;
         } catch (assertion_error& e) {
-            FUN_00402c90("assertion failure");
-            FUN_00402c90(e.what());
-            FUN_004a3a00();
+            DebugLogStub("assertion failure");
+            DebugLogStub(e.what());
+            ShutdownSubsystems();
             throw;
         } catch (file_error& e) {
-            FUN_00402c90("file error");
-            FUN_00402c90(e.what());
-            FUN_004a3a00();
+            DebugLogStub("file error");
+            DebugLogStub(e.what());
+            ShutdownSubsystems();
             throw;
         } catch (std::logic_error& e) {
-            FUN_00402c90("logic error");
-            FUN_00402c90(e.what());
-            FUN_004a3a00();
+            DebugLogStub("logic error");
+            DebugLogStub(e.what());
+            ShutdownSubsystems();
             throw;
         } catch (std::runtime_error& e) {
-            FUN_00402c90("runtime error: %s", e.what());
-            FUN_004a3a00();
+            DebugLogStub("runtime error: %s", e.what());
+            ShutdownSubsystems();
             throw;
         } catch (exception& e) {
-            FUN_00402c90("exception: %s", e.what());
-            FUN_004a3a00();
+            DebugLogStub("exception: %s", e.what());
+            ShutdownSubsystems();
             throw;
         } catch (...) {
-            FUN_00402c90("exception catched");
-            FUN_004a3a00();
+            DebugLogStub("exception catched");
+            ShutdownSubsystems();
             throw;
         }
     } catch (file_error& e) {
-        FUN_00402c90("file error");
-        FUN_00402c90(e.what());
+        DebugLogStub("file error");
+        DebugLogStub(e.what());
         MessageBoxA(NULL, e.what(), "ERROR", MB_ICONHAND);
     } catch (std::runtime_error& e) {
-        FUN_00402c90("runtime error");
-        FUN_00402c90(e.what());
+        DebugLogStub("runtime error");
+        DebugLogStub(e.what());
         MessageBoxA(NULL, e.what(), "ERROR", MB_ICONHAND);
     } catch (std::logic_error& e) {
-        FUN_00402c90("logic error");
-        FUN_00402c90(e.what());
+        DebugLogStub("logic error");
+        DebugLogStub(e.what());
         MessageBoxA(NULL, e.what(), "ERROR", MB_ICONHAND);
     } catch (exception& e) {
-        FUN_00402c90("unknown exception");
-        FUN_00402c90(e.what());
+        DebugLogStub("unknown exception");
+        DebugLogStub(e.what());
         MessageBoxA(NULL, e.what(), "ERROR", MB_ICONHAND);
     }
-    FUN_004a3a00();
+    ShutdownSubsystems();
     CoUninitialize();
     if (DAT_0056b0c4) {
         delete DAT_0056b0c4;
@@ -407,15 +407,15 @@ BOOL CALLBACK FUN_004a2440(HWND dialog, UINT message, WPARAM wParam, LPARAM lPar
         SendDlgItemMessageA(dialog, 0x3ef, CB_SETITEMDATA, item, 2);
         SendDlgItemMessageA(dialog, 0x3ef, CB_SETCURSEL, DAT_0056b8c8.mipFilter, 0);
 
-        for (int k = 0; k < FUN_00405350(); k++) {
-            item = SendDlgItemMessageA(dialog, 0x3f3, CB_ADDSTRING, 0, (LPARAM)FUN_00405330(k));
+        for (int k = 0; k < GetLanguageCount(); k++) {
+            item = SendDlgItemMessageA(dialog, 0x3f3, CB_ADDSTRING, 0, (LPARAM)GetLanguageName(k));
             SendDlgItemMessageA(dialog, 0x3f3, CB_SETITEMDATA, item, k);
         }
-        if (DAT_0056b8c8.language >= FUN_00405350()) {
+        if (DAT_0056b8c8.language >= GetLanguageCount()) {
             DAT_0056b8c8.language = 0;
         }
-        SendDlgItemMessageA(dialog, 0x3f3, CB_SELECTSTRING, (WPARAM)-1, (LPARAM)FUN_00405330(DAT_0056b8c8.language));
-        if (FUN_00405350() < 2) {
+        SendDlgItemMessageA(dialog, 0x3f3, CB_SELECTSTRING, (WPARAM)-1, (LPARAM)GetLanguageName(DAT_0056b8c8.language));
+        if (GetLanguageCount() < 2) {
             EnableWindow(GetDlgItem(dialog, 0x3f3), FALSE);
             EnableWindow(GetDlgItem(dialog, 0x40d), FALSE);
         }
@@ -438,7 +438,7 @@ BOOL CALLBACK FUN_004a2440(HWND dialog, UINT message, WPARAM wParam, LPARAM lPar
         SendMessageA(dialog, WM_SETICON, ICON_SMALL, (LPARAM)DAT_0056b98c);
         SendDlgItemMessageA(dialog, 0x3fb, BM_SETIMAGE, IMAGE_BITMAP, (LPARAM)DAT_0056b964);
         SendDlgItemMessageA(dialog, 0x3fc, BM_SETIMAGE, IMAGE_BITMAP, (LPARAM)DAT_0056b960);
-        FUN_004a3060(dialog);
+        FillDisplayModeCombo(dialog);
         return TRUE;
     } else if (message == WM_COMMAND) {
         if (LOWORD(wParam) == IDOK) {
@@ -489,7 +489,7 @@ BOOL CALLBACK FUN_004a2440(HWND dialog, UINT message, WPARAM wParam, LPARAM lPar
             case 1000:
                 if (data != DAT_0056b984) {
                     DAT_0056b984 = data;
-                    FUN_004a3060(dialog);
+                    FillDisplayModeCombo(dialog);
                     return TRUE;
                 }
                 break;
@@ -503,7 +503,7 @@ BOOL CALLBACK FUN_004a2440(HWND dialog, UINT message, WPARAM wParam, LPARAM lPar
                 std::vector<DisplayMode*>* modes = DAT_0056b968[DAT_0056b984].adapter->GetModes();
                 DAT_0056b968[DAT_0056b984].modeIndex = data;
                 DAT_0056b968[DAT_0056b984].mode = (*modes)[data];
-                FUN_004a3170(dialog);
+                FillRefreshAndAntialiasCombos(dialog);
                 return TRUE;
             }
             case 0x3f4:
@@ -542,7 +542,7 @@ BOOL CALLBACK FUN_004a2440(HWND dialog, UINT message, WPARAM wParam, LPARAM lPar
 
 // FUNCTION: RALLYTROPHY 0x4a3060
 // Fills the display mode combo box with the selected adapter's modes.
-void FUN_004a3060(HWND dialog)
+void FillDisplayModeCombo(HWND dialog)
 {
     SendDlgItemMessageA(dialog, 0x3e9, CB_RESETCONTENT, 0, 0);
     std::vector<DisplayMode*>* modes = DAT_0056b968[DAT_0056b984].adapter->GetModes();
@@ -558,13 +558,13 @@ void FUN_004a3060(HWND dialog)
             SendDlgItemMessageA(dialog, 0x3e9, CB_SETCURSEL, item, 0);
         }
     }
-    FUN_004a3170(dialog);
+    FillRefreshAndAntialiasCombos(dialog);
 }
 
 // FUNCTION: RALLYTROPHY 0x4a3170
 // Fills the refresh rate (0x3f4) and anti-aliasing (0x3f5) combo boxes for the
 // selected mode and stores the resulting choices.
-void FUN_004a3170(HWND dialog)
+void FillRefreshAndAntialiasCombos(HWND dialog)
 {
     SendDlgItemMessageA(dialog, 0x3f4, CB_RESETCONTENT, 0, 0);
     SendDlgItemMessageA(dialog, 0x3f5, CB_RESETCONTENT, 0, 0);
@@ -617,7 +617,7 @@ void FUN_004a3170(HWND dialog)
 // FUNCTION: RALLYTROPHY 0x4a3390
 // Opens the game window in the selected display mode, configures the renderer,
 // loads the shaders and creates the input, sound and game subsystems.
-bool FUN_004a3390(HINSTANCE instance)
+bool OpenWindowAndCreateSubsystems(HINSTANCE instance)
 {
     DAT_0056b0ac = DAT_0056b968[DAT_0056b984].adapter;
     if (DAT_0056b0ac->GetCaps()[1] & 8) {
@@ -665,30 +665,30 @@ bool FUN_004a3390(HINSTANCE instance)
     DAT_0056b0ac->vf38(0);
 
     memset(DAT_0056b0fc, 0, sizeof(DAT_0056b0fc));
-    FUN_004a3930("data/shaders/BodyAlphaCube.sha", 1);
-    FUN_004a3930("data/shaders/BodyConstCube.sha", 2);
-    FUN_004a3930("data/shaders/WindowAlphaCube.sha", 3);
-    FUN_004a3930("data/shaders/WindowConstCube.sha", 4);
-    FUN_004a3930("data/shaders/OpacityConstCube.sha", 5);
-    FUN_004a3930("data/shaders/BodyAlphaStandard.sha", 6);
-    FUN_004a3930("data/shaders/BodyConstStandard.sha", 7);
-    FUN_004a3930("data/shaders/WindowAlphaStandard.sha", 8);
-    FUN_004a3930("data/shaders/WindowConstStandard.sha", 9);
-    FUN_004a3930("data/shaders/OpacityConstStandard.sha", 10);
-    FUN_004a3930("data/shaders/WindowLodAlphaCube.sha", 11);
-    FUN_004a3930("data/shaders/WindowLodConstCube.sha", 12);
-    FUN_004a3930("data/shaders/WindowLodAlphaStandard.sha", 13);
-    FUN_004a3930("data/shaders/WindowLodConstStandard.sha", 14);
-    FUN_004a3930("data/shaders/WaterFall.sha", 15);
-    FUN_004a3930("data/shaders/CarShader.sha", 16);
-    FUN_004a3930("data/shaders/DamagedWindow.sha", 17);
-    FUN_004a3930("data/shaders/Shadow.sha", 18);
-    FUN_004a3930("data/shaders/dirt.sha", 19);
-    FUN_004a3930("data/shaders/DirtAlphaCube.sha", 20);
-    FUN_004a3930("data/shaders/DirtConstCube.sha", 22);
-    FUN_004a3930("data/shaders/DirtAlphaStandard.sha", 21);
-    FUN_004a3930("data/shaders/DirtConstStandard.sha", 23);
-    FUN_004a3930("data/shaders/Lake.sha", 24);
+    LoadShaderFile("data/shaders/BodyAlphaCube.sha", 1);
+    LoadShaderFile("data/shaders/BodyConstCube.sha", 2);
+    LoadShaderFile("data/shaders/WindowAlphaCube.sha", 3);
+    LoadShaderFile("data/shaders/WindowConstCube.sha", 4);
+    LoadShaderFile("data/shaders/OpacityConstCube.sha", 5);
+    LoadShaderFile("data/shaders/BodyAlphaStandard.sha", 6);
+    LoadShaderFile("data/shaders/BodyConstStandard.sha", 7);
+    LoadShaderFile("data/shaders/WindowAlphaStandard.sha", 8);
+    LoadShaderFile("data/shaders/WindowConstStandard.sha", 9);
+    LoadShaderFile("data/shaders/OpacityConstStandard.sha", 10);
+    LoadShaderFile("data/shaders/WindowLodAlphaCube.sha", 11);
+    LoadShaderFile("data/shaders/WindowLodConstCube.sha", 12);
+    LoadShaderFile("data/shaders/WindowLodAlphaStandard.sha", 13);
+    LoadShaderFile("data/shaders/WindowLodConstStandard.sha", 14);
+    LoadShaderFile("data/shaders/WaterFall.sha", 15);
+    LoadShaderFile("data/shaders/CarShader.sha", 16);
+    LoadShaderFile("data/shaders/DamagedWindow.sha", 17);
+    LoadShaderFile("data/shaders/Shadow.sha", 18);
+    LoadShaderFile("data/shaders/dirt.sha", 19);
+    LoadShaderFile("data/shaders/DirtAlphaCube.sha", 20);
+    LoadShaderFile("data/shaders/DirtConstCube.sha", 22);
+    LoadShaderFile("data/shaders/DirtAlphaStandard.sha", 21);
+    LoadShaderFile("data/shaders/DirtConstStandard.sha", 23);
+    LoadShaderFile("data/shaders/Lake.sha", 24);
 
     if ((DAT_0056b0ac->vf76(1) && DAT_0056b0ac->vf76(3) && DAT_0056b0ac->vf76(11)) ||
         (DAT_0056b0ac->vf76(2) && DAT_0056b0ac->vf76(4) && DAT_0056b0ac->vf76(12))) {
@@ -701,8 +701,8 @@ bool FUN_004a3390(HINSTANCE instance)
 
     DAT_0056b0bc = new T_56b0bc();
     DAT_0056b0c0 = new T_56b0c0();
-    FUN_004b73b0(1);
-    FUN_00405090(DAT_0056b8c8.language);
+    SetKeyRepeatEnabled(1);
+    LoadLanguageTexts(DAT_0056b8c8.language);
     DAT_0056b0b4 = new T_56b0b4(DAT_0056b0cc, 1);
     DAT_0056b0b8 = new T_56b0b8();
     DAT_0056b0b8->FUN_0048e660();
@@ -711,7 +711,7 @@ bool FUN_004a3390(HINSTANCE instance)
 
 // FUNCTION: RALLYTROPHY 0x4a3930
 // Loads a whole file into memory and hands it to the renderer.
-void FUN_004a3930(const char* name, int slot)
+void LoadShaderFile(const char* name, int slot)
 {
     File file;
     file.Open(name, 0x81);
@@ -726,7 +726,7 @@ void FUN_004a3930(const char* name, int slot)
 // original: FUN_004a3a00
 // The tested pointer stays in ecx as the destructor's `this`; operator delete gets a local copy taken inside the if.
 // History: analysis/history/winmain_cleanup.md
-void FUN_004a3a00(void)
+void ShutdownSubsystems(void)
 {
     for (int i = 0; i < 0x40; i++) {
         if (DAT_0056b0fc[i]) {
@@ -765,22 +765,22 @@ void FUN_004a3a00(void)
         delete DAT_0056b0b8;
     }
     DAT_0056b0b8 = 0;
-    FUN_004052f0();
-    FUN_004a4cb0();
-    FUN_004a7da0();
+    FreeLanguageTexts();
+    FreeArchiveCaches();
+    GetFpuControlWord();
 }
 
 
 // FUNCTION: RALLYTROPHY 0x4a3b10
 // Plays the Bugbear logo video until it ends or Escape/Enter/Space/a click skips it.
-void FUN_004a3b10(void)
+void PlayBugbearLogo(void)
 {
     BinkVideo* video = new BinkVideo("data/video/bugbear.bik", DAT_0056b0ac, 1);
     int done = 0;
     int first = 1;
     DAT_0056b0ac->SetRenderState(5, 0);
     DAT_0056b0ac->vf42(8);
-    while (FUN_004b69f0(0) && !done) {
+    while (PumpMessages(0) && !done) {
         if (first) {
             DAT_0056b0bc->ClearKeys();
             DAT_0057ba20 = 0;
@@ -802,7 +802,7 @@ void FUN_004a3b10(void)
             }
             break;
         default:
-            FUN_004a18d0(500);
+            LimitFrameRate(500);
             break;
         }
     }
@@ -816,17 +816,17 @@ void FUN_004a3b10(void)
 
 // FUNCTION: RALLYTROPHY 0x4a3ca0
 // Top-level game flow: front-end videos, loading screen, the game, then saves options.
-void FUN_004a3ca0(const char* commandLine)
+void RunGameFlow(const char* commandLine)
 {
     Game* game = new Game();
     if (DAT_0056b0b8->FUN_004853d0()) {
         game->RunNetworkGame();
     } else {
-        FUN_004a3e40();
+        PlayJoWooDLogo();
         if (!DAT_0057b9f4) {
-            FUN_004a3b10();
+            PlayBugbearLogo();
             if (!DAT_0057b9f4) {
-                FUN_004a3fe0();
+                PlayIntroVideo();
                 if (!DAT_0057b9f4) {
                     LoadingScreen* loading = new LoadingScreen(DAT_0056b0ac, "data/menu/loading0.tga", 0, 1);
                     DAT_0056b0ac->SetRenderState(5, 0);
@@ -849,19 +849,19 @@ void FUN_004a3ca0(const char* commandLine)
     if (game) {
         delete game;
     }
-    FUN_004a4870("data/options.cfg");
+    SaveProgressFile("data/options.cfg");
 }
 
 // FUNCTION: RALLYTROPHY 0x4a3e40
 // Plays the JoWooD logo video (same loop as FUN_004a3b10, plus unused cycle counts).
-void FUN_004a3e40(void)
+void PlayJoWooDLogo(void)
 {
     BinkVideo* video = new BinkVideo("data/video/jowood.bik", DAT_0056b0ac, 1);
     int done = 0;
     int first = 1;
     DAT_0056b0ac->SetRenderState(5, 0);
     DAT_0056b0ac->vf42(8);
-    while (FUN_004b69f0(0) && !done) {
+    while (PumpMessages(0) && !done) {
         if (first) {
             DAT_0056b0bc->ClearKeys();
             DAT_0057ba20 = 0;
@@ -885,7 +885,7 @@ void FUN_004a3e40(void)
             Timer::GetCycles();
             break;
         default:
-            FUN_004a18d0(500);
+            LimitFrameRate(500);
             break;
         }
     }
@@ -899,14 +899,14 @@ void FUN_004a3e40(void)
 
 // FUNCTION: RALLYTROPHY 0x4a3fe0
 // Plays the intro video (same loop as FUN_004a3b10).
-void FUN_004a3fe0(void)
+void PlayIntroVideo(void)
 {
     BinkVideo* video = new BinkVideo("data/video/intro.bik", DAT_0056b0ac, 1);
     int done = 0;
     int first = 1;
     DAT_0056b0ac->SetRenderState(5, 0);
     DAT_0056b0ac->vf42(8);
-    while (FUN_004b69f0(0) && !done) {
+    while (PumpMessages(0) && !done) {
         if (first) {
             DAT_0056b0bc->ClearKeys();
             DAT_0057ba20 = 0;
@@ -928,7 +928,7 @@ void FUN_004a3fe0(void)
             }
             break;
         default:
-            FUN_004a18d0(500);
+            LimitFrameRate(500);
             break;
         }
     }
@@ -943,7 +943,7 @@ void FUN_004a3fe0(void)
 // FUNCTION: RALLYTROPHY 0x4a4170
 // Checks a "XXXX-XXXX-XXXX-XXXX" product key: hex digits from the first three
 // groups, modulo 0xffff and xored with a magic value, must equal the last group.
-int FUN_004a4170(const char* key)
+int ValidateProductKey(const char* key)
 {
     char buf[20] = "0x";
     __int64 value;
@@ -964,28 +964,28 @@ int FUN_004a4170(const char* key)
 
 // FUNCTION: RALLYTROPHY 0x4a4250
 // Shows the product key dialog until a valid key is entered or the user cancels.
-int FUN_004a4250(HINSTANCE instance)
+int PromptProductKey(HINSTANCE instance)
 {
     int accepted;
     for (;;) {
-        if (DialogBoxParamA(instance, MAKEINTRESOURCE(0x69), NULL, FUN_004a43b0, 0) == IDCANCEL) {
+        if (DialogBoxParamA(instance, MAKEINTRESOURCE(0x69), NULL, ProductKeyDlgProc, 0) == IDCANCEL) {
             accepted = 0;
             break;
         }
-        if (FUN_004a4170(DAT_0056b1fc)) {
+        if (ValidateProductKey(DAT_0056b1fc)) {
             accepted = 1;
             break;
         }
         MessageBoxA(NULL, DAT_00501cd4, DAT_00501774, MB_ICONHAND | MB_SYSTEMMODAL);
     }
-    FUN_004a42e0(accepted);
+    StoreProductKey(accepted);
     return accepted;
 }
 
 // FUNCTION: RALLYTROPHY 0x4a42e0
 // Stores the typed product key obfuscated in the registry blob; bit 0 of the
 // first xor byte records whether the key was accepted.
-void FUN_004a42e0(int keyAccepted)
+void StoreProductKey(int keyAccepted)
 {
     DAT_0056b0d8[0] = rand() & 0xfe;
     DAT_0056b0d8[5] = rand() & 0xfe;
@@ -1004,7 +1004,7 @@ void FUN_004a42e0(int keyAccepted)
 
 // FUNCTION: RALLYTROPHY 0x4a43b0
 // Product key dialog: edit control 0x3f9 holds the key.
-BOOL CALLBACK FUN_004a43b0(HWND dialog, UINT message, WPARAM wParam, LPARAM lParam)
+BOOL CALLBACK ProductKeyDlgProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lParam)
 {
     if (message == WM_INITDIALOG) {
         SetDlgItemTextA(dialog, 0x3f9, DAT_0056b1fc);
@@ -1024,11 +1024,11 @@ BOOL CALLBACK FUN_004a43b0(HWND dialog, UINT message, WPARAM wParam, LPARAM lPar
 
 // FUNCTION: RALLYTROPHY 0x4a4440
 // Loads the settings file, falling back to defaults if it's missing or invalid.
-void FUN_004a4440(const char* name)
+void LoadSettingsFile(const char* name)
 {
     File file;
     bool valid = false;
-    if (FUN_004a6050(name)) {
+    if (FileExists(name)) {
         file.Open(name, 0x81);
         if (file.GetSize() == sizeof(Settings)) {
             file.Read(&DAT_0056b8c8, sizeof(Settings));
@@ -1057,8 +1057,8 @@ void FUN_004a4440(const char* name)
         DAT_0056b990 = 1;
         int lang = PRIMARYLANGID(GetUserDefaultLangID());
         DAT_0056b8c8.language = 0;
-        for (int i = 1; i < FUN_00405350(); i++) {
-            if (FUN_004053a0(i) == lang) {
+        for (int i = 1; i < GetLanguageCount(); i++) {
+            if (GetLanguageId(i) == lang) {
                 DAT_0056b8c8.language = i;
                 break;
             }
@@ -1069,7 +1069,7 @@ void FUN_004a4440(const char* name)
 
 // FUNCTION: RALLYTROPHY 0x4a45c0
 // Writes the 0x98-byte settings block to a file.
-void FUN_004a45c0(const char* name, int flag)
+void SaveSettingsFile(const char* name, int flag)
 {
     DAT_0056b8c8.unk7e = flag != 0;
     File file(name, 0x82);
@@ -1080,11 +1080,11 @@ void FUN_004a45c0(const char* name, int flag)
 // FUNCTION: RALLYTROPHY 0x4a4660
 // Loads the progress file (current or previous version) into the option
 // blocks, then re-checks the stored product key.
-void FUN_004a4660(const char* name)
+void LoadProgressFile(const char* name)
 {
     File file;
     bool valid = false;
-    if (FUN_004a6050(name)) {
+    if (FileExists(name)) {
         file.Open(name, 0x81);
         if (file.GetSize() == sizeof(Progress)) {
             file.Read(&DAT_0056b700, sizeof(Progress));
@@ -1101,7 +1101,7 @@ void FUN_004a4660(const char* name)
         }
     }
     if (!valid) {
-        FUN_004a42e0(0);
+        StoreProductKey(0);
         DAT_0056b994 = 1;
     } else {
         memcpy(DAT_00501300, DAT_0056b700.player, sizeof(DAT_00501300));
@@ -1120,8 +1120,8 @@ void FUN_004a4660(const char* name)
         DAT_00501498[19] = 0x15155;
         DAT_00501498[20] = 0x155555;
         DAT_00501498[21] = 0x3fffff;
-        if (!FUN_004a4170(FUN_004a1820())) {
-            FUN_004a42e0(0);
+        if (!ValidateProductKey(GetProductKey())) {
+            StoreProductKey(0);
         }
     }
     DAT_0056b1fc[MAX_PATH - 1] = 0;
@@ -1130,7 +1130,7 @@ void FUN_004a4660(const char* name)
 
 // FUNCTION: RALLYTROPHY 0x4a4870
 // Saves the option blocks and product key blob to the progress file.
-void FUN_004a4870(const char* name)
+void SaveProgressFile(const char* name)
 {
     DAT_0056b700.magic = PROGRESS_MAGIC;
     memcpy(DAT_0056b700.player, DAT_00501300, sizeof(DAT_00501300));
@@ -1152,7 +1152,7 @@ void FUN_004a4870(const char* name)
 
 // FUNCTION: RALLYTROPHY 0x4a49b0
 // Picks a detail level (0-4) from the renderer's capabilities and video memory.
-void FUN_004a49b0(void)
+void AutoDetectDetail(void)
 {
     if (DAT_0056b0ac) {
         DWORD memory;

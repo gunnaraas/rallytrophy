@@ -195,7 +195,7 @@ void Car::Draw459270(ViewManager* view, DrawContext* context)
         EnvBuf b;
         Vec3 pad;
         Vec3 tmp;
-        Vec3* right = (m.SetIdentity(), FUN_004203e0)(&tmp, up, fwd);
+        Vec3* right = (m.SetIdentity(), CrossProduct)(&tmp, up, fwd);
         m.m[0] = right->x;
         m.m[1] = right->y;
         m.m[2] = right->z;

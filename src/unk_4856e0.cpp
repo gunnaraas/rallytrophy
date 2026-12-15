@@ -506,7 +506,7 @@ void RaceMode::DrawShadowsExcept(int a, int b, Car* skip)
 }
 
 // FUNCTION: RALLYTROPHY 0x485a50
-int CompareByFUN_00491f70(const void* a, const void* b)
+int CompareByStageTime(const void* a, const void* b)
 {
     Player* left = *(Player**)a;
     Player* right = *(Player**)b;
@@ -690,7 +690,7 @@ void RaceMode::UpdateSounds(int a)
 }
 
 // FUNCTION: RALLYTROPHY 0x48e800
-int __stdcall FUN_0048e800(int a, int b)
+int __stdcall GetTyreDynamicsId(int a, int b)
 {
     return DAT_004ff068[a * 10 + b];
 }
@@ -854,7 +854,7 @@ void RaceMode::DrawBarsLeft()
 }
 
 // FUNCTION: RALLYTROPHY 0x487b30
-int FUN_00487b30(const char* format, ...)
+int FormatHudText(const char* format, ...)
 {
     va_list args;
     va_start(args, format);
@@ -1069,7 +1069,7 @@ void RaceMode::FUN_00486f80()
     TextRenderer* text = DAT_0056b0c8->text;
     float y = DAT_0056aeac * 300.0f;
     float x = DAT_0056b0ac->GetWidth() * 0.5f;
-    x -= text->GetWidth(FUN_00405380(0x118), 0) * 0.5f;
+    x -= text->GetWidth(GetText(0x118), 0) * 0.5f;
     Color color(0xffff0000);
     int time = m_time;
     if (time < 0) {
@@ -1078,7 +1078,7 @@ void RaceMode::FUN_00486f80()
     color.a = 0xff - (time >> 2);
     text->SetScaleX(DAT_0056aeac);
     text->color = color.value;
-    text->Print(DAT_0056b0ac, x, y, FUN_00405380(0x118), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, x, y, GetText(0x118), 0, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x487080
@@ -1125,10 +1125,10 @@ void RaceMode::DrawCarMessage()
         }
         float y = DAT_0056aeac * 342.0f;
         float x = DAT_0056b0ac->GetWidth() * 0.5f;
-        x -= text->GetWidth(FUN_00405380(id), 0) * 0.5f;
+        x -= text->GetWidth(GetText(id), 0) * 0.5f;
         text->color = color.value;
         text->SetScaleX(DAT_0056aeac);
-        text->Print(DAT_0056b0ac, x, y, FUN_00405380(id), 0, 1.0f, 1.0f);
+        text->Print(DAT_0056b0ac, x, y, GetText(id), 0, 1.0f, 1.0f);
     }
 }
 
@@ -1145,11 +1145,11 @@ void RaceMode::DrawDistance()
     const char* label;
     if (DAT_00501300[0]) {                // profile option: miles instead of kilometres
         distance = (int)(distance * 0.6213712f);
-        label = FUN_00405380(0xf);
+        label = GetText(0xf);
     } else {
-        label = FUN_00405380(0xe);
+        label = GetText(0xe);
     }
-    FUN_00487b30("%i.%i", distance / 1000, distance / 100 % 10);
+    FormatHudText("%i.%i", distance / 1000, distance / 100 % 10);
     text->SetScale(DAT_0056aea8 * 0.85f, DAT_0056aeac * 0.85f);
     float x = DAT_0056aea8 * 1014.0f - text->GetWidth(DAT_0056541c, 0);
     text->SetScale(DAT_0056aea8 * 0.85f, DAT_0056aeac * 0.85f);
@@ -1202,14 +1202,14 @@ void RaceMode::DrawPlayerStatus()
             text->color = color.value;
             text->Printf(DAT_0056b0ac, x1, y, player->name);
             if (player->state == 4) {
-                const char* s = FUN_00405380(0x124);
+                const char* s = GetText(0x124);
                 text->Printf(DAT_0056b0ac, x2, y, "%s: %i %%", s, player->unk17ec);
             } else {
                 const char* s;
                 if (player->state == 3) {
-                    s = FUN_00405380(0x125);
+                    s = GetText(0x125);
                 } else {
-                    s = FUN_00405380(0x130);
+                    s = GetText(0x130);
                 }
                 text->Print(DAT_0056b0ac, x2, y, s, 0, 1.0f, 1.0f);
             }
@@ -1234,23 +1234,23 @@ int RaceMode::WaitingScreen(int unused)
     if (DAT_00501454) {
         if (m_localPlayer->unk34) {
             if (DAT_00501450->AllFinished()) {
-                label = FUN_00405380(0x152);
+                label = GetText(0x152);
                 if (DAT_0057ba35) {
                     ready = 1;
                     DAT_00501450->SendStartTimes();
                 }
             } else {
-                label = FUN_00405380(0x11d);
+                label = GetText(0x11d);
             }
         } else {
-            label = FUN_00405380(0x11e);
+            label = GetText(0x11e);
             if (DAT_00501450->running) {
                 ready = 1;
             }
         }
         DrawPlayerStatus();
     } else {
-        label = FUN_00405380(0x152);
+        label = GetText(0x152);
         if (DAT_0057ba35) {
             ready = 1;
             DAT_00501450->SendStartTimes();
@@ -1263,7 +1263,7 @@ int RaceMode::WaitingScreen(int unused)
     if (DAT_00501334 > 1) {
         hint->color = 0xaaffffff;
         hint->SetScale(DAT_0056aea8 * 1.25f, DAT_0056aeac * 1.25f);
-        hint->Printf(DAT_0056b0ac, DAT_0056aea8 * 58.0f, DAT_0056aeac * 18.0f, "%s: %s", FUN_00405380(0x94), m_localPlayer->name);
+        hint->Printf(DAT_0056b0ac, DAT_0056aea8 * 58.0f, DAT_0056aeac * 18.0f, "%s: %s", GetText(0x94), m_localPlayer->name);
         hint->SetScale(DAT_0056aea8, DAT_0056aeac);
     }
     return ready;
@@ -1296,16 +1296,16 @@ void RaceMode::DrawLapTimes()
     if (time < 0) {
         time = 0;
     }
-    text->Print(DAT_0056b0ac, x1, y, FUN_00405380(0x111), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, x1, y, GetText(0x111), 0, 1.0f, 1.0f);
     FormatTime(record->time, DAT_005653fc);
     text->Print(DAT_0056b0ac, x2, y, DAT_005653fc, 0, 1.0f, 1.0f);
     y += step;
-    text->Print(DAT_0056b0ac, x1, y, FUN_00405380(0x110), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, x1, y, GetText(0x110), 0, 1.0f, 1.0f);
     FormatTime(time, DAT_005653fc);
     text->Print(DAT_0056b0ac, x2, y, DAT_005653fc, 0, 1.0f, 1.0f);
     if (laps > 0) {
         y += step;
-        text->Print(DAT_0056b0ac, x1, y, FUN_00405380(0x112), 0, 1.0f, 1.0f);
+        text->Print(DAT_0056b0ac, x1, y, GetText(0x112), 0, 1.0f, 1.0f);
         FormatTime(player->unk1884[90 + laps], DAT_005653fc);
         text->Print(DAT_0056b0ac, x2, y, DAT_005653fc, 0, 1.0f, 1.0f);
         y += step;
@@ -1315,7 +1315,7 @@ void RaceMode::DrawLapTimes()
                 best = player->unk1884[91 + i];
             }
         }
-        text->Print(DAT_0056b0ac, x1, y, FUN_00405380(0x113), 0, 1.0f, 1.0f);
+        text->Print(DAT_0056b0ac, x1, y, GetText(0x113), 0, 1.0f, 1.0f);
         FormatTime(best, DAT_005653fc);
         text->Print(DAT_0056b0ac, x2, y, DAT_005653fc, 0, 1.0f, 1.0f);
     }
@@ -1399,7 +1399,7 @@ void RaceMode::DrawPosition()
     float x2 = DAT_0056aea8 * 270.0f;
     float row = DAT_0056aeac * 20.0f;
     float y = row * 4.0f + DAT_0056aeac * 32.0f;
-    text->Print(DAT_0056b0ac, x1, y, FUN_00405380(0x114), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, x1, y, GetText(0x114), 0, 1.0f, 1.0f);
     text->Printf(DAT_0056b0ac, x2, y, "%i/6", rank);
     text->SetScale(DAT_0056aea8, DAT_0056aeac);
 }
@@ -1611,7 +1611,7 @@ void RaceMode::DrawLapCounter()
     if (lap > laps) {
         lap = laps;
     }
-    const char* label = FUN_00405380(0x10f);
+    const char* label = GetText(0x10f);
     text->SetScale(DAT_0056aea8 * 0.85f, DAT_0056aeac * 0.85f);
     float y = DAT_00565480.y * DAT_0056aeac;
     float x2 = DAT_00565480.x * DAT_0056aea8;
@@ -1654,7 +1654,7 @@ struct StageRecord {                   // DAT_0056b0c8 + 0x367c, 0x5e8 bytes eac
 };
 class MenuGame {                       // DAT_0056b0c8
 public:
-    int FUN_00437220(int a);           // confirmation dialog result (-1 = still open)
+    int ConfirmDialog(int a);           // confirmation dialog result (-1 = still open)
     int FUN_00437770(int a);
 };
 class ProfileList {                    // DAT_0056b0c8 + 0x2dd0
@@ -1664,7 +1664,7 @@ public:
 };
 class CaretDrawer {                    // DAT_0056b0c8 + 0x2008
 public:
-    void FUN_00450a70(class RenderDevice* device, float x, float y, DWORD color);
+    void DrawCaret(class RenderDevice* device, float x, float y, DWORD color);
 };
 // The two members of DAT_0056b0c8 the name menu uses (the global is a GameView elsewhere).
 struct NameMenuGame {
@@ -1834,12 +1834,12 @@ int RaceMode::PauseMenu(int reset, int noRestart)
                         }
                         if (time == best) {
                             if (stage == ((StageTable*)((char*)DAT_0056b0c8 + 0x3aec))->FUN_00443580()) {
-                                text.assign(FUN_00405380(0x17));
+                                text.assign(GetText(0x17));
                             } else {
-                                text.assign(FUN_00405380(0x157));
+                                text.assign(GetText(0x157));
                             }
                         } else {
-                            text.assign(FUN_00405380(0x156));
+                            text.assign(GetText(0x156));
                         }
                     } else if (DAT_00501464 == 1) {
                         int stage = unk28;
@@ -1850,22 +1850,22 @@ int RaceMode::PauseMenu(int reset, int noRestart)
                             time -= ((StageRecord*)((char*)DAT_0056b0c8 + 0x3680))[unk28].best;
                         }
                         if (time == best) {
-                            text.assign(FUN_00405380(0x17));
+                            text.assign(GetText(0x17));
                         } else {
-                            text.assign(FUN_00405380(0x156));
+                            text.assign(GetText(0x156));
                         }
                     }
                     if (DAT_00501334 > 1 && !noRestart) {
-                        text.assign(FUN_00405380(0x155));
+                        text.assign(GetText(0x155));
                     }
                 }
                 break;
             case 1:
                 if (DAT_00501464 == 3 || DAT_00501464 == 2) {
-                    text.assign(FUN_00405380(0x153));
+                    text.assign(GetText(0x153));
                 }
                 if (DAT_00501464 == 1 || DAT_00501464 == 0) {
-                    text.assign(FUN_00405380(0x154));
+                    text.assign(GetText(0x154));
                 }
                 if (!showSecond) {
                     text.assign(DAT_005070b0);
@@ -1874,9 +1874,9 @@ int RaceMode::PauseMenu(int reset, int noRestart)
                 break;
             case 2:
                 if (DAT_00501454 == 0) {
-                    text.assign(FUN_00405380(0x1e));
+                    text.assign(GetText(0x1e));
                 } else {
-                    text.assign(FUN_00405380(0x30));
+                    text.assign(GetText(0x30));
                 }
                 break;
             }
@@ -1887,7 +1887,7 @@ int RaceMode::PauseMenu(int reset, int noRestart)
     }
 done:
     if (unk240) {
-        int answer = ((MenuGame*)DAT_0056b0c8)->FUN_00437220(0);
+        int answer = ((MenuGame*)DAT_0056b0c8)->ConfirmDialog(0);
         if (answer > -1) {
             unk240 = 0;
             if (answer == 0) {
@@ -2122,12 +2122,12 @@ int RaceMode::NameMenu(int reset)
         rowColor.value = (i == unk24c) ? MenuColors::selected.value : MenuColors::normal.value;
         big->color = rowColor.value;
         if (i == 0) {
-            const char* label = FUN_00405380(0x19c);
+            const char* label = GetText(0x19c);
             float x = DAT_0056aea8 * 500.0f - big->GetWidth(label, 0);
             float y = DAT_0056aeac * 150.0f;
             big->Print(DAT_0056b0ac, x, y, label, 0, 1.0f, 1.0f);
         } else if (i == 1) {
-            const char* label = FUN_00405380(0x18);
+            const char* label = GetText(0x18);
             float x = DAT_0056aea8 * 500.0f - big->GetWidth(label, 0);
             float y = DAT_0056aeac * 520.0f;
             big->Print(DAT_0056b0ac, x, y, label, 0, 1.0f, 1.0f);
@@ -2147,11 +2147,11 @@ int RaceMode::NameMenu(int reset)
                 }
                 if (m_caret) {
                     float caretX = big->GetWidth(M_TEXT.c_str(), 0) + x;
-                    ((NameMenuGame*)DAT_0056b0c8)->caret.FUN_00450a70(DAT_0056b0ac, caretX, y, rowColor.value);
+                    ((NameMenuGame*)DAT_0056b0c8)->caret.DrawCaret(DAT_0056b0ac, caretX, y, rowColor.value);
                 }
             } else {
                 if (m_slots[i - 2].empty)
-                    big->Print(DAT_0056b0ac, x, y, FUN_00405380(0x27), 0, 1.0f, 1.0f);
+                    big->Print(DAT_0056b0ac, x, y, GetText(0x27), 0, 1.0f, 1.0f);
                 else
                     big->Print(DAT_0056b0ac, x, y, m_slots[i - 2].name, 0, 1.0f, 1.0f);
             }
@@ -2317,8 +2317,8 @@ void RaceMode::SubmitRecords(BYTE finished)
             FormatTime(entry->splits[10], m_recordTotalTime);
             strcpy(m_playerName, p->name);
             strcpy(m_recordName, entry->name);
-            m_carText = FUN_00405380(0x138 + p->unk2c);
-            m_recordCarText = FUN_00405380(0x138 + entry->unk1f);
+            m_carText = GetText(0x138 + p->unk2c);
+            m_recordCarText = GetText(0x138 + entry->unk1f);
             if (!DAT_00501473) {
                 m_newRecord = RECORDS->FUN_00490050(&record, unk28 - 1, unk2c - 1);
                 if (DAT_00501471) {
@@ -2332,7 +2332,7 @@ void RaceMode::SubmitRecords(BYTE finished)
     }
     DAT_0056b0c8->SaveHighscores();
     if (DAT_00501471) {
-        DAT_0056b0c8->remoteRecords->FUN_00490820("data/highscores/sessionscores.hs");
+        DAT_0056b0c8->remoteRecords->Save("data/highscores/sessionscores.hs");
     }
 }
 
@@ -2396,7 +2396,7 @@ void RaceMode::SubmitRally()
     }
     DAT_0056b0c8->SaveHighscores();
     if (DAT_00501471) {
-        DAT_0056b0c8->remoteRecords->FUN_00490820("data/highscores/sessionscores.hs");
+        DAT_0056b0c8->remoteRecords->Save("data/highscores/sessionscores.hs");
     }
 }
 
@@ -2511,25 +2511,25 @@ int RaceMode::RallySummary(int unused)
         text->color = color.value;
         Vec2 pos;
         pos.y = 27.0f;
-        pos.x = DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(FUN_00405380(0x102), 0) * 0.5f;
-        text->Print(DAT_0056b0ac, pos.x, sy * 27.0f, FUN_00405380(0x102), 0, 1.0f, 1.0f);
+        pos.x = DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(GetText(0x102), 0) * 0.5f;
+        text->Print(DAT_0056b0ac, pos.x, sy * 27.0f, GetText(0x102), 0, 1.0f, 1.0f);
         color.value = 0xfffbb44f;
         text->color = color.value;
-        pos.x = DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(FUN_00405380(0x103), 0) * 0.5f;
+        pos.x = DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(GetText(0x103), 0) * 0.5f;
         if (m_newRecord) {
-            text->Print(DAT_0056b0ac, pos.x, sy * 685.0f, FUN_00405380(0x103), 0, 1.0f, 1.0f);
+            text->Print(DAT_0056b0ac, pos.x, sy * 685.0f, GetText(0x103), 0, 1.0f, 1.0f);
         }
         text->SetScale(sx * 0.85f, sy * 0.85f);
         color.value = 0xffffffff;
         text->color = color.value;
         float y1 = sy * 91.0f;
         float x1 = sx * 153.0f;
-        text->Print(DAT_0056b0ac, x1, y1, FUN_00405380(0x104), 0, 1.0f, 1.0f);
+        text->Print(DAT_0056b0ac, x1, y1, GetText(0x104), 0, 1.0f, 1.0f);
         float x3 = sx * 652.0f;
-        text->Print(DAT_0056b0ac, x3, y1, FUN_00405380(0x105), 0, 1.0f, 1.0f);
+        text->Print(DAT_0056b0ac, x3, y1, GetText(0x105), 0, 1.0f, 1.0f);
         float y2 = sy * 219.0f;
-        text->Print(DAT_0056b0ac, x1, y2, FUN_00405380(0x106), 0, 1.0f, 1.0f);
-        text->Print(DAT_0056b0ac, x3, y2, FUN_00405380(0x106), 0, 1.0f, 1.0f);
+        text->Print(DAT_0056b0ac, x1, y2, GetText(0x106), 0, 1.0f, 1.0f);
+        text->Print(DAT_0056b0ac, x3, y2, GetText(0x106), 0, 1.0f, 1.0f);
         float y3 = sy * 123.0f;
         text->Print(DAT_0056b0ac, x1, y3, m_playerName, 0, 1.0f, 1.0f);
         text->Print(DAT_0056b0ac, x3, y3, m_recordName, 0, 1.0f, 1.0f);
@@ -2559,9 +2559,9 @@ int RaceMode::RallySummary(int unused)
             text->SetColor(ColorArg(0xffffffff));
             y += step;
         }
-        float xr = sx * 243.0f - text->GetWidth(FUN_00405380(0x107), 0);
+        float xr = sx * 243.0f - text->GetWidth(GetText(0x107), 0);
         float y5 = sy * 635.0f;
-        text->Print(DAT_0056b0ac, xr, y5, FUN_00405380(0x107), 0, 1.0f, 1.0f);
+        text->Print(DAT_0056b0ac, xr, y5, GetText(0x107), 0, 1.0f, 1.0f);
         text->Print(DAT_0056b0ac, sx * 243.0f, y5, m_totalTime, 0, 1.0f, 1.0f);
         text->Print(DAT_0056b0ac, sx * 742.0f, y5, m_recordTotalTime, 0, 1.0f, 1.0f);
         DWORD tint;
@@ -2580,8 +2580,8 @@ int RaceMode::RallySummary(int unused)
         text->SetScale(sx, sy);
     }
     int width = DAT_0056b0ac->GetWidth();
-    text->Print(DAT_0056b0ac, width * 0.5f - text->GetWidth(FUN_00405380(0x117), 0) * 0.5f,
-        DAT_0056aeac * 710.0f, FUN_00405380(0x117), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, width * 0.5f - text->GetWidth(GetText(0x117), 0) * 0.5f,
+        DAT_0056aeac * 710.0f, GetText(0x117), 0, 1.0f, 1.0f);
     return result;
 }
 
@@ -2636,7 +2636,7 @@ public:
 // Localised name of a player's car type (strings 0x138 onward; index = Player::unk2c).
 static inline const char* CarTypeName(int type)
 {
-    return FUN_00405380(type + 0x138);
+    return GetText(type + 0x138);
 }
 
 // FUNCTION: RALLYTROPHY 0x48a070
@@ -2669,7 +2669,7 @@ int RaceMode::DrawStageResults(int recompute)
         if (unfinished == 0) {
             unk79c = 1;
         }
-        qsort(DAT_00565494, DAT_00565490, 4, CompareByFUN_00491f70);
+        qsort(DAT_00565494, DAT_00565490, 4, CompareByStageTime);
         for (int i = 0; i < DAT_00565490; i++) {
             Player* p = DAT_00565494[i];
             p->unk1a5c = i + 1;
@@ -2690,13 +2690,13 @@ draw:
     text->scaleY = sy;
     text->color = color.value;
     static Vec2 titlePos;
-    LapText title(FUN_00405380(0x108));
+    LapText title(GetText(0x108));
     title.Append(" - ", strlen(" - "));
     int stageIndex = m_stage->unk0;
-    const char* name = FUN_00405380(stageIndex + 0xb4);
+    const char* name = GetText(stageIndex + 0xb4);
     title.Append(name, strlen(name));
     title.Append(" ", strlen(" "));
-    name = FUN_00405380(0x1a);
+    name = GetText(0x1a);
     title.Append(name, strlen(name));
     title.Append(" ", strlen(" "));
     int shown;
@@ -2714,9 +2714,9 @@ draw:
     float sx85 = sx * 0.85f;
     text->SetScale(sx85, sy * 0.85f);
     float y76 = sy * 76.0f;
-    text->Print(DAT_0056b0ac, sx * 184.0f, y76, FUN_00405380(0x95), 0, 1.0f, 1.0f);
-    text->Print(DAT_0056b0ac, sx * 510.0f, y76, FUN_00405380(0x61), 0, 1.0f, 1.0f);
-    text->Print(DAT_0056b0ac, sx * 794.0f, y76, FUN_00405380(0xfb), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, sx * 184.0f, y76, GetText(0x95), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, sx * 510.0f, y76, GetText(0x61), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, sx * 794.0f, y76, GetText(0xfb), 0, 1.0f, 1.0f);
     float y = sy * 116.0f;
     float x184 = sx * 184.0f;
     float x234 = sx * 234.0f;
@@ -2783,9 +2783,9 @@ draw:
     }
     const char* label;
     if (done) {
-        label = FUN_00405380(0x117);
+        label = GetText(0x117);
     } else {
-        label = FUN_00405380(0x11d);
+        label = GetText(0x11d);
     }
     if (pressed && done) {
         result = 1;
@@ -2827,9 +2827,9 @@ int RaceMode::DrawTotalResults(int sort)
     text->scaleY = sy;
     text->color = color.value;
     static Vec2 titlePos;
-    title.Assign(FUN_00405380(0x10a));
+    title.Assign(GetText(0x10a));
     title.Append(" - ", strlen(" - "));
-    const char* name = FUN_00405380(m_stage->unk0 + 0xb4);
+    const char* name = GetText(m_stage->unk0 + 0xb4);
     title.Append(name, strlen(name));
     titlePos.y = 45.0f;
     titlePos.x = DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(title.c_str(), 0) * 0.5f;
@@ -2837,9 +2837,9 @@ int RaceMode::DrawTotalResults(int sort)
     float sx85 = sx * 0.85f;
     text->SetScale(sx85, sy * 0.85f);
     float y76 = sy * 76.0f;
-    text->Print(DAT_0056b0ac, sx * 184.0f, y76, FUN_00405380(0x95), 0, 1.0f, 1.0f);
-    text->Print(DAT_0056b0ac, sx * 510.0f, y76, FUN_00405380(0x61), 0, 1.0f, 1.0f);
-    text->Print(DAT_0056b0ac, sx * 794.0f, y76, FUN_00405380(0xfb), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, sx * 184.0f, y76, GetText(0x95), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, sx * 510.0f, y76, GetText(0x61), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, sx * 794.0f, y76, GetText(0xfb), 0, 1.0f, 1.0f);
     float y = sy * 116.0f;
     float x184 = sx * 184.0f;
     float x234 = sx * 234.0f;
@@ -2902,8 +2902,8 @@ int RaceMode::DrawTotalResults(int sort)
         DAT_0056b0bc->ClearKeys();
     }
     text->SetScale(sx, sy);
-    text->Print(DAT_0056b0ac, DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(FUN_00405380(0x117), 0) * 0.5f,
-        sy * 710.0f, FUN_00405380(0x117), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(GetText(0x117), 0) * 0.5f,
+        sy * 710.0f, GetText(0x117), 0, 1.0f, 1.0f);
     return result;
 }
 
@@ -3088,18 +3088,18 @@ int RaceMode::FUN_0048cca0(int unused, int variant)
     int result = 0;
     float step = DAT_0056aeac * 64.0f;
     text->SetScale(DAT_0056aea8 * 1.2f, DAT_0056aeac * 1.2f);
-    text->Print(DAT_0056b0ac, DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(FUN_00405380(0x166), 0) * 0.5f, y0, FUN_00405380(0x166), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(GetText(0x166), 0) * 0.5f, y0, GetText(0x166), 0, 1.0f, 1.0f);
     float y = y2;
     text->SetColor(ColorArg(0xffffffff));
     text->SetScale(DAT_0056aea8, DAT_0056aeac);
     if (variant) {
         int id = OddVariant((char)variant) ? 0x162 : 0x161;
-        text->Print(DAT_0056b0ac, DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(FUN_00405380(id), 0) * 0.5f, y, FUN_00405380(id), 0, 1.0f, 1.0f);
+        text->Print(DAT_0056b0ac, DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(GetText(id), 0) * 0.5f, y, GetText(id), 0, 1.0f, 1.0f);
         y += step;
     }
-    text->Print(DAT_0056b0ac, DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(FUN_00405380(0x167), 0) * 0.5f, y, FUN_00405380(0x167), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(GetText(0x167), 0) * 0.5f, y, GetText(0x167), 0, 1.0f, 1.0f);
     text->SetScale(DAT_0056aea8, DAT_0056aeac);
-    text->Print(DAT_0056b0ac, DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(FUN_00405380(0x117), 0) * 0.5f, DAT_0056aeac * 710.0f, FUN_00405380(0x117), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(GetText(0x117), 0) * 0.5f, DAT_0056aeac * 710.0f, GetText(0x117), 0, 1.0f, 1.0f);
     int pressed = 0; if (DAT_0057ba28[13]) pressed = 1;
     if (DAT_0057ba20 || pressed) {
         result = 1;
@@ -3235,22 +3235,22 @@ int RaceMode::OptionsMenu(bool init)
         switch (i) {
         case 0:
             DrawSlider(position.x, position.y, DAT_00501438[0], selected);
-            text->Print(DAT_0056b0ac, DAT_0056aea8 * 127.0f, position.y, FUN_00405380(0x5c), 0, scale.x, scale.y);
+            text->Print(DAT_0056b0ac, DAT_0056aea8 * 127.0f, position.y, GetText(0x5c), 0, scale.x, scale.y);
             break;
         case 1:
             DrawSlider(position.x, position.y, DAT_00501438[1], selected);
-            text->Print(DAT_0056b0ac, DAT_0056aea8 * 127.0f, position.y, FUN_00405380(0x5d), 0, scale.x, scale.y);
+            text->Print(DAT_0056b0ac, DAT_0056aea8 * 127.0f, position.y, GetText(0x5d), 0, scale.x, scale.y);
             break;
         case 2:
             DrawSlider(position.x, position.y, DAT_00501438[2], selected);
-            text->Print(DAT_0056b0ac, DAT_0056aea8 * 127.0f, position.y, FUN_00405380(0x5e), 0, scale.x, scale.y);
+            text->Print(DAT_0056b0ac, DAT_0056aea8 * 127.0f, position.y, GetText(0x5e), 0, scale.x, scale.y);
             break;
         case 3:
             DrawSlider(position.x, position.y, DAT_00501438[3], selected);
-            text->Print(DAT_0056b0ac, DAT_0056aea8 * 127.0f, position.y, FUN_00405380(0x5f), 0, scale.x, scale.y);
+            text->Print(DAT_0056b0ac, DAT_0056aea8 * 127.0f, position.y, GetText(0x5f), 0, scale.x, scale.y);
             break;
         case 4:
-            text->Print(DAT_0056b0ac, DAT_0056aea8 * 127.0f, DAT_0056aeac * 627.0f, FUN_00405380(0x18), 0, scale.x, scale.y);
+            text->Print(DAT_0056b0ac, DAT_0056aea8 * 127.0f, DAT_0056aeac * 627.0f, GetText(0x18), 0, scale.x, scale.y);
             break;
         }
     }
@@ -3286,7 +3286,7 @@ int RaceMode::InGameMenu(int reset)
     smallText->scaleX = DAT_0056aea8 * 2.0f;
     smallText->SetColorObj(Color(DAT_00508bfc));
     smallText->scaleY = DAT_0056aeac * 2.0f;
-    smallText->Print(DAT_0056b0ac, DAT_0056aea8 * 54.0f, DAT_0056aeac * 142.0f, FUN_00405380(0xae), 0, 1.0f, 1.0f);
+    smallText->Print(DAT_0056b0ac, DAT_0056aea8 * 54.0f, DAT_0056aeac * 142.0f, GetText(0xae), 0, 1.0f, 1.0f);
     smallText->SetScale(DAT_0056aea8, DAT_0056aeac);
     int showRestart = 1;
     if (DAT_00501454 || DAT_00501472) {
@@ -3384,25 +3384,25 @@ menu:
                 big->color = color.value;
                 switch (i) {
                 case 0:
-            { const float x = DAT_0056b0ac->GetWidth() * 0.5f - big->GetWidth(FUN_00405380(0x17), 0) * 0.5f;
- big->Print(DAT_0056b0ac, x, y, FUN_00405380(0x17), 0, 1.0f, 1.0f); }
+            { const float x = DAT_0056b0ac->GetWidth() * 0.5f - big->GetWidth(GetText(0x17), 0) * 0.5f;
+ big->Print(DAT_0056b0ac, x, y, GetText(0x17), 0, 1.0f, 1.0f); }
                     break;
                 case 1:
-            { const float x = DAT_0056b0ac->GetWidth() * 0.5f - big->GetWidth(FUN_00405380(0x2c), 0) * 0.5f;
- big->Print(DAT_0056b0ac, x, y, FUN_00405380(0x2c), 0, 1.0f, 1.0f); }
+            { const float x = DAT_0056b0ac->GetWidth() * 0.5f - big->GetWidth(GetText(0x2c), 0) * 0.5f;
+ big->Print(DAT_0056b0ac, x, y, GetText(0x2c), 0, 1.0f, 1.0f); }
                     break;
                 case 2:
                     if (DAT_00501464 != 1 && DAT_00501464 != 0) {
-                        { const float x = DAT_0056b0ac->GetWidth() * 0.5f - big->GetWidth(FUN_00405380(0x153), 0) * 0.5f;
- big->Print(DAT_0056b0ac, x, y, FUN_00405380(0x153), 0, 1.0f, 1.0f); }
+                        { const float x = DAT_0056b0ac->GetWidth() * 0.5f - big->GetWidth(GetText(0x153), 0) * 0.5f;
+ big->Print(DAT_0056b0ac, x, y, GetText(0x153), 0, 1.0f, 1.0f); }
                     } else {
-                        { const float x = DAT_0056b0ac->GetWidth() * 0.5f - big->GetWidth(FUN_00405380(0x154), 0) * 0.5f;
- big->Print(DAT_0056b0ac, x, y, FUN_00405380(0x154), 0, 1.0f, 1.0f); }
+                        { const float x = DAT_0056b0ac->GetWidth() * 0.5f - big->GetWidth(GetText(0x154), 0) * 0.5f;
+ big->Print(DAT_0056b0ac, x, y, GetText(0x154), 0, 1.0f, 1.0f); }
                     }
                     break;
                 case 3:
-            { const float x = DAT_0056b0ac->GetWidth() * 0.5f - big->GetWidth(FUN_00405380(0x1e), 0) * 0.5f;
- big->Print(DAT_0056b0ac, x, y, FUN_00405380(0x1e), 0, 1.0f, 1.0f); }
+            { const float x = DAT_0056b0ac->GetWidth() * 0.5f - big->GetWidth(GetText(0x1e), 0) * 0.5f;
+ big->Print(DAT_0056b0ac, x, y, GetText(0x1e), 0, 1.0f, 1.0f); }
                     break;
                 }
                 y += step;
@@ -3418,7 +3418,7 @@ subMenu:
     }
 done:
     if (unk240) {
-        int answer = DAT_0056b0c8->FUN_00437220(0);
+        int answer = DAT_0056b0c8->ConfirmDialog(0);
         if (answer > -1) {
             unk240 = 0;
             if (answer == 0) {
@@ -3519,14 +3519,14 @@ int RaceMode::PointsScreen(int award)
     text->SetScale(sx, sy);
     static Vec2 title;                    // original: function-local static with an empty ctor/dtor
     title.y = 27.0f;
-    title.x = DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(FUN_00405380(0x10c), 0) * 0.5f;
-    text->Print(DAT_0056b0ac, title.x, title.y * sy, FUN_00405380(0x10c), 0, 1.0f, 1.0f);
+    title.x = DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(GetText(0x10c), 0) * 0.5f;
+    text->Print(DAT_0056b0ac, title.x, title.y * sy, GetText(0x10c), 0, 1.0f, 1.0f);
     float sxs = sx * 0.85f;
     text->SetScale(sxs, sy * 0.85f);
     float yHead = sy * 76.0f;
-    text->Print(DAT_0056b0ac, sx * 184.0f, yHead, FUN_00405380(0x95), 0, 1.0f, 1.0f);
-    text->Print(DAT_0056b0ac, sx * 510.0f, yHead, FUN_00405380(0x61), 0, 1.0f, 1.0f);
-    text->Print(DAT_0056b0ac, sx * 794.0f, yHead, FUN_00405380(0x10d), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, sx * 184.0f, yHead, GetText(0x95), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, sx * 510.0f, yHead, GetText(0x61), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, sx * 794.0f, yHead, GetText(0x10d), 0, 1.0f, 1.0f);
     float y = sy * 116.0f;
     float xRank = sx * 184.0f;
     float xName = sx * 234.0f;
@@ -3546,7 +3546,7 @@ int RaceMode::PointsScreen(int award)
             row++;
             _itoa(row, rank, 10);
             text->Print(DAT_0056b0ac, xRank - text->GetWidth(rank, 0), y, rank, 0, 1.0f, 1.0f);
-            text->Print(DAT_0056b0ac, xCar, y, FUN_00405380((*pp)->unk2c + 0x138), 0, 1.0f, 1.0f);
+            text->Print(DAT_0056b0ac, xCar, y, GetText((*pp)->unk2c + 0x138), 0, 1.0f, 1.0f);
             text->Print(DAT_0056b0ac, xPoints, y, points, 0, 1.0f, 1.0f);
             text->scaleX = 1.0f;
             float scale = room / text->GetWidth((*pp)->name, 0);
@@ -3573,8 +3573,8 @@ int RaceMode::PointsScreen(int award)
         DAT_0056b0bc->ClearKeys();
     }
     text->SetScale(sx, sy);
-    text->Print(DAT_0056b0ac, DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(FUN_00405380(0x117), 0) * 0.5f, sy * 710.0f,
-                FUN_00405380(0x117), 0, 1.0f, 1.0f);
+    text->Print(DAT_0056b0ac, DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(GetText(0x117), 0) * 0.5f, sy * 710.0f,
+                GetText(0x117), 0, 1.0f, 1.0f);
     return result;
 }
 
@@ -3714,8 +3714,8 @@ int RaceMode::ReplayBar(int reset)
 
 // Centred text line used by FUN_0048c7e0.
 #define CENTER_TEXT(index, y) \
-    text->Print(DAT_0056b0ac, DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(FUN_00405380(index), 0) * 0.5f, y, \
-                FUN_00405380(index), 0, 1.0f, 1.0f)
+    text->Print(DAT_0056b0ac, DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(GetText(index), 0) * 0.5f, y, \
+                GetText(index), 0, 1.0f, 1.0f)
 
 // FUNCTION: RALLYTROPHY 0x48c7e0
 // Help screen of the replay/race menu: a title, then lines chosen by `flags` (1/2/4/8 = one of four texts,

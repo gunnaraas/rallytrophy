@@ -472,14 +472,14 @@ void ServiceMenu::Init(int rallyNo, int stageNo, int count)
     std::string full(path);
     full += "/data/info.ini";
     config.Load(full.c_str(), true, false, 0);
-    rallyName = FUN_00405380(0xb5 + rallyNo);
+    rallyName = GetText(0xb5 + rallyNo);
     config.GetInt("NumberOfStages");
     config.GetInt("NumberOfExpertStages");
     config.GetInt("NumberOfArcadeStages");
     int firstArcade = config.GetInt("FirstArcadeStage") - 1;
     for (int i = 0; i < count; i++) {
         int n = stageNo + 1 + i;
-        stageNames[i] = FUN_00405380((rallyNo * 5 + 0x5f) * 2 + n);
+        stageNames[i] = GetText((rallyNo * 5 + 0x5f) * 2 + n);
         std::string section("Stage");
         if (DAT_00501458) {
             n -= firstArcade;
@@ -492,7 +492,7 @@ void ServiceMenu::Init(int rallyNo, int stageNo, int count)
         _itoa(stageNo + 1 + i, b3, 10);
         section += b3;
         std::string key;
-        stageCaptions[i] = FUN_00405380(0x1b);
+        stageCaptions[i] = GetText(0x1b);
         stageCaptions[i] += ' ';
         stageCaptions[i] += b2;
         key = section + "Length";
@@ -512,9 +512,9 @@ void ServiceMenu::Init(int rallyNo, int stageNo, int count)
         text[2] = "0123456789"[tenth];
         stageLengths[i] = text;
         if (DAT_00501300[0]) {
-            stageLengths[i] += FUN_00405380(0xf);
+            stageLengths[i] += GetText(0xf);
         } else {
-            stageLengths[i] += FUN_00405380(0xe);
+            stageLengths[i] += GetText(0xe);
         }
         key = section + "Time";
         int t = config.GetInt(key.c_str());
@@ -534,7 +534,7 @@ void ServiceMenu::Init(int rallyNo, int stageNo, int count)
             _itoa(amount1, b2, 10);
             ((C_Str*)&stageSurfaces[i])->AssignInline(b2);
             stageSurfaces[i] += "% ";
-            stageSurfaces[i] += FUN_00405380(type + 0xf1);
+            stageSurfaces[i] += GetText(type + 0xf1);
             stageSurfaces[i] += "\n";
         }
         key = section + "Surface2Type";
@@ -545,7 +545,7 @@ void ServiceMenu::Init(int rallyNo, int stageNo, int count)
             _itoa(amount2, b2, 10);
             stageSurfaces[i] += b2;
             stageSurfaces[i] += "% ";
-            stageSurfaces[i] += FUN_00405380(type + 0xf1);
+            stageSurfaces[i] += GetText(type + 0xf1);
         }
     }
 }
@@ -679,7 +679,7 @@ int ServiceMenu::Frame()
     BuildRects();
     int first = 1;
     int wait = 0;
-    while (FUN_004b69f0(wait) && !done && !picked) {
+    while (PumpMessages(wait) && !done && !picked) {
         int hit;
         if (DAT_00501454) {
             DAT_00501450->ServiceNetwork();
@@ -1069,16 +1069,16 @@ void ServiceMenu::DrawInfo()
         text->Print(DAT_0056b0ac, x, y, stageLengths[sel].c_str(), 0, 1.0f, 1.0f);
         y = DAT_0056aeac * 550.0f;
         x = DAT_0056aea8 * 608.0f;
-        text->Print(DAT_0056b0ac, x, y, FUN_00405380(0xfe), 0, 1.0f, 1.0f);
-        x = DAT_0056aea8 * 999.0f - text->GetWidth(FUN_00405380(0xf9), 0);
-        text->Print(DAT_0056b0ac, x, y, FUN_00405380(0xf9), 0, 1.0f, 1.0f);
+        text->Print(DAT_0056b0ac, x, y, GetText(0xfe), 0, 1.0f, 1.0f);
+        x = DAT_0056aea8 * 999.0f - text->GetWidth(GetText(0xf9), 0);
+        text->Print(DAT_0056b0ac, x, y, GetText(0xf9), 0, 1.0f, 1.0f);
         y = DAT_0056aeac * 200.0f;
         text = *(TextRenderer**)((BYTE*)m_game + 0x1390bc);
         x = DAT_0056aea8 * 601.0f;
         text->color = 0xff000000;
-        text->Print(DAT_0056b0ac, x, y, FUN_00405380(0x72), 0, 1.0f, 1.0f);
+        text->Print(DAT_0056b0ac, x, y, GetText(0x72), 0, 1.0f, 1.0f);
         x = DAT_0056aea8 * 806.0f;
-        text->Print(DAT_0056b0ac, x, y, FUN_00405380(0xfa), 0, 1.0f, 1.0f);
+        text->Print(DAT_0056b0ac, x, y, GetText(0xfa), 0, 1.0f, 1.0f);
         y = DAT_0056aeac * 580.0f;
         x = DAT_0056aea8 * 613.0f;
         text->Print(DAT_0056b0ac, x, y, stageSurfaces[sel].c_str(), 0, 1.0f, 1.0f);
@@ -1088,7 +1088,7 @@ void ServiceMenu::DrawInfo()
         int rally1 = rally + 1;
         y = DAT_0056aeac * 620.0f;
         int stage1 = stage + sel + 1;
-        text->Print(DAT_0056b0ac, x, y, FUN_00405380(0xff), 0, 1.0f, 1.0f);
+        text->Print(DAT_0056b0ac, x, y, GetText(0xff), 0, 1.0f, 1.0f);
         y = DAT_0056aeac * 15.0f + y;
         
         x = DAT_0056aea8 * 32.0f + x;
@@ -1096,13 +1096,13 @@ void ServiceMenu::DrawInfo()
         y = DAT_0056aeac * 15.0f + y;
         text->Print(DAT_0056b0ac, x, y, ((SMF_Rally*)((BYTE*)DAT_0056b0c8 + 0x39a4))[rally1].c[stage1].c_str(), 0, 1.0f, 1.0f);
         y = DAT_0056aeac * 15.0f + y;
-        text->Print(DAT_0056b0ac, x, y, FUN_00405380(0x138 + *((BYTE*)DAT_0056b0c8 + rally1 * 1512 + stage1 + 0x3bf3)),
+        text->Print(DAT_0056b0ac, x, y, GetText(0x138 + *((BYTE*)DAT_0056b0c8 + rally1 * 1512 + stage1 + 0x3bf3)),
                     0, 1.0f, 1.0f);
         std::string& extra = ((SMF_Rally*)((BYTE*)DAT_0056b0c8 + 0x39a4))[rally1].b[stage1];
         if (extra.size() > 0) {
             y = DAT_0056aeac * 30.0f + y;
             x = x - DAT_0056aea8 * 32.0f;
-            text->Print(DAT_0056b0ac, x, y, FUN_00405380(0x100), 0, 1.0f, 1.0f);
+            text->Print(DAT_0056b0ac, x, y, GetText(0x100), 0, 1.0f, 1.0f);
             y = DAT_0056aeac * 15.0f + y;
             x = DAT_0056aea8 * 32.0f + x;
             text->Print(DAT_0056b0ac, x, y, extra.c_str(), 0, 1.0f, 1.0f);
@@ -1168,7 +1168,7 @@ void ServiceMenu::DrawTune()
             bool selected = unk28 == i;
             color.value = selected ? DAT_00508c0c : DAT_00508c04;
             lil->color = color.value;
-            lil->Print(DAT_0056b0ac, x, y, FUN_00405380(G_names[i]), 0, 1.0f, 1.0f);
+            lil->Print(DAT_0056b0ac, x, y, GetText(G_names[i]), 0, 1.0f, 1.0f);
             y = DAT_0056aeac * 42.0f + y;
         }
         DAT_0056b0ac->vf35(&damageIcons);
@@ -1249,13 +1249,13 @@ void ServiceMenu::DrawTune()
         if (unk28 == 0) {
             for (i = 0; i < 5; i++) {
                 x = ((float)i * 80.0f + 641.0f) * DAT_0056aea8;
-                const char* text = FUN_00405380(G_values[i]);
+                const char* text = GetText(G_values[i]);
                 float half = bigText->GetWidth(text, 0) * 0.5f;
                 bigText->Print(DAT_0056b0ac, x - half, y, text, 0, 1.0f, 1.0f);
             }
         } else {
-            const char* left = FUN_00405380(G_left[unk28]);
-            const char* right = FUN_00405380(G_right[unk28]);
+            const char* left = GetText(G_left[unk28]);
+            const char* right = GetText(G_right[unk28]);
             bigText->Print(DAT_0056b0ac, DAT_0056aea8 * 617.0f, y, left, 0, 1.0f, 1.0f);
             x = DAT_0056aea8 * 985.0f - bigText->GetWidth(right, 0);
             bigText->Print(DAT_0056b0ac, x, y, right, 0, 1.0f, 1.0f);
@@ -1265,9 +1265,9 @@ void ServiceMenu::DrawTune()
         lil->SetColorObj(Color(DAT_00508c04));
         x = DAT_0056aea8 * 804.0f;
         y = DAT_0056aeac * 192.0f;
-        lil->Print(DAT_0056b0ac, x, y, FUN_00405380(0x73), 0, 1.0f, 1.0f);
+        lil->Print(DAT_0056b0ac, x, y, GetText(0x73), 0, 1.0f, 1.0f);
         x = DAT_0056aea8 * 604.0f;
-        lil->Print(DAT_0056b0ac, x, y, FUN_00405380(0x77), 0, 1.0f, 1.0f);
+        lil->Print(DAT_0056b0ac, x, y, GetText(0x77), 0, 1.0f, 1.0f);
         lil->SetColorObj(Color(DAT_00508c04));
         int cost = tuneTime[row];
         lil->scaleX = DAT_0056aea8 * 1.5f;
@@ -1295,19 +1295,19 @@ void ServiceMenu::DrawTune()
         bigText->wrapWidth = DAT_0056aea8 * 387.0f;
         switch (row) {
         case 0:
-            bigText->Print(DAT_0056b0ac, x, y, FUN_00405380(393), 0, 1.0f, 1.0f);
+            bigText->Print(DAT_0056b0ac, x, y, GetText(393), 0, 1.0f, 1.0f);
             break;
         case 1:
-            bigText->Print(DAT_0056b0ac, x, y, FUN_00405380(390), 0, 1.0f, 1.0f);
+            bigText->Print(DAT_0056b0ac, x, y, GetText(390), 0, 1.0f, 1.0f);
             break;
         case 2:
-            bigText->Print(DAT_0056b0ac, x, y, FUN_00405380(396), 0, 1.0f, 1.0f);
+            bigText->Print(DAT_0056b0ac, x, y, GetText(396), 0, 1.0f, 1.0f);
             break;
         case 3:
-            bigText->Print(DAT_0056b0ac, x, y, FUN_00405380(400), 0, 1.0f, 1.0f);
+            bigText->Print(DAT_0056b0ac, x, y, GetText(400), 0, 1.0f, 1.0f);
             break;
         case 4:
-            bigText->Print(DAT_0056b0ac, x, y, FUN_00405380(404), 0, 1.0f, 1.0f);
+            bigText->Print(DAT_0056b0ac, x, y, GetText(404), 0, 1.0f, 1.0f);
             break;
         }
         bigText->wrap = 0;
@@ -1348,7 +1348,7 @@ void ServiceMenu::DrawRepair()
             bool selected = (unk2c == i);
             col.value = selected ? DAT_00508c0c : DAT_00508c04;
             text->color = col.value;
-            text->Print(DAT_0056b0ac, x, y, FUN_00405380(SMH_PartText[i]), 0, 1.0f, 1.0f);
+            text->Print(DAT_0056b0ac, x, y, GetText(SMH_PartText[i]), 0, 1.0f, 1.0f);
             y = DAT_0056aeac * 42.0f + y;
         }
         DAT_0056b0ac->vf35(&damageIcons);
@@ -1422,16 +1422,16 @@ void ServiceMenu::DrawRepair()
         text2->Print(DAT_0056b0ac, x, y, "0%", 0, 1.0f, 1.0f);
         x = DAT_0056aea8 * 995.0f - text2->GetWidth("100%", 0);
         text2->Print(DAT_0056b0ac, x, y, "100%", 0, 1.0f, 1.0f);
-        x = DAT_0056aea8 * 801.0f - text2->GetWidth(FUN_00405380(0x74), 0) * 0.5f;
-        text2->Print(DAT_0056b0ac, x, y, FUN_00405380(0x74), 0, 1.0f, 1.0f);
+        x = DAT_0056aea8 * 801.0f - text2->GetWidth(GetText(0x74), 0) * 0.5f;
+        text2->Print(DAT_0056b0ac, x, y, GetText(0x74), 0, 1.0f, 1.0f);
         text->scaleX = DAT_0056aea8 * 0.75f;
         text->scaleY = DAT_0056aeac * 0.75f;
         x = DAT_0056aea8 * 804.0f;
         y = DAT_0056aeac * 192.0f;
         text->SetColorObj(Color(DAT_00508c04));
-        text->Print(DAT_0056b0ac, x, y, FUN_00405380(0x73), 0, 1.0f, 1.0f);
+        text->Print(DAT_0056b0ac, x, y, GetText(0x73), 0, 1.0f, 1.0f);
         x = DAT_0056aea8 * 604.0f;
-        text->Print(DAT_0056b0ac, x, y, FUN_00405380(0x76), 0, 1.0f, 1.0f);
+        text->Print(DAT_0056b0ac, x, y, GetText(0x76), 0, 1.0f, 1.0f);
         text->scaleX = DAT_0056aea8 * 1.5f;
         text->scaleY = DAT_0056aeac * 1.5f;
         text->SetColorObj(Color(DAT_00508c04));
@@ -1576,13 +1576,13 @@ void ServiceMenu::Slot3(int skipPresent)
         text->scaleX = DAT_0056aea8 * 2.0f;
         text->SetColorObj(Color(DAT_00508bfc));
         text->scaleY = DAT_0056aeac * 2.0f;
-        text->Print(DAT_0056b0ac, SMI_TITLEX * DAT_0056aea8, SMI_TITLEY * DAT_0056aeac, FUN_00405380(0x75), 0, 1.0f,
+        text->Print(DAT_0056b0ac, SMI_TITLEX * DAT_0056aea8, SMI_TITLEY * DAT_0056aeac, GetText(0x75), 0, 1.0f,
                     1.0f);
         text->scaleX = DAT_0056aea8 * 3.0f;
         text->SetColorObj(Color(DAT_00508bfc));
         text->scaleY = DAT_0056aeac * 3.0f;
-        float x = DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(FUN_00405380(rally + 0xb5), 0) * 0.5f;
-        text->Print(DAT_0056b0ac, x, SMI_RALLYY * DAT_0056aeac, FUN_00405380(rally + 0xb5), 0, 1.0f, 1.0f);
+        float x = DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(GetText(rally + 0xb5), 0) * 0.5f;
+        text->Print(DAT_0056b0ac, x, SMI_RALLYY * DAT_0056aeac, GetText(rally + 0xb5), 0, 1.0f, 1.0f);
         text->SetScale(DAT_0056aea8, DAT_0056aeac);
         x = DAT_0056aea8 * 54.0f;
         float y = DAT_0056aeac * 262.0f;
@@ -1609,7 +1609,7 @@ void ServiceMenu::Slot3(int skipPresent)
             bool selected = m_selected == i;
             col.value = selected ? DAT_00508c0c : DAT_00508c04;
             text->color = col.value;
-            text->Print(DAT_0056b0ac, x, y, FUN_00405380(DAT_004f9ca8[i]), 0, 1.0f, 1.0f);
+            text->Print(DAT_0056b0ac, x, y, GetText(DAT_004f9ca8[i]), 0, 1.0f, 1.0f);
             y = DAT_0056aeac * 42.0f + y;
         }
         switch (m_selected) {
@@ -1632,7 +1632,7 @@ void ServiceMenu::Slot3(int skipPresent)
         if (DAT_00501334 > 1) {
             text->SetScale(DAT_0056aea8 * 0.75f, DAT_0056aeac * 0.75f);
             text->color = 0x99000000;
-            text->Printf(DAT_0056b0ac, DAT_0056aea8 * 58.0f, DAT_0056aeac * 184.0f, "%s %i: %s", FUN_00405380(0x94),
+            text->Printf(DAT_0056b0ac, DAT_0056aea8 * 58.0f, DAT_0056aeac * 184.0f, "%s %i: %s", GetText(0x94),
                          unk30 + 1, DAT_00501338[unk30].text);
             text->SetScale(DAT_0056aea8, DAT_0056aeac);
         }

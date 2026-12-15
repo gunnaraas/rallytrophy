@@ -1021,7 +1021,7 @@ void T_56b0b0::LoadSpeech(int index)
     if (!m_disabled) {
         char* name = DAT_00500328[index];
         int length = strlen(name);
-        const char* language = FUN_00405360(FUN_00405390());
+        const char* language = GetLanguageInitials(GetLanguage());
         name[length - 7] = language[0];
         name[length - 6] = language[1];
         name[length - 5] = language[2];

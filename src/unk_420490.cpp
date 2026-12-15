@@ -10,7 +10,7 @@
 
 extern float DAT_004e1348;
 extern DWORD DAT_0050892c;
-extern int __cdecl FUN_004c0d01(void (__cdecl *callback)(void));
+extern int __cdecl atexit(void (__cdecl *callback)(void));
 
 // FUNCTION: RALLYTROPHY 0x420490
 void ScaleBody::SetScale(DWORD x, DWORD y, DWORD z)
@@ -91,7 +91,7 @@ void __cdecl Fun_004205d0();                // 0x4205d0: module static destructo
 // FUNCTION: RALLYTROPHY 0x4205c0
 void Fun_004205c0()
 {
-    FUN_004c0d01(Fun_004205d0);
+    atexit(Fun_004205d0);
 }
 
 // FUNCTION: RALLYTROPHY 0x4242f0
@@ -245,7 +245,7 @@ void StageScreen::Start(DWORD mask, int a, int b)
     Layout();
 }
 
-extern const char* __cdecl FUN_00405380(int id);              // string-table lookup
+extern const char* __cdecl GetText(int id);              // string-table lookup
 extern char* __cdecl FUN_004c1902(int v, char* buf, int radix); // _itoa
 extern const char* PTR_DAT_004f6078[];
 
@@ -393,19 +393,19 @@ void StageScreen::LoadCars()
             S(s2) = buf;
             FUN_004c1902(ini.Find("EngineCyl"), buf, 10);
             S(s3) = buf;
-            S(s3) += FUN_00405380(0x6f);
+            S(s3) += GetText(0x6f);
             S(s3) += " ";
             FUN_004c1902(ini.Find("EngineCC"), buf, 10);
             S(s3) += buf;
-            S(s3) += FUN_00405380(0x70);
+            S(s3) += GetText(0x70);
             FUN_004c1902(ini.Find("Power"), buf, 10);
             S(s4) = buf;
             S(s4) += " ";
-            S(s4) += FUN_00405380(0x14);
+            S(s4) += GetText(0x14);
             if (ini.Find("Transmission") == 0) {
-                S(s5) = FUN_00405380(0x6d);
+                S(s5) = GetText(0x6d);
             } else {
-                S(s5) = FUN_00405380(0x6e);
+                S(s5) = GetText(0x6e);
             }
             FUN_004c1902(ini.Find("Length"), buf, 10);
             S(a) = buf;
@@ -508,8 +508,8 @@ void StageScreen::RefreshUnits()
         if (DAT_00501300[0] != 0) v = (int)((float)v * K);    \
         FUN_004c1902(v, buf, 10);                             \
         SetText(S(field), buf);                               \
-        if (DAT_00501300[0] != 0) { AddText(S(field), " "); AddText(S(field), FUN_00405380(imperial)); } \
-        else AddText(S(field), FUN_00405380(metric)); }
+        if (DAT_00501300[0] != 0) { AddText(S(field), " "); AddText(S(field), GetText(imperial)); } \
+        else AddText(S(field), GetText(metric)); }
         UNIT(a, "Length", 0x12, 0x13, 0.0393701f)
         UNIT(b, "Width", 0x12, 0x13, 0.0393701f)
         UNIT(c, "Height", 0x12, 0x13, 0.0393701f)
@@ -562,7 +562,7 @@ int StageScreen::Layout()
     int avail0 = Fun_004242a0(list[unk124[0]].car);
     int avail = list[unk124[0]].flag;
     RenderDevice* wait = 0;
-    while (FUN_004b69f0((int)wait) && !exitFlag && !done) {
+    while (PumpMessages((int)wait) && !exitFlag && !done) {
         if (unk248) {
             ((NetRace*)unk248)->ServiceNetwork();
         }
@@ -688,7 +688,7 @@ int StageScreen::Layout()
             text->scaleX = DAT_0056aea8 + DAT_0056aea8;
             text->SetColorObj(Color(DAT_00508bfc));
             text->scaleY = DAT_0056aeac + DAT_0056aeac;
-            text->Print(DAT_0056b0ac, KTitleX * DAT_0056aea8, KTitleY * DAT_0056aeac, FUN_00405380(0x65), 0, 1.0f, 1.0f);
+            text->Print(DAT_0056b0ac, KTitleX * DAT_0056aea8, KTitleY * DAT_0056aeac, GetText(0x65), 0, 1.0f, 1.0f);
             StageEntry* entry = &entries[list[unk124[0]].car];
             text->SetScale(DAT_0056aea8, DAT_0056aeac);
             DrawPhoto(entry, avail);
@@ -767,8 +767,8 @@ int StageScreen::Layout()
             }
             if (avail0) {
                 text->SetColor(0xff740000);
-                text->Print(DAT_0056b0ac, 760.0f * sx - text->GetWidth(FUN_00405380(0x71), 0) * 0.5f, 633.0f * sy,
-                            FUN_00405380(0x71), 0, 1.0f, 1.0f);
+                text->Print(DAT_0056b0ac, 760.0f * sx - text->GetWidth(GetText(0x71), 0) * 0.5f, 633.0f * sy,
+                            GetText(0x71), 0, 1.0f, 1.0f);
             }
             y = K450 * sy;
             text->scaleX = ia;
@@ -802,12 +802,12 @@ int StageScreen::Layout()
             if (DAT_00501334 > 1) {
                 text->SetScale(DAT_0056aea8 * 0.75f, DAT_0056aeac * 0.75f);
                 text->SetColorObj(Color(0x99000000));
-                text->Printf(DAT_0056b0ac, DAT_0056aea8 * 58.0f, DAT_0056aeac * 184.0f, "%s %i: %s", FUN_00405380(0x94),
+                text->Printf(DAT_0056b0ac, DAT_0056aea8 * 58.0f, DAT_0056aeac * 184.0f, "%s %i: %s", GetText(0x94),
                              unk238 + 1, (char*)DAT_00501300 + 0x38 + unk238 * 30);
                 text->SetScale(DAT_0056aea8, DAT_0056aeac);
             }
-            ((MenuGame*)DAT_0056b0c8)->FUN_00435b60(1, 2, 0, 0, 1, -1.0f);
-            ((MenuGame*)DAT_0056b0c8)->FUN_00435b60(4, 1, 0, 1, 1, -1.0f);
+            ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, 2, 0, 0, 1, -1.0f);
+            ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(4, 1, 0, 1, 1, -1.0f);
             DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
             DAT_0056b0ac->EndScene();
             DAT_0056b0ac->Present();

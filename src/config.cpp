@@ -13,7 +13,7 @@ static int DAT_00507e80;          /* length of the current statement */
 
 // FUNCTION: RALLYTROPHY 0x4053e0
 // Word separators of the text format.
-int FUN_004053e0(char c)
+int IsSeparator(char c)
 {
     if (c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == ',' || c == '{' || c == '}') {
         return 1;
@@ -23,7 +23,7 @@ int FUN_004053e0(char c)
 
 // FUNCTION: RALLYTROPHY 0x405410
 // Skips the rest of the line (comments).
-void FUN_00405410(void)
+void SkipComment(void)
 {
     char c = 0;
     while (DAT_00508284 < DAT_00508288) {
@@ -36,7 +36,7 @@ void FUN_00405410(void)
 
 // FUNCTION: RALLYTROPHY 0x405440
 // Reads the next ';'-terminated statement into DAT_00507e84; returns its length.
-int FUN_00405440(void)
+int ReadStatement(void)
 {
     DAT_00507e7c = 0;
     int started = 0;
@@ -50,12 +50,12 @@ int FUN_00405440(void)
         } else if (c != '#') {
             if (started) {
                 DAT_00507e84[length++] = c;
-            } else if (!FUN_004053e0(c)) {
+            } else if (!IsSeparator(c)) {
                 started = 1;
                 DAT_00507e84[length++] = c;
             }
         } else {
-            FUN_00405410();
+            SkipComment();
             if (started) {
                 goto done;
             }
@@ -74,7 +74,7 @@ done:
 // Keep `i` read from the global before the test (edi pushed before the jl); assigning i = pos first merges i and pos.
 // Copies the next word of the current statement into `word`; returns its length.
 // History: analysis/history/language.md
-int __cdecl FUN_004054f0(char* word)
+int __cdecl ReadWord(char* word)
 {
     int length = 0;
     int started = 0;
@@ -88,7 +88,7 @@ int __cdecl FUN_004054f0(char* word)
     while (*p) {
         c = *p;
         i++;
-        if (!FUN_004053e0(c)) {
+        if (!IsSeparator(c)) {
             word[length++] = c;
             started = 1;
         } else if (started) {
@@ -189,7 +189,7 @@ typedef void Generated_405aa0();
 void Config::ParseInt(ConfigIntEntry* entry)
 {
     char word[256];
-    if (!FUN_004054f0(word)) {
+    if (!ReadWord(word)) {
         throw file_error(m_filename, "missing integer value\n");
     }
     entry->m_value = atoi(word);
@@ -200,7 +200,7 @@ void Config::ParseInt(ConfigIntEntry* entry)
 void Config::ParseFloat(ConfigFloatEntry* entry)
 {
     char word[256];
-    if (!FUN_004054f0(word)) {
+    if (!ReadWord(word)) {
         throw file_error(m_filename, "missing float value\n");
     }
     entry->m_value = (float)atof(word);
@@ -210,11 +210,11 @@ void Config::ParseFloat(ConfigFloatEntry* entry)
 void Config::ParseVector2(ConfigVector2Entry* entry)
 {
     char word[256];
-    if (!FUN_004054f0(word)) {
+    if (!ReadWord(word)) {
         throw file_error(m_filename, "missing Vector2 value\n");
     }
     entry->m_value.values[0] = (float)atof(word);
-    if (!FUN_004054f0(word)) {
+    if (!ReadWord(word)) {
         throw file_error(m_filename, "missing Vector2 value\n");
     }
     entry->m_value.values[1] = (float)atof(word);
@@ -224,15 +224,15 @@ void Config::ParseVector2(ConfigVector2Entry* entry)
 void Config::ParseVector3(ConfigVector3Entry* entry)
 {
     char word[256];
-    if (!FUN_004054f0(word)) {
+    if (!ReadWord(word)) {
         throw file_error(m_filename, "missing Vector3 value\n");
     }
     entry->m_value.values[0] = (float)atof(word);
-    if (!FUN_004054f0(word)) {
+    if (!ReadWord(word)) {
         throw file_error(m_filename, "missing Vector3 value\n");
     }
     entry->m_value.values[1] = (float)atof(word);
-    if (!FUN_004054f0(word)) {
+    if (!ReadWord(word)) {
         throw file_error(m_filename, "missing Vector3 value\n");
     }
     entry->m_value.values[2] = (float)atof(word);
@@ -242,19 +242,19 @@ void Config::ParseVector3(ConfigVector3Entry* entry)
 void Config::ParseVector4(ConfigVector4Entry* entry)
 {
     char word[256];
-    if (!FUN_004054f0(word)) {
+    if (!ReadWord(word)) {
         throw file_error(m_filename, "missing Vector4 value\n");
     }
     entry->m_value.values[0] = (float)atof(word);
-    if (!FUN_004054f0(word)) {
+    if (!ReadWord(word)) {
         throw file_error(m_filename, "missing Vector4 value\n");
     }
     entry->m_value.values[1] = (float)atof(word);
-    if (!FUN_004054f0(word)) {
+    if (!ReadWord(word)) {
         throw file_error(m_filename, "missing Vector4 value\n");
     }
     entry->m_value.values[2] = (float)atof(word);
-    if (!FUN_004054f0(word)) {
+    if (!ReadWord(word)) {
         throw file_error(m_filename, "missing Vector4 value\n");
     }
     entry->m_value.values[3] = (float)atof(word);
@@ -288,8 +288,8 @@ int Config::Load(const char* filename, bool requireAll, bool verifyChecksum,
     DAT_00508284 = 0;
     m_filename = filename;
     char word[1024];
-    while (FUN_00405440()) {
-        if (!FUN_004054f0(word)) {
+    while (ReadStatement()) {
+        if (!ReadWord(word)) {
             throw file_error(filename, "missing variable name\n");
         }
         ConfigEntry* entry = Find(word);
@@ -300,7 +300,7 @@ int Config::Load(const char* filename, bool requireAll, bool verifyChecksum,
             message += "'\n";
             throw file_error(filename, message);
         }
-        if (!FUN_004054f0(word) || strcmp(word, "=")) {
+        if (!ReadWord(word) || strcmp(word, "=")) {
             throw file_error(filename, "missing '='\n");
         }
         switch (entry->m_type) {

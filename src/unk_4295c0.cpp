@@ -267,41 +267,41 @@ void MenuScreen2A8::Setup(MenuGame* game)
     }
     float xs = DAT_0056b0ac->GetWidth() * 0.0009765625f;
     float ys = DAT_0056b0ac->GetHeight() * 0.0013020834f;
-    title = FUN_00405380(0x4d);
+    title = GetText(0x4d);
     textScaleX = xs * 32.0f;
     unk40 = -1;
     textScaleY = ys * 16.0f;
-    items[0].text = FUN_00405380(0x4e);
-    items[1].text = FUN_00405380(0x4f);
-    items[7].text = FUN_00405380(0x50);
-    items[6].text = FUN_00405380(0x51);
-    items[5].text = FUN_00405380(0x52);
-    items[2].text = FUN_00405380(0x53);
-    items[3].text = FUN_00405380(0x55);
-    items[4].text = FUN_00405380(0x54);
-    items[8].text = FUN_00405380(0x18);
-    values188[0].text = FUN_00405380(4);
-    values188[1].text = FUN_00405380(5);
-    values188[2].text = FUN_00405380(6);
-    values1f4[0].text = FUN_00405380(4);
-    values1f4[1].text = FUN_00405380(5);
-    values1f4[2].text = FUN_00405380(6);
-    values1f4[3].text = FUN_00405380(8);
-    values284[0].text = FUN_00405380(3);
-    values284[1].text = FUN_00405380(4);
-    values284[2].text = FUN_00405380(5);
-    values284[3].text = FUN_00405380(6);
-    values284[4].text = FUN_00405380(8);
-    onOff[0].text = FUN_00405380(2);
-    onOff[1].text = FUN_00405380(1);
-    values380[0].text = FUN_00405380(4);
-    values380[1].text = FUN_00405380(6);
-    values3c8[0].text = FUN_00405380(2);
-    values3c8[1].text = FUN_00405380(4);
-    values3c8[2].text = FUN_00405380(6);
-    values434[0].text = FUN_00405380(2);
-    values434[1].text = FUN_00405380(0x58);
-    values434[2].text = FUN_00405380(0x5a);
+    items[0].text = GetText(0x4e);
+    items[1].text = GetText(0x4f);
+    items[7].text = GetText(0x50);
+    items[6].text = GetText(0x51);
+    items[5].text = GetText(0x52);
+    items[2].text = GetText(0x53);
+    items[3].text = GetText(0x55);
+    items[4].text = GetText(0x54);
+    items[8].text = GetText(0x18);
+    values188[0].text = GetText(4);
+    values188[1].text = GetText(5);
+    values188[2].text = GetText(6);
+    values1f4[0].text = GetText(4);
+    values1f4[1].text = GetText(5);
+    values1f4[2].text = GetText(6);
+    values1f4[3].text = GetText(8);
+    values284[0].text = GetText(3);
+    values284[1].text = GetText(4);
+    values284[2].text = GetText(5);
+    values284[3].text = GetText(6);
+    values284[4].text = GetText(8);
+    onOff[0].text = GetText(2);
+    onOff[1].text = GetText(1);
+    values380[0].text = GetText(4);
+    values380[1].text = GetText(6);
+    values3c8[0].text = GetText(2);
+    values3c8[1].text = GetText(4);
+    values3c8[2].text = GetText(6);
+    values434[0].text = GetText(2);
+    values434[1].text = GetText(0x58);
+    values434[2].text = GetText(0x5a);
     float y = H3a_firstY * ys;
     float x = H3a_textX * xs;
     float step = H3a_step * ys;
@@ -349,7 +349,7 @@ extern float DAT_005012f8;             // draw distance
 // 2026-12-13 (iteration 138, rung 3b, ~45 compiles, nothing kept): in-function CapsU union with a live-p use after the e4 store: only `*(volatile DWORD*)&p[1]` (168/32) and `*(volatile char*)(p+4)` (168/33) keep the original sequence, both with the extra `mov ecx,[eax+4]`; `if(p[1]==k)` 178, DAT_005012f0=(int)p 164/57, volatile p 173, p reused after a second GetCaps 170; non-volatile uses (`arg=p[0]`, `|(p[1]&0)`, `(void)q`, `arg=(int)p`, second union copy) fold to 159/46. Local-struct accessor (q) with `(w&0xff)>>2&1` 157/53; int m=c&0xff reused (m==k, arg=m, DAT_005012f0=c&0xff) 159-177. No code-free liveness found.
 // 2026-12-13 (iteration 139, rung 3b, ~36 compiles, nothing kept): lever (s) sweep, N=1..12 initialised unused int locals at the top on (A) the committed source 161/38, (B) the CapsU union copy without volatile 159/46, (C) union plus volatile p[1] read 168/32: every N gave byte-identical results to N=0; no local-count reactor in this function.
 // 2026-12-14 (iteration 167, rung 3b, ~0 compiles): read all 10 history lines; the function has no string/UI temporaries, member-order or constructor angles (only the caps byte), so the brief's fresh angles do not apply; stopped early, no new idea beyond the recorded mask/liveness work.
-void MenuScreen2A8::FUN_0042a210(int arg)
+void MenuScreen2A8::ApplyDetailSettings(int arg)
 {
     DAT_005012e4 = ((BYTE)*DAT_0056b0ac->GetCaps() >> 2) & 1; // bit 2: render-to-texture support
     DAT_005012f4 = DAT_00501418[6] == 0;
@@ -381,7 +381,7 @@ int MenuScreen2A8::Run(MenuGame* game, NetRace* net_)
     do {
         r = Frame();
     } while (r != -1);
-    FUN_0042a210(0);
+    ApplyDetailSettings(0);
     return -1;
 }
 
@@ -408,7 +408,7 @@ int MenuScreen2A8::Frame()
     TextRenderer* text = m_game->text;
     int first = 1;
     int wait = 0;
-    while (FUN_004b69f0(wait) && !done && !clicked) {
+    while (PumpMessages(wait) && !done && !clicked) {
         if (net) {
             net->ServiceNetwork();
         }
@@ -567,7 +567,7 @@ int MenuScreen2A8::Frame()
             text->SetColorObj(Color(DAT_00508bfc));
             text->scaleX = DAT_0056aea8 * 2.0f;
             text->scaleY = DAT_0056aeac * 2.0f;
-            text->Print(DAT_0056b0ac, DAT_004e15a8 * DAT_0056aea8, DAT_004e15ac * DAT_0056aeac, FUN_00405380(0x3c), 0, 1.0f, 1.0f);
+            text->Print(DAT_0056b0ac, DAT_004e15a8 * DAT_0056aea8, DAT_004e15ac * DAT_0056aeac, GetText(0x3c), 0, 1.0f, 1.0f);
             text->SetScale(DAT_0056aea8, DAT_0056aeac);
             game->FUN_00435de0(517.0f, 243.0f);
             HudPoint scale = *game->GetScale();
@@ -609,7 +609,7 @@ int MenuScreen2A8::Frame()
                     break;
                 }
             }
-            ((MenuGame*)DAT_0056b0c8)->FUN_00435b60(1, 8, 0, 1, 1, -1.0f);
+            ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, 8, 0, 1, 1, -1.0f);
             DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
             DAT_0056b0ac->EndScene();
             DAT_0056b0ac->Present();

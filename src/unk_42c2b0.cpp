@@ -56,8 +56,8 @@ struct H4a_Str {
         }
     }
 };
-#define H4a_OUT(label, id) ((H4a_Str*)&(label).text)->AssignOut(FUN_00405380(id))
-#define H4a_IN(label, id) ((H4a_Str*)&(label).text)->AssignInline(FUN_00405380(id))
+#define H4a_OUT(label, id) ((H4a_Str*)&(label).text)->AssignOut(GetText(id))
+#define H4a_IN(label, id) ((H4a_Str*)&(label).text)->AssignInline(GetText(id))
 // Layout constants (the original reads each as a separate .rdata object: fld const; fmul scale).
 static float H4a_step = 42.0f;         // 0x4e15cc
 static float H4a_backY = 684.0f;       // 0x4e15d4
@@ -356,7 +356,7 @@ int GameScreen1E9C::Frame()
     TextRenderer* text = m_game->text;
     int first = 1;
     int wait = 0;
-    while (FUN_004b69f0(wait) && !done) {
+    while (PumpMessages(wait) && !done) {
         m_game->Update();
         mouse = *(HudPoint*)&DAT_0057ba00;
         if (first) {
@@ -484,7 +484,7 @@ int GameScreen1E9C::Frame()
             text->SetColorObj(Color(DAT_00508bfc));
             text->scaleX = DAT_0056aea8 * 2.0f;
             text->scaleY = DAT_0056aeac * 2.0f;
-            text->Print(DAT_0056b0ac, H4b_titleX * DAT_0056aea8, H4b_titleY * DAT_0056aeac, FUN_00405380(0x2d), 0,
+            text->Print(DAT_0056b0ac, H4b_titleX * DAT_0056aea8, H4b_titleY * DAT_0056aeac, GetText(0x2d), 0,
                         1.0f, 1.0f);
             text->SetScale(DAT_0056aea8, DAT_0056aeac);
             DrawRanking();
@@ -514,7 +514,7 @@ int GameScreen1E9C::Frame()
                     x = H4b_valueX * s;
                     if (!mode) {
                         if (stage <= 3) {
-                            str.Assign(FUN_00405380(DAT_004f7548[stage - 1]));
+                            str.Assign(GetText(DAT_004f7548[stage - 1]));
                         } else {
                             _itoa(stage - 3, buf, 10);
                             str.Assign(buf);
@@ -529,7 +529,7 @@ int GameScreen1E9C::Frame()
                 case 3:
                     x = H4b_valueX * s;
                     if (!carClass) {
-                        str.Assign(FUN_00405380(0x26));
+                        str.Assign(GetText(0x26));
                     } else {
                         _itoa(carClass, buf, 10);
                         str.Assign(buf);
@@ -685,33 +685,33 @@ void GameScreen1E9C::DrawRanking()
     text->color = color.value;
     float y = DAT_004e161c * DAT_0056aeac;
     float x = DAT_004e15f0 * DAT_0056aea8;
-    text->Printf(DAT_0056b0ac, x, y, FUN_00405380(0x95));
+    text->Printf(DAT_0056b0ac, x, y, GetText(0x95));
     x = H4D_COLCLASS * DAT_0056aea8;
-    text->Printf(DAT_0056b0ac, x, y, FUN_00405380(0x61));
+    text->Printf(DAT_0056b0ac, x, y, GetText(0x61));
     x = H4D_COLTIME * DAT_0056aea8;
     if (mode == 0) {
-        text->Printf(DAT_0056b0ac, x, y, FUN_00405380(0xb2));
+        text->Printf(DAT_0056b0ac, x, y, GetText(0xb2));
     } else {
-        text->Printf(DAT_0056b0ac, x, y, FUN_00405380(0xb3));
+        text->Printf(DAT_0056b0ac, x, y, GetText(0xb3));
     }
     x = H4D_COLDATE * DAT_0056aea8;
-    text->Printf(DAT_0056b0ac, x, y, FUN_00405380(0xb4));
+    text->Printf(DAT_0056b0ac, x, y, GetText(0xb4));
     x = DAT_004e15f8 * DAT_0056aea8;
     y = DAT_004e1620 * DAT_0056aeac;
-    line.Assign(FUN_00405380(0x19));
+    line.Assign(GetText(0x19));
     line.Append(": ");
-    line.Append(FUN_00405380(0xb4 + rally));
+    line.Append(GetText(0xb4 + rally));
     text->Printf(DAT_0056b0ac, x, y, line.c_str());
     x = DAT_004e15f8 * DAT_0056aea8;
     y = DAT_004e1624 * DAT_0056aeac;
-    line.Assign(FUN_00405380(0xf9));
+    line.Assign(GetText(0xf9));
     line.Append(": ");
     if (mode == 0) {
         if (stage > 3) {
-            line.Append(FUN_00405380(0xb1 + rally * 10 + stage));
+            line.Append(GetText(0xb1 + rally * 10 + stage));
         }
     } else {
-        line.Append(FUN_00405380(limitA[rally - 1] + (rally * 5 + 0x5a) * 2 + stage));
+        line.Append(GetText(limitA[rally - 1] + (rally * 5 + 0x5a) * 2 + stage));
     }
     text->Printf(DAT_0056b0ac, x, y, line.c_str());
     int n = carClass;
@@ -746,7 +746,7 @@ void GameScreen1E9C::DrawRanking()
         text->Printf(DAT_0056b0ac, H4D_COLNAME * DAT_0056aea8, y, rec->name);
         text->SetScaleX(DAT_0056aea8);
         x = H4D_COLCLASS * DAT_0056aea8;
-        text->Printf(DAT_0056b0ac, x, y, FUN_00405380(rec->unk1f + 0x138));
+        text->Printf(DAT_0056b0ac, x, y, GetText(rec->unk1f + 0x138));
         x = (H4D_COLTIME + 73.0f) * DAT_0056aea8;
         FormatTime((mode != 1 && stage > 3) ? rec->splits[10] : rec->time, timeBuf);
         text->Printf(DAT_0056b0ac, x - text->GetWidth(timeBuf, 0) * DAT_0056aea8 * 0.5f, y, timeBuf);

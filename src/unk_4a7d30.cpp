@@ -51,9 +51,9 @@ static unsigned short dat_00577bc0;
 // History: analysis/history/winmain.md
 // asm-kept: fstcw/fldcw have no VC6 C form (_controlfp is a CRT call); the original builds the new word in one hand-written block.
 // FUNCTION: RALLYTROPHY 0x4a7d30
-// SYMBOL: ?FUN_004a7d30@@YGGXZ
+// SYMBOL: ?SaveFpuControlWord@@YGGXZ
 // original: FUN_004a7d30
-unsigned short __stdcall FUN_004a7d30(void)
+unsigned short __stdcall SaveFpuControlWord(void)
 {
     unsigned short control;
     unsigned short forced;

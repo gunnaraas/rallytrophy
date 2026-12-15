@@ -144,6 +144,6 @@ public:
     void Concat(const EnvBlock& other);  // 0x4b55e0
 };
 
-Vec3* FUN_004203e0(Vec3* result, const EnvVec& a, const EnvVec& b); // cross product a x b (cdecl; returns its first argument)
+Vec3* CrossProduct(Vec3* result, const EnvVec& a, const EnvVec& b); // cross product a x b (cdecl; returns its first argument)
 
 #endif

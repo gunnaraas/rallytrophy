@@ -13,7 +13,7 @@ public:
     virtual void Setup(MenuGame* game); // 0x4298c0
     virtual void Release();            // 0x43ff80 (folded with the other screens' copies)
     virtual void Slot3(int unused);    // 0x4414c0 (empty, folded)
-    void FUN_0042a210(int arg);        // 0x42a210: apply the detail settings (reached through MenuManager 0x43cb50)
+    void ApplyDetailSettings(int arg);        // 0x42a210: apply the detail settings (reached through MenuManager 0x43cb50)
     int Run(MenuGame* game, NetRace* net); // 0x42a2c0
     int Frame();                       // 0x42a330
     void LoadLayout();                 // 0x42aee0

@@ -31,7 +31,7 @@ void ModelCacheUpload::UploadVertices(int count, unsigned char flags, std::vecto
     if (count > 0) {
         int format = 13;
         if (flags & 2) format = 45;
-        FUN_00402c90("create vb: %i", count);
+        DebugLogStub("create vb: %i", count);
         Bal(1); Bal(1); Bal(1); Bal(1); Bal(1);
         ModelUploadBuffer* buffer = ((ModelUploadDevice*)device)->CreateVertices(format, count, 0, 2);
         if (!buffer) throw std::logic_error(*(std::string*)&AStr("failed to create vertexbuffer"));
@@ -100,7 +100,7 @@ void ModelCacheUpload::UploadVertices(int count, unsigned char flags, std::vecto
 void ModelCacheUpload::UploadIndices(int count, std::vector<Mesh*>* meshList)
 {
     if (count > 0) {
-        FUN_00402c90("create ib: %i", count);
+        DebugLogStub("create ib: %i", count);
         ModelUploadBuffer* buffer = ((ModelUploadDevice*)device)->CreateIndices(count, 0, 2);
         if (!buffer) throw std::logic_error(std::string("failed to create indexbuffer"));
         unsigned char* destination = (unsigned char*)buffer->Lock(0, 0, 0);

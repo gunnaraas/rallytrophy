@@ -193,7 +193,7 @@ int MenuScreen8DC::Frame()
     TextRenderer* text = m_game->text;
     int first = 1;
     int wait = 0;
-    while (FUN_004b69f0(wait) && !done && !clicked) {
+    while (PumpMessages(wait) && !done && !clicked) {
         if (net) {
             net->ServiceNetwork();
         }
@@ -304,7 +304,7 @@ int MenuScreen8DC::Frame()
             text->SetColorObj(Color(DAT_00508bfc));
             text->scaleX = DAT_0056aea8 * 2.0f;
             text->scaleY = DAT_0056aeac * 2.0f;
-            text->Print(DAT_0056b0ac, DAT_004e1504 * DAT_0056aea8, DAT_004e1508 * DAT_0056aeac, FUN_00405380(0x3e), 0, 1.0f, 1.0f);
+            text->Print(DAT_0056b0ac, DAT_004e1504 * DAT_0056aea8, DAT_004e1508 * DAT_0056aeac, GetText(0x3e), 0, 1.0f, 1.0f);
             text->SetScale(DAT_0056aea8, DAT_0056aeac);
             game->FUN_00435de0(517.0f, 243.0f);
             HudPoint scale = *game->GetScale();
@@ -333,7 +333,7 @@ int MenuScreen8DC::Frame()
                     break;
                 }
             }
-            ((MenuGame*)DAT_0056b0c8)->FUN_00435b60(1, 5, 0, 1, 1, -1.0f);
+            ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, 5, 0, 1, 1, -1.0f);
             DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
             DAT_0056b0ac->EndScene();
             DAT_0056b0ac->Present();

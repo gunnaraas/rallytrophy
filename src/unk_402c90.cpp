@@ -27,7 +27,7 @@ static inline unsigned int Hash(unsigned int k)
 #define HASH(k) Hash(k)
 
 // FUNCTION: RALLYTROPHY 0x402c90
-void FUN_00402c90()
+void DebugLogStub()
 {
 }
 
@@ -186,7 +186,7 @@ void __stdcall Noop403130(int, int)
 
 // VC6 std::_Construct helper for pointer elements: copy one pointer when the destination is non-null.
 // FUNCTION: RALLYTROPHY 0x403140
-void __cdecl FUN_00403140(void** dest, void* const* value)
+void __cdecl ConstructPointer(void** dest, void* const* value)
 {
     if (dest) {
         *dest = *value;

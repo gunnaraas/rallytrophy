@@ -13,7 +13,7 @@ extern HudPoint DAT_00579bd0;          // 0x579bd0: shared default point (x at +
 // Returns a copy of the shared default point through a hidden pointer (cdecl). The target also keeps a dead
 // zero store to its first stack slot, which the compiler emits for the by-value return of a HudPoint.
 // Assembly and pseudocode: ev_1c6681c51a0e8928003868b8f4dd18ed9b27f612f657bf5dd18d4854b99dec08
-HudPoint FUN_00439080()
+HudPoint GetDefaultPoint()
 {
     return DAT_00579bd0;
 }

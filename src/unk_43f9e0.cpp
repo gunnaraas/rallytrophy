@@ -197,19 +197,19 @@ void RaceOptionsMenu::Setup(MenuGame* game)
     }
     float xs = DAT_0056b0ac->GetWidth() * 0.0009765625f;
     float ys = DAT_0056b0ac->GetHeight() * 0.0013020834f;
-    title = FUN_00405380(0x46);
+    title = GetText(0x46);
     textScaleX = xs * 32.0f;
     unk40 = -1;
     textScaleY = ys * 16.0f;
-    items[0].text = FUN_00405380(0x48);
-    items[1].text = FUN_00405380(0x49);
-    items[2].text = FUN_00405380(0x4c);
-    items[3].text = FUN_00405380(0x19a);
-    items[4].text = FUN_00405380(0x18);
-    onOff[0].text = FUN_00405380(2);
-    onOff[1].text = FUN_00405380(1);
-    units[0].text = FUN_00405380(0x1f);
-    units[1].text = FUN_00405380(0x20);
+    items[0].text = GetText(0x48);
+    items[1].text = GetText(0x49);
+    items[2].text = GetText(0x4c);
+    items[3].text = GetText(0x19a);
+    items[4].text = GetText(0x18);
+    onOff[0].text = GetText(2);
+    onOff[1].text = GetText(1);
+    units[0].text = GetText(0x1f);
+    units[1].text = GetText(0x20);
     float y = B1_firstY * ys;
     float x = B1_textX * xs;
     float step = B1_step * ys;
@@ -262,7 +262,7 @@ int RaceOptionsMenu::Frame()
     TextRenderer* text = m_game->text;
     int first = 1;
     int wait = 0;
-    while (FUN_004b69f0(wait) && !done && !clicked) {
+    while (PumpMessages(wait) && !done && !clicked) {
         if (net) {
             net->ServiceNetwork();
         }
@@ -372,7 +372,7 @@ int RaceOptionsMenu::Frame()
             text->SetColorObj(Color(DAT_00508bfc));
             text->scaleX = DAT_0056aea8 * 2.0f;
             text->scaleY = DAT_0056aeac * 2.0f;
-            text->Print(DAT_0056b0ac, B1_titleX * DAT_0056aea8, B1_titleY * DAT_0056aeac, FUN_00405380(0x3b), 0, 1.0f, 1.0f);
+            text->Print(DAT_0056b0ac, B1_titleX * DAT_0056aea8, B1_titleY * DAT_0056aeac, GetText(0x3b), 0, 1.0f, 1.0f);
             text->SetScale(DAT_0056aea8, DAT_0056aeac);
             game->FUN_00435de0(517.0f, 243.0f);
             HudPoint scale = *game->GetScale();
@@ -402,7 +402,7 @@ int RaceOptionsMenu::Frame()
                     break;
                 }
             }
-            ((MenuGame*)DAT_0056b0c8)->FUN_00435b60(1, 4, 0, 1, 1, -1.0f);
+            ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, 4, 0, 1, 1, -1.0f);
             DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
             DAT_0056b0ac->EndScene();
             DAT_0056b0ac->Present();

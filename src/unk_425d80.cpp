@@ -33,7 +33,7 @@ static int DAT_005089c0;
 static int DAT_005089c4;
 static char DAT_005089c8[16];
 static char DAT_005089d8[256];
-extern char __fastcall FUN_004a5ec0(void* file);
+extern char __fastcall FileReadByte(void* file);
 extern int __fastcall FUN_004a5f70(File* file);
 extern void __fastcall FUN_004c1290(int);
 
@@ -58,7 +58,7 @@ typedef void Generated_425e20();
 
 // original: FUN_004263f0 (flush the parsed line into the credit-line vector)
 // FUNCTION: RALLYTROPHY 0x4263f0
-void __stdcall FUN_004263f0()
+void __stdcall AddCreditLine()
 {
     CreditLine* line = new CreditLine;
     line->color = 0;
@@ -99,11 +99,11 @@ void __fastcall LoadCredits(int)
     DAT_005089c0 = 0;
     int escaped = 0;
     while (!FUN_004a5f70(&file)) {
-        char c = FUN_004a5ec0(&file);
+        char c = FileReadByte(&file);
         if (c == '\r')
             continue;
         if (c == '\n') {
-            FUN_004263f0();
+            AddCreditLine();
             escaped = 0;
         } else if (escaped == 0) {
             if (c == '\\') {
@@ -155,7 +155,7 @@ void __fastcall FUN_00425e50(MenuGame* game)
     ((GameView*)game)->SwitchMusic(2, 0);
     Timer timer;
     timer.Reset();
-    while (FUN_004b69f0(0) && !done) {
+    while (PumpMessages(0) && !done) {
         if (first) {
             first = 0;
             DAT_0057ba20 = 0;

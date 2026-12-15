@@ -15,7 +15,7 @@ int DAT_0057ba1c;
 int DAT_0057ba20;
 int DAT_0057ba24;
 
-extern LRESULT CALLBACK FUN_004b6c10(int code, WPARAM message, LPARAM data);
+extern LRESULT CALLBACK MouseHookProc(int code, WPARAM message, LPARAM data);
 
 inline assertion_error::assertion_error(const std::string& what)
     : exception(""), m_message(what)
@@ -45,7 +45,7 @@ T_56b0c0::T_56b0c0()
     if (DAT_0057ba0c < 1) {
         DWORD threadId = GetCurrentThreadId();
         DAT_0057ba08 = SetWindowsHookExA(
-            WH_MOUSE, FUN_004b6c10, 0, threadId);
+            WH_MOUSE, MouseHookProc, 0, threadId);
         if (!DAT_0057ba08) {
             throw assertion_error("Unable to hook mouse");
         }
@@ -66,7 +66,7 @@ T_56b0c0::~T_56b0c0()
 // FUNCTION: RALLYTROPHY 0x4b6c10
 // original: FUN_004b6c10
 // Instruction body plus aligned six-entry jump table match; see input-initializers.md.
-LRESULT CALLBACK FUN_004b6c10(int code, WPARAM message, LPARAM data)
+LRESULT CALLBACK MouseHookProc(int code, WPARAM message, LPARAM data)
 {
     if (code < 0) {
         return CallNextHookEx(DAT_0057ba08, code, message, data);

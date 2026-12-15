@@ -120,7 +120,7 @@ PlayerNameMenu::PlayerNameMenu()
         name[i] = DAT_00501338[i];
         positions[i].x = (A1_NameX + A1_NameXAdd) * DAT_0056aea8;
         positions[i].y = ((float)i * A3_PITCH + A3_TOP - 8.0f) * DAT_0056aeac;
-        labels[i].text = FUN_00405380(0x94);
+        labels[i].text = GetText(0x94);
         char number[8];
         _itoa(i + 1, number, 10);
         labels[i].text += " ";
@@ -263,7 +263,7 @@ int PlayerNameMenu::Run()
     ((A4_Device*)DAT_0056b0ac)->busy = 1;
     DAT_0056b0ac->vf09();
     int wait = 0;
-    while (FUN_004b69f0(wait) && !done && !picked) {
+    while (PumpMessages(wait) && !done && !picked) {
         int hit;
         m_game->Update();
         if (net) {
@@ -432,11 +432,11 @@ int PlayerNameMenu::Run()
             text->SetColorObj(Color(DAT_00508bfc));
             text->scaleX = DAT_0056aea8 * 2.0f;
             text->scaleY = DAT_0056aeac * 2.0f;
-            text->Print(DAT_0056b0ac, A4_TITLE_X * DAT_0056aea8, A4_TITLE_Y * DAT_0056aeac, FUN_00405380(0x39), 0, 1.0f, 1.0f);
+            text->Print(DAT_0056b0ac, A4_TITLE_X * DAT_0056aea8, A4_TITLE_Y * DAT_0056aeac, GetText(0x39), 0, 1.0f, 1.0f);
             text->SetScale(DAT_0056aea8, DAT_0056aeac);
             DrawPlate(433.0f, 242.0f);
             int rows = rowCount + 1;
-            ((MenuGame*)DAT_0056b0c8)->FUN_00435b60(1, rows, 1, 1, 1, -1.0f);
+            ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, rows, 1, 1, 1, -1.0f);
             for (int i = 0; i < 8; i++) {
                 if (i < 6 && i >= rowCount) {
                     continue;
@@ -603,10 +603,10 @@ void PlayerNameMenu::DrawTextCursor(RenderDevice* device, float x, float y, Colo
 void PlayerNameMenu::SetupLabels()
 {
     rowCount = DAT_00501334;
-    labels[6].text = FUN_00405380(DAT_004f8f1c[0]);
+    labels[6].text = GetText(DAT_004f8f1c[0]);
     labels[6].x = DAT_0056aea8 * 54.0f;
     labels[6].y = (rowCount * 42.0f + 262.0f) * DAT_0056aeac;
-    labels[7].text = FUN_00405380(DAT_004f8f1c[1]);
+    labels[7].text = GetText(DAT_004f8f1c[1]);
     labels[7].x = DAT_0056aea8 * 54.0f;
     labels[7].y = A3_BACKY * DAT_0056aeac;
     blinkTick = timeGetTime();

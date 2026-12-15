@@ -9,9 +9,9 @@
 #include "unk_403270.h"
 #include "unk_4018f0.h"
 
-extern int __cdecl FUN_004c0d01(void (__cdecl *callback)(void));
+extern int __cdecl atexit(void (__cdecl *callback)(void));
 extern float DAT_005070d8, DAT_005070dc;
-extern const char* FUN_00405380(int index);   // text by index
+extern const char* GetText(int index);   // text by index
 extern char DAT_005070b8[];                   // scratch buffer filled by _itoa
 extern float DAT_005070d8, DAT_005070dc;
 extern int (*DAT_0059b2f8)();                 // Bink/clock import slot: millisecond counter
@@ -42,7 +42,7 @@ void __cdecl Noop403260();
 // FUNCTION: RALLYTROPHY 0x403250
 void Register403260()
 {
-    FUN_004c0d01(Noop403260);
+    atexit(Noop403260);
 }
 
 template class std::basic_string<char>;
@@ -55,7 +55,7 @@ LoadScreen::LoadScreen()
     quad = 0;
     lastDraw = 0;
     lastLevel = 0;
-    text = FUN_00405380(0x136);
+    text = GetText(0x136);
     font = 0;
     offset = 0;
     scale = 0;

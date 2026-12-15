@@ -106,7 +106,7 @@ struct WheelBody {
     Vec3 FUN_004204f0(const Vec3& point); // 0x4204f0: velocity of a world point (out of line, hidden return pointer)
 };
 
-Vec3 FUN_004203e0(const Vec3& a, const Vec3& b); // cross product a x b (cdecl, hidden return pointer)
+Vec3 CrossProduct(const Vec3& a, const Vec3& b); // cross product a x b (cdecl, hidden return pointer)
 Vec3 operator*(float k, const Vec3& v); // 0x420430 (cdecl, hidden return pointer)
 
 class Wheel : public EffectBase {

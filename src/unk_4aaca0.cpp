@@ -40,7 +40,7 @@ struct CvtTwin { void Conv(unsigned fmt); };
 extern float DAT_004e138c;
 
 // FUNCTION: RALLYTROPHY 0x4aac50
-int __cdecl FUN_004aac50(unsigned v)
+int __cdecl PixelFormatBytes(unsigned v)
 {
     switch (v) {
     case 1: case 2: case 5: case 6: return 2;
@@ -546,7 +546,7 @@ int __fastcall FUN_004abf30(ImgW5* img, int, const char* name)
 }
 
 // FUNCTION: RALLYTROPHY 0x4ac730
-int __fastcall FUN_004ac730(ImgW5* img, int, const char* name)
+int __fastcall SaveImageTga(ImgW5* img, int, const char* name)
 {
     unsigned char h[18];
     h[0]=28; h[1]=0; h[2]=2;

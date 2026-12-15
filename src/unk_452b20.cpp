@@ -1500,7 +1500,7 @@ void Car::LoadDriver(const char* dir)
 #define LOADDRIVER_OPTIONAL(FILE, SLOT)                                                              \
     ASSIGN(path, dir);                                                                               \
     APPEND(path, FILE);                                                                              \
-    if (FUN_004a6050(path.c_str())) {                                                                \
+    if (FileExists(path.c_str())) {                                                                \
         LoadDriverModelFile file(path.c_str(), dir, c->cache, c->materials, 0);                      \
         LoadDriverMeshSet* set = new LoadDriverMeshSet;                                              \
         c->SLOT = set;                                                                               \
@@ -1609,7 +1609,7 @@ void CarObject::FUN_00455ec0(const std::string& dir)
     }
     J_Path path(dir);
     path.Add("wipers.bmf");
-    if (!FUN_004a6050(path.c_str())) {
+    if (!FileExists(path.c_str())) {
         return;
     }
     ModelFile file(path.c_str(), dir.c_str(), textureCache, &materials, 0);
@@ -1700,7 +1700,7 @@ void CarObject::FUN_004560a0(const std::string& dir)
     }
     J_Path2 path(dir);
     path.AddInline("rain_drop.bmf");
-    if (!FUN_004a6050(path.c_str())) {
+    if (!FileExists(path.c_str())) {
         return;
     }
     {

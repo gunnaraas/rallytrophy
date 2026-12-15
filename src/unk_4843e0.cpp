@@ -138,7 +138,7 @@ void T_56b0b8::ParseCommandLine()
                         break;
                     }
                 }
-                FUN_004b7710(m_hostName, DAT_00564f68, -1);
+                CopyAnsiToWide(m_hostName, DAT_00564f68, -1);
                 if (port) {
                     m_port = atoi(port);
                 }
@@ -151,7 +151,7 @@ void T_56b0b8::ParseCommandLine()
             break;
         case 1:
             if (hasArg) {
-                FUN_004b7710(m_playerName, DAT_0056b0c4->GetArg(i + 1), -1);
+                CopyAnsiToWide(m_playerName, DAT_0056b0c4->GetArg(i + 1), -1);
                 i++;
             }
             break;
@@ -168,7 +168,7 @@ void T_56b0b8::ParseCommandLine()
             break;
         case 3:
             if (hasArg) {
-                FUN_004b7710(m_sessionName, DAT_0056b0c4->GetArg(i + 1), -1);
+                CopyAnsiToWide(m_sessionName, DAT_0056b0c4->GetArg(i + 1), -1);
                 i++;
             }
             break;

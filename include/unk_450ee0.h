@@ -50,7 +50,7 @@ public:
     HudPoint* GetScale();              // 0x4329e0: sets and returns the (1, 1) pair at +0x1390cc
     void FUN_00435de0(float a, float b); // 0x435de0
     void FUN_00435f50(float a, float b); // 0x435f50
-    void FUN_00435b60(int a, int b, int c, int d, int e, float f); // 0x435b60 (on DAT_0056b0c8)
+    void DrawMenuFrame(int a, int b, int c, int d, int e, float f); // 0x435b60 (on DAT_0056b0c8)
     void DrawCursor(HudPoint position); // 0x435430: draw the cursor at a point
     BYTE unk0[0x1390bc];
     TextRenderer* rankText;            // 0x1390bc: ranking / name text

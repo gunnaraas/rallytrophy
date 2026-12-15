@@ -124,16 +124,16 @@ void MenuManager::Setup(MenuGame* game)
     }
     float xs = DAT_0056b0ac->GetWidth() * 0.0009765625f;
     float ys = DAT_0056b0ac->GetHeight() * 0.0013020834f;
-    title = FUN_00405380(0x3a);
+    title = GetText(0x3a);
     textScaleX = xs * 32.0f;
     unk40 = -1;
     textScaleY = ys * 16.0f;
-    items[0].text = FUN_00405380(0x3b);
-    items[1].text = FUN_00405380(0x3c);
-    items[2].text = FUN_00405380(0x3d);
-    items[3].text = FUN_00405380(0x3e);
-    items[4].text = FUN_00405380(0x3f);
-    items[5].text = FUN_00405380(0x18);
+    items[0].text = GetText(0x3b);
+    items[1].text = GetText(0x3c);
+    items[2].text = GetText(0x3d);
+    items[3].text = GetText(0x3e);
+    items[4].text = GetText(0x3f);
+    items[5].text = GetText(0x18);
     TextRenderer* text = game->text;
     float y = M1_firstY * ys;
     for (int i = 0; i < 6; i++) {
@@ -172,7 +172,7 @@ void MenuManager::Release()
 // FUNCTION: RALLYTROPHY 0x43cb50
 void MenuManager::FUN_0043cb50(int arg)
 {
-    screen2a8.FUN_0042a210(arg);
+    screen2a8.ApplyDetailSettings(arg);
 }
 
 // FUNCTION: RALLYTROPHY 0x43cb70
@@ -185,7 +185,7 @@ int MenuManager::Run(MenuGame* game, NetRace* session)
         if ((unsigned int)index > 5)
             continue;
         switch (index) {
-        case 0: FUN_004a4870("data/options.cfg"); return -1;
+        case 0: SaveProgressFile("data/options.cfg"); return -1;
         case 1: raceOptions.Run(m_game, net); break;
         case 2: ((M2_Screen2*)&screen2a8)->Run(m_game, net); break;
         case 3: sound.Run(m_game, net); break;
@@ -214,7 +214,7 @@ int MenuManager::Frame()
     TextRenderer* text = m_game->text;
     int first = 1;
     int wait = 0;
-    while (FUN_004b69f0(wait) && !done && !clicked) {
+    while (PumpMessages(wait) && !done && !clicked) {
         if (net) {
             net->ServiceNetwork();
         }
@@ -285,7 +285,7 @@ int MenuManager::Frame()
             text->SetColorObj(Color(DAT_00508bfc));
             text->scaleX = DAT_0056aea8 * 2.0f;
             text->scaleY = DAT_0056aeac * 2.0f;
-            text->Print(DAT_0056b0ac, M3_titleX * DAT_0056aea8, M3_titleY * DAT_0056aeac, FUN_00405380(0x2c), 0, 1.0f, 1.0f);
+            text->Print(DAT_0056b0ac, M3_titleX * DAT_0056aea8, M3_titleY * DAT_0056aeac, GetText(0x2c), 0, 1.0f, 1.0f);
             text->SetScale(DAT_0056aea8, DAT_0056aeac);
             for (int i = 0; i < 6; i++) {
                 int selected = (i == m_selected);
@@ -296,7 +296,7 @@ int MenuManager::Frame()
                 text->color = col.value;
                 text->Print(DAT_0056b0ac, items[i].x, items[i].y, items[i].text.c_str(), 0, one.x, one.y);
             }
-            ((MenuGame*)DAT_0056b0c8)->FUN_00435b60(1, 5, 1, 1, 1, -1.0f);
+            ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, 5, 1, 1, 1, -1.0f);
             DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
             DAT_0056b0ac->EndScene();
             DAT_0056b0ac->Present();

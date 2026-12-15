@@ -33,7 +33,7 @@ extern float DAT_00579bd4;
 extern void __cdecl FUN_004aac00();
 
 
-void FUN_004b7670(unsigned short* dst, const char* src, int len); // 0x4b7670: widen a string
+void AnsiToWide(unsigned short* dst, const char* src, int len); // 0x4b7670: widen a string
 extern "C" size_t __cdecl FUN_004c2414(const unsigned short* s);   // wcslen
 extern unsigned short DAT_00577bcc[];
 extern float DAT_004e134c, DAT_004e138c;
@@ -100,7 +100,7 @@ void WrappedGlyphFont::CreateTexture(RenderDevice* device, VidImage* image)
 // FUNCTION: RALLYTROPHY 0x4a97a0
 void WrappedGlyphFont::Print(RenderDevice* device, float x, float y, const char* text, int flags, float sx, float sy)
 {
-    FUN_004b7670(DAT_0057a7d8, text, -1);
+    AnsiToWide(DAT_0057a7d8, text, -1);
     PrintWide(device, x, y, DAT_0057a7d8, flags, sx, sy);
 }
 
@@ -110,7 +110,7 @@ void WrappedGlyphFont::Printf(RenderDevice* device, float x, float y, const char
     va_list args;
     va_start(args, format);
     vsprintf(DAT_00579bd8, format, args);
-    FUN_004b7670(DAT_00579fd8, DAT_00579bd8, -1);
+    AnsiToWide(DAT_00579fd8, DAT_00579bd8, -1);
     PrintWide(device, x, y, DAT_00579fd8, 0, 1.0f, 1.0f);
 }
 
@@ -231,7 +231,7 @@ void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const u
 // original: FUN_004a9b00 (the caller declares TextRenderer::DrawNameTag with the Player; the 4th argument is really the name)
 void WrappedGlyphFont::DrawNameTag(RenderDevice* device, Camera* camera, Vec3Slot* position, const char* name, float scale)
 {
-    FUN_004b7670(DAT_0057a7d8, name, -1);
+    AnsiToWide(DAT_0057a7d8, name, -1);
     DrawNameTagWide(device, camera, position, DAT_0057a7d8, scale);
 }
 
@@ -330,7 +330,7 @@ void WrappedGlyphFont::DrawNameTagWide(RenderDevice* device, Camera* camera, Vec
 // FUNCTION: RALLYTROPHY 0x4aa430
 float GlyphFont::GetWidth(const char* text, int raw)
 {
-    FUN_004b7670(DAT_0057a7d8, text, -1);
+    AnsiToWide(DAT_0057a7d8, text, -1);
     return GetWidthW(DAT_0057a7d8, raw);
 }
 

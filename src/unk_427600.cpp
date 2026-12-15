@@ -149,9 +149,9 @@ GameScreen11A4::GameScreen11A4()
 {
     m_selected = 0;
     m_state = 0;
-    texts[0].text = FUN_00405380(9);
-    texts[1].text = FUN_00405380(10);
-    texts[2].text = FUN_00405380(11);
+    texts[0].text = GetText(9);
+    texts[1].text = GetText(10);
+    texts[2].text = GetText(11);
     values3[0].text = "3";
     values3[1].text = "6";
     values3[2].text = "9";
@@ -243,7 +243,7 @@ int GameScreen11A4::Frame()
     TextRenderer* text = m_game->text;
     int first = 1;
     int wait = 0;
-    while (FUN_004b69f0(wait) && !done && !clicked) {
+    while (PumpMessages(wait) && !done && !clicked) {
         m_game->Update();
         mouse = *(HudPoint*)&DAT_0057ba00;
         if (first) {
@@ -397,13 +397,13 @@ int GameScreen11A4::Frame()
             text->scaleY = DAT_0056aeac * 2.0f;
             switch (DAT_00501464) {
             case 2:
-                text->Print(DAT_0056b0ac, DAT_004e1568 * DAT_0056aea8, DAT_004e156c * DAT_0056aeac, FUN_00405380(0x37), 0, 1.0f, 1.0f);
+                text->Print(DAT_0056b0ac, DAT_004e1568 * DAT_0056aea8, DAT_004e156c * DAT_0056aeac, GetText(0x37), 0, 1.0f, 1.0f);
                 break;
             case 1:
-                text->Print(DAT_0056b0ac, DAT_004e1568 * DAT_0056aea8, DAT_004e156c * DAT_0056aeac, FUN_00405380(0x36), 0, 1.0f, 1.0f);
+                text->Print(DAT_0056b0ac, DAT_004e1568 * DAT_0056aea8, DAT_004e156c * DAT_0056aeac, GetText(0x36), 0, 1.0f, 1.0f);
                 break;
             case 0:
-                text->Print(DAT_0056b0ac, DAT_004e1568 * DAT_0056aea8, DAT_004e156c * DAT_0056aeac, FUN_00405380(0x35), 0, 1.0f, 1.0f);
+                text->Print(DAT_0056b0ac, DAT_004e1568 * DAT_0056aea8, DAT_004e156c * DAT_0056aeac, GetText(0x35), 0, 1.0f, 1.0f);
                 break;
             }
             text->SetScale(DAT_0056aea8, DAT_0056aeac);
@@ -434,7 +434,7 @@ int GameScreen11A4::Frame()
                     y = H2b_backY * sy;
                 }
                 text->color = col.value;
-                text->Print(DAT_0056b0ac, x, y, FUN_00405380(DAT_004f6b04[i]), 0, 1.0f, 1.0f);
+                text->Print(DAT_0056b0ac, x, y, GetText(DAT_004f6b04[i]), 0, 1.0f, 1.0f);
                 HudPoint pos;
                 pos.x = DAT_00508bd8 * DAT_0056aea8;
                 pos.y = y;
@@ -460,7 +460,7 @@ int GameScreen11A4::Frame()
             } else if (DAT_00501464 == 2) {
                 n = 3;
             }
-            ((MenuGame*)DAT_0056b0c8)->FUN_00435b60(1, n, 1, 1, 1, -1.0f);
+            ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, n, 1, 1, 1, -1.0f);
             ((H2b_Game*)DAT_0056b0c8)->FUN_00437e20(DAT_004e1578 * DAT_0056aea8, H2b_firstY * DAT_0056aeac,
                                                     (H2b_listW + 24.0f) * DAT_0056aea8, (H2b_step - 6.0f) * DAT_0056aeac, 2);
             DrawCursor(mouse);

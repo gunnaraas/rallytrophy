@@ -80,11 +80,11 @@ public:
     void FUN_00435710(float x, float y); // 0x435710
     void FUN_00435880(float x, float y); // 0x435880
     void FUN_004359f0(float x, float y); // 0x4359f0
-    void FUN_00435b60(int a, int b, int c, int d, int e, float f); // 0x435b60
+    void DrawMenuFrame(int a, int b, int c, int d, int e, float f); // 0x435b60
     void FUN_00435ca0(int a, int b, int c, int d, int e, float f); // 0x435ca0
     void FUN_00437cc0(float x, float y, float size); // 0x437cc0
     void FUN_00436ed0();               // 0x436ed0: background/overlay draw helper
-    int FUN_00437220(int a);           // 0x437220: first confirmation dialog, -1 while open (ret 4)
+    int ConfirmDialog(int a);           // 0x437220: first confirmation dialog, -1 while open (ret 4)
     int FUN_00437770(int unused);      // 0x437770: second confirmation dialog (same body, other title)
 
     void FUN_00435de0(float x, float y);

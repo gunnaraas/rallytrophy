@@ -12,7 +12,7 @@ extern LRESULT (WINAPI *DAT_004e1194)(const MSG*);
 extern BOOL (WINAPI *DAT_004e1190)(const MSG*);
 extern void (__cdecl *DAT_0059b2f8)();
 // FUNCTION: RALLYTROPHY 0x4b69f0
-int __cdecl FUN_004b69f0(int wait)
+int __cdecl PumpMessages(int wait)
 {
     if(!DAT_0050243c)return 0;
     BOOL (WINAPI *peek)(LPMSG,HWND,UINT,UINT,UINT)=DAT_004e1198;

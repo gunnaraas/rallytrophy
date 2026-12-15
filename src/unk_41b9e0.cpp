@@ -1069,7 +1069,7 @@ int U40A850Body::FUN_0041d7d0(U40A850Body* other, int flag)
 
 struct PV { float x, y, z; };
 struct PVm { float x, y, z; PV operator*(float k) const; };   // 0x40b0c0, POD result read through eax
-Vec3 FUN_004203e0(const Vec3& a, const Vec3& b); // 0x4203e0 cross product
+Vec3 CrossProduct(const Vec3& a, const Vec3& b); // 0x4203e0 cross product
 extern float DAT_004e1348;
 extern float DAT_004e1448;
 extern float DAT_004e134c;
@@ -1123,7 +1123,7 @@ static __forceinline void AddWorldForce(RespBody* b, const Vec3& f, const Vec3& 
     fa->z = f.z + fa->z;
     Vec3 arm(pt);
     arm -= b->centre;
-    b->torque += FUN_004203e0(f, arm);
+    b->torque += CrossProduct(f, arm);
 }
 
 // original: FUN_0041ef60
@@ -1222,7 +1222,7 @@ void RespBody::Respond(void* car, void* stage, int flag)
                 r -= centre;
                 Vec3 rn;
                 Vec3 bv;
-                rn = FUN_004203e0(r, *(Vec3*)ct->n);
+                rn = CrossProduct(r, *(Vec3*)ct->n);
                 Xform(&bv.x, &rn.x, inertia);
                 CrossAsm(&rn.x, &bv.x, &r.x);
                 float k = rn.x * ct->n[0]; k = rn.z * ct->n[2] + k; k = rn.y * ct->n[1] + k; k = k + invInertia;
@@ -1267,7 +1267,7 @@ void RespBody::Respond(void* car, void* stage, int flag)
                     Vec3 arm(*(Vec3*)ct->pt);
                     force2 += F;
                     arm -= centre;
-                    torque2 += FUN_004203e0(F, arm);
+                    torque2 += CrossProduct(F, arm);
                 }
                 if (car != 0) {
                     float depth = ct->imp[0] * ct->n[0]; depth = ct->imp[2] * ct->n[2] + depth; depth = -(ct->imp[1] * ct->n[1] + depth);
@@ -1353,7 +1353,7 @@ void RespBody::Respond(void* car, void* stage, int flag)
 // 0x41fc60: resolve accumulated contacts of a car body into linear/angular impulses. Types: include/unk_41fc60.h.
 
 extern float DAT_004e134c, DAT_004e1348, DAT_004e1448;
-Vec3 FUN_004203e0(const Vec3& a, const Vec3& b);   // cross product
+Vec3 CrossProduct(const Vec3& a, const Vec3& b);   // cross product
 
 #define F(p, o) (*(float*)((char*)(p) + (o)))
 #define SP(p, o) (*(ScenePoint*)((char*)(p) + (o)))
@@ -1440,7 +1440,7 @@ void U40A850Body::FUN_0041fc60(void* stage, void* unused)
         ScenePoint r(*(ScenePoint*)c->pt);
         Vec3 rn, av;
         r -= SP(this, 0x224);
-        rn = FUN_004203e0(*(Vec3*)&r, *(Vec3*)c->n);
+        rn = CrossProduct(*(Vec3*)&r, *(Vec3*)c->n);
         Xform(&av.x, &rn.x, inertia);
         CrossAsm(&rn.x, &av.x, &r.x);
         float inv = DAT_004e1348 / (rn.y * c->n[1] + rn.z * c->n[2] + rn.x * c->n[0] + F(this, 0x130));
@@ -1451,7 +1451,7 @@ void U40A850Body::FUN_0041fc60(void* stage, void* unused)
         {
             ScenePoint r2(*(ScenePoint*)c->pt);
             r2 -= SP(this, 0x224);
-            V(this, 0x208) += FUN_004203e0(*(Vec3*)&j, *(Vec3*)&r2);
+            V(this, 0x208) += CrossProduct(*(Vec3*)&j, *(Vec3*)&r2);
         }
         if (st != 0) {
             float spd = c->n[1] * ip[1]; spd = c->n[0] * ip[0] + spd; spd = c->n[2] * ip[2] + spd;
@@ -1498,7 +1498,7 @@ Vec3 Vec3::operator-() const
 }
 
 // FUNCTION: RALLYTROPHY 0x4203e0
-Vec3 FUN_004203e0(const Vec3& a, const Vec3& b)
+Vec3 CrossProduct(const Vec3& a, const Vec3& b)
 {
     return Vec3(b.z * a.y - a.z * b.y, a.z * b.x - b.z * a.x, b.y * a.x - b.x * a.y);
 }

@@ -777,7 +777,7 @@ public:
     int FUN_004901b0(ScoreRecord* record, int a, int b);   // insert by the +0x58 time
     int FUN_00490310(ScoreRecord* record, int a, int mode);
     void FUN_00490470(const char* file);   // load
-    void FUN_00490820(const char* file);   // save when dirty
+    void Save(const char* file);   // save when dirty
 
     BYTE records[0x133440];            // 0x00: 23 * 10 records per (group, stage) list
     BYTE dirty;                        // 0x133440
@@ -787,7 +787,7 @@ class StageTable;
 class GameView {
 public:
     void* GetMenuItems();              // returns the field at 0x1390d4
-    int FUN_00437220(int a);           // 0x437220: confirmation dialog, -1 while open
+    int ConfirmDialog(int a);           // 0x437220: confirmation dialog, -1 while open
     void SwitchMusic(int a, int b);   // 0x432b30
     void FUN_00432b00();               // 0x432b00
     void SaveHighscores();
@@ -1232,12 +1232,12 @@ public:
     BYTE unk0[0x48];
 };
 
-int __stdcall FUN_0048e800(int a, int b);
-int FUN_00487b30(const char* format, ...);
+int __stdcall GetTyreDynamicsId(int a, int b);
+int FormatHudText(const char* format, ...);
 void __stdcall DrawSplitDelta(int delta);      // 0x4884e0
 void FormatSplitTime(int time, char* text);   // 0x4885a0
 void FormatSessionTime(int time, char* text); // 0x486be0
-int CompareByFUN_00491f70(const void* a, const void* b); // 0x485a50
+int CompareByStageTime(const void* a, const void* b); // 0x485a50
 int CompareByTotal(const void* a, const void* b);        // 0x485ad0
 int CompareBy1a54(const void* a, const void* b);         // 0x485b50
 extern int DAT_004ff054[];
@@ -1591,7 +1591,7 @@ public:
     void FUN_00458150(void* viewport); // 0x458150: thiscall that ignores this; sets the fixed camera preset
     void FUN_004b78f0();               // 0x4b78f0 (called through the view's base class)
     // The other M1 members (src/unk_4563e0.cpp)
-    void FUN_00456820(float dt);       // 0x456820: cheap per-frame follow (Car::Update)
+    void UpdateFollowCamera(float dt);       // 0x456820: cheap per-frame follow (Car::Update)
     void FUN_004569e0();               // 0x4569e0: zone scan
     void FUN_00456b10(float dt);       // 0x456b10: full camera step (Car::Update passes the frame time; 0x4566e0 passes 0)
     void FUN_004578c0(float* eye, float* look); // 0x4578c0: preset offsets for the current view

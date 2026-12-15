@@ -198,7 +198,7 @@ void RecPool::Push(Car* car, int clock)
 #include <string.h>
 #include "unk_401cf0.h"
 #include "debug_log.h"
-bool FUN_004a6050(const char* name); /* file exists */
+bool FileExists(const char* name); /* file exists */
 
 // FUNCTION: RALLYTROPHY 0x4018f0
 void RecList::Append(RecNode* n)
@@ -242,7 +242,7 @@ BOOL RecList::WriteTo(RecFile* f)
 // FUNCTION: RALLYTROPHY 0x401a40
 BOOL RecList::Load(const char* name)
 {
-    if (!FUN_004a6050(name))
+    if (!FileExists(name))
         return FALSE;
     RecFile f;
     if (!f.Open(name, 0x81))

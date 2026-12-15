@@ -74,11 +74,11 @@ void SlotMenu::Setup(MenuGame* game)
     m_state = 1;
     float x = A_LEFT * DAT_0056aea8;
     float y = A_TOP * DAT_0056aeac;
-    labels[0].text = FUN_00405380(0x170);
+    labels[0].text = GetText(0x170);
     labels[0].x = x;
     labels[0].y = y;
     y = A_BACKY * DAT_0056aeac;
-    labels[1].text = FUN_00405380(0x18);
+    labels[1].text = GetText(0x18);
     labels[1].x = x;
     labels[1].y = y;
     float sx = A_COLX * DAT_0056aea8;
@@ -300,7 +300,7 @@ int SlotMenu::Frame()
     ((C_Device*)DAT_0056b0ac)->busy = 1;
     DAT_0056b0ac->vf09();
     int wait = 0;
-    while (FUN_004b69f0(wait) && !done) {
+    while (PumpMessages(wait) && !done) {
         int hit;
         m_game->Update();
         mouse = *(HudPoint*)&DAT_0057ba00;
@@ -604,7 +604,7 @@ void SlotMenu::DrawField(int k)
     char buf[0x20];
     char dateBuf[0x20];
     if (records[k].kind == 1) {
-        SMD_L.AssignA(FUN_00405380(0x9a));
+        SMD_L.AssignA(GetText(0x9a));
         SMD_L.AppendA(": ");
         text->color = color.value;
         text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
@@ -613,7 +613,7 @@ void SlotMenu::DrawField(int k)
     } else if (records[k].kind == 0) {
         return;
     } else {
-        SMD_L.AssignA(FUN_00405380(0x96));
+        SMD_L.AssignA(GetText(0x96));
         SMD_L.AppendA(": ");
         text->color = color.value;
         text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
@@ -624,13 +624,13 @@ void SlotMenu::DrawField(int k)
     }
     y = DAT_0056aeac * 18.0f + y;
     x = DAT_0056aea8 * 485.0f;
-    SMD_L.AssignA(FUN_00405380(0x9f));
+    SMD_L.AssignA(GetText(0x9f));
     SMD_L.AppendA(": ");
     text->color = color.value;
     text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
-    SMD_L.AssignB(FUN_00405380(0xb4 + records[k].index));
+    SMD_L.AssignB(GetText(0xb4 + records[k].index));
     SMD_L.AppendA(" ");
-    SMD_L.AppendA(FUN_00405380(0x1b));
+    SMD_L.AppendA(GetText(0x1b));
     SMD_L.AppendA(" ");
     int v = records[k].value;
     if (DAT_00501458) {
@@ -643,7 +643,7 @@ void SlotMenu::DrawField(int k)
     if (records[k].kind == 1) {
         y = DAT_0056aeac * 18.0f + y;
         x = DAT_0056aea8 * 485.0f;
-        SMD_L.AssignB(FUN_00405380(0xa0));
+        SMD_L.AssignB(GetText(0xa0));
         SMD_L.AppendA(": ");
         text->color = color.value;
         text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
@@ -657,7 +657,7 @@ void SlotMenu::DrawField(int k)
         text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
         y = DAT_0056aeac * 18.0f + y;
         x = DAT_0056aea8 * 485.0f;
-        SMD_L.AssignC(FUN_00405380(0xa1));
+        SMD_L.AssignC(GetText(0xa1));
         SMD_L.AppendD(": ");
         text->color = color.value;
         text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
@@ -672,7 +672,7 @@ void SlotMenu::DrawField(int k)
     }
     y = DAT_0056aeac * 18.0f + y;
     x = DAT_0056aea8 * 485.0f;
-    SMD_L.AssignC(FUN_00405380(0x171));
+    SMD_L.AssignC(GetText(0x171));
     SMD_L.AppendC(": ");
     text->color = color.value;
     text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
@@ -693,7 +693,7 @@ void SlotMenu::RefreshSlots()
         if (records[i].kind) {
             labels[i + 2].text = records[i].name;
         } else {
-            labels[i + 2].text = FUN_00405380(0x27);
+            labels[i + 2].text = GetText(0x27);
         }
     }
 }
@@ -736,7 +736,7 @@ void SlotMenu::Slot3(int skipPresent)
         text->SetColorObj(Color(DAT_00508bfc));
         text->scaleX = DAT_0056aea8 * 2.0f;
         text->scaleY = DAT_0056aeac * 2.0f;
-        text->Print(DAT_0056b0ac, A_TITLEX * DAT_0056aea8, A_TITLEY * DAT_0056aeac, FUN_00405380(0x16f), 0, 1.0f, 1.0f);
+        text->Print(DAT_0056b0ac, A_TITLEX * DAT_0056aea8, A_TITLEY * DAT_0056aeac, GetText(0x16f), 0, 1.0f, 1.0f);
         text->SetScale(DAT_0056aea8, DAT_0056aeac);
         game->FUN_00435de0(480.0f, 240.0f);
         game->FUN_00435f50(480.0f, 590.0f);
@@ -772,7 +772,7 @@ void SlotMenu::Slot3(int skipPresent)
         if (m_selected > 1) {
             DrawField(m_selected - 2);
         }
-        ((MenuGame*)DAT_0056b0c8)->FUN_00435b60(1, 1, 1, 1, 1, -1.0f);
+        ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, 1, 1, 1, 1, -1.0f);
         DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
         DAT_0056b0ac->EndScene();
         if (skipPresent != 1) {

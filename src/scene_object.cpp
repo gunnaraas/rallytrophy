@@ -173,13 +173,13 @@ int SceneNode::IsCurrent()
     return stamp == DAT_00502470;
 }
 
-void __cdecl FUN_004b2c30(SceneNode* root, void* view);
+void __cdecl UpdateSceneWorldTransforms(SceneNode* root, void* view);
 
 // FUNCTION: RALLYTROPHY 0x4b2c10
 // original: FUN_004b2c10
 void SceneNode::Slot1(void* view)
 {
-    FUN_004b2c30(this, view);
+    UpdateSceneWorldTransforms(this, view);
 }
 
 // FUNCTION: RALLYTROPHY 0x4b2fc0
@@ -235,7 +235,7 @@ struct SceneViewBasis {
 
 // FUNCTION: RALLYTROPHY 0x4b2c30
 // original: FUN_004b2c30
-void __cdecl FUN_004b2c30(SceneNode* root, void* view)
+void __cdecl UpdateSceneWorldTransforms(SceneNode* root, void* view)
 {
     SceneNode* ancestors[128];
     int depth = 0;

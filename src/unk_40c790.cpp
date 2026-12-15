@@ -64,11 +64,11 @@ extern float DAT_004e13c4, DAT_004e1390, DAT_004e138c;
 extern char DAT_00508440[];            // _itoa scratch buffer
 extern int DAT_0050141c, DAT_00501458;
 extern class GameView* DAT_0056b0c8;
-extern const char* FUN_00405380(int index);   // text by index
+extern const char* GetText(int index);   // text by index
 extern void __cdecl FUN_004c11f4_vec(void* p, unsigned size, int count, void (*ctor)(), void (*dtor)());
 extern unsigned short __cdecl SaveSceneControlWord();            // original: FUN_004a7da0
 extern void __cdecl RestoreSceneControlWord(unsigned short word); // original: FUN_004a7d90
-extern void FUN_00402c90();
+extern void DebugLogStub();
 extern void FUN_00490ad0();
 extern void FUN_0040c6f0();
 extern void FUN_0040c700();
@@ -558,24 +558,24 @@ Stage::Stage(int a, int b, int c, int d)
     StPath text;
     StNetInfo* net = (StNetInfo*)DAT_00501450;
     int race = net->raceIndex;
-    text += FUN_00405380(race + 0xb4);
+    text += GetText(race + 0xb4);
     text += " - ";
     if (DAT_00501458 == 0) {
-        text += FUN_00405380(0x1a);
+        text += GetText(0x1a);
         text += " ";
         _itoa(net->stage, num, 10);
         text += num;
     } else {
-        text += FUN_00405380(0x2a);
+        text += GetText(0x2a);
         text += " ";
-        text += FUN_00405380(0x1b);
+        text += GetText(0x1b);
         text += " ";
         int st = net->stage; _itoa(st - IV((BYTE*)DAT_0056b0c8, 0x3680 + race * 0x5e8), num, 10);
         text += num;
     }
     text += "\n";
     line.Assign(text, 0, std::string::npos);
-    line += FUN_00405380(0x137);
+    line += GetText(0x137);
     ((LoadingLabel*)unk1364)->SetText(line.c_str());
 
     // model file names

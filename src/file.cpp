@@ -62,7 +62,7 @@ void Generated_4a4c90();
 
 // FUNCTION: RALLYTROPHY 0x4a4cb0
 // original: FUN_004a4cb0
-void FUN_004a4cb0(void)
+void FreeArchiveCaches(void)
 {
     for (unsigned int i = 0; i < g_archiveCaches.size(); i++) {
         FileArchiveCache* cache = g_archiveCaches[i];
@@ -262,7 +262,7 @@ int File::OpenArchiveEntry(const char* name, int mode, int probe)
 // FUNCTION: RALLYTROPHY 0x4a5920
 // original: FUN_004a5920
 // Does the archive next to this path (dir.bzf) hold an entry for the leaf name?
-int FUN_004a5920(const char* name)
+int ArchiveHasEntry(const char* name)
 {
     int found = 0;
     strcpy(g_lookupPath, name);
@@ -386,7 +386,7 @@ int File::Write(const void* data, int size)
 }
 
 // FUNCTION: RALLYTROPHY 0x4a5ec0
-char __fastcall FUN_004a5ec0(void* file)
+char __fastcall FileReadByte(void* file)
 {
     char value;
     ((File*)file)->Read(&value, 1);
@@ -401,7 +401,7 @@ int File::ReadLine(char* buffer, int size)
     char* out = buffer;
     bool started = false;
     for (unsigned int i = 0; i < (unsigned int)size; i++) {
-        char c = FUN_004a5ec0(this);
+        char c = FileReadByte(this);
         bool lineEnd = false;
         if (c == '\r' || c == '\n') {
             lineEnd = true;
@@ -429,7 +429,7 @@ bool File::Skip(int count)
         return false;
     }
     for (; count > 0; count--) {
-        FUN_004a5ec0(this);
+        FileReadByte(this);
     }
     return true;
 }
@@ -500,7 +500,7 @@ bool File::Exists(const char* name)
     struct _stat info;
     if (_stat(name, &info) == 0) {
         found = true;
-    } else if (FUN_004a5920(name)) {
+    } else if (ArchiveHasEntry(name)) {
         found = true;
     }
     return found;

@@ -116,41 +116,41 @@ struct PStr {
 };
 
 // FUNCTION: RALLYTROPHY 0x4af230
-int __cdecl FUN_004af230(File* file)
+int __cdecl ReadModelInt(File* file)
 {
     file->Read(&file, 4);
     return (int)file;
 }
 
 // FUNCTION: RALLYTROPHY 0x4af250
-char __cdecl FUN_004af250(File* file)
+char __cdecl ReadModelByte(File* file)
 {
     file->Read(&file, 1);
     return (char)(int)file;
 }
 
 // FUNCTION: RALLYTROPHY 0x4af270
-std::string* __cdecl FUN_004af270(File* file)
+std::string* __cdecl ReadModelString(File* file)
 {
     static std::string result;
     result = "";
-    char c = FUN_004af250(file);
+    char c = ReadModelByte(file);
     while (c && !file->AtEnd()) {
         result += c;
-        c = FUN_004af250(file);
+        c = ReadModelByte(file);
     }
     return &result;
 }
 
 // FUNCTION: RALLYTROPHY 0x4af490
-float __cdecl FUN_004af490(File* file)
+float __cdecl ReadModelFloat(File* file)
 {
     file->Read(&file, 4);
     return *(float*)&file;
 }
 
 // FUNCTION: RALLYTROPHY 0x4af4b0
-Vector3* __cdecl FUN_004af4b0(File* file)
+Vector3* __cdecl ReadModelVector(File* file)
 {
     static Vector3 result;
     file->Read(&result, 12);
@@ -160,7 +160,7 @@ Vector3* __cdecl FUN_004af4b0(File* file)
 struct ModelReadMatrix : Matrix { ModelReadMatrix(); }; // empty out-of-line ctor 0x490ad0
 
 // FUNCTION: RALLYTROPHY 0x4af500
-Matrix* __cdecl FUN_004af500(File* file)
+Matrix* __cdecl ReadModelMatrix(File* file)
 {
     static ModelReadMatrix result;
     file->Read(&result, 64);
@@ -168,35 +168,35 @@ Matrix* __cdecl FUN_004af500(File* file)
 }
 
 // FUNCTION: RALLYTROPHY 0x4af560
-ModelNamedValue* __cdecl FUN_004af560(File* file)
+ModelNamedValue* __cdecl ReadModelNamedValue(File* file)
 {
     static ModelNamedValue result;
     file->Read(&result.value, 4);
-    result.name = *FUN_004af270(file);
+    result.name = *ReadModelString(file);
     return &result;
 }
 
 // FUNCTION: RALLYTROPHY 0x4af710
-void __cdecl FUN_004af710(File* file, ModelChunk* chunk)
+void __cdecl SkipModelChunkRest(File* file, ModelChunk* chunk)
 {
     file->Skip(chunk->end - *(int*)((char*)chunk + 8) - 5);
 }
 
 // FUNCTION: RALLYTROPHY 0x4af730
-ModelPartRecord* __cdecl FUN_004af730(File* file)
+ModelPartRecord* __cdecl ReadModelPart(File* file)
 {
     static ModelPartRecord result;
-    std::string* name = FUN_004af270(file);
+    std::string* name = ReadModelString(file);
     result.name.Assign(*name, 0, std::string::npos);
-    result.value = FUN_004af230(file);
-    result.transform = *FUN_004af500(file);
-    CopyVec(result.first, FUN_004af4b0(file));
-    CopyVec(result.second, FUN_004af4b0(file));
-    result.flags = FUN_004af230(file);
-    CopyVec(result.third, FUN_004af4b0(file));
-    result.scalar = FUN_004af490(file);
-    CopyVec(result.fourth, FUN_004af4b0(file));
-    CopyVec(result.fifth, FUN_004af4b0(file));
+    result.value = ReadModelInt(file);
+    result.transform = *ReadModelMatrix(file);
+    CopyVec(result.first, ReadModelVector(file));
+    CopyVec(result.second, ReadModelVector(file));
+    result.flags = ReadModelInt(file);
+    CopyVec(result.third, ReadModelVector(file));
+    result.scalar = ReadModelFloat(file);
+    CopyVec(result.fourth, ReadModelVector(file));
+    CopyVec(result.fifth, ReadModelVector(file));
     return &result;
 }
 
@@ -206,7 +206,7 @@ ModelPartRecord::ModelPartRecord()
 }
 
 // FUNCTION: RALLYTROPHY 0x4af890
-unsigned int __cdecl FUN_004af890(const std::string& name)
+unsigned int __cdecl ModelPartFlagsFromName(const std::string& name)
 {
     unsigned int result = 0;
     if (name.size() > 0) {
@@ -244,7 +244,7 @@ ModelFile::ModelFile(const char* filename, const char* dir, BmfTextures* cache, 
     BmfDirString directory(dir);
     if (!directory.Str().empty() && directory.Str()[directory.Str().size()-1] != '/')
         directory.Append(1, '/');
-    ModelNamedValue* chunk = FUN_004af560(&file);
+    ModelNamedValue* chunk = ReadModelNamedValue(&file);
     BmfTag tag(*chunk);
     if ((*(std::string*)&tag) != "MAIN") {
         std::string message("BMF main chunk loading failed");
@@ -252,7 +252,7 @@ ModelFile::ModelFile(const char* filename, const char* dir, BmfTextures* cache, 
     }
 
     while ((unsigned int)FUN_004a5fc0(&file) < tag.value) {
-        chunk = FUN_004af560(&file);
+        chunk = ReadModelNamedValue(&file);
         if (chunk->name == "MATERIALLIST")
             ReadMaterialList(&file);
         else if (chunk->name == "HIERARCHY")
@@ -260,7 +260,7 @@ ModelFile::ModelFile(const char* filename, const char* dir, BmfTextures* cache, 
         else if (chunk->name == "TRACK")
             ReadTrack(&file);
         else
-            FUN_004af710(&file, (ModelChunk*)chunk);
+            SkipModelChunkRest(&file, (ModelChunk*)chunk);
     }
 }
 
@@ -272,11 +272,11 @@ ModelFile::~ModelFile()
 // FUNCTION: RALLYTROPHY 0x4afec0
 void ModelFile::ReadMaterialList(File* file)
 {
-    int count = FUN_004af230(file);
+    int count = ReadModelInt(file);
     BmfPointerVector& refs = *(BmfPointerVector*)&materialRefs;
     refs.reserve(count);
     while (count-- > 0) {
-        ModelNamedValue* chunk = FUN_004af560(file);
+        ModelNamedValue* chunk = ReadModelNamedValue(file);
         if (chunk->name != "MATERIAL") {
             std::string message("BMF Material list chunk read failed");
             throw file_error(Name(file), message);
@@ -292,11 +292,11 @@ void ModelFile::ReadMaterialList(File* file)
 // History: analysis/history/unk_4af960.md
 Sprite* ModelFile::ReadMaterial(File* file)
 {
-    int a = FUN_004af230(file);
-    int b = FUN_004af230(file);
-    int c = FUN_004af230(file);
-    int d = FUN_004af230(file);
-    int e = FUN_004af230(file);
+    int a = ReadModelInt(file);
+    int b = ReadModelInt(file);
+    int c = ReadModelInt(file);
+    int d = ReadModelInt(file);
+    int e = ReadModelInt(file);
     Vector3 c0, c1, c2, c3;
     static std::string name;
     static BmfPath texture;
@@ -315,10 +315,10 @@ Sprite* ModelFile::ReadMaterial(File* file)
     file->Read(&i, 4);
     file->Read(&j, 4);
     const std::string* r;
-    r = FUN_004af270(file); ((ModelRecordString*)&name)->Assign(*r, 0, std::string::npos);
-    r = FUN_004af270(file); ((ModelRecordString*)&texture)->Assign(*r, 0, std::string::npos);
-    r = FUN_004af270(file); ((ModelRecordString*)&texture2)->Assign(*r, 0, std::string::npos);
-    r = FUN_004af270(file); ((ModelRecordString*)&texture3)->Assign(*r, 0, std::string::npos);
+    r = ReadModelString(file); ((ModelRecordString*)&name)->Assign(*r, 0, std::string::npos);
+    r = ReadModelString(file); ((ModelRecordString*)&texture)->Assign(*r, 0, std::string::npos);
+    r = ReadModelString(file); ((ModelRecordString*)&texture2)->Assign(*r, 0, std::string::npos);
+    r = ReadModelString(file); ((ModelRecordString*)&texture3)->Assign(*r, 0, std::string::npos);
     for (List<Sprite*>::Node* scan = materials->m_head; scan; scan = scan->next)
     {
         Sprite* sp = scan->data;
@@ -387,18 +387,18 @@ Sprite* ModelFile::ReadMaterial(File* file)
 // FUNCTION: RALLYTROPHY 0x4b0920
 void ModelFile::ReadTrack(File* file)
 {
-    CopyVec(trackA, FUN_004af4b0(file));
-    CopyVec(trackB, FUN_004af4b0(file));
-    CopyVec(trackC, FUN_004af4b0(file));
-    int count = FUN_004af230(file);
+    CopyVec(trackA, ReadModelVector(file));
+    CopyVec(trackB, ReadModelVector(file));
+    CopyVec(trackC, ReadModelVector(file));
+    int count = ReadModelInt(file);
     while (count-- > 0) {
         int start = file->Tell();
-        ModelNamedValue* chunk = FUN_004af560(file);
+        ModelNamedValue* chunk = ReadModelNamedValue(file);
         unsigned int end = chunk->value + start - file->Tell();
         if (chunk->name.compare("MODEL") == 0) {
             ReadBlock(file, (unsigned int*)end);
         } else {
-            FUN_004af710(file, (ModelChunk*)chunk);
+            SkipModelChunkRest(file, (ModelChunk*)chunk);
         }
     }
 }
@@ -468,9 +468,9 @@ void ModelFile::ReadBlock(File* file, unsigned int* size)
 // FUNCTION: RALLYTROPHY 0x4b0cd0
 void ModelFile::ReadHierarchy(File* file)
 {
-    int count = FUN_004af230(file);
+    int count = ReadModelInt(file);
     while (count-- > 0) {
-        ModelNamedValue* chunk = FUN_004af560(file);
+        ModelNamedValue* chunk = ReadModelNamedValue(file);
         if (chunk->name.compare("LIGHT") == 0) {
             ReadLight(file);
         } else if (chunk->name.compare("MESH") == 0) {
@@ -480,7 +480,7 @@ void ModelFile::ReadHierarchy(File* file)
         } else if (chunk->name.compare("CAMERA2") == 0) {
             ReadCamera2(file);
         } else {
-            FUN_004af710(file, (ModelChunk*)chunk);
+            SkipModelChunkRest(file, (ModelChunk*)chunk);
         }
     }
 }
@@ -492,11 +492,11 @@ void ModelFile::ReadHierarchy(File* file)
 // History: analysis/history/unk_4af960.md
 void ModelFile::ReadMesh(File* file)
 {
-    ModelPartRecord* record = FUN_004af730(file);
-    FUN_004af230(file);
+    ModelPartRecord* record = ReadModelPart(file);
+    ReadModelInt(file);
     BmfObject* object = new BmfObject;
     ((ModelRecordString*)&object->name)->Assign(*(std::string*)record, 0, std::string::npos);
-    object->flags |= (unsigned char)FUN_004af890(*(std::string*)record);
+    object->flags |= (unsigned char)ModelPartFlagsFromName(*(std::string*)record);
     object->position = *(ScenePoint*)&record->first;
     memcpy(&object->local, &record->transform, sizeof(object->local));
     // As in ModelLoader::ReadLight: the translation clear through a reference is issued ahead of the copy.
@@ -524,7 +524,7 @@ void ModelFile::ReadMesh(File* file)
     object->local.m[8] = k*object->local.m[8]; object->local.m[9] = k*object->local.m[9]; object->local.m[10] = k*object->local.m[10];
     Attach(object, record->value);
     int start = FUN_004a5fc0(file);
-    ModelNamedValue* chunk = FUN_004af560(file);
+    ModelNamedValue* chunk = ReadModelNamedValue(file);
     BmfTag tag(*chunk);
     if ((*(std::string*)&tag) != "MODEL") {
         BStr message("BMF mesh chunk read failed");
@@ -552,11 +552,11 @@ SceneEntry* ModelFile::ReadMeshChunk(File* file, unsigned int size)
     int start = FUN_004a5fc0(file);
     Vector3 center, min;
     ScenePoint max;
-    int flags = FUN_004af230(file);
-    center = *FUN_004af4b0(file);
-    float radius = FUN_004af490(file);
-    min = *FUN_004af4b0(file);
-    max = *(ScenePoint*)FUN_004af4b0(file);
+    int flags = ReadModelInt(file);
+    center = *ReadModelVector(file);
+    float radius = ReadModelFloat(file);
+    min = *ReadModelVector(file);
+    max = *(ScenePoint*)ReadModelVector(file);
     SceneBounds* bounds = (SceneBounds*)e; // EntryBase: the entry starts with its bounds
     bounds->c = *(ScenePoint*)&center;
     bounds->d = bounds->e = radius;
@@ -567,7 +567,7 @@ SceneEntry* ModelFile::ReadMeshChunk(File* file, unsigned int size)
     if (flags & 2)
         bounds->flags |= 2;
     while ((unsigned)(FUN_004a5fc0(file) - start) < size) {
-        ModelNamedValue* n = FUN_004af560(file);
+        ModelNamedValue* n = ReadModelNamedValue(file);
         if (n->name.compare("VERTEXLIST") == 0)
             ReadVertices(file, e);
         else if (n->name.compare("POLYLIST") == 0)
@@ -577,7 +577,7 @@ SceneEntry* ModelFile::ReadMeshChunk(File* file, unsigned int size)
         else if (n->name.compare("BATCH2") == 0)
             ReadBatchSmall(file, e);
         else
-            FUN_004af710(file, (ModelChunk*)n);
+            SkipModelChunkRest(file, (ModelChunk*)n);
     }
     return e;
 }
@@ -589,8 +589,8 @@ SceneEntry* ModelFile::ReadMeshChunk(File* file, unsigned int size)
 // History: analysis/history/unk_4b13c0.md
 void ModelFile::ReadLight(File* file)
 {
-    ModelPartRecord* rec = FUN_004af730(file);
-    int type = FUN_004af230(file);
+    ModelPartRecord* rec = ReadModelPart(file);
+    int type = ReadModelInt(file);
     ShadowObject* o;
     if (type == 0)
         o = new ShadowObject;
@@ -598,17 +598,17 @@ void ModelFile::ReadLight(File* file)
         o = new ShadowObjectB;
     else
         o = new ShadowCaster;
-    Vector3 v = *FUN_004af4b0(file);
+    Vector3 v = *ReadModelVector(file);
     float vx = v.x, vy = v.y, vz = v.z;
-    float a = FUN_004af490(file);
-    FUN_004af230(file);
-    FUN_004af490(file);
-    FUN_004af490(file);
-    int flag = FUN_004af230(file);
-    FUN_004af490(file);
-    float b = FUN_004af490(file);
-    float c = FUN_004af490(file);
-    float d = FUN_004af490(file);
+    float a = ReadModelFloat(file);
+    ReadModelInt(file);
+    ReadModelFloat(file);
+    ReadModelFloat(file);
+    int flag = ReadModelInt(file);
+    ReadModelFloat(file);
+    float b = ReadModelFloat(file);
+    float c = ReadModelFloat(file);
+    float d = ReadModelFloat(file);
     o->q128.a = vx;
     o->q128.b = vy;
     o->q128.d = 0;
@@ -644,11 +644,11 @@ void ModelFile::ReadLight(File* file)
 // History: analysis/history/unk_4b13c0.md
 void ModelFile::ReadCamera(File* file)
 {
-    ModelPartRecord* rec = FUN_004af730(file);
+    ModelPartRecord* rec = ReadModelPart(file);
     ViewObject* view = new ViewObject;
-    view->nearPlane = FUN_004af490(file);
-    view->farPlane = FUN_004af490(file);
-    float fov = FUN_004af490(file);
+    view->nearPlane = ReadModelFloat(file);
+    view->farPlane = ReadModelFloat(file);
+    float fov = ReadModelFloat(file);
     view->fov = fov;
     view->name.Assign(*(std::string*)&rec->name, 0, std::string::npos);
     view->position = *(ScenePoint*)&rec->first;
@@ -665,12 +665,12 @@ void ModelFile::ReadCamera(File* file)
 // FUNCTION: RALLYTROPHY 0x4b19b0
 void ModelFile::ReadCamera2(File* file)
 {
-    ModelPartRecord* rec = FUN_004af730(file);
+    ModelPartRecord* rec = ReadModelPart(file);
     ViewObject* view = new ViewObject;
-    view->nearPlane = FUN_004af490(file);
-    view->farPlane = FUN_004af490(file);
-    view->fov = FUN_004af490(file);
-    view->flag = FUN_004af230(file) != 0;
+    view->nearPlane = ReadModelFloat(file);
+    view->farPlane = ReadModelFloat(file);
+    view->fov = ReadModelFloat(file);
+    view->flag = ReadModelInt(file) != 0;
     view->name.Assign(*(std::string*)&rec->name, 0, std::string::npos);
     view->position = *(ScenePoint*)&rec->first;
     *(ScenePoint*)&view->local.m[0] = *(ScenePoint*)rec->transform.m[0];
@@ -700,9 +700,9 @@ void ModelFile::ReadCamera2(File* file)
 // 2026-12-14 merge review: kept TriBuf: the original's unwind map has a second destructible local (state 3, parent = the record temp's state 2), so a class temp here is evidence-backed, not steering. 954 -> 969 bytes, 626 -> 455.
 void ModelFile::ReadBatch(File* file, SceneEntry* out)
 {
-    int mat = FUN_004af230(file);
-    int nverts = FUN_004af230(file);
-    int ntris = FUN_004af230(file);
+    int mat = ReadModelInt(file);
+    int nverts = ReadModelInt(file);
+    int ntris = ReadModelInt(file);
     DynamicMesh* mesh = new DynamicMesh;
     BmfVertex* v = new BmfVertex[nverts];
     unsigned short* idx = (unsigned short*)operator new(ntris * 6);
@@ -736,9 +736,9 @@ void ModelFile::ReadBatch(File* file, SceneEntry* out)
 // History: analysis/history/unk_4b1af0.md
 void ModelFile::ReadBatchSmall(File* file, SceneEntry* out)
 {
-    int mat = FUN_004af230(file);
-    int nverts = FUN_004af230(file);
-    int ntris = FUN_004af230(file);
+    int mat = ReadModelInt(file);
+    int nverts = ReadModelInt(file);
+    int ntris = ReadModelInt(file);
     DynamicMesh* mesh = new DynamicMesh;
     BmfVertex* v = new BmfVertex[nverts];
     unsigned short* idx = (unsigned short*)operator new(ntris * 6);
@@ -769,7 +769,7 @@ void ModelFile::ReadBatchSmall(File* file, SceneEntry* out)
 // FUNCTION: RALLYTROPHY 0x4b2290
 void ModelFile::ReadVertices(File* file, SceneEntry* out)
 {
-    int n = FUN_004af230(file);
+    int n = ReadModelInt(file);
     EntryVec3* a = new EntryVec3[n];
     out->verts = a;
     out->count40 = n;
@@ -779,7 +779,7 @@ void ModelFile::ReadVertices(File* file, SceneEntry* out)
 // FUNCTION: RALLYTROPHY 0x4b2330
 void ModelFile::ReadPolylist(File* file, SceneEntry* out)
 {
-    int n = FUN_004af230(file);
+    int n = ReadModelInt(file);
     out->count44 = n;
     int bytes = n << 4;
     unsigned int* p = (unsigned int*)operator new(bytes);

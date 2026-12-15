@@ -49,7 +49,7 @@ typedef void Generated_45ad20();
 struct W3_Vec {
     float x, y, z;
 };
-W3_Vec* FUN_004203e0(W3_Vec* result, const W3_Vec& a, const W3_Vec& b); // cross product a x b (cdecl; returns its first argument)
+W3_Vec* CrossProduct(W3_Vec* result, const W3_Vec& a, const W3_Vec& b); // cross product a x b (cdecl; returns its first argument)
 
 // One wheel of the car as UpdateSteering sees it (stride 0x330 from Car+0x28): the orientation rows at +0x20.
 struct W3_Wheel {
@@ -1083,11 +1083,11 @@ void Car::UpdateSteering(float dt)
         row3a[0] = cosf(q);
         v->wheel[3].row0[1] = sinf(q);
         W3_Vec tmp;
-        W3_Vec* r = FUN_004203e0(&tmp, *(W3_Vec*)v->wheel[2].row2, *(W3_Vec*)row2a);
+        W3_Vec* r = CrossProduct(&tmp, *(W3_Vec*)v->wheel[2].row2, *(W3_Vec*)row2a);
         v->wheel[2].row1[0] = r->x;
         v->wheel[2].row1[1] = r->y;
         v->wheel[2].row1[2] = r->z;
-        r = FUN_004203e0(&tmp, *(W3_Vec*)v->wheel[3].row2, *(W3_Vec*)row3a);
+        r = CrossProduct(&tmp, *(W3_Vec*)v->wheel[3].row2, *(W3_Vec*)row3a);
         v->wheel[3].row1[0] = r->x;
         v->wheel[3].row1[1] = r->y;
         v->wheel[3].row1[2] = r->z;
@@ -1398,7 +1398,7 @@ static inline void W5_AddForceAt(W5_Body* b, const Vec3& f, const Vec3& p)
     arm.x = p.x - b->centre.x;
     arm.y = p.y - b->centre.y;
     arm.z = p.z - b->centre.z;
-    *(Vec3*)b->torque += FUN_004203e0(f, arm);
+    *(Vec3*)b->torque += CrossProduct(f, arm);
 }
 
 #define V ((W5_Car*)this)
@@ -1605,7 +1605,7 @@ void Car::ApplySuspensionForces()
                 arm.x = world.x - body->centre[0];
                 arm.y = world.y - body->centre[1];
                 arm.z = world.z - body->centre[2];
-                W6_AddTorque(body->torque, FUN_004203e0(force, arm));
+                W6_AddTorque(body->torque, CrossProduct(force, arm));
             }
             float lf = (*(unsigned int*)&f & 0x80000000) ? 0.0f : f;
             *last = lf;

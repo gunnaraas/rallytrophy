@@ -13,7 +13,7 @@
 #include <stdlib.h>
 
 extern ConfigKey DAT_004ffab0[];       // data/settings/video.ini keys
-void FUN_00457b10();                   // loads the camera presets (data/settings/camera.txt, src/unk_4563e0.cpp)
+void LoadCameraPresets();                   // loads the camera presets (data/settings/camera.txt, src/unk_4563e0.cpp)
 extern int DAT_00508d94, DAT_00508d98, DAT_00508d9c;
 extern int DAT_00508db4, DAT_00508db8, DAT_00508dbc;
 
@@ -21,7 +21,7 @@ extern int DAT_00508db4, DAT_00508db8, DAT_00508dbc;
 RaceSession::RaceSession()
 {
     m_unk34 = 0;
-    FUN_00457b10();
+    LoadCameraPresets();
     m_countdown = 0;
     m_fps = 25;
     m_unk2c = 1;
@@ -351,7 +351,7 @@ int RaceSession::FUN_00493650(int demo)
     int resumed = 1;
     int lastSpeed = -1;
     view = -1;
-    while (FUN_004b69f0(wait)) {
+    while (PumpMessages(wait)) {
         {
             if (quit || phase == 2) {
                 break;
@@ -1185,18 +1185,18 @@ int RaceSession::RunAttract(RaceMode* mode)
     TitleString title;
     char number[8];
     int rally = mode->unk28;
-    title += FUN_00405380(rally + 0xb4);
+    title += GetText(rally + 0xb4);
     title += " - ";
     if (!DAT_00501458) {
-        title += FUN_00405380(0x1a);
+        title += GetText(0x1a);
         title += " ";
         int stageNumber = mode->unk2c;
         _itoa(stageNumber, number, 10);
         title += number;
     } else {
-        title += FUN_00405380(0x2a);
+        title += GetText(0x2a);
         title += " ";
-        title += FUN_00405380(0x1b);
+        title += GetText(0x1b);
         title += " ";
         int stageNumber = mode->unk2c;
         _itoa(stageNumber - ((StageProgress*)((char*)DAT_0056b0c8 + 0x3680))[rally].best, number, 10);
@@ -1204,7 +1204,7 @@ int RaceSession::RunAttract(RaceMode* mode)
     }
     title += "\n";
     text = title;
-    text += FUN_00405380(0x136);
+    text += GetText(0x136);
     TextRenderer* font = DAT_0056b0c8->text;
     label->size = 0;
     label->font = font;
@@ -1239,7 +1239,7 @@ int RaceSession::RunAttract(RaceMode* mode)
         total += tasks[i]->Count();
     }
     text = title;
-    static_cast<std::string&>(text) += FUN_00405380(0x138);
+    static_cast<std::string&>(text) += GetText(0x138);
     label->size = 50;
     label->SetText(text.c_str());
     label->y = label->x = 0.5f;
@@ -1323,18 +1323,18 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     TitleString title;
     char number[5]; // fakematch: declared size sets the slot weight (refs / size), which orders the frame like the original
     int rally = mode->unk28;
-    title += FUN_00405380(rally + 0xb4);
+    title += GetText(rally + 0xb4);
     title += " - ";
     if (!DAT_00501458) {
-        title += FUN_00405380(0x1a);
+        title += GetText(0x1a);
         title += " ";
         int stageNumber = mode->unk2c;
         _itoa(stageNumber, number, 10);
         title += number;
     } else {
-        title += FUN_00405380(0x2a);
+        title += GetText(0x2a);
         title += " ";
-        title += FUN_00405380(0x1b);
+        title += GetText(0x1b);
         title += " ";
         int stageNumber = mode->unk2c;
         _itoa(stageNumber - ((StageProgress*)((char*)DAT_0056b0c8 + 0x3680))[rally].best, number, 10);
@@ -1342,7 +1342,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     }
     title += "\n";
     text = title;
-    text += FUN_00405380(0x136);
+    text += GetText(0x136);
     TextRenderer* font = DAT_0056b0c8->text;
     label->size = 0;
     label->font = font;
@@ -1380,7 +1380,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
         total += tasks[i]->Count();
     }
     text = title;
-    text += FUN_00405380(0x138);
+    text += GetText(0x138);
     label->size = 50;
     label->SetText(text.c_str());
     label->y = label->x = 0.5f; // fakematch: this chain order is part of the frame recipe (slot weights)

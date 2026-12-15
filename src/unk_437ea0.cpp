@@ -64,7 +64,7 @@ GA_Color GA_Colors::c00508be8(0xffd14a4f);
 
 // ---- from group draft O4 ----
 static float D_SLIDERW = 400.0f;       // 0x4f8ce0: slider width (plain static: the original multiplies const * scale)
-HudPoint FUN_00439080();               // 0x439080 (cdecl, returns through a hidden pointer)
+HudPoint GetDefaultPoint();               // 0x439080 (cdecl, returns through a hidden pointer)
 
 
 // ---- from group draft Q5 ----
@@ -334,7 +334,7 @@ void MenuScreen::DrawSpinner(TextRenderer* text, std::string* label, float x, fl
     x -= text->GetWidth(label->c_str(), 0) * 0.5f;
     text->color = col.value;
     text->Print(DAT_0056b0ac, x, y, label->c_str(), 0, 1.0f, 1.0f);
-    FUN_00439080();
+    GetDefaultPoint();
     DrawCellB(right, y, aw, h, white, enabled && value < hi);
 }
 

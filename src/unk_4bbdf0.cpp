@@ -108,7 +108,7 @@ T_56b980::~T_56b980()
 int T_56b980::FUN_004bbf60(const char* dll)
 {
     HMODULE module = LoadLibraryA(dll);
-    FUN_004a7d30();
+    SaveFpuControlWord();
     if (!module) {
         return 0;
     }

@@ -154,11 +154,11 @@ void ReplayMenu::Setup(MenuGame* game)
     m_game = game;
     m_state = 1;
     float y = FA1_TOP * DAT_0056aeac;
-    labels[0].text = FUN_00405380(0x19f);
+    labels[0].text = GetText(0x19f);
     labels[0].x = x;
     labels[0].y = y;
     y = FA1_BACKY * DAT_0056aeac;
-    labels[1].text = FUN_00405380(0x18);
+    labels[1].text = GetText(0x18);
     labels[1].x = x;
     labels[1].y = y;
     BuildRects();
@@ -189,7 +189,7 @@ int ReplayMenu::Frame()
     int first = 1;
     RefreshRecords();
     int wait = 0;
-    while (FUN_004b69f0(wait) && !done && !picked) {
+    while (PumpMessages(wait) && !done && !picked) {
         int hit;
         m_game->Update();
         mouse = *(HudPoint*)&DAT_0057ba00;
@@ -357,7 +357,7 @@ void ReplayMenu::DrawField(int k)
     }
     float x = DAT_0056aea8 * 485.0f;
     float y = DAT_0056aeac * 598.0f;
-    FA3_L.AssignA(FUN_00405380(0x9a));
+    FA3_L.AssignA(GetText(0x9a));
     FA3_L.AppendA(": ");
     text->color = color.value;
     text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
@@ -365,24 +365,24 @@ void ReplayMenu::DrawField(int k)
     text->Print(DAT_0056b0ac, x, y, rec->text, 0, 1.0f, 1.0f);
     y = DAT_0056aeac * 18.0f + y;
     x = DAT_0056aea8 * 485.0f;
-    FA3_L.AssignA(FUN_00405380(0x61));
+    FA3_L.AssignA(GetText(0x61));
     FA3_L.AppendA(": ");
     text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
-    FA3_L.AssignA(FUN_00405380(0x138 + rec->textIndex));
+    FA3_L.AssignA(GetText(0x138 + rec->textIndex));
     x = FA3_RIGHT * DAT_0056aea8 - text->GetWidth(left.c_str(), 0);
     text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
     y = DAT_0056aeac * 18.0f + y;
     x = DAT_0056aea8 * 485.0f;
-    FA3_L.AssignA(FUN_00405380(0xf9));
+    FA3_L.AssignA(GetText(0xf9));
     FA3_L.AppendA(": ");
     text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
-    FA3_L.AssignB(FUN_00405380(0xb4 + rec->rally));
+    FA3_L.AssignB(GetText(0xb4 + rec->rally));
     FA3_L.AppendA(" ");
     BYTE flag = rec->flagE;
     if (flag) {
-        FA3_L.AppendA(FUN_00405380(0x2a));
+        FA3_L.AppendA(GetText(0x2a));
     } else {
-        FA3_L.AppendA(FUN_00405380(0x1b));
+        FA3_L.AppendA(GetText(0x1b));
     }
     FA3_L.AppendA(" ");
     int v = rec->value;
@@ -395,19 +395,19 @@ void ReplayMenu::DrawField(int k)
     text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
     y = DAT_0056aeac * 18.0f + y;
     x = DAT_0056aea8 * 485.0f;
-    FA3_L.AssignB(FUN_00405380(0x1a0));
+    FA3_L.AssignB(GetText(0x1a0));
     FA3_L.AppendD(": ");
     text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
     if (rec->flagD) {
-        FA3_L.AssignC(FUN_00405380(0x1a2));
+        FA3_L.AssignC(GetText(0x1a2));
     } else {
-        FA3_L.AssignC(FUN_00405380(0x1a1));
+        FA3_L.AssignC(GetText(0x1a1));
     }
     x = FA3_RIGHT * DAT_0056aea8 - text->GetWidth(left.c_str(), 0);
     text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
     y = DAT_0056aeac * 18.0f + y;
     x = DAT_0056aea8 * 485.0f;
-    FA3_L.AssignC(FUN_00405380(0x171));
+    FA3_L.AssignC(GetText(0x171));
     FA3_L.AppendD(": ");
     text->color = color.value;
     text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
@@ -445,7 +445,7 @@ void ReplayMenu::Slot3(int skipPresent)
         text->SetColorObj(Color(DAT_00508bfc));
         text->scaleX = DAT_0056aea8 * 2.0f;
         text->scaleY = DAT_0056aeac * 2.0f;
-        text->Print(DAT_0056b0ac, FA1_TITLEX * DAT_0056aea8, FA1_TITLEY * DAT_0056aeac, FUN_00405380(0x19e), 0, 1.0f, 1.0f);
+        text->Print(DAT_0056b0ac, FA1_TITLEX * DAT_0056aea8, FA1_TITLEY * DAT_0056aeac, GetText(0x19e), 0, 1.0f, 1.0f);
         text->SetScale(DAT_0056aea8, DAT_0056aeac);
         game->FUN_00435de0(480.0f, 240.0f);
         game->FUN_00435f50(480.0f, 590.0f);
@@ -463,7 +463,7 @@ void ReplayMenu::Slot3(int skipPresent)
                 x = FA1_COLX * DAT_0056aea8;
                 y = ((i - 2) * FA1_PITCH + FA1_ROWY) * DAT_0056aeac;
                 if (records[i - 2].empty)
-                    text->Print(DAT_0056b0ac, x, y, FUN_00405380(0x27), 0, 1.0f, 1.0f);
+                    text->Print(DAT_0056b0ac, x, y, GetText(0x27), 0, 1.0f, 1.0f);
                 else
                     text->Print(DAT_0056b0ac, x, y, records[i - 2].name, 0, 1.0f, 1.0f);
             }
@@ -471,7 +471,7 @@ void ReplayMenu::Slot3(int skipPresent)
         if (m_selected > 1) {
             DrawField(m_selected - 2);
         }
-        ((MenuGame*)DAT_0056b0c8)->FUN_00435b60(1, 1, 1, 1, 1, -1.0f);
+        ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, 1, 1, 1, 1, -1.0f);
         DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
         DAT_0056b0ac->EndScene();
         if (skipPresent != 1) {

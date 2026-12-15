@@ -202,7 +202,7 @@ int GameScreen2DD4::Frame()
     TextRenderer* text = m_game->text;
     int first = 1;
     int wait = 0;
-    while (FUN_004b69f0(wait)) {
+    while (PumpMessages(wait)) {
         if (done || clicked) {
             break;
         }
@@ -324,9 +324,9 @@ int GameScreen2DD4::Frame()
             text->scaleX = DAT_0056aea8 * 2.0f;
             text->scaleY = DAT_0056aeac * 2.0f;
             if (DAT_00501458 == 0) {
-                text->Print(DAT_0056b0ac, H1b_titleX * DAT_0056aea8, H1b_titleY * DAT_0056aeac, FUN_00405380(0x32), 0, 1.0f, 1.0f);
+                text->Print(DAT_0056b0ac, H1b_titleX * DAT_0056aea8, H1b_titleY * DAT_0056aeac, GetText(0x32), 0, 1.0f, 1.0f);
             } else {
-                text->Print(DAT_0056b0ac, H1b_titleX * DAT_0056aea8, H1b_titleY * DAT_0056aeac, FUN_00405380(0x33), 0, 1.0f, 1.0f);
+                text->Print(DAT_0056b0ac, H1b_titleX * DAT_0056aea8, H1b_titleY * DAT_0056aeac, GetText(0x33), 0, 1.0f, 1.0f);
             }
             text->SetScale(DAT_0056aea8, DAT_0056aeac);
             float y = H1b_firstY * sy;
@@ -340,11 +340,11 @@ int GameScreen2DD4::Frame()
                         y = H1b_backY * sy;
                     }
                     text->color = col.value;
-                    text->Print(DAT_0056b0ac, x, y, FUN_00405380(DAT_004f6998[i]), 0, 1.0f, 1.0f);
+                    text->Print(DAT_0056b0ac, x, y, GetText(DAT_004f6998[i]), 0, 1.0f, 1.0f);
                     y += H1b_step * sy;
                 }
             }
-            ((MenuGame*)DAT_0056b0c8)->FUN_00435b60(1, DAT_00501458 ? 3 : 4, 1, 1, 1, -1.0f);
+            ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, DAT_00501458 ? 3 : 4, 1, 1, 1, -1.0f);
             DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
             DAT_0056b0ac->EndScene();
             DAT_0056b0ac->Present();

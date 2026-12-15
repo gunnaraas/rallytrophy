@@ -24,7 +24,7 @@ extern int DAT_00507e40;          /* language count */
 // Reads data/language/language.ini: the language count and, per language, its name, initials and id.
 // tens/ones are computed from (i + 1) directly; a separate `number` local changes the register allocation.
 // History: analysis/history/language.md
-void FUN_00404d50()
+void LoadLanguageList()
 {
     Config config;
     config.Define(DAT_004f2598, 0x3d);
@@ -50,7 +50,7 @@ void FUN_00404d50()
 }
 // FUNCTION: RALLYTROPHY 0x405090
 // Loads the texts of a language from data/language/language_<name>.txt, one per line.
-void FUN_00405090(int language)
+void LoadLanguageTexts(int language)
 {
     DAT_00507b6c = language;
     std::string path("data/language/language_");
@@ -72,7 +72,7 @@ void FUN_00405090(int language)
 
 // FUNCTION: RALLYTROPHY 0x4052f0
 // Frees the texts of the current language.
-void FUN_004052f0(void)
+void FreeLanguageTexts(void)
 {
     if (DAT_00507e44) {
         DAT_00507e44 = 0;
@@ -83,37 +83,37 @@ void FUN_004052f0(void)
 }
 
 // FUNCTION: RALLYTROPHY 0x405330
-const char* FUN_00405330(int index)
+const char* GetLanguageName(int index)
 {
     return DAT_00507d00[index].c_str();
 }
 
 // FUNCTION: RALLYTROPHY 0x405350
-int FUN_00405350(void)
+int GetLanguageCount(void)
 {
     return DAT_00507e40;
 }
 
 // FUNCTION: RALLYTROPHY 0x405360
-const char* FUN_00405360(int index)
+const char* GetLanguageInitials(int index)
 {
     return DAT_00507bc0[index].c_str();
 }
 
 // FUNCTION: RALLYTROPHY 0x405380
-const char* FUN_00405380(int index)
+const char* GetText(int index)
 {
     return DAT_005074e0[index];
 }
 
 // FUNCTION: RALLYTROPHY 0x405390
-int FUN_00405390(void)
+int GetLanguage(void)
 {
     return DAT_00507b6c;
 }
 
 // FUNCTION: RALLYTROPHY 0x4053a0
-int FUN_004053a0(int index)
+int GetLanguageId(int index)
 {
     return DAT_00507b70[index];
 }

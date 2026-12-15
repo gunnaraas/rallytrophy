@@ -30,14 +30,14 @@ struct ModelPartRecord {
     float scalar;
     Vector3 fourth, fifth;
 };
-int __cdecl FUN_004af230(File* file);
-char __cdecl FUN_004af250(File* file);
-std::string* __cdecl FUN_004af270(File* file);
-float __cdecl FUN_004af490(File* file);
-Vector3* __cdecl FUN_004af4b0(File* file);
-Matrix* __cdecl FUN_004af500(File* file);
-ModelNamedValue* __cdecl FUN_004af560(File* file);
-void __cdecl FUN_004af710(File* file, ModelChunk* chunk);
-ModelPartRecord* __cdecl FUN_004af730(File* file);
-unsigned int __cdecl FUN_004af890(const std::string& name);
+int __cdecl ReadModelInt(File* file);
+char __cdecl ReadModelByte(File* file);
+std::string* __cdecl ReadModelString(File* file);
+float __cdecl ReadModelFloat(File* file);
+Vector3* __cdecl ReadModelVector(File* file);
+Matrix* __cdecl ReadModelMatrix(File* file);
+ModelNamedValue* __cdecl ReadModelNamedValue(File* file);
+void __cdecl SkipModelChunkRest(File* file, ModelChunk* chunk);
+ModelPartRecord* __cdecl ReadModelPart(File* file);
+unsigned int __cdecl ModelPartFlagsFromName(const std::string& name);
 #endif

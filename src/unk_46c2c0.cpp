@@ -301,7 +301,7 @@ void Wheel::UpdateForces()
         WHEEL_XFORM();
 
         // Ground-plane directions: longitudinal = axle x normal, lateral = normal x forward.
-        lon = FUN_004203e0(axleW, normal);
+        lon = CrossProduct(axleW, normal);
         float lx2 = lon.x * lon.x; float lonLen2; lonLen2 = lon.y * lon.y; lonLen2 = lon.z * lon.z + lonLen2; lonLen2 = lonLen2 + lx2;
         if (lonLen2 < 0.0001f) {
             lon = forwardW;
@@ -311,7 +311,7 @@ void Wheel::UpdateForces()
             lon.y = inv * lon.y;
             lon.z = inv * lon.z;
         }
-        lat = FUN_004203e0(normal, forwardW);
+        lat = CrossProduct(normal, forwardW);
         float latLen2; latLen2 = lat.y * lat.y; latLen2 = lat.x * lat.x + latLen2; latLen2 = latLen2 + lat.z * lat.z;
         if (latLen2 < 0.0001f) {
             lat = *(Vec3*)up * *(const RotMatrix*)body->rotation;
@@ -473,7 +473,7 @@ void Wheel::UpdateForces()
                 }
                 Vec3 r, axis, tmp;
                 r = contact - *(Vec3*)body->centre;
-                axis = FUN_004203e0(r, dir);
+                axis = CrossProduct(r, dir);
                 X87Xform((float*)&tmp, (const float*)&axis, body->inertia);
                 X87Cross((float*)&axis, (const float*)&tmp, (const float*)&r);
                 float effInv = body->invMass + (axis.z * dir.z + axis.y * dir.y + axis.x * dir.x);
@@ -504,7 +504,7 @@ void Wheel::UpdateForces()
         arm.x = contact.x - body->centre[0];
         arm.y = contact.y - body->centre[1];
         arm.z = contact.z - body->centre[2];
-        WheelAddTorque(body->torque, FUN_004203e0(F, arm));
+        WheelAddTorque(body->torque, CrossProduct(F, arm));
         unk2e4 = Load() * S->grip;
     } else {
         unk2f4 = unk2f8 = unk314 = unk310 = unk30c = params.z = torqueB.x = torqueB.y = torqueB.z = unk2e4 = forceA.x = forceA.y = forceA.z = 0.0f;

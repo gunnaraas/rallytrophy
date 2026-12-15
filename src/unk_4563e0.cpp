@@ -234,7 +234,7 @@ done:
 // 1 - stiffness^dt, then places the camera at the car position plus the smoothed offsets.
 // Keep `dt = (float)pow(stiffness, dt); dt = 1.0f - dt;` as two statements: it moves the scheduler's `push ebp` slot.
 // History: analysis/history/unk_4563e0.md
-void ViewManager::FUN_00456820(float dt)
+void ViewManager::UpdateFollowCamera(float dt)
 {
     G1_Body* body = ((G1_Car*)target)->body;
     if (!autoZone || !zone) {
@@ -1001,7 +1001,7 @@ static inline const char* G3TextOf(const TmpString& s)
 // The discarded G3InlineBalance calls before the macro (14) spend the inliner budget so the runtime_error copy keeps
 // its out-of-line _Tidy/assign calls (same trick as Car::LoadTiresIni); fewer than ~13 leave the copy inlined.
 // original: FUN_00457b10 (stdcall; ViewManager camera.txt loader)
-void FUN_00457b10()
+void LoadCameraPresets()
 {
     Config config;
     config.Define(G3CameraKeys, 36);

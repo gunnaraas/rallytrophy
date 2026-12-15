@@ -15,7 +15,7 @@ void PlayVictoryVideo()
     DAT_0056b0ac->SetRenderState(5, 0);
     DAT_0056b0ac->SetRenderState(13, 0);
     DAT_0056b0ac->vf42(8);
-    while (FUN_004b69f0(0) && !skip) {
+    while (PumpMessages(0) && !skip) {
         if (first) {
             DAT_0056b0bc->ClearKeys();
             DAT_0057ba20 = 0;
@@ -31,7 +31,7 @@ void PlayVictoryVideo()
         int r = video->Update();
         if (r != -1) {
             if (r != 1) {
-                FUN_004a18d0(500);
+                LimitFrameRate(500);
             } else if (DAT_0056b0ac->BeginScene()) {
                 video->Render(DAT_0056b0ac);
                 DAT_0056b0ac->EndScene();
@@ -97,14 +97,14 @@ void GameView::ShowCountryVideo(int n)
     DAT_0056b0ac->SetRenderState(5, 0);
     DAT_0056b0ac->SetRenderState(13, 0);
     DAT_0056b0ac->vf42(8);
-    const char* caption1 = FUN_00405380(n + 0xb4);
-    const char* caption2 = FUN_00405380(n + 0xb9);
+    const char* caption1 = GetText(n + 0xb4);
+    const char* caption2 = GetText(n + 0xb9);
     float x1 = DAT_0056aea8 * 512.0f - smallFont->GetWidth(caption1, 0) * 0.5f;
     float y1 = DAT_0056aeac * 414.0f;
     float x2 = DAT_0056aea8 * 122.0f;
     float y2;
     *(volatile float*)&y2 = DAT_0056aeac * 465.0f;
-    while (FUN_004b69f0(0) && !skip) {
+    while (PumpMessages(0) && !skip) {
         DAT_0056b0c8->FUN_00432c00();
         if (first) {
             DAT_0056b0bc->ClearKeys();
@@ -123,8 +123,8 @@ void GameView::ShowCountryVideo(int n)
             image->Draw(DAT_0056b0ac, 0);
             smallFont->Print(DAT_0056b0ac, x1, y1, caption1, 0, 1.0f, 1.0f);
             int width = DAT_0056b0ac->m_width;
-            smallFont->Print(DAT_0056b0ac, width * 0.5f - smallFont->GetWidth(FUN_00405380(0x117), 0) * 0.5f,
-                         DAT_0056aeac * 710.0f, FUN_00405380(0x117), 0, 1.0f, 1.0f);
+            smallFont->Print(DAT_0056b0ac, width * 0.5f - smallFont->GetWidth(GetText(0x117), 0) * 0.5f,
+                         DAT_0056aeac * 710.0f, GetText(0x117), 0, 1.0f, 1.0f);
             bigFont->Print(DAT_0056b0ac, x2, y2, caption2, 0, 1.0f, 1.0f);
             DAT_0056b0ac->EndScene();
             DAT_0056b0ac->Present();

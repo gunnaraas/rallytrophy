@@ -3706,3 +3706,69 @@ Verification: see the commit message for the matcher, reloccheck and relocset re
   certain names, to recheck when better evidence turns up: RaceMode::InGameMenu/PointsScreen/AwardsScreen,
   AIDriver::UpdatePathTarget, GameView::UnlockCarsForRankEach, Car::UpdateSpringPoints/SetMaterialMode,
   CarInput::SetReverse/ToggleMirror.
+
+## Iteration 195 (names: free functions A) - 2026-12-15
+
+Free functions (and a few members of that range) named by address got names from their strings, callers and library identity. Renames only (declarations, definitions, calls, the four SYMBOL markers of nonport.cpp); comment lines unchanged. The rename map is tools-free: `ren195A.py` (code parts only, skips comment lines and `extern "C"` lines). Left as FUN_: 0x4a17b0 (single RET, no caller), 0x490ad0 (folded empty constructor), 0x4327d0 (extern "C" with SYMBOL and /alternatename, a rename would need the marker and pragma changed; role: front-end release).
+
+| address | name | evidence |
+|---|---|---|
+| 0x402c90 | DebugLogStub | empty; called with printf formats ("other exception %s", "file error: %s %s"); the 1.00 logger 0x470cf0 compiled out |
+| 0x403140 | ConstructPointer | VC6 std::_Construct for pointer elements |
+| 0x404d50 | LoadLanguageList | reads data/language/language.ini: NumLanguages, LanguageName/Initials/Id NN |
+| 0x405090 / 0x4052f0 | LoadLanguageTexts / FreeLanguageTexts | data/language/language_<name>.txt lines into the 0x1a3-entry table / frees them |
+| 0x405330 / 0x405350 / 0x405360 / 0x4053a0 | GetLanguageName / GetLanguageCount / GetLanguageInitials / GetLanguageId | return the arrays filled by 0x404d50; used by the setup dialog combo |
+| 0x405380 / 0x405390 | GetText / GetLanguage | text-table lookup (range docs call it GetText), current language index |
+| 0x4053e0 / 0x405410 / 0x405440 / 0x4054f0 | IsSeparator / SkipComment / ReadStatement / ReadWord | the ';' statement reader: separators ' ' \t \n \r , { }, '#' skips the line |
+| 0x4203e0 | CrossProduct | the cross-product expression, used for torque = force x arm |
+| 0x42a210 | MenuScreen2A8::ApplyDetailSettings | caps bit, render state, draw distance from the detail settings |
+| 0x4263f0 | AddCreditLine | flushes the parsed credits line into the credit-line vector |
+| 0x435b60 | Game::DrawMenuFrame | rows of the menu strip plus a cap strip (body comment) |
+| 0x437220 | Game::ConfirmDialog | confirmation dialog, -1 while open (twin 0x437770) |
+| 0x439080 | GetDefaultPoint | copies the shared default HudPoint DAT_00579bd0 |
+| 0x450a70 | DrawCaret | the definition was already SlotMenu::DrawCaret; the NameMenuGame caret declaration follows |
+| 0x456820 | ViewManager::UpdateFollowCamera | eases the smoothed eye/look offsets towards the preset, places the camera at the car |
+| 0x457b10 | LoadCameraPresets | loads data/settings/camera.txt |
+| 0x480740 / 0x480750 / 0x480770 / 0x480780 | current_time / SocketStartUp / SocketShutDown / goastrdup | GameSpy nonport.c: GetTickCount, WSAStartup(0x101), WSACleanup, malloc+strcpy; gcdkeyc.c already calls these names |
+| 0x487b30 | FormatHudText | vsprintf into the HUD text buffer DAT_0056541c drawn by the distance/time code |
+| 0x48e800 | RaceMode::GetTyreDynamicsId | DAT_004ff068[rally*10+stage], passed to Car::LoadTyreDynamics |
+| 0x490820 | RecordTable::Save | writes data/highscores/highscores.hs, enciphered, when dirty |
+| 0x495640 | TraceAxisGuid | empty release build of a debug trace of an axis GUID |
+| 0x4a1820 | GetProductKey | decodes the stored key string, used for the GameSpy challenge response |
+| 0x4a18d0 | LimitFrameRate | QueryPerformanceCounter + Sleep frame limiter |
+| 0x4a1ad0 | StoreInstallPath | module directory written to the registry as HDPath |
+| 0x4a3060 / 0x4a3170 | FillDisplayModeCombo / FillRefreshAndAntialiasCombos | setup dialog combo boxes 0x3e9 / 0x3f4,0x3f5 |
+| 0x4a3390 | OpenWindowAndCreateSubsystems | OpenWindow, shaders, input, sound, game |
+| 0x4a3930 / 0x4a3a00 | LoadShaderFile / ShutdownSubsystems | loads data/shaders/*.sha into memory / frees files and deletes the subsystems |
+| 0x485a50 | CompareByStageTime | was CompareByFUN_00491f70 (Player::GetStageTime) |
+
+Verification: match.py MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 0 definite (105); relocset 7. Script note: the comment-line skip must not treat `*(` code lines as comments (first pass missed one).
+
+## Iteration 195 (names: free functions B) - 2026-12-15
+
+Free functions named by address in 0x4a3b10..0x4c0d01 got names from their strings, bodies and callers (rename map: ren195B.py; code, declarations, calls and the SYMBOL marker of 0x4a7d30 only; comment lines unchanged). Left as FUN_ (thin evidence or by rule): 0x4a4ae0 (declared void, called by Startup, defined as SoundStaticInitializer; role of the call unclear), 0x4a4b06 (asm-kept import thunk), 0x4aabd0 / 0x4aabf0 / 0x4aac00 (compiler-generated static init and atexit destructor of the glyph-font globals), 0x4a95d0 (extern "C" fastcall destructor of WrappedGlyphFont), 0x4b78f0 and 0x4bc120 (members), and the already-named ones that only remain in `// original:` comments (0x4a4b10, 0x4a4bd0, 0x4a4e60.. file.cpp methods, 0x4b6ac0.. input, 0x4b2830.. SceneNode, 0x4b4530.. sphere, 0x4b8e50.. view).
+
+| Address | Name | Evidence |
+|---|---|---|
+| 0x4a3b10 / 0x4a3e40 / 0x4a3fe0 | PlayBugbearLogo / PlayJoWooDLogo / PlayIntroVideo | BinkVideo of data/video/bugbear.bik, jowood.bik, intro.bik with the same skip loop |
+| 0x4a3ca0 | RunGameFlow | Game object, network branch, the three videos, loading screen, game, options save; one caller in WinMain |
+| 0x4a4170 / 0x4a4250 / 0x4a42e0 / 0x4a43b0 | ValidateProductKey / PromptProductKey / StoreProductKey / ProductKeyDlgProc | "XXXX-XXXX-XXXX-XXXX" hex check; DialogBoxParam 0x69 loop; obfuscated key blob with accepted bit; dialog edit 0x3f9 |
+| 0x4a4440 / 0x4a45c0 | LoadSettingsFile / SaveSettingsFile | data/device.cfg, 0x98-byte Settings with magic, defaults when invalid |
+| 0x4a4660 / 0x4a4870 | LoadProgressFile / SaveProgressFile | data/options.cfg, Progress block (current or older 0x1bc layout), key re-check |
+| 0x4a49b0 | AutoDetectDetail | detail level 0-4 from renderer caps and video memory |
+| 0x4a4cb0 / 0x4a5920 | FreeArchiveCaches / ArchiveHasEntry | deletes every FileArchiveCache; dir.bzf next to the path holds the leaf name |
+| 0x4a5ec0 / 0x4a6050 | FileReadByte / FileExists | File::Read(1) fastcall helper; existence test (same name unk_403c90.cpp already used) |
+| 0x4a7d30 / 0x4a7da0 | SaveFpuControlWord / GetFpuControlWord | forces 64-bit precision, saves the first word; 0x4a7da0 is the GetFpuControlWord in the same TU (header return type fixed to unsigned short) |
+| 0x4aac50 / 0x4ac730 | PixelFormatBytes / SaveImageTga | format 0..7 to bytes per pixel; 18-byte TGA header with "Bugbear Entertainment Ltd." id, writes 24 or 32 bit |
+| 0x4af230..0x4af730 | ReadModelInt / Byte / String / Float / Vector / Matrix / NamedValue / SkipModelChunkRest / ReadModelPart | File::Read of 4, 1, NUL-terminated string, 4 (float), 12, 64, value+name, remaining chunk bytes, full part record |
+| 0x4af890 | ModelPartFlagsFromName | leading "_" or three digits to a flag mask (bits of n) |
+| 0x4b2c30 | UpdateSceneWorldTransforms | walks the hierarchy: world = local with position, times parent world, or the view basis |
+| 0x4b69f0 | PumpMessages | PeekMessage/Translate/Dispatch, WM_QUIT (0x12) clears the running flag |
+| 0x4b6c10 | MouseHookProc | WH_MOUSE hook: cursor position, button down/up flags |
+| 0x4b73b0 | SetKeyRepeatEnabled | stores DAT_0057bc58, which lets the keyboard hook accept auto-repeat key-downs |
+| 0x4b7670 / 0x4b76c0 / 0x4b7710 / 0x4b7730 | AnsiToWide / WideToAnsi / CopyAnsiToWide / CopyWideToAnsi | MultiByteToWideChar / WideCharToMultiByte with len-1 termination; the Copy variants are null-checked wrappers |
+| 0x4b7750 | SetRegistryString | RegSetValueExA REG_SZ, E_FAIL on error |
+| 0x4c0d01 | atexit | CRT atexit: callers register static destructors |
+- Merge review (iteration 195): both accepted (101 free functions named; files both agents touched merged by applying
+  ren195B.py on top of A's version, counts checked per file). The rallytrophy.h declaration of 0x4a7da0 now has the
+  definition's return type (unsigned short GetFpuControlWord); reactors stayed exact.

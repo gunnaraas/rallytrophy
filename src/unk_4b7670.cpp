@@ -3,7 +3,7 @@
 #include "rallytrophy.h"
 
 // FUNCTION: RALLYTROPHY 0x4b7670
-void FUN_004b7670(WCHAR* dst, const char* src, int len)
+void AnsiToWide(WCHAR* dst, const char* src, int len)
 {
     if (dst && src) {
         if (len == -1) {
@@ -15,7 +15,7 @@ void FUN_004b7670(WCHAR* dst, const char* src, int len)
 }
 
 // FUNCTION: RALLYTROPHY 0x4b76c0
-void FUN_004b76c0(char* dst, const WCHAR* src, int len)
+void WideToAnsi(char* dst, const WCHAR* src, int len)
 {
     if (dst && src) {
         if (len == -1) {
@@ -27,23 +27,23 @@ void FUN_004b76c0(char* dst, const WCHAR* src, int len)
 }
 
 // FUNCTION: RALLYTROPHY 0x4b7710
-void FUN_004b7710(WCHAR* dst, const char* src, int len)
+void CopyAnsiToWide(WCHAR* dst, const char* src, int len)
 {
     if (dst && src) {
-        FUN_004b7670(dst, src, len);
+        AnsiToWide(dst, src, len);
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x4b7730
-void FUN_004b7730(char* dst, const WCHAR* src, int len)
+void CopyWideToAnsi(char* dst, const WCHAR* src, int len)
 {
     if (dst && src) {
-        FUN_004b76c0(dst, src, len);
+        WideToAnsi(dst, src, len);
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x4b7750
-HRESULT FUN_004b7750(HKEY key, const char* name, const char* value)
+HRESULT SetRegistryString(HKEY key, const char* name, const char* value)
 {
     if (RegSetValueExA(key, name, 0, REG_SZ, (const BYTE*)value, strlen(value) + 1)) {
         return E_FAIL;

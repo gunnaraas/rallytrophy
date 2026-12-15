@@ -133,11 +133,11 @@ void GameScreen24FC::Setup(MenuGame* game)
     m_state = 1;
     float x = H5a_LEFT * DAT_0056aea8;
     float y = H5a_TOP * DAT_0056aeac;
-    labels[0].text = FUN_00405380(0x99);
+    labels[0].text = GetText(0x99);
     labels[0].x = x;
     labels[0].y = y;
     y = H5a_BACKY * DAT_0056aeac;
-    labels[1].text = FUN_00405380(0x18);
+    labels[1].text = GetText(0x18);
     labels[1].x = x;
     labels[1].y = y;
     float sx = H5a_COLX * DAT_0056aea8;
@@ -177,7 +177,7 @@ int GameScreen24FC::Frame()
     int first = 1;
     RefreshSlots();
     int wait = 0;
-    while (FUN_004b69f0(wait) && !done && !clicked) {
+    while (PumpMessages(wait) && !done && !clicked) {
         int hit;
         m_game->Update();
         mouse = *(HudPoint*)&DAT_0057ba00;
@@ -351,7 +351,7 @@ void GameScreen24FC::DrawField(int k)
     char buf[0x20];
     char dateBuf[0x20];
     if (records[k].kind == 1) {
-        H5d_L.AssignA(FUN_00405380(0x9a));
+        H5d_L.AssignA(GetText(0x9a));
         H5d_L.AppendA(": ");
         text->color = color.value;
         text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
@@ -360,7 +360,7 @@ void GameScreen24FC::DrawField(int k)
     } else if (records[k].kind == 0) {
         return;
     } else {
-        H5d_L.AssignA(FUN_00405380(0x96));
+        H5d_L.AssignA(GetText(0x96));
         H5d_L.AppendA(": ");
         text->color = color.value;
         text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
@@ -371,13 +371,13 @@ void GameScreen24FC::DrawField(int k)
     }
     y = DAT_0056aeac * 18.0f + y;
     x = DAT_0056aea8 * 485.0f;
-    H5d_L.AssignA(FUN_00405380(0x9f));
+    H5d_L.AssignA(GetText(0x9f));
     H5d_L.AppendA(": ");
     text->color = color.value;
     text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
-    H5d_L.AssignB(FUN_00405380(0xb4 + records[k].index));
+    H5d_L.AssignB(GetText(0xb4 + records[k].index));
     H5d_L.AppendA(" ");
-    H5d_L.AppendA(FUN_00405380(0x1b));
+    H5d_L.AppendA(GetText(0x1b));
     H5d_L.AppendA(" ");
     int v = records[k].value;
     if (DAT_00501458) {
@@ -390,7 +390,7 @@ void GameScreen24FC::DrawField(int k)
     if (records[k].kind == 1) {
         y = DAT_0056aeac * 18.0f + y;
         x = DAT_0056aea8 * 485.0f;
-        H5d_L.AssignB(FUN_00405380(0xa0));
+        H5d_L.AssignB(GetText(0xa0));
         H5d_L.AppendA(": ");
         text->color = color.value;
         text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
@@ -404,7 +404,7 @@ void GameScreen24FC::DrawField(int k)
         text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
         y = DAT_0056aeac * 18.0f + y;
         x = DAT_0056aea8 * 485.0f;
-        H5d_L.AssignC(FUN_00405380(0xa1));
+        H5d_L.AssignC(GetText(0xa1));
         H5d_L.AppendD(": ");
         text->color = color.value;
         text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
@@ -419,7 +419,7 @@ void GameScreen24FC::DrawField(int k)
     }
     y = DAT_0056aeac * 18.0f + y;
     x = DAT_0056aea8 * 485.0f;
-    H5d_L.AssignC(FUN_00405380(0x171));
+    H5d_L.AssignC(GetText(0x171));
     H5d_L.AppendC(": ");
     text->color = color.value;
     text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);

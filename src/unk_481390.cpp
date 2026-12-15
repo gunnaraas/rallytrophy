@@ -1073,7 +1073,7 @@ void NetRace::ServiceNetwork()
         message.type = 0;
         Lock();
         Player* local = m_localPlayer;
-        gcd_compute_response(FUN_004a1820(), (const char*)&local->unk1830, message.text);
+        gcd_compute_response(GetProductKey(), (const char*)&local->unk1830, message.text);
         buffer.size = sizeof(message);
         buffer.data = &message;
         IDirectPlay8Peer* peer = DAT_0056b0b8->m_peer; // fakematch: one-use local, m_peer load after the buffer setup as in the original
@@ -1117,7 +1117,7 @@ void NetRace::ServiceNetwork()
                         DEBUG_LOG("error: %s", DXErrorString(hr));
                     } else if (address) {
                         address->GetComponentByName(L"hostname", text.wide, &size, &type);
-                        FUN_004b7730(text.ansi, text.wide, -1);
+                        CopyWideToAnsi(text.ansi, text.wide, -1);
                         address->Release();
                     }
                 } else {
@@ -1130,7 +1130,7 @@ void NetRace::ServiceNetwork()
                         if (peer->GetLocalHostAddresses(addresses, &count, 0) >= 0) {
                             address = addresses[0];
                             address->GetComponentByName(L"hostname", text.wide, &size, &type);
-                            FUN_004b7730(text.ansi, text.wide, -1);
+                            CopyWideToAnsi(text.ansi, text.wide, -1);
                             for (DWORD j = 0; j < count; j++) {
                                 addresses[j]->Release();
                             }
@@ -1434,7 +1434,7 @@ void NetRace::UpdateMessages()
                 Player* player = m_removed[i];
                 if (!player->unk1828) {
                     NetMessage* message = &m_messages[m_nextMessage];
-                    sprintf(message->text, "%s: %s", player->name, FUN_00405380(0x135));
+                    sprintf(message->text, "%s: %s", player->name, GetText(0x135));
                     message->time = m_time;
                     message->active = 1;
                     player->unk1828 = 1;
@@ -1448,7 +1448,7 @@ void NetRace::UpdateMessages()
         if (unk854) {
             unk854 = 0;
             NetMessage* message = &m_messages[m_nextMessage];
-            sprintf(message->text, "%s: %s", m_hostPlayer->name, FUN_00405380(0x123));
+            sprintf(message->text, "%s: %s", m_hostPlayer->name, GetText(0x123));
             message->time = m_time;
             message->active = 1;
             if (++m_nextMessage >= 4) {

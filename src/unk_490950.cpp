@@ -115,7 +115,7 @@ Player::Player(const WCHAR* playerName, DWORD playerId, int host, int isLocal)
     id = playerId;
     unk34 = host;
     local = isLocal;
-    FUN_004b7730(name, playerName, 0x1e);
+    CopyWideToAnsi(name, playerName, 0x1e);
     unk40 = 0;
 }
 
