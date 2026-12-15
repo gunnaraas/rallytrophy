@@ -4832,3 +4832,49 @@ Baseline per-function status recorded first (full non-quiet run: MATCH 2024 / NO
   definite mismatches — a new rung-0-style queue (wrong member layout/destruction order in "exact" functions), to be
   worked like reloccheck findings. CarBody stand-ins: six retired; the remaining Vec3 <-> ScenePoint casts (one
   helper per file) reflect that Vec3 and ScenePoint are one class in the original — lead: unify them.
+
+## Iteration 219 (EH findings A) (2026-12-15)
+
+- Sprite (include/unk_481390.h; ctors 0x4a8580 / 0x4a85e0, ~Sprite 0x4a86d0): the original's sixth unwind state is a member at 0x84 (`SpriteFlag`, int with an empty dtor,
+  EH layout only), not a `SpriteBase` base at 0. `class Sprite : public SpriteBase` is gone (old text kept in a dated line; SpriteBase stays declared, unused). `unk84 = -1` in
+  InitDefaults is spelled `unk84.v = -1` (an operator= member moved the store before the 0x10 stores).
+- WrappedGlyphFont (0x4a9520 / 0x4a95d0): no GlyphFont base in the original (its state 0 destroys the atlas Sprite at 0x48 directly; an explicit or __forceinline inline
+  ~GlyphFont still calls out of line). GlyphFont is merged into WrappedGlyphFont (only ever instantiated as such); GetWidth / GetWidthW / Measure / Load are its members now.
+- DrawContext (0x4b7a40): destroyed members are at 0x174 (`DrawWord`), 0x178 (`DrawParams`: three floats + mode dword, the fog arguments of Slot90) and 0x188; DrawScalar retired
+  (`#if 0`).
+- SceneEntry::~SceneEntry (0x4b89f0): ehcheck shows no finding for src/unk_4b83a0.cpp on this tree (the [consistency] suspect was not reproduced per file).
+
+## Iteration 219 (EH findings B)
+
+- 2026-12-15, rung 0b (tools/ehcheck.py findings): fixed by the original's unwind data (all exact before and after):
+  U40A7B0Owner dtor 0x40a7b0 (states 0/1 destroy this+0 / this+0xc: pos / mat are ScenePoint / SceneTransform, the target's too),
+  U40B480 dtor 0x40b480 (empty-dtor members at +0x14 / +0x20: ScenePoint), SampleHolder dtor 0x40c700 (SampleDt is 8 bytes: members at
+  +4..+0x24, StSample is 0x2c), BoundsNode dtor 0x418300 (no NodeTag base / local: min / max are ScenePoint at +0 / +0xc; ScenePoint got an
+  `operator[](int)` for the axis-indexed reads), ColHolder ctors 0x41b7f0 / 0x41b8c0 and dtor 0x41b990 (one class: p at +0, a ColBox member at +4
+  whose inline ctor clears the flag; ColPtr as a base is gone, the dtor is ColHolder's).
+- Left (dated notes at the functions): Config::Validate 0x4079c0 (original has state 11, parent 0, no cleanup, no state store seen
+  in the body), TriCollector::Closest 0x4193a0 (original's state 4 object is at ebp-0xc, the built `unused` at -0x28; moving res / unused, an
+  empty-class stand-in at -0x20: still not -0xc), ColModel ctor 0x41a890 (original's state 8 destroys the object at -0x30 (the V3D e2 slot) while the
+  code's e1 is at -0x3c; making e2 the ScenePoint moves the state store before the first Sub and loses the match), BinkVideo ctor 0x4097a0 (ehcheck
+  reports no finding; the stand-in CStr's funclet target is the string destructor 0x430720, the real CStr 0x4bc8b0 is a char* wrapper, so the real one does
+  not agree with the evidence).
+- Reactor: the header changes (unk_40a7b0.h now includes scene_object.h) flipped LoadConfig 0x411600 (6 bytes). Probing typedefs on top showed the exact residue at +6 symbols; landed with real typed members instead of pads: U40A7B0Target `int unk04, unk08, unk0c; short unk10, unk12` (was `char pad[0x10]`), U40A7B0Owner `short unk4c, unk4e` (was `char pad1[4]`), ScenePoint::operator[] (non-const, used by BoundsNode min/max); tagged `fakematch:` in include/unk_40a7b0.h (the members are real, only the split into words is steered). SaveGame::LoadSlot and SnowFall unchanged.
+- Result: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 105 findings, 0 definite; relocset 7; ehcheck 502 with EH, 484 identical, 18 functions with definite findings (was 25).
+
+## Iteration 219 (EH findings C) (2026-12-15)
+
+Rung 0b, the seven files of this batch (tools/ehcheck.py per file: 0 definite findings afterwards, code bytes unchanged, per-function match results identical).
+- MenuScreen8DC::Frame 0x424960 / MenuScreen2A8::Frame 0x42a330: the two loop locals swap (`LoopCol0 col` declared before `LoopSclQ sc`: the original's states 16 / 17 sit at the 4-byte then the 8-byte slot).
+- Car::EmitEffects 0x469a20: `Vec3 vel2` is declared before `vel` (states 1 / 2 = vel2 / vel) and `vel` is copy-constructed from body->vel (the state store comes after the three component copies, as in the original); `origin` before `dir` in the spray block.
+- SnowFall::Update 0x4751b0: `Vec3 qa, qb, qc, qd` (was qa, qc, qb, qd). SnowFall 0x474c50 (same TU) stays exact.
+- Car::Draw459270 0x459270: the original's unwind map has no pad / tmp: states 2 / 3 are the face's `fwd` / `up` (Vec3, EnvVec was a trivial stand-in) constructed after Slot24, then m (4) and b (5). pad / tmp (the iteration 207 fakematch, the "unread tmp") are gone (kept in `#if 0`); the CrossProduct call takes `up, fwd` directly (no EnvVec casts).
+- Stage::~Stage 0x40ebc0 / StageSceneOut dtor 0x40eb80: the unwind map names ten empty-destructor members at 0x08, 0x0c, 0x18, 0x24, 0x30, 0x3c, 0x48, 0x50, 0x58, 0x68 of the scene object (Stage + 0x1a0; the loaders' StSceneState view agrees: placement at 0x30, the light colours at 0x3c, flareRect at 0x58, flarePath string at 0x7c) plus the std::string at 0x7c. The old StageScene put one-byte SceneDt members at 0x1e..0x27 (only the count was right) and carried the methods 0x410380 / 0x410720 / 0x410f70 / 0x411080 / 0x4110c0, whose `this` is the whole Stage (vecA / vecB = Stage 0x28 / 0x38, which also overlapped the 0x24 / 0x30 members). Split: StageScene (include/unk_40c830.h) is the real member (SceneDt4 / 12 / 8 / 16 / 20 sized by the gaps, SceneObj7c, pad to 0x1a0) and the methods moved to StageView, a view of the Stage (lead: give sceneObjs / blockObjs ModelObject elements and make them Stage methods). The old class is kept in `#if 0`.
+- Game::CreateTextRenderers 0x430cf0 (maxState 11 vs 5): left. The original's table has states 5..10 with no cleanup and no state store in the code; only phantom declarations would reproduce six dead states. Dated note at the function.
+- Reactors FUN_004a2440, LoadConfig 0x411600, LoadSlot 0x44d6a0, SnowFall 0x474c50: see the full-run line below.
+- Full: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 0 definite (105); relocset 7; ehcheck 484 identical / 18 definite functions (25 before; none left in this batch except CreateTextRenderers' maxState); reactors exact; Stage::Stage 4907, FillCells 1693, Build 12, LoadEffect 1245, SceneSetup 213 unchanged; every `//` line of the main repo's versions of the changed files present verbatim. ~34 single-file compiles, 1 full run.
+- Merge review (iteration 219): all three accepted; EH-definite functions 25 -> 5 (7 findings; list in the regenerated
+  analysis/eh-findings.txt). Draw459270's unread `Vec3 tmp` fakematch is gone (the EH map gave its real locals). The
+  unk_40a7b0.h residue (int/short words in place of pads, tagged) is still needed in the merged tree: with the pads
+  back LoadConfig 0x411600 fails (probe at merge) — the widths are not evidenced; replace with a real residue when one
+  is found. Leads: StageView (the five Stage-`this` methods moved off StageScene) should become real Stage methods with
+  typed sceneObjs/blockObjs; Config::Validate state 11, TriCollector::Closest, ColModel ctor, Game::CreateTextRenderers.

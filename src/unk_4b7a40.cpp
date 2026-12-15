@@ -44,11 +44,11 @@ DrawContext::DrawContext()
     unk188.x = 0;
     unk188.y = 0;
     unk188.z = 0;
-    unk174.x = 0;
-    unk184 = 0;
-    unk174.y = 0;
-    unk180.value = 0;
-    unk174.z = 1.0f;
+    unk174.value = 0;
+    unk178.mode = 0;
+    unk178.a = 0;
+    unk178.c = 0;
+    unk178.b = 1.0f;
 }
 
 // FUNCTION: RALLYTROPHY 0x4b7bd0
@@ -166,9 +166,9 @@ void DrawContext::DrawViews(DrawDevice* device, void* view)
     DAT_00581dd4.Fill(0, &zero);
     DAT_0057bdb0 = device->Slot88(0xb);
     device->Slota0(&unk188);
-    if (unk184) {
+    if (unk178.mode) {
         device->Slot84(0xd, 1);
-        device->Slot90(unk184, &unk174, unk174.y, unk174.z, unk180.value);
+        device->Slot90(unk178.mode, &unk174, unk178.a, unk178.b, unk178.c);
     } else {
         device->Slot84(0xd, 0);
     }

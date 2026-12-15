@@ -88,6 +88,7 @@ typedef void Generated_409700();
 NamedDerived* NewNamedDerived() { return new NamedDerived; } // forces the vtable/dtor emission
 
 #define vid() ((BinkVideoLayout*)this)   // typed view of the BinkVideo data (only inside BinkVideo members)
+// 2026-12-15 (iteration 219): ehcheck reports no finding; the local CStr stand-in is the std::string-like temporary (destructor 0x430720), not the real CStr (0x4bc8b0, a char* wrapper), so it stays.
 // FUNCTION: RALLYTROPHY 0x4097a0
 BinkVideo::BinkVideo(const char* name, RenderDevice* device, int flags)
 {

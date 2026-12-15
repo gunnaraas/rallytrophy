@@ -328,7 +328,7 @@ void WrappedGlyphFont::DrawNameTagWide(RenderDevice* device, Camera* camera, Vec
 }
 
 // FUNCTION: RALLYTROPHY 0x4aa430
-float GlyphFont::GetWidth(const char* text, int raw)
+float WrappedGlyphFont::GetWidth(const char* text, int raw)
 {
     AnsiToWide(DAT_0057a7d8, text, -1);
     return GetWidthW(DAT_0057a7d8, raw);
@@ -338,7 +338,7 @@ float GlyphFont::GetWidth(const char* text, int raw)
 // Re-read the glyph through `glyphs[map[idx]]` at every use (no FontGlyph* local) so the sum is emitted b, w, a.
 // Guarded do-while: `if (i < len) { p = text; do {...} while (i < len); }`.
 // History: analysis/history/unk_4aa430.md
-float GlyphFont::GetWidthW(const unsigned short* text, int raw)
+float WrappedGlyphFont::GetWidthW(const unsigned short* text, int raw)
 {
     float maxW = 0.0f;
     float w = 0.0f;
@@ -368,7 +368,7 @@ float GlyphFont::GetWidthW(const unsigned short* text, int raw)
 // Returns the size through a hidden by-value Vec2 return pointer (eax = out); the caller PrintWide 0x4a97f0 gets
 // an extra EH state.
 // History: analysis/history/unk_4aa430.md
-Vec2 GlyphFont::Measure(const unsigned short* text, float sx, float sy)
+Vec2 WrappedGlyphFont::Measure(const unsigned short* text, float sx, float sy)
 {
     Vec2 size;
     size.x = 0.0f;
@@ -408,7 +408,7 @@ void FUN_004aabf0()
 }
 
 // FUNCTION: RALLYTROPHY 0x4aa9c0
-void GlyphFont::Load(const char* name)
+void WrappedGlyphFont::Load(const char* name)
 {
     char path[256];
     sprintf(path, "%s%s", name, ".tga");

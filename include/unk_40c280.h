@@ -46,7 +46,11 @@ public:
 };
 
 // Holder of one sound sample, released through DAT_0056b0b0 (0x40c6f0 ctor, 0x40c700 dtor).
+// 2026-12-15 (iteration 219): 8 bytes each (the original destroys members at +4, +0xc, +0x14, +0x1c, +0x24; StSample is 0x2c bytes). Old line:
+#if 0
 struct SampleDt { ~SampleDt() {} };   // empty-destructor members only reproduce the original unwind state 4
+#endif
+struct SampleDt { char pad[8]; ~SampleDt() {} };
 class SampleHolder {
 public:
     void* sample;

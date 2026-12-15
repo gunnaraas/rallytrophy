@@ -274,6 +274,7 @@ float SweepQuery::Cast(float r, float* org, float* dir, float* outPt, float* out
 // Query sphere: centre and radius, filled in after construction (declare-then-assign gives the original store order).
 struct Sph419 { ScenePoint c; float d; Sph419() {} ~Sph419() {} };
 
+// 2026-12-15 (iteration 219): ehcheck: the original's state-4 object is at ebp-0xc, the built `unused` at ebp-0x28 (res/unused swapped: res -0x4c, unused -0x28; an empty-class stand-in: -0x20). Not found; left.
 // FUNCTION: RALLYTROPHY 0x4193a0
 // Loops use `continue` exits and declare-then-assign copies (Sph419 P; P.c = pos; P.d = r; ScenePoint lo, hi).
 // Hit loop builds e1 by copy-ctor with pa/p1/p2 pointers up front; loop 2 walks headT itself; res copied last.

@@ -31,6 +31,7 @@ struct ScenePoint {
         return *this;
     }
     float SquaredLength() const { return x * x + y * y + z * z; }
+    float& operator[](int axis) { return (&x)[axis]; } // 2026-12-15 (iteration 219): BoundsNode's min/max are indexed by axis
     float x, y, z;
 };
 

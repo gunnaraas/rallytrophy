@@ -287,7 +287,8 @@ void SnowFall::Update(RenderDevice* device, Camera* camera, int a, int b, float 
     ((int*)world.m)[12] = c0;
     ((int*)world.m)[13] = c1;
     ((int*)world.m)[14] = c2;
-    Vec3 qa, qc, qb, qd;
+    // 2026-12-15 (iteration 219, EH findings C): declared qa, qb, qc, qd (was qa, qc, qb, qd): the original's unwind states 2 / 3 sit at the qb / qc slots; same bytes.
+    Vec3 qa, qb, qc, qd;
     Vec3 right;
     Vec3* cb = &camera->forward;
     Vec3* ca = &camera->up;

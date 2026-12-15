@@ -905,9 +905,18 @@ Stage::Stage(int a, int b, int c, int d)
 class StageSceneOut {
 public:
     ~StageSceneOut();
+#if 0 // 2026-12-15 (iteration 219): the members are StageScene's now (unk_40c830.h)
     BYTE pad0[0x28 - 10];
     SceneDt dt0, dt1, dt2, dt3, dt4, dt5, dt6, dt7, dt8, dt9;
     BYTE pad28[0x7c - 0x28];
+    SceneObj7c obj7c;
+#endif
+    BYTE pad0[8];
+    SceneDt4 m08;
+    SceneDt12 m0c, m18, m24, m30, m3c;
+    SceneDt8 m48, m50;
+    SceneDt16 m58;
+    SceneDt20 m68;
     SceneObj7c obj7c;
 };
 StageSceneOut::~StageSceneOut()
@@ -1343,7 +1352,7 @@ void StageGrid::Build()
 // The mesh effect list is a real std::vector<int*>; holding vecA[i] in a reference keeps the original's dead lea.
 // vecA/vecB must stay hand types: std::vector members would break Stage::~Stage and Stage::Stage.
 // History: analysis/history/unk_40c830.md
-void StageScene::ScanEffects()
+void StageView::ScanEffects()
 {
     unsigned int i, j;
     SceneMesh* mesh;
@@ -1475,7 +1484,7 @@ void Anchor410700();
 // Merge review 2026-12-14 (iteration 146): kept only the typed ConfigVector2 field copies (de-pun of *(EffectUV*)&): 2101 -> 2107 bytes, 1278 -> 1246 differing, 306 lines. NOT merged again: plain ifs for the name tests (the original jumps to the join after a match; see the 2026-12-09 review) and the MatNameView double read (2167 bytes / 1077 / 259 lines with the else-if chain; a pun view, steering while not exact); the water-arm `return;` is kept.
 // 2026-12-14 (iteration 154, rung 3b, ~42 compiles): MatName as `n = name; if (!n) n = default; return n;` and river1 texture loads moved after the tail stores: insdiff --norm 431 -> 412 lines, 1246 -> 1245 differing (2107 bytes unchanged). No effect or worse: C-style `else kind = m[0x2f]` (2098/1298), `!call` tests, double-read MatName via m[] (same as base), field-pointer volatile read (2167/1097/348, steering), river/waterfall TexScroller args read directly (2046..2095, +20 lines), river2 loads late (1253), reversed river tail stores (1239 bytes but 429 lines), waterfall loads late/mid (2159 / same), water m[1] moves, kind==3 selector, unsigned kind. Left: kind not in edi (name reload per compare), arms 1/2 fall into the next compare, water tail epilogue clones.
 #define PV p
-void StageScene::LoadEffect(int* p)
+void StageView::LoadEffect(int* p)
 {
     Stage& st = *(Stage*)this;                         // the effect loader is called on the whole Stage (this is its scene base's owner)
     int* m = (int*)p[0];                               // the mesh's material
@@ -1601,7 +1610,7 @@ STORE:
 // Appends the handle of every owner (plus the stage's timed lists) to `out`.
 // Index through a reference to the member (`first[i]`) to keep the per-iteration re-read of `first`.
 // History: analysis/history/unk_40c830.md
-void StageScene::CollectHandles(SceneStage* s, GrowArray* out)
+void StageView::CollectHandles(SceneStage* s, GrowArray* out)
 {
     s->lists.Collect(out);
     SceneHandleOwner**& first = vecH.first;
@@ -1613,7 +1622,7 @@ void StageScene::CollectHandles(SceneStage* s, GrowArray* out)
 }
 
 // FUNCTION: RALLYTROPHY 0x411080
-int StageScene::CellIndex(float* pos)
+int StageView::CellIndex(float* pos)
 {
     int x, z;
     CellCoords(pos, &x, &z);
@@ -1623,7 +1632,7 @@ int StageScene::CellIndex(float* pos)
 
 
 // FUNCTION: RALLYTROPHY 0x4110c0
-void StageScene::CellCoords(float* pos, int* x, int* z)
+void StageView::CellCoords(float* pos, int* x, int* z)
 {
     int cx = RoundF((pos[0] - originX) / cellW - DAT_004e138c);
     int cz = RoundF((pos[2] - originZ) / cellH - DAT_004e138c);

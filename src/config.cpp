@@ -345,6 +345,7 @@ void Config::Define(const ConfigKey* keys, int count)
     }
 }
 
+// 2026-12-15 (iteration 219): tools/ehcheck.py: the original has maxState 12 (state 11, parent 0, no cleanup, no state store found in the body); the build has 11. Cause not found; left.
 // FUNCTION: RALLYTROPHY 0x4079c0
 // Throws a filename-bearing missing-variable error for the first entry that was never assigned.
 // The filename is the implicit const char* -> string temporary; two extra vector::size() calls before the message

@@ -2971,6 +2971,9 @@ public:
 };
 
 // FUNCTION: RALLYTROPHY 0x430cf0
+// 2026-12-15 (iteration 219, EH findings C): tools/ehcheck.py: the original's FuncInfo has maxState 11 (states 0-4 = the five `new` expressions with operator delete cleanups,
+// states 5-10 with no cleanup and no state store in the code) against 5 here. Whatever allocated the six dead states left no code; any declaration that reproduces them
+// would be a phantom, so the function stays as it is (code exact, EH table short).
 void Game::CreateTextRenderers()
 {
     if (!bigText) {

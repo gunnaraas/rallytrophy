@@ -18,8 +18,31 @@ struct GlyphColor { // empty out-of-line dtor (0x402c90) gives the original's EH
     operator unsigned() const { return value; }
 };
 struct GlyphTail { char pad[8]; ~GlyphTail() {} };
-class WrappedGlyphFont : public GlyphFont {
+class WrappedGlyphFont {
 public:
+    // Former GlyphFont members (merged 2026-12-15, iteration 219; see include/unk_4aa430.h).
+    FontGlyph* glyphs;      // 0x0
+    char unk4[4];
+    unsigned short* ids;    // 0x8
+    unsigned short* map;    // 0xc
+    char unk10[0xc];
+    float scaleX;           // 0x1c
+    float scaleY;           // 0x20
+    int spaceW;             // 0x24
+    int spacing;            // 0x28
+    int lineH;              // 0x2c
+    int mapCount;           // 0x30
+    int firstChar;          // 0x34
+    char unk38[4];
+    int glyphCount;         // 0x3c
+    char unk40[8];
+    Sprite sprite;          // 0x48: the glyph atlas as a material
+    VidImage* texture;      // 0x11c: font image, freed once it is uploaded
+
+    float GetWidth(const char* text, int raw);                 // 0x4aa430
+    float GetWidthW(const unsigned short* text, int raw);      // 0x4aa460
+    Vec2 Measure(const unsigned short* text, float sx, float sy); // 0x4aa5a0: size of the text block
+    void Load(const char* name);                               // 0x4aa9c0
     WrappedGlyphFont(RenderDevice* device, const char* fontName, float scaleX, float scaleY); // 0x4a9520
     ~WrappedGlyphFont();                                         // 0x4a95d0
     void CreateTexture(RenderDevice* device, VidImage* image);   // 0x4a9660

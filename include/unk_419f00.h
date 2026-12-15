@@ -73,6 +73,9 @@ struct ColOwner { char pad[0x124]; ColMeshList meshes; };
 #endif
 // Base of ColHolder: owns the model; its constructor clears the flag, and once it has run the derived
 // constructor is in EH state 0 (unwind calls ~ColPtr 0x41b990).
+// 2026-12-15 (iteration 219, EH findings B): the original's ColHolder ctors and ~ColPtr 0x41b990 unwind state 0 destroys an empty-destructor object at
+// this+4 (not a base at this+0): the 0x30 bytes after `p` (f[11], flag) are one member, ColBox, whose inline constructor clears the flag. The old text:
+#if 0
 struct ColPtrBase { ~ColPtrBase() {} };
 struct ColPtr : ColPtrBase {
     ColModel* p;
@@ -81,7 +84,26 @@ struct ColPtr : ColPtrBase {
     ColPtr() : flag(0) {}
     ~ColPtr();                   // 0x41b990
 };
+#endif
+struct ColBox {
+    int f[11];
+    char flag;
+    ColBox() : flag(0) {}
+    ~ColBox() {}
+};
+// ColPtr is gone as a base: the original's ctors and the destructor 0x41b990 are one class (state 0 = the member at +4), named ColHolder.
+#if 0
+struct ColPtr {
+    ColModel* p;
+    ColBox box;                  // 0x04
+    ~ColPtr();                   // 0x41b990
+};
 struct ColHolder : ColPtr {      // 0x34 bytes
+#endif
+struct ColHolder {      // 0x34 bytes
+    ColModel* p;
+    ColBox box;                  // 0x04
+    ~ColHolder();                // 0x41b990
 #if 0 // 2026-12-15 (iteration 218): ColOwner is ModelObject
     ColHolder(ColOwner* o, int);                          // 0x41b7f0
     ColHolder(ColOwner* o, int a, int b);                 // 0x41b8c0

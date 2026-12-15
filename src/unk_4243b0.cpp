@@ -318,8 +318,9 @@ int MenuScreen8DC::Frame()
             HudPoint scale = *game->GetScale();
             for (int i = 0; i < 6; i++) {
                 int selected = (i == m_selected);
-                LoopSclQ sc;
+                // 2026-12-15 (iteration 219, EH findings C): col before sc (the original's unwind map has the 4-byte object in the lower slot, state 16, then the 8-byte one); same bytes.
                 LoopCol0 col;
+                LoopSclQ sc;
                 if (selected) { col.v = DAT_00508c0c; sc.x = 1.0f; sc.y = 1.0f; }
                 else { col.v = DAT_00508c04; sc.x = 1.0f; sc.y = 1.0f; }
                 text->color = col.v;

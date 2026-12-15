@@ -23,14 +23,24 @@ struct TriMesh;                            // collision triangle mesh (unk_41857
 
 struct NodeTag0 { ~NodeTag0() {} };
 struct NodeTag : NodeTag0 { ~NodeTag() {} };
+// 2026-12-15 (iteration 219, EH findings B): BoundsNode has no tag base: the original's unwind state 0 destroys the object at this+0 and state 1
+// the one at this+0xc, i.e. the box corners min / max (ScenePoint, empty destructor; the dtor's own cast `*(const ScenePoint*)max` shows the type).
+// The old class head and corner declarations:
+#if 0
 class BoundsNode : NodeTag {                         // 0x28 bytes: min/max box, two children, triangle index list
+#endif
+class BoundsNode {                         // 0x28 bytes: min/max box, two children, triangle index list
 public:
     BoundsNode();                          // 0x4182e0 (zeroes 0x18..0x27)
     ~BoundsNode();                         // 0x418300 (frees both children)
     int PartitionAxis(int axis, const TriMesh* mesh); // 0x418370
     bool Split(const TriMesh* mesh);               // 0x418430
+#if 0
     float min[3];
     float max[3];
+#endif
+    ScenePoint min;
+    ScenePoint max;
     BoundsNode* left;                      // 0x18
     BoundsNode* right;                     // 0x1c
     int count;                             // 0x20

@@ -39,9 +39,9 @@ BoundsNode::BoundsNode()
 
 // FUNCTION: RALLYTROPHY 0x418300
 // The empty-destructor local shifts the unwind state of the child deletes to 1, as in the original.
+// 2026-12-15 (iteration 219): no local any more: the unwind states 0/1 are the min / max members (ScenePoint), see include/unk_416f30.h.
 BoundsNode::~BoundsNode()
 {
-    NodeTag0 g;
     if (left)
         delete left;
     if (right)
@@ -87,8 +87,8 @@ bool BoundsNode::Split(const TriMesh* mesh)
     if (count < DAT_004f6048)
         return false;
     ScenePoint ext;
-    ext = *(const ScenePoint*)max;
-    ext -= *(const ScenePoint*)min;
+    ext = max;
+    ext -= min;
     int axis = 0;
     if (ext.y > ext.x) {
         axis = 1;

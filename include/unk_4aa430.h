@@ -11,6 +11,9 @@ struct FontGlyph {          // 0x1c bytes, read from the .inf file
     float u0, v0, u1, v1;   // 0xc: texture rectangle of the glyph
 };
 
+// 2026-12-15 (iteration 219): GlyphFont is merged into WrappedGlyphFont (include/unk_4acd60.h): the original's WrappedGlyphFont
+// unwinds the atlas Sprite at 0x48 directly (ehcheck.py), not through a GlyphFont base destructor. Old declaration:
+#if 0
 class GlyphFont {
 public:
     FontGlyph* glyphs;      // 0x0
@@ -36,5 +39,6 @@ public:
     Vec2 Measure(const unsigned short* text, float sx, float sy); // 0x4aa5a0: size of the text block
     void Load(const char* name);                               // 0x4aa9c0
 };
+#endif
 
 #endif

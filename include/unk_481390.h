@@ -657,13 +657,18 @@ struct SpriteBase {
     ~SpriteBase() {}
 };
 
+// 2026-12-15 (iteration 219): the original's Sprite has an EH-destroyed member at 0x84 (unwind state between unk70 and unk88),
+// not a base at 0 (ehcheck.py): the dword at 0x84 is this word-sized class with an (empty) destructor.
+struct SpriteFlag {
+    SpriteFlag() {}
+    ~SpriteFlag() {}
+    int v;
+};
+
 #endif
 
-#ifdef SPRITE_EH_LAYOUT
-class Sprite : public SpriteBase {
-#else
+// 2026-12-15 (iteration 219): was `class Sprite : public SpriteBase` under SPRITE_EH_LAYOUT (the base gave the extra unwind state; see SpriteFlag).
 class Sprite {
-#endif
 public:
     Sprite();                          // 0x4a8580
     Sprite(const char* name);          // 0x4a85e0
@@ -700,7 +705,11 @@ public:
     float unk70[4];                    // 0x70
 #endif
     int unk80;                         // 0x80
+#ifdef SPRITE_EH_LAYOUT
+    SpriteFlag unk84;                  // 0x84
+#else
     int unk84;                         // 0x84
+#endif
 #ifdef SPRITE_EH_LAYOUT
     SpriteColor unk88;                 // 0x88
 #else

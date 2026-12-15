@@ -139,9 +139,9 @@ void Car::Draw459270(ViewManager* view, DrawContext* context)
         count = 1;
     }
     for (unsigned face = start; face < 6; face += count) {
-        EnvVec fwd, up;
         ((EnvDevice*)DAT_0056b0ac)->BeginFace(car->target, face, 1, 1);
         ((RaceDeviceSlots*)DAT_0056b0ac)->Slot24(2);
+        Vec3 fwd, up;
         switch (face) {
         case 0:
             fwd.x = 1.0f;
@@ -194,11 +194,15 @@ void Car::Draw459270(ViewManager* view, DrawContext* context)
         }
         EnvMat m;
         EnvBuf b;
+        // 2026-12-15 (iteration 219, EH findings C): the original's unwind map (tools/ehcheck.py) has no `pad` / `tmp` objects; its states 2 / 3 are fwd / up
+        // (Vec3, constructed after Slot24: EnvVec was a trivial stand-in) before m (4) and b (5). pad and tmp are gone, the code is the same bytes.
+#if 0
         Vec3 pad;
         Vec3 tmp; // fakematch: never read; stands in for the result local the original passed to CrossProduct (frame slot and unwind state)
+#endif
         // 2026-12-15 (iteration 207): CrossProduct is the one declaration in include/cross_product.h (by value); the call
         // keeps its shape through the address of the returned temporary (VC6 accepts it); it was (&tmp, up, fwd) on an EnvVec overload.
-        const Vec3* right = &(m.SetIdentity(), CrossProduct)((const Vec3&)up, (const Vec3&)fwd);
+        const Vec3* right = &(m.SetIdentity(), CrossProduct)(up, fwd);
         m.m[0] = right->x;
         m.m[1] = right->y;
         m.m[2] = right->z;

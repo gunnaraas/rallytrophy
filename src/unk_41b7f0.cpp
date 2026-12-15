@@ -17,10 +17,10 @@ ColHolder::ColHolder(ModelObject* o, int x)
 {
     ColSrc* s = (ColSrc*)o->meshes.At(0);
     p = new ColModel(s, x);
-    f[0] = s->f[0]; f[1] = s->f[1]; f[2] = s->f[2]; f[3] = s->f[3];
-    f[4] = s->f[4]; f[5] = s->f[5]; f[6] = s->f[6]; f[7] = s->f[7];
-    f[8] = s->f[8]; f[9] = s->f[9]; f[10] = s->f[10];
-    flag = s->flag;
+    box.f[0] = s->f[0]; box.f[1] = s->f[1]; box.f[2] = s->f[2]; box.f[3] = s->f[3];
+    box.f[4] = s->f[4]; box.f[5] = s->f[5]; box.f[6] = s->f[6]; box.f[7] = s->f[7];
+    box.f[8] = s->f[8]; box.f[9] = s->f[9]; box.f[10] = s->f[10];
+    box.flag = s->flag;
 }
 
 // FUNCTION: RALLYTROPHY 0x41b8c0
@@ -31,14 +31,15 @@ ColHolder::ColHolder(ModelObject* o, int a, int b)
 {
     ColSrc* s = (ColSrc*)o->meshes.At(0);
     p = new ColModel(s, a, b);
-    f[0] = s->f[0]; f[1] = s->f[1]; f[2] = s->f[2]; f[3] = s->f[3];
-    f[4] = s->f[4]; f[5] = s->f[5]; f[6] = s->f[6]; f[7] = s->f[7];
-    f[8] = s->f[8]; f[9] = s->f[9]; f[10] = s->f[10];
-    flag = s->flag;
+    box.f[0] = s->f[0]; box.f[1] = s->f[1]; box.f[2] = s->f[2]; box.f[3] = s->f[3];
+    box.f[4] = s->f[4]; box.f[5] = s->f[5]; box.f[6] = s->f[6]; box.f[7] = s->f[7];
+    box.f[8] = s->f[8]; box.f[9] = s->f[9]; box.f[10] = s->f[10];
+    box.flag = s->flag;
 }
 
 // FUNCTION: RALLYTROPHY 0x41b990
-ColPtr::~ColPtr()
+// 2026-12-15 (iteration 219): was ColPtr::~ColPtr() (ColPtr, a base of ColHolder, is merged into it; see include/unk_419f00.h).
+ColHolder::~ColHolder()
 {
     delete p;
 }

@@ -215,7 +215,9 @@ void Car::EmitEffects(float a, float b, float c)
             float r = (float)rand() * kInv32767;
             float thr = 0.5f - level * 0.25f;
             if (!(r <= thr)) {
+                // 2026-12-15 (iteration 219, EH findings C): unwind map order pos, vel2, vel (vel2 declared before vel, vel copy-constructed from body->vel); same bytes.
                 Vec3 pos;
+                Vec3 vel2;
                 EmitBody* bb = *(EmitBody* volatile*)&v->body;
                 const float* trans = (const float*)&bb->pos;
                 const float* in = (const float*)&v->exhaustPos;
@@ -223,11 +225,7 @@ void Car::EmitEffects(float a, float b, float c)
                 float* out = (float*)&pos;
                 BODY_TRANSFORM();
                 EmitBody* body = v->body;
-                Vec3 vel;
-                vel.x = body->vel.x;
-                vel.y = body->vel.y;
-                vel.z = body->vel.z;
-                Vec3 vel2;
+                Vec3 vel = body->vel;
                 vel += body->PointVelocity(pos);
                 vel2 = vel * 0.9f;
                 float kk = (float)rand() * kInv32767 * 0.5f + level * 1.8f + 3.0f;
@@ -241,8 +239,9 @@ void Car::EmitEffects(float a, float b, float c)
         }
         if (v->detail > 1) {
             if (v->body->sprayLevel > 0.0f) {
-                Vec3 dir;
+                // 2026-12-15 (iteration 219): origin is constructed before dir in the original (unwind states 3 / 4).
                 Vec3 origin;
+                Vec3 dir;
                 dir.x = v->body->sprayDir.x;
                 dir.y = v->body->sprayDir.y;
                 dir.z = v->body->sprayDir.z;
