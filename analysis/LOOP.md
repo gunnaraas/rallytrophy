@@ -39,6 +39,9 @@ match, move up. After the top rung, start again at rung 1
    source so the target is right AND the function stays exact (commutative swaps: swap the operands; constants:
    use the original's value/global). Sonnet agents, one file each. A function that cannot keep both goes back
    to NONMATCHING with a note. `[consistency]`/`[alias]` lines are suspects: review, don't chase.
+   0b (2026-12-15): EH findings — `python3 -I tools/ehcheck.py --quiet` (list: analysis/eh-findings.txt): MATCH
+   functions whose C++ EH data (unwind map, cleanup funclets, try blocks) differs from the original's — wrong member
+   layout, destruction order or a stand-in base. Fix the types so the EH data AND the bytes match; same rules as rung 0.
 1. Near misses: NONMATCHING at the original size, fewest differing bytes first (`analysis/nonmatching-triage.md`,
    Built == Orig).
 2. Size gaps: smallest |Built - Orig| first. The agent brief adds the "Size gaps" section.
