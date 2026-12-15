@@ -1069,7 +1069,11 @@ int U40A850Body::FUN_0041d7d0(U40A850Body* other, int flag)
 
 struct PV { float x, y, z; };
 struct PVm { float x, y, z; PV operator*(float k) const; };   // 0x40b0c0, POD result read through eax
+// 2026-12-15 (iteration 207): CrossProduct is declared in include/cross_product.h.
+#include "cross_product.h"
+#if 0 // 2026-12-15 (iteration 207): superseded, kept for its comment
 Vec3 CrossProduct(const Vec3& a, const Vec3& b); // 0x4203e0 cross product
+#endif
 extern float DAT_004e1348;
 extern float DAT_004e1448;
 extern float DAT_004e134c;
@@ -1353,7 +1357,10 @@ void RespBody::Respond(void* car, void* stage, int flag)
 // 0x41fc60: resolve accumulated contacts of a car body into linear/angular impulses. Types: include/unk_41fc60.h.
 
 extern float DAT_004e134c, DAT_004e1348, DAT_004e1448;
+#include "cross_product.h"
+#if 0 // 2026-12-15 (iteration 207): superseded, kept for its comment
 Vec3 CrossProduct(const Vec3& a, const Vec3& b);   // cross product
+#endif
 
 // 2026-12-15 (iteration 196): the F/SP/V raw-offset accessors are gone; U40A850Body/ImpStage members are used (offsets pinned here).
 #include <stddef.h>

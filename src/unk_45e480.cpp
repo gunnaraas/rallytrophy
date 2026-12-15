@@ -327,7 +327,7 @@ static inline void SetSpringDamp(CarSpring* spring, int mode, float rate)
 }
 // The name string of a scene object (std::string::assign(const char*) expanded inline, _Grow out of line): the
 // original keeps the buffer pointer from before the copy for the terminator.
-struct ObjectName : NameString_46c2c0 {
+struct ObjectName : WheelNameString {
     void Assign(const char* s)
     {
         unsigned int n = strlen(s);

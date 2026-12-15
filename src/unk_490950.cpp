@@ -712,7 +712,7 @@ void Player::InterpolateInput(int t)
     float t2 = v2;
     float t3 = v3;
     c->handbrake = t2;
-    c->steerAnalog = *(int*)&v4;
+    c->steerAnalog = v4;
     c->clutch = t3;
     c->analog = 1;
 }

@@ -638,7 +638,7 @@ void AIDriver::SetCarSteering(float steer)
 {
     float value = SteerToAxis(steer);
     Car* car = player->car;
-    *(float*)&car->steerAnalog = value;
+    car->steerAnalog = value;
     car->analog = 1;
 }
 
@@ -661,7 +661,7 @@ void AIDriver::SetCarPedals()
 float AIDriver::SteerToAxis(float steer)
 {
     Car* car = player->car;
-    float value = steer / ((car->steerRange2 + car->steerRange) * 0.5f);
+    float value = steer / ((car->lockRight + car->lockLeft) * 0.5f);
     if (value < -1.0f) {
         return -1.0f;
     }

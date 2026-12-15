@@ -13,15 +13,8 @@
 #include "rallytrophy.h"
 #include "sound.h"
 
-inline int FloatToInt(float f)
-{
-    int i;
-    __asm {
-        fld f
-        fistp i
-    }
-    return i;
-}
+// 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h.
+#include "float_to_int.h"
 
 
 // VC6 basic_string::_Refcnt, _Grow (n, no trim) and _Freeze, with max_size/_Copy/_Eos/_Tidy left out of line.

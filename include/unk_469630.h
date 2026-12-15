@@ -26,9 +26,8 @@ struct CarShadowTarget {
     void Update(struct RenderBody* body, int a, const float* centre, int radius); // 0x4b9d30
 };
 
-struct RawVec3 {
-    float x, y, z;
-};
+// 2026-12-15 (iteration 207): RawVec3 is the one in include/raw_vec3.h.
+#include "raw_vec3.h"
 struct RawVec4 {
     RawVec4() {}
     RawVec4(float a, float b, float c, float d)

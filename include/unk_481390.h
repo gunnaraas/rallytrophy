@@ -230,27 +230,27 @@ public:
         };
     };
     BYTE unk14[0x18 - 0x14];
-    float steerRange;                  // 0x18: steering range (FUN_0049d510)
-    float steerRange2;                 // 0x1c
+    float lockLeft;                  // 0x18: steering range (FUN_0049d510)
+    float lockRight;                 // 0x1c
     BYTE unk20[0x24 - 0x20];
     class CarBody* body;              // 0x24
     BYTE unk28[0x2c0 - 0x28];
     struct CarWheel wheels[4];         // 0x2c0 (stride 0x330)
     float clutch;                      // 0xf80
     BYTE unkf84[0xff4 - 0xf84];
-    int viewOffset;                    // 0xff4: viewport values copied to DAT_00508d94..
-    int unkff8;                        // 0xff8
-    int unkffc;                        // 0xffc
-    int unk1000;                       // 0x1000
-    int unk1004;                       // 0x1004
-    int unk1008;                       // 0x1008
+    float viewOffset;                    // 0xff4: viewport values copied to DAT_00508d94..
+    float unkff8;                        // 0xff8
+    float unkffc;                        // 0xffc
+    float unk1000;                       // 0x1000
+    float unk1004;                       // 0x1004
+    float unk1008;                       // 0x1008
     BYTE unk100c[0x1334 - 0x100c];     // 0x100c: passed to ViewManager::FUN_00458150
     int skipInput;                     // 0x1334
     float throttle;                    // 0x1338
     BYTE unk133c[0x1340 - 0x133c];
     float handbrake;                   // 0x1340
     BYTE unk1344[0x134c - 0x1344];
-    int steerAnalog;                   // 0x134c
+    float steerAnalog;                   // 0x134c
     BYTE analog;                       // 0x1350
     BYTE unk1351[0x142c - 0x1351];
     int airborne;                      // 0x142c
@@ -270,7 +270,7 @@ public:
     BYTE unk1c910[0x1f120 - 0x1c910];
     int checkpoint;                    // 0x1f120
     BYTE unk1f124[0x1f138 - 0x1f124];
-    int unk1f138;                      // 0x1f138
+    int ringMonotonic;                      // 0x1f138
     int speedSq;
     float distanceDriven;              // 0x1f140: distance driven
     BYTE unk1f144[0x1f30c - 0x1f144];  // object size 0x1f30c

@@ -5,16 +5,9 @@
 #ifndef UNK_479170_H
 #define UNK_479170_H
 
+// 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
 // Float to int with the x87 default rounding (inline assembler, as in the original).
-inline int FloatToInt(float f)
-{
-    int i;
-    __asm {
-        fld f
-        fistp i
-    }
-    return i;
-}
+#include "float_to_int.h"
 
 // A float compared as an integer (the original orders non-negative floats by their bit patterns).
 inline bool FloatBelow(const float& a, const float& b)

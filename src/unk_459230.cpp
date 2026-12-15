@@ -194,8 +194,10 @@ void Car::Draw459270(ViewManager* view, DrawContext* context)
         EnvMat m;
         EnvBuf b;
         Vec3 pad;
-        Vec3 tmp;
-        Vec3* right = (m.SetIdentity(), CrossProduct)(&tmp, up, fwd);
+        Vec3 tmp; // fakematch: never read; stands in for the result local the original passed to CrossProduct (frame slot and unwind state)
+        // 2026-12-15 (iteration 207): CrossProduct is the one declaration in include/cross_product.h (by value); the call
+        // keeps its shape through the address of the returned temporary (VC6 accepts it); it was (&tmp, up, fwd) on an EnvVec overload.
+        const Vec3* right = &(m.SetIdentity(), CrossProduct)((const Vec3&)up, (const Vec3&)fwd);
         m.m[0] = right->x;
         m.m[1] = right->y;
         m.m[2] = right->z;

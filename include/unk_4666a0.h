@@ -46,9 +46,8 @@ public:
     unsigned int reserve;
 };
 
-struct RawVec3 {
-    float x, y, z;
-};
+// 2026-12-15 (iteration 207): RawVec3 is the one in include/raw_vec3.h.
+#include "raw_vec3.h"
 
 // A range-fade record (0xc bytes): full volume between low and high.
 struct SoundRange {

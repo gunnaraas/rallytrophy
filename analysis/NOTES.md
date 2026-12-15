@@ -4244,3 +4244,46 @@ Types settled from the matched views (fld/fstp = float; the all-zero stores of R
   iteration-199 weights predicted a LoadConfig flip — plan each step with a full run, not a predicted residue); the
   blockers are header collisions (FloatToInt copies, RawVec3 twice, two ModelObject classes, the NameString #define
   hack, CrossProduct declared twice). Seven ordered steps there.
+
+## Iteration 207 (Car plan step 1), 2026-12-15
+
+Count-neutral part of the old Car vocabulary (analysis/leads/car_unification_206.md, step 1), in include/unk_481390.h:
+steerRange/steerRange2 -> lockLeft/lockRight (src/unk_49b8e0.cpp 664), unk1f138 -> ringMonotonic (unk_481390.cpp 276,
+unk_491fb0.cpp 573), steerAnalog int -> float (unk_49b8e0.cpp 641 `car->steerAnalog = value`, unk_490950.cpp 715
+`= v4`), viewOffset/unkff8/unkffc/unk1000/unk1004/unk1008 int -> float (six members kept), DAT_00508d94..9c and
+db4..dbc `extern float` (unk_491fb0.cpp 21-22). No member added or removed, so the declaration count is unchanged.
+Per-file status before and after identical: unk_49b8e0 24/24 (4 NM), unk_490950 31/31, unk_491fb0 13/13 (1 NM),
+unk_481390 53/53, reactors unk_411170 11/11, unk_44d260 9/9, unk_474c50 6/6 (1 NM), winmain 28/28 (1 NM).
+Full run MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 105 findings, 0 definite; relocset 7.
+Not touched (own file-local views with their own names, not the old Car): unk_465e90.h steerRange, unk_4666a0.h
+viewOffset, unk_458700.h steerAnalog.
+
+## Iteration 207 (Car plan step 3, header hygiene) (2026-12-15)
+
+Steps 3a-3e of analysis/leads/car_unification_206.md; 3f (ModelObject) not started. All measured per file first
+(22 touched TUs: 343 MATCH / 10 NONMATCHING before and after, identical per-function lines incl. the NONMATCHING
+numbers), then a full run: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 0 definite (105);
+relocset 7. No reactor TU (unk_411170, 44d260, 474c50, winmain) was edited; they only see the headers, and none of
+the changed headers changed a count there (all four stay exact).
+- 3a include/float_to_int.h holds FloatToInt; unk_479170.h and model_triangle_cache.h include it; the 18 identical
+  copies (unk_414fe0, 425d80, 458700, 459890, 4654f0, 464ab0, 4666a0, 46d830, 46e880, 46eec0, 46fa80, 46fdf0, 47b4c0,
+  477370, 47c460, 478020, 4758b0, 4807d0) are replaced by the include at the same place, old comment line kept. Not
+  merged (different names): TSB_FloatToInt (unk_441370.cpp) and TrailFloatToInt (unk_40b0c0.cpp).
+- 3b include/raw_vec3.h holds RawVec3; unk_469630.h and unk_4666a0.h include it.
+- 3c unk_458700.cpp: the order requirement is that unk_495640.h (the full T_56b0b4) precedes rallytrophy.h, whose
+  opaque T_56b0b4 view collides otherwise. It now includes unk_45e480.h after unk_495640.h (28/28 exact) with a comment.
+- 3d the Wheel header's types are WheelNameString / WheelTyreSurface (unk_46c2c0.h, unk_46c2c0.cpp, ObjectName in
+  unk_45e480.cpp); the `#define NameString` / `#define TyreSurface` pair is gone from unk_45e480.h. (unk_465e90.h's
+  TyreSurface and unk_4666a0.h's NameString are different types and keep their names.)
+- 3e include/cross_product.h declares `Vec3 CrossProduct(const Vec3&, const Vec3&)` (0x4203e0) once; unk_46c2c0.h,
+  unk_459230.h and unk_41b9e0.cpp (two local copies) include it; the EnvVec pointer-returning overload is gone. Draw459270
+  0x459270 needed a shape change: `(m.SetIdentity(), CrossProduct)(up, fwd)` with a by-value result into `const Vec3&`
+  or `Vec3` costs a copy (+36 bytes, +0xc frame); taking the address of the returned temporary keeps the original call
+  (1516 bytes, 1 byte off: the unwind state of the result local), exact with the old `Vec3 tmp` kept as an unread local,
+  tagged `// fakematch:` (unread local = the result slot's state). W3_Vec's own CrossProduct view in unk_45ad10.cpp stays
+  (a different parameter type, an overload, no collision).
+- Superseded declaration lines whose trailing comments had to stay verbatim sit in `#if 0` blocks with a dated line.
+- Merge review (iteration 207): both accepted, no overlap. Car plan steps 1 and 3a-3e done (3f ModelObject open).
+  Lead: Draw459270 0x459270 now spells `&(m.SetIdentity(), CrossProduct)(up, fwd)` (address of a returned temporary, a
+  VC6 extension) plus a tagged unread `Vec3 tmp`, to keep one CrossProduct declaration; look for a natural spelling
+  (e.g. a named Vec3 result in the right scope) when the file is next visited. Next Car-plan steps: 2, 3f, 4, 5.

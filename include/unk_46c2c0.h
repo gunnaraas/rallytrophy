@@ -11,7 +11,9 @@ class Wheel;
 
 // A std::string (VC6 layout) as the Wheel constructor assigns its name: _Grow stays out of line (0x402980) while the
 // rest of assign is expanded inline.
-struct NameString {
+// 2026-12-15 (iteration 207): the Wheel header's own names WheelNameString / WheelTyreSurface (they were NameString /
+// TyreSurface, renamed by a #define in unk_45e480.h; unk_4666a0.h and unk_465e90.h have different types of those names).
+struct WheelNameString {
     bool Grow(unsigned int n, bool trim); // 0x402980
     void Assign(const char* s)
     {
@@ -71,7 +73,7 @@ public:
 };
 
 // The tyre/surface parameter block a wheel points at (Wheel+0x2b0); floats only.
-struct TyreSurface {
+struct WheelTyreSurface {
     float grip;                        // 0x00: scales the load reported at Wheel+0x2e4
     float alignScale;                  // 0x04: scales the aligning torque at Wheel+0x2e0
     float latScale;                    // 0x08: scales the lateral Pacejka output
@@ -106,7 +108,11 @@ struct WheelBody {
     Vec3 FUN_004204f0(const Vec3& point); // 0x4204f0: velocity of a world point (out of line, hidden return pointer)
 };
 
+// 2026-12-15 (iteration 207): CrossProduct is the one in include/cross_product.h (cross product a x b, cdecl, hidden return pointer).
+#include "cross_product.h"
+#if 0 // 2026-12-15 (iteration 207): superseded, kept for its comment
 Vec3 CrossProduct(const Vec3& a, const Vec3& b); // cross product a x b (cdecl, hidden return pointer)
+#endif
 Vec3 operator*(float k, const Vec3& v); // 0x420430 (cdecl, hidden return pointer)
 
 class Wheel : public EffectBase {
@@ -130,7 +136,7 @@ public:
     float forward[3];                  // 0x40
     BYTE unk4c[0x114 - 0x4c];
     BYTE nameStorage[0x10];            // 0x114: std::string name = "tire null obj" (constructed by the base)
-    NameString& Name() { return *(NameString*)nameStorage; }
+    WheelNameString& Name() { return *(WheelNameString*)nameStorage; }
     Vec3 vec124;                       // 0x124 (empty ctor/dtor: EH unwind entry 1)
     Car* car;                          // 0x130: owner
     TireObject tire;                   // 0x134 (size 0x12c): model object
@@ -155,7 +161,10 @@ public:
     int side;                          // 0x2a8
     float load;                        // 0x2ac
     float Load() const { return load; } // UpdateForces reads the load through this accessor (each read is loaded before the rest of its expression)
+    struct WheelTyreSurface* surface;                       // 0x2b0
+#if 0 // 2026-12-15 (iteration 207): superseded (the type was TyreSurface), kept for its comment
     struct TyreSurface* surface;                       // 0x2b0
+#endif
     Vec3 normal;                       // 0x2b4: (0, 1, 0)
     Vec3 params;                       // 0x2c0: x = 0.005, y = 2.0, z = 0
     Vec3 forceA;                       // 0x2cc

@@ -23,16 +23,9 @@ static const float kFadeAt = 0.4f;       // 0x4e209c
 static float s_fadeOut = 1.0f / (1.0f - kFadeAt); // 0x561b58
 static float s_fadeIn = 1.0f / kFadeAt;           // 0x561b5c
 
+// 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
 // Float to int with the x87 default rounding (inline assembler, as in the original).
-inline int FloatToInt(float f)
-{
-    int i;
-    __asm {
-        fld f
-        fistp i
-    }
-    return i;
-}
+#include "float_to_int.h"
 
 // FUNCTION: RALLYTROPHY 0x477370
 // SYMBOL: _$E22

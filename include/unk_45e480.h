@@ -42,11 +42,9 @@
 #include "unk_46bb90.h"
 // unk_46c2c0.h (Wheel) and unk_4666a0.h (SoundLayer) both define a NameString helper; rename the
 // one of the Wheel header so that the two can be included into one TU.
-#define NameString NameString_46c2c0
-#define TyreSurface TyreSurface_46c2c0
+// 2026-12-15 (iteration 207): the Wheel header's types are now WheelNameString / WheelTyreSurface themselves; the
+// `#define NameString NameString_46c2c0` / `#define TyreSurface TyreSurface_46c2c0` pair and its #undefs are gone.
 #include "unk_46c2c0.h"
-#undef NameString
-#undef TyreSurface
 #include "unk_4666a0.h"
 #include <stddef.h>
 

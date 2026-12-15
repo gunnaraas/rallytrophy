@@ -273,7 +273,7 @@ void NetRace::Update(int dt)
             }
         }
     }
-    if (m_localPlayer->car->unk1f138) {
+    if (m_localPlayer->car->ringMonotonic) {
         m_localPlayer->SetRetired(1, m_time);
     }
     if (started) {

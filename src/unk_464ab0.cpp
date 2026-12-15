@@ -19,16 +19,9 @@ static SkidFrustum s_frustum;       // 0x508f68
 
 void FUN_0048e660_plain();          // the folded empty function 0x48e660
 
+// 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
 // Float to int with the x87 default rounding (inline assembler, as in the original).
-inline int FloatToInt(float f)
-{
-    int i;
-    __asm {
-        fld f
-        fistp i
-    }
-    return i;
-}
+#include "float_to_int.h"
 
 // Passes a float through an inline function's parameter (the copy then goes through the FPU).
 inline float PassFloat(float v)

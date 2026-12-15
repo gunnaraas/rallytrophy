@@ -18,8 +18,8 @@
 
 extern ConfigKey DAT_004ffab0[];       // data/settings/video.ini keys
 void LoadCameraPresets();                   // loads the camera presets (data/settings/camera.txt, src/unk_4563e0.cpp)
-extern int DAT_00508d94, DAT_00508d98, DAT_00508d9c;
-extern int DAT_00508db4, DAT_00508db8, DAT_00508dbc;
+extern float DAT_00508d94, DAT_00508d98, DAT_00508d9c;
+extern float DAT_00508db4, DAT_00508db8, DAT_00508dbc;
 
 // FUNCTION: RALLYTROPHY 0x491fb0
 RaceSession::RaceSession()
@@ -570,7 +570,7 @@ int RaceSession::FUN_00493650(int demo)
                     car->DrawMirror(dtSec);
                     car->DrawGauges();
                     car->FlushMessageQueue();
-                    if (car->unk1f138) {
+                    if (car->ringMonotonic) {
                         mode->FUN_00486f80();
                     }
                     mode->DrawCarMessage();

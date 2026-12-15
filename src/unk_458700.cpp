@@ -1,7 +1,10 @@
 // CarInput (0x458700-0x4591f4, stub 0x459200): the control state of the followed car and the force-feedback
 // update. Map: analysis/range-4563e0.md section 3. Class: include/unk_458700.h.
 #include <string>
+// 2026-12-15 (iteration 207, Car plan 3c): unk_495640.h (the full T_56b0b4) must come before rallytrophy.h, which
+// holds the opaque T_56b0b4 view; unk_45e480.h includes rallytrophy.h, so it comes after.
 #include "unk_495640.h"
+#include "unk_45e480.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
@@ -307,15 +310,8 @@ struct IC_Car {
 
 #define BITS(x) (*(int*)&(x))
 
-inline int FloatToInt(float f)
-{
-    int i;
-    __asm {
-        fld f
-        fistp i
-    }
-    return i;
-}
+// 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h.
+#include "float_to_int.h"
 
 // FUNCTION: RALLYTROPHY 0x458b30
 // The FloatToInt() helper must be used (not raw __asm fld/fistp blocks): inline asm in the body changes VC6's

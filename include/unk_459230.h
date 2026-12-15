@@ -144,6 +144,11 @@ public:
     void Concat(const EnvBlock& other);  // 0x4b55e0
 };
 
+// 2026-12-15 (iteration 207): CrossProduct is the one in include/cross_product.h; this EnvVec view of it
+// (Vec3* CrossProduct(Vec3* result, const EnvVec& a, const EnvVec& b), cdecl, returns its first argument) is gone.
+#include "cross_product.h"
+#if 0 // 2026-12-15 (iteration 207): superseded, kept for its comment
 Vec3* CrossProduct(Vec3* result, const EnvVec& a, const EnvVec& b); // cross product a x b (cdecl; returns its first argument)
+#endif
 
 #endif

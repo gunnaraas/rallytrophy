@@ -139,7 +139,7 @@ Wheel::Wheel()
     tire.flags = 0x7f;
     {
         unsigned int n = strlen("tire null obj");
-        NameString& nm = Name();
+        WheelNameString& nm = Name();
         if (nm.Grow(n, true)) {
             char* d = nm.ptr;
             memcpy(d, "tire null obj", n);
@@ -334,7 +334,7 @@ void Wheel::UpdateForces()
         }
 
         // Load dependent tyre coefficients from the surface block.
-        TyreSurface* S = surface;
+        WheelTyreSurface* S = surface;
         float L = Load() * 0.001f;
         float L2 = L * L;
         float stiffLat = L2 * S->p10 + L * S->p14;

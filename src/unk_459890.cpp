@@ -15,16 +15,9 @@
 // ---- ProcessContacts draft: file-local types ----
 // Car damage and contacts (0x459890-0x45ad0f). Map: analysis/range-459890.md section 1.
 // Work group W2: ProcessContacts (0x459910). The Car fields are read through the raw view below.
+// 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
 // Float to int with the x87 default rounding (inline assembler, as in unk_479170.h).
-inline int FloatToInt(float f)
-{
-    int i;
-    __asm {
-        fld f
-        fistp i
-    }
-    return i;
-}
+#include "float_to_int.h"
 static const float kHitScale = 1.0f / 30.0f;
 extern int DAT_0050145c;               // damage enabled (0 in modes without damage)
 struct DentMesh {
