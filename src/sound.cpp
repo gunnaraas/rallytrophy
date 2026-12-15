@@ -1,3 +1,4 @@
+// 2026-12-14 (iteration 173): Sample::~Sample 0x49b5f0 is an implicit COMDAT placed after the pair 0x49b5c0; not split.
 // Sound system T_56b0b0 (0x4982c0-0x49b630): Miles Sound System wrapper.
 // 2026-12-14: one TU with the former sound_ctor/_generated/_load_sample/_play/_play3d/_queue_speech/_release_sample/_update
 // files: their functions interleave with this file's in the original's address order (0x498360..0x49b5f0, all of

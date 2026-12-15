@@ -1,3 +1,4 @@
+// 2026-12-14 (iteration 173): SkidFrustum ctor/dtor 0x4653f0/0x465460 are implicit COMDAT members placed after the module pair 0x4653c0; not split.
 // Rear-view mirror (0x464ab0-0x4653ef, stub 0x4653c0; SkidFrustum ctor/dtor 0x4653f0/0x465460).
 // Map: analysis/range-4649f0.md section 1.
 #include <string>

@@ -3160,3 +3160,37 @@ All six stayed where they were; what is left in each is now pinned down:
   winmain_preinit (anchors 0x4a1760..0x4a1810 = E21,18,20,19,26,25,24,31,28,30,29, same as before the merge) or input (0x4b6dc0..0x4b6e00 = E21,18,20,19);
   set by hand from the group pattern.
 - Not in this task: unk_404ba0, config, unk_409690, unk_40c280 (still hold several pairs).
+
+## Iteration 173 (low) (2026-12-14): six more files cut at the ctype<wchar_t>::id pairs (0x401000..0x419be0)
+
+- Byte-neutral splits, pure code motion (no header changed, no `_$E` anchor in any of these files). Full match MATCH 2024 / NONMATCHING 61 /
+  DIFF 0 / COMPILE FAILED 0 (the 5 NONMATCHING of these files, 0x401cf0 0x414dc0 0x416260 0x417540 0x418b90, unchanged); reloccheck 0 definite in
+  MATCH; tools/tu/verify.py: no comment line lost (only the duplicated one-line file headers and the new dated notes added).
+  - unk_401000 -> unk_401000 (float formatter, pair 0x4010e0) | unk_4010f0 (Cipher, pair 0x401260) | unk_401270 (RecPool 0x401270..0x4018d0; segment 0x401261..0x401c00).
+  - unk_4018f0 -> unk_4018f0 (RecList + vector<void*> dtor 0x401bb0; same segment 0x401261..0x401c00 as unk_401270, so probably one TU: weak merge candidate, not
+    merged) | unk_401c10 (MeshSet, MeshSetLoader::Load, Interp; segment 0x401c01..0x402c80).
+  - unk_414750 -> unk_414750 (Freeze 0x414750 + CpRecord deleting dtor 0x4147a0; shares segment 0x40c771..0x4147e0 with the Stage body files) | unk_4147f0 (StageDerived
+    ctor/dtors, own segment, pair 0x414860: COMDAT-like members but a pair-bounded segment of their own) | unk_414870 (zone/checkpoint helpers 0x414870..0x414fb0).
+  - unk_416240 -> unk_416240 (0x416240..0x416d40) | unk_416df0 (StageBase ctor/dtors, own segment 0x416de1..0x416e60) | unk_416e70 (Save/Load/mode setters; same segment
+    0x416e61..0x4182d0 as unk_416f30.cpp, weak merge candidate, not merged).
+  - unk_416f30 -> unk_416f30 (0x416f30..0x418270 incl. StageProp insert/_Construct/operator= instances) | unk_4182e0 (BoundsNode; same segment 0x4182d1..0x418750 as
+    the TriNode part of unk_418570, weak merge candidate, not merged).
+  - unk_418570 -> unk_418570 (TriNode 0x418570..0x4186e0) | unk_418760 (TriCollector/SweepQuery 0x418760..0x419be0; segment 0x418751..0x419ef0).
+
+## Iteration 173 (high) (2026-12-14): splits at the ctype<wchar_t>::id pairs, 0x45e480 and up
+
+- New helper tools/tu/split.py (cuts a file at the pair segments; unmarked items follow the next marked one; --move reassigns a COMDAT).
+- model_triangle_cache.cpp (8 segments) -> unk_4a65c0 (MeshList, pair 0x4a6860), model_triangle_cache (ModelObject, 0x4a7d00), unk_4a7d30 (x87
+  control word + FastMathTables, 0x4a7f00), unk_4a7f30 (spline, 0x4a7fa0), unk_4a7fd0 (Texture, 0x4a8530), unk_4a8560 (Sprite, 0x4a8ab0),
+  unk_4a8ae0 (LoadingScreen, 0x4a9490). The Texture scalar deleting dtor 0x4a8560 and SpriteQuad dtor 0x4a94c0 are COMDATs: they sit after a
+  pair but belong to the TU that emits them (Texture vtable / LoadingScreen::Draw unwind); 0x4a94c0 is not a member of the font TU.
+  Lever: MeshList::Copy compiled with a cloned epilogue (236 vs 217 bytes) when it was the first function of its TU; any function before
+  it fixes that, so ::Count is defined first (the original TU probably began with a linker-dropped COMDAT).
+- unk_4b2530 -> unk_4b2530 (Attach + string::insert COMDAT, pair 0x4b2800), unk_4b5920 (triangle overlap, 0x4b69c0), unk_4b69f0 (message pump,
+  between pairs 0x4b69c0/0x4b6a90). unk_4b3050 -> SpecialsMask stays (scene_object.cpp's segment; merge clashes on DrawContext views) | unk_4b3470
+  (sweeps, 0x4b44a0). unk_4b8b10 -> + unk_4b9b20 (ChunkList, after pair 0x4b9af0, shares a segment with unk_4b9d30, not merged).
+  unk_4bc680 -> vector<void*>::insert 0x4bc680 moved into mesh_triangle_cache.cpp (its TU's segment), unk_4bc8b0 (CStr), unk_4bc680 (DrawQueueX).
+- Not split (COMDAT/implicit members only after a pair): unk_45e480 (0x4649f0..0x464aa0 are Car-ctor helpers), unk_464ab0 (SkidFrustum
+  ctor/dtor), sound (Sample::~Sample), unk_4b83a0 (vector<int>::resize instance), unk_4aed60 (List<Texture*>::InsertAfter).
+- Result: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0 (unchanged; unk_4b3050's two NONMATCHING functions are in unk_4b3470),
+  reloccheck 0 definite in MATCH, verify.py: no comment line lost. No `_$E` anchors in the touched files.

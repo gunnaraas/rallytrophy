@@ -7,7 +7,7 @@ and `0x40d766`. In both sequences the Stage vector is in `ECX`, the count is
 one, and the value is passed by reference. The receivers are Stage+`0x68` and
 Stage+`0x28`. The helper at `0x4bc680` is the out-of-line
 `std::vector<void*>::insert(pos, count, value)` instance, as identified by
-`src/unk_4bc680.cpp`.
+`src/mesh_triangle_cache.cpp` (moved there in iteration 173: it sits in that TU's pair segment).
 
 The current `Stage::Stage` body had `push_back` at both sites. Replacing the
 first Stage+`0x68` insertion with `StageLightVector::Insert` and aliasing that

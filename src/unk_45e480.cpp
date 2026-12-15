@@ -1,3 +1,4 @@
+// 2026-12-14 (iteration 173): 0x4649f0..0x464aa0 (CarEventQueue dtor, ResetMessage, LightRec ctor, SoundLayer ctor/dtor) are compiler-generated or inline members the Car constructor uses (COMDATs the linker placed after pair 0x4649c0); not split.
 // Car constructor file (0x45e480-0x464aaf): CarObject (the original Car::Car / Car::~Car), the car.ini, tire.ini and
 // texture loaders and the small helpers. Map: analysis/range-45e480.md. Layout: include/unk_45e480.h.
 #define TEXTURE_FULL_LAYOUT

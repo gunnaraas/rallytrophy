@@ -76,3 +76,9 @@ MeshTriangleCache::~MeshTriangleCache()
     for (unsigned int i = 0; i < group_records.size(); i++)
         delete[] (TriangleRecord*)group_records[i];
 }
+
+// FUNCTION: RALLYTROPHY 0x4bc680
+// SYMBOL: ?insert@?$vector@PAXV?$allocator@PAX@std@@@std@@QAEXPAPAXIABQAX@Z
+// std::vector<void*>::insert(it, n, x)
+template class std::vector<void*>;
+typedef void Generated_4bc680();

@@ -1,4 +1,5 @@
 // 2026-12-14 (iteration 168): one TU with the former unk_416260.cpp (LoadSoundFiles 0x416260 sits between 0x416240 and
+// 2026-12-14 (iteration 173): segment 0x414861..0x416de0 only; StageBase 0x416df0.. moved to unk_416df0.cpp, S10Stage::Save.. to unk_416e70.cpp.
 // 0x416980 in the original). LoadSoundFiles' DAT_0056b0c8 use now goes through the header's GameView* (cast to char*).
 #include <vector>
 #include "rallytrophy.h"
@@ -302,57 +303,3 @@ struct S10Elem {
 typedef std::vector<S10Elem> S10ElemVec;
 typedef void (S10ElemVec::*S10ElemInsert)(S10Elem*, unsigned int, const S10Elem&);
 S10ElemInsert g_s10ElemInsert_416a40 = &S10ElemVec::insert; // the address-of forces the out-of-line instance
-
-// FUNCTION: RALLYTROPHY 0x416df0
-// Stores the argument in the first word of the base.
-StageBase::StageBase(int a)
-{
-    pad[0] = a;
-}
-
-// FUNCTION: RALLYTROPHY 0x416e10
-// SYMBOL: ??_GStageBase@@UAEPAXI@Z
-typedef void Generated_416e10();
-
-// FUNCTION: RALLYTROPHY 0x416e30
-StageBase::~StageBase()
-{
-}
-
-// FUNCTION: RALLYTROPHY 0x416e70
-// Writes the save block: version 0x204, the word at +0x13f0 and the 0x200 bytes at +0x13f8.
-void S10Stage::Save(File* f)
-{
-    int version = 0x204;
-    f->Write(&version, 4);
-    f->Write(&saveHead, 4);
-    f->Write(saveBlock, 0x200);
-}
-
-// FUNCTION: RALLYTROPHY 0x416ec0
-// Loads the save block (word + 0x80 words) written by S10Stage::Save.
-void Stage::FUN_00416ec0(void* data)
-{
-    int* s = (int*)data;
-    int* b = (int*)this;
-    b[0x13f0 / 4] = s[0];
-    for (int i = 0; i < 0x80; i++) b[0x13f8 / 4 + i] = s[1 + i];
-}
-
-// FUNCTION: RALLYTROPHY 0x416ef0
-// Sets the stage mode (+0x13ec); mode 1 also clears +0x13f0, modes 1 and 2 clear +0x13f4.
-void Stage::FUN_00416ef0(int mode)
-{
-    int* b = (int*)this;
-    switch (mode) {
-    case 1:
-        b[0x13f4 / 4] = 0;
-        b[0x13f0 / 4] = 0;
-        break;
-    case 2:
-        b[0x13f4 / 4] = 0;
-        break;
-    }
-    b[0x13ec / 4] = mode;
-}
-

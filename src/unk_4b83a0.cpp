@@ -1,3 +1,4 @@
+// 2026-12-14 (iteration 173): IntVec::Resize 0x4b83a0 is a vector<int>::resize instance (COMDAT) sitting in the previous TU's segment 0x4b79f1..0x4b85b0 (pair 0x4b8590); the SceneEntry code 0x4b8640.. is the TU of unk_4b8b10.cpp (pair 0x4b9af0); not split.
 // Scene entry (0x4b83a0-0x4b8b10).
 #include "unk_4b83a0.h"
 #include <string.h>
