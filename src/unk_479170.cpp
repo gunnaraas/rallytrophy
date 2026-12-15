@@ -390,7 +390,7 @@ float CarEmitterB::SpawnCore1(float scale, float age)
 static const float kInv32767 = 1.0f / 32767.0f;
 
 // Core 2 constants (.rdata 0x4e21a4..0x4e21b8, 0x4e222c..0x4e2240).
-static const float C2_k256 = 256.0f, C2_lo0 = 1.0f, C2_hi0 = 4.0f, C2_lo1 = 5.0f, C2_hi1 = 40.0f, C2_lo2 = 4.0f, C2_hi2 = 35.0f;
+static const float C2_lo0 = 1.0f, C2_hi0 = 4.0f, C2_lo1 = 5.0f, C2_hi1 = 40.0f, C2_lo2 = 4.0f, C2_hi2 = 35.0f;
 static const float C_inv255 = 1.0f / 255.0f;                      // 0x4e200c
 static const float C_inv512 = 1.0f / 512.0f;                      // 0x4e222c
 static const float C_spinScale = 1.0f / 10240.0f;                 // 0x4e2230
@@ -405,6 +405,7 @@ static const float C3_grav = 0.000683593738f;                     // 0x4e2244
 static const float C3_jit = 3.0517578125e-5f;                     // 0x4e2248
 static const float C3_mixB = 0.00253906241f, C3_mixA = 0.00134765625f; // 0x4e224c, 0x4e2250
 
+// 2026-12-14 (iteration 187, reloccheck): the scale is the pooled literal 256.0 (0x4e14e0), applied after the static reciprocal.
 // FUNCTION: RALLYTROPHY 0x479f60
 // Spawn core 2 (tyre-slip dust): emission amount from slip, speed and lateral slip, one particle.
 // Plain float j1, double j2, and the velocity.y store written twice so j1/j2 are evaluated at their definitions.
@@ -419,7 +420,7 @@ float CarEmitterB::SpawnCore2(float a, float b)
     v = (float)fabs(s_car->slipLong);
     if (v < C2_hi0) {
         if (v > C2_lo0) {
-            n0 = FloatToInt((v - C2_lo0) * inv0 * C2_k256);
+            n0 = FloatToInt((v - C2_lo0) * inv0 * 256.0f);
         }
     } else {
         n0 = 0x100;
@@ -427,7 +428,7 @@ float CarEmitterB::SpawnCore2(float a, float b)
     v = (float)sqrt(s_body->vel.x * s_body->vel.x + s_body->vel.y * s_body->vel.y + s_body->vel.z * s_body->vel.z);
     if (v < C2_hi1) {
         if (v > C2_lo1) {
-            n1 = FloatToInt((v - C2_lo1) * inv1 * C2_k256);
+            n1 = FloatToInt((v - C2_lo1) * inv1 * 256.0f);
         }
     } else {
         n1 = 0x100;
@@ -435,7 +436,7 @@ float CarEmitterB::SpawnCore2(float a, float b)
     v = (float)fabs(s_car->slipLat);
     if (v < C2_hi2) {
         if (v > C2_lo2) {
-            n2 = FloatToInt((v - C2_lo2) * inv2 * C2_k256);
+            n2 = FloatToInt((v - C2_lo2) * inv2 * 256.0f);
         }
     } else {
         n2 = 0x100;
@@ -510,6 +511,7 @@ float CarEmitterB::SpawnCore2(float a, float b)
     return ret;
 }
 
+// 2026-12-14 (iteration 187, reloccheck): the scale is the pooled literal 256.0 (0x4e14e0), applied after the static reciprocal.
 // FUNCTION: RALLYTROPHY 0x47a4c0
 // Spawn core 3: like core 2 with longer slow particles (size 0.5, no y jitter).
 float CarEmitterB::SpawnCore3(float a, float b)
@@ -522,7 +524,7 @@ float CarEmitterB::SpawnCore3(float a, float b)
     v = (float)fabs(s_car->slipLong);
     if (v < C3_hi0) {
         if (v > C3_lo0) {
-            n0 = FloatToInt((v - C3_lo0) * inv0 * C2_k256);
+            n0 = FloatToInt((v - C3_lo0) * inv0 * 256.0f);
         }
     } else {
         n0 = 0x100;
@@ -530,7 +532,7 @@ float CarEmitterB::SpawnCore3(float a, float b)
     v = (float)sqrt(s_body->vel.x * s_body->vel.x + s_body->vel.y * s_body->vel.y + s_body->vel.z * s_body->vel.z);
     if (v < C3_hi1) {
         if (v > C3_lo1) {
-            n1 = FloatToInt((v - C3_lo1) * inv1 * C2_k256);
+            n1 = FloatToInt((v - C3_lo1) * inv1 * 256.0f);
         }
     } else {
         n1 = 0x100;
@@ -538,7 +540,7 @@ float CarEmitterB::SpawnCore3(float a, float b)
     v = (float)fabs(s_car->slipLat);
     if (v < C3_hi2) {
         if (v > C3_lo2) {
-            n2 = FloatToInt((v - C3_lo2) * inv2 * C2_k256);
+            n2 = FloatToInt((v - C3_lo2) * inv2 * 256.0f);
         }
     } else {
         n2 = 0x100;
@@ -611,20 +613,22 @@ float CarEmitterB::SpawnCore3(float a, float b)
 // Cores 4 and 5 were drafted against the ParticleWheel view of the car state.
 #define WCAR ((ParticleWheel*)s_car)
 
-static const float F4_k256 = 256.0f, F4_lo0 = 1.0f, F4_hi0 = 5.0f, F4_lo1 = 5.0f, F4_hi1 = 30.0f, F4_lo2 = 2.0f, F4_hi2 = 8.0f;
+static const float F4_lo0 = 1.0f, F4_hi0 = 5.0f, F4_lo1 = 5.0f, F4_hi1 = 30.0f, F4_lo2 = 2.0f, F4_hi2 = 8.0f;
 
+// 2026-12-14 (iteration 187, reloccheck): inv1 is initialised before inv2 (0x4e21dc 5.0 comes ahead of 0x4e21e4 2.0).
+// The scale is the pooled literal 256.0 (0x4e14e0) and comes after the static reciprocal: `(v - lo) * inv * 256.0f`.
 // FUNCTION: RALLYTROPHY 0x47aa00
 // Spawn core 4: decides from wheel slip and body speed whether to emit; fills a particle.
 float CarEmitterB::SpawnCore4(float a, float b)
 {
     static float inv0 = 1.0f / (F4_hi0 - F4_lo0);
-    static float inv2 = 1.0f / (F4_hi2 - F4_lo2);
     static float inv1 = 1.0f / (F4_hi1 - F4_lo1);
+    static float inv2 = 1.0f / (F4_hi2 - F4_lo2);
     int c0 = 0, c1 = 0, c2 = 0;
     float v = (float)fabs(WCAR->slipA);
     if (v < F4_hi0) {
         if (v > F4_lo0) {
-            c0 = FloatToInt((v - F4_lo0) * F4_k256 * inv0);
+            c0 = FloatToInt((v - F4_lo0) * inv0 * 256.0f);
         }
     } else {
         c0 = 256;
@@ -632,7 +636,7 @@ float CarEmitterB::SpawnCore4(float a, float b)
     v = (float)sqrt(s_body->vel.x * s_body->vel.x + s_body->vel.y * s_body->vel.y + s_body->vel.z * s_body->vel.z);
     if (v < F4_hi1) {
         if (v > F4_lo1) {
-            c1 = FloatToInt((v - F4_lo1) * inv1 * F4_k256);
+            c1 = FloatToInt((v - F4_lo1) * inv1 * 256.0f);
         }
     } else {
         c1 = 256;
@@ -640,7 +644,7 @@ float CarEmitterB::SpawnCore4(float a, float b)
     v = (float)fabs(WCAR->slipB);
     if (v < F4_hi2) {
         if (v > F4_lo2) {
-            c2 = FloatToInt((v - F4_lo2) * inv2 * F4_k256);
+            c2 = FloatToInt((v - F4_lo2) * inv2 * 256.0f);
         }
     } else {
         c2 = 256;
@@ -709,8 +713,9 @@ float CarEmitterB::SpawnCore4(float a, float b)
     return ratio;
 }
 
-static const float F5_k256 = 256.0f, F5_lo0 = 1.0f, F5_hi0 = 4.0f, F5_lo1 = 2.0f, F5_hi1 = 30.0f, F5_lo2 = 1.0f, F5_hi2 = 4.0f;
+static const float F5_lo0 = 1.0f, F5_hi0 = 4.0f, F5_lo1 = 2.0f, F5_hi1 = 30.0f, F5_lo2 = 1.0f, F5_hi2 = 4.0f;
 
+// 2026-12-14 (iteration 187, reloccheck): the scale is the pooled literal 256.0 (0x4e14e0), applied after the static reciprocal.
 // FUNCTION: RALLYTROPHY 0x47af50
 // Spawn core 5: decides from wheel slip and body speed whether to emit; fills a particle.
 float CarEmitterB::SpawnCore5(float a, float b)
@@ -722,7 +727,7 @@ float CarEmitterB::SpawnCore5(float a, float b)
     float v = (float)fabs(WCAR->slipA);
     if (v < F5_hi0) {
         if (v > F5_lo0) {
-            c0 = FloatToInt((v - F5_lo0) * inv0 * F5_k256);
+            c0 = FloatToInt((v - F5_lo0) * inv0 * 256.0f);
         }
     } else {
         c0 = 256;
@@ -730,7 +735,7 @@ float CarEmitterB::SpawnCore5(float a, float b)
     v = (float)sqrt(s_body->vel.x * s_body->vel.x + s_body->vel.y * s_body->vel.y + s_body->vel.z * s_body->vel.z);
     if (v < F5_hi1) {
         if (v > F5_lo1) {
-            c1 = FloatToInt((v - F5_lo1) * inv1 * F5_k256);
+            c1 = FloatToInt((v - F5_lo1) * inv1 * 256.0f);
         }
     } else {
         c1 = 256;
@@ -738,7 +743,7 @@ float CarEmitterB::SpawnCore5(float a, float b)
     v = (float)fabs(WCAR->slipB);
     if (v < F5_hi2) {
         if (v > F5_lo2) {
-            c2 = FloatToInt((v - F5_lo2) * inv2 * F5_k256);
+            c2 = FloatToInt((v - F5_lo2) * inv2 * 256.0f);
         }
     } else {
         c2 = 256;

@@ -30,6 +30,7 @@ public:
 
 // Layout constants of the 1024x768 design space (kept as named constants: the original does not fold them).
 static const float FA1_LEFT = 54.0f;     // title and back text x
+static const float FA1_TITLEX = 54.0f;    // Slot3 header text x (its own constant at 0x4e19a8)
 static const float FA1_TITLEY = 142.0f;   // Slot3 header text y
 static const float FA1_TOP = 262.0f;     // first row
 static const float FA1_PITCH = 42.0f;    // row pitch
@@ -38,7 +39,7 @@ static const float FA1_COLX = 485.0f;    // replay column x
 static const float FA1_ROWY = 260.0f;    // replay rows y
 static const float FA1_MARGIN = 20.0f;   // rect margin above the title row
 static const float FA1_TITLEW = 420.0f;
-static const float FA1_BACKW = 200.0f;
+// FA1_BACKW (200.0f) is the pooled literal 0x4e1648 in the original: written as the literal (iteration 187).
 static const float FA1_SLOTW = 430.0f;
 static const float FA1_BACKMARGIN = 10.0f;
 static const float FA3_RIGHT = 908.0f;    // DrawField: right-aligned value x
@@ -304,6 +305,9 @@ int ReplayMenu::Frame()
     return r;
 }
 
+// 2026-12-14 (iteration 187, reloccheck): right edges are width + left (the original's fld/fadd operand order).
+// 2026-12-14 (iteration 187, reloccheck): the back rect's right edge is left + the pooled literal 200.0 (0x4e1648), not
+// FA1_BACKW (now unused).
 // FUNCTION: RALLYTROPHY 0x44c320
 void ReplayMenu::BuildRects()
 {
@@ -312,20 +316,20 @@ void ReplayMenu::BuildRects()
     FA1_Point a;
     HudPoint b;
     top = FA1_TOP - FA1_MARGIN;
-    b.x = FA1_LEFT + FA1_TITLEW;
+    b.x = FA1_TITLEW + FA1_LEFT;
     a.x = FA1_LEFT;
     a.y = top;
     b.y = FA1_PITCH + top;
     rect = (UIRect*)new FA1_Rect(a, b);
     m_items.push_back(rect);
-    b.x = FA1_LEFT + FA1_BACKW;
+    b.x = FA1_LEFT + 200.0f;
     a.x = FA1_LEFT;
     a.y = FA1_BACKY - FA1_BACKMARGIN;
     b.y = FA1_BACKY + FA1_PITCH;
     rect = (UIRect*)new FA1_Rect(a, b);
     m_items.push_back(rect);
     for (int i = 0; i < 8; i++) {
-        b.x = FA1_COLX + FA1_SLOTW;
+        b.x = FA1_SLOTW + FA1_COLX;
         a.x = FA1_COLX;
         a.y = i * FA1_PITCH + top;
         b.y = (i + 1) * FA1_PITCH + top;
@@ -424,6 +428,7 @@ void ReplayMenu::RefreshRecords()
     }
 }
 
+// 2026-12-14 (iteration 187, reloccheck): the title x is its own 54.0 constant (FA1_TITLEX, 0x4e19a8), not FA1_LEFT.
 // FUNCTION: RALLYTROPHY 0x44cfb0
 // original: FUN_0044cfb0 (vtable slot 3, Draw)
 // Two Print calls (if/else on the record name, not a ternary argument), y loaded before x. `int sel = (i ==
@@ -440,7 +445,7 @@ void ReplayMenu::Slot3(int skipPresent)
         text->SetColorObj(Color(DAT_00508bfc));
         text->scaleX = DAT_0056aea8 * 2.0f;
         text->scaleY = DAT_0056aeac * 2.0f;
-        text->Print(DAT_0056b0ac, FA1_LEFT * DAT_0056aea8, FA1_TITLEY * DAT_0056aeac, FUN_00405380(0x19e), 0, 1.0f, 1.0f);
+        text->Print(DAT_0056b0ac, FA1_TITLEX * DAT_0056aea8, FA1_TITLEY * DAT_0056aeac, FUN_00405380(0x19e), 0, 1.0f, 1.0f);
         text->SetScale(DAT_0056aea8, DAT_0056aeac);
         game->FUN_00435de0(480.0f, 240.0f);
         game->FUN_00435f50(480.0f, 590.0f);

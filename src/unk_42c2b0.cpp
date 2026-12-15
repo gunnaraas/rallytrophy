@@ -576,10 +576,10 @@ static float H4c_w = 720.0f;       // 0x4e1650
 static float H4c_mid = 300.0f;     // 0x4e1608
 static float H4c_gap = 8.0f;       // 0x4e1644
 static float H4c_btn = 42.0f;      // 0x4e1640
-static float H4c_back = 200.0f;    // 0x4e1648
+// H4c_back (200.0f, 0x4e1648) is a pooled float literal in the original: written as the literal (iteration 187).
 static float H4c_margin = 10.0f;   // 0x4e1330
-static float H4c_three = 3.0f;     // 0x4e13dc
-static float H4c_four = 4.0f;      // 0x4e164c
+// H4c_three (3.0f, 0x4e13dc) is a pooled float literal in the original: written as the literal (iteration 187).
+// H4c_four (4.0f, 0x4e164c) is a pooled float literal in the original: written as the literal (iteration 187).
 static float H4c_base = 166.0f;    // 0x4e1610
 static float H4c_trim = 20.0f;     // 0x4e1654
 
@@ -596,6 +596,9 @@ public:
     UIRect** unk;
 };
 // original: FUN_0042d710 (creates the hit rectangles)
+// 2026-12-14 (iteration 187, reloccheck): x+w, x+back and step*3 / step*4 operand order flipped to the original's fld/fadd
+// and fld/fmul operands (same bytes, the constants were read from the wrong addresses before); step*3, step*4 and
+// x+200 use the pooled float literals (0x4e13dc, 0x4e164c, 0x4e1648), so H4c_back/H4c_three/H4c_four are now unused.
 // FUNCTION: RALLYTROPHY 0x42d710
 // Uses the H4c_Vec twin for the first three pushes; the `items` reference is taken after the first new.
 // History: analysis/history/unk_42c2b0.md
@@ -605,32 +608,32 @@ void GameScreen1E9C::BuildRects()
     HudPoint b;
     UIRect* rect;
     float top = H4c_base - H4c_trim;
-    b.x = H4c_x + H4c_w;
+    b.x = H4c_w + H4c_x;
     a.x = H4c_x;
     a.y = top;
     b.y = H4a_step + top;
     rect = (UIRect*)new H4c_Rect(a, b);
     std::vector<UIRect*>& items = m_items;
     ((H4c_Vec&)items).insert(((H4c_Vec&)items).end(), 1, rect);
-    b.x = H4c_x + H4c_w;
+    b.x = H4c_w + H4c_x;
     a.x = H4c_x;
     a.y = H4a_step + top;
     b.y = H4a_step + H4a_step + top;
     rect = (UIRect*)new H4c_Rect(a, b);
     ((H4c_Vec&)items).insert(((H4c_Vec&)items).end(), 1, rect);
-    b.x = H4c_x + H4c_w;
+    b.x = H4c_w + H4c_x;
     a.x = H4c_x;
     a.y = H4a_step + H4a_step + top;
-    b.y = H4a_step * H4c_three + top;
+    b.y = H4a_step * 3.0f + top;
     rect = (UIRect*)new H4c_Rect(a, b);
     ((H4c_Vec&)items).insert(((H4c_Vec&)items).end(), 1, rect);
-    b.x = H4c_x + H4c_w;
+    b.x = H4c_w + H4c_x;
     a.x = H4c_x;
-    a.y = H4a_step * H4c_three + top;
-    b.y = H4a_step * H4c_four + top;
+    a.y = H4a_step * 3.0f + top;
+    b.y = H4a_step * 4.0f + top;
     rect = (UIRect*)new H4c_Rect(a, b);
     items.push_back(rect);
-    b.x = H4c_x + H4c_back;
+    b.x = H4c_x + 200.0f;
     a.x = H4c_x;
     a.y = H4a_backY - H4c_margin;
     b.y = H4a_backY + H4a_step;
@@ -644,7 +647,7 @@ void GameScreen1E9C::BuildRects()
     items.push_back(rect);
     b.x = (a.x = H4c_mid - H4c_gap) + H4c_btn;
     a.y = H4a_step + top;
-    b.y = H4a_step * H4c_four + top;
+    b.y = H4a_step * 4.0f + top;
     rect = (UIRect*)new H4c_Rect(a, b);
     items.push_back(rect);
     b.y = H4a_step + top;

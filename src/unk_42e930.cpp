@@ -304,6 +304,8 @@ public:
     H5f_Rect(H5f_Point topLeft, HudPoint bottomRight); // 0x4390a0
     float data[5];
 };
+// 2026-12-14 (iteration 187, reloccheck): the title rect bottom is pitch + top (was TOP + top), the back rect bottom is
+// pitch + backY and the column rect is 430 wide (was PITCH): same bytes, different original constants.
 // FUNCTION: RALLYTROPHY 0x42f360
 // History: analysis/history/unk_42e930.md
 void GameScreen24FC::BuildRects()
@@ -316,17 +318,17 @@ void GameScreen24FC::BuildRects()
     b.x = H5a_LEFT + 420.0f;
     a.x = H5a_LEFT;
     a.y = top;
-    b.y = H5a_TOP + top;
+    b.y = H5a_PITCH + top;
     rect = (UIRect*)new H5f_Rect(a, b);
     m_items.push_back(rect);
     b.x = H5a_LEFT + 200.0f;
     a.x = H5a_LEFT;
     a.y = H5a_BACKY - 10.0f;
-    b.y = H5a_BACKY + H5a_PITCH;
+    b.y = H5a_PITCH + H5a_BACKY;
     rect = (UIRect*)new H5f_Rect(a, b);
     m_items.push_back(rect);
     for (int i = 0; i < 8; i++) {
-        b.x = H5a_COLX + H5a_PITCH;
+        b.x = H5a_COLX + 430.0f;
         a.x = H5a_COLX;
         a.y = i * H5a_PITCH + top;
         b.y = (i + 1) * H5a_PITCH + top;

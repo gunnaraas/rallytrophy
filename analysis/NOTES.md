@@ -3457,3 +3457,31 @@ The ctor stores only `state = 6` (byte [esp+0x14] = 6) after the string init: th
 - Merge review (iteration 186): no change. Both remaining view-switch unifications (Game, Sprite/LoadingScreen) now
   wait on LoadConfig's AppS tie, which depends on the preceding Stage TU bodies (iteration 183); Sprite also on
   0x430f60's allocator (best 3304 vs 3300). Next direction: the Stage body TU's NONMATCHING functions.
+
+## Iteration 187 (Stage TU) (2026-12-14): Stage body NONMATCHING functions re-measured; no source change kept
+- Scope: the five NONMATCHING functions of src/unk_40c790.cpp (LoadConfig's evidenced TU). Today: Stage::Stage 8647/8656 (4909 differing),
+  FillCells 2349/2340 (1694), Build 1716 (12), LoadEffect 2107/2128 (1245), SceneSetup 2914 (213).
+- The merge angle mostly does not apply: Stage::Stage, FillCells, Build and LoadEffect were always in unk_40c790.cpp (their histories were
+  measured in this TU; Build's rung-6 context probes changed no byte). Only SceneSetup moved in (iteration 175); re-measured there it is
+  unchanged (213, insdiff --norm 86) and its pre-merge "no gain" forms behave the same (plain skid stores instead of SetV3: 224).
+- Stage::Stage (~4 compiles, no change): the append `lea [edi+ecx]` / `mov byte [eax+ecx],0` operand-order hunks do not follow source
+  order (`len + m` vs `m + len` in either string flavour: identical code); NameOf through a `const char*` field keeps the throw-site CSE of
+  [p+0x118] across StageLog; StQuery `: mode(0x11)` does not move the 0x13e8 store before the state-44 store.
+- SceneSetup's remaining hunks are mostly frame slots (rings [esp+0x38] in the original vs ours 0x48; new-temp/glowSize/size 0x3c vs 0x38;
+  num 0x5c vs 0x4c) plus store scheduling; not context-driven.
+- Consequence for LoadConfig: none of the preceding bodies became exact, so the stage_tu_with_loadconfig_183 lead stays parked. ~8 compiles.
+
+## Iteration 187 (reloccheck consistency) - 2026-12-14
+
+The 40 `[consistency]` findings in MATCH functions, classified; all functions stay exact (relocation targets only).
+- send_auth 0x47f860 (gcdkeyc.c): real source/ordering error. MSVC's C front end orders the two calls of `rand() ^ current_time()` by declaration, whatever the operand order in the source (measured both spellings, int/unsigned prototype and temporaries: no effect). Declaring `current_time` ahead of `<stdlib.h>` makes the build call rand first like the original. Fixed.
+- Sky::Sky 0x4758f0: real error (chain direction). Chained zero/one stores run right to left, so the original's first store is the highest index of each group; written `m[1] = m[2] = m[3]`, etc. Fixed.
+- GameScreen1E9C::BuildRects 0x42d710: real error. Right edges are `w + x` (fld x; fadd w), step*3 / step*4 and x+200 read the pooled float literals 3.0/4.0/200.0 (0x4e13dc/0x4e164c/0x4e1648) instead of our named statics (the compiler orders two static operands itself; a literal on the right keeps the original's fld step; fmul const). H4c_back/H4c_three/H4c_four are now unused. Fixed.
+- GameScreen24FC::BuildRects 0x42f360: real error. Title rect bottom is `PITCH + top` (was TOP + top), back rect bottom `PITCH + BACKY`, column rect right edge `COLX + 430.0f` (was PITCH). Fixed.
+- ReplayMenu::BuildRects 0x44c320 / Slot3 0x44cfb0 and SlotMenu::BuildRects 0x44fad0 / Slot3 0x450be0: real error, same operand order as above (`TITLEW + LEFT`, `SLOTW + COLX`, `LEFT + 200.0f`) and the Slot3 title x is its own 54.0 constant (FA1_TITLEX / A_TITLEX at 0x4e19a8 / 0x4e19dc), not the named LEFT constant (a pooled literal on the right made the compiler load DAT_0056aea8 first). Fixed (FA1_BACKW / A_BACKW now unused).
+- CarEmitterB::SpawnCore4 0x47aa00: real error (static initialiser order inv1 before inv2). Also the scale is the pooled literal 256.0 applied after the static reciprocal; SpawnCore2/3/5 had the same `[consistency: no majority]` pattern and got the same literal. Fixed.
+- Empty string `""` at 0x4e1344 vs 0x5070b0 (Car::LoadCarIni, LoadTiresIni, Car::FUN_00465e90): class (a), not fixable by naming. The three sites are `std::runtime_error`'s inlined `exception("")` (the pooled literal, 0x5070b0 = DAT_005070b0), while our hand-written c_str() fallbacks `""` model std::string::_Nullstr's function-local static (0x4e1344). One symbol `??_C@_00A@?$AA@` serves both. Tried: unk_45e480.cpp's seven `""` sites through a `static const char` helper keeps every function as exact and removes that TU's literal sites, but the finding stays because the symbol->address majority is global; a real fix switches every hand-written c_str/`""` site in all TUs to a shared static helper (shared header). Left as a lead; FUN_00457b10 (unk_4563e0.cpp) uses both objects in one function.
+- Merge review (iteration 187): reloc-consistency fixes accepted (37 of 40; the 3 left are std::runtime_error's
+  exception("") vs our std::string empty-string static sharing one literal symbol: lead). Review cleanup: the
+  definitions left unused by the literal rewrites (H4c_back/three/four, FA1_BACKW, A_BACKW, C2/F4/F5_k256) are removed,
+  each named in a comment line with its value and original address; the four files stay as exact as before.

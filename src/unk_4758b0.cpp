@@ -42,6 +42,8 @@ typedef void Generated_4758d0();
 // SYMBOL: _$E19
 typedef void Generated_4758e0();
 
+// 2026-12-14 (iteration 187): chained stores written in ascending index order; the chain stores right to left, so the
+// original's first store per group is the highest index (reloccheck consistency finding).
 // FUNCTION: RALLYTROPHY 0x4758f0
 Sky::Sky()
 {
@@ -49,12 +51,12 @@ Sky::Sky()
     direction.x = direction.y = direction.z = 0.0f;
     hasBase = 0;
     visibility = 0.0f;
-    s_skyMatrix.m[3] = s_skyMatrix.m[2] = s_skyMatrix.m[1] = 0.0f;
-    s_skyMatrix.m[7] = s_skyMatrix.m[6] = s_skyMatrix.m[4] = 0.0f;
-    s_skyMatrix.m[11] = s_skyMatrix.m[9] = s_skyMatrix.m[8] = 0.0f;
-    s_skyMatrix.m[14] = s_skyMatrix.m[13] = s_skyMatrix.m[12] = 0.0f;
+    s_skyMatrix.m[1] = s_skyMatrix.m[2] = s_skyMatrix.m[3] = 0.0f;
+    s_skyMatrix.m[4] = s_skyMatrix.m[6] = s_skyMatrix.m[7] = 0.0f;
+    s_skyMatrix.m[8] = s_skyMatrix.m[9] = s_skyMatrix.m[11] = 0.0f;
+    s_skyMatrix.m[12] = s_skyMatrix.m[13] = s_skyMatrix.m[14] = 0.0f;
     scale = 0.1f;
-    s_skyMatrix.m[15] = s_skyMatrix.m[10] = s_skyMatrix.m[5] = s_skyMatrix.m[0] = 1.0f;
+    s_skyMatrix.m[0] = s_skyMatrix.m[5] = s_skyMatrix.m[10] = s_skyMatrix.m[15] = 1.0f;
 }
 
 // FUNCTION: RALLYTROPHY 0x4759f0

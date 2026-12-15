@@ -35,11 +35,12 @@ static const float A_TITLEY = 142.0f;    // Slot3 header text y
 static const float DF_RIGHT = 908.0f;    // right-aligned record text x
 static const float A_PITCH = 42.0f;      // row pitch
 static const float A_BACKY = 610.0f;     // back text y
+static const float A_TITLEX = 54.0f;     // Slot3 header text x (its own constant at 0x4e19dc)
 static const float A_COLX = 485.0f;      // slot column x
 static const float A_ROWY = 260.0f;      // slot rows y
 static const float A_MARGIN = 20.0f;     // rect margin above the title row
 static const float A_TITLEW = 420.0f;
-static const float A_BACKW = 200.0f;
+// A_BACKW (200.0f) is the pooled literal 0x4e1648 in the original: written as the literal (iteration 187).
 static const float A_SLOTW = 430.0f;
 static const float A_BACKMARGIN = 10.0f;
 
@@ -490,6 +491,8 @@ int SlotMenu::Frame()
 }
 
 // original: FUN_0044fad0 (thiscall; creates the ten hit rectangles)
+// 2026-12-14 (iteration 187, reloccheck): right edges are width + left (the original's fld/fadd operand order); the back
+// rect uses the pooled literal 200.0 (0x4e1648), so A_BACKW is unused.
 // FUNCTION: RALLYTROPHY 0x44fad0
 void SlotMenu::BuildRects()
 {
@@ -498,20 +501,20 @@ void SlotMenu::BuildRects()
     A_Point a;
     HudPoint b;
     top = A_TOP - A_MARGIN;
-    b.x = A_LEFT + A_TITLEW;
+    b.x = A_TITLEW + A_LEFT;
     a.x = A_LEFT;
     a.y = top;
     b.y = A_PITCH + top;
     rect = (UIRect*)new A_Rect(a, b);
     m_items.push_back(rect);
-    b.x = A_LEFT + A_BACKW;
+    b.x = A_LEFT + 200.0f;
     a.x = A_LEFT;
     a.y = A_BACKY - A_BACKMARGIN;
     b.y = A_BACKY + A_PITCH;
     rect = (UIRect*)new A_Rect(a, b);
     m_items.push_back(rect);
     for (int i = 0; i < 8; i++) {
-        b.x = A_COLX + A_SLOTW;
+        b.x = A_SLOTW + A_COLX;
         a.x = A_COLX;
         a.y = i * A_PITCH + top;
         b.y = (i + 1) * A_PITCH + top;
@@ -715,6 +718,7 @@ void SlotMenu::DrawCaret(RenderDevice* device, float x, float y, Color color)
     ((RaceDeviceSlots*)device)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }
 
+// 2026-12-14 (iteration 187, reloccheck): the title x is its own 54.0 constant (A_TITLEX, 0x4e19dc), not A_LEFT.
 // FUNCTION: RALLYTROPHY 0x450be0
 // original: FUN_00450be0 (vtable slot 3, Draw)
 // The caret's skip is `goto next` (label at body end), not `continue`: keeps i in ebp; caret uses the `ly` local.
@@ -731,7 +735,7 @@ void SlotMenu::Slot3(int skipPresent)
         text->SetColorObj(Color(DAT_00508bfc));
         text->scaleX = DAT_0056aea8 * 2.0f;
         text->scaleY = DAT_0056aeac * 2.0f;
-        text->Print(DAT_0056b0ac, A_LEFT * DAT_0056aea8, A_TITLEY * DAT_0056aeac, FUN_00405380(0x16f), 0, 1.0f, 1.0f);
+        text->Print(DAT_0056b0ac, A_TITLEX * DAT_0056aea8, A_TITLEY * DAT_0056aeac, FUN_00405380(0x16f), 0, 1.0f, 1.0f);
         text->SetScale(DAT_0056aea8, DAT_0056aeac);
         game->FUN_00435de0(480.0f, 240.0f);
         game->FUN_00435f50(480.0f, 590.0f);
