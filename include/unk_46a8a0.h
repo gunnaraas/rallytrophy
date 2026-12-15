@@ -20,7 +20,8 @@ struct DriveWheel {
 // The Car as the drivetrain sees it (view; the real class is Car in unk_481390.h).
 struct DriveCar {
     BYTE unk0[0x24];
-    struct CarBody* body;              // 0x24
+    // 2026-12-15 (iteration 208): was `struct CarBody* body;              // 0x24` (the class is declared `class CarBody`, C4099)
+    class CarBody* body;              // 0x24
     DriveWheel wheel[4];               // 0x28, stride 0x330
     BYTE unkce8[0x1c74c - 0xce8];
     float damage[3];                   // 0x1c74c: engine / engine torque (+0x1c750) / drive torque (+0x1c754) wear

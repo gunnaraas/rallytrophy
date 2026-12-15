@@ -261,7 +261,9 @@ public:
 // The glow / window sprite objects (0x12c bytes, ctor 0x4a6ac0).
 class GlowObject : public EffectBase {
 public:
-    GlowObject(PolyObject* body, MaterialSprite* material, float size); // 0x4a6ac0
+    // 2026-12-15 (iteration 208): the parent parameter is the CarBody* member's type; old declaration line:
+    // GlowObject(PolyObject* body, MaterialSprite* material, float size); // 0x4a6ac0
+    GlowObject(CarBody* body, MaterialSprite* material, float size); // 0x4a6ac0
     BYTE data[0x12c - 4];
 };
 struct NamedObject {
@@ -602,27 +604,27 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
             trunkPart = part;
             DEBUG_LOG("trunk imported");
         } else if (!strcmp(name, "wipers")) {
-            wipers = new ModelObject(part);
+            wipers = new ModelObject((const ModelObject*)part);
             DEBUG_LOG("wipers imported");
         } else if (!strcmp(name, "interior_lo")) {
-            interiorLo = new ModelObject(part);
+            interiorLo = new ModelObject((const ModelObject*)part);
             DEBUG_LOG("interior imported");
         } else if (!strcmp(name, "interior_hi")) {
             interiorHiPart = part;
         } else if (!strcmp(name, "steering_wheel_lo")) {
-            steeringLo = new ModelObject(part);
+            steeringLo = new ModelObject((const ModelObject*)part);
             DEBUG_LOG("lo-wheel imported");
         } else if (!strcmp(name, "steering_wheel_hi")) {
-            steeringHi = new ModelObject(part);
+            steeringHi = new ModelObject((const ModelObject*)part);
             DEBUG_LOG("hi-wheel imported");
         } else if (!strcmp(name, "indicator_rpm")) {
-            indicatorRpm = new ModelObject(part);
+            indicatorRpm = new ModelObject((const ModelObject*)part);
             vec2068.x = part->matrix.m[8];
             vec2068.y = part->matrix.m[9];
             vec2068.z = part->matrix.m[10];
             DEBUG_LOG("rpm indicators imported");
         } else if (!strcmp(name, "indicator_speed")) {
-            indicatorSpeed = new ModelObject(part);
+            indicatorSpeed = new ModelObject((const ModelObject*)part);
             vec205c.x = part->matrix.m[8];
             vec205c.y = part->matrix.m[9];
             vec205c.z = part->matrix.m[10];
@@ -652,13 +654,13 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
             tyreLod[2] = part;
             DEBUG_LOG("rr lod tire imported");
         } else if (!strcmp(name, "shadow_tire_fl")) {
-            shadowTyre[0] = new ModelObject(part);
+            shadowTyre[0] = new ModelObject((const ModelObject*)part);
         } else if (!strcmp(name, "shadow_tire_fr")) {
-            shadowTyre[1] = new ModelObject(part);
+            shadowTyre[1] = new ModelObject((const ModelObject*)part);
         } else if (!strcmp(name, "shadow_tire_rr")) {
-            shadowTyre[2] = new ModelObject(part);
+            shadowTyre[2] = new ModelObject((const ModelObject*)part);
         } else if (!strcmp(name, "shadow_tire_rl")) {
-            shadowTyre[3] = new ModelObject(part);
+            shadowTyre[3] = new ModelObject((const ModelObject*)part);
         }
 #define LIGHT_BRANCH(NAME, SLOT, K, MIRROR)                                                          \
         else if (!strcmp(name, NAME))                                                               \
@@ -714,10 +716,10 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
         bodyPart = bodyLod;
     }
     if (interiorHiPart && (row->hasInterior || (flags & 1))) {
-        ModelObject* o = new ModelObject(interiorHiPart);
+        ModelObject* o = new ModelObject((const ModelObject*)interiorHiPart);
         o->flags |= 8;
         interiorHi = o;
-        o->FUN_004a6d30();
+        o->RebuildTriangleCache(); // 2026-12-15 (iteration 208): was FUN_004a6d30()
     }
     if (row->tyreLod) {
         for (i = 0; i < 4; i++) {
@@ -727,10 +729,10 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
         }
     }
     if (row->noLod != row->unk7 && bodyLod) {
-        obj1ff0 = new ModelObject(bodyLod);
+        obj1ff0 = new ModelObject((const ModelObject*)bodyLod);
     }
     BodyObject* bo = new BodyObject(bodyPart, bodyParam, &bodyVecA, &bodyVecB);
-    body = bo;
+    body = (CarBody*)bo;
     ((ObjectName*)&((SceneNode*)bo)->name)->Assign("Rigidbody of the car");
     {
         for (i = 0; i < 4; i++) {
@@ -763,10 +765,10 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     }
     if (!row->noLod) {
         if (hoodPart) {
-            hoodCrash = new ModelObject(hoodPart);
+            hoodCrash = new ModelObject((const ModelObject*)hoodPart);
         }
         if (trunkPart) {
-            trunkCrash = new ModelObject(trunkPart);
+            trunkCrash = new ModelObject((const ModelObject*)trunkPart);
         }
         if (trunkCrash && trunkCrashPart && DAT_0050145c) {
             SnapMesh* m = ((SnapObject*)trunkCrash)->meshes.At(0);
@@ -846,13 +848,13 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     vec2030.x = vec2030.y = vec2030.z = 0;
     vec203c.x = vec203c.y = vec203c.z = 0;
     if (row->hasInterior || (flags & 1)) {
-        FUN_00455070(driverDir);
+        ((Car*)this)->LoadDriver(driverDir); // 2026-12-15 (iteration 208): was FUN_00455070(driverDir) (CarObject has no such method)
         if (row->hasInterior) {
             LoadWipers(dir);
             LoadRainDrops(dir);
         }
     }
-    SetCockpit(0);
+    ((Car*)this)->SetCockpitView(0); // 2026-12-15 (iteration 208): was SetCockpit(0)
     AttachLights();
 
     // ---- phase G: free the owned objects of both model files ----
@@ -1279,7 +1281,7 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     SetBalancePreset(2);
     SetSteeringPreset(2);
     DEBUG_LOG("reset race");
-    Reset();
+    ((Car*)this)->ResetState(); // 2026-12-15 (iteration 208): was Reset()
     DEBUG_LOG("repair car");
     FUN_0048e660();
     RepairAll();

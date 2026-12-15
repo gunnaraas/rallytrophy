@@ -4287,3 +4287,33 @@ the changed headers changed a count there (all four stay exact).
   Lead: Draw459270 0x459270 now spells `&(m.SetIdentity(), CrossProduct)(up, fwd)` (address of a returned temporary, a
   VC6 extension) plus a tagged unread `Vec3 tmp`, to keep one CrossProduct declaration; look for a natural spelling
   (e.g. a named Vec3 result in the right scope) when the file is next visited. Next Car-plan steps: 2, 3f, 4, 5.
+
+## Iteration 208 (Car plan steps 2 and 3f) (2026-12-15)
+
+Steps 2 and 3f of analysis/leads/car_unification_206.md. Per-file status before (and after, identical, incl. the
+NONMATCHING numbers ctor 13661 / 8622 and LoadTextures 2926 / 35): unk_45e480 22/22 (2 NM), winmain 28/28 (1 NM),
+unk_411170 11/11, unk_44d260 9/9, unk_474c50 6/6 (1 NM), unk_452b20 12/12, unk_45ad10 12/12 (2 NM), unk_4856e0 123/123
+(1 NM), unk_490950 31/31, unk_491fb0 13/13 (1 NM), model_triangle_cache 12/12, unk_4a65c0/4a7d30/4a7f30/4a7fd0/4a8560/
+4a8ae0/4aa430 (all exact before; covered by the full run). No reactor flipped (no residue needed): the count changes of
+this step did not move FUN_004a2440, LoadConfig, LoadSlot or SnowFall.
+- Step 2 (include/unk_45e480.h, src/unk_45e480.cpp): `CarBody* body` (ctor `body = (CarBody*)bo`, GlowObject's parent
+  parameter CarBody*; the header includes unk_41b9e0.h for the complete CarBody, so `delete body` stays the virtual
+  call), `Player* player`, `RecPool recorder` (unk_401000.h; CarRecorder stand-in disabled in `#if 0`), `BYTE finished`
+  at 0x1c907 and `float distanceDriven` at 0x1f140 split out of the padding. The four phantoms (Reset, SetVectorValue,
+  FUN_00455070, SetCockpit) were verified not defined as CarObject:: (the functions are Car::ResetState 0x464800,
+  Car::SetObjectField 0x464940, Car::LoadDriver 0x455070, Car::SetCockpitView 0x4691e0); the declarations are in `#if 0`
+  blocks and the ctor calls `((Car*)this)->LoadDriver / SetCockpitView(0) / ResetState()` (until the switch, step 5,
+  makes them plain member calls). SetVectorValue has no call site.
+- Step 3f: one ModelObject. include/model_triangle_cache.h is the declaration (same ctor 0x4a6910, vtable 0x4e2930,
+  0x12c bytes, mesh list +0x124, triangle cache +0x128); unk_45e480.h includes it and keeps the EffectBase-based stand-in
+  in `#if 0`. The ctor's `new ModelObject(part)` takes the part as `(const ModelObject*)part` (a model-file part is the
+  object the ctor copies; ModelFilePart stays the car-side view), `o->FUN_004a6d30()` is `RebuildTriangleCache()`.
+  The ModelObject_size_check (0x12c) still holds.
+- include/unk_46a8a0.h: `struct CarBody*` -> `class CarBody*` (C4099 gone), old line kept in a comment.
+Full run MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 105 findings, 0 definite; relocset 7.
+Next Car-plan steps: 4 (include unk_45e480.h in the 28 user TUs: unk_45e480.h is now include-safe against ModelObject,
+FloatToInt, RawVec3, NameString, CrossProduct collisions), 5 (the switch).
+- Merge review (iteration 208): accepted. The CarObject ctor calls Car::LoadDriver/SetCockpitView/ResetState through
+  ((Car*)this) until step 5 makes Car one class; the 13 `new ModelObject((const ModelObject*)part)` casts are the same
+  kind of interim (ModelFilePart is the car-side view). Next Car-plan steps: 4 (include unk_45e480.h in the 28 Car-user
+  TUs) and 5 (the switch).

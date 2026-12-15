@@ -40,6 +40,9 @@
 #include "unk_4741a0.h"
 #include "unk_46e880.h"
 #include "unk_46bb90.h"
+#include "unk_401000.h"
+#include "unk_41b9e0.h"
+#include "model_triangle_cache.h"
 // unk_46c2c0.h (Wheel) and unk_4666a0.h (SoundLayer) both define a NameString helper; rename the
 // one of the Wheel header so that the two can be included into one TU.
 // 2026-12-15 (iteration 207): the Wheel header's types are now WheelNameString / WheelTyreSurface themselves; the
@@ -95,6 +98,10 @@ public:
 
 // A model-part object (0x12c bytes, ctor 0x4a6910(partName), vtable 0x4e2930): wipers, interior,
 // steering wheel, indicators, tyre shadows, crash parts, window/glow sprites. Virtual destructor.
+// 2026-12-15 (iteration 208): this is the same class as ModelObject in include/model_triangle_cache.h (ctor 0x4a6910, vtable 0x4e2930,
+// 0x12c bytes, mesh list at +0x124, triangle cache at +0x128, virtual destructor); that header is the one declaration now. The old
+// EffectBase-based stand-in is kept below, disabled (its FUN_004a6d30 is RebuildTriangleCache 0x4a6d30; SetParent 0x4b2b30 is a SceneNode member):
+#if 0
 class ModelObject : public EffectBase {
 public:
     // Builds from a model part; helper 0x4a7560 copies base state and mesh refs,
@@ -108,6 +115,7 @@ public:
     BYTE flags;                        // 0x0c
     BYTE unkd[0x12c - 0xd];
 };
+#endif
 
 // Intrusive doubly linked list with a free list (the same layout and out-of-line AddTail 0x4aecf0 /
 // RemoveNode 0x414490 as List<T> in rallytrophy.h; dtor shape differs slightly: see ~CarObject).
@@ -246,13 +254,17 @@ public:
     BYTE data[0x10];
 };
 
+// 2026-12-15 (iteration 208): the recorder at Car+0x1bed0 is RecPool (unk_401000.h, same ctor 0x401270 / dtor 0x4012d0, 0x2c bytes);
+// its old stand-in class is withdrawn; the comment lines stay:
 // The replay/ghost recorder at Car+0x1bed0 (0x2c bytes): ctor 0x401270, dtor 0x4012d0.
+#if 0
 class CarRecorder {
 public:
     CarRecorder();                     // 0x401270
     ~CarRecorder();                    // 0x4012d0
     BYTE data[0x2c];
 };
+#endif
 
 // One of the four lamp records at Car+0x1bcf0 (0x10 bytes, inline zeroing ctor, no dtor).
 struct CarLamp {
@@ -380,15 +392,23 @@ public:
     void AttachStage(Stage* stage, int b);                       // 0x464530
     void ResetControls();                                        // 0x464680
     void AttachLights();                                         // 0x4646c0
+    // 2026-12-15 (iteration 208): the declarations below are phantoms (CarObject has no such methods; the functions are Car::ResetState
+    // 0x464800 and Car::SetObjectField 0x464940 in unk_481390.h), so they are withdrawn; the constructor calls the Car methods through `this`.
+#if 0
     void Reset();                                                // 0x464800
     void SetVectorValue(int v);                                  // 0x464940
+#endif
     // Methods implemented elsewhere that the destructor and the constructor call.
     void ReleaseSounds();                                        // 0x466fe0
     void InitSounds(const std::string& dir);                     // 0x4666a0
+#if 0 // 2026-12-15 (iteration 208): phantom, the function is Car::LoadDriver 0x455070 (unk_452b20.cpp)
     void FUN_00455070(const char* driverDir);                    // 0x455070
+#endif
     void LoadWipers(const std::string& dir);                   // 0x455ec0
     void LoadRainDrops(const std::string& dir);                   // 0x4560a0
+#if 0 // 2026-12-15 (iteration 208): phantom, the function is Car::SetCockpitView 0x4691e0 (unk_468c40.cpp)
     void SetCockpit(int cockpit);                                // 0x4691e0
+#endif
     void LoadTyreDynamics(int value);                                // 0x465e90
     void SetGearingPreset(int value);                                // 0x466500
     void SetSuspensionPreset(int value);                                // 0x466520
@@ -411,7 +431,10 @@ public:
     float lockLeft;                    // 0x18: steering lock of the left wheel
     float lockRight;                   // 0x1c: steering lock of the right wheel
     ViewManager* camera;               // 0x20: the car's camera
+#if 0 // 2026-12-15 (iteration 208): superseded by the typed member below
     PolyObject* body;                  // 0x24: CarBody (new 0x284, ctor 0x41bab0)
+#endif
+    CarBody* body;                     // 0x24: CarBody (new 0x284, ctor 0x41bab0)
     Wheel wheel[4];                    // 0x28: state 0x00 (vector ctor 0x4c11f4, dtor callback 0x46c420), stride 0x330
     CarSpring spring[4];               // 0xce8: state 0x01, per-wheel geometry (Car+0xd00 + n*0x34)
     Drivetrain drivetrain;             // 0xdb8: state 0x02 (0x1e8 bytes)
@@ -658,8 +681,12 @@ public:
     int lightsBraking;                 // 0x1be98
     ModelObject* glow[8];              // 0x1be9c: virtual-deleted
     void* flareTex[4];                 // 0x1bebc: front, rear, brake, reverse flare textures (LoadTextures)
+#if 0 // 2026-12-15 (iteration 208): superseded by the typed members below
     void* player;                      // 0x1becc
     CarRecorder recorder;              // 0x1bed0: state 0x3a
+#endif
+    Player* player;                    // 0x1becc
+    RecPool recorder;              // 0x1bed0: state 0x3a
     int replayMode;                    // 0x1befc
     unsigned int flags;                // 0x1bf00: arg g (bit 2: no sounds)
     SoundSource slotSound0;            // 0x1bf04: states 0x3b..0x42 (eight separate members)
@@ -690,7 +717,8 @@ public:
     float damageZone3;                 // 0x1c754
     float damageZone1;                 // 0x1c758
     CarSnapshot snapshot[3];           // 0x1c75c: state 0x47
-    BYTE unk1c900[0x1c908 - 0x1c900];
+    BYTE unk1c900[0x1c907 - 0x1c900];
+    BYTE finished;                     // 0x1c907
     int messageId;                     // 0x1c908
     int messageTime;                   // 0x1c90c
     float maxStrength;                 // 0x1c910: strongest contact of the step
@@ -703,7 +731,7 @@ public:
     int ringIndex;                     // 0x1f134
     int ringMonotonic;                 // 0x1f138
     int speedSq;                       // 0x1f13c: cleared by Reset
-    BYTE unk1f140[0x1f144 - 0x1f140];
+    float distanceDriven;              // 0x1f140
     int passed;                        // 0x1f144: cleared by Reset
     int raceTime;                      // 0x1f148: cleared by Reset
     int dtMs;                          // 0x1f14c
