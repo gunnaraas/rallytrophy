@@ -1,0 +1,592 @@
+diff -ruN a/include/loading_screen.h b/include/loading_screen.h
+--- a/include/loading_screen.h
++++ b/include/loading_screen.h
+@@ -1,5 +1,4 @@
+ // Full-screen image drawn as a grid of textured tiles (the loading screen), code 0x4a8ae0-0x4a9520.
+-// Define LOADING_SCREEN_FULL_LAYOUT before including rallytrophy.h to get this layout.
+ #ifndef LOADING_SCREEN_H
+ #define LOADING_SCREEN_H
+ 
+diff -ruN a/include/rallytrophy.h b/include/rallytrophy.h
+--- a/include/rallytrophy.h
++++ b/include/rallytrophy.h
+@@ -433,19 +433,7 @@
+ };
+ #endif
+ 
+-// Full-screen image such as the loading screen (0x48 bytes). The typed layout is include/loading_screen.h
+-// (its TU defines LOADING_SCREEN_FULL_LAYOUT).
+-#ifndef LOADING_SCREEN_FULL_LAYOUT
+-class LoadingScreen {
+-public:
+-    LoadingScreen(RenderDevice* device, const char* image, int unk1, int unk2); // 0x4a8ae0
+-    ~LoadingScreen();                                    // 0x4a8bb0
+-    void Draw(RenderDevice* device, int unk);            // 0x4a92c0
+-
+-private:
+-    char m_data[0x48];
+-};
+-#endif
++// Full-screen image such as the loading screen (0x48 bytes): include/loading_screen.h.
+ 
+ extern char DAT_0057b9f4; /* quit requested */
+ 
+diff -ruN a/include/unk_481390.h b/include/unk_481390.h
+--- a/include/unk_481390.h
++++ b/include/unk_481390.h
+@@ -629,13 +629,10 @@
+ #include "texture.h"
+ 
+ // A 2D sprite/material (0xd4 bytes; ctors 0x4a8580/0x4a85e0, dtor 0x4a86d0).
+-#ifdef SPRITE_EH_LAYOUT
+ // Four floats (colour or rectangle); indexable, copied as a 16-byte struct.
+ struct SpriteColor {
+-#ifdef SPRITE_EH_LAYOUT
+     SpriteColor() {}                   // empty ctor/dtor: each member is an EH unwind state of Sprite's ctor
+     ~SpriteColor() {}
+-#endif
+     operator float*() { return v; }
+     operator const float*() const { return v; }
+     operator volatile float*() volatile { return v; }
+@@ -643,27 +640,18 @@
+ };
+ 
+ // Empty base with an (empty) destructor: gives Sprite's constructor its sixth EH unwind state without changing the layout.
+-// Only the translation unit that defines the Sprite constructor/destructor (define SPRITE_EH_LAYOUT) sees the
+-// unwind states; elsewhere the extra destructors would change the callers' code.
++// (Until iteration 184 only the TUs defining the Sprite ctor/dtor saw these unwind states.)
+ struct SpriteBase {
+     ~SpriteBase() {}
+ };
+ 
+-#endif
+-
+-#ifdef SPRITE_EH_LAYOUT
+ class Sprite : public SpriteBase {
+-#else
+-class Sprite {
+-#endif
+ public:
+     Sprite();                          // 0x4a8580
+     Sprite(const char* name);          // 0x4a85e0
+     ~Sprite();                         // 0x4a86d0
+-#ifdef SPRITE_EH_LAYOUT
+     void InitDefaults();               // 0x4a8710
+     void Assign(const Sprite* other);  // 0x4a87f0
+-#endif
+     Texture* texture;                  // 0x00
+     int unk04;                         // 0x04
+     int unk08;                         // 0x08
+@@ -680,24 +668,13 @@
+     int unk34;                         // 0x34
+     int unk38;                         // 0x38
+     int unk3c;                         // 0x3c
+-#ifdef SPRITE_EH_LAYOUT
+     SpriteColor unk40;                 // 0x40
+     SpriteColor unk50;                 // 0x50
+     SpriteColor unk60;                 // 0x60
+     SpriteColor unk70;                 // 0x70
+-#else
+-    float unk40[4];                    // 0x40
+-    float unk50[4];                    // 0x50
+-    float unk60[4];                    // 0x60
+-    float unk70[4];                    // 0x70
+-#endif
+     int unk80;                         // 0x80
+     int unk84;                         // 0x84
+-#ifdef SPRITE_EH_LAYOUT
+     SpriteColor unk88;                 // 0x88
+-#else
+-    float unk88[4];                    // 0x88
+-#endif
+     int unk98;                         // 0x98
+     int unk9c;                         // 0x9c
+     int unka0;                         // 0xa0
+diff -ruN a/src/model_triangle_cache.cpp b/src/model_triangle_cache.cpp
+--- a/src/model_triangle_cache.cpp
++++ b/src/model_triangle_cache.cpp
+@@ -4,8 +4,6 @@
+ // 2026-12-14 (iteration 173): this file is now only the ModelObject TU (0x4a6890..0x4a7b80, pair 0x4a7d00). The rest of the former
+ // 0x4a65c0..0x4a9b00 file was eight TUs (pairs 0x4a6860, 0x4a7d00, 0x4a7f00, 0x4a7fa0, 0x4a8530, 0x4a8ab0, 0x4a9490): MeshList unk_4a65c0,
+ // x87 helpers unk_4a7d30, spline unk_4a7f30, Texture unk_4a7fd0, Sprite unk_4a8560, LoadingScreen unk_4a8ae0.
+-#define LOADING_SCREEN_FULL_LAYOUT
+-#define SPRITE_EH_LAYOUT
+ #include <math.h>
+ #include <stdarg.h>
+ #include <stdio.h>
+diff -ruN a/src/unk_4303e0.cpp b/src/unk_4303e0.cpp
+--- a/src/unk_4303e0.cpp
++++ b/src/unk_4303e0.cpp
+@@ -264,31 +264,31 @@
+     sprite1390e8->texture->Upload(DAT_0056b0ac);
+     sprite1390dc->unk9c = 2;
+     sprite1390dc->unk98 = 15;
+-    G3_QUADM(sprite1390dc->unk60, 1.0f);
++    G3_QUADM(sprite1390dc->unk60.v, 1.0f);
+     sprite1390dc->unk18 = 5;
+     sprite1390dc->unk1c = 6;
+-    G3_QUADM(sprite1390dc->unk40, 1.0f);
++    G3_QUADM(sprite1390dc->unk40.v, 1.0f);
+     sprite1390dc->unk24 = 2;
+     sprite1390e0->unk9c = 2;
+     sprite1390e0->unk98 = 15;
+-    G3_QUADM(sprite1390e0->unk60, 1.0f);
++    G3_QUADM(sprite1390e0->unk60.v, 1.0f);
+     sprite1390e0->unk18 = 5;
+     sprite1390e0->unk1c = 6;
+-    G3_QUADM(sprite1390e0->unk40, 1.0f);
++    G3_QUADM(sprite1390e0->unk40.v, 1.0f);
+     sprite1390e0->unk24 = 2;
+     sprite1390e4->unk9c = 2;
+     sprite1390e4->unk98 = 15;
+-    G3_QUADM(sprite1390e4->unk60, 1.0f);
++    G3_QUADM(sprite1390e4->unk60.v, 1.0f);
+     sprite1390e4->unk18 = 5;
+     sprite1390e4->unk1c = 6;
+-    G3_QUADM(sprite1390e4->unk40, 1.0f);
++    G3_QUADM(sprite1390e4->unk40.v, 1.0f);
+     sprite1390e4->unk24 = 2;
+     sprite1390e8->unk9c = 2;
+     sprite1390e8->unk98 = 15;
+-    G3_QUADM(sprite1390e8->unk60, 1.0f);
++    G3_Quad(sprite1390e8->unk60.v, 1.0f);
+     sprite1390e8->unk18 = 5;
+     sprite1390e8->unk1c = 6;
+-    G3_QUADM(sprite1390e8->unk40, 1.0f);
++    G3_Quad(sprite1390e8->unk40.v, 1.0f);
+     sprite1390e8->unk24 = 2;
+     sprite1390ec = new Sprite();
+     sprite1390ec->texture = new Texture("data/menu/linebox.tga", 0x841, 0);
+@@ -296,9 +296,9 @@
+     sprite1390ec->unk9c = 2;
+     sprite1390ec->unk98 = 15;
+     sprite1390ec->unk18 = 5;
+-    G3_Quad(sprite1390ec->unk60, 1.0f);
++    G3_Quad(sprite1390ec->unk60.v, 1.0f);
+     sprite1390ec->unk1c = 6;
+-    G3_Quad(sprite1390ec->unk40, 1.0f);
++    G3_Quad(sprite1390ec->unk40.v, 1.0f);
+     sprite1390ec->unk24 = 2;
+     sprite1390f0 = new Sprite();
+     sprite1390f0->texture = new Texture("data/menu/lineloadsave.tga", 0x841, 0);
+@@ -306,9 +306,9 @@
+     sprite1390f0->unk9c = 2;
+     sprite1390f0->unk98 = 15;
+     sprite1390f0->unk18 = 5;
+-    G3_Quad(sprite1390f0->unk60, 1.0f);
++    G3_Quad(sprite1390f0->unk60.v, 1.0f);
+     sprite1390f0->unk1c = 6;
+-    G3_Quad(sprite1390f0->unk40, 1.0f);
++    G3_Quad(sprite1390f0->unk40.v, 1.0f);
+     sprite1390f0->unk24 = 2;
+     sprite1390d8 = new Sprite("MouseCursor");
+     sprite1390d8->texture = new Texture("data/menu/MouseCursor.tga", 0x41, 1);
+@@ -316,9 +316,9 @@
+     sprite1390d8->unk9c = 2;
+     sprite1390d8->unk98 = 15;
+     sprite1390d8->unk18 = 5;
+-    G3_Quad(sprite1390d8->unk60, 1.0f);
++    G3_Quad(sprite1390d8->unk60.v, 1.0f);
+     sprite1390d8->unk1c = 6;
+-    G3_Quad(sprite1390d8->unk40, 1.0f);
++    G3_Quad(sprite1390d8->unk40.v, 1.0f);
+     sprite1390d8->unk24 = 2;
+     labels[0].text = FUN_00405380(0x29);
+     labels[1].text = FUN_00405380(0x2a);
+@@ -511,18 +511,18 @@
+     menuItems->unk9c = 2;
+     menuItems->unk98 = 0xf;
+     menuItems->unk18 = 5;
+-    G4_Quad(menuItems->unk60, 1.0f);
++    G4_Quad(menuItems->unk60.v, 1.0f);
+     menuItems->unk1c = 6;
+-    G4_Quad(menuItems->unk40, 1.0f);
++    G4_Quad(menuItems->unk40.v, 1.0f);
+     menuItems->unk24 = 2;
+ 
+     Sprite* pace = new Sprite();
+     pace->texture = new Texture("data/global/overlay/pacenotes.tga", 0x41, 1);
+     pace->texture->Upload(DAT_0056b0ac);
+-    G4_Quad(pace->unk60, 1.0f);
++    G4_Quad(pace->unk60.v, 1.0f);
+     pace->unk9c = 2;
+     pace->unk98 = 0xf;
+-    G4_Quad(pace->unk40, 1.0f);
++    G4_Quad(pace->unk40.v, 1.0f);
+     pace->unk18 = 5;
+     pace->unk1c = 6;
+     pace->unk24 = 4;
+@@ -534,9 +534,9 @@
+     flags->unk9c = 2;
+     flags->unk98 = 0xf;
+     flags->unk18 = 5;
+-    G4_Quad(flags->unk60, 1.0f);
++    G4_Quad(flags->unk60.v, 1.0f);
+     flags->unk1c = 6;
+-    G4_Quad(flags->unk40, 1.0f);
++    G4_Quad(flags->unk40.v, 1.0f);
+     flags->unk24 = 2;
+ 
+     sureBox = new Sprite();
+@@ -545,9 +545,9 @@
+     sureBox->unk9c = 2;
+     sureBox->unk98 = 0xf;
+     sureBox->unk18 = 5;
+-    G4_Quad(sureBox->unk60, 1.0f);
++    G4_Quad(sureBox->unk60.v, 1.0f);
+     sureBox->unk1c = 6;
+-    G4_Quad(sureBox->unk40, 1.0f);
++    G4_Quad(sureBox->unk40.v, 1.0f);
+     sureBox->unk24 = 2;
+ 
+     G4_Point p1;
+@@ -609,8 +609,8 @@
+     meters->unk20 = 2;
+     meters->unk24 = 2;
+     meters->unk98 = 0xf;
+-    G4_Quad(meters->unk60, 1.0f);
+-    G4_Quad(meters->unk40, 1.0f);
++    G4_Quad(meters->unk60.v, 1.0f);
++    G4_Quad(meters->unk40.v, 1.0f);
+     meters->unk9c = 2;
+ 
+     indicators = new Sprite();
+@@ -621,8 +621,8 @@
+     indicators->unk20 = 2;
+     indicators->unk24 = 2;
+     indicators->unk98 = 0xf;
+-    G4_Quad(indicators->unk60, 0.0f);
+-    G4_Quad(indicators->unk40, 1.0f);
++    G4_Quad(indicators->unk60.v, 0.0f);
++    G4_Quad(indicators->unk40.v, 1.0f);
+     indicators->unk9c = 2;
+ 
+     gearFonts = new Sprite();
+@@ -633,8 +633,8 @@
+     gearFonts->unk20 = 2;
+     gearFonts->unk24 = 2;
+     gearFonts->unk98 = 0xf;
+-    G4_Quad(gearFonts->unk60, 0.0f);
+-    G4_Quad(gearFonts->unk40, 1.0f);
++    G4_Quad(gearFonts->unk60.v, 0.0f);
++    G4_Quad(gearFonts->unk40.v, 1.0f);
+     gearFonts->unk9c = 2;
+ 
+     service.LoadTextures((MenuGame*)this);
+diff -ruN a/src/unk_441370.cpp b/src/unk_441370.cpp
+--- a/src/unk_441370.cpp
++++ b/src/unk_441370.cpp
+@@ -684,18 +684,18 @@
+                 sp->texture->Upload(DAT_0056b0ac);
+                 sp->unk28 = 3;
+                 sp->unk30 = 3;
+-                sp->unk40[0] = 1.0f;
+-                sp->unk40[1] = 1.0f;
+-                sp->unk40[2] = 1.0f;
+-                sp->unk40[3] = 1.0f;
+-                sp->unk60[0] = 1.0f;
+-                sp->unk60[1] = 1.0f;
+-                sp->unk60[2] = 1.0f;
+-                sp->unk60[3] = 1.0f;
+-                sp->unk70[0] = 0;
+-                sp->unk70[1] = 0;
+-                sp->unk70[2] = 0;
+-                sp->unk70[3] = 0;
++                sp->unk40.v[0] = 1.0f;
++                sp->unk40.v[1] = 1.0f;
++                sp->unk40.v[2] = 1.0f;
++                sp->unk40.v[3] = 1.0f;
++                sp->unk60.v[0] = 1.0f;
++                sp->unk60.v[1] = 1.0f;
++                sp->unk60.v[2] = 1.0f;
++                sp->unk60.v[3] = 1.0f;
++                sp->unk70.v[0] = 0;
++                sp->unk70.v[1] = 0;
++                sp->unk70.v[2] = 0;
++                sp->unk70.v[3] = 0;
+                 sp->unk9c = 0xe;
+                 sp->unk18 = 5;
+                 sp->unk1c = 6;
+@@ -703,10 +703,10 @@
+                 sp->unk24 = 4;
+                 sp->unk34 = 1;
+                 sp->unk98 = 0xf;
+-                sp->unk50[0] = 0;
+-                sp->unk50[1] = 0;
+-                sp->unk50[2] = 0;
+-                sp->unk50[3] = 0;
++                sp->unk50.v[0] = 0;
++                sp->unk50.v[1] = 0;
++                sp->unk50.v[2] = 0;
++                sp->unk50.v[3] = 0;
+             }
+         }
+         info->photo = 0;
+@@ -719,27 +719,27 @@
+             TC_S(full).AssignStr(*TC_STR(path) + "/textures/InfoPhotoFull.tga", 0, std::string::npos);
+             *(Texture**)&sp->unk04 = new Texture(full.c_str(), 0x841, 0);
+             (*(Texture**)&sp->unk04)->Upload(DAT_0056b0ac);
+-            sp->unk40[0] = 1.0f;
+-            sp->unk40[1] = 1.0f;
+-            sp->unk40[2] = 1.0f;
+-            sp->unk40[3] = 1.0f;
+-            sp->unk60[0] = 1.0f;
+-            sp->unk60[1] = 1.0f;
+-            sp->unk60[2] = 1.0f;
+-            sp->unk60[3] = 1.0f;
+-            sp->unk70[0] = 0;
+-            sp->unk70[1] = 0;
+-            sp->unk70[2] = 0;
+-            sp->unk70[3] = 0;
++            sp->unk40.v[0] = 1.0f;
++            sp->unk40.v[1] = 1.0f;
++            sp->unk40.v[2] = 1.0f;
++            sp->unk40.v[3] = 1.0f;
++            sp->unk60.v[0] = 1.0f;
++            sp->unk60.v[1] = 1.0f;
++            sp->unk60.v[2] = 1.0f;
++            sp->unk60.v[3] = 1.0f;
++            sp->unk70.v[0] = 0;
++            sp->unk70.v[1] = 0;
++            sp->unk70.v[2] = 0;
++            sp->unk70.v[3] = 0;
+             sp->unk38 = 0x10;
+             sp->unk9c = 0x3e;
+             sp->unk18 = 5;
+             sp->unk1c = 6;
+             sp->unk98 = 0xf;
+-            sp->unk50[0] = 0;
+-            sp->unk50[1] = 0;
+-            sp->unk50[2] = 0;
+-            sp->unk50[3] = 0;
++            sp->unk50.v[0] = 0;
++            sp->unk50.v[1] = 0;
++            sp->unk50.v[2] = 0;
++            sp->unk50.v[3] = 0;
+         }
+     }
+     if (!DAT_00501454) {
+@@ -747,16 +747,16 @@
+         Sprite* sp = trackBook;
+         sp->texture = new Texture("data/menu/TrackBook.tga", 0x841, 0);
+         sp->texture->Upload(DAT_0056b0ac);
+-        sp->unk60[0] = 1.0f;
+-        sp->unk60[1] = 1.0f;
+-        sp->unk60[2] = 1.0f;
+-        sp->unk60[3] = 1.0f;
++        sp->unk60.v[0] = 1.0f;
++        sp->unk60.v[1] = 1.0f;
++        sp->unk60.v[2] = 1.0f;
++        sp->unk60.v[3] = 1.0f;
+         sp->unk9c = 0xe;
+         sp->unk98 = 0xf;
+-        sp->unk40[0] = 1.0f;
+-        sp->unk40[1] = 1.0f;
+-        sp->unk40[2] = 1.0f;
+-        sp->unk40[3] = 1.0f;
++        sp->unk40.v[0] = 1.0f;
++        sp->unk40.v[1] = 1.0f;
++        sp->unk40.v[2] = 1.0f;
++        sp->unk40.v[3] = 1.0f;
+         sp->unk18 = 5;
+         sp->unk1c = 6;
+         sp->unk24 = 2;
+diff -ruN a/src/unk_46fdf0.cpp b/src/unk_46fdf0.cpp
+--- a/src/unk_46fdf0.cpp
++++ b/src/unk_46fdf0.cpp
+@@ -716,7 +716,7 @@
+             DAT_00509640.m[14] = -(g_shadowSphere.centre.x * DAT_00509680.m[8] + g_shadowSphere.centre.z * DAT_00509680.m[10] + g_shadowSphere.centre.y * DAT_00509680.m[9]);
+             DAT_00509640.m[11] = 0.0f;
+             DAT_00509640.m[15] = 1.0f;
+-            *(Quad4*)spriteB.unk60 = *(Quad4*)&DAT_00561af8;
++            *(Quad4*)spriteB.unk60.v = *(Quad4*)&DAT_00561af8;
+             spriteB.unk60[0] *= 0.9f;
+             spriteB.unk40[0] = 0.0f;
+             spriteB.unk40[1] = 0.0f;
+diff -ruN a/src/unk_4758b0.cpp b/src/unk_4758b0.cpp
+--- a/src/unk_4758b0.cpp
++++ b/src/unk_4758b0.cpp
+@@ -77,19 +77,19 @@
+ {
+     scale = scale_;
+     base.texture = loader->Load(path, 0x840);
+-    base.unk60[0] = 0.0f;
+-    base.unk60[1] = 0.0f;
+-    base.unk60[2] = 0.0f;
+-    base.unk60[3] = 0.0f;
+-    base.unk40[0] = 0.0f;
+-    base.unk40[1] = 0.0f;
+-    base.unk40[2] = 0.0f;
+-    base.unk40[3] = 0.0f;
++    base.unk60.v[0] = 0.0f;
++    base.unk60.v[1] = 0.0f;
++    base.unk60.v[2] = 0.0f;
++    base.unk60.v[3] = 0.0f;
++    base.unk40.v[0] = 0.0f;
++    base.unk40.v[1] = 0.0f;
++    base.unk40.v[2] = 0.0f;
++    base.unk40.v[3] = 0.0f;
+     base.unk9c = 2;
+-    base.unk70[0] = 0.0f;
+-    base.unk70[1] = 0.0f;
+-    base.unk70[2] = 0.0f;
+-    base.unk70[3] = 0.0f;
++    base.unk70.v[0] = 0.0f;
++    base.unk70.v[1] = 0.0f;
++    base.unk70.v[2] = 0.0f;
++    base.unk70.v[3] = 0.0f;
+     base.unk18 = 5;
+     base.unk1c = 2;
+     base.unk98 = 0xf;
+@@ -118,18 +118,18 @@
+     layer.unk10 = 0;
+     layer.unk9c = 2;
+     layer.texture = loader->Load(path, 0x840);
+-    layer.unk60[0] = 0.0f;
+-    layer.unk60[1] = 0.0f;
+-    layer.unk60[2] = 0.0f;
+-    layer.unk60[3] = 0.0f;
+-    layer.unk40[0] = 0.0f;
+-    layer.unk40[1] = 0.0f;
+-    layer.unk40[2] = 0.0f;
+-    layer.unk40[3] = 0.0f;
+-    layer.unk70[0] = 0.0f;
+-    layer.unk70[1] = 0.0f;
+-    layer.unk70[2] = 0.0f;
+-    layer.unk70[3] = 0.0f;
++    layer.unk60.v[0] = 0.0f;
++    layer.unk60.v[1] = 0.0f;
++    layer.unk60.v[2] = 0.0f;
++    layer.unk60.v[3] = 0.0f;
++    layer.unk40.v[0] = 0.0f;
++    layer.unk40.v[1] = 0.0f;
++    layer.unk40.v[2] = 0.0f;
++    layer.unk40.v[3] = 0.0f;
++    layer.unk70.v[0] = 0.0f;
++    layer.unk70.v[1] = 0.0f;
++    layer.unk70.v[2] = 0.0f;
++    layer.unk70.v[3] = 0.0f;
+     layer.unk98 = 0xf;
+     layer.unk20 = 4;
+     layer.unk24 = 1;
+diff -ruN a/src/unk_481390.cpp b/src/unk_481390.cpp
+--- a/src/unk_481390.cpp
++++ b/src/unk_481390.cpp
+@@ -48,14 +48,14 @@
+     m_pingSprite->texture->Upload(DAT_0056b0ac);
+     m_pingSprite->unk9c = 2;
+     m_pingSprite->unk98 = 15;
+-    m_pingSprite->unk60[0] = 1.0f;
+-    m_pingSprite->unk60[1] = 1.0f;
+-    m_pingSprite->unk60[2] = 1.0f;
+-    m_pingSprite->unk60[3] = 1.0f;
+-    m_pingSprite->unk40[0] = 1.0f;
+-    m_pingSprite->unk40[1] = 1.0f;
+-    m_pingSprite->unk40[2] = 1.0f;
+-    m_pingSprite->unk40[3] = 1.0f;
++    m_pingSprite->unk60.v[0] = 1.0f;
++    m_pingSprite->unk60.v[1] = 1.0f;
++    m_pingSprite->unk60.v[2] = 1.0f;
++    m_pingSprite->unk60.v[3] = 1.0f;
++    m_pingSprite->unk40.v[0] = 1.0f;
++    m_pingSprite->unk40.v[1] = 1.0f;
++    m_pingSprite->unk40.v[2] = 1.0f;
++    m_pingSprite->unk40.v[3] = 1.0f;
+     m_pingSprite->unk18 = 5;
+     m_pingSprite->unk1c = 6;
+     m_pingSprite->unk24 = 2;
+diff -ruN a/src/unk_4a65c0.cpp b/src/unk_4a65c0.cpp
+--- a/src/unk_4a65c0.cpp
++++ b/src/unk_4a65c0.cpp
+@@ -1,8 +1,6 @@
+ // MeshList (0x4a65c0..0x4a6840, ~MeshNode 0x4a66a0).
+ // 2026-12-14 (iteration 173): split from model_triangle_cache.cpp: one TU per ctype<wchar_t>::id pair segment of 0x4a65b1..0x4aac40;
+ // this TU ends with the pair at 0x4a6860 (tools/tu/boundary_map.py). History: analysis/history/model_triangle_cache.md
+-#define LOADING_SCREEN_FULL_LAYOUT
+-#define SPRITE_EH_LAYOUT
+ #include <math.h>
+ #include <stdarg.h>
+ #include <stdio.h>
+diff -ruN a/src/unk_4a7d30.cpp b/src/unk_4a7d30.cpp
+--- a/src/unk_4a7d30.cpp
++++ b/src/unk_4a7d30.cpp
+@@ -1,8 +1,6 @@
+ // x87 control-word helpers and FastMathTables (0x4a7d30..0x4a7dc0).
+ // 2026-12-14 (iteration 173): split from model_triangle_cache.cpp: one TU per ctype<wchar_t>::id pair segment of 0x4a65b1..0x4aac40;
+ // this TU ends with the pair at 0x4a7f00 (tools/tu/boundary_map.py). History: analysis/history/model_triangle_cache.md
+-#define LOADING_SCREEN_FULL_LAYOUT
+-#define SPRITE_EH_LAYOUT
+ #include <math.h>
+ #include <stdarg.h>
+ #include <stdio.h>
+diff -ruN a/src/unk_4a7f30.cpp b/src/unk_4a7f30.cpp
+--- a/src/unk_4a7f30.cpp
++++ b/src/unk_4a7f30.cpp
+@@ -1,8 +1,6 @@
+ // SplineCoefficients::Eval (0x4a7f30).
+ // 2026-12-14 (iteration 173): split from model_triangle_cache.cpp: one TU per ctype<wchar_t>::id pair segment of 0x4a65b1..0x4aac40;
+ // this TU ends with the pair at 0x4a7fa0 (tools/tu/boundary_map.py). History: analysis/history/model_triangle_cache.md
+-#define LOADING_SCREEN_FULL_LAYOUT
+-#define SPRITE_EH_LAYOUT
+ #include <math.h>
+ #include <stdarg.h>
+ #include <stdio.h>
+diff -ruN a/src/unk_4a7fd0.cpp b/src/unk_4a7fd0.cpp
+--- a/src/unk_4a7fd0.cpp
++++ b/src/unk_4a7fd0.cpp
+@@ -1,8 +1,6 @@
+ // Texture (0x4a7fd0..0x4a8500; the scalar deleting destructor 0x4a8560 is a COMDAT of this TU placed after the pair 0x4a8530).
+ // 2026-12-14 (iteration 173): split from model_triangle_cache.cpp: one TU per ctype<wchar_t>::id pair segment of 0x4a65b1..0x4aac40;
+ // this TU ends with the pair at 0x4a8530 (tools/tu/boundary_map.py). History: analysis/history/model_triangle_cache.md
+-#define LOADING_SCREEN_FULL_LAYOUT
+-#define SPRITE_EH_LAYOUT
+ #include <math.h>
+ #include <stdarg.h>
+ #include <stdio.h>
+diff -ruN a/src/unk_4a8560.cpp b/src/unk_4a8560.cpp
+--- a/src/unk_4a8560.cpp
++++ b/src/unk_4a8560.cpp
+@@ -1,8 +1,6 @@
+ // Sprite (0x4a8580..0x4a87f0).
+ // 2026-12-14 (iteration 173): split from model_triangle_cache.cpp: one TU per ctype<wchar_t>::id pair segment of 0x4a65b1..0x4aac40;
+ // this TU ends with the pair at 0x4a8ab0 (tools/tu/boundary_map.py). History: analysis/history/model_triangle_cache.md
+-#define LOADING_SCREEN_FULL_LAYOUT
+-#define SPRITE_EH_LAYOUT
+ #include <math.h>
+ #include <stdarg.h>
+ #include <stdio.h>
+diff -ruN a/src/unk_4a8ae0.cpp b/src/unk_4a8ae0.cpp
+--- a/src/unk_4a8ae0.cpp
++++ b/src/unk_4a8ae0.cpp
+@@ -1,8 +1,6 @@
+ // LoadingScreen (0x4a8ae0..0x4a92c0; the SpriteQuad destructor 0x4a94c0 is a COMDAT of this TU placed after the pair 0x4a9490).
+ // 2026-12-14 (iteration 173): split from model_triangle_cache.cpp: one TU per ctype<wchar_t>::id pair segment of 0x4a65b1..0x4aac40;
+ // this TU ends with the pair at 0x4a9490 (tools/tu/boundary_map.py). History: analysis/history/model_triangle_cache.md
+-#define LOADING_SCREEN_FULL_LAYOUT
+-#define SPRITE_EH_LAYOUT
+ #include <math.h>
+ #include <stdarg.h>
+ #include <stdio.h>
+diff -ruN a/src/unk_4aa430.cpp b/src/unk_4aa430.cpp
+--- a/src/unk_4aa430.cpp
++++ b/src/unk_4aa430.cpp
+@@ -9,8 +9,6 @@
+ // (iteration 165 TU audit). Evidence: 0x579bd8 (Printf text), 0x579fd8 (its wide copy) and 0x57a7d8 (Print/GetWidth/DrawNameTag
+ // wide copy) are referenced only from this range (0x4a974b..0x4a97d3, 0x4a9b09/0x4a9b29, 0x4aa439/0x4aa44d), so they are
+ // file-statics of one source file; the three buffers are contiguous in .bss.
+-#define LOADING_SCREEN_FULL_LAYOUT
+-#define SPRITE_EH_LAYOUT
+ #include <math.h>
+ #include <stdarg.h>
+ #include <stdio.h>
+diff -ruN a/src/winmain.cpp b/src/winmain.cpp
+--- a/src/winmain.cpp
++++ b/src/winmain.cpp
+@@ -816,6 +816,7 @@
+ 
+ // FUNCTION: RALLYTROPHY 0x4a3ca0
+ // Top-level game flow: front-end videos, loading screen, the game, then saves options.
++#include "loading_screen.h" // LoadingScreen's typed layout (declared late: FUN_004a2440 is a declaration-count reactor)
+ void FUN_004a3ca0(const char* commandLine)
+ {
+     Game* game = new Game();

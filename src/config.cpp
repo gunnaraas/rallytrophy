@@ -2,9 +2,8 @@
 // private -> public only so that the block at the end of this file can name std::string::_Tidy (see there).
 // 2026-12-14 (TU split, iteration 172): config TU, 0x4053e0..0x409590 and the ConfigEntry constructor COMDAT 0x409670 (after its pair 0x409640); language.cpp (0x404c80..0x4053a0)
 // 2026-12-14 (TU split, iteration 172): is the TU before it. The reader state 0x507e7c/80 is only referenced from here (file-statics).
-#define private public
+// 2026-12-14 (iteration 184): the `#define private public` / `#undef private` pair around the include is removed (VC6 accepts &std::string::_Tidy without it); with the hack <string> suppressed the ctype<wchar_t>::id guard/atexit pair (ends this TU at 0x409640/0x409660), now our object has it.
 #include "rallytrophy.h"
-#undef private
 
 // Private to this file.
 // (The reader state is referenced only from 0x404d50..0x409670; the other four objects, 0x507e84 and

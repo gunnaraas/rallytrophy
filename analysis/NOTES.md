@@ -3404,3 +3404,21 @@ No gain: q1 read from va[] (533 bytes/324 differing) or from t (521/342) is wors
   before <string> suppresses the ctype<wchar_t>::id pair, so a file using that hack hides its TU boundary from
   boundary_map.py; see tools/tu/README.md.
   The hack is used by 3 files: config.cpp, unk_411170.cpp, unk_4856e0.cpp (next: check the other two's segments).
+
+## Iteration 184 (private-public hack, 2026-12-14)
+- src/config.cpp: the `#define private public` around rallytrophy.h is removed (VC6 accepts `&std::string::_Tidy` without it; no mirror struct needed). All 37 marked functions keep their status (1 NONMATCHING 0x408fd0 as before) and our config.obj now carries the ctype<wchar_t>::id pair. The original's pair for this TU is 0x409640/0x409660; the ConfigEntry ctor COMDAT 0x409670 follows it, like the COMDAT-like members after the Stage TU's pair, so boundary_map's `409661-40a620: config.cpp(1), unk_409690.cpp(9)` is the ctor trailing config's own pair, not a merge: unk_409690 has its own pair at 0x40a620. No merge.
+- src/unk_4856e0.cpp: the hack already covers only <xstring> (iteration 158; LapString needs _Ptr/_Len/_Grow/_Eos/_Split/_Tidy); <string> is included normally, our object has the pair (0x48f100/0x48f120), so the TU boundary is not hidden. Left as is (a LapText-style mirror for LapString would be a rewrite with no TU evidence to gain).
+- Method: all three hack users are now settled (unk_411170 in iteration 183, config and 4856e0 here); no other file uses it.
+
+## Iteration 184 (Sprite/LoadingScreen) (2026-12-14): single-definition patch not exact; saved as a lead
+- Patch (ws/sprite184.patch; apply with patch -p1): SPRITE_EH_LAYOUT and LOADING_SCREEN_FULL_LAYOUT removed, everyone sees the EH Sprite (SpriteColor members, SpriteBase) and the typed LoadingScreen (winmain.cpp includes loading_screen.h, placed before FUN_004a3ca0 so FUN_004a2440 stays exact). Not applied.
+- Fallout: unk_46fdf0.cpp:719 needed `unk60.v` for the Quad4 cast. Embedders in plain-view TUs (Sky::SetBase, NetRace::NetRace, TrackSelectMenu::Setup, Game::FUN_00430f60) flipped through the inline `operator float*` spending the inline budget; writing `.v` at every colour access in unk_4303e0/unk_441370/unk_481390/unk_4758b0 restored the first three. The original's EH maps of these functions hold no Sprite states (ehmap 430f60/4418d0/481390; 475a70 has no EH frame), so the embedders gain nothing: Sprite objects there are only `new`ed / locals of the out-of-line ctor.
+- Remaining after that (full run 2021/2024 before the winmain move, which restores FUN_004a2440): Game::FUN_00430f60 0x430f60 (built 3304 / original 3300, 350 differing: `push edi` placement, ebp/ebx swap; the budget is quantised: 1 or 2 G3_QUADM quads turned into G3_Quad calls both give 3304, 8 macro quads 3379, none 3127; unwrapping G3_Setup returns 3379) and StageConfigLoader::LoadConfig 0x411600 (3 bytes with `#include "mesh_list.h"`, 6 with the forward declaration; same AppS tie as iterations 182/183).
+- ~25 compiles. Not kept.
+- Merge review (iteration 184): config.cpp hack removal accepted (per-file 37/37 as before). Sprite/LoadingScreen patch
+  kept as analysis/leads/sprite_loadingscreen_single_definition_184.patch (DIFF Game::FUN_00430f60 via the inline
+  budget, LoadConfig 3 bytes; it also drops comment lines that a real merge must keep). Fidelity evidence AGAINST the
+  EH view for everyone: the original's embedders (0x430f60, 0x4418d0, 0x481390) have no Sprite/SpriteColor unwind
+  states, which a SpriteColor with a destructor would add. Next lead: find the one Sprite definition that gives
+  Sprite::Sprite 0x4a8580 its sixth EH state AND no states in the embedders (e.g. the state comes from a member of
+  Sprite's own ctor, not from SpriteColor's dtor).
