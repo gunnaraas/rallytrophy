@@ -23,6 +23,7 @@
 #include <string.h>
 #include <math.h>
 #include "stage.h"
+#include "model_triangle_cache.h"
 #include "unk_414330.h"
 #include "x87_cross.h"
 #include "debug_log.h"
@@ -249,7 +250,12 @@ struct StPathFull {
 struct StMeshMats { BYTE pad[0x30]; std::vector<BYTE**> mats; int vertCount; int triCount; };   // first mesh of an object: material slots at +0x30
 struct StCell {                     // 0xb0 bytes, ctor 0x40c520, dtor 0x40c5e0
     float x, y, z;                  // +0x00 (cell origin; FillCells reads x and z)
+    // 2026-12-15 (iteration 220): the cell's timed lists are a real member (Stage::CollectHandles reads them); old line:
+#if 0
     BYTE d[0x60 - 12];              // +0x0c lists (TimedLists, five lists at 0x60..0xa0 are CellLists)
+#endif
+    TimedLists lists;               // +0x0c (0x50 bytes; five lists at 0x60..0xa0 are CellLists)
+    BYTE d5c[4];
     StEntryVec entries;             // +0x60: grid entries of the track blocks that touch the cell
     BYTE d70[0x80 - 0x70];
     StPtrVecIns colModels;          // +0x80: collision models of the cell
@@ -701,10 +707,10 @@ Stage::Stage(int a, int b, int c, int d)
     for (i = 0; i < (int)mf1.v38.size(); i++) {
         void* t = mf1.v38[i];
         VEC(blockObjs).PushBack(t);
-        ((StSceneObj*)VEC(blockObjs)[i])->Place(Live(scene).placement);
-        ((StVirt*)VEC(blockObjs)[i])->Prepare(1);
-        ((StSceneObj2*)VEC(blockObjs)[i])->Refresh();
-        ((SceneNode*)VEC(blockObjs)[i])->id = 1;
+        blockObjs.first[i]->TintVertices(Live(scene).placement);
+        blockObjs.first[i]->SetFlag04(1);
+        blockObjs.first[i]->RebuildTriangleCache();
+        blockObjs.first[i]->id = 1;
         Progress((LoadingLabel*)loadingLabel, i + 1, (int)mf1.v38.size(), DAT_00508488);
     }
 
@@ -804,7 +810,7 @@ Stage::Stage(int a, int b, int c, int d)
     for (n = 0; n < VEC(blockObjs).size(); n++) {
         StGridEntry* e = new StGridEntry(VEC(blockObjs)[n]);
         VECT(StEntryVec, this, gridEntries).PushBack(e);
-        StCell* cell = (StCell*)RAW->Cell((float*)&((SceneNode*)e->d[1])->boundsA.c);
+        StCell* cell = Cell((float*)&((SceneNode*)e->d[1])->boundsA.c);
         cell->entries.PushBack(e);
     }
 
@@ -830,7 +836,7 @@ Stage::Stage(int a, int b, int c, int d)
         ((StColModel*)m)->Update();
         ((StColModel*)m)->tree->Build(0x10);
         VEC(colModels).PushBack(m);
-        StCell* cell = (StCell*)RAW->Cell((float*)&((SceneNode*)o)->boundsA.c);
+        StCell* cell = Cell((float*)&((SceneNode*)o)->boundsA.c);
         cell->colModels.PushBack(m);
         if (o)
             delete (StVirt*)o;
@@ -855,7 +861,7 @@ Stage::Stage(int a, int b, int c, int d)
             m->tree->Build(0x10);
             if (((StColTreeStats*)m->tree)->unk24 == 0)
                 StageLog("ERROR: collision mesh %s has degenerate triangles.", NameOf(p));
-            StCell* cell = (StCell*)RAW->Cell((float*)&((SceneNode*)p)->boundsA.c);
+            StCell* cell = Cell((float*)&((SceneNode*)p)->boundsA.c);
             cell->colModels.PushBack(m);
             VEC(colModels).PushBack(m);
         }
@@ -871,7 +877,7 @@ Stage::Stage(int a, int b, int c, int d)
     RAW->Build();
     DEBUG_LOG("Build pvs");
     RAW->Fill();
-    RAW->ScanEffects();
+    ScanEffects();
     RAW->F415370();
     DEBUG_LOG("Add objects to buffer");
     modelCache.Preload(*(std::vector<void*>*)&VEC(preloadObjs));
@@ -931,12 +937,12 @@ Stage::~Stage()
     delete[] cells19c;
     unsigned int i;
     for (i = 0; i < sceneObjs.Size(); i++) {
-        SVirtual* e = sceneObjs.first[i];
+        SceneNode* e = sceneObjs.first[i];
         if (e)
             delete e;
     }
     for (i = 0; i < blockObjs.Size(); i++) {
-        SVirtual* e = blockObjs.first[i];
+        ModelObject* e = blockObjs.first[i];
         if (e)
             delete e;
     }
@@ -1348,28 +1354,32 @@ void StageGrid::Build()
 
 
 // FUNCTION: RALLYTROPHY 0x410380
+// Loads the effects of every mesh holder (blockObjs, then the type-1 holders of sceneObjs).
+// Holding sceneObjs[i] in a reference keeps the original's dead lea.
+// 2026-12-15 (iteration 220): was StageView::ScanEffects (vecB / vecA); old comment lines:
 // Loads the effects of every mesh holder (vecB, then the type-1 holders of vecA).
 // The mesh effect list is a real std::vector<int*>; holding vecA[i] in a reference keeps the original's dead lea.
 // vecA/vecB must stay hand types: std::vector members would break Stage::~Stage and Stage::Stage.
+// (iteration 220: the mesh chunk list is MeshModel::chunks, a vector<MeshChunk*>; sceneObjs / blockObjs are typed Stage members now.)
 // History: analysis/history/unk_40c830.md
-void StageView::ScanEffects()
+void Stage::ScanEffects()
 {
     unsigned int i, j;
-    SceneMesh* mesh;
-    for (i = 0; i < vecB.Size(); i++) {
-        mesh = vecB[i]->meshes.At(0);
+    MeshNode* mesh;
+    for (i = 0; i < blockObjs.Size(); i++) {
+        mesh = blockObjs.first[i]->meshes.At(0);
         if (mesh) {
-            for (j = 0; j < mesh->fx.size(); j++)
-                LoadEffect(mesh->fx[j]);
+            for (j = 0; j < mesh->chunks.size(); j++)
+                LoadEffect((int*)mesh->chunks[j]);
         }
     }
-    for (i = 0; i < vecA.Size(); i++) {
-        SceneHolder*& h = vecA[i];
+    for (i = 0; i < sceneObjs.Size(); i++) {
+        SceneNode*& h = sceneObjs.first[i];
         if (h->type == 1) {
-            mesh = vecA[i]->meshes.At(0);
+            mesh = ((ModelObject*)sceneObjs.first[i])->meshes.At(0);
             if (mesh) {
-                for (j = 0; j < mesh->fx.size(); j++)
-                    LoadEffect(mesh->fx[j]);
+                for (j = 0; j < mesh->chunks.size(); j++)
+                    LoadEffect((int*)mesh->chunks[j]);
             }
         }
     }
@@ -1484,9 +1494,13 @@ void Anchor410700();
 // Merge review 2026-12-14 (iteration 146): kept only the typed ConfigVector2 field copies (de-pun of *(EffectUV*)&): 2101 -> 2107 bytes, 1278 -> 1246 differing, 306 lines. NOT merged again: plain ifs for the name tests (the original jumps to the join after a match; see the 2026-12-09 review) and the MatNameView double read (2167 bytes / 1077 / 259 lines with the else-if chain; a pun view, steering while not exact); the water-arm `return;` is kept.
 // 2026-12-14 (iteration 154, rung 3b, ~42 compiles): MatName as `n = name; if (!n) n = default; return n;` and river1 texture loads moved after the tail stores: insdiff --norm 431 -> 412 lines, 1246 -> 1245 differing (2107 bytes unchanged). No effect or worse: C-style `else kind = m[0x2f]` (2098/1298), `!call` tests, double-read MatName via m[] (same as base), field-pointer volatile read (2167/1097/348, steering), river/waterfall TexScroller args read directly (2046..2095, +20 lines), river2 loads late (1253), reversed river tail stores (1239 bytes but 429 lines), waterfall loads late/mid (2159 / same), water m[1] moves, kind==3 selector, unsigned kind. Left: kind not in edi (name reload per compare), arms 1/2 fall into the next compare, water tail epilogue clones.
 #define PV p
-void StageView::LoadEffect(int* p)
+void Stage::LoadEffect(int* p)
 {
+    Stage& st = *this;
+    // 2026-12-15 (iteration 220): was `Stage& st = *(Stage*)this;                         // the effect loader is called on the whole Stage (this is its scene base's owner)`; Stage::LoadEffect now.
+#if 0
     Stage& st = *(Stage*)this;                         // the effect loader is called on the whole Stage (this is its scene base's owner)
+#endif
     int* m = (int*)p[0];                               // the mesh's material
     int kind = m[0x2f];
     if (FUN_004ce290("waterfall_1", MatName(m)) == 0) kind = 2;
@@ -1610,11 +1624,11 @@ STORE:
 // Appends the handle of every owner (plus the stage's timed lists) to `out`.
 // Index through a reference to the member (`first[i]`) to keep the per-iteration re-read of `first`.
 // History: analysis/history/unk_40c830.md
-void StageView::CollectHandles(SceneStage* s, GrowArray* out)
+void Stage::CollectHandles(StCell* cell, GrowArray* out)
 {
-    s->lists.Collect(out);
-    SceneHandleOwner**& first = vecH.first;
-    for (unsigned int i = 0; i < vecH.Size(); i++) {
+    cell->lists.Collect(out);
+    SOwner40A7B0**& first = signs.first;
+    for (unsigned int i = 0; i < signs.Size(); i++) {
         int handle = first[i]->handle;
         if (handle != 0)
             out->Add(handle);
@@ -1622,28 +1636,28 @@ void StageView::CollectHandles(SceneStage* s, GrowArray* out)
 }
 
 // FUNCTION: RALLYTROPHY 0x411080
-int StageView::CellIndex(float* pos)
+StCell* Stage::Cell(float* pos)
 {
     int x, z;
     CellCoords(pos, &x, &z);
-    return (int)(cells + (z * cols + x) * 0xb0);
+    return cells19c + z * gridCols + x;
 }
 
 
 
 // FUNCTION: RALLYTROPHY 0x4110c0
-void StageView::CellCoords(float* pos, int* x, int* z)
+void Stage::CellCoords(float* pos, int* x, int* z)
 {
-    int cx = RoundF((pos[0] - originX) / cellW - DAT_004e138c);
-    int cz = RoundF((pos[2] - originZ) / cellH - DAT_004e138c);
+    int cx = RoundF((pos[0] - vec164.x) / vec188.x - DAT_004e138c);
+    int cz = RoundF((pos[2] - vec164.z) / vec188.z - DAT_004e138c);
     if (cx < 0)
         cx = 0;
-    else if (cx >= cols)
-        cx = cols - 1;
+    else if (cx >= gridCols)
+        cx = gridCols - 1;
     if (cz < 0)
         cz = 0;
-    else if (cz >= rows)
-        cz = rows - 1;
+    else if (cz >= gridRows)
+        cz = gridRows - 1;
     *x = cx;
     *z = cz;
 }

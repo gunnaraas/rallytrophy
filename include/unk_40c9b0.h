@@ -82,14 +82,19 @@ struct StSceneObj2 { void Refresh(); };           // 0x4a6d30
 struct StShow { void Show(); };                   // 0x4b2b90
 struct StStageRaw {                    // Stage methods of other modules
     void LoadConfig(const char* path); // 0x411600
+    // 2026-12-15 (iteration 220): Cell and ScanEffects are Stage members now (include/stage.h); old lines:
+#if 0
     void* Cell(float* pos);            // 0x411080
+#endif
     void AddSplit(void* p);            // 0x4150b0
     void AddStart(void* p);            // 0x414fe0
     void F414b20();
     void F416260();
     void Build();                      // 0x40fcc0
     void Fill();                       // 0x40f390
+#if 0
     void ScanEffects();                // 0x410380
+#endif
     void F415370();
     void SetTextures(const std::string* dir); // 0x4137c0
     void LoadAnimals();                // 0x416f30

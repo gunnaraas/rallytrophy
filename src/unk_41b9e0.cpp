@@ -798,6 +798,7 @@ static __forceinline void Record(CHit*& hit, CTri* t, const Vec3& cp, const Vec3
 // 2026-12-14 (iteration 148, rung 3b, ~38 compiles): insdiff --norm 623 -> 544 lines (size 3381 -> 3401 of 3423, differing bytes 2482 -> 2805: shifted, judge by lines). Kept: `int e1 = (int)t->e[1]` hoisted out of the inner loop (two uses, Find+Insert; e[0] alone 577, e[2] 617, e[0]+e[2] 553, all three 619, e[1] declared inside the Overlap block 623; position among the loop-top locals is irrelevant) and `int result = 0` declared at the top (544 vs 545; result after the entry zeros). Tried, no gain: shared `CTri* t` for the first/main/mask loops (548-627), me0..me2 hoists of m->e (same), end() in the first loop test, nTris/mt inline (620), VertMask(t, i, pl) index form (identical code: VC6 CSEs v), pl[3].n = -ax / pl[1] / pl[5] memberwise / pl[0].d via pl[0].n (574-772), `int c`, `!c`, cur declared with c (same). Left: mask loop keeps c in memory because v takes ebx (original: c in ebx, v re-read from scan->v[i] after each call); main loop still t in edi / m spilled, no entry jmp.
 // Merge review 2026-12-14 (iteration 148): NOT merged. The `int e1 = (int)t->e[1]` hoist is asymmetric (only edge 1 of three; like the rejected te1 hoist) and raised differing bytes (2482 -> 2805); the `int result = 0` move alone is 2481 bytes / 622 lines, not worth moving the declaration away from its use.
 // 2026-12-14 (iteration 162, rung 3b, ~13 compiles): nothing kept; insdiff --norm stays 961 lines (size 3381 of 3423, 2482 differing). Tried: index loop `list[i]` for the first pass (3388 bytes, 963 lines: sub/sar count test, not the original's pointer compare), `while (it != end) t = *it++` (3379, 964), `tail == 0` for the second head test (3393, 981; fewer-line only with the old baseline), `pl[3].n = -ax` (3383, 1042), w0..w2 as inline `&m->v[i]->x` (1022), `touch` local removed (3376, 972), `Vec3 mn, mx` declared before ex/ey/ez (984), `tn` local removed (identical). Still open: original keeps `it` in [ebp+8]/`end` in [ebp-0x30] in the first loop (ours: it in ebx) and &pos in ebx for planes 2-5 (ours &pos spilled to [ebp+8], this copy in ebx).
+// 2026-12-15 (iteration 220, ehcheck --nonmatching): the original's unwind map has a state 8 (a Vec3-sized object at ebp-0x80, empty dtor) between pt (7) and the six operator* temporaries (9..14, their parent is 8, ours 7); built had 18 states, original 19. Kept: `Vec3 pp = pos;` declared after pt, the six plane points use `+ pp` (EH structure now equals the original's: 19 states, parents equal). Size 3381 -> 3421 of 3423, differing bytes 2482 -> 2407 (1 compile).
 int ColBody::Collide(TriCollector* q, int unused)
 {
     CBox* b = box;
@@ -869,24 +870,25 @@ int ColBody::Collide(TriCollector* q, int unused)
             CPlane sph;
             CPlane pl[6];
             ScenePoint pt;
+            Vec3 pp = pos;
             Xform(&sph.n.x, bp + 6, &ax.x, &pos.x);
             sph.d = bp[9];
             pl[0].n = az;
-            pt = *(ScenePoint*)&(bp[2] * az) + *(ScenePoint*)&pos;
+            pt = *(ScenePoint*)&(bp[2] * az) + *(ScenePoint*)&pp;
             pl[0].d = pt.x * az.x + pt.y * az.y + pt.z * az.z;
-            pt = *(ScenePoint*)&(bp[5] * az) + *(ScenePoint*)&pos;
+            pt = *(ScenePoint*)&(bp[5] * az) + *(ScenePoint*)&pp;
             pl[1].n = -az;
             pl[1].d = pt.x * pl[1].n.x + pt.y * pl[1].n.y + pt.z * pl[1].n.z;
-            pt = *(ScenePoint*)&(bp[0] * ax) + *(ScenePoint*)&pos;
+            pt = *(ScenePoint*)&(bp[0] * ax) + *(ScenePoint*)&pp;
             pl[2].n = ax;
             pl[2].d = pt.x * ax.x + pt.y * ax.y + pt.z * ax.z;
-            pt = *(ScenePoint*)&(bp[3] * ax) + *(ScenePoint*)&pos;
+            pt = *(ScenePoint*)&(bp[3] * ax) + *(ScenePoint*)&pp;
             pl[3].n.x = -ax.x; pl[3].n.y = -ax.y; pl[3].n.z = -ax.z;
             pl[3].d = pt.x * pl[3].n.x + pt.y * pl[3].n.y + pt.z * pl[3].n.z;
-            pt = *(ScenePoint*)&(bp[1] * ay) + *(ScenePoint*)&pos;
+            pt = *(ScenePoint*)&(bp[1] * ay) + *(ScenePoint*)&pp;
             pl[4].n = ay;
             pl[4].d = pt.x * pl[4].n.x + pt.y * pl[4].n.y + pt.z * pl[4].n.z;
-            pt = *(ScenePoint*)&(bp[4] * ay) + *(ScenePoint*)&pos;
+            pt = *(ScenePoint*)&(bp[4] * ay) + *(ScenePoint*)&pp;
             pl[5].n = -ay;
             pl[5].d = pt.x * pl[5].n.x + pt.y * pl[5].n.y + pt.z * pl[5].n.z;
 

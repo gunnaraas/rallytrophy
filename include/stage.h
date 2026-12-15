@@ -15,12 +15,17 @@
 #include "unk_40c9b0.h"
 #include "unk_40c280.h"
 #include "unk_40c830.h"
+#include "model_object.h"
 
 // Owned objects (only their destructors matter here).
 class SceneNode; class Sky; class WeatherEffect; class AiPath; struct StCell;   // real classes (2026-12-15, iteration 193)
 class SVirtual { public: virtual ~SVirtual(); };   // slot 0 = scalar deleting dtor
 class SBodyAttach { public: ~SBodyAttach(); };     // 0x41b990
+// 2026-12-15 (iteration 220): SOwner40A7B0 gets the handle word at 0x50 (U40A7B0Owner::m_target), read by Stage::CollectHandles; old line:
+#if 0
 class SOwner40A7B0 { public: ~SOwner40A7B0(); };   // 0x40a7b0
+#endif
+class SOwner40A7B0 { public: ~SOwner40A7B0(); BYTE pad[0x50]; int handle; };   // 0x40a7b0 (U40A7B0Owner: 0x50 is its m_target)
 class SOwnedSet { public: ~SOwnedSet(); };         // 0x401c30
 // SSky (dtor 0x475a10) was the stand-in for Sky; Stage::sky is a Sky* since iteration 193.
 // SAiPath (dtor 0x49f9e0) was the stand-in for AiPath; Stage::aiPath is an AiPath* since iteration 193.
@@ -149,14 +154,26 @@ public:
     void RenderSky(class RaceDeviceSlots* device, class ViewManager* view); // 0x411350
     void UpdateWeather(class RaceDeviceSlots* device, class ViewManager* view, class DrawContext* context, float dt); // 0x411460
     void UpdateSky(class RaceDeviceSlots* device, class ViewManager* view, class DrawContext* context, float dt); // 0x411490
+    // 2026-12-15 (iteration 220): these five were StageScene / StageView members; their `this` is the Stage (callers: Stage::Stage 0x40c9b0 calls Scan at 0x40e6a2 and the cell lookup,
+    // CollectVisible 0x411170 calls Cell then CollectHandles with the cell).
+    void ScanEffects();                    // 0x410380: LoadEffect for every mesh effect of the block and type-1 scene objects
+    void LoadEffect(int* p);               // 0x410720: river / waterfall / water effect of one mesh chunk (p = the MeshChunk, read as words)
+    void CollectHandles(StCell* cell, GrowArray* out); // 0x410f70: the cell's timed lists, then the handles of the signs
+    StCell* Cell(float* pos);              // 0x411080: the grid cell holding pos
+    void CellCoords(float* pos, int* x, int* z); // 0x4110c0: grid column / row of pos, clamped
 
     int trackNumber;                               // 0x000: track number
     int stageCount;                         // 0x004: stage number
     StString name;                          // 0x008: track directory (std::string layout)
     SceneNode* obj18;                       // 0x018
     StVec3 vec1c;                           // 0x01c
+    StPtrVecOut<SceneNode> sceneObjs;          // 0x028: scene objects (model parts of type 1, lights, ...); ScanEffects reads the type-1 ones as ModelObject
+    StPtrVecOut<ModelObject> blockObjs;        // 0x038: the track block models (mf1.v38 parts; placed, SetFlag04(1), triangle cache rebuilt in Stage::Stage)
+    // 2026-12-15 (iteration 220): both were StPtrVecOut<SVirtual>; old lines:
+#if 0
     StPtrVecOut<SVirtual> sceneObjs;           // 0x028
     StPtrVecOut<SVirtual> blockObjs;           // 0x038
+#endif
     StPtrVecOut<void> colObjs48;               // 0x048
     StVecD<int> colBlocks;                     // 0x058
     StVecD<int> preloadObjs;                     // 0x068

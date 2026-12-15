@@ -27,10 +27,14 @@ differs from the majority address learned over all funclets). A funclet that jum
 at a different `[ebp-X]` is definite: that is a wrong member order / offset / type. After the first mismatch of a
 function only the first few findings are listed (`+N more`).
 
-usage: ehcheck.py [--quiet] [FILE.cpp | 0xADDRESS ...]   (default: every .c/.cpp under src/)
+usage: ehcheck.py [--quiet] [--nonmatching] [FILE.cpp | 0xADDRESS ...]   (default: every .c/.cpp under src/)
   --quiet  print only the summary line plus definite findings
+  --nonmatching  check the NONMATCHING functions instead (the bodies differ, so only the EH structure is compared:
+           maxState, parent tree, per-state cleanup presence, funclet call targets and `this` offset classes; a
+           differing frame offset `[ebp-X]` is only a [frame] hint, the frame layout may differ). Reported as
+           differences, never as definite failures; written to analysis/eh-nonmatching.txt on a whole-tree run.
 Findings are also written to analysis/eh-findings.txt when run over the whole tree (no arguments).
-exit status: 1 if a MATCH function has a definite finding
+exit status: 1 if a MATCH function has a definite finding (always 0 with --nonmatching)
 """
 import glob
 import os
@@ -265,9 +269,65 @@ def compare_funclets(o, b, resolve, learn):
     return None
 
 
+def mask_frame(raw):
+    """(bytes with a frame displacement zeroed, displacement or None): `lea/mov reg,[ebp+disp]` in the disp8 or disp32
+    form (the form depends on the frame size, so it is not compared)."""
+    if len(raw) in (3, 6) and raw[0] in (0x8D, 0x8B) and raw[1] in (0x45, 0x4D, 0x85, 0x8D):
+        disp = struct.unpack_from("<b" if len(raw) == 3 else "<i", raw, 2)[0]
+        return bytes([raw[0], raw[1] & 0x3F]), disp
+    return raw, None
+
+
+def compare_structure(o, b, resolve):
+    """[(kind, text)] for a NONMATCHING function: EH structure only (bodies differ, so frame offsets are hints)."""
+    out, disps = [], []
+    if o is None or b is None:
+        return [("presence", f"original {'has' if o else 'has no'} EH frame, built {'has' if b else 'has no'}")]
+    if o["max_state"] != b["max_state"]:
+        out.append(("presence", f"maxState orig {o['max_state']} built {b['max_state']}"))
+    if len(o["tries"]) != len(b["tries"]):
+        out.append(("try", f"try blocks orig {len(o['tries'])} built {len(b['tries'])}"))
+    for s in range(min(o["max_state"], len(b["parents"]), b["max_state"])):
+        if o["parents"][s] != b["parents"][s]:
+            out.append(("parent", f"state {s}: parent orig {o['parents'][s]} built {b['parents'][s]}"))
+        oa, ba = o["actions"][s], b["actions"][s]
+        if (oa is None) != (ba is None):
+            out.append(("action", f"state {s}: cleanup orig {'yes' if oa else 'none'} built {'yes' if ba else 'none'}"))
+        elif oa is not None:
+            if len(oa) != len(ba):
+                out.append(("funclet", f"state {s}: length differs: orig [{show(oa, True)}] built [{show(ba, False)}]"))
+                continue
+            why = frame = None
+            for (oraw, ot, _), (braw, bt, _) in zip(oa, ba):
+                om, of = mask_frame(oraw)
+                bm, bf = mask_frame(braw)
+                if om != bm or (ot is None) != (bt is None):
+                    why = "code differs"
+                elif ot is not None:
+                    addr = resolve(bt)
+                    if addr is not None and addr != ot:
+                        why = "target differs"
+                if of != bf:
+                    frame = (of, bf)
+                if of is not None and bf is not None:
+                    disps.append((s, of, bf))
+            if why:
+                out.append(("funclet", f"state {s}: {why}: orig [{show(oa, True)}] built [{show(ba, False)}]"))
+            elif frame:
+                out.append(("frame", f"state {s}: frame offset orig {frame[0]:+#x} built {frame[1]:+#x} (hint)"))
+    # slot order: do the destroyed objects sit in the same order in the frame (the layout can still be shifted)?
+    uo = sorted({d[1] for d in disps})
+    ub = sorted({d[2] for d in disps})
+    wrong = [d[0] for d in disps if uo.index(d[1]) != ub.index(d[2])]
+    if wrong and len(uo) == len(ub):
+        out.append(("order", f"slot order differs for states {wrong[:8]}{'...' if len(wrong) > 8 else ''} (hint)"))
+    return out
+
+
 def main(argv):
     quiet = "--quiet" in argv
-    args = [a for a in argv if a != "--quiet"]
+    nonmatching_mode = "--nonmatching" in argv
+    args = [a for a in argv if a not in ("--quiet", "--nonmatching")]
     wanted = {int(a, 16) for a in args if a.lower().startswith("0x")}
     files = [a for a in args if not a.lower().startswith("0x")]
     whole = not args
@@ -275,7 +335,7 @@ def main(argv):
     markers = {}
     for _, address, _, _, obj, _, info in all_funcs:
         markers[(obj, info["name"]) if info["static"] else info["name"]] = address
-    funcs = [f for f in all_funcs if not f[3]]
+    funcs = [f for f in all_funcs if f[3] == nonmatching_mode]
     if files:
         paths = {os.path.relpath(os.path.abspath(f), ROOT) for f in files}
         funcs = [f for f in funcs if f[0] in paths]
@@ -308,7 +368,11 @@ def main(argv):
         def add(kind, text, definite=True):
             out.append((kind, text, definite))
 
-        if o is None or b is None:
+        if nonmatching_mode:
+            if o is not None and b is not None:
+                for kind, text in compare_structure(o, b, resolver(obj)):
+                    add(kind, text, kind not in ("frame", "order"))
+        elif o is None or b is None:
             add("presence", f"original {'has' if o else 'has no'} EH frame, built {'has' if b else 'has no'}")
         elif o["max_state"] != b["max_state"] or len(o["tries"]) != len(b["tries"]):
             add("presence", f"maxState orig {o['max_state']} built {b['max_state']}, "
@@ -342,8 +406,8 @@ def main(argv):
         if not out:
             n_ok += 1
         for k, (kind, text, definite) in enumerate(out):
-            if k >= MAX_LISTED:
-                findings.append((file, name, address, "more", f"+{len(out) - MAX_LISTED} more", True))
+            if k >= MAX_LISTED * (3 if nonmatching_mode else 1):
+                findings.append((file, name, address, "more", f"+{len(out) - k} more", not nonmatching_mode))
                 break
             findings.append((file, name, address, kind, text, definite))
 
@@ -358,12 +422,25 @@ def main(argv):
                              f"state {s}: {sym} -> 0x{addr:x}, elsewhere 0x{expected:x}", False))
 
     findings.sort(key=lambda f: (f[0], f[2], f[3]))
-    lines = [f"{f[0]} {f[1]} 0x{f[2]:x}: [{f[3]}] {f[4]}" + ("" if f[5] else " (suspect)") for f in findings]
+    lines = [f"{f[0]} {f[1]} 0x{f[2]:x}: [{f[3]}] {f[4]}" + ("" if f[5] or nonmatching_mode else " (suspect)") for f in findings]
     bad = {f[2] for f in findings if f[5]}
     sus = {f[2] for f in findings if not f[5]} - bad
     for l, f in zip(lines, findings):
         if not quiet or f[5]:
             print(l)
+    if nonmatching_mode:
+        differ = {f[2] for f in findings if f[5]}
+        hints = {f[2] for f in findings if not f[5]} - differ
+        summary = (f"EH NONMATCHING {n_eh} functions with EH / {n_ok} same structure / {len(differ)} structure differs / "
+                   f"{len(hints)} frame hints only")
+        print(summary)
+        if whole:
+            with open(os.path.join(ROOT, "analysis", "eh-nonmatching.txt"), "w") as fh:
+                fh.write("# tools/ehcheck.py --nonmatching: NONMATCHING functions whose built EH structure differs from the original's\n")
+                fh.write("# (bodies differ: only maxState, parents, cleanup presence, funclet targets / this offsets; [frame] = hint)\n")
+                fh.write("# " + summary + "\n")
+                fh.write("\n".join(lines) + "\n")
+        return 0
     summary = (f"EH {n_eh} MATCH functions with EH / {n_ok} identical / {len(bad)} definite / "
                f"{len(sus)} suspect only (definite findings {sum(f[5] for f in findings)})")
     print(summary)

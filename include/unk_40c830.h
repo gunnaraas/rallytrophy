@@ -5,6 +5,9 @@
 #include <vector>
 #include "unk_40b560.h"
 
+// 2026-12-15 (iteration 220): SceneVec / SceneMesh / SceneMeshes / SceneHolder were the stand-ins for the Stage's object vectors and ModelObject / MeshNode (include/model_object.h,
+// include/model_triangle_cache.h); Stage::sceneObjs / blockObjs use those now. Old text:
+#if 0
 template <class T> struct SceneVec {      // std::vector<T*> layout without the destructor
     std::allocator<T*> allocator;
     T** first;
@@ -27,8 +30,10 @@ struct SceneHolder {                       // a scene object with a mesh contain
     BYTE pad1[0x124 - 8];
     SceneMeshes meshes;                    // 0x124
 };
+#endif
 
-
+// 2026-12-15 (iteration 220): SceneHandleOwner / SceneHandleVec were the view of Stage::signs (SOwner40A7B0 in stage.h); unused. Old text:
+#if 0
 struct SceneStage;
 struct SceneHandleOwner {
     BYTE pad[0x50];
@@ -40,6 +45,7 @@ struct SceneHandleVec {                    // first/last of a pointer vector who
     unsigned int Size() const { return first == 0 ? 0 : last - first; }
     SceneHandleOwner*& operator[](unsigned int i) { return first[i]; }
 };
+#endif
 
 class SceneObj7c {                         // std::string at 0x7c: constructed and destroyed through the out-of-line _Tidy (0x402700)
 public:
@@ -106,6 +112,9 @@ public:
 
 // 2026-12-15 (iteration 219): the methods below were declared on StageScene, but their `this` is the whole Stage (the offsets are Stage offsets: 0x2c / 0x3c scene and block
 // object vectors, 0x8c signs, 0x164.. grid origin, 0x19c cells; LoadEffect casts it to Stage). They keep this view of the Stage until the vectors have real element types.
+// 2026-12-15 (iteration 220): StageView is retired; the five methods are Stage members (include/stage.h: ScanEffects, LoadEffect, CollectHandles, Cell, CellCoords) and
+// vecA / vecB are Stage::sceneObjs / blockObjs (SceneNode* / ModelObject* elements), vecH is Stage::signs, the grid fields are Stage's own. The old class follows, disabled.
+#if 0
 class StageView {
 public:
     void ScanEffects();                    // 0x410380
@@ -130,8 +139,12 @@ public:
     int rows;                              // 0x198
     BYTE* cells;                           // 0x19c: 0xb0-byte cells
 };
+#endif
+// 2026-12-15 (iteration 220): SceneStage was the view of a grid cell (StCell, src/unk_40c790.cpp) whose TimedLists lives at 0xc; Stage::CollectHandles takes the StCell. Old text:
+#if 0
 struct SceneStage {                        // object whose TimedLists lives at 0xc
     BYTE pad[0xc];
     TimedLists lists;
 };
+#endif
 #endif

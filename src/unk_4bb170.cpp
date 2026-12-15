@@ -239,7 +239,9 @@ public:
 __forceinline void AddTo(Vec3& a, const Vec3& b) { a.x = a.x + b.x; a.y = a.y + b.y; a.z = a.z + b.z; }
 __forceinline void Sub3(float* o, const float* a, const float* b) { o[0] = a[0] - b[0]; o[1] = a[1] - b[1]; o[2] = a[2] - b[2]; }
 struct GV3 { float v[3]; GV3() {} ~GV3() {} };
-struct TraceGuard { ~TraceGuard() {} };
+// 2026-12-15 (iteration 220): `struct TraceGuard { ~TraceGuard() {} };` (an empty stand-in for EH state 0) retired: state 0 is the SegmentInfo local itself.
+// SegmentInfo locals are plain in the header; this function's local has an empty ctor/dtor (state 0 at the lowest frame slot, 0x38 bytes).
+struct TraceSeg : SegmentInfo { TraceSeg() {} ~TraceSeg() {} };
 extern float DAT_004e134c, DAT_004e1348;
 extern double DAT_004e2a98; // 0.0001
 char __cdecl PointInTri(float* pt, float* n, char* a, char* b, char* c);   // original: FUN_004b3ee0
@@ -262,13 +264,13 @@ float __cdecl TriTestB(void* model, unsigned short* tri, void* verts, float* pt)
 // 2026-12-14 merge review: NOT kept: `s[13] + nf[0x31]` spells RAD differently from the `-RAD` in the same test only to steer the operand order (steering); dir[0] alone measures 917 / 111 (no gain), so the file is unchanged.
 // 2026-12-14 (iteration 166, rung 3b, ~6 compiles, new TU context): kept the natural cleanup of dropping the byte-identical TraceXform copy for the shared Xform (same bytes, 1645 / 917 / 205 lines unchanged); the file-static 0x581de8/e20/e24/e28 already address as the original does (no load-width or direct/indirect hunk in insdiff); `int i` (917/205) and signed loop test (925/204) no gain. Left as before: early i store, begin in ebx with tv spilled, s[13]+RAD operand order.
 // 2026-12-15 (iteration 216, position-read lever, 2 compiles): the inverse's translation sums read through `n->world.translation().x/.y/.z` (TraceNode is a SceneNode; with and without a const ScenePoint& local) instead of w[12..14]: 1645 -> 1672 bytes, 917 -> 1373 differing; the first 170 instructions already matched, so not kept.
+// 2026-12-15 (iteration 220, ehcheck --nonmatching, 2 compiles): the original's unwind state 0 is the 0x38-byte SegmentInfo `loc` (frame slot -0xec, the lowest) with an empty dtor, not a separate one-byte guard: `TraceGuard g` removed, `TraceSeg loc` (SegmentInfo with empty ctor/dtor, declared first) is state 0. EH slot order now equals the original's (frame offsets of states 2/4/5 still 4 bytes off); 1645 / 1635 bytes, 917 differing (unchanged). Declaring loc after list/set gave 935 differing.
 float __cdecl TraceNodeSweep(TraceNode* n)
 {
     float* nf = (float*)n;
-    TraceGuard g;
+    TraceSeg loc;
     std::vector<float*>* list = n->triData;
     TraceMeshSet* set = ((TraceMeshOwner*)&n->pad124)->At(0);
-    SegmentInfo loc;
     if (list != 0 && set != 0) {
         SegmentInfo* seg = &DAT_00581de8;
         if ((n->flags & 4) == 0) {
