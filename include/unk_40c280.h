@@ -4,6 +4,8 @@
 #define UNK_40C280_H
 #include <memory>
 #include <vector>
+#include <string.h>
+#include "unk_40b560.h"
 
 struct StagePair { int a, b; };            // 8-byte element copied by 0x40c430 / 0x40c470 / 0x40c4a0
 
@@ -34,6 +36,7 @@ struct StageVecs5 {
 
 // The stage loader object: base vectors at 0x0c, own vectors at 0x60..0xa0 (ctor 0x40c520, dtor 0x40c5e0).
 // The head at 0x00 has an empty dtor (EH state 0); the own vectors are real std::vector<int> (no unwind states).
+#if 0
 struct StageHead { BYTE b[0xc]; ~StageHead() {} };
 class StageLoader {
 public:
@@ -41,6 +44,30 @@ public:
     StageVecs5 base;                       // 0x0c
     BYTE unk5c[4];
     std::vector<int> w0, w1, w2, w3, w4;     // 0x60, 0x70, 0x80, 0x90, 0xa0
+    StageLoader();                         // 0x40c520
+    ~StageLoader();                        // 0x40c5e0
+};
+#endif
+// 2026-12-15 (iteration 229): StageLoader is the grid cell (Stage::cells19c, was the StCell view of stage.h): origin x / y / z, the five timed lists (TimedLists, the base of
+// the cell's checkpoint / handle lists), the track-block entries at 0x60 and the collision models at 0x80. Old text above.
+struct StGridEntry;
+struct StPtrVecIns : std::vector<void*> {
+    void Ins(iterator pos, unsigned int n, void* const& x);           // 0x4bc680
+    void PushBack(void* const& x) { Ins(end(), 1, x); }
+};
+struct StEntryVec : std::vector<StGridEntry*> {
+    void Ins(iterator pos, unsigned int n, StGridEntry* const& x);    // 0x4bc680
+    void PushBack(StGridEntry* const& x) { Ins(end(), 1, x); }
+};
+struct StageHead { float x, y, z; ~StageHead() {} };   // the cell origin; the empty destructor is EH state 0
+class StageLoader : public StageHead {
+public:
+    TimedLists lists;                      // 0x0c
+    BYTE unk5c[4];
+    StEntryVec entries;                    // 0x60: grid entries of the track blocks that touch the cell
+    std::vector<int> w1;                   // 0x70
+    StPtrVecIns colModels;                 // 0x80: collision models of the cell
+    std::vector<int> w3, w4;               // 0x90, 0xa0
     StageLoader();                         // 0x40c520
     ~StageLoader();                        // 0x40c5e0
 };

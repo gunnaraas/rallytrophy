@@ -33,6 +33,9 @@ CameraOffset DAT_00508c98;
 
 // ---- G1 helpers ----
 
+// 2026-12-15 (iteration 229): G1_Car / G1_Body retired: the camera code uses the real Car (target->SetCockpitView 0x4691e0,
+// target->body) and CarBody::position (SceneNode). Old text:
+#if 0
 // The Car as the camera code sees it: the body at +0x24 with the position at +0x14.
 struct G1_Body {
     BYTE unk0[0x14];
@@ -43,6 +46,7 @@ struct G1_Car {
     G1_Body* body;                     // 0x24
     void SetCockpit(int cockpit);      // 0x4691e0
 };
+#endif
 // The Stage's camera-zone lookup (the zone object has the value copied into the view at +0x130).
 struct G1_Zone {
     BYTE unk0[0x130];
@@ -179,7 +183,7 @@ ViewManager::~ViewManager()
 void ViewManager::SetTarget(Car* car, Stage* s)
 {
     if (target && car != target)
-        ((G1_Car*)target)->SetCockpit(0);
+        target->SetCockpitView(0);
     if (!local && view == 8)
         view = 7;
     target = car;
@@ -191,7 +195,7 @@ void ViewManager::SetTarget(Car* car, Stage* s)
 // Places the camera at the preset of the current view and restarts the smoothing.
 void ViewManager::PlaceCamera()
 {
-    G1_Body* body = ((G1_Car*)target)->body;
+    CarBody* body = target->body;
     FUN_004578c0((float*)&eye, (float*)&look);
     Vec3* pos = &body->position;
     G1_Set(smoothEye, eye - *pos);
@@ -218,12 +222,12 @@ void ViewManager::SelectView(int v)
         view = v;
         PlaceCamera();
         if (v == 8 && target) {
-            ((G1_Car*)target)->SetCockpit(1);
+            target->SetCockpitView(1);
             goto done;
         }
     }
     if (target)
-        ((G1_Car*)target)->SetCockpit(0);
+        target->SetCockpitView(0);
 done:
     resetSmoothing = 0;
     reset = 1;
@@ -237,7 +241,7 @@ done:
 // History: analysis/history/unk_4563e0.md
 void ViewManager::UpdateFollowCamera(float dt)
 {
-    G1_Body* body = ((G1_Car*)target)->body;
+    CarBody* body = target->body;
     if (!autoZone || !zone) {
         Vec3 e, l;
         FUN_004578c0((float*)&e, (float*)&l);
@@ -261,7 +265,7 @@ void ViewManager::UpdateFollowCamera(float dt)
 void ViewManager::UpdateZone()
 {
     if (autoZone) {
-        G1_Body* body = ((G1_Car*)target)->body;
+        CarBody* body = target->body;
         Vec3 position(body->position);
         G1_Zone* z = ((G1_Stage*)stage)->FindZone(&position);
         if (z != zone) {

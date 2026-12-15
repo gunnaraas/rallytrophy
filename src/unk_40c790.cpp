@@ -808,7 +808,7 @@ Stage::Stage(int a, int b, int c, int d)
     *(ScenePoint*)&vec17c = *(ScenePoint*)&vec170 - *(ScenePoint*)&vec164;
     int cells = gridRows * gridCols;
     {
-        cells19c = new StCell[cells];
+        cells19c = new StageLoader[cells];
     }
     {
         ScenePoint c(*(ScenePoint*)&vec164);
@@ -817,7 +817,7 @@ Stage::Stage(int a, int b, int c, int d)
         for (int r = 0; r < gridRows; r++) {
             float x = c.x;
             for (int cc = 0; cc < gridCols; cc++) {
-                StCell* cell = &cells19c[r * gridCols + cc];
+                StageLoader* cell = &cells19c[r * gridCols + cc];
                 cell->x = x;
                 cell->y = 0.0f;
                 cell->z = z;
@@ -830,7 +830,7 @@ Stage::Stage(int a, int b, int c, int d)
     for (n = 0; n < VEC(blockObjs).size(); n++) {
         StGridEntry* e = new StGridEntry(VEC(blockObjs)[n]);
         VECT(StEntryVec, this, gridEntries).PushBack(e);
-        StCell* cell = Cell((float*)&((SceneNode*)e->d[1])->boundsA.c);
+        StageLoader* cell = Cell((float*)&((SceneNode*)e->d[1])->boundsA.c);
         cell->entries.PushBack(e);
     }
 
@@ -856,7 +856,7 @@ Stage::Stage(int a, int b, int c, int d)
         ((StColModel*)m)->Update();
         ((StColModel*)m)->tree->Build(0x10);
         VEC(colModels).PushBack(m);
-        StCell* cell = Cell((float*)&((SceneNode*)o)->boundsA.c);
+        StageLoader* cell = Cell((float*)&((SceneNode*)o)->boundsA.c);
         cell->colModels.PushBack(m);
         if (o)
             delete (StVirt*)o;
@@ -881,7 +881,7 @@ Stage::Stage(int a, int b, int c, int d)
             m->tree->Build(0x10);
             if (((StColTreeStats*)m->tree)->unk24 == 0)
                 StageLog("ERROR: collision mesh %s has degenerate triangles.", NameOf(p));
-            StCell* cell = Cell((float*)&((SceneNode*)p)->boundsA.c);
+            StageLoader* cell = Cell((float*)&((SceneNode*)p)->boundsA.c);
             cell->colModels.PushBack(m);
             VEC(colModels).PushBack(m);
         }
@@ -988,6 +988,7 @@ Stage::~Stage()
     delete sky;
     if (obj6b0)
         delete obj6b0;
+    // 2026-12-15 (iteration 229): list98 stays StList<StNodeD> (probes in analysis/NOTES.md iteration 229: List<Sprite*> gives 1974 bytes; ObjectList<Sprite*> makes ~Stage exact but breaks ModelFile::ReadMaterial).
     while (list98.head)
         list98.RemoveNodeDelete(list98.head);
     while (listac.head)
@@ -1061,8 +1062,8 @@ void StageGrid::FillCells()
                 for (y = y0; y < y1; y++) {
                     for (x = x0; x < x1; x++) {
                         BYTE* c = g->cells + (g->cols * y + x) * 0xb0;
-                        float dx = ((StCell*)c)->x; dx -= obj->boundsA.c.x;
-                        float dy = ((StCell*)c)->z; dy -= obj->boundsA.c.z;
+                        float dx = ((StageLoader*)c)->x; dx -= obj->boundsA.c.x;
+                        float dy = ((StageLoader*)c)->z; dy -= obj->boundsA.c.z;
                         float d2 = dx * dx + dy * dy;
                         if (d2 < lim)
                             ((TimedLists*)(c + 0xc))->InsertB(cell->list[0].first[i], (float)sqrt(d2) - obj->boundsA.d);
@@ -1092,8 +1093,8 @@ void StageGrid::FillCells()
                     for (y = y0; y < y1; y++) {
                         for (x = x0; x < x1; x++) {
                             BYTE* c = g->cells + (g->cols * y + x) * 0xb0;
-                            float dx = ((StCell*)c)->x - p.x;
-                            float dy = ((StCell*)c)->z - p.z;
+                            float dx = ((StageLoader*)c)->x - p.x;
+                            float dy = ((StageLoader*)c)->z - p.z;
                             float d2 = dx * dx + dy * dy;
                             if (d2 < lim)
                                 ((TimedLists*)(c + 0xc))->InsertA(cell->list[1].first[i], (float)sqrt(d2) - obj->boundsA.d);
@@ -1127,8 +1128,8 @@ void StageGrid::FillCells()
                 for (y = y0; y < y1; y++)
                     for (x = x0; x < x1; x++) {
                         BYTE* c = g->cells + (g->cols * y + x) * 0xb0;
-                        float dx = ((StCell*)c)->x; dx -= ((StGridCircle*)obj)->x;
-                        float dy = ((StCell*)c)->z; dy -= ((StGridCircle*)obj)->z;
+                        float dx = ((StageLoader*)c)->x; dx -= ((StGridCircle*)obj)->x;
+                        float dy = ((StageLoader*)c)->z; dy -= ((StGridCircle*)obj)->z;
                         if (dx * dx + dy * dy < lim)
                             ((TimedLists*)(c + 0xc))->PushC(obj);
                     }
@@ -1151,8 +1152,8 @@ void StageGrid::FillCells()
                 for (y = y0; y < y1; y++)
                     for (x = x0; x < x1; x++) {
                         BYTE* c = g->cells + (g->cols * y + x) * 0xb0;
-                        float dx = ((StCell*)c)->x; dx -= ((StGridPoint30*)obj)->x;
-                        float dy = ((StCell*)c)->z; dy -= ((StGridPoint30*)obj)->z;
+                        float dx = ((StageLoader*)c)->x; dx -= ((StGridPoint30*)obj)->x;
+                        float dy = ((StageLoader*)c)->z; dy -= ((StGridPoint30*)obj)->z;
                         if (dx * dx + dy * dy < lim)
                             ((TimedLists*)(c + 0xc))->PushD(obj);
                     }
@@ -1175,8 +1176,8 @@ void StageGrid::FillCells()
                 for (y = y0; y < y1; y++)
                     for (x = x0; x < x1; x++) {
                         BYTE* c = g->cells + (g->cols * y + x) * 0xb0;
-                        float dx = ((StCell*)c)->x; dx -= ((SceneNode*)obj)->position.x;
-                        float dy = ((StCell*)c)->z; dy -= ((SceneNode*)obj)->position.z;
+                        float dx = ((StageLoader*)c)->x; dx -= ((SceneNode*)obj)->position.x;
+                        float dy = ((StageLoader*)c)->z; dy -= ((SceneNode*)obj)->position.z;
                         if (dx * dx + dy * dy < lim)
                             ((StageVecs5*)(c + 0xc))->InsertBack5(obj);
                     }
@@ -1647,7 +1648,7 @@ STORE:
 // Appends the handle of every owner (plus the stage's timed lists) to `out`.
 // Index through a reference to the member (`first[i]`) to keep the per-iteration re-read of `first`.
 // History: analysis/history/unk_40c830.md
-void Stage::CollectHandles(StCell* cell, GrowArray* out)
+void Stage::CollectHandles(StageLoader* cell, GrowArray* out)
 {
     cell->lists.Collect(out);
     SOwner40A7B0**& first = signs.first;
@@ -1659,7 +1660,7 @@ void Stage::CollectHandles(StCell* cell, GrowArray* out)
 }
 
 // FUNCTION: RALLYTROPHY 0x411080
-StCell* Stage::Cell(float* pos)
+StageLoader* Stage::Cell(float* pos)
 {
     int x, z;
     CellCoords(pos, &x, &z);

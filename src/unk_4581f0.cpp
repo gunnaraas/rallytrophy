@@ -44,8 +44,10 @@ struct M2_Body {
     BYTE unk50[0x234 - 0x50];
     M2_Box* box;                       // 0x234
     int FUN_0041d7d0(M2_Body* other, int flag);     // 0x41d7d0: body collision
+#if 0 // 2026-12-15 (iteration 229): ApplyCarCollisions calls the real CarBody::FUN_0041fc60 / Integrate (0x41c010)
     void FUN_0041fc60(void* car, M2_Stage* stage);  // 0x41fc60
     void FUN_0041c010();                            // 0x41c010
+#endif
 };
 
 // 2026-12-15 (iteration 211): M2_Car stays. body is a CarBody here, but the box at body+0x234 is `BodyAttach* attach` (opaque) where M2_Box has
@@ -252,9 +254,9 @@ void Car::ApplyCarCollisions()
     M2_Car* v = (M2_Car*)this;
     if (v->hits > 0) {
         v->applied = 1;
-        M2_Body* body = v->body;
+        CarBody* body = this->body;
         body->FUN_0041fc60(this, v->stage);
-        body->FUN_0041c010();
+        body->Integrate();
         v->hits = 0;
     }
 }

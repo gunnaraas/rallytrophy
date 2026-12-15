@@ -26,6 +26,7 @@ struct StModelCache {                  // Stage+0xf4 (0x3c bytes)
     void Release(void* obj);           // 0x4ae0e0
     BYTE d[0x3c];
 };
+// 2026-12-15 (iteration 229): StModelFile is ModelFile (unk_4af950.h) except for the materials list: Stage's list98 / listac / listc0 are StList stand-ins (see NOTES iteration 229), so the view stays.
 struct StModelFile {                   // loaded .bmf (0x80 bytes, ctor 0x4af950, dtor 0x4afe20)
     StModelFile(const char* path, const char* dir, StTexCache* cache, void* materials, int flag);
     ~StModelFile();

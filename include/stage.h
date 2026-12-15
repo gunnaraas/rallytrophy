@@ -21,9 +21,11 @@
 #include "unk_401cf0.h"
 
 // Owned objects (only their destructors matter here).
-class SceneNode; class Sky; class WeatherEffect; class AiPath; struct StCell;   // real classes (2026-12-15, iteration 193)
+class SceneNode; class Sky; class WeatherEffect; class AiPath; class StageLoader;   // real classes (2026-12-15, iteration 193)
 struct S10Zone; class File;   // 2026-12-15 (iteration 221): Stage::FindZone / Save
 // 2026-12-15 (iteration 221): StCell and its two pointer-vector helpers moved here from src/unk_40c790.cpp (struct StCell was only forward-declared in this header).
+// 2026-12-15 (iteration 229): StPtrVecIns / StEntryVec moved to include/unk_40c280.h (the cell's members); old text:
+#if 0
 struct StPtrVecIns : std::vector<void*> {
     void Ins(iterator pos, unsigned int n, void* const& x);           // 0x4bc680
     void PushBack(void* const& x) { Ins(end(), 1, x); }
@@ -32,6 +34,9 @@ struct StEntryVec : std::vector<StGridEntry*> {
     void Ins(iterator pos, unsigned int n, StGridEntry* const& x);    // 0x4bc680
     void PushBack(StGridEntry* const& x) { Ins(end(), 1, x); }
 };
+#endif
+// 2026-12-15 (iteration 229): StCell is StageLoader (include/unk_40c280.h: ctor 0x40c520, dtor 0x40c5e0; origin, TimedLists, entries, colModels); old text:
+#if 0
 struct StCell {                     // 0xb0 bytes, ctor 0x40c520, dtor 0x40c5e0
     float x, y, z;                  // +0x00 (cell origin; FillCells reads x and z)
     // 2026-12-15 (iteration 220): the cell's timed lists are a real member (Stage::CollectHandles reads them); old line:
@@ -47,6 +52,7 @@ struct StCell {                     // 0xb0 bytes, ctor 0x40c520, dtor 0x40c5e0
     StCell(); ~StCell();
 };
 typedef char StCellOffsetCheck[(offsetof(StCell, entries) == 0x60 && offsetof(StCell, colModels) == 0x80 && sizeof(StCell) == 0xb0) ? 1 : -1];
+#endif
 class SVirtual { public: virtual ~SVirtual(); };   // slot 0 = scalar deleting dtor
 class SBodyAttach { public: ~SBodyAttach(); };     // 0x41b990
 // 2026-12-15 (iteration 220): SOwner40A7B0 gets the handle word at 0x50 (U40A7B0Owner::m_target), read by Stage::CollectHandles; old line:
@@ -71,7 +77,10 @@ struct StStart { StStart() {} ~StStart() {} float position[3]; };
 struct StRecord24 { void Destroy(int flag); BYTE b[0x24]; };
 struct StRecord48 { void Destroy(int flag); BYTE b[0x48]; };
 // Sound sample holder (0x2c bytes; ctor 0x40c6f0, dtor 0x40c700 = SampleHolder's).
+// 2026-12-15 (iteration 229): StSample is SampleHolder (include/unk_40c280.h: ctor 0x40c6f0, dtor 0x40c700, 0x2c bytes); old line:
+#if 0
 struct StSample { StSample() : sample(0) {} ~StSample(); void* sample; BYTE pad[0x28]; };
+#endif
 
 // Collision query block: only its constructor (mode = 0x11) shows in Stage's constructor.
 struct StQuery {
@@ -169,6 +178,19 @@ template <class N> struct StList {
     int freeCount;
 };
 
+// 2026-12-15 (iteration 229): StCell is StageLoader and StSample is SampleHolder; the declarations that named them, old lines:
+#if 0
+class SceneNode; class Sky; class WeatherEffect; class AiPath; struct StCell;   // real classes (2026-12-15, iteration 193)
+    void CollectHandles(StCell* cell, GrowArray* out); // 0x410f70: the cell's timed lists, then the handles of the signs
+    StCell* Cell(float* pos);              // 0x411080: the grid cell holding pos
+    StSample* SoundForRoll(int i);         // 0x416240: surface sound slot i (0..15) or null
+    StCell* cells19c;                     // 0x19c: grid cells (0xb0 bytes each)
+    StSample samples1608[16];               // 0x1608
+    StSample samples18c8[16];               // 0x18c8
+    StSample samples1b88[16];               // 0x1b88
+    StSample samples1e48[16];               // 0x1e48
+    StSample samples2108[16];               // 0x2108
+#endif
 class Stage {
 public:
     Checkpoint* GetCheckpoint(int index);
@@ -193,10 +215,10 @@ public:
     // CollectVisible 0x411170 calls Cell then CollectHandles with the cell).
     void ScanEffects();                    // 0x410380: LoadEffect for every mesh effect of the block and type-1 scene objects
     void LoadEffect(int* p);               // 0x410720: river / waterfall / water effect of one mesh chunk (p = the MeshChunk, read as words)
-    void CollectHandles(StCell* cell, GrowArray* out); // 0x410f70: the cell's timed lists, then the handles of the signs
-    StCell* Cell(float* pos);              // 0x411080: the grid cell holding pos
+    void CollectHandles(StageLoader* cell, GrowArray* out); // 0x410f70: the cell's timed lists, then the handles of the signs
+    StageLoader* Cell(float* pos);              // 0x411080: the grid cell holding pos
     void CellCoords(float* pos, int* x, int* z); // 0x4110c0: grid column / row of pos, clamped
-    StSample* SoundForRoll(int i);         // 0x416240: surface sound slot i (0..15) or null
+    SampleHolder* SoundForRoll(int i);         // 0x416240: surface sound slot i (0..15) or null
     S10Zone* FindZone(float* p);           // 0x416980: nearest zone to p in its cell (XZ distance < 1000)
     void Save(File* f);                    // 0x416e70: version, saveHead and saveBlock
     // 2026-12-15 (iteration 228): not declared in the partial Stage of unk_481390.h (no other TU calls them): three more declarations there flip LoadConfig 0x411600 (6 bytes).
@@ -237,7 +259,7 @@ public:
     StVec3 vec188;                          // 0x188
     int gridCols;                             // 0x194
     int gridRows;                             // 0x198
-    StCell* cells19c;                     // 0x19c: grid cells (0xb0 bytes each)
+    StageLoader* cells19c;                     // 0x19c: grid cells (0xb0 bytes each)
     StageScene scene;                       // 0x1a0 (0x1a0 bytes; its destructor is inlined here)
     BYTE pad340[0x38c - 0x340];
     StVec2 vec2s[20];                       // 0x38c
@@ -308,11 +330,11 @@ public:
     StSound88* sounds15fc;                  // 0x15fc
     int soundCount1600;                     // 0x1600
     int unk1604;                            // 0x1604
-    StSample samples1608[16];               // 0x1608
-    StSample samples18c8[16];               // 0x18c8
-    StSample samples1b88[16];               // 0x1b88
-    StSample samples1e48[16];               // 0x1e48
-    StSample samples2108[16];               // 0x2108
+    SampleHolder samples1608[16];               // 0x1608
+    SampleHolder samples18c8[16];               // 0x18c8
+    SampleHolder samples1b88[16];               // 0x1b88
+    SampleHolder samples1e48[16];               // 0x1e48
+    SampleHolder samples2108[16];               // 0x2108
     std::string names23c8[16];              // 0x23c8
     StSign2c* signs24c8;                    // 0x24c8
     int signCount;                            // 0x24cc

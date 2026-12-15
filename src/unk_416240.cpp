@@ -109,9 +109,9 @@ struct SndPath {
 // FUNCTION: RALLYTROPHY 0x416240
 // Surface sound slot i of the stage (0..15), or null when out of range.
 // 2026-12-15 (iteration 221): was S10Stage::SoundForRoll (S10Sound* / sounds[i]); the object is the Stage.
-StSample* Stage::SoundForRoll(int i)
+SampleHolder* Stage::SoundForRoll(int i)
 {
-    StSample* r = 0;
+    SampleHolder* r = 0;
     if (i >= 0 && i < 0x10) {
         r = &samples2108[i];
     }

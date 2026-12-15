@@ -65,6 +65,10 @@ struct H2c_Corner {
     float x, y;
 };
 // UIRect as the loader moves it: getters 0x4243d0/0x4243f0, out-of-line setters 0x4295c0/0x4295d0.
+// 2026-12-15 (iteration 229): the getters are the real UIRect::GetTopLeft / GetBottomRight (include/unk_450ee0.h) through the base
+// class. The setters 0x4295c0 / 0x4295d0 are phantoms until UIRect gets SetTopLeft / SetBottomRight (header change: they take the
+// corner by value with a copy ctor and an empty dtor, see H2c_Corner). Old text:
+#if 0
 class H2c_UIRect {
 public:
     HudPoint GetTopLeft();             // 0x4243d0
@@ -74,6 +78,13 @@ public:
     void SetEnabled(int e) { enabled = e; }
     float left, top, right, bottom;
     int enabled;                       // 0x10
+};
+#endif
+class H2c_UIRect : public UIRect {
+public:
+    void SetTopLeft(H2c_Corner p);     // 0x4295c0 (phantom: UIRect member in the original)
+    void SetBottomRight(H2c_Corner p); // 0x4295d0 (phantom)
+    void SetEnabled(int e) { enabled = e; }
 };
 // vector<UIRect*>::operator[] kept out of line (0x4242f0).
 class H2c_Items {
