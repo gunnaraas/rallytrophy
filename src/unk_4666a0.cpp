@@ -9,11 +9,8 @@
 #include <stddef.h>
 
 // The Car as the sound update sees it: the drivetrain at +0xdb8 (CarSoundView has no member there).
-struct CarDriveView {
-    BYTE unk0[0xdb8];
-    Drivetrain drive;                  // 0xdb8
-};
-typedef char CarDriveView_check[offsetof(CarDriveView, drive) == 0xdb8 ? 1 : -1];
+// 2026-12-15 (iteration 199): CarSoundView::drive (unk_4666a0.h) is that member now; the CarDriveView struct is gone.
+typedef char CarSoundView_drive_check[offsetof(CarSoundView, drive) == 0xdb8 ? 1 : -1];
 
 // Keys of the car Sounds.ini (0x4fdba0, 25 entries).
 ConfigKey SoundKeys[25] = {
@@ -475,7 +472,7 @@ void Car::UpdateSounds(int dt)
     v->softVolume = 0;
 
     {
-        float smoothed = ((CarDriveView*)this)->drive.GetSmoothedRpm();
+        float smoothed = v->drive.GetSmoothedRpm();
         float rpm = smoothed + v->throttleRpm * v->throttle;
         float fade[3];
         int volumes[3];

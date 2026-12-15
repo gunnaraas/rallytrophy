@@ -422,23 +422,23 @@ struct Checkpoint {
 #ifndef STAGE_FULL_LAYOUT   // the full layout is in stage.h (Stage TUs include it first)
 class Stage {
 public:
-    Checkpoint* FUN_00414fb0(int index);
+    Checkpoint* GetCheckpoint(int index);
     Stage(int a, int b, int c, int d);  // 0x40c9b0
     ~Stage();                          // 0x40ebc0
     void ReloadModels(int a);
     void SyncElements();
     void SetRace(class RaceMode* race);
-    void FUN_00416ec0(void* data);     // 0x416ec0
-    void FUN_00416ef0(int mode);       // 0x416ef0
+    void LoadSaveBlock(void* data);     // 0x416ec0
+    void SetReplayMode(int mode);       // 0x416ef0
     void FUN_00417540(class Player* player, int time, int dt); // 0x417540
     Checkpoint* NearestCheckpoint(Vec3* position, int flag); // nearest checkpoint
     void StepElements(int dt);
     void UpdateAmbient(int dt);         // 0x4160c0: advance the stage by dt ms
     void PlayAll();               // 0x416010: begin the race loop
     void StopAll();               // 0x416050: end the race loop
-    void FUN_00411170(class ViewManager* view, class DrawContext* context); // 0x411170
+    void CollectVisible(class ViewManager* view, class DrawContext* context); // 0x411170
     void RenderSky(class RaceDeviceSlots* device, class ViewManager* view); // 0x411350
-    void FUN_00411460(class RaceDeviceSlots* device, class ViewManager* view, class DrawContext* context, float dt); // 0x411460
+    void UpdateWeather(class RaceDeviceSlots* device, class ViewManager* view, class DrawContext* context, float dt); // 0x411460
     void UpdateSky(class RaceDeviceSlots* device, class ViewManager* view, class DrawContext* context, float dt); // 0x411490
     int unk0;
     int stageCount;                    // 0x04
@@ -739,10 +739,12 @@ public:
 
 // The global object at DAT_0056b0c8 (another module); only its text renderer.
 // A sound channel of the game object (0x150 bytes each).
+// 2026-12-15 (iteration 199): 0x70 bytes (Game's four SoundSource members at 0x139224 are 0x70 apart): it is SoundSource
+// (include/sound.h, Play 0x49b730). It stays a view here: embedding SoundSource in GameView flips SaveGame::LoadSlot 0x44d6a0.
 class GameSound {
 public:
     void FUN_0049b730();
-    BYTE unk0[0x150];
+    BYTE unk0[0x70];
 };
 // An entry of the records table at DAT_0056b0c8 + 0x5c30 (another module).
 struct RecordEntry {
@@ -784,6 +786,9 @@ public:
     BYTE pad133441[3];                 // operator new size is 0x133444 (Game ctor 0x4306bf)
 };
 class StageTable;
+class SlotMenu;                        // include/unk_44ea60.h
+class SaveGame;                        // include/unk_44d260.h
+class ReplayStore;                     // include/unk_44b930.h
 class GameView {
 public:
     void* GetMenuItems();              // returns the field at 0x1390d4
@@ -795,7 +800,16 @@ public:
     int UnlockCarsForRank(int rank, Player* player); // 0x452380: stores the stage result; bit 0/1 = new record
     int UnlockCarsForRankEach(int rank, Player* player); // 0x452470
     void ShowCountryVideo(int n);      // 0x4526e0: plays data/video/country<n>.bik with captions
-    BYTE unk0[0x3aec];
+    // 2026-12-15 (iteration 198): one layout for the Game object's views; Game in include/unk_4303e0.h is the full one.
+    // 2026-12-15 (iteration 199): fakematch: this member set is exact for LoadConfig 0x411600, whose register tie follows the symbol count
+    // before it modulo 64 (analysis/NOTES.md, iteration 199): a header edit before it has about a 1 in 4 chance to keep it.
+    SlotMenu* GetSlotMenu() { return (SlotMenu*)slotMenu; }
+    StageTable* GetStageTable() { return (StageTable*)stageTable; }
+    BYTE unk0[0x2008];
+    BYTE slotMenu[0x2dcc - 0x2008];    // 0x2008: SlotMenu (Game::slots)
+    SaveGame* save;                    // 0x2dcc: the 0x614-byte save object (profile / slot store views in unk_44ea60.cpp)
+    ReplayStore* replayStore;          // 0x2dd0: the 0x70-byte replay store
+    BYTE unk2dd4[0x3aec - 0x2dd4];     // 0x3680 lies inside: the per-stage records of 0x5e8 bytes (StageRecord, src/unk_4856e0.cpp)
     BYTE stageTable[0x5c30 - 0x3aec];  // 0x3aec: StageTable
     RecordTable records;               // 0x5c30 (0x133444 bytes)
     RecordTable* remoteRecords;        // 0x139074 (when DAT_00501471)
@@ -806,8 +820,19 @@ public:
     BYTE unk1390c0[4];
     TextRenderer* smallText;           // 0x1390c4
     TextRenderer* text;                // 0x1390c8
-    BYTE unk1390cc[0x139224 - 0x1390cc];
-    GameSound sounds[2];               // 0x139224
+    BYTE unk1390cc[0x1390f8 - 0x1390cc];
+    Sprite* flags;                     // 0x1390f8: the flag sheet
+    BYTE unk1390fc[0x139224 - 0x1390fc];
+    GameSound soundMove;               // 0x139224
+    GameSound soundSelect;             // 0x139294
+    GameSound soundBack;               // 0x139304
+    GameSound soundLimit;              // 0x139374
+    BYTE textures1[0x20];              // 0x1393e4: CarTextureCache, the local player's
+    BYTE textures2[0x20];              // 0x139404: CarTextureCache, shared
+    BYTE models[0x3c];                 // 0x139424: CarModelCache
+    BYTE unk139460[0x139488 - 0x139460];
+    Sprite* paceNotes;                 // 0x139488: data/global/overlay/pacenotes.tga
+    float torqueMultiplier;            // 0x13948c: game.ini TorqueMultiplier
 };
 extern GameView* DAT_0056b0c8;
 class StageTable {

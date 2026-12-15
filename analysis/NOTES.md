@@ -3864,3 +3864,70 @@ Left raw: unk_403c90 H6AT(float, p, 0x1a20) (member and *(float*)&p->unk1a20 for
   that is a NetRace*, Sprite::unk80 int used as float, CarSoundView gap at 0xdb8, StageSounds gap hiding four sound
   tables, ModelFile::parts element type) wait for a header round. ProfileNamesView is duplicated in unk_420490 and
   unk_43d770 until a header owns it.
+
+## Iteration 199 (LoadConfig tie) - 2026-12-15
+
+- **Mechanism: StageConfigLoader::LoadConfig 0x411600's tie is a function of the number of symbols declared before it, modulo 64.**
+  Probe (unk_411170.cpp alone, iteration-198 GameView header, ~110 single-file compiles): k unused `typedef int T<k>;` lines before the
+  function. The three AppS tails (orig insdiff lines 1871 "data/stagetimes", 1909 buf, 1948 ".ini") each flip independently between the two
+  register assignments of the `t.n` / `t.p` loads (all 8 combinations occur). The pattern over k = 0..72 has period exactly 64 (k = 64..72
+  repeats k = 0..8), and it is the same with the lines at the file top (before every include) or right before the function, and with
+  `extern int` lines instead of typedefs. 17 of 64 residues are exact (26 %, the "20-25 %" of iteration 108). Not the cause: unused `/D`
+  macros on the command line (1-6 of them, any length: no change), identifier spelling/length (GameSound::FUN_0049b730 -> Play,
+  torqueMultiplier -> a 30-character name: no change). So VC6's c2 breaks the tie through something keyed by symbol number mod 64 (a
+  64-bucket table), not by names, heap addresses or source shape; this explains the "chaotic, non-monotone" counts of iterations 108/176/182
+  and why preceding function bodies matter (iteration 183: their symbols count). Block-scope typedefs inside LoadConfig act differently
+  (k = 2 no change, 5 and 7 flip all three); not pursued.
+- Symbol weights measured against the table: file-scope typedef / extern / new forward class declaration 1; redeclaration 0 (iteration 182's
+  redeclared externs); empty struct 8; each data member +1; a member function prototype with one parameter +2; an inline accessor ~4. The
+  weights predicted every header variant below before compiling it.
+- Not the same mechanism: SaveGame::LoadSlot 0x44d6a0 does not move for 0..66 typedefs before it, but flips (1220-1277 bytes, the ebp
+  reload placement; 2063 vs 2053 bytes) when GameView embeds SoundSource members (array or named), as with the iteration-198 MenuGame union.
+  SnowFall 0x474c50 flipped with that header too.
+- Done (include/unk_481390.h): GameView gets the iteration-198 layout (slotMenu bytes + GetSlotMenu(), `SaveGame* save`, `ReplayStore*
+  replayStore`, GetStageTable(), textures1/2, models, paceNotes, torqueMultiplier) plus `Sprite* flags` at 0x1390f8 (Game, MenuGame and
+  unk_42c2b0's H4a_Game have it) and the four sounds by Game's names (soundMove/soundSelect/soundBack/soundLimit, GameSound at its real
+  0x70 bytes). The redundant `class Sprite;` (defined above) is dropped. Symbol offset from the iteration-198 header: +2 (flags) +3 (four
+  members instead of one array) = residue 5, exact; LoadSlot and SnowFall stay exact. GameSound stays a view of SoundSource (dated
+  comment): SoundSource members would cost LoadSlot. src/unk_4856e0.cpp: AdjustVolume uses soundLimit/soundMove (sounds[1] at the old
+  0x150 stride was the limit sound), SOUND_AT macro gone (soundSelect / soundMove).
+- Full: MATCH 2024 / NONMATCHING 61 / DIFF 0; reloccheck 0 definite (105); relocset 7.
+- Consequence: any later declaration change before LoadConfig in its TU has ~74 % odds to flip it. Before such a change, count its symbol
+  delta: an offset of a multiple of 64 is neutral, and the exact residues relative to today's state are {0, 3, 4, 5, 23, 24, 26, 29, 30,
+  34, 36, 37, 38, 41, 43, 45, 54} (mod 64). Settle with a natural, evidenced member/declaration whose weight lands in that set, and say so
+  in a dated comment. Smallest experiment to settle LoadSlot's separate effect: GameView with one `SoundSource` member vs one 0x70-byte
+  POD member of the same offset in unk_44d260.cpp alone, then the same with SoundSource's ctor/dtor declarations removed (EH "can throw"
+  knowledge vs type layout).
+- Not done: the file-local views RaceGameView (unk_490950), HudGameView (unk_40b0c0), CarGameView (unk_46a8a0), StageTableGameView /
+  StageRecordGameView / NameMenuGame (unk_4856e0) can now use GameView members (none of those TUs holds LoadConfig).
+
+## Iteration 199 (names: last members) - 2026-12-15
+
+Renamed by script (/tmp/.../scratchpad/ren199.py: code part of lines only, comments and history untouched; 51 code lines in src/ and include/, including include/unk_481390.h, include/stage.h, include/unk_411170.h, include/unk_41c390.h, include/unk_4654f0.h). No `// SYMBOL:` marker existed for these members. Verification: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0 (one full run, reactors unchanged); reloccheck 0 definite (105); relocset 7; no comment line changed.
+
+| Address | Name | Evidence |
+|---|---|---|
+| Stage 0x414fb0 | GetCheckpoint | returns `&table.items[index]` when 0 <= index < table.count, else 0; callers (respawn, progress interpolation) take `->position` / `->distance` of the result |
+| Stage 0x416ec0 | LoadSaveBlock | reads the word at +0x13f0 and 0x80 words at +0x13f8: exact inverse of S10Stage::Save 0x416e70; called from the race reset with m_data (saved block) |
+| Stage 0x416ef0 | SetReplayMode | stores the mode at +0x13ec (1 also clears histCount, 1 and 2 clear histCursor); ReplayRace::Reset passes 2 and GhostRace::Reset passes (mode != 0) + 1, right after Car::SetReplayMode with the same value |
+| RaceScene 0x411170 | CollectVisible | Visit(Cell(view+5), ctx), adds the handle value to the draw context, Refresh when flagged; called with (view, DrawContext) right after ctx->ClearViews() and before drawing; also by the photo/replay cameras |
+| RaceScene 0x411460 | UpdateWeather | forwards `hook->v4(device, view, ctx, this, dt)`; hook is the weather effect at +0x6b0 and slot 1 is SnowFall::Update (0x4751b0, ret 0x14, 5 args), per analysis/range-4741a0.md (0x411484 `call [edx+4]`); drawn in the scene pass with dtSec |
+| PhysBody 0x41c390 | UpdateDerived | quaternion -> matrix m, world position + rotated offset (v224), Refresh, derived velocity vectors (v1cc, v1d8); called after SetState and after the airborne restore, before UpdateStep 0x41c540 |
+
+Not renamed (no new evidence): CarInput 0x458a50 (one-shot button28, bound to action 14, no reader found) and 0x458a90 (toggles DAT_0050130c, no reader outside the file; action 17), RaceMode 0x486f80 (message id 0x118 text not identified).
+
+## Iteration 199 (header type conflicts) - 2026-12-15
+
+None of the changed headers (unk_43c590.h, unk_4666a0.h, unk_414fe0.h, unk_4af950.h, new profile_names.h) is reachable from rallytrophy.h, unk_481390.h, unk_4843e0.h, unk_450ee0.h or unk_4303e0.h (include-chain check), so the declaration-count reactors are not involved. Per-file counts of the 19 files that include them (unk_40c790 5 NONMATCHING, 4303e0 1, 43a390 1, 4563e0 1, 45e480 2, 4af230 1; total MATCH 299 / NONMATCHING 11) are unchanged after the round.
+- MenuScreen8DC::Reset now takes `NetRace* net` (unk_43c590.h, unk_4243b0.cpp); no callers existed.
+- CarSoundView (unk_4666a0.h): `Drivetrain drive` at 0xdb8 plus a BYTE gap 0xfa0..0xff4; the header now includes unk_46a8a0.h (needed by unk_40c790.cpp, which includes unk_4666a0.h without it). CarDriveView in unk_4666a0.cpp is gone (offsetof check kept).
+- StageSounds (unk_414fe0.h): StageSoundSlot and roll/ground/slide/brake[16] at 0x1608/0x18c8/0x1b88/0x1e48 are members; the StageSoundTables view in unk_414fe0.cpp is gone.
+- ModelFile::parts (unk_4af950.h) is `std::vector<EntryMesh*>` (the real element type). Tried `MeshVec parts`: its implicit ctor is out of line, so ModelFile::ModelFile (0x4af950) lost the inline vector zero-init (1232 vs 1227 bytes), and a plain `parts.Ins(...)` in Attach shifted scheduling (430 vs 434 bytes). Attach keeps `(MeshVec*)&parts` to reach the out-of-line Ins.
+- ProfileNamesView moved to include/profile_names.h, shared by unk_420490.cpp and unk_43d770.cpp. No existing class header owns DAT_00501300 (it is an int[0x41] extern in rallytrophy.h, which cannot be touched).
+- Merge review (iteration 199): all three accepted. The LoadConfig 0x411600 tie is a symbol count modulo 64 (17 of 64
+  residues exact); the GameView member set that keeps it exact is tagged `fakematch:` at the iteration-199 comment in
+  unk_481390.h (the members are real; only the choice of set is steered by the residue). Next: the remaining per-file
+  Game views (RaceGameView, HudGameView, CarGameView, StageTableGameView/StageRecordGameView, NameMenuGame) can use
+  GameView members; their member comments move with them as dated lines. The Game/Sprite single-definition leads
+  (182/185) can be retried with the residue table. SaveGame::LoadSlot 0x44d6a0 has a separate sensitivity
+  (SoundSource members in GameView), not a count.

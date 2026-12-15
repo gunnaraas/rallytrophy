@@ -19,7 +19,7 @@ public:
     virtual void Release();
     virtual void Slot3(int unused);
     void SetValue120(int v);           // 0x4243b0
-    int Reset(MenuGame* game, int arg); // 0x424920
+    int Reset(MenuGame* game, NetRace* net); // 0x424920
     int Frame();                       // 0x424960
     void LoadLayout();                 // 0x425220
     std::string title;                 // 0x20

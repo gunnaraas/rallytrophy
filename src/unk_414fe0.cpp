@@ -482,23 +482,17 @@ void StageSounds::UpdateAmbient(int dt)
     }
 }
 
-struct StageSoundSlot { BYTE d[0x2c]; };   // one table entry (members not known)
 // The four 16-entry sound tables of the stage (0x2c bytes each) inside the header's unk1604 gap.
-struct StageSoundTables {
-    BYTE unk0[0x1608];
-    StageSoundSlot roll[0x10];            // 0x1608
-    StageSoundSlot ground[0x10];          // 0x18c8
-    StageSoundSlot slide[0x10];           // 0x1b88
-    StageSoundSlot brake[0x10];           // 0x1e48
-};
+// 2026-12-15 (iteration 199): StageSoundSlot and the four tables are members of StageSounds now (unk_414fe0.h);
+// the StageSoundTables view struct is gone.
 typedef char StageSoundSlot_size_check[sizeof(StageSoundSlot) == 0x2c ? 1 : -1];
-typedef char StageSoundTables_brake_check[offsetof(StageSoundTables, brake) == 0x1e48 ? 1 : -1];
+typedef char StageSounds_brake_check[offsetof(StageSounds, brake) == 0x1e48 ? 1 : -1];
 
 // FUNCTION: RALLYTROPHY 0x4161c0
 BYTE* StageSounds::GetRollSound(int i)
 {
     BYTE* r = 0;
-    if (i >= 0 && i < 0x10) r = (BYTE*)&((StageSoundTables*)this)->roll[i];
+    if (i >= 0 && i < 0x10) r = (BYTE*)&roll[i];
     return r;
 }
 
@@ -506,7 +500,7 @@ BYTE* StageSounds::GetRollSound(int i)
 BYTE* StageSounds::GetGroundSound(int i)
 {
     BYTE* r = 0;
-    if (i >= 0 && i < 0x10) r = (BYTE*)&((StageSoundTables*)this)->ground[i];
+    if (i >= 0 && i < 0x10) r = (BYTE*)&ground[i];
     return r;
 }
 
@@ -514,7 +508,7 @@ BYTE* StageSounds::GetGroundSound(int i)
 BYTE* StageSounds::GetSlideSound(int i)
 {
     BYTE* r = 0;
-    if (i >= 0 && i < 0x10) r = (BYTE*)&((StageSoundTables*)this)->slide[i];
+    if (i >= 0 && i < 0x10) r = (BYTE*)&slide[i];
     return r;
 }
 
@@ -522,7 +516,7 @@ BYTE* StageSounds::GetSlideSound(int i)
 BYTE* StageSounds::GetBrakeSound(int i)
 {
     BYTE* r = 0;
-    if (i >= 0 && i < 0x10) r = (BYTE*)&((StageSoundTables*)this)->brake[i];
+    if (i >= 0 && i < 0x10) r = (BYTE*)&brake[i];
     return r;
 }
 

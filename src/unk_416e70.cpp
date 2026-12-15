@@ -17,7 +17,7 @@ void S10Stage::Save(File* f)
 
 // FUNCTION: RALLYTROPHY 0x416ec0
 // Loads the save block (word + 0x80 words) written by S10Stage::Save.
-void Stage::FUN_00416ec0(void* data)
+void Stage::LoadSaveBlock(void* data)
 {
     int* s = (int*)data;
     int* b = (int*)this;
@@ -27,7 +27,7 @@ void Stage::FUN_00416ec0(void* data)
 
 // FUNCTION: RALLYTROPHY 0x416ef0
 // Sets the stage mode (+0x13ec); mode 1 also clears +0x13f0, modes 1 and 2 clear +0x13f4.
-void Stage::FUN_00416ef0(int mode)
+void Stage::SetReplayMode(int mode)
 {
     int* b = (int*)this;
     switch (mode) {

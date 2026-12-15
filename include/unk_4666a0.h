@@ -5,6 +5,7 @@
 #ifndef UNK_4666A0_H
 #define UNK_4666A0_H
 #include "nullstr.h"
+#include "unk_46a8a0.h"                // Drivetrain (CarSoundView::drive); include after unk_481390.h and rallytrophy.h
 
 // std::string layouts (VC6: allocator byte, pointer, length, reserve) for the file names built in
 // InitSounds. The original destroys the temporaries through the out-of-line _Tidy (0x402700) but
@@ -158,7 +159,9 @@ struct CarSoundView {
     BYTE unk0[0x24];
     SoundBody* body;                   // 0x24
     SoundWheel wheel[4];               // 0x28
-    BYTE unkce8[0xff4 - 0xce8];
+    BYTE unkce8[0xdb8 - 0xce8];
+    Drivetrain drive;                  // 0xdb8 (0x1e8 bytes; unk_46a8a0.h)
+    BYTE unkfa0[0xff4 - 0xfa0];
     float viewOffset;                  // 0xff4: x offset of the cockpit view (replaces the sound locations)
     BYTE unkff8[0x1338 - 0xff8];
     float throttle;                    // 0x1338

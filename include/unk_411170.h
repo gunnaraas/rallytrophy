@@ -89,13 +89,13 @@ struct S6Collector { void Add(int id); };     // original: FUN_00418a70
 
 class RaceScene {
 public:
-    void FUN_00411170(float* view, struct S6Ctx* ctx);
+    void CollectVisible(float* view, struct S6Ctx* ctx);
     void SyncElements();
     void SetRace(void* race);
     void StepElements(int a);
     void ReloadModels(int a);
     void RenderSky(S6Device* dev, S6View* view);
-    void FUN_00411460(int a, int b, int c, int d);
+    void UpdateWeather(int a, int b, int c, int d);
     void UpdateSky(SkyDevice* dev, Camera* cam, SkyWorld* world, float dt);
     void CollectNearPoint(S6Collector* out, S6Pos* pos);
     void CollectInSphere(S6Collector* out, S6Sphere* sph);

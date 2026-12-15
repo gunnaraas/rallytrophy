@@ -233,7 +233,7 @@ void Car::SetState(PlayerSample* packet)
     V->body->vel[3] = state->body[10];
     V->body->vel[4] = state->body[11];
     V->body->vel[5] = state->body[12];
-    b->FUN_0041c390();
+    b->UpdateDerived();
     int i;
     for (i = 0; i < 4; i++) {
         float d = V->spring[i].length;

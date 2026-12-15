@@ -112,7 +112,7 @@ void Car::Draw459270(ViewManager* view, DrawContext* context)
     s_context.ClearViews();
     FUN_0048e660_plain();
     Stage* stage = car->stage;
-    stage->FUN_00411170((ViewManager*)&lv, &s_context);
+    stage->CollectVisible((ViewManager*)&lv, &s_context);
     MirrorContext* ctx = (MirrorContext*)&s_context;
     MirrorStage* ms = (MirrorStage*)stage;
     ctx->unk188 = ms->unk1c4;

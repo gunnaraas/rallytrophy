@@ -44,7 +44,7 @@ void ReplayRace::Slot4(int)
         m_players[i]->ResetRaceState();
     }
     if (m_data) {
-        m_stage->FUN_00416ec0(m_data);
+        m_stage->LoadSaveBlock(m_data);
     }
     m_stage->SyncElements();
 }
@@ -66,7 +66,7 @@ void ReplayRace::Reset(int)
         car->ClearPartPositions();
     }
     m_stage->SyncElements();
-    m_stage->FUN_00416ef0(2);
+    m_stage->SetReplayMode(2);
 }
 
 // FUNCTION: RALLYTROPHY 0x48f2e0

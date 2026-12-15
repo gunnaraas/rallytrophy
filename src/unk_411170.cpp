@@ -9,7 +9,7 @@
 
 
 // FUNCTION: RALLYTROPHY 0x411170
-void RaceScene::FUN_00411170(float* view, S6Ctx* ctx)
+void RaceScene::CollectVisible(float* view, S6Ctx* ctx)
 {
     Visit(Cell(view + 5), ctx);
     if (hasHandle != 0)
@@ -75,7 +75,7 @@ void RaceScene::RenderSky(S6Device* dev, S6View* view)
 }
 
 // FUNCTION: RALLYTROPHY 0x411460
-void RaceScene::FUN_00411460(int a, int b, int c, int d)
+void RaceScene::UpdateWeather(int a, int b, int c, int d)
 {
     if (hook != 0)
         hook->v4(a, b, c, this, d);

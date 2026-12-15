@@ -477,7 +477,7 @@ void CarBody::Damp(float a, float b)
 }
 
 // FUNCTION: RALLYTROPHY 0x41c390
-void PhysBody::FUN_0041c390()
+void PhysBody::UpdateDerived()
 {
     Vec3 off;
     q.ToMatrix(m);

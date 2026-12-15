@@ -54,7 +54,7 @@ struct StateBody {
     int unk14c, unk150, unk154, unk158; // 0x14c
     BYTE unk15c[0x19c - 0x15c];
     int vel[6];                        // 0x19c
-    void FUN_0041c390();               // 0x41c390: refresh the derived body state after SetState
+    void UpdateDerived();               // 0x41c390: refresh the derived body state after SetState
 };
 
 // A wheel (Car+0x28 + n*0x330) as the state code sees it (the Wheel class is in unk_46c2c0.h).

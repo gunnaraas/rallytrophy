@@ -32,7 +32,9 @@ public:
     BmfTextures* textures;         // 0x00
     List<Sprite*>* materials;      // 0x04: the shared material list
     BmfString path;                // 0x08: texture directory
-    std::vector<void*> materialRefs, parts, blocks, objects; // 0x18 (begin 0x1c, end 0x20), 0x28, 0x38, 0x48
+    std::vector<void*> materialRefs;  // 0x18 (begin 0x1c, end 0x20)
+    std::vector<EntryMesh*> parts; // 0x28: the root meshes (Attach with no parent; Attach reaches the out-of-line Ins through MeshVec, whose implicit ctor would not inline here)
+    std::vector<void*> blocks, objects; // 0x38, 0x48
     Vector3 trackA, trackB, trackC; // 0x58, 0x64, 0x70
     bool enabled;                  // 0x7c
 };

@@ -6,10 +6,8 @@
 #include "rallytrophy.h"
 #include "unk_450ee0.h"
 #include "unk_420490.h"
-struct ProfileNamesView {
-    BYTE unk0[0x38];
-    char name[6][30];                  // 0x38: the six player names
-};
+#include "profile_names.h"
+// 2026-12-15 (iteration 199): ProfileNamesView moved to include/profile_names.h (it was duplicated in unk_420490.cpp and unk_43d770.cpp).
 #include "unk_40c280.h"
 
 extern float DAT_004e1348;

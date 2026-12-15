@@ -70,9 +70,9 @@ MenuScreen8DC::~MenuScreen8DC()
 }
 
 // FUNCTION: RALLYTROPHY 0x424920
-int MenuScreen8DC::Reset(MenuGame* game, int arg)
+int MenuScreen8DC::Reset(MenuGame* game, NetRace* net)
 {
-    net = (NetRace*)arg;
+    this->net = net;
     Setup(game);
     while (true) {
         int r = Frame();

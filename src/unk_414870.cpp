@@ -160,7 +160,7 @@ Checkpoint* Stage::NearestCheckpoint(Vec3* position, int flag)
 }
 
 // FUNCTION: RALLYTROPHY 0x414fb0
-Checkpoint* Stage::FUN_00414fb0(int index)
+Checkpoint* Stage::GetCheckpoint(int index)
 {
     CpStage* st = (CpStage*)this;
     Checkpoint* r = 0;

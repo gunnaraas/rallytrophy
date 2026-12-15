@@ -40,7 +40,7 @@ public:
     int id230;                         // 0x230
     CollisionModel* collision;         // 0x234
     void Refresh();                    // 0x41bed0
-    void FUN_0041c390();               // 0x41c390
+    void UpdateDerived();               // 0x41c390
     void FUN_0041c540();               // 0x41c540
     void SetCollision(CollisionPart* part);       // 0x41c920
     void SetCollision2(CollisionPart* part);      // 0x41c990

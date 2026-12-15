@@ -189,7 +189,7 @@ void Car::DrawMirror(float dt)
     s_context.ClearViews();
     FUN_0048e660_plain();
     MirrorStage* stage = (MirrorStage*)car->stage;
-    car->stage->FUN_00411170((ViewManager*)&s_view, &s_context);
+    car->stage->CollectVisible((ViewManager*)&s_view, &s_context);
     MirrorContext* ctx = (MirrorContext*)&s_context;
     ctx->unk188 = stage->unk1c4;
     ctx->unk188 = stage->unk1c4;
@@ -228,7 +228,7 @@ void Car::DrawMirror(float dt)
     DAT_00501450->DrawNameTags((ViewPoint*)&s_view);
     device = (RaceDeviceSlots*)DAT_0056b0ac;
     device->Slot32(3);
-    car->stage->FUN_00411460((RaceDeviceSlots*)DAT_0056b0ac, (ViewManager*)&s_view, &s_context, 0.0f);
+    car->stage->UpdateWeather((RaceDeviceSlots*)DAT_0056b0ac, (ViewManager*)&s_view, &s_context, 0.0f);
     device = (RaceDeviceSlots*)DAT_0056b0ac;
     device->Slot32(3);
     device = (RaceDeviceSlots*)DAT_0056b0ac;

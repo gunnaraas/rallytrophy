@@ -517,7 +517,7 @@ int RaceSession::FUN_00493650(int demo)
             FUN_0048e660_plain();
             Stage* stage = m_stage;
             DAT_00581de4 = ctx;
-            stage->FUN_00411170(v, ctx);
+            stage->CollectVisible(v, ctx);
             ctx->unk188 = stage->unk1c4;
             ctx->unk190 = stage->unk1cc;
             ctx->unk18c = stage->unk1c8;
@@ -544,7 +544,7 @@ int RaceSession::FUN_00493650(int demo)
                 mode->DrawNameTags((ViewPoint*)v);
                 DEVICE->Slot44(1);
                 DEVICE->Slot32(3);
-                m_stage->FUN_00411460(DEVICE, v, ctx, dtSec);
+                m_stage->UpdateWeather(DEVICE, v, ctx, dtSec);
                 DEVICE->SetRenderState(5, 1);
                 DEVICE->Slot42(4);
                 ctx->FUN_004b82f0(DEVICE, v);

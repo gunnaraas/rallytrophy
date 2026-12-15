@@ -8,6 +8,7 @@
 #include "rallytrophy.h"
 #include "unk_450ee0.h"
 #include "unk_43d770.h"
+#include "profile_names.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -109,10 +110,7 @@ static const float A4_TITLE_Y = 142.0f;  // 0x4e17e4
 // indices follow at +0xec (0x5013ec) and the row count is the dword at +0x34. Run writes names and icons back through
 // this one array (separate externs let VC6 turn the icon copy into a rep movs).
 
-struct ProfileNamesView {
-    BYTE unk0[0x38];
-    char name[6][30];                  // 0x38: the six player names
-};
+// 2026-12-15 (iteration 199): ProfileNamesView moved to include/profile_names.h (it was duplicated in unk_420490.cpp and unk_43d770.cpp).
 
 // FUNCTION: RALLYTROPHY 0x43d770
 // Copies the six default names and icon indices from the profile and lays out the "Player n:" captions and name

@@ -218,9 +218,9 @@ void SingleRace::Slot6()
         return;
     }
     int last = count - 1;
-    float closing = (stage->FUN_00414fb0(last)->position - stage->FUN_00414fb0(0)->position).Length();
+    float closing = (stage->GetCheckpoint(last)->position - stage->GetCheckpoint(0)->position).Length();
     int rally = DAT_00501468;
-    float total = closing + stage->FUN_00414fb0(last)->distance;
+    float total = closing + stage->GetCheckpoint(last)->distance;
     float scaled = rally * total;
     DEBUG_LOG("laplen/totlen: %f/%f", total, scaled);
     for (i = 0; i < m_players.size(); i++) {
@@ -245,36 +245,36 @@ void SingleRace::Slot6()
         float progress;
         float span;
         if (index != 0 && index != last) {
-            a -= stage->FUN_00414fb0(prev)->position;
-            b -= stage->FUN_00414fb0(next)->position;
+            a -= stage->GetCheckpoint(prev)->position;
+            b -= stage->GetCheckpoint(next)->position;
             float d1 = a.Length();
             float d2 = b.Length();
-            progress = stage->FUN_00414fb0(next)->distance;
-            progress -= stage->FUN_00414fb0(prev)->distance;
+            progress = stage->GetCheckpoint(next)->distance;
+            progress -= stage->GetCheckpoint(prev)->distance;
             DEBUG_LOG("rp distance: %f", progress);
             progress *= d1 / (d2 + d1);
             DEBUG_LOG("modulated: %f", progress);
-            progress += stage->FUN_00414fb0(prev)->distance;
+            progress += stage->GetCheckpoint(prev)->distance;
             DEBUG_LOG("this lap len: %f", progress);
             before += progress;
         } else if (player->unk1a18 % 10 < 2) {
-            span = closing + stage->FUN_00414fb0(1)->distance;
-            a -= stage->FUN_00414fb0(last)->position;
-            b -= stage->FUN_00414fb0(1)->position;
+            span = closing + stage->GetCheckpoint(1)->distance;
+            a -= stage->GetCheckpoint(last)->position;
+            b -= stage->GetCheckpoint(1)->position;
             float d1 = a.Length();
             float d2 = b.Length();
             span *= d2 / (d1 + d2);
-            progress = stage->FUN_00414fb0(1)->distance - span;
+            progress = stage->GetCheckpoint(1)->distance - span;
             if (progress < 0.0f) {
                 progress = 0.0f;
             }
             before += progress;
         } else {
             prev = last - 1;
-            float base = stage->FUN_00414fb0(prev)->distance;
-            span = closing + stage->FUN_00414fb0(last)->distance - stage->FUN_00414fb0(prev)->distance;
-            a -= stage->FUN_00414fb0(prev)->position;
-            b -= stage->FUN_00414fb0(0)->position;
+            float base = stage->GetCheckpoint(prev)->distance;
+            span = closing + stage->GetCheckpoint(last)->distance - stage->GetCheckpoint(prev)->distance;
+            a -= stage->GetCheckpoint(prev)->position;
+            b -= stage->GetCheckpoint(0)->position;
             float d1 = a.Length();
             progress = d1 / (b.Length() + d1) * span + base;
             if (progress > total) {

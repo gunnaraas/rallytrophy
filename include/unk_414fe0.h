@@ -33,6 +33,8 @@ struct AmbientSound : public SoundSource {
     float minVol, maxVol;              // 0x80, 0x84
 };
 
+struct StageSoundSlot { BYTE d[0x2c]; };   // one table entry (members not known)
+
 class StageSounds {
 public:
     BYTE unk0[0xa0c];
@@ -44,7 +46,12 @@ public:
     SoundSource* ambientTrack;         // 0x15f8: the stage's looping background sound
     AmbientSound* ambient;             // 0x15fc: array of ambientCount slots
     int ambientCount;                  // 0x1600
-    BYTE unk1604[0x24d0 - 0x1604];
+    BYTE unk1604[0x1608 - 0x1604];
+    StageSoundSlot roll[0x10];         // 0x1608: the four 16-entry sound tables (0x2c bytes each)
+    StageSoundSlot ground[0x10];       // 0x18c8
+    StageSoundSlot slide[0x10];        // 0x1b88
+    StageSoundSlot brake[0x10];        // 0x1e48
+    BYTE unk2108[0x24d0 - 0x2108];
     int pointCount;                    // 0x24d0: positional sounds
     SoundSource* points;               // 0x24d4: array of pointCount sources
     void FUN_00414fe0(PlaceObj* o);    // 0x414fe0

@@ -806,12 +806,12 @@ void RaceMode::AdjustVolume(int* value, int delta)
     *value += delta;
     if (*value < 0) {
         *value = 0;
-        DAT_0056b0c8->sounds[1].FUN_0049b730();
+        DAT_0056b0c8->soundLimit.FUN_0049b730();
     } else if (*value > 100) {
         *value = 100;
-        DAT_0056b0c8->sounds[1].FUN_0049b730();
+        DAT_0056b0c8->soundLimit.FUN_0049b730();
     } else {
-        DAT_0056b0c8->sounds[0].FUN_0049b730();
+        DAT_0056b0c8->soundMove.FUN_0049b730();
     }
 }
 
@@ -1354,7 +1354,7 @@ void RaceMode::DrawPosition()
         }
         CarBodyV* body = (CarBodyV*)car->body;
         Vec3 delta = body->position;
-        delta -= m_stage->FUN_00414fb0(next)->position;
+        delta -= m_stage->GetCheckpoint(next)->position;
         float distance = delta.x * delta.x + delta.z * delta.z + delta.y * delta.y;
         for (unsigned int i = 0; i < m_players.size(); i++) {
             Player* player = m_players[i];
@@ -1379,7 +1379,7 @@ void RaceMode::DrawPosition()
                     } else if (otherCurrent == current) {
                         Vec3& src = *(Vec3*)&other->body->pos;
                         delta.x = src.x; delta.y = src.y; delta.z = src.z;
-                        Vec3& e = m_stage->FUN_00414fb0(otherNext)->position;
+                        Vec3& e = m_stage->GetCheckpoint(otherNext)->position;
                         delta.x -= e.x;
                         delta.y -= e.y;
                         float z = delta.z - e.z;
@@ -3131,7 +3131,7 @@ extern DWORD DAT_00508c0c;             // selected menu entry colour
 extern float DAT_0057ba00;
 // A sound object inside the game object (offset from DAT_0056b0c8).
 // 2026-12-14: tried GameView members for these (0x139294 lies inside sounds[0], whose size is 0x150): any added declaration in unk_481390.h flips the LoadConfig reactor, so the macro stays.
-#define SOUND_AT(offset) ((GameSound*)((BYTE*)DAT_0056b0c8 + (offset)))
+// 2026-12-15 (iteration 199): GameView has soundMove/soundSelect/soundBack/soundLimit now (Game's names); the SOUND_AT macro is gone.
 
 
 // FUNCTION: RALLYTROPHY 0x48d7f0
@@ -3165,7 +3165,7 @@ int RaceMode::OptionsMenu(bool init)
         if (unk24c == 4) {
             result = minusOne;
         } else {
-            SOUND_AT(0x139294)->FUN_0049b730();
+            DAT_0056b0c8->soundSelect.FUN_0049b730();
         }
     }
     int dir = 0;
@@ -3190,7 +3190,7 @@ int RaceMode::OptionsMenu(bool init)
         if (unk24c != i) {
             if (m_ui[i]->Contains(*((MouseHud*)DAT_0056b0c0)->GetPosition())) {
                 unk24c = i;
-                SOUND_AT(0x139224)->FUN_0049b730();
+                DAT_0056b0c8->soundMove.FUN_0049b730();
             }
         }
     }

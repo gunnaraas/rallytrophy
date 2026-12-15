@@ -137,7 +137,7 @@ void GhostRace::Reset(int mode)
     car->SetReplayMode(state);
     car->ClearPartPositions();
     m_stage->SyncElements();
-    m_stage->FUN_00416ef0(state);
+    m_stage->SetReplayMode(state);
     tickCount = 0;
     running = 0;
     frozen = 1;

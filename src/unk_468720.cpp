@@ -71,11 +71,11 @@ void Car::RespawnAtCheckpoint(int mode)
         int index = v->checkpoint - mode;
         if (index < 0)
             index = 0;
-        cp = ((Stage*)v->stage)->FUN_00414fb0(index);
+        cp = ((Stage*)v->stage)->GetCheckpoint(index);
         if (!cp)
             cp = ((Stage*)v->stage)->NearestCheckpoint(&v->body->position, mode);
     } else {
-        cp = ((Stage*)v->stage)->FUN_00414fb0(v->checkpoint);
+        cp = ((Stage*)v->stage)->GetCheckpoint(v->checkpoint);
         if (!cp)
             cp = ((Stage*)v->stage)->NearestCheckpoint(&v->body->position, mode);
     }
@@ -89,7 +89,7 @@ void Car::RespawnAtCheckpoint(int mode)
 void Car::RespawnAtIndex(int lap)
 {
     RaceCar* v = (RaceCar*)this;
-    Checkpoint* cp = ((Stage*)v->stage)->FUN_00414fb0(lap);
+    Checkpoint* cp = ((Stage*)v->stage)->GetCheckpoint(lap);
     PlaceAt((StartPosition*)&cp->position, cp);
 }
 

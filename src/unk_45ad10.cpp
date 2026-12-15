@@ -356,7 +356,7 @@ struct W5_Body {
     Vec3 centre;                       // 0x224: centre of mass
     void FUN_0041c010();               // 0x41c010: integrate / clear forces
     void FUN_0041c540();               // 0x41c540
-    void FUN_0041c390();               // 0x41c390
+    void UpdateDerived();               // 0x41c390
     void FUN_0041c220(float a, float b); // 0x41c220
     int FUN_0041ca70(void* query, int flag); // 0x41ca70: collide with the stage
     void FUN_0041ef60(void* car, void* stage, int flag); // 0x41ef60
@@ -1524,7 +1524,7 @@ void Car::PhysicsStep(float dt)
         b->in14c[3] = V->saved[3];
         W5_Set(*(Vec3*)b->position, V->savedPos);
         *(W5_Mat*)b->rot = V->savedMat;
-        b->FUN_0041c390();
+        b->UpdateDerived();
         b->FUN_0041c540();
         b->FUN_0041c220(V->stepA, V->stepB);
         if (wasAirborne) {
