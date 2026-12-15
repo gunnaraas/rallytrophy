@@ -33,8 +33,7 @@ static __forceinline void FillSnowVerts(EffectVertex* v, int n)
     float* pU = &v[0].u;
     float* pNormal = &v[0].normal.x;
     DWORD* pColor = &v[0].color;
-    int j = n;
-    while (j--) {
+    for (int j = n; j > 0; j--) {
         *pColor = -1;
         pColor += 11;
         pNormal[0] = 0;
@@ -108,6 +107,7 @@ static __forceinline void FillSnowVerts(EffectVertex* v, int n)
 // 2026-12-14 (iteration 177): FillSnowVerts' loop is now `for (int j = n; j > 0; j--)`. The reload order after it (ebp/ebx) is a register tie broken by the number of definitions reached through rallytrophy.h; with the single DeviceList layout in sound.h this form gives the original's order (the `while (j--)` form did before that change). See NOTES iterations 171/176/177.
 // 2026-12-14 (iteration 179): unk_41b9e0.h now includes mesh_list.h (one more complete class in this TU); `while (j--)` is exact again, the `for (j > 0)` form flips it back. Same tie as iterations 177/178.
 SnowFall::SnowFall(TextureLoader* loader, int count_)
+// 2026-12-14 (iteration 180): Texture has one layout everywhere (more class definitions reach this TU); `for (int j = n; j > 0; j--)` is the exact form again (the `while (j--)` form flips it). Same tie as iterations 177-179.
 {
     if (DAT_00501428 == 2) {
         box.z = box.x = 30.0f;

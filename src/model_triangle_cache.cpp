@@ -6,7 +6,6 @@
 // x87 helpers unk_4a7d30, spline unk_4a7f30, Texture unk_4a7fd0, Sprite unk_4a8560, LoadingScreen unk_4a8ae0.
 #define LOADING_SCREEN_FULL_LAYOUT
 #define SPRITE_EH_LAYOUT
-#define TEXTURE_FULL_LAYOUT
 #define RENDER_DEVICE_TEXTURES
 #include <math.h>
 #include <stdarg.h>

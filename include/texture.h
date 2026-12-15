@@ -57,7 +57,6 @@ public:
     void SetState(int a, int b, int c); // 0x4a8490
     VidImage* Lock();                  // 0x4a84c0: surface of the uploaded texture, or 0
     void Unlock();                     // 0x4a8500
-#ifdef TEXTURE_FULL_LAYOUT
     TextureName name;                  // 0x04
     int flags;                         // 0x08: 0x10 = mip chain, 2 = cube map, 0x100/0x200 = shrink, 0x400 = keep size
     int uploaded;                      // 0x0c: bit 0 = uploaded to the device
@@ -75,11 +74,10 @@ public:
     int wantAlpha;                     // 0x5c
     int alphaBoost;                    // 0x60: added to every alpha byte on load
     int refCount;                      // 0x64
-#else
     // Other translation units see the same-sized opaque storage: the typed members (a VidImage and a string
     // holder with destructors) would change unrelated callers' code.
-    unsigned char data[0x68 - 4];
-#endif
+    // 2026-12-14 (iteration 180): the TEXTURE_FULL_LAYOUT switch is gone; every translation unit now sees the layout above
+    // (the two lines above describe the former opaque `unsigned char data[0x68 - 4];` view).
 };
 
 #endif

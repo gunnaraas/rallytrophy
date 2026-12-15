@@ -11,7 +11,6 @@
 // file-statics of one source file; the three buffers are contiguous in .bss.
 #define LOADING_SCREEN_FULL_LAYOUT
 #define SPRITE_EH_LAYOUT
-#define TEXTURE_FULL_LAYOUT
 #define RENDER_DEVICE_TEXTURES
 #include <math.h>
 #include <stdarg.h>

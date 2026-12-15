@@ -3345,3 +3345,15 @@ Conclusion: even the "pure partial" Texture view feeds the declaration-count rea
   `// fakematch:` no-op `p->velocity.y = p->velocity.y;` in CarParticles::SpawnCoreC 0x47dc10 (operand-order tie of
   `p->velocity += BODY_RIGHT * side`): open lead to replace with a natural form. Ties now settled by: SnowFall
   `while (j--)` polarity, LoadConfig via `#include "mesh_list.h"` in unk_41b9e0.h.
+
+## Iteration 180 (Texture) (2026-12-14): TEXTURE_FULL_LAYOUT gone
+- include/texture.h: the full Texture layout is unconditional (the opaque `data[0x68 - 4]` view and all `#define TEXTURE_FULL_LAYOUT` lines removed; comment lines kept).
+- First full run: MATCH 2022 / DIFF 2: SnowFall 0x474c50 (loop polarity back to `for (int j = n; j > 0; j--)`, exact) and LoadConfig 0x411600 (the complete `#include "mesh_list.h"` of iteration 179 now flips it; forward `class MeshList;` in unk_41b9e0.h is exact). The forward declaration flipped SaveGame::LoadSlot 0x44d6a0 (it wants the complete class); src/unk_44d260.cpp now includes mesh_list.h itself, tagged `// fakematch:` (declaration-count tie, no code effect). The three ties follow definition counts per TU, as in iterations 171-179.
+- Final: see the full run noted in the iteration-180 report (target MATCH 2024 / DIFF 0).
+
+## Iteration 180 (SpawnCoreC) (2026-12-14): fakematch no-op kept
+- Original update is mixed: x = `fld vel.x; fadd [eax]`, y/z = `fld [eax+4/8]; fadd vel.y/z`. Without the no-op only x flips (4 bytes). ~15 per-file compiles, none exact: `Vec3& vel` alias over the -=/+=/.y lines (+3 bytes, worse), `s_body->Right()` (and `Forward()`) in place of the CarBody casts, `(*(Vec3*)PBODY->rot.m)` spelled inline, r3 rand moved after the side block (253 bytes), `int kind` before `float side`, `lon` inlined (worse). Siblings use plain `+=` (B, line 625) or AddTo (A, D, E); none shows an earlier read of velocity.x. Kept `p->velocity.y = p->velocity.y; // fakematch`.
+- Merge review (iteration 180): accepted. Texture has one layout (TEXTURE_FULL_LAYOUT gone). Tie settlements moved:
+  SnowFall back to `for (int j = n; j > 0; j--)`, LoadConfig back to `class MeshList;` in unk_41b9e0.h, and SaveGame::LoadSlot
+  0x44d6a0 needs a tagged `// fakematch:` `#include "mesh_list.h"` in unk_44d260.cpp. Open steering leads: that include and
+  SpawnCoreC's no-op (original's x component loads velocity first, y/z the product first).

@@ -3,7 +3,6 @@
 // this TU ends with the pair at 0x4a7fa0 (tools/tu/boundary_map.py). History: analysis/history/model_triangle_cache.md
 #define LOADING_SCREEN_FULL_LAYOUT
 #define SPRITE_EH_LAYOUT
-#define TEXTURE_FULL_LAYOUT
 #define RENDER_DEVICE_TEXTURES
 #include <math.h>
 #include <stdarg.h>

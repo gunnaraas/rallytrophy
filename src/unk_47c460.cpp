@@ -711,6 +711,7 @@ void CarParticles::Kind8(float scale, float age)
 // Spawn core C. local is copy-constructed from the car position (places the delayed push edi); side is
 // accumulated (side = slipLat; side *= r2; side *= 0.15f), which loads slipLat before r2.
 // 2026-12-14 (iteration 179): with the single CarBody definition the `p->velocity += BODY_RIGHT * side` operand order flipped (4 bytes); a no-op store to velocity.y restores it (fakematch, see NOTES iteration 179).
+// 2026-12-14 (iteration 180, ~15 compiles): original adds x as `fld vel.x; fadd o.x` but y,z as `fld o.y; fadd vel.y` (mixed). Natural forms tried without removing the no-op, all keep the 4-byte flip: Vec3& alias for the whole velocity chain, `s_body->Right()` / cast inline for BODY_RIGHT (also with s_body->Forward()), r3 after the side block, `kind` before `side`, lon inlined (worse). The fakematch stays.
 Particle* CarParticles::SpawnCoreC(float rate)
 {
     static float kSlip = 1.0f / (SLIP_C_HI - SLIP_C_LO);
