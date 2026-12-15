@@ -1357,8 +1357,8 @@ void RaceMode::DrawPosition()
                 next = 0;
             }
         }
-        CarBodyV* body = (CarBodyV*)car->body;
-        Vec3 delta = body->position;
+        CarBody* body = car->body;
+        Vec3 delta = *(Vec3*)&body->position;
         delta -= m_stage->GetCheckpoint(next)->position;
         float distance = delta.x * delta.x + delta.z * delta.z + delta.y * delta.y;
         for (unsigned int i = 0; i < m_players.size(); i++) {

@@ -3,6 +3,7 @@
 #define UNK_419F00_H
 #include <math.h>
 #include "scene_object.h"
+#include "model_object.h"
 #include "unk_418570.h"
 
 // Array element types (each has the empty dtor that the vector-deleting calls reference, 0x402c90).
@@ -65,8 +66,11 @@ struct ColModel {
 struct ColNode : TriNode { ColNode(); };
 
 
+// 2026-12-15 (iteration 218): ColOwner (pad[0x124] + ColMeshList meshes at 0x124, At 0x4a6800) is the ModelObject (include/model_object.h): the collision part. Old text:
+#if 0
 struct ColMeshList { void* At(int i); };            // 0x4a6800
 struct ColOwner { char pad[0x124]; ColMeshList meshes; };
+#endif
 // Base of ColHolder: owns the model; its constructor clears the flag, and once it has run the derived
 // constructor is in EH state 0 (unwind calls ~ColPtr 0x41b990).
 struct ColPtrBase { ~ColPtrBase() {} };
@@ -78,7 +82,11 @@ struct ColPtr : ColPtrBase {
     ~ColPtr();                   // 0x41b990
 };
 struct ColHolder : ColPtr {      // 0x34 bytes
+#if 0 // 2026-12-15 (iteration 218): ColOwner is ModelObject
     ColHolder(ColOwner* o, int);                          // 0x41b7f0
     ColHolder(ColOwner* o, int a, int b);                 // 0x41b8c0
+#endif
+    ColHolder(ModelObject* o, int);                          // 0x41b7f0
+    ColHolder(ModelObject* o, int a, int b);                 // 0x41b8c0
 };
 #endif

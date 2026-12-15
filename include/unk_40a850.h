@@ -11,6 +11,10 @@ struct U40A850Box {
     float lo[3];                      // 0x04
     float hi[3];                      // 0x10
 };
+// 2026-12-15 (iteration 218): U40A850Body is the CarBody (include/unk_41b9e0.h; the tumbling prop's body is built by the same ctor 0x41bab0 as a car's): pos = position
+// (0x14), mat = local (0x20), mass / invMass / inertia / vel / ang = angVel / force / force2 / torque2 / dt / centre as named, box = attach (ColHolder, 0x234: lo / hi at
+// 0x04 / 0x10), contacts = elems (0x238), contactCount = d23c, maxImpact = d240 (0x240), hitPos / hitImpulse / hitNormal = d244 / g250 / g25c. Old text:
+#if 0
 struct U40A850Body {
     char unk0[0x14];
     float pos[3];                     // 0x14
@@ -46,9 +50,13 @@ struct U40A850Body {
     void FUN_0041c540();
     void FUN_0041c220(float a, float b);
 };
+#endif
 struct U40A850Car {
     char unk0[0x24];
+#if 0 // 2026-12-15 (iteration 218): the CarBody
     U40A850Body* body;                // 0x24
+#endif
+    class CarBody* body;              // 0x24
     char unk28[0x14f4 - 0x28];
     int hits;                         // 0x14f4
     int applied;                      // 0x14f8
@@ -82,7 +90,10 @@ struct U40A850Stage { void Collect(U40A850Query* q, float* sphere); }; // 0x4114
 struct U40A850Prop {
     char unk0[0x4c];
     float k;                          // 0x4c
+#if 0 // 2026-12-15 (iteration 218): the CarBody
     U40A850Body* body;                // 0x50
+#endif
+    class CarBody* body;              // 0x50
     int active;                       // 0x54
     U40A850List* list;                // 0x58
     U40A850Stage* stage;              // 0x5c

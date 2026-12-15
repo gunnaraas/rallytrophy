@@ -269,7 +269,7 @@ void AIDriver::FUN_004a0420()
         if (obstacles[i].valid && obstacles[i].side != 1) {
             Vec3 p;
             SubPod rs; // loop-local: shares its frame slot with the `up` axes below
-            ((const SubThis*)&obstacles[i].unk0)->Sub(&rs, (const SubThis*)&((CarBodyV*)car->body)->position);
+            ((const SubThis*)&obstacles[i].unk0)->Sub(&rs, (const SubThis*)&car->body->position);
             p.z = -unkd4.x;
             p.x = unkd4.z;
             rs.y = 0.0f;

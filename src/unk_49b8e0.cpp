@@ -282,7 +282,7 @@ struct AiSpline : Vec3Slot {
 // 2026-12-14 (iteration 156, rung 3b, ~34 compiles): AiSpline::SetD (t^2 held as a double across the y and z stores, as in 0x49e3d0) in the six arm sites, `double pz = P.z` for lp, `double qy, qz` for the Q norm, `double dA`, d1s/d2s summed z, y, x (n.y is 0 there, so the value is unchanged; the original loads the y term second): size 3838 -> 3872 (orig 3877), differing bytes 3151 -> 3174, insdiff --norm lines (match.py then insdiff, +/- count) 236 -> 214. No gain: NLEND unrounded divisor (268), tail Vec3Slot alias for unk140 (size 3857/3835, insdiff 212/230), Q built inside the if (330), one-expression qs (233), unrounded sqrt for iq (239), double dB (229), double t (590), unk78 operand swap (same), chained unk18 = d1 (same). Left: la/lb fxch+fdiv (needs a one-use double temp), zero held on the FPU stack from C.y, unk140 via ebx, ebp zero register, P/Q slot sharing.
 // 2026-12-14 merge review: kept SetD (t^2 used by two stores, as `double width` in 0x49e3d0), double dA (two compares) and the z,y,x d1s/d2s order (the original loads the y term second). Dropped the one-use `double pz` / `double qy, qz` widening copies (steering: 3872 bytes / 3174 / 214 lines, saved as leads/aidriver_49c130_doublecopies_3872.cpp). Kept state: 3838 -> 3850 of 3877, 3151 -> 2728 differing, insdiff 236 -> 217.
 // 2026-12-14 (iteration 159) re-review: SetD reverted. In 0x49e3d0 the original's spline stores are exactly the plain Set sequence (SetD there makes every site worse), so the original had one Set; a double twin used only here is a context steer, not the source. Without SetD: 3838 bytes, 3153 differing, insdiff 221 (double dA and the z,y,x sums kept).
-#define POS ((Vec3*)&((CarBodyV*)car->body)->position)
+#define POS (&AsVec3(car->body->position))
 // original sums |nearest|^2 as (x*x + z*z) + y*y
 #define NLEN(v) ((float)sqrt(((v).x * (v).x + (v).z * (v).z) + (v).y * (v).y))
 float AIDriver::UpdatePathTarget()
@@ -533,11 +533,18 @@ struct DriverVelocity {
 };
 
 
+// 2026-12-15 (iteration 218): CarBodyV (position at 0x14) and CarBodyVelocity (velocity at 0x1cc) were views of the CarBody (SceneNode::position, CarBody::vel).
+// The AI code works in Vec3, the original's one vector class that this decomp also spells ScenePoint (same operators 0x419f00 / 0x414330 / 0x40b0c0, same
+// layout): AsVec3 is the single place that names the two as one. Old text:
+#if 0
 // The same body seen with its velocity as a Vec3.
 struct CarBodyVelocity {
     BYTE unk0[0x1cc];
     Vec3 velocity;                     // 0x1cc
 };
+
+#endif
+static inline Vec3& AsVec3(ScenePoint& p) { return *(Vec3*)&p; }
 
 // FUNCTION: RALLYTROPHY 0x49d060
 // Keep an `int idx` local for the segment index and `double dz` for z*z (keeps z on the FPU stack). Chooses the
@@ -550,13 +557,13 @@ void AIDriver::FUN_0049d060()
     AiSegment* seg = path->At(idx);
     Car* car = player->car;
     Vec3 vel;
-    CarBodyVelocity* b = (CarBodyVelocity*)car->body;
-    vel.x = b->velocity.x;
-    vel.y = b->velocity.y;
-    vel.z = b->velocity.z;
+    CarBody* b = car->body;
+    vel.x = b->vel.x;
+    vel.y = b->vel.y;
+    vel.z = b->vel.z;
     vel.y = 0;
     // the difference goes through the POD twin of Vec3 (it carries no EH state)
-    PV diff = (const PV&)(((CarBodyV*)car->body)->position + (const Vec3&)unkd4) - (const PV&)(((CarBodyV*)car->body)->position + vel);
+    PV diff = (const PV&)(AsVec3(car->body->position) + (const Vec3&)unkd4) - (const PV&)(AsVec3(car->body->position) + vel);
     double dz = diff.z;
     diff.y = 0;
     float sq = dz * dz;
@@ -565,7 +572,7 @@ void AIDriver::FUN_0049d060()
     if (unka0 < limit) {
         unka0 = limit;
     }
-    if (seg->unk8 && ((CarBodyVelocity*)car->body)->velocity.Length() > 5.0f) {
+    if (seg->unk8 && AsVec3(car->body->vel).Length() > 5.0f) {
         throttle = 1.2f / ((unka0 - limit) * tuning[4] + 1.0f) * unk128;
         int ia = (int)unka0;
         if ((float)ia < tuning[2]) {
@@ -682,7 +689,7 @@ void AIDriver::FindNearestSegment(int full)
     float best = 10000.0f;
     int bestIndex = -1;
     AiPath* path = player->GetAiPath();
-    Vec3 pos = ((CarBodyV*)car->body)->position;
+    Vec3 pos = AsVec3(car->body->position);
     if (!full) {
         for (int i = 0; i < 5; i++) {
             unsigned index = player->segmentIndex + i;
@@ -960,8 +967,8 @@ float AIDriver::FUN_0049d970()
     sideways.y = 0;
     sideways.x = unk48.x;
     sideways.z = unk48.z;
-    sideways.x -= ((CarBodyV*)car->body)->position.x;
-    sideways.z -= ((CarBodyV*)car->body)->position.z;
+    sideways.x -= car->body->position.x;
+    sideways.z -= car->body->position.z;
     float sx = sideways.x; sideways.x = sideways.z; sideways.z = -sx;
     float inv2 = 1.0f / (float)sqrt(sideways.z * sideways.z + sideways.x * sideways.x);
     sideways.x = inv2 * sideways.x;
@@ -969,9 +976,9 @@ float AIDriver::FUN_0049d970()
     sideways.z = inv2 * sideways.z;
     float u34 = sideways.y * forward.y; u34 = sideways.z * forward.z + u34; u34 = sideways.x * forward.x + u34;
     steerOffset = u34;
-    SetV(*(Vec3*)&unkc8, *(ScenePoint*)&unk3c - *(ScenePoint*)&((CarBodyV*)player->car->body)->position);
+    SetV(*(Vec3*)&unkc8, *(ScenePoint*)&unk3c - player->car->body->position);
     unkc8.y = 0;
-    SetV(*(Vec3*)&unkd4, *(ScenePoint*)&unk140 - *(ScenePoint*)&((CarBodyV*)player->car->body)->position);
+    SetV(*(Vec3*)&unkd4, *(ScenePoint*)&unk140 - player->car->body->position);
     unkd4.y = 0;
     return 0.0f;
 }
@@ -1214,9 +1221,9 @@ float AIDriver::FUN_0049e3d0()
     n.z = n.z * kN;
     steerOffset = n.y * forward.y + n.z * forward.z + n.x * forward.x;
 
-    SetV(*(Vec3*)&unkc8, *(Vec3*)&unk3c - ((CarBodyV*)player->car->body)->position);
+    SetV(*(Vec3*)&unkc8, *(Vec3*)&unk3c - AsVec3(player->car->body->position));
     ((Vec3*)&unkc8)->y = 0;
-    SetV(*(Vec3*)&unkd4, *(Vec3*)&unk140 - ((CarBodyV*)player->car->body)->position);
+    SetV(*(Vec3*)&unkd4, *(Vec3*)&unk140 - AsVec3(player->car->body->position));
     ((Vec3*)&unkd4)->y = 0;
     return DAT_004e134c;
 }
@@ -1262,7 +1269,7 @@ int AIDriver::FUN_0049f1f0(Player* other)
     Player* me = player;
     Car* theirs = other->car;
     Car* mine = me->car;
-    ((S414Vec3*)&((CarBodyV*)theirs->body)->position)->Sub(&offset.x, (float*)&((CarBodyV*)mine->body)->position);
+    ((S414Vec3*)&theirs->body->position)->Sub(&offset.x, (float*)&mine->body->position);
     offset.y = 0;
     double dz2 = (double)offset.z * offset.z;
     float distance = (float)sqrt(dz2 + offset.x * offset.x);

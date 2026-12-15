@@ -220,6 +220,8 @@ struct PtrVectorOps {
 struct MeshView {
     void Link(SnapMesh* other);        // 0x4b91c0: join a mesh to the body mesh
 };
+// 2026-12-15 (iteration 218): BodyView (SetCollision 0x41c920) and BodyObject (the car body, ctor 0x41bab0, 0x284 bytes) are the CarBody (include/unk_41b9e0.h). Old text:
+#if 0
 struct BodyView {
     void SetCollision(ModelFilePart* part); // 0x41c920
 };
@@ -230,6 +232,7 @@ public:
     BodyObject(ModelFilePart* part, float mass, RawVec3* b, RawVec3* c); // 0x41bab0
     BYTE data[0x280];
 };
+#endif
 // The drive-light caster (Car+0x1f18, 0x178 bytes, ctor 0x4ba5a0): only the fields the constructor sets.
 class ShadowObject : public PolyObject {
 public:
@@ -732,9 +735,10 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     if (row->noLod != row->unk7 && bodyLod) {
         obj1ff0 = new ModelObject((const ModelObject*)bodyLod);
     }
-    BodyObject* bo = new BodyObject(bodyPart, bodyParam, &bodyVecA, &bodyVecB);
-    body = (CarBody*)bo;
-    ((ObjectName*)&((SceneNode*)bo)->name)->Assign("Rigidbody of the car");
+    // 2026-12-15 (iteration 218): the body is a CarBody (was `BodyObject* bo = new BodyObject(bodyPart, bodyParam, &bodyVecA, &bodyVecB); body = (CarBody*)bo;`
+    // and `((SceneNode*)bo)->name`)
+    body = new CarBody((const ModelObject*)bodyPart, bodyParam, &bodyVecA, &bodyVecB);
+    ((ObjectName*)&body->name)->Assign("Rigidbody of the car");
     {
         for (i = 0; i < 4; i++) {
             ModelFilePart* t = tyre[i];
@@ -756,7 +760,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     for (i = 0; i < (int)collisionFile.parts.size(); i++) {
         ModelFilePart* part = collisionFile.parts[i];
         if (!strcmp(part->name ? part->name : NullStr::Get(), "collision")) {
-            ((BodyView*)body)->SetCollision(part);
+            body->SetCollision((ModelObject*)part);
         }
     }
     if (crashPart && !row->noLod && DAT_0050145c) {

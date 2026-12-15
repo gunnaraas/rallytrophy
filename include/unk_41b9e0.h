@@ -5,6 +5,7 @@
 #include <string>
 #include <windows.h>
 #include "scene_object.h"
+#include "raw_vec3.h"
 
 // 2026-12-14 (iteration 180): with one Texture layout in every TU the complete mesh_list.h include (iteration 179) flips LoadConfig 0x411600 again; the forward declaration is exact. Users of CarBody::Meshes() include mesh_list.h themselves.
 // 2026-12-14 (iteration 181): with one RenderDevice layout the complete include is exact for LoadConfig again (and LoadSlot no longer needs its own).
@@ -21,6 +22,8 @@ struct BodyAttachRef {                  // holder whose first member points to a
     BodyAttach* p;
     void Update();                      // 0x41b9e0
 };
+
+struct ColHolder;                       // collision model holder at body+0x234 (include/unk_419f00.h, ctors 0x41b7f0 / 0x41b8c0, dtor 0x41b990)
 
 struct BodyElem {                       // 0x50-byte element of the array at body+0x238 (ctor 0x490ad0)
     BYTE data[0x50];
@@ -81,6 +84,9 @@ struct FV3 {
     ~FV3() {}
 };
 
+// 2026-12-15 (iteration 218): Mat4Src (0x14c sub-object, int v[4], Init 0x4b5140) and PhysBody's Quat (0x14c, x/y/z/w floats, ToMatrix 0x4b5240) are one
+// object, the body's orientation quaternion: Init builds it from the rotation, ToMatrix writes it back to SceneNode::local. Old text:
+#if 0
 struct Mat4Src {                        // 0x14c sub-object, built from the rotation (0x4b5140)
     int v[4];
     ~Mat4Src() {}
@@ -88,6 +94,13 @@ struct Mat4Src {                        // 0x14c sub-object, built from the rota
     void Init(const Mat4* rot);         // 0x4b5140
 #endif
     void Init(const SceneTransform* rot); // 0x4b5140
+};
+#endif
+struct Quat {                           // 0x14c: orientation quaternion of the body (empty destructor: an EH state in the ctor)
+    float x, y, z, w;
+    ~Quat() {}
+    void Init(const SceneTransform* rot); // 0x4b5140: from the rotation matrix
+    void ToMatrix(float* m);            // 0x4b5240: rotation part of the matrix
 };
 
 
@@ -108,11 +121,22 @@ class CarBody : public ModelBase {
 #endif
 class CarBody : public ModelObject {
 public:
+#if 0 // 2026-12-15 (iteration 218): proto is the model part (a ModelObject, whose first mesh the ctor inserts); scale / up are plain float triples
     CarBody(const CarBody* proto, float mass, const DWORD* scaleIn, const DWORD* upIn); // 0x41bab0
+#endif
+    CarBody(const ModelObject* proto, float mass, const RawVec3* scaleIn, const RawVec3* upIn); // 0x41bab0
     virtual ~CarBody();                 // 0x41bd70
     void SetScale(DV3 s);               // 0x420490 (ScaleBody::SetScale(x, y, z); the caller passes a copy)
     void UpdateInertia();                // 0x41bed0: inertia matrices from rotation and scale
     void FUN_0041c540();                // 0x41c540
+    int FUN_0041d7d0(CarBody* other, int flag); // 0x41d7d0: body-vs-body collision
+    void FUN_0041fc60(void* stage, void* unused); // 0x41fc60: contact impulses
+    int FUN_0041ca70(void* query, int flag); // 0x41ca70 (defined as ColBody::Collide)
+    void FUN_0041ef60(void* stage, void* owner, int flag); // 0x41ef60 (defined as RespBody::Respond)
+    void UpdateDerived();               // 0x41c390: centre, momentum-derived velocities after a state change
+    void SetCollision(ModelObject* part);  // 0x41c920
+    void SetCollision2(ModelObject* part); // 0x41c990
+    void SetCollision3(ModelObject* part); // 0x41ca00
     void Reset();                       // 0x41be00
     void Integrate();                   // 0x41c010
     void Damp(float a, float b);        // 0x41c220
@@ -137,7 +161,10 @@ public:
     float invMass;                      // 0x130
     DV3 scale;                          // 0x134
     FV3 scaleInv;                       // 0x140
+#if 0 // 2026-12-15 (iteration 218): Quat
     Mat4Src src14c;                     // 0x14c
+#endif
+    Quat src14c;                        // 0x14c
 #if 0 // 2026-12-15 (iteration 217): SceneTransform (was Mat4)
     Mat4 inertia;                       // 0x15c
 #endif
@@ -158,16 +185,28 @@ public:
     DWORD d230;
 #endif
     float depth;                        // 0x230
+#if 0 // 2026-12-15 (iteration 218): BodyAttach (dtor 0x41b990) is ColPtr / ColHolder (include/unk_419f00.h): SetCollision* construct a ColHolder here
     BodyAttach* attach;                 // 0x234
+#endif
+    ColHolder* attach;                  // 0x234
     BodyElem* elems;                    // 0x238
+#if 0 // 2026-12-15 (iteration 218): named by the prop collision code (src/unk_40a640.cpp, FUN_0041fc60 0x41fc60): the contact count of the records at elems
     DWORD d23c;
+#endif
+    unsigned int contactCount;          // 0x23c
 #if 0 // 2026-12-15 (iteration 217): the ctor's EH map has a 12-byte member at 0x244 (not 0x240); Reset and PlaceAt clear the dword at 0x240
     DV3 d240;                           // 0x240
     DWORD d24c;
 #endif
+#if 0 // 2026-12-15 (iteration 218): FUN_0041fc60 compares it with the contact impulse (float): maxImpact; hitPos / hitImpulse / hitNormal are the last strongest contact
     DWORD d240;                         // 0x240
     DV3 d244;                           // 0x244
     ScenePoint g250, g25c;              // 0x250, 0x25c
+#endif
+    float maxImpact;                    // 0x240
+    ScenePoint hitPos;                  // 0x244
+    ScenePoint hitImpulse;              // 0x250
+    ScenePoint hitNormal;               // 0x25c
     DWORD d268;
     ScenePoint g26c, g278;              // 0x26c, 0x278 (ctor EH states 20 / 21; new 0x284)
 };

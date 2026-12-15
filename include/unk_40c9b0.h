@@ -42,6 +42,9 @@ struct StColModel {                    // 0x34 bytes
     StColTree* tree;
     BYTE d[0x30];
 };
+// 2026-12-15 (iteration 218): StBody is the CarBody (include/unk_41b9e0.h: ctor 0x41bab0, SetCollision2 / 3 0x41c990 / 0x41ca00, pos = SceneNode::position 0x14,
+// size 0x284). Old text:
+#if 0
 struct StBody {                        // car rigid body (0x284 bytes)
     StBody(void* proto, float mass, const float* scale, const float* up); // 0x41bab0
     void SetCollision2(void* part);    // 0x41c990
@@ -50,13 +53,17 @@ struct StBody {                        // car rigid body (0x284 bytes)
     float pos[3];                      // 0x14
     BYTE tail[0x284 - 0x20];
 };
+#endif
 struct StSign {                        // 0x68 bytes: sign / checkpoint-block object
     StSign();                          // 0x40a680
     void Sync();                       // 0x40a7f0
     float pos[3];                      // 0x00
     float mat[16];                     // 0x0c
     float f4c;                         // 0x4c
+#if 0 // 2026-12-15 (iteration 218): the CarBody
     StBody* body;                      // 0x50
+#endif
+    class CarBody* body;               // 0x50
     BYTE pad[0x68 - 0x54];
 };
 struct StGridEntry {                   // 8 bytes

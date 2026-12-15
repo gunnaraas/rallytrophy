@@ -11,7 +11,9 @@ struct ColSrc { int f[11]; char flag; };
 // ColHolder derives from ColPtr, whose inline constructor clears the flag: the flag store then precedes the
 // EH state-0 store (base constructed) as in the original. A ColPtr member with flag(0) in the init list cannot.
 // SYMBOL: ??0ColHolder@@QAE@PAUColOwner@@H@Z
-ColHolder::ColHolder(ColOwner* o, int x)
+// 2026-12-15 (iteration 218): ColOwner is ModelObject; the symbol is now
+// SYMBOL: ??0ColHolder@@QAE@PAVModelObject@@H@Z
+ColHolder::ColHolder(ModelObject* o, int x)
 {
     ColSrc* s = (ColSrc*)o->meshes.At(0);
     p = new ColModel(s, x);
@@ -23,7 +25,9 @@ ColHolder::ColHolder(ColOwner* o, int x)
 
 // FUNCTION: RALLYTROPHY 0x41b8c0
 // SYMBOL: ??0ColHolder@@QAE@PAUColOwner@@HH@Z
-ColHolder::ColHolder(ColOwner* o, int a, int b)
+// 2026-12-15 (iteration 218): ColOwner is ModelObject; the symbol is now
+// SYMBOL: ??0ColHolder@@QAE@PAVModelObject@@HH@Z
+ColHolder::ColHolder(ModelObject* o, int a, int b)
 {
     ColSrc* s = (ColSrc*)o->meshes.At(0);
     p = new ColModel(s, a, b);

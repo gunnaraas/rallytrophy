@@ -308,7 +308,8 @@ unsigned int CarBody::PlaneMask(const float* planes, const float* p)
 // History: analysis/history/unk_41b9e0.md
 
 
-CarBody::CarBody(const CarBody* proto, float m, const DWORD* s, const DWORD* u)
+// 2026-12-15 (iteration 218): proto is the model part (ModelObject), scale / up are RawVec3 (were `const CarBody* proto, const DWORD* s, const DWORD* u`).
+CarBody::CarBody(const ModelObject* proto, float m, const RawVec3* s, const RawVec3* u)
 {
     float inv = DAT_004e1348 / m;
     mass = m;
@@ -319,11 +320,11 @@ CarBody::CarBody(const CarBody* proto, float m, const DWORD* s, const DWORD* u)
     depth = 0;
     Z3(angMom);
     invMass = inv;
-    SetScale(*(DV3*)s);
-    DWORD* pu = (DWORD*)&up;
-    pu[0] = u[0];
-    pu[1] = u[1];
-    pu[2] = u[2];
+    SetScale(*(const DV3*)s);
+    PtRot* pu = &up;
+    pu->x = u->x;
+    pu->y = u->y;
+    pu->z = u->z;
     centre = position + up.Rot(&local);
     Z3(force);
     Z3(torque);
@@ -333,7 +334,10 @@ CarBody::CarBody(const CarBody* proto, float m, const DWORD* s, const DWORD* u)
 #if 0 // 2026-12-15 (iteration 217): ModelObject::meshes (was the Meshes() view of meshHead); the old line:
     Meshes().Insert((const MeshModel*)((CarBody*)proto)->Meshes().At(0), 0.0f); // MeshNode derives MeshModel at offset 0 (defined in model_triangle_cache.h)
 #endif
+#if 0 // 2026-12-15 (iteration 218): proto is a ModelObject now (no CarBody cast); the old line:
     meshes.Insert((const MeshModel*)((CarBody*)proto)->meshes.At(0), 0.0f); // MeshNode derives MeshModel at offset 0 (defined in model_triangle_cache.h)
+#endif
+    meshes.Insert((const MeshModel*)((ModelObject*)proto)->meshes.At(0), 0.0f); // MeshNode derives MeshModel at offset 0 (defined in model_triangle_cache.h)
     UpdateBoundsFromMesh();
     src14c.Init(&local);
     inertia.m[3] = 0; inertia.m[2] = 0; inertia.m[1] = 0;
@@ -343,12 +347,12 @@ CarBody::CarBody(const CarBody* proto, float m, const DWORD* s, const DWORD* u)
     inertia.m[0] = inertia.m[5] = inertia.m[10] = inertia.m[15] = 1.0f;
     UpdateInertia();
     elems = new BodyElem[0x100];
-    d244.z = 0;
-    d240 = 0;
-    d244.y = 0;
-    d244.x = 0;
+    hitPos.z = 0;
+    maxImpact = 0;
+    hitPos.y = 0;
+    hitPos.x = 0;
     d268 = 0;
-    d23c = 0;
+    contactCount = 0;
     id = -1;
 }
 
@@ -376,12 +380,12 @@ void CarBody::Reset()
     Z3(torque);
     Z3(force2);
     d268 = 0;
-    d240 = 0;
+    maxImpact = 0;
     Z3(torque2);
     dt = 0;
     src14c.Init(&local);
     FUN_0041c540();
-    d23c = 0;
+    contactCount = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x41bed0
@@ -482,7 +486,103 @@ void CarBody::Damp(float a, float b)
     Rot3(&angVel.x, &angMom.x, inertia.m);
 }
 
+// 2026-12-15 (iteration 218): PhysBody retired: UpdateDerived / FUN_0041c540 / SetCollision* are CarBody members (pos = position, m = local.m, q = src14c,
+// a / b / c = up, v224 = centre, v19c / v1a8 / v1cc / v1d8 = linMom / angMom / vel / angVel, basis = inertia.m, t130 = invMass, id230 = depth, collision =
+// attach). The PhysBody code lines of these functions follow the CarBody versions, disabled (their comment lines stay above the CarBody ones).
 // FUNCTION: RALLYTROPHY 0x41c390
+void CarBody::UpdateDerived()
+{
+    ScenePoint off;
+    src14c.ToMatrix(local.m);
+    Xform(&off.x, &up.x, local.m);
+    centre = position;
+    centre.x = off.x + centre.x;
+    centre.y = off.y + centre.y;
+    centre.z = off.z + centre.z;
+    UpdateInertia();
+    vel = linMom * invMass;
+    Rot(&angVel.x, &angMom.x, inertia.m);
+}
+
+// FUNCTION: RALLYTROPHY 0x41c540
+// Declare dq BEFORE the products (gives the original's lea ecx / EH state 2 placement).
+// A single-trip for loop (folds only by constant propagation) separates the products from the k scaling.
+// History: analysis/history/unk_41c390.md
+void CarBody::FUN_0041c540()
+{
+    ScenePoint w = angVel;
+    ScenePoint off;
+    Xform(&off.x, &up.x, local.m);
+    centre = position;
+    centre += vel * dt;
+    centre.x = off.x + centre.x;
+    centre.y = off.y + centre.y;
+    centre.z = off.z + centre.z;
+    Quat dq;
+    Quat* qp = &src14c;
+    float py, pz, pw, px;
+    // fakematch: the original has a block boundary between the four products and their scaling (dq is constructed
+    // first, yet the products are evaluated in place); a branch that only constant propagation removes gives it.
+    // `int once = 1; if (once)` and a loop over the scaling/add/normalise statements are byte-identical.
+    for (int i = 0; i < 1; i++) {
+        py = w.x * qp->z + w.y * qp->w - w.z * qp->x;
+        pz = (float)(double)(w.y * qp->x) + w.z * qp->w - w.x * qp->y; // fakematch: the cast puts this term first
+        pw = -(w.x * qp->x) - w.y * qp->y - w.z * qp->z;
+        px = w.z * qp->y + w.x * qp->w - w.y * qp->z;
+    }
+    float k = dt * 0.5f;
+    dq.x = k * px;
+    dq.y = k * py;
+    dq.z = k * pz;
+    dq.w = k * pw;
+    qp->x = dq.x + qp->x;
+    qp->y = dq.y + qp->y;
+    qp->z = dq.z + qp->z;
+    qp->w = dq.w + qp->w;
+    float n3 = src14c.w, n2 = src14c.z, n1 = src14c.y, n0 = src14c.x;
+    float n = n3 * n3 + n2 * n2 + n1 * n1 + n0 * n0;
+    if (n < DAT_004e1438 || n > DAT_004e1430) {
+        float s = DAT_004e1348 / (float)sqrt(n);
+        float* f = &src14c.x;
+        f[0] = s * src14c.x;
+        f[1] = s * f[1];
+        f[2] = s * f[2];
+        f[3] = s * f[3];
+    }
+    src14c.ToMatrix(local.m);
+    Xform(&off.x, &up.x, local.m);
+    position = centre;
+    ScenePoint* pp = &position;
+    pp->x -= off.x;
+    pp->y -= off.y;
+    pp->z -= off.z;
+    centre = off + position;
+    UpdateInertia();
+    Rot(&angVel.x, &angMom.x, inertia.m);
+}
+
+// FUNCTION: RALLYTROPHY 0x41c920
+void CarBody::SetCollision(ModelObject* part)
+{
+    depth = part->boundsA.a.y;
+    attach = new ColHolder(part, 0);
+}
+
+// FUNCTION: RALLYTROPHY 0x41c990
+void CarBody::SetCollision2(ModelObject* part)
+{
+    depth = part->boundsA.a.y;
+    attach = new ColHolder(part, 0, 0);
+}
+
+// FUNCTION: RALLYTROPHY 0x41ca00
+void CarBody::SetCollision3(ModelObject* part)
+{
+    depth = part->boundsA.a.y;
+    attach = new ColHolder(part, 0, 1);
+}
+
+#if 0 // the PhysBody text of the five functions (their comments are above the CarBody versions)
 void PhysBody::UpdateDerived()
 {
     Vec3 off;
@@ -507,10 +607,6 @@ struct QuatTmp {
     ~QuatTmp() {}
 };
 
-// FUNCTION: RALLYTROPHY 0x41c540
-// Declare dq BEFORE the products (gives the original's lea ecx / EH state 2 placement).
-// A single-trip for loop (folds only by constant propagation) separates the products from the k scaling.
-// History: analysis/history/unk_41c390.md
 void PhysBody::FUN_0041c540()
 {
     Vec3 w = v1d8;
@@ -570,26 +666,25 @@ void PhysBody::FUN_0041c540()
     Rot(&v1d8.x, &v1a8.x, basis);
 }
 
-// FUNCTION: RALLYTROPHY 0x41c920
 void PhysBody::SetCollision(CollisionPart* part)
 {
     id230 = part->id;
     collision = new CollisionModel(part, 0);
 }
 
-// FUNCTION: RALLYTROPHY 0x41c990
 void PhysBody::SetCollision2(CollisionPart* part)
 {
     id230 = part->id;
     collision = new CollisionModel(part, 0, 0);
 }
 
-// FUNCTION: RALLYTROPHY 0x41ca00
 void PhysBody::SetCollision3(CollisionPart* part)
 {
     id230 = part->id;
     collision = new CollisionModel(part, 0, 1);
 }
+
+#endif
 
 // Car body vs. triangle-list collision.
 
@@ -900,9 +995,9 @@ int ColBody::Collide(TriCollector* q, int unused)
 // 2026-12-14 (iteration 151, rung 3b, ~65 compiles): size 6016 -> 6018 of 6021 (-5 -> -3), differing bytes 4780 -> 3697, insdiff --norm 923 -> 810 lines. Kept (natural): plane d as accumulated sums `d = N.x * p.x; d += ...; d += ...` (lever c; every plane now loads the x term first like the original, and plane 4 is (x + z) + y as its instructions show; alone 923 -> 807 lines), `CTri* A = head;` declared after v1 with `for (; A != 0; ...)` (the original copies head to A before hits/gen: frame slots of the Bn IV/f2 now as the original, 3697 bytes). ntris escape (lead 1): no visible `&ntris` in the original (its slot -0x58 is shared with b2), but synthetic probes show VC6 keeps a count-up loop with ntris reloaded each pass ONLY when ntris's address escapes to a real call, and a dead one is enough: `if (0) Probe(&ntris);` gives the original's zero loop instruction for instruction (inline out-param helpers, references, asm reads, struct members, redefinitions, i used after the loop all still reverse). Best steered variant (scratch/v_probe.cpp in the iteration-151 workspace): that dead escape plus `CTri* A = head;` and c1 before c2 ahead of the contact pointers: 6031 bytes, 621 lines (cull loop and t=ebx/other=esi roles as the original; for-loop or t++ cull forms are worse there). Tried, no gain: single-exit Mask (m or separate r), `(M0 & M1 & M2) == 0`, reversed Mask branch, `int c`, c1/c2 record store orders (4 each), hits/gen swap, A = head at other positions, c1 before c2 (6000 bytes). Left: the natural source of the ntris escape, c2 record store schedule (31 lines x6), mask merge register, head shares hits (orig: gen), this slot -0x24 vs -0x20.
 // Merge review 2026-12-14 (iteration 151): merged. The plane-d accumulated sums are one uniform form for all six planes (the file's own d2 accumulator idiom), and their x, z, y grouping follows the original's instructions (plane 4 regroups from x + (z + y) to (x + z) + y as the original computes it). The dead `if (0) Probe(&ntris)` variant (621 lines) is a lead only: scratchpad leads/u40a850body_41d7d0_probe_621.cpp.
 // 2026-12-14 (iteration 155, rung 3b, ~12 compiles): no gain, nothing kept. ntris escape: the original's ntris load/store happens right after om->Transform and its slot is shared with b2, so no real call takes its address; tried `const int`, `int* pn = &ntris` bound read through the pointer, ntris read before Transform, zero loop as `while (i < ntris) { z = &tris[i]; i++; }` and as `for (...; i++, z++)` with a separate z pointer, separate for-scoped i/j for the two loops (size 6001, insdiff 433 lines vs 461 but bytes 4612: farther from 6021, not kept), hits/gen declaration swap: the zero loop still counts down. Slot finding: the original keeps hits at ebp-0x38 and head shares gen's slot (-0x3c); ours puts head with hits at -0x1c and A in -0x34, which pushes f1/f2 and this one slot down (this -0x24 vs -0x20). Left: the ntris source, this slot, head/gen sharing.
-int U40A850Body::FUN_0041d7d0(U40A850Body* other, int flag)
+int CarBody::FUN_0041d7d0(CarBody* other, int flag)
 {
-    float* bx = (float*)box;
+    float* bx = (float*)attach;
     if (bx == 0) {
         return 0;
     }
@@ -910,11 +1005,11 @@ int U40A850Body::FUN_0041d7d0(U40A850Body* other, int flag)
     CPlane planes[6];
     ScenePoint p;
     Vec3 q;
-    XformT(&cc.x, bx + 7, &this->mat[0][0], this->pos);
+    XformT(&cc.x, bx + 7, local.m, &position.x);
         cc.r = bx[10];
     {
-        const Vec3& m = *(Vec3*)&this->mat[2][0];
-        p = *(ScenePoint*)&(bx[3] * m) + *(ScenePoint*)&this->pos[0];
+        const Vec3& m = *(Vec3*)&local.m[8];
+        p = *(ScenePoint*)&(bx[3] * m) + position;
         Vec3& N = planes[0].n;
         N.x = m.x;
         N.y = m.y;
@@ -923,16 +1018,16 @@ int U40A850Body::FUN_0041d7d0(U40A850Body* other, int flag)
         planes[0].d = d;
     }
     {
-        const Vec3& m = *(Vec3*)&this->mat[2][0];
-        p = *(ScenePoint*)&(bx[6] * m) + *(ScenePoint*)&this->pos[0];
+        const Vec3& m = *(Vec3*)&local.m[8];
+        p = *(ScenePoint*)&(bx[6] * m) + position;
         Vec3& N = planes[1].n;
         N = -m;
         float d = N.x * p.x; d += N.z * p.z; d += N.y * p.y;
         planes[1].d = d;
     }
     {
-        const Vec3& m = *(Vec3*)&this->mat[0][0];
-        p = *(ScenePoint*)&(bx[1] * m) + *(ScenePoint*)&this->pos[0];
+        const Vec3& m = *(Vec3*)local.m;
+        p = *(ScenePoint*)&(bx[1] * m) + position;
         Vec3& N = planes[2].n;
         N.x = m.x;
         N.y = m.y;
@@ -941,16 +1036,16 @@ int U40A850Body::FUN_0041d7d0(U40A850Body* other, int flag)
         planes[2].d = d;
     }
     {
-        const Vec3& m = *(Vec3*)&this->mat[0][0];
-        p = *(ScenePoint*)&(bx[4] * m) + *(ScenePoint*)&this->pos[0];
+        const Vec3& m = *(Vec3*)local.m;
+        p = *(ScenePoint*)&(bx[4] * m) + position;
         Vec3& N = planes[3].n;
         N = -m;
         float d = N.x * p.x; d += N.z * p.z; d += N.y * p.y;
         planes[3].d = d;
     }
     {
-        const Vec3& m = *(Vec3*)&this->mat[1][0];
-        p = *(ScenePoint*)&(bx[2] * m) + *(ScenePoint*)&this->pos[0];
+        const Vec3& m = *(Vec3*)&local.m[4];
+        p = *(ScenePoint*)&(bx[2] * m) + position;
         Vec3& N = planes[4].n;
         N.x = m.x;
         N.y = m.y;
@@ -959,8 +1054,8 @@ int U40A850Body::FUN_0041d7d0(U40A850Body* other, int flag)
         planes[4].d = d;
     }
     {
-        const Vec3& m = *(Vec3*)&this->mat[1][0];
-        p = *(ScenePoint*)&(bx[5] * m) + *(ScenePoint*)&this->pos[0];
+        const Vec3& m = *(Vec3*)&local.m[4];
+        p = *(ScenePoint*)&(bx[5] * m) + position;
         Vec3& N = planes[5].n;
         N = -m;
         float d = N.x * p.x; d += N.z * p.z; d += N.y * p.y;
@@ -969,7 +1064,7 @@ int U40A850Body::FUN_0041d7d0(U40A850Body* other, int flag)
 
     // cull the other body's triangles against this body's box
     ColModel* om = *B1(other)->model;
-    om->Transform(&other->mat[0][0], other->pos);
+    om->Transform(other->local.m, &other->position.x);
     CTri* tris = (CTri*)om->tris;
     int ntris = om->nTris;
     int i;
@@ -1003,17 +1098,17 @@ int U40A850Body::FUN_0041d7d0(U40A850Body* other, int flag)
 
     // this body's triangles against the surviving ones
     ColModel* tm = *B1(this)->model;
-    tm->Transform(&this->mat[0][0], this->pos);
+    tm->Transform(local.m, &position.x);
     tm->ClearInts();
     DAT_00508510.Init();
     CShape shA, shB;
     CHit* c2 = B1(other)->contacts + B1(other)->cnt;
     CHit* c1 = B1(this)->contacts + B1(this)->cnt;
-    Vec3 v1 = *(Vec3*)this->vel;
+    Vec3 v1 = *(Vec3*)&vel;
     CTri* A = head;
     int hits = 0;
     int gen = 1;
-    Vec3 v2 = *(Vec3*)other->vel;
+    Vec3 v2 = *(Vec3*)&other->vel;
     float f = DAT_004e1348 / (FL(this, 0x130) + FL(other, 0x130));
     float f1 = FL(this, 0x130) * f;
     float f2 = FL(other, 0x130) * f;
@@ -1370,10 +1465,16 @@ Vec3 CrossProduct(const Vec3& a, const Vec3& b);   // cross product
 
 // 2026-12-15 (iteration 196): the F/SP/V raw-offset accessors are gone; U40A850Body/ImpStage members are used (offsets pinned here).
 #include <stddef.h>
+#if 0 // 2026-12-15 (iteration 218): the U40A850Body offsets (pos, mat) are CarBody members now
 typedef char ImpOffsetCheck[(offsetof(U40A850Body, pos) == 0x14 && offsetof(U40A850Body, mat) == 0x20 && offsetof(U40A850Body, invMass) == 0x130
                              && offsetof(U40A850Body, force2) == 0x1fc && offsetof(U40A850Body, torque2) == 0x208 && offsetof(U40A850Body, centre) == 0x224
                              && offsetof(U40A850Body, maxImpact) == 0x240 && offsetof(U40A850Body, hitPos) == 0x244 && offsetof(U40A850Body, hitImpulse) == 0x250
                              && offsetof(U40A850Body, hitNormal) == 0x25c && offsetof(ImpStage, speedThreshold) == 0x1080) ? 1 : -1];
+#endif
+typedef char ImpOffsetCheck[(offsetof(CarBody, position) == 0x14 && offsetof(CarBody, local) == 0x20 && offsetof(CarBody, invMass) == 0x130
+                             && offsetof(CarBody, force2) == 0x1fc && offsetof(CarBody, torque2) == 0x208 && offsetof(CarBody, centre) == 0x224
+                             && offsetof(CarBody, maxImpact) == 0x240 && offsetof(CarBody, hitPos) == 0x244 && offsetof(CarBody, hitImpulse) == 0x250
+                             && offsetof(CarBody, hitNormal) == 0x25c && offsetof(ImpStage, speedThreshold) == 0x1080) ? 1 : -1];
 #define BITS(x) (*(int*)&(x))
 static inline void Scale(ScenePoint& v, float k) { v.x *= k; v.y *= k; v.z *= k; }
 inline int Bits(const float& f) { return *(const int*)&f; }
@@ -1398,7 +1499,7 @@ struct V3 { float x, y, z; };
 // 2026-12-13 (iteration 134, rung 3b, ~42 compiles): 1844 -> 1842 bytes (original 1861), differing 1550 -> 1544, insdiff --norm 402 -> 392 lines. Kept (natural): `F(this, 0x240) < spd * inv` and Bits(t.x/y/z) in the loop-1 sign tests. The -17 byte gap is 8 missing fxch: the original accumulates the y/z arms as `fxch st(k); fadd [t.y]; fxch st(k)` with `test [t.y],edx` (constant kept in edx), ours hoists one shared `fld t.y` above the sign test and uses faddp (VC6 head-merges the identical arm loads); operand order (t.y + neg.y), += form, int-array pun, const float* tp, volatile read of t.y in one arm, unsigned >> 31 and `< 0` tests all gave the same hoist or worse. No effect or worse: reversed 0x25c/0x260/0x264 store order (414), lp stores before the 0x258 sum, AddRev(d, s) with `s + d` (canonicalised to this + result, so the original's `fld [eax]; fadd this` for V += cross stays open), const ref to the cross result (reads a stack temp, 423), `k < cnt` in loop 2 (409), `c++`/byte-offset step in loop 1 (437), base re-read for loop 2 (443), Bits(dot) (402), Bits(w.x) in loop 2 (neutral). Still open: edi/ebx cnt/base swap, thresh as int copy (steering), `fld x; fsub; int-copy y,z` for r/r2, the loop-1 fxch accumulate arms.
 // 2026-12-14 (iteration 147, rung 3b, ~42 compiles): no natural gain, source unchanged (1842 bytes, 1544 differing, 392 lines). Steps loop 2 as `c = base + k` gives 1858 bytes / 1509 differing but 459 lines (edi = c, original edi = c+0x34 with c kept in a stack slot), so not kept. No effect: ternary thresh (402), `for (i = 0, c = base; ...)`, c declared inside loop 1 (451), `ScenePoint& vr` for v (509), loop-1 bound read from this+0x23c (416), `n` pointer local in loop 2 (451), `ScenePoint r(pt.x - p.x, pt.y, pt.z)` (443), mixed `+=`/`x = x + t` accumulate arms and swapped spd/ln operands (canonicalised, identical), BITS() on t.y/t.z or t.x (402/392), lp stores moved between the 0x250/0x254/0x258 sums (identical; VC6 schedules them), `spd * inv > F(0x240)` (1844 bytes). Steered but not kept: `Vec3 tq = cross; V.x = tq.x + V.x ...` for the 0x208 add gives 1852 bytes / 1526 differing but 423 lines. Still open: cnt/base edi/ebx, loop-2 induction pointers, thresh int copy, loop-1 fxch arms, inv frame slot (orig ebp-0x20, ours -0x30).
 // 2026-12-14 (iteration 153, rung 3b, ~42 compiles): 1842 bytes (original 1861), differing 1544 -> 1549, insdiff --norm 392 -> 377 lines. Kept (natural): file-local Scale(ScenePoint&, float) for the loop-1 impulse t (copy of n scaled in place; 392 -> 380 together with ip) and for j, and `const float* ip = c->imp` in loop 2 for the imp reads (387 alone; lever g). Steered, not kept: thresh as a one-float struct copy (F1) gives the original's int copy of st+0x1080 (hunk closes, but 380 -> 390 lines without Scale; 380 with it). No effect or worse: base[i]/base[k] indexing in either loop (441-451), Scale on c->imp in place with t re-read (1857 bytes but 518 lines), double accumulators for pos/neg (1926), sign-test spellings (u, +=, t + neg, aliases, z-first order), initialised dummy locals (no effect), n/v/ip+1 pointer locals in loops, np pointer in loop 2 (394-434), accumulated dot. Still open: cnt/base edi/ebx, loop-1 IV (orig eax = c+0x20), loop-1 fxch accumulate arms and `test mem,edx` with the constant held in edx, loop-2 edi = c+0x34.
-void U40A850Body::FUN_0041fc60(void* stage, void* unused)
+void CarBody::FUN_0041fc60(void* stage, void* unused)
 {
     unsigned cnt = contactCount;
     if (cnt == 0) {
@@ -1410,7 +1511,7 @@ void U40A850Body::FUN_0041fc60(void* stage, void* unused)
     neg.z = DAT_004e134c; neg.y = DAT_004e134c; neg.x = 0.0f;
     float thresh;
     if (st != 0) thresh = st->speedThreshold; else thresh = 1000.0f;
-    ImpContact* base = contacts;
+    ImpContact* base = (ImpContact*)elems;
     ImpContact* c = base;
     unsigned i;
     for (i = 0; i < cnt; i++, c = base + i) {
@@ -1457,7 +1558,7 @@ void U40A850Body::FUN_0041fc60(void* stage, void* unused)
         Vec3 rn, av;
         r -= centre;
         rn = CrossProduct(*(Vec3*)&r, *(Vec3*)c->n);
-        Xform(&av.x, &rn.x, inertia);
+        Xform(&av.x, &rn.x, inertia.m);
         CrossAsm(&rn.x, &av.x, &r.x);
         float inv = DAT_004e1348 / (rn.y * c->n[1] + rn.z * c->n[2] + rn.x * c->n[0] + invMass);
         float jj = inv * pen + inv * pen;
@@ -1467,34 +1568,34 @@ void U40A850Body::FUN_0041fc60(void* stage, void* unused)
         {
             ScenePoint r2(*(ScenePoint*)c->pt);
             r2 -= centre;
-            torque2 += CrossProduct(*(Vec3*)&j, *(Vec3*)&r2);
+            torque2 += *(ScenePoint*)&CrossProduct(*(Vec3*)&j, *(Vec3*)&r2);
         }
         if (st != 0) {
             float spd = c->n[1] * ip[1]; spd = c->n[0] * ip[0] + spd; spd = c->n[2] * ip[2] + spd;
             if (thresh < (spd = -spd)) {
                 Vec3 d(*(Vec3*)c->pt);
                 // Rotation rows and position read through local pointers (the original multiplies `fld local; fmul member`); sums accumulated z, y, x.
-                const float* m = &mat[0][0];
-                const float* p = &this->pos[0];
+                const float* m = local.m;
+                const float* p = &position.x;
                 d.x -= p[0]; d.y -= p[1]; d.z -= p[2];
                 Vec3 lp, ln;
                 float a = d.z * m[2]; a += d.y * m[1]; a += d.x * m[0]; lp.x = a;
                 float b = d.z * m[6]; b += d.y * m[5]; b += d.x * m[4]; lp.y = b;
                 float e = d.z * m[10]; e += d.y * m[9]; e += d.x * m[8]; lp.z = e;
-                ln.x = mat[0][1] * c->n[1] + mat[0][2] * c->n[2] + c->n[0] * mat[0][0];
-                ln.y = c->n[0] * mat[1][0] + (mat[1][2] * c->n[2] + mat[1][1] * c->n[1]);
-                ln.z = c->n[0] * mat[2][0] + (mat[2][2] * c->n[2] + mat[2][1] * c->n[1]);
+                ln.x = local.m[1] * c->n[1] + local.m[2] * c->n[2] + c->n[0] * local.m[0];
+                ln.y = c->n[0] * local.m[4] + (local.m[6] * c->n[2] + local.m[5] * c->n[1]);
+                ln.z = c->n[0] * local.m[8] + (local.m[10] * c->n[2] + local.m[9] * c->n[1]);
                 st->AddContact(&lp.x, &ln.x, spd);
                 if (maxImpact < spd * inv) {
-                    hitNormal[0] = c->n[0];
-                    hitNormal[1] = c->n[1];
-                    hitNormal[2] = c->n[2];
-                    float s250 = j.z * m[2]; s250 += j.y * m[1]; s250 += j.x * m[0]; hitImpulse[0] = s250;
-                    float s254 = j.z * m[6]; s254 += j.y * m[5]; s254 += j.x * m[4]; hitImpulse[1] = s254;
-                    float s258 = j.z * m[10]; s258 += j.y * m[9]; s258 += j.x * m[8]; hitImpulse[2] = s258;
-                    hitPos[2] = lp.z;
-                    hitPos[1] = lp.y;
-                    hitPos[0] = lp.x;
+                    hitNormal.x = c->n[0];
+                    hitNormal.y = c->n[1];
+                    hitNormal.z = c->n[2];
+                    float s250 = j.z * m[2]; s250 += j.y * m[1]; s250 += j.x * m[0]; hitImpulse.x = s250;
+                    float s254 = j.z * m[6]; s254 += j.y * m[5]; s254 += j.x * m[4]; hitImpulse.y = s254;
+                    float s258 = j.z * m[10]; s258 += j.y * m[9]; s258 += j.x * m[8]; hitImpulse.z = s258;
+                    hitPos.z = lp.z;
+                    hitPos.y = lp.y;
+                    hitPos.x = lp.x;
                     maxImpact = spd * inv;
                 }
             }
@@ -1502,7 +1603,7 @@ void U40A850Body::FUN_0041fc60(void* stage, void* unused)
         }
         }
     }
-    FUN_0041c010();
+    Integrate();
     contactCount = 0;
 }
 

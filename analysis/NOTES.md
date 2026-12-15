@@ -4773,3 +4773,62 @@ Baseline per-file status recorded first (full non-quiet run: MATCH 2024 / NONMAT
   (the original re-reads body per call) and the unused PlainMat4 kept for LoadConfig's residue — lead: replace it with
   a real evidence-backed residue. Next: other CarBody stand-ins (CarBodyV, StBody, BodyObject, MirrorCar, PhysBody/
   U40A850Body), ShadowCaster classes, SweepQuery/TriCollector.
+
+## Iteration 218 (CarBody stand-ins) (2026-12-15)
+
+Baseline per-function status recorded first (full non-quiet run: MATCH 2024 / NONMATCHING 61; FUN_0041d7d0 6018 / 3697, FUN_0041fc60 1840 / 1538); results identical after.
+- Retired (old text in `#if 0`), each by offset evidence against CarBody : ModelObject : SceneNode:
+  - PhysBody (include/unk_41c390.h): UpdateDerived 0x41c390, FUN_0041c540, SetCollision / 2 / 3 0x41c920 / 0x41c990 / 0x41ca00 are CarBody members now (pos = position, m =
+    local.m, a/b/c = up, v224 = centre, v19c/v1a8/v1cc/v1d8 = linMom/angMom/vel/angVel, basis = inertia.m, t130 = invMass). All exact, the bodies in plain ScenePoint terms.
+    `id230` is depth (0x230 float): the collision part's dword at 0xa4 is SceneNode::boundsA.a.y, so SetCollision* store `part->boundsA.a.y`. CollisionPart is retired with it.
+  - Quat: Mat4Src (0x14c, int v[4], Init 0x4b5140) and PhysBody's Quat (ToMatrix 0x4b5240) are the body's orientation quaternion: one `Quat` (x/y/z/w, empty dtor) in unk_41b9e0.h;
+    Quat::Init is the old Mat4Src::Init.
+  - BodyAttach / CollisionModel at 0x234: the member is `ColHolder* attach` (ctors 0x41b7f0 / 0x41b8c0, dtor 0x41b990 = ~ColPtr, include/unk_419f00.h); BodyAttach itself stays
+    for BodyAttachRef (its Update 0x41b530 belongs to ColModel, unk_419f00.h). ColOwner (pad[0x124] + meshes) is ModelObject: ColHolder takes `ModelObject*`
+    (SYMBOL lines of unk_41b7f0.cpp have dated successors). CollisionModel (unk_41c390.h) retired.
+  - StBody (unk_40c9b0.h) and BodyObject / BodyView (unk_45e480.cpp): `new CarBody(...)`, ctor now `(const ModelObject* proto, float mass, const RawVec3* scale, const RawVec3* up)`
+    (was `const CarBody*` / `const DWORD*`; proto's first mesh is inserted, so it is the model part). Callers cast the part (void* / ModelFilePart*) to ModelObject and the sign
+    extent (float[3] / boundsA.c) to RawVec3 (plain float triples).
+  - U40A850Body (unk_40a850.h): FUN_0041d7d0 / FUN_0041fc60 are CarBody members (the prop's body is built by the same ctor 0x41bab0); box = attach (lo / hi at 0x04 / 0x10:
+    one `(U40A850Box*)` / `(float*)` cast of the ColHolder remains, whose f[] is untyped ints), contacts = elems (one `(ImpContact*)` cast: BodyElem is opaque, ImpContact / CHit /
+    RespContact are its views), contactCount = d23c, maxImpact = d240 (float), hitPos / hitImpulse / hitNormal = d244 / g250 / g25c (ScenePoint, were DV3 / ScenePoint).
+    CarBody gained FUN_0041ca70 / FUN_0041ef60 declarations (defined as ColBody::Collide / RespBody::Respond, still separate views). The prop code (unk_40a640.cpp) uses
+    local.m / position / vel / angVel / force and Integrate / Damp.
+  - CarBodyV (unk_481390.h) and CarBodyVelocity (unk_49b8e0.cpp): users read car->body->position / vel directly; the AI code's Vec3 operations go through one `AsVec3(ScenePoint&)`
+    in unk_49b8e0.cpp (Vec3 and ScenePoint are one class in the original: operators 0x419f00 / 0x414330 / 0x40b0c0 are shared; unifying them is a separate round).
+  - MirrorBody (unk_464ab0.h, the MirrorCar body view): axes = local.m rows 0 / 1 / 2, m0 / m1 / m2 = world.m rows (0x60 / 0x70 / 0x80), unka4 = world.m[17], eyeBlendY / frontZ =
+    boundsA.b.y / .z, centre = boundsA.c; negated rows go through AsVec3 (unk_464ab0.cpp). MirrorCar itself stays (CanSee 0x464ea0 has no Car declaration).
+- Not retired: other views of the same body remain (ColBody / RespBody in unk_41ca70.h / unk_41ef60.h, StateBody, W7_Body / W5_Body / W4 views in unk_45ad10.cpp, SnapObject, TrackBody,
+  EnvBody, LightsBody ...): outside the list of this round; each maps by offset the same way.
+- Reactors (FUN_004a2440, LoadConfig 0x411600, LoadSlot 0x44d6a0, SnowFall 0x474c50) exact after every stage. Retiring PlainMat4 (unused) again flips LoadConfig (3 bytes) and SnowFall
+  (4 bytes), so it stays, tagged `// fakematch:` (iteration 217 text); no residue declarations added.
+- Full: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; every `//` line of the main repo's versions of the changed files present verbatim (python check).
+
+## Iteration 218 (tools/ehcheck.py)
+
+- match.py compares code bytes only; the C++ EH tables (FuncInfo: unwind map, try blocks, catch handlers) and the `__unwindfunclet$`
+  cleanup code (in `.text$x`) are outside it. `tools/ehcheck.py [--quiet] [FILE | 0xADDR ...]` compares them for every MATCH function:
+  original FuncInfo (found like ehmap.py, bounded by the function size) against the object's (`push offset __ehhandler$` reloc ->
+  `mov eax, __ehfuncinfo$` reloc -> unwind map / try-block map / handler array, all through section relocations). Compared: maxState and
+  try-block count, parent state per state, cleanup present/absent, each cleanup funclet instruction by instruction up to its first
+  ret/jmp (opcode + operand bytes = the `this` offset / `[ebp-X]` slot, call/jmp targets resolved as in reloccheck: function markers,
+  address-embedding names, else learned symbol -> address majority = [consistency] suspect), try ranges, and per catch adjectives /
+  type name / object displacement / handler offset. Whole-tree runs write analysis/eh-findings.txt. Exit 1 on a definite finding.
+- Whole build (MATCH 2024, 0 DIFF): 502 MATCH functions with an EH frame, 477 identical, 25 functions with definite findings (61 funclet
+  mismatches, 2 maxState mismatches, 2 truncated lists), 1 suspect ([consistency] SceneEntry::~SceneEntry MeshVec dtor).
+  Tool artefacts removed while writing it: `push -1; push` matched in the next function's bytes for tiny functions (search is bounded by
+  the function size now).
+- Verified by hand (ehmap.py vs `objdump -dr` of the .obj's .text$x): Sprite ctors 0x4a8580 / 0x4a85e0 and ~Sprite 0x4a86d0 (original
+  destroys members at 0x40,0x50,0x60,0x70,0x84,0x88,0xa4; built has a base `~SpriteBase` at 0 and no 0x84 member: same state count, wrong
+  layout); BoundsNode::~BoundsNode 0x418300 (original state 1 destroys the object at this+0xc, built an empty-base temp `lea ecx,[ebp-4]`
+  ~NodeTag0); Config::Validate 0x4079c0 (maxState 12 vs 11: the original's list has one more MenuLabel/logic_error cleanup state).
+- Reading hints: the original's empty destructors all jump to 0x402c90 (DebugLogStub, the folded `ret`); `target differs` with a `??1CStr`
+  stand-in in unk_409690.cpp is a local class sharing a name with the real CStr (orig 0x430720, marker 0x4bc8b0). Other flagged functions:
+  Stage / StageSceneOut dtors, SampleHolder, U40A7B0Owner / U40B480 dtors, ColHolder / ColPtr, WrappedGlyphFont, DrawContext (+0x178 vs
+  +0x180 member), BinkVideo ctor, TriCollector::Closest, Car::Draw459270 / EmitEffects, SnowFall::Update, MenuScreen8DC / 2A8 Frame,
+  Game::CreateTextRenderers (maxState 11 vs 5).
+- Merge review (iteration 218): both accepted. tools/ehcheck.py compares C++ EH data (unwind map, funclets, try
+  blocks) of MATCH functions with the original; analysis/eh-findings.txt (re-run on the merged tree) lists the
+  definite mismatches — a new rung-0-style queue (wrong member layout/destruction order in "exact" functions), to be
+  worked like reloccheck findings. CarBody stand-ins: six retired; the remaining Vec3 <-> ScenePoint casts (one
+  helper per file) reflect that Vec3 and ScenePoint are one class in the original — lead: unify them.

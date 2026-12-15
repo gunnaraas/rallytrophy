@@ -398,11 +398,14 @@ struct AiBody {
     Vec3& Forward() { return *(Vec3*)&matrix[8]; }
 };
 
+// 2026-12-15 (iteration 218): CarBodyV was the CarBody seen with its position (0x14, SceneNode::position) as a Vec3; users read car->body->position. Old text:
+#if 0
 // The same body seen with its position as a Vec3.
 struct CarBodyV {
     BYTE unk0[0x14];
     Vec3 position;                     // 0x14
 };
+#endif
 
 // An object with a position at 0x14 (the camera/viewpoint passed to the car setup).
 struct ViewPoint {

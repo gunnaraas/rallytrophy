@@ -1,6 +1,9 @@
 // Car rigid-body integration and collision-model setup (0x41c390-0x41ca6f) plus the Vec3 helpers at 0x4203b0-0x42044f.
 #include "unk_481390.h"
 
+// 2026-12-15 (iteration 218): CollisionPart (a model part: its id at 0xa4 is SceneNode::boundsA.a.y), CollisionModel (ColHolder, include/unk_419f00.h),
+// Quat (include/unk_41b9e0.h, the body's 0x14c orientation) and PhysBody (CarBody, include/unk_41b9e0.h) are retired. Old text:
+#if 0
 struct CollisionPart {                 // a "collision" ModelFilePart
     BYTE unk0[0xa4];
     int id;                            // 0xa4
@@ -11,7 +14,9 @@ public:
     CollisionModel(CollisionPart* part, int a, int b); // 0x41b8c0
     BYTE data[0x34];
 };
+#endif
 struct Raw3 { float x, y, z; };         // plain copy (no constructors)
+#if 0
 struct Quat {
     float x, y, z, w;
     void ToMatrix(float* m);           // 0x4b5240
@@ -46,3 +51,4 @@ public:
     void SetCollision2(CollisionPart* part);      // 0x41c990
     void SetCollision3(CollisionPart* part);      // 0x41ca00
 };
+#endif

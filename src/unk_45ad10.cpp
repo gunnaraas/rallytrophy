@@ -1484,7 +1484,7 @@ void Car::Update(int dt)
             if (player->roundState != 2)
                 ProcessContacts();
             contactCount = 0;
-            b->d240 = 0;
+            b->maxImpact = 0;
         }
     }
     if (player->local && replayMode != 2) {

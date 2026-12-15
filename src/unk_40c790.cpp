@@ -746,9 +746,9 @@ Stage::Stage(int a, int b, int c, int d)
                 StF3 ext; ext.v[0] = 250.0f; ext.v[1] = 200.0f; ext.v[2] = 250.0f;
                 StMix c((int*)&((SceneNode*)p)->boundsA.c);
                 c.b = ((SceneNode*)p)->boundsA.a.y * DAT_004e13c4 + ((SceneNode*)p)->boundsA.b.y * DAT_004e1390;
-                s->body = new StBody(p, 150.0f, ext.v, (float*)&((SceneNode*)p)->boundsA.c);
-                s->body->SetCollision2(p);
-                *(ScenePoint*)s->body->pos = ((SceneNode*)p)->position;
+                s->body = new CarBody((const ModelObject*)p, 150.0f, (const RawVec3*)ext.v, (const RawVec3*)&((SceneNode*)p)->boundsA.c);
+                s->body->SetCollision2((ModelObject*)p);
+                s->body->position = ((SceneNode*)p)->position;
                 s->f4c = 1.45f;
                 s->Sync();
                 VECT(StSignVec, this, signs).PushBack(s);
@@ -757,9 +757,9 @@ Stage::Stage(int a, int b, int c, int d)
                 *(ScenePoint*)s->pos = ((SceneNode*)p)->position;
                 memcpy(s->mat, &((SceneNode*)p)->local, 0x40);
                 StF3 ext; ext.v[0] = 100.0f; ext.v[1] = 100.0f; ext.v[2] = 100.0f;
-                s->body = new StBody(p, 25.0f, ext.v, (float*)&((SceneNode*)p)->boundsA.c);
-                s->body->SetCollision3(p);
-                *(ScenePoint*)s->body->pos = ((SceneNode*)p)->position;
+                s->body = new CarBody((const ModelObject*)p, 25.0f, (const RawVec3*)ext.v, (const RawVec3*)&((SceneNode*)p)->boundsA.c);
+                s->body->SetCollision3((ModelObject*)p);
+                s->body->position = ((SceneNode*)p)->position;
                 s->f4c = 1.45f;
                 s->Sync();
                 VECT(StSignVec, this, signs).PushBack(s);

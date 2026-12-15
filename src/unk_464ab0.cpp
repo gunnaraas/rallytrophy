@@ -18,6 +18,12 @@ static DrawContext s_context;       // 0x509250
 static MirrorView s_view;           // 0x509080
 static SkidFrustum s_frustum;       // 0x508f68
 
+// 2026-12-15 (iteration 218): the mirror reads the CarBody (MirrorBody was a view): its eye is SceneNode::boundsA.c (0xb8) with the front z / blended
+// height from boundsA.b (0xb4 / 0xb0) and world.m[17] (0xa4), the camera axes local.m rows 0 / 1 / 2 (0x20 / 0x30 / 0x40), the world rows at 0x60 / 0x70 / 0x80.
+// The negated rows are the original's Vec3 (Vec3::operator-() 0x4203b0), which this decomp spells apart from ScenePoint / float rows: AsVec3 names them as one.
+static inline Vec3& AsVec3(float* row) { return *(Vec3*)row; }
+static inline Vec3& AsVec3(ScenePoint& p) { return *(Vec3*)&p; }
+
 void FUN_0048e660_plain();          // the folded empty function 0x48e660
 
 // 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
@@ -91,28 +97,28 @@ void Car::SetupMirrorCamera(ViewManager* view)
     s_view.fov = 1.5707964f;
     s_view.nearPlane = 1.0f;
     s_view.farPlane = 100.0f;
-    MirrorBody* body = car->body;
-    Vec3 eye = body->centre;
-    eye.z = body->frontZ;
-    eye.y = body->eyeBlendY * 0.85f + body->m0[17] * 0.15f;
-    const float* matrix = body->m0;
+    CarBody* body = car->body;
+    Vec3 eye = AsVec3(body->boundsA.c);
+    eye.z = body->boundsA.b.z;
+    eye.y = body->boundsA.b.y * 0.85f + body->world.m[17] * 0.15f;
+    const float* matrix = body->world.m;
     const float* point = (const float*)&eye;
     MIRROR_TRANSFORM();
-    MirrorBody* b = car->body;
-    s_view.unk20.x = b->axisX[0];
-    s_view.unk20.y = b->axisX[1];
-    s_view.unk20.z = b->axisX[2];
-    s_view.unk30.x = b->axisY[0];
-    s_view.unk30.y = b->axisY[1];
-    s_view.unk30.z = b->axisY[2];
-    s_view.unk40 = -b->axisZ;
-    s_view.m0[0] = b->m0[0];
-    s_view.m0[1] = b->m0[1];
-    s_view.m0[2] = b->m0[2];
-    s_view.m1[0] = b->m1[0];
-    s_view.m1[1] = b->m1[1];
-    s_view.m1[2] = b->m1[2];
-    *(Vec3*)s_view.m2 = -b->m2;
+    CarBody* b = car->body;
+    s_view.unk20.x = b->local.m[0];
+    s_view.unk20.y = b->local.m[1];
+    s_view.unk20.z = b->local.m[2];
+    s_view.unk30.x = b->local.m[4];
+    s_view.unk30.y = b->local.m[5];
+    s_view.unk30.z = b->local.m[6];
+    s_view.unk40 = -AsVec3(&b->local.m[8]);
+    s_view.m0[0] = b->world.m[0];
+    s_view.m0[1] = b->world.m[1];
+    s_view.m0[2] = b->world.m[2];
+    s_view.m1[0] = b->world.m[4];
+    s_view.m1[1] = b->world.m[5];
+    s_view.m1[2] = b->world.m[6];
+    *(Vec3*)s_view.m2 = -AsVec3(&b->world.m[8]);
     s_view.m3[0] = s_view.pos[0];
     s_view.m3[1] = s_view.pos[1];
     s_view.m3[2] = s_view.pos[2];
@@ -154,28 +160,28 @@ void Car::DrawMirror(float dt)
     s_view.fov = 1.5707964f;
     s_view.nearPlane = 1.0f;
     s_view.farPlane = 100.0f;
-    Vec3 eye = car->body->centre;
-    eye.z = car->body->frontZ;
-    eye.y = car->body->eyeBlendY * 0.85f + car->body->m0[17] * 0.15f;
-    const float* matrix = car->body->m0;
+    Vec3 eye = AsVec3(car->body->boundsA.c);
+    eye.z = car->body->boundsA.b.z;
+    eye.y = car->body->boundsA.b.y * 0.85f + car->body->world.m[17] * 0.15f;
+    const float* matrix = car->body->world.m;
     const float* point = (const float*)&eye;
     float* result = s_view.pos;
     MIRROR_TRANSFORM();
-    MirrorBody* b = car->body;
-    s_view.unk20.x = b->axisX[0];
-    s_view.unk20.y = b->axisX[1];
-    s_view.unk20.z = b->axisX[2];
-    s_view.unk30.x = b->axisY[0];
-    s_view.unk30.y = b->axisY[1];
-    s_view.unk30.z = b->axisY[2];
-    s_view.unk40 = -b->axisZ;
-    s_view.m0[0] = b->m0[0];
-    s_view.m0[1] = b->m0[1];
-    s_view.m0[2] = b->m0[2];
-    s_view.m1[0] = b->m1[0];
-    s_view.m1[1] = b->m1[1];
-    s_view.m1[2] = b->m1[2];
-    *(Vec3*)s_view.m2 = -b->m2;
+    CarBody* b = car->body;
+    s_view.unk20.x = b->local.m[0];
+    s_view.unk20.y = b->local.m[1];
+    s_view.unk20.z = b->local.m[2];
+    s_view.unk30.x = b->local.m[4];
+    s_view.unk30.y = b->local.m[5];
+    s_view.unk30.z = b->local.m[6];
+    s_view.unk40 = -AsVec3(&b->local.m[8]);
+    s_view.m0[0] = b->world.m[0];
+    s_view.m0[1] = b->world.m[1];
+    s_view.m0[2] = b->world.m[2];
+    s_view.m1[0] = b->world.m[4];
+    s_view.m1[1] = b->world.m[5];
+    s_view.m1[2] = b->world.m[6];
+    *(Vec3*)s_view.m2 = -AsVec3(&b->world.m[8]);
     s_view.m3[0] = s_view.pos[0];
     s_view.m3[1] = s_view.pos[1];
     s_view.m3[2] = s_view.pos[2];
