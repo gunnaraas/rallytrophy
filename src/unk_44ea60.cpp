@@ -9,7 +9,18 @@
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "unk_450ee0.h"
+#include "unk_445e80.h"
+#include "unk_43f9e0.h"
+#include "unk_439170.h"
+#include "unk_43c590.h"
+#include "unk_43a390.h"
+#include "unk_43d770.h"
 #include "unk_44ea60.h"
+#include "unk_44b930.h"
+#include "unk_441370.h"
+#include "unk_45e480.h"
+#include "hud_prims.h"
+#include "unk_4303e0.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -109,10 +120,11 @@ public:
     int pending;                       // 0x5c: typed characters waiting
 };
 // The game object's confirmation dialog (0x436250), and the profile object at +0x2dcc.
-class C_Game : public MenuGame {
-public:
-    int FUN_00436250(MenuScreen* screen);
-};
+// 2026-12-15 (iteration 204): C_Game is gone: Game::FUN_00436250 (include/unk_4303e0.h); the old text follows.
+// class C_Game : public MenuGame {
+// public:
+//     int FUN_00436250(MenuScreen* screen);
+// };
 class C_Profile : public Player {
 public:
     void FUN_0044d260(int slot);
@@ -356,7 +368,7 @@ int SlotMenu::Frame()
                     if (labels[m_selected].text.length() > 0) {
                         int ok = 0;
                         if (records[m_selected - 2].kind > 0) {
-                            ok = ((C_Game*)m_game)->FUN_00436250(this);
+                            ok = ((Game*)m_game)->FUN_00436250(this);
                         } else {
                             ok = 1;
                         }
@@ -435,7 +447,7 @@ int SlotMenu::Frame()
                     if (labels[m_selected].text.length() > 0) {
                         int ok = 0;
                         if (records[m_selected - 2].kind > 0) {
-                            ok = ((C_Game*)m_game)->FUN_00436250(this);
+                            ok = ((Game*)m_game)->FUN_00436250(this);
                         } else {
                             ok = 1;
                         }

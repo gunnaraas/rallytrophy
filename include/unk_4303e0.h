@@ -22,9 +22,17 @@ public:
     virtual void Setup(MenuGame* game);
     virtual void Release();
     virtual void Slot3(int unused);
-    BYTE unk20[0x23c - 0x20];
+    int Run(MenuGame* game, int player, NetRace* net); // 0x421e30: -1 on back (net is 0 in the single-player front end)
+    BYTE unk20[0x124 - 0x20];
+    int selected;                      // 0x124: selected entry
+    BYTE unk128[4];
+    struct { int carClass; int value; } entries[32]; // 0x12c
+    int value;                         // 0x22c
+    BYTE unk230[0x23c - 0x230];
     int numCars;                       // 0x23c: game.ini NumberOfCars
     BYTE unk240[0x24c - 0x240];
+    int SelectedClass() { return entries[selected].carClass; }
+    int SelectedValue() { return value; }
 };
 
 // The two heap objects at Game+0x2dcc / +0x2dd0 (SaveGame / ReplayStore views elsewhere). Both have an empty
@@ -93,6 +101,14 @@ public:
     void DrawMainMenu(int noPresent);
     int RunMainMenu();                // 0x432e10: the front-end menu loop; returns the chosen entry (0..6)
     int ConfirmExit(MenuScreen* screen); // 0x4368a0: Yes/No confirmation dialog (1 = confirmed)
+    int FUN_00436250(MenuScreen* screen); // 0x436250: question / Yes / No dialog (1 = Yes; the profile screen's)
+    void FUN_00437e20(float x, float y, float size, float step, int count); // 0x437e20: FUN_00437cc0 cells down a column
+    int StartRace();                   // 0x433220: front-end race start (single player, career, championship)
+    int FUN_00433bc0();                // 0x433bc0: career / championship continuation
+    int RunReplays();                  // 0x434a50: replay (attract) race from the front end
+    int RunDemo();                     // 0x434ba0: demo ghost race
+    int RunOptionsMenu();              // 0x434dd0
+    int RunHighscores();               // 0x434df0
 
     int unk0;                          // 0x00
     ServiceMenu service;               // 0x04 (state 0x00)

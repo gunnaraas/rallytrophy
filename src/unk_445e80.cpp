@@ -12,6 +12,16 @@
 #include <string.h>
 #include <vector>
 #include "unk_44ea60.h"
+#include "unk_43f9e0.h"
+#include "unk_439170.h"
+#include "unk_43c590.h"
+#include "unk_43a390.h"
+#include "unk_43d770.h"
+#include "unk_44b930.h"
+#include "unk_441370.h"
+#include "unk_45e480.h"
+#include "hud_prims.h"
+#include "unk_4303e0.h"
 
 
 // File-local view of the Game singleton: the slot screen embedded at +0x2008 (Game::slots in unk_4303e0.h).
@@ -140,10 +150,11 @@ struct SME_WarpPoint {
 // Layout constants of the 1024x768 design space (the original does not fold the sum).
 // SME_ROWY (552.0f) and SME_COLX (598.0f) are the .data globals SMD_TUNEY / SMD_TUNEX (0x4f9fa0 / 0x4f9f9c): one definition serves both (iteration 188).
 // SME_ROWPAD (16.0f) and SME_COLW (400.0f, 0x4e15c4) are pooled float literals in the original: written as the literals (iteration 188).
-class SME_Game : public MenuGame {
-public:
-    int ConfirmExit(MenuScreen* screen);
-};
+// 2026-12-15 (iteration 204): SME_Game is gone: Game::ConfirmExit (include/unk_4303e0.h); the old text follows.
+// class SME_Game : public MenuGame {
+// public:
+//     int ConfirmExit(MenuScreen* screen);
+// };
 
 
 // ---- from group draft V6 ----
@@ -181,10 +192,11 @@ extern const int SMH_PartSprite[7]; // 0x4f9d0c
 
 // ---- from group draft V9 ----
 extern int DAT_00501334;               // human player count
-struct SMI_Name {
-    char text[30];
-};
-extern SMI_Name DAT_00501338[];        // player-name table (stride 30)
+// 2026-12-15 (iteration 204): SMI_Name is gone: DAT_00501338 is unk_43d770.h's char[6][30]; the old text follows.
+// struct SMI_Name {
+//     char text[30];
+// };
+// extern SMI_Name DAT_00501338[];        // player-name table (stride 30)
 extern int DAT_0050145c;
 extern int DAT_00501458;
 static float SMI_TITLEX = 54.0f; // 0x4f9f84 (writable .data in the original, not .rdata)
@@ -405,15 +417,16 @@ void ServiceMenu::UnloadTextures()
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
 // Float to int with the x87 default rounding (inline assembler, as in the original).
-inline int FloatToInt(float f)
-{
-    int i;
-    __asm {
-        fld f
-        fistp i
-    }
-    return i;
-}
+// 2026-12-15 (iteration 204): FloatToInt is the one in unk_479170.h (included through unk_45e480.h); the old text follows.
+// inline int FloatToInt(float f)
+// {
+//     int i;
+//     __asm {
+//         fld f
+//         fistp i
+//     }
+//     return i;
+// }
 
 // NONMATCHING: RALLYTROPHY 0x4470a0
 // Was: 2806 vs 2806 bytes; 65 differing bytes. The code and every std::string inline/out-of-line decision match; left: the
@@ -808,7 +821,7 @@ int ServiceMenu::Frame()
             m_game->Play(0);
         }
         if (back) {
-            if (mode == 0 && ((SME_Game*)m_game)->ConfirmExit(this)) {
+            if (mode == 0 && ((Game*)m_game)->ConfirmExit(this)) {
                 done = 1;
             } else if (mode == 1) {
                 int idx = m_selected;
@@ -844,7 +857,7 @@ int ServiceMenu::Frame()
                     picked = 1;
                     break;
                 case 5:
-                    if (((SME_Game*)m_game)->ConfirmExit(this)) {
+                    if (((Game*)m_game)->ConfirmExit(this)) {
                         done = 1;
                     }
                     break;
@@ -1636,7 +1649,7 @@ void ServiceMenu::Slot3(int skipPresent)
             text->SetScale(DAT_0056aea8 * 0.75f, DAT_0056aeac * 0.75f);
             text->color = 0x99000000;
             text->Printf(DAT_0056b0ac, DAT_0056aea8 * 58.0f, DAT_0056aeac * 184.0f, "%s %i: %s", GetText(0x94),
-                         player + 1, DAT_00501338[player].text);
+                         player + 1, DAT_00501338[player]);
             text->SetScale(DAT_0056aea8, DAT_0056aeac);
         }
         DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());

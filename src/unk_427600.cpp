@@ -7,9 +7,20 @@
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "unk_450ee0.h"
+#include "unk_445e80.h"
+#include "unk_43f9e0.h"
+#include "unk_439170.h"
+#include "unk_43c590.h"
+#include "unk_43a390.h"
+#include "unk_43d770.h"
+#include "unk_44ea60.h"
+#include "unk_44b930.h"
+#include "unk_441370.h"
+#include "unk_45e480.h"
 #include "hud_prims.h"
 #include "unk_452380.h"
 #include "unk_427600.h"
+#include "unk_4303e0.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -26,10 +37,12 @@ extern float DAT_004e156c;   // 142.0f
 extern float DAT_004e1578;   // 520.0f
 extern float DAT_00508bd8;
 
-class H2b_Game {
-public:
-    void FUN_00437e20(float a, float b, float c, float d, int e); // 0x437e20 (ret 0x14)
-};
+// 2026-12-15 (iteration 204): H2b_Game is gone: Game::FUN_00437e20 (include/unk_4303e0.h); the old text follows.
+// class H2b_Game {
+// public:
+//     void FUN_00437e20(float a, float b, float c, float d, int e); // 0x437e20 (ret 0x14)
+// };
+
 static const float H2b_firstY = 262.0f;      // 0x4e155c (.rdata in the original: read as constants)
 static const float H2b_step = 42.0f;         // 0x4e1560
 static const float H2b_backY = 610.0f;       // 0x4e1564
@@ -446,7 +459,7 @@ int GameScreen11A4::Frame()
                 n = 3;
             }
             ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, n, 1, 1, 1, -1.0f);
-            ((H2b_Game*)DAT_0056b0c8)->FUN_00437e20(DAT_004e1578 * DAT_0056aea8, H2b_firstY * DAT_0056aeac,
+            ((Game*)DAT_0056b0c8)->FUN_00437e20(DAT_004e1578 * DAT_0056aea8, H2b_firstY * DAT_0056aeac,
                                                     (H2b_listW + 24.0f) * DAT_0056aea8, (H2b_step - 6.0f) * DAT_0056aeac, 2);
             DrawCursor(mouse);
             DAT_0056b0ac->EndScene();

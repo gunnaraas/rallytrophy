@@ -15,6 +15,7 @@
 #include "unk_46d720.h"
 #include "unk_4741a0.h"
 #include "unk_40b560.h"
+#include "unk_401000.h"
 #include <math.h>
 #include <string.h>
 #include <stddef.h>
@@ -65,15 +66,17 @@ struct W3_Spring {
     BYTE unk28[0x34 - 0x28];
 };
 
-struct W3_Body {
-    BYTE unk0[0x1cc];
-    float velocity[3];                 // 0x1cc
-    BYTE unk1d8[0x1e4 - 0x1d8];
-    float force[3];                    // 0x1e4
-    float torque[3];                   // 0x1f0
-    float extra[3];                    // 0x1fc
-    float extra2[3];                   // 0x208
-};
+// 2026-12-15 (iteration 204): W3_Body is the real CarBody (include/unk_41b9e0.h: vel 0x1cc, force 0x1e4, torque 0x1f0,
+// force2 0x1fc, torque2 0x208); no function of this file reads it through the W3 view. Its old text:
+// struct W3_Body {
+//     BYTE unk0[0x1cc];
+//     float velocity[3];                 // 0x1cc
+//     BYTE unk1d8[0x1e4 - 0x1d8];
+//     float force[3];                    // 0x1e4
+//     float torque[3];                   // 0x1f0
+//     float extra[3];                    // 0x1fc
+//     float extra2[3];                   // 0x208
+// };
 
 struct W3_CarView {
     BYTE unk0[8];
@@ -82,7 +85,7 @@ struct W3_CarView {
     float lockLeft;                    // 0x18
     float lockRight;                   // 0x1c
     void* camera;                      // 0x20
-    W3_Body* body;                     // 0x24
+    CarBody* body;                     // 0x24
     Wheel wheel[4];                 // 0x28
     W3_Spring spring[4];               // 0xce8
     BYTE unkdb8[0x10dc - 0xdb8];
@@ -150,10 +153,12 @@ struct W3_CarView {
     }
 };
 
+// 2026-12-15 (iteration 204): the file-local W3_Camera is the real ViewManager (include/unk_481390.h; Attach = UpdateZone 0x4569e0), Car+0x20
+// stays a void* in W3_CarView (nothing in UpdateSteering calls it). Its old text:
 // The camera object handed to BeginTiming.
-struct W3_Camera {
-    void Attach();                     // 0x4569e0
-};
+// struct W3_Camera {
+//     void Attach();                     // 0x4569e0
+// };
 
 // ---- W4 helpers ----
 #include <math.h>
@@ -197,19 +202,22 @@ struct W4_Vec3 {
     W4_Vec3 operator-(const W4_Vec3& o) const; // 0x414330
 };
 
+// 2026-12-15 (iteration 204): W4_Camera is the real ViewManager (include/unk_481390.h: Update = UpdateFollowCamera 0x456820,
+// Tick = FUN_00456b10, Attach = UpdateZone 0x4569e0) and W4_Recorder is the real RecPool (include/unk_401000.h, 0x2c bytes).
+// Their old text:
 // The camera object at Car+0x20.
-class W4_Camera {
-public:
-    void Update(float dt);             // 0x456820
-    void Tick(float dt);               // 0x456b10
-    void Attach();                     // 0x4569e0
-};
-
+// class W4_Camera {
+// public:
+//     void Update(float dt);             // 0x456820
+//     void Tick(float dt);               // 0x456b10
+//     void Attach();                     // 0x4569e0
+// };
+//
 // The recorder at Car+0x1bed0.
-class W4_Recorder {
-public:
-    void Push(Car* car, int clock);    // 0x4013c0
-};
+// class W4_Recorder {
+// public:
+//     void Push(Car* car, int clock);    // 0x4013c0
+// };
 
 // The car body (Car+0x24) as these two functions see it.
 struct W4_Body {
@@ -232,11 +240,12 @@ struct W4_Shadow {
     W4_Vec3 pos;                      // 0x14
 };
 
+// 2026-12-15 (iteration 204): W4_Wheel is the real Wheel (include/unk_46c2c0.h, UpdateSpinMatrix 0x46c550). Its old text:
 // The wheel (stride 0x330) as the post-update sees it.
-struct W4_Wheel {
-    BYTE unk0[0x330];
-    void UpdateSpinMatrix(float dt);   // 0x46c550
-};
+// struct W4_Wheel {
+//     BYTE unk0[0x330];
+//     void UpdateSpinMatrix(float dt);   // 0x46c550
+// };
 
 // 2026-12-15 (iteration 203): W4_Player is gone: Player (include/unk_481390.h; its state at 0x40 is roundState).
 // struct W4_Player {
@@ -248,9 +257,9 @@ struct W4_Wheel {
 
 struct W4_CarView {
     BYTE unk0[0x20];
-    W4_Camera* camera;                 // 0x20
+    ViewManager* camera;               // 0x20
     W4_Body* body;                     // 0x24
-    W4_Wheel wheel[4];                 // 0x28
+    Wheel wheel[4];                    // 0x28
     BYTE unkce8[0x1090 - 0xce8];
     W4_Vec3 shadowOffset;              // 0x1090
     BYTE unk109c[0x134c - 0x109c];
@@ -287,8 +296,7 @@ struct W4_CarView {
     int unk1bca8;                      // 0x1bca8
     BYTE unk1bcac[0x1becc - 0x1bcac];
     Player* player;                 // 0x1becc
-    W4_Recorder recorder;              // 0x1bed0
-    BYTE unk1bed1[0x1befc - 0x1bed1];
+    RecPool recorder;                  // 0x1bed0 (0x2c bytes)
     int replayMode;                    // 0x1befc
     BYTE unk1bf00[0x1c74c - 0x1bf00];
     float damageBody;                  // 0x1c74c
@@ -674,25 +682,28 @@ static inline float W6_Roll(float a, float b, const float& rate) { float u = a; 
 // ---- W7 helpers ----
 // ---- group W7: file-local views of the Car and the objects Reset touches ----
 
+// 2026-12-15 (iteration 204): W7_Emitter / W7_EmitterN are the real WheelSpray, CarEmitterB, CarParticles, CarEmitterC and ExhaustSmoke
+// (the virtual slot 9 "Reset" is Effect::Clear); ExhaustSmoke is 0x12c in its header, the object 0x160, so the tail is
+// padding in W7_Car. Their old text:
 // An embedded particle emitter (WheelSpray, CarEmitterB, CarParticles, CarEmitterC, ExhaustSmoke); only its
 // virtual slot 9 (Reset) is called.
-class W7_Emitter {
-public:
-    virtual void v0();
-    virtual void v1();
-    virtual void v2();
-    virtual void v3();
-    virtual void v4();
-    virtual void v5();
-    virtual void v6();
-    virtual void v7();
-    virtual void v8();
-    virtual void Reset();              // slot 9
-};
-template <int N>
-class W7_EmitterN : public W7_Emitter {
-    BYTE pad[N - 4];
-};
+// class W7_Emitter {
+// public:
+//     virtual void v0();
+//     virtual void v1();
+//     virtual void v2();
+//     virtual void v3();
+//     virtual void v4();
+//     virtual void v5();
+//     virtual void v6();
+//     virtual void v7();
+//     virtual void v8();
+//     virtual void Reset();              // slot 9
+// };
+// template <int N>
+// class W7_EmitterN : public W7_Emitter {
+//     BYTE pad[N - 4];
+// };
 
 class W7_Wheel {
 public:
@@ -927,9 +938,10 @@ static const float W7_kTyreScale = 0.45f;
 static const float W7_kOne = 1.0f;
 static const float W7_kRay = 15.0f;
 
-struct W7_Block {                      // 0x40 bytes: Car+0x1680 is an array of tyre matrices
-    BYTE data[0x40];
-};
+// 2026-12-15 (iteration 204): W7_Block is the real RawMatrix (include/unk_46c2c0.h; CarObject::tyreSurface[30]). Its old text:
+// struct W7_Block {                      // 0x40 bytes: Car+0x1680 is an array of tyre matrices
+//     BYTE data[0x40];
+// };
 
 struct W7_Car {
     BYTE unk0[8];
@@ -978,11 +990,12 @@ struct W7_Car {
     float z20ac[3];                    // 0x20ac
     float z20b8[3];                    // 0x20b8
     BYTE unk20c4[0x2100 - 0x20c4];
-    W7_EmitterN<0x12c> emitter0;       // 0x2100
-    W7_EmitterN<0x12c> emitter1;       // 0x222c
-    W7_EmitterN<0x130> emitter2;       // 0x2358
-    W7_EmitterN<0x160> emitter3;       // 0x2488
-    W7_EmitterN<0x160> emitter4;       // 0x25e8
+    WheelSpray emitter0;               // 0x2100
+    CarEmitterB emitter1;              // 0x222c
+    CarParticles emitter2;             // 0x2358
+    CarEmitterC emitter3;              // 0x2488
+    ExhaustSmoke emitter4;             // 0x25e8
+    BYTE emitter4Tail[0x160 - sizeof(ExhaustSmoke)];
     SkidMarks skid[4];                   // 0x2748
     BYTE unk1bca8[0x1c910 - 0x1bca8];
     int z1c910;                        // 0x1c910
@@ -1135,7 +1148,7 @@ void Car::BeginFrame(void* camera, int time, int dt)
     W4_CarView* v = (W4_CarView*)this;
     v->clock = time;
     v->dtClock = dt * DAT_004e1c28;
-    v->camera = (W4_Camera*)camera;
+    v->camera = (ViewManager*)camera;
     v->dtMs = dt;
     v->prevClock = time;
     W4_Body* b = v->body;
@@ -1146,7 +1159,7 @@ void Car::BeginFrame(void* camera, int time, int dt)
     b->accum[3].Zero();
     v->unk1bca8 = 0;
     if (camera) {
-        ((W4_Camera*)camera)->Attach();
+        ((ViewManager*)camera)->UpdateZone();
     }
     v->maxStrength = 0;
     v->applied = 0;
@@ -1175,7 +1188,7 @@ void Car::EndFrame()
         v->wheel[i].UpdateSpinMatrix(dtSec);
     if (!v->noVisual) {
         if (v->camera)
-            v->camera->Tick(dtSec);
+            v->camera->FUN_00456b10(dtSec);
         v->spray.Update(dtSec);
         v->smokeB.Update(dtSec);
         v->dust.Update(dtSec);
@@ -1343,7 +1356,7 @@ void Car::Update(int dt)
     v->clock += dt;
     UpdateSteering(dtSec);
     if (v->camera)
-        v->camera->Update(dtSec);
+        v->camera->UpdateFollowCamera(dtSec);
     if (!v->noVisual) {
         UpdateSurfaceMix(dtSec);
         v->timer1418 -= dtSec;
@@ -1807,11 +1820,11 @@ void Car::PlaceAt(StartPosition* start, void* world)
     v->z1f134 = 0;
     for (i = 0; i < 4; i++)
         v->z1f124[i] = 0;
-    v->emitter0.Reset();
-    v->emitter1.Reset();
-    v->emitter2.Reset();
-    v->emitter3.Reset();
-    v->emitter4.Reset();
+    v->emitter0.Clear();
+    v->emitter1.Clear();
+    v->emitter2.Clear();
+    v->emitter3.Clear();
+    v->emitter4.Clear();
     v->mix0 = 0.5f;
     v->mix1 = 0.5f;
     v->z20a4 = 0;
@@ -2068,7 +2081,7 @@ void Car::PlaceAt(StartPosition* start, void* world)
             } else {
                 int s = v->stage->surfaceType[v->wheelSurface[i]];
                 w->normal = v->hitNormal[i];
-                w->surface = (BYTE*)((W7_Block*)this + s + 0x5a);
+                w->surface = (BYTE*)((RawMatrix*)this + s + 0x5a);
                 w->f328 = W7_PassFloat(v->stage->value[v->wheelSurface[i]]);
                 const W7_Pair* pr = &v->stage->pair[v->wheelSurface[i]];
                 w->grip0 = pr->a;
