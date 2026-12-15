@@ -3307,3 +3307,30 @@ All six stayed where they were; what is left in each is now pinned down:
   `const char* num = buf; AppS(name, num)`. Each flips WHICH site matches (adding a helper makes site 1 exact, `num` makes
   site 2 exact) but none gives all three: the tie follows hidden counts, not the append's shape. Source, header and config.cpp unchanged
   (unk_411170.cpp 11/11 exact in today's header state).
+
+## Iteration 178 (CarBody) (2026-12-14): one definition reached 2023/2024; not applied (SpawnCoreC flips)
+
+- Goal: remove CARBODY_FULL_LAYOUT (one CarBody in include/unk_41b9e0.h, unk_481390.h includes it). Worked in a scratch copy, ~33 compiles; the patch is not applied to the tree.
+- Done in the patch: users typed as the full class (`vel` for velocity, `rot.m` / `&rot.m[8]` for axes/forward, `pos`, new plain members `world` (PlainMat4 0x60), `box`/`boxB`/`boxC` (IV 0xa0/0xac/0xb8)); `FUN_004204f0` moved into the full class; MeshList moved to include/mesh_list.h and used through `CarBody::Meshes()` over the list head at 0x124 (`meshHead`, `d128`). 11 source files edited (unk_48f130, 491fb0, 49b8e0, 49fee0, 46a8a0, 47c460, 4807d0, 481390, 4856e0 typed uses; unk_41b9e0.cpp, unk_474c50.cpp).
+- Full result: MATCH 2022 / NONMATCHING 61 / DIFF 2 / COMPILE FAILED 0 (SnowFall flipped as predicted; `while (j--)` in FillSnowVerts restores it; LoadConfig, FUN_004a2440 and LoadSlot did NOT flip). Left: CarParticles::SpawnCoreC 0x47dc10 (4 bytes: `p->velocity += BODY_RIGHT * side` loads `fld [eax]; fadd [esi+0x1c]` where the original has the reverse; AddTo / explicit-component / temp forms give the same or change the frame; side-expression, PlainMat4 vs float[16], dead Scale/IV member removal, forward-declared MeshList: no change).
+- Why not `class CarBody : public ModelObject`: the real layout (SceneNode position 0x14, local 0x20, world 0x60, boundsA 0xa0; ModelObject meshes 0x124) fits, but the original's unwind table has two more destructor states in the ctor/dtor (0x15..0x17 vs 0x13..0x15), i.e. pos and rot are CarBody's own members with destructors; `ScenePoint` for box also adds a state (hence IV).
+
+## Iteration 178 (view switches) (2026-12-14): audit, no source change kept
+
+| Switch | Defined by / other view | Difference | Unification cost | Codegen risk |
+|---|---|---|---|---|
+| SPRITE_EH_LAYOUT | 8 TUs (model_triangle_cache, unk_4a65c0/4a7d30/4a7f30/4a7fd0/4a8560/4a8ae0/4aa430); every other Sprite user (Stage, unk_46fdf0, unk_445e80, ...) sees the plain view | Plain: `float unk40[4]`.. and no base. EH: SpriteColor (empty ctor/dtor) members, `SpriteBase` empty-dtor base, extra InitDefaults/Assign decls | Every embedder of Sprite by value changes its ctor/dtor unwind states; `sprite.unk60[i]` call sites in other files; touches Stage, Car, HUD headers | HIGH: it is the 6th EH unwind state of Sprite::Sprite 0x4a8580; DrawNameTagWide (0x4aa430 TU) depends on `unk60.v[i]`; embedders' ctors/dtors change |
+| RT_FILE_TYPED_LAYOUT | file.cpp only; others see opaque File (m_data) with fewer decls | Private helpers/members + FileZStream; Tell/Skip/AtEnd/Error visible only with RT_FILE_CHUNK_HELPERS (unk_4af230.cpp) | Declaration count only (members are private) | HIGH, global reactor: 4 more File decls flip FUN_004a2440 (winmain) and SnowFall 0x474c50 (NOTES.md header-count effect) |
+| STAGE_FULL_LAYOUT | unk_40c790.cpp (stage.h); ~20 other TUs see partial Stage | Partial: ints + `unk08[]` blob, starts[8], unk24d8 float[2], unk1a4..1cc ints; full: 42 destructible members, starts[7], StVec3, scene at 0x1a0 hides unk1a4..unk1cc | ~10 user files rename members (unk_464ab0, unk_491fb0, unk_459230, unk_4807d0, unk_481390, unk_48f130, unk_48f670, unk_490950, unk_4856e0, winmain) and the two views' offset accessors | MED: members with dtors are used only in Stage ctor/dtor (out-of-line); inline Sprite members; adds many class defs -> declaration-count reactors (SnowFall, LoadConfig, FUN_004a2440) likely flip |
+| LOADING_SCREEN_FULL_LAYOUT | the same 8 TUs that define SPRITE_EH_LAYOUT (loading_screen.h); others see opaque 0x48 bytes | Full has SpriteQuad, typed members, SpriteColor tint, Load/SetBlend decls | Only creators/destroyers of LoadingScreen outside (opaque + 3 methods) | LOW-MED: tied to SPRITE_EH_LAYOUT (tint is a SpriteColor); adds class defs = reactor risk |
+| GAME_FULL_LAYOUT | unk_4303e0.cpp; winmain.cpp only sees opaque Game (m_data 0x139894, 4 methods) | Full: ~25 embedded menu screens, member order = ctor unwind map | winmain would include unk_4303e0.h (needs ~13 headers first); plus other views GameView/MenuGame | MED: winmain's `new Game()`/FUN_004a2440 neighbour; big header -> declaration count reactors |
+| TEXTURE_FULL_LAYOUT | unk_45e480, unk_4aed60 and the 8 loading_screen.h TUs; others see `data[0x64]` | Full: TextureName + VidImage (both with dtors) members; only layout names | ~0 user edits (texture.h only) | TESTED (below) |
+| CARBODY_FULL_LAYOUT | skipped (other agent) | | | |
+| RENDER_DEVICE_TEXTURES (extra switch found) | unk_4a8ae0, 4aa430, 4a7fd0, 4a8560, 4a65c0 | RenderDevice `unk10[0x18]` vs typed textures/resourceVersion | add 2 members to everyone; no inline fn | untested |
+
+Optional test: TEXTURE_FULL_LAYOUT defined for everyone (one `#define` in texture.h): full matcher gives MATCH 2022 / NONMATCHING 61 / DIFF 2 / FAILED 0.
+SnowFall::SnowFall (0x474e75 hunk, the known reactor: the full class defs reach unk_474c50.cpp) plus one more function flipped. Restored; texture.h unchanged.
+Conclusion: even the "pure partial" Texture view feeds the declaration-count reactors, so the Texture unification needs the SnowFall/LoadConfig/FUN_004a2440 ties solved first (as with DeviceList). Candidate order: Texture (cheapest) > LoadingScreen+Sprite together > Game > Stage > File (reactor itself).
+- CarBody single-definition patch kept as analysis/leads/carbody_single_definition_178.patch (apply with patch -p0 from
+  the repo root): full run 2022/61/DIFF 2; SnowFall restored by its `while (j--)` polarity; remaining blocker
+  CarParticles::SpawnCoreC 0x47dc10 (4 bytes, `p->velocity += BODY_RIGHT * side` operand order: another tie).
