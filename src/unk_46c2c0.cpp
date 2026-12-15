@@ -1,4 +1,5 @@
 // Wheel (0x46c2c0-0x46d6ef, vtable 0x4e1ee8): one tyre of a Car. Map: analysis/range-46a8a0.md section 4.
+#include "unk_45e480.h"
 #include "unk_481390.h"
 #include "x87_xform.h"
 #include "x87_cross.h"

@@ -1,6 +1,7 @@
 // Car damage and contacts, first half (0x459890-0x45ad0f, stub 0x45ace0). Map: analysis/range-459890.md section 1.
 // Work group W1: the contact append, ApplyWheel, the repair helpers and the damage getters. The Car members
 // read their fields through CarDamageView (include/unk_459890.h); offsets from CarObject (unk_45e480.h).
+#include "unk_45e480.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"

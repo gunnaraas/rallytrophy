@@ -14,6 +14,7 @@
 // 0x41d7d0) merged in at its address position and deleted.
 // Car rigid-body integration (PhysBody) and Vec3 helpers.
 #include <string>
+#include "unk_45e480.h"
 #include "unk_481390.h"
 #include "unk_41c390.h"
 #include "scene_object.h"
@@ -270,11 +271,13 @@ static inline unsigned int Mask(int* cell, CPlane* planes)
 }
 
 // FUNCTION: RALLYTROPHY 0x41ba30
-// SYMBOL: _$E15
+// SYMBOL: _$E19
+// 2026-12-15 (iteration 209): was `// SYMBOL: _$E15`; static-init numbering shifted when unk_45e480.h was included (the init stub is _$E19: it calls the HashMap ctor 0x402ca0; _$E20 is the dtor stub).
 void Anchor41ba30();
 
 // FUNCTION: RALLYTROPHY 0x41ba40
-// SYMBOL: _$E17
+// SYMBOL: _$E21
+// 2026-12-15 (iteration 209): was `// SYMBOL: _$E17`; same shift.
 void Anchor41ba40();
 
 

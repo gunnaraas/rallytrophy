@@ -1,6 +1,7 @@
 // Single-player race mode SingleRace (0x4807d0-0x48138f, vtable 0x4e23ac): the
 // race-mode class for a normal race. It derives from RaceMode (base ctor
 // 0x485bb0, dtor 0x485da0) like the network race mode.
+#include "unk_45e480.h"
 #include "unk_481390.h"
 #include "rallytrophy.h"
 #include <stdlib.h>

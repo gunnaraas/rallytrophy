@@ -1,6 +1,7 @@
 // AI driver, part 1 (0x49b8e0-0x49f8df): the computer players' driving logic.
 // This part of the file holds the path tracking and small helpers; see
 // analysis/range-49b630.md for the function map.
+#include "unk_45e480.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"

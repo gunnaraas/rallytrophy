@@ -1,4 +1,5 @@
 // Network race mode (0x481390-0x4843df): race-mode class for network games.
+#include "unk_45e480.h"
 #include "unk_481390.h"
 #include "gamespy.h"
 #include "unk_4843e0.h"

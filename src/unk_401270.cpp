@@ -2,6 +2,7 @@
 // 2026-12-14 (iteration 173): split off unk_401000.cpp: replay recorder pool 0x401270..0x4018d0 (segment 0x401261..0x401c00, pair 0x401c00; same segment as the RecList of unk_4018f0.cpp).
 // 2026-12-14 (iteration 174): merged unk_4018f0.cpp back in (RecList 0x4018f0..0x401b00 + vector<void*> dtor 0x401bb0). Evidence: RecList is the same class as RecPool (RecList::Stop/Reset/Alloc are declared at 0x4013b0/0x401880/0x4018d0, the RecPool bodies here; Append 0x4018f0 follows Alloc 0x4018d0 directly), one segment 0x401261..0x401c00 with one pair.
 #include <string>
+#include "unk_45e480.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"

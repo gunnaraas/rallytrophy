@@ -1,5 +1,6 @@
 // Car race state (0x468720-0x468c3f, stub 0x468c10): stuck detection, respawn, checkpoint and lap
 // tracking, tyre-track switch. Map: analysis/range-4666a0.md section 3.
+#include "unk_45e480.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"

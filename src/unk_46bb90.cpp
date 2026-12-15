@@ -1,4 +1,5 @@
 // CarSnapshot (0x46bb90-0x46c28f, stub 0x46c290). Map: analysis/range-46a8a0.md section 3.
+#include "unk_45e480.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"

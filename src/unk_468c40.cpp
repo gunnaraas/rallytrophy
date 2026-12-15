@@ -1,5 +1,6 @@
 // Car model parts (0x468c40-0x46962f, stub 0x469600): texture reload, part visibility, cockpit
 // view, damaged model and body alpha. Map: analysis/range-4666a0.md section 4.
+#include "unk_45e480.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"

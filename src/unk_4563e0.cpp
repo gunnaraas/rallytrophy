@@ -6,6 +6,7 @@
 // end; helpers G3).
 #include "nullstr.h"
 #include <string>
+#include "unk_45e480.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"

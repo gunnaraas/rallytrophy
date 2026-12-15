@@ -4317,3 +4317,20 @@ FloatToInt, RawVec3, NameString, CrossProduct collisions), 5 (the switch).
   ((Car*)this) until step 5 makes Car one class; the 13 `new ModelObject((const ModelObject*)part)` casts are the same
   kind of interim (ModelFilePart is the car-side view). Next Car-plan steps: 4 (include unk_45e480.h in the 28 Car-user
   TUs) and 5 (the switch).
+
+## Iteration 209 (Car plan step 4) (2026-12-15)
+
+Step 4 of analysis/leads/car_unification_206.md: `#include "unk_45e480.h"` in the 28 Car-user TUs that lacked it, placed
+immediately before the file's `#include "unk_481390.h"` (unk_458700.cpp already had it from step 3c). Files: unk_401270,
+41b9e0, 44d260, 4563e0, 4581f0, 45dac0, 45de90, 465e90, 468720, 468c40, 46bb90, 481390, 48f130, 48f670, 49b8e0, 49fee0,
+459890, 464ab0, 4654f0, 4666a0, 4807d0, 491fb0, 4856e0, 490950, 469630, 46c2c0, 459230 (+ 458700). The 12 files that
+collided before step 3 compile cleanly now: no duplicate local definition was left to remove, no include-order fix needed.
+Per-file `match.py` results before/after identical (function lines, byte counts, NONMATCHING numbers); only warning
+line numbers shift by one. Exception by design: unk_41b9e0.cpp static-init symbols renumber, `// SYMBOL: _$E15` ->
+`_$E19` (not the plan's _$E20: _$E19 is the init stub calling the HashMap ctor 0x402ca0, _$E20 the dtor stub), `_$E17` -> `_$E21` (function bytes unchanged, 18/18 + 4 NM; old lines' text kept in dated lines after them).
+The reactor TU unk_44d260 (LoadSlot 0x44d6a0) stayed exact (9/9). No file reverted, none left out.
+Full run MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 105 findings, 0 definite (with _$E20 on 0x41ba30 it was 1 definite: reloccheck pairs by marker and saw the dtor call); relocset 7.
+The two old SYMBOL lines are the only `//` lines changed (rewritten in place, quoted in the dated lines after them).
+- Merge review (iteration 209): accepted. All 28 Car-user TUs include unk_45e480.h with identical per-file results;
+  only the two _$E SYMBOL markers in unk_41b9e0.cpp changed (_$E19/_$E21; the plan's _$E20 was the dtor stub). Next:
+  step 5, the switch (unk_481390.h keeps `class Car;`, CarObject becomes Car).

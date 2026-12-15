@@ -1,5 +1,6 @@
 // Ghost race mode GhostRace (0x48f670-0x48fe1f, vtable 0x4e2708). Types are in
 // include/unk_481390.h; see analysis/racemode-base.md for the base class.
+#include "unk_45e480.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"

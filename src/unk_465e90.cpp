@@ -1,5 +1,6 @@
 // Car setup (0x465e90-0x46669f): tyre dynamics loader and the four preset setters.
 // Map: analysis/range-4649f0.md section 3 (file F4; stub 0x466670).
+#include "unk_45e480.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"

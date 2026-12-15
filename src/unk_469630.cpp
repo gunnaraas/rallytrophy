@@ -1,6 +1,7 @@
 // Car render transforms, lighting, shadow hook, surface mix and gauges (0x469630-0x46a89f, stub 0x46a870).
 // Map: analysis/range-4666a0.md section 5. The Car members read their fields through the raw views of
 // include/unk_469630.h.
+#include "unk_45e480.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"

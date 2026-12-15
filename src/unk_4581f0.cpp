@@ -1,5 +1,6 @@
 // Car collision broadphase members (0x4581f0-0x4586cf, module end pair 0x4586d0/0x4586f0).
 // Map: analysis/range-4563e0.md section 2.
+#include "unk_45e480.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "unk_47c460.h"

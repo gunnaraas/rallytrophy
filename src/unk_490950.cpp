@@ -1,6 +1,7 @@
 // Player (0x490950-0x491f7f, class Player, 0x1a88 bytes). This file holds the
 // constructors, destructor and init (group B1); see analysis/range-48fe20.md.
 #include <string.h>
+#include "unk_45e480.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"

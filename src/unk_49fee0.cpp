@@ -1,5 +1,6 @@
 // AI driver, part 2 (0x49fee0-0x4a14af): opponent scan and obstacle geometry.
 // Obstacles are the other cars in front of this driver; see analysis/range-49b630.md section 4.
+#include "unk_45e480.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
