@@ -3247,3 +3247,43 @@ All six stayed where they were; what is left in each is now pinned down:
 - Helpers: Name/FName and CopyModelVector/CopyVec unified; dead Ins0/V11 dropped. BStr could NOT be unified: with _Eos out of line
   ReadBatchSmall is 961 vs 963 bytes, with it inline ReadMesh is 1330 vs 1328 -> BStr (ReadMesh) and BatchStr (batch readers) stay,
   commented in the source. Merged: unk_4af230.cpp <- unk_4af950, unk_4b13c0, unk_4b1af0.
+
+## Iteration 176 (SnowFall): robustness attempt, no robust form found (2026-12-14)
+
+- The 4-byte flip (probe `struct ZZReactorProbe {};` at the end of sound.h) is only the order of two reloads right after
+  the vertex loop, before `operator new(n * 32)`: original `mov ebp,[esp+0x2c]` (count_ home) then `mov ebx,[esp+0x10]`
+  (this home); with the probe ebx first. Same instructions, no other change.
+- ~27 compiles, each tested with and without the probe. Unchanged by the probe (all match without, flip with): temp for the
+  new result, `count`/`drawCount`/`count_`/no-alias-`n` as the size source, `<< 3 << 2`, `sizeof(SnowFlake)`, const/register n,
+  count/drawCount stores split, `this->InitParticles()`, `if (n <= 0) return;` guard in FillSnowVerts, `while (j-- > 0)`.
+  Polarity inverts (match only WITH the probe): `for (int j = n; j > 0; j--)`, `while (j != 0) { j--; ...}`, `for (j = n; j; j--)`.
+  Worse in both: threshold/size before the new (22), `(WORD)n` for w (+1 byte), `m->vertices` in the helper call, size from vertexCount.
+- Conclusion: the order is a tie in VC6's spill-reload sequence that depends on the declaration/type count and on the loop
+  shape's counter handling, with both polarities reachable but never both states. No source form is robust. Remaining lead:
+  find a loop form whose counter is not live across the reload (so no tie), or accept the tie and fix it by the header state
+  (e.g. keep the declaration count reached through rallytrophy.h unchanged). Source unchanged; probe removed.
+
+## Iteration 176 (2026-12-14, LoadConfig vs the declaration-count reactor)
+
+- Reproduced: DAT_00507e84/00508284/88/8c removed from rallytrophy.h and made file-statics in config.cpp (nothing in
+  unk_411170.cpp uses them): LoadConfig 0x411600 flips by 9 bytes, nothing else. All three hunks are the AppS tail
+  (`char* d2 = t.p + t.n` before the inline memcpy): the same two loads (n, p) and `lea edi,[n+p]` but with the
+  temp registers assigned differently (sites 1 and 3: original eax/edx and eax/ecx, built edx/eax and ecx/eax; site 2
+  (buf): original loads p first, built n first). A pure register-pool tie, no change in operations.
+- It is the symbol count alone: putting the same four `extern` lines back into unk_411170.cpp (anywhere before the
+  function) restores exact. Count in unk_411170's TU vs result: 0 flip (9 B), 1 flip (9 B), 2 exact, 3 flip (3 B), 4 exact.
+  Not monotone, not parity of the header: chaotic, like the iteration-108 typedef sweep.
+- Source forms tried in BOTH the 0 and 1 extern states (and some only in 0): `m = n + t.n`, `n >= npos - t.n`,
+  `m` as a plain init, t.n cached in a local (size 8610), `d2 = t.n + t.p` / `&t.p[t.n]` / `d2 = t.p; d2 += t.n` /
+  copy straight into `t.p + t.n`, `t.n = m; t.p[m] = 0`, `char_traits::length`, no `m` local (`t.n += n`; size 8609,
+  inline budget moves). None changes the 9-byte result (the ones that touch the operations change the size instead).
+  `m = n + t.n` is exact in today's state too, so the operand order of the add is not what decides.
+- Conclusion: no natural source form found that survives the header change; the tie is decided by the hidden
+  symbol count. Best lead if this must be fixed: the two-extern state is exact, so the AppS sites would need the
+  original's real shape (it differs per site: the original loads p first at the `buf` site, we never do), i.e.
+  find what makes the middle append differ in the original (it appends a local char[8], maybe a `std::string(buf)`
+  temporary or `operator+=(char)` path). Not tried (needs more than the budget). Header/config.cpp left as today.
+- Next (iteration 177): SnowFall's loop polarity inverts with `for (int j = n; j > 0; j--)` (matches only WITH one
+  extra class definition): test the single-layout sound.h DeviceList (iteration 170) together with that loop form, so
+  sound_dtor.cpp can join sound.cpp honestly. LoadConfig: find why the original's middle append (local buf) loads p
+  first while the two literal appends load n first.
