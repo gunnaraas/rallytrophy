@@ -322,7 +322,7 @@ static inline void SetTouching(Wheel& w) { w.touching = 1; }
 // The damper mode and rate of one spring block (+0x2c, +0x30).
 static inline void SetSpringDamp(CarSpring* spring, int mode, float rate)
 {
-    spring->dampMode = mode;
+    spring->limitBits = mode;
     spring->dampRate = rate;
 }
 // The name string of a scene object (std::string::assign(const char*) expanded inline, _Grow out of line): the
@@ -448,10 +448,10 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     follower0.rest = 0.100000001f;
     follower0.lower = 0;
     follower0.upper = 0.5f;
-    unk1c74c[3] = 0;
-    unk1c74c[1] = 0;
-    unk1c74c[0] = 0;
-    unk1c74c[2] = 0;
+    damageZone1 = 0;
+    damageZone2 = 0;
+    damageBody = 0;
+    damageZone3 = 0;
     hoodCrash = 0;
     trunkCrash = 0;
     trunkMatrix.m[3] = 0;
@@ -736,7 +736,7 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
         for (i = 0; i < 4; i++) {
             ModelFilePart* t = tyre[i];
             SnapMesh* mesh = t->meshes.At(0);
-            float* sp = (float*)spring[i].unk0;
+            float* sp = spring[i].anchor;
             sp[0] = t->pivot[0];
             sp[1] = t->pivot[1];
             sp[2] = t->pivot[2];

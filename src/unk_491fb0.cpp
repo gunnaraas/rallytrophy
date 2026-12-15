@@ -6,6 +6,9 @@
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "model_triangle_cache.h"
+#include "unk_450ee0.h"
+#include "unk_44ea60.h"
+#include "unk_404100.h"
 #include "debug_log.h"
 #include <math.h>
 #include <string.h>
@@ -82,6 +85,13 @@ struct StageProgress {                 // DAT_0056b0c8 + 0x3680, 0x5e8 bytes eac
     BYTE unk4[0x5e8 - 4];
 };
 
+// 2026-12-15 (iteration 205): file-local view of the two GameView regions that are BYTE padding in the header
+// (GameView::unk2dd4 holds the StageProgress records at 0x3680; textures1/textures2/models are BYTE arrays).
+struct GameProgressView {
+    BYTE pad0[0x3680];
+    StageProgress stages[1];           // 0x3680
+};
+
 // FUNCTION: RALLYTROPHY 0x494c80
 void RaceSession::RecordStageProgress()
 {
@@ -92,7 +102,7 @@ void RaceSession::RecordStageProgress()
             if (stage > DAT_00501498[1]) {
                 DAT_00501498[1] = stage;
             }
-            int delta = progress - ((StageProgress*)((char*)DAT_0056b0c8 + 0x3680))[stage].best;
+            int delta = progress - ((GameProgressView*)DAT_0056b0c8)->stages[stage].best;
             if (delta > DAT_00501498[stage + 6]) {
                 DAT_00501498[stage + 6] = delta;
             }
@@ -1159,11 +1169,17 @@ public:
 extern int DAT_00565508, DAT_005654fc, DAT_00565500;
 extern float DAT_005012f8;
 void FUN_004701b0(void* a);            // cdecl
-class ObjB { public: void FUN_004042c0(); };
-class ObjC { public: void FUN_0044e650(); };
 class ObjA {
 public:
     void FUN_004ae1f0(RenderDevice* device);
+};
+struct GameCacheView {
+    BYTE pad0[0x1393e4];
+    LoadTask textures1;                // 0x1393e4: CarTextureCache
+    BYTE data1[0x1f];
+    LoadTask textures2;                // 0x139404: CarTextureCache
+    BYTE data2[0x1f];
+    ObjA models;                       // 0x139424: CarModelCache
 };
 
 // FUNCTION: RALLYTROPHY 0x492e40
@@ -1199,7 +1215,7 @@ int RaceSession::RunAttract(RaceMode* mode)
         title += GetText(0x1b);
         title += " ";
         int stageNumber = mode->unk2c;
-        _itoa(stageNumber - ((StageProgress*)((char*)DAT_0056b0c8 + 0x3680))[rally].best, number, 10);
+        _itoa(stageNumber - ((GameProgressView*)DAT_0056b0c8)->stages[rally].best, number, 10);
         title += number;
     }
     title += "\n";
@@ -1228,12 +1244,12 @@ int RaceSession::RunAttract(RaceMode* mode)
     mode->CreateStage((int)label, DAT_00501458);
     Stage* stage = mode->m_stage;
     m_stage = stage;
-    FUN_004701b0((char*)stage + 0x1c4);
+    FUN_004701b0(&stage->unk1c4);
     {
     LoadTask** tasks = (LoadTask**)block;
     tasks[0] = (LoadTask*)((char*)stage + 0xd4);
-    tasks[1] = (LoadTask*)((char*)DAT_0056b0c8 + 0x1393e4);
-    tasks[2] = (LoadTask*)((char*)DAT_0056b0c8 + 0x139404);
+    tasks[1] = &((GameCacheView*)DAT_0056b0c8)->textures1;
+    tasks[2] = &((GameCacheView*)DAT_0056b0c8)->textures2;
     int total = 0;
     for (int i = 0; i < 3; i++) {
         total += tasks[i]->Count();
@@ -1257,7 +1273,7 @@ int RaceSession::RunAttract(RaceMode* mode)
     delete label;
     CreateCountdown();
     mode->ReloadModels((int)DAT_0056b0ac);
-    ((ObjA*)((char*)DAT_0056b0c8 + 0x139424))->FUN_004ae1f0(DAT_0056b0ac);
+    ((GameCacheView*)DAT_0056b0c8)->models.FUN_004ae1f0(DAT_0056b0ac);
     if (DAT_0056b0b0) {
         for (int i = 0x20; i < 0x44; i++) {
             DAT_0056b0b0->LoadSpeech(i);
@@ -1337,7 +1353,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
         title += GetText(0x1b);
         title += " ";
         int stageNumber = mode->unk2c;
-        _itoa(stageNumber - ((StageProgress*)((char*)DAT_0056b0c8 + 0x3680))[rally].best, number, 10);
+        _itoa(stageNumber - ((GameProgressView*)DAT_0056b0c8)->stages[rally].best, number, 10);
         title += number;
     }
     title += "\n";
@@ -1368,13 +1384,13 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     Stage* stage = mode->m_stage;
     m_stage = stage;
     DEBUG_LOG("setup shadows");
-    FUN_004701b0((char*)stage + 0x1c4);
+    FUN_004701b0(&stage->unk1c4);
     DEBUG_LOG("upload textures");
     {
     LoadTask* tasks[8]; // fakematch: only 3 used; the original's shared tasks/name slot is 32 bytes
     tasks[0] = (LoadTask*)((char*)stage + 0xd4);
-    tasks[1] = (LoadTask*)((char*)DAT_0056b0c8 + 0x1393e4);
-    tasks[2] = (LoadTask*)((char*)DAT_0056b0c8 + 0x139404);
+    tasks[1] = &((GameCacheView*)DAT_0056b0c8)->textures1;
+    tasks[2] = &((GameCacheView*)DAT_0056b0c8)->textures2;
     int total = 0;
     for (int i = 0; i < 3; i++) {
         total += tasks[i]->Count();
@@ -1398,7 +1414,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     delete label;
     CreateCountdown();
     mode->ReloadModels((int)DAT_0056b0ac);
-    ((ObjA*)((char*)DAT_0056b0c8 + 0x139424))->FUN_004ae1f0(DAT_0056b0ac);
+    ((GameCacheView*)DAT_0056b0c8)->models.FUN_004ae1f0(DAT_0056b0ac);
     if (DAT_0056b0b0) {
         for (int i = 0x20; i < 0x44; i++) {
             DAT_0056b0b0->LoadSpeech(i);
@@ -1512,8 +1528,8 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
                 if (r > 0) {
                     mode->Slot10(1, 0);
                     if (DAT_00501472) {
-                        (*(ObjB**)((char*)DAT_0056b0c8 + 0x2dd0))->FUN_004042c0();
-                        (*(ObjC**)((char*)DAT_0056b0c8 + 0x2dcc))->FUN_0044e650();
+                        ((ReplayFiles*)DAT_0056b0c8->replayStore)->SaveChamp();
+                        ((SlotStore*)DAT_0056b0c8->save)->SaveStats();
                     }
                     mode->SubmitRecords(0);
                     mode->SubmitRally();

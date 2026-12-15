@@ -1652,6 +1652,16 @@ struct StageRecord {                   // DAT_0056b0c8 + 0x367c, 0x5e8 bytes eac
     int best;                          // +0x00 (the start time is read as the int at +0x04)
     BYTE unk4[0x5e8 - 4];
 };
+// 2026-12-15 (iteration 205): the +0x367c base is a second, one-int-earlier view of the per-stage record array that
+// StageRecordGameView (below) places at +0x3680. Both are BYTE padding in GameView (unk2dd4), so they stay file-local.
+struct StageRecordGameView {
+    BYTE unk0[0x3680];
+    StageRecord records[1];            // 0x3680
+};
+struct StageRecordBaseView {
+    BYTE unk0[0x367c];
+    StageRecord records[1];            // 0x367c
+};
 class MenuGame {                       // DAT_0056b0c8
 public:
     int ConfirmDialog(int a);           // confirmation dialog result (-1 = still open)
@@ -1705,8 +1715,8 @@ int RaceMode::PauseMenu(int reset, int noRestart)
         int time = unk2c;
         int best = DAT_0056b0c8->GetStageTable()->FUN_00443620(stage);
         if (DAT_00501458) {
-            best = ((StageRecord*)((char*)DAT_0056b0c8 + 0x367c))[stage].best;
-            time -= ((StageRecord*)((char*)DAT_0056b0c8 + 0x3680))[unk28].best;
+            best = ((StageRecordBaseView*)DAT_0056b0c8)->records[stage].best;
+            time -= ((StageRecordGameView*)DAT_0056b0c8)->records[unk28].best;
         }
         if (time == best) {
             atBest = 1;
@@ -1831,8 +1841,8 @@ int RaceMode::PauseMenu(int reset, int noRestart)
                         int time = unk2c;
                         int best = DAT_0056b0c8->GetStageTable()->FUN_00443620(stage);
                         if (DAT_00501458) {
-                            best = ((StageRecord*)((char*)DAT_0056b0c8 + 0x367c))[stage].best;
-                            time -= ((StageRecord*)((char*)DAT_0056b0c8 + 0x3680))[unk28].best;
+                            best = ((StageRecordBaseView*)DAT_0056b0c8)->records[stage].best;
+                            time -= ((StageRecordGameView*)DAT_0056b0c8)->records[unk28].best;
                         }
                         if (time == best) {
                             if (stage == DAT_0056b0c8->GetStageTable()->FUN_00443580()) {
@@ -1848,8 +1858,8 @@ int RaceMode::PauseMenu(int reset, int noRestart)
                         int time = unk2c;
                         int best = DAT_0056b0c8->GetStageTable()->FUN_00443620(stage);
                         if (DAT_00501458) {
-                            best = ((StageRecord*)((char*)DAT_0056b0c8 + 0x367c))[stage].best;
-                            time -= ((StageRecord*)((char*)DAT_0056b0c8 + 0x3680))[unk28].best;
+                            best = ((StageRecordBaseView*)DAT_0056b0c8)->records[stage].best;
+                            time -= ((StageRecordGameView*)DAT_0056b0c8)->records[unk28].best;
                         }
                         if (time == best) {
                             text.assign(GetText(0x17));
@@ -2207,10 +2217,7 @@ ReplayHeader DAT_00565390;
 // 2026-12-15 (iteration 200): the stage table member of the former StageTableGameView now lives in GameView (include/unk_481390.h,
 // read through GetStageTable()):
 //     StageTable stages;                 // 0x3aec
-struct StageRecordGameView {
-    BYTE unk0[0x3680];
-    StageRecord records[1];            // 0x3680
-};
+// (StageRecordGameView is defined with the other views near the top of the file, iteration 205.)
 #define STAGES (DAT_0056b0c8->GetStageTable())
 
 // A std::string whose append(const char*, n) the original calls out of line (0x403ba0) at every site.

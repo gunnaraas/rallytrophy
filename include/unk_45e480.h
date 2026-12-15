@@ -75,8 +75,10 @@ struct EmptyInts8 {
 struct CarStageRef {
     CarStageRef() {}
     ~CarStageRef() {}
-    BYTE unk0[0x14];
-    int stage;                         // 0x14: Car+0x14fc
+    float savedPos[3];                 // 0x00: copy of the body position (PhysicsStep restores it after a collision)
+    int unk14f4;                       // 0x0c: Car+0x14f4
+    int applied;                       // 0x10: Car+0x14f8, contacts already applied to the body
+    Stage* stage;                      // 0x14: Car+0x14fc
 };
 
 // A 12-byte record of the car (Car+0x1f24c, eight of them); Reset clears its first int.
@@ -334,18 +336,33 @@ template <>
 struct EmptyBlock<0x34> {
     EmptyBlock() {}
     ~EmptyBlock() {}
-    BYTE unk0[0xc];
+    float anchor[3];                   // 0x00: attachment point of the spring on the body
     float springConst;                 // 0x0c: frontConst/rearConst[setup[2]]
     float bump;                        // 0x10: frontBump/rearBump[setup[2]]
     float rebound;                     // 0x14: frontRebound/rearRebound[setup[2]]
     float rest;                        // 0x18: frontRest/rearRest[setup[2]]
     float suspMin;                     // 0x1c
     float suspMax;                     // 0x20
-    BYTE unk24[0x2c - 0x24];
-    int dampMode;                      // 0x2c: frontBumperLength/rearBumperLength bits
+    float compress;                    // 0x24: current compression (suspension length)
+    float vel;                         // 0x28: its rate of change
+    // 0x2c: the bump-stop length frontBumperLength/rearBumperLength. The constructor copies it as the int
+    // register bits (limitBits); the suspension code reads it as a float and compares the bits.
+    union {
+        float limit;
+        int limitBits;
+    };
     float dampRate;                    // 0x30: frontBumperConst/rearBumperConst
 };
 typedef EmptyBlock<0x34> CarSpring;
+
+// The 0x10-byte member at Car+0x1498 (the EmptyBlock<0x10> instantiation, as for CarSpring): the copy of the body's four
+// state ints (body+0x14c) that PhysicsStep restores after a collision.
+template <>
+struct EmptyBlock<0x10> {
+    EmptyBlock() {}
+    ~EmptyBlock() {}
+    int saved[4];                      // 0x00
+};
 
 class CarObject {
 public:
@@ -381,9 +398,21 @@ public:
     void SetSteeringPreset(int value);                                // 0x466610
     void FUN_0048e660();                                         // 0x48e660 (empty, folded)
     void RepairAll();                                         // 0x45a850
+    // Methods of the update/physics module (src/unk_45ad10.cpp, defined there as the Car methods of unk_481390.h).
+    // fakematch: 2026-12-15 (iteration 205): these four real declarations are the residue that keeps FUN_004a2440 0x4a2440 (winmain.cpp)
+    // exact after the iteration-205 members above (it needs +6..+12 symbols after them, see analysis/NOTES.md); a probe of unused typedefs found the residue.
+    // 2026-12-15 (iteration 205 residue fix): the four car-method declarations that stood here (UpdateSteering 0x45ad40,
+    // ApplySuspensionForces 0x45c400, SetupBrakes 0x45cb80, SetBrake 0x45da60) are withdrawn: they are defined as Car:: methods
+    // (src/unk_45ad10.cpp), not CarObject methods, so the declarations were phantoms.
+    // fakematch: 2026-12-15 (iteration 205 residue fix): FUN_004a2440 0x4a2440 (winmain.cpp, a declaration-count reactor) is exact only with +6..+12
+    // symbols after the iteration-205 members; the residue is +10 real members: car.ini locations (interiorLoc..coDriverLoc 0xff4..0x1030,
+    // damageSpeedMin/Max 0x1080) and dashboard overlay values (0x1ed8..0x1f08), named from the CarIniView of src/unk_45e480.cpp.
 
     int setup[5];                      // 0x00: CarSetup values (default 2; +0x8 = 2 set by the ctor)
-    BYTE unk14[0x24 - 0x14];
+    float brakeFrontShare;             // 0x14: share of the brake torque on the front axle (selected from brakeBalance)
+    float lockLeft;                    // 0x18: steering lock of the left wheel
+    float lockRight;                   // 0x1c: steering lock of the right wheel
+    ViewManager* camera;               // 0x20: the car's camera
     PolyObject* body;                  // 0x24: CarBody (new 0x284, ctor 0x41bab0)
     Wheel wheel[4];                    // 0x28: state 0x00 (vector ctor 0x4c11f4, dtor callback 0x46c420), stride 0x330
     CarSpring spring[4];               // 0xce8: state 0x01, per-wheel geometry (Car+0xd00 + n*0x34)
@@ -395,13 +424,24 @@ public:
     CarList<MaterialSprite*> materials2;  // 0xfc0: state 0x04
     CarList<MaterialSprite*> materials3;  // 0xfd4: state 0x05 (copies made by the constructor's last loop)
     Vec3 unkfe8;                       // 0xfe8: state 0x06 (first car.ini field, LoadCarIni writes 0xfe8..0x1430)
-    BYTE unkff4[0x1030 - 0xff4];
+    RawVec3 interiorLoc;               // 0xff4: car.ini interior camera location (CarIniView, unk_45e480.cpp)
+    RawVec3 bumperLoc;                 // 0x1000
+    RawVec3 hoodLoc;                   // 0x100c
+    RawVec3 driverLoc;                 // 0x1018
+    RawVec3 coDriverLoc;               // 0x1024
     BYTE driverType;                   // 0x1030: digit of the driver model data/drivers/driver<N>/
     BYTE unk1031[3];
     float bodyParam;                   // 0x1034: second argument of the CarBody constructor
     RawVec3 bodyVecA;                  // 0x1038
     RawVec3 bodyVecB;                  // 0x1044
-    BYTE unk1050[0x1088 - 0x1050];
+    RawVec3 aero;                      // 0x1050: per body axis drag coefficients
+    RawVec3 downPoint;                 // 0x105c: application point of the downforce
+    float stepA;                       // 0x1068
+    float stepB;                       // 0x106c
+    RawVec3 dragPoint;                 // 0x1070: application point of the drag
+    float dragScale;                   // 0x107c
+    float damageSpeedMin;              // 0x1080: car.ini damage speed range (CarIniView damageSpeedRange)
+    float damageSpeedMax;              // 0x1084
     float alphaA;                      // 0x1088
     float alphaB;                      // 0x108c
     RawVec3 shadowPos;                 // 0x1090
@@ -477,17 +517,18 @@ public:
     RawVec3 wiper2Pivot;                  // 0x1328
     int skipInput;                        // 0x1334
     float throttle;                    // 0x1338: cleared by ResetControls
-    int brake;                         // 0x133c: cleared by ResetControls
+    float brake;                       // 0x133c: cleared by ResetControls
     float handbrake;                   // 0x1340: cleared by ResetControls
-    int steerDigital;                  // 0x1344: cleared by ResetControls
-    BYTE unk1348[0x134c - 0x1348];
-    int steerAnalog;                   // 0x134c: cleared by ResetControls
+    float steerDigital;                // 0x1344: cleared by ResetControls
+    float steerPeak;                   // 0x1348
+    float steerAnalog;                   // 0x134c: cleared by ResetControls
     BYTE analog;                       // 0x1350: cleared by the constructor
     BYTE unk1351[0x1354 - 0x1351];
-    int steerHist[8];                  // 0x1354: cleared by Reset
+    float steerHist[8];                  // 0x1354: cleared by Reset
     int steerIndex;                    // 0x1374: cleared by Reset
     int steerCount;                    // 0x1378: cleared by Reset
-    BYTE unk137c[0x1384 - 0x137c];
+    float dt;                          // 0x137c: step length (s)
+    float invDt;                       // 0x1380: 1 / dt
     Vec3 ctrl0;                        // 0x1384: states 0x07..0x12 (twelve separate Vec3 members)
     Vec3 ctrl1;                        // 0x1390
     Vec3 ctrl2;                        // 0x139c
@@ -500,7 +541,10 @@ public:
     Vec3 ctrl9;                        // 0x13f0
     Vec3 ctrl10;                       // 0x13fc
     Vec3 ctrl11;                       // 0x1408
-    BYTE unk1414[0x142c - 0x1414];
+    float timer[3];                    // 0x1414
+    int unk1420;                       // 0x1420: cleared by PlaceAt
+    int unk1424;                       // 0x1424
+    int unk1428;                       // 0x1428
     int airborne;                      // 0x142c: cleared by ResetControls
     CarTrace vec1430;                  // 0x1430: state 0x13 (reserve(0x400) by the ctor); +0x1460 = 0x11
     CarTrace vec1464;                  // 0x1464: state 0x14 (reserve(0x400)); +0x1494 = 0x11
@@ -511,7 +555,7 @@ public:
     RawMatrix tyreSurface[30];         // 0x1680: state 0x19 (30 surfaces)
     BYTE unk1e00[4];
     Vec3 hitNormal[4];                 // 0x1e04: state 0x1a
-    BYTE unk1e34[0x1e44 - 0x1e34];
+    float lastLoad[4];                 // 0x1e34: spring load of each wheel in the last step
     int wheelSurface[4];               // 0x1e44
     Vec3 hitPoint[4];                  // 0x1e54: state 0x1b
     Vec3 hitDepth[4];                  // 0x1e84: state 0x1c
@@ -523,7 +567,12 @@ public:
     int metersKmh;                     // 0x1ec8
     int metersMph;                     // 0x1ecc
     EmptyBlock<8> dashPos;             // 0x1ed0: state 0x1d (dashboard position x, y)
-    BYTE unk1ed8[0x1f18 - 0x1ed8];
+    float overlayRpmLocation[2];       // 0x1ed8: car.ini dashboard overlay (CarIniView, unk_45e480.cpp)
+    float overlaySpeedLocation[2];     // 0x1ee0
+    float overlayGearLocation[2];      // 0x1ee8
+    RawVec3 overlayRpmSize;            // 0x1ef0
+    RawVec3 overlaySpeedSize;          // 0x1efc
+    BYTE unk1f08[0x1f18 - 0x1f08];
     PolyObject* shadow;                // 0x1f18: ShadowCaster (new 0x178, ctor 0x4ba5a0)
     ModelObject* shadowTyre[4];        // 0x1f1c
     ModelObject* obj1f2c;              // 0x1f2c
@@ -567,7 +616,10 @@ public:
     OwnedSet* set208c;                 // 0x208c
     OwnedSet* set2090;                 // 0x2090
     OwnedSet* set2094;                 // 0x2094
-    BYTE unk2098[0x20a8 - 0x2098];
+    float mix0;                        // 0x2098: 0.5 after PlaceAt
+    float mix1;                        // 0x209c
+    int unk20a0;                       // 0x20a0
+    int unk20a4;                       // 0x20a4
     int noise;                         // 0x20a8
     Vec3 vec20ac;                      // 0x20ac: states 0x26..0x2a
     Vec3 vec20b8;                      // 0x20b8
@@ -635,26 +687,36 @@ public:
     int hitB;                          // 0x1c734
     BYTE unk1c738[4];
     int wheelDamage[4];                // 0x1c73c: cleared by the constructor (loop)
-    int unk1c74c[4];                   // 0x1c74c
+    float damageBody;                  // 0x1c74c
+    float damageZone2;                 // 0x1c750
+    float damageZone3;                 // 0x1c754
+    float damageZone1;                 // 0x1c758
     CarSnapshot snapshot[3];           // 0x1c75c: state 0x47
     BYTE unk1c900[0x1c908 - 0x1c900];
     int messageId;                     // 0x1c908
     int messageTime;                   // 0x1c90c
-    BYTE unk1c910[4];
+    float maxStrength;                 // 0x1c910: strongest contact of the step
     EmptyBlock<0x28> contacts[0x100];  // 0x1c914: state 0x48 (256 x 0x28 replay records)
     int contactCount;                  // 0x1f114: cleared by Reset
-    BYTE unk1f118[0x1f120 - 0x1f118];
+    int unk1f118;                      // 0x1f118
+    int unk1f11c;                      // 0x1f11c
     int checkpoint;                    // 0x1f120: cleared by Reset
-    BYTE unk1f124[0x1f13c - 0x1f124];
+    int ring[4];                       // 0x1f124
+    int ringIndex;                     // 0x1f134
+    int ringMonotonic;                 // 0x1f138
     int speedSq;                       // 0x1f13c: cleared by Reset
     BYTE unk1f140[0x1f144 - 0x1f140];
     int passed;                        // 0x1f144: cleared by Reset
     int raceTime;                      // 0x1f148: cleared by Reset
-    BYTE unk1f14c[0x1f158 - 0x1f14c];
+    int dtMs;                          // 0x1f14c
+    float dtSec;                       // 0x1f150
+    int prevClock;                     // 0x1f154
     BYTE tracks;                       // 0x1f158: cleared by the constructor
-    BYTE unk1f159[0x1f160 - 0x1f159];
+    BYTE unk1f159[0x1f15c - 0x1f159];
+    int unk1f15c;                      // 0x1f15c
     CarEventQueue queue;               // 0x1f160: state 0x49 (dtor 0x4649f0)
-    BYTE unk1f208[0x1f24c - 0x1f208];
+    int ring16[16];                    // 0x1f208: cleared by PlaceAt
+    int unk1f248;                      // 0x1f248
     CarSlot12 crashSlot[8];            // 0x1f24c: first int cleared by Reset
     int crashHead;                     // 0x1f2ac: cleared by Reset
     int unk1f2b0[9];                   // 0x1f2b0: cleared by Reset
@@ -725,7 +787,7 @@ typedef char CarObject_frontBump_check[CAROBJECT_OFFSET(frontBump) == 0x11b8 && 
 typedef char CarObject_ffOffset_check[CAROBJECT_OFFSET(ffCenteringOffset) == 0x12b8 && CAROBJECT_OFFSET(wiper2Pivot) == 0x1328 ? 1 : -1];
 typedef char CarObject_skipInput_check[CAROBJECT_OFFSET(skipInput) == 0x1334 && CAROBJECT_OFFSET(throttle) == 0x1338 ? 1 : -1];
 typedef char CarObject_tractionMask_check[CAROBJECT_OFFSET(tractionMask) == 0x1ec4 && CAROBJECT_OFFSET(metersMph) == 0x1ecc ? 1 : -1];
-typedef char CarObject_unk1c73c_check[CAROBJECT_OFFSET(wheelDamage) == 0x1c73c && CAROBJECT_OFFSET(unk1c74c) == 0x1c74c ? 1 : -1];
+typedef char CarObject_unk1c73c_check[CAROBJECT_OFFSET(wheelDamage) == 0x1c73c && CAROBJECT_OFFSET(damageBody) == 0x1c74c ? 1 : -1];
 typedef char CarObject_unk2074_check[CAROBJECT_OFFSET(colourA) == 0x2074 && CAROBJECT_OFFSET(noise) == 0x20a8 && CAROBJECT_OFFSET(driver) == 0x2048 ? 1 : -1];
 typedef char CarObject_unk1f158_check[CAROBJECT_OFFSET(tracks) == 0x1f158 && CAROBJECT_OFFSET(rainy) == 0x1ffc && CAROBJECT_OFFSET(unk200c) == 0x200c ? 1 : -1];
 typedef char CarObject_stage_check[CAROBJECT_OFFSET(blk14e8) + 0x14 == 0x14fc && CAROBJECT_OFFSET(cockpit) == 0x1eb4 ? 1 : -1];
