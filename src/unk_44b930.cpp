@@ -3,6 +3,7 @@
 // Work groups: FA-1 (lifecycle, Setup, Run, BuildRects, RefreshRecords, Draw: prefix FA1_), FA-2 (Frame),
 // FA-3 (DrawField).
 #include <string>
+#include <stddef.h>
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
@@ -54,7 +55,14 @@ struct FA2_Point {
     ~FA2_Point() {}
     float x, y;
 };
-#define FA2_STORE (*(ReplayStore**)((BYTE*)m_game + 0x2dd0))
+// File-local view of the Game object: the replay store at +0x2dd0 (Game::replayStore in unk_4303e0.h is an untyped
+// GameReplays).
+struct ReplayMenuGameView {
+    BYTE unk0[0x2dd0];
+    ReplayStore* store;                // 0x2dd0
+};
+typedef char AssertReplayMenuGameStore[offsetof(ReplayMenuGameView, store) == 0x2dd0 ? 1 : -1];
+#define FA2_STORE (((ReplayMenuGameView*)m_game)->store)
 
 
 // ---- Group FA-3: DrawField ----
@@ -424,7 +432,7 @@ void ReplayMenu::DrawField(int k)
 void ReplayMenu::RefreshRecords()
 {
     for (int i = 0; i < 8; i++) {
-        (*(ReplayStore**)((BYTE*)m_game + 0x2dd0))->Load(i, &records[i]);
+        FA2_STORE->Load(i, &records[i]);
     }
 }
 

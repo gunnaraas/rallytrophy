@@ -731,7 +731,7 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     }
     BodyObject* bo = new BodyObject(bodyPart, bodyParam, &bodyVecA, &bodyVecB);
     body = bo;
-    ((ObjectName*)((BYTE*)bo + 0x114))->Assign("Rigidbody of the car");
+    ((ObjectName*)&((SceneNode*)bo)->name)->Assign("Rigidbody of the car");
     {
         for (i = 0; i < 4; i++) {
             ModelFilePart* t = tyre[i];
@@ -1024,7 +1024,7 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
             lightBrake[0].unk10 = *(int*)ms;
             GlowObject* go = new GlowObject(body, ms, DAT_004e1c38);
             glow[0] = (ModelObject*)go;
-            ((CarString*)((BYTE*)go + 0x114))->AssignInline("rearlights left");
+            ((CarString*)&((SceneNode*)go)->name)->AssignInline("rearlights left");
             ***(int***)((BYTE*)((NamedObject*)go)->meshes.At(0) + 0x34) = (int)sprite1be90;
             ((EffectView*)go)->SetParent(body);
         } else if (!strcmp(m->Name(), "#E1 rearlight_right")) {
@@ -2344,6 +2344,8 @@ struct CarLightPart {
     void SetParent(void* parent);      // 0x4b2b30
     BYTE unk0[0x14];
     BYTE name[1];                      // 0x14: mesh name
+    BYTE unk15[0x130 - 0x15];
+    float intensity;                   // 0x130
 };
 struct CarLightRec {
     CarLightPart* light;               // 0x00: the CarLight (flag byte at +0xc, intensity float at +0x130)
@@ -2369,13 +2371,13 @@ void Car::SetLightIntensity(float level)
 {
     CarLightsView* v = (CarLightsView*)this;
     for (int i = 0; i < 3; i++) {
-        if (v->rec[i].light) *(float*)((BYTE*)v->rec[i].light + 0x130) = level;
-        if (v->rec[i + 3].light) *(float*)((BYTE*)v->rec[i + 3].light + 0x130) = level;
+        if (v->rec[i].light) v->rec[i].light->intensity = level;
+        if (v->rec[i + 3].light) v->rec[i + 3].light->intensity = level;
     }
     for (int j = 0; j < 2; j++) {
-        if (v->rec[j + 6].light) *(float*)((BYTE*)v->rec[j + 6].light + 0x130) = level;
-        if (v->rec[j + 8].light) *(float*)((BYTE*)v->rec[j + 8].light + 0x130) = level;
-        if (v->rec[j + 10].light) *(float*)((BYTE*)v->rec[j + 10].light + 0x130) = level;
+        if (v->rec[j + 6].light) v->rec[j + 6].light->intensity = level;
+        if (v->rec[j + 8].light) v->rec[j + 8].light->intensity = level;
+        if (v->rec[j + 10].light) v->rec[j + 10].light->intensity = level;
     }
 }
 

@@ -346,15 +346,14 @@ ParallelShadow::ParallelShadow()
     mesh->vertices = new EffectVertex[0x400];
     mesh->indices = new WORD[0xc00];
     EffectVertex* v = mesh->vertices;
-    int offset;
-    for (offset = 0; offset < 0xb000; offset += 0x2c) {
-        *(int*)(offset + (BYTE*)v + 0x18) = -1;
-        *(int*)(offset + (BYTE*)v + 0x24) = 0;
-        *(int*)(offset + (BYTE*)mesh->vertices + 0x28) = 0;
+    for (int k = 0; k < 0x400; k++) {
+        v[k].color = (DWORD)-1;
+        v[k].u2 = 0.0f;
+        mesh->vertices[k].v2 = 0.0f;
         v = mesh->vertices;
-        *(int*)(offset + (BYTE*)v + 0x0c) = 0;
-        *(int*)(offset + (BYTE*)v + 0x10) = 0;
-        *(int*)(offset + (BYTE*)v + 0x14) = 0;
+        v[k].normal.x = 0.0f;
+        v[k].normal.y = 0.0f;
+        v[k].normal.z = 0.0f;
     }
     for (int i = 0; i < 4; ++i)
         casters[i] = 0;

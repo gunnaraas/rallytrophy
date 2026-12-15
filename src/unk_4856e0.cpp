@@ -2200,7 +2200,17 @@ ReplayHeader DAT_00565370;
 ReplayHeader DAT_00565390;
 
 #define RECORDS (&DAT_0056b0c8->records)
-#define STAGES ((StageTable*)((BYTE*)DAT_0056b0c8 + 0x3aec))
+// File-local views of the Game singleton (DAT_0056b0c8): the stage table at +0x3aec (Game::trackSelect) and the
+// per-stage record array at +0x3680 (the +0x367c base used elsewhere is the same array minus one int).
+struct StageTableGameView {
+    BYTE unk0[0x3aec];
+    StageTable stages;                 // 0x3aec
+};
+struct StageRecordGameView {
+    BYTE unk0[0x3680];
+    StageRecord records[1];            // 0x3680
+};
+#define STAGES (&((StageTableGameView*)DAT_0056b0c8)->stages)
 
 // A std::string whose append(const char*, n) the original calls out of line (0x403ba0) at every site.
 typedef std::string StdString;
@@ -2701,7 +2711,7 @@ draw:
     title.Append(" ", strlen(" "));
     int shown;
     if (DAT_00501458) {
-        shown = stageCount - ((StageRecord*)((BYTE*)DAT_0056b0c8 + 0x3680))[stageIndex].best;
+        shown = stageCount - ((StageRecordGameView*)DAT_0056b0c8)->records[stageIndex].best;
     } else {
         shown = stageCount;
     }

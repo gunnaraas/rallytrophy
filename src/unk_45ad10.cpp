@@ -280,7 +280,13 @@ struct W4_CarView {
     int slot;                          // 0x1ec0
     BYTE unk1ec4[0x1f18 - 0x1ec4];
     W4_Shadow* shadow;                 // 0x1f18
-    BYTE unk1f1c[0x1bca8 - 0x1f1c];
+    BYTE unk1f1c[0x2100 - 0x1f1c];
+    WheelSpray spray;                  // 0x2100
+    CarEmitterB smokeB;                // 0x222c
+    CarParticles dust;                 // 0x2358
+    CarEmitterC debris;                // 0x2488
+    ExhaustSmoke exhaust;              // 0x25e8
+    BYTE unk2714[0x1bca8 - 0x2714];
     int unk1bca8;                      // 0x1bca8
     BYTE unk1bcac[0x1becc - 0x1bcac];
     W4_Player* player;                 // 0x1becc
@@ -313,6 +319,9 @@ struct W4_CarView {
     int prevClock;                     // 0x1f154
     BYTE noVisual;                     // 0x1f158
 };
+
+// Stage+0xa00 as a float (rally length used for the stage distance); include/unk_481390.h's Stage does not declare it.
+struct W4_StageLength { BYTE pad[0xa00]; float length; };
 
 extern int DAT_0050145c;
 
@@ -1171,11 +1180,11 @@ void Car::EndFrame()
     if (!v->noVisual) {
         if (v->camera)
             v->camera->Tick(dtSec);
-        ((WheelSpray*)((BYTE*)this + 0x2100))->Update(dtSec);
-        ((CarEmitterB*)((BYTE*)this + 0x222c))->Update(dtSec);
-        ((CarParticles*)((BYTE*)this + 0x2358))->Update(dtSec);
-        ((CarEmitterC*)((BYTE*)this + 0x2488))->Update(dtSec);
-        ((ExhaustSmoke*)((BYTE*)this + 0x25e8))->Update(dtSec);
+        v->spray.Update(dtSec);
+        v->smokeB.Update(dtSec);
+        v->dust.Update(dtSec);
+        v->debris.Update(dtSec);
+        v->exhaust.Update(dtSec);
         if (v->unk1bca8 == 0) {
             v->timer141c = 0.02f;
             if (v->damaged == 0)
@@ -1196,7 +1205,7 @@ void Car::EndFrame()
             *(volatile float*)&d.z = dz;
             if (d.x * d.x + d.y * d.y + dz * dz < 100.0f) {
                 v->stageSlice = cp->index;
-                v->stageDistance = *(float*)((BYTE*)stage + 0xa00) - cp->distance;
+                v->stageDistance = ((W4_StageLength*)stage)->length - cp->distance;
             }
         }
         if (v->player->local && v->replayMode != 2) {
@@ -1847,7 +1856,7 @@ void Car::PlaceAt(StartPosition* start, void* world)
         v->wheel[i].Reset();
 
     ScenePoint pos = *(ScenePoint*)start;
-    pos += *(ScenePoint*)((BYTE*)world + 0x10);
+    pos += *(ScenePoint*)&((SceneTransform*)world)->m[4];
     memcpy(&body->right, world, 64);
     body->pos.x = pos.x;
     body->pos.y = pos.y;
@@ -1858,7 +1867,7 @@ void Car::PlaceAt(StartPosition* start, void* world)
     W7_Sphere sphere;
     ScenePoint top(pos);
     ScenePoint bottom(pos);
-    bottom -= *(ScenePoint*)((BYTE*)world + 0x10) * W7_kRay;
+    bottom -= *(ScenePoint*)&((SceneTransform*)world)->m[4] * W7_kRay;
     sphere.center = (bottom + top) * 0.5f;
     float r = (float)sqrt((sphere.center - top).SquaredLength()) + body->margin;
     sphere.radius = r;

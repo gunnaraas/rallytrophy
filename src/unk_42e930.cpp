@@ -2,6 +2,7 @@
 // Map: analysis/range-4266c0.md module 5; class in include/unk_42e930.h.
 // Work groups: H5a (lifecycle, Setup, Run, module end: prefix H5a_), and the others.
 #include <string>
+#include <stddef.h>
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
@@ -36,7 +37,13 @@ struct H5b_WarpPoint {
     ~H5b_WarpPoint() {}
     float x, y;
 };
-#define H5B_SAVE (*(SaveGame**)((BYTE*)m_game + 0x2dcc))
+// File-local view of the Game object: the save object at +0x2dcc (Game::save in unk_4303e0.h is an untyped GameSave).
+struct SaveMenuGameView {
+    BYTE unk0[0x2dcc];
+    SaveGame* save;                    // 0x2dcc
+};
+typedef char AssertSaveMenuGameSave[offsetof(SaveMenuGameView, save) == 0x2dcc ? 1 : -1];
+#define H5B_SAVE (((SaveMenuGameView*)m_game)->save)
 
 
 // ---- from group draft H5c ----
@@ -342,7 +349,7 @@ void GameScreen24FC::BuildRects()
 // History: analysis/history/unk_42e930.md
 void GameScreen24FC::DrawField(int k)
 {
-    TextRenderer* text = *(TextRenderer**)((BYTE*)m_game + 0x1390bc);
+    TextRenderer* text = m_game->rankText;
     std::string left;
     std::string right;
     Color color(DAT_00508c04);

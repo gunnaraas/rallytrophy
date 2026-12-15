@@ -335,7 +335,7 @@ CarBody::CarBody(const CarBody* proto, float m, const DWORD* s, const DWORD* u)
     inertia.m[11] = 0; inertia.m[9] = 0; inertia.m[8] = 0;
     inertia.m[14] = 0; inertia.m[13] = 0; inertia.m[12] = 0;
     inertia.m[0] = inertia.m[5] = inertia.m[10] = inertia.m[15] = 1.0f;
-    FUN_0041bed0();
+    UpdateInertia();
     elems = new BodyElem[0x100];
     d24c = 0;
     d240.x = 0;
@@ -379,7 +379,7 @@ void CarBody::Reset()
 }
 
 // FUNCTION: RALLYTROPHY 0x41bed0
-void CarBody::FUN_0041bed0()
+void CarBody::UpdateInertia()
 {
     // inertia = rot with rows scaled by the inverse scale, then multiplied by the rotation transpose
     inertia = rot;

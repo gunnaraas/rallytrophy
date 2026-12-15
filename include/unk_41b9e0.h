@@ -89,7 +89,7 @@ public:
     CarBody(const CarBody* proto, float mass, const DWORD* scaleIn, const DWORD* upIn); // 0x41bab0
     virtual ~CarBody();                 // 0x41bd70
     void SetScale(DV3 s);               // 0x420490 (ScaleBody::SetScale(x, y, z); the caller passes a copy)
-    void FUN_0041bed0();                // 0x41bed0: inertia matrices from rotation and scale
+    void UpdateInertia();                // 0x41bed0: inertia matrices from rotation and scale
     void FUN_0041c540();                // 0x41c540
     void Reset();                       // 0x41be00
     void Integrate();                   // 0x41c010

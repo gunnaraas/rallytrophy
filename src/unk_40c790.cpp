@@ -289,6 +289,8 @@ struct StNodeKind : SceneNode {
     int param130;   // +0x130: light colour (type 2); set to 1 on parts whose name starts with "z" (type 3)
 };
 
+struct StModelNode : SceneNode { StMeshList meshes; };   // model-file object: mesh list at +0x124 (SceneNode ends there)
+
 static inline const char* NameOf(void* p)    // object name (std::string at +0x114), "" when empty
 {
     const char* s = ((SceneNode*)p)->name.ptr;
@@ -681,7 +683,7 @@ Stage::Stage(int a, int b, int c, int d)
             if (((SceneNode*)p)->type == 1) {
                 ((StSceneObj*)p)->Place(Live(scene).placement);
                 if ((((SceneNode*)p)->flags & 0x80) != 0) {
-                    StMeshMats* mesh = (StMeshMats*)((StMeshList*)((BYTE*)p + 0x124))->At(0);
+                    StMeshMats* mesh = (StMeshMats*)((StModelNode*)p)->meshes.At(0);
                     for (unsigned int k = 0; k < mesh->mats.size(); k++) {
                         Sprite* e = (Sprite*)*mesh->mats[k];
                         Bits(e->unk40[0]) = 0x3e800000;   // 0.25f, copied as an int
@@ -739,25 +741,25 @@ Stage::Stage(int a, int b, int c, int d)
             }
             if (_strnicmp(NameOf(p), "sign_", 5) == 0) {
                 StSign* s = new StSign;
-                *(ScenePoint*)s->pos = *(ScenePoint*)((BYTE*)p + 0x14);
-                memcpy(s->mat, (BYTE*)p + 0x20, 0x40);
+                *(ScenePoint*)s->pos = ((SceneNode*)p)->position;
+                memcpy(s->mat, &((SceneNode*)p)->local, 0x40);
                 StF3 ext; ext.v[0] = 250.0f; ext.v[1] = 200.0f; ext.v[2] = 250.0f;
-                StMix c((int*)((BYTE*)p + 0xb8));
+                StMix c((int*)&((SceneNode*)p)->boundsA.c);
                 c.b = ((SceneNode*)p)->boundsA.a.y * DAT_004e13c4 + ((SceneNode*)p)->boundsA.b.y * DAT_004e1390;
-                s->body = new StBody(p, 150.0f, ext.v, (float*)((BYTE*)p + 0xb8));
+                s->body = new StBody(p, 150.0f, ext.v, (float*)&((SceneNode*)p)->boundsA.c);
                 s->body->SetCollision2(p);
-                *(ScenePoint*)s->body->pos = *(ScenePoint*)((BYTE*)p + 0x14);
+                *(ScenePoint*)s->body->pos = ((SceneNode*)p)->position;
                 s->f4c = 1.45f;
                 s->Sync();
                 VECT(StSignVec, this, signs).PushBack(s);
             } else if (_strnicmp(NameOf(p), "checkpoint", 10) == 0) {
                 StSign* s = new StSign;
-                *(ScenePoint*)s->pos = *(ScenePoint*)((BYTE*)p + 0x14);
-                memcpy(s->mat, (BYTE*)p + 0x20, 0x40);
+                *(ScenePoint*)s->pos = ((SceneNode*)p)->position;
+                memcpy(s->mat, &((SceneNode*)p)->local, 0x40);
                 StF3 ext; ext.v[0] = 100.0f; ext.v[1] = 100.0f; ext.v[2] = 100.0f;
-                s->body = new StBody(p, 25.0f, ext.v, (float*)((BYTE*)p + 0xb8));
+                s->body = new StBody(p, 25.0f, ext.v, (float*)&((SceneNode*)p)->boundsA.c);
                 s->body->SetCollision3(p);
-                *(ScenePoint*)s->body->pos = *(ScenePoint*)((BYTE*)p + 0x14);
+                *(ScenePoint*)s->body->pos = ((SceneNode*)p)->position;
                 s->f4c = 1.45f;
                 s->Sync();
                 VECT(StSignVec, this, signs).PushBack(s);
@@ -802,7 +804,7 @@ Stage::Stage(int a, int b, int c, int d)
     for (n = 0; n < VEC(blockObjs).size(); n++) {
         StGridEntry* e = new StGridEntry(VEC(blockObjs)[n]);
         VECT(StEntryVec, this, gridEntries).PushBack(e);
-        StCell* cell = (StCell*)RAW->Cell((float*)((BYTE*)e->d[1] + 0xb8));
+        StCell* cell = (StCell*)RAW->Cell((float*)&((SceneNode*)e->d[1])->boundsA.c);
         cell->entries.PushBack(e);
     }
 
@@ -828,7 +830,7 @@ Stage::Stage(int a, int b, int c, int d)
         ((StColModel*)m)->Update();
         ((StColModel*)m)->tree->Build(0x10);
         VEC(colModels).PushBack(m);
-        StCell* cell = (StCell*)RAW->Cell((float*)((BYTE*)o + 0xb8));
+        StCell* cell = (StCell*)RAW->Cell((float*)&((SceneNode*)o)->boundsA.c);
         cell->colModels.PushBack(m);
         if (o)
             delete (StVirt*)o;
@@ -838,7 +840,7 @@ Stage::Stage(int a, int b, int c, int d)
     for (i = 0; i < (int)mf3.v28.size(); i++) {
         void* p = mf3.v28[i];
         if (((SceneNode*)p)->type == 1) {
-            StMeshMats* mesh = (StMeshMats*)((StMeshList*)((BYTE*)p + 0x124))->At(0);
+            StMeshMats* mesh = (StMeshMats*)((StModelNode*)p)->meshes.At(0);
             if (mesh->vertCount == 0) {
                 StageLog("FATAL ERROR: collision mesh %s has no vertices.", NameOf(p));
                 throw StLogicError(StMsg("collision mesh %s has no vertices", NameOf(p)));
@@ -853,7 +855,7 @@ Stage::Stage(int a, int b, int c, int d)
             m->tree->Build(0x10);
             if (((StColTreeStats*)m->tree)->unk24 == 0)
                 StageLog("ERROR: collision mesh %s has degenerate triangles.", NameOf(p));
-            StCell* cell = (StCell*)RAW->Cell((float*)((BYTE*)p + 0xb8));
+            StCell* cell = (StCell*)RAW->Cell((float*)&((SceneNode*)p)->boundsA.c);
             cell->colModels.PushBack(m);
             VEC(colModels).PushBack(m);
         }

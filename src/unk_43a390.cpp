@@ -515,7 +515,7 @@ void Screen1378::Layout()
 void Screen1378::Slot3(int noPresent)
 {
     MenuGame* game = m_game;
-    TextRenderer* big = *(TextRenderer**)((BYTE*)game + 0x1390bc);
+    TextRenderer* big = game->rankText;
     TextRenderer* text = game->text;
     float sx = DAT_0056aea8;
     big->scaleX = sx;

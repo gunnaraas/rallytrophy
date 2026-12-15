@@ -13,6 +13,12 @@
 #include <vector>
 #include "unk_44ea60.h"
 
+// File-local view of the Game singleton: the slot screen embedded at +0x2008 (Game::slots in unk_4303e0.h).
+struct ServiceGameView {
+    BYTE unk0[0x2008];
+    SlotMenu slots;                    // 0x2008
+};
+
 // ---- Group SM-A ----
 // The repairtimes.ini key table (12 integer keys).
 ConfigKey SMA_Keys[12] = {
@@ -833,7 +839,7 @@ int ServiceMenu::Frame()
             if (mode == 0) {
                 switch (m_selected) {
                 case 3:
-                    ((SlotMenu*)((BYTE*)m_game + 0x2008))->Run(m_game);
+                    ((ServiceGameView*)m_game)->slots.Run(m_game);
                     DAT_0056b0bc->ClearKeys();
                     continue;
                 case 4:
@@ -1073,7 +1079,7 @@ void ServiceMenu::DrawInfo()
         x = DAT_0056aea8 * 999.0f - text->GetWidth(GetText(0xf9), 0);
         text->Print(DAT_0056b0ac, x, y, GetText(0xf9), 0, 1.0f, 1.0f);
         y = DAT_0056aeac * 200.0f;
-        text = *(TextRenderer**)((BYTE*)m_game + 0x1390bc);
+        text = m_game->rankText;
         x = DAT_0056aea8 * 601.0f;
         text->color = 0xff000000;
         text->Print(DAT_0056b0ac, x, y, GetText(0x72), 0, 1.0f, 1.0f);

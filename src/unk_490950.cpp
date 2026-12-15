@@ -12,6 +12,14 @@ extern char DAT_004ff5d0[];            // "Track1Rate1" (digits patched)
 extern int DAT_00501460;
 extern int DAT_0050132c;
 
+// File-local view of the Game singleton (DAT_0056b0c8): the two shared car texture caches (Game::textures1 / textures2
+// in unk_4303e0.h, 0x20 bytes each) that Car's constructor takes as its set-up block.
+struct RaceGameView {
+    BYTE unk0[0x1393e4];
+    BYTE textures1[0x20];              // 0x1393e4: local player's cache
+    BYTE textures2[0x20];              // 0x139404: shared cache
+};
+
 // FUNCTION: RALLYTROPHY 0x490950
 // Stores in the order time, 173c, 1738, b88, b8c, 1724 with unkba0 = 0 AFTER them (as the 1.00 inlined ctors).
 // History: analysis/history/unk_490950.md
@@ -242,13 +250,13 @@ void Player::CreateCar()
     BYTE* setup;
     if (isLocal) {
         index = DAT_00501424;
-        setup = (BYTE*)DAT_0056b0c8 + 0x1393e4;
+        setup = ((RaceGameView*)DAT_0056b0c8)->textures1;
         mode = 1;
     } else {
         index = DAT_00501420;
         if (b > DAT_004ff5dc[index]) b = DAT_004ff5dc[index];
         if (a > DAT_004ff5f0[index]) a = DAT_004ff5f0[index];
-        setup = (BYTE*)DAT_0056b0c8 + 0x139404;
+        setup = ((RaceGameView*)DAT_0056b0c8)->textures2;
     }
     if (unk40 == 2) { mode = 4; flag = 0; b = 0; a = 0; setup = 0; }
     Car* c = new Car(setup, unk2c, index, b, flag, a, mode);
