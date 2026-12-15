@@ -3422,3 +3422,30 @@ No gain: q1 read from va[] (533 bytes/324 differing) or from t (521/342) is wors
   states, which a SpriteColor with a destructor would add. Next lead: find the one Sprite definition that gives
   Sprite::Sprite 0x4a8580 its sixth EH state AND no states in the embedders (e.g. the state comes from a member of
   Sprite's own ctor, not from SpriteColor's dtor).
+
+## Iteration 185 (LapString) (2026-12-14): private-public hack kept in src/unk_4856e0.cpp
+- Tried: Grow/Ptr/Eos block in FUN_00487b50 -> public `lapText.assign(buffer, length)`. VC6 expands assign inline but keeps _Grow out of line and inlines _Eos (original calls _Eos 0x402960 out of line): built 677 vs original 674, register allocation and the 0x2c-byte frame differ. With `#pragma inline_depth(1)` around the function it gets worse (635 bytes; the string ctor and PauseMenu inline differently), and that would be a steering pragma with no evidence.
+- Without the hack the file fails with C2248 on _Ptr/_Len/_Eos/_Grow/_Split (VC6 does check access for calls and members, only `&std::string::_Tidy` was accepted).
+- No public equivalent: the out-of-line calls to _Grow, _Eos and _Split (0x402980, 0x402960, 0x402bd0) exist only because LapString's non-inline wrappers name the private members; erase()/resize()/append(1,c) public paths inline them. Uses that would convert (c_str, size, assign, append, resize in M_TEXT) already use the public API. Remaining private uses: Ptr(), Grow, Eos, Split, EraseCall/EraseInline/ResizeCall/ResizeInline/AppendOne (_Len/_Ptr). Source unchanged apart from a history comment line; 6 compiles.
+
+## Iteration 185 (Sprite EH) (2026-12-14): one Sprite definition found for the EH data; blocked by Game::FUN_00430f60 and LoadConfig
+Original EH data (ehmap), Sprite::Sprite 0x4a8580 / Sprite(const char*) 0x4a85e0 (maxState 7) and ~Sprite 0x4a86d0 (maxState 6):
+| state | member | funclet |
+|---|---|---|
+| 0..3 | +0x40, +0x50, +0x60, +0x70 | `add ecx,off; jmp 0x402c90` (an empty `ret` function: the shared empty dtor) |
+| 4 | +0x84 (a 4-byte member, NOT a base at +0) | same |
+| 5 | +0x88 | same |
+| 6 | +0xa4 std::string | `jmp ~string` (ctors only; ~Sprite has states 0..5 only) |
+The ctor stores only `state = 6` (byte [esp+0x14] = 6) after the string init: the empty member ctors emit no state stores, only the map entries.
+- Our SpriteBase (empty-dtor base at +0) gave the sixth state at offset 0; the original's sixth state is a member at +0x84 (`unk84`, assigned from ints in unk_472c90/474c50/InitDefaults). New: `struct SpriteMode { ~SpriteMode() {} int v; }` for it (no operator=: an inline operator= reorders InitDefaults' 0x84 store, 53 bytes; use `unk84.v = x`).
+- Hypotheses: (a) the extra state is a real out-of-line dtor: no, it is the same empty `ret` 0x402c90 for all six. (b) temporaries: no, funclet offsets are members. (c) POD view in embedders: no. The 184 claim "embedders have no Sprite states" was about 0x430f60/0x4418d0/0x481390, which only `new` Sprites or hold pointers (states are operator_delete / MenuLabel / vector); the real by-value embedders do have `Sprite::~Sprite` states (ehmap 0x445e80: Sprite at +0x70,+0x1a4,..,+0xd48, array ctors `push 0x4a86d0; push 8; push 0xd4`). So the EH view for everyone is consistent with the EH evidence.
+- Trying it (184 patch + SpriteMode, `.v` at quad calls): full run MATCH 2022 / 2024: only LoadConfig 0x411600 (6 bytes, the AppS tie, with `#include "mesh_list.h"` and with the forward declaration) and Game::FUN_00430f60 0x430f60 (3379 vs 3300). SnowFall, LoadSlot, InitDefaults, FUN_004a2440 exact. reloccheck: 0 definite.
+- 0x430f60 is not an EH issue: removing every dtor/ctor/operator from the colour and mode classes (plain `struct { float v[4]; }`) still gives 3379, while an anonymous struct for the unused members (unk50/unk70/unk88) stays exact. Only changing the type of the USED members unk40/unk60 from `float[4]` to a struct (read as `.v`, or via `operator float*`, or via `operator[]` with `SpriteColor&` parameters) moves 3300 -> 3379 (the "8 macro quads" budget); turning 1 of the 8 G3_QUADM into G3_Quad gives 3304 for every choice of line, 2 -> 3217, 3 -> 3133, 4 -> 3127 (as in 184). So the original reads those two members as arrays in that function while Sprite's ctor sees class-type members: the real member type must decay like an array but have a dtor entry; not found.
+- Patch kept as ws/sprite185.patch (apply with patch -p1 over HEAD); repo restored. ~35 per-file compiles + 2 full runs.
+- Merge review (iteration 185): correction to the iteration-184 review line: 0x430f60/0x4418d0/0x481390 only `new` Sprites
+  or hold pointers; real by-value embedders (e.g. 0x445e80) DO have Sprite::~Sprite states, so one EH Sprite definition
+  is consistent with the original. The sixth state is a member at +0x84 (SpriteMode with an empty dtor), not a base.
+  Patch kept as analysis/leads/sprite_single_definition_185.patch (supersedes the 184 one). Blockers: Game::FUN_00430f60
+  grows 3300 -> 3379 when unk40/unk60 become class types (inline budget), and LoadConfig's tie. LapString: the original
+  calls _Grow/_Eos/_Split out of line (0x402980/0x402960/0x402bd0), which public std::string calls never do, so the
+  original's LapString named those members itself: the hack stays (lead: a different <xstring> or a basic_string copy).

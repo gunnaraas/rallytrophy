@@ -7,6 +7,7 @@
 // <string> is then included normally: its <istream>/<xlocale> chain instantiates std::ctype<unsigned short>::id, which
 // gives the module-end guard-bit + atexit(empty dtor 0x402c90) pair at 0x48f100/0x48f120. With the hack around the
 // whole of <string> that instantiation was suppressed, which is why the pair used to be kept as assembly.
+// 2026-12-14 (iteration 185): hack kept; no public std::string call reproduces the out-of-line _Grow/_Eos/_Split calls (see analysis/NOTES.md).
 #define private public
 #include <xstring>
 #undef private

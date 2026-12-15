@@ -1,6 +1,6 @@
 diff -ruN a/include/loading_screen.h b/include/loading_screen.h
---- a/include/loading_screen.h
-+++ b/include/loading_screen.h
+--- a/include/loading_screen.h	2026-12-14 21:30:47.320051400 -0600
++++ b/include/loading_screen.h	2026-12-14 21:30:47.332483164 -0600
 @@ -1,5 +1,4 @@
  // Full-screen image drawn as a grid of textured tiles (the loading screen), code 0x4a8ae0-0x4a9520.
 -// Define LOADING_SCREEN_FULL_LAYOUT before including rallytrophy.h to get this layout.
@@ -8,8 +8,8 @@ diff -ruN a/include/loading_screen.h b/include/loading_screen.h
  #define LOADING_SCREEN_H
  
 diff -ruN a/include/rallytrophy.h b/include/rallytrophy.h
---- a/include/rallytrophy.h
-+++ b/include/rallytrophy.h
+--- a/include/rallytrophy.h	2026-12-14 21:30:47.320133680 -0600
++++ b/include/rallytrophy.h	2026-12-14 21:30:47.332546464 -0600
 @@ -433,19 +433,7 @@
  };
  #endif
@@ -32,9 +32,9 @@ diff -ruN a/include/rallytrophy.h b/include/rallytrophy.h
  extern char DAT_0057b9f4; /* quit requested */
  
 diff -ruN a/include/unk_481390.h b/include/unk_481390.h
---- a/include/unk_481390.h
-+++ b/include/unk_481390.h
-@@ -629,13 +629,10 @@
+--- a/include/unk_481390.h	2026-12-14 21:30:47.323260966 -0600
++++ b/include/unk_481390.h	2026-12-14 21:30:47.334738681 -0600
+@@ -629,41 +629,30 @@
  #include "texture.h"
  
  // A 2D sprite/material (0xd4 bytes; ctors 0x4a8580/0x4a85e0, dtor 0x4a86d0).
@@ -48,23 +48,27 @@ diff -ruN a/include/unk_481390.h b/include/unk_481390.h
      operator float*() { return v; }
      operator const float*() const { return v; }
      operator volatile float*() volatile { return v; }
-@@ -643,27 +640,18 @@
+     float v[4];
  };
  
- // Empty base with an (empty) destructor: gives Sprite's constructor its sixth EH unwind state without changing the layout.
+-// Empty base with an (empty) destructor: gives Sprite's constructor its sixth EH unwind state without changing the layout.
 -// Only the translation unit that defines the Sprite constructor/destructor (define SPRITE_EH_LAYOUT) sees the
 -// unwind states; elsewhere the extra destructors would change the callers' code.
-+// (Until iteration 184 only the TUs defining the Sprite ctor/dtor saw these unwind states.)
- struct SpriteBase {
-     ~SpriteBase() {}
+-struct SpriteBase {
+-    ~SpriteBase() {}
++// The 4-byte member at 0x84 (the blend/test mode): the original's Sprite constructor has an unwind state for it at
++// offset 0x84 (same empty out-of-line destructor as SpriteColor), so it is a class with an empty destructor.
++struct SpriteMode {
++    ~SpriteMode() {}
++    int v;
  };
  
 -#endif
 -
 -#ifdef SPRITE_EH_LAYOUT
- class Sprite : public SpriteBase {
+-class Sprite : public SpriteBase {
 -#else
--class Sprite {
+ class Sprite {
 -#endif
  public:
      Sprite();                          // 0x4a8580
@@ -77,7 +81,7 @@ diff -ruN a/include/unk_481390.h b/include/unk_481390.h
      Texture* texture;                  // 0x00
      int unk04;                         // 0x04
      int unk08;                         // 0x08
-@@ -680,24 +668,13 @@
+@@ -680,24 +669,13 @@
      int unk34;                         // 0x34
      int unk38;                         // 0x38
      int unk3c;                         // 0x3c
@@ -93,8 +97,9 @@ diff -ruN a/include/unk_481390.h b/include/unk_481390.h
 -    float unk70[4];                    // 0x70
 -#endif
      int unk80;                         // 0x80
-     int unk84;                         // 0x84
+-    int unk84;                         // 0x84
 -#ifdef SPRITE_EH_LAYOUT
++    SpriteMode unk84;                  // 0x84
      SpriteColor unk88;                 // 0x88
 -#else
 -    float unk88[4];                    // 0x88
@@ -103,8 +108,8 @@ diff -ruN a/include/unk_481390.h b/include/unk_481390.h
      int unk9c;                         // 0x9c
      int unka0;                         // 0xa0
 diff -ruN a/src/model_triangle_cache.cpp b/src/model_triangle_cache.cpp
---- a/src/model_triangle_cache.cpp
-+++ b/src/model_triangle_cache.cpp
+--- a/src/model_triangle_cache.cpp	2026-12-14 21:30:47.325790222 -0600
++++ b/src/model_triangle_cache.cpp	2026-12-14 21:30:47.336977569 -0600
 @@ -4,8 +4,6 @@
  // 2026-12-14 (iteration 173): this file is now only the ModelObject TU (0x4a6890..0x4a7b80, pair 0x4a7d00). The rest of the former
  // 0x4a65c0..0x4a9b00 file was eight TUs (pairs 0x4a6860, 0x4a7d00, 0x4a7f00, 0x4a7fa0, 0x4a8530, 0x4a8ab0, 0x4a9490): MeshList unk_4a65c0,
@@ -115,8 +120,8 @@ diff -ruN a/src/model_triangle_cache.cpp b/src/model_triangle_cache.cpp
  #include <stdarg.h>
  #include <stdio.h>
 diff -ruN a/src/unk_4303e0.cpp b/src/unk_4303e0.cpp
---- a/src/unk_4303e0.cpp
-+++ b/src/unk_4303e0.cpp
+--- a/src/unk_4303e0.cpp	2026-12-14 21:30:47.327432970 -0600
++++ b/src/unk_4303e0.cpp	2026-12-14 21:30:47.338486977 -0600
 @@ -264,31 +264,31 @@
      sprite1390e8->texture->Upload(DAT_0056b0ac);
      sprite1390dc->unk9c = 2;
@@ -149,11 +154,11 @@ diff -ruN a/src/unk_4303e0.cpp b/src/unk_4303e0.cpp
      sprite1390e8->unk9c = 2;
      sprite1390e8->unk98 = 15;
 -    G3_QUADM(sprite1390e8->unk60, 1.0f);
-+    G3_Quad(sprite1390e8->unk60.v, 1.0f);
++    G3_QUADM(sprite1390e8->unk60.v, 1.0f);
      sprite1390e8->unk18 = 5;
      sprite1390e8->unk1c = 6;
 -    G3_QUADM(sprite1390e8->unk40, 1.0f);
-+    G3_Quad(sprite1390e8->unk40.v, 1.0f);
++    G3_QUADM(sprite1390e8->unk40.v, 1.0f);
      sprite1390e8->unk24 = 2;
      sprite1390ec = new Sprite();
      sprite1390ec->texture = new Texture("data/menu/linebox.tga", 0x841, 0);
@@ -274,8 +279,8 @@ diff -ruN a/src/unk_4303e0.cpp b/src/unk_4303e0.cpp
  
      service.LoadTextures((MenuGame*)this);
 diff -ruN a/src/unk_441370.cpp b/src/unk_441370.cpp
---- a/src/unk_441370.cpp
-+++ b/src/unk_441370.cpp
+--- a/src/unk_441370.cpp	2026-12-14 21:30:47.327717420 -0600
++++ b/src/unk_441370.cpp	2026-12-14 21:30:47.338770356 -0600
 @@ -684,18 +684,18 @@
                  sp->texture->Upload(DAT_0056b0ac);
                  sp->unk28 = 3;
@@ -392,8 +397,8 @@ diff -ruN a/src/unk_441370.cpp b/src/unk_441370.cpp
          sp->unk1c = 6;
          sp->unk24 = 2;
 diff -ruN a/src/unk_46fdf0.cpp b/src/unk_46fdf0.cpp
---- a/src/unk_46fdf0.cpp
-+++ b/src/unk_46fdf0.cpp
+--- a/src/unk_46fdf0.cpp	2026-12-14 21:30:47.328896557 -0600
++++ b/src/unk_46fdf0.cpp	2026-12-14 21:30:47.339929605 -0600
 @@ -716,7 +716,7 @@
              DAT_00509640.m[14] = -(g_shadowSphere.centre.x * DAT_00509680.m[8] + g_shadowSphere.centre.z * DAT_00509680.m[10] + g_shadowSphere.centre.y * DAT_00509680.m[9]);
              DAT_00509640.m[11] = 0.0f;
@@ -403,9 +408,33 @@ diff -ruN a/src/unk_46fdf0.cpp b/src/unk_46fdf0.cpp
              spriteB.unk60[0] *= 0.9f;
              spriteB.unk40[0] = 0.0f;
              spriteB.unk40[1] = 0.0f;
+diff -ruN a/src/unk_472c90.cpp b/src/unk_472c90.cpp
+--- a/src/unk_472c90.cpp	2026-12-14 21:30:47.328935079 -0600
++++ b/src/unk_472c90.cpp	2026-12-14 21:30:47.339985015 -0600
+@@ -68,7 +68,7 @@
+     material->unk70[2] = 0.0f;
+     material->unk70[3] = 0.0f;
+     material->unk24 = 4;
+-    material->unk84 = 0xf;
++    material->unk84.v = 0xf;
+     int i;
+     Mesh* m = new Mesh;
+     dropMesh = m;
+diff -ruN a/src/unk_474c50.cpp b/src/unk_474c50.cpp
+--- a/src/unk_474c50.cpp	2026-12-14 21:30:47.328997579 -0600
++++ b/src/unk_474c50.cpp	2026-12-14 21:30:47.340048995 -0600
+@@ -139,7 +139,7 @@
+     material->unk70[3] = 0.0f;
+     material->unk20 = 2;
+     material->unk24 = 2;
+-    material->unk84 = 0;
++    material->unk84.v = 0;
+     Mesh* m = new Mesh;
+     m->material = material;
+     mesh = m;
 diff -ruN a/src/unk_4758b0.cpp b/src/unk_4758b0.cpp
---- a/src/unk_4758b0.cpp
-+++ b/src/unk_4758b0.cpp
+--- a/src/unk_4758b0.cpp	2026-12-14 21:30:47.329026769 -0600
++++ b/src/unk_4758b0.cpp	2026-12-14 21:30:47.340078105 -0600
 @@ -77,19 +77,19 @@
  {
      scale = scale_;
@@ -470,8 +499,8 @@ diff -ruN a/src/unk_4758b0.cpp b/src/unk_4758b0.cpp
      layer.unk20 = 4;
      layer.unk24 = 1;
 diff -ruN a/src/unk_481390.cpp b/src/unk_481390.cpp
---- a/src/unk_481390.cpp
-+++ b/src/unk_481390.cpp
+--- a/src/unk_481390.cpp	2026-12-14 21:30:47.329415408 -0600
++++ b/src/unk_481390.cpp	2026-12-14 21:30:47.340419484 -0600
 @@ -48,14 +48,14 @@
      m_pingSprite->texture->Upload(DAT_0056b0ac);
      m_pingSprite->unk9c = 2;
@@ -496,8 +525,8 @@ diff -ruN a/src/unk_481390.cpp b/src/unk_481390.cpp
      m_pingSprite->unk1c = 6;
      m_pingSprite->unk24 = 2;
 diff -ruN a/src/unk_4a65c0.cpp b/src/unk_4a65c0.cpp
---- a/src/unk_4a65c0.cpp
-+++ b/src/unk_4a65c0.cpp
+--- a/src/unk_4a65c0.cpp	2026-12-14 21:30:47.330060187 -0600
++++ b/src/unk_4a65c0.cpp	2026-12-14 21:30:47.341086673 -0600
 @@ -1,8 +1,6 @@
  // MeshList (0x4a65c0..0x4a6840, ~MeshNode 0x4a66a0).
  // 2026-12-14 (iteration 173): split from model_triangle_cache.cpp: one TU per ctype<wchar_t>::id pair segment of 0x4a65b1..0x4aac40;
@@ -508,8 +537,8 @@ diff -ruN a/src/unk_4a65c0.cpp b/src/unk_4a65c0.cpp
  #include <stdarg.h>
  #include <stdio.h>
 diff -ruN a/src/unk_4a7d30.cpp b/src/unk_4a7d30.cpp
---- a/src/unk_4a7d30.cpp
-+++ b/src/unk_4a7d30.cpp
+--- a/src/unk_4a7d30.cpp	2026-12-14 21:30:47.330082727 -0600
++++ b/src/unk_4a7d30.cpp	2026-12-14 21:30:47.341107793 -0600
 @@ -1,8 +1,6 @@
  // x87 control-word helpers and FastMathTables (0x4a7d30..0x4a7dc0).
  // 2026-12-14 (iteration 173): split from model_triangle_cache.cpp: one TU per ctype<wchar_t>::id pair segment of 0x4a65b1..0x4aac40;
@@ -520,8 +549,8 @@ diff -ruN a/src/unk_4a7d30.cpp b/src/unk_4a7d30.cpp
  #include <stdarg.h>
  #include <stdio.h>
 diff -ruN a/src/unk_4a7f30.cpp b/src/unk_4a7f30.cpp
---- a/src/unk_4a7f30.cpp
-+++ b/src/unk_4a7f30.cpp
+--- a/src/unk_4a7f30.cpp	2026-12-14 21:30:47.330104767 -0600
++++ b/src/unk_4a7f30.cpp	2026-12-14 21:30:47.341128263 -0600
 @@ -1,8 +1,6 @@
  // SplineCoefficients::Eval (0x4a7f30).
  // 2026-12-14 (iteration 173): split from model_triangle_cache.cpp: one TU per ctype<wchar_t>::id pair segment of 0x4a65b1..0x4aac40;
@@ -532,8 +561,8 @@ diff -ruN a/src/unk_4a7f30.cpp b/src/unk_4a7f30.cpp
  #include <stdarg.h>
  #include <stdio.h>
 diff -ruN a/src/unk_4a7fd0.cpp b/src/unk_4a7fd0.cpp
---- a/src/unk_4a7fd0.cpp
-+++ b/src/unk_4a7fd0.cpp
+--- a/src/unk_4a7fd0.cpp	2026-12-14 21:30:47.330126977 -0600
++++ b/src/unk_4a7fd0.cpp	2026-12-14 21:30:47.341149103 -0600
 @@ -1,8 +1,6 @@
  // Texture (0x4a7fd0..0x4a8500; the scalar deleting destructor 0x4a8560 is a COMDAT of this TU placed after the pair 0x4a8530).
  // 2026-12-14 (iteration 173): split from model_triangle_cache.cpp: one TU per ctype<wchar_t>::id pair segment of 0x4a65b1..0x4aac40;
@@ -544,8 +573,8 @@ diff -ruN a/src/unk_4a7fd0.cpp b/src/unk_4a7fd0.cpp
  #include <stdarg.h>
  #include <stdio.h>
 diff -ruN a/src/unk_4a8560.cpp b/src/unk_4a8560.cpp
---- a/src/unk_4a8560.cpp
-+++ b/src/unk_4a8560.cpp
+--- a/src/unk_4a8560.cpp	2026-12-14 21:30:47.330150127 -0600
++++ b/src/unk_4a8560.cpp	2026-12-14 21:30:47.341172353 -0600
 @@ -1,8 +1,6 @@
  // Sprite (0x4a8580..0x4a87f0).
  // 2026-12-14 (iteration 173): split from model_triangle_cache.cpp: one TU per ctype<wchar_t>::id pair segment of 0x4a65b1..0x4aac40;
@@ -555,9 +584,18 @@ diff -ruN a/src/unk_4a8560.cpp b/src/unk_4a8560.cpp
  #include <math.h>
  #include <stdarg.h>
  #include <stdio.h>
+@@ -63,7 +61,7 @@
+     unk38 = 0;
+     unk3c = 0;
+     unk80 = 0;
+-    unk84 = -1;
++    unk84.v = -1;
+     SetColor(unk88, 0.0f, 0.0f, 0.0f, 0.0f);
+     unk98 = 11;
+     unk9c = 0;
 diff -ruN a/src/unk_4a8ae0.cpp b/src/unk_4a8ae0.cpp
---- a/src/unk_4a8ae0.cpp
-+++ b/src/unk_4a8ae0.cpp
+--- a/src/unk_4a8ae0.cpp	2026-12-14 21:30:47.330171817 -0600
++++ b/src/unk_4a8ae0.cpp	2026-12-14 21:30:47.341193563 -0600
 @@ -1,8 +1,6 @@
  // LoadingScreen (0x4a8ae0..0x4a92c0; the SpriteQuad destructor 0x4a94c0 is a COMDAT of this TU placed after the pair 0x4a9490).
  // 2026-12-14 (iteration 173): split from model_triangle_cache.cpp: one TU per ctype<wchar_t>::id pair segment of 0x4a65b1..0x4aac40;
@@ -568,8 +606,8 @@ diff -ruN a/src/unk_4a8ae0.cpp b/src/unk_4a8ae0.cpp
  #include <stdarg.h>
  #include <stdio.h>
 diff -ruN a/src/unk_4aa430.cpp b/src/unk_4aa430.cpp
---- a/src/unk_4aa430.cpp
-+++ b/src/unk_4aa430.cpp
+--- a/src/unk_4aa430.cpp	2026-12-14 21:30:47.330196487 -0600
++++ b/src/unk_4aa430.cpp	2026-12-14 21:30:47.341217263 -0600
 @@ -9,8 +9,6 @@
  // (iteration 165 TU audit). Evidence: 0x579bd8 (Printf text), 0x579fd8 (its wide copy) and 0x57a7d8 (Print/GetWidth/DrawNameTag
  // wide copy) are referenced only from this range (0x4a974b..0x4a97d3, 0x4a9b09/0x4a9b29, 0x4aa439/0x4aa44d), so they are
@@ -580,8 +618,8 @@ diff -ruN a/src/unk_4aa430.cpp b/src/unk_4aa430.cpp
  #include <stdarg.h>
  #include <stdio.h>
 diff -ruN a/src/winmain.cpp b/src/winmain.cpp
---- a/src/winmain.cpp
-+++ b/src/winmain.cpp
+--- a/src/winmain.cpp	2026-12-14 21:30:47.331030356 -0600
++++ b/src/winmain.cpp	2026-12-14 21:30:47.342050512 -0600
 @@ -816,6 +816,7 @@
  
  // FUNCTION: RALLYTROPHY 0x4a3ca0
