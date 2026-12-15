@@ -569,7 +569,7 @@ void AIDriver::FUN_0049d060()
     vel.z = b->vel.z;
     vel.y = 0;
     // the difference goes through the POD twin of Vec3 (it carries no EH state)
-    PV diff = (const PV&)(car->body->position + (const Vec3&)unkd4) - (const PV&)(car->body->position + vel);
+    PV diff = (const PV&)(car->body->position + unkd4) - (const PV&)(car->body->position + vel);
     double dz = diff.z;
     diff.y = 0;
     float sq = dz * dz;
@@ -987,7 +987,7 @@ float AIDriver::FUN_0049d970()
     steerOffset = u34;
     SetV(*(Vec3*)&unkc8, *(ScenePoint*)&unk3c - player->car->body->position);
     unkc8.y = 0;
-    SetV(*(Vec3*)&unkd4, *(ScenePoint*)&unk140 - player->car->body->position);
+    SetV(unkd4, *(ScenePoint*)&unk140 - player->car->body->position);
     unkd4.y = 0;
     return 0.0f;
 }
@@ -1232,8 +1232,8 @@ float AIDriver::FUN_0049e3d0()
 
     SetV(*(Vec3*)&unkc8, *(Vec3*)&unk3c - player->car->body->position);
     ((Vec3*)&unkc8)->y = 0;
-    SetV(*(Vec3*)&unkd4, *(Vec3*)&unk140 - player->car->body->position);
-    ((Vec3*)&unkd4)->y = 0;
+    SetV(unkd4, *(Vec3*)&unk140 - player->car->body->position);
+    unkd4.y = 0;
     return DAT_004e134c;
 }
 #undef u0

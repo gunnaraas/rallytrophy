@@ -20,6 +20,8 @@ extern "C" void fun_004a0420();
 // `for (i = 0; i < 8; i++)` with `Vec3* pos = &src->position;` read after the transform (VC6 makes the ebx=8
 // down-counter; the pos local gives the original's fld p / fadd pos operand order, += vs written-out adds no effect).
 
+// 2026-12-15 (iteration 231): RotMatrix retired: 0x4b5760 is RawMatrix::FromAxisAngle (include/unk_46c2c0.h; RawMatrix derives from SceneTransform, so `unkd4 * rot` is Vec3::operator*(const SceneTransform&) without a cast). Old text:
+#if 0
 // A rotation about an axis (0x4b5760); applied to a Vec3 by Vec3::operator* (0x4b5850).
 struct RotMatrix {
     RotMatrix() {}
@@ -27,6 +29,7 @@ struct RotMatrix {
     ~RotMatrix() {}
     float m[16];
 };
+#endif
 // 2026-12-15 (iteration 230): MulPod / MulThis retired: 0x4b5850 is the real Vec3::operator*(const SceneTransform&); FUN_004a0420 writes
 // `dir = (const Vec3&)unkd4 * (const SceneTransform&)rot;` (exact, EH map identical). Old text:
 #if 0
@@ -232,7 +235,7 @@ void AIDriver::FUN_004a0420()
     float best = 0.0f;
     float leftSum = 0.0f;
     float rightSum = 0.0f;
-    RotMatrix rot;
+    RawMatrix rot;
     // 2026-12-15 (iteration 230): `MulPod tmp;` retired with MulPod.
     int found = 0;
     unsigned int i = 0;
@@ -249,7 +252,7 @@ void AIDriver::FUN_004a0420()
     vel.z = car->body->vel.z;
     float len = (float)sqrt(vel.z * vel.z + vel.x * vel.x);
     ScaleVec(vel, 1.0f / len); // y is 0 but scaled with the rest: VC6 keeps the y terms of the dot products
-    Vec3 axis(*(Vec3*)&unkd4);
+    Vec3 axis(unkd4);
     float q = axis.x * axis.x;
     q = axis.z * axis.z + q;
     q = axis.y * axis.y + q;
@@ -257,7 +260,7 @@ void AIDriver::FUN_004a0420()
     ScaleVec(axis, 1.0f / len2);
     for (i = 0; i < listeners.size(); i++) {
         if (obstacles[i].valid) {
-            Vec3 t(*(Vec3*)&unkd4);
+            Vec3 t(unkd4);
             t.y = 0.0f;
             float r = FUN_004a0e60(&obstacles[i], &t);
             if (r != -1.0f) {
@@ -278,7 +281,7 @@ void AIDriver::FUN_004a0420()
     for (i = 0; i < listeners.size(); i++) {
         if (obstacles[i].valid && obstacles[i].side != 1) {
             Vec3 p;
-            Vec3 rs = (const Vec3&)obstacles[i].unk0 - car->body->position;
+            Vec3 rs = obstacles[i].unk0 - car->body->position;
             p.z = -unkd4.x;
             p.x = unkd4.z;
             rs.y = 0.0f;
@@ -309,9 +312,9 @@ void AIDriver::FUN_004a0420()
         } else {
             {
                 Vec3 up(0.0f, 1.0f, 0.0f);
-                rot.Set(&up, -leftSum);
+                rot.FromAxisAngle(up, -leftSum);
             }
-            dir = (const Vec3&)unkd4 * (const SceneTransform&)rot; // 0x4b5850
+            dir = unkd4 * rot; // 0x4b5850
             dir.y = 0.0f;
         }
         best2 = 1000.0f;
@@ -377,9 +380,9 @@ void AIDriver::FUN_004a0420()
         } else {
             {
                 Vec3 up(0.0f, 1.0f, 0.0f);
-                rot.Set(&up, rightSum);
+                rot.FromAxisAngle(up, rightSum);
             }
-            dir = (const Vec3&)unkd4 * (const SceneTransform&)rot; // 0x4b5850
+            dir = unkd4 * rot; // 0x4b5850
             dir.y = 0.0f;
         }
         best2 = 1000.0f;
@@ -516,7 +519,7 @@ float AIDriver::FUN_004a0e60(Obstacle* ob, Vec3* unused)
     if ((hi > 1.2f && lo > 1.2f) || (hi < -1.2f && lo < -1.2f)) {
         return -1.0f;
     }
-    Vec3 d = *(Vec3*)&ob->unk0 - own->position;
+    Vec3 d = ob->unk0 - own->position;
     d.y = 0;
     return (float)sqrt(d.x * d.x + d.z * d.z);
 }

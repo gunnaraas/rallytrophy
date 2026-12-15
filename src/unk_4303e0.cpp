@@ -25,6 +25,7 @@
 #include "unk_45e480.h"
 #include "sound.h"
 #include "unk_4303e0.h"
+#include "unk_4acd60.h"
 #include <math.h>
 #include <memory>
 #include <stdlib.h>
@@ -2975,24 +2976,28 @@ typedef void Generated_437e70();
 typedef void Generated_437e90();
 
 // TextRenderer allocation layout (constructor at 0x4a9520).
+// 2026-12-15 (iteration 231): GameFont retired; the fonts are WrappedGlyphFont (include/unk_4acd60.h, ctor 0x4a9520, 0x150 bytes). Old text:
+#if 0
 class GameFont {
 public:
     GameFont(RenderDevice* device, const char* name, float sx, float sy);
     BYTE data[0x150];
 };
+#endif
 
 // FUNCTION: RALLYTROPHY 0x430cf0
 // 2026-12-15 (iteration 219, EH findings C): tools/ehcheck.py: the original's FuncInfo has maxState 11 (states 0-4 = the five `new` expressions with operator delete cleanups,
 // states 5-10 with no cleanup and no state store in the code) against 5 here. Whatever allocated the six dead states left no code; any declaration that reproduces them
 // would be a phantom, so the function stays as it is (code exact, EH table short).
+// 2026-12-15 (iteration 231, rung 0b): cause found. In the whole binary only this function and Config::Validate 0x4079c0 have no-cleanup unwind entries outside try blocks. VC6 makes exactly that from EH constructs in code it removes as dead: in a scratch compile `if (0) { G = new T(1); }` (T with an out-of-line ctor) or a `new` after a `return` gives one entry, parent = the enclosing state, no action, no state store; a dead call with a std::string temporary does too. Probe here: an `if (0)` block after the `if (!bigText)` block with six `new WrappedGlyphFont(...)` gives maxState 11, the original's parents, all bytes exact (ehcheck identical). Not landed: what the six dead statements were is unknown (no extra font name in the exe; only five font pointers), and invented dead code is not source. GameFont retired for the real WrappedGlyphFont (same bytes, its phantom ctor row is gone); the (TextRenderer*) casts stay until Game's five font members are typed WrappedGlyphFont* (include/unk_4303e0.h).
 void Game::CreateTextRenderers()
 {
     if (!bigText) {
-        bigText = (TextRenderer*)new GameFont(DAT_0056b0ac, "data/global/fonts/CounterFont", DAT_0056aea8, DAT_0056aeac);
-        text1390bc = (TextRenderer*)new GameFont(DAT_0056b0ac, "data/global/fonts/mpFont16", DAT_0056aea8, DAT_0056aeac);
-        text1390c0 = (TextRenderer*)new GameFont(DAT_0056b0ac, "data/global/fonts/mpfont20", DAT_0056aea8, DAT_0056aeac);
-        smallText = (TextRenderer*)new GameFont(DAT_0056b0ac, "data/global/fonts/mpFont32", DAT_0056aea8, DAT_0056aeac);
-        text = (TextRenderer*)new GameFont(DAT_0056b0ac, "data/global/fonts/mpfont32ariel", DAT_0056aea8, DAT_0056aeac);
+        bigText = (TextRenderer*)new WrappedGlyphFont(DAT_0056b0ac, "data/global/fonts/CounterFont", DAT_0056aea8, DAT_0056aeac);
+        text1390bc = (TextRenderer*)new WrappedGlyphFont(DAT_0056b0ac, "data/global/fonts/mpFont16", DAT_0056aea8, DAT_0056aeac);
+        text1390c0 = (TextRenderer*)new WrappedGlyphFont(DAT_0056b0ac, "data/global/fonts/mpfont20", DAT_0056aea8, DAT_0056aeac);
+        smallText = (TextRenderer*)new WrappedGlyphFont(DAT_0056b0ac, "data/global/fonts/mpFont32", DAT_0056aea8, DAT_0056aeac);
+        text = (TextRenderer*)new WrappedGlyphFont(DAT_0056b0ac, "data/global/fonts/mpfont32ariel", DAT_0056aea8, DAT_0056aeac);
     }
 }
 

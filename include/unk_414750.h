@@ -4,6 +4,7 @@
 #include <vector>
 #include <string>
 #include "unk_481390.h"
+#include "scene_object.h"
 
 // Base of the 0x4e13d8 class: ctor 0x416df0, dtor 0x416e30 (other TU).
 class StageBase {
@@ -43,6 +44,10 @@ struct ZoneStage {
 };
 
 // 0x48-byte checkpoint record with an (empty) destructor.
+// 2026-12-15 (iteration 231, reverted): TrackPoint as `SceneTransform matrix; float distance; int index;` or with `Vec3 pos;` (+ drops the
+// `*(Vec3*)p[i].pos` cast of TrackOwner::AddPoint, which stayed exact) moves Stage::NearestCheckpoint 0x414dc0 (the static `def` TrackPoint)
+// 478 -> 488 bytes, 8 -> 251 differing: a member with a constructor changes the static initialisation, the original's TrackPoint
+// has plain float members. Kept as it was:
 struct TrackPoint {
     float m[12];                          // 0x00 matrix rows
     float pos[3];                         // 0x30
@@ -62,7 +67,8 @@ struct TrackVec {
     void Insert(TrackPoint* pos, unsigned n, const TrackPoint* val); // 0x416a40
     void push_back(const TrackPoint& x) { Insert(last, 1, &x); }
 };
-struct TrackBody { BYTE unk0[0x60]; float m[16]; };
+// 2026-12-15 (iteration 231): m is a SceneTransform (was `float m[16];`).
+struct TrackBody { BYTE unk0[0x60]; SceneTransform m; };
 struct TrackObj { BYTE unk0[0x24]; TrackBody* body; };
 struct TrackOwner {
     BYTE unk0[0x9ec];

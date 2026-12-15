@@ -5412,3 +5412,52 @@ Sky::Update 0x475eb0 (786 differing) and SweepQuery::Cast 0x418b90 (1626): the o
   typed Vec3 — next header round: retype those members (Vec3Slot, AVec/AnimVec, float pos[3] fields, RotMatrix -> SceneTransform
   with FromAxisAngle) and drop the casts. The `(obj + 0xb4)` / `(cam + 12)` raw offsets predate this round. ehcheck 5 -> 4
   (0x41a890 state 8 fixed by the in-body cross-product temporaries). RfDir/RfPod stay (8 bytes, one fadd order).
+
+## Iteration 231 (Vec3 members typed) (2026-12-15)
+
+- Files: include/unk_481390.h, unk_46c2c0.h, unk_4b9d30.h, unk_414750.h, unk_418570.h; src/unk_49fee0.cpp, unk_49b8e0.cpp, unk_4b5360.cpp, unk_4b9d30.cpp, unk_414870.cpp, unk_418760.cpp, unk_416f30.cpp (dated pointer lines only). ~45 single-file compiles, 2 full runs (baseline + final).
+- Landed (every changed TU keeps its per-function results; reactors FUN_004a2440, LoadConfig, LoadSlot, SnowFall, SunFactor, CheckTriangles measured after each header step, all exact):
+  - Obstacle::unk0 and AIDriver::unkd4 are `Vec3` members (unk_481390.h includes vec3.h before Obstacle; the later include is the same guarded file). Casts dropped in unk_49fee0.cpp (`obstacles[i].unk0 - ..`, `Vec3 axis(unkd4)`, `unkd4 * rot`, `ob->unk0 - own->position`) and unk_49b8e0.cpp (`SetV(unkd4, ..)`, `unkd4.y = 0`, `position + unkd4`). The other Vec3Slot members stay (Spline member, no Vec3 copy semantics yet).
+  - RotMatrix retired (old text in `#if 0`): 0x4b5760 is RawMatrix::FromAxisAngle (same address as the rotation set), so AIDriver::FUN_004a0420 has `RawMatrix rot; rot.FromAxisAngle(up, ..)` and `unkd4 * rot`. RawMatrix now derives from SceneTransform (which owns the floats), so no cast reaches Vec3::operator*(const SceneTransform&). Making RawMatrix a typedef of SceneTransform (the full merge, FromAxisAngle / FromEuler / SetIdentity / Multiply moved onto SceneTransform) flips FUN_004a2440, LoadSlot, SnowFall and LoadConfig at once (symbol count of the merged types, only that header pair flips them); not kept, the base-class form leaves all six reactors exact. The merge needs a residue plan (analysis/NOTES.md iteration 199 table).
+  - ShadowBody::pos is a `Vec3` (unk_4b9d30.h now includes vec3.h); V3E (w, av) retired to Vec3; `Vec3 r = w - cam->pos;`, `&body->pos.x`, `cam->pos.x/.z/.y`. ShadowUpdater::Update unchanged (NONMATCHING 1723 / 945 differing).
+  - TrackBody::m is a SceneTransform (`Vec3 pos(body->m.translation());`, `memcpy(&tp, &o->body->m, 0x40)`); AddPoint exact as before.
+  - TriCollector::Contact / ContactList take `Vec3* pos` (no callers in src; declaration in unk_418570.h): all `*(ScenePoint*)pos` / `*(Vec3*)pos` casts gone, `TriClosest4b(&pos->x, ..)`. Only those two functions edited in unk_418760.cpp (not Closest).
+- Not landed, with what moved:
+  - AVec / AnimVec (unk_416f30.cpp): `struct AVec : Vec3` (members pos / vec1384 / dir as Vec3, `-=` / `+=` from Vec3, only `*=` and the Length sum order kept) drops the `(const Vec3&)DIR` casts but FUN_00417540 goes 2334 -> 2339 bytes, 1802 -> 1829 differing (suspected: Vec3's user operator= against AVec's implicit int copy; not isolated). Reverted, dated line at AVec. The record casts `*(AVec*)&r[3]` need E24 typed as Vec3 members first.
+  - TrackPoint::pos as Vec3 (or TrackPoint as SceneTransform + distance + index): drops `*(Vec3*)p[i].pos` (AddPoint stays exact) but Stage::NearestCheckpoint 0x414dc0 (static `def` TrackPoint) goes 478 -> 488 bytes, 8 -> 251 differing: a member with a constructor changes the static initialisation; the original's TrackPoint has plain floats. Reverted, dated line in unk_414750.h. The cast `*(Vec3*)p[i].pos` stays at that one site.
+- Results: full run MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0, per-function lines identical to the iteration-230 baseline; reloccheck 105 / 0 definite; relocset 6; ehcheck 4 definite; phantoms 771 -> 770 (RotMatrix). Every `//` line of the previous versions of the changed files is present. Still cast at their use sites because the member needs a constructor-free or int-copying type: `(const Vec3&)DIR` (AVec), `*(Vec3*)p[i].pos` (TrackPoint), the record views `*(AVec*)&r[3]`.
+
+## Iteration 231 (EH definite) (2026-12-15)
+
+Rung 0b, the four EH-definite functions left after iteration 230 (src only; dated lines at each function).
+- BinkVideo::BinkVideo 0x4097a0 (unk_409690.cpp): states 0/16/19 jump to 0x430720, the out-of-line std::string destructor (folded; its
+  marker is ??1MenuLabel). The local stand-in was named `CStr`, so its funclet symbol ??1CStr resolved to the real CStr 0x4bc8b0 (a char*
+  wrapper). Renamed VidString, destructor declared out of line (alternatename to the basic_string dtor): exact, ehcheck identical. The real
+  `throw std::logic_error(std::string(...))` is 2300 vs 2203 bytes (first string expands _Eos, the original calls 0x402960), not kept.
+- TriCollector::Closest 0x4193a0 (unk_418760.cpp): the state-4 local has no reader, so VC6 gives it a frame slot by symbol-table order:
+  the slot depends on the variable's NAME, bytes do not (unused/tmp/c -0x28, a/best -0x20, zz/hitPt -0x48, n/normal -0x50, ...; `p` and
+  `hit3` give -0xc, the original's). Renamed `p` (fakematch-tagged, old line in `#if 0`). Block scope / reference-bound temporary / other
+  sizes move the slot elsewhere (-0x7c, -0x50, -0x20, -0x2c). General: an unreferenced destructible local's [ebp-X] in the unwind map is
+  name-steered; try names before layout.
+- Config::Validate 0x4079c0 (state 11, parent 0, no cleanup) and Game::CreateTextRenderers 0x430cf0 (states 5..10, parent -1, no cleanup):
+  the only no-cleanup unwind entries outside try blocks in the whole binary. Cause (scratch compiles, not kept): an EH construct in code
+  VC6 removes as dead (`if (0) { g = new T(1); }`, a `new` after a `return`, a dead call with a std::string temporary) leaves one entry with
+  the enclosing state as parent, no action and no state store. Probe: an `if (0)` block with six `new WrappedGlyphFont(...)` after the
+  `if (!bigText)` block makes CreateTextRenderers EH-identical with all bytes exact. Not landed in either function: the dead statements'
+  text is unknown (only five font pointers, no other font name in the exe) and invented dead code is not source. In Validate the dead
+  construct likely also spent the inline budget the two `m_entries.size()` fakematch calls stand in for (dead code does move the budget:
+  the size() pair moved after the throw gives 705 bytes); `return 0;`, `push_back(0)` after the throw make no state.
+- CreateTextRenderers: GameFont retired for the real WrappedGlyphFont (include/unk_4acd60.h now included by unk_4303e0.cpp; 50/50 with
+  FUN_00433bc0 1844/1297 as before); its phantom ctor row is gone (offsets the new VidString::~VidString std::string row). Header lead:
+  Game's five font members (include/unk_4303e0.h, bigText .. text at 0x1390b8..0x1390c8) are WrappedGlyphFont*; TextRenderer
+  (include/unk_481390.h) is a view of it (GetWidth 0x4aa430, Print 0x4a97a0, Printf 0x4a9740, DrawNameTag 0x4a9b00, color at 0x120).
+- Result (full run): MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 105 findings, 0 definite; relocset 6; ehcheck
+  500 identical / 2 definite (was 4: Validate and CreateTextRenderers left, cause recorded); phantoms 771 definite (unchanged). Every `//`
+  line of the main repo's versions of the four files present verbatim. ~45 single-file compiles + scratch compiles, 1 full run.
+- Merge review (iteration 231): both accepted. Tags added at merge: `RawMatrix : SceneTransform` (unk_46c2c0.h) is steering — the
+  two are one class; the typedef flips four reactors — and VidString (unk_409690.cpp) is a std::string stand-in; both now carry
+  fakematch: lines. TriCollector::Closest's local renamed `p` for its frame slot (tagged by w2). Research finding (w2): Config::Validate
+  and Game::CreateTextRenderers hold the binary's only no-cleanup unwind entries outside try blocks; VC6 makes exactly those from EH
+  constructs in code it removes as dead (`if (0) { new T(...); }`), so the original source had dead code there. Not landed: the
+  dead statements' text is unknown, and invented dead code is not source. Next header job: Game's five font members as
+  WrappedGlyphFont* (TextRenderer in unk_481390.h is a view of it).

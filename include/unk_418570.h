@@ -43,7 +43,7 @@ struct TriCollector {
     void InsN(Tri** pos, int n, Tri** x); // 0x4bc680: vector<Tri*>::_Insert_n (thiscall, out-of-line instantiation)
     void Gather(TriMesh* m);     // 0x418a70
     float Closest(float r, float* pos, float* out, float* nrm);                          // 0x4193a0
-    int Contact(float r, float* pos, float* a, float* b, float* c, int* surf);            // 0x419770
-    int ContactList(float r, float* pos, float* a, float* b, float* c, int* surf);        // 0x419be0
+    int Contact(float r, Vec3* pos, float* a, float* b, float* c, int* surf);            // 0x419770
+    int ContactList(float r, Vec3* pos, float* a, float* b, float* c, int* surf);        // 0x419be0
 };
 #endif

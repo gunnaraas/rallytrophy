@@ -38,36 +38,40 @@ __declspec(dllimport) int __stdcall BinkGetSummary(void*, void*);
 extern int DAT_00501448;   // volume setting (0..100 scaled)
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct CStr {
+// 2026-12-15 (iteration 231, rung 0b): renamed from CStr (the name of the real char* wrapper class, 0x4bc8b0, whose ~CStr marker
+// made the unwind funclets resolve there); the destructor is the out-of-line std::string one, 0x430720, as in the original's funclets.
+// fakematch: 2026-12-15 (iteration 231 merge): std::string stand-in (as the iteration-223 ones): VidString is std::string; its out-of-line dtor is aliased to the basic_string dtor (0x430720) so the EH funclets target the right function.
+struct VidString {
     std::allocator<char> alloc; char* ptr; unsigned int len; unsigned int res;
     bool Grow(unsigned int n, bool trim);
     void Eos(unsigned int n);
-    CStr(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al) {
+    VidString(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al) {
         ptr = 0; len = 0; res = 0;
         unsigned int n = strlen(s);
         if (Grow(n, true)) { memcpy(ptr, s, n); Eos(n); }
     }
-    CStr(const char* s, int, const std::allocator<char>& al = std::allocator<char>()) : alloc(al) {
+    VidString(const char* s, int, const std::allocator<char>& al = std::allocator<char>()) : alloc(al) {
         ptr = 0; len = 0; res = 0;
         unsigned int n = strlen(s);
         if (Grow(n, true)) { memcpy(ptr, s, n); len = n; ptr[n] = 0; }
     }
-    ~CStr() {}
+    ~VidString();                       // 0x430720 (std::string destructor, out of line: the unwind funclets jump to it)
 };
-#pragma comment(linker, "/alternatename:?Grow@CStr@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
-#pragma comment(linker, "/alternatename:?Eos@CStr@@QAEXI@Z=?_Eos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")
+#pragma comment(linker, "/alternatename:?Grow@VidString@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
+#pragma comment(linker, "/alternatename:?Eos@VidString@@QAEXI@Z=?_Eos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")
+#pragma comment(linker, "/alternatename:??1VidString@@QAE@XZ=??1?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAE@XZ")
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct ErrStr {
     std::allocator<char> alloc; char* ptr; unsigned int len; unsigned int res;
-    void Assign(const CStr& x, unsigned int pos, unsigned int n);
-    ErrStr(const CStr& x) : alloc(x.alloc) { ptr = 0; len = 0; res = 0; Assign(x, 0, std::string::npos); }
+    void Assign(const VidString& x, unsigned int pos, unsigned int n);
+    ErrStr(const VidString& x) : alloc(x.alloc) { ptr = 0; len = 0; res = 0; Assign(x, 0, std::string::npos); }
     ~ErrStr();
 };
-#pragma comment(linker, "/alternatename:?Assign@ErrStr@@QAEXABUCStr@@II@Z=?assign@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@ABV12@II@Z")
+#pragma comment(linker, "/alternatename:?Assign@ErrStr@@QAEXABUVidString@@II@Z=?assign@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@ABV12@II@Z")
 class ColLogicError : public std::exception {
 public:
-    ColLogicError(const CStr& s) : std::exception(""), str(s) {}
+    ColLogicError(const VidString& s) : std::exception(""), str(s) {}
     virtual ~ColLogicError();
     ErrStr str;
 };
@@ -93,6 +97,7 @@ NamedDerived* NewNamedDerived() { return new NamedDerived; } // forces the vtabl
 
 #define vid() ((BinkVideoLayout*)this)   // typed view of the BinkVideo data (only inside BinkVideo members)
 // 2026-12-15 (iteration 219): ehcheck reports no finding; the local CStr stand-in is the std::string-like temporary (destructor 0x430720), not the real CStr (0x4bc8b0, a char* wrapper), so it stays.
+// 2026-12-15 (iteration 231, rung 0b): the whole-tree ehcheck flags states 0/16/19 (funclets jump to 0x430720, the out-of-line std::string destructor; ours went to ??1CStr, whose marker is the real CStr 0x4bc8b0). The stand-in is renamed VidString and its destructor is declared out of line (the std::string one): exact, ehcheck identical. Tried first: real `throw std::logic_error(std::string("..."))` for all three throws: 2300 vs 2203 bytes (the first string expands _Eos inline, the original calls 0x402960; the exception object lands at ebp-0x28 instead of -0x44), not kept.
 // FUNCTION: RALLYTROPHY 0x4097a0
 BinkVideo::BinkVideo(const char* name, RenderDevice* device, int flags)
 {
@@ -108,7 +113,7 @@ BinkVideo::BinkVideo(const char* name, RenderDevice* device, int flags)
     void* h = BinkOpen(name, bf | 0x1000000);
     vid()->bink = (BinkHandle*)h;
     if (h == 0) {
-        throw ColLogicError(CStr("Cannot open video"));
+        throw ColLogicError(VidString("Cannot open video"));
     }
     if (flags != 0) {
         BinkSetVolume(h, (DAT_00501448 << 15) / 100);
@@ -152,7 +157,7 @@ BinkVideo::BinkVideo(const char* name, RenderDevice* device, int flags)
         vid()->slots[2].sprite->texture = dev->MakeTexture(new Texture("avi2"), vid()->format, 0x100, 0x80, 0x15);
         vid()->slots[3].sprite->texture = dev->MakeTexture(new Texture("avi3"), vid()->format, 0x100, 0x80, 0x15);
     } else {
-        throw ColLogicError(CStr("Unsupported video resolution", 0));
+        throw ColLogicError(VidString("Unsupported video resolution", 0));
     }
     Texture* bt = new Texture("bink");
     vid()->surface = (VidSurface*)bt;
@@ -163,7 +168,7 @@ BinkVideo::BinkVideo(const char* name, RenderDevice* device, int flags)
     case 3: vid()->copyFlags = 1; break;
     case 6: vid()->copyFlags = 7; break;
     case 4: case 7: vid()->copyFlags = 3; break;
-    default: throw ColLogicError(CStr("Invalid video format", 0));
+    default: throw ColLogicError(VidString("Invalid video format", 0));
     }
     for (int i = 0; i < vid()->slotCount; i++) {
         Sprite* s = vid()->slots[i].sprite;

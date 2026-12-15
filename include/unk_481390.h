@@ -17,6 +17,7 @@
 // the body code (src/unk_41b9e0.cpp) defines CARBODY_FULL_LAYOUT first, as the Stage TUs do with STAGE_FULL_LAYOUT.
 // A car's rigid body: one definition, include/unk_41b9e0.h (2026-12-14, iteration 178; was a partial view hidden by CARBODY_FULL_LAYOUT; the two lines above describe that earlier state).
 #include "unk_41b9e0.h"
+#include "vec3.h" // 2026-12-15 (iteration 231): before Obstacle / AIDriver, whose unk0 / unkd4 are Vec3 members (the include further down is the same guarded file)
 int FUN_004ad1d0(float* a0, float* b0, float* a1, float* b1, float* a2, float* b2); // boxes overlap
 
 class Stage;
@@ -42,7 +43,8 @@ public:
 // One tracked obstacle (another car) of the AI driver, 0xbc bytes (ctor 0x49b960, dtor 0x49b9b0;
 // both compiler generated: the unwind tables list Vec3Slot members at 0x00, 0x28, 0x34, 0x40, 0x4c). See analysis/range-49b630.md section 2.
 struct Obstacle {
-    Vec3Slot unk0;                     // 0x00
+    // 2026-12-15 (iteration 231): unk0 is a Vec3 (position of the other car); was `Vec3Slot unk0;`
+    Vec3 unk0;                         // 0x00
     BYTE unkc[0x14 - 0x0c];
     int valid;                         // 0x14: 1 = tracked this tick (FUN_0049ffa0)
     BYTE unk18[0x1c - 0x18];
@@ -119,7 +121,9 @@ public:
     float unkb4, unkb8;                // 0xb4
     int unkbc, unkc0;                  // 0xbc
     int unkc4;                         // 0xc4
-    Vec3Slot unkc8, unkd4;             // 0xc8, 0xd4
+    // 2026-12-15 (iteration 231): unkd4 is a Vec3 (lateral axis); was `Vec3Slot unkc8, unkd4;`
+    Vec3Slot unkc8;                    // 0xc8
+    Vec3 unkd4;                        // 0xd4
     Vec3Slot forward;                  // 0xe0: normalised heading of the car (y = 0)
     int unkec;                         // 0xec
     int unkf0;                         // 0xf0

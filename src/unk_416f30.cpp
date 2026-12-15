@@ -69,6 +69,9 @@ static __forceinline int RoundF(float v)
     return r;
 }
 
+// 2026-12-15 (iteration 231, reverted): AVec as `struct AVec : Vec3` (members pos / vec1384 / dir become Vec3 values, only `*=` and the
+// Length sum order kept) removes the `(const Vec3&)DIR` casts but moves Stage::FUN_00417540 2334 -> 2339 bytes, 1802 -> 1829 differing: the
+// members then copy through Vec3's user operator= (suspected cause, not isolated) where AVec's implicit copy moves ints. Kept as it was:
 struct AVec {
     float x, y, z;
     void operator-=(const AVec& v)

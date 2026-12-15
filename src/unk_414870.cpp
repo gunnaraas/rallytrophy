@@ -80,14 +80,14 @@ void TrackOwner::AddPoint()
     int i = n - 1;
     TrackObj* o = obj;
     TrackBody* body = o->body;
-    Vec3 pos(*(Vec3*)&body->m[12]);
+    Vec3 pos(body->m.translation());
     TrackPoint* p = pts.first;
     Vec3 d = pos - *(Vec3*)p[i].pos;
     double xx = d.x * d.x;  // fakematch: double temp keeps x*x live on the x87 stack across the sqrt
     if ((float)(d.z * d.z + d.y * d.y + xx) > 100.0f) {  // fakematch: float cast gives the fcomp dword compare
         TrackPoint tp;
         tp.index = n;
-        memcpy(&tp, o->body->m, 0x40);
+        memcpy(&tp, &o->body->m, 0x40);
         tp.distance = (float)sqrt(xx + SumSq(d.z, d.y)) + pts.first[i].distance;
         pts.push_back(tp);
     }

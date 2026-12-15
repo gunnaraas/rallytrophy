@@ -35,6 +35,11 @@ struct WheelNameString {
 
 // 4x4 matrix with an empty constructor and destructor (the steering and spin matrices of UpdateSpinMatrix, and the
 // tire object's matrix).
+// 2026-12-15 (iteration 231): RawMatrix derives from SceneTransform (include/scene_object.h), which owns the 16 floats (making RawMatrix a typedef
+// of SceneTransform flips FUN_004a2440, LoadSlot, SnowFall and LoadConfig: their tie follows the symbol count, which the merge changes); AIDriver's rotation matrix is a RawMatrix and is passed on to
+// Vec3::operator*(const SceneTransform&) as one. Old text:
+#include "scene_object.h"
+#if 0
 struct RawMatrix {
     RawMatrix() {}
     ~RawMatrix() {}
@@ -50,6 +55,25 @@ struct RawMatrix {
     void FromEuler(float rx, float ry, float rz);      // 0x4b5670
     void Multiply(const RawMatrix* a, const RawMatrix* b); // 0x4b5540: this = a * b
     float m[16];
+};
+#endif
+// fakematch: 2026-12-15 (iteration 231 merge): RawMatrix and SceneTransform are one class in the original (0x4b5760 FromAxisAngle,
+// 0x4b55e0 Multiply act on the same 16 floats); the derived shape is chosen because the typedef (methods moved onto
+// SceneTransform) flips FUN_004a2440, LoadSlot, SnowFall and LoadConfig (declaration-count reactors). Unify when a real residue is found.
+struct RawMatrix : SceneTransform {
+    RawMatrix() {}
+    ~RawMatrix() {}
+    void SetIdentity()
+    {
+        m[1] = m[2] = m[3] = 0.0f;
+        m[4] = m[6] = m[7] = 0.0f;
+        m[8] = m[9] = m[11] = 0.0f;
+        m[12] = m[13] = m[14] = 0.0f;
+        m[0] = m[5] = m[10] = m[15] = 1.0f;
+    }
+    void FromAxisAngle(const Vec3& axis, float angle); // 0x4b5760
+    void FromEuler(float rx, float ry, float rz);      // 0x4b5670
+    void Multiply(const RawMatrix* a, const RawMatrix* b); // 0x4b5540: this = a * b
 };
 
 // Mesh container of the tire model (8 bytes at wheel+0x258).

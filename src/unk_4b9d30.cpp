@@ -16,7 +16,10 @@ extern double DAT_004e2a18;
 #if 0
 struct V3D { float x, y, z; V3D() {} };
 #endif
+// 2026-12-15 (iteration 231): V3E is Vec3 (w / av below). Old line:
+#if 0
 struct V3E { float x, y, z; V3E() {} ~V3E() {} };
+#endif
 #if 0
 struct V3Sub { float x, y, z; float* Sub(float* out, const float* o) const; }; // 0x414330
 #endif
@@ -69,9 +72,9 @@ void ShadowUpdater::Update(ShadowBody* body, ShadowBody* cam, const float* centr
         x = cam->matB[4];
         z = cam->matB[6];
     }
-    V3E w;
+    Vec3 w;
     float* mA = body->matA;
-    float* mT = body->pos;
+    float* mT = &body->pos.x;
     float* mO = &w.x;
     const float* mP = centre;
     float len = (float)sqrt(x * x + z * z);
@@ -121,13 +124,13 @@ void ShadowUpdater::Update(ShadowBody* body, ShadowBody* cam, const float* centr
             fstp dword ptr [eax+4]
         }
     }
-    V3E av;
+    Vec3 av;
     Mat4Local clip, q, invAxes;
     float d[3];
     float up[3];
     float u[3];
     float* a = &av.x;
-    Vec3 r = *(Vec3*)&w - *(Vec3*)cam->pos;
+    Vec3 r = w - cam->pos;
     d[0] = r.x;
     d[1] = r.y;
     d[2] = r.z;
@@ -147,7 +150,7 @@ void ShadowUpdater::Update(ShadowBody* body, ShadowBody* cam, const float* centr
     a[1] = a[1] * ak;
     a[2] = a[2] * ak;
     X87Cross(u, d, a);
-    float c0 = cam->pos[0], c2 = cam->pos[2], c1 = cam->pos[1];
+    float c0 = cam->pos.x, c2 = cam->pos.z, c1 = cam->pos.y;
     double uy = u[1], uz = u[2];
     double ul = u[0] * u[0];
     ul = ul + uz * uz;

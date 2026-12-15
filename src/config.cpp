@@ -348,6 +348,7 @@ void Config::Define(const ConfigKey* keys, int count)
 }
 
 // 2026-12-15 (iteration 219): tools/ehcheck.py: the original has maxState 12 (state 11, parent 0, no cleanup, no state store found in the body); the build has 11. Cause not found; left.
+// 2026-12-15 (iteration 231, rung 0b): state 11 (parent 0 = `message` live, no cleanup, numbered after the whole throw) is the mark of an EH construct in dead code inside the if block (scratch compiles: `if (0) { G = new T(1); }` or a `new` after a `return` give a no-cleanup entry with the enclosing state as parent; Game::CreateTextRenderers 0x430cf0 has six such). After the throw, tried: `return 0;` and `m_entries.push_back(0);` (exact, no state: nothing destructible), `std::string tail;` (634 bytes, no state), the two size() calls moved after the throw (705 bytes: dead code still moves the inline budget). The dead construct also likely spent the inline budget the two size() calls stand in for; its text is unknown, so nothing landed.
 // FUNCTION: RALLYTROPHY 0x4079c0
 // Throws a filename-bearing missing-variable error for the first entry that was never assigned.
 // The filename is the implicit const char* -> string temporary; two extra vector::size() calls before the message
