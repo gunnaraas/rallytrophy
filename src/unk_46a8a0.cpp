@@ -11,11 +11,9 @@
 
 // File-local view of the Game singleton (DAT_0056b0c8): the game.ini TorqueMultiplier (Game::torqueMultiplier in
 // unk_4303e0.h).
-struct CarGameView {
-    BYTE unk0[0x13948c];
-    float torqueMultiplier;            // 0x13948c
-};
-typedef char AssertCarGameTorque[offsetof(CarGameView, torqueMultiplier) == 0x13948c ? 1 : -1];
+// 2026-12-15 (iteration 200): the members of the former CarGameView now live in GameView (include/unk_481390.h):
+//     float torqueMultiplier;            // 0x13948c
+typedef char AssertCarGameTorque[offsetof(GameView, torqueMultiplier) == 0x13948c ? 1 : -1];
 
 // Keys of the car engine ini (0x4fdf30, 58 entries).
 ConfigKey DrivetrainKeys[58] = {
@@ -150,7 +148,7 @@ void Drivetrain::LoadConfig(const char* path, unsigned int checksum)
     endRatio = config.GetFloat("EndRatio");
     gearing = -1;
     idleRpm = config.GetFloat("IdleRpm");
-    float powerScale = ((CarGameView*)DAT_0056b0c8)->torqueMultiplier;
+    float powerScale = DAT_0056b0c8->torqueMultiplier;
     torqueMax = config.GetFloat("TorqueMax") * powerScale;
     curvePoints = config.GetInt("TorqueCurveParams");
     engineFriction = config.GetFloat("EngineFriction");

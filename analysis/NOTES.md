@@ -3931,3 +3931,42 @@ None of the changed headers (unk_43c590.h, unk_4666a0.h, unk_414fe0.h, unk_4af95
   GameView members; their member comments move with them as dated lines. The Game/Sprite single-definition leads
   (182/185) can be retried with the residue table. SaveGame::LoadSlot 0x44d6a0 has a separate sensitivity
   (SoundSource members in GameView), not a count.
+
+## Iteration 200 (Game/Sprite single definition) - 2026-12-15
+
+- **Game landed.** rallytrophy.h loses the opaque `Game` (`#ifndef GAME_FULL_LAYOUT`; its comment line kept, the member comments
+  kept as a dated line); unk_4303e0.cpp no longer defines GAME_FULL_LAYOUT (line kept commented, dated); winmain.cpp includes the
+  14 headers unk_4303e0.cpp uses (`#define _WIN32_DCOM` first, as the 182 patch); unk_403230.cpp forward-declares `class Game;`.
+  The 182 patch's unk_41b9e0.h hunk (mesh_list.h -> forward declaration) was not needed and is not applied.
+- Measured: removing the opaque Game is -15 symbols in every TU that includes rallytrophy.h. LoadConfig 0x411600's residue becomes
+  49 of the iteration-199 table (typedef probes k = 0,1,4,8,12,13,16,17 not exact, k = 20 exact: only r = 49 fits). Unlike iteration
+  182, SnowFall 0x474c50 and SaveGame::LoadSlot 0x44d6a0 flipped too; both follow the same mod-64 count in their own TUs (+15 and +79
+  typedefs at the file top restore both). Of LoadConfig's 17 exact offsets, all but +5 and -4 (SnowFall) / +5 (LoadSlot) are exact for
+  the other two as well, so the three reactors share most of their exact residues. FUN_004a2440 stays exact with the 14 includes at the
+  top of winmain.cpp. Full run with only the Game change: 2021/2024 (those three DIFF).
+- Settled in include/unk_481390.h (GameView) with 15 real Game members in two contiguous blocks: menuItems..sureBox at 0x1390d4
+  (GameView::GetMenuItems returns menuItems) and fadeState..defaultMusicVolume at 0x13920c (GameView::SwitchMusic uses them), net
+  residue 0; tagged `fakematch:` (dated) at the iteration-199 comment. Full: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0;
+  reloccheck 0 definite (105); relocset 7. Names copied from include/unk_4303e0.h.
+- **Sprite not landed.** The 185 patch applies over the Game state except the winmain hunk (re-placed by hand before RunGameFlow
+  0x4a3ca0). Result: SnowFall and LoadSlot exact; LoadConfig 0x411600 flips (3/6 bytes), FUN_004a2440 flips (3099 bytes, 1973
+  differing), and Game::BuildFrontEnd 0x430f60 is 3379 vs 3300 as in iterations 185/186. BuildFrontEnd does not follow the count
+  (k = 1, 2, 7 typedefs: always 3379), so it stays the inline-budget blocker of iteration 186 and no residue choice can land Sprite.
+  LoadConfig's change under the Sprite patch is not a pure count shift: the probes k = 0,1,2,4,5,7,16,32,52 leave no consistent
+  residue (k = 7 should be exact for both remaining candidates and is not), likely because SpriteColor/SpriteMode bring destructors
+  (EH knowledge, as LoadSlot's SoundSource effect of iteration 199). Patch not applied; analysis/leads/sprite_single_definition_185.patch
+  still applies (winmain hunk by hand). ~50 single-file compiles, 3 full runs.
+
+## Iteration 200 (Game views to GameView) - 2026-12-15
+
+- RaceGameView (unk_490950, textures1/2), HudGameView (unk_40b0c0, paceNotes), CarGameView (unk_46a8a0, torqueMultiplier; the offsetof assert now names GameView), StageTableGameView (unk_4856e0, STAGES is GetStageTable()) are gone; their member lines stay as dated comment blocks where the views were. The raw `(char*)DAT_0056b0c8 + 0x3aec` StageTable casts (unk_4856e0, five sites) use GetStageTable().
+- NameMenuGame::profiles is now `(ProfileList*)DAT_0056b0c8->replayStore` (GameView::replayStore, 0x2dd0).
+- Kept (GameView has no member): NameMenuGame::caret (0x2008, CaretDrawer view of the SlotMenu; SlotMenu is not included in unk_4856e0 and its DrawCaret takes Color); StageRecordGameView records[] at 0x3680 and the raw `+0x367c` / `+0x3680` StageRecord casts (0x367c + stage * 0x5e8 differs from 0x3680 + (stage - 1) * 0x5e8 in codegen; GameView only has bytes unk2dd4 there). Next step needs a header slot: `StageRecord records[]` at 0x3680 in GameView (StageRecord is defined in unk_4856e0.cpp, 0x5e8 bytes).
+- No header edited. Per-file counts unchanged (unk_490950 31/31, unk_40b0c0 13/13, unk_46a8a0 23/23, unk_4856e0 123 marked, 1 NONMATCHING: PointsScreen 0x48b080). Full results below.
+- Full: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 0 definite (105); relocset 7; no `//` comment line lost (sorted diff against the original files).
+- Merge review (iteration 200): both accepted. Game has one definition (the opaque rallytrophy.h Game is gone);
+  LoadConfig, SnowFall and SaveGame::LoadSlot all follow a mod-64 symbol count in their own TUs, and residue 0 is
+  restored with 15 real Game members in GameView (tagged fakematch:). Sprite stays parked: Game::BuildFrontEnd
+  0x430f60 (3379 vs 3300) does not follow the count. Open question: NameMenuGame reads its profile list through
+  GameView::replayStore (0x2dd0), which iteration 198 named the replay store; one of the two names is wrong — check
+  what 0x2dd0's constructor builds. Next header step: StageRecord records[] at 0x3680 in GameView.

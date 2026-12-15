@@ -1,7 +1,8 @@
 // Game (0x4303e0-0x437e9f): the front-end/game singleton at DAT_0056b0c8. Map: analysis/range-4303e0.md; class in
 // include/unk_4303e0.h.
 // Work groups: G1 (lifecycle, menu label ctor/dtor, module-end stubs; prefix G1_), G2..G17 (see the map).
-#define GAME_FULL_LAYOUT                // the full Game class of unk_4303e0.h replaces rallytrophy.h's
+// #define GAME_FULL_LAYOUT                // the full Game class of unk_4303e0.h replaces rallytrophy.h's
+// 2026-12-15 (iteration 200): the define above is gone with rallytrophy.h's opaque Game; include/unk_4303e0.h is the one Game.
 #include "nullstr.h"
 #include "debug_log.h"
 #include <string>
@@ -2528,6 +2529,7 @@ int GameObj::FUN_00436250(MenuScreen* screen)
 // ---- Group G14 (draft GE) ----
 
 // rallytrophy.h already declares an opaque `Game`; this module-local view is the one the parent merges into class Game.
+// 2026-12-15 (iteration 200): rallytrophy.h no longer declares Game (include/unk_4303e0.h is the one definition).
 class G14_Game : public MenuGame {
 public:
     int ConfirmExit(MenuScreen* screen); // 0x4368a0: Yes/No confirmation dialog (1 = confirmed)

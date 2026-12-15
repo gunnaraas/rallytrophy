@@ -38,10 +38,8 @@ U40A850Query::U40A850Query()
 
 // Compiler-generated $E initialiser and atexit registration of this global.
 // File-local view of the Game singleton (DAT_0056b0c8): the pace-note overlay sprite (Game::paceNotes in unk_4303e0.h).
-struct HudGameView {
-    BYTE unk0[0x139488];
-    Sprite* paceNotes;                 // 0x139488: data/global/overlay/pacenotes.tga
-};
+// 2026-12-15 (iteration 200): the members of the former HudGameView now live in GameView (include/unk_481390.h):
+//     Sprite* paceNotes;                 // 0x139488: data/global/overlay/pacenotes.tga
 static HudVec2 DAT_005083d8(512.0f, 100.0f);
 static HudVec2 DAT_005083d0(64.0f, 64.0f);
 
@@ -208,7 +206,7 @@ void TrailQueue::Draw(int now)
     h = DAT_005083d0.x * ys;
     step = DAT_004f2ffc * ys + h;
     DAT_0056b0ac->vf38(0);
-    Sprite* spr = ((HudGameView*)DAT_0056b0c8)->paceNotes;
+    Sprite* spr = DAT_0056b0c8->paceNotes;
     DAT_0056b0ac->vf35(spr);
     unsigned i = head;
     for (int n = 4; n; n--) {

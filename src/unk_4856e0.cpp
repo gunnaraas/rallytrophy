@@ -1667,11 +1667,13 @@ public:
     void DrawCaret(class RenderDevice* device, float x, float y, DWORD color);
 };
 // The two members of DAT_0056b0c8 the name menu uses (the global is a GameView elsewhere).
+// 2026-12-15 (iteration 200): the profiles member of the former NameMenuGame now lives in GameView (include/unk_481390.h,
+// as replayStore, read through ProfileList):
+//     ProfileList* profiles;             // 0x2dd0
+// GameView has no member for the SlotMenu's caret drawer (slotMenu is bytes; SlotMenu is not included here), so the view stays for it.
 struct NameMenuGame {
     BYTE unk0[0x2008];
     CaretDrawer caret;                 // 0x2008: SlotMenu, only its caret drawer is called
-    BYTE unk2009[0x2dd0 - 0x2009];
-    ProfileList* profiles;             // 0x2dd0
 };
 extern char DAT_005070b0[];            // empty text
 extern int DAT_00501464;               // game mode (0..3)
@@ -1701,7 +1703,7 @@ int RaceMode::PauseMenu(int reset, int noRestart)
     if (DAT_00501464 == 1 || DAT_00501464 == 0) {
         int stage = unk28;
         int time = unk2c;
-        int best = ((StageTable*)((char*)DAT_0056b0c8 + 0x3aec))->FUN_00443620(stage);
+        int best = DAT_0056b0c8->GetStageTable()->FUN_00443620(stage);
         if (DAT_00501458) {
             best = ((StageRecord*)((char*)DAT_0056b0c8 + 0x367c))[stage].best;
             time -= ((StageRecord*)((char*)DAT_0056b0c8 + 0x3680))[unk28].best;
@@ -1827,13 +1829,13 @@ int RaceMode::PauseMenu(int reset, int noRestart)
                     if (DAT_00501464 == 0) {
                         int stage = unk28;
                         int time = unk2c;
-                        int best = ((StageTable*)((char*)DAT_0056b0c8 + 0x3aec))->FUN_00443620(stage);
+                        int best = DAT_0056b0c8->GetStageTable()->FUN_00443620(stage);
                         if (DAT_00501458) {
                             best = ((StageRecord*)((char*)DAT_0056b0c8 + 0x367c))[stage].best;
                             time -= ((StageRecord*)((char*)DAT_0056b0c8 + 0x3680))[unk28].best;
                         }
                         if (time == best) {
-                            if (stage == ((StageTable*)((char*)DAT_0056b0c8 + 0x3aec))->FUN_00443580()) {
+                            if (stage == DAT_0056b0c8->GetStageTable()->FUN_00443580()) {
                                 text.assign(GetText(0x17));
                             } else {
                                 text.assign(GetText(0x157));
@@ -1844,7 +1846,7 @@ int RaceMode::PauseMenu(int reset, int noRestart)
                     } else if (DAT_00501464 == 1) {
                         int stage = unk28;
                         int time = unk2c;
-                        int best = ((StageTable*)((char*)DAT_0056b0c8 + 0x3aec))->FUN_00443620(stage);
+                        int best = DAT_0056b0c8->GetStageTable()->FUN_00443620(stage);
                         if (DAT_00501458) {
                             best = ((StageRecord*)((char*)DAT_0056b0c8 + 0x367c))[stage].best;
                             time -= ((StageRecord*)((char*)DAT_0056b0c8 + 0x3680))[unk28].best;
@@ -1931,7 +1933,7 @@ int RaceMode::NameMenu(int reset)
     int result = 0;
     m_image->Draw(DAT_0056b0ac, 0);
     if (reset) {
-        ProfileList* profiles = ((NameMenuGame*)DAT_0056b0c8)->profiles;
+        ProfileList* profiles = ((ProfileList*)DAT_0056b0c8->replayStore);
         for (int i = 0; i < 8; i++) {
             profiles->FUN_00404930(i, &m_slots[i]);
         }
@@ -2042,7 +2044,7 @@ int RaceMode::NameMenu(int reset)
                 if (M_TEXT.size() > 0) {
                     m_editing = 0;
                     TEXT_DEVICE->textInput = 0;
-                    ProfileList* profiles = ((NameMenuGame*)DAT_0056b0c8)->profiles;
+                    ProfileList* profiles = ((ProfileList*)DAT_0056b0c8->replayStore);
                     profiles->FUN_00404100(unk24c - 2, M_TEXT.c_str());
                     profiles->FUN_00404930(unk24c - 2, &m_slots[unk24c - 2]);
                 }
@@ -2202,15 +2204,14 @@ ReplayHeader DAT_00565390;
 #define RECORDS (&DAT_0056b0c8->records)
 // File-local views of the Game singleton (DAT_0056b0c8): the stage table at +0x3aec (Game::trackSelect) and the
 // per-stage record array at +0x3680 (the +0x367c base used elsewhere is the same array minus one int).
-struct StageTableGameView {
-    BYTE unk0[0x3aec];
-    StageTable stages;                 // 0x3aec
-};
+// 2026-12-15 (iteration 200): the stage table member of the former StageTableGameView now lives in GameView (include/unk_481390.h,
+// read through GetStageTable()):
+//     StageTable stages;                 // 0x3aec
 struct StageRecordGameView {
     BYTE unk0[0x3680];
     StageRecord records[1];            // 0x3680
 };
-#define STAGES (&((StageTableGameView*)DAT_0056b0c8)->stages)
+#define STAGES (DAT_0056b0c8->GetStageTable())
 
 // A std::string whose append(const char*, n) the original calls out of line (0x403ba0) at every site.
 typedef std::string StdString;

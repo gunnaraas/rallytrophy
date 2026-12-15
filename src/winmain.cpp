@@ -11,7 +11,22 @@
 // globals stay `extern` in rallytrophy.h (removing declarations from it would flip the reactors).
 // 2026-12-14 (TU split, iteration 172): this file is now only the TU 0x4a19f0..0x4a49b0 (pair 0x4a4a80); the TUs 0x4a1760..0x4a19b0 and 0x4a4ae0 went to
 // winmain_preinit.cpp and winmain_init.cpp (see there): the interleave was the static-initialiser stubs of the first TU, not shared code.
+#define _WIN32_DCOM // CoInitializeEx (before the first <windows.h>, as in rallytrophy.h)
+#include "unk_481390.h"
+#include "unk_4843e0.h"
 #include "rallytrophy.h"
+#include "unk_450ee0.h"
+#include "unk_445e80.h"
+#include "unk_43f9e0.h"
+#include "unk_439170.h"
+#include "unk_43c590.h"
+#include "unk_43a390.h"
+#include "unk_43d770.h"
+#include "unk_44ea60.h"
+#include "unk_44b930.h"
+#include "unk_441370.h"
+#include "unk_45e480.h"
+#include "unk_4303e0.h"
 // <iostream> declares the static ios_base::Init (0x56b97d) and _Winit (0x56b97c) objects; in this module it is
 // included after the particle pool.
 #include <iostream>

@@ -421,18 +421,10 @@ private:
 };
 
 // The game itself (0x139894 bytes). The full layout is include/unk_4303e0.h (its TU defines GAME_FULL_LAYOUT).
-#ifndef GAME_FULL_LAYOUT
-class Game {
-public:
-    Game();                // 0x4303e0
-    ~Game();               // 0x430760
-    void Run();   // runs the game (menus and races)
-    void RunNetworkGame();   // alternative entry used when T_56b0b8::FUN_004853d0() is set
-
-private:
-    char m_data[0x139894];
-};
-#endif
+// 2026-12-15 (iteration 200): the opaque Game view that stood here under #ifndef GAME_FULL_LAYOUT is gone; the one
+// definition is include/unk_4303e0.h (winmain.cpp includes it; GAME_FULL_LAYOUT no longer exists). Its member comments:
+// Game() 0x4303e0; ~Game() 0x430760; Run() runs the game (menus and races); RunNetworkGame() alternative entry used
+// when T_56b0b8::FUN_004853d0() is set.
 
 // Full-screen image such as the loading screen (0x48 bytes). The typed layout is include/loading_screen.h
 // (its TU defines LOADING_SCREEN_FULL_LAYOUT).

@@ -16,6 +16,7 @@ extern char DAT_005070b8[];                   // scratch buffer filled by _itoa
 extern float DAT_005070d8, DAT_005070dc;
 extern int (*DAT_0059b2f8)();                 // Bink/clock import slot: millisecond counter
 
+class Game; // the one definition is include/unk_4303e0.h
 extern Game* DAT_0056b0c8;
 class GameView {                              // the game object seen as its view; see include/unk_481390.h
 public:

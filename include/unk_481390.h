@@ -803,6 +803,10 @@ public:
     // 2026-12-15 (iteration 198): one layout for the Game object's views; Game in include/unk_4303e0.h is the full one.
     // 2026-12-15 (iteration 199): fakematch: this member set is exact for LoadConfig 0x411600, whose register tie follows the symbol count
     // before it modulo 64 (analysis/NOTES.md, iteration 199): a header edit before it has about a 1 in 4 chance to keep it.
+    // 2026-12-15 (iteration 200): fakematch: rallytrophy.h lost the opaque Game (one Game definition, include/unk_4303e0.h), 15 symbols
+    // before LoadConfig 0x411600, SnowFall 0x474c50 and SaveGame::LoadSlot 0x44d6a0 (all three flipped). The two member blocks added here
+    // (menuItems..sureBox 0x1390d4, read by GetMenuItems; fadeState..defaultMusicVolume 0x13920c, used by SwitchMusic) are 15 real Game
+    // members chosen for their count: net residue 0 of the iteration-199 table, all three exact.
     SlotMenu* GetSlotMenu() { return (SlotMenu*)slotMenu; }
     StageTable* GetStageTable() { return (StageTable*)stageTable; }
     BYTE unk0[0x2008];
@@ -820,9 +824,24 @@ public:
     BYTE unk1390c0[4];
     TextRenderer* smallText;           // 0x1390c4
     TextRenderer* text;                // 0x1390c8
-    BYTE unk1390cc[0x1390f8 - 0x1390cc];
+    BYTE unk1390cc[0x1390d4 - 0x1390cc];
+    Sprite* menuItems;                 // 0x1390d4: data/menu/MenuItems.tga (GetMenuItems)
+    Sprite* sprite1390d8;              // 0x1390d8: "MouseCursor"
+    Sprite* sprite1390dc;              // 0x1390dc
+    Sprite* sprite1390e0;              // 0x1390e0
+    Sprite* sprite1390e4;              // 0x1390e4
+    Sprite* sprite1390e8;              // 0x1390e8
+    Sprite* sprite1390ec;              // 0x1390ec
+    Sprite* sprite1390f0;              // 0x1390f0
+    Sprite* sureBox;                   // 0x1390f4: data/menu/surebox.tga
     Sprite* flags;                     // 0x1390f8: the flag sheet
-    BYTE unk1390fc[0x139224 - 0x1390fc];
+    BYTE unk1390fc[0x13920c - 0x1390fc];
+    int fadeState;                     // 0x13920c: music fade 0 = none, 1 = out, 2 = in
+    int fadeStart;                     // 0x139210: tick count when the current fade phase began
+    int musicSet;                      // 0x139214: music set playing (-1 = none)
+    int nextMusicSet;                  // 0x139218: set being faded to
+    int musicVolume;                   // 0x13921c: last stream volume set
+    int defaultMusicVolume;            // 0x139220: game.ini DefaultMusicVolume
     GameSound soundMove;               // 0x139224
     GameSound soundSelect;             // 0x139294
     GameSound soundBack;               // 0x139304
