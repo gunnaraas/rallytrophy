@@ -81,7 +81,7 @@ struct RaceCar {
     float speedSq;                     // 0x1f13c
     BYTE unk1f140[0x1f144 - 0x1f140];
     int passed;                        // 0x1f144: checkpoints passed
-    int clock;                      // 0x1f148
+    int raceTime;                   // 0x1f148
     BYTE unk1f14c[0x1f158 - 0x1f14c];
     BYTE tracks;                       // 0x1f158: tyre tracks enabled
     BYTE unk1f159[0x1f2bc - 0x1f159];

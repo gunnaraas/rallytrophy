@@ -37,7 +37,7 @@ void CarSnapshot::Clear()
         angleB[i] = 0;
         angleA[i] = 0;
     }
-    int* block = (int*)&unk44;
+    int* block = (int*)&shiftLimit;
     for (i = 0; i < 8; i++)
         block[i] = 0;
     lamps[0] = 0;
@@ -87,7 +87,7 @@ CarSnapshot* Car::SaveSnapshot(int slot)
         s->angleB[i] = w->GetAngleB();
         s->angleA[i] = w->GetAngleA();
     }
-    s->unk44 = c->GetUnk1c758();
+    s->shiftLimit = c->GetUnk1c758();
     s->lamps[0] = c->lamp[0].state;
     s->lamps[1] = c->lamp[1].state;
     s->lamps[2] = c->lamp[2].state;
@@ -142,7 +142,7 @@ void Car::RestoreSnapshot(int slot)
         w->angleB = s->GetAngleB(i);
         w->angleA = s->GetAngleA(i);
     }
-    c->unk1c758 = s->unk44;
+    c->shiftLimit = s->shiftLimit;
     BYTE l0 = s->lamps[0], l1 = s->lamps[1], l2 = s->lamps[2], l3 = s->lamps[3];
     c->lamp[3].state = l3;
     c->lamp[0].state = l0;

@@ -10,7 +10,7 @@
 
 // The Car as the sound update sees it: the drivetrain at +0xdb8 (CarSoundView has no member there).
 // 2026-12-15 (iteration 199): CarSoundView::drive (unk_4666a0.h) is that member now; the CarDriveView struct is gone.
-typedef char CarSoundView_drive_check[offsetof(CarSoundView, drive) == 0xdb8 ? 1 : -1];
+typedef char CarSoundView_drive_check[offsetof(CarSoundView, drivetrain) == 0xdb8 ? 1 : -1];
 
 // Keys of the car Sounds.ini (0x4fdba0, 25 entries).
 ConfigKey SoundKeys[25] = {
@@ -395,7 +395,7 @@ void Car::UpdateSounds(int dt)
                 q->id = 0;
             }
         }
-        if (v->state != 2) {
+        if (v->replayMode != 2) {
             if (DAT_0050147c) {
                 if (v->flagA && v->raceTime - v->lastA > 5000) {
                     int id;
@@ -472,7 +472,7 @@ void Car::UpdateSounds(int dt)
     v->softVolume = 0;
 
     {
-        float smoothed = v->drive.GetSmoothedRpm();
+        float smoothed = v->drivetrain.GetSmoothedRpm();
         float rpm = smoothed + v->throttleRpm * v->throttle;
         float fade[3];
         int volumes[3];
@@ -538,7 +538,7 @@ void Car::UpdateSounds(int dt)
         int counts[4];
         int ids[4];
         for (i = 0; i < 4; i++) {
-            if (v->wheel[i].contact && v->wheelSurface[i] < 15) {
+            if (v->wheel[i].active && v->wheelSurface[i] < 15) {
                 int surf = v->wheelSurface[i];
                 int j;
                 for (j = 0; j < nIds; j++) {
@@ -584,14 +584,14 @@ void Car::UpdateSounds(int dt)
         int n = 0;
         for (i = 0; i < 4; i++) {
             SoundWheel* w = &v->wheel[i];
-            if (w->contact) {
-                sum68 += w->v68;
+            if (w->active) {
+                sum68 += w->value;
                 // fakematch: the three loaded temps give the original's fld + faddp without fxch
-                float x64 = w->v64;
+                float x64 = w->slipAngle;
                 sum64 += x64;
-                float x6c = w->v6c;
+                float x6c = w->lonSlipSpeed;
                 sum6c += x6c;
-                float x70 = w->v70;
+                float x70 = w->latSlipSpeed;
                 sum70 += x70;
                 n++;
             }

@@ -98,20 +98,20 @@ struct CarSetupView {
     float steerRange;                  // 0x18: SetSteeringPreset
     float steerRange2;                 // 0x1c
     BYTE unk20[0xce8 - 0x20];
-    CarWheelSetup wheel[4];            // 0xce8: rate of wheel 0..3 at 0xd00, 0xd34, 0xd68, 0xd9c
-    Drivetrain drive;                  // 0xdb8
+    CarWheelSetup spring[4];           // 0xce8: rate of wheel 0..3 at 0xd00, 0xd34, 0xd68, 0xd9c
+    Drivetrain drivetrain;             // 0xdb8
     BYTE unkfa0[0x10ec - 0xfa0];
-    float steerBase;                   // 0x10ec
-    float steerBase2;                  // 0x10f0
+    float tireTurnAngleIn;             // 0x10ec
+    float tireTurnAngleOut;            // 0x10f0
     BYTE unk10f4[0x1108 - 0x10f4];
-    float balanceLevel[3];             // 0x1108
+    float brakeBalance[3];             // 0x1108
     BYTE unk1114[0x1138 - 0x1114];
     float springTable[16];             // 0x1138 (indexed by SetSuspensionPreset)
     BYTE unk1178[0x11fc - 0x1178];
     float damperTable[16];             // 0x11fc
     BYTE unk123c[0x1500 - 0x123c];
     TyreSurface tyreScale[6];          // 0x1500: per tyre set
-    TyreSurface surface[30];           // 0x1680: loaded surfaces
+    TyreSurface tyreSurface[30];       // 0x1680: loaded surfaces
     void ApplyWheel(int n);            // 0x45a7a0 (thiscall on the Car)
 };
 

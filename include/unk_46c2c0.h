@@ -150,7 +150,7 @@ public:
     float combinedSlip;                /* combined slip (UpdateForces) */                        // 0x294
     int active;                        // 0x298: CarWheel.active
     int touching;                      // 0x29c: CarWheel.touching
-    float unk2a0;                      // 0x2a0
+    float brakeDamage;                 // 0x2a0
     float steer;                       // 0x2a4: steer angle in units of 5 degrees
     int side;                          // 0x2a8
     float load;                        // 0x2ac
@@ -178,7 +178,7 @@ public:
     float ffFrictionOffset;            // 0x320: 1.5
     float ffCenteringOffset;           // 0x324: 2.0
     float friction;                    // 0x328
-    float share;                       // 0x32c: drive torque share
+    float driveShare;                  // 0x32c: drive torque share
 };
 
 #endif

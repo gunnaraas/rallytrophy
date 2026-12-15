@@ -8,9 +8,9 @@
 // is the tail of this object, starting at +0x298).
 struct DriveWheel {
     BYTE unk0[0x264];
-    float unk264;                      // 0x264: Car+0x28c for wheel 0 (radius, read by SelectGear)
+    float tireRadius;                  // 0x264: Car+0x28c for wheel 0 (radius, read by SelectGear)
     BYTE unk268[0x270 - 0x268];
-    float unk270;                      // 0x270: Car+0x298 for wheel 0 (read by IntegrateEngineSpeed)
+    float inertia;                     // 0x270: Car+0x298 for wheel 0 (read by IntegrateEngineSpeed)
     BYTE unk274[0x284 - 0x274];
     float spin;                        // 0x284: spin speed
     BYTE unk288[0x32c - 0x288];

@@ -151,19 +151,19 @@ struct ContactView {
     int breaks;                        // 0x1f2c4
     BYTE unk1f2c8[4];
     int hardCount;                     // 0x1f2cc
-    int mediumCount;                   // 0x1f2d0
+    int softCount;                     // 0x1f2d0
     float lastPos[3];                  // 0x1f2d4
     float hardPos[3];                  // 0x1f2e0
     int hardVolume;                    // 0x1f2ec
-    float mediumPos[3];                // 0x1f2f0
-    int mediumVolume;                  // 0x1f2fc
+    float softPos[3];                  // 0x1f2f0
+    int softVolume;                    // 0x1f2fc
     void ApplyWheel(int n);            // 0x45a7a0
 };
 #define CV_OFFSET(m) ((int)&((ContactView*)0)->m)
 typedef char ContactView_check1[CV_OFFSET(lamp) == 0x1bcf0 ? 1 : -1];
 typedef char ContactView_check2[CV_OFFSET(rec) == 0x1c914 ? 1 : -1];
 typedef char ContactView_check3[CV_OFFSET(count) == 0x1f114 ? 1 : -1];
-typedef char ContactView_check4[CV_OFFSET(mediumVolume) == 0x1f2fc ? 1 : -1];
+typedef char ContactView_check4[CV_OFFSET(softVolume) == 0x1f2fc ? 1 : -1];
 typedef char ContactView_check5[CV_OFFSET(zone74c) == 0x1c74c ? 1 : -1];
 typedef char ContactView_check6[CV_OFFSET(spring) == 0xce8 ? 1 : -1];
 typedef char ContactView_check7[CV_OFFSET(hood) == 0x1f68 ? 1 : -1];
@@ -382,17 +382,17 @@ void Car::ProcessContacts()
         } else if (r->strength > 6.0f) {
             float f = kHitScale * r->strength * 127.0f;
             int vol = FloatToInt(f);
-            if (vol > v->mediumVolume) {
+            if (vol > v->softVolume) {
                 if (vol > 0x7f) {
                     vol = 0x7f;
                 } else if (vol < 0) {
                     vol = 0;
                 }
-                v->mediumVolume = vol;
-                v->mediumCount++;
-                v->mediumPos[0] = centre.x;
-                v->mediumPos[1] = centre.y;
-                v->mediumPos[2] = centre.z;
+                v->softVolume = vol;
+                v->softCount++;
+                v->softPos[0] = centre.x;
+                v->softPos[1] = centre.y;
+                v->softPos[2] = centre.z;
             }
         }
         float k = (r->strength - lo) * inv;
@@ -724,13 +724,13 @@ void Car::ApplyWheel(int n)
     CarDamageView* v = (CarDamageView*)this;
     float base, b, c;
     if (n < 2) {
-        base = v->tabA[v->setup];
-        b = v->tabB[v->setup];
-        c = v->tabC[v->setup];
+        base = v->frontConst[v->setup];
+        b = v->frontBump[v->setup];
+        c = v->frontRebound[v->setup];
     } else {
-        base = v->tabD[v->setup];
-        b = v->tabE[v->setup];
-        c = v->tabF[v->setup];
+        base = v->rearConst[v->setup];
+        b = v->rearBump[v->setup];
+        c = v->rearRebound[v->setup];
     }
     float d = v->wheelDamage[n];
     v->spring[n].a = (1.0f - d * 0.45f) * base;
@@ -889,7 +889,7 @@ void Car::ResetBrakeDamage()
 {
     CarDamageView* v = (CarDamageView*)this;
     for (int i = 0; i < 4; i++) {
-        v->wheel[i].brake = 0;
+        v->wheel[i].brakeDamage = 0;
     }
     v->latch[4] = 0;
 }
@@ -921,7 +921,7 @@ float Car::GetBrakeDamage()
     CarDamageView* v = (CarDamageView*)this;
     float sum = 0;
     for (int i = 0; i < 4; i++) {
-        sum += v->wheel[i].brake;
+        sum += v->wheel[i].brakeDamage;
     }
     sum *= 0.5f;
     int bits = *(int*)&sum;

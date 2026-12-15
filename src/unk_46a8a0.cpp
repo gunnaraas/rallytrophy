@@ -277,7 +277,7 @@ int Drivetrain::SelectGear()
     float dot = v.x * fwd->x + v.y * fwd->y + v.z * fwd->z;
     if (*(unsigned*)&dot & 0x80000000)
         v -= *fwd * dot;
-    float w = v.Length() * 60.0f / (car->wheel[0].unk264 * 6.2831855f);
+    float w = v.Length() * 60.0f / (car->wheel[0].tireRadius * 6.2831855f);
     int g = targetGear;
     if (g <= 0)
         g = 1;
@@ -602,7 +602,7 @@ float Drivetrain::IntegrateEngineSpeed(float dt, float wheelSpeed)
             g *= ratio[gear + 1];
             float g2 = g * g;
             float e2 = endRatio * endRatio;
-            inertia = (e2 * inertiaDriveShaft + g2 * gearInertia[gear + 1] + car->wheel[0].unk270 * 2) * clutch / g2 + inertiaEngine;
+            inertia = (e2 * inertiaDriveShaft + g2 * gearInertia[gear + 1] + car->wheel[0].inertia * 2) * clutch / g2 + inertiaEngine;
         }
         float drive = (1.0f - clutch) * engineTorque * 9.549296f;
         engineSpeed = drive * dt / inertia + (x - engineSpeed) * clutch + engineSpeed;

@@ -73,7 +73,7 @@ SkidMarks::SkidMarks()
     head = -1;
     count = 0;
     prev = 0;
-    unk144 = 0.4f;
+    fullWidth = 0.4f;
     width = 0.2f;
     lastLength = 0;
     id = 0;

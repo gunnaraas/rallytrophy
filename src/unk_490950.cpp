@@ -307,9 +307,9 @@ void Player::ResetRaceState()
     }
     c->throttle = 0;
     c->SetBrake(1.0f);
-    c->clutch = 0;
-    c->steer = 0;
-    c->steerSet = 1;
+    c->handbrake = 0;
+    c->steerAnalog = 0;
+    c->analog = 1;
     unk50 = 0;
     unk4c = 0;
     ping = 0;
@@ -385,7 +385,7 @@ void Player::UpdateAI(float dt, int local)
 // FUNCTION: RALLYTROPHY 0x491e10
 AiPath* Player::GetAiPath()
 {
-    return car->sub->aiPath;
+    return car->stage->aiPath;
 }
 
 // FUNCTION: RALLYTROPHY 0x491f70
@@ -711,10 +711,10 @@ void Player::InterpolateInput(int t)
     c->SetBrake(v1);
     float t2 = v2;
     float t3 = v3;
-    c->clutch = t2;
-    c->steer = *(int*)&v4;
-    c->handbrake = t3;
-    c->steerSet = 1;
+    c->handbrake = t2;
+    c->steerAnalog = *(int*)&v4;
+    c->clutch = t3;
+    c->analog = 1;
 }
 
 // Computes the stage times of a simulated opponent from its skill table: each of the ten

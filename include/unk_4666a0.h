@@ -131,12 +131,12 @@ public:
 // A wheel as the sound code sees it (stride 0x330, at Car+0x28; the CarWheel of unk_481390.h starts at +0x298).
 struct SoundWheel {
     BYTE unk0[0x298];
-    int contact;                       // 0x298: non-zero when the wheel is in use
+    int active;                        // 0x298: non-zero when the wheel is in use
     BYTE unk29c[0x2fc - 0x29c];
-    float v64;                         // 0x2fc
-    float v68;                         // 0x300 (summed, never used)
-    float v6c;                         // 0x304
-    float v70;                         // 0x308
+    float slipAngle;                   // 0x2fc
+    float value;                       // 0x300 (summed, never used)
+    float lonSlipSpeed;                // 0x304
+    float latSlipSpeed;                // 0x308
     BYTE unk30c[0x330 - 0x30c];
 };
 
@@ -160,7 +160,7 @@ struct CarSoundView {
     SoundBody* body;                   // 0x24
     SoundWheel wheel[4];               // 0x28
     BYTE unkce8[0xdb8 - 0xce8];
-    Drivetrain drive;                  // 0xdb8 (0x1e8 bytes; unk_46a8a0.h)
+    Drivetrain drivetrain;             // 0xdb8 (0x1e8 bytes; unk_46a8a0.h)
     BYTE unkfa0[0xff4 - 0xfa0];
     float viewOffset;                  // 0xff4: x offset of the cockpit view (replaces the sound locations)
     BYTE unkff8[0x1338 - 0xff8];
@@ -174,7 +174,7 @@ struct CarSoundView {
     BYTE unk1eb8[0x1becc - 0x1eb8];
     class Player* player;              // 0x1becc
     BYTE unk1bed0[0x1befc - 0x1bed0];
-    int state;                         // 0x1befc: 2 = no random sounds
+    int replayMode;                    // 0x1befc: 2 = no random sounds
     BYTE unk1bf00[4];
     SoundSlot slot[5];                 // 0x1bf04, stride 0x74 (init order differs)
     SoundSource crash[3];              // 0x1c148, stride 0x70 (hard, window, light)

@@ -81,7 +81,7 @@ void Car::UpdateLights()
                 trans = body->pos;
                 mat = body->m;
                 in = (const float*)&front;
-                out = (float*)&v->position;
+                out = (float*)&v->lightPos;
                 LIGHT_TRANSFORM();
                 rec->dead = 1;
                 rec->light->Show();
@@ -106,7 +106,7 @@ void Car::UpdateLights()
                 trans = body->pos;
                 mat = body->m;
                 in = (const float*)&front;
-                out = (float*)&v->position;
+                out = (float*)&v->lightPos;
                 LIGHT_TRANSFORM();
                 rec->dead = 1;
                 rec->light->Show();
@@ -137,7 +137,7 @@ void Car::UpdateLights()
             trans = body->pos;
             mat = body->m;
             in = (const float*)&rear;
-            out = (float*)&v->position;
+            out = (float*)&v->lightPos;
             LIGHT_TRANSFORM();
             LightSprite* glow = i == 0 ? v->glow0 : v->glow1;
             if (glow) {
@@ -161,19 +161,19 @@ void Car::UpdateLights()
             trans = body->pos;
             mat = body->m;
             in = (const float*)&rear;
-            out = (float*)&v->position;
+            out = (float*)&v->lightPos;
             LIGHT_TRANSFORM();
             rec->dead = 1;
             rec->light->Show();
         }
     }
-    bool braking = v->brakeInput > 0.0f;
+    bool braking = v->brake > 0.0f;
     bool reversing = v->gear == -1;
     if (v->sprite1be90) {
         if (braking) {
-            *v->sprite1be90 = v->brakingValue;
+            *v->sprite1be90 = v->lightsBraking;
         } else {
-            *v->sprite1be90 = v->idleValue;
+            *v->sprite1be90 = v->lightsLit;
         }
     }
     for (i = 0; i < 2; i++) {

@@ -366,7 +366,7 @@ void Car::LoadTyreDynamics(int value)
         cStiffness[4] = (char)(ones + '0');
         zFriction[4] = (char)(ones + '0');
         xFriction[4] = (char)(ones + '0');
-        TyreSurface* s_ = &v->surface[i];
+        TyreSurface* s_ = &v->tyreSurface[i];
         float* cp = &s_->zStiffness.v[1];
         s_->rollingResistance = config.GetFloat(rollingResistance) * scale->rollingResistance;
         s_->inducedDrag = config.GetFloat(inducedDrag) * scale->inducedDrag;
@@ -392,12 +392,12 @@ void Car::SetGearingPreset(int value)
 {
     CarSetupView* v = (CarSetupView*)this;
     v->setup.value[1] = value;
-    v->drive.SetGearing(value);
+    v->drivetrain.SetGearing(value);
 }
 
 static __forceinline void SetRate(CarSetupView* v, int wheel, float rate)
 {
-    v->wheel[wheel].rate = rate;
+    v->spring[wheel].rate = rate;
 }
 
 // FUNCTION: RALLYTROPHY 0x466520
@@ -429,19 +429,19 @@ void Car::SetBalancePreset(int value)
     v->setup.value[3] = value;
     switch (value) {
     case 0:
-        v->balance = v->balanceLevel[0];
+        v->balance = v->brakeBalance[0];
         break;
     case 1:
-        v->balance = (v->balanceLevel[1] + v->balanceLevel[0]) * 0.5f;
+        v->balance = (v->brakeBalance[1] + v->brakeBalance[0]) * 0.5f;
         break;
     case 2:
-        v->balance = v->balanceLevel[1];
+        v->balance = v->brakeBalance[1];
         break;
     case 3:
-        v->balance = (v->balanceLevel[2] + v->balanceLevel[1]) * 0.5f;
+        v->balance = (v->brakeBalance[2] + v->brakeBalance[1]) * 0.5f;
         break;
     case 4:
-        v->balance = v->balanceLevel[2];
+        v->balance = v->brakeBalance[2];
         break;
     }
 }
@@ -453,8 +453,8 @@ void Car::SetSteeringPreset(int value)
     CarSetupView* v = (CarSetupView*)this;
     float scale[5] = { 0.75f, 0.875f, 1.0f, 1.125f, 1.25f };
     v->setup.value[4] = value;
-    v->steerRange = v->steerBase * scale[value];
-    v->steerRange2 = v->steerBase2 * scale[value];
+    v->steerRange = v->tireTurnAngleIn * scale[value];
+    v->steerRange2 = v->tireTurnAngleOut * scale[value];
 }
 
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.

@@ -501,14 +501,14 @@ public:
     Vec3 ctrl10;                       // 0x13fc
     Vec3 ctrl11;                       // 0x1408
     BYTE unk1414[0x142c - 0x1414];
-    int unk142c;                       // 0x142c: cleared by ResetControls
+    int airborne;                      // 0x142c: cleared by ResetControls
     CarTrace vec1430;                  // 0x1430: state 0x13 (reserve(0x400) by the ctor); +0x1460 = 0x11
     CarTrace vec1464;                  // 0x1464: state 0x14 (reserve(0x400)); +0x1494 = 0x11
     EmptyBlock<0x10> blk1498;          // 0x1498: state 0x15
     RawMatrix mat14a8;                 // 0x14a8: state 0x16
     CarStageRef blk14e8;               // 0x14e8: state 0x17 (Car+0x14fc, the stage, lies in 0x14f0..0x1500)
     RawMatrix mat1500[6];              // 0x1500: state 0x18
-    RawMatrix tyreMat[30];             // 0x1680: state 0x19 (30 surfaces)
+    RawMatrix tyreSurface[30];         // 0x1680: state 0x19 (30 surfaces)
     BYTE unk1e00[4];
     Vec3 hitNormal[4];                 // 0x1e04: state 0x1a
     BYTE unk1e34[0x1e44 - 0x1e34];
@@ -631,17 +631,17 @@ public:
     float throttleRpm;                 // 0x1c714
     Vec3 engineLoc;                    // 0x1c718: state 0x45
     Vec3 exhaustLoc;                   // 0x1c724: state 0x46
-    int unk1c730;                      // 0x1c730: cleared by the constructor
-    int unk1c734;                      // 0x1c734
+    int hitA;                          // 0x1c730: cleared by the constructor
+    int hitB;                          // 0x1c734
     BYTE unk1c738[4];
-    int unk1c73c[4];                   // 0x1c73c: cleared by the constructor (loop)
+    int wheelDamage[4];                // 0x1c73c: cleared by the constructor (loop)
     int unk1c74c[4];                   // 0x1c74c
     CarSnapshot snapshot[3];           // 0x1c75c: state 0x47
     BYTE unk1c900[0x1c908 - 0x1c900];
     int messageId;                     // 0x1c908
     int messageTime;                   // 0x1c90c
     BYTE unk1c910[4];
-    EmptyBlock<0x28> history[0x100];   // 0x1c914: state 0x48 (256 x 0x28 replay records)
+    EmptyBlock<0x28> contacts[0x100];  // 0x1c914: state 0x48 (256 x 0x28 replay records)
     int contactCount;                  // 0x1f114: cleared by Reset
     BYTE unk1f118[0x1f120 - 0x1f118];
     int checkpoint;                    // 0x1f120: cleared by Reset
@@ -655,15 +655,15 @@ public:
     BYTE unk1f159[0x1f160 - 0x1f159];
     CarEventQueue queue;               // 0x1f160: state 0x49 (dtor 0x4649f0)
     BYTE unk1f208[0x1f24c - 0x1f208];
-    CarSlot12 slot12[8];               // 0x1f24c: first int cleared by Reset
-    int unk1f2ac;                      // 0x1f2ac: cleared by Reset
+    CarSlot12 crashSlot[8];            // 0x1f24c: first int cleared by Reset
+    int crashHead;                     // 0x1f2ac: cleared by Reset
     int unk1f2b0[9];                   // 0x1f2b0: cleared by Reset
-    Vec3 vec1f2d4;                     // 0x1f2d4: states 0x4a..0x4d
-    Vec3 vec1f2e0;                     // 0x1f2e0
+    Vec3 windowPos;                    // 0x1f2d4: states 0x4a..0x4d
+    Vec3 hardPos;                      // 0x1f2e0
     int hardVolume;                    // 0x1f2ec
-    Vec3 vec1f2f0;                     // 0x1f2f0
-    int unk1f2fc;                      // 0x1f2fc
-    Vec3 vec1f300;                     // 0x1f300 (ends at sizeof = 0x1f30c)
+    Vec3 softPos;                      // 0x1f2f0
+    int softVolume;                    // 0x1f2fc
+    Vec3 lightPos;                     // 0x1f300 (ends at sizeof = 0x1f30c)
 };
 
 #define CAROBJECT_OFFSET(m) ((int)&((CarObject*)0)->m)
@@ -683,7 +683,7 @@ typedef char CarObject_vec1430_check[CAROBJECT_OFFSET(vec1430) == 0x1430 ? 1 : -
 typedef char CarObject_vec1464_check[CAROBJECT_OFFSET(vec1464) == 0x1464 ? 1 : -1];
 typedef char CarObject_blk1498_check[CAROBJECT_OFFSET(blk1498) == 0x1498 ? 1 : -1];
 typedef char CarObject_mat1500_check[CAROBJECT_OFFSET(mat1500) == 0x1500 ? 1 : -1];
-typedef char CarObject_tyreMat_check[CAROBJECT_OFFSET(tyreMat) == 0x1680 ? 1 : -1];
+typedef char CarObject_tyreMat_check[CAROBJECT_OFFSET(tyreSurface) == 0x1680 ? 1 : -1];
 typedef char CarObject_hitNormal_check[CAROBJECT_OFFSET(hitNormal) == 0x1e04 ? 1 : -1];
 typedef char CarObject_hitPoint_check[CAROBJECT_OFFSET(hitPoint) == 0x1e54 ? 1 : -1];
 typedef char CarObject_hitDepth_check[CAROBJECT_OFFSET(hitDepth) == 0x1e84 ? 1 : -1];
@@ -717,15 +717,15 @@ typedef char CarObject_crash2_check[CAROBJECT_OFFSET(crashSound2) == 0x1c228 ? 1
 typedef char CarObject_layer0_check[CAROBJECT_OFFSET(engineLayer) == 0x1c2b4 ? 1 : -1];
 typedef char CarObject_layer1_check[CAROBJECT_OFFSET(exhaustLayer) == 0x1c4e4 ? 1 : -1];
 typedef char CarObject_snapshot_check[CAROBJECT_OFFSET(snapshot) == 0x1c75c ? 1 : -1];
-typedef char CarObject_history_check[CAROBJECT_OFFSET(history) == 0x1c914 ? 1 : -1];
+typedef char CarObject_history_check[CAROBJECT_OFFSET(contacts) == 0x1c914 ? 1 : -1];
 typedef char CarObject_queue_check[CAROBJECT_OFFSET(queue) == 0x1f160 ? 1 : -1];
-typedef char CarObject_vec1f300_check[CAROBJECT_OFFSET(vec1f300) == 0x1f300 ? 1 : -1];
+typedef char CarObject_vec1f300_check[CAROBJECT_OFFSET(lightPos) == 0x1f300 ? 1 : -1];
 typedef char CarObject_tireWidth_check[CAROBJECT_OFFSET(tireWidth) == 0x10f8 ? 1 : -1];
 typedef char CarObject_frontBump_check[CAROBJECT_OFFSET(frontBump) == 0x11b8 && CAROBJECT_OFFSET(rearRebound) == 0x1290 ? 1 : -1];
 typedef char CarObject_ffOffset_check[CAROBJECT_OFFSET(ffCenteringOffset) == 0x12b8 && CAROBJECT_OFFSET(wiper2Pivot) == 0x1328 ? 1 : -1];
 typedef char CarObject_skipInput_check[CAROBJECT_OFFSET(skipInput) == 0x1334 && CAROBJECT_OFFSET(throttle) == 0x1338 ? 1 : -1];
 typedef char CarObject_tractionMask_check[CAROBJECT_OFFSET(tractionMask) == 0x1ec4 && CAROBJECT_OFFSET(metersMph) == 0x1ecc ? 1 : -1];
-typedef char CarObject_unk1c73c_check[CAROBJECT_OFFSET(unk1c73c) == 0x1c73c && CAROBJECT_OFFSET(unk1c74c) == 0x1c74c ? 1 : -1];
+typedef char CarObject_unk1c73c_check[CAROBJECT_OFFSET(wheelDamage) == 0x1c73c && CAROBJECT_OFFSET(unk1c74c) == 0x1c74c ? 1 : -1];
 typedef char CarObject_unk2074_check[CAROBJECT_OFFSET(colourA) == 0x2074 && CAROBJECT_OFFSET(noise) == 0x20a8 && CAROBJECT_OFFSET(driver) == 0x2048 ? 1 : -1];
 typedef char CarObject_unk1f158_check[CAROBJECT_OFFSET(tracks) == 0x1f158 && CAROBJECT_OFFSET(rainy) == 0x1ffc && CAROBJECT_OFFSET(unk200c) == 0x200c ? 1 : -1];
 typedef char CarObject_stage_check[CAROBJECT_OFFSET(blk14e8) + 0x14 == 0x14fc && CAROBJECT_OFFSET(cockpit) == 0x1eb4 ? 1 : -1];

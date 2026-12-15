@@ -638,8 +638,8 @@ void AIDriver::SetCarSteering(float steer)
 {
     float value = SteerToAxis(steer);
     Car* car = player->car;
-    *(float*)&car->steer = value;
-    car->steerSet = 1;
+    *(float*)&car->steerAnalog = value;
+    car->analog = 1;
 }
 
 // FUNCTION: RALLYTROPHY 0x49d4b0
@@ -1360,7 +1360,7 @@ void AIDriver::UpdateStuckState(float dt)
                 if (surface < 5) {
                     inRange++;
                 }
-                int grip = car->sub->surface[surface];
+                int grip = car->stage->surface[surface];
                 if (grip) {
                     surfaced++;
                     if (grip > 1) {
@@ -1372,13 +1372,13 @@ void AIDriver::UpdateStuckState(float dt)
         if (surfaced > 0) {
             stuckState = 4;
             stuckTime += dt;
-        } else if (active == 0 && car->unk142c == 0) {
+        } else if (active == 0 && car->airborne == 0) {
             stuckState = 1;
             stuckTime += dt;
         } else {
             float* v = &car->body->vel.x;
             if (v[0] * v[0] + v[1] * v[1] + v[2] * v[2] < 1.0f) {
-                if (car->unk142c != 0) {
+                if (car->airborne != 0) {
                     stuckState = 2;
                     stuckTime += dt;
                 } else if (inRange < 4) {

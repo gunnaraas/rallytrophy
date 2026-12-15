@@ -60,7 +60,7 @@ struct StateBody {
 // A wheel (Car+0x28 + n*0x330) as the state code sees it (the Wheel class is in unk_46c2c0.h).
 struct StateWheel {
     BYTE unk0[0x14];
-    float pos[3];                      // 0x14: relative to the body; pos[1] is the rest height
+    float position[3];                 // 0x14: relative to the body; pos[1] is the rest height
     BYTE unk20[0x128 - 0x20];
     float topY;                        // 0x128: upper end of the wheel travel
     BYTE unk12c[0x284 - 0x12c];
@@ -68,12 +68,12 @@ struct StateWheel {
     BYTE unk288[0x298 - 0x288];
     int active;                        // 0x298
     BYTE unk29c[0x2a0 - 0x29c];
-    float wearA;                       // 0x2a0
-    float wearC;                       // 0x2a4
-    float GetWearA() { return wearA; }
-    float GetWearC() { return wearC; }
-    void SetWearA(float f) { wearA = f; }
-    void SetWearC(float f) { wearC = f; }
+    float brakeDamage;                 // 0x2a0
+    float steer;                       // 0x2a4
+    float GetWearA() { return brakeDamage; }
+    float GetWearC() { return steer; }
+    void SetWearA(float f) { brakeDamage = f; }
+    void SetWearC(float f) { steer = f; }
     BYTE unk2a8[0x2b0 - 0x2a8];
     void* surface;                     // 0x2b0: tyre record of the surface under the wheel
     float normal[3];                   // 0x2b4
@@ -109,6 +109,7 @@ struct StateSpring {
 };
 
 // The Car as the state code sees it (view; the real class is Car in unk_481390.h).
+// 2026-12-15 (iteration 202): the packet fields are crossed: packet clutch is Car+0x1340 (handbrake pedal), packet handbrake is Car+0xf80 (Drivetrain::clutch, Car+0xdb8+0x1c8).
 struct CarStateView {
     BYTE unk0[0x24];
     StateBody* body;                   // 0x24
@@ -116,33 +117,33 @@ struct CarStateView {
     BYTE unkce8[0xd00 - 0xce8];
     StateSpring spring[4];             // 0xd00
     BYTE unkdd0[0xf80 - 0xdd0];
-    float handbrake;                   // 0xf80
+    float clutch;                      // 0xf80
     BYTE unkf84[4];
     float rpm;                         // 0xf88
     int gear;                          // 0xf8c
     BYTE unkf90[0x10f8 - 0xf90];
-    float rideA;                       // 0x10f8
-    float rideB;                       // 0x10fc
+    float tireWidth;                   // 0x10f8
+    float tireRadius;                  // 0x10fc
     BYTE unk1100[0x1338 - 0x1100];
     float throttle;                    // 0x1338
     float brake;                       // 0x133c
-    float clutch;                      // 0x1340
+    float handbrake;                   // 0x1340
     BYTE unk1344[0x134c - 0x1344];
-    float steer;                       // 0x134c
-    BYTE steerSet;                     // 0x1350
+    float steerAnalog;                 // 0x134c
+    BYTE analog;                       // 0x1350
     BYTE unk1351[3];
-    float steerRing[8];                // 0x1354
-    int steerHead;                     // 0x1374
+    float steerHist[8];                // 0x1354
+    int steerIndex;                    // 0x1374
     BYTE unk1378[0x1464 - 0x1378];
     StateQuery query;                  // 0x1464
     BYTE unk1465[0x14fc - 0x1465];
     StateStage* stage;                 // 0x14fc
     BYTE unk1500[0x1680 - 0x1500];
-    BYTE tyre[30][0x40];               // 0x1680: tyre force records per surface
+    BYTE tyreSurface[30][0x40];        // 0x1680: tyre force records per surface
     BYTE unk1e00[0x1e04 - 0x1e00];
     float hitNormal[4][3];             // 0x1e04
     BYTE unk1e34[0x1e44 - 0x1e34];
-    int surface[4];                    // 0x1e44
+    int wheelSurface[4];               // 0x1e44
     float hitPoint[4][3];              // 0x1e54
     float hitDepth[4][3];              // 0x1e84
     BYTE unk1eb4[0x209c - 0x1eb4];
@@ -150,7 +151,7 @@ struct CarStateView {
     float damageOut;                   // 0x20a0
     int damageSet;                     // 0x20a4
     BYTE unk20a8[0x1c73c - 0x20a8];
-    float wear[4];                     // 0x1c73c: second byte group of the wear packet
+    float wheelDamage[4];              // 0x1c73c: second byte group of the wear packet
     float wearEngine[4];               // 0x1c74c: engine / engine torque / drive torque wear, shift limit
 };
 
@@ -158,7 +159,7 @@ struct CarStateView {
 struct CarReplayView {
     BYTE unk0[0x1bed0];
     ReplayRecorder recorder;           // 0x1bed0
-    int mode;                          // 0x1befc: 0 = off, 1 = record, 2 = play
+    int replayMode;                    // 0x1befc: 0 = off, 1 = record, 2 = play
 };
 
 #endif

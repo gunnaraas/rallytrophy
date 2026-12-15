@@ -4074,3 +4074,46 @@ Acceptance: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 
   GameView::replayStore is right (Game ctor: new GameReplays); NameMenuGame's ProfileList in unk_4856e0.cpp is the
   misnomer (it calls ReplayFiles 0x404930/0x404100). Car-view names in unk_481390.h and DriveWheel (unk_46a8a0.h)
   still differ from CarObject/Wheel's new names for the same offsets: next round should unify vocabularies.
+
+## Iteration 202 (car-view vocabulary) - 2026-12-15
+
+One name per offset across the views of the car object (renames only, no member added, removed, reordered or retyped; declaration counts of unk_481390.h unchanged). Method: table offset -> names from the `// 0x...` comments of CarObject, Wheel, Car, DriveCar/DriveWheel, CarSetupView, CarStateView/StateWheel/CarReplayView, CarSoundView/SoundWheel, LightsCar, RaceCar, CarDamageView/DmgWheel; best-evidenced name chosen; uses renamed from compiler errors (code part of the line only). MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 0 definite (105); relocset 7; the `//` comment text of every file is unchanged (one dated comment line added in unk_4654f0.h).
+
+- **Handbrake / clutch swap.** Car+0xf80 lies inside Drivetrain (0xdb8 + 0x1c8 = Drivetrain::clutch), so the views that called it `handbrake` were wrong; Car+0x1340 is the handbrake pedal (ResetControls, the input smoothing in unk_458700.cpp, the brake-light level in unk_452b20.cpp). Car and CarStateView now name 0x1340 handbrake and 0xf80 clutch (uses swapped in unk_401270, unk_4654f0, unk_490950). The packet fields keep their names (packet clutch = 0x1340, packet handbrake = 0xf80); comment added in unk_4654f0.h.
+- Car (unk_481390.h): steer/steerSet -> steerAnalog/analog, sub -> stage (CarSub is the Stage seen through the car), unk142c -> airborne, unk1f13c -> speedSq.
+- CarStateView (unk_4654f0.h): steer/steerSet -> steerAnalog/analog, steerRing/steerHead -> steerHist/steerIndex, rideA/rideB -> tireWidth/tireRadius, tyre -> tyreSurface, surface -> wheelSurface, wear -> wheelDamage; CarReplayView mode -> replayMode; StateWheel pos -> position, wearA -> brakeDamage, wearC -> steer (accessors GetWearA/GetWearC keep their names); the local StateControls/StateDrive overlays follow.
+- CarSetupView (unk_465e90.h): wheel -> spring, drive -> drivetrain, steerBase/steerBase2 -> tireTurnAngleIn/Out, balanceLevel -> brakeBalance, surface -> tyreSurface. CarSoundView (unk_4666a0.h): drive -> drivetrain, state -> replayMode. SoundWheel: contact -> active, v64/v68/v6c/v70 -> slipAngle/value/lonSlipSpeed/latSlipSpeed.
+- LightsCar (unk_45de90.h): brakeInput -> brake, idleValue/brakingValue -> lightsLit/lightsBraking (the loader stores the two light textures there), position -> lightPos. RaceCar: clock -> raceTime. CarDamageView: tabA..tabF -> frontConst, frontBump, frontRebound, rearConst, rearBump, rearRebound; DmgWheel brake -> brakeDamage. ContactView (unk_459890.cpp, local): mediumCount/mediumPos/mediumVolume -> softCount/softPos/softVolume (samples are soft_crash1/2).
+- DriveWheel (unk_46a8a0.h): unk264/unk270 -> tireRadius/inertia. Wheel (unk_46c2c0.h): unk2a0 -> brakeDamage, share -> driveShare.
+- CarObject (unk_45e480.h): tyreMat -> tyreSurface (30 TyreSurface records, 0x40 each, Wheel::surface points into it), history -> contacts (256 damage contact records, contactCount at 0x1f114), unk1c730/34 -> hitA/hitB, unk1c73c -> wheelDamage, unk142c -> airborne, slot12 -> crashSlot, unk1f2ac -> crashHead, vec1f2d4/e0/f0 -> windowPos/hardPos/softPos, unk1f2fc -> softVolume, vec1f300 -> lightPos.
+- `ProfileList` in src/unk_4856e0.cpp is now `ReplayFilesView` (a file-local view of ReplayFiles, include/unk_404100.h; its methods FUN_00404100/FUN_00404930 are SaveReplay / Load); the local variable `profiles` is `files`.
+
+Conflicts left (names differ, evidence unclear or different granularity): Car+0x1f2bc respawnCount (RaceCar, incremented by RespawnAtCheckpoint) vs flagB (CarSoundView, sound code tests and clears it); Car+0x1f2c8 `broken` (LightsCar) vs `light` (CarSoundView), same meaning; ContactView lastPos / breaks / hardHits vs CarSoundView windowPos / window / flagA (probably the same); 0x1c74c..0x1c758 DriveCar damage[3]+shiftLimit vs CarDamageView zone0..3 vs StateView wearEngine[4] vs CarObject unk1c74c[4]; CarObject unk1c73c/unk1c738 noFrontLight (BYTE blob in CarObject); Wheel 0x2a4 steer (angle) vs DmgWheel steer (damage), same field; springTable/damperTable (CarSetupView) vs frontRest..rearRebound split (CarObject); CarSetupView::balance 0x14 (CarObject has unk14); vec1464 vs StateView query; 0x1bcf0 lamp[4] / lightFrontLeft.. / glow arrays vs LightsCar rec[12] / glow0..; CarSoundView slot / crash / layer arrays vs CarObject slotSound0.. / crashSound0.. / engineLayer; StateView rpm 0xf88 (Drivetrain::engineSpeed); Car unk0..unk10 vs setup. Not touched (other headers / views): unk_469630.h, unk_468c40.h, unk_464ab0.h, unk_459230.h and the file-local views in unk_452b20.cpp, unk_458700.cpp, unk_45ad10.cpp, unk_4581f0.cpp, which still use their own names (for example H_Car/IC_Car handbrake, W-views steer).
+
+## Iteration 202 (field names: small headers) - 2026-12-15
+
+31 placeholder members renamed in the 15 listed headers (the rest are BYTE/char padding arrays, or have no evidence and keep their offset names: EffectBase +8 `unk8` in five effect classes, Mesh +0x18/+0x24, ShadowTarget +0x18/+0x1c, ShadowFace +0x0c, ShadowAxes +0x0c, SnapLight +0x14, CacheMesh +0x10..+0x18, ReplayFiles +0x28/+0x30/+0x34/+0x6c..0x6e, StageScreen +0x238/+0x244/+0x248, ServiceMenu none left, U40A850Prop +0x60, the vtable-like `unk0` ints). Names only; no member added, removed, retyped or moved.
+
+| Class | Offset | Name | Evidence |
+|---|---|---|---|
+| ReplayFiles | 0x20 | carClass | Write stores `player->unk2c` (the car class); ReplayRecord names it textIndex (car-class text id) |
+| ReplayFiles | 0x24 | rally | stores race+0x28; ReplayRecord +0x24 `rally` (text 0xb4 + value, Game rally table index) |
+| ReplayFiles | 0x2c | difficulty | stores DAT_0050132c, the difficulty class (range-450ee0.md, UnlockCarsForRank) |
+| CarSnapshot / CarSnapView | 0x44 / 0x1c758 | shiftLimit | Car+0x1c758 is the fourth wear float: DriveCar `shiftLimit` (compared with 0.9 by ShiftBy), CarObject wearEngine[3] "shift limit" |
+| SceneObject, WindowRain | 0x14/0x18/0x1c | posX/posY/posZ | scene_object.h has `ScenePoint position` at +0x14; Init copies the three dwords, CarRain stores them in bodyPos (int-typed copies kept) |
+| S6View | 0x124/0x128/0x12c | nearPlane/farPlane/fov | same offsets in Camera (view_object.h, unk_47c460.h); RenderSky overrides 0x128 with 3000.0 around the sky draw |
+| EnvBody | 0xac/0xb0/0xb4 | boxBx/boxBy/boxBz | CarBody `IV boxB` at 0xac (y at 0xb0); EnvBody's `mat[0x24]` read is the same 0xb0 |
+| CacheMesh | 0x04/0x08 | vertices/indices | layout is Mesh's (material, vertices, indices, vertexCount, primitiveCount); never read in this TU |
+| SunModel | 0xbc | centreY | between centreX 0xb8 and centreZ 0xc0 |
+| ServiceMenu | 0x24 | stageRow | hit rows 6.. of the stage list (page 0), wraps at stageCount |
+| ServiceMenu | 0x28 / 0x2c | tuneRow / repairRow | index `tune[]` (0..4, CanTune) and `repair[]` (0..6, CanRepair) |
+| ServiceMenu | 0x30 | player | Run argument 2 (player index), indexes the player-name table |
+| ServiceMenu | 0x1198 / 0x119c | tuneRectFirst / rowRectFirst | first rect index passed to HitTest for the tune selectors / row list |
+| StageScreen | 0x124 | carSel[2] | [0] selected car (AdjustValue 0..count-1), [1] number listed |
+| StageScreen | 0x22c | pairIndex | AdjustValue 0..1 on page 1 and subscript of `pair[2]` in DrawSpinner/DrawSelector |
+| StageScreen | 0x230 / 0x234 | carBookNo / carNo | created from data/menu/carbook_no.tga and car_no.tga |
+| SkidMarks | 0x144 | fullWidth | set to tireWidth; `width` (0x148) = tireWidth * 0.5 |
+- Merge review (iteration 202): both accepted; eleven files touched by both merged three-way without conflicts.
+  Research finding: Car+0xf80 is Drivetrain::clutch and Car+0x1340 the handbrake pedal (two views had them crossed);
+  the network packet fields keep their own (crossed) names, noted in unk_4654f0.h. Vocabulary conflicts left are
+  listed in the car-view section above.

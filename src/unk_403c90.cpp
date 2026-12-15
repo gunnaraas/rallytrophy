@@ -455,15 +455,15 @@ bool ReplayFiles::Write(const char* filename, const char* label)
     f->Write(&magic, 4);
     memset(this, 0, 0x70);
     strcpy(this->label, label);
-    unk24 = DAT_00501450_->unk28;
+    rally = DAT_00501450_->unk28;
     unk28 = DAT_00501450_->unk2c;
-    unk2c = DAT_0050132c;
+    difficulty = DAT_0050132c;
     unk30 = DAT_00501464;
     unk34 = DAT_00501468;
     unk6c = DAT_0050145c != 0;
     GetSystemTime(&date);
     strcpy(driver, DAT_00501450_->player->name);
-    unk20 = player->unk2c;
+    carClass = player->unk2c;
     if (DAT_00501454 != 0)
         unk6d = 1;
     if (DAT_00501458 != 0)

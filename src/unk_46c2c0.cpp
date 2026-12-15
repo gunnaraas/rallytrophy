@@ -25,7 +25,7 @@ struct WheelCar {
 // Only UpdateForces (0x46c790) and the Pacejka helper (0x46d590) are written here; the other functions of the file
 // live in the same source in the original (address order).
 typedef char AssertWheelLoad[offsetof(Wheel, load) == 0x2ac ? 1 : -1];
-typedef char AssertWheelF32c[offsetof(Wheel, share) == 0x32c ? 1 : -1];
+typedef char AssertWheelF32c[offsetof(Wheel, driveShare) == 0x32c ? 1 : -1];
 typedef char AssertWheelF264[offsetof(Wheel, tireRadius) == 0x264 ? 1 : -1];
 typedef char AssertWheelF28c[offsetof(Wheel, slipB) == 0x28c ? 1 : -1];
 typedef char AssertBodyCentre[offsetof(WheelBody, centre) == 0x224 ? 1 : -1];
@@ -158,7 +158,7 @@ Wheel::Wheel()
     active = 0;
     ClearVector(forceA);
     surface = 0;
-    unk2a0 = 0;
+    brakeDamage = 0;
     steer = 0;
     radius = 0.3f;
 }
@@ -220,7 +220,7 @@ void Wheel::Reset()
     active = 0;
     gripForce = 0;
     params.z = 0;
-    share = 1.0f;
+    driveShare = 1.0f;
     normal.x = 0;
     normal.y = 1.0f;
     normal.z = 0;
@@ -536,8 +536,8 @@ void Wheel::IntegrateSpin(float dt)
     float wheelTorque = (torqueB.z + forceA.z) * -rollRadius;
     float driveTorque = 0.0f;
     if (touching) {
-        I += ((WheelCar*)car)->drive.GetReactionTorque() * share * 0.5f; // drivetrain load adds to the inertia
-        driveTorque = ((WheelCar*)car)->drive.GetDriveTorque() * share * 0.5f;
+        I += ((WheelCar*)car)->drive.GetReactionTorque() * driveShare * 0.5f; // drivetrain load adds to the inertia
+        driveTorque = ((WheelCar*)car)->drive.GetDriveTorque() * driveShare * 0.5f;
     }
     I = 1.0f / I;
     spin = (driveTorque + wheelTorque) * I * dt + spin;

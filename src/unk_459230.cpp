@@ -98,7 +98,7 @@ void Car::Draw459270(ViewManager* view, DrawContext* context)
     p.x = body->center.x;
     p.y = body->center.y;
     p.z = body->center.z;
-    p.x += body->unkac;
+    p.x += body->boxBx;
     const float* trans = body->pos;
     const float* mat = body->rows;
     p.y += mat[0x24];

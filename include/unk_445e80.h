@@ -42,10 +42,10 @@ public:
     void DeleteItemRects();               // 0x438d00 (MenuScreen method)
 
     int mode;                          // 0x20: right-hand panel sub-state
-    int unk24;                         // 0x24: selected row / stage index
-    int unk28;                         // 0x28
-    int unk2c;                         // 0x2c
-    int unk30;                         // 0x30: player index (Run argument 2)
+    int stageRow;                      // 0x24: selected row / stage index
+    int tuneRow;                       // 0x28: selected tune row (0..4, indexes tune[])
+    int repairRow;                     // 0x2c: selected repair row (0..6, indexes repair[])
+    int player;                        // 0x30: player index (Run argument 2)
     int tune[5];                       // 0x34: tyres, gearbox, suspension, brake balance, steering
     int tuneOrig[5];                   // 0x48
     int tuneTime[5];                   // 0x5c: repairtimes.ini TuneTime_*
@@ -74,8 +74,8 @@ public:
     std::string stageTimes[3];         // 0x1108
     std::string stageSurfaces[3];      // 0x1138: both surfaces, "NN% name\nNN% name"
     std::string stageCaptions[3];      // 0x1168: "Stage N" caption
-    int unk1198;                       // 0x1198: first tune-selector rect index
-    int unk119c;                       // 0x119c: first row rect index
+    int tuneRectFirst;                 // 0x1198: first tune-selector rect index
+    int rowRectFirst;                  // 0x119c: first row rect index
 };
 
 #endif

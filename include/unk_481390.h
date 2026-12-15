@@ -236,7 +236,7 @@ public:
     class CarBody* body;              // 0x24
     BYTE unk28[0x2c0 - 0x28];
     struct CarWheel wheels[4];         // 0x2c0 (stride 0x330)
-    float handbrake;                   // 0xf80
+    float clutch;                      // 0xf80
     BYTE unkf84[0xff4 - 0xf84];
     int viewOffset;                    // 0xff4: viewport values copied to DAT_00508d94..
     int unkff8;                        // 0xff8
@@ -248,15 +248,15 @@ public:
     int skipInput;                     // 0x1334
     float throttle;                    // 0x1338
     BYTE unk133c[0x1340 - 0x133c];
-    float clutch;                      // 0x1340
+    float handbrake;                   // 0x1340
     BYTE unk1344[0x134c - 0x1344];
-    int steer;                         // 0x134c
-    BYTE steerSet;                     // 0x1350
+    int steerAnalog;                   // 0x134c
+    BYTE analog;                       // 0x1350
     BYTE unk1351[0x142c - 0x1351];
-    int unk142c;                       // 0x142c
+    int airborne;                      // 0x142c
     BYTE unk1430[0x14f8 - 0x1430];
     int contact;                       // 0x14f8: touching another car (gates the body overlap check)
-    struct CarSub* sub;                // 0x14fc
+    struct CarSub* stage;              // 0x14fc
     BYTE unk1500[0x1e44 - 0x1500];
     int wheelSurface[4];               // 0x1e44: surface index under each wheel
     BYTE unk1e54[0x1becc - 0x1e54];
@@ -271,7 +271,7 @@ public:
     int checkpoint;                    // 0x1f120
     BYTE unk1f124[0x1f138 - 0x1f124];
     int unk1f138;                      // 0x1f138
-    int unk1f13c;
+    int speedSq;
     float distanceDriven;              // 0x1f140: distance driven
     BYTE unk1f144[0x1f30c - 0x1f144];  // object size 0x1f30c
 

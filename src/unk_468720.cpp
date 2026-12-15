@@ -117,7 +117,7 @@ void Car::UpdateCheckpoints(int ms)
                         float oldMax = v->player->maxSpeed;
                         if (speed > oldMax)
                             v->player->maxSpeed = speed;
-                        int t = ms + v->clock;
+                        int t = ms + v->raceTime;
                         t -= t % 10;
                         if (v->passed > v->player->last) {
                             if (v->passed % sections == 0) {

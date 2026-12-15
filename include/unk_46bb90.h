@@ -39,7 +39,7 @@ struct CarSnapshot {
     int values[4];                     // 0x14: Car+0x1c73c..
     float angleB[4];                   // 0x24: wheel +0x2a4
     float angleA[4];                   // 0x34: wheel +0x2a0
-    float unk44;                       // 0x44: Car+0x1c758
+    float shiftLimit;                  // 0x44: Car+0x1c758
     BYTE unk48[0x64 - 0x48];
     BYTE lamps[4];                     // 0x64: state of the four lamp entries
     BYTE flagA;                        // 0x68
@@ -52,7 +52,7 @@ struct CarSnapshot {
     BYTE* buffer[3];                   // 0x80
     float GetAngleA(int i) const { return angleA[i]; }
     float GetAngleB(int i) const { return angleB[i]; }
-    float GetUnk44() const { return unk44; }
+    float GetUnk44() const { return shiftLimit; }
 };
 
 // Four lamp entries at Car+0x1bcf0 (0x10 bytes each): a target dword that is set to `on` or `off`.
@@ -112,8 +112,8 @@ struct CarSnapView {
     BYTE unk1c738[4];
     int values[4];                     // 0x1c73c
     float damage[3];                   // 0x1c74c
-    float unk1c758;                    // 0x1c758
-    float GetUnk1c758() const { return unk1c758; }
+    float shiftLimit;                  // 0x1c758
+    float GetUnk1c758() const { return shiftLimit; }
     CarSnapshot snapshot[3];           // 0x1c75c
 };
 

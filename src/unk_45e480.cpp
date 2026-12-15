@@ -408,15 +408,15 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     crashSample[4] = 0;
     crashSample[5] = 0;
     crashSample[6] = 0;
-    unk1f2ac = 0;
+    crashHead = 0;
     for (i = 0; i < 8; i++) {
-        slot12[i].flag = 0;
+        crashSlot[i].flag = 0;
     }
     setup[2] = 2;
-    unk1c730 = 0;
-    unk1c734 = 0;
+    hitA = 0;
+    hitB = 0;
     for (i = 0; i < 4; i++) {
-        unk1c73c[i] = 0;
+        wheelDamage[i] = 0;
     }
     DEBUG_LOG("hood/trunk settings");
     hoodMatrix.m[5] = 1.0f;
@@ -925,7 +925,7 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     }
     float skidWidth = tireWidth;
     for (i = 0; i < 4; i++) {
-        skid[i].unk144 = skidWidth;
+        skid[i].fullWidth = skidWidth;
         skid[i].width = skidWidth * 0.5f;
     }
     // Iteration 193: alphaA/alphaB are floats (LoadCarIni GetFloat); the original copies them into the material's f4c by
@@ -2508,7 +2508,7 @@ void Car::ResetControls()
     car->ctrl0.z = 0;
     car->ctrl0.y = 0;
     car->ctrl0.x = 0;
-    car->unk142c = 0;
+    car->airborne = 0;
     car->replayMode = 0;
 }
 
@@ -2606,9 +2606,9 @@ void Car::ResetState()
     first.erase(first.begin(), first.end());
     std::vector<int>& second = car->vec1464.v;
     second.erase(second.begin(), second.end());
-    car->unk1f2ac = 0;
+    car->crashHead = 0;
     for (int k = 0; k < 8; k++) {
-        car->slot12[k].flag = 0;
+        car->crashSlot[k].flag = 0;
     }
     car->messageId = 0;
     car->messageTime = -60000;

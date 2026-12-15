@@ -87,9 +87,9 @@ struct EnvBody {
     float rows[12];                    // 0x20: matrix rows (stride 0x10)
     BYTE unk50[0xa0 - 0x50];
     Vec3 center;                       // 0xa0
-    float unkac;                       // 0xac
-    float unkb0;                       // 0xb0
-    float unkb4;                       // 0xb4
+    float boxBx;                       // 0xac
+    float boxBy;                       // 0xb0
+    float boxBz;                       // 0xb4
 };
 
 // The render-target object at Car+0x1bce4: its cursor at +0x50 (0 = not started).

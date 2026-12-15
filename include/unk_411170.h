@@ -60,12 +60,12 @@ struct S6View {                               // draw context / view
     BYTE unk0[0x14];
     int x, y, z;                              // 0x14
     BYTE unk20[0x124 - 0x20];
-    float unk124;
-    float unk128;
-    float unk12c;
-    float Get124() { return unk124; }
-    float Get128() { return unk128; }
-    float Get12c() { return unk12c; }
+    float nearPlane;
+    float farPlane;
+    float fov;
+    float Get124() { return nearPlane; }
+    float Get128() { return farPlane; }
+    float Get12c() { return fov; }
 };
 
 struct S6Handle { BYTE unk0[0xc]; int value; };   // object at scene+0x13a4

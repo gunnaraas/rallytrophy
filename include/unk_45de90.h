@@ -44,12 +44,12 @@ struct LightsCar {
     BYTE unk28[0xf8c - 0x28];
     int gear;                        // 0xf8c: -1 = reverse gear
     BYTE unkf90[0x133c - 0xf90];
-    float brakeInput;                     // 0x133c: > 0 when braking
+    float brake;                          // 0x133c: > 0 when braking
     BYTE unk1340[0x1bd40 - 0x1340];
     LightsRec rec[12];                 // 0x1bd40
     int* sprite1be90;                     // 0x1be90
-    int idleValue;                      // 0x1be94
-    int brakingValue;                      // 0x1be98
+    int lightsLit;                      // 0x1be94
+    int lightsBraking;                     // 0x1be98
     LightSprite* glow0;                // 0x1be9c
     LightSprite* glow1;                // 0x1bea0
     LightSprite* glowL[3];             // 0x1bea4
@@ -59,7 +59,7 @@ struct LightsCar {
     BYTE unk1c73c[0x1f2c8 - 0x1c73c];
     int broken;                        // 0x1f2c8: count of broken lights
     BYTE unk1f2cc[0x1f300 - 0x1f2cc];
-    Vec3 position;                     // 0x1f300: position of the last broken light
+    Vec3 lightPos;                     // 0x1f300: position of the last broken light
 };
 
 #endif

@@ -23,7 +23,7 @@ struct CacheModelView {
 // Typed view of one mesh entry held by the cache (an MSSub).
 struct CacheMesh {
     CacheMaterial* material;     // 0x00
-    int unk04, unk08;
+    int vertices, indices;  // 0x04, 0x08: as Mesh (unk_474c50.h), unread here
     unsigned short vertexCount;  // 0x0c
     unsigned short triCount;     // 0x0e
     int unk10, unk14, unk18;

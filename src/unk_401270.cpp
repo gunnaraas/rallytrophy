@@ -172,11 +172,11 @@ void RecPool::Push(Car* car, int clock)
         float steer = (s1 - s0) * t + s0;
         SetControl(v->throttle, Lerp8(t, a->state.throttle, b->state.throttle));
         car->SetBrake(Lerp8(t, a->state.brake, b->state.brake));
-        SetControl(v->clutch, Lerp8(t, a->state.brake, b->state.brake));
-        v->steer = steer;
-        v->steerSet = 1;
+        SetControl(v->handbrake, Lerp8(t, a->state.brake, b->state.brake));
+        v->steerAnalog = steer;
+        v->analog = 1;
         SetControl(v->damageOut, Lerp8(t, a->state.damage, b->state.damage));
-        SetControl(v->handbrake, Lerp8(t, a->state.handbrake, b->state.handbrake));
+        SetControl(v->clutch, Lerp8(t, a->state.handbrake, b->state.handbrake));
         int tm = a->flagTime;
         if ((float)(clock - tm) < DAT_004e133c)
             player->SetRetired(1, tm);

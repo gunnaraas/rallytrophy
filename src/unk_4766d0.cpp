@@ -193,13 +193,13 @@ void WindowRain::Init(RainScene* scene)
         }
         ++i;
     }
-    int a = obj->unk14;
-    int c = obj->unk1c;
+    int a = obj->posX;
+    int c = obj->posZ;
     memcpy(matrix, obj->matrix, sizeof(matrix));
-    int b = obj->unk18;
-    unk18 = b;
-    unk14 = a;
-    unk1c = c;
+    int b = obj->posY;
+    posY = b;
+    posX = a;
+    posZ = c;
     WindowMeshData* md = obj->source.GetMeshData(0);
     if (md == 0) {
         return;

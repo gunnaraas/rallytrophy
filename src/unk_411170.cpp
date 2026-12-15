@@ -57,8 +57,8 @@ void RaceScene::RenderSky(S6Device* dev, S6View* view)
     object->x = view->x;
     object->y = view->y;
     object->z = view->z;
-    float saved = view->unk128;
-    view->unk128 = 3000.0f;
+    float saved = view->farPlane;
+    view->farPlane = 3000.0f;
     dev->vcc(view->Get12c(), 1.0f, view->Get124(), view->Get128(), 1);
     S6Object* obj = object;
     dev->v84(5, 0);
@@ -68,7 +68,7 @@ void RaceScene::RenderSky(S6Device* dev, S6View* view)
     if (sky != 0)
         sky->Render((SkyDevice*)dev, (Camera*)view);
     dev->v80(3);
-    view->unk128 = saved;
+    view->farPlane = saved;
     dev->vcc(view->Get12c(), 1.0f, view->Get124(), view->Get128(), 1);
     dev->v84(5, 1);
     dev->va8(4);

@@ -1657,7 +1657,7 @@ public:
     int ConfirmDialog(int a);           // confirmation dialog result (-1 = still open)
     int FUN_00437770(int a);
 };
-class ProfileList {                    // DAT_0056b0c8 + 0x2dd0
+class ReplayFilesView {                // DAT_0056b0c8 + 0x2dd0
 public:
     void FUN_00404100(int index, const char* name);
     void FUN_00404930(int index, void* slot);
@@ -1933,9 +1933,9 @@ int RaceMode::NameMenu(int reset)
     int result = 0;
     m_image->Draw(DAT_0056b0ac, 0);
     if (reset) {
-        ProfileList* profiles = ((ProfileList*)DAT_0056b0c8->replayStore);
+        ReplayFilesView* files = ((ReplayFilesView*)DAT_0056b0c8->replayStore);
         for (int i = 0; i < 8; i++) {
-            profiles->FUN_00404930(i, &m_slots[i]);
+            files->FUN_00404930(i, &m_slots[i]);
         }
         TEXT_DEVICE->textInput = 0;
         unk24c = 0;
@@ -2044,9 +2044,9 @@ int RaceMode::NameMenu(int reset)
                 if (M_TEXT.size() > 0) {
                     m_editing = 0;
                     TEXT_DEVICE->textInput = 0;
-                    ProfileList* profiles = ((ProfileList*)DAT_0056b0c8->replayStore);
-                    profiles->FUN_00404100(unk24c - 2, M_TEXT.c_str());
-                    profiles->FUN_00404930(unk24c - 2, &m_slots[unk24c - 2]);
+                    ReplayFilesView* files = ((ReplayFilesView*)DAT_0056b0c8->replayStore);
+                    files->FUN_00404100(unk24c - 2, M_TEXT.c_str());
+                    files->FUN_00404930(unk24c - 2, &m_slots[unk24c - 2]);
                 }
             } else {
                 switch (unk24c) {

@@ -20,9 +20,9 @@ inline int FloatToInt(float f)
 void Car::SetReplayMode(int mode)
 {
     CarReplayView* v = (CarReplayView*)this;
-    if (v->mode)
+    if (v->replayMode)
         v->recorder.Stop();
-    v->mode = mode;
+    v->replayMode = mode;
     if (mode)
         v->recorder.Start(mode);
 }
@@ -69,10 +69,10 @@ void Car::GetState(CarState* packet)
         int i;
     state->throttle = ClampByte(V->throttle);
     state->brake = ClampByte(V->brake);
-    state->clutch = ClampByte(V->clutch);
-    state->handbrake = ClampByte(V->handbrake);
+    state->clutch = ClampByte(V->handbrake);
+    state->handbrake = ClampByte(V->clutch);
     {
-        int s = FloatToInt(V->steer * 127.0f) + 128;
+        int s = FloatToInt(V->steerAnalog * 127.0f) + 128;
         if (s < 0)
             s = 0;
         else if (s > 255)
@@ -80,9 +80,9 @@ void Car::GetState(CarState* packet)
         state->steer = s;
     }
     float ring[8];
-    int head = V->steerHead;
+    int head = V->steerIndex;
     for (i = 8; i; i--)
-        ring[8 - i] = V->steerRing[head++ & 7];
+        ring[8 - i] = V->steerHist[head++ & 7];
     float newest = ring[4] + ring[5] + ring[6] + ring[7];
     float oldest = ring[0] + ring[1] + ring[2] + ring[3];
     state->steerRate = FloatToInt((newest * 0.25f - oldest * 0.25f) * 16383.0f);
@@ -104,7 +104,7 @@ void Car::GetState(CarState* packet)
     state->body[11] = b->vel[4];
     state->body[12] = b->vel[5];
     for (i = 0; i < 4; i++) {
-        state->compression[i] = ClampByte((V->wheel[i].topY - V->wheel[i].pos[1]) / V->spring[i].length);
+        state->compression[i] = ClampByte((V->wheel[i].topY - V->wheel[i].position[1]) / V->spring[i].length);
         state->spin[i] = ClampShort(V->wheel[i].spin);
         state->load[i] = ClampShort(V->spring[i].load);
     }
@@ -167,14 +167,14 @@ inline float ByteToUnitF(int b)
 // return a sub-object pointer. VC6 keeps a store through such a pointer (plus a non-zero offset) in source order,
 // which is what the original shows for the handbrake, steer and rpm stores.
 struct StateControls {
-    float throttle, brake, clutch;     // 0x00
+    float throttle, brake, handbrake;  // 0x00
     BYTE unk0c[8];
     float steer;                       // 0x14
     BYTE steerSet;                     // 0x18
 };
 struct StateDrive {
     BYTE unk0[4];
-    float handbrake;                   // 0x04: Car+0xf80
+    float clutch;                      // 0x04: Car+0xf80
     BYTE unk8[4];
     float rpm;                         // 0x0c: Car+0xf88
     int gear;                          // 0x10: Car+0xf8c
@@ -211,8 +211,8 @@ void Car::SetState(PlayerSample* packet)
     CarStateData* state = (CarStateData*)packet;
     V->throttle = ByteToUnitF(state->throttle);
     SetBrake(ByteToUnitF(state->brake));
-    Controls(V)->clutch = ByteToUnitF(state->clutch);
-    Drive(V)->handbrake = ByteToUnitF(state->handbrake);
+    Controls(V)->handbrake = ByteToUnitF(state->clutch);
+    Drive(V)->clutch = ByteToUnitF(state->handbrake);
     Controls(V)->steerSet = 1;
     Controls(V)->steer = (float)(state->steer - 128) * 0.007874016f;
     int rpm = state->rpm;
@@ -237,17 +237,17 @@ void Car::SetState(PlayerSample* packet)
     int i;
     for (i = 0; i < 4; i++) {
         float d = V->spring[i].length;
-        V->wheel[i].pos[1] = V->wheel[i].topY - d * ((float)state->compression[i] * 0.003921569f);
+        V->wheel[i].position[1] = V->wheel[i].topY - d * ((float)state->compression[i] * 0.003921569f);
         V->wheel[i].spin = (float)state->spin[i] * 0.003921569f;
         V->spring[i].load = (float)state->load[i] * 0.003921569f;
-        V->spring[i].travel = V->wheel[i].topY - V->wheel[i].pos[1];
+        V->spring[i].travel = V->wheel[i].topY - V->wheel[i].position[1];
     }
     CollectNearbyGeometry();
-    float t = V->rideA * 0.45f;
+    float t = V->tireWidth * 0.45f;
     for (i = 0; i < 4; i++) {
         StateWheel* w = &V->wheel[i];
-        Vec3 local(*(Vec3*)w->pos);
-        local.y -= V->rideB - t;
+        Vec3 local(*(Vec3*)w->position);
+        local.y -= V->tireRadius - t;
         Vec3 world;
         {
             const float* trans = V->body->position;
@@ -256,14 +256,14 @@ void Car::SetState(PlayerSample* packet)
             float* result = (float*)&world;
             TRANSFORM_ADD();
         }
-        if (!V->query.FUN_00419770(t + 0.01f, (float*)&world, V->hitNormal[i], V->hitDepth[i], V->hitPoint[i], &V->surface[i])) {
+        if (!V->query.FUN_00419770(t + 0.01f, (float*)&world, V->hitNormal[i], V->hitDepth[i], V->hitPoint[i], &V->wheelSurface[i])) {
             w->active = 0;
         } else {
-            int tyre = V->stage->tyre[V->surface[i]];
+            int tyre = V->stage->tyre[V->wheelSurface[i]];
             CopyVector(w->normal, V->hitNormal[i]);
-            w->surface = V->tyre[tyre];
-            { float fr = V->stage->friction[V->surface[i]]; w->friction = fr; }
-            { int* np = (int*)V->stage->normal[V->surface[i]]; *(int*)&w->params[0] = np[0]; *(int*)&w->params[1] = np[1]; }
+            w->surface = V->tyreSurface[tyre];
+            { float fr = V->stage->friction[V->wheelSurface[i]]; w->friction = fr; }
+            { int* np = (int*)V->stage->normal[V->wheelSurface[i]]; *(int*)&w->params[0] = np[0]; *(int*)&w->params[1] = np[1]; }
         }
     }
     V->damageOut = (float)state->damage * 0.003921569f;
@@ -279,7 +279,7 @@ void Car::GetState2(CarState2* packet)
     CarStateView* v = (CarStateView*)this;
     for (int i = 0; i < 4; i++) {
         state->a[i] = ClampScale(v->wheel[i].GetWearA(), 255.0f, 0, 255);
-        state->b[i] = ClampScale(v->wear[i], 255.0f, 0, 255);
+        state->b[i] = ClampScale(v->wheelDamage[i], 255.0f, 0, 255);
         state->c[i] = ClampScale(v->wheel[i].GetWearC(), 255.0f, 0, 255);
     }
     state->damage[0] = ClampScale(v->wearEngine[1], 255.0f, 0, 255);
@@ -308,7 +308,7 @@ void Car::SetState2(CarSetup* setup)
     CarStateView* v = (CarStateView*)this;
     for (int i = 0; i < 4; i++) {
         v->wheel[i].SetWearA(ByteToUnit(state->a[i]));
-        v->wear[i] = ByteToUnit(state->b[i]);
+        v->wheelDamage[i] = ByteToUnit(state->b[i]);
         v->wheel[i].SetWearC(ByteToUnit(state->c[i]));
     }
     v->wearEngine[1] = ByteToUnit(state->damage[0]);

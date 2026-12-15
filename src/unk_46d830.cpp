@@ -220,9 +220,9 @@ void CarRain::Init(RainScene* scene)
                 memcpy(&savedBody, obj->matrix, sizeof(savedBody));
                 {
                     int* dst = (int*)&bodyPos;
-                    dst[0] = obj->unk14;
-                    dst[1] = obj->unk18;
-                    dst[2] = obj->unk1c;
+                    dst[0] = obj->posX;
+                    dst[1] = obj->posY;
+                    dst[2] = obj->posZ;
                 }
             }
             if (_stricmp(name, "rain_hood") == 0) {
@@ -230,9 +230,9 @@ void CarRain::Init(RainScene* scene)
                 memcpy(&savedHood, obj->matrix, sizeof(savedHood));
                 {
                     int* dst = (int*)&hoodPos;
-                    dst[0] = obj->unk14;
-                    dst[1] = obj->unk18;
-                    dst[2] = obj->unk1c;
+                    dst[0] = obj->posX;
+                    dst[1] = obj->posY;
+                    dst[2] = obj->posZ;
                 }
             }
             if (_stricmp(name, "rain_trunk") == 0) {
@@ -240,9 +240,9 @@ void CarRain::Init(RainScene* scene)
                 memcpy(&savedTrunk, obj->matrix, sizeof(savedTrunk));
                 {
                     int* dst = (int*)&trunkPos;
-                    dst[0] = obj->unk14;
-                    dst[1] = obj->unk18;
-                    dst[2] = obj->unk1c;
+                    dst[0] = obj->posX;
+                    dst[1] = obj->posY;
+                    dst[2] = obj->posZ;
                 }
             }
         }

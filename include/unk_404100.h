@@ -13,10 +13,10 @@ public:
     void WriteState(class H6Player* player, File* f);       // 0x4047c0: per-player block
     char Load(int index, ReplayFiles* record);              // 0x404930: read the header of savegame/replay<index>.dat
     char label[0x20];                                       // 0x00: replay name
-    int unk20;                                              // 0x20: the local player's +0x2c (car class)
-    int unk24;                                              // 0x24: race +0x28
+    int carClass;                                           // 0x20: the local player's +0x2c (car class)
+    int rally;                                              // 0x24: race +0x28
     int unk28;                                              // 0x28: race +0x2c
-    int unk2c;                                              // 0x2c: DAT_0050132c
+    int difficulty;                                         // 0x2c: DAT_0050132c
     int unk30;                                              // 0x30: DAT_00501464
     int unk34;                                              // 0x34: DAT_00501468
     SYSTEMTIME date;                                        // 0x38: when the replay was saved
