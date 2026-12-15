@@ -5,6 +5,7 @@
 #ifndef UNK_465E90_H
 #define UNK_465E90_H
 
+#include "nullstr.h"
 #include <string.h>
 #include "unk_4666a0.h"
 
@@ -74,7 +75,7 @@ public:
         }
     }
     void Add(const char* s) { Append(s, strlen(s)); }
-    const char* c_str() const { return ptr ? ptr : ""; }
+    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
     std::allocator<char> alloc;
     char* ptr;
     unsigned int len;

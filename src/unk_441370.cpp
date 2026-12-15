@@ -2,6 +2,7 @@
 // include/unk_441370.h.
 // Work groups: TS-A (statics, ctor, dtors, RallyInfo; prefix TA_) and six more.
 #include <string>
+#include "nullstr.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
@@ -432,7 +433,7 @@ public:
     void Tidy(bool built);             // 0x402700
     bool Grow(unsigned int n, bool trim); // 0x402980
     void Eos(unsigned int n);          // 0x402960
-    const char* c_str() const { return ptr ? ptr : ""; }
+    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
     std::allocator<char> alloc;
     char* ptr;
     unsigned int len;
@@ -1399,7 +1400,7 @@ static const float TF_PHOTOX = 552.0f; // 0x4e1890
 static const float TF_PHOTOY = 146.0f; // 0x4e1894
 static const float TF_FADE = 600.0f;   // 0x4e18a8: fade-in duration of the photo (ms)
 static const float TF_FADEWAIT = 400.0f; // 0x4e18ac: delay before the fade-in starts (ms)
-static const float TF_SLIDE = 400.0f;  // 0x4e18b0: stage picture slide duration (ms)
+// TF_SLIDE (400.0f, 0x4e18b0, stage picture slide duration in ms) is TSE_SLIDE_MS: one static serves both (iteration 188).
 
 // A colour built from float channels (1.0 = 255); the original's inline constructor.
 class TF_Color {
@@ -1490,7 +1491,7 @@ void TrackSelectMenu::DrawRally(RallyInfo info)
     pos[3].y = (TF_PHOTOY + 256.0f) * DAT_0056aeac;
     ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);
     DAT_0056b0ac->vf35(info.stageInfo[curStage]);
-    a = (float)(timeGetTime() - slideTick) / TF_SLIDE;
+    a = (float)(timeGetTime() - slideTick) / TSE_SLIDE_MS;
     if (a > 1.0f)
         a = 1.0f;
     else if (a < 0.0f)

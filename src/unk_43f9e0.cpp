@@ -1,5 +1,6 @@
 // RaceOptionsMenu (0x43f9e0-0x44136f): the race options screen. Map: analysis/range-43d770.md section 2; class in
 // include/unk_43f9e0.h. Work group B1 (lifecycle, Setup, Run, module end), prefix B1_.
+#include "nullstr.h"
 #include <string>
 #include "unk_481390.h"
 #include "unk_4843e0.h"
@@ -57,7 +58,7 @@ public:
     void Tidy(bool built);             // 0x402700
     bool Grow(unsigned int n, bool trim); // 0x402980
     void Eos(unsigned int n);          // 0x402960
-    const char* c_str() const { return ptr ? ptr : ""; }
+    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
     std::allocator<char> alloc;
     char* ptr;
     unsigned int len;

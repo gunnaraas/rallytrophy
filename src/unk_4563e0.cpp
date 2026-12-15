@@ -4,6 +4,7 @@
 // include/unk_4563e0.h.
 // Work groups: G1/G1b (statics, 0x456490-0x4569e0), G2 (0x456b10; helpers G2_), G3 (0x4578c0, 0x457b10, 0x458150, module
 // end; helpers G3).
+#include "nullstr.h"
 #include <string>
 #include "unk_481390.h"
 #include "unk_4843e0.h"
@@ -985,7 +986,7 @@ void ViewManager::FUN_004578c0(float* eye, float* look)
 static inline int G3InlineBalance(int a) { return a + 1; }
 static inline const char* G3TextOf(const TmpString& s)
 {
-    const char* text = "";
+    const char* text = NullStr::Get();
     if (s.ptr) text = s.ptr;
     return text;
 }

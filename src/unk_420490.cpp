@@ -1,4 +1,5 @@
 // Module 1 of 0x420490-0x4243af: body helpers, StageScreen screen helpers, STL stubs. Types: include/unk_420490.h.
+#include "nullstr.h"
 #include <string>
 #include "unk_481390.h"
 #include "unk_4843e0.h"
@@ -348,7 +349,7 @@ public:
             }
         }
     }
-    const char* c_str() const { return ptr ? ptr : ""; }
+    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
     std::allocator<char> alloc;
     char* ptr;
     size_t len;
@@ -714,7 +715,7 @@ int StageScreen::Layout()
                 StagePathText s0; std::string& s = *(std::string*)&s0;
                 switch (r4) {
                 case 0: {
-                    text->Print(DAT_0056b0ac, x, y, strB.ptr ? strB.ptr : "", 0, 1.0f, 1.0f);
+                    text->Print(DAT_0056b0ac, x, y, strB.ptr ? strB.ptr : NullStr::Get(), 0, 1.0f, 1.0f);
                     x = K350 * sx;
                     char buf[32];
                     FUN_004c1902(unk124[0] + 1, buf, 10);
@@ -730,7 +731,7 @@ int StageScreen::Layout()
                     if (!avail) {
                         text->SetColorObj(Color(DAT_00508c08.value));
                     }
-                    text->Print(DAT_0056b0ac, x, y, strC.ptr ? strC.ptr : "", 0, 1.0f, 1.0f);
+                    text->Print(DAT_0056b0ac, x, y, strC.ptr ? strC.ptr : NullStr::Get(), 0, 1.0f, 1.0f);
                     float xa = K250 * sx;
                     if (!avail) {
                         DrawSpinner(text, &pair[unk22c], xa, y, K230 * sx, 1, DAT_00508c08, 0, 0, 0);
@@ -744,13 +745,13 @@ int StageScreen::Layout()
                         text->SetColorObj(Color(DAT_00508c08.value));
                     }
                     y = K42 * sy + y;
-                    text->Print(DAT_0056b0ac, x, y, strA.ptr ? strA.ptr : "", 0, 1.0f, 1.0f);
+                    text->Print(DAT_0056b0ac, x, y, strA.ptr ? strA.ptr : NullStr::Get(), 0, 1.0f, 1.0f);
                     if (!selected) text->SetColorObj(Color(DAT_00508c04)); else text->SetColorObj(Color(DAT_00508c0c));
                     break;
                 case 3:
                     y = K610 * sy;
                     x = K54 * sx;
-                    text->Print(DAT_0056b0ac, x, y, strD.ptr ? strD.ptr : "", 0, 1.0f, 1.0f);
+                    text->Print(DAT_0056b0ac, x, y, strD.ptr ? strD.ptr : NullStr::Get(), 0, 1.0f, 1.0f);
                     break;
                 }
                 y = K42 * sy + y;
@@ -762,7 +763,7 @@ int StageScreen::Layout()
             text->scaleX = ia * 0.85f;
             text->scaleY = ib * 0.85f;
             if (avail) {
-                text->Print(DAT_0056b0ac, K576 * sx, K424 * sy, entry->s1.ptr ? entry->s1.ptr : "", 0, 1.0f, 1.0f);
+                text->Print(DAT_0056b0ac, K576 * sx, K424 * sy, entry->s1.ptr ? entry->s1.ptr : NullStr::Get(), 0, 1.0f, 1.0f);
             }
             if (avail0) {
                 text->SetColor(0xff740000);
@@ -791,9 +792,9 @@ int StageScreen::Layout()
                 text2->scaleY = sb;
                 float y2 = K15 * sy + y;
                 x = (K25 + K575) * sx;
-                text2->Print(DAT_0056b0ac, x, y2, v->ptr ? v->ptr : "", 0, 1.0f, 1.0f);
+                text2->Print(DAT_0056b0ac, x, y2, v->ptr ? v->ptr : NullStr::Get(), 0, 1.0f, 1.0f);
                 x = (K25 + K798) * sx;
-                text2->Print(DAT_0056b0ac, x, y2, u->ptr ? u->ptr : "", 0, 1.0f, 1.0f);
+                text2->Print(DAT_0056b0ac, x, y2, u->ptr ? u->ptr : NullStr::Get(), 0, 1.0f, 1.0f);
                 y = K48 * sy + y;
                 text2->scaleX = ia;
                 text2->scaleY = ib;
@@ -898,7 +899,7 @@ public:
     void Tidy(bool built);             // 0x402700
     bool Grow(unsigned int n, bool trim); // 0x402980
     void Eos(unsigned int n);          // 0x402960
-    const char* c_str() const { return ptr ? ptr : ""; }
+    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
     std::allocator<char> alloc;
     char* ptr;
     unsigned int len;

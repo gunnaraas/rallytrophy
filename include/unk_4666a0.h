@@ -4,6 +4,7 @@
  * fields the sound code touches (Car itself is not restructured). */
 #ifndef UNK_4666A0_H
 #define UNK_4666A0_H
+#include "nullstr.h"
 
 // std::string layouts (VC6: allocator byte, pointer, length, reserve) for the file names built in
 // InitSounds. The original destroys the temporaries through the out-of-line _Tidy (0x402700) but
@@ -12,7 +13,7 @@ class TmpString {
 public:
     ~TmpString() { Tidy(true); }
     void Tidy(bool built);             // 0x402700
-    const char* c_str() const { const char* r = ptr; if (r == 0) r = ""; return r; }
+    const char* c_str() const { const char* r = ptr; if (r == 0) r = NullStr::Get(); return r; }
     std::allocator<char> alloc;
     char* ptr;
     unsigned int len;
@@ -37,7 +38,7 @@ public:
     }
     void Tidy(bool built);             // 0x402700
     void Assign(const TmpString& s, unsigned int pos, unsigned int n); // 0x4024f0
-    const char* c_str() const { return ptr ? ptr : ""; }
+    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
     std::allocator<char> alloc;
     char* ptr;
     unsigned int len;

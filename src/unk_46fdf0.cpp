@@ -92,7 +92,7 @@ public:
 };
 
 static EmptyA s_empty1;
-static ProjVertex s_verts[0x4000];
+ProjVertex g_proj[0x4000];            // 0x5096f8 (was the file static s_verts; 2026-12-14 iteration 188: one name)
 static EmptyA s_empty3;
 static ShadowMat s_mat0;
 static ShadowMat s_mat1;
@@ -101,7 +101,7 @@ static ShadowMat s_mat3;
 static ShadowMat s_mat4;
 static EmptyA s_empty9;
 static EmptyA s_empty10;
-static ClipPlane s_planes[3];
+ShadowPlane g_shadowPlanes[3];        // 0x509500 (was the file static s_planes; 2026-12-14 iteration 188: one name)
 
 // FUNCTION: RALLYTROPHY 0x46feb0
 // SYMBOL: _$E21

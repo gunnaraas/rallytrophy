@@ -37,11 +37,11 @@ static const float FA1_PITCH = 42.0f;    // row pitch
 static const float FA1_BACKY = 610.0f;   // back text y
 static const float FA1_COLX = 485.0f;    // replay column x
 static const float FA1_ROWY = 260.0f;    // replay rows y
-static const float FA1_MARGIN = 20.0f;   // rect margin above the title row
-static const float FA1_TITLEW = 420.0f;
+// FA1_MARGIN (20.0f) is the pooled literal 0x4e1654 in the original: written as the literal (iteration 188).
+// FA1_TITLEW (420.0f) is the pooled literal 0x4e16a0 in the original: written as the literal (iteration 188).
 // FA1_BACKW (200.0f) is the pooled literal 0x4e1648 in the original: written as the literal (iteration 187).
-static const float FA1_SLOTW = 430.0f;
-static const float FA1_BACKMARGIN = 10.0f;
+// FA1_SLOTW (430.0f) is the pooled literal 0x4e169c in the original: written as the literal (iteration 188).
+// FA1_BACKMARGIN (10.0f) is the pooled literal 0x4e1330 in the original: written as the literal (iteration 188).
 static const float FA3_RIGHT = 908.0f;    // DrawField: right-aligned value x
 
 // ---- Group FA-2: Frame ----
@@ -315,8 +315,8 @@ void ReplayMenu::BuildRects()
     UIRect* rect;
     FA1_Point a;
     HudPoint b;
-    top = FA1_TOP - FA1_MARGIN;
-    b.x = FA1_TITLEW + FA1_LEFT;
+    top = FA1_TOP - 20.0f;
+    b.x = 420.0f + FA1_LEFT;
     a.x = FA1_LEFT;
     a.y = top;
     b.y = FA1_PITCH + top;
@@ -324,12 +324,12 @@ void ReplayMenu::BuildRects()
     m_items.push_back(rect);
     b.x = FA1_LEFT + 200.0f;
     a.x = FA1_LEFT;
-    a.y = FA1_BACKY - FA1_BACKMARGIN;
+    a.y = FA1_BACKY - 10.0f;
     b.y = FA1_BACKY + FA1_PITCH;
     rect = (UIRect*)new FA1_Rect(a, b);
     m_items.push_back(rect);
     for (int i = 0; i < 8; i++) {
-        b.x = FA1_SLOTW + FA1_COLX;
+        b.x = 430.0f + FA1_COLX;
         a.x = FA1_COLX;
         a.y = i * FA1_PITCH + top;
         b.y = (i + 1) * FA1_PITCH + top;

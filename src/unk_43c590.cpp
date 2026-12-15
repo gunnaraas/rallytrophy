@@ -1,6 +1,7 @@
 // MenuManager (0x43c590-0x43d76f): the top-level menu screen. Map: analysis/range-43c590.md; class in
 // include/unk_43c590.h.
 // Work groups: M1 (lifecycle, Setup, module-end stubs; prefix M1_), M2 (Release, dispatch), M3 (Frame), M4 (BuildRects).
+#include "nullstr.h"
 #include <string>
 #include "unk_481390.h"
 #include "unk_4843e0.h"
@@ -78,7 +79,7 @@ public:
             Eos(n);
         }
     }
-    const char* c_str() const { return ptr ? ptr : ""; }
+    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
     std::allocator<char> alloc;
     char* ptr;
     unsigned int len;

@@ -1,6 +1,7 @@
 // Save-game file code (0x44d260-0x44ea5f). Map: analysis/range-44b930.md section 2; classes in include/unk_44d260.h.
 // Work groups: FB-1 (SaveSlot, GetSlotInfo, FillHeader, module end: prefix FB1_), FB-2 (LoadSlot), FB-3 (LoadRelay,
 // SaveRelay, SaveStats).
+#include "nullstr.h"
 #include <string>
 // 2026-12-14 (iteration 180) fakematch: declaration-count tie. unk_41b9e0.h forward-declares MeshList (LoadConfig 0x411600 needs that with the single Texture layout); LoadSlot 0x44d6a0 needs the complete class, as it had before.
 // 2026-12-14 (iteration 181): with one RenderDevice layout unk_41b9e0.h includes mesh_list.h itself (LoadConfig exact again), so the tagged include here is gone.
@@ -63,7 +64,7 @@ public:
             }
         }
     }
-    const char* c_str() const { return ptr ? ptr : ""; }
+    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
     std::allocator<char> alloc;
     char* ptr;
     unsigned int len;
@@ -97,7 +98,7 @@ public:
     void Append(const char* s, unsigned int n); // 0x403ba0
     void Add(const char* s) { Append(s, strlen(s)); }
     void Set(const char* s) { Assign(s, strlen(s)); }
-    const char* c_str() const { return ptr ? ptr : ""; }
+    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
     std::allocator<char> alloc;
     char* ptr;
     unsigned int len;
@@ -126,7 +127,7 @@ public:
     void Append(const char* s, unsigned int n); // 0x403ba0
     void Add(const char* s) { Append(s, strlen(s)); }
     void Set(const char* s) { Assign(s, strlen(s)); }
-    const char* c_str() const { return ptr ? ptr : ""; }
+    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
     std::allocator<char> alloc;
     char* ptr;
     unsigned int len;

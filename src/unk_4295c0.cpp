@@ -1,6 +1,7 @@
 // MenuScreen2A8 (0x4295c0-0x42c2af): the graphics/detail options screen at MenuManager+0x2a8. Map:
 // analysis/range-4266c0.md module 3; class in include/unk_4295c0.h.
 // Work groups: H3a (UIRect setters, lifecycle, Setup, detail apply, Run, module-end stubs; prefix H3a_).
+#include "nullstr.h"
 #include <string>
 #include "unk_481390.h"
 #include "unk_4843e0.h"
@@ -67,7 +68,7 @@ public:
     void Tidy(bool built);             // 0x402700
     bool Grow(unsigned int n, bool trim); // 0x402980
     void Eos(unsigned int n);          // 0x402960
-    const char* c_str() const { return ptr ? ptr : ""; }
+    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
     std::allocator<char> alloc;
     char* ptr;
     unsigned int len;

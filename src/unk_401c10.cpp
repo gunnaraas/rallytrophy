@@ -1,5 +1,6 @@
 // Replay record list (0x4018f0-0x401b00), pointer holder and interpolated mesh set (0x401bb0-0x4021b0).
 // 2026-12-14 (iteration 173): split off unk_4018f0.cpp: MeshSet + MeshSetLoader::Load + Interp (segment 0x401c01..0x402c80, pair 0x402c80 area).
+#include "nullstr.h"
 #include "unk_4018f0.h"
 #include "unk_481390.h"
 #include <math.h>
@@ -149,7 +150,7 @@ void MeshSetLoader::Load(MSModelFile* file)
             MSPart* p = (MSPart*)file->parts[k];
             const char* name = p->name;
             if (name == 0)
-                name = "";
+                name = NullStr::Get();
             if (strnicmp(name, "frame", 5) == 0 && strlen(name) >= 7) {
                 int idx = name[5] * 10 + name[6] - 0x210;
                 if (idx < 0 || idx >= frames) {

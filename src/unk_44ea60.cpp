@@ -3,6 +3,7 @@
 // Work groups: A (lifecycle, Setup, Run, BuildRects: prefix A_), B (RefreshSlots, DrawCaret, Draw), C (Frame: prefix C_),
 // D (DrawField: prefix SMD_).
 #include <string>
+#include "nullstr.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
@@ -38,11 +39,11 @@ static const float A_BACKY = 610.0f;     // back text y
 static const float A_TITLEX = 54.0f;     // Slot3 header text x (its own constant at 0x4e19dc)
 static const float A_COLX = 485.0f;      // slot column x
 static const float A_ROWY = 260.0f;      // slot rows y
-static const float A_MARGIN = 20.0f;     // rect margin above the title row
-static const float A_TITLEW = 420.0f;
+// A_MARGIN (20.0f) is the pooled literal 0x4e1654 in the original: written as the literal (iteration 188).
+// A_TITLEW (420.0f) is the pooled literal 0x4e16a0 in the original: written as the literal (iteration 188).
 // A_BACKW (200.0f) is the pooled literal 0x4e1648 in the original: written as the literal (iteration 187).
-static const float A_SLOTW = 430.0f;
-static const float A_BACKMARGIN = 10.0f;
+// A_SLOTW (430.0f) is the pooled literal 0x4e169c in the original: written as the literal (iteration 188).
+// A_BACKMARGIN (10.0f) is the pooled literal 0x4e1330 in the original: written as the literal (iteration 188).
 
 // FUNCTION: RALLYTROPHY 0x44ea60
 SlotMenu::SlotMenu()
@@ -142,7 +143,7 @@ struct C_Str {
     void AssignN(const char* s, unsigned int n); // 0x404ba0
     void Assign(const std::string& x, unsigned int pos, unsigned int n); // 0x4024f0
     void Erase(unsigned int pos, unsigned int n); // 0x408de0
-    const char* CStr() const { return ptr ? ptr : ""; }
+    const char* CStr() const { return ptr ? ptr : NullStr::Get(); }
     static unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }
     // assign(x, 0, npos) expanded; the nested erase calls and _Eos stay calls
     void AssignInline(const C_Str* x)
@@ -500,8 +501,8 @@ void SlotMenu::BuildRects()
     UIRect* rect;
     A_Point a;
     HudPoint b;
-    top = A_TOP - A_MARGIN;
-    b.x = A_TITLEW + A_LEFT;
+    top = A_TOP - 20.0f;
+    b.x = 420.0f + A_LEFT;
     a.x = A_LEFT;
     a.y = top;
     b.y = A_PITCH + top;
@@ -509,12 +510,12 @@ void SlotMenu::BuildRects()
     m_items.push_back(rect);
     b.x = A_LEFT + 200.0f;
     a.x = A_LEFT;
-    a.y = A_BACKY - A_BACKMARGIN;
+    a.y = A_BACKY - 10.0f;
     b.y = A_BACKY + A_PITCH;
     rect = (UIRect*)new A_Rect(a, b);
     m_items.push_back(rect);
     for (int i = 0; i < 8; i++) {
-        b.x = A_SLOTW + A_COLX;
+        b.x = 430.0f + A_COLX;
         a.x = A_COLX;
         a.y = i * A_PITCH + top;
         b.y = (i + 1) * A_PITCH + top;

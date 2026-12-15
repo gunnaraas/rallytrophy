@@ -5,6 +5,7 @@
 #ifndef STAGE_H
 #define STAGE_H
 #define STAGE_FULL_LAYOUT
+#include "nullstr.h"
 #include <memory>
 #include <string>
 #include <string.h>
@@ -58,7 +59,7 @@ struct StString {
     StString& Append(const char* s, unsigned int n);                   // 0x403ba0
     StString& operator=(const char* s) { return Assign(s, strlen(s)); }
     StString& operator+=(const char* s) { return Append(s, strlen(s)); }
-    const char* c_str() const { return ptr == 0 ? "" : ptr; }
+    const char* c_str() const { return ptr == 0 ? NullStr::Get() : ptr; }
     std::allocator<char> alloc;
     char* ptr;
     unsigned int len;

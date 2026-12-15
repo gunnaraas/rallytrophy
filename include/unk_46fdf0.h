@@ -32,11 +32,8 @@ struct ProjVertex {
 };
 
 // A clip plane (0x10 bytes): normal and distance. Array of three at 0x509500.
-struct ClipPlane {
-    ClipPlane() {}
-    ~ClipPlane() {}
-    float a, b, c, d;
-};
+// Iteration 188: ClipPlane is ShadowPlane (the same array, once under each name); see ShadowPlane below.
+typedef struct ShadowPlane ClipPlane;
 
 // Colour look-up tables built by BuildColourLuts (0x4701b0) from a light colour; read by the car code
 // and by ProjectMeshes. 0x561af8..0x561b04 is the light colour (r, g, b) and its weighted average.
@@ -280,6 +277,8 @@ extern int DAT_005012e4;                // nonzero: the device can render into t
 
 // The same memory as the structured views ProjectMeshes uses.
 struct ShadowPlane {
+    ShadowPlane() {}                   // empty ctor/dtor like ClipPlane (iteration 188: one object, one name)
+    ~ShadowPlane() {}
     float nx, ny, nz, d;
 };
 struct ShadowAxes {                    // 0x509540

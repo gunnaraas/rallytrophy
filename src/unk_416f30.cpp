@@ -2,6 +2,7 @@
 // 2026-12-14 (iteration 173): segment 0x416e61..0x4182d0 only; BoundsNode 0x4182e0.. moved to unk_4182e0.cpp.
 // 0x417430 and NearSphere 0x417e60 in the original). Bytes identical (FUN_00417540 stays 2339 vs 2332, 1861 differing).
 // Stage animals/props (0x416f30 group).
+#include "nullstr.h"
 #include "unk_416f30.h"
 #include <string>
 #include <stdlib.h>
@@ -126,7 +127,7 @@ struct PropPath {
     PropPath& Assign(const std::string& x, unsigned int pos, unsigned int n); // 0x4024f0
     PropPath& Append(const char* s, unsigned int n);                     // 0x403ba0
     PropPath& operator+=(const char* s) { return Append(s, strlen(s)); }
-    const char* c_str() const { return ptr == 0 ? "" : ptr; }
+    const char* c_str() const { return ptr == 0 ? NullStr::Get() : ptr; }
     std::allocator<char> alloc;
     char* ptr;
     unsigned int len;

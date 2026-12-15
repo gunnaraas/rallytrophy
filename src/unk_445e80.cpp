@@ -135,10 +135,8 @@ struct SME_WarpPoint {
 };
 // The game object's confirmation dialog (0x4368a0).
 // Layout constants of the 1024x768 design space (the original does not fold the sum).
-static const float SME_ROWY = 552.0f;
-static const float SME_ROWPAD = 16.0f;
-static const float SME_COLX = 598.0f;
-static const float SME_COLW = 400.0f;
+// SME_ROWY (552.0f) and SME_COLX (598.0f) are the .data globals SMD_TUNEY / SMD_TUNEX (0x4f9fa0 / 0x4f9f9c): one definition serves both (iteration 188).
+// SME_ROWPAD (16.0f) and SME_COLW (400.0f, 0x4e15c4) are pooled float literals in the original: written as the literals (iteration 188).
 class SME_Game : public MenuGame {
 public:
     int FUN_004368a0(MenuScreen* screen);
@@ -867,7 +865,7 @@ int ServiceMenu::Frame()
                         float cx = m_items[idx]->GetTopLeft().x +
                                    (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;
                         ((MouseInput*)DAT_0056b0c0)->SetPosition(
-                            (Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, (SME_ROWY + SME_ROWPAD) * DAT_0056aeac));
+                            (Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, (SMD_TUNEY + 16.0f) * DAT_0056aeac));
                     } else {
                         m_game->Play(3);
                     }
@@ -987,22 +985,22 @@ int ServiceMenu::Frame()
                     float cx = m_items[idx]->GetTopLeft().x +
                                (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;
                     ((MouseInput*)DAT_0056b0c0)->SetPosition(
-                        (Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, (SME_ROWY + SME_ROWPAD) * DAT_0056aeac));
+                        (Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, (SMD_TUNEY + 16.0f) * DAT_0056aeac));
                 }
             }
         }
         if (mode == 2) {
             float x = DAT_0057ba00;
-            float lo = SME_COLX * DAT_0056aea8;
+            float lo = SMD_TUNEX * DAT_0056aea8;
             if (x < lo) {
                 x = lo;
             } else {
-                float hi = (SME_COLX + SME_COLW) * DAT_0056aea8;
+                float hi = (SMD_TUNEX + 400.0f) * DAT_0056aea8;
                 if (x > hi) {
                     x = hi;
                 }
             }
-            float y = (SME_ROWY + SME_ROWPAD) * DAT_0056aeac;
+            float y = (SMD_TUNEY + 16.0f) * DAT_0056aeac;
             ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&SME_WarpPoint(x, y));
         }
         RecalcTimeLeft();

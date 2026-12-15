@@ -163,7 +163,7 @@ inline void BodyTransform(Vec3* out, const Vec3* in, const float* m, const Vec3*
 
 // VC6 loads const float objects from memory instead of folding them, which
 // the guarded function statics below (1 / (hi - lo)) rely on.
-static const float RAND_SCALE = 1.0f / 32767.0f;       // 0x4e22b4
+// RAND_SCALE (1.0f / 32767.0f, 0x4e22b4) is kInv32767: one static serves both (iteration 188).
 static const float SIZE_SMALL = 0.02f;                 // 0x4e22b8
 static const float SIZE_LARGE = 0.05f;                 // 0x4e22bc
 static const float SCALE_A = 256.0f;                   // 0x4e22c4
@@ -459,13 +459,13 @@ Particle* CarParticles::SpawnCoreA(float rate)
     const float* in = (const float*)&local;
     float* out = (float*)&p->position;
     X87XformT(out, in, mat, trans);
-    Vec3 v = BODY_VELOCITY * ((rand() * RAND_SCALE) * 0.25f + 0.7f);
+    Vec3 v = BODY_VELOCITY * ((rand() * kInv32767) * 0.25f + 0.7f);
     v += PBODY->FUN_004204f0(p->position);
     p->velocity.x = v.x;
     p->velocity.y = v.y;
     p->velocity.z = v.z;
-    float r1 = rand() * RAND_SCALE;
-    float r2 = rand() * RAND_SCALE;
+    float r1 = rand() * kInv32767;
+    float r2 = rand() * kInv32767;
     rand();
     float lon = PCAR->slipLong;
     p->velocity -= BODY_FORWARD * lon * 0.2f * r1;
@@ -762,14 +762,14 @@ Particle* CarParticles::SpawnCoreC(float rate)
     const float* in = (const float*)&local;
     float* out = (float*)&p->position;
     BODY_TRANSFORM(); // the X87XformT helper builds 4 bytes off here (2026-12-06); A and B use the helper
-    Vec3 vv = BODY_VELOCITY * ((rand() * RAND_SCALE) * 0.25f + 0.7f);
+    Vec3 vv = BODY_VELOCITY * ((rand() * kInv32767) * 0.25f + 0.7f);
     vv += PBODY->FUN_004204f0(p->position);
     p->velocity.x = vv.x;
     p->velocity.y = vv.y;
     p->velocity.z = vv.z;
-    float r1 = rand() * RAND_SCALE;
-    float r2 = rand() * RAND_SCALE;
-    float r3 = rand() * RAND_SCALE;
+    float r1 = rand() * kInv32767;
+    float r2 = rand() * kInv32767;
+    float r3 = rand() * kInv32767;
     float push = BODY_VELOCITY.Length() * SPEED_SCALE_C;
     if (*(int*)&push < 0) {
         push = 0.0f;

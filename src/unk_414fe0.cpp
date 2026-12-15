@@ -1,6 +1,7 @@
 // Stage helpers 0x414fe0-0x416220.
 // 2026-12-14 (iteration 168): one TU with the former unk_415370.cpp (StageSoundLoader::LoadSounds 0x415370 sits between
 // 0x4150b0 and 0x416000 in the original; its key tables/strings are file-statics already). Bytes identical.
+#include "nullstr.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -59,7 +60,7 @@ static __forceinline void Freeze(PlaceStr* s)
 __forceinline const char* PlaceStr::Chars6()
 {
     if (len < 6 || ptr == 0)
-        return "";
+        return NullStr::Get();
     Freeze(this);
     return ptr + 6;
 }
@@ -155,7 +156,7 @@ struct LoadSoundsPath {
     }
     void AppendCString(const char* s) { AppendOut(s, strlen(s)); }
     void AppendString(const std::string& s) { AppendStringCall(s, 0, std::string::npos); }
-    const char* c_str() const { return ptr == 0 ? "" : ptr; }
+    const char* c_str() const { return ptr == 0 ? NullStr::Get() : ptr; }
     std::string& Str() { return *(std::string*)this; }
     std::allocator<char> alloc;
     char* ptr;
@@ -283,7 +284,7 @@ struct PlaceRec {
     float radius, radius2;             // 0x40, 0x44
 };
 
-__forceinline const char* CS(PlaceStr* s) { return s->ptr ? s->ptr : ""; }
+__forceinline const char* CS(PlaceStr* s) { return s->ptr ? s->ptr : NullStr::Get(); }
 
 // FUNCTION: RALLYTROPHY 0x4150b0
 // pd is declared after the scale; `double inv = 1.0f / len; rec->dir *= (float)inv;` places the store one gap later.

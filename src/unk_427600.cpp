@@ -1,6 +1,7 @@
 // GameScreen11A4 (0x427600-0x4295bf): the menu screen embedded in the Game object at +0x11a4. Map:
 // analysis/range-4266c0.md module 2; class in include/unk_427600.h.
 // Work groups: H2a (ctor/dtors, Setup, Release, Run, vector insert 0x4293c0, module-end stubs; prefix H2a_).
+#include "nullstr.h"
 #include <string>
 #include "unk_481390.h"
 #include "unk_4843e0.h"
@@ -103,7 +104,7 @@ public:
     }
     void Tidy(bool built);             // 0x402700
     void Assign(const char* s, unsigned int n); // 0x404ba0
-    const char* c_str() const { return ptr ? ptr : ""; }
+    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
     std::allocator<char> alloc;
     char* ptr;
     unsigned int len;

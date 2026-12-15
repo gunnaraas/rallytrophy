@@ -1,4 +1,5 @@
 // 2026-12-14 (TU split, iteration 172): fourth TU of the former unk_404ba0.cpp (0x403c90..0x404ba0, pair 0x404c40): the replay file code.
+#include "nullstr.h"
 #include <windows.h>
 #include <stdlib.h>
 #include <string.h>
@@ -74,7 +75,7 @@ public:
             }
         }
     }
-    const char* c_str() const { return ptr ? ptr : ""; }
+    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
     std::allocator<char> alloc;
     char* ptr;
     size_t len;
@@ -319,7 +320,7 @@ struct H6Str {
             }
         }
     }
-    const char* c_str() const { return ptr ? ptr : ""; }
+    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
     void AssignB(const char* s)
     {
         unsigned int n = strlen(s);

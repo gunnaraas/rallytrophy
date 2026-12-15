@@ -57,8 +57,7 @@ extern int DAT_004f8d24[];             // by m_ghostMode
 extern int DAT_004f8d2c[];             // by m_damage
 extern int DAT_004f8d34[];             // by m_cars
 extern const char* DAT_004f8d44[];     // by m_option4 (filled by the ctor, 0x43a3c0)
-static const char C4_SEP[] = ": ";     // 0x4f75c8
-static const char C4_SPACE[] = " ";    // 0x4f2e40
+// ": " (": ", 0x4f75c8) and " " (" ", 0x4f2e40) are pooled string literals in the original: written as the literals (iteration 188).
 class C4_LineCall {
 public:
     void Append(const char* text, unsigned int length); // std::string::append(const char*, size_t), target call 0x403ba0
@@ -607,44 +606,44 @@ void Screen1378::Slot3(int noPresent)
         // Session description, one "label: value" line per row.
         float y = rowY;
         C4_AssignEos(line, FUN_00405380(0x19));
-        ((C4_LineCall*)&line)->Append(C4_SEP, strlen(C4_SEP));
+        ((C4_LineCall*)&line)->Append(": ", strlen(": "));
         const char* rallyName = FUN_00405380(DAT_0056b0b8->m_rallyInfo[0] + 0xb4);
         ((C4_LineCall*)&line)->Append(rallyName, strlen(rallyName));
         big->Print(DAT_0056b0ac, colF, y, line.c_str(), 0, 1.0f, 1.0f);
         y = rowY + rowH;
         C4_AssignEos(line, FUN_00405380(0x133));
-        C4_AppendEos(line, C4_SEP);
+        C4_AppendEos(line, ": ");
         if (DAT_0056b0b8->m_rallyInfo[2]) {
             C4_AppendEos(line, FUN_00405380(0x2a));
-            C4_AppendEos(line, C4_SPACE);
+            C4_AppendEos(line, " ");
         }
         C4_AppendEos(line, FUN_00405380(DAT_004f8d14[DAT_0056b0b8->m_rallyInfo[3]]));
         big->Print(DAT_0056b0ac, colF, y, line.c_str(), 0, 1.0f, 1.0f);
         y += rowH;
         line = FUN_00405380(0x1a);
-        C4_AppendEos(line, C4_SEP);
+        C4_AppendEos(line, ": ");
         char buf[16];
         itoa(DAT_0056b0b8->m_rallyInfo[1], buf, 10);
         C4_AppendEos(line, buf);
         big->Print(DAT_0056b0ac, colF, y, line.c_str(), 0, 1.0f, 1.0f);
         y += rowH;
         line = FUN_00405380(0x11a);
-        C4_AppendEos(line, C4_SEP);
+        C4_AppendEos(line, ": ");
         C4_AppendEos(line, FUN_00405380(DAT_004f8d24[DAT_0056b0b8->m_ghostMode]));
         big->Print(DAT_0056b0ac, colF, y, line.c_str(), 0, 1.0f, 1.0f);
         y += rowH;
         line = FUN_00405380(0x119);
-        C4_AppendEos(line, C4_SEP);
+        C4_AppendEos(line, ": ");
         C4_AppendEos(line, FUN_00405380(DAT_004f8d2c[DAT_0056b0b8->m_damage]));
         big->Print(DAT_0056b0ac, colF, y, line.c_str(), 0, 1.0f, 1.0f);
         y += rowH;
         line = FUN_00405380(0x11c);
-        C4_AppendEos(line, C4_SEP);
+        C4_AppendEos(line, ": ");
         line += FUN_00405380(DAT_004f8d34[DAT_0056b0b8->m_cars]);
         big->Print(DAT_0056b0ac, colF, y, line.c_str(), 0, 1.0f, 1.0f);
         y += rowH;
         C4_AssignInline(line, FUN_00405380(0x11b));
-        C4_AppendInline(line, C4_SEP);
+        C4_AppendInline(line, ": ");
         C4_AppendInline(line, DAT_004f8d44[DAT_0056b0b8->m_option4]);
         big->Print(DAT_0056b0ac, colF, y, line.c_str(), 0, 1.0f, 1.0f);
         }

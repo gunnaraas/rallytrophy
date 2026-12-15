@@ -2,6 +2,7 @@
 // 2026-12-14 (iteration 175, type B): one TU with the former unk_4137c0.cpp (SceneSetup::FUN_004137c0 0x4137c0): its only caller in .text is inside this Stage body and FlareKeys 0x4f3000 is referenced only inside it
 // (iteration 174). Blocker removed: TextureLoader was defined twice (unk_4758b0.h, unk_474c50.h; the old source renamed one copy), now once in include/texture_loader.h. The raw-offset SceneSetup view of the
 // Stage stays a separate class (it does not redefine Stage). Appended at its address position (after StageScene::LoadEffect 0x410720..0x4110c0).
+#include "nullstr.h"
 #include <string>
 #include "unk_481390.h"
 #include "unk_4843e0.h"
@@ -119,7 +120,7 @@ struct StPath {
     StPath& Assign(const StPath& x, unsigned int pos, unsigned int n);   // 0x4024f0
     StPath& Append(const char* s, unsigned int n);                      // 0x403ba0
     StPath& operator+=(const char* s) { return Append(s, strlen(s)); }
-    const char* c_str() const { return ptr == 0 ? "" : ptr; }
+    const char* c_str() const { return ptr == 0 ? NullStr::Get() : ptr; }
     std::allocator<char> alloc;
     char* ptr;
     unsigned int len;
@@ -144,7 +145,7 @@ struct StPathLate {
         }
         return *this;
     }
-    const char* c_str() const { return ptr == 0 ? "" : ptr; }
+    const char* c_str() const { return ptr == 0 ? NullStr::Get() : ptr; }
     std::allocator<char> alloc;
     char* ptr;
     unsigned int len;
@@ -276,7 +277,7 @@ static inline void Progress(LoadingLabel* label, float done, float total, const 
 static inline const char* NameOf(void* p)    // object name (std::string at +0x114), "" when empty
 {
     const char* s = (const char*)IV(p, 0x118);
-    return s ? s : "";
+    return s ? s : NullStr::Get();
 }
 
 extern float DAT_004e13b4;
@@ -1636,7 +1637,7 @@ void SceneSetup::FUN_004137c0(const FlareString& dir)
         Config config;
         config.Define(FlareKeys, 0x33);
         if (!config.Load(path.c_str(), true, false, 0)) {
-            const char* pp = ""; if (path.ptr) pp = path.ptr;
+            const char* pp = NullStr::Get(); if (path.ptr) pp = path.ptr;
             FlareString msg("Invalid storage file: ");
             throw std::logic_error(*(std::string*)&MissingText2(msg, pp));
         }
@@ -1664,7 +1665,7 @@ void SceneSetup::FUN_004137c0(const FlareString& dir)
             ConfigVector2 size = { s2.values[0], s2.values[1] };
             const ConfigVector3& l3 = config.GetVector3(locKey);
             ConfigVector3 loc = { l3.values[0], l3.values[1], l3.values[2] };
-            const char* lp = layer.ptr; if (lp == 0) lp = "";
+            const char* lp = layer.ptr; if (lp == 0) lp = NullStr::Get();
             AT(Sky*, 0x6ac)->AddLayer(lp, (TextureLoader*)&AT(char, 0xd4), size.values[0], size.values[1], loc.values[0], loc.values[1], loc.values[2]);
         }
     }

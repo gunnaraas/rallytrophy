@@ -1,4 +1,5 @@
 // CarRain (0x46d830-0x46e84f, vtable 0x4e1f3c). Map: analysis/range-46d830.md section 3.
+#include "nullstr.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
@@ -210,7 +211,7 @@ void CarRain::Init(RainScene* scene)
         }
         SceneObject* obj = scene->objects[i];
         if (obj->type == 1) {
-            const char* name = "";
+            const char* name = NullStr::Get();
             if (obj->name != 0) {
                 name = obj->name;
             }

@@ -4,6 +4,7 @@
 // Work groups: H4a (lifecycle, Setup, Release, Run, DrawFlag, module-end stubs; prefix H4a_), H4b (0x42c8e0),
 // H4c (0x42d710), H4d (0x42ddc0).
 #include <string>
+#include "nullstr.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
@@ -212,7 +213,7 @@ struct H4D_Str {
             }
         }
     }
-    const char* c_str() const { return ptr ? ptr : ""; }
+    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
     std::allocator<char> alloc;
     char* ptr;
     unsigned int len;
@@ -233,8 +234,8 @@ extern float DAT_004e15e8;   // 227.0f
 extern float DAT_004e15ec;   // 243.0f
 extern float DAT_004e15d0;   // 32.0f
 static float H4D_X0 = 212.0f, H4D_Y0 = 251.0f, H4D_W = 1024.0f, H4D_H = 512.0f;
+// H4D_TIMEOFS (73.0f, 0x4e165c) and H4D_DATEOFS (64.0f, 0x4e1658) are pooled float literals in the original: written as the literals (iteration 188).
 static float H4D_COLNAME = 277.0f, H4D_COLCLASS = 516.0f, H4D_COLTIME = 723.0f, H4D_COLDATE = 875.0f;
-static float H4D_FITPAD = 10.0f, H4D_TIMEOFS = 73.0f, H4D_DATEOFS = 64.0f;
 
 // FUNCTION: RALLYTROPHY 0x42c2b0
 GameScreen1E9C::GameScreen1E9C()
@@ -573,15 +574,15 @@ public:
 };
 static float H4c_x = 54.0f;        // 0x4e15e0
 static float H4c_w = 720.0f;       // 0x4e1650
-static float H4c_mid = 300.0f;     // 0x4e1608
-static float H4c_gap = 8.0f;       // 0x4e1644
+// H4c_mid (300.0f, 0x4e1608) is H4b_valueX: one static serves both functions (iteration 188).
+// H4c_gap (8.0f) is the pooled literal 0x4e1644 in the original: written as the literal (iteration 188).
 static float H4c_btn = 42.0f;      // 0x4e1640
 // H4c_back (200.0f, 0x4e1648) is a pooled float literal in the original: written as the literal (iteration 187).
-static float H4c_margin = 10.0f;   // 0x4e1330
+// H4c_margin (10.0f) is the pooled literal 0x4e1330 in the original: written as the literal (iteration 188).
 // H4c_three (3.0f, 0x4e13dc) is a pooled float literal in the original: written as the literal (iteration 187).
 // H4c_four (4.0f, 0x4e164c) is a pooled float literal in the original: written as the literal (iteration 187).
 static float H4c_base = 166.0f;    // 0x4e1610
-static float H4c_trim = 20.0f;     // 0x4e1654
+// H4c_trim (20.0f) is the pooled literal 0x4e1654 in the original: written as the literal (iteration 188).
 
 // std::vector<UIRect*> (same layout) whose insert(pos, 1, x) stays an out-of-line call: VC6 spends its inline budget
 // per push_back site, so pinning the first three sites leaves the original's expansion (one size() call before the
@@ -607,7 +608,7 @@ void GameScreen1E9C::BuildRects()
     H4c_Point a;
     HudPoint b;
     UIRect* rect;
-    float top = H4c_base - H4c_trim;
+    float top = H4c_base - 20.0f;
     b.x = H4c_w + H4c_x;
     a.x = H4c_x;
     a.y = top;
@@ -635,7 +636,7 @@ void GameScreen1E9C::BuildRects()
     items.push_back(rect);
     b.x = H4c_x + 200.0f;
     a.x = H4c_x;
-    a.y = H4a_backY - H4c_margin;
+    a.y = H4a_backY - 10.0f;
     b.y = H4a_backY + H4a_step;
     rect = (UIRect*)new H4c_Rect(a, b);
     items.push_back(rect);
@@ -645,7 +646,7 @@ void GameScreen1E9C::BuildRects()
     b.y = 329.0f;
     rect = (UIRect*)new H4c_Rect(a, b);
     items.push_back(rect);
-    b.x = (a.x = H4c_mid - H4c_gap) + H4c_btn;
+    b.x = (a.x = H4b_valueX - 8.0f) + H4c_btn;
     a.y = H4a_step + top;
     b.y = H4a_step * 4.0f + top;
     rect = (UIRect*)new H4c_Rect(a, b);
@@ -737,7 +738,7 @@ void GameScreen1E9C::DrawRanking()
         DrawFlag(DAT_004e15ec * DAT_0056aea8, y, (char)rec->unk1e);
         text->SetScaleX(1.0f);
         float w = text->GetWidth(rec->name, 0);
-        float k = (H4D_COLCLASS - H4D_COLNAME - H4D_FITPAD) / w;
+        float k = (H4D_COLCLASS - H4D_COLNAME - 10.0f) / w;
         if (k > 1.0f) {
             k = 1.0f;
         }
@@ -746,10 +747,10 @@ void GameScreen1E9C::DrawRanking()
         text->SetScaleX(DAT_0056aea8);
         x = H4D_COLCLASS * DAT_0056aea8;
         text->Printf(DAT_0056b0ac, x, y, FUN_00405380(rec->unk1f + 0x138));
-        x = (H4D_COLTIME + H4D_TIMEOFS) * DAT_0056aea8;
+        x = (H4D_COLTIME + 73.0f) * DAT_0056aea8;
         FormatTime((mode != 1 && stage > 3) ? rec->splits[10] : rec->time, timeBuf);
         text->Printf(DAT_0056b0ac, x - text->GetWidth(timeBuf, 0) * DAT_0056aea8 * 0.5f, y, timeBuf);
-        x = (H4D_COLDATE + H4D_DATEOFS) * DAT_0056aea8;
+        x = (H4D_COLDATE + 64.0f) * DAT_0056aea8;
         GetDateFormatA(0x400, 0, (SYSTEMTIME*)rec->unk20, NULL, timeBuf, 0x20);
         text->Printf(DAT_0056b0ac, x - text->GetWidth(timeBuf, 0) * DAT_0056aea8 * 0.5f, y, timeBuf);
         y += DAT_004e15d0 * DAT_0056aeac;

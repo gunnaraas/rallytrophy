@@ -4,6 +4,7 @@
  * unk_465e90.h. Layout is raw (offsets in the source); the owning class is unknown. */
 #ifndef UNK_4137C0_H
 #define UNK_4137C0_H
+#include "nullstr.h"
 
 // PathString with the out-of-line assignment from a temporary string (std::string::assign, 0x4024f0).
 class FlareStringBase {
@@ -47,7 +48,7 @@ public:
         }
     }
     static void Xlen();                // 0x4bd00b
-    const char* c_str() const { return ptr ? ptr : ""; }
+    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
     std::allocator<char> alloc;
     char* ptr;
     unsigned int len;

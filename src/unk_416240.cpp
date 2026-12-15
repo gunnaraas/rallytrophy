@@ -1,6 +1,7 @@
 // 2026-12-14 (iteration 168): one TU with the former unk_416260.cpp (LoadSoundFiles 0x416260 sits between 0x416240 and
 // 2026-12-14 (iteration 173): segment 0x414861..0x416de0 only; StageBase 0x416df0.. moved to unk_416df0.cpp, S10Stage::Save.. to unk_416e70.cpp.
 // 0x416980 in the original). LoadSoundFiles' DAT_0056b0c8 use now goes through the header's GameView* (cast to char*).
+#include "nullstr.h"
 #include <vector>
 #include "rallytrophy.h"
 #include "unk_414750.h"
@@ -89,11 +90,11 @@ struct SndPath {
         }
         unsigned int e;
         if (0 < n && Grow(e = n + len, false)) {
-            memcpy(len + ptr, x->ptr == 0 ? "" : x->ptr, n);
+            memcpy(len + ptr, x->ptr == 0 ? NullStr::Get() : x->ptr, n);
             ptr[len = e] = 0;
         }
     }
-    const char* c_str() const { return ptr == 0 ? "" : ptr; }
+    const char* c_str() const { return ptr == 0 ? NullStr::Get() : ptr; }
     std::allocator<char> alloc;
     char* ptr;
     unsigned int len;

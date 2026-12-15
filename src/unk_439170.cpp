@@ -48,7 +48,7 @@ struct NR_Vec {
 #pragma comment(linker, "/alternatename:?Insert@NR_Vec@@QAEXPAPAVUIRect@@IABQAV2@@Z=?insert@?$vector@PAXV?$allocator@PAX@std@@@std@@QAEXPAPAXIABQAX@Z")
 typedef char NR_VectorLayoutCheck[sizeof(NR_Vec) == sizeof(std::vector<UIRect*>) ? 1 : -1];
 static float NR_Y = 262.0f;
-static float NR_Margin = 10.0f;
+// NR_Margin (10.0f) is the pooled literal 0x4e1330 in the original: written as the literal (iteration 188).
 static float NR_X = 54.0f;
 static float NR_Step = 42.0f;
 
@@ -90,9 +90,9 @@ struct NS_String {
 #pragma comment(linker, "/alternatename:?Grow@NS_String@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
 #pragma comment(linker, "/alternatename:?Eos@NS_String@@QAEXI@Z=?_Eos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")
 #define NS_TEXT(text) (*(NS_String*)&(text))
-static float NS_X = 54.0f;
-static float NS_Y = 262.0f;
-static float NS_Step = 42.0f;
+// NS_X is NR_X: one static serves both menus (the original has one literal, iteration 188).
+// NS_Y is NR_Y: one static serves both menus (the original has one literal, iteration 188).
+// NS_Step is NR_Step: one static serves both menus (the original has one literal, iteration 188).
 static float NS_BackY = 610.0f;
 
 /* FUNCTION: RALLYTROPHY 0x439310 */
@@ -121,9 +121,9 @@ void MenuScreenA48::Setup(MenuGame* game)
     NS_TEXT(seven[4].text).AssignB("2.0s");
     NS_TEXT(seven[5].text).AssignB("2.5s");
     NS_TEXT(seven[6].text).AssignB("3.0s");
-    float y = NS_Y * sy;
-    float x = NS_X * sx;
-    float step = NS_Step * sy;
+    float y = NR_Y * sy;
+    float x = NR_X * sx;
+    float step = NR_Step * sy;
     for (int i = 0; i < 5; ++i) {
         items[i].unk20 = -1;
         items[i].x = x;
@@ -323,7 +323,7 @@ int MenuScreenA48::Frame()
 void MenuScreenA48::BuildRects()
 {
     NR_Point top, bottom;
-    float y = NR_Y - NR_Margin;
+    float y = NR_Y - 10.0f;
     UIRect* r;
     for (int i = 0; i < 4; ++i) {
         top.x = NR_X;

@@ -2,6 +2,7 @@
 #define LOADING_REPLAY_H
 // Declarations shared by the loading-screen TU (src/unk_403230.cpp, 0x403230..0x403ba0) and the replay TU
 // (src/unk_403c90.cpp, 0x403c90..0x404ba0), taken from the former merged unk_404ba0.cpp (2026-12-14, iteration 172).
+#include "nullstr.h"
 #include <string>
 #include <windows.h>
 class RenderDevice;
@@ -85,7 +86,7 @@ public:
             }
         }
     }
-    const char* c_str() const { return ptr ? ptr : ""; }
+    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
     std::allocator<char> alloc;
     char* ptr;
     size_t len;

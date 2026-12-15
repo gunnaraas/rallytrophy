@@ -1,4 +1,5 @@
 // WindowRain (0x4766d0-0x47736f, vtable 0x4e206c). Map: analysis/range-4741a0.md section 2.6.
+#include "nullstr.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
@@ -185,7 +186,7 @@ void WindowRain::Init(RainScene* scene)
         }
         obj = scene->objects[i];
         if (obj->type == 1) {
-            const char* name = obj->name ? obj->name : "";
+            const char* name = obj->name ? obj->name : NullStr::Get();
             if (_stricmp(name, "rain_window") == 0) {
                 break;
             }

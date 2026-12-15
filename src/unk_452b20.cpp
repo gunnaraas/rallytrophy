@@ -2,6 +2,7 @@
 // section 4. Work groups F (lamp points 0x452b20, interior tilt 0x454d10), G (springs 0x452eb0), H (0x453940 and its
 // static thunks), I (LoadDriver 0x455070) and J (wipers 0x455ec0, rain 0x4560a0); file-local helpers carry the
 // group prefix.
+#include "nullstr.h"
 #include <string>
 #include "unk_481390.h"
 #include "unk_4843e0.h"
@@ -1453,7 +1454,7 @@ void Car::LoadDriver(const char* dir)
     LoadDriverModelFile driver(path.c_str(), dir, c->cache, c->materials, 0);
     for (i = 0; i < (int)driver.parts.size(); i++) {
         LoadDriverPart* part = driver.parts[i];
-        const char* name = !part->name ? "" : part->name;
+        const char* name = !part->name ? NullStr::Get() : part->name;
         if (!strcmp(name, "driver_body")) {
             LoadDriverObject* o = new LoadDriverObject(part);
             c->driverBody = o;
@@ -1476,7 +1477,7 @@ void Car::LoadDriver(const char* dir)
     LoadDriverModelFile coDriver(path.c_str(), dir, c->cache, c->materials, 0);
     for (i = 0; i < (int)coDriver.parts.size(); i++) {
         LoadDriverPart* part = coDriver.parts[i];
-        const char* name = !part->name ? "" : part->name;
+        const char* name = !part->name ? NullStr::Get() : part->name;
         if (!strcmp(name, "co_driver_body")) {
             LoadDriverObject* o = new LoadDriverObject(part);
             c->coDriverBody = o;
@@ -1589,7 +1590,7 @@ public:
             Eos(n);
         }
     }
-    const char* c_str() const { return ptr ? ptr : ""; }
+    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
     std::allocator<char> alloc;
     char* ptr;
     unsigned int len;
@@ -1680,7 +1681,7 @@ public:
             Eos(n);
         }
     }
-    const char* c_str() const { return ptr ? ptr : ""; }
+    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
     std::allocator<char> alloc;
     char* ptr;
     unsigned int len;

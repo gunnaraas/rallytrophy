@@ -1,6 +1,7 @@
 // 2026-12-14 (iteration 173): 0x4649f0..0x464aa0 (CarEventQueue dtor, ResetMessage, LightRec ctor, SoundLayer ctor/dtor) are compiler-generated or inline members the Car constructor uses (COMDATs the linker placed after pair 0x4649c0); not split.
 // Car constructor file (0x45e480-0x464aaf): CarObject (the original Car::Car / Car::~Car), the car.ini, tire.ini and
 // texture loaders and the small helpers. Map: analysis/range-45e480.md. Layout: include/unk_45e480.h.
+#include "nullstr.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
@@ -165,7 +166,7 @@ public:
             ptr[len = n] = 0;
         }
     }
-    const char* c_str() const { return ptr == 0 ? "" : ptr; }
+    const char* c_str() const { return ptr == 0 ? NullStr::Get() : ptr; }
     operator const std::string&() const { return *(const std::string*)this; }
     const char* CStrOut() const;       // 0x464980 (std::string::c_str, out of line)
     std::allocator<char> alloc;
@@ -176,7 +177,7 @@ public:
 class CtorPathString {
 public:
     ~CtorPathString();                     // 0x430720 (std::string destructor, out of line)
-    const char* c_str() const { return ptr ? ptr : ""; }
+    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
     std::allocator<char> alloc;
     char* ptr;
     unsigned int len;
@@ -285,7 +286,7 @@ struct MatName {
     const char* ptr;
     int len;
     BYTE res[8];
-    const char* c_str() const { return ptr ? ptr : ""; }
+    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
 };
 struct MatView {
     void* texture;                     // 0x00
@@ -582,7 +583,7 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     for (i = 0; i < (int)modelFile.parts.size(); i++) {
         ModelFilePart* part = modelFile.parts[i];
         part->bits = 1 << DAT_00508f60;
-        const char* name = "";
+        const char* name = NullStr::Get();
         if (part->name) {
             name = part->name;
         }
@@ -751,7 +752,7 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     }
     for (i = 0; i < (int)collisionFile.parts.size(); i++) {
         ModelFilePart* part = collisionFile.parts[i];
-        if (!strcmp(part->name ? part->name : "", "collision")) {
+        if (!strcmp(part->name ? part->name : NullStr::Get(), "collision")) {
             ((BodyView*)body)->SetCollision(part);
         }
     }
@@ -1897,7 +1898,7 @@ ConfigKey TireKeys[45] = {
 // The message text of a temporary string (the original tests the pointer after loading the empty literal).
 static inline const char* TextOf(const TmpString& s)
 {
-    const char* text = "";
+    const char* text = NullStr::Get();
     if (s.ptr) text = s.ptr;
     return text;
 }
@@ -2626,7 +2627,7 @@ typedef CarList<MaterialSprite*>::Node MaterialNode;
 // std::string::c_str(), out of line: the constructor calls it for the late dirt.tga path (0x4616e4).
 const char* CarString::CStrOut() const
 {
-    return ptr ? ptr : "";
+    return ptr ? ptr : NullStr::Get();
 }
 
 // FUNCTION: RALLYTROPHY 0x464990

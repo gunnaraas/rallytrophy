@@ -17,10 +17,10 @@
 // Layout constants of the constructor (the original reads each from .rdata; sums are not folded).
 static const float A1_NameX = 381.0f;      // 0x4e17f0
 static const float A1_NameXAdd = 58.0f;    // 0x4e14c4
-static const float A1_RowY = 262.0f;       // 0x4e17d8
-static const float A1_RowStep = 42.0f;     // 0x4e17dc
-static const float A1_Up = 8.0f;           // 0x4e1644
-static const float A1_LabelX = 54.0f;      // 0x4e17ec
+// A1_RowY is A3_TOP: one static serves both groups (iteration 188).
+// A1_RowStep is A3_PITCH: one static serves both groups (iteration 188).
+// A1_Up (8.0f) is the pooled literal 0x4e1644 in the original: written as the literal (iteration 188).
+// A1_LabelX is A3_X: one static serves both groups (iteration 188).
 
 
 // ---- from group draft X2 ----
@@ -102,7 +102,7 @@ struct A4_Str {
 // Constants the original reads from .rdata as separate objects.
 static const float A4_ICONS = 64.0f;   // icon cells (the grid is 4 x 16)
 static const float A4_ONE = 1.0f;
-static const float A4_ARROW_X = 762.0f;  // 0x4e17f4
+// A4_ARROW_X is A3_ARROWX: one static serves both groups (iteration 188).
 static const float A4_TITLE_X = 54.0f;   // 0x4e17e0
 static const float A4_TITLE_Y = 142.0f;  // 0x4e17e4
 // The player profile global DAT_00501300: the six default names are 30-byte slots at +0x38 (0x501338), the six icon
@@ -119,15 +119,15 @@ PlayerNameMenu::PlayerNameMenu()
     for (int i = 0; i < 6; i++) {
         name[i] = DAT_00501338[i];
         positions[i].x = (A1_NameX + A1_NameXAdd) * DAT_0056aea8;
-        positions[i].y = ((float)i * A1_RowStep + A1_RowY - A1_Up) * DAT_0056aeac;
+        positions[i].y = ((float)i * A3_PITCH + A3_TOP - 8.0f) * DAT_0056aeac;
         labels[i].text = FUN_00405380(0x94);
         char number[8];
         _itoa(i + 1, number, 10);
         labels[i].text += " ";
         labels[i].text += number;
         labels[i].text += ":";
-        labels[i].x = A1_LabelX * DAT_0056aea8;
-        labels[i].y = ((float)i * A1_RowStep + A1_RowY) * DAT_0056aeac;
+        labels[i].x = A3_X * DAT_0056aea8;
+        labels[i].y = ((float)i * A3_PITCH + A3_TOP) * DAT_0056aeac;
         icon[i] = DAT_005013ec[i];
     }
 }
@@ -393,7 +393,7 @@ int PlayerNameMenu::Run()
             }
             if (horiz == 0 && !typing) {
                 hit = HitTest(mouse, 0, rowCount - 1);
-                if (hit != -1 && A4_ARROW_X * DAT_0056aea8 > mouse.x) {
+                if (hit != -1 && A3_ARROWX * DAT_0056aea8 > mouse.x) {
                     typing = 1;
                     if (editing[m_selected]) {
                         editing[m_selected] = 0;
@@ -486,7 +486,7 @@ int PlayerNameMenu::Run()
                     }
                 }
                 HudPoint cell;
-                cell.x = A4_ARROW_X * DAT_0056aea8;
+                cell.x = A3_ARROWX * DAT_0056aea8;
                 cell.y = ly - DAT_0056aeac * 4.0f;
                 if (i < rowCount) {
                     col.value = selected ? DAT_00508c0c : DAT_00508c04;

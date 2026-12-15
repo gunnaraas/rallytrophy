@@ -9,6 +9,7 @@
 // whole of <string> that instantiation was suppressed, which is why the pair used to be kept as assembly.
 // 2026-12-14 (iteration 185): hack kept; no public std::string call reproduces the out-of-line _Grow/_Eos/_Split calls (see analysis/NOTES.md).
 #define private public
+#include "nullstr.h"
 #include <xstring>
 #undef private
 #include <string>
@@ -2623,7 +2624,7 @@ public:
             Eos(n);
         }
     }
-    const char* c_str() const { return ptr ? ptr : ""; }
+    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
     std::allocator<char> alloc;
     char* ptr;
     unsigned int len;
