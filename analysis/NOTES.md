@@ -4937,3 +4937,66 @@ Rung 0b, the seven files of this batch (tools/ehcheck.py per file: 0 definite fi
   per file through the real class; the count must never rise. Biggest group: the per-file std::string stand-ins.
   Stage views: S10Stage retired; interim forms noted as leads — unk_403c90.cpp's one-method `class Stage` (include
   stage.h there when possible) and FindZone's cast of the cell's lists.e (vector<int>) to S10Zone* (type the element).
+
+## Iteration 222 (phantoms: unk_452b20) (2026-12-15)
+
+- src/unk_452b20.cpp, rung 0c: 42 definite findings, std::string stand-ins skipped (LoadDriverStr 6, LDStd 6, J_Path 5, J_Path2 4 = 21 left for the string agent). Retired through the real class (old text kept in `#if 0` blocks with dated pointer lines): H_Wiper / H_Emitter / H_Rain (Car members are `MeshSet*` (Interp 0x4021b0), `WindowRain*` (Update 0x476fa0), `CarRain*` (Update 0x46e2d0); unk_4018f0.h included), LoadDriverPoly / LoadDriverPart / LoadDriverModelFile (PolyObject / ModelFilePart / ModelFile of unk_45e480.h: ctor and dtor 0x4af950 / 0x4afe20), LoadDriverObject::SetParent and J_Node::SetParent (`SceneNode::AttachTo` 0x4b2b30; LoadDriverObject now derives from ModelObject, J_Node is a `SceneNode*`, the old `pivot` is `position`), H_Matrix::FromAxisAngle / Multiply (H_Matrix derives from RawMatrix, include/unk_46c2c0.h; the two call sites now pass `fwd` / `up` by reference).
+- Not fixable without a header change (left, with the change they need):
+  - LoadDriverObject::LoadDriverObject 0x4a6910 (ModelObject's ctor takes a ModelObject*; ModelFile::parts is `vector<ModelFilePart*>`: type it `ModelObject*` or let the ctor take the part).
+  - LoadDriverMeshSet ctor + Load, J_WiperSet ctor + Load (0x401c10, 0x401cf0): MeshSetLoader::Load takes `MSModelFile*` (unk_401cf0.h), a second view of ModelFile; it must take `ModelFile*`, and Car::set1ff8 / set2080.. must be `MeshSetLoader`/`MeshSet` (they are `OwnedSet*`).
+  - J_Effect::SetParent (WindowRain, CarRain are EffectBase stand-ins, not SceneNode; they need SceneNode as base).
+  - H_Matrix::Concat 0x4b55e0 (SceneTransform::Multiply; RawMatrix and SceneTransform are one matrix class in the original: move FromAxisAngle 0x4b5760 and Multiply(a, b) 0x4b5540 onto SceneTransform), H_Part::Show / SetParent (0x4b2b90 Detach, 0x4b2b30 AttachTo: H_Part is a ModelObject, whose `local` has no FromAxisAngle yet; Car::obj2018.. are `ModelObject*`, unk2020 / unk2024 / driver are `int`).
+  - H_Vec::operator- 0x414330: tried `typedef ScenePoint H_Vec` (+ ScenePoint dir2): UpdateVisuals DIFF (copy constructor stores floats where the original copies dwords, 5024 vs 5036 bytes), so reverted; needs a ScenePoint whose copy is the dword copy (or operator- returning a plain struct).
+  - F_Body / G_Body FUN_004204f0 (BodyAxis::PointVel 0x4204f0; the object is CarBody, whose own FUN_004204f0 declaration in include/unk_41b9e0.h is the same phantom): G_Body as CarBody (position, local.m, boundsA.a.z / b.z, vel) gives UpdateSpringPoints 2689 vs 2693 bytes: the original copies `Vec3 v(body->velocity)` with the Vec3 copy constructor (EH state 0 then 2); CarBody::vel is a ScenePoint, so there is no Vec3 copy to make. Needs CarBody::vel as Vec3 (or Vec3 / ScenePoint unified). F_Body not tried (hidden-pointer spelling of the call).
+- Per-function results unchanged (12 / 12 MATCH), ehcheck unchanged (0 definite).
+
+## Iteration 222 (phantoms: unk_441370) (2026-12-15)
+
+- src/unk_441370.cpp, rung 0c. Per-function results identical before/after (match.py src/unk_441370.cpp 25/25, ehcheck 0 definite).
+- Done: `TSG_Font` is now `struct TSG_Font : TextRenderer` (only the wrap fields added; the old standalone layout is kept as `TSG_Font_Old` in `#if 0`), so `Print` (0x4a97a0) is the real `TextRenderer::Print`. The six `TSG_RectVector::PushBack` adds in BuildRects are `m_items.push_back(rect)` on the real `std::vector<UIRect*>` (0x4bc680); `Insert / InsertOne / PushBack` and the Insert /alternatename pragma are in `#if 0`.
+- Left (reason):
+  - `TF_Text::SetColor` (0x4243b0) and `TSG_Font::SetColor`: `TextRenderer::SetColor(ColorArg)` adds the ColorArg copy temporary's EH state (DrawDetails 1184/1176 DIFF, DrawDescription 218/210 DIFF); the original passes a Color / a plain dword. Needs a `TextRenderer::SetColor(Color)` and/or `SetColor(DWORD)` overload in include/unk_481390.h (and the wrap fields wrap/wrapY/wrapW in TextRenderer to drop TSG_Font).
+  - `TSG_Point` copy constructor (0x424300 = `Pair::Assign`, include/unk_420490.h) and `TSG_Rect` ctor (0x4390a0 = `A_Rect::A_Rect`, no real header class; hud_prims.h has the HudRectNew view): need a real A_Rect / HudPoint-copy class in a header.
+  - `TSG_RectVector::SizeCall / Ucopy / Ufill / Destroy / Construct` (PushBackExpanded, the last rect add pins the original's inline expansion; push_back there is 1704/1700 DIFF): protected `std::vector` helpers, 0x414460 / 0x424320 / 0x424350 / 0x403130 / 0x403140.
+  - `TSE_View::DrawRallyV(TSE_RallyInfo)` (real TrackSelectMenu::DrawRally 0x445870): needs RallyInfo's seven string arrays to copy through the out-of-line string copy constructor (0x408a80); a header change to RallyInfo (include/unk_441370.h).
+  - `TSE_Str16` copy ctor / dtor (0x408a80 / 0x430720) and `TSE_StrCp` / `TSG_String` Tidy / Grow / Eos / Assign: std::string stand-ins (skipped, another agent).
+  - include/unk_441370.h:80-81 (`TrackSelectMenu::FUN_00438c40`, `DeleteItemRects`, real MenuScreen methods): header.
+- Result: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 105 findings, 0 definite; relocset 7; ehcheck 5 definite functions; phantoms 871 definite (873 before), src/unk_441370.cpp 34 -> 32 (21 are std::string rows). Every `//` line of the main repo's version present verbatim. ~12 single-file compiles, 1 full run.
+
+## Iteration 222 (std::string stand-ins) (2026-12-15)
+
+Question: can the ~250 definite phantom rows that are per-file std::string stand-ins (Tidy/Grow/Eos/Assign/Append
+declared for basic_string::_Tidy 0x402700, _Grow 0x402980, _Eos 0x402960, assign 0x4024f0/0x404ba0, append 0x403ba0)
+become the real `std::string` with identical bytes? Answer: not as a sweep. Details, table and recipe:
+analysis/leads/string_standins_222.md.
+- Why they exist: the out-of-line members are real instances (src/unk_4024f0.cpp explicit instantiation + SYMBOL markers;
+  0x403ba0, 0x404ba0, 0x408a80/0x408d10/0x408de0/0x408ef0, 0x414550, 0x4b26f0 by marker/address-of). Each caller's
+  inline-vs-call choice per site is VC6's inline budget (2026-11-12 section); the stand-ins pin each site's choice by
+  hand (declared-only member = forced call, linked by /alternatename; hand expansion = forced inline). No pragma forces it.
+- Measured, real std::string in place of the stand-in (12 contexts, ~40 single-file compiles): exact in 2.
+  Wheel::Wheel 0x46c2c0 `Name() = "tire null obj"` (kept) and std::string::_Freeze 0x414750 (FreezeStringData::Freeze
+  -> SYMBOL marker on the instance from `template class std::basic_string<char>;`; `template void ...::_Freeze();` alone
+  emits nothing; kept). Not exact: the four PinnedString menu loaders 0x4270c0/0x42aee0/0x434e00/0x440890 (single cause
+  in all four: ours expands _Eos, the original calls 0x402960; real push_back in 0x4270c0 does not change it), SkidMarks
+  0x4741a0 (632 vs 696), DrawContext 0x4b7a40 (473 vs 393), SceneNode ctor/CopyFrom (314 vs 358 / 457 vs 257),
+  InitSounds 0x4666a0 (2465 vs 2361: ours expands the first four temporaries' ~string, original calls _Tidy),
+  RaceSession::Run 0x4921d0 (3213 vs 3171), and in NONMATCHING Car::Car (13661 -> 13864) and Stage::Stage (8646 -> 8847).
+- Direction: in 9 of the 10 mismatches ours EXPANDS more than the original (exception: SkidMarks, first function of its
+  TU). By the budget model the original spent more expansions after each site (real vector/insert, inline helpers where
+  we have hand twins and macros) or had a smaller budget: PinnedString menus need one more, InitSounds four.
+- Recipe: (1) a stand-in that defines an out-of-line basic_string member -> SYMBOL marker on the real instance;
+  (2) a single literal assignment in a function with budget to spare -> plain std::string, try it; (3) everything else
+  is per-function budget work (make the rest of the function real first), not a header sweep. Stage::Stage's throw
+  message is `std::string(first, last)` (iterator-range ctor with the format literal and the object name), thrown as
+  std::logic_error: semantics settled, bytes wait for its budget. 0x414480 is basic_string::_Nullstr under a free name.
+- Result (full run): MATCH 2024 / NONMATCHING 61 / DIFF 0; reloccheck 0 definite (105); relocset 7; ehcheck 5 definite
+  functions; phantoms 873 -> 872 definite (FreezeStringData::Copy gone; StMsg::Freeze now resolves to
+  basic_string::_Freeze; unclassifiable 27 -> 26). Reactors (FUN_004a2440, LoadConfig, LoadSlot, SnowFall) exact:
+  unk_46c2c0.h reaches winmain.cpp and unk_44d260.cpp, Name()'s return type change is weight-neutral. ~40 compiles + 1 full run.
+- Merge review (iteration 222): all three accepted. Finding: the std::string stand-ins (254 phantom rows) are inline-
+  budget steering (VC6 decides call vs inline per function; real std::string inlines more than the original in 9 of 10
+  trials) — so they are fakematch devices, and convert only per function once the rest of the function is real
+  (recipe: analysis/leads/string_standins_222.md). Lead: tag the string stand-in classes `// fakematch:` with a pointer
+  to the recipe (comment-only sweep). Recurring blockers seen from three sides this round: Vec3 vs ScenePoint (copy
+  ctor copies floats vs dwords) and RawMatrix vs SceneTransform — one class each in the original; worth a focused round.
+  TSG_Font (unk_441370.cpp) is a thin TextRenderer subclass for the wrap fields until they move onto TextRenderer.

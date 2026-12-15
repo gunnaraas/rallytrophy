@@ -13,6 +13,13 @@ CpRecord::CpRecord() {}  // forces vtable + scalar deleting dtor emission
 CpRecord::~CpRecord() {}  // original: folded into 0x402c90
 
 // FUNCTION: RALLYTROPHY 0x414750
+// SYMBOL: ?_Freeze@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXXZ
+// std::string::_Freeze(), with _Grow(_Len) expanded inline; the Stage code calls it out of line from begin()/end().
+// 2026-12-15 (iteration 222): was the FreezeStringData::Freeze copy below (a std::string view); now the <xstring> member itself.
+// Explicit instantiation, as in src/unk_4024f0.cpp: emits the out-of-line _Freeze (and the other members, as COMDATs).
+template class std::basic_string<char>;
+
+#if 0 // 2026-12-15 (iteration 222): replaced by the explicit instantiation of std::string::_Freeze above
 void FreezeStringData::Freeze()
 {
     char* p = data;
@@ -30,3 +37,4 @@ void FreezeStringData::Freeze()
     }
     if (data) data[-1] = -1;
 }
+#endif

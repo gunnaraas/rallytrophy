@@ -351,6 +351,9 @@ static const float TSE_SLIDE_MS = 400.0f;
 
 
 // ---- from group draft W6 ----
+// 2026-12-15 (iteration 222): kept: DrawDetails passes a Color (no copy constructor, so no temporary EH state);
+// TextRenderer::SetColor (include/unk_481390.h) takes ColorArg, whose copy constructor adds that state (DIFF 1184/1176).
+// Needs a TextRenderer::SetColor(Color) overload in the header.
 class TF_Text {
 public:
     void SetColor(Color color);        // 0x4243b0
@@ -379,7 +382,10 @@ static const float TF_LINE = 15.0f;    // 0x4e1888
 
 
 // ---- from group draft W7 ----
-struct TSG_Font {
+#if 0
+// 2026-12-15 (iteration 222): the text renderer's own fields and methods come from TextRenderer (include/unk_481390.h);
+// TSG_Font below only adds the wrapping fields.
+struct TSG_Font_Old {
     BYTE unk0[0x1c];
     float scaleX;                      // 0x1c
     float scaleY;                      // 0x20
@@ -394,6 +400,17 @@ struct TSG_Font {
     float wrapW;                       // 0x138
     void SetColor(DWORD c);           // 0x4243b0
     void Print(RenderDevice* device, float x, float y, const char* text, int flags, float sx, float sy); // 0x4a97a0
+};
+#endif
+struct TSG_Font : TextRenderer {
+    // Still a phantom: the original takes the colour as a plain dword (no ColorArg copy constructor, DrawDescription
+    // 218/210 bytes with TextRenderer::SetColor(ColorArg)). Needs TextRenderer::SetColor(DWORD) in the header.
+    void SetColor(DWORD c);           // 0x4243b0
+    BYTE unk124[0x130 - 0x124];
+    BYTE wrap;                         // 0x130
+    BYTE unk131[3];
+    float wrapY;                       // 0x134
+    float wrapW;                       // 0x138
 };
 
 // Rect/point/string helpers of the rallymenu.ini loader (same shapes as the soundmenu.ini loader in unk_450ee0.cpp).
@@ -450,9 +467,12 @@ struct TSG_RectVector {
     UIRect** first;
     UIRect** last;
     UIRect** end;
+#if 0
+    // 2026-12-15 (iteration 222): retired: the rect adds go through the real std::vector<UIRect*>::push_back (0x4bc680).
     void Insert(UIRect** pos, unsigned int n, UIRect* const& value); // 0x4bc680
     void InsertOne(UIRect** pos, UIRect* const& value) { Insert(pos, 1, value); }
     void PushBack(UIRect* const& value) { InsertOne(last, value); }
+#endif
     unsigned int Size() const { return first == 0 ? 0 : last - first; }
     unsigned int SizeCall() const; // 0x414460
     UIRect** Ucopy(UIRect* const* f, UIRect* const* l, UIRect** d); // 0x424320
@@ -502,7 +522,9 @@ struct TSG_RectVector {
         }
     }
 };
+#if 0
 #pragma comment(linker, "/alternatename:?Insert@TSG_RectVector@@QAEXPAPAVUIRect@@IABQAV2@@Z=?insert@?$vector@PAXV?$allocator@PAX@std@@@std@@QAEXPAPAXIABQAX@Z")
+#endif
 #pragma comment(linker, "/alternatename:?SizeCall@TSG_RectVector@@QBEIXZ=?size@?$vector@PAXV?$allocator@PAX@std@@@std@@QBEIXZ")
 #pragma comment(linker, "/alternatename:?Ucopy@TSG_RectVector@@QAEPAPAVUIRect@@PBQAV2@0PAPAV2@@Z=?_Ucopy@?$vector@PAXV?$allocator@PAX@std@@@std@@IAEPAPAXPBQAX0PAPAX@Z")
 #pragma comment(linker, "/alternatename:?Ufill@TSG_RectVector@@QAEXPAPAVUIRect@@IABQAV2@@Z=?_Ufill@?$vector@PAXV?$allocator@PAX@std@@@std@@IAEXPAPAXIABQAX@Z")
@@ -512,7 +534,7 @@ typedef char TSG_RectVectorLayoutCheck[sizeof(TSG_RectVector) == sizeof(std::vec
 #define TSG_ADD(ul, lr) \
     do { \
         rect = (UIRect*)new TSG_Rect(*(const TSG_Point*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
-        ((TSG_RectVector*)&m_items)->PushBack(rect); \
+        m_items.push_back(rect); \
     } while (0)
 #define TSG_ADD_LAST(ul, lr) \
     do { \

@@ -138,16 +138,9 @@ Wheel::Wheel()
 {
     tire.SetParent(this);
     tire.flags = 0x7f;
-    {
-        unsigned int n = strlen("tire null obj");
-        WheelNameString& nm = Name();
-        if (nm.Grow(n, true)) {
-            char* d = nm.ptr;
-            memcpy(d, "tire null obj", n);
-            nm.len = n;
-            d[n] = 0;
-        }
-    }
+// 2026-12-15 (iteration 222): plain std::string assignment (was a WheelNameString view: strlen, out-of-line Grow, memcpy,
+// terminator); VC6 keeps _Grow out of line and expands the rest exactly as the original.
+    Name() = "tire null obj";
     unk8 = 0;
     invFfCenteringLoad = invFfFrictionLoad = 0.0004f;
     ffFrictionOffset = 1.5f;

@@ -75,6 +75,8 @@ class StageResetLoader {
 public:
     void LoadReset();                     // 0x414b20
 };
+// 2026-12-15 (iteration 222): 0x414750 is std::string::_Freeze itself (instantiated in src/unk_414750.cpp); the view is retired.
+#if 0
 // VC6 reference-counted string layout used by the buffer freeze helper.
 struct FreezeStringData {
     char allocator;
@@ -84,4 +86,5 @@ struct FreezeStringData {
     void Copy(unsigned int n);       // 0x402ab0: detach a shared buffer
     void Freeze();
 };
+#endif
 #endif

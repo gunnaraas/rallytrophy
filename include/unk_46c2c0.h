@@ -11,6 +11,8 @@ class Wheel;
 
 // A std::string (VC6 layout) as the Wheel constructor assigns its name: _Grow stays out of line (0x402980) while the
 // rest of assign is expanded inline.
+// 2026-12-15 (iteration 222): Wheel::Wheel now assigns its name as a real std::string (Name() below); the view stays only
+// for unk_45e480.cpp's ObjectName (a real assign there inlines more and costs the NONMATCHING Car ctor ~200 bytes).
 // 2026-12-15 (iteration 207): the Wheel header's own names WheelNameString / WheelTyreSurface (they were NameString /
 // TyreSurface, renamed by a #define in unk_45e480.h; unk_4666a0.h and unk_465e90.h have different types of those names).
 struct WheelNameString {
@@ -136,7 +138,7 @@ public:
     float forward[3];                  // 0x40
     BYTE unk4c[0x114 - 0x4c];
     BYTE nameStorage[0x10];            // 0x114: std::string name = "tire null obj" (constructed by the base)
-    WheelNameString& Name() { return *(WheelNameString*)nameStorage; }
+    std::string& Name() { return *(std::string*)nameStorage; } // 2026-12-15 (iteration 222): was WheelNameString&
 #if 0 // 2026-12-15 (iteration 216): ScenePoint (the vector class the original's pivot copy and the sweep code use)
     Vec3 vec124;                       // 0x124 (empty ctor/dtor: EH unwind entry 1)
 #endif
