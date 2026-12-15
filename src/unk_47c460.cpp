@@ -157,9 +157,9 @@ inline void BodyTransform(Vec3* out, const Vec3* in, const float* m, const Vec3*
 #define PBODY ((CarBody*)s_body)
 
 // Body-relative vectors: right axis (0x20), forward axis (0x40), velocity (0x1cc).
-#define BODY_RIGHT (*(Vec3*)PBODY->axes)
-#define BODY_FORWARD (*(Vec3*)PBODY->forward)
-#define BODY_VELOCITY (*(Vec3*)PBODY->velocity)
+#define BODY_RIGHT (*(Vec3*)PBODY->rot.m)
+#define BODY_FORWARD (*(Vec3*)&PBODY->rot.m[8])
+#define BODY_VELOCITY (*(Vec3*)&PBODY->vel)
 
 // VC6 loads const float objects from memory instead of folding them, which
 // the guarded function statics below (1 / (hi - lo)) rely on.
@@ -454,8 +454,8 @@ Particle* CarParticles::SpawnCoreA(float rate)
     float h = PCAR->unk264;
     local.y -= h;
     local.x += 0.05f - (rand() & 0xff) * 0.000390625f;
-    const float* trans = PBODY->position;
-    const float* mat = PBODY->axes;
+    const float* trans = &PBODY->pos.x;
+    const float* mat = PBODY->rot.m;
     const float* in = (const float*)&local;
     float* out = (float*)&p->position;
     X87XformT(out, in, mat, trans);
@@ -710,6 +710,7 @@ void CarParticles::Kind8(float scale, float age)
 // FUNCTION: RALLYTROPHY 0x47dc10
 // Spawn core C. local is copy-constructed from the car position (places the delayed push edi); side is
 // accumulated (side = slipLat; side *= r2; side *= 0.15f), which loads slipLat before r2.
+// 2026-12-14 (iteration 179): with the single CarBody definition the `p->velocity += BODY_RIGHT * side` operand order flipped (4 bytes); a no-op store to velocity.y restores it (fakematch, see NOTES iteration 179).
 Particle* CarParticles::SpawnCoreC(float rate)
 {
     static float kSlip = 1.0f / (SLIP_C_HI - SLIP_C_LO);
@@ -755,8 +756,8 @@ Particle* CarParticles::SpawnCoreC(float rate)
     float h = PCAR->unk264;
     local.y -= h;
     local.x += 0.05f - (rand() & 0xff) * 0.000390625f;
-    const float* trans = PBODY->position;
-    const float* mat = PBODY->axes;
+    const float* trans = &PBODY->pos.x;
+    const float* mat = PBODY->rot.m;
     const float* in = (const float*)&local;
     float* out = (float*)&p->position;
     BODY_TRANSFORM(); // the X87XformT helper builds 4 bytes off here (2026-12-06); A and B use the helper
@@ -783,6 +784,7 @@ Particle* CarParticles::SpawnCoreC(float rate)
     } else if (PCAR->slipLat > 0.0f) {
         side = PCAR->slipLat; side *= r2; side *= 0.15f;
     }
+    p->velocity.y = p->velocity.y; // fakematch: no-op store; breaks the x87 operand-order tie of the next line (fld [esi+0x1c] first), see NOTES iteration 179
     p->velocity += BODY_RIGHT * side;
     p->velocity.y = (fabsf(PCAR->slipLat) * 0.2f + push * 4.0f) * r3 + p->velocity.y + 3.0f;
     float j1 = (float)((rand() & 0x3fff) - 0x1fff) * 3.0517578125e-5f;

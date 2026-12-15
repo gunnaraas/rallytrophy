@@ -481,7 +481,7 @@ int RaceSession::FUN_00493650(int demo)
                 }
                 if (input->resetButton && m_mode->running && m_mode->m_time >= 1000) {
                     CarBody* body = car->body;
-                    if (body->velocity[0] * body->velocity[0] + body->velocity[1] * body->velocity[1] + body->velocity[2] * body->velocity[2] <= 1.0f) {
+                    if (body->vel.x * body->vel.x + body->vel.y * body->vel.y + body->vel.z * body->vel.z <= 1.0f) {
                         m_mode->Slot13(local);
                     }
                 }

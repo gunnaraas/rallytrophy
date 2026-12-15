@@ -360,7 +360,7 @@ void RaceMode::DrawSetup(int a, ViewPoint* view)
         int expiry = car->unk1bef4;
         if (m_time < expiry) {
             Vec3 d = view->position;
-            Vec3* pos = (Vec3*)car->body->position;
+            Vec3* pos = (Vec3*)&car->body->pos;
             d -= *pos;
             double range = DAT_005012f8 * 1.5;
             float xx = d.x * d.x;
@@ -403,7 +403,7 @@ void RaceMode::DrawSetupExcept(int a, ViewPoint* view, Car* skip)
         int expiry = car->unk1bef4;
         if (m_time < expiry) {
             Vec3 d = view->position;
-            Vec3* pos = (Vec3*)car->body->position;
+            Vec3* pos = (Vec3*)&car->body->pos;
             d -= *pos;
             double range = DAT_005012f8 * 1.5;
             float xx = d.x * d.x;
@@ -1375,7 +1375,7 @@ void RaceMode::FUN_004880f0()
                     if (otherCurrent > current) {
                         rank++;
                     } else if (otherCurrent == current) {
-                        Vec3& src = *(Vec3*)other->body->position;
+                        Vec3& src = *(Vec3*)&other->body->pos;
                         delta.x = src.x; delta.y = src.y; delta.z = src.z;
                         Vec3& e = m_stage->FUN_00414fb0(otherNext)->position;
                         delta.x -= e.x;
@@ -1475,10 +1475,10 @@ void RaceMode::FUN_00488880(ViewPoint* view)
             int state = player->unk40;
             if (Slot14(player) && !player->local && state != 3) {
                 CarBody* body = player->car->body;
-                Vec3 local = *(Vec3*)body->unkb8;
+                Vec3 local = *(Vec3*)&body->boxC;
                 Vec3 world;
-                local.y = body->unkb0;
-                RmXform(&world.x, &local.x, body->matrix);
+                local.y = body->boxB.y;
+                RmXform(&world.x, &local.x, body->world.m);
                 world.y += 0.5f;
                 Vec3Slot& p = positions[count];
                 p.x = world.x;

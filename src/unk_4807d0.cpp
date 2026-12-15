@@ -231,9 +231,9 @@ void SingleRace::Slot6()
         }
         CarBody* body = player->car->body;
         Pos3 position;
-        position.x = body->position[0];
-        position.y = body->position[1];
-        position.z = body->position[2];
+        position.x = body->pos.x;
+        position.y = body->pos.y;
+        position.z = body->pos.z;
         int laps = player->unk1a1c;
         float before = laps * total;
         DEBUG_LOG("lapped dist: %f", before);

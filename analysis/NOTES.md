@@ -3334,3 +3334,14 @@ Conclusion: even the "pure partial" Texture view feeds the declaration-count rea
 - CarBody single-definition patch kept as analysis/leads/carbody_single_definition_178.patch (apply with patch -p1 from
   the repo root): full run 2022/61/DIFF 2; SnowFall restored by its `while (j--)` polarity; remaining blocker
   CarParticles::SpawnCoreC 0x47dc10 (4 bytes, `p->velocity += BODY_RIGHT * side` operand order: another tie).
+
+## Iteration 179 (CarBody) (2026-12-14): single-definition patch finished
+- Applied analysis/leads/carbody_single_definition_178.patch (-p1). Full run in that state: MATCH 2021 / DIFF 3: SnowFall 0x474c50, StageConfigLoader::LoadConfig 0x411600 (second append sites, register tie) and CarParticles::SpawnCoreC 0x47dc10.
+- SnowFall: with the patch alone the `while (j--)` form flipped (3 DIFF); `for (j > 0)` was exact there, but after the mesh_list.h include below `while (j--)` is exact again and `for` flips: the loop form follows the definition count (iterations 171/176/177/178). Final state: `while (j--)`.
+- LoadConfig: `class MeshList;` in unk_41b9e0.h replaced by `#include "mesh_list.h"` (the complete list class, more natural than the forward declaration) is exact; redeclaring the four parser externs or swapping the forward declarations in mesh_list.h did not matter.
+- SpawnCoreC: tried (per-file, ~20 compiles) whole-Vec3 stores in this and other spawn functions, Vec3 assignment instead of copy construction, named temps: all change codegen. A no-op `p->velocity.y = p->velocity.y;` (also `p->velocity = p->velocity`, `p->position = p->position`) gives the original's `fld [esi+0x1c]; fadd [eax]`: an optimizer tie, kept as a tagged `// fakematch:` store.
+- Also: `struct CarBody* body` in unk_481390.h -> `class CarBody*` (C4099 warning gone).
+- Merge review (iteration 179): accepted. CarBody now has one definition (CARBODY_FULL_LAYOUT gone). Cost: a tagged
+  `// fakematch:` no-op `p->velocity.y = p->velocity.y;` in CarParticles::SpawnCoreC 0x47dc10 (operand-order tie of
+  `p->velocity += BODY_RIGHT * side`): open lead to replace with a natural form. Ties now settled by: SnowFall
+  `while (j--)` polarity, LoadConfig via `#include "mesh_list.h"` in unk_41b9e0.h.

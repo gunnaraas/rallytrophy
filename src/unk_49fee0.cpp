@@ -233,9 +233,9 @@ void AIDriver::FUN_004a0420()
 
     // Unit vectors of the velocity (vel) and of the lateral axis (axis).
     Vec3 vel;
-    vel.x = car->body->velocity[0];
+    vel.x = car->body->vel.x;
     vel.y = 0.0f;
-    vel.z = car->body->velocity[2];
+    vel.z = car->body->vel.z;
     float len = (float)sqrt(vel.z * vel.z + vel.x * vel.x);
     ScaleVec(vel, 1.0f / len); // y is 0 but scaled with the rest: VC6 keeps the y terms of the dot products
     Vec3 axis(*(Vec3*)&unkd4);
@@ -429,13 +429,13 @@ void AIDriver::FUN_004a0420()
     if (right < dotA1 + dotV1) {
         unk110 = dotA2;
         unk558 = 2;
-        if (dotA2 < 0.0f && (!listeners[unk104]->local || ((Vec3*)car->body->velocity)->Length() < 5.0f)) {
+        if (dotA2 < 0.0f && (!listeners[unk104]->local || ((Vec3*)&car->body->vel)->Length() < 5.0f)) {
             unk110 = 0.0f;
         }
     } else {
         unk110 = -dotA1;
         unk558 = 1;
-        if (unk110 > 0.0f && (!listeners[unk104]->local || ((Vec3*)car->body->velocity)->Length() < 5.0f)) {
+        if (unk110 > 0.0f && (!listeners[unk104]->local || ((Vec3*)&car->body->vel)->Length() < 5.0f)) {
             unk110 = 0.0f;
         }
     }
@@ -456,7 +456,7 @@ void AIDriver::FUN_004a0420()
             unk110 = -0.1f;
         }
     }
-    if (((Vec3*)car->body->velocity)->Length() < 1.0f) {
+    if (((Vec3*)&car->body->vel)->Length() < 1.0f) {
         unk110 = 0.0f;
     }
 }

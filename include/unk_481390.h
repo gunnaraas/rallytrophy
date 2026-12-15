@@ -15,25 +15,8 @@
 
 // A car's rigid body (only the vectors this module passes on). The full class is in include/unk_41b9e0.h; the TU of
 // the body code (src/unk_41b9e0.cpp) defines CARBODY_FULL_LAYOUT first, as the Stage TUs do with STAGE_FULL_LAYOUT.
-#ifndef CARBODY_FULL_LAYOUT
-struct CarBody {
-    BYTE unk0[0x14];
-    float position[3];                 // 0x14: positionA/B of FUN_004ad1d0
-    float axes[3];                     // 0x20: matrixA/B of FUN_004ad1d0
-    BYTE unk2c[0x40 - 0x2c];
-    float forward[3];                  // 0x40
-    BYTE unk4c[0x60 - 0x4c];
-    float matrix[16];                  // 0x60: 4x4 world matrix (row vectors, translation in row 3)
-    float box[3];                      // 0xa0: boxA/B of FUN_004ad1d0 (the box record starts 4 bytes earlier)
-    float unkac;                       // 0xac
-    float unkb0;                       // 0xb0
-    float unkb4;                       // 0xb4
-    float unkb8[3];                    // 0xb8
-    BYTE unkc4[0x1cc - 0xc4];
-    float velocity[3];                 // 0x1cc
-    class Vec3 FUN_004204f0(const class Vec3& point); // 0x4204f0: world point -> body frame (out of line, hidden return pointer)
-};
-#endif
+// A car's rigid body: one definition, include/unk_41b9e0.h (2026-12-14, iteration 178; was a partial view hidden by CARBODY_FULL_LAYOUT; the two lines above describe that earlier state).
+#include "unk_41b9e0.h"
 int FUN_004ad1d0(float* a0, float* b0, float* a1, float* b1, float* a2, float* b2); // boxes overlap
 
 class Stage;
@@ -250,7 +233,7 @@ public:
     float unk18;                       // 0x18: steering range (FUN_0049d510)
     float unk1c;                       // 0x1c
     BYTE unk20[0x24 - 0x20];
-    struct CarBody* body;              // 0x24
+    class CarBody* body;              // 0x24
     BYTE unk28[0x2c0 - 0x28];
     struct CarWheel wheels[4];         // 0x2c0 (stride 0x330)
     float unkf80;                      // 0xf80

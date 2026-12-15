@@ -198,9 +198,9 @@ static __forceinline void Normalize(Vec3Slot& v)
 void AIDriver::FUN_0049bfa0()
 {
     Car* c = player->car;
-    forward.x = c->body->forward[0];
+    forward.x = c->body->rot.m[8];
     forward.y = 0;
-    forward.z = c->body->forward[2];
+    forward.z = c->body->rot.m[10];
     Normalize(forward);
 }
 
@@ -768,8 +768,11 @@ extern float DAT_004e1348, DAT_004e27c0;
 // 2026-12-09 (Opus, from 0x49e3d0): `sideways.y = inv2 * sideways.y` keeps the sideways.y*forward.y term (a component scaled after its zero store is folded only after constant propagation, so it is stored as 0 but not known as 0): 2580 -> 2596 bytes, 1855 -> 1847 differing, insdiff 247 -> 245. The dir/dir2 y*y terms after the loop are a different case (no scale between the zero and the use; not solved).
 // 2026-12-09 (iteration 119, rung 3b, Sonnet, ~68 compiles): 2596 -> 2612 bytes (orig 2631), differing 1847 -> 1309, insdiff --norm 245 -> 100 lines. Register-candidate lever: the original keeps `index` (and path, phase, k1, acc) in memory with ebx free, so the `&seg->unk28[n]` lea is CSE'd into ebx in both dir/dir2 switches and the loop (the single dir2 tail merge and 19+ bytes of size gap); ours gave ebx to `index`. At(owner->unk1a7c) / At(owner->unk1a7c + 1) read the member instead of a local (as 0x49e3d0 does) and `int index = owner->unk1a7c` is a second read right before `phase` (the original stores index there, after the car loads): index is no longer a register candidate. `int k1 = index + 1` after the dir.y/dir2.y zero stores (the original stores k1 after them). Tried without gain: seg2 = At(k1 + 1) (path takes ebx, 2616/554), dir2 declared before pts/at the top (slot layout does not follow declaration order; frame 0xe0 vs 0xe8, dir2 after acc instead of before pts), chained dir2.y = dir.y = 0, AiVec3 dir/dir2 with LengthXZY(), pointer/reference reads of dir for the sums, vel2 assignment permutations (5), look declared before vel/vel2/body, lateral/sideways double temps (lx/lz/sz, 6 forms), unk80/unk11c operand swaps (canonicalised), the unk48->sideways copy forms (z int copy, x = unk48.x - pos.x: 2596/113), t as `double over`/two-step (b: 1284 bytes, 2620, one dead copy instead of the original's two). Leads: (1) the y*y terms of sl and len2 (original keeps all three products; ours folds them once dir.y = 0 is stored): `*(int*)&dir.y = 0` keeps them (2608 bytes) but VC6 then shares one `xor ecx,ecx` for the int zeros (original: separate immediates) and the frame/order gets worse (1668 bytes, 462 lines), so it is not kept; (2) the else arm of u: `double segLenD = segLen; u2 = (u - 1.0f) * segLenD` reproduces the original's `fld segLen; fxch; fsub 1.0; fmul st,st(1); fxch; fstp st(0)` (insdiff 100 -> 86, 2620 bytes, 1323) but is a steering duplicate, so not kept; (3) frame: original dir2 sits right after index (before pts) and the frame is 8 bytes larger.
 // 2026-12-13 (iteration 137, rung 3b, ~8 compiles): unchanged 2612 / 1309 / insdiff --norm 100. Tried without gain: dir/dir2 declaration order, index/phase order, spare 8-byte locals before pts or after w (dropped as unused, no frame change), sl as one expression x,z,y (179 insns raw, same bytes), seg2 = At(index + 2) moved after segLen (2620 bytes, worse). Left: unchanged leads (y*y terms of sl/len2 folded, frame 8 bytes, k1 in memory).
+// 2026-12-14 (iteration 146, rung 3b, ~35 compiles): vel2 = struct copy of body->velocity (`*(Vec3*)&body->vel`, int moves like the original), fwd kept as x,z,y member stores (a struct copy of fwd is worse: x,y,z order): insdiff --norm 100 -> 94, differing 1309 -> 1287, size 2612 unchanged; everything before the sl sum now matches. Tried without gain: vel2/fwd/vel ctor forms (2576-2604 bytes, 227+ lines), do-while loop shape (identical), unkd4 = AsSlot(operator- result) Vec3Slot struct assign (89 lines but 2608 bytes, 1289 differing, extra lea base for the stores; unkc8/unk60 the same way worse), sl as float segLen only (101), sideways = unk48 struct copies (102-108), lateral store order, unk48.y late, unk28/seg2/k1 placement, spline t store order (no change). Left: y*y terms of sl/len2 (the same fold also keeps dir2 below pts/w in the frame), sl dups before t.
+// Merge review 2026-12-14 (iteration 146): `Vec3 vel2 = *(Vec3*)&body->vel;` kept as the file's existing float[3]-as-Vec3 view idiom (26 such casts here); the clean fix is typing CarBody::velocity as a 3-float struct in the shared headers (about 30 uses, not done).
 // 2026-12-14 (iteration 146, rung 3b, ~35 compiles): vel2 = struct copy of body->velocity (`*(Vec3*)body->velocity`, int moves like the original), fwd kept as x,z,y member stores (a struct copy of fwd is worse: x,y,z order): insdiff --norm 100 -> 94, differing 1309 -> 1287, size 2612 unchanged; everything before the sl sum now matches. Tried without gain: vel2/fwd/vel ctor forms (2576-2604 bytes, 227+ lines), do-while loop shape (identical), unkd4 = AsSlot(operator- result) Vec3Slot struct assign (89 lines but 2608 bytes, 1289 differing, extra lea base for the stores; unkc8/unk60 the same way worse), sl as float segLen only (101), sideways = unk48 struct copies (102-108), lateral store order, unk48.y late, unk28/seg2/k1 placement, spline t store order (no change). Left: y*y terms of sl/len2 (the same fold also keeps dir2 below pts/w in the frame), sl dups before t.
 // Merge review 2026-12-14 (iteration 146): `Vec3 vel2 = *(Vec3*)body->velocity;` kept as the file's existing float[3]-as-Vec3 view idiom (26 such casts here); the clean fix is typing CarBody::velocity as a 3-float struct in the shared headers (about 30 uses, not done).
+// 2026-12-14 (iteration 179): the two lines above refer to the CarBody `velocity` float[3] used through casts; since the single CarBody definition (include/unk_41b9e0.h) the member is typed (`vel`), the code was edited accordingly.
 // 2026-12-14 (iteration 155, rung 3b, ~34 compiles): u2 as one expression `(u - 1.0f) * segLen * f2` (same association): 2612 -> 2616 bytes (orig 2631), insdiff --norm 94 -> 92, differing 1287 -> 1319 (the 4-byte shift moves later code; the else arm now only differs in scheduling). Tried without gain: the join fold of the y*y terms is the whole size gap (-10 bytes each in sl and len2): it only breaks when ONE path stores y as an int (`*(int*)&dir.y = 0` in the loop alone keeps both sums, insdiff 99, but VC6 shares one `xor ecx,ecx` for the two int zeros where the original has immediates; volatile float, float*, forceinline ZeroY, zeros placed after acc/ls0, no zero on either path: all fold or worse); CopyXZ for the pre-loop dir2 (identical), lateral.z via double (identical), else-arm unk48.x operand orders/`m = unk80` first/pointer read (canonicalised or 123 lines), SetV in x,z,y order for unkc8 (identical), sideways.x = unk48.x - pos.x with z copied (2604/104: z stays on the FPU via fst, original int-copies it), `double segLen` (QWORD spill, 1881), (u-1)*(segLen*f2) (2620/1292/92, re-association), 1-3 initialised unused locals (lever s: no effect). Left: y*y terms, t dups (`fld st(0); fld st(1)`, fstp+fld before the compare), lateral.z fst vs fstp+fld, sideways z int copy, unkc8 store order x,z,y.
 // 2026-12-14 merge review: kept the one-expression u2 (same association as the two statements): size 2612 -> 2616 toward 2631, insdiff 94 -> 92; differing bytes 1287 -> 1319 only from the 4-byte shift. The loop-only int pun on dir.y/dir2.y (y*y terms back) is steering and was not kept.
 float AIDriver::FUN_0049d970()
@@ -789,14 +792,14 @@ float AIDriver::FUN_0049d970()
     AiSegment* next = path->At(owner->unk1a7c + 1);
     CarBody* body = car->body;
     Vec3 vel;
-    vel.x = body->velocity[0];
-    vel.z = body->velocity[2];
+    vel.x = body->vel.x;
+    vel.z = body->vel.z;
     vel.y = 0;
     Vec3 fwd;
-    fwd.x = body->forward[0];
-    fwd.z = body->forward[2];
-    fwd.y = body->forward[1];
-    Vec3 vel2 = *(Vec3*)body->velocity;
+    fwd.x = body->rot.m[8];
+    fwd.z = body->rot.m[10];
+    fwd.y = body->rot.m[9];
+    Vec3 vel2 = *(Vec3*)&body->vel;
     float look = 5.0f;
     if (vel2.Length() > DAT_004e134c) {
         look = (vel2.y * fwd.y + vel2.z * fwd.z + vel2.x * fwd.x) * DAT_00500d00 + DAT_004e1348;
@@ -1019,10 +1022,10 @@ float AIDriver::FUN_0049e3d0()
 
     // Where the car will be in 1.43 seconds (horizontal speed capped at 15).
     CarBody* body = car->body;
-    p.x = body->velocity[0];
+    p.x = body->vel.x;
     float xx = p.x * p.x;
-    p.y = body->velocity[1];
-    p.z = body->velocity[2];
+    p.y = body->vel.y;
+    p.z = body->vel.z;
     p.y = 0;
     float speed = (float)sqrt(xx + p.z * p.z);
     if (speed > DAT_00500d08) {
@@ -1031,7 +1034,7 @@ float AIDriver::FUN_0049e3d0()
         p.y = p.y * k; // p.y is 0: VC6 folds the product after propagation, so it stores 0 but no longer knows p.y
         p.z = p.z * k;
     }
-    p = *(ScenePoint*)car->body->position + p * DAT_00500d00;
+    p = car->body->pos + p * DAT_00500d00;
     p.y = 0;
 
     // Advance while the next segment is closer than the current one.
@@ -1198,7 +1201,7 @@ float AIDriver::FUN_0049e3d0()
 
     // Steering offset: the target's side of the car's heading.
     n = *(ScenePoint*)&unk48;
-    n -= *(ScenePoint*)car->body->position;
+    n -= car->body->pos;
     n.y = 0;
     float px = n.x;
     n.x = n.z;
@@ -1265,9 +1268,9 @@ int AIDriver::FUN_0049f1f0(Player* other)
     if (closeness < DAT_004e1348) {
         closeness = 1.0f;
     }
-    float* va = me->car->body->velocity;
+    float* va = &me->car->body->vel.x;
     float ax = va[0]; AiVelocity a; a.y = va[1]; a.z = va[2];
-    AiVelocity b = *(AiVelocity*)theirs->body->velocity;
+    AiVelocity b = *(AiVelocity*)&theirs->body->vel;
     AiVelocity t = a; t.x = ax; t.y = a.y; float speed1 = Len(t);
     float speed2 = b.Length();
     float ratio = speed1 / speed2;
@@ -1372,7 +1375,7 @@ void AIDriver::FUN_0049f560(float dt)
             unk158 = 1;
             unk15c += dt;
         } else {
-            float* v = car->body->velocity;
+            float* v = &car->body->vel.x;
             if (v[0] * v[0] + v[1] * v[1] + v[2] * v[2] < 1.0f) {
                 if (car->unk142c != 0) {
                     unk158 = 2;

@@ -1,10 +1,10 @@
-#define CARBODY_FULL_LAYOUT   // the full CarBody of unk_41b9e0.h; hides the partial view of unk_481390.h in this TU
 // 2026-12-14 (iteration 175, type A): one TU with the former unk_41c390.cpp (0x41c390..): the HashMap DAT_00508510 (its `_$E` 0x41ba30, right after the pair 0x41b9f0) is referenced only from these two
 // files (iteration 174). The partial `CarBody` view of unk_481390.h is hidden here by CARBODY_FULL_LAYOUT (the Stage TUs' STAGE_FULL_LAYOUT pattern); defining the full class for every user
 // of unk_481390.h (reached by all files through rallytrophy.h) flips 242 functions, so the other users keep the partial view. `_$E` numbers renumbered (renum.py).
 // CarBody (Car+0x24 rigid body): lifecycle and integrator, 0x41b9e0-0x41c3?? Types: include/unk_41b9e0.h.
 // 2026-12-14 (TU split, iteration 172): BodyAttachRef::Update 0x41b9e0 moved to unk_41b7f0.cpp (it precedes the pair 0x41b9f0, i.e. belongs to the TU of 0x41b7f0); this file is the TU 0x41ba30..0x41c220.
 #include "unk_41b9e0.h"
+#include "mesh_list.h"
 #include "unk_402d70.h"
 // 2026-12-14 (iteration 168): one TU with the former unk_41ca70.cpp, unk_41ef60.cpp and unk_41fc60.cpp
 // (ColBody::Collide 0x41ca70, RespBody::Respond 0x41ef60 and FUN_0041fc60 sit between SetCollision3 0x41ca00 and operator-
@@ -327,7 +327,7 @@ CarBody::CarBody(const CarBody* proto, float m, const DWORD* s, const DWORD* u)
     Z3(force2);
     *(DWORD*)&dt = 0x3c23d70a;
     Z3(torque2);
-    mesh.Insert(((CarBody*)proto)->mesh.At(0), 0.0f);
+    Meshes().Insert((const MeshModel*)((CarBody*)proto)->Meshes().At(0), 0.0f); // MeshNode derives MeshModel at offset 0 (defined in model_triangle_cache.h)
     CopyMeshTransform();
     src14c.Init(&rot);
     inertia.m[3] = 0; inertia.m[2] = 0; inertia.m[1] = 0;

@@ -148,7 +148,7 @@ void RaceMode::FUN_0048f500()
                     if (j != i && !m_players[j]->flagged) {
                         CarBody* own = car->body;
                         CarBody* other = m_players[j]->car->body;
-                        if (FUN_004ad1d0(own->box, other->box, own->axes, other->axes, own->position, other->position)) {
+                        if (FUN_004ad1d0(&own->box.x, &other->box.x, own->rot.m, other->rot.m, &own->pos.x, &other->pos.x)) {
                             goto next;
                         }
                     }

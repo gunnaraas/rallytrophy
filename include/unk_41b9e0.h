@@ -6,6 +6,9 @@
 #include <windows.h>
 #include "scene_object.h"
 
+#include "mesh_list.h"
+struct MeshNode;
+
 class BodyAttach {                      // object owned at body+0x234 (dtor 0x41b990)
 public:
     ~BodyAttach();                      // 0x41b990
@@ -43,6 +46,10 @@ struct IV {                             // plain vector with inline ops (no dest
 inline IV Scale(const IV& v, float k) { IV r; r.x = v.x * k; r.y = v.y * k; r.z = v.z * k; return r; }
 inline void ScaleBy(IV& v, float k) { v.x = k * v.x; v.y = k * v.y; v.z = k * v.z; }
 
+struct PlainMat4 {                      // 4x4 float matrix without constructor or destructor
+    float m[16];
+};
+
 struct Mat4 {                           // 4x4 float matrix with the empty destructor (EH frame)
     float m[16];
     Mat4() {}
@@ -68,11 +75,6 @@ struct Mat4Src {                        // 0x14c sub-object, built from the rota
     void Init(const Mat4* rot);         // 0x4b5140
 };
 
-struct MeshList {                       // mesh container at body+0x124
-    int a, b;
-    void* At(int i);                    // 0x4a6800
-    void Insert(void* mesh, float r);   // 0x4a66e0
-};
 
 struct PtRot {
     ~PtRot() {}                          // vector at body+0x218, rotated through 0x4b5850
@@ -90,12 +92,19 @@ public:
     void Reset();                       // 0x41be00
     void Integrate();                   // 0x41c010
     void Damp(float a, float b);        // 0x41c220
+    MeshList& Meshes() { return *(MeshList*)&meshHead; }
+    class Vec3 FUN_004204f0(const class Vec3& point); // 0x4204f0: world point -> body frame (out of line, hidden return pointer)
     static unsigned int PlaneMask(const float* planes, const float* p); // 0x41ba60
 
     ScenePoint pos;                     // 0x14
     Mat4 rot;                           // 0x20
-    BYTE unk60[0x124 - 0x60];
-    MeshList mesh;                      // 0x124
+    PlainMat4 world;                    // 0x60: 4x4 world matrix (row vectors, translation in row 3); plain: a Mat4 would add an EH state
+    IV box;                             // 0xa0: boxA/B of FUN_004ad1d0 (the box record starts 4 bytes earlier); plain vectors: a ScenePoint would add an EH state
+    IV boxB;                            // 0xac (y at 0xb0)
+    IV boxC;                            // 0xb8
+    BYTE unkc4[0x124 - 0xc4];
+    MeshNode* meshHead;                 // 0x124: the MeshList of the model part (list head), see Meshes()
+    DWORD d128;
     float mass;                         // 0x12c
     float invMass;                      // 0x130
     DV3 scale;                          // 0x134

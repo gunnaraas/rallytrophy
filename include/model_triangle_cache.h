@@ -3,6 +3,7 @@
 #ifndef MODEL_TRIANGLE_CACHE_H
 #define MODEL_TRIANGLE_CACHE_H
 
+#include "mesh_list.h"
 #include "unk_481390.h"
 #include "rallytrophy.h"
 #include "unk_47c460.h"
@@ -31,19 +32,7 @@ struct MeshNode : public MeshModel {
     MeshNode* next;                    // 0x6c
 };
 
-// Singly linked list of MeshNodes, sorted by ascending radius.
-class MeshList {
-public:
-    MeshList();                                      // 0x40c6f0 (shared with other pointer-only ctors)
-    ~MeshList();                                     // 0x4a66b0
-    MeshList* Copy(const MeshList* source);          // 0x4a65c0
-    void Insert(const MeshModel* mesh, float radius); // 0x4a66e0
-    MeshNode* FindByRadius(float radius);            // 0x4a6790
-    MeshNode* FindByRadiusSquared(float radiusSquared); // 0x4a67d0
-    MeshNode* At(int index);                         // 0x4a6800
-    int Count();                                     // 0x4a6840
-    MeshNode* head;
-};
+// MeshList (sorted list of MeshNodes): include/mesh_list.h.
 
 // Per-triangle plane/circumcircle records built from a mesh (see src/mesh_triangle_cache.cpp).
 struct MeshTriangleCache {
