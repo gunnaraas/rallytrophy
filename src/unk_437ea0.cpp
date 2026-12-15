@@ -4,7 +4,9 @@
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
+#include "hud_pair.h"
 // HitTest destroys its by-value point, as well as the point passed to Contains.
+#if 0
 #define HITPOINT_DEFINED
 class HitPoint {
 public:
@@ -12,6 +14,7 @@ public:
     ~HitPoint() {}
     float x, y;
 };
+#endif
 #include "unk_450ee0.h"
 #include <math.h>
 #include <stdlib.h>
@@ -487,7 +490,7 @@ void MenuScreen::DrawCursor(HudPoint position)
 }
 
 // FUNCTION: RALLYTROPHY 0x438f90
-int MenuScreen::HitTest(HitPoint position, int first, int last)
+int MenuScreen::HitTest(Pair position, int first, int last)
 {
     int end;
     if (first == -1) {

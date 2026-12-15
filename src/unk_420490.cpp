@@ -105,8 +105,7 @@ DWORD* PtrArray::At(int i)
 // FUNCTION: RALLYTROPHY 0x424300
 Pair* Pair::Assign(const Pair* o)
 {
-    a = o->a;
-    b = o->b;
+    *this = *o;
     return this;
 }
 
@@ -870,16 +869,20 @@ extern DWORD (__stdcall *DAT_0059b2f8)(void);
 extern float DAT_004e1488, DAT_004e148c, DAT_004e1490, DAT_004e1494;  // photo/book quad top-left (the sizes 417/256/512 are literals)
 extern float DAT_004e14a8, DAT_004e14a4, DAT_004e134c, DAT_004e13ac;
 
+#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
 struct C_Point {
     C_Point(const C_Point& other);     // 0x424300
     ~C_Point() {}
     float x, y;
 };
+#endif
+#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
 class C_Rect {
 public:
     C_Rect(C_Point topLeft, HudPoint bottomRight);   // 0x4390a0
     float f[5];
 };
+#endif
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class C_String {
@@ -955,7 +958,7 @@ static __forceinline void StageInsert(LLVec* v, int* P, unsigned int M, const in
 
 #define C_ADD(ul, lr) \
     do { \
-        rect = (UIRect*)new C_Rect(*(const C_Point*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
+        rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
         m_items.push_back(rect); \
     } while (0)
 
@@ -1027,7 +1030,7 @@ struct C_RectVector {
 typedef char C_RectVectorLayoutCheck[sizeof(C_RectVector) == sizeof(std::vector<UIRect*>) ? 1 : -1];
 #define C_ADDR(rect, ul, lr) \
     do { \
-        rect = (UIRect*)new C_Rect(*(const C_Point*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
+        rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
         ((C_RectVector*)&m_items)->PushBack(rect); \
     } while (0)
 // FUNCTION: RALLYTROPHY 0x422fc0
@@ -1052,7 +1055,7 @@ void StageScreen::LoadLayout()
     C_ADDR(rb, "CarSelectionArrow1_UpperLeft", "CarSelectionArrow1_LowerRight");
     C_ADDR(rc, "CarSelectionArrow2_UpperLeft", "CarSelectionArrow2_LowerRight");
     C_ADDR(ra, "TransmissionSelectionArrow1_UpperLeft", "TransmissionSelectionArrow1_LowerRight");
-    ra = (UIRect*)new C_Rect(*(const C_Point*)&config.GetVector2("TransmissionSelectionArrow2_UpperLeft"), *(const HudPoint*)&config.GetVector2("TransmissionSelectionArrow2_LowerRight"));
+    ra = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2("TransmissionSelectionArrow2_UpperLeft"), *(const HudPoint*)&config.GetVector2("TransmissionSelectionArrow2_LowerRight"));
     ((C_RectVector*)&m_items)->PushBackExpanded(ra);
 }
 

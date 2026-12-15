@@ -100,13 +100,13 @@ struct B3_RectVector {
 typedef char B3_RectVectorLayoutCheck[sizeof(B3_RectVector) == sizeof(std::vector<UIRect*>) ? 1 : -1];
 #define B3_ADD(ul, lr) \
     do { \
-        rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
+        rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
         m_items.push_back(rect); \
     } while (0)
 
 #define B3_ADD_LAST(ul, lr) \
     do { \
-        rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
+        rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
         ((B3_RectVector*)&m_items)->PushBackExpanded(rect); \
     } while (0)
 

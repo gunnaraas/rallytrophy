@@ -220,7 +220,7 @@ BOOL RecList::Save(const char* name)
 {
     if (count == 0)
         return TRUE;
-    RecFile f;
+    File f;
     if (!f.Open(name, 0x82))
         return FALSE;
     BOOL r = WriteTo(&f);
@@ -229,7 +229,7 @@ BOOL RecList::Save(const char* name)
 }
 
 // FUNCTION: RALLYTROPHY 0x4019e0
-BOOL RecList::WriteTo(RecFile* f)
+BOOL RecList::WriteTo(File* f)
 {
     int magic = 0x42420008;
     f->Write(&magic, 4);
@@ -245,7 +245,7 @@ BOOL RecList::Load(const char* name)
 {
     if (!FileExists(name))
         return FALSE;
-    RecFile f;
+    File f;
     if (!f.Open(name, 0x81))
         return FALSE;
     BOOL r = ReadFrom(&f);
@@ -254,7 +254,7 @@ BOOL RecList::Load(const char* name)
 }
 
 // FUNCTION: RALLYTROPHY 0x401b00
-BOOL RecList::ReadFrom(RecFile* f)
+BOOL RecList::ReadFrom(File* f)
 {
     int magic, n, ex;
     f->Read(&magic, 4);

@@ -36,10 +36,14 @@ struct PtrArray {                      // vector<T*>-like: element array pointer
     DWORD* At(int i);                  // 0x4242f0
 };
 
+// 2026-12-15 (iteration 227): Pair is include/hud_pair.h (the point with the out-of-line copy, floats x / y).
+#include "hud_pair.h"
+#if 0
 struct Pair {                          // 0x424300: copy two dwords
     DWORD a, b;
     Pair* Assign(const Pair* o);
 };
+#endif
 
 // std::string layouts: StrT keeps its constructor out of line (_Tidy, 0x402700); InlStr builds in place. Both expand
 // the destructor inline (reference-count byte in front of the buffer).

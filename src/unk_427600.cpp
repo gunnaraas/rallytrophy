@@ -122,7 +122,7 @@ public:
     UIRect** unk1d0;
 };
 #define H2c_NEW(ul, lr) \
-    (rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)))
+    (rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)))
 #define H2c_ADD(ul, lr) \
     do { \
         H2c_NEW(ul, lr); \

@@ -302,27 +302,27 @@ void GameScreen24FC::BuildRects()
 {
     float top;
     UIRect* rect;
-    HudPointOut a;
+    Pair a;
     HudPoint b;
     top = H5a_TOP - 20.0f;
     b.x = H5a_LEFT + 420.0f;
     a.x = H5a_LEFT;
     a.y = top;
     b.y = H5a_PITCH + top;
-    rect = (UIRect*)new HudRectNew(a, b);
+    rect = (UIRect*)new A_Rect(a, b);
     m_items.push_back(rect);
     b.x = H5a_LEFT + 200.0f;
     a.x = H5a_LEFT;
     a.y = H5a_BACKY - 10.0f;
     b.y = H5a_PITCH + H5a_BACKY;
-    rect = (UIRect*)new HudRectNew(a, b);
+    rect = (UIRect*)new A_Rect(a, b);
     m_items.push_back(rect);
     for (int i = 0; i < 8; i++) {
         b.x = H5a_COLX + 430.0f;
         a.x = H5a_COLX;
         a.y = i * H5a_PITCH + top;
         b.y = (i + 1) * H5a_PITCH + top;
-        rect = (UIRect*)new HudRectNew(a, b);
+        rect = (UIRect*)new A_Rect(a, b);
         m_items.push_back(rect);
     }
 }

@@ -616,7 +616,7 @@ public:
 // History: analysis/history/unk_42c2b0.md
 void GameScreen1E9C::BuildRects()
 {
-    HudPointOut a;
+    Pair a;
     HudPoint b;
     UIRect* rect;
     float top = H4c_base - 20.0f;
@@ -624,49 +624,49 @@ void GameScreen1E9C::BuildRects()
     a.x = H4c_x;
     a.y = top;
     b.y = H4a_step + top;
-    rect = (UIRect*)new HudRectNew(a, b);
+    rect = (UIRect*)new A_Rect(a, b);
     std::vector<UIRect*>& items = m_items;
     ((H4c_Vec&)items).insert(((H4c_Vec&)items).end(), 1, rect);
     b.x = H4c_w + H4c_x;
     a.x = H4c_x;
     a.y = H4a_step + top;
     b.y = H4a_step + H4a_step + top;
-    rect = (UIRect*)new HudRectNew(a, b);
+    rect = (UIRect*)new A_Rect(a, b);
     ((H4c_Vec&)items).insert(((H4c_Vec&)items).end(), 1, rect);
     b.x = H4c_w + H4c_x;
     a.x = H4c_x;
     a.y = H4a_step + H4a_step + top;
     b.y = H4a_step * 3.0f + top;
-    rect = (UIRect*)new HudRectNew(a, b);
+    rect = (UIRect*)new A_Rect(a, b);
     ((H4c_Vec&)items).insert(((H4c_Vec&)items).end(), 1, rect);
     b.x = H4c_w + H4c_x;
     a.x = H4c_x;
     a.y = H4a_step * 3.0f + top;
     b.y = H4a_step * 4.0f + top;
-    rect = (UIRect*)new HudRectNew(a, b);
+    rect = (UIRect*)new A_Rect(a, b);
     items.push_back(rect);
     b.x = H4c_x + 200.0f;
     a.x = H4c_x;
     a.y = H4a_backY - 10.0f;
     b.y = H4a_backY + H4a_step;
-    rect = (UIRect*)new HudRectNew(a, b);
+    rect = (UIRect*)new A_Rect(a, b);
     items.push_back(rect);
     a.x = 554.0f;
     b.x = 596.0f;
     a.y = 150.0f;
     b.y = 329.0f;
-    rect = (UIRect*)new HudRectNew(a, b);
+    rect = (UIRect*)new A_Rect(a, b);
     items.push_back(rect);
     b.x = (a.x = H4b_valueX - 8.0f) + H4c_btn;
     a.y = H4a_step + top;
     b.y = H4a_step * 4.0f + top;
-    rect = (UIRect*)new HudRectNew(a, b);
+    rect = (UIRect*)new A_Rect(a, b);
     items.push_back(rect);
     b.y = H4a_step + top;
     a.x = 242.0f;
     b.x = 284.0f;
     a.y = top;
-    rect = (UIRect*)new HudRectNew(a, b);
+    rect = (UIRect*)new A_Rect(a, b);
     items.push_back(rect);
 }
 

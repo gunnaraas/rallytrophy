@@ -450,17 +450,22 @@ void Screen1378::BuildRects()
     ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);
 }
 
+#include "hud_pair.h"
+#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
 struct LL_Point {
     LL_Point() {}
     LL_Point(const LL_Point& other);
     ~LL_Point() {}
     float x, y;
 };
+#endif
+#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
 class LL_Rect {
 public:
     LL_Rect(LL_Point upper, HudPoint lower);
     float fields[5];
 };
+#endif
 struct LL_Vec {
     std::allocator<UIRect*> alloc;
     UIRect** first;
@@ -486,25 +491,25 @@ static float LL_BackMargin = 10.0f;
 // Evidence: docs/analysis/lobby-hit-boxes.md.
 void Screen1378::Layout()
 {
-    LL_Point top, bottom;
+    Pair top, bottom;
     float y = LL_Y - LL_Margin;
     top.x = LL_X;
     top.y = y;
     bottom.x = LL_X + 420.0f;
     bottom.y = LL_Step + y;
-    UIRect* r = (UIRect*)new LL_Rect(top, *(HudPoint*)&bottom);
+    UIRect* r = (UIRect*)new A_Rect(top, *(HudPoint*)&bottom);
     ((LL_Vec*)&m_items)->PushBack(r);
     top.x = LL_X;
     bottom.x = LL_X + 420.0f;
     top.y = LL_Step + y;
     bottom.y = (LL_Step + LL_Step) + y;
-    r = (UIRect*)new LL_Rect(top, *(HudPoint*)&bottom);
+    r = (UIRect*)new A_Rect(top, *(HudPoint*)&bottom);
     ((LL_Vec*)&m_items)->PushBack(r);
     top.x = LL_X;
     bottom.x = LL_X + 200.0f;
     top.y = LL_BackY - LL_BackMargin;
     bottom.y = LL_BackY + 42.0f;
-    r = (UIRect*)new LL_Rect(top, *(HudPoint*)&bottom);
+    r = (UIRect*)new A_Rect(top, *(HudPoint*)&bottom);
     ((LL_Vec*)&m_items)->PushBack(r);
 }
 

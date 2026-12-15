@@ -84,7 +84,10 @@ static __forceinline void CopyVec(Vector3& dest, const Vector3* src)
 }
 
 struct V3 { float x, y, z; };
+// 2026-12-15 (iteration 227): NegSrc retired (unused; the real Vec3::operator-() 0x4203b0 is in include/unk_481390.h).
+#if 0
 struct NegSrc { float* Negate(float* out) const; }; // 0x4203b0 Vec3::operator-
+#endif
 
 // Layout view of File: stream pointer then name.
 

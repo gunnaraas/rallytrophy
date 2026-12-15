@@ -22,6 +22,9 @@ extern int DAT_005013ec[6];
 extern int DAT_00501334;
 extern int DAT_00501458;
 
+// 2026-12-15 (iteration 227): HitPoint is Pair (0x424300) of include/hud_pair.h.
+#include "hud_pair.h"
+#if 0
 #ifndef HITPOINT_DEFINED
 #define HITPOINT_DEFINED
 class HitPoint {
@@ -29,6 +32,7 @@ public:
     HitPoint(const HudPoint& other);   // 0x424300
     float x, y;
 };
+#endif
 #endif
 
 class PlayerNameMenu : public MenuScreen {
@@ -43,7 +47,11 @@ public:
     void BuildRects();                 // 0x43ee70
     void DrawTextCursor(RenderDevice* device, float x, float y, Color color); // 0x43f400 (ret 0x10; Color by value)
     // MenuScreen methods, declared here like the sibling screens do
+// fakematch: 2026-12-15 (iteration 227): phantom (MenuScreen::HitTest 0x438f90) kept (to be replaced by a real residue): removing it flips FUN_004a2440 (declaration-count effect, winmain.cpp includes this header); SlotMenu\'s is gone.
+#if 0
     int HitTest(HitPoint position, int first, int last); // 0x438f90
+#endif
+    int HitTest(Pair position, int first, int last); // 0x438f90
     void AdjustValue(int* value, int delta, int lo, int hi); // 0x438c40
     void DeleteItemRects();               // 0x438d00: clear the item rectangles
     void DrawIconCell(TextRenderer* text, SpriteCell* cell, float x, float y, int selected, int icon, int a, int b); // 0x438990

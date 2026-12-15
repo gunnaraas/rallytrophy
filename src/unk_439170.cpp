@@ -23,17 +23,22 @@ static const float B2_COLW = 400.0f;     // 0x4e171c
 
 
 
+#include "hud_pair.h"
+#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
 struct NR_Point {
     NR_Point() {}
     NR_Point(const NR_Point& other);
     ~NR_Point() {}
     float x, y;
 };
+#endif
+#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
 class NR_Rect {
 public:
     NR_Rect(NR_Point upper, HudPoint lower);
     float fields[5];
 };
+#endif
 struct NR_Vec {
     std::allocator<UIRect*> alloc;
     UIRect** first;
@@ -324,7 +329,7 @@ int MenuScreenA48::Frame()
 // Evidence: docs/analysis/network-options-rects.md.
 void MenuScreenA48::BuildRects()
 {
-    NR_Point top, bottom;
+    Pair top, bottom;
     float y = NR_Y - 10.0f;
     UIRect* r;
     for (int i = 0; i < 4; ++i) {
@@ -332,26 +337,26 @@ void MenuScreenA48::BuildRects()
         bottom.x = NR_X + 960.0f;
         top.y = y + (float)i * NR_Step;
         bottom.y = y + (float)(i + 1) * NR_Step;
-        r = (UIRect*)new NR_Rect(top, *(HudPoint*)&bottom);
+        r = (UIRect*)new A_Rect(top, *(HudPoint*)&bottom);
         ((NR_Vec*)&m_items)->PushBack(r);
     }
     top.x = NR_X;
     top.y = 607.0f;
     bottom.x = NR_X + 420.0f;
     bottom.y = NR_Step * 607.0f;
-    r = (UIRect*)new NR_Rect(top, *(HudPoint*)&bottom);
+    r = (UIRect*)new A_Rect(top, *(HudPoint*)&bottom);
     ((NR_Vec*)&m_items)->PushBack(r);
     top.x = 500.0f;
     bottom.x = 550.0f;
     top.y = NR_Y;
     bottom.y = NR_Y + 221.0f;
-    r = (UIRect*)new NR_Rect(top, *(HudPoint*)&bottom);
+    r = (UIRect*)new A_Rect(top, *(HudPoint*)&bottom);
     ((NR_Vec*)&m_items)->PushBack(r);
     top.x = 900.0f;
     bottom.x = 950.0f;
     top.y = NR_Y;
     bottom.y = NR_Y + 221.0f;
-    r = (UIRect*)new NR_Rect(top, *(HudPoint*)&bottom);
+    r = (UIRect*)new A_Rect(top, *(HudPoint*)&bottom);
     ((NR_Vec*)&m_items)->PushBack(r);
 }
 

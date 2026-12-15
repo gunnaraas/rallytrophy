@@ -6,6 +6,7 @@
 #include <string>
 #include <windows.h>
 class RenderDevice;
+class File;
 class NetRace {                               // see include/unk_481390.h
 public:
     BYTE pad[0x24];
@@ -13,7 +14,10 @@ public:
     int unk28, unk2c;                         // replay header +0x24, +0x28
     void SendByte(BYTE value);                // 0x483040
     void FUN_00485f60(class ReplayCar* car);
+#if 0   // 2026-12-15 (iteration 227): the replay file is File (rallytrophy.h)
     void FUN_0048f600(class ReplayFile* f);
+#endif
+    void FUN_0048f600(File* f);
 };
 extern NetRace* DAT_00501450;
 class TextRenderer {                          // see include/unk_481390.h

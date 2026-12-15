@@ -109,18 +109,23 @@ struct C_Str {
 
 
 // ---- from group draft V4 ----
+#include "hud_pair.h"
+#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
 struct SMD_Point {
     SMD_Point() {}
     SMD_Point(const SMD_Point& other); // 0x424300
     ~SMD_Point() {}
     float x, y;
 };
+#endif
 // The HUD rectangle as BuildRects calls it: constructor 0x4390a0 out of line.
+#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
 class SMD_Rect {
 public:
     SMD_Rect(SMD_Point topLeft, HudPoint bottomRight); // 0x4390a0
     int f[5];
 };
+#endif
 
 // Layout values of the 1024x768 design space. The original keeps these in .data (0x4f9f94..0x4f9fa8), so they are
 // plain (non-const) globals here too.
@@ -1532,7 +1537,7 @@ void ServiceMenu::BuildRects()
     int i;
     int n;
     UIRect* rect;
-    SMD_Point a;
+    Pair a;
     HudPoint b;
     top = SMD_TOP - 10.0f;
     n = 0;
@@ -1542,7 +1547,7 @@ void ServiceMenu::BuildRects()
         a.x = SMD_TABX;
         a.y = i * SMD_PITCH + shift + top;
         b.y = (i + 1) * SMD_PITCH + shift + top;
-        rect = (UIRect*)new SMD_Rect(a, b);
+        rect = (UIRect*)new A_Rect(a, b);
         if (((i == 1 || i == 2) && DAT_00501458 && !DAT_00501454) || ((DAT_00501464 || DAT_00501454) && i == 3) ||
             (DAT_00501454 && i == 2 && !DAT_0050145c) || (i == 2 && (DAT_00501464 == 3 || DAT_00501464 == 2))) {
             rect->enabled = 0;
@@ -1555,7 +1560,7 @@ void ServiceMenu::BuildRects()
     a.x = SMD_TABX;
     a.y = 607.0f;
     b.y = SMD_PITCH * 607.0f;
-    rect = (UIRect*)new SMD_Rect(a, b);
+    rect = (UIRect*)new A_Rect(a, b);
     m_items.push_back(rect);
     n++;
     rowRectFirst = n;
@@ -1566,7 +1571,7 @@ void ServiceMenu::BuildRects()
         a.x = SMD_ROWX;
         a.y = i * SMD_PITCH + top;
         b.y = (i + 1) * SMD_PITCH + top;
-        rect = (UIRect*)new SMD_Rect(a, b);
+        rect = (UIRect*)new A_Rect(a, b);
         m_items.push_back(rect);
     }
     tuneRectFirst = n;
@@ -1575,7 +1580,7 @@ void ServiceMenu::BuildRects()
         a.y = SMD_TUNEY;
         b.x = (i + 1) * 80.8f + SMD_TUNEX;
         b.y = SMD_TUNEY + 32.0f;
-        rect = (UIRect*)new SMD_Rect(a, b);
+        rect = (UIRect*)new A_Rect(a, b);
         std::vector<UIRect*>& v = m_items;
         v.insert(v.end(), rect);
     }

@@ -430,16 +430,21 @@ struct TSG_Font : TextRenderer {
 };
 
 // Rect/point/string helpers of the rallymenu.ini loader (same shapes as the soundmenu.ini loader in unk_450ee0.cpp).
+#include "hud_pair.h"
+#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
 struct TSG_Point {
     TSG_Point(const TSG_Point& other);     // 0x424300
     ~TSG_Point() {}
     float x, y;
 };
+#endif
+#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
 class TSG_Rect {
 public:
     TSG_Rect(TSG_Point topLeft, HudPoint bottomRight);   // 0x4390a0
     float f[5];
 };
+#endif
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class TSG_String {
@@ -551,12 +556,12 @@ struct TSG_RectVector {
 typedef char TSG_RectVectorLayoutCheck[sizeof(TSG_RectVector) == sizeof(std::vector<UIRect*>) ? 1 : -1];
 #define TSG_ADD(ul, lr) \
     do { \
-        rect = (UIRect*)new TSG_Rect(*(const TSG_Point*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
+        rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
         m_items.push_back(rect); \
     } while (0)
 #define TSG_ADD_LAST(ul, lr) \
     do { \
-        rect = (UIRect*)new TSG_Rect(*(const TSG_Point*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
+        rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
         ((TSG_RectVector*)&m_items)->PushBackExpanded(rect); \
     } while (0)
 extern ConfigKey DAT_004f94d8[];       // rallymenu.ini key table (16 keys)

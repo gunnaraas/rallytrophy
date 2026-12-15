@@ -80,6 +80,9 @@ public:
 
 class SpriteCell;                      // include/unk_43d770.h
 
+// 2026-12-15 (iteration 227): HitPoint is Pair (0x424300) of include/hud_pair.h.
+#include "hud_pair.h"
+#if 0
 #ifndef HITPOINT_DEFINED
 #define HITPOINT_DEFINED
 class HitPoint {
@@ -87,6 +90,7 @@ public:
     HitPoint(const HudPoint& other);   // 0x424300
     float x, y;
 };
+#endif
 #endif
 
 // Menu screen base class (0x20 bytes; ctor 0x4381c0, dtor 0x438210, vtable 0x4e16dc, 17 derived screens). Only the
@@ -115,7 +119,10 @@ public:
     void DeleteItemRects();               // 0x438d00: clear and delete the item rectangles
     void DrawSelector(TextRenderer* text, std::string* value, float x, float y, float w, int selected, int current,
                       int lo, int hi); // 0x438dc0 (ret 0x24): value centred between the two arrows
+#if 0
     int HitTest(HitPoint position, int first, int last); // 0x438f90
+#endif
+    int HitTest(Pair position, int first, int last); // 0x438f90
     void Begin(MenuGame* game) { m_state = 1; m_game = game; }
     int m_state;                       // 0x04: 1 once Setup has run
     int m_selected;                    // 0x08

@@ -7,6 +7,9 @@
 class Car;
 extern ConfigKey DAT_004f9d68[];      // info.ini keys (66 entries)
 
+// 2026-12-15 (iteration 227): HitPoint is Pair (0x424300) of include/hud_pair.h.
+#include "hud_pair.h"
+#if 0
 #ifndef HITPOINT_DEFINED
 #define HITPOINT_DEFINED
 class HitPoint {
@@ -14,6 +17,7 @@ public:
     HitPoint(const HudPoint& other);   // 0x424300
     float x, y;
 };
+#endif
 #endif
 
 class ServiceMenu : public MenuScreen {
@@ -37,7 +41,10 @@ public:
     void DrawSavePage();               // 0x44acf0: page 3
     void DrawContinuePage();           // 0x44ae60: page 4
     void BuildRects();                 // 0x44afd0
+#if 0
     int HitTest(HitPoint position, int first, int last); // 0x438f90 (MenuScreen method)
+#endif
+    int HitTest(Pair position, int first, int last); // 0x438f90 (MenuScreen method)
     void FUN_00438c40(int* value, int delta, int lo, int hi); // 0x438c40 (MenuScreen method)
     void DeleteItemRects();               // 0x438d00 (MenuScreen method)
 

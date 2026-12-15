@@ -542,16 +542,16 @@ void Game::CreateUiResources()
     G4_Quad(sureBox->unk40, 1.0f);
     sureBox->unk24 = 2;
 
-    HudPointOut p1;
+    Pair p1;
     HudPoint p2;
     p1.x = 420.0f;
     p2.x = 512.0f;
     p1.y = 385.0f;
     p2.y = 427.0f;
-    yesRect = (UIRect*)new HudRectNew(p1, p2);
+    yesRect = (UIRect*)new A_Rect(p1, p2);
     p1.x = 512.0f;
     p2.x = 604.0f;
-    noRect = (UIRect*)new HudRectNew(p1, p2);
+    noRect = (UIRect*)new A_Rect(p1, p2);
 
     Config config;
     config.Define(DAT_004f76e8, 0x80);
@@ -2130,12 +2130,12 @@ struct G10_RectVector {
 typedef char G10_RectVectorLayoutCheck[sizeof(G10_RectVector) == sizeof(std::vector<UIRect*>) ? 1 : -1];
 #define G10_ADD(ul, lr) \
     do { \
-        rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
+        rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
         ((G10_RectVector*)&rects)->PushBack(rect); \
     } while (0)
 #define G10_ADD_LAST(ul, lr) \
     do { \
-        rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
+        rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
         ((G10_RectVector*)&rects)->PushBackExpanded(rect); \
     } while (0)
 extern ConfigKey DAT_004f7618[];   // mainmenu.ini key table (14 keys)

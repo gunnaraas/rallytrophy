@@ -5216,3 +5216,53 @@ Sky::Update 0x475eb0 (786 differing) and SweepQuery::Cast 0x418b90 (1626): the o
   operator= (scene/model code, 0x4a.. - 0x4bc..) and a game Vec3 without it; check which TUs need which form, and
   whether the split follows the engine/game boundary, before changing anything. ShadowCaster: the unk_46fdf0.h
   "ShadowCaster" was a ModelObject; the real ShadowCaster is the Car's; ProjectMeshes 1095 -> 1059; relocset 7 -> 6.
+
+## Iteration 227 (one or two vector classes) (2026-12-15)
+
+- Question (iteration-226 merge review): an engine point class with the user operator= and a game Vec3 without it? Answer: one class;
+  nothing landed. Tables and probes: analysis/leads/vec3_two_classes_227.md.
+- Switch pass: vec3.h with the user operator= replaced by a same-shape unused member (count-neutral; same results as plain removal on
+  the key TUs), every TU that includes vec3.h (146) compiled once, per-function objcmp against the iteration-226 objects. 123 TUs
+  identical. 33 exact functions in 16 TUs need the user operator= (15 game-range 0x40a7f0 .. 0x49d720: TriCollector, CarBody, BoundsNode,
+  PropStage, ColModel, CarLight, CityLight, AIDriver; 18 engine-range: ModelObject, ModelFile, SceneNode, SceneSphere, MeshModel), plus
+  CheckTriangles' 4-byte tie. No exact function needs its absence. NONMATCHING: 11 worse without it, 5 better (Stage::Stage,
+  SweepQuery::Cast 1626 -> 466, ViewManager::FUN_00456b10 2074 -> 1252, Wheel::UpdateForces, Sky::Update 786 -> 66).
+- No boundary: the five sit among game-range functions that need the operator=, Cast shares its TU and its sphere-record copy with
+  TriCollector (needs it). At Cast's one vector copy (`sph.c = sm`, 0x418ca2 .. 0x418cde) the original keeps x on the x87 stack and
+  copies y / z through eax / edx: the user-operator= form (VC6 probe); the 466 build copies x through eax, so that basin is locally wrong.
+  A file-local second class (no operator=) for Sky::Update's locals gives 66, for Cast's locals + SphY::c gives 466 (rest exact), i.e. a
+  two-class layout would be a type chosen for a register basin, contradicted by Cast's copy. EH: 110 callers of the out-of-line vector
+  operators, every vector funclet jumps to the folded empty-dtor `ret`; no second destructor; no strings / RTTI.
+- Recommendation: keep Vec3 with the user operator=; Sky::Update 786 / Cast 1626 are the honest baselines, work them structurally.
+- 146 scripted TU compiles (the switch pass, in place of the full run) + 13 single-file compiles; no full match run; no source change.
+
+## Iteration 227 (Pair, A_Rect, File, MenuScreen) (2026-12-15)
+
+- Pair / A_Rect: new include/hud_pair.h. `Pair` (floats x / y, 0x424300 = Pair::Assign in src/unk_420490.cpp, now `*this = *o`; copy ctors and the HudPoint
+  conversion are linker aliases of it) and `A_Rect` (0x4390a0, src/unk_439080.cpp, `A_Rect(Pair, HudPoint)`, layout of UIRect). Replaced: HudPointOut / HudRectNew
+  (hud_prims.h), C_ / TSG_ / FA1_ / SMD_ / LL_ / NR_ / A_ points and rects in 9 TUs, the per-header HitPoint (six headers + src/unk_437ea0.cpp: `HitTest(Pair, ...)`).
+  Old classes and alias pragmas are in `#if 0`. Not touched (other agent): src/unk_450ee0.cpp's own C_Point / C_Rect. UIRect's inline ctor (unk_450ee0.h) remains a phantom row.
+- File: ReplayFile and RecFile are `File` (rallytrophy.h); ReadInt / ReadArray are free __forceinline helpers in src/unk_403c90.cpp (Load stays 1117 / 27);
+  NetRace::FUN_0048f600(File*), RecList::WriteTo / ReadFrom(File*); GhostLog is `RecList` (CarBody::log); the `(RecFile*)f` cast is gone.
+- MenuScreen: SlotMenu::HitTest removed (MenuScreen::HitTest). The same removal on ServiceMenu / ReplayMenu / PlayerNameMenu / Screen1378 flips FUN_004a2440
+  (any one of them with SlotMenu's: declaration-count effect, winmain.cpp includes the headers), so those four stay, with dated notes. SlotMenu::Release is not RaceOptionsMenu's:
+  separate ctor / vtable, 0x43ff80 is the folded copy shared by all screens; the row stays.
+- Result: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 105 / 0 definite; relocset 6; ehcheck 5 definite functions; phantoms 844 -> 814. Every `//` line present. ~12 single-file compiles, 4 full/sets runs.
+## Iteration 227 (phantoms: unk_4af230, unk_450ee0, unk_416f30) (2026-12-15)
+
+- Rung 0c on the three TUs (std::string stand-in rows skipped: BmfDirString / BStr / BatchStr / PStr / InsStr, C_String; protected std::vector helper rows skipped: C_RectVector, BlkVec::SizeCall). Per-function results identical before/after (match.py 9/9; 26/26 with ModelFile::ReadBatch 969 / 455 as before; 6/6 with Stage::FUN_00417540 2334 / 1802 as before); ehcheck unchanged (0 definite in all three); no exact function flipped.
+- Done: src/unk_450ee0.cpp `C_Point` / `C_Rect` retired for the shared HudPointOut / HudRectNew of include/hud_prims.h (same 0x424300 / 0x4390a0 pins; old structs in `#if 0`). src/unk_4af230.cpp `NegSrc` (unused, 0x4203b0 is the real Vec3::operator-() in unk_481390.h) retired. src/unk_416f30.cpp `StageCheckpointLookup::Nearest` is `((Stage*)this)->NearestCheckpoint(&mid, 0)` (unk_481390.h) and `MeshContainer::At` is `((MeshList*)...)->At(0)` (include/mesh_list.h); old structs in `#if 0`.
+- Left, with the change each needs:
+  - hud_prims.h HudPointOut::HudPointOut (Pair::Assign) / HudRectNew (A_Rect 0x4390a0): a real HudPoint-copy class and A_Rect in a header (as iterations 222 / 225 / 226); the rest of the rows are in include/unk_450ee0.h (UIRect::UIRect/~UIRect, MenuGame::Draw*, HitPoint, SoundMenu::Release/Slot3), not touched here.
+  - unk_416f30.cpp: AnimalObj ctor / Init (MeshSet 0x401c10 / MeshSetLoader::Load 0x401cf0 take `MSModelFile*`, a second ModelFile view in unk_401cf0.h: that must be ModelFile; PropStage::animal in unk_416f30.h must become MeshSetLoader*, and `a->model + 0x124` is the owner's MeshList); ModelBlob ctor / dtor (real ModelFile, unk_4af950.h: PropStage::texCache / list98 must be typed BmfTextures / List<Sprite*>); AnimDir::Scale (Vec3::operator*(float) 0x40b0c0: needs AVec / AnimVec replaced by Vec3, which is the Vec3 operator= question of iteration 226); PropStage itself is a view of Stage (this-casts remain: the header must make Load / Reset / NearSphere Stage members).
+  - unk_4af230.cpp: ModelReadMatrix (suspect: 0x490ad0 is the folded empty ctor shared by many classes, not a class call), PStr / BStr etc. std::string stand-ins.
+- Merge review (iteration 227): w1 (one vector class) and w2 (Pair/A_Rect/File/MenuScreen) accepted. Vec3 stays one class
+  with the user-written operator= (analysis/leads/vec3_two_classes_227.md): 33 exact functions across game and engine need it,
+  none needs it absent, SweepQuery::Cast's own copy is in operator= form; Sky::Update 786 / SweepQuery::Cast 1626 are the
+  honest baselines. w3: unk_450ee0.cpp and unk_4af230.cpp accepted (unk_450ee0's rects repointed at merge from the retired
+  HudPointOut/HudRectNew to Pair/A_Rect, 9/9 exact); unk_416f30.cpp REJECTED — `(MeshList*)(a->model + 0x124)` is a raw
+  offset and `((Stage*)this)` from the PropStage view is a cast that dodges the type question; the honest fix is the header
+  change w3 listed (PropStage's methods as Stage members, model typed). The three kept MenuScreen::HitTest phantom
+  declarations (unk_43a390.h, unk_44b930.h, unk_43d770.h, + Screen1378's) are now tagged fakematch: they hold FUN_004a2440;
+  replacing them with a real-declaration residue is an open lead. Also open: the `(UIRect*)new A_Rect(...)` casts (UIRect vs
+  A_Rect are likely one class).

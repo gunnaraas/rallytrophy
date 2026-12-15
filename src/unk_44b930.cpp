@@ -16,18 +16,23 @@
 
 // ---- Group FA-1 ----
 // A 2D point whose copy constructor is out of line (0x424300).
+#include "hud_pair.h"
+#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
 struct FA1_Point {
     FA1_Point() {}
     FA1_Point(const FA1_Point& other); // 0x424300
     ~FA1_Point() {}
     float x, y;
 };
+#endif
 // The HUD rectangle as BuildRects calls it: constructor 0x4390a0 out of line.
+#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
 class FA1_Rect {
 public:
     FA1_Rect(FA1_Point topLeft, HudPoint bottomRight); // 0x4390a0
     float f[5];
 };
+#endif
 
 // Layout constants of the 1024x768 design space (kept as named constants: the original does not fold them).
 static const float FA1_LEFT = 54.0f;     // title and back text x
@@ -320,27 +325,27 @@ void ReplayMenu::BuildRects()
 {
     float top;
     UIRect* rect;
-    FA1_Point a;
+    Pair a;
     HudPoint b;
     top = FA1_TOP - 20.0f;
     b.x = 420.0f + FA1_LEFT;
     a.x = FA1_LEFT;
     a.y = top;
     b.y = FA1_PITCH + top;
-    rect = (UIRect*)new FA1_Rect(a, b);
+    rect = (UIRect*)new A_Rect(a, b);
     m_items.push_back(rect);
     b.x = FA1_LEFT + 200.0f;
     a.x = FA1_LEFT;
     a.y = FA1_BACKY - 10.0f;
     b.y = FA1_BACKY + FA1_PITCH;
-    rect = (UIRect*)new FA1_Rect(a, b);
+    rect = (UIRect*)new A_Rect(a, b);
     m_items.push_back(rect);
     for (int i = 0; i < 8; i++) {
         b.x = 430.0f + FA1_COLX;
         a.x = FA1_COLX;
         a.y = i * FA1_PITCH + top;
         b.y = (i + 1) * FA1_PITCH + top;
-        rect = (UIRect*)new FA1_Rect(a, b);
+        rect = (UIRect*)new A_Rect(a, b);
         m_items.push_back(rect);
     }
 }

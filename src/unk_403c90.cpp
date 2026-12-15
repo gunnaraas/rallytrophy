@@ -93,6 +93,15 @@ void* LoadScreen::Self()
 }
 
 // Opaque types for the replay loader (savegame/replay<n>.dat).
+// 2026-12-15 (iteration 227): ReplayFile is File (rallytrophy.h: ctor 0x4a4e00, dtor 0x4a4d90, Read 0x4a5e00, Close 0x4a5d00); the two
+// helpers are free functions (File gains no member for them: header-count effect).
+static __forceinline void ReadInt(File* f, int& v) { f->Read(&v, 4); }
+static __forceinline void ReadArray(File* f, BYTE*& dst, int n)   // allocate n ints and read them
+{
+    dst = (BYTE*)PoolAlloc(n * 4);
+    f->Read(dst, n * 4);
+}
+#if 0
 class ReplayFile {                                    // 0x4078 bytes; 0x4a4e00 ctor(path, mode 0x81), 0x4a4d90 dtor
 public:
     ReplayFile(const char* path, int mode);
@@ -110,6 +119,7 @@ public:
     }
     BYTE data[0x4078];
 };
+#endif
 extern bool FileExists(const char* path);             // 0x4a6050
 
 // One car's record in the replay file (0x1d4 bytes).
@@ -153,24 +163,30 @@ struct GhostTrack {                                   // car body +0x1c874
     void Reset();                                     // 0x46bbc0
 };
 #endif
+#if 0   // 2026-12-15 (iteration 227): GhostLog::Read is RecList::ReadFrom(File*) 0x401b00 (include/unk_4018f0.h); old line:
 struct GhostLog { void Read(ReplayFile* f); };        // car body +0x1bed0, 0x401b00
+#endif
 class CarBody {
 public:
     void RestoreSnapshot(int mode);
     BYTE unk0[0x1bed0];
+#if 0   // 2026-12-15 (iteration 227): old lines (GhostLog was a phantom view of RecList)
     GhostLog log;                                     // 0x1bed0 (the recorder)
     BYTE unk1bed1[0x1c874 - 0x1bed1];
+#endif
+    RecList log;                                      // 0x1bed0 (the recorder)
+    BYTE unk1bed1[0x1c874 - 0x1bed0 - sizeof(RecList)];
 #if 0   // 2026-12-15 (iteration 226): old line (GhostTrack was a phantom view of CarSnapshot)
     GhostTrack track;                                 // 0x1c874
 #endif
     CarSnapshot track;                                // 0x1c874 (Car::snapshot[2])
     CarSnapshot* Track() { return &track; }
-    GhostLog* Log() { return &log; }
+    RecList* Log() { return &log; }
 };
 typedef char CarBody_log_check[offsetof(CarBody, log) == 0x1bed0 ? 1 : -1];
 typedef char CarBody_track_check[offsetof(CarBody, track) == 0x1c874 ? 1 : -1];
 
-static inline void CloseReplay(ReplayFile* f) { f->Close(); delete f; }
+static inline void CloseReplay(File* f) { f->Close(); delete f; }
 
 // NONMATCHING: RALLYTROPHY 0x403ca0
 // 2026-11-16: `double t = rec.r.a2c; car->unk1a20 = (float)t;` gives the original's fld/fstp copy, but the int copies then rotate registers (edx for eax), 22 insns. The mov esi,eax placement (car bound before the Read pushes) is the real blocker; ~65 car-form variants leave it.
@@ -208,13 +224,13 @@ bool ReplayFiles::Load(int index)
     _itoa(index, num, 10);
     name.AppendCall(num);
     name.AppendCall(".dat");
-    ReplayFile* f;
+    File* f;
     if (!FileExists(name.c_str())) return false;
     {
-        f = new ReplayFile(name.c_str(), 0x81);
+        f = new File(name.c_str(), 0x81);
         int magic2, magic1;
-        f->ReadInt(magic1);
-        f->ReadInt(magic2);
+        ReadInt(f, magic1);
+        ReadInt(f, magic2);
         if (magic1 != 0x198bf3ae || magic2 != 0x20020109) {
             CloseReplay(f);
             return false;
@@ -257,19 +273,19 @@ bool ReplayFiles::Load(int index)
                 g->Clear();
                 f->Read(g, 0x8c);
                 if (g->size[0]) {
-                    f->ReadArray(g->buffer[0], g->size[0]);
+                    ReadArray(f, g->buffer[0], g->size[0]);
                 }
                 if (g->size[1]) {
-                    f->ReadArray(g->buffer[1], g->size[1]);
+                    ReadArray(f, g->buffer[1], g->size[1]);
                 }
                 if (g->size[2]) {
-                    f->ReadArray(g->buffer[2], g->size[2]);
+                    ReadArray(f, g->buffer[2], g->size[2]);
                 }
                 body->RestoreSnapshot(2);
                 int has;
-                f->ReadInt(has);
+                ReadInt(f, has);
                 if (has)
-                    body->Log()->Read(f);
+                    body->Log()->ReadFrom(f);
             }
             race->FUN_0048f600(f);
 
@@ -560,7 +576,7 @@ void ReplayFiles::WriteState(H6Player* p, File* f)
         f->Write(sub->buffer[2], sub->size[2] * 4);
     int v = car->recorder.count;
     f->Write(&v, 4);
-    car->recorder.WriteTo((RecFile*)f);
+    car->recorder.WriteTo(f);
 }
 
 // FUNCTION: RALLYTROPHY 0x404930

@@ -86,7 +86,7 @@ extern ConfigKey DAT_004f8da0[];
 
 #define M4_ADD(upper, lower) \
     do { \
-        rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2(upper), \
+        rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(upper), \
                                     *(const HudPoint*)&config.GetVector2(lower)); \
         std::vector<UIRect*>& v = m_items; \
         v.insert(v.end(), rect); \

@@ -28,18 +28,22 @@
 
 // ---- Group A ----
 // A 2D point whose copy constructor is out of line (0x424300).
+#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
 struct A_Point {
     A_Point() {}
     A_Point(const A_Point& other);     // 0x424300
     ~A_Point() {}
     float x, y;
 };
+#endif
 // The HUD rectangle as BuildRects calls it: constructor 0x4390a0 out of line.
+#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
 class A_Rect {
 public:
     A_Rect(A_Point topLeft, HudPoint bottomRight);   // 0x4390a0
     float f[5];
 };
+#endif
 
 // Layout constants of the 1024x768 design space (kept as named constants: the original does not fold them).
 static const float A_LEFT = 54.0f;       // title and back text x
@@ -518,7 +522,7 @@ void SlotMenu::BuildRects()
 {
     float top;
     UIRect* rect;
-    A_Point a;
+    Pair a;
     HudPoint b;
     top = A_TOP - 20.0f;
     b.x = 420.0f + A_LEFT;

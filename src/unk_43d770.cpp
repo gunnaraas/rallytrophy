@@ -518,7 +518,7 @@ void PlayerNameMenu::BuildRects()
     float top;
     int i;
     UIRect* rect;
-    HudPointOut a;
+    Pair a;
     HudPoint b;
     top = A3_TOP - 10.0f;
     for (i = 0; i < 6; i++) {
@@ -526,7 +526,7 @@ void PlayerNameMenu::BuildRects()
         a.x = A3_X;
         a.y = i * A3_PITCH + top;
         b.y = (i + 1) * A3_PITCH + top;
-        rect = (UIRect*)new HudRectNew(a, b);
+        rect = (UIRect*)new A_Rect(a, b);
         if (i >= rowCount)
             rect->enabled = 0;
         m_items.push_back(rect);
@@ -535,20 +535,20 @@ void PlayerNameMenu::BuildRects()
     b.x = A3_X + 420.0f;
     a.y = rowCount * A3_PITCH + top;
     b.y = (rowCount + 1) * A3_PITCH + top;
-    rect = (UIRect*)new HudRectNew(a, b);
+    rect = (UIRect*)new A_Rect(a, b);
     m_items.push_back(rect);
     b.x = A3_X + 200.0f;
     a.x = A3_X;
     a.y = A3_BACKY - 10.0f;
     b.y = A3_BACKY + 42.0f;
-    rect = (UIRect*)new HudRectNew(a, b);
+    rect = (UIRect*)new A_Rect(a, b);
     m_items.push_back(rect);
     for (i = 0; i < rowCount; i++) {
         b.x = A3_ARROWX + 32.0f;
         a.x = A3_ARROWX;
         a.y = i * A3_PITCH + top;
         b.y = (i + 1) * A3_PITCH + top;
-        rect = (UIRect*)new HudRectNew(a, b);
+        rect = (UIRect*)new A_Rect(a, b);
         if (i >= rowCount)
             rect->enabled = 0;
         m_items.push_back(rect);
@@ -556,7 +556,7 @@ void PlayerNameMenu::BuildRects()
         b.x = A3_ARROWX + 128.0f;
         a.y = i * A3_PITCH + top;
         b.y = (i + 1) * A3_PITCH + top;
-        rect = (UIRect*)new HudRectNew(a, b);
+        rect = (UIRect*)new A_Rect(a, b);
         if (i >= rowCount)
             rect->enabled = 0;
         std::vector<UIRect*>& v = m_items;

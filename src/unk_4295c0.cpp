@@ -163,20 +163,20 @@ extern ConfigKey DAT_004f6e18[];
 static inline int H3c_Nop(int a) { return a + 1; }
 #define H3c_ADD(ul, lr) \
     do { \
-        rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2(ul), \
+        rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), \
                                      *(const HudPoint*)&config.GetVector2(lr)); \
         m_items.push_back(rect); \
     } while (0)
 
 #define H3c_ADD_PENULTIMATE(ul, lr) \
     do { \
-        rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
+        rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
         ((H3c_RectVector*)&m_items)->PushBackExpanded(rect); \
     } while (0)
 
 #define H3c_ADD_FINAL(ul, lr) \
     do { \
-        rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
+        rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
         ((H3c_RectVector*)&m_items)->PushBackFinal(rect); \
     } while (0)
 

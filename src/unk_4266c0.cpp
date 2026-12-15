@@ -331,19 +331,19 @@ void GameScreen2DD4::LoadLayout()
     config.Load(filename.c_str(), 1, 0, 0);
 
     UIRect* rect;
-    rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2("ChampionshipText_UpperLeft"),
+    rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2("ChampionshipText_UpperLeft"),
                       *(HudPoint*)&config.GetVector2("ChampionshipText_LowerRight"));
     ((H1c_RectVector*)&m_items)->PushBack(rect);
-    rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2("SingleRaceText_UpperLeft"),
+    rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2("SingleRaceText_UpperLeft"),
                       *(HudPoint*)&config.GetVector2("SingleRaceText_LowerRight"));
     ((H1c_RectVector*)&m_items)->PushBack(rect);
-    rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2("SingleStageText_UpperLeft"),
+    rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2("SingleStageText_UpperLeft"),
                       *(HudPoint*)&config.GetVector2("SingleStageText_LowerRight"));
     ((H1c_RectVector*)&m_items)->PushBack(rect);
-    rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2("TimeTrialText_UpperLeft"),
+    rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2("TimeTrialText_UpperLeft"),
                       *(HudPoint*)&config.GetVector2("TimeTrialText_LowerRight"));
     ((H1c_RectVector*)&m_items)->PushBack(rect);
-    rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2("BackText_UpperLeft"),
+    rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2("BackText_UpperLeft"),
                       *(HudPoint*)&config.GetVector2("BackText_LowerRight"));
     ((H1c_RectVector*)&m_items)->PushBackExpanded(rect);
 }

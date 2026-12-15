@@ -4,6 +4,9 @@
 #ifndef UNK_43A390_H
 #define UNK_43A390_H
 
+// 2026-12-15 (iteration 227): HitPoint is Pair (0x424300) of include/hud_pair.h.
+#include "hud_pair.h"
+#if 0
 #ifndef HITPOINT_DEFINED
 #define HITPOINT_DEFINED
 class HitPoint {
@@ -11,6 +14,7 @@ public:
     HitPoint(const HudPoint& other);   // 0x424300
     float x, y;
 };
+#endif
 #endif
 
 extern int DAT_005014e0[];             // allowed-car-class masks, indexed by T_56b0b8::m_cars
@@ -36,7 +40,11 @@ public:
     int Frame();                       // 0x43a6e0
     void BuildRects();                 // 0x43ad80
     void Layout();                     // 0x43afa0
+// fakematch: 2026-12-15 (iteration 227): phantom (MenuScreen::HitTest 0x438f90) kept (to be replaced by a real residue): removing it flips FUN_004a2440 (declaration-count effect, winmain.cpp includes this header); SlotMenu\'s is gone.
+#if 0
     int HitTest(HitPoint position, int first, int last); // 0x438f90 (MenuScreen method)
+#endif
+    int HitTest(Pair position, int first, int last); // 0x438f90 (MenuScreen method)
     void DeleteItemRects();               // 0x438d00: clear the item rectangles
 
     NetRace* net;                      // 0x20

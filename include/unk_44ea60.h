@@ -28,6 +28,9 @@ public:
 };
 
 // The hit test takes its point by value; the copy (0x424300) is out of line and the class has no destructor.
+// 2026-12-15 (iteration 227): HitPoint is Pair (0x424300) of include/hud_pair.h.
+#include "hud_pair.h"
+#if 0
 #ifndef HITPOINT_DEFINED
 #define HITPOINT_DEFINED
 class HitPoint {
@@ -35,6 +38,7 @@ public:
     HitPoint(const HudPoint& other);   // 0x424300
     float x, y;
 };
+#endif
 #endif
 
 // The slot screen (0x4f4 bytes; vtable 0x4e1a4c).
@@ -51,7 +55,11 @@ public:
     void DrawField(int slot);          // 0x44fd30
     void RefreshSlots();               // 0x450920
     void DrawCaret(RenderDevice* device, float x, float y, Color color); // 0x450a70 (never reads this)
+// 2026-12-15 (iteration 227): HitTest is MenuScreen::HitTest (0x438f90, include/unk_450ee0.h); the screen declaration was a phantom.
+#if 0
     int HitTest(HitPoint position, int first, int last); // 0x438f90 (MenuScreen method)
+    int HitTest(Pair position, int first, int last); // 0x438f90 (MenuScreen method)
+#endif
 
     MenuLabel labels[10];              // 0x20: title (0x170), back (0x18), eight slot names
     SlotRecord records[8];             // 0x188: stride 0x6c

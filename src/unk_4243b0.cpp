@@ -86,16 +86,21 @@ int MenuScreen8DC::Reset(MenuGame* game, NetRace* net)
 // The HUD rectangle constructor (0x4390a0) as this loader calls it: the lower right corner is copied inline from the
 // config vector.
 // A 2D point whose copy constructor is out of line (0x424300) and whose destructor is empty.
+#include "hud_pair.h"
+#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
 struct C_Point {
     C_Point(const C_Point& other);     // 0x424300
     ~C_Point() {}
     float x, y;
 };
+#endif
+#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
 class C_Rect {
 public:
     C_Rect(C_Point topLeft, HudPoint bottomRight);   // 0x4390a0
     float f[5];
 };
+#endif
 // A std::string (same layout) whose _Grow (0x402980) and _Eos (0x402960) stay out of line, as in the original.
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
@@ -143,7 +148,7 @@ public:
     UIRect** last;
     UIRect** unk;
 };
-#define C_NEW(rect, ul, lr) rect = (UIRect*)new C_Rect(*(const C_Point*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr))
+#define C_NEW(rect, ul, lr) rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr))
 #define C_ADDI(rect, ul, lr) \
     do { \
         C_NEW(rect, ul, lr); \
