@@ -150,7 +150,7 @@ public:
     void UpdateWeather(class RaceDeviceSlots* device, class ViewManager* view, class DrawContext* context, float dt); // 0x411460
     void UpdateSky(class RaceDeviceSlots* device, class ViewManager* view, class DrawContext* context, float dt); // 0x411490
 
-    int unk0;                               // 0x000: track number
+    int trackNumber;                               // 0x000: track number
     int stageCount;                         // 0x004: stage number
     StString name;                          // 0x008: track directory (std::string layout)
     SceneNode* obj18;                       // 0x018
@@ -175,8 +175,8 @@ public:
     StVec3 vec170;                          // 0x170
     StVec3 vec17c;                          // 0x17c
     StVec3 vec188;                          // 0x188
-    int unk194;                             // 0x194
-    int unk198;                             // 0x198
+    int gridCols;                             // 0x194
+    int gridRows;                             // 0x198
     StCell* cells19c;                     // 0x19c: grid cells (0xb0 bytes each)
     StageScene scene;                       // 0x1a0 (0x1a0 bytes; its destructor is inlined here)
     BYTE pad340[0x38c - 0x340];
@@ -205,12 +205,12 @@ public:
     int unk9ec;                             // 0x9ec
     StRecVec<StRecord48> recs9f0;           // 0x9f0
     int unka00;                             // 0xa00
-    int unka04;                             // 0xa04
+    int checkpointCount;                             // 0xa04
     StE48* arra08;                          // 0xa08
     StE48 e48[32];                          // 0xa0c
-    int unk130c;                            // 0x130c: splits per section
+    int sectionCount;                            // 0x130c: splits per section
     StStart starts[7];                      // 0x1310
-    int unk1364;                            // 0x1364: loading label
+    int loadingLabel;                            // 0x1364: loading label
     AiPath* aiPath;                           // 0x1368
     int unk136c;                            // 0x136c
     int unk1370;                            // 0x1370
@@ -236,12 +236,12 @@ public:
     StSample samples2108[16];               // 0x2108
     std::string names23c8[16];              // 0x23c8
     StSign2c* signs24c8;                    // 0x24c8
-    int unk24cc;                            // 0x24cc
-    int unk24d0;                            // 0x24d0
+    int signCount;                            // 0x24cc
+    int pointCount;                            // 0x24d0
     StSoundSrc* sounds24d4;                 // 0x24d4
     StVec3 vec24d8;                         // 0x24d8: speech thresholds
-    int unk24e4[10];                        // 0x24e4
-    int unk250c[10];                        // 0x250c
+    int aiBaseTimes[10];                        // 0x24e4
+    int aiTimeSpread[10];                        // 0x250c
 };
 // 2026-12-14 (iteration 191): the named blob at 0x85c..0x908 keeps every offset (compile-time check).
 #include <stddef.h>

@@ -783,8 +783,8 @@ void Car::RepairBody()
     v->lamp[1].state = 0;
     v->lamp[2].state = 0;
     v->lamp[3].state = 0;
-    v->unk1c730 = 0;
-    v->unk1c734 = 0;
+    v->hitA = 0;
+    v->hitB = 0;
     v->latch[0] = 0;
     RebuildLights();
 }

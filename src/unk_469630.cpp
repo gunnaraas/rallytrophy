@@ -111,7 +111,7 @@ void Car::DrawCar(int a, int b, int c, Car* viewer)
         }
         v->shadow->Prepare(DAT_0056b0ac, a, (void*)b, target, 1);
     }
-    if (v->unk1bce4 && visible) {
+    if (v->cubeMap && visible) {
         v->Draw459270(a, (void*)b);
     }
 }

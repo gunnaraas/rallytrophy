@@ -131,7 +131,7 @@ void RaceSession::UpdateViewport(int keep)
         Car* car = player->car;
         ViewManager* view = m_view;
         view->local = player->local != 0;
-        DAT_00508db4 = car->unkff4;
+        DAT_00508db4 = car->viewOffset;
         DAT_00508db8 = car->unkff8;
         DAT_00508dbc = car->unkffc;
         DAT_00508d94 = car->unk1000;
@@ -152,8 +152,8 @@ void RaceSession::PickBestPlayer()
         int best = 1000;
         for (int i = 0; i < (int)mode->m_players.size(); i++) {
             Player* player = mode->m_players[i];
-            if (!player->local && player->active && !player->unk30 && player->unk1a18 < best) {
-                best = player->unk1a18;
+            if (!player->local && player->active && !player->unk30 && player->splitsPassed < best) {
+                best = player->splitsPassed;
                 m_followed = i;
             }
         }
@@ -272,7 +272,7 @@ int RaceSession::FUN_00493650(int demo)
     int wait = 0;
     ViewManager* camera = m_view; // loaded before the car: puts the view pointer in the first register like the original
     Car* car = m_car;
-    DAT_00508db4 = car->unkff4;
+    DAT_00508db4 = car->viewOffset;
     DAT_00508db8 = car->unkff8;
     DAT_00508dbc = car->unkffc;
     DAT_00508d94 = car->unk1000;
@@ -457,7 +457,7 @@ int RaceSession::FUN_00493650(int demo)
             float dtSec = (float)total * 0.001f;
             m_stage->UpdateAmbient(dt);
             if (demo) {
-                if (m_mode->m_time + dt >= m_car->unk1bef4) {
+                if (m_mode->m_time + dt >= m_car->replayEndTime) {
                     if (m_unk30) {
                         phase = 2;
                     } else {
@@ -496,7 +496,7 @@ int RaceSession::FUN_00493650(int demo)
                     RaceMode* mode = m_mode;
                     m_unk34->Update(car, dt, mode->frozen);
                     if (mode->unk54) {
-                        car->unk1338 = 0;
+                        car->throttle = 0;
                     }
                 } else {
                     input->UpdateDemo();
@@ -627,11 +627,11 @@ int RaceSession::FUN_00493650(int demo)
                                 int bestRank = 1000;
                                 if (DAT_00501458) {
                                     Player* p = m->m_localPlayers[0];
-                                    if (p->unk1a5c < bestPlace) {
-                                        bestPlace = p->unk1a5c;
+                                    if (p->place < bestPlace) {
+                                        bestPlace = p->place;
                                     }
-                                    if (p->unk1a60 < bestRank) {
-                                        bestRank = p->unk1a60;
+                                    if (p->rank < bestRank) {
+                                        bestRank = p->rank;
                                     }
                                     if (bestPlace > 3 && DAT_00501480) {
                                         first = 1;
@@ -677,14 +677,14 @@ int RaceSession::FUN_00493650(int demo)
                                 } else {
                                     for (int i = 0; i < (int)m->m_localPlayers.size(); i++) {
                                         Player* p = m->m_localPlayers[i];
-                                        if (p->unk1a5c < bestPlace) {
-                                            bestPlace = p->unk1a5c;
+                                        if (p->place < bestPlace) {
+                                            bestPlace = p->place;
                                         }
-                                        if (p->unk1a60 < bestRank) {
-                                            bestRank = p->unk1a60;
+                                        if (p->rank < bestRank) {
+                                            bestRank = p->rank;
                                         }
                                         if (m_unk1a) {
-                                            first |= DAT_0056b0c8->UnlockCarsForRankEach(p->unk1a60, p);
+                                            first |= DAT_0056b0c8->UnlockCarsForRankEach(p->rank, p);
                                         }
                                     }
                                     if (first & 1) {
@@ -953,7 +953,7 @@ int RaceSession::FUN_00493650(int demo)
                         RecordStageProgress();
                         m_mode->Slot6();
                         int speechId;
-                        int splitTime = local->unk1884[10];
+                        int splitTime = local->splitTimes[10];
                         phase = 1;
                         float* limits = m_stage->unk24d8;
                         if ((rand() & 0xff) < 0x5c) {
@@ -973,7 +973,7 @@ int RaceSession::FUN_00493650(int demo)
                             DAT_0056b0b0->QueueSpeech(speechId, 1, 0);
                         }
                     }
-                    if (local->car->unk1c907) {
+                    if (local->car->finished) {
                         timer = 0x1388;
                         phase = 1;
                         m_mode->unk54 = 1;

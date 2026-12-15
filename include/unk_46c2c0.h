@@ -135,19 +135,19 @@ public:
     Car* car;                          // 0x130: owner
     TireObject tire;                   // 0x134 (size 0x12c): model object
     float radius;                      // 0x260: 0.3
-    float unk264;                      // 0x264
-    float unk268;                      // 0x268: radius-like factor, loaded from 0x264 by UpdateForces
-    float unk26c;                      // 0x26c
+    float tireRadius;                  // 0x264
+    float rollRadius;                  // 0x268: radius-like factor, loaded from 0x264 by UpdateForces
+    float invRadius;                   // 0x26c
     float inertia;                     // 0x270: wheel inertia (divisor in IntegrateSpin)
-    float unk274;                      // 0x274
-    float unk278;                      // 0x278
+    float invInertia;                  // 0x274
+    float tireMass;                    // 0x278
     float unk27c;                      // 0x27c
     float extraTorque;                 // 0x280
     float spin;                        // 0x284: angular velocity
     float slipA;                       // 0x288
     float slipB;                       // 0x28c
     float angle;                       // 0x290: spin angle
-    float unk294;  /* combined slip (UpdateForces) */                        // 0x294
+    float combinedSlip;                /* combined slip (UpdateForces) */                        // 0x294
     int active;                        // 0x298: CarWheel.active
     int touching;                      // 0x29c: CarWheel.touching
     float unk2a0;                      // 0x2a0
@@ -160,24 +160,24 @@ public:
     Vec3 params;                       // 0x2c0: x = 0.005, y = 2.0, z = 0
     Vec3 forceA;                       // 0x2cc
     Vec3 torqueB;                      // 0x2d8
-    float unk2e4;                      // 0x2e4
-    float unk2e8;                      // 0x2e8
-    float unk2ec;                      // 0x2ec
-    float unk2f0;                      // 0x2f0
-    float unk2f4;                      // 0x2f4
-    float unk2f8;                      // 0x2f8
-    float unk2fc;                      // 0x2fc
+    float gripForce;                   // 0x2e4
+    float latRelaxRate;                // 0x2e8
+    float lonRelaxRate;                // 0x2ec
+    float lastLonVel;                  // 0x2f0
+    float latSlipState;                // 0x2f4
+    float lonSlipState;                // 0x2f8
+    float slipAngle;                   // 0x2fc
     float value;                       // 0x300: CarWheel.value
-    float unk304;                      // 0x304
-    float unk308;                      // 0x308
+    float lonSlipSpeed;                // 0x304
+    float latSlipSpeed;                // 0x308
     float unk30c;                      // 0x30c
     float unk310;                      // 0x310
     float unk314;                      // 0x314
-    float unk318;                      // 0x318: 0.0004
-    float unk31c;                      // 0x31c: 0.0004
-    float unk320;                      // 0x320: 1.5
-    float unk324;                      // 0x324: 2.0
-    float unk328;                      // 0x328
+    float invFfFrictionLoad;           // 0x318: 0.0004
+    float invFfCenteringLoad;          // 0x31c: 0.0004
+    float ffFrictionOffset;            // 0x320: 1.5
+    float ffCenteringOffset;           // 0x324: 2.0
+    float friction;                    // 0x328
     float share;                       // 0x32c: drive torque share
 };
 

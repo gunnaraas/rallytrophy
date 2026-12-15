@@ -161,7 +161,7 @@ struct CarRenderView {
     CarShadow* shadow;                 // 0x20ec
     CarShadowTarget shadowTarget;      // 0x20f0
     BYTE unk20f1[0x1bce4 - 0x20f1];
-    int unk1bce4;                      // 0x1bce4
+    int cubeMap;                       // 0x1bce4
     int shadowMode;                    // 0x1bce8
 };
 

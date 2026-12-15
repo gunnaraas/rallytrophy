@@ -45,7 +45,7 @@ ConfigKey SoundKeys[25] = {
     do { \
         const ConfigVector3& c_ = (src); \
         (dst).low = c_.values[0]; \
-        (dst).unk4 = c_.values[1]; \
+        (dst).rateDivisor = c_.values[1]; \
         (dst).high = c_.values[2]; \
     } while (0)
 
@@ -485,7 +485,7 @@ void Car::UpdateSounds(int dt)
             volumes[i] = volume;
             if (volume) {
                 int rate = layer->sample->rate;
-                layer->source.SetRate((int)((float)rate * rpm / layer->range.unk4));
+                layer->source.SetRate((int)((float)rate * rpm / layer->range.rateDivisor));
             }
             layer->source.SetVolume(volume * DAT_00501438[0] / 100);
         }
@@ -498,7 +498,7 @@ void Car::UpdateSounds(int dt)
             volumes[i] = volume;
             if (volume) {
                 int rate = layer->sample->rate;
-                layer->source.SetRate((int)((float)rate * rpm / layer->range.unk4));
+                layer->source.SetRate((int)((float)rate * rpm / layer->range.rateDivisor));
             }
             layer->source.SetVolume(volume * DAT_00501438[0] / 100);
         }
@@ -676,7 +676,7 @@ void Car::UpdateSurfaceSound()
         d.y = 0;
         if (LengthSquared(d) < 100.0f) {
             d.y = 0;
-            if ((float)fabs(d.x * z->dirX + d.y * z->unk24 + d.z * z->dirZ) < 0.5f) {
+            if ((float)fabs(d.x * z->dirX + d.y * z->dirY + d.z * z->dirZ) < 0.5f) {
                 v->ring[v->ringHead] = z;
                 v->ringHead = (v->ringHead + 1) & 15;
                 for (i = 0; i < 4; i++) {

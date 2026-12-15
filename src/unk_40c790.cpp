@@ -531,13 +531,13 @@ Stage::Stage(int a, int b, int c, int d)
     // Members with constructors are built by the compiler (see stage.h); only the plain fields are set up here.
     texCache.SetDetail(DAT_0050141c > 2 ? 2 : DAT_0050141c);
 
-    unk1364 = c;
-    sounds24d4 = 0; unk24d0 = 0;
+    loadingLabel = c;
+    sounds24d4 = 0; pointCount = 0;
     waterfallLoaded = 0; waterfallTex[0] = 0; waterfallTex[1] = 0; river1Loaded = 0; river1Tex[0] = 0;
     river1Tex[1] = 0; river2Loaded = 0; river2Tex[0] = 0; river2Tex[1] = 0; lakeLoaded = 0;
     owned13a4 = 0; query13c8.unk24 = 0; query13c8.unk28 = 0; unka00 = 0;
     texCache.unk14 = 1;                                // StTexCache + 0x14 (0xe8)
-    unk0 = a;
+    trackNumber = a;
     stageCount = b;
 
     // track directory: data/tracks/track<a>/ (the original pushes the first argument here)
@@ -565,7 +565,7 @@ Stage::Stage(int a, int b, int c, int d)
     SetStart(starts[4], -1.5f, 5.0f, -3.0f);
     SetStart(starts[5], 1.5f, 5.0f, -5.0f);
     SetStart(starts[6], -1.5f, 5.0f, -7.0f);
-    unk9e8 = 0; unka04 = 0; arra08 = 0; unk130c = 0;
+    unk9e8 = 0; checkpointCount = 0; arra08 = 0; sectionCount = 0;
     sky = 0; obj6b0 = 0; sprite9dc = 0; sprite9e0 = 0;
     obj18 = 0; carEnvTex = 0; vec1c.x = 0.0f;
     vec1c.y = 1000.0f;
@@ -594,7 +594,7 @@ Stage::Stage(int a, int b, int c, int d)
     text += "\n";
     line.Assign(text, 0, std::string::npos);
     line += GetText(0x137);
-    ((LoadingLabel*)unk1364)->SetText(line.c_str());
+    ((LoadingLabel*)loadingLabel)->SetText(line.c_str());
 
     // model file names
     StPath stageModel(root);
@@ -694,7 +694,7 @@ Stage::Stage(int a, int b, int c, int d)
             }
         }
         VEC(sceneObjs).PushBack(p);
-        Progress((LoadingLabel*)unk1364, i + 1, (int)mf1.v48.size(), DAT_00508490);
+        Progress((LoadingLabel*)loadingLabel, i + 1, (int)mf1.v48.size(), DAT_00508490);
     }
 
     // model 1 list at +0x38
@@ -705,7 +705,7 @@ Stage::Stage(int a, int b, int c, int d)
         ((StVirt*)VEC(blockObjs)[i])->Prepare(1);
         ((StSceneObj2*)VEC(blockObjs)[i])->Refresh();
         ((SceneNode*)VEC(blockObjs)[i])->id = 1;
-        Progress((LoadingLabel*)unk1364, i + 1, (int)mf1.v38.size(), DAT_00508488);
+        Progress((LoadingLabel*)loadingLabel, i + 1, (int)mf1.v38.size(), DAT_00508488);
     }
 
     // model 1 parts (+0x28): splits, starts, signs, checkpoints, plain objects
@@ -775,12 +775,12 @@ Stage::Stage(int a, int b, int c, int d)
     *(ScenePoint*)&vec164 = *(ScenePoint*)&mf1.bounds[0];
     *(ScenePoint*)&vec170 = *(ScenePoint*)&mf1.bounds[3];
     *(ScenePoint*)&vec188 = *(ScenePoint*)&mf1.bounds[6];
-    unk194 = RoundF((vec170.x - vec164.x) / vec188.x + DAT_004e138c);
-    unk198 = RoundF((vec170.z - vec164.z) / vec188.z + DAT_004e138c);
-    vec170.x = (float)unk194 * vec188.x + vec164.x;
-    vec170.z = (float)unk198 * vec188.z + vec164.z;
+    gridCols = RoundF((vec170.x - vec164.x) / vec188.x + DAT_004e138c);
+    gridRows = RoundF((vec170.z - vec164.z) / vec188.z + DAT_004e138c);
+    vec170.x = (float)gridCols * vec188.x + vec164.x;
+    vec170.z = (float)gridRows * vec188.z + vec164.z;
     *(ScenePoint*)&vec17c = *(ScenePoint*)&vec170 - *(ScenePoint*)&vec164;
-    int cells = unk198 * unk194;
+    int cells = gridRows * gridCols;
     {
         cells19c = new StCell[cells];
     }
@@ -788,10 +788,10 @@ Stage::Stage(int a, int b, int c, int d)
         ScenePoint c(*(ScenePoint*)&vec164);
         c.x = vec188.x * DAT_004e138c + c.x;
         float z = vec188.z * DAT_004e138c + c.z;
-        for (int r = 0; r < unk198; r++) {
+        for (int r = 0; r < gridRows; r++) {
             float x = c.x;
-            for (int cc = 0; cc < unk194; cc++) {
-                StCell* cell = &cells19c[r * unk194 + cc];
+            for (int cc = 0; cc < gridCols; cc++) {
+                StCell* cell = &cells19c[r * gridCols + cc];
                 cell->x = x;
                 cell->y = 0.0f;
                 cell->z = z;
@@ -821,7 +821,7 @@ Stage::Stage(int a, int b, int c, int d)
     for (i = 0; i < (int)mf3.v38.size(); i++) {
         void* t3 = mf3.v38[i]; VEC(colBlocks).PushBack(t3);
         ((StVirt*)VEC(colBlocks)[i])->Prepare(1);
-        Progress((LoadingLabel*)unk1364, i + 1, (int)mf3.v38.size(), DAT_00508480);
+        Progress((LoadingLabel*)loadingLabel, i + 1, (int)mf3.v38.size(), DAT_00508480);
     }
     DEBUG_LOG("Create collision blocks");
     for (n = 0; n < VEC(colBlocks).size(); n++) {
@@ -834,7 +834,7 @@ Stage::Stage(int a, int b, int c, int d)
         cell->colModels.PushBack(m);
         if (o)
             delete (StVirt*)o;
-        Progress((LoadingLabel*)unk1364, (int)(n + 1), VEC(colBlocks).size(), DAT_00508478);
+        Progress((LoadingLabel*)loadingLabel, (int)(n + 1), VEC(colBlocks).size(), DAT_00508478);
     }
     DEBUG_LOG("Create collision objects");
     for (i = 0; i < (int)mf3.v28.size(); i++) {
@@ -861,7 +861,7 @@ Stage::Stage(int a, int b, int c, int d)
         }
         if (p)
             delete (StVirt*)p;
-        Progress((LoadingLabel*)unk1364, i + 1, (int)mf3.v28.size(), DAT_00508470);
+        Progress((LoadingLabel*)loadingLabel, i + 1, (int)mf3.v28.size(), DAT_00508470);
     }
 
     DEBUG_LOG("Load resetpoints");

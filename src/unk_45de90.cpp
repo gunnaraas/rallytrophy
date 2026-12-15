@@ -167,13 +167,13 @@ void Car::UpdateLights()
             rec->light->Show();
         }
     }
-    bool braking = v->unk133c > 0.0f;
-    bool reversing = v->unkf8c == -1;
-    if (v->unk1be90) {
+    bool braking = v->brakeInput > 0.0f;
+    bool reversing = v->gear == -1;
+    if (v->sprite1be90) {
         if (braking) {
-            *v->unk1be90 = v->unk1be98;
+            *v->sprite1be90 = v->brakingValue;
         } else {
-            *v->unk1be90 = v->unk1be94;
+            *v->sprite1be90 = v->idleValue;
         }
     }
     for (i = 0; i < 2; i++) {

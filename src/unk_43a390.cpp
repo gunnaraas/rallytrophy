@@ -243,7 +243,7 @@ int Screen1378::Frame()
             player->Lock();
             int cls = Z6_DATA->table[Z6_DATA->index].value;
             int unk = Z6_DATA->unk5c10;
-            player->unk2c = cls + 1;
+            player->carModel = cls + 1;
             player->unk24 = unk;
             player->SetName(DAT_00501338[0]);
             player->unk20 = DAT_005013ec[0];
@@ -558,7 +558,7 @@ void Screen1378::Slot3(int noPresent)
                 out->state = st;
                 out->ping = net->GetLatency(p);
                 if (st == 2) {
-                    out->unk28 = p->unk2c;
+                    out->unk28 = p->carModel;
                 }
             }
             net->Unlock();

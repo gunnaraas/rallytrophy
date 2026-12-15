@@ -237,14 +237,14 @@ void SaveGame::SaveSlot(int slot)
             strcpy(rec.name, p->name);
             rec.id = p->unk20;
             rec.unk28 = p->unk24;
-            rec.flags = p->unk2c;
+            rec.flags = p->carModel;
             for (int j = 0; j < 10; j++) {
-                rec.results[j] = p->unk1a28[j];
+                rec.results[j] = p->results[j];
             }
-            rec.resultCount = p->unk1a50;
+            rec.resultCount = p->resultCount;
             rec.unk5c = p->unk1a54;
-            rec.place = p->unk1a5c;
-            rec.rank = p->unk1a60;
+            rec.place = p->place;
+            rec.rank = p->rank;
             rec.startSlot = p->startSlot;
             rec.unk6c = p->unk1a68;
             rec.unk70 = p->unk1a64;
@@ -257,14 +257,14 @@ void SaveGame::SaveSlot(int slot)
             strcpy(rec.name, p->name);
             rec.id = p->unk20;
             rec.unk28 = p->unk24;
-            rec.flags = p->unk2c;
+            rec.flags = p->carModel;
             for (int j = 0; j < 10; j++) {
-                rec.results[j] = p->unk1a28[j];
+                rec.results[j] = p->results[j];
             }
-            rec.resultCount = p->unk1a50;
+            rec.resultCount = p->resultCount;
             rec.unk5c = p->unk1a54;
-            rec.place = p->unk1a5c;
-            rec.rank = p->unk1a60;
+            rec.place = p->place;
+            rec.rank = p->rank;
             rec.startSlot = p->startSlot;
             rec.unk6c = p->unk1a68;
             rec.unk70 = p->unk1a64;
@@ -340,15 +340,15 @@ fail:
             strcpy(DAT_00501338[i], rec.name);
             DAT_005013ec[i] = rec.id;
             p->unk24 = rec.unk28;
-            p->unk2c = rec.flags;
+            p->carModel = rec.flags;
             for (int k = 0; k < 10; k++) {
                 int t = rec.results[k];
-                p->unk1a28[k] = t;
+                p->results[k] = t;
             }
-            p->unk1a50 = rec.resultCount;
+            p->resultCount = rec.resultCount;
             p->unk1a54 = rec.unk5c;
-            p->unk1a5c = rec.place;
-            p->unk1a60 = rec.rank;
+            p->place = rec.place;
+            p->rank = rec.rank;
             p->startSlot = rec.startSlot;
             p->unk1a68 = rec.unk6c;
             p->unk1a64 = rec.unk70;
@@ -360,15 +360,15 @@ fail:
             p->SetName(rec.name);
             p->unk20 = rec.id;
             p->unk24 = rec.unk28;
-            p->unk2c = rec.flags;
+            p->carModel = rec.flags;
             for (int k = 0; k < 10; k++) {
                 int t = rec.results[k];
-                p->unk1a28[k] = t;
+                p->results[k] = t;
             }
-            p->unk1a50 = rec.resultCount;
+            p->resultCount = rec.resultCount;
             p->unk1a54 = rec.unk5c;
-            p->unk1a5c = rec.place;
-            p->unk1a60 = rec.rank;
+            p->place = rec.place;
+            p->rank = rec.rank;
             p->startSlot = rec.startSlot;
             p->unk1a68 = rec.unk6c;
             p->unk1a64 = rec.unk70;
@@ -390,18 +390,18 @@ fail:
             strcpy(DAT_00501338[i], rec.name);
             DAT_005013ec[i] = rec.id;
             p->unk24 = rec.unk28;
-            p->unk2c = rec.flags;
+            p->carModel = rec.flags;
             if (n == 1 && !(rec.flags & 1)) {
                 DAT_00501460 = 1;
             }
             for (int k = 0; k < 10; k++) {
                 int t = rec.results[k];
-                p->unk1a28[k] = t;
+                p->results[k] = t;
             }
-            p->unk1a50 = rec.resultCount;
+            p->resultCount = rec.resultCount;
             p->unk1a54 = rec.unk5c;
-            p->unk1a5c = rec.place;
-            p->unk1a60 = rec.rank;
+            p->place = rec.place;
+            p->rank = rec.rank;
             p->startSlot = rec.startSlot;
             p->unk1a68 = rec.unk6c;
             p->unk1a64 = rec.unk70;
@@ -431,15 +431,15 @@ fail:
             p->SetName(rec.name);
             p->unk20 = rec.id;
             p->unk24 = rec.unk28;
-            p->unk2c = rec.flags;
+            p->carModel = rec.flags;
             for (int k = 0; k < 10; k++) {
                 int t = rec.results[k];
-                p->unk1a28[k] = t;
+                p->results[k] = t;
             }
-            p->unk1a50 = rec.resultCount;
+            p->resultCount = rec.resultCount;
             p->unk1a54 = rec.unk5c;
-            p->unk1a5c = rec.place;
-            p->unk1a60 = rec.rank;
+            p->place = rec.place;
+            p->rank = rec.rank;
             p->startSlot = rec.startSlot;
             p->unk1a68 = rec.unk6c;
             p->unk1a64 = rec.unk70;
@@ -515,7 +515,7 @@ int SlotStore::LoadRelay()
     DAT_005013ec[0] = kind;
     int u8 = save->body.unk8c;
     player->unk24 = u8;
-    player->unk2c = save->body.flags & 0xff;
+    player->carModel = save->body.flags & 0xff;
     player->CreateCar();
     race->AddPlayer(player);
     if (!(save->body.flags & 1)) {
@@ -551,15 +551,15 @@ int SlotStore::LoadRelay()
         car->RestoreSnapshot(2);
         memcpy(&tmp, in, sizeof(FB3_Stats));
         in += sizeof(FB3_Stats);
-        for (int k = 0; k < 10; k++) { int t = tmp.v[k]; player->unk1a28[k] = t; } // the temp keeps VC6 from turning the loop into rep movs
+        for (int k = 0; k < 10; k++) { int t = tmp.v[k]; player->results[k] = t; } // the temp keeps VC6 from turning the loop into rep movs
         int used = save->body.stage - 1;
-        player->unk1a50 = used;
+        player->resultCount = used;
         for (int i = 0; i < 0x13; i++) {
             Player* ai = new Player(PLAYER_AI, i + 1);
             memcpy(&tmp, in, sizeof(FB3_Stats));
             in += sizeof(FB3_Stats);
-            memcpy(ai->unk1a28, &tmp, sizeof(FB3_Stats));
-            ai->unk1a50 = used;
+            memcpy(ai->results, &tmp, sizeof(FB3_Stats));
+            ai->resultCount = used;
             race->AddPlayer(ai);
         }
     }
@@ -629,7 +629,7 @@ void SlotStore::SaveRelay(char level, char advance)
     }
     for (int i = 0; i < (int)race->m_players.size(); i++) {
         Player* p = race->m_players[i];
-        for (int k = 0; k < 10; k++) tmp.v[k] = p->unk1a28[k];
+        for (int k = 0; k < 10; k++) tmp.v[k] = p->results[k];
         memcpy(out, &tmp, sizeof(FB3_Stats));
         out += sizeof(FB3_Stats);
     }
@@ -657,7 +657,7 @@ void SlotStore::SaveStats()
     step += index;
     FB3_Career* career = (FB3_Career*)this;
     career->stageTime[step] = FB3_PassFloat(player->unk1a20);
-    memcpy(&career->splits[step], &player->unk1884[1], sizeof(FB3_Splits));
+    memcpy(&career->splits[step], &player->splitTimes[1], sizeof(FB3_Splits));
 }
 
 // original: FUN_0044e6a0 (never reads this)
@@ -711,8 +711,8 @@ void SaveGame::FillHeader()
     value = position[1] + 1;
     pad2c = DAT_0050132c;
     Player* local = race->m_localPlayer;
-    count1 = local->unk1a5c;
-    count2 = local->unk1a60;
+    count1 = local->place;
+    count2 = local->rank;
     strcpy(text, local->name);
     remaining = FB1_Count(race->m_players) - FB1_Count(race->m_localPlayers);
     DAT_0059b2f8(&when);

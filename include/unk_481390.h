@@ -94,19 +94,19 @@ public:
     int unk0;
     std::vector<Player*> listeners;    // 0x04
     Player* player;                    // 0x14
-    float unk18;                       // 0x18: signed distance to the left edge (FUN_0049c130)
-    float unk1c;                       // 0x1c: signed distance to the right edge
+    float leftEdgeDist;                // 0x18: signed distance to the left edge (FUN_0049c130)
+    float rightEdgeDist;               // 0x1c: signed distance to the right edge
     float unk20;                       // 0x20
     float unk24;                       // 0x24: node-interpolated value
-    float unk28;                       // 0x28
+    float segmentPos;                  // 0x28
     float unk2c;                       // 0x2c: position along the current segment (0..1)
     float unk30;                       // 0x30
-    float unk34;                       // 0x34: steering offset
+    float steerOffset;                 // 0x34: steering offset
     BYTE unk38[0x3c - 0x38];
     Vec3Slot unk3c, unk48, unk54, unk60, unk6c; // 0x3c..0x78
     float unk78;                       // 0x78
-    float unk7c;                       // 0x7c: interpolated offset (FUN_0049c130)
-    float unk80;                       // 0x80: interpolated path width
+    float pathOffset;                  // 0x7c: interpolated offset (FUN_0049c130)
+    float pathWidth;                   // 0x80: interpolated path width
     int unk84;                         // 0x84
     float unk88;                       // 0x88: -1000.0 after a reset
     BYTE unk8c[0x90 - 0x8c];
@@ -127,19 +127,19 @@ public:
     BYTE unkf8[0xfc - 0xf8];
     int unkfc;                         // 0xfc
     int unk100;                        // 0x100
-    int unk104;                        // 0x104: opponent index of the scan
+    int scanIndex;                     // 0x104: opponent index of the scan
     int unk108;                        // 0x108: counter
     int unk10c;                        // 0x10c
     float unk110;                      // 0x110
     int unk114;                        // 0x114
-    float unk118;                      // 0x118: dt of the last update
+    float lastDt;                      // 0x118: dt of the last update
     float unk11c;                      // 0x11c
     float unk120;                      // 0x120
     float unk124, unk128, unk12c, unk130; // 0x124: steering wander
     Vec3Slot unk134, unk140, unk14c;   // 0x134, 0x140, 0x14c
-    int unk158;                        // 0x158: stuck state 1..4 (FUN_0049f560)
-    float unk15c;                      // 0x15c: time in the stuck state (ms)
-    float unk160;                      // 0x160: stuck cooldown (ms)
+    int stuckState;                    // 0x158: stuck state 1..4 (FUN_0049f560)
+    float stuckTime;                   // 0x15c: time in the stuck state (ms)
+    float stuckCooldown;               // 0x160: stuck cooldown (ms)
     int unk164;                        // 0x164
     int unk168;                        // 0x168
     int unk16c;                        // 0x16c
@@ -147,11 +147,11 @@ public:
     int unk174;                        // 0x174
     int unk178;                        // 0x178
     int unk17c;                        // 0x17c
-    void* unk180;                      // 0x180: current AiSegment
+    void* curSegment;                  // 0x180: current AiSegment
     float tuning[6];                   // 0x184: BrakingEnd, BrakingHardness, BrakingStart, OversteeringStrength, SlowDownHardness, SlowDownStart
     float skill[3];                    // 0x19c: set by SetSkill
     Obstacle obstacles[5];             // 0x1a8
-    int unk554;                        // 0x554
+    int obstacleCount;                 // 0x554
     int unk558;                        // 0x558
     BYTE unk55c[0x560 - 0x55c];
     int unk560;                        // 0x560
@@ -230,15 +230,15 @@ public:
         };
     };
     BYTE unk14[0x18 - 0x14];
-    float unk18;                       // 0x18: steering range (FUN_0049d510)
-    float unk1c;                       // 0x1c
+    float steerRange;                  // 0x18: steering range (FUN_0049d510)
+    float steerRange2;                 // 0x1c
     BYTE unk20[0x24 - 0x20];
     class CarBody* body;              // 0x24
     BYTE unk28[0x2c0 - 0x28];
     struct CarWheel wheels[4];         // 0x2c0 (stride 0x330)
-    float unkf80;                      // 0xf80
+    float handbrake;                   // 0xf80
     BYTE unkf84[0xff4 - 0xf84];
-    int unkff4;                        // 0xff4: viewport values copied to DAT_00508d94..
+    int viewOffset;                    // 0xff4: viewport values copied to DAT_00508d94..
     int unkff8;                        // 0xff8
     int unkffc;                        // 0xffc
     int unk1000;                       // 0x1000
@@ -246,12 +246,12 @@ public:
     int unk1008;                       // 0x1008
     BYTE unk100c[0x1334 - 0x100c];     // 0x100c: passed to ViewManager::FUN_00458150
     int skipInput;                     // 0x1334
-    float unk1338;                     // 0x1338
+    float throttle;                    // 0x1338
     BYTE unk133c[0x1340 - 0x133c];
-    float unk1340;                     // 0x1340
+    float clutch;                      // 0x1340
     BYTE unk1344[0x134c - 0x1344];
-    int unk134c;                       // 0x134c
-    BYTE unk1350;                      // 0x1350
+    int steer;                         // 0x134c
+    BYTE steerSet;                     // 0x1350
     BYTE unk1351[0x142c - 0x1351];
     int unk142c;                       // 0x142c
     BYTE unk1430[0x14f8 - 0x1430];
@@ -262,17 +262,17 @@ public:
     BYTE unk1e54[0x1becc - 0x1e54];
     Player* player;                    // 0x1becc
     BYTE unk1bed0[0x1bef4 - 0x1bed0];
-    int unk1bef4;                      // 0x1bef4
+    int replayEndTime;                 // 0x1bef4
     BYTE unk1bef8[0x1c907 - 0x1bef8];
-    BYTE unk1c907;                     // 0x1c907: set when the car has left the stage/finished (read by the session loop)
-    int unk1c908;                      // 0x1c908: message id shown to the player
-    int unk1c90c;                      // 0x1c90c: race time of that message
+    BYTE finished;                     // 0x1c907: set when the car has left the stage/finished (read by the session loop)
+    int messageId;                     // 0x1c908: message id shown to the player
+    int messageTime;                   // 0x1c90c: race time of that message
     BYTE unk1c910[0x1f120 - 0x1c910];
-    int unk1f120;                      // 0x1f120
+    int checkpoint;                    // 0x1f120
     BYTE unk1f124[0x1f138 - 0x1f124];
     int unk1f138;                      // 0x1f138
     int unk1f13c;
-    float unk1f140;                    // 0x1f140: distance driven
+    float distanceDriven;              // 0x1f140: distance driven
     BYTE unk1f144[0x1f30c - 0x1f144];  // object size 0x1f30c
 
     // Work group W1 (F1 sounds, unk_4666a0.cpp); the fields are read through CarSoundView.
@@ -440,7 +440,7 @@ public:
     void RenderSky(class RaceDeviceSlots* device, class ViewManager* view); // 0x411350
     void UpdateWeather(class RaceDeviceSlots* device, class ViewManager* view, class DrawContext* context, float dt); // 0x411460
     void UpdateSky(class RaceDeviceSlots* device, class ViewManager* view, class DrawContext* context, float dt); // 0x411490
-    int unk0;
+    int trackNumber;                   // 0x00
     int stageCount;                    // 0x04
     BYTE unk08[0x1a4 - 0x08];
     int unk1a4;                        // 0x1a4: copied to the draw context (+0x184) when DAT_00501434
@@ -453,15 +453,15 @@ public:
     int unk1c8;
     int unk1cc;
     BYTE unk1d0[0xa04 - 0x1d0];
-    int unka04;                        // 0xa04
+    int checkpointCount;                        // 0xa04
     BYTE unka08[0x130c - 0xa08];
-    int unk130c;                       // 0x130c: splits per section
+    int sectionCount;                       // 0x130c: splits per section
     StartPosition starts[8];           // 0x1310
     BYTE unk1370[0x24d8 - 0x1370];
     float unk24d8[2];                  // 0x24d8: speech thresholds (seconds? scaled by 1000 against the split time)
     BYTE unk24e0[0x24e4 - 0x24e0];
-    int unk24e4[10];                   // 0x24e4
-    int unk250c[10];                   // 0x250c
+    int aiBaseTimes[10];                   // 0x24e4
+    int aiTimeSpread[10];                   // 0x250c
 };
 #endif
 
@@ -885,18 +885,18 @@ public:
     int count;                         // 0x00
     int time;                          // 0x04: latest time (Reset: -5000)
     PlayerSample received[32];               // 0x08
-    int unkb88;                        // 0xb88: time of the last position fix applied
-    CarSetup unkb8c;                   // 0xb8c: that fix (value[0] = time)
-    int unkba0;                        // 0xba0: samples in pending
+    int lastFixTime;                   // 0xb88: time of the last position fix applied
+    CarSetup lastFix;                  // 0xb8c: that fix (value[0] = time)
+    int pendingCount;                  // 0xba0: samples in pending
     PlayerSample pending[32];                // 0xba4
-    CarSetup unk1724;                  // 0x1724: newest position fix received (value[0] = time)
-    int unk1738;                       // 0x1738: time of the sample interpolated towards
-    int unk173c;                       // 0x173c: time of the sample interpolated from
+    CarSetup newestFix;                // 0x1724: newest position fix received (value[0] = time)
+    int timeTo;                        // 0x1738: time of the sample interpolated towards
+    int timeFrom;                      // 0x173c: time of the sample interpolated from
     struct {
         float slope;
         float offset;
     } line[5];                         // 0x1740: slope (per ms) and offset of each interpolated field
-    BYTE unk1768;                      // 0x1768: interpolating (1) or extrapolating (0)
+    BYTE interpolating;                // 0x1768: interpolating (1) or extrapolating (0)
 };
 
 // 0x491c10 (cdecl): derive the interpolation slopes between two samples.
@@ -938,12 +938,12 @@ public:
     int unk20;                         // 0x20
     int unk24;                         // 0x24
     Car* car;                          // 0x28
-    int unk2c;                         // 0x2c
+    int carModel;                      // 0x2c
     int unk30;                         // 0x30
-    int unk34;                         // 0x34: is the session host
+    int isHost;                        // 0x34: is the session host
     int local;                         // 0x38
     DWORD id;                          // 0x3c: DPNID
-    int unk40;                         // 0x40: round state: 3 = not racing, 2 = finished
+    int roundState;                    // 0x40: round state: 3 = not racing, 2 = finished
     int flagTime;                      // 0x44: m_time when flagged
     int flagged;                       // 0x48
     int unk4c;                         // 0x4c
@@ -966,35 +966,35 @@ public:
     int unk1810;                       // 0x1810
     int unk1814;                       // 0x1814
     int unk1818;                       // 0x1818
-    int unk181c;                       // 0x181c: clock offset to the host
-    int unk1820;                       // 0x1820: clock offset reported by the player
+    int hostClockOffset;               // 0x181c: clock offset to the host
+    int reportedClockOffset;           // 0x1820: clock offset reported by the player
     int active;                        // 0x1824
     int unk1828;                       // 0x1828
     int unk182c;                       // 0x182c: 3 = chat line pending, 15 = kicked?
     int unk1830;                       // 0x1830
     int unk1834;                       // 0x1834
     BYTE unk1838;
-    char unk1839[0x4f - 6];            // 0x1839: chat text
+    char chatText[0x4f - 6];           // 0x1839: chat text
     BYTE unk1882[0x1884 - 0x1882];
-    int unk1884[(0x1a14 - 0x1884) / 4]; // 0x1884
-    int unk1a14;                       // 0x1a14: best lap time (0 = none)
-    int unk1a18;                       // 0x1a18: splits passed
-    int unk1a1c;                       // 0x1a1c
+    int splitTimes[(0x1a14 - 0x1884) / 4]; // 0x1884
+    int bestLapTime;                   // 0x1a14: best lap time (0 = none)
+    int splitsPassed;                  // 0x1a18: splits passed
+    int laps;                          // 0x1a1c
     float unk1a20;                     // 0x1a20
     int stageTimes;                    // 0x1a24: stage results, indexed by unk1a50
-    int unk1a28[10];                   // 0x1a28
-    int unk1a50;                       // 0x1a50: entries used in unk1a28
+    int results[10];                   // 0x1a28
+    int resultCount;                   // 0x1a50: entries used in unk1a28
     int unk1a54;                       // 0x1a54
     int unk1a58;                       // 0x1a58: place (1-based) in the sorted standings
-    int unk1a5c;                       // 0x1a5c: place (1-based) in the sorted standings
-    int unk1a60;                       // 0x1a60: championship rank
+    int place;                         // 0x1a5c: place (1-based) in the sorted standings
+    int rank;                          // 0x1a60: championship rank
     int unk1a64;                       // 0x1a64
     int unk1a68;                       // 0x1a68
     int startSlot;                     // 0x1a6c: index into Stage::starts
-    int unk1a70;                       // 0x1a70
-    int unk1a74;                       // 0x1a74
+    int assignedStartSlot;             // 0x1a70
+    int startSlotAssigned;             // 0x1a74
     BYTE unk1a78[0x1a7c - 0x1a78];     // 0x1a78
-    int unk1a7c;                       // 0x1a7c: -1 after a restart
+    int segmentIndex;                  // 0x1a7c: -1 after a restart
     class AIDriver* ai;             // 0x1a80: AI driver (computer players)
     float* aiTable;                    // 0x1a84: 50 floats of AI skill data (object size 0x1a88)
 };
@@ -1194,14 +1194,14 @@ public:
     DWORD m_caretTime;                 // 0x790: timeGetTime of the last caret toggle
     Player* m_ghost;                   // 0x794: replay ghost
     int m_ghostVisible;                // 0x798: ghost faded in this frame
-    int unk79c;                        // 0x79c: results are final (all players finished)
+    int resultsFinal;                  // 0x79c: results are final (all players finished)
     int m_splitDelta;                  // 0x7a0: last split difference to the best other player
     int m_splitTime;                   // 0x7a4: m_time of that split
     int unk7a8;                        // 0x7a8
     int unk7ac;                        // 0x7ac
     RaceEntry m_entries[6];            // 0x7b0
-    int unk828;                        // 0x828
-    int unk82c;                        // 0x82c: entries at 0x7b0
+    int standingsSplit;                // 0x828
+    int entryCount;                    // 0x82c: entries at 0x7b0
     int showStandings;                 // 0x830: standings box is drawn
     std::vector<UIRect*> m_ui;         // 0x834: 7 HUD rectangles
 
@@ -1449,7 +1449,7 @@ public:
     void DrawPingIcons();
     void DrawMessages();               // 0x483f60
 
-    volatile int unk844;               // 0x844: host's state; written by OnMessage on the DirectPlay thread
+    volatile int hostState;            // 0x844: host's state; written by OnMessage on the DirectPlay thread
     int unk848;                        // 0x848
     int m_host;                        // 0x84c
     int unk850;                        // 0x850
@@ -1458,21 +1458,21 @@ public:
     volatile int unk85c;               // 0x85c; fakematch: volatile, SetHost loads DAT_0056b0b8 after this store
     volatile int unk860;               // 0x860; fakematch: volatile, AddPlayer stores it before the m_host load
     int unk864;                        // 0x864
-    int unk868;                        // 0x868
-    int unk86c;                        // 0x86c
-    int unk870;                        // 0x870
-    int unk874;                        // 0x874
-    DWORD unk878;                      // 0x878
-    int unk87c;                        // 0x87c
-    int unk880;                        // 0x880
+    int lastStateSend;                 // 0x868
+    int lastExtendedSend;              // 0x86c
+    int syncAdjust;                    // 0x870
+    int lastClockSend;                 // 0x874
+    DWORD startStamp;                  // 0x878
+    int startPending;                  // 0x87c
+    int lastSentStage;                 // 0x880
     Player* m_hostPlayer;              // 0x884
     CRITICAL_SECTION m_lock;           // 0x888
     PlayerVector m_removed;            // 0x8a0
     std::vector<int> unk8b0;           // 0x8b0
-    IntVector unk8c0;                  // 0x8c0
-    int unk8d0;                        // 0x8d0
-    int unk8d4;                        // 0x8d4
-    int unk8d8[8];                     // 0x8d8
+    IntVector removeQueue;             // 0x8c0
+    int frameDeltaCount;               // 0x8d0
+    int frameDeltaPos;                 // 0x8d4
+    int frameDeltas[8];                // 0x8d8
     Sprite* m_pingSprite;              // 0x8f8: data/menu/pingindicators.tga
     NetMessage m_messages[4];          // 0x8fc
     int m_nextMessage;                 // 0xb1c
@@ -1798,9 +1798,9 @@ public:
     BYTE unkc[0x1c - 0xc];
     int unk1c;                         // 0x1c: 200
     int index;                         // 0x20
-    float unk24;                       // 0x24: 4.25
+    float width;                       // 0x24: 4.25
     float unk28;                       // 0x28
-    float unk2c;                       // 0x2c
+    float offset;                      // 0x2c
 };
 class AiSegment {                      // 0x98 bytes
 public:
@@ -1815,9 +1815,9 @@ public:
     BYTE unk18[4];
     int index;                         // 0x1c
     BYTE unk20[8];
-    Vec3Slot unk28[2];                 // 0x28, 0x34
-    float unk40;                       // 0x40
-    float unk44;                       // 0x44
+    Vec3Slot control[2];               // 0x28, 0x34
+    float offsetControl0;              // 0x40
+    float offsetControl1;              // 0x44
     Vec2 unk48[2];                     // 0x48
     Vec2 unk58[2];                     // 0x58
     Vec3Slot unk68[4];                 // 0x68..0x98

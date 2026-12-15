@@ -108,8 +108,8 @@ struct CarDamageView {
     BYTE unk1be90[0x1be9c - 0x1be90];
     DmgSprite* glow[8];                // 0x1be9c
     BYTE unk1bebc[0x1c730 - 0x1bebc];
-    int unk1c730;                      // 0x1c730
-    int unk1c734;                      // 0x1c734
+    int hitA;                      // 0x1c730
+    int hitB;                      // 0x1c734
     int noFrontLight;                  // 0x1c738
     float wheelDamage[4];              // 0x1c73c
     float zone0;                       // 0x1c74c

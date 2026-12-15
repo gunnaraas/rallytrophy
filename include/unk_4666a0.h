@@ -53,7 +53,7 @@ struct RawVec3 {
 // A range-fade record (0xc bytes): full volume between low and high.
 struct SoundRange {
     float low;
-    float unk4;                        // the rate divisor of the layer (pitch = rate * rpm / unk4)
+    float rateDivisor;                        // the rate divisor of the layer (pitch = rate * rpm / unk4)
     float high;
 };
 
@@ -103,10 +103,10 @@ struct SurfaceZone {
     signed char sound[4];              // 0x00: sample ids, -1 = none
     int done[4];                       // 0x04: the id has been queued (0 = still to flush)
     float x0;                          // 0x14
-    float unk18;                       // 0x18
+    float y0;                       // 0x18
     float z0;                          // 0x1c
     float dirX;                        // 0x20
-    float unk24;                       // 0x24
+    float dirY;                       // 0x24
     float dirZ;                        // 0x28
 };
 

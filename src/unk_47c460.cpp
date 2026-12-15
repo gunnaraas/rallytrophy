@@ -451,7 +451,7 @@ Particle* CarParticles::SpawnCoreA(float rate)
     Particle* p = DAT_0056ae90.head;
     DAT_0056ae90.head = p->next;
     Vec3 local = *(Vec3*)&PCAR->position;
-    float h = PCAR->unk264;
+    float h = PCAR->radius;
     local.y -= h;
     local.x += 0.05f - (rand() & 0xff) * 0.000390625f;
     const float* trans = &PBODY->pos.x;
@@ -754,7 +754,7 @@ Particle* CarParticles::SpawnCoreC(float rate)
     Particle* nx = p->next;
     DAT_0056ae90.head = nx;
     Vec3 local = *(Vec3*)&PCAR->position;
-    float h = PCAR->unk264;
+    float h = PCAR->radius;
     local.y -= h;
     local.x += 0.05f - (rand() & 0xff) * 0.000390625f;
     const float* trans = &PBODY->pos.x;

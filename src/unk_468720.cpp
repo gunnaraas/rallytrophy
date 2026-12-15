@@ -35,12 +35,12 @@ void Car::DetectStuck(float dt)
     }
     if (ground > 0) {
         v->stuckState = 4;
-    } else if (touching == 0 && v->unk142c == 0) {
+    } else if (touching == 0 && v->airborne == 0) {
         v->stuckState = 1;
     } else {
         Vec3* vel = &v->body->velocity;
         if (vel->x * vel->x + vel->y * vel->y + vel->z * vel->z < 1.0f) {
-            if (v->unk142c && lt15 < 4) {
+            if (v->airborne && lt15 < 4) {
                 v->stuckState = 2;
             } else if (lt5 < 4) {
                 v->stuckState = 3;
@@ -82,7 +82,7 @@ void Car::RespawnAtCheckpoint(int mode)
     PlaceAt((StartPosition*)&cp->position, cp);
     if (v->view)
         v->view->PlaceCamera();
-    v->unk1f2bc++;
+    v->respawnCount++;
 }
 
 // FUNCTION: RALLYTROPHY 0x468980
@@ -117,7 +117,7 @@ void Car::UpdateCheckpoints(int ms)
                         float oldMax = v->player->maxSpeed;
                         if (speed > oldMax)
                             v->player->maxSpeed = speed;
-                        int t = ms + v->unk1f148;
+                        int t = ms + v->clock;
                         t -= t % 10;
                         if (v->passed > v->player->last) {
                             if (v->passed % sections == 0) {
@@ -161,7 +161,7 @@ void Car::DisableTyreTracks()
 {
     RaceCar* v = (RaceCar*)this;
     v->tracks = 0;
-    v->unk1f114 = 0;
+    v->contactCount = 0;
 }
 
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.

@@ -476,17 +476,17 @@ public:
     RawVec3 wiper1Pivot;                  // 0x131c
     RawVec3 wiper2Pivot;                  // 0x1328
     int skipInput;                        // 0x1334
-    float unk1338;                     // 0x1338: cleared by ResetControls
-    int unk133c;                       // 0x133c: cleared by ResetControls
-    float unk1340;                     // 0x1340: cleared by ResetControls
-    int unk1344;                       // 0x1344: cleared by ResetControls
+    float throttle;                    // 0x1338: cleared by ResetControls
+    int brake;                         // 0x133c: cleared by ResetControls
+    float handbrake;                   // 0x1340: cleared by ResetControls
+    int steerDigital;                  // 0x1344: cleared by ResetControls
     BYTE unk1348[0x134c - 0x1348];
-    int unk134c;                       // 0x134c: cleared by ResetControls
-    BYTE unk1350;                      // 0x1350: cleared by the constructor
+    int steerAnalog;                   // 0x134c: cleared by ResetControls
+    BYTE analog;                       // 0x1350: cleared by the constructor
     BYTE unk1351[0x1354 - 0x1351];
-    int unk1354[8];                    // 0x1354: cleared by Reset
-    int unk1374;                       // 0x1374: cleared by Reset
-    int unk1378;                       // 0x1378: cleared by Reset
+    int steerHist[8];                  // 0x1354: cleared by Reset
+    int steerIndex;                    // 0x1374: cleared by Reset
+    int steerCount;                    // 0x1378: cleared by Reset
     BYTE unk137c[0x1384 - 0x137c];
     Vec3 ctrl0;                        // 0x1384: states 0x07..0x12 (twelve separate Vec3 members)
     Vec3 ctrl1;                        // 0x1390
@@ -515,13 +515,13 @@ public:
     int wheelSurface[4];               // 0x1e44
     Vec3 hitPoint[4];                  // 0x1e54: state 0x1b
     Vec3 hitDepth[4];                  // 0x1e84: state 0x1c
-    int unk1eb4;                       // 0x1eb4: set to 1 by the constructor
+    int cockpit;                       // 0x1eb4: set to 1 by the constructor
     int damaged;                       // 0x1eb8
     int model;                         // 0x1ebc: arg c
     int slot;                          // 0x1ec0: arg f
     int tractionMask;                  // 0x1ec4: bit1 front traction wheels, bit0 rear
-    int unk1ec8;                       // 0x1ec8
-    int unk1ecc;                       // 0x1ecc
+    int metersKmh;                     // 0x1ec8
+    int metersMph;                     // 0x1ecc
     EmptyBlock<8> dashPos;             // 0x1ed0: state 0x1d (dashboard position x, y)
     BYTE unk1ed8[0x1f18 - 0x1ed8];
     PolyObject* shadow;                // 0x1f18: ShadowCaster (new 0x178, ctor 0x4ba5a0)
@@ -536,7 +536,7 @@ public:
     ModelObject* obj1ff0;              // 0x1ff0
     ModelObject* wipers;               // 0x1ff4
     OwnedSet* set1ff8;                 // 0x1ff8
-    int unk1ffc;                       // 0x1ffc
+    int rainy;                         // 0x1ffc
     BYTE unk2000[0x2004 - 0x2000];
     ModelObject* obj2004;              // 0x2004
     ModelObject* obj2008;              // 0x2008
@@ -551,16 +551,16 @@ public:
     ModelObject* obj202c;              // 0x202c
     Vec3 vec2030;                      // 0x2030: state 0x22
     Vec3 vec203c;                      // 0x203c: state 0x23
-    int unk2048;                       // 0x2048
+    int driver;                        // 0x2048
     ModelObject* steeringLo;           // 0x204c
     ModelObject* steeringHi;           // 0x2050
     ModelObject* indicatorSpeed;       // 0x2054
     ModelObject* indicatorRpm;         // 0x2058
     Vec3 vec205c;                      // 0x205c: state 0x24
     Vec3 vec2068;                      // 0x2068: state 0x25
-    int unk2074;                       // 0x2074
-    int unk2078;                       // 0x2078
-    int unk207c;                       // 0x207c
+    int colourA;                       // 0x2074
+    int colourB;                       // 0x2078
+    int colourC;                       // 0x207c
     OwnedSet* set2080;                 // 0x2080
     OwnedSet* set2084;                 // 0x2084
     OwnedSet* set2088;                 // 0x2088
@@ -568,7 +568,7 @@ public:
     OwnedSet* set2090;                 // 0x2090
     OwnedSet* set2094;                 // 0x2094
     BYTE unk2098[0x20a8 - 0x2098];
-    int unk20a8;                       // 0x20a8
+    int noise;                         // 0x20a8
     Vec3 vec20ac;                      // 0x20ac: states 0x26..0x2a
     Vec3 vec20b8;                      // 0x20b8
     Vec3 vec20c4;                      // 0x20c4
@@ -585,7 +585,7 @@ public:
     BYTE exhaustTail[0x160 - 0x12c];
     SkidMarks skid[4];                 // 0x2748: state 0x31, stride 0x6558
     BYTE unk1bca8[0x1bcac - 0x1bca8];
-    int unk1bcac[4];                   // 0x1bcac: cleared by Reset
+    int mix[4];                        // 0x1bcac: cleared by Reset
     EmptyInts8 unk1bcbc;            // 0x1bcbc: state 0x32 (overlaps the mix floats written by Reset)
     std::vector<MaterialSprite*> vec1bcc4; // 0x1bcc4: state 0x33 (vector of part pointers)
     std::vector<MaterialSprite*> vec1bcd4; // 0x1bcd4: state 0x34 (vector of objects, SetVectorValue)
@@ -604,8 +604,8 @@ public:
     LightRec lightBrake[2];            // 0x1be20: state 0x38
     LightRec lightReverse[2];          // 0x1be58: state 0x39
     Sprite* sprite1be90;               // 0x1be90 (deleted with ~Sprite + operator delete)
-    int unk1be94;                      // 0x1be94
-    int unk1be98;                      // 0x1be98
+    int lightsLit;                     // 0x1be94
+    int lightsBraking;                 // 0x1be98
     ModelObject* glow[8];              // 0x1be9c: virtual-deleted
     void* flareTex[4];                 // 0x1bebc: front, rear, brake, reverse flare textures (LoadTextures)
     void* player;                      // 0x1becc
@@ -642,16 +642,16 @@ public:
     int messageTime;                   // 0x1c90c
     BYTE unk1c910[4];
     EmptyBlock<0x28> history[0x100];   // 0x1c914: state 0x48 (256 x 0x28 replay records)
-    int unk1f114;                      // 0x1f114: cleared by Reset
+    int contactCount;                  // 0x1f114: cleared by Reset
     BYTE unk1f118[0x1f120 - 0x1f118];
-    int unk1f120;                      // 0x1f120: cleared by Reset
+    int checkpoint;                    // 0x1f120: cleared by Reset
     BYTE unk1f124[0x1f13c - 0x1f124];
-    int unk1f13c;                      // 0x1f13c: cleared by Reset
+    int speedSq;                       // 0x1f13c: cleared by Reset
     BYTE unk1f140[0x1f144 - 0x1f140];
-    int unk1f144;                      // 0x1f144: cleared by Reset
-    int unk1f148;                      // 0x1f148: cleared by Reset
+    int passed;                        // 0x1f144: cleared by Reset
+    int raceTime;                      // 0x1f148: cleared by Reset
     BYTE unk1f14c[0x1f158 - 0x1f14c];
-    BYTE unk1f158;                     // 0x1f158: cleared by the constructor
+    BYTE tracks;                       // 0x1f158: cleared by the constructor
     BYTE unk1f159[0x1f160 - 0x1f159];
     CarEventQueue queue;               // 0x1f160: state 0x49 (dtor 0x4649f0)
     BYTE unk1f208[0x1f24c - 0x1f208];
@@ -660,7 +660,7 @@ public:
     int unk1f2b0[9];                   // 0x1f2b0: cleared by Reset
     Vec3 vec1f2d4;                     // 0x1f2d4: states 0x4a..0x4d
     Vec3 vec1f2e0;                     // 0x1f2e0
-    int unk1f2ec;                      // 0x1f2ec
+    int hardVolume;                    // 0x1f2ec
     Vec3 vec1f2f0;                     // 0x1f2f0
     int unk1f2fc;                      // 0x1f2fc
     Vec3 vec1f300;                     // 0x1f300 (ends at sizeof = 0x1f30c)
@@ -723,12 +723,12 @@ typedef char CarObject_vec1f300_check[CAROBJECT_OFFSET(vec1f300) == 0x1f300 ? 1 
 typedef char CarObject_tireWidth_check[CAROBJECT_OFFSET(tireWidth) == 0x10f8 ? 1 : -1];
 typedef char CarObject_frontBump_check[CAROBJECT_OFFSET(frontBump) == 0x11b8 && CAROBJECT_OFFSET(rearRebound) == 0x1290 ? 1 : -1];
 typedef char CarObject_ffOffset_check[CAROBJECT_OFFSET(ffCenteringOffset) == 0x12b8 && CAROBJECT_OFFSET(wiper2Pivot) == 0x1328 ? 1 : -1];
-typedef char CarObject_skipInput_check[CAROBJECT_OFFSET(skipInput) == 0x1334 && CAROBJECT_OFFSET(unk1338) == 0x1338 ? 1 : -1];
-typedef char CarObject_tractionMask_check[CAROBJECT_OFFSET(tractionMask) == 0x1ec4 && CAROBJECT_OFFSET(unk1ecc) == 0x1ecc ? 1 : -1];
+typedef char CarObject_skipInput_check[CAROBJECT_OFFSET(skipInput) == 0x1334 && CAROBJECT_OFFSET(throttle) == 0x1338 ? 1 : -1];
+typedef char CarObject_tractionMask_check[CAROBJECT_OFFSET(tractionMask) == 0x1ec4 && CAROBJECT_OFFSET(metersMph) == 0x1ecc ? 1 : -1];
 typedef char CarObject_unk1c73c_check[CAROBJECT_OFFSET(unk1c73c) == 0x1c73c && CAROBJECT_OFFSET(unk1c74c) == 0x1c74c ? 1 : -1];
-typedef char CarObject_unk2074_check[CAROBJECT_OFFSET(unk2074) == 0x2074 && CAROBJECT_OFFSET(unk20a8) == 0x20a8 && CAROBJECT_OFFSET(unk2048) == 0x2048 ? 1 : -1];
-typedef char CarObject_unk1f158_check[CAROBJECT_OFFSET(unk1f158) == 0x1f158 && CAROBJECT_OFFSET(unk1ffc) == 0x1ffc && CAROBJECT_OFFSET(unk200c) == 0x200c ? 1 : -1];
-typedef char CarObject_stage_check[CAROBJECT_OFFSET(blk14e8) + 0x14 == 0x14fc && CAROBJECT_OFFSET(unk1eb4) == 0x1eb4 ? 1 : -1];
+typedef char CarObject_unk2074_check[CAROBJECT_OFFSET(colourA) == 0x2074 && CAROBJECT_OFFSET(noise) == 0x20a8 && CAROBJECT_OFFSET(driver) == 0x2048 ? 1 : -1];
+typedef char CarObject_unk1f158_check[CAROBJECT_OFFSET(tracks) == 0x1f158 && CAROBJECT_OFFSET(rainy) == 0x1ffc && CAROBJECT_OFFSET(unk200c) == 0x200c ? 1 : -1];
+typedef char CarObject_stage_check[CAROBJECT_OFFSET(blk14e8) + 0x14 == 0x14fc && CAROBJECT_OFFSET(cockpit) == 0x1eb4 ? 1 : -1];
 typedef char CarSpring_size_check[sizeof(CarSpring) == 0x34 ? 1 : -1];
 typedef char CarEventQueue_size_check[sizeof(CarEventQueue) == 0xa8 ? 1 : -1];
 typedef char LightRec_size_check[sizeof(LightRec) == 0x1c ? 1 : -1];

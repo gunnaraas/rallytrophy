@@ -23,15 +23,15 @@ extern int DAT_0050132c;
 // History: analysis/history/unk_490950.md
 void SampleBuffer::Reset()
 {
-    unkba0 = 0;
+    pendingCount = 0;
     time = -5000;
-    unk173c = -6000;
-    unk1738 = -6000;
-    unkb88 = -5000;
-    unkb8c.value[0] = -6000;
-    unk1724.value[0] = -6000;
+    timeFrom = -6000;
+    timeTo = -6000;
+    lastFixTime = -5000;
+    lastFix.value[0] = -6000;
+    newestFix.value[0] = -6000;
     count = 0;
-    unk1768 = 0;
+    interpolating = 0;
     for (int i = 0; i < 32; i++) {
         pending[i].time = -3000;
         received[i].time = -3000;
@@ -44,18 +44,18 @@ void SampleBuffer::Reset()
 void Player::Init()
 {
     InitializeCriticalSection(&section);
-    unk1a14 = 0;
+    bestLapTime = 0;
     aiTable = 0;
     ai = 0;
     name[0] = 0;
     unk20 = 0;
-    unk34 = 1;
+    isHost = 1;
     local = 1;
     active = 1;
     unk182c = 0;
     unk1838 = 0;
     unk1828 = 1;
-    unk40 = 0;
+    roundState = 0;
     id = 0;
     state = 0;
     unk17ec = 0;
@@ -66,8 +66,8 @@ void Player::Init()
     flagged = 0;
     flagTime = -60000;
     car = 0;
-    unk2c = 0;
-    unk1a18 = 0;
+    carModel = 0;
+    splitsPassed = 0;
     unk30 = 0;
     unk24 = 1;
     samples.Reset();
@@ -76,18 +76,18 @@ void Player::Init()
     stageTimes = 0;
     unk1818 = 10000;
     unk1814 = 0;
-    unk181c = 0;
-    unk1820 = 0;
+    hostClockOffset = 0;
+    reportedClockOffset = 0;
     ResetRallyProgress();
     ClearChampionship();
-    unk1a5c = 0;
-    unk1a60 = 0;
+    place = 0;
+    rank = 0;
     unk1a64 = 0;
     startSlot = 0;
-    unk1a70 = 0;
-    unk1a74 = 0;
+    assignedStartSlot = 0;
+    startSlotAssigned = 0;
     int t = 60000;
-    int* p = &unk1884[(0x1888 - 0x1884) / 4];
+    int* p = &splitTimes[(0x1888 - 0x1884) / 4];
     do {
         *p = t;
         t += 60000;
@@ -104,11 +104,11 @@ Player::Player(int a, int remote)
     Init();
     id = a;
     if (remote) {
-        unk40 = 2;
-        unk34 = 0;
+        roundState = 2;
+        isHost = 0;
         local = 0;
     } else {
-        unk40 = 0;
+        roundState = 0;
     }
 }
 
@@ -119,10 +119,10 @@ Player::Player(const WCHAR* playerName, DWORD playerId, int host, int isLocal)
 {
     Init();
     id = playerId;
-    unk34 = host;
+    isHost = host;
     local = isLocal;
     CopyWideToAnsi(name, playerName, 0x1e);
-    unk40 = 0;
+    roundState = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x490b90
@@ -130,8 +130,8 @@ Player::Player(const WCHAR* playerName, DWORD playerId, int host, int isLocal)
 Player::Player(int unused)
 {
     Init();
-    unk40 = 1;
-    unk34 = 0;
+    roundState = 1;
+    isHost = 0;
     local = 0;
 }
 
@@ -142,9 +142,9 @@ Player::Player(int unused)
 Player::Player(PlayerKind kind, int index)
 {
     Init();
-    unk34 = 0;
+    isHost = 0;
     local = 0;
-    unk40 = 3;
+    roundState = 3;
     aiTable = new float[50];
     DAT_004ff5b8[0x11] = '0' + index / 10;
     DAT_004ff5b8[0x12] = '0' + index % 10;
@@ -155,15 +155,15 @@ Player::Player(PlayerKind kind, int index)
     unk20 = config.GetInt("Nationality");
     if (DAT_00501460) {
         switch (DAT_0050132c) {
-        case 0: unk2c = config.GetInt("CarModelFTCNovice"); break;
-        case 2: unk2c = config.GetInt("CarModelFTCExpert"); break;
-        default: unk2c = config.GetInt("CarModelFTCIntermediate"); break;
+        case 0: carModel = config.GetInt("CarModelFTCNovice"); break;
+        case 2: carModel = config.GetInt("CarModelFTCExpert"); break;
+        default: carModel = config.GetInt("CarModelFTCIntermediate"); break;
         }
     } else {
         switch (DAT_0050132c) {
-        case 0: unk2c = config.GetInt("CarModelNovice"); break;
-        case 2: unk2c = config.GetInt("CarModelExpert"); break;
-        default: unk2c = config.GetInt("CarModelIntermediate"); break;
+        case 0: carModel = config.GetInt("CarModelNovice"); break;
+        case 2: carModel = config.GetInt("CarModelExpert"); break;
+        default: carModel = config.GetInt("CarModelIntermediate"); break;
         }
     }
     float* ai = aiTable;
@@ -236,7 +236,7 @@ extern int DAT_00501458;
 // History: analysis/history/unk_490950.md
 void Player::CreateCar()
 {
-    if (car || unk40 == 3) {
+    if (car || roundState == 3) {
         return;
     }
     if (DAT_00501458 && !DAT_00501454) {
@@ -256,8 +256,8 @@ void Player::CreateCar()
         if (a > DAT_004ff5f0[index]) a = DAT_004ff5f0[index];
         setup = DAT_0056b0c8->textures2;
     }
-    if (unk40 == 2) { mode = 4; flag = 0; b = 0; a = 0; setup = 0; }
-    Car* c = new Car(setup, unk2c, index, b, flag, a, mode);
+    if (roundState == 2) { mode = 4; flag = 0; b = 0; a = 0; setup = 0; }
+    Car* c = new Car(setup, carModel, index, b, flag, a, mode);
     car = c;
     c->player = this;
 }
@@ -288,28 +288,28 @@ void Player::Unlock()
 void Player::ResetRaceState()
 {
     Lock();
-    unk1884[0] = 0;
+    splitTimes[0] = 0;
     unk30 = 0;
     samples.Reset();
     for (int i = 0; i < 8; i++) {
         ring[i] = 0;
     }
     unk1810 = 0;
-    unk181c = 0;
+    hostClockOffset = 0;
     unk1814 = 0;
     unk1818 = 0;
-    unk1820 = 0;
+    reportedClockOffset = 0;
     Unlock();
     Car* c = car;
     c->ResetState();
-    if (unk40 != 2) {
+    if (roundState != 2) {
         c->SetMaterialMode(0);
     }
-    c->unk1338 = 0;
+    c->throttle = 0;
     c->SetBrake(1.0f);
-    c->unk1340 = 0;
-    c->unk134c = 0;
-    c->unk1350 = 1;
+    c->clutch = 0;
+    c->steer = 0;
+    c->steerSet = 1;
     unk50 = 0;
     unk4c = 0;
     ping = 0;
@@ -321,10 +321,10 @@ void Player::ResetRaceState()
 void Player::ResetStageTimes()
 {
     Lock();
-    unk1884[0] = 0;
+    splitTimes[0] = 0;
     unk30 = 0;
-    unk1a18 = 0;
-    unk1a1c = 0;
+    splitsPassed = 0;
+    laps = 0;
     unk50 = 0;
     unk4c = 0;
     ping = 0;
@@ -332,10 +332,10 @@ void Player::ResetStageTimes()
     unk1a20 = 0;
     stageTimes = 0;
     for (int i = 0; i < 9; i++) {
-        unk1884[(0x19f0 - 0x1884) / 4 + i] = 0;
+        splitTimes[(0x19f0 - 0x1884) / 4 + i] = 0;
     }
     int time = 60000;
-    int* split = &unk1884[1];
+    int* split = &splitTimes[1];
     do {
         *split = time;
         time += 60000;
@@ -347,9 +347,9 @@ void Player::ResetStageTimes()
 // FUNCTION: RALLYTROPHY 0x4913e0
 void Player::ResetRallyProgress()
 {
-    unk1a50 = 0;
-    unk1a5c = 0;
-    memset(unk1a28, 0, sizeof unk1a28);
+    resultCount = 0;
+    place = 0;
+    memset(results, 0, sizeof results);
     ResetStageTimes();
 }
 
@@ -357,7 +357,7 @@ void Player::ResetRallyProgress()
 void Player::ClearChampionship()
 {
     unk1a54 = 0;
-    unk1a60 = 0;
+    rank = 0;
     unk1a68 = 0;
     unk1a64 = 0;
 }
@@ -365,14 +365,14 @@ void Player::ClearChampionship()
 // FUNCTION: RALLYTROPHY 0x491430
 void Player::RestoreChampionship()
 {
-    unk1a60 = unk1a64;
+    rank = unk1a64;
     unk1a54 = unk1a68;
 }
 
 // FUNCTION: RALLYTROPHY 0x491450
 void Player::SaveChampionship()
 {
-    unk1a64 = unk1a60;
+    unk1a64 = rank;
     unk1a68 = unk1a54;
 }
 
@@ -391,7 +391,7 @@ AiPath* Player::GetAiPath()
 // FUNCTION: RALLYTROPHY 0x491f70
 int Player::GetStageTime()
 {
-    return (&stageTimes)[unk1a50];
+    return (&stageTimes)[resultCount];
 }
 
 #define K255 (1.0f / 255)
@@ -448,8 +448,8 @@ void Player::QueueSample(const void* packet)
     PlayerSample* sample = (PlayerSample*)((BYTE*)packet + 2);
     int slot = -1;
     Lock();
-    if (samples.unkba0 < 32) {
-        slot = samples.unkba0++;
+    if (samples.pendingCount < 32) {
+        slot = samples.pendingCount++;
     } else {
         int oldest = sample->time;
         for (int i = 0; i < 32; i++) {
@@ -477,40 +477,40 @@ int Player::HandleMessage(const void* data, int size)
     int length = size;
     switch (p[1]) {
     case 0:
-        unk1884[0]++;
+        splitTimes[0]++;
         QueueSample(p);
         return 0x5e;
     case 1:
         Lock();
-        if (*(int*)(p + 2) > samples.unk1724.value[0]) {
-            samples.unk1724 = *(CarSetup*)(p + 2);
+        if (*(int*)(p + 2) > samples.newestFix.value[0]) {
+            samples.newestFix = *(CarSetup*)(p + 2);
         }
-        unk1820 = *(short*)(p + 0x16);
+        reportedClockOffset = *(short*)(p + 0x16);
         Unlock();
         return 0x18;
     case 2: {
         const MsgStage* msg = (const MsgStage*)p;
         Lock();
         float distance = msg->unk7;
-        unk1884[1 + msg->stage] = msg->time;
-        unk1a18 = msg->stage + 1;
+        splitTimes[1 + msg->stage] = msg->time;
+        splitsPassed = msg->stage + 1;
         unk1a20 = distance;
         Stage* stage = DAT_00501450->m_stage;
-        int perSection = stage->unk130c;
+        int perSection = stage->sectionCount;
         int total = DAT_00501468 * perSection;
-        if (unk1a18 % perSection == 0) {
-            int sections = unk1a1c;
+        if (splitsPassed % perSection == 0) {
+            int sections = laps;
             int delta = msg->time;
             if (sections > 0)
-                delta -= unk1884[sections * perSection];
-            unk1884[(0x19f0 - 0x1884) / 4 + sections] = delta;
-            unk1a1c++;
+                delta -= splitTimes[sections * perSection];
+            splitTimes[(0x19f0 - 0x1884) / 4 + sections] = delta;
+            laps++;
         }
-        if (unk1a18 >= total) {
+        if (splitsPassed >= total) {
             int index = stage->stageCount;
             unk30 = 1;
             (&stageTimes)[index] = msg->time;
-            unk1a50 = index;
+            resultCount = index;
         }
         Unlock();
         return sizeof(MsgStage);
@@ -535,11 +535,11 @@ int Player::HandleMessage(const void* data, int size)
 void Player::ApplyReceivedSamples(int time)
 {
     Lock();
-    int n = samples.unkba0;
+    int n = samples.pendingCount;
     memcpy((BYTE*)&samples + 8, (BYTE*)&samples + 0xba4, 0xb80);
     samples.count = n;
     BYTE appearancePending = unk17e8;
-    samples.unkb8c = samples.unk1724;
+    samples.lastFix = samples.newestFix;
     if (appearancePending && car) {
         Car* c = car;
         unk17e8 = 0;
@@ -572,11 +572,11 @@ void Player::ApplyReceivedSamples(int time)
         int delta = time - latest;
         ring[unk1810] = delta;
         unk1810 = (unk1810 + 1) & 7;
-        unk181c = 0;
+        hostClockOffset = 0;
         for (int i = 0; i < 8; i++) {
-            unk181c += ring[i];
+            hostClockOffset += ring[i];
         }
-        unk181c = unk181c >> 3;
+        hostClockOffset = hostClockOffset >> 3;
         if (delta > unk1814) {
             unk1814 = delta;
         }
@@ -624,9 +624,9 @@ void Player::ApplyReceivedSamples(int time)
         }
         car->DisableTyreTracks();
     }
-    if (samples.unkb8c.value[0] > samples.unkb88) {
-        samples.unkb88 = samples.unkb8c.value[0];
-        car->SetState2(&samples.unkb8c);
+    if (samples.lastFix.value[0] > samples.lastFixTime) {
+        samples.lastFixTime = samples.lastFix.value[0];
+        car->SetState2(&samples.lastFix);
     }
 }
 
@@ -671,22 +671,22 @@ void Player::InterpolateInput(int t)
         return;
     }
     if (next) {
-        if (!samples.unk1768 || samples.unk173c != latest || samples.unk1738 != nextTime) {
+        if (!samples.interpolating || samples.timeFrom != latest || samples.timeTo != nextTime) {
             FUN_00491c10(&samples, cur, next, 1);
-            samples.unk173c = latest;
-            samples.unk1738 = nextTime;
-            samples.unk1768 = 1;
+            samples.timeFrom = latest;
+            samples.timeTo = nextTime;
+            samples.interpolating = 1;
         }
-    } else if (samples.unk1738 != before || samples.unk173c != latest) {
+    } else if (samples.timeTo != before || samples.timeFrom != latest) {
         FUN_00491c10(&samples, prev, cur, 0);
         short word = cur->unkc;
-        samples.unk173c = latest;
-        samples.unk1738 = before;
-        samples.unk1768 = 0;
+        samples.timeFrom = latest;
+        samples.timeTo = before;
+        samples.interpolating = 0;
         float direction = (float)word * (1.0f / 16383);
         samples.line[4].slope = direction * (1.0f / 128);
     }
-    t -= samples.unk173c;
+    t -= samples.timeFrom;
     float dt = (float)t;
     float v0 = dt * samples.line[0].slope + samples.line[0].offset;
     float v1 = dt * samples.line[1].slope + samples.line[1].offset;
@@ -707,14 +707,14 @@ void Player::InterpolateInput(int t)
         v4 = -1.0f;
     }
     Car* c = car;
-    c->unk1338 = v0;
+    c->throttle = v0;
     c->SetBrake(v1);
     float t2 = v2;
     float t3 = v3;
-    c->unk1340 = t2;
-    c->unk134c = *(int*)&v4;
-    c->unkf80 = t3;
-    c->unk1350 = 1;
+    c->clutch = t2;
+    c->steer = *(int*)&v4;
+    c->handbrake = t3;
+    c->steerSet = 1;
 }
 
 // Computes the stage times of a simulated opponent from its skill table: each of the ten
@@ -724,15 +724,15 @@ void Player::InterpolateInput(int t)
 // FUNCTION: RALLYTROPHY 0x491e20
 void Player::SimulateStageTimes(Stage* stage)
 {
-    int rally = stage->unk0;
+    int rally = stage->trackNumber;
     unk30 = 1;
-    unk1a1c = 1;
-    int* base = stage->unk24e4;
+    laps = 1;
+    int* base = stage->aiBaseTimes;
     int index = stage->stageCount;
-    unk1a50 = index;
-    int* target = stage->unk250c;
+    resultCount = index;
+    int* target = stage->aiTimeSpread;
     float* ai = aiTable;
-    unk1a18 = 10;
+    splitsPassed = 10;
     float skill = ai[rally * 8 + index + 1] * 0.01f;
     float error = ai[rally - 1] * 0.01f;
     float fatal = ai[rally + 4] * 163.84f;
@@ -747,12 +747,12 @@ void Player::SimulateStageTimes(Stage* stage)
             t += (float)(rand() & 0xfff);
         }
         int rounded = FloatToInt(t);
-        unk1884[1 + i] = rounded - rounded % 10;
+        splitTimes[1 + i] = rounded - rounded % 10;
         if (i > 0) {
-            unk1884[1 + i] += unk1884[i];
+            splitTimes[1 + i] += splitTimes[i];
         }
     }
-    (&stageTimes)[index] = unk1884[10];
+    (&stageTimes)[index] = splitTimes[10];
 }
 
 // original: 0x491f80 is the guard-byte stub that registers the empty destructor

@@ -62,7 +62,7 @@ void SingleRace::Slot4(int mode)
         car->FUN_0048e660();
         car->PlaceAt(&m_stage->starts[m_players[i]->startSlot], DAT_0057b980);
         car->SetReplayMode(0);
-        m_players[i]->unk1a7c = -1;
+        m_players[i]->segmentIndex = -1;
         m_players[i]->ResetRaceState();
         if (!mode) {
             m_players[i]->ResetStageTimes();
@@ -78,7 +78,7 @@ void SingleRace::Slot4(int mode)
     m_stage->SyncElements();
     for (k = 0; k < m_players.size(); k++) {
         m_players[k]->car->LoadTyreDynamics(unk844);
-        m_players[k]->ai->SetSkill(m_stage->unk0 - 1);
+        m_players[k]->ai->SetSkill(m_stage->trackNumber - 1);
     }
 }
 
@@ -213,7 +213,7 @@ void SingleRace::Slot6()
     unsigned int i;
     DEBUG_LOG("finish race");
     Stage* stage = m_stage;
-    int count = stage->unka04;
+    int count = stage->checkpointCount;
     if (count < 1) {
         return;
     }
@@ -226,7 +226,7 @@ void SingleRace::Slot6()
     for (i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
         int finished = player->unk30;
-        if (finished || player->unk40 != 1) {
+        if (finished || player->roundState != 1) {
             continue;
         }
         CarBody* body = player->car->body;
@@ -234,7 +234,7 @@ void SingleRace::Slot6()
         position.x = body->pos.x;
         position.y = body->pos.y;
         position.z = body->pos.z;
-        int laps = player->unk1a1c;
+        int laps = player->laps;
         float before = laps * total;
         DEBUG_LOG("lapped dist: %f", before);
         int index = stage->NearestCheckpoint((Vec3*)&position, 0)->index;
@@ -257,7 +257,7 @@ void SingleRace::Slot6()
             progress += stage->GetCheckpoint(prev)->distance;
             DEBUG_LOG("this lap len: %f", progress);
             before += progress;
-        } else if (player->unk1a18 % 10 < 2) {
+        } else if (player->splitsPassed % 10 < 2) {
             span = closing + stage->GetCheckpoint(1)->distance;
             a -= stage->GetCheckpoint(last)->position;
             b -= stage->GetCheckpoint(1)->position;
@@ -286,8 +286,8 @@ void SingleRace::Slot6()
         int rounded = FloatToInt(scaled / before * m_time);
         stage = m_stage;
         ((int*)&player->stageTimes)[stage->stageCount] = rounded;
-        player->unk1a1c = DAT_00501468;
-        player->unk1a50 = stage->stageCount;
+        player->laps = DAT_00501468;
+        player->resultCount = stage->stageCount;
         player->unk30 = 1;
     }
     DEBUG_LOG("finish done");
@@ -314,9 +314,9 @@ int SingleRace::Slot13(Player* player)
     int result = 0;
     if (!player->unk30) {
         Car* car = player->car;
-        int lap = car->unk1f120 - 3;
+        int lap = car->checkpoint - 3;
         if (lap < 0) {
-            lap += m_stage->unka04;
+            lap += m_stage->checkpointCount;
         }
         player->SetRetired(1, m_time);
         car->RespawnAtIndex(lap);
@@ -337,19 +337,19 @@ void SingleRace::SetUnk844(int value)
 void SingleRace::SendGrid(int newRace)
 {
     unsigned int i;
-    if (!newRace && (m_players[0]->unk1a5c || m_players[0]->unk1a60)) {
+    if (!newRace && (m_players[0]->place || m_players[0]->rank)) {
         unsigned int count = m_players.size();
-        if (m_players[0]->unk1a5c) {
+        if (m_players[0]->place) {
             for (i = 0; i < m_players.size(); i++) {
-                m_players[i]->startSlot = count - m_players[i]->unk1a5c + 1;
+                m_players[i]->startSlot = count - m_players[i]->place + 1;
             }
         } else {
             for (i = 0; i < m_players.size(); i++) {
-                m_players[i]->startSlot = count - m_players[i]->unk1a60 + 1;
+                m_players[i]->startSlot = count - m_players[i]->rank + 1;
             }
         }
         for (i = 0; i < m_players.size(); i++) {
-            m_players[i]->unk1a70 = m_players[i]->startSlot;
+            m_players[i]->assignedStartSlot = m_players[i]->startSlot;
         }
     } else {
         for (i = 0; i < m_players.size(); i++) {
@@ -364,7 +364,7 @@ void SingleRace::SendGrid(int newRace)
             }
         }
         for (i = 0; i < m_players.size(); i++) {
-            m_players[i]->unk1a70 = m_players[i]->startSlot;
+            m_players[i]->assignedStartSlot = m_players[i]->startSlot;
         }
     }
 }

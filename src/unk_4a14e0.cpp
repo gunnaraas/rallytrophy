@@ -7,9 +7,9 @@
 AiNode::AiNode()
 {
     unk1c = 200;
-    unk24 = 4.25f;
+    width = 4.25f;
     unk28 = 0;
-    unk2c = 0;
+    offset = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x4a1500

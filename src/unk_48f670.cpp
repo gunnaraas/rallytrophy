@@ -94,7 +94,7 @@ void GhostRace::Slot4(int mode)
 {
     unk7a8 = 0;
     showStandings = 0;
-    unk828 = 0;
+    standingsSplit = 0;
     DeleteGhost();
     if (!mode && DAT_00501464 == 3 && DAT_00501304) {
         LoadReplay();
@@ -148,7 +148,7 @@ void GhostRace::Reset(int mode)
 void GhostRace::Slot8()
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
-        if (m_players[i]->unk40 == 3) {
+        if (m_players[i]->roundState == 3) {
             m_players[i]->SimulateStageTimes(m_stage);
         }
     }
@@ -162,12 +162,12 @@ void GhostRace::Draw()
     DrawRaceTime();
     DrawDistance();
     Player* local = m_localPlayer;
-    int split = local->unk1a18;
-    if (split != unk828) {
+    int split = local->splitsPassed;
+    if (split != standingsSplit) {
         FUN_0048fb10();
     }
     if (split > 0) {
-        int time = local->unk1884[split];
+        int time = local->splitTimes[split];
         int since = m_time - time;
         if (since >= 0 && since < 3000) {
             SplitDelta(time - splitTime);
@@ -186,8 +186,8 @@ void GhostRace::Draw()
 void GhostRace::FUN_0048fb10()
 {
     Player* local = m_localPlayer;
-    int split = local->unk1a18;
-    unk828 = split;
+    int split = local->splitsPassed;
+    standingsSplit = split;
     if (DAT_00501464 == 3) {
         RecordTable* table = &DAT_0056b0c8->records;
         RecordEntry* record = table->GetRecordSkip3(unk28 - 1, unk2c - 1, 0, 0);
@@ -199,7 +199,7 @@ void GhostRace::FUN_0048fb10()
     unsigned int i;
     for (i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
-        if (player->unk1a18 >= split) {
+        if (player->splitsPassed >= split) {
             DAT_00565494[DAT_00565490++] = player;
         }
     }
@@ -214,13 +214,13 @@ void GhostRace::FUN_0048fb10()
     if (rank == 1) {
         ref = rank;
     }
-    splitTime = DAT_00565494[ref]->unk1884[split];
+    splitTime = DAT_00565494[ref]->splitTimes[split];
     unk7ac = rank;
     int shown = count < 6 ? count : 6;
-    unk82c = shown;
+    entryCount = shown;
     int k;
     if (rank <= 4) {
-        for (k = 0; k < unk82c; k++) {
+        for (k = 0; k < entryCount; k++) {
             m_entries[k].rank = k + 1;
         }
     } else if (rank <= count - 2) {
@@ -235,12 +235,12 @@ void GhostRace::FUN_0048fb10()
     Player* leader = DAT_00565494[0];
     m_entries[0].player = leader;
     m_entries[0].rank = 1;
-    FormatTime(leader->unk1884[split], m_entries[0].time);
-    int best = leader->unk1884[split];
+    FormatTime(leader->splitTimes[split], m_entries[0].time);
+    int best = leader->splitTimes[split];
     for (k = 1; k < 6; k++) {
         Player* player = DAT_00565494[m_entries[k].rank - 1];
         m_entries[k].player = player;
-        FormatTimeDelta(player->unk1884[split] - best, m_entries[k].time);
+        FormatTimeDelta(player->splitTimes[split] - best, m_entries[k].time);
     }
 }
 
@@ -251,9 +251,9 @@ int CompareSplits(const void* a, const void* b)
     Player* left = *(Player**)a;
     Player* right = *(Player**)b;
     int result = 0;
-    if (right->unk1884[DAT_005654e8 + 1] < left->unk1884[DAT_005654e8 + 1]) {
+    if (right->splitTimes[DAT_005654e8 + 1] < left->splitTimes[DAT_005654e8 + 1]) {
         result = 1;
-    } else if (left->unk1884[DAT_005654e8 + 1] < right->unk1884[DAT_005654e8 + 1]) {
+    } else if (left->splitTimes[DAT_005654e8 + 1] < right->splitTimes[DAT_005654e8 + 1]) {
         result = -1;
     }
     return result;
@@ -265,7 +265,7 @@ void GhostRace::Slot10(int a, int b)
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
         Car* car = player->car;
-        if (car && player->unk40 != 3 && (b || player->active)) {
+        if (car && player->roundState != 3 && (b || player->active)) {
             car->SaveSnapshot(a);
         }
     }
@@ -277,7 +277,7 @@ void GhostRace::Slot11(int a, int b)
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
         Car* car = player->car;
-        if (car && player->unk40 != 3 && (b || player->active)) {
+        if (car && player->roundState != 3 && (b || player->active)) {
             car->RestoreSnapshot(a);
         }
     }

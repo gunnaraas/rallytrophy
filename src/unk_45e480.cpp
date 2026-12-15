@@ -399,8 +399,8 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     textureCache->SetDetail(detail);
     kind = d;
     arg1bcec = e;
-    unk1f158 = 0;
-    unk1350 = 0;
+    tracks = 0;
+    analog = 0;
     crashSample[0] = 0;
     crashSample[1] = 0;
     crashSample[2] = 0;
@@ -470,7 +470,7 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     blk14e8.stage = 0;
     wipers = 0;
     set1ff8 = 0;
-    unk1ffc = 0;
+    rainy = 0;
     obj2004 = 0;
     obj2008 = 0;
     exhaustFlag = 0;
@@ -486,7 +486,7 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     unk2024 = 0;
     obj2028 = 0;
     obj202c = 0;
-    unk2048 = 0;
+    driver = 0;
     unk200c = 0;
     vec20c4.z = 0;
     vec20c4.y = 0;
@@ -499,9 +499,9 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     vec20ac.x = 0;
     indicatorRpm = 0;
     indicatorSpeed = 0;
-    unk2074 = 0;
-    unk2078 = 0;
-    unk207c = 0;
+    colourA = 0;
+    colourB = 0;
+    colourC = 0;
     set2080 = 0;
     set2084 = 0;
     set2088 = 0;
@@ -511,14 +511,14 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     vec20b8.z = 0;
     vec20b8.y = 0;
     vec20b8.x = 0;
-    unk20a8 = 0;
+    noise = 0;
     interiorLo = 0;
     steeringLo = 0;
     interiorHi = 0;
     steeringHi = 0;
-    unk1ec8 = 0;
-    unk1ecc = 0;
-    unk1eb4 = 1;
+    metersKmh = 0;
+    metersMph = 0;
+    cockpit = 1;
     reflection = 0;
     player = 0;
     obj1bce4 = 0;
@@ -533,8 +533,8 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     DEBUG_LOG("reset collisionlist");
     glow[0] = 0;
     glow[1] = 0;
-    unk1be94 = 0;
-    unk1be98 = 0;
+    lightsLit = 0;
+    lightsBraking = 0;
     sprite1be90 = 0;
     vec1430.Reserve(0x400);
     vec1464.Reserve(0x400);
@@ -780,20 +780,20 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     drivetrain.car = (DriveCar*)this;
     for (i = 0; i < 4; i++) {
         float radius = tireRadius;
-        wheel[i].unk264 = radius;
-        wheel[i].unk26c = 1.0f / radius;
+        wheel[i].tireRadius = radius;
+        wheel[i].invRadius = 1.0f / radius;
         float k = 1.0f / (radius * 3.14159274f);
-        wheel[i].unk2e8 = k;
-        wheel[i].unk2ec = k * 10.0f;
+        wheel[i].latRelaxRate = k;
+        wheel[i].lonRelaxRate = k * 10.0f;
         wheel[i].car = (Car*)this;
         wheel[i].side = i;
-        wheel[i].unk278 = tireMass;
+        wheel[i].tireMass = tireMass;
         float frontC = ffFrictionNominalLoad;
-        wheel[i].unk318 = 1.0f / frontC;
-        wheel[i].unk320 = ffFrictionOffset;
+        wheel[i].invFfFrictionLoad = 1.0f / frontC;
+        wheel[i].ffFrictionOffset = ffFrictionOffset;
         float rearC = ffCenteringNominalLoad;
-        wheel[i].unk31c = 1.0f / rearC;
-        wheel[i].unk324 = ffCenteringOffset;
+        wheel[i].invFfCenteringLoad = 1.0f / rearC;
+        wheel[i].ffCenteringOffset = ffCenteringOffset;
     }
     tractionMask = 0;
     if (frontTraction) {
@@ -808,16 +808,16 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     }
     float in1 = frontTireMomentOfInertia;
     wheel[0].inertia = in1;
-    wheel[0].unk274 = 1.0f / in1;
+    wheel[0].invInertia = 1.0f / in1;
     float in2 = frontTireMomentOfInertia;
     wheel[1].inertia = in2;
-    wheel[1].unk274 = 1.0f / in2;
+    wheel[1].invInertia = 1.0f / in2;
     float in3 = rearTireMomentOfInertia;
     wheel[3].inertia = in3;
-    wheel[3].unk274 = 1.0f / in3;
+    wheel[3].invInertia = 1.0f / in3;
     float in4 = rearTireMomentOfInertia;
     wheel[2].inertia = in4;
-    wheel[2].unk274 = 1.0f / in4;
+    wheel[2].invInertia = 1.0f / in4;
     // Iteration 192: the CF() reads below (bump/rebound sources, damper pairs 0, 2, 3) stay raw: typing them moves the
     // constructor from 8622 to 8629/8623 differing bytes (VC6 reschedules the copies); the same members are named in the header.
     Set2f(&spring[0].bump, CF(float, 0x11b8 + setup[2] * 4), CF(float, 0x11cc + setup[2] * 4));
@@ -2500,11 +2500,11 @@ void Car::AttachStage(Stage* stage, int)
 void Car::ResetControls()
 {
     CarObject* car = (CarObject*)this;
-    car->unk1340 = 0;
-    car->unk133c = 0;
-    car->unk1338 = 0;
-    car->unk1344 = 0;
-    car->unk134c = 0;
+    car->handbrake = 0;
+    car->brake = 0;
+    car->throttle = 0;
+    car->steerDigital = 0;
+    car->steerAnalog = 0;
     car->ctrl0.z = 0;
     car->ctrl0.y = 0;
     car->ctrl0.x = 0;
@@ -2576,21 +2576,21 @@ void Car::ResetState()
 {
     CarObject* car = (CarObject*)this;
     for (int n = 0; n < 4; n++) {
-        car->unk1bcac[n] = 0;
+        car->mix[n] = 0;
     }
     car->unk1bcbc.first = 0;
     car->unk1bcbc.second = 0;
     for (int i = 0; i < 4; i++) {
         car->skid[i].Reset();
     }
-    car->unk1f13c = 0;
-    car->unk1f148 = 0;
-    car->unk1f144 = 0;
-    car->unk1f120 = 0;
-    car->unk1374 = 0;
-    car->unk1378 = 0;
+    car->speedSq = 0;
+    car->raceTime = 0;
+    car->passed = 0;
+    car->checkpoint = 0;
+    car->steerIndex = 0;
+    car->steerCount = 0;
     for (int m = 0; m < 8; m++) {
-        car->unk1354[m] = 0;
+        car->steerHist[m] = 0;
     }
     car->unk1f2b0[0] = 0;
     car->unk1f2b0[1] = 0;
@@ -2601,7 +2601,7 @@ void Car::ResetState()
     car->unk1f2b0[6] = 0;
     car->unk1f2b0[7] = 0;
     car->unk1f2b0[8] = 0;
-    car->unk1f114 = 0;
+    car->contactCount = 0;
     std::vector<int>& first = car->vec1430.v;
     first.erase(first.begin(), first.end());
     std::vector<int>& second = car->vec1464.v;

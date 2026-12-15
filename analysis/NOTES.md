@@ -3970,3 +3970,107 @@ None of the changed headers (unk_43c590.h, unk_4666a0.h, unk_414fe0.h, unk_4af95
   0x430f60 (3379 vs 3300) does not follow the count. Open question: NameMenuGame reads its profile list through
   GameView::replayStore (0x2dd0), which iteration 198 named the replay store; one of the two names is wrong — check
   what 0x2dd0's constructor builds. Next header step: StageRecord records[] at 0x3680 in GameView.
+
+## Iteration 201 (field names: unk_481390.h) - 2026-12-15
+
+- 71 placeholder members of include/unk_481390.h renamed (AIDriver 13, Car 14, Player 17, SampleBuffer 7, RaceMode 3, NetRace 12, AiNode 2, AiSegment 3) and all uses in src/ (code parts only; no comment line touched). No member added, removed, reordered or retyped. Left as offset names: Stage (stage.h has the full layout; names belong there), Sprite (render-state pairs, role unclear), DrawContext 0x174..0x190, MirrorView rows, Player 0x20/0x24/0x4c/0x50/0x1830/0x1834, AIDriver steering/avoidance floats (0x24, 0x98..0xb8, 0x110, 0x124..0x130), RaceMode 0x28/0x2c/0x44/0x54/0x238..0x24c, AiSegment 0x8/0x14/0x48.., and the BYTE padding arrays.
+- Method: renamed in the header by class range, compiled all 175 sources (compile only), turned each C2039/C2065 into a rename of that line / enclosing function, repeated until clean. Full: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 0 definite (105); relocset 7; the multiset of `//` comment text per file is identical to iteration 200 (checked against the original files).
+- **0x2dd0 settled.** The Game constructor (0x430cf0, src/unk_4303e0.cpp: `replayStore = new GameReplays`) builds a 0x70-byte object whose methods are 0x404100 SaveReplay, 0x4042c0 SaveChamp, 0x404590 Write, 0x404930 Load (include/unk_404100.h: ReplayFiles; ReplayStore in unk_44b930.h is the same object). NameMenuGame's `ProfileList` calls 0x404930 (Load(index, slot), the replay-header read) and 0x404100: it is a replay-file view, not a profile list. `GameView::replayStore` is therefore the right name; `ProfileList` in src/unk_4856e0.cpp is the misnomer (a later iteration may rename that file-local class to ReplayFiles/ReplayStore; no type change needed, only the cast `(ProfileList*)DAT_0056b0c8->replayStore` becomes `(ReplayStore*)` or `->replayStore` directly with the Load methods).
+
+| class | offset | name | evidence |
+|---|---|---|---|
+| AIDriver | 0x28 | segmentPos | `unk28 = t * len0 / total`, `(1 - unk28) * a->width + b->width * unk28` (UpdatePathTarget); the 0x2c comment in the header was misplaced |
+| AIDriver | 0x18 / 0x1c | leftEdgeDist / rightEdgeDist | header comments (FUN_0049c130), signs flipped together |
+| AIDriver | 0x34 | steerOffset | header comment, used in ComputeSteer `(unk110 - unk34)` |
+| AIDriver | 0x7c / 0x80 | pathOffset / pathWidth | spline of node offsets (`Spline(a->offset, seg->offsetControl0, ...)`), interpolated width blended with unk88 |
+| AIDriver | 0x104 / 0x118 | scanIndex / lastDt | `listeners[unk104]` in the opponent scan; dt stored by Update |
+| AIDriver | 0x158 / 0x15c / 0x160 | stuckState / stuckTime / stuckCooldown | UpdateStuckState: `unkNNN = 1..4; unk15c += dt` |
+| AIDriver | 0x180 / 0x554 | curSegment / obstacleCount | `unk180 = seg` (At(index)); `unk554 = 0` then `unk554++` per accepted obstacle |
+| Car | 0x18 / 0x1c | steerRange / steerRange2 | SetSteeringPreset view in include/unk_465e90.h; AI divides by their mean |
+| Car | 0xf80, 0x1338, 0x1340, 0x134c, 0x1350 | handbrake, throttle, clutch, steer, steerSet | views in include/unk_4654f0.h / unk_4666a0.h / unk_469630.h |
+| Car | 0xff4 | viewOffset | unk_4666a0.h (x offset of the cockpit view); 0xff8..0x1008 stay (copied to DAT_00508d94..) |
+| Car | 0x1bef4 | replayEndTime | `m_time < car->unk1bef4` hides the ghost; demo ends at `m_time + dt >= unk1bef4` |
+| Car | 0x1c907 | finished | read by the session loop: `timer = 0x1388; phase = 1` |
+| Car | 0x1c908 / 0x1c90c / 0x1f120 / 0x1f140 | messageId / messageTime / checkpoint / distanceDriven | unk_45e480.h and unk_468720.h views, header comments |
+| Player | 0x2c | carModel | `unk2c = GetInt("CarModelNovice"...)` then `new Car(setup, unk2c, ...)`; MarkCarUnlocked(p->unk2c) |
+| Player | 0x34 / 0x40 | isHost / roundState | header comments |
+| Player | 0x181c / 0x1820 | hostClockOffset / reportedClockOffset | NetRace::SendUpdate clock offset message |
+| Player | 0x1839 / 0x1884 | chatText / splitTimes | `strcpy(player->unk1839, data + 6)`; `MsgStage(stage - 1, unk1884[stage], ...)` |
+| Player | 0x1a14 / 0x1a18 / 0x1a1c | bestLapTime / splitsPassed / laps | comments; `int laps = player->unk1a1c` (0x4807d0), `= DAT_00501468` |
+| Player | 0x1a28 / 0x1a50 / 0x1a5c / 0x1a60 | results / resultCount / place / rank | SaveGame record (src/unk_44d260.cpp: results, resultCount, place, rank) |
+| Player | 0x1a70 / 0x1a74 | assignedStartSlot / startSlotAssigned | `startSlot = unk1a70; unk1a74 = 0` (reset), set by the host message |
+| Player | 0x1a7c | segmentIndex | range-49b630.md: current road segment index, `path->At(index)` |
+| SampleBuffer | 0xb88..0xba0, 0x1724..0x1768 | lastFixTime, lastFix, pendingCount, newestFix, timeTo, timeFrom, interpolating | header comments |
+| NetRace | 0x868 / 0x86c / 0x874 | lastStateSend / lastExtendedSend / lastClockSend | `now - unk868 > 100`, `> 1000`, `m_time - unk874 > 2000` send intervals |
+| NetRace | 0x870 / 0x878 / 0x87c / 0x880 | syncAdjust / startStamp / startPending / lastSentStage | HCMD 4 SYNC value stepped down by dt; HCMD 2 start time (`unk878 = now + offset; unk87c = 1`); `stage != unk880` then MsgStage |
+| NetRace | 0x8d0 / 0x8d4 / 0x8d8 | frameDeltaCount / frameDeltaPos / frameDeltas | ring of 8 dt values (`unk8d8[unk8d4] = dt; unk8d4 = (unk8d4 + 1) & 7`), their mean enters the clock offset |
+| NetRace | 0x844 / 0x8c0 | hostState / removeQueue | header comment; vector drained by RemovePlayer then cleared |
+| RaceMode | 0x79c / 0x82c / 0x828 | resultsFinal / entryCount / standingsSplit | header comments; `unk828 != local->splitsPassed` rebuilds the standings |
+| AiNode | 0x24 / 0x2c | width / offset | read from the .ai file; default 4.25; both are cubic-Bezier end values of the path |
+| AiSegment | 0x28[2], 0x40, 0x44 | control, offsetControl0, offsetControl1 | `Spline(a, control[0], control[1], b)` and `Spline(a->offset, offsetControl0, offsetControl1, b->offset)` |
+
+## Iteration 201 (field names: car headers) - 2026-12-15
+
+Renames only (no member added, removed, reordered or retyped) in include/unk_46c2c0.h (Wheel, 20 members), include/unk_45e480.h (CarObject, 28) and include/unk_469630.h (cubeMap, 1); 49 members. Uses renamed in unk_46c2c0.cpp, unk_45e480.cpp (ctor, Reset, ResetControls, LoadCarIni wheel loop), unk_469630.cpp; the CarObject typedef offset checks follow. Uses of the same offsets through the other-header `Car` (unk_481390.h: unk_490950.cpp, unk_491fb0.cpp, unk_49b8e0.cpp, unk_4807d0.cpp, unk_4856e0.cpp, unk_481390.cpp), the DriveWheel view of unk_46a8a0.h and the RaceCar/ContactView/LightsCar views keep their own names (other headers). Not named (no clear role or the other views disagree): Wheel unk8/unk27c/unk2a0/unk30c/unk310/unk314, CarObject unk111c, unk1c730/34, unk1c73c/74c (hit flags / damage / wear: three vocabularies), unk1f2ac/unk1f2b0, unk1f2fc (mediumVolume vs softVolume), unk200c/2020/2024, unkfe8 (a Vec3 spanning CarIniView wheelDisplacement + wheelAligningLimits), LightRec/CarEventQueue/ModelMaterial placeholders, all BYTE filler blobs.
+
+| class | offset | name | evidence |
+|---|---|---|---|
+| Wheel | 0x264 | tireRadius | LoadCarIni stores tireRadius; SelectGear divides by it |
+| Wheel | 0x268 | rollRadius | copy of 0x264 in UpdateForces; wheelSpeed = spin * it |
+| Wheel | 0x26c, 0x274 | invRadius, invInertia | LoadCarIni: 1/radius, 1/frontTireMomentOfInertia (rear for wheels 2/3) |
+| Wheel | 0x278 | tireMass | LoadCarIni copies CarObject::tireMass (iteration 193) |
+| Wheel | 0x294 | combinedSlip | sqrt(latSlip^2 + slipRatioN^2), UpdateForces |
+| Wheel | 0x2e4 | gripForce | Load * surface grip; IntegrateSpin friction torque limit |
+| Wheel | 0x2e8, 0x2ec | latRelaxRate, lonRelaxRate | 1/(r*pi) and 10x that; relaxation rate of the lateral / longitudinal slip states |
+| Wheel | 0x2f0, 0x2f4, 0x2f8 | lastLonVel, latSlipState, lonSlipState | previous lonVel (sign flip test), relaxed slip tangent / slip ratio (clamped +-10) |
+| Wheel | 0x2fc, 0x304, 0x308 | slipAngle, lonSlipSpeed, latSlipSpeed | atan(slip tangent); copies of slipA / slipB (wheelSpeed - lonVel, latVel) |
+| Wheel | 0x318, 0x31c, 0x320, 0x324 | invFfFrictionLoad, invFfCenteringLoad, ffFrictionOffset, ffCenteringOffset | LoadCarIni: 1/FFFrictionNominalLoad, 1/FFCenteringNominalLoad, FFFrictionOffset, FFCenteringOffset |
+| Wheel | 0x328 | friction | surface friction written by the state loader (other view names it friction / f328) |
+| CarObject | 0x1338, 0x133c, 0x1340 | throttle, brake, handbrake | ResetControls; replay/AI sample lines (throttle, brake, handbrake); LightsCar reads 0x133c > 0 as braking |
+| CarObject | 0x1344, 0x134c, 0x1350 | steerDigital, steerAnalog, analog | SetCarSteering stores the axis at 0x134c and sets 0x1350 = 1 (analog input in use) |
+| CarObject | 0x1354, 0x1374, 0x1378 | steerHist[8], steerIndex, steerCount | cleared by Reset; steering history ring (other views steerHist/steerRing) |
+| CarObject | 0x1eb4 | cockpit | set to 1 by the constructor; Car::SetCockpit(int cockpit) |
+| CarObject | 0x1ec8, 0x1ecc | metersKmh, metersMph | LoadModels loads OverlayMetersKmh.tga / OverlayMetersMph.tga into them |
+| CarObject | 0x1ffc | rainy | LoadModels stores the stage's wet flag (`v->rainy = wet`); the wiper code tests it |
+| CarObject | 0x2048, 0x20a8 | driver, noise | driver part and the steering shake noise of Car::FUN_00453940 |
+| CarObject | 0x2074..0x207c | colourA/B/C | coloured parts read by Car::UpdateLighting (unk_469630.cpp, ColourPart) |
+| CarObject | 0x1bcac | mix[4] | normalised surface weights (unk_469630.h), cleared by Reset |
+| CarObject | 0x1be94, 0x1be98 | lightsLit, lightsBraking | light textures; UpdateLights picks 0x1be98 when braking |
+| CarObject | 0x1f114, 0x1f120, 0x1f13c, 0x1f144 | contactCount, checkpoint, speedSq, passed | RaceCar view names (unk_468720.h): tyre contacts, stage checkpoint index (lap = checkpoint - 3), squared speed, checkpoints passed |
+| CarObject | 0x1f148, 0x1f158 | raceTime, tracks | `ms + raceTime` in the checkpoint timer; BYTE tyre tracks enabled (DisableTyreTracks clears it) |
+| CarObject | 0x1f2ec | hardVolume | both other views name it so (hard impact sound volume) |
+| Car (unk_469630.h) | 0x1bce4 | cubeMap | LoadModels stores the environment cube map; Car::DrawCar tests it before Draw459270 |
+
+Acceptance: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 0 definite (105); relocset 7. Uses in other-header classes were first renamed by script and reverted where the compiler said `is not a member of 'Car'` / 'DriveWheel' (3 full runs).
+
+## Iteration 201 (field names: other headers) - 2026-12-15
+
+29 placeholder members renamed in stage.h, unk_468720.h, unk_45de90.h, unk_459890.h, unk_4654f0.h, unk_47c460.h, unk_4666a0.h (renames only; MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0, reloccheck 0 definite (105), relocset 7). The other ~140 `unkXXX` in those headers are padding arrays (`BYTE unkXXX[..]`) or scalars with no read (only a constructor store), and keep their offset names; unk_464ab0.h has no safe name (the Stage 0x1a4..0x1cc block is copied to the draw context whose members are also unnamed).
+
+| Class | Offset | Name | Evidence |
+|---|---|---|---|
+| Stage (stage.h) | 0x000 | trackNumber | ctor `unk0 = a` -> data/tracks/track<a>/; SimulateStageTimes indexes the AI table with it |
+| Stage | 0x130c | sectionCount | StageSounds view comment "splits per section"; Player::Read uses it as the modulus of unk1a18 |
+| Stage | 0x194 / 0x198 | gridCols / gridRows | ctor: (vec170.x-vec164.x)/cell width -> 0x194, z -> 0x198; cells = rows*cols, index r*cols+c; StageScene has cols/rows at the same offsets |
+| Stage | 0x1364 | loadingLabel | ctor stores arg c; every use is cast to LoadingLabel* (SetText, Progress) |
+| Stage | 0x24cc / 0x24d0 | signCount / pointCount | 0x24cc counts the 0x2c-byte records of signs24c8 (unk_416240.cpp header comment); 0x24d0 is StageSounds::pointCount (count of sounds24d4) |
+| Stage | 0xa04 | checkpointCount | race code adds it to (checkpoint - 3) when the index goes negative and wraps current == count-1 (other Stage view, unk_481390.h, still says unka04) |
+| Stage | 0x24e4 / 0x250c | aiBaseTimes / aiTimeSpread | Player::SimulateStageTimes: t = rand * spread[i] * error + base[i] + spread[i]*rest, 10 splits |
+| Car (RaceCar) | 0x142c | airborne | unk_45ad10.cpp view names it the result of the last collision query; UpdateStuck: no wheel contact and 0 -> state 1 |
+| Car | 0x1f114 | contactCount | unk_459890.cpp view: count of the 0x28-byte damage contact queue; DisableTyreTracks clears it |
+| Car | 0x1f148 | clock | unk_45ad10.cpp view; UpdateCheckpoints adds it to the ms before rounding the split time |
+| Car | 0x1f2bc | respawnCount | incremented by RespawnAtCheckpoint only |
+| Car (LightsCar) | 0xf8c | gear | -1 = reverse (UpdateLights) |
+| Car | 0x133c | brakeInput | ResetControls clears it with the other pedal inputs; > 0 lights the brake lamps |
+| Car | 0x1be90 / 0x1be94 / 0x1be98 | sprite1be90 / idleValue / brakingValue | Car view names 0x1be90 sprite1be90; UpdateLights stores 0x1be98 when braking, 0x1be94 otherwise through it |
+| Car (CarDamageView) | 0x1c730 / 0x1c734 | hitA / hitB | the in-file view (unk_459890.cpp) names them; set to 1 by strong contacts, cleared by RepairBody |
+| StateBody | 0x14c..0x158 | rot0..rot3 | the CarBody member at 0x14c is a Mat4Src built from the rotation (0x4b5140); the state packet copies it before position and velocity |
+| ParticleCar | 0x264 | radius | Wheel::unk264 is the wheel radius in the other views; the emitter subtracts it from position.y |
+| SoundRange | 0x04 | rateDivisor | pitch = rate * rpm / range.unk4 (header comment) |
+| SurfaceZone | 0x18 / 0x24 | y0 / dirY | pairs with x0,z0 and dirX,dirZ; the dot product with d uses dirX, dirY, dirZ |
+- Merge review (iteration 201): all three accepted (149 members named), no file overlap. At merge the second Stage
+  view in unk_481390.h took stage.h's names for 0x0/0xa04/0x130c/0x24e4/0x250c (trackNumber, checkpointCount,
+  sectionCount, aiBaseTimes, aiTimeSpread) with their uses in unk_4807d0/481390/4856e0/490950. 0x2dd0 settled:
+  GameView::replayStore is right (Game ctor: new GameReplays); NameMenuGame's ProfileList in unk_4856e0.cpp is the
+  misnomer (it calls ReplayFiles 0x404930/0x404100). Car-view names in unk_481390.h and DriveWheel (unk_46a8a0.h)
+  still differ from CarObject/Wheel's new names for the same offsets: next round should unify vocabularies.

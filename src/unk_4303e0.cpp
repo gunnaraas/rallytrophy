@@ -1042,7 +1042,7 @@ public:
 class G7_Player : public Player {
 public:
     void SetIcon(int v) { unk20 = v; }
-    void SetCarClass(int v) { unk2c = v; }
+    void SetCarClass(int v) { carModel = v; }
     void SetCarValue(int v) { unk24 = v; }
 };
 class G7_Session {
@@ -1299,7 +1299,7 @@ int GameG7::StartRace()
                 s->Shutdown();
                 if (DAT_00501472 && !(first & 1)) {
                     Player* lead = race.m_localPlayers[0];
-                    if (lead->unk1a50 >= first) {
+                    if (lead->resultCount >= first) {
                         ((G7_SlotStore*)slots)->SaveRelay(first + 1, 0);
                     }
                 }
@@ -1335,7 +1335,7 @@ int GameG7::StartRace()
     if (DAT_00501464 == 0) {
         int best = 1000;
         for (int i = 0; i < (int)race.m_localPlayers.size(); i++) {
-            int rank = race.m_localPlayers[i]->unk1a60;
+            int rank = race.m_localPlayers[i]->rank;
             if (rank < best) {
                 best = rank;
             }
@@ -1532,14 +1532,14 @@ int GameG8::FUN_00433bc0()
         Player* p = new Player(1, 0);
         p->SetName(DAT_00501338[0]);
         p->unk20 = DAT_005013ec[0];
-        p->unk2c = carClass + 1;
+        p->carModel = carClass + 1;
         p->startSlot = 6;
         p->unk24 = unk1c;
         p->CreateCar();
         mode.AddPlayer(p);
         for (k = 0; k < 5; k++) {
             Player* ai = new Player((int)"data/AI/ai1.ini");
-            ai->unk2c = DAT_004f7bc8[DAT_0050132c * 5 + k];
+            ai->carModel = DAT_004f7bc8[DAT_0050132c * 5 + k];
             ai->unk24 = 1;
             ai->startSlot = k + 1;
             ai->SetName(DAT_004f7c30[DAT_0050132c * 5 + k].name);
@@ -1655,7 +1655,7 @@ int GameG8::FUN_00433bc0()
         count--;
         rally++;
     }
-    if (DAT_00501464 == 0 && mode.m_localPlayer->unk1a60 == 1) {
+    if (DAT_00501464 == 0 && mode.m_localPlayer->rank == 1) {
         FUN_00432b00();
         PlayVictory();
         SwitchMusic(0, 0);
@@ -1984,7 +1984,7 @@ class G9_PlayerSet : public Player {
 public:
     void Set(int car)
     {
-        unk2c = car;
+        carModel = car;
         unk24 = 1;
     }
 };

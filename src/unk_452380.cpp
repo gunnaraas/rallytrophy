@@ -10,17 +10,17 @@ int GameView::UnlockCarsForRank(int position, Player* p)
     int r = 0;
     switch (DAT_0050132c) {
     case 0:
-        if (position == 1 && MarkCarUnlocked(p->unk2c)) {
+        if (position == 1 && MarkCarUnlocked(p->carModel)) {
             r = 1;
         }
         break;
     case 1:
-        if (position <= 2 && MarkCarUnlocked(p->unk2c)) {
+        if (position <= 2 && MarkCarUnlocked(p->carModel)) {
             r = 1;
         }
         break;
     case 2:
-        if (position <= 3 && MarkCarUnlocked(p->unk2c)) {
+        if (position <= 3 && MarkCarUnlocked(p->carModel)) {
             r = 1;
         }
         break;
@@ -57,22 +57,22 @@ int GameView::UnlockCarsForRankEach(int position, Player* p)
     int r = 0;
     switch (DAT_0050132c) {
     case 0:
-        if (position == 1 && MarkCarUnlocked(p->unk2c)) {
+        if (position == 1 && MarkCarUnlocked(p->carModel)) {
             r = 1;
         }
         break;
     case 1:
-        if (position <= 3 && MarkCarUnlocked(p->unk2c)) {
+        if (position <= 3 && MarkCarUnlocked(p->carModel)) {
             r = 1;
         }
         break;
     case 2:
-        if (position <= 6 && MarkCarUnlocked(p->unk2c)) {
+        if (position <= 6 && MarkCarUnlocked(p->carModel)) {
             r = 1;
         }
         break;
     }
-    if (!DAT_005014c8 && DAT_0050132c == 1 && p->unk1a5c <= 6) {
+    if (!DAT_005014c8 && DAT_0050132c == 1 && p->place <= 6) {
         r |= 2;
         DAT_005014c8 = 1;
     }

@@ -65,7 +65,7 @@ struct RaceCar {
     BYTE unk28[0x2c0 - 0x28];
     struct CarWheel wheels[4];         // 0x2c0
     BYTE unkf80[0x142c - 0xf80];
-    int unk142c;                       // 0x142c
+    int airborne;                       // 0x142c
     BYTE unk1430[0x14fc - 0x1430];
     struct RaceStage* stage;           // 0x14fc
     BYTE unk1500[0x1e44 - 0x1500];
@@ -73,7 +73,7 @@ struct RaceCar {
     BYTE unk1e54[0x1becc - 0x1e54];
     struct RacePlayer* player;         // 0x1becc
     BYTE unk1bed0[0x1f114 - 0x1bed0];
-    int unk1f114;                      // 0x1f114
+    int contactCount;                      // 0x1f114
     int stuckState;                    // 0x1f118: 0 none, 1..4 see UpdateStuck
     float stuckTime;                   // 0x1f11c
     int checkpoint;                    // 0x1f120
@@ -81,11 +81,11 @@ struct RaceCar {
     float speedSq;                     // 0x1f13c
     BYTE unk1f140[0x1f144 - 0x1f140];
     int passed;                        // 0x1f144: checkpoints passed
-    int unk1f148;                      // 0x1f148
+    int clock;                      // 0x1f148
     BYTE unk1f14c[0x1f158 - 0x1f14c];
     BYTE tracks;                       // 0x1f158: tyre tracks enabled
     BYTE unk1f159[0x1f2bc - 0x1f159];
-    int unk1f2bc;                      // 0x1f2bc: respawn counter
+    int respawnCount;                      // 0x1f2bc: respawn counter
     // The four tyre-track objects of the wheels (stride 0x6558) are at 0x2748.
     class SkidMarks* trails() { return (class SkidMarks*)((char*)this + 0x2748); }
 };

@@ -45,7 +45,7 @@ void AIDriver::CheckObstacles()
     v.y = 0;
     if (v.Length() > DAT_004e134c) {
         ScanObstacles();
-        if (unk554)
+        if (obstacleCount)
             FUN_004a0420();
         else
             unk164 = 0;
@@ -128,7 +128,7 @@ void AIDriver::ScanObstacles()
     ScenePoint v4;
     Car* ownCar = player->car;
     AiBody* own = (AiBody*)ownCar->body;
-    unk554 = 0;
+    obstacleCount = 0;
     Vec3 ownVel(*(Vec3*)&own->vx);
     ownVel.y = 0;
     Vec3 ownFwd;
@@ -190,7 +190,7 @@ void AIDriver::ScanObstacles()
                 ob->unk40.x = ocb->vx;
                 ob->unk40.y = ocb->vy;
                 ob->unk40.z = ocb->vz;
-                unk554++;
+                obstacleCount++;
             } else {
                 ob->valid = 0;
             }
@@ -252,7 +252,7 @@ void AIDriver::FUN_004a0420()
             if (r != -1.0f) {
                 if (best < r) {
                     best = r;
-                    unk104 = i;
+                    scanIndex = i;
                 }
                 found = 1;
                 obstacles[i].side = 1;
@@ -289,9 +289,9 @@ void AIDriver::FUN_004a0420()
     do {
         float f;
         again = 0;
-        int idx = unk104;
+        int idx = scanIndex;
         leftSum += FUN_004a1050(&obstacles[idx], (Vec3*)&dir, 1);
-        obstacles[unk104].leftDone = 1;
+        obstacles[scanIndex].leftDone = 1;
         if (leftSum == 0.0f) {
             dir.x = 0.0f;
             dir.y = 1.0f;
@@ -333,18 +333,18 @@ void AIDriver::FUN_004a0420()
                 dotA1 += nz * axis.z;
                 dotA1 += n.y * axis.y;
             }
-            if (best2 <= f && !listeners[unk104]->local) {
+            if (best2 <= f && !listeners[scanIndex]->local) {
                 continue;
             }
             if (f == -1.0f) {
                 continue;
             }
-            if (!listeners[unk104]->local) {
-                unk104 = i;
+            if (!listeners[scanIndex]->local) {
+                scanIndex = i;
                 best2 = f;
             } else {
                 best2 = 0.0f;
-                unk104 = i;
+                scanIndex = i;
             }
         }
         if (!calls) again = 0;
@@ -359,8 +359,8 @@ void AIDriver::FUN_004a0420()
     do {
         float f;
         again = 0;
-        rightSum += FUN_004a1050(&obstacles[unk104], (Vec3*)&dir, 0);
-        obstacles[unk104].rightDone = 1;
+        rightSum += FUN_004a1050(&obstacles[scanIndex], (Vec3*)&dir, 0);
+        obstacles[scanIndex].rightDone = 1;
         if (rightSum == 0.0f) {
             dir.x = 0.0f;
             dir.y = 1.0f;
@@ -402,18 +402,18 @@ void AIDriver::FUN_004a0420()
                 dotA2 += nz * axis.z;
                 dotA2 += n.y * axis.y;
             }
-            if (best2 <= f && !listeners[unk104]->local) {
+            if (best2 <= f && !listeners[scanIndex]->local) {
                 continue;
             }
             if (f == -1.0f) {
                 continue;
             }
-            if (!listeners[unk104]->local) {
-                unk104 = i;
+            if (!listeners[scanIndex]->local) {
+                scanIndex = i;
                 best2 = f;
             } else {
                 best2 = 0.0f;
-                unk104 = i;
+                scanIndex = i;
             }
         }
         if (!calls) again = 0;
@@ -429,13 +429,13 @@ void AIDriver::FUN_004a0420()
     if (right < dotA1 + dotV1) {
         unk110 = dotA2;
         unk558 = 2;
-        if (dotA2 < 0.0f && (!listeners[unk104]->local || ((Vec3*)&car->body->vel)->Length() < 5.0f)) {
+        if (dotA2 < 0.0f && (!listeners[scanIndex]->local || ((Vec3*)&car->body->vel)->Length() < 5.0f)) {
             unk110 = 0.0f;
         }
     } else {
         unk110 = -dotA1;
         unk558 = 1;
-        if (unk110 > 0.0f && (!listeners[unk104]->local || ((Vec3*)&car->body->vel)->Length() < 5.0f)) {
+        if (unk110 > 0.0f && (!listeners[scanIndex]->local || ((Vec3*)&car->body->vel)->Length() < 5.0f)) {
             unk110 = 0.0f;
         }
     }
@@ -446,13 +446,13 @@ void AIDriver::FUN_004a0420()
         limit = DAT_00500e98 + 0.03f;
     }
     if (limit < unk110) {
-        if (!FUN_0049f1f0(listeners[unk104])) {
+        if (!FUN_0049f1f0(listeners[scanIndex])) {
             unk110 = 0.1f;
-        } else if (!listeners[unk104]->local) {
+        } else if (!listeners[scanIndex]->local) {
             unk110 = 0.1f;
         }
     } else if (unk110 < -limit) {
-        if (!FUN_0049f1f0(listeners[unk104]) || !listeners[unk104]->local) {
+        if (!FUN_0049f1f0(listeners[scanIndex]) || !listeners[scanIndex]->local) {
             unk110 = -0.1f;
         }
     }

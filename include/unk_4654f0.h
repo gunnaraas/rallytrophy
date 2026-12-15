@@ -51,7 +51,7 @@ struct StateBody {
     float position[3];                 // 0x14
     float matrix[16];                  // 0x20 (rotation rows 0x10 apart, translation unused here)
     BYTE unk60[0x14c - 0x60];
-    int unk14c, unk150, unk154, unk158; // 0x14c
+    int rot0, rot1, rot2, rot3; // 0x14c
     BYTE unk15c[0x19c - 0x15c];
     int vel[6];                        // 0x19c
     void UpdateDerived();               // 0x41c390: refresh the derived body state after SetState
