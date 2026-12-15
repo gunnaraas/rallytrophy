@@ -5075,3 +5075,68 @@ unk_4b3470) in `#if 0`.
   2821 -> 2870, ParallelShadow::Prepare 388 -> 404; ColBody::Collide 2407 -> 2393 better) — these functions are
   count-sensitive, so their old near-miss numbers were partly the count; when working them, scan the count first (as for
   the reactors). Remaining identity casts (Vec3*)&/(ScenePoint*), FUN_004b3dd0, `Vec3 v(body->vel)`: next round.
+
+## Iteration 225 (count-sensitive near misses) (2026-12-15)
+
+Sky::Update 0x475eb0 (786 differing since iteration 224, was 66) and SweepQuery::Cast 0x418b90 (1626, was 466): scanned k = 0..63
+unused `typedef int ScanT<k>;` lines at the top of their TUs (src/unk_4758b0.cpp, src/unk_418760.cpp; 128 compiles) and k = 1, 9, 17, 33, 50
+just before each function (10 compiles). Table: every k gives the same number (Sky::Update 786 at all 64 k, Cast 1626 at all 64 k; all other
+functions in the TUs unchanged, DIFF 0). Minimum = the starting value, so no k is better; there is no tie to ride and nothing was landed.
+Conclusion: these two are not symbol-count sensitive (unlike LoadConfig, iteration 199). The iteration-224 drift is structural: Cast's old
+basin needed the Vec3/ScenePoint split (iteration 121 note: sm/sph.c as ScenePoint = 2050 bytes, 1626 differing, the exact number we now see);
+with one class Vec3 = ScenePoint the 466 build is not reachable by the old spelling. Likewise Sky::Update's 66-byte state relied on the
+ScenePoint-typed point/q/r/d (iteration 107) producing separate symbols/temps. Next lever is a structural one (a distinct non-Vec3 type
+for those locals with the original's operator symbols), not a declaration count.
+Remaining diff (insdiff --norm): Sky::Update 88 lines: Length sum order/x87 stack residence of z, s*prev slot swap, tx/ty slot swap, cos/sin store
+order; Cast 435 lines: callee-saved rotation (this=edi instead of esi, first/begin shuffle), `xor ebp,ebp` first init position, sm sum schedule.
+Dated lines added under both `// NONMATCHING:` notes. ~140 single-file compiles, 1 full run.
+
+## Iteration 225 (Vec3 identity casts) (2026-12-15)
+
+- Removed the casts between Vec3 and ScenePoint now that `typedef Vec3 ScenePoint;` makes them identities (`*(Vec3*)&a->position`,
+  `(Vec3*)&dir`, `((Vec3*)&dir)->Length()`, `(const ScenePoint&)v`, `*(Vec3*)&(expr)` on an operator result, FUN_004b3dd0's
+  P/S/D/O references now bind `*point` / `*start` / `*dir` / `*out` directly). Every touched file: identical per-function match.py output.
+  Lines changed per file: unk_40a640 5, unk_41b9e0 18, unk_458700 1, unk_45ad10 7, unk_464ab0 1 (AsVec3), unk_46eec0 2, unk_46fdf0 10,
+  unk_47c460 3, unk_4856e0 5, unk_49b8e0 11, unk_49fee0 9 (SP(), Length() calls, `&dir` arguments), unk_4b3470 1 block (4 casts).
+  No change needed (every cast there is on a float array / float member): scene_object, unk_419f00, unk_4563e0, unk_46d830,
+  unk_4b3050, unk_4b8b10, unk_469630, unk_4ba5f0.
+- Left on purpose (a cast between different types): unk_40c790 (StVec3 members vec164/170/17c/188 and float bounds[]), unk_4af230 (Vector3
+  record fields, float local.m), unk_4807d0 (Pos3 `position`), unk_49b8e0 (Vec3Slot `control[]` / `unkc8` / `unkd4`, `(Vec3*)seg->a` float
+  arrays), unk_47c460 (BODY_RIGHT / BODY_FORWARD views of local.m floats), unk_45ad10 (float `world` / wp[] / `b->torque` arrays), unk_46fdf0
+  (`*(ScenePoint*)fwd`, camera float arrays, g_shadowVertexOut), unk_41b9e0 (`v1cc`, `c->n`, `ct->pt` float arrays).
+
+## Iteration 225 (phantoms: unk_4303e0, unk_45e480, unk_420490) (2026-12-15)
+
+- Rung 0c on the three TUs (header rows and std::string rows skipped). Per-function results identical before/after in all three
+  (match.py 50/50 with Game::CreateTextRenderers' EH finding as before, 22/22 with 2 NONMATCHING incl. Car::Car and LoadTextures, 22/22;
+  ehcheck unchanged), no exact function flipped.
+- Done: src/unk_420490.cpp `CarTex` -> the real `Texture` (texture.h: ctor 0x4a8030, `Upload(RenderDevice*)` 0x4a8350; `Bind((int)dev)` calls are
+  `Upload(DAT_0056b0ac)`), old struct in `#if 0`. src/unk_4303e0.cpp `G9_Input` -> `T_56b0b4` (include/unk_495640.h first, like src/unk_495640.cpp;
+  `DAT_0056b0b4->Refresh() / Unacquire()` 0x497010 / 0x497060). src/unk_45e480.cpp `TexView` retired: MatView::texture is a `Texture*`
+  (`alphaBoost` +0x60, `EnableAlpha()` 0x4a82b0).
+- Left, with the change each needs:
+  - unk_420490.cpp: C_Point copy ctor / C_Rect ctor (0x424300 Pair::Assign, 0x4390a0 A_Rect: a real HudPoint-copy and A_Rect class in a header, as in
+    iteration 222's TSG_Point / TSG_Rect); LLVec::SizeCall and C_RectVector::Insert / SizeCall / Ucopy / Ufill / Destroy / Construct
+    (protected std::vector helpers 0x414460 / 0x424320 / 0x424350 / 0x403130 / 0x403140, 0x4bc680); StagePathText / C_String Tidy / Grow / Eos / Append (std::string stand-ins).
+  - unk_4303e0.cpp: G4/G14/G15/G16 string rows (stand-ins); G6_RectLookup::Get (0x4242f0 is PtrArray::At, a vector<UIRect*> stand-in: needs the
+    real accessor on std::vector or `rects` as PtrArray); G7_RaceMode / G9_NetRace::GetTyreDynamicsId (0x48e800) and G7_VideoCaller::PlayVictoryVideo
+    (0x452530): free functions the original calls with a dead ecx, so they have no class yet (name the owner first); G7_SlotStore::LoadRelay / SaveRelay
+    (real SlotStore, unk_44ea60.h; Game::save is `SaveGame*` in unk_4303e0.h: the member must be `SlotStore*`; SaveRelay also takes `char` args);
+    G7_Session::FUN_0048e660 (RaceMode::Lock 0x48e660 is the folded empty body; RaceSession's dtor is the same address, no honest class call);
+    G10_Point / G10_Rect / G10_RectVector (as unk_420490); GameFont (ctor 0x4a9520 is WrappedGlyphFont, unk_4acd60.h, which must derive TextRenderer
+    first: `bigText` etc. are TextRenderer*).
+  - unk_45e480.cpp: EffectView::SetParent (SceneNode::AttachTo 0x4b2b30: ModelObject / Wheel / SkidMarks / the emitters here derive the EffectBase stand-in, and
+    unk_45e480.h's ModelObject is a second class beside model_object.h's, so SceneNode is not reachable); MeshView::Link (MeshModel::SetDeformSource: SnapMesh is a
+    view of MeshModel, unk_46bb90.h); ShadowObject ctor (ShadowCaster 0x4ba5a0, name clash with unk_4ba440.h) ; ReflectionObject ctor / Create
+    (ParallelShadow, unk_46fdf0.h: `Create` takes a `ShadowEngine*` where the Car passes the RenderDevice, and Car::reflection is `PolyObject*`);
+    GlowObject ctor (ModelObject 0x4a6ac0, same two-ModelObject conflict); StageWiring::Func414360 (Holder6b0, no header class); PtrVec / PtrVectorOps
+    (vector helpers as above); CarString / CtorPathString rows (std::string stand-ins).
+- Result: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 105 findings, 0 definite; relocset 7; ehcheck 5 definite functions; phantoms 857 -> 852 definite (no new row). Every `//` line of the main repo's versions present verbatim. ~8 single-file compiles, 1 full run.
+- Merge review (iteration 225): all three accepted (the identity-cast sweep diff read at merge: casts only, identical
+  per-file results). Correction to the iteration-224 merge review: Sky::Update and SweepQuery::Cast are NOT
+  symbol-count sensitive (k = 0..63 scan, flat); their 66 -> 786 / 466 -> 1626 drift is structural — the old numbers
+  depended on Vec3 and ScenePoint being separate types (Cast's 1626 is iteration 121's "sm/sph as ScenePoint"). Lead:
+  the original may have used a distinct operator form for those locals (e.g. the out-of-line ScenePoint operators vs
+  inline Vec3 ones); test an operator-level split, not a type split, in those two functions. Phantoms 857 -> 852.
+  Header leads from the phantom section: real HudPoint-copy/A_Rect classes, the protected std::vector helpers, the
+  second ModelObject in unk_45e480.h, ShadowCaster vs unk_4ba440.h, SlotStore vs SaveGame for Game::save.

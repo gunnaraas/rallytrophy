@@ -251,11 +251,14 @@ extern const char* __cdecl GetText(int id);              // string-table lookup
 extern char* __cdecl FUN_004c1902(int v, char* buf, int radix); // _itoa
 extern const char* PTR_DAT_004f6078[];
 
+// 2026-12-15 (iteration 225): CarTex retired: its ctor / Bind (0x4a8030 / 0x4a8350) are Texture::Texture / Texture::Upload (texture.h).
+#if 0
 struct CarTex {
     BYTE pad[0x68];
     CarTex(const char* name, int flags, int zero); // 0x4a8030
     void Bind(int dev);                            // 0x4a8350
 };
+#endif
 // Four floats (a Sprite colour or rectangle) written through a float pointer: plain DWORD stores let VC6 hoist
 // the next `new`'s size push above them.
 static __forceinline void SetQuad4(DWORD* quad, float v)
@@ -427,13 +430,13 @@ void StageScreen::LoadCars()
             UiItem* wire = new UiItem;
             e->h0 = (Holder2*)wire;
             { path = dir + "/InfoPhotoWire.tga";
-            CarTex* t0 = new CarTex(path.c_str(), 0x841, 0);
+            Texture* t0 = new Texture(path.c_str(), 0x841, 0);
             wire->tex[0] = (DWORD)t0;
-            t0->Bind((int)DAT_0056b0ac); }
+            t0->Upload(DAT_0056b0ac); }
             { path = dir + "/InfoPhotoFull.tga";
-            CarTex* t1 = new CarTex(path.c_str(), 0x841, 0);
+            Texture* t1 = new Texture(path.c_str(), 0x841, 0);
             wire->tex[1] = (DWORD)t1;
-            t1->Bind((int)DAT_0056b0ac); }
+            t1->Upload(DAT_0056b0ac); }
             SetQuad4(&wire->f[0x10 - 2], 1.0f);
             SetQuad4(&wire->f[0x18 - 2], 1.0f);
             SetQuad4(&wire->f[0x1c - 2], 0.0f);
@@ -446,23 +449,23 @@ void StageScreen::LoadCars()
             UiItem* book = new UiItem;
             e->h1 = (Holder1*)book;
             { path = dir + "/carbook.tga";
-            CarTex* t2 = new CarTex(path.c_str(), 0x841, 0);
+            Texture* t2 = new Texture(path.c_str(), 0x841, 0);
             book->tex[0] = (DWORD)t2;
-            t2->Bind((int)DAT_0056b0ac); }
+            t2->Upload(DAT_0056b0ac); }
             SetItem(book);
         } while (e++, ++i < n);
     }
     UiItem* n0;
-    CarTex* n0t;
+    Texture* n0t;
     carBookNo = (Holder1*)(n0 = new UiItem);
-    n0->tex[0] = (DWORD)(n0t = new CarTex("data/menu/carbook_no.tga", 0x841, 0));
-    n0t->Bind((int)DAT_0056b0ac);
+    n0->tex[0] = (DWORD)(n0t = new Texture("data/menu/carbook_no.tga", 0x841, 0));
+    n0t->Upload(DAT_0056b0ac);
     SetItem(n0);
     UiItem* n1;
-    CarTex* n1t;
+    Texture* n1t;
     carNo = (Holder1*)(n1 = new UiItem);
-    n1->tex[0] = (DWORD)(n1t = new CarTex("data/menu/car_no.tga", 0x841, 0));
-    n1t->Bind((int)DAT_0056b0ac);
+    n1->tex[0] = (DWORD)(n1t = new Texture("data/menu/car_no.tga", 0x841, 0));
+    n1t->Upload(DAT_0056b0ac);
     SetItem(n1);
 }
 

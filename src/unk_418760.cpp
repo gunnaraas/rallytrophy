@@ -156,6 +156,7 @@ struct SphX { Vec3 c; float d; SphX(const Vec3& p, float r) : c(p) { d = r; } ~S
 // 2026-12-14 merge review: kept the x-first dot product: with it our build loads dv.z * n.z first and then dv.y * n.y, the original's instruction order (insdiff), so the float evaluation is the original's. 470 -> 466.
 // Old history:
 // reason: first draft; original frame 0xc4 keeps all pseudocode locals (no reuse), 0x418b90 EH states for Vec3 temps differ
+// 2026-12-15 (iteration 225, 69 compiles): not count-sensitive: k = 0..63 unused typedefs at the TU top (64 compiles) and k = 1,9,17,33,50 right before the function all give 1626 differing; the 466 -> 1626 jump of iteration 224 is structural: it is the old 'sm/sph.c as ScenePoint' result (2050 bytes, 1626), now that Vec3 = ScenePoint the Vec3/ScenePoint split the 466 basin used is gone. insdiff --norm (435 lines): this/first rotation is edi/ebx/esi instead of esi/ebx/ebp, first=0 init and the sm sum schedule (orig keeps edx/eax copies in a different order, ours loads ebx fields first) differ from the prologue on.
 float SweepQuery::Cast(float r, float* org, float* dir, float* outPt, float* outN)
 {
     float d2 = dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2];

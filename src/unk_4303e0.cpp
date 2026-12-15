@@ -3,6 +3,8 @@
 // Work groups: G1 (lifecycle, menu label ctor/dtor, module-end stubs; prefix G1_), G2..G17 (see the map).
 // #define GAME_FULL_LAYOUT                // the full Game class of unk_4303e0.h replaces rallytrophy.h's
 // 2026-12-15 (iteration 200): the define above is gone with rallytrophy.h's opaque Game; include/unk_4303e0.h is the one Game.
+// 2026-12-15 (iteration 225): the full T_56b0b4 (0x497010 Refresh / 0x497060 Unacquire), included before rallytrophy.h like src/unk_495640.cpp.
+#include "unk_495640.h"
 #include "nullstr.h"
 #include "debug_log.h"
 #include <string>
@@ -1681,11 +1683,12 @@ done:
 //     void FUN_004adf50();
 // };
 // The input object at DAT_0056b0b4 (include/unk_495640.h has the full class; rallytrophy.h only an opaque one).
-class G9_Input {
-public:
-    void Refresh();                     // 0x497010
-    void Unacquire();                   // 0x497060
-};
+// 2026-12-15 (iteration 225): G9_Input retired: Refresh / Unacquire are T_56b0b4's own (0x497010 / 0x497060); the old text follows.
+// class G9_Input {
+// public:
+//     void Refresh();                     // 0x497010
+//     void Unacquire();                   // 0x497060
+// };
 // The race session at Game+0x139080 (RaceSession): 0x48e660 is an empty method it is called with.
 // 2026-12-15 (iteration 204): G9_Session is G7_Session (one empty 0x48e660 view of RaceSession); the old text follows.
 // class G9_Session : public RaceSession {
@@ -2022,7 +2025,7 @@ int Game::RunDemo()
         DAT_00508be0 = 0;
     }
     ReleaseFrontEnd();
-    ((G9_Input*)DAT_0056b0b4)->Refresh();
+    DAT_0056b0b4->Refresh();
     Player player(1, 0);
     ((G9_PlayerSet&)player).Set(c[DAT_00508be0]);
     GhostRace race;
@@ -2030,7 +2033,7 @@ int Game::RunDemo()
     ((G7_Session*)&session)->FUN_0048e660();
     session.Run(&race, DAT_00508be0 + 1, 0, 0);
     session.Shutdown();
-    ((G9_Input*)DAT_0056b0b4)->Unacquire();
+    DAT_0056b0b4->Unacquire();
     BuildFrontEnd();
     return -1;
 }

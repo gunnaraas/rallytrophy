@@ -367,7 +367,7 @@ void RaceMode::DrawSetup(int a, ViewPoint* view)
         int expiry = car->recorder.lastTime;
         if (m_time < expiry) {
             Vec3 d = view->position;
-            Vec3* pos = (Vec3*)&car->body->position;
+            Vec3* pos = &car->body->position;
             d -= *pos;
             double range = DAT_005012f8 * 1.5;
             float xx = d.x * d.x;
@@ -410,7 +410,7 @@ void RaceMode::DrawSetupExcept(int a, ViewPoint* view, Car* skip)
         int expiry = car->recorder.lastTime;
         if (m_time < expiry) {
             Vec3 d = view->position;
-            Vec3* pos = (Vec3*)&car->body->position;
+            Vec3* pos = &car->body->position;
             d -= *pos;
             double range = DAT_005012f8 * 1.5;
             float xx = d.x * d.x;
@@ -1358,7 +1358,7 @@ void RaceMode::DrawPosition()
             }
         }
         CarBody* body = car->body;
-        Vec3 delta = *(Vec3*)&body->position;
+        Vec3 delta = body->position;
         delta -= m_stage->GetCheckpoint(next)->position;
         float distance = delta.x * delta.x + delta.z * delta.z + delta.y * delta.y;
         for (unsigned int i = 0; i < m_players.size(); i++) {
@@ -1382,7 +1382,7 @@ void RaceMode::DrawPosition()
                     if (otherCurrent > current) {
                         rank++;
                     } else if (otherCurrent == current) {
-                        Vec3& src = *(Vec3*)&other->body->position;
+                        Vec3& src = other->body->position;
                         delta.x = src.x; delta.y = src.y; delta.z = src.z;
                         Vec3& e = m_stage->GetCheckpoint(otherNext)->position;
                         delta.x -= e.x;
@@ -1482,7 +1482,7 @@ void RaceMode::DrawNameTags(ViewPoint* view)
             int state = player->roundState;
             if (Slot14(player) && !player->local && state != 3) {
                 CarBody* body = player->car->body;
-                Vec3 local = *(Vec3*)&body->boundsA.c;
+                Vec3 local = body->boundsA.c;
                 Vec3 world;
                 local.y = body->boundsA.b.y;
                 RmXform(&world.x, &local.x, body->world.m);

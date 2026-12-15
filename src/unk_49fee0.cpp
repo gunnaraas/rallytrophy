@@ -84,7 +84,7 @@ static inline void Normalize(Vec3& v)
 }
 
 // ScenePoint view of a Vec3 (the decomp keeps two vector classes the original probably had as one).
-static inline const ScenePoint& SP(const Vec3& v) { return (const ScenePoint&)v; }
+static inline const ScenePoint& SP(const Vec3& v) { return v; }
 
 // NONMATCHING: RALLYTROPHY 0x49ffa0
 // 2026-12-09 (iteration 106, rung 3, ~20 compiles): zero-fold lever does not apply here: the original already keeps diff.y * forward.y
@@ -173,7 +173,7 @@ void AIDriver::ScanObstacles()
         }
         Obstacle* ob = &obstacles[i];
         float distance;
-        if (along > 0.0f && ((distance = ((Vec3&)rel).Length()) < 30.0f || (distance < 40.0f && unk164 == 1))) {
+        if (along > 0.0f && ((distance = rel.Length()) < 30.0f || (distance < 40.0f && unk164 == 1))) {
             if (ownSpeed > otherSpeed || unk164 == 1) {
                 unkbc = 1;
                 ob->valid = 1;
@@ -291,7 +291,7 @@ void AIDriver::FUN_004a0420()
         float f;
         again = 0;
         int idx = scanIndex;
-        leftSum += FUN_004a1050(&obstacles[idx], (Vec3*)&dir, 1);
+        leftSum += FUN_004a1050(&obstacles[idx], &dir, 1);
         obstacles[scanIndex].leftDone = 1;
         if (leftSum == 0.0f) {
             dir.x = 0.0f;
@@ -312,7 +312,7 @@ void AIDriver::FUN_004a0420()
             Obstacle* o = &obstacles[i];
             f = -1.0f;
             if (o->valid && !o->leftDone && (o->side == 2 || o->side == 1)) {
-                f = FUN_004a0e60(o, (Vec3*)&dir);
+                f = FUN_004a0e60(o, &dir);
                 calls++;
             }
             if (f >= 0.0f) {
@@ -360,7 +360,7 @@ void AIDriver::FUN_004a0420()
     do {
         float f;
         again = 0;
-        rightSum += FUN_004a1050(&obstacles[scanIndex], (Vec3*)&dir, 0);
+        rightSum += FUN_004a1050(&obstacles[scanIndex], &dir, 0);
         obstacles[scanIndex].rightDone = 1;
         if (rightSum == 0.0f) {
             dir.x = 0.0f;
@@ -381,7 +381,7 @@ void AIDriver::FUN_004a0420()
             Obstacle* o = &obstacles[i];
             f = -1.0f;
             if (o->valid && !o->rightDone && (o->side == 3 || o->side == 1)) {
-                f = FUN_004a0e60(o, (Vec3*)&dir);
+                f = FUN_004a0e60(o, &dir);
                 calls++;
             }
             if (f >= 0.0f) {
@@ -430,13 +430,13 @@ void AIDriver::FUN_004a0420()
     if (right < dotA1 + dotV1) {
         unk110 = dotA2;
         unk558 = 2;
-        if (dotA2 < 0.0f && (!listeners[scanIndex]->local || ((Vec3*)&car->body->vel)->Length() < 5.0f)) {
+        if (dotA2 < 0.0f && (!listeners[scanIndex]->local || car->body->vel.Length() < 5.0f)) {
             unk110 = 0.0f;
         }
     } else {
         unk110 = -dotA1;
         unk558 = 1;
-        if (unk110 > 0.0f && (!listeners[scanIndex]->local || ((Vec3*)&car->body->vel)->Length() < 5.0f)) {
+        if (unk110 > 0.0f && (!listeners[scanIndex]->local || car->body->vel.Length() < 5.0f)) {
             unk110 = 0.0f;
         }
     }
@@ -457,7 +457,7 @@ void AIDriver::FUN_004a0420()
             unk110 = -0.1f;
         }
     }
-    if (((Vec3*)&car->body->vel)->Length() < 1.0f) {
+    if (car->body->vel.Length() < 1.0f) {
         unk110 = 0.0f;
     }
 }

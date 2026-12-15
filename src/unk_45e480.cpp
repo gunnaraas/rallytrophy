@@ -296,7 +296,7 @@ struct MatName {
     const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
 };
 struct MatView {
-    void* texture;                     // 0x00
+    Texture* texture;                  // 0x00 (2026-12-15, iteration 225: was void*)
     int unk4;                          // 0x04
     void* dirt;                        // 0x08: dirt texture of the glow materials
     BYTE unkc[0x18 - 0xc];
@@ -353,11 +353,14 @@ struct MaterialIter {
     void Advance() { node = node->Next(); }
     CarList<MaterialSprite*>::Node* node;
 };
+// 2026-12-15 (iteration 225): TexView retired: MatView::texture is the real Texture* (alphaBoost +0x60, EnableAlpha 0x4a82b0); old text:
+#if 0
 struct TexView {
     BYTE unk0[0x60];
     int f60;                           // 0x60
     void FUN_004a82b0();               // 0x4a82b0
 };
+#endif
 
 // NONMATCHING: RALLYTROPHY 0x45e480
 // 13542 vs 13705 bytes. Logic complete (call sequence, constants, strings and all EH state stores match: 463/461
@@ -1086,7 +1089,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             lamp0.target = &ms->texture;
             lamp0.off = ms->texture;
             if (v14 && m->texture) {
-                ((TexView*)m->texture)->f60 = v14;
+                m->texture->alphaBoost = v14;
             }
         } else if (!strcmp(m->Name(), "#E1 window back")) {
             m->f38 = l64;
@@ -1099,7 +1102,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             m->flags = (m->flags & l58) | l68 | c1c;
             lamp1.off = ms->texture;
             if (v14 && m->texture) {
-                ((TexView*)m->texture)->f60 = v14;
+                m->texture->alphaBoost = v14;
             }
         } else if (!strcmp(m->Name(), "#E1 window leftside")) {
             m->b87 = w;
@@ -1112,7 +1115,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             lamp2.target = &ms->texture;
             lamp2.off = ms->texture;
             if (v14 && m->texture) {
-                ((TexView*)m->texture)->f60 = v14;
+                m->texture->alphaBoost = v14;
             }
         } else if (!strcmp(m->Name(), "#E1 window rightside")) {
             m->f4c = lampOpacity;
@@ -1125,7 +1128,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             lamp3.target = &ms->texture;
             lamp3.off = ms->texture;
             if (v14 && m->texture) {
-                ((TexView*)m->texture)->f60 = v14;
+                m->texture->alphaBoost = v14;
             }
         } else if (strstr(m->Name(), "#E")) {
             m->f38 = i54;
@@ -1135,7 +1138,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             m->b87 = w;
         } else if (!strcmp(m->Name(), "windows")) {
             if (m->texture) {
-                ((TexView*)m->texture)->FUN_004a82b0();
+                m->texture->EnableAlpha();
             }
             m->unk4 = window[0];
             m->flags |= 2;

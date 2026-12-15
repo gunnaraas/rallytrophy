@@ -152,7 +152,7 @@ inline void BodyTransform(Vec3* out, const Vec3* in, const float* m, const Vec3*
 // Body-relative vectors: right axis (0x20), forward axis (0x40), velocity (0x1cc).
 #define BODY_RIGHT (*(Vec3*)PBODY->local.m)
 #define BODY_FORWARD (*(Vec3*)&PBODY->local.m[8])
-#define BODY_VELOCITY (*(Vec3*)&PBODY->vel)
+#define BODY_VELOCITY (PBODY->vel)
 
 // VC6 loads const float objects from memory instead of folding them, which
 // the guarded function statics below (1 / (hi - lo)) rely on.
@@ -443,7 +443,7 @@ Particle* CarParticles::SpawnCoreA(float rate)
     }
     Particle* p = DAT_0056ae90.head;
     DAT_0056ae90.head = p->next;
-    Vec3 local = *(Vec3*)&PCAR->position;
+    Vec3 local = PCAR->position;
     float h = PCAR->radius;
     local.y -= h;
     local.x += 0.05f - (rand() & 0xff) * 0.000390625f;
@@ -746,7 +746,7 @@ Particle* CarParticles::SpawnCoreC(float rate)
     Particle* p = DAT_0056ae90.head;
     Particle* nx = p->next;
     DAT_0056ae90.head = nx;
-    Vec3 local = *(Vec3*)&PCAR->position;
+    Vec3 local = PCAR->position;
     float h = PCAR->radius;
     local.y -= h;
     local.x += 0.05f - (rand() & 0xff) * 0.000390625f;

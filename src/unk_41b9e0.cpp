@@ -616,7 +616,7 @@ void PhysBody::FUN_0041c540()
     v224[1] = *(DWORD*)&pos.y;
     v224[2] = *(DWORD*)&pos.z;
     Vec3* V = (Vec3*)v224;
-    *V += *(Vec3*)&(*(ScenePoint*)v1cc * dt);
+    *V += *(ScenePoint*)v1cc * dt;
     { Vec3* W = (Vec3*)v224; W->x = off.x + W->x; W->y = off.y + W->y; W->z = off.z + W->z; }
     QuatTmp dq;
     Quat* qp = &q;
@@ -658,7 +658,7 @@ void PhysBody::FUN_0041c540()
     pp->x -= off.x;
     pp->y -= off.y;
     pp->z -= off.z;
-    const DWORD* r = (const DWORD*)&(*(ScenePoint*)&off + *(ScenePoint*)&pos);
+    const DWORD* r = (const DWORD*)&(off + pos);
     v224[0] = r[0];
     v224[1] = r[1];
     v224[2] = r[2];
@@ -874,21 +874,21 @@ int ColBody::Collide(TriCollector* q, int unused)
             Xform(&sph.n.x, bp + 6, &ax.x, &pos.x);
             sph.d = bp[9];
             pl[0].n = az;
-            pt = *(ScenePoint*)&(bp[2] * az) + *(ScenePoint*)&pp;
+            pt = bp[2] * az + pp;
             pl[0].d = pt.x * az.x + pt.y * az.y + pt.z * az.z;
-            pt = *(ScenePoint*)&(bp[5] * az) + *(ScenePoint*)&pp;
+            pt = bp[5] * az + pp;
             pl[1].n = -az;
             pl[1].d = pt.x * pl[1].n.x + pt.y * pl[1].n.y + pt.z * pl[1].n.z;
-            pt = *(ScenePoint*)&(bp[0] * ax) + *(ScenePoint*)&pp;
+            pt = bp[0] * ax + pp;
             pl[2].n = ax;
             pl[2].d = pt.x * ax.x + pt.y * ax.y + pt.z * ax.z;
-            pt = *(ScenePoint*)&(bp[3] * ax) + *(ScenePoint*)&pp;
+            pt = bp[3] * ax + pp;
             pl[3].n.x = -ax.x; pl[3].n.y = -ax.y; pl[3].n.z = -ax.z;
             pl[3].d = pt.x * pl[3].n.x + pt.y * pl[3].n.y + pt.z * pl[3].n.z;
-            pt = *(ScenePoint*)&(bp[1] * ay) + *(ScenePoint*)&pp;
+            pt = bp[1] * ay + pp;
             pl[4].n = ay;
             pl[4].d = pt.x * pl[4].n.x + pt.y * pl[4].n.y + pt.z * pl[4].n.z;
-            pt = *(ScenePoint*)&(bp[4] * ay) + *(ScenePoint*)&pp;
+            pt = bp[4] * ay + pp;
             pl[5].n = -ay;
             pl[5].d = pt.x * pl[5].n.x + pt.y * pl[5].n.y + pt.z * pl[5].n.z;
 
@@ -1011,7 +1011,7 @@ int CarBody::FUN_0041d7d0(CarBody* other, int flag)
         cc.r = bx[10];
     {
         const Vec3& m = *(Vec3*)&local.m[8];
-        p = *(ScenePoint*)&(bx[3] * m) + position;
+        p = bx[3] * m + position;
         Vec3& N = planes[0].n;
         N.x = m.x;
         N.y = m.y;
@@ -1021,7 +1021,7 @@ int CarBody::FUN_0041d7d0(CarBody* other, int flag)
     }
     {
         const Vec3& m = *(Vec3*)&local.m[8];
-        p = *(ScenePoint*)&(bx[6] * m) + position;
+        p = bx[6] * m + position;
         Vec3& N = planes[1].n;
         N = -m;
         float d = N.x * p.x; d += N.z * p.z; d += N.y * p.y;
@@ -1029,7 +1029,7 @@ int CarBody::FUN_0041d7d0(CarBody* other, int flag)
     }
     {
         const Vec3& m = *(Vec3*)local.m;
-        p = *(ScenePoint*)&(bx[1] * m) + position;
+        p = bx[1] * m + position;
         Vec3& N = planes[2].n;
         N.x = m.x;
         N.y = m.y;
@@ -1039,7 +1039,7 @@ int CarBody::FUN_0041d7d0(CarBody* other, int flag)
     }
     {
         const Vec3& m = *(Vec3*)local.m;
-        p = *(ScenePoint*)&(bx[4] * m) + position;
+        p = bx[4] * m + position;
         Vec3& N = planes[3].n;
         N = -m;
         float d = N.x * p.x; d += N.z * p.z; d += N.y * p.y;
@@ -1047,7 +1047,7 @@ int CarBody::FUN_0041d7d0(CarBody* other, int flag)
     }
     {
         const Vec3& m = *(Vec3*)&local.m[4];
-        p = *(ScenePoint*)&(bx[2] * m) + position;
+        p = bx[2] * m + position;
         Vec3& N = planes[4].n;
         N.x = m.x;
         N.y = m.y;
@@ -1057,7 +1057,7 @@ int CarBody::FUN_0041d7d0(CarBody* other, int flag)
     }
     {
         const Vec3& m = *(Vec3*)&local.m[4];
-        p = *(ScenePoint*)&(bx[5] * m) + position;
+        p = bx[5] * m + position;
         Vec3& N = planes[5].n;
         N = -m;
         float d = N.x * p.x; d += N.z * p.z; d += N.y * p.y;
@@ -1106,11 +1106,11 @@ int CarBody::FUN_0041d7d0(CarBody* other, int flag)
     CShape shA, shB;
     CHit* c2 = B1(other)->contacts + B1(other)->cnt;
     CHit* c1 = B1(this)->contacts + B1(this)->cnt;
-    Vec3 v1 = *(Vec3*)&vel;
+    Vec3 v1 = vel;
     CTri* A = head;
     int hits = 0;
     int gen = 1;
-    Vec3 v2 = *(Vec3*)&other->vel;
+    Vec3 v2 = other->vel;
     float f = DAT_004e1348 / (FL(this, 0x130) + FL(other, 0x130));
     float f1 = FL(this, 0x130) * f;
     float f2 = FL(other, 0x130) * f;
@@ -1562,7 +1562,7 @@ void CarBody::FUN_0041fc60(void* stage, void* unused)
         ScenePoint r(*(ScenePoint*)c->pt);
         Vec3 rn, av;
         r -= centre;
-        rn = CrossProduct(*(Vec3*)&r, *(Vec3*)c->n);
+        rn = CrossProduct(r, *(Vec3*)c->n);
         Xform(&av.x, &rn.x, inertia.m);
         CrossAsm(&rn.x, &av.x, &r.x);
         float inv = DAT_004e1348 / (rn.y * c->n[1] + rn.z * c->n[2] + rn.x * c->n[0] + invMass);
@@ -1573,7 +1573,7 @@ void CarBody::FUN_0041fc60(void* stage, void* unused)
         {
             ScenePoint r2(*(ScenePoint*)c->pt);
             r2 -= centre;
-            torque2 += *(ScenePoint*)&CrossProduct(*(Vec3*)&j, *(Vec3*)&r2);
+            torque2 += CrossProduct(j, r2);
         }
         if (st != 0) {
             float spd = c->n[1] * ip[1]; spd = c->n[0] * ip[0] + spd; spd = c->n[2] * ip[2] + spd;

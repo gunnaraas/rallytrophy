@@ -169,7 +169,7 @@ void U40A850Prop::Fn(int dt)
                 U40A850Car* car = it->car;
                 CarBody* a = body;
                 CarBody* b = car->body;
-                Vec3 d = *(Vec3*)&a->position; d -= *(Vec3*)&b->position;
+                Vec3 d = a->position; d -= b->position;
                 float distSq = d.x * d.x; distSq = d.z * d.z + distSq; distSq = d.y * d.y + distSq;
                 if (distSq <= 1000.0f) {
                     if (FUN_004ad1d0((float*)a->attach + 1, (float*)b->attach + 1, a->local.m, b->local.m, &a->position.x, &b->position.x)) {
@@ -190,8 +190,8 @@ void U40A850Prop::Fn(int dt)
     }
     if (active) {
         CarBody* a = body;
-        Vec3 v0 = *(Vec3*)&a->vel;
-        Vec3 w0 = *(Vec3*)&a->angVel;
+        Vec3 v0 = a->vel;
+        Vec3 w0 = a->angVel;
         U40A850Box* bx = (U40A850Box*)a->attach;
         float* m = a->local.m;
         Vec3 lo = *(Vec3*)bx->lo;
@@ -249,14 +249,14 @@ void U40A850Prop::Fn(int dt)
         Vec3 g(0.0f, 0.0f, 0.0f);
         g.y = c->mass * -14.715f;
         SetFi(&c->force.x, *(int*)&c->force.x, c->force.y + g.y, *(int*)&c->force.z);
-        Vec3 dir = *(Vec3*)&c->vel;
+        Vec3 dir = c->vel;
         float speedSq = dir.z * dir.z + dir.y * dir.y + dir.x * dir.x;
         if (speedSq > 0.1f) {
             float invLen = 1.0f / (float)sqrt(dir.x * dir.x + (dir.z * dir.z + dir.y * dir.y));
             dir.y = dir.y * invLen;
             dir.x = invLen * dir.x;
             dir.z = dir.z * invLen;
-            ScenePoint r = (*(ScenePoint*)&dir) * -(speedSq * k); // ScenePoint operator* (0x40b0c0); Vec3 and ScenePoint are the original's one vector class
+            ScenePoint r = dir * -(speedSq * k); // ScenePoint operator* (0x40b0c0); Vec3 and ScenePoint are the original's one vector class
             c->force.x += r.x;
             c->force.y += r.y;
             c->force.z += r.z;

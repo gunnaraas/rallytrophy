@@ -182,7 +182,7 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
     d.z = d.z * inv;
     EffectVertex quad[4];
     Vec3 c = *(Vec3*)&position;
-    c -= *(Vec3*)&(*(ScenePoint*)&d * 1.0f);
+    c -= d * 1.0f;
     for (int i = 0; i < 4; i++) {
         quad[i].normal.x = axis.x;
         quad[i].normal.y = axis.y;
@@ -236,7 +236,7 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
             quad[j].position.x = c.x;
             quad[j].position.y = c.y;
             quad[j].position.z = c.z;
-            quad[j].position += *(Vec3*)&corner[j];
+            quad[j].position += corner[j];
         }
         quad[0].color = col;
         quad[1].color = col;

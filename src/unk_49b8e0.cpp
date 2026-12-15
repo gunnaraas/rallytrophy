@@ -549,7 +549,7 @@ struct CarBodyVelocity {
 #endif
 // 2026-12-15 (iteration 224): ScenePoint is a typedef of Vec3, so AsVec3 is an identity and is gone (its users name the members directly):
 #if 0
-static inline Vec3& AsVec3(ScenePoint& p) { return *(Vec3*)&p; }
+static inline Vec3& AsVec3(ScenePoint& p) { return p; }
 #endif
 
 // FUNCTION: RALLYTROPHY 0x49d060
@@ -739,20 +739,20 @@ float AIDriver::FUN_0049d720(Vec3* point, AiSegment* seg)
     ScenePoint dir;
     ScenePoint nearest;
     dir = *(ScenePoint*)&seg->control[0] - *(ScenePoint*)seg->a;
-    FUN_004b3dd0(point, (Vec3*)seg->a, (Vec3*)&dir, (Vec3*)&nearest);
+    FUN_004b3dd0(point, (Vec3*)seg->a, &dir, &nearest);
     dir = *(ScenePoint*)point - nearest;
-    float best = ((Vec3*)&dir)->Length();
+    float best = dir.Length();
     dir = *(ScenePoint*)&seg->control[1] - *(ScenePoint*)&seg->control[0];
     FUN_004b3dd0(point, (Vec3*)&seg->control[0], (Vec3*)&dir, (Vec3*)&nearest);
     dir = *(ScenePoint*)point - nearest;
-    if (((Vec3*)&dir)->Length() < best) {
-        best = ((Vec3*)&dir)->Length();
+    if (dir.Length() < best) {
+        best = dir.Length();
     }
     dir = *(ScenePoint*)seg->b - *(ScenePoint*)&seg->control[1];
     FUN_004b3dd0(point, (Vec3*)&seg->control[1], (Vec3*)&dir, (Vec3*)&nearest);
     dir = *(ScenePoint*)point - nearest;
-    if (((Vec3*)&dir)->Length() < best) {
-        best = ((Vec3*)&dir)->Length();
+    if (dir.Length() < best) {
+        best = dir.Length();
     }
     return best;
 }
@@ -816,7 +816,7 @@ float AIDriver::FUN_0049d970()
     fwd.x = body->local.m[8];
     fwd.z = body->local.m[10];
     fwd.y = body->local.m[9];
-    Vec3 vel2 = *(Vec3*)&body->vel;
+    Vec3 vel2 = body->vel;
     float look = 5.0f;
     if (vel2.Length() > DAT_004e134c) {
         look = (vel2.y * fwd.y + vel2.z * fwd.z + vel2.x * fwd.x) * DAT_00500d00 + DAT_004e1348;
@@ -1059,8 +1059,8 @@ float AIDriver::FUN_0049e3d0()
     float dCur;
     float dNext;
     do {
-        dCur = FUN_0049d720((Vec3*)&p, cur);
-        dNext = FUN_0049d720((Vec3*)&p, next);
+        dCur = FUN_0049d720(&p, cur);
+        dNext = FUN_0049d720(&p, next);
         if (dCur > dNext) {
             prev = cur;
             cur = next;
@@ -1078,7 +1078,7 @@ float AIDriver::FUN_0049e3d0()
     v0.z = u0->z - cur->a->z;
     v0.y = 0.0f;
     float len0 = v0.LengthXZ();
-    FUN_004b3dd0((Vec3*)&p, (Vec3*)cur->a, (Vec3*)&v0, (Vec3*)&n);
+    FUN_004b3dd0(&p, (Vec3*)cur->a, &v0, &n);
     SubV(&n, &p, &v0);
     v0.y = 0.0f;
     AiVec3 v1;

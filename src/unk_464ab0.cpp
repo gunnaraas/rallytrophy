@@ -24,7 +24,7 @@ static SkidFrustum s_frustum;       // 0x508f68
 static inline Vec3& AsVec3(float* row) { return *(Vec3*)row; }
 // 2026-12-15 (iteration 224): ScenePoint is a typedef of Vec3: the ScenePoint overload is an identity and is gone (the eyes read boundsA.c directly):
 #if 0
-static inline Vec3& AsVec3(ScenePoint& p) { return *(Vec3*)&p; }
+static inline Vec3& AsVec3(ScenePoint& p) { return p; }
 #endif
 
 void FUN_0048e660_plain();          // the folded empty function 0x48e660

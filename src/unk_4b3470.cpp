@@ -133,10 +133,11 @@ float __cdecl TriClosest4b(float* point, float* origin, float* e1, float* e2, fl
 void __cdecl FUN_004b3dd0(const Vec3* point, const Vec3* start, const Vec3* dir, Vec3* out)
 {
     // Vec3 params cast to ScenePoint: the original's vector class has the out-of-line operators 0x414330/0x40b0c0/0x419f00.
-    const ScenePoint& P = *(const ScenePoint*)point;
-    const ScenePoint& S = *(const ScenePoint*)start;
-    const ScenePoint& D = *(const ScenePoint*)dir;
-    ScenePoint& O = *(ScenePoint*)out;
+    // 2026-12-15 (iteration 225): Vec3 and ScenePoint are one class now, so the casts are gone; the references stay as the readable names.
+    const Vec3& P = *point;
+    const Vec3& S = *start;
+    const Vec3& D = *dir;
+    Vec3& O = *out;
     ScenePoint rel = P - S;
     float t = rel.y * D.y;
     t += rel.x * D.x;

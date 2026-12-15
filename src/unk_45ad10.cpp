@@ -1766,7 +1766,7 @@ void Car::ApplySuspensionForces()
 // 2026-12-15 (iteration 215): Car members instead of the W6_Car view (tireWidth, tireMass, invTireMass, dt, invDt, body->rot / pos, vec1464, stageRef.stage, tyreSurface, hitNormal / hitDepth / hitPoint, wheelSurface), 1138 bytes / 235 differing as before. The r / wp float* walk over spring[0].vel / wheel[0].vec124.z stays: the typed `Wheel* w` / `CarSpring* sp` loops build 1132-1135 bytes / 561-571 differing (the base registers move). The hitNormal copy stays a ScenePoint copy (the Vec3 assignment: 1135 / 277); query, stage tables, CarBody::d230 (float depth) and the W6_Pair copy into Wheel::params (Vec3) keep their file-local views.
 // 2026-12-15 (iteration 215): the world -= up * dist line below was spelled over the W6_Car view; its old text:
 #if 0
-            *(ScenePoint*)&world -= *(ScenePoint*)&c->body->rotation[4] * dist; // original's vector class is ScenePoint (0x40b0c0)
+            world -= c->body->rotation[4] * dist; // original's vector class is ScenePoint (0x40b0c0)
 #endif
 void Car::UpdateWheelContact()
 {
@@ -1856,7 +1856,7 @@ void Car::UpdateWheelContact()
         wp[-0x114 / 4] = t2;
         if (((int*)wp)[0x16c / 4]) {
 #if 0 // 2026-12-15 (iteration 217): SceneNode::local (was CarBody::rot); the old line:
-            *(ScenePoint*)&world -= *(ScenePoint*)&body->rot.m[4] * dist; // original's vector class is ScenePoint (0x40b0c0)
+            world -= body->rot.m[4] * dist; // original's vector class is ScenePoint (0x40b0c0)
 #endif
             *(ScenePoint*)&world -= *(ScenePoint*)&body->local.m[4] * dist; // original's vector class is ScenePoint (0x40b0c0)
             if (!((W6_Query*)&vec1464)->Surface(radius + 0.01f, &world, &hitNormal[i], &hitDepth[i], &hitPoint[i], &wheelSurface[i])) {
@@ -1864,7 +1864,7 @@ void Car::UpdateWheelContact()
             } else {
                 W6_Stage* st = (W6_Stage*)stageRef.stage;
                 ((void**)wp)[0x184 / 4] = &tyreSurface[st->surfaceType[wheelSurface[i]]];
-                *(ScenePoint*)&wp[0x188 / 4] = (const ScenePoint&)hitNormal[i]; // ScenePoint copy: the Vec3 assignment builds 1135 bytes / 277 differing
+                *(ScenePoint*)&wp[0x188 / 4] = hitNormal[i]; // ScenePoint copy: the Vec3 assignment builds 1135 bytes / 277 differing
                 wp[0x1fc / 4] = W6_PassFloat(st->grip[wheelSurface[i]]);
                 *(W6_Pair*)&wp[0x194 / 4] = st->pair[wheelSurface[i]];
             }
@@ -2040,7 +2040,7 @@ void Car::PlaceAt(StartPosition* start, void* world)
             dir.x *= (k = -W7_kRay);
             dir.y *= k;
             dir.z *= k;
-            float r = ((W6_Query*)q)->Trace(tireRadius, &wp, (Vec3*)&dir, 0, 0);
+            float r = ((W6_Query*)q)->Trace(tireRadius, &wp, &dir, 0, 0);
             if (r < 1.0f) {
                 if (r < best) {
                     best = r;
@@ -2114,7 +2114,7 @@ void Car::PlaceAt(StartPosition* start, void* world)
         dir.x *= (k = -W7_kRay);
         dir.y *= k;
         dir.z *= k;
-        float r = ((W6_Query*)q)->Trace(tireRadius, &wp, (Vec3*)&dir, 0, 0);
+        float r = ((W6_Query*)q)->Trace(tireRadius, &wp, &dir, 0, 0);
         if (r < best) {
             best = r;
             if (i < 2)
@@ -2149,7 +2149,7 @@ void Car::PlaceAt(StartPosition* start, void* world)
         dir.x *= k;
         dir.y *= k;
         dir.z *= k;
-        float r = ((W6_Query*)q)->Trace(rr, &wp, (Vec3*)&dir, 0, 0);
+        float r = ((W6_Query*)q)->Trace(rr, &wp, &dir, 0, 0);
         float dist = r * len;
         float base = W6_Depth(this->body);
         float c = base + (dist + rr - qp.y);
@@ -2195,7 +2195,7 @@ void Car::PlaceAt(StartPosition* start, void* world)
                 const float* point = (const float*)&u;
                 W7_TRANSFORM_ADD();
             }
-            if (!((W6_Query*)q)->Surface(rr + 0.01f, &wp, (Vec3*)&v->hitNormal[i], &hitDepth[i], &hitPoint[i], &wheelSurface[i])) {
+            if (!((W6_Query*)q)->Surface(rr + 0.01f, &wp, &v->hitNormal[i], &hitDepth[i], &hitPoint[i], &wheelSurface[i])) {
                 w->contact = 0;
             } else {
                 int s = v->stage->surfaceType[wheelSurface[i]];

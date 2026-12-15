@@ -393,7 +393,7 @@ Car* car = carPtr;
                 effect70->SetParameters(w, w, 0);
             }
             float suspension = (car->wheel[1].unk314 + car->wheel[0].unk314) * 0.5f;
-            float speed = ((Vec3*)&car->body->vel)->Length();
+            float speed = car->body->vel.Length();
             float level;
             if (speed < 5.0f) {
                 level = 0;
