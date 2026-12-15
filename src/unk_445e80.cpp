@@ -139,7 +139,7 @@ struct SME_WarpPoint {
 // SME_ROWPAD (16.0f) and SME_COLW (400.0f, 0x4e15c4) are pooled float literals in the original: written as the literals (iteration 188).
 class SME_Game : public MenuGame {
 public:
-    int FUN_004368a0(MenuScreen* screen);
+    int ConfirmExit(MenuScreen* screen);
 };
 
 
@@ -805,7 +805,7 @@ int ServiceMenu::Frame()
             m_game->Play(0);
         }
         if (back) {
-            if (mode == 0 && ((SME_Game*)m_game)->FUN_004368a0(this)) {
+            if (mode == 0 && ((SME_Game*)m_game)->ConfirmExit(this)) {
                 done = 1;
             } else if (mode == 1) {
                 int idx = m_selected;
@@ -841,7 +841,7 @@ int ServiceMenu::Frame()
                     picked = 1;
                     break;
                 case 5:
-                    if (((SME_Game*)m_game)->FUN_004368a0(this)) {
+                    if (((SME_Game*)m_game)->ConfirmExit(this)) {
                         done = 1;
                     }
                     break;
@@ -1009,7 +1009,7 @@ int ServiceMenu::Frame()
         DAT_0057ba20 = 0;
         DAT_0057ba24 = 0;
     }
-    FUN_00438d00();
+    DeleteItemRects();
     int r = m_selected;
     if (done || DAT_0057b9f4) {
         r = -1;

@@ -472,7 +472,7 @@ int GameScreen11A4::Frame()
         DAT_0057ba24 = 0;
     }
     int r = m_selected;
-    FUN_00438d00();
+    DeleteItemRects();
     if (done || DAT_0057b9f4) {
         r = -1;
         m_game->Play(2);

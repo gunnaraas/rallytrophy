@@ -165,12 +165,12 @@ void MenuManager::Release()
         ((MenuScreen*)&screena48)->Release();
         m_state = 0;
         m_game = 0;
-        FUN_00438d00();
+        DeleteItemRects();
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x43cb50
-void MenuManager::FUN_0043cb50(int arg)
+void MenuManager::ApplyDetailSettings(int arg)
 {
     screen2a8.ApplyDetailSettings(arg);
 }
@@ -280,7 +280,7 @@ int MenuManager::Frame()
         game->UpdateVideo();
         if (DAT_0056b0ac->BeginScene()) {
             DAT_0056b0ac->vf38(0);
-            game->FUN_00432a40();
+            game->RenderVideo();
             game->DrawVideo(1);
             text->SetColorObj(Color(DAT_00508bfc));
             text->scaleX = DAT_0056aea8 * 2.0f;

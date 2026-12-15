@@ -816,7 +816,7 @@ void TrackSelectMenu::LoadRallyData()
             } else {
                 lengthText.AppendA(GetText(0xe));
             }
-            TD_Record* record = (TD_Record*)TD_Records(m_game)->FUN_0048ffd0(r, k, 0, 0);
+            TD_Record* record = (TD_Record*)TD_Records(m_game)->GetRecordSkip3(r, k, 0, 0);
             int time = DAT_00501458 ? record->arcadeTime : record->time;
             FormatTime(time, text);
             TD_Str& recordTime = TD_S(info->recordTime[k]);
@@ -879,7 +879,7 @@ void TrackSelectMenu::Release()
         trackBook = 0;
         m_state = 0;
         m_game = 0;
-        FUN_00438d00();
+        DeleteItemRects();
     }
 }
 

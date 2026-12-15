@@ -503,7 +503,7 @@ int PlayerNameMenu::Run()
         DAT_0057ba24 = 0;
     }
     int r = m_selected;
-    FUN_00438d00();
+    DeleteItemRects();
     ((A4_Device*)DAT_0056b0ac)->busy = 0;
     for (int i = 0; i < 6; i++) {
         memcpy((char*)DAT_00501300 + 0x38 + i * 30, name[i].c_str(), strlen(name[i].c_str()) + 1);

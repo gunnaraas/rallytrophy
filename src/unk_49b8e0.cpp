@@ -225,9 +225,9 @@ void AIDriver::Update(float dt, int local)
                 unk11c = time * 0.0001f;
             }
         }
-        float steer = FUN_0049c100();
+        float steer = ComputeSteer();
         CheckObstacles();
-        FUN_0049f400();
+        UpdateTractionLimits();
         FUN_0049e3d0();
         FUN_0049d060();
         SetCarSteering(steer);
@@ -239,11 +239,11 @@ void AIDriver::Update(float dt, int local)
 }
 
 // FUNCTION: RALLYTROPHY 0x49c100
-float AIDriver::FUN_0049c100()
+float AIDriver::ComputeSteer()
 {
     float target = UpdatePathTarget();
     FUN_0049d970();
-    return FUN_0049d950(target);
+    return ProportionalSteer(target);
 }
 
 // original: FUN_004a7f30 is Vec3Slot::Spline (a Catmull-Rom spline through p1..p2 with x,y,z = t, t^2, t^3).
@@ -744,7 +744,7 @@ float AIDriver::FUN_0049d720(Vec3* point, AiSegment* seg)
 }
 
 // FUNCTION: RALLYTROPHY 0x49d950
-float AIDriver::FUN_0049d950(float unused)
+float AIDriver::ProportionalSteer(float unused)
 {
     return (skill[2] + tuning[3]) * (unk110 - unk34) * unk124;
 }
@@ -1294,7 +1294,7 @@ int AIDriver::FUN_0049f1f0(Player* other)
 }
 
 // FUNCTION: RALLYTROPHY 0x49f400
-void AIDriver::FUN_0049f400()
+void AIDriver::UpdateTractionLimits()
 {
     float sum = 0.0f;
     float min = 1.0f;

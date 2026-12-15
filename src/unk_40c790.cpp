@@ -79,14 +79,12 @@ extern void FUN_0040c5e0();
 extern void FUN_004a8580();
 extern void FUN_004a86d0();
 
-#define IV(p, o) (*(int*)((BYTE*)(p) + (o)))
-#define FV(p, o) (*(float*)((BYTE*)(p) + (o)))
 // Pointer vectors whose push_back stays the shared out-of-line insert(end(), 1, x) instance (0x4bc680).
 struct StPtrVecIns : std::vector<void*> {
     void Ins(iterator pos, unsigned int n, void* const& x);           // 0x4bc680
     void PushBack(void* const& x) { Ins(end(), 1, x); }
 };
-#define VEC(off) (*(StPtrVecIns*)((BYTE*)this + (off)))
+#define VEC(m) (*(StPtrVecIns*)&(m))   // the member viewed as a pointer vector with the shared insert
 // The sign/checkpoint list holds StSign*; its insert is the same folded instance (0x4bc680).
 struct StSignVec : std::vector<StSign*> {
     void Ins(iterator pos, unsigned int n, StSign* const& x);         // 0x4bc680
@@ -100,11 +98,12 @@ struct StEntryVec : std::vector<StGridEntry*> {
     void Ins(iterator pos, unsigned int n, StGridEntry* const& x);    // 0x4bc680
     void PushBack(StGridEntry* const& x) { Ins(end(), 1, x); }
 };
-#define VECP(p, off) (*(StPtrVecIns*)((BYTE*)(p) + (off)))
-#define VECT(T, p, off) (*(T*)((BYTE*)(p) + (off)))   // a pointer vector viewed with its element type
+#define VECT(T, p, m) (*(T*)&(p)->m)   // a pointer vector viewed with its element type
 #define RAW ((StStageRaw*)this)
 
 
+struct StNetRaces { BYTE pad[0x3680]; struct { int stage; BYTE pad[0x5e4]; } race[1]; };   // GameView: per-race table of 0x5e8 bytes, stage number first
+struct StColTreeStats { BYTE pad[0x24]; int unk24; };   // StColTree: +0x24 is 0 when Build found degenerate triangles
 struct StNetInfo { BYTE pad[0x28]; int raceIndex; int stage; };   // DAT_00501450 fields used here
 
 // Path strings of this constructor. Early sites keep assign/append out of line and the destructor is the
@@ -248,7 +247,16 @@ struct StPathFull {
 };
 
 struct StMeshMats { BYTE pad[0x30]; std::vector<BYTE**> mats; int vertCount; int triCount; };   // first mesh of an object: material slots at +0x30
-struct StCell { float x, y, z; BYTE d[0xb0 - 12]; StCell(); ~StCell(); };   // 0x40c520 / 0x40c5e0
+struct StCell {                     // 0xb0 bytes, ctor 0x40c520, dtor 0x40c5e0
+    float x, y, z;                  // +0x00 (cell origin; FillCells reads x and z)
+    BYTE d[0x60 - 12];              // +0x0c lists (TimedLists, five lists at 0x60..0xa0 are CellLists)
+    StEntryVec entries;             // +0x60: grid entries of the track blocks that touch the cell
+    BYTE d70[0x80 - 0x70];
+    StPtrVecIns colModels;          // +0x80: collision models of the cell
+    BYTE d90[0xb0 - 0x90];
+    StCell(); ~StCell();
+};
+typedef char StCellOffsetCheck[(offsetof(StCell, entries) == 0x60 && offsetof(StCell, colModels) == 0x80 && sizeof(StCell) == 0xb0) ? 1 : -1];
 struct StF3 { StF3() {} ~StF3() {} float v[3]; };   // empty ctor/dtor: gives the original's EH state per vector local
 struct StMix { StMix(const int* src) { a = src[0]; c = src[2]; } ~StMix() {} int a; float b; int c; };   // int/float/int copy of the sign's extent fields
 
@@ -273,9 +281,17 @@ static inline void Progress(LoadingLabel* label, float done, float total, const 
     label->SetProgress((done / total) * phase.span + phase.start);
 }
 
+// The scene-node subclasses of the stage models keep per-kind words behind the name (SceneNode ends at 0x124).
+struct StNodeKind : SceneNode {
+    int kind;       // +0x124: 1 = sun light, 2 = city light (type-2 nodes)
+    int colB;       // +0x128: light colour, copied from the scene state
+    int colA;       // +0x12c
+    int param130;   // +0x130: light colour (type 2); set to 1 on parts whose name starts with "z" (type 3)
+};
+
 static inline const char* NameOf(void* p)    // object name (std::string at +0x114), "" when empty
 {
-    const char* s = (const char*)IV(p, 0x118);
+    const char* s = ((SceneNode*)p)->name.ptr;
     return s ? s : NullStr::Get();
 }
 
@@ -289,11 +305,11 @@ static __forceinline int RoundF(float v)
     return r;
 }
 
-#define FV(p, o) (*(float*)((BYTE*)(p) + (o)))
-#define IV(p, o) (*(int*)((BYTE*)(p) + (o)))
 
 // A grid cell (a StageLoader, 0xb0 bytes) seen through its five own lists at 0x60..0xa0 (StageLoader::w0..w4). The
 // original reads them with StageIntVec's inline Size(); std::vector's size() there stops the x/y strength reduction.
+struct StGridCircle { BYTE pad[0x1c]; float x, y, z, radius; };   // list 2 objects: centre (x, z) and radius
+struct StGridPoint30 { BYTE pad[0x30]; float x, y, z; };         // list 3 objects: position (x, z)
 struct CellLists { BYTE pad[0x60]; StageIntVec list[5]; };
 
 extern ConfigKey DAT_004f3b50[];   // Fx1UVScale, Fx1UVSpeed, Fx2UVScale, Fx2UVSpeed (4)
@@ -570,7 +586,7 @@ Stage::Stage(int a, int b, int c, int d)
         text += " ";
         text += GetText(0x1b);
         text += " ";
-        int st = net->stage; _itoa(st - IV((BYTE*)DAT_0056b0c8, 0x3680 + race * 0x5e8), num, 10);
+        int st = net->stage; _itoa(st - ((StNetRaces*)DAT_0056b0c8)->race[race].stage, num, 10);
         text += num;
     }
     text += "\n";
@@ -624,14 +640,14 @@ Stage::Stage(int a, int b, int c, int d)
         SceneNode* node = (SceneNode*)mf1.v48[i];
         void* p = node;                       // the untyped handle the lists take by reference (lives in memory)
         if (node->type == 2) {
-            if (IV(node, 0x124) == 1) {
+            if (((StNodeKind*)node)->kind == 1) {
                 float fz = vec1c.z, fy = vec1c.y, fx = vec1c.x;
                 int c1 = Live(scene).unk1e0, c0 = Live(scene).unk1dc;
                 node->id = 126;
                 float* f = (float*)p;         // light object view: colour ints at 0x128.., frame floats at 0x20..
-                IV(f, 0x12c) = c1;
-                IV(f, 0x128) = c0;
-                IV(f, 0x130) = Live(scene).unk1e4;
+                ((StNodeKind*)f)->colA = c1;
+                ((StNodeKind*)f)->colB = c0;
+                ((StNodeKind*)f)->param130 = Live(scene).unk1e4;
                 if (fz * fz + fy * fy + fx * fx > DAT_004e139c) {
                     float nx = -vec1c.x;
                     float nz = -vec1c.z;
@@ -654,17 +670,17 @@ Stage::Stage(int a, int b, int c, int d)
                         Normalize(&f[0xc]);
                     }
                 }
-            } else if (IV(node, 0x124) == 2 && node->parent != 0) {
+            } else if (((StNodeKind*)node)->kind == 2 && node->parent != 0) {
                 StCityLight* light = new StCityLight(node, &texCache, &sprite6b4, &sprite788);
                 ((StShow*)node)->Show();
-                VEC(0x68).PushBack(light);
-                VEC(0x28).PushBack(light);
+                VEC(preloadObjs).PushBack(light);
+                VEC(sceneObjs).PushBack(light);
             }
         } else {
             node->id = 1;
-            if (IV(p, 4) == 1) {
+            if (((SceneNode*)p)->type == 1) {
                 ((StSceneObj*)p)->Place(Live(scene).placement);
-                if ((IV(p, 0xc) & 0x80) != 0) {
+                if ((((SceneNode*)p)->flags & 0x80) != 0) {
                     StMeshMats* mesh = (StMeshMats*)((StMeshList*)((BYTE*)p + 0x124))->At(0);
                     for (unsigned int k = 0; k < mesh->mats.size(); k++) {
                         Sprite* e = (Sprite*)*mesh->mats[k];
@@ -675,18 +691,18 @@ Stage::Stage(int a, int b, int c, int d)
                 }
             }
         }
-        VEC(0x28).PushBack(p);
+        VEC(sceneObjs).PushBack(p);
         Progress((LoadingLabel*)unk1364, i + 1, (int)mf1.v48.size(), DAT_00508490);
     }
 
     // model 1 list at +0x38
     for (i = 0; i < (int)mf1.v38.size(); i++) {
         void* t = mf1.v38[i];
-        VEC(0x38).PushBack(t);
-        ((StSceneObj*)VEC(0x38)[i])->Place(Live(scene).placement);
-        ((StVirt*)VEC(0x38)[i])->Prepare(1);
-        ((StSceneObj2*)VEC(0x38)[i])->Refresh();
-        ((SceneNode*)VEC(0x38)[i])->id = 1;
+        VEC(blockObjs).PushBack(t);
+        ((StSceneObj*)VEC(blockObjs)[i])->Place(Live(scene).placement);
+        ((StVirt*)VEC(blockObjs)[i])->Prepare(1);
+        ((StSceneObj2*)VEC(blockObjs)[i])->Refresh();
+        ((SceneNode*)VEC(blockObjs)[i])->id = 1;
         Progress((LoadingLabel*)unk1364, i + 1, (int)mf1.v38.size(), DAT_00508488);
     }
 
@@ -697,25 +713,25 @@ Stage::Stage(int a, int b, int c, int d)
         void* p = node;
         if (node->type == 3) {
             StSceneObj* part = (StSceneObj*)p;
-            VECT(StObjVec, this, 0x78).PushBack(part);
+            VECT(StObjVec, this, partObjs).PushBack(part);
             if (_strnicmp(NameOf(p), "z", 1) == 0)
-                IV(part, 0x130) = 1;
+                ((StNodeKind*)part)->param130 = 1;
         } else if (node->type == 2) {
             // the == 1 block sits out of line after the loop (VC6: if (!x) A else B)
             // (2026-12-14: written == 1 first; its push is cross-jumped into the plain-object push below)
-            if (IV(node, 0x124) == 1) {
-                VEC(0x68).PushBack(p);
-            } else if (IV(node, 0x124) == 2) {
+            if (((StNodeKind*)node)->kind == 1) {
+                VEC(preloadObjs).PushBack(p);
+            } else if (((StNodeKind*)node)->kind == 2) {
                 StCityLight* light = new StCityLight(node, &texCache, &sprite6b4, &sprite788);
-                VEC(0x68).PushBack(light);
-                VEC(0x28).PushBack(light);
+                VEC(preloadObjs).PushBack(light);
+                VEC(sceneObjs).PushBack(light);
                 i++;
                 continue;
             }
         } else if (_strnicmp(NameOf(p), "split", 5) == 0) {
             RAW->AddSplit(p);
         } else {
-            int kind = IV(p, 0x11c);
+            int kind = ((SceneNode*)p)->name.length;   // "start" is 5 characters long
             if ((kind == 5 || kind == 7) && _strnicmp(NameOf(p), "start", 5) == 0) {
                 RAW->AddStart(p);
                 i++;
@@ -727,13 +743,13 @@ Stage::Stage(int a, int b, int c, int d)
                 memcpy(s->mat, (BYTE*)p + 0x20, 0x40);
                 StF3 ext; ext.v[0] = 250.0f; ext.v[1] = 200.0f; ext.v[2] = 250.0f;
                 StMix c((int*)((BYTE*)p + 0xb8));
-                c.b = FV(p, 0xa4) * DAT_004e13c4 + FV(p, 0xb0) * DAT_004e1390;
+                c.b = ((SceneNode*)p)->boundsA.a.y * DAT_004e13c4 + ((SceneNode*)p)->boundsA.b.y * DAT_004e1390;
                 s->body = new StBody(p, 150.0f, ext.v, (float*)((BYTE*)p + 0xb8));
                 s->body->SetCollision2(p);
                 *(ScenePoint*)s->body->pos = *(ScenePoint*)((BYTE*)p + 0x14);
                 s->f4c = 1.45f;
                 s->Sync();
-                VECT(StSignVec, this, 0x88).PushBack(s);
+                VECT(StSignVec, this, signs).PushBack(s);
             } else if (_strnicmp(NameOf(p), "checkpoint", 10) == 0) {
                 StSign* s = new StSign;
                 *(ScenePoint*)s->pos = *(ScenePoint*)((BYTE*)p + 0x14);
@@ -744,10 +760,10 @@ Stage::Stage(int a, int b, int c, int d)
                 *(ScenePoint*)s->body->pos = *(ScenePoint*)((BYTE*)p + 0x14);
                 s->f4c = 1.45f;
                 s->Sync();
-                VECT(StSignVec, this, 0x88).PushBack(s);
+                VECT(StSignVec, this, signs).PushBack(s);
             } else {
                 if ((((SceneNode*)p)->flags & lodMask) == 0)
-                    VEC(0x68).PushBack(p);
+                    VEC(preloadObjs).PushBack(p);
             }
         }
         i++;
@@ -783,11 +799,11 @@ Stage::Stage(int a, int b, int c, int d)
         }
     }
     DEBUG_LOG("Create track blocks");
-    for (n = 0; n < VEC(0x38).size(); n++) {
-        StGridEntry* e = new StGridEntry(VEC(0x38)[n]);
-        VECT(StEntryVec, this, 0x134).PushBack(e);
-        void* cell = RAW->Cell((float*)((BYTE*)e->d[1] + 0xb8));
-        VECT(StEntryVec, cell, 0x60).PushBack(e);
+    for (n = 0; n < VEC(blockObjs).size(); n++) {
+        StGridEntry* e = new StGridEntry(VEC(blockObjs)[n]);
+        VECT(StEntryVec, this, gridEntries).PushBack(e);
+        StCell* cell = (StCell*)RAW->Cell((float*)((BYTE*)e->d[1] + 0xb8));
+        cell->entries.PushBack(e);
     }
 
     // collision model (c.bmf)
@@ -799,29 +815,29 @@ Stage::Stage(int a, int b, int c, int d)
     StModelFile mf3(colModel.c_str(), texDir.c_str(), 0, &listac, 0);
 
     for (i = 0; i < (int)mf3.v48.size(); i++)
-    { void* t = mf3.v48[i]; VEC(0x48).PushBack(t); }
+    { void* t = mf3.v48[i]; VEC(colObjs48).PushBack(t); }
     for (i = 0; i < (int)mf3.v38.size(); i++) {
-        void* t3 = mf3.v38[i]; VEC(0x58).PushBack(t3);
-        ((StVirt*)VEC(0x58)[i])->Prepare(1);
+        void* t3 = mf3.v38[i]; VEC(colBlocks).PushBack(t3);
+        ((StVirt*)VEC(colBlocks)[i])->Prepare(1);
         Progress((LoadingLabel*)unk1364, i + 1, (int)mf3.v38.size(), DAT_00508480);
     }
     DEBUG_LOG("Create collision blocks");
-    for (n = 0; n < VEC(0x58).size(); n++) {
-        void* o = VEC(0x58)[n];
+    for (n = 0; n < VEC(colBlocks).size(); n++) {
+        void* o = VEC(colBlocks)[n];
         void* m = new StColModel(o, 0);         // the cell/collision lists hold the model pointer itself
         ((StColModel*)m)->Update();
         ((StColModel*)m)->tree->Build(0x10);
-        VEC(0x154).PushBack(m);
-        void* cell = RAW->Cell((float*)((BYTE*)o + 0xb8));
-        VECP(cell, 0x80).PushBack(m);
+        VEC(colModels).PushBack(m);
+        StCell* cell = (StCell*)RAW->Cell((float*)((BYTE*)o + 0xb8));
+        cell->colModels.PushBack(m);
         if (o)
             delete (StVirt*)o;
-        Progress((LoadingLabel*)unk1364, (int)(n + 1), VEC(0x58).size(), DAT_00508478);
+        Progress((LoadingLabel*)unk1364, (int)(n + 1), VEC(colBlocks).size(), DAT_00508478);
     }
     DEBUG_LOG("Create collision objects");
     for (i = 0; i < (int)mf3.v28.size(); i++) {
         void* p = mf3.v28[i];
-        if (IV(p, 4) == 1) {
+        if (((SceneNode*)p)->type == 1) {
             StMeshMats* mesh = (StMeshMats*)((StMeshList*)((BYTE*)p + 0x124))->At(0);
             if (mesh->vertCount == 0) {
                 StageLog("FATAL ERROR: collision mesh %s has no vertices.", NameOf(p));
@@ -835,11 +851,11 @@ Stage::Stage(int a, int b, int c, int d)
             StColModel* m = new StColModel(p, 0);
             m->Update();
             m->tree->Build(0x10);
-            if (IV(m->tree, 0x24) == 0)
+            if (((StColTreeStats*)m->tree)->unk24 == 0)
                 StageLog("ERROR: collision mesh %s has degenerate triangles.", NameOf(p));
-            void* cell = RAW->Cell((float*)((BYTE*)p + 0xb8));
-            VECP(cell, 0x80).PushBack(m);
-            VEC(0x154).PushBack(m);
+            StCell* cell = (StCell*)RAW->Cell((float*)((BYTE*)p + 0xb8));
+            cell->colModels.PushBack(m);
+            VEC(colModels).PushBack(m);
         }
         if (p)
             delete (StVirt*)p;
@@ -856,9 +872,9 @@ Stage::Stage(int a, int b, int c, int d)
     RAW->ScanEffects();
     RAW->F415370();
     DEBUG_LOG("Add objects to buffer");
-    modelCache.Preload(*(std::vector<void*>*)&VEC(0x68));
-    for (n = 0; n < VEC(0x38).size(); n++)
-        modelCache.Release(VEC(0x38)[n]);
+    modelCache.Preload(*(std::vector<void*>*)&VEC(preloadObjs));
+    for (n = 0; n < VEC(blockObjs).size(); n++)
+        modelCache.Release(VEC(blockObjs)[n]);
     modelCache.Release(obj18);
     RestoreSceneControlWord(fpcw);
     DEBUG_LOG("init environment");
@@ -903,18 +919,18 @@ Stage::~Stage()
 {
     delete[] cells19c;
     unsigned int i;
-    for (i = 0; i < objs28.Size(); i++) {
-        SVirtual* e = objs28.first[i];
+    for (i = 0; i < sceneObjs.Size(); i++) {
+        SVirtual* e = sceneObjs.first[i];
         if (e)
             delete e;
     }
-    for (i = 0; i < objs38.Size(); i++) {
-        SVirtual* e = objs38.first[i];
+    for (i = 0; i < blockObjs.Size(); i++) {
+        SVirtual* e = blockObjs.first[i];
         if (e)
             delete e;
     }
-    for (i = 0; i < objs134.size(); i++) {
-        SVirtual* e = objs134[i];
+    for (i = 0; i < gridEntries.size(); i++) {
+        SVirtual* e = gridEntries[i];
         if (e)
             delete e;
     }
@@ -923,11 +939,11 @@ Stage::~Stage()
         if (e)
             delete e;
     }
-    for (i = 0; i < attach154.size(); i++) {
-        delete attach154[i];
+    for (i = 0; i < colModels.size(); i++) {
+        delete colModels[i];
     }
-    for (i = 0; i < owners88.Size(); i++) {
-        delete owners88.first[i];
+    for (i = 0; i < signs.Size(); i++) {
+        delete signs.first[i];
     }
     delete owned13a4;
     if (obj18)
@@ -1008,8 +1024,8 @@ void StageGrid::FillCells()
                 for (y = y0; y < y1; y++) {
                     for (x = x0; x < x1; x++) {
                         BYTE* c = g->cells + (g->cols * y + x) * 0xb0;
-                        float dx = FV(c, 0); dx -= obj->boundsA.c.x;
-                        float dy = FV(c, 8); dy -= obj->boundsA.c.z;
+                        float dx = ((StCell*)c)->x; dx -= obj->boundsA.c.x;
+                        float dy = ((StCell*)c)->z; dy -= obj->boundsA.c.z;
                         float d2 = dx * dx + dy * dy;
                         if (d2 < lim)
                             ((TimedLists*)(c + 0xc))->InsertB(cell->list[0].first[i], (float)sqrt(d2) - obj->boundsA.d);
@@ -1039,8 +1055,8 @@ void StageGrid::FillCells()
                     for (y = y0; y < y1; y++) {
                         for (x = x0; x < x1; x++) {
                             BYTE* c = g->cells + (g->cols * y + x) * 0xb0;
-                            float dx = FV(c, 0) - p.x;
-                            float dy = FV(c, 8) - p.z;
+                            float dx = ((StCell*)c)->x - p.x;
+                            float dy = ((StCell*)c)->z - p.z;
                             float d2 = dx * dx + dy * dy;
                             if (d2 < lim)
                                 ((TimedLists*)(c + 0xc))->InsertA(cell->list[1].first[i], (float)sqrt(d2) - obj->boundsA.d);
@@ -1059,7 +1075,7 @@ void StageGrid::FillCells()
             }
             for (i = 0; i < cell->list[2].Size(); i++) {
                 int obj = cell->list[2].first[i];
-                float r = margin + FV(obj, 0x28);
+                float r = margin + ((StGridCircle*)obj)->radius;
                 int nx = RoundF((r + diag) * invW) + 1;
                 int ny = RoundF((r + diag) * invH) + 1;
                 int x0 = gx - nx, x1 = nx + gx;
@@ -1074,8 +1090,8 @@ void StageGrid::FillCells()
                 for (y = y0; y < y1; y++)
                     for (x = x0; x < x1; x++) {
                         BYTE* c = g->cells + (g->cols * y + x) * 0xb0;
-                        float dx = FV(c, 0); dx -= FV(obj, 0x1c);
-                        float dy = FV(c, 8); dy -= FV(obj, 0x24);
+                        float dx = ((StCell*)c)->x; dx -= ((StGridCircle*)obj)->x;
+                        float dy = ((StCell*)c)->z; dy -= ((StGridCircle*)obj)->z;
                         if (dx * dx + dy * dy < lim)
                             ((TimedLists*)(c + 0xc))->PushC(obj);
                     }
@@ -1098,8 +1114,8 @@ void StageGrid::FillCells()
                 for (y = y0; y < y1; y++)
                     for (x = x0; x < x1; x++) {
                         BYTE* c = g->cells + (g->cols * y + x) * 0xb0;
-                        float dx = FV(c, 0); dx -= FV(obj, 0x30);
-                        float dy = FV(c, 8); dy -= FV(obj, 0x38);
+                        float dx = ((StCell*)c)->x; dx -= ((StGridPoint30*)obj)->x;
+                        float dy = ((StCell*)c)->z; dy -= ((StGridPoint30*)obj)->z;
                         if (dx * dx + dy * dy < lim)
                             ((TimedLists*)(c + 0xc))->PushD(obj);
                     }
@@ -1122,8 +1138,8 @@ void StageGrid::FillCells()
                 for (y = y0; y < y1; y++)
                     for (x = x0; x < x1; x++) {
                         BYTE* c = g->cells + (g->cols * y + x) * 0xb0;
-                        float dx = FV(c, 0); dx -= FV(obj, 0x14);
-                        float dy = FV(c, 8); dy -= FV(obj, 0x1c);
+                        float dx = ((StCell*)c)->x; dx -= ((SceneNode*)obj)->position.x;
+                        float dy = ((StCell*)c)->z; dy -= ((SceneNode*)obj)->position.z;
                         if (dx * dx + dy * dy < lim)
                             ((StageVecs5*)(c + 0xc))->InsertBack5(obj);
                     }

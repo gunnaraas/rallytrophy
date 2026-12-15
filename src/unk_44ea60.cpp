@@ -738,8 +738,8 @@ void SlotMenu::Slot3(int skipPresent)
         text->scaleY = DAT_0056aeac * 2.0f;
         text->Print(DAT_0056b0ac, A_TITLEX * DAT_0056aea8, A_TITLEY * DAT_0056aeac, GetText(0x16f), 0, 1.0f, 1.0f);
         text->SetScale(DAT_0056aea8, DAT_0056aeac);
-        game->FUN_00435de0(480.0f, 240.0f);
-        game->FUN_00435f50(480.0f, 590.0f);
+        game->DrawLineBox(480.0f, 240.0f);
+        game->DrawLineLoadSave(480.0f, 590.0f);
         for (int i = 0; i < 10; i++) {
             int sel = m_selected;
             int selected = (i == sel);

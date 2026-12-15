@@ -434,12 +434,12 @@ void RaceMode::DrawCars(int a, int b, int c)
         if (m_players[i]->unk40 != 3 && Slot14(m_players[i])) {
             Car* car = m_players[i]->car;
             if (car) {
-                car->FUN_00469630(b, a, c, viewer);
+                car->DrawCar(b, a, c, viewer);
             }
         }
     }
     if (m_ghostVisible) {
-        m_ghost->car->FUN_00469630(b, a, c, 0);
+        m_ghost->car->DrawCar(b, a, c, 0);
     }
 }
 
@@ -1283,7 +1283,7 @@ void RaceMode::DrawLapTimes()
     text->color = color.value;
     text->SetScale(DAT_0056aea8 * 0.65f, DAT_0056aeac * 0.65f);
     Player* player = m_localPlayer;
-    RecordEntry* record = DAT_0056b0c8->records.FUN_0048ffd0(unk28 - 1, unk2c - 1, 0, 0);
+    RecordEntry* record = DAT_0056b0c8->records.GetRecordSkip3(unk28 - 1, unk2c - 1, 0, 0);
     float x1 = kRecordLeft * DAT_0056aea8;
     int time = m_time;
     int laps = player->unk1a1c;
@@ -2297,7 +2297,7 @@ void RaceMode::SubmitRecords(BYTE finished)
                 }
             }
         } else {
-            RecordEntry* entry = RECORDS->FUN_0048ffd0(unk28 - 1, unk2c - 1, 0, 0);
+            RecordEntry* entry = RECORDS->GetRecordSkip3(unk28 - 1, unk2c - 1, 0, 0);
             int sum = 0;
             for (int i = 0; i < 10; i++) {
                 int a = p->unk1884[1 + i];

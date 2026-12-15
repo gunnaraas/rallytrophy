@@ -848,8 +848,8 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     if (row->hasInterior || (flags & 1)) {
         FUN_00455070(driverDir);
         if (row->hasInterior) {
-            FUN_00455ec0(dir);
-            FUN_004560a0(dir);
+            LoadWipers(dir);
+            LoadRainDrops(dir);
         }
     }
     SetCockpit(0);

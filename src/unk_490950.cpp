@@ -72,8 +72,8 @@ void Player::Init()
     unk1814 = 0;
     unk181c = 0;
     unk1820 = 0;
-    FUN_004913e0();
-    FUN_00491410();
+    ResetRallyProgress();
+    ClearChampionship();
     unk1a5c = 0;
     unk1a60 = 0;
     unk1a64 = 0;
@@ -257,7 +257,7 @@ void Player::CreateCar()
 }
 
 // FUNCTION: RALLYTROPHY 0x491350
-void Player::FUN_00491350()
+void Player::ClearRetired()
 {
     flagged = 0;
     flagTime = -60000;
@@ -339,7 +339,7 @@ void Player::ResetStageTimes()
 }
 
 // FUNCTION: RALLYTROPHY 0x4913e0
-void Player::FUN_004913e0()
+void Player::ResetRallyProgress()
 {
     unk1a50 = 0;
     unk1a5c = 0;
@@ -348,7 +348,7 @@ void Player::FUN_004913e0()
 }
 
 // FUNCTION: RALLYTROPHY 0x491410
-void Player::FUN_00491410()
+void Player::ClearChampionship()
 {
     unk1a54 = 0;
     unk1a60 = 0;
@@ -357,14 +357,14 @@ void Player::FUN_00491410()
 }
 
 // FUNCTION: RALLYTROPHY 0x491430
-void Player::FUN_00491430()
+void Player::RestoreChampionship()
 {
     unk1a60 = unk1a64;
     unk1a54 = unk1a68;
 }
 
 // FUNCTION: RALLYTROPHY 0x491450
-void Player::FUN_00491450()
+void Player::SaveChampionship()
 {
     unk1a64 = unk1a60;
     unk1a68 = unk1a54;

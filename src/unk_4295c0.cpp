@@ -569,7 +569,7 @@ int MenuScreen2A8::Frame()
             text->scaleY = DAT_0056aeac * 2.0f;
             text->Print(DAT_0056b0ac, DAT_004e15a8 * DAT_0056aea8, DAT_004e15ac * DAT_0056aeac, GetText(0x3c), 0, 1.0f, 1.0f);
             text->SetScale(DAT_0056aea8, DAT_0056aeac);
-            game->FUN_00435de0(517.0f, 243.0f);
+            game->DrawLineBox(517.0f, 243.0f);
             HudPoint scale = *game->GetScale();
             for (int i = 0; i < 9; i++) {
                 int selected = (i == m_selected);

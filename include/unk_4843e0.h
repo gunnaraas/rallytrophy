@@ -13,10 +13,11 @@ struct IDirectPlay8Address;
 
 class NetRace; // the network race mode (include/unk_481390.h)
 
-class T_56b0b8 { // 0x4a0 bytes
+// 2026-12-15 (iteration 196): renamed from T_56b0b8: the DirectPlay 8 peer/lobby session (host or join, session description, settings message, +connect/+host command line).
+class NetSession { // 0x4a0 bytes
 public:
-    T_56b0b8();  // 0x4843e0
-    ~T_56b0b8(); // 0x4844a0
+    NetSession();  // 0x4843e0
+    ~NetSession(); // 0x4844a0
 
     static HRESULT __stdcall PeerCallback(void* context, DWORD type, void* message);  // 0x484b70
     static HRESULT __stdcall LobbyCallback(void* context, DWORD type, void* message); // 0x484b90
@@ -28,12 +29,12 @@ public:
     static int FindCommand(const char* name); // 0x484a90: index in the 8-entry command table, 8 if none
     void Close();                  // 0x484ac0
     HRESULT Release();             // 0x484b20
-    int FUN_004853d0();            // 0x4853d0: launched from a lobby (skip the front end)
+    int IsLobbied();            // 0x4853d0: launched from a lobby (skip the front end)
     int GetStatus();               // 0x4853e0: 1 ok, 0 0x15800e, -1 otherwise
     HRESULT Start();               // 0x485020: host or join the session given on the command line or by the lobby
-    void FUN_00485400();           // 0x485400: host: publish the session description, send the settings
+    void HostSendSettings();           // 0x485400: host: publish the session description, send the settings
     void SetSessionDesc(DWORD maxPlayers); // 0x485540
-    void FUN_00485610();           // 0x485610: host: resend the settings when flagged
+    void ResendSettings();           // 0x485610: host: resend the settings when flagged
     void FUN_0048e660();           // 0x48e660 (another module)
 
     IDirectPlay8Peer* m_peer;                  // 0x000
@@ -61,7 +62,7 @@ public:
     DWORD m_rallyInfo[4];                      // 0x490: copied from the rally table entry
 };
 
-extern T_56b0b8* DAT_00565368;  // the networking object
+extern NetSession* DAT_00565368;  // the networking object
 extern int DAT_00501314;        // game options shared with the session (see m_ghostMode..)
 extern int DAT_00501318;
 extern int DAT_00501320;

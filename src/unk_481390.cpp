@@ -308,7 +308,7 @@ void NetRace::Reset(int mode)
     int state = (mode != 0) + 1;
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Car* car = m_players[i]->car;
-        m_players[i]->FUN_00491350();
+        m_players[i]->ClearRetired();
         car->SetReplayMode(state);
         car->ClearPartPositions();
     }
@@ -324,7 +324,7 @@ void NetRace::Reset(int mode)
 // FUNCTION: RALLYTROPHY 0x482010
 // Rebuilds the standings for the local player's stage: players who reached
 // it sorted by their time there, then the rest by progress.
-void NetRace::FUN_00482010()
+void NetRace::BuildStandings()
 {
     int stage = m_localPlayer->unk1a18;
     int behindCount;
@@ -490,10 +490,10 @@ void NetRace::Draw()
     }
     UpdateSplit();
     if (m_localPlayer->unk1a18 != unk828 || showStandings) {
-        FUN_00482010();
+        BuildStandings();
         if (showStandings) {
             DrawStandings();
-            FUN_00484100();
+            DrawPingIcons();
         }
     }
 }
@@ -578,7 +578,7 @@ int NetRace::IsJoined()
 }
 
 // FUNCTION: RALLYTROPHY 0x482510
-void NetRace::FUN_00482510()
+void NetRace::CloseLobbyAndSendGrid()
 {
     if (m_host) {
         DAT_0056b0b8->m_connected = 0;
@@ -784,7 +784,7 @@ void NetRace::AddUnk8c0(int value)
 }
 
 // FUNCTION: RALLYTROPHY 0x482bf0
-void NetRace::FUN_00482bf0(Player* player)
+void NetRace::FlagAuthFailure(Player* player)
 {
     Lock();
     for (unsigned int i = 0; i < m_players.size(); i++) {
@@ -1035,7 +1035,7 @@ void NetRace::ServiceNetwork()
     DWORD handle;
     unsigned int i;
     if (DAT_0056b0b8) {
-        DAT_0056b0b8->FUN_00485610();
+        DAT_0056b0b8->ResendSettings();
     }
     UpdateMessages();
     if (m_host) {
@@ -1259,7 +1259,7 @@ void ServiceCallback(int, int status, const char*, void* instance)
 {
     Player* player = (Player*)instance;
     if (!status) {
-        DAT_00501450->FUN_00482bf0(player);
+        DAT_00501450->FlagAuthFailure(player);
     }
 }
 
@@ -1464,7 +1464,7 @@ void NetRace::UpdateMessages()
 }
 
 // FUNCTION: RALLYTROPHY 0x484100
-void NetRace::FUN_00484100()
+void NetRace::DrawPingIcons()
 {
     float y = DAT_0056aeac * 12.0f;
     float step = DAT_0056aeac * 20.0f;

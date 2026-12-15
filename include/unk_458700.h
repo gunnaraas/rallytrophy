@@ -35,7 +35,7 @@ public:
     void ToggleGauges();               // 0x458aa0: toggles DAT_00501310 (HUD gauges)
     void RequestReset();               // 0x458ab0: reset button
     void StepFollowedPlayer(int step);       // 0x458ac0: +1 / -1
-    void FUN_00458ad0();               // 0x458ad0 (replay)
+    void UpdateDemo();               // 0x458ad0 (replay)
     void Update(Car* car, int dt, int flag); // 0x458b30
     void ShiftGears(Car* car, float dt); // 0x4590d0: gear shifts of the human path
     void ApplyGearRequests(Car* car, float dt); // 0x4591c0: gear shifts requested by the replay

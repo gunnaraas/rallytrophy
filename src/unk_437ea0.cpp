@@ -439,7 +439,7 @@ void MenuScreen::Toggle(int* value, int delta)
 }
 
 // FUNCTION: RALLYTROPHY 0x438d00
-void MenuScreen::FUN_00438d00()
+void MenuScreen::DeleteItemRects()
 {
     for (unsigned int i = 0; i < m_items.size(); ++i) {
         UIRect* item = m_items[i];

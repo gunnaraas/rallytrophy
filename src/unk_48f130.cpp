@@ -61,7 +61,7 @@ void ReplayRace::Reset(int)
     held = 1;
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Car* car = m_players[i]->car;
-        m_players[i]->FUN_00491350();
+        m_players[i]->ClearRetired();
         car->SetReplayMode(2);
         car->ClearPartPositions();
     }

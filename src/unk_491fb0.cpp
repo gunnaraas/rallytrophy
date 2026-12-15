@@ -138,8 +138,8 @@ void RaceSession::UpdateViewport(int keep)
         DAT_00508d98 = car->unk1004;
         DAT_00508d9c = car->unk1008;
         view->FUN_00458150(car->unk100c);
-        view->FUN_00456660(car, m_stage);
-        view->FUN_004566e0();
+        view->SetTarget(car, m_stage);
+        view->PlaceCamera();
     }
 }
 
@@ -300,8 +300,8 @@ int RaceSession::FUN_00493650(int demo)
         view = DAT_004ffab8[DAT_00501328];
     }
     UpdateViewport(1);
-    m_view->FUN_00456780(view);
-    m_view->FUN_004566e0();
+    m_view->SelectView(view);
+    m_view->PlaceCamera();
     DEVICE->SetRenderState(1, 2);
     SetViewColor(DEVICE, m_view->fov, m_view->nearPlane, m_view->farPlane);
     DEVICE->Slot41(5, 0.04f, 0.49f);
@@ -344,7 +344,7 @@ int RaceSession::FUN_00493650(int demo)
     int speech = 0;
     quit = 0;
     m_mode->Slot4(demo);
-    m_view->FUN_00456780(view);
+    m_view->SelectView(view);
     m_unk34->ClearOneShots();
     int awards;
     int soundTimer = 0;
@@ -393,7 +393,7 @@ int RaceSession::FUN_00493650(int demo)
                 case 0:
                     m_mode->Slot11(0, 0);
                     m_mode->Reset(demo);
-                    m_view->FUN_004566e0();
+                    m_view->PlaceCamera();
                 case 1:
                     DAT_0050146c = 1;
                     break;
@@ -463,7 +463,7 @@ int RaceSession::FUN_00493650(int demo)
                     } else {
                         m_mode->Slot11(0, 0);
                         m_mode->Reset(demo);
-                        m_view->FUN_004566e0();
+                        m_view->PlaceCamera();
                     }
                 }
             }
@@ -478,7 +478,7 @@ int RaceSession::FUN_00493650(int demo)
                     if (++DAT_00501328 > 5) {
                         DAT_00501328 = 0;
                     }
-                    m_view->FUN_00456780(DAT_004ffab8[DAT_00501328]);
+                    m_view->SelectView(DAT_004ffab8[DAT_00501328]);
                 }
                 if (input->resetButton && m_mode->running && m_mode->m_time >= 1000) {
                     CarBody* body = car->body;
@@ -499,7 +499,7 @@ int RaceSession::FUN_00493650(int demo)
                         car->unk1338 = 0;
                     }
                 } else {
-                    input->FUN_00458ad0();
+                    input->UpdateDemo();
                 }
             }
             if (!m_unk18 || DAT_00501454) {
@@ -995,8 +995,8 @@ int RaceSession::FUN_00493650(int demo)
                             first = 1;
                             if (!m->Slot7()) {
                                 PickBestPlayer();
-                                m_view->FUN_00456780(-1);
-                                m_view->FUN_004566e0();
+                                m_view->SelectView(-1);
+                                m_view->PlaceCamera();
                             }
                         } else if (DAT_00501454) {
                             m_mode->m_localPlayer->SetRetired(1, m_mode->m_time);
@@ -1034,31 +1034,31 @@ void RaceSession::HandleCameraKeys(ViewManager* view, int flag)
         if (!view->local) {
             select = 7;
         }
-        m_view->FUN_00456780(select);
+        m_view->SelectView(select);
         DAT_00501328 = 0;
     } else if (DAT_0057ba58[2]) {
-        m_view->FUN_00456780(6);
+        m_view->SelectView(6);
         DAT_00501328 = 1;
     } else if (DAT_0057ba58[3]) {
-        m_view->FUN_00456780(7);
+        m_view->SelectView(7);
         DAT_00501328 = 2;
     } else if (DAT_0057ba58[4]) {
-        m_view->FUN_00456780(0);
+        m_view->SelectView(0);
         DAT_00501328 = 3;
     } else if (DAT_0057ba58[5]) {
-        m_view->FUN_00456780(1);
+        m_view->SelectView(1);
         DAT_00501328 = 4;
     } else if (DAT_0057ba58[6]) {
-        m_view->FUN_00456780(2);
+        m_view->SelectView(2);
         DAT_00501328 = 5;
     } else if (DAT_0057ba58[7] && allowed) {
-        m_view->FUN_00456780(3);
+        m_view->SelectView(3);
     } else if (DAT_0057ba58[8] && allowed) {
-        m_view->FUN_00456780(4);
+        m_view->SelectView(4);
     } else if (DAT_0057ba58[9] && allowed) {
-        m_view->FUN_00456780(5);
+        m_view->SelectView(5);
     } else if (DAT_0057ba58[0] && allowed) {
-        m_view->FUN_00456780(-1);
+        m_view->SelectView(-1);
     }
     if (m_unk1b || (flag && (DAT_00501454 || DAT_00501458)) || DAT_00501470) {
         int step = m_unk34->step;

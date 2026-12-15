@@ -145,7 +145,7 @@ void __fastcall FUN_00425e50(MenuGame* game)
 {
     LoadCredits((int)game);
     BinkVideo* video = new BinkVideo("data/video/credits.bik", DAT_0056b0ac, 0);
-    ((T_56b0b8*)video)->FUN_0048e660();
+    ((NetSession*)video)->FUN_0048e660();
     WrappedGlyphFont* text = new WrappedGlyphFont(DAT_0056b0ac, "data/global/fonts/mpfont32ariel", DAT_0056aea8, DAT_0056aeac);
     int done = 0;
     int first = 1;

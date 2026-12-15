@@ -45,11 +45,11 @@ class MenuGame {
 public:
     void Update();                     // 0x432c00: per-frame update
     void UpdateVideo();                // 0x432a10: advance the background video
-    void FUN_00432a40();               // 0x432a40: draw the background video frame (if one is loaded)
+    void RenderVideo();               // 0x432a40: draw the background video frame (if one is loaded)
     void DrawVideo(int flag);          // 0x432a60
     HudPoint* GetScale();              // 0x4329e0: sets and returns the (1, 1) pair at +0x1390cc
-    void FUN_00435de0(float a, float b); // 0x435de0
-    void FUN_00435f50(float a, float b); // 0x435f50
+    void DrawLineBox(float a, float b); // 0x435de0
+    void DrawLineLoadSave(float a, float b); // 0x435f50
     void DrawMenuFrame(int a, int b, int c, int d, int e, float f); // 0x435b60 (on DAT_0056b0c8)
     void DrawCursor(HudPoint position); // 0x435430: draw the cursor at a point
     BYTE unk0[0x1390bc];
@@ -96,7 +96,7 @@ public:
                      int value, int lo, int hi); // 0x438810: arrows around a centred label
     void DrawIconCell(TextRenderer* text, SpriteCell* cell, float x, float y, int selected, int icon, int a, int b); // 0x438990 (ret 0x20)
     void AdjustValue(int* value, int delta, int lo, int hi); // 0x438c40
-    void FUN_00438d00();               // 0x438d00: clear and delete the item rectangles
+    void DeleteItemRects();               // 0x438d00: clear and delete the item rectangles
     void DrawSelector(TextRenderer* text, std::string* value, float x, float y, float w, int selected, int current,
                       int lo, int hi); // 0x438dc0 (ret 0x24): value centred between the two arrows
     int HitTest(HitPoint position, int first, int last); // 0x438f90

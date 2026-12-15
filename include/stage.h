@@ -155,22 +155,22 @@ public:
     StString name;                          // 0x008: track directory (std::string layout)
     SceneNode* obj18;                       // 0x018
     StVec3 vec1c;                           // 0x01c
-    StPtrVecOut<SVirtual> objs28;           // 0x028
-    StPtrVecOut<SVirtual> objs38;           // 0x038
-    StPtrVecOut<void> ptrs48;               // 0x048
-    StVecD<int> ints58;                     // 0x058
-    StVecD<int> ints68;                     // 0x068
-    StVecD<int> ints78;                     // 0x078
-    StVecD<SOwner40A7B0*> owners88;         // 0x088
+    StPtrVecOut<SVirtual> sceneObjs;           // 0x028
+    StPtrVecOut<SVirtual> blockObjs;           // 0x038
+    StPtrVecOut<void> colObjs48;               // 0x048
+    StVecD<int> colBlocks;                     // 0x058
+    StVecD<int> preloadObjs;                     // 0x068
+    StVecD<int> partObjs;                     // 0x078
+    StVecD<SOwner40A7B0*> signs;         // 0x088
     StList<StNodeD> list98;                 // 0x098
     StList<StNode> listac;                  // 0x0ac
     StList<StNode> listc0;                  // 0x0c0
     StTexCache texCache;                    // 0x0d4
     StModelCache modelCache;                // 0x0f4
     float unk130;                           // 0x130
-    std::vector<SVirtual*> objs134;         // 0x134
+    std::vector<SVirtual*> gridEntries;         // 0x134
     std::vector<SVirtual*> objs144;         // 0x144
-    std::vector<SBodyAttach*> attach154;    // 0x154
+    std::vector<SBodyAttach*> colModels;    // 0x154
     StVec3 vec164;                          // 0x164
     StVec3 vec170;                          // 0x170
     StVec3 vec17c;                          // 0x17c

@@ -3772,3 +3772,52 @@ Free functions named by address in 0x4a3b10..0x4c0d01 got names from their strin
 - Merge review (iteration 195): both accepted (101 free functions named; files both agents touched merged by applying
   ren195B.py on top of A's version, counts checked per file). The rallytrophy.h declaration of 0x4a7da0 now has the
   definition's return type (unsigned short GetFpuControlWord); reactors stayed exact.
+
+## Iteration 196 (Stage/41b9e0 raw macros) - 2026-12-15
+
+IV/FV/VECP and the offset form of VEC/VECT are gone from src/unk_40c790.cpp, F/SP/V from src/unk_41b9e0.cpp (no header outside stage.h touched).
+- Stage pointer-vector members got names from their use and VEC(member) views them (the shared 0x4bc680 insert is unchanged): objs28 -> sceneObjs (stage objects and lights), objs38 -> blockObjs (model-1 track blocks: Place/Prepare/Refresh, grid entries), ptrs48 -> colObjs48, ints58 -> colBlocks (collision model objects), ints68 -> preloadObjs (list given to modelCache.Preload), ints78 -> partObjs (type-3 parts), owners88 -> signs (holds StSign, dtor type kept), objs134 -> gridEntries, attach154 -> colModels. Renamed in stage.h (declarations) and unk_40c790.cpp only; offsets unchanged.
+- StCell (cpp) got entries (+0x60, StEntryVec) and colModels (+0x80, StPtrVecIns) with an offsetof/sizeof check; FillCells' c->x/c->z read through StCell.
+- SceneNode already types type/flags/position/boundsA/name: IV(p,4), IV(p,0xc)&0x80, NameOf (name.ptr), boundsA.a.y/b.y (sign extent) and name.length (IV(p,0x11c): the "start" name length 5/7) use it. StNodeKind : SceneNode adds kind 0x124 (1 sun light, 2 city light), colB/colA/param130 0x128..0x130. StNetRaces (GameView race table, 0x5e8 per race, stage first), StColTreeStats (+0x24), StGridCircle/StGridPoint30 (FillCells list 2/3 objects) are cpp-local views; lists 4 objects are SceneNode.
+- unk_41b9e0.cpp FUN_0041fc60: all 25 uses go through U40A850Body (pos, mat, invMass, force2, torque2, centre, maxImpact, hitPos/hitImpulse/hitNormal) and ImpStage::speedThreshold; offsets pinned by ImpOffsetCheck. `this->pos` is spelled out (local Vec3 pos shadows the member).
+- Counts: 40c790 Stage::Stage 4909 -> 4907, FillCells 1694 -> 1693 (typed reads, byte-neutral otherwise; the other three and the 42 MATCH unchanged); 41b9e0 FUN_0041fc60 1549 -> 1538 differing (1842 -> 1840 bytes), the other three unchanged; 18/18 and 42/42 marked functions as before. Not bisected which edit gave the small drops (budget).
+- Left: nothing raw in either file except the `(BYTE*)p + 0x14/0x20/0xb8/0x124` pointer casts of Stage's ctor (not macros).
+
+## Iteration 196 (names: remaining members) - 2026-12-15
+
+Member functions still named by address got names from strings, ini keys, sprite files and callers (rename map: ren196.py; code, declarations and calls only, comment lines unchanged; the two `extern "C"` free-function views FUN_00485400 / FUN_00434dd0 / FUN_00434df0 keep their address names). Classes renamed with a dated comment at the declaration: T_56b0b8 -> NetSession (DirectPlay peer + lobby session, host/join, settings message), T_56b980 -> RenderPluginLoader (loads device/bbdx8.dll, BeGetDevices). Skipped (the file is edited by another agent): Stage 0x414fb0 (checkpoint by index, proposed GetCheckpoint), Stage 0x416ec0 / 0x416ef0, RaceScene 0x411170 / 0x411460 (declared in stage.h), CarBody 0x41bed0, PhysBody 0x41c390 (unk_41b9e0.cpp). Still FUN_ for thin evidence: CarInput 0x458a50 (button28 has no reader), 0x458a90 (DAT_0050130c no reader), RaceMode 0x486f80 (message 0x118 unknown), AIDriver 0x49d970 / 0x49d060 etc. (not in this list).
+
+| address | name | evidence |
+|---|---|---|
+| ViewManager 0x456660 / 0x4566e0 / 0x456780 / 0x4569e0 | SetTarget / PlaceCamera / SelectView / UpdateZone | header comments; sets car+stage; places eye/look from the preset, resets smoothing; view 0..8 or -1 auto; zone scan after >5 frames |
+| Game 0x430cf0 | CreateTextRenderers | five GameFont objects (CounterFont, mpFont16/20/32, mpfont32ariel); pair of DeleteTextRenderers |
+| Game 0x435710 / 0x435880 / 0x4359f0 | DrawQuitLine / DrawSelectLine / DrawLongLine | 256x32 / 512x32 / 1024x16 strips of sprites loaded from linequit.tga / lineselect.tga / linelong.tga |
+| Game 0x435ca0 | DrawMenuFrameLong | DrawMenuFrame twin with the linelong strip |
+| Game 0x435de0 / 0x435f50 | DrawLineBox / DrawLineLoadSave | 512x512 / 512x128 quads of linebox.tga / lineloadsave.tga |
+| Game 0x436ed0 / 0x437040 | DrawConfirmBackground / DrawMainMenu | surebox.tga at (256,320)-(768,448); video, title, seven labels, frame, cursor (own comments) |
+| G14_Game 0x4368a0 | ConfirmExit | yes/no dialog (texts 0x21-0x23) raised by Esc (DAT_0057ba43) and by the main menu's last entry before leaving |
+| G9_Game 0x434dd0 / 0x434df0 | RunOptionsMenu / RunHighscores | MenuManager::Run (RaceOptionsMenu, detail settings, SoundMenu embedded) / GameScreen1E9C::Run (highscorebox.tga, DrawRanking); front-end entries 2 and 3 |
+| MenuGame 0x432a40 | RenderVideo | video->Render(device) |
+| MenuManager 0x43cb50 | ApplyDetailSettings | forwards to MenuScreen2A8::ApplyDetailSettings |
+| MenuScreen 0x438d00 | DeleteItemRects | destroys every UIRect in m_items |
+| NetRace 0x482010 / 0x482510 / 0x482bf0 / 0x484100 | BuildStandings / CloseLobbyAndSendGrid / FlagAuthFailure / DrawPingIcons | own comment; host clears m_connected then SendGrid(1) before SendState(3); sets unk182c=15 from the gcd_authenticate_user failure callback; DrawEntry per entry with 2-ping |
+| NetSession 0x4853d0 / 0x485400 / 0x485610 | IsLobbied / HostSendSettings / ResendSettings | returns m_lobbied; host: SetApplicationDesc + settings message (type 2); same message when unk10 was flagged |
+| Sound system 0x4989c0 | OpenOutput | AIL_open_digital_driver + 3D provider fallback, "No Sound" |
+| RenderPluginLoader 0x4bbf60 / 0x4bbff0 / 0x4bc120 | LoadPlugin / SelectDevice / UnloadPlugins | LoadLibrary + "BeGetDevices"; keep one plugin's device; FreeLibrary of all |
+| RecordTable 0x48ffd0 / 0x490010 | GetRecordSkip3 / GetRecord | index ((group*11+2 + list [+3]) * 23 + class) * 10 + rank; the first returns the list offset by 3 (stages 4+) |
+| StageSounds 0x4150b0 | AddSplit | checkpoint placement object (digits in the name) -> 0x48-byte checkpoint record; StStageRaw already calls it AddSplit |
+| StageSounds 0x4161c0 / 0x4161e0 / 0x416200 / 0x416220 | GetRollSound / GetGroundSound / GetSlideSound / GetBrakeSound | surface slot i (0..15) of the arrays loaded from the Roll / Ground / Slide / Brake ini keys |
+| Player 0x491350 | ClearRetired | flagged = 0, flagTime = -60000, car material mode 0 (counterpart of SetRetired) |
+| Player 0x4913e0 | ResetRallyProgress | stage index, place, unk1a28 cleared + ResetStageTimes; called per player at rally start |
+| Player 0x491410 / 0x491450 / 0x491430 | ClearChampionship / SaveChampionship / RestoreChampionship | clears rank/points pair (unk1a54, unk1a60) and its backup (unk1a68, unk1a64); copies pair to backup at rally start; copies back on retry |
+| CarInput 0x458ad0 | UpdateDemo | called instead of Update in demo/replay: step = 0, gearRequest = -10, effects restarted |
+| CarObject 0x455ec0 / 0x4560a0 | LoadWipers / LoadRainDrops | loads wipers.bmf / rain_drop.bmf of the car directory (own comments) |
+| Car 0x469630 | DrawCar | called per car by RaceMode::DrawCars: shadow casters prepared, then the car is drawn if visible |
+| AIDriver 0x49c100 / 0x49d950 / 0x49f400 | ComputeSteer / ProportionalSteer / UpdateTractionLimits | value passed to SetCarSteering; (skill+tuning) * error * gain; wheel slip values give unkb4 (throttle cut) and unkb8 (brake relief) used by SetCarPedals |
+
+Verification: match.py MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck, relocset as recorded in the report.
+- Merge review (iteration 196): both accepted, no file overlap. Stage/41b9e0 raw-offset macros gone (Stage::Stage
+  4909 -> 4907, FillCells 1694 -> 1693, FUN_0041fc60 1549 -> 1538). About 50 members named; T_56b0b8 -> NetSession,
+  T_56b980 -> RenderPluginLoader. Least certain: Game::RunOptionsMenu/ConfirmExit, AIDriver::ProportionalSteer,
+  RecordTable::GetRecordSkip3, Car::DrawCar, CarInput::UpdateDemo. Open: Stage 0x414fb0/0x416ec0/0x416ef0, RaceScene
+  0x411170/0x411460, CarBody 0x41bed0, PhysBody 0x41c390 were skipped (files owned by the other agent this round).

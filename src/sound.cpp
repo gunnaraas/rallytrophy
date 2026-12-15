@@ -206,7 +206,7 @@ void T_56b0b0::Shutdown()
 // FUNCTION: RALLYTROPHY 0x4989c0
 // Opens the digital driver and the wanted 3D provider (falling back to the
 // default one). Returns the provider used, or 0 if there is no sound output.
-DeviceInfo* T_56b0b0::FUN_004989c0(int rate, int bits, int channels, int voices, int voices3D, DeviceInfo* wanted, int speakers)
+DeviceInfo* T_56b0b0::OpenOutput(int rate, int bits, int channels, int voices, int voices3D, DeviceInfo* wanted, int speakers)
 {
     m_rate = rate;
     m_bits = bits;

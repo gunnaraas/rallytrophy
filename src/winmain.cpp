@@ -109,7 +109,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR commandLine
                 }
             } else if (result == -1) {
                 MessageBoxA(NULL, "No suitable 3d-devices found", "ERROR", MB_ICONHAND);
-            } else if (result == 1 && DAT_0056b980->FUN_004bbff0(DAT_0056b968[DAT_0056b984].adapter) && OpenWindowAndCreateSubsystems(instance)) {
+            } else if (result == 1 && DAT_0056b980->SelectDevice(DAT_0056b968[DAT_0056b984].adapter) && OpenWindowAndCreateSubsystems(instance)) {
                 if (DAT_0056b994) {
                     AutoDetectDetail();
                 }
@@ -183,9 +183,9 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR commandLine
 // Returns 1 to start the game, -1 if no plugin could be loaded.
 int FUN_004a1fe0(HINSTANCE instance)
 {
-    DAT_0056b980 = new T_56b980();
+    DAT_0056b980 = new RenderPluginLoader();
     DAT_0056b0b0 = new T_56b0b0();
-    if (!DAT_0056b980->FUN_004bbf60("device/bbdx8.dll")) {
+    if (!DAT_0056b980->LoadPlugin("device/bbdx8.dll")) {
         return -1;
     }
     AdapterNode* node = DAT_0056b980->FUN_00403c90()->m_head;
@@ -644,7 +644,7 @@ bool OpenWindowAndCreateSubsystems(HINSTANCE instance)
     }
 
     DeviceInfo* wanted = &DAT_0056b0b0->m_devices[DAT_0056b988];
-    DeviceInfo* device = DAT_0056b0b0->FUN_004989c0(DAT_005015b0[DAT_0056b8c8.sampleRate], 16, 2, 4,
+    DeviceInfo* device = DAT_0056b0b0->OpenOutput(DAT_005015b0[DAT_0056b8c8.sampleRate], 16, 2, 4,
         DAT_00501590[DAT_0056b8c8.voices], wanted, DAT_0056b8c8.speakers);
     if (device != wanted) {
         memset(DAT_0056b8c8.device, 0, sizeof(DAT_0056b8c8.device));
@@ -704,7 +704,7 @@ bool OpenWindowAndCreateSubsystems(HINSTANCE instance)
     SetKeyRepeatEnabled(1);
     LoadLanguageTexts(DAT_0056b8c8.language);
     DAT_0056b0b4 = new T_56b0b4(DAT_0056b0cc, 1);
-    DAT_0056b0b8 = new T_56b0b8();
+    DAT_0056b0b8 = new NetSession();
     DAT_0056b0b8->FUN_0048e660();
     return true;
 }
@@ -756,8 +756,8 @@ void ShutdownSubsystems(void)
     if (DAT_0056b980) {
         // fakematch: destroyed through the global and freed through a copy taken inside the if; a plain
         // `delete DAT_0056b980` keeps the pointer in esi and copies it to ecx (3 bytes off).
-        T_56b980* loader = DAT_0056b980;
-        DAT_0056b980->~T_56b980();
+        RenderPluginLoader* loader = DAT_0056b980;
+        DAT_0056b980->~RenderPluginLoader();
         operator delete(loader);
         DAT_0056b980 = 0;
     }
@@ -819,7 +819,7 @@ void PlayBugbearLogo(void)
 void RunGameFlow(const char* commandLine)
 {
     Game* game = new Game();
-    if (DAT_0056b0b8->FUN_004853d0()) {
+    if (DAT_0056b0b8->IsLobbied()) {
         game->RunNetworkGame();
     } else {
         PlayJoWooDLogo();

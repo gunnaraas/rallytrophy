@@ -19,7 +19,7 @@
 // ---- from group draft Z6 ----
 class Z6_Game : public MenuGame {
 public:
-    int FUN_004368a0(MenuScreen* screen);
+    int ConfirmExit(MenuScreen* screen);
 };
 struct Z6_Mouse {
     float x, y;
@@ -278,7 +278,7 @@ int Screen1378::Frame()
             }
         }
         if (DAT_0057ba43) {
-            if (((Z6_Game*)m_game)->FUN_004368a0(this)) {
+            if (((Z6_Game*)m_game)->ConfirmExit(this)) {
                 quit = 1;
             }
         }
@@ -300,7 +300,7 @@ int Screen1378::Frame()
                     NetRace* m = net;
                     if (m->m_host) {
                         if (count > 1) {
-                            m->FUN_00482510();
+                            m->CloseLobbyAndSendGrid();
                             m->SendState(3);
                             unk2c = 1;
                         } else {
@@ -313,7 +313,7 @@ int Screen1378::Frame()
                 }
                 break;
             case 2:
-                if (((Z6_Game*)m_game)->FUN_004368a0(this)) {
+                if (((Z6_Game*)m_game)->ConfirmExit(this)) {
                     quit = 1;
                 }
                 break;
@@ -361,7 +361,7 @@ int Screen1378::Frame()
         if (DAT_0057ba20) {
             if (m_items[2]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
                 m_game->Play(1);
-                if (((Z6_Game*)m_game)->FUN_004368a0(this)) {
+                if (((Z6_Game*)m_game)->ConfirmExit(this)) {
                     quit = 1;
                 }
             }
@@ -377,7 +377,7 @@ int Screen1378::Frame()
                     NetRace* m2 = net;
                     if (m2->m_host) {
                         if (count > 1) {
-                            m2->FUN_00482510();
+                            m2->CloseLobbyAndSendGrid();
                             m2->SendState(3);
                             unk2c = 1;
                         } else {
@@ -395,7 +395,7 @@ int Screen1378::Frame()
         DAT_0057ba24 = 0;
         Slot3(0);
     }
-    FUN_00438d00();
+    DeleteItemRects();
     int r;
     if (!quit && net->IsJoined()) {
         r = (joined != 0) + 1;

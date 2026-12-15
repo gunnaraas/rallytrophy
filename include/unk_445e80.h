@@ -39,7 +39,7 @@ public:
     void BuildRects();                 // 0x44afd0
     int HitTest(HitPoint position, int first, int last); // 0x438f90 (MenuScreen method)
     void FUN_00438c40(int* value, int delta, int lo, int hi); // 0x438c40 (MenuScreen method)
-    void FUN_00438d00();               // 0x438d00 (MenuScreen method)
+    void DeleteItemRects();               // 0x438d00 (MenuScreen method)
 
     int mode;                          // 0x20: right-hand panel sub-state
     int unk24;                         // 0x24: selected row / stage index

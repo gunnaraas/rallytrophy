@@ -288,7 +288,7 @@ __forceinline const char* CS(PlaceStr* s) { return s->ptr ? s->ptr : NullStr::Ge
 // FUNCTION: RALLYTROPHY 0x4150b0
 // pd is declared after the scale; `double inv = 1.0f / len; rec->dir *= (float)inv;` places the store one gap later.
 // History: analysis/history/unk_414fe0.md
-void StageSounds::FUN_004150b0(PlaceObj* o)
+void StageSounds::AddSplit(PlaceObj* o)
 {
     if (strlen(CS(&o->name)) < 8)
         return;
@@ -482,7 +482,7 @@ void StageSounds::UpdateAmbient(int dt)
 }
 
 // FUNCTION: RALLYTROPHY 0x4161c0
-BYTE* StageSounds::FUN_004161c0(int i)
+BYTE* StageSounds::GetRollSound(int i)
 {
     BYTE* r = 0;
     if (i >= 0 && i < 0x10) r = (BYTE*)this + i * 0x2c + 0x1608;
@@ -490,7 +490,7 @@ BYTE* StageSounds::FUN_004161c0(int i)
 }
 
 // FUNCTION: RALLYTROPHY 0x4161e0
-BYTE* StageSounds::FUN_004161e0(int i)
+BYTE* StageSounds::GetGroundSound(int i)
 {
     BYTE* r = 0;
     if (i >= 0 && i < 0x10) r = (BYTE*)this + i * 0x2c + 0x18c8;
@@ -498,7 +498,7 @@ BYTE* StageSounds::FUN_004161e0(int i)
 }
 
 // FUNCTION: RALLYTROPHY 0x416200
-BYTE* StageSounds::FUN_00416200(int i)
+BYTE* StageSounds::GetSlideSound(int i)
 {
     BYTE* r = 0;
     if (i >= 0 && i < 0x10) r = (BYTE*)this + i * 0x2c + 0x1b88;
@@ -506,7 +506,7 @@ BYTE* StageSounds::FUN_00416200(int i)
 }
 
 // FUNCTION: RALLYTROPHY 0x416220
-BYTE* StageSounds::FUN_00416220(int i)
+BYTE* StageSounds::GetBrakeSound(int i)
 {
     BYTE* r = 0;
     if (i >= 0 && i < 0x10) r = (BYTE*)this + i * 0x2c + 0x1e48;

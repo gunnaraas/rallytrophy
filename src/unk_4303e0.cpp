@@ -145,12 +145,12 @@ void Game::Run() {
     DAT_00501514 = config.GetFloat("CPUGapsExpert");
     config.Close();
     records.FUN_00490470("data/highscores/highscores.hs");
-    FUN_00430cf0();
+    CreateTextRenderers();
     CreateUiResources();
     BuildFrontEnd();
     if (video)
         ((RaceMode*)video)->RaceMode::Lock();
-    menu.FUN_0043cb50(0);
+    menu.ApplyDetailSettings(0);
     FUN_00432aa0(this);
     while (1) {
         if (DAT_0057b9f4) goto G2_cleanup;
@@ -706,7 +706,7 @@ void MenuGame::UpdateVideo()
 }
 
 // FUNCTION: RALLYTROPHY 0x432a40
-void MenuGame::FUN_00432a40()
+void MenuGame::RenderVideo()
 {
     BinkVideo* video = ((Game*)this)->video;
     if (video) video->Render(DAT_0056b0ac);
@@ -894,7 +894,7 @@ int Game::RunMainMenu()
                     selection = i;
             }
         }
-        if (DAT_0057ba43 && FUN_004368a0(0)) {
+        if (DAT_0057ba43 && ConfirmExit(0)) {
             changed = 1;
         }
         wait = 0;
@@ -905,7 +905,7 @@ int Game::RunMainMenu()
                 continue;
             } else {
                 soundSelect.Play();
-                if (FUN_004368a0(0)) {
+                if (ConfirmExit(0)) {
                     leave = 1;
                     continue;
                 }
@@ -944,7 +944,7 @@ int Game::RunMainMenu()
             oldSelection = selection;
             timeGetTime();
         }
-        FUN_00437040(0);
+        DrawMainMenu(0);
         DAT_0056b0bc->ClearKeys();
         DAT_0057ba20 = 0;
         DAT_0057ba24 = 0;
@@ -1208,8 +1208,8 @@ int GameG7::StartRace()
                 stages = tracks->GetStageCount(rally);
             }
             for (i = 0; i < (int)race.m_players.size(); i++) {
-                race.m_players[i]->FUN_004913e0();
-                race.m_players[i]->FUN_00491450();
+                race.m_players[i]->ResetRallyProgress();
+                race.m_players[i]->SaveChampionship();
             }
             for (i = 0; i < (int)race.m_localPlayers.size(); i++) {
                 race.m_players[i]->car->RepairAll();
@@ -1315,8 +1315,8 @@ int GameG7::StartRace()
                     stages = savedStages;
                     first = savedFirst;
                     for (i = 0; i < (int)race.m_players.size(); i++) {
-                        race.m_players[i]->FUN_004913e0();
-                        race.m_players[i]->FUN_00491430();
+                        race.m_players[i]->ResetRallyProgress();
+                        race.m_players[i]->RestoreChampionship();
                     }
                     for (i = 0; i < (int)race.m_localPlayers.size(); i++) {
                         race.m_players[i]->car->RepairAll();
@@ -1579,10 +1579,10 @@ int GameG8::FUN_00433bc0()
             arcade = 0;
         }
         for (k = 0; k < (int)mode.m_players.size(); k++) {
-            mode.m_players[k]->FUN_004913e0();
+            mode.m_players[k]->ResetRallyProgress();
             mode.m_players[k]->CreateCar();
             mode.m_players[k]->car->RepairAll();
-            mode.m_players[k]->FUN_00491450();
+            mode.m_players[k]->SaveChampionship();
         }
         n0 = n;
         s0 = s;
@@ -1640,8 +1640,8 @@ int GameG8::FUN_00433bc0()
                     goto done;
                 } else {
                     for (k = 0; k < (int)mode.m_players.size(); k++) {
-                        mode.m_players[k]->FUN_00491430();
-                        mode.m_players[k]->FUN_004913e0();
+                        mode.m_players[k]->RestoreChampionship();
+                        mode.m_players[k]->ResetRallyProgress();
                     }
                     s = s0;
                     mode.unk54 = 0;
@@ -1705,7 +1705,7 @@ public:
 
 class G9_Game {
 public:
-    void FUN_00430cf0();                // 0x430cf0: create the text renderers
+    void CreateTextRenderers();                // 0x430cf0: create the text renderers
     void DeleteTextRenderers();                // 0x430eb0: release them
     void BuildFrontEnd();                // 0x430f60: build the UI resources and labels
     void ReleaseFrontEnd();                // 0x431c50: release them
@@ -1716,8 +1716,8 @@ public:
     void SwitchMusic(int a, int b);    // 0x432b30
     int RunReplays();                 // 0x434a50: replay (attract) race from the front end
     int RunDemo();                 // 0x434ba0: demo ghost race
-    int FUN_00434dd0();                 // 0x434dd0
-    int FUN_00434df0();                 // 0x434df0
+    int RunOptionsMenu();                 // 0x434dd0
+    int RunHighscores();                 // 0x434df0
 
     // The screens and objects embedded in the full Game layout (unk_4303e0.h) under the views this group needs.
     Game* G() { return (Game*)this; }
@@ -1796,13 +1796,13 @@ void Game::RunNetworkGame()
     net.unk2c = 1;
     if (net.StartSession()) {
         game->Records()->FUN_00490470("data/highscores/highscores.hs");
-        game->FUN_00430cf0();
+        game->CreateTextRenderers();
         game->CreateUiResources();
         game->BuildFrontEnd();
         if (game->G()->video) {
             ((G9_EmptyObject*)game->G()->video)->FUN_0048e660();
         }
-        game->Menus()->FUN_0043cb50(0);
+        game->Menus()->ApplyDetailSettings(0);
         game->FUN_00432aa0();
         // Front-end state machine: 0 = player names, 1 = stage data, 2 = lobby, 3 = start the races, 99 = quit.
         int state = 0;
@@ -1840,7 +1840,7 @@ void Game::RunNetworkGame()
         }
         if (state != 99) {
             game->Tracks()->LoadRallyData();
-            T_56b0b8* n = DAT_0056b0b8;
+            NetSession* n = DAT_0056b0b8;
             DAT_00501458 = n->m_rallyInfo[2];
             DAT_00501464 = n->m_rallyInfo[3];
             DAT_00501314 = n->m_ghostMode;
@@ -1877,7 +1877,7 @@ void Game::RunNetworkGame()
                         offset = table[0];
                     }
                     for (int i = 0; i < (int)net.m_players.size(); i++) {
-                        net.m_players[i]->FUN_004913e0();
+                        net.m_players[i]->ResetRallyProgress();
                         net.m_players[i]->CreateCar();
                         if (DAT_00501458 == 0) {
                             net.m_players[i]->car->RepairAll();
@@ -2037,7 +2037,7 @@ int G9_Game::RunDemo()
 
 // original: FUN_00434dd0 (thiscall)
 // FUNCTION: RALLYTROPHY 0x434dd0
-int G9_Game::FUN_00434dd0()
+int G9_Game::RunOptionsMenu()
 {
     Menus()->Run((MenuGame*)this, 0);
     return -1;
@@ -2045,7 +2045,7 @@ int G9_Game::FUN_00434dd0()
 
 // original: FUN_00434df0 (thiscall)
 // FUNCTION: RALLYTROPHY 0x434df0
-int G9_Game::FUN_00434df0()
+int G9_Game::RunHighscores()
 {
     Screen1e9c()->Run((MenuGame*)this);
     return -1;
@@ -2261,7 +2261,7 @@ void Game::DrawMainLine(float x, float y)
 
 // FUNCTION: RALLYTROPHY 0x435710
 // Draws the 256 x 32 strip of sprite1390e0 at (x, y), scaled to the screen.
-void Game::FUN_00435710(float x, float y)
+void Game::DrawQuitLine(float x, float y)
 {
     Vec2 uvs[4], positions[4];
     Color color;
@@ -2282,7 +2282,7 @@ void Game::FUN_00435710(float x, float y)
 
 // FUNCTION: RALLYTROPHY 0x435880
 // Draws the 512 x 32 strip of sprite1390e4 at (x, y), scaled to the screen.
-void Game::FUN_00435880(float x, float y)
+void Game::DrawSelectLine(float x, float y)
 {
     Vec2 uvs[4], positions[4];
     Color color;
@@ -2303,7 +2303,7 @@ void Game::FUN_00435880(float x, float y)
 
 // FUNCTION: RALLYTROPHY 0x4359f0
 // Draws the 1024 x 16 strip of sprite1390e8 at (x, y), scaled to the screen.
-void Game::FUN_004359f0(float x, float y)
+void Game::DrawLongLine(float x, float y)
 {
     Vec2 uvs[4], positions[4];
     Color color;
@@ -2333,16 +2333,16 @@ void Game::DrawMenuFrame(int a, int b, int c, int d, int e, float f)
         if (c) {
             DrawMainLine(x, y);
         } else {
-            FUN_00435880(x, y);
+            DrawSelectLine(x, y);
         }
         y = DAT_0056aeac * 42.0f + y;
     }
     if (e) {
         if (d) {
             if (f == -1.0f) {
-                FUN_00435710(DAT_0056aea8 * 48.0f, DAT_0056aeac * 604.0f);
+                DrawQuitLine(DAT_0056aea8 * 48.0f, DAT_0056aeac * 604.0f);
             } else {
-                FUN_00435710(DAT_0056aea8 * 48.0f, DAT_0056aeac * f);
+                DrawQuitLine(DAT_0056aea8 * 48.0f, DAT_0056aeac * f);
             }
         }
     } else if (d) {
@@ -2356,7 +2356,7 @@ void Game::DrawMenuFrame(int a, int b, int c, int d, int e, float f)
 
 // FUNCTION: RALLYTROPHY 0x435ca0
 // Same layout as FUN_00435b60 with the 0x4359f0 strip instead of 0x435880 and rows starting 4 units lower.
-void Game::FUN_00435ca0(int a, int b, int c, int d, int e, float f)
+void Game::DrawMenuFrameLong(int a, int b, int c, int d, int e, float f)
 {
     float x = DAT_0056aea8 * 48.0f;
     float y = (a * 42.0f + 218.0f) * DAT_0056aeac;
@@ -2364,16 +2364,16 @@ void Game::FUN_00435ca0(int a, int b, int c, int d, int e, float f)
         if (c) {
             DrawMainLine(x, y);
         } else {
-            FUN_004359f0(x, y);
+            DrawLongLine(x, y);
         }
         y = DAT_0056aeac * 42.0f + y;
     }
     if (e) {
         if (d) {
             if (f == -1.0f) {
-                FUN_00435710(DAT_0056aea8 * 48.0f, DAT_0056aeac * 604.0f);
+                DrawQuitLine(DAT_0056aea8 * 48.0f, DAT_0056aeac * 604.0f);
             } else {
-                FUN_00435710(DAT_0056aea8 * 48.0f, DAT_0056aeac * f);
+                DrawQuitLine(DAT_0056aea8 * 48.0f, DAT_0056aeac * f);
             }
         }
     } else if (d) {
@@ -2391,8 +2391,8 @@ void Game::FUN_00435ca0(int a, int b, int c, int d, int e, float f)
 class GameObj : public MenuGame {
 public:
     int FUN_00436250(MenuScreen* screen); // 0x436250: yes/no confirmation dialog, 1 = confirmed
-    void FUN_00436ed0();               // 0x436ed0: overlay drawing helper
-    void FUN_00437040(int a);          // 0x437040: selection update helper
+    void DrawConfirmBackground();               // 0x436ed0: overlay drawing helper
+    void DrawMainMenu(int a);          // 0x437040: selection update helper
     BYTE unk1390fc[0x139470 - 0x1390fc];
     UIRect* yesRect;                   // 0x139470
     UIRect* noRect;                    // 0x139474
@@ -2477,13 +2477,13 @@ int GameObj::FUN_00436250(MenuScreen* screen)
         if (screen) {
             screen->Slot3(1);
         } else {
-            FUN_00437040(1);
+            DrawMainMenu(1);
         }
         if (!DAT_0056b0ac->BeginScene()) {
             continue;
         }
         DAT_0056b0ac->vf38(0);
-        FUN_00436ed0();
+        DrawConfirmBackground();
         y = DAT_0056aeac * 350.0f;
         color.value = DAT_00508c04;
         TextRenderer* t = text;
@@ -2530,9 +2530,9 @@ int GameObj::FUN_00436250(MenuScreen* screen)
 // rallytrophy.h already declares an opaque `Game`; this module-local view is the one the parent merges into class Game.
 class G14_Game : public MenuGame {
 public:
-    int FUN_004368a0(MenuScreen* screen); // 0x4368a0: Yes/No confirmation dialog (1 = confirmed)
-    void FUN_00436ed0();               // 0x436ed0: draws the dialog background
-    void FUN_00437040(int noPresent);  // 0x437040
+    int ConfirmExit(MenuScreen* screen); // 0x4368a0: Yes/No confirmation dialog (1 = confirmed)
+    void DrawConfirmBackground();               // 0x436ed0: draws the dialog background
+    void DrawMainMenu(int noPresent);  // 0x437040
     BYTE unk1390fc[0x139470 - 0x1390fc];
     UIRect* yesRect;                   // 0x139470
     UIRect* noRect;                    // 0x139474
@@ -2596,7 +2596,7 @@ public:
 
 // original: FUN_004368a0
 // FUNCTION: RALLYTROPHY 0x4368a0
-int G14_Game::FUN_004368a0(MenuScreen* screen)
+int G14_Game::ConfirmExit(MenuScreen* screen)
 {
     float x, y;
     int wait = 0;
@@ -2655,13 +2655,13 @@ int G14_Game::FUN_004368a0(MenuScreen* screen)
         if (screen) {
             screen->Slot3(1);
         } else {
-            FUN_00437040(1);
+            DrawMainMenu(1);
         }
         if (!DAT_0056b0ac->BeginScene()) {
             continue;
         }
         DAT_0056b0ac->vf38(0);
-        FUN_00436ed0();
+        DrawConfirmBackground();
         y = DAT_0056aeac * 350.0f;
         color.value = DAT_00508c04;
         TextRenderer* t = text;
@@ -2869,7 +2869,7 @@ int Game::ConfirmDialog(int a)
         pressed = 1;
         DAT_0056b0bc->ClearKeys();
     }
-    FUN_00436ed0();
+    DrawConfirmBackground();
     TextRenderer* t = smallText;
     float y = DAT_0056aeac * 350.0f;
     color.value = DAT_00508c04;
@@ -2940,7 +2940,7 @@ int Game::FUN_00437770(int unused)
         pressed = 1;
         DAT_0056b0bc->ClearKeys();
     }
-    FUN_00436ed0();
+    DrawConfirmBackground();
     TextRenderer* t = smallText;
     float y = DAT_0056aeac * 350.0f;
     color.value = DAT_00508c04;
@@ -3028,7 +3028,7 @@ public:
 };
 
 // FUNCTION: RALLYTROPHY 0x430cf0
-void Game::FUN_00430cf0()
+void Game::CreateTextRenderers()
 {
     if (!bigText) {
         bigText = (TextRenderer*)new GameFont(DAT_0056b0ac, "data/global/fonts/CounterFont", DAT_0056aea8, DAT_0056aeac);
@@ -3040,7 +3040,7 @@ void Game::FUN_00430cf0()
 }
 
 // FUNCTION: RALLYTROPHY 0x435de0
-void Game::FUN_00435de0(float x, float y)
+void Game::DrawLineBox(float x, float y)
 {
     Vec2 uvs[4], positions[4];
     Color color;
@@ -3058,7 +3058,7 @@ void Game::FUN_00435de0(float x, float y)
 }
 
 // FUNCTION: RALLYTROPHY 0x435f50
-void Game::FUN_00435f50(float x, float y)
+void Game::DrawLineLoadSave(float x, float y)
 {
     Vec2 uvs[4], positions[4];
     Color color;
@@ -3107,7 +3107,7 @@ static float G17_titleY = 142.0f;      // 0x4f75e8
 // FUNCTION: RALLYTROPHY 0x437040
 // Draws the main menu: background video, title, the seven labels (the current one highlighted), the frame and the
 // mouse cursor. Presents unless noPresent is 1.
-void Game::FUN_00437040(int noPresent)
+void Game::DrawMainMenu(int noPresent)
 {
     MenuGame* game = (MenuGame*)this;
     HudPoint scale = *game->GetScale();
@@ -3116,7 +3116,7 @@ void Game::FUN_00437040(int noPresent)
     game->UpdateVideo();
     if (DAT_0056b0ac->BeginScene()) {
         DAT_0056b0ac->vf38(0);
-        game->FUN_00432a40();
+        game->RenderVideo();
         game->DrawVideo(1);
         t->SetColorObj(Color(DAT_00508bfc));
         t->scaleX = DAT_0056aea8 * 2.0f;
@@ -3146,7 +3146,7 @@ void Game::FUN_00437040(int noPresent)
 
 // FUNCTION: RALLYTROPHY 0x436ed0
 // Draws the dialog background: the sureBox sprite stretched over (256, 320)-(768, 448) of the 1024x768 layout.
-void Game::FUN_00436ed0()
+void Game::DrawConfirmBackground()
 {
     Vec2 uvs[4], positions[4];
     Color color;

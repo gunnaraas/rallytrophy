@@ -153,7 +153,7 @@ public:
 
 class H4b_Game {
 public:
-    void FUN_00435ca0(int a, int b, int c, int d, int e, float f); // 0x435ca0
+    void DrawMenuFrameLong(int a, int b, int c, int d, int e, float f); // 0x435ca0
 };
 
 extern int DAT_004f7548[];             // text ids of the value row's first three entries (index stage - 1)
@@ -328,7 +328,7 @@ void GameScreen1E9C::Release()
             delete box;
         }
         box = 0;
-        FUN_00438d00();
+        DeleteItemRects();
     }
 }
 
@@ -538,7 +538,7 @@ int GameScreen1E9C::Frame()
                     break;
                 }
             }
-            ((H4b_Game*)DAT_0056b0c8)->FUN_00435ca0(-1, 4, 0, 1, 1, 678.0f);
+            ((H4b_Game*)DAT_0056b0c8)->DrawMenuFrameLong(-1, 4, 0, 1, 1, 678.0f);
             DrawCursor(mouse);
             DAT_0056b0ac->EndScene();
             DAT_0056b0ac->Present();
@@ -725,12 +725,12 @@ void GameScreen1E9C::DrawRanking()
         RecordEntry* rec;
         if (mode == 0) {
             if (stage <= 3) {
-                rec = ((GameView*)m_game)->records.FUN_00490010(rally - 1, stage - 1, i, n);
+                rec = ((GameView*)m_game)->records.GetRecord(rally - 1, stage - 1, i, n);
             } else {
-                rec = ((GameView*)m_game)->records.FUN_0048ffd0(rally - 1, stage - 4, i, n);
+                rec = ((GameView*)m_game)->records.GetRecordSkip3(rally - 1, stage - 4, i, n);
             }
         } else {
-            rec = ((GameView*)m_game)->records.FUN_0048ffd0(rally - 1, limitA[rally - 1] + stage - 1, i, n);
+            rec = ((GameView*)m_game)->records.GetRecordSkip3(rally - 1, limitA[rally - 1] + stage - 1, i, n);
         }
         x = DAT_004e15e8 * DAT_0056aea8;
         itoa(i + 1, buf, 10);

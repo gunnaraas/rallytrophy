@@ -364,12 +364,12 @@ private:
 // Networking (DirectPlay 8): src/unk_4843e0.cpp sees the full class from
 // include/unk_4843e0.h (same layout); other files see this opaque view.
 #ifndef UNK_4843E0_H
-class T_56b0b8 { // 0x4a0 bytes
+class NetSession { // 0x4a0 bytes
 public:
-    T_56b0b8();           // 0x4843e0
-    ~T_56b0b8();          // 0x4844a0
+    NetSession();           // 0x4843e0
+    ~NetSession();          // 0x4844a0
     void FUN_0048e660();
-    int FUN_004853d0();   // non-zero: skip the front end and go straight to FUN_00434300
+    int IsLobbied();   // non-zero: skip the front end and go straight to FUN_00434300
 
 private:
     char m_data[0x4a0];
@@ -394,14 +394,15 @@ struct Plugin { // 8 bytes
 
 typedef List<RenderDevice*>* (*BeGetDevicesFunc)();
 
-class T_56b980 { // renderer plugin loader (0x28 bytes), loads device/bbdx8.dll
+// 2026-12-15 (iteration 196): renamed from T_56b980: loads device/bbdx8.dll (BeGetDevices) and keeps the renderer devices of the loaded plugins.
+class RenderPluginLoader { // renderer plugin loader (0x28 bytes), loads device/bbdx8.dll
 public:
-    T_56b980();                                // 0x4bbdf0
-    ~T_56b980();                               // 0x4bbe20
-    int FUN_004bbf60(const char* dll);         // loads a plugin; returns the device count
-    int FUN_004bbff0(DisplayAdapter* adapter); // selects the adapter
+    RenderPluginLoader();                                // 0x4bbdf0
+    ~RenderPluginLoader();                               // 0x4bbe20
+    int LoadPlugin(const char* dll);         // loads a plugin; returns the device count
+    int SelectDevice(DisplayAdapter* adapter); // selects the adapter
     List<RenderDevice*>* FUN_00403c90();       // all devices
-    void FUN_004bc120();                       // unloads the plugins
+    void UnloadPlugins();                       // unloads the plugins
 
     List<RenderDevice*> m_devices; // 0x0
     List<Plugin*> m_plugins;       // 0x14
@@ -509,10 +510,10 @@ const char* GetLanguageName(int index);  /* language name */
 // controllers, DirectPlay networking, keyboard hook, mouse hook, renderer DLL.
 extern T_56b0b0* DAT_0056b0b0;
 extern T_56b0b4* DAT_0056b0b4;
-extern T_56b0b8* DAT_0056b0b8;
+extern NetSession* DAT_0056b0b8;
 extern T_56b0bc* DAT_0056b0bc;
 extern T_56b0c0* DAT_0056b0c0;
-extern T_56b980* DAT_0056b980;
+extern RenderPluginLoader* DAT_0056b980;
 void FreeLanguageTexts(void);
 void FillDisplayModeCombo(HWND dialog);
 void FillRefreshAndAntialiasCombos(HWND dialog);

@@ -66,7 +66,7 @@
 static const float kInv32767 = 1.0f / 32767.0f;
 
 // FUNCTION: RALLYTROPHY 0x469630
-void Car::FUN_00469630(int a, int b, int c, Car* viewer)
+void Car::DrawCar(int a, int b, int c, Car* viewer)
 {
     CarRenderView* v = (CarRenderView*)this;
     RenderBody* body = v->body;

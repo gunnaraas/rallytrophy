@@ -1355,9 +1355,12 @@ void RespBody::Respond(void* car, void* stage, int flag)
 extern float DAT_004e134c, DAT_004e1348, DAT_004e1448;
 Vec3 CrossProduct(const Vec3& a, const Vec3& b);   // cross product
 
-#define F(p, o) (*(float*)((char*)(p) + (o)))
-#define SP(p, o) (*(ScenePoint*)((char*)(p) + (o)))
-#define V(p, o) (*(Vec3*)((char*)(p) + (o)))
+// 2026-12-15 (iteration 196): the F/SP/V raw-offset accessors are gone; U40A850Body/ImpStage members are used (offsets pinned here).
+#include <stddef.h>
+typedef char ImpOffsetCheck[(offsetof(U40A850Body, pos) == 0x14 && offsetof(U40A850Body, mat) == 0x20 && offsetof(U40A850Body, invMass) == 0x130
+                             && offsetof(U40A850Body, force2) == 0x1fc && offsetof(U40A850Body, torque2) == 0x208 && offsetof(U40A850Body, centre) == 0x224
+                             && offsetof(U40A850Body, maxImpact) == 0x240 && offsetof(U40A850Body, hitPos) == 0x244 && offsetof(U40A850Body, hitImpulse) == 0x250
+                             && offsetof(U40A850Body, hitNormal) == 0x25c && offsetof(ImpStage, speedThreshold) == 0x1080) ? 1 : -1];
 #define BITS(x) (*(int*)&(x))
 static inline void Scale(ScenePoint& v, float k) { v.x *= k; v.y *= k; v.z *= k; }
 inline int Bits(const float& f) { return *(const int*)&f; }
@@ -1393,7 +1396,7 @@ void U40A850Body::FUN_0041fc60(void* stage, void* unused)
     pos.x = pos.y = pos.z = 0.0f;
     neg.z = DAT_004e134c; neg.y = DAT_004e134c; neg.x = 0.0f;
     float thresh;
-    if (st != 0) thresh = F(st, 0x1080); else thresh = 1000.0f;
+    if (st != 0) thresh = st->speedThreshold; else thresh = 1000.0f;
     ImpContact* base = contacts;
     ImpContact* c = base;
     unsigned i;
@@ -1439,47 +1442,47 @@ void U40A850Body::FUN_0041fc60(void* stage, void* unused)
         if ((pen = -pen) > DAT_004e134c) {
         ScenePoint r(*(ScenePoint*)c->pt);
         Vec3 rn, av;
-        r -= SP(this, 0x224);
+        r -= centre;
         rn = CrossProduct(*(Vec3*)&r, *(Vec3*)c->n);
         Xform(&av.x, &rn.x, inertia);
         CrossAsm(&rn.x, &av.x, &r.x);
-        float inv = DAT_004e1348 / (rn.y * c->n[1] + rn.z * c->n[2] + rn.x * c->n[0] + F(this, 0x130));
+        float inv = DAT_004e1348 / (rn.y * c->n[1] + rn.z * c->n[2] + rn.x * c->n[0] + invMass);
         float jj = inv * pen + inv * pen;
         ScenePoint j(*(ScenePoint*)c->n);
         Scale(j, jj);
-        SP(this, 0x1fc) += j;
+        force2 += j;
         {
             ScenePoint r2(*(ScenePoint*)c->pt);
-            r2 -= SP(this, 0x224);
-            V(this, 0x208) += CrossProduct(*(Vec3*)&j, *(Vec3*)&r2);
+            r2 -= centre;
+            torque2 += CrossProduct(*(Vec3*)&j, *(Vec3*)&r2);
         }
         if (st != 0) {
             float spd = c->n[1] * ip[1]; spd = c->n[0] * ip[0] + spd; spd = c->n[2] * ip[2] + spd;
             if (thresh < (spd = -spd)) {
                 Vec3 d(*(Vec3*)c->pt);
                 // Rotation rows and position read through local pointers (the original multiplies `fld local; fmul member`); sums accumulated z, y, x.
-                const float* m = &F(this, 0x20);
-                const float* p = &F(this, 0x14);
+                const float* m = &mat[0][0];
+                const float* p = &this->pos[0];
                 d.x -= p[0]; d.y -= p[1]; d.z -= p[2];
                 Vec3 lp, ln;
                 float a = d.z * m[2]; a += d.y * m[1]; a += d.x * m[0]; lp.x = a;
                 float b = d.z * m[6]; b += d.y * m[5]; b += d.x * m[4]; lp.y = b;
                 float e = d.z * m[10]; e += d.y * m[9]; e += d.x * m[8]; lp.z = e;
-                ln.x = F(this, 0x24) * c->n[1] + F(this, 0x28) * c->n[2] + c->n[0] * F(this, 0x20);
-                ln.y = c->n[0] * F(this, 0x30) + (F(this, 0x38) * c->n[2] + F(this, 0x34) * c->n[1]);
-                ln.z = c->n[0] * F(this, 0x40) + (F(this, 0x48) * c->n[2] + F(this, 0x44) * c->n[1]);
+                ln.x = mat[0][1] * c->n[1] + mat[0][2] * c->n[2] + c->n[0] * mat[0][0];
+                ln.y = c->n[0] * mat[1][0] + (mat[1][2] * c->n[2] + mat[1][1] * c->n[1]);
+                ln.z = c->n[0] * mat[2][0] + (mat[2][2] * c->n[2] + mat[2][1] * c->n[1]);
                 st->AddContact(&lp.x, &ln.x, spd);
-                if (F(this, 0x240) < spd * inv) {
-                    F(this, 0x25c) = c->n[0];
-                    F(this, 0x260) = c->n[1];
-                    F(this, 0x264) = c->n[2];
-                    float s250 = j.z * m[2]; s250 += j.y * m[1]; s250 += j.x * m[0]; F(this, 0x250) = s250;
-                    float s254 = j.z * m[6]; s254 += j.y * m[5]; s254 += j.x * m[4]; F(this, 0x254) = s254;
-                    float s258 = j.z * m[10]; s258 += j.y * m[9]; s258 += j.x * m[8]; F(this, 0x258) = s258;
-                    F(this, 0x24c) = lp.z;
-                    F(this, 0x248) = lp.y;
-                    F(this, 0x244) = lp.x;
-                    F(this, 0x240) = spd * inv;
+                if (maxImpact < spd * inv) {
+                    hitNormal[0] = c->n[0];
+                    hitNormal[1] = c->n[1];
+                    hitNormal[2] = c->n[2];
+                    float s250 = j.z * m[2]; s250 += j.y * m[1]; s250 += j.x * m[0]; hitImpulse[0] = s250;
+                    float s254 = j.z * m[6]; s254 += j.y * m[5]; s254 += j.x * m[4]; hitImpulse[1] = s254;
+                    float s258 = j.z * m[10]; s258 += j.y * m[9]; s258 += j.x * m[8]; hitImpulse[2] = s258;
+                    hitPos[2] = lp.z;
+                    hitPos[1] = lp.y;
+                    hitPos[0] = lp.x;
+                    maxImpact = spd * inv;
                 }
             }
         }

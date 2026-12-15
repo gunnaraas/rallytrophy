@@ -318,7 +318,7 @@ int GameScreen2DD4::Frame()
         game->UpdateVideo();
         if (DAT_0056b0ac->BeginScene()) {
             DAT_0056b0ac->vf38(0);
-            game->FUN_00432a40();
+            game->RenderVideo();
             game->DrawVideo(1);
             text->SetColorObj(Color(DAT_00508bfc));
             text->scaleX = DAT_0056aea8 * 2.0f;

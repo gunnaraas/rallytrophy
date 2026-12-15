@@ -17,7 +17,7 @@ public:
     int Run(MenuGame* game, NetRace* net); // 0x43ffa0
     int Frame();                       // 0x43ffd0
     void LoadLayout();                 // 0x440890
-    void FUN_00438d00();               // 0x438d00 (MenuScreen: clear the item-rect vector)
+    void DeleteItemRects();               // 0x438d00 (MenuScreen: clear the item-rect vector)
 
     std::string title;                 // 0x20: text 0x46 "RACE OPTIONS"
     int unk30;                         // 0x30

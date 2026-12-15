@@ -228,7 +228,7 @@ void CarInput::StepFollowedPlayer(int delta)
 
 // FUNCTION: RALLYTROPHY 0x458ad0
 // Replay: drop the pending requests and restart the effects when a device was reacquired.
-void CarInput::FUN_00458ad0()
+void CarInput::UpdateDemo()
 {
     step = 0;
     gearRequest = -10;

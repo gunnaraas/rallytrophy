@@ -72,27 +72,27 @@ public:
     void LoadMainMenuLayout();               // 0x434e00: read data/extras/mainmenu.ini into the button rectangles
     void DeleteTextRenderers();               // 0x430eb0: release the five TextRenderers
     void BuildFrontEnd();               // 0x430f60: build the front-end UI resources and labels (once)
-    void FUN_00430cf0();               // 0x430cf0: create the five TextRenderers
+    void CreateTextRenderers();               // 0x430cf0: create the five TextRenderers
     void ReleaseFrontEnd();               // 0x431c50: release the UI/resource state
     void CreateUiResources();               // 0x431f40: create the sprites, hit rectangles and sounds
     void DrawCursor(HudPoint p);     // 0x435430: draw the mouse cursor
     void DrawMainLine(float x, float y); // 0x4355a0
-    void FUN_00435710(float x, float y); // 0x435710
-    void FUN_00435880(float x, float y); // 0x435880
-    void FUN_004359f0(float x, float y); // 0x4359f0
+    void DrawQuitLine(float x, float y); // 0x435710
+    void DrawSelectLine(float x, float y); // 0x435880
+    void DrawLongLine(float x, float y); // 0x4359f0
     void DrawMenuFrame(int a, int b, int c, int d, int e, float f); // 0x435b60
-    void FUN_00435ca0(int a, int b, int c, int d, int e, float f); // 0x435ca0
+    void DrawMenuFrameLong(int a, int b, int c, int d, int e, float f); // 0x435ca0
     void FUN_00437cc0(float x, float y, float size); // 0x437cc0
-    void FUN_00436ed0();               // 0x436ed0: background/overlay draw helper
+    void DrawConfirmBackground();               // 0x436ed0: background/overlay draw helper
     int ConfirmDialog(int a);           // 0x437220: first confirmation dialog, -1 while open (ret 4)
     int FUN_00437770(int unused);      // 0x437770: second confirmation dialog (same body, other title)
 
-    void FUN_00435de0(float x, float y);
-    void FUN_00435f50(float x, float y);
+    void DrawLineBox(float x, float y);
+    void DrawLineLoadSave(float x, float y);
     void FUN_004360c0(float x, float y, float w, float h, int flag); // 0x4360c0: draws one 64x16 cell of the flags atlas
-    void FUN_00437040(int noPresent);
+    void DrawMainMenu(int noPresent);
     int RunMainMenu();                // 0x432e10: the front-end menu loop; returns the chosen entry (0..6)
-    int FUN_004368a0(MenuScreen* screen); // 0x4368a0: Yes/No confirmation dialog (1 = confirmed)
+    int ConfirmExit(MenuScreen* screen); // 0x4368a0: Yes/No confirmation dialog (1 = confirmed)
 
     int unk0;                          // 0x00
     ServiceMenu service;               // 0x04 (state 0x00)

@@ -48,14 +48,14 @@ public:
     int pointCount;                    // 0x24d0: positional sounds
     SoundSource* points;               // 0x24d4: array of pointCount sources
     void FUN_00414fe0(PlaceObj* o);    // 0x414fe0
-    void FUN_004150b0(PlaceObj* o);    // 0x4150b0
+    void AddSplit(PlaceObj* o);    // 0x4150b0
     void PlayAll();               // 0x416010
     void StopAll();               // 0x416050
     void UpdateAmbient(int dt);         // 0x4160c0
-    BYTE* FUN_004161c0(int i);         // 0x4161c0
-    BYTE* FUN_004161e0(int i);         // 0x4161e0
-    BYTE* FUN_00416200(int i);         // 0x416200
-    BYTE* FUN_00416220(int i);         // 0x416220
+    BYTE* GetRollSound(int i);         // 0x4161c0
+    BYTE* GetGroundSound(int i);         // 0x4161e0
+    BYTE* GetSlideSound(int i);         // 0x416200
+    BYTE* GetBrakeSound(int i);         // 0x416220
 };
 
 struct SoundHolder416000 : public SoundSource {

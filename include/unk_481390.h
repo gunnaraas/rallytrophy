@@ -67,16 +67,16 @@ public:
     void ClearTick();            // per-tick clear
     void UpdateForward();            // heading from the car body
     // Path tracking and small helpers (0x49c020-0x49f7d0). docs: analysis/range-49b630.md.
-    float FUN_0049c100();
+    float ComputeSteer();
     void SetCarSteering(float steer);
     void SetCarPedals();
     float SteerToAxis(float steer);
     void FindNearestSegment(int full);
     float FUN_0049d720(Vec3* point, class AiSegment* segment);
-    float FUN_0049d950(float unused);
+    float ProportionalSteer(float unused);
     void UpdateStuck();
     int FUN_0049f1f0(Player* other);
-    void FUN_0049f400();
+    void UpdateTractionLimits();
     void UpdateStuckState(float dt);
     void UpdateWander();
     // Defined in the other parts of the AI driver module.
@@ -190,7 +190,7 @@ public:
     void SetMaterialMode(int mode);       // car setup passes (slots 18/22)
     void SetBodyAlpha(float fade);
     void BuildVisibleParts(int a);
-    void FUN_00469630(int a, int b, int c, Car* viewer); // slot 19
+    void DrawCar(int a, int b, int c, Car* viewer); // slot 19
     void UpdateLighting(int a, int b);   // slots 20/23
     void RenderShadow(int a, int b);   // slots 21/24
     void AttachStage(Stage* stage, int b);
@@ -771,8 +771,8 @@ public:
     RecordTable();                     // 0x48fe20
     ~RecordTable();                    // 0x48e660 (empty, folded; called out of line)
     void FUN_0048fe40();               // 0x48fe40: fill every record with its default
-    RecordEntry* FUN_0048ffd0(int a, int b, int c, int d);   // 0x48ffd0: record (group a, stage b, rank c, class d) + 3
-    RecordEntry* FUN_00490010(int a, int b, int c, int d);   // 0x490010: the same without the +3
+    RecordEntry* GetRecordSkip3(int a, int b, int c, int d);   // 0x48ffd0: record (group a, stage b, rank c, class d) + 3
+    RecordEntry* GetRecord(int a, int b, int c, int d);   // 0x490010: the same without the +3
     int FUN_00490050(ScoreRecord* record, int a, int b);   // insert by the +0x54 time
     int FUN_004901b0(ScoreRecord* record, int a, int b);   // insert by the +0x58 time
     int FUN_00490310(ScoreRecord* record, int a, int mode);
@@ -869,17 +869,17 @@ public:
     Player(PlayerKind kind, int index); // 0x490c30: AI player from data/settings/cpuNN.ini
     ~Player();                         // 0x490ee0
     void Init();                       // 0x490fe0
-    void FUN_004913e0();
-    void FUN_00491410();
+    void ResetRallyProgress();
+    void ClearChampionship();
     void SetName(const char* name);
     void SetRetired(int retire, int time);
     void SimulateStageTimes(Stage* stage);   // 0x491e20
     void UpdateAI(float dt, int local); // forwards to AIDriver::FUN_0049c020
-    void FUN_00491350();
+    void ClearRetired();
     void ResetRaceState();
     void ResetStageTimes();
-    void FUN_00491430();
-    void FUN_00491450();
+    void RestoreChampionship();
+    void SaveChampionship();
     class AiPath* GetAiPath();
     void QueueSample(const void* packet); // 0x491620: queue a received sample
     void ApplyReceivedSamples(int time);
@@ -1372,11 +1372,11 @@ public:
 
     int StartSession();                // 0x4824d0
     void CloseSession();               // 0x4824f0
-    void FUN_00482510();
+    void CloseLobbyAndSendGrid();
     int GetLatency(Player* player);    // 0x482580
     Player* AddPlayer(const WCHAR* name, DWORD id, int host, int local); // 0x4828e0
     void RemovePlayer(Player* player); // 0x4829e0
-    void FUN_00482bf0(Player* player);
+    void FlagAuthFailure(Player* player);
     void SendPlayerInfo();             // 0x483090
     void SendSetup(BYTE value);        // 0x483130
     void SendByte(BYTE value);         // 0x483040
@@ -1397,12 +1397,12 @@ public:
     void ClearMessages();              // 0x483db0
     void UpdateMessages();             // 0x483de0
     void DrawEntry(float x, float y, int kind); // 0x484190
-    void FUN_00482010();
+    void BuildStandings();
     void ServiceNetwork();             // 0x4831c0
     void FUN_00481e20();
     void AddUnk8c0(int value);         // 0x482a40
     void SendUpdate();                 // 0x4839a0
-    void FUN_00484100();
+    void DrawPingIcons();
     void DrawMessages();               // 0x483f60
 
     volatile int unk844;               // 0x844: host's state; written by OnMessage on the DirectPlay thread
@@ -1585,14 +1585,14 @@ class ViewManager : public MirrorView {
 public:
     ViewManager();                     // 0x456490
     virtual ~ViewManager();            // 0x456620 (slot 0: scalar deleting destructor 0x456600)
-    void FUN_00456780(int view);       // 0x456780: select the camera view (-1 = automatic)
-    void FUN_00456660(Car* car, Stage* stage); // 0x456660: SetTarget
-    void FUN_004566e0();               // 0x4566e0: PlaceCamera
+    void SelectView(int view);       // 0x456780: select the camera view (-1 = automatic)
+    void SetTarget(Car* car, Stage* stage); // 0x456660: SetTarget
+    void PlaceCamera();               // 0x4566e0: PlaceCamera
     void FUN_00458150(void* viewport); // 0x458150: thiscall that ignores this; sets the fixed camera preset
     void FUN_004b78f0();               // 0x4b78f0 (called through the view's base class)
     // The other M1 members (src/unk_4563e0.cpp)
     void UpdateFollowCamera(float dt);       // 0x456820: cheap per-frame follow (Car::Update)
-    void FUN_004569e0();               // 0x4569e0: zone scan
+    void UpdateZone();               // 0x4569e0: zone scan
     void FUN_00456b10(float dt);       // 0x456b10: full camera step (Car::Update passes the frame time; 0x4566e0 passes 0)
     void FUN_004578c0(float* eye, float* look); // 0x4578c0: preset offsets for the current view
     Car* target;                       // 0x1cc: the followed Car

@@ -371,8 +371,8 @@ public:
     void ReleaseSounds();                                        // 0x466fe0
     void InitSounds(const std::string& dir);                     // 0x4666a0
     void FUN_00455070(const char* driverDir);                    // 0x455070
-    void FUN_00455ec0(const std::string& dir);                   // 0x455ec0
-    void FUN_004560a0(const std::string& dir);                   // 0x4560a0
+    void LoadWipers(const std::string& dir);                   // 0x455ec0
+    void LoadRainDrops(const std::string& dir);                   // 0x4560a0
     void SetCockpit(int cockpit);                                // 0x4691e0
     void LoadTyreDynamics(int value);                                // 0x465e90
     void SetGearingPreset(int value);                                // 0x466500

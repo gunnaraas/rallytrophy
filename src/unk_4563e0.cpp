@@ -175,7 +175,7 @@ ViewManager::~ViewManager()
 // original: FUN_00456660
 // FUNCTION: RALLYTROPHY 0x456660
 // Sets the followed Car and Stage; the previous Car leaves the cockpit view.
-void ViewManager::FUN_00456660(Car* car, Stage* s)
+void ViewManager::SetTarget(Car* car, Stage* s)
 {
     if (target && car != target)
         ((G1_Car*)target)->SetCockpit(0);
@@ -188,7 +188,7 @@ void ViewManager::FUN_00456660(Car* car, Stage* s)
 // original: FUN_004566e0
 // FUNCTION: RALLYTROPHY 0x4566e0
 // Places the camera at the preset of the current view and restarts the smoothing.
-void ViewManager::FUN_004566e0()
+void ViewManager::PlaceCamera()
 {
     G1_Body* body = ((G1_Car*)target)->body;
     FUN_004578c0((float*)&eye, (float*)&look);
@@ -202,7 +202,7 @@ void ViewManager::FUN_004566e0()
 // original: FUN_00456780
 // FUNCTION: RALLYTROPHY 0x456780
 // Selects the camera view 0..8, or -1 for the automatic zone-driven selection.
-void ViewManager::FUN_00456780(int v)
+void ViewManager::SelectView(int v)
 {
     if (v == -1) {
         autoZone = 1;
@@ -215,7 +215,7 @@ void ViewManager::FUN_00456780(int v)
         zone = 0;
         prevZone = 0;
         view = v;
-        FUN_004566e0();
+        PlaceCamera();
         if (v == 8 && target) {
             ((G1_Car*)target)->SetCockpit(1);
             goto done;
@@ -257,7 +257,7 @@ void ViewManager::UpdateFollowCamera(float dt)
 // FUNCTION: RALLYTROPHY 0x4569e0
 // Zone scan: with the automatic camera, finds the camera zone at the car position and, after the same zone has been
 // seen for more than five frames, switches to it (no zone: a random preset).
-void ViewManager::FUN_004569e0()
+void ViewManager::UpdateZone()
 {
     if (autoZone) {
         G1_Body* body = ((G1_Car*)target)->body;
@@ -278,7 +278,7 @@ void ViewManager::FUN_004569e0()
                         view = rand() % 9;
                     if (!local && view == 8)
                         view = 7;
-                    FUN_004566e0();
+                    PlaceCamera();
                 } else {
                     zoneValue = z->value;
                 }

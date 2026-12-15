@@ -36,8 +36,8 @@ public:
     virtual void Setup(MenuGame* game); // 0x43c770
     virtual void Release();            // 0x43cae0
     virtual void Slot3(int unused);    // 0x4414c0 (empty, folded with the other screens' copies)
-    void FUN_0043cb50(int arg);        // 0x43cb50: forwards to 0x42a210 with this + 0x2a8 (ret 4)
-    void FUN_00438d00();               // 0x438d00 (MenuScreen method)
+    void ApplyDetailSettings(int arg);        // 0x43cb50: forwards to 0x42a210 with this + 0x2a8 (ret 4)
+    void DeleteItemRects();               // 0x438d00 (MenuScreen method)
     int Run(MenuGame* game, NetRace* net_); // 0x43cb70
     int Frame();                       // 0x43cc50
     void BuildRects();                 // 0x43d1b0

@@ -324,7 +324,7 @@ public:
     void Startup();  // 0x498860
     void Shutdown(); // 0x498950
     // Opens sound output; returns the device actually used.
-    DeviceInfo* FUN_004989c0(int rate, int bits, int channels, int voices, int voices3D, DeviceInfo* wanted, int speakers);
+    DeviceInfo* OpenOutput(int rate, int bits, int channels, int voices, int voices3D, DeviceInfo* wanted, int speakers);
     void AllocateVoices(); // 0x498b20
     void ReleaseVoices();  // 0x498e10
     Sample* LoadSample(const char* name); // 0x498ec0

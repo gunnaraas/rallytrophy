@@ -191,7 +191,7 @@ void StageScreen::Free()
     unk234 = 0;
     m_state = 0;
     m_game = 0;
-    FUN_00438d00();
+    DeleteItemRects();
 }
 
 extern DWORD DAT_005014cc, DAT_005014d0, DAT_005014d8, DAT_005014d4[], DAT_005014e0[];

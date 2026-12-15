@@ -45,7 +45,7 @@ public:
     // MenuScreen methods, declared here like the sibling screens do
     int HitTest(HitPoint position, int first, int last); // 0x438f90
     void AdjustValue(int* value, int delta, int lo, int hi); // 0x438c40
-    void FUN_00438d00();               // 0x438d00: clear the item rectangles
+    void DeleteItemRects();               // 0x438d00: clear the item rectangles
     void DrawIconCell(TextRenderer* text, SpriteCell* cell, float x, float y, int selected, int icon, int a, int b); // 0x438990
     void SetupLabels();                // 0x43f570
     void DrawPlate(float x, float y);  // 0x43f740 (ret 8)

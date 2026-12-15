@@ -133,7 +133,7 @@ void GhostRace::Reset(int mode)
     unk7a8 = 0;
     m_time = -3000;
     intro = 1;
-    player->FUN_00491350();
+    player->ClearRetired();
     car->SetReplayMode(state);
     car->ClearPartPositions();
     m_stage->SyncElements();
@@ -190,7 +190,7 @@ void GhostRace::FUN_0048fb10()
     unk828 = split;
     if (DAT_00501464 == 3) {
         RecordTable* table = &DAT_0056b0c8->records;
-        RecordEntry* record = table->FUN_0048ffd0(unk28 - 1, unk2c - 1, 0, 0);
+        RecordEntry* record = table->GetRecordSkip3(unk28 - 1, unk2c - 1, 0, 0);
         splitTime = record->splits[split];
         return;
     }

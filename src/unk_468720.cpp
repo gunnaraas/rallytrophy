@@ -81,7 +81,7 @@ void Car::RespawnAtCheckpoint(int mode)
     }
     PlaceAt((StartPosition*)&cp->position, cp);
     if (v->view)
-        v->view->FUN_004566e0();
+        v->view->PlaceCamera();
     v->unk1f2bc++;
 }
 
