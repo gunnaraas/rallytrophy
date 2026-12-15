@@ -4594,3 +4594,73 @@ unk_474c50) compared line by line after items 2 and 3 together: identical, no re
 - Merge review (iteration 214): accepted (CarLamp texture types, noFrontLight, UpdateLights and the LoadSlot snapshot
   on Car members). The reverted CarLight : SceneNode probe is kept in analysis/leads/carlight_scenenode_214/ (only
   CarLight::Render 6 bytes off, a Dot operand load order) — a good target for a focused round.
+
+## Iteration 215 (CarLight : SceneNode) (2026-12-15)
+
+- Landed the iteration-214 probe (analysis/leads/carlight_scenenode_214/) with one fix: CarLight::Render reads the light's position through
+  the real `SceneTransform::translation()` (`world.translation().x/.y/.z` in the prologue and in the depth term), the form ModelObject::Draw
+  0x4a73d0 (src/model_triangle_cache.cpp) uses for its camera offset. Render is exact (1124 bytes). Finding: the Dot x-term order
+  (`fld [esi+0x80]; fmul [eax]`) never depended on Forward()'s spelling; it follows the spelling of the position reads elsewhere in the
+  function: `world.m[12..14]`, `Position().x`, or a raw `(BYTE*)this + 0x60` accessor all flip it (6 bytes), and so does the raw accessor in the
+  old EffectBase layout, while the member array `position[i]` (old) and `translation()` (new) do not. Not a symbol-count tie: 10 typedef
+  counts (1..47) before the function left the 6 bytes unchanged.
+- `SceneBounds::Enable()` of the probe is dropped: the ctor's `boundsA.flags |= 1` written plainly is exact. That also settled SnowFall
+  0x474c50: with Enable() it flipped (4 bytes, ebx/ebp reload order; exact for +8, +24, +48, +56, +60, +62, +63 typedefs, not 0, +2, +4, +6,
+  +40), without it exact. LoadConfig 0x411600, SaveGame::LoadSlot 0x44d6a0 and FUN_004a2440 stayed exact in both. No residue declarations
+  added, nothing tagged (the plain form is also the simpler source).
+- Car::UpdateLights 0x45de90 (exact): reads Car::lightFrontLeft/Right/Rear/Brake/Reverse (LightRec: broken, mesh, target, on) and Car::glow
+  (ModelObject*), calls SceneNode::Detach (the view's Show 0x4b2b90) and sets SceneNode::flags on the brake/reverse CarLights. LightSprite,
+  LightsRec and the previous LightsCar are disabled blocks in include/unk_45de90.h; LightsCar keeps only `int* sprite1be90` (Car's is a
+  Sprite*, written as an int through its first dword).
+- Not converted (types do not allow): RebuildLights 0x45a980 (include/unk_459890.h DmgSprite/DmgLight) and Car::RestoreSnapshot 0x46be50
+  (include/unk_46bb90.h SnapEffect/SnapLight) call SetParent = SceneNode::AttachTo 0x4b2b30 with Car::body, a CarBody (ModelBase, not a
+  SceneNode); RestoreSnapshot uses Detach and AttachTo on the same pointer. AttachLights (src/unk_45e480.cpp CarLightsView) is the same case.
+  Listed, not cast; dated lines in both headers.
+- Per-function status before = after (full non-quiet runs; only SceneNode::Slot5 0x4b3000 is now named SceneNode::Render). Full: MATCH 2024 /
+  NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 0 definite (105); relocset 7; every `//` line of the main repo's versions of the
+  eight changed files present verbatim. Files: src/unk_46e880.cpp, include/unk_46e880.h, src/scene_object.cpp, include/scene_object.h,
+  src/unk_45de90.cpp, include/unk_45de90.h, include/unk_459890.h, include/unk_46bb90.h. ~45 single-file compiles, 2 full runs.
+
+## Iteration 215 (W4/W6/W7 car views) (2026-12-15)
+
+Last part of step 7 of analysis/leads/car_unification_206.md, src/unk_45ad10.cpp only (no header touched). Baseline recorded first:
+UpdateWheelContact 1138 / 235, PlaceAt 3614 / 824, every other marked function MATCH (12/12, 2 NM). About 36 single-file compiles.
+- W4_CarView: gone for BeginFrame 0x45b2c0, EndFrame 0x45b390 and Update 0x45b900 (all three exact, each first or second compile). They read Car
+  members (raceTime = clock, dtSec 0x1f150 = the view's dtClock, dt 0x137c, tracks = noVisual, damageLatch[0..6] + finished, ctrl0/1/2 =
+  accel / prevVel / vel, contactTimer / effectsTimer / tracksTimer, checkpoint = stageSlice, distanceDriven = stageDistance, ring*, stageRef.stage).
+  Helpers (inline-helper lever, `__forceinline` free functions, no Vec3 temporaries): `W4_Zero(ScenePoint&)` (z, y, x), `W4_CopyBits(Vec3&, const
+  ScenePoint&)` (int copies), `W4_Set`, `W4_Scale(Vec3&, float)`, and `W4_SubBits(Car*)` for `ctrl2 = body->vel - ctrl2` through the out-of-line
+  0x414330 into a ctor-free W4_Vec3 (the helper takes the Car: with `CarBody*` or `ScenePoint&` parameters the body pointer loads one instruction
+  early; the casts ScenePoint/Vec3 -> W4_Vec3 are the documented bridge between the vector types, not steering). W4_Body is the real CarBody (old text
+  in `#if 0`). Left as a (now 2-member) view: `W4_CarView { int unk1bca8 }` at Car+0x1bca8 (padding BYTE unk1bca8[4] in unk_45e480.h: a header
+  member, the "no tracks this step" flag); the shadow caster at Car+0x1f18 (`PolyObject* shadow` has only a virtual dtor, view W4_Shadow has pos at
+  +0x14) and `W4_StageLength` (Stage has no member at 0xa00); EndFrame's `W4_Vec3 t` copy of shadowPos (a plain RawVec3 copy loads x first; the
+  original's W4_Vec3 copy loads y first) stays a ctor-free local.
+- W6_Car: half. UpdateWheelContact stays 1138 bytes / 235 differing (1144 original); W6_Car and W6_Wheel are gone (old text in `#if 0`), the function
+  reads Car members for everything that is not part of the induction pointers (tireWidth 0x10f8, tireRadius 0x10fc, tireMass, invTireMass, dt, invDt,
+  body->rot / pos, vec1464, stageRef.stage, tyreSurface, hitNormal / hitDepth / hitPoint, wheelSurface). Why not more: (1) full conversion to
+  `Wheel* w` / `CarSpring* sp` (vec124.y, spring members, index or pointer stepped): 1132-1138 bytes / 561-571 differing, the base registers of the
+  loop move (original: ebx = &spring[i].vel, esi = &wheel[i].vec124.z); the float* walk (`r[-2]`, `wp[-1]`) is what fixes them, so it stays (untyped
+  offsets; the typed spelling is the same function with worse bytes). (2) `w->normal = hitNormal[i]` as a Vec3 copy: 1135 / 277; the ScenePoint copy
+  (cast of the Vec3 member) gives 1138 / 235. (3) Needs headers: CarBody::d230 is DWORD (float depth: W6_Body::Depth() kept), the query at 0x1464 is
+  CarTrace (the 0x418b90 / 0x419be0 query class is W6_Query), Stage tables 0x24c / 0x38c / 0x47c, Wheel::params (Vec3) written as two ints
+  (W6_Pair), Wheel::surface is WheelTyreSurface* but tyreSurface is RawMatrix[].
+- W7_Car: partly (PlaceAt 3614 bytes, differing 824 -> 773, better). The 60-line preamble of clears uses Car members (maxStrength, stuckState,
+  stuckTime, contactCount, unk1420.., ring, spray..exhaust Clear, mix0/1, unk20a0/4, unk1f15c, queue, ring16, ctrl0 / ctrl7..11 / vec20ac / vec20b8 through
+  `W7_Zero(Vec3&)` (`__forceinline`, `v.x = v.y = v.z = 0`: the lever that made the Vec3 member groups schedule like float[3]), skipInput..steerAnalog,
+  drivetrain, followers, steerHist / steerIndex / steerCount, wheel Reset); the middle uses spring[], skid[], frontStatic / rearStatic[setup[2]],
+  tireWidth / tireRadius, hitPoint / hitDepth, lastLoad, wheelSurface, tyreSurface (`(BYTE*)&tyreSurface[s]` replaced the `(RawMatrix*)this + s +
+  0x5a` arithmetic, same bytes), dt / invDt = 0.01 / 100. The view shrank to wheel (W7_Wheel: pos / local / normal as ScenePoint, the iteration-145
+  lever), body (W7_Body: rotation rows / margin 0xc4 / d230 as floats), query (CarTrace), stage tables and hitNormal (ScenePoint); the full old view is
+  in `#if 0`. Left, with reason: those five, plus `((TrailQueue*)&queue)->Clear()` (Car::queue is CarEventQueue, which has no Clear; 0x40b560 is
+  TrailQueue::Clear: the known CarEventQueue = TrailQueue type question of iteration 211(b)).
+- Header leads from this round: `int unk1bca8` at 0x1bca8; `CarBody::d230` float depth and `margin` at 0xc4; `Car::shadow` typed with pos; `CarTrace`
+  (0x1430 / 0x1464) as the SweepQuery / TriCollector class with Cast / ContactList / Erase; `Wheel::position` / `vec124` as ScenePoint (lever) and
+  Wheel::radius at 0x260 (the contact depth the view called compress / distance); CarEventQueue::Clear.
+- Merge review (iteration 215): both accepted. CarLight : SceneNode landed (Render's fix: the light position read as
+  world.translation(), the class's own accessor, as ModelObject::Draw does; a finding about read spelling steering a
+  later load order, not a count tie). unk_45ad10: W4_SubBits casts to W4_Vec3, the file's existing ctor-free Vec3
+  stand-in (iteration-145 lever), not a new type. PlaceAt 824 -> 773 differing. Header leads gathered from both
+  sections for the next header round: unk1bca8 int at 0x1bca8, CarBody d230 float depth and margin 0xc4, typed
+  Car::shadow, CarTrace as the sweep query, Wheel vec124/position as ScenePoint, CarEventQueue::Clear (= TrailQueue
+  question), CarBody vs SceneNode for AttachTo (RebuildLights, RestoreSnapshot, AttachLights).

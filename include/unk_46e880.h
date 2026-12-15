@@ -5,6 +5,8 @@
 #ifndef UNK_46E880_H
 #define UNK_46E880_H
 
+#include "scene_object.h"
+
 // The culling sphere of an effect (0xb8..0xcf of the EffectBase layout; the engine reads the centre
 // as a float vector at 0xb8 and tests flags & 3, 0x4a7621). The setters are inline members of the
 // sub-object: through them VC6 keeps both flags byte stores and the z store ahead of the vptr store.
@@ -26,6 +28,10 @@ struct CullSphere {
     void Enable() { flags |= 1; }
 };
 
+// 2026-12-15 (iteration 215): CarLight derives from SceneNode (the base ctor 0x4b2830 of EffectBase is SceneNode::SceneNode, scene_object.cpp):
+// unk4/unk8 are SceneNode::type/id, right..position are rows of SceneNode::world (0x60), `bounds` (0xb8..0xcc) is SceneNode::boundsA's
+// c / d / e / flags. The old declaration follows, disabled, with its member lines verbatim:
+#if 0
 class CarLight : public EffectBase {
 public:
     CarLight();                        // 0x46e8e0
@@ -51,6 +57,27 @@ public:
     BYTE unk9c[0xb8 - 0x9c];
     CullSphere bounds;                 // 0xb8
     BYTE unkd0[0x124 - 0xd0];
+    void* texture;                     // 0x124: glow texture of the light kind
+    float exponent;                    // 0x128: falloff exponent of the facing term
+    float size;                        // 0x12c: billboard half size
+    float scale;                       // 0x130: intensity scale
+    float bias;                        // 0x134: intensity bias
+    int mirror;                        // 0x138: 1 for the right-hand lights
+};
+#endif
+
+class CarLight : public SceneNode {
+public:
+    CarLight();                        // 0x46e8e0
+    virtual ~CarLight();               // 0x46e9f0 (scalar deleting dtor 0x46e9d0)
+    void SetSize(float s);             // 0x46ea00
+    virtual void Render(RenderDevice* device, Camera* camera); // 0x46ea20 (slot 5, SceneNode::Render)
+
+    Vec3& Right() { return *(Vec3*)&world.m[0]; }      // the lamp's world axes (rows of its matrix)
+    Vec3& Up() { return *(Vec3*)&world.m[4]; }
+    const Vec3& Forward() const { return *(const Vec3*)&world.m[8]; }    // the lamp's axis
+    Vec3& Position() { return *(Vec3*)&world.m[12]; }
+
     void* texture;                     // 0x124: glow texture of the light kind
     float exponent;                    // 0x128: falloff exponent of the facing term
     float size;                        // 0x12c: billboard half size

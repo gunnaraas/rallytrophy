@@ -49,6 +49,8 @@ struct DmgLamp {
 // 2026-12-15 (iteration 213): the Car's LightRec (unk_45e480.h) has the types: `float* mesh` at +0x08 (this view: int; MeshModel::Find 0x4b9790
 // returns float*), `Texture** target` at +0x0c, `Texture* off` at +0x10, `Texture* on` at +0x18; `marker` (+0x1bd30) is the "windows"
 // MaterialSprite (state = Sprite::unk38). RepairBody uses the members; the sprite calls (SetParent/Show = SceneNode::AttachTo/Detach) keep this view.
+// 2026-12-15 (iteration 215): CarLight is a SceneNode now, but RebuildLights only calls SetParent (AttachTo 0x4b2b30) and passes Car::body, a
+// CarBody (ModelBase, not a SceneNode): AttachTo(SceneNode*) would need a cast, so DmgLight / DmgSprite stay.
 // One light record (Car+0x1bd40..., stride 0x1c).
 struct DmgLight {
     DmgSprite* sprite;                 // 0x00

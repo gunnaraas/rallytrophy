@@ -69,6 +69,16 @@ struct SceneBounds {
         d = radius;
         flags |= 3;
     }
+    // 2026-12-15 (iteration 215): CarLight's culling sphere (0x46e8e0): both radii r around the origin, bit 1 cleared. The stores are an
+    // inline member of the sub-object (the old CullSphere::SetSphere), which keeps the flags byte and z stores ahead of the vptr store; the
+    // ctor sets bit 0 with a plain `boundsA.flags |= 1` (exact; an Enable() member is not needed).
+    void SetOriginSphere(float r)
+    {
+        flags &= ~2;
+        c = ScenePoint(0, 0, 0);
+        d = r;
+        e = r;
+    }
     ScenePoint a, b, c;
     float d, e;
     unsigned char flags;
@@ -137,7 +147,11 @@ public:
     virtual void Slot2();
     virtual void Slot3();
     virtual void Slot4(void* context);
+    // 2026-12-15 (iteration 215): slot 5 is the render hook (CarLight::Render overrides it); the old declaration follows, disabled.
+#if 0
     virtual void Slot5(void* renderer, void* view);
+#endif
+    virtual void Render(class RenderDevice* device, class Camera* camera);
     virtual void Draw(class DrawDevice* device, void* view, class DrawQueue* queue); // vtable +0x18
     virtual void SetFlag04(int on);
     virtual int Slot8();

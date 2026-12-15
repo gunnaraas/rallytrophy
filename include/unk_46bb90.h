@@ -65,6 +65,8 @@ struct SnapLamp {
 };
 // 2026-12-15 (iteration 213): Car::LightRec has the types (`Texture** target` +0x0c, `Texture* off` +0x10, `Texture* on` +0x18, `float* mesh` +0x08;
 // Car::marker is the "windows" MaterialSprite, mode = Sprite::unk38; glow[] are ModelObject*); the sprite calls (AttachTo/Detach) keep this view.
+// 2026-12-15 (iteration 215): CarLight is a SceneNode now, but RestoreSnapshot calls Detach and AttachTo(body) on the same light / glow pointer and
+// Car::body is a CarBody (ModelBase, not a SceneNode): AttachTo(SceneNode*) would need a cast, so SnapLight / SnapEffect stay.
 // A light (0x1c bytes): glow sprite, state byte and a target dword set to `on` or `off`.
 struct SnapLight {
     SnapEffect* sprite;                // 0x00
