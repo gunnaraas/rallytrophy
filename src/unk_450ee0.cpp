@@ -235,7 +235,7 @@ int SoundMenu::Frame()
     float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
     float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
     DAT_0056b0bc->ClearKeys();
-    TextRenderer* text = m_game->text;
+    WrappedGlyphFont* text = m_game->text;
     int first = 1;
     int wait = 0;
     while (PumpMessages(wait) && !done && !clicked) {
@@ -359,7 +359,7 @@ int SoundMenu::Frame()
                 HudPoint one;
                 if (selected) { col.value = DAT_00508c0c; one.x = 1.0f; one.y = 1.0f; }
                 else { col.value = DAT_00508c04; one.x = 1.0f; one.y = 1.0f; }
-                text->color = col.value;
+                text->color.value = col.value;
                 text->Print(DAT_0056b0ac, items[i].x, items[i].y, items[i].text.c_str(), 0, one.x, one.y);
                 HudPoint pos;
                 pos.x = DAT_004e1a68 * DAT_0056aea8;

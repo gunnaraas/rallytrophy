@@ -560,8 +560,8 @@ int StageScreen::Layout()
     float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
     int done = 0;
     DAT_0056b0bc->ClearKeys();
-    TextRenderer* text2 = m_game->rankText;
-    TextRenderer* text = m_game->text;
+    WrappedGlyphFont* text2 = m_game->rankText;
+    WrappedGlyphFont* text = m_game->text;
     RefreshUnits();
     unk244 = DAT_0059b2f8();
     int first = 1;
@@ -772,7 +772,7 @@ int StageScreen::Layout()
                 text->Print(DAT_0056b0ac, K576 * sx, K424 * sy, entry->s1.ptr ? entry->s1.ptr : NullStr::Get(), 0, 1.0f, 1.0f);
             }
             if (avail0) {
-                text->SetColor(0xff740000);
+                text->SetColor(ColorArg(0xff740000));
                 text->Print(DAT_0056b0ac, 760.0f * sx - text->GetWidth(GetText(0x71), 0) * 0.5f, 633.0f * sy,
                             GetText(0x71), 0, 1.0f, 1.0f);
             }

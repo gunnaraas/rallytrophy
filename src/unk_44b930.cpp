@@ -357,7 +357,7 @@ void ReplayMenu::BuildRects()
 // History: analysis/history/unk_44b930.md
 void ReplayMenu::DrawField(int k)
 {
-    TextRenderer* text = m_game->rankText;
+    WrappedGlyphFont* text = m_game->rankText;
     std::string left;
     std::string right;
     Color color(DAT_00508c04);
@@ -371,7 +371,7 @@ void ReplayMenu::DrawField(int k)
     float y = DAT_0056aeac * 598.0f;
     FA3_L.AssignA(GetText(0x9a));
     FA3_L.AppendA(": ");
-    text->color = color.value;
+    text->color.value = color.value;
     text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
     x = FA3_RIGHT * DAT_0056aea8 - text->GetWidth(rec->driver, 0);
     text->Print(DAT_0056b0ac, x, y, rec->driver, 0, 1.0f, 1.0f);
@@ -421,7 +421,7 @@ void ReplayMenu::DrawField(int k)
     x = DAT_0056aea8 * 485.0f;
     FA3_L.AssignC(GetText(0x171));
     FA3_L.AppendD(": ");
-    text->color = color.value;
+    text->color.value = color.value;
     text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
     GetDateFormatA(0x400, 0, &rec->date, NULL, dateBuf, 0x20);
     FA3_R.AssignC(dateBuf);
@@ -449,7 +449,7 @@ void ReplayMenu::RefreshRecords()
 void ReplayMenu::Slot3(int skipPresent)
 {
     MenuGame* game = m_game;
-    TextRenderer* text = game->text;
+    WrappedGlyphFont* text = game->text;
     game->UpdateVideo();
     if (DAT_0056b0ac->BeginScene()) {
         DAT_0056b0ac->vf38(0);
@@ -465,7 +465,7 @@ void ReplayMenu::Slot3(int skipPresent)
             int sel = (i == m_selected);
             Color col;
             col.value = sel ? DAT_00508c0c : DAT_00508c04;
-            text->color = col.value;
+            text->color.value = col.value;
             float x, y;
             if (i < 2) {
                 y = labels[i].y;

@@ -737,6 +737,9 @@ public:
     int unkd0;                         // 0xd0
 };
 
+// 2026-12-15 (iteration 235): TextRenderer is WrappedGlyphFont (include/glyph_font.h; GetWidth 0x4aa430, Print 0x4a97a0, colour at
+// 0x120, Game::CreateTextRenderers creates the fonts); the TextRenderer* declarations of this header are WrappedGlyphFont*. Old text:
+#if 0
 // The game's text renderer (another module).
 class TextRenderer {
 public:
@@ -761,6 +764,8 @@ public:
     BYTE unk30[0x120 - 0x30];
     DWORD color;                       // 0x120
 };
+#endif
+#include "glyph_font.h"
 
 // The global object at DAT_0056b0c8 (another module); only its text renderer.
 // A sound channel of the game object (0x150 bytes each).
@@ -846,11 +851,12 @@ public:
     RecordTable* remoteRecords;        // 0x139074 (when DAT_00501471)
     BYTE unk139078[0x1390b8 - 0x139078];
     void FUN_004360c0(float x, float y, float w, float h, int id); // 0x4360c0: draws a car icon
-    TextRenderer* bigText;             // 0x1390b8
-    TextRenderer* rankText;            // 0x1390bc: ranking / name text
-    BYTE unk1390c0[4];
-    TextRenderer* smallText;           // 0x1390c4
-    TextRenderer* text;                // 0x1390c8
+    WrappedGlyphFont* bigText;         // 0x1390b8
+    WrappedGlyphFont* rankText;        // 0x1390bc: ranking / name text
+    // 2026-12-15 (iteration 235): was `BYTE unk1390c0[4];` (the mpfont20 font, Game::text1390c0; GameView::ShowCountryVideo draws with it).
+    WrappedGlyphFont* text1390c0;      // 0x1390c0
+    WrappedGlyphFont* smallText;       // 0x1390c4
+    WrappedGlyphFont* text;            // 0x1390c8
     BYTE unk1390cc[0x1390d4 - 0x1390cc];
     Sprite* menuItems;                 // 0x1390d4: data/menu/MenuItems.tga (GetMenuItems)
     Sprite* sprite1390d8;              // 0x1390d8: "MouseCursor"
@@ -1250,7 +1256,8 @@ public:
     int RallySummary(int unused);      // result screen 1 (rally summary)
     int DrawStageResults(int recompute);   // stage results, sorted by stage time
     int DrawTotalResults(int sort);    // totals, sorted by total time
-    void DrawNameTags(struct ViewPoint* view);
+    // 2026-12-15 (iteration 235): was `void DrawNameTags(struct ViewPoint* view);`: the view goes to WrappedGlyphFont::DrawNameTag 0x4a9b00 as its Camera.
+    void DrawNameTags(class Camera* camera);
     int PointsScreen(int award);       // 0x48b080
     int ReplayBar(int reset);       // 0x48b620
     int AwardsScreen(int unused, BYTE flags); // 0x48c7e0
@@ -1767,7 +1774,7 @@ public:
     void SetValue(int value);          // 0x4033f0
     void SetProgress(float progress);  // 0x403890
     BYTE unk0[0x24];
-    TextRenderer* font;                // 0x24
+    WrappedGlyphFont* font;            // 0x24
     float x;                           // 0x28
     float y;                           // 0x2c
     int size;                          // 0x30

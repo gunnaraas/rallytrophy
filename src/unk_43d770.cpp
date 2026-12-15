@@ -238,8 +238,8 @@ int PlayerNameMenu::Run()
     float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
     int picked = 0;
     DAT_0056b0bc->ClearKeys();
-    TextRenderer* text = m_game->text;
-    TextRenderer* nameText = m_game->rankText;
+    WrappedGlyphFont* text = m_game->text;
+    WrappedGlyphFont* nameText = m_game->rankText;
     nameText->scaleX = DAT_0056aea8 * 1.5f;
     int first = 1;
     int typing = 0;
@@ -435,13 +435,13 @@ int PlayerNameMenu::Run()
                 col.value = selected ? DAT_00508c0c : DAT_00508c04;
                 float ly = labels[i].y;
                 float lx = labels[i].x;
-                text->color = col.value;
+                text->color.value = col.value;
                 text->Print(DAT_0056b0ac, lx, ly, labels[i].text.c_str(), 0, 1.0f, 1.0f);
                 if (i < rowCount) {
                     nameText->scaleX = DAT_0056aea8 * 1.5f;
                     ly = positions[i].y;
                     lx = positions[i].x;
-                    nameText->color = col.value;
+                    nameText->color.value = col.value;
                     float s = DAT_0056aea8 * 490.0f / nameText->GetWidth(name[i].c_str(), 0);
                     if (s > 1.5f) {
                         s = 1.5f;
@@ -479,7 +479,7 @@ int PlayerNameMenu::Run()
                 cell.y = ly - DAT_0056aeac * 4.0f;
                 if (i < rowCount) {
                     col.value = selected ? DAT_00508c0c : DAT_00508c04;
-                    text->color = col.value;
+                    text->color.value = col.value;
                     DrawIconCell(text, &cells[icon[i]], cell.x, cell.y, selected, icon[i], 0, (int)A4_ICONS);
                 }
             }

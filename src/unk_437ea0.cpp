@@ -319,7 +319,7 @@ void MenuScreen::DrawSlider(float x, float y, int value, int selected)
 }
 
 // FUNCTION: RALLYTROPHY 0x438810
-void MenuScreen::DrawSpinner(TextRenderer* text, std::string* label, float x, float y, float w, int enabled,
+void MenuScreen::DrawSpinner(WrappedGlyphFont* text, std::string* label, float x, float y, float w, int enabled,
                              Color color, int value, int lo, int hi)
 {
     Color white;
@@ -335,7 +335,7 @@ void MenuScreen::DrawSpinner(TextRenderer* text, std::string* label, float x, fl
     DrawCellA(x, y, aw, h, white, enabled && value > lo);
     x = (w * 0.5f - 16.0f) + (aw + x);
     x -= text->GetWidth(label->c_str(), 0) * 0.5f;
-    text->color = col.value;
+    text->color.value = col.value;
     text->Print(DAT_0056b0ac, x, y, label->c_str(), 0, 1.0f, 1.0f);
     GetDefaultPoint();
     DrawCellB(right, y, aw, h, white, enabled && value < hi);
@@ -344,7 +344,7 @@ void MenuScreen::DrawSpinner(TextRenderer* text, std::string* label, float x, fl
 // FUNCTION: RALLYTROPHY 0x438990
 // The -1 lives in edi because DrawCellA/DrawCellB/vf66 take Color by value (bitwise copy of `color`).
 // original: FUN_00438990 (thiscall, ret 0x20; draws one icon sprite between two cell backgrounds; `text` unused)
-void MenuScreen::DrawIconCell(TextRenderer* text, SpriteCell* cell, float x, float y, int selected, int icon, int a, int b)
+void MenuScreen::DrawIconCell(WrappedGlyphFont* text, SpriteCell* cell, float x, float y, int selected, int icon, int a, int b)
 {
     Color color;                       // slot 0x1c: white, the colour of both cell backgrounds and the icon
     Color other;                       // slot 0x18: selected/unselected colour, stored but never read
@@ -455,7 +455,7 @@ void MenuScreen::DeleteItemRects()
 }
 
 // FUNCTION: RALLYTROPHY 0x438d80
-void MenuScreen::DrawToggle(TextRenderer* text, MenuLabel* labels, float x, float y, float w, int selected, int value,
+void MenuScreen::DrawToggle(WrappedGlyphFont* text, MenuLabel* labels, float x, float y, float w, int selected, int value,
                             int a, int b)
 {
     DrawSelector(text, &labels[value].text, x, y, w, selected, value, a, b);
@@ -463,7 +463,7 @@ void MenuScreen::DrawToggle(TextRenderer* text, MenuLabel* labels, float x, floa
 
 // FUNCTION: RALLYTROPHY 0x438dc0
 // Default construction precedes white assignment to preserve VC6 EH-state scheduling.
-void MenuScreen::DrawSelector(TextRenderer* text, std::string* value, float x, float y, float w, int selected,
+void MenuScreen::DrawSelector(WrappedGlyphFont* text, std::string* value, float x, float y, float w, int selected,
                               int current, int lo, int hi)
 {
     Color white;
@@ -476,7 +476,7 @@ void MenuScreen::DrawSelector(TextRenderer* text, std::string* value, float x, f
     DrawCellA(x, y, sx, sy, white, selected && current > lo);
     x = (x + sx) + (w * 0.5f - 16.0f);
     x -= text->GetWidth(value->c_str(), 0) * 0.5f;
-    text->color = col.value;
+    text->color.value = col.value;
     text->Print(DAT_0056b0ac, x, y, value->c_str(), 0, 1.0f, 1.0f);
     G_Point tmp;
     HudPoint_Default(&tmp);

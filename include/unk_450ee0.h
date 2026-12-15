@@ -66,12 +66,14 @@ public:
     // 2026-12-15 (iteration 206): was `ReplayStore* replayStore;          // 0x2dd0: the 0x70-byte replay store`
     ReplayFiles* replayStore;          // 0x2dd0: the 0x70-byte replay store
     BYTE unk2dd4[0x1390bc - 0x2dd4];
-    TextRenderer* rankText;            // 0x1390bc: ranking / name text
+    // 2026-12-15 (iteration 235): the font members here and the Draw* text parameters below were TextRenderer* (the same class,
+    // WrappedGlyphFont, include/glyph_font.h).
+    WrappedGlyphFont* rankText;        // 0x1390bc: ranking / name text
     BYTE unk1390c0[4];
     // 2026-12-15: the Game ctor (0x430cf0) creates 0x1390c4 from fonts/mpFont32 (GameView / Game call it smallText) and
     // 0x1390c8 from mpfont32ariel; the menu screens' `text` is the mpFont32 one. A union with smallText and a named
     // 0x1390c8 member flipped SaveGame::LoadSlot (0x44d6a0), so the name stays `text` here.
-    TextRenderer* text;                // 0x1390c4
+    WrappedGlyphFont* text;            // 0x1390c4
     BYTE unk1390c8[0x1390f8 - 0x1390c8];
     Sprite* flags;                     // 0x1390f8: the flag sheet
     // The sound sources start at +0x139224 with a stride of 0x70: [0] move, [1] select, [2] back, [3] limit.
@@ -105,19 +107,19 @@ public:
     void AdjustVolume(int* value, int delta); // 0x438be0: add delta, clamp to 0..100, play a sound
     void Toggle(int* value, int delta); // 0x438ca0
     void DrawSlider(float x, float y, int value, int selected); // 0x438700
-    void DrawToggle(TextRenderer* text, MenuLabel* labels, float x, float y, float w, int selected, int value,
+    void DrawToggle(WrappedGlyphFont* text, MenuLabel* labels, float x, float y, float w, int selected, int value,
                     int a, int b);     // 0x438d80 (ret 0x24)
     void DrawCursor(HudPoint position); // 0x438f40
     // Drawing and input helpers (src/unk_437ea0.cpp)
     void DrawCellA(float x, float y, float w, float h, Color color, int flag); // 0x438240 (ret 0x18): left arrow cell
     void DrawCellB(float x, float y, float w, float h, Color color, int flag); // 0x4383b0 (ret 0x18): right arrow cell
     void DrawBar(float x, float y, float w, float h, int value); // 0x438520 (ret 0x14): slider bar
-    void DrawSpinner(TextRenderer* text, std::string* label, float x, float y, float w, int enabled, Color color,
+    void DrawSpinner(WrappedGlyphFont* text, std::string* label, float x, float y, float w, int enabled, Color color,
                      int value, int lo, int hi); // 0x438810: arrows around a centred label
-    void DrawIconCell(TextRenderer* text, SpriteCell* cell, float x, float y, int selected, int icon, int a, int b); // 0x438990 (ret 0x20)
+    void DrawIconCell(WrappedGlyphFont* text, SpriteCell* cell, float x, float y, int selected, int icon, int a, int b); // 0x438990 (ret 0x20)
     void AdjustValue(int* value, int delta, int lo, int hi); // 0x438c40
     void DeleteItemRects();               // 0x438d00: clear and delete the item rectangles
-    void DrawSelector(TextRenderer* text, std::string* value, float x, float y, float w, int selected, int current,
+    void DrawSelector(WrappedGlyphFont* text, std::string* value, float x, float y, float w, int selected, int current,
                       int lo, int hi); // 0x438dc0 (ret 0x24): value centred between the two arrows
 #if 0
     int HitTest(HitPoint position, int first, int last); // 0x438f90

@@ -373,7 +373,7 @@ int GameScreen1E9C::Frame()
     DAT_0056b0ac->vf42(8);
     float s = DAT_0056b0ac->GetWidth() * 0.0009765625f;
     DAT_0056b0bc->ClearKeys();
-    TextRenderer* text = m_game->text;
+    WrappedGlyphFont* text = m_game->text;
     int first = 1;
     int wait = 0;
     while (PumpMessages(wait) && !done) {
@@ -514,7 +514,7 @@ int GameScreen1E9C::Frame()
                 col.value = selected ? DAT_00508c0c : DAT_00508c04;
                 float y = items[i].y;
                 float x = items[i].x;
-                text->color = col.value;
+                text->color.value = col.value;
                 text->Print(DAT_0056b0ac, x, y, items[i].text.c_str(), 0, 1.0f, 1.0f);
                 switch (i) {
                 case 0:
@@ -681,7 +681,7 @@ void GameScreen1E9C::DrawRanking()
     Color color;
     char timeBuf[0x20];
     char buf[0x20];
-    TextRenderer* text = ((GameView*)m_game)->rankText;
+    WrappedGlyphFont* text = ((GameView*)m_game)->rankText;
     pos[0].x = pos[3].x = DAT_004e15e4 * DAT_0056aea8;
     uv[0].x = uv[3].x = 0.0f;
     uv[0].y = uv[1].y = 0.0f;
@@ -693,7 +693,7 @@ void GameScreen1E9C::DrawRanking()
     color.value = 0xffffffff;
     ((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(box);
     ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, color, 1.0f, 1.0f);
-    text->color = color.value;
+    text->color.value = color.value;
     float y = DAT_004e161c * DAT_0056aeac;
     float x = DAT_004e15f0 * DAT_0056aea8;
     text->Printf(DAT_0056b0ac, x, y, GetText(0x95));
@@ -730,7 +730,7 @@ void GameScreen1E9C::DrawRanking()
         n = DAT_004f7550[n] + 1;
     }
     color.value = DAT_00508c04;
-    text->color = color.value;
+    text->color.value = color.value;
     y = DAT_004e1618 * DAT_0056aeac;
     for (int i = 0; i < 10; i++) {
         RecordEntry* rec;

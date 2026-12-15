@@ -364,7 +364,7 @@ int MenuScreen2A8::Frame()
     float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
     float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
     DAT_0056b0bc->ClearKeys();
-    TextRenderer* text = m_game->text;
+    WrappedGlyphFont* text = m_game->text;
     int first = 1;
     int wait = 0;
     while (PumpMessages(wait) && !done && !clicked) {
@@ -537,7 +537,7 @@ int MenuScreen2A8::Frame()
                 LoopSclQ sc;
                 if (selected) { col.v = DAT_00508c0c; sc.x = 1.0f; sc.y = 1.0f; }
                 else { col.v = DAT_00508c04; sc.x = 1.0f; sc.y = 1.0f; }
-                text->color = col.v;
+                text->color.value = col.v;
                 text->Print(DAT_0056b0ac, items[i].x, items[i].y, items[i].text.c_str(), 0, sc.x, sc.y);
                 HudPoint pos;
                 pos.x = DAT_004e15a0 * DAT_0056aea8;

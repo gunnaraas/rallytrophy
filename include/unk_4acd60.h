@@ -9,6 +9,10 @@ public:
     void Resize(int width, int height, int outputFormat);      // 0x4ac920
     void Blit(VidImage* source, int x, int y, int sourceX, int sourceY, int w, int h); // 0x4ad110
 };
+#include "glyph_font.h"
+// 2026-12-15 (iteration 235): GlyphColor, GlyphTail and WrappedGlyphFont moved to include/glyph_font.h (one font class with the
+// former TextRenderer of include/unk_481390.h: lineH is lineHeight, unknown138 holds wrapLineHeight). Old text:
+#if 0
 class RenderDevice;
 class Camera;
 struct GlyphColor { // empty out-of-line dtor (0x402c90) gives the original's EH unwind states
@@ -63,4 +67,5 @@ public:
     char unknown138[0x10];
     GlyphTail tail;             // 0x148; allocated size is 0x150
 };
+#endif
 int FUN_004ad1d0(float*, float*, float*, float*, float*, float*);

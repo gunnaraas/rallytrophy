@@ -20,6 +20,10 @@ public:
 };
 extern InputConfig* DAT_0056b0b4_;
 
+// 2026-12-15 (iteration 235): 0x4243b0 is the font's colour setter, not a MenuScreen8DC method: every caller passes a font
+// (Game's font pointers; its body stores the argb at WrappedGlyphFont::color 0x120) and no code calls SetValue120. The copy
+// here is the one the linker kept for the folded SetColor overloads (include/glyph_font.h). Old text:
+#if 0
 // The int at +0x120 of the screen (inside the label array in the header; its use is not known).
 struct MenuScreen8DCValueView {
     BYTE unk0[0x120];
@@ -27,10 +31,16 @@ struct MenuScreen8DCValueView {
 };
 typedef char MenuScreen8DCValueView_check[offsetof(MenuScreen8DCValueView, value) == 0x120 ? 1 : -1];
 
-// FUNCTION: RALLYTROPHY 0x4243b0
 void MenuScreen8DC::SetValue120(int v)
 {
     ((MenuScreen8DCValueView*)this)->value = v;
+}
+#endif
+
+// FUNCTION: RALLYTROPHY 0x4243b0
+void WrappedGlyphFont::SetColor(ColorArg c)
+{
+    color.value = c.value;
 }
 
 // FUNCTION: RALLYTROPHY 0x4243c0
@@ -205,7 +215,7 @@ int MenuScreen8DC::Frame()
     float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
     float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
     DAT_0056b0bc->ClearKeys();
-    TextRenderer* text = m_game->text;
+    WrappedGlyphFont* text = m_game->text;
     int first = 1;
     int wait = 0;
     while (PumpMessages(wait) && !done && !clicked) {
@@ -330,7 +340,7 @@ int MenuScreen8DC::Frame()
                 LoopSclQ sc;
                 if (selected) { col.v = DAT_00508c0c; sc.x = 1.0f; sc.y = 1.0f; }
                 else { col.v = DAT_00508c04; sc.x = 1.0f; sc.y = 1.0f; }
-                text->color = col.v;
+                text->color.value = col.v;
                 text->Print(DAT_0056b0ac, six[i].x, six[i].y, six[i].text.c_str(), 0, sc.x, sc.y);
                 float x = DAT_004e1500 * DAT_0056aea8;
                 float y = six[i].y;

@@ -532,8 +532,8 @@ void Screen1378::Layout()
 void Screen1378::Slot3(int noPresent)
 {
     MenuGame* game = m_game;
-    TextRenderer* big = game->rankText;
-    TextRenderer* text = game->text;
+    WrappedGlyphFont* big = game->rankText;
+    WrappedGlyphFont* text = game->text;
     float sx = DAT_0056aea8;
     big->scaleX = sx;
     float sy = DAT_0056aeac;
@@ -550,12 +550,12 @@ void Screen1378::Slot3(int noPresent)
         game->DrawVideo(0);
         text->scaleX = DAT_0056aea8 * 2.0f;
         text->scaleY = DAT_0056aeac * 2.0f;
-        text->color = DAT_00508bfc;
+        text->color.value = DAT_00508bfc;
         text->Print(DAT_0056b0ac, 54.0f * DAT_0056aea8, 142.0f * DAT_0056aeac, GetText(0x12d), 0, 1.0f, 1.0f);
         text->SetScale(DAT_0056aea8, DAT_0056aeac);
         BuildRects();
         Color white(0xffffffff);
-        text->color = white.value;
+        text->color.value = white.value;
         text->Print(DAT_0056b0ac, colA, rowTop, GetText(0x94), 0, 1.0f, 1.0f);
         text->Print(DAT_0056b0ac, colB, rowTop, GetText(0x61), 0, 1.0f, 1.0f);
         text->Print(DAT_0056b0ac, colC, rowTop, GetText(0x132), 0, 1.0f, 1.0f);
@@ -694,7 +694,7 @@ void Screen1378::Slot3(int noPresent)
         for (int j = 0; j < 3; j++) {
             Color col(0);
             col.value = (j == m_selected) ? DAT_00508c0c : DAT_00508c04;
-            text->color = col.value;
+            text->color.value = col.value;
             switch (j) {
             case 0:
                 text->Print(DAT_0056b0ac, bx, by, GetText(0x2c), 0, 1.0f, 1.0f);

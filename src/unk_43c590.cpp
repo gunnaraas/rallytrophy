@@ -130,7 +130,7 @@ void MenuManager::Setup(MenuGame* game)
     items[3].text = GetText(0x3e);
     items[4].text = GetText(0x3f);
     items[5].text = GetText(0x18);
-    TextRenderer* text = game->text;
+    WrappedGlyphFont* text = game->text;
     float y = M1_firstY * ys;
     for (int i = 0; i < 6; i++) {
         items[i].unk20 = -1;
@@ -207,7 +207,7 @@ int MenuManager::Frame()
     float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
     float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
     DAT_0056b0bc->ClearKeys();
-    TextRenderer* text = m_game->text;
+    WrappedGlyphFont* text = m_game->text;
     int first = 1;
     int wait = 0;
     while (PumpMessages(wait) && !done && !clicked) {
@@ -289,7 +289,7 @@ int MenuManager::Frame()
                 M3_Sc one;
                 if (selected) { col.value = DAT_00508c0c; one.x = 1.0f; one.y = 1.0f; }
                 else { col.value = DAT_00508c04; one.x = 1.0f; one.y = 1.0f; }
-                text->color = col.value;
+                text->color.value = col.value;
                 text->Print(DAT_0056b0ac, items[i].x, items[i].y, items[i].text.c_str(), 0, one.x, one.y);
             }
             ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, 5, 1, 1, 1, -1.0f);

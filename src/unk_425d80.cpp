@@ -188,7 +188,7 @@ void __fastcall FUN_00425e50(MenuGame* game)
                 if (line && line->text) {
                     const char* s = line->text;
                     unsigned c = DAT_00508930[line->color].value;
-                    text->color = c;
+                    text->color.value = c;
                     text->Print(DAT_0056b0ac, x, y, s, 0, 1.0f, 1.0f);
                 }
                 index++;

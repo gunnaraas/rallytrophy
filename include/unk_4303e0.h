@@ -138,11 +138,12 @@ public:
     int selection;                     // 0x139078: front-end state 0..6
     int screensActive;                 // 0x13907c: 1 while the screens are set up (FUN_00430f60 .. FUN_00431c50)
     RaceSession session;               // 0x139080 (0x0d)
-    TextRenderer* bigText;             // 0x1390b8
-    TextRenderer* text1390bc;          // 0x1390bc
-    TextRenderer* text1390c0;          // 0x1390c0
-    TextRenderer* smallText;           // 0x1390c4
-    TextRenderer* text;                // 0x1390c8
+    // 2026-12-15 (iteration 235): the five fonts were declared TextRenderer* (the same class; include/glyph_font.h).
+    WrappedGlyphFont* bigText;         // 0x1390b8
+    WrappedGlyphFont* text1390bc;      // 0x1390bc
+    WrappedGlyphFont* text1390c0;      // 0x1390c0
+    WrappedGlyphFont* smallText;       // 0x1390c4
+    WrappedGlyphFont* text;            // 0x1390c8
     HudPoint scale;                    // 0x1390cc (0x0e: no ctor code, inline empty dtor)
     Sprite* menuItems;                 // 0x1390d4: data/menu/MenuItems.tga
     Sprite* sprite1390d8;              // 0x1390d8: "MouseCursor"

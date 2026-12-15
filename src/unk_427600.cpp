@@ -251,7 +251,7 @@ int GameScreen11A4::Frame()
     int clicked = 0;
     float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
     DAT_0056b0bc->ClearKeys();
-    TextRenderer* text = m_game->text;
+    WrappedGlyphFont* text = m_game->text;
     int first = 1;
     int wait = 0;
     while (PumpMessages(wait) && !done && !clicked) {
@@ -444,7 +444,7 @@ int GameScreen11A4::Frame()
                 if (i == 5) {
                     y = H2b_backY * sy;
                 }
-                text->color = col.value;
+                text->color.value = col.value;
                 text->Print(DAT_0056b0ac, x, y, GetText(DAT_004f6b04[i]), 0, 1.0f, 1.0f);
                 HudPoint pos;
                 pos.x = DAT_00508bd8 * DAT_0056aea8;

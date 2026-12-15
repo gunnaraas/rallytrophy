@@ -370,10 +370,13 @@ static const float TSE_SLIDE_MS = 400.0f;
 // 2026-12-15 (iteration 222): kept: DrawDetails passes a Color (no copy constructor, so no temporary EH state);
 // TextRenderer::SetColor (include/unk_481390.h) takes ColorArg, whose copy constructor adds that state (DIFF 1184/1176).
 // Needs a TextRenderer::SetColor(Color) overload in the header.
+// 2026-12-15 (iteration 235): TF_Text retired: DrawDetails calls WrappedGlyphFont::SetColor(DWORD) (include/glyph_font.h). Old text:
+#if 0
 class TF_Text {
 public:
     void SetColor(Color color);        // 0x4243b0
 };
+#endif
 
 // Float to int with the x87 default rounding (the same inline assembler as FloatToInt in unk_479170.h).
 inline int TF_FloatToInt(float f)
@@ -418,6 +421,9 @@ struct TSG_Font_Old {
     void Print(RenderDevice* device, float x, float y, const char* text, int flags, float sx, float sy); // 0x4a97a0
 };
 #endif
+// 2026-12-15 (iteration 235): TSG_Font retired: wrap / wrapY / wrapW are WrappedGlyphFont::wrapping / wrapWidth / wrapLineHeight
+// (0x134 is the width PrintWrapped 0x4aa690 reads), and its SetColor(DWORD) is the font's DWORD overload. Old text:
+#if 0
 struct TSG_Font : TextRenderer {
     // Still a phantom: the original takes the colour as a plain dword (no ColorArg copy constructor, DrawDescription
     // 218/210 bytes with TextRenderer::SetColor(ColorArg)). Needs TextRenderer::SetColor(DWORD) in the header.
@@ -428,6 +434,7 @@ struct TSG_Font : TextRenderer {
     float wrapY;                       // 0x134
     float wrapW;                       // 0x138
 };
+#endif
 
 // Rect/point/string helpers of the rallymenu.ini loader (same shapes as the soundmenu.ini loader in unk_450ee0.cpp).
 #include "hud_pair.h"
@@ -1081,7 +1088,7 @@ int TrackSelectMenu::Run()
     sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
     int picked = 0;
     DAT_0056b0bc->ClearKeys();
-    TextRenderer* text = m_game->text;
+    WrappedGlyphFont* text = m_game->text;
     animStartTick = timeGetTime();
     slideDir = 0;
     int lo = mode ? rally[curRally].firstArcade : 0;
@@ -1279,7 +1286,7 @@ int TrackSelectMenu::Run()
                 HudPoint one;
                 if (selected) { col.value = DAT_00508c0c; one.x = 1.0f; one.y = 1.0f; }
                 else { col.value = DAT_00508c04; one.x = 1.0f; one.y = 1.0f; }
-                text->color = col.value;
+                text->color.value = col.value;
                 std::string buf;
                 char number[32];
                 switch (i) {
@@ -1315,7 +1322,7 @@ int TrackSelectMenu::Run()
                 }
                 y = TSE_STEP * sy + y;
             }
-            text->color = DAT_00508c14.value;
+            text->color.value = DAT_00508c14.value;
             // fakematch: scaleX/scaleY are adjacent floats; reading and writing them through a pointer pair gives the
             // original's scaleY-then-scaleX load order and slot layout (member reads in either order do not).
             float* scale = &text->scaleX;
@@ -1373,8 +1380,8 @@ void TrackSelectMenu::DrawDetails()
     float x;
     sx = DAT_0056b0ac->GetWidth() * (1.0f / 1024.0f);
     sy = DAT_0056b0ac->GetHeight() * (1.0f / 768.0f);
-    TextRenderer* text = m_game->rankText;
-    ((TF_Text*)text)->SetColor((*(Color*)&DAT_00508c14));
+    WrappedGlyphFont* text = m_game->rankText;
+    text->SetColor(DAT_00508c14.value);
     y = TF_Y0 * sy;
     for (i = 0, r = &rally[curRally]; i < 4; i++) {
         x = TF_X1 * sx;
@@ -1471,16 +1478,16 @@ void TrackSelectMenu::DrawDescription()
 {
     float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
     float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
-    TSG_Font* font = (TSG_Font*)m_game->rankText;
+    WrappedGlyphFont* font = m_game->rankText;
     font->SetColor(DAT_00508c14.value);
     float y = TSG_DESC_Y * sy;
     float x = TSG_DESC_X * sx;
-    font->wrap = 1;
-    font->wrapW = font->lineHeight * sy;
-    font->wrapY = TSG_DESC_W * sx;
+    font->wrapping = 1;
+    font->wrapLineHeight = font->lineHeight * sy;
+    font->wrapWidth = TSG_DESC_W * sx;
     const char* s = rally[curRally].description.c_str();
     font->Print(DAT_0056b0ac, x, y, s, 0, 1.0f, 1.0f);
-    font->wrap = 0;
+    font->wrapping = 0;
 }
 
 /* FUNCTION: RALLYTROPHY 0x4451c0 */

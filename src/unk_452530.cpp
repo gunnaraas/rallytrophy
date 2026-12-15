@@ -49,6 +49,9 @@ void PlayVictoryVideo()
     DAT_0057ba24 = 0;
 }
 
+// 2026-12-15 (iteration 235): CaptionFont was a view of the font (WrappedGlyphFont, include/glyph_font.h): shadow / shadowX / shadowY
+// are its wrapping / wrapWidth / wrapLineHeight (0x130 / 0x134 / 0x138; PrintWrapped 0x4aa690 reads wrapWidth). Old text:
+#if 0
 // The caption fonts at GameView+0x1390c4 / +0x1390c0 as this file uses them.
 struct CaptionFont {
     BYTE unk0[0x1c];
@@ -71,6 +74,7 @@ struct CaptionFont {
     float GetWidth(const char* text, int flags); // 0x4aa430
     void Print(RenderDevice* device, float x, float y, const char* text, int flags, float sx, float sy); // 0x4a97a0
 };
+#endif
 
 // FUNCTION: RALLYTROPHY 0x4526e0
 // Exact 1,040-byte match / 78 relocations. A volatile store through y2's address keeps the final caption-coordinate
@@ -82,15 +86,15 @@ void GameView::ShowCountryVideo(int n)
     BinkVideo* video = new BinkVideo(path, DAT_0056b0ac, 0);
     OverlayImage* image = new OverlayImage(DAT_0056b0ac, "data/menu/ImageCountryVideo.tga", 1, 1);
     image->SetGrid(5, 6);
-    CaptionFont* smallFont = *(CaptionFont**)((char*)this + 0x1390c4);
-    CaptionFont* bigFont = *(CaptionFont**)((char*)this + 0x1390c0);
+    WrappedGlyphFont* smallFont = smallText;
+    WrappedGlyphFont* bigFont = text1390c0;
     smallFont->SetScale(DAT_0056aea8, DAT_0056aeac);
     bigFont->SetScale(DAT_0056aea8, DAT_0056aeac);
-    smallFont->color = 0xffffffff;
-    bigFont->color = 0xff000000;
-    bigFont->shadow = 1;
-    bigFont->shadowY = bigFont->lineHeight * DAT_0056aeac;
-    bigFont->shadowX = DAT_0056aea8 * 780.0f;
+    smallFont->color.value = 0xffffffff;
+    bigFont->color.value = 0xff000000;
+    bigFont->wrapping = 1;
+    bigFont->wrapLineHeight = bigFont->lineHeight * DAT_0056aeac;
+    bigFont->wrapWidth = DAT_0056aea8 * 780.0f;
     int skip = 0;
     int first = 1;
     DAT_0056b0ac->SetRenderState(1, 2);
@@ -130,7 +134,7 @@ void GameView::ShowCountryVideo(int n)
             DAT_0056b0ac->Present();
         }
     }
-    bigFont->shadow = 0;
+    bigFont->wrapping = 0;
     if (image) {
         delete image;
     }

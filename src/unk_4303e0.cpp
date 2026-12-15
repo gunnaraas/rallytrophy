@@ -108,8 +108,11 @@ extern "C" void __fastcall FUN_00432aa0(Game*);
 extern "C" void __fastcall FUN_00432b00(Game*);
 extern "C" void __fastcall FUN_004327d0(Game*);
 extern "C" void __fastcall FUN_00425e50(Game*);
+// 2026-12-15 (iteration 235): the font ctor / dtor stand-ins are WrappedGlyphFont::WrappedGlyphFont / ~WrappedGlyphFont (unused here now):
+#if 0
 extern "C" void __fastcall FUN_004a9520(void*, void*, const char*, float, float);
 extern "C" void __fastcall FUN_004a95d0(void*);
+#endif
 extern int DAT_00501460;
 extern int DAT_0050145c;
 extern int DAT_00508bdc;
@@ -194,13 +197,14 @@ G2_cleanup:
 }
 
 // FUNCTION: RALLYTROPHY 0x430eb0
+// 2026-12-15 (iteration 235): the fonts are WrappedGlyphFont*, so `delete` calls ~WrappedGlyphFont 0x4a95d0 (was
+// `p = bigText; if (p) { FUN_004a95d0(p); ::operator delete(p); }` per font through a void* p).
 void Game::DeleteTextRenderers() {
-    void* p;
-    p = bigText; if (p) { FUN_004a95d0(p); ::operator delete(p); }
-    p = text1390bc; if (p) { FUN_004a95d0(p); ::operator delete(p); }
-    p = text1390c0; if (p) { FUN_004a95d0(p); ::operator delete(p); }
-    p = smallText; if (p) { FUN_004a95d0(p); ::operator delete(p); }
-    p = text; if (p) { FUN_004a95d0(p); ::operator delete(p); }
+    delete bigText;
+    delete text1390bc;
+    delete text1390c0;
+    delete smallText;
+    delete text;
     bigText = 0;
     text1390bc = 0;
     text1390c0 = 0;
@@ -2441,7 +2445,7 @@ int Game::FUN_00436250(MenuScreen* screen)
         DrawConfirmBackground();
         y = DAT_0056aeac * 350.0f;
         color.value = DAT_00508c04;
-        TextRenderer* t = smallText;
+        WrappedGlyphFont* t = smallText;
         t->SetColorObj(color);
         x = DAT_0056aea8 * 512.0f - t->GetWidth(GetText(0xa2), 0) * 0.5f;
         t->Print(DAT_0056b0ac, x, y, GetText(0xa2), 0, 1.0f, 1.0f);
@@ -2615,8 +2619,8 @@ int Game::ConfirmExit(MenuScreen* screen)
         DrawConfirmBackground();
         y = DAT_0056aeac * 350.0f;
         color.value = DAT_00508c04;
-        TextRenderer* t = smallText;
-        t->color = color.value;
+        WrappedGlyphFont* t = smallText;
+        t->color.value = color.value;
         x = DAT_0056aea8 * 512.0f - t->GetWidth(GetText(0x21), 0) * 0.5f;
         t->Print(DAT_0056b0ac, x, y, GetText(0x21), 0, 1.0f, 1.0f);
         G14_Str line(GetText(0x22));
@@ -2628,20 +2632,20 @@ int Game::ConfirmExit(MenuScreen* screen)
         if (sel == 0) {
             color.value = DAT_00508c0c;
         }
-        t->color = color.value;
+        t->color.value = color.value;
         t->Print(DAT_0056b0ac, x, y, GetText(0x22), 0, 1.0f, 1.0f);
         color.value = DAT_00508c04;
-        t->color = color.value;
+        t->color.value = color.value;
         x = x + t->GetWidth(GetText(0x22), 0);
         t->Print(DAT_0056b0ac, x, y, "/", 0, 1.0f, 1.0f);
         x = x + t->GetWidth("/", 0);
         if (sel == 1) {
             color.value = DAT_00508c0c;
         }
-        t->color = color.value;
+        t->color.value = color.value;
         t->Print(DAT_0056b0ac, x, y, GetText(0x23), 0, 1.0f, 1.0f);
         color.value = DAT_00508c04;
-        t->color = color.value;
+        t->color.value = color.value;
         DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
         DAT_0056b0ac->EndScene();
         DAT_0056b0ac->Present();
@@ -2825,11 +2829,11 @@ int Game::ConfirmDialog(int a)
         DAT_0056b0bc->ClearKeys();
     }
     DrawConfirmBackground();
-    TextRenderer* t = smallText;
+    WrappedGlyphFont* t = smallText;
     float y = DAT_0056aeac * 350.0f;
     color.value = DAT_00508c04;
     float x = DAT_0056aea8 * 512.0f;
-    t->color = color.value;
+    t->color.value = color.value;
     x -= t->GetWidth(GetText(0x21), 0) * 0.5f;
     t->Print(DAT_0056b0ac, x, y, GetText(0x21), 0, 1.0f, 1.0f);
     G16_String text(GetText(0x22));
@@ -2841,17 +2845,17 @@ int Game::ConfirmDialog(int a)
     if (sel == 0) {
         color.value = DAT_00508c0c;
     }
-    t->color = color.value;
+    t->color.value = color.value;
     t->Print(DAT_0056b0ac, x, y, GetText(0x22), 0, 1.0f, 1.0f);
     color.value = DAT_00508c04;
-    t->color = color.value;
+    t->color.value = color.value;
     x += t->GetWidth(GetText(0x22), 0);
     t->Print(DAT_0056b0ac, x, y, "/", 0, 1.0f, 1.0f);
     x += t->GetWidth("/", 0);
     if (sel == 1) {
         color.value = DAT_00508c0c;
     }
-    t->color = color.value;
+    t->color.value = color.value;
     t->Print(DAT_0056b0ac, x, y, GetText(0x23), 0, 1.0f, 1.0f);
     t->SetColorObj(Color(DAT_00508c04));
     if (pressed) return dialogChoice;
@@ -2896,11 +2900,11 @@ int Game::FUN_00437770(int unused)
         DAT_0056b0bc->ClearKeys();
     }
     DrawConfirmBackground();
-    TextRenderer* t = smallText;
+    WrappedGlyphFont* t = smallText;
     float y = DAT_0056aeac * 350.0f;
     color.value = DAT_00508c04;
     float x = DAT_0056aea8 * 512.0f;
-    t->color = color.value;
+    t->color.value = color.value;
     x -= t->GetWidth(GetText(0x19d), 0) * 0.5f;
     t->Print(DAT_0056b0ac, x, y, GetText(0x19d), 0, 1.0f, 1.0f);
     G16_String text(GetText(0x22));
@@ -2912,17 +2916,17 @@ int Game::FUN_00437770(int unused)
     if (sel == 0) {
         color.value = DAT_00508c0c;
     }
-    t->color = color.value;
+    t->color.value = color.value;
     t->Print(DAT_0056b0ac, x, y, GetText(0x22), 0, 1.0f, 1.0f);
     color.value = DAT_00508c04;
-    t->color = color.value;
+    t->color.value = color.value;
     x += t->GetWidth(GetText(0x22), 0);
     t->Print(DAT_0056b0ac, x, y, "/", 0, 1.0f, 1.0f);
     x += t->GetWidth("/", 0);
     if (sel == 1) {
         color.value = DAT_00508c0c;
     }
-    t->color = color.value;
+    t->color.value = color.value;
     t->Print(DAT_0056b0ac, x, y, GetText(0x23), 0, 1.0f, 1.0f);
     t->SetColorObj(Color(DAT_00508c04));
     if (pressed) return dialogChoice;
@@ -2990,14 +2994,15 @@ public:
 // states 5-10 with no cleanup and no state store in the code) against 5 here. Whatever allocated the six dead states left no code; any declaration that reproduces them
 // would be a phantom, so the function stays as it is (code exact, EH table short).
 // 2026-12-15 (iteration 231, rung 0b): cause found. In the whole binary only this function and Config::Validate 0x4079c0 have no-cleanup unwind entries outside try blocks. VC6 makes exactly that from EH constructs in code it removes as dead: in a scratch compile `if (0) { G = new T(1); }` (T with an out-of-line ctor) or a `new` after a `return` gives one entry, parent = the enclosing state, no action, no state store; a dead call with a std::string temporary does too. Probe here: an `if (0)` block after the `if (!bigText)` block with six `new WrappedGlyphFont(...)` gives maxState 11, the original's parents, all bytes exact (ehcheck identical). Not landed: what the six dead statements were is unknown (no extra font name in the exe; only five font pointers), and invented dead code is not source. GameFont retired for the real WrappedGlyphFont (same bytes, its phantom ctor row is gone); the (TextRenderer*) casts stay until Game's five font members are typed WrappedGlyphFont* (include/unk_4303e0.h).
+// 2026-12-15 (iteration 235): the casts are gone: Game's five font members are WrappedGlyphFont* (TextRenderer was the same class).
 void Game::CreateTextRenderers()
 {
     if (!bigText) {
-        bigText = (TextRenderer*)new WrappedGlyphFont(DAT_0056b0ac, "data/global/fonts/CounterFont", DAT_0056aea8, DAT_0056aeac);
-        text1390bc = (TextRenderer*)new WrappedGlyphFont(DAT_0056b0ac, "data/global/fonts/mpFont16", DAT_0056aea8, DAT_0056aeac);
-        text1390c0 = (TextRenderer*)new WrappedGlyphFont(DAT_0056b0ac, "data/global/fonts/mpfont20", DAT_0056aea8, DAT_0056aeac);
-        smallText = (TextRenderer*)new WrappedGlyphFont(DAT_0056b0ac, "data/global/fonts/mpFont32", DAT_0056aea8, DAT_0056aeac);
-        text = (TextRenderer*)new WrappedGlyphFont(DAT_0056b0ac, "data/global/fonts/mpfont32ariel", DAT_0056aea8, DAT_0056aeac);
+        bigText = new WrappedGlyphFont(DAT_0056b0ac, "data/global/fonts/CounterFont", DAT_0056aea8, DAT_0056aeac);
+        text1390bc = new WrappedGlyphFont(DAT_0056b0ac, "data/global/fonts/mpFont16", DAT_0056aea8, DAT_0056aeac);
+        text1390c0 = new WrappedGlyphFont(DAT_0056b0ac, "data/global/fonts/mpfont20", DAT_0056aea8, DAT_0056aeac);
+        smallText = new WrappedGlyphFont(DAT_0056b0ac, "data/global/fonts/mpFont32", DAT_0056aea8, DAT_0056aeac);
+        text = new WrappedGlyphFont(DAT_0056b0ac, "data/global/fonts/mpfont32ariel", DAT_0056aea8, DAT_0056aeac);
     }
 }
 
@@ -3073,7 +3078,7 @@ void Game::DrawMainMenu(int noPresent)
 {
     MenuGame* game = (MenuGame*)this;
     HudPoint scale = *game->GetScale();
-    TextRenderer* t = smallText;
+    WrappedGlyphFont* t = smallText;
     int i = 0;
     game->UpdateVideo();
     if (DAT_0056b0ac->BeginScene()) {
@@ -3093,7 +3098,7 @@ void Game::DrawMainMenu(int noPresent)
             one.x = 1.0f;
             one.y = 1.0f;
             col.value = current ? DAT_00508c0c : DAT_00508c04;
-            t->color = col.value;
+            t->color.value = col.value;
             t->Print(DAT_0056b0ac, labels[i].x, labels[i].y, labels[i].text.c_str(), 0, one.x, one.y);
             i++;
         } while (i < 7);

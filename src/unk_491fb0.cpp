@@ -246,7 +246,7 @@ void FUN_0048e660_plain();
 class DebugOverlay {
 public:
     void FUN_0048e660();               // 0x48e660 (empty)
-    void FUN_004031e0(TextRenderer* text, int a, int b); // 0x4031e0 (empty, ret 0xc)
+    void FUN_004031e0(WrappedGlyphFont* text, int a, int b); // 0x4031e0 (empty, ret 0xc)
 };
 extern DebugOverlay DAT_0056aeb0;
 
@@ -554,7 +554,7 @@ int RaceSession::FUN_00493650(int demo)
                 mode->DrawShadows((int)ctx, (int)v);
                 ctx->FUN_004b8160(DEVICE, v);
                 mode->DrawLights((int)ctx, (int)v);
-                mode->DrawNameTags((ViewPoint*)v);
+                mode->DrawNameTags((Camera*)v);
                 DEVICE->Slot44(1);
                 DEVICE->Slot32(3);
                 m_stage->UpdateWeather(DEVICE, v, ctx, dtSec);
@@ -587,8 +587,8 @@ int RaceSession::FUN_00493650(int demo)
                     DrawCountdown(mode);
                 }
                 int fpsInt = FloatToInt(fps);
-                TextRenderer* text = DAT_0056b0c8->text;
-                text->color = 0xffffffff;
+                WrappedGlyphFont* text = DAT_0056b0c8->text;
+                text->color.value = 0xffffffff;
                 if (!m_unk30 && !demo && !m_unk1b) {
                     m_mode->Draw();
                     m_mode->Slot16();
@@ -1226,7 +1226,7 @@ int RaceSession::RunAttract(RaceMode* mode)
     title += "\n";
     text = title;
     text += GetText(0x136);
-    TextRenderer* font = DAT_0056b0c8->text;
+    WrappedGlyphFont* font = DAT_0056b0c8->text;
     label->size = 0;
     label->font = font;
     label->SetText(text.c_str());
@@ -1364,7 +1364,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     title += "\n";
     text = title;
     text += GetText(0x136);
-    TextRenderer* font = DAT_0056b0c8->text;
+    WrappedGlyphFont* font = DAT_0056b0c8->text;
     label->size = 0;
     label->font = font;
     label->SetText(text.c_str());

@@ -1487,7 +1487,7 @@ void NetRace::DrawMessages()
         }
     }
     if (count) {
-        TextRenderer* text = DAT_0056b0c8->text;
+        WrappedGlyphFont* text = DAT_0056b0c8->text;
         text->scaleX = DAT_0056aea8 * 0.85f;
         text->scaleY = DAT_0056aeac * 0.85f;
         Color color(0xffff0000);
@@ -1511,7 +1511,7 @@ void NetRace::DrawMessages()
                     }
                     color.a = 0xff - fade;
                 }
-                text->color = color.value;
+                text->color.value = color.value;
                 text->Print(DAT_0056b0ac, x, y, message->text, 0, 1.0f, 1.0f);
                 y += step;
             }

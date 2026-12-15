@@ -228,7 +228,7 @@ void Car::DrawMirror(float dt)
     DAT_00501450->DrawLightsExcept((int)&s_context, (int)&s_view, (Car*)this);
     device = (RaceDeviceSlots*)DAT_0056b0ac;
     device->SetRenderState(1, 1);
-    DAT_00501450->DrawNameTags((ViewPoint*)&s_view);
+    DAT_00501450->DrawNameTags((Camera*)&s_view);
     device = (RaceDeviceSlots*)DAT_0056b0ac;
     device->Slot32(3);
     car->stage->UpdateWeather((RaceDeviceSlots*)DAT_0056b0ac, (ViewManager*)&s_view, &s_context, 0.0f);

@@ -5628,3 +5628,61 @@ Note for the counter: attempts per note are better counted by "compiles" than da
   phantoms 744 -> 715. New steering (tagged, exact function): RenderSky's three file-static float accessors (real fix: MirrorView
   accessors in a reactor header). Remaining tagged casts are lead items (one sphere class with Contains 0x414370; DrawContext as
   GrowArray; SkyDevice/RenderDevice/Camera view names; ModelRoot; S6Inner volatile Item()).
+
+## Iteration 235 (one font class) (2026-12-15)
+
+- Files: include/glyph_font.h (new), unk_481390.h, unk_4acd60.h, unk_4303e0.h, unk_450ee0.h, unk_43c590.h; src/unk_4aa430.cpp, unk_4243b0.cpp,
+  unk_4303e0.cpp, unk_4856e0.cpp, unk_441370.cpp, unk_445e80.cpp, unk_452530.cpp, unk_420490.cpp, unk_491fb0.cpp, unk_464ab0.cpp and the
+  font users renamed (unk_425d80, 4266c0, 427600, 4295c0, 42c2b0, 42e930, 437ea0, 439170, 43a390, 43c590, 43d770, 43f9e0, 44b930,
+  44ea60, 450ee0, 481390). ~140 single-file compiles (k-probes included, never kept), 2 full runs. Old text in `#if 0` under dated lines.
+- Evidence: TextRenderer (unk_481390.h) declared the font's own code (GetWidth 0x4aa430, Print 0x4a97a0, Printf 0x4a9740, DrawNameTag
+  0x4a9b00), its fields are the font's (scaleX / scaleY 0x1c / 0x20, lineHeight 0x2c = the lineH Load 0x4aa9c0 reads, colour 0x120), and
+  Game::CreateTextRenderers 0x430cf0 stores `new WrappedGlyphFont` into the five members.
+- Done:
+  - include/glyph_font.h: GlyphColor, GlyphTail, WrappedGlyphFont (moved from unk_4acd60.h), included by unk_481390.h where TextRenderer
+    was. From TextRenderer: SetScaleX / SetScale / SetColorObj inlines and SetColor 0x4243b0; lineH is lineHeight (font TU follows);
+    `unknown138[0x10]` is `float wrapLineHeight` (0x138) + unknown13c. Every TextRenderer* (Game / GameView / MenuGame members, the
+    MenuScreen Draw* parameters, LoadingLabel::font, locals) is WrappedGlyphFont*. GameView's `BYTE unk1390c0[4]` is `text1390c0`.
+  - CreateTextRenderers: the five `(TextRenderer*)` casts gone (ehcheck finding unchanged: maxState 11 vs 5). DeleteTextRenderers is
+    `delete bigText;` x5 (was `FUN_004a95d0(p); ::operator delete(p);` through a void*), exact; the FUN_004a9520 / FUN_004a95d0 externs retired.
+  - SetColor 0x4243b0 (`mov [ecx+0x120], arg; ret 4`): most callers build the argument in place (`mov [esp+x],esp`, e.g. 0x48cd8a: the
+    ColorArg copy-constructor form); TrackSelectMenu::DrawDetails / DrawDescription push the plain colour word. Two overloads with one body,
+    folded by the linker: SetColor(ColorArg) and SetColor(DWORD); the DWORD one replaces the TF_Text / TSG_Font declarations. The two calls
+    with an integer literal (unk_420490 0xff740000, unk_445e80 0xffd14a4f) now write `ColorArg(..)` (the DWORD overload would win). 0x4243b0
+    itself was MenuScreen8DC::SetValue120 (no caller, raw-offset view MenuScreen8DCValueView): it is WrappedGlyphFont::SetColor in
+    src/unk_4243b0.cpp (the TU whose copy the linker kept); the SetValue120 declaration (unk_43c590.h) in `#if 0`, winmain exact.
+  - GlyphColor: its inline operator= (returning a reference or void) moved stores in Game::FUN_00436250 (one xor), RaceMode::NameMenu
+    (ebx/ebp swap, not count-driven: k = 1..3 unchanged) and TrackSelectMenu::Run; with it removed every font colour store is
+    `->color.value = x` (what the DWORD member compiled to), SetColorObj stores `color.value = c.value`. operator unsigned stays: the font
+    TU reads through it (PrintWide 0x4a97f0: 9 differing with it, 35 with `color.value`).
+  - DrawNameTag is the font's (device, Camera*, Vec3Slot*, const char* name, scale): RaceMode::DrawNameTags takes `Camera*` and passes
+    `tagged[i]->name` (Player::name at 0); its two callers' `(ViewPoint*)` casts are `(Camera*)` (same count; lead below).
+  - Views retired: CaptionFont (unk_452530.cpp; `*(CaptionFont**)((char*)this + 0x1390c4 / 0x1390c0)` are GameView::smallText /
+    text1390c0), WrapTextView (unk_445e80.cpp, its static_cast gone), the SMH_FONT2 raw-offset macro (MenuGame::rankText), TSG_Font and
+    TF_Text (unk_441370.cpp, casts gone). shadow / shadowX / shadowY and wrap / wrapY / wrapW were wrapping 0x130 / wrapWidth 0x134 (the
+    width PrintWrapped 0x4aa690 reads; callers store width * sx) / wrapLineHeight 0x138 (callers store lineHeight * sy).
+- Reactors: after the header step LoadConfig 0x411600 flipped (FUN_004a2440, LoadSlot, SnowFall, SunFactor, CheckTriangles exact).
+  k-probes on unk_411170.cpp: exact at k = 1 and 10, off at 2..6; with the iteration-234 table that is a shift of -1, exact deltas
+  {+1, +10, +20, +23..+25, -1, -3, -6, -7, -8, -10, -14, -15, -18, -20, -21}. Settled by leaving out WrappedGlyphFont's explicit padding
+  `char unknown131[3]` (-1, layout unchanged), tagged `fakematch:` in glyph_font.h: all six exact. The SetValue120 retirement later kept
+  FUN_004a2440 exact.
+- Result (full run): per-function results identical to the baseline in all 2085 functions (MATCH 2024 / NONMATCHING 61 / DIFF 0 /
+  COMPILE FAILED 0; the only change is the name at 0x4243b0); reloccheck 105 findings, 0 definite; relocset 6; ehcheck 500 identical /
+  2 definite (Validate, CreateTextRenderers, as before); phantoms 715 -> 706 definite (TextRenderer GetWidth / Print / Printf /
+  DrawNameTag / SetColor, TF_Text / TSG_Font SetColor, CaptionFont GetWidth / Print gone), no new finding. Every `//` line of the main
+  repo's versions of the changed files is present.
+- Not done (leads):
+  - include/loading_replay.h's TextRenderer copy (phantom row: Print 0x4a97a0) and `(TextRenderer*)font` in src/unk_403230.cpp
+    (LoadScreen::font is `void*` in unk_403270.h). Those TUs cannot include unk_481390.h (NetRace / CarBody redefinitions), and glyph_font.h
+    needs Sprite (by value at 0x48) and Color / ColorArg from unk_481390.h. Step: give Sprite (+ SpriteColor / SpriteFlag) and Color /
+    ColorArg headers of their own, included by unk_481390.h at the same places (count-neutral), then loading_replay.h includes
+    glyph_font.h and LoadScreen::font is WrappedGlyphFont*. LoadingLabel (unk_481390.h, 5 definite rows) is LoadScreen.
+  - GlyphColor is Color (empty dtor 0x402c90); Color has no operator unsigned (PrintWide) and its DWORD ctor turns `color = x` into a temporary.
+  - ViewPoint / Camera / MirrorView / ViewManager are one camera class (DrawNameTags' callers cast a ViewManager / MirrorView).
+  - Game's font names (bigText = CounterFont, text1390bc = mpFont16, text1390c0 = mpfont20, smallText = mpFont32, text = mpfont32ariel)
+    differ from the views' (GameView / MenuGame call 0x1390bc rankText and MenuGame calls 0x1390c4 text).
+- Merge review (iteration 235): accepted. TextRenderer = WrappedGlyphFont (include/glyph_font.h), Game fonts typed, CaptionFont /
+  WrapTextView / SMH_FONT2 (raw offset) / TSG_Font / TF_Text retired, 0x4243b0 is WrappedGlyphFont::SetColor; phantoms 715 -> 706.
+  Count choice (tagged): the font's explicit `char unknown131[3]` padding left implicit for LoadConfig. Next: loading_replay.h's
+  TextRenderer copy (split Sprite and Color/ColorArg into own headers first), LoadingLabel = LoadScreen, GlyphColor = Color, one
+  camera class (ViewPoint/Camera/MirrorView/ViewManager).

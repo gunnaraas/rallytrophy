@@ -332,7 +332,7 @@ void GameScreen24FC::BuildRects()
 // History: analysis/history/unk_42e930.md
 void GameScreen24FC::DrawField(int k)
 {
-    TextRenderer* text = m_game->rankText;
+    WrappedGlyphFont* text = m_game->rankText;
     std::string left;
     std::string right;
     Color color(DAT_00508c04);
@@ -343,7 +343,7 @@ void GameScreen24FC::DrawField(int k)
     if (records[k].kind == 1) {
         H5d_L.AssignA(GetText(0x9a));
         H5d_L.AppendA(": ");
-        text->color = color.value;
+        text->color.value = color.value;
         text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
         x = H5d_RIGHT * DAT_0056aea8 - text->GetWidth(records[k].text, 0);
         text->Print(DAT_0056b0ac, x, y, records[k].text, 0, 1.0f, 1.0f);
@@ -352,7 +352,7 @@ void GameScreen24FC::DrawField(int k)
     } else {
         H5d_L.AssignA(GetText(0x96));
         H5d_L.AppendA(": ");
-        text->color = color.value;
+        text->color.value = color.value;
         text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
         itoa(records[k].kind, buf, 10);
         H5d_L.AssignA(buf);
@@ -363,7 +363,7 @@ void GameScreen24FC::DrawField(int k)
     x = DAT_0056aea8 * 485.0f;
     H5d_L.AssignA(GetText(0x9f));
     H5d_L.AppendA(": ");
-    text->color = color.value;
+    text->color.value = color.value;
     text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
     H5d_L.AssignB(GetText(0xb4 + records[k].index));
     H5d_L.AppendA(" ");
@@ -382,7 +382,7 @@ void GameScreen24FC::DrawField(int k)
         x = DAT_0056aea8 * 485.0f;
         H5d_L.AssignB(GetText(0xa0));
         H5d_L.AppendA(": ");
-        text->color = color.value;
+        text->color.value = color.value;
         text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
         if (records[k].count1 > 0) {
             itoa(records[k].count1, buf, 10);
@@ -396,7 +396,7 @@ void GameScreen24FC::DrawField(int k)
         x = DAT_0056aea8 * 485.0f;
         H5d_L.AssignC(GetText(0xa1));
         H5d_L.AppendD(": ");
-        text->color = color.value;
+        text->color.value = color.value;
         text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
         if (records[k].count2 > 0) {
             itoa(records[k].count2, buf, 10);
@@ -411,7 +411,7 @@ void GameScreen24FC::DrawField(int k)
     x = DAT_0056aea8 * 485.0f;
     H5d_L.AssignC(GetText(0x171));
     H5d_L.AppendC(": ");
-    text->color = color.value;
+    text->color.value = color.value;
     text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
     GetDateFormatA(0x400, 0, &records[k].when, NULL, dateBuf, 0x20);
     H5d_R.AssignC(dateBuf);

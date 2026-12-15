@@ -158,7 +158,7 @@ int GameScreen2DD4::Frame()
     float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
     float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
     DAT_0056b0bc->ClearKeys();
-    TextRenderer* text = m_game->text;
+    WrappedGlyphFont* text = m_game->text;
     int first = 1;
     int wait = 0;
     while (PumpMessages(wait)) {
@@ -298,7 +298,7 @@ int GameScreen2DD4::Frame()
                     if (i == 4) {
                         y = H1b_backY * sy;
                     }
-                    text->color = col.value;
+                    text->color.value = col.value;
                     text->Print(DAT_0056b0ac, x, y, GetText(DAT_004f6998[i]), 0, 1.0f, 1.0f);
                     y += H1b_step * sy;
                 }

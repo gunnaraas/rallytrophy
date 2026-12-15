@@ -620,7 +620,7 @@ struct SMD_Str {
 // History: analysis/history/unk_44ea60.md
 void SlotMenu::DrawField(int k)
 {
-    TextRenderer* text = m_game->rankText;
+    WrappedGlyphFont* text = m_game->rankText;
     std::string left;
     std::string right;
     Color color(DAT_00508c04);
@@ -631,7 +631,7 @@ void SlotMenu::DrawField(int k)
     if (records[k].kind == 1) {
         SMD_L.AssignA(GetText(0x9a));
         SMD_L.AppendA(": ");
-        text->color = color.value;
+        text->color.value = color.value;
         text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
         x = DF_RIGHT * DAT_0056aea8 - text->GetWidth(records[k].text, 0);
         text->Print(DAT_0056b0ac, x, y, records[k].text, 0, 1.0f, 1.0f);
@@ -640,7 +640,7 @@ void SlotMenu::DrawField(int k)
     } else {
         SMD_L.AssignA(GetText(0x96));
         SMD_L.AppendA(": ");
-        text->color = color.value;
+        text->color.value = color.value;
         text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
         itoa(records[k].kind, buf, 10);
         SMD_L.AssignA(buf);
@@ -651,7 +651,7 @@ void SlotMenu::DrawField(int k)
     x = DAT_0056aea8 * 485.0f;
     SMD_L.AssignA(GetText(0x9f));
     SMD_L.AppendA(": ");
-    text->color = color.value;
+    text->color.value = color.value;
     text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
     SMD_L.AssignB(GetText(0xb4 + records[k].index));
     SMD_L.AppendA(" ");
@@ -670,7 +670,7 @@ void SlotMenu::DrawField(int k)
         x = DAT_0056aea8 * 485.0f;
         SMD_L.AssignB(GetText(0xa0));
         SMD_L.AppendA(": ");
-        text->color = color.value;
+        text->color.value = color.value;
         text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
         if (records[k].count1 > 0) {
             itoa(records[k].count1, buf, 10);
@@ -684,7 +684,7 @@ void SlotMenu::DrawField(int k)
         x = DAT_0056aea8 * 485.0f;
         SMD_L.AssignC(GetText(0xa1));
         SMD_L.AppendD(": ");
-        text->color = color.value;
+        text->color.value = color.value;
         text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
         if (records[k].count2 > 0) {
             itoa(records[k].count2, buf, 10);
@@ -699,7 +699,7 @@ void SlotMenu::DrawField(int k)
     x = DAT_0056aea8 * 485.0f;
     SMD_L.AssignC(GetText(0x171));
     SMD_L.AppendC(": ");
-    text->color = color.value;
+    text->color.value = color.value;
     text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
     GetDateFormatA(0x400, 0, &records[k].when, NULL, dateBuf, 0x20);
     SMD_R.AssignC(dateBuf);
@@ -753,7 +753,7 @@ void SlotMenu::DrawCaret(RenderDevice* device, float x, float y, Color color)
 void SlotMenu::Slot3(int skipPresent)
 {
     MenuGame* game = m_game;
-    TextRenderer* text = game->text;
+    WrappedGlyphFont* text = game->text;
     game->UpdateVideo();
     if (DAT_0056b0ac->BeginScene()) {
         DAT_0056b0ac->vf38(0);
@@ -772,7 +772,7 @@ void SlotMenu::Slot3(int skipPresent)
             col.value = selected ? DAT_00508c0c : DAT_00508c04;
             float ly = labels[i].y;
             float lx = labels[i].x;
-            text->color = col.value;
+            text->color.value = col.value;
             text->Print(DAT_0056b0ac, lx, ly, labels[i].text.c_str(), 0, 1.0f, 1.0f);
             if (i == sel && editing) {
                 int elapsed = timeGetTime() - clock;

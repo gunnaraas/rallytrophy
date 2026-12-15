@@ -18,7 +18,9 @@ public:
     virtual void Setup(MenuGame* game);
     virtual void Release();
     virtual void Slot3(int unused);
+#if 0   // 2026-12-15 (iteration 235): 0x4243b0 is WrappedGlyphFont::SetColor (include/glyph_font.h); no caller used this name
     void SetValue120(int v);           // 0x4243b0
+#endif
     int Reset(MenuGame* game, NetRace* net); // 0x424920
     int Frame();                       // 0x424960
     void LoadLayout();                 // 0x425220
