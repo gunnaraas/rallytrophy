@@ -62,4 +62,7 @@ struct LightsCar {
     Vec3 lightPos;                     // 0x1f300: position of the last broken light
 };
 
+// 2026-12-15 (iteration 211): LightsCar stays. LightRec (unk_45e480.h) has `CarLight* light`, `BYTE flag`, `int mesh`, `int unkc` where
+// LightsRec reads LightSprite*, dead, float* target (the mesh value above 0.3) and int* out; Car+0x1c738 (noFrontLight) is padding
+// (unk1c738[4]) and the glows at 0x1be9c..0x1bebc are ModelObject* glow[8] elements, not LightSprite*.
 #endif

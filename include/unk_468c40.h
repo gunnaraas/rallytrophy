@@ -171,4 +171,8 @@ struct CarModelView {
 
 };
 
+// 2026-12-15 (iteration 211): CarModelView stays whole. Car types differ from the view's: 0xfa0/0xfa4 are CarModelCache/CarTextureCache
+// (no Reload/Upload declared), 0xfac/0xfd4 are CarList<MaterialSprite*> objects where the view has ModelNode* heads, the parts are
+// ModelObject* / PolyObject* (0x1f18 shadow, 0x1f68/0x1f6c hoodCrash/trunkCrash, 0x2054/0x2058 indicators) or plain ints (0x200c unk200c,
+// 0x2020 unk2020, 0x2024 unk2024, 0x2048 driver) where the view reads ModelPart flags at +0xc, and 0x1bd30 (lamp->state at +0x38) is padding.
 #endif

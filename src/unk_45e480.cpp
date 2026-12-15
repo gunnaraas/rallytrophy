@@ -470,7 +470,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     follower1.rest = 0.100000001f;
     follower1.lower = 0;
     follower1.upper = 0.5f;
-    blk14e8.stage = 0;
+    stageRef.stage = 0;
     wipers = 0;
     set1ff8 = 0;
     rainy = 0;
@@ -2709,3 +2709,10 @@ typedef void Generated_464a90();
 // SYMBOL: ??1SoundLayer@@QAE@XZ
 // Compiler-generated: the SoundLayer destructor the EH vector destructor iterator calls (jumps to ~SoundSource at +4).
 typedef void Generated_464aa0();
+
+// 2026-12-15 (iteration 211): Car's empty method called as car->FUN_0048e660() (src/unk_48f130, 481390, 4807d0, 48f670, 491fb0 and the
+// constructor). It is defined here so the class has no declaration without a Car:: definition; the linker folds this empty body into
+// 0x48e660 (RaceMode::Lock in unk_4856e0.cpp holds the FUNCTION marker), so there is none here.
+void Car::FUN_0048e660()
+{
+}

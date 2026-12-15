@@ -386,7 +386,7 @@ void Player::UpdateAI(float dt, int local)
 // FUNCTION: RALLYTROPHY 0x491e10
 AiPath* Player::GetAiPath()
 {
-    return ((CarSub*)car->blk14e8.stage)->aiPath;
+    return ((CarSub*)car->stageRef.stage)->aiPath;
 }
 
 // FUNCTION: RALLYTROPHY 0x491f70

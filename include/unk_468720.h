@@ -90,4 +90,8 @@ struct RaceCar {
     class SkidMarks* trails() { return (class SkidMarks*)((char*)this + 0x2748); }
 };
 
+// 2026-12-15 (iteration 211): Car::RespawnAtIndex, EnableTyreTracks and DisableTyreTracks use Car members (blk14e8.stage, skid[], tracks,
+// contactCount). RaceCar stays for DetectStuck, RespawnAtCheckpoint and UpdateCheckpoints: stuckState/stuckTime are `int unk1f118/unk1f11c`
+// on Car (stuckTime is a float), speedSq is int (read as float), CarBody::pos is a ScenePoint where Stage::NearestCheckpoint takes a Vec3*,
+// and UpdateCheckpoints reads RaceStage/RacePlayer fields (checkpoints at Stage+0xa0c, the 0x19f0 time arrays of Player) that Stage/Player lack.
 #endif

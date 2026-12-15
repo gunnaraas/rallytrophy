@@ -1361,7 +1361,7 @@ void AIDriver::UpdateStuckState(float dt)
                 if (surface < 5) {
                     inRange++;
                 }
-                int grip = ((CarSub*)car->blk14e8.stage)->surface[surface];
+                int grip = ((CarSub*)car->stageRef.stage)->surface[surface];
                 if (grip) {
                     surfaced++;
                     if (grip > 1) {

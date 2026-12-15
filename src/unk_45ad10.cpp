@@ -1456,7 +1456,7 @@ void Car::PhysicsStep(float dt)
     this->blk1498.saved[2] = b->in14c[2];
     this->blk1498.saved[3] = b->in14c[3];
     this->mat14a8 = *(RawMatrix*)b->rot;
-    W5_Copy(this->blk14e8.savedPos, *(Vec3*)b->position);
+    W5_Copy(this->stageRef.savedPos, *(Vec3*)b->position);
     b->dt = dt;
     Vec3& force = *(Vec3*)b->force;
     force += gravity;
@@ -1536,14 +1536,14 @@ void Car::PhysicsStep(float dt)
     CollectNearbyGeometry();
     this->airborne = b->FUN_0041ca70(&this->vec1464, 0);
     if (this->airborne) {
-        Vec3 delta(*(Vec3*)this->blk14e8.savedPos);
+        Vec3 delta(*(Vec3*)this->stageRef.savedPos);
         delta -= *(Vec3*)b->position;
-        b->FUN_0041ef60(this, this->blk14e8.stage, 1);
+        b->FUN_0041ef60(this, this->stageRef.stage, 1);
         b->in14c[0] = this->blk1498.saved[0];
         b->in14c[1] = this->blk1498.saved[1];
         b->in14c[2] = this->blk1498.saved[2];
         b->in14c[3] = this->blk1498.saved[3];
-        W5_Set(*(Vec3*)b->position, this->blk14e8.savedPos);
+        W5_Set(*(Vec3*)b->position, this->stageRef.savedPos);
         *(RawMatrix*)b->rot = this->mat14a8;
         b->UpdateDerived();
         b->FUN_0041c540();
@@ -1569,7 +1569,7 @@ void Car::PhysicsStep(float dt)
         this->wheel[i].IntegrateSpin(dt);
     }
     this->drivetrain.Update(this->tractionMask, dt);
-    this->blk14e8.unk14f4 = 0;
+    this->stageRef.unk14f4 = 0;
 }
 
 

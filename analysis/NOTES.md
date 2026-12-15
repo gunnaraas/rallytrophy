@@ -4374,3 +4374,127 @@ block under a dated pointer line (CarSetup/CarSub/CarWheel stay until step 6).
   overload that unk_491fb0.cpp uses to call 0x45cc30 — give those calls their real targets. Duplicate types: CarSlot12 =
   CrashSlot, CarModelCache = ModelCacheState, CarEventQueue = TrailQueue. Interim cast ((CarSub*)blk14e8.stage). Next:
   plan steps 6 (CarWheel/CarSub/CarSetup clean-ups) and 7 (file-local views to members).
+
+## Iteration 211 (Car plan step 6) (2026-12-15)
+
+Step 6 of analysis/leads/car_unification_206.md plus the iteration-210 merge-review leads. Baseline per-file status (identical after):
+unk_491fb0 13/13 (1 NM, FUN_00493650 5688 / 3496), unk_45e480 22/22 (2 NM, ctor 13661 / 8622, LoadTextures 2926 / 35), unk_45ad10 12/12
+(2 NM, UpdateWheelContact 1138 / 235, PlaceAt 3614 / 824), unk_49b8e0 24/24, unk_490950 31/31, unk_481390 53/53, unk_48f130, and the reactors
+winmain 28/28, unk_411170 11/11, unk_44d260 9/9, unk_474c50 6/6 (220/220 marked, 11 NM over the 11 files).
+- (a) PlaceAt: src/unk_491fb0.cpp's call is `car->PlaceAt((StartPosition*)&Vec3(0.0f, 5.0f, 3.0f), &world)`, the real declaration
+  `Car::PlaceAt(StartPosition*, void*)` (0x45cc30, unk_45ad10.cpp). A StartPosition local (any declaration place, any store order) or a
+  named Vec3 local builds FUN_00493650 at 5696-5700 bytes (NONMATCHING numbers change); the temporary keeps 5688 / 3496, so it stays
+  (a temporary Vec3 reinterpreted as the 12-byte StartPosition, same layout). The overload declaration itself is NOT withdrawn: with it gone
+  (-1 declaration) FUN_004a2440 flips; unused typedefs in the header need >= 6 (members from padding split with the views' names:
+  noFrontLight, wiperPhase, unk1e00, unk1bca8, 1..4 of them, were not enough; BYTE splits k = 7..10 were exact but are no real set).
+  The declaration stays with a dated line saying so; nothing calls it.
+- (a) FUN_0048e660: it is an empty method called as `car->FUN_0048e660()` (this = car) from six Car-side call sites and the constructor;
+  it has no real name or owner other than "the empty function the linker folds into 0x48e660" (RaceMode::Lock holds the marker; the same
+  body also stands for ~SaveGame, ~RaceSession, ...). Car::FUN_0048e660 is now defined (empty, unmarked) at the end of src/unk_45e480.cpp, so
+  the declaration is no phantom; a free function cannot replace it (the calls pass ecx = car). A per-class cast to RaceMode::Lock would be a view.
+- (b) CarSlot12 = CrashSlot: layouts agree (three ints), but the type swap (-4 symbols: the struct tag and id/aux/timeout) flips FUN_004a2440
+  and SaveGame::LoadSlot; with the swap, header typedef probes (immediately before `class Car`) were exact for winmain at k >= 16 (15 not) and
+  LoadSlot at k >= 8; members split from padding (k = 7..10 exact, 14/18 not for winmain once noFrontLight stood) show the weights are not
+  1 per symbol. No real set of that size exists in the views (noFrontLight, wiperPhase, unk1e00, unk1bca8 are all that name padding), so the
+  swap was reverted; a dated line sits after CarSlot12. NOT done. CarEventQueue = TrailQueue: tried `TrailQueue queue` in place: the ctor
+  becomes 13646 / 9754 and the destructor (exact) drifts (unwind state 0x4d -> 0x4c, 2211 vs 2276 bytes): the original's queue has element
+  types with empty ctor/dtor (QueueId / QueueEntry arrays, EH funclet 0x4649f0) which TrailQueue (plain DWORD/float arrays) lacks. It needs
+  TrailQueue's members retyped inside its exact TU (unk_40b0c0.cpp) and the reactor header unk_411170.h: left. CarModelCache = ModelCacheState:
+  not started (three declarations: unk_45e480.h, unk_4ade40.h with the ctor 0x4ade40 definition in unk_4ade40.cpp, and ModelCacheState in
+  unk_4ade80.h, which includes unk_45e480.h; Game::models and ModelCacheUpload also use the car-side class): needs the ModelCacheState
+  declaration moved ahead of the Car header and ctor 0x4ade40 rewritten over List/vector members; left.
+- (c) blk14e8 -> stageRef (CarStageRef: the stage pointer the car drives on, with the contact bookkeeping around it; 12 code lines in
+  unk_48f130, unk_45e480, unk_45ad10, unk_49b8e0, unk_490950, unk_481390 and the header; count-neutral). CarWheel and CarSub stay: unk_468720.h
+  (`struct CarWheel wheels[4]`) and unk_468720.cpp (`((CarSub*)v->stage)->surface[s]`) still use them and belong to this round's view agents.
+  CarSub::surface at 0x33c is not a free Stage member: stage.h puts StageScene (0x1a0 bytes) at 0x1a0, so 0x33c is StageScene::cells (scene
+  + 0x19c, the cell array pointer); the read `surface[s]` indexes from that pointer slot, which needs its own evidence before it gets a name
+  in stage.h. `int setup[5]` stays: CarSetup is the type of the replay position fixes (lastFix / newestFix) and CarSetupView; a CarSetup member
+  would rewrite the `setup[i]` uses in unk_46bb90.cpp (view agent) and unk_481390.cpp / unk_4856e0.cpp for no gain.
+Net change: unk_491fb0.cpp call, unk_45e480.cpp (Car::FUN_0048e660), the blk14e8 rename, comment lines in unk_45e480.h.
+
+## Iteration 211 (Car plan step 7, views A) (2026-12-15)
+
+Easy views of analysis/leads/car_unification_206.md step 7, one TU at a time (per-file match.py results identical before and after:
+every function MATCH or NONMATCHING with the same byte counts); full run MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0.
+- Done: SunCar (src/unk_45dac0.cpp: `body->world.m` / `&body->boxC.x`, the view kept under a dated pointer line in `#if 0`).
+  Partly: IC_Car (src/unk_458700.cpp: Car::ShiftToSelectedGear, CarInput::ShiftGears (`body->vel`), ApplyGearRequests use Car members),
+  CarSetupView (src/unk_465e90.cpp: SetGearingPreset, SetBalancePreset, SetSteeringPreset), RaceCar (src/unk_468720.cpp: RespawnAtIndex,
+  EnableTyreTracks, DisableTyreTracks).
+- Left, with the missing/different Car member (type questions; each view's header or source has a dated comment):
+  - LightsCar: LightRec is `CarLight* light, BYTE flag, int mesh, int unkc` (view: LightSprite*, dead, float* target, int* out); Car+0x1c738 is padding; glows are ModelObject*.
+  - MirrorCar: CarBody boxC/axisZ/m2 are IV / Mat4 floats where the code uses Vec3 (`Vec3 eye = centre`, out-of-line `-axisZ`); MirrorCar::CanSee 0x464ea0 is a method Car does not declare.
+  - IC_Car (CarInput::Update): spring[0..1] +0xc/+0x18/+0x24/+0x2c/+0x30 floats (Car+0xcf4..0xd4c) lie in the opaque CarSpring (EmptyBlock<0x34>).
+  - M2_Car: body+0x234 is the opaque `BodyAttach* attach` (view: M2_Box lo/hi), CarBody lacks FUN_0041d7d0 / FUN_0041fc60, Car+0x1464 is CarTrace (view: M2_Query with box/sphere/mode).
+  - EnvCar: Car+0x1bce4 is `PolyObject* obj1bce4` (virtual dtor only; view EnvTarget has cursor at +0x50), Car+0x1428 is still `int unk1428` (draw counter).
+  - CarSetupView (LoadTyreDynamics, SetSuspensionPreset): Car+0x1500/0x1680 are RawMatrix[] (view: TyreSurface 0x40-byte records), the suspension rate is in the opaque CarSpring (+0x18), springTable/damperTable (0x1138/0x11fc, 16 floats) overlay frontRest[5]/rearRest[5]; also used by unk_45e480.cpp.
+  - RaceCar (DetectStuck, RespawnAtCheckpoint, UpdateCheckpoints): stuckState/stuckTime are `int unk1f118/unk1f11c` (time is float), speedSq is int (read as float), CarBody::pos is ScenePoint where Stage::NearestCheckpoint takes Vec3*, RaceStage/RacePlayer fields (Stage+0xa0c checkpoints, Player+0x1884..0x1a50) are missing from Stage/Player.
+  - CarModelView: 0xfa0/0xfa4 CarModelCache/CarTextureCache lack Reload/Upload, 0xfac/0xfd4 are CarList objects (view: node heads), parts are ModelObject*/PolyObject*/plain ints (0x200c, 0x2020, 0x2024, 0x2048) where the view reads flags at +0xc.
+- No header included by the reactors was changed except comment lines (unk_45de90.h, unk_464ab0.h, unk_459230.h, unk_465e90.h, unk_468720.h, unk_468c40.h are not reactor includes); reactor TUs exact in the full run.
+
+## Iteration 211 (Car plan step 7, views B) (2026-12-15)
+
+Step 7, the easy views of unk_46bb90 / unk_469630 / unk_4666a0 / unk_4654f0 / unk_459890. Result: none dropped, no source file
+touched (so no per-file or full run was needed; state stays MATCH 2024 / NONMATCHING 61). Each view was mapped to Car by offset
+(include/unk_45e480.h); every one needs a Car member that is still padding/EmptyBlock/void* or has another type than the view
+(a type question for the owner of unk_45e480.h, not a cast), or a member of CarBody / Stage / RecPool that does not exist.
+Views left, with the blocking member (offset, evidence):
+- CarDamageView (unk_459890.h; ApplyWheel, RepairBody, RebuildLights, Reset*, Get*Damage): `int wheelDamage[4]` 0x1c73c is float
+  (GetWheelDamage sums and clamps it as float, ApplyWheel multiplies by 0.45f/0.96f; unk_4654f0 GetState2/SetState2 scale it as float);
+  `latch[0..6]` 0x1c900 (ResetZone1..3 / ResetBrakeDamage / ResetWheelDamage / ResetSteeringDamage / RepairBody write one byte each) is
+  still `BYTE unk1c900[7]` (latch[7] is `finished`); spring[4] 0xce8 is CarSpring = EmptyBlock<0x34> (view reads a/b/c at +0xc/+0x10/+0x14);
+  LightRec 0x1bd40.. has `int mesh / int unkc` where the view has `int* target` at +0x0c and `int value` at +0x10; `void* marker` 0x1bd30
+  (view: object with state at +0x38); glow[8] 0x1be9c is ModelObject* (view: sprite with SetParent 0x4b2b30, name at +0x14);
+  hoodCrash / trunkCrash are ModelObject* (view: DmgBody, mesh list at +0x124, which CarBody has as meshHead 0x124 of another type).
+- ContactView (src/unk_459890.cpp; ProcessContacts NM): same wheelDamage float, same LightRec / marker / lamp types, `EmptyBlock<0x28>
+  contacts[0x100]` 0x1c914 (view HitRec: strength, two HitVec, three factors), CarSpring pos at +0x00 (HitSpring), hitMin/hitMax =
+  damageSpeedMin/Max (exist), hardHits..softVolume exist (iteration 210). Left as is; the NM numbers are the guard when the types land.
+- CarSnapView (unk_46bb90.h; also used by unk_44d260.cpp 274/412/532/591): `void* marker` 0x1bd30 (mode at +0x38), `ModelObject* glow[8]`
+  (view: SnapEffect Show 0x4b2b90 / SetParent 0x4b2b30), LightRec fields as above (target/off/on at +0x0c/+0x10/+0x18), ModelObject
+  hoodCrash/trunkCrash mesh Save 0x4b99c0 / Restore 0x4b9a60 (meshes.At(0) of SnapMeshList). Exist already: damage floats
+  (damageBody/Zone2/Zone3/Zone1 0x1c74c..0x1c758; the view calls 0x1c758 shiftLimit), hitA/hitB, wheel angles (Wheel brakeDamage 0x2a0 /
+  steer 0x2a4), lamp0..3 .state, snapshot[3]; `wheelDamage` here is the int `values[4]` 0x1c73c (a copy, int in the snapshot: same type
+  question as above).
+- CarGaugeView (DrawGauges 0x46a200, FlushMessageQueue 0x46a850): `EmptyBlock<8> dashPos` 0x1ed0 is two floats x, y (the dashboard origin
+  scales every quad); everything else exists (metersKmh/metersMph 0x1ec8/0x1ecc, overlay*Location / *Size, overlayRpmMax/SpeedMax, raceTime,
+  queue = CarEventQueue::Flush, drivetrain, body->vel is CarBody::vel). Needs `struct DashPos { DashPos(){} ~DashPos(){} float x, y; }`
+  (keeps EH state 0x1d).
+- CarMixView (0x469e20, 0x469ea0): `int mix[4]` 0x1bcac is float (normalised weights); `vector<MaterialSprite*> vec1bcc4` is the view's
+  vector<PartSub*> (PartSub.v RawVec4 at +0x88); stage dust/scale at Stage +0x51c/+0x69c and light at +0x1e8 are not Stage members
+  (stage.h has aiPath 0x1368 only); wheel active/slipA/slipB are Wheel active 0x298 / lonSlipSpeed 0x304 / 0x308 (exist).
+- CarRenderView (0x469630-0x4699ff, CanSee 0x464ea0, Draw459270 0x459270): `int colourA/B/C` 0x2074.. are ColourPart* (SetColour 0x4021b0,
+  scene at +0x0c); `CarList<MaterialSprite*> materials` 0xfac is the view's MaterialNode* chain (data at +8: ambient 0x40, diffuse 0x70);
+  `int unk1420/unk1424` are the view's timerA/timerB; shadowTyre[4] 0x1f1c / obj1ff0 are RenderCaster (pos 0x14, matrices 0x20/0x60);
+  Stage light/dust (above); CarBody vs RenderBody (Centre 0xb8, Radius 0xc4); `kind` 0x1bce8 = shadowMode, `obj1bce4` = cubeMap.
+- EmitCar (EmitEffects 0x469a20, UpdateTyreTracks 0x46a000): CarBody has no sprayLevel / sprayOrigin / sprayDir at 0x268/0x26c/0x278
+  (unk_41b9e0.h stops at `DWORD d268`); Stage has no trackMark/dust/smoke tables at 0x56c/0x5bc/0x60c; `slot` 0x1ec0 is the view's
+  `detail` (effect detail 0..2; the car.ini/ctor name `slot` is arg f: name conflict to settle); `hitPoint[4]` 0x1e54 is the view's
+  wheelAxis (same Vec3 array, name conflict); exhaust is ExhaustSmoke + exhaustTail (exists).
+- CarSoundView (unk_4666a0): slot[5] stride 0x74 (SoundSource 0x70 + SurfaceSound*) is ten separate members slotSound0..4 / slotSurface0..4
+  (loops and InitSlot(v, k, ...) need an array of one struct), crash[3] is crashSound0..2, layer[8] is engineLayer[4] + exhaustLayer[4]
+  (contiguous, but two members), `lastZone` 0x1f15c is `int unk1f15c`, queue CarMessageQueue vs CarEventQueue, ring[16] SurfaceZone* vs
+  `int ring16[16]`, `ringHead` 0x1f248 vs `int unk1f248`, SoundBody/SoundWheel/SoundStage vs CarBody/Wheel/Stage, `viewOffset` 0xff4 is
+  interiorLoc.x (float, exists). The array-of-struct question (SoundSlot) is the main one; the named members stay for the EH states.
+- CarReplayView (SetReplayMode / LoadReplay / SaveReplay): `RecPool recorder` has Start/Stop but no Save 0x401920 / Load 0x401a40 (they are
+  RecList:: in unk_401270.cpp / unk_4018f0.h, which has the same methods as the view's ReplayRecorder; RecPool and RecList are one object,
+  the 0x2c-byte recorder). Needs RecPool and RecList unified in include/unk_401000.h (a header change with a declaration-count effect on every
+  TU that includes unk_45e480.h: reactors).
+- CarStateView (unk_4654f0.h; also unk_401270.cpp 161 RecPool::Push): wheelDamage float (above); `CarSpring spring[4]` fields length/travel/load
+  (+0x08/+0x0c/+0x10); CarBody has the rot words (+0x14c.. as Mat4Src src14c), vel (linMom 0x19c..) but StateBody reads them as ints; stage
+  tyre[]/normal/friction at Stage +0x24c/+0x38c/+0x47c (Stage has vec2s at 0x38c only); `Controls()` / `Drive()` overlays (fakematch) sit at
+  throttle 0x1338 and 0xf7c (the Car+0xf7c start of the handbrake block is unknown); `damage` 0x209c mix1, `damageOut` 0x20a0 unk20a0,
+  `damageSet` 0x20a4 unk20a4 (ints/floats unnamed).
+Leads for the owner of include/unk_45e480.h (cheapest first): wheelDamage int -> float (unblocks CarDamageView, ContactView and the
+GetState2/SetState2 half of CarStateView), `latch` bytes at 0x1c900 (seven named BYTEs: bodyRepaired.. per ResetZone1..3 etc.), `float mix[4]`
+0x1bcac, DashPos x/y (CarGaugeView), LightRec fields (`int* target` 0x0c, `int off`, `int on`), CarLamp/marker (`SceneObjectRef* marker` with a
+state int at +0x38), glow as the sprite type, SoundSlot arrays; on the other classes: CarBody 0x268.. spray block, Stage 0x1e8/0x51c/0x56c/0x69c
+tables, RecPool::Save / Load.
+- Merge review (iteration 211): step 6 partly accepted — stageRef rename, the empty Car::FUN_0048e660 (folded into
+  0x48e660; callers pass the car in ecx) and the documented duplicate-type measurements. The PlaceAt part was NOT
+  taken: the step-6 agent's call `car->PlaceAt((StartPosition*)&Vec3(0.0f,5.0f,3.0f), &world)` (a cast from a Vec3
+  temporary to an unrelated type) plus keeping the overload declared with no caller only for the winmain residue is
+  worse than the previous state, so src/unk_491fb0.cpp and the overload stay as at iteration 210 (the overload is a
+  known phantom with one caller; lead: settle whether 0x45cc30's first parameter is a Vec3 or StartPosition). Views:
+  SunCar gone, IC_Car/CarSetupView/RaceCar partly on Car members; the rest wait on Car member types. Next header round
+  (one agent), from both view sections: wheelDamage float, latch bytes 0x1c900, float mix[4], DashPos 0x1ed0,
+  stuck timers/speedSq float, CarSpring layout, LightRec/marker/glow types, SoundSlot arrays; each measured against the
+  four reactors, residues from real members only.

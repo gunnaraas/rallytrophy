@@ -95,6 +95,9 @@ struct CarSlot12 {
     int aux;                           // 0x04: second QueueSpeech argument
     int timeout;                       // 0x08: race time until which it may still be spoken
 };
+// 2026-12-15 (iteration 211): tried CrashSlot (include/unk_4666a0.h, the same three ints) in its place: same layout, but -4 symbols flip FUN_004a2440
+// (winmain.cpp) and SaveGame::LoadSlot (unk_44d260.cpp); unused typedefs needed >= 16 (winmain) / 8 (LoadSlot) on top, no real set of that size
+// found; CarSlot12 stays until the residue is planned (analysis/NOTES.md iteration 211).
 
 // Anything the car owns through a pointer and deletes virtually (`push 1; call [vtable+0]`): the
 // car body (0x24, 0x284 bytes, ctor 0x41bab0), the shadow caster (0x1f18, 0x178 bytes, ctor
@@ -681,7 +684,9 @@ public:
     CarTrace vec1464;                  // 0x1464: state 0x14 (reserve(0x400)); +0x1494 = 0x11
     EmptyBlock<0x10> blk1498;          // 0x1498: state 0x15
     RawMatrix mat14a8;                 // 0x14a8: state 0x16
-    CarStageRef blk14e8;               // 0x14e8: state 0x17 (Car+0x14fc, the stage, lies in 0x14f0..0x1500)
+    // 2026-12-15 (iteration 211): was blk14e8: the stage the car drives on (+0x14) with the contact bookkeeping around it (savedPos restored after
+    // a collision, applied = contacts already applied to the body; src/unk_45ad10.cpp PhysicsStep, unk_481390.cpp/unk_48f130.cpp race loops).
+    CarStageRef stageRef;               // 0x14e8: state 0x17 (Car+0x14fc, the stage, lies in 0x14f0..0x1500)
     RawMatrix mat1500[6];              // 0x1500: state 0x18
     RawMatrix tyreSurface[30];         // 0x1680: state 0x19 (30 surfaces)
     BYTE unk1e00[4];
@@ -943,7 +948,7 @@ typedef char Car_tractionMask_check[CAR_OFFSET(tractionMask) == 0x1ec4 && CAR_OF
 typedef char Car_unk1c73c_check[CAR_OFFSET(wheelDamage) == 0x1c73c && CAR_OFFSET(damageBody) == 0x1c74c ? 1 : -1];
 typedef char Car_unk2074_check[CAR_OFFSET(colourA) == 0x2074 && CAR_OFFSET(noise) == 0x20a8 && CAR_OFFSET(driver) == 0x2048 ? 1 : -1];
 typedef char Car_unk1f158_check[CAR_OFFSET(tracks) == 0x1f158 && CAR_OFFSET(rainy) == 0x1ffc && CAR_OFFSET(unk200c) == 0x200c ? 1 : -1];
-typedef char Car_stage_check[CAR_OFFSET(blk14e8) + 0x14 == 0x14fc && CAR_OFFSET(cockpit) == 0x1eb4 ? 1 : -1];
+typedef char Car_stage_check[CAR_OFFSET(stageRef) + 0x14 == 0x14fc && CAR_OFFSET(cockpit) == 0x1eb4 ? 1 : -1];
 typedef char CarSpring_size_check[sizeof(CarSpring) == 0x34 ? 1 : -1];
 typedef char CarEventQueue_size_check[sizeof(CarEventQueue) == 0xa8 ? 1 : -1];
 typedef char LightRec_size_check[sizeof(LightRec) == 0x1c ? 1 : -1];

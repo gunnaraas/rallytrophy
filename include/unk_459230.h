@@ -151,4 +151,6 @@ public:
 Vec3* CrossProduct(Vec3* result, const EnvVec& a, const EnvVec& b); // cross product a x b (cdecl; returns its first argument)
 #endif
 
+// 2026-12-15 (iteration 211): EnvCar stays. Car+0x1bce4 is `PolyObject* obj1bce4` (virtual destructor only) where EnvTarget has the cursor
+// at +0x50, and Car+0x1428 is still `int unk1428` (the draw counter). body (CarBody box/boxB/pos/rot) and stage (blk14e8.stage) would map.
 #endif

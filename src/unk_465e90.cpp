@@ -391,9 +391,8 @@ void Car::LoadTyreDynamics(int value)
 // FUNCTION: RALLYTROPHY 0x466500
 void Car::SetGearingPreset(int value)
 {
-    CarSetupView* v = (CarSetupView*)this;
-    v->setup.value[1] = value;
-    v->drivetrain.SetGearing(value);
+    setup[1] = value;
+    drivetrain.SetGearing(value);
 }
 
 static __forceinline void SetRate(CarSetupView* v, int wheel, float rate)
@@ -426,23 +425,22 @@ void Car::SetSuspensionPreset(int value)
 // FUNCTION: RALLYTROPHY 0x466590
 void Car::SetBalancePreset(int value)
 {
-    CarSetupView* v = (CarSetupView*)this;
-    v->setup.value[3] = value;
+    setup[3] = value;
     switch (value) {
     case 0:
-        v->balance = v->brakeBalance[0];
+        brakeFrontShare = brakeBalance.x;
         break;
     case 1:
-        v->balance = (v->brakeBalance[1] + v->brakeBalance[0]) * 0.5f;
+        brakeFrontShare = (brakeBalance.y + brakeBalance.x) * 0.5f;
         break;
     case 2:
-        v->balance = v->brakeBalance[1];
+        brakeFrontShare = brakeBalance.y;
         break;
     case 3:
-        v->balance = (v->brakeBalance[2] + v->brakeBalance[1]) * 0.5f;
+        brakeFrontShare = (brakeBalance.z + brakeBalance.y) * 0.5f;
         break;
     case 4:
-        v->balance = v->brakeBalance[2];
+        brakeFrontShare = brakeBalance.z;
         break;
     }
 }
@@ -451,11 +449,10 @@ void Car::SetBalancePreset(int value)
 // FUNCTION: RALLYTROPHY 0x466610
 void Car::SetSteeringPreset(int value)
 {
-    CarSetupView* v = (CarSetupView*)this;
     float scale[5] = { 0.75f, 0.875f, 1.0f, 1.125f, 1.25f };
-    v->setup.value[4] = value;
-    v->steerRange = v->tireTurnAngleIn * scale[value];
-    v->steerRange2 = v->tireTurnAngleOut * scale[value];
+    setup[4] = value;
+    lockLeft = tireTurnAngleIn * scale[value];
+    lockRight = tireTurnAngleOut * scale[value];
 }
 
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.

@@ -48,6 +48,9 @@ struct M2_Body {
     void FUN_0041c010();                            // 0x41c010
 };
 
+// 2026-12-15 (iteration 211): M2_Car stays. body is a CarBody here, but the box at body+0x234 is `BodyAttach* attach` (opaque) where M2_Box has
+// lo/hi, CarBody has no FUN_0041d7d0 / FUN_0041fc60 declarations, and the query at Car+0x1464 is CarTrace (vec1464) where M2_Query has
+// the min/max box, sphere pointer and mode; hits/applied/stage are blk14e8.unk14f4/applied/stage.
 struct M2_Car {
     BYTE unk0[0x24];
     M2_Body* body;                     // 0x24

@@ -251,6 +251,9 @@ void CarInput::UpdateDemo()
     }
 }
 
+// 2026-12-15 (iteration 211): Car::ShiftToSelectedGear, CarInput::ShiftGears and ApplyGearRequests use Car members now. IC_Car
+// stays for CarInput::Update only: it reads floats at Car+0xcf4/0xd00/0xd0c/0xd14/0xd18 and 0xd28/0xd34/0xd40/0xd48/0xd4c,
+// i.e. spring[0..1] at +0xc/+0x18/+0x24/+0x2c/+0x30, and CarSpring is the opaque EmptyBlock<0x34> (a type question).
 // The Car as CarInput::FUN_00458b30 sees it (the real class is Car in unk_481390.h / CarObject).
 struct IC_Body {
     BYTE unk0[0x12c];
@@ -511,36 +514,34 @@ IC_Car* car = (IC_Car*)carPtr;
 // FUNCTION: RALLYTROPHY 0x4590b0
 void Car::ShiftToSelectedGear()
 {
-    IC_Car* car = (IC_Car*)this;
-    car->drive.ShiftTo(car->drive.SelectGear());
+    drivetrain.ShiftTo(drivetrain.SelectGear());
 }
 
 // FUNCTION: RALLYTROPHY 0x4590d0
 void CarInput::ShiftGears(Car* carPtr, float dt)
 {
-    IC_Car* car = (IC_Car*)carPtr;
     shiftTimerUp = shiftTimerUp - dt;
     shiftTimerDown = shiftTimerDown - dt;
     if (button24) {
-        Vec3* velocity = (Vec3*)car->body->velocity;
-        if (velocity->x * velocity->x + velocity->y * velocity->y + velocity->z * velocity->z < 100.0f) {
-            car->drive.ShiftTo(-1);
+        const ScenePoint& velocity = carPtr->body->vel;
+        if (velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z < 100.0f) {
+            carPtr->drivetrain.ShiftTo(-1);
             shiftTimerUp = 0;
             shiftTimerDown = 0;
         }
     }
     if (!button24) {
-        int wanted = car->drive.gear;
-        int gear = car->drive.SelectGear();
+        int wanted = carPtr->drivetrain.gear;
+        int gear = carPtr->drivetrain.SelectGear();
         if (gear != wanted) {
             if (gear > wanted) {
                 if (shiftTimerUp <= 0) {
-                    car->drive.ShiftTo(gear);
+                    carPtr->drivetrain.ShiftTo(gear);
                     shiftTimerDown = 1.4f;
                 }
             } else {
                 if (shiftTimerDown <= 0) {
-                    car->drive.ShiftTo(gear);
+                    carPtr->drivetrain.ShiftTo(gear);
                     shiftTimerUp = 1.4f;
                 }
             }
@@ -557,12 +558,11 @@ void CarInput::ShiftGears(Car* carPtr, float dt)
 // FUNCTION: RALLYTROPHY 0x4591c0
 void CarInput::ApplyGearRequests(Car* carPtr, float dt)
 {
-    IC_Car* car = (IC_Car*)carPtr;
     if (step != 0) {
-        car->drive.ShiftBy(step);
+        carPtr->drivetrain.ShiftBy(step);
     }
     if (gearRequest != -10) {
-        car->drive.ShiftTo(gearRequest);
+        carPtr->drivetrain.ShiftTo(gearRequest);
     }
 }
 

@@ -5,11 +5,14 @@
 #include "rallytrophy.h"
 #include "unk_45dac0.h"
 
+// 2026-12-15 (iteration 211): the SunCar view is gone, Car::body is the CarBody (world matrix at +0x60, boxC at +0xb8).
+#if 0
 // The Car as SunFactor sees it: the body at +0x24 (second matrix at +0x60, reference point at +0xb8).
 struct SunCar {
     BYTE unk0[0x24];
     BYTE* body;                        // 0x24
 };
+#endif
 
 bool PointInTriangle(const Vec3* point, const SunTri* tri, const SunVertex* a, const SunVertex* b,
                      const SunVertex* c); // 0x4b3ee0
@@ -79,12 +82,11 @@ float Car::SunFactor(void* models)
     SunModels* list = (SunModels*)models;
     Vec3 p;
     {
-        BYTE* body = ((SunCar*)this)->body;
         const float* point;
         const float* matrix;
         float* result;
-        matrix = (const float*)(body + 0x60);
-        point = (const float*)(body + 0xb8);
+        matrix = body->world.m;
+        point = &body->boxC.x;
         result = (float*)&p;
         SUN_TRANSFORM();
     }

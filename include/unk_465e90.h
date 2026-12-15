@@ -115,4 +115,9 @@ struct CarSetupView {
     void ApplyWheel(int n);            // 0x45a7a0 (thiscall on the Car)
 };
 
+// 2026-12-15 (iteration 211): Car::SetGearingPreset, SetBalancePreset and SetSteeringPreset use Car members (setup[], drivetrain,
+// brakeFrontShare, brakeBalance, lockLeft/lockRight, tireTurnAngleIn/Out). CarSetupView stays (it is also used by unk_45e480.cpp) for
+// LoadTyreDynamics and SetSuspensionPreset: Car+0x1500/0x1680 are RawMatrix[] where the view has TyreSurface records (0x40 bytes), the rate
+// at spring[n]+0x18 (Car+0xd00 + n*0x34) sits in the opaque CarSpring (EmptyBlock<0x34>), and springTable/damperTable (0x1138/0x11fc, 16
+// floats) overlay frontRest[5]/rearRest[5] and what follows.
 #endif

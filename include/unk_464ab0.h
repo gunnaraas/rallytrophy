@@ -108,4 +108,8 @@ public:
 };
 #undef MIRROR_SLOT
 
+// 2026-12-15 (iteration 211): MirrorCar stays. CarBody::boxC (0xb8) and box/boxB are IV (plain floats) and rot/world are Mat4/PlainMat4 where
+// MirrorBody reads Vec3 at 0xb8, 0x40 and 0x80 (`Vec3 eye = body->centre`, `-body->axisZ` is the out-of-line Vec3::operator-() 0x4203b0);
+// a CarBody spelling needs those members as Vec3 or a copy. MirrorCar::CanSee (0x464ea0) is a method with no Car data access that Car
+// does not declare (unk_469630.h calls it as CarRenderView::CanSee).
 #endif
