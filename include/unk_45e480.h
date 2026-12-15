@@ -361,8 +361,17 @@ struct FlareParams {
 struct CarTrace {
     CarTrace() { limit = 0x11; }
     void Reserve(unsigned int n);      // 0x4bcf30 (vector::reserve, out of line)
+#if 0 // 2026-12-15 (iteration 216): IntVector (include/unk_481390.h) is the same vector with the out-of-line Erase 0x484380
     std::vector<int> v;                // 0x00 (reserve(0x400) by the car constructor)
+#endif
+    IntVector v;                       // 0x00 (reserve(0x400) by the car constructor)
+#if 0 // 2026-12-15 (iteration 216): the query box and sphere pointer are members (Car::PlaceAt's sweep query, the file-local W7_Query before)
     BYTE unk10[0x30 - 0x10];
+#endif
+    BYTE unk10[0x14 - 0x10];
+    float minX, minY, minZ;            // 0x14: box of the sphere sweep
+    float maxX, maxY, maxZ;            // 0x20
+    SceneSphere* sphere;               // 0x2c: the swept sphere (Stage::Collect fills the triangle list)
     int limit;                         // 0x30
 };
 
@@ -813,7 +822,10 @@ public:
     ExhaustSmoke exhaust;              // 0x25e8: state 0x30 (the class in unk_478020.h is 0x12c, the object 0x160)
     BYTE exhaustTail[0x160 - 0x12c];
     SkidMarks skid[4];                 // 0x2748: state 0x31, stride 0x6558
+#if 0 // 2026-12-15 (iteration 216): typed, the "no tracks drawn this step" flag of Car::BeginFrame / Update / EndFrame
     BYTE unk1bca8[0x1bcac - 0x1bca8];
+#endif
+    int noTracks;                      // 0x1bca8: set when Update drew the tyre tracks this step; EndFrame draws them otherwise
 #if 0 // 2026-12-15 (iteration 212): the weights are floats (UpdateSurfaceMix)
     int mix[4];                        // 0x1bcac: cleared by Reset
 #endif

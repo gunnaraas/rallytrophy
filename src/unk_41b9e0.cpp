@@ -316,7 +316,7 @@ CarBody::CarBody(const CarBody* proto, float m, const DWORD* s, const DWORD* u)
     Z3(angVel);
     Z3(linMom);
     attach = 0;
-    d230 = 0;
+    depth = 0;
     Z3(angMom);
     invMass = inv;
     SetScale(*(DV3*)s);

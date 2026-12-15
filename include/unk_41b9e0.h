@@ -104,7 +104,7 @@ public:
     IV box;                             // 0xa0: boxA/B of FUN_004ad1d0 (the box record starts 4 bytes earlier); plain vectors: a ScenePoint would add an EH state
     IV boxB;                            // 0xac (y at 0xb0)
     IV boxC;                            // 0xb8
-    BYTE unkc4[0x124 - 0xc4];
+    BYTE unkc4[0x124 - 0xc4];           // 2026-12-15 (iteration 216): a float margin here (boundsA radius, PlaceAt's sweep term) read through CarBody made PlaceAt 3617 bytes / 2287 differing, and the extra member moved LoadConfig: it stays a W7_Body view member
     MeshNode* meshHead;                 // 0x124: the MeshList of the model part (list head), see Meshes()
     DWORD d128;
     float mass;                         // 0x12c
@@ -125,7 +125,10 @@ public:
     float dt;                           // 0x214
     PtRot up;                           // 0x218
     ScenePoint centre;                  // 0x224
+#if 0 // 2026-12-15 (iteration 216): float depth (UpdateWheelContact's compress term, PlaceAt's base height)
     DWORD d230;
+#endif
+    float depth;                        // 0x230
     BodyAttach* attach;                 // 0x234
     BodyElem* elems;                    // 0x238
     DWORD d23c;

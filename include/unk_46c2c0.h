@@ -137,7 +137,10 @@ public:
     BYTE unk4c[0x114 - 0x4c];
     BYTE nameStorage[0x10];            // 0x114: std::string name = "tire null obj" (constructed by the base)
     WheelNameString& Name() { return *(WheelNameString*)nameStorage; }
+#if 0 // 2026-12-15 (iteration 216): ScenePoint (the vector class the original's pivot copy and the sweep code use)
     Vec3 vec124;                       // 0x124 (empty ctor/dtor: EH unwind entry 1)
+#endif
+    ScenePoint vec124;                 // 0x124 (empty ctor/dtor: EH unwind entry 1): the wheel pivot on the body
     Car* car;                          // 0x130: owner
     TireObject tire;                   // 0x134 (size 0x12c): model object
     float radius;                      // 0x260: 0.3

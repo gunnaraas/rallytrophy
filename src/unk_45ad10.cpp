@@ -305,10 +305,13 @@ static __forceinline void W4_CopyBits(Vec3& d, const ScenePoint& s)
 
 // 2026-12-15 (iteration 215): BeginFrame / EndFrame / Update read the real Car members. The only view left is the int at Car+0x1bca8
 // (padding BYTE unk1bca8[4] in include/unk_45e480.h: the "no tracks drawn this step" flag), which needs a header member.
+// 2026-12-15 (iteration 216): gone, the flag is Car::noTracks (include/unk_45e480.h).
+#if 0
 struct W4_CarView {
     BYTE unk0[0x1bca8];
     int unk1bca8;                      // 0x1bca8
 };
+#endif
 
 // 2026-12-15 (iteration 215): the full old view (every member is a Car member now except 0x1bca8; shadow at 0x1f18 is PolyObject*,
 // which has no pos). Its old text:
@@ -646,11 +649,21 @@ struct W6_Wheel {
 };
 #endif
 
+// 2026-12-15 (iteration 216): CarBody::depth is the float contact depth at 0x230. The read goes through a free inline accessor (lever q of
+// iteration 146: without it UpdateWheelContact is 1136 bytes / 684 differing); a CarBody::Depth() member moved LoadConfig / SnowFall.
+static __forceinline float W6_Depth(const CarBody* b)
+{
+    return b->depth;
+}
+
 // The body at Car+0x24 (the part the suspension reads; the rest is WheelBody).
+// 2026-12-15 (iteration 216): gone, depth is CarBody::depth (Depth()); the ApplySuspensionForces reads stay on WheelBody.
+#if 0
 struct W6_Body : public WheelBody {
     float depth;                       // 0x230
     float Depth() const { return depth; }
 };
+#endif
 
 // Two per surface tyre parameters (copied as one struct into the wheel at 0x2c0).
 struct W6_Pair {
@@ -845,12 +858,14 @@ struct W7_Body {
     BYTE unk60[0xc4 - 0x60];
     float margin;                      // 0xc4
     BYTE unkc8[0x230 - 0xc8];
-    float f230;                        // 0x230
     void ClearForces();                // 0x41be00
 };
 
 // 2026-12-15 (iteration 203): the file-local SceneSphere (ScenePoint center; float radius) is SceneSphere (scene_object.h).
 
+// 2026-12-15 (iteration 216): the terrain query object at Car+0x1430 is CarTrace (include/unk_45e480.h: vector, box, sphere, limit); the
+// sweep calls go through W6_Query (0x418b90 / 0x419be0). Its old text:
+#if 0
 // The terrain query object at Car+0x1430.
 class W7_Query {
 public:
@@ -866,6 +881,7 @@ public:
     SceneSphere* sphere;                 // 0x2c
     int mode;                          // 0x30
 };
+#endif
 
 struct W7_Pair {
     float a, b;
@@ -883,7 +899,7 @@ struct W7_Stage {
     W7_Pair pair[1];                   // 0x38c
     BYTE unk394[0x47c - 0x394];
     float value[1];                    // 0x47c
-    void Collect(W7_Query* query, SceneSphere* sphere); // 0x4114c0
+    void Collect(CarTrace* query, SceneSphere* sphere); // 0x4114c0
 };
 
 // Transforms *point by the rotation *matrix (rows 0x10 apart), adds *trans and stores the result in *result.
@@ -1095,14 +1111,11 @@ struct W7_Car {
     BYTE unk0[0x24];
     W7_Body* body;                     // 0x24
     W7_Wheel wheel[4];                 // 0x28
-    BYTE unkce8[0x1430 - 0xce8];
-    W7_Query query;                    // 0x1430
-    BYTE unk1464[0x14fc - 0x1430 - sizeof(W7_Query)];
+    BYTE unkce8[0x14fc - 0xce8];       // 2026-12-15 (iteration 216): the query at 0x1430 is Car::vec1430 (CarTrace)
     W7_Stage* stage;                   // 0x14fc
     BYTE unk1500[0x1e04 - 0x1500];
     ScenePoint hitNormal[4];           // 0x1e04
 };
-typedef char W7_AssertQuery[offsetof(W7_Car, query) == 0x1430 ? 1 : -1];
 typedef char W7_AssertStage[offsetof(W7_Car, stage) == 0x14fc ? 1 : -1];
 typedef char W7_AssertHitNormal[offsetof(W7_Car, hitNormal) == 0x1e04 ? 1 : -1];
 
@@ -1240,7 +1253,6 @@ void Car::UpdateSteering(float dt)
 // History: analysis/history/unk_45ad10.md
 void Car::BeginFrame(void* camera, int time, int dt)
 {
-    W4_CarView* v = (W4_CarView*)this;
     raceTime = time;
     dtSec = dt * DAT_004e1c28;
     this->camera = (ViewManager*)camera;
@@ -1252,7 +1264,7 @@ void Car::BeginFrame(void* camera, int time, int dt)
     W4_Zero(b->torque);
     W4_Zero(b->force2);
     W4_Zero(b->torque2);
-    v->unk1bca8 = 0;
+    noTracks = 0;
     if (camera) {
         ((ViewManager*)camera)->UpdateZone();
     }
@@ -1265,7 +1277,6 @@ void Car::BeginFrame(void* camera, int time, int dt)
 // delta store reproduces its stack spill. Evidence: `ev_482eda42dbfbd7e19e133ac34ae46d58a20274d24bb34531c85f16e68882584a`.
 void Car::EndFrame()
 {
-    W4_CarView* v = (W4_CarView*)this;
     if (shadow) {
         W4_Vec3 t;
         W4_Set(t, shadowPos);
@@ -1290,7 +1301,7 @@ void Car::EndFrame()
         dust.Update(dtSec);
         debris.Update(dtSec);
         exhaust.Update(dtSec);
-        if (v->unk1bca8 == 0) {
+        if (noTracks == 0) {
             tracksTimer = 0.02f;
             if (damaged == 0)
                 UpdateTyreTracks();
@@ -1421,7 +1432,6 @@ void Car::EndFrame()
 // FUNCTION: RALLYTROPHY 0x45b900
 void Car::Update(int dt)
 {
-    W4_CarView* v = (W4_CarView*)this;
     CarBody* b = body;
     if (player->roundState == 1)
         ShiftToSelectedGear();
@@ -1466,7 +1476,7 @@ void Car::Update(int dt)
             tracksTimer += 0.02f;
             if (damaged == 0)
                 UpdateTyreTracks();
-            v->unk1bca8 = 1;
+            noTracks = 1;
         }
         contactTimer -= dtSec;
         if (contactTimer <= 0) {
@@ -1665,7 +1675,7 @@ void Car::PhysicsStep(float dt)
 void Car::ApplySuspensionForces()
 {
     Car* c = this;
-    W6_Body* body = (W6_Body*)c->body;
+    WheelBody* body = (WheelBody*)c->body;
     float front = W6_Roll(c->spring[1].compress, c->spring[0].compress, c->frontRollBar[c->setup[2]]);
     float rear = W6_Roll(c->spring[2].compress, c->spring[3].compress, c->rearRollBar[c->setup[2]]);
     float arb[4];
@@ -1789,7 +1799,7 @@ void Car::UpdateWheelContact()
         float hFrac = ((W6_Query*)&vec1464)->Trace(radius, &world, &dir, 0, 0);
         float dist = hFrac * t;
         // comp and the rideTop test use the x87 product hFrac * t, not the stored dist (the original's operands)
-        float comp = ((W6_Body*)body)->Depth() + (hFrac * t + radius - local.y);
+        float comp = W6_Depth(body) + (hFrac * t + radius - local.y);
         if (comp < 0.0f) {
             comp = 0.0f;
         }
@@ -1994,10 +2004,10 @@ void Car::PlaceAt(StartPosition* start, void* world)
     mx.x = sphere.center.x + r;
     mx.y = sphere.center.y + r;
     mx.z = sphere.center.z + r;
-    W7_Query* q = &v->query;
-    q->Erase(q->first, q->last);
-    q->mode = 0x11;
-    v->query.sphere = &sphere;
+    CarTrace* q = &vec1430;
+    q->v.Erase(q->v.begin(), q->v.end());
+    q->limit = 0x11;
+    vec1430.sphere = &sphere;
     q->minX = mn.x;
     q->minY = mn.y;
     q->minZ = mn.z;
@@ -2027,7 +2037,7 @@ void Car::PlaceAt(StartPosition* start, void* world)
             dir.x *= (k = -W7_kRay);
             dir.y *= k;
             dir.z *= k;
-            float r = q->Cast(tireRadius, &wp, (Vec3*)&dir, 0, 0);
+            float r = ((W6_Query*)q)->Trace(tireRadius, &wp, (Vec3*)&dir, 0, 0);
             if (r < 1.0f) {
                 if (r < best) {
                     best = r;
@@ -2101,7 +2111,7 @@ void Car::PlaceAt(StartPosition* start, void* world)
         dir.x *= (k = -W7_kRay);
         dir.y *= k;
         dir.z *= k;
-        float r = q->Cast(tireRadius, &wp, (Vec3*)&dir, 0, 0);
+        float r = ((W6_Query*)q)->Trace(tireRadius, &wp, (Vec3*)&dir, 0, 0);
         if (r < best) {
             best = r;
             if (i < 2)
@@ -2136,9 +2146,9 @@ void Car::PlaceAt(StartPosition* start, void* world)
         dir.x *= k;
         dir.y *= k;
         dir.z *= k;
-        float r = q->Cast(rr, &wp, (Vec3*)&dir, 0, 0);
+        float r = ((W6_Query*)q)->Trace(rr, &wp, (Vec3*)&dir, 0, 0);
         float dist = r * len;
-        float base = v->body->f230;
+        float base = W6_Depth(this->body);
         float c = base + (dist + rr - qp.y);
         if (c < 0.0f)
             c = 0.0f;
@@ -2182,7 +2192,7 @@ void Car::PlaceAt(StartPosition* start, void* world)
                 const float* point = (const float*)&u;
                 W7_TRANSFORM_ADD();
             }
-            if (!q->Probe(rr + 0.01f, &wp, (Vec3*)&v->hitNormal[i], &hitDepth[i], &hitPoint[i], &wheelSurface[i])) {
+            if (!((W6_Query*)q)->Surface(rr + 0.01f, &wp, (Vec3*)&v->hitNormal[i], &hitDepth[i], &hitPoint[i], &wheelSurface[i])) {
                 w->contact = 0;
             } else {
                 int s = v->stage->surfaceType[wheelSurface[i]];

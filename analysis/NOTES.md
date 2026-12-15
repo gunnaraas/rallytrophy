@@ -4664,3 +4664,73 @@ UpdateWheelContact 1138 / 235, PlaceAt 3614 / 824, every other marked function M
   sections for the next header round: unk1bca8 int at 0x1bca8, CarBody d230 float depth and margin 0xc4, typed
   Car::shadow, CarTrace as the sweep query, Wheel vec124/position as ScenePoint, CarEventQueue::Clear (= TrailQueue
   question), CarBody vs SceneNode for AttachTo (RebuildLights, RestoreSnapshot, AttachLights).
+
+## Iteration 216 (Car/CarBody header types) (2026-12-16)
+
+Baseline per-file status recorded first (nine files: unk_45ad10 12/12 with 2 NM, unk_45e480 22/22 with 2 NM, unk_41b9e0, unk_459890, unk_46bb90,
+winmain, unk_411170, unk_44d260, unk_474c50); UpdateWheelContact 1138 / 235, PlaceAt 3614 / 773 before. About 60 single-file compiles, 2 full runs.
+- (1) Landed: `int noTracks` at Car+0x1bca8 (include/unk_45e480.h; the BYTE padding stays in an `#if 0` line). BeginFrame / Update / EndFrame read it;
+  W4_CarView is gone (its old text in `#if 0`, the three `W4_CarView* v` locals removed). All three exact as before.
+- (2) Half: `CarBody::d230` is `float depth` (the ctor writes `depth = 0`; ctor / dtor / Integrate etc. exact). UpdateWheelContact reads it as
+  `W6_Depth(body)` (a file-local `__forceinline` free accessor, lever q of iteration 146: the plain `body->depth` read is 1136 bytes / 684 differing)
+  and PlaceAt's base height as `W6_Depth(this->body)` (same bytes, W7_Body::f230 gone); W6_Body (only `depth`) is gone, ApplySuspensionForces
+  takes the WheelBody view directly. A `float Depth() const` member on CarBody moved LoadConfig 0x411600 and SnowFall 0x474c50 (+1 member
+  symbol alone moved LoadConfig; probes of 1..6 typedefs after CarBody: LoadConfig exact at 3 and 5, SnowFall not), so the accessor is the free
+  helper and the header only swaps DWORD for float (symbol delta 0). Not landed: `float margin` at 0xc4. Read through CarBody
+  (`this->body->margin`) PlaceAt becomes 3617 bytes / 2287 differing (an extra reload of the body pointer), so W7_Body keeps `margin`; with it
+  typed on CarBody LoadConfig flips. The 0xc4 float is boundsA's radius (SceneBounds `d`; ShadowCaster's partial view calls it radius).
+- (3) Not landed: Car::shadow typed. The real class is `ShadowCaster : ShadowObject : SceneNode` (include/unk_4ba440.h, ctor 0x4ba5a0, 0x178
+  bytes, pos = SceneNode::position at 0x14, f174 = the stage wetness StageShadow reads), but include/unk_46fdf0.h defines a different, partial
+  `class ShadowCaster` (the generic casting object ParallelShadow::SetCaster takes) and unk_481390.h includes it, so unk_45e480.h cannot include
+  unk_4ba440.h; the car constructor's local `ShadowObject : PolyObject` (src/unk_45e480.cpp, ctor 0x4ba5a0) is a third stand-in. Needs the
+  unk_46fdf0.h class renamed or replaced by SceneNode (its meshList at 0x124 is ShadowObject::kind there), then ctor / EndFrame / AttachStage /
+  unk_469630 views move to the real members. Left for a round that owns unk_46fdf0.
+- (4) Landed in part: CarTrace (Car::vec1430 / vec1464) has the sweep box and sphere as members (minX..maxZ at 0x14, `SceneSphere* sphere` at
+  0x2c) and its vector is `IntVector` (include/unk_481390.h; same std::vector<int>, with the out-of-line `Erase` 0x484380 the original calls;
+  src/unk_45e480.cpp's `vec1430.v.erase(...)` stays exact). PlaceAt uses `CarTrace* q = &vec1430`, `q->v.Erase(q->v.begin(), q->v.end())`,
+  `q->limit = 0x11`, `vec1430.sphere = &sphere` (written through the car: the original addresses it from the car, q->sphere is 3 bytes off), the
+  box stores, and `Collect(CarTrace*, ...)`; W7_Query and the query member of W7_Car are gone (old text in `#if 0`). PlaceAt 773 -> 749 differing
+  (3614 bytes). The sweep calls (0x418b90 / 0x419be0) still go through the file-local W6_Query method holder (`((W6_Query*)q)->Trace / Surface`):
+  they are defined on SweepQuery (include/unk_418b90.h, unk_418760.cpp) and TriCollector (unk_418570.h), two classes for the one 0x34-byte object
+  (hits vector, head, mn / mx, limit); CarTrace = TriCollector with Cast moved onto it needs unk_418760.cpp (NM 0x418b90) and vector<Tri*> instead
+  of vector<int>: a round of its own.
+- (5) Half: `Wheel::vec124` is ScenePoint (Wheel ctor / dtor / UpdateForces and Car ctor unchanged; the float* walk `&wheel[0].vec124.z` reads on).
+  `Wheel::position` as ScenePoint breaks Wheel::Wheel (2 bytes: the extra dtor-bearing member moves the EH state numbers; the base is a
+  SceneNode whose position the real class would inherit), reverted; `Wheel::normal` stays Vec3 (CrossProduct takes Vec3). So W7_Wheel keeps pos /
+  normal as ScenePoint and the `local` there stays with them (one view; mixing Wheel and the view in one function is not a simplification).
+- (6) Not done (budget): CarEventQueue = TrailQueue needs TrailQueue's colour / quad members retyped with the empty-ctor element types inside
+  src/unk_40b0c0.cpp (exact) and the reactor header; iteration 211 found the plain swap breaks ctor 13646 / 9754 and dtor state 0x4d -> 0x4c.
+  `((TrailQueue*)&queue)->Clear()` stays.
+- (7) Answer: CarBody is a SceneNode by evidence, through ModelObject. ModelBase's "base initialiser 0x4a6890" and "destructor body 0x4a6cb0"
+  are ModelObject::ModelObject() / ~ModelObject() (include/model_triangle_cache.h; TireObject and BmfObject name the same addresses), and
+  ModelObject : SceneNode (ctor 0x4b2830). CarBody's members 0x14 / 0x20 / 0x60 / 0xa0..0xc4 are SceneNode::position / local / world /
+  boundsA, 0x124 is ModelObject's mesh list (meshHead) and 0x128 its triangle cache (d128), 0x12c = CarBody's mass (ModelObject is 0x12c bytes).
+  Type not changed: `class CarBody : public ModelObject` would drop pos, rot, world, box, boxB, boxC, the unkc4 gap, meshHead, d128 and ModelBase
+  and rewrite every exact CarBody function (the plain PlainMat4 / IV members exist to avoid the EH states SceneNode's ScenePoint / SceneTransform
+  carry; the base constructor already runs them). Then AttachTo(SceneNode*) callers (RebuildLights, RestoreSnapshot, AttachLights) take
+  `Car::body` without casts. Next round: ModelObject base for CarBody with the ctor / dtor EH check and the reactor residue plan.
+- Reactors: FUN_004a2440, LoadSlot exact throughout; LoadConfig and SnowFall flipped with the first form of item 2 (Depth() member + margin) and are exact
+  with the final form: no residue declarations, nothing tagged.
+
+## Iteration 216 (position-read lever on NONMATCHING) (2026-12-15)
+
+Tested the iteration-215 finding (reading a node's translation through `SceneTransform::translation()` fixed CarLight::Render's operand-load
+order) on the NONMATCHING functions of the 19 listed files. Triage first (triage table + insdiff + source): almost none read a scene node's
+translation row with a load-order diff. Excluded with reason: ParallelShadow::Prepare 0x470940 and RasteriseObject 0x4721b0 (the rows are
+ViewMat globals, not SceneTransform; their remaining hunks are fld/fmul tie-breaks and spill order), ShadowUpdater::Update 0x4b9d30 (ShadowBody
+matB/pos are raw float arrays, needs a header), Sky::Update 0x475eb0 (Camera::eyePosition is a Vec3 member, no matrix row), CarRain::CarRain
+0x46d830 (structural, 25-byte size gap; the m[12..14] are zero stores), CityLight::Render 0x46f360 (EffectBase.position is a Point3 at 0x90 in
+the header; hunks are inv scaling and stores), the menu/screen functions (GetPosition() is the mouse, not a node).
+Tried (3 single-file compiles):
+- TraceNodeSweep 0x4bb3a0 (TraceNode : SceneNode, its translation dot products "load w[14] first" per the old note): `n->world.translation()`
+  for w[12..14], with and without a ScenePoint& local: 1645 -> 1672 bytes, 917 -> 1373 differing. Worse, reverted.
+- RainEffect::Update 0x473470: local `RainMatrix world` -> SceneTransform, 12 reads via translation(): bytes and differing unchanged (3274 / 2835),
+  insdiff --norm 431 -> 436 lines. Reverted.
+Result: the lever does not generalise. It worked in CarLight::Render because the whole function is a SceneNode member whose other reads were
+also of the node's row; the remaining NONMATCHING functions' diffs are register allocation, spill order and fld/fmul tie-breaks that do not
+depend on the spelling of the translation read. Only the two dated lines above were added to sources; no function changed status.
+- Merge review (iteration 216): both accepted. The translation() lever does not generalize (no candidates; two tries
+  worse). W6_Depth is a plain inline read of the real CarBody::depth used in the two NONMATCHING functions to hold
+  their numbers (plain body->depth: UpdateWheelContact 235 -> 684 differing); when either function nears exact, try the
+  plain member read first. Next header rounds: CarBody : ModelObject (evidence in this section; removes the AttachTo
+  casts), the two ShadowCaster classes (unk_4ba440.h vs unk_46fdf0.h), SweepQuery/TriCollector as one class.
