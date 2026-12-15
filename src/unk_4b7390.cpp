@@ -64,51 +64,5 @@ __int64 Timer::GetCycles()
     return cycles;
 }
 
-// FUNCTION: RALLYTROPHY 0x4b7670
-void FUN_004b7670(WCHAR* dst, const char* src, int len)
-{
-    if (dst && src) {
-        if (len == -1) {
-            len = strlen(src) + 1;
-        }
-        MultiByteToWideChar(CP_ACP, 0, src, -1, dst, len - 1);
-        dst[len - 1] = 0;
-    }
-}
-
-// FUNCTION: RALLYTROPHY 0x4b76c0
-void FUN_004b76c0(char* dst, const WCHAR* src, int len)
-{
-    if (dst && src) {
-        if (len == -1) {
-            len = wcslen(src) + 1;
-        }
-        WideCharToMultiByte(CP_ACP, 0, src, -1, dst, len - 1, NULL, NULL);
-        dst[len - 1] = 0;
-    }
-}
-
-// FUNCTION: RALLYTROPHY 0x4b7710
-void FUN_004b7710(WCHAR* dst, const char* src, int len)
-{
-    if (dst && src) {
-        FUN_004b7670(dst, src, len);
-    }
-}
-
-// FUNCTION: RALLYTROPHY 0x4b7730
-void FUN_004b7730(char* dst, const WCHAR* src, int len)
-{
-    if (dst && src) {
-        FUN_004b76c0(dst, src, len);
-    }
-}
-
-// FUNCTION: RALLYTROPHY 0x4b7750
-HRESULT FUN_004b7750(HKEY key, const char* name, const char* value)
-{
-    if (RegSetValueExA(key, name, 0, REG_SZ, (const BYTE*)value, strlen(value) + 1)) {
-        return E_FAIL;
-    }
-    return S_OK;
-}
+// 2026-12-14 (TU boundary map): the string/registry helpers from 0x4b7670 on moved to unk_4b7670.cpp; the original has a ctype<wchar_t>::id
+// initialiser pair at 0x4b7640/0x4b7660 between Timer::GetCycles 0x4b7620 and 0x4b7670, so they are two TUs.

@@ -16,3 +16,7 @@ TU-count check (iteration 170): the compiler emits exactly one `ctype<wchar_t>::
 25-byte function followed by a 12-byte one) per TU that includes <locale>/<string> streams. Two pairs in a candidate
 range mean two TUs, whatever adjacency or shared literals suggest (unk_441370 + unk_445e80: pairs at 0x445e50/0x445e70
 and 0x44b900/0x44b920, so two TUs). A wrong merge shows up as a missing `_$E` function in match.py.
+
+- `boundary_map.py [--all]`: finds every ctype<wchar_t>::id guard/atexit pair in orig/RallyTrophy.exe (157 in .text), cuts the
+  marker addresses of src/ into TU segments (a segment ends with its pair), and lists (a) files spanning 2+ segments (split
+  candidates), (b) segments holding 2+ files (weak merge candidates), and the merged files with several segments.

@@ -3082,3 +3082,27 @@ All six stayed where they were; what is left in each is now pinned down:
 - unk_441370 + unk_445e80 are TWO TUs: the 12 "shared objects" are pooled string literals, and the range holds two
   ctype<wchar_t>::id initialiser pairs (one per TU). New check in tools/tu/README.md. The weaker pairs
   (unk_4243b0/unk_458700, unk_411170/unk_4303e0) are module-to-module globals, not TUs.
+
+## Iteration 171 (2026-12-14): what the SnowFall reactor counts
+
+- Measured with SnowFall::SnowFall 0x474c50 as the probe, adding items to include/sound.h (reached via rallytrophy.h):
+  any new class/struct DEFINITION flips it (even an empty `struct ZZ {}`; two flip it like one); forward declarations
+  do not; removing 1-4 prototypes or moving a struct out does not rebalance it; a template definition alone does not,
+  but a new instantiation or a member function with pointer parameters reached from the header does; a hook member
+  added to an existing class flips it. So the reactor tracks type/instantiation definitions, not prototype counts.
+- Consequence for sound_dtor.cpp: its out-of-line `_Destroy` needs a third inline level (~T_56b0b0 -> ~DeviceList ->
+  ~vector -> _Destroy) that must be a class: any such definition visible in sound.h flips SnowFall. T_56b0b0 deriving
+  from std::vector<DeviceInfo> keeps SnowFall but inlines _Destroy (502 vs 524). The twin stays for now; the remaining
+  route is fixing SnowFall's own sensitivity in unk_474c50.cpp.
+- TU boundary map (tools/tu/boundary_map.py): 157 ctype<wchar_t>::id guard/atexit pairs in .text (25-byte guard on
+  the shared guard byte 0x5826d5 + 12-byte atexit at +0x20), one per TU that includes the stream/locale headers, at the
+  END of that TU's code. Many pairs have no marker in our src (e.g. 0x403160, 0x40c4f0), so a merge across them is
+  invisible to match.py. Splits done (byte-neutral): unk_4b5140 | unk_4b5360 (pair 0x4b5320), unk_4b7390 |
+  unk_4b7670 (pair 0x4b7640).
+- CONTRADICTION to resolve next: merged files whose range contains pairs (i.e. several original TUs): unk_404ba0 (4:
+  0x403160, 0x4031f0, 0x403c60, 0x404c40), config (2: 0x4053b0, 0x409640), unk_409690 (3), unk_40c280 (3, all in its
+  head 0x40c280..0x40c790; the Stage body 0x40c790..0x4110c0 is pair-free and shares a segment with unk_411170,
+  unk_4137c0, unk_414330, unk_414750), input (2), winmain (2: 0x4a19b0, 0x4a4a80), unk_4ba440 (4), unk_4aa430 (1:
+  0x4aac20), unk_419f00 (1: 0x41b7c0). Interleave can come from COMDAT (inline/template) functions the linker places
+  anywhere, so interleave of such functions is not TU evidence; the pair map is stronger. Each case needs: which
+  functions are COMDAT-able (inline members, templates, compiler-generated), then split at the pairs.
