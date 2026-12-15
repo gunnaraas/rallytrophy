@@ -313,6 +313,7 @@ int MenuManager::Frame()
     return r;
 }
 
+// 2026-12-14 (iteration 190, relocset): the config path was the raw address (const char*)0x4f8efc; it is the pooled string literal "data/menu/optionsmenu.ini" (the original relocates there).
 // FUNCTION: RALLYTROPHY 0x43d1b0
 // Config-driven creation of the six top-level menu hit rectangles.
 void MenuManager::BuildRects()
@@ -320,7 +321,7 @@ void MenuManager::BuildRects()
     Config config;
     UIRect* rect;
     config.Define(DAT_004f8da0, 12);
-    M4_String path((const char*)0x4f8efc);
+    M4_String path("data/menu/optionsmenu.ini");
     config.Load(path.c_str(), true, false, 0);
     M4_ADD("RaceText_UpperLeft", "RaceText_LowerRight");
     M4_ADD("GraphicsText_UpperLeft", "GraphicsText_LowerRight");

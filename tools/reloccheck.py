@@ -90,9 +90,9 @@ def load(sources):
     return out
 
 
-def main(argv):
-    quiet = "--quiet" in argv
-    chosen = {os.path.relpath(os.path.abspath(a), ROOT) for a in argv if a != "--quiet"}
+def survey():
+    """Pair and resolve every relocation. Returns a dict: pe, exe_relocs, funcs, markers, import_name, redirected,
+    sites, unchecked, code_keys, expected (consistency key -> learned original base address). Also used by relocset.py."""
     pe = PE(TARGET_EXE)
     exe_relocs = relocations(pe)
     funcs = load(sorted(glob.glob(os.path.join(ROOT, "src", "**", "*.c*"), recursive=True)))
@@ -195,7 +195,6 @@ def main(argv):
                 sites.append((file, name, address, ooff, "<none>", 0, struct.unpack_from("<I", code, off)[0],
                               u32(address + ooff), "unrelocated", None, nonmatching))
 
-    # Learn symbol -> base address (original minus addend) from the unresolved sites.
     bases = defaultdict(Counter)
     for s in sites:
         if s[8] == "consistency":
@@ -205,6 +204,15 @@ def main(argv):
         (top, n), *rest = counter.most_common()
         if not rest or rest[0][1] < n:
             expected[key] = top
+    return dict(pe=pe, exe_relocs=exe_relocs, funcs=funcs, markers=markers, import_name=import_name,
+                redirected=redirected, entries=entries, sites=sites, unchecked=unchecked, code_keys=code_keys, expected=expected)
+
+
+def main(argv):
+    quiet = "--quiet" in argv
+    chosen = {os.path.relpath(os.path.abspath(a), ROOT) for a in argv if a != "--quiet"}
+    S = survey()
+    funcs, sites, unchecked, code_keys, expected = S["funcs"], S["sites"], S["unchecked"], S["code_keys"], S["expected"]
     owners = defaultdict(set)  # address -> data symbols whose majority lands there
     for key, top in expected.items():
         if key not in code_keys:

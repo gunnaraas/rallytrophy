@@ -24,6 +24,11 @@ They expect locally supplied game files and toolchain components; see
   shared constants or folded vtables) are suspects, the rest definite. Exit 1 if a MATCH function has a
   definite finding. NONMATCHING functions pair fields through runs of equal bytes; the rest are skipped.
   Commutative swaps (`fld a; fmul b` vs `fld b; fmul a`) show up too: same result, other operand order.
+- [`relocset.py`](relocset.py): the order-insensitive companion for NONMATCHING code, where `reloccheck.py`
+  skips unpaired fields. Compares the multiset of resolved relocation targets of a function with the
+  original's (strings and floats by content, calls and globals by address, imports by API) and prints what
+  only the build or only the original references. `relocset.py [--quiet] [--all] [FILE...]`; a wrong string,
+  constant, global or callee shows as one ours-only plus one original-only line.
 - [`scratch_asm.py`](scratch_asm.py): extract and inspect target instruction
   bytes while analyzing a function.
 - [`try_variants.py`](try_variants.py): compile alternative source forms for

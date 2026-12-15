@@ -3522,3 +3522,25 @@ reloccheck NONMATCHING findings of 9 files (36) classified; 3 real errors fixed,
   extern declarations of DAT_004e13cc / DAT_004e13fc are dropped (both files as before). Open type question: the
   StageAnimator slot at +4 is written as int -1 by the base ctor and as int by WaterAnimator, but as a float clock time
   by TexScroller; whichever type it gets, one pun remains (today: float, punned in the ctor and WaterAnimator).
+
+## Iteration 190 (relocset) - 2026-12-14
+
+New tools/relocset.py: order-insensitive relocation-target multiset per function (built vs original), the NONMATCHING counterpart of reloccheck.py (which skips the 997 unpaired fields there). reloccheck.py's survey is now a function (`survey()`) both tools share; its output is unchanged (105 findings, 0 definite). Seeded check: putting water.ini back into StageScene::LoadEffect makes relocset print the pair `ours only 'data/global/effects/water.ini'` / `original only 0x4f5140 'data/global/effects/lake.ini'`.
+Rules: strings/floats compared by bytes against an unclaimed original target; symbols with no learned address absorb one original-only leftover; targets inside the function and jump-table slots are dropped on both sides; the `__except_list` fs:[0] operand is dropped. Caveat: a data symbol used only by NONMATCHING functions gets its address from its own (shifted) pairing, so it can be learned wrong (g_shadowVertexBase/Count below).
+Before: `--all` 2 MATCH + 7 NONMATCHING functions differ (of 61 NONMATCHING, 7). After the one source fix: 1 MATCH (the asm-kept import thunk, no reloc in `_emit` bytes) + the same 7.
+
+| Function | Difference | Verdict |
+|---|---|---|
+| MenuManager::BuildRects 0x43d1b0 (MATCH) | built had the raw pointer `(const char*)0x4f8efc` (no relocation), original relocates to the string | real: now the literal "data/menu/optionsmenu.ini"; still MATCH |
+| FUN_004a4b06 0x4a4b06 (MATCH) | original jump through the import slot 0x4e100c, our `_emit` bytes have no relocation | expected (asm-kept linker thunk) |
+| ColBody::Collide 0x41ca70 | original has 3 CPMask::Mask call sites, ours 2 | expected: VertMask inline expansion merged (documented mask-loop tail merge) |
+| Screen1378::Slot3 0x43b1d0 | original one more FUN_00405380 call and one more DAT_0056b0ac reload | expected: case-arm tails merged by VC6 (iteration 117/136 notes); same string ids |
+| CarObject ctor 0x45e480 | original calls 0x403ba0 (std::string append(s, n)) once more; ours-only ShadowObject ctor is a name collision of two classes called ShadowObject (the TU-local one is 0x4ba5a0) | expected inline-expansion difference (+ tool artifact of the shared symbol name) |
+| ParallelShadow::Prepare / ProjectMeshes | g_shadowVertexBase/Count resolve to 0x5096cc in the learned map, original 0x5096c0 | artifact (iteration 188): names and addresses in the source are right |
+| AIDriver::FUN_0049c130 | ours loads DAT_004e134c (0.0) twice, original shares the zero in st(0) | expected (documented in the function's notes) |
+| FUN_004abf30 | ours calls `_Eos` twice, original inlines it | expected (documented inline-site hunt, iterations 85/123) |
+
+No wrong string, constant, global or callee is left in the 61 NONMATCHING functions.
+- Merge review (iteration 190): accepted. No raw absolute-address casts are left in src (grep for `*)0x4xxxxx/0x5xxxxx`:
+  0 hits). relocset.py joins the per-iteration checks (`python3 -I tools/relocset.py --quiet`: 7 of 61 NONMATCHING
+  functions differ, all explained above).
