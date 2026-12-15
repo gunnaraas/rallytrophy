@@ -599,7 +599,7 @@ Stage::Stage(int a, int b, int c, int d)
         void* p = mf2.v48[obj];
         if (_stricmp(NameOf(p), "sky") == 0) {
             obj++;
-            obj18 = (SVirtual*)p;
+            obj18 = (SceneNode*)p;
             ((SceneNode*)p)->id = 0;
         } else {
             if (_stricmp(NameOf(p), "sun") == 0) {
@@ -764,7 +764,7 @@ Stage::Stage(int a, int b, int c, int d)
     *(ScenePoint*)&vec17c = *(ScenePoint*)&vec170 - *(ScenePoint*)&vec164;
     int cells = unk198 * unk194;
     {
-        cells19c = (StageLoader*)new StCell[cells];
+        cells19c = new StCell[cells];
     }
     {
         ScenePoint c(*(ScenePoint*)&vec164);
@@ -773,7 +773,7 @@ Stage::Stage(int a, int b, int c, int d)
         for (int r = 0; r < unk198; r++) {
             float x = c.x;
             for (int cc = 0; cc < unk194; cc++) {
-                StCell* cell = &((StCell*)cells19c)[r * unk194 + cc];
+                StCell* cell = &cells19c[r * unk194 + cc];
                 cell->x = x;
                 cell->y = 0.0f;
                 cell->z = z;
@@ -863,8 +863,8 @@ Stage::Stage(int a, int b, int c, int d)
     RestoreSceneControlWord(fpcw);
     DEBUG_LOG("init environment");
     RAW->SetTextures((const std::string*)&texDir);
-    StAiPath* path = new StAiPath;
-    aiPath = (SAiPath*)path;
+    AiPath* path = new AiPath;
+    aiPath = path;
     if (d != 0) {
         StPathFull ai(root);
         ai += "data/stage";
@@ -1659,10 +1659,10 @@ void SceneSetup::FUN_004137c0(const FlareString& dir)
             throw std::logic_error(*(std::string*)&MissingText2(msg, pp));
         }
         Sky* sky = new Sky;
-        st.sky = (SSky*)sky;
-        ATP(sky, int, 0xf60) = Bits(st.vec1c.x);
-        ATP(sky, int, 0xf64) = Bits(st.vec1c.y);
-        ATP(sky, int, 0xf68) = Bits(st.vec1c.z);
+        st.sky = sky;
+        Bits(sky->direction.x) = Bits(st.vec1c.x);
+        Bits(sky->direction.y) = Bits(st.vec1c.y);
+        Bits(sky->direction.z) = Bits(st.vec1c.z);
         int rings = config.GetInt("NumberOfRings");
         path.Assign("data/global/flares/");
         FlareString layer(*(TmpString*)&path);
@@ -1683,15 +1683,15 @@ void SceneSetup::FUN_004137c0(const FlareString& dir)
             const ConfigVector3& l3 = config.GetVector3(locKey);
             ConfigVector3 loc = { l3.values[0], l3.values[1], l3.values[2] };
             const char* lp = layer.ptr; if (lp == 0) lp = NullStr::Get();
-            ((Sky*)st.sky)->AddLayer(lp, (TextureLoader*)&st.texCache, size.values[0], size.values[1], loc.values[0], loc.values[1], loc.values[2]);
+            st.sky->AddLayer(lp, (TextureLoader*)&st.texCache, size.values[0], size.values[1], loc.values[0], loc.values[1], loc.values[2]);
         }
     }
     if (Live(st.scene).weather != 0) switch (Live(st.scene).weather) {
     case 1:
-        st.obj6b0 = (SVirtual*)new RainEffect((TextureLoader*)&st.texCache, 0x400, 0x200);
+        st.obj6b0 = new RainEffect((TextureLoader*)&st.texCache, 0x400, 0x200);
         break;
     case 2:
-        st.obj6b0 = (SVirtual*)new SnowFall((TextureLoader*)&st.texCache, 0x1000);
+        st.obj6b0 = new SnowFall((TextureLoader*)&st.texCache, 0x1000);
         break;
     }
 #define loader ((TextureLoader*)&st.texCache)

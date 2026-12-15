@@ -227,7 +227,7 @@ struct BodyView {
 // The car body (Car+0x24, 0x284 bytes, ctor 0x41bab0).
 class BodyObject : public PolyObject {
 public:
-    BodyObject(ModelFilePart* part, int a, RawVec3* b, RawVec3* c); // 0x41bab0
+    BodyObject(ModelFilePart* part, float mass, RawVec3* b, RawVec3* c); // 0x41bab0
     BYTE data[0x280];
 };
 // The drive-light caster (Car+0x1f18, 0x178 bytes, ctor 0x4ba5a0): only the fields the constructor sets.
@@ -729,7 +729,7 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     if (row->noLod != row->unk7 && bodyLod) {
         obj1ff0 = new ModelObject(bodyLod);
     }
-    BodyObject* bo = new BodyObject(bodyPart, *(int*)&bodyParam, &bodyVecA, &bodyVecB);
+    BodyObject* bo = new BodyObject(bodyPart, bodyParam, &bodyVecA, &bodyVecB);
     body = bo;
     ((ObjectName*)((BYTE*)bo + 0x114))->Assign("Rigidbody of the car");
     {
@@ -787,13 +787,13 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
         wheel[i].unk2ec = k * 10.0f;
         wheel[i].car = (Car*)this;
         wheel[i].side = i;
-        *(int*)&wheel[i].unk278 = *(int*)&tireMass;
+        wheel[i].unk278 = tireMass;
         float frontC = ffFrictionNominalLoad;
         wheel[i].unk318 = 1.0f / frontC;
-        *(int*)&wheel[i].unk320 = *(int*)&ffFrictionOffset;
+        wheel[i].unk320 = ffFrictionOffset;
         float rearC = ffCenteringNominalLoad;
         wheel[i].unk31c = 1.0f / rearC;
-        *(int*)&wheel[i].unk324 = *(int*)&ffCenteringOffset;
+        wheel[i].unk324 = ffCenteringOffset;
     }
     tractionMask = 0;
     if (frontTraction) {
@@ -833,10 +833,12 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
     Set3f(&spring[1].rest, frontRest[level], frontSuspMin, frontSuspMax);
     Set3f(&spring[3].rest, rearRest[level], rearSuspMin, rearSuspMax);
     Set3f(&spring[2].rest, rearRest[level], rearSuspMin, rearSuspMax);
-    SetSpringDamp(&spring[0], CF(int, 0x11b0), CF(float, 0x11b4));
+    // Iteration 193: the bumper lengths are floats (GetFloat) but the original copies them to the damper mode by mov; a
+    // float mode (value or reference) costs +4..+110 differing bytes. The rate reads at 0x11b4/0x1278 stay raw (typed: +7).
+    SetSpringDamp(&spring[0], *(int*)&frontBumperLength, CF(float, 0x11b4));
     SetSpringDamp(&spring[1], *(int*)&frontBumperLength, frontBumperConst);
-    SetSpringDamp(&spring[3], CF(int, 0x1274), CF(float, 0x1278));
-    SetSpringDamp(&spring[2], CF(int, 0x1274), CF(float, 0x1278));
+    SetSpringDamp(&spring[3], *(int*)&rearBumperLength, CF(float, 0x1278));
+    SetSpringDamp(&spring[2], *(int*)&rearBumperLength, CF(float, 0x1278));
     char driverDir[22] = "data/drivers/driver1/";
     vec20c4.x = vec20c4.y = vec20c4.z = 0;
     vec20d0.x = vec20d0.y = vec20d0.z = 0;
@@ -926,6 +928,8 @@ CarObject::CarObject(CarTextureCache* a, int b, int c, int d, int e, int f, unsi
         skid[i].unk144 = skidWidth;
         skid[i].width = skidWidth * 0.5f;
     }
+    // Iteration 193: alphaA/alphaB are floats (LoadCarIni GetFloat); the original copies them into the material's f4c by
+    // plain mov through int locals. Float locals give fld/fstp copies (8622 -> 8759 differing bytes), so the bits are copied.
     int lampA = *(int*)&alphaA;
     int lampOpacity = *(int*)&alphaB;
     int lampB = *(int*)&alphaA;

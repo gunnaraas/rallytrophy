@@ -3590,3 +3590,20 @@ Search method: tools are fast (3 s per file compile), so hunk-level revert enume
   ffFrictionOffset, ffCenteringOffset, alphaA/B, bumper lengths) are read as `*(int*)&member` — their real type may be
   int or the copies whole-struct; BinkVideo's layout is reached by a `vid()` cast macro (a local pointer moved one jump):
   the layout belongs in BinkVideo itself. Wheel+0x108 (car dtor) needs include/unk_46c2c0.h (shared): left raw.
+
+## Iteration 193 (Car types) - 2026-12-15
+
+Question: are the mov-copied CarObject floats really int? No: LoadCarIni reads bodyParam (CarBody mass, 0x41bab0 takes float mass), tireMass, ffFrictionOffset/CenteringOffset, alphaA/B, frontBumperLength, rearBumperLength with config.GetFloat, and arithmetic uses fld (invTireMass = 1/tireMass, alpha * 256 through FloatToInt), so all stay float.
+- Fixed typed (constructor stays 8622 / 13661): wheel[i].unk278/320/324 = tireMass/ffFrictionOffset/ffCenteringOffset are plain float copies (VC6 emits the mov pair here, the pun was never needed); BodyObject(part, float mass, ..) takes bodyParam as float (the old +7 ftol came from the int parameter, not the float member). Local BodyObject declaration only; the 0x41bab0 ctor symbol is not emitted from this TU.
+- Kept pun, comment added: lampA/lampB/lampOpacity int copies of alphaA/alphaB (float locals: 8759, norm worse; direct alphaA stores likewise); SetSpringDamp mode int from frontBumperLength/rearBumperLength (float mode by value 8751, by reference 8732). Not a struct copy: the rate half of the same pair is fld/fstp.
+- CF() count 15 -> 12: the three damper int reads now typed (`*(int*)&frontBumperLength` etc.); the rate reads CF(float, 0x11b4/0x1278) stay raw: typing them alone gives 8629, the int reads alone are neutral. Bump/rebound pairs typed through frontBump[]/frontRebound[]/rearBump[]/rearRebound[]: 8634 (VC6 schedules them differently; SetSpringC with frontConst[] is fine, so not a typing issue of the arrays themselves; cause unknown). Wheel +0x108 in ~CarObject still needs unk_46c2c0.h.
+- Acceptance: match MATCH 2024 / NONMATCHING 61, reloccheck 0 definite (105), relocset 7. ~20 compiles.
+
+## Iteration 193 (Stage types) - 2026-12-15
+
+Stage member type conflicts of iterations 191/192 resolved with the real classes (include/stage.h, src/unk_40c790.cpp); all counts unchanged (Stage::Stage 4909, FillCells 1694, Build 12, LoadEffect 1245, SceneSetup 213, 42 functions MATCH exact otherwise):
+- obj18 is `SceneNode*` (the sky-model node; deleted through its virtual destructor), cells19c `StCell*` (forward-declared in stage.h; the cast to StageLoader* is gone), sky `Sky*` (the three direction stores at 0xf60..0xf68 are now `Bits(sky->direction.x/y/z)`; ATP on the sky is gone), obj6b0 `WeatherEffect*` (new RainEffect / new SnowFall assigned without cast), aiPath `AiPath*` (real class of unk_481390.h; `new AiPath` replaces StAiPath, whose declaration in unk_40c9b0.h is now unused). Forward declarations suffice: no new include, so the rallytrophy.h-level reactors are untouched.
+- Not changed: name stays StString. `struct StString : TmpString` (the base destructor does the Tidy, removing the `*(TmpString*)&st.name` cast) changes the EH states: Stage::Stage 4909 -> 6505 differing bytes. Reverted. The two `*(TmpString*)` casts (name, path) remain.
+- Stand-ins SSky and SAiPath are now unused in stage.h (kept as comment-carrying declarations); SVirtual still types objs28/38/134/144.
+- Merge review (iteration 193): both accepted. The stand-ins left unused (SSky, SAiPath in stage.h; StAiPath in
+  unk_40c9b0.h) are now comment lines naming their addresses and replacements.

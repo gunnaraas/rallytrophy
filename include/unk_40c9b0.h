@@ -88,5 +88,5 @@ struct StStageRaw {                    // Stage methods of other modules
     void LoadAnimals();                // 0x416f30
     void Finish();                     // 0x417430
 };
-struct StAiPath { StAiPath(); void Load(const char* path); };   // 0x49f910 / 0x49faf0
+// StAiPath (ctor 0x49f910, Load 0x49faf0) was the stand-in for AiPath (unk_481390.h); unused since iteration 193.
 #endif

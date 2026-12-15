@@ -17,12 +17,13 @@
 #include "unk_40c830.h"
 
 // Owned objects (only their destructors matter here).
+class SceneNode; class Sky; class WeatherEffect; class AiPath; struct StCell;   // real classes (2026-12-15, iteration 193)
 class SVirtual { public: virtual ~SVirtual(); };   // slot 0 = scalar deleting dtor
 class SBodyAttach { public: ~SBodyAttach(); };     // 0x41b990
 class SOwner40A7B0 { public: ~SOwner40A7B0(); };   // 0x40a7b0
 class SOwnedSet { public: ~SOwnedSet(); };         // 0x401c30
-class SSky { public: ~SSky(); };                   // 0x475a10
-class SAiPath { public: ~SAiPath(); };             // 0x49f9e0
+// SSky (dtor 0x475a10) was the stand-in for Sky; Stage::sky is a Sky* since iteration 193.
+// SAiPath (dtor 0x49f9e0) was the stand-in for AiPath; Stage::aiPath is an AiPath* since iteration 193.
 struct StSoundSrc { Sample* sample; BYTE b[0x6c]; ~StSoundSrc(); };            // 0x70 bytes, dtor 0x49b6e0
 struct StSound88 { BYTE b[0x70]; Sample* sample; BYTE c[0x14]; ~StSound88(); }; // 0x88 bytes, dtor 0x40f380
 struct StSign2c { BYTE b[0x2c]; ~StSign2c(); };                                 // 0x2c bytes, dtor 0x40b480
@@ -47,6 +48,7 @@ struct StQuery {
     int unk24, unk28;
 };
 
+// 2026-12-15 (iteration 193): obj18 SceneNode*, cells19c StCell*, sky Sky*, obj6b0 WeatherEffect* (Rain/Snow), aiPath AiPath* now use the real classes (forward-declared above; the stand-ins SVirtual/SSky/SAiPath stay for the other members). StString stays: a `struct StString : TmpString` (base dtor does the Tidy) raised Stage::Stage 4909 -> 6505 differing bytes.
 // std::string layout whose destructor is the out-of-line _Tidy(true) (0x402700).
 struct StString {
     StString(const std::allocator<char>& a = std::allocator<char>()) : alloc(a) { Tidy(false); }
@@ -151,7 +153,7 @@ public:
     int unk0;                               // 0x000: track number
     int stageCount;                         // 0x004: stage number
     StString name;                          // 0x008: track directory (std::string layout)
-    SVirtual* obj18;                        // 0x018
+    SceneNode* obj18;                       // 0x018
     StVec3 vec1c;                           // 0x01c
     StPtrVecOut<SVirtual> objs28;           // 0x028
     StPtrVecOut<SVirtual> objs38;           // 0x038
@@ -175,15 +177,15 @@ public:
     StVec3 vec188;                          // 0x188
     int unk194;                             // 0x194
     int unk198;                             // 0x198
-    StageLoader* cells19c;                  // 0x19c: grid cells (0xb0 bytes each)
+    StCell* cells19c;                     // 0x19c: grid cells (0xb0 bytes each)
     StageScene scene;                       // 0x1a0 (0x1a0 bytes; its destructor is inlined here)
     BYTE pad340[0x38c - 0x340];
     StVec2 vec2s[20];                       // 0x38c
     BYTE pad42c[0x65c - 0x42c];
     StE10 e10[4];                           // 0x65c
     int unk69c[4];                          // 0x69c
-    SSky* sky;                              // 0x6ac
-    SVirtual* obj6b0;                       // 0x6b0
+    Sky* sky;                               // 0x6ac
+    WeatherEffect* obj6b0;                       // 0x6b0
     Sprite sprite6b4;                       // 0x6b4
     Sprite sprite788;                       // 0x788
     int waterfallLoaded;                    // 0x85c: waterfall_1/2.tga loaded (StageScene::LoadEffect)
@@ -209,7 +211,7 @@ public:
     int unk130c;                            // 0x130c: splits per section
     StStart starts[7];                      // 0x1310
     int unk1364;                            // 0x1364: loading label
-    SAiPath* aiPath;                        // 0x1368
+    AiPath* aiPath;                           // 0x1368
     int unk136c;                            // 0x136c
     int unk1370;                            // 0x1370
     int unk1374;                            // 0x1374
