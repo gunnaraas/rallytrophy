@@ -47,6 +47,8 @@ struct SceneHandleVec {                    // first/last of a pointer vector who
 };
 #endif
 
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class SceneObj7c {                         // std::string at 0x7c: constructed and destroyed through the out-of-line _Tidy (0x402700)
 public:
     SceneObj7c(const std::allocator<char>& a = std::allocator<char>()) : alloc(a) { Tidy(false); }

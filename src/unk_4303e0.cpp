@@ -365,6 +365,8 @@ void Game::BuildFrontEnd()
 
 // std::string::assign(const char*) as the original expands it: _Grow inline with max_size() and _Tidy() as calls,
 // _Eos expanded. The view has the layout of std::string (allocator, _Ptr, _Len, _Res).
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct G4_Str {
     BYTE alloc[4];
     char* ptr;
@@ -2496,6 +2498,8 @@ extern unsigned char DAT_0057ba35, DAT_0057ba43, DAT_0057ba4d, DAT_0057ba4f;
 
 // std::string layout twin: the constructor stays out of line (_Tidy 0x402700, allocator byte read), the destructor
 // is expanded inline.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class G14_Str {
 public:
     G14_Str(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
@@ -2666,6 +2670,8 @@ struct G15_Point {
 };
 
 // A std::string whose _Tidy/_Grow/_Eos stay out of line: constructor from a literal, append and an expanded destructor.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct G15_Str {
     G15_Str(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
     {
@@ -2729,6 +2735,8 @@ struct G16_WarpPoint {
 
 // std::string as the original expands it here: out-of-line _Tidy (0x402700), _Grow (0x402980), _Eos (0x402960); the
 // destructor is _Tidy(true) inline.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class G16_String {
 public:
     G16_String(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)

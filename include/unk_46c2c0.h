@@ -15,6 +15,8 @@ class Wheel;
 // for unk_45e480.cpp's ObjectName (a real assign there inlines more and costs the NONMATCHING Car ctor ~200 bytes).
 // 2026-12-15 (iteration 207): the Wheel header's own names WheelNameString / WheelTyreSurface (they were NameString /
 // TyreSurface, renamed by a #define in unk_45e480.h; unk_4666a0.h and unk_465e90.h have different types of those names).
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct WheelNameString {
     bool Grow(unsigned int n, bool trim); // 0x402980
     void Assign(const char* s)

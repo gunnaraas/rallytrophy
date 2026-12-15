@@ -8,6 +8,8 @@
 #include "scene_object.h"
 
 // std::string (VC6 layout) whose _Grow stays out of line (0x402980).
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct DrawNameString {
     bool Grow(unsigned int n, bool trim); // 0x402980
     void Assign(const char* s)

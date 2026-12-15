@@ -1509,6 +1509,8 @@ extern int DAT_00501468;               // number of laps
 
 // std::string whose _Grow, _Eos and append(s, n) the original calls out of line
 // (0x402980, 0x402960, 0x403ba0) while it inlines the copy between them.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class LapString : public std::string {
 public:
     void AppendN(const char* s, size_t n);
@@ -2616,6 +2618,8 @@ int RaceMode::RallySummary(int unused)
 // A std::string (VC6 layout) whose _Tidy, _Grow, _Eos and append(s, n) the original calls out of line
 // (0x402700, 0x402980, 0x402960, 0x403ba0) while it inlines the destructor (_Tidy(true)). The members are
 // declared only: the calls stay external, like TextString::Tidy.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class LapText {
 public:
     LapText(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); }

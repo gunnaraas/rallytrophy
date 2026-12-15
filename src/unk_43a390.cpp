@@ -66,10 +66,14 @@ extern int DAT_004f8d2c[];             // by m_damage
 extern int DAT_004f8d34[];             // by m_cars
 extern const char* DAT_004f8d44[];     // by m_option4 (filled by the ctor, 0x43a3c0)
 // ": " (": ", 0x4f75c8) and " " (" ", 0x4f2e40) are pooled string literals in the original: written as the literals (iteration 188).
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class C4_LineCall {
 public:
     void Append(const char* text, unsigned int length); // std::string::append(const char*, size_t), target call 0x403ba0
 };
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class C4_LineLayout {
 public:
     bool Grow(unsigned int length, bool trim); // std::string::_Grow, target call 0x402980

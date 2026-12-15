@@ -50,6 +50,8 @@ char* CarCopy(char* dst, const char* src, size_t n); // 0x461a10 (std::char_trai
 
 // A std::string (same layout) whose pieces the original's constructor keeps out of line or expands inline
 // at fixed places: _Tidy 0x402700, _Grow 0x402980, _Eos 0x402960, append 0x403ba0, destructor 0x430720.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class CarString {
 public:
     CarString(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
@@ -2006,6 +2008,8 @@ void Car::LoadTiresIni(const char* path, unsigned int checksum)
 
 // The Sprite of unk_481390.h (0xd4 bytes, ctor 0x4a8580) as the texture loader fills it in.
 // The out-of-line std::string::assign(const char*, size_t) (0x404ba0).
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class SpriteName : public std::string {
 public:
     void AssignN(const char* text, unsigned int n); // 0x404ba0

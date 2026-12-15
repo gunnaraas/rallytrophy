@@ -1132,6 +1132,8 @@ inline void CameraName::Assign(const char* text)
 
 // A std::string (VC6 layout) whose _Tidy, _Grow and _Eos the original calls out of line
 // (0x402700, 0x402980, 0x402960) while assign/append are expanded inline.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class ReplayName {
 public:
     ReplayName(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); }

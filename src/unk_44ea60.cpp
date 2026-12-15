@@ -144,6 +144,8 @@ struct C_WarpPoint {
     float x, y;
 };
 
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct C_Str {
     BYTE alloc[4];
     char* ptr;
@@ -545,6 +547,8 @@ void SlotMenu::BuildRects()
 // operations are expanded to different depths (the inline budget runs out part way through the function), so
 // each site is pinned: out-of-line assign/append (0x404ba0/0x403ba0), expansions that call _Eos (0x402960) or set
 // the terminator inline.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct SMD_Str {
     int alloc;
     char* ptr;

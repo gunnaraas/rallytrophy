@@ -69,6 +69,8 @@ MenuScreenA48::~MenuScreenA48()
 }
 
 
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct NS_String {
     int alloc;
     char* ptr;

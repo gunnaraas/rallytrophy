@@ -41,6 +41,8 @@ extern char DAT_005070b0[];            // global empty text buffer
 
 // ---- Group TS-C: Setup ----
 // The temporary of `section + "text"` whose destructor the original calls out of line (_Tidy(true), 0x402700).
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct TC_Tmp {
     BYTE alloc[4];
     char* ptr;
@@ -53,6 +55,8 @@ TC_Tmp TC_Plus(const std::string* a, const char* b);   // 0x409130 (cdecl, hidde
 // A VC6 std::string seen through its layout (allocator, pointer, length, reserve). Setup's string operations are
 // expanded to different depths (the inline budget runs out part way through the function), so each site is pinned:
 // out-of-line assign/append (0x404ba0/0x403ba0), expansions that call _Eos (0x402960) or set the terminator inline.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct TC_Str {
     int alloc;
     char* ptr;
@@ -104,6 +108,8 @@ struct TC_Str {
 
 // A std::string constructed from a literal with the out-of-line _Tidy (0x402700) and assign(const char*, n)
 // (0x404ba0); its destructor is expanded inline.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct TC_Local {
     TC_Local(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
     {
@@ -160,6 +166,8 @@ struct TD_Record {
 // A VC6 std::string seen through its layout. LoadRallyData's string operations are expanded to different depths (the
 // inline budget runs out part way through the function), so each site is pinned: out-of-line assign/append
 // (0x404ba0/0x403ba0) or the expansions that end in _Eos (0x402960).
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct TD_Str {
     int alloc;
     char* ptr;
@@ -210,6 +218,8 @@ struct TD_Str {
 };
 // The "Stage<n>" section name: constructor with the out-of-line _Tidy (0x402700) and assign (0x404ba0), destructor
 // (_Tidy(true)) expanded inline.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct TD_Loc {
     TD_Loc(const char* s) : alloc(std::allocator<char>())
     {
@@ -251,6 +261,8 @@ void TSE_Xlen();                        // 0x4bd00b: throws length_error
 
 // A view of std::string whose assign(const char*) is expanded by hand (see C_Str in unk_445e80.cpp): _Grow stays an
 // out-of-line call (0x402980) and the terminator is written inline.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct TSE_Str {
     BYTE alloc[4];
     char* ptr;
@@ -281,12 +293,16 @@ struct TSE_Str {
 
 // std::string with its copy constructor (0x408a80) and destructor (0x430720) out of line: the by-value RallyInfo copy
 // expands only the first two string copies inline.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct TSE_Str16 {
     TSE_Str16(const TSE_Str16& other);   // 0x408a80
     ~TSE_Str16();                       // 0x430720
     BYTE data[16];
 };
 
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct TSE_StrCp {
     TSE_StrCp(const TSE_StrCp& o)
     {
@@ -424,6 +440,8 @@ public:
     TSG_Rect(TSG_Point topLeft, HudPoint bottomRight);   // 0x4390a0
     float f[5];
 };
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class TSG_String {
 public:
     TSG_String(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)

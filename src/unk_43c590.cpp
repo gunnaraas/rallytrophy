@@ -42,6 +42,8 @@ static float M3_titleY = 142.0f;   // 0x4e17c0
 
 // 2026-12-15 (iteration 203): M4_Rect is HudRectNew in include/hud_prims.h.
 
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class M4_String {
 public:
     M4_String(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); }

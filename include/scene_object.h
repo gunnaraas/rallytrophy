@@ -108,6 +108,8 @@ struct SceneSphere {
 };
 
 // VC6 string layout: keep construction cleanup out of line and destruction inline.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct SceneName {
     SceneName(const std::allocator<char>& a = std::allocator<char>()) : alloc(a) { Tidy(false); }
     SceneName(const SceneName& other) : alloc(other.alloc)

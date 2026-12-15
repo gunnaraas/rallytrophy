@@ -128,6 +128,8 @@ void Config::Close()
 // PE observation: extracts the quoted value from the current statement and throws on a missing opening or closing quote.
 // The original calls std::string::erase out of line here; inline expansion would use up the inline budget
 // that the second throw below needs. A layout-free twin whose member is bound to the real erase keeps it a call.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct ConfigStringErase {
     std::string& Erase(unsigned int pos, unsigned int count);
 };

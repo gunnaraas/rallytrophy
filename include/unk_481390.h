@@ -1096,6 +1096,8 @@ struct RaceCamera {
 // The VC6 std::string layout (allocator byte, pointer, length, reserve) whose
 // _Tidy (0x402700) the race-mode base constructor and destructor call out of
 // line; with a real std::string member VC6 expands _Tidy inline there.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class TextString {
 public:
     TextString(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); }
@@ -1579,6 +1581,8 @@ extern int DAT_004e2424[];             // lag limit (ms) per DAT_00501324 settin
 void ServiceCallback(int, int status, const char*, void* instance); // 0x483980 (gcd_authenticate_user callback; instance is the Player)
 
 // A std::string (VC6 layout) of the camera whose _Grow and _Eos the original calls out of line.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class CameraName {
 public:
     void Assign(const char* text);     // inline: _Grow(n, true), copy, _Eos(n)

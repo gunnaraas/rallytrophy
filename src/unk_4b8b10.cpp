@@ -248,6 +248,8 @@ void __cdecl StageConstruct(int* p, const int& v); // 0x403140
 
 static inline int BudgetId(int x) { return x; }   // discarded call: burns one inline expansion (see SetDeformSource)
 
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct DefStr {                            // std::string(const char*) as the original expands it: Tidy(false); assign(s, strlen(s))
     std::allocator<char> alloc;
     char* ptr;

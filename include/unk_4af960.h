@@ -20,10 +20,14 @@ public:
     Texture* Load(const char*, int); // 0x4aef30
     Texture* LoadSpecial(const char*, int); // 0x4af030
 };
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class BmfPath : public std::string {
 public:
     void Prefix(unsigned int pos, const std::string&, unsigned int start, unsigned int n); // 0x4b26f0
 };
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct BmfString : public ModelRecordString {
     BmfString() {}
     BmfString(const char* s) { AssignText(s, strlen(s)); }

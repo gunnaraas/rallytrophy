@@ -11,6 +11,8 @@ extern int DAT_00501428; // render quality, 2 = high
 extern float DAT_004e1b9c;
 
 // std::string layout with _Grow(n, true) expanded inline, as the original constructor has it.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct SkStr {
     std::allocator<char> alloc;
     char* ptr;

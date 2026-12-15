@@ -5000,3 +5000,34 @@ analysis/leads/string_standins_222.md.
   to the recipe (comment-only sweep). Recurring blockers seen from three sides this round: Vec3 vs ScenePoint (copy
   ctor copies floats vs dwords) and RawMatrix vs SceneTransform — one class each in the original; worth a focused round.
   TSG_Font (unk_441370.cpp) is a thin TextRenderer subclass for the wrap fields until they move onto TextRenderer.
+
+## Iteration 223 (Vec3 and ScenePoint) (2026-12-15)
+
+- Evidence: one class. Vec3 (unk_481390.h) and ScenePoint (scene_object.h) are both 12-byte x / y / z with the same ctor,
+  copy-ctor text and empty dtor; the out-of-line operators 0x419f00 / 0x414330 / 0x40b0c0 are defined on ScenePoint
+  and called by Vec3 users (phantoms.py: Vec3's declarations of them are phantoms); 0x4203b0 / 0x4203e0 / 0x420430
+  are Vec3's. EH cannot separate them (every empty-dtor funclet jumps to the one folded `ret`).
+- Probe `typedef Vec3 ScenePoint;` (include/vec3.h: old Vec3 + ScenePoint's user-written operator= + operator[]): full
+  run 1964 MATCH, 4 COMPILE FAILED (duplicate Vec3/ScenePoint overload bridges; fine once they are in `#if 0`), and
+  apart from them only six tie functions DIFF: FUN_004a2440, LoadConfig 0x411600, LoadSlot 0x44d6a0, SnowFall
+  0x474c50, ModelObject::CheckTriangles 0x4a7920, Car::SunFactor 0x45dac0. Every other function is byte-identical.
+- operator=: an implicit operator= breaks ModelObject 0x4a6dc0 / 0x4a6ac0 / 0x4a75a0, so the original class has
+  ScenePoint's field-wise operator=; Vec3 users are indifferent to it.
+- Residues (file-top typedef scans): the four reactors share the shifts {14, 15, 18, 22, 24, 43, 48, 50}; SunFactor and
+  CheckTriangles are exact at none of the shifts that keep SnowFall and LoadConfig exact, so a header-only residue
+  cannot settle all six. Not landed; plan, tables and probe in analysis/leads/vec3_scenepoint_223.md
+  (+ vec3_scenepoint_223.patch.probe). No source file changed this round.
+- ~200 single-file compiles (mostly scripted residue scans, over budget), 2 full runs (probe, baseline refresh).
+
+## Iteration 223 (string stand-ins tagged) (2026-12-15)
+
+Comment-only sweep: 97 std::string stand-in classes/structs (rows of analysis/phantom-findings.txt with a real
+`basic_string::` target, plus `/alternatename` pragmas naming basic_string symbols) got a two-line
+`// 2026-12-15 (iteration 223): fakematch: std::string stand-in ...` tag directly above the definition (54 files, none
+inside `#if 0`). The tag points at analysis/leads/string_standins_222.md. Verified: the files minus `//` lines are
+byte-identical to the pre-sweep sources.
+- Merge review (iteration 223): Vec3/ScenePoint: evidence says one class; `typedef Vec3 ScenePoint` is byte-identical
+  everywhere except six symbol-count-tie functions (the four reactors plus two new ones: Car::SunFactor 0x45dac0 and
+  ModelObject::CheckTriangles 0x4a7920). Plan and probe patch: analysis/leads/vec3_scenepoint_223.md(.patch.probe) —
+  next: a header shift for the four reactors from real Vec3 declarations, then per-file fixes for the two new ones.
+  97 std::string stand-in classes tagged fakematch (comment-only, verified at merge).

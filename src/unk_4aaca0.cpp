@@ -174,6 +174,8 @@ extern unsigned int* __fastcall FUN_004ab910(ImgW5* img, int unused);
 extern void* __cdecl PoolAlloc(unsigned int bytes); // 0x4c1276 (operator new)
 extern void __cdecl PoolFree(void* p);              // 0x4bd000 (operator delete)
 
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct AStr {
     std::allocator<char> alloc; char* ptr; unsigned int len; unsigned int res;
     void Assign(const char* s, unsigned int n);
@@ -181,6 +183,8 @@ struct AStr {
     ~AStr() {}
 };
 #pragma comment(linker, "/alternatename:?Assign@AStr@@QAEXPBDI@Z=?assign@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@PBDI@Z")
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct CStr {
     std::allocator<char> alloc; char* ptr; unsigned int len; unsigned int res;
     bool Grow(unsigned int n, bool trim);

@@ -81,6 +81,8 @@ public:
     H2c_UIRect*& Get(int index);       // 0x4242f0
 };
 // A std::string (same layout) whose assign(const char*, n) (0x404ba0) stays out of line, as in the original.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class H2c_String {
 public:
     H2c_String(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)

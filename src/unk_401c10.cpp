@@ -16,6 +16,8 @@ bool FileExists(const char* name); /* file exists */
 
 // Error-message string of MeshSetLoader::Load: constructed with _Tidy (0x402700) as a call and assign(s, n)
 // expanded (_Grow 0x402980 as a call, _Eos inline); appends expanded the same way with _Xlen (0x4bd00b).
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct MsgStr {
     MsgStr(const std::allocator<char>& a = std::allocator<char>()) : alloc(a)
     {
@@ -54,6 +56,8 @@ struct MsgStr {
 struct MsgError : std::exception {                   // std::logic_error layout: exception("") + the string copy
     MsgError(const MsgStr& s) : std::exception(""), str(s) {}
     virtual ~MsgError();
+    // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+    // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
     struct Copy {
         Copy(const MsgStr& x) : alloc(x.alloc) { Tidy(false); Assign(x, 0, std::string::npos); }
         ~Copy();

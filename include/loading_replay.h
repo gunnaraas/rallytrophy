@@ -28,6 +28,8 @@ public:
 // The path string as the original builds it (VC6 std::string layout): the constructor calls the out-of-line
 // _Tidy (0x402700) and the destructor is _Tidy(true) expanded inline. Each append/assign site is pinned either
 // out of line (0x403ba0) or expanded around _Grow (0x402980) and _Eos (0x402960), as the target has them.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class PathText {
 public:
     PathText(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); }

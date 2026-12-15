@@ -18,6 +18,8 @@
 extern int DAT_0057b95c;
 struct BmfFileName { void* stream; std::string name; };
 static __forceinline const std::string& Name(File* f) { return ((BmfFileName*)f)->name; }
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct BStr {
     std::allocator<char> alloc; char* ptr; unsigned int len; unsigned int res;
     void Tidy(bool b);
@@ -35,6 +37,8 @@ struct BStr {
 #pragma comment(linker, "/alternatename:?Grow@BStr@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
 static inline int Bal(int a) { return a; }
 struct MatStr : std::string { void AssignStd(const char* s) { assign(s); } };
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct InsStr : std::string {
     bool Grow(unsigned int n, bool trim);
     void Eos(unsigned int n);
@@ -48,6 +52,8 @@ static __forceinline void Set4(float* d, float x, float y, float z, float w) { d
 
 // std::string built from a C string in one class: _Tidy (0x402700) and assign(s, n) (0x404ba0) as calls, the
 // object's cleanup state set after the assign returns.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct BmfDirString {
     BmfDirString(const char* s, const std::allocator<char>& a = std::allocator<char>()) : alloc(a)
     {
@@ -93,6 +99,8 @@ template<int N> struct TmpN { TmpN() {} ~TmpN() {} unsigned int r[N]; };
 // 2026-12-14 (iteration 175): the batch readers' string temp. Same std::string-from-literal construction as BStr, but with
 // _Eos expanded inline: measured, a single BStr (either form) breaks ReadBatchSmall (Eos out of line: 961 vs 963 bytes) or
 // ReadMesh (Eos inline: 1330 vs 1328), so the two contexts keep their own expansion (the inline-depth budget differs).
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct BatchStr {
     std::allocator<char> alloc; char* ptr; unsigned int len; unsigned int res;
     void Tidy(bool b);
@@ -107,6 +115,8 @@ struct BatchStr {
 #pragma comment(linker, "/alternatename:?Tidy@BatchStr@@QAEX_N@Z=?_Tidy@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEX_N@Z")
 #pragma comment(linker, "/alternatename:?Grow@BatchStr@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
 
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct PStr {
     std::allocator<char> alloc; char* ptr; unsigned int len; unsigned int res;
     void AssignCall(const char* s, unsigned int n);

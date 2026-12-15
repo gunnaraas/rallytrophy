@@ -141,6 +141,8 @@ struct AnimStageView {
 #define REC(i) ((float*)((int)SV->recs.first + (i) * 0x24))
 
 // Path strings of PropStage::Load: assign (0x4024f0) and append (0x403ba0) out of line, destructor 0x430720.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct PropPath {
     PropPath(const std::string& x) : alloc(*(const std::allocator<char>*)&x) { Tidy(false); Assign(x, 0, std::string::npos); }
     ~PropPath() { ((std::string*)this)->~basic_string(); }

@@ -43,6 +43,8 @@ struct Pair {                          // 0x424300: copy two dwords
 
 // std::string layouts: StrT keeps its constructor out of line (_Tidy, 0x402700); InlStr builds in place. Both expand
 // the destructor inline (reference-count byte in front of the buffer).
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class StrT {
 public:
     StrT(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); }
@@ -84,6 +86,8 @@ public:
 };
 
 // Inline constructor, out-of-line destructor (_Tidy(true), 0x402700).
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class OutStr {
 public:
     OutStr(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { ptr = 0; len = 0; res = 0; }
@@ -95,6 +99,8 @@ public:
     unsigned int res;
 };
 // Out-of-line constructor and destructor (the plain std::string layout).
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class FullStr {
 public:
     FullStr(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); }

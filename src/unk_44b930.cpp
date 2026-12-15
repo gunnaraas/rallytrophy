@@ -67,6 +67,8 @@ typedef char AssertReplayMenuGameStore[offsetof(MenuGame, replayStore) == 0x2dd0
 // expanded to different depths (the inline budget runs out part way through the function), so each site is pinned:
 // out-of-line assign/append (0x404ba0/0x403ba0) and the expansions that end in _Eos (0x402960) or set the terminator
 // inline.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct FA3_Str {
     int alloc;
     char* ptr;

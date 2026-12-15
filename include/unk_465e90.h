@@ -42,6 +42,8 @@ typedef char TyreSurface_size_check[sizeof(TyreSurface) == 0x40 ? 1 : -1];
 // the constructor calls the out-of-line _Tidy (0x402700), assignment from a C string is expanded
 // inline around the out-of-line _Grow (0x402980) / _Eos (0x402960), append (0x403ba0) is out of
 // line, and the destructor is expanded inline.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class PathString {
 public:
     PathString(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); }

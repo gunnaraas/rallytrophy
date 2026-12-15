@@ -22,6 +22,8 @@ struct S414List {
     void RemoveNode(S414Node* n); // 0x4144e0
 };
 #include <string>
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct StMsg {
     StMsg(const std::allocator<char>& a = std::allocator<char>()) : alloc(a) { ptr = 0; len = 0; res = 0; }
     // basic_string(first, last): the iterator-range constructor (assign(first, last) = replace(begin(), end(), ...))

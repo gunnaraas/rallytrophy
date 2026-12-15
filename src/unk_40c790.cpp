@@ -115,6 +115,8 @@ struct StNetInfo { BYTE pad[0x28]; int raceIndex; int stage; };   // DAT_0050145
 // Path strings of this constructor. Early sites keep assign/append out of line and the destructor is the
 // out-of-line string destructor (0x430720); the collision-model path (a later site) has its constructor's _Tidy
 // and its appends expanded, with _Xlen (0x4bd00b) and _Grow (0x402980) as calls.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct StPath {
     StPath(const std::allocator<char>& a = std::allocator<char>()) : alloc(a) { Tidy(false); }
     StPath(const StString& x) : alloc(x.alloc) { Tidy(false); Assign(x, 0, std::string::npos); }
@@ -131,6 +133,8 @@ struct StPath {
     unsigned int res;
 };
 static inline int Bal(int a) { return a; }
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct StPathLate {
     StPathLate(const StString& x) : alloc(x.alloc) { ptr = 0; len = 0; res = 0; Assign(x, 0, std::string::npos); }
     ~StPathLate();                                                      // 0x430720
@@ -161,6 +165,8 @@ void __cdecl StageLog(const char* fmt, ...);                 // 0x402c90: the re
 // module's range-replace helper (0x414550) and the out-of-line string destructor (0x430720). Caller arguments still
 // need semantic confirmation: the PE pushes a format literal and object field where the helper expects a source range.
 // std::logic_error as VC6 lays it out: exception("") out of line, the message copied with assign(x, 0, npos).
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct StErrStr {
     StErrStr(const StMsg& x) : alloc(x.alloc) { ptr = 0; len = 0; res = 0; Assign(x, 0, std::string::npos); }
     ~StErrStr();                                                        // 0x430720
@@ -180,6 +186,8 @@ public:
 // The AI-path string is the fully expanded flavour: the copy constructor's assign(x, 0, npos) and the appends'
 // _Grow are inline, with erase (0x408de0), _Tidy (0x402700), _Grow (0x402980), _Xlen (0x4bd00b), _Eos (0x402960)
 // and _Copy (0x402ab0) as calls, like VC6's <xstring> bodies.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct StPathFull {
     StPathFull(const StString& x) : alloc(x.alloc)
     {

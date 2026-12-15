@@ -52,6 +52,8 @@ public:
 // 2026-12-15 (iteration 203): A4_WarpPoint is WarpPoint in include/hud_prims.h.
 // A view of std::string whose assign(const char*) is expanded by hand: the VC6 inline budget runs out part way through
 // Run, so the two sites differ (AssignB calls _Eos 0x402960, AssignC stores the length and terminator inline).
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct A4_Str {
     BYTE alloc[4];
     char* ptr;

@@ -45,6 +45,8 @@
 // };
 // std::string::assign(const char*) expanded by hand (VC6 spends a small inline budget per function): the first four
 // label assigns of Setup call _Eos (0x402960), the last three write the terminator inline.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct H4a_Str {
     BYTE alloc[4];
     char* ptr;
@@ -77,6 +79,8 @@ static float H4a_backY = 684.0f;       // 0x4e15d4
 
 
 // ---- from group draft H4b ----
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class H4b_String {
 public:
     H4b_String(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); }
@@ -187,6 +191,8 @@ extern int DAT_004f7550[];             // per-class row count table
 
 // A std::string through its layout (allocator, pointer, length, reserve): the original keeps _Tidy (0x402700), _Grow
 // (0x402980) and _Xlen (0x4bd00b) out of line and expands assign/append/the destructor inline.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct H4D_Str {
     H4D_Str(const std::allocator<char>& a = std::allocator<char>()) : alloc(a) { Tidy(false); }
     ~H4D_Str()

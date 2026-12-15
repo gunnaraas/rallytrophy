@@ -109,6 +109,8 @@ struct ModelUploadVertexUV {
     int words[11];
     ~ModelUploadVertexUV() {}
 };
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct ModelUploadCreateMessage {
     ModelUploadCreateMessage(const char* s, const std::allocator<char>& a = std::allocator<char>()) : alloc(a) { Tidy(false); Assign(s, strlen(s)); }
     ~ModelUploadCreateMessage() { ((std::string*)this)->~basic_string(); }

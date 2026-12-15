@@ -36,6 +36,8 @@ __declspec(dllimport) int __stdcall BinkSetVolume(void*, int);
 __declspec(dllimport) int __stdcall BinkGetSummary(void*, void*);
 }
 extern int DAT_00501448;   // volume setting (0..100 scaled)
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct CStr {
     std::allocator<char> alloc; char* ptr; unsigned int len; unsigned int res;
     bool Grow(unsigned int n, bool trim);
@@ -54,6 +56,8 @@ struct CStr {
 };
 #pragma comment(linker, "/alternatename:?Grow@CStr@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
 #pragma comment(linker, "/alternatename:?Eos@CStr@@QAEXI@Z=?_Eos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct ErrStr {
     std::allocator<char> alloc; char* ptr; unsigned int len; unsigned int res;
     void Assign(const CStr& x, unsigned int pos, unsigned int n);

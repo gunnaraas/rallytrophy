@@ -44,6 +44,8 @@ extern char DAT_00508440[];   // _itoa scratch buffer
 // The one path string of LoadSoundFiles, in the flavours the original has at each site: default ctor and the
 // first appends out of line, then appends expanded around _Grow (0x402980) / _Eos (0x402960) calls, and the
 // in-loop assign/append expanded with _Eos inline.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct SndPath {
     SndPath(const std::string& x) : alloc(*(const std::allocator<char>*)&x) { Tidy(false); Assign(x, 0, std::string::npos); }
     ~SndPath() { ((std::string*)this)->~basic_string(); }

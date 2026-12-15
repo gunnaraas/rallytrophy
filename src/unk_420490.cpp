@@ -277,6 +277,8 @@ static inline void SetItem(UiItem* it)
     it->f[9 - 2] = 2;
 }
 
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class StagePathText {
 public:
     StagePathText(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); }
@@ -875,6 +877,8 @@ public:
     C_Rect(C_Point topLeft, HudPoint bottomRight);   // 0x4390a0
     float f[5];
 };
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class C_String {
 public:
     C_String(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)

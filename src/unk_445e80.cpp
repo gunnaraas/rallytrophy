@@ -80,6 +80,8 @@ extern char DAT_005070b0[];            // global text buffer appended first to e
 
 // A view of std::string whose assign(const char*) is expanded by hand at two sites (VC6 spends a small inline budget
 // per function): AssignOut calls _Grow and _Eos (0x402960), AssignInline calls _Grow and writes the terminator inline.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct C_Str {
     BYTE alloc[4];
     char* ptr;
@@ -161,6 +163,8 @@ struct SME_WarpPoint {
 #define SMF_STR(off) (*(std::string*)((BYTE*)DAT_0056b0c8 + (off)))
 
 // A std::string whose constructor stays out of line (_Tidy, 0x402700) while its destructor is expanded inline.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct SMF_Str {
     SMF_Str(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); }
     ~SMF_Str()

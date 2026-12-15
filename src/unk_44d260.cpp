@@ -23,6 +23,8 @@ extern void (__stdcall *DAT_0059b2f8)(SYSTEMTIME*); // GetLocalTime
 // The path string as the original builds it: constructor calls the out-of-line _Tidy (0x402700), the destructor is
 // std::string::_Tidy(true) expanded inline (the first site in a function may call it instead), and assign/append
 // sites are pinned: out of line (0x404ba0/0x403ba0) or expanded around _Grow (0x402980) and _Eos (0x402960).
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class FB1_Path {
 public:
     FB1_Path(const std::allocator<char>& a = std::allocator<char>()) : alloc(a) { Tidy(false); }
@@ -80,6 +82,8 @@ extern int DAT_005013ec[];             // player ids of the loaded slot
 
 // The VC6 std::string layout with the original's inline-expansion choices: _Tidy, assign(const char*, n) (0x404ba0)
 // and append (0x403ba0) are separate functions.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class FB2_Path {
 public:
     FB2_Path(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); }
@@ -109,6 +113,8 @@ public:
 static inline int Bal(int a) { return a + 1; }  // discarded calls: inline-budget ballast (see LoadSlot)
 
 // Twin of FB2_Path used only by SaveGame::LoadSlot.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class FB2_LoadPath {
 public:
     FB2_LoadPath(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); }

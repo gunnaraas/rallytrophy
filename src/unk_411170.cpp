@@ -167,6 +167,8 @@ static __forceinline void Set4(float* d, float a, float b, float c, float e) { d
 #define CP2o(o, e) { r_ = (const int*)&(e); FLD(int, o) = r_[0]; FLD(int, (o) + 4) = r_[1]; }
 
 // Sound-name assigns of R0-T6: the original calls std::string::_Grow out of line but copies and terminates inline.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct SndStr {
     char al;
     char* p;
@@ -201,6 +203,8 @@ static __forceinline void AppS(std::string& d, const char* s)
 }
 
 // A copy of the stage name: the constructor zeroes the members inline and calls assign(x, 0, npos) out of line.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct NameStr {
     std::allocator<char> al;
     char* p;
@@ -217,6 +221,8 @@ struct NameStr {
 #pragma comment(linker, "/alternatename:?Assign@NameStr@@QAEXABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@II@Z=?assign@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@ABV12@II@Z")
 
 // assign(const char*) with _Grow expanded but _Eos left as a call (T7-T9Sound).
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct XS : std::string {
     void EosX(unsigned n);
     unsigned MaxSz() const;

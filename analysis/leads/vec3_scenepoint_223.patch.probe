@@ -1,0 +1,234 @@
+--- a/include/unk_481390.h
++++ b/include/unk_481390.h
+@@ -348,6 +348,9 @@
+     class AiPath* aiPath;              // 0x1368
+ };
+ 
++// 2026-12-15 (iteration 223): Vec3 is in include/vec3.h (one class with ScenePoint, which is a typedef of it). Old text:
++#include "vec3.h"
++#if 0
+ // A 3D vector with an (empty) destructor, which gives its users an EH frame.
+ class Vec3 {
+ public:
+@@ -381,6 +384,7 @@
+     }
+     float x, y, z;
+ };
++#endif
+ 
+ class AiNode;
+ class AiSegment;
+--- a/include/scene_object.h
++++ b/include/scene_object.h
+@@ -1,6 +1,10 @@
+ #ifndef SCENE_OBJECT_H
+ #define SCENE_OBJECT_H
+ 
++// 2026-12-15 (iteration 223): ScenePoint and Vec3 are one class (include/vec3.h); the struct below is the old text.
++#include "vec3.h"
++typedef Vec3 ScenePoint;
++#if 0
+ struct ScenePoint {
+     ScenePoint() {}
+     ScenePoint(float x_, float y_, float z_) { x = x_; y = y_; z = z_; }
+@@ -34,6 +38,7 @@
+     float& operator[](int axis) { return (&x)[axis]; } // 2026-12-15 (iteration 219): BoundsNode's min/max are indexed by axis
+     float x, y, z;
+ };
++#endif
+ 
+ struct SceneTransform {
+     SceneTransform() {}
+--- a/src/unk_40b0c0.cpp
++++ b/src/unk_40b0c0.cpp
+@@ -25,6 +25,8 @@
+ }
+ // FUNCTION: RALLYTROPHY 0x40b0c0
+ // SYMBOL: ??DScenePoint@@QBE?AU0@M@Z
++// 2026-12-15 (iteration 223): ScenePoint is a typedef of Vec3; the symbol is now
++// SYMBOL: ??DVec3@@QBE?AV0@M@Z
+ ScenePoint ScenePoint::operator*(float scale) const
+ {
+     return ScenePoint(scale * x, scale * y, scale * z);
+--- a/src/unk_419f00.cpp
++++ b/src/unk_419f00.cpp
+@@ -89,6 +89,8 @@
+ 
+ // FUNCTION: RALLYTROPHY 0x419f00
+ // SYMBOL: ??HScenePoint@@QBE?AU0@ABU0@@Z
++// 2026-12-15 (iteration 223): ScenePoint is a typedef of Vec3; the symbol is now
++// SYMBOL: ??HVec3@@QBE?AV0@ABV0@@Z
+ ScenePoint ScenePoint::operator+(const ScenePoint& other) const
+ {
+     return ScenePoint(x + other.x, y + other.y, z + other.z);
+--- a/src/unk_414330.cpp
++++ b/src/unk_414330.cpp
+@@ -32,6 +32,8 @@
+ 
+ // FUNCTION: RALLYTROPHY 0x414330
+ // SYMBOL: ??GScenePoint@@QBE?AU0@ABU0@@Z
++// 2026-12-15 (iteration 223): ScenePoint is a typedef of Vec3; the symbol is now
++// SYMBOL: ??GVec3@@QBE?AV0@ABV0@@Z
+ // ScenePoint::operator- (twin of operator+ at 0x419f00): the dead zero store is VC6's return-value flag for an
+ // object with a dtor.
+ // History: analysis/history/unk_414330.md
+@@ -40,7 +42,7 @@
+     return ScenePoint(x - other.x, y - other.y, z - other.z);
+ }
+ // Callers that still use the POD view reach the same code.
+-#pragma comment(linker, "/alternatename:?Sub@S414Vec3@@QBEXPAMPBM@Z=??GScenePoint@@QBE?AU0@ABU0@@Z")
++#pragma comment(linker, "/alternatename:?Sub@S414Vec3@@QBEXPAMPBM@Z=??GVec3@@QBE?AV0@ABV0@@Z")
+ 
+ // FUNCTION: RALLYTROPHY 0x414360
+ int Holder6b0::Func414360()
+--- a/src/unk_4b3470.cpp
++++ b/src/unk_4b3470.cpp
+@@ -14,13 +14,16 @@
+ static inline float AbsF(float f) { return (float)fabs(f); }
+ 
+ struct PS { float x,y,z; PS operator*(float) const; };
+-#pragma comment(linker, "/alternatename:??DPS@@QBE?AU0@M@Z=??DScenePoint@@QBE?AU0@M@Z")
++#pragma comment(linker, "/alternatename:??DPS@@QBE?AU0@M@Z=??DVec3@@QBE?AV0@M@Z")
+ // x = px + q.x (etc.), each sum also stored to out
+ static inline void AddOut(float& x, float& y, float& z, float px, float py, float pz, float* out, const PS& q) { x = px + q.x; out[0] = x; y = py + q.y; out[1] = y; z = pz + q.z; out[2] = z; }
+ struct P3 { float x,y,z; };
+ struct Pod3 { float x, y, z; Pod3& operator+=(const Vec3& o) { x += o.x; y += o.y; z += o.z; return *this; }
+-    Pod3& operator+=(const PS& o) { x += o.x; y += o.y; z += o.z; return *this; }
++    Pod3& operator+=(const PS& o) { x += o.x; y += o.y; z += o.z; return *this; } };
++// 2026-12-15 (iteration 223): ScenePoint is a typedef of Vec3; the ScenePoint operator+= of Pod3 was (the Vec3 one above):
++#if 0
+     Pod3& operator+=(const ScenePoint& o) { x += o.x; y += o.y; z += o.z; return *this; } };
++#endif
+ #pragma comment(linker, "/alternatename:_fun_004b3800=?TriClosest4b@@YAMPAM0000@Z")
+ #pragma comment(linker, "/alternatename:_fun_004b4090=?SweepSphereEdge@@YADPAM0M0000@Z")
+ // FUNCTION: RALLYTROPHY 0x4b3800
+--- a/src/unk_478020.cpp
++++ b/src/unk_478020.cpp
+@@ -186,7 +186,7 @@
+ extern "C" void __cdecl RT_Smoke_Scale(void);
+ #pragma comment(linker, "/alternatename:_RT_Smoke_Grow=?Grow@ParticlePool@@QAEXXZ")
+ #pragma comment(linker, "/alternatename:_RT_Smoke_CIpow=__CIpow")
+-#pragma comment(linker, "/alternatename:_RT_Smoke_Scale=??DScenePoint@@QBE?AU0@M@Z")
++#pragma comment(linker, "/alternatename:_RT_Smoke_Scale=??DVec3@@QBE?AV0@M@Z")
+ 
+ // FUNCTION: RALLYTROPHY 0x4786a0
+ // Matches with `2.0f * r3` in the spin (`fadd st,st`; `r3 + r3` leaves pop edi one slot late), velocity copied
+--- a/src/unk_49b8e0.cpp
++++ b/src/unk_49b8e0.cpp
+@@ -13,7 +13,10 @@
+ #pragma comment(linker, "/alternatename:??GPV@@QBE?AU0@ABU0@@Z=?Sub@S414Vec3@@QBEXPAMPBM@Z")          // POD twin of Vec3: the original's n1/n2/diff carry no EH state
+ static inline void SubV(const void* a, const void* b, void* out) { *(PV*)out = *(const PV*)a - *(const PV*)b; }
+ __forceinline static void SetV(Vec3& d, const Vec3& s) { d.x = s.x; d.y = s.y; d.z = s.z; }
++// 2026-12-15 (iteration 223): ScenePoint is a typedef of Vec3, so the ScenePoint overload below is the Vec3 one above.
++#if 0
+ __forceinline static void SetV(Vec3& d, const ScenePoint& s) { d.x = s.x; d.y = s.y; d.z = s.z; }
++#endif
+ 
+ extern int DAT_0050132c;               // difficulty class
+ extern float DAT_004e1348;
+@@ -44,7 +47,7 @@
+ #pragma comment(linker, "/alternatename:_fun_004b3dd0=?FUN_004b3dd0@@YAXPBVVec3@@00PAV1@@Z")
+ extern "C" void fun_00419f00();
+ extern "C" void __ftol();
+-#pragma comment(linker, "/alternatename:_fun_00419f00=??HScenePoint@@QBE?AU0@ABU0@@Z")
++#pragma comment(linker, "/alternatename:_fun_00419f00=??HVec3@@QBE?AV0@ABV0@@Z")
+ // FUNCTION: RALLYTROPHY 0x49b8e0
+ AIDriver::AIDriver(Player* owner)
+ {
+@@ -758,7 +761,10 @@
+ }
+ 
+ __forceinline static void CopyXZ(Vec3& d, const Vec3& s) { d.x = s.x; d.z = s.z; }
++// 2026-12-15 (iteration 223): ScenePoint is a typedef of Vec3, so the ScenePoint overload below is the Vec3 one above.
++#if 0
+ __forceinline static void CopyXZ(ScenePoint& d, const ScenePoint& s) { d.x = s.x; d.z = s.z; }
++#endif
+ 
+ extern float DAT_004e1348, DAT_004e27c0;
+ // NONMATCHING: RALLYTROPHY 0x49d970
+--- a/src/unk_41b9e0.cpp
++++ b/src/unk_41b9e0.cpp
+@@ -1478,7 +1478,10 @@
+                              && offsetof(CarBody, maxImpact) == 0x240 && offsetof(CarBody, hitPos) == 0x244 && offsetof(CarBody, hitImpulse) == 0x250
+                              && offsetof(CarBody, hitNormal) == 0x25c && offsetof(ImpStage, speedThreshold) == 0x1080) ? 1 : -1];
+ #define BITS(x) (*(int*)&(x))
++// 2026-12-15 (iteration 223): ScenePoint is a typedef of Vec3, so the ScenePoint overload below is the Vec3 one at the top of the file.
++#if 0
+ static inline void Scale(ScenePoint& v, float k) { v.x *= k; v.y *= k; v.z *= k; }
++#endif
+ inline int Bits(const float& f) { return *(const int*)&f; }
+ 
+ // Plain (ctor-less) vector: copies are dword moves, like the original's by-value copies of contact vectors.
+--- a/src/unk_472c90.cpp
++++ b/src/unk_472c90.cpp
+@@ -226,6 +226,8 @@
+ 
+ // The original has one vector class (ScenePoint); the decomp's Vec3 members are viewed as it here.
+ inline const ScenePoint& SP(const Vec3& v) { return (const ScenePoint&)v; }
++// 2026-12-15 (iteration 223): ScenePoint is a typedef of Vec3, so the three ScenePoint overloads below are Set(Vec3&, const Vec3&) above.
++#if 0
+ inline void Set(ScenePoint& a, const ScenePoint& b)
+ {
+     a.x = b.x;
+@@ -234,6 +236,7 @@
+ }
+ inline void Set(Vec3& a, const ScenePoint& b) { Set((ScenePoint&)a, b); }
+ inline void Set(ScenePoint& a, const Vec3& b) { Set(a, SP(b)); }
++#endif
+ 
+ #pragma auto_inline(off)
+ TriVector::iterator TriVector::Erase(iterator first, iterator last) { return erase(first, last); }
+--- /dev/null
++++ b/include/vec3.h
+@@ -0,0 +1,51 @@
++#ifndef VEC3_H
++#define VEC3_H
++
++#include <math.h>
++
++// 2026-12-15 (iteration 223): the one 3D vector class. Vec3 (include/unk_481390.h) and ScenePoint (include/scene_object.h)
++// were two source classes for one original class: the out-of-line operators 0x419f00 (+), 0x414330 (-), 0x40b0c0 (* float)
++// serve the users of both, both carry the empty destructor (an EH state per local), both are 12 bytes x / y / z.
++// ScenePoint is a typedef of it (scene_object.h).
++class Vec3 {
++public:
++    Vec3() {}
++    Vec3(float x_, float y_, float z_) { x = x_; y = y_; z = z_; }
++    Vec3(const Vec3& o) { x = o.x; y = o.y; z = o.z; }
++    ~Vec3() {}
++    float Length() const { return (float)sqrt(x * x + y * y + z * z); }
++    float SquaredLength() const { return x * x + y * y + z * z; }
++    float X() const { return x; }
++    float Y() const { return y; }
++    float Z() const { return z; }
++    Vec3 operator+(const Vec3& o) const; // 0x419f00 (out of line, hidden return pointer)
++    Vec3 operator*(const struct RotMatrix& m) const; // 0x4b5850 (out of line, returns through a hidden pointer)
++    Vec3 operator-(const Vec3& o) const; // 0x414330 (out of line, returns through a hidden pointer)
++    Vec3 operator*(float k) const;     // 0x40b0c0 (out of line)
++    Vec3 operator-() const;            // 0x4203b0 (out of line, negated copy through a hidden pointer)
++    Vec3& operator=(const Vec3& other)
++    {
++        x = other.x;
++        y = other.y;
++        z = other.z;
++        return *this;
++    }
++    Vec3& operator+=(const Vec3& o)
++    {
++        x += o.x;
++        y += o.y;
++        z += o.z;
++        return *this;
++    }
++    Vec3& operator-=(const Vec3& o)
++    {
++        x -= o.x;
++        y -= o.y;
++        z -= o.z;
++        return *this;
++    }
++    float& operator[](int axis) { return (&x)[axis]; } // BoundsNode's min/max are indexed by axis (iteration 219)
++    float x, y, z;
++};
++
++#endif

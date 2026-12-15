@@ -1324,6 +1324,8 @@ struct LoadDriverView {
 // std::string operations the original keeps out of line at some call sites and expands inline at others (VC6 spends
 // a small inline budget per function). The view has the layout of std::string (allocator, _Ptr, _Len, _Res);
 // Tidy 0x402700, Grow 0x402980, Eos 0x402960, append 0x403ba0, max_size 0x402aa0, _Copy 0x402ab0.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct LoadDriverStr {
     BYTE alloc[4];
     char* ptr;
@@ -1416,6 +1418,8 @@ struct LoadDriverStr {
 
 static inline int Bal(int a) { return a; }
 struct LDRaw { char a; char* ptr; size_t len; size_t res; };
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct LDStd : std::string {
     LDRaw& R() { return *(LDRaw*)this; }
     void Tidy(bool built);
@@ -1600,6 +1604,8 @@ struct J_CarView {
 
 // A copy of the directory name: the constructor calls the out-of-line _Tidy (0x402700) and assign(dir, 0, npos)
 // (0x4024f0); append is out of line (0x403ba0); the destructor is expanded inline (the first site calls _Tidy).
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class J_Path {
 public:
     J_Path(const std::string& dir) : alloc(*(const std::allocator<char>*)&dir)
@@ -1692,6 +1698,8 @@ struct J_Effect {
 
 // Directory copy for the rain loader. Force the normal cleanup inline while retaining
 // a real destructor for exception unwinding (matches the folded string dtor at 0x430720).
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class J_Path2 {
 public:
     J_Path2(const std::string& dir) : alloc(*(const std::allocator<char>*)&dir)

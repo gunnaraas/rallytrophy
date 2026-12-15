@@ -39,6 +39,8 @@ typedef char AssertSaveMenuGameSave[offsetof(MenuGame, save) == 0x2dcc ? 1 : -1]
 // ---- from group draft H5c ----
 
 // ---- from group draft H5d ----
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct H5d_Str {
     int alloc;
     char* ptr;

@@ -19,6 +19,8 @@ extern int DAT_0050132c, DAT_00501464, DAT_00501458, DAT_00501468, DAT_0050145c;
 // Twin of PathText for ReplayHeader::Load alone: the destructor is _Tidy(true) with _Tidy defined inline, so each exit
 // can expand it or call it. A _Tidy that an earlier function of the TU has used loses the `mov state, -1` before the
 // out-of-line call (the target has it), hence a class of its own. See study/FINDINGS.md.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class ReplayPath {
 public:
     ReplayPath(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); }
@@ -326,6 +328,8 @@ extern int DAT_0050132c, DAT_00501454, DAT_00501458, DAT_0050145c, DAT_00501464,
 extern char* __cdecl FUN_004c1902(int value, char* buf, int radix); // _itoa
 
 // std::string seen through its layout; each site is pinned to the expansion depth the compiler used there.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct H6Str {
     std::allocator<char> alloc;
     char* ptr;
