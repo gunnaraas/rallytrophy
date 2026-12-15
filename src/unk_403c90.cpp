@@ -189,7 +189,8 @@ static inline void CloseReplay(ReplayFile* f) { f->Close(); delete f; }
 // 2026-12-13 (iteration 126, rung 3b, ~40 compiles): levers (i)/(j): folded second reads of car/f, car/f as references, race read directly from the global (18-35 insns), rec hoisted before the loop or after race, car/cars declaration order, float d (48), dead scratch locals at the loop top (int/ptr/unsigned/const), (void)d / d reassigned: all stay at 16 insns/27 bytes (or worse); the late `mov esi,eax` and the fld/fstp copy are unchanged. Source unchanged.
 // 2026-12-13 (iteration 128, rung 3b, ~55 compiles): lever (l)/(k): int copies of a20/a24/a28/a1c0/a1c4/id/a1cc (every subset, with and without float d) after ReadSetup: 34-50 insns or worse; dead int temps before the Read (i, cars, f, race, this, j, 0x1d4 size, car-as-int) are eliminated, identical 16 insns; copies before the Read of rec fields: 48; volatile stores as barriers on a20/a24/a28/id/a2c dst (with and without float d): 16 (no change) or 46; volatile z temps: 1125 bytes. Source unchanged; mov esi,eax still hoisted, fld/fstp copy still missing.
 // 2026-12-13 (iteration 141, rung 3b, ~63 compiles): car forms (void* ternary, switch, Read before new, null-check return, first flag) 16-40 insns; with `float d` (48 baseline) one dead initialised scratch local (int/float/double/ptr of i, 0, f, this, race, cars, &rec, rec fields, car, sizeof) at three positions (before new, before Read, before ReadSetup): none below 48, none below 16 without float d. Source unchanged; the hidden scratch register is still unfound.
-bool ReplayHeader::Load(int index)
+// SYMBOL: ?Load@ReplayFiles@@QAE_NH@Z
+bool ReplayFiles::Load(int index)
 {
     ReplayPath name("savegame/replay");
     char num[2];                                      // the target reserves only two bytes for _itoa
@@ -209,17 +210,17 @@ bool ReplayHeader::Load(int index)
         }
         {
             f->Read(this, 0x70);
-            int t6e = raw[0x6e];
-            DAT_0050132c = *(int*)(raw + 0x2c);
-            DAT_00501464 = *(int*)(raw + 0x30);
-            DAT_00501468 = *(int*)(raw + 0x34);
+            int t6e = unk6e;
+            DAT_0050132c = difficulty;
+            DAT_00501464 = unk30;
+            DAT_00501468 = unk34;
             DAT_00501458 = t6e;
-            DAT_0050145c = raw[0x6c];
-            int t2c = *(int*)(raw + 0x28);
-            DAT_00501450->unk28 = *(int*)(raw + 0x24);
+            DAT_0050145c = unk6c;
+            int t2c = value;
+            DAT_00501450->unk28 = rally;
             DAT_00501450->unk2c = t2c;
             NetRace* race = DAT_00501450;
-            int cars = *(int*)(raw + 0x68) + 1;
+            int cars = otherPlayers + 1;
             for (int i = 0; i < cars; i++) {
                 ReplayCar* car = i == 0 ? new ReplayCar(1, 0) : new ReplayCar("dummy");
                 struct { int hdr; CarRecord r; } rec;
@@ -456,7 +457,7 @@ bool ReplayFiles::Write(const char* filename, const char* label)
     memset(this, 0, 0x70);
     strcpy(this->label, label);
     rally = DAT_00501450_->unk28;
-    unk28 = DAT_00501450_->unk2c;
+    value = DAT_00501450_->unk2c;
     difficulty = DAT_0050132c;
     unk30 = DAT_00501464;
     unk34 = DAT_00501468;
@@ -543,7 +544,8 @@ void ReplayFiles::WriteState(H6Player* p, File* f)
 }
 
 // FUNCTION: RALLYTROPHY 0x404930
-char ReplayFiles::Load(int index, ReplayFiles* record)
+// SYMBOL: ?Load@ReplayFiles@@QAEDHPAUReplayRecord@@@Z
+char ReplayFiles::Load(int index, ReplayRecord* record)
 {
     record->empty = 1;
     H6Str s("savegame/replay", 'C');

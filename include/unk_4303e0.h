@@ -6,6 +6,8 @@
  * unk_43c590.h, unk_43a390.h, unk_43d770.h, unk_44ea60.h, unk_44b930.h, unk_441370.h and unk_45e480.h. */
 #ifndef UNK_4303E0_H
 #define UNK_4303E0_H
+#include "unk_404100.h"
+#include "unk_44d260.h"
 
 // The embedded screens with their own modules (unk_42e930.h needs unk_44ea60.h first).
 #include "unk_427600.h"
@@ -37,18 +39,22 @@ public:
 
 // The two heap objects at Game+0x2dcc / +0x2dd0 (SaveGame / ReplayStore views elsewhere). Both have an empty
 // out-of-line ctor (folded to 0x403c90) and dtor (folded to 0x48e660).
-class GameSave {                       // 0x614 bytes
-public:
-    GameSave();                        // 0x403c90 (empty, folded)
-    ~GameSave();                       // 0x48e660 (empty, folded)
-    BYTE data[0x614];
-};
-class GameReplays {                    // 0x70 bytes
-public:
-    GameReplays();                     // 0x403c90 (empty, folded)
-    ~GameReplays();                    // 0x48e660 (empty, folded)
-    BYTE data[0x70];
-};
+// 2026-12-15 (iteration 206): GameSave is gone; the object at +0x2dcc is SaveGame (include/unk_44d260.h: SlotRecord header + career body, 0x614 bytes,
+// empty ctor 0x403c90 and dtor 0x48e660). Old text:
+// class GameSave {                       // 0x614 bytes
+// public:
+//     GameSave();                        // 0x403c90 (empty, folded)
+//     ~GameSave();                       // 0x48e660 (empty, folded)
+//     BYTE data[0x614];
+// };
+// 2026-12-15 (iteration 206): GameReplays is gone; the object at +0x2dd0 is ReplayFiles (include/unk_404100.h, same 0x70 bytes, empty ctor 0x403c90
+// and dtor 0x48e660). Old text:
+// class GameReplays {                    // 0x70 bytes
+// public:
+//     GameReplays();                     // 0x403c90 (empty, folded)
+//     ~GameReplays();                    // 0x48e660 (empty, folded)
+//     BYTE data[0x70];
+// };
 
 // One of the 32 sound-effect records at Game+0x139490, loaded from data/soundfx/3dsounds.ini (0x20 bytes). Its
 // ctor/dtor are the std::string ones (0x430700 / 0x430720 after folding).
@@ -119,8 +125,10 @@ public:
     SlotMenu slots;                    // 0x2008 (0x05)
     GameScreen24FC screen24fc;         // 0x24fc (0x06)
     ReplayMenu replays;                // 0x29e4 (0x07)
-    GameSave* save;                    // 0x2dcc: new'd in the ctor (0x614 bytes)
-    GameReplays* replayStore;          // 0x2dd0: new'd in the ctor (0x70 bytes)
+    // 2026-12-15 (iteration 206): was `GameSave* save;                    // 0x2dcc: new'd in the ctor (0x614 bytes)`
+    SaveGame* save;                    // 0x2dcc: new'd in the ctor (0x614 bytes)
+    // 2026-12-15 (iteration 206): was `GameReplays* replayStore;          // 0x2dd0: new'd in the ctor (0x70 bytes)`
+    ReplayFiles* replayStore;          // 0x2dd0: new'd in the ctor (0x70 bytes)
     GameScreen2DD4 screen2dd4;         // 0x2dd4 (0x08)
     MenuManager menu;                  // 0x2df4 (0x09)
     TrackSelectMenu trackSelect;       // 0x3aec (0x0a)

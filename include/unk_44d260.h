@@ -6,6 +6,8 @@
 // The save object: the slot-file header (SlotRecord, 0x6c bytes) followed by the career state.
 class SaveGame : public SlotRecord {
 public:
+    SaveGame();                        // 0x403c90 (empty, folded; `new SaveGame` in the Game constructor)
+    ~SaveGame();                       // 0x48e660 (empty, folded)
     void SaveSlot(int slot);           // 0x44d260: write savegame/{arcade|rally}<slot>.SAV
     int LoadSlot(int slot);            // 0x44d6a0: returns 0/1
     void FillHeader();                 // 0x44e960: describe the running race in the header

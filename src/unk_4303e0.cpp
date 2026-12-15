@@ -65,8 +65,8 @@ Game::Game()
     defaultMusicVolume = 100;
     dialogChoice = 1;
     unk0 = 0;
-    save = new GameSave;
-    replayStore = new GameReplays;
+    save = new SaveGame;
+    replayStore = new ReplayFiles;
     if (DAT_00501471) {
         remoteRecords = new RecordTable;
     }

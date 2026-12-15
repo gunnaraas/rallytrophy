@@ -9,6 +9,7 @@
 #include "unk_450ee0.h"
 #include "unk_44ea60.h"
 #include "unk_404100.h"
+#include "stage_record.h"
 #include "debug_log.h"
 #include <math.h>
 #include <string.h>
@@ -80,17 +81,18 @@ void RaceSession::DestroyCountdown()
     }
 }
 
-struct StageProgress {                 // DAT_0056b0c8 + 0x3680, 0x5e8 bytes each
-    int best;
-    BYTE unk4[0x5e8 - 4];
-};
-
+// 2026-12-15 (iteration 206): StageProgress and GameProgressView are gone (StageRecord / StageRecordGameView, include/stage_record.h). Old text:
+// struct StageProgress {                 // DAT_0056b0c8 + 0x3680, 0x5e8 bytes each
+//     int best;
+//     BYTE unk4[0x5e8 - 4];
+// };
+// 
 // 2026-12-15 (iteration 205): file-local view of the two GameView regions that are BYTE padding in the header
 // (GameView::unk2dd4 holds the StageProgress records at 0x3680; textures1/textures2/models are BYTE arrays).
-struct GameProgressView {
-    BYTE pad0[0x3680];
-    StageProgress stages[1];           // 0x3680
-};
+// struct GameProgressView {
+//     BYTE pad0[0x3680];
+//     StageProgress stages[1];           // 0x3680
+// };
 
 // FUNCTION: RALLYTROPHY 0x494c80
 void RaceSession::RecordStageProgress()
@@ -102,7 +104,7 @@ void RaceSession::RecordStageProgress()
             if (stage > DAT_00501498[1]) {
                 DAT_00501498[1] = stage;
             }
-            int delta = progress - ((GameProgressView*)DAT_0056b0c8)->stages[stage].best;
+            int delta = progress - ((StageRecordGameView*)DAT_0056b0c8)->records[stage].best;
             if (delta > DAT_00501498[stage + 6]) {
                 DAT_00501498[stage + 6] = delta;
             }
@@ -1215,7 +1217,7 @@ int RaceSession::RunAttract(RaceMode* mode)
         title += GetText(0x1b);
         title += " ";
         int stageNumber = mode->unk2c;
-        _itoa(stageNumber - ((GameProgressView*)DAT_0056b0c8)->stages[rally].best, number, 10);
+        _itoa(stageNumber - ((StageRecordGameView*)DAT_0056b0c8)->records[rally].best, number, 10);
         title += number;
     }
     title += "\n";
@@ -1353,7 +1355,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
         title += GetText(0x1b);
         title += " ";
         int stageNumber = mode->unk2c;
-        _itoa(stageNumber - ((GameProgressView*)DAT_0056b0c8)->stages[rally].best, number, 10);
+        _itoa(stageNumber - ((StageRecordGameView*)DAT_0056b0c8)->records[rally].best, number, 10);
         title += number;
     }
     title += "\n";
@@ -1528,7 +1530,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
                 if (r > 0) {
                     mode->Slot10(1, 0);
                     if (DAT_00501472) {
-                        ((ReplayFiles*)DAT_0056b0c8->replayStore)->SaveChamp();
+                        DAT_0056b0c8->replayStore->SaveChamp();
                         ((SlotStore*)DAT_0056b0c8->save)->SaveStats();
                     }
                     mode->SubmitRecords(0);

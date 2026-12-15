@@ -16,6 +16,9 @@
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
+#include "unk_404100.h"
+#include "unk_450ee0.h"
+#include "stage_record.h"
 #include "model_triangle_cache.h"
 #include <math.h>
 #include <stdio.h>
@@ -87,23 +90,24 @@ void RaceMode::AddPlayer(Player* player)
 // HudPoint (2D point with copy constructor and empty destructor) is in unk_481390.h.
 
 // A HUD rectangle (0x14 bytes): corners and an enabled flag.
-class UIRect {
-public:
-    UIRect(HudPoint topLeft, HudPoint bottomRight)   // 0x4390a0
-    {
-        left = topLeft.x;
-        top = topLeft.y;
-        right = bottomRight.x;
-        bottom = bottomRight.y;
-        enabled = 1;
-    }
-    ~UIRect();                                     // 0x48e660 (empty, called out of line)
-    HudPoint GetTopLeft();                         // 0x4243d0 (returns through a hidden pointer)
-    HudPoint GetBottomRight();                     // 0x4243f0
-    int Contains(HudPoint point);                  // 0x4390d0: point in screen pixels
-    float left, top, right, bottom;
-    int enabled;
-};
+// 2026-12-15 (iteration 206): the file-local UIRect is gone (the same class is in include/unk_450ee0.h). Old text:
+// class UIRect {
+// public:
+//     UIRect(HudPoint topLeft, HudPoint bottomRight)   // 0x4390a0
+//     {
+//         left = topLeft.x;
+//         top = topLeft.y;
+//         right = bottomRight.x;
+//         bottom = bottomRight.y;
+//         enabled = 1;
+//     }
+//     ~UIRect();                                     // 0x48e660 (empty, called out of line)
+//     HudPoint GetTopLeft();                         // 0x4243d0 (returns through a hidden pointer)
+//     HudPoint GetBottomRight();                     // 0x4243f0
+//     int Contains(HudPoint point);                  // 0x4390d0: point in screen pixels
+//     float left, top, right, bottom;
+//     int enabled;
+// };
 
 // FUNCTION: RALLYTROPHY 0x485bb0
 // The volatile running store preserves the target's LoadOverlays receiver setup order; exact 456-byte match.
@@ -1648,30 +1652,35 @@ public:
     float* GetPosition();              // 0x4243c0
     void SetPosition(Vec2* position);  // 0x4b6d00
 };
-struct StageRecord {                   // DAT_0056b0c8 + 0x367c, 0x5e8 bytes each
-    int best;                          // +0x00 (the start time is read as the int at +0x04)
-    BYTE unk4[0x5e8 - 4];
-};
+// 2026-12-15 (iteration 206): StageRecord and the two views moved to include/stage_record.h (one copy shared with src/unk_491fb0.cpp). Old text:
+// struct StageRecord {                   // DAT_0056b0c8 + 0x367c, 0x5e8 bytes each
+//     int best;                          // +0x00 (the start time is read as the int at +0x04)
+//     BYTE unk4[0x5e8 - 4];
+// };
 // 2026-12-15 (iteration 205): the +0x367c base is a second, one-int-earlier view of the per-stage record array that
 // StageRecordGameView (below) places at +0x3680. Both are BYTE padding in GameView (unk2dd4), so they stay file-local.
-struct StageRecordGameView {
-    BYTE unk0[0x3680];
-    StageRecord records[1];            // 0x3680
-};
-struct StageRecordBaseView {
-    BYTE unk0[0x367c];
-    StageRecord records[1];            // 0x367c
-};
-class MenuGame {                       // DAT_0056b0c8
-public:
-    int ConfirmDialog(int a);           // confirmation dialog result (-1 = still open)
-    int FUN_00437770(int a);
-};
-class ReplayFilesView {                // DAT_0056b0c8 + 0x2dd0
-public:
-    void FUN_00404100(int index, const char* name);
-    void FUN_00404930(int index, void* slot);
-};
+// struct StageRecordGameView {
+//     BYTE unk0[0x3680];
+//     StageRecord records[1];            // 0x3680
+// };
+// struct StageRecordBaseView {
+//     BYTE unk0[0x367c];
+//     StageRecord records[1];            // 0x367c
+// };
+// 2026-12-15 (iteration 206): the file-local MenuGame is gone (include/unk_450ee0.h declares the class; ConfirmDialog 0x437220 is GameView::ConfirmDialog, FUN_00437770 is declared
+// on the header MenuGame). Old text:
+// class MenuGame {                       // DAT_0056b0c8
+// public:
+//     int ConfirmDialog(int a);           // confirmation dialog result (-1 = still open)
+//     int FUN_00437770(int a);
+// };
+// 2026-12-15 (iteration 206): ReplayFilesView is gone (Game+0x2dd0 is ReplayFiles, include/unk_404100.h; FUN_00404100 is SaveReplay,
+// FUN_00404930 is Load(int, ReplayRecord*)). Old text:
+// class ReplayFilesView {                // DAT_0056b0c8 + 0x2dd0
+// public:
+//     void FUN_00404100(int index, const char* name);
+//     void FUN_00404930(int index, void* slot);
+// };
 class CaretDrawer {                    // DAT_0056b0c8 + 0x2008
 public:
     void DrawCaret(class RenderDevice* device, float x, float y, DWORD color);
@@ -1899,7 +1908,7 @@ int RaceMode::PauseMenu(int reset, int noRestart)
     }
 done:
     if (unk240) {
-        int answer = ((MenuGame*)DAT_0056b0c8)->ConfirmDialog(0);
+        int answer = DAT_0056b0c8->ConfirmDialog(0);
         if (answer > -1) {
             unk240 = 0;
             if (answer == 0) {
@@ -1943,9 +1952,9 @@ int RaceMode::NameMenu(int reset)
     int result = 0;
     m_image->Draw(DAT_0056b0ac, 0);
     if (reset) {
-        ReplayFilesView* files = ((ReplayFilesView*)DAT_0056b0c8->replayStore);
+        ReplayFiles* files = DAT_0056b0c8->replayStore;
         for (int i = 0; i < 8; i++) {
-            files->FUN_00404930(i, &m_slots[i]);
+            files->Load(i, (ReplayRecord*)&m_slots[i]);
         }
         TEXT_DEVICE->textInput = 0;
         unk24c = 0;
@@ -2054,9 +2063,9 @@ int RaceMode::NameMenu(int reset)
                 if (M_TEXT.size() > 0) {
                     m_editing = 0;
                     TEXT_DEVICE->textInput = 0;
-                    ReplayFilesView* files = ((ReplayFilesView*)DAT_0056b0c8->replayStore);
-                    files->FUN_00404100(unk24c - 2, M_TEXT.c_str());
-                    files->FUN_00404930(unk24c - 2, &m_slots[unk24c - 2]);
+                    ReplayFiles* files = DAT_0056b0c8->replayStore;
+                    files->SaveReplay(unk24c - 2, M_TEXT.c_str());
+                    files->Load(unk24c - 2, (ReplayRecord*)&m_slots[unk24c - 2]);
                 }
             } else {
                 switch (unk24c) {

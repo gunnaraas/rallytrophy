@@ -788,7 +788,8 @@ public:
 class StageTable;
 class SlotMenu;                        // include/unk_44ea60.h
 class SaveGame;                        // include/unk_44d260.h
-class ReplayStore;                     // include/unk_44b930.h
+class ReplayFiles;                     // include/unk_404100.h
+// 2026-12-15 (iteration 206): was `class ReplayStore;                     // include/unk_44b930.h` (one replay store class now).
 class GameView {
 public:
     void* GetMenuItems();              // returns the field at 0x1390d4
@@ -812,7 +813,8 @@ public:
     BYTE unk0[0x2008];
     BYTE slotMenu[0x2dcc - 0x2008];    // 0x2008: SlotMenu (Game::slots)
     SaveGame* save;                    // 0x2dcc: the 0x614-byte save object (profile / slot store views in unk_44ea60.cpp)
-    ReplayStore* replayStore;          // 0x2dd0: the 0x70-byte replay store
+    // 2026-12-15 (iteration 206): was `ReplayStore* replayStore;          // 0x2dd0: the 0x70-byte replay store`
+    ReplayFiles* replayStore;          // 0x2dd0: the 0x70-byte replay store
     BYTE unk2dd4[0x3aec - 0x2dd4];     // 0x3680 lies inside: the per-stage records of 0x5e8 bytes (StageRecord, src/unk_4856e0.cpp)
     BYTE stageTable[0x5c30 - 0x3aec];  // 0x3aec: StageTable
     RecordTable records;               // 0x5c30 (0x133444 bytes)

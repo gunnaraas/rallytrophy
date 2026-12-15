@@ -42,7 +42,8 @@ public:
 
 class SlotMenu;                        // include/unk_44ea60.h
 class SaveGame;                        // include/unk_44d260.h
-class ReplayStore;                     // include/unk_44b930.h
+class ReplayFiles;                     // include/unk_404100.h
+// 2026-12-15 (iteration 206): was `class ReplayStore;                     // include/unk_44b930.h` (one replay store class now).
 // The game object (DAT_0056b0c8) as the menu screens use it (module-local view; methods of other modules).
 class MenuGame {
 public:
@@ -55,11 +56,15 @@ public:
     void DrawLineLoadSave(float a, float b); // 0x435f50
     void DrawMenuFrame(int a, int b, int c, int d, int e, float f); // 0x435b60 (on DAT_0056b0c8)
     void DrawCursor(HudPoint position); // 0x435430: draw the cursor at a point
+    // 2026-12-15 (iteration 206 merge): stand-in: the body is Game::FUN_00437770; this MenuGame declaration (carried over from the old
+    // file-local MenuGame in unk_4856e0.cpp) names no function of its own. Lead: call it through Game once unk_4856e0.cpp includes unk_4303e0.h.
+    int FUN_00437770(int a);           // 0x437770: second confirmation dialog (Game::FUN_00437770; ConfirmDialog 0x437220 is on GameView)
     SlotMenu* GetSlotMenu() { return (SlotMenu*)slotMenu; }
     BYTE unk0[0x2008];
     BYTE slotMenu[0x2dcc - 0x2008];    // 0x2008: SlotMenu (Game::slots)
     SaveGame* save;                    // 0x2dcc: the 0x614-byte save object
-    ReplayStore* replayStore;          // 0x2dd0: the 0x70-byte replay store
+    // 2026-12-15 (iteration 206): was `ReplayStore* replayStore;          // 0x2dd0: the 0x70-byte replay store`
+    ReplayFiles* replayStore;          // 0x2dd0: the 0x70-byte replay store
     BYTE unk2dd4[0x1390bc - 0x2dd4];
     TextRenderer* rankText;            // 0x1390bc: ranking / name text
     BYTE unk1390c0[4];
