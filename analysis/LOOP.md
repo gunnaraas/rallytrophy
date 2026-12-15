@@ -81,7 +81,9 @@ Each new lever that works goes into analysis/NOTES.md under a dated heading, and
 4. Full `python3 -I tools/match.py --quiet` in the background (about 8 minutes); it must end
    `DIFF 0 / COMPILE FAILED 0` with MATCH not lower than before. If not, drop the file that caused it and rerun.
    Then `python3 -I tools/reloccheck.py --quiet`: the number of definite findings in MATCH functions must not
-   rise (a merge that adds one is dropped). Then `python3 -I tools/progress.py`. Every third iteration also run `python3 -I tools/triage.py`.
+   rise (a merge that adds one is dropped). Then `python3 -I tools/relocset.py --quiet` (order-insensitive targets of
+   NONMATCHING functions; 2026-12-15 baseline 7 of 61 differ, all explained in NOTES iteration 190): it must not rise
+   without an explanation. Then `python3 -I tools/progress.py`. Every third iteration also run `python3 -I tools/triage.py`.
 5. Append one log line to analysis/PROGRESS.md (rung, targets, results). `git add` only the paths you changed plus
    the ledger; commit with no co-author line; `git push`. Then `rm -rf $S/ws/*`.
 6. Schedule the next iteration about one minute out.
