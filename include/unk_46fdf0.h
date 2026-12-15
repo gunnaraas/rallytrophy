@@ -13,11 +13,8 @@
 // Abstract base with vtable 0x4e1fb4 (slot 0 the scalar deleting destructor 0x46fe90, slot 1
 // _purecall). The destructor body 0x46fe80 is emitted out of line without callers. The real
 // name is unknown.
-class ShadowInterface {
-public:
-    virtual ~ShadowInterface() {} // 0x46fe80 (body reproduced by a standalone ABI helper); scalar deleting destructor 0x46fe90
-    virtual void Pure() = 0;
-};
+// 2026-12-14 (iteration 189): this was ShadowInterface; it is the Stage animator base StageAnimator (stage_animator.h).
+#include "stage_animator.h"
 
 // A projected shadow vertex (0x14 bytes) with empty ctor/dtor: array of 0x4000 at 0x5096f8.
 struct ProjVertex {

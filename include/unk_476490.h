@@ -9,13 +9,8 @@
 #include "dynamic_mesh.h"
 
 // Base of the Stage animators (ctor 0x4bb130, vtable 0x4e1fb4: slot 0 dtor 0x46fe90, slot 1 pure virtual).
-class StageAnimator {
-public:
-    StageAnimator();                   // 0x4bb130
-    virtual ~StageAnimator() {}
-    virtual void Update() = 0;
-    float stamp;                       // 0x04: clock time of the last Update
-};
+// 2026-12-14 (iteration 189): the definition moved to stage_animator.h (one class; ShadowInterface and StageAnimatorBase were its other names).
+#include "stage_animator.h"
 
 // The global clock (DAT_0056b0ac); only the time stamp is read.
 struct StageClock {

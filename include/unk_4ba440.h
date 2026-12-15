@@ -110,13 +110,8 @@ public:
 
 // DynamicMesh: include/dynamic_mesh.h (2026-12-14, iteration 175).
 
-class StageAnimatorBase {
-public:
-    StageAnimatorBase();                            // original: FUN_004bb130
-    virtual ~StageAnimatorBase();
-    virtual void Slot1() = 0;
-    int id;
-};
+// 2026-12-14 (iteration 189): this was StageAnimatorBase (ctor FUN_004bb130, id = -1 at +4); it is StageAnimator, see stage_animator.h.
+#include "stage_animator.h"
 
 struct SegmentInfo {
     float diff[3];                     // 0x00

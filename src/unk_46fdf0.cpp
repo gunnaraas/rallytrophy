@@ -56,24 +56,25 @@ Vec2 Vec2::operator/(float s) const
     return Vec2(t * x, t * y);
 }
 
+// 2026-12-14 (iteration 189): ShadowInterface is StageAnimator (stage_animator.h); the names below keep the old spelling.
 // The abstract base's out-of-line destructor (0x46fe80, no callers) and scalar deleting destructor (0x46fe90).
 // fakematch: the classes deriving from ShadowInterface are not in this module's code, so a throwaway derived class
 // emits the vtable and the deleting destructor, and a call with inlining off keeps the destructor out of line.
-class ShadowInterfaceImpl : public ShadowInterface {
+class ShadowInterfaceImpl : public StageAnimator {
 public:
-    virtual void Pure() {}
+    virtual void Update() {}
 };
-ShadowInterface* NewShadowInterface() { return new ShadowInterfaceImpl; }
+StageAnimator* NewShadowInterface() { return new ShadowInterfaceImpl; }
 #pragma inline_depth(0)
-void ReleaseShadowInterface(ShadowInterface* p) { p->ShadowInterface::~ShadowInterface(); }
+void ReleaseShadowInterface(StageAnimator* p) { p->StageAnimator::~StageAnimator(); }
 #pragma inline_depth()
 
 // FUNCTION: RALLYTROPHY 0x46fe80
-// SYMBOL: ??1ShadowInterface@@UAE@XZ
+// SYMBOL: ??1StageAnimator@@UAE@XZ
 typedef void Generated_46fe80();
 
 // FUNCTION: RALLYTROPHY 0x46fe90
-// SYMBOL: ??_GShadowInterface@@UAEPAXI@Z
+// SYMBOL: ??_GStageAnimator@@UAEPAXI@Z
 typedef void Generated_46fe90();
 
 // File-scope objects (original: 11 static initialiser groups at 0x46feb0-0x4701af; each group is a

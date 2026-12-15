@@ -53,7 +53,7 @@ extern float DAT_004e138c;
 static __forceinline void Reserve(std::vector<void*>& v, unsigned n) { v.reserve(n); }
 
 extern float DAT_004e1330, DAT_004e1404, DAT_004e1348, DAT_004e1400, DAT_004e13dc;
-extern float DAT_004e13f4, DAT_004e13f8, DAT_004e13fc, DAT_004e138c;
+extern float DAT_004e13f4, DAT_004e13f8, DAT_004e138c;
 
 static __forceinline int RoundF(float v)
 {
@@ -424,7 +424,8 @@ tail:
         b += ((AnimDir*)&DIR)->Scale(*(float*)(obj + 0xa8));
         AnimVec n1;
         AnimVec n2;
-        AnimVec down(0.0f, DAT_004e13f8 * DAT_004e13fc, 0.0f);
+        // 2026-12-14 (iteration 189): -2.0f as the pooled literal (was the static DAT_004e13fc) so DAT_004e13f8 loads first as the original; sizes unchanged.
+        AnimVec down(0.0f, DAT_004e13f8 * -2.0f, 0.0f); // -2.0f is the pooled literal DAT_004e13fc
         float h1 = ((AnimalTrace*)trace)->Cast(0.1f, &a.x, &down.x, &n1.x, 0);
         float h2 = ((AnimalTrace*)trace)->Cast(0.1f, &b.x, &down.x, &n2.x, 0);
         ((AnimalPart*)F(0x13a4, int))->SetColour(F(0x13a0, float));

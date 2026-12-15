@@ -6,7 +6,7 @@
 #include <string.h>
 
 // FUNCTION: RALLYTROPHY 0x4bb130
-StageAnimatorBase::StageAnimatorBase()
+StageAnimator::StageAnimator()
 {
-    id = -1;
+    *(int*)&stamp = -1;
 }

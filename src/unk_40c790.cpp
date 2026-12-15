@@ -59,7 +59,7 @@
 
 extern float DAT_004e138c;
 
-extern float DAT_005012f8, DAT_004e13cc, DAT_004e139c, DAT_004e13c8, DAT_004e1348, DAT_004e134c;
+extern float DAT_005012f8, DAT_004e139c, DAT_004e13c8, DAT_004e1348, DAT_004e134c;
 extern float DAT_004e13c4, DAT_004e1390, DAT_004e138c;
 extern char DAT_00508440[];            // _itoa scratch buffer
 extern int DAT_0050141c, DAT_00501458;
@@ -523,7 +523,8 @@ Stage::Stage(int a, int b, int c, int d)
     cfg += ".txt";
     RAW->LoadConfig(cfg.c_str());
 
-    AT(float, 0x130) = DAT_005012f8 * DAT_004e13cc;
+// 2026-12-14 (iteration 189): 0x130 = DAT_005012f8 * the pooled literal 1.42 (was the static DAT_004e13cc: reloc order); LoadEffect's lake effect reads data/global/effects/lake.ini (was water.ini, a wrong string; the original pushes 0x4f5140). Sizes unchanged.
+    AT(float, 0x130) = DAT_005012f8 * 1.42f; // DAT_004e13cc: the pooled literal 1.42, on the right keeps the original's fld DAT_005012f8 first
     // start grid positions (7 starts)
     SetStart(starts[0], 0.0f, 5.0f, 3.0f);
     SetStart(starts[1], 1.5f, 5.0f, 3.0f);
@@ -1540,7 +1541,7 @@ void StageScene::LoadEffect(int* p)
                 AT(int, 0x904) = AT(int, 0x884);
                 Config cfg;
                 cfg.Define(DAT_004f3b80, 4);
-                cfg.Load("data/global/effects/water.ini", true, false, 0);
+                cfg.Load("data/global/effects/lake.ini", true, false, 0);
                 { const ConfigVector2& v = cfg.GetVector2("FxUVScale"); DAT_005083f8.x = v.values[0]; DAT_005083f8.y = v.values[1]; }
                 { const ConfigVector2& v = cfg.GetVector2("Fx1UVSpeed"); DAT_005083f0.x = v.values[0]; DAT_005083f0.y = v.values[1]; }
                 { const ConfigVector2& v = cfg.GetVector2("Fx2UVSpeed"); DAT_005083e8.x = v.values[0]; DAT_005083e8.y = v.values[1]; }
