@@ -44,9 +44,13 @@ public:
 #if 0
     int HitTest(HitPoint position, int first, int last); // 0x438f90 (MenuScreen method)
 #endif
+// 2026-12-15 (iteration 232): the phantom declarations of MenuScreen::HitTest, AdjustValue (FUN_00438c40), DeleteItemRects removed; calls resolve to MenuScreen (include/unk_450ee0.h). Removing every MenuScreen-method phantom of the
+// screen headers winmain.cpp includes (-61 symbols) keeps FUN_004a2440 0x4a2440 exact (NOTES iteration 232). Old lines:
+#if 0
     int HitTest(Pair position, int first, int last); // 0x438f90 (MenuScreen method)
     void FUN_00438c40(int* value, int delta, int lo, int hi); // 0x438c40 (MenuScreen method)
     void DeleteItemRects();               // 0x438d00 (MenuScreen method)
+#endif
 
     int mode;                          // 0x20: right-hand panel sub-state
     int stageRow;                      // 0x24: selected row / stage index

@@ -1560,7 +1560,8 @@ void Car::PhysicsStep(float dt)
     this->blk1498.saved[1] = ((int*)&b->src14c)[1];
     this->blk1498.saved[2] = ((int*)&b->src14c)[2];
     this->blk1498.saved[3] = ((int*)&b->src14c)[3];
-    this->mat14a8 = *(RawMatrix*)b->local.m;
+    // 2026-12-15 (iteration 232): was `this->mat14a8 = *(RawMatrix*)b->local.m;` (RawMatrix is SceneTransform now).
+    this->mat14a8 = b->local;
     W5_Copy(this->stageRef.savedPos, b->position);
     b->dt = dt;
     Vec3& force = b->force;
@@ -1649,7 +1650,8 @@ void Car::PhysicsStep(float dt)
         ((int*)&b->src14c)[2] = this->blk1498.saved[2];
         ((int*)&b->src14c)[3] = this->blk1498.saved[3];
         W5_Set(b->position, this->stageRef.savedPos);
-        *(RawMatrix*)b->local.m = this->mat14a8;
+        // 2026-12-15 (iteration 232): was `*(RawMatrix*)b->local.m = this->mat14a8;` (RawMatrix is SceneTransform now).
+        b->local = this->mat14a8;
         b->UpdateDerived();
         b->FUN_0041c540();
         b->Damp(this->stepA, this->stepB);

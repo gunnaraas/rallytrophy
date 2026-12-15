@@ -45,6 +45,18 @@ struct SceneTransform {
     ~SceneTransform() {}
     void Multiply(const SceneTransform* other); // original: FUN_004b55e0
     void Mul(const SceneTransform& o); // 0x4b5490: this = this * o (2026-12-15, iteration 217: was Mat4::Mul, include/unk_41b9e0.h)
+    // 2026-12-15 (iteration 232): RawMatrix (include/unk_46c2c0.h) is this class; its methods (src/unk_4b5360.cpp):
+    void SetIdentity()
+    {
+        m[1] = m[2] = m[3] = 0.0f;
+        m[4] = m[6] = m[7] = 0.0f;
+        m[8] = m[9] = m[11] = 0.0f;
+        m[12] = m[13] = m[14] = 0.0f;
+        m[0] = m[5] = m[10] = m[15] = 1.0f;
+    }
+    void FromAxisAngle(const Vec3& axis, float angle); // 0x4b5760
+    void FromEuler(float rx, float ry, float rz);      // 0x4b5670
+    void Multiply(const SceneTransform* a, const SceneTransform* b); // 0x4b5540: this = a * b (defined as Mat4Local::Multiply, a view of this matrix)
     void Identity()
     {
         m[0] = m[5] = m[10] = m[15] = 1;

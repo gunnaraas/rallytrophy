@@ -909,7 +909,8 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     so->position.z = shadowPos.z;
     so->boundsA.d = 150.0f;
     // RawMatrix is the SceneTransform (include/unk_46c2c0.h has the 0x4b5760 method)
-    RawMatrix& lm = *(RawMatrix*)&so->local;
+    // 2026-12-15 (iteration 232): was `RawMatrix& lm = *(RawMatrix*)&so->local;` (RawMatrix is SceneTransform now).
+    RawMatrix& lm = so->local;
     lm.SetIdentity();
     {
         Vec3 axis(1.0f, 0.0f, 0.0f);

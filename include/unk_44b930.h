@@ -59,7 +59,11 @@ public:
 #if 0
     int HitTest(HitPoint position, int first, int last); // 0x438f90 (MenuScreen method)
 #endif
+// 2026-12-15 (iteration 232): the phantom declaration of MenuScreen::HitTest removed; calls resolve to MenuScreen (include/unk_450ee0.h). Removing every MenuScreen-method phantom of the
+// screen headers winmain.cpp includes (-61 symbols) keeps FUN_004a2440 0x4a2440 exact (NOTES iteration 232). Old lines:
+#if 0
     int HitTest(Pair position, int first, int last); // 0x438f90 (MenuScreen method)
+#endif
 
     MenuLabel labels[2];               // 0x20: title (text 0x19f), back (text 0x18)
     ReplayRecord records[8];           // 0x68: stride 0x70

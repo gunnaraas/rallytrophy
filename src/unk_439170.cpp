@@ -262,10 +262,10 @@ int MenuScreenA48::Frame()
                 Toggle(&DAT_00501314, dir);
                 break;
             case 2:
-                FUN_00438c40(&DAT_00501320, dir, 0, 3);
+                AdjustValue(&DAT_00501320, dir, 0, 3);
                 break;
             case 3:
-                FUN_00438c40(&DAT_00501324, dir, 0, 6);
+                AdjustValue(&DAT_00501324, dir, 0, 6);
                 break;
             }
         }

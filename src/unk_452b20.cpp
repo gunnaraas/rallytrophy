@@ -438,11 +438,15 @@ struct H_Matrix {
     float m[16];
 };
 #endif
+// 2026-12-15 (iteration 232): H_Matrix is retired: RawMatrix is SceneTransform (include/unk_46c2c0.h), and Concat 0x4b55e0 is
+// SceneTransform::Multiply(const SceneTransform*). The matrices below are SceneTransform. Old text:
+#if 0
 struct H_Matrix : RawMatrix {
     H_Matrix() {}
     ~H_Matrix() {}
     void Concat(const H_Matrix* other);                // 0x4b55e0 (thiscall, ret 4)
 };
+#endif
 
 // A plain vector (no destructor): the result of Vec3 operator- (0x414330).
 struct H_V3 {
@@ -479,7 +483,7 @@ struct H_Part {
     void SetParent(void* parent);      // 0x4b2b30
     BYTE unk0[0x14];
     H_Vec pos;                         // 0x14
-    H_Matrix matrix;                   // 0x20
+    SceneTransform matrix;                   // 0x20
     BYTE unk60[0xa8 - 0x60];
     float boxMin;                      // 0xa8
     BYTE unkac[0xb4 - 0xac];
@@ -509,7 +513,7 @@ struct H_Rain {
 #endif
 struct H_Flap {
     BYTE unk0[0x20];
-    H_Matrix matrix;                   // 0x20
+    SceneTransform matrix;                   // 0x20
 };
 struct H_Body {
     BYTE unk0[0x20];
@@ -579,8 +583,8 @@ struct H_Car {
     BYTE unk1f64[0x1f68 - 0x1f64];
     H_Flap* hood;                      // 0x1f68
     H_Flap* trunk;                     // 0x1f6c
-    H_Matrix hoodMatrix;               // 0x1f70
-    H_Matrix trunkMatrix;              // 0x1fb0
+    SceneTransform hoodMatrix;               // 0x1f70
+    SceneTransform trunkMatrix;              // 0x1fb0
     BYTE unk1ff0[0x1ff8 - 0x1ff0];
 #if 0 // 2026-12-15 (iteration 222): superseded by the real type below
     H_Wiper* wiper;                    // 0x1ff8
@@ -739,7 +743,7 @@ void Car::UpdateVisuals(float k)
             V->rain->Update(k);
         }
     }
-    H_Matrix m;
+    SceneTransform m;
     if (V->trunk) {
         float limit = V->trunkLimit;
         float numerator = V->trunkPos * V->trunkGain;
@@ -773,7 +777,7 @@ void Car::UpdateVisuals(float k)
     static float shakeGain = V->unkfe8;
     static Vec3 up(0.0f, 1.0f, 0.0f);
     static Vec3 fwd(0.0f, 0.0f, 1.0f);
-    H_Matrix basis;
+    SceneTransform basis;
     float speed = V->body->vel.Length();
     float steer = V->steer;
     float f1 = 0.0f;
@@ -813,13 +817,13 @@ void Car::UpdateVisuals(float k)
         H_NormalizeDriver(&basis.m[0]);
         X87Cross(&basis.m[4], &basis.m[8], &basis.m[0]);
         float angle = steer * 1.5707964f;
-        H_Matrix tmp;
+        SceneTransform tmp;
         tmp.FromAxisAngle(fwd, angle);
         tmp.m[12] = o->matrix.m[12];
         tmp.m[13] = o->matrix.m[13];
         tmp.m[14] = o->matrix.m[14];
         o->matrix = tmp;
-        o->matrix.Concat(&basis);
+        o->matrix.Multiply(&basis);
     }
     if (V->indicatorRpm) {
         H_Part* o = V->indicatorRpm;
@@ -835,7 +839,7 @@ void Car::UpdateVisuals(float k)
         }
         float angle = (r + r - 1.0f) * 2.3561945f;
         o->matrix.FromAxisAngle(fwd, angle);
-        o->matrix.Concat(&basis);
+        o->matrix.Multiply(&basis);
     }
     if (V->indicatorSpeed) {
         H_Part* o = V->indicatorSpeed;
@@ -851,7 +855,7 @@ void Car::UpdateVisuals(float k)
         }
         float angle = (r + r - 1.0f) * 2.3561945f;
         o->matrix.FromAxisAngle(fwd, angle);
-        o->matrix.Concat(&basis);
+        o->matrix.Multiply(&basis);
     }
     if (V->part2020) {
         V->part2020->Show();
@@ -1024,7 +1028,7 @@ scaled:
         w.x = wa * inv;
         w.y = inv;
         w.z = inv * w.z;
-        H_Matrix tmp;
+        SceneTransform tmp;
         X87Cross(&tmp.m[0], &w.x, &fwd.x);
         tmp.m[4] = w.x;
         tmp.m[5] = w.y;
@@ -1032,7 +1036,7 @@ scaled:
         X87Cross(&tmp.m[8], &tmp.m[0], &tmp.m[4]);
         float angle = V->steer * -0.2617994f;
         p->matrix.FromAxisAngle(up, angle);
-        p->matrix.Concat(&tmp);
+        p->matrix.Multiply(&tmp);
     }
     this->UpdateDriverTilt();
     if (V->lamps.Size() != 0) {

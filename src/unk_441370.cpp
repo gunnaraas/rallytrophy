@@ -1230,7 +1230,7 @@ int TrackSelectMenu::Run()
                 if (curRally + horiz < availableRallies && curRally + horiz >= 0) {
                     animStartTick = timeGetTime();
                 }
-                FUN_00438c40(&curRally, horiz, 0, availableRallies - 1);
+                AdjustValue(&curRally, horiz, 0, availableRallies - 1);
                 int off = curStage - lo;
                 if (mode) {
                     lo = rally[curRally].firstArcade;
@@ -1251,7 +1251,7 @@ int TrackSelectMenu::Run()
                 break;
             }
             case 1:
-                FUN_00438c40(&curStage, horiz, lo, hi);
+                AdjustValue(&curStage, horiz, lo, hi);
                 break;
             }
         }

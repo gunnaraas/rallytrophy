@@ -5461,3 +5461,56 @@ Rung 0b, the four EH-definite functions left after iteration 230 (src only; date
   constructs in code it removes as dead (`if (0) { new T(...); }`), so the original source had dead code there. Not landed: the
   dead statements' text is unknown, and invented dead code is not source. Next header job: Game's five font members as
   WrappedGlyphFont* (TextRenderer in unk_481390.h is a view of it).
+
+## Iteration 232 (real reactor residues) (2026-12-15)
+
+- Files: include/unk_43a390.h, unk_44b930.h, unk_43d770.h, unk_445e80.h, unk_439170.h, unk_43f9e0.h, unk_43c590.h, unk_441370.h,
+  scene_object.h, unk_46c2c0.h, unk_41b9e0.h, unk_40a7b0.h; src/unk_439170.cpp, unk_441370.cpp, unk_445e80.cpp (FUN_00438c40 calls are
+  AdjustValue), unk_4b5360.cpp, unk_452b20.cpp, unk_45e480.cpp, unk_45ad10.cpp (RawMatrix users). ~100 single-file compiles (k-probes in a
+  scratch copy, never kept), 2 full runs (baseline + final).
+- Weight model confirmed: a member function prototype is 1 + its parameter count (HitTest(Pair, int, int) = 4: removing the four HitTest
+  lines needs +16 typedefs to come back). FUN_004a2440's exact offsets from the iteration-231 state: {0..6, 8}; 7 and 48..63 are not exact
+  (9..47 not probed).
+- (1) The MenuScreen-method phantoms of the screen headers winmain.cpp includes are gone (in `#if 0` under dated lines): HitTest x4
+  (Screen1378, ReplayMenu, PlayerNameMenu, ServiceMenu), DeleteItemRects x6 (+ RaceOptionsMenu, MenuManager, TrackSelectMenu), AdjustValue /
+  FUN_00438c40 x4 (PlayerNameMenu, ServiceMenu, MenuScreenA48, TrackSelectMenu), DrawIconCell (PlayerNameMenu), DrawSelector
+  (TrackSelectMenu). Weight 16 + 6 + 20 + 9 + 10 = 61, i.e. +3 mod 64: FUN_004a2440 exact as predicted, no residue declaration needed. All
+  302 functions of the 15 TUs that include those headers identical. Calls now resolve to MenuScreen (same addresses).
+- (2) RawMatrix is `typedef SceneTransform RawMatrix;` (unk_46c2c0.h; the derived struct in `#if 0`). SceneTransform (scene_object.h) declares
+  SetIdentity (inline, RawMatrix's store order; Identity() keeps its own), FromAxisAngle 0x4b5760, FromEuler 0x4b5670 and Multiply(a, b)
+  0x4b5540 (next to Multiply(other) 0x4b55e0); src/unk_4b5360.cpp defines SceneTransform::FromEuler / FromAxisAngle (exact). 0x4b5540 stays
+  defined as Mat4Local::Multiply (unk_4b9d30.h; Mat4Local and ViewMat are further views of this matrix, a follow-up), so the RawMatrix::Multiply
+  phantom row now reads SceneTransform::Multiply. Users: unk_452b20.cpp H_Matrix retired (SceneTransform members/locals, Concat -> Multiply(&x):
+  the H_Matrix::Concat phantom is gone); casts dropped in unk_45e480.cpp (`RawMatrix& lm = so->local;`) and unk_45ad10.cpp (`mat14a8 =
+  b->local;`, `b->local = mat14a8;`). All functions of those TUs identical.
+- (3) PlainMat4 (unk_41b9e0.h, unused) retired. With (2): FUN_004a2440, LoadSlot, SnowFall, SunFactor and CheckTriangles exact; only
+  LoadConfig flips (6 bytes). The merge alone flips FUN_004a2440, LoadSlot, SnowFall and LoadConfig (as iteration 231).
+- LoadConfig: k-probe on that state, k = 0..12: exact only at +6. Against the iteration-199 table this fits one residue only (48), so its
+  exact offsets from there are +6, +16, +19..+21, ... and -3, -5, -7, -10, -11, -12, -14, ... The iteration-219 word split in unk_40a7b0.h
+  (U40A7B0Target `int unk04, unk08, unk0c; short unk10, unk12` for `char pad[0x10]`, U40A7B0Owner `short unk4c, unk4e` for `pad1`; no reader,
+  chosen for the count) is withdrawn: -5, exact as predicted. The pads are back (old lines kept under dated comments).
+- Net: no residue declaration was added. The four iteration-227 HitTest phantoms, RawMatrix's derived shape, PlainMat4 and the word split are
+  all gone; the old fakematch lines stay with dated "resolved" lines below them. The configuration is exact as a whole: any later declaration
+  change before a reactor still needs its count (table above, NOTES 199).
+- Result (full run): MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0, every per-function line identical to the iteration-231 baseline
+  (only the two renamed SceneTransform rows); reloccheck 105 findings, 0 definite; relocset 6; ehcheck output identical (2 definite:
+  Validate, CreateTextRenderers); phantoms 770 -> 753 definite (-16 screen rows, H_Matrix::Concat; the RawMatrix::Multiply row is now the
+  SceneTransform::Multiply row, the only changed text). Every `//` line of the main repo's versions of the changed files is present.
+- Left: Mat4Local (unk_4b9d30.h) and ViewMat (unk_47b4c0.h) as SceneTransform (0x4b5540 / 0x472c90 rows); the iteration-224 residues in
+  vec3.h (k * v placement) and model_triangle_cache.h (AsVec3) and the iteration-199/200/205/210 member sets are still count choices.
+
+## Iteration 232 (least-tried), 2026-12-15
+Rung 3 count of dated attempt lines under each `// NONMATCHING:` note (excluding the reserved files): fewest were
+`?SweepSphereEdge@@YADPAM0M0000@Z` 0x4b4090 (src/unk_4b3470.cpp, 8) and `RespBody::Respond` 0x41ef60
+(src/unk_41b9e0.cpp, 9). Both were already heavily probed (hundreds of compiles; the dated-line count undercounts).
+Budget used: 4 compiles, no gain, both still NONMATCHING (77 and 2692 differing bytes). Tried: SweepSphereEdge e/w subtracts
+interleaved after both copies (1037 bytes) and constructor forms (1028); Respond hidden-return Vec3 kept as a by-value copy
+or copied before the adds (3329/3339 bytes, both worse). Next count candidates: 0x4a97f0/0x433bc0 etc. at 11 lines.
+Note for the counter: attempts per note are better counted by "compiles" than dated lines.
+- Merge review (iteration 232): both accepted. w1 retired the bad residues without adding any: all MenuScreen-method phantoms in
+  winmain.cpp's screen headers (weight 61 = +3 mod 64, FUN_004a2440 stays exact), RawMatrix = SceneTransform (typedef), PlainMat4,
+  and the unk_40a7b0.h word split (back to `char pad`, LoadConfig exact at -5). Note: LoadConfig's tie now rests on the plain pad
+  form — the neutral spelling of unknown bytes, not a chosen residue; a future real typing of those words must re-settle it.
+  Weight model confirmed: a member-function prototype adds 1 + its parameter count. Open: Mat4Local (0x4b5540) and ViewMat as
+  SceneTransform; the older count choices in vec3.h / model_triangle_cache.h / GameView / Car member sets. w2: the dated-attempt-line
+  count undercounts effort (SweepSphereEdge: 8 lines, ~330 compiles) — rung 3 should weigh notes' compile counts, not line counts.

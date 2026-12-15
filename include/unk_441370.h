@@ -77,10 +77,14 @@ public:
     void DrawRally(RallyInfo info);    // 0x445870 (ret 0x5e8: the copy is destroyed by the callee)
     void DrawTrackBook();              // 0x445c90
     // MenuScreen methods, declared here like the sibling screens do
+// 2026-12-15 (iteration 232): the phantom declarations of MenuScreen::DrawSelector, AdjustValue (FUN_00438c40), DeleteItemRects removed; calls resolve to MenuScreen (include/unk_450ee0.h). Removing every MenuScreen-method phantom of the
+// screen headers winmain.cpp includes (-61 symbols) keeps FUN_004a2440 0x4a2440 exact (NOTES iteration 232). Old lines:
+#if 0
     void DrawSelector(TextRenderer* text, std::string* value, float x, float y, float width, int selected, int current,
                       int lo, int hi); // 0x438dc0
     void FUN_00438c40(int* value, int delta, int lo, int hi); // 0x438c40
     void DeleteItemRects();               // 0x438d00
+#endif
 
     TS_Str title;                      // 0x20 (use title.str() for std::string methods): text 0x101 "Select Track"
     int unk30;                         // 0x30

@@ -10,11 +10,13 @@ struct U40Vec3 {
 struct U40A7B0Target {
     virtual ~U40A7B0Target() {}
     // fakematch: 2026-12-15 (iteration 219): the 0x10 unknown bytes as typed words (the symbol count before LoadConfig 0x411600 decides its tie, NOTES 199):
+    // 2026-12-15 (iteration 232): the word split is withdrawn (no reader; it was chosen for the count): the residue it held is now settled by
+    // the PlainMat4 retirement and the RawMatrix / SceneTransform merge (NOTES iteration 232). Old lines:
 #if 0
-    char pad[0x10];
-#endif
     int unk04, unk08, unk0c;
     short unk10, unk12;
+#endif
+    char pad[0x10];                    // 0x04: unknown
     // 2026-12-15 (iteration 219): ScenePoint / SceneTransform like the owner's members (the owner's pos/mat copy into these):
 #if 0
     U40Vec3 pos;                // 0x14
@@ -37,7 +39,9 @@ struct U40A7B0Owner {
     SceneTransform mat;          // 0x0c
     // fakematch: 2026-12-15 (iteration 219): the two words at 0x4c as typed members (symbol count, NOTES 199); old line:
     // char pad1[0x50 - 0x4c];
-    short unk4c, unk4e;
+    // 2026-12-15 (iteration 232): the two words are withdrawn (no reader; chosen for the count, see U40A7B0Target above). Old line:
+    // short unk4c, unk4e;
+    char pad1[0x50 - 0x4c];            // 0x4c: unknown
     U40A7B0Target* m_target;     // 0x50
     int m_54, m_58, m_5c, m_60, m_64;
 #if 0

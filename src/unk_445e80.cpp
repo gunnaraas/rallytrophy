@@ -1005,7 +1005,7 @@ int ServiceMenu::Frame()
         } else if (horiz != 0) {
             if (m_selected == 1) {
                 if (mode == 2) {
-                    FUN_00438c40(&tune[tuneRow], horiz, 0, 4);
+                    AdjustValue(&tune[tuneRow], horiz, 0, 4);
                     int idx = tune[tuneRow] + tuneRectFirst;
                     float cx = m_items[idx]->GetTopLeft().x +
                                (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;

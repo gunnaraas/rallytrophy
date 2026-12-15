@@ -51,10 +51,14 @@ public:
 #if 0
     int HitTest(HitPoint position, int first, int last); // 0x438f90
 #endif
+// 2026-12-15 (iteration 232): the phantom declarations of MenuScreen::HitTest, AdjustValue, DeleteItemRects, DrawIconCell removed; calls resolve to MenuScreen (include/unk_450ee0.h). Removing every MenuScreen-method phantom of the
+// screen headers winmain.cpp includes (-61 symbols) keeps FUN_004a2440 0x4a2440 exact (NOTES iteration 232). Old lines:
+#if 0
     int HitTest(Pair position, int first, int last); // 0x438f90
     void AdjustValue(int* value, int delta, int lo, int hi); // 0x438c40
     void DeleteItemRects();               // 0x438d00: clear the item rectangles
     void DrawIconCell(TextRenderer* text, SpriteCell* cell, float x, float y, int selected, int icon, int a, int b); // 0x438990
+#endif
     void SetupLabels();                // 0x43f570
     void DrawPlate(float x, float y);  // 0x43f740 (ret 8)
     int CheckCheatName(const char* name); // 0x43f8b0 (ret 4; this unused)

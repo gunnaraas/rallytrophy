@@ -237,7 +237,8 @@ void SceneTransform::Multiply(const SceneTransform* other)
 }
 
 // FUNCTION: RALLYTROPHY 0x4b5670
-void RawMatrix::FromEuler(float rx,float ry,float rz)
+// 2026-12-15 (iteration 232): RawMatrix is SceneTransform (include/unk_46c2c0.h); was `void RawMatrix::FromEuler(float rx,float ry,float rz)`.
+void SceneTransform::FromEuler(float rx,float ry,float rz)
 {
     float sx=(float)sin(rx);
     m[14]=0; m[13]=0; m[12]=0; m[11]=0; m[7]=0; m[3]=0;
@@ -254,7 +255,8 @@ void RawMatrix::FromEuler(float rx,float ry,float rz)
 // History: 224/230 bytes with float temporaries (VC6 reloaded s*z and t*z*y from memory); `double` temporaries for the
 // two shared products, narrowed with (float) casts at the subtractions, keep them in x87 registers (exact).
 // Rotation matrix about the (unit) axis by angle radians.
-void RawMatrix::FromAxisAngle(const Vec3& axis, float angle)
+// 2026-12-15 (iteration 232): RawMatrix is SceneTransform (include/unk_46c2c0.h); was `void RawMatrix::FromAxisAngle(const Vec3& axis, float angle)`.
+void SceneTransform::FromAxisAngle(const Vec3& axis, float angle)
 {
     float s = (float)sin(angle);
     m[15] = 1;
