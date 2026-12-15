@@ -6,6 +6,9 @@
 #ifndef UNK_46BB90_H
 #define UNK_46BB90_H
 
+// 2026-12-15 (iteration 217): SaveSnapshot / RestoreSnapshot read the Car's LightRec lights and glow objects (SceneNode::Detach / AttachTo(body), CarBody is
+// a ModelObject): SnapEffect and SnapLight are unused. Old text:
+#if 0
 // The effect helpers the snapshot calls on the light sprites (original: 0x4b2b90 / 0x4b2b30).
 class SnapEffect {
 public:
@@ -13,6 +16,7 @@ public:
     void SetParent(void* parent);      // 0x4b2b30
 };
 
+#endif
 // A mesh container's mesh (0x4a6800 returns the one at an index; Save/Restore move its deformation data).
 class SnapMesh {
 public:
@@ -67,6 +71,8 @@ struct SnapLamp {
 // Car::marker is the "windows" MaterialSprite, mode = Sprite::unk38; glow[] are ModelObject*); the sprite calls (AttachTo/Detach) keep this view.
 // 2026-12-15 (iteration 215): CarLight is a SceneNode now, but RestoreSnapshot calls Detach and AttachTo(body) on the same light / glow pointer and
 // Car::body is a CarBody (ModelBase, not a SceneNode): AttachTo(SceneNode*) would need a cast, so SnapLight / SnapEffect stay.
+// 2026-12-15 (iteration 217): CarBody : ModelObject; both snapshot functions use the Car's lights (Detach / AttachTo(body)); SnapLight / SnapEffect retired.
+#if 0 // 2026-12-15 (iteration 217): Car::LightRec
 // A light (0x1c bytes): glow sprite, state byte and a target dword set to `on` or `off`.
 struct SnapLight {
     SnapEffect* sprite;                // 0x00
@@ -77,6 +83,7 @@ struct SnapLight {
     int unk14;                         // 0x14
     int on;                            // 0x18
 };
+#endif
 // The tail of a wheel (wheel + 0x28 + n * 0x330 inside the Car): angles at +0x2a0 / +0x2a4.
 struct SnapWheel {
     BYTE unk0[0x2a0];
@@ -104,11 +111,14 @@ struct CarSnapView {
     SnapLamp lamp[4];                  // 0x1bcf0
     SnapMarker* marker;                // 0x1bd30
     BYTE unk1bd34[0x1bd40 - 0x1bd34];
+#if 0 // 2026-12-15 (iteration 217): Car::lightFrontLeft.. / glow
     SnapLight light[6];                // 0x1bd40
     BYTE unk1bde8[0x1be20 - 0x1bde8];
     SnapLight light2[4];               // 0x1be20
     BYTE unk1be90[0x1be9c - 0x1be90];
     SnapEffect* glow[8];               // 0x1be9c
+#endif
+    BYTE unk1bd40[0x1bebc - 0x1bd40];
     BYTE unk1bebc[0x1c730 - 0x1bebc];
     void ApplyWheel(int n);            // 0x45a7a0 (thiscall on the Car)
     int flagA;                         // 0x1c730

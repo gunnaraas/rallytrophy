@@ -273,7 +273,7 @@ int Drivetrain::SelectGear()
 {
     CarBody* b = car->body;
     Vec3 v(*(const Vec3*)&b->vel);
-    const Vec3* fwd = (const Vec3*)&b->rot.m[8];
+    const Vec3* fwd = (const Vec3*)&b->local.m[8];
     float dot = v.x * fwd->x + v.y * fwd->y + v.z * fwd->z;
     if (*(unsigned*)&dot & 0x80000000)
         v -= *fwd * dot;

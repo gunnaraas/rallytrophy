@@ -28,6 +28,8 @@ struct BodyElem {                       // 0x50-byte element of the array at bod
     ~BodyElem() {}
 };
 
+// 2026-12-15 (iteration 217): ModelBase was ModelObject (include/model_object.h, ctor 0x4a6890, dtor 0x4a6cb0, UpdateBoundsFromMesh 0x4a6dc0); CarBody derives from it. Old text:
+#if 0
 class ModelBase {                       // base initialiser 0x4a6890, destructor body 0x4a6cb0
 public:
     ModelBase();
@@ -37,6 +39,8 @@ public:
     int id;                             // 0x08
     BYTE pad[8];
 };
+#endif
+#include "model_object.h"
 
 struct IV {                             // plain vector with inline ops (no destructor)
     float x, y, z;
@@ -48,16 +52,22 @@ struct IV {                             // plain vector with inline ops (no dest
 inline IV Scale(const IV& v, float k) { IV r; r.x = v.x * k; r.y = v.y * k; r.z = v.z * k; return r; }
 inline void ScaleBy(IV& v, float k) { v.x = k * v.x; v.y = k * v.y; v.z = k * v.z; }
 
+// fakematch: 2026-12-15 (iteration 217): PlainMat4 is unused since CarBody::world became SceneNode::world; retiring it (-9 symbols in every TU)
+// flips LoadConfig 0x411600 (the symbol-count tie of iteration 199, 6 bytes), so the declaration stays.
 struct PlainMat4 {                      // 4x4 float matrix without constructor or destructor
     float m[16];
 };
 
+// 2026-12-15 (iteration 217): Mat4 is SceneTransform (include/scene_object.h): CarBody::rot (0x20) is SceneNode::local, and Mul 0x4b5490 sits
+// in the matrix TU (src/unk_4b5360.cpp) next to SceneTransform::Multiply 0x4b55e0. Old text:
+#if 0
 struct Mat4 {                           // 4x4 float matrix with the empty destructor (EH frame)
     float m[16];
     Mat4() {}
     ~Mat4() {}
     void Mul(const Mat4& o);            // 0x4b5490
 };
+#endif
 
 struct DV3 {                            // three dwords with the empty destructor
     DWORD x, y, z;
@@ -74,17 +84,29 @@ struct FV3 {
 struct Mat4Src {                        // 0x14c sub-object, built from the rotation (0x4b5140)
     int v[4];
     ~Mat4Src() {}
+#if 0 // 2026-12-15 (iteration 217): takes SceneTransform (was Mat4)
     void Init(const Mat4* rot);         // 0x4b5140
+#endif
+    void Init(const SceneTransform* rot); // 0x4b5140
 };
 
 
 struct PtRot {
     ~PtRot() {}                          // vector at body+0x218, rotated through 0x4b5850
     float x, y, z;
+#if 0 // 2026-12-15 (iteration 217): takes SceneTransform (was Mat4)
     ScenePoint Rot(const Mat4* m); // 0x4b5850
+#endif
+    ScenePoint Rot(const SceneTransform* m); // 0x4b5850
 };
 
+// 2026-12-15 (iteration 217): CarBody is a ModelObject (SceneNode): pos / rot / world / box..boxC / meshHead / d128 are SceneNode::position / local /
+// world / boundsA and ModelObject::meshes / triangleCache. The ctor's EH map (states 1..21: 0x134 .. 0x224, 0x244, 0x250, 0x25c, 0x26c, 0x278)
+// has no state for 0x14 / 0x20 and gives 0x244 (not 0x240) and two 12-byte members at 0x26c / 0x278 (new 0x284). Old base line:
+#if 0
 class CarBody : public ModelBase {
+#endif
+class CarBody : public ModelObject {
 public:
     CarBody(const CarBody* proto, float mass, const DWORD* scaleIn, const DWORD* upIn); // 0x41bab0
     virtual ~CarBody();                 // 0x41bd70
@@ -94,10 +116,13 @@ public:
     void Reset();                       // 0x41be00
     void Integrate();                   // 0x41c010
     void Damp(float a, float b);        // 0x41c220
+#if 0 // 2026-12-15 (iteration 217): ModelObject::meshes
     MeshList& Meshes() { return *(MeshList*)&meshHead; }
+#endif
     class Vec3 FUN_004204f0(const class Vec3& point); // 0x4204f0: world point -> body frame (out of line, hidden return pointer)
     static unsigned int PlaneMask(const float* planes, const float* p); // 0x41ba60
 
+#if 0 // 2026-12-15 (iteration 217): inherited from SceneNode / ModelObject (see above)
     ScenePoint pos;                     // 0x14
     Mat4 rot;                           // 0x20
     PlainMat4 world;                    // 0x60: 4x4 world matrix (row vectors, translation in row 3); plain: a Mat4 would add an EH state
@@ -107,12 +132,16 @@ public:
     BYTE unkc4[0x124 - 0xc4];           // 2026-12-15 (iteration 216): a float margin here (boundsA radius, PlaceAt's sweep term) read through CarBody made PlaceAt 3617 bytes / 2287 differing, and the extra member moved LoadConfig: it stays a W7_Body view member
     MeshNode* meshHead;                 // 0x124: the MeshList of the model part (list head), see Meshes()
     DWORD d128;
+#endif
     float mass;                         // 0x12c
     float invMass;                      // 0x130
     DV3 scale;                          // 0x134
     FV3 scaleInv;                       // 0x140
     Mat4Src src14c;                     // 0x14c
+#if 0 // 2026-12-15 (iteration 217): SceneTransform (was Mat4)
     Mat4 inertia;                       // 0x15c
+#endif
+    SceneTransform inertia;             // 0x15c
     ScenePoint linMom;                  // 0x19c
     ScenePoint angMom;                  // 0x1a8
     ScenePoint g1b4, g1c0;              // 0x1b4, 0x1c0
@@ -132,9 +161,14 @@ public:
     BodyAttach* attach;                 // 0x234
     BodyElem* elems;                    // 0x238
     DWORD d23c;
+#if 0 // 2026-12-15 (iteration 217): the ctor's EH map has a 12-byte member at 0x244 (not 0x240); Reset and PlaceAt clear the dword at 0x240
     DV3 d240;                           // 0x240
     DWORD d24c;
+#endif
+    DWORD d240;                         // 0x240
+    DV3 d244;                           // 0x244
     ScenePoint g250, g25c;              // 0x250, 0x25c
     DWORD d268;
+    ScenePoint g26c, g278;              // 0x26c, 0x278 (ctor EH states 20 / 21; new 0x284)
 };
 #endif

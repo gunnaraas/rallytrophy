@@ -7,7 +7,7 @@ extern int DAT_00502430[3];
 
 
 // FUNCTION: RALLYTROPHY 0x4b5140
-void Mat4Src::Init(const Mat4* rot)
+void Mat4Src::Init(const SceneTransform* rot)
 {
     const float* m = rot->m;
     float* q = (float*)v;

@@ -1282,9 +1282,9 @@ void Car::EndFrame()
         W4_Set(t, shadowPos);
         float y = t.y;
         CarBody* b = body;
-        t.x = t.x + y * b->rot.m[1];
-        t.y = y * b->rot.m[5];
-        t.z = t.z + y * b->rot.m[9];
+        t.x = t.x + y * b->local.m[1];
+        t.y = y * b->local.m[5];
+        t.z = t.z + y * b->local.m[9];
         ((W4_Shadow*)shadow)->pos.Set(t);
     }
     float dtSec = dtMs * 0.001f;
@@ -1310,7 +1310,7 @@ void Car::EndFrame()
     UpdateLights();
     UpdateVisuals(dtSec);
     Stage* stage = stageRef.stage;
-    ScenePoint* position = &body->pos;
+    ScenePoint* position = &body->position;
     Checkpoint* cp = stage->NearestCheckpoint((Vec3*)position, 0);
     if (cp) {
         {
@@ -1484,7 +1484,7 @@ void Car::Update(int dt)
             if (player->roundState != 2)
                 ProcessContacts();
             contactCount = 0;
-            b->d240.x = 0;
+            b->d240 = 0;
         }
     }
     if (player->local && replayMode != 2) {
@@ -1771,7 +1771,7 @@ void Car::ApplySuspensionForces()
 void Car::UpdateWheelContact()
 {
     float radius = tireWidth * 0.45f;
-    float loadForce = body->rot.m[5] * tireMass * 9.81f;
+    float loadForce = body->local.m[5] * tireMass * 9.81f;
     float* r = &spring[0].vel;
     float* wp = &wheel[0].vec124.z;
     for (int i = 0; i < 4; i++) {
@@ -1784,18 +1784,18 @@ void Car::UpdateWheelContact()
         local.z = wp[0];
         float t = W7_kOne + rideTop;
         local.y = wp[-1] + radius;
-        const float* matrix = body->rot.m;
+        const float* matrix = body->local.m;
         const float* point = (const float*)&local;
         float* result = (float*)&world;
         W6_XFORM_ROW();
-        Vec3 dir = *(Vec3*)&body->rot.m[4];
+        Vec3 dir = *(Vec3*)&body->local.m[4];
         float k;
         dir.x *= (k = -t);
         dir.y *= k;
         dir.z *= k;
-        world.x += body->pos.x;
-        world.y += body->pos.y;
-        world.z += body->pos.z;
+        world.x += body->position.x;
+        world.y += body->position.y;
+        world.z += body->position.z;
         float hFrac = ((W6_Query*)&vec1464)->Trace(radius, &world, &dir, 0, 0);
         float dist = hFrac * t;
         // comp and the rideTop test use the x87 product hFrac * t, not the stored dist (the original's operands)
@@ -1855,7 +1855,10 @@ void Car::UpdateWheelContact()
         r[0] = vel;
         wp[-0x114 / 4] = t2;
         if (((int*)wp)[0x16c / 4]) {
+#if 0 // 2026-12-15 (iteration 217): SceneNode::local (was CarBody::rot); the old line:
             *(ScenePoint*)&world -= *(ScenePoint*)&body->rot.m[4] * dist; // original's vector class is ScenePoint (0x40b0c0)
+#endif
+            *(ScenePoint*)&world -= *(ScenePoint*)&body->local.m[4] * dist; // original's vector class is ScenePoint (0x40b0c0)
             if (!((W6_Query*)&vec1464)->Surface(radius + 0.01f, &world, &hitNormal[i], &hitDepth[i], &hitPoint[i], &wheelSurface[i])) {
                 ((int*)wp)[0x16c / 4] = 0;
             } else {

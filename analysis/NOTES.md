@@ -4734,3 +4734,42 @@ depend on the spelling of the translation read. Only the two dated lines above w
   their numbers (plain body->depth: UpdateWheelContact 235 -> 684 differing); when either function nears exact, try the
   plain member read first. Next header rounds: CarBody : ModelObject (evidence in this section; removes the AttachTo
   casts), the two ShadowCaster classes (unk_4ba440.h vs unk_46fdf0.h), SweepQuery/TriCollector as one class.
+
+## Iteration 217 (CarBody : ModelObject) (2026-12-15)
+
+Baseline per-file status recorded first (full non-quiet run: MATCH 2024 / NONMATCHING 61; UpdateWheelContact 1138 / 235, PlaceAt 3614 / 749).
+- Landed: `class CarBody : public ModelObject` (include/unk_41b9e0.h). ModelObject moved to the new include/model_object.h (included by
+  unk_41b9e0.h where ModelBase stood, and by include/model_triangle_cache.h, whose old text is in `#if 0`); ModelBase is retired (`#if 0`).
+  CarBody's own pos / rot / world / box / boxB / boxC / unkc4 / meshHead / d128 are gone (`#if 0`): users read SceneNode::position / local /
+  world / boundsA.a / .b / .c and ModelObject::meshes; CopyMeshTransform is ModelObject::UpdateBoundsFromMesh (0x4a6dc0), Meshes() is `meshes`.
+- Finding (EH map, tools/ehmap.py 0x41bab0): the ctor's unwind states are 0 = ModelObject, 1..16 = 0x134 .. 0x224, 17 = 0x244, 18/19 =
+  0x250 / 0x25c, 20/21 = 0x26c / 0x278 (new 0x284). The old layout matched the ctor's state numbers only by count: its own ScenePoint pos
+  and Mat4 rot stood in for the two members at 0x26c / 0x278 (match.py does not compare unwind tables). With the real base the ctor first
+  came out 2 states low (ebx 0x13 vs 0x15); fixed by the evidenced layout: `DWORD d240` (0x240, cleared by Reset and PlaceAt), `DV3 d244`
+  (was `d240` / `d24c`) and `ScenePoint g26c, g278`. Ctor 663 bytes exact, dtor / Reset / UpdateInertia / Integrate / Damp exact.
+- Mat4 is SceneTransform: CarBody::rot is SceneNode::local, and Mat4::Mul 0x4b5490 sits in the matrix TU (src/unk_4b5360.cpp) next to
+  SceneTransform::Multiply 0x4b55e0. Mul is declared on SceneTransform (scene_object.h), Mat4Src::Init 0x4b5140 and PtRot::Rot 0x4b5850 take
+  `const SceneTransform*`, CarBody::inertia and UpdateInertia's `t` are SceneTransform; Mat4 is in `#if 0`. All exact.
+- AttachTo: RebuildLights 0x45a980, SaveSnapshot 0x46bc90 / RestoreSnapshot 0x46be50 and AttachLights 0x4646c0 read the Car's LightRec
+  lights (lightFrontLeft/Right, lightRear, lightBrake, lightReverse: CarLight*, broken, mesh = MeshNode::Find(&light->position.x), target,
+  off / on) and glow[] (ModelObject*), and call SceneNode::AttachTo(body) / Detach() directly. AttachLights, Save/RestoreSnapshot exact at
+  once. RebuildLights with plain `body` keeps the pointer in ebx across the calls (410 / 421 bytes); the original re-reads it for each call
+  (the old view's `bodyV` volatile union member): kept exact with `CarBody* volatile& attachBody = body;`, tagged `// fakematch:`.
+  Retired views (`#if 0`): DmgMesh / DmgMeshList / DmgBody / DmgSprite / DmgLight and CarDamageView's body / hoodCrash / trunkCrash /
+  lights / glow (include/unk_459890.h); SnapEffect / SnapLight and CarSnapView's light / light2 / glow (include/unk_46bb90.h);
+  CarLightPart / CarLightRec / CarLightsView / MeshOwner / BodyMeshList / LightBody (src/unk_45e480.cpp).
+- Reactors: FUN_004a2440, LoadConfig 0x411600, SaveGame::LoadSlot 0x44d6a0 and SnowFall 0x474c50 exact after every stage (header layout, Mat4 =
+  SceneTransform, the three AttachTo conversions and the view retirements). Retiring the now unused PlainMat4 (-9 symbols in every TU) flipped
+  LoadConfig (6 bytes, the iteration-199 tie): PlainMat4 stays, tagged `// fakematch:` in include/unk_41b9e0.h. No residue declarations added.
+- unk_45ad10.cpp: UpdateWheelContact 1138 / 235 and PlaceAt 3614 / 749 unchanged (the W6/W7 body views are untouched; its CarBody reads now use
+  position / local, `d240 = 0`). Every other CarBody user TU per-function identical (two old lines whose code changed kept in `#if 0`).
+- Left: PlaceAt's W7_Body margin is boundsA.d (0xc4) now reachable through the body (iteration 216: the direct read costs an extra body reload);
+  the other CarBody stand-ins (CarBodyV, StBody, BodyObject, MirrorCar views, PhysBody/U40A850Body) are separate rounds.
+- Full: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0 (one rename: SceneTransform::Mul 0x4b5490); reloccheck 0 definite (105); relocset 7;
+  every `//` line of the main repo's versions of the changed files present verbatim. ~45 single-file compiles, 3 full runs.
+- Merge review (iteration 217): accepted. CarBody : ModelObject, ModelBase retired, Mat4 = SceneTransform; the ctor's
+  EH map gave CarBody's real tail (d240/d244/g26c/g278) — the old layout matched the state count only (match.py does
+  not compare unwind tables; worth a tool check). Steering kept, both tagged: RebuildLights' volatile body reference
+  (the original re-reads body per call) and the unused PlainMat4 kept for LoadConfig's residue — lead: replace it with
+  a real evidence-backed residue. Next: other CarBody stand-ins (CarBodyV, StBody, BodyObject, MirrorCar, PhysBody/
+  U40A850Body), ShadowCaster classes, SweepQuery/TriCollector.

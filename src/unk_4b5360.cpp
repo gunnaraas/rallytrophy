@@ -32,7 +32,7 @@ BasisMatrix::BasisMatrix(const FV3& a,const FV3& b,const FV3& c)
 // this = this * o for 4x4 row-major matrices (row vectors), computed in place one row at a time.
 // Matches as the original's own __asm body: `this` spilled by the compiler for `mov ecx, this`, no saved registers.
 // History: analysis/history/unk_4b5140.md
-void Mat4::Mul(const Mat4& o)
+void SceneTransform::Mul(const SceneTransform& o)
 {
     // For each of the four rows r of this: r = r * o (r[j] = sum over k of r[k] * o.m[4k + j]).
     __asm {
@@ -285,7 +285,7 @@ void RawMatrix::FromAxisAngle(const Vec3& axis, float angle)
 // ADDRESS of the pointer parameter (`lea edx, mat` instead of `mov`), so it multiplies by stack words instead of
 // *mat; kept as written. Matches as the original's own __asm block; the copy-out of r is compiler code.
 // History: analysis/history/unk_4b5140.md
-ScenePoint PtRot::Rot(const Mat4* mat)
+ScenePoint PtRot::Rot(const SceneTransform* mat)
 {
     ScenePoint r;
     __asm {

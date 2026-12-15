@@ -2343,6 +2343,9 @@ void Car::LoadTextures(const std::string& dir)
 }
 
 // ===== wiring helpers (0x4644b0 - 0x464940) =====
+// 2026-12-15 (iteration 217): AttachLights reads the Car's LightRec lights and calls SceneNode::AttachTo(body) (CarBody is a ModelObject): the light views
+// below are unused. Old text:
+#if 0
 // Light slot of the car (0x1c bytes; Car+0x1bd40 .. +0x1be90, twelve in groups of 3, 3, 2, 2, 2).
 struct CarLightPart {
     void SetParent(void* parent);      // 0x4b2b30
@@ -2370,6 +2373,7 @@ struct CarLightsView {
     BYTE unk28[0x1bd40 - 0x28];
     CarLightRec rec[12];               // 0x1bd40
 };
+#endif
 
 // original: FUN_004644b0
 // FUNCTION: RALLYTROPHY 0x4644b0
@@ -2517,6 +2521,7 @@ void Car::ResetControls()
     car->replayMode = 0;
 }
 
+#if 0 // 2026-12-15 (iteration 217): AttachLights reads Car::body->meshes (ModelObject::meshes, MeshNode::Find)
 // The body's mesh container (Car+0x24 + 0x124): At returns the owner whose Find looks a mesh up by name.
 struct MeshOwner {
     LightMesh* Find(const void* name); // 0x4b9790
@@ -2528,49 +2533,49 @@ struct LightBody {
     BYTE unk0[0x124];
     BodyMeshList meshes;               // 0x124
 };
+#endif
 
 // original: FUN_004646c0
 // FUNCTION: RALLYTROPHY 0x4646c0
 void Car::AttachLights()
 {
-    CarLightsView* v = (CarLightsView*)this;
-    MeshOwner* owner = v->body->meshes.At(0);
+    MeshNode* owner = body->meshes.At(0);
     for (int i = 0; i < 3; i++) {
-        if (v->rec[i].light) {
-            v->rec[i].light->SetParent(v->body);
-            v->rec[i].mesh = owner->Find(v->rec[i].light->name);
-            v->rec[i].flag = 0;
-            if (v->rec[i].target) {
-                *v->rec[i].target = v->rec[i].value;
+        if (lightFrontLeft[i].light) {
+            lightFrontLeft[i].light->AttachTo(body);
+            lightFrontLeft[i].mesh = owner->Find(&lightFrontLeft[i].light->position.x);
+            lightFrontLeft[i].broken = 0;
+            if (lightFrontLeft[i].target) {
+                *lightFrontLeft[i].target = lightFrontLeft[i].off;
             }
         }
-        if (v->rec[i + 3].light) {
-            v->rec[i + 3].light->SetParent(v->body);
-            v->rec[i + 3].mesh = owner->Find(v->rec[i + 3].light->name);
-            v->rec[i + 3].flag = 0;
-            if (v->rec[i + 3].target) {
-                *v->rec[i + 3].target = v->rec[i + 3].value;
+        if (lightFrontRight[i].light) {
+            lightFrontRight[i].light->AttachTo(body);
+            lightFrontRight[i].mesh = owner->Find(&lightFrontRight[i].light->position.x);
+            lightFrontRight[i].broken = 0;
+            if (lightFrontRight[i].target) {
+                *lightFrontRight[i].target = lightFrontRight[i].off;
             }
         }
     }
     for (int j = 0; j < 2; j++) {
-        if (v->rec[j + 8].light) {
-            v->rec[j + 8].light->SetParent(v->body);
-            v->rec[j + 8].mesh = owner->Find(v->rec[j + 8].light->name);
-            v->rec[j + 8].flag = 0;
-            if (v->rec[j + 8].target) {
-                *v->rec[j + 8].target = v->rec[j + 8].value;
+        if (lightBrake[j].light) {
+            lightBrake[j].light->AttachTo(body);
+            lightBrake[j].mesh = owner->Find(&lightBrake[j].light->position.x);
+            lightBrake[j].broken = 0;
+            if (lightBrake[j].target) {
+                *lightBrake[j].target = lightBrake[j].off;
             }
         }
-        if (v->rec[j + 6].light) {
-            v->rec[j + 6].light->SetParent(v->body);
-            v->rec[j + 6].mesh = owner->Find(v->rec[j + 6].light->name);
-            v->rec[j + 6].flag = 0;
+        if (lightRear[j].light) {
+            lightRear[j].light->AttachTo(body);
+            lightRear[j].mesh = owner->Find(&lightRear[j].light->position.x);
+            lightRear[j].broken = 0;
         }
-        if (v->rec[j + 10].light) {
-            v->rec[j + 10].light->SetParent(v->body);
-            v->rec[j + 10].mesh = owner->Find(v->rec[j + 10].light->name);
-            v->rec[j + 10].flag = 0;
+        if (lightReverse[j].light) {
+            lightReverse[j].light->AttachTo(body);
+            lightReverse[j].mesh = owner->Find(&lightReverse[j].light->position.x);
+            lightReverse[j].broken = 0;
         }
     }
 }

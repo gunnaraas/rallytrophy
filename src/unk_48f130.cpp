@@ -149,7 +149,7 @@ void RaceMode::ResetFlaggedPlayers()
                     if (j != i && !m_players[j]->flagged) {
                         CarBody* own = car->body;
                         CarBody* other = m_players[j]->car->body;
-                        if (FUN_004ad1d0(&own->box.x, &other->box.x, own->rot.m, other->rot.m, &own->pos.x, &other->pos.x)) {
+                        if (FUN_004ad1d0(&own->boundsA.a.x, &other->boundsA.a.x, own->local.m, other->local.m, &own->position.x, &other->position.x)) {
                             goto next;
                         }
                     }

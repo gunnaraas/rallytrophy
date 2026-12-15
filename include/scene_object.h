@@ -38,6 +38,7 @@ struct SceneTransform {
     SceneTransform() {}
     ~SceneTransform() {}
     void Multiply(const SceneTransform* other); // original: FUN_004b55e0
+    void Mul(const SceneTransform& o); // 0x4b5490: this = this * o (2026-12-15, iteration 217: was Mat4::Mul, include/unk_41b9e0.h)
     void Identity()
     {
         m[0] = m[5] = m[10] = m[15] = 1;

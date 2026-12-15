@@ -34,6 +34,8 @@ struct MeshTriangleCache {
     std::vector<float*> records;
 };
 
+// 2026-12-15 (iteration 217): ModelObject moved to include/model_object.h (CarBody, include/unk_41b9e0.h, derives from it). Old text:
+#if 0
 class ModelObject : public SceneNode {
 public:
     ModelObject();                                   // 0x4a6890
@@ -51,5 +53,7 @@ public:
     MeshList meshes;                                 // 0x124
     MeshTriangleCache* triangleCache;                // 0x128
 };
+#endif
+#include "model_object.h"
 
 #endif

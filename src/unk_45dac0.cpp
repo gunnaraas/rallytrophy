@@ -86,7 +86,7 @@ float Car::SunFactor(void* models)
         const float* matrix;
         float* result;
         matrix = body->world.m;
-        point = &body->boxC.x;
+        point = &body->boundsA.c.x;
         result = (float*)&p;
         SUN_TRANSFORM();
     }

@@ -150,8 +150,8 @@ inline void BodyTransform(Vec3* out, const Vec3* in, const float* m, const Vec3*
 #define PBODY ((CarBody*)s_body)
 
 // Body-relative vectors: right axis (0x20), forward axis (0x40), velocity (0x1cc).
-#define BODY_RIGHT (*(Vec3*)PBODY->rot.m)
-#define BODY_FORWARD (*(Vec3*)&PBODY->rot.m[8])
+#define BODY_RIGHT (*(Vec3*)PBODY->local.m)
+#define BODY_FORWARD (*(Vec3*)&PBODY->local.m[8])
 #define BODY_VELOCITY (*(Vec3*)&PBODY->vel)
 
 // VC6 loads const float objects from memory instead of folding them, which
@@ -447,8 +447,8 @@ Particle* CarParticles::SpawnCoreA(float rate)
     float h = PCAR->radius;
     local.y -= h;
     local.x += 0.05f - (rand() & 0xff) * 0.000390625f;
-    const float* trans = &PBODY->pos.x;
-    const float* mat = PBODY->rot.m;
+    const float* trans = &PBODY->position.x;
+    const float* mat = PBODY->local.m;
     const float* in = (const float*)&local;
     float* out = (float*)&p->position;
     X87XformT(out, in, mat, trans);
@@ -750,8 +750,8 @@ Particle* CarParticles::SpawnCoreC(float rate)
     float h = PCAR->radius;
     local.y -= h;
     local.x += 0.05f - (rand() & 0xff) * 0.000390625f;
-    const float* trans = &PBODY->pos.x;
-    const float* mat = PBODY->rot.m;
+    const float* trans = &PBODY->position.x;
+    const float* mat = PBODY->local.m;
     const float* in = (const float*)&local;
     float* out = (float*)&p->position;
     BODY_TRANSFORM(); // the X87XformT helper builds 4 bytes off here (2026-12-06); A and B use the helper

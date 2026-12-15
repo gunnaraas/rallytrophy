@@ -60,12 +60,12 @@ void Car::UpdateLights()
     CarBody* body = this->body;
     front.x = front.y = front.z = 0.0f;
     rear.x = rear.y = rear.z = 0.0f;
-    front.z = body->boxB.z;
-    rear.z = body->box.z;
+    front.z = body->boundsA.b.z;
+    rear.z = body->boundsA.a.z;
     float level;
     intact = 0;
     i = 0;
-    level = (body->boxB.y + body->box.y) * 0.5f;
+    level = (body->boundsA.b.y + body->boundsA.a.y) * 0.5f;
     rear.y = level;
     front.y = level;
     for (; i < 3; i++) {
@@ -79,8 +79,8 @@ void Car::UpdateLights()
                 float* out;
                 const float* mat;
                 const float* in;
-                trans = &body->pos.x;
-                mat = body->rot.m;
+                trans = &body->position.x;
+                mat = body->local.m;
                 in = (const float*)&front;
                 out = &lightPos.x;
                 LIGHT_TRANSFORM();
@@ -104,8 +104,8 @@ void Car::UpdateLights()
                 const float* mat;
                 float* out;
                 const float* trans;
-                trans = &body->pos.x;
-                mat = body->rot.m;
+                trans = &body->position.x;
+                mat = body->local.m;
                 in = (const float*)&front;
                 out = &lightPos.x;
                 LIGHT_TRANSFORM();
@@ -135,8 +135,8 @@ void Car::UpdateLights()
             const float* mat;
             float* out;
             const float* trans;
-            trans = &body->pos.x;
-            mat = body->rot.m;
+            trans = &body->position.x;
+            mat = body->local.m;
             in = (const float*)&rear;
             out = &lightPos.x;
             LIGHT_TRANSFORM();
@@ -159,8 +159,8 @@ void Car::UpdateLights()
             const float* mat;
             float* out;
             const float* trans;
-            trans = &body->pos.x;
-            mat = body->rot.m;
+            trans = &body->position.x;
+            mat = body->local.m;
             in = (const float*)&rear;
             out = &lightPos.x;
             LIGHT_TRANSFORM();

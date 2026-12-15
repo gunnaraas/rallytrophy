@@ -750,7 +750,7 @@ void Car::RepairAll()
 void Car::RepairBody()
 {
     damageBody = 0;
-    body->Meshes().At(0)->Repair();
+    body->meshes.At(0)->Repair();
     if (trunkCrash) {
         trunkCrash->meshes.At(0)->Repair();
     }
@@ -786,68 +786,70 @@ void Car::RepairBody()
 // Volatile byte stores preserve the target's ordering before each target-pointer load.
 void Car::RebuildLights()
 {
-    CarDamageView* v = (CarDamageView*)this;
     int i;
-    DmgMesh* mesh = v->body->meshes.At(0);
+    MeshNode* mesh = body->meshes.At(0);
+    // fakematch: 2026-12-15 (iteration 217): the original re-reads Car::body for every AttachTo call; VC6 keeps the plain member in a register
+    // across the calls, so they read it through a volatile reference (the old CarDamageView's `bodyV` union member did the same).
+    CarBody* volatile& attachBody = body;
     noFrontLight = 0;
-    DmgSprite** g = &v->glow[5];
-    DmgLight* l = v->lightFrontLeft;
+    ModelObject** g = &glow[5];
+    LightRec* l = lightFrontLeft;
     for (i = 0; i < 3; i++) {
-        if (l->sprite) {
-            l->sprite->SetParent(v->bodyV);
-            l->mesh = mesh->Find(&l->sprite->name);
-            *(volatile BYTE*)&l->dead = 0;
-            int* t = l->target;
+        if (l->light) {
+            l->light->AttachTo(attachBody);
+            l->mesh = mesh->Find(&l->light->position.x);
+            *(volatile BYTE*)&l->broken = 0;
+            Texture** t = l->target;
             if (t) {
-                *t = l->value;
+                *t = l->off;
             }
         }
-        if (l[3].sprite) {
-            l[3].sprite->SetParent(v->bodyV);
-            l[3].mesh = mesh->Find(&l[3].sprite->name);
-            *(volatile BYTE*)&l[3].dead = 0;
-            int* t3 = l[3].target;
+        if (l[3].light) {
+            l[3].light->AttachTo(attachBody);
+            l[3].mesh = mesh->Find(&l[3].light->position.x);
+            *(volatile BYTE*)&l[3].broken = 0;
+            Texture** t3 = l[3].target;
             if (t3) {
-                *t3 = l[3].value;
+                *t3 = l[3].off;
             }
         }
         if (g[-3]) {
-            g[-3]->SetParent(v->bodyV);
+            g[-3]->AttachTo(attachBody);
         }
         if (g[0]) {
-            g[0]->SetParent(v->bodyV);
+            g[0]->AttachTo(attachBody);
         }
         g++;
         l++;
     }
-    l = v->lightBrake;
+    l = lightBrake;
     for (i = 0; i < 2; i++) {
-        if (l->sprite) {
-            l->sprite->SetParent(v->bodyV);
-            l->mesh = mesh->Find(&l->sprite->name);
-            *(volatile BYTE*)&l->dead = 0;
-            int* t = l->target;
+        if (l->light) {
+            l->light->AttachTo(attachBody);
+            l->mesh = mesh->Find(&l->light->position.x);
+            *(volatile BYTE*)&l->broken = 0;
+            Texture** t = l->target;
             if (t) {
-                *t = l->value;
+                *t = l->off;
             }
         }
-        if (l[-2].sprite) {
-            l[-2].sprite->SetParent(v->bodyV);
-            l[-2].mesh = mesh->Find(&l[-2].sprite->name);
-            l[-2].dead = 0;
+        if (l[-2].light) {
+            l[-2].light->AttachTo(attachBody);
+            l[-2].mesh = mesh->Find(&l[-2].light->position.x);
+            l[-2].broken = 0;
         }
-        if (l[2].sprite) {
-            l[2].sprite->SetParent(v->bodyV);
-            l[2].mesh = mesh->Find(&l[2].sprite->name);
-            l[2].dead = 0;
+        if (l[2].light) {
+            l[2].light->AttachTo(attachBody);
+            l[2].mesh = mesh->Find(&l[2].light->position.x);
+            l[2].broken = 0;
         }
         l++;
     }
-    if (v->glow[0]) {
-        v->glow[0]->SetParent(v->bodyV);
+    if (glow[0]) {
+        glow[0]->AttachTo(attachBody);
     }
-    if (v->glow[1]) {
-        v->glow[1]->SetParent(v->bodyV);
+    if (glow[1]) {
+        glow[1]->AttachTo(attachBody);
     }
 }
 

@@ -199,9 +199,9 @@ static __forceinline void Normalize(Vec3Slot& v)
 void AIDriver::UpdateForward()
 {
     Car* c = player->car;
-    forward.x = c->body->rot.m[8];
+    forward.x = c->body->local.m[8];
     forward.y = 0;
-    forward.z = c->body->rot.m[10];
+    forward.z = c->body->local.m[10];
     Normalize(forward);
 }
 
@@ -797,9 +797,9 @@ float AIDriver::FUN_0049d970()
     vel.z = body->vel.z;
     vel.y = 0;
     Vec3 fwd;
-    fwd.x = body->rot.m[8];
-    fwd.z = body->rot.m[10];
-    fwd.y = body->rot.m[9];
+    fwd.x = body->local.m[8];
+    fwd.z = body->local.m[10];
+    fwd.y = body->local.m[9];
     Vec3 vel2 = *(Vec3*)&body->vel;
     float look = 5.0f;
     if (vel2.Length() > DAT_004e134c) {
@@ -1035,7 +1035,7 @@ float AIDriver::FUN_0049e3d0()
         p.y = p.y * k; // p.y is 0: VC6 folds the product after propagation, so it stores 0 but no longer knows p.y
         p.z = p.z * k;
     }
-    p = car->body->pos + p * DAT_00500d00;
+    p = car->body->position + p * DAT_00500d00;
     p.y = 0;
 
     // Advance while the next segment is closer than the current one.
@@ -1202,7 +1202,7 @@ float AIDriver::FUN_0049e3d0()
 
     // Steering offset: the target's side of the car's heading.
     n = *(ScenePoint*)&unk48;
-    n -= car->body->pos;
+    n -= car->body->position;
     n.y = 0;
     float px = n.x;
     n.x = n.z;

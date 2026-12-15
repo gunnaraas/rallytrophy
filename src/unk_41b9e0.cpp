@@ -324,15 +324,18 @@ CarBody::CarBody(const CarBody* proto, float m, const DWORD* s, const DWORD* u)
     pu[0] = u[0];
     pu[1] = u[1];
     pu[2] = u[2];
-    centre = pos + up.Rot(&rot);
+    centre = position + up.Rot(&local);
     Z3(force);
     Z3(torque);
     Z3(force2);
     *(DWORD*)&dt = 0x3c23d70a;
     Z3(torque2);
+#if 0 // 2026-12-15 (iteration 217): ModelObject::meshes (was the Meshes() view of meshHead); the old line:
     Meshes().Insert((const MeshModel*)((CarBody*)proto)->Meshes().At(0), 0.0f); // MeshNode derives MeshModel at offset 0 (defined in model_triangle_cache.h)
-    CopyMeshTransform();
-    src14c.Init(&rot);
+#endif
+    meshes.Insert((const MeshModel*)((CarBody*)proto)->meshes.At(0), 0.0f); // MeshNode derives MeshModel at offset 0 (defined in model_triangle_cache.h)
+    UpdateBoundsFromMesh();
+    src14c.Init(&local);
     inertia.m[3] = 0; inertia.m[2] = 0; inertia.m[1] = 0;
     inertia.m[7] = 0; inertia.m[6] = 0; inertia.m[4] = 0;
     inertia.m[11] = 0; inertia.m[9] = 0; inertia.m[8] = 0;
@@ -340,10 +343,10 @@ CarBody::CarBody(const CarBody* proto, float m, const DWORD* s, const DWORD* u)
     inertia.m[0] = inertia.m[5] = inertia.m[10] = inertia.m[15] = 1.0f;
     UpdateInertia();
     elems = new BodyElem[0x100];
-    d24c = 0;
-    d240.x = 0;
-    d240.z = 0;
-    d240.y = 0;
+    d244.z = 0;
+    d240 = 0;
+    d244.y = 0;
+    d244.x = 0;
     d268 = 0;
     d23c = 0;
     id = -1;
@@ -373,10 +376,10 @@ void CarBody::Reset()
     Z3(torque);
     Z3(force2);
     d268 = 0;
-    d240.x = 0;
+    d240 = 0;
     Z3(torque2);
     dt = 0;
-    src14c.Init(&rot);
+    src14c.Init(&local);
     FUN_0041c540();
     d23c = 0;
 }
@@ -385,16 +388,16 @@ void CarBody::Reset()
 void CarBody::UpdateInertia()
 {
     // inertia = rot with rows scaled by the inverse scale, then multiplied by the rotation transpose
-    inertia = rot;
+    inertia = local;
     float sx = scaleInv.x;
-    Mat4* mi = &inertia;
+    SceneTransform* mi = &inertia;
     mi->m[0] *= sx; mi->m[1] *= sx; mi->m[2] *= sx;
     float sy = scaleInv.y;
     inertia.m[4] *= sy; inertia.m[5] *= sy; inertia.m[6] *= sy;
     float sz = scaleInv.z;
     inertia.m[8] *= sz; inertia.m[9] *= sz; inertia.m[10] *= sz;
-    Mat4 t;
-    const float* r = rot.m;
+    SceneTransform t;
+    const float* r = local.m;
     t.m[0] = r[0];  t.m[1] = r[4];  t.m[2] = r[8];  t.m[3] = r[3];
     t.m[4] = r[1];  t.m[5] = r[5];  t.m[6] = r[9];  t.m[7] = r[7];
     t.m[8] = r[2];  t.m[9] = r[6];  t.m[10] = r[10]; t.m[11] = r[11];
