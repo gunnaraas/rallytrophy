@@ -7,7 +7,8 @@
 #include "scene_object.h"
 
 // 2026-12-14 (iteration 180): with one Texture layout in every TU the complete mesh_list.h include (iteration 179) flips LoadConfig 0x411600 again; the forward declaration is exact. Users of CarBody::Meshes() include mesh_list.h themselves.
-class MeshList;
+// 2026-12-14 (iteration 181): with one RenderDevice layout the complete include is exact for LoadConfig again (and LoadSlot no longer needs its own).
+#include "mesh_list.h"
 struct MeshNode;
 
 class BodyAttach {                      // object owned at body+0x234 (dtor 0x41b990)

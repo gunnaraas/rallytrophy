@@ -3357,3 +3357,11 @@ Conclusion: even the "pure partial" Texture view feeds the declaration-count rea
   SnowFall back to `for (int j = n; j > 0; j--)`, LoadConfig back to `class MeshList;` in unk_41b9e0.h, and SaveGame::LoadSlot
   0x44d6a0 needs a tagged `// fakematch:` `#include "mesh_list.h"` in unk_44d260.cpp. Open steering leads: that include and
   SpawnCoreC's no-op (original's x component loads velocity first, y/z the product first).
+
+## Iteration 181 (RenderDevice) (2026-12-14): RENDER_DEVICE_TEXTURES gone
+- include/rallytrophy.h: RenderDevice has one layout (typed `textures` 0x20 / `resourceVersion` 0x24; `unk10[0x10]` is the remaining padding to 0x20); the 8 `#define RENDER_DEVICE_TEXTURES` lines removed. No user of the old `unk10[0x18]` needed edits.
+- First full run: MATCH 2023 / DIFF 1: only StageConfigLoader::LoadConfig 0x411600 (3 bytes) flipped. SnowFall, LoadSlot, FUN_004a2440, SpawnCoreC stayed exact. Settled by putting `#include "mesh_list.h"` back in include/unk_41b9e0.h (instead of the forward declaration); then the tagged fakematch include in src/unk_44d260.cpp (LoadSlot) is no longer needed and was removed (history lines kept).
+- Final full run: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 0 definite in MATCH. ~4 compiles of the matcher.
+
+## Iteration 181 (AIDriver 0x49f1f0), 2026-12-14
+No gain: q1 read from va[] (533 bytes/324 differing) or from t (521/342) is worse than the baseline 522/163; source left at baseline plus one history line.

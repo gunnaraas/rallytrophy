@@ -124,14 +124,10 @@ public:
     int m_width;   // 0x4
     int m_height;  // 0x8
     DWORD m_memory; // 0xc: video memory (MB)
-#ifdef RENDER_DEVICE_TEXTURES
     // Typed view of the fields behind unk10 (defined by the model/texture module, include/texture.h).
     char unk10[0x10];
     class VidDevice* textures; // 0x20: texture/surface factory
     int resourceVersion; // 0x24: compared with the chunk resources' version
-#else
-    char unk10[0x18];
-#endif
     char m_active;  // 0x28: rendering possible (window active)
 };
 
