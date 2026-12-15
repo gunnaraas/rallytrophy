@@ -273,10 +273,38 @@ struct H6Race {
     int unk2c;                         // 0x2c
     S10Stage* stage;                   // 0x30
 };
+// The sound/recording part of a car as the replay writer sees it (offsets from CarObject in unk_45e480.h).
+struct H6Snapshot {                    // CarSnapshot (0x8c bytes, Car+0x1c75c)
+    BYTE unk0[0x74];
+    int size[3];                       // 0x74: byte sizes of the three deformation buffers
+    void* buffer[3];                   // 0x80
+};
+struct H6Car {
+    BYTE unk0[0x1bed0];
+    RecList recorder;                  // 0x1bed0
+    BYTE unk1befc[0x1c75c - 0x1befc];
+    H6Snapshot snapshot;               // 0x1c75c
+};
 class H6Player {
 public:
-    char name[0x28];                   // 0x00
-    char* car;                         // 0x28 (Car*)
+    char name[0x20];                   // 0x00
+    int unk20;                         // 0x20
+    int unk24;                         // 0x24
+    H6Car* car;                        // 0x28
+    int unk2c;                         // 0x2c
+    BYTE unk30[0x1888 - 0x30];
+    int block[0x5a];                   // 0x1888
+    BYTE unk19f0[0x1a14 - 0x19f0];
+    int unk1a14;                       // 0x1a14
+    BYTE unk1a18[0x1a20 - 0x1a18];
+    float unk1a20;                     // 0x1a20
+    BYTE unk1a24[4];
+    int tail[10];                      // 0x1a28
+    int unk1a50;                       // 0x1a50
+    BYTE unk1a54[4];
+    int unk1a58;                       // 0x1a58
+    BYTE unk1a5c[0x1a6c - 0x1a5c];
+    int unk1a6c;                       // 0x1a6c
 };
 extern H6Race* DAT_00501450_;
 extern int DAT_0050132c, DAT_00501454, DAT_00501458, DAT_0050145c, DAT_00501464, DAT_00501468;
@@ -419,33 +447,33 @@ bool ReplayFiles::Write(const char* filename, const char* label)
     magic = 0x20020109;
     f->Write(&magic, 4);
     memset(this, 0, 0x70);
-    strcpy((char*)this, label);
-    H6AT(int, this, 0x24) = DAT_00501450_->unk28;
-    H6AT(int, this, 0x28) = DAT_00501450_->unk2c;
-    H6AT(int, this, 0x2c) = DAT_0050132c;
-    H6AT(int, this, 0x30) = DAT_00501464;
-    H6AT(int, this, 0x34) = DAT_00501468;
-    b[0x6c] = DAT_0050145c != 0;
-    GetSystemTime((SYSTEMTIME*)&b[0x38]);
-    strcpy((char*)&b[0x48], DAT_00501450_->player->name);
-    H6AT(int, this, 0x20) = H6AT(int, player, 0x2c);
+    strcpy(this->label, label);
+    unk24 = DAT_00501450_->unk28;
+    unk28 = DAT_00501450_->unk2c;
+    unk2c = DAT_0050132c;
+    unk30 = DAT_00501464;
+    unk34 = DAT_00501468;
+    unk6c = DAT_0050145c != 0;
+    GetSystemTime(&date);
+    strcpy(driver, DAT_00501450_->player->name);
+    unk20 = player->unk2c;
     if (DAT_00501454 != 0)
-        b[0x6d] = 1;
+        unk6d = 1;
     if (DAT_00501458 != 0)
-        b[0x6e] = 1;
-    b[0x6f] = 0;
-    if (b[0x6d] != 0 || b[0x6e] != 0) {
+        unk6e = 1;
+    empty = 0;
+    if (unk6d != 0 || unk6e != 0) {
         int n;
         if (DAT_00501450_->first == 0)
             n = 0;
         else
             n = DAT_00501450_->last - DAT_00501450_->first;
-        H6AT(int, this, 0x68) = n - 1;
+        otherPlayers = n - 1;
     }
     f->Write(this, 0x70);
     H6Player* local = DAT_00501450_->player;
     WriteState(local, f);
-    if (H6AT(int, this, 0x68) != 0) {
+    if (otherPlayers != 0) {
         for (int i = 0;; i++) {
             int n;
             if (DAT_00501450_->first == 0)
@@ -480,36 +508,37 @@ void ReplayFiles::WriteState(H6Player* p, File* f)
         int e, g, h, i;                // player +0x1a50, +0x1a58, +0x1a14, +0x1a6c
     } rec;
     strcpy(rec.name, (char*)p);
-    rec.a = H6AT(int, p, 0x20);
-    rec.b = H6AT(int, p, 0x24);
-    rec.c = H6AT(int, p, 0x2c);
-    memcpy(rec.tail, (char*)p + 0x1a28, 0x28);
-    rec.e = H6AT(int, p, 0x1a50);
-    memcpy(rec.block, (char*)p + 0x1888, 0x168);
+    rec.a = p->unk20;
+    rec.b = p->unk24;
+    rec.c = p->unk2c;
+    memcpy(rec.tail, p->tail, 0x28);
+    rec.e = p->unk1a50;
+    memcpy(rec.block, p->block, 0x168);
+    // 2026-12-14: the member form p->unk1a20 copies with mov; the original loads it with fld (hoisted), only the raw cast does
     rec.d = H6AT(float, p, 0x1a20);
-    rec.g = H6AT(int, p, 0x1a58);
-    rec.h = H6AT(int, p, 0x1a14);
-    rec.i = H6AT(int, p, 0x1a6c);
+    rec.g = p->unk1a58;
+    rec.h = p->unk1a14;
+    rec.i = p->unk1a6c;
     rec.size = 0x1d4;
     f->Write(&rec, 0x1d4);
-    char* car = p->car;
-    char* sub = car + 0x1c75c;
+    H6Car* car = p->car;
+    H6Snapshot* sub = &car->snapshot;
     f->Write(sub, 0x8c);
-    if (H6AT(int, sub, 0x74) != 0)
-        f->Write(H6AT(void*, sub, 0x80), H6AT(int, sub, 0x74) << 2);
-    if (H6AT(int, sub, 0x78) != 0)
-        f->Write(H6AT(void*, sub, 0x84), H6AT(int, sub, 0x78) * 4);
-    if (H6AT(int, sub, 0x7c) != 0)
-        f->Write(H6AT(void*, sub, 0x88), H6AT(int, sub, 0x7c) * 4);
-    int v = H6AT(int, car, 0x1bef0);
+    if (sub->size[0] != 0)
+        f->Write(sub->buffer[0], sub->size[0] << 2);
+    if (sub->size[1] != 0)
+        f->Write(sub->buffer[1], sub->size[1] * 4);
+    if (sub->size[2] != 0)
+        f->Write(sub->buffer[2], sub->size[2] * 4);
+    int v = car->recorder.count;
     f->Write(&v, 4);
-    ((RecList*)(car + 0x1bed0))->WriteTo((RecFile*)f);
+    car->recorder.WriteTo((RecFile*)f);
 }
 
 // FUNCTION: RALLYTROPHY 0x404930
 char ReplayFiles::Load(int index, ReplayFiles* record)
 {
-    record->b[0x6f] = 1;
+    record->empty = 1;
     H6Str s("savegame/replay", 'C');
     char num[2];
     FUN_004c1902(index, num, 10);
@@ -525,7 +554,7 @@ char ReplayFiles::Load(int index, ReplayFiles* record)
         f->Close();
         delete f;
     }
-    return record->b[0x6f];
+    return record->empty;
 }
 
 

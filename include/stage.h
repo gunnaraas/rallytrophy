@@ -186,11 +186,19 @@ public:
     SVirtual* obj6b0;                       // 0x6b0
     Sprite sprite6b4;                       // 0x6b4
     Sprite sprite788;                       // 0x788
-    BYTE pad85c[0x908 - 0x85c];
+    int waterfallLoaded;                    // 0x85c: waterfall_1/2.tga loaded (StageScene::LoadEffect)
+    Texture* waterfallTex[2];               // 0x860
+    int river1Loaded;                       // 0x868
+    Texture* river1Tex[2];                  // 0x86c
+    int river2Loaded;                       // 0x874
+    Texture* river2Tex[2];                  // 0x878
+    int lakeLoaded;                         // 0x880
+    Texture* lakeFrames[0x20];              // 0x884: water_loop frames
+    Texture* lakeTex;                       // 0x904: the first frame, the lake material's texture
     Sprite sprites908[1];                   // 0x908
     Sprite* sprite9dc;                      // 0x9dc
     Sprite* sprite9e0;                      // 0x9e0
-    int unk9e4;                             // 0x9e4
+    Texture* carEnvTex;                     // 0x9e4: CarBodyEnv<stage>.tga (SceneSetup)
     int unk9e8;                             // 0x9e8
     int unk9ec;                             // 0x9ec
     StRecVec<StRecord48> recs9f0;           // 0x9f0
@@ -233,4 +241,9 @@ public:
     int unk24e4[10];                        // 0x24e4
     int unk250c[10];                        // 0x250c
 };
+// 2026-12-14 (iteration 191): the named blob at 0x85c..0x908 keeps every offset (compile-time check).
+#include <stddef.h>
+typedef char StageOffsetCheck[(offsetof(Stage, waterfallLoaded) == 0x85c && offsetof(Stage, lakeFrames) == 0x884
+                               && offsetof(Stage, lakeTex) == 0x904 && offsetof(Stage, sprites908) == 0x908
+                               && offsetof(Stage, carEnvTex) == 0x9e4) ? 1 : -1];
 #endif

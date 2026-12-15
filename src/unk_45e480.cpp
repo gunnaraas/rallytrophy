@@ -2491,16 +2491,17 @@ void Car::FUN_00464530(Stage* stage, int)
 // FUNCTION: RALLYTROPHY 0x464680
 void Car::ResetControls()
 {
-    CAR_AT(int, 0x1340) = 0;
-    CAR_AT(int, 0x133c) = 0;
-    CAR_AT(int, 0x1338) = 0;
-    CAR_AT(int, 0x1344) = 0;
-    CAR_AT(int, 0x134c) = 0;
-    CAR_AT(int, 0x138c) = 0;
-    CAR_AT(int, 0x1388) = 0;
-    CAR_AT(int, 0x1384) = 0;
-    CAR_AT(int, 0x142c) = 0;
-    CAR_AT(int, 0x1befc) = 0;
+    CarObject* car = (CarObject*)this;
+    car->unk1340 = 0;
+    car->unk133c = 0;
+    car->unk1338 = 0;
+    car->unk1344 = 0;
+    car->unk134c = 0;
+    car->ctrl0.z = 0;
+    car->ctrl0.y = 0;
+    car->ctrl0.x = 0;
+    car->unk142c = 0;
+    car->replayMode = 0;
 }
 
 // The body's mesh container (Car+0x24 + 0x124): At returns the owner whose Find looks a mesh up by name.
@@ -2565,43 +2566,44 @@ void Car::AttachLights()
 // FUNCTION: RALLYTROPHY 0x464800
 void Car::FUN_00464800()
 {
+    CarObject* car = (CarObject*)this;
     for (int n = 0; n < 4; n++) {
-        CAR_AT(int, 0x1bcac + n * 4) = 0;
+        car->unk1bcac[n] = 0;
     }
-    CAR_AT(int, 0x1bcbc) = 0;
-    CAR_AT(int, 0x1bcc0) = 0;
+    car->unk1bcbc.first = 0;
+    car->unk1bcbc.second = 0;
     for (int i = 0; i < 4; i++) {
-        ((SkidMarks*)((BYTE*)this + 0x2748 + i * 0x6558))->Reset();
+        car->skid[i].Reset();
     }
-    CAR_AT(int, 0x1f13c) = 0;
-    CAR_AT(int, 0x1f148) = 0;
-    CAR_AT(int, 0x1f144) = 0;
-    CAR_AT(int, 0x1f120) = 0;
-    CAR_AT(int, 0x1374) = 0;
-    CAR_AT(int, 0x1378) = 0;
+    car->unk1f13c = 0;
+    car->unk1f148 = 0;
+    car->unk1f144 = 0;
+    car->unk1f120 = 0;
+    car->unk1374 = 0;
+    car->unk1378 = 0;
     for (int m = 0; m < 8; m++) {
-        CAR_AT(int, 0x1354 + m * 4) = 0;
+        car->unk1354[m] = 0;
     }
-    CAR_AT(int, 0x1f2b0) = 0;
-    CAR_AT(int, 0x1f2b4) = 0;
-    CAR_AT(int, 0x1f2b8) = 0;
-    CAR_AT(int, 0x1f2c0) = 0;
-    CAR_AT(int, 0x1f2bc) = 0;
-    CAR_AT(int, 0x1f2c4) = 0;
-    CAR_AT(int, 0x1f2c8) = 0;
-    CAR_AT(int, 0x1f2cc) = 0;
-    CAR_AT(int, 0x1f2d0) = 0;
-    CAR_AT(int, 0x1f114) = 0;
-    std::vector<int>& first = CAR_AT(std::vector<int>, 0x1430);
+    car->unk1f2b0[0] = 0;
+    car->unk1f2b0[1] = 0;
+    car->unk1f2b0[2] = 0;
+    car->unk1f2b0[4] = 0;
+    car->unk1f2b0[3] = 0;
+    car->unk1f2b0[5] = 0;
+    car->unk1f2b0[6] = 0;
+    car->unk1f2b0[7] = 0;
+    car->unk1f2b0[8] = 0;
+    car->unk1f114 = 0;
+    std::vector<int>& first = car->vec1430.v;
     first.erase(first.begin(), first.end());
-    std::vector<int>& second = CAR_AT(std::vector<int>, 0x1464);
+    std::vector<int>& second = car->vec1464.v;
     second.erase(second.begin(), second.end());
-    CAR_AT(int, 0x1f2ac) = 0;
+    car->unk1f2ac = 0;
     for (int k = 0; k < 8; k++) {
-        CAR_AT(int, 0x1f24c + k * 12) = 0;
+        car->slot12[k].flag = 0;
     }
-    CAR_AT(int, 0x1c908) = 0;
-    CAR_AT(int, 0x1c90c) = -60000;
+    car->messageId = 0;
+    car->messageTime = -60000;
 }
 
 // An object of the vector at Car+0x1bcd4 (one int field at +4 is set by SetObjectField).

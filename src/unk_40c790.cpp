@@ -79,7 +79,6 @@ extern void FUN_0040c5e0();
 extern void FUN_004a8580();
 extern void FUN_004a86d0();
 
-#define AT(T, off) (*(T*)((BYTE*)this + (off)))
 #define IV(p, o) (*(int*)((BYTE*)(p) + (o)))
 #define FV(p, o) (*(float*)((BYTE*)(p) + (o)))
 // Pointer vectors whose push_back stays the shared out-of-line insert(end(), 1, x) instance (0x4bc680).
@@ -304,7 +303,6 @@ extern char DAT_004e1344[];
 extern "C" int __cdecl FUN_004ce290(const char* a, const char* b);   // case-insensitive compare
 
 #define LOADER ((TextureLoader*)((BYTE*)this + 0xd4))
-#define AT(T, o) (*(T*)((BYTE*)this + (o)))
 
 static __forceinline const char* MatName(int* m)
 {
@@ -378,13 +376,29 @@ ConfigKey FlareKeys[51] = {
 extern void __cdecl FUN_004bd00b(); // std::_Xlen
 extern char* __cdecl FUN_004c1902(int value, char* buf, int radix); // _itoa
 
-#undef AT
-#define AT(T, off) (*(T*)((char*)this + (off)))
 #define ATP(p, T, off) (*(T*)((char*)(p) + (off)))
 
 struct FlareRect { float v[4]; ~FlareRect() {} };
 
+// The bytes of Stage::scene (0x1a0..0x340) that the loaders read and write. StageScene (unk_40c830.h) only models the
+// members the unwind map names, so these fields get a view; offsets are Stage offsets (iteration 191).
+struct StSceneState {
+    BYTE pad00[0x30];                  // 0x1b8..0x1c0: three floats copied to the skid sprite (read raw in SceneSetup, see SceneVec3)
+    float placement[3];                // 0x1d0: the position every scene object is placed at (Place takes its address)
+    int unk1dc, unk1e0, unk1e4;        // 0x1dc: read as ints into the first city light's material
+    BYTE pad48[0x58 - 0x48];
+    FlareRect flareRect;               // 0x1f8
+    BYTE pad68[0x78 - 0x68];
+    int hasFlares;                     // 0x218
+    FlareString flarePath;             // 0x21c
+    int weather;                       // 0x22c: 1 = rain, 2 = snow
+};
+static __forceinline StSceneState& Live(StageScene& scene) { return *(StSceneState*)&scene; }
 
+
+// The skid sprite's vector is read straight from this+offset: any struct view of it makes VC6 share this+0x1a0 across the function (213 -> 982 differing).
+#define SceneVec3(self, off) (*(float*)((char*)(self) + (off)))
+static __forceinline int& Bits(float& f) { return *(int*)&f; }   // the int bit pattern of a float member (the original copies them with integer moves)
 static __forceinline void SetV3(float& x, float& y, float& z, float a, float b, float c) { x = a; y = b; z = c; }
 static __forceinline void SetI(int& d, int v) { d = v; }
 static __forceinline void SetF(float& d, float v) { d = v; }
@@ -497,14 +511,14 @@ Stage::Stage(int a, int b, int c, int d)
     unsigned int n;
 
     // Members with constructors are built by the compiler (see stage.h); only the plain fields are set up here.
-    AT(StTexCache, 0xd4).SetDetail(DAT_0050141c > 2 ? 2 : DAT_0050141c);
+    texCache.SetDetail(DAT_0050141c > 2 ? 2 : DAT_0050141c);
 
-    AT(int, 0x1364) = c;
-    AT(int, 0x24d4) = 0; AT(int, 0x24d0) = 0;
-    AT(int, 0x85c) = 0; AT(int, 0x860) = 0; AT(int, 0x864) = 0; AT(int, 0x868) = 0; AT(int, 0x86c) = 0;
-    AT(int, 0x870) = 0; AT(int, 0x874) = 0; AT(int, 0x878) = 0; AT(int, 0x87c) = 0; AT(int, 0x880) = 0;
-    AT(int, 0x13a4) = 0; AT(int, 0x13ec) = 0; AT(int, 0x13f0) = 0; AT(int, 0xa00) = 0;
-    AT(int, 0xe8) = 1;
+    unk1364 = c;
+    sounds24d4 = 0; unk24d0 = 0;
+    waterfallLoaded = 0; waterfallTex[0] = 0; waterfallTex[1] = 0; river1Loaded = 0; river1Tex[0] = 0;
+    river1Tex[1] = 0; river2Loaded = 0; river2Tex[0] = 0; river2Tex[1] = 0; lakeLoaded = 0;
+    owned13a4 = 0; query13c8.unk24 = 0; query13c8.unk28 = 0; unka00 = 0;
+    IV(&texCache, 0x14) = 1;                           // StTexCache + 0x14 (0xe8): not named in unk_40c9b0.h
     unk0 = a;
     stageCount = b;
 
@@ -524,7 +538,7 @@ Stage::Stage(int a, int b, int c, int d)
     RAW->LoadConfig(cfg.c_str());
 
 // 2026-12-14 (iteration 189): 0x130 = DAT_005012f8 * the pooled literal 1.42 (was the static DAT_004e13cc: reloc order); LoadEffect's lake effect reads data/global/effects/lake.ini (was water.ini, a wrong string; the original pushes 0x4f5140). Sizes unchanged.
-    AT(float, 0x130) = DAT_005012f8 * 1.42f; // DAT_004e13cc: the pooled literal 1.42, on the right keeps the original's fld DAT_005012f8 first
+    unk130 = DAT_005012f8 * 1.42f; // DAT_004e13cc: the pooled literal 1.42, on the right keeps the original's fld DAT_005012f8 first
     // start grid positions (7 starts)
     SetStart(starts[0], 0.0f, 5.0f, 3.0f);
     SetStart(starts[1], 1.5f, 5.0f, 3.0f);
@@ -533,11 +547,11 @@ Stage::Stage(int a, int b, int c, int d)
     SetStart(starts[4], -1.5f, 5.0f, -3.0f);
     SetStart(starts[5], 1.5f, 5.0f, -5.0f);
     SetStart(starts[6], -1.5f, 5.0f, -7.0f);
-    AT(int, 0x9e8) = 0; AT(int, 0xa04) = 0; AT(int, 0xa08) = 0; AT(int, 0x130c) = 0;
-    AT(int, 0x6ac) = 0; AT(int, 0x6b0) = 0; AT(int, 0x9dc) = 0; AT(int, 0x9e0) = 0;
-    AT(int, 0x18) = 0; AT(int, 0x9e4) = 0; AT(int, 0x1c) = 0;
-    AT(float, 0x20) = 1000.0f;
-    AT(int, 0x24) = 0; AT(int, 0x19c) = 0;
+    unk9e8 = 0; unka04 = 0; arra08 = 0; unk130c = 0;
+    sky = 0; obj6b0 = 0; sprite9dc = 0; sprite9e0 = 0;
+    obj18 = 0; carEnvTex = 0; vec1c.x = 0.0f;
+    vec1c.y = 1000.0f;
+    vec1c.z = 0.0f; cells19c = 0;
 
     // loading screen caption: "<name> - <text> <n>\n<text137>"
     StPath line;                                     // function-scope strings: destroyed at the end
@@ -562,7 +576,7 @@ Stage::Stage(int a, int b, int c, int d)
     text += "\n";
     line.Assign(text, 0, std::string::npos);
     line += FUN_00405380(0x137);
-    ((LoadingLabel*)AT(int, 0x1364))->SetText(line.c_str());
+    ((LoadingLabel*)unk1364)->SetText(line.c_str());
 
     // model file names
     StPath stageModel(root);
@@ -572,33 +586,33 @@ Stage::Stage(int a, int b, int c, int d)
     StPath texDir(root);
     texDir += "textures/";
 
-    StModelFile mf1(stageModel.c_str(), texDir.c_str(), &AT(StTexCache, 0xd4), &AT(BYTE, 0x98), 0);
+    StModelFile mf1(stageModel.c_str(), texDir.c_str(), &texCache, &list98, 0);
 
     StPath skyModel(root);
     skyModel += "models/stage";
     skyModel += _itoa(stageCount, DAT_00508440, 10);
     skyModel += "sky.bmf";
-    StModelFile mf2(skyModel.c_str(), texDir.c_str(), &AT(StTexCache, 0xd4), &AT(BYTE, 0xc0), 0);
+    StModelFile mf2(skyModel.c_str(), texDir.c_str(), &texCache, &listc0, 0);
 
     // sky / sun from the sky model
     for (unsigned int obj = 0; obj < mf2.v48.size(); ) {
         void* p = mf2.v48[obj];
         if (_stricmp(NameOf(p), "sky") == 0) {
             obj++;
-            AT(void*, 0x18) = p;
+            obj18 = (SVirtual*)p;
             IV(p, 0x8) = 0;
         } else {
             if (_stricmp(NameOf(p), "sun") == 0) {
-                AT(int, 0x1c) = IV(p, 0x14);
-                AT(int, 0x20) = IV(p, 0x18);
-                AT(int, 0x24) = IV(p, 0x1c);
+                Bits(vec1c.x) = IV(p, 0x14);
+                Bits(vec1c.y) = IV(p, 0x18);
+                Bits(vec1c.z) = IV(p, 0x1c);
             }
             if (p)
                 delete (StVirt*)p;
             obj++;
         }
     }
-    for (void** node = (void**)AT(void*, 0xc0); node != 0; ) {       // materials list of the sky model
+    for (void** node = (void**)listc0.head; node != 0; ) {       // materials list of the sky model
         BYTE* m = (BYTE*)node[2];
         node = (void**)*node;
         IV(m, 0x98) = 0xf;
@@ -611,16 +625,16 @@ Stage::Stage(int a, int b, int c, int d)
         void* p = node;                       // the untyped handle the lists take by reference (lives in memory)
         if (node->type == 2) {
             if (IV(node, 0x124) == 1) {
-                float fz = AT(float, 0x24), fy = AT(float, 0x20), fx = AT(float, 0x1c);
-                int c1 = AT(int, 0x1e0), c0 = AT(int, 0x1dc);
+                float fz = vec1c.z, fy = vec1c.y, fx = vec1c.x;
+                int c1 = Live(scene).unk1e0, c0 = Live(scene).unk1dc;
                 node->id = 126;
                 float* f = (float*)p;         // light object view: colour ints at 0x128.., frame floats at 0x20..
                 IV(f, 0x12c) = c1;
                 IV(f, 0x128) = c0;
-                IV(f, 0x130) = AT(int, 0x1e4);
+                IV(f, 0x130) = Live(scene).unk1e4;
                 if (fz * fz + fy * fy + fx * fx > DAT_004e139c) {
-                    float nx = -AT(float, 0x1c);
-                    float nz = -AT(float, 0x24);
+                    float nx = -vec1c.x;
+                    float nz = -vec1c.z;
                     float len = (float)sqrt(nx * nx + nz * nz);
                     if (len > DAT_004e13c8) {
                         float dx = nx / len;
@@ -641,7 +655,7 @@ Stage::Stage(int a, int b, int c, int d)
                     }
                 }
             } else if (IV(node, 0x124) == 2 && node->parent != 0) {
-                StCityLight* light = new StCityLight(node, &AT(StTexCache, 0xd4), &AT(Sprite, 0x6b4), &AT(Sprite, 0x788));
+                StCityLight* light = new StCityLight(node, &texCache, &sprite6b4, &sprite788);
                 ((StShow*)node)->Show();
                 VEC(0x68).PushBack(light);
                 VEC(0x28).PushBack(light);
@@ -649,7 +663,7 @@ Stage::Stage(int a, int b, int c, int d)
         } else {
             node->id = 1;
             if (IV(p, 4) == 1) {
-                ((StSceneObj*)p)->Place(&AT(float, 0x1d0));
+                ((StSceneObj*)p)->Place(Live(scene).placement);
                 if ((IV(p, 0xc) & 0x80) != 0) {
                     StMeshMats* mesh = (StMeshMats*)((StMeshList*)((BYTE*)p + 0x124))->At(0);
                     for (unsigned int k = 0; k < mesh->mats.size(); k++) {
@@ -662,18 +676,18 @@ Stage::Stage(int a, int b, int c, int d)
             }
         }
         VEC(0x28).PushBack(p);
-        Progress((LoadingLabel*)AT(int, 0x1364), i + 1, (int)mf1.v48.size(), DAT_00508490);
+        Progress((LoadingLabel*)unk1364, i + 1, (int)mf1.v48.size(), DAT_00508490);
     }
 
     // model 1 list at +0x38
     for (i = 0; i < (int)mf1.v38.size(); i++) {
         void* t = mf1.v38[i];
         VEC(0x38).PushBack(t);
-        ((StSceneObj*)VEC(0x38)[i])->Place(&AT(float, 0x1d0));
+        ((StSceneObj*)VEC(0x38)[i])->Place(Live(scene).placement);
         ((StVirt*)VEC(0x38)[i])->Prepare(1);
         ((StSceneObj2*)VEC(0x38)[i])->Refresh();
         IV(VEC(0x38)[i], 8) = 1;
-        Progress((LoadingLabel*)AT(int, 0x1364), i + 1, (int)mf1.v38.size(), DAT_00508488);
+        Progress((LoadingLabel*)unk1364, i + 1, (int)mf1.v38.size(), DAT_00508488);
     }
 
     // model 1 parts (+0x28): splits, starts, signs, checkpoints, plain objects
@@ -692,7 +706,7 @@ Stage::Stage(int a, int b, int c, int d)
             if (IV(node, 0x124) == 1) {
                 VEC(0x68).PushBack(p);
             } else if (IV(node, 0x124) == 2) {
-                StCityLight* light = new StCityLight(node, &AT(StTexCache, 0xd4), &AT(Sprite, 0x6b4), &AT(Sprite, 0x788));
+                StCityLight* light = new StCityLight(node, &texCache, &sprite6b4, &sprite788);
                 VEC(0x68).PushBack(light);
                 VEC(0x28).PushBack(light);
                 i++;
@@ -748,24 +762,24 @@ Stage::Stage(int a, int b, int c, int d)
     vec170.x = (float)unk194 * vec188.x + vec164.x;
     vec170.z = (float)unk198 * vec188.z + vec164.z;
     *(ScenePoint*)&vec17c = *(ScenePoint*)&vec170 - *(ScenePoint*)&vec164;
-    int cells = AT(int, 0x198) * AT(int, 0x194);
+    int cells = unk198 * unk194;
     {
-        AT(StCell*, 0x19c) = new StCell[cells];
+        cells19c = (StageLoader*)new StCell[cells];
     }
     {
-        ScenePoint c(*(ScenePoint*)&AT(float, 0x164));
-        c.x = AT(float, 0x188) * DAT_004e138c + c.x;
-        float z = AT(float, 0x190) * DAT_004e138c + c.z;
-        for (int r = 0; r < AT(int, 0x198); r++) {
+        ScenePoint c(*(ScenePoint*)&vec164);
+        c.x = vec188.x * DAT_004e138c + c.x;
+        float z = vec188.z * DAT_004e138c + c.z;
+        for (int r = 0; r < unk198; r++) {
             float x = c.x;
-            for (int cc = 0; cc < AT(int, 0x194); cc++) {
-                StCell* cell = &AT(StCell*, 0x19c)[r * AT(int, 0x194) + cc];
+            for (int cc = 0; cc < unk194; cc++) {
+                StCell* cell = &((StCell*)cells19c)[r * unk194 + cc];
                 FV(cell, 0) = x;
                 FV(cell, 4) = 0.0f;
                 FV(cell, 8) = z;
-                x += AT(float, 0x188);
+                x += vec188.x;
             }
-            z += AT(float, 0x190);
+            z += vec188.z;
         }
     }
     DEBUG_LOG("Create track blocks");
@@ -782,14 +796,14 @@ Stage::Stage(int a, int b, int c, int d)
     colModel += "models/stage";
     colModel += _itoa(stageCount, DAT_00508440, 10);
     colModel += "c.bmf";
-    StModelFile mf3(colModel.c_str(), texDir.c_str(), 0, &AT(BYTE, 0xac), 0);
+    StModelFile mf3(colModel.c_str(), texDir.c_str(), 0, &listac, 0);
 
     for (i = 0; i < (int)mf3.v48.size(); i++)
     { void* t = mf3.v48[i]; VEC(0x48).PushBack(t); }
     for (i = 0; i < (int)mf3.v38.size(); i++) {
         void* t3 = mf3.v38[i]; VEC(0x58).PushBack(t3);
         ((StVirt*)VEC(0x58)[i])->Prepare(1);
-        Progress((LoadingLabel*)AT(int, 0x1364), i + 1, (int)mf3.v38.size(), DAT_00508480);
+        Progress((LoadingLabel*)unk1364, i + 1, (int)mf3.v38.size(), DAT_00508480);
     }
     DEBUG_LOG("Create collision blocks");
     for (n = 0; n < VEC(0x58).size(); n++) {
@@ -802,7 +816,7 @@ Stage::Stage(int a, int b, int c, int d)
         VECP(cell, 0x80).PushBack(m);
         if (o)
             delete (StVirt*)o;
-        Progress((LoadingLabel*)AT(int, 0x1364), (int)(n + 1), VEC(0x58).size(), DAT_00508478);
+        Progress((LoadingLabel*)unk1364, (int)(n + 1), VEC(0x58).size(), DAT_00508478);
     }
     DEBUG_LOG("Create collision objects");
     for (i = 0; i < (int)mf3.v28.size(); i++) {
@@ -829,7 +843,7 @@ Stage::Stage(int a, int b, int c, int d)
         }
         if (p)
             delete (StVirt*)p;
-        Progress((LoadingLabel*)AT(int, 0x1364), i + 1, (int)mf3.v28.size(), DAT_00508470);
+        Progress((LoadingLabel*)unk1364, i + 1, (int)mf3.v28.size(), DAT_00508470);
     }
 
     DEBUG_LOG("Load resetpoints");
@@ -842,15 +856,15 @@ Stage::Stage(int a, int b, int c, int d)
     RAW->ScanEffects();
     RAW->F415370();
     DEBUG_LOG("Add objects to buffer");
-    AT(StModelCache, 0xf4).Preload(*(std::vector<void*>*)&VEC(0x68));
+    modelCache.Preload(*(std::vector<void*>*)&VEC(0x68));
     for (n = 0; n < VEC(0x38).size(); n++)
-        AT(StModelCache, 0xf4).Release(VEC(0x38)[n]);
-    AT(StModelCache, 0xf4).Release(AT(void*, 0x18));
+        modelCache.Release(VEC(0x38)[n]);
+    modelCache.Release(obj18);
     RestoreSceneControlWord(fpcw);
     DEBUG_LOG("init environment");
     RAW->SetTextures((const std::string*)&texDir);
     StAiPath* path = new StAiPath;
-    AT(StAiPath*, 0x1368) = path;
+    aiPath = (SAiPath*)path;
     if (d != 0) {
         StPathFull ai(root);
         ai += "data/stage";
@@ -1445,6 +1459,7 @@ void Anchor410700();
 #define PV p
 void StageScene::LoadEffect(int* p)
 {
+    Stage& st = *(Stage*)this;                         // the effect loader is called on the whole Stage (this is its scene base's owner)
     int* m = (int*)p[0];                               // the mesh's material
     int kind = m[0x2f];
     if (FUN_004ce290("waterfall_1", MatName(m)) == 0) kind = 2;
@@ -1454,10 +1469,10 @@ void StageScene::LoadEffect(int* p)
     TexScroller* s;
 
     if (kind == 2 || kind == 3) {
-        if (AT(int, 0x85c) == 0) {
-            AT(Texture*, 0x860) = LOADER->Load("data/global/effects/waterfall_1.tga", 0x40);
-            AT(Texture*, 0x864) = LOADER->Load("data/global/effects/waterfall_2.tga", 0x40);
-            AT(int, 0x85c) = 1;
+        if (st.waterfallLoaded == 0) {
+            st.waterfallTex[0] = LOADER->Load("data/global/effects/waterfall_1.tga", 0x40);
+            st.waterfallTex[1] = LOADER->Load("data/global/effects/waterfall_2.tga", 0x40);
+            st.waterfallLoaded = 1;
             Config cfg;
             cfg.Define(DAT_004f3b50, 4);
             cfg.Load("data/global/effects/waterfall.ini", true, false, 0);
@@ -1470,8 +1485,8 @@ void StageScene::LoadEffect(int* p)
         m[0x26] = 0xf; m[0x1c] = 0; m[0x1d] = 0; m[0xe] = 0xf;
         m[0x1e] = 0; m[0x1f] = 0; m[0x10] = 0; m[0x11] = 0;
         m[0x27] = 2; m[6] = 5; m[7] = 6; m[9] = 4; m[0x28] = 0; m[0x12] = 0; m[0x13] = 0x3f000000;
-        m[0] = AT(int, 0x860);
-        m[1] = AT(int, 0x864);
+        m[0] = (int)st.waterfallTex[0];
+        m[1] = (int)st.waterfallTex[1];
         float sx, sy, vx, vy;
         if (kind == 2) {
             sx = DAT_00508438.x; sy = DAT_00508438.y;
@@ -1484,10 +1499,10 @@ void StageScene::LoadEffect(int* p)
         goto STORE;
     } else {
         if (kind == 4) {
-            if (AT(int, 0x868) == 0) {
-                AT(Texture*, 0x86c) = LOADER->Load("data/global/effects/river1_1.tga", 0x40);
-                AT(Texture*, 0x870) = LOADER->Load("data/global/effects/river1_2.tga", 0x40);
-                AT(int, 0x868) = 1;
+            if (st.river1Loaded == 0) {
+                st.river1Tex[0] = LOADER->Load("data/global/effects/river1_1.tga", 0x40);
+                st.river1Tex[1] = LOADER->Load("data/global/effects/river1_2.tga", 0x40);
+                st.river1Loaded = 1;
                 Config cfg;
                 cfg.Define(DAT_004f3b70, 2);
                 cfg.Load("data/global/effects/river1.ini", true, false, 0);
@@ -1499,17 +1514,17 @@ void StageScene::LoadEffect(int* p)
             S4(m, 0x1c, 0x1d, 0x10, 0x11, 0);
             S2(m, 0x1e, 0x1f, 0);
             m[0x27] = 2; m[6] = 5; m[7] = 6; m[9] = 4; m[0x28] = 0; m[0x12] = 0; m[0x13] = 0x3f000000;
-            m[0] = AT(int, 0x86c);
-            m[1] = AT(int, 0x870);
+            m[0] = (int)st.river1Tex[0];
+            m[1] = (int)st.river1Tex[1];
             float sx, sy, vx, vy;
             sx = DAT_00508418.x; sy = DAT_00508418.y; vx = DAT_00508410.x; vy = DAT_00508410.y;
             s = new TexScroller((DynamicMesh*)PV, sx, sy, vx, vy);
             goto STORE;
         } else if (kind == 5) {
-            if (AT(int, 0x874) == 0) {
-                AT(Texture*, 0x878) = LOADER->Load("data/global/effects/river2_1.tga", 0x40);
-                AT(Texture*, 0x87c) = LOADER->Load("data/global/effects/river2_2.tga", 0x40);
-                AT(int, 0x874) = 1;
+            if (st.river2Loaded == 0) {
+                st.river2Tex[0] = LOADER->Load("data/global/effects/river2_1.tga", 0x40);
+                st.river2Tex[1] = LOADER->Load("data/global/effects/river2_2.tga", 0x40);
+                st.river2Loaded = 1;
                 Config cfg;
                 cfg.Define(DAT_004f3b70, 2);
                 cfg.Load("data/global/effects/river2.ini", true, false, 0);
@@ -1519,8 +1534,8 @@ void StageScene::LoadEffect(int* p)
             S4(m, 0x18, 0x19, 0x1a, 0x1b, 0x3f800000);
             S2(m, 0x26, 0xe, 0xf);
             S4(m, 0x1c, 0x1d, 0x10, 0x11, 0);
-            m[0] = AT(int, 0x878);
-            m[1] = AT(int, 0x87c);
+            m[0] = (int)st.river2Tex[0];
+            m[1] = (int)st.river2Tex[1];
             S2(m, 0x1e, 0x1f, 0);
             m[0x27] = 2; m[6] = 5; m[7] = 6; m[9] = 4; m[0x28] = 0; m[0x12] = 0; m[0x13] = 0x3f000000;
             float sx, sy, vx, vy;
@@ -1528,17 +1543,17 @@ void StageScene::LoadEffect(int* p)
             s = new TexScroller((DynamicMesh*)PV, sx, sy, vx, vy);
             goto STORE;
         } else if (kind == 6) {
-            if (AT(int, 0x880) == 0) {
+            if (st.lakeLoaded == 0) {
                 int len = strlen(DAT_004f3ba0);
-                AT(int, 0x880) = 1;
-                Texture** slot = (Texture**)((BYTE*)this + 0x884);
+                st.lakeLoaded = 1;
+                Texture** slot = st.lakeFrames;
                 for (int i = 0; i < 0x20; i++) {
                     int lo = i % 10;
                     DAT_004f3ba0[len - 6] = (char)(i / 10) + '0';
                     DAT_004f3ba0[len - 5] = (char)lo + '0';
                     slot[i] = LOADER->Load(DAT_004f3ba0, 0x40);
                 }
-                AT(int, 0x904) = AT(int, 0x884);
+                st.lakeTex = st.lakeFrames[0];
                 Config cfg;
                 cfg.Define(DAT_004f3b80, 4);
                 cfg.Load("data/global/effects/lake.ini", true, false, 0);
@@ -1551,7 +1566,7 @@ void StageScene::LoadEffect(int* p)
             S4(m, 0x1d, 0x1c, 0x1e, 0x1f, 0);
             S4(m, 0x11, 0x10, 0x12, 0x13, 0x3f800000);
             m[0x26] = 0xf; m[0x27] = 2; m[6] = 5; m[7] = 6; m[9] = 4; m[0x28] = 0; m[0xe] = 0x18;
-            m[1] = AT(int, 0x904);
+            m[1] = (int)st.lakeTex;
             WaterAnimator* w = new WaterAnimator((DynamicMesh*)PV, (WaterOwner*)this, DAT_005083e0,
                                                  (Vec2*)&DAT_005083f8, (Vec2*)&DAT_005083f0, (Vec2*)&DAT_005083e8);
             PV[5] = (int)w;
@@ -1629,12 +1644,13 @@ void StageScene::CellCoords(float* pos, int* x, int* z)
 // 2026-12-14 (iteration 187, Stage TU, ~2 compiles): re-measured in the merged TU (here since iteration 175): 213 differing, insdiff --norm 86 lines, same as before the merge. Plain skid stores instead of SetV3: 224 (worse, as pre-merge). Left (unchanged by the merge): frame slots (rings [esp+0x38] in the original vs ours 0x48; new-temp/glowSize/size copy 0x3c vs 0x38; num 0x5c vs 0x4c; the original packs rings below the shared temps), skid/sprite fstp/int interleave, tail -1/0xb scheduling.
 void SceneSetup::FUN_004137c0(const FlareString& dir)
 {
-    if (AT(int, 0x218) != 0) {
+    Stage& st = *(Stage*)this;                         // SceneSetup is Stage's own setup step (raw-offset view per iteration 175)
+    if (Live(st.scene).hasFlares != 0) {
         char mapKey[10] = "Ring00Map";
         char sizeKey[20] = "Ring00SizeSharpness";
         char locKey[18] = "Ring00ScaleLocRot";
         FlareString path;
-        path.AssignTmp(FlarePath("data/global/flares/", AT(FlareString, 0x21c)), 0, std::string::npos);
+        path.AssignTmp(FlarePath("data/global/flares/", Live(st.scene).flarePath), 0, std::string::npos);
         Config config;
         config.Define(FlareKeys, 0x33);
         if (!config.Load(path.c_str(), true, false, 0)) {
@@ -1643,17 +1659,17 @@ void SceneSetup::FUN_004137c0(const FlareString& dir)
             throw std::logic_error(*(std::string*)&MissingText2(msg, pp));
         }
         Sky* sky = new Sky;
-        AT(Sky*, 0x6ac) = sky;
-        ATP(sky, int, 0xf60) = AT(int, 0x1c);
-        ATP(sky, int, 0xf64) = AT(int, 0x20);
-        ATP(sky, int, 0xf68) = AT(int, 0x24);
+        st.sky = (SSky*)sky;
+        ATP(sky, int, 0xf60) = Bits(st.vec1c.x);
+        ATP(sky, int, 0xf64) = Bits(st.vec1c.y);
+        ATP(sky, int, 0xf68) = Bits(st.vec1c.z);
         int rings = config.GetInt("NumberOfRings");
         path.Assign("data/global/flares/");
         FlareString layer(*(TmpString*)&path);
         const char* glow = config.GetString("GlowMap");
         layer.Append(glow, strlen(glow));
         float glowSize = config.GetFloat("GlowSize");
-        sky->SetBase(layer.c_str(), (TextureLoader*)&AT(char, 0xd4), glowSize);
+        sky->SetBase(layer.c_str(), (TextureLoader*)&st.texCache, glowSize);
         for (int i = 0; i < rings; i++) {
             char t = "0123456789"[i / 10];
             char o = "0123456789"[i % 10];
@@ -1667,72 +1683,72 @@ void SceneSetup::FUN_004137c0(const FlareString& dir)
             const ConfigVector3& l3 = config.GetVector3(locKey);
             ConfigVector3 loc = { l3.values[0], l3.values[1], l3.values[2] };
             const char* lp = layer.ptr; if (lp == 0) lp = NullStr::Get();
-            AT(Sky*, 0x6ac)->AddLayer(lp, (TextureLoader*)&AT(char, 0xd4), size.values[0], size.values[1], loc.values[0], loc.values[1], loc.values[2]);
+            ((Sky*)st.sky)->AddLayer(lp, (TextureLoader*)&st.texCache, size.values[0], size.values[1], loc.values[0], loc.values[1], loc.values[2]);
         }
     }
-    if (AT(int, 0x22c) != 0) switch (AT(int, 0x22c)) {
+    if (Live(st.scene).weather != 0) switch (Live(st.scene).weather) {
     case 1:
-        AT(WeatherEffect*, 0x6b0) = new RainEffect((TextureLoader*)&AT(char, 0xd4), 0x400, 0x200);
+        st.obj6b0 = (SVirtual*)new RainEffect((TextureLoader*)&st.texCache, 0x400, 0x200);
         break;
     case 2:
-        AT(WeatherEffect*, 0x6b0) = new SnowFall((TextureLoader*)&AT(char, 0xd4), 0x1000);
+        st.obj6b0 = (SVirtual*)new SnowFall((TextureLoader*)&st.texCache, 0x1000);
         break;
     }
-#define loader ((TextureLoader*)&AT(char, 0xd4))
+#define loader ((TextureLoader*)&st.texCache)
     FlareStringInl skid;
     skid.AssignTmp(MissingText2(dir, "SkidMark1.tga"), 0, std::string::npos);
     Texture* sk = loader->Load(skid.c_str(), 0x40);
-    AT(int, 0x974) = 0;
-    SetV3(AT(float, 0x968), AT(float, 0x96c), AT(float, 0x970), AT(float, 0x1b8), AT(float, 0x1bc), AT(float, 0x1c0));
-    AT(int, 0x978) = 0;
-    AT(int, 0x984) = 0;
-    AT(int, 0x97c) = 0;
-    AT(int, 0x980) = 0;
-    AT(int, 0x958) = 0;
-    AT(int, 0x95c) = 0;
-    AT(int, 0x960) = 0;
-    AT(int, 0x964) = 0;
-    AT(Texture*, 0x908) = sk;
-    AT(int, 0x92c) = 4;
-    AT(int, 0x9a0) = 0xd;
-    AT(int, 0x9a4) = 2;
-    AT(int, 0x920) = 5;
-    AT(int, 0x924) = 6;
-    AT(int, 0x948) = 0;
-    AT(int, 0x94c) = 0;
-    AT(int, 0x950) = 0;
-    AT(int, 0x954) = 0x3f800000;
-    AT(int, 0x9a8) = 0xf;
+    st.sprites908[0].unk60[3] = 0;
+    SetV3(st.sprites908[0].unk60[0], st.sprites908[0].unk60[1], st.sprites908[0].unk60[2], SceneVec3(this, 0x1b8), SceneVec3(this, 0x1bc), SceneVec3(this, 0x1c0));
+    st.sprites908[0].unk70[0] = 0;
+    st.sprites908[0].unk70[3] = 0;
+    st.sprites908[0].unk70[1] = 0;
+    st.sprites908[0].unk70[2] = 0;
+    st.sprites908[0].unk50[0] = 0;
+    st.sprites908[0].unk50[1] = 0;
+    st.sprites908[0].unk50[2] = 0;
+    st.sprites908[0].unk50[3] = 0;
+    st.sprites908[0].texture = sk;
+    st.sprites908[0].unk24 = 4;
+    st.sprites908[0].unk98 = 0xd;
+    st.sprites908[0].unk9c = 2;
+    st.sprites908[0].unk18 = 5;
+    st.sprites908[0].unk1c = 6;
+    st.sprites908[0].unk40[0] = 0;
+    st.sprites908[0].unk40[1] = 0;
+    st.sprites908[0].unk40[2] = 0;
+    st.sprites908[0].unk40[3] = 1.0f;
+    st.sprites908[0].unka0 = 0xf;
 
     FlareStringInl env;
     env.AssignTmp(MissingText2(dir, "CarBodyEnv"), 0, std::string::npos);
     {
         char num[20];
-        FUN_004c1902(AT(int, 4), num, 10);
+        FUN_004c1902(st.stageCount, num, 10);
         env.Add(num);
     }
     env.Add(".tga");
-    AT(Texture*, 0x9e4) = loader->Load(env.c_str(), 0x40);
-    env.AssignTmp(AT(TmpString, 8), 0, std::string::npos);
+    st.carEnvTex = loader->Load(env.c_str(), 0x40);
+    env.AssignTmp(*(TmpString*)&st.name, 0, std::string::npos);
     env.Add("textures/particles.tga");
-    FlareRect rc = AT(FlareRect, 0x1f8);
-    AT(Sprite*, 0x9dc) = new Sprite;
-    ATP(AT(Sprite*, 0x9dc), Texture*, 0) = loader->Load(env.c_str(), 0x40);
-    SetF(ATP(AT(Sprite*, 0x9dc), float, 0x60), rc.v[0]);
-    SetI(ATP(AT(Sprite*, 0x9dc), int, 0x98), 0xd);
-    SetI(ATP(AT(Sprite*, 0x9dc), int, 0x9c), 2);
-    SetF(ATP(AT(Sprite*, 0x9dc), float, 0x64), rc.v[1]);
-    SetI(ATP(AT(Sprite*, 0x9dc), int, 0x18), 5);
-    SetI(ATP(AT(Sprite*, 0x9dc), int, 0x1c), 2);
-    SetF(ATP(AT(Sprite*, 0x9dc), float, 0x68), rc.v[2]);
-    SetI(ATP(AT(Sprite*, 0x9dc), int, 0x6c), 0);
-    SetI(ATP(AT(Sprite*, 0x9dc), int, 0x70), 0);
-    SetI(ATP(AT(Sprite*, 0x9dc), int, 0x74), 0);
-    SetI(ATP(AT(Sprite*, 0x9dc), int, 0x78), 0);
-    SetI(ATP(AT(Sprite*, 0x9dc), int, 0x7c), 0);
-    SetI(ATP(AT(Sprite*, 0x9dc), int, 0x24), 4);
+    FlareRect rc = Live(st.scene).flareRect;
+    st.sprite9dc = new Sprite;
+    ATP(st.sprite9dc, Texture*, 0) = loader->Load(env.c_str(), 0x40);
+    SetF(ATP(st.sprite9dc, float, 0x60), rc.v[0]);
+    SetI(ATP(st.sprite9dc, int, 0x98), 0xd);
+    SetI(ATP(st.sprite9dc, int, 0x9c), 2);
+    SetF(ATP(st.sprite9dc, float, 0x64), rc.v[1]);
+    SetI(ATP(st.sprite9dc, int, 0x18), 5);
+    SetI(ATP(st.sprite9dc, int, 0x1c), 2);
+    SetF(ATP(st.sprite9dc, float, 0x68), rc.v[2]);
+    SetI(ATP(st.sprite9dc, int, 0x6c), 0);
+    SetI(ATP(st.sprite9dc, int, 0x70), 0);
+    SetI(ATP(st.sprite9dc, int, 0x74), 0);
+    SetI(ATP(st.sprite9dc, int, 0x78), 0);
+    SetI(ATP(st.sprite9dc, int, 0x7c), 0);
+    SetI(ATP(st.sprite9dc, int, 0x24), 4);
     Sprite* b = new Sprite;
-    ATP(b, Texture*, 0) = ATP(AT(Sprite*, 0x9dc), Texture*, 0);
+    ATP(b, Texture*, 0) = ATP(st.sprite9dc, Texture*, 0);
     SetF(ATP(b, float, 0x60), rc.v[0]);
     SetI(ATP(b, int, 0x98), 0xd);
     SetI(ATP(b, int, 0x9c), 2);
@@ -1741,40 +1757,40 @@ void SceneSetup::FUN_004137c0(const FlareString& dir)
     SetI(ATP(b, int, 0x1c), 6);
     SetI(ATP(b, int, 0x6c), 0);
     SetF(ATP(b, float, 0x68), rc.v[2]);
-    AT(Sprite*, 0x9e0) = b;
+    st.sprite9e0 = b;
     SetI(ATP(b, int, 0x70), 0);
     SetI(ATP(b, int, 0x74), 0);
     SetI(ATP(b, int, 0x78), 0);
     SetI(ATP(b, int, 0x7c), 0);
     SetI(ATP(b, int, 0x24), 4);
-    AT(int, 0x714) = 0;
-    AT(int, 0x718) = 0;
-    AT(int, 0x71c) = 0;
-    AT(int, 0x720) = 0;
-    AT(int, 0x840) = -1;
-    AT(int, 0x724) = 0;
-    AT(int, 0x728) = 0;
-    AT(int, 0x72c) = 0;
-    AT(int, 0x730) = 0;
-    AT(int, 0x7e8) = 0;
-    AT(int, 0x7ec) = 0;
-    AT(int, 0x7f0) = 0;
-    AT(int, 0x7f4) = 0;
-    AT(int, 0x6cc) = 2;
-    AT(int, 0x6d0) = 2;
-    AT(int, 0x750) = 2;
-    AT(int, 0x6f0) = 1;
-    AT(int, 0x74c) = 0xb;
-    AT(int, 0x7a0) = 2;
-    AT(int, 0x7a4) = 2;
-    AT(int, 0x820) = 0xb;
-    AT(int, 0x7f8) = 0;
-    AT(int, 0x76c) = -1;
-    AT(int, 0x7fc) = 0;
-    AT(int, 0x800) = 0;
-    AT(int, 0x804) = 0;
-    AT(int, 0x824) = 2;
-    AT(int, 0x7c4) = 1;
+    st.sprite6b4.unk60[0] = 0;
+    st.sprite6b4.unk60[1] = 0;
+    st.sprite6b4.unk60[2] = 0;
+    st.sprite6b4.unk60[3] = 0;
+    st.sprite788.unkb8 = -1;
+    st.sprite6b4.unk70[0] = 0;
+    st.sprite6b4.unk70[1] = 0;
+    st.sprite6b4.unk70[2] = 0;
+    st.sprite6b4.unk70[3] = 0;
+    st.sprite788.unk60[0] = 0;
+    st.sprite788.unk60[1] = 0;
+    st.sprite788.unk60[2] = 0;
+    st.sprite788.unk60[3] = 0;
+    st.sprite6b4.unk18 = 2;
+    st.sprite6b4.unk1c = 2;
+    st.sprite6b4.unk9c = 2;
+    st.sprite6b4.unk3c = 1;
+    st.sprite6b4.unk98 = 0xb;
+    st.sprite788.unk18 = 2;
+    st.sprite788.unk1c = 2;
+    st.sprite788.unk98 = 0xb;
+    st.sprite788.unk70[0] = 0;
+    st.sprite6b4.unkb8 = -1;
+    st.sprite788.unk70[1] = 0;
+    st.sprite788.unk70[2] = 0;
+    st.sprite788.unk70[3] = 0;
+    st.sprite788.unk9c = 2;
+    st.sprite788.unk3c = 1;
 #undef loader
 }
 

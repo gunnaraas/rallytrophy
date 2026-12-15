@@ -63,6 +63,20 @@ struct EmptyBlock {
     BYTE data[N];
 };
 
+// A member of unknown content made of two ints (empty ctor/dtor like EmptyBlock).
+struct EmptyInts8 {
+    EmptyInts8() {}
+    ~EmptyInts8() {}
+    int first;
+    int second;
+};
+
+// A 12-byte record of the car (Car+0x1f24c, eight of them); Reset clears its first int.
+struct CarSlot12 {
+    int flag;                          // 0x00
+    BYTE unk4[8];
+};
+
 // Anything the car owns through a pointer and deletes virtually (`push 1; call [vtable+0]`): the
 // car body (0x24, 0x284 bytes, ctor 0x41bab0), the shadow caster (0x1f18, 0x178 bytes, ctor
 // 0x4ba5a0), the shadow renderer (0x20ec, ParallelShadow, 0x330 bytes, ctor 0x4703c0) and 0x1bce4.
@@ -367,7 +381,18 @@ public:
     RawVec3 shadowTint;                // 0x109c
     float shadowAngle;                 // 0x10a8
     FlareParams flare[4];              // 0x10ac: front, rear, brake, reverse
-    BYTE unk10dc[0x1384 - 0x10dc];
+    BYTE unk10dc[0x1338 - 0x10dc];
+    float unk1338;                     // 0x1338: cleared by ResetControls
+    int unk133c;                       // 0x133c: cleared by ResetControls
+    float unk1340;                     // 0x1340: cleared by ResetControls
+    int unk1344;                       // 0x1344: cleared by ResetControls
+    BYTE unk1348[0x134c - 0x1348];
+    int unk134c;                       // 0x134c: cleared by ResetControls
+    BYTE unk1350[0x1354 - 0x1350];
+    int unk1354[8];                    // 0x1354: cleared by Reset
+    int unk1374;                       // 0x1374: cleared by Reset
+    int unk1378;                       // 0x1378: cleared by Reset
+    BYTE unk137c[0x1384 - 0x137c];
     Vec3 ctrl0;                        // 0x1384: states 0x07..0x12 (twelve separate Vec3 members)
     Vec3 ctrl1;                        // 0x1390
     Vec3 ctrl2;                        // 0x139c
@@ -380,7 +405,8 @@ public:
     Vec3 ctrl9;                        // 0x13f0
     Vec3 ctrl10;                       // 0x13fc
     Vec3 ctrl11;                       // 0x1408
-    BYTE unk1414[0x1430 - 0x1414];
+    BYTE unk1414[0x142c - 0x1414];
+    int unk142c;                       // 0x142c: cleared by ResetControls
     CarTrace vec1430;                  // 0x1430: state 0x13 (reserve(0x400) by the ctor); +0x1460 = 0x11
     CarTrace vec1464;                  // 0x1464: state 0x14 (reserve(0x400)); +0x1494 = 0x11
     EmptyBlock<0x10> blk1498;          // 0x1498: state 0x15
@@ -456,8 +482,9 @@ public:
     ExhaustSmoke exhaust;              // 0x25e8: state 0x30 (the class in unk_478020.h is 0x12c, the object 0x160)
     BYTE exhaustTail[0x160 - 0x12c];
     SkidMarks skid[4];                 // 0x2748: state 0x31, stride 0x6558
-    BYTE unk1bca8[0x1bcbc - 0x1bca8];
-    EmptyBlock<8> unk1bcbc;            // 0x1bcbc: state 0x32 (overlaps the mix floats written by Reset)
+    BYTE unk1bca8[0x1bcac - 0x1bca8];
+    int unk1bcac[4];                   // 0x1bcac: cleared by Reset
+    EmptyInts8 unk1bcbc;            // 0x1bcbc: state 0x32 (overlaps the mix floats written by Reset)
     std::vector<MaterialSprite*> vec1bcc4; // 0x1bcc4: state 0x33 (vector of part pointers)
     std::vector<MaterialSprite*> vec1bcd4; // 0x1bcd4: state 0x34 (vector of objects, SetVectorValue)
     PolyObject* obj1bce4;              // 0x1bce4
@@ -509,9 +536,20 @@ public:
     int messageTime;                   // 0x1c90c
     BYTE unk1c910[4];
     EmptyBlock<0x28> history[0x100];   // 0x1c914: state 0x48 (256 x 0x28 replay records)
-    BYTE unk1f114[0x1f160 - 0x1f114];
+    int unk1f114;                      // 0x1f114: cleared by Reset
+    BYTE unk1f118[0x1f120 - 0x1f118];
+    int unk1f120;                      // 0x1f120: cleared by Reset
+    BYTE unk1f124[0x1f13c - 0x1f124];
+    int unk1f13c;                      // 0x1f13c: cleared by Reset
+    BYTE unk1f140[0x1f144 - 0x1f140];
+    int unk1f144;                      // 0x1f144: cleared by Reset
+    int unk1f148;                      // 0x1f148: cleared by Reset
+    BYTE unk1f14c[0x1f160 - 0x1f14c];
     CarEventQueue queue;               // 0x1f160: state 0x49 (dtor 0x4649f0)
-    BYTE unk1f208[0x1f2d4 - 0x1f208];
+    BYTE unk1f208[0x1f24c - 0x1f208];
+    CarSlot12 slot12[8];               // 0x1f24c: first int cleared by Reset
+    int unk1f2ac;                      // 0x1f2ac: cleared by Reset
+    int unk1f2b0[9];                   // 0x1f2b0: cleared by Reset
     Vec3 vec1f2d4;                     // 0x1f2d4: states 0x4a..0x4d
     Vec3 vec1f2e0;                     // 0x1f2e0
     int unk1f2ec;                      // 0x1f2ec

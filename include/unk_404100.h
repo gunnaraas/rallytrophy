@@ -12,6 +12,19 @@ public:
     bool Write(const char* filename, const char* label);    // 0x404590: header + player/car/stage state
     void WriteState(class H6Player* player, File* f);       // 0x4047c0: per-player block
     char Load(int index, ReplayFiles* record);              // 0x404930: read the header of savegame/replay<index>.dat
-    BYTE b[0x70];
+    char label[0x20];                                       // 0x00: replay name
+    int unk20;                                              // 0x20: the local player's +0x2c (car class)
+    int unk24;                                              // 0x24: race +0x28
+    int unk28;                                              // 0x28: race +0x2c
+    int unk2c;                                              // 0x2c: DAT_0050132c
+    int unk30;                                              // 0x30: DAT_00501464
+    int unk34;                                              // 0x34: DAT_00501468
+    SYSTEMTIME date;                                        // 0x38: when the replay was saved
+    char driver[0x20];                                      // 0x48: the local player's name
+    int otherPlayers;                                       // 0x68: players besides the local one (when recorded with ghosts)
+    BYTE unk6c;                                             // 0x6c: DAT_0050145c != 0
+    BYTE unk6d;                                             // 0x6d: DAT_00501454 != 0
+    BYTE unk6e;                                             // 0x6e: DAT_00501458 != 0
+    BYTE empty;                                             // 0x6f: slot unused (1 when the header could not be read)
 };
 #endif

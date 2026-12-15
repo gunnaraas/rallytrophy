@@ -37,8 +37,16 @@ class StageSounds {
 public:
     BYTE unk0[0xa0c];
     float placed[0x48 / 4];            // 0xa0c: 0x48-byte records
-    BYTE unk1[0x1310 - 0xa0c - 0x48];
+    BYTE unk1[0x130c - 0xa0c - 0x48];
+    int sectionCount;                  // 0x130c: splits per section (highest checkpoint number + 1)
     Vector3 slots[8];                  // 0x1310: checkpoint positions, indexed by the digit in the name
+    BYTE unk1370[0x15f8 - 0x1370];
+    SoundSource* ambientTrack;         // 0x15f8: the stage's looping background sound
+    AmbientSound* ambient;             // 0x15fc: array of ambientCount slots
+    int ambientCount;                  // 0x1600
+    BYTE unk1604[0x24d0 - 0x1604];
+    int pointCount;                    // 0x24d0: positional sounds
+    SoundSource* points;               // 0x24d4: array of pointCount sources
     void FUN_00414fe0(PlaceObj* o);    // 0x414fe0
     void FUN_004150b0(PlaceObj* o);    // 0x4150b0
     void FUN_00416010();               // 0x416010

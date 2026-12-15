@@ -22,7 +22,6 @@ inline int FloatToInt(float f)
     return i;
 }
 
-#define AT(T, off) (*(T*)((BYTE*)this + (off)))
 
 // VC6 basic_string::_Refcnt, _Grow (n, no trim) and _Freeze, with max_size/_Copy/_Eos/_Tidy left out of line.
 static __forceinline unsigned char& Refcnt(const char* p) { return ((unsigned char*)p)[-1]; }
@@ -332,8 +331,8 @@ void StageSounds::FUN_004150b0(PlaceObj* o)
     rec->radius = rad;
     rec->radius2 = rad * rad;
     int m = n + 1;
-    if (m > AT(int, 0x130c))
-        AT(int, 0x130c) = m;
+    if (m > sectionCount)
+        sectionCount = m;
 }
 
 // FUNCTION: RALLYTROPHY 0x415370
@@ -417,18 +416,18 @@ extern int DAT_0050143c;
 // FUNCTION: RALLYTROPHY 0x416010
 void StageSounds::FUN_00416010()
 {
-    int* p;
+    SoundSource* p;
     int n;
     int c;
-    if (AT(int*, 0x15f8) != 0)
-        DAT_0056b0b0->Play((SoundSource*)AT(int*, 0x15f8));
-    c = AT(int, 0x24d0);
+    if (ambientTrack != 0)
+        DAT_0056b0b0->Play(ambientTrack);
+    c = pointCount;
     if (0 < c) {
-        p = AT(int*, 0x24d4);
+        p = points;
         n = c;
         do {
-            ((SoundSource*)p)->Play();
-            p = p + 0x1c;
+            p->Play();
+            p = p + 1;
             n = n - 1;
         } while (n != 0);
     }
@@ -437,25 +436,25 @@ void StageSounds::FUN_00416010()
 // FUNCTION: RALLYTROPHY 0x416050
 void StageSounds::FUN_00416050()
 {
-    if (AT(int, 0x15f8) != 0)
-        DAT_0056b0b0->Stop((SoundSource*)AT(int, 0x15f8));
-    int n1 = AT(int, 0x1600);
+    if (ambientTrack != 0)
+        DAT_0056b0b0->Stop(ambientTrack);
+    int n1 = ambientCount;
     if (0 < n1) {
-        int p = AT(int, 0x15fc);
+        AmbientSound* p = ambient;
         int i = n1;
         do {
-            DAT_0056b0b0->Stop((SoundSource*)p);
-            p += 0x88;
+            DAT_0056b0b0->Stop(p);
+            p++;
             i--;
         } while (i != 0);
     }
-    int n2 = AT(int, 0x24d0);
+    int n2 = pointCount;
     if (0 < n2) {
-        int q = AT(int, 0x24d4);
+        SoundSource* q = points;
         int j = n2;
         do {
-            ((SoundSource*)q)->Stop();
-            q += 0x70;
+            q->Stop();
+            q++;
             j--;
         } while (j != 0);
     }
@@ -466,9 +465,9 @@ void StageSounds::FUN_004160c0(int dt)
 {
     int i = 0;
     int off = 0;
-    if (0 < AT(int, 0x1600)) {
+    if (0 < ambientCount) {
         do {
-            AmbientSound* a = (AmbientSound*)(AT(BYTE*, 0x15fc) + off);
+            AmbientSound* a = (AmbientSound*)((BYTE*)ambient + off);
             a->timer = a->timer - dt;
             if (a->timer < 0) {
                 int t = FloatToInt((((float)(rand() & 0x7fff) * 3.0518509e-05f) * (a->maxTime - a->minTime) + a->minTime) * 1000.0f);
@@ -478,7 +477,7 @@ void StageSounds::FUN_004160c0(int dt)
             }
             i++;
             off += 0x88;
-        } while (i < AT(int, 0x1600));
+        } while (i < ambientCount);
     }
 }
 

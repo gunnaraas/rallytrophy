@@ -12,6 +12,13 @@ struct ImpContact {                   // 0x50-byte contact record at body+0x238
     char pad[0x50 - 0x3c];
 };
 struct ImpStage {                     // object passed as param_1 (stage+0x1080 = speed threshold)
+    char unk0[0x29c];
+    float bounce[40];                 // 0x29c: per-surface bounce factor (indexed by the triangle's surface id)
+    char unk33c[0x42c - 0x33c];
+    float grip[40];                   // 0x42c: per-surface grip factor
+    int surfaceActive[40];            // 0x4cc: per-surface flag
+    char unk56c[0x1080 - 0x56c];
+    float speedThreshold;             // 0x1080
     void AddContact(float* p, float* n, float strength);  // 0x459890
 };
 #endif

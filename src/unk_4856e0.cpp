@@ -3119,9 +3119,10 @@ extern DWORD DAT_00508bfc;             // menu text colour
 extern DWORD DAT_00508c04;             // menu entry colour
 extern DWORD DAT_00508c0c;             // selected menu entry colour
 extern float DAT_0057ba00;
-
 // A sound object inside the game object (offset from DAT_0056b0c8).
+// 2026-12-14: tried GameView members for these (0x139294 lies inside sounds[0], whose size is 0x150): any added declaration in unk_481390.h flips the LoadConfig reactor, so the macro stays.
 #define SOUND_AT(offset) ((GameSound*)((BYTE*)DAT_0056b0c8 + (offset)))
+
 
 // FUNCTION: RALLYTROPHY 0x48d7f0
 // The race options menu: five entries (four volume sliders with +/- arrows, and "back"), driven by the keyboard

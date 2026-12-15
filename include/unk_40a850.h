@@ -3,6 +3,7 @@
 // Types for 0x40a850 (a "tumbling body" prop that collides with a list of cars). Layouts from pseudocode.
 #include <vector>
 #include "unk_481390.h"
+#include "scene_object.h"
 #include "unk_40a850_query.h"
 
 struct U40A850Box {
@@ -16,14 +17,27 @@ struct U40A850Body {
     float mat[3][4];                  // 0x20 (rows 0x10 apart)
     char unk50[0x12c - 0x50];
     float mass;                       // 0x12c
-    char unk130[0x1cc - 0x130];
+    float invMass;                    // 0x130
+    char unk134[0x15c - 0x134];
+    float inertia[16];                // 0x15c: inertia matrix (4x4)
+    char unk19c[0x1cc - 0x19c];
     float vel[3];                     // 0x1cc
     float ang[3];                     // 0x1d8
     float force[3];                   // 0x1e4
-    char unk1f0[0x214 - 0x1f0];
+    char unk1f0[0x1fc - 0x1f0];
+    ScenePoint force2;                // 0x1fc
+    Vec3 torque2;                     // 0x208
     float dt;                         // 0x214
-    char unk218[0x234 - 0x218];
+    char unk218[0x224 - 0x218];
+    ScenePoint centre;                // 0x224
+    char unk230[0x234 - 0x230];
     U40A850Box* box;                  // 0x234
+    struct ImpContact* contacts;      // 0x238 (0x50-byte records)
+    unsigned int contactCount;        // 0x23c
+    float maxImpact;                  // 0x240
+    float hitPos[3];                  // 0x244
+    float hitImpulse[3];              // 0x250
+    float hitNormal[3];               // 0x25c
     int FUN_0041d7d0(U40A850Body* other, int flag);
     void FUN_0041c010();
     void FUN_0041fc60(void* stage, void* unused);

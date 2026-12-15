@@ -18,7 +18,6 @@
 extern int DAT_0057b95c;
 struct BmfFileName { void* stream; std::string name; };
 static __forceinline const std::string& Name(File* f) { return ((BmfFileName*)f)->name; }
-#define WORD(p,n) (((unsigned int*)(p))[n])
 #define FLOAT(p,n) (((float*)(p))[n])
 struct BStr {
     std::allocator<char> alloc; char* ptr; unsigned int len; unsigned int res;
@@ -327,41 +326,41 @@ Sprite* ModelFile::ReadMaterial(File* file)
             return sp;
     }
     Sprite* result = new Sprite;
-    WORD(result,4) = a;
-    WORD(result,5) = b;
-    WORD(result,6) = c;
-    WORD(result,7) = d;
-    WORD(result,3) = e;
-    Set3(&FLOAT(result,0x1c), c0.x, c0.y, c0.z);
-    WORD(result,0x1f) = 0;
-    Set4(&FLOAT(result,0x10), c1.x, c1.y, c1.z, *(float*)&h);
-    Set3(&FLOAT(result,0x18), c2.x, c2.y, c2.z);
-    WORD(result,0x1b) = 0;
-    Set3(&FLOAT(result,0x14), c3.x, c3.y, c3.z);
-    WORD(result,0x17) = 0;
+    result->unk10 = a;
+    result->unk14 = b;
+    result->unk18 = c;
+    result->unk1c = d;
+    result->unk0c = e;
+    Set3(&result->unk70[0], c0.x, c0.y, c0.z);
+    result->unk70[3] = 0;
+    Set4(&result->unk40[0], c1.x, c1.y, c1.z, *(float*)&h);
+    Set3(&result->unk60[0], c2.x, c2.y, c2.z);
+    result->unk60[3] = 0;
+    Set3(&result->unk50[0], c3.x, c3.y, c3.z);
+    result->unk50[3] = 0;
     FLOAT(result,0x20) = power * 100.0f;
     if (d != 1) {
-        WORD(result,9) = 2;
-        WORD(result,12) = 3;
+        result->unk24 = 2;
+        result->unk30 = 3;
     }
-    WORD(result,0x2e) = *(volatile int*)&f;
-    WORD(result,0x2f) = g;
-    if (FLOAT(result,0x20) < 0.99f) WORD(result,0x20) = 0;
-    WORD(result,0x27) = i;
-    WORD(result,0x2d) = j;
-    *(std::string*)((char*)result + 0xa4) = name.c_str();
+    result->unkb8 = *(volatile int*)&f;
+    result->unkbc = g;
+    if (FLOAT(result,0x20) < 0.99f) result->unk80 = 0;
+    result->unk9c = i;
+    result->unkb4 = j;
+    result->name = name.c_str();
     if (textures) {
         if (texture != "") {
             texture.Prefix(0, path.Str(), 0, std::string::npos);
-            WORD(result,0) = (unsigned int)textures->Load(texture.c_str(), 0x40);
+            result->texture = textures->Load(texture.c_str(), 0x40);
         }
         if (texture2 != "") {
             texture2.Prefix(0, path.Str(), 0, std::string::npos);
-            WORD(result,1) = (unsigned int)textures->Load(texture2.c_str(), 0x40);
+            result->unk04 = (int)textures->Load(texture2.c_str(), 0x40);
         }
         if ((DAT_0057b95c & 1) && texture3 != "") {
             ((InsStr*)&texture3)->InsReal(path.Str());
-            WORD(result,2) = (unsigned int)textures->LoadSpecial(texture3.c_str(), 0x40);
+            result->unk08 = (int)textures->LoadSpecial(texture3.c_str(), 0x40);
         }
     }
     List<Sprite*>::Node* node = materials->m_free;

@@ -1078,9 +1078,6 @@ extern float DAT_004e1440;
 extern float DAT_004e13dc;
 
 #define NEG(f) (*(unsigned int*)&(f) & 0x80000000)
-#define V(o) (*(Vec3*)((char*)this + (o)))
-#define BF(o) (*(float*)((char*)this + (o)))
-#define SF(o) (*(float*)((char*)stage + (o)))
 // Stage per-surface tables indexed by the triangle's id.
 #define SID(c) (*(short*)((c)->tri + 0x10))
 
@@ -1120,13 +1117,13 @@ inline void CrossAsm(float* o, const float* a, const float* b)
 // Force at a point: accumulates force and torque (Vec3 members at +0x1e4 / +0x1f0).
 static __forceinline void AddWorldForce(RespBody* b, const Vec3& f, const Vec3& pt)
 {
-    Vec3* fa = (Vec3*)((char*)b + 0x1e4);
+    Vec3* fa = &b->force;
     fa->x = f.x + fa->x;
     fa->y = f.y + fa->y;
     fa->z = f.z + fa->z;
     Vec3 arm(pt);
-    arm -= *(Vec3*)((char*)b + 0x224);
-    *(Vec3*)((char*)b + 0x1f0) += FUN_004203e0(f, arm);
+    arm -= b->centre;
+    b->torque += FUN_004203e0(f, arm);
 }
 
 // original: FUN_0041ef60
@@ -1148,11 +1145,11 @@ void RespBody::Respond(void* car, void* stage, int flag)
     }
     float limit;
     if (car != 0) {
-        limit = *(float*)((char*)car + 0x1080);
+        limit = ((RespCar*)car)->limit;
     } else {
         limit = 1000.0f;
     }
-    Vec3 c = *(Vec3*)((char*)this + 0x1cc);
+    Vec3 c = vel;
     Vec3 posS;
     posS.x = posS.y = posS.z = 0.0f;
     Vec3 negS;
@@ -1222,11 +1219,11 @@ void RespBody::Respond(void* car, void* stage, int flag)
             float pen = a.x * ct->n[0]; pen = a.z * ct->n[2] + pen; pen = -(a.y * ct->n[1] + pen);
             if (pen > DAT_004e134c) {
                 Vec3 r = *(Vec3*)ct->pt;
-                r -= *(Vec3*)((char*)this + 0x224);
+                r -= centre;
                 Vec3 rn;
                 Vec3 bv;
                 rn = FUN_004203e0(r, *(Vec3*)ct->n);
-                Xform(&bv.x, &rn.x, (float*)((char*)this + 0x15c));
+                Xform(&bv.x, &rn.x, inertia);
                 CrossAsm(&rn.x, &bv.x, &r.x);
                 float k = rn.x * ct->n[0]; k = rn.z * ct->n[2] + k; k = rn.y * ct->n[1] + k; k = k + invInertia;
                 k = DAT_004e1348 / k;
@@ -1246,7 +1243,7 @@ void RespBody::Respond(void* car, void* stage, int flag)
                     vel.z = inv * vel.z;
                     ct->len = tl;
                     ct->dir[2] = vel.z;
-                    float grip = SF(0x42c + SID(ct) * 4) * DAT_004e1440;
+                    float grip = ((ImpStage*)stage)->grip[SID(ct)] * DAT_004e1440;
                     float tg = tl * invDt;
                     float f = imp * invDt;
                     if (tg < grip) {
@@ -1261,22 +1258,22 @@ void RespBody::Respond(void* car, void* stage, int flag)
                 } else {
                     ct->active = 0;
                 }
-                float bounce = SF(0x29c + SID(ct) * 4) * imp;
+                float bounce = ((ImpStage*)stage)->bounce[SID(ct)] * imp;
                 Vec3 F = *(Vec3*)ct->n;
                 F.x = F.x * bounce;
                 F.y = F.y * bounce;
                 F.z = F.z * bounce;
                 {
                     Vec3 arm(*(Vec3*)ct->pt);
-                    V(0x1fc) += F;
-                    arm -= V(0x224);
-                    V(0x208) += FUN_004203e0(F, arm);
+                    force2 += F;
+                    arm -= centre;
+                    torque2 += FUN_004203e0(F, arm);
                 }
                 if (car != 0) {
                     float depth = ct->imp[0] * ct->n[0]; depth = ct->imp[2] * ct->n[2] + depth; depth = -(ct->imp[1] * ct->n[1] + depth);
                     if (depth > limit) {
                         Vec3 l = *(Vec3*)ct->pt;
-                        l -= *(Vec3*)((char*)this + 0x14);
+                        l -= pos;
                         Vec3 p;
                         p.x = l.z * m[2] + l.y * m[1] + l.x * m[0];
                         p.y = l.z * m[6] + l.y * m[5] + l.x * m[4];
@@ -1329,8 +1326,8 @@ void RespBody::Respond(void* car, void* stage, int flag)
             m.x = ct->f * m.x;
             m.y = ct->f * m.y;
             m.z = ct->f * (m2 * d.z);
-            float w0 = d.x * m.x; w0 = w0 + d.z * m.z; w0 = w0 + d.y * m.y; float work = w0 * SF(0x42c + SID(ct) * 4);
-            if (*(int*)((char*)stage + 0x4cc + SID(ct) * 4) != 0 && ct->len > DAT_004e13dc && work > bestWork) {
+            float w0 = d.x * m.x; w0 = w0 + d.z * m.z; w0 = w0 + d.y * m.y; float work = w0 * ((ImpStage*)stage)->grip[SID(ct)];
+            if (((ImpStage*)stage)->surfaceActive[SID(ct)] != 0 && ct->len > DAT_004e13dc && work > bestWork) {
                 bestWork = work;
                 workPos[0] = ct->pt[0];
                 workPos[1] = ct->pt[1];
@@ -1387,7 +1384,7 @@ struct V3 { float x, y, z; };
 // 2026-12-14 (iteration 153, rung 3b, ~42 compiles): 1842 bytes (original 1861), differing 1544 -> 1549, insdiff --norm 392 -> 377 lines. Kept (natural): file-local Scale(ScenePoint&, float) for the loop-1 impulse t (copy of n scaled in place; 392 -> 380 together with ip) and for j, and `const float* ip = c->imp` in loop 2 for the imp reads (387 alone; lever g). Steered, not kept: thresh as a one-float struct copy (F1) gives the original's int copy of st+0x1080 (hunk closes, but 380 -> 390 lines without Scale; 380 with it). No effect or worse: base[i]/base[k] indexing in either loop (441-451), Scale on c->imp in place with t re-read (1857 bytes but 518 lines), double accumulators for pos/neg (1926), sign-test spellings (u, +=, t + neg, aliases, z-first order), initialised dummy locals (no effect), n/v/ip+1 pointer locals in loops, np pointer in loop 2 (394-434), accumulated dot. Still open: cnt/base edi/ebx, loop-1 IV (orig eax = c+0x20), loop-1 fxch accumulate arms and `test mem,edx` with the constant held in edx, loop-2 edi = c+0x34.
 void U40A850Body::FUN_0041fc60(void* stage, void* unused)
 {
-    unsigned cnt = *(unsigned*)((char*)this + 0x23c);
+    unsigned cnt = contactCount;
     if (cnt == 0) {
         return;
     }
@@ -1397,7 +1394,7 @@ void U40A850Body::FUN_0041fc60(void* stage, void* unused)
     neg.z = DAT_004e134c; neg.y = DAT_004e134c; neg.x = 0.0f;
     float thresh;
     if (st != 0) thresh = F(st, 0x1080); else thresh = 1000.0f;
-    ImpContact* base = *(ImpContact**)((char*)this + 0x238);
+    ImpContact* base = contacts;
     ImpContact* c = base;
     unsigned i;
     for (i = 0; i < cnt; i++, c = base + i) {
@@ -1430,7 +1427,7 @@ void U40A850Body::FUN_0041fc60(void* stage, void* unused)
     pos.z = DAT_004e1348 / pos.z;
 
     c = base;
-    for (unsigned k = 0; k < *(unsigned*)((char*)this + 0x23c); k++, c++) {
+    for (unsigned k = 0; k < contactCount; k++, c++) {
         if (c->active != 0) {
         const float* ip = c->imp;
         Vec3 w(*(Vec3*)c->imp);
@@ -1444,7 +1441,7 @@ void U40A850Body::FUN_0041fc60(void* stage, void* unused)
         Vec3 rn, av;
         r -= SP(this, 0x224);
         rn = FUN_004203e0(*(Vec3*)&r, *(Vec3*)c->n);
-        Xform(&av.x, &rn.x, (float*)((char*)this + 0x15c));
+        Xform(&av.x, &rn.x, inertia);
         CrossAsm(&rn.x, &av.x, &r.x);
         float inv = DAT_004e1348 / (rn.y * c->n[1] + rn.z * c->n[2] + rn.x * c->n[0] + F(this, 0x130));
         float jj = inv * pen + inv * pen;
@@ -1490,7 +1487,7 @@ void U40A850Body::FUN_0041fc60(void* stage, void* unused)
         }
     }
     FUN_0041c010();
-    *(int*)((char*)this + 0x23c) = 0;
+    contactCount = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x4203b0

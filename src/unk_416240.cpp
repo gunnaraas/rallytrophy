@@ -17,7 +17,6 @@
 extern void* __cdecl S10Alloc(int bytes);   // 0x4c1276
 extern void __cdecl S10Free(void* p);       // 0x4bd000
 
-#define AT(T, off) (*(T*)((char*)this + (off)))
 
 struct NpfRec {            // 0x2c bytes: 4 speech ids, two Vector3 at 0x14 and 0x20 (array through the EH iterators)
     char id[4];
@@ -134,13 +133,13 @@ void StageSoundLoader::LoadSoundFiles()
 {
     int idx, count2;
     struct { int magic, ver; } h;
-    AT(NpfRec*, 0x24c8) = 0;
-    AT(int, 0x24cc) = 0;
-    SndPath path(AT(std::string, 8));
+    npfRecs = 0;
+    npfCount = 0;
+    SndPath path(dir);
     path.AppendOut("data/stage", strlen("data/stage"));
     {
         char num[8];
-        _itoa(AT(int, 4), num, 10);
+        _itoa(number, num, 10);
         path.AppendOut(num, strlen(num));
     }
     path.AppendA(".npf");
@@ -152,9 +151,9 @@ void StageSoundLoader::LoadSoundFiles()
         if (h.magic == 0x1234 && h.ver == 100) {
             int count;
             f.Read(&count, 4);
-            AT(int, 0x24cc) = count;
+            npfCount = count;
             NpfRec* recs = new NpfRec[count];
-            AT(NpfRec*, 0x24c8) = recs;
+            npfRecs = recs;
             for (int i = 0; i < count; i++) {
                 NpfRec* r = recs + i;
                 for (int j = 0; j < 4; j++) {
@@ -170,11 +169,11 @@ void StageSoundLoader::LoadSoundFiles()
         }
         f.Close();
     }
-    path.Assign(AT(std::string, 8), 0, std::string::npos);
+    path.Assign(dir, 0, std::string::npos);
     path.AppendA("data/stage");
     {
         char num[8];
-        _itoa(AT(int, 4), num, 10);
+        _itoa(number, num, 10);
         path.AppendA(num);
     }
     path.AppendA(".spf");
@@ -186,10 +185,10 @@ void StageSoundLoader::LoadSoundFiles()
     f2.Read(&h.ver, 4);
     if (h.magic == 0x3100 && h.ver == 100) {
         f2.Read(&count2, 4);
-        AT(int, 0x24d0) = count2;
+        sfxCount = count2;
         SoundSource* src = new SoundSource[count2];
-        AT(SoundSource*, 0x24d4) = src;
-        for (int i = 0; i < AT(int, 0x24d0); i++) {
+        sfx = src;
+        for (int i = 0; i < sfxCount; i++) {
             Vector3 pos;
             f2.Read(&pos, 0xc);
             f2.Read(&idx, 4);

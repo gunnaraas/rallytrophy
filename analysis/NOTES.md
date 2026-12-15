@@ -3544,3 +3544,26 @@ No wrong string, constant, global or callee is left in the 61 NONMATCHING functi
 - Merge review (iteration 190): accepted. No raw absolute-address casts are left in src (grep for `*)0x4xxxxx/0x5xxxxx`:
   0 hits). relocset.py joins the per-iteration checks (`python3 -I tools/relocset.py --quiet`: 7 of 61 NONMATCHING
   functions differ, all explained above).
+
+## Iteration 191 (Stage raw offsets)
+
+2026-12-14: all 157 `AT(T, off)` uses in src/unk_40c790.cpp are typed member accesses; the three AT macros are gone (ATP, the Sprite-internal accessor, stays: 32 uses on the two new Sprites).
+- Stage ctor: plain members (texCache, modelCache, list98/listac/listc0, vec1c, vec188, unk194/198, cells19c, sky, obj6b0, sprites 0x6b4/0x788/0x908 fields by Sprite member, sprite9dc/9e0, unk9e8, unka00/a04/arra08, unk130c, unk1364, aiPath, owned13a4, query13c8.unk24/unk28, unk24d0, sounds24d4).
+- stage.h: the BYTE pad85c blob is now waterfallLoaded 0x85c, waterfallTex[2] 0x860, river1Loaded 0x868, river1Tex[2] 0x86c, river2Loaded 0x874, river2Tex[2] 0x878, lakeLoaded 0x880, lakeFrames[0x20] 0x884, lakeTex 0x904 (offsets checked by StageOffsetCheck); unk9e4 (int) became Texture* carEnvTex.
+- LoadEffect and SceneSetup::FUN_004137c0 run on the whole Stage: `Stage& st = *(Stage*)this`.
+- Type conflicts (cast at the use, not guessed): obj18 SVirtual* vs void* from the model; sky SSky* vs Sky*; obj6b0 SVirtual* vs WeatherEffect* (Rain/Snow); aiPath SAiPath* vs StAiPath*; cells19c StageLoader* vs StCell*; vec1c (StVec3 floats) is copied/zeroed with integer moves (Bits() int view); name StString vs TmpString.
+- Scene bytes 0x1b8..0x22c (inside StageScene, whose EH-derived layout puts vecA/vecB over the 0x1d0 position/0x1dc ints) get a view struct StSceneState in the cpp (Live(scene)); the three floats at 0x1b8 are read raw (SceneVec3): any struct view of them makes VC6 share this+0x1a0 and SceneSetup goes 213 -> 982 differing bytes. StTexCache+0x14 (0xe8) is written through IV (unk_40c9b0.h not editable here).
+- Exact counts unchanged: Stage::Stage 4909, FillCells 1694, Build 12, LoadEffect 1245, SceneSetup 213.
+
+## Iteration 191 (raw offsets) - 2026-12-14
+
+Raw-offset member access replaced by typed members (all exact/NONMATCHING counts unchanged):
+- unk_45e480.cpp: Car::ResetControls / Car::FUN_00464800 now go through CarObject members (new members in unk_45e480.h: unk1338.., unk1354[8], unk1bcac[4], EmptyInts8 unk1bcbc, unk1f114.., CarSlot12 slot12[8], unk1f2b0[9]). 38 of 39 CAR_AT uses gone. Left: SetObjectField (vector at +0x1bcd4 is vector<MaterialSprite*> in CarObject but its elements are objects with an int at +4; type conflict, CAR_AT kept for it).
+- unk_403c90.cpp: ReplayFiles got real members (label, unk20..unk34, date, driver, otherPlayers, flags, empty); H6Player/H6Car/H6Snapshot views typed. 23 of 24 H6AT uses gone. Left: `rec.d = H6AT(float, p, 0x1a20)`: the member form copies with mov, the original loads it with fld (match breaks, 202 bytes).
+- unk_414fe0.cpp (16 AT) and unk_416240.cpp (13 AT): all gone; members added to StageSounds (unk_414fe0.h) and StageSoundLoader (unk_416260.h).
+- unk_4af230.cpp: Sprite members (unk10.., unk40/50/60/70 float[4], unk80, unk9c, unkb4.., name, texture) replace WORD(); FLOAT macro kept for two uses of Sprite+0x80 (int member in Sprite, float in use: conflict).
+- unk_4856e0.cpp: SOUND_AT kept (2 uses). GameView members for the sound objects (moveSound/selectSound at +0x139224/+0x139294, which lie inside sounds[0]) match the three users, but any added declaration in unk_481390.h flips the StageConfigLoader::LoadConfig (0x411600) reactor (6-9 differing bytes); the same happened for a Car::unk1080 member, so unk_481390.h is untouched.
+- unk_41b9e0.cpp: casts on RespBody/U40A850Body/Car/stage replaced (RespBody::pos is a Vec3, vel, force, torque, force2, torque2, centre, inertia; RespCar view (limit at +0x1080) in unk_41ef60.h; ImpStage bounce/grip/surfaceActive tables; U40A850Body contacts/contactCount/inertia). Left raw in FUN_0041fc60: the F()/SP()/V() accesses to mat/hit*/maxImpact/centre/force2/torque2/invMass and `F(st, 0x1080)`: typing any of them moves the differing-byte count (1549 -> 1536..1550) or breaks 0x41d7d0 (FL invMass); ImpStage::speedThreshold exists but is unused for that reason.
+- Merge review (iteration 191): both accepted (about 259 of 272 raw-offset uses typed; byte-neutral). Type-conflict
+  leads recorded above (Stage obj18/sky/obj6b0/aiPath/cells19c/name, StageScene's EH layout over 0x1d0, Sprite::unk80
+  int vs float, CarObject::vec1bcd4 element type, GameView::sounds[0] +0x139294 needs unk_481390.h which flips LoadConfig).
