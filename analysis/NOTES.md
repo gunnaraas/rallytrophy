@@ -3331,6 +3331,6 @@ All six stayed where they were; what is left in each is now pinned down:
 Optional test: TEXTURE_FULL_LAYOUT defined for everyone (one `#define` in texture.h): full matcher gives MATCH 2022 / NONMATCHING 61 / DIFF 2 / FAILED 0.
 SnowFall::SnowFall (0x474e75 hunk, the known reactor: the full class defs reach unk_474c50.cpp) plus one more function flipped. Restored; texture.h unchanged.
 Conclusion: even the "pure partial" Texture view feeds the declaration-count reactors, so the Texture unification needs the SnowFall/LoadConfig/FUN_004a2440 ties solved first (as with DeviceList). Candidate order: Texture (cheapest) > LoadingScreen+Sprite together > Game > Stage > File (reactor itself).
-- CarBody single-definition patch kept as analysis/leads/carbody_single_definition_178.patch (apply with patch -p0 from
+- CarBody single-definition patch kept as analysis/leads/carbody_single_definition_178.patch (apply with patch -p1 from
   the repo root): full run 2022/61/DIFF 2; SnowFall restored by its `while (j--)` polarity; remaining blocker
   CarParticles::SpawnCoreC 0x47dc10 (4 bytes, `p->velocity += BODY_RIGHT * side` operand order: another tie).
