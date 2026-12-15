@@ -42,6 +42,9 @@ match, move up. After the top rung, start again at rung 1
    0b (2026-12-15): EH findings — `python3 -I tools/ehcheck.py --quiet` (list: analysis/eh-findings.txt): MATCH
    functions whose C++ EH data (unwind map, cleanup funclets, try blocks) differs from the original's — wrong member
    layout, destruction order or a stand-in base. Fix the types so the EH data AND the bytes match; same rules as rung 0.
+   0c (2026-12-15): phantom declarations — `python3 -I tools/phantoms.py --quiet` (list: analysis/phantom-findings.txt):
+   methods declared on a class they are not defined on (per-file views of a real class). Per file: call through the
+   real class, retire the view's declarations; bytes, EH data and reactors unchanged; the definite count never rises.
 1. Near misses: NONMATCHING at the original size, fewest differing bytes first (`analysis/nonmatching-triage.md`,
    Built == Orig).
 2. Size gaps: smallest |Built - Orig| first. The agent brief adds the "Size gaps" section.

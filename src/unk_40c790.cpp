@@ -81,10 +81,13 @@ extern void FUN_004a8580();
 extern void FUN_004a86d0();
 
 // Pointer vectors whose push_back stays the shared out-of-line insert(end(), 1, x) instance (0x4bc680).
+// 2026-12-15 (iteration 221): StPtrVecIns, StEntryVec and StCell moved to include/stage.h (the cell is shared with other TUs); old lines:
+#if 0
 struct StPtrVecIns : std::vector<void*> {
     void Ins(iterator pos, unsigned int n, void* const& x);           // 0x4bc680
     void PushBack(void* const& x) { Ins(end(), 1, x); }
 };
+#endif
 #define VEC(m) (*(StPtrVecIns*)&(m))   // the member viewed as a pointer vector with the shared insert
 // The sign/checkpoint list holds StSign*; its insert is the same folded instance (0x4bc680).
 struct StSignVec : std::vector<StSign*> {
@@ -95,10 +98,12 @@ struct StObjVec : std::vector<StSceneObj*> {
     void Ins(iterator pos, unsigned int n, StSceneObj* const& x);     // 0x4bc680
     void PushBack(StSceneObj* const& x) { Ins(end(), 1, x); }
 };
+#if 0   // iteration 221: moved to include/stage.h
 struct StEntryVec : std::vector<StGridEntry*> {
     void Ins(iterator pos, unsigned int n, StGridEntry* const& x);    // 0x4bc680
     void PushBack(StGridEntry* const& x) { Ins(end(), 1, x); }
 };
+#endif
 #define VECT(T, p, m) (*(T*)&(p)->m)   // a pointer vector viewed with its element type
 #define RAW ((StStageRaw*)this)
 
@@ -248,6 +253,8 @@ struct StPathFull {
 };
 
 struct StMeshMats { BYTE pad[0x30]; std::vector<BYTE**> mats; int vertCount; int triCount; };   // first mesh of an object: material slots at +0x30
+// 2026-12-15 (iteration 221): StCell moved to include/stage.h (Stage::Cell / CollectHandles are used from other TUs); old lines:
+#if 0
 struct StCell {                     // 0xb0 bytes, ctor 0x40c520, dtor 0x40c5e0
     float x, y, z;                  // +0x00 (cell origin; FillCells reads x and z)
     // 2026-12-15 (iteration 220): the cell's timed lists are a real member (Stage::CollectHandles reads them); old line:
@@ -263,6 +270,7 @@ struct StCell {                     // 0xb0 bytes, ctor 0x40c520, dtor 0x40c5e0
     StCell(); ~StCell();
 };
 typedef char StCellOffsetCheck[(offsetof(StCell, entries) == 0x60 && offsetof(StCell, colModels) == 0x80 && sizeof(StCell) == 0xb0) ? 1 : -1];
+#endif
 struct StF3 { StF3() {} ~StF3() {} float v[3]; };   // empty ctor/dtor: gives the original's EH state per vector local
 struct StMix { StMix(const int* src) { a = src[0]; c = src[2]; } ~StMix() {} int a; float b; int c; };   // int/float/int copy of the sign's extent fields
 
@@ -541,7 +549,7 @@ Stage::Stage(int a, int b, int c, int d)
     sounds24d4 = 0; pointCount = 0;
     waterfallLoaded = 0; waterfallTex[0] = 0; waterfallTex[1] = 0; river1Loaded = 0; river1Tex[0] = 0;
     river1Tex[1] = 0; river2Loaded = 0; river2Tex[0] = 0; river2Tex[1] = 0; lakeLoaded = 0;
-    owned13a4 = 0; query13c8.unk24 = 0; query13c8.unk28 = 0; unka00 = 0;
+    owned13a4 = 0; replayMode = 0; saveHead = 0; unka00 = 0;   // 2026-12-15 (iteration 221): were query13c8.unk24 / unk28
     texCache.unk14 = 1;                                // StTexCache + 0x14 (0xe8)
     trackNumber = a;
     stageCount = b;

@@ -2,6 +2,7 @@
 // 2026-12-14 (iteration 173): segment 0x414861..0x416de0 only; StageBase 0x416df0.. moved to unk_416df0.cpp, S10Stage::Save.. to unk_416e70.cpp.
 // 0x416980 in the original). LoadSoundFiles' DAT_0056b0c8 use now goes through the header's GameView* (cast to char*).
 #include "nullstr.h"
+#include "stage.h"
 #include <vector>
 #include "rallytrophy.h"
 #include "unk_414750.h"
@@ -105,11 +106,12 @@ struct SndPath {
 
 // FUNCTION: RALLYTROPHY 0x416240
 // Surface sound slot i of the stage (0..15), or null when out of range.
-S10Sound* S10Stage::SoundForRoll(int i)
+// 2026-12-15 (iteration 221): was S10Stage::SoundForRoll (S10Sound* / sounds[i]); the object is the Stage.
+StSample* Stage::SoundForRoll(int i)
 {
-    S10Sound* r = 0;
+    StSample* r = 0;
     if (i >= 0 && i < 0x10) {
-        r = &sounds[i];
+        r = &samples2108[i];
     }
     return r;
 }
@@ -216,20 +218,22 @@ void StageSoundLoader::LoadSoundFiles()
 // Nearest zone (XZ distance squared < 1e6) of the stage cell under p, or null.
 // The cell list must be a real std::vector<S10Zone*> and p is copied into a local float[3] per iteration.
 // History: analysis/history/unk_416240.md
-S10Zone* S10Stage::FindZone(float* p)
+// 2026-12-15 (iteration 221): was S10Stage::FindZone (S10CellSub zones, soundPointCount); the object is the Stage, the cell an StCell whose
+// vector<int> lists.e (cell + 0x4c) holds the zone pointers, and the 0x24cc word is Stage::signCount.
+S10Zone* Stage::FindZone(float* p)
 {
     S10Zone* found = 0;
-    S10CellSub* cell = &Cell(p)->sub;
-    if (soundPointCount != 0 && cell->zones.size() != 0) {
+    TimedLists* lists = &Cell(p)->lists;
+    if (signCount != 0 && lists->e.size() != 0) {
         float best = 1000000.0f;
-        for (int i = 0; i < (int)cell->zones.size(); i++) {
+        for (int i = 0; i < (int)lists->e.size(); i++) {
             float q[3] = {p[0], p[1], p[2]};
-            const float* c = cell->zones[i]->pos;
+            const float* c = ((S10Zone*)lists->e[i])->pos;
             float dx = q[0] - c[0];
             float dz = q[2] - c[2];
             float d2 = dx * dx + dz * dz;
             if (d2 < best) {
-                found = cell->zones[i];
+                found = (S10Zone*)lists->e[i];
                 best = d2;
             }
         }

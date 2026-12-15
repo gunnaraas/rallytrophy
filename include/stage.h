@@ -9,6 +9,7 @@
 #include <memory>
 #include <string>
 #include <string.h>
+#include <stddef.h>
 #include <vector>
 #include "unk_481390.h"
 #include "rallytrophy.h"
@@ -19,6 +20,31 @@
 
 // Owned objects (only their destructors matter here).
 class SceneNode; class Sky; class WeatherEffect; class AiPath; struct StCell;   // real classes (2026-12-15, iteration 193)
+struct S10Zone; class File;   // 2026-12-15 (iteration 221): Stage::FindZone / Save
+// 2026-12-15 (iteration 221): StCell and its two pointer-vector helpers moved here from src/unk_40c790.cpp (struct StCell was only forward-declared in this header).
+struct StPtrVecIns : std::vector<void*> {
+    void Ins(iterator pos, unsigned int n, void* const& x);           // 0x4bc680
+    void PushBack(void* const& x) { Ins(end(), 1, x); }
+};
+struct StEntryVec : std::vector<StGridEntry*> {
+    void Ins(iterator pos, unsigned int n, StGridEntry* const& x);    // 0x4bc680
+    void PushBack(StGridEntry* const& x) { Ins(end(), 1, x); }
+};
+struct StCell {                     // 0xb0 bytes, ctor 0x40c520, dtor 0x40c5e0
+    float x, y, z;                  // +0x00 (cell origin; FillCells reads x and z)
+    // 2026-12-15 (iteration 220): the cell's timed lists are a real member (Stage::CollectHandles reads them); old line:
+#if 0
+    BYTE d[0x60 - 12];              // +0x0c lists (TimedLists, five lists at 0x60..0xa0 are CellLists)
+#endif
+    TimedLists lists;               // +0x0c (0x50 bytes; five lists at 0x60..0xa0 are CellLists)
+    BYTE d5c[4];
+    StEntryVec entries;             // +0x60: grid entries of the track blocks that touch the cell
+    BYTE d70[0x80 - 0x70];
+    StPtrVecIns colModels;          // +0x80: collision models of the cell
+    BYTE d90[0xb0 - 0x90];
+    StCell(); ~StCell();
+};
+typedef char StCellOffsetCheck[(offsetof(StCell, entries) == 0x60 && offsetof(StCell, colModels) == 0x80 && sizeof(StCell) == 0xb0) ? 1 : -1];
 class SVirtual { public: virtual ~SVirtual(); };   // slot 0 = scalar deleting dtor
 class SBodyAttach { public: ~SBodyAttach(); };     // 0x41b990
 // 2026-12-15 (iteration 220): SOwner40A7B0 gets the handle word at 0x50 (U40A7B0Owner::m_target), read by Stage::CollectHandles; old line:
@@ -50,7 +76,10 @@ struct StQuery {
     StQuery() { mode = 0x11; }
     BYTE pad[0x20];
     int mode;                                     // +0x20 (Stage + 0x13e8)
+    // 2026-12-15 (iteration 221): unk24 / unk28 (Stage + 0x13ec / 0x13f0) are the Stage's replay mode and save head (Stage::SetReplayMode / Save); old line:
+#if 0
     int unk24, unk28;
+#endif
 };
 
 // 2026-12-15 (iteration 193): obj18 SceneNode*, cells19c StCell*, sky Sky*, obj6b0 WeatherEffect* (Rain/Snow), aiPath AiPath* now use the real classes (forward-declared above; the stand-ins SVirtual/SSky/SAiPath stay for the other members). StString stays: a `struct StString : TmpString` (base dtor does the Tidy) raised Stage::Stage 4909 -> 6505 differing bytes.
@@ -161,6 +190,9 @@ public:
     void CollectHandles(StCell* cell, GrowArray* out); // 0x410f70: the cell's timed lists, then the handles of the signs
     StCell* Cell(float* pos);              // 0x411080: the grid cell holding pos
     void CellCoords(float* pos, int* x, int* z); // 0x4110c0: grid column / row of pos, clamped
+    StSample* SoundForRoll(int i);         // 0x416240: surface sound slot i (0..15) or null
+    S10Zone* FindZone(float* p);           // 0x416980: nearest zone to p in its cell (XZ distance < 1000)
+    void Save(File* f);                    // 0x416e70: version, saveHead and saveBlock
 
     int trackNumber;                               // 0x000: track number
     int stageCount;                         // 0x004: stage number
@@ -241,7 +273,14 @@ public:
     StRecVec<StRecord24> recs13a8;          // 0x13a8
     StPtrVecOut<void> ptrs13b8;             // 0x13b8
     StQuery query13c8;                      // 0x13c8: its constructor stores mode 0x11 at 0x13e8
+    // 2026-12-15 (iteration 221): the save block of Stage::Save / LoadSaveBlock (S10Stage view retired); old line:
+#if 0
     BYTE pad13f4[0x15f8 - 0x13f4];
+#endif
+    int replayMode;                         // 0x13ec: Stage::SetReplayMode (was query13c8.unk24)
+    int saveHead;                           // 0x13f0: saved first (4 bytes) (was query13c8.unk28)
+    int saveHead2;                          // 0x13f4
+    int saveBlock[0x80];                    // 0x13f8: saved second (0x200 bytes)
     StSoundSrc* sound15f8;                  // 0x15f8
     StSound88* sounds15fc;                  // 0x15fc
     int soundCount1600;                     // 0x1600

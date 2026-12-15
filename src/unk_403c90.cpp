@@ -270,6 +270,10 @@ bool ReplayFiles::Load(int index)
 
 #define H6AT(type, base, off) (*(type*)((char*)(base) + (off)))
 
+// 2026-12-15 (iteration 221): the stage of the race mode is the Stage (include/stage.h); this TU cannot include it (unk_481390.h clashes with the
+// local mirrors), so only the declaration of the real method 0x416e70 is repeated; it was S10Stage::Save (S10Stage view retired).
+class Stage { public: void Save(File* f); };   // 0x416e70
+
 // Current race mode DAT_00501450 (RaceMode in unk_481390.h): players vector at +8/+0xc, local player +0x24, stage +0x30.
 struct H6Race {
     char pad0[8];
@@ -279,7 +283,10 @@ struct H6Race {
     class H6Player* player;            // 0x24
     int unk28;                         // 0x28
     int unk2c;                         // 0x2c
+#if 0   // 2026-12-15 (iteration 221): the Stage; old line:
     S10Stage* stage;                   // 0x30
+#endif
+    Stage* stage;                      // 0x30
 };
 // The sound/recording part of a car as the replay writer sees it (offsets from CarObject in unk_45e480.h).
 struct H6Snapshot {                    // CarSnapshot (0x8c bytes, Car+0x1c75c)
