@@ -13,12 +13,9 @@
 #include <vector>
 #include "unk_44ea60.h"
 
-// File-local view of the Game singleton: the slot screen embedded at +0x2008 (Game::slots in unk_4303e0.h).
-struct ServiceGameView {
-    BYTE unk0[0x2008];
-    SlotMenu slots;                    // 0x2008
-};
 
+// File-local view of the Game singleton: the slot screen embedded at +0x2008 (Game::slots in unk_4303e0.h).
+// 2026-12-15: the view is gone; MenuGame::GetSlotMenu() (include/unk_450ee0.h) returns it.
 // ---- Group SM-A ----
 // The repairtimes.ini key table (12 integer keys).
 ConfigKey SMA_Keys[12] = {
@@ -839,7 +836,7 @@ int ServiceMenu::Frame()
             if (mode == 0) {
                 switch (m_selected) {
                 case 3:
-                    ((ServiceGameView*)m_game)->slots.Run(m_game);
+                    m_game->GetSlotMenu()->Run(m_game);
                     DAT_0056b0bc->ClearKeys();
                     continue;
                 case 4:

@@ -38,12 +38,9 @@ struct H5b_WarpPoint {
     float x, y;
 };
 // File-local view of the Game object: the save object at +0x2dcc (Game::save in unk_4303e0.h is an untyped GameSave).
-struct SaveMenuGameView {
-    BYTE unk0[0x2dcc];
-    SaveGame* save;                    // 0x2dcc
-};
-typedef char AssertSaveMenuGameSave[offsetof(SaveMenuGameView, save) == 0x2dcc ? 1 : -1];
-#define H5B_SAVE (((SaveMenuGameView*)m_game)->save)
+// 2026-12-15: the view is gone; MenuGame::save (include/unk_450ee0.h) is the SaveGame* at +0x2dcc.
+typedef char AssertSaveMenuGameSave[offsetof(MenuGame, save) == 0x2dcc ? 1 : -1];
+#define H5B_SAVE (m_game->save)
 
 
 // ---- from group draft H5c ----

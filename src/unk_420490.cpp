@@ -6,6 +6,10 @@
 #include "rallytrophy.h"
 #include "unk_450ee0.h"
 #include "unk_420490.h"
+struct ProfileNamesView {
+    BYTE unk0[0x38];
+    char name[6][30];                  // 0x38: the six player names
+};
 #include "unk_40c280.h"
 
 extern float DAT_004e1348;
@@ -803,7 +807,7 @@ int StageScreen::Layout()
                 text->SetScale(DAT_0056aea8 * 0.75f, DAT_0056aeac * 0.75f);
                 text->SetColorObj(Color(0x99000000));
                 text->Printf(DAT_0056b0ac, DAT_0056aea8 * 58.0f, DAT_0056aeac * 184.0f, "%s %i: %s", GetText(0x94),
-                             unk238 + 1, (char*)DAT_00501300 + 0x38 + unk238 * 30);
+                             unk238 + 1, ((ProfileNamesView*)DAT_00501300)->name[unk238]);
                 text->SetScale(DAT_0056aea8, DAT_0056aeac);
             }
             ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, 2, 0, 0, 1, -1.0f);

@@ -20,10 +20,13 @@ extern void __cdecl S10Free(void* p);       // 0x4bd000
 
 struct NpfRec {            // 0x2c bytes: 4 speech ids, two Vector3 at 0x14 and 0x20 (array through the EH iterators)
     char id[4];
-    char pad[0x28];
+    char pad4[0x10];
+    float pointA[3];       // 0x14
+    float pointB[3];       // 0x20
     NpfRec() {}
     ~NpfRec();             // 0x40b480
 };
+typedef char NpfRec_size_check[sizeof(NpfRec) == 0x2c ? 1 : -1];
 struct SfxRec {            // sound table entry (stride 0x20) in the Game object at +0x139490
     BYTE alloc;
     const char* ptr;       // +4
@@ -163,8 +166,8 @@ void StageSoundLoader::LoadSoundFiles()
                     if (tmp != -1)
                         DAT_0056b0b0->LoadSpeech(tmp);
                 }
-                f.Read((char*)r + 0x14, 0xc);
-                f.Read((char*)r + 0x20, 0xc);
+                f.Read(r->pointA, 0xc);
+                f.Read(r->pointB, 0xc);
             }
         }
         f.Close();

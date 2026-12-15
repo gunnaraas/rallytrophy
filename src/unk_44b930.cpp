@@ -57,12 +57,9 @@ struct FA2_Point {
 };
 // File-local view of the Game object: the replay store at +0x2dd0 (Game::replayStore in unk_4303e0.h is an untyped
 // GameReplays).
-struct ReplayMenuGameView {
-    BYTE unk0[0x2dd0];
-    ReplayStore* store;                // 0x2dd0
-};
-typedef char AssertReplayMenuGameStore[offsetof(ReplayMenuGameView, store) == 0x2dd0 ? 1 : -1];
-#define FA2_STORE (((ReplayMenuGameView*)m_game)->store)
+// 2026-12-15: the view is gone; MenuGame::replayStore (include/unk_450ee0.h) is the ReplayStore* at +0x2dd0.
+typedef char AssertReplayMenuGameStore[offsetof(MenuGame, replayStore) == 0x2dd0 ? 1 : -1];
+#define FA2_STORE (m_game->replayStore)
 
 
 // ---- Group FA-3: DrawField ----

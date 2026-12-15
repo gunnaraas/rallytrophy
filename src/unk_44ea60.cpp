@@ -266,15 +266,9 @@ struct C_Str {
 #define C_ERASE(dst) C_STR(dst)->Erase(0, std::string::npos)
 // File-local view of the Game object (DAT_0056b0c8) at the heap object pointer +0x2dcc (Game::save in unk_4303e0.h
 // is an untyped GameSave there; this module sees it as the profile / slot store).
-struct SlotMenuGameView {
-    BYTE unk0[0x2dcc];
-    union {
-        C_Profile* profile;            // 0x2dcc
-        SlotStore* slotStore;          // 0x2dcc
-    };
-};
-typedef char AssertSlotMenuGameProfile[offsetof(SlotMenuGameView, profile) == 0x2dcc ? 1 : -1];
-static __forceinline C_Profile* ProfileOf(void* game) { return ((SlotMenuGameView*)game)->profile; }
+// The pointer at Game+0x2dcc (MenuGame::save, a SaveGame in the header) is the profile / slot store here.
+typedef char AssertMenuGameSave[offsetof(MenuGame, save) == 0x2dcc ? 1 : -1];
+static __forceinline C_Profile* ProfileOf(void* game) { return (C_Profile*)((MenuGame*)game)->save; }
 #define C_PROFILE ProfileOf(m_game)
 
 // NONMATCHING: RALLYTROPHY 0x44ed90
@@ -700,7 +694,7 @@ void SlotMenu::DrawField(int k)
 void SlotMenu::RefreshSlots()
 {
     for (int i = 0; i < 8; i++) {
-        ((SlotMenuGameView*)m_game)->slotStore->GetSlotInfo(i, &records[i]);
+        ((SlotStore*)m_game->save)->GetSlotInfo(i, &records[i]);
         if (records[i].kind) {
             labels[i + 2].text = records[i].name;
         } else {

@@ -9,6 +9,7 @@
 #include "unk_439170.h"
 #include "unk_43c590.h"
 #include <string.h>
+#include <stddef.h>
 #include <vector>
 
 extern float DAT_0057ba00;
@@ -19,10 +20,17 @@ public:
 };
 extern InputConfig* DAT_0056b0b4_;
 
+// The int at +0x120 of the screen (inside the label array in the header; its use is not known).
+struct MenuScreen8DCValueView {
+    BYTE unk0[0x120];
+    int value;                         // 0x120
+};
+typedef char MenuScreen8DCValueView_check[offsetof(MenuScreen8DCValueView, value) == 0x120 ? 1 : -1];
+
 // FUNCTION: RALLYTROPHY 0x4243b0
 void MenuScreen8DC::SetValue120(int v)
 {
-    *(int*)((BYTE*)this + 0x120) = v;
+    ((MenuScreen8DCValueView*)this)->value = v;
 }
 
 // FUNCTION: RALLYTROPHY 0x4243c0
@@ -64,7 +72,7 @@ MenuScreen8DC::~MenuScreen8DC()
 // FUNCTION: RALLYTROPHY 0x424920
 int MenuScreen8DC::Reset(MenuGame* game, int arg)
 {
-    *(int*)((BYTE*)this + 0x168) = arg;
+    net = (NetRace*)arg;
     Setup(game);
     while (true) {
         int r = Frame();

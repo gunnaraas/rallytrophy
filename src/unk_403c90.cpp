@@ -3,6 +3,7 @@
 #include <windows.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stddef.h>
 #include "rallytrophy.h"
 #include "unk_403270.h"
 #include "unk_404100.h"
@@ -148,9 +149,15 @@ struct GhostLog { void Read(ReplayFile* f); };        // car body +0x1bed0, 0x40
 class CarBody {
 public:
     void RestoreSnapshot(int mode);
-    GhostTrack* Track() { return (GhostTrack*)((BYTE*)this + 0x1c874); }
-    GhostLog* Log() { return (GhostLog*)((BYTE*)this + 0x1bed0); }
+    BYTE unk0[0x1bed0];
+    GhostLog log;                                     // 0x1bed0 (the recorder)
+    BYTE unk1bed1[0x1c874 - 0x1bed1];
+    GhostTrack track;                                 // 0x1c874
+    GhostTrack* Track() { return &track; }
+    GhostLog* Log() { return &log; }
 };
+typedef char CarBody_log_check[offsetof(CarBody, log) == 0x1bed0 ? 1 : -1];
+typedef char CarBody_track_check[offsetof(CarBody, track) == 0x1c874 ? 1 : -1];
 
 static inline void CloseReplay(ReplayFile* f) { f->Close(); delete f; }
 
@@ -515,7 +522,7 @@ void ReplayFiles::WriteState(H6Player* p, File* f)
     rec.e = p->unk1a50;
     memcpy(rec.block, p->block, 0x168);
     // 2026-12-14: the member form p->unk1a20 copies with mov; the original loads it with fld (hoisted), only the raw cast does
-    rec.d = H6AT(float, p, 0x1a20);
+    rec.d = H6AT(float, p, 0x1a20);  // fakematch: raw cast is what makes VC6 emit the original fld (member form gives mov); 2026-12-15 *(float*)&p->unk1a20 also loses the match
     rec.g = p->unk1a58;
     rec.h = p->unk1a14;
     rec.i = p->unk1a6c;

@@ -46,13 +46,13 @@ static __forceinline void ObjInsert(ObjVec* v, int* P, unsigned int M, const int
 // FUNCTION: RALLYTROPHY 0x4b2530
 void ModelFile::Attach(void* obj, int parent)
 {
-    if (parent) ((ModelPart*)obj)->SetParent((*(std::vector<void*>*)((char*)this+0x48))[parent-1]);
+    if (parent) ((ModelPart*)obj)->SetParent(objects[parent-1]);
     else {
-        MeshVec* roots=(MeshVec*)((char*)this+0x28);
+        MeshVec* roots=(MeshVec*)&parts;
         roots->Ins(roots->end(),1,(EntryMesh* const&)obj);
     }
-    ObjVec* objects=(ObjVec*)((char*)this+0x48);
-    ObjInsert(objects,objects->last,1,(int&)obj);
+    ObjVec* objs=(ObjVec*)&objects;
+    ObjInsert(objs,objs->last,1,(int&)obj);
 }
 
 // FUNCTION: RALLYTROPHY 0x4b26f0

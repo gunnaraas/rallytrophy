@@ -40,6 +40,9 @@ public:
     int unk20;                         // 0x20 (-1 once set up)
 };
 
+class SlotMenu;                        // include/unk_44ea60.h
+class SaveGame;                        // include/unk_44d260.h
+class ReplayStore;                     // include/unk_44b930.h
 // The game object (DAT_0056b0c8) as the menu screens use it (module-local view; methods of other modules).
 class MenuGame {
 public:
@@ -52,9 +55,17 @@ public:
     void DrawLineLoadSave(float a, float b); // 0x435f50
     void DrawMenuFrame(int a, int b, int c, int d, int e, float f); // 0x435b60 (on DAT_0056b0c8)
     void DrawCursor(HudPoint position); // 0x435430: draw the cursor at a point
-    BYTE unk0[0x1390bc];
+    SlotMenu* GetSlotMenu() { return (SlotMenu*)slotMenu; }
+    BYTE unk0[0x2008];
+    BYTE slotMenu[0x2dcc - 0x2008];    // 0x2008: SlotMenu (Game::slots)
+    SaveGame* save;                    // 0x2dcc: the 0x614-byte save object
+    ReplayStore* replayStore;          // 0x2dd0: the 0x70-byte replay store
+    BYTE unk2dd4[0x1390bc - 0x2dd4];
     TextRenderer* rankText;            // 0x1390bc: ranking / name text
     BYTE unk1390c0[4];
+    // 2026-12-15: the Game ctor (0x430cf0) creates 0x1390c4 from fonts/mpFont32 (GameView / Game call it smallText) and
+    // 0x1390c8 from mpfont32ariel; the menu screens' `text` is the mpFont32 one. A union with smallText and a named
+    // 0x1390c8 member flipped SaveGame::LoadSlot (0x44d6a0), so the name stays `text` here.
     TextRenderer* text;                // 0x1390c4
     BYTE unk1390c8[0x1390f8 - 0x1390c8];
     Sprite* flags;                     // 0x1390f8: the flag sheet

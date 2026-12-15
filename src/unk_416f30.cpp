@@ -284,7 +284,7 @@ void PropStage::Reset()
 // 2026-12-14 (iteration 161, rung 3b, ~35 compiles, insdiff --norm 501 -> 469 lines, 2339 bytes unchanged, orig 2332, 1862 -> 1861 differing): kept (natural): `AnimSphere sph;` declared at its first use after the lo/hi arithmetic (EH state 3 store now lands right before the Erase call as in the original, 501 -> 481), and `AnimVec down(0, DAT*DAT, 0)` built by a Vec3(x,y,z) constructor so its stores precede the state-8 store (481 -> 469). Steered variant not kept: SetColour(*(float*)&F(0x13a0, int)) gives the original's `mov eax,[mem]; push eax` argument (469 -> 458, 2336 bytes) but mixes int/float spellings of one member. No effect or worse: sph store order r,y,z,x; `AVec* dir` local for the DIR copy (copy fuses, 2316 bytes, 505 lines); a/b both copied before the y adds (524); up declared before `DIR *=` or before the cross (475); AVec up; down.x = down.z = 0; f4 <= F244 branch order (VC6 normalises); px/pz decl swap (px/pz still take a fresh slot: frame 0x9c vs 0x90, the original shares them with n2); float stores for the 0x139c/0x13a0 zeros (495); o2 as three float stores (463 lines but +8 bytes: fld/fstp instead of int copies); obj+0x14 as AVec copy from POS (2245 bytes, re-bases). Left: frame layout (px/pz slots, a/b rank, down vs n1/lo rank), Erase lea/arg hoist, DIR copy through eax, mov edi,1 CSE, SetColour argument load.
 void Stage::FUN_00417540(Player* player, int time, int dt)
 {
-    int car = *(int*)((BYTE*)player + 0x28);
+    int car = (int)player->car;
     unsigned int idx = 0xffffffff;
     float* r;
     float rate;
@@ -313,7 +313,7 @@ void Stage::FUN_00417540(Player* player, int time, int dt)
             float dd = SV->radius - SV->fade;
             float inner = dd * dd;
             int off = 0;
-            V24& vec = *(V24*)((BYTE*)this + 0x13a8);
+            V24& vec = SV->recs;
             for (; i < vec.size(); i++, off += 0x24) {
                 if (*(int*)((int)SV->recs.first + 0x20 + off) != 0) {
                     float* p = (float*)((int)SV->recs.first + off);

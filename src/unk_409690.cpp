@@ -111,7 +111,7 @@ BinkVideo::BinkVideo(const char* name, RenderDevice* device, int flags)
     BinkGetSummary(h, &vid()->srcWidth);
     int width = vid()->srcWidth;
     int height = vid()->srcHeight;
-    VidDevice* dev = *(VidDevice**)((BYTE*)device + 0x20);
+    VidDevice* dev = device->textures;
     vid()->width = width;
     vid()->height = height;
     vid()->format = dev->PickFormat(4, 0);

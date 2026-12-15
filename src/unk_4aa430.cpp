@@ -456,7 +456,7 @@ void WrappedGlyphFont::PrintWrapped(RenderDevice* device, float x, float y,
 {
     int n = (int)FUN_004c2414(text);
     if (n) {
-        device->vf35((Sprite*)((char*)this + 0x48));
+        device->vf35(&sprite);
         QuadPoints quad; quad.Init(color);
         float line = DAT_004e134c;
         float word = 0.0f;

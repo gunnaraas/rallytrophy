@@ -493,10 +493,6 @@ struct H_Flap {
     BYTE unk0[0x20];
     H_Matrix matrix;                   // 0x20
 };
-struct H_Drive {
-    float GetShiftProgress();          // 0x46b1d0
-    float GetSmoothedRpm();            // 0x46ba60
-};
 struct H_Body {
     BYTE unk0[0x20];
     float m[11];                       // 0x20: rows 0x20/0x30/0x40
@@ -523,7 +519,9 @@ struct H_PtrVec {
 struct H_Car {
     BYTE unk0[0x24];
     H_Body* body;                      // 0x24
-    BYTE unk28[0xfe8 - 0x28];
+    BYTE unk28[0xdb8 - 0x28];
+    Drivetrain drive;                  // 0xdb8 (0x1e8 bytes)
+    BYTE unkfa0[0xfe8 - 0xfa0];
     float unkfe8;                      // 0xfe8
     float thrLo;                       // 0xfec
     float thrHi;                       // 0xff0
@@ -804,7 +802,7 @@ void Car::UpdateVisuals(float k)
         X87Cross(&basis.m[0], &up.x, &basis.m[8]);
         H_Normalize(&basis.m[0]);
         X87Cross(&basis.m[4], &basis.m[8], &basis.m[0]);
-        float r = ((H_Drive*)((BYTE*)this + 0xdb8))->GetSmoothedRpm() / V->rpmScale;
+        float r = V->drive.GetSmoothedRpm() / V->rpmScale;
         if (r > 1.0f) {
             r = 1.0f;
         }
@@ -849,7 +847,7 @@ void Car::UpdateVisuals(float k)
     if (V->replayMode == 2) {
         level = V->level20a0;
     } else {
-        level = ((H_Drive*)((BYTE*)this + 0xdb8))->GetShiftProgress();
+        level = V->drive.GetShiftProgress();
         if (V->handbrake > 0.01f) {
             if (level < V->handbrake) {
                 level = V->handbrake;

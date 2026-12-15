@@ -1,6 +1,7 @@
 // Stage helpers 0x414fe0-0x416220.
 // 2026-12-14 (iteration 168): one TU with the former unk_415370.cpp (StageSoundLoader::LoadSounds 0x415370 sits between
 // 0x4150b0 and 0x416000 in the original; its key tables/strings are file-statics already). Bytes identical.
+#include <stddef.h>
 #include "nullstr.h"
 #include <math.h>
 #include <stdlib.h>
@@ -481,11 +482,23 @@ void StageSounds::UpdateAmbient(int dt)
     }
 }
 
+struct StageSoundSlot { BYTE d[0x2c]; };   // one table entry (members not known)
+// The four 16-entry sound tables of the stage (0x2c bytes each) inside the header's unk1604 gap.
+struct StageSoundTables {
+    BYTE unk0[0x1608];
+    StageSoundSlot roll[0x10];            // 0x1608
+    StageSoundSlot ground[0x10];          // 0x18c8
+    StageSoundSlot slide[0x10];           // 0x1b88
+    StageSoundSlot brake[0x10];           // 0x1e48
+};
+typedef char StageSoundSlot_size_check[sizeof(StageSoundSlot) == 0x2c ? 1 : -1];
+typedef char StageSoundTables_brake_check[offsetof(StageSoundTables, brake) == 0x1e48 ? 1 : -1];
+
 // FUNCTION: RALLYTROPHY 0x4161c0
 BYTE* StageSounds::GetRollSound(int i)
 {
     BYTE* r = 0;
-    if (i >= 0 && i < 0x10) r = (BYTE*)this + i * 0x2c + 0x1608;
+    if (i >= 0 && i < 0x10) r = (BYTE*)&((StageSoundTables*)this)->roll[i];
     return r;
 }
 
@@ -493,7 +506,7 @@ BYTE* StageSounds::GetRollSound(int i)
 BYTE* StageSounds::GetGroundSound(int i)
 {
     BYTE* r = 0;
-    if (i >= 0 && i < 0x10) r = (BYTE*)this + i * 0x2c + 0x18c8;
+    if (i >= 0 && i < 0x10) r = (BYTE*)&((StageSoundTables*)this)->ground[i];
     return r;
 }
 
@@ -501,7 +514,7 @@ BYTE* StageSounds::GetGroundSound(int i)
 BYTE* StageSounds::GetSlideSound(int i)
 {
     BYTE* r = 0;
-    if (i >= 0 && i < 0x10) r = (BYTE*)this + i * 0x2c + 0x1b88;
+    if (i >= 0 && i < 0x10) r = (BYTE*)&((StageSoundTables*)this)->slide[i];
     return r;
 }
 
@@ -509,7 +522,7 @@ BYTE* StageSounds::GetSlideSound(int i)
 BYTE* StageSounds::GetBrakeSound(int i)
 {
     BYTE* r = 0;
-    if (i >= 0 && i < 0x10) r = (BYTE*)this + i * 0x2c + 0x1e48;
+    if (i >= 0 && i < 0x10) r = (BYTE*)&((StageSoundTables*)this)->brake[i];
     return r;
 }
 

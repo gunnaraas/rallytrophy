@@ -109,6 +109,11 @@ static const float A4_TITLE_Y = 142.0f;  // 0x4e17e4
 // indices follow at +0xec (0x5013ec) and the row count is the dword at +0x34. Run writes names and icons back through
 // this one array (separate externs let VC6 turn the icon copy into a rep movs).
 
+struct ProfileNamesView {
+    BYTE unk0[0x38];
+    char name[6][30];                  // 0x38: the six player names
+};
+
 // FUNCTION: RALLYTROPHY 0x43d770
 // Copies the six default names and icon indices from the profile and lays out the "Player n:" captions and name
 // positions, one row every 42 pixels.
@@ -506,7 +511,7 @@ int PlayerNameMenu::Run()
     DeleteItemRects();
     ((A4_Device*)DAT_0056b0ac)->busy = 0;
     for (int i = 0; i < 6; i++) {
-        memcpy((char*)DAT_00501300 + 0x38 + i * 30, name[i].c_str(), strlen(name[i].c_str()) + 1);
+        memcpy(((ProfileNamesView*)DAT_00501300)->name[i], name[i].c_str(), strlen(name[i].c_str()) + 1);
         DAT_00501300[0x3b + i] = icon[i];
     }
     nameText->SetScale(DAT_0056aea8, DAT_0056aeac);

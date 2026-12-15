@@ -18,7 +18,6 @@
 extern int DAT_0057b95c;
 struct BmfFileName { void* stream; std::string name; };
 static __forceinline const std::string& Name(File* f) { return ((BmfFileName*)f)->name; }
-#define FLOAT(p,n) (((float*)(p))[n])
 struct BStr {
     std::allocator<char> alloc; char* ptr; unsigned int len; unsigned int res;
     void Tidy(bool b);
@@ -338,14 +337,14 @@ Sprite* ModelFile::ReadMaterial(File* file)
     result->unk60[3] = 0;
     Set3(&result->unk50[0], c3.x, c3.y, c3.z);
     result->unk50[3] = 0;
-    FLOAT(result,0x20) = power * 100.0f;
+    *(float*)&result->unk80 = power * 100.0f;
     if (d != 1) {
         result->unk24 = 2;
         result->unk30 = 3;
     }
     result->unkb8 = *(volatile int*)&f;
     result->unkbc = g;
-    if (FLOAT(result,0x20) < 0.99f) result->unk80 = 0;
+    if (*(float*)&result->unk80 < 0.99f) result->unk80 = 0;  // unk80 is the power * 100 float (header declares int)
     result->unk9c = i;
     result->unkb4 = j;
     result->name = name.c_str();
