@@ -1334,6 +1334,76 @@ static __forceinline void GridInsert(GridPtrVec* v, int* P, const int& X)
 // 2026-12-14 (iteration 148, rung 3b, ~60 compiles, still 12 at 1716, FillCells unchanged 2349): FillCells-style typing does not apply: records48/2c as StageIntVec (CellLists list[3]/[4] or cast) changes Size() semantics, 1782 bytes. add -4: original loads last into eax, copies to ecx, then `add eax,-4` (anonymous temp as f base); tried GridInsert with unsigned M (f -= M, f - M, f + (0 - M), char* M*4, (int)M), integer-add form (unsigned)f + 0xfffffffc (VC6 canonicalises to sub), inline copy_backward helper GCB(F,L,X) in all 6 parameter orders / by-pointer getters GLast()/GLastM() / std::copy_backward / const ref to last (all load into ecx + lea, 465-467). Left: two `add eax,-4`, fild/push ecx order (done lead, 8 bytes, unchanged).
 // 2026-12-14 (iteration 187, Stage TU, re-measure only): still 12 bytes at 1716, insdiff --norm 3 hunks (two `add eax,-4`, loop-2 `push ecx` before fidiv). Build was in this TU before the 175/183 merges, and the rung-6 context probes (typedefs, dummy functions, pragmas) changed no byte, so the merge angle does not apply; no form left untried in the recorded history.
 // 2026-12-15 (iteration 228, rung 1, ~10 compiles): still 12 at 1716. A separate register-only loop-2 counter `q` plus `i` for loops 3-4 fixes BOTH fild slots and the loop-2 push ecx order, but swaps the loop-3/4 base forms (loop 3 gets `mov ebx,[a08]; mov eax,[iv]; add eax,ebx`, loop 4 the folded add): 1716/371, 26 insns; q + k for loops 3-4: only loop 4's `mov esi,[0x24c8]; mov eax,[iv]; add eax,esi` folds (1714/362, 3 hunks with the two add -4). In both: base/offset operand order and real element types (loop 3 Checkpoint* = Stage::arra08 with Cell(&cp->position.x); loop 4 an NpfRec-shaped 0x2c record, pointA at 0x14) change nothing. Header note: StageGrid is a Stage view (count48/records48 = checkpointCount/arra08, records2c/count2c = the .npf NpfRec array at 0x24c8/0x24cc).
+// 2026-12-16 (iteration 249, ~45 compiles): still 12 at 1716 (same four hunks). Kept (neutral, same bytes): plain for loops for loops 1 and 2 (no while(1)/break,
+// no inner block with i++ after it: the for form keeps the unrotated head and the EH-state store order) and `int i` / `int k` with uncast `(float)(i + 1)` /
+// `(float)++i` / `k < count48` (the old body is in `#if 0` below the function). Tried: the natural four-loop form with its own loop-2 counter (`int j`, for
+// loop, `(float)(j + 1)`) is the iteration-228 q variant, 371 (loop-2 push order right, both filds at -0x34, loop-3/4 base forms swapped); j/k for loops 3-4
+// 381, j declared at the top 371, loop-2 `++j` in the expression 397; loop-variable names (j/q/a/m, k/i/b) change no byte; the TU's own inline
+// Progress(label, done, total, phase) (Stage::Stage's helper) for both draws: 817 (float args) / 471 (int args); f or cell declared at the loop-body top: no change,
+// d there: 1693. StageGrid -> Stage member conversion not attempted: Build reads Stage's preloadObjs (StVecD<int>), gridEntries/objs144, loadingLabel (int) and
+// npfRecs, which need retyping first, and declaring Build in stage.h moves LoadConfig's symbol count (unk_411170.cpp includes stage.h).
+void StageGrid::Build()
+{
+    int i;
+    for (i = 0; i < objs.size(); i++) {
+        SceneNode* o = objs[i];
+        unsigned int fl = o->flags;
+        if ((fl & 0x10) == 0) {
+            if (o->type != 2 && o->type != 5)
+                o->SetFlag04(1);
+            if (o->type == 1)
+                ((ModelObject*)o)->RebuildTriangleCache();
+        }
+        ScenePoint p;
+        XformT(&p.x, &o->boundsA.c.x, o->local.m, &o->position.x);
+        GridCell* cell = Cell(&p.x);
+        int attached = 0;
+        if ((fl & 0x20) == 0 && o->type != 2 && !cell->nodes.empty()) {
+            SceneNode* f = cell->nodes.front()->node;
+            ScenePoint d;
+            XformT(&d.x, &f->boundsA.c.x, f->local.m, &f->position.x);
+            d.x -= p.x;
+            d.y -= p.y;
+            d.z -= p.z;
+            float len = d.z * d.z + d.y * d.y + d.x * d.x;
+            float rr = f->boundsA.d + o->boundsA.d;
+            float r2 = rr * rr;
+            if (len < r2) {
+                o->AttachTo(f);
+                attached = 1;
+            }
+        }
+        if (!attached) {
+            StageBase* made = new StageBase(o);   // 2026-12-15 (iteration 240): was `GridRef* made = new GridRef(o);`
+            GridRefVec* r = &cell->refs;
+            r->Ins(r->end(), 1, made);
+            GridRefVec* a = &allRefs;
+            a->Ins(a->end(), 1, made);
+        }
+        label->Draw((float)(i + 1) / (float)objs.size() * DAT_00508468.span + DAT_00508468.start);
+    }
+    int k;
+    for (i = 0; i < nodes.size(); ) {
+        nodes[i]->node->Slot3();
+        unsigned int n = nodes.size();
+        label->Draw((float)++i / (float)n * DAT_00508460.span + DAT_00508460.start);
+    }
+    for (k = 0; k < count48; k++) {
+        BYTE* rec = records48 + k * 0x48;
+        int x = (int)rec;
+        GridCell* c = Cell((float*)(rec + 0x30));
+        GridPtrVec* v = &c->records48;
+        GridInsert(v, v->last, x);
+    }
+    for (k = 0; k < count2c; k++) {
+        BYTE* rec = records2c + k * 0x2c;
+        int x = (int)rec;
+        GridCell* c = Cell((float*)(rec + 0x14));
+        GridPtrVec* v = &c->records2c;
+        GridInsert(v, v->last, x);
+    }
+}
+#if 0 // 2026-12-16 (iteration 249): the body before the for-loop cleanup (same bytes)
 void StageGrid::Build()
 {
     unsigned int i = 0;
@@ -1403,6 +1473,7 @@ void StageGrid::Build()
         GridInsert(v, v->last, x);
     }
 }
+#endif
 #pragma optimize("a", on)   // the pragma above covers StageGrid::Build only (it was at the end of the old file)
 
 

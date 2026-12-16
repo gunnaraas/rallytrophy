@@ -6498,3 +6498,40 @@ Note for the counter: attempts per note are better counted by "compiles" than da
   ReadBatch colour: the vertex colour is a DWORD/byte union (alpha written alone elsewhere) but no form moves the ebx/ebp swap; not
   landed. w2 code NOT merged: FUN_00417540 reaches the original size (2332, 1547 -> 1478) only with a redundant second sum tagged
   fakematch — steering is allowed only in exact functions, so only its attempt lines were merged; the form is recorded as the size lead.
+
+## Iteration 249 (FUN_004a2270, StageGrid::Build) - 2026-12-16
+
+- **FUN_004a2270 0x4a2270 (WinMain setup): still 461/461, 1 byte.** New evidence from the matched corpus (build/idiom/corpus.json, scan for
+  conditional jumps that go back to an epilogue block): the original's layout (inline early epilogue E, the adapter loop's rotated guard `jle`
+  back into E, the loop bottom falling into a clone of E) is the same block shape as HashMap::Find 0x402e40 (shared `hits--; return 0` tail after
+  an outer loop; the inner loop sits in an `if ... break` and its guard jumps back to the tail, its bottom gets a tail copy) and
+  T_56b0b4::SetForceGain 0x497a90 (if/else with the loop in the else arm: VC6 lays out then arm, join, else arm; the else loop's exits jump back to
+  the join). Probe (behaviour-changing, not kept): `if (!found) { DAT_0056b984 = 0; } else { for (j...) { ... return found != 0; } } return 0;`
+  reproduces the original layout exactly apart from the 10-byte store (471 B). So the source is most likely an if/else (or equivalent) whose then
+  arm reaches block layout but emits no bytes. Every then arm tried is dropped before layout (451): `{}`, `;`, `(void)0`, `found = false`, `i = 0`,
+  `it = begin()`, a self-assignment of a global; `return 0` in the then arm merges with the join (451, with or without a trailing return).
+  Result-variable forms: `if (!found) result = 0; else { result = 0; for {match: result = found != 0; break;} } return result;` 468 B (E inline,
+  bottom clone, but the else zero is hoisted into eax and the guard goes to the final join); `int result = 0` before the if 460, at function top
+  451 (constant-propagated); a loop-top `{ result = 0; break; }` gives today's 1-byte layout. Also no gain: search-then-`if (j < count)` (459),
+  goto into the then arm, goto past an after-loop `result = 0`, `for(;;)` / `while (found)` wrappers with break, `return found && helper()`
+  (forceinline, 464), `if (found) { found = false; for ... } return found != 0;` (441, one exit), objbase `GUID operator==` for the memcmp (same byte
+  plus a moved `mov edi,0`). Lead: find a then-arm statement that survives to layout and emits nothing, or a way to keep the else zero out of eax.
+- **StageGrid::Build 0x40fcc0: still 12 at 1716 (same four hunks).** Kept, neutral: plain `for` loops for loops 1 and 2 and `int i` / `int k` without
+  the `(int)` casts (same bytes as the while(1)/break + inner block + trailing `i++` form; old body in `#if 0`). The natural four-loop form (own
+  loop-2 counter `j`) is the iteration-228 q variant (371); loop-variable names change no byte here (unlike iteration 243's slot ties); the TU's
+  own `Progress()` inline for both draws 817 / 471; f / cell at body top no change. Stage-member conversion not attempted: Build's members are
+  typed differently in Stage (preloadObjs StVecD<int>, loadingLabel int, gridEntries/objs144 vector<SVirtual*>), and a Build declaration in
+  stage.h shifts LoadConfig's symbol count (unk_411170.cpp includes stage.h): needs a retyping pass plus a reactor balance.
+- Changed: src/winmain.cpp (dated attempt lines only), src/unk_40c790.cpp (Build loop cleanup + dated lines), analysis/NOTES.md. ~90 single-file
+  compiles.
+
+## Iteration 249 (Poll, FUN_004b3470) (2026-12-16)
+
+- T_56b0b4::Poll (8 bytes) and FUN_004b3470 (16 bytes): no change, ~22 compiles. Both stay NONMATCHING at the original size. New attempts are dated lines at each function.
+- Poll: the two reloads at the outer back edge restore eax = the hoisted player*20 temp and edx = this; the original loads the temp first. Loop-test spellings, a vector alias, an index local and `player--` either change the code (size or 600+ bytes) or leave the order as it is.
+- FUN_004b3470: the four hunks are one effect, a commutative operand order opposite to ours (inv left in u.x, q left of ratio, u left of ap/ac in both dots); the order does not follow the written spelling. The `(inv = ...)` form fixes hunk 1 but moves later register loads (66 bytes).
+- Merge review (iteration 249, near misses at the original size): no function went exact; attempt lines and the StageGrid::Build
+  loop readability change (identical bytes) merged. Leads: FUN_004a2270's guard target needs a then-arm that survives until block
+  layout but emits no bytes (shape of HashMap::Find 0x402e40 and SetForceGain 0x497a90); FUN_004b3470's four hunks are one commutative
+  operand-order effect that does not follow the spelling — check the Vec3 operator/Length declarations it uses (member vs free, by
+  value vs const&), a header question; Poll's back-edge reload order did not move with nine spellings.

@@ -286,6 +286,18 @@ int FUN_004a1fe0(HINSTANCE instance)
 // 2026-12-13 (iteration 142, rung 3b, ~80 compiles): still 461/461, 1 differing byte (insdiff --norm 0). The original guard jle jumps BACK to the early epilogue
 // while the loop-bottom exit falls into a clone; new tries all 451 or unchanged: `if (found) for(;;)` / break+return 0, `!found ||` in the loop top, if/else around the scan,
 // goto fail with the label inside a `!found` block (goto from the loop top, goto after a for-loop, return 0 after), and permute.py (12 rounds, no gain).
+// 2026-12-16 (iteration 249, ~45 compiles): still 461/461, 1 byte. Corpus (matched functions): the original's layout (inline early epilogue E, the
+// rotated loop guard jumping BACK into E, the loop bottom falling into a clone of E) is what VC6 emits for HashMap::Find 0x402e40 (src/unk_402c90.cpp:
+// shared `hits--; return 0` tail after an outer loop, inner loop in an `if ... break`) and T_56b0b4::SetForceGain 0x497a90 (if/else, loop in the else arm,
+// join after the then arm). Probe (changes behaviour, not kept): `if (!found) { DAT_0056b984 = 0; } else { for (j...) {... return found != 0;} } return 0;`
+// gives exactly the original layout plus the 10-byte store (471: guard jle back into the join epilogue after the then code, bottom clone). So the original
+// looks like an if/else whose then arm holds something that survives to block layout but emits no bytes. Then arms VC6 drops before layout (all 451):
+// `{}`, `;`, `(void)0`, `found = false`, `i = 0`, `it = begin()`, `DAT_0056b988 = DAT_0056b988`; `return 0` there merges with the join (451). Result variable:
+// `if (!found) result = 0; else { result = 0; for {match: result = found != 0; break;} } return result;` 468 (E inline from the then-arm `xor`, bottom
+// clone, but the else zero is hoisted into eax so the guard goes to the final join); `int result = 0` before the if 460, at the top 451 (constant-propagated);
+// loop-top `{ result = 0; break; }` = the current 1-byte layout; break then `if (j < count)` 459; goto into the then arm, goto past an after-loop
+// `result = 0`, `for(;;){... break;}` / `while (found) {... break;}` wrappers, `return found && <forceinline helper>()`, `if (found) { found = false; for ... }
+// return found != 0;` (441, one exit), objbase `*GetGuid() == DAT_0056b8c8.adapter` (same 1 byte plus `mov edi,0` after the call): no gain.
 int FUN_004a2270(void)
 {
     bool found = false;
