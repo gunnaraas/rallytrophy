@@ -185,14 +185,15 @@ void Car::SetCockpitView(int cockpit)
     if (v->cockpit == cockpit)
         return;
     if (v->eff2018)
-        v->eff2018->SetParent(v->body);
+        v->eff2018->AttachTo(v->body);
     if (v->eff201c)
-        v->eff201c->SetParent(v->body);
+        v->eff201c->AttachTo(v->body);
     if (v->eff2048)
-        v->eff2048->Show();
+        v->eff2048->Detach();
     if (v->eff200c)
-        v->eff200c->Show();
-    ModelEffect* e;
+        v->eff200c->Detach();
+    // 2026-12-15 (iteration 237): SceneNode::AttachTo / Detach on SceneNode* effects (were the ModelPart view's SetParent / Show)
+    SceneNode* e;
     if (cockpit && v->eff2014)
         e = v->eff2014;
     else
@@ -206,9 +207,9 @@ void Car::SetCockpitView(int cockpit)
     if (e)
         v->eff2048 = e;
     if (v->eff2048)
-        v->eff2048->SetParent(v->body);
+        v->eff2048->AttachTo(v->body);
     if (v->eff200c)
-        v->eff200c->SetParent(v->body);
+        v->eff200c->AttachTo(v->body);
     v->cockpit = cockpit;
     ModelPart* fx0 = &v->cockpitFx0;
     ModelPart* fx1 = &v->cockpitFx1;

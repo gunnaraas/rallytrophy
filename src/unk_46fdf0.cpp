@@ -330,7 +330,7 @@ ParallelShadow::ParallelShadow()
 {
     sysTexture = 0;
     SetFlag04(1);
-    flagsCC &= 0xfc;
+    boundsA.flags &= 0xfc; // 2026-12-15 (iteration 237): SceneNode::boundsA.flags (was flagsCC)
     flags |= 1;
     ready = 0;
     Mesh* m = new Mesh;
@@ -350,7 +350,7 @@ ParallelShadow::ParallelShadow()
     }
     for (int i = 0; i < 4; ++i)
         casters[i] = 0;
-    unk8 = 1;
+    id = 1; // 2026-12-15 (iteration 237): SceneNode::id (was unk8)
 }
 
 // original: FUN_00470540

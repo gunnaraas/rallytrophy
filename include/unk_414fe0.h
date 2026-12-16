@@ -27,6 +27,9 @@ struct PlaceObj {
     PlaceStr name;                     // 0x114
 };
 
+// 2026-12-15 (iteration 237): AmbientSound moved to include/stage.h (Stage::ambient; its pad word at 0x70 is the event's sample), and the
+// StageSounds view is the Stage (its methods are Stage members, src/unk_414fe0.cpp). Old text:
+#if 0
 // One ambient sound slot (0x88 bytes): a SoundSource plus random timing.
 struct AmbientSound : public SoundSource {
     BYTE pad[0x74 - sizeof(SoundSource)];
@@ -66,6 +69,7 @@ public:
     BYTE* GetSlideSound(int i);         // 0x416200
     BYTE* GetBrakeSound(int i);         // 0x416220
 };
+#endif
 
 struct SoundHolder416000 : public SoundSource {
     SoundHolder416000();               // 0x416000

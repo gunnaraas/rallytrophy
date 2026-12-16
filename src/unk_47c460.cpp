@@ -27,7 +27,7 @@ extern float DAT_00561cb8[];
 CarParticles::CarParticles()
 {
     SetFlag04(1);
-    flags |= 2;
+    boundsA.flags |= 2; // 2026-12-15 (iteration 237): SceneNode::boundsA.flags (Effect::flags 0xcc)
 }
 
 // FUNCTION: RALLYTROPHY 0x47c4c0
@@ -229,35 +229,36 @@ void CarParticles::Update(float dt)
     Particle* p = particles;
     particles = 0;
     if (p != 0) {
-        boxMin[0] = p->position.x;
-        boxMin[1] = p->position.y;
-        boxMin[2] = p->position.z;
-        boxMax[0] = p->position.x;
-        boxMax[1] = p->position.y;
-        boxMax[2] = p->position.z;
+        // 2026-12-15 (iteration 237): boundsA.a / .b are the particle box (Effect::boxMin / boxMax with the SceneNode base)
+        boundsA.a.x = p->position.x;
+        boundsA.a.y = p->position.y;
+        boundsA.a.z = p->position.z;
+        boundsA.b.x = p->position.x;
+        boundsA.b.y = p->position.y;
+        boundsA.b.z = p->position.z;
     } else {
-        boxMin[0] = boxMin[1] = boxMin[2] = 0;
-        boxMax[0] = boxMax[1] = boxMax[2] = 0;
+        boundsA.a.x = boundsA.a.y = boundsA.a.z = 0;
+        boundsA.b.x = boundsA.b.y = boundsA.b.z = 0;
     }
     while (p != 0) {
         Particle* next = p->next;
         if (FloatBelow(p->age, p->lifetime)) {
             p->age = dt + p->age;
             AddTo(p->position, p->velocity * dt);
-            if (p->position.x > boxMax[0]) {
-                boxMax[0] = p->position.x;
-            } else if (p->position.x < boxMin[0]) {
-                boxMin[0] = p->position.x;
+            if (p->position.x > boundsA.b.x) {
+                boundsA.b.x = p->position.x;
+            } else if (p->position.x < boundsA.a.x) {
+                boundsA.a.x = p->position.x;
             }
-            if (p->position.y > boxMax[1]) {
-                boxMax[1] = p->position.y;
-            } else if (p->position.y < boxMin[1]) {
-                boxMin[1] = p->position.y;
+            if (p->position.y > boundsA.b.y) {
+                boundsA.b.y = p->position.y;
+            } else if (p->position.y < boundsA.a.y) {
+                boundsA.a.y = p->position.y;
             }
-            if (p->position.z > boxMax[2]) {
-                boxMax[2] = p->position.z;
-            } else if (p->position.z < boxMin[2]) {
-                boxMin[2] = p->position.z;
+            if (p->position.z > boundsA.b.z) {
+                boundsA.b.z = p->position.z;
+            } else if (p->position.z < boundsA.a.z) {
+                boundsA.a.z = p->position.z;
             }
             p->next = particles;
             particles = p;

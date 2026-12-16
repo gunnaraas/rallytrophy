@@ -5,6 +5,7 @@
 #define UNK_46EEC0_H
 #include "scene_object.h"
 #include "unk_46e880.h"             // CullSphere
+#include "effect_base.h"            // 2026-12-15 (iteration 237): EffectBase moved out of unk_47c460.h
 
 // 2026-12-15 (iteration 233): LightView is SceneTransform; Concat is SceneTransform::Multiply(const SceneTransform*) 0x4b55e0. Old text:
 #if 0

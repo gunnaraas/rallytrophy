@@ -70,7 +70,7 @@ static const float kInv32767 = 1.0f / 32767.0f;
 void Car::DrawCar(int a, int b, int c, Car* viewer)
 {
     CarRenderView* v = (CarRenderView*)this;
-    RenderBody* body = v->body;
+    CarBody* body = v->body; // 2026-12-15 (iteration 237): CarBody (was the RenderBody view)
     int visible = body->IsCurrent();
     if (!visible && viewer && viewer != this) {
         if (((CarRenderView*)viewer)->CanSee(body)) {
@@ -121,7 +121,7 @@ void Car::DrawCar(int a, int b, int c, Car* viewer)
 void Car::UpdateLighting(int a, int b)
 {
     CarRenderView* v = (CarRenderView*)this;
-    RenderBody* body = v->body;
+    CarBody* body = v->body; // 2026-12-15 (iteration 237): CarBody (was the RenderBody view); MeshModel::Refresh on MeshList::At
     if (body->IsCurrent()) {
         body->meshes.At(0)->Refresh();
         if (v->partA) {
@@ -187,8 +187,9 @@ void Car::UpdateShadowTarget(int a, int b)
 {
     CarRenderView* v = (CarRenderView*)this;
     if (v->shadowMode == 1) {
-        RenderBody* body = v->body;
-        v->shadowTarget.Update(body, a, body->Centre(), body->Radius());
+        // 2026-12-15 (iteration 237): the CarBody's boundsA centre and radius (were RenderBody::Centre() / Radius() on raw offsets)
+        CarBody* body = v->body;
+        v->shadowTarget.Update(body, a, &body->boundsA.c.x, body->boundsA.d);
     }
 }
 

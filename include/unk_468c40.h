@@ -7,6 +7,9 @@
 #define UNK_468C40_H
 
 // A model part / effect object: flag byte at +0xc, bit 0 = hidden.
+// 2026-12-15 (iteration 237): Show 0x4b2b90 / SetParent 0x4b2b30 are SceneNode::Detach / AttachTo: the effect pointers the model code
+// attaches and detaches (Car+0x200c..0x2050) are SceneNodes and the body (Car+0x24) is the CarBody. Old lines:
+#if 0
 struct ModelPart {
     void Show();                       // 0x4b2b90
     void SetParent(void* parent);      // 0x4b2b30
@@ -14,6 +17,11 @@ struct ModelPart {
     BYTE flags;                        // 0x0c
 };
 typedef ModelPart ModelEffect;
+#endif
+struct ModelPart {
+    BYTE unk0[0xc];
+    BYTE flags;                        // 0x0c
+};
 
 // A wheel of the Car (stride 0x330 from Car+0x28); flag bit 1 = cockpit view.
 struct ModelWheel {
@@ -99,7 +107,10 @@ struct CarPtrArray {
 // The Car as the model code sees it.
 struct CarModelView {
     BYTE unk0[0x24];
+#if 0 // 2026-12-15 (iteration 237): CarBody
     void* body;                        // 0x24
+#endif
+    CarBody* body;                     // 0x24
     ModelWheel wheel[4];               // 0x28
     BYTE unkce8[0x2b8];
     ModelRoot* root;                   // 0xfa0
@@ -124,19 +135,43 @@ struct CarModelView {
     BYTE unk2000[0x4];
     ModelPart* part2004;               // 0x2004
     ModelPart* part2008;               // 0x2008
+#if 0 // 2026-12-15 (iteration 237): SceneNode*
     ModelEffect* eff200c;              // 0x200c
+#endif
+    SceneNode* eff200c;              // 0x200c
+#if 0 // 2026-12-15 (iteration 237): SceneNode*
     ModelEffect* eff2010;              // 0x2010
+#endif
+    SceneNode* eff2010;              // 0x2010
+#if 0 // 2026-12-15 (iteration 237): SceneNode*
     ModelEffect* eff2014;              // 0x2014
+#endif
+    SceneNode* eff2014;              // 0x2014
+#if 0 // 2026-12-15 (iteration 237): SceneNode*
     ModelEffect* eff2018;              // 0x2018
+#endif
+    SceneNode* eff2018;              // 0x2018
+#if 0 // 2026-12-15 (iteration 237): SceneNode*
     ModelEffect* eff201c;              // 0x201c
+#endif
+    SceneNode* eff201c;              // 0x201c
     ModelPart* part2020;               // 0x2020
     ModelPart* part2024;               // 0x2024
     ModelPart* part2028;               // 0x2028
     ModelPart* part202c;               // 0x202c
     BYTE unk2030[0x18];
+#if 0 // 2026-12-15 (iteration 237): SceneNode*
     ModelEffect* eff2048;              // 0x2048
+#endif
+    SceneNode* eff2048;              // 0x2048
+#if 0 // 2026-12-15 (iteration 237): SceneNode*
     ModelEffect* eff204c;              // 0x204c
+#endif
+    SceneNode* eff204c;              // 0x204c
+#if 0 // 2026-12-15 (iteration 237): SceneNode*
     ModelEffect* eff2050;              // 0x2050
+#endif
+    SceneNode* eff2050;              // 0x2050
     ModelPart* part2054;               // 0x2054
     ModelPart* part2058;               // 0x2058
     BYTE unk205c[0x18];

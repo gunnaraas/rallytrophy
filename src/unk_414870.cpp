@@ -198,7 +198,7 @@ void Stage::LoadReset()
     f.Open(path.c_str(), 0x81);
     int count;
     f.Read(&count, 4);
-    StE48* recs = new StE48[count];
+    PlaceRec* recs = new PlaceRec[count]; // 2026-12-15 (iteration 237): was StE48
     arra08 = recs;
     for (int i = 0; i < count; i++) f.Read(&recs[i], 0x48);
     f.Close();

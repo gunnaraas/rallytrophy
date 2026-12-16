@@ -419,15 +419,15 @@ fail:
             s->Clear();
             file->Read(s, 0x8c);
             if (s->size[0]) {
-                s->buffer[0] = (BYTE*)operator new(s->size[0] * 4);
+                s->buffer[0] = (float*)operator new(s->size[0] * 4); // 2026-12-15 (iteration 237): float buffer (was `(BYTE*)`)
                 file->Read(s->buffer[0], s->size[0] * 4);
             }
             if (s->size[1]) {
-                s->buffer[1] = (BYTE*)operator new(s->size[1] * 4);
+                s->buffer[1] = (float*)operator new(s->size[1] * 4); // 2026-12-15 (iteration 237): float buffer (was `(BYTE*)`)
                 file->Read(s->buffer[1], s->size[1] * 4);
             }
             if (s->size[2]) {
-                s->buffer[2] = (BYTE*)operator new(s->size[2] * 4);
+                s->buffer[2] = (float*)operator new(s->size[2] * 4); // 2026-12-15 (iteration 237): float buffer (was `(BYTE*)`)
                 file->Read(s->buffer[2], s->size[2] * 4);
             }
             car->RestoreSnapshot(2);
@@ -541,17 +541,17 @@ int SlotStore::LoadRelay()
         *s = *saved;
         in = (BYTE*)(saved + 1);
         if (s->size[0]) {
-            s->buffer[0] = new BYTE[s->size[0] * 4];
+            s->buffer[0] = new float[s->size[0]]; // 2026-12-15 (iteration 237): was `new BYTE[s->size[0] * 4]`
             memcpy(s->buffer[0], in, s->size[0] * 4);
             in += s->size[0] * 4;
         }
         if (s->size[1]) {
-            s->buffer[1] = new BYTE[s->size[1] * 4];
+            s->buffer[1] = new float[s->size[1]]; // 2026-12-15 (iteration 237): was `new BYTE[s->size[1] * 4]`
             memcpy(s->buffer[1], in, s->size[1] * 4);
             in += s->size[1] * 4;
         }
         if (s->size[2]) {
-            s->buffer[2] = new BYTE[s->size[2] * 4];
+            s->buffer[2] = new float[s->size[2]]; // 2026-12-15 (iteration 237): was `new BYTE[s->size[2] * 4]`
             memcpy(s->buffer[2], in, s->size[2] * 4);
             in += s->size[2] * 4;
         }

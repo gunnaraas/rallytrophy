@@ -107,18 +107,20 @@ CarSnapshot* Car::SaveSnapshot(int slot)
         if (lightReverse[i].light)
             s->lights2B[i] = lightReverse[i].broken;
     }
-    SnapMesh* mesh = c->body->meshes.At(0);
+    // 2026-12-15 (iteration 237): the mesh is the MeshNode of MeshList::At (MeshModel::Save); the view lines were
+    // `SnapMesh* mesh = c->body->meshes.At(0);` and `mesh->Save((void**)&s->buffer[k], &s->size[k]);`
+    MeshNode* mesh = c->body->meshes.At(0);
     if (mesh)
-        mesh->Save((void**)&s->buffer[0], &s->size[0]);
+        mesh->Save(&s->buffer[0], &s->size[0]);
     if (c->partA) {
         mesh = c->partA->meshes.At(0);
         if (mesh)
-            mesh->Save((void**)&s->buffer[1], &s->size[1]);
+            mesh->Save(&s->buffer[1], &s->size[1]);
     }
     if (c->partB) {
         mesh = c->partB->meshes.At(0);
         if (mesh)
-            mesh->Save((void**)&s->buffer[2], &s->size[2]);
+            mesh->Save(&s->buffer[2], &s->size[2]);
     }
     return s;
 }
@@ -257,18 +259,19 @@ void Car::RestoreSnapshot(int slot)
             }
         }
     }
-    SnapMesh* mesh = c->body->meshes.At(0);
+    // 2026-12-15 (iteration 237): MeshModel::Load 0x4b9a60 on the MeshNode (was `SnapMesh* mesh` and `mesh->Restore(...)`)
+    MeshNode* mesh = c->body->meshes.At(0);
     if (mesh)
-        mesh->Restore(s->buffer[0], s->size[0]);
+        mesh->Load(s->buffer[0], s->size[0]);
     if (c->partA) {
         mesh = c->partA->meshes.At(0);
         if (mesh)
-            mesh->Restore(s->buffer[1], s->size[1]);
+            mesh->Load(s->buffer[1], s->size[1]);
     }
     if (c->partB) {
         mesh = c->partB->meshes.At(0);
         if (mesh)
-            mesh->Restore(s->buffer[2], s->size[2]);
+            mesh->Load(s->buffer[2], s->size[2]);
     }
     c->ApplyWheel(0);
     c->ApplyWheel(1);

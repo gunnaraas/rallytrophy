@@ -80,6 +80,10 @@ struct RawMatrix : SceneTransform {
 };
 #endif
 
+// 2026-12-15 (iteration 237): the tire is a ModelObject (include/model_object.h: ctor 0x4a6890, dtor 0x4a6cb0, 0x12c bytes): TireMeshes is its
+// MeshList (Load 0x4a66e0 is MeshList::Insert(mesh, 0)) and triangle cache, flags 0x08 is SceneNode::id, matrix is SceneNode::local, SetParent
+// is SceneNode::AttachTo, vf2 is slot 2 (SceneNode::Slot2), the name is SceneNode::name. Old text:
+#if 0
 // Mesh container of the tire model (8 bytes at wheel+0x258).
 struct TireMeshes {
     void Load(const char* name, int flags); // 0x4a66e0
@@ -103,6 +107,7 @@ public:
     std::string& Name() { return *(std::string*)nameStorage; }
     TireMeshes meshes;                 // 0x124: wheel+0x258
 };
+#endif
 
 // The tyre/surface parameter block a wheel points at (Wheel+0x2b0); floats only.
 struct WheelTyreSurface {
@@ -150,16 +155,27 @@ Vec3 CrossProduct(const Vec3& a, const Vec3& b); // cross product a x b (cdecl, 
 Vec3 operator*(float k, const Vec3& v); // 0x420430 (cdecl, hidden return pointer)
 #endif
 
+// 2026-12-15 (iteration 237): the base is SceneNode (EffectBase was its stand-in): unk8 is SceneNode::id, position (0x14) is SceneNode::position,
+// axle / up / forward (0x20 / 0x30 / 0x40) are the rows of SceneNode::local, the name is SceneNode::name. LoadModel takes the tyre mesh (the
+// Car constructor passes tyre[i]->meshes.At(0)). Old lines:
+#if 0
 class Wheel : public EffectBase {
 public:
     Wheel();                           // 0x46c2c0
     virtual ~Wheel();                  // 0x46c420 (scalar deleting dtor 0x46c400)
     void LoadModel(const char* name);  // 0x46c480
+#endif
+class Wheel : public SceneNode {
+public:
+    Wheel();                           // 0x46c2c0
+    virtual ~Wheel();                  // 0x46c420 (scalar deleting dtor 0x46c400)
+    void LoadModel(const MeshModel* mesh); // 0x46c480
     void UpdateSpinMatrix(float dt);   // 0x46c550
     void Reset();                      // 0x46c6b0
     void UpdateForces();               // 0x46c790
     void IntegrateSpin(float dt);      // 0x46d5d0
 
+#if 0 // 2026-12-15 (iteration 237): SceneNode members (id, position, the rows of local, name)
     BYTE unk4[4];
     int unk8;                          // 0x08: zeroed by the ctor
     BYTE unkc[0x14 - 0xc];
@@ -172,12 +188,19 @@ public:
     BYTE unk4c[0x114 - 0x4c];
     BYTE nameStorage[0x10];            // 0x114: std::string name = "tire null obj" (constructed by the base)
     std::string& Name() { return *(std::string*)nameStorage; } // 2026-12-15 (iteration 222): was WheelNameString&
+#endif
+    float* Axle() { return &local.m[0]; }    // 0x20: wheel axes (UpdateForces), rows of SceneNode::local
+    float* Up() { return &local.m[4]; }      // 0x30
+    float* Forward() { return &local.m[8]; } // 0x40
 #if 0 // 2026-12-15 (iteration 216): ScenePoint (the vector class the original's pivot copy and the sweep code use)
     Vec3 vec124;                       // 0x124 (empty ctor/dtor: EH unwind entry 1)
 #endif
     ScenePoint vec124;                 // 0x124 (empty ctor/dtor: EH unwind entry 1): the wheel pivot on the body
     Car* car;                          // 0x130: owner
+#if 0 // 2026-12-15 (iteration 237): ModelObject
     TireObject tire;                   // 0x134 (size 0x12c): model object
+#endif
+    ModelObject tire;                  // 0x134 (size 0x12c): the tyre model ("tire mesh")
     float radius;                      // 0x260: 0.3
     float tireRadius;                  // 0x264
     float rollRadius;                  // 0x268: radius-like factor, loaded from 0x264 by UpdateForces

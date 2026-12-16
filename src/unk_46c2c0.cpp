@@ -136,12 +136,14 @@ static inline void ClearVector(Vec3& v)
 // History: analysis/history/unk_46c2c0.md
 Wheel::Wheel()
 {
-    tire.SetParent(this);
-    tire.flags = 0x7f;
+    // 2026-12-15 (iteration 237): SceneNode::AttachTo / id (were the TireObject view's SetParent / flags), name and id of the base
+    // (were Name() and unk8)
+    tire.AttachTo(this);
+    tire.id = 0x7f;
 // 2026-12-15 (iteration 222): plain std::string assignment (was a WheelNameString view: strlen, out-of-line Grow, memcpy,
 // terminator); VC6 keeps _Grow out of line and expands the rest exactly as the original.
-    Name() = "tire null obj";
-    unk8 = 0;
+    name = "tire null obj";
+    id = 0;
     invFfCenteringLoad = invFfFrictionLoad = 0.0004f;
     ffFrictionOffset = 1.5f;
     ffCenteringOffset = 2.0f;
@@ -167,11 +169,13 @@ Wheel::~Wheel()
 }
 
 // FUNCTION: RALLYTROPHY 0x46c480
-void Wheel::LoadModel(const char* name)
+// 2026-12-15 (iteration 237): the argument is the tyre mesh (was `const char* name`): MeshList::Insert(mesh, 0) of the tire ModelObject
+// (was TireMeshes::Load), its slot 2 (was vf2) and SceneNode::name (was Name()).
+void Wheel::LoadModel(const MeshModel* mesh)
 {
-    tire.meshes.Load(name, 0);
-    tire.vf2();
-    tire.Name() = "tire mesh";
+    tire.meshes.Insert(mesh, 0);
+    tire.Slot2();
+    tire.name = "tire mesh";
 }
 
 static inline float WrapAngle(float x) { return (float)fmod(x, 6.2831854820251465); }
@@ -189,7 +193,7 @@ void Wheel::UpdateSpinMatrix(float dt)
     steerMatrix.SetIdentity();
     steerMatrix.FromAxisAngle(Vec3(0, 0, 1.0f), steer * 0.0872664675116539f);
     spinMatrix.FromEuler(a, 0, 0);
-    tire.matrix.Multiply(&steerMatrix, &spinMatrix);
+    tire.local.Multiply(&steerMatrix, &spinMatrix); // 2026-12-15 (iteration 237): SceneNode::local (was the view's matrix)
 }
 
 // FUNCTION: RALLYTROPHY 0x46c6b0
@@ -274,7 +278,7 @@ void Wheel::UpdateForces()
         Vec3 lat, lon, contact;
 
         // Contact point and its velocity in world space.
-        Vec3 localPos(*(Vec3*)position);
+        Vec3 localPos(position); // 2026-12-15 (iteration 237): SceneNode::position (was `*(Vec3*)position`)
         const float* matrix = body->rotation;
         const float* trans = body->position;
         const float* point = (const float*)&localPos;
@@ -286,11 +290,11 @@ void Wheel::UpdateForces()
         // Wheel axle and forward axis in world space.
         Vec3 axleW, forwardW;
         matrix = body->rotation;
-        point = axle;
+        point = Axle(); // 2026-12-15 (iteration 237): the rows of SceneNode::local (were the axle / forward / up arrays)
         result = (float*)&axleW;
         WHEEL_XFORM();
         matrix = body->rotation;
-        point = forward;
+        point = Forward();
         result = (float*)&forwardW;
         WHEEL_XFORM();
 
@@ -308,7 +312,7 @@ void Wheel::UpdateForces()
         lat = CrossProduct(normal, forwardW);
         float latLen2; latLen2 = lat.y * lat.y; latLen2 = lat.x * lat.x + latLen2; latLen2 = latLen2 + lat.z * lat.z;
         if (latLen2 < 0.0001f) {
-            lat = *(Vec3*)up * *(const SceneTransform*)body->rotation;
+            lat = *(Vec3*)Up() * *(const SceneTransform*)body->rotation;
         } else {
             float inv = 1.0f / sqrtf(latLen2);
             lat.x = inv * lat.x;

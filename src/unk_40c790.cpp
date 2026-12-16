@@ -315,7 +315,9 @@ struct StNodeKind : SceneNode {
     int param130;   // +0x130: light colour (type 2); set to 1 on parts whose name starts with "z" (type 3)
 };
 
+#if 0 // 2026-12-15 (iteration 237): the model-file object is ModelObject (its MeshList at +0x124, include/model_object.h)
 struct StModelNode : SceneNode { StMeshList meshes; };   // model-file object: mesh list at +0x124 (SceneNode ends there)
+#endif
 
 static inline const char* NameOf(void* p)    // object name (std::string at +0x114), "" when empty
 {
@@ -700,7 +702,7 @@ Stage::Stage(int a, int b, int c, int d)
                 }
             } else if (((StNodeKind*)node)->kind == 2 && node->parent != 0) {
                 StCityLight* light = new StCityLight(node, &texCache, &sprite6b4, &sprite788);
-                ((StShow*)node)->Show();
+                node->Detach(); // 2026-12-15 (iteration 237): SceneNode::Detach (was `((StShow*)node)->Show();`)
                 VEC(preloadObjs).PushBack(light);
                 VEC(sceneObjs).PushBack(light);
             }
@@ -709,7 +711,7 @@ Stage::Stage(int a, int b, int c, int d)
             if (((SceneNode*)p)->type == 1) {
                 ((StSceneObj*)p)->Place(Live(scene).placement);
                 if ((((SceneNode*)p)->flags & 0x80) != 0) {
-                    StMeshMats* mesh = (StMeshMats*)((StModelNode*)p)->meshes.At(0);
+                    StMeshMats* mesh = (StMeshMats*)((ModelObject*)p)->meshes.At(0); // 2026-12-15 (iteration 237): was StModelNode
                     for (unsigned int k = 0; k < mesh->mats.size(); k++) {
                         Sprite* e = (Sprite*)*mesh->mats[k];
                         Bits(e->unk40[0]) = 0x3e800000;   // 0.25f, copied as an int
@@ -757,11 +759,11 @@ Stage::Stage(int a, int b, int c, int d)
                 continue;
             }
         } else if (_strnicmp(NameOf(p), "split", 5) == 0) {
-            RAW->AddSplit(p);
+            AddSplit((PlaceObj*)p); // 2026-12-15 (iteration 237): Stage::AddSplit (was RAW->AddSplit(p))
         } else {
             int kind = ((SceneNode*)p)->name.length;   // "start" is 5 characters long
             if ((kind == 5 || kind == 7) && _strnicmp(NameOf(p), "start", 5) == 0) {
-                RAW->AddStart(p);
+                AddStart((PlaceObj*)p); // 2026-12-15 (iteration 237): Stage::AddStart (was RAW->AddStart(p))
                 i++;
                 continue;
             }
@@ -866,7 +868,7 @@ Stage::Stage(int a, int b, int c, int d)
     for (i = 0; i < (int)mf3.v28.size(); i++) {
         void* p = mf3.v28[i];
         if (((SceneNode*)p)->type == 1) {
-            StMeshMats* mesh = (StMeshMats*)((StModelNode*)p)->meshes.At(0);
+            StMeshMats* mesh = (StMeshMats*)((ModelObject*)p)->meshes.At(0); // 2026-12-15 (iteration 237): was StModelNode
             if (mesh->vertCount == 0) {
                 StageLog("FATAL ERROR: collision mesh %s has no vertices.", NameOf(p));
                 throw StLogicError(StMsg("collision mesh %s has no vertices", NameOf(p)));
@@ -1006,15 +1008,16 @@ Stage::~Stage()
     delete sprite9dc;
     delete[] arra08;
     delete aiPath;
-    if (sound15f8) {
-        Sample* sample = sound15f8->sample;
+    // 2026-12-15 (iteration 237): ambientTrack / ambient / ambientCount / eventSample were sound15f8 / sounds15fc / soundCount1600 / sample
+    if (ambientTrack) {
+        Sample* sample = ambientTrack->sample;
         DAT_0056b0b0->ReleaseSample(sample);
     }
-    delete sound15f8;
-    for (int k = 0; k < soundCount1600; k++) {
-        DAT_0056b0b0->ReleaseSample(sounds15fc[k].sample);
+    delete ambientTrack;
+    for (int k = 0; k < ambientCount; k++) {
+        DAT_0056b0b0->ReleaseSample(ambient[k].eventSample);
     }
-    delete[] sounds15fc;
+    delete[] ambient;
     delete[] npfRecs;   // 2026-12-15 (iteration 234): was signs24c8
     delete[] sounds24d4;
 }

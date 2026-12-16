@@ -5738,3 +5738,52 @@ Note for the counter: attempts per note are better counted by "compiles" than da
   in CarRain/CityLight::Render. Leads: SceneName::Assign + 47-TU recount, CameraAxes onto SceneNode::world, G2_Car/G3CameraCar,
   UpdateBasis raw offsets, ViewMatrix = SceneTransform, one renderer class (SkyDevice/RenderDevice/RaceDeviceSlots),
   EffectBase = SceneNode.
+
+## Iteration 237 (SceneNode, RaceMode, StageSounds, MeshList) - 2026-12-15
+
+- SceneNode views retired:
+  - Effect, Wheel, SkidMarks, CarRain and ParallelShadow derive SceneNode. The emitters use boundsA.a/b/c/d/flags and id. ExhaustSmoke's
+    centre stores go through `float* q = &boundsA.c.x` because three member stores were 6 bytes off.
+  - Wheel's TireObject is `ModelObject tire` (0x134). Its Axle/Up/Forward accessors are local.m rows. Car::UpdateSteering keeps direct
+    local.m indexing because the accessors moved its scheduling by 194 bytes.
+  - CarBodyObject::bounds is SceneBounds. CarModelView's ModelPart/ModelEffect views became SceneNode with AttachTo/Detach, and
+    ModelFile::Attach calls SceneNode::AttachTo.
+  - unk_469630's views are retired: SceneObject and RenderBody are SceneNode and CarBody (the shadow update passes boundsA.c / boundsA.d), and
+    RenderMesh/RenderMeshList/RenderMeshOwner are MeshModel/MeshList/ModelObject.
+  - In the Stage ctor, StShow is SceneNode::Detach and StModelNode is ModelObject.
+- MeshList and MeshModel:
+  - SnapMesh/SnapMeshList (unk_46bb90) are MeshModel::Save/Load on MeshList::At; the snapshot buffers are float*, and ReadArray and LoadSlot
+    are typed to match.
+  - MeshView::Link is MeshModel::SetDeformSource. ModelFilePart::FirstMesh returns MeshNode*.
+  - In unk_459890, DentMesh/DentMeshList are MeshModel::Push on MeshList.
+  - StMeshList is MeshList.
+- StageSounds is the Stage:
+  - Its methods are Stage members (AddStart, AddSplit, PlayAll/StopAll/UpdateAmbient, Get{Roll,Ground,Slide,Brake}Sound).
+  - StE48 is PlaceRec/PlaceVec (in stage.h).
+  - The 0x70 layout fits: AmbientSound = SoundSource (0x70) + `Sample* eventSample` at 0x70 (the sample ~Stage releases) + timer/min/max.
+    StSoundSrc is SoundSource (Stage::ambientTrack).
+- RaceMode (15 rows) is not a view. RaceMode::Lock 0x48e660 and IsJoined 0x4890c0 are linker-folded empty functions that many vtables share.
+  The rows are a tool limitation (identical-code folding), so nothing was changed.
+- EffectBase moved to include/effect_base.h. Only WindowRain and CityLight still derive it; the same rows now carry the new file name.
+- Reactors: after the steps, FUN_004a2440 (1973 bytes) and LoadConfig 0x411600 (3 bytes) were off.
+  - FUN_004a2440 k-probes: off at 0..4 and 54..60, exact at 8..48. It settled when EffectBase left unk_47c460.h.
+  - LoadConfig k-probes: exact at +1, +5, +7, -2 and -3. It settled by retiring the unused StSceneObj2 phantom (include/unk_40c9b0.h, tagged).
+  - LoadSlot, SnowFall, SunFactor and CheckTriangles stayed exact.
+- Result (full run): MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 105, 0 definite; relocset 6; ehcheck 500
+  identical / 2 definite (unchanged).
+  - Phantoms 695 -> 666 definite.
+  - No new rows: the 4 SoundStage rows now name Stage::Get*Sound, and the EffectBase rows only moved file.
+  - Every `//` line of the main repo's versions is present.
+- Leads:
+  - WindowRain and CityLight onto SceneNode would retire EffectBase (9 definite + 2 suspect). Both have hard-won int copies or fakematches in
+    Init/ctor. The SceneObject view is shared with CarRain::Init. vf6 and SceneNode::Draw have different signatures.
+  - SoundStage (unk_4666a0.h) as Stage needs the Get*Sound methods on the partial Stage of unk_481390.h.
+  - H_Part Show/SetParent and J_Effect::SetParent (unk_452b20): the emitter there is a WindowRain.
+  - PlaceObj (unk_414fe0.h) is a SceneNode view (position 0x14, name 0x114).
+  - Remaining MeshList views: SunMeshList (a reactor TU), CacheMeshList, BmfMeshes, TraceMeshOwner, MSMeshes.
+- Merge review (iteration 237): accepted. Effect/Wheel/SkidMarks/CarRain/ParallelShadow derive SceneNode (EffectBase moved to
+  effect_base.h, left only for WindowRain/CityLight), StageSounds = Stage, AmbientSound = SoundSource + eventSample, MeshList views
+  retired; reactors settled by real moves/retirements (StSceneObj2 retired for LoadConfig); phantoms 695 -> 666. Tag added at merge:
+  ExhaustSmoke ctor's pointer store (unk_478020.cpp) is a byte-matching spelling. Tool limitation: RaceMode's 15 rows are linker-folded
+  empty functions (0x48e660, 0x4890c0) shared by many vtables — phantoms.py should treat addresses with several class symbols as
+  folded (not definite); fix the tool before counting those.

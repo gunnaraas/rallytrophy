@@ -96,9 +96,17 @@ void* LoadScreen::Self()
 // 2026-12-15 (iteration 227): ReplayFile is File (rallytrophy.h: ctor 0x4a4e00, dtor 0x4a4d90, Read 0x4a5e00, Close 0x4a5d00); the two
 // helpers are free functions (File gains no member for them: header-count effect).
 static __forceinline void ReadInt(File* f, int& v) { f->Read(&v, 4); }
+// 2026-12-15 (iteration 237): CarSnapshot::buffer is float* (MeshModel::Save's weights); the BYTE* form follows, disabled.
+#if 0
 static __forceinline void ReadArray(File* f, BYTE*& dst, int n)   // allocate n ints and read them
 {
     dst = (BYTE*)PoolAlloc(n * 4);
+    f->Read(dst, n * 4);
+}
+#endif
+static __forceinline void ReadArray(File* f, float*& dst, int n)  // allocate n floats and read them
+{
+    dst = (float*)PoolAlloc(n * 4);
     f->Read(dst, n * 4);
 }
 #if 0

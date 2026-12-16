@@ -5,6 +5,7 @@
  * (Car itself is not restructured). */
 #ifndef UNK_46BB90_H
 #define UNK_46BB90_H
+#include "mesh_list.h"
 
 // 2026-12-15 (iteration 217): SaveSnapshot / RestoreSnapshot read the Car's LightRec lights and glow objects (SceneNode::Detach / AttachTo(body), CarBody is
 // a ModelObject): SnapEffect and SnapLight are unused. Old text:
@@ -17,6 +18,9 @@ public:
 };
 
 #endif
+// 2026-12-15 (iteration 237): SnapMesh is MeshModel (include/unk_4b8b10.h: Save 0x4b99c0, Load 0x4b9a60) reached as the MeshNode that
+// MeshList::At 0x4a6800 returns, and SnapMeshList is MeshList (include/mesh_list.h). Old text:
+#if 0
 // A mesh container's mesh (0x4a6800 returns the one at an index; Save/Restore move its deformation data).
 class SnapMesh {
 public:
@@ -27,10 +31,14 @@ class SnapMeshList {
 public:
     SnapMesh* At(int index);           // 0x4a6800
 };
+#endif
 // A scene object with a mesh list at +0x124 (the car body, the two other body parts).
 struct SnapObject {
     BYTE unk0[0x124];
+#if 0 // 2026-12-15 (iteration 237): MeshList
     SnapMeshList meshes;               // 0x124
+#endif
+    MeshList meshes;                   // 0x124
 };
 
 struct CarSnapshot {
@@ -53,7 +61,10 @@ struct CarSnapshot {
     BYTE lights2A[2];                  // 0x70
     BYTE lights2B[2];                  // 0x72
     int size[3];                       // 0x74: byte sizes of the three deformation buffers
+#if 0 // 2026-12-15 (iteration 237): the buffers are MeshModel::Save's float arrays (the deformation weights; size[] counts floats)
     BYTE* buffer[3];                   // 0x80
+#endif
+    float* buffer[3];                  // 0x80
     float GetAngleA(int i) const { return angleA[i]; }
     float GetAngleB(int i) const { return angleB[i]; }
     float GetUnk44() const { return shiftLimit; }

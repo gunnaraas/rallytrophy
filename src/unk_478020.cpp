@@ -44,12 +44,15 @@ typedef void Generated_478060();
 // FUNCTION: RALLYTROPHY 0x478080
 ExhaustSmoke::ExhaustSmoke()
 {
-    flags |= 1;
-    int* q = unkb8;
+    boundsA.flags |= 1; // 2026-12-15 (iteration 237): SceneNode::boundsA.flags (Effect::flags 0xcc)
+    // 2026-12-15 (iteration 237): the sphere of the SceneNode bounds (was `int* q = unkb8; q[0..2] = 0; unkc4 = 20.0f;`); the centre is
+    // cleared through a pointer as before (three member stores put the vptr store after them: 6 bytes)
+    // fakematch: 2026-12-15 (iteration 237 merge): the store through a pointer is the byte-matching spelling (three member stores move the vptr store: 6 bytes), not evidence.
+    float* q = &boundsA.c.x;
     q[0] = 0;
     q[1] = 0;
     q[2] = 0;
-    unkc4 = 20.0f;
+    boundsA.d = 20.0f;
 }
 
 // FUNCTION: RALLYTROPHY 0x4780c0

@@ -193,9 +193,12 @@ TmpString CarPath(const CarString& dir, const char* name); // 0x409130 (operator
 #define CF(T, off) (*(T*)((BYTE*)this + (off)))
 
 // Methods of objects the constructor wires together (all out of line in the original).
+// 2026-12-15 (iteration 237): EffectView::SetParent is SceneNode::AttachTo 0x4b2b30 (the wheels, skid marks and emitters derive SceneNode); old text:
+#if 0
 struct EffectView {
     void SetParent(void* parent);      // 0x4b2b30: attach an effect to the car body
 };
+#endif
 void ConstructPtr(MaterialSprite** p, MaterialSprite* const& v); // 0x403140 (std::_Construct, cdecl)
 // std::vector<MaterialSprite*> as the constructor uses it: insert(end(), 1, x) is expanded inline from the VC6 STL
 // source, with _Construct, _Ucopy and _Ufill left as calls (0x403140, 0x424320, 0x424350).
@@ -220,9 +223,12 @@ struct PtrVec {
 struct PtrVectorOps {
     void Insert(MaterialSprite** pos, unsigned int n, MaterialSprite* const* value); // 0x4bc680 (vector::insert(pos, n, x))
 };
+// 2026-12-15 (iteration 237): MeshView::Link is MeshModel::SetDeformSource 0x4b91c0 (include/unk_4b8b10.h); old text:
+#if 0
 struct MeshView {
     void Link(SnapMesh* other);        // 0x4b91c0: join a mesh to the body mesh
 };
+#endif
 // 2026-12-15 (iteration 218): BodyView (SetCollision 0x41c920) and BodyObject (the car body, ctor 0x41bab0, 0x284 bytes) are the CarBody (include/unk_41b9e0.h). Old text:
 #if 0
 struct BodyView {
@@ -282,7 +288,10 @@ public:
 struct NamedObject {
     BYTE unk0[0x114];
     std::string name;                  // 0x114
+#if 0 // 2026-12-15 (iteration 237): MeshList
     SnapMeshList meshes;               // 0x124
+#endif
+    MeshList meshes;                   // 0x124
 };
 struct LightView {
     BYTE unk0[0x14];
@@ -755,19 +764,19 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     {
         for (i = 0; i < 4; i++) {
             ModelFilePart* t = tyre[i];
-            SnapMesh* mesh = t->meshes.At(0);
+            MeshNode* mesh = t->meshes.At(0); // 2026-12-15 (iteration 237): was SnapMesh*
             float* sp = spring[i].anchor;
             sp[0] = t->pivot[0];
             sp[1] = t->pivot[1];
             sp[2] = t->pivot[2];
-            float* pos = wheel[i].position;
+            float* pos = &wheel[i].position.x; // 2026-12-15 (iteration 237): SceneNode::position (was the float array)
             pos[0] = t->pivot[0];
             pos[1] = t->pivot[1];
             pos[2] = t->pivot[2];
             wheel[i].vec124.x = t->pivot[0];
             wheel[i].vec124.y = t->pivot[1];
             wheel[i].vec124.z = t->pivot[2];
-            wheel[i].LoadModel((const char*)mesh);
+            wheel[i].LoadModel(mesh); // 2026-12-15 (iteration 237): the tyre mesh (was `(const char*)mesh`)
         }
     }
     for (i = 0; i < (int)collisionFile.parts.size(); i++) {
@@ -777,9 +786,10 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
         }
     }
     if (crashPart && !row->noLod && DAT_0050145c) {
-        SnapObject* bodyObject = (SnapObject*)body;
-        SnapMesh* m = bodyObject->meshes.At(0);
-        ((MeshView*)m)->Link(crashPart->meshes.At(0));
+        // 2026-12-15 (iteration 237): MeshModel::SetDeformSource on the body's first mesh; the view lines were
+        // `SnapObject* bodyObject = (SnapObject*)body; SnapMesh* m = bodyObject->meshes.At(0); ((MeshView*)m)->Link(...)`
+        MeshNode* m = body->meshes.At(0);
+        m->SetDeformSource(crashPart->meshes.At(0));
     }
     if (!row->noLod) {
         if (hoodPart) {
@@ -789,12 +799,12 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             trunkCrash = new ModelObject((const ModelObject*)trunkPart);
         }
         if (trunkCrash && trunkCrashPart && DAT_0050145c) {
-            SnapMesh* m = ((SnapObject*)trunkCrash)->meshes.At(0);
-            ((MeshView*)m)->Link(trunkCrashPart->meshes.At(0));
+            MeshNode* m = trunkCrash->meshes.At(0); // 2026-12-15 (iteration 237): was `((SnapObject*)trunkCrash)` and MeshView::Link
+            m->SetDeformSource(trunkCrashPart->meshes.At(0));
         }
         if (hoodCrash && hoodCrashPart && DAT_0050145c) {
-            SnapMesh* m = ((SnapObject*)hoodCrash)->meshes.At(0);
-            ((MeshView*)m)->Link(hoodCrashPart->meshes.At(0));
+            MeshNode* m = hoodCrash->meshes.At(0); // 2026-12-15 (iteration 237): was `((SnapObject*)hoodCrash)` and MeshView::Link
+            m->SetDeformSource(hoodCrashPart->meshes.At(0));
         }
     }
     drivetrain.car = (DriveCar*)this;
@@ -885,8 +895,9 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
 
     // ---- phase H: attach effects and shadow to the body, kind-dependent lamp setup ----
     for (i = 0; i < 4; i++) {
-        ((EffectView*)&wheel[i])->SetParent(body);
-        ((EffectView*)&skid[i])->SetParent(body);
+        // 2026-12-15 (iteration 237): SceneNode::AttachTo (was `((EffectView*)&x)->SetParent(body)`)
+        wheel[i].AttachTo(body);
+        skid[i].AttachTo(body);
         skid[i].SetQuality(slot);
     }
     ShadowCaster* so = new ShadowCaster;
@@ -919,11 +930,12 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     if (model != 0 || (flags & 1)) {
         so->AttachTo(body);
     }
-    ((EffectView*)&dust)->SetParent(body);
-    ((EffectView*)&debris)->SetParent(body);
-    ((EffectView*)&exhaust)->SetParent(body);
-    ((EffectView*)&spray)->SetParent(body);
-    ((EffectView*)&smokeB)->SetParent(body);
+    // 2026-12-15 (iteration 237): SceneNode::AttachTo (was `((EffectView*)&x)->SetParent(body)`)
+    dust.AttachTo(body);
+    debris.AttachTo(body);
+    exhaust.AttachTo(body);
+    spray.AttachTo(body);
+    smokeB.AttachTo(body);
     if (indicatorRpm) {
         indicatorRpm->AttachTo(body);
     }
@@ -2686,7 +2698,7 @@ MaterialSprite* MaterialNode::Data()
 }
 
 // FUNCTION: RALLYTROPHY 0x4649b0
-SnapMesh* ModelFilePart::FirstMesh()
+MeshNode* ModelFilePart::FirstMesh()
 {
     return meshes.At(0);
 }

@@ -196,7 +196,10 @@ public:
 // A model-file part (the objects of the .bmf, 0x12c+ bytes): the mesh container lives at +0x124.
 class ModelFilePart {
 public:
+#if 0 // 2026-12-15 (iteration 237): the mesh is MeshList::At's MeshNode (SnapMesh view retired)
     SnapMesh* FirstMesh();             // 0x4649b0: meshes.At(0), out of line
+#endif
+    MeshNode* FirstMesh();             // 0x4649b0: meshes.At(0), out of line
     BYTE unk0[8];
     int bits;                          // 0x08: 1 << car counter (which cars use the part)
     BYTE unkc[0x14 - 0xc];
@@ -205,7 +208,10 @@ public:
     BYTE unk60[0x118 - 0x60];
     char* name;                        // 0x118: std::string pointer of the part name at 0x114
     BYTE unk11c[0x124 - 0x11c];
+#if 0 // 2026-12-15 (iteration 237): MeshList (SnapMeshList view retired)
     SnapMeshList meshes;               // 0x124
+#endif
+    MeshList meshes;                   // 0x124
 };
 
 // The loaded .bmf model of a car part (stack object of the constructor, 0x80 bytes, ctor 0x4af950, dtor
@@ -262,7 +268,10 @@ class MeshHandleList {
 public:
     MeshHandleList();                  // 0x405580 (folded with Config::Config)
     ~MeshHandleList();                 // 0x4b9b20
+#if 0 // 2026-12-15 (iteration 237): the parameter is a MeshModel (ChunkList::AddFlagged 0x4b9b50, include/unk_4b8b10.h)
     void Add(SnapMesh* mesh);          // 0x4b9b50
+#endif
+    void Add(MeshModel* mesh);         // 0x4b9b50
     BYTE data[0x10];
 };
 

@@ -12,6 +12,9 @@ struct CarMatrix {
     void Multiply(const CarMatrix* other); // 0x4b55e0 (thiscall, callee pops the argument)
 };
 
+// 2026-12-15 (iteration 237): CarBounds is SceneBounds (include/scene_object.h: min a, max b, centre c, radius d, e, flags; the same member-wise
+// operator=) and CarPoint its ScenePoint; CarRain's own copy is SceneNode::boundsA. Old text:
+#if 0
 // A point of the bounds block (ScenePoint's member-wise copy, plus an in-place scale).
 struct CarPoint {
     CarPoint& operator=(const CarPoint& o)
@@ -48,12 +51,16 @@ struct CarBounds {
     float unk28;                       // 0x28
     BYTE flags;                        // 0x2c
 };
+#endif
 
 // A scene object as SetBounds and Render read it: the world matrix at +0x60, the bounds block at +0xa0.
 struct CarBodyObject {
     BYTE unk0[0x60];
     CarMatrix world;                   // 0x60
+#if 0 // 2026-12-15 (iteration 237): SceneBounds
     CarBounds bounds;                  // 0xa0
+#endif
+    SceneBounds bounds;                // 0xa0
 };
 
 // One drop (0x18 bytes, new[] with the empty ctor/dtor folded to 0x490ad0/0x402c90).
@@ -66,7 +73,12 @@ struct CarDrop {
     CarMatrix* matrix;                 // 0x14: the live matrix that places the vertex
 };
 
+// 2026-12-15 (iteration 237): the base is SceneNode (EffectBase was its stand-in): unk8 is SceneNode::id, bounds (0xa0) is SceneNode::boundsA.
+// Old line:
+#if 0
 class CarRain : public EffectBase {
+#endif
+class CarRain : public SceneNode {
 public:
     CarRain(int dropCount);            // 0x46d830 (scalar deleting dtor 0x46dc50)
     ~CarRain();                        // 0x46dc70
@@ -76,11 +88,13 @@ public:
     virtual void Render(RenderDevice* device, Camera* camera); // 0x46e430
     void Respawn(CarDrop* drop);       // inlined into Init and Update
 
+#if 0 // 2026-12-15 (iteration 237): SceneNode members (id; boundsA is copied from the body object by SetBounds, box x1.1)
     BYTE unk4[4];
     int unk8;                          // 0x08: zeroed by the ctor
     BYTE unkc[0xa0 - 0x0c];
     CarBounds bounds;                  // 0xa0: copied from the body object by SetBounds (box x1.1)
     BYTE unkd0[0x124 - 0xd0];
+#endif
     Sprite* texture;                   // 0x124: set by the viewport (base setter 0x4b2b30)
     DynamicMesh* mesh;                 // 0x128: 4 vertices and 6 indices per drop
     int dropCount;                     // 0x12c

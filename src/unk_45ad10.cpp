@@ -1191,50 +1191,52 @@ void Car::UpdateSteering(float dt)
         a1 = l1 * v->lockRight;
     }
 
+    // 2026-12-15 (iteration 237): local.m[0..2] / [4..6] / [8..10] are the wheel's axle / up / forward rows of SceneNode::local (were the arrays;
+    // the Wheel::Axle() / Up() / Forward() accessors move stores here: 194 bytes)
     Wheel* w = &v->wheel[0];
     float cosA = cosf(a0);
     float sinA = sinf(a0);
-    w->forward[0] = sinA;
-    w->forward[1] = 0;
-    w->forward[2] = cosA;
+    w->local.m[8] = sinA;
+    w->local.m[9] = 0;
+    w->local.m[10] = cosA;
     float sinToe = sinf(x);
-    w->up[1] = cosf(x);
-    w->up[0] = sinToe * cosA;
-    w->up[2] = -(sinToe * sinA);
-    X87Cross(w->axle, w->up, w->forward);
+    w->local.m[5] = cosf(x);
+    w->local.m[4] = sinToe * cosA;
+    w->local.m[6] = -(sinToe * sinA);
+    X87Cross(&w->local.m[0], &w->local.m[4], &w->local.m[8]);
 
     w = &v->wheel[1];
     cosA = cosf(a1);
     sinA = sinf(a1);
-    w->forward[0] = sinA;
-    w->forward[1] = 0;
-    w->forward[2] = cosA;
+    w->local.m[8] = sinA;
+    w->local.m[9] = 0;
+    w->local.m[10] = cosA;
     sinToe = sinf(-y);
-    w->up[1] = cosf(-y);
-    w->up[0] = sinToe * cosA;
-    w->up[2] = -(sinToe * sinA);
-    X87Cross(w->axle, w->up, w->forward);
+    w->local.m[5] = cosf(-y);
+    w->local.m[4] = sinToe * cosA;
+    w->local.m[6] = -(sinToe * sinA);
+    X87Cross(&w->local.m[0], &w->local.m[4], &w->local.m[8]);
 
     if (v->solidRearAxle) {
-        float* row2a = v->wheel[2].axle;
-        float* row3a = v->wheel[3].axle;
-        float ang = atanf((v->wheel[2].position[1] - v->wheel[3].position[1]) /
-                                (v->wheel[2].position[0] - v->wheel[3].position[0]));
+        float* row2a = &v->wheel[2].local.m[0];
+        float* row3a = &v->wheel[3].local.m[0];
+        float ang = atanf((v->wheel[2].position.y - v->wheel[3].position.y) /
+                                (v->wheel[2].position.x - v->wheel[3].position.x));
         float p = ang - v->rearCamberAngle;
         row2a[0] = cosf(p);
-        v->wheel[2].axle[1] = sinf(p);
+        v->wheel[2].local.m[1] = sinf(p);
         float q = ang + v->rearCamberAngle;
         row3a[0] = cosf(q);
-        v->wheel[3].axle[1] = sinf(q);
+        v->wheel[3].local.m[1] = sinf(q);
         W3_Vec tmp;
-        W3_Vec* r = CrossProduct(&tmp, *(W3_Vec*)v->wheel[2].forward, *(W3_Vec*)row2a);
-        v->wheel[2].up[0] = r->x;
-        v->wheel[2].up[1] = r->y;
-        v->wheel[2].up[2] = r->z;
-        r = CrossProduct(&tmp, *(W3_Vec*)v->wheel[3].forward, *(W3_Vec*)row3a);
-        v->wheel[3].up[0] = r->x;
-        v->wheel[3].up[1] = r->y;
-        v->wheel[3].up[2] = r->z;
+        W3_Vec* r = CrossProduct(&tmp, *(W3_Vec*)&v->wheel[2].local.m[8], *(W3_Vec*)row2a);
+        v->wheel[2].local.m[4] = r->x;
+        v->wheel[2].local.m[5] = r->y;
+        v->wheel[2].local.m[6] = r->z;
+        r = CrossProduct(&tmp, *(W3_Vec*)&v->wheel[3].local.m[8], *(W3_Vec*)row3a);
+        v->wheel[3].local.m[4] = r->x;
+        v->wheel[3].local.m[5] = r->y;
+        v->wheel[3].local.m[6] = r->z;
     } else {
         sp1 = v->spring[2].compress;
         tb = v->rearCamberAngle;
@@ -1246,21 +1248,21 @@ void Car::UpdateSteering(float dt)
         if (sp1 < dt) tb = (dt - sp1) * v->rearInvStatic[v->setup[2]] * v->rearCamberTravelUp + tb;
         else tb = (sp1 - dt) * v->rearInvTravel[v->setup[2]] * v->rearCamberTravelDown + tb;
         Wheel* w3 = &v->wheel[3];
-        w3->forward[0] = 0;
-        w3->forward[1] = 0;
-        w3->forward[2] = 1.0f;
-        w3->up[2] = 0;
-        w3->up[1] = cosf(x2);
-        w3->up[0] = sinf(x2);
-        X87Cross(w3->axle, w3->up, w3->forward);
+        w3->local.m[8] = 0;
+        w3->local.m[9] = 0;
+        w3->local.m[10] = 1.0f;
+        w3->local.m[6] = 0;
+        w3->local.m[5] = cosf(x2);
+        w3->local.m[4] = sinf(x2);
+        X87Cross(&w3->local.m[0], &w3->local.m[4], &w3->local.m[8]);
         Wheel* w2 = &v->wheel[2];
-        w2->up[1] = cosf(-tb);
-        w2->forward[1] = 0;
-        w2->forward[2] = 1.0f;
-        w2->up[2] = 0;
-        w2->forward[0] = 0;
-        w2->up[0] = sinf(-tb);
-        X87Cross(w2->axle, w2->up, w2->forward);
+        w2->local.m[5] = cosf(-tb);
+        w2->local.m[9] = 0;
+        w2->local.m[10] = 1.0f;
+        w2->local.m[6] = 0;
+        w2->local.m[8] = 0;
+        w2->local.m[4] = sinf(-tb);
+        X87Cross(&w2->local.m[0], &w2->local.m[4], &w2->local.m[8]);
     }
 }
 
@@ -1725,7 +1727,7 @@ void Car::ApplySuspensionForces()
             if (*(unsigned int*)&f & 0x80000000) {
                 f = 0.0f;
             }
-            const float* point = w->up; // stored before dead's EH state
+            const float* point = w->Up(); // stored before dead's EH state (2026-12-15, iteration 237: row 1 of SceneNode::local, was w->up)
             Vec3 dead;
             {
                 const float* matrix = body->rotation;

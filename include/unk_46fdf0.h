@@ -333,7 +333,12 @@ extern Vec3 g_lightDir;                // 0x5095a0
 extern Vec3 g_origin;                  // 0x5095b0
 extern ProjVertex g_proj[0x4000];      // 0x5096f8
 
+// 2026-12-15 (iteration 237): the base is SceneNode (EffectBase was its stand-in): unk8 is SceneNode::id, flags 0x0c is SceneNode::flags,
+// flagsCC 0xcc is boundsA.flags. Old line:
+#if 0
 class ParallelShadow : public EffectBase {
+#endif
+class ParallelShadow : public SceneNode {
 public:
     ParallelShadow();                  // 0x4703c0
     virtual ~ParallelShadow();         // 0x470560 (scalar deleting dtor 0x470540)
@@ -358,12 +363,14 @@ public:
     void SetLightMatrix(const float* m);          // 0x472c20
     void SetCaster(ModelObject* caster, int index); // 0x472c40
 
+#if 0 // 2026-12-15 (iteration 237): SceneNode members (id, flags, boundsA.flags)
     BYTE unk4[4];                      // 0x04
     int unk8;                          // 0x08: 1
     BYTE flags;                        // 0x0c: bit 0 set by the constructor and Update
     BYTE unkd[0xcc - 0xd];
     BYTE flagsCC;                      // 0xcc: engine base flags (low two bits cleared by the constructor)
     BYTE unkcd[0x124 - 0xcd];
+#endif
     ModelObject* casters[4];           // 0x124
     Sprite spriteA;                    // 0x134: the shadow texture ("ParallelShadow") as a material
     ShadowSurface* surface;            // 0x208: locked system texture (software back end)

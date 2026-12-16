@@ -70,8 +70,20 @@ class SOwner40A7B0 { public: ~SOwner40A7B0(); BYTE pad[0x50]; int handle; };   /
 class SOwnedSet { public: ~SOwnedSet(); };         // 0x401c30
 // SSky (dtor 0x475a10) was the stand-in for Sky; Stage::sky is a Sky* since iteration 193.
 // SAiPath (dtor 0x49f9e0) was the stand-in for AiPath; Stage::aiPath is an AiPath* since iteration 193.
+// 2026-12-15 (iteration 237): StSoundSrc is SoundSource (0x70 bytes, dtor 0x49b6e0; Stage::ambientTrack) and StSound88 is AmbientSound (moved here
+// from include/unk_414fe0.h; its word at 0x70 is the event's loaded sample, the one ~Stage releases). Old lines:
+#if 0
 struct StSoundSrc { Sample* sample; BYTE b[0x6c]; ~StSoundSrc(); };            // 0x70 bytes, dtor 0x49b6e0
 struct StSound88 { BYTE b[0x70]; Sample* sample; BYTE c[0x14]; ~StSound88(); }; // 0x88 bytes, dtor 0x40f380
+#endif
+// One ambient sound event of the stage (0x88 bytes, dtor 0x40f380): a SoundSource plus its sample and random timing.
+struct AmbientSound : public SoundSource {
+    Sample* eventSample;               // 0x70: loaded by StageSoundLoader::LoadSounds, released by ~Stage
+    int timer;                         // 0x74
+    float minTime, maxTime;            // 0x78, 0x7c
+    float minVol, maxVol;              // 0x80, 0x84
+};
+struct PlaceObj;
 // 2026-12-15 (iteration 234): StSign2c is the .npf speech record NpfRec (moved here from src/unk_416240.cpp; Stage::LoadSoundFiles fills it). Old line:
 #if 0
 struct StSign2c { BYTE b[0x2c]; ~StSign2c(); };                                 // 0x2c bytes, dtor 0x40b480
@@ -89,7 +101,44 @@ struct NpfRec {            // 0x2c bytes: 4 speech ids, two Vector3 at 0x14 and 
 struct StVec3 { float x, y, z; ~StVec3() {} };
 struct StVec2 { StVec2() {} ~StVec2() {} float x, y; };
 struct StE10 { StE10() {} ~StE10() {} BYTE b[0x10]; };
+// 2026-12-15 (iteration 237): StE48 is the split / checkpoint gate record PlaceRec (moved here from src/unk_414fe0.cpp, where Stage::AddSplit
+// 0x4150b0 fills it; Stage::LoadReset 0x414b20 reads the checkpoint array of the same records). Old line:
+#if 0
 struct StE48 { StE48() {} ~StE48() {} BYTE b[0x48]; };
+#endif
+struct PlaceVec {
+    float x, y, z;
+    void operator-=(const PlaceVec& v)
+    {
+        x -= v.x;
+        y -= v.y;
+        z -= v.z;
+    }
+    void operator*=(float k)
+    {
+        x = k * x;
+        y = k * y;
+        z = k * z;
+    }
+    float Length() const
+    {
+        float c = z, b = y, a = x;
+        return (float)sqrt(a * a + b * b + c * c);
+    }
+};
+
+// One 0x48-byte placed record: a segment from start to end, its frame and radius (empty ctor / dtor: the Stage's EH states).
+struct PlaceRec {
+    PlaceRec() {}
+    ~PlaceRec() {}
+    PlaceVec start;                    // 0x00
+    PlaceVec end;                      // 0x0c
+    PlaceVec pos;                      // 0x18
+    PlaceVec side;                     // 0x24
+    PlaceVec dir;                      // 0x30
+    float length;                      // 0x3c
+    float radius, radius2;             // 0x40, 0x44
+};
 struct StStart { StStart() {} ~StStart() {} float position[3]; };
 // Records with a virtual destructor: the inlined vector destructor calls their scalar deleting dtor (0x4147a0) directly.
 struct StRecord24 { void Destroy(int flag); BYTE b[0x24]; };
@@ -278,6 +327,13 @@ public:
     void LoadReset();                      // 0x414b20: data/reset<N>.bin into the checkpoint records (StageResetLoader view retired)
     void LoadSoundFiles();                 // 0x416260: stage<N>.npf speech records and stage<N>.spf positional sounds (StageSoundLoader view retired)
     void InitEnvironment(const class FlareString& dir); // 0x4137c0: flares / sky, weather effect, skid sprite, car environment map (SceneSetup view retired)
+    // 2026-12-15 (iteration 237): the StageSounds view (include/unk_414fe0.h) is retired: these were its methods (src/unk_414fe0.cpp), `this` is the Stage.
+    void AddStart(PlaceObj* o);            // 0x414fe0: a "start" object's position into starts[digit]
+    void AddSplit(PlaceObj* o);            // 0x4150b0: a "split" object's gate into splits[number]
+    SampleHolder* GetRollSound(int i);     // 0x4161c0: samples1608[i] (i in 0..15) or null
+    SampleHolder* GetGroundSound(int i);   // 0x4161e0: samples18c8[i]
+    SampleHolder* GetSlideSound(int i);    // 0x416200: samples1b88[i]
+    SampleHolder* GetBrakeSound(int i);    // 0x416220: samples1e48[i]
 
     int trackNumber;                               // 0x000: track number
     int stageCount;                         // 0x004: stage number
@@ -356,8 +412,12 @@ public:
     TrackPointVec trackPoints;              // 0x9f0
     int unka00;                             // 0xa00
     int checkpointCount;                             // 0xa04
+#if 0 // 2026-12-15 (iteration 237): the records are PlaceRec (Stage::AddSplit fills e48, Stage::LoadReset allocates arra08)
     StE48* arra08;                          // 0xa08
     StE48 e48[32];                          // 0xa0c
+#endif
+    PlaceRec* arra08;                       // 0xa08: checkpoint gates of data/reset<N>.bin
+    PlaceRec splits[32];                    // 0xa0c: split gates, indexed by the number in the "splitNN" name
     int sectionCount;                            // 0x130c: splits per section
     StStart starts[7];                      // 0x1310
     int loadingLabel;                            // 0x1364: loading label
@@ -394,9 +454,14 @@ public:
     int saveHead;                           // 0x13f0: saved first (4 bytes) (was query13c8.unk28)
     int saveHead2;                          // 0x13f4
     int saveBlock[0x80];                    // 0x13f8: saved second (0x200 bytes)
+#if 0 // 2026-12-15 (iteration 237): the stage's looping background sound and its ambient events (StageSounds view retired)
     StSoundSrc* sound15f8;                  // 0x15f8
     StSound88* sounds15fc;                  // 0x15fc
     int soundCount1600;                     // 0x1600
+#endif
+    SoundSource* ambientTrack;              // 0x15f8: the stage's looping background sound
+    AmbientSound* ambient;                  // 0x15fc: array of ambientCount events
+    int ambientCount;                       // 0x1600
     int unk1604;                            // 0x1604
     SampleHolder samples1608[16];               // 0x1608
     SampleHolder samples18c8[16];               // 0x18c8

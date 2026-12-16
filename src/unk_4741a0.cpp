@@ -79,7 +79,7 @@ SkidMarks::SkidMarks()
     width = 0.2f;
     lastLength = 0;
     id = 0;
-    unk8 = 0;
+    SceneNode::id = 0; // 2026-12-15 (iteration 237): was unk8 (SkidMarks::id at 0x140 hides the base's)
 // 2026-12-15 (iteration 197): the per-vertex stores through `mark` as typed seg[i].v[j] members (position/normal/color/u/v/u2/v2)
 // built 660 bytes against 696 (original) with the same store order, so the raw walk stays; cur = seg - 1 replaced this+0x90 (exact).
     BYTE* mark = (BYTE*)seg + 0x1c;
@@ -105,10 +105,10 @@ SkidMarks::SkidMarks()
         *(float*)(mark + 0x9c) = *(float*)(mark + 0xa0) = 1.0f;
         *(float*)(mark + 0xa4) = *(float*)(mark + 0xa8) = 0;
     }
-    flags &= 0xfc;
+    boundsA.flags &= 0xfc; // 2026-12-15 (iteration 237): was flags (0xcc)
     SetFlag04(1);
     {
-        SkStr* st = (SkStr*)nameStorage;
+        SkStr* st = (SkStr*)&name; // 2026-12-15 (iteration 237): SceneNode::name through the SkStr stand-in (was nameStorage)
         const char* s = "SkidMark";
         unsigned int n = strlen(s);
         if (n > 0xfffffffd)

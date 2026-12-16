@@ -21,16 +21,23 @@
 #include "float_to_int.h"
 static const float kHitScale = 1.0f / 30.0f;
 extern int DAT_0050145c;               // damage enabled (0 in modes without damage)
+// 2026-12-15 (iteration 237): DentMesh is MeshModel (Dent = MeshModel::Push 0x4b9830, the same arguments) reached as the MeshNode of
+// MeshList::At 0x4a6800 (DentMeshList); the owners' mesh lists are MeshList. Old text:
+#if 0
 struct DentMesh {
     void Dent(const float* point, float x, float y, float z); // 0x4b9830: x/y/z = the impulse (passed as a Vec3 by value)
 };
 struct DentMeshList {
     DentMesh* At(int index);           // 0x4a6800
 };
+#endif
 // A scene object with a mesh list at +0x124 (the body, the hood and trunk parts).
 struct DentOwner {
     BYTE unk0[0x124];
+#if 0 // 2026-12-15 (iteration 237): MeshList
     DentMeshList meshes;               // 0x124
+#endif
+    MeshList meshes;                   // 0x124
 };
 // The Car body (Car+0x24).
 struct HitBody {
@@ -43,8 +50,11 @@ struct HitBody {
     float f0b4;                        // 0xb4
     float centre[3];                   // 0xb8
     BYTE unkc4[0x124 - 0xc4];
+#if 0 // 2026-12-15 (iteration 237): MeshList
     DentMeshList meshes;               // 0x124
-    DentMesh* Mesh(int i) { return meshes.At(i); }
+#endif
+    MeshList meshes;                   // 0x124
+    MeshNode* Mesh(int i) { return meshes.At(i); } // 2026-12-15 (iteration 237): was DentMesh*
 };
 // The hood and trunk crash models (Car+0x1f68 / 0x1f6c).
 struct HitPart {
@@ -52,8 +62,11 @@ struct HitPart {
     float pos[3];                      // 0x14
     float matrix[16];                  // 0x20
     BYTE unk60[0x124 - 0x60];
+#if 0 // 2026-12-15 (iteration 237): MeshList
     DentMeshList meshes;               // 0x124
-    DentMesh* Mesh(int i) { return meshes.At(i); }
+#endif
+    MeshList meshes;                   // 0x124
+    MeshNode* Mesh(int i) { return meshes.At(i); } // 2026-12-15 (iteration 237): was DentMesh*
 };
 struct HitPlayer {
     BYTE unk0[0x30];
@@ -401,13 +414,13 @@ void Car::ProcessContacts()
     }
 
     // dents in the body mesh
-    DentMesh* mesh = v->body->Mesh(0);
+    MeshNode* mesh = v->body->Mesh(0); // 2026-12-15 (iteration 237): MeshModel::Push (was DentMesh* / Dent)
     for (i2 = 0; i2 < v->count; i2++) {
         HitRec* r = &v->rec[i2];
         float fx = r->f1c;
         float fy = r->f20;
         float fz = r->f24;
-        mesh->Dent(&r->pos.x, fx, fy, fz);
+        mesh->Push(&r->pos.x, fx, fy, fz);
         v->zone74c += fx * 0.005f;
         if ((rand() & 0xff) < 0x40) {
             v->zone758 += fx * 0.01f;
@@ -428,7 +441,7 @@ void Car::ProcessContacts()
     HitPart* part = v->trunk;
     if (part) {
         PartMatrix inv2;
-        DentMesh* pm = part->Mesh(0);
+        MeshNode* pm = part->Mesh(0); // 2026-12-15 (iteration 237): was DentMesh*
         inv2 = *(PartMatrix*)part->matrix;
         *(int*)&inv2.m[12] = *(int*)&part->pos[0];
         *(int*)&inv2.m[13] = *(int*)&part->pos[1];
@@ -443,13 +456,13 @@ void Car::ProcessContacts()
             float fx = r->f1c;
             float fy = r->f20;
             float fz = r->f24;
-            pm->Dent((float*)&local, fx, fy, fz);
+            pm->Push((float*)&local, fx, fy, fz);
         }
     }
     part = v->hood;
     if (part) {
         PartMatrix inv2;
-        DentMesh* pm = part->Mesh(0);
+        MeshNode* pm = part->Mesh(0); // 2026-12-15 (iteration 237): was DentMesh*
         inv2 = *(PartMatrix*)part->matrix;
         *(int*)&inv2.m[12] = *(int*)&part->pos[0];
         *(int*)&inv2.m[13] = *(int*)&part->pos[1];
@@ -464,7 +477,7 @@ void Car::ProcessContacts()
             float fx = r->f1c;
             float fy = r->f20;
             float fz = r->f24;
-            pm->Dent((float*)&local, fx, fy, fz);
+            pm->Push((float*)&local, fx, fy, fz);
         }
     }
 

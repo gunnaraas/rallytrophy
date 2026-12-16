@@ -82,18 +82,26 @@ struct StVirt {                        // scene object: slot 0 dtor, slot 7 prep
     virtual void s5(); virtual void s6();
     virtual void Prepare(int x);       // slot 7 (+0x1c), called with 1
 };
+#if 0 // 2026-12-15 (iteration 237): MeshList::At (the Stage constructor reads the ModelObject's list)
 struct StMeshList { void* At(int i); };           // 0x4a6800
+#endif
 struct StSceneObj { void Place(float* m); };      // 0x4a7b80
+#if 0 // 2026-12-15 (iteration 237): unused view of ModelObject::RebuildTriangleCache 0x4a6d30 (no caller in the Stage TUs); also settles LoadConfig 0x411600 (symbol residue)
 struct StSceneObj2 { void Refresh(); };           // 0x4a6d30
+#endif
+#if 0 // 2026-12-15 (iteration 237): SceneNode::Detach (the Stage constructor calls it on the node)
 struct StShow { void Show(); };                   // 0x4b2b90
+#endif
 struct StStageRaw {                    // Stage methods of other modules
     void LoadConfig(const char* path); // 0x411600
     // 2026-12-15 (iteration 220): Cell and ScanEffects are Stage members now (include/stage.h); old lines:
 #if 0
     void* Cell(float* pos);            // 0x411080
 #endif
+#if 0 // 2026-12-15 (iteration 237): Stage::AddSplit / Stage::AddStart (include/stage.h)
     void AddSplit(void* p);            // 0x4150b0
     void AddStart(void* p);            // 0x414fe0
+#endif
 #if 0 // 2026-12-15 (iteration 234): Stage::LoadReset 0x414b20 (include/stage.h)
     void F414b20();
 #endif
