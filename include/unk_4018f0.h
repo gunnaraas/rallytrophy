@@ -21,6 +21,9 @@ public:
 };
 #endif
 
+// 2026-12-16 (iteration 247): RecList was a view of RecPool (include/unk_401000.h: Stop 0x4013b0, Reset 0x401880, Alloc 0x4018d0 are RecPool's;
+// Append 0x4018f0 is RecPool::Insert; Save / WriteTo / Load / ReadFrom moved there; RecNode is RecSlot, extra is lastTime). Old text:
+#if 0
 struct RecNode { BYTE b[0x5c]; RecNode* next; };
 
 // Replay record list (embedded in the Car; the existing ReplayRecorder in unk_4654f0.h has the same methods).
@@ -48,6 +51,8 @@ public:
     int extra;                         // 0x24
     BYTE unk28[4];
 };
+#endif
+#include "unk_401000.h"
 
 // 2026-12-15 (iteration 239): MeshPoint / MeshElem / MeshSet moved to include/mesh_set.h (the comment lines with them).
 #include "mesh_set.h"

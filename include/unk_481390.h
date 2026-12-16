@@ -1731,6 +1731,7 @@ public:
     BYTE unk04[0x124 - 4];
     ViewArray views;                   // 0x124
     BYTE unk138[0x174 - 0x138];
+#if 0 // 2026-12-16 (iteration 247): the fog range / density and the light colour are floats (Stage::scene fog, ambientColor; include/unk_40c830.h)
     int unk174;                        // 0x174 .. 0x180: stage +0x1a8..+0x1b4
     int unk178;
     int unk17c;
@@ -1739,6 +1740,15 @@ public:
     int unk188;                        // 0x188 .. 0x190: stage +0x1c4..+0x1cc
     int unk18c;
     int unk190;
+#endif
+    int unk174;                        // 0x174 .. 0x180: stage +0x1a8..+0x1b4
+    float unk178;                      // 0x178: fog near (Stage::scene.fog)
+    float unk17c;                      // 0x17c: fog far
+    float unk180;                      // 0x180: fog density
+    int unk184;                        // 0x184: stage +0x1a4 when DAT_00501434
+    float unk188;                      // 0x188 .. 0x190: stage +0x1c4..+0x1cc (Stage::scene.ambientColor)
+    float unk18c;
+    float unk190;
 };
 extern DrawContext* DAT_00581de4;
 

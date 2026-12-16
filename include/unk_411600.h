@@ -100,7 +100,16 @@ public:
     // LoadConfig does not read them), +3 declarations: OverlayImage left include/unk_481390.h and rallytrophy.h's LoadingScreen declares SetBlend
     // (net -11 here) and flipped LoadConfig 0x411600; k-probes then: exact at +3, off at +1, +2, +4.
     class Texture* lakeTex;            // 0x904: the first lake frame
+#if 0 // 2026-12-16 (iteration 247): two real Stage words typed (see the fakematch line below)
     char pad908[0x23c8 - 0x908];
+#endif
+    // fakematch: 2026-12-16 (iteration 247): two more real Stage members typed (include/stage.h: carEnvTex 0x9e4, trackRecording 0x9e8;
+    // LoadConfig does not read them), +3 declarations: StageScene's pad0 became flareAlphaScale / fogMode (include/unk_40c830.h, +1) and
+    // flipped LoadConfig 0x411600; k-probes then: exact at +2, +3, +4, off at +1, +5, +6, +7.
+    char pad908[0x9e4 - 0x908];
+    class Texture* carEnvTex;          // 0x9e4: CarBodyEnv<stage>.tga
+    int trackRecording;                // 0x9e8: Stage::CollectVisible adds a track point each frame while set
+    char pad9ec[0x23c8 - 0x9ec];
     std::string sounds[15]; // 0x23c8: R0-R4, T0-T9 Sound
 #if 0 // 2026-12-15 (iteration 241): the last two words are the Stage's point sounds (see the fakematch line below)
     char pad24b8[0x20];

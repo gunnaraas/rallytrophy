@@ -11,6 +11,7 @@ class File;
 // FUN_00485f60 is RaceMode::AddPlayer, FUN_0048f600 is ReplayRace::Load); this copy was a C2011 redefinition there. src/unk_403230.cpp
 // includes unk_481390.h; src/unk_403c90.cpp keeps these lines as its TU-local view until its CarBody (= Car), ReplayCar (= Player) and
 // Stage views go. Old text:
+// 2026-12-16 (iteration 247): src/unk_403c90.cpp's copy is retired too (that TU includes stage.h / unk_481390.h; ReplayCar is Player, CarBody is Car).
 #if 0
 class NetRace {                               // see include/unk_481390.h
 public:

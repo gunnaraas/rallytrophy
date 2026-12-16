@@ -1,6 +1,7 @@
 // Race session (in-race game loop object, 0x491fb0-0x4952af): the small
 // functions. Types are in include/unk_481390.h.
 #include "nullstr.h"
+#include "stage.h"               // 2026-12-16 (iteration 247): the one Stage (was the compact view of unk_481390.h)
 #include <string>
 #include "unk_45e480.h"
 #include "unk_481390.h"
@@ -545,6 +546,8 @@ int RaceSession::FUN_00493650(int demo)
             Stage* stage = m_stage;
             DAT_00581de4 = ctx;
             stage->CollectVisible(v, ctx);
+            // 2026-12-16 (iteration 247): the light and fog settings are the full Stage's scene members; old lines:
+#if 0
             ctx->unk188 = stage->unk1c4;
             ctx->unk190 = stage->unk1cc;
             ctx->unk18c = stage->unk1c8;
@@ -553,6 +556,15 @@ int RaceSession::FUN_00493650(int demo)
             ctx->unk178 = stage->unk1ac;
             ctx->unk180 = stage->unk1b4;
             ctx->unk184 = DAT_00501434 ? stage->unk1a4 : 0;
+#endif
+            ctx->unk188 = stage->scene.ambientColor.x;
+            ctx->unk190 = stage->scene.ambientColor.z;
+            ctx->unk18c = stage->scene.ambientColor.y;
+            ctx->unk174 = stage->scene.fogColor.v;
+            ctx->unk17c = stage->scene.fog.y;
+            ctx->unk178 = stage->scene.fog.x;
+            ctx->unk180 = stage->scene.fog.z;
+            ctx->unk184 = DAT_00501434 ? stage->scene.fogMode : 0;
             ctx->views.Add(v);
             RaceMode* mode = m_mode;
             mode->DrawSetup((int)ctx, v);   // 2026-12-15 (iteration 236): was `(ViewPoint*)v` (the ViewManager is a Camera)
@@ -983,14 +995,17 @@ int RaceSession::FUN_00493650(int demo)
                         int speechId;
                         int splitTime = local->splitTimes[10];
                         phase = 1;
+#if 0 // 2026-12-16 (iteration 247): the full Stage's thresholds member is vec24d8
                         float* limits = m_stage->unk24d8;
+#endif
+                        StVec3* limits = &m_stage->vec24d8;
                         if ((rand() & 0xff) < 0x5c) {
                             speechId = 0x21;
                         } else {
-                            if (splitTime < FloatToInt(limits[0] * 1000.0f)) {
+                            if (splitTime < FloatToInt(limits->x * 1000.0f)) {
                                 speechId = rand() % 3 + 0x2c;
                             } else {
-                                if (splitTime < FloatToInt(limits[1] * 1000.0f)) {
+                                if (splitTime < FloatToInt(limits->y * 1000.0f)) {
                                     speechId = rand() % 6 + 0x26;
                                 } else {
                                     speechId = rand() % 4 + 0x22;
@@ -1277,10 +1292,16 @@ int RaceSession::RunAttract(RaceMode* mode)
     mode->CreateStage((int)label, DAT_00501458);
     Stage* stage = mode->m_stage;
     m_stage = stage;
+#if 0 // 2026-12-16 (iteration 247): the full Stage
     FUN_004701b0(&stage->unk1c4);
+#endif
+    FUN_004701b0(&stage->scene.ambientColor);
     {
     TextureCacheState** tasks = (TextureCacheState**)block;
+#if 0 // 2026-12-16 (iteration 247): Stage::texCache (the full Stage)
     tasks[0] = (TextureCacheState*)((char*)stage + 0xd4);
+#endif
+    tasks[0] = &stage->texCache;
     tasks[1] = &DAT_0056b0c8->textures1;
     tasks[2] = &DAT_0056b0c8->textures2;
     int total = 0;
@@ -1417,11 +1438,17 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     Stage* stage = mode->m_stage;
     m_stage = stage;
     DEBUG_LOG("setup shadows");
+#if 0 // 2026-12-16 (iteration 247): the full Stage
     FUN_004701b0(&stage->unk1c4);
+#endif
+    FUN_004701b0(&stage->scene.ambientColor);
     DEBUG_LOG("upload textures");
     {
     TextureCacheState* tasks[8]; // fakematch: only 3 used; the original's shared tasks/name slot is 32 bytes
+#if 0 // 2026-12-16 (iteration 247): Stage::texCache (the full Stage)
     tasks[0] = (TextureCacheState*)((char*)stage + 0xd4);
+#endif
+    tasks[0] = &stage->texCache;
     tasks[1] = &DAT_0056b0c8->textures1;
     tasks[2] = &DAT_0056b0c8->textures2;
     int total = 0;

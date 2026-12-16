@@ -742,6 +742,13 @@ struct Batch2Vertex {
 // to one pointer (447). Not the tie mechanism: 0..60 file-scope and 1..13 block-scope typedefs, renaming file/ntris/i, the record size,
 // TmpN size, Read sizes, Small-before-Big order: no register change. Without c no gain from: Opaque()/SetColor helpers taking
 // rec.color, `0xff000000 |`, casts, an `alpha` variable, a UV pair copy, a vertex reference/pointer, a LoadVertex(d, s) helper.
+// 2026-12-16 (iteration 247, ~30 compiles, no change kept; baseline insdiff --norm 80 lines, named colour 42 = the file/ntris ebx/ebp swap only):
+// the original's allocation after the colour store is eax, ecx, edx, eax (u, v, u2, v2); ours is ecx, edx, eax, ecx (the or temp advances the
+// rotation, a named local does not). No effect without a named colour: `color = rec.color; color |= 0xff000000;` (84, worse), comma expressions
+// joining the colour and u stores, a block around the u store, `const DWORD& col = rec.color`, `DWORD& dst = v[i].color`, a `const EffectVertex& r = rec`
+// view for every record read. With a named colour (all give the swap only, 42): `const DWORD c`, `c = rec.color; c |= ...`, `v[i].color = c = ...`,
+// declaration order of rec / tri / i / p (4 orders, p hoisted), a `const int ntr = ntris` copy, `ntris > i`, Read(&rec, 0x2c); `c = rec.color;
+// v[i].color = c | 0xff000000` and `(c = rec.color) | ...` drop the named effect (80). Untried: the colour field as a 4-byte struct (needs a header type).
 void ModelFile::ReadBatch(File* file, SceneEntry* out)
 {
     int mat = ReadModelInt(file);

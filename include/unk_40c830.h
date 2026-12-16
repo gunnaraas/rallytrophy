@@ -94,7 +94,10 @@ public:
 // 2026-12-15 (iteration 219, EH findings C): StageScene is the object at Stage + 0x1a0 (0x1a0 bytes) whose inlined destructor ends Stage::~Stage (states 42-52);
 // its unwind map (tools/ehcheck.py; ehmap.py 0x40eb80 / 0x40ebc0) destroys empty-destructor members at 0x08, 0x0c, 0x18, 0x24, 0x30, 0x3c, 0x48, 0x50, 0x58, 0x68
 // and the std::string at 0x7c. Their sizes follow from the gaps (4, 12 x 5, 8, 8, 16, 20 bytes); the loaders' views of the same bytes are StSceneState (unk_40c790.cpp).
+#if 0 // 2026-12-16 (iteration 247): the 4-byte member at 0x08 is the fog colour (StageConfigLoader::fogB/G/R/A, include/unk_411600.h), copied as a word to the draw context
 struct SceneDt4 { float v; ~SceneDt4() {} };
+#endif
+struct SceneDt4 { int v; ~SceneDt4() {} };   // 2026-12-16 (iteration 247): v = the packed fog colour bytes (B, G, R, 0)
 struct SceneDt12 { float x, y, z; ~SceneDt12() {} };
 struct SceneDt8 { float x, y; ~SceneDt8() {} };
 struct SceneDt16 { BYTE b[0x10]; ~SceneDt16() {} };
@@ -102,9 +105,18 @@ struct SceneDt20 { BYTE b[0x14]; ~SceneDt20() {} };
 class StageScene {
 public:
     ~StageScene() {}                       // inlined into Stage::~Stage; the out-of-line copy is 0x40eb80 (StageSceneOut, unk_40c790.cpp)
+#if 0 // 2026-12-16 (iteration 247): named after StageConfigLoader's ini keys (include/unk_411600.h: Stage + 0x1a0..0x1d0); RaceSession::FUN_00493650 copies them to the draw context
     BYTE pad0[8];
     SceneDt4 m08;                          // 0x08
     SceneDt12 m0c, m18, m24, m30, m3c;     // 0x0c .. 0x44
+#endif
+    float flareAlphaScale;                 // 0x00 (Stage + 0x1a0)
+    int fogMode;                           // 0x04 (Stage + 0x1a4): copied to the draw context when DAT_00501434
+    SceneDt4 fogColor;                     // 0x08 (Stage + 0x1a8)
+    SceneDt12 fog;                         // 0x0c (Stage + 0x1ac): fog range (near, far) and density
+    SceneDt12 skidMarkColor;               // 0x18 (Stage + 0x1b8)
+    SceneDt12 ambientColor;                // 0x24 (Stage + 0x1c4): the light colour of the shadow tables (BuildColourLuts 0x4701b0)
+    SceneDt12 m30, m3c;                    // 0x30 .. 0x44
     SceneDt8 m48, m50;                     // 0x48, 0x50
     SceneDt16 m58;                         // 0x58
     SceneDt20 m68;                         // 0x68

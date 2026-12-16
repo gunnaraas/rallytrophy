@@ -20,6 +20,11 @@ public:
     void Reset();                      // 0x401880
     RecSlot* Alloc();                  // 0x4018d0
     void Insert(RecSlot* s);           // 0x4018f0
+    // 2026-12-16 (iteration 247): the file methods of the former RecList view (include/unk_4018f0.h; same object, Car+0x1bed0) are RecPool's.
+    BOOL Save(const char* name);       // 0x401920
+    BOOL WriteTo(class File* f);       // 0x4019e0
+    BOOL Load(const char* name);       // 0x401a40
+    BOOL ReadFrom(class File* f);      // 0x401b00
     std::vector<RecSlot*> blocks;      // 0x00 (allocator byte), 0x04..0x0c
     RecSlot* head;                     // 0x10
     RecSlot* tail;                     // 0x14

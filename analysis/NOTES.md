@@ -6391,3 +6391,57 @@ Note for the counter: attempts per note are better counted by "compiles" than da
   texCache not done (unk_491fb0.cpp sees the compact Stage). The w1 agent's final full run was stitched (one TU recompiled after a
   typedef rename); the merge's full run below is the authority. ApplyDetailSettings: caps is a plain DWORD everywhere — the kept
   `and 0xff` is not a header type; ProjectMeshes: the shared-zero register only appears when the zero is the loop's own i.
+
+## Iteration 247 (unk_491fb0 Stage, unk_403c90 views) (2026-12-16)
+
+- **unk_491fb0.cpp sees the one Stage (landed).** The TU includes stage.h first (STAGE_FULL_LAYOUT); both `(TextureCacheState*)((char*)stage
+  + 0xd4)` lines are `&stage->texCache`, `FUN_004701b0(&stage->unk1c4)` is `&stage->scene.ambientColor`, the speech thresholds are
+  `StVec3* limits = &m_stage->vec24d8` (limits->x / ->y), and RaceSession::FUN_00493650's draw-context copies read Stage::scene members.
+  StageScene (include/unk_40c830.h) is named after StageConfigLoader's ini keys at the same Stage offsets: pad0[8] -> flareAlphaScale 0x1a0 +
+  fogMode 0x1a4, m08 -> fogColor (SceneDt4's member is the packed colour int, was float), m0c -> fog (near, far, density), m18 ->
+  skidMarkColor, m24 -> ambientColor (old lines in `#if 0`). The compact DrawContext of unk_481390.h types 0x178..0x180 / 0x188..0x190 as
+  float (copies, still integer moves: byte-identical, as iteration 153 measured). All 13 functions identical (FUN_00493650 5688 / 3496).
+  The compact Stage of unk_481390.h is NOT retired: 17 other TUs still use it (unk_464ab0 / unk_459230 through their MirrorStage view too).
+- Reactor: only LoadConfig 0x411600 flipped (6 B; +1 symbol from pad0 -> two members). k-probes (typedefs at the top of unk_411600.h): exact at
+  +2, +3, +4, off at +1, +5, +6, +7. Settled with +3 real Stage members typed in StageConfigLoader (pad908 -> pad908 / carEnvTex 0x9e4 /
+  trackRecording 0x9e8 / pad9ec), tagged `fakematch:` (dated).
+- **RecList = RecPool (landed).** include/unk_4018f0.h's RecList (and RecNode) is in `#if 0`: Stop / Reset / Alloc were RecPool's, Append
+  0x4018f0 is RecPool::Insert, and Save 0x401920 / WriteTo 0x4019e0 / Load 0x401a40 / ReadFrom 0x401b00 are declared on RecPool
+  (include/unk_401000.h) and defined as such in src/unk_401270.cpp (old bodies in `#if 0` under the markers, SYMBOL lines added; RecNode =
+  RecSlot, extra = lastTime). All five byte-identical. No reactor moved (winmain, LoadSlot, SunFactor see the +8 declarations).
+- **unk_403c90.cpp on the real classes (landed).** The TU includes stage.h (Stage::Save, unk_481390.h) and unk_45e480.h (Car); the local
+  NetRace copy, ReplayCar, the CarBody view and the one-method Stage stub are in `#if 0` (dated). ReplayFiles::Load 0x403ca0: `new Player(1, 0)`
+  / `new Player((int)"dummy")` (as SaveGame passes its ini path), SetName (0x490fb0), CreateCar (0x491130), RaceMode::AddPlayer, players'
+  splitTimes[j + 1] (0x1888) / results / resultCount / bestLapTime (0x1a14) / startSlot, `static_cast<ReplayRace*>(race)->Load(f)` with `race` a
+  RaceMode*; CarRecord::setup is `char name[0x20]`; H6Car::recorder is RecPool. **Inline budget:** with direct member access (`car->car`,
+  `&body->snapshot[2]`, `body->recorder`) Load goes 1117 / 27 -> 1155 / 708 (the three view accessors were inline sites the original spends);
+  three TU-local inline helpers PlayerCar / ReplaySnapshot / Recorder restore 1117 / 27 exactly. Other 6 functions exact.
+- Not done: the H6Race / H6Player / H6Car / H6Snapshot views and `DAT_00501450_` of the Write / WriteState group (exact functions, WriteState
+  has the raw-offset fakematch for the fld copy); ReplayRecorder (include/unk_4654f0.h) still re-declares RecPool's Start/Stop/Save/Load.
+  Task 3 (`(Game*)this` in src/unk_4303e0.cpp): the four casts are in MenuGame::GetScale / UpdateVideo / RenderVideo / DrawVideo (0x4329e0..
+  0x432a60), declared on the MenuGame view of include/unk_450ee0.h; moving them to Game needs the ~40 call sites in 16 menu TUs that call them
+  through MenuGame* (MenuScreen::Setup(MenuGame*)) to see Game: not done (budget).
+- Result (full run): MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; every per-function line identical to the baseline full run except
+  the five RecList -> RecPool SYMBOL renames; reloccheck 105 findings, 0 definite (finding file unchanged); relocset 6; ehcheck 500 identical /
+  2 definite (unchanged); phantoms 531 -> 522 definite (RecPool::Insert, RecList::Stop / Reset / Alloc, CarBody::RestoreSnapshot, ReplayCar x4
+  gone; the two ReplayRecorder::Save / Load rows now name RecPool as the real class; no new row). Every `//` line of the main repo's versions of
+  the changed files is present. Changed: include/unk_40c830.h, unk_411600.h, unk_481390.h, unk_401000.h, unk_4018f0.h, loading_replay.h (comment);
+  src/unk_491fb0.cpp, unk_403c90.cpp, unk_401270.cpp. ~62 single-file compiles, 2 full runs (baseline, final).
+
+## Iteration 247 (ReadBatch) (2026-12-16)
+
+- ModelFile::ReadBatch 0x4b1af0 stays 970 / 970, 86 differing; no source change kept (~30 single-file compiles, all recorded at the function).
+- The remaining hunk is an allocation-phase one: the six position/normal copies use eax, ecx, edx, eax, ecx, edx; the original's colour or-temp
+  uses eax and the next load (u) uses eax again, then ecx, edx, eax. Ours advances the rotation by one for the or temp (u = ecx). Only a named
+  colour local stops that, and with it file / the loop counter swap ebx / ebp (the swap is the whole remaining diff, insdiff --norm 42 lines).
+- Forms that neither fix the rotation nor flip the swap: in-place `|=`, comma / block statement joins, reference views of the colour, the record
+  or the destination, declaration orders. Forms that keep the swap flipped with a named colour: const, `c |= `, chained assignment, extra `ntris`
+  copy, `ntris > i`, Read size literal, 4 declaration orders. Lead left: the colour as a 4-byte struct field of the record and vertex (needs a
+  header type), or any change that gives `file` more weight than the loop counter when a named colour exists.
+- Merge review (iteration 247): both accepted. unk_491fb0.cpp on the real Stage (texCache, scene.ambientColor, vec24d8; StageScene
+  members named after StageConfigLoader's ini keys); unk_403c90.cpp on the real headers (local NetRace, ReplayCar = Player, CarBody
+  view = Car, Stage stub retired) with RecList = RecPool (Save/WriteTo/Load/ReadFrom on RecPool, Append = Insert); phantoms 531 -> 522.
+  Steering kept, tagged: LoadConfig +3 real Stage members (carEnvTex, trackRecording). ReplayFiles::Load's three TU-local inline
+  helpers stand in for the retired views' accessors (dated note added at merge; tag them if Load goes exact). ReadBatch unchanged (86):
+  the rotation comes from the colour `or` temp; the open lead is the colour as a 4-byte struct field (header). Next header lead:
+  MenuGame's GetScale/UpdateVideo/RenderVideo/DrawVideo (0x4329e0..0x432a60) are Game methods (~40 call sites in 16 menu TUs).

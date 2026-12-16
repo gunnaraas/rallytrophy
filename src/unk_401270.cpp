@@ -202,6 +202,9 @@ void RecPool::Push(Car* car, int clock)
 bool FileExists(const char* name); /* file exists */
 
 // FUNCTION: RALLYTROPHY 0x4018f0
+// SYMBOL: ?Insert@RecPool@@QAEXPAURecSlot@@@Z
+// 2026-12-16 (iteration 247): RecPool's (the RecList view is retired, include/unk_4018f0.h). Old text:
+#if 0
 void RecList::Append(RecNode* n)
 {
     if (tail == 0) {
@@ -214,9 +217,37 @@ void RecList::Append(RecNode* n)
     tail = n;
     n->next = 0;
 }
+#endif
+void RecPool::Insert(RecSlot* s)
+{
+    if (tail == 0) {
+        head = s;
+        tail = s;
+        s->next = 0;
+        return;
+    }
+    tail->next = s;
+    tail = s;
+    s->next = 0;
+}
 
 // FUNCTION: RALLYTROPHY 0x401920
+// SYMBOL: ?Save@RecPool@@QAEHPBD@Z
+// 2026-12-16 (iteration 247): RecPool's (the RecList view is retired, include/unk_4018f0.h). Old text:
+#if 0
 BOOL RecList::Save(const char* name)
+{
+    if (count == 0)
+        return TRUE;
+    File f;
+    if (!f.Open(name, 0x82))
+        return FALSE;
+    BOOL r = WriteTo(&f);
+    f.Close();
+    return r;
+}
+#endif
+BOOL RecPool::Save(const char* name)
 {
     if (count == 0)
         return TRUE;
@@ -229,6 +260,9 @@ BOOL RecList::Save(const char* name)
 }
 
 // FUNCTION: RALLYTROPHY 0x4019e0
+// SYMBOL: ?WriteTo@RecPool@@QAEHPAVFile@@@Z
+// 2026-12-16 (iteration 247): RecPool's (the RecList view is retired, include/unk_4018f0.h). Old text:
+#if 0
 BOOL RecList::WriteTo(File* f)
 {
     int magic = 0x42420008;
@@ -239,9 +273,35 @@ BOOL RecList::WriteTo(File* f)
         f->Write(n, 0x5c);
     return TRUE;
 }
+#endif
+BOOL RecPool::WriteTo(File* f)
+{
+    int magic = 0x42420008;
+    f->Write(&magic, 4);
+    f->Write(&count, 4);
+    f->Write(&lastTime, 4);
+    for (RecSlot* n = head; n != 0; n = n->next)
+        f->Write(n, 0x5c);
+    return TRUE;
+}
 
 // FUNCTION: RALLYTROPHY 0x401a40
+// SYMBOL: ?Load@RecPool@@QAEHPBD@Z
+// 2026-12-16 (iteration 247): RecPool's (the RecList view is retired, include/unk_4018f0.h). Old text:
+#if 0
 BOOL RecList::Load(const char* name)
+{
+    if (!FileExists(name))
+        return FALSE;
+    File f;
+    if (!f.Open(name, 0x81))
+        return FALSE;
+    BOOL r = ReadFrom(&f);
+    f.Close();
+    return r;
+}
+#endif
+BOOL RecPool::Load(const char* name)
 {
     if (!FileExists(name))
         return FALSE;
@@ -254,6 +314,9 @@ BOOL RecList::Load(const char* name)
 }
 
 // FUNCTION: RALLYTROPHY 0x401b00
+// SYMBOL: ?ReadFrom@RecPool@@QAEHPAVFile@@@Z
+// 2026-12-16 (iteration 247): RecPool's (the RecList view is retired, include/unk_4018f0.h). Old text:
+#if 0
 BOOL RecList::ReadFrom(File* f)
 {
     int magic, n, ex;
@@ -269,6 +332,27 @@ BOOL RecList::ReadFrom(File* f)
             RecNode* r = Alloc();
             f->Read(r, 0x5c);
             Append(r);
+        }
+        return TRUE;
+    }
+    return FALSE;
+}
+#endif
+BOOL RecPool::ReadFrom(File* f)
+{
+    int magic, n, ex;
+    f->Read(&magic, 4);
+    f->Read(&n, 4);
+    f->Read(&ex, 4);
+    if (magic == 0x42420008 && n != 0) {
+        Stop();
+        Reset();
+        count = n;
+        lastTime = ex;
+        for (; n != 0; n--) {
+            RecSlot* r = Alloc();
+            f->Read(r, 0x5c);
+            Insert(r);
         }
         return TRUE;
     }
