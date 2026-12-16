@@ -6026,3 +6026,61 @@ Note for the counter: attempts per note are better counted by "compiles" than da
   move codegen — Vec3 operator=, Stage types), size-cause functions first (35 of 61; most likely to hide logic differences), one or
   two Opus agents per round each owning one or two functions. Global phantom/stand-in cleanup only where it serves those functions.
   tools/patch_exe.py (hooks our compiled copies into a runnable exe) is the later functional check — never launched visibly.
+
+## Iteration 242 (ProjectMeshes, ReadBatch) (2026-12-15)
+
+- **Real vertex types fixed ReadBatch's register swap.** ModelFile::ReadBatch 0x4b1af0: 969 / 970 bytes, 455 differing -> 970 / 970, 86.
+  The batch readers now allocate `new EffectVertex[n]` (include/unk_47c460.h; same 0x2c-byte vertex with empty ctor/dtor, relocset clean),
+  read each vertex record into a typed record temp (EffectVertex for BATCH, a new 0x24-byte Batch2Vertex for BATCH2: the EH state 2 the
+  original has) and copy fields (`v[i].position = rec.position; ... v[i].u2 = rec.u;`), and read the triangle record into a plain
+  function-scope `unsigned short tri[4]`. BmfVertex, TriBuf and TmpN are in `#if 0` (dated). The long-standing file=ebx / ntris=ebp swap
+  (all earlier notes) came from the raw `unsigned int* q/r` dword views: the typed copy gives the original's registers with no steering.
+- **TriBuf was not needed.** A function-scope `unsigned short tri[4]` keeps the loads after the `*p++` stores like the original (only a
+  block-scope array lets VC6 CSE them: 954 bytes), and has no EH state: ehcheck --nonmatching now reports the same structure (13 states).
+  Iteration 220's "601, worse" for a dtor-less TriBuf was the swap alone (insdiff showed no other difference).
+- ReadBatchSmall 0x4b1ec0 stays exact in the same typed form, and its volatile stores, `a` copy, TmpN<9> and word-5 cursor are gone. One
+  steering line is left, tagged `// fakematch:`: a named colour `DWORD c = rec.color | 0xff000000;` (without it, 86 bytes differ - the
+  same scratch-rotation hunk as ReadBatch's).
+- **Scratch rotation lever (observed):** a value held in a named local (or an inline helper's parameter) is register-allocated outside the
+  eax/ecx/edx rotation, so the NEXT temp reuses eax; the same value as an expression temp advances the rotation by one. In ReadBatch the
+  original's u load after the colour store gets eax (the named-colour behaviour), but in Big a named colour also flips file/ntris back
+  (969 / 601, the swap only) while in Small it does not. Big and Small are now the same source except the record type and Read sizes,
+  so the deciding difference is still unknown. Not a tie mechanism: 0..60 file-scope / 1..13 block-scope typedefs, renames of file /
+  ntris / i, record and Read sizes, and Small-before-Big order all leave the registers unchanged; an extra live `ReadModelInt(file)` does too
+  (not a close weight call). With the named colour, indexed tri stores (`idx[i * 3 + k]`) keep file=ebx but strength-reduce to one pointer
+  (447). Remaining in ReadBatch: that rotation hunk and its follow-ons (loop 2, tail, string block register names).
+- ParallelShadow::ProjectMeshes 0x471ab0: no change kept (~5 compiles). From the original listing: after the kind1c test it stores
+  table->records[i] to a slot before the count / triangleCount loads; i lives in ebp (homed in a slot) and that ebp is also the zero for
+  both At(i) calls and the `begin == 0` arm. Hoisting `faces = table->records[i]` there: 1789 / 1111 / insdiff 230 (was 1792 / 1059 / 224);
+  with `for (; i < count;)` 1779 / 1141 / 240. Lead: the zero-in-ebp is the i variable kept live from `unsigned i = 0` through the At()
+  calls; what makes VC6 give i (not obj) the callee-saved register is still open.
+
+## Iteration 242 (SlotMenu::Frame, ScanObstacles) - 2026-12-15
+
+- **SlotMenu::Frame 0x44ed90: 3384 -> 3386 B (original size), 223 -> 1 differing byte.** The AppendChar hunk (the -2 gap of ~10
+  rounds) was the inline depth/shape of the std::string stand-in, not the expression: C_Str::AppendChar is now the header's two
+  levels, `operator+=(c) { append(1, c); }` -> `AppendN(unsigned count, char ch)` with `0 < count &&` and the count in the memset
+  (either one as a literal 1: back to 3384 B), and _Eos as an inline helper through `char_traits::assign(ptr[len = n], char(0))`
+  (EosInline; the plain `ptr[len = n] = 0` leaves the movsx after the len load, 9 B). Lever for other stand-ins: model an
+  expanded std::string member with the header's own nesting and parameters; a hand-flattened body schedules differently.
+  Left: the _Eos store `mov [edi+ecx],0` (n base, ptr index) builds as `[ecx+edi]`. Every count-parameter form gives ptr base, the
+  literal-1 forms and the Erase sites give n base. Not a symbol-count tie (0-8, 12..60 typedefs before Frame; 1-8 unused locals:
+  no flip); ~30 Eos/append spellings listed at the function. Real `text += c` inlines _Grow (3448 B).
+- **AIDriver::ScanObstacles 0x49ffa0: 520 -> 511 differing bytes (1146 vs 1149 B).** Types: the bodies are the real CarBody
+  (position, `vel` Vec3 at 0x1cc, forward = local.m[8..10]) instead of the AiBody view (bytes identical). `obstacleCount = 0`
+  before the ownCar/own loads fixes the first hunk. The dead `unk0.y` copy and the original's ob base +8 come with
+  `ob->unk0 = ocb->position; obstacles[i].unk0.y = 0;` (or `obstacles[i].unk0 = ...`), but VC6 then merges the two `valid = 0`
+  exits (1138-1139 B) in every exit spelling tried; the open question for the size gap is what keeps those two blocks apart.
+  Left also: call-arg scratch registers of the Vec3 operator calls, the lea [ebp+0x1cc] CSE in the own-speed dot product, fcom.
+- **Header change for the next round (include/unk_481390.h, not done: include/ was owned by another agent):**
+  `void BuildObstacleCorners(Obstacle* ob, CarBody* src);` (src->boxMin/boxMax are CarBody's bounds at 0xa0/0xac (SceneNode::boundsA
+  fields), src->matrix is local.m); then the last `(AiBody*)ocb` cast in ScanObstacles and the AiBody view (with its Forward()
+  method) can go. Measure BuildObstacleCorners 0x4a1390 (exact today) and ScanObstacles after it.
+- Result (one full run): MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 105 findings, 0 definite; relocset 6;
+  ehcheck 500 identical / 2 definite (unchanged); phantoms 544 definite (unchanged). Only src/unk_44ea60.cpp and src/unk_49fee0.cpp
+  changed; every `//` line of their main-repo versions is present. ~140 single-file compiles.
+- Merge review (iteration 242, first round aimed at the 61): both accepted. SlotMenu::Frame 223 -> 1 differing byte at the original
+  size (the std::string stand-in shaped like VC6's own AppendChar -> AppendN(1, ch) nesting; last byte is the _Eos store's base/index
+  order). ModelFile::ReadBatch 455 -> 86 at the original size (typed EffectVertex records fixed the file/ntris register swap; EH now
+  matches); ReadBatchSmall stays exact with less steering (one tagged named colour). ScanObstacles 520 -> 511 on the real CarBody.
+  ProjectMeshes unchanged (1059). Next header step from w2: declare BuildObstacleCorners(Obstacle*, CarBody*) to retire AiBody.

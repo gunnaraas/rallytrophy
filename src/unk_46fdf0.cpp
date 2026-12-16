@@ -902,6 +902,12 @@ inline WORD EmitVertex(WORD vi, SceneVertex* src)
 // circle.center_radius[2] is the old cz). 1787 bytes / 1095 differing -> 1792 / 1059: `cp` initialised from `table->records[i]` before the loop and the
 // face pointer `faces` declared right before it (face/cp declared together after the vertex locals: 1141 / 1099; no `faces` local, the loop re-reading
 // `table->records[i][j]`: 1138; records as a raw pointer: same, so the vector is not the cause).
+// 2026-12-15 (iteration 242, ~5 compiles, nothing kept): original listing order read again: after the kind1c test it loads
+// table->records[i] into a slot BEFORE the count / triangleCount loads, then cp = that + 0x18 after the verts load; i lives in ebp
+// (homed in a slot, reloaded at the back edge) and that ebp is also the zero for both At(i) calls, the `begin == 0` arm and the first i store.
+// Tried: `faces = table->records[i]` right after the kind1c test and `cp = &faces->circle.center_radius[2]` (the original's load
+// order; records[i] is then computed once): 1789 bytes, 1111 differing, insdiff 230 (was 1792 / 1059 / 224); plus `for (; i < count;)`:
+// 1779 / 1141 / 240 (i/zero to edi, obj to ebx); `for (; i < count;)` alone on the iteration-226 form: 1782 / 1083 / 240.
 void ParallelShadow::ProjectMeshes(ModelObject* obj)
 {
     unsigned i = 0;

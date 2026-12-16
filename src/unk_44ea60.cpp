@@ -267,16 +267,27 @@ struct C_Str {
         n <= len ? EraseFromB(n) : AppendFill(n - len, '\0');
     }
     // operator+=(char): _Grow as a call, _Eos expanded
-    void AppendChar(char ch)
+    // 2026-12-15 (iteration 242): as the header's append(1, ch) (two levels; the count parameter gives the original's
+    // len-before-ptr load of `ptr + len`).
+    void AppendN(unsigned int count, char ch)
     {
-        if (std::string::npos - len <= 1) {
+        if (std::string::npos - len <= count) {
             std::_Xlen();
         }
         unsigned int n;
-        if (Grow(n = 1 + len, false)) {
-            std::char_traits<char>::assign(ptr + len, 1, ch);
-            ptr[len = n] = 0;
+        if (0 < count && Grow(n = len + count, false)) {
+            std::char_traits<char>::assign(ptr + len, count, ch);
+            EosInline(n);
         }
+    }
+    // _Eos expanded (through char_traits::assign as the header: puts the movsx of ch before the len/ptr loads)
+    void EosInline(unsigned int n)
+    {
+        std::char_traits<char>::assign(ptr[len = n], char(0));
+    }
+    void AppendChar(char ch)
+    {
+        AppendN(1, ch);
     }
 };
 #define C_STR(s) ((C_Str*)&(s))
@@ -303,6 +314,16 @@ static __forceinline C_Profile* ProfileOf(void* game) { return (C_Profile*)((Men
 // Tried 2026-12-09 (rung 7, types): the last hunk (orig: movsx ch; mov eax,len; mov edx,ptr; add edx,eax; built loads ptr before the movsx and folds len into the add) is untouched by C_Str.len as int, a const char& parameter, n = len + 1 / separate n init, len+ptr, &*(ptr+len), &ptr[len], ptr+len*1u, ptr+(len&~0u), len/ptr locals (all fold back, 5 insdiff lines, 3384 bytes, 223 differing), *(ptr+len)=ch (8); the orig's asm shows the count-1 fill expanded to a byte store, so no n-len count is involved; no type hypothesis moves it.
 // Tried 2026-12-09 (rung 9, 1.00 witness at 0x449290, ratio 0.69, RefreshSlots inlined there): the AppendChar hunk is the same shape in 1.00 (movsx edx,ch; mov ecx,len; mov eax,ptr; add eax,ecx; mov [eax],dl; mov dh,dl), so the source did not change and len is loaded before ptr in both builds; only regs differ. New forms (len copy e, (unsigned)ptr+len, ptr+(n-1), n-len count, ptr copy d) all keep 5 insdiff lines or worse (11/29/23); no gain.
 // 2026-12-13 (iteration 141, rung 3b, ~45 compiles): AppendChar load order again: forceinline Size()/Ptr()/At()/Fill() helpers in every argument order (arg eval order moves nothing), `Myptr()` with null test (+11), fill_n/hand fill loops, n-len count loops, `ptr[len+0u]`, len/ptr locals, store-before-len=n orders: all 5 insdiff lines/3384 bytes or worse (direct byte store forms 8 lines/3382). No gain; unchanged.
+// 2026-12-15 (iteration 242, ~85 compiles): 3384 -> 3386 B (original size), 223 -> 1 differing byte. Lever: AppendChar as the
+// header's two levels, operator+=(c) -> append(1, c) (C_Str::AppendN with a count parameter, `0 < count &&` kept: without it
+// 3384 B; a literal 1 in the memset also 3384 B) and _Eos as an inline helper through char_traits::assign (EosInline; the plain
+// `ptr[len = n] = 0` leaves the movsx after the len load, 9 B). Left: the _Eos store `mov [edi+ecx],0` (n base, ptr index) is
+// built `[ecx+edi]`; the literal-1 forms (3384 B) and the Erase sites give n base, every count-parameter form gives ptr base.
+// No change from: char() / 0 / *(n + ptr) / (len = n)[ptr] / `len = n; ptr[n]` / p local (9 B) Eos forms, EosInline before
+// AppendN, C_Str& returns, size_t types, const char& ch, (unsigned)1 / a local `one`, AppendN(1, c) called directly, nested
+// ifs / `if (0 < count) { unsigned n = len + count; ... }` / n declared first, `len + 1` / `count + len` / `len + ptr`,
+// __forceinline on any of the three, a C_Str* local at the site, `C_Str* lt` at the second reject site; real
+// `text += c` inlines _Grow (3448 B). Not a symbol-count tie: 0-8, 12..60 typedefs before Frame and 1-8 unused locals: no flip.
 // original: FUN_0044ed90
 int SlotMenu::Frame()
 {
