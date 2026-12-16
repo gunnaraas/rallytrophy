@@ -72,7 +72,18 @@ public:
     // symbol-count tie (the camera-class headers flipped it); exact for 1..3 more declarations before it, these two are +2.
     class Sky* sky;                    // 0x6ac
     class WeatherEffect* weather;      // 0x6b0: SnowFall / Rain
+#if 0 // 2026-12-15 (iteration 244): four real Stage words typed (see the fakematch line below)
     char pad6b4[0x1d14];
+#endif
+    // fakematch: 2026-12-15 (iteration 244): four real Stage members typed (include/stage.h: waterfallLoaded, waterfallTex, river1Loaded,
+    // river1Tex; LoadConfig does not read them), +5 declarations: rallytrophy.h's opaque NetSession became a forward declaration and flipped
+    // LoadConfig 0x411600; k-probes then: exact at +5, +8, off at +1..+4, +6, +7.
+    char pad6b4[0x85c - 0x6b4];
+    int waterfallLoaded;               // 0x85c: waterfall_1/2.tga loaded (StageScene::LoadEffect)
+    class Texture* waterfallTex[2];    // 0x860
+    int river1Loaded;                  // 0x868
+    class Texture* river1Tex[2];       // 0x86c
+    char pad874[0x23c8 - 0x874];
     std::string sounds[15]; // 0x23c8: R0-R4, T0-T9 Sound
 #if 0 // 2026-12-15 (iteration 241): the last two words are the Stage's point sounds (see the fakematch line below)
     char pad24b8[0x20];

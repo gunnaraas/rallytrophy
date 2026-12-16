@@ -9,6 +9,8 @@
 #include "unk_4b83a0.h"
 
 int __fastcall FUN_004a5fc0(File* file); // File::Tell
+class ModelFilePart;                  // a root model part (include/unk_45e480.h; the ModelObject seen from the car)
+class SceneNode;                      // include/scene_object.h
 
 class ModelFile {
 public:
@@ -39,8 +41,13 @@ public:
     List<Sprite*>* materials;      // 0x04: the shared material list
     BmfString path;                // 0x08: texture directory
     std::vector<void*> materialRefs;  // 0x18 (begin 0x1c, end 0x20)
+#if 0 // 2026-12-15 (iteration 244): one ModelFile (the Car's copy in include/unk_45e480.h is retired): the readers' element types
     std::vector<EntryMesh*> parts; // 0x28: the root meshes (Attach with no parent; Attach reaches the out-of-line Ins through MeshVec, whose implicit ctor would not inline here)
     std::vector<void*> blocks, objects; // 0x38, 0x48
+#endif
+    std::vector<ModelFilePart*> parts; // 0x28: the root nodes (Attach with no parent), read as model parts by the car, MeshSet::Load and the stage
+    std::vector<void*> blocks;     // 0x38
+    std::vector<SceneNode*> objects; // 0x48: every node of the file (Attach; the users delete them through the virtual destructor)
     Vector3 trackA, trackB, trackC; // 0x58, 0x64, 0x70
     bool enabled;                  // 0x7c
 };

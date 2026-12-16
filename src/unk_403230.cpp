@@ -21,10 +21,13 @@ extern Game* DAT_0056b0c8;
 // 2026-12-15 (iteration 241): GameView is retired in include/unk_481390.h (it is Game; 0x432c00 is Game::Update). This TU cannot
 // include unk_481390.h / unk_4303e0.h: include/loading_replay.h's own NetRace copy (with `session`, read below) is a redefinition of
 // unk_481390.h's NetRace (C2011). The one-method view stays until that NetRace copy is merged.
+// 2026-12-15 (iteration 244): loading_replay.h's NetRace copy is gone, so this TU includes unk_481390.h / unk_4303e0.h and calls Game::Update. Old text:
+#if 0
 class GameView {                              // the game object seen as its view; see include/unk_481390.h
 public:
     void FUN_00432c00();                      // 0x432c00: per-frame update
 };
+#endif
 
 extern void* __cdecl PoolAlloc(unsigned int bytes);   // 0x4c1276 (operator new)
 static __forceinline int RoundF(float v)
@@ -51,6 +54,21 @@ void Register403260()
 
 template class std::basic_string<char>;
 #include "loading_replay.h"
+#include "unk_481390.h"             // 2026-12-15 (iteration 244): NetRace (its one definition; loading_replay.h's copy is retired)
+// 2026-12-15 (iteration 244): Game (include/unk_4303e0.h) and the headers it needs first: LoadScreen::Draw calls Game::Update 0x432c00.
+#include "unk_4843e0.h"
+#include "unk_450ee0.h"
+#include "unk_445e80.h"
+#include "unk_43f9e0.h"
+#include "unk_439170.h"
+#include "unk_43c590.h"
+#include "unk_43a390.h"
+#include "unk_43d770.h"
+#include "unk_44ea60.h"
+#include "unk_44b930.h"
+#include "unk_441370.h"
+#include "unk_45e480.h"
+#include "unk_4303e0.h"
 
 // FUNCTION: RALLYTROPHY 0x403270
 LoadScreen::LoadScreen()
@@ -159,12 +177,18 @@ void LoadScreen::Draw(float t)
                     v = 0;
                 else if (v > 100)
                     v = 100;
+#if 0 // 2026-12-15 (iteration 244): session is RaceMode::m_localPlayer, +0x17ec its Player::unk17ec
                 *(int*)(DAT_00501450->session + 0x17ec) = v;
+#endif
+                DAT_00501450->m_localPlayer->unk17ec = v;
                 DAT_00501450->SendByte((BYTE)v);
             }
             lastLevel = now;
         }
+#if 0 // 2026-12-15 (iteration 244): GameView retired (Game::Update)
         ((GameView*)DAT_0056b0c8)->FUN_00432c00();
+#endif
+        DAT_0056b0c8->Update();
         lastDraw = now;
         if ((char)DAT_0056b0ac->m_active) {
             Pt403 pos[4];

@@ -6154,3 +6154,72 @@ Note for the counter: attempts per note are better counted by "compiles" than da
   together with OverlayImage/SessionObject/LoadTask (combined about -64) or with a real +21/22 set. All AI code reads the real CarBody.
   Behaviour kept honest: dir.y = 0 was not moved (moving it changes what the build computes). Next header lead: unify the duplicate
   NetSession/ModelFile definitions so unk_416f30.cpp can include unk_45e480.h (Car typed, raw +0x24 body offset goes).
+
+## Iteration 244 (duplicate classes, FUN_00417540) (2026-12-15)
+
+- **NetSession: one definition (include/unk_4843e0.h).** rallytrophy.h's opaque copy (`#ifndef UNK_4843E0_H`) is in `#if 0` under a dated
+  line and replaced by `class NetSession;`. Every TU that uses NetSession already included unk_4843e0.h, so unk_4843e0.h may now come after
+  rallytrophy.h (the C2011 that kept src/unk_416f30.cpp from including unk_45e480.h). Tried first: `#include "unk_4843e0.h"` in its place
+  (LoadConfig 3 bytes off, not exact either). Reactor: only LoadConfig 0x411600 flipped (6 bytes); k-probes (typedefs before unk_411600.h):
+  exact at +5, +8, off at +1..+4, +6, +7. Settled with four real Stage members typed in StageConfigLoader's pad6b4 (waterfallLoaded,
+  waterfallTex[2], river1Loaded, river1Tex[2] at 0x85c..0x874, names from include/stage.h; +4 members +1 pad = +5), tagged `fakematch:` (dated).
+- **ModelFile: one definition (include/unk_4af950.h).** unk_45e480.h's Car-side copy is in `#if 0` (dated) with `class ModelFile;`; the
+  members follow the users: `parts` is `std::vector<ModelFilePart*>` (the car, MeshSet::Load and the stage read the root nodes as model
+  parts; was `std::vector<EntryMesh*>`, which only served Attach's `(MeshVec*)&parts` cast, still there), `blocks` `std::vector<void*>`,
+  `objects` `std::vector<SceneNode*>` (Attach attaches them as SceneNodes; Car, LoadDriver and Stage::Load delete them through the virtual
+  destructor, as PolyObject* did; was `void*`). src/unk_45e480.cpp and src/unk_452b20.cpp include unk_4af950.h; the constructor's material
+  list is the loader's `List<Sprite*>*`, so the seven car call sites pass `(List<Sprite*>*)&materials`, tagged interim view casts (Car::materials
+  is CarList<MaterialSprite*>, same layout and AddTail 0x4aecf0: goes when CarList is List; LoadDriver read the LoadDriverView's BYTE[4] copy
+  before, now Car's own member). Both TUs byte-identical; no reactor moved (winmain, LoadSlot, SunFactor exact).
+- **NetRace: loading_replay.h's copy retired** (`#if 0`, dated): session is RaceMode::m_localPlayer, unk28 / unk2c RaceMode's, FUN_00485f60
+  RaceMode::AddPlayer, FUN_0048f600 ReplayRace::Load. src/unk_403230.cpp includes unk_481390.h (`*(int*)(session + 0x17ec) = v` is
+  `m_localPlayer->unk17ec = v`) and, with Game's prerequisite headers, unk_4303e0.h: its one-method GameView is in `#if 0` and LoadScreen::Draw
+  calls `DAT_0056b0c8->Update()` (Game::Update 0x432c00). All 9 functions exact. Not done: src/unk_403c90.cpp cannot include unk_481390.h
+  yet (probe: C2011 CarBody and Stage: its CarBody view is Car (recorder 0x1bed0, snapshot[1] 0x1c874), ReplayCar is Player, and a one-method
+  Stage stub), so the loading_replay.h lines moved verbatim into that TU as its local view (dated), until those three views go.
+- **Car typed in unk_416f30.cpp.** The TU includes unk_45e480.h; Stage::FUN_00417540's `car` is `Car*` and both body reads are `car->body`
+  (the `*(CarBody**)(car + 0x24)` offsets are gone, bytes identical; Stage::Load / Reset / NearSphere and the vector instances stay exact).
+- **Stage::FUN_00417540 0x417540: 1548 -> 1547 differing (2338 vs 2332 B), insdiff --norm 431 -> 426.** w139c / w13a0 are floats (the
+  AnimWord int/float union is in `#if 0`): one POS += operand order (y) became the original's. Byte-identical pun removals: dir.y = 0.0f,
+  `SV->cur = idx`, REC(i) as a typed index. The commutative fadd operand order of POS += r0 moves with unrelated type changes (union -> float
+  fixed y; float copies of pos from r[3..5] flip it back) but not with 1-5 block-scope typedefs or 0..hundreds of file-scope symbols (the
+  unk_45e480.h include left the function byte-identical): an internal tie, not the mod-64 count. Other tries (no effect / worse) listed at
+  the function. The ph block (`fstp ph; int copy to w13a0; fld ph` instead of `fst ph; fst w13a0`) is the +6-byte size gap; all three
+  spellings (compound, ph local + store, chained) compile identically.
+- Result (full run): MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; every per-function line identical to the baseline run except
+  FUN_00417540 (1548 -> 1547); reloccheck 105 findings, 0 definite (finding file unchanged); relocset 6; ehcheck 500 identical / 2 definite
+  (unchanged); phantoms 544 -> 543 definite (GameView::FUN_00432c00 of unk_403230.cpp gone; no new row). Every `//` line of the main repo's
+  versions of the 11 changed files is present. ~110 single-file compiles, 2 full runs (baseline, final).
+- Leads: unk_403c90.cpp's CarBody (= Car), ReplayCar (= Player) and Stage stub views, then its NetRace copy goes; ModelFilePart is ModelObject
+  (bits = id 0x08, pivot = position 0x14, matrix = local 0x20, name 0x114, meshes 0x124; FirstMesh 0x4649b0) and CarList is List: with both,
+  ModelFile::parts can be the real node type and the car-site casts go.
+
+## Iteration 244 (ApplyDetailSettings, FUN_0041d7d0) - 2026-12-15
+
+- **CarBody::FUN_0041d7d0 0x41d7d0: both cull loops now count up like the original, from a natural loop shape.** Written as
+  `i = 0; if (ntris > 0) do { ...; i++; } while (i < ntris);`, VC6 keeps the up-counting `inc ecx; cmp ecx,reg; jl` loop
+  with ntris spilled and reloaded each pass, instruction for instruction as the original (iteration 151 found only a dead
+  `&ntris` escape for this). `for` and `while` forms are reversed to count-down loops; the do-while is needed in BOTH loops
+  (loop 1 as `for` reverses again even with loop 2 as do-while). Lever: **a count-up loop whose bound the original reloads from a
+  stack slot is a guarded do-while, not an escaped bound.** insdiff raw lines 955 -> 789, --norm 810 -> 812, size 6018 = before;
+  differing bytes 3697 -> 4948 are positional (main-loop entry +3 instead of -9 against the original), judge by lines.
+- **Frame-top finding (same function).** The original's slots f1 -0x1c, this -0x20, hit -0x2c, A -0x30, bt -0x34, hits -0x38,
+  head+gen -0x3c appear as soon as the cull's mask variable `c` stops sharing gen's slot: then head (5 refs) joins gen instead
+  of hits and every top slot is the original's except an f2/this swap (probes: one-expression mask test, single-exit Mask,
+  `c = M0 & M1`). Ours c counts 5+ (its store is sunk into both arms of the inline Mask and `and [c],ecx` counts 2); the
+  original's c is stored once after a join in eax (`and ecx,0x3f; mov eax,ecx` in the else arm), 4 refs. Every Mask/caller
+  spelling tried that changes the join costs more in the mask code (raw 823-899), so none is kept. Lead: the source form of
+  that eax join (an inline whose return temp is not coalesced with c).
+- **MenuScreen2A8::ApplyDetailSettings 0x42a210: unchanged (161 / 38).** New data point: a local `DWORD* caps` plus a
+  union {DWORD; 3-bit bitfield} with `u.w = *caps & 0xff` reproduces the original's register choice and schedule (value in
+  ecx, `xor eax,eax` after the [6] load); only the `and ecx,0xff` is folded (159 B, one hunk). Adding a bitfield-struct copy
+  keeps the `and` but moves the value to eax (163). An 8-byte caps struct copy loads the dword but folds the mask and adds a
+  frame (`sub esp,8`). Header lead: none (GetCaps' DWORD* type is not the issue; the struct-copy forms need a frame).
+- ~45 single-file compiles.
+- Merge review (iteration 244): both accepted. One definition each for NetSession (unk_4843e0.h), ModelFile (unk_4af950.h) and
+  NetRace (unk_481390.h; one dated local copy left in unk_403c90.cpp until its CarBody/ReplayCar/Stage views go); FUN_00417540 on the
+  real Car (raw +0x24 gone), 1548 -> 1547; unk_403230.cpp's GameView retired; phantoms 544 -> 543. Steering kept, tagged: LoadConfig
+  +5 real Stage members in StageConfigLoader's pad6b4. Interim, tagged: seven `(List<Sprite*>*)&materials` car-site casts — next
+  round makes CarList = List so they go. FUN_0041d7d0: do-while cull loops accepted although differing bytes rose 3697 -> 4948 — the
+  loops now count up with the original's instructions (raw aligned lines 955 -> 789); the byte rise is the main-loop entry shifting
+  12 bytes; behaviour identical. The w1 agent reported one read-only `git status` in its workspace (no effect).

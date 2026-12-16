@@ -16,6 +16,22 @@ template class std::basic_string<char>;
 extern void* __cdecl PoolAlloc(unsigned int bytes); // 0x4c1276 (operator new)
 extern int DAT_0050132c, DAT_00501464, DAT_00501458, DAT_00501468, DAT_0050145c;
 #include "loading_replay.h"
+// 2026-12-15 (iteration 244): include/loading_replay.h's NetRace copy, moved here verbatim (the real class is include/unk_481390.h: session is
+// RaceMode::m_localPlayer, FUN_00485f60 RaceMode::AddPlayer, FUN_0048f600 ReplayRace::Load). This TU cannot include unk_481390.h yet: its
+// CarBody (Car), ReplayCar (Player) and Stage views clash with it (probed: C2011 CarBody, Stage).
+class NetRace {                               // see include/unk_481390.h
+public:
+    BYTE pad[0x24];
+    BYTE* session;                            // +0x24: progress percent at +0x17ec
+    int unk28, unk2c;                         // replay header +0x24, +0x28
+    void SendByte(BYTE value);                // 0x483040
+    void FUN_00485f60(class ReplayCar* car);
+#if 0   // 2026-12-15 (iteration 227): the replay file is File (rallytrophy.h)
+    void FUN_0048f600(class ReplayFile* f);
+#endif
+    void FUN_0048f600(File* f);
+};
+extern NetRace* DAT_00501450;
 
 // Twin of PathText for ReplayHeader::Load alone: the destructor is _Tidy(true) with _Tidy defined inline, so each exit
 // can expand it or call it. A _Tidy that an earlier function of the TU has used loses the `mov state, -1` before the

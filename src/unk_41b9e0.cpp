@@ -997,6 +997,7 @@ int ColBody::Collide(TriCollector* q, int unused)
 // 2026-12-14 (iteration 151, rung 3b, ~65 compiles): size 6016 -> 6018 of 6021 (-5 -> -3), differing bytes 4780 -> 3697, insdiff --norm 923 -> 810 lines. Kept (natural): plane d as accumulated sums `d = N.x * p.x; d += ...; d += ...` (lever c; every plane now loads the x term first like the original, and plane 4 is (x + z) + y as its instructions show; alone 923 -> 807 lines), `CTri* A = head;` declared after v1 with `for (; A != 0; ...)` (the original copies head to A before hits/gen: frame slots of the Bn IV/f2 now as the original, 3697 bytes). ntris escape (lead 1): no visible `&ntris` in the original (its slot -0x58 is shared with b2), but synthetic probes show VC6 keeps a count-up loop with ntris reloaded each pass ONLY when ntris's address escapes to a real call, and a dead one is enough: `if (0) Probe(&ntris);` gives the original's zero loop instruction for instruction (inline out-param helpers, references, asm reads, struct members, redefinitions, i used after the loop all still reverse). Best steered variant (scratch/v_probe.cpp in the iteration-151 workspace): that dead escape plus `CTri* A = head;` and c1 before c2 ahead of the contact pointers: 6031 bytes, 621 lines (cull loop and t=ebx/other=esi roles as the original; for-loop or t++ cull forms are worse there). Tried, no gain: single-exit Mask (m or separate r), `(M0 & M1 & M2) == 0`, reversed Mask branch, `int c`, c1/c2 record store orders (4 each), hits/gen swap, A = head at other positions, c1 before c2 (6000 bytes). Left: the natural source of the ntris escape, c2 record store schedule (31 lines x6), mask merge register, head shares hits (orig: gen), this slot -0x24 vs -0x20.
 // Merge review 2026-12-14 (iteration 151): merged. The plane-d accumulated sums are one uniform form for all six planes (the file's own d2 accumulator idiom), and their x, z, y grouping follows the original's instructions (plane 4 regroups from x + (z + y) to (x + z) + y as the original computes it). The dead `if (0) Probe(&ntris)` variant (621 lines) is a lead only: scratchpad leads/u40a850body_41d7d0_probe_621.cpp.
 // 2026-12-14 (iteration 155, rung 3b, ~12 compiles): no gain, nothing kept. ntris escape: the original's ntris load/store happens right after om->Transform and its slot is shared with b2, so no real call takes its address; tried `const int`, `int* pn = &ntris` bound read through the pointer, ntris read before Transform, zero loop as `while (i < ntris) { z = &tris[i]; i++; }` and as `for (...; i++, z++)` with a separate z pointer, separate for-scoped i/j for the two loops (size 6001, insdiff 433 lines vs 461 but bytes 4612: farther from 6021, not kept), hits/gen declaration swap: the zero loop still counts down. Slot finding: the original keeps hits at ebp-0x38 and head shares gen's slot (-0x3c); ours puts head with hits at -0x1c and A in -0x34, which pushes f1/f2 and this one slot down (this -0x24 vs -0x20). Left: the ntris source, this slot, head/gen sharing.
+// 2026-12-15 (iteration 244, ~40 compiles): kept (natural loop shape, same behaviour): both cull loops as `i = 0; if (ntris > 0) do { ...; i++; } while (i < ntris);` -> both count UP with ntris spilled and reloaded exactly like the original (the for/while forms are reversed by VC6; no &ntris escape needed). insdiff raw lines 955 -> 789 (difflib, slot offsets included), --norm 810 -> 812, size 6018 unchanged, differing bytes 3697 -> 4948 (positional: the main-loop entry moved from -9 to +3 bytes against the original; judge by lines). Left in the cull: other in ebx / om,t in esi (orig esi / ebx), t biased +4 (orig unbiased), mask result merged per branch. Frame finding: the original's top of frame (f1 -0x1c, this -0x20, hit -0x2c, A -0x30, bt -0x34, hits -0x38, head+gen -0x3c) is reached as soon as the cull's `c` is no longer merged into gen's slot: removing c (one-expression test) or a single-exit Mask fixes every top slot except an f2/this swap, because head (5 refs) then shares gen's slot instead of hits'; ours c counts 5+ (store sunk into both Mask arms, `and [c]`), the original's c 4 (one store after an eax join). Both of those probes cost more in the mask code (raw 838-844; single-exit Mask spills m, 823). No gain: A = head before c2 / after Init / right after the head test (A then above hit, raw 1835), hits or gen before the copy (head merges with A, -0x14), for-init A, explicit t++ pointer (same code), int-returning Mask (899), Mask re-reading *cell (same code), `(c & M2) == 0` (same), `c = M0 & M1` (838), ntris read before tris (same), loop 1 as for with loop 2 do-while (loop 1 reverses again), c1 before c2 (other loses its register, size 6007). Lead: a Mask/caller form whose result joins in eax and is stored once (the original's `mov eax,ecx` in the else arm).
 int CarBody::FUN_0041d7d0(CarBody* other, int flag)
 {
     float* bx = (float*)attach;
@@ -1070,29 +1071,37 @@ int CarBody::FUN_0041d7d0(CarBody* other, int flag)
     Tri* tris = (Tri*)om->tris;
     int ntris = om->nTris;
     int i;
-    for (i = 0; i < ntris; i++) {
-        tris[i].v[0]->pad = 0; tris[i].v[1]->pad = 0; tris[i].v[2]->pad = 0;
-        *tris[i].e[0] = 0; *tris[i].e[1] = 0; *tris[i].e[2] = 0;
+    i = 0;
+    if (ntris > 0) {
+        do {
+            tris[i].v[0]->pad = 0; tris[i].v[1]->pad = 0; tris[i].v[2]->pad = 0;
+            *tris[i].e[0] = 0; *tris[i].e[1] = 0; *tris[i].e[2] = 0;
+            i++;
+        } while (i < ntris);
     }
     Tri* head = 0;
     Tri* tail = 0;
-    i = 0; while (i < ntris) {
-        Tri* t = &tris[i]; i++;
-        int near1 = cc.Contains(t->c, t->r);
-        if (near1) {
-            unsigned int c = Mask(&t->v[0]->pad, planes);
-            c &= Mask(&t->v[1]->pad, planes);
-            c &= Mask(&t->v[2]->pad, planes);
-            if (c == 0) {
-                t->next = 0;
-                if (head != 0) {
-                    tail->next = t;
-                } else {
-                    head = t;
+    i = 0;
+    if (ntris > 0) {
+        do {
+            Tri* t = &tris[i];
+            int near1 = cc.Contains(t->c, t->r);
+            if (near1) {
+                unsigned int c = Mask(&t->v[0]->pad, planes);
+                c &= Mask(&t->v[1]->pad, planes);
+                c &= Mask(&t->v[2]->pad, planes);
+                if (c == 0) {
+                    t->next = 0;
+                    if (head != 0) {
+                        tail->next = t;
+                    } else {
+                        head = t;
+                    }
+                    tail = t;
                 }
-                tail = t;
             }
-        }
+            i++;
+        } while (i < ntris);
     }
     if (head == 0) {
         return 0;

@@ -363,6 +363,9 @@ private:
 #endif
 // Networking (DirectPlay 8): src/unk_4843e0.cpp sees the full class from
 // include/unk_4843e0.h (same layout); other files see this opaque view.
+// 2026-12-15 (iteration 244): the one definition is include/unk_4843e0.h (every user of NetSession includes it); this opaque
+// copy made `rallytrophy.h` then `unk_4843e0.h` a C2011 redefinition (src/unk_416f30.cpp could not include unk_45e480.h). Old text:
+#if 0
 #ifndef UNK_4843E0_H
 class NetSession { // 0x4a0 bytes
 public:
@@ -375,6 +378,8 @@ private:
     char m_data[0x4a0];
 };
 #endif
+#endif
+class NetSession; // include/unk_4843e0.h
 class T_56b0bc { // input
 public:
     T_56b0bc();       // 0x4b6e10

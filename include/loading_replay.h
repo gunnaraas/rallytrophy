@@ -7,6 +7,11 @@
 #include <windows.h>
 class RenderDevice;
 class File;
+// 2026-12-15 (iteration 244): NetRace has one definition, include/unk_481390.h (session is RaceMode::m_localPlayer, unk28 / unk2c are RaceMode's,
+// FUN_00485f60 is RaceMode::AddPlayer, FUN_0048f600 is ReplayRace::Load); this copy was a C2011 redefinition there. src/unk_403230.cpp
+// includes unk_481390.h; src/unk_403c90.cpp keeps these lines as its TU-local view until its CarBody (= Car), ReplayCar (= Player) and
+// Stage views go. Old text:
+#if 0
 class NetRace {                               // see include/unk_481390.h
 public:
     BYTE pad[0x24];
@@ -20,6 +25,7 @@ public:
     void FUN_0048f600(File* f);
 };
 extern NetRace* DAT_00501450;
+#endif
 // 2026-12-15 (iteration 238): the loading screen's font is the game's WrappedGlyphFont (include/glyph_font.h, Print 0x4a97a0), now
 // that Sprite and Color / ColorArg have headers of their own. Old text:
 #if 0

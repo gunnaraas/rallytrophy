@@ -2,6 +2,8 @@
  * lobby launches. Only src/unk_4843e0.cpp includes this, before
  * rallytrophy.h; other files use the opaque declaration there (see the
  * controller module for why). */
+// 2026-12-15 (iteration 244): rallytrophy.h's opaque NetSession is retired (a forward declaration there now): this is the one definition, and
+// it may be included before or after rallytrophy.h.
 #ifndef UNK_4843E0_H
 #define UNK_4843E0_H
 

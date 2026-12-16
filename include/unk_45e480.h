@@ -220,6 +220,9 @@ public:
 
 // The loaded .bmf model of a car part (stack object of the constructor, 0x80 bytes, ctor 0x4af950, dtor
 // 0x4afe20): the parts list at +0x28 and the owned objects at +0x48.
+// 2026-12-15 (iteration 244): the one definition is include/unk_4af950.h (parts are ModelFilePart*, objects SceneNode*: deleted
+// through the virtual destructor as PolyObject was); this copy made unk_4af950.h after this header a C2011. Old text:
+#if 0
 class ModelFile {
 public:
 #if 0 // 2026-12-15 (iteration 239): the cache is TextureCacheState
@@ -233,6 +236,8 @@ public:
     std::vector<PolyObject*> objects;  // 0x48
     BYTE unk58[0x80 - 0x58];
 };
+#endif
+class ModelFile;                       // include/unk_4af950.h
 
 // One row of the car class table at 0x4fb0f8 (12 bytes).
 struct CarClassRow {

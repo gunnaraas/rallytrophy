@@ -6,6 +6,7 @@
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "unk_45e480.h"
+#include "unk_4af950.h"             // ModelFile (2026-12-15, iteration 244: its one definition)
 #include "unk_46a8a0.h"
 #include "unk_4666a0.h"
 #include "unk_465e90.h"
@@ -589,8 +590,14 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     if (DAT_005012f0) {
         loadFlag = 1;
     }
+    // 2026-12-15 (iteration 244): interim view cast: ModelFile is the one class of include/unk_4af950.h, whose constructor takes the List<Sprite*>
+    // the loader fills; Car::materials (CarList<MaterialSprite*>, 0xfac) is that list (same layout, AddTail 0x4aecf0) until CarList is List.
+#if 0
     ModelFile modelFile(modelPath.c_str(), dir.c_str(), textureCache, &materials, loadFlag);
     ModelFile collisionFile(collisionPath.c_str(), dir.c_str(), textureCache, &materials, 0);
+#endif
+    ModelFile modelFile(modelPath.c_str(), dir.c_str(), textureCache, (List<Sprite*>*)&materials, loadFlag);
+    ModelFile collisionFile(collisionPath.c_str(), dir.c_str(), textureCache, (List<Sprite*>*)&materials, 0);
 
     // ---- phase E: sort the parts of the model by name ----
     ModelFilePart* tyre[4];
