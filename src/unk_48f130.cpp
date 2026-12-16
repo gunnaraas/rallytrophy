@@ -91,7 +91,7 @@ void ReplayRace::Update(int dt)
     if (dt > 0) {
         for (i = 0; i < m_players.size(); i++) {
             Car* car = m_players[i]->car;
-            RaceCamera* camera = m_camera;
+            ViewManager* camera = m_camera;   // 2026-12-15 (iteration 236): was RaceCamera* (the ViewManager)
             if (camera->target != car) {
                 camera = 0;
             }

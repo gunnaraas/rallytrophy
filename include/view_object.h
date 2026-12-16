@@ -15,6 +15,13 @@ struct ViewMatrix {
     float m[16];
 };
 
+// 2026-12-15 (iteration 236): one camera class. ViewObject (the class below, under its old name) is the engine's camera node
+// (SceneNode type 3; ctor 0x4b77b0, vtable 0x4e29c8, dtor 0x4b78e0, 0x1cc bytes; ModelFile::ReadCamera 0x4b18b0 creates it).
+// Its views were MirrorView (include/unk_481390.h: the rear-view mirror's static 0x509080 and the base of ViewManager), the
+// Camera field view of the renderers (include/unk_47c460.h: world rows 0x60..0x90, near / far bits, the previous-frame pose),
+// ViewPoint (include/unk_481390.h: position only) and G2_View (src/unk_4563e0.cpp: the camera step's view of ViewManager).
+// The class is now Camera (the name the 60 Render / Update parameters already used). Old text:
+#if 0
 class ViewObject : public SceneNode {
 public:
     ViewObject();
@@ -30,6 +37,48 @@ public:
     ViewMatrix basis;               // 0x184
     int stepArg;                    // 0x1c4
     unsigned char flag;             // 0x1c8
+};
+#endif
+
+// The camera axes as the renderers that copy them read them: Vec3 members at 0x60 / 0x70 (SceneNode::world rows 0 / 1). The original's
+// copy `Vec3 right = camera-><row>` compiles to CarRain::Render 0x46e430's bytes only as a direct Vec3 member of the camera pointer:
+// Camera::Right() (an inline accessor), a cast float pointer, or a nested rows struct (`camera->world` seen as Vec3 rows) move one fadd
+// operand order (4 bytes; not count-driven: k-probes unchanged). Interim view (tagged at its two uses, CarRain::Render and
+// CityLight::Render); lead: SceneNode's world matrix declared with Vec3 row members.
+struct CameraAxes {
+    unsigned char unk0[0x60];
+    Vec3 right;                     // 0x60: world row 0
+    float rightW;
+    Vec3 up;                        // 0x70: world row 1
+};
+
+// The camera: a scene node whose world matrix (SceneNode::world, 0x60) is the view; rows right / up / forward and the eye
+// position (the translation row). The camera step (ViewManager::FUN_00456b10) keeps the previous frame's pose at
+// 0x134..0x183 and the frame time at 0x1c4; the particle and rain renderers stretch their sprites along that motion.
+class Camera : public SceneNode {
+public:
+    Camera();                       // 0x4b77b0
+    virtual ~Camera();              // 0x4b78e0 (scalar deleting destructor 0x4b78c0)
+    void UpdateBasis();             // 0x4b78f0
+    Vec3& Right() { return *(Vec3*)&world.m[0]; }   // 0x60: camera x axis
+    Vec3& Up() { return *(Vec3*)&world.m[4]; }      // 0x70: camera y axis
+    Vec3& Forward() { return *(Vec3*)&world.m[8]; } // 0x80: camera z axis
+    // The projection getters (Stage::RenderSky passes them to the device: fld / fstp argument copies, where a plain member read is an
+    // integer move).
+    float NearPlane() { return nearPlane; }
+    float FarPlane() { return farPlane; }
+    float Fov() { return fov; }
+    float nearPlane;                // 0x124
+    float farPlane;                 // 0x128
+    float fov;                      // 0x12c
+    int autoFov;                    // 0x130: nonzero = the field of view follows the target distance (ViewManager::FUN_00456b10);
+                                    //        copied from the stage camera zone (ViewManager::UpdateZone)
+    int hasPrevious;                // 0x134: the previous-frame pose below is valid (cleared when the camera is reset)
+    float previousPosition[3];      // 0x138: last frame's position
+    ViewMatrix previous;            // 0x144: last frame's matrix (identity by the ctor)
+    ViewMatrix basis;               // 0x184
+    float frameTime;                // 0x1c4: the frame time of the camera step (the renderers' sprite stretch scale)
+    unsigned char flag;             // 0x1c8: 1 by the ctor; a stage camera zone with 0 keeps its own fixed pose
 };
 
 #endif

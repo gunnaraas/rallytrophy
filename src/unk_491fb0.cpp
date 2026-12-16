@@ -143,7 +143,7 @@ void RaceSession::UpdateViewport(int keep)
         Player* player = mode->m_players[m_followed];
         Car* car = player->car;
         ViewManager* view = m_view;
-        view->local = player->local != 0;
+        view->localPlayer = player->local != 0;
         DAT_00508db4 = car->interiorLoc.x;
         DAT_00508db8 = car->interiorLoc.y;
         DAT_00508dbc = car->interiorLoc.z;
@@ -233,12 +233,15 @@ struct IdentityMatrix {
     float m[16];
 };
 
+// 2026-12-15 (iteration 236): VirtualObject was the ViewManager seen through its slot 1 (SceneNode::Slot1 of the Camera). Old text:
+#if 0
 // A virtual object seen only through its slot 1 (the view manager and the draw
 // context have a vtable that the module-local views above hide in unk0).
 struct VirtualObject {
     virtual void Slot0();
     virtual void Slot1(void* argument);
 };
+#endif
 
 // The folded empty function 0x48e660 called without an object, and the empty
 // debug overlay at DAT_0056aeb0.
@@ -291,7 +294,7 @@ int RaceSession::FUN_00493650(int demo)
     DAT_00508d94 = car->bumperLoc.x;
     DAT_00508d98 = car->bumperLoc.y;
     camera->target = 0;
-    camera->local = 1;
+    camera->localPlayer = 1;
     DAT_00508d9c = car->bumperLoc.z;
     camera->FUN_00458150(&car->hoodLoc);
     IdentityMatrix world;
@@ -521,10 +524,10 @@ int RaceSession::FUN_00493650(int demo)
                 }
             }
             ViewManager* v = m_view;
-            ((VirtualObject*)v)->Slot1(0);
-            v->FUN_004b78f0();
+            v->Slot1(0);   // 2026-12-15 (iteration 236): was `((VirtualObject*)v)->Slot1(0);` (SceneNode slot 1 of the camera)
+            v->UpdateBasis();
             SetViewColor(DEVICE, v->fov, v->nearPlane, v->farPlane);
-            DEVICE->SetMatrix(v->m0, 1);
+            DEVICE->SetMatrix(v->world.m, 1);
             DrawContext* ctx = m_unk0c;
             ctx->ClearViews();
             FUN_0048e660_plain();
@@ -541,20 +544,20 @@ int RaceSession::FUN_00493650(int demo)
             ctx->unk184 = DAT_00501434 ? stage->unk1a4 : 0;
             ctx->views.Add(v);
             RaceMode* mode = m_mode;
-            mode->DrawSetup((int)ctx, (ViewPoint*)v);
+            mode->DrawSetup((int)ctx, v);   // 2026-12-15 (iteration 236): was `(ViewPoint*)v` (the ViewManager is a Camera)
             ctx->Slot1(v);
             ctx->FUN_004b7c80(DEVICE, v);
             car->SetupMirrorCamera(v);
             mode->DrawCars((int)ctx, (int)v, dt);
             if (DEVICE->BeginScene()) {
-                DEVICE->SetMatrix(v->m0, 1);
+                DEVICE->SetMatrix(v->world.m, 1);
                 SetViewColor(DEVICE, v->fov, v->nearPlane, v->farPlane);
                 m_stage->RenderSky(DEVICE, v);
                 mode->UpdateSounds(dt);
                 mode->DrawShadows((int)ctx, (int)v);
                 ctx->FUN_004b8160(DEVICE, v);
                 mode->DrawLights((int)ctx, (int)v);
-                mode->DrawNameTags((Camera*)v);
+                mode->DrawNameTags(v);   // 2026-12-15 (iteration 236): was `(Camera*)v`
                 DEVICE->Slot44(1);
                 DEVICE->Slot32(3);
                 m_stage->UpdateWeather(DEVICE, v, ctx, dtSec);
@@ -951,8 +954,8 @@ int RaceSession::FUN_00493650(int demo)
                 if (soundTimer <= 0) {
                     soundTimer = 64 - (-soundTimer) % 64;
                     ViewManager* listener = m_view;
-                    DAT_0056b0b0->SetListener(*(Matrix*)listener->m0);
-                    DAT_0056b0b0->SetListenerPosition(*(Vector3*)listener->pos);
+                    DAT_0056b0b0->SetListener(*(Matrix*)listener->world.m);
+                    DAT_0056b0b0->SetListenerPosition(*(Vector3*)&listener->position);
                     DAT_0056b0b0->Update();
                 }
             }
@@ -1044,7 +1047,7 @@ void RaceSession::HandleCameraKeys(ViewManager* view, int flag)
     int allowed = (!flag && !m_unk1b) ? 0 : 1;
     if (DAT_0057ba58[1]) {
         int select = 8;
-        if (!view->local) {
+        if (!view->localPlayer) {
             select = 7;
         }
         m_view->SelectView(select);
@@ -1120,7 +1123,8 @@ void TitleString::AppendN(const char* s, size_t n)
 }
 #pragma auto_inline(on)
 
-inline void CameraName::Assign(const char* text)
+// 2026-12-15 (iteration 236): CameraName is SceneName (the camera's SceneNode::name).
+inline void SceneName::Assign(const char* text)
 {
     unsigned int n = strlen(text);
     if (Grow(n, true)) {
@@ -1244,7 +1248,7 @@ int RaceSession::RunAttract(RaceMode* mode)
     float cameraDistance = DAT_005012f8;
     view->farPlane = cameraDistance;
     view->fov = 1.3508849f;
-    mode->m_camera = (RaceCamera*)view;
+    mode->m_camera = view;   // 2026-12-15 (iteration 236): was `(RaceCamera*)view` (m_camera is the ViewManager)
     mode->unk38 = (int)helper;
     mode->CreateStage((int)label, DAT_00501458);
     Stage* stage = mode->m_stage;
@@ -1382,7 +1386,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     view->farPlane = cameraDistance;
     view->nearPlane = 0.2f;
     view->fov = 1.3508849f;
-    mode->m_camera = (RaceCamera*)view;
+    mode->m_camera = view;   // 2026-12-15 (iteration 236): was `(RaceCamera*)view` (m_camera is the ViewManager)
     mode->unk38 = (int)helper;
     DEBUG_LOG("load track");
     mode->CreateStage((int)label, DAT_00501458);

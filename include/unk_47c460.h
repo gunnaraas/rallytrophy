@@ -51,6 +51,11 @@ public:
     float u2, v2;                      // 0x24
 };
 
+// 2026-12-15 (iteration 236): this Camera was a field view of the camera class (include/view_object.h, included by unk_481390.h):
+// position = SceneNode::position, right / up / forward = Right() / Up() / Forward() (SceneNode::world rows), eyePosition =
+// world.translation(), boxMin / boxMax / radius = boundsA.a / b / d, nearBits / farBits = nearPlane / farPlane (float; the integer
+// compares read their bits), hasLens = hasPrevious, lensPos = previousPosition, lensRot / lensW = previous.m, lensScale = frameTime. Old text:
+#if 0
 // The part of the camera Render reads.
 class Camera {
 public:
@@ -82,6 +87,7 @@ public:
     BYTE unk184[0x1c4 - 0x184];
     float lensScale;                   // 0x1c4: sprite stretch scale
 };
+#endif
 
 // The wheel (state) passed as the 4th argument of Spawn; slip values drive the emission.
 struct ParticleWheel {

@@ -117,14 +117,14 @@ inline float Dot(const Vec3& a, const Vec3& b) { return (a.y * b.y + a.z * b.z) 
 void CarLight::Render(RenderDevice* device, Camera* camera)
 {
     Vec3 v;
-    v.x = world.translation().x - camera->eyePosition.x;
+    v.x = world.translation().x - camera->world.translation().x;
     *(int*)&v.y = *(int*)&world.translation().y;
     *(int*)&v.z = *(int*)&world.translation().z;
-    v.y = v.y - camera->eyePosition.y;
-    v.z = v.z - camera->eyePosition.z;
-    float nearPlane = *(float*)&camera->nearBits;
-    float forwardDistance = v.x * camera->forward.x + v.y * camera->forward.y
-                          + v.z * camera->forward.z;
+    v.y = v.y - camera->world.translation().y;
+    v.z = v.z - camera->world.translation().z;
+    float nearPlane = camera->nearPlane;
+    float forwardDistance = v.x * camera->Forward().x + v.y * camera->Forward().y
+                          + v.z * camera->Forward().z;
     if (forwardDistance > nearPlane) {
         float inv = 1.0f / (float)sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
         float zz = v.z;
@@ -156,11 +156,11 @@ void CarLight::Render(RenderDevice* device, Camera* camera)
         double d2 = world.translation().z * m[10];
         t = (float)(d2 + world.translation().y * m[6]) + world.translation().x * m[2] + m[14];
         float& depth = t;
-        float n = *(float*)&camera->nearBits;
-        if (*(int*)&depth > *(int*)&n && (n = *(float*)&camera->farBits, *(int*)&depth < *(int*)&n)) {
+        float n = camera->nearPlane;
+        if (*(int*)&depth > *(int*)&n && (n = camera->farPlane, *(int*)&depth < *(int*)&n)) {
             t = depth - size;
             float& z = t;
-            n = *(float*)&camera->nearBits;
+            n = camera->nearPlane;
             if (*(int*)&z <= *(int*)&n) {
                 z = n;
             }

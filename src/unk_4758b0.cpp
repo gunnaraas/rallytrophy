@@ -150,7 +150,7 @@ void Sky::Render(SkyDevice* device, Camera* camera)
     }
     Vec4 clip;
     device->Slot44(1);
-    Vec3 point = direction + camera->eyePosition;
+    Vec3 point = direction + camera->world.translation();
     device->Project(&clip, point);
     if (clip.z <= 0.0f) {
         return;
@@ -236,7 +236,7 @@ void Sky::Render(SkyDevice* device, Camera* camera)
 // 2026-12-15 (iteration 226, ~22 compiles incl. Cast's TU): operator forms are not the lever: calls.py gives the original's call sequence exactly (0x419f00 +, 0x414330 - x2, 0x420430 k*v, all out of line, none inline). The 66-byte build comes back byte-for-byte when Vec3's user-written operator= is removed from include/vec3.h (header probe, restored): the only class-level difference from the old separate Vec3. The `r = q + sc * d` copy itself is identical either way (dword movs into r); what moves is the Length sum order and the point/d, tx/ty slot ties. void-returning operator= (probe): 786. Needs a header decision (NOTES iteration 226), no source spelling in this file found.
 void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
 {
-    int hasLens = camera->hasLens;
+    int hasLens = camera->hasPrevious;
     float prev = visibility;
     visibility = 0.0f;
     Vec4 clip;
@@ -244,7 +244,7 @@ void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
         return;
     }
     device->Slot44(1);
-    Vec3 point = direction + camera->eyePosition;
+    Vec3 point = direction + camera->world.translation();
     device->Project(&clip, point);
     if (clip.z <= 0.0f) {
         return;
@@ -265,7 +265,7 @@ void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
     corner.x = clip.x - half.x;
     corner.y = clip.y - half.y;
     float a = fabsf(n.z);
-    Vec3 q = camera->eyePosition;
+    Vec3 q = camera->world.translation();
     Vec3 r = q + direction;
     Vec3 d = r - q;
     float sc = 150.0f / (r - q).Length();

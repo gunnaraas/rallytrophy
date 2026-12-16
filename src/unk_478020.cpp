@@ -131,7 +131,7 @@ void ExhaustSmoke::Render(RenderDevice* device, Camera* camera)
         return;
     }
     EffectVertex v[4];
-    Vec3* right = &camera->right;
+    Vec3* right = &camera->Right();
     v[0].normal.x = 0;
     v[0].normal.y = 0;
     v[0].normal.z = 0;
@@ -148,10 +148,10 @@ void ExhaustSmoke::Render(RenderDevice* device, Camera* camera)
     v[1].u2 = v[1].v2 = 0;
     v[2].u2 = v[2].v2 = 0;
     v[3].u2 = v[3].v2 = 0;
-    Vec3* up = &camera->up;
+    Vec3* up = &camera->Up();
     const float* m = device->GetViewMatrix();
-    int nearZ = camera->nearBits;
-    int farZ = camera->farBits;
+    int nearZ = *(int*)&camera->nearPlane;
+    int farZ = *(int*)&camera->farPlane;
     for (Particle* p = particles; p; p = p->next) {
         Vec3* pp = &p->position;
         float depth = pp->y * m[6] + p->position.z * m[10] + p->position.x * m[2] + m[14];

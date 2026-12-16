@@ -415,11 +415,15 @@ struct CarBodyV {
 };
 #endif
 
+// 2026-12-15 (iteration 236): ViewPoint is the Camera (include/view_object.h; SceneNode::position at 0x14): DrawSetup / DrawSetupExcept
+// take the race's ViewManager and the mirror's camera. Old text:
+#if 0
 // An object with a position at 0x14 (the camera/viewpoint passed to the car setup).
 struct ViewPoint {
     BYTE unk0[0x14];
     Vec3 position;                     // 0x14
 };
+#endif
 
 // The stage being raced (another module).
 struct StartPosition {                 // 12 bytes
@@ -452,10 +456,22 @@ public:
     void UpdateAmbient(int dt);         // 0x4160c0: advance the stage by dt ms
     void PlayAll();               // 0x416010: begin the race loop
     void StopAll();               // 0x416050: end the race loop
+#if 0 // 2026-12-15 (iteration 236): the view is the Camera
     void CollectVisible(class ViewManager* view, class DrawContext* context); // 0x411170
+#endif
+    void CollectVisible(class Camera* view, class DrawContext* context); // 0x411170
+#if 0 // 2026-12-15 (iteration 236): the view is the Camera
     void RenderSky(class RaceDeviceSlots* device, class ViewManager* view); // 0x411350
+#endif
+    void RenderSky(class RaceDeviceSlots* device, class Camera* view); // 0x411350
+#if 0 // 2026-12-15 (iteration 236): the view is the Camera
     void UpdateWeather(class RaceDeviceSlots* device, class ViewManager* view, class DrawContext* context, float dt); // 0x411460
+#endif
+    void UpdateWeather(class RaceDeviceSlots* device, class Camera* view, class DrawContext* context, float dt); // 0x411460
+#if 0 // 2026-12-15 (iteration 236): the view is the Camera
     void UpdateSky(class RaceDeviceSlots* device, class ViewManager* view, class DrawContext* context, float dt); // 0x411490
+#endif
+    void UpdateSky(class RaceDeviceSlots* device, class Camera* view, class DrawContext* context, float dt); // 0x411490
     int trackNumber;                   // 0x00
     int stageCount;                    // 0x04
     BYTE unk08[0x1a4 - 0x08];
@@ -1102,10 +1118,14 @@ struct RaceEntry {
     char time[12];                     // +0x08: "MM:SS:hh" or "+M:SS:hh"
 };
 
+// 2026-12-15 (iteration 236): RaceCamera is the ViewManager (RaceSession::Run / RunAttract store `new ViewManager` here; target at
+// 0x1cc). Old text:
+#if 0
 struct RaceCamera {
     BYTE unk0[0x1cc];
     class Car* target;                 // 0x1cc
 };
+#endif
 
 // The VC6 std::string layout (allocator byte, pointer, length, reserve) whose
 // _Tidy (0x402700) the race-mode base constructor and destructor call out of
@@ -1169,11 +1189,17 @@ public:
     virtual void Draw();               // slot 15
     virtual void Slot16();
     virtual void DrawOverlay();        // slot 17
+#if 0 // 2026-12-15 (iteration 236): the view is the Camera
     virtual void DrawSetup(int a, struct ViewPoint* view); // slot 18
+#endif
+    virtual void DrawSetup(int a, class Camera* view); // slot 18
     virtual void DrawCars(int a, int b, int c); // slot 19
     virtual void DrawShadows(int a, int b);    // slot 20
     virtual void DrawLights(int a, int b);     // slot 21
+#if 0 // 2026-12-15 (iteration 236): the view is the Camera
     virtual void DrawSetupExcept(int a, struct ViewPoint* view, Car* skip); // slot 22
+#endif
+    virtual void DrawSetupExcept(int a, class Camera* view, Car* skip); // slot 22
     virtual void DrawShadowsExcept(int a, int b, Car* skip); // slot 23
     virtual void DrawLightsExcept(int a, int b, Car* skip); // slot 24
     virtual int IsJoined();            // slot 25
@@ -1188,7 +1214,10 @@ public:
     int unk28;                         // 0x28
     int unk2c;                         // 0x2c
     Stage* m_stage;                    // 0x30
+#if 0 // 2026-12-15 (iteration 236): the ViewManager
     struct RaceCamera* m_camera;       // 0x34
+#endif
+    class ViewManager* m_camera;       // 0x34
     int unk38;                         // 0x38
     int m_time;                        // 0x3c
     volatile int running;              // 0x40: started: set once tick counter reaches 10 and unk44 is set; ends the intro
@@ -1595,6 +1624,12 @@ extern int DAT_0056b0d0;               // accumulated race-loop time (ms)
 extern int DAT_004e2424[];             // lag limit (ms) per DAT_00501324 setting
 void ServiceCallback(int, int status, const char*, void* instance); // 0x483980 (gcd_authenticate_user callback; instance is the Player)
 
+// 2026-12-15 (iteration 236): MirrorView is the Camera (include/view_object.h: ViewObject, ctor 0x4b77b0, the SceneNode-derived
+// camera node). Its fields are the camera's: pos = SceneNode::position, unk20..unk40 = SceneNode::local (the rows the camera step
+// writes), m0..m3 = SceneNode::world (the view matrix), name = SceneNode::name (CameraName's Assign / Grow / Eos moved to SceneName),
+// zoneValue = autoFov, resetSmoothing = hasPrevious, savedPos = previousPosition, prevMatrix = previous, stepArg = frameTime. Its
+// slots 1-6 are SceneNode's. Old text:
+#if 0
 // A std::string (VC6 layout) of the camera whose _Grow and _Eos the original calls out of line.
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
@@ -1651,6 +1686,8 @@ public:
     int stepArg;                       // 0x1c4: argument of the camera step 0x456b10
     BYTE unk1c8[0x1cc - 0x1c8];
 };
+#endif
+#include "view_object.h"
 
 // 2026-12-15 (iteration 233): ViewTrace is TriCollector (include/unk_418570.h): ViewManager::buffer is the camera's sweep query. Old text:
 #if 0
@@ -1667,7 +1704,10 @@ struct ViewTrace {
 // The 0x254-byte camera of the race session, the chase/replay camera of a Car (ctor 0x456490, vtable 0x4e1b74).
 // Map: analysis/range-4563e0.md section 1.3. The camera presets (CameraPreset, include/unk_4563e0.h) live in a static
 // table. Fields 0x1cc..0x253 are named here; the vector at 0x220 is an inlined std::vector<int>::reserve(0x400) buffer.
+#if 0 // 2026-12-15 (iteration 236): the Camera
 class ViewManager : public MirrorView {
+#endif
+class ViewManager : public Camera {
 public:
     ViewManager();                     // 0x456490
     virtual ~ViewManager();            // 0x456620 (slot 0: scalar deleting destructor 0x456600)
@@ -1675,7 +1715,9 @@ public:
     void SetTarget(Car* car, Stage* stage); // 0x456660: SetTarget
     void PlaceCamera();               // 0x4566e0: PlaceCamera
     void FUN_00458150(void* viewport); // 0x458150: thiscall that ignores this; sets the fixed camera preset
+#if 0 // 2026-12-15 (iteration 236): Camera::UpdateBasis
     void FUN_004b78f0();               // 0x4b78f0 (called through the view's base class)
+#endif
     // The other M1 members (src/unk_4563e0.cpp)
     void UpdateFollowCamera(float dt);       // 0x456820: cheap per-frame follow (Car::Update)
     void UpdateZone();               // 0x4569e0: zone scan
@@ -1685,7 +1727,10 @@ public:
     Stage* stage;                      // 0x1d0
     int view;                          // 0x1d4: camera preset 0..8 (6 = mounted, 7 = fallback, 8 = automatic)
     int zoneCount;                     // 0x1d8: frames the zone has been confirmed
+#if 0 // 2026-12-15 (iteration 236): renamed: `local` would hide SceneNode::local of the Camera base
     BYTE local;                        // 0x1dc: the followed player is local
+#endif
+    BYTE localPlayer;                  // 0x1dc: the followed player is local
     BYTE unk1dd[3];
     int reset;                         // 0x1e0: restart the smoothing (ctor 1)
     int autoZone;                      // 0x1e4: automatic zone-driven camera selection
@@ -1694,8 +1739,14 @@ public:
     void* zone;                        // 0x1e8: current camera zone (Stage::0x414870)
     void* prevZone;                    // 0x1ec: candidate zone
 #endif
+#if 0 // 2026-12-15 (iteration 236): ZoneInfo is the Camera
     struct ZoneInfo* zone;             // 0x1e8: current camera zone (Stage::FindCameraZone 0x414870)
+#endif
+    Camera* zone;                      // 0x1e8: current camera zone (Stage::FindCameraZone 0x414870)
+#if 0 // 2026-12-15 (iteration 236): ZoneInfo is the Camera
     struct ZoneInfo* prevZone;         // 0x1ec: candidate zone
+#endif
+    Camera* prevZone;                  // 0x1ec: candidate zone
     // Note (G2, FUN_00456b10): the camera step uses +0x1f0 as the look-at target and +0x1fc as the camera position, the
     // reverse of the names below; the names are kept because the other functions only copy the pair around.
     Vec3 eye;                          // 0x1f0: eye output (empty destructors: EH states 1-4 of the constructor)
@@ -1738,10 +1789,19 @@ class DrawContext {
 public:
     DrawContext();                     // 0x4b7a40
     virtual ~DrawContext();            // slot 0 (scalar deleting destructor)
-    virtual void Slot1(ViewManager* view);
+    virtual void Slot1(Camera* view);   // 2026-12-15 (iteration 236): was ViewManager* (the camera)
+#if 0 // 2026-12-15 (iteration 236): the view is the Camera
     void FUN_004b7c80(class RaceDeviceSlots* device, ViewManager* view); // 0x4b7c80
+#endif
+    void FUN_004b7c80(class RaceDeviceSlots* device, Camera* view); // 0x4b7c80
+#if 0 // 2026-12-15 (iteration 236): the view is the Camera
     void FUN_004b8160(class RaceDeviceSlots* device, ViewManager* view); // 0x4b8160
+#endif
+    void FUN_004b8160(class RaceDeviceSlots* device, Camera* view); // 0x4b8160
+#if 0 // 2026-12-15 (iteration 236): the view is the Camera
     void FUN_004b82f0(class RaceDeviceSlots* device, ViewManager* view); // 0x4b82f0
+#endif
+    void FUN_004b82f0(class RaceDeviceSlots* device, Camera* view); // 0x4b82f0
     void ClearViews()
     {
         views.m_end = views.m_data;

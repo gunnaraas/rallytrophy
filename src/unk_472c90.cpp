@@ -289,11 +289,11 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
     world.m[13] = camera->position.y;
     world.m[14] = camera->position.z;
     ScenePoint wind;
-    if (camera->hasLens) {
-        wind.x = world.m[12] - camera->lensPos[0];
-        wind.y = world.m[13] - camera->lensPos[1];
-        wind.z = world.m[14] - camera->lensPos[2];
-        float scale = camera->lensScale;
+    if (camera->hasPrevious) {
+        wind.x = world.m[12] - camera->previousPosition[0];
+        wind.y = world.m[13] - camera->previousPosition[1];
+        wind.z = world.m[14] - camera->previousPosition[2];
+        float scale = camera->frameTime;
         wind.x *= 0.05f / scale;
         wind.y *= 0.05f / scale;
         wind.z *= 0.05f / scale;
@@ -313,8 +313,8 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
     qb.z = wind.z;
     qc.x = qc.y = qc.z = 0;
     qd.x = qd.y = qd.z = 0;
-    Vec3* fwd = &camera->forward;
-    X87Cross(&right.x, &camera->up.x, &camera->forward.x);
+    Vec3* fwd = &camera->Forward();
+    X87Cross(&right.x, &camera->Up().x, &camera->Forward().x);
     float w = streakWidth;
     qa -= (right * w) * 0.5f;
     qc += (right * w) * 0.5f;
@@ -358,8 +358,8 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
     dropMesh->primitiveCount = drawn * 2;
     dropMesh->vertexCount = drawn * 4;
     device->vf46(world.m, 1);
-    device->vf48((const float*)&camera->right, 1);
-    device->vf51(camera->fov, 1.0f, *(float*)&camera->nearBits, *(float*)&camera->farBits, 1);
+    device->vf48((const float*)&camera->Right(), 1);
+    device->vf51(camera->fov, 1.0f, camera->nearPlane, camera->farPlane, 1);
     device->SetRenderState(5, 0);
     device->vf42(4);
     device->vf35(material);
@@ -389,7 +389,7 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
     query.querySphere = &sphere;
     query.queryMax.z = hi.z;
     query.queryMin.y = lo.y;
-    float eyeDot = camera->eyePosition.z * camera->forward.z + camera->eyePosition.y * camera->forward.y + camera->eyePosition.x * camera->forward.x;
+    float eyeDot = camera->world.translation().z * camera->Forward().z + camera->world.translation().y * camera->Forward().y + camera->world.translation().x * camera->Forward().x;
     std::vector<CollTri*>* r = &query.tris;
     bool searched = false;
     bool found = false;

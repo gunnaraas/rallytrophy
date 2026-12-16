@@ -345,7 +345,7 @@ extern float DAT_005012f8;             // draw distance for the ghost fade
 // Per-car setup pass; also fades the ghost car with its distance to the view.
 // One FUN_00468c70 call after the if/else (VC6 duplicates it); the volatile reads and the volatile store of r stay.
 // History: analysis/history/unk_4856e0.md
-void RaceMode::DrawSetup(int a, ViewPoint* view)
+void RaceMode::DrawSetup(int a, Camera* view)   // 2026-12-15 (iteration 236): was ViewPoint* (the Camera)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
@@ -388,7 +388,7 @@ void RaceMode::DrawSetup(int a, ViewPoint* view)
 
 // FUNCTION: RALLYTROPHY 0x488c70
 // DrawSetup, skipping one car. Same form as 0x488aa0.
-void RaceMode::DrawSetupExcept(int a, ViewPoint* view, Car* skip)
+void RaceMode::DrawSetupExcept(int a, Camera* view, Car* skip)   // 2026-12-15 (iteration 236): was ViewPoint* (the Camera)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];

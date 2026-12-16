@@ -130,7 +130,7 @@ void WheelSpray::Render(RenderDevice* device, Camera* camera)
         return;
     }
     EffectVertex v[4];
-    Vec3* right = &camera->right;
+    Vec3* right = &camera->Right();
     v[0].normal.x = 0;
     v[0].normal.y = 0;
     v[0].normal.z = 0;
@@ -149,10 +149,10 @@ void WheelSpray::Render(RenderDevice* device, Camera* camera)
     v[3].u2 = v[3].v2 = 0;
     v[0].u = v[0].v = v[1].v = v[3].u = 0;
     v[1].u = v[2].u = v[2].v = v[3].v = 1.0f;
-    Vec3* up = &camera->up;
+    Vec3* up = &camera->Up();
     const float* m = device->GetViewMatrix();
-    int nearZ = camera->nearBits;
-    int farZ = camera->farBits;
+    int nearZ = *(int*)&camera->nearPlane;
+    int farZ = *(int*)&camera->farPlane;
     for (Particle* p = particles; p; p = p->next) {
         float depth = p->position.y * m[6] + p->position.z * m[10];
         depth += p->position.x * m[2];

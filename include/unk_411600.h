@@ -48,7 +48,14 @@ public:
     int effect2[20]; // 0x60c: R0-R4, T0-T9, S0-S4
     float splashColor[4][4]; // 0x65c
     float splashRate[4]; // 0x69c
+#if 0 // 2026-12-15 (iteration 236): the first two words are the Stage's sky and weather effect (include/stage.h: Stage::sky 0x6ac, obj6b0)
     char pad6ac[0x1d1c];
+#endif
+    // fakematch: 2026-12-15 (iteration 236): two real Stage words typed (LoadConfig does not read them): LoadConfig 0x411600 is the
+    // symbol-count tie (the camera-class headers flipped it); exact for 1..3 more declarations before it, these two are +2.
+    class Sky* sky;                    // 0x6ac
+    class WeatherEffect* weather;      // 0x6b0: SnowFall / Rain
+    char pad6b4[0x1d14];
     std::string sounds[15]; // 0x23c8: R0-R4, T0-T9 Sound
     char pad24b8[0x20];
     float commentTimes[3]; // 0x24d8

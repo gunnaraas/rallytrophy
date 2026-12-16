@@ -156,6 +156,11 @@ struct SceneName {
     }
     void Tidy(bool built); // original: FUN_00402700
     void Assign(const std::string&, unsigned int, unsigned int); // original: FUN_004024f0
+    // 2026-12-15 (iteration 236): the camera's name (SceneNode::name of the Camera) was the CameraName stand-in of include/unk_481390.h
+    // (RaceSession assigns "Car camera": _Grow and _Eos out of line, the copy inline); its members:
+    void Assign(const char* text);     // inline (src/unk_491fb0.cpp): _Grow(n, true), copy, _Eos(n)
+    bool Grow(unsigned int n, bool trim); // 0x402980
+    void Eos(unsigned int n);          // 0x402960
     std::allocator<char> alloc;
     char* ptr;
     unsigned int length, capacity;

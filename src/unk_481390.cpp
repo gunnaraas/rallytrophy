@@ -182,7 +182,7 @@ void NetRace::Update(int dt)
             }
             bool local = m_players[i] == m_localPlayer;
             Car* car = m_players[i]->car;
-            RaceCamera* camera = m_camera;
+            ViewManager* camera = m_camera;   // 2026-12-15 (iteration 236): was RaceCamera* (the ViewManager)
             if (camera->target != car) {
                 camera = 0;
             }

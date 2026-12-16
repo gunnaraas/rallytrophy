@@ -17,36 +17,37 @@ extern float DAT_004e13e0;
 // `double best` seeded from DAT_004e13e0.
 // History: analysis/history/unk_414750.md
 // 2026-12-15 (iteration 234): Stage member (was ZoneStage::FindZone; first / last = Stage::cameraZones).
-ZoneInfo* Stage::FindCameraZone(const float* p)
+// 2026-12-15 (iteration 236): the zones are Cameras (ZoneInfo retired): position, local rows, farPlane (the range), flag.
+Camera* Stage::FindCameraZone(const float* p)
 {
-    ZoneInfo* found = 0;
+    Camera* found = 0;
     double best = DAT_004e13e0;
     float d2;
-    for (ZoneInfo** it = cameraZones.first; it != cameraZones.last; ++it) {
-        ZoneInfo* z = *it;
+    for (Camera** it = cameraZones.first; it != cameraZones.last; ++it) {
+        Camera* z = *it;
         F3 d;
         d.x = p[0];
         d.y = p[1];
         d.z = p[2];
-        d.x -= z->pos[0];
-        d.y -= z->pos[1];
-        d.z -= z->pos[2];
+        d.x -= z->position.x;
+        d.y -= z->position.y;
+        d.z -= z->position.z;
         d2 = d.y * d.y;
         d2 += d.z * d.z;
         d2 += d.x * d.x;
-        if (d2 < best && d2 < z->radius * z->radius) {
-            if (!z->always) {
-                float t = d.y * z->axisC[1];
-                t += d.z * z->axisC[2];
-                t += d.x * z->axisC[0];
+        if (d2 < best && d2 < z->farPlane * z->farPlane) {
+            if (!z->flag) {
+                float t = d.y * z->local.m[9];
+                t += d.z * z->local.m[10];
+                t += d.x * z->local.m[8];
                 if (!(*(unsigned*)&t & 0x80000000)) {
-                    float a = d.y * z->axisA[1];
-                    a += d.z * z->axisA[2];
-                    a += d.x * z->axisA[0];
+                    float a = d.y * z->local.m[1];
+                    a += d.z * z->local.m[2];
+                    a += d.x * z->local.m[0];
                     if (fabsf(a) - 3.0f < t) {
-                        float b = d.y * z->axisB[1];
-                        b += d.z * z->axisB[2];
-                        b += d.x * z->axisB[0];
+                        float b = d.y * z->local.m[5];
+                        b += d.z * z->local.m[6];
+                        b += d.x * z->local.m[4];
                         if (fabsf(b) - 3.0f < t) {
                             best = d2;
                             found = z;

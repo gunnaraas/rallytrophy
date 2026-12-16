@@ -385,8 +385,10 @@ void CarRain::Render(RenderDevice* device, Camera* camera)
         liveHood.Multiply(&liveBody);
     }
     mesh->material = texture;
-    Vec3 right = camera->right;
-    Vec3 up = camera->up;
+    // 2026-12-15 (iteration 236): interim view: the axes as direct Vec3 members of the camera (CameraAxes, include/view_object.h: with
+    // camera->Right() / Up() 4 bytes differ); was `camera->right` / `camera->up` of the retired Camera field view.
+    Vec3 right = ((CameraAxes*)camera)->right;
+    Vec3 up = ((CameraAxes*)camera)->up;
     EffectVertex* v = mesh->vertices;
     Color color;
     color.value = 0xffffffff;

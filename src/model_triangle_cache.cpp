@@ -197,12 +197,12 @@ void ModelObject::Draw(RenderDevice* device, Camera* camera)
     void* owner;
     if (baked) {
         device->vf44(1);
-        ScenePoint offset = boundsA.c - (const ScenePoint&)camera->eyePosition;
+        ScenePoint offset = boundsA.c - (const ScenePoint&)camera->world.translation();
         mesh = meshes.FindByRadiusSquared(offset.SquaredLength());
         owner = 0;
     } else {
         device->vf46(world.m, 1);
-        ScenePoint offset = world.translation() - (const ScenePoint&)camera->eyePosition;
+        ScenePoint offset = world.translation() - (const ScenePoint&)camera->world.translation();
         mesh = meshes.FindByRadiusSquared(offset.SquaredLength());
         owner = this;
     }

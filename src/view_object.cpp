@@ -1,15 +1,15 @@
 #include "rallytrophy.h"
 #include "view_object.h"
 
-typedef char ViewObjectSizeCheck[sizeof(ViewObject) == 0x1cc ? 1 : -1];
+typedef char CameraSizeCheck[sizeof(Camera) == 0x1cc ? 1 : -1]; // 2026-12-15 (iteration 236): ViewObject is Camera (include/view_object.h)
 
 // FUNCTION: RALLYTROPHY 0x4b77b0
 // original: FUN_004b77b0
-ViewObject::ViewObject()
+Camera::Camera()
 {
     type = 3;
     basis.ClearOffDiagonal();
-    zone = resetSmoothing = 0;
+    autoFov = hasPrevious = 0;
     basis.SetIdentityDiagonal();
     previous.ClearOffDiagonal();
     nearPlane = 1;
@@ -21,12 +21,13 @@ ViewObject::ViewObject()
 
 // FUNCTION: RALLYTROPHY 0x4b78e0
 // original: FUN_004b78e0
-ViewObject::~ViewObject()
+Camera::~Camera()
 {
 }
 
 // FUNCTION: RALLYTROPHY 0x4b78c0
-// SYMBOL: ??_GViewObject@@UAEPAXI@Z
+// SYMBOL: ??_GCamera@@UAEPAXI@Z
+// 2026-12-15 (iteration 236): was `// SYMBOL: ??_GViewObject@@UAEPAXI@Z` (ViewObject is Camera).
 typedef void Generated_4b78c0();
 
 struct ViewVector {
@@ -38,7 +39,7 @@ struct ViewVector {
 // asm-kept: the cross product is the original's hand-written x87 block (fsubp st(5) schedule; same as W7_CROSS).
 // FUNCTION: RALLYTROPHY 0x4b78f0
 // original: FUN_004b78f0
-void ViewObject::UpdateBasis()
+void Camera::UpdateBasis()
 {
     const float* source = (const float*)this;
     ViewVector& forward = *(ViewVector*)&basis.m[8];

@@ -144,19 +144,19 @@ extern float DAT_00561d78[];
 struct LensMat : SceneTransform {
     __forceinline LensMat(const Camera* camera)
     {
-        m[0] = camera->lensRot[0];
-        m[1] = camera->lensRot[1];
-        m[2] = camera->lensRot[2];
-        m[3] = camera->lensRot[3];
-        m[4] = camera->lensRot[4];
-        m[5] = camera->lensRot[5];
-        m[6] = camera->lensRot[6];
-        m[7] = camera->lensRot[7];
-        m[8] = camera->lensRot[8];
-        m[9] = camera->lensRot[9];
-        m[10] = camera->lensRot[10];
-        m[11] = camera->lensRot[11];
-        m[15] = camera->lensW;
+        m[0] = camera->previous.m[0];
+        m[1] = camera->previous.m[1];
+        m[2] = camera->previous.m[2];
+        m[3] = camera->previous.m[3];
+        m[4] = camera->previous.m[4];
+        m[5] = camera->previous.m[5];
+        m[6] = camera->previous.m[6];
+        m[7] = camera->previous.m[7];
+        m[8] = camera->previous.m[8];
+        m[9] = camera->previous.m[9];
+        m[10] = camera->previous.m[10];
+        m[11] = camera->previous.m[11];
+        m[15] = camera->previous.m[15];
     }
     __forceinline void SetPos(const float* p)
     {
@@ -170,7 +170,7 @@ struct LensMat : SceneTransform {
 static __forceinline float LensView(const Camera* camera, SceneTransform& cam)
 {
     LensMat lens(camera);
-    lens.SetPos(camera->lensPos);
+    lens.SetPos(camera->previousPosition);
     cam.SetInverseOf(lens);
     // chained x, z, y like the original (VC6 re-associates the one-line form)
     const float (&L)[16] = lens.m; // fakematch: alias ranks the translation loads first (x87 operand order)
@@ -188,7 +188,7 @@ static __forceinline float LensView(const Camera* camera, SceneTransform& cam)
     t2 += L[14] * L[10];
     t2 += L[13] * L[9];
     cam.m[14] = -t2;
-    return camera->lensScale;
+    return camera->frameTime;
 }
 
 // FUNCTION: RALLYTROPHY 0x47b730
@@ -202,8 +202,8 @@ void CarEmitterC::Render(RenderDevice* device, Camera* camera)
     }
     Particle* p = particles;
     EffectVertex v[4];
-    Vec3* right = &camera->right;
-    Vec3* up = &camera->up;
+    Vec3* right = &camera->Right();
+    Vec3* up = &camera->Up();
     v[0].u = v[3].u = DAT_00561d78[0] + DAT_00561bb8[0];
     v[0].normal.x = 0;
     v[0].normal.y = 0;
@@ -227,9 +227,12 @@ void CarEmitterC::Render(RenderDevice* device, Camera* camera)
 #if 0 // 2026-12-15 (iteration 233): ViewMat is SceneTransform
     float k = 0.03f / (camera->hasLens ? (scale = LensView(camera, cam)) : (cam = *(const ViewMat*)view, scale = 1.0f)); // fakematch: scale assigned inside ?: arms
 #endif
+#if 0 // 2026-12-15 (iteration 236): the camera class names hasLens hasPrevious (include/view_object.h)
     float k = 0.03f / (camera->hasLens ? (scale = LensView(camera, cam)) : (cam = *(const SceneTransform*)view, scale = 1.0f)); // fakematch: scale assigned inside ?: arms
-    int nearZ = camera->nearBits;
-    int farZ = camera->farBits;
+#endif
+    float k = 0.03f / (camera->hasPrevious ? (scale = LensView(camera, cam)) : (cam = *(const SceneTransform*)view, scale = 1.0f)); // fakematch: scale assigned inside ?: arms
+    int nearZ = *(int*)&camera->nearPlane;
+    int farZ = *(int*)&camera->farPlane;
     for (; p; p = p->next) {
         float depth = p->position.z * view[10];
         depth = p->position.y * view[6] + depth;
@@ -265,7 +268,7 @@ void CarEmitterC::Render(RenderDevice* device, Camera* camera)
                 float ny = inv * dy;
                 ra = (*(const ScenePoint*)right) * nx;
                 ra += (*(const ScenePoint*)up) * ny;
-                X87Cross((float*)&rb, (const float*)&camera->forward, (const float*)&ra);
+                X87Cross((float*)&rb, (const float*)&camera->Forward(), (const float*)&ra);
             }
             ScenePoint pc, q;
             pc = *pos;

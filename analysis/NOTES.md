@@ -5686,3 +5686,55 @@ Note for the counter: attempts per note are better counted by "compiles" than da
   Count choice (tagged): the font's explicit `char unknown131[3]` padding left implicit for LoadConfig. Next: loading_replay.h's
   TextRenderer copy (split Sprite and Color/ColorArg into own headers first), LoadingLabel = LoadScreen, GlyphColor = Color, one
   camera class (ViewPoint/Camera/MirrorView/ViewManager).
+
+## Iteration 236 (camera classes) (2026-12-15)
+
+- One camera class: the former ViewObject (SceneNode type 3, ctor 0x4b77b0, dtor 0x4b78e0, vtable 0x4e29c8, 0x1cc bytes; created by
+  ModelFile::ReadCamera) is `class Camera : public SceneNode` in include/view_object.h (old class kept in `#if 0`). Fields: nearPlane
+  0x124, farPlane 0x128, fov 0x12c, autoFov 0x130, hasPrevious 0x134, previousPosition 0x138, previous 0x144, basis 0x184, frameTime
+  0x1c4, flag 0x1c8; UpdateBasis 0x4b78f0; inline Right / Up / Forward (world rows) and NearPlane / FarPlane / Fov.
+  - `class ViewManager : public Camera` (unk_481390.h; its `BYTE local` is localPlayer, it hid SceneNode::local). Retired views (all in
+    `#if 0` under dated mapping lines): ViewPoint, MirrorView (ctor + 6 slots), CameraName (SceneName: Assign/Grow/Eos moved there),
+    RaceCamera, ViewManager::FUN_004b78f0 (= UpdateBasis), unk_47c460.h's Camera field view, ZoneInfo (unk_414750.h: camera zones are
+    Cameras: radius = farPlane, value = autoFov, always = flag; Stage::cameraZones is StVecD<Camera*>, FindCameraZone returns Camera*),
+    EnvCamera / LightViewEnv / EnvBuf (unk_459230.h; LightViewEnv::Concat = SceneTransform::Multiply), G2_Zone / G2_Matrix (Concat) /
+    G2_View / G3CameraView (unk_4563e0.cpp), VirtualObject (unk_491fb0.cpp). Stage::CollectVisible / RenderSky / UpdateWeather /
+    UpdateSky and DrawSetup / DrawSetupExcept / DrawNameTags / DrawContext::Slot1 take Camera*. s_view (unk_464ab0.cpp) and the light
+    view in unk_459230.cpp are Cameras (all `(ViewManager*)` / `(ViewPoint*)` casts gone).
+  - Stage::RenderSky: the three file-static float accessors (fakematch) are retired: `view->Fov()`, `view->NearPlane()`,
+    `view->FarPlane()` (real inline getters) give the same fld/fstp; MATCH.
+  - Renderers (14 files): nearBits / right / up / forward / eyePosition / hasLens / lensPos / lensRot / lensW / lensScale / boxMin /
+    boxMax / radius are the Camera's names (nearPlane read as int where it was compared as bits, Right()/Up()/Forward(),
+    world.translation(), hasPrevious, previousPosition, previous.m, frameTime, boundsA.a/.b/.d).
+- Measurements (not count-driven unless said):
+  - CarRain::Render 0x46e430 / CityLight::Render: exact only when the axes are read as direct Vec3 members at 0x60 / 0x70 of the cast
+    struct. Inline accessors, cast float pointers, a nested rows struct and accessor helpers all give 4 bytes (k = 1..12 unchanged).
+    Kept as the interim view CameraAxes (include/view_object.h, tagged uses). Lead: SceneNode::world with Vec3 rows.
+  - FUN_00456b10: an inline StepCar accessor gives 2068 -> 2108; the cast stays a macro (STEP_CAR). FUN_004578c0: exact only with the
+    alias `ViewManager* v = this;` (5 bytes otherwise, k = 1..6 unchanged); tagged fakematch.
+- Reactors: after the header steps LoadConfig 0x411600 (6 bytes, the AppS-tail register pair) and SnowFall 0x474c50 (4 bytes) flipped
+  (FUN_004a2440, LoadSlot, SunFactor, CheckTriangles exact). k-probes on unk_411170.cpp (before the settle): exact at +1..+3, off at
+  +4..+8, 10, 12, 14, 16, 17 (the iteration-199 residue table fits no shift of these probes). Settled:
+  - LoadConfig: StageConfigLoader's pad6ac split into the two real Stage words it covers (`Sky* sky` 0x6ac, `WeatherEffect* weather`
+    0x6b0; +2), tagged fakematch in include/unk_411600.h (only unk_411170.cpp includes it).
+  - SnowFall: FillSnowVerts' loop back to `int j = n; while (j--)` (the iteration 177-180 tie); exact. (Moving the file's float
+    constants below the destructor did not help: 4 bytes.)
+- Result (full run): per-function results identical to the baseline in all 2085 functions (MATCH 2024 / NONMATCHING 61 / DIFF 0 /
+  COMPILE FAILED 0); reloccheck 105 findings, 0 definite; relocset 6; ehcheck 500 identical / 2 definite (as before); phantoms 706 ->
+  695 definite. Three rows are re-keyed, not new phantoms: CameraName::Grow / Eos are now SceneName::Grow / Eos (the same basic_string
+  _Grow / _Eos, the camera's name is its SceneName), and StVecD<ZoneInfo*>::Destroy is StVecD<Camera*>::Destroy. Every `//` line of the
+  main repo's versions of the changed files is present.
+- Not done (leads):
+  - SceneName::Assign could be `name = "Car camera"` (SceneName::operator=), retiring Grow / Eos; a declaration-count change in 47 TUs.
+  - CameraAxes: SceneNode::world rows as Vec3 members. G2_Car / G2_Body / G3CameraCar car views (STEP_CAR). UpdateBasis' raw offsets
+    (view_object.cpp); ViewMatrix = SceneTransform. scene_object.cpp's SceneViewBasis view (SceneNode::Slot1 takes the camera).
+  - Device views: SkyDevice / RenderDevice / RaceDeviceSlots are one renderer (casts at Sky / WeatherEffect / SceneNode::Render calls).
+  - EffectBase = SceneNode (8 phantom rows). ViewManager's eye / look names may be swapped semantically.
+- Merge review (iteration 236): accepted. One Camera : SceneNode class (view_object.h), ViewManager : Camera; ~15 camera views
+  retired (ViewPoint, MirrorView, CameraName, RaceCamera, ZoneInfo = Camera, EnvCamera, G2_Zone/Matrix/View, G3CameraView,
+  VirtualObject); RenderSky's accessor fakematch retired; phantoms 706 -> 695 (3 rows only renamed: CameraName -> SceneName
+  Grow/Eos, StVecD<Camera*>::Destroy). Steering kept, tagged: Stage pad 0x6ac split into sky/weather (LoadConfig), SnowFall
+  `int j = n; while (j--)`, FUN_004578c0's `ViewManager* v = this;` (replaces the old G2_View cast of this), interim CameraAxes view
+  in CarRain/CityLight::Render. Leads: SceneName::Assign + 47-TU recount, CameraAxes onto SceneNode::world, G2_Car/G3CameraCar,
+  UpdateBasis raw offsets, ViewMatrix = SceneTransform, one renderer class (SkyDevice/RenderDevice/RaceDeviceSlots),
+  EffectBase = SceneNode.

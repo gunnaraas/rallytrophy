@@ -236,10 +236,22 @@ public:
     void UpdateAmbient(int dt);         // 0x4160c0: advance the stage by dt ms
     void PlayAll();               // 0x416010: begin the race loop
     void StopAll();               // 0x416050: end the race loop
+#if 0 // 2026-12-15 (iteration 236): the view is the Camera
     void CollectVisible(class ViewManager* view, class DrawContext* context); // 0x411170
+#endif
+    void CollectVisible(class Camera* view, class DrawContext* context); // 0x411170
+#if 0 // 2026-12-15 (iteration 236): the view is the Camera
     void RenderSky(class RaceDeviceSlots* device, class ViewManager* view); // 0x411350
+#endif
+    void RenderSky(class RaceDeviceSlots* device, class Camera* view); // 0x411350
+#if 0 // 2026-12-15 (iteration 236): the view is the Camera
     void UpdateWeather(class RaceDeviceSlots* device, class ViewManager* view, class DrawContext* context, float dt); // 0x411460
+#endif
+    void UpdateWeather(class RaceDeviceSlots* device, class Camera* view, class DrawContext* context, float dt); // 0x411460
+#if 0 // 2026-12-15 (iteration 236): the view is the Camera
     void UpdateSky(class RaceDeviceSlots* device, class ViewManager* view, class DrawContext* context, float dt); // 0x411490
+#endif
+    void UpdateSky(class RaceDeviceSlots* device, class Camera* view, class DrawContext* context, float dt); // 0x411490
     // 2026-12-15 (iteration 220): these five were StageScene / StageView members; their `this` is the Stage (callers: Stage::Stage 0x40c9b0 calls Scan at 0x40e6a2 and the cell lookup,
     // CollectVisible 0x411170 calls Cell then CollectHandles with the cell).
     void ScanEffects();                    // 0x410380: LoadEffect for every mesh effect of the block and type-1 scene objects
@@ -259,7 +271,10 @@ public:
     void CollectNearPoint(TriCollector* out, S414Sphere* pos);  // 0x4114c0: collision meshes of pos's cell whose sphere contains pos
     void CollectInSphere(TriCollector* out, S414Sphere* sph);   // 0x411520: collision meshes of the cell whose sphere touches sph (XZ)
     void AddPoint();                       // 0x4149d0: appends a track point when the recorded body moved > 10 units
+#if 0 // 2026-12-15 (iteration 236): ZoneInfo is the Camera
     ZoneInfo* FindCameraZone(const float* p); // 0x414870: the camera zone whose view cone holds p (ZoneStage::FindZone, view retired)
+#endif
+    Camera* FindCameraZone(const float* p); // 0x414870: the camera zone whose view cone holds p (ZoneStage::FindZone, view retired)
     void LoadReset();                      // 0x414b20: data/reset<N>.bin into the checkpoint records (StageResetLoader view retired)
     void LoadSoundFiles();                 // 0x416260: stage<N>.npf speech records and stage<N>.spf positional sounds (StageSoundLoader view retired)
     void InitEnvironment(const class FlareString& dir); // 0x4137c0: flares / sky, weather effect, skid sprite, car environment map (SceneSetup view retired)
@@ -282,7 +297,10 @@ public:
 #if 0 // 2026-12-15 (iteration 234): the type-3 parts of model 1 are the camera zones (ZoneInfo, include/unk_414750.h; Stage::FindCameraZone 0x414870)
     StVecD<int> partObjs;                     // 0x078
 #endif
+#if 0 // 2026-12-15 (iteration 236): ZoneInfo is the Camera
     StVecD<ZoneInfo*> cameraZones;            // 0x078: the type-3 (camera) parts of model 1 (Stage::Stage), scanned by FindCameraZone
+#endif
+    StVecD<Camera*> cameraZones;              // 0x078: the type-3 (camera) parts of model 1 (Stage::Stage), scanned by FindCameraZone
 #if 0 // 2026-12-15 (iteration 234): U40A7B0Owner (see SOwner40A7B0 above)
     StVecD<SOwner40A7B0*> signs;         // 0x088
 #endif

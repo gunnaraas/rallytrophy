@@ -22,6 +22,10 @@ public:
 // Virtual-destructor record whose scalar deleting dtor is 0x4147a0.
 class CpRecord { public: CpRecord(); virtual ~CpRecord(); };
 
+// 2026-12-15 (iteration 236): ZoneInfo is the Camera (include/view_object.h): the stage's camera zones are the type-3 (camera) parts
+// of model 1. pos = SceneNode::position, axisA / B / C = SceneNode::local rows, radius = farPlane (0x128), value = autoFov (0x130),
+// always = flag (0x1c8). Old text:
+#if 0
 // A camera zone of the stage.
 struct ZoneInfo {
     BYTE unk0[0x14];
@@ -43,6 +47,7 @@ struct ZoneInfo {
     BYTE unk134[0x1c8 - 0x134];
     char always;                          // 0x1c8
 };
+#endif
 // 2026-12-15 (iteration 234): ZoneStage is the Stage (Stage::FindCameraZone over Stage::cameraZones, include/stage.h); old text:
 #if 0
 struct ZoneStage {

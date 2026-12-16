@@ -657,7 +657,7 @@ void ModelFile::ReadLight(File* file)
 void ModelFile::ReadCamera(File* file)
 {
     ModelPartRecord* rec = ReadModelPart(file);
-    ViewObject* view = new ViewObject;
+    Camera* view = new Camera;
     view->nearPlane = ReadModelFloat(file);
     view->farPlane = ReadModelFloat(file);
     float fov = ReadModelFloat(file);
@@ -678,7 +678,7 @@ void ModelFile::ReadCamera(File* file)
 void ModelFile::ReadCamera2(File* file)
 {
     ModelPartRecord* rec = ReadModelPart(file);
-    ViewObject* view = new ViewObject;
+    Camera* view = new Camera;
     view->nearPlane = ReadModelFloat(file);
     view->farPlane = ReadModelFloat(file);
     view->fov = ReadModelFloat(file);

@@ -27,9 +27,10 @@
 // 2026-12-15 (iteration 234): argument casts: CollectHandles takes the draw context as its GrowArray view (the array at
 // +0x124), Sky / WeatherEffect / SceneNode::Render take the device and the view under their own view names
 // (SkyDevice / RenderDevice, Camera): the same objects, not unified yet.
-void Stage::CollectVisible(ViewManager* view, DrawContext* context)
+// 2026-12-15 (iteration 236): the view is the Camera (the mirror passes its own camera); was `CollectHandles(Cell(view->pos), ...)`.
+void Stage::CollectVisible(Camera* view, DrawContext* context)
 {
-    CollectHandles(Cell(view->pos), (GrowArray*)context);
+    CollectHandles(Cell(&view->position.x), (GrowArray*)context);
     if (unk1374 != 0)
         ((GrowArray*)context)->Add((int)owned13a4->owner);
     if (trackRecording != 0)
@@ -73,45 +74,49 @@ void Stage::ReloadModels(int a)
 // fakematch: 2026-12-15 (iteration 234): the original reads the projection through float-returning accessors (the retired S6View's
 // Get124 / Get128 / Get12c: fld/fstp onto the argument slots); MirrorView (unk_481390.h) declares none, a header change there moves
 // the symbol-count reactors. Delete these when MirrorView gets its accessors.
+// 2026-12-15 (iteration 236): resolved: MirrorView is the Camera (include/view_object.h), whose NearPlane / FarPlane / Fov getters
+// RenderSky now calls; the file-static helpers are retired:
+#if 0
 static inline float NearPlane(MirrorView* v) { return v->nearPlane; }
 static inline float FarPlane(MirrorView* v) { return v->farPlane; }
 static inline float Fov(MirrorView* v) { return v->fov; }
+#endif
 
 // FUNCTION: RALLYTROPHY 0x411350
-void Stage::RenderSky(RaceDeviceSlots* device, ViewManager* view)
+void Stage::RenderSky(RaceDeviceSlots* device, Camera* view)
 {
-    obj18->position.x = view->pos[0];
-    obj18->position.y = view->pos[1];
-    obj18->position.z = view->pos[2];
+    obj18->position.x = view->position.x;
+    obj18->position.y = view->position.y;
+    obj18->position.z = view->position.z;
     float saved = view->farPlane;
     view->farPlane = 3000.0f;
-    device->SetClear(Fov(view), 1.0f, NearPlane(view), FarPlane(view), 1);
+    device->SetClear(view->Fov(), 1.0f, view->NearPlane(), view->FarPlane(), 1);
     SceneNode* obj = obj18;
     device->SetRenderState(5, 0);
     device->Slot42(8);
     obj->Slot1(0);
-    obj->Render((RenderDevice*)device, (Camera*)view);
+    obj->Render((RenderDevice*)device, view);
     if (sky != 0)
-        sky->Render((SkyDevice*)device, (Camera*)view);
+        sky->Render((SkyDevice*)device, view);
     device->Slot32(3);
     view->farPlane = saved;
-    device->SetClear(Fov(view), 1.0f, NearPlane(view), FarPlane(view), 1);
+    device->SetClear(view->Fov(), 1.0f, view->NearPlane(), view->FarPlane(), 1);
     device->SetRenderState(5, 1);
     device->Slot42(4);
 }
 
 // FUNCTION: RALLYTROPHY 0x411460
-void Stage::UpdateWeather(RaceDeviceSlots* device, ViewManager* view, DrawContext* context, float dt)
+void Stage::UpdateWeather(RaceDeviceSlots* device, Camera* view, DrawContext* context, float dt)
 {
     if (obj6b0 != 0)
-        obj6b0->Update((RenderDevice*)device, (Camera*)view, (int)context, (int)this, dt);
+        obj6b0->Update((RenderDevice*)device, view, (int)context, (int)this, dt);
 }
 
 // FUNCTION: RALLYTROPHY 0x411490
-void Stage::UpdateSky(RaceDeviceSlots* device, ViewManager* view, DrawContext* context, float dt)
+void Stage::UpdateSky(RaceDeviceSlots* device, Camera* view, DrawContext* context, float dt)
 {
     if (sky != 0)
-        sky->Update((SkyDevice*)device, (Camera*)view, (SkyWorld*)context, dt);
+        sky->Update((SkyDevice*)device, view, (SkyWorld*)context, dt);
 }
 
 // FUNCTION: RALLYTROPHY 0x4114c0

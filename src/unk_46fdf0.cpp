@@ -498,7 +498,7 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         g_shadowTriangleCount = 0;
         Vec3 c;
         Vec3& dir = LightRow(2);
-        Vec3* fwd = &camera->forward;
+        Vec3* fwd = &camera->Forward();
         // Keep the source products in the target's observed z/y/x accumulator order.
         float dt = fwd->z * dir.z;
         dt = fwd->y * dir.y + dt;
@@ -510,17 +510,17 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
             c.x = camera->position.x;
             c.y = camera->position.y;
             c.z = camera->position.z;
-            c += *(ScenePoint*)fwd * (camera->boxMax[2] + 0.01f);
+            c += *(ScenePoint*)fwd * (camera->boundsA.b.z + 0.01f);
         } else {
             DAT_00509500 = -*fwd;
             c.x = camera->position.x;
             c.y = camera->position.y;
             c.z = camera->position.z;
-            c += *(ScenePoint*)fwd * (camera->boxMin[2] - 0.01f);
+            c += *(ScenePoint*)fwd * (camera->boundsA.a.z - 0.01f);
         }
         DAT_0050950c = c.x * DAT_00509500.x + c.z * DAT_00509500.z + c.y * DAT_00509500.y;
 
-        Vec3* up = &camera->up;
+        Vec3* up = &camera->Up();
         float ut = up->z * dir.z;
         ut = up->y * dir.y + ut;
         ut = up->x * dir.x + ut;
@@ -531,20 +531,20 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
             c.x = camera->position.x;
             c.y = camera->position.y;
             c.z = camera->position.z;
-            c += *(ScenePoint*)up * (camera->boxMax[1] + 0.01f);
+            c += *(ScenePoint*)up * (camera->boundsA.b.y + 0.01f);
         } else {
             DAT_00509510 = -*up;
             c.x = camera->position.x;
             c.y = camera->position.y;
             c.z = camera->position.z;
-            c += *(ScenePoint*)up * (camera->boxMin[1] - 0.01f);
+            c += *(ScenePoint*)up * (camera->boundsA.a.y - 0.01f);
         }
         float s1 = c.z * DAT_00509510.z;
         s1 += c.y * DAT_00509510.y;
         s1 += c.x * DAT_00509510.x;
         DAT_0050951c = s1;
 
-        Vec3* right = &camera->right;
+        Vec3* right = &camera->Right();
         float dz = dir.z; float rt = dz * right->z;
         rt = right->y * dir.y + rt;
         rt = right->x * dir.x + rt;
@@ -555,17 +555,17 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
             c.x = camera->position.x;
             c.y = camera->position.y;
             c.z = camera->position.z;
-            c += *(ScenePoint*)right * (camera->boxMax[0] + 0.01f);
+            c += *(ScenePoint*)right * (camera->boundsA.b.x + 0.01f);
         } else {
             DAT_00509520 = -*right;
             c.x = camera->position.x;
             c.y = camera->position.y;
             c.z = camera->position.z;
-            c += *(ScenePoint*)right * (camera->boxMin[0] - 0.01f);
+            c += *(ScenePoint*)right * (camera->boundsA.a.x - 0.01f);
         }
         DAT_0050952c = DAT_00509520.z * c.z + DAT_00509520.y * c.y + c.x * DAT_00509520.x;
-        Vec3 lo = *(Vec3*)camera->boxMin;
-        Vec3 hi = *(Vec3*)camera->boxMax;
+        Vec3 lo = camera->boundsA.a;
+        Vec3 hi = camera->boundsA.b;
 
         float low = 1000.0f;
         for (int i = 0; i < 4; i++) {
@@ -583,8 +583,8 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         half.x *= 0.5f;
         half.y *= 0.5f;
         half.z *= 0.5f;
-        X87Xform(&g_shadowSphere.centre.x, &half.x, (const float*)&camera->right);
-        DAT_005095c0 = *(SceneTransform*)&camera->right;
+        X87Xform(&g_shadowSphere.centre.x, &half.x, (const float*)&camera->Right());
+        DAT_005095c0 = *(SceneTransform*)&camera->Right();
         DAT_00509680.m[0] = lightMatrix.m[0];
         DAT_00509680.m[1] = lightMatrix.m[1];
         DAT_00509680.m[2] = lightMatrix.m[2];
@@ -606,7 +606,7 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         DAT_00509640.m[12] = -(DAT_00509680.m[12] * DAT_00509680.m[0] + DAT_00509680.m[14] * DAT_00509680.m[2] + DAT_00509680.m[13] * DAT_00509680.m[1]);
         DAT_00509640.m[13] = -(DAT_00509680.m[12] * DAT_00509680.m[4] + DAT_00509680.m[14] * DAT_00509680.m[6] + DAT_00509680.m[13] * DAT_00509680.m[5]);
         DAT_00509640.m[14] = -(DAT_00509680.m[12] * DAT_00509680.m[8] + DAT_00509680.m[14] * DAT_00509680.m[10] + DAT_00509680.m[13] * DAT_00509680.m[9]);
-        DAT_00509600.Multiply((const SceneTransform*)&camera->right, &DAT_00509640);
+        DAT_00509600.Multiply((const SceneTransform*)&camera->Right(), &DAT_00509640);
 
         Vec3 corners[8];
         corners[0].x = corners[1].x = corners[4].x = corners[5].x = lo.x;
@@ -626,7 +626,7 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
                 maxY = (float)fabs(t.y);
         }
         DAT_005096e0 = maxX * 1.01f;
-        g_shadowSphere.radius = camera->radius;
+        g_shadowSphere.radius = camera->boundsA.d;
         DAT_00509570.x = lightMatrix.m[0];
         DAT_00509570.y = lightMatrix.m[1];
         DAT_00509570.z = lightMatrix.m[2];
