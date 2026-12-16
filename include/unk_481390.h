@@ -92,7 +92,7 @@ public:
     void FUN_004a0420();
     float FUN_004a0e60(Obstacle* ob, Vec3* unused);
     float FUN_004a1050(Obstacle* ob, Vec3* dir, int side);
-    void BuildObstacleCorners(Obstacle* ob, struct AiBody* src);
+    void BuildObstacleCorners(Obstacle* ob, class CarBody* src);
     int unk0;
     std::vector<Player*> listeners;    // 0x04
     Player* player;                    // 0x14
@@ -393,6 +393,9 @@ public:
 class AiNode;
 class AiSegment;
 
+// 2026-12-15 (iteration 243): fakematch: unused (the AI driver reads the real CarBody: position, vel at 0x1cc, local.m, boundsA.a / .b at
+// 0xa0 / 0xac; BuildObstacleCorners takes a CarBody*). Kept only for the declaration count: without it (-21/-22 symbols) LoadConfig
+// 0x411600 and FUN_004a2440 flip (analysis/NOTES.md iteration 243); retire it in a round that plans that residue.
 // A car body (Car+0x24) as the AI driver's opponent scan reads it.
 struct AiBody {
     BYTE unk0[0x14];

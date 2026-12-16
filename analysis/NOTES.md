@@ -6084,3 +6084,73 @@ Note for the counter: attempts per note are better counted by "compiles" than da
   order). ModelFile::ReadBatch 455 -> 86 at the original size (typed EffectVertex records fixed the file/ntris register swap; EH now
   matches); ReadBatchSmall stays exact with less steering (one tagged named colour). ScanObstacles 520 -> 511 on the real CarBody.
   ProjectMeshes unchanged (1059). Next header step from w2: declare BuildObstacleCorners(Obstacle*, CarBody*) to retire AiBody.
+
+## Iteration 243 (SlotMenu::Frame, ScanObstacles) - 2026-12-15
+
+- **AiBody's users are gone; the struct stays for the count.** include/unk_481390.h declares `BuildObstacleCorners(Obstacle* ob, class
+  CarBody* src)`; src/unk_49fee0.cpp reads the real CarBody everywhere (CheckObstacles `body->vel`, ScanObstacles without the
+  `(AiBody*)ocb` cast, FUN_004a0e60 `vel.z / vel.x`, FUN_004a1050 and BuildObstacleCorners `boundsA.a` (min) / `boundsA.b` (max) at
+  0xa0 / 0xac, `local.m`, `position`). All six exact functions of the file stay exact (BuildObstacleCorners 0x4a1390 286 B);
+  ScanObstacles unchanged (1146 / 1149 B, 511). The parameter change alone is neutral for the six reactors.
+- **Removing the AiBody struct is about -21/-22 symbols** before the reactors: FUN_004a2440 (winmain.cpp, 1973 differing) and
+  StageConfigLoader::LoadConfig 0x411600 (9 differing) flip; SnowFall, LoadSlot, SunFactor, CheckTriangles stay exact. Typedef probes
+  after the removed struct: k = 21 and 22 restore all six, k = 23 flips LoadConfig and SnowFall::SnowFall 0x474c50 (4 B). No natural
+  21/22-weight real declaration was found for this header (the views it still holds - OverlayImage = LoadingScreen, SessionObject =
+  VidImage, LoadTask = TextureCacheState - are removals, and retiring them touches unk_4303e0/unk_4856e0/unk_445e80/unk_452530). So
+  AiBody stays defined but unused, tagged `fakematch:` (dated) in the header; retire it together with one of those view retirements
+  (combined delta -64) or with a real +21/22 set.
+- **SlotMenu::Frame 0x44ed90 (still 1 byte, the _Eos `[edi+ecx]` vs `[ecx+edi]`).** The stand-in already has VC6's <xstring> shape
+  (checked against toolchain/vc98/include/xstring: `operator+=(_E)` -> `append(1, _C)` -> `_Eos(_N)` = `_Tr::assign(_Ptr[_Len = _N],
+  _E(0))`). The real std::string does not give the n base either: `labels[m_selected].text += c` plus 8 trailing inline calls (probe)
+  calls _Grow like the original and stores `[ecx+edi]`. Standalone probes (/O2 /Oa /G6 /GX): the operand order of `ptr + len` (fill)
+  and `ptr + n` (_Eos) is decided per function, not per site: in a loop that appends a char, a std::string local with two `c_str()`
+  calls before the loop flips BOTH stores to len/n base; a local with only a destructor, a char buffer or the string alone does not.
+  In the original Frame only the _Eos store is n base (the fill keeps ptr base), so it is not that switch alone. No change from:
+  plain `ptr[len = n] = 0` in EosInline (9 B), ResizeB as the header's `resize(n)` -> `resize(n, char())` with `erase(pos, m = npos)`
+  parameters, 1-16 nested inline calls in an unused local at the top of Frame. Lead: what per-function state orders commutative
+  address operands (the c_str() probe is the only flip found; compare it with the original's other std::string expansions in Frame).
+- **AIDriver::ScanObstacles 0x49ffa0: 511 unchanged.** The u3 form (`ob->unk0 = ocb->position; obstacles[i].unk0.y = 0;`) gives
+  1139 B / 505 with the exits merged; with it the six unk4c store orders, the y = 0 store after `side = 0` and one combined condition
+  (1138 B, one exit) change nothing. The original's two exits differ only by register (ob loaded into ecx at exit 1, right after the
+  `cmp [edi+0x164],ecx` with ecx = 1, and eax at exit 2), so the merge is a register tie of the u3 build, not a source-shape question.
+- Result (one full run): MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 105 findings, 0 definite; relocset 6;
+  ehcheck 500 identical / 2 definite; phantoms 544 definite. Changed: include/unk_481390.h (parameter type + dated fakematch comment on
+  AiBody), src/unk_49fee0.cpp (CarBody reads, dated lines), src/unk_44ea60.cpp (dated line only). ~95 single-file and probe compiles.
+
+## Iteration 243 (FUN_00417540, FUN_00456b10) - 2026-12-15
+
+- **Stage::FUN_00417540 0x417540: 2334 -> 2338 B (orig 2332), 1802 -> 1548 differing; every frame slot now the original's.**
+  The 12-byte frame surplus (0x9c vs 0x90) was three 4-byte float locals (player x / z, record z) that cannot reuse a 12-byte
+  slot (a local reuses a dead slot only at >= half its size, "Stack slot sharing" above): read as 12-byte AVec copies `pp` / `q`,
+  member-wise, they land in n2's and down's slots as in the original (pp.x / pp.z at -0x18 / -0x10, q.z at -0x58) and VC6 drops the
+  dead member stores itself (the original's lone x / z or z copies). Lever: **a float local at a 12-byte object's member offset in
+  the original is a member of a dead-member-eliminated struct copy, not a scalar.**
+  Then: dv as `AnimVec dv(body->position)` (a converting ctor: the state store after the copy, x forwarded into the subtract),
+  `lo = POS; hi = POS; lo.x -= ..; rad = ..` (block exact, Erase args as the original), `a = POS; b = POS;` before both y adds
+  (the forwarded a.y, b.y reloaded: VC6 forwards a copied member into the next x87 op only when no other copy intervenes),
+  `SV->trace.sphere = &sph` through this, the f4 <= fade arm first, AVec::Length as one sqrt expression, a 1023.0f literal (a
+  named DAT keeps the constant first: fld const; fmul member), and the frontNormal / backNormal / ray names (n1 / n2 / down tie in
+  weight; the name decides, iteration 70's rule: 2 of ~14 name triples tried gave the original's order). int puns of POS / dv / sph
+  are gone; obj is the ModelObject (boundsA.a.z / b.z, local.m rows, position). Not kept: moving `dir.y = 0` after the subtract
+  (same bytes as written before, but our build then really zeroes y; the original's store sits between the y load and the
+  y store, probably (inference) the original source zeroed it after and /Oa reordered it against the pointer accesses: behaviour of the binary is
+  y = r4 - r1, kept as written). Left: DIR / ov copies store x direct before the `lea` (the original materialises the pointer
+  first; every reference / pointer / helper form fuses the copy into the subtract), ph `fst ph; fst member` order, POS += r0
+  operand order (VC6 normalises every spelling), register choices (scan loop, mode-2 path, ms in ebx).
+  Header lead (not done, include/ owned elsewhere): Car is incomplete in unk_416f30.cpp: including include/unk_45e480.h there
+  clashes (C2011 NetSession from unk_4843e0.h, ModelFile from unk_4af950.h, both also defined in unk_45e480.h's include chain).
+  Once those duplicate class definitions are unified, `int car` / `*(CarBody**)(car + 0x24)` become `player->car->body`.
+- **ViewManager::FUN_00456b10 0x456b10: 3485 -> 3491 B (orig 3489), 2068 -> 865 differing, insdiff --norm 319 -> 238.**
+  `TriCollector* trace = &buffer;` declared at the Erase with the Erase arguments read through it: VC6 folds the arguments to
+  [this+0x224 / 0x228] (the original's edi-based loads) and the late `lea` gives trace esi and the look pointer ebx, the cam/trace
+  register swap open since 2026-11-13. (Declaring trace early and assigning it there: no effect; Erase args via `buffer.`: no swap
+  fix.) The `cam` alias of look is dropped (identical bytes). Left: zoneFov fld/fstp, lo/hi loads hoisted into the radius sqrt,
+  view 6 / look-at row2 x87 forwarding, x-held inv in the normalises, `this` slot rank (-0x10 vs -0x1c).
+- Merge review (iteration 243): both accepted. FUN_00456b10 2068 -> 865 (trace pointer at the Erase call fixes the cam/trace
+  register swap open since 2026-11-13); FUN_00417540 1802 -> 1548 with the original's 0x90 frame (new lever: a float at a 12-byte
+  object's member offset is a member of a struct copy, not a scalar). Name tie noted: frontNormal/backNormal/ray were chosen among
+  descriptive names because VC6 breaks the slot-order tie by name — documented at the site; tag it `// fakematch:` if the function goes
+  exact. AiBody stays defined but unused (tagged residue): removing it is -21/-22 symbols and flips FUN_004a2440 and LoadConfig; retire it
+  together with OverlayImage/SessionObject/LoadTask (combined about -64) or with a real +21/22 set. All AI code reads the real CarBody.
+  Behaviour kept honest: dir.y = 0 was not moved (moving it changes what the build computes). Next header lead: unify the duplicate
+  NetSession/ModelFile definitions so unk_416f30.cpp can include unk_45e480.h (Car typed, raw +0x24 body offset goes).

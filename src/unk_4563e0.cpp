@@ -586,6 +586,7 @@ inline float G2_NormLen(float* p)
 // 2026-12-15 (iteration 236): G2_View is retired: the camera step reads its own members (ViewManager / Camera: local = the
 // rows at 0x20, position, previousPosition / previous / hasPrevious / frameTime, the zone is a Camera, buffer = the trace); the followed
 // Car is read through the G2_Car view (STEP_CAR: Car is not restructured). Was `#define V ((G2_View*)this)`.
+// 2026-12-15 (iteration 243, ~12 compiles): 3485 -> 3491 bytes (orig 3489), 2068 -> 865 differing, insdiff --norm 319 -> 238 lines. Kept: `TriCollector* trace = &buffer;` declared at the Erase and the Erase arguments read through it (VC6 folds them to [this+0x224/0x228] as the original, and the late lea gives trace esi / cam ebx: the register swap is gone); the `cam` alias of look dropped (pure CSE, identical bytes). No effect: trace declared at the block top but assigned at the Erase. Left: zoneFov loaded by fld / stored after the look copies, d copy schedule, lo / hi loads hoisted into the radius sqrt (original loads them after), view 6 / look-at row2 x87 forwarding, x-held inv in the normalises, `this` slot rank.
 void ViewManager::FUN_00456b10(float dt)
 {
     float* matrix = local.m;
@@ -666,9 +667,7 @@ void ViewManager::FUN_00456b10(float dt)
                 float* result = (float*)&p0;
                 G2_TRANSFORM_ADD();
             }
-            TriCollector* trace = &buffer;
-            Vec3* cam = &look;
-            Vec3 d(*cam);
+            Vec3 d(look);
             d -= p0;
             Vec3 c;
             c.x = d.x * 0.5f;
@@ -681,12 +680,12 @@ void ViewManager::FUN_00456b10(float dt)
             sph.center.z = c.z;
             float dl; dl = d.z * d.z; dl = d.y * d.y + dl; dl = d.x * d.x + dl;
             sph.radius = (float)sqrt(dl) * 0.5f;
-            Vec3 lo(*cam);
-            Vec3 hi(*cam);
+            Vec3 lo(look);
+            Vec3 hi(look);
             {
                 float* l = &lo.x;
                 float* h = &hi.x;
-                const float* cp = &cam->x;
+                const float* cp = &look.x;
                 const float* pp = &p0.x;
                 for (int i = 0; i < 3; i++, cp++) {
                     float a = *cp - 0.1f;
@@ -707,6 +706,7 @@ void ViewManager::FUN_00456b10(float dt)
                     }
                 }
             }
+            TriCollector* trace = &buffer;
             trace->hits.Erase(trace->hits.begin(), trace->hits.end());
             G2_CopyCorner(trace->mn, lo);
             G2_CopyCorner(trace->mx, hi);
@@ -726,10 +726,10 @@ void ViewManager::FUN_00456b10(float dt)
                 e.y = hit.y - p0.y;
                 e.z = hit.z - p0.z;
                 if (trace->Cast(0.1f, &p0.x, &e.x, 0, 0) < 0.999f) {
-                    *cam = p0;
-                    *cam += d * t;
+                    look = p0;
+                    look += d * t;
                 } else {
-                    *cam = hit;
+                    look = hit;
                 }
             }
         }

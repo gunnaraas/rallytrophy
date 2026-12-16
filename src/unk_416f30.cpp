@@ -95,14 +95,19 @@ struct AVec {
     float Length() const
     {
         float c = z, b = y, a = x;
+        // 2026-12-15 (iteration 243): one expression; the original takes the fsqrt before it pops x / y / z. Old lines:
+#if 0
         float s = a * a; s = b * b + s; s = c * c + s; // original: (x*x + y*y) + z*z
         return (float)sqrt(s);
+#endif
+        return (float)sqrt(a * a + b * b + c * c);
     }
 };
 
 // Locals of the update are Vec3-like objects with an empty destructor (cleanup states 0-8 in the original) and
 // the hit sphere is a 16-byte object of the same kind; the direction scale returns a plain AVec (no state).
-struct AnimVec : AVec { AnimVec() {} AnimVec(float x_, float y_, float z_) { x = x_; y = y_; z = z_; } ~AnimVec() {} AnimVec& operator=(const AVec& v) { x = v.x; y = v.y; z = v.z; return *this; } };
+struct AnimVec : AVec { AnimVec() {} AnimVec(float x_, float y_, float z_) { x = x_; y = y_; z = z_; } ~AnimVec() {} AnimVec& operator=(const AVec& v) { x = v.x; y = v.y; z = v.z; return *this; }
+    AnimVec(const Vec3& v) { x = v.x; y = v.y; z = v.z; } }; // 2026-12-15 (iteration 243): from the car body's position
 struct AnimSphere { float x, y, z, r; ~AnimSphere() {} };
 // 2026-12-15 (iteration 230): AnimDir retired: 0x40b0c0 is the real Vec3::operator*(float); FUN_00417540 writes
 // `(Vec3&)a += (const Vec3&)DIR * k;` (full-expression temporary; AVec / AnimVec stay as the stand-ins of the members, the casts bridge
@@ -140,7 +145,10 @@ struct AnimStageView {
     int active;                           // 0x1374
     AVec pos;                             // 0x1378
     AVec vec1384;                         // 0x1384
+#if 0 // 2026-12-15 (iteration 243): an AnimVec (its operator= from a record point); bytes unchanged. Old line:
     AVec dir;                             // 0x1390
+#endif
+    AnimVec dir;                          // 0x1390
     AnimWord w139c, w13a0;                // 0x139c, 0x13a0
 #if 0
     AnimalPart* animal;                   // 0x13a4
@@ -313,6 +321,7 @@ void Stage::Reset()
 // 2026-12-13 (iteration 137, rung 3b, ~6 compiles): the file-local AnimCross block replaced by the shared X87Cross(o, a, b) (output first) at both call kinds (record cross, obj cross x2): insdiff --norm 525 -> 501 lines, size unchanged (2339, 1862 differing bytes). No effect: o2/ov declaration order swapped (503), o3 local for the output (501). Left: same as it.130 (Erase lea/arg hoist, DIR copy, POS.z += order, obj+0x14 int-bit copy at the tail which is a pun and not kept).
 // 2026-12-14 (iteration 149, rung 3b, ~38 compiles, no change kept: 2339 bytes, insdiff --norm 501): no effect (identical 501): r0 index forms (idx*0x24+base, int r0, flag temp), flag-test address spellings in the scan loop, px/pz decl order, extra initialised locals (lever s, 1-3), F244 compare spellings (VC6 normalises), trace pointer after Erase args, trace->mode/sphere store position, rate store after dv.z, dv.z/hi/lo statement order. Worse: r instead of r0 (510), REC(idx)[8] float test (539), `rate`/`f4` as double (523), e244 local/reference (507/515), `trace->lo = lo` struct copies (539), b2 inlined (519), rate as int copy (520), member-first ph forms: `F13a0 = ph = ...` adds the original's pre-floor member store but +12 bytes (2351, 504), `F13a0 += ...` (511). Left unchanged: original keeps rate in an int-copied slot and dv at ebp-0x44 (ours -0x40), compares `fld f4; fcomp F244` (ours reversed), Erase lea/arg hoist, DIR copy via lea eax.
 // 2026-12-14 (iteration 161, rung 3b, ~35 compiles, insdiff --norm 501 -> 469 lines, 2339 bytes unchanged, orig 2332, 1862 -> 1861 differing): kept (natural): `AnimSphere sph;` declared at its first use after the lo/hi arithmetic (EH state 3 store now lands right before the Erase call as in the original, 501 -> 481), and `AnimVec down(0, DAT*DAT, 0)` built by a Vec3(x,y,z) constructor so its stores precede the state-8 store (481 -> 469). Steered variant not kept: SetColour(*(float*)&F(0x13a0, int)) gives the original's `mov eax,[mem]; push eax` argument (469 -> 458, 2336 bytes) but mixes int/float spellings of one member. No effect or worse: sph store order r,y,z,x; `AVec* dir` local for the DIR copy (copy fuses, 2316 bytes, 505 lines); a/b both copied before the y adds (524); up declared before `DIR *=` or before the cross (475); AVec up; down.x = down.z = 0; f4 <= F244 branch order (VC6 normalises); px/pz decl swap (px/pz still take a fresh slot: frame 0x9c vs 0x90, the original shares them with n2); float stores for the 0x139c/0x13a0 zeros (495); o2 as three float stores (463 lines but +8 bytes: fld/fstp instead of int copies); obj+0x14 as AVec copy from POS (2245 bytes, re-bases). Left: frame layout (px/pz slots, a/b rank, down vs n1/lo rank), Erase lea/arg hoist, DIR copy through eax, mov edi,1 CSE, SetColour argument load.
+// 2026-12-15 (iteration 243, ~60 compiles): 2334 -> 2338 bytes (orig 2332), 1802 -> 1548 differing; frame 0x9c -> 0x90 and EH states 0-3, 8 at the original's slots. Kept (natural): the player position and the record point read as 12-byte AVec copies `pp` / `q` (member-wise, so VC6 drops the dead y / x,y stores; a float local cannot reuse a 12-byte slot, these share n2's and down's slots as in the original: frame 0x9c -> 0x94 -> 0x90); dv built by an AnimVec(const Vec3&) ctor from the car body's position (state 0 store after the copy, x forwarded into the subtract: exact block); lo = POS; hi = POS; then the box arithmetic with `lo.x -= ..` before `rad` (exact block, Erase args as the original); sph from POS members; `SV->trace.sphere` through this (the original stores it via esi); a = POS; b = POS; before both y adds (a/b slots and the forwarded a.y exact); `if (f4 <= fade) rate = speedB; else lerp` (the original's block order); `w13a0 += ..; w13a0 -= floor(w13a0)`; AVec::Length as one expression (fsqrt before the pops); 1023.0f as a literal (fld limScale first; the DAT is a pool constant); dir an AnimVec member; obj typed (ModelObject: boundsA.a.z / b.z, local.m rows, position); ov / o2 as AVec*. No effect / worse: DIR via AnimVec& / AVec& / AVec* / chained / SetUnitDir forceinline helper (copy fuses or re-bases, 1547-2008), dir.y zero after the subtract (same bytes but zeroes y in our build: behaviour change, not kept), Normalize() member (1620), ov Length() (1550, fuses), *(AVec*)obj->position = POS and POS = r3 block copies (re-base, 1587-1607), pos as AnimVec member, ph as `ph = w += ..` (fst member/ph swapped, 1563) or `w = ph = ..` (1531 at the time), hi.y = rad + hi.y / operator+= as v.x + x (VC6 normalises), sph store order, ms += dt, `up` declared before the cross (1550). Names: n1 / n2 / down renamed frontNormal / backNormal / ray (the three 12-byte locals tie in weight and VC6 breaks the tie by name, NOTES iteration 70; na/nb, front/back, hitA/hitB, normalFront/normalBack and down/drop/probe kept a swap): every frame slot now equals the original's (ehcheck --nonmatching: no [frame] hint left). Left: DIR / ov copies store x direct before the lea, ph fst order, POS += r0 operand order, register choices in the scan loop / mode-2 path / ms update. Car is incomplete in this TU (include/unk_45e480.h clashes with unk_4af950.h / unk_4843e0.h here), so `car` stays an int with the +0x24 body offset.
 void Stage::FUN_00417540(Player* player, int time, int dt)
 {
     int car = (int)player->car;
@@ -337,8 +346,9 @@ void Stage::FUN_00417540(Player* player, int time, int dt)
             local30 = (time - tk) + dt;
             SV->histCursor = k + 1;
         } else {
-            float px = *(float*)(*(int*)(car + 0x24) + 0x14);
-            float pz = *(float*)(*(int*)(car + 0x24) + 0x1c);
+            CarBody* body = *(CarBody**)(car + 0x24);
+            AVec pp;
+            pp.x = body->position.x; pp.y = body->position.y; pp.z = body->position.z;
             float r2 = SV->radius * SV->radius;
             float best = r2; best *= DAT_004e1330;
             float dd = SV->radius - SV->fade;
@@ -348,9 +358,10 @@ void Stage::FUN_00417540(Player* player, int time, int dt)
             for (; i < vec.size(); i++, off += 0x24) {
                 if (*(int*)((int)SV->recs.first + 0x20 + off) != 0) {
                     float* p = (float*)((int)SV->recs.first + off);
-                    float dx = p[0] - px;
-                    float pz2; *(int*)&pz2 = *(int*)&p[2];
-                    float dz = pz2 - pz;
+                    AVec q;
+                    q.x = p[0]; q.y = p[1]; q.z = p[2];
+                    float dx = q.x - pp.x;
+                    float dz = q.z - pp.z;
                     float d = dz * dz + dx * dx;
                     if (d < r2 && d > inner && d < best) {
                         idx = i;
@@ -362,7 +373,7 @@ void Stage::FUN_00417540(Player* player, int time, int dt)
             r = REC(idx);
             r[8] = 0.0f;
             if (SV->mode != 2) {
-                int lim = RoundF(SV->limScale * DAT_004e1404);
+                int lim = RoundF(SV->limScale * 1023.0f);
                 if ((rand() & 0x3ff) > lim) goto tail;
             }
             SV->pos.x = r[0];
@@ -371,7 +382,7 @@ void Stage::FUN_00417540(Player* player, int time, int dt)
             SV->pos.y = r[1];
             float up[3] = { 0.0f, 1.0f, 0.0f };
             *(int*)&SV->dir.y = 0;
-            *(AnimVec*)&DIR = *(AVec*)&r[3];
+            DIR = *(AVec*)&r[3];
             DIR -= *(AVec*)&r[0];
             SV->w139c.i = 0;
             SV->w13a0.i = 0;
@@ -390,32 +401,29 @@ void Stage::FUN_00417540(Player* player, int time, int dt)
 tail:
     int cur = SV->cur;
     if (-1 < cur && SV->active != 0) {
-        int b2 = *(int*)(car + 0x24);
-        AnimVec dv;
-        dv.x = *(float*)(b2 + 0x14);
+        CarBody* b2 = *(CarBody**)(car + 0x24);
+        AnimVec dv(b2->position);
         rate = SV->speedA;
-        *(int*)&dv.y = *(int*)(b2 + 0x18);
-        *(int*)&dv.z = *(int*)(b2 + 0x1c);
         dv -= POS;
         f4 = dv.x * dv.x;
         f4 = dv.z * dv.z + f4;
         f4 = dv.y * dv.y + f4;
         f4 = (float)sqrt(f4);
         if (f4 < SV->fade + SV->fade) {
-            if (f4 > SV->fade) {
+            if (f4 <= SV->fade) {
+                rate = SV->speedB;
+            } else {
                 f4 = f4 - SV->fade;
                 f4 = f4 / SV->fade;
                 rate = (DAT_004e1348 - f4) * SV->speedB;
                 rate += f4 * SV->speedA;
-            } else {
-                rate = SV->speedB;
             }
         }
         f5 = (float)dt * DAT_004e1400;
         SV->ms = SV->ms + dt;
         r = REC(cur);
-        float ph = SV->w13a0.f + (f5 * SV->phaseScale * rate) / SV->speedA;
-        SV->w13a0.f = ph - (float)floor(ph);
+        SV->w13a0.f += (f5 * SV->phaseScale * rate) / SV->speedA;
+        SV->w13a0.f -= (float)floor(SV->w13a0.f);
         f5 = f5 * rate + SV->w139c.f;
         SV->w139c.f = f5;
         if (r[6] < f5) {
@@ -433,15 +441,9 @@ tail:
 
         AnimVec lo;
         AnimVec hi;
-        lo.x = POS.x - DAT_004e13dc;
-        int py = *(int*)&POS.y;
-        int pz = *(int*)&POS.z;
-        int px = *(int*)&POS.x;
-        *(int*)&lo.y = py;
-        *(int*)&lo.z = pz;
-        *(int*)&hi.x = px;
-        *(int*)&hi.y = py;
-        *(int*)&hi.z = pz;
+        lo = POS;
+        hi = POS;
+        lo.x -= DAT_004e13dc;
         float rad = DAT_004e13f4 + DAT_004e13f4;
         lo.y -= rad;
         lo.z -= DAT_004e13dc;
@@ -449,14 +451,14 @@ tail:
         hi.y += rad;
         hi.z += DAT_004e13dc;
         AnimSphere sph;                // x y z radius
-        *(int*)&sph.x = px;
-        *(int*)&sph.y = py;
-        *(int*)&sph.z = pz;
+        sph.x = POS.x;
+        sph.y = POS.y;
+        sph.z = POS.z;
         sph.r = rad;
         AnimTrace* trace = &SV->trace;
         ((AnimalTrace*)trace)->Erase(trace->first, trace->last);
         trace->mode = 0xf;
-        trace->sphere = &sph;
+        SV->trace.sphere = &sph;
         trace->lo.x = lo.x;
         trace->lo.y = lo.y;
         trace->lo.z = lo.z;
@@ -469,48 +471,51 @@ tail:
         // 2026-12-15 (iteration 234): AnimTrace / AnimSphere stay the stand-ins of TriCollector / S414Sphere (the sphere here has an empty dtor: EH state).
         CollectInSphere((TriCollector*)trace, (S414Sphere*)&sph);
 
-        int obj = *(int*)((int)SV->animal + 0xc);
+        ModelObject* obj = SV->animal->owner;   // the animal's model part
         AnimVec a;
         AnimVec b;
         a = POS;
-        a.y += DAT_004e13f8;
         b = POS;
+        a.y += DAT_004e13f8;
         b.y += DAT_004e13f8;
-        (Vec3&)a += (const Vec3&)DIR * *(float*)(obj + 0xb4);
-        (Vec3&)b += (const Vec3&)DIR * *(float*)(obj + 0xa8);
-        AnimVec n1;
-        AnimVec n2;
+        (Vec3&)a += (const Vec3&)DIR * obj->boundsA.b.z;
+        (Vec3&)b += (const Vec3&)DIR * obj->boundsA.a.z;
+        AnimVec frontNormal;
+        AnimVec backNormal;
         // 2026-12-14 (iteration 189): -2.0f as the pooled literal (was the static DAT_004e13fc) so DAT_004e13f8 loads first as the original; sizes unchanged.
+#if 0 // 2026-12-15 (iteration 243): renamed ray (n1 / n2 are frontNormal / backNormal: the name breaks the slot-order tie). Old line:
         AnimVec down(0.0f, DAT_004e13f8 * -2.0f, 0.0f); // -2.0f is the pooled literal DAT_004e13fc
-        float h1 = ((AnimalTrace*)trace)->Cast(0.1f, &a.x, &down.x, &n1.x, 0);
-        float h2 = ((AnimalTrace*)trace)->Cast(0.1f, &b.x, &down.x, &n2.x, 0);
+#endif
+        AnimVec ray(0.0f, DAT_004e13f8 * -2.0f, 0.0f); // -2.0f is the pooled literal DAT_004e13fc
+        float h1 = ((AnimalTrace*)trace)->Cast(0.1f, &a.x, &ray.x, &frontNormal.x, 0);
+        float h2 = ((AnimalTrace*)trace)->Cast(0.1f, &b.x, &ray.x, &backNormal.x, 0);
         (SV->animal)->Interp(SV->w13a0.f);
 
         if (h1 < DAT_004e1348 && h2 < DAT_004e1348) {
-            float* ov = (float*)(obj + 0x40);
-            float* o2 = (float*)(obj + 0x20);
-            *(AVec*)ov = n1;
-            *(AVec*)ov -= n2;
-            float q = ((AVec*)ov)->x * ((AVec*)ov)->x;
-            q = ((AVec*)ov)->y * ((AVec*)ov)->y + q;
-            q = ((AVec*)ov)->z * ((AVec*)ov)->z + q;
-            *(AVec*)ov *= DAT_004e1348 / (float)sqrt(q);
-            *(AVec*)o2 = *(AVec*)&SV->vec1384.x;
-            X87Cross((float*)(obj + 0x30), ov, o2);
-            *(float*)(obj + 0x14) = SV->pos.x;
-            *(float*)(obj + 0x18) = SV->pos.y;
-            *(float*)(obj + 0x1c) = SV->pos.z;
-            *(float*)(obj + 0x18) = (n2.y + n1.y) * DAT_004e138c;
+            AVec* ov = (AVec*)&obj->local.m[8];
+            AVec* o2 = (AVec*)&obj->local.m[0];
+            *ov = frontNormal;
+            *ov -= backNormal;
+            float q = ov->x * ov->x;
+            q = ov->y * ov->y + q;
+            q = ov->z * ov->z + q;
+            *ov *= DAT_004e1348 / (float)sqrt(q);
+            *o2 = SV->vec1384;
+            X87Cross(&obj->local.m[4], &ov->x, &o2->x);
+            obj->position.x = SV->pos.x;
+            obj->position.y = SV->pos.y;
+            obj->position.z = SV->pos.z;
+            obj->position.y = (backNormal.y + frontNormal.y) * DAT_004e138c;
             return;
         }
-        float* ov = (float*)(obj + 0x40);
-        float* o2 = (float*)(obj + 0x20);
-        *(AVec*)ov = DIR;
-        *(AVec*)o2 = *(AVec*)&SV->vec1384.x;
-        X87Cross((float*)(obj + 0x30), ov, o2);
-        *(float*)(obj + 0x14) = SV->pos.x;
-        *(float*)(obj + 0x18) = SV->pos.y;
-        *(float*)(obj + 0x1c) = SV->pos.z;
+        AVec* ov = (AVec*)&obj->local.m[8];
+        AVec* o2 = (AVec*)&obj->local.m[0];
+        *ov = DIR;
+        *o2 = SV->vec1384;
+        X87Cross(&obj->local.m[4], &ov->x, &o2->x);
+        obj->position.x = SV->pos.x;
+        obj->position.y = SV->pos.y;
+        obj->position.z = SV->pos.z;
     }
 }
 

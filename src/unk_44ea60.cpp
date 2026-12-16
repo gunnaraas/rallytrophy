@@ -324,6 +324,14 @@ static __forceinline C_Profile* ProfileOf(void* game) { return (C_Profile*)((Men
 // ifs / `if (0 < count) { unsigned n = len + count; ... }` / n declared first, `len + 1` / `count + len` / `len + ptr`,
 // __forceinline on any of the three, a C_Str* local at the site, `C_Str* lt` at the second reject site; real
 // `text += c` inlines _Grow (3448 B). Not a symbol-count tie: 0-8, 12..60 typedefs before Frame and 1-8 unused locals: no flip.
+// 2026-12-15 (iteration 243, ~25 compiles): the stand-in is already VC6's own <xstring> shape (operator+=(_E) -> append(1, _C) ->
+// _Eos(_N) = `_Tr::assign(_Ptr[_Len = _N], _E(0))`, _Ptr/_Len/_Res unsigned, _Grow's default `_Trim = false`). The real header does
+// not give the n base either: `labels[m_selected].text += c` with 8 trailing inline calls (probe only) calls _Grow like the original
+// and still stores `[ecx+edi]` (3390 B, 94 differing from the probe calls). Standalone probes: the operand order of both `ptr + len`
+// (fill) and `ptr + n` (_Eos) flips per FUNCTION, not per site (a std::string local plus two `c_str()` calls before the loop flips
+// both to len/n base, a local with only a destructor or a char buffer does not); in Frame the fill keeps ptr base and only _Eos is
+// n base in the original. No change from: plain `ptr[len = n] = 0` in EosInline (9 B), ResizeB as the header's resize(n) ->
+// resize(n, char()) with EraseFromB(pos, m = npos), 1-16 nested inline calls in an unused local at the top of Frame.
 // original: FUN_0044ed90
 int SlotMenu::Frame()
 {

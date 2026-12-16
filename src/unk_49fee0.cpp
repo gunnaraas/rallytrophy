@@ -42,14 +42,15 @@ struct MulThis { MulPod* Mul(MulPod* out, const RotMatrix* m) const; };
 // FUNCTION: RALLYTROPHY 0x49fee0
 // Flattened velocity is a copy-constructed Vec3 with y cleared afterwards (`Vec3 v(*(Vec3*)&body->vx); v.y = 0;`),
 // tested via v.Length(). Keep `Car* car` / `AiBody* body` as two named locals and `unk110 = 0` before the copy.
+// 2026-12-15 (iteration 243): `body` is the real CarBody (Car::body, no cast) and the copy reads body->vel (Vec3 at 0x1cc); still exact.
 // History: analysis/history/unk_49fee0.md
 void AIDriver::CheckObstacles()
 {
     unkb0 = unk110;
     Car* car = player->car;
-    AiBody* body = (AiBody*)car->body;
+    CarBody* body = car->body;
     unk110 = 0;
-    Vec3 v(*(Vec3*)&body->vx);
+    Vec3 v(body->vel);
     v.y = 0;
     if (v.Length() > DAT_004e134c) {
         ScanObstacles();
@@ -145,6 +146,11 @@ static inline const ScenePoint& SP(const Vec3& v) { return v; }
 // {...; continue;}`, outer early continue); obstacleCount = 0 after ownVel (525); vel.SquaredLength() or a `const Vec3&` for the
 // speed test (1127 B, 926). Left: call-arg scratch regs of the operator calls, lea [ebp+0x1cc] CSE, fld st(0)+fcomp vs fcom,
 // dead unk0.y copy + ob base +4 vs +8 (the u3 form above, if the exits can be kept apart).
+// 2026-12-15 (iteration 243, ~12 compiles): BuildObstacleCorners takes the CarBody (no `(AiBody*)ocb` cast; bytes unchanged, 511).
+// The u3 form (`ob->unk0 = ocb->position; obstacles[i].unk0.y = 0;`) again: 1139 B / 505, exits merged; with it, no change from
+// the six unk4c store orders (the scheduler restores one order), the y = 0 store after `side = 0`, nor from one combined
+// `along && distance && (own > other || unk164 == 1)` condition (1138 B / 507, one exit). The merged exit is a register tie: the
+// original's two exits load ob into ecx (exit 1, after the `cmp [edi+0x164],ecx` with ecx = 1) and eax (exit 2), so they differ.
 void AIDriver::ScanObstacles()
 {
     ScenePoint rel;
@@ -207,7 +213,7 @@ void AIDriver::ScanObstacles()
                 ob->leftDone = 0;
                 ob->rightDone = 0;
                 ob->side = 0;
-                BuildObstacleCorners(ob, (AiBody*)ocb);
+                BuildObstacleCorners(ob, ocb);
                 ob->unk4c.x = ocb->local.m[8];
                 ob->unk4c.z = ocb->local.m[10];
                 ob->unk4c.y = ocb->local.m[9];
@@ -495,6 +501,7 @@ static inline void NormalizeXZ(Vec3* v)
 // The second parameter is unused (a Vec3* the caller passes). lat is normalised on all three components
 // (`lat.x *= inv; lat.y *= inv; lat.z *= inv;`), including the zeroed y: VC6 only folds lat.y * inv to 0 later, so the
 // y terms of the dot products below stay (NOTES.md iteration 105, zero-fold). A plain full-vector scale, no steering.
+// 2026-12-15 (iteration 243): `own` is the real CarBody (vel.z / vel.x, position): still exact.
 // History: analysis/history/unk_49fee0.md
 float AIDriver::FUN_004a0e60(Obstacle* ob, Vec3* unused)
 {
@@ -502,12 +509,12 @@ float AIDriver::FUN_004a0e60(Obstacle* ob, Vec3* unused)
     float hi = -100.0f;
     float lo = 100.0f;
     Car* car = player->car;
-    AiBody* own;
+    CarBody* own;
     Vec3 lat;
-    own = (AiBody*)car->body;
-    lat.x = own->vz;
+    own = car->body;
+    lat.x = own->vel.z;
     lat.y = 0;
-    lat.z = -own->vx;
+    lat.z = -own->vel.x;
     float len = (float)sqrt(lat.z * lat.z + lat.x * lat.x);
     float inv = 1.0f / len;
     lat.x *= inv;
@@ -582,38 +589,39 @@ float AIDriver::FUN_004a0e60(Obstacle* ob, Vec3* unused)
 // `int idx;` is UNINITIALISED here: VC6 gives it the `side` argument's slot, so no volatile read is needed.
 // Matrix chains read through named per-branch locals; the position is re-read after the asm via a second `Car*
 // posCar`.
+// 2026-12-15 (iteration 243): the bodies are the real CarBody (boundsA.a / .b = the 0xa0 / 0xac box, local.m, position): still exact.
 // History: analysis/history/unk_49fee0.md
 float AIDriver::FUN_004a1050(Obstacle* ob, Vec3* dir, int side)
 {
     Vec3Slot box[4];
     Car* car = player->car;
-    AiBody* own = (AiBody*)car->body;
+    CarBody* own = car->body;
     Vec3 c;
     if (side) {
-        c.x = own->boxMax[0];
-        c.z = own->boxMax[2];
-        c.y = own->boxMin[1];
+        c.x = own->boundsA.b.x;
+        c.z = own->boundsA.b.z;
+        c.y = own->boundsA.a.y;
         Car* xformCar = player->car;
-        AiBody* body = (AiBody*)xformCar->body;
-        const float* matrix = body->matrix;
+        CarBody* body = xformCar->body;
+        const float* matrix = body->local.m;
         Vec3* point = &c;
         TRANSFORM_IN_PLACE();
         Car* posCar = player->car;
-        Vec3* pos = &((AiBody*)posCar->body)->position;
+        Vec3* pos = &posCar->body->position;
         c.x = c.x + pos->x;
         c.y = c.y + pos->y;
         c.z = c.z + pos->z;
     } else {
-        c.x = own->boxMin[0];
-        c.z = own->boxMax[2];
-        c.y = own->boxMin[1];
+        c.x = own->boundsA.a.x;
+        c.z = own->boundsA.b.z;
+        c.y = own->boundsA.a.y;
         Car* xformCar = player->car;
-        AiBody* body = (AiBody*)xformCar->body;
-        const float* matrix = body->matrix;
+        CarBody* body = xformCar->body;
+        const float* matrix = body->local.m;
         Vec3* point = &c;
         TRANSFORM_IN_PLACE();
         Car* posCar = player->car;
-        Vec3* pos = &((AiBody*)posCar->body)->position;
+        Vec3* pos = &posCar->body->position;
         c.x = c.x + pos->x;
         c.y = c.y + pos->y;
         c.z = c.z + pos->z;
@@ -625,7 +633,7 @@ float AIDriver::FUN_004a1050(Obstacle* ob, Vec3* dir, int side)
     perp.y = 0;
     perp.z = -forward.x;
     for (int i = 0; i < 8; i++) {
-        Vec3 t = *(Vec3*)&ob->corners[i] - ((AiBody*)car->body)->position;
+        Vec3 t = *(Vec3*)&ob->corners[i] - car->body->position;
         float d = t.z * perp.z + t.x * perp.x;
         if (side) {
             if (d < best) {
@@ -667,23 +675,24 @@ inline void XformInPlace(Vec3Slot* point, const float* matrix)
 }
 
 // FUNCTION: RALLYTROPHY 0x4a1390
+// 2026-12-15 (iteration 243): takes the real CarBody (boundsA.a = min, boundsA.b = max, local.m, position; was the AiBody view): still exact.
 // History: analysis/history/unk_49fee0.md
-void AIDriver::BuildObstacleCorners(Obstacle* ob, AiBody* src)
+void AIDriver::BuildObstacleCorners(Obstacle* ob, CarBody* src)
 {
     // The eight corners of the body's local bounding box, min/max picked per axis.
     int n = 0;
     for (int ix = 0; ix < 2; ix++)
         for (int iy = 0; iy < 2; iy++)
             for (int iz = 0; iz < 2; iz++) {
-                if (!ix) ob->corners[n].x = src->boxMin[0]; else ob->corners[n].x = src->boxMax[0];
-                if (!iy) ob->corners[n].y = src->boxMin[1]; else ob->corners[n].y = src->boxMax[1];
-                if (!iz) ob->corners[n].z = src->boxMin[2]; else ob->corners[n].z = src->boxMax[2];
+                if (!ix) ob->corners[n].x = src->boundsA.a.x; else ob->corners[n].x = src->boundsA.b.x;
+                if (!iy) ob->corners[n].y = src->boundsA.a.y; else ob->corners[n].y = src->boundsA.b.y;
+                if (!iz) ob->corners[n].z = src->boundsA.a.z; else ob->corners[n].z = src->boundsA.b.z;
                 n++;
             }
     // Into world space: rotate by the body matrix (translation = row 3), then add the position.
     for (int i = 0; i < 8; i++) {
         Vec3Slot* p = &ob->corners[i];
-        XformInPlace(p, src->matrix);
+        XformInPlace(p, src->local.m);
         Vec3* pos = &src->position;
         p->x += pos->x;
         p->y += pos->y;
