@@ -17,6 +17,7 @@ public:
     VidImage(const VidImage* source, char convert); // 0x4aae80
     ~VidImage();                                  // 0x4aafa0
     void Convert(int format);                     // 0x4ab010
+    int Save(const char* name);                   // 0x4ac730: writes a .tga, nonzero on success (2026-12-15, iteration 245: was SaveImageTga / SessionObject::Save)
 
     void Sub4abf30(int a);
     void Base();                                  // 0x48e660 (empty, folded)

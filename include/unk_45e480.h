@@ -197,6 +197,10 @@ public:
 #endif
 };
 
+// 2026-12-15 (iteration 245): ModelFilePart is ModelObject (include/model_object.h): bits is SceneNode::id (0x08), pivot position (0x14), matrix
+// local (0x20), name the SceneNode::name pointer (0x118 in the string at 0x114), meshes ModelObject::meshes (0x124); FirstMesh 0x4649b0 is a
+// ModelObject member. ModelFile::parts are ModelObject*. Old text:
+#if 0
 // A model-file part (the objects of the .bmf, 0x12c+ bytes): the mesh container lives at +0x124.
 class ModelFilePart {
 public:
@@ -217,6 +221,7 @@ public:
 #endif
     MeshList meshes;                   // 0x124
 };
+#endif
 
 // The loaded .bmf model of a car part (stack object of the constructor, 0x80 bytes, ctor 0x4af950, dtor
 // 0x4afe20): the parts list at +0x28 and the owned objects at +0x48.

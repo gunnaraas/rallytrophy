@@ -1308,10 +1308,14 @@ public:
     BYTE unk20[0x12c - 0x20];
 };
 #endif
+// 2026-12-15 (iteration 245): LoadDriverObject is ModelObject (its constructor 0x4a6910 is ModelObject(const ModelObject*); ModelFilePart is
+// ModelObject). Old text:
+#if 0
 class LoadDriverObject : public ModelObject {
 public:
     LoadDriverObject(ModelFilePart* part); // 0x4a6910
 };
+#endif
 // 2026-12-15 (iteration 239): LoadDriverMeshSet is MeshSet (include/mesh_set.h: ctor 0x401c10, Load 0x401cf0); the arm / transmission
 // members are MeshSet*. Old text:
 #if 0
@@ -1341,11 +1345,18 @@ struct LoadDriverView {
     BYTE unkfa8[4];
     BYTE materials[4];                 // 0xfac
     BYTE unkfb0[0x2018 - 0xfb0];
+#if 0 // 2026-12-15 (iteration 245): LoadDriverObject is ModelObject
     LoadDriverObject* driverBody;      // 0x2018
     LoadDriverObject* driverHead;      // 0x201c
     BYTE unk2020[0x2028 - 0x2020];
     LoadDriverObject* coDriverBody;    // 0x2028
     LoadDriverObject* coDriverHead;    // 0x202c
+#endif
+    ModelObject* driverBody;           // 0x2018
+    ModelObject* driverHead;           // 0x201c
+    BYTE unk2020[0x2028 - 0x2020];
+    ModelObject* coDriverBody;         // 0x2028
+    ModelObject* coDriverHead;         // 0x202c
     float coBodyPos[3];                // 0x2030
     float coHeadPos[3];                // 0x203c
     BYTE unk2048[0x2080 - 0x2048];
@@ -1551,16 +1562,21 @@ void Car::LoadDriver(const char* dir)
 #endif
     ModelFile driver(path.c_str(), dir, c->cache, (List<Sprite*>*)&materials, 0);
     for (i = 0; i < (int)driver.parts.size(); i++) {
+        // 2026-12-15 (iteration 245): ModelFilePart is ModelObject (name is SceneNode::name); old lines:
+#if 0
         ModelFilePart* part = driver.parts[i];
         const char* name = !part->name ? NullStr::Get() : part->name;
+#endif
+        ModelObject* part = driver.parts[i];
+        const char* name = !part->name.ptr ? NullStr::Get() : part->name.ptr;
         if (!strcmp(name, "driver_body")) {
-            LoadDriverObject* o = new LoadDriverObject(part);
+            ModelObject* o = new ModelObject(part); // 2026-12-15 (iteration 245): was `LoadDriverObject* o = new LoadDriverObject(part);`
             c->driverBody = o;
             c->driverBodyPos[0] = o->position.x;
             c->driverBodyPos[1] = o->position.y;
             c->driverBodyPos[2] = o->position.z;
         } else if (!strcmp(name, "driver_head")) {
-            LoadDriverObject* o = new LoadDriverObject(part);
+            ModelObject* o = new ModelObject(part); // 2026-12-15 (iteration 245): was `LoadDriverObject* o = new LoadDriverObject(part);`
             c->driverHead = o;
             c->driverHeadPos[0] = o->position.x;
             c->driverHeadPos[1] = o->position.y;
@@ -1579,17 +1595,22 @@ void Car::LoadDriver(const char* dir)
 #endif
     ModelFile coDriver(path.c_str(), dir, c->cache, (List<Sprite*>*)&materials, 0);
     for (i = 0; i < (int)coDriver.parts.size(); i++) {
+        // 2026-12-15 (iteration 245): ModelFilePart is ModelObject (name is SceneNode::name); old lines:
+#if 0
         ModelFilePart* part = coDriver.parts[i];
         const char* name = !part->name ? NullStr::Get() : part->name;
+#endif
+        ModelObject* part = coDriver.parts[i];
+        const char* name = !part->name.ptr ? NullStr::Get() : part->name.ptr;
         if (!strcmp(name, "co_driver_body")) {
-            LoadDriverObject* o = new LoadDriverObject(part);
+            ModelObject* o = new ModelObject(part); // 2026-12-15 (iteration 245): was `LoadDriverObject* o = new LoadDriverObject(part);`
             c->coDriverBody = o;
             c->coBodyPos[0] = o->position.x;
             c->coBodyPos[1] = o->position.y;
             c->coBodyPos[2] = o->position.z;
             o->AttachTo(c->body);
         } else if (!strcmp(name, "co_driver_head")) {
-            LoadDriverObject* o = new LoadDriverObject(part);
+            ModelObject* o = new ModelObject(part); // 2026-12-15 (iteration 245): was `LoadDriverObject* o = new LoadDriverObject(part);`
             c->coDriverHead = o;
             c->coHeadPos[0] = o->position.x;
             c->coHeadPos[1] = o->position.y;

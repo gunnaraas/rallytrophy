@@ -397,6 +397,9 @@ class AiSegment;
 // 0xa0 / 0xac; BuildObstacleCorners takes a CarBody*). Kept only for the declaration count: without it (-21/-22 symbols) LoadConfig
 // 0x411600 and FUN_004a2440 flip (analysis/NOTES.md iteration 243); retire it in a round that plans that residue.
 // A car body (Car+0x24) as the AI driver's opponent scan reads it.
+// 2026-12-15 (iteration 245): AiBody retired (the AI reads the real CarBody), together with the LoadTask (TextureCacheState) and SessionObject
+// (VidImage) views below. Old text:
+#if 0
 struct AiBody {
     BYTE unk0[0x14];
     Vec3 position;                     // 0x14
@@ -408,6 +411,7 @@ struct AiBody {
     float vx, vy, vz;                  // 0x1cc
     Vec3& Forward() { return *(Vec3*)&matrix[8]; }
 };
+#endif
 
 // 2026-12-15 (iteration 218): CarBodyV was the CarBody seen with its position (0x14, SceneNode::position) as a Vec3; users read car->body->position. Old text:
 #if 0
@@ -543,7 +547,10 @@ inline void SetQuad(Vec2* v, float left, float top, float right, float bottom)
     v[2].y = v[3].y = bottom;
 }
 
+#if 0 // 2026-12-15 (iteration 245): SessionObject is VidImage (include/unk_4aaca0.h)
 class SessionObject;
+#endif
+class VidImage;
 // The renderer's vtable slots this module uses (module-local view).
 #define SLOTS(n) virtual void slot##n();
 // The by-value colour argument (r, g, b, a) of the renderer's Clear slot 0x58 (ShadowColor in unk_46fdf0.h): a
@@ -581,7 +588,10 @@ public:
     SLOTS(15)
     SLOTS(16)
     SLOTS(17)
+#if 0 // 2026-12-15 (iteration 245): SessionObject is VidImage
     virtual SessionObject* GrabFrame(); // 0x48: the back buffer as an image (0 if unavailable)
+#endif
+    virtual VidImage* GrabFrame(); // 0x48: the back buffer as an image (0 if unavailable)
     virtual void ReleaseFrame(); // 0x4c
     SLOTS(20)
     SLOTS(21)
@@ -1751,6 +1761,9 @@ public:
 #endif
 #include "load_screen.h"
 
+// 2026-12-15 (iteration 245): LoadTask is TextureCacheState (include/texture_cache.h: Count 0x4af1b0, Step 0x4af1c0; Stage::texCache, Game::textures1 /
+// textures2) and SessionObject is VidImage (include/unk_4aaca0.h: ctor 0x4aae80, dtor 0x4aafa0, Save 0x4ac730). Old text:
+#if 0
 // A resource group the loading screen steps through (embedded in the stage at
 // +0xd4 and in the game object at +0x1393e4 / +0x139404).
 class LoadTask {
@@ -1767,6 +1780,7 @@ public:
     int Save(const char* file);        // 0x4ac730: nonzero on success
     BYTE unk0[0x20];
 };
+#endif
 
 
 // The in-race game-loop object embedded in Game at +0x139080 (0x491fb0-0x4952af).
@@ -1801,7 +1815,10 @@ public:
     BYTE m_unk20;                      // 0x20
     BYTE m_pad21[3];
     int m_fps;                         // 0x24: VideoOutFps (data/settings/video.ini)
+#if 0 // 2026-12-15 (iteration 245): SessionObject is VidImage
     SessionObject* m_unk28;            // 0x28
+#endif
+    VidImage* m_unk28;                 // 0x28
     BYTE m_unk2c;                      // 0x2c
     BYTE m_pad2d[3];
     int m_unk30;                       // 0x30

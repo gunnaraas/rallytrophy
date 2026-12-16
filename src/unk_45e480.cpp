@@ -600,16 +600,18 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     ModelFile collisionFile(collisionPath.c_str(), dir.c_str(), textureCache, (List<Sprite*>*)&materials, 0);
 
     // ---- phase E: sort the parts of the model by name ----
-    ModelFilePart* tyre[4];
-    ModelFilePart* tyreLod[4];
-    ModelFilePart* bodyPart = 0;
-    ModelFilePart* bodyLod = 0;
-    ModelFilePart* trunkPart = 0;
-    ModelFilePart* hoodPart = 0;
-    ModelFilePart* interiorHiPart = 0;
-    ModelFilePart* crashPart = 0;
-    ModelFilePart* trunkCrashPart = 0;
-    ModelFilePart* hoodCrashPart = 0;
+    // 2026-12-15 (iteration 245): ModelFilePart is ModelObject (ModelFile::parts are the root nodes): the part locals are ModelObject*, bits is
+    // SceneNode::id, pivot position, matrix local, name name.ptr; the `(const ModelObject*)part` / `(ModelObject*)part` casts are gone (old text: 7eb8e30).
+    ModelObject* tyre[4];
+    ModelObject* tyreLod[4];
+    ModelObject* bodyPart = 0;
+    ModelObject* bodyLod = 0;
+    ModelObject* trunkPart = 0;
+    ModelObject* hoodPart = 0;
+    ModelObject* interiorHiPart = 0;
+    ModelObject* crashPart = 0;
+    ModelObject* trunkCrashPart = 0;
+    ModelObject* hoodCrashPart = 0;
     for (i = 0; i < 4; i++) {
         tyreLod[i] = 0;
     }
@@ -617,11 +619,11 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
         tyre[i] = 0;
     }
     for (i = 0; i < (int)modelFile.parts.size(); i++) {
-        ModelFilePart* part = modelFile.parts[i];
-        part->bits = 1 << DAT_00508f60;
+        ModelObject* part = modelFile.parts[i];
+        part->id = 1 << DAT_00508f60;
         const char* name = NullStr::Get();
-        if (part->name) {
-            name = part->name;
+        if (part->name.ptr) {
+            name = part->name.ptr;
         }
         if (!strcmp(name, "body")) {
             bodyPart = part;
@@ -630,38 +632,38 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             bodyLod = part;
             DEBUG_LOG("lod imported");
         } else if (!strcmp(name, "hood")) {
-            hoodMatrix = part->matrix;
+            hoodMatrix = part->local;
             hoodPart = part;
             DEBUG_LOG("hood imported");
         } else if (!strcmp(name, "trunk")) {
-            trunkMatrix = part->matrix;
+            trunkMatrix = part->local;
             trunkPart = part;
             DEBUG_LOG("trunk imported");
         } else if (!strcmp(name, "wipers")) {
-            wipers = new ModelObject((const ModelObject*)part);
+            wipers = new ModelObject(part);
             DEBUG_LOG("wipers imported");
         } else if (!strcmp(name, "interior_lo")) {
-            interiorLo = new ModelObject((const ModelObject*)part);
+            interiorLo = new ModelObject(part);
             DEBUG_LOG("interior imported");
         } else if (!strcmp(name, "interior_hi")) {
             interiorHiPart = part;
         } else if (!strcmp(name, "steering_wheel_lo")) {
-            steeringLo = new ModelObject((const ModelObject*)part);
+            steeringLo = new ModelObject(part);
             DEBUG_LOG("lo-wheel imported");
         } else if (!strcmp(name, "steering_wheel_hi")) {
-            steeringHi = new ModelObject((const ModelObject*)part);
+            steeringHi = new ModelObject(part);
             DEBUG_LOG("hi-wheel imported");
         } else if (!strcmp(name, "indicator_rpm")) {
-            indicatorRpm = new ModelObject((const ModelObject*)part);
-            vec2068.x = part->matrix.m[8];
-            vec2068.y = part->matrix.m[9];
-            vec2068.z = part->matrix.m[10];
+            indicatorRpm = new ModelObject(part);
+            vec2068.x = part->local.m[8];
+            vec2068.y = part->local.m[9];
+            vec2068.z = part->local.m[10];
             DEBUG_LOG("rpm indicators imported");
         } else if (!strcmp(name, "indicator_speed")) {
-            indicatorSpeed = new ModelObject((const ModelObject*)part);
-            vec205c.x = part->matrix.m[8];
-            vec205c.y = part->matrix.m[9];
-            vec205c.z = part->matrix.m[10];
+            indicatorSpeed = new ModelObject(part);
+            vec205c.x = part->local.m[8];
+            vec205c.y = part->local.m[9];
+            vec205c.z = part->local.m[10];
             DEBUG_LOG("speed indicators imported");
         } else if (!strcmp(name, "tire_fl")) {
             tyre[0] = part;
@@ -688,23 +690,23 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             tyreLod[2] = part;
             DEBUG_LOG("rr lod tire imported");
         } else if (!strcmp(name, "shadow_tire_fl")) {
-            shadowTyre[0] = new ModelObject((const ModelObject*)part);
+            shadowTyre[0] = new ModelObject(part);
         } else if (!strcmp(name, "shadow_tire_fr")) {
-            shadowTyre[1] = new ModelObject((const ModelObject*)part);
+            shadowTyre[1] = new ModelObject(part);
         } else if (!strcmp(name, "shadow_tire_rr")) {
-            shadowTyre[2] = new ModelObject((const ModelObject*)part);
+            shadowTyre[2] = new ModelObject(part);
         } else if (!strcmp(name, "shadow_tire_rl")) {
-            shadowTyre[3] = new ModelObject((const ModelObject*)part);
+            shadowTyre[3] = new ModelObject(part);
         }
 #define LIGHT_BRANCH(NAME, SLOT, K, MIRROR)                                                          \
         else if (!strcmp(name, NAME))                                                               \
         {                                                                                           \
             CarLight* light = new CarLight;                                                         \
             LightView* lv = (LightView*)light;                                                      \
-            lv->matrix = part->matrix;                                                              \
-            lv->pos[0] = part->pivot[0];                                                            \
-            lv->pos[1] = part->pivot[1];                                                            \
-            lv->pos[2] = part->pivot[2];                                                            \
+            lv->matrix = part->local;                                                              \
+            lv->pos[0] = part->position.x;                                                            \
+            lv->pos[1] = part->position.y;                                                            \
+            lv->pos[2] = part->position.z;                                                            \
             lv->texture = flareTex[K];                                                              \
             light->SetSize(flare[K].radius);                                                        \
             lv->bias = PassFloat(flare[K].bias);                                                               \
@@ -729,9 +731,9 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
         else if (!strcmp(name, "ext_pipe01"))
         {
             exhaustFlag = 1;
-            exhaustPos.x = part->pivot[0];
-            exhaustPos.y = part->pivot[1];
-            exhaustPos.z = part->pivot[2];
+            exhaustPos.x = part->position.x;
+            exhaustPos.y = part->position.y;
+            exhaustPos.z = part->position.z;
         }
         if (!strcmp(name, "body_crash") || !strcmp(name, "crash")) {
             crashPart = part;
@@ -750,7 +752,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
         bodyPart = bodyLod;
     }
     if (interiorHiPart && (row->hasInterior || (flags & 1))) {
-        ModelObject* o = new ModelObject((const ModelObject*)interiorHiPart);
+        ModelObject* o = new ModelObject(interiorHiPart);
         o->flags |= 8;
         interiorHi = o;
         o->RebuildTriangleCache(); // 2026-12-15 (iteration 208): was FUN_004a6d30()
@@ -763,34 +765,34 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
         }
     }
     if (row->noLod != row->unk7 && bodyLod) {
-        obj1ff0 = new ModelObject((const ModelObject*)bodyLod);
+        obj1ff0 = new ModelObject(bodyLod);
     }
     // 2026-12-15 (iteration 218): the body is a CarBody (was `BodyObject* bo = new BodyObject(bodyPart, bodyParam, &bodyVecA, &bodyVecB); body = (CarBody*)bo;`
     // and `((SceneNode*)bo)->name`)
-    body = new CarBody((const ModelObject*)bodyPart, bodyParam, &bodyVecA, &bodyVecB);
+    body = new CarBody(bodyPart, bodyParam, &bodyVecA, &bodyVecB);
     ((ObjectName*)&body->name)->Assign("Rigidbody of the car");
     {
         for (i = 0; i < 4; i++) {
-            ModelFilePart* t = tyre[i];
+            ModelObject* t = tyre[i];
             MeshNode* mesh = t->meshes.At(0); // 2026-12-15 (iteration 237): was SnapMesh*
             float* sp = spring[i].anchor;
-            sp[0] = t->pivot[0];
-            sp[1] = t->pivot[1];
-            sp[2] = t->pivot[2];
+            sp[0] = t->position.x;
+            sp[1] = t->position.y;
+            sp[2] = t->position.z;
             float* pos = &wheel[i].position.x; // 2026-12-15 (iteration 237): SceneNode::position (was the float array)
-            pos[0] = t->pivot[0];
-            pos[1] = t->pivot[1];
-            pos[2] = t->pivot[2];
-            wheel[i].vec124.x = t->pivot[0];
-            wheel[i].vec124.y = t->pivot[1];
-            wheel[i].vec124.z = t->pivot[2];
+            pos[0] = t->position.x;
+            pos[1] = t->position.y;
+            pos[2] = t->position.z;
+            wheel[i].vec124.x = t->position.x;
+            wheel[i].vec124.y = t->position.y;
+            wheel[i].vec124.z = t->position.z;
             wheel[i].LoadModel(mesh); // 2026-12-15 (iteration 237): the tyre mesh (was `(const char*)mesh`)
         }
     }
     for (i = 0; i < (int)collisionFile.parts.size(); i++) {
-        ModelFilePart* part = collisionFile.parts[i];
-        if (!strcmp(part->name ? part->name : NullStr::Get(), "collision")) {
-            body->SetCollision((ModelObject*)part);
+        ModelObject* part = collisionFile.parts[i];
+        if (!strcmp(part->name.ptr ? part->name.ptr : NullStr::Get(), "collision")) {
+            body->SetCollision(part);
         }
     }
     if (crashPart && !row->noLod && DAT_0050145c) {
@@ -801,10 +803,10 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     }
     if (!row->noLod) {
         if (hoodPart) {
-            hoodCrash = new ModelObject((const ModelObject*)hoodPart);
+            hoodCrash = new ModelObject(hoodPart);
         }
         if (trunkPart) {
-            trunkCrash = new ModelObject((const ModelObject*)trunkPart);
+            trunkCrash = new ModelObject(trunkPart);
         }
         if (trunkCrash && trunkCrashPart && DAT_0050145c) {
             MeshNode* m = trunkCrash->meshes.At(0); // 2026-12-15 (iteration 237): was `((SnapObject*)trunkCrash)` and MeshView::Link
@@ -1258,12 +1260,14 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     }
 
     // ---- phase J: the mesh list, texture release, default setups ----
-    meshes.AddFlagged(((ModelFilePart*)body)->FirstMesh());
+    // 2026-12-15 (iteration 245): FirstMesh 0x4649b0 is a ModelObject member (ModelFilePart is ModelObject); the lines were
+    // `meshes.AddFlagged(((ModelFilePart*)body)->FirstMesh());` and the same cast on trunkCrash / hoodCrash.
+    meshes.AddFlagged(body->FirstMesh());
     if (trunkCrash) {
-        meshes.AddFlagged(((ModelFilePart*)trunkCrash)->FirstMesh());
+        meshes.AddFlagged(trunkCrash->FirstMesh());
     }
     if (hoodCrash) {
-        meshes.AddFlagged(((ModelFilePart*)hoodCrash)->FirstMesh());
+        meshes.AddFlagged(hoodCrash->FirstMesh());
     }
     DEBUG_LOG("add to batch cache");
     if (kind != 1 && (row->noLod || !DAT_0050145c)) {
@@ -2706,7 +2710,8 @@ MaterialSprite* MaterialNode::Data()
 }
 
 // FUNCTION: RALLYTROPHY 0x4649b0
-MeshNode* ModelFilePart::FirstMesh()
+// 2026-12-15 (iteration 245): ModelObject::FirstMesh (ModelFilePart is ModelObject); was `MeshNode* ModelFilePart::FirstMesh()`
+MeshNode* ModelObject::FirstMesh()
 {
     return meshes.At(0);
 }

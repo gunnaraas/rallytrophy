@@ -946,11 +946,12 @@ int RaceSession::FUN_00493650(int demo)
                 }
                 DEVICE->EndScene();
                 if (DAT_0057ba28[VK_F12]) {
-                    SessionObject* frame = DEVICE->GrabFrame();
+                    // 2026-12-15 (iteration 245): SessionObject is VidImage (frame, image and the new were SessionObject).
+                    VidImage* frame = DEVICE->GrabFrame();
                     if (frame) {
                         char name[0x100];
                         sprintf(name, "ScreenShots/rally_%i.tga", DAT_004ffaac);
-                        SessionObject* image = new SessionObject(frame, 0);
+                        VidImage* image = new VidImage(frame, 0);
                         if (image->Save(name)) {
                             DAT_004ffaac++;
                         }
@@ -1189,18 +1190,30 @@ public:
 extern int DAT_00565508, DAT_005654fc, DAT_00565500;
 extern float DAT_005012f8;
 void FUN_004701b0(void* a);            // cdecl
+// 2026-12-15 (iteration 245): ObjA and GameCacheView retired: the caches are Game::textures1 / textures2 (TextureCacheState) and Game::models
+// (ModelCacheState, Reload 0x4ae1f0; DAT_0056b0c8 is the Game). Old text:
+#if 0
 class ObjA {
 public:
     void FUN_004ae1f0(RenderDevice* device);
 };
+// 2026-12-15 (iteration 245): LoadTask is TextureCacheState (include/texture_cache.h, 0x20 bytes: Count 0x4af1b0, Step 0x4af1c0); in this TU
+// the task locals below are TextureCacheState* (were LoadTask*). Old lines:
+#if 0
 struct GameCacheView {
     BYTE pad0[0x1393e4];
     LoadTask textures1;                // 0x1393e4: CarTextureCache
     BYTE data1[0x1f];
     LoadTask textures2;                // 0x139404: CarTextureCache
     BYTE data2[0x1f];
+#endif
+struct GameCacheView {
+    BYTE pad0[0x1393e4];
+    TextureCacheState textures1;       // 0x1393e4: CarTextureCache
+    TextureCacheState textures2;       // 0x139404: CarTextureCache
     ObjA models;                       // 0x139424: CarModelCache
 };
+#endif
 
 // FUNCTION: RALLYTROPHY 0x492e40
 // Variant of Run for the alternative Game entry (0x434300): loads the stage, plays the first local player.
@@ -1266,10 +1279,10 @@ int RaceSession::RunAttract(RaceMode* mode)
     m_stage = stage;
     FUN_004701b0(&stage->unk1c4);
     {
-    LoadTask** tasks = (LoadTask**)block;
-    tasks[0] = (LoadTask*)((char*)stage + 0xd4);
-    tasks[1] = &((GameCacheView*)DAT_0056b0c8)->textures1;
-    tasks[2] = &((GameCacheView*)DAT_0056b0c8)->textures2;
+    TextureCacheState** tasks = (TextureCacheState**)block;
+    tasks[0] = (TextureCacheState*)((char*)stage + 0xd4);
+    tasks[1] = &DAT_0056b0c8->textures1;
+    tasks[2] = &DAT_0056b0c8->textures2;
     int total = 0;
     for (int i = 0; i < 3; i++) {
         total += tasks[i]->Count();
@@ -1281,7 +1294,7 @@ int RaceSession::RunAttract(RaceMode* mode)
     label->scale = label->offset = 0.5f;
     int done = 1;
     for (int t = 0; t < 3; t++) {
-        LoadTask* task = tasks[t];
+        TextureCacheState* task = tasks[t];
         for (int i = 0; i < task->Count(); i++) {
             float all = (float)total;
             task->Step(DAT_0056b0ac);
@@ -1293,7 +1306,7 @@ int RaceSession::RunAttract(RaceMode* mode)
     delete label;
     CreateCountdown();
     mode->ReloadModels((int)DAT_0056b0ac);
-    ((GameCacheView*)DAT_0056b0c8)->models.FUN_004ae1f0(DAT_0056b0ac);
+    DAT_0056b0c8->models.Reload(DAT_0056b0ac); // 2026-12-15 (iteration 245): was `((GameCacheView*)DAT_0056b0c8)->models.FUN_004ae1f0(DAT_0056b0ac);`
     if (DAT_0056b0b0) {
         for (int i = 0x20; i < 0x44; i++) {
             DAT_0056b0b0->LoadSpeech(i);
@@ -1407,10 +1420,10 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     FUN_004701b0(&stage->unk1c4);
     DEBUG_LOG("upload textures");
     {
-    LoadTask* tasks[8]; // fakematch: only 3 used; the original's shared tasks/name slot is 32 bytes
-    tasks[0] = (LoadTask*)((char*)stage + 0xd4);
-    tasks[1] = &((GameCacheView*)DAT_0056b0c8)->textures1;
-    tasks[2] = &((GameCacheView*)DAT_0056b0c8)->textures2;
+    TextureCacheState* tasks[8]; // fakematch: only 3 used; the original's shared tasks/name slot is 32 bytes
+    tasks[0] = (TextureCacheState*)((char*)stage + 0xd4);
+    tasks[1] = &DAT_0056b0c8->textures1;
+    tasks[2] = &DAT_0056b0c8->textures2;
     int total = 0;
     for (int i = 0; i < 3; i++) {
         total += tasks[i]->Count();
@@ -1425,7 +1438,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     label->scale = label->offset = 0.5f; // fakematch: this chain order is part of the frame recipe (slot weights)
     int done = 1;
     for (int t = 0; t < 3; t++) {
-        LoadTask* task = tasks[t];
+        TextureCacheState* task = tasks[t];
         for (int i = 0; i < task->Count(); i++) {
             float all = (float)total;
             task->Step(DAT_0056b0ac);
@@ -1437,7 +1450,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     delete label;
     CreateCountdown();
     mode->ReloadModels((int)DAT_0056b0ac);
-    ((GameCacheView*)DAT_0056b0c8)->models.FUN_004ae1f0(DAT_0056b0ac);
+    DAT_0056b0c8->models.Reload(DAT_0056b0ac); // 2026-12-15 (iteration 245): was `((GameCacheView*)DAT_0056b0c8)->models.FUN_004ae1f0(DAT_0056b0ac);`
     if (DAT_0056b0b0) {
         for (int i = 0x20; i < 0x44; i++) {
             DAT_0056b0b0->LoadSpeech(i);

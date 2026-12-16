@@ -550,6 +550,10 @@ int __fastcall FUN_004abf30(ImgW5* img, int, const char* name)
 }
 
 // FUNCTION: RALLYTROPHY 0x4ac730
+// SYMBOL: ?Save@VidImage@@QAEHPBD@Z
+// 2026-12-15 (iteration 245): VidImage::Save (the fastcall SaveImageTga with its unused edx was this thiscall member; RaceSession saves the
+// F12 screenshot through it). Old text:
+#if 0
 int __fastcall SaveImageTga(ImgW5* img, int, const char* name)
 {
     unsigned char h[18];
@@ -581,6 +585,43 @@ int __fastcall SaveImageTga(ImgW5* img, int, const char* name)
             const int& height = img->height;
             int n = height * img->width;
             f.Write(img->pixels,n*4);
+            f.Close();
+        }
+    }
+    return 1;
+}
+#endif
+int VidImage::Save(const char* name)
+{
+    unsigned char h[18];
+    h[0]=28; h[1]=0; h[2]=2;
+    h[3]=0; h[4]=0; h[5]=0; h[6]=0; h[7]=0;
+    h[8]=0; h[9]=0; h[10]=0; h[11]=0;
+    h[12]=(unsigned char)width; h[13]=(unsigned char)(width>>8);
+    h[14]=(unsigned char)height; h[15]=(unsigned char)(height>>8);
+    h[17]=32;
+    if (format<5) {
+        const int& h2 = height;
+        Convert(3);
+        h[16]=24;
+        File f;
+        if ((char)f.Open(name,0x82)) {
+            f.Write(h,18);
+            f.Write("Bugbear Entertainment Ltd. \0",h[0]);
+            int n = h2 * width;
+            f.Write(data,n*3);
+            f.Close();
+        }
+    } else {
+        Convert(7);
+        h[16]=32;
+        File f;
+        if ((char)f.Open(name,0x82)) {
+            f.Write(h,18);
+            f.Write("Bugbear Entertainment Ltd. \0",h[0]);
+            const int& h2 = height;
+            int n = h2 * width;
+            f.Write(data,n*4);
             f.Close();
         }
     }

@@ -21,6 +21,7 @@ public:
     void SetBaked(int baked);                        // 0x4a75a0
     int CheckTriangles();                            // 0x4a7920
     void TintVertices(const float* rgb);             // 0x4a7b80
+    MeshNode* FirstMesh();                           // 0x4649b0: meshes.At(0), out of line (the car TU; was ModelFilePart::FirstMesh, 2026-12-15 iteration 245)
     MeshList meshes;                                 // 0x124
     MeshTriangleCache* triangleCache;                // 0x128
 };

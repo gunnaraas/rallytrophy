@@ -530,6 +530,7 @@ void Screen1378::Layout()
 // 2026-12-13 (iteration 136, rung 3b, ~38 compiles, no change kept): lobby msg as `const char* msg` assigned FUN(0x130)/FUN(0x12f) per arm gives the original's `push imm; jmp shared call` shape and drops the msg hunk (size 4955 -> 4967, gap -48 -> -36) but raises differing bytes 2805 -> 2858 and insdiff 885 -> 933 (frame/alignment drift), so not adopted; per-arm temps in case 1 (host/else Print) unmerge the two tails (4991, gap -12) but push the 1.0 args after FUN unlike the original (original keeps them before FUN yet does not merge the arms: A reads DAT before by, B by before DAT; case 0/2 share their call FUN tail in the original); arm order, case order, by+=0, `(unk2c?..:0)+k`, comma-ternary msg, msg in both arms as int, AppendEos tweaks (Eos(s.len+length) 815 insdiff but 5033 bytes; memcpy for copy 4940/837 but 3130 bytes), uv store reorder (rescheduled): no gain. Left: orig keeps AppendEos text spilled to a home slot with length in esi, total in ebp (ours: text esi, length ebp, total ebx), case 1 arm tails.
 // 2026-12-14 (iteration 151, rung 3b, ~22 compiles, no change kept): C4_AppendEos with `total = s.len + length` hoisted above the Xlen check (or above `if (length > 0)`) gives insdiff 885 -> 706 (size 4913, gap -90, differing 3114; above the guard only: 2798 bytes, insdiff 959), because VC6 then drops the text spill and hoists the lea before the compare, which the original does not; `Grow(total = ...)` in the condition and `length != 0` / `length` guards are byte-identical or worse (jbe vs je); Eos(s.len+length) 5008/787/3088; Grow(total)+Eos(s.len+length) 5018/787/3108; `Color col` moved after the pos stores 2796 differing but insdiff 897; col before vf35 4971/3075; pos declared before uv 4967/3085; loop counter k declared outside and icon pointer arithmetic: byte-identical. Left: original ranks length(esi) > total(ebp) > text(spilled) in the string rows while ours gives text esi, length ebp, total ebx (global ebx/ebp allocation); lobby loop keeps big in ebx in the original, ours spills it; case 1 arms differ in DAT/by load order so VC6 does not merge them in the original.
 // 2026-12-14 (iteration 161, rung 3b, ~32 compiles): C4_AppendEos without the `total` local (`Grow(s.len + length, false)` and `Eos(s.len + length)`, like std::string::append): built 4955 -> 5008 bytes (orig 5003, gap -48 -> +5), insdiff --norm 885 -> 787, differing bytes 2805 -> 3088 (alignment drift). Tried without gain: swapped host arms, folded id forms in case 1 (VC6 canonicalises), per-arm `const char* msg` (4967/933 again), title-print operand commutes (folded), `length != 0`/`>=`/`npos - length` guards, memcpy copy, AppendInline without total (5009/855), colD inline (5021/918). Left: ours holds colD in ebx across the lobby draw loop and spills big (orig big in ebx, colD read per use); case 1 arms merge their FUN tail (orig: host arm shares it with case 2, other arm and case 0 keep own).
+// 2026-12-15 (iteration 245, ~40 compiles): (1) `char buf[32]` (was 16): the original's itoa buffer starts at bottom+0x98 and the 16 bytes above it (0xa8..0xb8) are never addressed, so it is one 32-byte buffer: frame 0xa4 -> 0xb4 (orig 0xb8), EH states 1-3 (white, uv, pos) now at the original's frame offsets (-0x30 / -0x70 / -0x50); bytes unchanged (5008 / 3088). (2) Button loop in the sibling screens' idiom (`int selected = (j == m_selected); Color col; if (selected) ... else ...`, as in the exact menus of unk_43c590 / unk_43f9e0 / unk_4266c0 / unk_43d770 / unk_427600 / unk_4295c0): the sel/col block is now the original instruction for instruction (xor/sete/cmp eax,ebx, state 5 store between): 5008 -> 5015 bytes, insdiff --norm changed lines 787 -> 778, differing 3088 -> 3101. Left: the last 4 frame bytes come from slot sharing: the original's lobby `Color col` has its own slot (bottom+0x50) and hh shares rowTop's (0x30), ours col shares rowTop and hh colD (0x34), because ours keeps colD in ebx through the lobby loop where the original keeps big in ebx (loaded once after Unlock, through the loop and the session rows). Probes: without the trailing big->SetScale big gets a register in the loop (its function-long live range is what loses); with colD inlined ebx takes the pooled 0xffffffff instead, not big. Not kept: two-level append as <xstring> (`C4_AppendN(line, text, length(text))` with `if (0 < length && Grow(total = len + length, false)) { copy; Eos(total); }`): the original's lea/push-total shape but 4955 B / 885 / 2805 (= the 12-13 total form; total takes ebx and big is spilled, where the original spills text with length esi, total ebp, big ebx); per-arm `const char* msg` on this base 5024 / 897; case 1 as one Print with a `?:` of the two GetText calls 5036 / 802 (merges the call); ly before SetColor / scale stores before ly 3120 / 3104; m_game-> for game (identical).
 // original: FUN_0043b1d0 (vtable slot 3, Draw)
 void Screen1378::Slot3(int noPresent)
 {
@@ -641,7 +642,7 @@ void Screen1378::Slot3(int noPresent)
         y += rowH;
         line = GetText(0x1a);
         C4_AppendEos(line, ": ");
-        char buf[16];
+        char buf[32];
         itoa(DAT_0056b0b8->m_rallyInfo[1], buf, 10);
         C4_AppendEos(line, buf);
         big->Print(DAT_0056b0ac, colF, y, line.c_str(), 0, 1.0f, 1.0f);
@@ -695,8 +696,13 @@ void Screen1378::Slot3(int noPresent)
         // 2026-12-15 (iteration 241): was `((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, 2, 1, 1, 0, -1.0f);` (DAT_0056b0c8 is the Game; the view cast is gone).
         DAT_0056b0c8->DrawMenuFrame(1, 2, 1, 1, 0, -1.0f);
         for (int j = 0; j < 3; j++) {
-            Color col(0);
-            col.value = (j == m_selected) ? DAT_00508c0c : DAT_00508c04;
+            int selected = (j == m_selected);
+            Color col;
+            if (selected) {
+                col.value = DAT_00508c0c;
+            } else {
+                col.value = DAT_00508c04;
+            }
             text->color.value = col.value;
             switch (j) {
             case 0:

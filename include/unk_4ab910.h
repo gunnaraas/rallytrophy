@@ -15,5 +15,7 @@ public:
 };
 unsigned int* __fastcall FUN_004ab910(ImgW5*, int);
 int __fastcall FUN_004abf30(ImgW5*, int, const char*);
+#if 0 // 2026-12-15 (iteration 245): VidImage::Save (include/unk_4aaca0.h)
 int __fastcall SaveImageTga(ImgW5*, int, const char*);
+#endif
 void __fastcall FUN_004ac920(ImgW5*, int, unsigned int, unsigned int, unsigned int);

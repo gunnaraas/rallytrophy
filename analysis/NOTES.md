@@ -6223,3 +6223,99 @@ Note for the counter: attempts per note are better counted by "compiles" than da
   round makes CarList = List so they go. FUN_0041d7d0: do-while cull loops accepted although differing bytes rose 3697 -> 4948 — the
   loops now count up with the original's instructions (raw aligned lines 955 -> 789); the byte rise is the main-loop entry shifting
   12 bytes; behaviour identical. The w1 agent reported one read-only `git status` in its workspace (no effect).
+
+## Iteration 245 (CarList, ModelFilePart, AiBody) (2026-12-15)
+
+- **CarList = List: refuted by the destructor, reverted (no change kept).** Tried: Car::materials/materials2/materials3 as `List<Sprite*>`
+  (the seven `(List<Sprite*>*)&materials` casts gone), `List<T>::Node::Next()` / `Data()` declared in rallytrophy.h (0x464990 / 0x4649a0 as
+  `?Next@Node@?$List@PAVSprite@@@@QAEPAU12@XZ` / `?Data@...`), MaterialIter on List<Sprite*>::Node. The Node declarations are neutral for all six
+  reactors, the Car ctor (8622) and unk_452b20.cpp are byte-identical; but ~Car 0x461a40 goes 2276 -> 2285 B / 373 differing: the three member
+  destructors expand List's `RemoveAll()` loop, which reloads m_head after the node stores (`mov eax,[edi]`), where the original keeps the next
+  node in a register (`cmp ecx,ebx; mov eax,ecx`), exactly CarList's `head`-local loop. With List's destructor written in CarList's form ~Car is
+  exact but the four other List destructor expansions flip: List<SoundSource*>::~List 0x49ad30 (101 / 102 B, 80), ModelCacheState::~ 0x4ade80
+  (203 / 205, 94), TextureCacheState::~ 0x4aee20 (150 / 151, 90), ~RenderPluginLoader 0x4bbe20 (319 / 320, 174): they reload m_head as the
+  original does. So the original has two list destructors (with ~Stage's out-of-line RemoveNode 0x414490 loop a third shape, iteration 230):
+  CarList is a template of its own (with the Next/Data accessors), not List. `delete node->data` in ~Car (the compiler's ??_GSprite for
+  0x462330) is inlined by our VC6 (2315 B / 1124) where the original calls 0x462330: MaterialSprite::ScalarDelete stays. Lead: the loader's
+  list parameter (ModelFile 0x4af950, inline AddTail only) may be the CarList template (Stage::list98 is the third shape): retyping
+  ModelFile::materials / the ctor parameter to CarList<Sprite*> would drop the car casts; needs CarList in a shared header (reactor count) and
+  the car lists as CarList<Sprite*> (then ~Car's ScalarDelete needs the MaterialSprite view or the real ??_G call, see above).
+- **ModelFilePart is ModelObject (landed).** include/unk_45e480.h's ModelFilePart is in `#if 0` (dated); ModelFile::parts is
+  `std::vector<ModelObject*>` (include/unk_4af950.h); `MeshNode* ModelObject::FirstMesh()` 0x4649b0 is declared on ModelObject
+  (include/model_object.h) and defined as such in src/unk_45e480.cpp. Car ctor: bits -> id, pivot -> position.x/y/z, matrix -> local,
+  name -> name.ptr; every `(const ModelObject*)part`, `(ModelObject*)part` and `((ModelFilePart*)body)->FirstMesh()` cast is gone (13661 / 8622
+  unchanged). src/unk_452b20.cpp: LoadDriverObject (a ModelObject view, ctor 0x4a6910) retired: `new ModelObject(part)`, LoadDriverView's
+  four driver members are ModelObject* (LoadDriver exact). Reactor: only LoadConfig 0x411600 flipped (6 B, the +1 FirstMesh declaration).
+- **AiBody, LoadTask, SessionObject retired from include/unk_481390.h (landed; OverlayImage not: its users include src/unk_4303e0.cpp, owned
+  by another agent this round).** LoadTask is TextureCacheState (unk_491fb0.cpp: the task locals, and Game::textures1 / textures2 directly:
+  the GameCacheView / ObjA views are in `#if 0`, `DAT_0056b0c8->models.Reload(...)` is ModelCacheState::Reload 0x4ae1f0); SessionObject is
+  VidImage (GrabFrame, RaceSession::m_unk28, the F12 screenshot `new VidImage(frame, 0)`); 0x4ac730 is `int VidImage::Save(const char*)`
+  (src/unk_4aaca0.cpp: the fastcall SaveImageTga(ImgW5*, int, name) with the unused edx was this thiscall member; same bytes; the old body is in
+  `#if 0`, its unk_4ab910.h prototype too). Reactors after both steps: LoadConfig (9 B) and SnowFall::SnowFall 0x474c50 (4 B) flipped;
+  FUN_004a2440, LoadSlot, SunFactor, CheckTriangles stayed exact.
+- **Settled with the known levers (tagged, dated):** SnowFall: FillSnowVerts' loop is `for (int j = n; j > 0; j--)` again (the iteration
+  177-241 tie). LoadConfig: four more real Stage members typed in StageConfigLoader's pad874 (river2Loaded, river2Tex[2], lakeLoaded,
+  lakeFrames[0x20] at 0x874..0x904, include/stage.h), +4 declarations; k-probes (typedefs before unk_411600.h) after the retirements: exact
+  at +2, +4, off at +1, +3, +5, +6 (+2 alone had settled the ModelFilePart step).
+- Not done: OverlayImage = LoadingScreen (needs three renames in src/unk_4303e0.cpp: lines with `new OverlayImage` x2 and
+  `OverlayImage* renderer = ((Game*)this)->background;`, plus unk_4303e0.h / unk_445e80.h member types and unk_4856e0 / unk_445e80 /
+  unk_452530 users; re-measure LoadConfig / SnowFall / FUN_004a2440 after it); unk_403c90.cpp's CarBody / ReplayCar / Stage views (budget;
+  ReplayFiles::Load 0x403ca0 is an inline-budget-sensitive 27-byte near miss, include unk_481390.h there only with a measured plan).
+- Result (full run): MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; every per-function line identical to the baseline run (sizes and
+  differing bytes); reloccheck 105 findings, 0 definite (finding file unchanged); relocset 6; ehcheck 500 identical / 2 definite (unchanged);
+  phantoms 543 -> 538 definite (LoadDriverObject ctor, LoadTask::Step, SessionObject ctor / dtor / Save gone; no new row). Every `//` line of
+  the main repo's versions of the changed files is present. Changed: include/unk_45e480.h, unk_4af950.h, model_object.h, unk_481390.h,
+  unk_4aaca0.h, unk_4ab910.h, unk_411600.h; src/unk_45e480.cpp, unk_452b20.cpp, unk_491fb0.cpp, unk_4aaca0.cpp, unk_474c50.cpp.
+  ~78 single-file compiles, 2 full runs (baseline, final).
+
+## Iteration 245 (FUN_00433bc0, Slot3) - 2026-12-15
+
+- **Screen1378::Slot3 0x43b1d0: frame 0xa4 -> 0xb4 (orig 0xb8) from `char buf[32]`.** The original's itoa buffer starts at
+  bottom+0x98 (`lea ecx,[esp+0xac]` with one push in flight) and the 16 bytes above it (0xa8..0xb8) are never addressed anywhere
+  in the function: one 32-byte buffer, not 16 + a phantom. EH states 1-3 (white, uv, pos) now sit at the original's frame offsets;
+  bytes unchanged (5008 / 3088). Lever (as iteration 70 said for slots): **an unaddressed hole at the top of the original frame is an
+  array that is bigger than ours; read the `lea` of the buffer and check whether anything addresses the bytes above it.**
+- **Slot3 button loop in the house idiom** (`int selected = (j == m_selected); Color col; if (selected) ... else ...`, the form of the
+  exact menus in unk_43c590 / unk_43f9e0 / unk_4266c0 / unk_43d770 / unk_427600 / unk_4295c0): the sel/col block is now the
+  original's (xor / sete / cmp eax,ebx / state-5 store). 5008 -> 5015 B, insdiff --norm changed lines 787 -> 778, differing
+  3088 -> 3101 (positional). The iteration-117 "one-use sel temp" rejection does not apply: it is the corpus's own form.
+- **Slot3, what is left is one allocation decision.** The last 4 frame bytes are slot sharing: the original's lobby `Color col` has
+  its own slot (bottom+0x50) and hh shares rowTop's (0x30); ours col shares rowTop and hh shares colD (0x34), because ours hoists
+  colD into ebx through the lobby loop where the original keeps big in ebx (loaded once after Unlock, through the loop and the
+  session rows). Probes: without the trailing `big->SetScale` big gets a loop register (its function-long live range is what
+  loses); with colD inlined, ebx takes the pooled 0xffffffff, not big. In the rows the original spills the append text (length
+  esi, total ebp, big ebx); the <xstring>-shaped two-level append (`append(s)` -> `append(s, n)` with `_Grow(_N = _Len + _M)`,
+  `_Eos(_N)`) gives the original's instruction shape but total takes ebx and big is spilled (4955 B / 885 / 2805, = the 12-13 form).
+- **Game::FUN_00433bc0 0x433bc0: state loop back to `for (;;) { switch ...; if (state >= limit) break; }` on control-flow
+  evidence.** The original's case 0 success path jumps straight to the switch dispatch (`jmp 0x433c20`), past the loop test; a
+  `continue` in `while (state < limit)` jumps to the test (VC6 does not thread 1 < limit; our while build shows it), so only a
+  loop whose top is the switch has the original's edge. This undoes iteration 147's metric gain (1844 -> 1840 B, 1297 -> 1355
+  differing, insdiff --norm 421 -> 426 lines); register map unchanged.
+- **FUN_00433bc0 lead: the loop skeleton is reachable.** With all three case-3 accesses through `GameScreen59E4* cars =
+  &screen59e4;` (probe, not kept) the build has the original's whole state-loop skeleton: entry `jmp` over a back-edge
+  `xor zero,zero`, `push 0; push 0` immediates in case 3, case 1's stage store not tail-merged, and the exact size 1848; but
+  SelectedValue is then read as [cars+0x22c] where the original reads [this+0x5c10], and with only Run/SelectedClass through the
+  pointer VC6 folds it back (identical bytes). So in the original the &screen59e4 CSE temp takes ebx in case 3 because esi (state)
+  is not free there, and the pooled zero is evicted and re-zeroed on the back edge. No source form found that keeps state live
+  across that call (`state++` folds: VC6 knows state == 3 inside the case). Register names of limit/rally are not a tie (five
+  renames, identical bytes); limit's scope, index-expression spellings, and defaulted Run arguments (header prototype in a scratch
+  copy) change nothing.
+- Header lead (not done, include/ owned elsewhere): GameScreen59E4 in include/unk_4303e0.h is a view of StageScreen
+  (include/unk_420490.h; same ctor 0x4205e0, dtor 0x420730, 0x421e30 = StageScreen::Start, `selected` = carSel[0], entries = list,
+  value = pairIndex 0x22c). calls.py names the case-3 target StageScreen::Start. Start ends `call 0x421fa0; pop esi; pop ebp;
+  ret 0xc`, i.e. `return Layout();` (int, -1 on back), while src/unk_420490.cpp defines it void: fix that return type, then
+  case 3 can call the real `screen59e4.Start(...)` and the view goes.
+- Result (one full run): MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 105 findings, 0 definite; relocset 6;
+  ehcheck 500 identical / 2 definite; phantoms 543 definite. Changed: src/unk_43a390.cpp (buf[32], button-loop idiom, dated line),
+  src/unk_4303e0.cpp (for(;;) state loop, dated line). Every `//` line of the main repo's versions is present. ~75 single-file
+  compiles (one with a scratch header prototype, reverted), 1 full run.
+- Merge review (iteration 245): both accepted. CarList = List disproved (the original has two list templates: List's RemoveAll
+  reloads m_head, CarList keeps the next node in a register; unifying breaks ~Car or four List destructors) — the seven tagged
+  `(List<Sprite*>*)&materials` casts stay until the loader's parameter takes the CarList template. ModelFilePart = ModelObject
+  (Car ctor casts gone, LoadDriverObject retired); AiBody, LoadTask (= TextureCacheState) and SessionObject (= VidImage, Save 0x4ac730)
+  retired; phantoms 543 -> 538. Steering kept, tagged: LoadConfig +4 real Stage members in pad874; SnowFall loop spelling (known tie).
+  Slot3 (buf[32] from the frame evidence; sibling-menu button idiom) and FUN_00433bc0 (for(;;) loop: the original's case-0 path jumps
+  to the dispatch past the test) accepted although differing bytes rose — both are evidence-backed structure with fewer differing
+  instructions in Slot3. Next: StageScreen::Start returns int (tail call to Layout) so FUN_00433bc0 case 3 calls the real Start and
+  GameScreen59E4 retires; OverlayImage needs unk_4303e0.cpp renames. Both agents reported an attempted read-only git command (one denied).
+  The two `(TextureCacheState*)((char*)stage + 0xd4)` lines in unk_491fb0.cpp predate this round (were LoadTask*); Stage::texCache (0x0d4) is that member — lead: `&stage->texCache`.

@@ -83,7 +83,17 @@ public:
     class Texture* waterfallTex[2];    // 0x860
     int river1Loaded;                  // 0x868
     class Texture* river1Tex[2];       // 0x86c
+#if 0 // 2026-12-15 (iteration 245): four more real Stage members typed (see the fakematch line below)
     char pad874[0x23c8 - 0x874];
+#endif
+    // fakematch: 2026-12-15 (iteration 245): four more real Stage members typed (include/stage.h: river2Loaded, river2Tex, lakeLoaded,
+    // lakeFrames; LoadConfig does not read them), +4 declarations: ModelObject::FirstMesh (ModelFilePart retired) added one declaration (exact
+    // again with +2), then AiBody / LoadTask / SessionObject left include/unk_481390.h; k-probes then: exact at +2, +4, off at +1, +3, +5, +6.
+    int river2Loaded;                  // 0x874
+    class Texture* river2Tex[2];       // 0x878
+    int lakeLoaded;                    // 0x880
+    class Texture* lakeFrames[0x20];   // 0x884: water_loop frames
+    char pad904[0x23c8 - 0x904];
     std::string sounds[15]; // 0x23c8: R0-R4, T0-T9 Sound
 #if 0 // 2026-12-15 (iteration 241): the last two words are the Stage's point sounds (see the fakematch line below)
     char pad24b8[0x20];
