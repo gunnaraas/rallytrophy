@@ -45,11 +45,21 @@ ColHolder::~ColHolder()
 }
 
 
-// FUNCTION: RALLYTROPHY 0x41b9e0
-void BodyAttachRef::Update()
+// 2026-12-15 (iteration 239): BodyAttachRef was a view of ColHolder (its p is the ColModel, whose 0x41b530 is FreeVerts); old text:
+#if 0
+void BodyAttachRef::Update()   // (its FUNCTION marker line is the one above ColHolder::Update below)
 {
     if (p != 0) {
         p->Update();
+    }
+}
+#endif
+
+// FUNCTION: RALLYTROPHY 0x41b9e0
+void ColHolder::Update()
+{
+    if (p != 0) {
+        p->FreeVerts();
     }
 }
 

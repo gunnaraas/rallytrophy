@@ -42,7 +42,7 @@ typedef char G1_namesChk[offsetof(Game, sfx) == 0x139490 ? 1 : -1];
 // FUNCTION: RALLYTROPHY 0x4303e0
 Game::Game()
 {
-    models.flag0 = 1;
+    models.grouped = 1;               // 2026-12-15 (iteration 239): was models.flag0 (ModelCacheState::grouped)
     selection = 0;
     screensActive = 0;
     bigText = 0;
@@ -1029,11 +1029,14 @@ class G7_RaceMode {
 public:
     int GetTyreDynamicsId(int rally, int stage); // 0x48e800 (never reads this)
 };
+// 2026-12-15 (iteration 239): G7_SlotStore is retired: LoadRelay / SaveRelay are SaveGame members (include/unk_44d260.h). Old text:
+#if 0
 class G7_SlotStore {
 public:
     int LoadRelay();                   // 0x44deb0 (returns int: test eax,eax)
     void SaveRelay(int level, int advance); // 0x44e3e0 (int arguments: the level is pushed from an int)
 };
+#endif
 // fakematch: one-use inline setters; they serialise the new-player stores (load, store, load, store) as in the original.
 class G7_Player : public Player {
 public:
@@ -1070,7 +1073,7 @@ int Game::StartRace()
     int resumed = 0;
     int carClass[6];
     int carValue[6];
-    if (DAT_00501472 && ((G7_SlotStore*)save)->LoadRelay()) {
+    if (DAT_00501472 && save->LoadRelay()) {
         rally = race.unk28;
         stage = race.unk2c;
         state = 5;
@@ -1268,7 +1271,7 @@ int Game::StartRace()
             }
             ((MenuScreen*)&service)->Release();
             if (DAT_00501472) {
-                ((G7_SlotStore*)save)->SaveRelay(first, 1);
+                save->SaveRelay(first, 1);
             }
             for (int j = 0; j < batch; j++) {
                 if (DAT_0057b9f4) {
@@ -1302,7 +1305,7 @@ int Game::StartRace()
                 if (DAT_00501472 && !(first & 1)) {
                     Player* lead = race.m_localPlayers[0];
                     if (lead->resultCount >= first) {
-                        ((G7_SlotStore*)save)->SaveRelay(first + 1, 0);
+                        save->SaveRelay(first + 1, 0);
                     }
                 }
                 BuildFrontEnd();

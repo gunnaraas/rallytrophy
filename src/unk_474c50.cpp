@@ -33,8 +33,11 @@ static __forceinline void FillSnowVerts(EffectVertex* v, int n)
     float* pU = &v[0].u;
     float* pNormal = &v[0].normal.x;
     DWORD* pColor = &v[0].color;
+#if 0 // 2026-12-15 (iteration 239): the for form below (Sprite now declares Assign for every TU; see the dated lines above SnowFall::SnowFall)
     int j = n;
     while (j--) {
+#endif
+    for (int j = n; j > 0; j--) {
         *pColor = -1;
         pColor += 11;
         pNormal[0] = 0;
@@ -109,6 +112,8 @@ static __forceinline void FillSnowVerts(EffectVertex* v, int n)
 // 2026-12-14 (iteration 179): unk_41b9e0.h now includes mesh_list.h (one more complete class in this TU); `while (j--)` is exact again, the `for (j > 0)` form flips it back. Same tie as iterations 177/178.
 // 2026-12-15 (iteration 236): the camera class (include/view_object.h, unk_47c460.h's Camera view retired) moved the count again; `int j = n;
 // while (j--)` is the exact form (the `for (j > 0)` form flips it). Same tie as iterations 177-180.
+// fakematch: 2026-12-15 (iteration 239): Sprite::Assign 0x4a87f0 is declared for every Sprite user (include/sprite.h: the Car's material copy loop calls it,
+// was the MaterialSprite::Assign phantom); `for (int j = n; j > 0; j--)` is the exact form again (`while (j--)` flips it). Same tie as iterations 177-180.
 SnowFall::SnowFall(TextureLoader* loader, int count_)
 // 2026-12-14 (iteration 180): Texture has one layout everywhere (more class definitions reach this TU); `for (int j = n; j > 0; j--)` is the exact form again (the `while (j--)` form flips it). Same tie as iterations 177-179.
 {

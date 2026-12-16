@@ -1,7 +1,10 @@
 #ifndef UNK_4AE4B0_H
 #define UNK_4AE4B0_H
 #include "rallytrophy.h"
+#if 0 // 2026-12-15 (iteration 239): the cache is ModelCacheState (include/model_cache.h; unk_4ade40.h was its CarModelCache view)
 #include "unk_4ade40.h"
+#endif
+#include "model_cache.h"
 #include "unk_4b9d30.h"
 // Plugin buffer interface shared by vertex and index buffers.
 class ModelUploadBuffer {
@@ -95,7 +98,10 @@ public:
 };
 // Adds operations to the existing cache layout without changing its storage.
 class Mesh;
+#if 0 // 2026-12-15 (iteration 239)
 class ModelCacheUpload : public CarModelCache {
+#endif
+class ModelCacheUpload : public ModelCacheState {
 public:
     void UploadVertices(int count, unsigned char flags, std::vector<Mesh*>* meshes);
     void UploadIndices(int count, std::vector<Mesh*>* meshes);

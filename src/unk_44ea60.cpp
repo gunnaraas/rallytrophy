@@ -714,7 +714,7 @@ void SlotMenu::DrawField(int k)
 void SlotMenu::RefreshSlots()
 {
     for (int i = 0; i < 8; i++) {
-        ((SlotStore*)m_game->save)->GetSlotInfo(i, &records[i]);
+        m_game->save->GetSlotInfo(i, &records[i]); // 2026-12-15 (iteration 239): SaveGame::GetSlotInfo (was through the SlotStore view)
         if (records[i].kind) {
             labels[i + 2].text = records[i].name;
         } else {

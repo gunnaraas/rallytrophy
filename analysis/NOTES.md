@@ -5850,3 +5850,70 @@ Note for the counter: attempts per note are better counted by "compiles" than da
   whose real address is a <= 6-byte shared stub (or carries several classes' markers) as `folded`, own section and count. Accepted
   as is: a shared empty/tiny body cannot say which class owns a declaration, so folded is the honest label even for the
   string/vector stand-in rows it catches (those stay tracked as tagged stand-ins). Rung 0c now counts definite only.
+
+## Iteration 239 (phantoms: top five files) (2026-12-15)
+
+- Files: include/model_cache.h, mesh_set.h (new), sprite.h, unk_45e480.h, unk_40c9b0.h, unk_4018f0.h, unk_4ade80.h, unk_4ade40.h, unk_4ae4b0.h,
+  unk_4b8b10.h, unk_419f00.h, unk_41b9e0.h, unk_44d260.h, unk_44ea60.h, unk_411600.h; src/unk_4ade40.cpp, unk_4ae4b0.cpp, unk_45e480.cpp,
+  unk_452b20.cpp, unk_40c790.cpp, unk_411170.cpp, unk_41b7f0.cpp, unk_44d260.cpp, unk_44ea60.cpp, unk_491fb0.cpp, unk_4303e0.cpp, unk_474c50.cpp.
+  ~165 single-file compiles (k-probes in scratch copies / restored headers, never kept), 2 full runs. Old text in `#if 0` under dated lines.
+- Done (all real classes; per-function results identical, only renamed symbols differ):
+  - ModelCacheState is one class (include/model_cache.h, moved from unk_4ade80.h, which includes it at the old place): its constructor
+    0x4ade40 (was CarModelCache::CarModelCache over the raw-field view unk_4ade40.h with a volatile store and two uninitialised chars) is
+    now `ModelCacheState::ModelCacheState() { device = 0; grouped = 0; }` with the inline List / vector member constructors: exact first
+    try. CarModelCache (Car) and StModelCache (Stage) are typedefs of it (Car's flag0 = grouped; Release takes ModelObject*, the Stage passes
+    blockObjs.first[n] and (ModelObject*)obj18, Preload a vector<ModelObject*>; Stage::ReloadModels calls modelCache.Reload, the ModelRoot cast
+    is gone). ModelCacheUpload (unk_4ae4b0.h) derives ModelCacheState (vertices / indices for &b1c / &b2c); unk_4ade40.h is disabled.
+    Note: model_cache.h must be included after the first code line of unk_45e480.h (next to the typedef): included among the header's
+    leading #includes, every Car TU hits VC6's C1001 (msc1.cpp 1794) at the first template, the /YX precompiled-header region limit.
+  - CarTextureCache is TextureCacheState (typedef, texture_cache.h included by unk_45e480.h; ModelFile's ctor takes TextureCacheState*).
+  - OwnedSet / J_WiperSet / LoadDriverMeshSet are MeshSet (moved to include/mesh_set.h, included by unk_4018f0.h at its old place and by
+    unk_45e480.h): Car::set1ff8 / set2080..set2094 are MeshSet*, LoadWipers uses wipers->owner (was the view's node).
+  - MeshHandleList is ChunkList (Car::meshes, AddFlagged); ChunkList declares the shared 22-byte vector constructor 0x405580 (Config::Config's
+    body; the row is re-keyed, see below).
+  - MaterialSprite::Assign is Sprite::Assign: sprite.h declares Assign for every TU (it was under SPRITE_EH_LAYOUT).
+  - StSceneObj::Place is ModelObject::TintVertices; the type-3 parts are Cameras (`part->autoFov = 1`, StObjVec = vector<Camera*>).
+  - StColModel / StColTree are ColHolder / ColModel (unk_40c790.cpp includes unk_419f00.h; `m->p->pad24` for the StColTreeStats view).
+    0x41b9e0 is ColHolder::Update (frees the model's local arrays, ColModel::FreeVerts 0x41b530); BodyAttachRef and BodyAttach
+    (unk_41b9e0.h, unused since iteration 218) are retired.
+  - SlotStore (a data-less view of SaveGame) is retired: LoadRelay / SaveRelay / SaveStats / GetSlotInfo are SaveGame members; the callers
+    (Game::StartRace, the career end in unk_491fb0.cpp, SlotMenu::RefreshSlots) call `save->...` directly; G7_SlotStore gone. SaveRelay is
+    `(int level, bool advance)`: (char, char) changes StartRace's argument pushes (1883 bytes), (int, int) changes SaveRelay's body (493 bytes);
+    int + bool is exact on both sides.
+- Reactors (measured after each step): the Sprite::Assign step flipped SnowFall 0x474c50; typedef k-probes (after the includes, at the end of
+  the last header, and before the includes) do not move it: it is the iteration 177-180 / 236 register tie, settled the known way:
+  FillSnowVerts back to `for (int j = n; j > 0; j--)` (tagged fakematch, dated). The ColHolder / BodyAttach step flipped FUN_004a2440
+  (k-probes on unk_41b9e0.h: off at +1..+16 and -1, exact at -2, -6, +20, +40) and LoadConfig 0x411600 (exact at +1 and -1 only, off at 0,
+  +2..+5, -2..-4). Settled: winmain by the SlotStore retirement (exact after it); LoadConfig by typing the Stage's first word in
+  StageConfigLoader's pad (unk_411600.h `SceneNode* obj18; char pad1c[0x184];`, +1, tagged fakematch like iteration 236's sky / weather).
+  Tried and not kept: SOwnedSet retirement in stage.h (-2: LoadConfig 9 bytes), retiring GameView::FUN_00432b00 (unk_491fb0.cpp calls it).
+- Result (full run): MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0, every per-function line identical to the baseline except seven
+  renames (ColHolder::Update, SaveGame::LoadRelay / SaveRelay / SaveStats / GetSlotInfo, ModelCacheState::ModelCacheState, the Car ctor's
+  SYMBOL with TextureCacheState); reloccheck 105 findings, 0 definite; relocset 6; ehcheck 500 identical / 2 definite (unchanged); phantoms
+  589 -> 562 definite (-30 rows; three re-keyed, not new: ChunkList::ChunkList 0x405580 is the old MeshHandleList::MeshHandleList row, and
+  ModelCacheState::BuildVertices / BuildIndices moved file with the class). Per file: unk_40c9b0.h 18 -> 10, unk_45e480.h 16 -> 5,
+  unk_452b20.cpp -4 (J_WiperSet, LoadDriverMeshSet), unk_4303e0.cpp -2 (G7_SlotStore), unk_41b9e0.h -2, unk_4ade40.h -1. Every `//` line
+  of the main repo's versions of the changed files is present (the one exception is the Car ctor's renamed SYMBOL line, kept as a dated line).
+- Not done (leads):
+  - unk_441370.cpp (6 non-string rows): untouched (budget). TSE_View::DrawRallyV needs RallyInfo's string arrays copied out of line; the
+    TSG_RectVector helpers are the protected std::vector helpers (as unk_4303e0.cpp's G10_RectVector and G6_RectLookup).
+  - unk_4303e0.cpp: GetTyreDynamicsId 0x48e800 sits between RaceMode methods (0x48e7b0, 0x48e820) and is called with the RaceMode in ecx
+    (ret 8): it is `int RaceMode::GetTyreDynamicsId(int rally, int stage)` (unk_481390.h: all six reactors). PlayVictoryVideo 0x452530 is
+    called with the Game in ecx: a Game member defined in unk_452530.cpp (+1 in unk_4303e0.h for winmain). G5_endFrame 0x432b00 likewise
+    (GameView::FUN_00432b00 is called from unk_491fb0.cpp).
+  - ModelCacheState::BuildVertices / BuildIndices are ModelCacheUpload::UploadVertices / UploadIndices (vector<void*>* vs vector<Mesh*>*):
+    define them as ModelCacheState members and retire ModelCacheUpload.
+  - unk_45e480.h: CarList (AddTail / RemoveNode) vs List (its inline dtor differs: the Car destructor); CarEventQueue = TrailQueue + the
+    U40B4E0 constructor 0x40b4e0 (one class with QueueId / QueueEntry-like element arrays: the Car's EH states depend on them).
+  - unk_40c9b0.h: StCityLight (CityLight's ctor takes the LightSource / TextureLoader views of SceneNode / TextureCacheState), StGridEntry
+    (StageDerived 0x4147f0), StSign (SceneXform ctor 0x40a680 + U40A7B0Owner::Sync: two classes for one object), StModelFile (ModelFile, its
+    materials lists), StStageRaw (LoadConfig / StageGrid / LoadSounds as Stage members, net 0 for LoadConfig). stage.h: SBodyAttach is
+    ColHolder, SOwnedSet unused (both move LoadConfig: re-settle together).
+  - unk_452b20.cpp: H_Part -> ModelObject (position / local / boundsA.a.z / b.z, Show = Detach, SetParent = AttachTo with H_Body -> CarBody),
+    J_Effect -> WindowRain (needs SceneNode base), LoadDriverObject (ModelFilePart is a ModelObject view).
+- Merge review (iteration 239): accepted. One ModelCacheState (model_cache.h; ctor 0x4ade40 natural, exact first try), CarTextureCache
+  = TextureCacheState, MeshSet (mesh_set.h) for OwnedSet/J_WiperSet/LoadDriverMeshSet, MeshHandleList = ChunkList, StColModel/StColTree
+  = ColHolder/ColModel, SlotStore's methods are SaveGame's (SaveRelay(int, bool)); phantoms 589 -> 562. Steering kept, tagged:
+  SnowFall's FillSnowVerts loop spelling (the iteration 177-180/236 tie, now `for (int j = n; j > 0; j--)`), LoadConfig settled by
+  typing StageConfigLoader's first padding word (SceneNode* obj18). Build quirk: model_cache.h after unk_45e480.h's first code line
+  (VC6 C1001 /YX limit otherwise).

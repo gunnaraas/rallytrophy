@@ -19,6 +19,9 @@ struct StTexCache {                    // Stage+0xd4 (0x20 bytes)
 #endif
 #include "texture_cache.h"
 typedef TextureCacheState StTexCache;  // Stage + 0xd4
+// 2026-12-15 (iteration 239): StModelCache is ModelCacheState (include/model_cache.h: ctor 0x4ade40, dtor 0x4ade80, Preload 0x4ae070 takes a
+// vector<ModelObject*> by value, Release 0x4ae0e0 the ModelObject, Reload 0x4ae1f0). Old text:
+#if 0
 struct StModelCache {                  // Stage+0xf4 (0x3c bytes)
     StModelCache();                    // 0x4ade40
     ~StModelCache();                   // 0x4ade80
@@ -26,6 +29,9 @@ struct StModelCache {                  // Stage+0xf4 (0x3c bytes)
     void Release(void* obj);           // 0x4ae0e0
     BYTE d[0x3c];
 };
+#endif
+#include "model_cache.h"
+typedef ModelCacheState StModelCache;  // Stage + 0xf4
 // 2026-12-15 (iteration 229): StModelFile is ModelFile (unk_4af950.h) except for the materials list: Stage's list98 / listac / listc0 are StList stand-ins (see NOTES iteration 229), so the view stays.
 struct StModelFile {                   // loaded .bmf (0x80 bytes, ctor 0x4af950, dtor 0x4afe20)
     StModelFile(const char* path, const char* dir, StTexCache* cache, void* materials, int flag);
@@ -41,6 +47,9 @@ struct StCityLight {                   // 0x16c bytes
     StCityLight(void* src, StTexCache* tc, Sprite* a, Sprite* b); // 0x46eec0
     BYTE d[0x16c];
 };
+// 2026-12-15 (iteration 239): StColModel is ColHolder (include/unk_419f00.h: ctor 0x41b7f0, Update 0x41b9e0) and StColTree its ColModel
+// (BuildTree 0x41b730); the Stage constructor includes unk_419f00.h. Old text:
+#if 0
 struct StColTree { void Build(int minTris); };   // 0x41b730
 struct StColModel {                    // 0x34 bytes
     StColModel(void* part, int a);     // 0x41b7f0
@@ -48,6 +57,7 @@ struct StColModel {                    // 0x34 bytes
     StColTree* tree;
     BYTE d[0x30];
 };
+#endif
 // 2026-12-15 (iteration 218): StBody is the CarBody (include/unk_41b9e0.h: ctor 0x41bab0, SetCollision2 / 3 0x41c990 / 0x41ca00, pos = SceneNode::position 0x14,
 // size 0x284). Old text:
 #if 0
@@ -85,7 +95,9 @@ struct StVirt {                        // scene object: slot 0 dtor, slot 7 prep
 #if 0 // 2026-12-15 (iteration 237): MeshList::At (the Stage constructor reads the ModelObject's list)
 struct StMeshList { void* At(int i); };           // 0x4a6800
 #endif
+#if 0 // 2026-12-15 (iteration 239): ModelObject::TintVertices 0x4a7b80 (the Stage constructor calls it on the model part); the camera parts are Cameras
 struct StSceneObj { void Place(float* m); };      // 0x4a7b80
+#endif
 #if 0 // 2026-12-15 (iteration 237): unused view of ModelObject::RebuildTriangleCache 0x4a6d30 (no caller in the Stage TUs); also settles LoadConfig 0x411600 (symbol residue)
 struct StSceneObj2 { void Refresh(); };           // 0x4a6d30
 #endif

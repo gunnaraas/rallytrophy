@@ -110,5 +110,7 @@ struct ColHolder {      // 0x34 bytes
 #endif
     ColHolder(ModelObject* o, int);                          // 0x41b7f0
     ColHolder(ModelObject* o, int a, int b);                 // 0x41b8c0
+    // 2026-12-15 (iteration 239): was BodyAttachRef::Update (include/unk_41b9e0.h); the Stage constructor calls it on its collision holders.
+    void Update();                                           // 0x41b9e0: frees the model's local vertex / centre arrays
 };
 #endif

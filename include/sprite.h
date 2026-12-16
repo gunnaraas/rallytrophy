@@ -44,8 +44,10 @@ public:
     ~Sprite();                         // 0x4a86d0
 #ifdef SPRITE_EH_LAYOUT
     void InitDefaults();               // 0x4a8710
-    void Assign(const Sprite* other);  // 0x4a87f0
 #endif
+    // 2026-12-15 (iteration 239): Assign is declared for every user (the Car's material copy loop calls it; was MaterialSprite::Assign);
+    // it was under SPRITE_EH_LAYOUT with InitDefaults.
+    void Assign(const Sprite* other);  // 0x4a87f0
     Texture* texture;                  // 0x00
     int unk04;                         // 0x04
     int unk08;                         // 0x08

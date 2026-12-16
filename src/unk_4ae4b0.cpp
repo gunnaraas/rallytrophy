@@ -93,7 +93,7 @@ void ModelCacheUpload::UploadVertices(int count, unsigned char flags, std::vecto
         if (!buffer->Unlock()) throw std::logic_error(std::string("failed to unlock vertexbuffer"));
         buffer->Finish();
         Bal(1); Bal(1); Bal(1); Bal(1); Bal(1); Bal(1);
-        ModelBufferVector& buffers = *(ModelBufferVector*)&b1c;
+        ModelBufferVector& buffers = *(ModelBufferVector*)&vertices; // 2026-12-15 (iteration 239): ModelCacheState::vertices (was &b1c of the CarModelCache view)
         buffers.Insert(buffers.end(), 1, buffer);
     }
 }
@@ -121,7 +121,7 @@ void ModelCacheUpload::UploadIndices(int count, std::vector<Mesh*>* meshList)
             index += n;
         }
         if (!buffer->Unlock()) throw std::logic_error(std::string("failed to unlock indexbuffer"));
-        ModelBufferVector& buffers = *(ModelBufferVector*)&b2c;
+        ModelBufferVector& buffers = *(ModelBufferVector*)&indices; // 2026-12-15 (iteration 239): ModelCacheState::indices (was &b2c)
         buffers.Insert(buffers.end(), 1, buffer);
     }
 }

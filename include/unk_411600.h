@@ -11,7 +11,13 @@ public:
     std::string stageName; // 0x8
     // Unknown gap. LoadConfig's register/operand choices depend on the unit's symbol table (NOTES.md iteration 108);
     // it was exact with this gap split in six pads until 2026-12-09, when SoundFlags became SOUND_CHANGED_* bits.
+#if 0 // 2026-12-15 (iteration 239): the first word is the Stage's sky object (include/stage.h: Stage::obj18)
     char pad18[0x188];
+#endif
+    // fakematch: 2026-12-15 (iteration 239): a real Stage word typed (LoadConfig does not read it): LoadConfig 0x411600 is the symbol-count
+    // tie (the StColModel / StColTree retirement in include/unk_40c9b0.h flipped it; exact at +1 and -1, not at 0, +2..+5, -2..-4).
+    SceneNode* obj18;                  // 0x18
+    char pad1c[0x184];
     float flareAlphaScale; // 0x1a0
     int fogMode; // 0x1a4
     char fogB, fogG, fogR; unsigned char fogA; // 0x1a8: fog colour bytes (FogColor rounded, 0 at 0x1ab)

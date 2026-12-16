@@ -54,6 +54,8 @@ struct DeformList {
 
 class ChunkList {                      // vector<MeshChunk**> at +0 (first at +4)
 public:
+    // 2026-12-15 (iteration 239): the Car's mesh list (Car+0x20f0, was MeshHandleList) is constructed by the shared vector constructor 0x405580.
+    ChunkList();                       // 0x405580 (folded with Config::Config)
     ~ChunkList();                      // 0x4b9b20
     void AddFlagged(struct MeshModel* model); // 0x4b9b50
     std::vector<MeshChunk**> items;

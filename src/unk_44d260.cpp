@@ -467,7 +467,7 @@ fail:
 // Scope decides the stack layout: the size/read/close/delete/decrypt steps and the cipher share one block, and the
 // stats temp `tmp` is declared in the else block, so the stage==1 loop temp reuses the cipher's slot (NOTES.md, iteration 67).
 // History: analysis/history/unk_44d260.md
-int SlotStore::LoadRelay()
+int SaveGame::LoadRelay()
 {
     DAT_00501472 = 0;
     if (!File::Exists("savegame/relay.sav")) {
@@ -588,7 +588,7 @@ int SlotStore::LoadRelay()
 // ONE function-scope `FB3_Stats tmp` filled by an element loop through a `Player* p` local, written with memcpy.
 // The three size blocks read `snap->size[k]` uniformly (no n0 local); `out` is taken after the header memcpy.
 // History: analysis/history/unk_44d260.md
-void SlotStore::SaveRelay(char level, char advance)
+void SaveGame::SaveRelay(int level, bool advance)
 {
     FB3_Stats tmp;
     int magic0 = 0x63777472;
@@ -651,7 +651,7 @@ void SlotStore::SaveRelay(char level, char advance)
 inline float FB3_PassFloat(float v) { return v; }
 
 // FUNCTION: RALLYTROPHY 0x44e650
-void SlotStore::SaveStats()
+void SaveGame::SaveStats()
 {
     RaceMode* race = DAT_00501450;
     int stage = race->unk28;
@@ -669,7 +669,7 @@ void SlotStore::SaveStats()
 
 // original: FUN_0044e6a0 (never reads this)
 // FUNCTION: RALLYTROPHY 0x44e6a0
-void SlotStore::GetSlotInfo(int index, SlotRecord* record)
+void SaveGame::GetSlotInfo(int index, SlotRecord* record)
 {
     FB1_Path path;
     if (DAT_00501458) {

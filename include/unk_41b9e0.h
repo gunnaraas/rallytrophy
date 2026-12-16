@@ -12,6 +12,9 @@
 #include "mesh_list.h"
 struct MeshNode;
 
+// 2026-12-15 (iteration 239): BodyAttach / BodyAttachRef were views of ColHolder (include/unk_419f00.h: dtor 0x41b990, Update 0x41b9e0) and
+// its ColModel (FreeVerts 0x41b530); unused here since iteration 218. Old text:
+#if 0
 class BodyAttach {                      // object owned at body+0x234 (dtor 0x41b990)
 public:
     ~BodyAttach();                      // 0x41b990
@@ -22,6 +25,7 @@ struct BodyAttachRef {                  // holder whose first member points to a
     BodyAttach* p;
     void Update();                      // 0x41b9e0
 };
+#endif
 
 struct ColHolder;                       // collision model holder at body+0x234 (include/unk_419f00.h, ctors 0x41b7f0 / 0x41b8c0, dtor 0x41b990)
 

@@ -9,6 +9,7 @@
 #include "model_triangle_cache.h"
 #include "unk_450ee0.h"
 #include "unk_44ea60.h"
+#include "unk_44d260.h"                 // 2026-12-15 (iteration 239): SaveGame (SaveStats)
 #include "unk_404100.h"
 #include "stage_record.h"
 #include "debug_log.h"
@@ -1541,7 +1542,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
                     mode->Slot10(1, 0);
                     if (DAT_00501472) {
                         DAT_0056b0c8->replayStore->SaveChamp();
-                        ((SlotStore*)DAT_0056b0c8->save)->SaveStats();
+                        DAT_0056b0c8->save->SaveStats(); // 2026-12-15 (iteration 239): SaveGame::SaveStats (was through the SlotStore view)
                     }
                     mode->SubmitRecords(0);
                     mode->SubmitRally();

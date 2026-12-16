@@ -53,6 +53,8 @@
 #include "unk_46c2c0.h"
 #include "unk_4666a0.h"
 #include "unk_4ba440.h"
+#include "texture_cache.h"           // 2026-12-15 (iteration 239): TextureCacheState (the car's texture cache, CarTextureCache)
+#include "mesh_set.h"                // 2026-12-15 (iteration 239): MeshSet (the OwnedSet members)
 #include <stddef.h>
 
 // ---------------------------------------------------------------------------------------------
@@ -190,7 +192,9 @@ class MaterialSprite : public Sprite {
 public:
     MaterialSprite() {}
     void* ScalarDelete(unsigned int flags); // 0x462330
+#if 0 // 2026-12-15 (iteration 239): Sprite::Assign 0x4a87f0 (include/sprite.h); the copy loop passes the MaterialSprite as its Sprite base
     void Assign(const MaterialSprite* other); // 0x4a87f0
+#endif
 };
 
 // A model-file part (the objects of the .bmf, 0x12c+ bytes): the mesh container lives at +0x124.
@@ -218,7 +222,10 @@ public:
 // 0x4afe20): the parts list at +0x28 and the owned objects at +0x48.
 class ModelFile {
 public:
+#if 0 // 2026-12-15 (iteration 239): the cache is TextureCacheState
     ModelFile(const char* path, const char* dir, class CarTextureCache* cache, void* materials, int flag); // 0x4af950
+#endif
+    ModelFile(const char* path, const char* dir, TextureCacheState* cache, void* materials, int flag); // 0x4af950
     ~ModelFile();                      // 0x4afe20
     BYTE unk0[0x28];
     std::vector<ModelFilePart*> parts; // 0x28
@@ -239,6 +246,9 @@ struct CarClassRow {
 
 // The object behind Car+0xfa0 (0x3c bytes) and Car+0xfa4 (0x20 bytes): shared model/texture
 // caches, either borrowed from the game object (arg a) or owned by the car (Car+0xfa8 != 0).
+// 2026-12-15 (iteration 239): CarModelCache is ModelCacheState (include/model_cache.h: ctor 0x4ade40, dtor 0x4ade80, Release 0x4ae0e0 takes the
+// ModelObject; flag0 is `grouped`). Old text:
+#if 0
 class CarModelCache {
 public:
     CarModelCache();                   // 0x4ade40
@@ -247,6 +257,12 @@ public:
     int flag0;                         // 0x00: set to 1 by the car constructor that creates the cache
     BYTE data[0x38];
 };
+#endif
+#include "model_cache.h"             // 2026-12-15 (iteration 239): ModelCacheState (CarModelCache)
+typedef ModelCacheState CarModelCache;
+// 2026-12-15 (iteration 239): CarTextureCache is TextureCacheState (include/texture_cache.h: ctor 0x4aee00, dtor 0x4aee20, SetDetail 0x4aeec0,
+// Load 0x4aef30, 0x20 bytes); the Stage's StTexCache is the same class. Old text:
+#if 0
 class CarTextureCache {
 public:
     CarTextureCache();                 // 0x4aee00
@@ -255,14 +271,23 @@ public:
     Texture* Load(const char* name, int flags); // 0x4aef30: loads a file, or finds it again
     BYTE data[0x20];
 };
+#endif
+typedef TextureCacheState CarTextureCache;
 
+// 2026-12-15 (iteration 239): OwnedSet is MeshSet (include/mesh_set.h: dtor 0x401c30; LoadWipers / LoadDriver create them with ctor 0x401c10 and
+// fill them with Load 0x401cf0); the Car members below are MeshSet*. Old text:
+#if 0
 // Owned helper objects with a non-virtual out-of-line destructor 0x401c30 (deleted as `~T(); delete`).
 class OwnedSet {
 public:
     ~OwnedSet();                       // 0x401c30
     BYTE data[0x14];
 };
+#endif
 
+// 2026-12-15 (iteration 239): MeshHandleList is ChunkList (include/unk_4b8b10.h: dtor 0x4b9b20, AddFlagged 0x4b9b50; its constructor is the
+// shared 22-byte vector constructor 0x405580, declared there); Car::meshes is a ChunkList. Old text:
+#if 0
 // The list of mesh handles at Car+0x20f0: ctor 0x405580 (shared tiny ctor), dtor 0x4b9b20.
 class MeshHandleList {
 public:
@@ -274,6 +299,7 @@ public:
     void Add(MeshModel* mesh);         // 0x4b9b50
     BYTE data[0x10];
 };
+#endif
 
 // 2026-12-15 (iteration 208): the recorder at Car+0x1bed0 is RecPool (unk_401000.h, same ctor 0x401270 / dtor 0x4012d0, 0x2c bytes);
 // its old stand-in class is withdrawn; the comment lines stay:
@@ -792,7 +818,10 @@ public:
     RawMatrix trunkMatrix;             // 0x1fb0: state 0x21
     ModelObject* obj1ff0;              // 0x1ff0
     ModelObject* wipers;               // 0x1ff4
+#if 0 // 2026-12-15 (iteration 239): MeshSet (OwnedSet retired)
     OwnedSet* set1ff8;                 // 0x1ff8
+#endif
+    MeshSet*  set1ff8;                 // 0x1ff8
     int rainy;                         // 0x1ffc
     BYTE unk2000[0x2004 - 0x2000];
     ModelObject* obj2004;              // 0x2004
@@ -818,12 +847,20 @@ public:
     int colourA;                       // 0x2074
     int colourB;                       // 0x2078
     int colourC;                       // 0x207c
+#if 0 // 2026-12-15 (iteration 239): MeshSet (OwnedSet retired)
     OwnedSet* set2080;                 // 0x2080
     OwnedSet* set2084;                 // 0x2084
     OwnedSet* set2088;                 // 0x2088
     OwnedSet* set208c;                 // 0x208c
     OwnedSet* set2090;                 // 0x2090
     OwnedSet* set2094;                 // 0x2094
+#endif
+    MeshSet*  set2080;                 // 0x2080
+    MeshSet*  set2084;                 // 0x2084
+    MeshSet*  set2088;                 // 0x2088
+    MeshSet*  set208c;                 // 0x208c
+    MeshSet*  set2090;                 // 0x2090
+    MeshSet*  set2094;                 // 0x2094
     float mix0;                        // 0x2098: 0.5 after PlaceAt
     float mix1;                        // 0x209c
     int unk20a0;                       // 0x20a0
@@ -836,7 +873,10 @@ public:
     Vec3 exhaustPos;                   // 0x20dc: ext_pipe01 location
     int exhaustFlag;                   // 0x20e8: set when the model has ext_pipe01
     PolyObject* reflection;            // 0x20ec: 0x330-byte ParallelShadow (ctor 0x4703c0)
+#if 0 // 2026-12-15 (iteration 239): ChunkList (MeshHandleList retired)
     MeshHandleList meshes;             // 0x20f0: state 0x2b
+#endif
+    ChunkList meshes;                  // 0x20f0: state 0x2b
     WheelSpray spray;                  // 0x2100: state 0x2c (size 0x12c)
     CarEmitterB smokeB;                // 0x222c: state 0x2d (size 0x12c)
     CarParticles dust;                 // 0x2358: state 0x2e (size 0x130)

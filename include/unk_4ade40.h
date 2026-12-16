@@ -1,5 +1,7 @@
 #pragma once
 // CarModelCache (0x4ade40-0x4ae4b0), layout per analysis/range-4a9b60.md
+// 2026-12-15 (iteration 239): the class is ModelCacheState (include/model_cache.h: ctor 0x4ade40, dtor 0x4ade80); this view is unused. Old text:
+#if 0
 class CarModelCache {
 public:
     int   f0;        // 0x00
@@ -16,3 +18,4 @@ public:
     CarModelCache();             // 0x4ade40
     void Destroy();              // 0x4ade80 (dtor body)
 };
+#endif

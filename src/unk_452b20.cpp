@@ -1283,6 +1283,9 @@ class LoadDriverObject : public ModelObject {
 public:
     LoadDriverObject(ModelFilePart* part); // 0x4a6910
 };
+// 2026-12-15 (iteration 239): LoadDriverMeshSet is MeshSet (include/mesh_set.h: ctor 0x401c10, Load 0x401cf0); the arm / transmission
+// members are MeshSet*. Old text:
+#if 0
 // A mesh container (0x20 bytes, ctor 0x401c10, loader 0x401cf0).
 class LoadDriverMeshSet {
 public:
@@ -1293,6 +1296,7 @@ public:
     void Load(ModelFile* file);        // 0x401cf0
     BYTE unk0[0x20];
 };
+#endif
 // Car fields written by LoadDriver.
 struct LoadDriverView {
     BYTE unk0[0x24];
@@ -1316,12 +1320,20 @@ struct LoadDriverView {
     float coBodyPos[3];                // 0x2030
     float coHeadPos[3];                // 0x203c
     BYTE unk2048[0x2080 - 0x2048];
+#if 0 // 2026-12-15 (iteration 239): MeshSet (LoadDriverMeshSet retired)
     LoadDriverMeshSet* armLeftLo;      // 0x2080
     LoadDriverMeshSet* armLeftHi;      // 0x2084
     LoadDriverMeshSet* armRightLo;     // 0x2088
     LoadDriverMeshSet* armRightHi;     // 0x208c
     LoadDriverMeshSet* transLo;        // 0x2090
     LoadDriverMeshSet* transHi;        // 0x2094
+#endif
+    MeshSet* armLeftLo;      // 0x2080
+    MeshSet* armLeftHi;      // 0x2084
+    MeshSet* armRightLo;     // 0x2088
+    MeshSet* armRightHi;     // 0x208c
+    MeshSet* transLo;        // 0x2090
+    MeshSet* transHi;        // 0x2094
     BYTE unk2098[0x20c4 - 0x2098];
     float driverBodyPos[3];            // 0x20c4
     float driverHeadPos[3];            // 0x20d0
@@ -1554,7 +1566,7 @@ void Car::LoadDriver(const char* dir)
     APPEND(path, FILE);                                                                              \
     if (FileExists(path.c_str())) {                                                                \
         ModelFile file(path.c_str(), dir, c->cache, c->materials, 0);                      \
-        LoadDriverMeshSet* set = new LoadDriverMeshSet;                                              \
+        MeshSet* set = new MeshSet;                                                                  \
         c->SLOT = set;                                                                               \
         set->Load(&file);                                                                            \
         for (i = 0; i < (int)file.objects.size(); i++) {                                             \
@@ -1591,6 +1603,8 @@ struct J_Node {
     void SetParent(void* parent);      // 0x4b2b30
 };
 #endif
+// 2026-12-15 (iteration 239): J_WiperSet is MeshSet (include/mesh_set.h); its node at +0x0c is MeshSet::owner (a ModelObject). Old text:
+#if 0
 // The wiper set object (0x20 bytes, ctor 0x401c10 clears the first five dwords, load 0x401cf0).
 struct J_WiperSet {
     J_WiperSet();                      // 0x401c10
@@ -1602,6 +1616,7 @@ struct J_WiperSet {
     SceneNode* node;                   // 0x0c
     BYTE unk10[0x20 - 0x10];
 };
+#endif
 // The Car as the loaders see it.
 struct J_CarView {
     BYTE unk0[0x1ffc];
@@ -1673,13 +1688,13 @@ void Car::LoadWipers(const std::string& dir)
         return;
     }
     ModelFile file(path.c_str(), dir.c_str(), textureCache, &materials, 0);
-    J_WiperSet* wipers = new J_WiperSet;
-    set1ff8 = (OwnedSet*)wipers;
+    MeshSet* wipers = new MeshSet;     // 2026-12-15 (iteration 239): was `J_WiperSet* wipers = new J_WiperSet; set1ff8 = (OwnedSet*)wipers;`
+    set1ff8 = wipers;
     wipers->Load(&file);
     for (int i = 0; i < (int)file.objects.size(); i++) {
         delete file.objects[i];
     }
-    SceneNode* node = wipers->node;
+    SceneNode* node = wipers->owner;   // 2026-12-15 (iteration 239): was wipers->node
     node->AttachTo(body);
     node->flags |= 1;
 }

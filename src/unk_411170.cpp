@@ -67,7 +67,10 @@ void Stage::StepElements(int a)
 // FUNCTION: RALLYTROPHY 0x411320
 void Stage::ReloadModels(int a)
 {
+#if 0 // 2026-12-15 (iteration 239): modelCache is the ModelCacheState itself
     ((ModelRoot*)&modelCache)->Reload(a);  // 2026-12-15 (iteration 234): StModelCache / ModelRoot are both ModelCacheState stand-ins (Reload 0x4ae1f0)
+#endif
+    modelCache.Reload((RenderDevice*)a);
     texCache.Upload((RenderDevice*)a);
 }
 

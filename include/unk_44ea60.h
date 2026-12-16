@@ -19,6 +19,9 @@ struct SlotRecord {
 };
 
 // The profile manager at Game+0x2dcc (module 0x44e3e0).
+// 2026-12-15 (iteration 239): SlotStore was a data-less view of SaveGame (include/unk_44d260.h, the object at Game+0x2dcc); its four methods
+// are SaveGame's. Old text:
+#if 0
 class SlotStore {
 public:
     void GetSlotInfo(int index, SlotRecord* record); // 0x44e6a0
@@ -26,6 +29,7 @@ public:
     void SaveRelay(char level, char advance); // 0x44e3e0
     void SaveStats();                  // 0x44e650
 };
+#endif
 
 // The hit test takes its point by value; the copy (0x424300) is out of line and the class has no destructor.
 // 2026-12-15 (iteration 227): HitPoint is Pair (0x424300) of include/hud_pair.h.

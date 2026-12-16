@@ -23,6 +23,7 @@
 #include <string.h>
 #include <math.h>
 #include "stage.h"
+#include "unk_419f00.h"                 // 2026-12-15 (iteration 239): ColHolder / ColModel (the collision blocks)
 #include "model_triangle_cache.h"
 #include "unk_414330.h"
 #include "x87_cross.h"
@@ -101,7 +102,10 @@ struct StObjVec : std::vector<StSceneObj*> {
 };
 #endif
 typedef std::vector<StSign*> StSignVec;
+#if 0 // 2026-12-15 (iteration 239): the camera parts are Cameras (Stage::cameraZones, StSceneObj retired)
 typedef std::vector<StSceneObj*> StObjVec;
+#endif
+typedef std::vector<Camera*> StObjVec;
 #if 0   // iteration 221: moved to include/stage.h
 struct StEntryVec : std::vector<StGridEntry*> {
     void Ins(iterator pos, unsigned int n, StGridEntry* const& x);    // 0x4bc680
@@ -113,7 +117,9 @@ struct StEntryVec : std::vector<StGridEntry*> {
 
 
 struct StNetRaces { BYTE pad[0x3680]; struct { int stage; BYTE pad[0x5e4]; } race[1]; };   // GameView: per-race table of 0x5e8 bytes, stage number first
+#if 0 // 2026-12-15 (iteration 239): ColModel::pad24 (include/unk_419f00.h)
 struct StColTreeStats { BYTE pad[0x24]; int unk24; };   // StColTree: +0x24 is 0 when Build found degenerate triangles
+#endif
 struct StNetInfo { BYTE pad[0x28]; int raceIndex; int stage; };   // DAT_00501450 fields used here
 
 // Path strings of this constructor. Early sites keep assign/append out of line and the destructor is the
@@ -709,7 +715,7 @@ Stage::Stage(int a, int b, int c, int d)
         } else {
             node->id = 1;
             if (((SceneNode*)p)->type == 1) {
-                ((StSceneObj*)p)->Place(Live(scene).placement);
+                ((ModelObject*)p)->TintVertices(Live(scene).placement); // 2026-12-15 (iteration 239): ModelObject::TintVertices 0x4a7b80 (was ((StSceneObj*)p)->Place)
                 if ((((SceneNode*)p)->flags & 0x80) != 0) {
                     StMeshMats* mesh = (StMeshMats*)((ModelObject*)p)->meshes.At(0); // 2026-12-15 (iteration 237): was StModelNode
                     for (unsigned int k = 0; k < mesh->mats.size(); k++) {
@@ -742,10 +748,10 @@ Stage::Stage(int a, int b, int c, int d)
         SceneNode* node = (SceneNode*)mf1.v28[i];
         void* p = node;
         if (node->type == 3) {
-            StSceneObj* part = (StSceneObj*)p;
+            Camera* part = (Camera*)p;   // 2026-12-15 (iteration 239): was `StSceneObj* part = (StSceneObj*)p;` (the type-3 parts are Cameras)
             VECT(StObjVec, this, cameraZones).push_back(part);   // 2026-12-15 (iteration 234): partObjs renamed cameraZones
             if (_strnicmp(NameOf(p), "z", 1) == 0)
-                ((StNodeKind*)part)->param130 = 1;
+                part->autoFov = 1;       // 2026-12-15 (iteration 239): Camera::autoFov 0x130 (was ((StNodeKind*)part)->param130)
         } else if (node->type == 2) {
             // the == 1 block sits out of line after the loop (VC6: if (!x) A else B)
             // (2026-12-14: written == 1 first; its push is cross-jumped into the plain-object push below)
@@ -854,9 +860,14 @@ Stage::Stage(int a, int b, int c, int d)
     DEBUG_LOG("Create collision blocks");
     for (n = 0; n < VEC(colBlocks).size(); n++) {
         void* o = VEC(colBlocks)[n];
+#if 0 // 2026-12-15 (iteration 239): ColHolder / ColModel (StColModel / StColTree retired)
         void* m = new StColModel(o, 0);         // the cell/collision lists hold the model pointer itself
         ((StColModel*)m)->Update();
         ((StColModel*)m)->tree->Build(0x10);
+#endif
+        void* m = new ColHolder((ModelObject*)o, 0); // the cell/collision lists hold the model pointer itself
+        ((ColHolder*)m)->Update();
+        ((ColHolder*)m)->p->BuildTree(0x10);
         VEC(colModels).PushBack(m);
         StageLoader* cell = Cell((float*)&((SceneNode*)o)->boundsA.c);
         cell->colModels.PushBack(m);
@@ -878,10 +889,10 @@ Stage::Stage(int a, int b, int c, int d)
                 throw StLogicError(StMsg("collision mesh %s has no triangles", NameOf(p)));
             }
             ((StVirt*)p)->Prepare(1);
-            StColModel* m = new StColModel(p, 0);
+            ColHolder* m = new ColHolder((ModelObject*)p, 0); // 2026-12-15 (iteration 239): was StColModel (m->tree was the StColTree view)
             m->Update();
-            m->tree->Build(0x10);
-            if (((StColTreeStats*)m->tree)->unk24 == 0)
+            m->p->BuildTree(0x10);
+            if (m->p->pad24 == 0)            // 2026-12-15 (iteration 239): was ((StColTreeStats*)m->tree)->unk24
                 StageLog("ERROR: collision mesh %s has degenerate triangles.", NameOf(p));
             StageLoader* cell = Cell((float*)&((SceneNode*)p)->boundsA.c);
             cell->colModels.PushBack(m);
@@ -904,10 +915,11 @@ Stage::Stage(int a, int b, int c, int d)
     ScanEffects();
     RAW->F415370();
     DEBUG_LOG("Add objects to buffer");
-    modelCache.Preload(*(std::vector<void*>*)&VEC(preloadObjs));
+    // 2026-12-15 (iteration 239): ModelCacheState takes the objects as ModelObject (the vector view was std::vector<void*>, the arguments void*)
+    modelCache.Preload(*(std::vector<ModelObject*>*)&VEC(preloadObjs));
     for (n = 0; n < VEC(blockObjs).size(); n++)
-        modelCache.Release(VEC(blockObjs)[n]);
-    modelCache.Release(obj18);
+        modelCache.Release(blockObjs.first[n]);
+    modelCache.Release((ModelObject*)obj18);
     RestoreSceneControlWord(fpcw);
     DEBUG_LOG("init environment");
     // 2026-12-15 (iteration 234): Stage::InitEnvironment (texDir's StPath and FlareString are both std::string stand-ins); old line:
