@@ -4,6 +4,10 @@
 #ifndef UNK_45DE90_H
 #define UNK_45DE90_H
 
+// 2026-12-15 (iteration 215): CarLight derives from SceneNode now (include/unk_46e880.h), so UpdateLights reads Car::LightRec (CarLight* light,
+// broken, mesh, target, on) and Car::glow (ModelObject*) and calls SceneNode::Detach 0x4b2b90 (this view's Show); LightSprite and LightsRec
+// follow, disabled, with their member lines verbatim.
+#if 0
 // A light sprite (LightRec::light, the glow objects at Car+0x1be9c): Show 0x4b2b90, flags byte at +0xc.
 struct LightSprite {
     void Show();                       // 0x4b2b90
@@ -23,7 +27,11 @@ struct LightsRec {
     int unk14;
     int value;                         // 0x18
 };
+#endif
 
+// 2026-12-15 (iteration 214): body / gear / brake / noFrontLight / broken / lightPos of the view are Car members now (CarBody::pos / rot / box / boxB,
+// Drivetrain::gear, Car::brake / noFrontLight / lightBreaks / lightPos); the old LightsBody and LightsCar follow, disabled, with their member lines verbatim.
+#if 0
 // The car body (Car+0x24): position at +0x14, matrix rows at +0x20, light inputs at +0xa4...
 struct LightsBody {
     BYTE unk0[0x14];
@@ -62,4 +70,39 @@ struct LightsCar {
     Vec3 lightPos;                     // 0x1f300: position of the last broken light
 };
 
+#endif
+
+// 2026-12-15 (iteration 215): the light records and glows are Car members (see above); the view keeps only the sprite pointer at 0x1be90
+// (Car::sprite1be90 is a Sprite*; UpdateLights writes Car::lightsLit / lightsBraking into its first dword, an int vs the Sprite's Texture*,
+// not retyped). The previous view follows, disabled, with its member lines verbatim.
+#if 0
+// The Car as UpdateLights sees it (what is left of the view: the light records, the sprite pointers and the glows).
+struct LightsCar {
+    BYTE unk0[0x1bd40];
+    LightsRec rec[12];                 // 0x1bd40
+    int* sprite1be90;                     // 0x1be90
+    int lightsLit;                      // 0x1be94
+    int lightsBraking;                     // 0x1be98
+    LightSprite* glow0;                // 0x1be9c
+    LightSprite* glow1;                // 0x1bea0
+    LightSprite* glowL[3];             // 0x1bea4
+    LightSprite* glowR[3];             // 0x1beb0
+};
+#endif
+
+// The Car as UpdateLights sees it: the sprite pointer at 0x1be90, written through its first dword.
+struct LightsCar {
+    BYTE unk0[0x1be90];
+    int* sprite1be90;                     // 0x1be90
+};
+
+// 2026-12-15 (iteration 211): LightsCar stays. LightRec (unk_45e480.h) has `CarLight* light`, `BYTE flag`, `int mesh`, `int unkc` where
+// LightsRec reads LightSprite*, dead, float* target (the mesh value above 0.3) and int* out; Car+0x1c738 (noFrontLight) is padding
+// (unk1c738[4]) and the glows at 0x1be9c..0x1bebc are ModelObject* glow[8] elements, not LightSprite*.
+// 2026-12-15 (iteration 213): LightRec is now `CarLight* light, BYTE broken, float* mesh, Texture** target, Texture* off, int unk14, Texture* on`
+// (`mesh` at +0x08 is MeshModel::Find(position) = the float this view calls target; `target` at +0x0c is the view's `out`; `on` at +0x18 its
+// `value`). The view stays because Show 0x4b2b90 (SceneNode::Detach) and the flags byte at +0x0c are SceneNode members and CarLight derives from
+// EffectBase here (a CarLight : SceneNode change moves CullSphere bounds / position[] / unk8, i.e. the exact CarLight TU unk_46e880.cpp).
+// 2026-12-15 (iteration 215): CarLight : SceneNode landed (CarLight::Render exact through SceneTransform::translation()); the records, glows and
+// flags are Car / SceneNode members now and only the sprite pointer view is left (see above).
 #endif

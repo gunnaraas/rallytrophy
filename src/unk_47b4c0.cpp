@@ -27,7 +27,7 @@ CarEmitterC::CarEmitterC()
 {
     budget = 0.0f;
     SetFlag04(1);
-    flags |= 2;
+    boundsA.flags |= 2; // 2026-12-15 (iteration 237): SceneNode::boundsA.flags (Effect::flags 0xcc)
 }
 
 // FUNCTION: RALLYTROPHY 0x47b530
@@ -58,15 +58,16 @@ void CarEmitterC::Update(float dt)
     Particle* p = particles;
     particles = 0;
     if (p != 0) {
-        boxMin[0] = p->position.x;
-        boxMin[1] = p->position.y;
-        boxMin[2] = p->position.z;
-        boxMax[0] = p->position.x;
-        boxMax[1] = p->position.y;
-        boxMax[2] = p->position.z;
+        // 2026-12-15 (iteration 237): boundsA.a / .b are the particle box (Effect::boxMin / boxMax with the SceneNode base)
+        boundsA.a.x = p->position.x;
+        boundsA.a.y = p->position.y;
+        boundsA.a.z = p->position.z;
+        boundsA.b.x = p->position.x;
+        boundsA.b.y = p->position.y;
+        boundsA.b.z = p->position.z;
     } else {
-        boxMin[0] = boxMin[1] = boxMin[2] = 0;
-        boxMax[0] = boxMax[1] = boxMax[2] = 0;
+        boundsA.a.x = boundsA.a.y = boundsA.a.z = 0;
+        boundsA.b.x = boundsA.b.y = boundsA.b.z = 0;
     }
     while (p != 0) {
         Particle* next = p->next;
@@ -74,20 +75,20 @@ void CarEmitterC::Update(float dt)
             ((BYTE*)&p->color)[3] = (BYTE)FloatToInt((1.0f - p->age / p->lifetime) * p->alphaScale * 255.0f);
             p->age = dt + p->age;
             AddTo(p->position, p->velocity * dt);
-            if (p->position.x > boxMax[0]) {
-                boxMax[0] = p->position.x;
-            } else if (p->position.x < boxMin[0]) {
-                boxMin[0] = p->position.x;
+            if (p->position.x > boundsA.b.x) {
+                boundsA.b.x = p->position.x;
+            } else if (p->position.x < boundsA.a.x) {
+                boundsA.a.x = p->position.x;
             }
-            if (p->position.y > boxMax[1]) {
-                boxMax[1] = p->position.y;
-            } else if (p->position.y < boxMin[1]) {
-                boxMin[1] = p->position.y;
+            if (p->position.y > boundsA.b.y) {
+                boundsA.b.y = p->position.y;
+            } else if (p->position.y < boundsA.a.y) {
+                boundsA.a.y = p->position.y;
             }
-            if (p->position.z > boxMax[2]) {
-                boxMax[2] = p->position.z;
-            } else if (p->position.z < boxMin[2]) {
-                boxMin[2] = p->position.z;
+            if (p->position.z > boundsA.b.z) {
+                boundsA.b.z = p->position.z;
+            } else if (p->position.z < boundsA.a.z) {
+                boundsA.a.z = p->position.z;
             }
             p->next = particles;
             particles = p;
@@ -141,22 +142,22 @@ extern float DAT_00561d78[];
 
 // The camera lens as a matrix: the constructor copies the rotation rows and w, SetPos the position
 // (built by a constructor, so the EH state store follows the copy as in the original).
-struct LensMat : ViewMat {
+struct LensMat : SceneTransform {
     __forceinline LensMat(const Camera* camera)
     {
-        m[0] = camera->lensRot[0];
-        m[1] = camera->lensRot[1];
-        m[2] = camera->lensRot[2];
-        m[3] = camera->lensRot[3];
-        m[4] = camera->lensRot[4];
-        m[5] = camera->lensRot[5];
-        m[6] = camera->lensRot[6];
-        m[7] = camera->lensRot[7];
-        m[8] = camera->lensRot[8];
-        m[9] = camera->lensRot[9];
-        m[10] = camera->lensRot[10];
-        m[11] = camera->lensRot[11];
-        m[15] = camera->lensW;
+        m[0] = camera->previous.m[0];
+        m[1] = camera->previous.m[1];
+        m[2] = camera->previous.m[2];
+        m[3] = camera->previous.m[3];
+        m[4] = camera->previous.m[4];
+        m[5] = camera->previous.m[5];
+        m[6] = camera->previous.m[6];
+        m[7] = camera->previous.m[7];
+        m[8] = camera->previous.m[8];
+        m[9] = camera->previous.m[9];
+        m[10] = camera->previous.m[10];
+        m[11] = camera->previous.m[11];
+        m[15] = camera->previous.m[15];
     }
     __forceinline void SetPos(const float* p)
     {
@@ -167,10 +168,10 @@ struct LensMat : ViewMat {
 };
 
 // fakematch: helper so the lens scale stays on the x87 stack across the ?: arms
-static __forceinline float LensView(const Camera* camera, ViewMat& cam)
+static __forceinline float LensView(const Camera* camera, SceneTransform& cam)
 {
     LensMat lens(camera);
-    lens.SetPos(camera->lensPos);
+    lens.SetPos(camera->previousPosition);
     cam.SetInverseOf(lens);
     // chained x, z, y like the original (VC6 re-associates the one-line form)
     const float (&L)[16] = lens.m; // fakematch: alias ranks the translation loads first (x87 operand order)
@@ -188,7 +189,7 @@ static __forceinline float LensView(const Camera* camera, ViewMat& cam)
     t2 += L[14] * L[10];
     t2 += L[13] * L[9];
     cam.m[14] = -t2;
-    return camera->lensScale;
+    return camera->frameTime;
 }
 
 // FUNCTION: RALLYTROPHY 0x47b730
@@ -202,8 +203,8 @@ void CarEmitterC::Render(RenderDevice* device, Camera* camera)
     }
     Particle* p = particles;
     EffectVertex v[4];
-    Vec3* right = &camera->right;
-    Vec3* up = &camera->up;
+    Vec3* right = &camera->Right();
+    Vec3* up = &camera->Up();
     v[0].u = v[3].u = DAT_00561d78[0] + DAT_00561bb8[0];
     v[0].normal.x = 0;
     v[0].normal.y = 0;
@@ -222,11 +223,17 @@ void CarEmitterC::Render(RenderDevice* device, Camera* camera)
     v[2].v = v[3].v = v[1].v + DAT_004e225c;
     const float* view = (const float*)device->GetViewMatrix();
     const float* viewB = device->GetMatrixB();
-    ViewMat cam;
+    SceneTransform cam;
     float scale;
+#if 0 // 2026-12-15 (iteration 233): ViewMat is SceneTransform
     float k = 0.03f / (camera->hasLens ? (scale = LensView(camera, cam)) : (cam = *(const ViewMat*)view, scale = 1.0f)); // fakematch: scale assigned inside ?: arms
-    int nearZ = camera->nearBits;
-    int farZ = camera->farBits;
+#endif
+#if 0 // 2026-12-15 (iteration 236): the camera class names hasLens hasPrevious (include/view_object.h)
+    float k = 0.03f / (camera->hasLens ? (scale = LensView(camera, cam)) : (cam = *(const SceneTransform*)view, scale = 1.0f)); // fakematch: scale assigned inside ?: arms
+#endif
+    float k = 0.03f / (camera->hasPrevious ? (scale = LensView(camera, cam)) : (cam = *(const SceneTransform*)view, scale = 1.0f)); // fakematch: scale assigned inside ?: arms
+    int nearZ = *(int*)&camera->nearPlane;
+    int farZ = *(int*)&camera->farPlane;
     for (; p; p = p->next) {
         float depth = p->position.z * view[10];
         depth = p->position.y * view[6] + depth;
@@ -262,7 +269,7 @@ void CarEmitterC::Render(RenderDevice* device, Camera* camera)
                 float ny = inv * dy;
                 ra = (*(const ScenePoint*)right) * nx;
                 ra += (*(const ScenePoint*)up) * ny;
-                X87Cross((float*)&rb, (const float*)&camera->forward, (const float*)&ra);
+                X87Cross((float*)&rb, (const float*)&camera->Forward(), (const float*)&ra);
             }
             ScenePoint pc, q;
             pc = *pos;

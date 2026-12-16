@@ -3,6 +3,8 @@
 // Work groups: G1 (lifecycle, menu label ctor/dtor, module-end stubs; prefix G1_), G2..G17 (see the map).
 // #define GAME_FULL_LAYOUT                // the full Game class of unk_4303e0.h replaces rallytrophy.h's
 // 2026-12-15 (iteration 200): the define above is gone with rallytrophy.h's opaque Game; include/unk_4303e0.h is the one Game.
+// 2026-12-15 (iteration 225): the full T_56b0b4 (0x497010 Refresh / 0x497060 Unacquire), included before rallytrophy.h like src/unk_495640.cpp.
+#include "unk_495640.h"
 #include "nullstr.h"
 #include "debug_log.h"
 #include <string>
@@ -23,6 +25,7 @@
 #include "unk_45e480.h"
 #include "sound.h"
 #include "unk_4303e0.h"
+#include "unk_4acd60.h"
 #include <math.h>
 #include <memory>
 #include <stdlib.h>
@@ -39,11 +42,11 @@ typedef char G1_namesChk[offsetof(Game, sfx) == 0x139490 ? 1 : -1];
 // FUNCTION: RALLYTROPHY 0x4303e0
 Game::Game()
 {
-    models.flag0 = 1;
+    models.grouped = 1;               // 2026-12-15 (iteration 239): was models.flag0 (ModelCacheState::grouped)
     selection = 0;
     screensActive = 0;
     bigText = 0;
-    text1390bc = 0;
+    rankText = 0;
     text1390c0 = 0;
     smallText = 0;
     text = 0;
@@ -57,7 +60,7 @@ Game::Game()
     background = 0;
     video = 0;
     cursorWidth = cursorHeight = 24.0f;
-    DAT_0056b0c8 = (GameView*)this;
+    DAT_0056b0c8 = this;                // 2026-12-15 (iteration 241): was `DAT_0056b0c8 = (GameView*)this;`
     musicSet = 0;
     nextMusicSet = 0;
     fadeState = 2;
@@ -101,12 +104,21 @@ void Game::SaveHighscores()
 // ---- Group G2 ----
 
 // Private layout view used only by this source group; rallytrophy.h owns Game's declaration.
+// 2026-12-15 (iteration 241): 0x432aa0 is Game::StartMusic (G5_beginFrame below). Old text:
+#if 0
 extern "C" void __fastcall FUN_00432aa0(Game*);
+#endif
+// 2026-12-15 (iteration 240): 0x432b00 is Game::StopMusic (G5_endFrame below; the callers pass the Game in ecx). Old text:
+#if 0
 extern "C" void __fastcall FUN_00432b00(Game*);
+#endif
 extern "C" void __fastcall FUN_004327d0(Game*);
 extern "C" void __fastcall FUN_00425e50(Game*);
+// 2026-12-15 (iteration 235): the font ctor / dtor stand-ins are WrappedGlyphFont::WrappedGlyphFont / ~WrappedGlyphFont (unused here now):
+#if 0
 extern "C" void __fastcall FUN_004a9520(void*, void*, const char*, float, float);
 extern "C" void __fastcall FUN_004a95d0(void*);
+#endif
 extern int DAT_00501460;
 extern int DAT_0050145c;
 extern int DAT_00508bdc;
@@ -127,7 +139,8 @@ void Game::Run() {
     Config config;
     config.Define(G9_GameIniKeys, 12);
     config.Load("data/settings/game.ini", true, false, 0);
-    screen59e4.numCars = config.GetInt("NumberOfCars");
+    // 2026-12-16 (iteration 246): was `screen59e4.numCars = ...` (GameScreen59E4 is StageScreen, numCars = count 0x23c)
+    screen59e4.count = config.GetInt("NumberOfCars");
     trackSelect.rallyCount = config.GetInt("NumberOfTracks");
     torqueMultiplier = config.GetFloat("TorqueMultiplier");
     defaultMusicVolume = config.GetInt("DefaultMusicVolume");
@@ -147,7 +160,7 @@ void Game::Run() {
     if (video)
         ((RaceMode*)video)->RaceMode::Lock();
     menu.ApplyDetailSettings(0);
-    FUN_00432aa0(this);
+    StartMusic();
     while (1) {
         if (DAT_0057b9f4) goto G2_cleanup;
         int state = RunMainMenu();
@@ -176,14 +189,14 @@ void Game::Run() {
                 FUN_004adf50(&models);
                 break;
             case 3: RunHighscores(); break;
-            case 5: FUN_00432b00(this); FUN_00425e50(this); ((GameView*)this)->SwitchMusic(0, 0); break;
+            case 5: StopMusic(); FUN_00425e50(this); SwitchMusic(0, 0); break;
             case 6: if (DAT_00508bdc) RunDemo(); else goto G2_cleanup; break;
             case 2: RunOptionsMenu(); break;
             }
         }
     }
 G2_cleanup:
-    FUN_00432b00(this);
+    StopMusic();
     records.Save("data/highscores/highscores.hs");
     FUN_004327d0(this);
     ReleaseFrontEnd();
@@ -191,15 +204,16 @@ G2_cleanup:
 }
 
 // FUNCTION: RALLYTROPHY 0x430eb0
+// 2026-12-15 (iteration 235): the fonts are WrappedGlyphFont*, so `delete` calls ~WrappedGlyphFont 0x4a95d0 (was
+// `p = bigText; if (p) { FUN_004a95d0(p); ::operator delete(p); }` per font through a void* p).
 void Game::DeleteTextRenderers() {
-    void* p;
-    p = bigText; if (p) { FUN_004a95d0(p); ::operator delete(p); }
-    p = text1390bc; if (p) { FUN_004a95d0(p); ::operator delete(p); }
-    p = text1390c0; if (p) { FUN_004a95d0(p); ::operator delete(p); }
-    p = smallText; if (p) { FUN_004a95d0(p); ::operator delete(p); }
-    p = text; if (p) { FUN_004a95d0(p); ::operator delete(p); }
+    delete bigText;
+    delete rankText;
+    delete text1390c0;
+    delete smallText;
+    delete text;
     bigText = 0;
-    text1390bc = 0;
+    rankText = 0;
     text1390c0 = 0;
     smallText = 0;
     text = 0;
@@ -228,7 +242,7 @@ static inline void G3_Quad(float* v, float f)
 
 static inline void G3_Setup(MenuScreen* screen, Game* game)
 {
-    screen->Setup((MenuGame*)game);
+    screen->Setup(game);
 }
 
 // FUNCTION: RALLYTROPHY 0x430f60
@@ -245,8 +259,8 @@ void Game::BuildFrontEnd()
     float xs = DAT_0056b0ac->GetWidth() * 0.0009765625f;
     screensActive = 1;
     float ys = DAT_0056b0ac->GetHeight() * 0.0013020834f;
-    background = new OverlayImage(DAT_0056b0ac, "data/menu/ImageMainMenu.tga", 1, 1);
-    background->SetGrid(5, 6);
+    background = new LoadingScreen(DAT_0056b0ac, "data/menu/ImageMainMenu.tga", 1, 1); // 2026-12-16 (iteration 246): was OverlayImage / SetGrid
+    background->SetBlend(5, 6);
     sprite1390dc = new Sprite("linemain");
     sprite1390e0 = new Sprite("linequit");
     sprite1390e4 = new Sprite("lineselect");
@@ -336,16 +350,16 @@ void Game::BuildFrontEnd()
     labels[6].y = G3_backY * ys;
     G3_Setup(&menu, this);
     if (!DAT_00501454) {
-        ((MenuScreen*)&screen2dd4)->Setup((MenuGame*)this);
+        ((MenuScreen*)&screen2dd4)->Setup(this);
     }
-    ((MenuScreen*)&lobby)->Setup((MenuGame*)this);
-    ((MenuScreen*)&playerName)->Setup((MenuGame*)this);
+    ((MenuScreen*)&lobby)->Setup(this);
+    ((MenuScreen*)&playerName)->Setup(this);
     if (!DAT_00501454) {
-        ((MenuScreen*)&screen11a4)->Setup((MenuGame*)this);
-        ((MenuScreen*)&screen1e9c)->Setup((MenuGame*)this);
-        ((MenuScreen*)&screen24fc)->Setup((MenuGame*)this);
-        ((MenuScreen*)&replays)->Setup((MenuGame*)this);
-        ((MenuScreen*)&slots)->Setup((MenuGame*)this);
+        ((MenuScreen*)&screen11a4)->Setup(this);
+        ((MenuScreen*)&screen1e9c)->Setup(this);
+        ((MenuScreen*)&screen24fc)->Setup(this);
+        ((MenuScreen*)&replays)->Setup(this);
+        ((MenuScreen*)&slots)->Setup(this);
     }
     std::string name("data/video/menu");
     char number[8];
@@ -365,6 +379,8 @@ void Game::BuildFrontEnd()
 
 // std::string::assign(const char*) as the original expands it: _Grow inline with max_size() and _Tidy() as calls,
 // _Eos expanded. The view has the layout of std::string (allocator, _Ptr, _Len, _Res).
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct G4_Str {
     BYTE alloc[4];
     char* ptr;
@@ -538,16 +554,16 @@ void Game::CreateUiResources()
     G4_Quad(sureBox->unk40, 1.0f);
     sureBox->unk24 = 2;
 
-    HudPointOut p1;
+    Pair p1;
     HudPoint p2;
     p1.x = 420.0f;
     p2.x = 512.0f;
     p1.y = 385.0f;
     p2.y = 427.0f;
-    yesRect = (UIRect*)new HudRectNew(p1, p2);
+    yesRect = (UIRect*)new A_Rect(p1, p2);
     p1.x = 512.0f;
     p2.x = 604.0f;
-    noRect = (UIRect*)new HudRectNew(p1, p2);
+    noRect = (UIRect*)new A_Rect(p1, p2);
 
     Config config;
     config.Define(DAT_004f76e8, 0x80);
@@ -586,8 +602,8 @@ void Game::CreateUiResources()
     source->SetSample(DAT_0056b0b0->LoadSample("data/soundfx/clickillegal.wav"));
     source->SetVolume(0);
 
-    ((MenuScreen*)&trackSelect)->Setup((MenuGame*)this);
-    ((MenuScreen*)&screen59e4)->Setup((MenuGame*)this);
+    ((MenuScreen*)&trackSelect)->Setup(this);
+    ((MenuScreen*)&screen59e4)->Setup(this);
 
     meters = new Sprite();
     meters->texture = new Texture("data/global/overlay/overlayMetersDis.tga", 0x45, 1);
@@ -625,7 +641,7 @@ void Game::CreateUiResources()
     G4_Quad(gearFonts->unk40, 1.0f);
     gearFonts->unk9c = 2;
 
-    service.LoadTextures((MenuGame*)this);
+    service.LoadTextures(this);
 }
 
 // ---- Group G5 ----
@@ -673,55 +689,69 @@ void __fastcall FUN_004327d0(Game* self)
 }
 
 // FUNCTION: RALLYTROPHY 0x4329e0
-HudPoint* MenuGame::GetScale()
+// 2026-12-16 (iteration 248): was `HudPoint* MenuGame::GetScale()` through `Game* g = (Game*)this;` (MenuGame is Game).
+HudPoint* Game::GetScale()
 {
-    Game* g = (Game*)this;
-    g->scale.x = 1.0f;
-    g->scale.y = 1.0f;
-    return &g->scale;
+    scale.x = 1.0f;
+    scale.y = 1.0f;
+    return &scale;
 }
 
 // FUNCTION: RALLYTROPHY 0x432a00
-void* GameView::GetMenuItems() { return ((Game*)this)->menuItems; }
+// 2026-12-15 (iteration 241): was `void* GameView::GetMenuItems() { return ((Game*)this)->menuItems; }` (GameView is this class).
+void* Game::GetMenuItems() { return menuItems; }
 
 // FUNCTION: RALLYTROPHY 0x432a10
-void MenuGame::UpdateVideo()
+// 2026-12-16 (iteration 248): was `void MenuGame::UpdateVideo()` through `Game* g = (Game*)this;`.
+void Game::UpdateVideo()
 {
-    Game* g = (Game*)this;
-    if (g->unk139890 == 0 && g->video != 0 && g->video->Update() == -1)
-        g->unk139890 = 1;
+    if (unk139890 == 0 && video != 0 && video->Update() == -1)
+        unk139890 = 1;
 }
 
 // FUNCTION: RALLYTROPHY 0x432a40
-void MenuGame::RenderVideo()
+// 2026-12-16 (iteration 248): was `void MenuGame::RenderVideo()` with `BinkVideo* video = ((Game*)this)->video;`.
+void Game::RenderVideo()
 {
-    BinkVideo* video = ((Game*)this)->video;
     if (video) video->Render(DAT_0056b0ac);
 }
 
 // FUNCTION: RALLYTROPHY 0x432a60
 // fakematch: the volatile parameter forces the one reload of the argument the original does (steers the branch layout).
+void Game::DrawVideo(volatile int flag)
+{
+    int f = flag;
+    int a = 2, b = 1;
+    if (f) { a = 5; b = 6; }
+    LoadingScreen* renderer = background;
+    renderer->SetBlend(a, b);
+    renderer->Draw(DAT_0056b0ac, 0);
+}
+// 2026-12-16 (iteration 248): defined on Game (MenuGame is Game); the MenuGame form was:
+#if 0
 void MenuGame::DrawVideo(volatile int flag)
 {
     int f = flag;
     int a = 2, b = 1;
     if (f) { a = 5; b = 6; }
-    OverlayImage* renderer = ((Game*)this)->background;
-    renderer->SetGrid(a, b);
+    LoadingScreen* renderer = ((Game*)this)->background; // 2026-12-16 (iteration 246): was OverlayImage / SetGrid
+    renderer->SetBlend(a, b);
     renderer->Draw(DAT_0056b0ac, 0);
 }
+#endif
 
 // FUNCTION: RALLYTROPHY 0x432aa0
 // History: analysis/history/unk_4303e0.md
-void __fastcall G5_beginFrame(GameView* self)
+// 2026-12-15 (iteration 241): was `void __fastcall G5_beginFrame(GameView* self)` (fields through `Game* g = (Game*)self;`): a Game member,
+// called with the Game in ecx (the extern "C" FUN_00432aa0 stand-in). Starts the menu music: set 0, track 0, volume 0.
+void Game::StartMusic()
 {
-    Game* g = (Game*)self;
     int zero = 0;
-    g->musicSet = zero;
-    g->nextMusicSet = zero;
-    g->fadeState = zero;
-    g->fadeStart = DAT_0059b2f8();
-    g->musicVolume = zero;
+    musicSet = zero;
+    nextMusicSet = zero;
+    fadeState = zero;
+    fadeStart = DAT_0059b2f8();
+    musicVolume = zero;
     if (DAT_0056b0b0 != 0) {
         DAT_0056b0b0->OpenStream(DAT_004f7ae8[0].tracks[0]);
         DAT_0056b0b0->StartStream();
@@ -730,62 +760,65 @@ void __fastcall G5_beginFrame(GameView* self)
 }
 
 // FUNCTION: RALLYTROPHY 0x432b00
-void __fastcall G5_endFrame(GameView* self)
+// 2026-12-15 (iteration 240): was `void __fastcall G5_endFrame(GameView* self)` (fields through `((Game*)self)->`): a Game member.
+// Closes the menu music stream; no set is playing or queued afterwards.
+void Game::StopMusic()
 {
     if (DAT_0056b0b0) {
         DAT_0056b0b0->CloseStream();
-        ((Game*)self)->musicSet = -1;
-        ((Game*)self)->nextMusicSet = -1;
+        musicSet = -1;
+        nextMusicSet = -1;
     }
 }
 
 // original: FUN_00432b30
 // Switches the menu music to set `mode`; with `value` set and music already playing it fades out first.
 // FUNCTION: RALLYTROPHY 0x432b30
-void GameView::SwitchMusic(int mode, int value)
+// 2026-12-15 (iteration 241): was `void GameView::SwitchMusic(int mode, int value)` with `Game* g = (Game*)this;` (GameView is this class).
+void Game::SwitchMusic(int mode, int value)
 {
-    Game* g = (Game*)this;
-    if (g->musicSet != -1 && value) {
-        g->fadeStart = DAT_0059b2f8();
-        g->fadeState = 1;
-        g->nextMusicSet = mode;
+    if (musicSet != -1 && value) {
+        fadeStart = DAT_0059b2f8();
+        fadeState = 1;
+        nextMusicSet = mode;
         return;
     }
     DAT_0056b0b0->CloseStream();
     DAT_0056b0b0->OpenStream(DAT_004f7ae8[mode].tracks[0]);
     DAT_0056b0b0->StartStream();
-    g->musicSet = mode;
-    g->nextMusicSet = mode;
-    g->fadeState = 0;
+    musicSet = mode;
+    nextMusicSet = mode;
+    fadeState = 0;
     int volume = DAT_00501444 * 127 / 100;
     if (mode == 0 || mode == 3 || mode == 2) {
         volume = DAT_00501448;
     }
     DAT_0056b0b0->SetStreamVolume(volume);
-    g->musicVolume = volume;
+    musicVolume = volume;
 }
 
 // FUNCTION: RALLYTROPHY 0x432c00
 // Per-frame: runs the music crossfade (500 ms out, then 500 ms in) and applies the music and effect volumes.
-void MenuGame::Update()
+// 2026-12-15 (iteration 241): was `void MenuGame::Update()` with `Game* g = (Game*)this;`: defined on the real class (MenuGame::Update and
+// GameView::FUN_00432c00 declared it on the views).
+void Game::Update()
 {
-    Game* g = (Game*)this;
     int fade = 127;  // reused for the stream volume, then the effects volume
-    if (g->fadeState != 0) {
+    if (fadeState != 0) {
         int now = DAT_0059b2f8();
-        if (g->fadeState == 1) {
-            int dt = now - g->fadeStart;
+        if (fadeState == 1) {
+            int dt = now - fadeStart;
             if (dt >= 500) {
-                int next = g->nextMusicSet;
-                g->fadeStart += 500;
+                int next = nextMusicSet;
+                fadeStart += 500;
                 fade = 0;
-                g->fadeState = 2;
-                g->musicSet = next;
+                fadeState = 2;
+                musicSet = next;
                 if (DAT_0056b0b0) {
                     int track = DAT_004f7ae8[next].current;
                     DAT_0056b0b0->CloseStream();
                     DAT_0056b0b0->SetStreamVolume(fade);
-                    DAT_0056b0b0->OpenStream(DAT_004f7ae8[g->nextMusicSet].tracks[track]);
+                    DAT_0056b0b0->OpenStream(DAT_004f7ae8[nextMusicSet].tracks[track]);
                     DAT_0056b0b0->StartStream();
                     track++;
                     if (track >= DAT_004f7ae8[next].count) {
@@ -797,31 +830,31 @@ void MenuGame::Update()
                 fade = 127 - dt * 127 / 500;
             }
         }
-        if (g->fadeState == 2) {
-            int dt = now - g->fadeStart;
+        if (fadeState == 2) {
+            int dt = now - fadeStart;
             if (dt >= 500) {
                 fade = 127;
-                g->fadeState = 0;
+                fadeState = 0;
             } else {
                 fade = dt * 127 / 500;
             }
         }
     }
-    if (g->musicSet && g->nextMusicSet && g->musicSet != 3 && g->nextMusicSet != 3 && g->musicSet != 2 &&
-        g->nextMusicSet != 2) {
+    if (musicSet && nextMusicSet && musicSet != 3 && nextMusicSet != 3 && musicSet != 2 &&
+        nextMusicSet != 2) {
         fade = DAT_00501444 * fade / 100;
     } else {
         fade = DAT_00501448 * fade / 100;
     }
-    if (fade != g->musicVolume && DAT_0056b0b0) {
+    if (fade != musicVolume && DAT_0056b0b0) {
         DAT_0056b0b0->SetStreamVolume(fade);
     }
-    g->musicVolume = fade;
+    musicVolume = fade;
     fade = DAT_0050143c * 100 / 100;
-    g->soundMove.SetVolume(fade);
-    g->soundSelect.SetVolume(fade);
-    g->soundBack.SetVolume(fade);
-    g->soundLimit.SetVolume(fade);
+    soundMove.SetVolume(fade);
+    soundSelect.SetVolume(fade);
+    soundBack.SetVolume(fade);
+    soundLimit.SetVolume(fade);
 }
 
 
@@ -863,7 +896,7 @@ int Game::RunMainMenu()
             goto six;
         if (leave)
             break;
-        ((GameView*)this)->FUN_00432c00();
+        Update();
         if (!DAT_0056b0ac->m_active) {
             wait = DAT_0056b0ac;
             continue;
@@ -1016,15 +1049,21 @@ extern int DAT_00508f60;               // number of cars created so far
 extern int DAT_00501460;
 
 // Members called with this in ecx whose declarations elsewhere say otherwise.
+// 2026-12-15 (iteration 240): G7_RaceMode is retired: 0x48e800 is RaceMode::GetTyreDynamicsId (include/unk_481390.h). Old text:
+#if 0
 class G7_RaceMode {
 public:
     int GetTyreDynamicsId(int rally, int stage); // 0x48e800 (never reads this)
 };
+#endif
+// 2026-12-15 (iteration 239): G7_SlotStore is retired: LoadRelay / SaveRelay are SaveGame members (include/unk_44d260.h). Old text:
+#if 0
 class G7_SlotStore {
 public:
     int LoadRelay();                   // 0x44deb0 (returns int: test eax,eax)
     void SaveRelay(int level, int advance); // 0x44e3e0 (int arguments: the level is pushed from an int)
 };
+#endif
 // fakematch: one-use inline setters; they serialise the new-player stores (load, store, load, store) as in the original.
 class G7_Player : public Player {
 public:
@@ -1034,10 +1073,13 @@ public:
 };
 // The victory video is the free function PlayVictoryVideo() (unk_452530.cpp, 0x452530) but the original calls it with
 // the Game in ecx (this is never read).
+// 2026-12-15 (iteration 240): it is Game::PlayVictoryVideo (include/unk_4303e0.h, defined in unk_452530.cpp). Old text:
+#if 0
 class G7_VideoCaller {
 public:
     void PlayVictoryVideo();           // 0x452530
 };
+#endif
 class G7_Session : public RaceSession {   // also the G8/G9 views (iteration 204)
 public:
     void FUN_0048e660();               // 0x48e660 (empty, folded)
@@ -1061,7 +1103,7 @@ int Game::StartRace()
     int resumed = 0;
     int carClass[6];
     int carValue[6];
-    if (DAT_00501472 && ((G7_SlotStore*)save)->LoadRelay()) {
+    if (DAT_00501472 && save->LoadRelay()) {
         rally = race.unk28;
         stage = race.unk2c;
         state = 5;
@@ -1071,7 +1113,7 @@ int Game::StartRace()
     while (state < limit) {
         switch (state) {
         case 0: {
-            int r = screen2dd4.Run((MenuGame*)this);
+            int r = screen2dd4.Run(this);
             if (r == -1) {
                 state = 99;
                 break;
@@ -1091,13 +1133,13 @@ int Game::StartRace()
             break;
         }
         case 1: {
-            int r = screen11a4.Run((MenuGame*)this);
+            int r = screen11a4.Run(this);
             if (r == -1) {
                 state = 0;
             } else if (r == 4) {
                 state = 2;
             } else if (r == 3) {
-                if (screen24fc.Run((MenuGame*)this) == -1) {
+                if (screen24fc.Run(this) == -1) {
                     state = 1;
                 } else {
                     state = 5;
@@ -1109,7 +1151,7 @@ int Game::StartRace()
             break;
         }
         case 2:
-            if (playerName.Open((MenuGame*)this, 0) == -1) {
+            if (playerName.Open(this, 0) == -1) {
                 state = DAT_00501464 != 3;
             } else {
                 state = 3;
@@ -1118,15 +1160,17 @@ int Game::StartRace()
         case 3: {
             int i;
             for (i = 0; i < DAT_00501334;) {
-                if (screen59e4.Run((MenuGame*)this, i, 0) == -1) {
+                // 2026-12-16 (iteration 246): was `screen59e4.Run(...)` (StageScreen::Start 0x421e30)
+                if (screen59e4.Start(this, i, 0) == -1) {
                     if (i == 0) {
                         state = 2;
                         break;
                     }
                     i--;
                 } else {
-                    carClass[i] = screen59e4.SelectedClass();
-                    carValue[i] = screen59e4.SelectedValue();
+                    // 2026-12-16 (iteration 246): was `screen59e4.SelectedClass()` / `SelectedValue()` (entries[selected].carClass / value)
+                    carClass[i] = screen59e4.SelectedCar();
+                    carValue[i] = screen59e4.SelectedPair();
                     i++;
                 }
             }
@@ -1136,7 +1180,7 @@ int Game::StartRace()
             break;
         }
         case 4:
-            if (trackSelect.Open((MenuGame*)this, 0) == -1) {
+            if (trackSelect.Open(this, 0) == -1) {
                 state = 3;
             } else {
                 rally = trackSelect.curRally + 1;
@@ -1208,7 +1252,7 @@ int Game::StartRace()
             for (i = 0; i < (int)race.m_localPlayers.size(); i++) {
                 race.m_players[i]->car->RepairAll();
                 Car* car = race.m_players[i]->car;
-                car->LoadTyreDynamics(((G7_RaceMode*)&race)->GetTyreDynamicsId(rally, first));
+                car->LoadTyreDynamics(race.GetTyreDynamicsId(rally, first));
             }
             savedStages = stages;
             savedFirst = first;
@@ -1239,7 +1283,7 @@ int Game::StartRace()
             }
         }
         if (DAT_00501464 == 0 && first == 1) {
-            ((GameView*)this)->ShowCountryVideo(rally);
+            ShowCountryVideo(rally);
         }
         while (stages > 0) {
             int batch = stages;
@@ -1247,23 +1291,23 @@ int Game::StartRace()
                 batch = 2;
             }
             service.Init(rally, first, batch);
-            ((MenuScreen*)&service)->Setup((MenuGame*)this);
+            ((MenuScreen*)&service)->Setup(this);
             race.Slot10(2, 1);
             for (int p = 0; p < DAT_00501334; p++) {
                 race.m_localPlayer = race.m_localPlayers[p];
                 Car* car = race.m_localPlayer->car;
-                if (service.Run((MenuGame*)this, p, car) == -1) {
+                if (service.Run(this, p, car) == -1) {
                     ((MenuScreen*)&service)->Release();
                     return -1;
                 }
             }
             ((MenuScreen*)&service)->Release();
             if (DAT_00501472) {
-                ((G7_SlotStore*)save)->SaveRelay(first, 1);
+                save->SaveRelay(first, 1);
             }
             for (int j = 0; j < batch; j++) {
                 if (DAT_0057b9f4) {
-                    ((GameView*)this)->SwitchMusic(0, 0);
+                    SwitchMusic(0, 0);
                     return -1;
                 }
                 BYTE a = 0;
@@ -1293,14 +1337,14 @@ int Game::StartRace()
                 if (DAT_00501472 && !(first & 1)) {
                     Player* lead = race.m_localPlayers[0];
                     if (lead->resultCount >= first) {
-                        ((G7_SlotStore*)save)->SaveRelay(first + 1, 0);
+                        save->SaveRelay(first + 1, 0);
                     }
                 }
                 BuildFrontEnd();
                 if (result != 1) {
                     if (result == -2) {
                         DEBUG_LOG("set sound track");
-                        ((GameView*)this)->SwitchMusic(0, 0);
+                        SwitchMusic(0, 0);
                         DEBUG_LOG("ok");
                         return -1;
                     }
@@ -1315,14 +1359,14 @@ int Game::StartRace()
                     for (i = 0; i < (int)race.m_localPlayers.size(); i++) {
                         race.m_players[i]->car->RepairAll();
                         Car* car = race.m_players[i]->car;
-                        car->LoadTyreDynamics(((G7_RaceMode*)&race)->GetTyreDynamicsId(rally, savedFirst));
+                        car->LoadTyreDynamics(race.GetTyreDynamicsId(rally, savedFirst));
                     }
                     break;
                 }
                 first++;
                 stages--;
             }
-            ((GameView*)this)->SwitchMusic(0, 0);
+            SwitchMusic(0, 0);
         }
     }
     if (DAT_00501464 == 0) {
@@ -1334,9 +1378,9 @@ int Game::StartRace()
             }
         }
         if (best == 1) {
-            FUN_00432b00(this);
-            ((G7_VideoCaller*)this)->PlayVictoryVideo();
-            ((GameView*)this)->SwitchMusic(0, 0);
+            StopMusic();
+            PlayVictoryVideo();
+            SwitchMusic(0, 0);
         }
     }
     return -1;
@@ -1435,6 +1479,7 @@ extern G8_Opponent DAT_004f7c30[];
 // 2026-12-09 (rung 3, Sonnet, ~80 compiles, no kept change; insdiff --norm 247 -> 247): rally is a register-resident web in the original from its init (`mov ebp,1` feeds the three stores of 1, `mov [esp+0x10],ebp` after the state loop is only the spill, `sub edx,ebp` in the count code still reads ebp), limit stays in memory. With a dead `this` use (`DAT_00508f60 = (int)this;` at while(n>0)) roles flip to this=edi/zero=ebx and insdiff drops 247 -> 99, left is limit=ebp vs rally in memory; a dead `DAT_005014b0[0] = rally;` at the state-loop bottom gives 76 (size +24). Removing the `limit = 4` init (unsafe: state 99 test reads it) drops limit out of the register (size 1836, 205), so limit's ref count decides it; rally gets no natural extra read. No effect: chained init in all 6 orders, case-1 statement orders (7), case-4 `rally = curRally; rally++`, limit as bool `wide` (4 + wide: size -4), while-test-top, if/else limit, ternary limit, unsigned limit, `&limit` taken (119), global re-read as limit (153-270), declaration order of limit/rally.
 // 2026-12-13 (iteration 136, rung 3b, ~45 compiles): insdiff --norm 470 -> 426 lines (size 1848 -> 1840, 1329 -> 1355 differing bytes) by writing `state = 4;` after `carClass = career.SelectedClass();` in case 3 (zero=ebx now like the original; this=ebp, limit=edi, loop-top xor/jmp pair missing). No effect: limit merged with count, AI-loop temps/references/store order (size -12), inline m_localPlayer (-8 bytes, 463), state-store order in cases 0/1/2/4, end-of-loop/s++ n-- orders; dead `this` use at while(n>0) plus dead `rally` ref in the state loop still gives 259 on this base (160 on the old base), so the allocation (this>zero>rally>limit in the original) is still unreachable naturally.
 // 2026-12-14 (iteration 147, rung 3b, ~8 compiles): state loop as `while (state < limit)` (test at top, no trailing if/break) gives insdiff --norm 426 -> 421 lines, size 1840 -> 1844, 1355 -> 1297 differing bytes (natural). No effect: `limit = r ? 5 : 4`, case 0 `continue` -> `break`. Worse (460): `goto done` from case 0 (drops the state-99 test), `state != 99` in the loop test, a `cur` copy of state for the switch. Register map still this=ebp/zero=edi/limit in edi vs the original's this=edi/zero=ebx/rally=ebp.
+// 2026-12-15 (iteration 245, ~35 compiles): state loop back to `for (;;) { switch (state) {...} if (state >= limit) break; }`, on control-flow evidence: the original's case 0 success path jumps straight to the switch dispatch (`jmp 0x433c20`), skipping the loop test; a `continue` in `while (state < limit)` jumps to the test (VC6 does not thread 1 < limit), only a loop whose top is the switch gives the original's edge. Undoes iteration 147's metric gain (1844 -> 1840 bytes, 1297 -> 1355 differing, insdiff --norm 421 -> 426 lines); the register map is unchanged. Lead (probe, not kept): with all three case-3 screen accesses through a local `GameScreen59E4* cars = &screen59e4;` the loop gets the original's whole skeleton (entry `jmp` over a back-edge `xor zero,zero`, `push 0; push 0` immediates in case 3, case 1's stage store no longer tail-merged) and the exact size 1848, but SelectedValue is then read as [cars+0x22c] where the original reads [this+0x5c10]; with only Run/SelectedClass through it VC6 folds it back (identical bytes). So in the original the &screen59e4 temp outranks the pooled zero in case 3 because esi (state) is not free there; no source form found that keeps state live across that call. No effect: names of limit/rally (maxState, stateLimit, lastState, curRally, rallyNo: identical bytes, no name tie), limit in a block scope around the loop, `state++` in case 3 (VC6 knows state == 3 in the case and folds it), index forms `s + e - d` / `e + s - d` / `e + (s - d)` / `s - (d - e)` (canonicalised; the original's (s - d) + e order is a register effect), Run(game) with defaulted player/net (header prototype in a scratch copy, identical). Probes: dead `this` use at while(n>0) on this base gives this=edi but zero=ebp, limit=ebx (insdiff changed lines 208 -> 161); plus a dead rally use at the loop bottom rally=ebx, limit=ebp (121).
 int Game::FUN_00433bc0()
 {
     DAT_00508f60 = 0;
@@ -1452,10 +1497,10 @@ int Game::FUN_00433bc0()
     unk1c = 1;
     arcade = 0;
     limit = 4;
-    while (state < limit) {
+    for (;;) {
         switch (state) {
         case 0:
-            r = screen2dd4.Run((MenuGame*)this);
+            r = screen2dd4.Run(this);
             if (r == -1) {
                 state = 99;
                 break;
@@ -1465,13 +1510,13 @@ int Game::FUN_00433bc0()
             limit = (r != 0) + 4;
             continue;
         case 1:
-            r = screen11a4.Run((MenuGame*)this);
+            r = screen11a4.Run(this);
             if (r == -1) {
                 state = 0;
             } else if (r == 4) {
                 state = 2;
             } else if (r == 3) {
-                if (screen24fc.Run((MenuGame*)this) == -1) {
+                if (screen24fc.Run(this) == -1) {
                     state = 1;
                 } else {
                     rally = mode.unk28;
@@ -1482,20 +1527,22 @@ int Game::FUN_00433bc0()
             }
             break;
         case 2:
-            r = playerName.Open((MenuGame*)this, 0);
+            r = playerName.Open(this, 0);
             state = (r == -1) ? 1 : 3;
             break;
         case 3:
-            if (screen59e4.Run((MenuGame*)this, 0, 0) == -1) {
+            // 2026-12-16 (iteration 246): was `screen59e4.Run(...)` (StageScreen::Start 0x421e30)
+            if (screen59e4.Start(this, 0, 0) == -1) {
                 state = 0;
             } else {
-                carClass = screen59e4.SelectedClass();
+                // 2026-12-16 (iteration 246): was `screen59e4.SelectedClass()` / `SelectedValue()` (entries[selected].carClass / value)
+                carClass = screen59e4.list[screen59e4.carSel[0]].car;
                 state = 4;
-                unk1c = screen59e4.SelectedValue();
+                unk1c = screen59e4.pairIndex;
             }
             break;
         case 4:
-            if (trackSelect.Open((MenuGame*)this, 1) == -1) {
+            if (trackSelect.Open(this, 1) == -1) {
                 state = 3;
             } else {
                 int cr = trackSelect.curRally;
@@ -1505,6 +1552,9 @@ int Game::FUN_00433bc0()
                     stage = trackSelect.curStage + 1;
                 }
             }
+            break;
+        }
+        if (state >= limit) {
             break;
         }
     }
@@ -1582,7 +1632,7 @@ int Game::FUN_00433bc0()
         n0 = n;
         s0 = s;
         if (DAT_00501464 == 0 && s == trackSelect.rally[rally - 1].firstArcade + 1) {
-            ((GameView*)this)->ShowCountryVideo(rally);
+            ShowCountryVideo(rally);
         }
         while (n > 0) {
             m = n;
@@ -1590,15 +1640,15 @@ int Game::FUN_00433bc0()
                 m = 2;
             }
             service.Init(rally, s, m);
-            service.Setup((MenuGame*)this);
-            r = service.Run((MenuGame*)this, 0, local->car);
+            service.Setup(this);
+            r = service.Run(this, 0, local->car);
             service.Release();
             if (r == -1) {
                 goto done;
             }
             for (t = 0; t < m; t++) {
                 if (DAT_0057b9f4) {
-                    ((GameView*)this)->SwitchMusic(0, 0);
+                    SwitchMusic(0, 0);
                     goto done;
                 }
                 lastA = 0;
@@ -1631,7 +1681,7 @@ int Game::FUN_00433bc0()
                     s++;
                     n--;
                 } else if (r2 == -2) {
-                    ((GameView*)this)->SwitchMusic(0, 0);
+                    SwitchMusic(0, 0);
                     goto done;
                 } else {
                     for (k = 0; k < (int)mode.m_players.size(); k++) {
@@ -1644,15 +1694,15 @@ int Game::FUN_00433bc0()
                     break;
                 }
             }
-            ((GameView*)this)->SwitchMusic(0, 0);
+            SwitchMusic(0, 0);
         }
         count--;
         rally++;
     }
     if (DAT_00501464 == 0 && mode.m_localPlayer->rank == 1) {
-        FUN_00432b00(this);
-        ((G7_VideoCaller*)this)->PlayVictoryVideo();
-        ((GameView*)this)->SwitchMusic(0, 0);
+        StopMusic();
+        PlayVictoryVideo();
+        SwitchMusic(0, 0);
     }
 done:
     return -1;
@@ -1679,11 +1729,12 @@ done:
 //     void FUN_004adf50();
 // };
 // The input object at DAT_0056b0b4 (include/unk_495640.h has the full class; rallytrophy.h only an opaque one).
-class G9_Input {
-public:
-    void Refresh();                     // 0x497010
-    void Unacquire();                   // 0x497060
-};
+// 2026-12-15 (iteration 225): G9_Input retired: Refresh / Unacquire are T_56b0b4's own (0x497010 / 0x497060); the old text follows.
+// class G9_Input {
+// public:
+//     void Refresh();                     // 0x497010
+//     void Unacquire();                   // 0x497060
+// };
 // The race session at Game+0x139080 (RaceSession): 0x48e660 is an empty method it is called with.
 // 2026-12-15 (iteration 204): G9_Session is G7_Session (one empty 0x48e660 view of RaceSession); the old text follows.
 // class G9_Session : public RaceSession {
@@ -1691,10 +1742,13 @@ public:
 //     void FUN_0048e660();
 // };
 // The network race as the setup code sees it: 0x48e800 is a thiscall that never reads this.
+// 2026-12-15 (iteration 240): G9_NetRace is retired: 0x48e800 is RaceMode::GetTyreDynamicsId, NetRace's base. Old text:
+#if 0
 class G9_NetRace : public NetRace {
 public:
     int GetTyreDynamicsId(int a, int b);     // 0x48e800 (ret 8)
 };
+#endif
 // 2026-12-15 (iteration 204): G9_EmptyObject is gone: the video object is called as ((RaceMode*)video)->RaceMode::Lock() like Game::Run; the old text follows.
 // class G9_EmptyObject {                  // *(Game + 0x13910c)
 // public:
@@ -1757,7 +1811,7 @@ static const ConfigKey G9_DemoKeys[9] = {
 void Game::RunNetworkGame()
 {
     DAT_00508f60 = 0;
-    OverlayImage* image = new OverlayImage(DAT_0056b0ac, "data/menu/loading0.tga", 0, 1);
+    LoadingScreen* image = new LoadingScreen(DAT_0056b0ac, "data/menu/loading0.tga", 0, 1); // 2026-12-16 (iteration 246): was OverlayImage
     DAT_0056b0ac->SetRenderState(5, 0);
     DAT_0056b0ac->vf42(8);
     DAT_0056b0ac->BeginScene();
@@ -1774,7 +1828,8 @@ void Game::RunNetworkGame()
     Config config;
     config.Define(G9_GameIniKeys, 12);
     config.Load("data/settings/game.ini", 1, 0, 0);
-    screen59e4.numCars = config.GetInt("NumberOfCars");
+    // 2026-12-16 (iteration 246): was `screen59e4.numCars = ...` (numCars = count 0x23c)
+    screen59e4.count = config.GetInt("NumberOfCars");
     trackSelect.rallyCount = config.GetInt("NumberOfTracks");
     torqueMultiplier = config.GetFloat("TorqueMultiplier");
     defaultMusicVolume = config.GetInt("DefaultMusicVolume");
@@ -1801,7 +1856,7 @@ void Game::RunNetworkGame()
             ((RaceMode*)video)->RaceMode::Lock();
         }
         menu.ApplyDetailSettings(0);
-        FUN_00432aa0(this);
+        StartMusic();
         // Front-end state machine: 0 = player names, 1 = stage data, 2 = lobby, 3 = start the races, 99 = quit.
         int state = 0;
         while (state < 3) {
@@ -1810,21 +1865,22 @@ void Game::RunNetworkGame()
                 if (DAT_0056b0b8->GetStatus() == 1) {
                     CopyWideToAnsi(DAT_00501338[0], DAT_0056b0b8->m_playerName, 0x1e);
                 }
-                if (playerName.Open((MenuGame*)this, &net) == -1) {
+                if (playerName.Open(this, &net) == -1) {
                     state = 99;
                 } else {
                     state = 1;
                 }
                 break;
             case 1:
-                if (screen59e4.Run((MenuGame*)this, 0, &net) == -1) {
+                // 2026-12-16 (iteration 246): was `screen59e4.Run(...)` (StageScreen::Start 0x421e30)
+                if (screen59e4.Start(this, 0, &net) == -1) {
                     state = 0;
                 } else {
                     state = 2;
                 }
                 break;
             case 2: {
-                int result = lobby.Open((MenuGame*)this, &net);
+                int result = lobby.Open(this, &net);
                 if (result == -1) {
                     state = 99;
                 } else if (result == 1) {
@@ -1881,7 +1937,7 @@ void Game::RunNetworkGame()
                             net.m_players[i]->car->RepairAll();
                         }
                         Car* car = net.m_players[i]->car;
-                        car->LoadTyreDynamics(((G9_NetRace&)net).GetTyreDynamicsId(rally, stageNo + offset));
+                        car->LoadTyreDynamics(net.GetTyreDynamicsId(rally, stageNo + offset));
                     }
                     while (stageCount > 0) {
                         int count = stageCount;
@@ -1890,9 +1946,9 @@ void Game::RunNetworkGame()
                         }
                         net.Slot10(2, 1);
                         service.Init(rally, stageNo + offset, count);
-                        service.Setup((MenuGame*)this);
+                        service.Setup(this);
                         Car* localCar = local->car;
-                        int result = service.Run((MenuGame*)this, 0, localCar);
+                        int result = service.Run(this, 0, localCar);
                         service.Release();
                         if (result == -1) {
                             goto done;
@@ -1928,7 +1984,7 @@ void Game::RunNetworkGame()
                             stageNo++;
                             stageCount--;
                         }
-                        ((GameView*)this)->SwitchMusic(0, 0);
+                        SwitchMusic(0, 0);
                     }
                     tracks--;
                     rally++;
@@ -1938,7 +1994,7 @@ void Game::RunNetworkGame()
         }
     done:
         net.CloseSession();
-        FUN_00432b00(this);
+        StopMusic();
         records.Save("data/highscores/highscores.hs");
         FUN_004327d0(this);
         ReleaseFrontEnd();
@@ -1956,11 +2012,11 @@ int Game::RunReplays()
     DAT_00508f60 = 0;
     DAT_00501468 = 1;
     ReplayRace race;
-    if (replays.Run((MenuGame*)this) == -1) {
+    if (replays.Run(this) == -1) {
         return -1;
     }
     if (DAT_0057b9f4) {
-        ((GameView*)this)->SwitchMusic(0, 0);
+        SwitchMusic(0, 0);
         return -1;
     }
     DAT_00501470 = 1;
@@ -1971,7 +2027,7 @@ int Game::RunReplays()
     session.RunAttract(&race);
     session.Shutdown();
     BuildFrontEnd();
-    ((GameView*)this)->SwitchMusic(0, 0);
+    SwitchMusic(0, 0);
     DAT_00501470 = 0;
     return -1;
 }
@@ -2020,7 +2076,7 @@ int Game::RunDemo()
         DAT_00508be0 = 0;
     }
     ReleaseFrontEnd();
-    ((G9_Input*)DAT_0056b0b4)->Refresh();
+    DAT_0056b0b4->Refresh();
     Player player(1, 0);
     ((G9_PlayerSet&)player).Set(c[DAT_00508be0]);
     GhostRace race;
@@ -2028,7 +2084,7 @@ int Game::RunDemo()
     ((G7_Session*)&session)->FUN_0048e660();
     session.Run(&race, DAT_00508be0 + 1, 0, 0);
     session.Shutdown();
-    ((G9_Input*)DAT_0056b0b4)->Unacquire();
+    DAT_0056b0b4->Unacquire();
     BuildFrontEnd();
     return -1;
 }
@@ -2037,7 +2093,7 @@ int Game::RunDemo()
 // FUNCTION: RALLYTROPHY 0x434dd0
 int Game::RunOptionsMenu()
 {
-    menu.Run((MenuGame*)this, 0);
+    menu.Run(this, 0);
     return -1;
 }
 
@@ -2045,7 +2101,7 @@ int Game::RunOptionsMenu()
 // FUNCTION: RALLYTROPHY 0x434df0
 int Game::RunHighscores()
 {
-    screen1e9c.Run((MenuGame*)this);
+    screen1e9c.Run(this);
     return -1;
 }
 
@@ -2125,12 +2181,12 @@ struct G10_RectVector {
 typedef char G10_RectVectorLayoutCheck[sizeof(G10_RectVector) == sizeof(std::vector<UIRect*>) ? 1 : -1];
 #define G10_ADD(ul, lr) \
     do { \
-        rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
+        rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
         ((G10_RectVector*)&rects)->PushBack(rect); \
     } while (0)
 #define G10_ADD_LAST(ul, lr) \
     do { \
-        rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
+        rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
         ((G10_RectVector*)&rects)->PushBackExpanded(rect); \
     } while (0)
 extern ConfigKey DAT_004f7618[];   // mainmenu.ini key table (14 keys)
@@ -2377,7 +2433,7 @@ int Game::FUN_00436250(MenuScreen* screen)
         if (!PumpMessages(wait)) {
             break;
         }
-        ((MenuGame*)this)->Update();
+        Update();                       // 2026-12-15 (iteration 241): was `((MenuGame*)this)->Update();`
         if (!DAT_0056b0ac->m_active) {
             wait = (int)DAT_0056b0ac;
             continue;
@@ -2435,7 +2491,7 @@ int Game::FUN_00436250(MenuScreen* screen)
         DrawConfirmBackground();
         y = DAT_0056aeac * 350.0f;
         color.value = DAT_00508c04;
-        TextRenderer* t = smallText;
+        WrappedGlyphFont* t = smallText;
         t->SetColorObj(color);
         x = DAT_0056aea8 * 512.0f - t->GetWidth(GetText(0xa2), 0) * 0.5f;
         t->Print(DAT_0056b0ac, x, y, GetText(0xa2), 0, 1.0f, 1.0f);
@@ -2496,6 +2552,8 @@ extern unsigned char DAT_0057ba35, DAT_0057ba43, DAT_0057ba4d, DAT_0057ba4f;
 
 // std::string layout twin: the constructor stays out of line (_Tidy 0x402700, allocator byte read), the destructor
 // is expanded inline.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class G14_Str {
 public:
     G14_Str(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
@@ -2551,7 +2609,7 @@ int Game::ConfirmExit(MenuScreen* screen)
         if (!PumpMessages(wait)) {
             break;
         }
-        ((MenuGame*)this)->Update();
+        Update();                       // 2026-12-15 (iteration 241): was `((MenuGame*)this)->Update();`
         if (!DAT_0056b0ac->m_active) {
             wait = (int)DAT_0056b0ac;
             continue;
@@ -2607,8 +2665,8 @@ int Game::ConfirmExit(MenuScreen* screen)
         DrawConfirmBackground();
         y = DAT_0056aeac * 350.0f;
         color.value = DAT_00508c04;
-        TextRenderer* t = smallText;
-        t->color = color.value;
+        WrappedGlyphFont* t = smallText;
+        t->color.value = color.value;
         x = DAT_0056aea8 * 512.0f - t->GetWidth(GetText(0x21), 0) * 0.5f;
         t->Print(DAT_0056b0ac, x, y, GetText(0x21), 0, 1.0f, 1.0f);
         G14_Str line(GetText(0x22));
@@ -2620,20 +2678,20 @@ int Game::ConfirmExit(MenuScreen* screen)
         if (sel == 0) {
             color.value = DAT_00508c0c;
         }
-        t->color = color.value;
+        t->color.value = color.value;
         t->Print(DAT_0056b0ac, x, y, GetText(0x22), 0, 1.0f, 1.0f);
         color.value = DAT_00508c04;
-        t->color = color.value;
+        t->color.value = color.value;
         x = x + t->GetWidth(GetText(0x22), 0);
         t->Print(DAT_0056b0ac, x, y, "/", 0, 1.0f, 1.0f);
         x = x + t->GetWidth("/", 0);
         if (sel == 1) {
             color.value = DAT_00508c0c;
         }
-        t->color = color.value;
+        t->color.value = color.value;
         t->Print(DAT_0056b0ac, x, y, GetText(0x23), 0, 1.0f, 1.0f);
         color.value = DAT_00508c04;
-        t->color = color.value;
+        t->color.value = color.value;
         DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
         DAT_0056b0ac->EndScene();
         DAT_0056b0ac->Present();
@@ -2666,6 +2724,8 @@ struct G15_Point {
 };
 
 // A std::string whose _Tidy/_Grow/_Eos stay out of line: constructor from a literal, append and an expanded destructor.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct G15_Str {
     G15_Str(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
     {
@@ -2729,6 +2789,8 @@ struct G16_WarpPoint {
 
 // std::string as the original expands it here: out-of-line _Tidy (0x402700), _Grow (0x402980), _Eos (0x402960); the
 // destructor is _Tidy(true) inline.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class G16_String {
 public:
     G16_String(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
@@ -2813,11 +2875,11 @@ int Game::ConfirmDialog(int a)
         DAT_0056b0bc->ClearKeys();
     }
     DrawConfirmBackground();
-    TextRenderer* t = smallText;
+    WrappedGlyphFont* t = smallText;
     float y = DAT_0056aeac * 350.0f;
     color.value = DAT_00508c04;
     float x = DAT_0056aea8 * 512.0f;
-    t->color = color.value;
+    t->color.value = color.value;
     x -= t->GetWidth(GetText(0x21), 0) * 0.5f;
     t->Print(DAT_0056b0ac, x, y, GetText(0x21), 0, 1.0f, 1.0f);
     G16_String text(GetText(0x22));
@@ -2829,17 +2891,17 @@ int Game::ConfirmDialog(int a)
     if (sel == 0) {
         color.value = DAT_00508c0c;
     }
-    t->color = color.value;
+    t->color.value = color.value;
     t->Print(DAT_0056b0ac, x, y, GetText(0x22), 0, 1.0f, 1.0f);
     color.value = DAT_00508c04;
-    t->color = color.value;
+    t->color.value = color.value;
     x += t->GetWidth(GetText(0x22), 0);
     t->Print(DAT_0056b0ac, x, y, "/", 0, 1.0f, 1.0f);
     x += t->GetWidth("/", 0);
     if (sel == 1) {
         color.value = DAT_00508c0c;
     }
-    t->color = color.value;
+    t->color.value = color.value;
     t->Print(DAT_0056b0ac, x, y, GetText(0x23), 0, 1.0f, 1.0f);
     t->SetColorObj(Color(DAT_00508c04));
     if (pressed) return dialogChoice;
@@ -2884,11 +2946,11 @@ int Game::FUN_00437770(int unused)
         DAT_0056b0bc->ClearKeys();
     }
     DrawConfirmBackground();
-    TextRenderer* t = smallText;
+    WrappedGlyphFont* t = smallText;
     float y = DAT_0056aeac * 350.0f;
     color.value = DAT_00508c04;
     float x = DAT_0056aea8 * 512.0f;
-    t->color = color.value;
+    t->color.value = color.value;
     x -= t->GetWidth(GetText(0x19d), 0) * 0.5f;
     t->Print(DAT_0056b0ac, x, y, GetText(0x19d), 0, 1.0f, 1.0f);
     G16_String text(GetText(0x22));
@@ -2900,17 +2962,17 @@ int Game::FUN_00437770(int unused)
     if (sel == 0) {
         color.value = DAT_00508c0c;
     }
-    t->color = color.value;
+    t->color.value = color.value;
     t->Print(DAT_0056b0ac, x, y, GetText(0x22), 0, 1.0f, 1.0f);
     color.value = DAT_00508c04;
-    t->color = color.value;
+    t->color.value = color.value;
     x += t->GetWidth(GetText(0x22), 0);
     t->Print(DAT_0056b0ac, x, y, "/", 0, 1.0f, 1.0f);
     x += t->GetWidth("/", 0);
     if (sel == 1) {
         color.value = DAT_00508c0c;
     }
-    t->color = color.value;
+    t->color.value = color.value;
     t->Print(DAT_0056b0ac, x, y, GetText(0x23), 0, 1.0f, 1.0f);
     t->SetColorObj(Color(DAT_00508c04));
     if (pressed) return dialogChoice;
@@ -2964,21 +3026,29 @@ typedef void Generated_437e70();
 typedef void Generated_437e90();
 
 // TextRenderer allocation layout (constructor at 0x4a9520).
+// 2026-12-15 (iteration 231): GameFont retired; the fonts are WrappedGlyphFont (include/unk_4acd60.h, ctor 0x4a9520, 0x150 bytes). Old text:
+#if 0
 class GameFont {
 public:
     GameFont(RenderDevice* device, const char* name, float sx, float sy);
     BYTE data[0x150];
 };
+#endif
 
 // FUNCTION: RALLYTROPHY 0x430cf0
+// 2026-12-15 (iteration 219, EH findings C): tools/ehcheck.py: the original's FuncInfo has maxState 11 (states 0-4 = the five `new` expressions with operator delete cleanups,
+// states 5-10 with no cleanup and no state store in the code) against 5 here. Whatever allocated the six dead states left no code; any declaration that reproduces them
+// would be a phantom, so the function stays as it is (code exact, EH table short).
+// 2026-12-15 (iteration 231, rung 0b): cause found. In the whole binary only this function and Config::Validate 0x4079c0 have no-cleanup unwind entries outside try blocks. VC6 makes exactly that from EH constructs in code it removes as dead: in a scratch compile `if (0) { G = new T(1); }` (T with an out-of-line ctor) or a `new` after a `return` gives one entry, parent = the enclosing state, no action, no state store; a dead call with a std::string temporary does too. Probe here: an `if (0)` block after the `if (!bigText)` block with six `new WrappedGlyphFont(...)` gives maxState 11, the original's parents, all bytes exact (ehcheck identical). Not landed: what the six dead statements were is unknown (no extra font name in the exe; only five font pointers), and invented dead code is not source. GameFont retired for the real WrappedGlyphFont (same bytes, its phantom ctor row is gone); the (TextRenderer*) casts stay until Game's five font members are typed WrappedGlyphFont* (include/unk_4303e0.h).
+// 2026-12-15 (iteration 235): the casts are gone: Game's five font members are WrappedGlyphFont* (TextRenderer was the same class).
 void Game::CreateTextRenderers()
 {
     if (!bigText) {
-        bigText = (TextRenderer*)new GameFont(DAT_0056b0ac, "data/global/fonts/CounterFont", DAT_0056aea8, DAT_0056aeac);
-        text1390bc = (TextRenderer*)new GameFont(DAT_0056b0ac, "data/global/fonts/mpFont16", DAT_0056aea8, DAT_0056aeac);
-        text1390c0 = (TextRenderer*)new GameFont(DAT_0056b0ac, "data/global/fonts/mpfont20", DAT_0056aea8, DAT_0056aeac);
-        smallText = (TextRenderer*)new GameFont(DAT_0056b0ac, "data/global/fonts/mpFont32", DAT_0056aea8, DAT_0056aeac);
-        text = (TextRenderer*)new GameFont(DAT_0056b0ac, "data/global/fonts/mpfont32ariel", DAT_0056aea8, DAT_0056aeac);
+        bigText = new WrappedGlyphFont(DAT_0056b0ac, "data/global/fonts/CounterFont", DAT_0056aea8, DAT_0056aeac);
+        rankText = new WrappedGlyphFont(DAT_0056b0ac, "data/global/fonts/mpFont16", DAT_0056aea8, DAT_0056aeac);
+        text1390c0 = new WrappedGlyphFont(DAT_0056b0ac, "data/global/fonts/mpfont20", DAT_0056aea8, DAT_0056aeac);
+        smallText = new WrappedGlyphFont(DAT_0056b0ac, "data/global/fonts/mpFont32", DAT_0056aea8, DAT_0056aeac);
+        text = new WrappedGlyphFont(DAT_0056b0ac, "data/global/fonts/mpfont32ariel", DAT_0056aea8, DAT_0056aeac);
     }
 }
 
@@ -3052,15 +3122,15 @@ static float G17_titleY = 142.0f;      // 0x4f75e8
 // mouse cursor. Presents unless noPresent is 1.
 void Game::DrawMainMenu(int noPresent)
 {
-    MenuGame* game = (MenuGame*)this;
-    HudPoint scale = *game->GetScale();
-    TextRenderer* t = smallText;
+    // 2026-12-16 (iteration 248): was `MenuGame* game = (MenuGame*)this;` with the four video calls and DrawMenuFrame through `game->` (MenuGame is Game).
+    HudPoint scale = *GetScale();
+    WrappedGlyphFont* t = smallText;
     int i = 0;
-    game->UpdateVideo();
+    UpdateVideo();
     if (DAT_0056b0ac->BeginScene()) {
         DAT_0056b0ac->vf38(0);
-        game->RenderVideo();
-        game->DrawVideo(1);
+        RenderVideo();
+        DrawVideo(1);
         t->SetColorObj(Color(DAT_00508bfc));
         t->scaleX = DAT_0056aea8 * 2.0f;
         t->scaleY = DAT_0056aeac * 2.0f;
@@ -3074,11 +3144,11 @@ void Game::DrawMainMenu(int noPresent)
             one.x = 1.0f;
             one.y = 1.0f;
             col.value = current ? DAT_00508c0c : DAT_00508c04;
-            t->color = col.value;
+            t->color.value = col.value;
             t->Print(DAT_0056b0ac, labels[i].x, labels[i].y, labels[i].text.c_str(), 0, one.x, one.y);
             i++;
         } while (i < 7);
-        game->DrawMenuFrame(1, 6, 1, 1, 0, -1.0f);
+        DrawMenuFrame(1, 6, 1, 1, 0, -1.0f);
         DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
         DAT_0056b0ac->EndScene();
         if (noPresent != 1) {

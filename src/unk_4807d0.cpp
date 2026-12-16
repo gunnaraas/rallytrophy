@@ -125,7 +125,7 @@ void SingleRace::Update(int dt)
     if (dt > 0) {
         for (i = 0; i < m_players.size(); i++) {
             Car* car = m_players[i]->car;
-            RaceCamera* camera = m_camera;
+            ViewManager* camera = m_camera;   // 2026-12-15 (iteration 236): was RaceCamera* (the ViewManager)
             if (camera->target != car) {
                 camera = 0;
             }
@@ -225,9 +225,9 @@ void SingleRace::Slot6()
         }
         CarBody* body = player->car->body;
         Pos3 position;
-        position.x = body->pos.x;
-        position.y = body->pos.y;
-        position.z = body->pos.z;
+        position.x = body->position.x;
+        position.y = body->position.y;
+        position.z = body->position.z;
         int laps = player->laps;
         float before = laps * total;
         DEBUG_LOG("lapped dist: %f", before);

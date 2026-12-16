@@ -8,6 +8,17 @@
 #include "rallytrophy.h"
 #include "unk_450ee0.h"
 #include "unk_441370.h"
+// 2026-12-15 (iteration 241): the record table is read through the Game (was the GameView view): the Game class and its remaining prerequisite headers.
+#include "unk_445e80.h"
+#include "unk_43f9e0.h"
+#include "unk_439170.h"
+#include "unk_43c590.h"
+#include "unk_43a390.h"
+#include "unk_43d770.h"
+#include "unk_44ea60.h"
+#include "unk_44b930.h"
+#include "unk_45e480.h"
+#include "unk_4303e0.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -41,6 +52,8 @@ extern char DAT_005070b0[];            // global empty text buffer
 
 // ---- Group TS-C: Setup ----
 // The temporary of `section + "text"` whose destructor the original calls out of line (_Tidy(true), 0x402700).
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct TC_Tmp {
     BYTE alloc[4];
     char* ptr;
@@ -53,6 +66,8 @@ TC_Tmp TC_Plus(const std::string* a, const char* b);   // 0x409130 (cdecl, hidde
 // A VC6 std::string seen through its layout (allocator, pointer, length, reserve). Setup's string operations are
 // expanded to different depths (the inline budget runs out part way through the function), so each site is pinned:
 // out-of-line assign/append (0x404ba0/0x403ba0), expansions that call _Eos (0x402960) or set the terminator inline.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct TC_Str {
     int alloc;
     char* ptr;
@@ -104,6 +119,8 @@ struct TC_Str {
 
 // A std::string constructed from a literal with the out-of-line _Tidy (0x402700) and assign(const char*, n)
 // (0x404ba0); its destructor is expanded inline.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct TC_Local {
     TC_Local(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
     {
@@ -143,7 +160,10 @@ extern char DAT_005070b0[];            // empty text buffer
 void TD_FloatToText(char* out, float value); // 0x401000: "123.4"
 
 // The records table inside the game object (Game+0x5c30).
-inline RecordTable* TD_Records(MenuGame* game) { return &((GameView*)game)->records; } // GameView (unk_481390.h) names the record table
+// 2026-12-15 (iteration 241): was `inline RecordTable* TD_Records(MenuGame* game) { return &((GameView*)game)->records; } // GameView (unk_481390.h) names the record table`
+// (interim view cast: MenuGame is a view of the Game; Game::records).
+// 2026-12-16 (iteration 248): MenuGame is Game: the interim view cast is gone (was `&((Game*)game)->records`).
+inline RecordTable* TD_Records(MenuGame* game) { return &game->records; }
 const float TD_MsPerHour = 1.0f / 3600000.0f; // 0x4e18c4 (speed = km / (ms * this))
 
 // The record entry fields LoadRallyData reads beyond RecordEntry (same object, 0x60 bytes).
@@ -160,6 +180,8 @@ struct TD_Record {
 // A VC6 std::string seen through its layout. LoadRallyData's string operations are expanded to different depths (the
 // inline budget runs out part way through the function), so each site is pinned: out-of-line assign/append
 // (0x404ba0/0x403ba0) or the expansions that end in _Eos (0x402960).
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct TD_Str {
     int alloc;
     char* ptr;
@@ -210,6 +232,8 @@ struct TD_Str {
 };
 // The "Stage<n>" section name: constructor with the out-of-line _Tidy (0x402700) and assign (0x404ba0), destructor
 // (_Tidy(true)) expanded inline.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct TD_Loc {
     TD_Loc(const char* s) : alloc(std::allocator<char>())
     {
@@ -251,6 +275,8 @@ void TSE_Xlen();                        // 0x4bd00b: throws length_error
 
 // A view of std::string whose assign(const char*) is expanded by hand (see C_Str in unk_445e80.cpp): _Grow stays an
 // out-of-line call (0x402980) and the terminator is written inline.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct TSE_Str {
     BYTE alloc[4];
     char* ptr;
@@ -281,12 +307,16 @@ struct TSE_Str {
 
 // std::string with its copy constructor (0x408a80) and destructor (0x430720) out of line: the by-value RallyInfo copy
 // expands only the first two string copies inline.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct TSE_Str16 {
     TSE_Str16(const TSE_Str16& other);   // 0x408a80
     ~TSE_Str16();                       // 0x430720
     BYTE data[16];
 };
 
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct TSE_StrCp {
     TSE_StrCp(const TSE_StrCp& o)
     {
@@ -351,10 +381,16 @@ static const float TSE_SLIDE_MS = 400.0f;
 
 
 // ---- from group draft W6 ----
+// 2026-12-15 (iteration 222): kept: DrawDetails passes a Color (no copy constructor, so no temporary EH state);
+// TextRenderer::SetColor (include/unk_481390.h) takes ColorArg, whose copy constructor adds that state (DIFF 1184/1176).
+// Needs a TextRenderer::SetColor(Color) overload in the header.
+// 2026-12-15 (iteration 235): TF_Text retired: DrawDetails calls WrappedGlyphFont::SetColor(DWORD) (include/glyph_font.h). Old text:
+#if 0
 class TF_Text {
 public:
     void SetColor(Color color);        // 0x4243b0
 };
+#endif
 
 // Float to int with the x87 default rounding (the same inline assembler as FloatToInt in unk_479170.h).
 inline int TF_FloatToInt(float f)
@@ -379,7 +415,10 @@ static const float TF_LINE = 15.0f;    // 0x4e1888
 
 
 // ---- from group draft W7 ----
-struct TSG_Font {
+#if 0
+// 2026-12-15 (iteration 222): the text renderer's own fields and methods come from TextRenderer (include/unk_481390.h);
+// TSG_Font below only adds the wrapping fields.
+struct TSG_Font_Old {
     BYTE unk0[0x1c];
     float scaleX;                      // 0x1c
     float scaleY;                      // 0x20
@@ -395,18 +434,40 @@ struct TSG_Font {
     void SetColor(DWORD c);           // 0x4243b0
     void Print(RenderDevice* device, float x, float y, const char* text, int flags, float sx, float sy); // 0x4a97a0
 };
+#endif
+// 2026-12-15 (iteration 235): TSG_Font retired: wrap / wrapY / wrapW are WrappedGlyphFont::wrapping / wrapWidth / wrapLineHeight
+// (0x134 is the width PrintWrapped 0x4aa690 reads), and its SetColor(DWORD) is the font's DWORD overload. Old text:
+#if 0
+struct TSG_Font : TextRenderer {
+    // Still a phantom: the original takes the colour as a plain dword (no ColorArg copy constructor, DrawDescription
+    // 218/210 bytes with TextRenderer::SetColor(ColorArg)). Needs TextRenderer::SetColor(DWORD) in the header.
+    void SetColor(DWORD c);           // 0x4243b0
+    BYTE unk124[0x130 - 0x124];
+    BYTE wrap;                         // 0x130
+    BYTE unk131[3];
+    float wrapY;                       // 0x134
+    float wrapW;                       // 0x138
+};
+#endif
 
 // Rect/point/string helpers of the rallymenu.ini loader (same shapes as the soundmenu.ini loader in unk_450ee0.cpp).
+#include "hud_pair.h"
+#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
 struct TSG_Point {
     TSG_Point(const TSG_Point& other);     // 0x424300
     ~TSG_Point() {}
     float x, y;
 };
+#endif
+#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
 class TSG_Rect {
 public:
     TSG_Rect(TSG_Point topLeft, HudPoint bottomRight);   // 0x4390a0
     float f[5];
 };
+#endif
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class TSG_String {
 public:
     TSG_String(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
@@ -450,9 +511,12 @@ struct TSG_RectVector {
     UIRect** first;
     UIRect** last;
     UIRect** end;
+#if 0
+    // 2026-12-15 (iteration 222): retired: the rect adds go through the real std::vector<UIRect*>::push_back (0x4bc680).
     void Insert(UIRect** pos, unsigned int n, UIRect* const& value); // 0x4bc680
     void InsertOne(UIRect** pos, UIRect* const& value) { Insert(pos, 1, value); }
     void PushBack(UIRect* const& value) { InsertOne(last, value); }
+#endif
     unsigned int Size() const { return first == 0 ? 0 : last - first; }
     unsigned int SizeCall() const; // 0x414460
     UIRect** Ucopy(UIRect* const* f, UIRect* const* l, UIRect** d); // 0x424320
@@ -502,7 +566,9 @@ struct TSG_RectVector {
         }
     }
 };
+#if 0
 #pragma comment(linker, "/alternatename:?Insert@TSG_RectVector@@QAEXPAPAVUIRect@@IABQAV2@@Z=?insert@?$vector@PAXV?$allocator@PAX@std@@@std@@QAEXPAPAXIABQAX@Z")
+#endif
 #pragma comment(linker, "/alternatename:?SizeCall@TSG_RectVector@@QBEIXZ=?size@?$vector@PAXV?$allocator@PAX@std@@@std@@QBEIXZ")
 #pragma comment(linker, "/alternatename:?Ucopy@TSG_RectVector@@QAEPAPAVUIRect@@PBQAV2@0PAPAV2@@Z=?_Ucopy@?$vector@PAXV?$allocator@PAX@std@@@std@@IAEPAPAXPBQAX0PAPAX@Z")
 #pragma comment(linker, "/alternatename:?Ufill@TSG_RectVector@@QAEXPAPAVUIRect@@IABQAV2@@Z=?_Ufill@?$vector@PAXV?$allocator@PAX@std@@@std@@IAEXPAPAXIABQAX@Z")
@@ -511,12 +577,12 @@ struct TSG_RectVector {
 typedef char TSG_RectVectorLayoutCheck[sizeof(TSG_RectVector) == sizeof(std::vector<UIRect*>) ? 1 : -1];
 #define TSG_ADD(ul, lr) \
     do { \
-        rect = (UIRect*)new TSG_Rect(*(const TSG_Point*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
-        ((TSG_RectVector*)&m_items)->PushBack(rect); \
+        rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
+        m_items.push_back(rect); \
     } while (0)
 #define TSG_ADD_LAST(ul, lr) \
     do { \
-        rect = (UIRect*)new TSG_Rect(*(const TSG_Point*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
+        rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
         ((TSG_RectVector*)&m_items)->PushBackExpanded(rect); \
     } while (0)
 extern ConfigKey DAT_004f94d8[];       // rallymenu.ini key table (16 keys)
@@ -1036,7 +1102,7 @@ int TrackSelectMenu::Run()
     sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
     int picked = 0;
     DAT_0056b0bc->ClearKeys();
-    TextRenderer* text = m_game->text;
+    WrappedGlyphFont* text = m_game->smallText;
     animStartTick = timeGetTime();
     slideDir = 0;
     int lo = mode ? rally[curRally].firstArcade : 0;
@@ -1185,7 +1251,7 @@ int TrackSelectMenu::Run()
                 if (curRally + horiz < availableRallies && curRally + horiz >= 0) {
                     animStartTick = timeGetTime();
                 }
-                FUN_00438c40(&curRally, horiz, 0, availableRallies - 1);
+                AdjustValue(&curRally, horiz, 0, availableRallies - 1);
                 int off = curStage - lo;
                 if (mode) {
                     lo = rally[curRally].firstArcade;
@@ -1206,7 +1272,7 @@ int TrackSelectMenu::Run()
                 break;
             }
             case 1:
-                FUN_00438c40(&curStage, horiz, lo, hi);
+                AdjustValue(&curStage, horiz, lo, hi);
                 break;
             }
         }
@@ -1234,7 +1300,7 @@ int TrackSelectMenu::Run()
                 HudPoint one;
                 if (selected) { col.value = DAT_00508c0c; one.x = 1.0f; one.y = 1.0f; }
                 else { col.value = DAT_00508c04; one.x = 1.0f; one.y = 1.0f; }
-                text->color = col.value;
+                text->color.value = col.value;
                 std::string buf;
                 char number[32];
                 switch (i) {
@@ -1270,7 +1336,7 @@ int TrackSelectMenu::Run()
                 }
                 y = TSE_STEP * sy + y;
             }
-            text->color = DAT_00508c14.value;
+            text->color.value = DAT_00508c14.value;
             // fakematch: scaleX/scaleY are adjacent floats; reading and writing them through a pointer pair gives the
             // original's scaleY-then-scaleX load order and slot layout (member reads in either order do not).
             float* scale = &text->scaleX;
@@ -1286,8 +1352,10 @@ int TrackSelectMenu::Run()
             } else {
                 DrawDescription();
             }
-            ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, 2, 0, 0, 1, -1.0f);
-            ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(4, 1, 0, 1, 1, -1.0f);
+            // 2026-12-15 (iteration 241): was `((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, 2, 0, 0, 1, -1.0f);` (DAT_0056b0c8 is the Game; the view cast is gone).
+            DAT_0056b0c8->DrawMenuFrame(1, 2, 0, 0, 1, -1.0f);
+            // 2026-12-15 (iteration 241): was `((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(4, 1, 0, 1, 1, -1.0f);` (DAT_0056b0c8 is the Game; the view cast is gone).
+            DAT_0056b0c8->DrawMenuFrame(4, 1, 0, 1, 1, -1.0f);
             DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
             DAT_0056b0ac->EndScene();
             DAT_0056b0ac->Present();
@@ -1328,8 +1396,8 @@ void TrackSelectMenu::DrawDetails()
     float x;
     sx = DAT_0056b0ac->GetWidth() * (1.0f / 1024.0f);
     sy = DAT_0056b0ac->GetHeight() * (1.0f / 768.0f);
-    TextRenderer* text = m_game->rankText;
-    ((TF_Text*)text)->SetColor((*(Color*)&DAT_00508c14));
+    WrappedGlyphFont* text = m_game->rankText;
+    text->SetColor(DAT_00508c14.value);
     y = TF_Y0 * sy;
     for (i = 0, r = &rally[curRally]; i < 4; i++) {
         x = TF_X1 * sx;
@@ -1426,16 +1494,16 @@ void TrackSelectMenu::DrawDescription()
 {
     float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
     float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
-    TSG_Font* font = (TSG_Font*)m_game->rankText;
+    WrappedGlyphFont* font = m_game->rankText;
     font->SetColor(DAT_00508c14.value);
     float y = TSG_DESC_Y * sy;
     float x = TSG_DESC_X * sx;
-    font->wrap = 1;
-    font->wrapW = font->lineHeight * sy;
-    font->wrapY = TSG_DESC_W * sx;
+    font->wrapping = 1;
+    font->wrapLineHeight = font->lineHeight * sy;
+    font->wrapWidth = TSG_DESC_W * sx;
     const char* s = rally[curRally].description.c_str();
     font->Print(DAT_0056b0ac, x, y, s, 0, 1.0f, 1.0f);
-    font->wrap = 0;
+    font->wrapping = 0;
 }
 
 /* FUNCTION: RALLYTROPHY 0x4451c0 */

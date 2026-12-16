@@ -51,6 +51,11 @@ public:
     float u2, v2;                      // 0x24
 };
 
+// 2026-12-15 (iteration 236): this Camera was a field view of the camera class (include/view_object.h, included by unk_481390.h):
+// position = SceneNode::position, right / up / forward = Right() / Up() / Forward() (SceneNode::world rows), eyePosition =
+// world.translation(), boxMin / boxMax / radius = boundsA.a / b / d, nearBits / farBits = nearPlane / farPlane (float; the integer
+// compares read their bits), hasLens = hasPrevious, lensPos = previousPosition, lensRot / lensW = previous.m, lensScale = frameTime. Old text:
+#if 0
 // The part of the camera Render reads.
 class Camera {
 public:
@@ -82,6 +87,7 @@ public:
     BYTE unk184[0x1c4 - 0x184];
     float lensScale;                   // 0x1c4: sprite stretch scale
 };
+#endif
 
 // The wheel (state) passed as the 4th argument of Spawn; slip values drive the emission.
 struct ParticleWheel {
@@ -124,6 +130,9 @@ struct ParticleCar {
     int surfaceKind;                   // 0x2a8
 };
 
+// 2026-12-15 (iteration 237): Effect, Wheel, SkidMarks, CarRain and ParallelShadow derive SceneNode; EffectBase (the stand-in for SceneNode,
+// ctor 0x4b2830 / dtor 0x4b29c0) is left only under WindowRain and CityLight and moved to include/effect_base.h. Old text:
+#if 0
 // Engine object base of the effects (vtable slots 0-9; ctor 0x4b2830, dtor
 // 0x4b29c0, defined in another module). Holds no fields of its own here.
 class EffectBase {
@@ -140,8 +149,13 @@ public:
     virtual int vf8();                 // 0x4890c0: return 1
     virtual void Clear();              // slot 9: 0x4790e0 in Effect
 };
+#endif
 
 // Base of the particle effects (vtable 0x4e2124, size 0x12c, ctor 0x478e80, dtor 0x478f00).
+// 2026-12-15 (iteration 237): the base is SceneNode (EffectBase's ctor 0x4b2830 / dtor 0x4b29c0 are SceneNode's): unk8 is SceneNode::id,
+// boxMin / boxMax are boundsA.a / .b (the particles' box), unkb8 / unkc4 are boundsA.c / .d (centre, radius), flags 0xcc is boundsA.flags.
+// Old text:
+#if 0
 class Effect : public EffectBase {
 public:
     Effect();                          // 0x478e80
@@ -158,6 +172,13 @@ public:
     BYTE unkc8[4];                     // 0xc8
     BYTE flags;                        // 0xcc: bit 1 set by the particle emitters
     BYTE unkcd[0x124 - 0xcd];
+#endif
+class Effect : public SceneNode {
+public:
+    Effect();                          // 0x478e80
+    virtual ~Effect();                 // 0x478f00 (scalar deleting dtor 0x478ee0)
+    virtual void Clear();              // 0x4790e0 (slot 9): return the live particles to the pool
+    void InitTables();                 // 0x478f50: fill the shared sin/cos and sprite uv tables once
     void* texture;                     // 0x124
     Particle* particles;               // 0x128: live list
 };

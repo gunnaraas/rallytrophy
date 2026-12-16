@@ -11,6 +11,19 @@
 #include <stdlib.h>
 #include <string.h>
 #include <vector>
+// 2026-12-16 (iteration 248): MenuGame is Game: the game object's members are read through include/unk_4303e0.h (and its prerequisites).
+#include "unk_445e80.h"
+#include "unk_44ea60.h"
+#include "unk_43f9e0.h"
+#include "unk_439170.h"
+#include "unk_43c590.h"
+#include "unk_43a390.h"
+#include "unk_43d770.h"
+#include "unk_44b930.h"
+#include "unk_441370.h"
+#include "unk_45e480.h"
+#include "hud_prims.h"
+#include "unk_4303e0.h"
 
 // ---- layout loader (0x451c10) helpers ----
 // SoundMenu file (0x450ee0-0x45237f, module end 0x452350). Map: analysis/range-450ee0.md section 1.
@@ -18,6 +31,11 @@
 // ---- Group C ----
 // The HUD rectangle constructor (0x4390a0) as this loader calls it: the lower right corner is copied inline from the
 // config vector.
+// 2026-12-15 (iteration 227): C_Point / C_Rect retired: include/hud_prims.h has the shared HudPointOut / HudRectNew pair (same 0x424300 / 0x4390a0 pins).
+#include "hud_prims.h"
+// 2026-12-15 (iteration 227 merge): HudPointOut / HudRectNew were retired the same round; the rects are built with the real Pair / A_Rect (include/hud_pair.h).
+#include "hud_pair.h"
+#if 0
 // A 2D point whose copy constructor is out of line (0x424300) and whose destructor is empty.
 struct C_Point {
     C_Point(const C_Point& other);     // 0x424300
@@ -29,7 +47,10 @@ public:
     C_Rect(C_Point topLeft, HudPoint bottomRight);   // 0x4390a0
     float f[5];
 };
+#endif
 // A std::string (same layout) whose _Grow (0x402980) and _Eos (0x402960) stay out of line, as in the original.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class C_String {
 public:
     C_String(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
@@ -65,8 +86,10 @@ public:
 #pragma comment(linker, "/alternatename:?Tidy@C_String@@QAEX_N@Z=?_Tidy@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEX_N@Z")
 #pragma comment(linker, "/alternatename:?Grow@C_String@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
 #pragma comment(linker, "/alternatename:?Eos@C_String@@QAEXI@Z=?_Eos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")
+#if 0
 #pragma comment(linker, "/alternatename:??0C_Point@@QAE@ABU0@@Z=?Assign@Pair@@QAEPAU1@PBU1@@Z")
 #pragma comment(linker, "/alternatename:??0C_Rect@@QAE@UC_Point@@VHudPoint@@@Z=??0A_Rect@@QAE@VHudPoint@@0@Z")
+#endif
 // VC6 vector layout with each call/inline boundary pinned to the target loader.
 struct C_RectVector {
     std::allocator<UIRect*> alloc;
@@ -134,12 +157,12 @@ struct C_RectVector {
 typedef char C_RectVectorLayoutCheck[sizeof(C_RectVector) == sizeof(std::vector<UIRect*>) ? 1 : -1];
 #define C_ADD(ul, lr) \
     do { \
-        rect = (UIRect*)new C_Rect(*(const C_Point*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
+        rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
         ((C_RectVector*)&m_items)->PushBack(rect); \
     } while (0)
 #define C_ADD_LAST(ul, lr) \
     do { \
-        rect = (UIRect*)new C_Rect(*(const C_Point*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
+        rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
         ((C_RectVector*)&m_items)->PushBackExpanded(rect); \
     } while (0)
 extern ConfigKey DAT_004fa330[];   // soundmenu.ini key table (34 keys)
@@ -225,7 +248,7 @@ int SoundMenu::Frame()
     float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
     float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
     DAT_0056b0bc->ClearKeys();
-    TextRenderer* text = m_game->text;
+    WrappedGlyphFont* text = m_game->smallText;
     int first = 1;
     int wait = 0;
     while (PumpMessages(wait) && !done && !clicked) {
@@ -349,7 +372,7 @@ int SoundMenu::Frame()
                 HudPoint one;
                 if (selected) { col.value = DAT_00508c0c; one.x = 1.0f; one.y = 1.0f; }
                 else { col.value = DAT_00508c04; one.x = 1.0f; one.y = 1.0f; }
-                text->color = col.value;
+                text->color.value = col.value;
                 text->Print(DAT_0056b0ac, items[i].x, items[i].y, items[i].text.c_str(), 0, one.x, one.y);
                 HudPoint pos;
                 pos.x = DAT_004e1a68 * DAT_0056aea8;
@@ -375,7 +398,7 @@ int SoundMenu::Frame()
                     break;
                 }
             }
-            ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, 6, 0, 1, 1, -1.0f);
+            DAT_0056b0c8->DrawMenuFrame(1, 6, 0, 1, 1, -1.0f);
             DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
             DAT_0056b0ac->EndScene();
             DAT_0056b0ac->Present();

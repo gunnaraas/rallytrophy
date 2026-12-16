@@ -17,6 +17,7 @@
 // the body code (src/unk_41b9e0.cpp) defines CARBODY_FULL_LAYOUT first, as the Stage TUs do with STAGE_FULL_LAYOUT.
 // A car's rigid body: one definition, include/unk_41b9e0.h (2026-12-14, iteration 178; was a partial view hidden by CARBODY_FULL_LAYOUT; the two lines above describe that earlier state).
 #include "unk_41b9e0.h"
+#include "vec3.h" // 2026-12-15 (iteration 231): before Obstacle / AIDriver, whose unk0 / unkd4 are Vec3 members (the include further down is the same guarded file)
 int FUN_004ad1d0(float* a0, float* b0, float* a1, float* b1, float* a2, float* b2); // boxes overlap
 
 class Stage;
@@ -42,7 +43,8 @@ public:
 // One tracked obstacle (another car) of the AI driver, 0xbc bytes (ctor 0x49b960, dtor 0x49b9b0;
 // both compiler generated: the unwind tables list Vec3Slot members at 0x00, 0x28, 0x34, 0x40, 0x4c). See analysis/range-49b630.md section 2.
 struct Obstacle {
-    Vec3Slot unk0;                     // 0x00
+    // 2026-12-15 (iteration 231): unk0 is a Vec3 (position of the other car); was `Vec3Slot unk0;`
+    Vec3 unk0;                         // 0x00
     BYTE unkc[0x14 - 0x0c];
     int valid;                         // 0x14: 1 = tracked this tick (FUN_0049ffa0)
     BYTE unk18[0x1c - 0x18];
@@ -90,7 +92,7 @@ public:
     void FUN_004a0420();
     float FUN_004a0e60(Obstacle* ob, Vec3* unused);
     float FUN_004a1050(Obstacle* ob, Vec3* dir, int side);
-    void BuildObstacleCorners(Obstacle* ob, struct AiBody* src);
+    void BuildObstacleCorners(Obstacle* ob, class CarBody* src);
     int unk0;
     std::vector<Player*> listeners;    // 0x04
     Player* player;                    // 0x14
@@ -119,7 +121,9 @@ public:
     float unkb4, unkb8;                // 0xb4
     int unkbc, unkc0;                  // 0xbc
     int unkc4;                         // 0xc4
-    Vec3Slot unkc8, unkd4;             // 0xc8, 0xd4
+    // 2026-12-15 (iteration 231): unkd4 is a Vec3 (lateral axis); was `Vec3Slot unkc8, unkd4;`
+    Vec3Slot unkc8;                    // 0xc8
+    Vec3 unkd4;                        // 0xd4
     Vec3Slot forward;                  // 0xe0: normalised heading of the car (y = 0)
     int unkec;                         // 0xec
     int unkf0;                         // 0xf0
@@ -348,6 +352,9 @@ struct CarSub {                        // object at Car+0x14fc
     class AiPath* aiPath;              // 0x1368
 };
 
+// 2026-12-15 (iteration 223): Vec3 is in include/vec3.h (one class with ScenePoint, which is a typedef of it). Old text:
+#include "vec3.h"
+#if 0
 // A 3D vector with an (empty) destructor, which gives its users an EH frame.
 class Vec3 {
 public:
@@ -381,11 +388,18 @@ public:
     }
     float x, y, z;
 };
+#endif
 
 class AiNode;
 class AiSegment;
 
+// 2026-12-15 (iteration 243): fakematch: unused (the AI driver reads the real CarBody: position, vel at 0x1cc, local.m, boundsA.a / .b at
+// 0xa0 / 0xac; BuildObstacleCorners takes a CarBody*). Kept only for the declaration count: without it (-21/-22 symbols) LoadConfig
+// 0x411600 and FUN_004a2440 flip (analysis/NOTES.md iteration 243); retire it in a round that plans that residue.
 // A car body (Car+0x24) as the AI driver's opponent scan reads it.
+// 2026-12-15 (iteration 245): AiBody retired (the AI reads the real CarBody), together with the LoadTask (TextureCacheState) and SessionObject
+// (VidImage) views below. Old text:
+#if 0
 struct AiBody {
     BYTE unk0[0x14];
     Vec3 position;                     // 0x14
@@ -397,18 +411,26 @@ struct AiBody {
     float vx, vy, vz;                  // 0x1cc
     Vec3& Forward() { return *(Vec3*)&matrix[8]; }
 };
+#endif
 
+// 2026-12-15 (iteration 218): CarBodyV was the CarBody seen with its position (0x14, SceneNode::position) as a Vec3; users read car->body->position. Old text:
+#if 0
 // The same body seen with its position as a Vec3.
 struct CarBodyV {
     BYTE unk0[0x14];
     Vec3 position;                     // 0x14
 };
+#endif
 
+// 2026-12-15 (iteration 236): ViewPoint is the Camera (include/view_object.h; SceneNode::position at 0x14): DrawSetup / DrawSetupExcept
+// take the race's ViewManager and the mirror's camera. Old text:
+#if 0
 // An object with a position at 0x14 (the camera/viewpoint passed to the car setup).
 struct ViewPoint {
     BYTE unk0[0x14];
     Vec3 position;                     // 0x14
 };
+#endif
 
 // The stage being raced (another module).
 struct StartPosition {                 // 12 bytes
@@ -441,10 +463,22 @@ public:
     void UpdateAmbient(int dt);         // 0x4160c0: advance the stage by dt ms
     void PlayAll();               // 0x416010: begin the race loop
     void StopAll();               // 0x416050: end the race loop
+#if 0 // 2026-12-15 (iteration 236): the view is the Camera
     void CollectVisible(class ViewManager* view, class DrawContext* context); // 0x411170
+#endif
+    void CollectVisible(class Camera* view, class DrawContext* context); // 0x411170
+#if 0 // 2026-12-15 (iteration 236): the view is the Camera
     void RenderSky(class RaceDeviceSlots* device, class ViewManager* view); // 0x411350
+#endif
+    void RenderSky(class RaceDeviceSlots* device, class Camera* view); // 0x411350
+#if 0 // 2026-12-15 (iteration 236): the view is the Camera
     void UpdateWeather(class RaceDeviceSlots* device, class ViewManager* view, class DrawContext* context, float dt); // 0x411460
+#endif
+    void UpdateWeather(class RaceDeviceSlots* device, class Camera* view, class DrawContext* context, float dt); // 0x411460
+#if 0 // 2026-12-15 (iteration 236): the view is the Camera
     void UpdateSky(class RaceDeviceSlots* device, class ViewManager* view, class DrawContext* context, float dt); // 0x411490
+#endif
+    void UpdateSky(class RaceDeviceSlots* device, class Camera* view, class DrawContext* context, float dt); // 0x411490
     int trackNumber;                   // 0x00
     int stageCount;                    // 0x04
     BYTE unk08[0x1a4 - 0x08];
@@ -470,30 +504,8 @@ public:
 };
 #endif
 
-// An ARGB colour with an (empty) destructor; its unwind entry calls the
-// folded empty function at 0x402c90.
-class Color {
-public:
-    Color() {}
-    Color(DWORD argb) { value = argb; }
-    ~Color() {}
-    union {
-        DWORD value;
-        struct {
-            BYTE b, g, r, a;
-        };
-    };
-};
-
-// An ARGB colour passed by value without a destructor (no EH state at the
-// call, unlike Color).
-class ColorArg {
-public:
-    ColorArg(DWORD argb) { value = argb; }
-    ColorArg(const ColorArg& o) { value = o.value; }
-    ~ColorArg() {}
-    DWORD value;
-};
+// 2026-12-15 (iteration 238): Color and ColorArg are in include/color.h (included here, where they were).
+#include "color.h"
 
 // A 2D point with empty out-of-line constructor/destructor (arrays of it
 // go through the EH vector constructor iterator; ctor folds to 0x490ad0,
@@ -535,7 +547,10 @@ inline void SetQuad(Vec2* v, float left, float top, float right, float bottom)
     v[2].y = v[3].y = bottom;
 }
 
+#if 0 // 2026-12-15 (iteration 245): SessionObject is VidImage (include/unk_4aaca0.h)
 class SessionObject;
+#endif
+class VidImage;
 // The renderer's vtable slots this module uses (module-local view).
 #define SLOTS(n) virtual void slot##n();
 // The by-value colour argument (r, g, b, a) of the renderer's Clear slot 0x58 (ShadowColor in unk_46fdf0.h): a
@@ -573,7 +588,10 @@ public:
     SLOTS(15)
     SLOTS(16)
     SLOTS(17)
+#if 0 // 2026-12-15 (iteration 245): SessionObject is VidImage
     virtual SessionObject* GrabFrame(); // 0x48: the back buffer as an image (0 if unavailable)
+#endif
+    virtual VidImage* GrabFrame(); // 0x48: the back buffer as an image (0 if unavailable)
     virtual void ReleaseFrame(); // 0x4c
     SLOTS(20)
     SLOTS(21)
@@ -631,92 +649,13 @@ inline void SetRect(Vec2* v, float x, float y, float w, float h)
     SetQuad(v, x, y, x + w, y + h);
 }
 
-#include "texture.h"
+// 2026-12-15 (iteration 238): Sprite (+ SpriteColor / SpriteBase / SpriteFlag, after texture.h) is in include/sprite.h (included here,
+// where it was).
+#include "sprite.h"
 
-// A 2D sprite/material (0xd4 bytes; ctors 0x4a8580/0x4a85e0, dtor 0x4a86d0).
-#ifdef SPRITE_EH_LAYOUT
-// Four floats (colour or rectangle); indexable, copied as a 16-byte struct.
-struct SpriteColor {
-#ifdef SPRITE_EH_LAYOUT
-    SpriteColor() {}                   // empty ctor/dtor: each member is an EH unwind state of Sprite's ctor
-    ~SpriteColor() {}
-#endif
-    operator float*() { return v; }
-    operator const float*() const { return v; }
-    operator volatile float*() volatile { return v; }
-    float v[4];
-};
-
-// Empty base with an (empty) destructor: gives Sprite's constructor its sixth EH unwind state without changing the layout.
-// Only the translation unit that defines the Sprite constructor/destructor (define SPRITE_EH_LAYOUT) sees the
-// unwind states; elsewhere the extra destructors would change the callers' code.
-struct SpriteBase {
-    ~SpriteBase() {}
-};
-
-#endif
-
-#ifdef SPRITE_EH_LAYOUT
-class Sprite : public SpriteBase {
-#else
-class Sprite {
-#endif
-public:
-    Sprite();                          // 0x4a8580
-    Sprite(const char* name);          // 0x4a85e0
-    ~Sprite();                         // 0x4a86d0
-#ifdef SPRITE_EH_LAYOUT
-    void InitDefaults();               // 0x4a8710
-    void Assign(const Sprite* other);  // 0x4a87f0
-#endif
-    Texture* texture;                  // 0x00
-    int unk04;                         // 0x04
-    int unk08;                         // 0x08
-    int unk0c;                         // 0x0c
-    int unk10;                         // 0x10
-    int unk14;                         // 0x14
-    int unk18;                         // 0x18
-    int unk1c;                         // 0x1c
-    int unk20;
-    int unk24;                         // 0x24
-    int unk28;                         // 0x28
-    int unk2c;
-    int unk30;                         // 0x30
-    int unk34;                         // 0x34
-    int unk38;                         // 0x38
-    int unk3c;                         // 0x3c
-#ifdef SPRITE_EH_LAYOUT
-    SpriteColor unk40;                 // 0x40
-    SpriteColor unk50;                 // 0x50
-    SpriteColor unk60;                 // 0x60
-    SpriteColor unk70;                 // 0x70
-#else
-    float unk40[4];                    // 0x40
-    float unk50[4];                    // 0x50
-    float unk60[4];                    // 0x60
-    float unk70[4];                    // 0x70
-#endif
-    int unk80;                         // 0x80
-    int unk84;                         // 0x84
-#ifdef SPRITE_EH_LAYOUT
-    SpriteColor unk88;                 // 0x88
-#else
-    float unk88[4];                    // 0x88
-#endif
-    int unk98;                         // 0x98
-    int unk9c;                         // 0x9c
-    int unka0;                         // 0xa0
-    std::string name;                  // 0xa4
-    int unkb4;                         // 0xb4
-    int unkb8;                         // 0xb8
-    int unkbc;                         // 0xbc
-    int unkc0;                         // 0xc0
-    int unkc4;                         // 0xc4
-    int unkc8;                         // 0xc8
-    int unkcc;                         // 0xcc
-    int unkd0;                         // 0xd0
-};
-
+// 2026-12-15 (iteration 235): TextRenderer is WrappedGlyphFont (include/glyph_font.h; GetWidth 0x4aa430, Print 0x4a97a0, colour at
+// 0x120, Game::CreateTextRenderers creates the fonts); the TextRenderer* declarations of this header are WrappedGlyphFont*. Old text:
+#if 0
 // The game's text renderer (another module).
 class TextRenderer {
 public:
@@ -741,6 +680,8 @@ public:
     BYTE unk30[0x120 - 0x30];
     DWORD color;                       // 0x120
 };
+#endif
+#include "glyph_font.h"
 
 // The global object at DAT_0056b0c8 (another module); only its text renderer.
 // A sound channel of the game object (0x150 bytes each).
@@ -790,11 +731,19 @@ public:
     BYTE dirty;                        // 0x133440
     BYTE pad133441[3];                 // operator new size is 0x133444 (Game ctor 0x4306bf)
 };
-class StageTable;
 class SlotMenu;                        // include/unk_44ea60.h
 class SaveGame;                        // include/unk_44d260.h
 class ReplayFiles;                     // include/unk_404100.h
 // 2026-12-15 (iteration 206): was `class ReplayStore;                     // include/unk_44b930.h` (one replay store class now).
+// 2026-12-15 (iteration 241): GameView was a view of Game (include/unk_4303e0.h, the one definition; same layout, the global
+// DAT_0056b0c8 is the Game): its methods are Game's (GetMenuItems 0x432a00, SwitchMusic 0x432b30, StopMusic 0x432b00 = FUN_00432b00,
+// Update 0x432c00 = FUN_00432c00, UnlockCarsForRank / UnlockCarsForRankEach 0x452380 / 0x452470, ShowCountryVideo 0x4526e0, ConfirmDialog,
+// SaveHighscores, FUN_004360c0), GetSlotMenu() is Game::slots, GetStageTable() is Game::trackSelect (StageTable's FUN_00443620 /
+// FUN_00443580 are TrackSelectMenu::GetStageCount / GetRallyCount), the sounds are SoundSource, textures1 / textures2 / models the caches.
+// A TU that reads members includes unk_4303e0.h; this header only declares the class. Old text (with the `class StageTable;` line
+// that stood before `class SlotMenu;` above):
+#if 0
+class StageTable;
 class GameView {
 public:
     void* GetMenuItems();              // returns the field at 0x1390d4
@@ -826,11 +775,12 @@ public:
     RecordTable* remoteRecords;        // 0x139074 (when DAT_00501471)
     BYTE unk139078[0x1390b8 - 0x139078];
     void FUN_004360c0(float x, float y, float w, float h, int id); // 0x4360c0: draws a car icon
-    TextRenderer* bigText;             // 0x1390b8
-    TextRenderer* rankText;            // 0x1390bc: ranking / name text
-    BYTE unk1390c0[4];
-    TextRenderer* smallText;           // 0x1390c4
-    TextRenderer* text;                // 0x1390c8
+    WrappedGlyphFont* bigText;         // 0x1390b8
+    WrappedGlyphFont* rankText;        // 0x1390bc: ranking / name text
+    // 2026-12-15 (iteration 235): was `BYTE unk1390c0[4];` (the mpfont20 font, Game::text1390c0; GameView::ShowCountryVideo draws with it).
+    WrappedGlyphFont* text1390c0;      // 0x1390c0
+    WrappedGlyphFont* smallText;       // 0x1390c4
+    WrappedGlyphFont* text;            // 0x1390c8
     BYTE unk1390cc[0x1390d4 - 0x1390cc];
     Sprite* menuItems;                 // 0x1390d4: data/menu/MenuItems.tga (GetMenuItems)
     Sprite* sprite1390d8;              // 0x1390d8: "MouseCursor"
@@ -866,6 +816,9 @@ public:
     int FUN_00443620(int rally);       // reference time of a rally stage
     int FUN_00443580();
 };
+#endif
+class Game;                            // include/unk_4303e0.h
+extern Game* DAT_0056b0c8;
 extern class NetRace* DAT_00501450;    // the network race mode
 
 // One network sample of a remote car (0x5c bytes; the first dword is its
@@ -1076,14 +1029,20 @@ struct RaceEntry {
     char time[12];                     // +0x08: "MM:SS:hh" or "+M:SS:hh"
 };
 
+// 2026-12-15 (iteration 236): RaceCamera is the ViewManager (RaceSession::Run / RunAttract store `new ViewManager` here; target at
+// 0x1cc). Old text:
+#if 0
 struct RaceCamera {
     BYTE unk0[0x1cc];
     class Car* target;                 // 0x1cc
 };
+#endif
 
 // The VC6 std::string layout (allocator byte, pointer, length, reserve) whose
 // _Tidy (0x402700) the race-mode base constructor and destructor call out of
 // line; with a real std::string member VC6 expands _Tidy inline there.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class TextString {
 public:
     TextString(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); }
@@ -1141,11 +1100,17 @@ public:
     virtual void Draw();               // slot 15
     virtual void Slot16();
     virtual void DrawOverlay();        // slot 17
+#if 0 // 2026-12-15 (iteration 236): the view is the Camera
     virtual void DrawSetup(int a, struct ViewPoint* view); // slot 18
+#endif
+    virtual void DrawSetup(int a, class Camera* view); // slot 18
     virtual void DrawCars(int a, int b, int c); // slot 19
     virtual void DrawShadows(int a, int b);    // slot 20
     virtual void DrawLights(int a, int b);     // slot 21
+#if 0 // 2026-12-15 (iteration 236): the view is the Camera
     virtual void DrawSetupExcept(int a, struct ViewPoint* view, Car* skip); // slot 22
+#endif
+    virtual void DrawSetupExcept(int a, class Camera* view, Car* skip); // slot 22
     virtual void DrawShadowsExcept(int a, int b, Car* skip); // slot 23
     virtual void DrawLightsExcept(int a, int b, Car* skip); // slot 24
     virtual int IsJoined();            // slot 25
@@ -1160,7 +1125,10 @@ public:
     int unk28;                         // 0x28
     int unk2c;                         // 0x2c
     Stage* m_stage;                    // 0x30
+#if 0 // 2026-12-15 (iteration 236): the ViewManager
     struct RaceCamera* m_camera;       // 0x34
+#endif
+    class ViewManager* m_camera;       // 0x34
     int unk38;                         // 0x38
     int m_time;                        // 0x3c
     volatile int running;              // 0x40: started: set once tick counter reaches 10 and unk44 is set; ends the intro
@@ -1172,7 +1140,8 @@ public:
     int unk54;                         // 0x54
     Sprite* m_bars;                    // 0x58: onscreenbars.tga
     Sprite* m_barsLeft;                // 0x5c: onscreenbarleft.tga
-    class OverlayImage* m_image;       // 0x60: ImageInGame.tga
+    // 2026-12-16 (iteration 246): was `class OverlayImage* m_image;` (OverlayImage is LoadingScreen)
+    class LoadingScreen* m_image;      // 0x60: ImageInGame.tga
     char m_playerName[0x1e];           // 0x64: results block (FUN_004866b0)
     char m_recordName[0x1e];           // 0x82: name on the record
     const char* m_carText;             // 0xa0: GetString(0x138 + player class)
@@ -1228,7 +1197,8 @@ public:
     int RallySummary(int unused);      // result screen 1 (rally summary)
     int DrawStageResults(int recompute);   // stage results, sorted by stage time
     int DrawTotalResults(int sort);    // totals, sorted by total time
-    void DrawNameTags(struct ViewPoint* view);
+    // 2026-12-15 (iteration 235): was `void DrawNameTags(struct ViewPoint* view);`: the view goes to WrappedGlyphFont::DrawNameTag 0x4a9b00 as its Camera.
+    void DrawNameTags(class Camera* camera);
     int PointsScreen(int award);       // 0x48b080
     int ReplayBar(int reset);       // 0x48b620
     int AwardsScreen(int unused, BYTE flags); // 0x48c7e0
@@ -1253,6 +1223,8 @@ public:
     void StartSounds();
     void StopSounds();
     void UpdateSounds(int a);
+    // 2026-12-15 (iteration 240): 0x48e800 sits between RaceMode methods and is called with the RaceMode in ecx (ret 8; it never reads this).
+    int GetTyreDynamicsId(int rally, int stage); // 0x48e800
     int GetStageValue();               // 0x48e820
     int PauseMenu(int reset, int noRestart); // 0x48cf80
     int NameMenu(int reset);           // 0x48bd10
@@ -1273,6 +1245,9 @@ public:
     void SetPosition(Vec2* position);  // 0x4b6d00
 };
 
+// 2026-12-16 (iteration 246): OverlayImage is LoadingScreen (rallytrophy.h / include/loading_screen.h: same ctor 0x4a8ae0, dtor 0x4a8bb0, SetBlend 0x4a9280 = SetGrid,
+// Draw 0x4a92c0, 0x48 bytes); its users (Game, the repair screen, the country video, the race mode) call LoadingScreen. Old text:
+#if 0
 // The 0x48-byte in-game overlay image of the race-mode base.
 class OverlayImage {
 public:
@@ -1282,8 +1257,12 @@ public:
     void Draw(class RenderDevice* device, int unused); // 0x4a92c0
     BYTE unk0[0x48];
 };
+#endif
 
+// 2026-12-15 (iteration 240): GetTyreDynamicsId 0x48e800 is RaceMode::GetTyreDynamicsId (above). Old text:
+#if 0
 int __stdcall GetTyreDynamicsId(int a, int b);
+#endif
 int FormatHudText(const char* format, ...);
 void __stdcall DrawSplitDelta(int delta);      // 0x4884e0
 void FormatSplitTime(int time, char* text);   // 0x4885a0
@@ -1566,7 +1545,15 @@ extern int DAT_0056b0d0;               // accumulated race-loop time (ms)
 extern int DAT_004e2424[];             // lag limit (ms) per DAT_00501324 setting
 void ServiceCallback(int, int status, const char*, void* instance); // 0x483980 (gcd_authenticate_user callback; instance is the Player)
 
+// 2026-12-15 (iteration 236): MirrorView is the Camera (include/view_object.h: ViewObject, ctor 0x4b77b0, the SceneNode-derived
+// camera node). Its fields are the camera's: pos = SceneNode::position, unk20..unk40 = SceneNode::local (the rows the camera step
+// writes), m0..m3 = SceneNode::world (the view matrix), name = SceneNode::name (CameraName's Assign / Grow / Eos moved to SceneName),
+// zoneValue = autoFov, resetSmoothing = hasPrevious, savedPos = previousPosition, prevMatrix = previous, stepArg = frameTime. Its
+// slots 1-6 are SceneNode's. Old text:
+#if 0
 // A std::string (VC6 layout) of the camera whose _Grow and _Eos the original calls out of line.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class CameraName {
 public:
     void Assign(const char* text);     // inline: _Grow(n, true), copy, _Eos(n)
@@ -1620,7 +1607,11 @@ public:
     int stepArg;                       // 0x1c4: argument of the camera step 0x456b10
     BYTE unk1c8[0x1cc - 0x1c8];
 };
+#endif
+#include "view_object.h"
 
+// 2026-12-15 (iteration 233): ViewTrace is TriCollector (include/unk_418570.h): ViewManager::buffer is the camera's sweep query. Old text:
+#if 0
 // A 0x34-byte buffer (as CarTrace of include/unk_45e480.h): a vector with the capacity limit 0x11 stored at +0x30.
 struct ViewTrace {
     ViewTrace() { limit = 0x11; }
@@ -1628,11 +1619,16 @@ struct ViewTrace {
     BYTE unk10[0x30 - 0x10];
     int limit;                         // 0x30
 };
+#endif
+#include "unk_418570.h"
 
 // The 0x254-byte camera of the race session, the chase/replay camera of a Car (ctor 0x456490, vtable 0x4e1b74).
 // Map: analysis/range-4563e0.md section 1.3. The camera presets (CameraPreset, include/unk_4563e0.h) live in a static
 // table. Fields 0x1cc..0x253 are named here; the vector at 0x220 is an inlined std::vector<int>::reserve(0x400) buffer.
+#if 0 // 2026-12-15 (iteration 236): the Camera
 class ViewManager : public MirrorView {
+#endif
+class ViewManager : public Camera {
 public:
     ViewManager();                     // 0x456490
     virtual ~ViewManager();            // 0x456620 (slot 0: scalar deleting destructor 0x456600)
@@ -1640,7 +1636,9 @@ public:
     void SetTarget(Car* car, Stage* stage); // 0x456660: SetTarget
     void PlaceCamera();               // 0x4566e0: PlaceCamera
     void FUN_00458150(void* viewport); // 0x458150: thiscall that ignores this; sets the fixed camera preset
+#if 0 // 2026-12-15 (iteration 236): Camera::UpdateBasis
     void FUN_004b78f0();               // 0x4b78f0 (called through the view's base class)
+#endif
     // The other M1 members (src/unk_4563e0.cpp)
     void UpdateFollowCamera(float dt);       // 0x456820: cheap per-frame follow (Car::Update)
     void UpdateZone();               // 0x4569e0: zone scan
@@ -1650,19 +1648,36 @@ public:
     Stage* stage;                      // 0x1d0
     int view;                          // 0x1d4: camera preset 0..8 (6 = mounted, 7 = fallback, 8 = automatic)
     int zoneCount;                     // 0x1d8: frames the zone has been confirmed
+#if 0 // 2026-12-15 (iteration 236): renamed: `local` would hide SceneNode::local of the Camera base
     BYTE local;                        // 0x1dc: the followed player is local
+#endif
+    BYTE localPlayer;                  // 0x1dc: the followed player is local
     BYTE unk1dd[3];
     int reset;                         // 0x1e0: restart the smoothing (ctor 1)
     int autoZone;                      // 0x1e4: automatic zone-driven camera selection
+    // 2026-12-15 (iteration 234): the camera zones are ZoneInfo (include/unk_414750.h; Stage::FindCameraZone 0x414870 returns them). Old lines:
+#if 0
     void* zone;                        // 0x1e8: current camera zone (Stage::0x414870)
     void* prevZone;                    // 0x1ec: candidate zone
+#endif
+#if 0 // 2026-12-15 (iteration 236): ZoneInfo is the Camera
+    struct ZoneInfo* zone;             // 0x1e8: current camera zone (Stage::FindCameraZone 0x414870)
+#endif
+    Camera* zone;                      // 0x1e8: current camera zone (Stage::FindCameraZone 0x414870)
+#if 0 // 2026-12-15 (iteration 236): ZoneInfo is the Camera
+    struct ZoneInfo* prevZone;         // 0x1ec: candidate zone
+#endif
+    Camera* prevZone;                  // 0x1ec: candidate zone
     // Note (G2, FUN_00456b10): the camera step uses +0x1f0 as the look-at target and +0x1fc as the camera position, the
     // reverse of the names below; the names are kept because the other functions only copy the pair around.
     Vec3 eye;                          // 0x1f0: eye output (empty destructors: EH states 1-4 of the constructor)
     Vec3 look;                         // 0x1fc: look-at output
     Vec3 smoothEye;                    // 0x208: eye relative to the car, smoothed
     Vec3 smoothLook;                   // 0x214
+#if 0 // 2026-12-15 (iteration 233): TriCollector
     ViewTrace buffer;                  // 0x220: reserve(0x400) by the ctor; the limit 0x11 is at 0x250
+#endif
+    TriCollector buffer;               // 0x220: reserve(0x400) by the ctor; the limit 0x11 is at 0x250
 };
 
 // The growable array of rallytrophy.h (Array<T>), for module files that do not
@@ -1695,10 +1710,19 @@ class DrawContext {
 public:
     DrawContext();                     // 0x4b7a40
     virtual ~DrawContext();            // slot 0 (scalar deleting destructor)
-    virtual void Slot1(ViewManager* view);
+    virtual void Slot1(Camera* view);   // 2026-12-15 (iteration 236): was ViewManager* (the camera)
+#if 0 // 2026-12-15 (iteration 236): the view is the Camera
     void FUN_004b7c80(class RaceDeviceSlots* device, ViewManager* view); // 0x4b7c80
+#endif
+    void FUN_004b7c80(class RaceDeviceSlots* device, Camera* view); // 0x4b7c80
+#if 0 // 2026-12-15 (iteration 236): the view is the Camera
     void FUN_004b8160(class RaceDeviceSlots* device, ViewManager* view); // 0x4b8160
+#endif
+    void FUN_004b8160(class RaceDeviceSlots* device, Camera* view); // 0x4b8160
+#if 0 // 2026-12-15 (iteration 236): the view is the Camera
     void FUN_004b82f0(class RaceDeviceSlots* device, ViewManager* view); // 0x4b82f0
+#endif
+    void FUN_004b82f0(class RaceDeviceSlots* device, Camera* view); // 0x4b82f0
     void ClearViews()
     {
         views.m_end = views.m_data;
@@ -1707,6 +1731,7 @@ public:
     BYTE unk04[0x124 - 4];
     ViewArray views;                   // 0x124
     BYTE unk138[0x174 - 0x138];
+#if 0 // 2026-12-16 (iteration 247): the fog range / density and the light colour are floats (Stage::scene fog, ambientColor; include/unk_40c830.h)
     int unk174;                        // 0x174 .. 0x180: stage +0x1a8..+0x1b4
     int unk178;
     int unk17c;
@@ -1715,6 +1740,15 @@ public:
     int unk188;                        // 0x188 .. 0x190: stage +0x1c4..+0x1cc
     int unk18c;
     int unk190;
+#endif
+    int unk174;                        // 0x174 .. 0x180: stage +0x1a8..+0x1b4
+    float unk178;                      // 0x178: fog near (Stage::scene.fog)
+    float unk17c;                      // 0x17c: fog far
+    float unk180;                      // 0x180: fog density
+    int unk184;                        // 0x184: stage +0x1a4 when DAT_00501434
+    float unk188;                      // 0x188 .. 0x190: stage +0x1c4..+0x1cc (Stage::scene.ambientColor)
+    float unk18c;
+    float unk190;
 };
 extern DrawContext* DAT_00581de4;
 
@@ -1722,6 +1756,9 @@ extern DrawContext* DAT_00581de4;
 #include "unk_458700.h"
 
 
+// 2026-12-15 (iteration 238): LoadingLabel is LoadScreen (include/load_screen.h, the loading-screen TU's class): SetValue 0x4033f0 is
+// Init(level), SetProgress 0x403890 is Draw(t), x / y / size are offset / scale / mode (0x28 / 0x2c / 0x30). Old text:
+#if 0
 // A progress label shown while the stage loads (0x34 bytes, ctor 0x403270).
 class LoadingLabel {
 public:
@@ -1731,12 +1768,17 @@ public:
     void SetValue(int value);          // 0x4033f0
     void SetProgress(float progress);  // 0x403890
     BYTE unk0[0x24];
-    TextRenderer* font;                // 0x24
+    WrappedGlyphFont* font;            // 0x24
     float x;                           // 0x28
     float y;                           // 0x2c
     int size;                          // 0x30
 };
+#endif
+#include "load_screen.h"
 
+// 2026-12-15 (iteration 245): LoadTask is TextureCacheState (include/texture_cache.h: Count 0x4af1b0, Step 0x4af1c0; Stage::texCache, Game::textures1 /
+// textures2) and SessionObject is VidImage (include/unk_4aaca0.h: ctor 0x4aae80, dtor 0x4aafa0, Save 0x4ac730). Old text:
+#if 0
 // A resource group the loading screen steps through (embedded in the stage at
 // +0xd4 and in the game object at +0x1393e4 / +0x139404).
 class LoadTask {
@@ -1753,6 +1795,7 @@ public:
     int Save(const char* file);        // 0x4ac730: nonzero on success
     BYTE unk0[0x20];
 };
+#endif
 
 
 // The in-race game-loop object embedded in Game at +0x139080 (0x491fb0-0x4952af).
@@ -1787,7 +1830,10 @@ public:
     BYTE m_unk20;                      // 0x20
     BYTE m_pad21[3];
     int m_fps;                         // 0x24: VideoOutFps (data/settings/video.ini)
+#if 0 // 2026-12-15 (iteration 245): SessionObject is VidImage
     SessionObject* m_unk28;            // 0x28
+#endif
+    VidImage* m_unk28;                 // 0x28
     BYTE m_unk2c;                      // 0x2c
     BYTE m_pad2d[3];
     int m_unk30;                       // 0x30

@@ -13,21 +13,38 @@
 #include <stdlib.h>
 #include <string.h>
 #include <vector>
+// 2026-12-16 (iteration 248): MenuGame is Game: the game object's members are read through include/unk_4303e0.h (and its prerequisites).
+#include "unk_445e80.h"
+#include "unk_44ea60.h"
+#include "unk_43f9e0.h"
+#include "unk_439170.h"
+#include "unk_43c590.h"
+#include "unk_43a390.h"
+#include "unk_43d770.h"
+#include "unk_441370.h"
+#include "unk_45e480.h"
+#include "hud_prims.h"
+#include "unk_4303e0.h"
 
 // ---- Group FA-1 ----
 // A 2D point whose copy constructor is out of line (0x424300).
+#include "hud_pair.h"
+#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
 struct FA1_Point {
     FA1_Point() {}
     FA1_Point(const FA1_Point& other); // 0x424300
     ~FA1_Point() {}
     float x, y;
 };
+#endif
 // The HUD rectangle as BuildRects calls it: constructor 0x4390a0 out of line.
+#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
 class FA1_Rect {
 public:
     FA1_Rect(FA1_Point topLeft, HudPoint bottomRight); // 0x4390a0
     float f[5];
 };
+#endif
 
 // Layout constants of the 1024x768 design space (kept as named constants: the original does not fold them).
 static const float FA1_LEFT = 54.0f;     // title and back text x
@@ -67,6 +84,8 @@ typedef char AssertReplayMenuGameStore[offsetof(MenuGame, replayStore) == 0x2dd0
 // expanded to different depths (the inline budget runs out part way through the function), so each site is pinned:
 // out-of-line assign/append (0x404ba0/0x403ba0) and the expansions that end in _Eos (0x402960) or set the terminator
 // inline.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct FA3_Str {
     int alloc;
     char* ptr;
@@ -318,27 +337,27 @@ void ReplayMenu::BuildRects()
 {
     float top;
     UIRect* rect;
-    FA1_Point a;
+    Pair a;
     HudPoint b;
     top = FA1_TOP - 20.0f;
     b.x = 420.0f + FA1_LEFT;
     a.x = FA1_LEFT;
     a.y = top;
     b.y = FA1_PITCH + top;
-    rect = (UIRect*)new FA1_Rect(a, b);
+    rect = (UIRect*)new A_Rect(a, b);
     m_items.push_back(rect);
     b.x = FA1_LEFT + 200.0f;
     a.x = FA1_LEFT;
     a.y = FA1_BACKY - 10.0f;
     b.y = FA1_BACKY + FA1_PITCH;
-    rect = (UIRect*)new FA1_Rect(a, b);
+    rect = (UIRect*)new A_Rect(a, b);
     m_items.push_back(rect);
     for (int i = 0; i < 8; i++) {
         b.x = 430.0f + FA1_COLX;
         a.x = FA1_COLX;
         a.y = i * FA1_PITCH + top;
         b.y = (i + 1) * FA1_PITCH + top;
-        rect = (UIRect*)new FA1_Rect(a, b);
+        rect = (UIRect*)new A_Rect(a, b);
         m_items.push_back(rect);
     }
 }
@@ -350,7 +369,7 @@ void ReplayMenu::BuildRects()
 // History: analysis/history/unk_44b930.md
 void ReplayMenu::DrawField(int k)
 {
-    TextRenderer* text = m_game->rankText;
+    WrappedGlyphFont* text = m_game->rankText;
     std::string left;
     std::string right;
     Color color(DAT_00508c04);
@@ -364,7 +383,7 @@ void ReplayMenu::DrawField(int k)
     float y = DAT_0056aeac * 598.0f;
     FA3_L.AssignA(GetText(0x9a));
     FA3_L.AppendA(": ");
-    text->color = color.value;
+    text->color.value = color.value;
     text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
     x = FA3_RIGHT * DAT_0056aea8 - text->GetWidth(rec->driver, 0);
     text->Print(DAT_0056b0ac, x, y, rec->driver, 0, 1.0f, 1.0f);
@@ -414,7 +433,7 @@ void ReplayMenu::DrawField(int k)
     x = DAT_0056aea8 * 485.0f;
     FA3_L.AssignC(GetText(0x171));
     FA3_L.AppendD(": ");
-    text->color = color.value;
+    text->color.value = color.value;
     text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
     GetDateFormatA(0x400, 0, &rec->date, NULL, dateBuf, 0x20);
     FA3_R.AssignC(dateBuf);
@@ -442,7 +461,7 @@ void ReplayMenu::RefreshRecords()
 void ReplayMenu::Slot3(int skipPresent)
 {
     MenuGame* game = m_game;
-    TextRenderer* text = game->text;
+    WrappedGlyphFont* text = game->smallText;
     game->UpdateVideo();
     if (DAT_0056b0ac->BeginScene()) {
         DAT_0056b0ac->vf38(0);
@@ -458,7 +477,7 @@ void ReplayMenu::Slot3(int skipPresent)
             int sel = (i == m_selected);
             Color col;
             col.value = sel ? DAT_00508c0c : DAT_00508c04;
-            text->color = col.value;
+            text->color.value = col.value;
             float x, y;
             if (i < 2) {
                 y = labels[i].y;
@@ -476,7 +495,7 @@ void ReplayMenu::Slot3(int skipPresent)
         if (m_selected > 1) {
             DrawField(m_selected - 2);
         }
-        ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, 1, 1, 1, 1, -1.0f);
+        DAT_0056b0c8->DrawMenuFrame(1, 1, 1, 1, 1, -1.0f);
         DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
         DAT_0056b0ac->EndScene();
         if (skipPresent != 1) {

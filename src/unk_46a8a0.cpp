@@ -5,6 +5,19 @@
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "unk_46a8a0.h"
+// 2026-12-15 (iteration 241): DAT_0056b0c8 is the Game (was the GameView view): the Game class and its remaining prerequisite headers.
+#include "unk_450ee0.h"
+#include "unk_445e80.h"
+#include "unk_43f9e0.h"
+#include "unk_439170.h"
+#include "unk_43c590.h"
+#include "unk_43a390.h"
+#include "unk_43d770.h"
+#include "unk_44ea60.h"
+#include "unk_44b930.h"
+#include "unk_441370.h"
+#include "unk_45e480.h"
+#include "unk_4303e0.h"
 #include <math.h>
 #include <string.h>
 #include <stddef.h>
@@ -13,7 +26,8 @@
 // unk_4303e0.h).
 // 2026-12-15 (iteration 200): the members of the former CarGameView now live in GameView (include/unk_481390.h):
 //     float torqueMultiplier;            // 0x13948c
-typedef char AssertCarGameTorque[offsetof(GameView, torqueMultiplier) == 0x13948c ? 1 : -1];
+// 2026-12-15 (iteration 241): was `typedef char AssertCarGameTorque[offsetof(GameView, torqueMultiplier) == 0x13948c ? 1 : -1];` (GameView is Game).
+typedef char AssertCarGameTorque[offsetof(Game, torqueMultiplier) == 0x13948c ? 1 : -1];
 
 // Keys of the car engine ini (0x4fdf30, 58 entries).
 ConfigKey DrivetrainKeys[58] = {
@@ -273,7 +287,7 @@ int Drivetrain::SelectGear()
 {
     CarBody* b = car->body;
     Vec3 v(*(const Vec3*)&b->vel);
-    const Vec3* fwd = (const Vec3*)&b->rot.m[8];
+    const Vec3* fwd = (const Vec3*)&b->local.m[8];
     float dot = v.x * fwd->x + v.y * fwd->y + v.z * fwd->z;
     if (*(unsigned*)&dot & 0x80000000)
         v -= *fwd * dot;

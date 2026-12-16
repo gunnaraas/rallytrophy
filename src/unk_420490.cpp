@@ -7,6 +7,19 @@
 #include "unk_450ee0.h"
 #include "unk_420490.h"
 #include "profile_names.h"
+// 2026-12-16 (iteration 248): MenuGame is Game: the game object's members are read through include/unk_4303e0.h (and its prerequisites).
+#include "unk_445e80.h"
+#include "unk_44ea60.h"
+#include "unk_43f9e0.h"
+#include "unk_439170.h"
+#include "unk_43c590.h"
+#include "unk_43a390.h"
+#include "unk_43d770.h"
+#include "unk_44b930.h"
+#include "unk_441370.h"
+#include "unk_45e480.h"
+#include "hud_prims.h"
+#include "unk_4303e0.h"
 // 2026-12-15 (iteration 199): ProfileNamesView moved to include/profile_names.h (it was duplicated in unk_420490.cpp and unk_43d770.cpp).
 #include "unk_40c280.h"
 
@@ -105,8 +118,7 @@ DWORD* PtrArray::At(int i)
 // FUNCTION: RALLYTROPHY 0x424300
 Pair* Pair::Assign(const Pair* o)
 {
-    a = o->a;
-    b = o->b;
+    *this = *o;
     return this;
 }
 
@@ -196,7 +208,8 @@ void StageScreen::Free()
     DeleteItemRects();
 }
 
-extern DWORD DAT_005014cc, DAT_005014d0, DAT_005014d8, DAT_005014d4[], DAT_005014e0[];
+// 2026-12-16 (iteration 248): DAT_005014e0 (int[]) comes from include/unk_43a390.h now; was declared DWORD[] on the line below.
+extern DWORD DAT_005014cc, DAT_005014d0, DAT_005014d8, DAT_005014d4[];
 extern int DAT_00501458, DAT_00501454, DAT_00501464, DAT_0050132c, DAT_00501320;
 extern char DAT_005014c8;
 extern int DAT_004f6150[];
@@ -205,11 +218,13 @@ extern int DAT_004f6150[];
 // Shift loop is a counted `for (k = 0; k < car; k++)` so sel stays in edx; the head reads the globals directly.
 // Head is an else-if chain with mode != 3 first.
 // History: analysis/history/unk_420490.md
-void StageScreen::Start(DWORD mask, int a, int b)
+// 2026-12-16 (iteration 246): returns Layout()'s result (the original's tail is `call 0x421fa0; pop esi; pop ebp; ret 0xc`); was
+// `void StageScreen::Start(DWORD mask, int a, int b)` with `unk238 = a; unk248 = b; Setup((MenuGame*)mask);` and a plain `Layout();` at the end.
+int StageScreen::Start(MenuGame* game, int index, NetRace* race)
 {
-    unk238 = a;
-    unk248 = b;
-    Setup((MenuGame*)mask);
+    player = index;
+    net = race;
+    Setup(game);
     int i = 0;
     DWORD sel = DAT_005014cc;
     if (DAT_00501458 != 0 && DAT_00501454 == 0) sel = DAT_005014d0;
@@ -244,18 +259,21 @@ void StageScreen::Start(DWORD mask, int a, int b)
     if (carSel[0] >= carSel[1]) {
         carSel[0] = carSel[1] - 1;
     }
-    Layout();
+    return Layout();
 }
 
 extern const char* __cdecl GetText(int id);              // string-table lookup
 extern char* __cdecl FUN_004c1902(int v, char* buf, int radix); // _itoa
 extern const char* PTR_DAT_004f6078[];
 
+// 2026-12-15 (iteration 225): CarTex retired: its ctor / Bind (0x4a8030 / 0x4a8350) are Texture::Texture / Texture::Upload (texture.h).
+#if 0
 struct CarTex {
     BYTE pad[0x68];
     CarTex(const char* name, int flags, int zero); // 0x4a8030
     void Bind(int dev);                            // 0x4a8350
 };
+#endif
 // Four floats (a Sprite colour or rectangle) written through a float pointer: plain DWORD stores let VC6 hoist
 // the next `new`'s size push above them.
 static __forceinline void SetQuad4(DWORD* quad, float v)
@@ -277,6 +295,8 @@ static inline void SetItem(UiItem* it)
     it->f[9 - 2] = 2;
 }
 
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class StagePathText {
 public:
     StagePathText(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); }
@@ -425,13 +445,13 @@ void StageScreen::LoadCars()
             UiItem* wire = new UiItem;
             e->h0 = (Holder2*)wire;
             { path = dir + "/InfoPhotoWire.tga";
-            CarTex* t0 = new CarTex(path.c_str(), 0x841, 0);
+            Texture* t0 = new Texture(path.c_str(), 0x841, 0);
             wire->tex[0] = (DWORD)t0;
-            t0->Bind((int)DAT_0056b0ac); }
+            t0->Upload(DAT_0056b0ac); }
             { path = dir + "/InfoPhotoFull.tga";
-            CarTex* t1 = new CarTex(path.c_str(), 0x841, 0);
+            Texture* t1 = new Texture(path.c_str(), 0x841, 0);
             wire->tex[1] = (DWORD)t1;
-            t1->Bind((int)DAT_0056b0ac); }
+            t1->Upload(DAT_0056b0ac); }
             SetQuad4(&wire->f[0x10 - 2], 1.0f);
             SetQuad4(&wire->f[0x18 - 2], 1.0f);
             SetQuad4(&wire->f[0x1c - 2], 0.0f);
@@ -444,23 +464,23 @@ void StageScreen::LoadCars()
             UiItem* book = new UiItem;
             e->h1 = (Holder1*)book;
             { path = dir + "/carbook.tga";
-            CarTex* t2 = new CarTex(path.c_str(), 0x841, 0);
+            Texture* t2 = new Texture(path.c_str(), 0x841, 0);
             book->tex[0] = (DWORD)t2;
-            t2->Bind((int)DAT_0056b0ac); }
+            t2->Upload(DAT_0056b0ac); }
             SetItem(book);
         } while (e++, ++i < n);
     }
     UiItem* n0;
-    CarTex* n0t;
+    Texture* n0t;
     carBookNo = (Holder1*)(n0 = new UiItem);
-    n0->tex[0] = (DWORD)(n0t = new CarTex("data/menu/carbook_no.tga", 0x841, 0));
-    n0t->Bind((int)DAT_0056b0ac);
+    n0->tex[0] = (DWORD)(n0t = new Texture("data/menu/carbook_no.tga", 0x841, 0));
+    n0t->Upload(DAT_0056b0ac);
     SetItem(n0);
     UiItem* n1;
-    CarTex* n1t;
+    Texture* n1t;
     carNo = (Holder1*)(n1 = new UiItem);
-    n1->tex[0] = (DWORD)(n1t = new CarTex("data/menu/car_no.tga", 0x841, 0));
-    n1t->Bind((int)DAT_0056b0ac);
+    n1->tex[0] = (DWORD)(n1t = new Texture("data/menu/car_no.tga", 0x841, 0));
+    n1t->Upload(DAT_0056b0ac);
     SetItem(n1);
 }
 
@@ -556,8 +576,8 @@ int StageScreen::Layout()
     float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
     int done = 0;
     DAT_0056b0bc->ClearKeys();
-    TextRenderer* text2 = m_game->rankText;
-    TextRenderer* text = m_game->text;
+    WrappedGlyphFont* text2 = m_game->rankText;
+    WrappedGlyphFont* text = m_game->smallText;
     RefreshUnits();
     unk244 = DAT_0059b2f8();
     int first = 1;
@@ -565,8 +585,8 @@ int StageScreen::Layout()
     int avail = list[carSel[0]].flag;
     RenderDevice* wait = 0;
     while (PumpMessages((int)wait) && !exitFlag && !done) {
-        if (unk248) {
-            ((NetRace*)unk248)->ServiceNetwork();
+        if (net) {   // 2026-12-16 (iteration 246): was `if (unk248) { ((NetRace*)unk248)->ServiceNetwork(); }`
+            net->ServiceNetwork();
         }
         if (first) {
             first = 0;
@@ -768,7 +788,7 @@ int StageScreen::Layout()
                 text->Print(DAT_0056b0ac, K576 * sx, K424 * sy, entry->s1.ptr ? entry->s1.ptr : NullStr::Get(), 0, 1.0f, 1.0f);
             }
             if (avail0) {
-                text->SetColor(0xff740000);
+                text->SetColor(ColorArg(0xff740000));
                 text->Print(DAT_0056b0ac, 760.0f * sx - text->GetWidth(GetText(0x71), 0) * 0.5f, 633.0f * sy,
                             GetText(0x71), 0, 1.0f, 1.0f);
             }
@@ -805,11 +825,11 @@ int StageScreen::Layout()
                 text->SetScale(DAT_0056aea8 * 0.75f, DAT_0056aeac * 0.75f);
                 text->SetColorObj(Color(0x99000000));
                 text->Printf(DAT_0056b0ac, DAT_0056aea8 * 58.0f, DAT_0056aeac * 184.0f, "%s %i: %s", GetText(0x94),
-                             unk238 + 1, ((ProfileNamesView*)DAT_00501300)->name[unk238]);
+                             player + 1, ((ProfileNamesView*)DAT_00501300)->name[player]); // 2026-12-16 (iteration 246): was unk238 (twice)
                 text->SetScale(DAT_0056aea8, DAT_0056aeac);
             }
-            ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, 2, 0, 0, 1, -1.0f);
-            ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(4, 1, 0, 1, 1, -1.0f);
+            DAT_0056b0c8->DrawMenuFrame(1, 2, 0, 0, 1, -1.0f);
+            DAT_0056b0c8->DrawMenuFrame(4, 1, 0, 1, 1, -1.0f);
             DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
             DAT_0056b0ac->EndScene();
             DAT_0056b0ac->Present();
@@ -865,16 +885,22 @@ extern DWORD (__stdcall *DAT_0059b2f8)(void);
 extern float DAT_004e1488, DAT_004e148c, DAT_004e1490, DAT_004e1494;  // photo/book quad top-left (the sizes 417/256/512 are literals)
 extern float DAT_004e14a8, DAT_004e14a4, DAT_004e134c, DAT_004e13ac;
 
+#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
 struct C_Point {
     C_Point(const C_Point& other);     // 0x424300
     ~C_Point() {}
     float x, y;
 };
+#endif
+#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
 class C_Rect {
 public:
     C_Rect(C_Point topLeft, HudPoint bottomRight);   // 0x4390a0
     float f[5];
 };
+#endif
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class C_String {
 public:
     C_String(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
@@ -948,7 +974,7 @@ static __forceinline void StageInsert(LLVec* v, int* P, unsigned int M, const in
 
 #define C_ADD(ul, lr) \
     do { \
-        rect = (UIRect*)new C_Rect(*(const C_Point*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
+        rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
         m_items.push_back(rect); \
     } while (0)
 
@@ -1020,7 +1046,7 @@ struct C_RectVector {
 typedef char C_RectVectorLayoutCheck[sizeof(C_RectVector) == sizeof(std::vector<UIRect*>) ? 1 : -1];
 #define C_ADDR(rect, ul, lr) \
     do { \
-        rect = (UIRect*)new C_Rect(*(const C_Point*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
+        rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
         ((C_RectVector*)&m_items)->PushBack(rect); \
     } while (0)
 // FUNCTION: RALLYTROPHY 0x422fc0
@@ -1045,7 +1071,7 @@ void StageScreen::LoadLayout()
     C_ADDR(rb, "CarSelectionArrow1_UpperLeft", "CarSelectionArrow1_LowerRight");
     C_ADDR(rc, "CarSelectionArrow2_UpperLeft", "CarSelectionArrow2_LowerRight");
     C_ADDR(ra, "TransmissionSelectionArrow1_UpperLeft", "TransmissionSelectionArrow1_LowerRight");
-    ra = (UIRect*)new C_Rect(*(const C_Point*)&config.GetVector2("TransmissionSelectionArrow2_UpperLeft"), *(const HudPoint*)&config.GetVector2("TransmissionSelectionArrow2_LowerRight"));
+    ra = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2("TransmissionSelectionArrow2_UpperLeft"), *(const HudPoint*)&config.GetVector2("TransmissionSelectionArrow2_LowerRight"));
     ((C_RectVector*)&m_items)->PushBackExpanded(ra);
 }
 

@@ -45,6 +45,13 @@ class SaveGame;                        // include/unk_44d260.h
 class ReplayFiles;                     // include/unk_404100.h
 // 2026-12-15 (iteration 206): was `class ReplayStore;                     // include/unk_44b930.h` (one replay store class now).
 // The game object (DAT_0056b0c8) as the menu screens use it (module-local view; methods of other modules).
+// 2026-12-16 (iteration 248): MenuGame is Game (include/unk_4303e0.h): GetScale / UpdateVideo / RenderVideo / DrawVideo (0x4329e0..0x432a60)
+// read Game members (scale, unk139890, video, background), and every member of the view sits at Game's offset (slots 0x2008, save
+// 0x2dcc, replayStore 0x2dd0, rankText 0x1390bc, text 0x1390c4 = Game::smallText, flags 0x1390f8, the four SoundSource members from
+// 0x139224 0x70 apart); its other methods were already declared on Game. The screens keep the MenuGame name for the game they are
+// set up with; the TUs that read its members include unk_4303e0.h. The view follows in `#if 0`.
+typedef Game MenuGame;
+#if 0
 class MenuGame {
 public:
     void Update();                     // 0x432c00: per-frame update
@@ -58,7 +65,10 @@ public:
     void DrawCursor(HudPoint position); // 0x435430: draw the cursor at a point
     // 2026-12-15 (iteration 206 merge): stand-in: the body is Game::FUN_00437770; this MenuGame declaration (carried over from the old
     // file-local MenuGame in unk_4856e0.cpp) names no function of its own. Lead: call it through Game once unk_4856e0.cpp includes unk_4303e0.h.
+    // 2026-12-15 (iteration 241): its one caller (src/unk_4856e0.cpp) calls Game::FUN_00437770 now (that TU includes unk_4303e0.h). Old line:
+#if 0
     int FUN_00437770(int a);           // 0x437770: second confirmation dialog (Game::FUN_00437770; ConfirmDialog 0x437220 is on GameView)
+#endif
     SlotMenu* GetSlotMenu() { return (SlotMenu*)slotMenu; }
     BYTE unk0[0x2008];
     BYTE slotMenu[0x2dcc - 0x2008];    // 0x2008: SlotMenu (Game::slots)
@@ -66,20 +76,26 @@ public:
     // 2026-12-15 (iteration 206): was `ReplayStore* replayStore;          // 0x2dd0: the 0x70-byte replay store`
     ReplayFiles* replayStore;          // 0x2dd0: the 0x70-byte replay store
     BYTE unk2dd4[0x1390bc - 0x2dd4];
-    TextRenderer* rankText;            // 0x1390bc: ranking / name text
+    // 2026-12-15 (iteration 235): the font members here and the Draw* text parameters below were TextRenderer* (the same class,
+    // WrappedGlyphFont, include/glyph_font.h).
+    WrappedGlyphFont* rankText;        // 0x1390bc: ranking / name text
     BYTE unk1390c0[4];
     // 2026-12-15: the Game ctor (0x430cf0) creates 0x1390c4 from fonts/mpFont32 (GameView / Game call it smallText) and
     // 0x1390c8 from mpfont32ariel; the menu screens' `text` is the mpFont32 one. A union with smallText and a named
     // 0x1390c8 member flipped SaveGame::LoadSlot (0x44d6a0), so the name stays `text` here.
-    TextRenderer* text;                // 0x1390c4
+    WrappedGlyphFont* text;            // 0x1390c4
     BYTE unk1390c8[0x1390f8 - 0x1390c8];
     Sprite* flags;                     // 0x1390f8: the flag sheet
     // The sound sources start at +0x139224 with a stride of 0x70: [0] move, [1] select, [2] back, [3] limit.
     void Play(int index) { ((GameSound*)((BYTE*)this + 0x139224 + index * 0x70))->FUN_0049b730(); }
 };
+#endif
 
 class SpriteCell;                      // include/unk_43d770.h
 
+// 2026-12-15 (iteration 227): HitPoint is Pair (0x424300) of include/hud_pair.h.
+#include "hud_pair.h"
+#if 0
 #ifndef HITPOINT_DEFINED
 #define HITPOINT_DEFINED
 class HitPoint {
@@ -87,6 +103,7 @@ public:
     HitPoint(const HudPoint& other);   // 0x424300
     float x, y;
 };
+#endif
 #endif
 
 // Menu screen base class (0x20 bytes; ctor 0x4381c0, dtor 0x438210, vtable 0x4e16dc, 17 derived screens). Only the
@@ -101,21 +118,24 @@ public:
     void AdjustVolume(int* value, int delta); // 0x438be0: add delta, clamp to 0..100, play a sound
     void Toggle(int* value, int delta); // 0x438ca0
     void DrawSlider(float x, float y, int value, int selected); // 0x438700
-    void DrawToggle(TextRenderer* text, MenuLabel* labels, float x, float y, float w, int selected, int value,
+    void DrawToggle(WrappedGlyphFont* text, MenuLabel* labels, float x, float y, float w, int selected, int value,
                     int a, int b);     // 0x438d80 (ret 0x24)
     void DrawCursor(HudPoint position); // 0x438f40
     // Drawing and input helpers (src/unk_437ea0.cpp)
     void DrawCellA(float x, float y, float w, float h, Color color, int flag); // 0x438240 (ret 0x18): left arrow cell
     void DrawCellB(float x, float y, float w, float h, Color color, int flag); // 0x4383b0 (ret 0x18): right arrow cell
     void DrawBar(float x, float y, float w, float h, int value); // 0x438520 (ret 0x14): slider bar
-    void DrawSpinner(TextRenderer* text, std::string* label, float x, float y, float w, int enabled, Color color,
+    void DrawSpinner(WrappedGlyphFont* text, std::string* label, float x, float y, float w, int enabled, Color color,
                      int value, int lo, int hi); // 0x438810: arrows around a centred label
-    void DrawIconCell(TextRenderer* text, SpriteCell* cell, float x, float y, int selected, int icon, int a, int b); // 0x438990 (ret 0x20)
+    void DrawIconCell(WrappedGlyphFont* text, SpriteCell* cell, float x, float y, int selected, int icon, int a, int b); // 0x438990 (ret 0x20)
     void AdjustValue(int* value, int delta, int lo, int hi); // 0x438c40
     void DeleteItemRects();               // 0x438d00: clear and delete the item rectangles
-    void DrawSelector(TextRenderer* text, std::string* value, float x, float y, float w, int selected, int current,
+    void DrawSelector(WrappedGlyphFont* text, std::string* value, float x, float y, float w, int selected, int current,
                       int lo, int hi); // 0x438dc0 (ret 0x24): value centred between the two arrows
+#if 0
     int HitTest(HitPoint position, int first, int last); // 0x438f90
+#endif
+    int HitTest(Pair position, int first, int last); // 0x438f90
     void Begin(MenuGame* game) { m_state = 1; m_game = game; }
     int m_state;                       // 0x04: 1 once Setup has run
     int m_selected;                    // 0x08

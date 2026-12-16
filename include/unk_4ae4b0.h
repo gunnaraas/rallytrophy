@@ -1,7 +1,10 @@
 #ifndef UNK_4AE4B0_H
 #define UNK_4AE4B0_H
 #include "rallytrophy.h"
+#if 0 // 2026-12-15 (iteration 239): the cache is ModelCacheState (include/model_cache.h; unk_4ade40.h was its CarModelCache view)
 #include "unk_4ade40.h"
+#endif
+#include "model_cache.h"
 #include "unk_4b9d30.h"
 // Plugin buffer interface shared by vertex and index buffers.
 class ModelUploadBuffer {
@@ -95,11 +98,18 @@ public:
 };
 // Adds operations to the existing cache layout without changing its storage.
 class Mesh;
+// 2026-12-15 (iteration 240): ModelCacheUpload is retired: UploadVertices / UploadIndices are ModelCacheState members (include/model_cache.h;
+// ModelCacheState::Reload calls them with its batch of cache entries). Old text:
+#if 0
+#if 0 // 2026-12-15 (iteration 239)
 class ModelCacheUpload : public CarModelCache {
+#endif
+class ModelCacheUpload : public ModelCacheState {
 public:
     void UploadVertices(int count, unsigned char flags, std::vector<Mesh*>* meshes);
     void UploadIndices(int count, std::vector<Mesh*>* meshes);
 };
+#endif
 // 0x24-byte upload format: first nine words of a ShadowVertex.
 struct ModelUploadVertex {
     int words[9];
@@ -109,6 +119,8 @@ struct ModelUploadVertexUV {
     int words[11];
     ~ModelUploadVertexUV() {}
 };
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct ModelUploadCreateMessage {
     ModelUploadCreateMessage(const char* s, const std::allocator<char>& a = std::allocator<char>()) : alloc(a) { Tidy(false); Assign(s, strlen(s)); }
     ~ModelUploadCreateMessage() { ((std::string*)this)->~basic_string(); }

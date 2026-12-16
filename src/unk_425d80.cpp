@@ -8,6 +8,18 @@
 #include "unk_425d80.h"
 #include "unk_450ee0.h"
 #include "unk_4acd60.h"
+// 2026-12-15 (iteration 241): game is read as the Game (was the GameView view): the Game class and its remaining prerequisite headers.
+#include "unk_445e80.h"
+#include "unk_43f9e0.h"
+#include "unk_439170.h"
+#include "unk_43c590.h"
+#include "unk_43a390.h"
+#include "unk_43d770.h"
+#include "unk_44ea60.h"
+#include "unk_44b930.h"
+#include "unk_441370.h"
+#include "unk_45e480.h"
+#include "unk_4303e0.h"
 
 // 0x5089b0: vector of credit lines (allocator byte, start, finish, end of storage)
 struct CreditVector : std::vector<CreditLine*> {
@@ -145,7 +157,10 @@ void __fastcall FUN_00425e50(MenuGame* game)
     DAT_0056b0bc->ClearKeys();
     DAT_0056b0ac->SetRenderState(5, 0);
     DAT_0056b0ac->vf42(8);
-    ((GameView*)game)->SwitchMusic(2, 0);
+#if 0 // 2026-12-16 (iteration 248): MenuGame is Game: the interim view cast is gone
+    ((Game*)game)->SwitchMusic(2, 0);   // 2026-12-15 (iteration 241): interim view cast: MenuGame (game) is a view of the Game; was `(GameView*)`
+#endif
+    game->SwitchMusic(2, 0);
     Timer timer;
     timer.Reset();
     while (PumpMessages(0) && !done) {
@@ -188,7 +203,7 @@ void __fastcall FUN_00425e50(MenuGame* game)
                 if (line && line->text) {
                     const char* s = line->text;
                     unsigned c = DAT_00508930[line->color].value;
-                    text->color = c;
+                    text->color.value = c;
                     text->Print(DAT_0056b0ac, x, y, s, 0, 1.0f, 1.0f);
                 }
                 index++;

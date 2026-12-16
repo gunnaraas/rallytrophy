@@ -10,6 +10,7 @@
 // BMF model chunk readers (0x4b13c0-0x4b1af0).
 #include "unk_4ba440.h"
 #include "view_object.h"
+#include "unk_47c460.h"
 #include "unk_481390.h"
 // BMF model chunk readers: batch (0x2c / 0x24 byte vertices), vertex array and polylist.
 #include <string>
@@ -18,6 +19,8 @@
 extern int DAT_0057b95c;
 struct BmfFileName { void* stream; std::string name; };
 static __forceinline const std::string& Name(File* f) { return ((BmfFileName*)f)->name; }
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct BStr {
     std::allocator<char> alloc; char* ptr; unsigned int len; unsigned int res;
     void Tidy(bool b);
@@ -35,6 +38,8 @@ struct BStr {
 #pragma comment(linker, "/alternatename:?Grow@BStr@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
 static inline int Bal(int a) { return a; }
 struct MatStr : std::string { void AssignStd(const char* s) { assign(s); } };
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct InsStr : std::string {
     bool Grow(unsigned int n, bool trim);
     void Eos(unsigned int n);
@@ -48,6 +53,8 @@ static __forceinline void Set4(float* d, float x, float y, float z, float w) { d
 
 // std::string built from a C string in one class: _Tidy (0x402700) and assign(s, n) (0x404ba0) as calls, the
 // object's cleanup state set after the assign returns.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct BmfDirString {
     BmfDirString(const char* s, const std::allocator<char>& a = std::allocator<char>()) : alloc(a)
     {
@@ -78,10 +85,18 @@ static __forceinline void CopyVec(Vector3& dest, const Vector3* src)
 }
 
 struct V3 { float x, y, z; };
+// 2026-12-15 (iteration 227): NegSrc retired (unused; the real Vec3::operator-() 0x4203b0 is in include/unk_481390.h).
+#if 0
 struct NegSrc { float* Negate(float* out) const; }; // 0x4203b0 Vec3::operator-
+#endif
 
 // Layout view of File: stream pointer then name.
 
+// 2026-12-15 (iteration 242): BmfVertex, TriBuf and TmpN retired: the batch readers allocate EffectVertex (include/unk_47c460.h,
+// the same 0x2c-byte vertex with the empty ctor/dtor the EH vector constructor gets), read each vertex record into a typed record
+// temp (EffectVertex / Batch2Vertex below, the EH state the original has for it) and the triangle record into a plain
+// `unsigned short tri[4]` (no EH state, as in the original's unwind map). Old text:
+#if 0
 struct BmfVertex { // 0x2c bytes, empty ctor/dtor (eh vector ctor 0x4c11f4)
     BmfVertex() {}
     ~BmfVertex() {}
@@ -90,9 +105,12 @@ struct BmfVertex { // 0x2c bytes, empty ctor/dtor (eh vector ctor 0x4c11f4)
 
 struct TriBuf { TriBuf() {} ~TriBuf() {} unsigned short s[4]; };
 template<int N> struct TmpN { TmpN() {} ~TmpN() {} unsigned int r[N]; };
+#endif
 // 2026-12-14 (iteration 175): the batch readers' string temp. Same std::string-from-literal construction as BStr, but with
 // _Eos expanded inline: measured, a single BStr (either form) breaks ReadBatchSmall (Eos out of line: 961 vs 963 bytes) or
 // ReadMesh (Eos inline: 1330 vs 1328), so the two contexts keep their own expansion (the inline-depth budget differs).
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct BatchStr {
     std::allocator<char> alloc; char* ptr; unsigned int len; unsigned int res;
     void Tidy(bool b);
@@ -107,6 +125,8 @@ struct BatchStr {
 #pragma comment(linker, "/alternatename:?Tidy@BatchStr@@QAEX_N@Z=?_Tidy@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEX_N@Z")
 #pragma comment(linker, "/alternatename:?Grow@BatchStr@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
 
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct PStr {
     std::allocator<char> alloc; char* ptr; unsigned int len; unsigned int res;
     void AssignCall(const char* s, unsigned int n);
@@ -229,7 +249,8 @@ unsigned int __cdecl ModelPartFlagsFromName(const std::string& name)
 // FUNCTION: RALLYTROPHY 0x4af950
 // The a,b,c zero stores each go through the inline Zero3 helper, which pins their source position.
 // History: analysis/history/unk_4af960.md
-ModelFile::ModelFile(const char* filename, const char* dir, BmfTextures* cache, List<Sprite*>* mats, int flags)
+// 2026-12-16 (iteration 246): `mats` is CarList<Sprite*>* (was List<Sprite*>*; ModelFile::materials, include/car_list.h).
+ModelFile::ModelFile(const char* filename, const char* dir, TextureCacheState* cache, CarList<Sprite*>* mats, int flags)
 {
     DAT_0057b95c = flags;
     Zero3(trackA);
@@ -318,7 +339,8 @@ Sprite* ModelFile::ReadMaterial(File* file)
     r = ReadModelString(file); ((ModelRecordString*)&texture)->Assign(*r, 0, std::string::npos);
     r = ReadModelString(file); ((ModelRecordString*)&texture2)->Assign(*r, 0, std::string::npos);
     r = ReadModelString(file); ((ModelRecordString*)&texture3)->Assign(*r, 0, std::string::npos);
-    for (List<Sprite*>::Node* scan = materials->m_head; scan; scan = scan->next)
+    // 2026-12-16 (iteration 246): the material list is CarList<Sprite*> (include/car_list.h); the four node types below were List<Sprite*>::Node.
+    for (CarList<Sprite*>::Node* scan = materials->m_head; scan; scan = scan->next)
     {
         Sprite* sp = scan->data;
         if (name == ((MatView*)sp)->name)
@@ -362,16 +384,16 @@ Sprite* ModelFile::ReadMaterial(File* file)
             result->unk08 = (int)textures->LoadSpecial(texture3.c_str(), 0x40);
         }
     }
-    List<Sprite*>::Node* node = materials->m_free;
+    CarList<Sprite*>::Node* node = materials->m_free;
     if (!node) {
-        node = new List<Sprite*>::Node;
+        node = new CarList<Sprite*>::Node;
         if (node) { node->prev = 0; node->next = 0; node->data = 0; }
         else node = 0;
     } else {
         materials->m_free = node->next;
         --materials->m_freeCount;
     }
-    List<Sprite*>::Node* tail = materials->m_tail;
+    CarList<Sprite*>::Node* tail = materials->m_tail;
     node->data = result;
     node->prev = tail;
     node->next = 0;
@@ -644,7 +666,7 @@ void ModelFile::ReadLight(File* file)
 void ModelFile::ReadCamera(File* file)
 {
     ModelPartRecord* rec = ReadModelPart(file);
-    ViewObject* view = new ViewObject;
+    Camera* view = new Camera;
     view->nearPlane = ReadModelFloat(file);
     view->farPlane = ReadModelFloat(file);
     float fov = ReadModelFloat(file);
@@ -665,7 +687,7 @@ void ModelFile::ReadCamera(File* file)
 void ModelFile::ReadCamera2(File* file)
 {
     ModelPartRecord* rec = ReadModelPart(file);
-    ViewObject* view = new ViewObject;
+    Camera* view = new Camera;
     view->nearPlane = ReadModelFloat(file);
     view->farPlane = ReadModelFloat(file);
     view->fov = ReadModelFloat(file);
@@ -680,6 +702,17 @@ void ModelFile::ReadCamera2(File* file)
     Attach(view, rec->value);
 }
 
+
+// The BATCH2 chunk's vertex record (0x24 bytes): an EffectVertex without the second texture pair. A class with an empty
+// ctor/dtor (the original's unwind map has a state for the record temp).
+struct Batch2Vertex {
+    Batch2Vertex() {}
+    ~Batch2Vertex() {}
+    Vec3 position;
+    Vec3 normal;
+    DWORD color;
+    float u, v;
+};
 
 // NONMATCHING: RALLYTROPHY 0x4b1af0 (inlined std::string/throw construction differs from original)
 // Tried 2026-10-31 re-pass: if(i<n) for(q=...;;) guard loops bloat (+100 bytes) here, only the plain for(i=n,q=v+5;i>0;i--,q+=11) form works; ntris read through an address-taken pointer (ntris spilled like the original) 91->67; still differs: file/ntris-counter ebx/ebp swapped (file gets ebp), mov ecx,esi/lea d placement vs jle, r[7]/r[8] reload rotation, tri-loop store interleave; per-store block temps, p[0..2], p+=3 and PStr/BStr variants no effect.
@@ -697,33 +730,66 @@ void ModelFile::ReadCamera2(File* file)
 // 2026-12-13 merge review (iteration 143): the `(unsigned)nverts` compares were NOT kept: the original tests with jge (signed, int promotion of t[k]), the cast gives jae; kept only the `*p++ = t[k]` stores (agent-measured 69 insdiff --norm lines alone).
 // 2026-12-14 (iteration 155, rung 3b, ~36 compiles): the triangle record read into a class temp (TriBuf, same shape as TmpN: ctor/dtor, `tri.s[k]` reads) instead of a plain `unsigned short t[4]` local: stores through p now kill the t loads like the original (word loads for the stores, separate dword&0xffff loads for the compares, no hoisted dword CSE), 954/970 -> 969/970, 626 -> 455 differing, insdiff --norm 71 -> 49 lines; only the file=ebx/ntris=ebp swap and its consequences remain. Plain local, pointer to local array, union/bitfield views, short t, inline compare helper, p via mesh member, `!=`/no-guard loop tests: no gain. A pointer into the vertex scratch (t = (unsigned short*)r) gives 963/970 and 44 lines but shrinks the frame by 8 bytes.
 // 2026-12-14 merge review: kept TriBuf: the original's unwind map has a second destructible local (state 3, parent = the record temp's state 2), so a class temp here is evidence-backed, not steering. 954 -> 969 bytes, 626 -> 455.
+// 2026-12-15 (iteration 220, ehcheck --nonmatching): the original has 13 states, ours 14: its states 2 / 3 are the TmpN and the first BatchStr temp (ReadBatchSmall 0x4b1ec0, exact, has the same map), so TriBuf's dtor adds a state the original does not have (state 3's funclet jumps to the string dtor 0x430720, not an empty dtor). Tried a TriBuf without ~TriBuf (EH structure then equals the original's) : 969 of 970 bytes, 455 -> 601 differing: bytes worse, not kept (1 compile). Lead: the original's loads-after-stores behaviour needs another carrier than a destructible temp.
+// 2026-12-15 (iteration 242, ~65 compiles): typed and 969/455 -> 970/86 (original size): EffectVertex array, the vertex record read into an
+// EffectVertex temp (the original's EH state 2), v[i].field copies, and the triangle record as a plain function-scope `unsigned short
+// tri[4]` (TriBuf gone: ehcheck --nonmatching same structure, 13 states; function scope keeps the loads after the stores, a block-scope
+// array CSEs them: 954). The typed form fixes the file=ebx / ntris=ebp registers. Left: the scratch rotation after the colour store
+// (original u -> eax, ours ecx; all later hunks follow from it). A named colour (`DWORD c`, a SetColor(v, argb) inline, a function-scope
+// c, int c) fixes the rotation but flips file/ntris back (969/601, the swap only). With c, no gain from: separate tri/vertex counters,
+// countdown / pointer / reference vertex loops, a distinct 0x2c record class, a layered std::string ctor (Assign/Eos inlines), a
+// struct tri record, `p = idx` without the guard (603). Indexed tri stores (idx[i * 3 + k]) keep file=ebx with c but strength-reduce
+// to one pointer (447). Not the tie mechanism: 0..60 file-scope and 1..13 block-scope typedefs, renaming file/ntris/i, the record size,
+// TmpN size, Read sizes, Small-before-Big order: no register change. Without c no gain from: Opaque()/SetColor helpers taking
+// rec.color, `0xff000000 |`, casts, an `alpha` variable, a UV pair copy, a vertex reference/pointer, a LoadVertex(d, s) helper.
+// 2026-12-16 (iteration 247, ~30 compiles, no change kept; baseline insdiff --norm 80 lines, named colour 42 = the file/ntris ebx/ebp swap only):
+// the original's allocation after the colour store is eax, ecx, edx, eax (u, v, u2, v2); ours is ecx, edx, eax, ecx (the or temp advances the
+// rotation, a named local does not). No effect without a named colour: `color = rec.color; color |= 0xff000000;` (84, worse), comma expressions
+// joining the colour and u stores, a block around the u store, `const DWORD& col = rec.color`, `DWORD& dst = v[i].color`, a `const EffectVertex& r = rec`
+// view for every record read. With a named colour (all give the swap only, 42): `const DWORD c`, `c = rec.color; c |= ...`, `v[i].color = c = ...`,
+// declaration order of rec / tri / i / p (4 orders, p hoisted), a `const int ntr = ntris` copy, `ntris > i`, Read(&rec, 0x2c); `c = rec.color;
+// v[i].color = c | 0xff000000` and `(c = rec.color) | ...` drop the named effect (80). Untried: the colour field as a 4-byte struct (needs a header type).
+// 2026-12-16 (iteration 248, ~12 single-file probes, no change kept): the colour as a 4-byte type. Evidence for its type: the other EffectVertex
+// users write it whole (`v->color = color.value` from a Color, 0xffffffff) and its alpha byte alone (`((BYTE*)&v[0].color)[3]` in unk_47b4c0.cpp,
+// `((BYTE*)&s->v[k].color)[3]` in unk_4741a0.cpp), so a `union { DWORD value; struct { BYTE b, g, r, a; }; }` fits. Measured with that union in
+// EffectVertex (and Batch2Vertex): `v[i].color.value = rec.color.value | 0xff000000` 970 / 86 (unchanged), a union-typed named local
+// (`VertexColor c; c.value = ...; v[i].color = c;`) 969 / 601 (= the DWORD named colour: rotation fixed, file / counter ebx / ebp swapped),
+// union in EffectVertex only (Small's record DWORD) with the named colour 969 / 601, `v[i].color = rec.color; v[i].color.a = 0xff` 969 / 498,
+// struct copy + `|= 0xff000000` 978 / 504; `register` on file or on c: 601. ReadBatchSmall stayed exact in every probe. So the colour's type
+// does not move the allocation: the original Big and Small listings are identical except ebx <-> ebp (file / the loop counter, the throw
+// path's string length too), so the tie that decides it is outside the colour statement.
 void ModelFile::ReadBatch(File* file, SceneEntry* out)
 {
     int mat = ReadModelInt(file);
     int nverts = ReadModelInt(file);
     int ntris = ReadModelInt(file);
     DynamicMesh* mesh = new DynamicMesh;
-    BmfVertex* v = new BmfVertex[nverts];
+    EffectVertex* v = new EffectVertex[nverts];
     unsigned short* idx = (unsigned short*)operator new(ntris * 6);
-    TmpN<11> tmp; unsigned int* r = tmp.r;
-    TriBuf tri;
-    int i; unsigned int* q;
-    if (nverts > 0) for (i = nverts, q = (unsigned int*)v + 5; i > 0; i--, q += 11) {
-        file->Read(r, 0x2c);
-        q[-5] = r[0]; q[-4] = r[1]; q[-3] = r[2]; q[-2] = r[3]; q[-1] = r[4]; q[0] = r[5];
-        unsigned int c = r[6] | 0xff000000; q[1] = c; q[2] = r[7]; q[3] = r[8]; q[4] = r[7]; q[5] = r[8];
+    EffectVertex rec;
+    unsigned short tri[4];
+    int i;
+    for (i = 0; i < nverts; i++) {
+        file->Read(&rec, sizeof(rec));
+        v[i].position = rec.position;
+        v[i].normal = rec.normal;
+        v[i].color = rec.color | 0xff000000;
+        v[i].u = rec.u;
+        v[i].v = rec.v;
+        v[i].u2 = rec.u;
+        v[i].v2 = rec.v;
     }
     unsigned short* p;
     i = 0; if (ntris > 0) for (p = idx; i < ntris; i++) {
-        file->Read(tri.s, 8);
-        *p++ = tri.s[0]; *p++ = tri.s[1]; *p++ = tri.s[2];
-        if (tri.s[0] >= nverts || tri.s[1] >= nverts || tri.s[2] >= nverts)
+        file->Read(tri, 8);
+        *p++ = tri[0]; *p++ = tri[1]; *p++ = tri[2];
+        if (tri[0] >= nverts || tri[1] >= nverts || tri[2] >= nverts)
             throw file_error(Name(file), *(std::string*)&BatchStr("BMF batch chunk failed due to illegal vertex index"));
     }
     mesh->triangleCount = ntris;
     mesh->vertexCount = nverts;
     mesh->indices = idx;
-    mesh->vertices = (EffectVertex*)v;
+    mesh->vertices = v;
     mesh->material = (Sprite*)materialRefs[mat];
     out->meshes.push_back(mesh);
 }
@@ -733,34 +799,44 @@ void ModelFile::ReadBatch(File* file, SceneEntry* out)
 // loops. The three index stores are volatile with p++ after the first two; the first index is read into an unsigned
 // short before the third p++. The volatile casts only steer scheduling; the original source form is unknown.
 // History: analysis/history/unk_4b1af0.md
+// 2026-12-15 (iteration 242): typed: EffectVertex array, Batch2Vertex record temp, v[i] field copies, plain function-scope
+// `unsigned short tri[4]` with plain `*p++` stores and compares (the volatile casts, the `a` copy, TmpN<9> and the word-5 cursor
+// are gone; the lines above describe the old form). Only the named colour is steering (tagged below).
 void ModelFile::ReadBatchSmall(File* file, SceneEntry* out)
 {
     int mat = ReadModelInt(file);
     int nverts = ReadModelInt(file);
     int ntris = ReadModelInt(file);
     DynamicMesh* mesh = new DynamicMesh;
-    BmfVertex* v = new BmfVertex[nverts];
+    EffectVertex* v = new EffectVertex[nverts];
     unsigned short* idx = (unsigned short*)operator new(ntris * 6);
-    TmpN<9> tmp; unsigned int* r = tmp.r;
-    int i; unsigned int* q;
-    if (nverts > 0) for (i = nverts, q = (unsigned int*)v + 5; i > 0; i--, q += 11) {
-        file->Read(r, 0x24);
-        q[-5] = r[0]; q[-4] = r[1]; q[-3] = r[2]; q[-2] = r[3]; q[-1] = r[4]; q[0] = r[5];
-        unsigned int c = r[6] | 0xff000000; q[1] = c; q[2] = r[7]; q[3] = r[8]; q[4] = r[7]; q[5] = r[8];
+    Batch2Vertex rec;
+    unsigned short tri[4];
+    int i;
+    for (i = 0; i < nverts; i++) {
+        file->Read(&rec, sizeof(rec));
+        v[i].position = rec.position;
+        v[i].normal = rec.normal;
+        // fakematch: 2026-12-15 (iteration 242): the named colour keeps the or-result out of the scratch rotation (the u load gets
+        // eax like the original's; without it 86 bytes differ); the plain `v[i].color = rec.color | 0xff000000;` is the natural form.
+        DWORD c = rec.color | 0xff000000;
+        v[i].color = c;
+        v[i].u = rec.u;
+        v[i].v = rec.v;
+        v[i].u2 = rec.u;
+        v[i].v2 = rec.v;
     }
     unsigned short* p;
     i = 0; if (ntris > 0) for (p = idx; i < ntris; i++) {
-        unsigned short t[4];
-        file->Read(t, 6);
-        *(volatile unsigned short*)p = t[0]; p++; *(volatile unsigned short*)p = t[1]; p++; *(volatile unsigned short*)p = t[2];
-        unsigned short a = t[0]; p++;
-        if (a >= nverts || (*(volatile int*)&t[1] & 0xffff) >= nverts || (*(volatile int*)&t[2] & 0xffff) >= nverts)
+        file->Read(tri, 6);
+        *p++ = tri[0]; *p++ = tri[1]; *p++ = tri[2];
+        if (tri[0] >= nverts || tri[1] >= nverts || tri[2] >= nverts)
             throw file_error(Name(file), *(std::string*)&BatchStr("BMF batch chunk failed due to illegal vertex index"));
     }
     mesh->triangleCount = ntris;
     mesh->vertexCount = nverts;
     mesh->indices = idx;
-    mesh->vertices = (EffectVertex*)v;
+    mesh->vertices = v;
     mesh->material = (Sprite*)materialRefs[mat];
     out->meshes.push_back(mesh);
 }

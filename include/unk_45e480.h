@@ -52,6 +52,9 @@
 // `#define NameString NameString_46c2c0` / `#define TyreSurface TyreSurface_46c2c0` pair and its #undefs are gone.
 #include "unk_46c2c0.h"
 #include "unk_4666a0.h"
+#include "unk_4ba440.h"
+#include "texture_cache.h"           // 2026-12-15 (iteration 239): TextureCacheState (the car's texture cache, CarTextureCache)
+#include "mesh_set.h"                // 2026-12-15 (iteration 239): MeshSet (the OwnedSet members)
 #include <stddef.h>
 
 // ---------------------------------------------------------------------------------------------
@@ -95,6 +98,9 @@ struct CarSlot12 {
     int aux;                           // 0x04: second QueueSpeech argument
     int timeout;                       // 0x08: race time until which it may still be spoken
 };
+// 2026-12-15 (iteration 211): tried CrashSlot (include/unk_4666a0.h, the same three ints) in its place: same layout, but -4 symbols flip FUN_004a2440
+// (winmain.cpp) and SaveGame::LoadSlot (unk_44d260.cpp); unused typedefs needed >= 16 (winmain) / 8 (LoadSlot) on top, no real set of that size
+// found; CarSlot12 stays until the residue is planned (analysis/NOTES.md iteration 211).
 
 // Anything the car owns through a pointer and deletes virtually (`push 1; call [vtable+0]`): the
 // car body (0x24, 0x284 bytes, ctor 0x41bab0), the shadow caster (0x1f18, 0x178 bytes, ctor
@@ -125,60 +131,13 @@ public:
 };
 #endif
 
-// Intrusive doubly linked list with a free list (the same layout and out-of-line AddTail 0x4aecf0 /
-// RemoveNode 0x414490 as List<T> in rallytrophy.h; dtor shape differs slightly: see ~CarObject).
-template <class T>
-class CarList {
-public:
-    struct Node {
-        ~Node() {}
-        Node* Next();  // 0x464990 (out of line: the constructor calls it)
-        T Data();      // 0x4649a0
-        Node* next; // 0x0
-        Node* prev; // 0x4
-        T data;     // 0x8
-    };
-    CarList()
-    {
-        m_head = m_tail = m_free = 0;
-        m_count = 0;
-        m_freeCount = 0;
-    }
-    ~CarList()
-    {
-        Node* head = m_head;
-        while (head) {
-            Node* node = head;
-            Node* next = node->next;
-            m_head = next;
-            if (node == m_tail) {
-                m_tail = node->prev;
-            } else {
-                next->prev = node->prev;
-            }
-            node->next = m_free;
-            node->prev = 0;
-            m_free = node;
-            m_freeCount++;
-            m_count--;
-            head = next;
-        }
-        Node* node = m_free;
-        while (node) {
-            Node* next = node->next;
-            delete node;
-            node = next;
-        }
-        m_free = 0;
-    }
-    void AddTail(T item);              // 0x4aecf0 (out of line)
-    void RemoveNode(Node* node);       // 0x414490 (out of line)
-    Node* m_head;    // 0x0
-    Node* m_tail;    // 0x4
-    Node* m_free;    // 0x8
-    int m_count;     // 0xc
-    int m_freeCount; // 0x10
-};
+// 2026-12-16 (iteration 246): CarList (and its comment) moved to include/car_list.h (the model loader's material list is the same template).
+#include "car_list.h"
+// fakematch: 2026-12-16 (iteration 246): the material node typedef of src/unk_45e480.cpp (its out-of-line Next 0x464990 / Data 0x4649a0 are defined through it;
+// named CarMaterialNode because src/unk_469630.cpp has its own MaterialNode view of the same node)
+// lives here, next to the Car's material lists: the lists' element type change (CarList<Sprite*>, std::vector<Sprite*>) flipped winmain's
+// FUN_004a2440 (1973 bytes, the declaration-count reactor); typedef k-probes at this point: exact at +1, +2, +3.
+typedef CarList<Sprite*>::Node CarMaterialNode;
 
 // A 0xd4-byte sprite/material held by the three model lists. It is destroyed through the
 // compiler-style scalar deleting destructor 0x462330 (a direct call, `push 1`), see the .cpp.
@@ -186,13 +145,22 @@ class MaterialSprite : public Sprite {
 public:
     MaterialSprite() {}
     void* ScalarDelete(unsigned int flags); // 0x462330
+#if 0 // 2026-12-15 (iteration 239): Sprite::Assign 0x4a87f0 (include/sprite.h); the copy loop passes the MaterialSprite as its Sprite base
     void Assign(const MaterialSprite* other); // 0x4a87f0
+#endif
 };
 
+// 2026-12-15 (iteration 245): ModelFilePart is ModelObject (include/model_object.h): bits is SceneNode::id (0x08), pivot position (0x14), matrix
+// local (0x20), name the SceneNode::name pointer (0x118 in the string at 0x114), meshes ModelObject::meshes (0x124); FirstMesh 0x4649b0 is a
+// ModelObject member. ModelFile::parts are ModelObject*. Old text:
+#if 0
 // A model-file part (the objects of the .bmf, 0x12c+ bytes): the mesh container lives at +0x124.
 class ModelFilePart {
 public:
+#if 0 // 2026-12-15 (iteration 237): the mesh is MeshList::At's MeshNode (SnapMesh view retired)
     SnapMesh* FirstMesh();             // 0x4649b0: meshes.At(0), out of line
+#endif
+    MeshNode* FirstMesh();             // 0x4649b0: meshes.At(0), out of line
     BYTE unk0[8];
     int bits;                          // 0x08: 1 << car counter (which cars use the part)
     BYTE unkc[0x14 - 0xc];
@@ -201,14 +169,24 @@ public:
     BYTE unk60[0x118 - 0x60];
     char* name;                        // 0x118: std::string pointer of the part name at 0x114
     BYTE unk11c[0x124 - 0x11c];
+#if 0 // 2026-12-15 (iteration 237): MeshList (SnapMeshList view retired)
     SnapMeshList meshes;               // 0x124
+#endif
+    MeshList meshes;                   // 0x124
 };
+#endif
 
 // The loaded .bmf model of a car part (stack object of the constructor, 0x80 bytes, ctor 0x4af950, dtor
 // 0x4afe20): the parts list at +0x28 and the owned objects at +0x48.
+// 2026-12-15 (iteration 244): the one definition is include/unk_4af950.h (parts are ModelFilePart*, objects SceneNode*: deleted
+// through the virtual destructor as PolyObject was); this copy made unk_4af950.h after this header a C2011. Old text:
+#if 0
 class ModelFile {
 public:
+#if 0 // 2026-12-15 (iteration 239): the cache is TextureCacheState
     ModelFile(const char* path, const char* dir, class CarTextureCache* cache, void* materials, int flag); // 0x4af950
+#endif
+    ModelFile(const char* path, const char* dir, TextureCacheState* cache, void* materials, int flag); // 0x4af950
     ~ModelFile();                      // 0x4afe20
     BYTE unk0[0x28];
     std::vector<ModelFilePart*> parts; // 0x28
@@ -216,6 +194,8 @@ public:
     std::vector<PolyObject*> objects;  // 0x48
     BYTE unk58[0x80 - 0x58];
 };
+#endif
+class ModelFile;                       // include/unk_4af950.h
 
 // One row of the car class table at 0x4fb0f8 (12 bytes).
 struct CarClassRow {
@@ -229,6 +209,9 @@ struct CarClassRow {
 
 // The object behind Car+0xfa0 (0x3c bytes) and Car+0xfa4 (0x20 bytes): shared model/texture
 // caches, either borrowed from the game object (arg a) or owned by the car (Car+0xfa8 != 0).
+// 2026-12-15 (iteration 239): CarModelCache is ModelCacheState (include/model_cache.h: ctor 0x4ade40, dtor 0x4ade80, Release 0x4ae0e0 takes the
+// ModelObject; flag0 is `grouped`). Old text:
+#if 0
 class CarModelCache {
 public:
     CarModelCache();                   // 0x4ade40
@@ -237,6 +220,12 @@ public:
     int flag0;                         // 0x00: set to 1 by the car constructor that creates the cache
     BYTE data[0x38];
 };
+#endif
+#include "model_cache.h"             // 2026-12-15 (iteration 239): ModelCacheState (CarModelCache)
+typedef ModelCacheState CarModelCache;
+// 2026-12-15 (iteration 239): CarTextureCache is TextureCacheState (include/texture_cache.h: ctor 0x4aee00, dtor 0x4aee20, SetDetail 0x4aeec0,
+// Load 0x4aef30, 0x20 bytes); the Stage's StTexCache is the same class. Old text:
+#if 0
 class CarTextureCache {
 public:
     CarTextureCache();                 // 0x4aee00
@@ -245,22 +234,35 @@ public:
     Texture* Load(const char* name, int flags); // 0x4aef30: loads a file, or finds it again
     BYTE data[0x20];
 };
+#endif
+typedef TextureCacheState CarTextureCache;
 
+// 2026-12-15 (iteration 239): OwnedSet is MeshSet (include/mesh_set.h: dtor 0x401c30; LoadWipers / LoadDriver create them with ctor 0x401c10 and
+// fill them with Load 0x401cf0); the Car members below are MeshSet*. Old text:
+#if 0
 // Owned helper objects with a non-virtual out-of-line destructor 0x401c30 (deleted as `~T(); delete`).
 class OwnedSet {
 public:
     ~OwnedSet();                       // 0x401c30
     BYTE data[0x14];
 };
+#endif
 
+// 2026-12-15 (iteration 239): MeshHandleList is ChunkList (include/unk_4b8b10.h: dtor 0x4b9b20, AddFlagged 0x4b9b50; its constructor is the
+// shared 22-byte vector constructor 0x405580, declared there); Car::meshes is a ChunkList. Old text:
+#if 0
 // The list of mesh handles at Car+0x20f0: ctor 0x405580 (shared tiny ctor), dtor 0x4b9b20.
 class MeshHandleList {
 public:
     MeshHandleList();                  // 0x405580 (folded with Config::Config)
     ~MeshHandleList();                 // 0x4b9b20
+#if 0 // 2026-12-15 (iteration 237): the parameter is a MeshModel (ChunkList::AddFlagged 0x4b9b50, include/unk_4b8b10.h)
     void Add(SnapMesh* mesh);          // 0x4b9b50
+#endif
+    void Add(MeshModel* mesh);         // 0x4b9b50
     BYTE data[0x10];
 };
+#endif
 
 // 2026-12-15 (iteration 208): the recorder at Car+0x1bed0 is RecPool (unk_401000.h, same ctor 0x401270 / dtor 0x4012d0, 0x2c bytes);
 // its old stand-in class is withdrawn; the comment lines stay:
@@ -283,15 +285,17 @@ struct CarLamp {
         on = 0;
         state = 0;
     }
-    int* target;                       // 0x00
-    int off;                           // 0x04
-    int on;                            // 0x08
+    // 2026-12-15 (iteration 214): was `int* target; int off; int on;` (the constructor writes the material's texture slot, as LightRec::target).
+    Texture** target;                  // 0x00: the material's texture slot
+    Texture* off;                      // 0x04
+    Texture* on;                       // 0x08
     BYTE state;                        // 0x0c
     BYTE unkd[3];
 };
 
 // One light record (0x1c bytes; 12 per car in five arrays at Car+0x1bd40...): ctor 0x464a70 (the
 // vector constructor iterator calls it), empty destructor (0x402c90).
+#if 0 // 2026-12-15 (iteration 213): superseded by the typed LightRec below
 struct LightRec {
     LightRec();                        // 0x464a70
     ~LightRec() {}
@@ -302,6 +306,22 @@ struct LightRec {
     int unk10;                         // 0x10
     int unk14;                         // 0x14
     int unk18;                         // 0x18
+};
+#endif
+// 2026-12-15 (iteration 213): the field roles, from the readers (UpdateLights 0x45de90, RebuildLights 0x45a980, AttachLights 0x4646c0,
+// the snapshot restore 0x46bb90) and the writer (the constructor's glow-material branches): `mesh` is MeshModel::Find(light position)
+// (0x4b9790, float* in include/unk_4b8b10.h; UpdateLights breaks the light when *mesh > 0.3), `target` is the glow material's texture slot
+// (the constructor stores the material and its first dword, `off`), `on` the value the broken light writes (never set: 0).
+struct LightRec {
+    LightRec();                        // 0x464a70
+    ~LightRec() {}
+    CarLight* light;                   // 0x00: the glow sprite (deleted by ~CarObject)
+    BYTE broken;                       // 0x04: set when the light is broken (was `flag`)
+    float* mesh;                       // 0x08: the damage value of the body mesh nearest the light
+    Texture** target;                  // 0x0c: the glow material's texture slot (the light is on while it holds `off`)
+    Texture* off;                      // 0x10: the texture while intact
+    int unk14;                         // 0x14
+    Texture* on;                       // 0x18: the texture when broken
 };
 
 // The queue at Car+0x1f160 (0xa8 bytes; ctor 0x40b4e0, push 0x40b580, flush 0x40b600): two arrays
@@ -336,14 +356,27 @@ struct FlareParams {
     float bias;                        // 0x08
 };
 
+// 2026-12-15 (iteration 233): CarTrace is TriCollector (include/unk_418570.h, via unk_481390.h): Car::vec1430 / vec1464 are the sweep
+// query class (Cast 0x418b90, ContactList 0x419be0; its vector reserve 0x4bcf30 / erase 0x484380 out of line). Old text:
+#if 0
 // A 0x34-byte recording buffer (Car+0x1430 and Car+0x1464): a vector with the capacity limit 0x11 stored at +0x30.
 struct CarTrace {
     CarTrace() { limit = 0x11; }
     void Reserve(unsigned int n);      // 0x4bcf30 (vector::reserve, out of line)
+#if 0 // 2026-12-15 (iteration 216): IntVector (include/unk_481390.h) is the same vector with the out-of-line Erase 0x484380
     std::vector<int> v;                // 0x00 (reserve(0x400) by the car constructor)
+#endif
+    IntVector v;                       // 0x00 (reserve(0x400) by the car constructor)
+#if 0 // 2026-12-15 (iteration 216): the query box and sphere pointer are members (Car::PlaceAt's sweep query, the file-local W7_Query before)
     BYTE unk10[0x30 - 0x10];
+#endif
+    BYTE unk10[0x14 - 0x10];
+    float minX, minY, minZ;            // 0x14: box of the sphere sweep
+    float maxX, maxY, maxZ;            // 0x20
+    SceneSphere* sphere;               // 0x2c: the swept sphere (Stage::Collect fills the triangle list)
     int limit;                         // 0x30
 };
+#endif
 
 // ---------------------------------------------------------------------------------------------
 // CarObject
@@ -373,6 +406,23 @@ struct EmptyBlock<0x34> {
     float dampRate;                    // 0x30: frontBumperConst/rearBumperConst
 };
 typedef EmptyBlock<0x34> CarSpring;
+
+// The 8-byte dashboard origin at Car+0x1ed0 (the EmptyBlock<8> instantiation, as for CarSpring: a separate struct would
+// give the constructor/destructor other symbols). Every gauge quad is scaled from it.
+// 2026-12-15 (iteration 212 merge): fakematch: the x/y + xy[2] union is the declaration shape, not evidence: plain `float x, y;` flips FUN_004a2440
+// (winmain.cpp, the declaration-count reactor); `float xy[2]` alone and this union are exact. The gauges read x and y.
+template <>
+struct EmptyBlock<8> {
+    EmptyBlock() {}
+    ~EmptyBlock() {}
+    union {
+        struct {
+            float x;                   // 0x00
+            float y;                   // 0x04
+        };
+        float xy[2];
+    };
+};
 
 // The 0x10-byte member at Car+0x1498 (the EmptyBlock<0x10> instantiation, as for CarSpring): the copy of the body's four
 // state ints (body+0x14c) that PhysicsStep restores after a collision.
@@ -546,9 +596,14 @@ public:
     CarModelCache* modelCache;         // 0xfa0: borrowed (Game+0x139424) or new 0x3c
     CarTextureCache* textureCache;     // 0xfa4: borrowed (arg a) or new 0x20
     int ownsCaches;                    // 0xfa8
+#if 0 // 2026-12-16 (iteration 246): the lists hold the loader's Sprites (ModelFile::ReadMaterial `new Sprite`; ModelFile takes CarList<Sprite*>*)
     CarList<MaterialSprite*> materials;   // 0xfac: state 0x03 (dtor 0x49ad30)
     CarList<MaterialSprite*> materials2;  // 0xfc0: state 0x04
     CarList<MaterialSprite*> materials3;  // 0xfd4: state 0x05 (copies made by the constructor's last loop)
+#endif
+    CarList<Sprite*> materials;           // 0xfac: state 0x03 (dtor 0x49ad30)
+    CarList<Sprite*> materials2;          // 0xfc0: state 0x04
+    CarList<Sprite*> materials3;          // 0xfd4: state 0x05 (copies made by the constructor's last loop)
     Vec3 unkfe8;                       // 0xfe8: state 0x06 (first car.ini field, LoadCarIni writes 0xfe8..0x1430)
     RawVec3 interiorLoc;               // 0xff4: car.ini interior camera location (CarIniView, unk_45e480.cpp)
     RawVec3 bumperLoc;                 // 0x1000
@@ -677,11 +732,17 @@ public:
     int unk1424;                       // 0x1424
     int unk1428;                       // 0x1428
     int airborne;                      // 0x142c: cleared by ResetControls
+#if 0 // 2026-12-15 (iteration 233): TriCollector
     CarTrace vec1430;                  // 0x1430: state 0x13 (reserve(0x400) by the ctor); +0x1460 = 0x11
     CarTrace vec1464;                  // 0x1464: state 0x14 (reserve(0x400)); +0x1494 = 0x11
+#endif
+    TriCollector vec1430;              // 0x1430: state 0x13 (reserve(0x400) by the ctor); +0x1460 = 0x11
+    TriCollector vec1464;              // 0x1464: state 0x14 (reserve(0x400)); +0x1494 = 0x11
     EmptyBlock<0x10> blk1498;          // 0x1498: state 0x15
     RawMatrix mat14a8;                 // 0x14a8: state 0x16
-    CarStageRef blk14e8;               // 0x14e8: state 0x17 (Car+0x14fc, the stage, lies in 0x14f0..0x1500)
+    // 2026-12-15 (iteration 211): was blk14e8: the stage the car drives on (+0x14) with the contact bookkeeping around it (savedPos restored after
+    // a collision, applied = contacts already applied to the body; src/unk_45ad10.cpp PhysicsStep, unk_481390.cpp/unk_48f130.cpp race loops).
+    CarStageRef stageRef;               // 0x14e8: state 0x17 (Car+0x14fc, the stage, lies in 0x14f0..0x1500)
     RawMatrix mat1500[6];              // 0x1500: state 0x18
     RawMatrix tyreSurface[30];         // 0x1680: state 0x19 (30 surfaces)
     BYTE unk1e00[4];
@@ -710,7 +771,11 @@ public:
     float overlaySpeedMax;             // 0x1f0c
     float interiorRpmMax;              // 0x1f10: interior gauge maxima (UpdateVisuals divides the rpm / speed by them)
     float interiorSpeedMax;            // 0x1f14
+    // 2026-12-15 (iteration 226): typed as the ShadowCaster (include/unk_4ba440.h); old line:
+#if 0
     PolyObject* shadow;                // 0x1f18: ShadowCaster (new 0x178, ctor 0x4ba5a0)
+#endif
+    ShadowCaster* shadow;              // 0x1f18: ShadowCaster (new 0x178, ctor 0x4ba5a0)
     ModelObject* shadowTyre[4];        // 0x1f1c
     ModelObject* obj1f2c;              // 0x1f2c
     SpringFollower follower0;          // 0x1f30: state 0x1e (250.0, 3.5, 0.1 set by the ctor)
@@ -721,7 +786,10 @@ public:
     RawMatrix trunkMatrix;             // 0x1fb0: state 0x21
     ModelObject* obj1ff0;              // 0x1ff0
     ModelObject* wipers;               // 0x1ff4
+#if 0 // 2026-12-15 (iteration 239): MeshSet (OwnedSet retired)
     OwnedSet* set1ff8;                 // 0x1ff8
+#endif
+    MeshSet*  set1ff8;                 // 0x1ff8
     int rainy;                         // 0x1ffc
     BYTE unk2000[0x2004 - 0x2000];
     ModelObject* obj2004;              // 0x2004
@@ -747,12 +815,20 @@ public:
     int colourA;                       // 0x2074
     int colourB;                       // 0x2078
     int colourC;                       // 0x207c
+#if 0 // 2026-12-15 (iteration 239): MeshSet (OwnedSet retired)
     OwnedSet* set2080;                 // 0x2080
     OwnedSet* set2084;                 // 0x2084
     OwnedSet* set2088;                 // 0x2088
     OwnedSet* set208c;                 // 0x208c
     OwnedSet* set2090;                 // 0x2090
     OwnedSet* set2094;                 // 0x2094
+#endif
+    MeshSet*  set2080;                 // 0x2080
+    MeshSet*  set2084;                 // 0x2084
+    MeshSet*  set2088;                 // 0x2088
+    MeshSet*  set208c;                 // 0x208c
+    MeshSet*  set2090;                 // 0x2090
+    MeshSet*  set2094;                 // 0x2094
     float mix0;                        // 0x2098: 0.5 after PlaceAt
     float mix1;                        // 0x209c
     int unk20a0;                       // 0x20a0
@@ -765,7 +841,10 @@ public:
     Vec3 exhaustPos;                   // 0x20dc: ext_pipe01 location
     int exhaustFlag;                   // 0x20e8: set when the model has ext_pipe01
     PolyObject* reflection;            // 0x20ec: 0x330-byte ParallelShadow (ctor 0x4703c0)
+#if 0 // 2026-12-15 (iteration 239): ChunkList (MeshHandleList retired)
     MeshHandleList meshes;             // 0x20f0: state 0x2b
+#endif
+    ChunkList meshes;                  // 0x20f0: state 0x2b
     WheelSpray spray;                  // 0x2100: state 0x2c (size 0x12c)
     CarEmitterB smokeB;                // 0x222c: state 0x2d (size 0x12c)
     CarParticles dust;                 // 0x2358: state 0x2e (size 0x130)
@@ -773,11 +852,21 @@ public:
     ExhaustSmoke exhaust;              // 0x25e8: state 0x30 (the class in unk_478020.h is 0x12c, the object 0x160)
     BYTE exhaustTail[0x160 - 0x12c];
     SkidMarks skid[4];                 // 0x2748: state 0x31, stride 0x6558
+#if 0 // 2026-12-15 (iteration 216): typed, the "no tracks drawn this step" flag of Car::BeginFrame / Update / EndFrame
     BYTE unk1bca8[0x1bcac - 0x1bca8];
+#endif
+    int noTracks;                      // 0x1bca8: set when Update drew the tyre tracks this step; EndFrame draws them otherwise
+#if 0 // 2026-12-15 (iteration 212): the weights are floats (UpdateSurfaceMix)
     int mix[4];                        // 0x1bcac: cleared by Reset
+#endif
+    float mix[4];                      // 0x1bcac: cleared by Reset
     EmptyInts8 unk1bcbc;            // 0x1bcbc: state 0x32 (overlaps the mix floats written by Reset)
+#if 0 // 2026-12-16 (iteration 246): the elements are the material list's Sprites
     std::vector<MaterialSprite*> vec1bcc4; // 0x1bcc4: state 0x33 (vector of part pointers)
     std::vector<MaterialSprite*> vec1bcd4; // 0x1bcd4: state 0x34 (vector of objects, SetVectorValue)
+#endif
+    std::vector<Sprite*> vec1bcc4;     // 0x1bcc4: state 0x33 (vector of part pointers)
+    std::vector<Sprite*> vec1bcd4;     // 0x1bcd4: state 0x34 (vector of objects, SetVectorValue)
     PolyObject* obj1bce4;              // 0x1bce4
     int kind;                          // 0x1bce8: arg d
     int arg1bcec;                      // 0x1bcec: arg e
@@ -785,7 +874,10 @@ public:
     CarLamp lamp1;                     // 0x1bd00
     CarLamp lamp2;                     // 0x1bd10
     CarLamp lamp3;                     // 0x1bd20
+#if 0 // 2026-12-15 (iteration 213): superseded by the typed marker below
     void* marker;                      // 0x1bd30
+#endif
+    MaterialSprite* marker;            // 0x1bd30: the "windows" material (unk38 = state, unk88 = colour)
     int window[3];                     // 0x1bd34
     LightRec lightFrontLeft[3];        // 0x1bd40: state 0x35
     LightRec lightFrontRight[3];       // 0x1bd94: state 0x36
@@ -826,27 +918,42 @@ public:
     Vec3 exhaustLoc;                   // 0x1c724: state 0x46
     int hitA;                          // 0x1c730: cleared by the constructor
     int hitB;                          // 0x1c734
+#if 0 // 2026-12-15 (iteration 214): split out below (UpdateLights / RebuildLights)
     BYTE unk1c738[4];
+#endif
+    int noFrontLight;                  // 0x1c738: 1 when no front light is intact (UpdateLights), cleared by RebuildLights
+#if 0 // 2026-12-15 (iteration 212): the wear values are floats (GetWheelDamage, GetState2)
     int wheelDamage[4];                // 0x1c73c: cleared by the constructor (loop)
+#endif
+    float wheelDamage[4];              // 0x1c73c: cleared by the constructor (loop)
     float damageBody;                  // 0x1c74c
     float damageZone2;                 // 0x1c750
     float damageZone3;                 // 0x1c754
     float damageZone1;                 // 0x1c758
     CarSnapshot snapshot[3];           // 0x1c75c: state 0x47
-    BYTE unk1c900[0x1c907 - 0x1c900];
+    BYTE damageLatch[7];               // 0x1c900: warned once per part: body, zone1..3, brake, wheel, steering (finished follows)
     BYTE finished;                     // 0x1c907
     int messageId;                     // 0x1c908
     int messageTime;                   // 0x1c90c
     float maxStrength;                 // 0x1c910: strongest contact of the step
     EmptyBlock<0x28> contacts[0x100];  // 0x1c914: state 0x48 (256 x 0x28 replay records)
     int contactCount;                  // 0x1f114: cleared by Reset
+#if 0 // 2026-12-15 (iteration 212): named stuckState / stuckTime (DetectStuck, 0x468720)
     int unk1f118;                      // 0x1f118
+#endif
+    int stuckState;                    // 0x1f118: 0 none, 1..4 (DetectStuck, 0x468720)
+#if 0 // (stuckTime, 2026-12-15 iteration 212: the old line)
     int unk1f11c;                      // 0x1f11c
+#endif
+    float stuckTime;                   // 0x1f11c: time in the stuck state
     int checkpoint;                    // 0x1f120: cleared by Reset
     int ring[4];                       // 0x1f124
     int ringIndex;                     // 0x1f134
     int ringMonotonic;                 // 0x1f138
+#if 0 // 2026-12-15 (iteration 212): DetectStuck / RespawnAtCheckpoint read it as a float
     int speedSq;                       // 0x1f13c: cleared by Reset
+#endif
+    float speedSq;                     // 0x1f13c: cleared by Reset
     float distanceDriven;              // 0x1f140
     int passed;                        // 0x1f144: cleared by Reset
     int raceTime;                      // 0x1f148: cleared by Reset
@@ -943,7 +1050,7 @@ typedef char Car_tractionMask_check[CAR_OFFSET(tractionMask) == 0x1ec4 && CAR_OF
 typedef char Car_unk1c73c_check[CAR_OFFSET(wheelDamage) == 0x1c73c && CAR_OFFSET(damageBody) == 0x1c74c ? 1 : -1];
 typedef char Car_unk2074_check[CAR_OFFSET(colourA) == 0x2074 && CAR_OFFSET(noise) == 0x20a8 && CAR_OFFSET(driver) == 0x2048 ? 1 : -1];
 typedef char Car_unk1f158_check[CAR_OFFSET(tracks) == 0x1f158 && CAR_OFFSET(rainy) == 0x1ffc && CAR_OFFSET(unk200c) == 0x200c ? 1 : -1];
-typedef char Car_stage_check[CAR_OFFSET(blk14e8) + 0x14 == 0x14fc && CAR_OFFSET(cockpit) == 0x1eb4 ? 1 : -1];
+typedef char Car_stage_check[CAR_OFFSET(stageRef) + 0x14 == 0x14fc && CAR_OFFSET(cockpit) == 0x1eb4 ? 1 : -1];
 typedef char CarSpring_size_check[sizeof(CarSpring) == 0x34 ? 1 : -1];
 typedef char CarEventQueue_size_check[sizeof(CarEventQueue) == 0xa8 ? 1 : -1];
 typedef char LightRec_size_check[sizeof(LightRec) == 0x1c ? 1 : -1];

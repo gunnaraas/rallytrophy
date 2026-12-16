@@ -9,6 +9,18 @@
 #include <vector>
 #include <math.h>
 #include <stdlib.h>
+// 2026-12-16 (iteration 248): MenuGame is Game: the game object's members are read through include/unk_4303e0.h (and its prerequisites).
+#include "unk_445e80.h"
+#include "unk_44ea60.h"
+#include "unk_43f9e0.h"
+#include "unk_43c590.h"
+#include "unk_43a390.h"
+#include "unk_43d770.h"
+#include "unk_44b930.h"
+#include "unk_441370.h"
+#include "unk_45e480.h"
+#include "hud_prims.h"
+#include "unk_4303e0.h"
 
 extern "C" void __fastcall FUN_00485400(void* host); // T_56b0b8::FUN_00485400 (thiscall)
 
@@ -23,17 +35,22 @@ static const float B2_COLW = 400.0f;     // 0x4e171c
 
 
 
+#include "hud_pair.h"
+#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
 struct NR_Point {
     NR_Point() {}
     NR_Point(const NR_Point& other);
     ~NR_Point() {}
     float x, y;
 };
+#endif
+#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
 class NR_Rect {
 public:
     NR_Rect(NR_Point upper, HudPoint lower);
     float fields[5];
 };
+#endif
 struct NR_Vec {
     std::allocator<UIRect*> alloc;
     UIRect** first;
@@ -69,6 +86,8 @@ MenuScreenA48::~MenuScreenA48()
 }
 
 
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct NS_String {
     int alloc;
     char* ptr;
@@ -163,7 +182,7 @@ int MenuScreenA48::Frame()
     float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
     float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
     DAT_0056b0bc->ClearKeys();
-    TextRenderer* text = m_game->text;
+    WrappedGlyphFont* text = m_game->smallText;
     int first = 1;
     int wait = 0;
     while (PumpMessages(wait) && !done && !clicked) {
@@ -255,10 +274,10 @@ int MenuScreenA48::Frame()
                 Toggle(&DAT_00501314, dir);
                 break;
             case 2:
-                FUN_00438c40(&DAT_00501320, dir, 0, 3);
+                AdjustValue(&DAT_00501320, dir, 0, 3);
                 break;
             case 3:
-                FUN_00438c40(&DAT_00501324, dir, 0, 6);
+                AdjustValue(&DAT_00501324, dir, 0, 6);
                 break;
             }
         }
@@ -280,7 +299,7 @@ int MenuScreenA48::Frame()
                 HudPoint one;
                 if (selected) { col.value = DAT_00508c0c; one.x = 1.0f; one.y = 1.0f; }
                 else { col.value = DAT_00508c04; one.x = 1.0f; one.y = 1.0f; }
-                text->color = col.value;
+                text->color.value = col.value;
                 text->Print(DAT_0056b0ac, items[i].x, items[i].y, items[i].text.c_str(), 0, one.x, one.y);
                 HudPoint pos;
                 pos.x = B2_listX * DAT_0056aea8;
@@ -300,7 +319,7 @@ int MenuScreenA48::Frame()
                     break;
                 }
             }
-            ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, 4, 0, 1, 1, -1.0f);
+            DAT_0056b0c8->DrawMenuFrame(1, 4, 0, 1, 1, -1.0f);
             DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
             DAT_0056b0ac->EndScene();
             DAT_0056b0ac->Present();
@@ -322,7 +341,7 @@ int MenuScreenA48::Frame()
 // Evidence: docs/analysis/network-options-rects.md.
 void MenuScreenA48::BuildRects()
 {
-    NR_Point top, bottom;
+    Pair top, bottom;
     float y = NR_Y - 10.0f;
     UIRect* r;
     for (int i = 0; i < 4; ++i) {
@@ -330,26 +349,26 @@ void MenuScreenA48::BuildRects()
         bottom.x = NR_X + 960.0f;
         top.y = y + (float)i * NR_Step;
         bottom.y = y + (float)(i + 1) * NR_Step;
-        r = (UIRect*)new NR_Rect(top, *(HudPoint*)&bottom);
+        r = (UIRect*)new A_Rect(top, *(HudPoint*)&bottom);
         ((NR_Vec*)&m_items)->PushBack(r);
     }
     top.x = NR_X;
     top.y = 607.0f;
     bottom.x = NR_X + 420.0f;
     bottom.y = NR_Step * 607.0f;
-    r = (UIRect*)new NR_Rect(top, *(HudPoint*)&bottom);
+    r = (UIRect*)new A_Rect(top, *(HudPoint*)&bottom);
     ((NR_Vec*)&m_items)->PushBack(r);
     top.x = 500.0f;
     bottom.x = 550.0f;
     top.y = NR_Y;
     bottom.y = NR_Y + 221.0f;
-    r = (UIRect*)new NR_Rect(top, *(HudPoint*)&bottom);
+    r = (UIRect*)new A_Rect(top, *(HudPoint*)&bottom);
     ((NR_Vec*)&m_items)->PushBack(r);
     top.x = 900.0f;
     bottom.x = 950.0f;
     top.y = NR_Y;
     bottom.y = NR_Y + 221.0f;
-    r = (UIRect*)new NR_Rect(top, *(HudPoint*)&bottom);
+    r = (UIRect*)new A_Rect(top, *(HudPoint*)&bottom);
     ((NR_Vec*)&m_items)->PushBack(r);
 }
 

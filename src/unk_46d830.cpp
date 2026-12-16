@@ -151,7 +151,7 @@ CarRain::CarRain(int count)
         pColor += 11; pNormal += 11; pU += 11; pV += 11; pU2 += 11; pV2 += 11;
     }
     }
-    unk8 = 0;
+    id = 0; // 2026-12-15 (iteration 237): SceneNode::id (was unk8)
 }
 
 // FUNCTION: RALLYTROPHY 0x46dc50
@@ -273,6 +273,15 @@ void CarRain::Init(RainScene* scene)
 }
 
 
+// 2026-12-15 (iteration 237): SceneNode::boundsA (was CarRain::bounds, CarBounds: min / max / radius are a / b / d); the box is scaled by
+// ScaleBox (CarPoint::operator*= of the old view).
+static __forceinline void ScaleBox(ScenePoint& p, float k)
+{
+    p.x *= k;
+    p.y *= k;
+    p.z *= k;
+}
+
 // original: FUN_0046e1a0
 // FUNCTION: RALLYTROPHY 0x46e1a0
 // Bounds struct copied by an inline member-wise operator= (SceneBounds style), then scaled by an inline
@@ -282,13 +291,13 @@ void CarRain::Init(RainScene* scene)
 // History: analysis/history/unk_46d830.md
 void CarRain::SetBounds(CarBodyObject* body, CarBodyObject* trunk, CarBodyObject* hood)
 {
-    bounds = body->bounds;
-    bounds.radius *= 1.1f;
+    boundsA = body->bounds;
+    boundsA.d *= 1.1f;
     bodyObject = body;
     trunkObject = trunk;
     hoodObject = hood;
-    bounds.min *= 1.1f;
-    bounds.max *= 1.1f;
+    ScaleBox(boundsA.a, 1.1f);
+    ScaleBox(boundsA.b, 1.1f);
 }
 
 extern float DAT_004e1f38;
@@ -385,8 +394,10 @@ void CarRain::Render(RenderDevice* device, Camera* camera)
         liveHood.Multiply(&liveBody);
     }
     mesh->material = texture;
-    Vec3 right = camera->right;
-    Vec3 up = camera->up;
+    // 2026-12-15 (iteration 236): interim view: the axes as direct Vec3 members of the camera (CameraAxes, include/view_object.h: with
+    // camera->Right() / Up() 4 bytes differ); was `camera->right` / `camera->up` of the retired Camera field view.
+    Vec3 right = ((CameraAxes*)camera)->right;
+    Vec3 up = ((CameraAxes*)camera)->up;
     EffectVertex* v = mesh->vertices;
     Color color;
     color.value = 0xffffffff;

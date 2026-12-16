@@ -7,10 +7,11 @@ extern int DAT_00502430[3];
 
 
 // FUNCTION: RALLYTROPHY 0x4b5140
-void Mat4Src::Init(const Mat4* rot)
+// 2026-12-15 (iteration 218): Mat4Src (int v[4]) is the body's orientation Quat (x, y, z, w); the old head was `void Mat4Src::Init(...)` with `float* q = (float*)v;`.
+void Quat::Init(const SceneTransform* rot)
 {
     const float* m = rot->m;
-    float* q = (float*)v;
+    float* q = &x;
     float s = (m[5] + m[0]) + m[10];
     if (s > 0.0f) {
         s = (float)sqrt(s + 1.0f);

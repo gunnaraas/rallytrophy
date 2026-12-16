@@ -6,6 +6,18 @@
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "model_triangle_cache.h"
+// 2026-12-15 (iteration 241): DAT_0056b0c8 is the Game (was the GameView view): the Game class and its remaining prerequisite headers.
+#include "unk_450ee0.h"
+#include "unk_445e80.h"
+#include "unk_43f9e0.h"
+#include "unk_439170.h"
+#include "unk_43c590.h"
+#include "unk_43a390.h"
+#include "unk_43d770.h"
+#include "unk_44ea60.h"
+#include "unk_44b930.h"
+#include "unk_441370.h"
+#include "unk_4303e0.h"
 
 extern ConfigKey DAT_004ff3e8[];       // 58 keys of data/settings/cpuNN.ini
 extern char DAT_004ff5b8[];            // "data/settings/cpu01.ini" (digits patched)
@@ -249,13 +261,13 @@ void Player::CreateCar()
     CarTextureCache* setup;
     if (isLocal) {
         index = DAT_00501424;
-        setup = (CarTextureCache*)DAT_0056b0c8->textures1;
+        setup = &DAT_0056b0c8->textures1; // 2026-12-15 (iteration 241): was `(CarTextureCache*)DAT_0056b0c8->textures1` (GameView BYTE array)
         mode = 1;
     } else {
         index = DAT_00501420;
         if (b > DAT_004ff5dc[index]) b = DAT_004ff5dc[index];
         if (a > DAT_004ff5f0[index]) a = DAT_004ff5f0[index];
-        setup = (CarTextureCache*)DAT_0056b0c8->textures2;
+        setup = &DAT_0056b0c8->textures2; // 2026-12-15 (iteration 241): was `(CarTextureCache*)DAT_0056b0c8->textures2`
     }
     if (roundState == 2) { mode = 4; flag = 0; b = 0; a = 0; setup = 0; }
     Car* c = new Car(setup, carModel, index, b, flag, a, mode);
@@ -386,7 +398,7 @@ void Player::UpdateAI(float dt, int local)
 // FUNCTION: RALLYTROPHY 0x491e10
 AiPath* Player::GetAiPath()
 {
-    return ((CarSub*)car->blk14e8.stage)->aiPath;
+    return ((CarSub*)car->stageRef.stage)->aiPath;
 }
 
 // FUNCTION: RALLYTROPHY 0x491f70

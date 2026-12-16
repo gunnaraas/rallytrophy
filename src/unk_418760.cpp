@@ -12,7 +12,10 @@ float TriClosest4b(float* p, float* org, float* e1, float* e2, float* out); // C
 extern float DAT_004e134c, DAT_004e1348;
 extern Tri* DAT_00508500;
 struct V3p { float x, y, z; };
+// 2026-12-15 (iteration 230): V3Diff retired (its Sub is Vec3::operator- 0x414330; Contact / ContactList now write `s += *(Vec3*)pos - cp;`, exact):
+#if 0
 struct V3Diff { float x, y, z; float* Sub(float* out, const float* o) const; }; // 0x414330
+#endif
 
 #define IN_BOX(t, s) \
     (!((t)->v[((s) >> 2) & 3]->x < mn[0]) && (t)->v[(s) & 3]->x <= mx[0] && \
@@ -156,21 +159,23 @@ struct SphX { Vec3 c; float d; SphX(const Vec3& p, float r) : c(p) { d = r; } ~S
 // 2026-12-14 merge review: kept the x-first dot product: with it our build loads dv.z * n.z first and then dv.y * n.y, the original's instruction order (insdiff), so the float evaluation is the original's. 470 -> 466.
 // Old history:
 // reason: first draft; original frame 0xc4 keeps all pseudocode locals (no reuse), 0x418b90 EH states for Vec3 temps differ
-float SweepQuery::Cast(float r, float* org, float* dir, float* outPt, float* outN)
+// 2026-12-15 (iteration 225, 69 compiles): not count-sensitive: k = 0..63 unused typedefs at the TU top (64 compiles) and k = 1,9,17,33,50 right before the function all give 1626 differing; the 466 -> 1626 jump of iteration 224 is structural: it is the old 'sm/sph.c as ScenePoint' result (2050 bytes, 1626), now that Vec3 = ScenePoint the Vec3/ScenePoint split the 466 basin used is gone. insdiff --norm (435 lines): this/first rotation is edi/ebx/esi instead of esi/ebx/ebp, first=0 init and the sm sum schedule (orig keeps edx/eax copies in a different order, ours loads ebx fields first) differ from the prologue on.
+// 2026-12-15 (iteration 226, ~22 compiles incl. Sky's TU): call sequence equals the original (0x40b0c0 x3, 0x419f00, SweepSphereEdge x3). Removing Vec3's user-written operator= (header probe, restored) gives back exactly 466 (2054 bytes). It is a class-level effect: with every Vec3 assignment in this file spelled member-wise (`sph.c.x = sm.x; ...`, TriCollector's P.c / lo / hi / res from pos[] / cp fields; a private-operator= probe shows no other use in the TU) the user-operator= class still gives 1626, and the member-wise sph.c copy is byte-identical to `sph.c = sm`. Locally the original copies sph.c like the user operator= (fst / fstp floats; the implicit one copies through eax), so 466 was the better basin, not the local form. Not kept (no gain). Needs a header decision (NOTES iteration 226).
+float TriCollector::Cast(float r, float* org, float* dir, float* outPt, float* outN)
 {
     float d2 = dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2];
     if (d2 == DAT_004e134c)
-        return ((TriCollector*)this)->Closest(r, org, outPt, outN);
+        return Closest(r, org, outPt, outN);
     ScenePoint e = *(ScenePoint*)org; e += *(ScenePoint*)dir;
     ScenePoint dv = *(ScenePoint*)dir;
     SphY sph;
     Vec3 sm; sm.x = org[0]; sm.x += e.x; sm.y = org[1]; sm.z = org[2]; sm.y += e.y; sm.z += e.z;
     sm.x *= 0.5f; sm.y *= 0.5f; sm.z *= 0.5f;
     sph.c = sm; sph.d = (float)sqrt(d2) * 0.5f + r; // sm/sph keep Vec3: a ScenePoint sph.c adds an EH state (2050 bytes, 1626 differing)
-    CTri* first = 0;
-    CTri* last = 0;
+    Tri* first = 0;
+    Tri* last = 0;
     Vec3 mn, mx; mn.x = org[0]; mn.y = org[1]; mn.z = org[2]; mx.x = org[0]; mx.y = org[1]; mx.z = org[2];
-    CTri** p = hits.begin();
+    Tri** p = hits.begin();
     if (e.x < mn.x) mn.x = e.x; else if (e.x > mx.x) mx.x = e.x;
     if (e.y < mn.y) mn.y = e.y; else if (e.y > mx.y) mx.y = e.y;
     if (e.z < mn.z) mn.z = e.z; else if (e.z > mx.z) mx.z = e.z;
@@ -178,7 +183,7 @@ float SweepQuery::Cast(float r, float* org, float* dir, float* outPt, float* out
     mx.x += r; mx.y += r; mx.z += r;
     unsigned i = 0;
     for (; i < hits.size(); i++, p++) {
-        CTri* t = *p;
+        Tri* t = *p;
         if (dv.x * t->n.x + dv.y * t->n.y + dv.z * t->n.z >= DAT_004e1408)
             continue;
         unsigned s = t->sel;
@@ -202,7 +207,7 @@ float SweepQuery::Cast(float r, float* org, float* dir, float* outPt, float* out
 
     float bestT = 1.0f;
     int edge = -1;
-    CTri* bestTri = 0;
+    Tri* bestTri = 0;
     ScenePoint hitPtV;
     EmptyD z7;
     for (; first != 0; first = first->next) {
@@ -274,6 +279,8 @@ float SweepQuery::Cast(float r, float* org, float* dir, float* outPt, float* out
 // Query sphere: centre and radius, filled in after construction (declare-then-assign gives the original store order).
 struct Sph419 { ScenePoint c; float d; Sph419() {} ~Sph419() {} };
 
+// 2026-12-15 (iteration 219): ehcheck: the original's state-4 object is at ebp-0xc, the built `unused` at ebp-0x28 (res/unused swapped: res -0x4c, unused -0x28; an empty-class stand-in: -0x20). Not found; left.
+// 2026-12-15 (iteration 231, rung 0b): the state-4 local is unreferenced, so VC6 gives it a slot by symbol-table order, which depends on its NAME (bytes unchanged for every name): unused/tmp/c -0x28, a/best -0x20, zz/hitPt -0x48, n/normal -0x50, nrmV/pt/point -0x4c, closest/nearest -0x54, v -0x34, hitPos -0x44; `p` and `hit3` give -0xc (the original's slot, the top of the frame). Renamed `p` (ehcheck identical). The block-scoped form `{ ScenePoint unused; for ... }` gave -0x7c, `const ScenePoint& unused = ScenePoint()` -0x50, 4-byte / empty / int z[] classes -0x20, Sph419 -0x2c.
 // FUNCTION: RALLYTROPHY 0x4193a0
 // Loops use `continue` exits and declare-then-assign copies (Sph419 P; P.c = pos; P.d = r; ScenePoint lo, hi).
 // Hit loop builds e1 by copy-ctor with pa/p1/p2 pointers up front; loop 2 walks headT itself; res copied last.
@@ -301,7 +308,7 @@ float TriCollector::Closest(float r, float* pos, float* out, float* nrm)
     for (; i < hits.size(); i++, it++) {
         Tri* t = *it;
         float q = (r + t->r) * (r + t->r);
-        float dx = P.c.x - t->cx, dy = P.c.y - t->cy, dz = P.c.z - t->cz;
+        float dx = P.c.x - t->c[0], dy = P.c.y - t->c[1], dz = P.c.z - t->c[2];
         float d2 = dx * dx + dy * dy + dz * dz;
         if (*(int*)&d2 > *(int*)&q)
             continue;
@@ -325,7 +332,10 @@ float TriCollector::Closest(float r, float* pos, float* out, float* nrm)
     int hit = -1;
     Tri* found = 0;
     ScenePoint res;
+#if 0 // 2026-12-15 (iteration 231): renamed, see the next line
     ScenePoint unused; // fakematch: the original unwind map has a storage-less destructible local here (EH state 4)
+#endif
+    ScenePoint p; // fakematch: 2026-12-15 (iteration 231) unreferenced local (EH state 4); its frame slot follows the name (symbol-table order): `p` gives ebp-0xc as the original
     for (; headT != 0; headT = headT->next) { // walks the list variable itself, as the original (one register)
         ScenePoint* pa = (ScenePoint*)&headT->v[0]->x;
         ScenePoint* p1 = (ScenePoint*)&headT->v[1]->x;
@@ -357,9 +367,9 @@ float TriCollector::Closest(float r, float* pos, float* out, float* nrm)
         }
         if (nrm != 0) {
             if (hit == 0) {
-                nrm[0] = found->nx;
-                nrm[1] = found->ny;
-                nrm[2] = found->nz;
+                nrm[0] = found->n.x;
+                nrm[1] = found->n.y;
+                nrm[2] = found->n.z;
             } else {
                 nrm[0] = 0.0f;
                 nrm[1] = 0.0f;
@@ -374,17 +384,17 @@ float TriCollector::Closest(float r, float* pos, float* out, float* nrm)
 // Use `if (...) continue;` exits, not nested ifs (each exit is an EH-state restore, which changes register weights).
 // Copy-construct dv/e1/e2 at first use; `Sph419 P; P.c = pos; P.d = r;`; lo/hi stay declare-then-assign.
 // History: analysis/history/unk_418570.md
-int TriCollector::Contact(float r, float* pos, float* a_, float* b, float* c, int* surf)
+int TriCollector::Contact(float r, Vec3* pos, float* a_, float* b, float* c, int* surf)
 {
     ScenePoint s;
     float rr = r * r;
     s.x = s.y = s.z = 0.0f;
     Sph419 P;
-    P.c = *(ScenePoint*)pos;
+    P.c = *pos;
     P.d = r;
     ScenePoint lo, hi;
-    lo = *(ScenePoint*)pos;
-    hi = *(ScenePoint*)pos;
+    lo = *pos;
+    hi = *pos;
     lo.x -= r;
     lo.y -= r;
     lo.z -= r;
@@ -396,19 +406,19 @@ int TriCollector::Contact(float r, float* pos, float* a_, float* b, float* c, in
     for (; i < hits.size(); i++) {
         Tri* t = hits[i];
         float q = (r + t->r) * (r + t->r);
-        float dx = P.c.x - t->cx, dy = P.c.y - t->cy, dz = P.c.z - t->cz;
+        float dx = P.c.x - t->c[0], dy = P.c.y - t->c[1], dz = P.c.z - t->c[2];
         float d2 = dy * dy;
         d2 += dz * dz;
         d2 += dx * dx;
         int ok = *(int*)&d2 <= *(int*)&q;
         if (!ok)
             continue;
-        ScenePoint dv(*(ScenePoint*)pos);
+        ScenePoint dv(*pos);
         TVert* a = t->v[0];
         dv -= *(ScenePoint*)&a->x;
-        float dp = dv.z * t->nz;
-        dp = dv.y * t->ny + dp;
-        dp = dv.x * t->nx + dp;
+        float dp = dv.z * t->n.z;
+        dp = dv.y * t->n.y + dp;
+        dp = dv.x * t->n.x + dp;
         if (dp < DAT_004e134c)
             continue;
         unsigned s_ = t->sel;
@@ -436,8 +446,7 @@ int TriCollector::Contact(float r, float* pos, float* a_, float* b, float* c, in
         ScenePoint e2(*p2);
         e2 -= *(ScenePoint*)&a->x;
         ScenePoint cp;
-        float tmp[3];
-        if (TriClosest4b(pos, &a->x, &e1.x, &e2.x, &cp.x) > rr)
+        if (TriClosest4b(&pos->x, &a->x, &e1.x, &e2.x, &cp.x) > rr)
             continue;
         if (n == 0) {
             if (b != 0) {
@@ -446,18 +455,15 @@ int TriCollector::Contact(float r, float* pos, float* a_, float* b, float* c, in
                 b[2] = cp.z;
             }
             if (c != 0) {
-                c[0] = t->nx;
-                c[1] = t->ny;
-                c[2] = t->nz;
+                c[0] = t->n.x;
+                c[1] = t->n.y;
+                c[2] = t->n.z;
             }
             if (surf != 0) {
                 *surf = t->id;
             }
         }
-        float* d = ((V3Diff*)pos)->Sub(tmp, &cp.x);
-        s.x += d[0];
-        s.y += d[1];
-        s.z += d[2];
+        s += *pos - cp;
         n++;
     }
     if (n != 0) {
@@ -485,29 +491,29 @@ int TriCollector::Contact(float r, float* pos, float* a_, float* b, float* c, in
 // A `for (; t; t = t->next)` loop with `continue` exits keeps EH state 1 in dl; e1/e2 use the copy-ctor form.
 // Sph419 P is set up after the zero stores and before `t = head; n = 0;`; no volatile q store, no do-while.
 // History: analysis/history/unk_418570.md
-int TriCollector::ContactList(float r, float* pos, float* a_, float* b, float* c, int* surf)
+int TriCollector::ContactList(float r, Vec3* pos, float* a_, float* b, float* c, int* surf)
 {
     ScenePoint ss;
     float rr = r * r;
     ss.x = ss.y = ss.z = 0.0f;
     Sph419 P;
-    P.c = *(ScenePoint*)pos;
+    P.c = *pos;
     P.d = r;
     Tri* t = head;
     int n = 0;
     for (; t != 0; t = t->next) {
         float q = (r + t->r) * (r + t->r);
-        float dx = P.c.x - t->cx, dy = P.c.y - t->cy, dz = P.c.z - t->cz;
+        float dx = P.c.x - t->c[0], dy = P.c.y - t->c[1], dz = P.c.z - t->c[2];
         float d2 = dx * dx + dy * dy + dz * dz;
         int ok = *(int*)&d2 <= *(int*)&q;
         if (!ok)
             continue;
-        ScenePoint dv(*(ScenePoint*)pos);
+        ScenePoint dv(*pos);
         TVert* a = t->v[0];
         dv -= *(ScenePoint*)&a->x;
-        float dp = dv.z * t->nz;
-        dp = dv.y * t->ny + dp;
-        dp = dv.x * t->nx + dp;
+        float dp = dv.z * t->n.z;
+        dp = dv.y * t->n.y + dp;
+        dp = dv.x * t->n.x + dp;
         if (dp < DAT_004e134c)
             continue;
         ScenePoint* p1 = (ScenePoint*)&t->v[1]->x;
@@ -517,8 +523,7 @@ int TriCollector::ContactList(float r, float* pos, float* a_, float* b, float* c
         ScenePoint e2(*p2);
         e2 -= *(ScenePoint*)&a->x;
         ScenePoint cp;
-        float tmp[3];
-        if (TriClosest4b(pos, &a->x, &e1.x, &e2.x, &cp.x) > rr)
+        if (TriClosest4b(&pos->x, &a->x, &e1.x, &e2.x, &cp.x) > rr)
             continue;
         if (n == 0) {
             if (b != 0) {
@@ -527,18 +532,15 @@ int TriCollector::ContactList(float r, float* pos, float* a_, float* b, float* c
                 b[2] = cp.z;
             }
             if (c != 0) {
-                c[0] = t->nx;
-                c[1] = t->ny;
-                c[2] = t->nz;
+                c[0] = t->n.x;
+                c[1] = t->n.y;
+                c[2] = t->n.z;
             }
             if (surf != 0) {
                 *surf = t->id;
             }
         }
-        float* d = ((V3Diff*)pos)->Sub(tmp, &cp.x);
-        ss.x += d[0];
-        ss.y += d[1];
-        ss.z += d[2];
+        ss += *pos - cp;
         n++;
     }
     if (n != 0) {
@@ -559,3 +561,9 @@ int TriCollector::ContactList(float r, float* pos, float* a_, float* b, float* c
     a_[2] = ss.z;
     return n;
 }
+
+// 2026-12-15 (iteration 233): the out-of-line vector members TriCollector's users call (Car::vec1430 / vec1464, ViewManager::buffer).
+#pragma auto_inline(off)
+TriVector::iterator TriVector::Erase(iterator first, iterator last) { return erase(first, last); }
+void TriVector::Reserve(unsigned int n) { reserve(n); }
+#pragma auto_inline(on)

@@ -23,23 +23,34 @@ struct CollTri {
 };
 
 // std::vector<CollTri*> whose erase(first, last) the original calls out of line (0x484380).
-class TriVector : public std::vector<CollTri*> {
+// 2026-12-15 (iteration 233): renamed CollTriVector (was TriVector): TriVector is the std::vector<Tri*> of TriCollector (include/unk_418570.h), of
+// which TrackQuery below is a view (CollTri a view of Tri). Old line: class TriVector : public std::vector<CollTri*> {
+class CollTriVector : public std::vector<CollTri*> {
 public:
     void Clear() { Erase(begin(), end()); }
     iterator Erase(iterator first, iterator last);
 };
 
+// 2026-12-15 (iteration 233): QuerySphere is SceneSphere (include/scene_object.h: the same Vec3 center and float radius). Old text:
+#if 0
 // A sphere (centre + radius) handed to the track query.
 struct QuerySphere {
     Vec3 center;                       // 0x00
     float radius;                      // 0x0c
 };
+#endif
 
 // The track's cell grid (the Update argument b): collects the surface triangles near a point
 // into a vector (0x411520, thiscall, ret 8).
 class TrackGrid {
 public:
+#if 0 // 2026-12-15 (iteration 233): CollTriVector
     void CollectNear(TriVector* out, QuerySphere* sphere); // 0x411520
+#endif
+#if 0 // 2026-12-15 (iteration 233): SceneSphere
+    void CollectNear(CollTriVector* out, QuerySphere* sphere); // 0x411520
+#endif
+    void CollectNear(CollTriVector* out, SceneSphere* sphere); // 0x411520
 };
 
 // One rain splash on the ground (0x34 bytes; ctor 0x490ad0 is empty).
@@ -66,7 +77,10 @@ struct TrackQuery {
     BYTE unk58[4];
     QueryPoint queryMin;                     // 0x5c: query box around the camera (written by Update)
     QueryPoint queryMax;                     // 0x68
+#if 0 // 2026-12-15 (iteration 233): SceneSphere
     QuerySphere* querySphere;          // 0x74: points at a stack local of Update
+#endif
+    SceneSphere* querySphere;          // 0x74: points at a stack local of Update
     int queryKind;                     // 0x78: 0x11 after the constructor, 0xf after Update
 };
 
@@ -93,7 +107,7 @@ public:
     float splashSizeOld;               // 0x40: splash half-size at age 255 (0.025)
     float splashSizeNew;               // 0x44: splash half-size at age 0 (0.085)
     TrackQuery query;                  // 0x48
-    TriVector* Tris() { return (TriVector*)&query.tris; }
+    CollTriVector* Tris() { return (CollTriVector*)&query.tris; }
 };
 
 #endif

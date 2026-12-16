@@ -86,6 +86,9 @@ public:
     void Empty();      // 0x48e660 (empty, folded)
 };
 
+// 2026-12-15 (iteration 240): SceneXform is U40A7B0Owner (include/unk_40a7b0.h: its constructor 0x40a680; pos / m / unk4c / unk50 are
+// pos / mat / unk4c / m_target, ScenePoint / SceneTransform with the same empty destructors). Old text:
+#if 0
 // 0x54-byte scene transform block (ctor 0x40a680): a position, an identity 4x4 matrix and two spare fields.
 // Both unwind through the shared empty dtor 0x402c90.
 struct XformVec { float v[3]; XformVec() {} ~XformVec() {} };
@@ -98,4 +101,5 @@ public:
     int unk4c;              // 0x4c
     int unk50;              // 0x50
 };
+#endif
 #endif

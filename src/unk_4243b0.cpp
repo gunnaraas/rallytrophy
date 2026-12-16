@@ -11,6 +11,16 @@
 #include <string.h>
 #include <stddef.h>
 #include <vector>
+// 2026-12-16 (iteration 248): MenuGame is Game: the game object's members are read through include/unk_4303e0.h (and its prerequisites).
+#include "unk_445e80.h"
+#include "unk_44ea60.h"
+#include "unk_43a390.h"
+#include "unk_43d770.h"
+#include "unk_44b930.h"
+#include "unk_441370.h"
+#include "unk_45e480.h"
+#include "hud_prims.h"
+#include "unk_4303e0.h"
 
 extern float DAT_0057ba00;
 // The input object DAT_0056b0b4 (class T_56b0b4 in unk_495640.h, which conflicts with rallytrophy.h).
@@ -20,6 +30,10 @@ public:
 };
 extern InputConfig* DAT_0056b0b4_;
 
+// 2026-12-15 (iteration 235): 0x4243b0 is the font's colour setter, not a MenuScreen8DC method: every caller passes a font
+// (Game's font pointers; its body stores the argb at WrappedGlyphFont::color 0x120) and no code calls SetValue120. The copy
+// here is the one the linker kept for the folded SetColor overloads (include/glyph_font.h). Old text:
+#if 0
 // The int at +0x120 of the screen (inside the label array in the header; its use is not known).
 struct MenuScreen8DCValueView {
     BYTE unk0[0x120];
@@ -27,10 +41,16 @@ struct MenuScreen8DCValueView {
 };
 typedef char MenuScreen8DCValueView_check[offsetof(MenuScreen8DCValueView, value) == 0x120 ? 1 : -1];
 
-// FUNCTION: RALLYTROPHY 0x4243b0
 void MenuScreen8DC::SetValue120(int v)
 {
     ((MenuScreen8DCValueView*)this)->value = v;
+}
+#endif
+
+// FUNCTION: RALLYTROPHY 0x4243b0
+void WrappedGlyphFont::SetColor(ColorArg c)
+{
+    color.value = c.value;
 }
 
 // FUNCTION: RALLYTROPHY 0x4243c0
@@ -86,17 +106,24 @@ int MenuScreen8DC::Reset(MenuGame* game, NetRace* net)
 // The HUD rectangle constructor (0x4390a0) as this loader calls it: the lower right corner is copied inline from the
 // config vector.
 // A 2D point whose copy constructor is out of line (0x424300) and whose destructor is empty.
+#include "hud_pair.h"
+#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
 struct C_Point {
     C_Point(const C_Point& other);     // 0x424300
     ~C_Point() {}
     float x, y;
 };
+#endif
+#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
 class C_Rect {
 public:
     C_Rect(C_Point topLeft, HudPoint bottomRight);   // 0x4390a0
     float f[5];
 };
+#endif
 // A std::string (same layout) whose _Grow (0x402980) and _Eos (0x402960) stay out of line, as in the original.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class C_String {
 public:
     C_String(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
@@ -141,7 +168,7 @@ public:
     UIRect** last;
     UIRect** unk;
 };
-#define C_NEW(rect, ul, lr) rect = (UIRect*)new C_Rect(*(const C_Point*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr))
+#define C_NEW(rect, ul, lr) rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr))
 #define C_ADDI(rect, ul, lr) \
     do { \
         C_NEW(rect, ul, lr); \
@@ -198,7 +225,7 @@ int MenuScreen8DC::Frame()
     float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
     float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
     DAT_0056b0bc->ClearKeys();
-    TextRenderer* text = m_game->text;
+    WrappedGlyphFont* text = m_game->smallText;
     int first = 1;
     int wait = 0;
     while (PumpMessages(wait) && !done && !clicked) {
@@ -318,11 +345,12 @@ int MenuScreen8DC::Frame()
             HudPoint scale = *game->GetScale();
             for (int i = 0; i < 6; i++) {
                 int selected = (i == m_selected);
-                LoopSclQ sc;
+                // 2026-12-15 (iteration 219, EH findings C): col before sc (the original's unwind map has the 4-byte object in the lower slot, state 16, then the 8-byte one); same bytes.
                 LoopCol0 col;
+                LoopSclQ sc;
                 if (selected) { col.v = DAT_00508c0c; sc.x = 1.0f; sc.y = 1.0f; }
                 else { col.v = DAT_00508c04; sc.x = 1.0f; sc.y = 1.0f; }
-                text->color = col.v;
+                text->color.value = col.v;
                 text->Print(DAT_0056b0ac, six[i].x, six[i].y, six[i].text.c_str(), 0, sc.x, sc.y);
                 float x = DAT_004e1500 * DAT_0056aea8;
                 float y = six[i].y;
@@ -341,7 +369,7 @@ int MenuScreen8DC::Frame()
                     break;
                 }
             }
-            ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, 5, 0, 1, 1, -1.0f);
+            DAT_0056b0c8->DrawMenuFrame(1, 5, 0, 1, 1, -1.0f);
             DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
             DAT_0056b0ac->EndScene();
             DAT_0056b0ac->Present();

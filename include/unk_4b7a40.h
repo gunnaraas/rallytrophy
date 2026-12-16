@@ -8,6 +8,8 @@
 #include "scene_object.h"
 
 // std::string (VC6 layout) whose _Grow stays out of line (0x402980).
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct DrawNameString {
     bool Grow(unsigned int n, bool trim); // 0x402980
     void Assign(const char* s)
@@ -186,9 +188,24 @@ extern int DAT_00502470;
 extern int DAT_0057bdb0;
 
 // A float with an empty destructor (gives the constructor one unwind state).
+// 2026-12-15 (iteration 219): retired by the corrected layout below (DrawWord / DrawParams); no user left.
+#if 0
 struct DrawScalar {
     ~DrawScalar() {}
     float value;
+};
+#endif
+
+struct DrawWord {
+    ~DrawWord() {}
+    int value;
+};
+struct DrawParams {
+    ~DrawParams() {}
+    float a;       // 0x0
+    float b;       // 0x4
+    float c;       // 0x8
+    int mode;      // 0xc
 };
 
 class DrawContext : public SceneNode {
@@ -205,9 +222,12 @@ public:
     DrawArray<SceneNode*> normals;                      // 0x14c
     DrawArray<SceneNode*> specials;                     // 0x160: type-2 nodes
     // Three destructible members (EH states 5-7 in the constructor; 0x184 is plain); their roles are unknown.
-    ScenePoint unk174;                                  // 0x174
-    DrawScalar unk180;                                  // 0x180
-    int unk184;                                         // 0x184
+    // 2026-12-15 (iteration 219): 0x184 is not plain, see below.
+    // 2026-12-15 (iteration 219): the original destroys members at 0x174, 0x178 and 0x188 (ehcheck.py), not at 0x174 / 0x180 / 0x188.
+    // Slot90 receives &0x174 and the floats at 0x178 / 0x17c / 0x180 plus the dword at 0x184 (a mode flag): a 4-byte member and a
+    // 16-byte member. Previous layout: ScenePoint unk174 (0x174), DrawScalar unk180 (0x180), int unk184 (0x184).
+    DrawWord unk174;                                    // 0x174
+    DrawParams unk178;                                  // 0x178: three floats and the mode dword
     ScenePoint unk188;                                  // 0x188
 };
 #endif

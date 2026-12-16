@@ -83,11 +83,14 @@ struct StateWheel {
     BYTE unk32c[4];
 };
 
+// 2026-12-15 (iteration 233): StateQuery is TriCollector (include/unk_418570.h; FUN_00419770 is TriCollector::Contact). Old text:
+#if 0
 // Terrain query object at Car+0x1464.
 class StateQuery {
 public:
     int FUN_00419770(float height, float* pos, float* normal, float* depth, float* point, int* surface); // 0x419770
 };
+#endif
 
 // The terrain surface arrays of the stage (Car+0x14fc).
 struct StateStage {
@@ -135,8 +138,12 @@ struct CarStateView {
     float steerHist[8];                // 0x1354
     int steerIndex;                    // 0x1374
     BYTE unk1378[0x1464 - 0x1378];
+#if 0 // 2026-12-15 (iteration 233): TriCollector
     StateQuery query;                  // 0x1464
     BYTE unk1465[0x14fc - 0x1465];
+#endif
+    TriCollector query;                // 0x1464: Car::vec1464
+    BYTE unk1498[0x14fc - 0x1498];
     StateStage* stage;                 // 0x14fc
     BYTE unk1500[0x1680 - 0x1500];
     BYTE tyreSurface[30][0x40];        // 0x1680: tyre force records per surface

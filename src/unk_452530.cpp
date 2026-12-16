@@ -3,10 +3,25 @@
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "unk_452530.h"
+// 2026-12-15 (iteration 240): the Game (include/unk_4303e0.h, with the headers it needs first) for Game::PlayVictoryVideo.
+#include "unk_450ee0.h"
+#include "unk_445e80.h"
+#include "unk_43f9e0.h"
+#include "unk_439170.h"
+#include "unk_43c590.h"
+#include "unk_43a390.h"
+#include "unk_43d770.h"
+#include "unk_44ea60.h"
+#include "unk_44b930.h"
+#include "unk_441370.h"
+#include "unk_45e480.h"
+#include "unk_4303e0.h"
 
 // original: FUN_00452530 (cdecl, no arguments)
 // FUNCTION: RALLYTROPHY 0x452530
-void PlayVictoryVideo()
+// 2026-12-15 (iteration 240): was the free `void PlayVictoryVideo()`: the callers (Game::StartRace, Game::FUN_00433bc0) pass the Game
+// in ecx; this is never read.
+void Game::PlayVictoryVideo()
 {
     BinkVideo* video = new BinkVideo("data/video/victory.bik", DAT_0056b0ac, 1);
     int skip = 0;
@@ -49,6 +64,9 @@ void PlayVictoryVideo()
     DAT_0057ba24 = 0;
 }
 
+// 2026-12-15 (iteration 235): CaptionFont was a view of the font (WrappedGlyphFont, include/glyph_font.h): shadow / shadowX / shadowY
+// are its wrapping / wrapWidth / wrapLineHeight (0x130 / 0x134 / 0x138; PrintWrapped 0x4aa690 reads wrapWidth). Old text:
+#if 0
 // The caption fonts at GameView+0x1390c4 / +0x1390c0 as this file uses them.
 struct CaptionFont {
     BYTE unk0[0x1c];
@@ -71,26 +89,28 @@ struct CaptionFont {
     float GetWidth(const char* text, int flags); // 0x4aa430
     void Print(RenderDevice* device, float x, float y, const char* text, int flags, float sx, float sy); // 0x4a97a0
 };
+#endif
 
 // FUNCTION: RALLYTROPHY 0x4526e0
 // Exact 1,040-byte match / 78 relocations. A volatile store through y2's address keeps the final caption-coordinate
 // store ahead of the first FUN_004b69f0(0) argument push without changing y2's type or the function's frame.
-void GameView::ShowCountryVideo(int n)
+// 2026-12-15 (iteration 241): was `void GameView::ShowCountryVideo(int n)` (GameView is Game).
+void Game::ShowCountryVideo(int n)
 {
     char path[24] = "data/video/country1.bik";
     path[18] = (char)(n + '0');
     BinkVideo* video = new BinkVideo(path, DAT_0056b0ac, 0);
-    OverlayImage* image = new OverlayImage(DAT_0056b0ac, "data/menu/ImageCountryVideo.tga", 1, 1);
-    image->SetGrid(5, 6);
-    CaptionFont* smallFont = *(CaptionFont**)((char*)this + 0x1390c4);
-    CaptionFont* bigFont = *(CaptionFont**)((char*)this + 0x1390c0);
+    LoadingScreen* image = new LoadingScreen(DAT_0056b0ac, "data/menu/ImageCountryVideo.tga", 1, 1); // 2026-12-16 (iteration 246): was OverlayImage / SetGrid
+    image->SetBlend(5, 6);
+    WrappedGlyphFont* smallFont = smallText;
+    WrappedGlyphFont* bigFont = text1390c0;
     smallFont->SetScale(DAT_0056aea8, DAT_0056aeac);
     bigFont->SetScale(DAT_0056aea8, DAT_0056aeac);
-    smallFont->color = 0xffffffff;
-    bigFont->color = 0xff000000;
-    bigFont->shadow = 1;
-    bigFont->shadowY = bigFont->lineHeight * DAT_0056aeac;
-    bigFont->shadowX = DAT_0056aea8 * 780.0f;
+    smallFont->color.value = 0xffffffff;
+    bigFont->color.value = 0xff000000;
+    bigFont->wrapping = 1;
+    bigFont->wrapLineHeight = bigFont->lineHeight * DAT_0056aeac;
+    bigFont->wrapWidth = DAT_0056aea8 * 780.0f;
     int skip = 0;
     int first = 1;
     DAT_0056b0ac->SetRenderState(1, 2);
@@ -105,7 +125,7 @@ void GameView::ShowCountryVideo(int n)
     float y2;
     *(volatile float*)&y2 = DAT_0056aeac * 465.0f;
     while (PumpMessages(0) && !skip) {
-        DAT_0056b0c8->FUN_00432c00();
+        DAT_0056b0c8->Update();             // 2026-12-15 (iteration 241): was `DAT_0056b0c8->FUN_00432c00();`
         if (first) {
             DAT_0056b0bc->ClearKeys();
             DAT_0057ba20 = 0;
@@ -130,7 +150,7 @@ void GameView::ShowCountryVideo(int n)
             DAT_0056b0ac->Present();
         }
     }
-    bigFont->shadow = 0;
+    bigFont->wrapping = 0;
     if (image) {
         delete image;
     }

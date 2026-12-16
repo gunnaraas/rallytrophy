@@ -16,6 +16,8 @@
 extern "C" void fun_004bd000(void* p);
 extern float DAT_004e1348;
 struct ColSrc { int f[11]; char flag; };
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct CStr {
     std::allocator<char> alloc; char* ptr; unsigned int len; unsigned int res;
     bool Grow(unsigned int n, bool trim);
@@ -29,6 +31,8 @@ struct CStr {
 };
 #pragma comment(linker, "/alternatename:?Grow@CStr@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
 #pragma comment(linker, "/alternatename:?Eos@CStr@@QAEXI@Z=?_Eos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct ErrStr {
     std::allocator<char> alloc; char* ptr; unsigned int len; unsigned int res;
     void Assign(const CStr& x, unsigned int pos, unsigned int n);
@@ -58,8 +62,11 @@ struct ColTriRaw {
     int v[3];                    // 0x28
     int e[3];                    // 0x34
 };
+// 2026-12-15 (iteration 230): V3D / DV3 retired (the Sub calls are Vec3::operator- 0x414330; both sites write the operator as temporaries inside X87Cross( ... ), exact; ehcheck finding of iteration 219 gone):
+#if 0
 struct V3D { float x, y, z; float* Sub(float* out, const float* o) const; }; // 0x414330, returns its out pointer
 struct DV3 { float v[3]; ~DV3() {} };
+#endif
 struct EdgeEnt { int lo, hi, id; };
 
 // Local element types with user ctor+dtor so new[] goes through the EH vector-ctor helper.
@@ -89,6 +96,8 @@ static __forceinline float PlaneD(const ScenePoint& a, const ColVec& n) { return
 
 // FUNCTION: RALLYTROPHY 0x419f00
 // SYMBOL: ??HScenePoint@@QBE?AU0@ABU0@@Z
+// 2026-12-15 (iteration 223): ScenePoint is a typedef of Vec3; the symbol is now
+// SYMBOL: ??HVec3@@QBE?AV0@ABV0@@Z
 ScenePoint ScenePoint::operator+(const ScenePoint& other) const
 {
     return ScenePoint(x + other.x, y + other.y, z + other.z);
@@ -247,11 +256,7 @@ ColModel::ColModel(void* meshp, int)
             tr->n[1] = 1.0f;
             tr->n[2] = 0;
         } else {
-            DV3 u;
-            float* up = ((V3D*)pc)->Sub(u.v, pa);
-            float w[3];
-            float* wp = ((V3D*)pb)->Sub(w, pa);
-            X87Cross(tr->n, wp, up);
+            X87Cross(tr->n, &((const Vec3&)(*(Vec3*)pb - *(Vec3*)pa)).x, &((const Vec3&)(*(Vec3*)pc - *(Vec3*)pa)).x);
             float kk = DAT_004e1348 / (float)sqrt(TR.n[2] * TR.n[2] + TR.n[1] * TR.n[1] + TR.n[0] * TR.n[0]);
             TR.n[0] = kk * TR.n[0];
             TR.n[1] = kk * TR.n[1];
@@ -295,6 +300,8 @@ ColModel::ColModel(void* meshp, int)
 }
 
 
+// 2026-12-15 (iteration 219): ehcheck: the original's state 8 destroys the object at ebp-0x30 (the e2 slot) with the state store after the first Sub; here e1 (-0x3c) is the ScenePoint. e2 as ScenePoint / e1 as V3D moves the store before the first Sub (145 bytes differ). Left.
+// 2026-12-15 (iteration 230): resolved: `X87Cross(n, &((const Vec3&)(p1 - p0)).x, &((const Vec3&)(p2 - p0)).x);` - the right argument runs first and lives across the second operator call (state 8 at the e2 slot), the left one has no state; exact, ehcheck 0 definite.
 // FUNCTION: RALLYTROPHY 0x41a890
 // SYMBOL: ??0ColModel@@QAE@PAXHH@Z
 // Why it matches (2026-12-09): after the SetTriple call every access goes through tris[i] (not t), so t dies and VC6 reuses esi for the n pointer; the SetTriple args read tris[i].v[k]; p1 is declared before p0 (load order); e2 is declared before p1 and the Sub temporaries sit in a {} block (e1 destructor state ends before the normalisation); this puts e2/e1 in the original frame slots.
@@ -473,17 +480,11 @@ ColModel::ColModel(void* mesh, int a, int b)
         ColTri* t = &tris[i];
         t->id = 0;
         ((SceneSphere*)t)->SetTriple(&VP(tris[i].v[0]), &VP(tris[i].v[1]), &VP(tris[i].v[2]));
-        V3D e2;
         ScenePoint& p1 = VP(t->v[1]);
         ScenePoint& p0 = VP(t->v[0]);
         ScenePoint& p2 = VP(t->v[2]);
         float* n = &tris[i].n.x;
-        {
-            float* d2 = ((V3D*)&p2)->Sub(&e2.x, &p0.x);
-            ScenePoint e1;
-            float* d1 = ((V3D*)&p1)->Sub(&e1.x, &p0.x);
-            X87Cross(n, d1, d2);
-        }
+        X87Cross(n, &((const Vec3&)(p1 - p0)).x, &((const Vec3&)(p2 - p0)).x);
         ColVec& m = tris[i].n;
         m *= DAT_004e1348 / (float)sqrt(m.z * m.z + m.y * m.y + m.x * m.x);
         tris[i].d = PlaneD(VP(tris[i].v[0]), tris[i].n);

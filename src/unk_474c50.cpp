@@ -33,7 +33,22 @@ static __forceinline void FillSnowVerts(EffectVertex* v, int n)
     float* pU = &v[0].u;
     float* pNormal = &v[0].normal.x;
     DWORD* pColor = &v[0].color;
+#if 0 // 2026-12-15 (iteration 239): the for form below (Sprite now declares Assign for every TU; see the dated lines above SnowFall::SnowFall)
+    int j = n;
+    while (j--) {
+#endif
+#if 0 // 2026-12-15 (iteration 241): the while form below (GameView retired from unk_481390.h; see the dated lines above SnowFall::SnowFall)
     for (int j = n; j > 0; j--) {
+#endif
+#if 0 // 2026-12-15 (iteration 245): the for form below (AiBody / LoadTask / SessionObject retired from unk_481390.h; see the dated lines above SnowFall::SnowFall)
+    int j = n;
+    while (j--) {
+#endif
+#if 0 // 2026-12-16 (iteration 246): the while form below (OverlayImage retired from unk_481390.h, LoadingScreen::SetBlend declared; see the dated lines above SnowFall::SnowFall)
+    for (int j = n; j > 0; j--) {
+#endif
+    int j = n;
+    while (j--) {
         *pColor = -1;
         pColor += 11;
         pNormal[0] = 0;
@@ -106,6 +121,16 @@ static __forceinline void FillSnowVerts(EffectVertex* v, int n)
 // 2026-12-14 (iteration 178): CarBody now has one definition (declaration count moved again); the loop is back to `int j = n; while (j--)`, which gives the original's reload order. See NOTES iteration 178.
 // 2026-12-14 (iteration 177): FillSnowVerts' loop is now `for (int j = n; j > 0; j--)`. The reload order after it (ebp/ebx) is a register tie broken by the number of definitions reached through rallytrophy.h; with the single DeviceList layout in sound.h this form gives the original's order (the `while (j--)` form did before that change). See NOTES iterations 171/176/177.
 // 2026-12-14 (iteration 179): unk_41b9e0.h now includes mesh_list.h (one more complete class in this TU); `while (j--)` is exact again, the `for (j > 0)` form flips it back. Same tie as iterations 177/178.
+// 2026-12-15 (iteration 236): the camera class (include/view_object.h, unk_47c460.h's Camera view retired) moved the count again; `int j = n;
+// while (j--)` is the exact form (the `for (j > 0)` form flips it). Same tie as iterations 177-180.
+// fakematch: 2026-12-15 (iteration 239): Sprite::Assign 0x4a87f0 is declared for every Sprite user (include/sprite.h: the Car's material copy loop calls it,
+// was the MaterialSprite::Assign phantom); `for (int j = n; j > 0; j--)` is the exact form again (`while (j--)` flips it). Same tie as iterations 177-180.
+// fakematch: 2026-12-15 (iteration 241): GameView (and StageTable) left include/unk_481390.h (GameView is Game, include/unk_4303e0.h);
+// `int j = n; while (j--)` is the exact form again (the `for (j > 0)` form flips it, 4 bytes). Same tie as iterations 177-180.
+// fakematch: 2026-12-15 (iteration 245): AiBody, LoadTask and SessionObject left include/unk_481390.h (CarBody, TextureCacheState, VidImage);
+// `for (int j = n; j > 0; j--)` is the exact form again (`while (j--)` flips it, 4 bytes). Same tie as iterations 177-180.
+// fakematch: 2026-12-16 (iteration 246): OverlayImage left include/unk_481390.h (it is LoadingScreen, whose opaque rallytrophy.h view now declares
+// SetBlend 0x4a9280); `int j = n; while (j--)` is the exact form again (the `for (j > 0)` form flips it, 4 bytes). Same tie as iterations 177-180.
 SnowFall::SnowFall(TextureLoader* loader, int count_)
 // 2026-12-14 (iteration 180): Texture has one layout everywhere (more class definitions reach this TU); `for (int j = n; j > 0; j--)` is the exact form again (the `while (j--)` form flips it). Same tie as iterations 177-179.
 {
@@ -287,17 +312,18 @@ void SnowFall::Update(RenderDevice* device, Camera* camera, int a, int b, float 
     ((int*)world.m)[12] = c0;
     ((int*)world.m)[13] = c1;
     ((int*)world.m)[14] = c2;
-    Vec3 qa, qc, qb, qd;
+    // 2026-12-15 (iteration 219, EH findings C): declared qa, qb, qc, qd (was qa, qc, qb, qd): the original's unwind states 2 / 3 sit at the qb / qc slots; same bytes.
+    Vec3 qa, qb, qc, qd;
     Vec3 right;
-    Vec3* cb = &camera->forward;
-    Vec3* ca = &camera->up;
+    Vec3* cb = &camera->Forward();
+    Vec3* ca = &camera->Up();
     cresult = &right;
     CROSS();
     float s = size;
-    qa = (camera->up * s) * 0.5f;
-    qb = (camera->up * s) * 0.5f;
-    qc = (-camera->up * s) * 0.5f;
-    qd = (-camera->up * s) * 0.5f;
+    qa = (camera->Up() * s) * 0.5f;
+    qb = (camera->Up() * s) * 0.5f;
+    qc = (-camera->Up() * s) * 0.5f;
+    qd = (-camera->Up() * s) * 0.5f;
     qa -= (right * s) * 0.5f;
     qb += (right * s) * 0.5f;
     qc += (right * s) * 0.5f;
@@ -329,7 +355,7 @@ void SnowFall::Update(RenderDevice* device, Camera* camera, int a, int b, float 
         rel.x = fx - box.x * 0.5f;
         rel.y = rel.y - box.y * 0.5f;
         rel.z = rel.z - box.z * 0.5f;
-        Vec3* fwd = &camera->forward;
+        Vec3* fwd = &camera->Forward();
         float dq = rel.z * fwd->z; dq = dq + rel.y * fwd->y; dq = dq + rel.x * fwd->x;
         if (dq > threshold) {
             float u0 = p->u;
@@ -359,8 +385,8 @@ void SnowFall::Update(RenderDevice* device, Camera* camera, int a, int b, float 
     m->primitiveCount = drawn * 2;
     m->vertexCount = drawn * 4;
     device->vf46(world.m, 1);
-    device->vf48((const float*)&camera->right, 1);
-    float fov = camera->fov; float nb = *(float*)&camera->nearBits; float fb = *(float*)&camera->farBits;
+    device->vf48((const float*)&camera->Right(), 1);
+    float fov = camera->fov; float nb = camera->nearPlane; float fb = camera->farPlane;
     device->vf51(fov, 1.0f, nb, fb, 1);
     device->SetRenderState(5, 0);
     device->vf42(4);

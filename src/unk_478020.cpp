@@ -44,12 +44,15 @@ typedef void Generated_478060();
 // FUNCTION: RALLYTROPHY 0x478080
 ExhaustSmoke::ExhaustSmoke()
 {
-    flags |= 1;
-    int* q = unkb8;
+    boundsA.flags |= 1; // 2026-12-15 (iteration 237): SceneNode::boundsA.flags (Effect::flags 0xcc)
+    // 2026-12-15 (iteration 237): the sphere of the SceneNode bounds (was `int* q = unkb8; q[0..2] = 0; unkc4 = 20.0f;`); the centre is
+    // cleared through a pointer as before (three member stores put the vptr store after them: 6 bytes)
+    // fakematch: 2026-12-15 (iteration 237 merge): the store through a pointer is the byte-matching spelling (three member stores move the vptr store: 6 bytes), not evidence.
+    float* q = &boundsA.c.x;
     q[0] = 0;
     q[1] = 0;
     q[2] = 0;
-    unkc4 = 20.0f;
+    boundsA.d = 20.0f;
 }
 
 // FUNCTION: RALLYTROPHY 0x4780c0
@@ -131,7 +134,7 @@ void ExhaustSmoke::Render(RenderDevice* device, Camera* camera)
         return;
     }
     EffectVertex v[4];
-    Vec3* right = &camera->right;
+    Vec3* right = &camera->Right();
     v[0].normal.x = 0;
     v[0].normal.y = 0;
     v[0].normal.z = 0;
@@ -148,10 +151,10 @@ void ExhaustSmoke::Render(RenderDevice* device, Camera* camera)
     v[1].u2 = v[1].v2 = 0;
     v[2].u2 = v[2].v2 = 0;
     v[3].u2 = v[3].v2 = 0;
-    Vec3* up = &camera->up;
+    Vec3* up = &camera->Up();
     const float* m = device->GetViewMatrix();
-    int nearZ = camera->nearBits;
-    int farZ = camera->farBits;
+    int nearZ = *(int*)&camera->nearPlane;
+    int farZ = *(int*)&camera->farPlane;
     for (Particle* p = particles; p; p = p->next) {
         Vec3* pp = &p->position;
         float depth = pp->y * m[6] + p->position.z * m[10] + p->position.x * m[2] + m[14];
@@ -186,7 +189,7 @@ extern "C" void __cdecl RT_Smoke_CIpow(void);
 extern "C" void __cdecl RT_Smoke_Scale(void);
 #pragma comment(linker, "/alternatename:_RT_Smoke_Grow=?Grow@ParticlePool@@QAEXXZ")
 #pragma comment(linker, "/alternatename:_RT_Smoke_CIpow=__CIpow")
-#pragma comment(linker, "/alternatename:_RT_Smoke_Scale=??DScenePoint@@QBE?AU0@M@Z")
+#pragma comment(linker, "/alternatename:_RT_Smoke_Scale=??DVec3@@QBE?AV0@M@Z")
 
 // FUNCTION: RALLYTROPHY 0x4786a0
 // Matches with `2.0f * r3` in the spin (`fadd st,st`; `r3 + r3` leaves pop edi one slot late), velocity copied

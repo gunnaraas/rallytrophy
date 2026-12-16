@@ -26,6 +26,7 @@
 
 // File-local view of the Game singleton: the slot screen embedded at +0x2008 (Game::slots in unk_4303e0.h).
 // 2026-12-15: the view is gone; MenuGame::GetSlotMenu() (include/unk_450ee0.h) returns it.
+// 2026-12-16 (iteration 248): MenuGame is Game: `m_game->slots` (was `m_game->GetSlotMenu()`).
 // ---- Group SM-A ----
 // The repairtimes.ini key table (12 integer keys).
 ConfigKey SMA_Keys[12] = {
@@ -80,6 +81,8 @@ extern char DAT_005070b0[];            // global text buffer appended first to e
 
 // A view of std::string whose assign(const char*) is expanded by hand at two sites (VC6 spends a small inline budget
 // per function): AssignOut calls _Grow and _Eos (0x402960), AssignInline calls _Grow and writes the terminator inline.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct C_Str {
     BYTE alloc[4];
     char* ptr;
@@ -107,18 +110,23 @@ struct C_Str {
 
 
 // ---- from group draft V4 ----
+#include "hud_pair.h"
+#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
 struct SMD_Point {
     SMD_Point() {}
     SMD_Point(const SMD_Point& other); // 0x424300
     ~SMD_Point() {}
     float x, y;
 };
+#endif
 // The HUD rectangle as BuildRects calls it: constructor 0x4390a0 out of line.
+#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
 class SMD_Rect {
 public:
     SMD_Rect(SMD_Point topLeft, HudPoint bottomRight); // 0x4390a0
     int f[5];
 };
+#endif
 
 // Layout values of the 1024x768 design space. The original keeps these in .data (0x4f9f94..0x4f9fa8), so they are
 // plain (non-const) globals here too.
@@ -161,6 +169,8 @@ struct SME_WarpPoint {
 #define SMF_STR(off) (*(std::string*)((BYTE*)DAT_0056b0c8 + (off)))
 
 // A std::string whose constructor stays out of line (_Tidy, 0x402700) while its destructor is expanded inline.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct SMF_Str {
     SMF_Str(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); }
     ~SMF_Str()
@@ -187,7 +197,7 @@ struct SMF_Str {
 // ---- from group draft V8 ----
 extern const int SMH_PartText[7];   // 0x4f9cf0
 extern const int SMH_PartSprite[7]; // 0x4f9d0c
-#define SMH_FONT2(game) (*(TextRenderer**)((BYTE*)(game) + 0x1390bc))
+// 2026-12-15 (iteration 235): was `#define SMH_FONT2(game) (*(TextRenderer**)((BYTE*)(game) + 0x1390bc))` (MenuGame::rankText).
 
 
 // ---- from group draft V9 ----
@@ -357,7 +367,7 @@ void ServiceMenu::Release()
 // FUNCTION: RALLYTROPHY 0x446b00
 void ServiceMenu::LoadTextures(MenuGame* game)
 {
-    overlay = new OverlayImage(DAT_0056b0ac, "data/menu/ImageRepair.tga", 1, 1);
+    overlay = new LoadingScreen(DAT_0056b0ac, "data/menu/ImageRepair.tga", 1, 1); // 2026-12-16 (iteration 246): was OverlayImage
     damageIcons.texture = new Texture("data/menu/damageicons.tga", 0x841, 1);
     damageIcons.texture->Upload(DAT_0056b0ac);
     damageBar.texture = new Texture("data/menu/damagebar.tga", 0x841, 1);
@@ -821,7 +831,7 @@ int ServiceMenu::Frame()
             m_game->Play(0);
         }
         if (back) {
-            if (mode == 0 && ((Game*)m_game)->ConfirmExit(this)) {
+            if (mode == 0 && m_game->ConfirmExit(this)) {
                 done = 1;
             } else if (mode == 1) {
                 int idx = m_selected;
@@ -849,7 +859,7 @@ int ServiceMenu::Frame()
             if (mode == 0) {
                 switch (m_selected) {
                 case 3:
-                    m_game->GetSlotMenu()->Run(m_game);
+                    m_game->slots.Run(m_game);
                     DAT_0056b0bc->ClearKeys();
                     continue;
                 case 4:
@@ -857,7 +867,7 @@ int ServiceMenu::Frame()
                     picked = 1;
                     break;
                 case 5:
-                    if (((Game*)m_game)->ConfirmExit(this)) {
+                    if (m_game->ConfirmExit(this)) {
                         done = 1;
                     }
                     break;
@@ -996,7 +1006,7 @@ int ServiceMenu::Frame()
         } else if (horiz != 0) {
             if (m_selected == 1) {
                 if (mode == 2) {
-                    FUN_00438c40(&tune[tuneRow], horiz, 0, 4);
+                    AdjustValue(&tune[tuneRow], horiz, 0, 4);
                     int idx = tune[tuneRow] + tuneRectFirst;
                     float cx = m_items[idx]->GetTopLeft().x +
                                (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;
@@ -1044,7 +1054,7 @@ void ServiceMenu::DrawInfo()
 {
     SMF_Str unused;
     float x = DAT_0056aea8 * 339.0f;
-    TextRenderer* text = m_game->text;
+    WrappedGlyphFont* text = m_game->smallText;
     float y = DAT_0056aeac * 262.0f;
     HudPoint uv[4];
     HudPoint pos[4];
@@ -1069,7 +1079,7 @@ void ServiceMenu::DrawInfo()
             } else {
                 color.value = DAT_00508c04;
             }
-            text->color = color.value;
+            text->color.value = color.value;
             text->Print(DAT_0056b0ac, x, y, stageCaptions[i].c_str(), 0, 1.0f, 1.0f);
             y = DAT_0056aeac * 42.0f + y;
         }
@@ -1078,7 +1088,7 @@ void ServiceMenu::DrawInfo()
         x = DAT_0056aea8 * 785.0f;
         x = x - text->GetWidth(stageTimes[sel].c_str(), 0);
         color.value = 0xff000000;
-        text->color = color.value;
+        text->color.value = color.value;
         text->Print(DAT_0056b0ac, x, y, stageTimes[sel].c_str(), 0, 1.0f, 1.0f);
         x = DAT_0056aea8 * 985.0f;
         x = x - text->GetWidth(stageLengths[sel].c_str(), 0);
@@ -1091,7 +1101,7 @@ void ServiceMenu::DrawInfo()
         y = DAT_0056aeac * 200.0f;
         text = m_game->rankText;
         x = DAT_0056aea8 * 601.0f;
-        text->color = 0xff000000;
+        text->color.value = 0xff000000;
         text->Print(DAT_0056b0ac, x, y, GetText(0x72), 0, 1.0f, 1.0f);
         x = DAT_0056aea8 * 806.0f;
         text->Print(DAT_0056b0ac, x, y, GetText(0xfa), 0, 1.0f, 1.0f);
@@ -1138,13 +1148,17 @@ void ServiceMenu::DrawInfo()
     }
 }
 
+// 2026-12-15 (iteration 235): WrapTextView retired: wrap / wrapWidth / wrapLineHeight are WrappedGlyphFont::wrapping / wrapWidth /
+// wrapLineHeight (include/glyph_font.h). Old text:
+#if 0
 // File-local view of the wrapped-text fields of TextRenderer (+0x130..0x138) used by the tune description.
-struct WrapTextView : TextRenderer {
+struct WrapTextView : WrappedGlyphFont {
     BYTE unk124[0x130 - 0x124];
     BYTE wrap;                         // 0x130
     float wrapWidth;                   // 0x134
     float wrapLineHeight;              // 0x138
 };
+#endif
 
 // FUNCTION: RALLYTROPHY 0x449860
 // original: FUN_00449860 (page 1, the Tune tab)
@@ -1155,7 +1169,7 @@ struct WrapTextView : TextRenderer {
 void ServiceMenu::DrawTune()
 {
     std::string unused;
-    TextRenderer* lil = m_game->text;
+    WrappedGlyphFont* lil = m_game->smallText;
     float x = DAT_0056aea8 * 339.0f;
     float y = DAT_0056aeac * 262.0f;
     HudPoint uv[4];
@@ -1183,7 +1197,7 @@ void ServiceMenu::DrawTune()
         for (i = 0; i < 5; i++) {
             bool selected = tuneRow == i;
             color.value = selected ? DAT_00508c0c : DAT_00508c04;
-            lil->color = color.value;
+            lil->color.value = color.value;
             lil->Print(DAT_0056b0ac, x, y, GetText(G_names[i]), 0, 1.0f, 1.0f);
             y = DAT_0056aeac * 42.0f + y;
         }
@@ -1258,10 +1272,10 @@ void ServiceMenu::DrawTune()
         pos[1].x = pos[2].x = DAT_0056aea8 * 128.0f + x;
         pos[2].y = pos[3].y = DAT_0056aeac * 35.0f + y;
         ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
-        WrapTextView* bigText = static_cast<WrapTextView*>(m_game->rankText);
+        WrappedGlyphFont* bigText = m_game->rankText;
         y = DAT_0056aeac * 580.0f;
         color.value = 0xFF000000;
-        bigText->color = color.value;
+        bigText->color.value = color.value;
         if (tuneRow == 0) {
             for (i = 0; i < 5; i++) {
                 x = ((float)i * 80.0f + 641.0f) * DAT_0056aea8;
@@ -1304,7 +1318,7 @@ void ServiceMenu::DrawTune()
         lil->Print(DAT_0056b0ac, x, y, buf, 0, 1.0f, 1.0f);
         lil->SetScale(DAT_0056aea8, DAT_0056aeac);
         lil->SetColorObj(Color(DAT_00508c04));
-        bigText->wrap = 1;
+        bigText->wrapping = 1;
         x = DAT_0056aea8 * 608.0f;
         y = DAT_0056aeac * 606.0f;
         bigText->wrapLineHeight = (float)bigText->lineHeight * DAT_0056aeac;
@@ -1326,7 +1340,7 @@ void ServiceMenu::DrawTune()
             bigText->Print(DAT_0056b0ac, x, y, GetText(404), 0, 1.0f, 1.0f);
             break;
         }
-        bigText->wrap = 0;
+        bigText->wrapping = 0;
     } else {
         color = Color(0xFFFFFFFF);
         DAT_0056b0ac->vf35(&tuneSprite);
@@ -1340,7 +1354,7 @@ void ServiceMenu::DrawTune()
 // History: analysis/history/unk_445e80.md
 void ServiceMenu::DrawRepair()
 {
-    TextRenderer* text = m_game->text;
+    WrappedGlyphFont* text = m_game->smallText;
     float x = DAT_0056aea8 * 339.0f;
     float y = DAT_0056aeac * 262.0f;
     HudPoint uv[4];
@@ -1363,7 +1377,7 @@ void ServiceMenu::DrawRepair()
         for (i = 0; i < 7; i++) {
             bool selected = (repairRow == i);
             col.value = selected ? DAT_00508c0c : DAT_00508c04;
-            text->color = col.value;
+            text->color.value = col.value;
             text->Print(DAT_0056b0ac, x, y, GetText(SMH_PartText[i]), 0, 1.0f, 1.0f);
             y = DAT_0056aeac * 42.0f + y;
         }
@@ -1431,9 +1445,9 @@ void ServiceMenu::DrawRepair()
         pos[2].y = pos[3].y = DAT_0056aeac * 32.0f + y;
         ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);
         col.value = 0xff000000;
-        TextRenderer* text2 = SMH_FONT2(m_game);
+        WrappedGlyphFont* text2 = m_game->rankText;
         y = DAT_0056aeac * 580.0f;
-        text2->color = col.value;
+        text2->color.value = col.value;
         x = DAT_0056aea8 * 607.0f;
         text2->Print(DAT_0056b0ac, x, y, "0%", 0, 1.0f, 1.0f);
         x = DAT_0056aea8 * 995.0f - text2->GetWidth("100%", 0);
@@ -1459,7 +1473,7 @@ void ServiceMenu::DrawRepair()
         text->Print(DAT_0056b0ac, x, y, buf, 0, 1.0f, 1.0f);
         int left = timeLeft;
         if (left < cost && !repair[repairRow]) {
-            text->SetColor(0xffd14a4f);
+            text->SetColor(ColorArg(0xffd14a4f));
         } else {
             text->SetColorObj(Color(DAT_00508c04));
         }
@@ -1528,7 +1542,7 @@ void ServiceMenu::BuildRects()
     int i;
     int n;
     UIRect* rect;
-    SMD_Point a;
+    Pair a;
     HudPoint b;
     top = SMD_TOP - 10.0f;
     n = 0;
@@ -1538,7 +1552,7 @@ void ServiceMenu::BuildRects()
         a.x = SMD_TABX;
         a.y = i * SMD_PITCH + shift + top;
         b.y = (i + 1) * SMD_PITCH + shift + top;
-        rect = (UIRect*)new SMD_Rect(a, b);
+        rect = (UIRect*)new A_Rect(a, b);
         if (((i == 1 || i == 2) && DAT_00501458 && !DAT_00501454) || ((DAT_00501464 || DAT_00501454) && i == 3) ||
             (DAT_00501454 && i == 2 && !DAT_0050145c) || (i == 2 && (DAT_00501464 == 3 || DAT_00501464 == 2))) {
             rect->enabled = 0;
@@ -1551,7 +1565,7 @@ void ServiceMenu::BuildRects()
     a.x = SMD_TABX;
     a.y = 607.0f;
     b.y = SMD_PITCH * 607.0f;
-    rect = (UIRect*)new SMD_Rect(a, b);
+    rect = (UIRect*)new A_Rect(a, b);
     m_items.push_back(rect);
     n++;
     rowRectFirst = n;
@@ -1562,7 +1576,7 @@ void ServiceMenu::BuildRects()
         a.x = SMD_ROWX;
         a.y = i * SMD_PITCH + top;
         b.y = (i + 1) * SMD_PITCH + top;
-        rect = (UIRect*)new SMD_Rect(a, b);
+        rect = (UIRect*)new A_Rect(a, b);
         m_items.push_back(rect);
     }
     tuneRectFirst = n;
@@ -1571,7 +1585,7 @@ void ServiceMenu::BuildRects()
         a.y = SMD_TUNEY;
         b.x = (i + 1) * 80.8f + SMD_TUNEX;
         b.y = SMD_TUNEY + 32.0f;
-        rect = (UIRect*)new SMD_Rect(a, b);
+        rect = (UIRect*)new A_Rect(a, b);
         std::vector<UIRect*>& v = m_items;
         v.insert(v.end(), rect);
     }
@@ -1585,7 +1599,7 @@ void ServiceMenu::BuildRects()
 // History: analysis/history/unk_445e80.md
 void ServiceMenu::Slot3(int skipPresent)
 {
-    TextRenderer* text = m_game->text;
+    WrappedGlyphFont* text = m_game->smallText;
     if (DAT_0056b0ac->BeginScene()) {
         DAT_0056b0ac->vf38(0);
         overlay->Draw(DAT_0056b0ac, 0);
@@ -1624,7 +1638,7 @@ void ServiceMenu::Slot3(int skipPresent)
             Color col;
             bool selected = m_selected == i;
             col.value = selected ? DAT_00508c0c : DAT_00508c04;
-            text->color = col.value;
+            text->color.value = col.value;
             text->Print(DAT_0056b0ac, x, y, GetText(DAT_004f9ca8[i]), 0, 1.0f, 1.0f);
             y = DAT_0056aeac * 42.0f + y;
         }
@@ -1647,7 +1661,7 @@ void ServiceMenu::Slot3(int skipPresent)
         }
         if (DAT_00501334 > 1) {
             text->SetScale(DAT_0056aea8 * 0.75f, DAT_0056aeac * 0.75f);
-            text->color = 0x99000000;
+            text->color.value = 0x99000000;
             text->Printf(DAT_0056b0ac, DAT_0056aea8 * 58.0f, DAT_0056aeac * 184.0f, "%s %i: %s", GetText(0x94),
                          player + 1, DAT_00501338[player]);
             text->SetScale(DAT_0056aea8, DAT_0056aeac);

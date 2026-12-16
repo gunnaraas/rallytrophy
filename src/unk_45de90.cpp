@@ -57,128 +57,128 @@ void Car::UpdateLights()
     int intact;
     Vec3 front;
     Vec3 rear;
-    LightsBody* body = v->body;
+    CarBody* body = this->body;
     front.x = front.y = front.z = 0.0f;
     rear.x = rear.y = rear.z = 0.0f;
-    front.z = body->frontZ;
-    rear.z = body->rearZ;
+    front.z = body->boundsA.b.z;
+    rear.z = body->boundsA.a.z;
     float level;
     intact = 0;
     i = 0;
-    level = (body->unkb0 + body->unka4) * 0.5f;
+    level = (body->boundsA.b.y + body->boundsA.a.y) * 0.5f;
     rear.y = level;
     front.y = level;
     for (; i < 3; i++) {
-        LightsRec* rec = &v->rec[i];
-        if (rec->light && !rec->dead) {
-            if (!rec->target || !(*rec->target > 0.3f)) {
+        LightRec* rec = &lightFrontLeft[i];
+        if (rec->light && !rec->broken) {
+            if (!rec->mesh || !(*rec->mesh > 0.3f)) {
                 intact++;
             } else {
-                v->broken++;
+                lightBreaks++;
                 const float* trans;
                 float* out;
                 const float* mat;
                 const float* in;
-                trans = body->pos;
-                mat = body->m;
+                trans = &body->position.x;
+                mat = body->local.m;
                 in = (const float*)&front;
-                out = (float*)&v->lightPos;
+                out = &lightPos.x;
                 LIGHT_TRANSFORM();
-                rec->dead = 1;
-                rec->light->Show();
-                if (v->glowL[i]) {
-                    v->glowL[i]->Show();
+                rec->broken = 1;
+                rec->light->Detach();
+                if (glow[2 + i]) {
+                    glow[2 + i]->Detach();
                 }
-                if (i == 0 && rec->out) {
-                    *rec->out = rec->value;
+                if (i == 0 && rec->target) {
+                    *rec->target = rec->on;
                 }
             }
         }
-        rec = &v->rec[3 + i];
-        if (rec->light && !rec->dead) {
-            if (!rec->target || !(*rec->target > 0.3f)) {
+        rec = &lightFrontRight[i];
+        if (rec->light && !rec->broken) {
+            if (!rec->mesh || !(*rec->mesh > 0.3f)) {
                 intact++;
             } else {
-                v->broken++;
+                lightBreaks++;
                 const float* in;
                 const float* mat;
                 float* out;
                 const float* trans;
-                trans = body->pos;
-                mat = body->m;
+                trans = &body->position.x;
+                mat = body->local.m;
                 in = (const float*)&front;
-                out = (float*)&v->lightPos;
+                out = &lightPos.x;
                 LIGHT_TRANSFORM();
-                rec->dead = 1;
-                rec->light->Show();
-                if (v->glowR[i]) {
-                    v->glowR[i]->Show();
+                rec->broken = 1;
+                rec->light->Detach();
+                if (glow[5 + i]) {
+                    glow[5 + i]->Detach();
                 }
-                if (i == 0 && rec->out) {
-                    *rec->out = rec->value;
+                if (i == 0 && rec->target) {
+                    *rec->target = rec->on;
                 }
             }
         }
     }
     if (intact == 0) {
-        v->noFrontLight = 1;
+        noFrontLight = 1;
     } else {
-        v->noFrontLight = 0;
+        noFrontLight = 0;
     }
     for (i = 0; i < 2; i++) {
-        LightsRec* rec = &v->rec[8 + i];
-        if (rec->light && !rec->dead && rec->target && *rec->target > 0.3f) {
-            rec->dead = 1;
-            rec->light->Show();
-            v->broken++;
+        LightRec* rec = &lightBrake[i];
+        if (rec->light && !rec->broken && rec->mesh && *rec->mesh > 0.3f) {
+            rec->broken = 1;
+            rec->light->Detach();
+            lightBreaks++;
             const float* in;
             const float* mat;
             float* out;
             const float* trans;
-            trans = body->pos;
-            mat = body->m;
+            trans = &body->position.x;
+            mat = body->local.m;
             in = (const float*)&rear;
-            out = (float*)&v->lightPos;
+            out = &lightPos.x;
             LIGHT_TRANSFORM();
-            LightSprite* glow = i == 0 ? v->glow0 : v->glow1;
-            if (glow) {
-                glow->Show();
+            ModelObject* g = i == 0 ? glow[0] : glow[1];
+            if (g) {
+                g->Detach();
             }
-            if (v->rec[6 + i].light) {
-                v->rec[6 + i].light->Show();
-                v->rec[6 + i].dead = 1;
+            if (lightRear[i].light) {
+                lightRear[i].light->Detach();
+                lightRear[i].broken = 1;
             }
-            if (rec->out) {
-                *rec->out = rec->value;
+            if (rec->target) {
+                *rec->target = rec->on;
             }
         }
-        rec = &v->rec[10 + i];
-        if (rec->light && !rec->dead && rec->target && *rec->target > 0.3f) {
-            v->broken++;
+        rec = &lightReverse[i];
+        if (rec->light && !rec->broken && rec->mesh && *rec->mesh > 0.3f) {
+            lightBreaks++;
             const float* in;
             const float* mat;
             float* out;
             const float* trans;
-            trans = body->pos;
-            mat = body->m;
+            trans = &body->position.x;
+            mat = body->local.m;
             in = (const float*)&rear;
-            out = (float*)&v->lightPos;
+            out = &lightPos.x;
             LIGHT_TRANSFORM();
-            rec->dead = 1;
-            rec->light->Show();
+            rec->broken = 1;
+            rec->light->Detach();
         }
     }
-    bool braking = v->brake > 0.0f;
-    bool reversing = v->gear == -1;
+    bool braking = brake > 0.0f;
+    bool reversing = drivetrain.gear == -1;
     if (v->sprite1be90) {
         if (braking) {
-            *v->sprite1be90 = v->lightsBraking;
+            *v->sprite1be90 = lightsBraking;
         } else {
-            *v->sprite1be90 = v->lightsLit;
+            *v->sprite1be90 = lightsLit;
         }
     }
     for (i = 0; i < 2; i++) {
-        LightSprite* lamp = v->rec[8 + i].light;
+        CarLight* lamp = lightBrake[i].light;
         if (lamp) {
             if (braking) {
                 lamp->flags &= 0xfe;
@@ -186,7 +186,7 @@ void Car::UpdateLights()
                 lamp->flags |= 1;
             }
         }
-        lamp = v->rec[10 + i].light;
+        lamp = lightReverse[i].light;
         if (lamp) {
             if (reversing) {
                 lamp->flags &= 0xfe;

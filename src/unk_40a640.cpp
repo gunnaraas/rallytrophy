@@ -81,6 +81,8 @@ void Anchor40a650();
 U40A850Query U40A850Pool::Shared;
 
 // Inline free helpers pin their stores at source position (a flat store sinks below the EH-state store).
+// 2026-12-15 (iteration 240): on U40A7B0Owner's ScenePoint / SceneTransform (were XformVec / XformMat of SceneXform). Old text:
+#if 0
 static inline void SetX0(XformVec& v) { v.v[0] = 0; }
 static inline void SetZY(XformVec& v) { v.v[2] = 0; v.v[1] = 0; }
 static inline void Diag(XformMat& m) { m.m[0][0] = m.m[1][1] = m.m[2][2] = m.m[3][3] = 1.0f; }
@@ -91,15 +93,27 @@ static inline void Rest(XformMat& m)
     m.m[2][3] = 0; m.m[2][1] = 0; m.m[2][0] = 0;
     m.m[3][2] = 0; m.m[3][1] = 0; m.m[3][0] = 0;
 }
+#endif
+static inline void SetX0(ScenePoint& v) { v.x = 0; }
+static inline void SetZY(ScenePoint& v) { v.z = 0; v.y = 0; }
+static inline void Diag(SceneTransform& m) { m.m[0] = m.m[5] = m.m[10] = m.m[15] = 1.0f; }
+static inline void Rest(SceneTransform& m)
+{
+    m.m[3] = 0; m.m[2] = 0; m.m[1] = 0;
+    m.m[7] = 0; m.m[6] = 0; m.m[4] = 0;
+    m.m[11] = 0; m.m[9] = 0; m.m[8] = 0;
+    m.m[14] = 0; m.m[13] = 0; m.m[12] = 0;
+}
 
 // FUNCTION: RALLYTROPHY 0x40a680
-SceneXform::SceneXform()
+// 2026-12-15 (iteration 240): was SceneXform::SceneXform (a view of this class; unk50 = m_target, m = mat).
+U40A7B0Owner::U40A7B0Owner()
 {
     SetX0(pos);
-    Diag(m);
+    Diag(mat);
     SetZY(pos);
-    unk50 = 0;
-    Rest(m);
+    m_target = 0;
+    Rest(mat);
     unk4c = 0;
     U40A850Pool::Shared.v.reserve(0x200);
 }
@@ -116,9 +130,10 @@ U40A7B0Owner::~U40A7B0Owner()
 // History: analysis/history/unk_40a7b0.md
 void U40A7B0Owner::Sync()
 {
-    m_target->pos = pos;
-    for (int i = 0; i < 16; i++) m_target->mat.m[i] = mat.m[i];
-    m_target->Refresh();
+    // 2026-12-15 (iteration 240): the body is the CarBody (was U40A7B0Target: pos / mat / Refresh).
+    m_target->position = pos;
+    for (int i = 0; i < 16; i++) m_target->local.m[i] = mat.m[i];
+    m_target->Reset();
     m_54 = 0;
     m_60 = 0;
     m_64 = 0;
@@ -167,12 +182,12 @@ void U40A850Prop::Fn(int dt)
             U40A850Item* it = carList->items[i];
             if (carList->Accept(it) && carList->items[i]->state != 3 && carList->items[i]->state != 2) {
                 U40A850Car* car = it->car;
-                U40A850Body* a = body;
-                U40A850Body* b = car->body;
-                Vec3 d = *(Vec3*)a->pos; d -= *(Vec3*)b->pos;
+                CarBody* a = body;
+                CarBody* b = car->body;
+                Vec3 d = a->position; d -= b->position;
                 float distSq = d.x * d.x; distSq = d.z * d.z + distSq; distSq = d.y * d.y + distSq;
                 if (distSq <= 1000.0f) {
-                    if (FUN_004ad1d0((float*)a->box + 1, (float*)b->box + 1, a->mat[0], b->mat[0], a->pos, b->pos)) {
+                    if (FUN_004ad1d0((float*)a->attach + 1, (float*)b->attach + 1, a->local.m, b->local.m, &a->position.x, &b->position.x)) {
                         car->applied = 1;
                         if (it->flag48 == 0 && a->FUN_0041d7d0(b, 1)) {
                             hits++;
@@ -189,11 +204,11 @@ void U40A850Prop::Fn(int dt)
         }
     }
     if (active) {
-        U40A850Body* a = body;
-        Vec3 v0 = *(Vec3*)a->vel;
-        Vec3 w0 = *(Vec3*)a->ang;
-        U40A850Box* bx = a->box;
-        float* m = a->mat[0];
+        CarBody* a = body;
+        Vec3 v0 = a->vel;
+        Vec3 w0 = a->angVel;
+        U40A850Box* bx = (U40A850Box*)a->attach;
+        float* m = a->local.m;
         Vec3 lo = *(Vec3*)bx->lo;
         Vec3 hi = *(Vec3*)bx->hi;
         lo.x -= 0.1f; lo.y -= 0.1f; lo.z -= 0.1f;
@@ -205,7 +220,7 @@ void U40A850Prop::Fn(int dt)
         ay.x = (hi.y - lo.y) * ay.x; ay.y = (hi.y - lo.y) * ay.y; ay.z = (hi.y - lo.y) * ay.z;
         az.x = (hi.z - lo.z) * az.x; az.y = (hi.z - lo.z) * az.y; az.z = (hi.z - lo.z) * az.z;
         Vec3 mn;
-        XformT(&mn.x, &lo.x, m, a->pos);
+        XformT(&mn.x, &lo.x, m, &a->position.x);
         float tx = mn.x + ax.x;
         Vec3 mx = mn;
         if (*(unsigned*)&ax.x & 0x80000000) mn.x = tx; else mx.x = tx;
@@ -244,37 +259,37 @@ void U40A850Prop::Fn(int dt)
         U40A850Pool::Shared.maxZ = mx.z;
         st->Collect(&U40A850Pool::Shared, &sp.x);
 
-        U40A850Body* c = body;
+        CarBody* c = body;
         c->dt = (float)dt * 0.001f;
         Vec3 g(0.0f, 0.0f, 0.0f);
         g.y = c->mass * -14.715f;
-        SetFi(c->force, *(int*)&c->force[0], c->force[1] + g.y, *(int*)&c->force[2]);
-        Vec3 dir = *(Vec3*)c->vel;
+        SetFi(&c->force.x, *(int*)&c->force.x, c->force.y + g.y, *(int*)&c->force.z);
+        Vec3 dir = c->vel;
         float speedSq = dir.z * dir.z + dir.y * dir.y + dir.x * dir.x;
         if (speedSq > 0.1f) {
             float invLen = 1.0f / (float)sqrt(dir.x * dir.x + (dir.z * dir.z + dir.y * dir.y));
             dir.y = dir.y * invLen;
             dir.x = invLen * dir.x;
             dir.z = dir.z * invLen;
-            ScenePoint r = (*(ScenePoint*)&dir) * -(speedSq * k); // ScenePoint operator* (0x40b0c0); Vec3 and ScenePoint are the original's one vector class
-            c->force[0] += r.x;
-            c->force[1] += r.y;
-            c->force[2] += r.z;
+            ScenePoint r = dir * -(speedSq * k); // ScenePoint operator* (0x40b0c0); Vec3 and ScenePoint are the original's one vector class
+            c->force.x += r.x;
+            c->force.y += r.y;
+            c->force.z += r.z;
         }
-        c->FUN_0041c010();
+        c->Integrate();
         c->FUN_0041fc60(0, st);
-        c->FUN_0041c010();
+        c->Integrate();
         if (c->FUN_0041ca70(&U40A850Pool::Shared, 0)) {
             c->FUN_0041ef60(0, st, 1);
-            c->FUN_0041c010();
+            c->Integrate();
         }
         c->FUN_0041c540();
-        c->FUN_0041c220(0.1f, 0.15f);
-        float a1 = c->vel[0], a2 = c->vel[1];
-        UPod b; b.x = c->ang[0];
-        float a3 = c->vel[2];
-        b.y = c->ang[1];
-        b.z = c->ang[2];
+        c->Damp(0.1f, 0.15f);
+        float a1 = c->vel.x, a2 = c->vel.y;
+        UPod b; b.x = c->angVel.x;
+        float a3 = c->vel.z;
+        b.y = c->angVel.y;
+        b.z = c->angVel.z;
         UPod dv; dv.x = a1 - v0.x; dv.y = a2 - v0.y; dv.z = a3 - v0.z;
         UPod dw; dw.x = b.x - w0.x; dw.y = b.y - w0.y; dw.z = b.z - w0.z;
         if (a1 * a1 + a2 * a2 + a3 * a3 < 0.001f && b.z * b.z + b.y * b.y + b.x * b.x < 0.001f &&

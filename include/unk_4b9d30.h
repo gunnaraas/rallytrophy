@@ -2,6 +2,7 @@
 #ifndef UNK_4B9D30_H
 #define UNK_4B9D30_H
 #include <vector>
+#include "vec3.h"
 
 struct ShadowVertex {              // 0x2c bytes
     float pos[3];                  // 0x00
@@ -26,7 +27,8 @@ struct Mat4Local {
 // Position and matrices of a body / caster (see RenderCaster in unk_469630.h).
 struct ShadowBody {
     unsigned char unk0[0x14];
-    float pos[3];                  // 0x14
+    // 2026-12-15 (iteration 231): pos is a Vec3 (was `float pos[3];`).
+    Vec3 pos;                      // 0x14
     float matA[16];                // 0x20
     float matB[16];                // 0x60
 };

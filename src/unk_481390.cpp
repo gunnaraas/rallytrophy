@@ -4,6 +4,18 @@
 #include "gamespy.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
+// 2026-12-15 (iteration 241): DAT_0056b0c8 is the Game (was the GameView view): the Game class and its remaining prerequisite headers.
+#include "unk_450ee0.h"
+#include "unk_445e80.h"
+#include "unk_43f9e0.h"
+#include "unk_439170.h"
+#include "unk_43c590.h"
+#include "unk_43a390.h"
+#include "unk_43d770.h"
+#include "unk_44ea60.h"
+#include "unk_44b930.h"
+#include "unk_441370.h"
+#include "unk_4303e0.h"
 #include "dplay8.h"
 #include <stdlib.h>
 #include <string.h>
@@ -182,7 +194,7 @@ void NetRace::Update(int dt)
             }
             bool local = m_players[i] == m_localPlayer;
             Car* car = m_players[i]->car;
-            RaceCamera* camera = m_camera;
+            ViewManager* camera = m_camera;   // 2026-12-15 (iteration 236): was RaceCamera* (the ViewManager)
             if (camera->target != car) {
                 camera = 0;
             }
@@ -439,13 +451,13 @@ void NetRace::FUN_00481e20()
                 player->SetRetired(1, m_time);
             } else if (player->flagged && (float)(m_time - player->flagTime) >= 5000.0f) {
                 Car* car = player->car;
-                if (!car->blk14e8.applied) {
+                if (!car->stageRef.applied) {
                     unsigned int j;
                     for (j = 0; j < m_players.size(); j++) {
                         if (j != i && !m_players[j]->flagged) {
                             CarBody* own = car->body;
                             CarBody* other = m_players[j]->car->body;
-                            if (FUN_004ad1d0(&own->box.x, &other->box.x, own->rot.m, other->rot.m, &own->pos.x, &other->pos.x)) {
+                            if (FUN_004ad1d0(&own->boundsA.a.x, &other->boundsA.a.x, own->local.m, other->local.m, &own->position.x, &other->position.x)) {
                                 goto next;
                             }
                         }
@@ -1487,7 +1499,7 @@ void NetRace::DrawMessages()
         }
     }
     if (count) {
-        TextRenderer* text = DAT_0056b0c8->text;
+        WrappedGlyphFont* text = DAT_0056b0c8->text;
         text->scaleX = DAT_0056aea8 * 0.85f;
         text->scaleY = DAT_0056aeac * 0.85f;
         Color color(0xffff0000);
@@ -1511,7 +1523,7 @@ void NetRace::DrawMessages()
                     }
                     color.a = 0xff - fade;
                 }
-                text->color = color.value;
+                text->color.value = color.value;
                 text->Print(DAT_0056b0ac, x, y, message->text, 0, 1.0f, 1.0f);
                 y += step;
             }

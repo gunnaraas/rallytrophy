@@ -3,6 +3,7 @@
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "unk_450ee0.h"
+#include "hud_pair.h"
 
 extern float DAT_004e1350;
 extern float DAT_004e16d4;
@@ -20,15 +21,19 @@ HudPoint GetDefaultPoint()
 
 // The standalone copy of UIRect's constructor (callers elsewhere inline it from include/unk_450ee0.h), defined on a
 // layout twin so the shared inline definition stays as it is.
+// 2026-12-15 (iteration 227): the layout-twin struct that stood here is A_Rect in include/hud_pair.h (the upper left corner is a Pair).
+#if 0
 struct A_Rect {
     A_Rect(HudPoint topLeft, HudPoint bottomRight);
     float left, top, right, bottom;
     int enabled;
 };
+// SYMBOL: ??0A_Rect@@QAE@VHudPoint@@0@Z
+#endif
 
 // FUNCTION: RALLYTROPHY 0x4390a0
-// SYMBOL: ??0A_Rect@@QAE@VHudPoint@@0@Z
-A_Rect::A_Rect(HudPoint topLeft, HudPoint bottomRight)
+// SYMBOL: ??0A_Rect@@QAE@UPair@@VHudPoint@@@Z
+A_Rect::A_Rect(Pair topLeft, HudPoint bottomRight)
 {
     left = topLeft.x;
     top = topLeft.y;

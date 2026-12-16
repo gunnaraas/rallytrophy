@@ -1,6 +1,7 @@
 // Race session (in-race game loop object, 0x491fb0-0x4952af): the small
 // functions. Types are in include/unk_481390.h.
 #include "nullstr.h"
+#include "stage.h"               // 2026-12-16 (iteration 247): the one Stage (was the compact view of unk_481390.h)
 #include <string>
 #include "unk_45e480.h"
 #include "unk_481390.h"
@@ -9,8 +10,19 @@
 #include "model_triangle_cache.h"
 #include "unk_450ee0.h"
 #include "unk_44ea60.h"
+#include "unk_44d260.h"                 // 2026-12-15 (iteration 239): SaveGame (SaveStats)
 #include "unk_404100.h"
 #include "stage_record.h"
+// 2026-12-15 (iteration 241): DAT_0056b0c8 is the Game (was the GameView view): the Game class and its remaining prerequisite headers.
+#include "unk_445e80.h"
+#include "unk_43f9e0.h"
+#include "unk_439170.h"
+#include "unk_43c590.h"
+#include "unk_43a390.h"
+#include "unk_43d770.h"
+#include "unk_44b930.h"
+#include "unk_441370.h"
+#include "unk_4303e0.h"
 #include "debug_log.h"
 #include <math.h>
 #include <string.h>
@@ -143,7 +155,7 @@ void RaceSession::UpdateViewport(int keep)
         Player* player = mode->m_players[m_followed];
         Car* car = player->car;
         ViewManager* view = m_view;
-        view->local = player->local != 0;
+        view->localPlayer = player->local != 0;
         DAT_00508db4 = car->interiorLoc.x;
         DAT_00508db8 = car->interiorLoc.y;
         DAT_00508dbc = car->interiorLoc.z;
@@ -233,12 +245,15 @@ struct IdentityMatrix {
     float m[16];
 };
 
+// 2026-12-15 (iteration 236): VirtualObject was the ViewManager seen through its slot 1 (SceneNode::Slot1 of the Camera). Old text:
+#if 0
 // A virtual object seen only through its slot 1 (the view manager and the draw
 // context have a vtable that the module-local views above hide in unk0).
 struct VirtualObject {
     virtual void Slot0();
     virtual void Slot1(void* argument);
 };
+#endif
 
 // The folded empty function 0x48e660 called without an object, and the empty
 // debug overlay at DAT_0056aeb0.
@@ -246,7 +261,7 @@ void FUN_0048e660_plain();
 class DebugOverlay {
 public:
     void FUN_0048e660();               // 0x48e660 (empty)
-    void FUN_004031e0(TextRenderer* text, int a, int b); // 0x4031e0 (empty, ret 0xc)
+    void FUN_004031e0(WrappedGlyphFont* text, int a, int b); // 0x4031e0 (empty, ret 0xc)
 };
 extern DebugOverlay DAT_0056aeb0;
 
@@ -291,7 +306,7 @@ int RaceSession::FUN_00493650(int demo)
     DAT_00508d94 = car->bumperLoc.x;
     DAT_00508d98 = car->bumperLoc.y;
     camera->target = 0;
-    camera->local = 1;
+    camera->localPlayer = 1;
     DAT_00508d9c = car->bumperLoc.z;
     camera->FUN_00458150(&car->hoodLoc);
     IdentityMatrix world;
@@ -379,7 +394,7 @@ int RaceSession::FUN_00493650(int demo)
                 m_mode->Reset(demo);
                 startPending = 0;
             }
-            DAT_0056b0c8->FUN_00432c00();
+            DAT_0056b0c8->Update();      // 2026-12-15 (iteration 241): was FUN_00432c00 (GameView)
             if (!DAT_0056b0ac->m_active) {
                 m_unk18 = 1;
                 DAT_0056b0b0->SetVolume(0);
@@ -521,16 +536,18 @@ int RaceSession::FUN_00493650(int demo)
                 }
             }
             ViewManager* v = m_view;
-            ((VirtualObject*)v)->Slot1(0);
-            v->FUN_004b78f0();
+            v->Slot1(0);   // 2026-12-15 (iteration 236): was `((VirtualObject*)v)->Slot1(0);` (SceneNode slot 1 of the camera)
+            v->UpdateBasis();
             SetViewColor(DEVICE, v->fov, v->nearPlane, v->farPlane);
-            DEVICE->SetMatrix(v->m0, 1);
+            DEVICE->SetMatrix(v->world.m, 1);
             DrawContext* ctx = m_unk0c;
             ctx->ClearViews();
             FUN_0048e660_plain();
             Stage* stage = m_stage;
             DAT_00581de4 = ctx;
             stage->CollectVisible(v, ctx);
+            // 2026-12-16 (iteration 247): the light and fog settings are the full Stage's scene members; old lines:
+#if 0
             ctx->unk188 = stage->unk1c4;
             ctx->unk190 = stage->unk1cc;
             ctx->unk18c = stage->unk1c8;
@@ -539,22 +556,31 @@ int RaceSession::FUN_00493650(int demo)
             ctx->unk178 = stage->unk1ac;
             ctx->unk180 = stage->unk1b4;
             ctx->unk184 = DAT_00501434 ? stage->unk1a4 : 0;
+#endif
+            ctx->unk188 = stage->scene.ambientColor.x;
+            ctx->unk190 = stage->scene.ambientColor.z;
+            ctx->unk18c = stage->scene.ambientColor.y;
+            ctx->unk174 = stage->scene.fogColor.v;
+            ctx->unk17c = stage->scene.fog.y;
+            ctx->unk178 = stage->scene.fog.x;
+            ctx->unk180 = stage->scene.fog.z;
+            ctx->unk184 = DAT_00501434 ? stage->scene.fogMode : 0;
             ctx->views.Add(v);
             RaceMode* mode = m_mode;
-            mode->DrawSetup((int)ctx, (ViewPoint*)v);
+            mode->DrawSetup((int)ctx, v);   // 2026-12-15 (iteration 236): was `(ViewPoint*)v` (the ViewManager is a Camera)
             ctx->Slot1(v);
             ctx->FUN_004b7c80(DEVICE, v);
             car->SetupMirrorCamera(v);
             mode->DrawCars((int)ctx, (int)v, dt);
             if (DEVICE->BeginScene()) {
-                DEVICE->SetMatrix(v->m0, 1);
+                DEVICE->SetMatrix(v->world.m, 1);
                 SetViewColor(DEVICE, v->fov, v->nearPlane, v->farPlane);
                 m_stage->RenderSky(DEVICE, v);
                 mode->UpdateSounds(dt);
                 mode->DrawShadows((int)ctx, (int)v);
                 ctx->FUN_004b8160(DEVICE, v);
                 mode->DrawLights((int)ctx, (int)v);
-                mode->DrawNameTags((ViewPoint*)v);
+                mode->DrawNameTags(v);   // 2026-12-15 (iteration 236): was `(Camera*)v`
                 DEVICE->Slot44(1);
                 DEVICE->Slot32(3);
                 m_stage->UpdateWeather(DEVICE, v, ctx, dtSec);
@@ -587,8 +613,8 @@ int RaceSession::FUN_00493650(int demo)
                     DrawCountdown(mode);
                 }
                 int fpsInt = FloatToInt(fps);
-                TextRenderer* text = DAT_0056b0c8->text;
-                text->color = 0xffffffff;
+                WrappedGlyphFont* text = DAT_0056b0c8->text;
+                text->color.value = 0xffffffff;
                 if (!m_unk30 && !demo && !m_unk1b) {
                     m_mode->Draw();
                     m_mode->Slot16();
@@ -932,11 +958,12 @@ int RaceSession::FUN_00493650(int demo)
                 }
                 DEVICE->EndScene();
                 if (DAT_0057ba28[VK_F12]) {
-                    SessionObject* frame = DEVICE->GrabFrame();
+                    // 2026-12-15 (iteration 245): SessionObject is VidImage (frame, image and the new were SessionObject).
+                    VidImage* frame = DEVICE->GrabFrame();
                     if (frame) {
                         char name[0x100];
                         sprintf(name, "ScreenShots/rally_%i.tga", DAT_004ffaac);
-                        SessionObject* image = new SessionObject(frame, 0);
+                        VidImage* image = new VidImage(frame, 0);
                         if (image->Save(name)) {
                             DAT_004ffaac++;
                         }
@@ -951,8 +978,8 @@ int RaceSession::FUN_00493650(int demo)
                 if (soundTimer <= 0) {
                     soundTimer = 64 - (-soundTimer) % 64;
                     ViewManager* listener = m_view;
-                    DAT_0056b0b0->SetListener(*(Matrix*)listener->m0);
-                    DAT_0056b0b0->SetListenerPosition(*(Vector3*)listener->pos);
+                    DAT_0056b0b0->SetListener(*(Matrix*)listener->world.m);
+                    DAT_0056b0b0->SetListenerPosition(*(Vector3*)&listener->position);
                     DAT_0056b0b0->Update();
                 }
             }
@@ -968,14 +995,17 @@ int RaceSession::FUN_00493650(int demo)
                         int speechId;
                         int splitTime = local->splitTimes[10];
                         phase = 1;
+#if 0 // 2026-12-16 (iteration 247): the full Stage's thresholds member is vec24d8
                         float* limits = m_stage->unk24d8;
+#endif
+                        StVec3* limits = &m_stage->vec24d8;
                         if ((rand() & 0xff) < 0x5c) {
                             speechId = 0x21;
                         } else {
-                            if (splitTime < FloatToInt(limits[0] * 1000.0f)) {
+                            if (splitTime < FloatToInt(limits->x * 1000.0f)) {
                                 speechId = rand() % 3 + 0x2c;
                             } else {
-                                if (splitTime < FloatToInt(limits[1] * 1000.0f)) {
+                                if (splitTime < FloatToInt(limits->y * 1000.0f)) {
                                     speechId = rand() % 6 + 0x26;
                                 } else {
                                     speechId = rand() % 4 + 0x22;
@@ -1044,7 +1074,7 @@ void RaceSession::HandleCameraKeys(ViewManager* view, int flag)
     int allowed = (!flag && !m_unk1b) ? 0 : 1;
     if (DAT_0057ba58[1]) {
         int select = 8;
-        if (!view->local) {
+        if (!view->localPlayer) {
             select = 7;
         }
         m_view->SelectView(select);
@@ -1120,7 +1150,8 @@ void TitleString::AppendN(const char* s, size_t n)
 }
 #pragma auto_inline(on)
 
-inline void CameraName::Assign(const char* text)
+// 2026-12-15 (iteration 236): CameraName is SceneName (the camera's SceneNode::name).
+inline void SceneName::Assign(const char* text)
 {
     unsigned int n = strlen(text);
     if (Grow(n, true)) {
@@ -1132,6 +1163,8 @@ inline void CameraName::Assign(const char* text)
 
 // A std::string (VC6 layout) whose _Tidy, _Grow and _Eos the original calls out of line
 // (0x402700, 0x402980, 0x402960) while assign/append are expanded inline.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class ReplayName {
 public:
     ReplayName(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); }
@@ -1172,18 +1205,30 @@ public:
 extern int DAT_00565508, DAT_005654fc, DAT_00565500;
 extern float DAT_005012f8;
 void FUN_004701b0(void* a);            // cdecl
+// 2026-12-15 (iteration 245): ObjA and GameCacheView retired: the caches are Game::textures1 / textures2 (TextureCacheState) and Game::models
+// (ModelCacheState, Reload 0x4ae1f0; DAT_0056b0c8 is the Game). Old text:
+#if 0
 class ObjA {
 public:
     void FUN_004ae1f0(RenderDevice* device);
 };
+// 2026-12-15 (iteration 245): LoadTask is TextureCacheState (include/texture_cache.h, 0x20 bytes: Count 0x4af1b0, Step 0x4af1c0); in this TU
+// the task locals below are TextureCacheState* (were LoadTask*). Old lines:
+#if 0
 struct GameCacheView {
     BYTE pad0[0x1393e4];
     LoadTask textures1;                // 0x1393e4: CarTextureCache
     BYTE data1[0x1f];
     LoadTask textures2;                // 0x139404: CarTextureCache
     BYTE data2[0x1f];
+#endif
+struct GameCacheView {
+    BYTE pad0[0x1393e4];
+    TextureCacheState textures1;       // 0x1393e4: CarTextureCache
+    TextureCacheState textures2;       // 0x139404: CarTextureCache
     ObjA models;                       // 0x139424: CarModelCache
 };
+#endif
 
 // FUNCTION: RALLYTROPHY 0x492e40
 // Variant of Run for the alternative Game entry (0x434300): loads the stage, plays the first local player.
@@ -1199,7 +1244,7 @@ int RaceSession::RunAttract(RaceMode* mode)
     DAT_00565508 = 0;
     m_unk19 = 0;
     m_unk1a = 0;
-    LoadingLabel* label = new LoadingLabel;
+    LoadScreen* label = new LoadScreen;
     TitleString text;
     TitleString title;
     char number[8];
@@ -1224,14 +1269,14 @@ int RaceSession::RunAttract(RaceMode* mode)
     title += "\n";
     text = title;
     text += GetText(0x136);
-    TextRenderer* font = DAT_0056b0c8->text;
-    label->size = 0;
+    WrappedGlyphFont* font = DAT_0056b0c8->text;
+    label->mode = 0;
     label->font = font;
     label->SetText(text.c_str());
-    label->SetValue(rally);
-    label->x = 0.0f;
-    label->y = 0.5f;
-    label->SetProgress(0.0f);
+    label->Init(rally);
+    label->offset = 0.0f;
+    label->scale = 0.5f;
+    label->Draw(0.0f);
     DAT_0056b0c8->SwitchMusic(3, 0);
     ViewManager* view = new ViewManager;
     m_view = view;
@@ -1242,33 +1287,39 @@ int RaceSession::RunAttract(RaceMode* mode)
     float cameraDistance = DAT_005012f8;
     view->farPlane = cameraDistance;
     view->fov = 1.3508849f;
-    mode->m_camera = (RaceCamera*)view;
+    mode->m_camera = view;   // 2026-12-15 (iteration 236): was `(RaceCamera*)view` (m_camera is the ViewManager)
     mode->unk38 = (int)helper;
     mode->CreateStage((int)label, DAT_00501458);
     Stage* stage = mode->m_stage;
     m_stage = stage;
+#if 0 // 2026-12-16 (iteration 247): the full Stage
     FUN_004701b0(&stage->unk1c4);
+#endif
+    FUN_004701b0(&stage->scene.ambientColor);
     {
-    LoadTask** tasks = (LoadTask**)block;
-    tasks[0] = (LoadTask*)((char*)stage + 0xd4);
-    tasks[1] = &((GameCacheView*)DAT_0056b0c8)->textures1;
-    tasks[2] = &((GameCacheView*)DAT_0056b0c8)->textures2;
+    TextureCacheState** tasks = (TextureCacheState**)block;
+#if 0 // 2026-12-16 (iteration 247): Stage::texCache (the full Stage)
+    tasks[0] = (TextureCacheState*)((char*)stage + 0xd4);
+#endif
+    tasks[0] = &stage->texCache;
+    tasks[1] = &DAT_0056b0c8->textures1;
+    tasks[2] = &DAT_0056b0c8->textures2;
     int total = 0;
     for (int i = 0; i < 3; i++) {
         total += tasks[i]->Count();
     }
     text = title;
     static_cast<std::string&>(text) += GetText(0x138);
-    label->size = 50;
+    label->mode = 50;
     label->SetText(text.c_str());
-    label->y = label->x = 0.5f;
+    label->scale = label->offset = 0.5f;
     int done = 1;
     for (int t = 0; t < 3; t++) {
-        LoadTask* task = tasks[t];
+        TextureCacheState* task = tasks[t];
         for (int i = 0; i < task->Count(); i++) {
             float all = (float)total;
             task->Step(DAT_0056b0ac);
-            label->SetProgress((float)done / all);
+            label->Draw((float)done / all);
             done++;
         }
     }
@@ -1276,7 +1327,7 @@ int RaceSession::RunAttract(RaceMode* mode)
     delete label;
     CreateCountdown();
     mode->ReloadModels((int)DAT_0056b0ac);
-    ((GameCacheView*)DAT_0056b0c8)->models.FUN_004ae1f0(DAT_0056b0ac);
+    DAT_0056b0c8->models.Reload(DAT_0056b0ac); // 2026-12-15 (iteration 245): was `((GameCacheView*)DAT_0056b0c8)->models.FUN_004ae1f0(DAT_0056b0ac);`
     if (DAT_0056b0b0) {
         for (int i = 0x20; i < 0x44; i++) {
             DAT_0056b0b0->LoadSpeech(i);
@@ -1300,7 +1351,7 @@ int RaceSession::RunAttract(RaceMode* mode)
     mode->Slot10(0, 0);
     DAT_0056b0c8->SwitchMusic(step, 1);
     FUN_00493650(1);
-    DAT_0056b0c8->FUN_00432b00();
+    DAT_0056b0c8->StopMusic();   // 2026-12-15 (iteration 241): was FUN_00432b00 (GameView)
     if (DAT_0056b0b0) {
         for (int i = 0x20; i < 0x44; i++) {
             DAT_0056b0b0->ReleaseSpeech(i);
@@ -1337,7 +1388,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     result = 1;
     m_unk19 = a;
     m_unk1a = b;
-    LoadingLabel* label = new LoadingLabel;
+    LoadScreen* label = new LoadScreen;
     TitleString text;
     TitleString title;
     char number[5]; // fakematch: declared size sets the slot weight (refs / size), which orders the frame like the original
@@ -1362,14 +1413,14 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     title += "\n";
     text = title;
     text += GetText(0x136);
-    TextRenderer* font = DAT_0056b0c8->text;
-    label->size = 0;
+    WrappedGlyphFont* font = DAT_0056b0c8->text;
+    label->mode = 0;
     label->font = font;
     label->SetText(text.c_str());
-    label->SetValue(rally);
-    label->x = 0.0f;
-    label->y = 0.5f;
-    label->SetProgress(0.0f);
+    label->Init(rally);
+    label->offset = 0.0f;
+    label->scale = 0.5f;
+    label->Draw(0.0f);
     DAT_0056b0c8->SwitchMusic(3, 0);
     ViewManager* view = new ViewManager;
     m_view = view;
@@ -1380,36 +1431,45 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     view->farPlane = cameraDistance;
     view->nearPlane = 0.2f;
     view->fov = 1.3508849f;
-    mode->m_camera = (RaceCamera*)view;
+    mode->m_camera = view;   // 2026-12-15 (iteration 236): was `(RaceCamera*)view` (m_camera is the ViewManager)
     mode->unk38 = (int)helper;
     DEBUG_LOG("load track");
     mode->CreateStage((int)label, DAT_00501458);
     Stage* stage = mode->m_stage;
     m_stage = stage;
     DEBUG_LOG("setup shadows");
+#if 0 // 2026-12-16 (iteration 247): the full Stage
     FUN_004701b0(&stage->unk1c4);
+#endif
+    FUN_004701b0(&stage->scene.ambientColor);
     DEBUG_LOG("upload textures");
     {
-    LoadTask* tasks[8]; // fakematch: only 3 used; the original's shared tasks/name slot is 32 bytes
-    tasks[0] = (LoadTask*)((char*)stage + 0xd4);
-    tasks[1] = &((GameCacheView*)DAT_0056b0c8)->textures1;
-    tasks[2] = &((GameCacheView*)DAT_0056b0c8)->textures2;
+    TextureCacheState* tasks[8]; // fakematch: only 3 used; the original's shared tasks/name slot is 32 bytes
+#if 0 // 2026-12-16 (iteration 247): Stage::texCache (the full Stage)
+    tasks[0] = (TextureCacheState*)((char*)stage + 0xd4);
+#endif
+    tasks[0] = &stage->texCache;
+    tasks[1] = &DAT_0056b0c8->textures1;
+    tasks[2] = &DAT_0056b0c8->textures2;
     int total = 0;
     for (int i = 0; i < 3; i++) {
         total += tasks[i]->Count();
     }
     text = title;
     text += GetText(0x138);
-    label->size = 50;
+    label->mode = 50;
     label->SetText(text.c_str());
+#if 0 // 2026-12-15 (iteration 238): LoadingLabel is LoadScreen (include/load_screen.h; y / x are scale / offset)
     label->y = label->x = 0.5f; // fakematch: this chain order is part of the frame recipe (slot weights)
+#endif
+    label->scale = label->offset = 0.5f; // fakematch: this chain order is part of the frame recipe (slot weights)
     int done = 1;
     for (int t = 0; t < 3; t++) {
-        LoadTask* task = tasks[t];
+        TextureCacheState* task = tasks[t];
         for (int i = 0; i < task->Count(); i++) {
             float all = (float)total;
             task->Step(DAT_0056b0ac);
-            label->SetProgress((float)done / all);
+            label->Draw((float)done / all);
             done++;
         }
     }
@@ -1417,7 +1477,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     delete label;
     CreateCountdown();
     mode->ReloadModels((int)DAT_0056b0ac);
-    ((GameCacheView*)DAT_0056b0c8)->models.FUN_004ae1f0(DAT_0056b0ac);
+    DAT_0056b0c8->models.Reload(DAT_0056b0ac); // 2026-12-15 (iteration 245): was `((GameCacheView*)DAT_0056b0c8)->models.FUN_004ae1f0(DAT_0056b0ac);`
     if (DAT_0056b0b0) {
         for (int i = 0x20; i < 0x44; i++) {
             DAT_0056b0b0->LoadSpeech(i);
@@ -1532,7 +1592,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
                     mode->Slot10(1, 0);
                     if (DAT_00501472) {
                         DAT_0056b0c8->replayStore->SaveChamp();
-                        ((SlotStore*)DAT_0056b0c8->save)->SaveStats();
+                        DAT_0056b0c8->save->SaveStats(); // 2026-12-15 (iteration 239): SaveGame::SaveStats (was through the SlotStore view)
                     }
                     mode->SubmitRecords(0);
                     mode->SubmitRally();
@@ -1551,7 +1611,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
             }
         }
     }
-    DAT_0056b0c8->FUN_00432b00();
+    DAT_0056b0c8->StopMusic();   // 2026-12-15 (iteration 241): was FUN_00432b00 (GameView)
     if (DAT_0056b0b0) {
         for (int i = 0x20; i < 0x44; i++) {
             DAT_0056b0b0->ReleaseSpeech(i);

@@ -13,7 +13,7 @@
 #include <stdlib.h>
 
 // FUNCTION: RALLYTROPHY 0x472c90
-void ViewMat::SetInverseOf(const ViewMat& src)
+void SceneTransform::SetInverseOf(const SceneTransform& src)
 {
     m[0] = src.m[0];
     m[1] = src.m[4];
@@ -225,7 +225,12 @@ inline void Set(Vec3& a, const Vec3& b)
 }
 
 // The original has one vector class (ScenePoint); the decomp's Vec3 members are viewed as it here.
+// 2026-12-15 (iteration 224): ScenePoint is a typedef of Vec3, so SP is an identity and is gone:
+#if 0
 inline const ScenePoint& SP(const Vec3& v) { return (const ScenePoint&)v; }
+#endif
+// 2026-12-15 (iteration 223): ScenePoint is a typedef of Vec3, so the three ScenePoint overloads below are Set(Vec3&, const Vec3&) above.
+#if 0
 inline void Set(ScenePoint& a, const ScenePoint& b)
 {
     a.x = b.x;
@@ -234,9 +239,10 @@ inline void Set(ScenePoint& a, const ScenePoint& b)
 }
 inline void Set(Vec3& a, const ScenePoint& b) { Set((ScenePoint&)a, b); }
 inline void Set(ScenePoint& a, const Vec3& b) { Set(a, SP(b)); }
+#endif
 
 #pragma auto_inline(off)
-TriVector::iterator TriVector::Erase(iterator first, iterator last) { return erase(first, last); }
+CollTriVector::iterator CollTriVector::Erase(iterator first, iterator last) { return erase(first, last); }
 #pragma auto_inline(on)
 
 #include "x87_cross.h"
@@ -267,6 +273,7 @@ struct RainMatrix {
 // 2026-12-14 (iteration 148, rung 3b, ~14 compiles): insdiff --norm 433 -> 417 lines, 3268 -> 3244 vs 3324 bytes. Natural: tri axis crossed straight into s->axisA (no axis temp, 425), eyeDot read through camera->forward instead of fwd (417). No effect/worse: pos temp removed (450), pos fused with normal*0.02 (455), fwd->camera->forward in splash facing test (510) or drop loop (692), double eyeDot (424), accumulated eyeDot (417 same). Left: this spill at [ebp-0x124], lens-scale fld y;fmul k order, camera int copies before identity stores, vf51 args via dead param slots.
 // Merge review 2026-12-14 (iteration 148): kept only the camera->forward reads in eyeDot (3268 -> 3274 bytes, 263 -> 259 insdiff --norm lines, 2820 -> 2835 differing). The cross straight into s->axisA was NOT kept: dropping the axis temp and its Set copy shrinks the function by 24 bytes away from the original's 3324, so the original most likely has the temp and the copy.
 // 2026-12-14 (iteration 162, rung 3b, ~8 compiles): no gain (3274 vs 3324, 2835 differing, insdiff --norm 431 unchanged). Lens scale: original is dx held in st (double), wind.y/z stored, `fld scale; fld 0.05; fdiv st,st(1); fstp k(dead param slot)`, then x = dx*k, y/z `fld y; fmul k`: `double dx; float k = 0.05f/camera->lensScale; x = dx*k; y *= k; z *= k` 463 lines, with `double scale` 438 (const becomes QWORD, fdiv st,st(1) matches), `(float)scale` 441, k-first single expressions 467 (3286 bytes). Not kept (more lines). Also worse: counted splash loop 492, guarded do/while 850, eyeDot before the query stores 440.
+// 2026-12-15 (iteration 216, position-read lever, 1 compile): `RainMatrix world` as the real SceneTransform and its 12 reads of m[12..14] as world.translation().x/.y/.z: 3274 bytes / 2835 differing unchanged, insdiff --norm 431 -> 436 lines; not kept.
 void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, float dt)
 {
     if (DAT_00501428 == 0) {
@@ -282,11 +289,11 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
     world.m[13] = camera->position.y;
     world.m[14] = camera->position.z;
     ScenePoint wind;
-    if (camera->hasLens) {
-        wind.x = world.m[12] - camera->lensPos[0];
-        wind.y = world.m[13] - camera->lensPos[1];
-        wind.z = world.m[14] - camera->lensPos[2];
-        float scale = camera->lensScale;
+    if (camera->hasPrevious) {
+        wind.x = world.m[12] - camera->previousPosition[0];
+        wind.y = world.m[13] - camera->previousPosition[1];
+        wind.z = world.m[14] - camera->previousPosition[2];
+        float scale = camera->frameTime;
         wind.x *= 0.05f / scale;
         wind.y *= 0.05f / scale;
         wind.z *= 0.05f / scale;
@@ -306,8 +313,8 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
     qb.z = wind.z;
     qc.x = qc.y = qc.z = 0;
     qd.x = qd.y = qd.z = 0;
-    Vec3* fwd = &camera->forward;
-    X87Cross(&right.x, &camera->up.x, &camera->forward.x);
+    Vec3* fwd = &camera->Forward();
+    X87Cross(&right.x, &camera->Up().x, &camera->Forward().x);
     float w = streakWidth;
     qa -= (right * w) * 0.5f;
     qc += (right * w) * 0.5f;
@@ -351,8 +358,8 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
     dropMesh->primitiveCount = drawn * 2;
     dropMesh->vertexCount = drawn * 4;
     device->vf46(world.m, 1);
-    device->vf48((const float*)&camera->right, 1);
-    device->vf51(camera->fov, 1.0f, *(float*)&camera->nearBits, *(float*)&camera->farBits, 1);
+    device->vf48((const float*)&camera->Right(), 1);
+    device->vf51(camera->fov, 1.0f, camera->nearPlane, camera->farPlane, 1);
     device->SetRenderState(5, 0);
     device->vf42(4);
     device->vf35(material);
@@ -361,7 +368,7 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
     // splashes
     RainSplash* s = splashes;
     EffectVertex* sv = splashMesh->vertices;
-    QuerySphere sphere;
+    SceneSphere sphere;
     sphere.center.x = camera->position.x;
     sphere.center.y = camera->position.y;
     sphere.center.z = camera->position.z;
@@ -382,7 +389,7 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
     query.querySphere = &sphere;
     query.queryMax.z = hi.z;
     query.queryMin.y = lo.y;
-    float eyeDot = camera->eyePosition.z * camera->forward.z + camera->eyePosition.y * camera->forward.y + camera->eyePosition.x * camera->forward.x;
+    float eyeDot = camera->world.translation().z * camera->Forward().z + camera->world.translation().y * camera->Forward().y + camera->world.translation().x * camera->Forward().x;
     std::vector<CollTri*>* r = &query.tris;
     bool searched = false;
     bool found = false;
@@ -416,8 +423,8 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
             float f2 = (float)(rand() & 0x3ff) * f1 * (1.0f / 1024.0f);
             float f3 = f1 - f2;
             ScenePoint pos;
-            Set(pos, SP(tri->v0->pos) * u + SP(tri->v1->pos) * f2 + SP(tri->v2->pos) * f3);
-            pos += SP(tri->normal) * 0.02f;
+            Set(pos, tri->v0->pos * u + tri->v1->pos * f2 + tri->v2->pos * f3);
+            pos += tri->normal * 0.02f;
             Set(s->pos, pos);
             Set(s->axisA, axis);
             Set(s->axisB, e);
@@ -434,10 +441,10 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
             B.x *= size;
             B.y *= size;
             B.z *= size;
-            Set(sv[0].position, (SP(s->pos) - A) + B);
-            Set(sv[1].position, (SP(s->pos) + A) + B);
-            Set(sv[2].position, (SP(s->pos) + A) - B);
-            Set(sv[3].position, (SP(s->pos) - A) - B);
+            Set(sv[0].position, (s->pos - A) + B);
+            Set(sv[1].position, (s->pos + A) + B);
+            Set(sv[2].position, (s->pos + A) - B);
+            Set(sv[3].position, (s->pos - A) - B);
             Set(sv[0].normal, s->normal);
             Set(sv[1].normal, s->normal);
             Set(sv[2].normal, s->normal);

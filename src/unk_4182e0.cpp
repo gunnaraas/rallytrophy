@@ -26,7 +26,10 @@ float TriClosest4b(float* p, float* org, float* e1, float* e2, float* out); // C
 extern float DAT_004e134c, DAT_004e1348;
 extern Tri* DAT_00508500;
 struct V3p { float x, y, z; };
+// 2026-12-15 (iteration 230): V3Diff was declared and never used here (its Sub is Vec3::operator- 0x414330); retired:
+#if 0
 struct V3Diff { float x, y, z; float* Sub(float* out, const float* o) const; }; // 0x414330
+#endif
 
 // FUNCTION: RALLYTROPHY 0x4182e0
 BoundsNode::BoundsNode()
@@ -39,9 +42,9 @@ BoundsNode::BoundsNode()
 
 // FUNCTION: RALLYTROPHY 0x418300
 // The empty-destructor local shifts the unwind state of the child deletes to 1, as in the original.
+// 2026-12-15 (iteration 219): no local any more: the unwind states 0/1 are the min / max members (ScenePoint), see include/unk_416f30.h.
 BoundsNode::~BoundsNode()
 {
-    NodeTag0 g;
     if (left)
         delete left;
     if (right)
@@ -87,8 +90,8 @@ bool BoundsNode::Split(const TriMesh* mesh)
     if (count < DAT_004f6048)
         return false;
     ScenePoint ext;
-    ext = *(const ScenePoint*)max;
-    ext -= *(const ScenePoint*)min;
+    ext = max;
+    ext -= min;
     int axis = 0;
     if (ext.y > ext.x) {
         axis = 1;

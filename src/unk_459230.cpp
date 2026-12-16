@@ -86,14 +86,15 @@ void Car::Draw459270(ViewManager* view, DrawContext* context)
     int vx, vy, vw, vh;
     device->GetViewport(&vx, &vy, &vw, &vh);
     ((EnvDevice*)DAT_0056b0ac)->BeginFrame();
-    MirrorView lv;
-    EnvCamera* camera = (EnvCamera*)view;
-    EnvBlock* frameSrc = &camera->frame;
+    // 2026-12-15 (iteration 236): lv was a MirrorView and the view an EnvCamera: both are the Camera (local at 0x20, world at 0x60);
+    // the composition 0x4b55e0 is SceneTransform::Multiply (was LightViewEnv::Concat) and b is a SceneTransform (was EnvBuf).
+    Camera lv;
+    const SceneTransform* frameSrc = &view->local;
     lv.fov = 1.5707964f;
     lv.nearPlane = 0.5f;
     lv.farPlane = 50.0f;
-    *(EnvBlock*)&lv.unk20 = *frameSrc;
-    *(EnvBlock*)lv.m0 = camera->view;
+    lv.local = *frameSrc;
+    lv.world = view->world;
     EnvBody* body = *(EnvBody* volatile*)&car->body;
     Vec3 p;
     p.x = body->center.x;
@@ -105,7 +106,7 @@ void Car::Draw459270(ViewManager* view, DrawContext* context)
     p.y += mat[0x24];
     p.z += mat[0x25];
     const float* in = (const float*)&p;
-    float* out = lv.pos;
+    float* out = &lv.position.x;
     p.x *= 0.5f;
     p.y *= 0.5f;
     p.z *= 0.5f;
@@ -113,7 +114,7 @@ void Car::Draw459270(ViewManager* view, DrawContext* context)
     s_context.ClearViews();
     FUN_0048e660_plain();
     Stage* stage = car->stage;
-    stage->CollectVisible((ViewManager*)&lv, &s_context);
+    stage->CollectVisible(&lv, &s_context);
     MirrorContext* ctx = (MirrorContext*)&s_context;
     MirrorStage* ms = (MirrorStage*)stage;
     ctx->unk188 = ms->unk1c4;
@@ -139,9 +140,9 @@ void Car::Draw459270(ViewManager* view, DrawContext* context)
         count = 1;
     }
     for (unsigned face = start; face < 6; face += count) {
-        EnvVec fwd, up;
         ((EnvDevice*)DAT_0056b0ac)->BeginFace(car->target, face, 1, 1);
         ((RaceDeviceSlots*)DAT_0056b0ac)->Slot24(2);
+        Vec3 fwd, up;
         switch (face) {
         case 0:
             fwd.x = 1.0f;
@@ -193,12 +194,16 @@ void Car::Draw459270(ViewManager* view, DrawContext* context)
             break;
         }
         EnvMat m;
-        EnvBuf b;
+        SceneTransform b;
+        // 2026-12-15 (iteration 219, EH findings C): the original's unwind map (tools/ehcheck.py) has no `pad` / `tmp` objects; its states 2 / 3 are fwd / up
+        // (Vec3, constructed after Slot24: EnvVec was a trivial stand-in) before m (4) and b (5). pad and tmp are gone, the code is the same bytes.
+#if 0
         Vec3 pad;
         Vec3 tmp; // fakematch: never read; stands in for the result local the original passed to CrossProduct (frame slot and unwind state)
+#endif
         // 2026-12-15 (iteration 207): CrossProduct is the one declaration in include/cross_product.h (by value); the call
         // keeps its shape through the address of the returned temporary (VC6 accepts it); it was (&tmp, up, fwd) on an EnvVec overload.
-        const Vec3* right = &(m.SetIdentity(), CrossProduct)((const Vec3&)up, (const Vec3&)fwd);
+        const Vec3* right = &(m.SetIdentity(), CrossProduct)(up, fwd);
         m.m[0] = right->x;
         m.m[1] = right->y;
         m.m[2] = right->z;
@@ -208,20 +213,20 @@ void Car::Draw459270(ViewManager* view, DrawContext* context)
         m.m[8] = fwd.x;
         m.m[9] = fwd.y;
         m.m[10] = fwd.z;
-        *(EnvBlock*)b.m = *frameSrc;
-        b.m[12] = lv.pos[0];
-        b.m[13] = lv.pos[1];
-        b.m[14] = lv.pos[2];
-        *(EnvBlock*)&lv.unk20 = *(EnvBlock*)m.m;
-        ((LightViewEnv*)&lv.unk20)->Concat(*(EnvBlock*)b.m);
-        *(EnvBlock*)lv.m0 = *(EnvBlock*)&lv.unk20;
-        ((RaceDeviceSlots*)DAT_0056b0ac)->SetMatrix(lv.m0, 1);
+        b = *frameSrc;
+        b.m[12] = lv.position.x;
+        b.m[13] = lv.position.y;
+        b.m[14] = lv.position.z;
+        lv.local = *(SceneTransform*)m.m;
+        lv.local.Multiply(&b);
+        lv.world = lv.local;
+        ((RaceDeviceSlots*)DAT_0056b0ac)->SetMatrix(lv.world.m, 1);
         ((RaceDeviceSlots*)DAT_0056b0ac)->SetClear(lv.fov, 1.0f, lv.nearPlane, lv.farPlane, 1);
         ((RaceDeviceSlots*)DAT_0056b0ac)->SetRenderState(0xd, 0);
-        s_context.FUN_004b7c80((RaceDeviceSlots*)DAT_0056b0ac, (ViewManager*)&lv);
+        s_context.FUN_004b7c80((RaceDeviceSlots*)DAT_0056b0ac, &lv);
         if (((EnvDevice*)DAT_0056b0ac)->BeginScene()) {
-            stage->RenderSky((RaceDeviceSlots*)DAT_0056b0ac, (ViewManager*)&lv);
-            s_context.FUN_004b8160((RaceDeviceSlots*)DAT_0056b0ac, (ViewManager*)&lv);
+            stage->RenderSky((RaceDeviceSlots*)DAT_0056b0ac, &lv);
+            s_context.FUN_004b8160((RaceDeviceSlots*)DAT_0056b0ac, &lv);
             ((EnvDevice*)DAT_0056b0ac)->EndScene();
         }
     }

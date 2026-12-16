@@ -65,6 +65,10 @@ struct H2c_Corner {
     float x, y;
 };
 // UIRect as the loader moves it: getters 0x4243d0/0x4243f0, out-of-line setters 0x4295c0/0x4295d0.
+// 2026-12-15 (iteration 229): the getters are the real UIRect::GetTopLeft / GetBottomRight (include/unk_450ee0.h) through the base
+// class. The setters 0x4295c0 / 0x4295d0 are phantoms until UIRect gets SetTopLeft / SetBottomRight (header change: they take the
+// corner by value with a copy ctor and an empty dtor, see H2c_Corner). Old text:
+#if 0
 class H2c_UIRect {
 public:
     HudPoint GetTopLeft();             // 0x4243d0
@@ -75,12 +79,21 @@ public:
     float left, top, right, bottom;
     int enabled;                       // 0x10
 };
+#endif
+class H2c_UIRect : public UIRect {
+public:
+    void SetTopLeft(H2c_Corner p);     // 0x4295c0 (phantom: UIRect member in the original)
+    void SetBottomRight(H2c_Corner p); // 0x4295d0 (phantom)
+    void SetEnabled(int e) { enabled = e; }
+};
 // vector<UIRect*>::operator[] kept out of line (0x4242f0).
 class H2c_Items {
 public:
     H2c_UIRect*& Get(int index);       // 0x4242f0
 };
 // A std::string (same layout) whose assign(const char*, n) (0x404ba0) stays out of line, as in the original.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class H2c_String {
 public:
     H2c_String(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
@@ -120,7 +133,7 @@ public:
     UIRect** unk1d0;
 };
 #define H2c_NEW(ul, lr) \
-    (rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)))
+    (rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)))
 #define H2c_ADD(ul, lr) \
     do { \
         H2c_NEW(ul, lr); \
@@ -238,7 +251,7 @@ int GameScreen11A4::Frame()
     int clicked = 0;
     float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
     DAT_0056b0bc->ClearKeys();
-    TextRenderer* text = m_game->text;
+    WrappedGlyphFont* text = m_game->smallText;
     int first = 1;
     int wait = 0;
     while (PumpMessages(wait) && !done && !clicked) {
@@ -431,7 +444,7 @@ int GameScreen11A4::Frame()
                 if (i == 5) {
                     y = H2b_backY * sy;
                 }
-                text->color = col.value;
+                text->color.value = col.value;
                 text->Print(DAT_0056b0ac, x, y, GetText(DAT_004f6b04[i]), 0, 1.0f, 1.0f);
                 HudPoint pos;
                 pos.x = DAT_00508bd8 * DAT_0056aea8;
@@ -458,8 +471,10 @@ int GameScreen11A4::Frame()
             } else if (DAT_00501464 == 2) {
                 n = 3;
             }
-            ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, n, 1, 1, 1, -1.0f);
-            ((Game*)DAT_0056b0c8)->FUN_00437e20(DAT_004e1578 * DAT_0056aea8, H2b_firstY * DAT_0056aeac,
+            // 2026-12-15 (iteration 241): was `((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, n, 1, 1, 1, -1.0f);` (DAT_0056b0c8 is the Game; the view cast is gone).
+            DAT_0056b0c8->DrawMenuFrame(1, n, 1, 1, 1, -1.0f);
+            // 2026-12-15 (iteration 241): was `((Game*)DAT_0056b0c8)->FUN_00437e20(DAT_004e1578 * DAT_0056aea8, H2b_firstY * DAT_0056aeac,` (DAT_0056b0c8 is the Game; the view cast is gone).
+            DAT_0056b0c8->FUN_00437e20(DAT_004e1578 * DAT_0056aea8, H2b_firstY * DAT_0056aeac,
                                                     (H2b_listW + 24.0f) * DAT_0056aea8, (H2b_step - 6.0f) * DAT_0056aeac, 2);
             DrawCursor(mouse);
             DAT_0056b0ac->EndScene();

@@ -28,18 +28,22 @@
 
 // ---- Group A ----
 // A 2D point whose copy constructor is out of line (0x424300).
+#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
 struct A_Point {
     A_Point() {}
     A_Point(const A_Point& other);     // 0x424300
     ~A_Point() {}
     float x, y;
 };
+#endif
 // The HUD rectangle as BuildRects calls it: constructor 0x4390a0 out of line.
+#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
 class A_Rect {
 public:
     A_Rect(A_Point topLeft, HudPoint bottomRight);   // 0x4390a0
     float f[5];
 };
+#endif
 
 // Layout constants of the 1024x768 design space (kept as named constants: the original does not fold them).
 static const float A_LEFT = 54.0f;       // title and back text x
@@ -144,6 +148,8 @@ struct C_WarpPoint {
     float x, y;
 };
 
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct C_Str {
     BYTE alloc[4];
     char* ptr;
@@ -261,16 +267,27 @@ struct C_Str {
         n <= len ? EraseFromB(n) : AppendFill(n - len, '\0');
     }
     // operator+=(char): _Grow as a call, _Eos expanded
-    void AppendChar(char ch)
+    // 2026-12-15 (iteration 242): as the header's append(1, ch) (two levels; the count parameter gives the original's
+    // len-before-ptr load of `ptr + len`).
+    void AppendN(unsigned int count, char ch)
     {
-        if (std::string::npos - len <= 1) {
+        if (std::string::npos - len <= count) {
             std::_Xlen();
         }
         unsigned int n;
-        if (Grow(n = 1 + len, false)) {
-            std::char_traits<char>::assign(ptr + len, 1, ch);
-            ptr[len = n] = 0;
+        if (0 < count && Grow(n = len + count, false)) {
+            std::char_traits<char>::assign(ptr + len, count, ch);
+            EosInline(n);
         }
+    }
+    // _Eos expanded (through char_traits::assign as the header: puts the movsx of ch before the len/ptr loads)
+    void EosInline(unsigned int n)
+    {
+        std::char_traits<char>::assign(ptr[len = n], char(0));
+    }
+    void AppendChar(char ch)
+    {
+        AppendN(1, ch);
     }
 };
 #define C_STR(s) ((C_Str*)&(s))
@@ -297,6 +314,24 @@ static __forceinline C_Profile* ProfileOf(void* game) { return (C_Profile*)((Men
 // Tried 2026-12-09 (rung 7, types): the last hunk (orig: movsx ch; mov eax,len; mov edx,ptr; add edx,eax; built loads ptr before the movsx and folds len into the add) is untouched by C_Str.len as int, a const char& parameter, n = len + 1 / separate n init, len+ptr, &*(ptr+len), &ptr[len], ptr+len*1u, ptr+(len&~0u), len/ptr locals (all fold back, 5 insdiff lines, 3384 bytes, 223 differing), *(ptr+len)=ch (8); the orig's asm shows the count-1 fill expanded to a byte store, so no n-len count is involved; no type hypothesis moves it.
 // Tried 2026-12-09 (rung 9, 1.00 witness at 0x449290, ratio 0.69, RefreshSlots inlined there): the AppendChar hunk is the same shape in 1.00 (movsx edx,ch; mov ecx,len; mov eax,ptr; add eax,ecx; mov [eax],dl; mov dh,dl), so the source did not change and len is loaded before ptr in both builds; only regs differ. New forms (len copy e, (unsigned)ptr+len, ptr+(n-1), n-len count, ptr copy d) all keep 5 insdiff lines or worse (11/29/23); no gain.
 // 2026-12-13 (iteration 141, rung 3b, ~45 compiles): AppendChar load order again: forceinline Size()/Ptr()/At()/Fill() helpers in every argument order (arg eval order moves nothing), `Myptr()` with null test (+11), fill_n/hand fill loops, n-len count loops, `ptr[len+0u]`, len/ptr locals, store-before-len=n orders: all 5 insdiff lines/3384 bytes or worse (direct byte store forms 8 lines/3382). No gain; unchanged.
+// 2026-12-15 (iteration 242, ~85 compiles): 3384 -> 3386 B (original size), 223 -> 1 differing byte. Lever: AppendChar as the
+// header's two levels, operator+=(c) -> append(1, c) (C_Str::AppendN with a count parameter, `0 < count &&` kept: without it
+// 3384 B; a literal 1 in the memset also 3384 B) and _Eos as an inline helper through char_traits::assign (EosInline; the plain
+// `ptr[len = n] = 0` leaves the movsx after the len load, 9 B). Left: the _Eos store `mov [edi+ecx],0` (n base, ptr index) is
+// built `[ecx+edi]`; the literal-1 forms (3384 B) and the Erase sites give n base, every count-parameter form gives ptr base.
+// No change from: char() / 0 / *(n + ptr) / (len = n)[ptr] / `len = n; ptr[n]` / p local (9 B) Eos forms, EosInline before
+// AppendN, C_Str& returns, size_t types, const char& ch, (unsigned)1 / a local `one`, AppendN(1, c) called directly, nested
+// ifs / `if (0 < count) { unsigned n = len + count; ... }` / n declared first, `len + 1` / `count + len` / `len + ptr`,
+// __forceinline on any of the three, a C_Str* local at the site, `C_Str* lt` at the second reject site; real
+// `text += c` inlines _Grow (3448 B). Not a symbol-count tie: 0-8, 12..60 typedefs before Frame and 1-8 unused locals: no flip.
+// 2026-12-15 (iteration 243, ~25 compiles): the stand-in is already VC6's own <xstring> shape (operator+=(_E) -> append(1, _C) ->
+// _Eos(_N) = `_Tr::assign(_Ptr[_Len = _N], _E(0))`, _Ptr/_Len/_Res unsigned, _Grow's default `_Trim = false`). The real header does
+// not give the n base either: `labels[m_selected].text += c` with 8 trailing inline calls (probe only) calls _Grow like the original
+// and still stores `[ecx+edi]` (3390 B, 94 differing from the probe calls). Standalone probes: the operand order of both `ptr + len`
+// (fill) and `ptr + n` (_Eos) flips per FUNCTION, not per site (a std::string local plus two `c_str()` calls before the loop flips
+// both to len/n base, a local with only a destructor or a char buffer does not); in Frame the fill keeps ptr base and only _Eos is
+// n base in the original. No change from: plain `ptr[len = n] = 0` in EosInline (9 B), ResizeB as the header's resize(n) ->
+// resize(n, char()) with EraseFromB(pos, m = npos), 1-16 nested inline calls in an unused local at the top of Frame.
 // original: FUN_0044ed90
 int SlotMenu::Frame()
 {
@@ -368,7 +403,7 @@ int SlotMenu::Frame()
                     if (labels[m_selected].text.length() > 0) {
                         int ok = 0;
                         if (records[m_selected - 2].kind > 0) {
-                            ok = ((Game*)m_game)->FUN_00436250(this);
+                            ok = m_game->FUN_00436250(this);
                         } else {
                             ok = 1;
                         }
@@ -447,7 +482,7 @@ int SlotMenu::Frame()
                     if (labels[m_selected].text.length() > 0) {
                         int ok = 0;
                         if (records[m_selected - 2].kind > 0) {
-                            ok = ((Game*)m_game)->FUN_00436250(this);
+                            ok = m_game->FUN_00436250(this);
                         } else {
                             ok = 1;
                         }
@@ -516,7 +551,7 @@ void SlotMenu::BuildRects()
 {
     float top;
     UIRect* rect;
-    A_Point a;
+    Pair a;
     HudPoint b;
     top = A_TOP - 20.0f;
     b.x = 420.0f + A_LEFT;
@@ -545,6 +580,8 @@ void SlotMenu::BuildRects()
 // operations are expanded to different depths (the inline budget runs out part way through the function), so
 // each site is pinned: out-of-line assign/append (0x404ba0/0x403ba0), expansions that call _Eos (0x402960) or set
 // the terminator inline.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct SMD_Str {
     int alloc;
     char* ptr;
@@ -612,7 +649,7 @@ struct SMD_Str {
 // History: analysis/history/unk_44ea60.md
 void SlotMenu::DrawField(int k)
 {
-    TextRenderer* text = m_game->rankText;
+    WrappedGlyphFont* text = m_game->rankText;
     std::string left;
     std::string right;
     Color color(DAT_00508c04);
@@ -623,7 +660,7 @@ void SlotMenu::DrawField(int k)
     if (records[k].kind == 1) {
         SMD_L.AssignA(GetText(0x9a));
         SMD_L.AppendA(": ");
-        text->color = color.value;
+        text->color.value = color.value;
         text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
         x = DF_RIGHT * DAT_0056aea8 - text->GetWidth(records[k].text, 0);
         text->Print(DAT_0056b0ac, x, y, records[k].text, 0, 1.0f, 1.0f);
@@ -632,7 +669,7 @@ void SlotMenu::DrawField(int k)
     } else {
         SMD_L.AssignA(GetText(0x96));
         SMD_L.AppendA(": ");
-        text->color = color.value;
+        text->color.value = color.value;
         text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
         itoa(records[k].kind, buf, 10);
         SMD_L.AssignA(buf);
@@ -643,7 +680,7 @@ void SlotMenu::DrawField(int k)
     x = DAT_0056aea8 * 485.0f;
     SMD_L.AssignA(GetText(0x9f));
     SMD_L.AppendA(": ");
-    text->color = color.value;
+    text->color.value = color.value;
     text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
     SMD_L.AssignB(GetText(0xb4 + records[k].index));
     SMD_L.AppendA(" ");
@@ -662,7 +699,7 @@ void SlotMenu::DrawField(int k)
         x = DAT_0056aea8 * 485.0f;
         SMD_L.AssignB(GetText(0xa0));
         SMD_L.AppendA(": ");
-        text->color = color.value;
+        text->color.value = color.value;
         text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
         if (records[k].count1 > 0) {
             itoa(records[k].count1, buf, 10);
@@ -676,7 +713,7 @@ void SlotMenu::DrawField(int k)
         x = DAT_0056aea8 * 485.0f;
         SMD_L.AssignC(GetText(0xa1));
         SMD_L.AppendD(": ");
-        text->color = color.value;
+        text->color.value = color.value;
         text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
         if (records[k].count2 > 0) {
             itoa(records[k].count2, buf, 10);
@@ -691,7 +728,7 @@ void SlotMenu::DrawField(int k)
     x = DAT_0056aea8 * 485.0f;
     SMD_L.AssignC(GetText(0x171));
     SMD_L.AppendC(": ");
-    text->color = color.value;
+    text->color.value = color.value;
     text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
     GetDateFormatA(0x400, 0, &records[k].when, NULL, dateBuf, 0x20);
     SMD_R.AssignC(dateBuf);
@@ -706,7 +743,7 @@ void SlotMenu::DrawField(int k)
 void SlotMenu::RefreshSlots()
 {
     for (int i = 0; i < 8; i++) {
-        ((SlotStore*)m_game->save)->GetSlotInfo(i, &records[i]);
+        m_game->save->GetSlotInfo(i, &records[i]); // 2026-12-15 (iteration 239): SaveGame::GetSlotInfo (was through the SlotStore view)
         if (records[i].kind) {
             labels[i + 2].text = records[i].name;
         } else {
@@ -745,7 +782,7 @@ void SlotMenu::DrawCaret(RenderDevice* device, float x, float y, Color color)
 void SlotMenu::Slot3(int skipPresent)
 {
     MenuGame* game = m_game;
-    TextRenderer* text = game->text;
+    WrappedGlyphFont* text = game->smallText;
     game->UpdateVideo();
     if (DAT_0056b0ac->BeginScene()) {
         DAT_0056b0ac->vf38(0);
@@ -764,7 +801,7 @@ void SlotMenu::Slot3(int skipPresent)
             col.value = selected ? DAT_00508c0c : DAT_00508c04;
             float ly = labels[i].y;
             float lx = labels[i].x;
-            text->color = col.value;
+            text->color.value = col.value;
             text->Print(DAT_0056b0ac, lx, ly, labels[i].text.c_str(), 0, 1.0f, 1.0f);
             if (i == sel && editing) {
                 int elapsed = timeGetTime() - clock;
@@ -789,7 +826,8 @@ void SlotMenu::Slot3(int skipPresent)
         if (m_selected > 1) {
             DrawField(m_selected - 2);
         }
-        ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, 1, 1, 1, 1, -1.0f);
+        // 2026-12-15 (iteration 241): was `((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, 1, 1, 1, 1, -1.0f);` (DAT_0056b0c8 is the Game; the view cast is gone).
+        DAT_0056b0c8->DrawMenuFrame(1, 1, 1, 1, 1, -1.0f);
         DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
         DAT_0056b0ac->EndScene();
         if (skipPresent != 1) {

@@ -33,7 +33,7 @@ static float s_fadeIn[5];  // 0x563f28: 1 / FADE_AT
 CarEmitterB::CarEmitterB()
 {
     SetFlag04(1);
-    flags |= 2;
+    boundsA.flags |= 2; // 2026-12-15 (iteration 237): SceneNode::boundsA.flags (Effect::flags 0xcc)
     if (!s_tablesReady) {
         s_tablesReady = 1;
         for (int i = 0; i < 5; i++) {
@@ -65,35 +65,36 @@ void CarEmitterB::Update(float dt)
     Particle* p = particles;
     particles = 0;
     if (p != 0) {
-        boxMin[0] = p->position.x;
-        boxMin[1] = p->position.y;
-        boxMin[2] = p->position.z;
-        boxMax[0] = p->position.x;
-        boxMax[1] = p->position.y;
-        boxMax[2] = p->position.z;
+        // 2026-12-15 (iteration 237): boundsA.a / .b are the particle box (Effect::boxMin / boxMax with the SceneNode base)
+        boundsA.a.x = p->position.x;
+        boundsA.a.y = p->position.y;
+        boundsA.a.z = p->position.z;
+        boundsA.b.x = p->position.x;
+        boundsA.b.y = p->position.y;
+        boundsA.b.z = p->position.z;
     } else {
-        boxMin[0] = boxMin[1] = boxMin[2] = 0;
-        boxMax[0] = boxMax[1] = boxMax[2] = 0;
+        boundsA.a.x = boundsA.a.y = boundsA.a.z = 0;
+        boundsA.b.x = boundsA.b.y = boundsA.b.z = 0;
     }
     while (p != 0) {
         Particle* next = p->next;
         if (FloatBelow(p->age, p->lifetime)) {
             Vec3* vel = &p->velocity;
             p->position += *vel * dt;
-            if (p->position.x > boxMax[0]) {
-                boxMax[0] = p->position.x;
-            } else if (p->position.x < boxMin[0]) {
-                boxMin[0] = p->position.x;
+            if (p->position.x > boundsA.b.x) {
+                boundsA.b.x = p->position.x;
+            } else if (p->position.x < boundsA.a.x) {
+                boundsA.a.x = p->position.x;
             }
-            if (p->position.y > boxMax[1]) {
-                boxMax[1] = p->position.y;
-            } else if (p->position.y < boxMin[1]) {
-                boxMin[1] = p->position.y;
+            if (p->position.y > boundsA.b.y) {
+                boundsA.b.y = p->position.y;
+            } else if (p->position.y < boundsA.a.y) {
+                boundsA.a.y = p->position.y;
             }
-            if (p->position.z > boxMax[2]) {
-                boxMax[2] = p->position.z;
-            } else if (p->position.z < boxMin[2]) {
-                boxMin[2] = p->position.z;
+            if (p->position.z > boundsA.b.z) {
+                boundsA.b.z = p->position.z;
+            } else if (p->position.z < boundsA.a.z) {
+                boundsA.a.z = p->position.z;
             }
             int row = (p->frame >> 4) - 0x11;
             float d = damp[row];
@@ -152,7 +153,7 @@ void CarEmitterB::Render(RenderDevice* device, Camera* camera)
         return;
     }
     EffectVertex v[4];
-    Vec3* right = &camera->right;
+    Vec3* right = &camera->Right();
     v[0].normal.x = 0;
     v[0].normal.y = 0;
     v[0].normal.z = 0;
@@ -169,10 +170,10 @@ void CarEmitterB::Render(RenderDevice* device, Camera* camera)
     v[1].u2 = v[1].v2 = 0;
     v[2].u2 = v[2].v2 = 0;
     v[3].u2 = v[3].v2 = 0;
-    Vec3* up = &camera->up;
+    Vec3* up = &camera->Up();
     const float* m = device->GetViewMatrix();
-    int nearZ = camera->nearBits;
-    int farZ = camera->farBits;
+    int nearZ = *(int*)&camera->nearPlane;
+    int farZ = *(int*)&camera->farPlane;
     for (Particle* p = particles; p; p = p->next) {
         if (((BYTE*)&p->color)[3] == 0) {
             continue;

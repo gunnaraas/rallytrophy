@@ -8,6 +8,9 @@
 #include <string.h>
 #include "nullstr.h"
 
+// 2026-12-15 (iteration 227): HudPointOut / HudRectNew are Pair / A_Rect of include/hud_pair.h (0x424300 / 0x4390a0).
+#include "hud_pair.h"
+#if 0
 // A 2D point whose copy constructor is out of line (0x424300) and whose destructor is empty.
 struct HudPointOut {
     HudPointOut() {}
@@ -23,6 +26,7 @@ public:
 };
 #pragma comment(linker, "/alternatename:??0HudPointOut@@QAE@ABU0@@Z=?Assign@Pair@@QAEPAU1@PBU1@@Z")
 #pragma comment(linker, "/alternatename:??0HudRectNew@@QAE@UHudPointOut@@VHudPoint@@@Z=??0A_Rect@@QAE@VHudPoint@@0@Z")
+#endif
 
 // The mouse-warp temporary: inline constructor and empty destructor.
 struct WarpPoint {
@@ -36,6 +40,8 @@ struct WarpPoint {
 };
 
 // A std::string (same layout) whose _Grow (0x402980) and _Eos (0x402960) stay out of line, as in the original.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class PinnedString {
 public:
     PinnedString(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)

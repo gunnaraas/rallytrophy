@@ -24,7 +24,7 @@ __forceinline void CopyV(Vec3& d, const Vec3& s)
 
 // fakematch: the volatile stores keep the three translation stores the original overwrites (16 sequential
 // load/store pairs, then position x/y on top); a plain copy lets VC6 drop them.
-struct TmpLV : public ViewMat {
+struct TmpLV : public SceneTransform {
     TmpLV(LightSource* c) {
         m[0] = c->matrix.m[0];
         m[1] = c->matrix.m[1];
@@ -71,7 +71,7 @@ CityLight::CityLight(LightSource* source, TextureLoader* loader, Sprite* glowSpr
     if (child) {
         TmpLV tmp(child);
         tmp.m[14] = child->position.z;
-        ((LightView*)&matrix)->Concat(tmp);
+        ((SceneTransform*)&matrix)->Multiply(&tmp);
     }
     position14.Set(matrix.translation);
     matrix.translation.Clear();
@@ -164,14 +164,14 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
     d.x = position.x;
     d.y = position.y;
     d.z = position.z;
-    d -= camera->eyePosition;
-    float nearF = *(float*)&camera->nearBits;
-    if (d.x * camera->forward.x + d.y * camera->forward.y + d.z * camera->forward.z <= nearF) {
+    d -= camera->world.translation();
+    float nearF = camera->nearPlane;
+    if (d.x * camera->Forward().x + d.y * camera->Forward().y + d.z * camera->Forward().z <= nearF) {
         return;
     }
     const float* m = device->GetViewMatrix();
     float depth = ViewDepth(m, *(Vec3*)&position) - size;
-    float n = *(float*)&camera->nearBits;
+    float n = camera->nearPlane;
     if (*(int*)&depth <= *(int*)&n) {
         depth = n;
     }
@@ -182,7 +182,7 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
     d.z = d.z * inv;
     EffectVertex quad[4];
     Vec3 c = *(Vec3*)&position;
-    c -= *(Vec3*)&(*(ScenePoint*)&d * 1.0f);
+    c -= d * 1.0f;
     for (int i = 0; i < 4; i++) {
         quad[i].normal.x = axis.x;
         quad[i].normal.y = axis.y;
@@ -195,8 +195,10 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
     }
     quad[0].u = quad[3].u = quad[0].v = quad[1].v = 0;
     quad[1].u = quad[2].u = quad[2].v = quad[3].v = 1.0f;
-    Vec3 R = camera->right;
-    Vec3 U = camera->up;
+    // 2026-12-15 (iteration 236): interim view: the axes as direct Vec3 members of the camera (CameraAxes, include/view_object.h: with
+    // camera->Right() / Up() 1209 instead of 1208 differing bytes); was `camera->right` / `camera->up` of the retired Camera field view.
+    Vec3 R = ((CameraAxes*)camera)->right;
+    Vec3 U = ((CameraAxes*)camera)->up;
     float s = size;
     R.x = s * R.x;
     R.y *= s;
@@ -236,14 +238,14 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
             quad[j].position.x = c.x;
             quad[j].position.y = c.y;
             quad[j].position.z = c.z;
-            quad[j].position += *(Vec3*)&corner[j];
+            quad[j].position += corner[j];
         }
         quad[0].color = col;
         quad[1].color = col;
         quad[2].color = col;
         quad[3].color = col;
-        float rightAngle = (d.z * camera->right.z + d.y * camera->right.y + d.x * camera->right.x) * 0.7f;
-        float upAngle = (d.z * camera->up.z + d.y * camera->up.y + d.x * camera->up.x) * 0.7f;
+        float rightAngle = (d.z * camera->Right().z + d.y * camera->Right().y + d.x * camera->Right().x) * 0.7f;
+        float upAngle = (d.z * camera->Up().z + d.y * camera->Up().y + d.x * camera->Up().x) * 0.7f;
         float ang = rightAngle + upAngle;
         ang = ang * 3.1415927f;
         float cs = (float)cos(ang) * 0.5f;

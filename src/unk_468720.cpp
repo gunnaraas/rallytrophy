@@ -89,8 +89,7 @@ void Car::RespawnAtCheckpoint(int mode)
 // FUNCTION: RALLYTROPHY 0x468980
 void Car::RespawnAtIndex(int lap)
 {
-    RaceCar* v = (RaceCar*)this;
-    Checkpoint* cp = ((Stage*)v->stage)->GetCheckpoint(lap);
+    Checkpoint* cp = stageRef.stage->GetCheckpoint(lap);
     PlaceAt((StartPosition*)&cp->position, cp);
 }
 
@@ -114,7 +113,7 @@ void Car::UpdateCheckpoints(int ms)
                 if (b >= 0 && b <= 5.0f) {
                     v->passed++;
                     if (v->player) {
-                        float speed = (float)sqrt(v->speedSq) * 3.6f;
+                        float speed = (float)sqrt(speedSq) * 3.6f;
                         float oldMax = v->player->maxSpeed;
                         if (speed > oldMax)
                             v->player->maxSpeed = speed;
@@ -148,9 +147,8 @@ void Car::UpdateCheckpoints(int ms)
 // FUNCTION: RALLYTROPHY 0x468bd0
 void Car::EnableTyreTracks()
 {
-    RaceCar* v = (RaceCar*)this;
-    v->tracks = 1;
-    SkidMarks* trail = v->trails();
+    tracks = 1;
+    SkidMarks* trail = skid;
     for (int i = 0; i < 4; i++) {
         trail->Expire();
         trail++;
@@ -160,9 +158,8 @@ void Car::EnableTyreTracks()
 // FUNCTION: RALLYTROPHY 0x468c00
 void Car::DisableTyreTracks()
 {
-    RaceCar* v = (RaceCar*)this;
-    v->tracks = 0;
-    v->contactCount = 0;
+    tracks = 0;
+    contactCount = 0;
 }
 
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.

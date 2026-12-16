@@ -23,6 +23,8 @@
 #include <string.h>
 #include <math.h>
 #include "stage.h"
+#include "unk_419f00.h"                 // 2026-12-15 (iteration 239): ColHolder / ColModel (the collision blocks)
+#include "model_triangle_cache.h"
 #include "unk_414330.h"
 #include "x87_cross.h"
 #include "debug_log.h"
@@ -63,7 +65,8 @@ extern float DAT_005012f8, DAT_004e139c, DAT_004e13c8, DAT_004e1348, DAT_004e134
 extern float DAT_004e13c4, DAT_004e1390, DAT_004e138c;
 extern char DAT_00508440[];            // _itoa scratch buffer
 extern int DAT_0050141c, DAT_00501458;
-extern class GameView* DAT_0056b0c8;
+// 2026-12-15 (iteration 241): was `extern class GameView* DAT_0056b0c8;` (GameView is Game).
+extern class Game* DAT_0056b0c8;
 extern const char* GetText(int index);   // text by index
 extern void __cdecl FUN_004c11f4_vec(void* p, unsigned size, int count, void (*ctor)(), void (*dtor)());
 extern unsigned short __cdecl SaveSceneControlWord();            // original: FUN_004a7da0
@@ -80,12 +83,16 @@ extern void FUN_004a8580();
 extern void FUN_004a86d0();
 
 // Pointer vectors whose push_back stays the shared out-of-line insert(end(), 1, x) instance (0x4bc680).
+// 2026-12-15 (iteration 221): StPtrVecIns, StEntryVec and StCell moved to include/stage.h (the cell is shared with other TUs); old lines:
+#if 0
 struct StPtrVecIns : std::vector<void*> {
     void Ins(iterator pos, unsigned int n, void* const& x);           // 0x4bc680
     void PushBack(void* const& x) { Ins(end(), 1, x); }
 };
+#endif
 #define VEC(m) (*(StPtrVecIns*)&(m))   // the member viewed as a pointer vector with the shared insert
 // The sign/checkpoint list holds StSign*; its insert is the same folded instance (0x4bc680).
+#if 0   // 2026-12-15 (iteration 226): phantom Ins (0x4bc680 is the real std::vector insert); pushes are push_back on the real vector type below. Old lines:
 struct StSignVec : std::vector<StSign*> {
     void Ins(iterator pos, unsigned int n, StSign* const& x);         // 0x4bc680
     void PushBack(StSign* const& x) { Ins(end(), 1, x); }
@@ -94,21 +101,36 @@ struct StObjVec : std::vector<StSceneObj*> {
     void Ins(iterator pos, unsigned int n, StSceneObj* const& x);     // 0x4bc680
     void PushBack(StSceneObj* const& x) { Ins(end(), 1, x); }
 };
+#endif
+#if 0 // 2026-12-15 (iteration 240): the signs are U40A7B0Owner (StSign retired)
+typedef std::vector<StSign*> StSignVec;
+#endif
+typedef std::vector<U40A7B0Owner*> StSignVec;
+#if 0 // 2026-12-15 (iteration 239): the camera parts are Cameras (Stage::cameraZones, StSceneObj retired)
+typedef std::vector<StSceneObj*> StObjVec;
+#endif
+typedef std::vector<Camera*> StObjVec;
+#if 0   // iteration 221: moved to include/stage.h
 struct StEntryVec : std::vector<StGridEntry*> {
     void Ins(iterator pos, unsigned int n, StGridEntry* const& x);    // 0x4bc680
     void PushBack(StGridEntry* const& x) { Ins(end(), 1, x); }
 };
+#endif
 #define VECT(T, p, m) (*(T*)&(p)->m)   // a pointer vector viewed with its element type
 #define RAW ((StStageRaw*)this)
 
 
 struct StNetRaces { BYTE pad[0x3680]; struct { int stage; BYTE pad[0x5e4]; } race[1]; };   // GameView: per-race table of 0x5e8 bytes, stage number first
+#if 0 // 2026-12-15 (iteration 239): ColModel::pad24 (include/unk_419f00.h)
 struct StColTreeStats { BYTE pad[0x24]; int unk24; };   // StColTree: +0x24 is 0 when Build found degenerate triangles
+#endif
 struct StNetInfo { BYTE pad[0x28]; int raceIndex; int stage; };   // DAT_00501450 fields used here
 
 // Path strings of this constructor. Early sites keep assign/append out of line and the destructor is the
 // out-of-line string destructor (0x430720); the collision-model path (a later site) has its constructor's _Tidy
 // and its appends expanded, with _Xlen (0x4bd00b) and _Grow (0x402980) as calls.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct StPath {
     StPath(const std::allocator<char>& a = std::allocator<char>()) : alloc(a) { Tidy(false); }
     StPath(const StString& x) : alloc(x.alloc) { Tidy(false); Assign(x, 0, std::string::npos); }
@@ -125,6 +147,8 @@ struct StPath {
     unsigned int res;
 };
 static inline int Bal(int a) { return a; }
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct StPathLate {
     StPathLate(const StString& x) : alloc(x.alloc) { ptr = 0; len = 0; res = 0; Assign(x, 0, std::string::npos); }
     ~StPathLate();                                                      // 0x430720
@@ -155,6 +179,8 @@ void __cdecl StageLog(const char* fmt, ...);                 // 0x402c90: the re
 // module's range-replace helper (0x414550) and the out-of-line string destructor (0x430720). Caller arguments still
 // need semantic confirmation: the PE pushes a format literal and object field where the helper expects a source range.
 // std::logic_error as VC6 lays it out: exception("") out of line, the message copied with assign(x, 0, npos).
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct StErrStr {
     StErrStr(const StMsg& x) : alloc(x.alloc) { ptr = 0; len = 0; res = 0; Assign(x, 0, std::string::npos); }
     ~StErrStr();                                                        // 0x430720
@@ -174,6 +200,8 @@ public:
 // The AI-path string is the fully expanded flavour: the copy constructor's assign(x, 0, npos) and the appends'
 // _Grow are inline, with erase (0x408de0), _Tidy (0x402700), _Grow (0x402980), _Xlen (0x4bd00b), _Eos (0x402960)
 // and _Copy (0x402ab0) as calls, like VC6's <xstring> bodies.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct StPathFull {
     StPathFull(const StString& x) : alloc(x.alloc)
     {
@@ -247,9 +275,16 @@ struct StPathFull {
 };
 
 struct StMeshMats { BYTE pad[0x30]; std::vector<BYTE**> mats; int vertCount; int triCount; };   // first mesh of an object: material slots at +0x30
+// 2026-12-15 (iteration 221): StCell moved to include/stage.h (Stage::Cell / CollectHandles are used from other TUs); old lines:
+#if 0
 struct StCell {                     // 0xb0 bytes, ctor 0x40c520, dtor 0x40c5e0
     float x, y, z;                  // +0x00 (cell origin; FillCells reads x and z)
+    // 2026-12-15 (iteration 220): the cell's timed lists are a real member (Stage::CollectHandles reads them); old line:
+#if 0
     BYTE d[0x60 - 12];              // +0x0c lists (TimedLists, five lists at 0x60..0xa0 are CellLists)
+#endif
+    TimedLists lists;               // +0x0c (0x50 bytes; five lists at 0x60..0xa0 are CellLists)
+    BYTE d5c[4];
     StEntryVec entries;             // +0x60: grid entries of the track blocks that touch the cell
     BYTE d70[0x80 - 0x70];
     StPtrVecIns colModels;          // +0x80: collision models of the cell
@@ -257,6 +292,7 @@ struct StCell {                     // 0xb0 bytes, ctor 0x40c520, dtor 0x40c5e0
     StCell(); ~StCell();
 };
 typedef char StCellOffsetCheck[(offsetof(StCell, entries) == 0x60 && offsetof(StCell, colModels) == 0x80 && sizeof(StCell) == 0xb0) ? 1 : -1];
+#endif
 struct StF3 { StF3() {} ~StF3() {} float v[3]; };   // empty ctor/dtor: gives the original's EH state per vector local
 struct StMix { StMix(const int* src) { a = src[0]; c = src[2]; } ~StMix() {} int a; float b; int c; };   // int/float/int copy of the sign's extent fields
 
@@ -276,9 +312,9 @@ static inline void SetStart(StStart& s, float x, float y, float z)
 }
 
 // Loading-bar update of one phase: `done / total` of the phase's span.
-static inline void Progress(LoadingLabel* label, float done, float total, const LoadSpan& phase)
+static inline void Progress(LoadScreen* label, float done, float total, const LoadSpan& phase)
 {
-    label->SetProgress((done / total) * phase.span + phase.start);
+    label->Draw((done / total) * phase.span + phase.start);
 }
 
 // The scene-node subclasses of the stage models keep per-kind words behind the name (SceneNode ends at 0x124).
@@ -289,7 +325,9 @@ struct StNodeKind : SceneNode {
     int param130;   // +0x130: light colour (type 2); set to 1 on parts whose name starts with "z" (type 3)
 };
 
+#if 0 // 2026-12-15 (iteration 237): the model-file object is ModelObject (its MeshList at +0x124, include/model_object.h)
 struct StModelNode : SceneNode { StMeshList meshes; };   // model-file object: mesh list at +0x124 (SceneNode ends there)
+#endif
 
 static inline const char* NameOf(void* p)    // object name (std::string at +0x114), "" when empty
 {
@@ -535,7 +573,7 @@ Stage::Stage(int a, int b, int c, int d)
     sounds24d4 = 0; pointCount = 0;
     waterfallLoaded = 0; waterfallTex[0] = 0; waterfallTex[1] = 0; river1Loaded = 0; river1Tex[0] = 0;
     river1Tex[1] = 0; river2Loaded = 0; river2Tex[0] = 0; river2Tex[1] = 0; lakeLoaded = 0;
-    owned13a4 = 0; query13c8.unk24 = 0; query13c8.unk28 = 0; unka00 = 0;
+    owned13a4 = 0; replayMode = 0; saveHead = 0; unka00 = 0;   // 2026-12-15 (iteration 221): were query13c8.unk24 / unk28
     texCache.unk14 = 1;                                // StTexCache + 0x14 (0xe8)
     trackNumber = a;
     stageCount = b;
@@ -565,7 +603,7 @@ Stage::Stage(int a, int b, int c, int d)
     SetStart(starts[4], -1.5f, 5.0f, -3.0f);
     SetStart(starts[5], 1.5f, 5.0f, -5.0f);
     SetStart(starts[6], -1.5f, 5.0f, -7.0f);
-    unk9e8 = 0; checkpointCount = 0; arra08 = 0; sectionCount = 0;
+    trackRecording = 0; checkpointCount = 0; arra08 = 0; sectionCount = 0;
     sky = 0; obj6b0 = 0; sprite9dc = 0; sprite9e0 = 0;
     obj18 = 0; carEnvTex = 0; vec1c.x = 0.0f;
     vec1c.y = 1000.0f;
@@ -594,7 +632,7 @@ Stage::Stage(int a, int b, int c, int d)
     text += "\n";
     line.Assign(text, 0, std::string::npos);
     line += GetText(0x137);
-    ((LoadingLabel*)loadingLabel)->SetText(line.c_str());
+    ((LoadScreen*)loadingLabel)->SetText(line.c_str());
 
     // model file names
     StPath stageModel(root);
@@ -674,16 +712,16 @@ Stage::Stage(int a, int b, int c, int d)
                 }
             } else if (((StNodeKind*)node)->kind == 2 && node->parent != 0) {
                 StCityLight* light = new StCityLight(node, &texCache, &sprite6b4, &sprite788);
-                ((StShow*)node)->Show();
+                node->Detach(); // 2026-12-15 (iteration 237): SceneNode::Detach (was `((StShow*)node)->Show();`)
                 VEC(preloadObjs).PushBack(light);
                 VEC(sceneObjs).PushBack(light);
             }
         } else {
             node->id = 1;
             if (((SceneNode*)p)->type == 1) {
-                ((StSceneObj*)p)->Place(Live(scene).placement);
+                ((ModelObject*)p)->TintVertices(Live(scene).placement); // 2026-12-15 (iteration 239): ModelObject::TintVertices 0x4a7b80 (was ((StSceneObj*)p)->Place)
                 if ((((SceneNode*)p)->flags & 0x80) != 0) {
-                    StMeshMats* mesh = (StMeshMats*)((StModelNode*)p)->meshes.At(0);
+                    StMeshMats* mesh = (StMeshMats*)((ModelObject*)p)->meshes.At(0); // 2026-12-15 (iteration 237): was StModelNode
                     for (unsigned int k = 0; k < mesh->mats.size(); k++) {
                         Sprite* e = (Sprite*)*mesh->mats[k];
                         Bits(e->unk40[0]) = 0x3e800000;   // 0.25f, copied as an int
@@ -694,18 +732,18 @@ Stage::Stage(int a, int b, int c, int d)
             }
         }
         VEC(sceneObjs).PushBack(p);
-        Progress((LoadingLabel*)loadingLabel, i + 1, (int)mf1.v48.size(), DAT_00508490);
+        Progress((LoadScreen*)loadingLabel, i + 1, (int)mf1.v48.size(), DAT_00508490);
     }
 
     // model 1 list at +0x38
     for (i = 0; i < (int)mf1.v38.size(); i++) {
         void* t = mf1.v38[i];
         VEC(blockObjs).PushBack(t);
-        ((StSceneObj*)VEC(blockObjs)[i])->Place(Live(scene).placement);
-        ((StVirt*)VEC(blockObjs)[i])->Prepare(1);
-        ((StSceneObj2*)VEC(blockObjs)[i])->Refresh();
-        ((SceneNode*)VEC(blockObjs)[i])->id = 1;
-        Progress((LoadingLabel*)loadingLabel, i + 1, (int)mf1.v38.size(), DAT_00508488);
+        blockObjs.first[i]->TintVertices(Live(scene).placement);
+        blockObjs.first[i]->SetFlag04(1);
+        blockObjs.first[i]->RebuildTriangleCache();
+        blockObjs.first[i]->id = 1;
+        Progress((LoadScreen*)loadingLabel, i + 1, (int)mf1.v38.size(), DAT_00508488);
     }
 
     // model 1 parts (+0x28): splits, starts, signs, checkpoints, plain objects
@@ -714,10 +752,10 @@ Stage::Stage(int a, int b, int c, int d)
         SceneNode* node = (SceneNode*)mf1.v28[i];
         void* p = node;
         if (node->type == 3) {
-            StSceneObj* part = (StSceneObj*)p;
-            VECT(StObjVec, this, partObjs).PushBack(part);
+            Camera* part = (Camera*)p;   // 2026-12-15 (iteration 239): was `StSceneObj* part = (StSceneObj*)p;` (the type-3 parts are Cameras)
+            VECT(StObjVec, this, cameraZones).push_back(part);   // 2026-12-15 (iteration 234): partObjs renamed cameraZones
             if (_strnicmp(NameOf(p), "z", 1) == 0)
-                ((StNodeKind*)part)->param130 = 1;
+                part->autoFov = 1;       // 2026-12-15 (iteration 239): Camera::autoFov 0x130 (was ((StNodeKind*)part)->param130)
         } else if (node->type == 2) {
             // the == 1 block sits out of line after the loop (VC6: if (!x) A else B)
             // (2026-12-14: written == 1 first; its push is cross-jumped into the plain-object push below)
@@ -731,38 +769,40 @@ Stage::Stage(int a, int b, int c, int d)
                 continue;
             }
         } else if (_strnicmp(NameOf(p), "split", 5) == 0) {
-            RAW->AddSplit(p);
+            AddSplit((PlaceObj*)p); // 2026-12-15 (iteration 237): Stage::AddSplit (was RAW->AddSplit(p))
         } else {
             int kind = ((SceneNode*)p)->name.length;   // "start" is 5 characters long
             if ((kind == 5 || kind == 7) && _strnicmp(NameOf(p), "start", 5) == 0) {
-                RAW->AddStart(p);
+                AddStart((PlaceObj*)p); // 2026-12-15 (iteration 237): Stage::AddStart (was RAW->AddStart(p))
                 i++;
                 continue;
             }
             if (_strnicmp(NameOf(p), "sign_", 5) == 0) {
-                StSign* s = new StSign;
-                *(ScenePoint*)s->pos = ((SceneNode*)p)->position;
-                memcpy(s->mat, &((SceneNode*)p)->local, 0x40);
+                // 2026-12-15 (iteration 240): U40A7B0Owner (was StSign: `*(ScenePoint*)s->pos = `, `memcpy(s->mat, ...)`, s->body, s->f4c).
+                U40A7B0Owner* s = new U40A7B0Owner;
+                s->pos = ((SceneNode*)p)->position;
+                memcpy(&s->mat, &((SceneNode*)p)->local, 0x40);
                 StF3 ext; ext.v[0] = 250.0f; ext.v[1] = 200.0f; ext.v[2] = 250.0f;
                 StMix c((int*)&((SceneNode*)p)->boundsA.c);
                 c.b = ((SceneNode*)p)->boundsA.a.y * DAT_004e13c4 + ((SceneNode*)p)->boundsA.b.y * DAT_004e1390;
-                s->body = new StBody(p, 150.0f, ext.v, (float*)&((SceneNode*)p)->boundsA.c);
-                s->body->SetCollision2(p);
-                *(ScenePoint*)s->body->pos = ((SceneNode*)p)->position;
-                s->f4c = 1.45f;
+                s->m_target = new CarBody((const ModelObject*)p, 150.0f, (const RawVec3*)ext.v, (const RawVec3*)&((SceneNode*)p)->boundsA.c);
+                s->m_target->SetCollision2((ModelObject*)p);
+                s->m_target->position = ((SceneNode*)p)->position;
+                s->unk4c = 1.45f;
                 s->Sync();
-                VECT(StSignVec, this, signs).PushBack(s);
+                VECT(StSignVec, this, signs).push_back(s);
             } else if (_strnicmp(NameOf(p), "checkpoint", 10) == 0) {
-                StSign* s = new StSign;
-                *(ScenePoint*)s->pos = ((SceneNode*)p)->position;
-                memcpy(s->mat, &((SceneNode*)p)->local, 0x40);
+                // 2026-12-15 (iteration 240): U40A7B0Owner (was StSign: `*(ScenePoint*)s->pos = `, `memcpy(s->mat, ...)`, s->body, s->f4c).
+                U40A7B0Owner* s = new U40A7B0Owner;
+                s->pos = ((SceneNode*)p)->position;
+                memcpy(&s->mat, &((SceneNode*)p)->local, 0x40);
                 StF3 ext; ext.v[0] = 100.0f; ext.v[1] = 100.0f; ext.v[2] = 100.0f;
-                s->body = new StBody(p, 25.0f, ext.v, (float*)&((SceneNode*)p)->boundsA.c);
-                s->body->SetCollision3(p);
-                *(ScenePoint*)s->body->pos = ((SceneNode*)p)->position;
-                s->f4c = 1.45f;
+                s->m_target = new CarBody((const ModelObject*)p, 25.0f, (const RawVec3*)ext.v, (const RawVec3*)&((SceneNode*)p)->boundsA.c);
+                s->m_target->SetCollision3((ModelObject*)p);
+                s->m_target->position = ((SceneNode*)p)->position;
+                s->unk4c = 1.45f;
                 s->Sync();
-                VECT(StSignVec, this, signs).PushBack(s);
+                VECT(StSignVec, this, signs).push_back(s);
             } else {
                 if ((((SceneNode*)p)->flags & lodMask) == 0)
                     VEC(preloadObjs).PushBack(p);
@@ -782,7 +822,7 @@ Stage::Stage(int a, int b, int c, int d)
     *(ScenePoint*)&vec17c = *(ScenePoint*)&vec170 - *(ScenePoint*)&vec164;
     int cells = gridRows * gridCols;
     {
-        cells19c = new StCell[cells];
+        cells19c = new StageLoader[cells];
     }
     {
         ScenePoint c(*(ScenePoint*)&vec164);
@@ -791,7 +831,7 @@ Stage::Stage(int a, int b, int c, int d)
         for (int r = 0; r < gridRows; r++) {
             float x = c.x;
             for (int cc = 0; cc < gridCols; cc++) {
-                StCell* cell = &cells19c[r * gridCols + cc];
+                StageLoader* cell = &cells19c[r * gridCols + cc];
                 cell->x = x;
                 cell->y = 0.0f;
                 cell->z = z;
@@ -802,9 +842,10 @@ Stage::Stage(int a, int b, int c, int d)
     }
     DEBUG_LOG("Create track blocks");
     for (n = 0; n < VEC(blockObjs).size(); n++) {
-        StGridEntry* e = new StGridEntry(VEC(blockObjs)[n]);
+        // 2026-12-15 (iteration 240): StageDerived (was `StGridEntry* e = new StGridEntry(VEC(blockObjs)[n]);`, node read as `(SceneNode*)e->d[1]`).
+        StageDerived* e = new StageDerived(blockObjs.first[n]);
         VECT(StEntryVec, this, gridEntries).PushBack(e);
-        StCell* cell = (StCell*)RAW->Cell((float*)&((SceneNode*)e->d[1])->boundsA.c);
+        StageLoader* cell = Cell((float*)&e->node->boundsA.c);
         cell->entries.PushBack(e);
     }
 
@@ -821,26 +862,31 @@ Stage::Stage(int a, int b, int c, int d)
     for (i = 0; i < (int)mf3.v38.size(); i++) {
         void* t3 = mf3.v38[i]; VEC(colBlocks).PushBack(t3);
         ((StVirt*)VEC(colBlocks)[i])->Prepare(1);
-        Progress((LoadingLabel*)loadingLabel, i + 1, (int)mf3.v38.size(), DAT_00508480);
+        Progress((LoadScreen*)loadingLabel, i + 1, (int)mf3.v38.size(), DAT_00508480);
     }
     DEBUG_LOG("Create collision blocks");
     for (n = 0; n < VEC(colBlocks).size(); n++) {
         void* o = VEC(colBlocks)[n];
+#if 0 // 2026-12-15 (iteration 239): ColHolder / ColModel (StColModel / StColTree retired)
         void* m = new StColModel(o, 0);         // the cell/collision lists hold the model pointer itself
         ((StColModel*)m)->Update();
         ((StColModel*)m)->tree->Build(0x10);
+#endif
+        void* m = new ColHolder((ModelObject*)o, 0); // the cell/collision lists hold the model pointer itself
+        ((ColHolder*)m)->Update();
+        ((ColHolder*)m)->p->BuildTree(0x10);
         VEC(colModels).PushBack(m);
-        StCell* cell = (StCell*)RAW->Cell((float*)&((SceneNode*)o)->boundsA.c);
+        StageLoader* cell = Cell((float*)&((SceneNode*)o)->boundsA.c);
         cell->colModels.PushBack(m);
         if (o)
             delete (StVirt*)o;
-        Progress((LoadingLabel*)loadingLabel, (int)(n + 1), VEC(colBlocks).size(), DAT_00508478);
+        Progress((LoadScreen*)loadingLabel, (int)(n + 1), VEC(colBlocks).size(), DAT_00508478);
     }
     DEBUG_LOG("Create collision objects");
     for (i = 0; i < (int)mf3.v28.size(); i++) {
         void* p = mf3.v28[i];
         if (((SceneNode*)p)->type == 1) {
-            StMeshMats* mesh = (StMeshMats*)((StModelNode*)p)->meshes.At(0);
+            StMeshMats* mesh = (StMeshMats*)((ModelObject*)p)->meshes.At(0); // 2026-12-15 (iteration 237): was StModelNode
             if (mesh->vertCount == 0) {
                 StageLog("FATAL ERROR: collision mesh %s has no vertices.", NameOf(p));
                 throw StLogicError(StMsg("collision mesh %s has no vertices", NameOf(p)));
@@ -850,37 +896,43 @@ Stage::Stage(int a, int b, int c, int d)
                 throw StLogicError(StMsg("collision mesh %s has no triangles", NameOf(p)));
             }
             ((StVirt*)p)->Prepare(1);
-            StColModel* m = new StColModel(p, 0);
+            ColHolder* m = new ColHolder((ModelObject*)p, 0); // 2026-12-15 (iteration 239): was StColModel (m->tree was the StColTree view)
             m->Update();
-            m->tree->Build(0x10);
-            if (((StColTreeStats*)m->tree)->unk24 == 0)
+            m->p->BuildTree(0x10);
+            if (m->p->pad24 == 0)            // 2026-12-15 (iteration 239): was ((StColTreeStats*)m->tree)->unk24
                 StageLog("ERROR: collision mesh %s has degenerate triangles.", NameOf(p));
-            StCell* cell = (StCell*)RAW->Cell((float*)&((SceneNode*)p)->boundsA.c);
+            StageLoader* cell = Cell((float*)&((SceneNode*)p)->boundsA.c);
             cell->colModels.PushBack(m);
             VEC(colModels).PushBack(m);
         }
         if (p)
             delete (StVirt*)p;
-        Progress((LoadingLabel*)loadingLabel, i + 1, (int)mf3.v28.size(), DAT_00508470);
+        Progress((LoadScreen*)loadingLabel, i + 1, (int)mf3.v28.size(), DAT_00508470);
     }
 
     DEBUG_LOG("Load resetpoints");
-    RAW->F414b20();
-    RAW->F416260();
+    // 2026-12-15 (iteration 234): F414b20 is Stage::LoadReset (StageResetLoader view retired); old line: RAW->F414b20();
+    LoadReset();
+    // 2026-12-15 (iteration 234): Stage::LoadSoundFiles (StStageRaw::F416260 retired); old line: RAW->F416260();
+    LoadSoundFiles();
     DEBUG_LOG("Build objects");
     RAW->Build();
     DEBUG_LOG("Build pvs");
     RAW->Fill();
-    RAW->ScanEffects();
-    RAW->F415370();
+    ScanEffects();
+    // 2026-12-15 (iteration 240): Stage::LoadSounds 0x415370; old line: RAW->F415370();
+    LoadSounds();
     DEBUG_LOG("Add objects to buffer");
-    modelCache.Preload(*(std::vector<void*>*)&VEC(preloadObjs));
+    // 2026-12-15 (iteration 239): ModelCacheState takes the objects as ModelObject (the vector view was std::vector<void*>, the arguments void*)
+    modelCache.Preload(*(std::vector<ModelObject*>*)&VEC(preloadObjs));
     for (n = 0; n < VEC(blockObjs).size(); n++)
-        modelCache.Release(VEC(blockObjs)[n]);
-    modelCache.Release(obj18);
+        modelCache.Release(blockObjs.first[n]);
+    modelCache.Release((ModelObject*)obj18);
     RestoreSceneControlWord(fpcw);
     DEBUG_LOG("init environment");
-    RAW->SetTextures((const std::string*)&texDir);
+    // 2026-12-15 (iteration 234): Stage::InitEnvironment (texDir's StPath and FlareString are both std::string stand-ins); old line:
+    // RAW->SetTextures((const std::string*)&texDir);
+    InitEnvironment(*(const FlareString*)&texDir);
     AiPath* path = new AiPath;
     aiPath = path;
     if (d != 0) {
@@ -892,8 +944,11 @@ Stage::Stage(int a, int b, int c, int d)
         path->Load(ai.c_str());
         DEBUG_LOG("aidata ok");
     }
-    RAW->LoadAnimals();
-    RAW->Finish();
+    // 2026-12-15 (iteration 234): the real Stage members (StStageRaw::LoadAnimals / Finish were views of Stage::Load / Reset); old lines:
+    // RAW->LoadAnimals();
+    // RAW->Finish();
+    Load();
+    Reset();
 
 }
 
@@ -905,9 +960,18 @@ Stage::Stage(int a, int b, int c, int d)
 class StageSceneOut {
 public:
     ~StageSceneOut();
+#if 0 // 2026-12-15 (iteration 219): the members are StageScene's now (unk_40c830.h)
     BYTE pad0[0x28 - 10];
     SceneDt dt0, dt1, dt2, dt3, dt4, dt5, dt6, dt7, dt8, dt9;
     BYTE pad28[0x7c - 0x28];
+    SceneObj7c obj7c;
+#endif
+    BYTE pad0[8];
+    SceneDt4 m08;
+    SceneDt12 m0c, m18, m24, m30, m3c;
+    SceneDt8 m48, m50;
+    SceneDt16 m58;
+    SceneDt20 m68;
     SceneObj7c obj7c;
 };
 StageSceneOut::~StageSceneOut()
@@ -922,12 +986,12 @@ Stage::~Stage()
     delete[] cells19c;
     unsigned int i;
     for (i = 0; i < sceneObjs.Size(); i++) {
-        SVirtual* e = sceneObjs.first[i];
+        SceneNode* e = sceneObjs.first[i];
         if (e)
             delete e;
     }
     for (i = 0; i < blockObjs.Size(); i++) {
-        SVirtual* e = blockObjs.first[i];
+        ModelObject* e = blockObjs.first[i];
         if (e)
             delete e;
     }
@@ -953,6 +1017,7 @@ Stage::~Stage()
     delete sky;
     if (obj6b0)
         delete obj6b0;
+    // 2026-12-15 (iteration 229): list98 stays StList<StNodeD> (probes in analysis/NOTES.md iteration 229: List<Sprite*> gives 1974 bytes; ObjectList<Sprite*> makes ~Stage exact but breaks ModelFile::ReadMaterial).
     while (list98.head)
         list98.RemoveNodeDelete(list98.head);
     while (listac.head)
@@ -963,16 +1028,17 @@ Stage::~Stage()
     delete sprite9dc;
     delete[] arra08;
     delete aiPath;
-    if (sound15f8) {
-        Sample* sample = sound15f8->sample;
+    // 2026-12-15 (iteration 237): ambientTrack / ambient / ambientCount / eventSample were sound15f8 / sounds15fc / soundCount1600 / sample
+    if (ambientTrack) {
+        Sample* sample = ambientTrack->sample;
         DAT_0056b0b0->ReleaseSample(sample);
     }
-    delete sound15f8;
-    for (int k = 0; k < soundCount1600; k++) {
-        DAT_0056b0b0->ReleaseSample(sounds15fc[k].sample);
+    delete ambientTrack;
+    for (int k = 0; k < ambientCount; k++) {
+        DAT_0056b0b0->ReleaseSample(ambient[k].eventSample);
     }
-    delete[] sounds15fc;
-    delete[] signs24c8;
+    delete[] ambient;
+    delete[] npfRecs;   // 2026-12-15 (iteration 234): was signs24c8
     delete[] sounds24d4;
 }
 
@@ -1026,8 +1092,8 @@ void StageGrid::FillCells()
                 for (y = y0; y < y1; y++) {
                     for (x = x0; x < x1; x++) {
                         BYTE* c = g->cells + (g->cols * y + x) * 0xb0;
-                        float dx = ((StCell*)c)->x; dx -= obj->boundsA.c.x;
-                        float dy = ((StCell*)c)->z; dy -= obj->boundsA.c.z;
+                        float dx = ((StageLoader*)c)->x; dx -= obj->boundsA.c.x;
+                        float dy = ((StageLoader*)c)->z; dy -= obj->boundsA.c.z;
                         float d2 = dx * dx + dy * dy;
                         if (d2 < lim)
                             ((TimedLists*)(c + 0xc))->InsertB(cell->list[0].first[i], (float)sqrt(d2) - obj->boundsA.d);
@@ -1057,8 +1123,8 @@ void StageGrid::FillCells()
                     for (y = y0; y < y1; y++) {
                         for (x = x0; x < x1; x++) {
                             BYTE* c = g->cells + (g->cols * y + x) * 0xb0;
-                            float dx = ((StCell*)c)->x - p.x;
-                            float dy = ((StCell*)c)->z - p.z;
+                            float dx = ((StageLoader*)c)->x - p.x;
+                            float dy = ((StageLoader*)c)->z - p.z;
                             float d2 = dx * dx + dy * dy;
                             if (d2 < lim)
                                 ((TimedLists*)(c + 0xc))->InsertA(cell->list[1].first[i], (float)sqrt(d2) - obj->boundsA.d);
@@ -1092,8 +1158,8 @@ void StageGrid::FillCells()
                 for (y = y0; y < y1; y++)
                     for (x = x0; x < x1; x++) {
                         BYTE* c = g->cells + (g->cols * y + x) * 0xb0;
-                        float dx = ((StCell*)c)->x; dx -= ((StGridCircle*)obj)->x;
-                        float dy = ((StCell*)c)->z; dy -= ((StGridCircle*)obj)->z;
+                        float dx = ((StageLoader*)c)->x; dx -= ((StGridCircle*)obj)->x;
+                        float dy = ((StageLoader*)c)->z; dy -= ((StGridCircle*)obj)->z;
                         if (dx * dx + dy * dy < lim)
                             ((TimedLists*)(c + 0xc))->PushC(obj);
                     }
@@ -1116,8 +1182,8 @@ void StageGrid::FillCells()
                 for (y = y0; y < y1; y++)
                     for (x = x0; x < x1; x++) {
                         BYTE* c = g->cells + (g->cols * y + x) * 0xb0;
-                        float dx = ((StCell*)c)->x; dx -= ((StGridPoint30*)obj)->x;
-                        float dy = ((StCell*)c)->z; dy -= ((StGridPoint30*)obj)->z;
+                        float dx = ((StageLoader*)c)->x; dx -= ((StGridPoint30*)obj)->x;
+                        float dy = ((StageLoader*)c)->z; dy -= ((StGridPoint30*)obj)->z;
                         if (dx * dx + dy * dy < lim)
                             ((TimedLists*)(c + 0xc))->PushD(obj);
                     }
@@ -1140,8 +1206,8 @@ void StageGrid::FillCells()
                 for (y = y0; y < y1; y++)
                     for (x = x0; x < x1; x++) {
                         BYTE* c = g->cells + (g->cols * y + x) * 0xb0;
-                        float dx = ((StCell*)c)->x; dx -= ((SceneNode*)obj)->position.x;
-                        float dy = ((StCell*)c)->z; dy -= ((SceneNode*)obj)->position.z;
+                        float dx = ((StageLoader*)c)->x; dx -= ((SceneNode*)obj)->position.x;
+                        float dy = ((StageLoader*)c)->z; dy -= ((SceneNode*)obj)->position.z;
                         if (dx * dx + dy * dy < lim)
                             ((StageVecs5*)(c + 0xc))->InsertBack5(obj);
                     }
@@ -1154,7 +1220,9 @@ void StageGrid::FillCells()
 
 
 struct GridRefPad;
+#if 0   // 2026-12-15 (iteration 226): phantom view of ModelObject (RebuildTriangleCache 0x4a6d30, include/model_object.h); the call goes through the real class
 struct ModelObj { void Refresh(); };               // original: FUN_004a6d30
+#endif
 
 // Hand-written x87 block (inline assembler in the original): c * 3x3 rows of m + t -> o.
 inline void XformT(float* o, const float* c, const float* m, const float* t)
@@ -1265,6 +1333,7 @@ static __forceinline void GridInsert(GridPtrVec* v, int* P, const int& X)
 // merged; saved as a lead (8 bytes). Source unchanged (12 bytes).
 // 2026-12-14 (iteration 148, rung 3b, ~60 compiles, still 12 at 1716, FillCells unchanged 2349): FillCells-style typing does not apply: records48/2c as StageIntVec (CellLists list[3]/[4] or cast) changes Size() semantics, 1782 bytes. add -4: original loads last into eax, copies to ecx, then `add eax,-4` (anonymous temp as f base); tried GridInsert with unsigned M (f -= M, f - M, f + (0 - M), char* M*4, (int)M), integer-add form (unsigned)f + 0xfffffffc (VC6 canonicalises to sub), inline copy_backward helper GCB(F,L,X) in all 6 parameter orders / by-pointer getters GLast()/GLastM() / std::copy_backward / const ref to last (all load into ecx + lea, 465-467). Left: two `add eax,-4`, fild/push ecx order (done lead, 8 bytes, unchanged).
 // 2026-12-14 (iteration 187, Stage TU, re-measure only): still 12 bytes at 1716, insdiff --norm 3 hunks (two `add eax,-4`, loop-2 `push ecx` before fidiv). Build was in this TU before the 175/183 merges, and the rung-6 context probes (typedefs, dummy functions, pragmas) changed no byte, so the merge angle does not apply; no form left untried in the recorded history.
+// 2026-12-15 (iteration 228, rung 1, ~10 compiles): still 12 at 1716. A separate register-only loop-2 counter `q` plus `i` for loops 3-4 fixes BOTH fild slots and the loop-2 push ecx order, but swaps the loop-3/4 base forms (loop 3 gets `mov ebx,[a08]; mov eax,[iv]; add eax,ebx`, loop 4 the folded add): 1716/371, 26 insns; q + k for loops 3-4: only loop 4's `mov esi,[0x24c8]; mov eax,[iv]; add eax,esi` folds (1714/362, 3 hunks with the two add -4). In both: base/offset operand order and real element types (loop 3 Checkpoint* = Stage::arra08 with Cell(&cp->position.x); loop 4 an NpfRec-shaped 0x2c record, pointA at 0x14) change nothing. Header note: StageGrid is a Stage view (count48/records48 = checkpointCount/arra08, records2c/count2c = the .npf NpfRec array at 0x24c8/0x24cc).
 void StageGrid::Build()
 {
     unsigned int i = 0;
@@ -1278,7 +1347,7 @@ void StageGrid::Build()
             if (o->type != 2 && o->type != 5)
                 o->SetFlag04(1);
             if (o->type == 1)
-                ((ModelObj*)o)->Refresh();
+                ((ModelObject*)o)->RebuildTriangleCache();
         }
         ScenePoint p;
         XformT(&p.x, &o->boundsA.c.x, o->local.m, &o->position.x);
@@ -1300,13 +1369,13 @@ void StageGrid::Build()
             }
         }
         if (!attached) {
-            GridRef* made = new GridRef(o);
+            StageBase* made = new StageBase(o);   // 2026-12-15 (iteration 240): was `GridRef* made = new GridRef(o);`
             GridRefVec* r = &cell->refs;
             r->Ins(r->end(), 1, made);
             GridRefVec* a = &allRefs;
             a->Ins(a->end(), 1, made);
         }
-        label->SetProgress((float)(int)(i + 1) / (float)objs.size() * DAT_00508468.span + DAT_00508468.start);
+        label->Draw((float)(int)(i + 1) / (float)objs.size() * DAT_00508468.span + DAT_00508468.start);
         }
         i++;
     }
@@ -1317,7 +1386,7 @@ void StageGrid::Build()
             break;
         nodes[i]->node->Slot3();
         unsigned int n = nodes.size();
-        label->SetProgress((float)(int)++i / (float)n * DAT_00508460.span + DAT_00508460.start);
+        label->Draw((float)(int)++i / (float)n * DAT_00508460.span + DAT_00508460.start);
     }
     for (k = 0; (int)k < count48; k++) {
         BYTE* rec = records48 + k * 0x48;
@@ -1339,28 +1408,32 @@ void StageGrid::Build()
 
 
 // FUNCTION: RALLYTROPHY 0x410380
+// Loads the effects of every mesh holder (blockObjs, then the type-1 holders of sceneObjs).
+// Holding sceneObjs[i] in a reference keeps the original's dead lea.
+// 2026-12-15 (iteration 220): was StageView::ScanEffects (vecB / vecA); old comment lines:
 // Loads the effects of every mesh holder (vecB, then the type-1 holders of vecA).
 // The mesh effect list is a real std::vector<int*>; holding vecA[i] in a reference keeps the original's dead lea.
 // vecA/vecB must stay hand types: std::vector members would break Stage::~Stage and Stage::Stage.
+// (iteration 220: the mesh chunk list is MeshModel::chunks, a vector<MeshChunk*>; sceneObjs / blockObjs are typed Stage members now.)
 // History: analysis/history/unk_40c830.md
-void StageScene::ScanEffects()
+void Stage::ScanEffects()
 {
     unsigned int i, j;
-    SceneMesh* mesh;
-    for (i = 0; i < vecB.Size(); i++) {
-        mesh = vecB[i]->meshes.At(0);
+    MeshNode* mesh;
+    for (i = 0; i < blockObjs.Size(); i++) {
+        mesh = blockObjs.first[i]->meshes.At(0);
         if (mesh) {
-            for (j = 0; j < mesh->fx.size(); j++)
-                LoadEffect(mesh->fx[j]);
+            for (j = 0; j < mesh->chunks.size(); j++)
+                LoadEffect((int*)mesh->chunks[j]);
         }
     }
-    for (i = 0; i < vecA.Size(); i++) {
-        SceneHolder*& h = vecA[i];
+    for (i = 0; i < sceneObjs.Size(); i++) {
+        SceneNode*& h = sceneObjs.first[i];
         if (h->type == 1) {
-            mesh = vecA[i]->meshes.At(0);
+            mesh = ((ModelObject*)sceneObjs.first[i])->meshes.At(0);
             if (mesh) {
-                for (j = 0; j < mesh->fx.size(); j++)
-                    LoadEffect(mesh->fx[j]);
+                for (j = 0; j < mesh->chunks.size(); j++)
+                    LoadEffect((int*)mesh->chunks[j]);
             }
         }
     }
@@ -1475,9 +1548,13 @@ void Anchor410700();
 // Merge review 2026-12-14 (iteration 146): kept only the typed ConfigVector2 field copies (de-pun of *(EffectUV*)&): 2101 -> 2107 bytes, 1278 -> 1246 differing, 306 lines. NOT merged again: plain ifs for the name tests (the original jumps to the join after a match; see the 2026-12-09 review) and the MatNameView double read (2167 bytes / 1077 / 259 lines with the else-if chain; a pun view, steering while not exact); the water-arm `return;` is kept.
 // 2026-12-14 (iteration 154, rung 3b, ~42 compiles): MatName as `n = name; if (!n) n = default; return n;` and river1 texture loads moved after the tail stores: insdiff --norm 431 -> 412 lines, 1246 -> 1245 differing (2107 bytes unchanged). No effect or worse: C-style `else kind = m[0x2f]` (2098/1298), `!call` tests, double-read MatName via m[] (same as base), field-pointer volatile read (2167/1097/348, steering), river/waterfall TexScroller args read directly (2046..2095, +20 lines), river2 loads late (1253), reversed river tail stores (1239 bytes but 429 lines), waterfall loads late/mid (2159 / same), water m[1] moves, kind==3 selector, unsigned kind. Left: kind not in edi (name reload per compare), arms 1/2 fall into the next compare, water tail epilogue clones.
 #define PV p
-void StageScene::LoadEffect(int* p)
+void Stage::LoadEffect(int* p)
 {
+    Stage& st = *this;
+    // 2026-12-15 (iteration 220): was `Stage& st = *(Stage*)this;                         // the effect loader is called on the whole Stage (this is its scene base's owner)`; Stage::LoadEffect now.
+#if 0
     Stage& st = *(Stage*)this;                         // the effect loader is called on the whole Stage (this is its scene base's owner)
+#endif
     int* m = (int*)p[0];                               // the mesh's material
     int kind = m[0x2f];
     if (FUN_004ce290("waterfall_1", MatName(m)) == 0) kind = 2;
@@ -1601,40 +1678,41 @@ STORE:
 // Appends the handle of every owner (plus the stage's timed lists) to `out`.
 // Index through a reference to the member (`first[i]`) to keep the per-iteration re-read of `first`.
 // History: analysis/history/unk_40c830.md
-void StageScene::CollectHandles(SceneStage* s, GrowArray* out)
+void Stage::CollectHandles(StageLoader* cell, GrowArray* out)
 {
-    s->lists.Collect(out);
-    SceneHandleOwner**& first = vecH.first;
-    for (unsigned int i = 0; i < vecH.Size(); i++) {
-        int handle = first[i]->handle;
+    cell->lists.Collect(out);
+    // 2026-12-15 (iteration 234): signs holds U40A7B0Owner* (was SOwner40A7B0*, its `handle` is m_target).
+    U40A7B0Owner**& first = signs.first;
+    for (unsigned int i = 0; i < signs.Size(); i++) {
+        CarBody* handle = first[i]->m_target;   // 2026-12-15 (iteration 240): was `U40A7B0Target* handle`
         if (handle != 0)
-            out->Add(handle);
+            out->Add((int)handle);
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x411080
-int StageScene::CellIndex(float* pos)
+StageLoader* Stage::Cell(float* pos)
 {
     int x, z;
     CellCoords(pos, &x, &z);
-    return (int)(cells + (z * cols + x) * 0xb0);
+    return cells19c + z * gridCols + x;
 }
 
 
 
 // FUNCTION: RALLYTROPHY 0x4110c0
-void StageScene::CellCoords(float* pos, int* x, int* z)
+void Stage::CellCoords(float* pos, int* x, int* z)
 {
-    int cx = RoundF((pos[0] - originX) / cellW - DAT_004e138c);
-    int cz = RoundF((pos[2] - originZ) / cellH - DAT_004e138c);
+    int cx = RoundF((pos[0] - vec164.x) / vec188.x - DAT_004e138c);
+    int cz = RoundF((pos[2] - vec164.z) / vec188.z - DAT_004e138c);
     if (cx < 0)
         cx = 0;
-    else if (cx >= cols)
-        cx = cols - 1;
+    else if (cx >= gridCols)
+        cx = gridCols - 1;
     if (cz < 0)
         cz = 0;
-    else if (cz >= rows)
-        cz = rows - 1;
+    else if (cz >= gridRows)
+        cz = gridRows - 1;
     *x = cx;
     *z = cz;
 }
@@ -1660,15 +1738,19 @@ void StageScene::CellCoords(float* pos, int* x, int* z)
 // 2026-12-14 (iteration 146, rung 3b, ~40 compiles): size/loc copied field-wise from the GetVector2/3 references (`ConfigVector2 size = { s2.values[0], s2.values[1] }`, plain aggregate init, natural): size now EXACT 2914 (was 2901), differing 1438 -> 250, insdiff --norm 64 -> 38; the AddLayer args are reloaded from the stack as in the original without invented copy-ctor types. Tried, no gain: const-reference/pointer/memcpy/block/declaration-order/reverse-order copies, forceinline Cp2/Cp3 helpers (49 lines), tail store groups in a forceinline helper or permuted (-1 and 0xb stores), skid/sprite int store moves. Open: skid fstp/int interleave and push ebx/lea placement, sprite push 0xd4 and fstp positions, 76c/840 and 74c/820 (0xb in edx) tail scheduling.
 // 2026-12-14 (iteration 147, rung 3b, ~120 compiles): tail store-order search (random moves of the 76c/840 -1 and 74c/820 0xb stores among the tail stores, plain independent stores, natural): insdiff --norm 38 -> 32, differing 250 -> 213 (size stays EXACT 2914). Tried, no gain: skid ints/SetF/plain/SetI interleave orders (A-D: 261+), sprite a 70..24 plain/after new b (p1-p4: worse), rc field-wise/3-field/direct/double (much worse), unsigned ~0u -1 stores, 0xb copied from 74c. Open: skid fstp/int interleave and push ebx/lea placement, sprite b push 0xd4 and fstp 0x60-0x68 positions.
 // 2026-12-14 (iteration 187, Stage TU, ~2 compiles): re-measured in the merged TU (here since iteration 175): 213 differing, insdiff --norm 86 lines, same as before the merge. Plain skid stores instead of SetV3: 224 (worse, as pre-merge). Left (unchanged by the merge): frame slots (rings [esp+0x38] in the original vs ours 0x48; new-temp/glowSize/size copy 0x3c vs 0x38; num 0x5c vs 0x4c; the original packs rings below the shared temps), skid/sprite fstp/int interleave, tail -1/0xb scheduling.
-void SceneSetup::FUN_004137c0(const FlareString& dir)
+// 2026-12-15 (iteration 234): Stage member (was SceneSetup::FUN_004137c0 with `Stage& st = *(Stage*)this`; Stage::Stage calls it after its
+// "init environment" log line, the StStageRaw::SetTextures view is retired): flares / sky, weather, skid sprite, car environment map.
+void Stage::InitEnvironment(const FlareString& dir)
 {
+#if 0 // 2026-12-15 (iteration 234): `this` is the Stage
     Stage& st = *(Stage*)this;                         // SceneSetup is Stage's own setup step (raw-offset view per iteration 175)
-    if (Live(st.scene).hasFlares != 0) {
+#endif
+    if (Live(scene).hasFlares != 0) {
         char mapKey[10] = "Ring00Map";
         char sizeKey[20] = "Ring00SizeSharpness";
         char locKey[18] = "Ring00ScaleLocRot";
         FlareString path;
-        path.AssignTmp(FlarePath("data/global/flares/", Live(st.scene).flarePath), 0, std::string::npos);
+        path.AssignTmp(FlarePath("data/global/flares/", Live(scene).flarePath), 0, std::string::npos);
         Config config;
         config.Define(FlareKeys, 0x33);
         if (!config.Load(path.c_str(), true, false, 0)) {
@@ -1677,17 +1759,17 @@ void SceneSetup::FUN_004137c0(const FlareString& dir)
             throw std::logic_error(*(std::string*)&MissingText2(msg, pp));
         }
         Sky* sky = new Sky;
-        st.sky = sky;
-        Bits(sky->direction.x) = Bits(st.vec1c.x);
-        Bits(sky->direction.y) = Bits(st.vec1c.y);
-        Bits(sky->direction.z) = Bits(st.vec1c.z);
+        this->sky = sky;   // the member (the local `sky` is the new Sky)
+        Bits(sky->direction.x) = Bits(vec1c.x);
+        Bits(sky->direction.y) = Bits(vec1c.y);
+        Bits(sky->direction.z) = Bits(vec1c.z);
         int rings = config.GetInt("NumberOfRings");
         path.Assign("data/global/flares/");
         FlareString layer(*(TmpString*)&path);
         const char* glow = config.GetString("GlowMap");
         layer.Append(glow, strlen(glow));
         float glowSize = config.GetFloat("GlowSize");
-        sky->SetBase(layer.c_str(), (TextureLoader*)&st.texCache, glowSize);
+        sky->SetBase(layer.c_str(), (TextureLoader*)&texCache, glowSize);
         for (int i = 0; i < rings; i++) {
             char t = "0123456789"[i / 10];
             char o = "0123456789"[i % 10];
@@ -1701,72 +1783,72 @@ void SceneSetup::FUN_004137c0(const FlareString& dir)
             const ConfigVector3& l3 = config.GetVector3(locKey);
             ConfigVector3 loc = { l3.values[0], l3.values[1], l3.values[2] };
             const char* lp = layer.ptr; if (lp == 0) lp = NullStr::Get();
-            st.sky->AddLayer(lp, (TextureLoader*)&st.texCache, size.values[0], size.values[1], loc.values[0], loc.values[1], loc.values[2]);
+            this->sky->AddLayer(lp, (TextureLoader*)&texCache, size.values[0], size.values[1], loc.values[0], loc.values[1], loc.values[2]);
         }
     }
-    if (Live(st.scene).weather != 0) switch (Live(st.scene).weather) {
+    if (Live(scene).weather != 0) switch (Live(scene).weather) {
     case 1:
-        st.obj6b0 = new RainEffect((TextureLoader*)&st.texCache, 0x400, 0x200);
+        obj6b0 = new RainEffect((TextureLoader*)&texCache, 0x400, 0x200);
         break;
     case 2:
-        st.obj6b0 = new SnowFall((TextureLoader*)&st.texCache, 0x1000);
+        obj6b0 = new SnowFall((TextureLoader*)&texCache, 0x1000);
         break;
     }
-#define loader ((TextureLoader*)&st.texCache)
+#define loader ((TextureLoader*)&texCache)
     FlareStringInl skid;
     skid.AssignTmp(MissingText2(dir, "SkidMark1.tga"), 0, std::string::npos);
     Texture* sk = loader->Load(skid.c_str(), 0x40);
-    st.sprites908[0].unk60[3] = 0;
-    SetV3(st.sprites908[0].unk60[0], st.sprites908[0].unk60[1], st.sprites908[0].unk60[2], SceneVec3(this, 0x1b8), SceneVec3(this, 0x1bc), SceneVec3(this, 0x1c0));
-    st.sprites908[0].unk70[0] = 0;
-    st.sprites908[0].unk70[3] = 0;
-    st.sprites908[0].unk70[1] = 0;
-    st.sprites908[0].unk70[2] = 0;
-    st.sprites908[0].unk50[0] = 0;
-    st.sprites908[0].unk50[1] = 0;
-    st.sprites908[0].unk50[2] = 0;
-    st.sprites908[0].unk50[3] = 0;
-    st.sprites908[0].texture = sk;
-    st.sprites908[0].unk24 = 4;
-    st.sprites908[0].unk98 = 0xd;
-    st.sprites908[0].unk9c = 2;
-    st.sprites908[0].unk18 = 5;
-    st.sprites908[0].unk1c = 6;
-    st.sprites908[0].unk40[0] = 0;
-    st.sprites908[0].unk40[1] = 0;
-    st.sprites908[0].unk40[2] = 0;
-    st.sprites908[0].unk40[3] = 1.0f;
-    st.sprites908[0].unka0 = 0xf;
+    sprites908[0].unk60[3] = 0;
+    SetV3(sprites908[0].unk60[0], sprites908[0].unk60[1], sprites908[0].unk60[2], SceneVec3(this, 0x1b8), SceneVec3(this, 0x1bc), SceneVec3(this, 0x1c0));
+    sprites908[0].unk70[0] = 0;
+    sprites908[0].unk70[3] = 0;
+    sprites908[0].unk70[1] = 0;
+    sprites908[0].unk70[2] = 0;
+    sprites908[0].unk50[0] = 0;
+    sprites908[0].unk50[1] = 0;
+    sprites908[0].unk50[2] = 0;
+    sprites908[0].unk50[3] = 0;
+    sprites908[0].texture = sk;
+    sprites908[0].unk24 = 4;
+    sprites908[0].unk98 = 0xd;
+    sprites908[0].unk9c = 2;
+    sprites908[0].unk18 = 5;
+    sprites908[0].unk1c = 6;
+    sprites908[0].unk40[0] = 0;
+    sprites908[0].unk40[1] = 0;
+    sprites908[0].unk40[2] = 0;
+    sprites908[0].unk40[3] = 1.0f;
+    sprites908[0].unka0 = 0xf;
 
     FlareStringInl env;
     env.AssignTmp(MissingText2(dir, "CarBodyEnv"), 0, std::string::npos);
     {
         char num[20];
-        FUN_004c1902(st.stageCount, num, 10);
+        FUN_004c1902(stageCount, num, 10);
         env.Add(num);
     }
     env.Add(".tga");
-    st.carEnvTex = loader->Load(env.c_str(), 0x40);
-    env.AssignTmp(*(TmpString*)&st.name, 0, std::string::npos);
+    carEnvTex = loader->Load(env.c_str(), 0x40);
+    env.AssignTmp(*(TmpString*)&name, 0, std::string::npos);
     env.Add("textures/particles.tga");
-    FlareRect rc = Live(st.scene).flareRect;
-    st.sprite9dc = new Sprite;
-    st.sprite9dc->texture = loader->Load(env.c_str(), 0x40);
-    SetF(st.sprite9dc->unk60[0], rc.v[0]);
-    SetI(st.sprite9dc->unk98, 0xd);
-    SetI(st.sprite9dc->unk9c, 2);
-    SetF(st.sprite9dc->unk60[1], rc.v[1]);
-    SetI(st.sprite9dc->unk18, 5);
-    SetI(st.sprite9dc->unk1c, 2);
-    SetF(st.sprite9dc->unk60[2], rc.v[2]);
-    SetI(Bits(st.sprite9dc->unk60[3]), 0);
-    SetI(Bits(st.sprite9dc->unk70[0]), 0);
-    SetI(Bits(st.sprite9dc->unk70[1]), 0);
-    SetI(Bits(st.sprite9dc->unk70[2]), 0);
-    SetI(Bits(st.sprite9dc->unk70[3]), 0);
-    SetI(st.sprite9dc->unk24, 4);
+    FlareRect rc = Live(scene).flareRect;
+    sprite9dc = new Sprite;
+    sprite9dc->texture = loader->Load(env.c_str(), 0x40);
+    SetF(sprite9dc->unk60[0], rc.v[0]);
+    SetI(sprite9dc->unk98, 0xd);
+    SetI(sprite9dc->unk9c, 2);
+    SetF(sprite9dc->unk60[1], rc.v[1]);
+    SetI(sprite9dc->unk18, 5);
+    SetI(sprite9dc->unk1c, 2);
+    SetF(sprite9dc->unk60[2], rc.v[2]);
+    SetI(Bits(sprite9dc->unk60[3]), 0);
+    SetI(Bits(sprite9dc->unk70[0]), 0);
+    SetI(Bits(sprite9dc->unk70[1]), 0);
+    SetI(Bits(sprite9dc->unk70[2]), 0);
+    SetI(Bits(sprite9dc->unk70[3]), 0);
+    SetI(sprite9dc->unk24, 4);
     Sprite* b = new Sprite;
-    b->texture = st.sprite9dc->texture;
+    b->texture = sprite9dc->texture;
     SetF(b->unk60[0], rc.v[0]);
     SetI(b->unk98, 0xd);
     SetI(b->unk9c, 2);
@@ -1775,40 +1857,40 @@ void SceneSetup::FUN_004137c0(const FlareString& dir)
     SetI(b->unk1c, 6);
     SetI(Bits(b->unk60[3]), 0);
     SetF(b->unk60[2], rc.v[2]);
-    st.sprite9e0 = b;
+    sprite9e0 = b;
     SetI(Bits(b->unk70[0]), 0);
     SetI(Bits(b->unk70[1]), 0);
     SetI(Bits(b->unk70[2]), 0);
     SetI(Bits(b->unk70[3]), 0);
     SetI(b->unk24, 4);
-    st.sprite6b4.unk60[0] = 0;
-    st.sprite6b4.unk60[1] = 0;
-    st.sprite6b4.unk60[2] = 0;
-    st.sprite6b4.unk60[3] = 0;
-    st.sprite788.unkb8 = -1;
-    st.sprite6b4.unk70[0] = 0;
-    st.sprite6b4.unk70[1] = 0;
-    st.sprite6b4.unk70[2] = 0;
-    st.sprite6b4.unk70[3] = 0;
-    st.sprite788.unk60[0] = 0;
-    st.sprite788.unk60[1] = 0;
-    st.sprite788.unk60[2] = 0;
-    st.sprite788.unk60[3] = 0;
-    st.sprite6b4.unk18 = 2;
-    st.sprite6b4.unk1c = 2;
-    st.sprite6b4.unk9c = 2;
-    st.sprite6b4.unk3c = 1;
-    st.sprite6b4.unk98 = 0xb;
-    st.sprite788.unk18 = 2;
-    st.sprite788.unk1c = 2;
-    st.sprite788.unk98 = 0xb;
-    st.sprite788.unk70[0] = 0;
-    st.sprite6b4.unkb8 = -1;
-    st.sprite788.unk70[1] = 0;
-    st.sprite788.unk70[2] = 0;
-    st.sprite788.unk70[3] = 0;
-    st.sprite788.unk9c = 2;
-    st.sprite788.unk3c = 1;
+    sprite6b4.unk60[0] = 0;
+    sprite6b4.unk60[1] = 0;
+    sprite6b4.unk60[2] = 0;
+    sprite6b4.unk60[3] = 0;
+    sprite788.unkb8 = -1;
+    sprite6b4.unk70[0] = 0;
+    sprite6b4.unk70[1] = 0;
+    sprite6b4.unk70[2] = 0;
+    sprite6b4.unk70[3] = 0;
+    sprite788.unk60[0] = 0;
+    sprite788.unk60[1] = 0;
+    sprite788.unk60[2] = 0;
+    sprite788.unk60[3] = 0;
+    sprite6b4.unk18 = 2;
+    sprite6b4.unk1c = 2;
+    sprite6b4.unk9c = 2;
+    sprite6b4.unk3c = 1;
+    sprite6b4.unk98 = 0xb;
+    sprite788.unk18 = 2;
+    sprite788.unk1c = 2;
+    sprite788.unk98 = 0xb;
+    sprite788.unk70[0] = 0;
+    sprite6b4.unkb8 = -1;
+    sprite788.unk70[1] = 0;
+    sprite788.unk70[2] = 0;
+    sprite788.unk70[3] = 0;
+    sprite788.unk9c = 2;
+    sprite788.unk3c = 1;
 #undef loader
 }
 

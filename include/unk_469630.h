@@ -20,10 +20,16 @@ public:
 
 extern int DAT_00501310;               // HUD gauges enabled
 
-struct RenderBody;
 // The shadow target embedded at Car+0x20f0.
+// 2026-12-15 (iteration 237): the body is the CarBody and the radius its SceneNode::boundsA.d (a float, as ShadowUpdater::Update takes it); old lines:
+#if 0
+struct RenderBody;
 struct CarShadowTarget {
     void Update(struct RenderBody* body, int a, const float* centre, int radius); // 0x4b9d30
+};
+#endif
+struct CarShadowTarget {
+    void Update(CarBody* body, int a, const float* centre, float radius); // 0x4b9d30
 };
 
 // 2026-12-15 (iteration 207): RawVec3 is the one in include/raw_vec3.h.
@@ -40,6 +46,10 @@ struct RawVec4 {
     float x, y, z, w;
 };
 
+// 2026-12-15 (iteration 237): SceneObject is SceneNode (IsCurrent 0x4b3030), RenderMesh / RenderMeshList are MeshModel (Refresh 0x4b95b0) /
+// MeshList (At 0x4a6800), RenderMeshOwner is ModelObject (the hood / trunk crash parts) and RenderBody is the CarBody (Centre = boundsA.c,
+// Radius = boundsA.d). Old text:
+#if 0
 // A scene object whose field +0x10 is compared with the current scene (0x4b3030).
 struct SceneObject {
     int IsCurrent();                   // 0x4b3030
@@ -64,6 +74,8 @@ struct RenderBody : public RenderMeshOwner {
     const float* Centre() { return (const float*)((BYTE*)this + 0xb8); }
     int Radius() { return *(int*)((BYTE*)this + 0xc4); }
 };
+#endif
+
 // Position and matrices of a body or of the caster copy at Car+0x1ff0 (also the per-wheel shadow lights at
 // Car+0x1f1c).
 struct RenderCaster {
@@ -89,7 +101,10 @@ struct MaterialNode {
 // A coloured part (Car+0x2074..0x207c): the scene object at +0xc decides whether it is current.
 struct ColourPart {
     BYTE unk0[0xc];
+#if 0 // 2026-12-15 (iteration 237): SceneNode
     SceneObject* scene;                // 0x0c
+#endif
+    SceneNode* scene;                  // 0x0c
     void SetColour(float k);           // 0x4021b0
 };
 
@@ -129,11 +144,17 @@ struct RenderWheel {
 class Car;
 // The Car as the render and shadow code sees it (0x469630-0x469a00).
 struct CarRenderView {
+#if 0 // 2026-12-15 (iteration 237): CarBody
     int CanSee(RenderBody* body);      // 0x464ea0: the viewer car's visibility test
+#endif
+    int CanSee(CarBody* body);         // 0x464ea0: the viewer car's visibility test
     void Draw459270(int a, void* view); // 0x459270
     float SunFactor(int a);            // 0x45dac0
     BYTE unk0[0x24];
+#if 0 // 2026-12-15 (iteration 237): CarBody
     RenderBody* body;                  // 0x24
+#endif
+    CarBody* body;                     // 0x24
     RenderWheel wheel[4];              // 0x28
     BYTE unkce8[0xfac - 0xce8];
     MaterialNode* materials;           // 0xfac
@@ -145,8 +166,12 @@ struct CarRenderView {
     BYTE unk1500[0x1f1c - 0x1500];
     RenderCaster* light[4];            // 0x1f1c
     BYTE unk1f2c[0x1f68 - 0x1f2c];
+#if 0 // 2026-12-15 (iteration 237): ModelObject (Car::hoodCrash / trunkCrash)
     RenderMeshOwner* partA;            // 0x1f68
     RenderMeshOwner* partB;            // 0x1f6c
+#endif
+    ModelObject* partA;                // 0x1f68
+    ModelObject* partB;                // 0x1f6c
     BYTE unk1f70[0x1ff0 - 0x1f70];
     RenderCaster* caster;              // 0x1ff0
     BYTE unk1ff4[0x2074 - 0x1ff4];
@@ -195,10 +220,12 @@ struct CarMixView {
     std::vector<PartSub*> parts;       // 0x1bcc4 (allocator at +0, begin 0x1bcc8, end 0x1bccc)
 };
 
+#if 0 // 2026-12-15 (iteration 212): superseded by Car::queue (CarEventQueue, include/unk_45e480.h); FlushMessageQueue is a Car member now
 // The message queue embedded at Car+0x1f160 (0x40b600 flushes entries up to a time).
 struct CarQueue {
     void Flush(int time);              // 0x40b600
 };
+#endif
 
 // The texture ids the game object (DAT_0056b0c8) hands to DrawGauges.
 struct GaugeTextures {
@@ -208,6 +235,7 @@ struct GaugeTextures {
     int plain;                         // 0x139104
 };
 
+#if 0 // 2026-12-15 (iteration 212): DrawGauges / FlushMessageQueue use the Car members (dashPos, overlay*, drivetrain, metersKmh/Mph, raceTime, queue)
 // The Car as DrawGauges and the message flush read it (0x46a200, 0x46a850).
 struct CarGaugeView {
     BYTE unk0[0x24];
@@ -230,6 +258,7 @@ struct CarGaugeView {
     BYTE unk1f14c[0x1f160 - 0x1f14c];
     CarQueue queue;                    // 0x1f160
 };
+#endif
 
 void RotateQuad(float* out, float base, float fraction, float a, float b, float c); // 0x46a790
 

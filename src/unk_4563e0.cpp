@@ -4,6 +4,9 @@
 // include/unk_4563e0.h.
 // Work groups: G1/G1b (statics, 0x456490-0x4569e0), G2 (0x456b10; helpers G2_), G3 (0x4578c0, 0x457b10, 0x458150, module
 // end; helpers G3).
+// 2026-12-15 (iteration 234): the full Stage first (Stage::FindCameraZone / CollectInSphere; the G1_Stage / G2_Grid views are retired).
+#include "unk_4843e0.h"   // before rallytrophy.h (stage.h includes it): the full NetSession
+#include "stage.h"
 #include "nullstr.h"
 #include <string>
 #include "unk_45e480.h"
@@ -33,6 +36,9 @@ CameraOffset DAT_00508c98;
 
 // ---- G1 helpers ----
 
+// 2026-12-15 (iteration 229): G1_Car / G1_Body retired: the camera code uses the real Car (target->SetCockpitView 0x4691e0,
+// target->body) and CarBody::position (SceneNode). Old text:
+#if 0
 // The Car as the camera code sees it: the body at +0x24 with the position at +0x14.
 struct G1_Body {
     BYTE unk0[0x14];
@@ -43,6 +49,9 @@ struct G1_Car {
     G1_Body* body;                     // 0x24
     void SetCockpit(int cockpit);      // 0x4691e0
 };
+#endif
+// 2026-12-15 (iteration 234): G1_Zone is ZoneInfo (include/unk_414750.h, value at 0x130) and G1_Stage::FindZone is Stage::FindCameraZone. Old text:
+#if 0
 // The Stage's camera-zone lookup (the zone object has the value copied into the view at +0x130).
 struct G1_Zone {
     BYTE unk0[0x130];
@@ -51,6 +60,7 @@ struct G1_Zone {
 struct G1_Stage {
     G1_Zone* FindZone(const Vec3* position); // 0x414870
 };
+#endif
 
 // The std::vector<Car*> of the ViewManager as the constructor expands vector::reserve inline: _Construct (0x403140)
 // stays a call.
@@ -148,7 +158,7 @@ inline void G1_Set(Vec3& d, const Vec3& s)
 // original: FUN_00456490
 ViewManager::ViewManager()
 {
-    local = 1;
+    localPlayer = 1;
     target = 0;
     stage = 0;
     view = 0;
@@ -157,7 +167,7 @@ ViewManager::ViewManager()
     zone = 0;
     prevZone = 0;
     zoneCount = 0;
-    ((G1_IntVec*)&buffer.v)->Reserve(0x400);
+    ((G1_IntVec*)&buffer.hits)->Reserve(0x400);
     DAT_00508c98.x = 0.0f;
     DAT_00508c98.y = -0.1f;
     DAT_00508c98.z = 10.0f;
@@ -179,8 +189,8 @@ ViewManager::~ViewManager()
 void ViewManager::SetTarget(Car* car, Stage* s)
 {
     if (target && car != target)
-        ((G1_Car*)target)->SetCockpit(0);
-    if (!local && view == 8)
+        target->SetCockpitView(0);
+    if (!localPlayer && view == 8)
         view = 7;
     target = car;
     stage = s;
@@ -191,7 +201,7 @@ void ViewManager::SetTarget(Car* car, Stage* s)
 // Places the camera at the preset of the current view and restarts the smoothing.
 void ViewManager::PlaceCamera()
 {
-    G1_Body* body = ((G1_Car*)target)->body;
+    CarBody* body = target->body;
     FUN_004578c0((float*)&eye, (float*)&look);
     Vec3* pos = &body->position;
     G1_Set(smoothEye, eye - *pos);
@@ -209,7 +219,7 @@ void ViewManager::SelectView(int v)
         autoZone = 1;
         zone = 0;
         prevZone = 0;
-        if (!local && view == 8)
+        if (!localPlayer && view == 8)
             view = 7;
     } else {
         autoZone = 0;
@@ -218,14 +228,14 @@ void ViewManager::SelectView(int v)
         view = v;
         PlaceCamera();
         if (v == 8 && target) {
-            ((G1_Car*)target)->SetCockpit(1);
+            target->SetCockpitView(1);
             goto done;
         }
     }
     if (target)
-        ((G1_Car*)target)->SetCockpit(0);
+        target->SetCockpitView(0);
 done:
-    resetSmoothing = 0;
+    hasPrevious = 0;
     reset = 1;
 }
 
@@ -237,7 +247,7 @@ done:
 // History: analysis/history/unk_4563e0.md
 void ViewManager::UpdateFollowCamera(float dt)
 {
-    G1_Body* body = ((G1_Car*)target)->body;
+    CarBody* body = target->body;
     if (!autoZone || !zone) {
         Vec3 e, l;
         FUN_004578c0((float*)&e, (float*)&l);
@@ -261,15 +271,15 @@ void ViewManager::UpdateFollowCamera(float dt)
 void ViewManager::UpdateZone()
 {
     if (autoZone) {
-        G1_Body* body = ((G1_Car*)target)->body;
+        CarBody* body = target->body;
         Vec3 position(body->position);
-        G1_Zone* z = ((G1_Stage*)stage)->FindZone(&position);
+        Camera* z = stage->FindCameraZone(&position.x);
         if (z != zone) {
             if (z != prevZone) {
                 zoneCount = 0;
             } else if (++zoneCount > 5) {
                 reset = 1;
-                resetSmoothing = 0;
+                hasPrevious = 0;
                 zone = z;
                 zoneCount = 0;
                 if (z == 0) {
@@ -277,11 +287,11 @@ void ViewManager::UpdateZone()
                         view = 8;
                     else
                         view = rand() % 9;
-                    if (!local && view == 8)
+                    if (!localPlayer && view == 8)
                         view = 7;
                     PlaceCamera();
                 } else {
-                    zoneValue = z->value;
+                    autoFov = z->autoFov;
                 }
             }
             prevZone = z;
@@ -318,6 +328,8 @@ struct G2_Car {
     Vec3 vec20b8;                      // 0x20b8
 };
 
+// 2026-12-15 (iteration 236): G2_Zone is the Camera (the stage camera zones; ZoneInfo retired too). Old text:
+#if 0
 // A camera zone of the stage (Stage zone lookup 0x414870).
 struct G2_Zone {
     BYTE unk0[0x14];
@@ -329,8 +341,12 @@ struct G2_Zone {
     BYTE unk134[0x1c8 - 0x134];
     BYTE flag1c8;                      // 0x1c8
 };
+#endif
 
 // The stage's collision grid (ViewManager+0x1d0): collects the triangles near a sphere.
+// 2026-12-15 (iteration 233): the query buffer is TriCollector (ViewManager::buffer); G2_Sphere is the SceneSphere the query points
+// at, with the empty constructor / destructor of the original's local (its EH state). Old text:
+#if 0
 struct G2_Trace;
 struct G2_Sphere {
     G2_Sphere() {}
@@ -338,11 +354,31 @@ struct G2_Sphere {
     Vec3 center;
     float radius;
 };
+#endif
+struct G2_Sphere : SceneSphere {
+    G2_Sphere() {}
+    ~G2_Sphere() {}
+};
+// A corner of the query box from a Vec3 (inline, the Vec3 copy's member order).
+inline void G2_CopyCorner(float* corner, const Vec3& v)
+{
+    corner[0] = v.x;
+    corner[1] = v.y;
+    corner[2] = v.z;
+}
+// 2026-12-15 (iteration 234): G2_Grid is the Stage (G2_View::stage is ViewManager::stage; CollectNear is Stage::CollectInSphere). Old text:
+#if 0
 class G2_Grid {
 public:
+#if 0 // 2026-12-15 (iteration 233): TriCollector
     void CollectNear(G2_Trace* out, G2_Sphere* sphere); // 0x411520
+#endif
+    void CollectNear(TriCollector* out, G2_Sphere* sphere); // 0x411520
 };
+#endif
 
+// 2026-12-15 (iteration 233): G2_Trace is TriCollector (include/unk_418570.h; Erase / Cast are TriVector::Erase and TriCollector::Cast). Old text:
+#if 0
 // The 0x34-byte query buffer at ViewManager+0x220 (a CarTrace: vector + box + sphere pointer + limit 0x11).
 struct G2_Trace {
     void Erase(void* first, void* last); // 0x484380 (vector::erase)
@@ -356,7 +392,12 @@ struct G2_Trace {
     G2_Sphere* sphere;                 // 0x2c
     int limit;                         // 0x30
 };
+#endif
 
+// 2026-12-15 (iteration 236): G2_Matrix is SceneTransform (Concat = SceneTransform::Multiply 0x4b55e0, the camera's local rows) and
+// G2_View is the ViewManager itself (its Camera base: pos = position, matrix = local, savedPos / prevMatrix / flag134 / dt =
+// previousPosition / previous / hasPrevious / frameTime, flag130 = autoFov, target / camPos = eye / look, trace = buffer). Old text:
+#if 0
 // A 4x4 float matrix with an (empty) destructor; the view matrix at ViewManager+0x20 composes with it:
 // this = this * m, the translation row of m added (0x4b55e0, thiscall, ret 4).
 class G2_Matrix {
@@ -384,7 +425,10 @@ public:
     float dt;                          // 0x1c4
     BYTE unk1c8[4];
     G2_Car* car;                       // 0x1cc
+#if 0 // 2026-12-15 (iteration 234): the Stage
     G2_Grid* stage;                    // 0x1d0
+#endif
+    Stage* stage;                      // 0x1d0
     int view;                          // 0x1d4
     BYTE unk1d8[0x1e0 - 0x1d8];
     int flag1e0;                       // 0x1e0
@@ -394,8 +438,15 @@ public:
     Vec3 target;                       // 0x1f0
     Vec3 camPos;                       // 0x1fc
     BYTE unk208[0x220 - 0x208];
+#if 0 // 2026-12-15 (iteration 233): TriCollector
     G2_Trace trace;                    // 0x220
+#endif
+    TriCollector trace;                // 0x220
 };
+#endif
+// The followed Car as the camera step reads it: the G2_Car view of ViewManager::target (Car is not restructured; lead). A macro, not an
+// inline function: an inline accessor moves FUN_00456b10 2068 -> 2108 differing bytes.
+#define STEP_CAR ((G2_Car*)target)
 
 // out = point * mtx (rotation rows 0x10 apart) + trans; inline assembler in the original.
 // asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
@@ -532,31 +583,34 @@ inline float G2_NormLen(float* p)
 // 2026-12-14 (iteration 153, rung 3b, ~18 compiles): kept the fov clamp written as a single store (`if (angle > zoneFov) angle = zoneFov; else if (angle < min) angle = min; V->fov = angle;`): 1259 -> 1252 differing bytes, 341 -> 331 insdiff lines, size 3491 unchanged. No effect or worse: float/double zoneFov forms, zoneFov after the camPos copies (3488 but 2343 bytes), local copy as a struct or via a float temp (the original has the dead z/y copies, removing them is worse), trace declared after the loop, lo/hi order and hi(lo), cam indexed by i in the box loop, view 8 n built member-wise, double inv in G2_NormLen. Left: original holds zone->fov in x87 across the camPos copies (fld/fstp temp), cam=ebx/trace=esi swap, x-held inv in the normalises (only the steered `p[0] *= (inv = ..)` form), frame slots.
 // 2026-12-14 (iteration 159, rung 3b, ~38 compiles): view 6 writes row2 y/z through the function's `matrix` local (matrix[9], matrix[10]) with the nearPlane store after row2[0]: 3491 -> 3488 bytes (orig 3489), 1252 -> 1215 differing bytes, insdiff lines 183 -> 180 (178/1225 with nearPlane after y). No effect: row2 x/y direct via V->matrix then pointer (CSE-identical), box store order (limit/boxMin/boxMax permutations identical), trace declared after the loop (cam=esi still, 3497), cam tail via V->camPos (identical), 1-4 dead initialised locals (lever s: +1..+2 bytes, worse). Worse: matrix[8] x write (1203 bytes but 205 lines; xyz 3490/1449; xz 3486/1376), same change in the look-at tail (t2 3483/1176/212, int-copy blowup with y too). Left: cam=ebx/trace=esi swap with late trace lea, zoneFov fld/fstp temp, x-held inv in the normalises, row2 x/y direct with z through lea.
 // 2026-12-14 merge review: NOT kept: row2[0] through `row2` but y/z through `matrix[9]`/`matrix[10]` spells one row two ways (steering); the nearPlane store move alone measures 3491 / 1252 / 181 (no gain).
-#define V ((G2_View*)this)
+// 2026-12-15 (iteration 236): G2_View is retired: the camera step reads its own members (ViewManager / Camera: local = the
+// rows at 0x20, position, previousPosition / previous / hasPrevious / frameTime, the zone is a Camera, buffer = the trace); the followed
+// Car is read through the G2_Car view (STEP_CAR: Car is not restructured). Was `#define V ((G2_View*)this)`.
+// 2026-12-15 (iteration 243, ~12 compiles): 3485 -> 3491 bytes (orig 3489), 2068 -> 865 differing, insdiff --norm 319 -> 238 lines. Kept: `TriCollector* trace = &buffer;` declared at the Erase and the Erase arguments read through it (VC6 folds them to [this+0x224/0x228] as the original, and the late lea gives trace esi / cam ebx: the register swap is gone); the `cam` alias of look dropped (pure CSE, identical bytes). No effect: trace declared at the block top but assigned at the Erase. Left: zoneFov loaded by fld / stored after the look copies, d copy schedule, lo / hi loads hoisted into the radius sqrt (original loads them after), view 6 / look-at row2 x87 forwarding, x-held inv in the normalises, `this` slot rank.
 void ViewManager::FUN_00456b10(float dt)
 {
-    float* matrix = V->matrix;
-    V->dt = dt;
-    float* pos = (float*)&V->pos;
-    V->savedPos.x = pos[0];
-    V->savedPos.z = pos[2];
-    V->savedPos.y = pos[1];
-    memcpy(V->prevMatrix, matrix, sizeof(V->matrix));
-    if (V->flag1e0) {
-        V->flag134 = 0;
-        V->flag1e0 = 0;
+    float* matrix = local.m;
+    frameTime = dt;
+    float* pos = &position.x;
+    previousPosition[0] = pos[0];
+    previousPosition[2] = pos[2];
+    previousPosition[1] = pos[1];
+    memcpy(previous.m, matrix, sizeof(local.m));
+    if (reset) {
+        hasPrevious = 0;
+        reset = 0;
     } else {
-        V->flag134 = 1;
+        hasPrevious = 1;
     }
-    G2_Car* car = V->car;
+    G2_Car* car = STEP_CAR;
     if (car) {
         int cockpit = 0;
-        if (V->zone == 0 && V->view == 8) {
+        if (zone == 0 && view == 8) {
             cockpit = 1;
         }
         ((Car*)car)->SetCockpitView(cockpit);
     }
-    if (V->zone) {
+    if (zone) {
         // A stage camera zone: follow the car with the zone's own camera.
         G2_Body* body = car->body;
         G2_P3 local;
@@ -569,40 +623,40 @@ void ViewManager::FUN_00456b10(float dt)
             const float* trans = (const float*)&body->pos;
             const float* mtx = body->matrix;
             const float* point = (const float*)&local;
-            float* result = (float*)&V->target;
+            float* result = (float*)&eye;
             G2_TRANSFORM_ADD();
         }
-        float zoneFov = G2_PassFloat(V->zone->fov);
-        V->camPos.x = V->zone->pos.x;
-        V->camPos.y = V->zone->pos.y;
-        V->camPos.z = V->zone->pos.z;
-        V->fov = zoneFov;
-        if (V->flag130) {
-            Vec3 d(V->target);
-            d -= V->camPos;
+        float zoneFov = G2_PassFloat(zone->fov);
+        look.x = zone->position.x;
+        look.y = zone->position.y;
+        look.z = zone->position.z;
+        fov = zoneFov;
+        if (autoFov) {
+            Vec3 d(eye);
+            d -= look;
             float angle = d.Length();
             if (angle > 1.0f) {
-                angle = V->car->body->size * 3.0f / angle * 1.5707964f;
+                angle = STEP_CAR->body->size * 3.0f / angle * 1.5707964f;
                 if (angle > zoneFov) {
                     angle = zoneFov;
                 } else if (angle < 0.28274336f) {
                     angle = 0.28274336f;
                 }
-                V->fov = angle;
+                fov = angle;
             } else {
-                V->fov = 0.28274336f;
+                fov = 0.28274336f;
             }
         }
-        if (!V->zone->flag1c8) {
-            memcpy(matrix, V->zone->matrix, sizeof(V->matrix));
-            pos[0] = V->zone->pos.x;
-            pos[1] = V->zone->pos.y;
-            pos[2] = V->zone->pos.z;
+        if (!zone->flag) {
+            memcpy(matrix, zone->local.m, sizeof(zone->local.m));
+            pos[0] = zone->position.x;
+            pos[1] = zone->position.y;
+            pos[2] = zone->position.z;
             goto finish;
         }
     } else {
-        V->fov = CameraTable::presets[V->view].fov;
-        if (V->view < 6) {
+        fov = CameraTable::presets[view].fov;
+        if (view < 6) {
             // Chase cameras: keep the camera position clear of the track geometry (ray cast).
             G2_Body* body = car->body;
             Vec3 p0;
@@ -613,9 +667,7 @@ void ViewManager::FUN_00456b10(float dt)
                 float* result = (float*)&p0;
                 G2_TRANSFORM_ADD();
             }
-            G2_Trace* trace = &V->trace;
-            Vec3* cam = &V->camPos;
-            Vec3 d(*cam);
+            Vec3 d(look);
             d -= p0;
             Vec3 c;
             c.x = d.x * 0.5f;
@@ -628,12 +680,12 @@ void ViewManager::FUN_00456b10(float dt)
             sph.center.z = c.z;
             float dl; dl = d.z * d.z; dl = d.y * d.y + dl; dl = d.x * d.x + dl;
             sph.radius = (float)sqrt(dl) * 0.5f;
-            Vec3 lo(*cam);
-            Vec3 hi(*cam);
+            Vec3 lo(look);
+            Vec3 hi(look);
             {
                 float* l = &lo.x;
                 float* h = &hi.x;
-                const float* cp = &cam->x;
+                const float* cp = &look.x;
                 const float* pp = &p0.x;
                 for (int i = 0; i < 3; i++, cp++) {
                     float a = *cp - 0.1f;
@@ -654,36 +706,40 @@ void ViewManager::FUN_00456b10(float dt)
                     }
                 }
             }
-            trace->Erase(trace->first, trace->last);
-            trace->boxMin = lo;
-            trace->boxMax = hi;
+            TriCollector* trace = &buffer;
+            trace->hits.Erase(trace->hits.begin(), trace->hits.end());
+            G2_CopyCorner(trace->mn, lo);
+            G2_CopyCorner(trace->mx, hi);
             trace->limit = 0x11;
-            V->trace.sphere = &sph;
-            V->stage->CollectNear(trace, &sph);
-            float t = trace->Cast(0.1f, &p0, &d, 0, 0);
+            buffer.sphere = &sph;
+#if 0 // 2026-12-15 (iteration 236): V (the G2_View cast of this) retired, the members are ViewManager's
+            V->stage->CollectInSphere(trace, (S414Sphere*)&sph);   // 2026-12-15 (iteration 234): G2_Sphere (SceneSphere with the local's EH state) is the query sphere S414Sphere
+#endif
+            stage->CollectInSphere(trace, (S414Sphere*)&sph);
+            float t = trace->Cast(0.1f, &p0.x, &d.x, 0, 0);
             if (t < 0.999f) {
                 Vec3 hit(p0);
                 Vec3 e;
                 hit += d * t;
-                hit.y = V->camPos.y;
+                hit.y = look.y;
                 e.x = hit.x - p0.x;
                 e.y = hit.y - p0.y;
                 e.z = hit.z - p0.z;
-                if (trace->Cast(0.1f, &p0, &e, 0, 0) < 0.999f) {
-                    *cam = p0;
-                    *cam += d * t;
+                if (trace->Cast(0.1f, &p0.x, &e.x, 0, 0) < 0.999f) {
+                    look = p0;
+                    look += d * t;
                 } else {
-                    *cam = hit;
+                    look = hit;
                 }
             }
         }
-        if (V->view == 8) {
+        if (view == 8) {
             // Cockpit view: the head moves with the car's acceleration.
-            G2_Body* body = V->car->body;
+            G2_Body* body = STEP_CAR->body;
             Vec3 p = *(Vec3*)&CameraTable::presets[8].position;
-            p.x -= V->car->vec20b8.x * 0.024f;
-            p.y -= V->car->vec20b8.y * 0.027f;
-            p.z -= V->car->vec20b8.z * 0.024f;
+            p.x -= STEP_CAR->vec20b8.x * 0.024f;
+            p.y -= STEP_CAR->vec20b8.y * 0.027f;
+            p.z -= STEP_CAR->vec20b8.z * 0.024f;
             {
                 const float* trans = (const float*)&body->pos;
                 const float* mtx = body->matrix;
@@ -691,13 +747,13 @@ void ViewManager::FUN_00456b10(float dt)
                 float* result = pos;
                 G2_TRANSFORM_ADD();
             }
-            memcpy(matrix, body->matrix, sizeof(V->matrix));
-            Vec3 n = -V->car->vec20b8;
+            memcpy(matrix, body->matrix, sizeof(local.m));
+            Vec3 n = -STEP_CAR->vec20b8;
             n.x = n.x * 0.1f;
             n.y = 1.0f;
             n.z = n.z * 0.05f + 0.02f;
             G2_NormLen(&n.x);
-            G2_Matrix rows;
+            SceneTransform rows;
             float f[3];
             f[0] = 0.0f;
             f[1] = 0.0f;
@@ -717,38 +773,38 @@ void ViewManager::FUN_00456b10(float dt)
                 float* dst = &rows.m[8];
                 G2_CROSS();
             }
-            ((G2_Matrix*)matrix)->Concat(rows);
-            V->nearPlane = G2_kNearCockpit;
+            local.Multiply(&rows);
+            nearPlane = G2_kNearCockpit;
             return;
         }
-        if (V->view == 7) {
+        if (view == 7) {
             // Mounted camera 2: fixed offset from the car.
-            G2_Body* body = V->car->body;
+            G2_Body* body = STEP_CAR->body;
             G2_P3 q = *(G2_P3*)CameraTable::presets[7].position;
             const float* trans = (const float*)&body->pos;
             const float* mtx = body->matrix;
             const float* point = (const float*)&q;
             float* result = pos;
             G2_TRANSFORM_ADD();
-            memcpy(matrix, body->matrix, sizeof(V->matrix));
-            V->nearPlane = G2_kNearMount;
+            memcpy(matrix, body->matrix, sizeof(local.m));
+            nearPlane = G2_kNearMount;
             return;
         }
-        if (V->view == 6) {
+        if (view == 6) {
             // Rigid mounted camera looking at the car's target point.
-            G2_Body* body = V->car->body;
+            G2_Body* body = STEP_CAR->body;
             const float* trans = (const float*)&body->pos;
             const float* mtx = body->matrix;
             const float* point = (const float*)&CameraTable::presets[6].position;
             float* result = pos;
             G2_TRANSFORM_ADD();
-            float* row0 = &V->matrix[0];
-            float* row1 = &V->matrix[4];
-            float* row2 = &V->matrix[8];
-            row2[0] = V->target.x;
-            row2[1] = V->target.y;
-            row2[2] = V->target.z;
-            V->nearPlane = G2_kNearRigid;
+            float* row0 = &local.m[0];
+            float* row1 = &local.m[4];
+            float* row2 = &local.m[8];
+            row2[0] = eye.x;
+            row2[1] = eye.y;
+            row2[2] = eye.z;
+            nearPlane = G2_kNearRigid;
             row2[0] -= pos[0];
             row2[1] -= pos[1];
             row2[2] -= pos[2];
@@ -772,15 +828,15 @@ void ViewManager::FUN_00456b10(float dt)
     }
     // Look-at camera: right = up x forward, up = forward x right.
     {
-        pos[0] = V->camPos.x;
-        pos[1] = V->camPos.y;
-        pos[2] = V->camPos.z;
-        float* row0 = &V->matrix[0];
-        float* row1 = &V->matrix[4];
-        float* row2 = &V->matrix[8];
-        row2[0] = V->target.x;
-        row2[1] = V->target.y;
-        row2[2] = V->target.z;
+        pos[0] = look.x;
+        pos[1] = look.y;
+        pos[2] = look.z;
+        float* row0 = &local.m[0];
+        float* row1 = &local.m[4];
+        float* row2 = &local.m[8];
+        row2[0] = eye.x;
+        row2[1] = eye.y;
+        row2[2] = eye.z;
         float worldUp[3];
         worldUp[0] = 0.0f;
         worldUp[1] = 1.0f;
@@ -795,8 +851,9 @@ void ViewManager::FUN_00456b10(float dt)
         G2_CROSS_OF(row1, row0, row2);
     }
 finish:
-    V->nearPlane = G2_kNearMount;
+    nearPlane = G2_kNearMount;
 }
+#undef STEP_CAR
 
 
 // ---- G3: camera offsets, camera.txt loader, fixed camera, module end ----
@@ -862,6 +919,8 @@ struct G3CameraCar {
     G3CameraBody* body;                // 0x24
 };
 
+// 2026-12-15 (iteration 236): G3CameraView is the ViewManager (target 0x1cc, view 0x1d4). Old text:
+#if 0
 // The ViewManager fields the camera functions read.
 struct G3CameraView {
     BYTE unk0[0x1cc];
@@ -869,6 +928,7 @@ struct G3CameraView {
     BYTE unk1d0[4];
     int view;                          // 0x1d4
 };
+#endif
 
 // Transforms *point by the three rows at *matrix and adds *trans (as the original's inline assembler).
 #define G3_TRANSFORM(point, matrix, result, trans) \
@@ -920,9 +980,12 @@ struct G3CameraView {
 // History: analysis/history/unk_4563e0.md
 void ViewManager::FUN_004578c0(float* eye, float* look)
 {
-    G3CameraView* v = (G3CameraView*)this;
+    // 2026-12-15 (iteration 236): was `G3CameraView* v = (G3CameraView*)this;` (the view is ViewManager itself; the car goes through G3CameraCar)
     G3CameraCar* car;
-    car = v->car;
+    // fakematch: 2026-12-15 (iteration 236): a local alias of `this` (the shape the view cast had); with `target` / `view` read
+    // through `this` directly one fmul operand order differs (5 bytes; not count-driven: k = 1..6 typedefs before it unchanged).
+    ViewManager* v = this;
+    car = (G3CameraCar*)v->target;
     if (0 == car) {
         eye[0] = 0;
         eye[1] = 0;

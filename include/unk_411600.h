@@ -11,7 +11,24 @@ public:
     std::string stageName; // 0x8
     // Unknown gap. LoadConfig's register/operand choices depend on the unit's symbol table (NOTES.md iteration 108);
     // it was exact with this gap split in six pads until 2026-12-09, when SoundFlags became SOUND_CHANGED_* bits.
+#if 0 // 2026-12-15 (iteration 239): the first word is the Stage's sky object (include/stage.h: Stage::obj18)
     char pad18[0x188];
+#endif
+    // fakematch: 2026-12-15 (iteration 239): a real Stage word typed (LoadConfig does not read it): LoadConfig 0x411600 is the symbol-count
+    // tie (the StColModel / StColTree retirement in include/unk_40c9b0.h flipped it; exact at +1 and -1, not at 0, +2..+5, -2..-4).
+    SceneNode* obj18;                  // 0x18
+#if 0 // 2026-12-15 (iteration 240): four real Stage words typed (see the fakematch line below)
+    char pad1c[0x184];
+#endif
+    // fakematch: 2026-12-15 (iteration 240): four more real Stage words typed (include/stage.h: unk130, gridCols, gridRows, cells19c; LoadConfig
+    // does not read them), +5 declarations: the StSign / U40A7B0Target retirement (include/unk_40c9b0.h, unk_40a7b0.h) flipped LoadConfig 0x411600;
+    // k-probes: exact at +5, +8, +10, off at +1..+4, +6, +7, +9.
+    char pad1c[0x130 - 0x1c];
+    float unk130;                      // 0x130
+    char pad134[0x194 - 0x134];
+    int gridCols;                      // 0x194
+    int gridRows;                      // 0x198
+    class StageLoader* cells19c;       // 0x19c: grid cells
     float flareAlphaScale; // 0x1a0
     int fogMode; // 0x1a4
     char fogB, fogG, fogR; unsigned char fogA; // 0x1a8: fog colour bytes (FogColor rounded, 0 at 0x1ab)
@@ -48,9 +65,66 @@ public:
     int effect2[20]; // 0x60c: R0-R4, T0-T9, S0-S4
     float splashColor[4][4]; // 0x65c
     float splashRate[4]; // 0x69c
+#if 0 // 2026-12-15 (iteration 236): the first two words are the Stage's sky and weather effect (include/stage.h: Stage::sky 0x6ac, obj6b0)
     char pad6ac[0x1d1c];
+#endif
+    // fakematch: 2026-12-15 (iteration 236): two real Stage words typed (LoadConfig does not read them): LoadConfig 0x411600 is the
+    // symbol-count tie (the camera-class headers flipped it); exact for 1..3 more declarations before it, these two are +2.
+    class Sky* sky;                    // 0x6ac
+    class WeatherEffect* weather;      // 0x6b0: SnowFall / Rain
+#if 0 // 2026-12-15 (iteration 244): four real Stage words typed (see the fakematch line below)
+    char pad6b4[0x1d14];
+#endif
+    // fakematch: 2026-12-15 (iteration 244): four real Stage members typed (include/stage.h: waterfallLoaded, waterfallTex, river1Loaded,
+    // river1Tex; LoadConfig does not read them), +5 declarations: rallytrophy.h's opaque NetSession became a forward declaration and flipped
+    // LoadConfig 0x411600; k-probes then: exact at +5, +8, off at +1..+4, +6, +7.
+    char pad6b4[0x85c - 0x6b4];
+    int waterfallLoaded;               // 0x85c: waterfall_1/2.tga loaded (StageScene::LoadEffect)
+    class Texture* waterfallTex[2];    // 0x860
+    int river1Loaded;                  // 0x868
+    class Texture* river1Tex[2];       // 0x86c
+#if 0 // 2026-12-15 (iteration 245): four more real Stage members typed (see the fakematch line below)
+    char pad874[0x23c8 - 0x874];
+#endif
+    // fakematch: 2026-12-15 (iteration 245): four more real Stage members typed (include/stage.h: river2Loaded, river2Tex, lakeLoaded,
+    // lakeFrames; LoadConfig does not read them), +4 declarations: ModelObject::FirstMesh (ModelFilePart retired) added one declaration (exact
+    // again with +2), then AiBody / LoadTask / SessionObject left include/unk_481390.h; k-probes then: exact at +2, +4, off at +1, +3, +5, +6.
+    int river2Loaded;                  // 0x874
+    class Texture* river2Tex[2];       // 0x878
+    int lakeLoaded;                    // 0x880
+    class Texture* lakeFrames[0x20];   // 0x884: water_loop frames
+#if 0 // 2026-12-16 (iteration 246): the first word is the Stage's lakeTex (see the fakematch line below)
+    char pad904[0x23c8 - 0x904];
+#endif
+    // fakematch: 2026-12-16 (iteration 246): three more real Stage members typed (include/stage.h: lakeTex 0x904, npfRecs 0x24c8, npfCount 0x24cc;
+    // LoadConfig does not read them), +3 declarations: OverlayImage left include/unk_481390.h and rallytrophy.h's LoadingScreen declares SetBlend
+    // (net -11 here) and flipped LoadConfig 0x411600; k-probes then: exact at +3, off at +1, +2, +4.
+    class Texture* lakeTex;            // 0x904: the first lake frame
+#if 0 // 2026-12-16 (iteration 247): two real Stage words typed (see the fakematch line below)
+    char pad908[0x23c8 - 0x908];
+#endif
+    // fakematch: 2026-12-16 (iteration 247): two more real Stage members typed (include/stage.h: carEnvTex 0x9e4, trackRecording 0x9e8;
+    // LoadConfig does not read them), +3 declarations: StageScene's pad0 became flareAlphaScale / fogMode (include/unk_40c830.h, +1) and
+    // flipped LoadConfig 0x411600; k-probes then: exact at +2, +3, +4, off at +1, +5, +6, +7.
+    char pad908[0x9e4 - 0x908];
+    class Texture* carEnvTex;          // 0x9e4: CarBodyEnv<stage>.tga
+    int trackRecording;                // 0x9e8: Stage::CollectVisible adds a track point each frame while set
+    char pad9ec[0x23c8 - 0x9ec];
     std::string sounds[15]; // 0x23c8: R0-R4, T0-T9 Sound
+#if 0 // 2026-12-15 (iteration 241): the last two words are the Stage's point sounds (see the fakematch line below)
     char pad24b8[0x20];
+#endif
+    // fakematch: 2026-12-15 (iteration 241): two real Stage words typed (include/stage.h: pointCount, sounds24d4; LoadConfig does not
+    // read them), +2 declarations: GameView / StageTable left include/unk_481390.h and flipped LoadConfig 0x411600; k-probes then:
+    // exact at +2, +3, +6, off at +1, +4, +5, +7, +8.
+#if 0 // 2026-12-16 (iteration 246): the last two words before pointCount are the Stage's speech records (see the fakematch line at lakeTex)
+    char pad24b8[0x18];
+#endif
+    char pad24b8[0x10];
+    NpfRec* npfRecs;                   // 0x24c8: speech records of stage<N>.npf
+    int npfCount;                      // 0x24cc
+    int pointCount;                    // 0x24d0
+    SoundSource* sounds24d4;           // 0x24d4: pointCount positional sounds (stage<N>.spf)
     float commentTimes[3]; // 0x24d8
     int cpuSplitMs[10]; // 0x24e4: CPUSplit0-9 for the difficulty level, in ms
     int cpuSplitScaledMs[10]; // 0x250c: same, times the per-level factor

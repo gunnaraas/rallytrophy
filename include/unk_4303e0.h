@@ -4,6 +4,8 @@
  * unwind entry). Other views of the same object: GameView (unk_481390.h) and MenuGame (unk_450ee0.h).
  * Include after unk_481390.h, unk_4843e0.h, rallytrophy.h, unk_450ee0.h, unk_445e80.h, unk_43f9e0.h, unk_439170.h,
  * unk_43c590.h, unk_43a390.h, unk_43d770.h, unk_44ea60.h, unk_44b930.h, unk_441370.h and unk_45e480.h. */
+// 2026-12-15 (iteration 241): GameView (unk_481390.h) is retired: it was this class (its methods are declared below); MenuGame stays a view.
+// 2026-12-16 (iteration 248): MenuGame (unk_450ee0.h) is retired too: `typedef Game MenuGame;` (its methods are declared below).
 #ifndef UNK_4303E0_H
 #define UNK_4303E0_H
 #include "unk_404100.h"
@@ -15,8 +17,13 @@
 #include "unk_42e930.h"
 #include "unk_4266c0.h"
 
+// 2026-12-16 (iteration 246): the screen at Game+0x59e4 is StageScreen (include/unk_420490.h: ctor 0x4205e0, dtor 0x420730, Start 0x421e30 = Run,
+// selected = carSel[0], entries = list, value = pairIndex 0x22c, numCars = count 0x23c); GameScreen59E4 below is retired.
+#include "unk_420490.h"
+
 // Embedded screens whose modules are not reconstructed yet (all MenuScreen subclasses: their ctors call 0x4381c0).
 // Only ctor/dtor are named; the rest is padding of the right size.
+#if 0 // 2026-12-16 (iteration 246): StageScreen (include/unk_420490.h)
 class GameScreen59E4 : public MenuScreen {  // 0x24c bytes at Game+0x59e4 (the StageTable view of unk_481390.h)
 public:
     GameScreen59E4();                  // 0x4205e0
@@ -36,6 +43,7 @@ public:
     int SelectedClass() { return entries[selected].carClass; }
     int SelectedValue() { return value; }
 };
+#endif
 
 // The two heap objects at Game+0x2dcc / +0x2dd0 (SaveGame / ReplayStore views elsewhere). Both have an empty
 // out-of-line ctor (folded to 0x403c90) and dtor (folded to 0x48e660).
@@ -89,6 +97,7 @@ public:
     void CreateTextRenderers();               // 0x430cf0: create the five TextRenderers
     void ReleaseFrontEnd();               // 0x431c50: release the UI/resource state
     void CreateUiResources();               // 0x431f40: create the sprites, hit rectangles and sounds
+    void StopMusic();                  // 0x432b00: close the menu music stream (2026-12-15, iteration 240: was G5_endFrame)
     void DrawCursor(HudPoint p);     // 0x435430: draw the mouse cursor
     void DrawMainLine(float x, float y); // 0x4355a0
     void DrawQuitLine(float x, float y); // 0x435710
@@ -115,6 +124,22 @@ public:
     int RunDemo();                     // 0x434ba0: demo ghost race
     int RunOptionsMenu();              // 0x434dd0
     int RunHighscores();               // 0x434df0
+    void PlayVictoryVideo();           // 0x452530: unk_452530.cpp (2026-12-15, iteration 240: was the free PlayVictoryVideo())
+    // 2026-12-15 (iteration 241): the GameView view of include/unk_481390.h is this class; its methods are Game's:
+    void* GetMenuItems();              // 0x432a00: returns menuItems
+    void StartMusic();                 // 0x432aa0: starts music set 0 (was the free G5_beginFrame / FUN_00432aa0 stand-in)
+    void SwitchMusic(int mode, int value); // 0x432b30
+    void Update();                     // 0x432c00: per-frame update (music fade, effect volumes)
+    int UnlockCarsForRank(int rank, Player* player); // 0x452380: stores the stage result; bit 0/1 = new record
+    int UnlockCarsForRankEach(int rank, Player* player); // 0x452470
+    void ShowCountryVideo(int n);      // 0x4526e0: plays data/video/country<n>.bik with captions
+    // 2026-12-16 (iteration 248): the MenuGame view (include/unk_450ee0.h) is this class; its video methods and sound helper are Game's:
+    HudPoint* GetScale();              // 0x4329e0: sets and returns scale (1, 1)
+    void UpdateVideo();                // 0x432a10: advance the background video
+    void RenderVideo();                // 0x432a40: draw the background video frame (if one is loaded)
+    void DrawVideo(int flag);          // 0x432a60: draw the background image (flag 1: other blend)
+    // Plays menu sound index: 0 soundMove, 1 soundSelect, 2 soundBack, 3 soundLimit (consecutive members, 0x70 apart).
+    void Play(int index) { (&soundMove)[index].Play(); }
 
     int unk0;                          // 0x00
     ServiceMenu service;               // 0x04 (state 0x00)
@@ -132,17 +157,20 @@ public:
     GameScreen2DD4 screen2dd4;         // 0x2dd4 (0x08)
     MenuManager menu;                  // 0x2df4 (0x09)
     TrackSelectMenu trackSelect;       // 0x3aec (0x0a)
-    GameScreen59E4 screen59e4;         // 0x59e4 (0x0b)
+    // 2026-12-16 (iteration 246): was `GameScreen59E4 screen59e4;         // 0x59e4 (0x0b)`
+    StageScreen screen59e4;            // 0x59e4 (0x0b): the car selection screen
     RecordTable records;               // 0x5c30 (0x0c)
     RecordTable* remoteRecords;        // 0x139074: only when DAT_00501471
     int selection;                     // 0x139078: front-end state 0..6
     int screensActive;                 // 0x13907c: 1 while the screens are set up (FUN_00430f60 .. FUN_00431c50)
     RaceSession session;               // 0x139080 (0x0d)
-    TextRenderer* bigText;             // 0x1390b8
-    TextRenderer* text1390bc;          // 0x1390bc
-    TextRenderer* text1390c0;          // 0x1390c0
-    TextRenderer* smallText;           // 0x1390c4
-    TextRenderer* text;                // 0x1390c8
+    // 2026-12-15 (iteration 235): the five fonts were declared TextRenderer* (the same class; include/glyph_font.h).
+    WrappedGlyphFont* bigText;         // 0x1390b8
+    // 2026-12-15 (iteration 241): was `WrappedGlyphFont* text1390bc;      // 0x1390bc` (the views GameView / MenuGame name it rankText).
+    WrappedGlyphFont* rankText;        // 0x1390bc: ranking / name text (mpFont16)
+    WrappedGlyphFont* text1390c0;      // 0x1390c0
+    WrappedGlyphFont* smallText;       // 0x1390c4
+    WrappedGlyphFont* text;            // 0x1390c8
     HudPoint scale;                    // 0x1390cc (0x0e: no ctor code, inline empty dtor)
     Sprite* menuItems;                 // 0x1390d4: data/menu/MenuItems.tga
     Sprite* sprite1390d8;              // 0x1390d8: "MouseCursor"
@@ -157,7 +185,8 @@ public:
     Sprite* indicators;                // 0x1390fc: overlayIndicators.tga
     Sprite* gearFonts;                 // 0x139100: overlayGearFonts.tga
     Sprite* meters;                    // 0x139104: overlayMetersDis.tga
-    OverlayImage* background;          // 0x139108: data/menu/ImageMainMenu.tga
+    // 2026-12-16 (iteration 246): was `OverlayImage* background;` (OverlayImage is LoadingScreen)
+    LoadingScreen* background;         // 0x139108: data/menu/ImageMainMenu.tga
     BinkVideo* video;                  // 0x13910c: data/video/menu<1..11>.bik
     MenuLabel labels[7];               // 0x139110 (0x0f)
     int fadeState;                     // 0x13920c: music fade 0 = none, 1 = out, 2 = in (starts at 2)

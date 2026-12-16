@@ -1,24 +1,48 @@
 // 2026-12-14 (TU split, iteration 172): fourth TU of the former unk_404ba0.cpp (0x403c90..0x404ba0, pair 0x404c40): the replay file code.
 #include "nullstr.h"
+#include "stage.h"               // 2026-12-16 (iteration 247): the real Stage (Save 0x416e70), RaceMode / Player (include/unk_481390.h)
 #include <windows.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stddef.h>
 #include "rallytrophy.h"
+#include "unk_46bb90.h"
 #include "unk_403270.h"
 #include "unk_404100.h"
 #include "unk_4018f0.h"
 #include "unk_416240.h"
+#include "unk_45e480.h"          // 2026-12-16 (iteration 247): the Car (recorder 0x1bed0, snapshot[2] 0x1c874)
 
 template class std::basic_string<char>;
 
 extern void* __cdecl PoolAlloc(unsigned int bytes); // 0x4c1276 (operator new)
 extern int DAT_0050132c, DAT_00501464, DAT_00501458, DAT_00501468, DAT_0050145c;
 #include "loading_replay.h"
+// 2026-12-15 (iteration 244): include/loading_replay.h's NetRace copy, moved here verbatim (the real class is include/unk_481390.h: session is
+// RaceMode::m_localPlayer, FUN_00485f60 RaceMode::AddPlayer, FUN_0048f600 ReplayRace::Load). This TU cannot include unk_481390.h yet: its
+// CarBody (Car), ReplayCar (Player) and Stage views clash with it (probed: C2011 CarBody, Stage).
+// 2026-12-16 (iteration 247): the TU includes unk_481390.h (via stage.h); its NetRace is the one definition. The local copy follows, disabled.
+#if 0
+class NetRace {                               // see include/unk_481390.h
+public:
+    BYTE pad[0x24];
+    BYTE* session;                            // +0x24: progress percent at +0x17ec
+    int unk28, unk2c;                         // replay header +0x24, +0x28
+    void SendByte(BYTE value);                // 0x483040
+    void FUN_00485f60(class ReplayCar* car);
+#if 0   // 2026-12-15 (iteration 227): the replay file is File (rallytrophy.h)
+    void FUN_0048f600(class ReplayFile* f);
+#endif
+    void FUN_0048f600(File* f);
+};
+extern NetRace* DAT_00501450;
+#endif
 
 // Twin of PathText for ReplayHeader::Load alone: the destructor is _Tidy(true) with _Tidy defined inline, so each exit
 // can expand it or call it. A _Tidy that an earlier function of the TU has used loses the `mov state, -1` before the
 // out-of-line call (the target has it), hence a class of its own. See study/FINDINGS.md.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class ReplayPath {
 public:
     ReplayPath(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); }
@@ -90,6 +114,23 @@ void* LoadScreen::Self()
 }
 
 // Opaque types for the replay loader (savegame/replay<n>.dat).
+// 2026-12-15 (iteration 227): ReplayFile is File (rallytrophy.h: ctor 0x4a4e00, dtor 0x4a4d90, Read 0x4a5e00, Close 0x4a5d00); the two
+// helpers are free functions (File gains no member for them: header-count effect).
+static __forceinline void ReadInt(File* f, int& v) { f->Read(&v, 4); }
+// 2026-12-15 (iteration 237): CarSnapshot::buffer is float* (MeshModel::Save's weights); the BYTE* form follows, disabled.
+#if 0
+static __forceinline void ReadArray(File* f, BYTE*& dst, int n)   // allocate n ints and read them
+{
+    dst = (BYTE*)PoolAlloc(n * 4);
+    f->Read(dst, n * 4);
+}
+#endif
+static __forceinline void ReadArray(File* f, float*& dst, int n)  // allocate n floats and read them
+{
+    dst = (float*)PoolAlloc(n * 4);
+    f->Read(dst, n * 4);
+}
+#if 0
 class ReplayFile {                                    // 0x4078 bytes; 0x4a4e00 ctor(path, mode 0x81), 0x4a4d90 dtor
 public:
     ReplayFile(const char* path, int mode);
@@ -97,24 +138,34 @@ public:
     void Read(void* dst, int bytes);                  // 0x4a5e00
     void Close();                                     // 0x4a5d00
     void ReadInt(int& v) { Read(&v, 4); }
+#if 0   // 2026-12-15 (iteration 226): old line (the buffers are CarSnapshot::buffer, BYTE*)
     void ReadArray(int*& dst, int n)                  // allocate n ints and read them
+#endif
+    void ReadArray(BYTE*& dst, int n)                 // allocate n ints and read them
     {
-        dst = (int*)PoolAlloc(n * 4);
+        dst = (BYTE*)PoolAlloc(n * 4);
         Read(dst, n * 4);
     }
     BYTE data[0x4078];
 };
+#endif
 extern bool FileExists(const char* path);             // 0x4a6050
 
 // One car's record in the replay file (0x1d4 bytes).
 struct CarRecord {
+#if 0 // 2026-12-16 (iteration 247): the player's name (Player::SetName 0x490fb0)
     BYTE setup[0x20];                                 // read by ReplayCar::ReadSetup
+#endif
+    char name[0x20];                                  // 0x00: Player::SetName
     int a20, a24, a28;
     float a2c;
     int blk[90];
     int blk2[10];
     int a1c0, a1c4, id, a1cc;
 };
+// 2026-12-16 (iteration 247): ReplayCar is Player (include/unk_481390.h: ctors 0x4909b0 / 0x490b90, ReadSetup = SetName 0x490fb0, Finish = CreateCar 0x491130,
+// Body() = car; blk = splitTimes[1..90], id = bestLapTime 0x1a14, blk2 = results, unk1a6c = startSlot). Old text:
+#if 0
 class ReplayCar {                                     // 0x1a88 bytes
 public:
     ReplayCar(int first, int unk);                    // 0x4909b0 (first car)
@@ -139,27 +190,47 @@ public:
     int unk1a6c;
     BYTE unk1a70[0x1a88 - 0x1a70];
 };
+#endif
+#if 0   // 2026-12-15 (iteration 226): phantom view of CarSnapshot (Reset is CarSnapshot::Clear 0x46bbc0, include/unk_46bb90.h: size[3] / buffer[3]); old lines:
 struct GhostTrack {                                   // car body +0x1c874
     BYTE unk0[0x74];
     int count[3];                                     // +0x74
     int* data[3];                                     // +0x80
     void Reset();                                     // 0x46bbc0
 };
+#endif
+#if 0   // 2026-12-15 (iteration 227): GhostLog::Read is RecList::ReadFrom(File*) 0x401b00 (include/unk_4018f0.h); old line:
 struct GhostLog { void Read(ReplayFile* f); };        // car body +0x1bed0, 0x401b00
+#endif
+// 2026-12-16 (iteration 247): the CarBody view is the Car (include/unk_45e480.h: recorder 0x1bed0 is RecPool, track is snapshot[2] 0x1c874); old text:
+#if 0
 class CarBody {
 public:
     void RestoreSnapshot(int mode);
     BYTE unk0[0x1bed0];
+#if 0   // 2026-12-15 (iteration 227): old lines (GhostLog was a phantom view of RecList)
     GhostLog log;                                     // 0x1bed0 (the recorder)
     BYTE unk1bed1[0x1c874 - 0x1bed1];
+#endif
+    RecList log;                                      // 0x1bed0 (the recorder)
+    BYTE unk1bed1[0x1c874 - 0x1bed0 - sizeof(RecList)];
+#if 0   // 2026-12-15 (iteration 226): old line (GhostTrack was a phantom view of CarSnapshot)
     GhostTrack track;                                 // 0x1c874
-    GhostTrack* Track() { return &track; }
-    GhostLog* Log() { return &log; }
+#endif
+    CarSnapshot track;                                // 0x1c874 (Car::snapshot[2])
+    CarSnapshot* Track() { return &track; }
+    RecList* Log() { return &log; }
 };
 typedef char CarBody_log_check[offsetof(CarBody, log) == 0x1bed0 ? 1 : -1];
 typedef char CarBody_track_check[offsetof(CarBody, track) == 0x1c874 ? 1 : -1];
+#endif
 
-static inline void CloseReplay(ReplayFile* f) { f->Close(); delete f; }
+static inline void CloseReplay(File* f) { f->Close(); delete f; }
+// 2026-12-16 (iteration 247): the replay's accessors of the car (the retired views' Body() / Track() / Log(), inline sites the original spends here)
+// 2026-12-16 (iteration 247 merge): these three inline helpers stand in for the retired views' accessors (ReplayCar/CarBody); ReplayFiles::Load (NONMATCHING) needs their inline call sites (direct member access: 1117/27 -> 1155/708). Re-examine when Load is worked on; if it goes exact, tag them `// fakematch:`.
+static inline Car* PlayerCar(Player* p) { return p->car; }
+static inline CarSnapshot* ReplaySnapshot(Car* car) { return &car->snapshot[2]; }
+static inline RecPool* Recorder(Car* car) { return &car->recorder; }
 
 // NONMATCHING: RALLYTROPHY 0x403ca0
 // 2026-11-16: `double t = rec.r.a2c; car->unk1a20 = (float)t;` gives the original's fld/fstp copy, but the int copies then rotate registers (edx for eax), 22 insns. The mov esi,eax placement (car bound before the Read pushes) is the real blocker; ~65 car-form variants leave it.
@@ -189,6 +260,7 @@ static inline void CloseReplay(ReplayFile* f) { f->Close(); delete f; }
 // 2026-12-13 (iteration 126, rung 3b, ~40 compiles): levers (i)/(j): folded second reads of car/f, car/f as references, race read directly from the global (18-35 insns), rec hoisted before the loop or after race, car/cars declaration order, float d (48), dead scratch locals at the loop top (int/ptr/unsigned/const), (void)d / d reassigned: all stay at 16 insns/27 bytes (or worse); the late `mov esi,eax` and the fld/fstp copy are unchanged. Source unchanged.
 // 2026-12-13 (iteration 128, rung 3b, ~55 compiles): lever (l)/(k): int copies of a20/a24/a28/a1c0/a1c4/id/a1cc (every subset, with and without float d) after ReadSetup: 34-50 insns or worse; dead int temps before the Read (i, cars, f, race, this, j, 0x1d4 size, car-as-int) are eliminated, identical 16 insns; copies before the Read of rec fields: 48; volatile stores as barriers on a20/a24/a28/id/a2c dst (with and without float d): 16 (no change) or 46; volatile z temps: 1125 bytes. Source unchanged; mov esi,eax still hoisted, fld/fstp copy still missing.
 // 2026-12-13 (iteration 141, rung 3b, ~63 compiles): car forms (void* ternary, switch, Read before new, null-check return, first flag) 16-40 insns; with `float d` (48 baseline) one dead initialised scratch local (int/float/double/ptr of i, 0, f, this, race, cars, &rec, rec fields, car, sizeof) at three positions (before new, before Read, before ReadSetup): none below 48, none below 16 without float d. Source unchanged; the hidden scratch register is still unfound.
+// 2026-12-15 (iteration 228, rung 1, ~29 compiles): still 1117/27 (38 with float d). Probe re-measured with float d: the global load/store probe fixes the rest only at the loop top or between race and cars; after f->Read(this, 0x70) 58 insns, after the loop 34, before FileExists / after the File open 62-65, so it is an interference tie at the loop entry, not a temp count. No change (27, or 38 with float d): forceinline CurRace()/CarCount(this) for race/cars (alone and both); ReadRecord/ReadCar helpers (inline and forceinline); a named record struct with an inline ReadFrom(File*); class-level ReplayCar edits: ~ReplayCar() declared (Player's dtor 0x490ee0), ReplayCar(int) with (int)"dummy" (the real Player(int) 0x490b90), inline class operator new/delete; separate j/k block counters. Worse: loop test re-reading otherPlayers + 1 (1119/554), memcpy for the two int blocks (1095/422).
 // SYMBOL: ?Load@ReplayFiles@@QAE_NH@Z
 bool ReplayFiles::Load(int index)
 {
@@ -197,13 +269,13 @@ bool ReplayFiles::Load(int index)
     _itoa(index, num, 10);
     name.AppendCall(num);
     name.AppendCall(".dat");
-    ReplayFile* f;
+    File* f;
     if (!FileExists(name.c_str())) return false;
     {
-        f = new ReplayFile(name.c_str(), 0x81);
+        f = new File(name.c_str(), 0x81);
         int magic2, magic1;
-        f->ReadInt(magic1);
-        f->ReadInt(magic2);
+        ReadInt(f, magic1);
+        ReadInt(f, magic2);
         if (magic1 != 0x198bf3ae || magic2 != 0x20020109) {
             CloseReplay(f);
             return false;
@@ -219,6 +291,8 @@ bool ReplayFiles::Load(int index)
             int t2c = value;
             DAT_00501450->unk28 = rally;
             DAT_00501450->unk2c = t2c;
+            // 2026-12-16 (iteration 247): on the real Player / Car / RaceMode (the ReplayCar, CarBody and NetRace views are retired); old lines:
+#if 0
             NetRace* race = DAT_00501450;
             int cars = otherPlayers + 1;
             for (int i = 0; i < cars; i++) {
@@ -242,25 +316,69 @@ bool ReplayFiles::Load(int index)
                 car->Finish();
                 race->FUN_00485f60(car);
                 CarBody* body = (CarBody*)car->Body();
-                GhostTrack* g = body->Track();
-                g->Reset();
+                CarSnapshot* g = body->Track();
+                g->Clear();
                 f->Read(g, 0x8c);
-                if (g->count[0]) {
-                    f->ReadArray(g->data[0], g->count[0]);
+                if (g->size[0]) {
+                    ReadArray(f, g->buffer[0], g->size[0]);
                 }
-                if (g->count[1]) {
-                    f->ReadArray(g->data[1], g->count[1]);
+                if (g->size[1]) {
+                    ReadArray(f, g->buffer[1], g->size[1]);
                 }
-                if (g->count[2]) {
-                    f->ReadArray(g->data[2], g->count[2]);
+                if (g->size[2]) {
+                    ReadArray(f, g->buffer[2], g->size[2]);
                 }
                 body->RestoreSnapshot(2);
                 int has;
-                f->ReadInt(has);
+                ReadInt(f, has);
                 if (has)
-                    body->Log()->Read(f);
+                    body->Log()->ReadFrom(f);
             }
             race->FUN_0048f600(f);
+#endif
+            RaceMode* race = DAT_00501450;
+            int cars = otherPlayers + 1;
+            for (int i = 0; i < cars; i++) {
+                // Player(int) 0x490b90 ignores its argument; the original passes the string "dummy" (SaveGame passes an ini path, src/unk_44d260.cpp).
+                Player* car = i == 0 ? new Player(1, 0) : new Player((int)"dummy");
+                struct { int hdr; CarRecord r; } rec;
+                int j;
+                f->Read(&rec, 0x1d4);
+                car->SetName(rec.r.name);
+                car->unk20 = rec.r.a20;
+                car->unk1a20 = rec.r.a2c;
+                for (j = 0; j < 90; j++)
+                    car->splitTimes[j + 1] = rec.r.blk[j];
+                car->unk24 = rec.r.a24;
+                car->carModel = rec.r.a28;
+                for (j = 0; j < 10; j++)
+                    car->results[j] = rec.r.blk2[j];
+                car->resultCount = rec.r.a1c0;
+                car->unk1a58 = rec.r.a1c4;
+                car->bestLapTime = rec.r.id;
+                car->startSlot = rec.r.a1cc;
+                car->CreateCar();
+                race->AddPlayer(car);
+                Car* body = PlayerCar(car);
+                CarSnapshot* g = ReplaySnapshot(body);
+                g->Clear();
+                f->Read(g, 0x8c);
+                if (g->size[0]) {
+                    ReadArray(f, g->buffer[0], g->size[0]);
+                }
+                if (g->size[1]) {
+                    ReadArray(f, g->buffer[1], g->size[1]);
+                }
+                if (g->size[2]) {
+                    ReadArray(f, g->buffer[2], g->size[2]);
+                }
+                body->RestoreSnapshot(2);
+                int has;
+                ReadInt(f, has);
+                if (has)
+                    Recorder(body)->ReadFrom(f);
+            }
+            static_cast<ReplayRace*>(race)->Load(f);   // the race mode of a replay is a ReplayRace
 
             CloseReplay(f);
             return true;
@@ -269,6 +387,12 @@ bool ReplayFiles::Load(int index)
 }
 
 #define H6AT(type, base, off) (*(type*)((char*)(base) + (off)))
+
+// 2026-12-15 (iteration 221): the stage of the race mode is the Stage (include/stage.h); this TU cannot include it (unk_481390.h clashes with the
+// local mirrors), so only the declaration of the real method 0x416e70 is repeated; it was S10Stage::Save (S10Stage view retired).
+#if 0 // 2026-12-16 (iteration 247): the TU includes stage.h (the real Stage::Save)
+class Stage { public: void Save(File* f); };   // 0x416e70
+#endif
 
 // Current race mode DAT_00501450 (RaceMode in unk_481390.h): players vector at +8/+0xc, local player +0x24, stage +0x30.
 struct H6Race {
@@ -279,7 +403,10 @@ struct H6Race {
     class H6Player* player;            // 0x24
     int unk28;                         // 0x28
     int unk2c;                         // 0x2c
+#if 0   // 2026-12-15 (iteration 221): the Stage; old line:
     S10Stage* stage;                   // 0x30
+#endif
+    Stage* stage;                      // 0x30
 };
 // The sound/recording part of a car as the replay writer sees it (offsets from CarObject in unk_45e480.h).
 struct H6Snapshot {                    // CarSnapshot (0x8c bytes, Car+0x1c75c)
@@ -289,7 +416,10 @@ struct H6Snapshot {                    // CarSnapshot (0x8c bytes, Car+0x1c75c)
 };
 struct H6Car {
     BYTE unk0[0x1bed0];
+#if 0 // 2026-12-16 (iteration 247): RecList is RecPool (include/unk_401000.h)
     RecList recorder;                  // 0x1bed0
+#endif
+    RecPool recorder;                  // 0x1bed0
     BYTE unk1befc[0x1c75c - 0x1befc];
     H6Snapshot snapshot;               // 0x1c75c
 };
@@ -319,6 +449,8 @@ extern int DAT_0050132c, DAT_00501454, DAT_00501458, DAT_0050145c, DAT_00501464,
 extern char* __cdecl FUN_004c1902(int value, char* buf, int radix); // _itoa
 
 // std::string seen through its layout; each site is pinned to the expansion depth the compiler used there.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct H6Str {
     std::allocator<char> alloc;
     char* ptr;
@@ -540,7 +672,7 @@ void ReplayFiles::WriteState(H6Player* p, File* f)
         f->Write(sub->buffer[2], sub->size[2] * 4);
     int v = car->recorder.count;
     f->Write(&v, 4);
-    car->recorder.WriteTo((RecFile*)f);
+    car->recorder.WriteTo(f);
 }
 
 // FUNCTION: RALLYTROPHY 0x404930

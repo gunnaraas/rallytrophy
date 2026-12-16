@@ -45,6 +45,8 @@
 // };
 // std::string::assign(const char*) expanded by hand (VC6 spends a small inline budget per function): the first four
 // label assigns of Setup call _Eos (0x402960), the last three write the terminator inline.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct H4a_Str {
     BYTE alloc[4];
     char* ptr;
@@ -77,6 +79,8 @@ static float H4a_backY = 684.0f;       // 0x4e15d4
 
 
 // ---- from group draft H4b ----
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class H4b_String {
 public:
     H4b_String(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); }
@@ -187,6 +191,8 @@ extern int DAT_004f7550[];             // per-class row count table
 
 // A std::string through its layout (allocator, pointer, length, reserve): the original keeps _Tidy (0x402700), _Grow
 // (0x402980) and _Xlen (0x4bd00b) out of line and expands assign/append/the destructor inline.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct H4D_Str {
     H4D_Str(const std::allocator<char>& a = std::allocator<char>()) : alloc(a) { Tidy(false); }
     ~H4D_Str()
@@ -323,10 +329,10 @@ void GameScreen1E9C::Setup(MenuGame* game)
     box->unk40[3] = 1.0f;
     box->unk1c = 6;
     box->unk24 = 2;
-    flags = ((Game*)m_game)->flags;
+    flags = m_game->flags;
     for (int i = 0; i < 5; i++) {
-        limitA[i] = ((Game*)m_game)->trackSelect.rally[i].numExpert;
-        limitB[i] = ((Game*)m_game)->trackSelect.rally[i].numArcade;
+        limitA[i] = m_game->trackSelect.rally[i].numExpert;
+        limitB[i] = m_game->trackSelect.rally[i].numArcade;
     }
     BuildRects();
 }
@@ -367,7 +373,7 @@ int GameScreen1E9C::Frame()
     DAT_0056b0ac->vf42(8);
     float s = DAT_0056b0ac->GetWidth() * 0.0009765625f;
     DAT_0056b0bc->ClearKeys();
-    TextRenderer* text = m_game->text;
+    WrappedGlyphFont* text = m_game->smallText;
     int first = 1;
     int wait = 0;
     while (PumpMessages(wait) && !done) {
@@ -508,7 +514,7 @@ int GameScreen1E9C::Frame()
                 col.value = selected ? DAT_00508c0c : DAT_00508c04;
                 float y = items[i].y;
                 float x = items[i].x;
-                text->color = col.value;
+                text->color.value = col.value;
                 text->Print(DAT_0056b0ac, x, y, items[i].text.c_str(), 0, 1.0f, 1.0f);
                 switch (i) {
                 case 0:
@@ -552,7 +558,8 @@ int GameScreen1E9C::Frame()
                     break;
                 }
             }
-            ((Game*)DAT_0056b0c8)->DrawMenuFrameLong(-1, 4, 0, 1, 1, 678.0f);
+            // 2026-12-15 (iteration 241): was `((Game*)DAT_0056b0c8)->DrawMenuFrameLong(-1, 4, 0, 1, 1, 678.0f);` (DAT_0056b0c8 is the Game; the view cast is gone).
+            DAT_0056b0c8->DrawMenuFrameLong(-1, 4, 0, 1, 1, 678.0f);
             DrawCursor(mouse);
             DAT_0056b0ac->EndScene();
             DAT_0056b0ac->Present();
@@ -610,7 +617,7 @@ public:
 // History: analysis/history/unk_42c2b0.md
 void GameScreen1E9C::BuildRects()
 {
-    HudPointOut a;
+    Pair a;
     HudPoint b;
     UIRect* rect;
     float top = H4c_base - 20.0f;
@@ -618,49 +625,49 @@ void GameScreen1E9C::BuildRects()
     a.x = H4c_x;
     a.y = top;
     b.y = H4a_step + top;
-    rect = (UIRect*)new HudRectNew(a, b);
+    rect = (UIRect*)new A_Rect(a, b);
     std::vector<UIRect*>& items = m_items;
     ((H4c_Vec&)items).insert(((H4c_Vec&)items).end(), 1, rect);
     b.x = H4c_w + H4c_x;
     a.x = H4c_x;
     a.y = H4a_step + top;
     b.y = H4a_step + H4a_step + top;
-    rect = (UIRect*)new HudRectNew(a, b);
+    rect = (UIRect*)new A_Rect(a, b);
     ((H4c_Vec&)items).insert(((H4c_Vec&)items).end(), 1, rect);
     b.x = H4c_w + H4c_x;
     a.x = H4c_x;
     a.y = H4a_step + H4a_step + top;
     b.y = H4a_step * 3.0f + top;
-    rect = (UIRect*)new HudRectNew(a, b);
+    rect = (UIRect*)new A_Rect(a, b);
     ((H4c_Vec&)items).insert(((H4c_Vec&)items).end(), 1, rect);
     b.x = H4c_w + H4c_x;
     a.x = H4c_x;
     a.y = H4a_step * 3.0f + top;
     b.y = H4a_step * 4.0f + top;
-    rect = (UIRect*)new HudRectNew(a, b);
+    rect = (UIRect*)new A_Rect(a, b);
     items.push_back(rect);
     b.x = H4c_x + 200.0f;
     a.x = H4c_x;
     a.y = H4a_backY - 10.0f;
     b.y = H4a_backY + H4a_step;
-    rect = (UIRect*)new HudRectNew(a, b);
+    rect = (UIRect*)new A_Rect(a, b);
     items.push_back(rect);
     a.x = 554.0f;
     b.x = 596.0f;
     a.y = 150.0f;
     b.y = 329.0f;
-    rect = (UIRect*)new HudRectNew(a, b);
+    rect = (UIRect*)new A_Rect(a, b);
     items.push_back(rect);
     b.x = (a.x = H4b_valueX - 8.0f) + H4c_btn;
     a.y = H4a_step + top;
     b.y = H4a_step * 4.0f + top;
-    rect = (UIRect*)new HudRectNew(a, b);
+    rect = (UIRect*)new A_Rect(a, b);
     items.push_back(rect);
     b.y = H4a_step + top;
     a.x = 242.0f;
     b.x = 284.0f;
     a.y = top;
-    rect = (UIRect*)new HudRectNew(a, b);
+    rect = (UIRect*)new A_Rect(a, b);
     items.push_back(rect);
 }
 
@@ -675,7 +682,7 @@ void GameScreen1E9C::DrawRanking()
     Color color;
     char timeBuf[0x20];
     char buf[0x20];
-    TextRenderer* text = ((GameView*)m_game)->rankText;
+    WrappedGlyphFont* text = m_game->rankText; // 2026-12-15 (iteration 241): was `((GameView*)m_game)->rankText` (MenuGame names 0x1390bc too)
     pos[0].x = pos[3].x = DAT_004e15e4 * DAT_0056aea8;
     uv[0].x = uv[3].x = 0.0f;
     uv[0].y = uv[1].y = 0.0f;
@@ -687,7 +694,7 @@ void GameScreen1E9C::DrawRanking()
     color.value = 0xffffffff;
     ((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(box);
     ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, color, 1.0f, 1.0f);
-    text->color = color.value;
+    text->color.value = color.value;
     float y = DAT_004e161c * DAT_0056aeac;
     float x = DAT_004e15f0 * DAT_0056aea8;
     text->Printf(DAT_0056b0ac, x, y, GetText(0x95));
@@ -724,18 +731,20 @@ void GameScreen1E9C::DrawRanking()
         n = DAT_004f7550[n] + 1;
     }
     color.value = DAT_00508c04;
-    text->color = color.value;
+    text->color.value = color.value;
     y = DAT_004e1618 * DAT_0056aeac;
+    // 2026-12-15 (iteration 241): the three record reads go through `((Game*)m_game)` (interim view cast: MenuGame (m_game) is a view of the Game; was `(GameView*)`).
+    // 2026-12-16 (iteration 248): MenuGame is Game: the interim view cast is gone (`m_game->records`).
     for (int i = 0; i < 10; i++) {
         RecordEntry* rec;
         if (mode == 0) {
             if (stage <= 3) {
-                rec = ((GameView*)m_game)->records.GetRecord(rally - 1, stage - 1, i, n);
+                rec = m_game->records.GetRecord(rally - 1, stage - 1, i, n);
             } else {
-                rec = ((GameView*)m_game)->records.GetRecordSkip3(rally - 1, stage - 4, i, n);
+                rec = m_game->records.GetRecordSkip3(rally - 1, stage - 4, i, n);
             }
         } else {
-            rec = ((GameView*)m_game)->records.GetRecordSkip3(rally - 1, limitA[rally - 1] + stage - 1, i, n);
+            rec = m_game->records.GetRecordSkip3(rally - 1, limitA[rally - 1] + stage - 1, i, n);
         }
         x = DAT_004e15e8 * DAT_0056aea8;
         itoa(i + 1, buf, 10);

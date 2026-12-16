@@ -7,6 +7,9 @@
 
 extern int DAT_00501308;               // mirror enabled (option)
 
+// 2026-12-15 (iteration 218): MirrorBody is the CarBody (include/unk_41b9e0.h): axisX / axisY / axisZ = local rows 0 / 1 / 2 (0x20 / 0x30 / 0x40), m0 / m1 / m2 = world
+// rows (0x60 / 0x70 / 0x80), unka4 = world.m[17], eyeBlendY / frontZ = boundsA.b.y / .z (0xb0 / 0xb4), centre = boundsA.c (0xb8). Old text:
+#if 0
 // The Car body as the mirror camera reads it (Car+0x24).
 struct MirrorBody {
     BYTE unk0[0x20];
@@ -29,6 +32,7 @@ struct MirrorBody {
     Vec3 centre;                        // 0xb8 (guess: reference position, eye x/y/z source)
 };
 
+#endif
 // The Stage fields copied into the draw context (Car+0x14fc).
 struct MirrorStage {
     BYTE unk0[0x1a4];
@@ -46,7 +50,10 @@ struct MirrorStage {
 // The Car as the mirror code sees it.
 struct MirrorCar {
     BYTE unk0[0x24];
+#if 0 // 2026-12-15 (iteration 218): the CarBody
     MirrorBody* body;                  // 0x24
+#endif
+    class CarBody* body;               // 0x24
     BYTE unk28[0x14fc - 0x28];
     Stage* stage;                      // 0x14fc
     int CanSee(struct MirrorObject* object); // 0x464ea0 (declared as CarRenderView::CanSee elsewhere)
@@ -108,4 +115,9 @@ public:
 };
 #undef MIRROR_SLOT
 
+// 2026-12-15 (iteration 211): MirrorCar stays. CarBody::boxC (0xb8) and box/boxB are IV (plain floats) and rot/world are Mat4/PlainMat4 where
+// MirrorBody reads Vec3 at 0xb8, 0x40 and 0x80 (`Vec3 eye = body->centre`, `-body->axisZ` is the out-of-line Vec3::operator-() 0x4203b0);
+// a CarBody spelling needs those members as Vec3 or a copy. MirrorCar::CanSee (0x464ea0) is a method with no Car data access that Car
+// does not declare (unk_469630.h calls it as CarRenderView::CanSee).
+// 2026-12-15 (iteration 218): MirrorBody is retired (the CarBody, see above). MirrorCar itself stays for CanSee 0x464ea0, which a plain Car does not declare.
 #endif

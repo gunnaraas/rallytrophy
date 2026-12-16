@@ -18,7 +18,9 @@ public:
     virtual void Setup(MenuGame* game);
     virtual void Release();
     virtual void Slot3(int unused);
+#if 0   // 2026-12-15 (iteration 235): 0x4243b0 is WrappedGlyphFont::SetColor (include/glyph_font.h); no caller used this name
     void SetValue120(int v);           // 0x4243b0
+#endif
     int Reset(MenuGame* game, NetRace* net); // 0x424920
     int Frame();                       // 0x424960
     void LoadLayout();                 // 0x425220
@@ -37,7 +39,11 @@ public:
     virtual void Release();            // 0x43cae0
     virtual void Slot3(int unused);    // 0x4414c0 (empty, folded with the other screens' copies)
     void ApplyDetailSettings(int arg);        // 0x43cb50: forwards to 0x42a210 with this + 0x2a8 (ret 4)
+// 2026-12-15 (iteration 232): the phantom declaration of MenuScreen::DeleteItemRects removed; calls resolve to MenuScreen (include/unk_450ee0.h). Removing every MenuScreen-method phantom of the
+// screen headers winmain.cpp includes (-61 symbols) keeps FUN_004a2440 0x4a2440 exact (NOTES iteration 232). Old lines:
+#if 0
     void DeleteItemRects();               // 0x438d00 (MenuScreen method)
+#endif
     int Run(MenuGame* game, NetRace* net_); // 0x43cb70
     int Frame();                       // 0x43cc50
     void BuildRects();                 // 0x43d1b0

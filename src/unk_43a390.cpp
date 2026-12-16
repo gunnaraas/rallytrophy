@@ -66,10 +66,14 @@ extern int DAT_004f8d2c[];             // by m_damage
 extern int DAT_004f8d34[];             // by m_cars
 extern const char* DAT_004f8d44[];     // by m_option4 (filled by the ctor, 0x43a3c0)
 // ": " (": ", 0x4f75c8) and " " (" ", 0x4f2e40) are pooled string literals in the original: written as the literals (iteration 188).
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class C4_LineCall {
 public:
     void Append(const char* text, unsigned int length); // std::string::append(const char*, size_t), target call 0x403ba0
 };
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class C4_LineLayout {
 public:
     bool Grow(unsigned int length, bool trim); // std::string::_Grow, target call 0x402980
@@ -286,7 +290,7 @@ int Screen1378::Frame()
             }
         }
         if (DAT_0057ba43) {
-            if (((Game*)m_game)->ConfirmExit(this)) {
+            if (m_game->ConfirmExit(this)) {
                 quit = 1;
             }
         }
@@ -299,7 +303,8 @@ int Screen1378::Frame()
             switch (m_selected) {
             case 0:
                 if (unk2c == 0) {
-                    ((Game*)DAT_0056b0c8)->menu.Run((MenuGame*)DAT_0056b0c8, net);
+                    // 2026-12-15 (iteration 241): was `((Game*)DAT_0056b0c8)->menu.Run((MenuGame*)DAT_0056b0c8, net);` (DAT_0056b0c8 is the Game; the `(Game*)` cast is gone, the argument stays the MenuGame view).
+                    DAT_0056b0c8->menu.Run((MenuGame*)DAT_0056b0c8, net);
                     DAT_0056b0bc->ClearKeys();
                 }
                 break;
@@ -321,7 +326,7 @@ int Screen1378::Frame()
                 }
                 break;
             case 2:
-                if (((Game*)m_game)->ConfirmExit(this)) {
+                if (m_game->ConfirmExit(this)) {
                     quit = 1;
                 }
                 break;
@@ -369,14 +374,15 @@ int Screen1378::Frame()
         if (DAT_0057ba20) {
             if (m_items[2]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
                 m_game->Play(1);
-                if (((Game*)m_game)->ConfirmExit(this)) {
+                if (m_game->ConfirmExit(this)) {
                     quit = 1;
                 }
             }
             if (m_items[0]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
                 m_game->Play(1);
                 if (unk2c == 0) {
-                    ((Game*)DAT_0056b0c8)->menu.Run((MenuGame*)DAT_0056b0c8, net);
+                    // 2026-12-15 (iteration 241): was `((Game*)DAT_0056b0c8)->menu.Run((MenuGame*)DAT_0056b0c8, net);` (DAT_0056b0c8 is the Game; the `(Game*)` cast is gone, the argument stays the MenuGame view).
+                    DAT_0056b0c8->menu.Run((MenuGame*)DAT_0056b0c8, net);
                 }
             }
             if (m_items[1]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
@@ -446,17 +452,22 @@ void Screen1378::BuildRects()
     ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);
 }
 
+#include "hud_pair.h"
+#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
 struct LL_Point {
     LL_Point() {}
     LL_Point(const LL_Point& other);
     ~LL_Point() {}
     float x, y;
 };
+#endif
+#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
 class LL_Rect {
 public:
     LL_Rect(LL_Point upper, HudPoint lower);
     float fields[5];
 };
+#endif
 struct LL_Vec {
     std::allocator<UIRect*> alloc;
     UIRect** first;
@@ -482,25 +493,25 @@ static float LL_BackMargin = 10.0f;
 // Evidence: docs/analysis/lobby-hit-boxes.md.
 void Screen1378::Layout()
 {
-    LL_Point top, bottom;
+    Pair top, bottom;
     float y = LL_Y - LL_Margin;
     top.x = LL_X;
     top.y = y;
     bottom.x = LL_X + 420.0f;
     bottom.y = LL_Step + y;
-    UIRect* r = (UIRect*)new LL_Rect(top, *(HudPoint*)&bottom);
+    UIRect* r = (UIRect*)new A_Rect(top, *(HudPoint*)&bottom);
     ((LL_Vec*)&m_items)->PushBack(r);
     top.x = LL_X;
     bottom.x = LL_X + 420.0f;
     top.y = LL_Step + y;
     bottom.y = (LL_Step + LL_Step) + y;
-    r = (UIRect*)new LL_Rect(top, *(HudPoint*)&bottom);
+    r = (UIRect*)new A_Rect(top, *(HudPoint*)&bottom);
     ((LL_Vec*)&m_items)->PushBack(r);
     top.x = LL_X;
     bottom.x = LL_X + 200.0f;
     top.y = LL_BackY - LL_BackMargin;
     bottom.y = LL_BackY + 42.0f;
-    r = (UIRect*)new LL_Rect(top, *(HudPoint*)&bottom);
+    r = (UIRect*)new A_Rect(top, *(HudPoint*)&bottom);
     ((LL_Vec*)&m_items)->PushBack(r);
 }
 
@@ -519,12 +530,13 @@ void Screen1378::Layout()
 // 2026-12-13 (iteration 136, rung 3b, ~38 compiles, no change kept): lobby msg as `const char* msg` assigned FUN(0x130)/FUN(0x12f) per arm gives the original's `push imm; jmp shared call` shape and drops the msg hunk (size 4955 -> 4967, gap -48 -> -36) but raises differing bytes 2805 -> 2858 and insdiff 885 -> 933 (frame/alignment drift), so not adopted; per-arm temps in case 1 (host/else Print) unmerge the two tails (4991, gap -12) but push the 1.0 args after FUN unlike the original (original keeps them before FUN yet does not merge the arms: A reads DAT before by, B by before DAT; case 0/2 share their call FUN tail in the original); arm order, case order, by+=0, `(unk2c?..:0)+k`, comma-ternary msg, msg in both arms as int, AppendEos tweaks (Eos(s.len+length) 815 insdiff but 5033 bytes; memcpy for copy 4940/837 but 3130 bytes), uv store reorder (rescheduled): no gain. Left: orig keeps AppendEos text spilled to a home slot with length in esi, total in ebp (ours: text esi, length ebp, total ebx), case 1 arm tails.
 // 2026-12-14 (iteration 151, rung 3b, ~22 compiles, no change kept): C4_AppendEos with `total = s.len + length` hoisted above the Xlen check (or above `if (length > 0)`) gives insdiff 885 -> 706 (size 4913, gap -90, differing 3114; above the guard only: 2798 bytes, insdiff 959), because VC6 then drops the text spill and hoists the lea before the compare, which the original does not; `Grow(total = ...)` in the condition and `length != 0` / `length` guards are byte-identical or worse (jbe vs je); Eos(s.len+length) 5008/787/3088; Grow(total)+Eos(s.len+length) 5018/787/3108; `Color col` moved after the pos stores 2796 differing but insdiff 897; col before vf35 4971/3075; pos declared before uv 4967/3085; loop counter k declared outside and icon pointer arithmetic: byte-identical. Left: original ranks length(esi) > total(ebp) > text(spilled) in the string rows while ours gives text esi, length ebp, total ebx (global ebx/ebp allocation); lobby loop keeps big in ebx in the original, ours spills it; case 1 arms differ in DAT/by load order so VC6 does not merge them in the original.
 // 2026-12-14 (iteration 161, rung 3b, ~32 compiles): C4_AppendEos without the `total` local (`Grow(s.len + length, false)` and `Eos(s.len + length)`, like std::string::append): built 4955 -> 5008 bytes (orig 5003, gap -48 -> +5), insdiff --norm 885 -> 787, differing bytes 2805 -> 3088 (alignment drift). Tried without gain: swapped host arms, folded id forms in case 1 (VC6 canonicalises), per-arm `const char* msg` (4967/933 again), title-print operand commutes (folded), `length != 0`/`>=`/`npos - length` guards, memcpy copy, AppendInline without total (5009/855), colD inline (5021/918). Left: ours holds colD in ebx across the lobby draw loop and spills big (orig big in ebx, colD read per use); case 1 arms merge their FUN tail (orig: host arm shares it with case 2, other arm and case 0 keep own).
+// 2026-12-15 (iteration 245, ~40 compiles): (1) `char buf[32]` (was 16): the original's itoa buffer starts at bottom+0x98 and the 16 bytes above it (0xa8..0xb8) are never addressed, so it is one 32-byte buffer: frame 0xa4 -> 0xb4 (orig 0xb8), EH states 1-3 (white, uv, pos) now at the original's frame offsets (-0x30 / -0x70 / -0x50); bytes unchanged (5008 / 3088). (2) Button loop in the sibling screens' idiom (`int selected = (j == m_selected); Color col; if (selected) ... else ...`, as in the exact menus of unk_43c590 / unk_43f9e0 / unk_4266c0 / unk_43d770 / unk_427600 / unk_4295c0): the sel/col block is now the original instruction for instruction (xor/sete/cmp eax,ebx, state 5 store between): 5008 -> 5015 bytes, insdiff --norm changed lines 787 -> 778, differing 3088 -> 3101. Left: the last 4 frame bytes come from slot sharing: the original's lobby `Color col` has its own slot (bottom+0x50) and hh shares rowTop's (0x30), ours col shares rowTop and hh colD (0x34), because ours keeps colD in ebx through the lobby loop where the original keeps big in ebx (loaded once after Unlock, through the loop and the session rows). Probes: without the trailing big->SetScale big gets a register in the loop (its function-long live range is what loses); with colD inlined ebx takes the pooled 0xffffffff instead, not big. Not kept: two-level append as <xstring> (`C4_AppendN(line, text, length(text))` with `if (0 < length && Grow(total = len + length, false)) { copy; Eos(total); }`): the original's lea/push-total shape but 4955 B / 885 / 2805 (= the 12-13 total form; total takes ebx and big is spilled, where the original spills text with length esi, total ebp, big ebx); per-arm `const char* msg` on this base 5024 / 897; case 1 as one Print with a `?:` of the two GetText calls 5036 / 802 (merges the call); ly before SetColor / scale stores before ly 3120 / 3104; m_game-> for game (identical).
 // original: FUN_0043b1d0 (vtable slot 3, Draw)
 void Screen1378::Slot3(int noPresent)
 {
     MenuGame* game = m_game;
-    TextRenderer* big = game->rankText;
-    TextRenderer* text = game->text;
+    WrappedGlyphFont* big = game->rankText;
+    WrappedGlyphFont* text = game->smallText;
     float sx = DAT_0056aea8;
     big->scaleX = sx;
     float sy = DAT_0056aeac;
@@ -541,12 +553,12 @@ void Screen1378::Slot3(int noPresent)
         game->DrawVideo(0);
         text->scaleX = DAT_0056aea8 * 2.0f;
         text->scaleY = DAT_0056aeac * 2.0f;
-        text->color = DAT_00508bfc;
+        text->color.value = DAT_00508bfc;
         text->Print(DAT_0056b0ac, 54.0f * DAT_0056aea8, 142.0f * DAT_0056aeac, GetText(0x12d), 0, 1.0f, 1.0f);
         text->SetScale(DAT_0056aea8, DAT_0056aeac);
         BuildRects();
         Color white(0xffffffff);
-        text->color = white.value;
+        text->color.value = white.value;
         text->Print(DAT_0056b0ac, colA, rowTop, GetText(0x94), 0, 1.0f, 1.0f);
         text->Print(DAT_0056b0ac, colB, rowTop, GetText(0x61), 0, 1.0f, 1.0f);
         text->Print(DAT_0056b0ac, colC, rowTop, GetText(0x132), 0, 1.0f, 1.0f);
@@ -630,7 +642,7 @@ void Screen1378::Slot3(int noPresent)
         y += rowH;
         line = GetText(0x1a);
         C4_AppendEos(line, ": ");
-        char buf[16];
+        char buf[32];
         itoa(DAT_0056b0b8->m_rallyInfo[1], buf, 10);
         C4_AppendEos(line, buf);
         big->Print(DAT_0056b0ac, colF, y, line.c_str(), 0, 1.0f, 1.0f);
@@ -681,11 +693,17 @@ void Screen1378::Slot3(int noPresent)
         // The three buttons.
         float bx = DAT_0056aea8 * 54.0f; // original: both read before FUN_00435b60, bx kept for all three rows
         float by = DAT_0056aeac * 262.0f;
-        ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, 2, 1, 1, 0, -1.0f);
+        // 2026-12-15 (iteration 241): was `((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, 2, 1, 1, 0, -1.0f);` (DAT_0056b0c8 is the Game; the view cast is gone).
+        DAT_0056b0c8->DrawMenuFrame(1, 2, 1, 1, 0, -1.0f);
         for (int j = 0; j < 3; j++) {
-            Color col(0);
-            col.value = (j == m_selected) ? DAT_00508c0c : DAT_00508c04;
-            text->color = col.value;
+            int selected = (j == m_selected);
+            Color col;
+            if (selected) {
+                col.value = DAT_00508c0c;
+            } else {
+                col.value = DAT_00508c04;
+            }
+            text->color.value = col.value;
             switch (j) {
             case 0:
                 text->Print(DAT_0056b0ac, bx, by, GetText(0x2c), 0, 1.0f, 1.0f);

@@ -15,8 +15,18 @@
 static Vec2 s_mirrorPos(352.0f, 8.0f);
 static Vec2 s_mirrorSize(320.0f, 80.0f);
 static DrawContext s_context;       // 0x509250
-static MirrorView s_view;           // 0x509080
+// 2026-12-15 (iteration 236): was `static MirrorView s_view;           // 0x509080` (MirrorView is the Camera)
+static Camera s_view;               // 0x509080
 static SkidFrustum s_frustum;       // 0x508f68
+
+// 2026-12-15 (iteration 218): the mirror reads the CarBody (MirrorBody was a view): its eye is SceneNode::boundsA.c (0xb8) with the front z / blended
+// height from boundsA.b (0xb4 / 0xb0) and world.m[17] (0xa4), the camera axes local.m rows 0 / 1 / 2 (0x20 / 0x30 / 0x40), the world rows at 0x60 / 0x70 / 0x80.
+// The negated rows are the original's Vec3 (Vec3::operator-() 0x4203b0), which this decomp spells apart from ScenePoint / float rows: AsVec3 names them as one.
+static inline Vec3& AsVec3(float* row) { return *(Vec3*)row; }
+// 2026-12-15 (iteration 224): ScenePoint is a typedef of Vec3: the ScenePoint overload is an identity and is gone (the eyes read boundsA.c directly):
+#if 0
+static inline Vec3& AsVec3(ScenePoint& p) { return p; }
+#endif
 
 void FUN_0048e660_plain();          // the folded empty function 0x48e660
 
@@ -91,37 +101,37 @@ void Car::SetupMirrorCamera(ViewManager* view)
     s_view.fov = 1.5707964f;
     s_view.nearPlane = 1.0f;
     s_view.farPlane = 100.0f;
-    MirrorBody* body = car->body;
-    Vec3 eye = body->centre;
-    eye.z = body->frontZ;
-    eye.y = body->eyeBlendY * 0.85f + body->m0[17] * 0.15f;
-    const float* matrix = body->m0;
+    CarBody* body = car->body;
+    Vec3 eye = body->boundsA.c;
+    eye.z = body->boundsA.b.z;
+    eye.y = body->boundsA.b.y * 0.85f + body->world.m[17] * 0.15f;
+    const float* matrix = body->world.m;
     const float* point = (const float*)&eye;
     MIRROR_TRANSFORM();
-    MirrorBody* b = car->body;
-    s_view.unk20.x = b->axisX[0];
-    s_view.unk20.y = b->axisX[1];
-    s_view.unk20.z = b->axisX[2];
-    s_view.unk30.x = b->axisY[0];
-    s_view.unk30.y = b->axisY[1];
-    s_view.unk30.z = b->axisY[2];
-    s_view.unk40 = -b->axisZ;
-    s_view.m0[0] = b->m0[0];
-    s_view.m0[1] = b->m0[1];
-    s_view.m0[2] = b->m0[2];
-    s_view.m1[0] = b->m1[0];
-    s_view.m1[1] = b->m1[1];
-    s_view.m1[2] = b->m1[2];
-    *(Vec3*)s_view.m2 = -b->m2;
-    s_view.m3[0] = s_view.pos[0];
-    s_view.m3[1] = s_view.pos[1];
-    s_view.m3[2] = s_view.pos[2];
+    CarBody* b = car->body;
+    s_view.local.m[0] = b->local.m[0];
+    s_view.local.m[1] = b->local.m[1];
+    s_view.local.m[2] = b->local.m[2];
+    s_view.local.m[4] = b->local.m[4];
+    s_view.local.m[5] = b->local.m[5];
+    s_view.local.m[6] = b->local.m[6];
+    AsVec3(&s_view.local.m[8]) = -AsVec3(&b->local.m[8]);
+    s_view.world.m[0] = b->world.m[0];
+    s_view.world.m[1] = b->world.m[1];
+    s_view.world.m[2] = b->world.m[2];
+    s_view.world.m[4] = b->world.m[4];
+    s_view.world.m[5] = b->world.m[5];
+    s_view.world.m[6] = b->world.m[6];
+    AsVec3(&s_view.world.m[8]) = -AsVec3(&b->world.m[8]);
+    s_view.world.m[12] = s_view.position.x;
+    s_view.world.m[13] = s_view.position.y;
+    s_view.world.m[14] = s_view.position.z;
     RaceDeviceSlots* device = (RaceDeviceSlots*)DAT_0056b0ac;
-    device->SetMatrix(s_view.m0, 1);
+    device->SetMatrix(s_view.world.m, 1);
     SetProjection((RaceDeviceSlots*)DAT_0056b0ac, s_view.fov, s_view.nearPlane, s_view.farPlane);
     ((SkidFrustum*)&s_frustum)->Init(DAT_0056b0ac);
     device = (RaceDeviceSlots*)DAT_0056b0ac;
-    device->SetMatrix(view->m0, 1);
+    device->SetMatrix(view->world.m, 1);
     SetProjection((RaceDeviceSlots*)DAT_0056b0ac, view->fov, view->nearPlane, view->farPlane);
 }
 
@@ -154,36 +164,36 @@ void Car::DrawMirror(float dt)
     s_view.fov = 1.5707964f;
     s_view.nearPlane = 1.0f;
     s_view.farPlane = 100.0f;
-    Vec3 eye = car->body->centre;
-    eye.z = car->body->frontZ;
-    eye.y = car->body->eyeBlendY * 0.85f + car->body->m0[17] * 0.15f;
-    const float* matrix = car->body->m0;
+    Vec3 eye = car->body->boundsA.c;
+    eye.z = car->body->boundsA.b.z;
+    eye.y = car->body->boundsA.b.y * 0.85f + car->body->world.m[17] * 0.15f;
+    const float* matrix = car->body->world.m;
     const float* point = (const float*)&eye;
-    float* result = s_view.pos;
+    float* result = &s_view.position.x;
     MIRROR_TRANSFORM();
-    MirrorBody* b = car->body;
-    s_view.unk20.x = b->axisX[0];
-    s_view.unk20.y = b->axisX[1];
-    s_view.unk20.z = b->axisX[2];
-    s_view.unk30.x = b->axisY[0];
-    s_view.unk30.y = b->axisY[1];
-    s_view.unk30.z = b->axisY[2];
-    s_view.unk40 = -b->axisZ;
-    s_view.m0[0] = b->m0[0];
-    s_view.m0[1] = b->m0[1];
-    s_view.m0[2] = b->m0[2];
-    s_view.m1[0] = b->m1[0];
-    s_view.m1[1] = b->m1[1];
-    s_view.m1[2] = b->m1[2];
-    *(Vec3*)s_view.m2 = -b->m2;
-    s_view.m3[0] = s_view.pos[0];
-    s_view.m3[1] = s_view.pos[1];
-    s_view.m3[2] = s_view.pos[2];
+    CarBody* b = car->body;
+    s_view.local.m[0] = b->local.m[0];
+    s_view.local.m[1] = b->local.m[1];
+    s_view.local.m[2] = b->local.m[2];
+    s_view.local.m[4] = b->local.m[4];
+    s_view.local.m[5] = b->local.m[5];
+    s_view.local.m[6] = b->local.m[6];
+    AsVec3(&s_view.local.m[8]) = -AsVec3(&b->local.m[8]);
+    s_view.world.m[0] = b->world.m[0];
+    s_view.world.m[1] = b->world.m[1];
+    s_view.world.m[2] = b->world.m[2];
+    s_view.world.m[4] = b->world.m[4];
+    s_view.world.m[5] = b->world.m[5];
+    s_view.world.m[6] = b->world.m[6];
+    AsVec3(&s_view.world.m[8]) = -AsVec3(&b->world.m[8]);
+    s_view.world.m[12] = s_view.position.x;
+    s_view.world.m[13] = s_view.position.y;
+    s_view.world.m[14] = s_view.position.z;
     ((RaceDeviceSlots*)DAT_0056b0ac)->SetRenderState(0xe, 1);
     s_context.ClearViews();
     FUN_0048e660_plain();
     MirrorStage* stage = (MirrorStage*)car->stage;
-    car->stage->CollectVisible((ViewManager*)&s_view, &s_context);
+    car->stage->CollectVisible(&s_view, &s_context);
     MirrorContext* ctx = (MirrorContext*)&s_context;
     ctx->unk188 = stage->unk1c4;
     ctx->unk188 = stage->unk1c4;
@@ -194,7 +204,7 @@ void Car::DrawMirror(float dt)
     ctx->unk178 = stage->unk1ac;
     ctx->unk17c = stage->unk1b0;
     ctx->unk184 = DAT_00501434 ? stage->unk1a4 : 0;
-    DAT_00501450->DrawSetupExcept((int)&s_context, (ViewPoint*)&s_view, (Car*)this);
+    DAT_00501450->DrawSetupExcept((int)&s_context, &s_view, (Car*)this);
     ctx->FUN_004b8310(0);
     int vx, vy, vw, vh;
     float mx = DAT_0056aea8; mx *= s_mirrorPos.x;
@@ -210,19 +220,19 @@ void Car::DrawMirror(float dt)
     device = (RaceDeviceSlots*)DAT_0056b0ac;
     device->SetRenderState(1, 1);
     device = (RaceDeviceSlots*)DAT_0056b0ac;
-    device->SetMatrix(s_view.m0, 1);
+    device->SetMatrix(s_view.world.m, 1);
     SetProjection((RaceDeviceSlots*)DAT_0056b0ac, s_view.fov, s_view.nearPlane, s_view.farPlane);
-    s_context.FUN_004b7c80((RaceDeviceSlots*)DAT_0056b0ac, (ViewManager*)&s_view);
+    s_context.FUN_004b7c80((RaceDeviceSlots*)DAT_0056b0ac, &s_view);
     DAT_00501450->DrawShadowsExcept((int)&s_context, (int)&s_view, (Car*)this);
-    car->stage->RenderSky((RaceDeviceSlots*)DAT_0056b0ac, (ViewManager*)&s_view);
-    s_context.FUN_004b8160((RaceDeviceSlots*)DAT_0056b0ac, (ViewManager*)&s_view);
+    car->stage->RenderSky((RaceDeviceSlots*)DAT_0056b0ac, &s_view);
+    s_context.FUN_004b8160((RaceDeviceSlots*)DAT_0056b0ac, &s_view);
     DAT_00501450->DrawLightsExcept((int)&s_context, (int)&s_view, (Car*)this);
     device = (RaceDeviceSlots*)DAT_0056b0ac;
     device->SetRenderState(1, 1);
-    DAT_00501450->DrawNameTags((ViewPoint*)&s_view);
+    DAT_00501450->DrawNameTags(&s_view);
     device = (RaceDeviceSlots*)DAT_0056b0ac;
     device->Slot32(3);
-    car->stage->UpdateWeather((RaceDeviceSlots*)DAT_0056b0ac, (ViewManager*)&s_view, &s_context, 0.0f);
+    car->stage->UpdateWeather((RaceDeviceSlots*)DAT_0056b0ac, &s_view, &s_context, 0.0f);
     device = (RaceDeviceSlots*)DAT_0056b0ac;
     device->Slot32(3);
     device = (RaceDeviceSlots*)DAT_0056b0ac;

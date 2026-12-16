@@ -29,9 +29,17 @@ struct SunPart {
     BYTE unkc[2];
     unsigned short count;              // 0x0e
 };
+// 2026-12-15 (iteration 224): the parts are a std::vector at 0x30 (begin pointer at 0x34); SunFactor's SunMeshV view of
+// it (src/unk_45dac0.cpp) is gone. Old text:
+#if 0
 struct SunMesh {
     BYTE unk0[0x34];
     SunPart** parts;                   // 0x34
+};
+#endif
+struct SunMesh {
+    BYTE unk0[0x30];
+    std::vector<SunPart*> parts;       // 0x30 (begin pointer at 0x34)
 };
 // The mesh list at model+0x124: the triangle lists (a std::vector of record arrays) sit at +4.
 struct SunMeshList {

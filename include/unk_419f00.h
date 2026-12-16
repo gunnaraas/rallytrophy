@@ -3,6 +3,7 @@
 #define UNK_419F00_H
 #include <math.h>
 #include "scene_object.h"
+#include "model_object.h"
 #include "unk_418570.h"
 
 // Array element types (each has the empty dtor that the vector-deleting calls reference, 0x402c90).
@@ -65,10 +66,16 @@ struct ColModel {
 struct ColNode : TriNode { ColNode(); };
 
 
+// 2026-12-15 (iteration 218): ColOwner (pad[0x124] + ColMeshList meshes at 0x124, At 0x4a6800) is the ModelObject (include/model_object.h): the collision part. Old text:
+#if 0
 struct ColMeshList { void* At(int i); };            // 0x4a6800
 struct ColOwner { char pad[0x124]; ColMeshList meshes; };
+#endif
 // Base of ColHolder: owns the model; its constructor clears the flag, and once it has run the derived
 // constructor is in EH state 0 (unwind calls ~ColPtr 0x41b990).
+// 2026-12-15 (iteration 219, EH findings B): the original's ColHolder ctors and ~ColPtr 0x41b990 unwind state 0 destroys an empty-destructor object at
+// this+4 (not a base at this+0): the 0x30 bytes after `p` (f[11], flag) are one member, ColBox, whose inline constructor clears the flag. The old text:
+#if 0
 struct ColPtrBase { ~ColPtrBase() {} };
 struct ColPtr : ColPtrBase {
     ColModel* p;
@@ -77,8 +84,33 @@ struct ColPtr : ColPtrBase {
     ColPtr() : flag(0) {}
     ~ColPtr();                   // 0x41b990
 };
+#endif
+struct ColBox {
+    int f[11];
+    char flag;
+    ColBox() : flag(0) {}
+    ~ColBox() {}
+};
+// ColPtr is gone as a base: the original's ctors and the destructor 0x41b990 are one class (state 0 = the member at +4), named ColHolder.
+#if 0
+struct ColPtr {
+    ColModel* p;
+    ColBox box;                  // 0x04
+    ~ColPtr();                   // 0x41b990
+};
 struct ColHolder : ColPtr {      // 0x34 bytes
+#endif
+struct ColHolder {      // 0x34 bytes
+    ColModel* p;
+    ColBox box;                  // 0x04
+    ~ColHolder();                // 0x41b990
+#if 0 // 2026-12-15 (iteration 218): ColOwner is ModelObject
     ColHolder(ColOwner* o, int);                          // 0x41b7f0
     ColHolder(ColOwner* o, int a, int b);                 // 0x41b8c0
+#endif
+    ColHolder(ModelObject* o, int);                          // 0x41b7f0
+    ColHolder(ModelObject* o, int a, int b);                 // 0x41b8c0
+    // 2026-12-15 (iteration 239): was BodyAttachRef::Update (include/unk_41b9e0.h); the Stage constructor calls it on its collision holders.
+    void Update();                                           // 0x41b9e0: frees the model's local vertex / centre arrays
 };
 #endif

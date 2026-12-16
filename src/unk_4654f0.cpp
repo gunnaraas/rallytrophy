@@ -250,7 +250,7 @@ void Car::SetState(PlayerSample* packet)
             float* result = (float*)&world;
             TRANSFORM_ADD();
         }
-        if (!V->query.FUN_00419770(t + 0.01f, (float*)&world, V->hitNormal[i], V->hitDepth[i], V->hitPoint[i], &V->wheelSurface[i])) {
+        if (!V->query.Contact(t + 0.01f, &world, V->hitNormal[i], V->hitDepth[i], V->hitPoint[i], &V->wheelSurface[i])) {
             w->active = 0;
         } else {
             int tyre = V->stage->tyre[V->wheelSurface[i]];
@@ -273,7 +273,7 @@ void Car::GetState2(CarState2* packet)
     CarStateView* v = (CarStateView*)this;
     for (int i = 0; i < 4; i++) {
         state->a[i] = ClampScale(v->wheel[i].GetWearA(), 255.0f, 0, 255);
-        state->b[i] = ClampScale(v->wheelDamage[i], 255.0f, 0, 255);
+        state->b[i] = ClampScale(wheelDamage[i], 255.0f, 0, 255);
         state->c[i] = ClampScale(v->wheel[i].GetWearC(), 255.0f, 0, 255);
     }
     state->damage[0] = ClampScale(v->wearEngine[1], 255.0f, 0, 255);
@@ -302,7 +302,7 @@ void Car::SetState2(CarSetup* setup)
     CarStateView* v = (CarStateView*)this;
     for (int i = 0; i < 4; i++) {
         v->wheel[i].SetWearA(ByteToUnit(state->a[i]));
-        v->wheelDamage[i] = ByteToUnit(state->b[i]);
+        wheelDamage[i] = ByteToUnit(state->b[i]);
         v->wheel[i].SetWearC(ByteToUnit(state->c[i]));
     }
     v->wearEngine[1] = ByteToUnit(state->damage[0]);

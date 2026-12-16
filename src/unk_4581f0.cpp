@@ -1,5 +1,8 @@
 // Car collision broadphase members (0x4581f0-0x4586cf, module end pair 0x4586d0/0x4586f0).
 // Map: analysis/range-4563e0.md section 2.
+// 2026-12-15 (iteration 234): the full Stage first (Car::stage calls Stage::CollectNearPoint; the M2_Stage view is retired).
+#include "unk_4843e0.h"   // before rallytrophy.h (stage.h includes it): the full NetSession
+#include "stage.h"
 #include "unk_45e480.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
@@ -14,6 +17,9 @@ extern float DAT_004e13a0;
 // 2026-12-15 (iteration 203): the file-local QuerySphere (Vec3 center; float radius) is QuerySphere (include/unk_472c90.h).
 // The terrain/stage object at Car+0x14fc: collects the surface triangles inside a sphere.
 
+// 2026-12-15 (iteration 233): M2_Query is TriCollector (Car::vec1464, include/unk_418570.h; mode = limit) and the query sphere is SceneSphere
+// (QuerySphere has its members: Vec3 center, float radius). Old text:
+#if 0
 // The query object at Car+0x1464: an index vector followed by the world box and the sphere pointer.
 class M2_Query {
 public:
@@ -28,6 +34,13 @@ public:
 struct M2_Stage {
     void Collect(M2_Query* query, QuerySphere* sphere); // 0x4114c0
 };
+#endif
+// 2026-12-15 (iteration 234): M2_Stage is the Stage (Collect = Stage::CollectNearPoint 0x4114c0). Old text:
+#if 0
+struct M2_Stage {
+    void Collect(TriCollector* query, SceneSphere* sphere); // 0x4114c0
+};
+#endif
 
 // The local box of the body (body+0x234).
 struct M2_Box {
@@ -44,19 +57,30 @@ struct M2_Body {
     BYTE unk50[0x234 - 0x50];
     M2_Box* box;                       // 0x234
     int FUN_0041d7d0(M2_Body* other, int flag);     // 0x41d7d0: body collision
+#if 0 // 2026-12-15 (iteration 229): ApplyCarCollisions calls the real CarBody::FUN_0041fc60 / Integrate (0x41c010)
     void FUN_0041fc60(void* car, M2_Stage* stage);  // 0x41fc60
     void FUN_0041c010();                            // 0x41c010
+#endif
 };
 
+// 2026-12-15 (iteration 211): M2_Car stays. body is a CarBody here, but the box at body+0x234 is `BodyAttach* attach` (opaque) where M2_Box has
+// lo/hi, CarBody has no FUN_0041d7d0 / FUN_0041fc60 declarations, and the query at Car+0x1464 is CarTrace (vec1464) where M2_Query has
+// the min/max box, sphere pointer and mode; hits/applied/stage are blk14e8.unk14f4/applied/stage.
 struct M2_Car {
     BYTE unk0[0x24];
     M2_Body* body;                     // 0x24
     BYTE unk28[0x1464 - 0x28];
+#if 0 // 2026-12-15 (iteration 233): TriCollector
     M2_Query query;                    // 0x1464
+#endif
+    TriCollector query;                // 0x1464
     BYTE unk1498[0x14f4 - 0x1498];
     int hits;                          // 0x14f4
     int applied;                       // 0x14f8
+#if 0 // 2026-12-15 (iteration 234): the Stage
     M2_Stage* stage;                   // 0x14fc
+#endif
+    Stage* stage;                      // 0x14fc
 };
 
 // Transforms *point by the rotation *matrix (rows 0x10 apart), adds *trans and stores the result in *result.
@@ -195,22 +219,22 @@ void Car::CollectNearbyGeometry()
     h.x += mn.x;
     h.y += mn.y;
     h.z += mn.z;
-    QuerySphere sphere;
+    SceneSphere sphere;
     sphere.center.x = h.x;
     sphere.center.y = h.y;
     sphere.center.z = h.z;
     sphere.radius = (float)r;
-    M2_Query* q = &v->query;
-    q->mode = 0x11;
-    q->v.erase(q->v.begin(), q->v.end());
+    TriCollector* q = &v->query;
+    q->limit = 0x11;
+    q->hits.erase(q->hits.begin(), q->hits.end());
     v->query.sphere = &sphere;
-    q->minX = mn.x;
-    q->minY = mn.y;
-    q->minZ = mn.z;
-    q->maxX = mx.x;
-    q->maxY = mx.y;
-    q->maxZ = mx.z;
-    v->stage->Collect(q, &sphere);
+    q->mn[0] = mn.x;
+    q->mn[1] = mn.y;
+    q->mn[2] = mn.z;
+    q->mx[0] = mx.x;
+    q->mx[1] = mx.y;
+    q->mx[2] = mx.z;
+    v->stage->CollectNearPoint(q, (S414Sphere*)&sphere);   // 2026-12-15 (iteration 234): SceneSphere is the query sphere S414Sphere (Contains 0x414370)
 }
 
 // Tests this car against another: when the bodies are close enough and their boxes overlap, both count a hit.
@@ -249,9 +273,9 @@ void Car::ApplyCarCollisions()
     M2_Car* v = (M2_Car*)this;
     if (v->hits > 0) {
         v->applied = 1;
-        M2_Body* body = v->body;
+        CarBody* body = this->body;
         body->FUN_0041fc60(this, v->stage);
-        body->FUN_0041c010();
+        body->Integrate();
         v->hits = 0;
     }
 }

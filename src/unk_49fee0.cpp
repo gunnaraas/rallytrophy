@@ -20,6 +20,8 @@ extern "C" void fun_004a0420();
 // `for (i = 0; i < 8; i++)` with `Vec3* pos = &src->position;` read after the transform (VC6 makes the ebx=8
 // down-counter; the pos local gives the original's fld p / fadd pos operand order, += vs written-out adds no effect).
 
+// 2026-12-15 (iteration 231): RotMatrix retired: 0x4b5760 is RawMatrix::FromAxisAngle (include/unk_46c2c0.h; RawMatrix derives from SceneTransform, so `unkd4 * rot` is Vec3::operator*(const SceneTransform&) without a cast). Old text:
+#if 0
 // A rotation about an axis (0x4b5760); applied to a Vec3 by Vec3::operator* (0x4b5850).
 struct RotMatrix {
     RotMatrix() {}
@@ -27,22 +29,28 @@ struct RotMatrix {
     ~RotMatrix() {}
     float m[16];
 };
+#endif
+// 2026-12-15 (iteration 230): MulPod / MulThis retired: 0x4b5850 is the real Vec3::operator*(const SceneTransform&); FUN_004a0420 writes
+// `dir = (const Vec3&)unkd4 * (const SceneTransform&)rot;` (exact, EH map identical). Old text:
+#if 0
 // Result of the out-of-line 0x4b5850 Vec3 * RotMatrix (plain struct: no unwind state) and its thiscall view.
 struct MulPod { float x, y, z; };
 struct MulThis { MulPod* Mul(MulPod* out, const RotMatrix* m) const; };
+#endif
 
 
 // FUNCTION: RALLYTROPHY 0x49fee0
 // Flattened velocity is a copy-constructed Vec3 with y cleared afterwards (`Vec3 v(*(Vec3*)&body->vx); v.y = 0;`),
 // tested via v.Length(). Keep `Car* car` / `AiBody* body` as two named locals and `unk110 = 0` before the copy.
+// 2026-12-15 (iteration 243): `body` is the real CarBody (Car::body, no cast) and the copy reads body->vel (Vec3 at 0x1cc); still exact.
 // History: analysis/history/unk_49fee0.md
 void AIDriver::CheckObstacles()
 {
     unkb0 = unk110;
     Car* car = player->car;
-    AiBody* body = (AiBody*)car->body;
+    CarBody* body = car->body;
     unk110 = 0;
-    Vec3 v(*(Vec3*)&body->vx);
+    Vec3 v(body->vel);
     v.y = 0;
     if (v.Length() > DAT_004e134c) {
         ScanObstacles();
@@ -60,8 +68,14 @@ static inline Vec3 Flat(const Vec3& v)
 }
 
 // Plain result of the out-of-line 0x414330 subtraction (no destructor, so no unwind state) and a thiscall view of it.
+// 2026-12-15 (iteration 230): SubPod / SubThis retired: 0x414330 is the real Vec3::operator-. FUN_004a0420 writes
+// `Vec3 rs = (const Vec3&)obstacles[i].unk0 - car->body->position;` (a named loop-local Vec3, no call while it is alive: exact, ehcheck
+// identical), so the plain result struct was never needed there; ScanObstacles already used the Vec3 operators. Old text:
+#if 0
+// SubPod rs; // loop-local: shares its frame slot with the `up` axes below (old FUN_004a0420 line, 2026-12-15 iteration 230)
 struct SubPod { float x, y, z; };
 struct SubThis { SubPod* Sub(SubPod* out, const SubThis* o) const; }; // 0x414330, returns out
+#endif
 
 // A Vec3 with a field-wise assignment (the original's Vec3 assignment: VC6 drops a dead component copy).
 struct AVec3 : Vec3 {
@@ -84,7 +98,7 @@ static inline void Normalize(Vec3& v)
 }
 
 // ScenePoint view of a Vec3 (the decomp keeps two vector classes the original probably had as one).
-static inline const ScenePoint& SP(const Vec3& v) { return (const ScenePoint&)v; }
+static inline const ScenePoint& SP(const Vec3& v) { return v; }
 
 // NONMATCHING: RALLYTROPHY 0x49ffa0
 // 2026-12-09 (iteration 106, rung 3, ~20 compiles): zero-fold lever does not apply here: the original already keeps diff.y * forward.y
@@ -122,58 +136,73 @@ static inline const ScenePoint& SP(const Vec3& v) { return (const ScenePoint&)v;
 // 2026-12-14 (iteration 150, rung 3b, ~30 compiles): ownFwd/otherFwd copied field by field (x, y, z; the Vec3 copy constructor schedules differently): 1142 -> 1146 B, insdiff --norm 90 -> 72, raw 507 -> 520 (shifted offsets; ownFwd alone: 1142 B, norm 86, raw 471). Tried, no gain: double ownSpeed/otherSpeed/along (worse), ownVel field-wise, ownVel/ownFwd swapped, unk554 after ownVel, otherFwd after the ownSpeed block (182), Vec3Slot struct copies for unk0 (1157 B), unk40 (86), unk4c (90, 1135 B). Left: lea [ebp+0x1cc] CSE, call-arg scratch regs, fld st(0)+fcomp vs fcom, ob base +4 vs +8.
 // 2026-12-14 (iteration 158, rung 3b, ~35 compiles): ownFwd copied x, z, y (the original's order): raw 524 -> 520 differing bytes, 1146 B, norm 72 (otherFwd permutations: no change; ownFwd/unk0 other orders: no gain, unk0 with y copied last drops the dead copy: 1133 B). Not kept (scratch/v_a.cpp): two `((Vec3&)rel).Length()` calls instead of `distance` give the original's fcom (norm 69) but 1144 B, raw 527; dead unk0.y copy via py/ref/int/idx forms again merges the exits (1136 B, norm 82); own-> instead of ownBody-> in r3/v4/speed worse. Left: lea [ebp+0x1cc] CSE, call-arg scratch regs, dead unk0.y copy, ob base +4 vs +8.
 // 2026-12-14 (iteration 163, rung 3b, ~21 compiles): no gain, 1146 B / raw 520 / norm 72 unchanged. Tried: otherFwd copy z,y order (521), ownFwd copied at loop top (1160 B), speed blocks swapped (1124 B), otherFwd declared at otherSpeed (raw 503 but norm 182, 1142 B), unk40 store permutations (210: 1143 B raw 515 norm 81; others no change), own-> in r3 only (norm 61 but 1159 B raw 950; adding own-> to v4/diff worse), ownBody vx via SP(Vec3*)/ownCar->body respellings (no change), dropping the dead ownVel local (1113 B). Left: lea CSE of own vx, call-arg scratch regs, fcom, dead unk0.y copy, ob base +4 vs +8.
+// 2026-12-15 (iteration 242, ~30 compiles): the bodies are the real CarBody (Car::body) instead of the AiBody view: position,
+// vel (Vec3 at 0x1cc) and the forward row local.m[8..10]; bytes unchanged (520), only BuildObstacleCorners still takes the AiBody
+// view (header: its parameter should become CarBody*, boxMin/boxMax = the 0xa0/0xac bounds, matrix = local). `obstacleCount = 0`
+// before the ownCar/own loads: the original's store order of the first hunk (520 -> 511, 1146 B). Tried: `ob->unk0 = position`
+// (same as field-wise); `obstacles[i].unk0 = ...` / `ob->unk0 = ...; obstacles[i].unk0.y = 0;` / field-wise + obstacles[i] y=0:
+// the original's ob base +8 and the kept dead y copy, but the two valid = 0 exits merge (1138-1139 B) in every exit form tried
+// (obstacles[i]/ob mixes per exit, all-obstacles[i] 1140 B, success-only obstacles[i], `if (!(own > other) && unk164 != 1)
+// {...; continue;}`, outer early continue); obstacleCount = 0 after ownVel (525); vel.SquaredLength() or a `const Vec3&` for the
+// speed test (1127 B, 926). Left: call-arg scratch regs of the operator calls, lea [ebp+0x1cc] CSE, fld st(0)+fcomp vs fcom,
+// dead unk0.y copy + ob base +4 vs +8 (the u3 form above, if the exits can be kept apart).
+// 2026-12-15 (iteration 243, ~12 compiles): BuildObstacleCorners takes the CarBody (no `(AiBody*)ocb` cast; bytes unchanged, 511).
+// The u3 form (`ob->unk0 = ocb->position; obstacles[i].unk0.y = 0;`) again: 1139 B / 505, exits merged; with it, no change from
+// the six unk4c store orders (the scheduler restores one order), the y = 0 store after `side = 0`, nor from one combined
+// `along && distance && (own > other || unk164 == 1)` condition (1138 B / 507, one exit). The merged exit is a register tie: the
+// original's two exits load ob into ecx (exit 1, after the `cmp [edi+0x164],ecx` with ecx = 1) and eax (exit 2), so they differ.
 void AIDriver::ScanObstacles()
 {
     ScenePoint rel;
     ScenePoint r3;
     ScenePoint v4;
-    Car* ownCar = player->car;
-    AiBody* own = (AiBody*)ownCar->body;
     obstacleCount = 0;
-    Vec3 ownVel(*(Vec3*)&own->vx);
+    Car* ownCar = player->car;
+    CarBody* own = ownCar->body;
+    Vec3 ownVel(own->vel);
     ownVel.y = 0;
     Vec3 ownFwd;
-    ownFwd.x = own->Forward().x;
-    ownFwd.z = own->Forward().z;
-    ownFwd.y = own->Forward().y;
+    ownFwd.x = own->local.m[8];
+    ownFwd.z = own->local.m[10];
+    ownFwd.y = own->local.m[9];
     unkbc = 0;
     for (unsigned i = 0; i < listeners.size(); i++) {
         Vec3 dir(*(Vec3*)&forward);
         Normalize(dir);
         Car* oc = listeners[i]->car;
-        AiBody* ownBody = (AiBody*)ownCar->body;
-        rel = SP(((AiBody*)oc->body)->position) - SP(ownBody->position);
+        CarBody* ownBody = ownCar->body;
+        rel = oc->body->position - ownBody->position;
         rel.y = 0;
-        ScenePoint diff = SP(((AiBody*)oc->body)->position) - SP(ownBody->position);
+        ScenePoint diff = oc->body->position - ownBody->position;
         diff.y = 0;
-        r3 = (SP(((AiBody*)oc->body)->position) + *(ScenePoint*)&((AiBody*)oc->body)->vx) - (SP(ownBody->position) + *(ScenePoint*)&ownBody->vx);
+        r3 = (oc->body->position + oc->body->vel) - (ownBody->position + ownBody->vel);
         r3.y = 0;
-        AiBody* ocb = (AiBody*)oc->body;
-        v4 = (SP(ocb->position) + *(ScenePoint*)&ocb->vx) - SP(ownBody->position);
+        CarBody* ocb = oc->body;
+        v4 = (ocb->position + ocb->vel) - ownBody->position;
         v4.y = 0;
         float along = diff.z * forward.z;
         along = diff.y * forward.y + along;
         along = diff.x * forward.x + along;
         Vec3 otherFwd;
-        otherFwd.x = ocb->Forward().x;
-        otherFwd.y = ocb->Forward().y;
-        otherFwd.z = ocb->Forward().z;
+        otherFwd.x = ocb->local.m[8];
+        otherFwd.y = ocb->local.m[9];
+        otherFwd.z = ocb->local.m[10];
         float ownSpeed = 0;
-        if (ownBody->vx * ownBody->vx + ownBody->vy * ownBody->vy + ownBody->vz * ownBody->vz > 0.0f) {
-            ownSpeed = ownFwd.y * ownBody->vy;
-            ownSpeed = ownFwd.z * ownBody->vz + ownSpeed;
-            ownSpeed = ownFwd.x * ownBody->vx + ownSpeed;
+        if (ownBody->vel.x * ownBody->vel.x + ownBody->vel.y * ownBody->vel.y + ownBody->vel.z * ownBody->vel.z > 0.0f) {
+            ownSpeed = ownFwd.y * ownBody->vel.y;
+            ownSpeed = ownFwd.z * ownBody->vel.z + ownSpeed;
+            ownSpeed = ownFwd.x * ownBody->vel.x + ownSpeed;
         }
         unk568 = ownSpeed;
         float otherSpeed = 0;
-        if (ocb->vx * ocb->vx + ocb->vy * ocb->vy + ocb->vz * ocb->vz > 0.0f) {
-            otherSpeed = otherFwd.y * ocb->vy;
-            otherSpeed = otherFwd.z * ocb->vz + otherSpeed;
-            otherSpeed = otherFwd.x * ocb->vx + otherSpeed;
+        if (ocb->vel.x * ocb->vel.x + ocb->vel.y * ocb->vel.y + ocb->vel.z * ocb->vel.z > 0.0f) {
+            otherSpeed = otherFwd.y * ocb->vel.y;
+            otherSpeed = otherFwd.z * ocb->vel.z + otherSpeed;
+            otherSpeed = otherFwd.x * ocb->vel.x + otherSpeed;
         }
         Obstacle* ob = &obstacles[i];
         float distance;
-        if (along > 0.0f && ((distance = ((Vec3&)rel).Length()) < 30.0f || (distance < 40.0f && unk164 == 1))) {
+        if (along > 0.0f && ((distance = rel.Length()) < 30.0f || (distance < 40.0f && unk164 == 1))) {
             if (ownSpeed > otherSpeed || unk164 == 1) {
                 unkbc = 1;
                 ob->valid = 1;
@@ -185,12 +214,12 @@ void AIDriver::ScanObstacles()
                 ob->rightDone = 0;
                 ob->side = 0;
                 BuildObstacleCorners(ob, ocb);
-                ob->unk4c.x = ocb->Forward().x;
-                ob->unk4c.z = ocb->Forward().z;
-                ob->unk4c.y = ocb->Forward().y;
-                ob->unk40.x = ocb->vx;
-                ob->unk40.y = ocb->vy;
-                ob->unk40.z = ocb->vz;
+                ob->unk4c.x = ocb->local.m[8];
+                ob->unk4c.z = ocb->local.m[10];
+                ob->unk4c.y = ocb->local.m[9];
+                ob->unk40.x = ocb->vel.x;
+                ob->unk40.y = ocb->vel.y;
+                ob->unk40.z = ocb->vel.z;
                 obstacleCount++;
             } else {
                 ob->valid = 0;
@@ -222,8 +251,8 @@ void AIDriver::FUN_004a0420()
     float best = 0.0f;
     float leftSum = 0.0f;
     float rightSum = 0.0f;
-    RotMatrix rot;
-    MulPod tmp;
+    RawMatrix rot;
+    // 2026-12-15 (iteration 230): `MulPod tmp;` retired with MulPod.
     int found = 0;
     unsigned int i = 0;
     Vec3 dir;
@@ -239,7 +268,7 @@ void AIDriver::FUN_004a0420()
     vel.z = car->body->vel.z;
     float len = (float)sqrt(vel.z * vel.z + vel.x * vel.x);
     ScaleVec(vel, 1.0f / len); // y is 0 but scaled with the rest: VC6 keeps the y terms of the dot products
-    Vec3 axis(*(Vec3*)&unkd4);
+    Vec3 axis(unkd4);
     float q = axis.x * axis.x;
     q = axis.z * axis.z + q;
     q = axis.y * axis.y + q;
@@ -247,7 +276,7 @@ void AIDriver::FUN_004a0420()
     ScaleVec(axis, 1.0f / len2);
     for (i = 0; i < listeners.size(); i++) {
         if (obstacles[i].valid) {
-            Vec3 t(*(Vec3*)&unkd4);
+            Vec3 t(unkd4);
             t.y = 0.0f;
             float r = FUN_004a0e60(&obstacles[i], &t);
             if (r != -1.0f) {
@@ -268,8 +297,7 @@ void AIDriver::FUN_004a0420()
     for (i = 0; i < listeners.size(); i++) {
         if (obstacles[i].valid && obstacles[i].side != 1) {
             Vec3 p;
-            SubPod rs; // loop-local: shares its frame slot with the `up` axes below
-            ((const SubThis*)&obstacles[i].unk0)->Sub(&rs, (const SubThis*)&((CarBodyV*)car->body)->position);
+            Vec3 rs = obstacles[i].unk0 - car->body->position;
             p.z = -unkd4.x;
             p.x = unkd4.z;
             rs.y = 0.0f;
@@ -291,7 +319,7 @@ void AIDriver::FUN_004a0420()
         float f;
         again = 0;
         int idx = scanIndex;
-        leftSum += FUN_004a1050(&obstacles[idx], (Vec3*)&dir, 1);
+        leftSum += FUN_004a1050(&obstacles[idx], &dir, 1);
         obstacles[scanIndex].leftDone = 1;
         if (leftSum == 0.0f) {
             dir.x = 0.0f;
@@ -300,10 +328,9 @@ void AIDriver::FUN_004a0420()
         } else {
             {
                 Vec3 up(0.0f, 1.0f, 0.0f);
-                rot.Set(&up, -leftSum);
+                rot.FromAxisAngle(up, -leftSum);
             }
-            MulPod* r = ((const MulThis*)&unkd4)->Mul(&tmp, &rot);
-            dir.x = r->x; dir.y = r->y; dir.z = r->z;
+            dir = unkd4 * rot; // 0x4b5850
             dir.y = 0.0f;
         }
         best2 = 1000.0f;
@@ -312,7 +339,7 @@ void AIDriver::FUN_004a0420()
             Obstacle* o = &obstacles[i];
             f = -1.0f;
             if (o->valid && !o->leftDone && (o->side == 2 || o->side == 1)) {
-                f = FUN_004a0e60(o, (Vec3*)&dir);
+                f = FUN_004a0e60(o, &dir);
                 calls++;
             }
             if (f >= 0.0f) {
@@ -360,7 +387,7 @@ void AIDriver::FUN_004a0420()
     do {
         float f;
         again = 0;
-        rightSum += FUN_004a1050(&obstacles[scanIndex], (Vec3*)&dir, 0);
+        rightSum += FUN_004a1050(&obstacles[scanIndex], &dir, 0);
         obstacles[scanIndex].rightDone = 1;
         if (rightSum == 0.0f) {
             dir.x = 0.0f;
@@ -369,10 +396,9 @@ void AIDriver::FUN_004a0420()
         } else {
             {
                 Vec3 up(0.0f, 1.0f, 0.0f);
-                rot.Set(&up, rightSum);
+                rot.FromAxisAngle(up, rightSum);
             }
-            MulPod* r = ((const MulThis*)&unkd4)->Mul(&tmp, &rot);
-            dir.x = r->x; dir.y = r->y; dir.z = r->z;
+            dir = unkd4 * rot; // 0x4b5850
             dir.y = 0.0f;
         }
         best2 = 1000.0f;
@@ -381,7 +407,7 @@ void AIDriver::FUN_004a0420()
             Obstacle* o = &obstacles[i];
             f = -1.0f;
             if (o->valid && !o->rightDone && (o->side == 3 || o->side == 1)) {
-                f = FUN_004a0e60(o, (Vec3*)&dir);
+                f = FUN_004a0e60(o, &dir);
                 calls++;
             }
             if (f >= 0.0f) {
@@ -430,13 +456,13 @@ void AIDriver::FUN_004a0420()
     if (right < dotA1 + dotV1) {
         unk110 = dotA2;
         unk558 = 2;
-        if (dotA2 < 0.0f && (!listeners[scanIndex]->local || ((Vec3*)&car->body->vel)->Length() < 5.0f)) {
+        if (dotA2 < 0.0f && (!listeners[scanIndex]->local || car->body->vel.Length() < 5.0f)) {
             unk110 = 0.0f;
         }
     } else {
         unk110 = -dotA1;
         unk558 = 1;
-        if (unk110 > 0.0f && (!listeners[scanIndex]->local || ((Vec3*)&car->body->vel)->Length() < 5.0f)) {
+        if (unk110 > 0.0f && (!listeners[scanIndex]->local || car->body->vel.Length() < 5.0f)) {
             unk110 = 0.0f;
         }
     }
@@ -457,7 +483,7 @@ void AIDriver::FUN_004a0420()
             unk110 = -0.1f;
         }
     }
-    if (((Vec3*)&car->body->vel)->Length() < 1.0f) {
+    if (car->body->vel.Length() < 1.0f) {
         unk110 = 0.0f;
     }
 }
@@ -475,6 +501,7 @@ static inline void NormalizeXZ(Vec3* v)
 // The second parameter is unused (a Vec3* the caller passes). lat is normalised on all three components
 // (`lat.x *= inv; lat.y *= inv; lat.z *= inv;`), including the zeroed y: VC6 only folds lat.y * inv to 0 later, so the
 // y terms of the dot products below stay (NOTES.md iteration 105, zero-fold). A plain full-vector scale, no steering.
+// 2026-12-15 (iteration 243): `own` is the real CarBody (vel.z / vel.x, position): still exact.
 // History: analysis/history/unk_49fee0.md
 float AIDriver::FUN_004a0e60(Obstacle* ob, Vec3* unused)
 {
@@ -482,12 +509,12 @@ float AIDriver::FUN_004a0e60(Obstacle* ob, Vec3* unused)
     float hi = -100.0f;
     float lo = 100.0f;
     Car* car = player->car;
-    AiBody* own;
+    CarBody* own;
     Vec3 lat;
-    own = (AiBody*)car->body;
-    lat.x = own->vz;
+    own = car->body;
+    lat.x = own->vel.z;
     lat.y = 0;
-    lat.z = -own->vx;
+    lat.z = -own->vel.x;
     float len = (float)sqrt(lat.z * lat.z + lat.x * lat.x);
     float inv = 1.0f / len;
     lat.x *= inv;
@@ -509,7 +536,7 @@ float AIDriver::FUN_004a0e60(Obstacle* ob, Vec3* unused)
     if ((hi > 1.2f && lo > 1.2f) || (hi < -1.2f && lo < -1.2f)) {
         return -1.0f;
     }
-    Vec3 d = *(Vec3*)&ob->unk0 - own->position;
+    Vec3 d = ob->unk0 - own->position;
     d.y = 0;
     return (float)sqrt(d.x * d.x + d.z * d.z);
 }
@@ -562,38 +589,39 @@ float AIDriver::FUN_004a0e60(Obstacle* ob, Vec3* unused)
 // `int idx;` is UNINITIALISED here: VC6 gives it the `side` argument's slot, so no volatile read is needed.
 // Matrix chains read through named per-branch locals; the position is re-read after the asm via a second `Car*
 // posCar`.
+// 2026-12-15 (iteration 243): the bodies are the real CarBody (boundsA.a / .b = the 0xa0 / 0xac box, local.m, position): still exact.
 // History: analysis/history/unk_49fee0.md
 float AIDriver::FUN_004a1050(Obstacle* ob, Vec3* dir, int side)
 {
     Vec3Slot box[4];
     Car* car = player->car;
-    AiBody* own = (AiBody*)car->body;
+    CarBody* own = car->body;
     Vec3 c;
     if (side) {
-        c.x = own->boxMax[0];
-        c.z = own->boxMax[2];
-        c.y = own->boxMin[1];
+        c.x = own->boundsA.b.x;
+        c.z = own->boundsA.b.z;
+        c.y = own->boundsA.a.y;
         Car* xformCar = player->car;
-        AiBody* body = (AiBody*)xformCar->body;
-        const float* matrix = body->matrix;
+        CarBody* body = xformCar->body;
+        const float* matrix = body->local.m;
         Vec3* point = &c;
         TRANSFORM_IN_PLACE();
         Car* posCar = player->car;
-        Vec3* pos = &((AiBody*)posCar->body)->position;
+        Vec3* pos = &posCar->body->position;
         c.x = c.x + pos->x;
         c.y = c.y + pos->y;
         c.z = c.z + pos->z;
     } else {
-        c.x = own->boxMin[0];
-        c.z = own->boxMax[2];
-        c.y = own->boxMin[1];
+        c.x = own->boundsA.a.x;
+        c.z = own->boundsA.b.z;
+        c.y = own->boundsA.a.y;
         Car* xformCar = player->car;
-        AiBody* body = (AiBody*)xformCar->body;
-        const float* matrix = body->matrix;
+        CarBody* body = xformCar->body;
+        const float* matrix = body->local.m;
         Vec3* point = &c;
         TRANSFORM_IN_PLACE();
         Car* posCar = player->car;
-        Vec3* pos = &((AiBody*)posCar->body)->position;
+        Vec3* pos = &posCar->body->position;
         c.x = c.x + pos->x;
         c.y = c.y + pos->y;
         c.z = c.z + pos->z;
@@ -605,7 +633,7 @@ float AIDriver::FUN_004a1050(Obstacle* ob, Vec3* dir, int side)
     perp.y = 0;
     perp.z = -forward.x;
     for (int i = 0; i < 8; i++) {
-        Vec3 t = *(Vec3*)&ob->corners[i] - ((AiBody*)car->body)->position;
+        Vec3 t = *(Vec3*)&ob->corners[i] - car->body->position;
         float d = t.z * perp.z + t.x * perp.x;
         if (side) {
             if (d < best) {
@@ -647,23 +675,24 @@ inline void XformInPlace(Vec3Slot* point, const float* matrix)
 }
 
 // FUNCTION: RALLYTROPHY 0x4a1390
+// 2026-12-15 (iteration 243): takes the real CarBody (boundsA.a = min, boundsA.b = max, local.m, position; was the AiBody view): still exact.
 // History: analysis/history/unk_49fee0.md
-void AIDriver::BuildObstacleCorners(Obstacle* ob, AiBody* src)
+void AIDriver::BuildObstacleCorners(Obstacle* ob, CarBody* src)
 {
     // The eight corners of the body's local bounding box, min/max picked per axis.
     int n = 0;
     for (int ix = 0; ix < 2; ix++)
         for (int iy = 0; iy < 2; iy++)
             for (int iz = 0; iz < 2; iz++) {
-                if (!ix) ob->corners[n].x = src->boxMin[0]; else ob->corners[n].x = src->boxMax[0];
-                if (!iy) ob->corners[n].y = src->boxMin[1]; else ob->corners[n].y = src->boxMax[1];
-                if (!iz) ob->corners[n].z = src->boxMin[2]; else ob->corners[n].z = src->boxMax[2];
+                if (!ix) ob->corners[n].x = src->boundsA.a.x; else ob->corners[n].x = src->boundsA.b.x;
+                if (!iy) ob->corners[n].y = src->boundsA.a.y; else ob->corners[n].y = src->boundsA.b.y;
+                if (!iz) ob->corners[n].z = src->boundsA.a.z; else ob->corners[n].z = src->boundsA.b.z;
                 n++;
             }
     // Into world space: rotate by the body matrix (translation = row 3), then add the position.
     for (int i = 0; i < 8; i++) {
         Vec3Slot* p = &ob->corners[i];
-        XformInPlace(p, src->matrix);
+        XformInPlace(p, src->local.m);
         Vec3* pos = &src->position;
         p->x += pos->x;
         p->y += pos->y;

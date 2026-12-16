@@ -23,6 +23,8 @@ extern void (__stdcall *DAT_0059b2f8)(SYSTEMTIME*); // GetLocalTime
 // The path string as the original builds it: constructor calls the out-of-line _Tidy (0x402700), the destructor is
 // std::string::_Tidy(true) expanded inline (the first site in a function may call it instead), and assign/append
 // sites are pinned: out of line (0x404ba0/0x403ba0) or expanded around _Grow (0x402980) and _Eos (0x402960).
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class FB1_Path {
 public:
     FB1_Path(const std::allocator<char>& a = std::allocator<char>()) : alloc(a) { Tidy(false); }
@@ -80,6 +82,8 @@ extern int DAT_005013ec[];             // player ids of the loaded slot
 
 // The VC6 std::string layout with the original's inline-expansion choices: _Tidy, assign(const char*, n) (0x404ba0)
 // and append (0x403ba0) are separate functions.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class FB2_Path {
 public:
     FB2_Path(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); }
@@ -109,6 +113,8 @@ public:
 static inline int Bal(int a) { return a + 1; }  // discarded calls: inline-budget ballast (see LoadSlot)
 
 // Twin of FB2_Path used only by SaveGame::LoadSlot.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class FB2_LoadPath {
 public:
     FB2_LoadPath(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); }
@@ -271,7 +277,7 @@ void SaveGame::SaveSlot(int slot)
             rec.unk70 = p->unk1a64;
             file->Write(&rec, 0x74);
             if (p->local) {
-                CarSnapshot* stats = &((CarSnapView*)p->car)->snapshot[2];
+                CarSnapshot* stats = &p->car->snapshot[2];
                 file->Write(stats, 0x8c);
                 if (stats->size[0]) {
                     file->Write(stats->buffer[0], stats->size[0] * 4);
@@ -409,19 +415,19 @@ fail:
             p->CreateCar();
             race->AddPlayer(p);
             Car* car = p->car;
-            CarSnapshot* s = &((CarSnapView*)car)->snapshot[2];
+            CarSnapshot* s = &car->snapshot[2];
             s->Clear();
             file->Read(s, 0x8c);
             if (s->size[0]) {
-                s->buffer[0] = (BYTE*)operator new(s->size[0] * 4);
+                s->buffer[0] = (float*)operator new(s->size[0] * 4); // 2026-12-15 (iteration 237): float buffer (was `(BYTE*)`)
                 file->Read(s->buffer[0], s->size[0] * 4);
             }
             if (s->size[1]) {
-                s->buffer[1] = (BYTE*)operator new(s->size[1] * 4);
+                s->buffer[1] = (float*)operator new(s->size[1] * 4); // 2026-12-15 (iteration 237): float buffer (was `(BYTE*)`)
                 file->Read(s->buffer[1], s->size[1] * 4);
             }
             if (s->size[2]) {
-                s->buffer[2] = (BYTE*)operator new(s->size[2] * 4);
+                s->buffer[2] = (float*)operator new(s->size[2] * 4); // 2026-12-15 (iteration 237): float buffer (was `(BYTE*)`)
                 file->Read(s->buffer[2], s->size[2] * 4);
             }
             car->RestoreSnapshot(2);
@@ -456,12 +462,24 @@ fail:
     return 1;
 }
 
+// 2026-12-15 (iteration 241): DAT_0056b0c8 is the Game (was the GameView view): the Game class and its remaining prerequisite headers, included
+// after SaveGame::LoadSlot 0x44d6a0 (whose register tie follows the symbol count before it; the first Game member read is below).
+#include "unk_445e80.h"
+#include "unk_43f9e0.h"
+#include "unk_439170.h"
+#include "unk_43c590.h"
+#include "unk_43a390.h"
+#include "unk_43d770.h"
+#include "unk_44b930.h"
+#include "unk_441370.h"
+#include "unk_4303e0.h"
+
 // FUNCTION: RALLYTROPHY 0x44deb0
 // The target deletes the file (dtor 0x4a4d90 + operator delete, no Close call) on bad headers; it Closes only on success.
 // Scope decides the stack layout: the size/read/close/delete/decrypt steps and the cipher share one block, and the
 // stats temp `tmp` is declared in the else block, so the stage==1 loop temp reuses the cipher's slot (NOTES.md, iteration 67).
 // History: analysis/history/unk_44d260.md
-int SlotStore::LoadRelay()
+int SaveGame::LoadRelay()
 {
     DAT_00501472 = 0;
     if (!File::Exists("savegame/relay.sav")) {
@@ -501,7 +519,8 @@ int SlotStore::LoadRelay()
     DAT_0050132c = save->body.level;
     int rally = save->body.rally;
     int stage = save->body.stage;
-    if (((StageTable*)DAT_0056b0c8->stageTable)->FUN_00443620(rally) < stage) {
+    // 2026-12-15 (iteration 241): was `if (((StageTable*)DAT_0056b0c8->stageTable)->FUN_00443620(rally) < stage) {` (GameView view).
+    if (DAT_0056b0c8->trackSelect.GetStageCount(rally) < stage) {
         delete[] buffer;
         return false;
     }
@@ -529,23 +548,23 @@ int SlotStore::LoadRelay()
     } else {
         FB3_Stats tmp;
         Car* car = player->car;
-        CarSnapshot* s = &((CarSnapView*)car)->snapshot[2];
+        CarSnapshot* s = &car->snapshot[2];
         s->Clear();
         CarSnapshot* saved = (CarSnapshot*)in;
         *s = *saved;
         in = (BYTE*)(saved + 1);
         if (s->size[0]) {
-            s->buffer[0] = new BYTE[s->size[0] * 4];
+            s->buffer[0] = new float[s->size[0]]; // 2026-12-15 (iteration 237): was `new BYTE[s->size[0] * 4]`
             memcpy(s->buffer[0], in, s->size[0] * 4);
             in += s->size[0] * 4;
         }
         if (s->size[1]) {
-            s->buffer[1] = new BYTE[s->size[1] * 4];
+            s->buffer[1] = new float[s->size[1]]; // 2026-12-15 (iteration 237): was `new BYTE[s->size[1] * 4]`
             memcpy(s->buffer[1], in, s->size[1] * 4);
             in += s->size[1] * 4;
         }
         if (s->size[2]) {
-            s->buffer[2] = new BYTE[s->size[2] * 4];
+            s->buffer[2] = new float[s->size[2]]; // 2026-12-15 (iteration 237): was `new BYTE[s->size[2] * 4]`
             memcpy(s->buffer[2], in, s->size[2] * 4);
             in += s->size[2] * 4;
         }
@@ -582,13 +601,13 @@ int SlotStore::LoadRelay()
 // ONE function-scope `FB3_Stats tmp` filled by an element loop through a `Player* p` local, written with memcpy.
 // The three size blocks read `snap->size[k]` uniformly (no n0 local); `out` is taken after the header memcpy.
 // History: analysis/history/unk_44d260.md
-void SlotStore::SaveRelay(char level, char advance)
+void SaveGame::SaveRelay(int level, bool advance)
 {
     FB3_Stats tmp;
     int magic0 = 0x63777472;
     int magic1 = 0x20020109;
     RaceMode* race = DAT_00501450;
-    CarSnapView* car = (CarSnapView*)race->m_localPlayer->car;
+    Car* car = race->m_localPlayer->car;
     int slot = 1;
     if (advance) {
         slot = 2;
@@ -645,7 +664,7 @@ void SlotStore::SaveRelay(char level, char advance)
 inline float FB3_PassFloat(float v) { return v; }
 
 // FUNCTION: RALLYTROPHY 0x44e650
-void SlotStore::SaveStats()
+void SaveGame::SaveStats()
 {
     RaceMode* race = DAT_00501450;
     int stage = race->unk28;
@@ -663,7 +682,7 @@ void SlotStore::SaveStats()
 
 // original: FUN_0044e6a0 (never reads this)
 // FUNCTION: RALLYTROPHY 0x44e6a0
-void SlotStore::GetSlotInfo(int index, SlotRecord* record)
+void SaveGame::GetSlotInfo(int index, SlotRecord* record)
 {
     FB1_Path path;
     if (DAT_00501458) {

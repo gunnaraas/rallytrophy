@@ -13,7 +13,10 @@ struct PV { float x, y, z; PV operator-(const PV& o) const; };
 #pragma comment(linker, "/alternatename:??GPV@@QBE?AU0@ABU0@@Z=?Sub@S414Vec3@@QBEXPAMPBM@Z")          // POD twin of Vec3: the original's n1/n2/diff carry no EH state
 static inline void SubV(const void* a, const void* b, void* out) { *(PV*)out = *(const PV*)a - *(const PV*)b; }
 __forceinline static void SetV(Vec3& d, const Vec3& s) { d.x = s.x; d.y = s.y; d.z = s.z; }
+// 2026-12-15 (iteration 223): ScenePoint is a typedef of Vec3, so the ScenePoint overload below is the Vec3 one above.
+#if 0
 __forceinline static void SetV(Vec3& d, const ScenePoint& s) { d.x = s.x; d.y = s.y; d.z = s.z; }
+#endif
 
 extern int DAT_0050132c;               // difficulty class
 extern float DAT_004e1348;
@@ -44,7 +47,7 @@ extern "C" void fun_004b3dd0();
 #pragma comment(linker, "/alternatename:_fun_004b3dd0=?FUN_004b3dd0@@YAXPBVVec3@@00PAV1@@Z")
 extern "C" void fun_00419f00();
 extern "C" void __ftol();
-#pragma comment(linker, "/alternatename:_fun_00419f00=??HScenePoint@@QBE?AU0@ABU0@@Z")
+#pragma comment(linker, "/alternatename:_fun_00419f00=??HVec3@@QBE?AV0@ABV0@@Z")
 // FUNCTION: RALLYTROPHY 0x49b8e0
 AIDriver::AIDriver(Player* owner)
 {
@@ -199,9 +202,9 @@ static __forceinline void Normalize(Vec3Slot& v)
 void AIDriver::UpdateForward()
 {
     Car* c = player->car;
-    forward.x = c->body->rot.m[8];
+    forward.x = c->body->local.m[8];
     forward.y = 0;
-    forward.z = c->body->rot.m[10];
+    forward.z = c->body->local.m[10];
     Normalize(forward);
 }
 
@@ -282,7 +285,7 @@ struct AiSpline : Vec3Slot {
 // 2026-12-14 (iteration 156, rung 3b, ~34 compiles): AiSpline::SetD (t^2 held as a double across the y and z stores, as in 0x49e3d0) in the six arm sites, `double pz = P.z` for lp, `double qy, qz` for the Q norm, `double dA`, d1s/d2s summed z, y, x (n.y is 0 there, so the value is unchanged; the original loads the y term second): size 3838 -> 3872 (orig 3877), differing bytes 3151 -> 3174, insdiff --norm lines (match.py then insdiff, +/- count) 236 -> 214. No gain: NLEND unrounded divisor (268), tail Vec3Slot alias for unk140 (size 3857/3835, insdiff 212/230), Q built inside the if (330), one-expression qs (233), unrounded sqrt for iq (239), double dB (229), double t (590), unk78 operand swap (same), chained unk18 = d1 (same). Left: la/lb fxch+fdiv (needs a one-use double temp), zero held on the FPU stack from C.y, unk140 via ebx, ebp zero register, P/Q slot sharing.
 // 2026-12-14 merge review: kept SetD (t^2 used by two stores, as `double width` in 0x49e3d0), double dA (two compares) and the z,y,x d1s/d2s order (the original loads the y term second). Dropped the one-use `double pz` / `double qy, qz` widening copies (steering: 3872 bytes / 3174 / 214 lines, saved as leads/aidriver_49c130_doublecopies_3872.cpp). Kept state: 3838 -> 3850 of 3877, 3151 -> 2728 differing, insdiff 236 -> 217.
 // 2026-12-14 (iteration 159) re-review: SetD reverted. In 0x49e3d0 the original's spline stores are exactly the plain Set sequence (SetD there makes every site worse), so the original had one Set; a double twin used only here is a context steer, not the source. Without SetD: 3838 bytes, 3153 differing, insdiff 221 (double dA and the z,y,x sums kept).
-#define POS ((Vec3*)&((CarBodyV*)car->body)->position)
+#define POS (&car->body->position)
 // original sums |nearest|^2 as (x*x + z*z) + y*y
 #define NLEN(v) ((float)sqrt(((v).x * (v).x + (v).z * (v).z) + (v).y * (v).y))
 float AIDriver::UpdatePathTarget()
@@ -533,11 +536,21 @@ struct DriverVelocity {
 };
 
 
+// 2026-12-15 (iteration 218): CarBodyV (position at 0x14) and CarBodyVelocity (velocity at 0x1cc) were views of the CarBody (SceneNode::position, CarBody::vel).
+// The AI code works in Vec3, the original's one vector class that this decomp also spells ScenePoint (same operators 0x419f00 / 0x414330 / 0x40b0c0, same
+// layout): AsVec3 is the single place that names the two as one. Old text:
+#if 0
 // The same body seen with its velocity as a Vec3.
 struct CarBodyVelocity {
     BYTE unk0[0x1cc];
     Vec3 velocity;                     // 0x1cc
 };
+
+#endif
+// 2026-12-15 (iteration 224): ScenePoint is a typedef of Vec3, so AsVec3 is an identity and is gone (its users name the members directly):
+#if 0
+static inline Vec3& AsVec3(ScenePoint& p) { return p; }
+#endif
 
 // FUNCTION: RALLYTROPHY 0x49d060
 // Keep an `int idx` local for the segment index and `double dz` for z*z (keeps z on the FPU stack). Chooses the
@@ -550,13 +563,13 @@ void AIDriver::FUN_0049d060()
     AiSegment* seg = path->At(idx);
     Car* car = player->car;
     Vec3 vel;
-    CarBodyVelocity* b = (CarBodyVelocity*)car->body;
-    vel.x = b->velocity.x;
-    vel.y = b->velocity.y;
-    vel.z = b->velocity.z;
+    CarBody* b = car->body;
+    vel.x = b->vel.x;
+    vel.y = b->vel.y;
+    vel.z = b->vel.z;
     vel.y = 0;
     // the difference goes through the POD twin of Vec3 (it carries no EH state)
-    PV diff = (const PV&)(((CarBodyV*)car->body)->position + (const Vec3&)unkd4) - (const PV&)(((CarBodyV*)car->body)->position + vel);
+    PV diff = (const PV&)(car->body->position + unkd4) - (const PV&)(car->body->position + vel);
     double dz = diff.z;
     diff.y = 0;
     float sq = dz * dz;
@@ -565,7 +578,7 @@ void AIDriver::FUN_0049d060()
     if (unka0 < limit) {
         unka0 = limit;
     }
-    if (seg->unk8 && ((CarBodyVelocity*)car->body)->velocity.Length() > 5.0f) {
+    if (seg->unk8 && car->body->vel.Length() > 5.0f) {
         throttle = 1.2f / ((unka0 - limit) * tuning[4] + 1.0f) * unk128;
         int ia = (int)unka0;
         if ((float)ia < tuning[2]) {
@@ -682,7 +695,7 @@ void AIDriver::FindNearestSegment(int full)
     float best = 10000.0f;
     int bestIndex = -1;
     AiPath* path = player->GetAiPath();
-    Vec3 pos = ((CarBodyV*)car->body)->position;
+    Vec3 pos = car->body->position;
     if (!full) {
         for (int i = 0; i < 5; i++) {
             unsigned index = player->segmentIndex + i;
@@ -726,20 +739,20 @@ float AIDriver::FUN_0049d720(Vec3* point, AiSegment* seg)
     ScenePoint dir;
     ScenePoint nearest;
     dir = *(ScenePoint*)&seg->control[0] - *(ScenePoint*)seg->a;
-    FUN_004b3dd0(point, (Vec3*)seg->a, (Vec3*)&dir, (Vec3*)&nearest);
+    FUN_004b3dd0(point, (Vec3*)seg->a, &dir, &nearest);
     dir = *(ScenePoint*)point - nearest;
-    float best = ((Vec3*)&dir)->Length();
+    float best = dir.Length();
     dir = *(ScenePoint*)&seg->control[1] - *(ScenePoint*)&seg->control[0];
     FUN_004b3dd0(point, (Vec3*)&seg->control[0], (Vec3*)&dir, (Vec3*)&nearest);
     dir = *(ScenePoint*)point - nearest;
-    if (((Vec3*)&dir)->Length() < best) {
-        best = ((Vec3*)&dir)->Length();
+    if (dir.Length() < best) {
+        best = dir.Length();
     }
     dir = *(ScenePoint*)seg->b - *(ScenePoint*)&seg->control[1];
     FUN_004b3dd0(point, (Vec3*)&seg->control[1], (Vec3*)&dir, (Vec3*)&nearest);
     dir = *(ScenePoint*)point - nearest;
-    if (((Vec3*)&dir)->Length() < best) {
-        best = ((Vec3*)&dir)->Length();
+    if (dir.Length() < best) {
+        best = dir.Length();
     }
     return best;
 }
@@ -751,7 +764,10 @@ float AIDriver::ProportionalSteer(float unused)
 }
 
 __forceinline static void CopyXZ(Vec3& d, const Vec3& s) { d.x = s.x; d.z = s.z; }
+// 2026-12-15 (iteration 223): ScenePoint is a typedef of Vec3, so the ScenePoint overload below is the Vec3 one above.
+#if 0
 __forceinline static void CopyXZ(ScenePoint& d, const ScenePoint& s) { d.x = s.x; d.z = s.z; }
+#endif
 
 extern float DAT_004e1348, DAT_004e27c0;
 // NONMATCHING: RALLYTROPHY 0x49d970
@@ -797,10 +813,10 @@ float AIDriver::FUN_0049d970()
     vel.z = body->vel.z;
     vel.y = 0;
     Vec3 fwd;
-    fwd.x = body->rot.m[8];
-    fwd.z = body->rot.m[10];
-    fwd.y = body->rot.m[9];
-    Vec3 vel2 = *(Vec3*)&body->vel;
+    fwd.x = body->local.m[8];
+    fwd.z = body->local.m[10];
+    fwd.y = body->local.m[9];
+    Vec3 vel2 = body->vel;
     float look = 5.0f;
     if (vel2.Length() > DAT_004e134c) {
         look = (vel2.y * fwd.y + vel2.z * fwd.z + vel2.x * fwd.x) * DAT_00500d00 + DAT_004e1348;
@@ -960,8 +976,8 @@ float AIDriver::FUN_0049d970()
     sideways.y = 0;
     sideways.x = unk48.x;
     sideways.z = unk48.z;
-    sideways.x -= ((CarBodyV*)car->body)->position.x;
-    sideways.z -= ((CarBodyV*)car->body)->position.z;
+    sideways.x -= car->body->position.x;
+    sideways.z -= car->body->position.z;
     float sx = sideways.x; sideways.x = sideways.z; sideways.z = -sx;
     float inv2 = 1.0f / (float)sqrt(sideways.z * sideways.z + sideways.x * sideways.x);
     sideways.x = inv2 * sideways.x;
@@ -969,9 +985,9 @@ float AIDriver::FUN_0049d970()
     sideways.z = inv2 * sideways.z;
     float u34 = sideways.y * forward.y; u34 = sideways.z * forward.z + u34; u34 = sideways.x * forward.x + u34;
     steerOffset = u34;
-    SetV(*(Vec3*)&unkc8, *(ScenePoint*)&unk3c - *(ScenePoint*)&((CarBodyV*)player->car->body)->position);
+    SetV(*(Vec3*)&unkc8, *(ScenePoint*)&unk3c - player->car->body->position);
     unkc8.y = 0;
-    SetV(*(Vec3*)&unkd4, *(ScenePoint*)&unk140 - *(ScenePoint*)&((CarBodyV*)player->car->body)->position);
+    SetV(unkd4, *(ScenePoint*)&unk140 - player->car->body->position);
     unkd4.y = 0;
     return 0.0f;
 }
@@ -1035,7 +1051,7 @@ float AIDriver::FUN_0049e3d0()
         p.y = p.y * k; // p.y is 0: VC6 folds the product after propagation, so it stores 0 but no longer knows p.y
         p.z = p.z * k;
     }
-    p = car->body->pos + p * DAT_00500d00;
+    p = car->body->position + p * DAT_00500d00;
     p.y = 0;
 
     // Advance while the next segment is closer than the current one.
@@ -1043,8 +1059,8 @@ float AIDriver::FUN_0049e3d0()
     float dCur;
     float dNext;
     do {
-        dCur = FUN_0049d720((Vec3*)&p, cur);
-        dNext = FUN_0049d720((Vec3*)&p, next);
+        dCur = FUN_0049d720(&p, cur);
+        dNext = FUN_0049d720(&p, next);
         if (dCur > dNext) {
             prev = cur;
             cur = next;
@@ -1062,7 +1078,7 @@ float AIDriver::FUN_0049e3d0()
     v0.z = u0->z - cur->a->z;
     v0.y = 0.0f;
     float len0 = v0.LengthXZ();
-    FUN_004b3dd0((Vec3*)&p, (Vec3*)cur->a, (Vec3*)&v0, (Vec3*)&n);
+    FUN_004b3dd0(&p, (Vec3*)cur->a, &v0, &n);
     SubV(&n, &p, &v0);
     v0.y = 0.0f;
     AiVec3 v1;
@@ -1202,7 +1218,7 @@ float AIDriver::FUN_0049e3d0()
 
     // Steering offset: the target's side of the car's heading.
     n = *(ScenePoint*)&unk48;
-    n -= car->body->pos;
+    n -= car->body->position;
     n.y = 0;
     float px = n.x;
     n.x = n.z;
@@ -1214,10 +1230,10 @@ float AIDriver::FUN_0049e3d0()
     n.z = n.z * kN;
     steerOffset = n.y * forward.y + n.z * forward.z + n.x * forward.x;
 
-    SetV(*(Vec3*)&unkc8, *(Vec3*)&unk3c - ((CarBodyV*)player->car->body)->position);
+    SetV(*(Vec3*)&unkc8, *(Vec3*)&unk3c - player->car->body->position);
     ((Vec3*)&unkc8)->y = 0;
-    SetV(*(Vec3*)&unkd4, *(Vec3*)&unk140 - ((CarBodyV*)player->car->body)->position);
-    ((Vec3*)&unkd4)->y = 0;
+    SetV(unkd4, *(Vec3*)&unk140 - player->car->body->position);
+    unkd4.y = 0;
     return DAT_004e134c;
 }
 #undef u0
@@ -1262,7 +1278,7 @@ int AIDriver::FUN_0049f1f0(Player* other)
     Player* me = player;
     Car* theirs = other->car;
     Car* mine = me->car;
-    ((S414Vec3*)&((CarBodyV*)theirs->body)->position)->Sub(&offset.x, (float*)&((CarBodyV*)mine->body)->position);
+    ((S414Vec3*)&theirs->body->position)->Sub(&offset.x, (float*)&mine->body->position);
     offset.y = 0;
     double dz2 = (double)offset.z * offset.z;
     float distance = (float)sqrt(dz2 + offset.x * offset.x);
@@ -1361,7 +1377,7 @@ void AIDriver::UpdateStuckState(float dt)
                 if (surface < 5) {
                     inRange++;
                 }
-                int grip = ((CarSub*)car->blk14e8.stage)->surface[surface];
+                int grip = ((CarSub*)car->stageRef.stage)->surface[surface];
                 if (grip) {
                     surfaced++;
                     if (grip > 1) {

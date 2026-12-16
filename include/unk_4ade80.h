@@ -29,23 +29,8 @@ struct CacheMesh {
     int unk10, unk14, unk18;
     unsigned flags;              // 0x1c
 };
-// Typed view of CarModelCache's opaque storage; same 0x3c-byte layout.
-class ModelCacheState {
-public:
-    int grouped;
-    RenderDevice* device;
-    List<void*> entries;
-    std::vector<void*> vertices;
-    std::vector<void*> indices;
-    ~ModelCacheState();
-    void Clear();
-    void Preload(std::vector<ModelObject*> objects);
-    void Release(ModelObject* object);
-    void Add(void* mesh);
-    void Reload(RenderDevice* renderer);
-    void BuildVertices(unsigned count, unsigned char flags, std::vector<void*>* meshes);
-    void BuildIndices(unsigned count, std::vector<void*>* meshes);
-};
+// 2026-12-15 (iteration 239): ModelCacheState moved to include/model_cache.h (with its comment line).
+#include "model_cache.h"
 class CacheInsertList : public List<void*> {
 public:
     void InsertAfter(Node* previous, void* mesh); // 0x4aed60

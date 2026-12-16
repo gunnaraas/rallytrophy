@@ -96,29 +96,31 @@ CarSnapshot* Car::SaveSnapshot(int slot)
     s->flagA = c->flagA != 0;
     s->flagB = c->flagB != 0;
     for (i = 0; i < 3; i++) {
-        if (c->light[i].sprite)
-            s->lightsA[i] = c->light[i].state;
-        if (c->light[i + 3].sprite)
-            s->lightsB[i] = c->light[i + 3].state;
+        if (lightFrontLeft[i].light)
+            s->lightsA[i] = lightFrontLeft[i].broken;
+        if (lightFrontRight[i].light)
+            s->lightsB[i] = lightFrontRight[i].broken;
     }
     for (i = 0; i < 2; i++) {
-        if (c->light2[i].sprite)
-            s->lights2A[i] = c->light2[i].state;
-        if (c->light2[i + 2].sprite)
-            s->lights2B[i] = c->light2[i + 2].state;
+        if (lightBrake[i].light)
+            s->lights2A[i] = lightBrake[i].broken;
+        if (lightReverse[i].light)
+            s->lights2B[i] = lightReverse[i].broken;
     }
-    SnapMesh* mesh = c->body->meshes.At(0);
+    // 2026-12-15 (iteration 237): the mesh is the MeshNode of MeshList::At (MeshModel::Save); the view lines were
+    // `SnapMesh* mesh = c->body->meshes.At(0);` and `mesh->Save((void**)&s->buffer[k], &s->size[k]);`
+    MeshNode* mesh = c->body->meshes.At(0);
     if (mesh)
-        mesh->Save((void**)&s->buffer[0], &s->size[0]);
+        mesh->Save(&s->buffer[0], &s->size[0]);
     if (c->partA) {
         mesh = c->partA->meshes.At(0);
         if (mesh)
-            mesh->Save((void**)&s->buffer[1], &s->size[1]);
+            mesh->Save(&s->buffer[1], &s->size[1]);
     }
     if (c->partB) {
         mesh = c->partB->meshes.At(0);
         if (mesh)
-            mesh->Save((void**)&s->buffer[2], &s->size[2]);
+            mesh->Save(&s->buffer[2], &s->size[2]);
     }
     return s;
 }
@@ -183,92 +185,93 @@ void Car::RestoreSnapshot(int slot)
     c->flagA = s->flagA;
     c->flagB = s->flagB;
     for (i = 0; i < 3; i++) {
-        if (c->light[i].sprite) {
+        if (lightFrontLeft[i].light) {
             BYTE st = s->lightsA[i];
-            c->light[i].state = st;
-            if (c->light[i].target)
+            lightFrontLeft[i].broken = st;
+            if (lightFrontLeft[i].target)
                 if (st)
-                    *c->light[i].target = c->light[i].on;
+                    *lightFrontLeft[i].target = lightFrontLeft[i].on;
                 else
-                    *c->light[i].target = c->light[i].off;
+                    *lightFrontLeft[i].target = lightFrontLeft[i].off;
             if (st)
-                c->light[i].sprite->Show();
+                lightFrontLeft[i].light->Detach();
             else
-                c->light[i].sprite->SetParent(c->body);
-            if (c->glow[i + 2]) {
+                lightFrontLeft[i].light->AttachTo(body);
+            if (glow[i + 2]) {
                 if (st)
-                    c->glow[i + 2]->Show();
+                    glow[i + 2]->Detach();
                 else
-                    c->glow[i + 2]->SetParent(c->body);
+                    glow[i + 2]->AttachTo(body);
             }
         }
-        if (c->light[i + 3].sprite) {
+        if (lightFrontRight[i].light) {
             BYTE st = s->lightsB[i];
-            c->light[i + 3].state = st;
-            if (c->light[i + 3].target)
+            lightFrontRight[i].broken = st;
+            if (lightFrontRight[i].target)
                 if (st)
-                    *c->light[i + 3].target = c->light[i + 3].on;
+                    *lightFrontRight[i].target = lightFrontRight[i].on;
                 else
-                    *c->light[i + 3].target = c->light[i + 3].off;
+                    *lightFrontRight[i].target = lightFrontRight[i].off;
             if (st)
-                c->light[i + 3].sprite->Show();
+                lightFrontRight[i].light->Detach();
             else
-                c->light[i + 3].sprite->SetParent(c->body);
-            if (c->glow[i + 5]) {
+                lightFrontRight[i].light->AttachTo(body);
+            if (glow[i + 5]) {
                 if (st)
-                    c->glow[i + 5]->Show();
+                    glow[i + 5]->Detach();
                 else
-                    c->glow[i + 5]->SetParent(c->body);
+                    glow[i + 5]->AttachTo(body);
             }
         }
     }
     for (i = 0; i < 2; i++) {
-        if (c->light2[i].sprite) {
+        if (lightBrake[i].light) {
             BYTE st = s->lights2A[i];
-            c->light2[i].state = st;
-            if (c->light2[i].target)
+            lightBrake[i].broken = st;
+            if (lightBrake[i].target)
                 if (st)
-                    *c->light2[i].target = c->light2[i].on;
+                    *lightBrake[i].target = lightBrake[i].on;
                 else
-                    *c->light2[i].target = c->light2[i].off;
+                    *lightBrake[i].target = lightBrake[i].off;
             if (st)
-                c->light2[i].sprite->Show();
+                lightBrake[i].light->Detach();
             else
-                c->light2[i].sprite->SetParent(c->body);
-            SnapEffect* g = i == 0 ? c->glow[0] : c->glow[1];
+                lightBrake[i].light->AttachTo(body);
+            ModelObject* g = i == 0 ? glow[0] : glow[1];
             if (g) {
                 if (st)
-                    g->Show();
+                    g->Detach();
                 else
-                    g->SetParent(c->body);
+                    g->AttachTo(body);
             }
         }
-        if (c->light2[i + 2].sprite) {
+        if (lightReverse[i].light) {
             BYTE st = s->lights2B[i];
-            c->light2[i + 2].state = st;
-            if (c->light2[i + 2].target) {
+            lightReverse[i].broken = st;
+            if (lightReverse[i].target) {
                 if (st) {
-                    *c->light2[i + 2].target = c->light2[i + 2].on;
-                    c->light2[i + 2].sprite->Show();
+                    *lightReverse[i].target = lightReverse[i].on;
+                    lightReverse[i].light->Detach();
                 } else {
-                    *c->light2[i + 2].target = c->light2[i + 2].off;
-                    c->light2[i + 2].sprite->SetParent(c->body);
+                    *lightReverse[i].target = lightReverse[i].off;
+                    lightReverse[i].light->AttachTo(body);
                 }
             }
         }
     }
-    SnapMesh* mesh = c->body->meshes.At(0);
+    // 2026-12-15 (iteration 237): MeshModel::Load 0x4b9a60 on the MeshNode (was `SnapMesh* mesh` and `mesh->Restore(...)`)
+    MeshNode* mesh = c->body->meshes.At(0);
     if (mesh)
-        mesh->Restore(s->buffer[0], s->size[0]);
+        mesh->Load(s->buffer[0], s->size[0]);
     if (c->partA) {
         mesh = c->partA->meshes.At(0);
         if (mesh)
-            mesh->Restore(s->buffer[1], s->size[1]);
+            mesh->Load(s->buffer[1], s->size[1]);
     }
     if (c->partB) {
         mesh = c->partB->meshes.At(0);
         if (mesh)
-            mesh->Restore(s->buffer[2], s->size[2]);
+            mesh->Load(s->buffer[2], s->size[2]);
     }
     c->ApplyWheel(0);
     c->ApplyWheel(1);

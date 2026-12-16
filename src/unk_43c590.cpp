@@ -15,6 +15,15 @@
 #include <stdlib.h>
 #include <string.h>
 #include <vector>
+// 2026-12-16 (iteration 248): MenuGame is Game: the game object's members are read through include/unk_4303e0.h (and its prerequisites).
+#include "unk_445e80.h"
+#include "unk_44ea60.h"
+#include "unk_43a390.h"
+#include "unk_43d770.h"
+#include "unk_44b930.h"
+#include "unk_441370.h"
+#include "unk_45e480.h"
+#include "unk_4303e0.h"
 
 // ---- Group M1 ----
 // Layout constants of Setup (the original reads each from .rdata as a separate object: fld const; fmul scale).
@@ -42,6 +51,8 @@ static float M3_titleY = 142.0f;   // 0x4e17c0
 
 // 2026-12-15 (iteration 203): M4_Rect is HudRectNew in include/hud_prims.h.
 
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class M4_String {
 public:
     M4_String(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); }
@@ -84,7 +95,7 @@ extern ConfigKey DAT_004f8da0[];
 
 #define M4_ADD(upper, lower) \
     do { \
-        rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2(upper), \
+        rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(upper), \
                                     *(const HudPoint*)&config.GetVector2(lower)); \
         std::vector<UIRect*>& v = m_items; \
         v.insert(v.end(), rect); \
@@ -128,7 +139,7 @@ void MenuManager::Setup(MenuGame* game)
     items[3].text = GetText(0x3e);
     items[4].text = GetText(0x3f);
     items[5].text = GetText(0x18);
-    TextRenderer* text = game->text;
+    WrappedGlyphFont* text = game->smallText;
     float y = M1_firstY * ys;
     for (int i = 0; i < 6; i++) {
         items[i].unk20 = -1;
@@ -205,7 +216,7 @@ int MenuManager::Frame()
     float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
     float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
     DAT_0056b0bc->ClearKeys();
-    TextRenderer* text = m_game->text;
+    WrappedGlyphFont* text = m_game->smallText;
     int first = 1;
     int wait = 0;
     while (PumpMessages(wait) && !done && !clicked) {
@@ -287,10 +298,10 @@ int MenuManager::Frame()
                 M3_Sc one;
                 if (selected) { col.value = DAT_00508c0c; one.x = 1.0f; one.y = 1.0f; }
                 else { col.value = DAT_00508c04; one.x = 1.0f; one.y = 1.0f; }
-                text->color = col.value;
+                text->color.value = col.value;
                 text->Print(DAT_0056b0ac, items[i].x, items[i].y, items[i].text.c_str(), 0, one.x, one.y);
             }
-            ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, 5, 1, 1, 1, -1.0f);
+            DAT_0056b0c8->DrawMenuFrame(1, 5, 1, 1, 1, -1.0f);
             DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
             DAT_0056b0ac->EndScene();
             DAT_0056b0ac->Present();

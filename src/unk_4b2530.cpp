@@ -46,7 +46,8 @@ static __forceinline void ObjInsert(ObjVec* v, int* P, unsigned int M, const int
 // FUNCTION: RALLYTROPHY 0x4b2530
 void ModelFile::Attach(void* obj, int parent)
 {
-    if (parent) ((ModelPart*)obj)->SetParent(objects[parent-1]);
+    // 2026-12-15 (iteration 237): SceneNode::AttachTo 0x4b2b30 (was `((ModelPart*)obj)->SetParent(objects[parent-1])`, the retired ModelPart method)
+    if (parent) ((SceneNode*)obj)->AttachTo((SceneNode*)objects[parent-1]);
     else {
         MeshVec* roots=(MeshVec*)&parts;
         roots->Ins(roots->end(),1,(EntryMesh* const&)obj);

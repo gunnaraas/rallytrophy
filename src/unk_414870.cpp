@@ -1,5 +1,7 @@
 // Stage checkpoint / zone helpers 0x414750-0x414fb0.
 // 2026-12-14 (iteration 173): split off unk_414750.cpp: zone/checkpoint helpers 0x414870..0x414fb0 (segment 0x414861..0x416de0).
+// 2026-12-15 (iteration 234): the full Stage first (Stage::AddPoint, the TrackOwner view is retired).
+#include "stage.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -14,36 +16,38 @@ extern float DAT_004e13e0;
 // registers). Sum each dot product in three statements like d2 (one expression makes VC6 emit the z term first);
 // `double best` seeded from DAT_004e13e0.
 // History: analysis/history/unk_414750.md
-ZoneInfo* ZoneStage::FindZone(const float* p)
+// 2026-12-15 (iteration 234): Stage member (was ZoneStage::FindZone; first / last = Stage::cameraZones).
+// 2026-12-15 (iteration 236): the zones are Cameras (ZoneInfo retired): position, local rows, farPlane (the range), flag.
+Camera* Stage::FindCameraZone(const float* p)
 {
-    ZoneInfo* found = 0;
+    Camera* found = 0;
     double best = DAT_004e13e0;
     float d2;
-    for (ZoneInfo** it = first; it != last; ++it) {
-        ZoneInfo* z = *it;
+    for (Camera** it = cameraZones.first; it != cameraZones.last; ++it) {
+        Camera* z = *it;
         F3 d;
         d.x = p[0];
         d.y = p[1];
         d.z = p[2];
-        d.x -= z->pos[0];
-        d.y -= z->pos[1];
-        d.z -= z->pos[2];
+        d.x -= z->position.x;
+        d.y -= z->position.y;
+        d.z -= z->position.z;
         d2 = d.y * d.y;
         d2 += d.z * d.z;
         d2 += d.x * d.x;
-        if (d2 < best && d2 < z->radius * z->radius) {
-            if (!z->always) {
-                float t = d.y * z->axisC[1];
-                t += d.z * z->axisC[2];
-                t += d.x * z->axisC[0];
+        if (d2 < best && d2 < z->farPlane * z->farPlane) {
+            if (!z->flag) {
+                float t = d.y * z->local.m[9];
+                t += d.z * z->local.m[10];
+                t += d.x * z->local.m[8];
                 if (!(*(unsigned*)&t & 0x80000000)) {
-                    float a = d.y * z->axisA[1];
-                    a += d.z * z->axisA[2];
-                    a += d.x * z->axisA[0];
+                    float a = d.y * z->local.m[1];
+                    a += d.z * z->local.m[2];
+                    a += d.x * z->local.m[0];
                     if (fabsf(a) - 3.0f < t) {
-                        float b = d.y * z->axisB[1];
-                        b += d.z * z->axisB[2];
-                        b += d.x * z->axisB[0];
+                        float b = d.y * z->local.m[5];
+                        b += d.z * z->local.m[6];
+                        b += d.x * z->local.m[4];
                         if (fabsf(b) - 3.0f < t) {
                             best = d2;
                             found = z;
@@ -60,7 +64,10 @@ ZoneInfo* ZoneStage::FindZone(const float* p)
 }
 
 // Vector with an empty destructor and the out-of-line operator- (0x414330); the live copies give the original its EH frame.
+// 2026-12-15 (iteration 230): TrkVec retired; AddPoint uses Vec3 (operator- 0x414330; `Vec3 pos(*(Vec3*)&body->m[12])` copies as ints like the original, the three-float constructor gives fld/fstp: 32 bytes differ). Exact:
+#if 0
 struct TrkVec { float x, y, z; ~TrkVec() {} TrkVec operator-(const TrkVec& o) const; };
+#endif
 
 // fakematch: y*y is computed into its own statement first so VC6 squares the deeper x87 value (y) before z.
 static __forceinline double SumSq(double z, double y) { double yy = y * y; return yy + z * z; }
@@ -71,22 +78,23 @@ static __forceinline double SumSq(double z, double y) { double yy = y * y; retur
 // computing y*y in its own statement (VC6 otherwise squares the top-of-stack z first). Keeps push_back for the insert.
 // 2026-12-09 (iteration 114): ~35 compiles of fakematch-free forms (plain sum compared and sqrt'd, float/double locals, LenSq/Len forceinline helpers, every x/y/z association): all 296-318 bytes vs 324, 116-154 differing; VC6 CSEs the squares, only the xx double temp + SumSq keep the original's partial reuse.
 // History: analysis/history/unk_414750.md
-void TrackOwner::AddPoint()
+// 2026-12-15 (iteration 234): Stage member (was TrackOwner::AddPoint: obj = trackObj, pts = trackPoints).
+void Stage::AddPoint()
 {
-    int n = pts.Size();
+    int n = trackPoints.Size();
     int i = n - 1;
-    TrackObj* o = obj;
+    TrackObj* o = trackObj;
     TrackBody* body = o->body;
-    TrkVec pos = {body->m[12], body->m[13], body->m[14]};
-    TrackPoint* p = pts.first;
-    TrkVec d = pos - *(TrkVec*)p[i].pos;
+    Vec3 pos(body->m.translation());
+    TrackPoint* p = trackPoints.first;
+    Vec3 d = pos - *(Vec3*)p[i].pos;
     double xx = d.x * d.x;  // fakematch: double temp keeps x*x live on the x87 stack across the sqrt
     if ((float)(d.z * d.z + d.y * d.y + xx) > 100.0f) {  // fakematch: float cast gives the fcomp dword compare
         TrackPoint tp;
         tp.index = n;
-        memcpy(&tp, o->body->m, 0x40);
-        tp.distance = (float)sqrt(xx + SumSq(d.z, d.y)) + pts.first[i].distance;
-        pts.push_back(tp);
+        memcpy(&tp, &o->body->m, 0x40);
+        tp.distance = (float)sqrt(xx + SumSq(d.z, d.y)) + trackPoints.first[i].distance;
+        trackPoints.push_back(tp);
     }
 }
 
@@ -127,6 +135,7 @@ struct CpStage {
 // 12-09 (rung 6, context): NOT a symbol-table reactor, still 478/8: 0..30 unused typedefs at file top, after the includes, 0..30 dummy functions right before it, 0..30 dummy structs (124 compiles) never changed a byte; Find declared const / float* / Vec3& / int-returning / via forceinline wrapper or FindCell wrapper: 8 (CpCell*-returning Find 475/268, __fastcall 479/275, static 480/279); function moved after LoadReset (address order) or to file end: 8.
 // 2026-12-13 (iteration 129, rung 3b, ~85 compiles): still 478/8. Exe-wide search: `call; mov R,[R+N]; mov ecx,eax` occurs nowhere else (no corpus twin). Tried lever (j)/(e) 2-ref count locals (`n != 0 && n != 0`, `n ? n : n`, `if (n == 0) n = 0`, `(n|n)`, `n == n`), also as the loop index `i` (all 495/278: n stays in eax, this moves to ebp, best to memory; single-ref forms fold back to 8); `i -= i` / `i ^= i` loop init (8); lever (l) extra int temps (position/flag/zero copies, `nz` flag: 8); forceinline Usable(int, cell)/NonZero(int)/vector& helpers (8, non-inline 483); CellOf()/raw-offset/`sec[sec?0:0]` cell after an n read (cell folds into sec, 475/268: n still takes eax, sec moves to edx); volatile count reads (cmp [edi+0xa04] mem operand, 476+); Find through a grid sub-object; bool `ok` guard, nested ifs, comma `best = 0`. The count temp always prefers eax, even when sec is live there; the original's edi needs count to be a register web, not seen yet.
 // 2026-12-13 (iteration 142, rung 3b, ~42 compiles): still 478/8 (2 insns). Orig reuses edi (`this`, dead after the load) for the count (`mov edi,[edi+a04]` straight after Find) and the loop index reuses edi; ours puts the count temp in eax. New tries, all 8 or worse: forceinline HasCps/NearImpl(st,...)/CellIfAny helpers (8/278/268), count local before/after best/const/`i` declared outside, single-exit result var (278), Find without sec local / cell reference / st declared after Find / best first (8-12), `& ` and ternary guards (312/253), `>0`/`>0u`/unsigned index (246/245/221), `first` pointer for cps (299), while loop, `++i`/`i += 1`, `-flag + index`, 1e9f. Lever (s)/(o)/(q)/(t) do not apply (no x87 order or slot hunk).
+// 2026-12-15 (iteration 228, rung 1, ~4 compiles): still 478/8. Type finding: the cell's checkpoint list is TimedLists::d (include/unk_40b560.h): Find is Stage::Cell 0x411080 (StCell*), `add ecx,0xc` is &cell->lists, d sits at lists+0x30 (filled as ints by TimedLists::PushD 0x40c0d0). CpCell -> TimedLists with `(Checkpoint*)d[i]`: same 8; the whole function on the real Stage (stage.h first, `&Cell(&position->x)->lists`, checkpointCount, the clamp through a CpTable view of &checkpointCount): same 8; plain clamp on checkpointCount/arra08: 480/273; a std::vector<int>* straight to d: 466/303. The guard count still loads into eax after `mov ecx,eax`.
 Checkpoint* Stage::NearestCheckpoint(Vec3* position, int flag)
 {
     static TrackPoint def;
@@ -169,15 +178,19 @@ Checkpoint* Stage::GetCheckpoint(int index)
 }
 
 extern char DAT_005084e4[];               // _itoa scratch buffer
+// 2026-12-15 (iteration 234): ResetRec is Stage's StE48 (same empty ctor / dtor, 0x48 bytes); old line:
+#if 0
 struct ResetRec { char b[0x48]; ResetRec() {} ~ResetRec() {} };   // ctor/dtor are the folded empty 0x402c90
+#endif
 
 // FUNCTION: RALLYTROPHY 0x414b20
-void StageResetLoader::LoadReset()
+// 2026-12-15 (iteration 234): Stage member (was StageResetLoader::LoadReset on raw offsets: 8 = name, 4 = stageCount, 0xa08 = arra08,
+// 0xa04 = checkpointCount, 0xa00 = unka00, the last record's word at 0x40). The track directory is the StString stand-in of a std::string.
+void Stage::LoadReset()
 {
-    char* self = (char*)this;
-    std::string path = *(std::string*)(self + 8) + "data/reset";
+    std::string path = *(std::string*)&name + "data/reset";
     char* num = DAT_005084e4;
-    _itoa(*(int*)(self + 4), num, 10);
+    _itoa(stageCount, num, 10);
     path += num;
     path += ".bin";
     if (!File::Exists(path.c_str())) return;
@@ -185,10 +198,10 @@ void StageResetLoader::LoadReset()
     f.Open(path.c_str(), 0x81);
     int count;
     f.Read(&count, 4);
-    ResetRec* recs = new ResetRec[count];
-    *(ResetRec**)(self + 0xa08) = recs;
+    PlaceRec* recs = new PlaceRec[count]; // 2026-12-15 (iteration 237): was StE48
+    arra08 = recs;
     for (int i = 0; i < count; i++) f.Read(&recs[i], 0x48);
     f.Close();
-    *(int*)(self + 0xa04) = count;
-    if (0 < count) *(int*)(self + 0xa00) = ((int*)&recs[count - 1])[16];
+    checkpointCount = count;
+    if (0 < count) unka00 = ((int*)&recs[count - 1])[16];
 }

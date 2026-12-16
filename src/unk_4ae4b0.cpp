@@ -11,6 +11,8 @@
 #include <string>
 #include <stdexcept>
 // First error string: ctor with out-of-line _Tidy and assign(const char*, n).
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct AStr {
     std::allocator<char> alloc; char* ptr; unsigned int len; unsigned int res;
     void Tidy(bool b);
@@ -26,7 +28,8 @@ static inline int Bal(int a) { return a + 1; }
 // `for (; n; n--)` in both vertex loops spends inline budget, so the first Bal group is 5 (not 6) to keep the
 // first logic_error copy inline.
 // History: analysis/history/unk_4ae4b0.md
-void ModelCacheUpload::UploadVertices(int count, unsigned char flags, std::vector<Mesh*>* meshList)
+// 2026-12-15 (iteration 240): was ModelCacheUpload::UploadVertices with a std::vector<Mesh*>*; the batch holds the cache entries (void*).
+void ModelCacheState::UploadVertices(int count, unsigned char flags, std::vector<void*>* meshList)
 {
     if (count > 0) {
         int format = 13;
@@ -38,7 +41,7 @@ void ModelCacheUpload::UploadVertices(int count, unsigned char flags, std::vecto
         if (!buffer->Lock(0, 0, 0)) throw std::logic_error(std::string("failed to lock vertexbuffer"));
         int index = 0;
         for (unsigned int i = 0; i < meshList->size(); ++i) {
-            Mesh* mesh = (*meshList)[i];
+            Mesh* mesh = (Mesh*)(*meshList)[i];
             *(int*)((char*)mesh + 0x28) = index;
             *(ModelUploadBuffer**)((char*)mesh + 0x30) = buffer;
             if (format & 0x20) {
@@ -91,13 +94,14 @@ void ModelCacheUpload::UploadVertices(int count, unsigned char flags, std::vecto
         if (!buffer->Unlock()) throw std::logic_error(std::string("failed to unlock vertexbuffer"));
         buffer->Finish();
         Bal(1); Bal(1); Bal(1); Bal(1); Bal(1); Bal(1);
-        ModelBufferVector& buffers = *(ModelBufferVector*)&b1c;
+        ModelBufferVector& buffers = *(ModelBufferVector*)&vertices; // 2026-12-15 (iteration 239): ModelCacheState::vertices (was &b1c of the CarModelCache view)
         buffers.Insert(buffers.end(), 1, buffer);
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x4ae910
-void ModelCacheUpload::UploadIndices(int count, std::vector<Mesh*>* meshList)
+// 2026-12-15 (iteration 240): was ModelCacheUpload::UploadIndices with a std::vector<Mesh*>*.
+void ModelCacheState::UploadIndices(int count, std::vector<void*>* meshList)
 {
     if (count > 0) {
         DebugLogStub("create ib: %i", count);
@@ -105,10 +109,10 @@ void ModelCacheUpload::UploadIndices(int count, std::vector<Mesh*>* meshList)
         if (!buffer) throw std::logic_error(std::string("failed to create indexbuffer"));
         unsigned char* destination = (unsigned char*)buffer->Lock(0, 0, 0);
         if (!destination) throw std::logic_error(std::string("failed to lock indexbuffer"));
-        std::vector<Mesh*>& meshes = *meshList;
+        std::vector<void*>& meshes = *meshList;
         int index = 0;
         for (unsigned int i = 0; i < meshes.size(); ++i) {
-            Mesh* mesh = meshes[i];
+            Mesh* mesh = (Mesh*)meshes[i];
             MeshBufferSlots& slots = *(MeshBufferSlots*)mesh->unk28;
             slots.indexStart = index;
             slots.indexBuffer = buffer;
@@ -119,7 +123,7 @@ void ModelCacheUpload::UploadIndices(int count, std::vector<Mesh*>* meshList)
             index += n;
         }
         if (!buffer->Unlock()) throw std::logic_error(std::string("failed to unlock indexbuffer"));
-        ModelBufferVector& buffers = *(ModelBufferVector*)&b2c;
+        ModelBufferVector& buffers = *(ModelBufferVector*)&indices; // 2026-12-15 (iteration 239): ModelCacheState::indices (was &b2c)
         buffers.Insert(buffers.end(), 1, buffer);
     }
 }

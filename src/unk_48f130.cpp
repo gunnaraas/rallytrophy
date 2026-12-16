@@ -91,7 +91,7 @@ void ReplayRace::Update(int dt)
     if (dt > 0) {
         for (i = 0; i < m_players.size(); i++) {
             Car* car = m_players[i]->car;
-            RaceCamera* camera = m_camera;
+            ViewManager* camera = m_camera;   // 2026-12-15 (iteration 236): was RaceCamera* (the ViewManager)
             if (camera->target != car) {
                 camera = 0;
             }
@@ -143,13 +143,13 @@ void RaceMode::ResetFlaggedPlayers()
         Player* player = m_players[i];
         if (player->flagged && (float)(m_time - player->flagTime) >= 5000.0f) {
             Car* car = player->car;
-            if (!car->blk14e8.applied) {
+            if (!car->stageRef.applied) {
                 unsigned int j;
                 for (j = 0; j < m_players.size(); j++) {
                     if (j != i && !m_players[j]->flagged) {
                         CarBody* own = car->body;
                         CarBody* other = m_players[j]->car->body;
-                        if (FUN_004ad1d0(&own->box.x, &other->box.x, own->rot.m, other->rot.m, &own->pos.x, &other->pos.x)) {
+                        if (FUN_004ad1d0(&own->boundsA.a.x, &other->boundsA.a.x, own->local.m, other->local.m, &own->position.x, &other->position.x)) {
                             goto next;
                         }
                     }

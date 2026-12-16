@@ -44,7 +44,12 @@ public:
     BYTE unkc4[0x118 - 0xc4];
 };
 
+// 2026-12-15 (iteration 237): the base is SceneNode (EffectBase was its stand-in): unk8 is SceneNode::id, flags 0xcc is boundsA.flags,
+// the name at 0x114 is SceneNode::name. Old lines:
+#if 0
 class SkidMarks : public EffectBase {
+#endif
+class SkidMarks : public SceneNode {
 public:
     SkidMarks();                       // 0x4741a0 (scalar deleting dtor 0x474460)
     ~SkidMarks();                      // 0x474520
@@ -54,6 +59,7 @@ public:
     void AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, int id); // 0x4746b0
     virtual void Render(RenderDevice* device, Camera* camera); // 0x474a80
 
+#if 0 // 2026-12-15 (iteration 237): SceneNode members (id, boundsA.flags, name)
     BYTE unk4[4];
     int unk8;                          // 0x08
     BYTE unkc[0xcc - 0xc];
@@ -61,6 +67,7 @@ public:
     BYTE unkcd[0x114 - 0xcd];
     BYTE nameStorage[0x10];            // 0x114: std::string name = "SkidMark" (constructed by the base)
     std::string& Name() { return *(std::string*)nameStorage; }
+#endif
     int capacity;                      // 0x124: 0x80 >> (2 - quality)
     int quality;                       // 0x128
     void* texture;                     // 0x12c

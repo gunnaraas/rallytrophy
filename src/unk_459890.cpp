@@ -21,16 +21,23 @@
 #include "float_to_int.h"
 static const float kHitScale = 1.0f / 30.0f;
 extern int DAT_0050145c;               // damage enabled (0 in modes without damage)
+// 2026-12-15 (iteration 237): DentMesh is MeshModel (Dent = MeshModel::Push 0x4b9830, the same arguments) reached as the MeshNode of
+// MeshList::At 0x4a6800 (DentMeshList); the owners' mesh lists are MeshList. Old text:
+#if 0
 struct DentMesh {
     void Dent(const float* point, float x, float y, float z); // 0x4b9830: x/y/z = the impulse (passed as a Vec3 by value)
 };
 struct DentMeshList {
     DentMesh* At(int index);           // 0x4a6800
 };
+#endif
 // A scene object with a mesh list at +0x124 (the body, the hood and trunk parts).
 struct DentOwner {
     BYTE unk0[0x124];
+#if 0 // 2026-12-15 (iteration 237): MeshList
     DentMeshList meshes;               // 0x124
+#endif
+    MeshList meshes;                   // 0x124
 };
 // The Car body (Car+0x24).
 struct HitBody {
@@ -43,8 +50,11 @@ struct HitBody {
     float f0b4;                        // 0xb4
     float centre[3];                   // 0xb8
     BYTE unkc4[0x124 - 0xc4];
+#if 0 // 2026-12-15 (iteration 237): MeshList
     DentMeshList meshes;               // 0x124
-    DentMesh* Mesh(int i) { return meshes.At(i); }
+#endif
+    MeshList meshes;                   // 0x124
+    MeshNode* Mesh(int i) { return meshes.At(i); } // 2026-12-15 (iteration 237): was DentMesh*
 };
 // The hood and trunk crash models (Car+0x1f68 / 0x1f6c).
 struct HitPart {
@@ -52,8 +62,11 @@ struct HitPart {
     float pos[3];                      // 0x14
     float matrix[16];                  // 0x20
     BYTE unk60[0x124 - 0x60];
+#if 0 // 2026-12-15 (iteration 237): MeshList
     DentMeshList meshes;               // 0x124
-    DentMesh* Mesh(int i) { return meshes.At(i); }
+#endif
+    MeshList meshes;                   // 0x124
+    MeshNode* Mesh(int i) { return meshes.At(i); } // 2026-12-15 (iteration 237): was DentMesh*
 };
 struct HitPlayer {
     BYTE unk0[0x30];
@@ -401,13 +414,13 @@ void Car::ProcessContacts()
     }
 
     // dents in the body mesh
-    DentMesh* mesh = v->body->Mesh(0);
+    MeshNode* mesh = v->body->Mesh(0); // 2026-12-15 (iteration 237): MeshModel::Push (was DentMesh* / Dent)
     for (i2 = 0; i2 < v->count; i2++) {
         HitRec* r = &v->rec[i2];
         float fx = r->f1c;
         float fy = r->f20;
         float fz = r->f24;
-        mesh->Dent(&r->pos.x, fx, fy, fz);
+        mesh->Push(&r->pos.x, fx, fy, fz);
         v->zone74c += fx * 0.005f;
         if ((rand() & 0xff) < 0x40) {
             v->zone758 += fx * 0.01f;
@@ -428,7 +441,7 @@ void Car::ProcessContacts()
     HitPart* part = v->trunk;
     if (part) {
         PartMatrix inv2;
-        DentMesh* pm = part->Mesh(0);
+        MeshNode* pm = part->Mesh(0); // 2026-12-15 (iteration 237): was DentMesh*
         inv2 = *(PartMatrix*)part->matrix;
         *(int*)&inv2.m[12] = *(int*)&part->pos[0];
         *(int*)&inv2.m[13] = *(int*)&part->pos[1];
@@ -443,13 +456,13 @@ void Car::ProcessContacts()
             float fx = r->f1c;
             float fy = r->f20;
             float fz = r->f24;
-            pm->Dent((float*)&local, fx, fy, fz);
+            pm->Push((float*)&local, fx, fy, fz);
         }
     }
     part = v->hood;
     if (part) {
         PartMatrix inv2;
-        DentMesh* pm = part->Mesh(0);
+        MeshNode* pm = part->Mesh(0); // 2026-12-15 (iteration 237): was DentMesh*
         inv2 = *(PartMatrix*)part->matrix;
         *(int*)&inv2.m[12] = *(int*)&part->pos[0];
         *(int*)&inv2.m[13] = *(int*)&part->pos[1];
@@ -464,7 +477,7 @@ void Car::ProcessContacts()
             float fx = r->f1c;
             float fy = r->f20;
             float fz = r->f24;
-            pm->Dent((float*)&local, fx, fy, fz);
+            pm->Push((float*)&local, fx, fy, fz);
         }
     }
 
@@ -726,7 +739,7 @@ void Car::ApplyWheel(int n)
         b = v->rearBump[v->setup];
         c = v->rearRebound[v->setup];
     }
-    float d = v->wheelDamage[n];
+    float d = wheelDamage[n];
     v->spring[n].a = (1.0f - d * 0.45f) * base;
     float k = 1.0f - d * 0.96f;
     v->spring[n].b = k * b;
@@ -743,43 +756,42 @@ void Car::RepairAll()
     ResetBrakeDamage();
     ResetWheelDamage();
     ResetSteeringDamage();
-    ((CarDamageView*)this)->latch[7] = 0;
+    finished = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x45a890
 void Car::RepairBody()
 {
-    CarDamageView* v = (CarDamageView*)this;
-    v->zone0 = 0;
-    v->body->meshes.At(0)->Repair();
-    if (v->trunkCrash) {
-        v->trunkCrash->meshes.At(0)->Repair();
+    damageBody = 0;
+    body->meshes.At(0)->Repair();
+    if (trunkCrash) {
+        trunkCrash->meshes.At(0)->Repair();
     }
-    if (v->hoodCrash) {
-        v->hoodCrash->meshes.At(0)->Repair();
+    if (hoodCrash) {
+        hoodCrash->meshes.At(0)->Repair();
     }
-    if (v->lamp[0].target) {
-        *v->lamp[0].target = v->lamp[0].off;
+    if (lamp0.target) {
+        *lamp0.target = lamp0.off;
     }
-    if (v->marker) {
-        v->marker->state = 0;
+    if (marker) {
+        marker->unk38 = 0;
     }
-    if (v->lamp[1].target) {
-        *v->lamp[1].target = v->lamp[1].off;
+    if (lamp1.target) {
+        *lamp1.target = lamp1.off;
     }
-    if (v->lamp[2].target) {
-        *v->lamp[2].target = v->lamp[2].off;
+    if (lamp2.target) {
+        *lamp2.target = lamp2.off;
     }
-    if (v->lamp[3].target) {
-        *v->lamp[3].target = v->lamp[3].off;
+    if (lamp3.target) {
+        *lamp3.target = lamp3.off;
     }
-    v->lamp[0].state = 0;
-    v->lamp[1].state = 0;
-    v->lamp[2].state = 0;
-    v->lamp[3].state = 0;
-    v->hitA = 0;
-    v->hitB = 0;
-    v->latch[0] = 0;
+    lamp0.state = 0;
+    lamp1.state = 0;
+    lamp2.state = 0;
+    lamp3.state = 0;
+    hitA = 0;
+    hitB = 0;
+    damageLatch[0] = 0;
     RebuildLights();
 }
 
@@ -787,68 +799,70 @@ void Car::RepairBody()
 // Volatile byte stores preserve the target's ordering before each target-pointer load.
 void Car::RebuildLights()
 {
-    CarDamageView* v = (CarDamageView*)this;
     int i;
-    DmgMesh* mesh = v->body->meshes.At(0);
-    v->noFrontLight = 0;
-    DmgSprite** g = &v->glow[5];
-    DmgLight* l = v->lightFrontLeft;
+    MeshNode* mesh = body->meshes.At(0);
+    // fakematch: 2026-12-15 (iteration 217): the original re-reads Car::body for every AttachTo call; VC6 keeps the plain member in a register
+    // across the calls, so they read it through a volatile reference (the old CarDamageView's `bodyV` union member did the same).
+    CarBody* volatile& attachBody = body;
+    noFrontLight = 0;
+    ModelObject** g = &glow[5];
+    LightRec* l = lightFrontLeft;
     for (i = 0; i < 3; i++) {
-        if (l->sprite) {
-            l->sprite->SetParent(v->bodyV);
-            l->mesh = mesh->Find(&l->sprite->name);
-            *(volatile BYTE*)&l->dead = 0;
-            int* t = l->target;
+        if (l->light) {
+            l->light->AttachTo(attachBody);
+            l->mesh = mesh->Find(&l->light->position.x);
+            *(volatile BYTE*)&l->broken = 0;
+            Texture** t = l->target;
             if (t) {
-                *t = l->value;
+                *t = l->off;
             }
         }
-        if (l[3].sprite) {
-            l[3].sprite->SetParent(v->bodyV);
-            l[3].mesh = mesh->Find(&l[3].sprite->name);
-            *(volatile BYTE*)&l[3].dead = 0;
-            int* t3 = l[3].target;
+        if (l[3].light) {
+            l[3].light->AttachTo(attachBody);
+            l[3].mesh = mesh->Find(&l[3].light->position.x);
+            *(volatile BYTE*)&l[3].broken = 0;
+            Texture** t3 = l[3].target;
             if (t3) {
-                *t3 = l[3].value;
+                *t3 = l[3].off;
             }
         }
         if (g[-3]) {
-            g[-3]->SetParent(v->bodyV);
+            g[-3]->AttachTo(attachBody);
         }
         if (g[0]) {
-            g[0]->SetParent(v->bodyV);
+            g[0]->AttachTo(attachBody);
         }
         g++;
         l++;
     }
-    l = v->lightBrake;
+    l = lightBrake;
     for (i = 0; i < 2; i++) {
-        if (l->sprite) {
-            l->sprite->SetParent(v->bodyV);
-            l->mesh = mesh->Find(&l->sprite->name);
-            *(volatile BYTE*)&l->dead = 0;
-            int* t = l->target;
+        if (l->light) {
+            l->light->AttachTo(attachBody);
+            l->mesh = mesh->Find(&l->light->position.x);
+            *(volatile BYTE*)&l->broken = 0;
+            Texture** t = l->target;
             if (t) {
-                *t = l->value;
+                *t = l->off;
             }
         }
-        if (l[-2].sprite) {
-            l[-2].sprite->SetParent(v->bodyV);
-            l[-2].mesh = mesh->Find(&l[-2].sprite->name);
-            l[-2].dead = 0;
+        if (l[-2].light) {
+            l[-2].light->AttachTo(attachBody);
+            l[-2].mesh = mesh->Find(&l[-2].light->position.x);
+            l[-2].broken = 0;
         }
-        if (l[2].sprite) {
-            l[2].sprite->SetParent(v->bodyV);
-            l[2].mesh = mesh->Find(&l[2].sprite->name);
-            l[2].dead = 0;
+        if (l[2].light) {
+            l[2].light->AttachTo(attachBody);
+            l[2].mesh = mesh->Find(&l[2].light->position.x);
+            l[2].broken = 0;
         }
         l++;
     }
-    if (v->glow[0]) {
-        v->glow[0]->SetParent(v->bodyV);
+    if (glow[0]) {
+        glow[0]->AttachTo(attachBody);
     }
-    if (v->glow[1]) {
-        v->glow[1]->SetParent(v->bodyV);
+    if (glow[1]) {
+        glow[1]->AttachTo(attachBody);
     }
 }
 
@@ -859,7 +873,7 @@ void Car::ResetZone1()
 {
     CarDamageView* v = (CarDamageView*)this;
     v->zone1 = 0;
-    v->latch[1] = 0;
+    damageLatch[1] = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x45ab40
@@ -867,7 +881,7 @@ void Car::ResetZone2()
 {
     CarDamageView* v = (CarDamageView*)this;
     v->zone2 = 0;
-    v->latch[2] = 0;
+    damageLatch[2] = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x45ab50
@@ -875,7 +889,7 @@ void Car::ResetZone3()
 {
     CarDamageView* v = (CarDamageView*)this;
     v->zone3 = 0;
-    v->latch[3] = 0;
+    damageLatch[3] = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x45ab60
@@ -885,7 +899,7 @@ void Car::ResetBrakeDamage()
     for (int i = 0; i < 4; i++) {
         v->wheel[i].brakeDamage = 0;
     }
-    v->latch[4] = 0;
+    damageLatch[4] = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x45ab90
@@ -893,10 +907,10 @@ void Car::ResetWheelDamage()
 {
     CarDamageView* v = (CarDamageView*)this;
     for (int i = 0; i < 4; i++) {
-        v->wheelDamage[i] = 0;
+        wheelDamage[i] = 0;
         ApplyWheel(i);
     }
-    v->latch[5] = 0;
+    damageLatch[5] = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x45abc0
@@ -906,7 +920,7 @@ void Car::ResetSteeringDamage()
     for (int i = 0; i < 4; i++) {
         v->wheel[i].steer = 0;
     }
-    v->latch[6] = 0;
+    damageLatch[6] = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x45abf0
@@ -934,7 +948,7 @@ float Car::GetWheelDamage()
     CarDamageView* v = (CarDamageView*)this;
     float sum = 0;
     for (int i = 0; i < 4; i++) {
-        sum += v->wheelDamage[i];
+        sum += wheelDamage[i];
     }
     sum *= 0.5f;
     int bits = *(int*)&sum;

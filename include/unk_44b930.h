@@ -6,6 +6,9 @@
 #include "unk_404100.h"
 
 // One replay slot (0x70 bytes): the 0x6c-byte header shape of the profile record plus an "empty" flag byte.
+// 2026-12-15 (iteration 227): HitPoint is Pair (0x424300) of include/hud_pair.h.
+#include "hud_pair.h"
+#if 0
 #ifndef HITPOINT_DEFINED
 #define HITPOINT_DEFINED
 class HitPoint {
@@ -13,6 +16,7 @@ public:
     HitPoint(const HudPoint& other);   // 0x424300
     float x, y;
 };
+#endif
 #endif
 
 // 2026-12-15 (iteration 206): ReplayRecord and ReplayStore are gone (ReplayRecord / ReplayFiles in include/unk_404100.h are the
@@ -51,7 +55,15 @@ public:
     void BuildRects();                 // 0x44c320
     void DrawField(int k);             // 0x44c580
     void RefreshRecords();             // 0x44cf80
+// fakematch: 2026-12-15 (iteration 227): phantom (MenuScreen::HitTest 0x438f90) kept (to be replaced by a real residue): removing it flips FUN_004a2440 (declaration-count effect, winmain.cpp includes this header); SlotMenu\'s is gone.
+#if 0
     int HitTest(HitPoint position, int first, int last); // 0x438f90 (MenuScreen method)
+#endif
+// 2026-12-15 (iteration 232): the phantom declaration of MenuScreen::HitTest removed; calls resolve to MenuScreen (include/unk_450ee0.h). Removing every MenuScreen-method phantom of the
+// screen headers winmain.cpp includes (-61 symbols) keeps FUN_004a2440 0x4a2440 exact (NOTES iteration 232). Old lines:
+#if 0
+    int HitTest(Pair position, int first, int last); // 0x438f90 (MenuScreen method)
+#endif
 
     MenuLabel labels[2];               // 0x20: title (text 0x19f), back (text 0x18)
     ReplayRecord records[8];           // 0x68: stride 0x70

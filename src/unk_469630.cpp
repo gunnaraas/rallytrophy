@@ -70,7 +70,7 @@ static const float kInv32767 = 1.0f / 32767.0f;
 void Car::DrawCar(int a, int b, int c, Car* viewer)
 {
     CarRenderView* v = (CarRenderView*)this;
-    RenderBody* body = v->body;
+    CarBody* body = v->body; // 2026-12-15 (iteration 237): CarBody (was the RenderBody view)
     int visible = body->IsCurrent();
     if (!visible && viewer && viewer != this) {
         if (((CarRenderView*)viewer)->CanSee(body)) {
@@ -121,7 +121,7 @@ void Car::DrawCar(int a, int b, int c, Car* viewer)
 void Car::UpdateLighting(int a, int b)
 {
     CarRenderView* v = (CarRenderView*)this;
-    RenderBody* body = v->body;
+    CarBody* body = v->body; // 2026-12-15 (iteration 237): CarBody (was the RenderBody view); MeshModel::Refresh on MeshList::At
     if (body->IsCurrent()) {
         body->meshes.At(0)->Refresh();
         if (v->partA) {
@@ -187,8 +187,9 @@ void Car::UpdateShadowTarget(int a, int b)
 {
     CarRenderView* v = (CarRenderView*)this;
     if (v->shadowMode == 1) {
-        RenderBody* body = v->body;
-        v->shadowTarget.Update(body, a, body->Centre(), body->Radius());
+        // 2026-12-15 (iteration 237): the CarBody's boundsA centre and radius (were RenderBody::Centre() / Radius() on raw offsets)
+        CarBody* body = v->body;
+        v->shadowTarget.Update(body, a, &body->boundsA.c.x, body->boundsA.d);
     }
 }
 
@@ -215,7 +216,9 @@ void Car::EmitEffects(float a, float b, float c)
             float r = (float)rand() * kInv32767;
             float thr = 0.5f - level * 0.25f;
             if (!(r <= thr)) {
+                // 2026-12-15 (iteration 219, EH findings C): unwind map order pos, vel2, vel (vel2 declared before vel, vel copy-constructed from body->vel); same bytes.
                 Vec3 pos;
+                Vec3 vel2;
                 EmitBody* bb = *(EmitBody* volatile*)&v->body;
                 const float* trans = (const float*)&bb->pos;
                 const float* in = (const float*)&v->exhaustPos;
@@ -223,11 +226,7 @@ void Car::EmitEffects(float a, float b, float c)
                 float* out = (float*)&pos;
                 BODY_TRANSFORM();
                 EmitBody* body = v->body;
-                Vec3 vel;
-                vel.x = body->vel.x;
-                vel.y = body->vel.y;
-                vel.z = body->vel.z;
-                Vec3 vel2;
+                Vec3 vel = body->vel;
                 vel += body->PointVelocity(pos);
                 vel2 = vel * 0.9f;
                 float kk = (float)rand() * kInv32767 * 0.5f + level * 1.8f + 3.0f;
@@ -241,8 +240,9 @@ void Car::EmitEffects(float a, float b, float c)
         }
         if (v->detail > 1) {
             if (v->body->sprayLevel > 0.0f) {
-                Vec3 dir;
+                // 2026-12-15 (iteration 219): origin is constructed before dir in the original (unwind states 3 / 4).
                 Vec3 origin;
+                Vec3 dir;
                 dir.x = v->body->sprayDir.x;
                 dir.y = v->body->sprayDir.y;
                 dir.z = v->body->sprayDir.z;
@@ -368,15 +368,14 @@ void Car::UpdateTyreTracks()
 // value before the state byte.
 void Car::DrawGauges()
 {
-    CarGaugeView* v = (CarGaugeView*)this;
 #define TEX ((GaugeTextures*)DAT_0056b0c8)
     int base;
     if (!DAT_00501310) {
         base = TEX->plain;
     } else if (DAT_00501300[0]) {
-        base = v->textureB;
+        base = metersMph;
     } else {
-        base = v->textureA;
+        base = metersKmh;
     }
     int needles = TEX->needles;
     int gear = TEX->gear;
@@ -391,23 +390,23 @@ void Car::DrawGauges()
     fh = (float)ih;
     sx = fw / 1024.0f;
     sy = fh / 768.0f;
-    pos[0].x = pos[3].x = sx * v->x;
-    pos[1].x = pos[2].x = (v->x + 256.0f) * sx;
-    pos[0].y = pos[1].y = sy * v->y;
-    pos[2].y = pos[3].y = (256.0f + v->y) * sy;
+    pos[0].x = pos[3].x = sx * dashPos.x;
+    pos[1].x = pos[2].x = (dashPos.x + 256.0f) * sx;
+    pos[0].y = pos[1].y = sy * dashPos.y;
+    pos[2].y = pos[3].y = (256.0f + dashPos.y) * sy;
     ((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture((void*)base);
     ((RaceDeviceSlots*)DAT_0056b0ac)->DrawRect(pos, color, 1.0f, 1.0f);
-    int ge = v->drive.GetEngagedGear() + 1;
+    int ge = drivetrain.GetEngagedGear() + 1;
     uv[0].y = uv[1].y = 0.0f;
     uv[2].y = uv[3].y = 1.0f;
     uv[0].x = uv[3].x = (float)0.125f * ge;
     uv[1].x = uv[2].x = uv[3].x + 0.125f;
-    pos[0].x = pos[3].x = v->gearX;
-    pos[0].y = pos[1].y = v->gearY;
-    pos[1].x = pos[2].x = v->gearX + 16.0f;
-    pos[2].y = pos[3].y = 32.0f + v->gearY;
-    float tx = v->x;
-    float ty = v->y;
+    pos[0].x = pos[3].x = overlayGearLocation[0];
+    pos[0].y = pos[1].y = overlayGearLocation[1];
+    pos[1].x = pos[2].x = overlayGearLocation[0] + 16.0f;
+    pos[2].y = pos[3].y = 32.0f + overlayGearLocation[1];
+    float tx = dashPos.x;
+    float ty = dashPos.y;
     int i;
     tx *= sx;
     ty *= sy;
@@ -423,19 +422,19 @@ void Car::DrawGauges()
         return;
     }
     {
-        RawVec3* vel = &v->body->vel;
-        float speed = (float)sqrt(vel->x * vel->x + vel->y * vel->y + vel->z * vel->z) * 3.6f / v->speedMax;
+        ScenePoint* vel = &body->vel;
+        float speed = (float)sqrt(vel->x * vel->x + vel->y * vel->y + vel->z * vel->z) * 3.6f / overlaySpeedMax;
         if (*(int*)&speed < 0) {
             speed = 0.0f;
         } else if (*(int*)&speed > 0x3f800000) {
             speed = 1.0f;
         }
-        RotateQuad((float*)pos, 0.78539819f, speed, v->speedHalf * 0.5f, v->speedFrom - v->speedTo, v->speedTo);
+        RotateQuad((float*)pos, 0.78539819f, speed, overlaySpeedSize.x * 0.5f, overlaySpeedSize.y - overlaySpeedSize.z, overlaySpeedSize.z);
         for (i = 0; 4 > i; ++i) {
             pos[i].x *= sx;
             pos[i].y *= sy;
-            pos[i].x += (v->x + v->rpmX) * sx;
-            pos[i].y += (v->rpmY + v->y) * sy;
+            pos[i].x += (dashPos.x + overlaySpeedLocation[0]) * sx;
+            pos[i].y += (overlaySpeedLocation[1] + dashPos.y) * sy;
         }
         uv[0].x = uv[3].x = 0.0f;
         uv[1].x = uv[2].x = 1.0f;
@@ -443,18 +442,18 @@ void Car::DrawGauges()
         uv[2].y = uv[3].y = 0.5f;
         ((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture((void*)needles);
         ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, color, 1.0f, 1.0f);
-        float rpm = v->drive.GetSmoothedRpm() / v->rpmMax;
+        float rpm = drivetrain.GetSmoothedRpm() / overlayRpmMax;
         if (*(int*)&rpm < 0) {
             rpm = 0.0f;
         } else if (*(int*)&rpm > 0x3f800000) {
             rpm = 1.0f;
         }
-        RotateQuad((float*)pos, 0.78539819f, rpm, 0.5f * v->rpmHalf, v->rpmFrom - v->rpmTo, v->rpmTo);
+        RotateQuad((float*)pos, 0.78539819f, rpm, 0.5f * overlayRpmSize.x, overlayRpmSize.y - overlayRpmSize.z, overlayRpmSize.z);
         for (i = 0; i < 4; i++) {
             pos[i].x *= sx;
             pos[i].y *= sy;
-            pos[i].x += (v->speedX + v->x) * sx;
-            pos[i].y += (v->speedY + v->y) * sy;
+            pos[i].x += (overlayRpmLocation[0] + dashPos.x) * sx;
+            pos[i].y += (overlayRpmLocation[1] + dashPos.y) * sy;
         }
         uv[0].x = uv[3].x = 0.0f;
         uv[1].x = uv[2].x = 1.0f;
@@ -484,7 +483,7 @@ void RotateQuad(float* out, float base, float fraction, float a, float b, float 
 // FUNCTION: RALLYTROPHY 0x46a850
 void Car::FlushMessageQueue()
 {
-    ((CarGaugeView*)this)->queue.Flush(((CarGaugeView*)this)->time);
+    queue.Flush(raceTime);
 }
 
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.

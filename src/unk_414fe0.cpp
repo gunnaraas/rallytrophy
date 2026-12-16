@@ -1,6 +1,7 @@
 // Stage helpers 0x414fe0-0x416220.
 // 2026-12-14 (iteration 168): one TU with the former unk_415370.cpp (StageSoundLoader::LoadSounds 0x415370 sits between
 // 0x4150b0 and 0x416000 in the original; its key tables/strings are file-statics already). Bytes identical.
+#include "stage.h" // 2026-12-15 (iteration 237): the StageSounds methods are Stage members
 #include <stddef.h>
 #include "nullstr.h"
 #include <math.h>
@@ -124,6 +125,8 @@ struct StageSurfaceSounds {
     SET.volRange *= 0.2777778f;
 
 // VC6 std::string layout twin for LoadSounds' mixed out-of-line and inline path operations.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct LoadSoundsPath {
     LoadSoundsPath() : alloc(std::allocator<char>()) { Tidy(false); }
     LoadSoundsPath(const std::string& x) : alloc(*(const std::allocator<char>*)&x)
@@ -162,15 +165,16 @@ struct LoadSoundsPath {
 // Chars6 is written as VC6 operator[] (len < 6 || ptr == 0), _Freeze and _Grow(len) with an unsigned char& Refcnt
 // helper.
 // History: analysis/history/unk_414fe0.md
-void StageSounds::FUN_00414fe0(PlaceObj* o)
+// 2026-12-15 (iteration 237): Stage member (was StageSounds::FUN_00414fe0; `Vector3* slot = &slots[n];` and slot->x / y / z)
+void Stage::AddStart(PlaceObj* o)
 {
     int n = 0;
     if (o->name.len == 7)
         n = *o->name.Chars6() - '0';
-    Vector3* slot = &slots[n];
-    slot->x = o->f[5];
-    slot->y = o->f[6];
-    slot->z = o->f[7];
+    StStart* slot = &starts[n];
+    slot->position[0] = o->f[5];
+    slot->position[1] = o->f[6];
+    slot->position[2] = o->f[7];
 }
 
 // point * rotation rows (stride 16) + trans into result, a hand-written x87 block in the original
@@ -245,6 +249,8 @@ inline void PlaceCross(const float* ca, const float* cb, float* cresult)
     __asm fstp dword ptr [eax+8]
 }
 
+// 2026-12-15 (iteration 237): PlaceVec and PlaceRec moved to include/stage.h (Stage::splits / arra08). Old text:
+#if 0
 struct PlaceVec {
     float x, y, z;
     void operator-=(const PlaceVec& v)
@@ -276,19 +282,21 @@ struct PlaceRec {
     float length;                      // 0x3c
     float radius, radius2;             // 0x40, 0x44
 };
+#endif
 
 __forceinline const char* CS(PlaceStr* s) { return s->ptr ? s->ptr : NullStr::Get(); }
 
 // FUNCTION: RALLYTROPHY 0x4150b0
 // pd is declared after the scale; `double inv = 1.0f / len; rec->dir *= (float)inv;` places the store one gap later.
 // History: analysis/history/unk_414fe0.md
-void StageSounds::AddSplit(PlaceObj* o)
+// 2026-12-15 (iteration 237): Stage member (was StageSounds::AddSplit with `PlaceRec* rec = (PlaceRec*)&placed[n * 0x12];`)
+void Stage::AddSplit(PlaceObj* o)
 {
     if (strlen(CS(&o->name)) < 8)
         return;
     const char* t = CS(&o->name);
     int n = t[6] * 10 + t[7] - 0x210;
-    PlaceRec* rec = (PlaceRec*)&placed[n * 0x12];
+    PlaceRec* rec = &splits[n];
         PlaceVec ext;
     ext.z = 0.0f;
     ext.y = 0.0f;
@@ -333,7 +341,8 @@ void StageSounds::AddSplit(PlaceObj* o)
 // Surface sets are five SurfSlot[16] member arrays indexed `roll[k]`; scales use an inline V2::operator*=(const
 // float&).
 // History: analysis/history/unk_415370.md
-void StageSoundLoader::LoadSounds()
+// 2026-12-15 (iteration 240): a Stage member (was StageSoundLoader::LoadSounds, a data-less view; the raw FLD offsets are the Stage's).
+void Stage::LoadSounds()
 {
     FLD(int, 0x15f8) = 0;
     FLD(int, 0x15fc) = 0;
@@ -369,7 +378,7 @@ void StageSoundLoader::LoadSounds()
             path.AppendCString(cfg.GetString(Event1File));
             Sample* smp = DAT_0056b0b0->LoadSample(path.c_str());
             AmbientSound* e = &FLD(AmbientSound*, 0x15fc)[i];
-            *(Sample**)((unsigned char*)e + 0x70) = smp;
+            e->eventSample = smp; // 2026-12-15 (iteration 237): was `*(Sample**)((unsigned char*)e + 0x70) = smp;`
             e->SetSample(smp);
             *(V2*)&e->minTime = *(V2*)&cfg.GetVector2(Event1Delay);
             *(V2*)&e->minVol = *(V2*)&cfg.GetVector2(Event1Volume);
@@ -408,7 +417,8 @@ SoundHolder416000::SoundHolder416000()
 extern int DAT_0050143c;
 
 // FUNCTION: RALLYTROPHY 0x416010
-void StageSounds::PlayAll()
+// 2026-12-15 (iteration 237): Stage member (was StageSounds::PlayAll: ambientTrack / pointCount / points)
+void Stage::PlayAll()
 {
     SoundSource* p;
     int n;
@@ -417,7 +427,7 @@ void StageSounds::PlayAll()
         DAT_0056b0b0->Play(ambientTrack);
     c = pointCount;
     if (0 < c) {
-        p = points;
+        p = sounds24d4;
         n = c;
         do {
             p->Play();
@@ -428,7 +438,8 @@ void StageSounds::PlayAll()
 }
 
 // FUNCTION: RALLYTROPHY 0x416050
-void StageSounds::StopAll()
+// 2026-12-15 (iteration 237): Stage member (was StageSounds::StopAll; points is sounds24d4)
+void Stage::StopAll()
 {
     if (ambientTrack != 0)
         DAT_0056b0b0->Stop(ambientTrack);
@@ -444,7 +455,7 @@ void StageSounds::StopAll()
     }
     int n2 = pointCount;
     if (0 < n2) {
-        SoundSource* q = points;
+        SoundSource* q = sounds24d4;
         int j = n2;
         do {
             q->Stop();
@@ -455,7 +466,8 @@ void StageSounds::StopAll()
 }
 
 // FUNCTION: RALLYTROPHY 0x4160c0
-void StageSounds::UpdateAmbient(int dt)
+// 2026-12-15 (iteration 237): Stage member (was StageSounds::UpdateAmbient)
+void Stage::UpdateAmbient(int dt)
 {
     int i = 0;
     int off = 0;
@@ -478,38 +490,47 @@ void StageSounds::UpdateAmbient(int dt)
 // The four 16-entry sound tables of the stage (0x2c bytes each) inside the header's unk1604 gap.
 // 2026-12-15 (iteration 199): StageSoundSlot and the four tables are members of StageSounds now (unk_414fe0.h);
 // the StageSoundTables view struct is gone.
+// 2026-12-15 (iteration 237): the tables are Stage's SampleHolder arrays (samples1608 / 18c8 / 1b88 / 1e48); old lines:
+#if 0
 typedef char StageSoundSlot_size_check[sizeof(StageSoundSlot) == 0x2c ? 1 : -1];
 typedef char StageSounds_brake_check[offsetof(StageSounds, brake) == 0x1e48 ? 1 : -1];
+#endif
+typedef char SampleHolder_size_check[sizeof(SampleHolder) == 0x2c ? 1 : -1];
+typedef char Stage_brake_check[offsetof(Stage, samples1e48) == 0x1e48 ? 1 : -1];
 
 // FUNCTION: RALLYTROPHY 0x4161c0
-BYTE* StageSounds::GetRollSound(int i)
+// 2026-12-15 (iteration 237): Stage member (was StageSounds::GetRollSound returning `(BYTE*)&roll[i]`)
+SampleHolder* Stage::GetRollSound(int i)
 {
-    BYTE* r = 0;
-    if (i >= 0 && i < 0x10) r = (BYTE*)&roll[i];
+    SampleHolder* r = 0;
+    if (i >= 0 && i < 0x10) r = &samples1608[i];
     return r;
 }
 
 // FUNCTION: RALLYTROPHY 0x4161e0
-BYTE* StageSounds::GetGroundSound(int i)
+// 2026-12-15 (iteration 237): Stage member (was StageSounds::GetGroundSound returning `(BYTE*)&ground[i]`)
+SampleHolder* Stage::GetGroundSound(int i)
 {
-    BYTE* r = 0;
-    if (i >= 0 && i < 0x10) r = (BYTE*)&ground[i];
+    SampleHolder* r = 0;
+    if (i >= 0 && i < 0x10) r = &samples18c8[i];
     return r;
 }
 
 // FUNCTION: RALLYTROPHY 0x416200
-BYTE* StageSounds::GetSlideSound(int i)
+// 2026-12-15 (iteration 237): Stage member (was StageSounds::GetSlideSound returning `(BYTE*)&slide[i]`)
+SampleHolder* Stage::GetSlideSound(int i)
 {
-    BYTE* r = 0;
-    if (i >= 0 && i < 0x10) r = (BYTE*)&slide[i];
+    SampleHolder* r = 0;
+    if (i >= 0 && i < 0x10) r = &samples1b88[i];
     return r;
 }
 
 // FUNCTION: RALLYTROPHY 0x416220
-BYTE* StageSounds::GetBrakeSound(int i)
+// 2026-12-15 (iteration 237): Stage member (was StageSounds::GetBrakeSound returning `(BYTE*)&brake[i]`)
+SampleHolder* Stage::GetBrakeSound(int i)
 {
-    BYTE* r = 0;
-    if (i >= 0 && i < 0x10) r = (BYTE*)&brake[i];
+    SampleHolder* r = 0;
+    if (i >= 0 && i < 0x10) r = &samples1e48[i];
     return r;
 }
 

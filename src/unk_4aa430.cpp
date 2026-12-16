@@ -50,7 +50,7 @@ static unsigned short DAT_0057a7d8[0x400];  // wide copy of Print's text
 WrappedGlyphFont::WrappedGlyphFont(RenderDevice* device, const char* fontName, float sx, float sy)
 {
     texture = 0;
-    color = 0xffffffff;
+    color.value = 0xffffffff;
     Load(fontName);
     CreateTexture(device, texture);
     VidImage* image = texture;
@@ -194,7 +194,7 @@ void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const u
         } else if (c == 10) {
             pen = x;
             size.x = x;
-            float line = lineH * scaleY;
+            float line = lineHeight * scaleY;
             baseY += line;
             size.y += line * sy;
         } else {
@@ -209,7 +209,7 @@ void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const u
                 quad.position[0].x = size.x;
                 quad.position[1].x = (glyph->w * scaleX) * sx + size.x;
                 quad.position[0].y = size.y;
-                quad.position[1].y = lineH * scaleY * sy + size.y;
+                quad.position[1].y = lineHeight * scaleY * sy + size.y;
                 quad.uv[0].x = glyph->u0;
                 quad.uv[0].y = glyph->v0;
                 quad.uv[1].x = glyph->u1;
@@ -247,28 +247,28 @@ void WrappedGlyphFont::DrawNameTagWide(RenderDevice* device, Camera* camera, Vec
     if (count == 0)
         return;
     float width = GetWidthW(text, 1) * scale;
-    float height = lineH * scale;
-    Vec3* right = &camera->right;
-    Vec3* up = &camera->up;
+    float height = lineHeight * scale;
+    Vec3* right = &camera->Right();
+    Vec3* up = &camera->Up();
     int mirrored = device->GetRenderState(0xe);
     const float* m = device->GetViewMatrix();
     float depth = m[6] * position->y + m[10] * position->z + m[2] * position->x + m[14];
     Vec3 cursor = *(const Vec3*)position; // Vec3Slot has the layout of Vec3
     cursor -= *right * (width * 0.5f);
     cursor += *up * (height * 0.5f);
-    const BYTE* argb = (const BYTE*)&color;
-    sprite.unk60.v[0] = argb[2] * (1.0f / 255.0f);
-    sprite.unk60.v[1] = argb[1] * (1.0f / 255.0f);
-    sprite.unk60.v[2] = argb[0] * (1.0f / 255.0f);
+    // 2026-12-15 (iteration 238): was `const BYTE* argb = (const BYTE*)&color;` and argb[2] / argb[1] / argb[0] (color is Color).
+    sprite.unk60.v[0] = color.r * (1.0f / 255.0f);
+    sprite.unk60.v[1] = color.g * (1.0f / 255.0f);
+    sprite.unk60.v[2] = color.b * (1.0f / 255.0f);
     EffectVertex v[4];
     v[0].color = color;
     v[1].color = color;
     v[2].color = color;
     v[3].color = color;
-    v[0].normal = -camera->forward;
-    v[1].normal = -camera->forward;
-    v[2].normal = -camera->forward;
-    v[3].normal = -camera->forward;
+    v[0].normal = -camera->Forward();
+    v[1].normal = -camera->Forward();
+    v[2].normal = -camera->Forward();
+    v[3].normal = -camera->Forward();
     v[0].u2 = 0;
     v[1].u2 = 0;
     v[2].u2 = 0;
@@ -284,7 +284,7 @@ void WrappedGlyphFont::DrawNameTagWide(RenderDevice* device, Camera* camera, Vec
         if (c == ' ') {
             cursor += *right * (float)spaceW * scale;
         } else if (c == '\n') {
-            lineStart -= *up * scale * (float)lineH;
+            lineStart -= *up * scale * (float)lineHeight;
             cursor.x = lineStart.x;
             cursor.y = lineStart.y;
             cursor.z = lineStart.z;
@@ -305,8 +305,8 @@ void WrappedGlyphFont::DrawNameTagWide(RenderDevice* device, Camera* camera, Vec
             if (!mirrored) {
                 v[1].position += *right * quadW;
                 v[2].position += *right * quadW;
-                v[2].position -= *up * scale * (float)lineH;
-                v[3].position -= *up * scale * (float)lineH;
+                v[2].position -= *up * scale * (float)lineHeight;
+                v[3].position -= *up * scale * (float)lineHeight;
                 v[0].u = v[3].u = glyph->u0;
                 v[0].v = v[1].v = glyph->v0;
                 v[1].u = v[2].u = glyph->u1;
@@ -314,8 +314,8 @@ void WrappedGlyphFont::DrawNameTagWide(RenderDevice* device, Camera* camera, Vec
             } else {
                 v[2].position += *right * quadW;
                 v[3].position += *right * quadW;
-                v[1].position -= *up * scale * (float)lineH;
-                v[2].position -= *up * scale * (float)lineH;
+                v[1].position -= *up * scale * (float)lineHeight;
+                v[2].position -= *up * scale * (float)lineHeight;
                 v[0].u = v[1].u = glyph->u0;
                 v[0].v = v[3].v = glyph->v0;
                 v[2].u = v[3].u = glyph->u1;
@@ -328,7 +328,7 @@ void WrappedGlyphFont::DrawNameTagWide(RenderDevice* device, Camera* camera, Vec
 }
 
 // FUNCTION: RALLYTROPHY 0x4aa430
-float GlyphFont::GetWidth(const char* text, int raw)
+float WrappedGlyphFont::GetWidth(const char* text, int raw)
 {
     AnsiToWide(DAT_0057a7d8, text, -1);
     return GetWidthW(DAT_0057a7d8, raw);
@@ -338,7 +338,7 @@ float GlyphFont::GetWidth(const char* text, int raw)
 // Re-read the glyph through `glyphs[map[idx]]` at every use (no FontGlyph* local) so the sum is emitted b, w, a.
 // Guarded do-while: `if (i < len) { p = text; do {...} while (i < len); }`.
 // History: analysis/history/unk_4aa430.md
-float GlyphFont::GetWidthW(const unsigned short* text, int raw)
+float WrappedGlyphFont::GetWidthW(const unsigned short* text, int raw)
 {
     float maxW = 0.0f;
     float w = 0.0f;
@@ -368,7 +368,7 @@ float GlyphFont::GetWidthW(const unsigned short* text, int raw)
 // Returns the size through a hidden by-value Vec2 return pointer (eax = out); the caller PrintWide 0x4a97f0 gets
 // an extra EH state.
 // History: analysis/history/unk_4aa430.md
-Vec2 GlyphFont::Measure(const unsigned short* text, float sx, float sy)
+Vec2 WrappedGlyphFont::Measure(const unsigned short* text, float sx, float sy)
 {
     Vec2 size;
     size.x = 0.0f;
@@ -381,7 +381,7 @@ Vec2 GlyphFont::Measure(const unsigned short* text, float sx, float sy)
             size.x += spaceW * scaleX * sx;
         } else if (c == '\n') {
             size.x = DAT_004e134c;
-            size.y += lineH * scaleY * sy;
+            size.y += lineHeight * scaleY * sy;
         } else {
             int idx = c - firstChar;
             if (idx < 0 || idx >= mapCount) idx = 5;
@@ -390,7 +390,7 @@ Vec2 GlyphFont::Measure(const unsigned short* text, float sx, float sy)
             }
         }
     }
-    size.y += lineH * scaleY * sy;
+    size.y += lineHeight * scaleY * sy;
     return size;
 }
 
@@ -408,7 +408,7 @@ void FUN_004aabf0()
 }
 
 // FUNCTION: RALLYTROPHY 0x4aa9c0
-void GlyphFont::Load(const char* name)
+void WrappedGlyphFont::Load(const char* name)
 {
     char path[256];
     sprintf(path, "%s%s", name, ".tga");
@@ -419,7 +419,7 @@ void GlyphFont::Load(const char* name)
     f->Read(&spacing, 4);
     f->Read(&scaleX, 4);
     f->Read(&scaleY, 4);
-    f->Read(&lineH, 4);
+    f->Read(&lineHeight, 4);
     f->Read(&firstChar, 4);
     f->Read(&mapCount, 4);
     f->Read(&glyphCount, 4);

@@ -4,7 +4,9 @@
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
+#include "hud_pair.h"
 // HitTest destroys its by-value point, as well as the point passed to Contains.
+#if 0
 #define HITPOINT_DEFINED
 class HitPoint {
 public:
@@ -12,12 +14,24 @@ public:
     ~HitPoint() {}
     float x, y;
 };
+#endif
 #include "unk_450ee0.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <vector>
 #include "unk_43d770.h"
+// 2026-12-15 (iteration 241): m_game is read as the Game (was the GameView view): the Game class and its remaining prerequisite headers.
+#include "unk_445e80.h"
+#include "unk_43f9e0.h"
+#include "unk_439170.h"
+#include "unk_43c590.h"
+#include "unk_43a390.h"
+#include "unk_44ea60.h"
+#include "unk_44b930.h"
+#include "unk_441370.h"
+#include "unk_45e480.h"
+#include "unk_4303e0.h"
 
 // ---- Group A: static colours (original: 0x437ea0-0x4381b4) ----
 // Ten file-scope colour objects with an inline constructor and an empty destructor: each gives four `_$E` COMDATs
@@ -278,7 +292,10 @@ void MenuScreen::DrawCellA(float x, float y, float w, float h, Color color, int 
     pos[1].x = x + w; pos[1].y = y;
     pos[2].x = x + w; pos[2].y = y + h;
     pos[3].x = x; pos[3].y = y + h;
-    DAT_0056b0ac->vf35((Sprite*)((GameView*)m_game)->GetMenuItems());
+#if 0 // 2026-12-16 (iteration 248): MenuGame is Game: the interim view cast is gone
+    DAT_0056b0ac->vf35((Sprite*)((Game*)m_game)->GetMenuItems()); // 2026-12-15 (iteration 241): interim view cast: MenuGame (m_game) is a view of the Game; was `(GameView*)`
+#endif
+    DAT_0056b0ac->vf35((Sprite*)m_game->GetMenuItems());
     ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }
 
@@ -300,7 +317,10 @@ void MenuScreen::DrawCellB(float x, float y, float w, float h, Color color, int 
     pos[1].x = x + w; pos[1].y = y;
     pos[2].x = x + w; pos[2].y = y + h;
     pos[3].x = x; pos[3].y = y + h;
-    DAT_0056b0ac->vf35((Sprite*)((GameView*)m_game)->GetMenuItems());
+#if 0 // 2026-12-16 (iteration 248): MenuGame is Game: the interim view cast is gone
+    DAT_0056b0ac->vf35((Sprite*)((Game*)m_game)->GetMenuItems()); // 2026-12-15 (iteration 241): interim view cast: MenuGame (m_game) is a view of the Game; was `(GameView*)`
+#endif
+    DAT_0056b0ac->vf35((Sprite*)m_game->GetMenuItems());
     ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }
 
@@ -316,7 +336,7 @@ void MenuScreen::DrawSlider(float x, float y, int value, int selected)
 }
 
 // FUNCTION: RALLYTROPHY 0x438810
-void MenuScreen::DrawSpinner(TextRenderer* text, std::string* label, float x, float y, float w, int enabled,
+void MenuScreen::DrawSpinner(WrappedGlyphFont* text, std::string* label, float x, float y, float w, int enabled,
                              Color color, int value, int lo, int hi)
 {
     Color white;
@@ -332,7 +352,7 @@ void MenuScreen::DrawSpinner(TextRenderer* text, std::string* label, float x, fl
     DrawCellA(x, y, aw, h, white, enabled && value > lo);
     x = (w * 0.5f - 16.0f) + (aw + x);
     x -= text->GetWidth(label->c_str(), 0) * 0.5f;
-    text->color = col.value;
+    text->color.value = col.value;
     text->Print(DAT_0056b0ac, x, y, label->c_str(), 0, 1.0f, 1.0f);
     GetDefaultPoint();
     DrawCellB(right, y, aw, h, white, enabled && value < hi);
@@ -341,7 +361,7 @@ void MenuScreen::DrawSpinner(TextRenderer* text, std::string* label, float x, fl
 // FUNCTION: RALLYTROPHY 0x438990
 // The -1 lives in edi because DrawCellA/DrawCellB/vf66 take Color by value (bitwise copy of `color`).
 // original: FUN_00438990 (thiscall, ret 0x20; draws one icon sprite between two cell backgrounds; `text` unused)
-void MenuScreen::DrawIconCell(TextRenderer* text, SpriteCell* cell, float x, float y, int selected, int icon, int a, int b)
+void MenuScreen::DrawIconCell(WrappedGlyphFont* text, SpriteCell* cell, float x, float y, int selected, int icon, int a, int b)
 {
     Color color;                       // slot 0x1c: white, the colour of both cell backgrounds and the icon
     Color other;                       // slot 0x18: selected/unselected colour, stored but never read
@@ -452,7 +472,7 @@ void MenuScreen::DeleteItemRects()
 }
 
 // FUNCTION: RALLYTROPHY 0x438d80
-void MenuScreen::DrawToggle(TextRenderer* text, MenuLabel* labels, float x, float y, float w, int selected, int value,
+void MenuScreen::DrawToggle(WrappedGlyphFont* text, MenuLabel* labels, float x, float y, float w, int selected, int value,
                             int a, int b)
 {
     DrawSelector(text, &labels[value].text, x, y, w, selected, value, a, b);
@@ -460,7 +480,7 @@ void MenuScreen::DrawToggle(TextRenderer* text, MenuLabel* labels, float x, floa
 
 // FUNCTION: RALLYTROPHY 0x438dc0
 // Default construction precedes white assignment to preserve VC6 EH-state scheduling.
-void MenuScreen::DrawSelector(TextRenderer* text, std::string* value, float x, float y, float w, int selected,
+void MenuScreen::DrawSelector(WrappedGlyphFont* text, std::string* value, float x, float y, float w, int selected,
                               int current, int lo, int hi)
 {
     Color white;
@@ -473,7 +493,7 @@ void MenuScreen::DrawSelector(TextRenderer* text, std::string* value, float x, f
     DrawCellA(x, y, sx, sy, white, selected && current > lo);
     x = (x + sx) + (w * 0.5f - 16.0f);
     x -= text->GetWidth(value->c_str(), 0) * 0.5f;
-    text->color = col.value;
+    text->color.value = col.value;
     text->Print(DAT_0056b0ac, x, y, value->c_str(), 0, 1.0f, 1.0f);
     G_Point tmp;
     HudPoint_Default(&tmp);
@@ -487,7 +507,7 @@ void MenuScreen::DrawCursor(HudPoint position)
 }
 
 // FUNCTION: RALLYTROPHY 0x438f90
-int MenuScreen::HitTest(HitPoint position, int first, int last)
+int MenuScreen::HitTest(Pair position, int first, int last)
 {
     int end;
     if (first == -1) {
@@ -532,7 +552,10 @@ void MenuScreen::DrawBar(float x, float y, float w, float h, int value)
     pos[2].x = x + w; pos[2].y = y + h;
     pos[3].x = x; pos[3].y = y + h;
     color.value = -1;
-    DAT_0056b0ac->vf35((Sprite*)((GameView*)m_game)->GetMenuItems());
+#if 0 // 2026-12-16 (iteration 248): MenuGame is Game: the interim view cast is gone
+    DAT_0056b0ac->vf35((Sprite*)((Game*)m_game)->GetMenuItems()); // 2026-12-15 (iteration 241): interim view cast: MenuGame (m_game) is a view of the Game; was `(GameView*)`
+#endif
+    DAT_0056b0ac->vf35((Sprite*)m_game->GetMenuItems());
     ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
     float fill = (value * 2.24f + 16.0f) * 0.00390625f;
     uv[0].y = uv[1].y = 0.25f;

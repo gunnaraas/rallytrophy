@@ -14,13 +14,16 @@ static inline int FloatBits(const float& f) { return *(const int*)&f; }
 static inline float AbsF(float f) { return (float)fabs(f); }
 
 struct PS { float x,y,z; PS operator*(float) const; };
-#pragma comment(linker, "/alternatename:??DPS@@QBE?AU0@M@Z=??DScenePoint@@QBE?AU0@M@Z")
+#pragma comment(linker, "/alternatename:??DPS@@QBE?AU0@M@Z=??DVec3@@QBE?AV0@M@Z")
 // x = px + q.x (etc.), each sum also stored to out
 static inline void AddOut(float& x, float& y, float& z, float px, float py, float pz, float* out, const PS& q) { x = px + q.x; out[0] = x; y = py + q.y; out[1] = y; z = pz + q.z; out[2] = z; }
 struct P3 { float x,y,z; };
 struct Pod3 { float x, y, z; Pod3& operator+=(const Vec3& o) { x += o.x; y += o.y; z += o.z; return *this; }
-    Pod3& operator+=(const PS& o) { x += o.x; y += o.y; z += o.z; return *this; }
+    Pod3& operator+=(const PS& o) { x += o.x; y += o.y; z += o.z; return *this; } };
+// 2026-12-15 (iteration 223): ScenePoint is a typedef of Vec3; the ScenePoint operator+= of Pod3 was (the Vec3 one above):
+#if 0
     Pod3& operator+=(const ScenePoint& o) { x += o.x; y += o.y; z += o.z; return *this; } };
+#endif
 #pragma comment(linker, "/alternatename:_fun_004b3800=?TriClosest4b@@YAMPAM0000@Z")
 #pragma comment(linker, "/alternatename:_fun_004b4090=?SweepSphereEdge@@YADPAM0M0000@Z")
 // FUNCTION: RALLYTROPHY 0x4b3800
@@ -130,10 +133,11 @@ float __cdecl TriClosest4b(float* point, float* origin, float* e1, float* e2, fl
 void __cdecl FUN_004b3dd0(const Vec3* point, const Vec3* start, const Vec3* dir, Vec3* out)
 {
     // Vec3 params cast to ScenePoint: the original's vector class has the out-of-line operators 0x414330/0x40b0c0/0x419f00.
-    const ScenePoint& P = *(const ScenePoint*)point;
-    const ScenePoint& S = *(const ScenePoint*)start;
-    const ScenePoint& D = *(const ScenePoint*)dir;
-    ScenePoint& O = *(ScenePoint*)out;
+    // 2026-12-15 (iteration 225): Vec3 and ScenePoint are one class now, so the casts are gone; the references stay as the readable names.
+    const Vec3& P = *point;
+    const Vec3& S = *start;
+    const Vec3& D = *dir;
+    Vec3& O = *out;
     ScenePoint rel = P - S;
     float t = rel.y * D.y;
     t += rel.x * D.x;
@@ -304,6 +308,7 @@ static __forceinline bool SmallestRoot(float a, float b, float c, float& u)
 // 2026-12-13 (iteration 140, rung 3b, ~330 compiles incl. 720-variant sweep): 83 stays (1029 = original). Found: the prologue/EH-store schedule diff is driven by WHERE the `t = 0.0f` store sits in the first basic block. With `float t = 0.0f;` anywhere before `dd` (and after e/w) the first 25 instructions match the original exactly (the early store takes the slot that moves `mov [esp+4c],1` after the first fsub), but the store itself is then scheduled early (extra `mov [t],0` beside the EH store, missing late one; 201 bytes incl. slots). After dd (current) the store is late as in the original but the prologue is the old diff. All 720 orderings of wd/ww/ed/ee/dd/t: current best. Also inert: 1-8 extra initialised int/float locals (lever s), POD P3 for e/w (835), p declared at top (582), separate tc temp for the cylinder root (639), e/w bind/decl/statement orders, x-first per-field forms. Lead: need an early IR node that sinks to the original's late `mov [t],0` slot (a phantom node with no instruction of its own).
 // 2026-12-14 (iteration 163, rung 3b, ~14 compiles): 83 -> 77 differing bytes (size 1029 = original, insdiff --norm still 16 lines): kept per-field `e.x -= va.x; ...` / `w.x -= va.x; ...` after the member-wise copy (natural). No change: e copied after the va/vd bindings (b-first), t = 0 right after `side` (584 bytes), k temp for b2 (681), c2 factored as ee*(r*r-ww) (508), (1.0f/ee) multiply (342), dir[i] read through vd (101), x-first per-field e/w (844, size 1013). Slots ee/side/b2/t still 0x60/0x58/0x54/0x64 vs original 0x54/0x58/0x64/0x60 (b2 outranks ee by count); left: prologue schedule + those slots.
 // 2026-12-14 merge review: kept. e and w are already copied member-wise, so the per-field subtract keeps one spelling for the whole block (no operator mix), and it matches the original's per-field shape (x folded, y/z copied then subtracted); not a reschedule-only spelling.
+// 2026-12-15 (iteration 232, rung 3, 2 compiles, no change): e/w subtracts interleaved after both copies (1037 bytes, 817 differing), e/w built as `ScenePoint e(vb.x - va.x, ...)` constructor forms (1028 bytes, 894). Same as the earlier ctor/interleave probes; 77 stays.
 char __cdecl SweepSphereEdge(float* org, float* dir, float r, float* a, float* b, float* tBest, float* hit)
 {
     const ScenePoint& va = *(ScenePoint*)a;

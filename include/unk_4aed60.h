@@ -2,6 +2,8 @@
 #define UNK_4AED60_H
 #include "unk_45e480.h"
 
+// 2026-12-15 (iteration 228): TextureCacheState moved to include/texture_cache.h (Stage and the model loader use it too); old text:
+#if 0
 // Typed view of the opaque CarTextureCache storage (0x20 bytes).
 class TextureCacheState {
 public:
@@ -20,6 +22,9 @@ public:
     int flags;
     int detail;
 };
+
+#endif
+#include "texture_cache.h"
 
 class TextureInsertList : public List<Texture*> {
 public:

@@ -79,7 +79,7 @@ public:
 };
 
 // A 4x4 matrix whose constructor and destructor are out of line (the initialisers jump to them).
-class ShadowMat : public ViewMat {
+class ShadowMat : public SceneTransform {
 public:
     ShadowMat();
     ~ShadowMat();
@@ -330,7 +330,7 @@ ParallelShadow::ParallelShadow()
 {
     sysTexture = 0;
     SetFlag04(1);
-    flagsCC &= 0xfc;
+    boundsA.flags &= 0xfc; // 2026-12-15 (iteration 237): SceneNode::boundsA.flags (was flagsCC)
     flags |= 1;
     ready = 0;
     Mesh* m = new Mesh;
@@ -350,7 +350,7 @@ ParallelShadow::ParallelShadow()
     }
     for (int i = 0; i < 4; ++i)
         casters[i] = 0;
-    unk8 = 1;
+    id = 1; // 2026-12-15 (iteration 237): SceneNode::id (was unk8)
 }
 
 // original: FUN_00470540
@@ -498,7 +498,7 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         g_shadowTriangleCount = 0;
         Vec3 c;
         Vec3& dir = LightRow(2);
-        Vec3* fwd = &camera->forward;
+        Vec3* fwd = &camera->Forward();
         // Keep the source products in the target's observed z/y/x accumulator order.
         float dt = fwd->z * dir.z;
         dt = fwd->y * dir.y + dt;
@@ -510,17 +510,17 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
             c.x = camera->position.x;
             c.y = camera->position.y;
             c.z = camera->position.z;
-            c += *(Vec3*)&(*(ScenePoint*)fwd * (camera->boxMax[2] + 0.01f));
+            c += *(ScenePoint*)fwd * (camera->boundsA.b.z + 0.01f);
         } else {
             DAT_00509500 = -*fwd;
             c.x = camera->position.x;
             c.y = camera->position.y;
             c.z = camera->position.z;
-            c += *(Vec3*)&(*(ScenePoint*)fwd * (camera->boxMin[2] - 0.01f));
+            c += *(ScenePoint*)fwd * (camera->boundsA.a.z - 0.01f);
         }
         DAT_0050950c = c.x * DAT_00509500.x + c.z * DAT_00509500.z + c.y * DAT_00509500.y;
 
-        Vec3* up = &camera->up;
+        Vec3* up = &camera->Up();
         float ut = up->z * dir.z;
         ut = up->y * dir.y + ut;
         ut = up->x * dir.x + ut;
@@ -531,20 +531,20 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
             c.x = camera->position.x;
             c.y = camera->position.y;
             c.z = camera->position.z;
-            c += *(Vec3*)&(*(ScenePoint*)up * (camera->boxMax[1] + 0.01f));
+            c += *(ScenePoint*)up * (camera->boundsA.b.y + 0.01f);
         } else {
             DAT_00509510 = -*up;
             c.x = camera->position.x;
             c.y = camera->position.y;
             c.z = camera->position.z;
-            c += *(Vec3*)&(*(ScenePoint*)up * (camera->boxMin[1] - 0.01f));
+            c += *(ScenePoint*)up * (camera->boundsA.a.y - 0.01f);
         }
         float s1 = c.z * DAT_00509510.z;
         s1 += c.y * DAT_00509510.y;
         s1 += c.x * DAT_00509510.x;
         DAT_0050951c = s1;
 
-        Vec3* right = &camera->right;
+        Vec3* right = &camera->Right();
         float dz = dir.z; float rt = dz * right->z;
         rt = right->y * dir.y + rt;
         rt = right->x * dir.x + rt;
@@ -555,21 +555,21 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
             c.x = camera->position.x;
             c.y = camera->position.y;
             c.z = camera->position.z;
-            c += *(Vec3*)&(*(ScenePoint*)right * (camera->boxMax[0] + 0.01f));
+            c += *(ScenePoint*)right * (camera->boundsA.b.x + 0.01f);
         } else {
             DAT_00509520 = -*right;
             c.x = camera->position.x;
             c.y = camera->position.y;
             c.z = camera->position.z;
-            c += *(Vec3*)&(*(ScenePoint*)right * (camera->boxMin[0] - 0.01f));
+            c += *(ScenePoint*)right * (camera->boundsA.a.x - 0.01f);
         }
         DAT_0050952c = DAT_00509520.z * c.z + DAT_00509520.y * c.y + c.x * DAT_00509520.x;
-        Vec3 lo = *(Vec3*)camera->boxMin;
-        Vec3 hi = *(Vec3*)camera->boxMax;
+        Vec3 lo = camera->boundsA.a;
+        Vec3 hi = camera->boundsA.b;
 
         float low = 1000.0f;
         for (int i = 0; i < 4; i++) {
-            ShadowCaster* p = casters[i];
+            ModelObject* p = casters[i];
             if (p && p->position.y < low)
                 low = p->position.y;
         }
@@ -579,12 +579,12 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         lo.x -= 0.1f;
         hi.x += 0.1f;
         ScenePoint half;
-        half = *(ScenePoint*)&lo + *(ScenePoint*)&hi;
+        half = lo + hi;
         half.x *= 0.5f;
         half.y *= 0.5f;
         half.z *= 0.5f;
-        X87Xform(&g_shadowSphere.centre.x, &half.x, (const float*)&camera->right);
-        DAT_005095c0 = *(ViewMat*)&camera->right;
+        X87Xform(&g_shadowSphere.centre.x, &half.x, (const float*)&camera->Right());
+        DAT_005095c0 = *(SceneTransform*)&camera->Right();
         DAT_00509680.m[0] = lightMatrix.m[0];
         DAT_00509680.m[1] = lightMatrix.m[1];
         DAT_00509680.m[2] = lightMatrix.m[2];
@@ -606,7 +606,7 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         DAT_00509640.m[12] = -(DAT_00509680.m[12] * DAT_00509680.m[0] + DAT_00509680.m[14] * DAT_00509680.m[2] + DAT_00509680.m[13] * DAT_00509680.m[1]);
         DAT_00509640.m[13] = -(DAT_00509680.m[12] * DAT_00509680.m[4] + DAT_00509680.m[14] * DAT_00509680.m[6] + DAT_00509680.m[13] * DAT_00509680.m[5]);
         DAT_00509640.m[14] = -(DAT_00509680.m[12] * DAT_00509680.m[8] + DAT_00509680.m[14] * DAT_00509680.m[10] + DAT_00509680.m[13] * DAT_00509680.m[9]);
-        DAT_00509600.Multiply((const float*)&camera->right, DAT_00509640);
+        DAT_00509600.Multiply((const SceneTransform*)&camera->Right(), &DAT_00509640);
 
         Vec3 corners[8];
         corners[0].x = corners[1].x = corners[4].x = corners[5].x = lo.x;
@@ -626,7 +626,7 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
                 maxY = (float)fabs(t.y);
         }
         DAT_005096e0 = maxX * 1.01f;
-        g_shadowSphere.radius = camera->radius;
+        g_shadowSphere.radius = camera->boundsA.d;
         DAT_00509570.x = lightMatrix.m[0];
         DAT_00509570.y = lightMatrix.m[1];
         DAT_00509570.z = lightMatrix.m[2];
@@ -634,15 +634,15 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         DAT_005096d8 = 0.5f / DAT_005096e0;
         DAT_005096d4 = 0.5f / DAT_005096dc;
         DAT_00509560 = -LightRow(1);
-        DAT_00509550 = *(Vec3*)&(*(ScenePoint*)&DAT_00509570 * DAT_005096d8);
-        DAT_00509540 = *(Vec3*)&(*(ScenePoint*)&DAT_00509560 * DAT_005096d4);
+        DAT_00509550 = DAT_00509570 * DAT_005096d8;
+        DAT_00509540 = DAT_00509560 * DAT_005096d4;
 
         int n = context->views.m_count;
         for (int v = 0; v < n; v++) {
-            ShadowCaster* o = (ShadowCaster*)context->views.m_data[v];
-            if (((SceneNode*)o)->IsCurrent() && o->type == 1 && (o->flags & 4) && o->faceTable != 0) {
-                Vec3 d; d.x = g_shadowSphere.centre.x - o->center.x; d.y = g_shadowSphere.centre.y - o->center.y; d.z = g_shadowSphere.centre.z - o->center.z;
-                float r = g_shadowSphere.radius + o->radius;
+            ModelObject* o = (ModelObject*)context->views.m_data[v];
+            if (o->IsCurrent() && o->type == 1 && (o->flags & 4) && o->triangleCache != 0) {
+                Vec3 d; d.x = g_shadowSphere.centre.x - o->boundsA.c.x; d.y = g_shadowSphere.centre.y - o->boundsA.c.y; d.z = g_shadowSphere.centre.z - o->boundsA.c.z;
+                float r = g_shadowSphere.radius + o->boundsA.d;
                 float dist = d.z * dir.z; // chained: the original sums z, y, x in that association
                 dist = d.y * dir.y + dist;
                 dist = d.x * dir.x + dist;
@@ -727,9 +727,9 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
             spriteB.unk24 = 1;
             spriteB.unk60[3] *= 0.9f;
             if (DAT_005012e4)
-                RenderToTexture((ShadowCaster*)camera);
+                RenderToTexture((ModelObject*)camera);
             else
-                RasteriseSoftware((ShadowCaster*)camera);
+                RasteriseSoftware((ModelObject*)camera);
         }
     }
 }
@@ -737,7 +737,7 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
 // original: FUN_00471650
 // FUNCTION: RALLYTROPHY 0x471650
 // Software back end: fills the system texture, rasterises the lead object and the four casters, uploads.
-void ParallelShadow::RasteriseSoftware(ShadowCaster* lead)
+void ParallelShadow::RasteriseSoftware(ModelObject* lead)
 {
     if (!sysTexture || !ready) {
         return;
@@ -798,7 +798,7 @@ void ParallelShadow::RasteriseSoftware(ShadowCaster* lead)
 // original: FUN_004717e0
 // FUNCTION: RALLYTROPHY 0x4717e0
 // Hardware back end: renders the casters orthographically into the render-target texture.
-void ParallelShadow::RenderToTexture(ShadowCaster* lead)
+void ParallelShadow::RenderToTexture(ModelObject* lead)
 {
     ShadowTarget* target = (ShadowTarget*)spriteA.texture;
     void* handle = target->unk18;
@@ -808,7 +808,7 @@ void ParallelShadow::RenderToTexture(ShadowCaster* lead)
     }
     int vx, vy, vw, vh;
     SHADOW_DEVICE->GetViewport(&vx, &vy, &vw, &vh);
-    ViewMat proj;
+    SceneTransform proj;
     memset(&proj, 0, sizeof(proj));
     proj.m[0] = 1.0f / DAT_005096e0;
     proj.m[5] = 1.0f / DAT_005096dc;
@@ -847,22 +847,22 @@ void ParallelShadow::RenderToTexture(ShadowCaster* lead)
 
 
 // Adds a caster vertex to the output mesh unless its remap slot already holds an index.
-inline WORD EmitVertex(WORD vi, ShadowVertex* src)
+inline WORD EmitVertex(WORD vi, SceneVertex* src)
 {
     WORD* slot = &g_shadowRemap[vi];
     WORD n = *slot;
     if (n == 0xffff) {
         n = (WORD)g_shadowVertexBase;
         *slot = n;
-        g_shadowVertexOut->x = src->x;
-        g_shadowVertexOut->y = src->y;
-        g_shadowVertexOut->z = src->z;
-        *(Vec3*)g_shadowVertexOut += *(Vec3*)&(*(ScenePoint*)&src->nx * 0.005f);
-        Vec3 dd(*(Vec3*)src);
+        g_shadowVertexOut->x = src->position.x;
+        g_shadowVertexOut->y = src->position.y;
+        g_shadowVertexOut->z = src->position.z;
+        *(Vec3*)g_shadowVertexOut += src->normal * 0.005f;
+        Vec3 dd(src->position);
         dd -= g_shadowSphere.centre;
-        g_shadowVertexOut->colour[2] = g_shadowLutR[src->colour[2]];
-        g_shadowVertexOut->colour[1] = g_shadowLutG[src->colour[1]];
-        g_shadowVertexOut->colour[0] = g_shadowLutB[src->colour[0]];
+        g_shadowVertexOut->colour[2] = g_shadowLutR[src->red];
+        g_shadowVertexOut->colour[1] = g_shadowLutG[src->green];
+        g_shadowVertexOut->colour[0] = g_shadowLutB[src->blue];
         g_shadowVertexOut->colour[3] = 0;
         float q = dd.z * g_shadowAxes.uz;
         q = dd.y * g_shadowAxes.uy + q;
@@ -897,31 +897,43 @@ inline WORD EmitVertex(WORD vi, ShadowVertex* src)
 // 2026-12-14 (iteration 145, rung 3b, ~48 compiles): kept (natural): index stores as `g_shadowIndexOut[0..2] = n0..n2; g_shadowIndexOut += 3;` 1791 -> 1787 bytes (orig 1788), 1110 -> 1095 differing, insdiff --norm 201 -> 203 (size/bytes closer, lines flat). Not kept: `for (; i < count; ...)` zero-register form (1781, 1021 diff, 211 lines; i/zero lands in edi and obj in ebx vs original ebp/edi: zero var out-ranks obj), z/At(0)/ml-pointer/table-first/count if-forms and `!begin ? 0 :` / const / int count / `list` pointer for begin (CSE'd back to edi; original keeps begin in a slot): 1777-1791, no gain; n[3] array and inline `*out++ = EmitVertex()` worse (1804). Left: loop-head register map, begin slot, EmitVertex tails.
 // 2026-12-14 (iteration 157, rung 3b, ~40 compiles): kept (natural): face cursor `f++` with `cp = &f->cz` set per face (dn then reads nz/ny through cp like the original and nx through f) and a separate `m` mesh index in the for-init: 1787 -> 1788 bytes (= original), 1095 -> 1041 differing, insdiff --norm 203 -> 228 (bytes/size closer, lines worse: head loop shape gains a jmp). Not helped: plane sums as PlaneDistXYZ/ZYX accumulated helpers (inline: not inlined, 1461; forceinline: 1796, 1091-1094), pl/v as references (identical), nf countdown / end-pointer f loops, cp/f declaration positions (1104-1111), `for (; i < count;)` on this form (1150), while-loop index (1123), EmitVertex counter permutations on this form (1022-1150 bytes, 242-310 lines; Out++/Count/Base order 1023/246). Left: loop-head register map, plane x-term operand order, EmitVertex tails.
 // 2026-12-14 merge review: NOT kept: f++ reverses iteration 120's evidence-backed indexed f (the original keeps f in a slot), the second mesh index `m` next to `i` is a slot steer, and insdiff rose 203 -> 228 (size 1788 alone does not justify it). The agent's rename also rewrote the 2026-12-09 history line; restored verbatim.
-void ParallelShadow::ProjectMeshes(ShadowCaster* obj)
+// 2026-12-15 (iteration 226, ~30 compiles): the caster is a ModelObject now (meshes / triangleCache / boundsA), the nodes MeshNode (chunks), the meshes
+// MeshChunk (material->kind1c, count, triangleCount), the vertices SceneVertex and the face table MeshTriangleCache::records (TriangleRecord; normal[3],
+// circle.center_radius[2] is the old cz). 1787 bytes / 1095 differing -> 1792 / 1059: `cp` initialised from `table->records[i]` before the loop and the
+// face pointer `faces` declared right before it (face/cp declared together after the vertex locals: 1141 / 1099; no `faces` local, the loop re-reading
+// `table->records[i][j]`: 1138; records as a raw pointer: same, so the vector is not the cause).
+// 2026-12-15 (iteration 242, ~5 compiles, nothing kept): original listing order read again: after the kind1c test it loads
+// table->records[i] into a slot BEFORE the count / triangleCount loads, then cp = that + 0x18 after the verts load; i lives in ebp
+// (homed in a slot, reloaded at the back edge) and that ebp is also the zero for both At(i) calls, the `begin == 0` arm and the first i store.
+// Tried: `faces = table->records[i]` right after the kind1c test and `cp = &faces->circle.center_radius[2]` (the original's load
+// order; records[i] is then computed once): 1789 bytes, 1111 differing, insdiff 230 (was 1792 / 1059 / 224); plus `for (; i < count;)`:
+// 1779 / 1141 / 240 (i/zero to edi, obj to ebx); `for (; i < count;)` alone on the iteration-226 form: 1782 / 1083 / 240.
+// 2026-12-16 (iteration 246, ~9 compiles, nothing kept): read the head listing again: the original's first instruction is `xor ebp,ebp` and the same ebp is `push`ed for both At() calls, compared with `cmp ecx,ebp` (not `test`) for begin, stored as count in the empty arm, compared with `cmp [count],ebp` and stored as the i slot; ebp is only a shared zero (cp reuses it later), obj stays edi / list esi. Tried: begin compared against the zero variable (`begin() == (MeshChunk**)i ? i : size`) gives the original's je/jmp arm shape but folds the zero (1788 bytes, 1085 differing, insdiff 222); separate `unsigned z = 0` with At(z), `: z` arm, `!= (MeshChunk**)z`, `i = z` (1792 / 1059 / 218-220: z is constant-propagated, no register); `unsigned z = i` plus `for (; i < count;)` (1782 / 1082 / 236, i in esi, obj ebx); the first At() result bound to an unused node0 (insdiff 218, a one-use temp, not kept). The zero only stays a register when it is the loop's own i (then it out-ranks obj for edi/ebx); no spelling keeps it a separate register-allocated zero while i is homed in a slot.
+void ParallelShadow::ProjectMeshes(ModelObject* obj)
 {
     unsigned i = 0;
-    obj->meshList.At(i);
-    ShadowFaceTable* table = obj->faceTable;
-    ShadowMeshNode* node = obj->meshList.At(i);
-    unsigned count = node->meshes.begin() ? node->meshes.end() - node->meshes.begin() : 0;
+    obj->meshes.At(i);
+    MeshTriangleCache* table = obj->triangleCache;
+    MeshNode* node = obj->meshes.At(i);
+    unsigned count = node->chunks.begin() ? node->chunks.end() - node->chunks.begin() : 0;
     for (i = 0; i < count; i++) {
-        ShadowMesh* mesh = node->meshes[i];
-        if (mesh->info->type != 1) {
+        MeshChunk* mesh = node->chunks[i];
+        if (mesh->material->kind1c != 1) {
             continue;
         }
-        ShadowFace* f = table->faces[i];
-        float* cp = &f->cz;
-        unsigned nv = mesh->vertexCount;
-        unsigned nf = mesh->faceCount;
+        unsigned nv = mesh->count;
+        unsigned nf = mesh->triangleCount;
         if (nv > 0x4000) {
             continue;
         }
         memset(g_shadowRemap, 0xff, nv * 2);
         WORD* idx = mesh->indices;
-        ShadowVertex* verts = mesh->vertices;
+        SceneVertex* verts = mesh->vertices;
+        float* cp = &table->records[i]->circle.center_radius[2];
+        TriangleRecord* faces = table->records[i];
         for (unsigned j = 0; j < nf; j++, cp += 8, idx += 3) {
-            ShadowFace* f = &table->faces[i][j];
-            float dn = f->nz * LightRow(2).z + f->ny * LightRow(2).y + f->nx * LightRow(2).x;
+            TriangleRecord* f = &faces[j];
+            float dn = f->normal[2] * LightRow(2).z + f->normal[1] * LightRow(2).y + f->normal[0] * LightRow(2).x;
             if (!(*(unsigned*)&dn & 0x80000000)) {
                 continue;
             }
@@ -943,14 +955,14 @@ void ParallelShadow::ProjectMeshes(ShadowCaster* obj)
             }
             WORD n0, n1, n2;
             WORD i0 = idx[0];
-            ShadowVertex* v0 = verts + i0;
-            ShadowVertex* v1 = verts + idx[1];
-            ShadowVertex* v2 = verts + idx[2];
+            SceneVertex* v0 = verts + i0;
+            SceneVertex* v1 = verts + idx[1];
+            SceneVertex* v2 = verts + idx[2];
             for (int k = 0; k < 3; k++) {
                 ShadowPlane* pl = &g_shadowPlanes[k];
-                if (pl->nx * v0->x + v0->y * pl->ny + v0->z * pl->nz - pl->d > 0.0f
-                    && v1->z * pl->nz + v1->y * pl->ny + pl->nx * v1->x - pl->d > 0.0f
-                    && v2->z * pl->nz + v2->y * pl->ny + pl->nx * v2->x - pl->d > 0.0f) {
+                if (pl->nx * v0->position.x + v0->position.y * pl->ny + v0->position.z * pl->nz - pl->d > 0.0f
+                    && v1->position.z * pl->nz + v1->position.y * pl->ny + pl->nx * v1->position.x - pl->d > 0.0f
+                    && v2->position.z * pl->nz + v2->position.y * pl->ny + pl->nx * v2->position.x - pl->d > 0.0f) {
                     goto skip;
                 }
             }
@@ -1017,9 +1029,9 @@ static const float kTwo = 2.0f;          // 0x4e1b44
 // 2026-12-13 (iteration 137, rung 3b, ~45 compiles): natural change kept: `float t = (float)half - kTwo;` (h no longer feeds t) makes h memory-homed like the original (`fst/fadd [h]`, no volatile): 1371/1372, 758 diff, 35 insdiff -> 1372/1372, 38 diff, 22 insdiff (left: push/lea of the At() call sit before the m12 fld instead of between the two stores; mesh esi / clear pointer edx vs original edx/esi). No effect: X87Cross output-first or swapped (stores already match), ca/cb/cresult orders, cross declared later (worse), v2-first (worse), m12/m13 commutes, Cell() fence helper on m12 (same) / m13 (48), m13 first (26), At before m12 or m13 (worse), fc/vc hoists, pointer end clear loop, int i, mesh const/outside.
 // 2026-12-13 (iteration 138, rung 3b, ~76 compiles): kept (natural, byte-neutral 38/38): the CROSS() asm macro and its ca/cb/cresult locals replaced by the shared X87Cross(&cross.x, &e1.x, &e2.x), whose right-to-left argument homes give the original's b, a, o store order. e1/e2 slot swap SOLVED as a lever: e1 needs one more counted reference than e2 (probe `if (e1.x == kTwo) return;` after the cross gives the original e1 -0x58 / e2 -0x64 and pointer homes exactly; an extra e2 read does nothing); no code-neutral form found: e1 -= *v0 operator (either side), `e1.x = e1.x - v0->x`, Vec3 e1(*v1), reference/pointer alias, (void)e1, cast argument, both copies before the subtractions (code order follows source). push/lea: lever (k) `*(volatile float*)&m[12] = m[12] + h;` puts push after the m12 store (31 -> 30 insns) but lea stays after the m13 fadd (orig before); both stores volatile, m13 first, volatile h read worse; direct DAT_00509600.m spellings, row pointer/reference, At() after the globals: same or worse. Lever (s) (surf/o/lx/proj/tri/x locals added or removed): no flip anywhere. Mesh register: verts read in the body (1369), do-while tri loop (60), pv alias / ProjVertex& clear loop (48), split mesh decl, k at function scope: same or worse. Steered variant: scratch/steered_k12.cpp.
 // 2026-12-13 (iteration 140, rung 3b, ~80 compiles, nothing kept): e1/e2 slots are COUNT-ranked, not live-range: probes after the cross (e1+1 -> original slots; e1+1,e2+1 tie -> ours; e2 read then e1 read -> ours; e1+2,e2+1 -> original; e1+1,e2+2 -> ours), so e1 needs a real counted read. No-code references count 0 (explicit e1.~Vec3(), discarded e1.X(), (void)&e1, const Vec3& alias read, e1 = e1); spellings e1/e2 -= *v0, e = e - v0, e1.Z() getter, += -v0 (same 38); e2/e1 split ctor+assign (1360, reshuffled); `&e1.x - 3` as e2 address (DSE breaks e2); lever (s) 1-8 unused initialised locals at function top / loop body: slots unchanged (38 or 51/52). The tri body has no branch before the e1 code, so lever (o) cannot reach e1. Mesh: (mesh ? mesh : mesh) selects at verts/idx/vertexCount/faceCount, mesh re-assigned, `meshes` list local, node->begin[i] re-read, duplicated faceCount break in both FillTriangle arms (1434): none flips esi/edx. push/lea: comma forms in At()'s argument and this (alone and with lever k), `first` index variable, list reference after m12: same 38 or worse.
-void ParallelShadow::RasteriseObject(ShadowCaster* obj)
+void ParallelShadow::RasteriseObject(ModelObject* obj)
 {
-    DAT_00509600.Multiply(obj->world.m, DAT_00509640);
+    DAT_00509600.Multiply(&obj->world, &DAT_00509640);
     DAT_00509580.SetInverseOf(DAT_00509600);
     ShadowSurface* surf = surface;
     int half = surf->size >> 1;
@@ -1041,21 +1053,21 @@ void ParallelShadow::RasteriseObject(ShadowCaster* obj)
     float m13Scaled = -(b * m[13]);
     m[12] += h;
     m[13] = m13Scaled + h;
-    ShadowMeshNodeRaw* node = (ShadowMeshNodeRaw*)obj->meshList.At(0);
+    ShadowMeshNodeRaw* node = (ShadowMeshNodeRaw*)obj->meshes.At(0);
     g_scanline = surf->bits;
     g_pitch = surf->pitch;
     for (unsigned i = 0; i < node->Size(); i++) {
-        ShadowMesh* mesh = node->begin[i];
-        ShadowVertex* verts = mesh->vertices;
-        for (int k = 0; k < mesh->vertexCount; k++) {
+        MeshChunk* mesh = node->begin[i];
+        SceneVertex* verts = mesh->vertices;
+        for (int k = 0; k < mesh->count; k++) {
             g_proj[k].visited = 0;
         }
         WORD* idx = mesh->indices;
-        for (int tri = 0; tri < mesh->faceCount; tri++, idx += 3) {
+        for (int tri = 0; tri < mesh->triangleCount; tri++, idx += 3) {
             Vec3 cross;
-            const Vec3* v0 = verts[idx[0]].Pos();
-            const Vec3* v1 = verts[idx[1]].Pos();
-            const Vec3* v2 = verts[idx[2]].Pos();
+            const Vec3* v0 = &verts[idx[0]].position;
+            const Vec3* v1 = &verts[idx[1]].position;
+            const Vec3* v2 = &verts[idx[2]].position;
             Vec3 e1 = *v1;
             e1.x -= v0->x;
             e1.y -= v0->y;
@@ -1315,16 +1327,16 @@ void FillTriangleFlat(ProjVertex** tri)
 // original: FUN_00472bb0
 // FUNCTION: RALLYTROPHY 0x472bb0
 // Draws every mesh of a caster with the shadow material, in its world matrix.
-void ParallelShadow::DrawCaster(ShadowCaster* caster)
+void ParallelShadow::DrawCaster(ModelObject* caster)
 {
     SHADOW_DEVICE->SetWorldMatrix(caster->world.m, 1);
-    ShadowMeshNode* node = caster->meshList.At(0);
-    for (unsigned i = 0; i < node->meshes.size(); i++) {
-        ShadowMesh* m = node->meshes[i];
-        int saved = m->unk24;
-        m->unk24 = 0;
+    MeshNode* node = caster->meshes.At(0);
+    for (unsigned i = 0; i < node->chunks.size(); i++) {
+        MeshChunk* m = node->chunks[i];
+        int saved = m->lightState;
+        m->lightState = 0;
         SHADOW_DEVICE->DrawMesh(m);
-        m->unk24 = saved;
+        m->lightState = saved;
     }
 }
 
@@ -1337,7 +1349,7 @@ void ParallelShadow::SetLightMatrix(const float* m)
 
 // original: FUN_00472c40
 // FUNCTION: RALLYTROPHY 0x472c40
-void ParallelShadow::SetCaster(ShadowCaster* caster, int index)
+void ParallelShadow::SetCaster(ModelObject* caster, int index)
 {
     casters[index] = caster;
 }

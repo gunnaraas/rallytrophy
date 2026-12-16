@@ -13,6 +13,18 @@
 #include <stdlib.h>
 #include <string.h>
 #include <vector>
+// 2026-12-16 (iteration 248): MenuGame is Game: the game object's members are read through include/unk_4303e0.h (and its prerequisites).
+#include "unk_445e80.h"
+#include "unk_44ea60.h"
+#include "unk_43f9e0.h"
+#include "unk_439170.h"
+#include "unk_43c590.h"
+#include "unk_43a390.h"
+#include "unk_43d770.h"
+#include "unk_44b930.h"
+#include "unk_441370.h"
+#include "unk_45e480.h"
+#include "unk_4303e0.h"
 
 // ---- Group H3a ----
 // UIRect's corner setters (called by GameScreen11A4's layout code 0x4286d0). The points are passed as POD pairs: the
@@ -163,20 +175,20 @@ extern ConfigKey DAT_004f6e18[];
 static inline int H3c_Nop(int a) { return a + 1; }
 #define H3c_ADD(ul, lr) \
     do { \
-        rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2(ul), \
+        rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), \
                                      *(const HudPoint*)&config.GetVector2(lr)); \
         m_items.push_back(rect); \
     } while (0)
 
 #define H3c_ADD_PENULTIMATE(ul, lr) \
     do { \
-        rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
+        rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
         ((H3c_RectVector*)&m_items)->PushBackExpanded(rect); \
     } while (0)
 
 #define H3c_ADD_FINAL(ul, lr) \
     do { \
-        rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
+        rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
         ((H3c_RectVector*)&m_items)->PushBackFinal(rect); \
     } while (0)
 
@@ -308,6 +320,8 @@ extern float DAT_005012f8;             // draw distance
 // 2026-12-13 (iteration 138, rung 3b, ~45 compiles, nothing kept): in-function CapsU union with a live-p use after the e4 store: only `*(volatile DWORD*)&p[1]` (168/32) and `*(volatile char*)(p+4)` (168/33) keep the original sequence, both with the extra `mov ecx,[eax+4]`; `if(p[1]==k)` 178, DAT_005012f0=(int)p 164/57, volatile p 173, p reused after a second GetCaps 170; non-volatile uses (`arg=p[0]`, `|(p[1]&0)`, `(void)q`, `arg=(int)p`, second union copy) fold to 159/46. Local-struct accessor (q) with `(w&0xff)>>2&1` 157/53; int m=c&0xff reused (m==k, arg=m, DAT_005012f0=c&0xff) 159-177. No code-free liveness found.
 // 2026-12-13 (iteration 139, rung 3b, ~36 compiles, nothing kept): lever (s) sweep, N=1..12 initialised unused int locals at the top on (A) the committed source 161/38, (B) the CapsU union copy without volatile 159/46, (C) union plus volatile p[1] read 168/32: every N gave byte-identical results to N=0; no local-count reactor in this function.
 // 2026-12-14 (iteration 167, rung 3b, ~0 compiles): read all 10 history lines; the function has no string/UI temporaries, member-order or constructor angles (only the caps byte), so the brief's fresh angles do not apply; stopped early, no new idea beyond the recorded mask/liveness work.
+// 2026-12-15 (iteration 244, ~5 compiles, nothing kept): `DWORD* caps = GetCaps(); union { DWORD w; struct { unsigned a:1, b:1, rtt:1; } b; } u; u.w = *caps & 0xff; e4 = u.b.rtt;` gives the original register choice and order (value in ecx, `xor eax,eax` after the [6] load) with ONLY the `and ecx,0xff` folded (159 B, 46; one 6-byte hunk); `u.w = *caps; u.w &= 0xff;` folds the same; adding a bitfield-struct copy keeps the and but moves the value to eax (163, 49, as 2026-12-08). An 8-byte caps struct copy (DWORD+DWORD or BYTE members) loads the whole dword but folds the mask and adds `sub esp,8` (173, 58).
+// 2026-12-16 (iteration 246, ~0 new compiles, nothing kept): caps type audit. RenderDevice::GetCaps() returns DWORD* (include/rallytrophy.h; 0x14 slot); the other readers are winmain.cpp 0x4a3390 (`GetCaps()[1] & 8`) and AutoDetectDetail 0x4a49b0 (`DWORD caps = *GetCaps(); caps & 2 / caps & 4`), both plain DWORD tests with no byte-sized member, so no caps struct/BYTE field is evidenced; a byte-sized first member would give `mov cl,[eax]`, not the dword load + and the original has. Lead for whoever owns include/: nothing to change there (the header cannot supply the `and`); the mask must come from a source form that stops VC6 narrowing `(x & 0xff) >> 2 & 1`, none of the 40+ recorded spellings does.
 void MenuScreen2A8::ApplyDetailSettings(int arg)
 {
     DAT_005012e4 = ((BYTE)*DAT_0056b0ac->GetCaps() >> 2) & 1; // bit 2: render-to-texture support
@@ -364,7 +378,7 @@ int MenuScreen2A8::Frame()
     float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
     float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
     DAT_0056b0bc->ClearKeys();
-    TextRenderer* text = m_game->text;
+    WrappedGlyphFont* text = m_game->smallText;
     int first = 1;
     int wait = 0;
     while (PumpMessages(wait) && !done && !clicked) {
@@ -532,11 +546,12 @@ int MenuScreen2A8::Frame()
             HudPoint scale = *game->GetScale();
             for (int i = 0; i < 9; i++) {
                 int selected = (i == m_selected);
-                LoopSclQ sc;
+                // 2026-12-15 (iteration 219, EH findings C): col before sc (the original's unwind map has the 4-byte object in the lower slot, state 16, then the 8-byte one); same bytes.
                 LoopCol0 col;
+                LoopSclQ sc;
                 if (selected) { col.v = DAT_00508c0c; sc.x = 1.0f; sc.y = 1.0f; }
                 else { col.v = DAT_00508c04; sc.x = 1.0f; sc.y = 1.0f; }
-                text->color = col.v;
+                text->color.value = col.v;
                 text->Print(DAT_0056b0ac, items[i].x, items[i].y, items[i].text.c_str(), 0, sc.x, sc.y);
                 HudPoint pos;
                 pos.x = DAT_004e15a0 * DAT_0056aea8;
@@ -568,7 +583,7 @@ int MenuScreen2A8::Frame()
                     break;
                 }
             }
-            ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, 8, 0, 1, 1, -1.0f);
+            DAT_0056b0c8->DrawMenuFrame(1, 8, 0, 1, 1, -1.0f);
             DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
             DAT_0056b0ac->EndScene();
             DAT_0056b0ac->Present();

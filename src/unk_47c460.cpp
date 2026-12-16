@@ -27,7 +27,7 @@ extern float DAT_00561cb8[];
 CarParticles::CarParticles()
 {
     SetFlag04(1);
-    flags |= 2;
+    boundsA.flags |= 2; // 2026-12-15 (iteration 237): SceneNode::boundsA.flags (Effect::flags 0xcc)
 }
 
 // FUNCTION: RALLYTROPHY 0x47c4c0
@@ -150,9 +150,9 @@ inline void BodyTransform(Vec3* out, const Vec3* in, const float* m, const Vec3*
 #define PBODY ((CarBody*)s_body)
 
 // Body-relative vectors: right axis (0x20), forward axis (0x40), velocity (0x1cc).
-#define BODY_RIGHT (*(Vec3*)PBODY->rot.m)
-#define BODY_FORWARD (*(Vec3*)&PBODY->rot.m[8])
-#define BODY_VELOCITY (*(Vec3*)&PBODY->vel)
+#define BODY_RIGHT (*(Vec3*)PBODY->local.m)
+#define BODY_FORWARD (*(Vec3*)&PBODY->local.m[8])
+#define BODY_VELOCITY (PBODY->vel)
 
 // VC6 loads const float objects from memory instead of folding them, which
 // the guarded function statics below (1 / (hi - lo)) rely on.
@@ -229,35 +229,36 @@ void CarParticles::Update(float dt)
     Particle* p = particles;
     particles = 0;
     if (p != 0) {
-        boxMin[0] = p->position.x;
-        boxMin[1] = p->position.y;
-        boxMin[2] = p->position.z;
-        boxMax[0] = p->position.x;
-        boxMax[1] = p->position.y;
-        boxMax[2] = p->position.z;
+        // 2026-12-15 (iteration 237): boundsA.a / .b are the particle box (Effect::boxMin / boxMax with the SceneNode base)
+        boundsA.a.x = p->position.x;
+        boundsA.a.y = p->position.y;
+        boundsA.a.z = p->position.z;
+        boundsA.b.x = p->position.x;
+        boundsA.b.y = p->position.y;
+        boundsA.b.z = p->position.z;
     } else {
-        boxMin[0] = boxMin[1] = boxMin[2] = 0;
-        boxMax[0] = boxMax[1] = boxMax[2] = 0;
+        boundsA.a.x = boundsA.a.y = boundsA.a.z = 0;
+        boundsA.b.x = boundsA.b.y = boundsA.b.z = 0;
     }
     while (p != 0) {
         Particle* next = p->next;
         if (FloatBelow(p->age, p->lifetime)) {
             p->age = dt + p->age;
             AddTo(p->position, p->velocity * dt);
-            if (p->position.x > boxMax[0]) {
-                boxMax[0] = p->position.x;
-            } else if (p->position.x < boxMin[0]) {
-                boxMin[0] = p->position.x;
+            if (p->position.x > boundsA.b.x) {
+                boundsA.b.x = p->position.x;
+            } else if (p->position.x < boundsA.a.x) {
+                boundsA.a.x = p->position.x;
             }
-            if (p->position.y > boxMax[1]) {
-                boxMax[1] = p->position.y;
-            } else if (p->position.y < boxMin[1]) {
-                boxMin[1] = p->position.y;
+            if (p->position.y > boundsA.b.y) {
+                boundsA.b.y = p->position.y;
+            } else if (p->position.y < boundsA.a.y) {
+                boundsA.a.y = p->position.y;
             }
-            if (p->position.z > boxMax[2]) {
-                boxMax[2] = p->position.z;
-            } else if (p->position.z < boxMin[2]) {
-                boxMin[2] = p->position.z;
+            if (p->position.z > boundsA.b.z) {
+                boundsA.b.z = p->position.z;
+            } else if (p->position.z < boundsA.a.z) {
+                boundsA.a.z = p->position.z;
             }
             p->next = particles;
             particles = p;
@@ -320,7 +321,7 @@ void CarParticles::Render(RenderDevice* device, Camera* camera)
         return;
     }
     EffectVertex v[4];
-    Vec3* right = &camera->right;
+    Vec3* right = &camera->Right();
     v[0].normal.x = 0;
     v[0].normal.y = 0;
     v[0].normal.z = 0;
@@ -337,10 +338,10 @@ void CarParticles::Render(RenderDevice* device, Camera* camera)
     v[1].u2 = v[1].v2 = 0;
     v[2].u2 = v[2].v2 = 0;
     v[3].u2 = v[3].v2 = 0;
-    Vec3* up = &camera->up;
+    Vec3* up = &camera->Up();
     const float* m = device->GetViewMatrix();
-    int nearZ = camera->nearBits;
-    int farZ = camera->farBits;
+    int nearZ = *(int*)&camera->nearPlane;
+    int farZ = *(int*)&camera->farPlane;
     for (Particle* p = particles; p; p = p->next) {
         float depth = p->position.y * m[6] + p->position.z * m[10]; depth += p->position.x * m[2]; depth += m[14];
         if (*(int*)&depth > nearZ && *(int*)&depth < farZ) {
@@ -443,12 +444,12 @@ Particle* CarParticles::SpawnCoreA(float rate)
     }
     Particle* p = DAT_0056ae90.head;
     DAT_0056ae90.head = p->next;
-    Vec3 local = *(Vec3*)&PCAR->position;
+    Vec3 local = PCAR->position;
     float h = PCAR->radius;
     local.y -= h;
     local.x += 0.05f - (rand() & 0xff) * 0.000390625f;
-    const float* trans = &PBODY->pos.x;
-    const float* mat = PBODY->rot.m;
+    const float* trans = &PBODY->position.x;
+    const float* mat = PBODY->local.m;
     const float* in = (const float*)&local;
     float* out = (float*)&p->position;
     X87XformT(out, in, mat, trans);
@@ -746,12 +747,12 @@ Particle* CarParticles::SpawnCoreC(float rate)
     Particle* p = DAT_0056ae90.head;
     Particle* nx = p->next;
     DAT_0056ae90.head = nx;
-    Vec3 local = *(Vec3*)&PCAR->position;
+    Vec3 local = PCAR->position;
     float h = PCAR->radius;
     local.y -= h;
     local.x += 0.05f - (rand() & 0xff) * 0.000390625f;
-    const float* trans = &PBODY->pos.x;
-    const float* mat = PBODY->rot.m;
+    const float* trans = &PBODY->position.x;
+    const float* mat = PBODY->local.m;
     const float* in = (const float*)&local;
     float* out = (float*)&p->position;
     BODY_TRANSFORM(); // the X87XformT helper builds 4 bytes off here (2026-12-06); A and B use the helper

@@ -5,6 +5,8 @@
 #include "rallytrophy.h"
 
 // A VC6 std::string whose helpers stay out of line (names: max_size, _Xlen, _Copy, _Eos, _Tidy).
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct PlaceStr {
     BYTE alloc;
     char* ptr;                         // +0x04
@@ -25,6 +27,9 @@ struct PlaceObj {
     PlaceStr name;                     // 0x114
 };
 
+// 2026-12-15 (iteration 237): AmbientSound moved to include/stage.h (Stage::ambient; its pad word at 0x70 is the event's sample), and the
+// StageSounds view is the Stage (its methods are Stage members, src/unk_414fe0.cpp). Old text:
+#if 0
 // One ambient sound slot (0x88 bytes): a SoundSource plus random timing.
 struct AmbientSound : public SoundSource {
     BYTE pad[0x74 - sizeof(SoundSource)];
@@ -64,6 +69,7 @@ public:
     BYTE* GetSlideSound(int i);         // 0x416200
     BYTE* GetBrakeSound(int i);         // 0x416220
 };
+#endif
 
 struct SoundHolder416000 : public SoundSource {
     SoundHolder416000();               // 0x416000

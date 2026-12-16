@@ -9,6 +9,17 @@
 #include "unk_450ee0.h"
 #include "hud_prims.h"
 #include "unk_43d770.h"
+// 2026-12-15 (iteration 241): m_game is read as the Game (was the GameView view): the Game class and its remaining prerequisite headers.
+#include "unk_445e80.h"
+#include "unk_43f9e0.h"
+#include "unk_439170.h"
+#include "unk_43c590.h"
+#include "unk_43a390.h"
+#include "unk_44ea60.h"
+#include "unk_44b930.h"
+#include "unk_441370.h"
+#include "unk_45e480.h"
+#include "unk_4303e0.h"
 #include "profile_names.h"
 #include <math.h>
 #include <stdlib.h>
@@ -52,6 +63,8 @@ public:
 // 2026-12-15 (iteration 203): A4_WarpPoint is WarpPoint in include/hud_prims.h.
 // A view of std::string whose assign(const char*) is expanded by hand: the VC6 inline budget runs out part way through
 // Run, so the two sites differ (AssignB calls _Eos 0x402960, AssignC stores the length and terminator inline).
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct A4_Str {
     BYTE alloc[4];
     char* ptr;
@@ -236,8 +249,8 @@ int PlayerNameMenu::Run()
     float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
     int picked = 0;
     DAT_0056b0bc->ClearKeys();
-    TextRenderer* text = m_game->text;
-    TextRenderer* nameText = m_game->rankText;
+    WrappedGlyphFont* text = m_game->smallText;
+    WrappedGlyphFont* nameText = m_game->rankText;
     nameText->scaleX = DAT_0056aea8 * 1.5f;
     int first = 1;
     int typing = 0;
@@ -423,7 +436,8 @@ int PlayerNameMenu::Run()
             text->SetScale(DAT_0056aea8, DAT_0056aeac);
             DrawPlate(433.0f, 242.0f);
             int rows = rowCount + 1;
-            ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, rows, 1, 1, 1, -1.0f);
+            // 2026-12-15 (iteration 241): was `((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, rows, 1, 1, 1, -1.0f);` (DAT_0056b0c8 is the Game; the view cast is gone).
+            DAT_0056b0c8->DrawMenuFrame(1, rows, 1, 1, 1, -1.0f);
             for (int i = 0; i < 8; i++) {
                 if (i < 6 && i >= rowCount) {
                     continue;
@@ -433,13 +447,13 @@ int PlayerNameMenu::Run()
                 col.value = selected ? DAT_00508c0c : DAT_00508c04;
                 float ly = labels[i].y;
                 float lx = labels[i].x;
-                text->color = col.value;
+                text->color.value = col.value;
                 text->Print(DAT_0056b0ac, lx, ly, labels[i].text.c_str(), 0, 1.0f, 1.0f);
                 if (i < rowCount) {
                     nameText->scaleX = DAT_0056aea8 * 1.5f;
                     ly = positions[i].y;
                     lx = positions[i].x;
-                    nameText->color = col.value;
+                    nameText->color.value = col.value;
                     float s = DAT_0056aea8 * 490.0f / nameText->GetWidth(name[i].c_str(), 0);
                     if (s > 1.5f) {
                         s = 1.5f;
@@ -477,7 +491,7 @@ int PlayerNameMenu::Run()
                 cell.y = ly - DAT_0056aeac * 4.0f;
                 if (i < rowCount) {
                     col.value = selected ? DAT_00508c0c : DAT_00508c04;
-                    text->color = col.value;
+                    text->color.value = col.value;
                     DrawIconCell(text, &cells[icon[i]], cell.x, cell.y, selected, icon[i], 0, (int)A4_ICONS);
                 }
             }
@@ -516,7 +530,7 @@ void PlayerNameMenu::BuildRects()
     float top;
     int i;
     UIRect* rect;
-    HudPointOut a;
+    Pair a;
     HudPoint b;
     top = A3_TOP - 10.0f;
     for (i = 0; i < 6; i++) {
@@ -524,7 +538,7 @@ void PlayerNameMenu::BuildRects()
         a.x = A3_X;
         a.y = i * A3_PITCH + top;
         b.y = (i + 1) * A3_PITCH + top;
-        rect = (UIRect*)new HudRectNew(a, b);
+        rect = (UIRect*)new A_Rect(a, b);
         if (i >= rowCount)
             rect->enabled = 0;
         m_items.push_back(rect);
@@ -533,20 +547,20 @@ void PlayerNameMenu::BuildRects()
     b.x = A3_X + 420.0f;
     a.y = rowCount * A3_PITCH + top;
     b.y = (rowCount + 1) * A3_PITCH + top;
-    rect = (UIRect*)new HudRectNew(a, b);
+    rect = (UIRect*)new A_Rect(a, b);
     m_items.push_back(rect);
     b.x = A3_X + 200.0f;
     a.x = A3_X;
     a.y = A3_BACKY - 10.0f;
     b.y = A3_BACKY + 42.0f;
-    rect = (UIRect*)new HudRectNew(a, b);
+    rect = (UIRect*)new A_Rect(a, b);
     m_items.push_back(rect);
     for (i = 0; i < rowCount; i++) {
         b.x = A3_ARROWX + 32.0f;
         a.x = A3_ARROWX;
         a.y = i * A3_PITCH + top;
         b.y = (i + 1) * A3_PITCH + top;
-        rect = (UIRect*)new HudRectNew(a, b);
+        rect = (UIRect*)new A_Rect(a, b);
         if (i >= rowCount)
             rect->enabled = 0;
         m_items.push_back(rect);
@@ -554,7 +568,7 @@ void PlayerNameMenu::BuildRects()
         b.x = A3_ARROWX + 128.0f;
         a.y = i * A3_PITCH + top;
         b.y = (i + 1) * A3_PITCH + top;
-        rect = (UIRect*)new HudRectNew(a, b);
+        rect = (UIRect*)new A_Rect(a, b);
         if (i >= rowCount)
             rect->enabled = 0;
         std::vector<UIRect*>& v = m_items;
@@ -567,7 +581,10 @@ void PlayerNameMenu::BuildRects()
 // original: FUN_0043f400 (thiscall that reads only this->game; the by-value Color parameter gives EH state 0)
 void PlayerNameMenu::DrawTextCursor(RenderDevice* device, float x, float y, Color color)
 {
-    void* material = ((GameView*)m_game)->GetMenuItems();
+#if 0 // 2026-12-16 (iteration 248): MenuGame is Game: the interim view cast is gone
+    void* material = ((Game*)m_game)->GetMenuItems(); // 2026-12-15 (iteration 241): interim view cast: MenuGame (m_game) is a view of the Game; was `(GameView*)`
+#endif
+    void* material = m_game->GetMenuItems();
     HudPoint uv[4];
     HudPoint pos[4];
     uv[0].x = uv[3].x = 0.25f;

@@ -7,9 +7,10 @@
 
 // FUNCTION: RALLYTROPHY 0x416df0
 // Stores the argument in the first word of the base.
-StageBase::StageBase(int a)
+// 2026-12-15 (iteration 240): the word is the node (was `StageBase::StageBase(int a) { pad[0] = a; }`).
+StageBase::StageBase(SceneNode* node)
 {
-    pad[0] = a;
+    this->node = node;
 }
 
 // FUNCTION: RALLYTROPHY 0x416e10

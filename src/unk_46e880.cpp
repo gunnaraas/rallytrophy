@@ -33,6 +33,8 @@ typedef void Generated_46e8c0();
 // Also resets the shared glow quad (zero normals/second uv set, white colour).
 // Fields 0xb8..0xcc are a culling-sphere sub-object set via inline members (`bounds.SetSphere(1.0f)`); flags via a
 // BYTE& SetBitOn helper.
+// 2026-12-15 (iteration 215): CarLight is a SceneNode: the sub-object is SceneNode::boundsA (SetOriginSphere(1.0f), then a plain
+// `boundsA.flags |= 1` among the colour stores) and unk8 is SceneNode::id.
 // History: analysis/history/unk_46e880.md
 CarLight::CarLight()
 {
@@ -41,13 +43,13 @@ CarLight::CarLight()
     scale = 1.0f;
     texture = 0;
     mirror = 0;
-    bounds.SetSphere(1.0f);
+    boundsA.SetOriginSphere(1.0f);
     s_quad[0].color = 0xffffffff;
-    bounds.Enable();
+    boundsA.flags |= 1;
     s_quad[1].color = 0xffffffff;
     s_quad[2].color = 0xffffffff;
     s_quad[3].color = 0xffffffff;
-    unk8 = 0;
+    id = 0;
     s_quad[0].normal.x = 0.0f;
     s_quad[0].normal.y = 0.0f;
     s_quad[0].normal.z = 0.0f;
@@ -83,7 +85,7 @@ CarLight::~CarLight()
 // FUNCTION: RALLYTROPHY 0x46ea00
 void CarLight::SetSize(float s)
 {
-    bounds.radiusB = bounds.radiusA = size = s;
+    boundsA.e = boundsA.d = size = s;
 }
 
 // 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
@@ -108,18 +110,21 @@ inline float Dot(const Vec3& a, const Vec3& b) { return (a.y * b.y + a.z * b.z) 
 // Matches (steered): r through a local reference fixes the quad[0] y/z operand order, ta blocks fix the
 // `+= u` operand order, and a volatile quad[0].z store holds the quad[3].y int copy after it.
 // Draws the glow quad when the light is in front of the camera and faces it.
+// 2026-12-15 (iteration 215): on SceneNode the light's position is the world matrix row 3, read through SceneTransform::translation()
+// (as ModelObject::Draw 0x4a73d0's camera offset, src/model_triangle_cache.cpp); `world.m[12..14]` or Position() there flip the Dot x term
+// (`fld [eax]` before `[esi+0x80]`, 6 bytes; the term's own spelling never moved it).
 // History: analysis/history/unk_46e880.md
 void CarLight::Render(RenderDevice* device, Camera* camera)
 {
     Vec3 v;
-    v.x = position[0] - camera->eyePosition.x;
-    *(int*)&v.y = *(int*)&position[1];
-    *(int*)&v.z = *(int*)&position[2];
-    v.y = v.y - camera->eyePosition.y;
-    v.z = v.z - camera->eyePosition.z;
-    float nearPlane = *(float*)&camera->nearBits;
-    float forwardDistance = v.x * camera->forward.x + v.y * camera->forward.y
-                          + v.z * camera->forward.z;
+    v.x = world.translation().x - camera->world.translation().x;
+    *(int*)&v.y = *(int*)&world.translation().y;
+    *(int*)&v.z = *(int*)&world.translation().z;
+    v.y = v.y - camera->world.translation().y;
+    v.z = v.z - camera->world.translation().z;
+    float nearPlane = camera->nearPlane;
+    float forwardDistance = v.x * camera->Forward().x + v.y * camera->Forward().y
+                          + v.z * camera->Forward().z;
     if (forwardDistance > nearPlane) {
         float inv = 1.0f / (float)sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
         float zz = v.z;
@@ -148,14 +153,14 @@ void CarLight::Render(RenderDevice* device, Camera* camera)
             return;
         }
         const float* m = device->GetViewMatrix();
-        double d2 = position[2] * m[10];
-        t = (float)(d2 + position[1] * m[6]) + position[0] * m[2] + m[14];
+        double d2 = world.translation().z * m[10];
+        t = (float)(d2 + world.translation().y * m[6]) + world.translation().x * m[2] + m[14];
         float& depth = t;
-        float n = *(float*)&camera->nearBits;
-        if (*(int*)&depth > *(int*)&n && (n = *(float*)&camera->farBits, *(int*)&depth < *(int*)&n)) {
+        float n = camera->nearPlane;
+        if (*(int*)&depth > *(int*)&n && (n = camera->farPlane, *(int*)&depth < *(int*)&n)) {
             t = depth - size;
             float& z = t;
-            n = *(float*)&camera->nearBits;
+            n = camera->nearPlane;
             if (*(int*)&z <= *(int*)&n) {
                 z = n;
             }

@@ -26,7 +26,7 @@ Effect::Effect()
 {
     texture = 0;
     particles = 0;
-    unk8 = 0;
+    id = 0; // 2026-12-15 (iteration 237): SceneNode::id (was Effect::unk8)
     InitTables();
 }
 
@@ -82,8 +82,9 @@ void Effect::InitTables()
 void Effect::Clear()
 {
     Particle* p = particles;
-    boxMin[0] = boxMin[1] = boxMin[2] = 0.0f;
-    boxMax[0] = boxMax[1] = boxMax[2] = 0.0f;
+    // 2026-12-15 (iteration 237): boundsA.a / .b are the particle box (Effect::boxMin / boxMax with the SceneNode base)
+    boundsA.a.x = boundsA.a.y = boundsA.a.z = 0.0f;
+    boundsA.b.x = boundsA.b.y = boundsA.b.z = 0.0f;
     particles = 0;
     if (p) {
         Particle* head = DAT_0056ae90.head;

@@ -251,7 +251,12 @@ void CarInput::UpdateDemo()
     }
 }
 
+// 2026-12-15 (iteration 211): Car::ShiftToSelectedGear, CarInput::ShiftGears and ApplyGearRequests use Car members now. IC_Car
+// stays for CarInput::Update only: it reads floats at Car+0xcf4/0xd00/0xd0c/0xd14/0xd18 and 0xd28/0xd34/0xd40/0xd48/0xd4c,
+// i.e. spring[0..1] at +0xc/+0x18/+0x24/+0x2c/+0x30, and CarSpring is the opaque EmptyBlock<0x34> (a type question).
 // The Car as CarInput::FUN_00458b30 sees it (the real class is Car in unk_481390.h / CarObject).
+// 2026-12-15 (iteration 212): CarInput::Update reads Car members now (spring[0..1], wheel[n].steer / unk310 / unk314, maxStrength); IC_Car and IC_Body are gone.
+#if 0 // the views, kept for their comments
 struct IC_Body {
     BYTE unk0[0x12c];
     float mass;                        // 0x12c
@@ -307,6 +312,7 @@ struct IC_Car {
     BYTE unk1351[0x1c910 - 0x1351];
     float f1c910;
 };
+#endif
 
 #define BITS(x) (*(int*)&(x))
 
@@ -320,12 +326,12 @@ struct IC_Car {
 // History: analysis/history/unk_458700.md
 void CarInput::Update(Car* carPtr, int dtMs, int flag)
 {
-IC_Car* car = (IC_Car*)carPtr;
+Car* car = carPtr;
     float dt = dtMs * 0.001f;
     feedback = feedback - dt * 0.7f;
-    float lim = car->f1c910;
+    float lim = car->maxStrength;
     if (lim > feedback) {
-        float l2 = car->f1c910;
+        float l2 = car->maxStrength;
         feedback = l2;
     }
     if (BITS(feedback) < 0) {
@@ -349,23 +355,23 @@ IC_Car* car = (IC_Car*)carPtr;
             timerB = 100 - -timerB % 100;
         }
         if (fireA || fireB) {
-            float load = (car->f668 + car->f338) * 0.3f;
-            load = (car->fcc8 + car->f998) * 0.2f + load;
+            float load = (car->wheel[1].unk310 + car->wheel[0].unk310) * 0.3f;
+            load = (car->wheel[3].unk310 + car->wheel[2].unk310) * 0.2f + load;
             int w = FloatToInt(load * 10000.0f);
             if (w > 10000) {
                 w = 10000;
             } else if (w < 0) {
                 w = 0;
             }
-            float x = (0, car->fd40);
-            float lateral = (car->fd34 - x) * car->fd28;
-            if (BITS(x) < BITS(car->fd48)) {
-                lateral += (car->fd48 - x) * car->fd4c;
+            float x = (0, car->spring[1].compress);
+            float lateral = (car->spring[1].rest - x) * car->spring[1].springConst;
+            if (BITS(x) < BITS(car->spring[1].limit)) {
+                lateral += (car->spring[1].limit - x) * car->spring[1].dampRate;
             }
-            float y = (0, car->fd0c);
-            float lateral2 = (car->fd00 - y) * car->fcf4;
-            if (BITS(y) < BITS(car->fd14)) {
-                lateral2 += (car->fd14 - y) * car->fd18;
+            float y = (0, car->spring[0].compress);
+            float lateral2 = (car->spring[0].rest - y) * car->spring[0].springConst;
+            if (BITS(y) < BITS(car->spring[0].limit)) {
+                lateral2 += (car->spring[0].limit - y) * car->spring[0].dampRate;
             }
             float d = lateral2 - lateral;
             float q = d / (car->body->mass * 2.4525f);
@@ -373,7 +379,7 @@ IC_Car* car = (IC_Car*)carPtr;
             if (d < 0) {
                 torque = -torque;
             }
-            int t = FloatToInt(torque + (car->f5fc - car->f2cc) * 5000.0f);
+            int t = FloatToInt(torque + (car->wheel[1].steer - car->wheel[0].steer) * 5000.0f);
             if (t < -10000) {
                 t = -10000;
             } else if (t > 10000) {
@@ -386,8 +392,8 @@ IC_Car* car = (IC_Car*)carPtr;
             if (fireB && effect70) {
                 effect70->SetParameters(w, w, 0);
             }
-            float suspension = (car->f66c + car->f33c) * 0.5f;
-            float speed = ((Vec3*)car->body->velocity)->Length();
+            float suspension = (car->wheel[1].unk314 + car->wheel[0].unk314) * 0.5f;
+            float speed = car->body->vel.Length();
             float level;
             if (speed < 5.0f) {
                 level = 0;
@@ -497,7 +503,7 @@ IC_Car* car = (IC_Car*)carPtr;
     float th = throttle;
     float hb = handbrake;
     car->throttle = th;
-    ((Car*)car)->SetBrake(brake);
+    car->SetBrake(brake);
     car->handbrake = hb;
     if (flag == 0) {
         if (unk0) {
@@ -511,36 +517,34 @@ IC_Car* car = (IC_Car*)carPtr;
 // FUNCTION: RALLYTROPHY 0x4590b0
 void Car::ShiftToSelectedGear()
 {
-    IC_Car* car = (IC_Car*)this;
-    car->drive.ShiftTo(car->drive.SelectGear());
+    drivetrain.ShiftTo(drivetrain.SelectGear());
 }
 
 // FUNCTION: RALLYTROPHY 0x4590d0
 void CarInput::ShiftGears(Car* carPtr, float dt)
 {
-    IC_Car* car = (IC_Car*)carPtr;
     shiftTimerUp = shiftTimerUp - dt;
     shiftTimerDown = shiftTimerDown - dt;
     if (button24) {
-        Vec3* velocity = (Vec3*)car->body->velocity;
-        if (velocity->x * velocity->x + velocity->y * velocity->y + velocity->z * velocity->z < 100.0f) {
-            car->drive.ShiftTo(-1);
+        const ScenePoint& velocity = carPtr->body->vel;
+        if (velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z < 100.0f) {
+            carPtr->drivetrain.ShiftTo(-1);
             shiftTimerUp = 0;
             shiftTimerDown = 0;
         }
     }
     if (!button24) {
-        int wanted = car->drive.gear;
-        int gear = car->drive.SelectGear();
+        int wanted = carPtr->drivetrain.gear;
+        int gear = carPtr->drivetrain.SelectGear();
         if (gear != wanted) {
             if (gear > wanted) {
                 if (shiftTimerUp <= 0) {
-                    car->drive.ShiftTo(gear);
+                    carPtr->drivetrain.ShiftTo(gear);
                     shiftTimerDown = 1.4f;
                 }
             } else {
                 if (shiftTimerDown <= 0) {
-                    car->drive.ShiftTo(gear);
+                    carPtr->drivetrain.ShiftTo(gear);
                     shiftTimerUp = 1.4f;
                 }
             }
@@ -557,12 +561,11 @@ void CarInput::ShiftGears(Car* carPtr, float dt)
 // FUNCTION: RALLYTROPHY 0x4591c0
 void CarInput::ApplyGearRequests(Car* carPtr, float dt)
 {
-    IC_Car* car = (IC_Car*)carPtr;
     if (step != 0) {
-        car->drive.ShiftBy(step);
+        carPtr->drivetrain.ShiftBy(step);
     }
     if (gearRequest != -10) {
-        car->drive.ShiftTo(gearRequest);
+        carPtr->drivetrain.ShiftTo(gearRequest);
     }
 }
 

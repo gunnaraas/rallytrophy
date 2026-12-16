@@ -4,6 +4,7 @@
  * unk_481390.h, unk_47c460.h and unk_476490.h. */
 #ifndef UNK_4766D0_H
 #define UNK_4766D0_H
+#include "effect_base.h" // 2026-12-15 (iteration 237): EffectBase moved out of unk_47c460.h
 
 // A vertex of the window mesh as Init records it (0x2c bytes, new[] with the empty ctor/dtor
 // folded to 0x490ad0/0x402c90).

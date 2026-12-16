@@ -9,6 +9,8 @@ unsigned short __cdecl SaveSceneControlWord(); // original: FUN_004a7da0
 void __cdecl RestoreSceneControlWord(unsigned short word); // original: FUN_004a7d90
 
 // Original string::assign instance at 0x4024f0; keep this call out of line.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class SceneStringView {
 public:
     SceneStringView& Assign(const SceneStringView&, unsigned int, unsigned int);
@@ -193,7 +195,8 @@ void SceneNode::Slot4(void* context)
 
 // FUNCTION: RALLYTROPHY 0x4b3000
 // original: FUN_004b3000
-void SceneNode::Slot5(void* renderer, void* view)
+// 2026-12-15 (iteration 215): was `void SceneNode::Slot5(void* renderer, void* view)`; now the typed render hook.
+void SceneNode::Render(RenderDevice* device, Camera* camera)
 {
 }
 

@@ -16,6 +16,10 @@
 
 // ScenePoint and Vec3 are the same 12-byte vector; vertex math uses Vec3's out-of-line operators.
 inline const Vec3& AsVec3(const ScenePoint& p) { return (const Vec3&)p; }
+// 2026-12-15 (iteration 224): fakematch: an identity since ScenePoint is a typedef of Vec3, and unused (CheckTriangles
+// names the positions directly). Kept as residue: removing it moves the symbol count of every TU that includes this
+// header by ~4 (via unk_45e480.h: winmain.cpp, unk_44d260.cpp, unk_45dac0.cpp); measured in iteration 224's intermediate
+// state it flipped FUN_004a2440. Holds FUN_004a2440 and SaveGame::LoadSlot 0x44d6a0 with the vec3.h choice.
 
 // A mesh in a MeshList: the 0x64-byte mesh container plus the list link (0x70 bytes).
 struct MeshNode : public MeshModel {
@@ -28,12 +32,23 @@ struct MeshNode : public MeshModel {
 // MeshList (sorted list of MeshNodes): include/mesh_list.h.
 
 // Per-triangle plane/circumcircle records built from a mesh (see src/mesh_triangle_cache.cpp).
+// 2026-12-15 (iteration 226): TriangleRecord is the per-triangle record (also declared TU-locally in src/mesh_triangle_cache.cpp, which builds it); records
+// was `std::vector<float*>` (same layout); ParallelShadow::ProjectMeshes (src/unk_46fdf0.cpp) reads the records.
+struct TriangleRecord {
+    float normal[3];                   // 0x00: unit face normal
+    float offset;                      // 0x0c: plane offset
+    TriangleCircumcircle circle;       // 0x10: centre and radius of the circumcircle
+    TriangleRecord() {}
+    ~TriangleRecord() {}
+};
 struct MeshTriangleCache {
     MeshTriangleCache(const MeshModel* source);      // 0x4bc390
     ~MeshTriangleCache();                            // 0x4bc5d0
-    std::vector<float*> records;
+    std::vector<TriangleRecord*> records;
 };
 
+// 2026-12-15 (iteration 217): ModelObject moved to include/model_object.h (CarBody, include/unk_41b9e0.h, derives from it). Old text:
+#if 0
 class ModelObject : public SceneNode {
 public:
     ModelObject();                                   // 0x4a6890
@@ -51,5 +66,7 @@ public:
     MeshList meshes;                                 // 0x124
     MeshTriangleCache* triangleCache;                // 0x128
 };
+#endif
+#include "model_object.h"
 
 #endif

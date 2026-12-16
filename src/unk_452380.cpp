@@ -3,9 +3,23 @@
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "unk_452380.h"
+// 2026-12-15 (iteration 241): the two bonus checks are Game members (were GameView's): the Game class and its prerequisite headers.
+#include "unk_450ee0.h"
+#include "unk_445e80.h"
+#include "unk_43f9e0.h"
+#include "unk_439170.h"
+#include "unk_43c590.h"
+#include "unk_43a390.h"
+#include "unk_43d770.h"
+#include "unk_44ea60.h"
+#include "unk_44b930.h"
+#include "unk_441370.h"
+#include "unk_45e480.h"
+#include "unk_4303e0.h"
 
 // FUNCTION: RALLYTROPHY 0x452380
-int GameView::UnlockCarsForRank(int position, Player* p)
+// 2026-12-15 (iteration 241): was `int GameView::UnlockCarsForRank(int position, Player* p)` (GameView is Game).
+int Game::UnlockCarsForRank(int position, Player* p)
 {
     int r = 0;
     switch (DAT_0050132c) {
@@ -52,7 +66,8 @@ int MarkCarUnlocked(int model)
 }
 
 // FUNCTION: RALLYTROPHY 0x452470
-int GameView::UnlockCarsForRankEach(int position, Player* p)
+// 2026-12-15 (iteration 241): was `int GameView::UnlockCarsForRankEach(int position, Player* p)` (GameView is Game).
+int Game::UnlockCarsForRankEach(int position, Player* p)
 {
     int r = 0;
     switch (DAT_0050132c) {

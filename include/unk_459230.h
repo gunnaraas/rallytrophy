@@ -4,12 +4,15 @@
 #ifndef UNK_459230_H
 #define UNK_459230_H
 
+// 2026-12-15 (iteration 236): EnvBuf is SceneTransform (16 floats, empty ctor / dtor). Old text:
+#if 0
 // A 16-float local with an empty constructor and destructor (it only owns an unwind entry).
 struct EnvBuf {
     float m[16];
     EnvBuf() {}
     ~EnvBuf() {}
 };
+#endif
 
 // A plain float triple (no ctor/dtor, so that it adds no unwind state).
 struct EnvVec {
@@ -125,24 +128,30 @@ struct EnvMat {
     ~EnvMat() {}
 };
 
+// 2026-12-15 (iteration 236): EnvCamera is the Camera (SceneNode::local / world). Old text:
+#if 0
 // The camera argument: the two matrices at +0x20 and +0x60.
 struct EnvCamera {
     BYTE unk0[0x20];
     EnvBlock frame;                    // 0x20
     EnvBlock view;                     // 0x60
 };
+#endif
 
 // The second argument: a draw context whose entries get their +0x10 field reset (0x4b8340).
 struct EnvContext {
     void FUN_004b8340();               // 0x4b8340
 };
 
+// 2026-12-15 (iteration 236): LightViewEnv is the camera's SceneTransform (Concat = SceneTransform::Multiply 0x4b55e0). Old text:
+#if 0
 // ViewMat composition 0x4b55e0 (thiscall, ret 4).
 class LightViewEnv {
 public:
     float m[16];
     void Concat(const EnvBlock& other);  // 0x4b55e0
 };
+#endif
 
 // 2026-12-15 (iteration 207): CrossProduct is the one in include/cross_product.h; this EnvVec view of it
 // (Vec3* CrossProduct(Vec3* result, const EnvVec& a, const EnvVec& b), cdecl, returns its first argument) is gone.
@@ -151,4 +160,6 @@ public:
 Vec3* CrossProduct(Vec3* result, const EnvVec& a, const EnvVec& b); // cross product a x b (cdecl; returns its first argument)
 #endif
 
+// 2026-12-15 (iteration 211): EnvCar stays. Car+0x1bce4 is `PolyObject* obj1bce4` (virtual destructor only) where EnvTarget has the cursor
+// at +0x50, and Car+0x1428 is still `int unk1428` (the draw counter). body (CarBody box/boxB/pos/rot) and stage (blk14e8.stage) would map.
 #endif

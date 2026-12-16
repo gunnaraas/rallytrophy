@@ -2,6 +2,8 @@
  * a MenuScreen subclass embedded in the Game object at +0x3aec (0x1ef8 bytes, vtable 0x4e18b4). Map:
  * analysis/range-441370.md section 1. Include after unk_481390.h, rallytrophy.h and unk_450ee0.h (MenuScreen,
  * MenuGame). The same object is seen as `StageTable` in unk_481390.h (GameView::stageTable); that view is left alone. */
+// 2026-12-15 (iteration 241): StageTable is retired with GameView: its FUN_00443620 / FUN_00443580 callers call Game::trackSelect's
+// GetStageCount / GetRallyCount (src/unk_4856e0.cpp, src/unk_44d260.cpp).
 #ifndef UNK_441370_H
 #define UNK_441370_H
 
@@ -32,6 +34,8 @@ struct RallyInfo {
 // A std::string (same layout) whose constructor stays out of line (_Tidy, 0x402700) and whose destructor is expanded
 // inline: the first string of the TrackSelectMenu constructor is built that way (VC6 inline budget). str() gives the
 // ordinary std::string view for the other methods.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class TS_Str {
 public:
     TS_Str(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); }
@@ -75,10 +79,14 @@ public:
     void DrawRally(RallyInfo info);    // 0x445870 (ret 0x5e8: the copy is destroyed by the callee)
     void DrawTrackBook();              // 0x445c90
     // MenuScreen methods, declared here like the sibling screens do
+// 2026-12-15 (iteration 232): the phantom declarations of MenuScreen::DrawSelector, AdjustValue (FUN_00438c40), DeleteItemRects removed; calls resolve to MenuScreen (include/unk_450ee0.h). Removing every MenuScreen-method phantom of the
+// screen headers winmain.cpp includes (-61 symbols) keeps FUN_004a2440 0x4a2440 exact (NOTES iteration 232). Old lines:
+#if 0
     void DrawSelector(TextRenderer* text, std::string* value, float x, float y, float width, int selected, int current,
                       int lo, int hi); // 0x438dc0
     void FUN_00438c40(int* value, int delta, int lo, int hi); // 0x438c40
     void DeleteItemRects();               // 0x438d00
+#endif
 
     TS_Str title;                      // 0x20 (use title.str() for std::string methods): text 0x101 "Select Track"
     int unk30;                         // 0x30

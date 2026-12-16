@@ -32,7 +32,7 @@ BasisMatrix::BasisMatrix(const FV3& a,const FV3& b,const FV3& c)
 // this = this * o for 4x4 row-major matrices (row vectors), computed in place one row at a time.
 // Matches as the original's own __asm body: `this` spilled by the compiler for `mov ecx, this`, no saved registers.
 // History: analysis/history/unk_4b5140.md
-void Mat4::Mul(const Mat4& o)
+void SceneTransform::Mul(const SceneTransform& o)
 {
     // For each of the four rows r of this: r = r * o (r[j] = sum over k of r[k] * o.m[4k + j]).
     __asm {
@@ -237,7 +237,8 @@ void SceneTransform::Multiply(const SceneTransform* other)
 }
 
 // FUNCTION: RALLYTROPHY 0x4b5670
-void RawMatrix::FromEuler(float rx,float ry,float rz)
+// 2026-12-15 (iteration 232): RawMatrix is SceneTransform (include/unk_46c2c0.h); was `void RawMatrix::FromEuler(float rx,float ry,float rz)`.
+void SceneTransform::FromEuler(float rx,float ry,float rz)
 {
     float sx=(float)sin(rx);
     m[14]=0; m[13]=0; m[12]=0; m[11]=0; m[7]=0; m[3]=0;
@@ -254,7 +255,8 @@ void RawMatrix::FromEuler(float rx,float ry,float rz)
 // History: 224/230 bytes with float temporaries (VC6 reloaded s*z and t*z*y from memory); `double` temporaries for the
 // two shared products, narrowed with (float) casts at the subtractions, keep them in x87 registers (exact).
 // Rotation matrix about the (unit) axis by angle radians.
-void RawMatrix::FromAxisAngle(const Vec3& axis, float angle)
+// 2026-12-15 (iteration 232): RawMatrix is SceneTransform (include/unk_46c2c0.h); was `void RawMatrix::FromAxisAngle(const Vec3& axis, float angle)`.
+void SceneTransform::FromAxisAngle(const Vec3& axis, float angle)
 {
     float s = (float)sin(angle);
     m[15] = 1;
@@ -285,7 +287,13 @@ void RawMatrix::FromAxisAngle(const Vec3& axis, float angle)
 // ADDRESS of the pointer parameter (`lea edx, mat` instead of `mov`), so it multiplies by stack words instead of
 // *mat; kept as written. Matches as the original's own __asm block; the copy-out of r is compiler code.
 // History: analysis/history/unk_4b5140.md
-ScenePoint PtRot::Rot(const Mat4* mat)
+// 2026-12-15 (iteration 224): 0x4b5850 is Vec3::operator*(const SceneTransform&) (PtRot retired). With the reference parameter
+// `lea edx, mat` is the natural spelling of the bug above: in inline asm a reference parameter names its pointer slot.
+// SYMBOL: ??DVec3@@QBE?AV0@ABUSceneTransform@@@Z
+#if 0
+ScenePoint PtRot::Rot(const SceneTransform* mat)
+#endif
+Vec3 Vec3::operator*(const SceneTransform& mat) const
 {
     ScenePoint r;
     __asm {

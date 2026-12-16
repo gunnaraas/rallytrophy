@@ -55,7 +55,11 @@ void ViewFrustum::Init(FrustumDevice* device)
 }
 
 // A vector with an empty destructor and the out-of-line operator- (0x414330): the live copy gives the original its EH frame.
+struct FrVec { float x, y, z; ~FrVec() {} };
+// 2026-12-15 (iteration 230): FrVec::operator- retired (it was 0x414330, Vec3::operator-); TestSphereMargin uses `Vec3 pt(b->c); ... Vec3 dv = pt - *(const Vec3*)(cam + 12);`, exact (a three-float Vec3 constructor for pt is 19 bytes off). Old line:
+#if 0
 struct FrVec { float x, y, z; ~FrVec() {} FrVec operator-(const FrVec& o) const; };
+#endif
 
 // FUNCTION: RALLYTROPHY 0x4ba830
 int ViewFrustum::TestSphere(const SceneBounds* b, const float* m)
@@ -200,10 +204,10 @@ int ViewFrustum::TestSphereMargin(const SceneBounds* b, const float* m, float ma
 {
     if (b->flags & 1) {
         float rr = margin + b->d;
-        FrVec pt = {b->c.x, b->c.y, b->c.z};
+        Vec3 pt(b->c);
         XformSelf(&pt.x, &pt.x, m);
         const float* cam = camera;
-        FrVec dv = pt - *(const FrVec*)(cam + 12);
+        Vec3 dv = pt - *(const Vec3*)(cam + 12);
         float d2 = dv.x * dv.x + dv.z * dv.z + dv.y * dv.y;
         if (d2 < rr * rr) return 1;
         {

@@ -17,10 +17,21 @@ struct MSPart {                                    // model part object (0x12c, 
     BYTE c[0x124 - 0x11c];
     MSMeshes meshes;                               // 0x124 (container)
 };
+// 2026-12-15 (iteration 228): MSModelFile was a second view of ModelFile (include/unk_4af950.h; parts at 0x28); Load takes the real class.
+#if 0
 struct MSModelFile { BYTE a[0x28]; std::vector<void*> parts; };   // parts at 0x28
+#endif
+class ModelFile;                                   // include/unk_4af950.h (only the definition of Load needs it complete)
 
 struct MV { float f[3]; MV() {} ~MV() {} };
+// 2026-12-15 (iteration 228): MeshSetLoader was a phantom class: 0x401cf0 is MeshSet::Load (the object the loader fills is the MeshSet made by the
+// constructor 0x401c10; a derived class would have its own constructor), declared in include/unk_4018f0.h. Old text:
+#if 0
 struct MeshSetLoader : MeshSet {
+#if 0
     void Load(MSModelFile* file);                  // 0x401cf0
+#endif
+    void Load(ModelFile* file);                    // 0x401cf0
 };
+#endif
 #endif

@@ -63,7 +63,7 @@ void Sprite::InitDefaults()
     unk38 = 0;
     unk3c = 0;
     unk80 = 0;
-    unk84 = -1;
+    unk84.v = -1;
     SetColor(unk88, 0.0f, 0.0f, 0.0f, 0.0f);
     unk98 = 11;
     unk9c = 0;

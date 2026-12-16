@@ -12,6 +12,18 @@
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
+// 2026-12-16 (iteration 248): MenuGame is Game: the game object's members are read through include/unk_4303e0.h (and its prerequisites).
+#include "unk_445e80.h"
+#include "unk_44ea60.h"
+#include "unk_43f9e0.h"
+#include "unk_439170.h"
+#include "unk_43c590.h"
+#include "unk_43a390.h"
+#include "unk_43d770.h"
+#include "unk_44b930.h"
+#include "unk_441370.h"
+#include "unk_45e480.h"
+#include "unk_4303e0.h"
 
 extern int DAT_00501458;
 
@@ -158,7 +170,7 @@ int GameScreen2DD4::Frame()
     float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
     float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
     DAT_0056b0bc->ClearKeys();
-    TextRenderer* text = m_game->text;
+    WrappedGlyphFont* text = m_game->smallText;
     int first = 1;
     int wait = 0;
     while (PumpMessages(wait)) {
@@ -298,12 +310,12 @@ int GameScreen2DD4::Frame()
                     if (i == 4) {
                         y = H1b_backY * sy;
                     }
-                    text->color = col.value;
+                    text->color.value = col.value;
                     text->Print(DAT_0056b0ac, x, y, GetText(DAT_004f6998[i]), 0, 1.0f, 1.0f);
                     y += H1b_step * sy;
                 }
             }
-            ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, DAT_00501458 ? 3 : 4, 1, 1, 1, -1.0f);
+            DAT_0056b0c8->DrawMenuFrame(1, DAT_00501458 ? 3 : 4, 1, 1, 1, -1.0f);
             DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
             DAT_0056b0ac->EndScene();
             DAT_0056b0ac->Present();
@@ -331,19 +343,19 @@ void GameScreen2DD4::LoadLayout()
     config.Load(filename.c_str(), 1, 0, 0);
 
     UIRect* rect;
-    rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2("ChampionshipText_UpperLeft"),
+    rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2("ChampionshipText_UpperLeft"),
                       *(HudPoint*)&config.GetVector2("ChampionshipText_LowerRight"));
     ((H1c_RectVector*)&m_items)->PushBack(rect);
-    rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2("SingleRaceText_UpperLeft"),
+    rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2("SingleRaceText_UpperLeft"),
                       *(HudPoint*)&config.GetVector2("SingleRaceText_LowerRight"));
     ((H1c_RectVector*)&m_items)->PushBack(rect);
-    rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2("SingleStageText_UpperLeft"),
+    rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2("SingleStageText_UpperLeft"),
                       *(HudPoint*)&config.GetVector2("SingleStageText_LowerRight"));
     ((H1c_RectVector*)&m_items)->PushBack(rect);
-    rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2("TimeTrialText_UpperLeft"),
+    rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2("TimeTrialText_UpperLeft"),
                       *(HudPoint*)&config.GetVector2("TimeTrialText_LowerRight"));
     ((H1c_RectVector*)&m_items)->PushBack(rect);
-    rect = (UIRect*)new HudRectNew(*(const HudPointOut*)&config.GetVector2("BackText_UpperLeft"),
+    rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2("BackText_UpperLeft"),
                       *(HudPoint*)&config.GetVector2("BackText_LowerRight"));
     ((H1c_RectVector*)&m_items)->PushBackExpanded(rect);
 }

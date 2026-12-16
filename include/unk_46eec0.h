@@ -5,13 +5,17 @@
 #define UNK_46EEC0_H
 #include "scene_object.h"
 #include "unk_46e880.h"             // CullSphere
+#include "effect_base.h"            // 2026-12-15 (iteration 237): EffectBase moved out of unk_47c460.h
 
+// 2026-12-15 (iteration 233): LightView is SceneTransform; Concat is SceneTransform::Multiply(const SceneTransform*) 0x4b55e0. Old text:
+#if 0
 // A ViewMat with the composition 0x4b55e0 (thiscall, ret 4): this = this * m, the translation row
 // of m added to this's own translation.
 class LightView : public ViewMat {
 public:
     void Concat(const ViewMat& m);     // 0x4b55e0
 };
+#endif
 
 // A plain float triple (no ctor/dtor, so that it adds no unwind state to the owner). Copies and clears go
 // through the inline members: with them VC6 keeps the original's store schedule in the CityLight ctor.

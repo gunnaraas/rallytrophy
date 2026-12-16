@@ -1,6 +1,10 @@
 #ifndef SCENE_OBJECT_H
 #define SCENE_OBJECT_H
 
+// 2026-12-15 (iteration 223): ScenePoint and Vec3 are one class (include/vec3.h); the struct below is the old text.
+#include "vec3.h"
+typedef Vec3 ScenePoint;
+#if 0
 struct ScenePoint {
     ScenePoint() {}
     ScenePoint(float x_, float y_, float z_) { x = x_; y = y_; z = z_; }
@@ -31,13 +35,30 @@ struct ScenePoint {
         return *this;
     }
     float SquaredLength() const { return x * x + y * y + z * z; }
+    float& operator[](int axis) { return (&x)[axis]; } // 2026-12-15 (iteration 219): BoundsNode's min/max are indexed by axis
     float x, y, z;
 };
+#endif
 
 struct SceneTransform {
     SceneTransform() {}
     ~SceneTransform() {}
     void Multiply(const SceneTransform* other); // original: FUN_004b55e0
+    void Mul(const SceneTransform& o); // 0x4b5490: this = this * o (2026-12-15, iteration 217: was Mat4::Mul, include/unk_41b9e0.h)
+    // 2026-12-15 (iteration 232): RawMatrix (include/unk_46c2c0.h) is this class; its methods (src/unk_4b5360.cpp):
+    void SetIdentity()
+    {
+        m[1] = m[2] = m[3] = 0.0f;
+        m[4] = m[6] = m[7] = 0.0f;
+        m[8] = m[9] = m[11] = 0.0f;
+        m[12] = m[13] = m[14] = 0.0f;
+        m[0] = m[5] = m[10] = m[15] = 1.0f;
+    }
+    void FromAxisAngle(const Vec3& axis, float angle); // 0x4b5760
+    void FromEuler(float rx, float ry, float rz);      // 0x4b5670
+    void Multiply(const SceneTransform* a, const SceneTransform* b); // 0x4b5540: this = a * b (defined as Mat4Local::Multiply, a view of this matrix)
+    // 2026-12-15 (iteration 233): ViewMat (include/unk_47b4c0.h) is this class; its SetInverseOf (src/unk_472c90.cpp):
+    void SetInverseOf(const SceneTransform& src); // 0x472c90: transposes the 3x3 part, copies the rest
     void Identity()
     {
         m[0] = m[5] = m[10] = m[15] = 1;
@@ -69,6 +90,16 @@ struct SceneBounds {
         d = radius;
         flags |= 3;
     }
+    // 2026-12-15 (iteration 215): CarLight's culling sphere (0x46e8e0): both radii r around the origin, bit 1 cleared. The stores are an
+    // inline member of the sub-object (the old CullSphere::SetSphere), which keeps the flags byte and z stores ahead of the vptr store; the
+    // ctor sets bit 0 with a plain `boundsA.flags |= 1` (exact; an Enable() member is not needed).
+    void SetOriginSphere(float r)
+    {
+        flags &= ~2;
+        c = ScenePoint(0, 0, 0);
+        d = r;
+        e = r;
+    }
     ScenePoint a, b, c;
     float d, e;
     unsigned char flags;
@@ -96,6 +127,8 @@ struct SceneSphere {
 };
 
 // VC6 string layout: keep construction cleanup out of line and destruction inline.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct SceneName {
     SceneName(const std::allocator<char>& a = std::allocator<char>()) : alloc(a) { Tidy(false); }
     SceneName(const SceneName& other) : alloc(other.alloc)
@@ -123,6 +156,11 @@ struct SceneName {
     }
     void Tidy(bool built); // original: FUN_00402700
     void Assign(const std::string&, unsigned int, unsigned int); // original: FUN_004024f0
+    // 2026-12-15 (iteration 236): the camera's name (SceneNode::name of the Camera) was the CameraName stand-in of include/unk_481390.h
+    // (RaceSession assigns "Car camera": _Grow and _Eos out of line, the copy inline); its members:
+    void Assign(const char* text);     // inline (src/unk_491fb0.cpp): _Grow(n, true), copy, _Eos(n)
+    bool Grow(unsigned int n, bool trim); // 0x402980
+    void Eos(unsigned int n);          // 0x402960
     std::allocator<char> alloc;
     char* ptr;
     unsigned int length, capacity;
@@ -137,7 +175,11 @@ public:
     virtual void Slot2();
     virtual void Slot3();
     virtual void Slot4(void* context);
+    // 2026-12-15 (iteration 215): slot 5 is the render hook (CarLight::Render overrides it); the old declaration follows, disabled.
+#if 0
     virtual void Slot5(void* renderer, void* view);
+#endif
+    virtual void Render(class RenderDevice* device, class Camera* camera);
     virtual void Draw(class DrawDevice* device, void* view, class DrawQueue* queue); // vtable +0x18
     virtual void SetFlag04(int on);
     virtual int Slot8();

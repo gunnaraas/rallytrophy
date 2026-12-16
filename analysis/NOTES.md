@@ -4374,3 +4374,2127 @@ block under a dated pointer line (CarSetup/CarSub/CarWheel stay until step 6).
   overload that unk_491fb0.cpp uses to call 0x45cc30 — give those calls their real targets. Duplicate types: CarSlot12 =
   CrashSlot, CarModelCache = ModelCacheState, CarEventQueue = TrailQueue. Interim cast ((CarSub*)blk14e8.stage). Next:
   plan steps 6 (CarWheel/CarSub/CarSetup clean-ups) and 7 (file-local views to members).
+
+## Iteration 211 (Car plan step 6) (2026-12-15)
+
+Step 6 of analysis/leads/car_unification_206.md plus the iteration-210 merge-review leads. Baseline per-file status (identical after):
+unk_491fb0 13/13 (1 NM, FUN_00493650 5688 / 3496), unk_45e480 22/22 (2 NM, ctor 13661 / 8622, LoadTextures 2926 / 35), unk_45ad10 12/12
+(2 NM, UpdateWheelContact 1138 / 235, PlaceAt 3614 / 824), unk_49b8e0 24/24, unk_490950 31/31, unk_481390 53/53, unk_48f130, and the reactors
+winmain 28/28, unk_411170 11/11, unk_44d260 9/9, unk_474c50 6/6 (220/220 marked, 11 NM over the 11 files).
+- (a) PlaceAt: src/unk_491fb0.cpp's call is `car->PlaceAt((StartPosition*)&Vec3(0.0f, 5.0f, 3.0f), &world)`, the real declaration
+  `Car::PlaceAt(StartPosition*, void*)` (0x45cc30, unk_45ad10.cpp). A StartPosition local (any declaration place, any store order) or a
+  named Vec3 local builds FUN_00493650 at 5696-5700 bytes (NONMATCHING numbers change); the temporary keeps 5688 / 3496, so it stays
+  (a temporary Vec3 reinterpreted as the 12-byte StartPosition, same layout). The overload declaration itself is NOT withdrawn: with it gone
+  (-1 declaration) FUN_004a2440 flips; unused typedefs in the header need >= 6 (members from padding split with the views' names:
+  noFrontLight, wiperPhase, unk1e00, unk1bca8, 1..4 of them, were not enough; BYTE splits k = 7..10 were exact but are no real set).
+  The declaration stays with a dated line saying so; nothing calls it.
+- (a) FUN_0048e660: it is an empty method called as `car->FUN_0048e660()` (this = car) from six Car-side call sites and the constructor;
+  it has no real name or owner other than "the empty function the linker folds into 0x48e660" (RaceMode::Lock holds the marker; the same
+  body also stands for ~SaveGame, ~RaceSession, ...). Car::FUN_0048e660 is now defined (empty, unmarked) at the end of src/unk_45e480.cpp, so
+  the declaration is no phantom; a free function cannot replace it (the calls pass ecx = car). A per-class cast to RaceMode::Lock would be a view.
+- (b) CarSlot12 = CrashSlot: layouts agree (three ints), but the type swap (-4 symbols: the struct tag and id/aux/timeout) flips FUN_004a2440
+  and SaveGame::LoadSlot; with the swap, header typedef probes (immediately before `class Car`) were exact for winmain at k >= 16 (15 not) and
+  LoadSlot at k >= 8; members split from padding (k = 7..10 exact, 14/18 not for winmain once noFrontLight stood) show the weights are not
+  1 per symbol. No real set of that size exists in the views (noFrontLight, wiperPhase, unk1e00, unk1bca8 are all that name padding), so the
+  swap was reverted; a dated line sits after CarSlot12. NOT done. CarEventQueue = TrailQueue: tried `TrailQueue queue` in place: the ctor
+  becomes 13646 / 9754 and the destructor (exact) drifts (unwind state 0x4d -> 0x4c, 2211 vs 2276 bytes): the original's queue has element
+  types with empty ctor/dtor (QueueId / QueueEntry arrays, EH funclet 0x4649f0) which TrailQueue (plain DWORD/float arrays) lacks. It needs
+  TrailQueue's members retyped inside its exact TU (unk_40b0c0.cpp) and the reactor header unk_411170.h: left. CarModelCache = ModelCacheState:
+  not started (three declarations: unk_45e480.h, unk_4ade40.h with the ctor 0x4ade40 definition in unk_4ade40.cpp, and ModelCacheState in
+  unk_4ade80.h, which includes unk_45e480.h; Game::models and ModelCacheUpload also use the car-side class): needs the ModelCacheState
+  declaration moved ahead of the Car header and ctor 0x4ade40 rewritten over List/vector members; left.
+- (c) blk14e8 -> stageRef (CarStageRef: the stage pointer the car drives on, with the contact bookkeeping around it; 12 code lines in
+  unk_48f130, unk_45e480, unk_45ad10, unk_49b8e0, unk_490950, unk_481390 and the header; count-neutral). CarWheel and CarSub stay: unk_468720.h
+  (`struct CarWheel wheels[4]`) and unk_468720.cpp (`((CarSub*)v->stage)->surface[s]`) still use them and belong to this round's view agents.
+  CarSub::surface at 0x33c is not a free Stage member: stage.h puts StageScene (0x1a0 bytes) at 0x1a0, so 0x33c is StageScene::cells (scene
+  + 0x19c, the cell array pointer); the read `surface[s]` indexes from that pointer slot, which needs its own evidence before it gets a name
+  in stage.h. `int setup[5]` stays: CarSetup is the type of the replay position fixes (lastFix / newestFix) and CarSetupView; a CarSetup member
+  would rewrite the `setup[i]` uses in unk_46bb90.cpp (view agent) and unk_481390.cpp / unk_4856e0.cpp for no gain.
+Net change: unk_491fb0.cpp call, unk_45e480.cpp (Car::FUN_0048e660), the blk14e8 rename, comment lines in unk_45e480.h.
+
+## Iteration 211 (Car plan step 7, views A) (2026-12-15)
+
+Easy views of analysis/leads/car_unification_206.md step 7, one TU at a time (per-file match.py results identical before and after:
+every function MATCH or NONMATCHING with the same byte counts); full run MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0.
+- Done: SunCar (src/unk_45dac0.cpp: `body->world.m` / `&body->boxC.x`, the view kept under a dated pointer line in `#if 0`).
+  Partly: IC_Car (src/unk_458700.cpp: Car::ShiftToSelectedGear, CarInput::ShiftGears (`body->vel`), ApplyGearRequests use Car members),
+  CarSetupView (src/unk_465e90.cpp: SetGearingPreset, SetBalancePreset, SetSteeringPreset), RaceCar (src/unk_468720.cpp: RespawnAtIndex,
+  EnableTyreTracks, DisableTyreTracks).
+- Left, with the missing/different Car member (type questions; each view's header or source has a dated comment):
+  - LightsCar: LightRec is `CarLight* light, BYTE flag, int mesh, int unkc` (view: LightSprite*, dead, float* target, int* out); Car+0x1c738 is padding; glows are ModelObject*.
+  - MirrorCar: CarBody boxC/axisZ/m2 are IV / Mat4 floats where the code uses Vec3 (`Vec3 eye = centre`, out-of-line `-axisZ`); MirrorCar::CanSee 0x464ea0 is a method Car does not declare.
+  - IC_Car (CarInput::Update): spring[0..1] +0xc/+0x18/+0x24/+0x2c/+0x30 floats (Car+0xcf4..0xd4c) lie in the opaque CarSpring (EmptyBlock<0x34>).
+  - M2_Car: body+0x234 is the opaque `BodyAttach* attach` (view: M2_Box lo/hi), CarBody lacks FUN_0041d7d0 / FUN_0041fc60, Car+0x1464 is CarTrace (view: M2_Query with box/sphere/mode).
+  - EnvCar: Car+0x1bce4 is `PolyObject* obj1bce4` (virtual dtor only; view EnvTarget has cursor at +0x50), Car+0x1428 is still `int unk1428` (draw counter).
+  - CarSetupView (LoadTyreDynamics, SetSuspensionPreset): Car+0x1500/0x1680 are RawMatrix[] (view: TyreSurface 0x40-byte records), the suspension rate is in the opaque CarSpring (+0x18), springTable/damperTable (0x1138/0x11fc, 16 floats) overlay frontRest[5]/rearRest[5]; also used by unk_45e480.cpp.
+  - RaceCar (DetectStuck, RespawnAtCheckpoint, UpdateCheckpoints): stuckState/stuckTime are `int unk1f118/unk1f11c` (time is float), speedSq is int (read as float), CarBody::pos is ScenePoint where Stage::NearestCheckpoint takes Vec3*, RaceStage/RacePlayer fields (Stage+0xa0c checkpoints, Player+0x1884..0x1a50) are missing from Stage/Player.
+  - CarModelView: 0xfa0/0xfa4 CarModelCache/CarTextureCache lack Reload/Upload, 0xfac/0xfd4 are CarList objects (view: node heads), parts are ModelObject*/PolyObject*/plain ints (0x200c, 0x2020, 0x2024, 0x2048) where the view reads flags at +0xc.
+- No header included by the reactors was changed except comment lines (unk_45de90.h, unk_464ab0.h, unk_459230.h, unk_465e90.h, unk_468720.h, unk_468c40.h are not reactor includes); reactor TUs exact in the full run.
+
+## Iteration 211 (Car plan step 7, views B) (2026-12-15)
+
+Step 7, the easy views of unk_46bb90 / unk_469630 / unk_4666a0 / unk_4654f0 / unk_459890. Result: none dropped, no source file
+touched (so no per-file or full run was needed; state stays MATCH 2024 / NONMATCHING 61). Each view was mapped to Car by offset
+(include/unk_45e480.h); every one needs a Car member that is still padding/EmptyBlock/void* or has another type than the view
+(a type question for the owner of unk_45e480.h, not a cast), or a member of CarBody / Stage / RecPool that does not exist.
+Views left, with the blocking member (offset, evidence):
+- CarDamageView (unk_459890.h; ApplyWheel, RepairBody, RebuildLights, Reset*, Get*Damage): `int wheelDamage[4]` 0x1c73c is float
+  (GetWheelDamage sums and clamps it as float, ApplyWheel multiplies by 0.45f/0.96f; unk_4654f0 GetState2/SetState2 scale it as float);
+  `latch[0..6]` 0x1c900 (ResetZone1..3 / ResetBrakeDamage / ResetWheelDamage / ResetSteeringDamage / RepairBody write one byte each) is
+  still `BYTE unk1c900[7]` (latch[7] is `finished`); spring[4] 0xce8 is CarSpring = EmptyBlock<0x34> (view reads a/b/c at +0xc/+0x10/+0x14);
+  LightRec 0x1bd40.. has `int mesh / int unkc` where the view has `int* target` at +0x0c and `int value` at +0x10; `void* marker` 0x1bd30
+  (view: object with state at +0x38); glow[8] 0x1be9c is ModelObject* (view: sprite with SetParent 0x4b2b30, name at +0x14);
+  hoodCrash / trunkCrash are ModelObject* (view: DmgBody, mesh list at +0x124, which CarBody has as meshHead 0x124 of another type).
+- ContactView (src/unk_459890.cpp; ProcessContacts NM): same wheelDamage float, same LightRec / marker / lamp types, `EmptyBlock<0x28>
+  contacts[0x100]` 0x1c914 (view HitRec: strength, two HitVec, three factors), CarSpring pos at +0x00 (HitSpring), hitMin/hitMax =
+  damageSpeedMin/Max (exist), hardHits..softVolume exist (iteration 210). Left as is; the NM numbers are the guard when the types land.
+- CarSnapView (unk_46bb90.h; also used by unk_44d260.cpp 274/412/532/591): `void* marker` 0x1bd30 (mode at +0x38), `ModelObject* glow[8]`
+  (view: SnapEffect Show 0x4b2b90 / SetParent 0x4b2b30), LightRec fields as above (target/off/on at +0x0c/+0x10/+0x18), ModelObject
+  hoodCrash/trunkCrash mesh Save 0x4b99c0 / Restore 0x4b9a60 (meshes.At(0) of SnapMeshList). Exist already: damage floats
+  (damageBody/Zone2/Zone3/Zone1 0x1c74c..0x1c758; the view calls 0x1c758 shiftLimit), hitA/hitB, wheel angles (Wheel brakeDamage 0x2a0 /
+  steer 0x2a4), lamp0..3 .state, snapshot[3]; `wheelDamage` here is the int `values[4]` 0x1c73c (a copy, int in the snapshot: same type
+  question as above).
+- CarGaugeView (DrawGauges 0x46a200, FlushMessageQueue 0x46a850): `EmptyBlock<8> dashPos` 0x1ed0 is two floats x, y (the dashboard origin
+  scales every quad); everything else exists (metersKmh/metersMph 0x1ec8/0x1ecc, overlay*Location / *Size, overlayRpmMax/SpeedMax, raceTime,
+  queue = CarEventQueue::Flush, drivetrain, body->vel is CarBody::vel). Needs `struct DashPos { DashPos(){} ~DashPos(){} float x, y; }`
+  (keeps EH state 0x1d).
+- CarMixView (0x469e20, 0x469ea0): `int mix[4]` 0x1bcac is float (normalised weights); `vector<MaterialSprite*> vec1bcc4` is the view's
+  vector<PartSub*> (PartSub.v RawVec4 at +0x88); stage dust/scale at Stage +0x51c/+0x69c and light at +0x1e8 are not Stage members
+  (stage.h has aiPath 0x1368 only); wheel active/slipA/slipB are Wheel active 0x298 / lonSlipSpeed 0x304 / 0x308 (exist).
+- CarRenderView (0x469630-0x4699ff, CanSee 0x464ea0, Draw459270 0x459270): `int colourA/B/C` 0x2074.. are ColourPart* (SetColour 0x4021b0,
+  scene at +0x0c); `CarList<MaterialSprite*> materials` 0xfac is the view's MaterialNode* chain (data at +8: ambient 0x40, diffuse 0x70);
+  `int unk1420/unk1424` are the view's timerA/timerB; shadowTyre[4] 0x1f1c / obj1ff0 are RenderCaster (pos 0x14, matrices 0x20/0x60);
+  Stage light/dust (above); CarBody vs RenderBody (Centre 0xb8, Radius 0xc4); `kind` 0x1bce8 = shadowMode, `obj1bce4` = cubeMap.
+- EmitCar (EmitEffects 0x469a20, UpdateTyreTracks 0x46a000): CarBody has no sprayLevel / sprayOrigin / sprayDir at 0x268/0x26c/0x278
+  (unk_41b9e0.h stops at `DWORD d268`); Stage has no trackMark/dust/smoke tables at 0x56c/0x5bc/0x60c; `slot` 0x1ec0 is the view's
+  `detail` (effect detail 0..2; the car.ini/ctor name `slot` is arg f: name conflict to settle); `hitPoint[4]` 0x1e54 is the view's
+  wheelAxis (same Vec3 array, name conflict); exhaust is ExhaustSmoke + exhaustTail (exists).
+- CarSoundView (unk_4666a0): slot[5] stride 0x74 (SoundSource 0x70 + SurfaceSound*) is ten separate members slotSound0..4 / slotSurface0..4
+  (loops and InitSlot(v, k, ...) need an array of one struct), crash[3] is crashSound0..2, layer[8] is engineLayer[4] + exhaustLayer[4]
+  (contiguous, but two members), `lastZone` 0x1f15c is `int unk1f15c`, queue CarMessageQueue vs CarEventQueue, ring[16] SurfaceZone* vs
+  `int ring16[16]`, `ringHead` 0x1f248 vs `int unk1f248`, SoundBody/SoundWheel/SoundStage vs CarBody/Wheel/Stage, `viewOffset` 0xff4 is
+  interiorLoc.x (float, exists). The array-of-struct question (SoundSlot) is the main one; the named members stay for the EH states.
+- CarReplayView (SetReplayMode / LoadReplay / SaveReplay): `RecPool recorder` has Start/Stop but no Save 0x401920 / Load 0x401a40 (they are
+  RecList:: in unk_401270.cpp / unk_4018f0.h, which has the same methods as the view's ReplayRecorder; RecPool and RecList are one object,
+  the 0x2c-byte recorder). Needs RecPool and RecList unified in include/unk_401000.h (a header change with a declaration-count effect on every
+  TU that includes unk_45e480.h: reactors).
+- CarStateView (unk_4654f0.h; also unk_401270.cpp 161 RecPool::Push): wheelDamage float (above); `CarSpring spring[4]` fields length/travel/load
+  (+0x08/+0x0c/+0x10); CarBody has the rot words (+0x14c.. as Mat4Src src14c), vel (linMom 0x19c..) but StateBody reads them as ints; stage
+  tyre[]/normal/friction at Stage +0x24c/+0x38c/+0x47c (Stage has vec2s at 0x38c only); `Controls()` / `Drive()` overlays (fakematch) sit at
+  throttle 0x1338 and 0xf7c (the Car+0xf7c start of the handbrake block is unknown); `damage` 0x209c mix1, `damageOut` 0x20a0 unk20a0,
+  `damageSet` 0x20a4 unk20a4 (ints/floats unnamed).
+Leads for the owner of include/unk_45e480.h (cheapest first): wheelDamage int -> float (unblocks CarDamageView, ContactView and the
+GetState2/SetState2 half of CarStateView), `latch` bytes at 0x1c900 (seven named BYTEs: bodyRepaired.. per ResetZone1..3 etc.), `float mix[4]`
+0x1bcac, DashPos x/y (CarGaugeView), LightRec fields (`int* target` 0x0c, `int off`, `int on`), CarLamp/marker (`SceneObjectRef* marker` with a
+state int at +0x38), glow as the sprite type, SoundSlot arrays; on the other classes: CarBody 0x268.. spray block, Stage 0x1e8/0x51c/0x56c/0x69c
+tables, RecPool::Save / Load.
+- Merge review (iteration 211): step 6 partly accepted — stageRef rename, the empty Car::FUN_0048e660 (folded into
+  0x48e660; callers pass the car in ecx) and the documented duplicate-type measurements. The PlaceAt part was NOT
+  taken: the step-6 agent's call `car->PlaceAt((StartPosition*)&Vec3(0.0f,5.0f,3.0f), &world)` (a cast from a Vec3
+  temporary to an unrelated type) plus keeping the overload declared with no caller only for the winmain residue is
+  worse than the previous state, so src/unk_491fb0.cpp and the overload stay as at iteration 210 (the overload is a
+  known phantom with one caller; lead: settle whether 0x45cc30's first parameter is a Vec3 or StartPosition). Views:
+  SunCar gone, IC_Car/CarSetupView/RaceCar partly on Car members; the rest wait on Car member types. Next header round
+  (one agent), from both view sections: wheelDamage float, latch bytes 0x1c900, float mix[4], DashPos 0x1ed0,
+  stuck timers/speedSq float, CarSpring layout, LightRec/marker/glow types, SoundSlot arrays; each measured against the
+  four reactors, residues from real members only.
+
+## Iteration 212 (Car member types for the views) (2026-12-15)
+
+Cheapest-first member types of include/unk_45e480.h from the iteration-211 lists. Per-file match.py results identical before/after for
+unk_45e480, unk_4654f0, unk_459890 (ProcessContacts NM 3722 bytes / 344 differing), winmain, unk_411170, unk_44d260, unk_474c50 (checked after
+every header change); unk_469630, unk_468720, unk_458700 all marked functions match.
+- Landed: (1) `float wheelDamage[4]` (0x1c73c); unk_4654f0 GetState2/SetState2 and unk_459890 (GetWheelDamage, ResetWheelDamage, the
+  apply loop of ApplyWheel, GetState) read it as a Car member. In ProcessContacts the `v->wheelDamage[w]` spelling stays: as a Car
+  member it moves the NM from 344 to 350 differing bytes. (2) `BYTE damageLatch[7]` (0x1c900; finished is the eighth latch byte): ResetZone1..3,
+  ResetBrakeDamage, ResetWheelDamage, ResetSteeringDamage, RepairAll (`finished = 0`), RepairBody use the members. (3) `float mix[4]`
+  (0x1bcac; the view's uses in unk_469630.cpp stay `v->mix`, they sit beside Stage fields that do not exist). (4) dashPos: the
+  EmptyBlock<8> instantiation gets an explicit specialization with `x, y` (anonymous struct in a union with `xy[2]`), like CarSpring. Plain
+  `float x, y` flipped FUN_004a2440 (jumps 2 bytes short: register tie), `float xy[2]` and the union are exact; the union is kept.
+  CarGaugeView is gone: Car::DrawGauges and FlushMessageQueue (unk_469630.cpp) use dashPos, overlay*Location/Size, overlay*Max, metersKmh/Mph,
+  drivetrain, raceTime and queue; CarGaugeView / CarQueue sit in `#if 0` in unk_469630.h. (5) `int stuckState`, `float stuckTime` (0x1f118 /
+  0x1f11c) and `float speedSq` (0x1f13c): RespawnAtCheckpoint reads speedSq as a member. DetectStuck stays on RaceCar: with the stuck members spelled
+  on Car it builds 497 bytes (463 original). (6) CarSpring is already the named EmptyBlock<0x34> specialization (springConst, rest, compress, limit,
+  dampRate); IC_Car is gone: CarInput::Update reads spring[0..1], wheel[0..3].steer / unk310 / unk314 and maxStrength (Wheel fields exist; the
+  two unk31x are unnamed in Wheel) - IC_Car / IC_Body in `#if 0` in unk_458700.cpp.
+- Views dropped: CarGaugeView, IC_Car (+ IC_Body, CarQueue). Not dropped, one reason each:
+  CarDamageView/ContactView (unk_459890): LightRec fields (`int* target`/`int off`/`int on` at 0x0c/0x10/0x18), `void* marker` 0x1bd30,
+  `glow[8]` / hoodCrash / trunkCrash types (7) and the `contacts` HitRec: no evidence-backed type change attempted in the budget.
+  CarMixView / CarRenderView / EmitCar: Stage tables (0x1e8, 0x51c, 0x56c.., 0x69c) are not Stage members. CarStateView, CarSnapView:
+  marker/glow/LightRec (7) and Stage tyre tables. RaceCar: DetectStuck (above), RespawnAtCheckpoint / UpdateCheckpoints (RaceStage/RacePlayer
+  fields, ScenePoint vs Vec3). CarSoundView (8): SoundSlot array-of-struct not started (ten separate members slotSound0..4 / slotSurface0..4
+  need one struct per slot and the EH state numbers follow the member names).
+- Not done: (7) LightRec / marker / glow types and (8) SoundSlot: budget spent (about 45 compiles); next owner starts with LightRec.
+- Reactors: none flipped except the dashPos probe above (reverted to the union spelling before the full run).
+- Merge review (iteration 212): accepted; the dashPos union got a dated fakematch: line at the merge (plain float x, y
+  flips FUN_004a2440, so the union is a declaration shape chosen for the reactor). Left for the next typing round:
+  LightRec/marker 0x1bd30/glow types, the SoundSlot arrays, Stage/CarBody members for CarMixView/CarRenderView/EmitCar,
+  RaceCar's DetectStuck (member spelling builds 497 vs 463 bytes).
+
+## Iteration 213 (Car light/glow/sound types) (2026-12-15)
+
+Items (7) LightRec / marker / glow and (8) SoundSlot of iteration 212. Per-file match.py status recorded before and compared after the item
+(unk_45e480, 45de90, 459890, 46bb90, 4666a0, 44d260, 4654f0, 469630 and the reactors winmain, unk_411170, 44d260, 474c50): identical (ctor 13661 /
+8622, LoadTextures 2926 / 35, ProcessContacts 3722 / 344, every other marked function MATCH); reactors exact after the item, no residue needed.
+- Landed (7): LightRec = `CarLight* light, BYTE broken (was flag), float* mesh, Texture** target, Texture* off, int unk14, Texture* on`.
+  Evidence: UpdateLights 0x45de90 compares `*mesh > 0.3`; RebuildLights 0x45a980 / AttachLights 0x4646c0 store `mesh->Find(&light->name)` where the
+  view's `name` at +0x14 is SceneNode::position and MeshModel::Find 0x4b9790 is `float* Find(const float*)` (include/unk_4b8b10.h); the constructor
+  stores the glow material at +0x0c and its first dword (the Sprite's `texture`) at +0x10 (now `.target = &ms->texture; .off = ms->texture`);
+  the snapshot restore and RebuildLights write `*target = on` / `off`. `on` is never set (0). `void* marker` is `MaterialSprite* marker`: the
+  "windows" material (`marker = m` in LoadTextures, `m` is the file's MatView over the MaterialSprite; the line is `(MaterialSprite*)m`:
+  `it.Data()` instead builds 13664 / 8776); its +0x38 (state/mode, Sprite::unk38) and +0x88 (colour, Sprite::unk88) are read by the views.
+  glow[] stays `ModelObject*`: the constructor 0x4a6ac0 is the glow-copy overload of ModelObject (include/model_triangle_cache.h); the
+  constructor's `(ModelObject*)go` casts come from the file-local GlowObject stand-in (CarBody*/MaterialSprite* arguments) and are left.
+  Uses converted: SetLightIntensity (`light->scale`, CarLight 0x130 = the view's `intensity`) and RepairBody (damageBody, `body->Meshes().At(0)->Repair()`,
+  trunkCrash/hoodCrash `meshes.At(0)->Repair()`, lamp0..3, marker->unk38, hitA/hitB, damageLatch[0]) read Car members; both MATCH.
+- Views not dropped: LightsCar (UpdateLights), CarDamageView/ContactView (RebuildLights, ProcessContacts), CarSnapView. Remaining blocker
+  for all four: the light sprite calls. `Show 0x4b2b90` is SceneNode::Detach and `SetParent 0x4b2b30` SceneNode::AttachTo (src/scene_object.cpp), the
+  flags byte at +0x0c and `position` at +0x14 are SceneNode fields; CarLight derives from EffectBase (empty) with CullSphere bounds / right..position
+  at 0xb8 / 0x60..0x90, so it needs `CarLight : SceneNode` with bounds/position rewritten over SceneNode's boundsA / world (exact TU unk_46e880.cpp, ctor
+  EH and the Render operand order; unk_46e880.h is a reactor include) before the views can call `light->Detach()` and flag members. A second blocker
+  for AttachLights/RebuildLights: AttachTo takes a SceneNode* and Car::body is CarBody* (ModelBase, not a SceneNode). CarLamp.target/off/on are the same
+  Texture slot (the constructor writes `lamp1.target = (int*)ms`): retype to Texture** / Texture* is the cheap next step. UpdateLights also needs
+  `int noFrontLight` at 0x1c738 (still padding in Car) and the gear/brake/lightPos/broken members (not checked).
+- (8) SoundSlot: NOT done, with evidence. Probe (reverted): `struct { SoundSource sound; SurfaceSound* surface; }` as five separate members is
+  byte-neutral (dtor 2276 exact, ctor 13661 / 8622), but `slotArr[5]` of that struct builds the destructor DIFF (2222 vs 2276 bytes, 831 differing) and
+  the constructor 13616 / 9901: an array is one EH state, the original has one state per SoundSource (0x3b..0x42), so the five slots are five separate
+  members (like crashSound0..2, and engineLayer[4] / exhaustLayer[4] being two states, not layer[8]). The view's slot[k] / crash[k] / layer[i + 4] indexing
+  has no Car spelling; CarSoundView stays (the named members stay for the EH states). A per-slot struct type would only rename the members.
+- Merge review (iteration 213): accepted. LightRec and marker typed from their creation sites; the SoundSlot answer is
+  a finding (one EH state per SoundSource, 0x3b..0x42, so separate members are the original layout). Next for the
+  views: CarLight : SceneNode (CarLight's exact file unk_46e880.cpp and reactor-reaching unk_46e880.h; own round),
+  CarLamp target/off/on as Texture**/Texture*, noFrontLight at 0x1c738.
+
+## Iteration 214 (CarLight as SceneNode) (2026-12-15)
+
+Baseline per-file status recorded from a full non-quiet run before the edits (ctor 13661 / 8622, LoadTextures 2926 / 35, ProcessContacts 3722 / 344,
+FUN_004a2270 1 differing byte, SnowFall::InitParticles 15; every other marked function MATCH); the four reactors (winmain, unk_411170, unk_44d260,
+unk_474c50) compared line by line after items 2 and 3 together: identical, no residue needed.
+- (1) CarLight : SceneNode: evidence holds (EffectBase's ctor 0x4b2830 is SceneNode::SceneNode; unk4/unk8 = type/id, right/up/forward/position = rows of
+  `world` at 0x60, `bounds` 0xb8..0xcc = boundsA.c / d / e / flags). A probe was built (kept at
+  scratchpad/carlight_try, not applied): CarLight's own members removed, `SceneNode::Slot5(void*, void*)` renamed `Render(RenderDevice*, Camera*)`
+  (CarLight::Render overrides slot 5), `SceneBounds::SetOriginSphere(r)` / `Enable()` inline members (`c = ScenePoint(0, 0, 0)`, not three float stores: the
+  three stores sink the z store behind the vptr store and the ctor is 56 bytes off), accessors over `world.m[0/4/8/12]`. Result: ctor, dtor, SetSize,
+  scalar deleting dtor exact; CarLight::Render DIFF 6 bytes: the x term of `Dot(-v, Forward())` loads `[eax]` (the -v temporary) before `[esi+0x80]`
+  where the original loads forward.x first. Tried (all identical 6 bytes): `*(Vec3*)(world.m + 8)`, const accessor, ScenePoint& accessor with a ScenePoint
+  Dot parameter, swapped Dot arguments, swapped operands in the body, a local for the reference, a raw `(BYTE*)this + 0x80` accessor (not a spelling
+  issue of the address); `float bx = b.x` local in Dot makes it worse (1126 bytes, fxch). Reverted: CarLight stays on EffectBase, so the views'
+  Show / SetParent calls (SceneNode::Detach / AttachTo) keep the raw views (LightSprite, CarLightPart, SnapEffect, SnapLight). CarBody is not a
+  SceneNode (it derives ModelBase, whose pos / rot / world / box fields only mirror the SceneNode layout), so AttachLights / RebuildLights would still
+  need `AttachTo(SceneNode*)` with a CarBody*: listed, not cast.
+- (2) Landed: CarLamp is `Texture** target, Texture* off, Texture* on` (constructor: `lampN.target = &ms->texture; lampN.off = ms->texture`; the ".on" use is
+  `Texture::alphaBoost` at +0x60, was `*(int*)(lamp0.on + 0x60)`); SnapLamp in include/unk_46bb90.h is the third copy and keeps its int fields (CarSnapView).
+- (3) Landed: `int noFrontLight` at Car+0x1c738 (split from unk1c738[4]); written by UpdateLights, cleared by RebuildLights. Views' copies became padding.
+- UpdateLights (0x45de90) now reads Car members: body (CarBody::pos / rot / box / boxB), noFrontLight, lightBreaks, lightPos, brake, drivetrain.gear;
+  LightsBody is gone and LightsCar keeps the light records, sprite1be90 / lightsLit / lightsBraking (the first dword written is Sprite's texture: int vs
+  Texture*, not retyped) and the glows (LightSprite::Show). RebuildLights writes `noFrontLight`; the three `((CarSnapView*)car)->snapshot[2]` uses and the
+  `CarSnapView* car` local in src/unk_44d260.cpp are `Car::snapshot[n]` (SaveGame code, LoadSlot MATCH).
+- Views left: LightsCar (Show, sprite1be90), CarDamageView / ContactView (SetParent / Show on DmgSprite, ProcessContacts members), CarSnapView
+  (SnapLamp / SnapLight / SnapEffect / SnapObject parts). Next: the Render x-term tie in CarLight : SceneNode (a different lever than Forward()'s spelling).
+- Merge review (iteration 214): accepted (CarLamp texture types, noFrontLight, UpdateLights and the LoadSlot snapshot
+  on Car members). The reverted CarLight : SceneNode probe is kept in analysis/leads/carlight_scenenode_214/ (only
+  CarLight::Render 6 bytes off, a Dot operand load order) — a good target for a focused round.
+
+## Iteration 215 (CarLight : SceneNode) (2026-12-15)
+
+- Landed the iteration-214 probe (analysis/leads/carlight_scenenode_214/) with one fix: CarLight::Render reads the light's position through
+  the real `SceneTransform::translation()` (`world.translation().x/.y/.z` in the prologue and in the depth term), the form ModelObject::Draw
+  0x4a73d0 (src/model_triangle_cache.cpp) uses for its camera offset. Render is exact (1124 bytes). Finding: the Dot x-term order
+  (`fld [esi+0x80]; fmul [eax]`) never depended on Forward()'s spelling; it follows the spelling of the position reads elsewhere in the
+  function: `world.m[12..14]`, `Position().x`, or a raw `(BYTE*)this + 0x60` accessor all flip it (6 bytes), and so does the raw accessor in the
+  old EffectBase layout, while the member array `position[i]` (old) and `translation()` (new) do not. Not a symbol-count tie: 10 typedef
+  counts (1..47) before the function left the 6 bytes unchanged.
+- `SceneBounds::Enable()` of the probe is dropped: the ctor's `boundsA.flags |= 1` written plainly is exact. That also settled SnowFall
+  0x474c50: with Enable() it flipped (4 bytes, ebx/ebp reload order; exact for +8, +24, +48, +56, +60, +62, +63 typedefs, not 0, +2, +4, +6,
+  +40), without it exact. LoadConfig 0x411600, SaveGame::LoadSlot 0x44d6a0 and FUN_004a2440 stayed exact in both. No residue declarations
+  added, nothing tagged (the plain form is also the simpler source).
+- Car::UpdateLights 0x45de90 (exact): reads Car::lightFrontLeft/Right/Rear/Brake/Reverse (LightRec: broken, mesh, target, on) and Car::glow
+  (ModelObject*), calls SceneNode::Detach (the view's Show 0x4b2b90) and sets SceneNode::flags on the brake/reverse CarLights. LightSprite,
+  LightsRec and the previous LightsCar are disabled blocks in include/unk_45de90.h; LightsCar keeps only `int* sprite1be90` (Car's is a
+  Sprite*, written as an int through its first dword).
+- Not converted (types do not allow): RebuildLights 0x45a980 (include/unk_459890.h DmgSprite/DmgLight) and Car::RestoreSnapshot 0x46be50
+  (include/unk_46bb90.h SnapEffect/SnapLight) call SetParent = SceneNode::AttachTo 0x4b2b30 with Car::body, a CarBody (ModelBase, not a
+  SceneNode); RestoreSnapshot uses Detach and AttachTo on the same pointer. AttachLights (src/unk_45e480.cpp CarLightsView) is the same case.
+  Listed, not cast; dated lines in both headers.
+- Per-function status before = after (full non-quiet runs; only SceneNode::Slot5 0x4b3000 is now named SceneNode::Render). Full: MATCH 2024 /
+  NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 0 definite (105); relocset 7; every `//` line of the main repo's versions of the
+  eight changed files present verbatim. Files: src/unk_46e880.cpp, include/unk_46e880.h, src/scene_object.cpp, include/scene_object.h,
+  src/unk_45de90.cpp, include/unk_45de90.h, include/unk_459890.h, include/unk_46bb90.h. ~45 single-file compiles, 2 full runs.
+
+## Iteration 215 (W4/W6/W7 car views) (2026-12-15)
+
+Last part of step 7 of analysis/leads/car_unification_206.md, src/unk_45ad10.cpp only (no header touched). Baseline recorded first:
+UpdateWheelContact 1138 / 235, PlaceAt 3614 / 824, every other marked function MATCH (12/12, 2 NM). About 36 single-file compiles.
+- W4_CarView: gone for BeginFrame 0x45b2c0, EndFrame 0x45b390 and Update 0x45b900 (all three exact, each first or second compile). They read Car
+  members (raceTime = clock, dtSec 0x1f150 = the view's dtClock, dt 0x137c, tracks = noVisual, damageLatch[0..6] + finished, ctrl0/1/2 =
+  accel / prevVel / vel, contactTimer / effectsTimer / tracksTimer, checkpoint = stageSlice, distanceDriven = stageDistance, ring*, stageRef.stage).
+  Helpers (inline-helper lever, `__forceinline` free functions, no Vec3 temporaries): `W4_Zero(ScenePoint&)` (z, y, x), `W4_CopyBits(Vec3&, const
+  ScenePoint&)` (int copies), `W4_Set`, `W4_Scale(Vec3&, float)`, and `W4_SubBits(Car*)` for `ctrl2 = body->vel - ctrl2` through the out-of-line
+  0x414330 into a ctor-free W4_Vec3 (the helper takes the Car: with `CarBody*` or `ScenePoint&` parameters the body pointer loads one instruction
+  early; the casts ScenePoint/Vec3 -> W4_Vec3 are the documented bridge between the vector types, not steering). W4_Body is the real CarBody (old text
+  in `#if 0`). Left as a (now 2-member) view: `W4_CarView { int unk1bca8 }` at Car+0x1bca8 (padding BYTE unk1bca8[4] in unk_45e480.h: a header
+  member, the "no tracks this step" flag); the shadow caster at Car+0x1f18 (`PolyObject* shadow` has only a virtual dtor, view W4_Shadow has pos at
+  +0x14) and `W4_StageLength` (Stage has no member at 0xa00); EndFrame's `W4_Vec3 t` copy of shadowPos (a plain RawVec3 copy loads x first; the
+  original's W4_Vec3 copy loads y first) stays a ctor-free local.
+- W6_Car: half. UpdateWheelContact stays 1138 bytes / 235 differing (1144 original); W6_Car and W6_Wheel are gone (old text in `#if 0`), the function
+  reads Car members for everything that is not part of the induction pointers (tireWidth 0x10f8, tireRadius 0x10fc, tireMass, invTireMass, dt, invDt,
+  body->rot / pos, vec1464, stageRef.stage, tyreSurface, hitNormal / hitDepth / hitPoint, wheelSurface). Why not more: (1) full conversion to
+  `Wheel* w` / `CarSpring* sp` (vec124.y, spring members, index or pointer stepped): 1132-1138 bytes / 561-571 differing, the base registers of the
+  loop move (original: ebx = &spring[i].vel, esi = &wheel[i].vec124.z); the float* walk (`r[-2]`, `wp[-1]`) is what fixes them, so it stays (untyped
+  offsets; the typed spelling is the same function with worse bytes). (2) `w->normal = hitNormal[i]` as a Vec3 copy: 1135 / 277; the ScenePoint copy
+  (cast of the Vec3 member) gives 1138 / 235. (3) Needs headers: CarBody::d230 is DWORD (float depth: W6_Body::Depth() kept), the query at 0x1464 is
+  CarTrace (the 0x418b90 / 0x419be0 query class is W6_Query), Stage tables 0x24c / 0x38c / 0x47c, Wheel::params (Vec3) written as two ints
+  (W6_Pair), Wheel::surface is WheelTyreSurface* but tyreSurface is RawMatrix[].
+- W7_Car: partly (PlaceAt 3614 bytes, differing 824 -> 773, better). The 60-line preamble of clears uses Car members (maxStrength, stuckState,
+  stuckTime, contactCount, unk1420.., ring, spray..exhaust Clear, mix0/1, unk20a0/4, unk1f15c, queue, ring16, ctrl0 / ctrl7..11 / vec20ac / vec20b8 through
+  `W7_Zero(Vec3&)` (`__forceinline`, `v.x = v.y = v.z = 0`: the lever that made the Vec3 member groups schedule like float[3]), skipInput..steerAnalog,
+  drivetrain, followers, steerHist / steerIndex / steerCount, wheel Reset); the middle uses spring[], skid[], frontStatic / rearStatic[setup[2]],
+  tireWidth / tireRadius, hitPoint / hitDepth, lastLoad, wheelSurface, tyreSurface (`(BYTE*)&tyreSurface[s]` replaced the `(RawMatrix*)this + s +
+  0x5a` arithmetic, same bytes), dt / invDt = 0.01 / 100. The view shrank to wheel (W7_Wheel: pos / local / normal as ScenePoint, the iteration-145
+  lever), body (W7_Body: rotation rows / margin 0xc4 / d230 as floats), query (CarTrace), stage tables and hitNormal (ScenePoint); the full old view is
+  in `#if 0`. Left, with reason: those five, plus `((TrailQueue*)&queue)->Clear()` (Car::queue is CarEventQueue, which has no Clear; 0x40b560 is
+  TrailQueue::Clear: the known CarEventQueue = TrailQueue type question of iteration 211(b)).
+- Header leads from this round: `int unk1bca8` at 0x1bca8; `CarBody::d230` float depth and `margin` at 0xc4; `Car::shadow` typed with pos; `CarTrace`
+  (0x1430 / 0x1464) as the SweepQuery / TriCollector class with Cast / ContactList / Erase; `Wheel::position` / `vec124` as ScenePoint (lever) and
+  Wheel::radius at 0x260 (the contact depth the view called compress / distance); CarEventQueue::Clear.
+- Merge review (iteration 215): both accepted. CarLight : SceneNode landed (Render's fix: the light position read as
+  world.translation(), the class's own accessor, as ModelObject::Draw does; a finding about read spelling steering a
+  later load order, not a count tie). unk_45ad10: W4_SubBits casts to W4_Vec3, the file's existing ctor-free Vec3
+  stand-in (iteration-145 lever), not a new type. PlaceAt 824 -> 773 differing. Header leads gathered from both
+  sections for the next header round: unk1bca8 int at 0x1bca8, CarBody d230 float depth and margin 0xc4, typed
+  Car::shadow, CarTrace as the sweep query, Wheel vec124/position as ScenePoint, CarEventQueue::Clear (= TrailQueue
+  question), CarBody vs SceneNode for AttachTo (RebuildLights, RestoreSnapshot, AttachLights).
+
+## Iteration 216 (Car/CarBody header types) (2026-12-16)
+
+Baseline per-file status recorded first (nine files: unk_45ad10 12/12 with 2 NM, unk_45e480 22/22 with 2 NM, unk_41b9e0, unk_459890, unk_46bb90,
+winmain, unk_411170, unk_44d260, unk_474c50); UpdateWheelContact 1138 / 235, PlaceAt 3614 / 773 before. About 60 single-file compiles, 2 full runs.
+- (1) Landed: `int noTracks` at Car+0x1bca8 (include/unk_45e480.h; the BYTE padding stays in an `#if 0` line). BeginFrame / Update / EndFrame read it;
+  W4_CarView is gone (its old text in `#if 0`, the three `W4_CarView* v` locals removed). All three exact as before.
+- (2) Half: `CarBody::d230` is `float depth` (the ctor writes `depth = 0`; ctor / dtor / Integrate etc. exact). UpdateWheelContact reads it as
+  `W6_Depth(body)` (a file-local `__forceinline` free accessor, lever q of iteration 146: the plain `body->depth` read is 1136 bytes / 684 differing)
+  and PlaceAt's base height as `W6_Depth(this->body)` (same bytes, W7_Body::f230 gone); W6_Body (only `depth`) is gone, ApplySuspensionForces
+  takes the WheelBody view directly. A `float Depth() const` member on CarBody moved LoadConfig 0x411600 and SnowFall 0x474c50 (+1 member
+  symbol alone moved LoadConfig; probes of 1..6 typedefs after CarBody: LoadConfig exact at 3 and 5, SnowFall not), so the accessor is the free
+  helper and the header only swaps DWORD for float (symbol delta 0). Not landed: `float margin` at 0xc4. Read through CarBody
+  (`this->body->margin`) PlaceAt becomes 3617 bytes / 2287 differing (an extra reload of the body pointer), so W7_Body keeps `margin`; with it
+  typed on CarBody LoadConfig flips. The 0xc4 float is boundsA's radius (SceneBounds `d`; ShadowCaster's partial view calls it radius).
+- (3) Not landed: Car::shadow typed. The real class is `ShadowCaster : ShadowObject : SceneNode` (include/unk_4ba440.h, ctor 0x4ba5a0, 0x178
+  bytes, pos = SceneNode::position at 0x14, f174 = the stage wetness StageShadow reads), but include/unk_46fdf0.h defines a different, partial
+  `class ShadowCaster` (the generic casting object ParallelShadow::SetCaster takes) and unk_481390.h includes it, so unk_45e480.h cannot include
+  unk_4ba440.h; the car constructor's local `ShadowObject : PolyObject` (src/unk_45e480.cpp, ctor 0x4ba5a0) is a third stand-in. Needs the
+  unk_46fdf0.h class renamed or replaced by SceneNode (its meshList at 0x124 is ShadowObject::kind there), then ctor / EndFrame / AttachStage /
+  unk_469630 views move to the real members. Left for a round that owns unk_46fdf0.
+- (4) Landed in part: CarTrace (Car::vec1430 / vec1464) has the sweep box and sphere as members (minX..maxZ at 0x14, `SceneSphere* sphere` at
+  0x2c) and its vector is `IntVector` (include/unk_481390.h; same std::vector<int>, with the out-of-line `Erase` 0x484380 the original calls;
+  src/unk_45e480.cpp's `vec1430.v.erase(...)` stays exact). PlaceAt uses `CarTrace* q = &vec1430`, `q->v.Erase(q->v.begin(), q->v.end())`,
+  `q->limit = 0x11`, `vec1430.sphere = &sphere` (written through the car: the original addresses it from the car, q->sphere is 3 bytes off), the
+  box stores, and `Collect(CarTrace*, ...)`; W7_Query and the query member of W7_Car are gone (old text in `#if 0`). PlaceAt 773 -> 749 differing
+  (3614 bytes). The sweep calls (0x418b90 / 0x419be0) still go through the file-local W6_Query method holder (`((W6_Query*)q)->Trace / Surface`):
+  they are defined on SweepQuery (include/unk_418b90.h, unk_418760.cpp) and TriCollector (unk_418570.h), two classes for the one 0x34-byte object
+  (hits vector, head, mn / mx, limit); CarTrace = TriCollector with Cast moved onto it needs unk_418760.cpp (NM 0x418b90) and vector<Tri*> instead
+  of vector<int>: a round of its own.
+- (5) Half: `Wheel::vec124` is ScenePoint (Wheel ctor / dtor / UpdateForces and Car ctor unchanged; the float* walk `&wheel[0].vec124.z` reads on).
+  `Wheel::position` as ScenePoint breaks Wheel::Wheel (2 bytes: the extra dtor-bearing member moves the EH state numbers; the base is a
+  SceneNode whose position the real class would inherit), reverted; `Wheel::normal` stays Vec3 (CrossProduct takes Vec3). So W7_Wheel keeps pos /
+  normal as ScenePoint and the `local` there stays with them (one view; mixing Wheel and the view in one function is not a simplification).
+- (6) Not done (budget): CarEventQueue = TrailQueue needs TrailQueue's colour / quad members retyped with the empty-ctor element types inside
+  src/unk_40b0c0.cpp (exact) and the reactor header; iteration 211 found the plain swap breaks ctor 13646 / 9754 and dtor state 0x4d -> 0x4c.
+  `((TrailQueue*)&queue)->Clear()` stays.
+- (7) Answer: CarBody is a SceneNode by evidence, through ModelObject. ModelBase's "base initialiser 0x4a6890" and "destructor body 0x4a6cb0"
+  are ModelObject::ModelObject() / ~ModelObject() (include/model_triangle_cache.h; TireObject and BmfObject name the same addresses), and
+  ModelObject : SceneNode (ctor 0x4b2830). CarBody's members 0x14 / 0x20 / 0x60 / 0xa0..0xc4 are SceneNode::position / local / world /
+  boundsA, 0x124 is ModelObject's mesh list (meshHead) and 0x128 its triangle cache (d128), 0x12c = CarBody's mass (ModelObject is 0x12c bytes).
+  Type not changed: `class CarBody : public ModelObject` would drop pos, rot, world, box, boxB, boxC, the unkc4 gap, meshHead, d128 and ModelBase
+  and rewrite every exact CarBody function (the plain PlainMat4 / IV members exist to avoid the EH states SceneNode's ScenePoint / SceneTransform
+  carry; the base constructor already runs them). Then AttachTo(SceneNode*) callers (RebuildLights, RestoreSnapshot, AttachLights) take
+  `Car::body` without casts. Next round: ModelObject base for CarBody with the ctor / dtor EH check and the reactor residue plan.
+- Reactors: FUN_004a2440, LoadSlot exact throughout; LoadConfig and SnowFall flipped with the first form of item 2 (Depth() member + margin) and are exact
+  with the final form: no residue declarations, nothing tagged.
+
+## Iteration 216 (position-read lever on NONMATCHING) (2026-12-15)
+
+Tested the iteration-215 finding (reading a node's translation through `SceneTransform::translation()` fixed CarLight::Render's operand-load
+order) on the NONMATCHING functions of the 19 listed files. Triage first (triage table + insdiff + source): almost none read a scene node's
+translation row with a load-order diff. Excluded with reason: ParallelShadow::Prepare 0x470940 and RasteriseObject 0x4721b0 (the rows are
+ViewMat globals, not SceneTransform; their remaining hunks are fld/fmul tie-breaks and spill order), ShadowUpdater::Update 0x4b9d30 (ShadowBody
+matB/pos are raw float arrays, needs a header), Sky::Update 0x475eb0 (Camera::eyePosition is a Vec3 member, no matrix row), CarRain::CarRain
+0x46d830 (structural, 25-byte size gap; the m[12..14] are zero stores), CityLight::Render 0x46f360 (EffectBase.position is a Point3 at 0x90 in
+the header; hunks are inv scaling and stores), the menu/screen functions (GetPosition() is the mouse, not a node).
+Tried (3 single-file compiles):
+- TraceNodeSweep 0x4bb3a0 (TraceNode : SceneNode, its translation dot products "load w[14] first" per the old note): `n->world.translation()`
+  for w[12..14], with and without a ScenePoint& local: 1645 -> 1672 bytes, 917 -> 1373 differing. Worse, reverted.
+- RainEffect::Update 0x473470: local `RainMatrix world` -> SceneTransform, 12 reads via translation(): bytes and differing unchanged (3274 / 2835),
+  insdiff --norm 431 -> 436 lines. Reverted.
+Result: the lever does not generalise. It worked in CarLight::Render because the whole function is a SceneNode member whose other reads were
+also of the node's row; the remaining NONMATCHING functions' diffs are register allocation, spill order and fld/fmul tie-breaks that do not
+depend on the spelling of the translation read. Only the two dated lines above were added to sources; no function changed status.
+- Merge review (iteration 216): both accepted. The translation() lever does not generalize (no candidates; two tries
+  worse). W6_Depth is a plain inline read of the real CarBody::depth used in the two NONMATCHING functions to hold
+  their numbers (plain body->depth: UpdateWheelContact 235 -> 684 differing); when either function nears exact, try the
+  plain member read first. Next header rounds: CarBody : ModelObject (evidence in this section; removes the AttachTo
+  casts), the two ShadowCaster classes (unk_4ba440.h vs unk_46fdf0.h), SweepQuery/TriCollector as one class.
+
+## Iteration 217 (CarBody : ModelObject) (2026-12-15)
+
+Baseline per-file status recorded first (full non-quiet run: MATCH 2024 / NONMATCHING 61; UpdateWheelContact 1138 / 235, PlaceAt 3614 / 749).
+- Landed: `class CarBody : public ModelObject` (include/unk_41b9e0.h). ModelObject moved to the new include/model_object.h (included by
+  unk_41b9e0.h where ModelBase stood, and by include/model_triangle_cache.h, whose old text is in `#if 0`); ModelBase is retired (`#if 0`).
+  CarBody's own pos / rot / world / box / boxB / boxC / unkc4 / meshHead / d128 are gone (`#if 0`): users read SceneNode::position / local /
+  world / boundsA.a / .b / .c and ModelObject::meshes; CopyMeshTransform is ModelObject::UpdateBoundsFromMesh (0x4a6dc0), Meshes() is `meshes`.
+- Finding (EH map, tools/ehmap.py 0x41bab0): the ctor's unwind states are 0 = ModelObject, 1..16 = 0x134 .. 0x224, 17 = 0x244, 18/19 =
+  0x250 / 0x25c, 20/21 = 0x26c / 0x278 (new 0x284). The old layout matched the ctor's state numbers only by count: its own ScenePoint pos
+  and Mat4 rot stood in for the two members at 0x26c / 0x278 (match.py does not compare unwind tables). With the real base the ctor first
+  came out 2 states low (ebx 0x13 vs 0x15); fixed by the evidenced layout: `DWORD d240` (0x240, cleared by Reset and PlaceAt), `DV3 d244`
+  (was `d240` / `d24c`) and `ScenePoint g26c, g278`. Ctor 663 bytes exact, dtor / Reset / UpdateInertia / Integrate / Damp exact.
+- Mat4 is SceneTransform: CarBody::rot is SceneNode::local, and Mat4::Mul 0x4b5490 sits in the matrix TU (src/unk_4b5360.cpp) next to
+  SceneTransform::Multiply 0x4b55e0. Mul is declared on SceneTransform (scene_object.h), Mat4Src::Init 0x4b5140 and PtRot::Rot 0x4b5850 take
+  `const SceneTransform*`, CarBody::inertia and UpdateInertia's `t` are SceneTransform; Mat4 is in `#if 0`. All exact.
+- AttachTo: RebuildLights 0x45a980, SaveSnapshot 0x46bc90 / RestoreSnapshot 0x46be50 and AttachLights 0x4646c0 read the Car's LightRec
+  lights (lightFrontLeft/Right, lightRear, lightBrake, lightReverse: CarLight*, broken, mesh = MeshNode::Find(&light->position.x), target,
+  off / on) and glow[] (ModelObject*), and call SceneNode::AttachTo(body) / Detach() directly. AttachLights, Save/RestoreSnapshot exact at
+  once. RebuildLights with plain `body` keeps the pointer in ebx across the calls (410 / 421 bytes); the original re-reads it for each call
+  (the old view's `bodyV` volatile union member): kept exact with `CarBody* volatile& attachBody = body;`, tagged `// fakematch:`.
+  Retired views (`#if 0`): DmgMesh / DmgMeshList / DmgBody / DmgSprite / DmgLight and CarDamageView's body / hoodCrash / trunkCrash /
+  lights / glow (include/unk_459890.h); SnapEffect / SnapLight and CarSnapView's light / light2 / glow (include/unk_46bb90.h);
+  CarLightPart / CarLightRec / CarLightsView / MeshOwner / BodyMeshList / LightBody (src/unk_45e480.cpp).
+- Reactors: FUN_004a2440, LoadConfig 0x411600, SaveGame::LoadSlot 0x44d6a0 and SnowFall 0x474c50 exact after every stage (header layout, Mat4 =
+  SceneTransform, the three AttachTo conversions and the view retirements). Retiring the now unused PlainMat4 (-9 symbols in every TU) flipped
+  LoadConfig (6 bytes, the iteration-199 tie): PlainMat4 stays, tagged `// fakematch:` in include/unk_41b9e0.h. No residue declarations added.
+- unk_45ad10.cpp: UpdateWheelContact 1138 / 235 and PlaceAt 3614 / 749 unchanged (the W6/W7 body views are untouched; its CarBody reads now use
+  position / local, `d240 = 0`). Every other CarBody user TU per-function identical (two old lines whose code changed kept in `#if 0`).
+- Left: PlaceAt's W7_Body margin is boundsA.d (0xc4) now reachable through the body (iteration 216: the direct read costs an extra body reload);
+  the other CarBody stand-ins (CarBodyV, StBody, BodyObject, MirrorCar views, PhysBody/U40A850Body) are separate rounds.
+- Full: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0 (one rename: SceneTransform::Mul 0x4b5490); reloccheck 0 definite (105); relocset 7;
+  every `//` line of the main repo's versions of the changed files present verbatim. ~45 single-file compiles, 3 full runs.
+- Merge review (iteration 217): accepted. CarBody : ModelObject, ModelBase retired, Mat4 = SceneTransform; the ctor's
+  EH map gave CarBody's real tail (d240/d244/g26c/g278) — the old layout matched the state count only (match.py does
+  not compare unwind tables; worth a tool check). Steering kept, both tagged: RebuildLights' volatile body reference
+  (the original re-reads body per call) and the unused PlainMat4 kept for LoadConfig's residue — lead: replace it with
+  a real evidence-backed residue. Next: other CarBody stand-ins (CarBodyV, StBody, BodyObject, MirrorCar, PhysBody/
+  U40A850Body), ShadowCaster classes, SweepQuery/TriCollector.
+
+## Iteration 218 (CarBody stand-ins) (2026-12-15)
+
+Baseline per-function status recorded first (full non-quiet run: MATCH 2024 / NONMATCHING 61; FUN_0041d7d0 6018 / 3697, FUN_0041fc60 1840 / 1538); results identical after.
+- Retired (old text in `#if 0`), each by offset evidence against CarBody : ModelObject : SceneNode:
+  - PhysBody (include/unk_41c390.h): UpdateDerived 0x41c390, FUN_0041c540, SetCollision / 2 / 3 0x41c920 / 0x41c990 / 0x41ca00 are CarBody members now (pos = position, m =
+    local.m, a/b/c = up, v224 = centre, v19c/v1a8/v1cc/v1d8 = linMom/angMom/vel/angVel, basis = inertia.m, t130 = invMass). All exact, the bodies in plain ScenePoint terms.
+    `id230` is depth (0x230 float): the collision part's dword at 0xa4 is SceneNode::boundsA.a.y, so SetCollision* store `part->boundsA.a.y`. CollisionPart is retired with it.
+  - Quat: Mat4Src (0x14c, int v[4], Init 0x4b5140) and PhysBody's Quat (ToMatrix 0x4b5240) are the body's orientation quaternion: one `Quat` (x/y/z/w, empty dtor) in unk_41b9e0.h;
+    Quat::Init is the old Mat4Src::Init.
+  - BodyAttach / CollisionModel at 0x234: the member is `ColHolder* attach` (ctors 0x41b7f0 / 0x41b8c0, dtor 0x41b990 = ~ColPtr, include/unk_419f00.h); BodyAttach itself stays
+    for BodyAttachRef (its Update 0x41b530 belongs to ColModel, unk_419f00.h). ColOwner (pad[0x124] + meshes) is ModelObject: ColHolder takes `ModelObject*`
+    (SYMBOL lines of unk_41b7f0.cpp have dated successors). CollisionModel (unk_41c390.h) retired.
+  - StBody (unk_40c9b0.h) and BodyObject / BodyView (unk_45e480.cpp): `new CarBody(...)`, ctor now `(const ModelObject* proto, float mass, const RawVec3* scale, const RawVec3* up)`
+    (was `const CarBody*` / `const DWORD*`; proto's first mesh is inserted, so it is the model part). Callers cast the part (void* / ModelFilePart*) to ModelObject and the sign
+    extent (float[3] / boundsA.c) to RawVec3 (plain float triples).
+  - U40A850Body (unk_40a850.h): FUN_0041d7d0 / FUN_0041fc60 are CarBody members (the prop's body is built by the same ctor 0x41bab0); box = attach (lo / hi at 0x04 / 0x10:
+    one `(U40A850Box*)` / `(float*)` cast of the ColHolder remains, whose f[] is untyped ints), contacts = elems (one `(ImpContact*)` cast: BodyElem is opaque, ImpContact / CHit /
+    RespContact are its views), contactCount = d23c, maxImpact = d240 (float), hitPos / hitImpulse / hitNormal = d244 / g250 / g25c (ScenePoint, were DV3 / ScenePoint).
+    CarBody gained FUN_0041ca70 / FUN_0041ef60 declarations (defined as ColBody::Collide / RespBody::Respond, still separate views). The prop code (unk_40a640.cpp) uses
+    local.m / position / vel / angVel / force and Integrate / Damp.
+  - CarBodyV (unk_481390.h) and CarBodyVelocity (unk_49b8e0.cpp): users read car->body->position / vel directly; the AI code's Vec3 operations go through one `AsVec3(ScenePoint&)`
+    in unk_49b8e0.cpp (Vec3 and ScenePoint are one class in the original: operators 0x419f00 / 0x414330 / 0x40b0c0 are shared; unifying them is a separate round).
+  - MirrorBody (unk_464ab0.h, the MirrorCar body view): axes = local.m rows 0 / 1 / 2, m0 / m1 / m2 = world.m rows (0x60 / 0x70 / 0x80), unka4 = world.m[17], eyeBlendY / frontZ =
+    boundsA.b.y / .z, centre = boundsA.c; negated rows go through AsVec3 (unk_464ab0.cpp). MirrorCar itself stays (CanSee 0x464ea0 has no Car declaration).
+- Not retired: other views of the same body remain (ColBody / RespBody in unk_41ca70.h / unk_41ef60.h, StateBody, W7_Body / W5_Body / W4 views in unk_45ad10.cpp, SnapObject, TrackBody,
+  EnvBody, LightsBody ...): outside the list of this round; each maps by offset the same way.
+- Reactors (FUN_004a2440, LoadConfig 0x411600, LoadSlot 0x44d6a0, SnowFall 0x474c50) exact after every stage. Retiring PlainMat4 (unused) again flips LoadConfig (3 bytes) and SnowFall
+  (4 bytes), so it stays, tagged `// fakematch:` (iteration 217 text); no residue declarations added.
+- Full: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; every `//` line of the main repo's versions of the changed files present verbatim (python check).
+
+## Iteration 218 (tools/ehcheck.py)
+
+- match.py compares code bytes only; the C++ EH tables (FuncInfo: unwind map, try blocks, catch handlers) and the `__unwindfunclet$`
+  cleanup code (in `.text$x`) are outside it. `tools/ehcheck.py [--quiet] [FILE | 0xADDR ...]` compares them for every MATCH function:
+  original FuncInfo (found like ehmap.py, bounded by the function size) against the object's (`push offset __ehhandler$` reloc ->
+  `mov eax, __ehfuncinfo$` reloc -> unwind map / try-block map / handler array, all through section relocations). Compared: maxState and
+  try-block count, parent state per state, cleanup present/absent, each cleanup funclet instruction by instruction up to its first
+  ret/jmp (opcode + operand bytes = the `this` offset / `[ebp-X]` slot, call/jmp targets resolved as in reloccheck: function markers,
+  address-embedding names, else learned symbol -> address majority = [consistency] suspect), try ranges, and per catch adjectives /
+  type name / object displacement / handler offset. Whole-tree runs write analysis/eh-findings.txt. Exit 1 on a definite finding.
+- Whole build (MATCH 2024, 0 DIFF): 502 MATCH functions with an EH frame, 477 identical, 25 functions with definite findings (61 funclet
+  mismatches, 2 maxState mismatches, 2 truncated lists), 1 suspect ([consistency] SceneEntry::~SceneEntry MeshVec dtor).
+  Tool artefacts removed while writing it: `push -1; push` matched in the next function's bytes for tiny functions (search is bounded by
+  the function size now).
+- Verified by hand (ehmap.py vs `objdump -dr` of the .obj's .text$x): Sprite ctors 0x4a8580 / 0x4a85e0 and ~Sprite 0x4a86d0 (original
+  destroys members at 0x40,0x50,0x60,0x70,0x84,0x88,0xa4; built has a base `~SpriteBase` at 0 and no 0x84 member: same state count, wrong
+  layout); BoundsNode::~BoundsNode 0x418300 (original state 1 destroys the object at this+0xc, built an empty-base temp `lea ecx,[ebp-4]`
+  ~NodeTag0); Config::Validate 0x4079c0 (maxState 12 vs 11: the original's list has one more MenuLabel/logic_error cleanup state).
+- Reading hints: the original's empty destructors all jump to 0x402c90 (DebugLogStub, the folded `ret`); `target differs` with a `??1CStr`
+  stand-in in unk_409690.cpp is a local class sharing a name with the real CStr (orig 0x430720, marker 0x4bc8b0). Other flagged functions:
+  Stage / StageSceneOut dtors, SampleHolder, U40A7B0Owner / U40B480 dtors, ColHolder / ColPtr, WrappedGlyphFont, DrawContext (+0x178 vs
+  +0x180 member), BinkVideo ctor, TriCollector::Closest, Car::Draw459270 / EmitEffects, SnowFall::Update, MenuScreen8DC / 2A8 Frame,
+  Game::CreateTextRenderers (maxState 11 vs 5).
+- Merge review (iteration 218): both accepted. tools/ehcheck.py compares C++ EH data (unwind map, funclets, try
+  blocks) of MATCH functions with the original; analysis/eh-findings.txt (re-run on the merged tree) lists the
+  definite mismatches — a new rung-0-style queue (wrong member layout/destruction order in "exact" functions), to be
+  worked like reloccheck findings. CarBody stand-ins: six retired; the remaining Vec3 <-> ScenePoint casts (one
+  helper per file) reflect that Vec3 and ScenePoint are one class in the original — lead: unify them.
+
+## Iteration 219 (EH findings A) (2026-12-15)
+
+- Sprite (include/unk_481390.h; ctors 0x4a8580 / 0x4a85e0, ~Sprite 0x4a86d0): the original's sixth unwind state is a member at 0x84 (`SpriteFlag`, int with an empty dtor,
+  EH layout only), not a `SpriteBase` base at 0. `class Sprite : public SpriteBase` is gone (old text kept in a dated line; SpriteBase stays declared, unused). `unk84 = -1` in
+  InitDefaults is spelled `unk84.v = -1` (an operator= member moved the store before the 0x10 stores).
+- WrappedGlyphFont (0x4a9520 / 0x4a95d0): no GlyphFont base in the original (its state 0 destroys the atlas Sprite at 0x48 directly; an explicit or __forceinline inline
+  ~GlyphFont still calls out of line). GlyphFont is merged into WrappedGlyphFont (only ever instantiated as such); GetWidth / GetWidthW / Measure / Load are its members now.
+- DrawContext (0x4b7a40): destroyed members are at 0x174 (`DrawWord`), 0x178 (`DrawParams`: three floats + mode dword, the fog arguments of Slot90) and 0x188; DrawScalar retired
+  (`#if 0`).
+- SceneEntry::~SceneEntry (0x4b89f0): ehcheck shows no finding for src/unk_4b83a0.cpp on this tree (the [consistency] suspect was not reproduced per file).
+
+## Iteration 219 (EH findings B)
+
+- 2026-12-15, rung 0b (tools/ehcheck.py findings): fixed by the original's unwind data (all exact before and after):
+  U40A7B0Owner dtor 0x40a7b0 (states 0/1 destroy this+0 / this+0xc: pos / mat are ScenePoint / SceneTransform, the target's too),
+  U40B480 dtor 0x40b480 (empty-dtor members at +0x14 / +0x20: ScenePoint), SampleHolder dtor 0x40c700 (SampleDt is 8 bytes: members at
+  +4..+0x24, StSample is 0x2c), BoundsNode dtor 0x418300 (no NodeTag base / local: min / max are ScenePoint at +0 / +0xc; ScenePoint got an
+  `operator[](int)` for the axis-indexed reads), ColHolder ctors 0x41b7f0 / 0x41b8c0 and dtor 0x41b990 (one class: p at +0, a ColBox member at +4
+  whose inline ctor clears the flag; ColPtr as a base is gone, the dtor is ColHolder's).
+- Left (dated notes at the functions): Config::Validate 0x4079c0 (original has state 11, parent 0, no cleanup, no state store seen
+  in the body), TriCollector::Closest 0x4193a0 (original's state 4 object is at ebp-0xc, the built `unused` at -0x28; moving res / unused, an
+  empty-class stand-in at -0x20: still not -0xc), ColModel ctor 0x41a890 (original's state 8 destroys the object at -0x30 (the V3D e2 slot) while the
+  code's e1 is at -0x3c; making e2 the ScenePoint moves the state store before the first Sub and loses the match), BinkVideo ctor 0x4097a0 (ehcheck
+  reports no finding; the stand-in CStr's funclet target is the string destructor 0x430720, the real CStr 0x4bc8b0 is a char* wrapper, so the real one does
+  not agree with the evidence).
+- Reactor: the header changes (unk_40a7b0.h now includes scene_object.h) flipped LoadConfig 0x411600 (6 bytes). Probing typedefs on top showed the exact residue at +6 symbols; landed with real typed members instead of pads: U40A7B0Target `int unk04, unk08, unk0c; short unk10, unk12` (was `char pad[0x10]`), U40A7B0Owner `short unk4c, unk4e` (was `char pad1[4]`), ScenePoint::operator[] (non-const, used by BoundsNode min/max); tagged `fakematch:` in include/unk_40a7b0.h (the members are real, only the split into words is steered). SaveGame::LoadSlot and SnowFall unchanged.
+- Result: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 105 findings, 0 definite; relocset 7; ehcheck 502 with EH, 484 identical, 18 functions with definite findings (was 25).
+
+## Iteration 219 (EH findings C) (2026-12-15)
+
+Rung 0b, the seven files of this batch (tools/ehcheck.py per file: 0 definite findings afterwards, code bytes unchanged, per-function match results identical).
+- MenuScreen8DC::Frame 0x424960 / MenuScreen2A8::Frame 0x42a330: the two loop locals swap (`LoopCol0 col` declared before `LoopSclQ sc`: the original's states 16 / 17 sit at the 4-byte then the 8-byte slot).
+- Car::EmitEffects 0x469a20: `Vec3 vel2` is declared before `vel` (states 1 / 2 = vel2 / vel) and `vel` is copy-constructed from body->vel (the state store comes after the three component copies, as in the original); `origin` before `dir` in the spray block.
+- SnowFall::Update 0x4751b0: `Vec3 qa, qb, qc, qd` (was qa, qc, qb, qd). SnowFall 0x474c50 (same TU) stays exact.
+- Car::Draw459270 0x459270: the original's unwind map has no pad / tmp: states 2 / 3 are the face's `fwd` / `up` (Vec3, EnvVec was a trivial stand-in) constructed after Slot24, then m (4) and b (5). pad / tmp (the iteration 207 fakematch, the "unread tmp") are gone (kept in `#if 0`); the CrossProduct call takes `up, fwd` directly (no EnvVec casts).
+- Stage::~Stage 0x40ebc0 / StageSceneOut dtor 0x40eb80: the unwind map names ten empty-destructor members at 0x08, 0x0c, 0x18, 0x24, 0x30, 0x3c, 0x48, 0x50, 0x58, 0x68 of the scene object (Stage + 0x1a0; the loaders' StSceneState view agrees: placement at 0x30, the light colours at 0x3c, flareRect at 0x58, flarePath string at 0x7c) plus the std::string at 0x7c. The old StageScene put one-byte SceneDt members at 0x1e..0x27 (only the count was right) and carried the methods 0x410380 / 0x410720 / 0x410f70 / 0x411080 / 0x4110c0, whose `this` is the whole Stage (vecA / vecB = Stage 0x28 / 0x38, which also overlapped the 0x24 / 0x30 members). Split: StageScene (include/unk_40c830.h) is the real member (SceneDt4 / 12 / 8 / 16 / 20 sized by the gaps, SceneObj7c, pad to 0x1a0) and the methods moved to StageView, a view of the Stage (lead: give sceneObjs / blockObjs ModelObject elements and make them Stage methods). The old class is kept in `#if 0`.
+- Game::CreateTextRenderers 0x430cf0 (maxState 11 vs 5): left. The original's table has states 5..10 with no cleanup and no state store in the code; only phantom declarations would reproduce six dead states. Dated note at the function.
+- Reactors FUN_004a2440, LoadConfig 0x411600, LoadSlot 0x44d6a0, SnowFall 0x474c50: see the full-run line below.
+- Full: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 0 definite (105); relocset 7; ehcheck 484 identical / 18 definite functions (25 before; none left in this batch except CreateTextRenderers' maxState); reactors exact; Stage::Stage 4907, FillCells 1693, Build 12, LoadEffect 1245, SceneSetup 213 unchanged; every `//` line of the main repo's versions of the changed files present verbatim. ~34 single-file compiles, 1 full run.
+- Merge review (iteration 219): all three accepted; EH-definite functions 25 -> 5 (7 findings; list in the regenerated
+  analysis/eh-findings.txt). Draw459270's unread `Vec3 tmp` fakematch is gone (the EH map gave its real locals). The
+  unk_40a7b0.h residue (int/short words in place of pads, tagged) is still needed in the merged tree: with the pads
+  back LoadConfig 0x411600 fails (probe at merge) — the widths are not evidenced; replace with a real residue when one
+  is found. Leads: StageView (the five Stage-`this` methods moved off StageScene) should become real Stage methods with
+  typed sceneObjs/blockObjs; Config::Validate state 11, TriCollector::Closest, ColModel ctor, Game::CreateTextRenderers.
+
+## Iteration 220 (EH structure of NONMATCHING functions) (2026-12-15)
+
+- tools/ehcheck.py `--nonmatching` checks the NONMATCHING functions (bodies differ, so only the EH structure: maxState, try-block count, parent tree, per-state cleanup presence, funclet code / call target with the frame displacement masked, disp8 / disp32 forms equal). Frame offsets and the relative slot order of the destroyed objects are `[frame]` / `[order]` hints only; nothing here is a build failure (exit 0). Result in analysis/eh-nonmatching.txt: 51 NONMATCHING functions with EH; before the changes below 24 same structure / 5 differ (ColBody::Collide, ModelFile::ReadBatch, ColModel ctor 0x419f30, ConvertImageFormat 0x4ab010, RainEffect::Update only by the hint cap) / 22 hints only; after: 24 same / 3 differ (ReadBatch, and the two CStr stand-in cases) / 24 hints only.
+- ColBody::Collide 0x41ca70 (kept): the original has a Vec3-sized local (state 8, empty dtor) between pt and the six `bp[k] * axis` temporaries (states 9..14 are children of it); we had 18 states, the original 19. `Vec3 pp = pos;` after pt, the six plane points add `pp`: EH structure equal, size 3381 -> 3421 of 3423, differing bytes 2482 -> 2407. (The 2026-12-09 `Vec3 dead;` removal was right to drop a phantom, but the state is real: a copy of pos is the natural reader.)
+- TraceNodeSweep 0x4bb3a0 (kept): state 0 of the original is the 0x38-byte SegmentInfo `loc` (lowest frame slot, -0xec), not a one-byte guard. The `TraceGuard g` stand-in is retired for `TraceSeg loc` (SegmentInfo with empty ctor / dtor, local to the file; the header keeps locals plain, lead: the header's SegmentInfo could take the empty ctor / dtor if other locals agree). Slot order now equals the original's; bytes unchanged (1645 / 917 differing).
+- ModelFile::ReadBatch 0x4b1af0 (not kept): original has 13 states (same map as the exact ReadBatchSmall), ours 14: TriBuf's dtor is an extra state. Without ~TriBuf the structure equals the original's but the differing bytes go 455 -> 601, so TriBuf stays; lead: another carrier for the store-kills-load behaviour.
+- Not worked (hints only): Stage::FUN_00417540 (frame 0x90 vs 0x9c, slots reordered), AIDriver::UpdatePathTarget 0x49c130 (slot order of states 4..7), Car::UpdateWheelContact 0x45c700 (orig slots of states 0..3 overlap, so some of the four locals are 4 / 8 bytes; ours are four Vec3, `unused` has no reader), ColModel ctor 0x419f30 and ConvertImageFormat 0x4ab010 (the local `CStr` stand-in is the std::string dtor 0x430720; ehcheck flags `target differs` because the marker for ??1CStr is the real CStr 0x4bc8b0: benign).
+- Is EH data a lever for NONMATCHING work? Yes, for state count / parent tree / which local is destroyed in which order and what kind of object it is (it gave two real findings out of ~5 candidates, 3 of 51 functions still differ); no for register allocation and slot sharing: the `[frame]` hints are noise except as a coarse slot order. Run `--nonmatching` on a function before spending compiles on it.
+- Result: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 105 findings, 0 definite; relocset 7; ehcheck 5 definite functions (unchanged, the MATCH list). ~12 single-file compiles, 2 full runs (one to build build/obj in the fresh workspace).
+
+## Iteration 220 (StageView to Stage) (2026-12-15)
+
+- The five methods iteration 219 moved onto the StageView stand-in are Stage members now (include/stage.h; StageView retired, kept in `#if 0` in include/unk_40c830.h). Evidence for `this` = the whole Stage:
+  the original's callers are Stage::Stage (ScanEffects at 0x40e6a2, the cell lookup at 0x40dfd2 ...), StageGrid::Build, and CollectVisible 0x411170, which calls the cell lookup and then 0x410f70 with the cell.
+- Names (from evidence only): `CellIndex` was a misnomer, 0x411080 returns the cell pointer (cells + (z * cols + x) * 0xb0) and every other module's declaration calls it `Cell`: now `StCell* Stage::Cell(float*)`
+  (the `(StCell*)` casts at its three call sites are gone). `CollectHandles(StCell* cell, GrowArray*)`: the SceneStage stand-in was the cell (TimedLists at 0xc), StCell's `BYTE d[0x54]` is a real `TimedLists lists` (0x50) + 4 pad;
+  the signs loop reads Stage::signs (SOwner40A7B0 stand-in got `pad[0x50]; int handle` = U40A7B0Owner::m_target). `CellCoords` / `ScanEffects` / `LoadEffect` names kept (behaviour-evident, no better evidence). The cell origin/size fields are Stage::vec164 (x, z) / vec188 (x, z), gridCols/gridRows, cells19c.
+- sceneObjs is `StPtrVecOut<SceneNode>` (type tag at +4, lights and model parts), blockObjs `StPtrVecOut<ModelObject>` (mf1.v38 parts; ScanEffects reads `meshes.At(0)` -> MeshNode::chunks). ScanEffects reads the type-1 sceneObjs through ModelObject (tag downcast).
+  The Stage::Stage block loop now calls the real members `TintVertices(placement)` (0x4a7b80, was StSceneObj::Place), `SetFlag04(1)` (slot 7, was StVirt::Prepare), `RebuildTriangleCache()` (0x4a6d30, was StSceneObj2::Refresh) and `->id = 1`: Stage::Stage 4907 -> 4904 differing (8647 -> 8646 bytes).
+  SceneVec / SceneMesh / SceneMeshes / SceneHolder / SceneHandleOwner / SceneHandleVec / SceneStage are unused stand-ins now (`#if 0`, kept); StStageRaw::Cell / ScanEffects likewise.
+- Left: LoadEffect takes the MeshChunk as `int*` words (ScanEffects casts `(int*)chunk`; the material and the animator slot at chunk+0x14 are raw words, MeshMaterial is not laid out to 0xbc), and `(WaterOwner*)this` (WaterOwner is a stand-in for the Stage in include/unk_46fa80.h; needs WaterAnimator to take the Stage). Other modules still declare 0x411080 / 0x410f70 as RaceScene::Cell / Visit (include/unk_411170.h), S10/GridCell Cell, CpStage... (the same function; not touched: headers owned by other agents).
+- Result: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 105 (0 definite); relocset 7; ehcheck 5 definite functions; Stage::Stage 4904 (was 4907), FillCells 1693, Build 12, LoadEffect 1245, SceneSetup 213; reactors FUN_004a2440 / LoadConfig / LoadSlot / SnowFall exact (stage.h and unk_40c830.h are only included by src/unk_40c790.cpp, so they cannot move). Every `//` line of the main repo's versions of the four changed files is present verbatim. ~8 single-file compiles, 1 full run.
+- Merge review (iteration 220): both accepted. EH structure is a lever for NONMATCHING work on state count, parent
+  tree and destruction order (ColBody::Collide 3381 -> 3421 of 3423 bytes, 2482 -> 2407 differing), not for registers;
+  `ehcheck.py --nonmatching` (analysis/eh-nonmatching.txt) belongs in a NONMATCHING agent's first look. Stage: five
+  Stage methods real. Leads: unk_411170.h and other headers still declare 0x411080/0x410f70 under other class names
+  (unk_411170.h reaches LoadConfig — measure); MeshMaterial to 0xbc bytes; (WaterOwner*)this Stage pun in
+  unk_46fa80.h; ModelFile::ReadBatch's extra TriBuf state.
+
+## Iteration 221 (per-file Stage views) (2026-12-15)
+
+- Per-file status before (`match.py <file>`): unk_416240 4/4 (LoadSoundFiles NONMATCHING 1838/1822, 807), unk_416df0 3/3, unk_416e70 3/3, unk_403c90 7/7 (ReplayFiles::Load 27), unk_414870 4/4 (NearestCheckpoint 478/8), unk_40c790 42/42 (Stage::Stage 4904, FillCells 1693, Build 12, LoadEffect 1245, SceneSetup 213), unk_411170 11/11, unk_416f30 6/6, unk_4182e0 9/9, winmain / unk_44d260 / unk_474c50 reactors exact. After: identical per function (the table above), reactors unchanged.
+- Done: the S10Stage view (include/unk_416240.h) is retired; its object is the Stage. `Stage::SoundForRoll` (0x416240, returns `StSample*` = `&samples2108[i]`), `Stage::FindZone` (0x416980) and `Stage::Save` (0x416e70) are real members (include/stage.h, defined in src/unk_416240.cpp / unk_416e70.cpp which now include stage.h first); S10Cell / S10CellSub / S10Sound / S10Stage are in `#if 0`.
+  Evidence for FindZone: the original's `add ecx,0xc` after the 0x411080 call is `&Cell(p)->lists` (the TimedLists at cell + 0xc); its zone vector is `lists->e` (cell + 0x4c; `std::vector<int>`, the zones are cast `(S10Zone*)`) and the guard word at 0x24cc is `signCount`. `Cell(p)->lists.e` straight (no TimedLists* local) is 186 bytes / 161 differing: the local pointer is the original's shape.
+  StCell (with StPtrVecIns / StEntryVec) moved from src/unk_40c790.cpp to include/stage.h (old lines kept in `#if 0` there); `StQuery` lost `unk24 / unk28` (kept in `#if 0`): the three words 0x13ec / 0x13f0 / 0x13f4 and the 0x200-byte block at 0x13f8 are real Stage members `replayMode`, `saveHead`, `saveHead2`, `saveBlock[0x80]` (Stage::Stage zeroes replayMode / saveHead as before, stage layout unchanged). `Stage::LoadSaveBlock` / `SetReplayMode` use them instead of `(int*)this` offsets (still exact).
+  src/unk_403c90.cpp (RaceMode mirror `H6Race::stage`) cannot include stage.h (unk_481390.h clashes with its local mirrors): a one-method `class Stage { void Save(File*); }` declaration of the real method, tagged.
+- unk_40c9b0.h:87 (`StStageRaw::Cell`) was already in `#if 0` (iteration 220). The other StStageRaw methods are views of other classes (StageConfigLoader::LoadConfig, StageGrid::Build / FillCells, SceneSetup::FUN_004137c0, ...), none defined as Stage::; the `(StStageRaw*)this` casts in Stage::Stage stay.
+- Not done (reverted, status recorded):
+  - unk_414870.cpp `CpStage::Find` / `NearestCheckpoint`: with stage.h, `Cell(&position->x)->lists`, real `checkpointCount` / `arra08` and an inline clamp NearestCheckpoint goes 478/8 -> 480/273 (the CpTable sub-object with Clamp is the lever recorded in its history; `lists->d` is `vector<int>`, so Checkpoint* needs casts, and `arra08` is `StE48*`). Lead: a real checkpoint-table sub-object in Stage (count + items, Clamp) with `Checkpoint*` items, then `lists->d` readers with a typed accessor.
+  - unk_40fcc0.h `StageGrid::Cell` (Build / FillCells defined as StageGrid:: in unk_40c790.cpp): Build is the Stage's, but its `nodes` vector (0x134) is `std::vector<SVirtual*>` in Stage because ~Stage deletes them through the virtual destructor, while Build reads `->node` (+4) of them; `objs` (0x68) is `StVecD<int>`. Lead: one real class {vptr, node} (GridNodeRef / GridRef 0x416df0 / StGridEntry look like the same 8-byte object) for gridEntries, then `preloadObjs` as `std::vector<SceneNode*>`; Build 12 bytes and FillCells 1693 must be re-measured then.
+  - unk_411170.h `RaceScene::Cell / Visit`: RaceScene is a Stage view with 11 methods (CollectVisible, SyncElements ... CollectInSphere); Stage::CollectNearPoint over `lists->c` (vector<int>, no volatile Item) is exact (93 bytes) but Stage::CollectInSphere is 213 bytes / 10 differing (6 with d.y copied before d.z; `std::vector<int>&` or `std::vector<int>* in` forms 139 and flip LoadConfig 9 bytes), and with CollectNearPoint alone moved LoadConfig flips 9 bytes (stage.h in this TU shifts the symbol count; with both moved it stayed exact). CollectVisible needs ViewManager (undefined class), DrawContext::roots (DrawArray) in place of S6Ctx : GrowArray, and `Refresh()` = TrackOwner::AddPoint 0x4149d0 (another view of the Stage). Whole file reverted.
+- Result: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0 (see the run recorded below).
+- Final: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 105 findings, 0 definite; relocset 7; ehcheck 5 definite functions. Reactors FUN_004a2440 / LoadConfig / LoadSlot / SnowFall exact (unk_411170.cpp unchanged). ~35 single-file compiles, 1 full run.
+
+## Iteration 221 (tools/phantoms.py) (2026-12-15)
+
+- New audit `python3 -I tools/phantoms.py [--quiet] [--no-objs] [--no-write]` (writes analysis/phantom-findings.txt, exit 1 on definite findings). A phantom is a member function declared on a class the original does not define it on (a per-file "view" struct naming another class's function). Two evidence sources, method in the tool's docstring:
+  (a) text: member declarations/inline definitions directly inside struct/class bodies of include/ and src/ (brace tracking, `#if 0` and comments skipped) whose `//` comment names an address (`0x411080`, `FUN_00411080`, `original: FUN_...`), compared with the FUNCTION/NONMATCHING marker + definition name at that address (match.py's mapping). Other class = definite; same class, other name, or the address only mentioned in free text = suspect.
+  (b) objects: reloccheck.survey() consistency-resolved call targets `?Name@Class@@` that no built object defines and whose address is a marker defined under another mangled name = definite (the symbol could never link; `/alternatename` pragma aliases are suspect: they link by design but stay phantoms). Reported at the declaration of Class::Name when found, else at the call site.
+- First run (MATCH 2024 / NONMATCHING 61): 874 definite (text 800, objects 74), 63 suspect (text 38, objects 25, the alternatename aliases), 27 undefined call targets unclassifiable (address not a marker). 234 of the definite findings are views of `basic_string` (Tidy/Grow/Eos/Assign on C_String, CStr, PinnedString, ... stand-ins, 0x402700/0x402980/0x402960/0x4024f0), 31 of `vector`, then SceneNode 23, DwordVec 19, RaceScene 17, MenuScreen 17, ScenePoint 16, RaceMode 16. Top files by definite findings: include/unk_481390.h 52, src/unk_452b20.cpp 42, src/unk_441370.cpp 34, include/unk_40c9b0.h 31, include/stage.h 29, src/unk_4303e0.cpp 28, src/unk_40c790.cpp 25, src/unk_45e480.cpp 20.
+- Verified by hand (3): include/unk_411170.h:102 `S6Cell* Cell(float*) // original: FUN_00411080` is declared on the RaceScene view, while 0x411080 is `StCell* Stage::Cell(float*)` (src/unk_40c790.cpp:1638 marker); include/unk_481390.h:1600 `virtual ~MirrorView()` is an undefined symbol `??1MirrorView@@UAE@XZ` (called from ViewManager::~ViewManager) and 0x4b78e0 is `ViewObject::~ViewObject` (src/view_object.cpp:22), so MirrorView needs ViewObject as base or the call has to go through it; include/hud_prims.h:14 `HudPointOut(const HudPointOut&) // 0x424300` is defined as `Pair::Assign` (marker 0x424300), HudPointOut is a view of Pair.
+- Caveats: the `basic_string` and `vector` rows are the old string/vector stand-ins (strings of layout-compatible structs); retiring them needs the real `std::string` (or a shared `CStr`) in that file, not a rename. A definite finding with a free function as "real" (`Fun_00424320`, `Noop403130`, `DebugLogStub`) is a folded or unnamed original: name it before moving anything. Declarations without an address comment are only reachable through (b).
+- How to work the list: per file, through the real class. Take one header/source from phantom-findings.txt, include the real class's header, replace the view's `this` with the real type (or derive/hold it) and delete the phantom declaration; do not add the method to the view and do not rename the view's copy. One header per agent (shared headers re-settle reactor ties, see iteration 220). After each file: match.py --quiet, reloccheck.py, phantoms.py: the finding count in that file must drop to 0 and the global count must not rise. Start with the single-address clusters: 0x411080/0x410f70 (RaceScene, StageGrid, S10Stage, CpStage -> Stage), the std::string rows, ScenePoint/ViewMat/DwordVec stand-ins.
+- Merge review (iteration 221): both accepted. tools/phantoms.py is rung 0c of LOOP.md (phantom declarations: a
+  method declared on a class it is not defined on; analysis/phantom-findings.txt, re-run on the merged tree). Work it
+  per file through the real class; the count must never rise. Biggest group: the per-file std::string stand-ins.
+  Stage views: S10Stage retired; interim forms noted as leads — unk_403c90.cpp's one-method `class Stage` (include
+  stage.h there when possible) and FindZone's cast of the cell's lists.e (vector<int>) to S10Zone* (type the element).
+
+## Iteration 222 (phantoms: unk_452b20) (2026-12-15)
+
+- src/unk_452b20.cpp, rung 0c: 42 definite findings, std::string stand-ins skipped (LoadDriverStr 6, LDStd 6, J_Path 5, J_Path2 4 = 21 left for the string agent). Retired through the real class (old text kept in `#if 0` blocks with dated pointer lines): H_Wiper / H_Emitter / H_Rain (Car members are `MeshSet*` (Interp 0x4021b0), `WindowRain*` (Update 0x476fa0), `CarRain*` (Update 0x46e2d0); unk_4018f0.h included), LoadDriverPoly / LoadDriverPart / LoadDriverModelFile (PolyObject / ModelFilePart / ModelFile of unk_45e480.h: ctor and dtor 0x4af950 / 0x4afe20), LoadDriverObject::SetParent and J_Node::SetParent (`SceneNode::AttachTo` 0x4b2b30; LoadDriverObject now derives from ModelObject, J_Node is a `SceneNode*`, the old `pivot` is `position`), H_Matrix::FromAxisAngle / Multiply (H_Matrix derives from RawMatrix, include/unk_46c2c0.h; the two call sites now pass `fwd` / `up` by reference).
+- Not fixable without a header change (left, with the change they need):
+  - LoadDriverObject::LoadDriverObject 0x4a6910 (ModelObject's ctor takes a ModelObject*; ModelFile::parts is `vector<ModelFilePart*>`: type it `ModelObject*` or let the ctor take the part).
+  - LoadDriverMeshSet ctor + Load, J_WiperSet ctor + Load (0x401c10, 0x401cf0): MeshSetLoader::Load takes `MSModelFile*` (unk_401cf0.h), a second view of ModelFile; it must take `ModelFile*`, and Car::set1ff8 / set2080.. must be `MeshSetLoader`/`MeshSet` (they are `OwnedSet*`).
+  - J_Effect::SetParent (WindowRain, CarRain are EffectBase stand-ins, not SceneNode; they need SceneNode as base).
+  - H_Matrix::Concat 0x4b55e0 (SceneTransform::Multiply; RawMatrix and SceneTransform are one matrix class in the original: move FromAxisAngle 0x4b5760 and Multiply(a, b) 0x4b5540 onto SceneTransform), H_Part::Show / SetParent (0x4b2b90 Detach, 0x4b2b30 AttachTo: H_Part is a ModelObject, whose `local` has no FromAxisAngle yet; Car::obj2018.. are `ModelObject*`, unk2020 / unk2024 / driver are `int`).
+  - H_Vec::operator- 0x414330: tried `typedef ScenePoint H_Vec` (+ ScenePoint dir2): UpdateVisuals DIFF (copy constructor stores floats where the original copies dwords, 5024 vs 5036 bytes), so reverted; needs a ScenePoint whose copy is the dword copy (or operator- returning a plain struct).
+  - F_Body / G_Body FUN_004204f0 (BodyAxis::PointVel 0x4204f0; the object is CarBody, whose own FUN_004204f0 declaration in include/unk_41b9e0.h is the same phantom): G_Body as CarBody (position, local.m, boundsA.a.z / b.z, vel) gives UpdateSpringPoints 2689 vs 2693 bytes: the original copies `Vec3 v(body->velocity)` with the Vec3 copy constructor (EH state 0 then 2); CarBody::vel is a ScenePoint, so there is no Vec3 copy to make. Needs CarBody::vel as Vec3 (or Vec3 / ScenePoint unified). F_Body not tried (hidden-pointer spelling of the call).
+- Per-function results unchanged (12 / 12 MATCH), ehcheck unchanged (0 definite).
+
+## Iteration 222 (phantoms: unk_441370) (2026-12-15)
+
+- src/unk_441370.cpp, rung 0c. Per-function results identical before/after (match.py src/unk_441370.cpp 25/25, ehcheck 0 definite).
+- Done: `TSG_Font` is now `struct TSG_Font : TextRenderer` (only the wrap fields added; the old standalone layout is kept as `TSG_Font_Old` in `#if 0`), so `Print` (0x4a97a0) is the real `TextRenderer::Print`. The six `TSG_RectVector::PushBack` adds in BuildRects are `m_items.push_back(rect)` on the real `std::vector<UIRect*>` (0x4bc680); `Insert / InsertOne / PushBack` and the Insert /alternatename pragma are in `#if 0`.
+- Left (reason):
+  - `TF_Text::SetColor` (0x4243b0) and `TSG_Font::SetColor`: `TextRenderer::SetColor(ColorArg)` adds the ColorArg copy temporary's EH state (DrawDetails 1184/1176 DIFF, DrawDescription 218/210 DIFF); the original passes a Color / a plain dword. Needs a `TextRenderer::SetColor(Color)` and/or `SetColor(DWORD)` overload in include/unk_481390.h (and the wrap fields wrap/wrapY/wrapW in TextRenderer to drop TSG_Font).
+  - `TSG_Point` copy constructor (0x424300 = `Pair::Assign`, include/unk_420490.h) and `TSG_Rect` ctor (0x4390a0 = `A_Rect::A_Rect`, no real header class; hud_prims.h has the HudRectNew view): need a real A_Rect / HudPoint-copy class in a header.
+  - `TSG_RectVector::SizeCall / Ucopy / Ufill / Destroy / Construct` (PushBackExpanded, the last rect add pins the original's inline expansion; push_back there is 1704/1700 DIFF): protected `std::vector` helpers, 0x414460 / 0x424320 / 0x424350 / 0x403130 / 0x403140.
+  - `TSE_View::DrawRallyV(TSE_RallyInfo)` (real TrackSelectMenu::DrawRally 0x445870): needs RallyInfo's seven string arrays to copy through the out-of-line string copy constructor (0x408a80); a header change to RallyInfo (include/unk_441370.h).
+  - `TSE_Str16` copy ctor / dtor (0x408a80 / 0x430720) and `TSE_StrCp` / `TSG_String` Tidy / Grow / Eos / Assign: std::string stand-ins (skipped, another agent).
+  - include/unk_441370.h:80-81 (`TrackSelectMenu::FUN_00438c40`, `DeleteItemRects`, real MenuScreen methods): header.
+- Result: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 105 findings, 0 definite; relocset 7; ehcheck 5 definite functions; phantoms 871 definite (873 before), src/unk_441370.cpp 34 -> 32 (21 are std::string rows). Every `//` line of the main repo's version present verbatim. ~12 single-file compiles, 1 full run.
+
+## Iteration 222 (std::string stand-ins) (2026-12-15)
+
+Question: can the ~250 definite phantom rows that are per-file std::string stand-ins (Tidy/Grow/Eos/Assign/Append
+declared for basic_string::_Tidy 0x402700, _Grow 0x402980, _Eos 0x402960, assign 0x4024f0/0x404ba0, append 0x403ba0)
+become the real `std::string` with identical bytes? Answer: not as a sweep. Details, table and recipe:
+analysis/leads/string_standins_222.md.
+- Why they exist: the out-of-line members are real instances (src/unk_4024f0.cpp explicit instantiation + SYMBOL markers;
+  0x403ba0, 0x404ba0, 0x408a80/0x408d10/0x408de0/0x408ef0, 0x414550, 0x4b26f0 by marker/address-of). Each caller's
+  inline-vs-call choice per site is VC6's inline budget (2026-11-12 section); the stand-ins pin each site's choice by
+  hand (declared-only member = forced call, linked by /alternatename; hand expansion = forced inline). No pragma forces it.
+- Measured, real std::string in place of the stand-in (12 contexts, ~40 single-file compiles): exact in 2.
+  Wheel::Wheel 0x46c2c0 `Name() = "tire null obj"` (kept) and std::string::_Freeze 0x414750 (FreezeStringData::Freeze
+  -> SYMBOL marker on the instance from `template class std::basic_string<char>;`; `template void ...::_Freeze();` alone
+  emits nothing; kept). Not exact: the four PinnedString menu loaders 0x4270c0/0x42aee0/0x434e00/0x440890 (single cause
+  in all four: ours expands _Eos, the original calls 0x402960; real push_back in 0x4270c0 does not change it), SkidMarks
+  0x4741a0 (632 vs 696), DrawContext 0x4b7a40 (473 vs 393), SceneNode ctor/CopyFrom (314 vs 358 / 457 vs 257),
+  InitSounds 0x4666a0 (2465 vs 2361: ours expands the first four temporaries' ~string, original calls _Tidy),
+  RaceSession::Run 0x4921d0 (3213 vs 3171), and in NONMATCHING Car::Car (13661 -> 13864) and Stage::Stage (8646 -> 8847).
+- Direction: in 9 of the 10 mismatches ours EXPANDS more than the original (exception: SkidMarks, first function of its
+  TU). By the budget model the original spent more expansions after each site (real vector/insert, inline helpers where
+  we have hand twins and macros) or had a smaller budget: PinnedString menus need one more, InitSounds four.
+- Recipe: (1) a stand-in that defines an out-of-line basic_string member -> SYMBOL marker on the real instance;
+  (2) a single literal assignment in a function with budget to spare -> plain std::string, try it; (3) everything else
+  is per-function budget work (make the rest of the function real first), not a header sweep. Stage::Stage's throw
+  message is `std::string(first, last)` (iterator-range ctor with the format literal and the object name), thrown as
+  std::logic_error: semantics settled, bytes wait for its budget. 0x414480 is basic_string::_Nullstr under a free name.
+- Result (full run): MATCH 2024 / NONMATCHING 61 / DIFF 0; reloccheck 0 definite (105); relocset 7; ehcheck 5 definite
+  functions; phantoms 873 -> 872 definite (FreezeStringData::Copy gone; StMsg::Freeze now resolves to
+  basic_string::_Freeze; unclassifiable 27 -> 26). Reactors (FUN_004a2440, LoadConfig, LoadSlot, SnowFall) exact:
+  unk_46c2c0.h reaches winmain.cpp and unk_44d260.cpp, Name()'s return type change is weight-neutral. ~40 compiles + 1 full run.
+- Merge review (iteration 222): all three accepted. Finding: the std::string stand-ins (254 phantom rows) are inline-
+  budget steering (VC6 decides call vs inline per function; real std::string inlines more than the original in 9 of 10
+  trials) — so they are fakematch devices, and convert only per function once the rest of the function is real
+  (recipe: analysis/leads/string_standins_222.md). Lead: tag the string stand-in classes `// fakematch:` with a pointer
+  to the recipe (comment-only sweep). Recurring blockers seen from three sides this round: Vec3 vs ScenePoint (copy
+  ctor copies floats vs dwords) and RawMatrix vs SceneTransform — one class each in the original; worth a focused round.
+  TSG_Font (unk_441370.cpp) is a thin TextRenderer subclass for the wrap fields until they move onto TextRenderer.
+
+## Iteration 223 (Vec3 and ScenePoint) (2026-12-15)
+
+- Evidence: one class. Vec3 (unk_481390.h) and ScenePoint (scene_object.h) are both 12-byte x / y / z with the same ctor,
+  copy-ctor text and empty dtor; the out-of-line operators 0x419f00 / 0x414330 / 0x40b0c0 are defined on ScenePoint
+  and called by Vec3 users (phantoms.py: Vec3's declarations of them are phantoms); 0x4203b0 / 0x4203e0 / 0x420430
+  are Vec3's. EH cannot separate them (every empty-dtor funclet jumps to the one folded `ret`).
+- Probe `typedef Vec3 ScenePoint;` (include/vec3.h: old Vec3 + ScenePoint's user-written operator= + operator[]): full
+  run 1964 MATCH, 4 COMPILE FAILED (duplicate Vec3/ScenePoint overload bridges; fine once they are in `#if 0`), and
+  apart from them only six tie functions DIFF: FUN_004a2440, LoadConfig 0x411600, LoadSlot 0x44d6a0, SnowFall
+  0x474c50, ModelObject::CheckTriangles 0x4a7920, Car::SunFactor 0x45dac0. Every other function is byte-identical.
+- operator=: an implicit operator= breaks ModelObject 0x4a6dc0 / 0x4a6ac0 / 0x4a75a0, so the original class has
+  ScenePoint's field-wise operator=; Vec3 users are indifferent to it.
+- Residues (file-top typedef scans): the four reactors share the shifts {14, 15, 18, 22, 24, 43, 48, 50}; SunFactor and
+  CheckTriangles are exact at none of the shifts that keep SnowFall and LoadConfig exact, so a header-only residue
+  cannot settle all six. Not landed; plan, tables and probe in analysis/leads/vec3_scenepoint_223.md
+  (+ vec3_scenepoint_223.patch.probe). No source file changed this round.
+- ~200 single-file compiles (mostly scripted residue scans, over budget), 2 full runs (probe, baseline refresh).
+
+## Iteration 223 (string stand-ins tagged) (2026-12-15)
+
+Comment-only sweep: 97 std::string stand-in classes/structs (rows of analysis/phantom-findings.txt with a real
+`basic_string::` target, plus `/alternatename` pragmas naming basic_string symbols) got a two-line
+`// 2026-12-15 (iteration 223): fakematch: std::string stand-in ...` tag directly above the definition (54 files, none
+inside `#if 0`). The tag points at analysis/leads/string_standins_222.md. Verified: the files minus `//` lines are
+byte-identical to the pre-sweep sources.
+- Merge review (iteration 223): Vec3/ScenePoint: evidence says one class; `typedef Vec3 ScenePoint` is byte-identical
+  everywhere except six symbol-count-tie functions (the four reactors plus two new ones: Car::SunFactor 0x45dac0 and
+  ModelObject::CheckTriangles 0x4a7920). Plan and probe patch: analysis/leads/vec3_scenepoint_223.md(.patch.probe) —
+  next: a header shift for the four reactors from real Vec3 declarations, then per-file fixes for the two new ones.
+  97 std::string stand-in classes tagged fakematch (comment-only, verified at merge).
+
+## Iteration 224 (Vec3 = ScenePoint) (2026-12-15)
+
+Landed the iteration-223 plan: include/vec3.h holds the one vector class, `typedef Vec3 ScenePoint;` in scene_object.h (old struct
+and old Vec3 class in `#if 0`), SYMBOL successors for 0x419f00 / 0x414330 / 0x40b0c0, the alternatename pragmas name Vec3's
+symbols, the four duplicate overload bridges (Scale unk_41b9e0, Set x3 unk_472c90, SetV / CopyXZ unk_49b8e0, Pod3::operator+=
+unk_4b3470) in `#if 0`.
+- PtRot retired (include/unk_41b9e0.h): 0x4b5850 is `Vec3 Vec3::operator*(const SceneTransform& m) const` (src/unk_4b5360.cpp,
+  asm-kept body unchanged; a reference parameter is why the original's asm says `lea edx, mat`), CarBody::up is a Vec3, the
+  CarBody ctor writes `position + up * local`, unk_46c2c0.cpp's `up * RotMatrix` view became `* (const SceneTransform&)`.
+  Removes the Vec3::operator*(RotMatrix) phantom and the PtRot suspect row; all users byte-identical (ctor 0x41bab0 EH identical).
+- `Vec3 operator*(float k, const Vec3& v)` (0x420430) declared once in vec3.h; the five header copies (unk_46c2c0.h, unk_4758b0.h,
+  unk_46fdf0.h, unk_41ca70.h, unk_4b3050.h's ScenePoint spelling) are in `#if 0`. CrossProduct stays in cross_product.h.
+- Residue (symbol count mod 64; weights measured: free prototype = 1 + params, k*v and CrossProduct 3 each, FUN_004b3dd0 ~5,
+  model_triangle_cache.h's AsVec3 ~4, an inline 1-parameter member ~4, PtRot ~-(17..20)). The six tie functions split into an
+  "A" group (LoadConfig, SnowFall: TUs without unk_45e480.h / unk_46c2c0.h) and a "B" group (FUN_004a2440, LoadSlot, SunFactor:
+  TUs with them); moving a declaration B already had into vec3.h shifts only A. Final: PtRot merge (all TUs) puts B exact,
+  the k*v move (+3, A only) puts A exact; tagged `fakematch:` in vec3.h. Measured dead ends (probe-relative shifts): FUN_004a2440
+  DIFF at 0-5, 7-11, 46, 60; B exact at 14, 15, 18, 22, 24, 43, 48, 50 (FUN_004a2440 also 17); A exact set is the 13 of
+  iteration 223 (complete). FUN_004b3dd0 / CrossProduct / an inline operator*=(float) in vec3.h and AsVec3 removal each tried,
+  none settles both groups on its own (details: analysis/leads/vec3_scenepoint_223.md, iteration-224 lines).
+- ModelObject::CheckTriangles 0x4a7920: exact with the plain `MeshNode* mesh = meshes.At(i);` before the j loop: the old
+  `j = (mesh = At(i), 0)` fakematch is retired (kept in `#if 0`). Its AsVec3 calls are gone; the header's AsVec3 helper is now
+  unused but kept as residue (`fakematch:` tag: removing it moves the B group by ~4).
+- Car::SunFactor 0x45dac0: no file-local declaration shift found (k = 1..5 typedefs DIFF; the real SunMesh/SunMeshV merge, kept,
+  is neutral; grouped declarations / hits++ first no). Held by a field-wise `hit` copy (the user-written operator= inline call
+  flips the edx/ebx reload order), tagged `fakematch:`.
+- Identity conversions (byte-identical): AsVec3(ScenePoint&) in unk_49b8e0.cpp and unk_464ab0.cpp, SP() in unk_472c90.cpp,
+  AsVec3 in model_triangle_cache.cpp. Not done (budget): the remaining `(Vec3*)&` / `(ScenePoint*)` casts, FUN_004b3dd0's
+  ScenePoint casts (unk_4b3470.cpp), `Vec3 v(body->vel)` forms; W4_Vec3 is not a pure duplicate (no dtor, SetBits / Zero).
+- Full: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 0 definite (105); relocset 7; ehcheck 5 definite
+  functions (findings only renamed ScenePoint -> Vec3); phantoms 861 -> 857 definite (no new row; rows now name Vec3).
+  NONMATCHING drift (tie noise): better ColBody::Collide 2407 -> 2393, Respond 2695 -> 2692; worse Sky::Update 66 -> 786
+  (1443 bytes), SweepQuery::Cast 466 -> 1626 (2050), ViewManager::FUN_00456b10 1252 -> 2074, Wheel::UpdateForces 2821 -> 2870,
+  ParallelShadow::Prepare 388 -> 404, FUN_0041fc60 1538 -> 1539.
+- ~90 single-file compiles (scans included), 2 full runs.
+- Merge review (iteration 224): accepted. Vec3 = ScenePoint (include/vec3.h), PtRot retired (0x4b5850 is
+  Vec3::operator*(const SceneTransform&)), phantoms 861 -> 857, CheckTriangles' old fakematch retired. Steering kept,
+  tagged: the reactor residue in vec3.h (real declarations moved there), SunFactor's field-wise hit copy, the unused
+  AsVec3 helper in model_triangle_cache.h. Symbol-count drift in NONMATCHING functions (sources unchanged): Sky::Update
+  66 -> 786 and SweepQuery::Cast 466 -> 1626 differing (also ViewManager::FUN_00456b10 1252 -> 2074, Wheel::UpdateForces
+  2821 -> 2870, ParallelShadow::Prepare 388 -> 404; ColBody::Collide 2407 -> 2393 better) — these functions are
+  count-sensitive, so their old near-miss numbers were partly the count; when working them, scan the count first (as for
+  the reactors). Remaining identity casts (Vec3*)&/(ScenePoint*), FUN_004b3dd0, `Vec3 v(body->vel)`: next round.
+
+## Iteration 225 (count-sensitive near misses) (2026-12-15)
+
+Sky::Update 0x475eb0 (786 differing since iteration 224, was 66) and SweepQuery::Cast 0x418b90 (1626, was 466): scanned k = 0..63
+unused `typedef int ScanT<k>;` lines at the top of their TUs (src/unk_4758b0.cpp, src/unk_418760.cpp; 128 compiles) and k = 1, 9, 17, 33, 50
+just before each function (10 compiles). Table: every k gives the same number (Sky::Update 786 at all 64 k, Cast 1626 at all 64 k; all other
+functions in the TUs unchanged, DIFF 0). Minimum = the starting value, so no k is better; there is no tie to ride and nothing was landed.
+Conclusion: these two are not symbol-count sensitive (unlike LoadConfig, iteration 199). The iteration-224 drift is structural: Cast's old
+basin needed the Vec3/ScenePoint split (iteration 121 note: sm/sph.c as ScenePoint = 2050 bytes, 1626 differing, the exact number we now see);
+with one class Vec3 = ScenePoint the 466 build is not reachable by the old spelling. Likewise Sky::Update's 66-byte state relied on the
+ScenePoint-typed point/q/r/d (iteration 107) producing separate symbols/temps. Next lever is a structural one (a distinct non-Vec3 type
+for those locals with the original's operator symbols), not a declaration count.
+Remaining diff (insdiff --norm): Sky::Update 88 lines: Length sum order/x87 stack residence of z, s*prev slot swap, tx/ty slot swap, cos/sin store
+order; Cast 435 lines: callee-saved rotation (this=edi instead of esi, first/begin shuffle), `xor ebp,ebp` first init position, sm sum schedule.
+Dated lines added under both `// NONMATCHING:` notes. ~140 single-file compiles, 1 full run.
+
+## Iteration 225 (Vec3 identity casts) (2026-12-15)
+
+- Removed the casts between Vec3 and ScenePoint now that `typedef Vec3 ScenePoint;` makes them identities (`*(Vec3*)&a->position`,
+  `(Vec3*)&dir`, `((Vec3*)&dir)->Length()`, `(const ScenePoint&)v`, `*(Vec3*)&(expr)` on an operator result, FUN_004b3dd0's
+  P/S/D/O references now bind `*point` / `*start` / `*dir` / `*out` directly). Every touched file: identical per-function match.py output.
+  Lines changed per file: unk_40a640 5, unk_41b9e0 18, unk_458700 1, unk_45ad10 7, unk_464ab0 1 (AsVec3), unk_46eec0 2, unk_46fdf0 10,
+  unk_47c460 3, unk_4856e0 5, unk_49b8e0 11, unk_49fee0 9 (SP(), Length() calls, `&dir` arguments), unk_4b3470 1 block (4 casts).
+  No change needed (every cast there is on a float array / float member): scene_object, unk_419f00, unk_4563e0, unk_46d830,
+  unk_4b3050, unk_4b8b10, unk_469630, unk_4ba5f0.
+- Left on purpose (a cast between different types): unk_40c790 (StVec3 members vec164/170/17c/188 and float bounds[]), unk_4af230 (Vector3
+  record fields, float local.m), unk_4807d0 (Pos3 `position`), unk_49b8e0 (Vec3Slot `control[]` / `unkc8` / `unkd4`, `(Vec3*)seg->a` float
+  arrays), unk_47c460 (BODY_RIGHT / BODY_FORWARD views of local.m floats), unk_45ad10 (float `world` / wp[] / `b->torque` arrays), unk_46fdf0
+  (`*(ScenePoint*)fwd`, camera float arrays, g_shadowVertexOut), unk_41b9e0 (`v1cc`, `c->n`, `ct->pt` float arrays).
+
+## Iteration 225 (phantoms: unk_4303e0, unk_45e480, unk_420490) (2026-12-15)
+
+- Rung 0c on the three TUs (header rows and std::string rows skipped). Per-function results identical before/after in all three
+  (match.py 50/50 with Game::CreateTextRenderers' EH finding as before, 22/22 with 2 NONMATCHING incl. Car::Car and LoadTextures, 22/22;
+  ehcheck unchanged), no exact function flipped.
+- Done: src/unk_420490.cpp `CarTex` -> the real `Texture` (texture.h: ctor 0x4a8030, `Upload(RenderDevice*)` 0x4a8350; `Bind((int)dev)` calls are
+  `Upload(DAT_0056b0ac)`), old struct in `#if 0`. src/unk_4303e0.cpp `G9_Input` -> `T_56b0b4` (include/unk_495640.h first, like src/unk_495640.cpp;
+  `DAT_0056b0b4->Refresh() / Unacquire()` 0x497010 / 0x497060). src/unk_45e480.cpp `TexView` retired: MatView::texture is a `Texture*`
+  (`alphaBoost` +0x60, `EnableAlpha()` 0x4a82b0).
+- Left, with the change each needs:
+  - unk_420490.cpp: C_Point copy ctor / C_Rect ctor (0x424300 Pair::Assign, 0x4390a0 A_Rect: a real HudPoint-copy and A_Rect class in a header, as in
+    iteration 222's TSG_Point / TSG_Rect); LLVec::SizeCall and C_RectVector::Insert / SizeCall / Ucopy / Ufill / Destroy / Construct
+    (protected std::vector helpers 0x414460 / 0x424320 / 0x424350 / 0x403130 / 0x403140, 0x4bc680); StagePathText / C_String Tidy / Grow / Eos / Append (std::string stand-ins).
+  - unk_4303e0.cpp: G4/G14/G15/G16 string rows (stand-ins); G6_RectLookup::Get (0x4242f0 is PtrArray::At, a vector<UIRect*> stand-in: needs the
+    real accessor on std::vector or `rects` as PtrArray); G7_RaceMode / G9_NetRace::GetTyreDynamicsId (0x48e800) and G7_VideoCaller::PlayVictoryVideo
+    (0x452530): free functions the original calls with a dead ecx, so they have no class yet (name the owner first); G7_SlotStore::LoadRelay / SaveRelay
+    (real SlotStore, unk_44ea60.h; Game::save is `SaveGame*` in unk_4303e0.h: the member must be `SlotStore*`; SaveRelay also takes `char` args);
+    G7_Session::FUN_0048e660 (RaceMode::Lock 0x48e660 is the folded empty body; RaceSession's dtor is the same address, no honest class call);
+    G10_Point / G10_Rect / G10_RectVector (as unk_420490); GameFont (ctor 0x4a9520 is WrappedGlyphFont, unk_4acd60.h, which must derive TextRenderer
+    first: `bigText` etc. are TextRenderer*).
+  - unk_45e480.cpp: EffectView::SetParent (SceneNode::AttachTo 0x4b2b30: ModelObject / Wheel / SkidMarks / the emitters here derive the EffectBase stand-in, and
+    unk_45e480.h's ModelObject is a second class beside model_object.h's, so SceneNode is not reachable); MeshView::Link (MeshModel::SetDeformSource: SnapMesh is a
+    view of MeshModel, unk_46bb90.h); ShadowObject ctor (ShadowCaster 0x4ba5a0, name clash with unk_4ba440.h) ; ReflectionObject ctor / Create
+    (ParallelShadow, unk_46fdf0.h: `Create` takes a `ShadowEngine*` where the Car passes the RenderDevice, and Car::reflection is `PolyObject*`);
+    GlowObject ctor (ModelObject 0x4a6ac0, same two-ModelObject conflict); StageWiring::Func414360 (Holder6b0, no header class); PtrVec / PtrVectorOps
+    (vector helpers as above); CarString / CtorPathString rows (std::string stand-ins).
+- Result: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 105 findings, 0 definite; relocset 7; ehcheck 5 definite functions; phantoms 857 -> 852 definite (no new row). Every `//` line of the main repo's versions present verbatim. ~8 single-file compiles, 1 full run.
+- Merge review (iteration 225): all three accepted (the identity-cast sweep diff read at merge: casts only, identical
+  per-file results). Correction to the iteration-224 merge review: Sky::Update and SweepQuery::Cast are NOT
+  symbol-count sensitive (k = 0..63 scan, flat); their 66 -> 786 / 466 -> 1626 drift is structural — the old numbers
+  depended on Vec3 and ScenePoint being separate types (Cast's 1626 is iteration 121's "sm/sph as ScenePoint"). Lead:
+  the original may have used a distinct operator form for those locals (e.g. the out-of-line ScenePoint operators vs
+  inline Vec3 ones); test an operator-level split, not a type split, in those two functions. Phantoms 857 -> 852.
+  Header leads from the phantom section: real HudPoint-copy/A_Rect classes, the protected std::vector helpers, the
+  second ModelObject in unk_45e480.h, ShadowCaster vs unk_4ba440.h, SlotStore vs SaveGame for Game::save.
+
+## Iteration 226 (Sky/SweepQuery operator forms) (2026-12-15)
+
+Sky::Update 0x475eb0 (786 differing) and SweepQuery::Cast 0x418b90 (1626): the operator-form lever does not apply, and the drift has one cause.
+- Call targets: calls.py gives the original's call sequence in both (Sky: 0x419f00 +, 0x414330 - x2, 0x420430 k * v; Cast: 0x40b0c0 x3,
+  0x419f00, SweepSphereEdge x3). Every vector operator the original calls out of line is already called out of line; none is inline.
+- Cause: Vec3's user-written operator= (iteration 223 took it from ScenePoint). Header probe (vec3.h without operator=, restored after
+  each compile): Sky::Update 66 bytes, Cast 466 (2054 bytes) exactly, i.e. the pre-224 builds. Other functions of the two TUs under that
+  probe: TriCollector::Closest / Contact / ContactList 0x4193a0 / 0x419770 / 0x419be0 DIFF (their `P.c = *(ScenePoint*)pos`, `lo / hi =`,
+  `res = cp` copies); spelled member-wise (`P.c.x = pos[0]; ...`, `res.x = cp.x; ...`) they are exact under both operator= forms.
+- Class-level, not site-level: with every Vec3 assignment in unk_418760.cpp spelled member-wise (a private-operator= probe shows no other
+  use in the TU) Cast stays at 1626 with the user operator= declared, and `sph.c.x = sm.x; ...` is byte-identical to `sph.c = sm`.
+  Locally the original copies sph.c like the user operator= (fst / fstp floats; the implicit one copies through eax): 466 was the better
+  register basin of the class without a user operator=, not the original's local form. In Sky the `r = q + sc * d` copy is the same
+  dword copy under both; what moves is the Length sum order and the point/d, tx/ty slot ties. A void-returning operator=: no change.
+- The other side: ModelObject (model_triangle_cache.cpp) needs the user operator=. Probe without it: UpdateBoundsFromMesh 0x4a6dc0 and the
+  ctor 0x4a6ac0 are exact again once SceneBounds::operator= copies a / b / c member-wise, but SetBaked 0x4a75a0 stays 885 vs 887 even with
+  its four Vec3 copies member-wise: the original re-reads boundsA.c through a pointer after storing it (`boundsA.a = boundsA.c` through
+  references, i.e. an inline function call), which member-wise copies CSE away. CheckTriangles 0x4a7920 4 bytes (tie). SunFactor exact.
+- So one vector class with one operator= cannot hold all of them: Sky::Update / Cast want a class without a user operator=, SetBaked wants
+  one. Note that the iteration-223 argument for one class (the same out-of-line operators serve Vec3 and ScenePoint users) is weak: the
+  binary folds identical COMDATs (RaceMode::Lock = RaceSession's dtor 0x48e660, the shared empty-dtor `ret`), so separate, identical
+  Vec3::operator+ and ScenePoint::operator+ would also end at one address.
+- Header options (not done, headers out of scope this round): (a) Vec3 without operator= (implicit), SceneBounds::operator= member-wise,
+  TriCollector's copies member-wise (neutral now, verified), and a form for SetBaked still to find; also re-settle the vec3.h residue (an
+  inline member is ~4 in the symbol count: the four reactors) and drop SunFactor's field-wise fakematch (iteration 223: exact with the
+  implicit operator=). (b) Two classes again (ScenePoint with the user operator=, Vec3 without; identical out-of-line operators folded),
+  which is the pre-224 state but contradicts the iteration-224 rule against a second vector type.
+- Source: no code change kept (only dated attempt lines under both NONMATCHING notes). ~23 single-file compiles, 1 full run.
+
+## Iteration 226 (ModelObject and ShadowCaster duplicates) (2026-12-15)
+
+- ModelObject: include/unk_45e480.h no longer has a second class (iteration 208 left the old EffectBase stand-in in `#if 0`); what was left were the
+  `GlowObject : EffectBase` stand-in and the `EffectView::SetParent` casts in src/unk_45e480.cpp. GlowObject is gone: the four rear/brake/reverse glow
+  objects are `new ModelObject(body, (MeshMaterial*)ms, size)` (the glow-copy overload 0x4a6ac0; `MeshMaterial` is the Sprite of the model's material list,
+  the cast is the one model_triangle_cache.cpp already documents; CarBody is a ModelObject so `body` binds directly), `glow[k] = go` needs no cast, the mesh is
+  `go->meshes.At(0)` and the attach is `go->AttachTo(body)` (SceneNode 0x4b2b30). indicatorRpm/Speed, trunkCrash, hoodCrash, wipers attach with `AttachTo(body)` too.
+  EffectView stays for the EffectBase-derived Wheel / SkidMarks / emitters (their base is the EffectBase stand-in, not SceneNode: a separate change, CarLight note NOTES 215).
+- ShadowCaster: the partial `ShadowCaster` of include/unk_46fdf0.h (type 0x04, flags 0x0c, position 0x14, world 0x60, centre 0xb8, radius 0xc4, mesh list 0x124, face table
+  0x128) was never a light caster: it is a ModelObject (SceneNode + MeshList + MeshTriangleCache; centre/radius are boundsA.c / boundsA.d, `casters[4]` are the Car's
+  shadow-tyre / body objects, ParallelShadow::SetCaster takes `RenderCaster*` views of them). include/unk_46fdf0.h is only included by src/unk_46fdf0.cpp (not by
+  unk_481390.h), so the other reactors never saw it. Replaced by ModelObject; ShadowMesh -> MeshChunk (material->kind1c = ShadowMeshInfo::type, count, triangleCount,
+  lightState 0x24 = unk24), ShadowMeshNode -> MeshNode (chunks), ShadowMeshList -> MeshList, ShadowFaceTable / ShadowFace -> MeshTriangleCache::records / TriangleRecord
+  (declared in model_triangle_cache.h now; `records` is `std::vector<TriangleRecord*>`, was `float*`), the input vertex ShadowVertex -> SceneVertex (ShadowVertex stays as the
+  projected output vertex), ShadowDevice::DrawMesh takes a MeshChunk*. Old classes in `#if 0`. ShadowMeshNodeRaw (RasteriseObject's raw view) stays.
+- The real light caster `ShadowCaster : ShadowObject : SceneNode` (include/unk_4ba440.h) is now the Car's: the local `ShadowObject : PolyObject` and `ShadowView` stand-ins of
+  src/unk_45e480.cpp are `#if 0`; the constructor's stores go through SceneNode::id (the car-bit mask, was ShadowView::bits at 0x08), position, local, boundsA.d, name and
+  ShadowObject::q128 / f158..f174; `Car::shadow` is `ShadowCaster*` (unk_45e480.h includes unk_4ba440.h; old line in `#if 0`). The name store keeps the ObjectName view of
+  the SceneName (string stand-in) and the matrix stores a RawMatrix reference of `local` (RawMatrix = SceneTransform, a separate duplicate, not touched).
+- ProjectMeshes (0x471ab0, NONMATCHING): 1787 bytes / 1095 differing -> 1792 / 1059 after the type change; the first spelling (`table->records[i][j]`, one `f`) was 1807 / 1141. The
+  `cp` / `faces` order is the lever (see the dated line above the function). Prepare 404, RasteriseObject 38 unchanged.
+- Reactors (winmain FUN_004a2440, LoadConfig, SaveGame::LoadSlot, SnowFall, Car::SunFactor, ModelObject::CheckTriangles) measured after each header step: all identical to the
+  starting state (FUN_004a2270 1 diff byte, SnowFall::InitParticles 15, the rest exact). Affected TUs (58 files include a changed header): per-function output identical except ProjectMeshes.
+- Left: EffectBase vs SceneNode for Wheel / SkidMarks / emitters (EffectView::SetParent); MeshView::Link; ReflectionObject (ParallelShadow::Create takes the RenderDevice);
+  src/mesh_triangle_cache.cpp's TU-local TriangleRecord / MeshTriangleCache duplicate; RawMatrix vs SceneTransform; the MaterialSprite* -> MeshMaterial* cast at the glow
+  construction sites (MeshMaterial and Sprite are one class: unify when the SYMBOL name of 0x4a6ac0 can change).
+- Result: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 105 findings, 0 definite; relocset 6 (was 7: the ProjectMeshes improvement); ehcheck 5 definite functions; phantoms 852 -> 848 definite (no new row). Every `//` line of the main repo's versions present verbatim. ~45 single-file compiles, 2 full runs.
+
+## Iteration 226 (phantoms: unk_40c790, unk_403c90, unk_44ea60) (2026-12-15)
+
+- Rung 0c on the three TUs (std::string stand-in rows skipped: StPath / StPathLate / StErrStr / StPathFull, ReplayPath, H6Str, C_Str, SMD_Str). Per-function results identical before/after (match.py 42/42 with the same 5 NONMATCHING and the same byte counts, incl. Stage::Stage 8646 / 4904; 7/7 with Load 1117 / 27; 12/12), ehcheck unchanged (0 definite); no exact function flipped.
+- Done: src/unk_40c790.cpp `ModelObj::Refresh` (0x4a6d30) is `((ModelObject*)o)->RebuildTriangleCache()` (include/model_object.h; view in `#if 0`); `StSignVec::Ins` / `StObjVec::Ins` (0x4bc680) retired: the typed views are `typedef std::vector<StSign*> StSignVec` / `<StSceneObj*> StObjVec` and the five pushes are `push_back` (the real vector insert instance, same bytes; old structs in `#if 0`). src/unk_403c90.cpp `GhostTrack` (+ `Reset`) retired: it was `CarSnapshot` (include/unk_46bb90.h, `Clear()` 0x46bbc0; fields `size[3]` / `buffer[3]`), `CarBody::track` is a `CarSnapshot`, `ReplayFile::ReadArray` takes `BYTE*&`.
+- Left, with the header change each needs:
+  - src/unk_403c90.cpp ReplayFile (ctor/dtor/Read/Close 0x4a4e00 / 0x4a4d90 / 0x4a5e00 / 0x4a5d00 are `File`, rallytrophy.h): include/loading_replay.h `NetRace::FUN_0048f600(class ReplayFile*)` must take `File*` (and `FUN_00485f60(class ReplayCar*)` the `Player*`); ReadInt / ReadArray become free forceinline helpers (inline-budget sites, test per function).
+  - ReplayCar (Player: ctor 0x4909b0 / 0x490b90, SetName 0x490fb0, CreateCar 0x491130) and CarBody::RestoreSnapshot (real Car, include/unk_45e480.h): this TU cannot include unk_481390.h because include/loading_replay.h declares its own NetRace / TextRenderer; loading_replay.h must include unk_481390.h (real NetRace / TextRenderer) instead. Then CarBody is Car (log = `recorder` RecPool, track = `snapshot[2]`), ReplayCar is Player (`body` = `car`).
+  - GhostLog::Read (0x401b00 = RecList::ReadFrom(RecFile*)): needs RecFile to be File (include/unk_4018f0.h: RecFile is a second File view) so the replay file can be passed without a cast.
+  - src/unk_40c790.cpp: `StSample::~StSample` / `StCell::~StCell` (include/stage.h; 0x40c700 = SampleHolder dtor, 0x40c5e0 = StageLoader dtor, include/unk_40c280.h): the folded dtors of two unrelated classes; the Stage members must be typed `SampleHolder` / the element type of `new StCell[]` named by the dtor owner. The Stage members signs / partObjs are `StVecD<..>` in stage.h (typed `std::vector<StSign*>` / `<StSceneObj*>` there, the VECT casts go). `StPathFull::NullStr` (0x414480 free function, string stand-in row).
+  - src/unk_44ea60.cpp `A_Point` copy ctor (0x424300 = Pair::Assign, include/unk_420490.h; floats here, dwords there) and `A_Rect` ctor (0x4390a0): a real HudPoint-copy and A_Rect class in a header (same as iterations 222 / 225). include/unk_44ea60.h: `HitPoint::HitPoint` (Pair::Assign), `SlotMenu::Release` (RaceOptionsMenu::Release 0x43ff80), `SlotMenu::HitTest` (MenuScreen::HitTest 0x438f90: SlotMenu must derive MenuScreen).
+- Merge review (iteration 226): all three accepted. Key finding (Opus section): the Sky::Update/SweepQuery::Cast drift
+  is caused by Vec3's user-written operator= (class-level: its mere declaration moves their register ties; without it
+  they are back at exactly 66 / 466), while ModelObject's SetBaked/ctor/UpdateBoundsFromMesh need it. And iteration
+  223's one-class evidence is weak: this binary folds identical functions (shared out-of-line operator addresses do not
+  prove one class). Hypothesis to test next: two classes in the original — an engine point class with the hand-written
+  operator= (scene/model code, 0x4a.. - 0x4bc..) and a game Vec3 without it; check which TUs need which form, and
+  whether the split follows the engine/game boundary, before changing anything. ShadowCaster: the unk_46fdf0.h
+  "ShadowCaster" was a ModelObject; the real ShadowCaster is the Car's; ProjectMeshes 1095 -> 1059; relocset 7 -> 6.
+
+## Iteration 227 (one or two vector classes) (2026-12-15)
+
+- Question (iteration-226 merge review): an engine point class with the user operator= and a game Vec3 without it? Answer: one class;
+  nothing landed. Tables and probes: analysis/leads/vec3_two_classes_227.md.
+- Switch pass: vec3.h with the user operator= replaced by a same-shape unused member (count-neutral; same results as plain removal on
+  the key TUs), every TU that includes vec3.h (146) compiled once, per-function objcmp against the iteration-226 objects. 123 TUs
+  identical. 33 exact functions in 16 TUs need the user operator= (15 game-range 0x40a7f0 .. 0x49d720: TriCollector, CarBody, BoundsNode,
+  PropStage, ColModel, CarLight, CityLight, AIDriver; 18 engine-range: ModelObject, ModelFile, SceneNode, SceneSphere, MeshModel), plus
+  CheckTriangles' 4-byte tie. No exact function needs its absence. NONMATCHING: 11 worse without it, 5 better (Stage::Stage,
+  SweepQuery::Cast 1626 -> 466, ViewManager::FUN_00456b10 2074 -> 1252, Wheel::UpdateForces, Sky::Update 786 -> 66).
+- No boundary: the five sit among game-range functions that need the operator=, Cast shares its TU and its sphere-record copy with
+  TriCollector (needs it). At Cast's one vector copy (`sph.c = sm`, 0x418ca2 .. 0x418cde) the original keeps x on the x87 stack and
+  copies y / z through eax / edx: the user-operator= form (VC6 probe); the 466 build copies x through eax, so that basin is locally wrong.
+  A file-local second class (no operator=) for Sky::Update's locals gives 66, for Cast's locals + SphY::c gives 466 (rest exact), i.e. a
+  two-class layout would be a type chosen for a register basin, contradicted by Cast's copy. EH: 110 callers of the out-of-line vector
+  operators, every vector funclet jumps to the folded empty-dtor `ret`; no second destructor; no strings / RTTI.
+- Recommendation: keep Vec3 with the user operator=; Sky::Update 786 / Cast 1626 are the honest baselines, work them structurally.
+- 146 scripted TU compiles (the switch pass, in place of the full run) + 13 single-file compiles; no full match run; no source change.
+
+## Iteration 227 (Pair, A_Rect, File, MenuScreen) (2026-12-15)
+
+- Pair / A_Rect: new include/hud_pair.h. `Pair` (floats x / y, 0x424300 = Pair::Assign in src/unk_420490.cpp, now `*this = *o`; copy ctors and the HudPoint
+  conversion are linker aliases of it) and `A_Rect` (0x4390a0, src/unk_439080.cpp, `A_Rect(Pair, HudPoint)`, layout of UIRect). Replaced: HudPointOut / HudRectNew
+  (hud_prims.h), C_ / TSG_ / FA1_ / SMD_ / LL_ / NR_ / A_ points and rects in 9 TUs, the per-header HitPoint (six headers + src/unk_437ea0.cpp: `HitTest(Pair, ...)`).
+  Old classes and alias pragmas are in `#if 0`. Not touched (other agent): src/unk_450ee0.cpp's own C_Point / C_Rect. UIRect's inline ctor (unk_450ee0.h) remains a phantom row.
+- File: ReplayFile and RecFile are `File` (rallytrophy.h); ReadInt / ReadArray are free __forceinline helpers in src/unk_403c90.cpp (Load stays 1117 / 27);
+  NetRace::FUN_0048f600(File*), RecList::WriteTo / ReadFrom(File*); GhostLog is `RecList` (CarBody::log); the `(RecFile*)f` cast is gone.
+- MenuScreen: SlotMenu::HitTest removed (MenuScreen::HitTest). The same removal on ServiceMenu / ReplayMenu / PlayerNameMenu / Screen1378 flips FUN_004a2440
+  (any one of them with SlotMenu's: declaration-count effect, winmain.cpp includes the headers), so those four stay, with dated notes. SlotMenu::Release is not RaceOptionsMenu's:
+  separate ctor / vtable, 0x43ff80 is the folded copy shared by all screens; the row stays.
+- Result: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 105 / 0 definite; relocset 6; ehcheck 5 definite functions; phantoms 844 -> 814. Every `//` line present. ~12 single-file compiles, 4 full/sets runs.
+## Iteration 227 (phantoms: unk_4af230, unk_450ee0, unk_416f30) (2026-12-15)
+
+- Rung 0c on the three TUs (std::string stand-in rows skipped: BmfDirString / BStr / BatchStr / PStr / InsStr, C_String; protected std::vector helper rows skipped: C_RectVector, BlkVec::SizeCall). Per-function results identical before/after (match.py 9/9; 26/26 with ModelFile::ReadBatch 969 / 455 as before; 6/6 with Stage::FUN_00417540 2334 / 1802 as before); ehcheck unchanged (0 definite in all three); no exact function flipped.
+- Done: src/unk_450ee0.cpp `C_Point` / `C_Rect` retired for the shared HudPointOut / HudRectNew of include/hud_prims.h (same 0x424300 / 0x4390a0 pins; old structs in `#if 0`). src/unk_4af230.cpp `NegSrc` (unused, 0x4203b0 is the real Vec3::operator-() in unk_481390.h) retired. src/unk_416f30.cpp `StageCheckpointLookup::Nearest` is `((Stage*)this)->NearestCheckpoint(&mid, 0)` (unk_481390.h) and `MeshContainer::At` is `((MeshList*)...)->At(0)` (include/mesh_list.h); old structs in `#if 0`.
+- Left, with the change each needs:
+  - hud_prims.h HudPointOut::HudPointOut (Pair::Assign) / HudRectNew (A_Rect 0x4390a0): a real HudPoint-copy class and A_Rect in a header (as iterations 222 / 225 / 226); the rest of the rows are in include/unk_450ee0.h (UIRect::UIRect/~UIRect, MenuGame::Draw*, HitPoint, SoundMenu::Release/Slot3), not touched here.
+  - unk_416f30.cpp: AnimalObj ctor / Init (MeshSet 0x401c10 / MeshSetLoader::Load 0x401cf0 take `MSModelFile*`, a second ModelFile view in unk_401cf0.h: that must be ModelFile; PropStage::animal in unk_416f30.h must become MeshSetLoader*, and `a->model + 0x124` is the owner's MeshList); ModelBlob ctor / dtor (real ModelFile, unk_4af950.h: PropStage::texCache / list98 must be typed BmfTextures / List<Sprite*>); AnimDir::Scale (Vec3::operator*(float) 0x40b0c0: needs AVec / AnimVec replaced by Vec3, which is the Vec3 operator= question of iteration 226); PropStage itself is a view of Stage (this-casts remain: the header must make Load / Reset / NearSphere Stage members).
+  - unk_4af230.cpp: ModelReadMatrix (suspect: 0x490ad0 is the folded empty ctor shared by many classes, not a class call), PStr / BStr etc. std::string stand-ins.
+- Merge review (iteration 227): w1 (one vector class) and w2 (Pair/A_Rect/File/MenuScreen) accepted. Vec3 stays one class
+  with the user-written operator= (analysis/leads/vec3_two_classes_227.md): 33 exact functions across game and engine need it,
+  none needs it absent, SweepQuery::Cast's own copy is in operator= form; Sky::Update 786 / SweepQuery::Cast 1626 are the
+  honest baselines. w3: unk_450ee0.cpp and unk_4af230.cpp accepted (unk_450ee0's rects repointed at merge from the retired
+  HudPointOut/HudRectNew to Pair/A_Rect, 9/9 exact); unk_416f30.cpp REJECTED — `(MeshList*)(a->model + 0x124)` is a raw
+  offset and `((Stage*)this)` from the PropStage view is a cast that dodges the type question; the honest fix is the header
+  change w3 listed (PropStage's methods as Stage members, model typed). The three kept MenuScreen::HitTest phantom
+  declarations (unk_43a390.h, unk_44b930.h, unk_43d770.h, + Screen1378's) are now tagged fakematch: they hold FUN_004a2440;
+  replacing them with a real-declaration residue is an open lead. Also open: the `(UIRect*)new A_Rect(...)` casts (UIRect vs
+  A_Rect are likely one class).
+
+## Iteration 228 (near misses) (2026-12-15)
+
+- Rung 1 on the three nearest misses; none went exact, no source change besides one dated attempt line under each `// NONMATCHING:` note. ~42 single-file compiles, 1 full run.
+- Stage::NearestCheckpoint 0x414dc0 (478/8): type finding only. The cell's checkpoint list is `TimedLists::d` (include/unk_40b560.h): the Find call is Stage::Cell 0x411080
+  (StCell*), the original's `add ecx,0xc` is `&cell->lists`, d is at lists+0x30 (TimedLists::PushD 0x40c0d0 fills it with ints). Written on the real types (stage.h first,
+  `&Cell(&position->x)->lists`, checkpointCount) it is the same 8 bytes: the guard count (edi in the original, `this` reused) still lands in eax. CpSection/CpCell can become
+  StCell/TimedLists when someone retires the CpStage view (needs a Checkpoint-typed arra08 in stage.h and a home for the clamp; a plain clamp costs 273).
+- StageGrid::Build 0x40fcc0 (1716/12): a separate register-only loop-2 counter (the original has no home store for it) fixes both fild slots and the push-ecx order; what is
+  left then is a register tie in loops 3/4 (`mov esi,[records2c]; mov eax,[iv]; add eax,esi` in loop 4 vs the folded add) that flips with which variable loops 3/4 use
+  (q + i: both loops swapped; q + k: loop 4 only, 1714). Element types (Checkpoint for 0xa08, an NpfRec-shaped record for 0x24c8) and operand order do not move it.
+  StageGrid itself is a Stage view (count48/records48 = checkpointCount/arra08, records2c/count2c = the .npf records).
+- ReplayFiles::Load 0x403ca0 (1117/27): the 2026-12-04 probe (one global load/store plus `float d` = everything else exact) only works at the loop top or between `race` and
+  `cars` (after Read(this) 58 insns, after the loop 34, at the File open 62-65): a liveness tie at the loop entry, not a temp count. Inline accessors for race/cars,
+  record-read helpers, a named record struct, and class-level ReplayCar edits (declared dtor, Player(int) ctor, class operator new) all leave 27 / 38.
+
+## Iteration 228 (PropStage, ModelFile views) (2026-12-15)
+
+- PropStage retired (include/unk_416f30.h, class in `#if 0`): `Stage::Load` 0x416f30, `Stage::Reset` 0x417430, `Stage::NearSphere` 0x417e60 are Stage members (declared in stage.h's full Stage; NOT in the partial Stage of unk_481390.h: the three
+  declarations there flip LoadConfig 0x411600 (6 bytes, probe: exact again at +6 typedefs; no other TU calls them), tagged in stage.h). src/unk_416f30.cpp includes stage.h first. The Load/Reset/NearSphere bodies use real members:
+  `NearestCheckpoint(&mid, 0)` (no `((Stage*)this)` / StageCheckpointLookup), `recs13a8` = `std::vector<StageProp>` (the props; Stage::~Stage stays exact with it: the StRecord24 stand-in was not needed), `ptrs13b8` = new `StPtrVec<void>` (std::vector<void*> base with the same
+  out-of-line ~vector 0x401bb0 as StPtrVecOut; ~Stage exact), `vec1378` = ScenePoint (was StVec3), `owned13a4` = `MeshSet*` (was SOwnedSet: its destructor 0x401c30 is MeshSet's). The animal's mesh list is reached by name: `a->owner->meshes.At(0)` (MeshSet::owner is a
+  `ModelObject*` now, was `struct Owner { virtual ~Owner(); }*`), `a->owner->id = 0x7f` (SceneNode::id at +8), `mesh->chunks[i]->material->flags98 |= 4` (MeshMaterial gets `flags98` at 0x98 from its pad); the raw `a->model + 0x124` offset, the `(MeshContainer*)` cast, the
+  volatile double-deref loop and AnimalObj / ModelBlob / PropVirt / PropObjVec / MeshContainer / StageCheckpointLookup / LoadCheckpoint stand-ins are gone (`#if 0`). Not renamed: owned13a4 (src/unk_40c790.cpp uses it and is another agent's file).
+- MeshSetLoader was a phantom: 0x401cf0 is `MeshSet::Load(ModelFile*)` (the object is the plain MeshSet of ctor 0x401c10; a derived class would have its own ctor, and `new MeshSetLoader` loses the ctor's `mov edi,eax` result use: 5 hunk bytes). `MSModelFile` (second ModelFile view in unk_401cf0.h) is `ModelFile`
+  (`class ModelFile;` forward in unk_401cf0.h, src/unk_401c10.cpp includes unk_4af950.h). unk_4018f0.h's `MeshVec` (3 floats) clashed with unk_4b83a0.h's MeshVec (vector<EntryMesh*>): renamed MeshPoint. `AnimalPart::SetColour` (unk_417540.h) was MeshSet::Interp 0x4021b0: `AnimStageView::animal` is a MeshSet*.
+  MeshSet::Load stays NONMATCHING 1211 / 816 as before. Left in it: `(MSPart*)file->parts[k]` (ModelFile::parts is vector<EntryMesh*>, the real element is ModelObject; Attach 0x4b2530 reaches parts through `(MeshVec*)&parts`, see iteration 199) and the MSPart / MSMeshes / MSSubList / MSSub views: lead, retype parts as ModelObject* and
+  rewrite Load on ModelObject / MeshNode / MeshChunk (MSPart = ModelObject: ctor 0x4a6910, name 0x118, meshes 0x124).
+- ModelBlob is `ModelFile`; texCache is one class: `TextureCacheState` (new include/texture_cache.h, moved from unk_4aed60.h; `StTexCache` typedef in unk_40c9b0.h, ModelFile takes `TextureCacheState*`, BmfTextures class retired in unk_4af960.h; the word at 0x14 is a union `deferred` / `unk14` because
+  src/unk_40c790.cpp sets `texCache.unk14`). BLOCKED, not done: `Stage::list98` as `List<Sprite*>`. Typing it (List<T> with head / tail / freeList / count / freeCount aliases and RemoveNodeDelete 0x4144e0, probe, reverted) gives ~Stage 1974 bytes vs 1975, 232 differing: the member's inlined
+  ~List (RemoveAll) is not the StList loop of src/unk_40c790.cpp:991 (another agent's file). So Load passes `(List<Sprite*>*)&list98` to the ModelFile constructor: a documented StList stand-in cast, the one remaining cast of that kind (tagged in the source); retire it with the ~Stage loop. CarTextureCache (unk_45e480.h) is still a third view of
+  TextureCacheState, and unk_45e480.h's `class ModelFile` / ModelFilePart / StModelFile (unk_40c9b0.h) are further views of ModelFile / ModelObject: not touched (their TUs build the Car and Stage constructors).
+- fakematch: `PropPoint() {}` is `__forceinline` in unk_416f30.h (dated comment): with the full Stage in the TU VC6 otherwise calls PropPoint::PropPoint() out of line for StageProp::b in Load (1287 bytes / 674 differing); no natural spelling found. `Reserve(ptrs13b8, 256)` keeps the old forceinline helper (member `.reserve(256)` directly is 23 bytes bigger).
+- Reactors: LoadConfig flipped once (the three declarations in the partial Stage; removed, see above); winmain FUN_004a2440, LoadSlot, SnowFall, SunFactor, CheckTriangles unchanged. No residue declarations added.
+- Result: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 105 / 0 definite; relocset 6; ehcheck 5 definite functions (EH per file unchanged); phantoms 811 -> 799 (the removed rows: PropStage's three methods, AnimalPart::SetColour, MeshSetLoader::Load, StTexCache / BmfTextures methods now real TextureCacheState; no new finding). Stage::FUN_00417540 2334 / 1802, ModelFile::ReadBatch 969 / 455, Stage::Stage 8646 / 4904 as before.
+
+## Iteration 228 (phantoms: unk_45ad10, unk_4856e0, unk_4b8b10) (2026-12-15)
+
+- Rung 0c on the three TUs (std::string rows skipped: LapString::Split / AppendFill, LapText::Tidy / Grow / Eos / Append, DefStr::Tidy / AssignCall / Grow / Eos; protected std::vector helper rows skipped: ChunkVec::Insert / Ucopy / Ufill / Destroy / SizeCall). Per-function results identical before/after (match.py 12/12 with UpdateWheelContact 1138 / 235 and PlaceAt 3614 / 749 as before; 123/123 with PointsScreen NONMATCHING as before; 14/14 untouched); ehcheck unchanged (0 definite in all three).
+- Done: src/unk_45ad10.cpp `W5_Body` retired (old text in `#if 0`): PhysicsStep works on the real `CarBody* b = this->body` (position / local.m / vel / force / torque / centre / src14c; Integrate 0x41c010, FUN_0041c540, UpdateDerived 0x41c390, Damp 0x41c220, FUN_0041ca70 / FUN_0041ef60), exact first try; W5_Dot takes a `const float*` row. Remaining puns in PhysicsStep, all from header types: `((int*)&b->src14c)[i]` (Car::blk1498.saved is int[4], Quat is float: saved must be float or a Quat) and `*(RawMatrix*)b->local.m` (RawMatrix vs SceneTransform: one matrix class). `W7_Wheel::Reset` (unused declaration; PlaceAt resets the real Car::wheel[i]) retired. src/unk_4856e0.cpp `CaretDrawer` / `NameMenuGame` retired: `DAT_0056b0c8->GetSlotMenu()->DrawCaret(.., rowColor)` (SlotMenu::DrawCaret 0x450a70, include/unk_44ea60.h now included), 123/123 same.
+- Reverted (would change bytes): `W7_Body::ClearForces` -> `this->body->Reset()` (CarBody::Reset 0x41be00): PlaceAt 3614 -> 3589 bytes / 749 -> 2488 differing, so the call must keep the local `body` (W7_Body view) loaded earlier; `W4_Vec3::operator-` -> real `Vec3::operator-`: Car::Update 795 -> 800 bytes, the Vec3 result adds an EH frame (the original's temporary is ctor-free); `RfDir::Scale` -> `Vec3::operator*(float)` in MeshModel::Refresh: 479 -> 557 bytes, same EH frame (original has none).
+- Left, with the change each needs:
+  - unk_45ad10.cpp W6_Query::Trace / Surface (SweepQuery::Cast 0x418b90, TriCollector::ContactList 0x419be0): Car::vec1464 / vec1430 are `CarTrace` (unk_45e480.h, a third view of the TriCollector layout); CarTrace must be TriCollector (or derive from it, with Cast as a member: SweepQuery is a second view of the same layout) so the five calls need no `(W6_Query*)` cast. W7_Stage::Collect (0x4114c0 is RaceScene::CollectNearPoint, unk_411170.h; Car::stageRef.stage is `Stage*`): Stage needs the member (or Stage / RaceScene one class). CarBody::FUN_0041ca70 / FUN_0041ef60 in unk_41b9e0.h are themselves declarations of ColBody::Collide / RespBody::Respond (comments say so): the owning class names ColBody / RespBody must become CarBody members.
+  - unk_4856e0.cpp MouseView::GetPosition / SetPosition and MouseHud (0x4243c0 free function GetMousePosition, 0x4b6d00): T_56b0c0 (rallytrophy.h) needs `HudPoint* GetPosition()` / `void SetPosition(Vec2*)` (MouseInput in unk_481390.h is a third view); then every `(MouseInput*)DAT_0056b0c0` / `(MouseView*)` / `(MouseHud*)` cast goes.
+  - unk_4b8b10.cpp: nothing changeable here (RfDir::Scale needs a ctor-free Vec3 result; vector / string rows skipped above).
+- Merge review (iteration 228): all three accepted (diffs scanned for raw offsets and view-to-real `this` casts: none).
+  PropStage retired honestly (Load/Reset/NearSphere are Stage members in stage.h, MeshSet::owner is ModelObject*), MSModelFile and
+  ModelBlob are ModelFile, one TextureCacheState (include/texture_cache.h), PhysicsStep on the real CarBody; phantoms 811 -> 791.
+  Steering kept, tagged: `(List<Sprite*>*)&list98` in Stage::Load (retire with Stage::list98 typed and ~Stage's loop in
+  unk_40c790.cpp — next round), `__forceinline PropPoint() {}`. Near misses unchanged (NearestCheckpoint 8, StageGrid::Build 12,
+  ReplayFiles::Load 27); their real-type leads (TimedLists::d for checkpoints, StageGrid as a Stage view) are recorded. New lead
+  from w3: the real Vec3 operator- / operator*(float) at call sites where the original has NO EH frame give an extra EH frame —
+  check whether the original's Vec3 dtor is trivial (no user-declared dtor) while the out-of-line operators stay; that would be
+  a class-level change measured like iteration 227's operator= switch.
+
+## Iteration 229 (Vec3 destructor) (2026-12-15)
+
+- Question (iteration-228 merge review): is the original's `~Vec3() {}` real, given that the real operators in Car::Update (W4_Vec3) and
+  MeshModel::Refresh (RfDir) gave an extra EH frame? Answer: yes, the destructor is real; nothing landed. Tables and probes:
+  analysis/leads/vec3_dtor_229.md.
+- Switch pass: vec3.h with `~Vec3() {}` replaced by a same-shape unused member, all 148 TUs that include vec3.h compiled once, per-function
+  objcmp against the iteration-228 objects. 88 TUs identical; 146 exact functions in 60 TUs need the destructor (130 structural: EH frames,
+  unwind states, return-value flag, atexit thunks; 16 same-length: state numbers, one `+=` operand order, the LoadConfig / SceneNode count
+  reactors); 32 NONMATCHING get worse, none better (Sky::Update 786 -> 1044, SweepQuery::Cast 1626 -> 1839). No exact function needs it absent.
+- Original-side evidence: the out-of-line operators (0x419f00, 0x414330, 0x40b0c0, 0x4203b0, 0x420430, 0x4203e0, 0x4b5850) carry the
+  return-value flag (`push ecx; mov [esp], 0`), which VC6 emits only for a class with a destructor (10 / 7 bytes shorter without it); all 349
+  Vec3-destructor unwind states of the 96 exact EH functions exist in the original (343 `lea ecx; jmp 0x402c90`, 6 `eh vector destructor
+  iterator` with element size 12 and destructor 0x402c90); the static Vec3-typed globals are atexit-registered.
+- The contradiction is the form, not the class: a temporary consumed in its own full expression with no call in range gets no state (Car::Update with
+  `ctrl2 = body->vel - ctrl2;` in its body is exact with today's header); a temporary inside a `__forceinline` helper (W4_SubBits: 800 bytes) or a
+  named local live across a call (Refresh `Vec3 s`: 529) keeps a frame. Refresh written on Vec3 (`position = posA * iw; position += posB * w;` ...,
+  no RfDir / RfPod / volatile) is 479 = 479 bytes, 8 differing (first `+=` fadd operand order), no frame.
+- Recommendation: keep the destructor (and operator=). Retire the 3-float POD stand-ins per site with in-body temporaries: W4_Vec3::operator- now
+  (measured exact), RfDir with the order fix; the other 16 phantom rows naming a Vec3 operator (UV3, AnimDir, V3Diff x2, V3D, P3, PVm, H_Vec,
+  SubThis, MulThis, V3Sub, S414Vec3, TrkVec, FrVec, PV, PS) each need a probe; unk_49fee0's SubPod note (EH map exact only with a plain result) is
+  the site to check for a call inside the temporary's range.
+- 148 scripted TU compiles + 15 single-TU probes; no full match run; no source change; src/ and include/ identical to the main repo.
+
+## Iteration 229 (Stage views) (2026-12-15)
+
+- ~45 single-file compiles, 1 full run. Result: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 105 / 0 definite; relocset 6; ehcheck 5 definite functions; phantoms 791 -> 788 (rows gone: StSample::~StSample, StCell::StCell, StCell::~StCell; StPtrVecIns::Ins / StEntryVec::Ins moved to include/unk_40c280.h, same two rows; no new finding). Stage::Stage 8646 / 4904, FillCells 2349 / 1693, StageGrid::Build 1716 / 12, LoadEffect, SceneSetup::FUN_004137c0, FUN_00417540 unchanged. No reactor flipped (the full run covers FUN_004a2440, LoadConfig, LoadSlot, SnowFall, SunFactor, CheckTriangles); no residue declarations added.
+- Done: `StSample` is `SampleHolder` (include/unk_40c280.h; Stage::samples*, Stage::SoundForRoll, src/unk_416240.cpp; old struct in `#if 0`). `StCell` is `StageLoader` (include/unk_40c280.h): the cell's origin is its `StageHead` base (x, y, z; the empty ~StageHead is the EH state 0 as before), `lists` is the `TimedLists` member (was `StageVecs5 base`, same ctor/dtor 0x40b8d0 / 0x40b930), `entries` / `colModels` are the vectors at 0x60 / 0x80 (StEntryVec / StPtrVecIns moved with them: the out-of-line insert 0x4bc680). StageLoader::StageLoader / ~StageLoader still MATCH. `new StageLoader[cells]` in Stage::Stage and Stage::Cell / CollectHandles / FillCells use it; old struct in `#if 0` (stage.h, src/unk_40c790.cpp). Stage::Stage unchanged (8646 / 4904).
+- BLOCKED, `Stage::list98` as `List<Sprite*>` (the tagged `(List<Sprite*>*)&list98` cast in Stage::Load stays). Probes: (a) `List<Sprite*> list98` + loop on m_head + RemoveNodeDelete member: ~Stage 1974 bytes (the original's list dtor is NOT RemoveAll: it calls the out-of-line RemoveNode 0x414490 per head node, then frees the recycled nodes through a Node scalar deleting destructor call, `push 1; call 0x49ada0`, where List<T> frees them with inline `operator delete`); (b) an explicit `template<> List<Sprite*>::~List()` with the RemoveNode loop: 1977 bytes, `ebp` saved earlier (inlining changes), not exact; a Node() constructor added to List<T>::Node: no change; (c) `ObjectList<Sprite*> list98` (include/sound.h: out-of-line RemoveNode, Node() ctor) makes ~Stage EXACT (1975 bytes) with the `while (list98.m_head) list98.RemoveNodeDelete(...)` loop (RemoveNodeDelete declared on the class, 0x4144e0). But ModelFile (include/unk_4af950.h) takes `List<Sprite*>*`, and moving its materials to `ObjectList<Sprite*>*` breaks ModelFile::ReadMaterial 0x4b0180 (1478 bytes, 384 differing vs 1626; with `materials->AddTail(result)` 1418 / 474): the Node() constructor adds the new-expression's EH frame and the inline budget shifts, while the original's inline `new Node` has no ctor. So the original has one list with a ctor-free Node (ModelFile) and a dtor shaped like ObjectList's (Stage): neither List<T> nor ObjectList<T>. Lead: a common list template with ctor-free Node and the RemoveNode-loop dtor (CarList in unk_45e480.h and S414List 0x4144e0 are more views of it); then list98 / listac / listc0 become that type, StModelFile the real ModelFile and the three casts go. Not attempted here: unk_4af230.cpp, sound.h and rallytrophy.h's List are shared with matched TUs.
+- Left as views, with the change each needs: `signs` / `partObjs` as real `std::vector<StSign*>` / `<StSceneObj*>`: probe (partObjs only) ~Stage 1956 bytes vs 1975, the original's vector dtor calls `_Destroy` out of line (0x403130, StVecD::Destroy); the VECT casts stay until the vector's `_Destroy` can be out of line on a real vector (a class-level change: the pointer `_Destroy` overload is inline in our STL). `StModelFile` (see list98). `StModelCache` = ModelCacheState (include/unk_4ade80.h) / CarModelCache (unk_45e480.h) / unk_4ade40.h's CarModelCache: three views of 0x4ade40 / 0x4ade80, ModelCacheState has no constructor declaration and Preload takes a by-value vector<ModelObject*>; needs unk_4ade40.cpp. `StColModel` is `ColHolder` (include/unk_419f00.h, ctor 0x41b7f0): the 0x41b9e0 `Update` is `BodyAttachRef::Update` (src/unk_41b7f0.cpp), `ColHolder::p` is the `tree` (`p->BuildTree(0x10)` = StColTree::Build 0x41b730); needs `ColHolder::Update` and BodyAttachRef retired in CarBody's header (not mine this round); `SBodyAttach` (vector<SBodyAttach*> colModels at 0x154) is ColHolder for the same reason.
+- Step 3 (StageGrid into Stage members) not attempted (budget): StageGrid::Build / FillCells touch Stage's raw tail (checkpointCount at 0xa04, arra08 at 0xa08, the .npf records at 0x24c8) and CellLists / GridCell views; the cell type is now StageLoader, so the first part (`cells` as `StageLoader*`, `BYTE* cells` + `* 0xb0` arithmetic) is a plain retype once StageGrid becomes a Stage member set.
+
+## Iteration 229 (phantoms: unk_4563e0, unk_427600, unk_4581f0) (2026-12-15)
+
+- Rung 0c on the three TUs. Per-function results identical before/after (match.py: 21/21 with FUN_00456b10 NONMATCHING as before; 11/11; 4/4 with CollectNearbyGeometry NONMATCHING as before); ehcheck unchanged (0 definite in all three).
+- Done: src/unk_4563e0.cpp `G1_Car` / `G1_Body` retired (old text in `#if 0`): SetTarget / PlaceCamera / SelectView / UpdateFollowCamera / UpdateZone use `target->SetCockpitView(..)` (Car::SetCockpitView 0x4691e0) and `CarBody* body = target->body` (position is SceneNode::position); exact first try. src/unk_427600.cpp `H2c_UIRect` now derives from the real UIRect (include/unk_450ee0.h), so GetTopLeft / GetBottomRight 0x4243d0 / 0x4243f0 are the real members (view fields and the two getter declarations in `#if 0`). src/unk_4581f0.cpp ApplyCarCollisions: `CarBody* body = this->body; body->FUN_0041fc60(this, v->stage); body->Integrate();` (M2_Body's two declarations in `#if 0`).
+- Skipped (as instructed): H2c_String::Tidy / Assign (std::string stand-in), H2c_Vector::insert (protected vector helper).
+- Left, with the change each needs (headers not edited):
+  - unk_427600.h GameScreen11A4::Slot3 (0x4414c0, empty shared function): remove the declaration and the vtable slot must come from a shared empty-slot definition (TrackSelectMenu::Slot3 is the only definition), a header decision for MenuScreen's vtable.
+  - unk_427600.cpp H2c_UIRect::SetTopLeft / SetBottomRight (0x4295c0 / 0x4295d0, defined as H3a_Rect in src/unk_4295c0.cpp): UIRect (unk_450ee0.h) needs `SetTopLeft(Corner)` / `SetBottomRight(Corner)` taking a by-value corner with copy ctor and empty dtor (H2c_Corner); then H2c_UIRect goes. H2c_Items::Get (0x4242f0, PtrArray::At, a std::vector operator[] view; items is std::vector<UIRect*>): left with the vector helpers, it needs vector<UIRect*>::operator[] out of line.
+  - unk_4563e0.cpp G1_Stage::FindZone (0x414870 is ZoneStage::FindZone, unk_414750.h; ViewManager::stage is Stage*, zone / prevZone are void*): Stage needs `FindZone(const float*)` returning ZoneInfo* and ViewManager::zone / prevZone typed ZoneInfo* (G1_Zone's +0x130 value is a field of it). G2_Grid::CollectNear (RaceScene::CollectInSphere 0x411520) and the same for M2_Stage::Collect in unk_4581f0.cpp (RaceScene::CollectNearPoint 0x4114c0): Stage needs both members (Stage / RaceScene one class, or Stage derived). G2_Trace::Erase / Cast (PlayerVector::Erase 0x484380, SweepQuery::Cast 0x418b90): ViewManager::buffer is ViewTrace (a view of the TriCollector / CarTrace layout, +0x14 box, +0x2c sphere, +0x30 limit); it must be the TriCollector / SweepQuery class like Car::vec1464 (same lead as iteration 228's W6_Query). G2_Matrix::Concat (SceneTransform::Multiply 0x4b55e0): MirrorView's view matrix (unk20..unk90, the camera matrix at +0x20) must be a `SceneTransform` member; FUN_00456b10 reaches it through the G2_View `this` view (`#define V ((G2_View*)this)`), so it also needs the camera-step view retyped onto ViewManager.
+  - unk_4581f0.cpp M2_Body::FUN_0041d7d0 (CarBody::FUN_0041d7d0 exists): CollideWithCar and CollectNearbyGeometry read the box at body+0x234 as M2_Box (lo / hi), but CarBody has it as an opaque BodyAttach*; the header must give that member the box type (lo / hi at +4 / +0x10), then M2_Body and M2_Car's body go; likewise M2_Query -> CarTrace (min/max, sphere pointer, mode) and hits / applied / stage -> Car::stageRef members.
+- Merge review (iteration 229): all three accepted (diffs scanned for raw offsets / view-to-real casts: none). Vec3 keeps its
+  user-declared empty dtor (analysis/leads/vec3_dtor_229.md: the original's out-of-line operators carry the return-value flag, all
+  349 Vec3 dtor unwind states exist in the original). The EH-frame difference at stand-in sites is the temporary's placement: an
+  in-body full-expression temporary with no call while alive gets no state; a __forceinline helper or a named local does. Next:
+  retire the 3-float stand-ins (W4_Vec3::operator- is measured exact in-body; RfDir/RfPod need the `+=` fadd order; ~16 more
+  phantom rows to probe one by one; SubPod in unk_49fee0 first). StSample = SampleHolder, StCell = StageLoader landed;
+  Stage::list98 blocked (the original's list = constructor-free Node + ObjectList-shaped dtor: one shared template lead).
+
+## Iteration 230 (Vec3 stand-ins A) (2026-12-15)
+
+- Files: src/unk_45ad10.cpp, unk_49fee0.cpp, unk_4b8b10.cpp, unk_416f30.cpp, unk_41b9e0.cpp. ~25 single-file compiles, 1 full run. Old text of every retired stand-in is in `#if 0` under a dated line.
+- unk_45ad10: Car::Update writes `ctrl2 = body->vel - ctrl2;` in its body; W4_SubBits and W4_Vec3::operator- retired (exact, ehcheck identical). W4_Vec3 stays for its other uses (Zero / Set / SetBits / `-=` / EndFrame's `t`, W4_Shadow::pos).
+- unk_49fee0: SubThis/SubPod and MulThis/MulPod retired. FUN_004a0420: `Vec3 rs = (const Vec3&)obstacles[i].unk0 - car->body->position;` and `dir = (const Vec3&)unkd4 * (const SceneTransform&)rot;` (Vec3Slot / RotMatrix are the header stand-ins of Vec3 / SceneTransform, the casts bridge them until the headers retire them; the Vec3 operator* takes a SceneTransform). SubPod question answered: in the loop no call happens while `rs` is alive (only p's empty ctor before it, then plain float code), and even as a named loop-local Vec3 the function stays exact with an identical EH map; the 2026-11-04 note ("exact because Sub returns a plain struct") described an earlier state of ScanObstacles, which uses the Vec3 operators itself today and is unaffected. The `up` Vec3 + `rot.Set` (RawMatrix::FromAxisAngle 0x4b5760) stand-in RotMatrix stays: needs include/ (SceneTransform has no FromAxisAngle; RawMatrix does).
+- unk_4b8b10: RfDir/RfPod kept. In-body Vec3 form is 479 = 479 with 8 differing (the first `+=` emits `fld [eax]; fadd [ecx]`, original `fld [ecx]; fadd [eax]`). Not found: SceneVertex* local (477 / 345), `Vec3&` local (480), dirty store moved (8 / 54), iw inline, `* d->weight` (468 / 416), `position = position + t` (534). Dated line in the source lists them.
+- unk_416f30: AnimDir retired: FUN_00417540 `(Vec3&)a += (const Vec3&)DIR * k;` (Vec3 is the real class; AVec / AnimVec remain the member stand-ins). Unchanged NONMATCHING (2334 / 1802). Retiring AVec itself (Length sum order, operator*= as `k * x`) not attempted.
+- unk_41b9e0: PV / PVm were unused declarations; retired (no function changed).
+
+## Iteration 230 (Vec3 stand-ins B) (2026-12-15)
+
+- ~35 single-file compiles, 1 full run: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 105 / 0 definite; relocset 6; ehcheck 4 definite functions (was 5: ColModel 0x41a890 state 8 resolved); phantoms 783 -> 776 definite. Seven files, src only.
+- Retired (old lines kept in `#if 0` under dated pointer lines): V3Diff (unk_4182e0: declared, never used; unk_418760: TriCollector::Contact / ContactList now `s += *(Vec3*)pos - cp;`, exact, the `tmp` locals gone; SweepQuery::Cast still 2050/2054, 1626 differing); V3D / DV3 (unk_419f00: both sites write `X87Cross(n, &((const Vec3&)(p1 - p0)).x, &((const Vec3&)(p2 - p0)).x);`: the right argument runs first and lives across the second operator call, which is state 8 of 0x41a890 at the e2 slot; the left temporary has no state; exact, and the iteration-219 ehcheck finding is gone; 0x419f30 NONMATCHING unchanged 2380/2386, 761); H_Vec::operator- (unk_452b20: the two A / B / dir2 groups in Car::UpdateVisuals are Vec3, dir2 a Vec3 local; all 12 exact first try, ehcheck 6/6); V3D tmp / V3Sub (unk_4b9d30: `Vec3 r = *(Vec3*)&w - *(Vec3*)cam->pos;` needs `#include "vec3.h"`; ShadowUpdater::Update stays NONMATCHING, 1723 bytes as before, differing 1096 -> 945); TrkVec (unk_414870: `Vec3 pos(*(Vec3*)&body->m[12]); Vec3 d = pos - *(Vec3*)p[i].pos;` exact; the three-float constructor gives fld/fstp, 32 bytes off; Stage::NearestCheckpoint still 478/8); FrVec::operator- (unk_4ba5f0: TestSphereMargin uses `Vec3 pt(b->c)` and Vec3 dv, exact; `Vec3 pt(x, y, z)` is 19 bytes off; FrVec stays for its other uses, without the operator).
+- Rule confirmed: a Vec3 result handed on as `&((const Vec3&)(a - b)).x` is an in-body temporary (no state unless another call runs while it lives), and Vec3 copy-construction from a Vec3 view copies as ints (mov) like the original, where the (x, y, z) constructor copies through the x87.
+
+## Iteration 230 (one list template) (2026-12-15)
+
+- Question (iteration 229): one template shape for List<T> / ObjectList<T> that makes ~Stage exact with Stage::list98 (and listac /
+  listc0) as List<Sprite*> and keeps every other list user. Answer: none found; nothing landed (src/ and include/ identical to the
+  main repo). Measurements and the call-target table: analysis/leads/list_template_230.md. ~60 single-TU compiles, no full run.
+- Evidence: AddTail 0x4aecf0 is exact (no EH frame) as an inline member with `Node() { next = prev = 0; data = 0; }` + `~Node() {}`;
+  RemoveNode is never an inline candidate in the original (RemoveSource 0x499ec0 expands Find twice but calls 0x414490); the
+  destructor's unlink is an inline candidate (0x49ad30, ~RenderPluginLoader 0x4bbe20, ~Car expand it; ~Stage / ~T_56b0b0 call the
+  folded copy 0x414490). 0x4144e0 is List<Sprite*>::RemoveNodeDelete (Sprite dtor 0x4a86d0, inline unlink).
+- Best shape (H6b: inline AddTail / Find / Remove, Node ctor + dtor, dtor `while (m_head) Remove(m_head)`, RemoveNode and
+  RemoveNodeDelete declared only): sound.cpp 48/48 with ObjectList retired (~T_56b0b0, RemoveSource, 0x49ad30, 0x49ada0), unk_4bbdf0
+  7/7, Car TU unchanged; but ~Stage 1977 / 1975 (list98's free loop expands `delete node` where the original calls ??_G 0x49ada0),
+  Reload 0x4ae1f0 847 / 699 (both AddTail calls expand), ReadMaterial needs raw operator new in its in-place expansion, and
+  FUN_004a2440 flips (declaration count). Nine destructor variants for ~Stage (helpers, nesting, type split) give 1977 / 1971 /
+  2004 / 2044 / 2052, never the original's "inline, inline, out of line" free loops.
+- Lead: both remaining misses are inline-budget outcomes in functions full of declared-only stand-ins (non-candidates where the
+  original has refused candidates); make ~Stage's vectors real (iteration-229 `_Destroy` lead) and Reload's PopHead / CacheBatch
+  views real first, then re-measure H6b. The tagged `(List<Sprite*>*)&list98` cast in Stage::Load stays.
+- Merge review (iteration 230): w1 and w2 accepted; w3 (list template) landed only its lead (analysis/leads/list_template_230.md:
+  best shape H6b misses ~Stage by 2 and ModelCacheState::Reload; both look like inline-budget effects of declared-only stand-ins
+  nearby — make ~Stage's vectors real and Reload's PopHeadB/PopHeadC/CacheBatch stand-ins real first). The stand-in retirement
+  leaves casts at the use sites where the MEMBER is still untyped: `(const Vec3&)obstacles[i].unk0`, `(const Vec3&)unkd4`,
+  `(const SceneTransform&)rot` (unk_49fee0), `(const Vec3&)DIR` (unk_416f30, AVec/AnimVec), `*(Vec3*)pos`/`p[i].pos`/
+  `&body->m[12]`/`cam->pos`/`&w` (unk_418760, unk_414870, unk_4b9d30). Accepted: each is now a pointer to a member that should be
+  typed Vec3 — next header round: retype those members (Vec3Slot, AVec/AnimVec, float pos[3] fields, RotMatrix -> SceneTransform
+  with FromAxisAngle) and drop the casts. The `(obj + 0xb4)` / `(cam + 12)` raw offsets predate this round. ehcheck 5 -> 4
+  (0x41a890 state 8 fixed by the in-body cross-product temporaries). RfDir/RfPod stay (8 bytes, one fadd order).
+
+## Iteration 231 (Vec3 members typed) (2026-12-15)
+
+- Files: include/unk_481390.h, unk_46c2c0.h, unk_4b9d30.h, unk_414750.h, unk_418570.h; src/unk_49fee0.cpp, unk_49b8e0.cpp, unk_4b5360.cpp, unk_4b9d30.cpp, unk_414870.cpp, unk_418760.cpp, unk_416f30.cpp (dated pointer lines only). ~45 single-file compiles, 2 full runs (baseline + final).
+- Landed (every changed TU keeps its per-function results; reactors FUN_004a2440, LoadConfig, LoadSlot, SnowFall, SunFactor, CheckTriangles measured after each header step, all exact):
+  - Obstacle::unk0 and AIDriver::unkd4 are `Vec3` members (unk_481390.h includes vec3.h before Obstacle; the later include is the same guarded file). Casts dropped in unk_49fee0.cpp (`obstacles[i].unk0 - ..`, `Vec3 axis(unkd4)`, `unkd4 * rot`, `ob->unk0 - own->position`) and unk_49b8e0.cpp (`SetV(unkd4, ..)`, `unkd4.y = 0`, `position + unkd4`). The other Vec3Slot members stay (Spline member, no Vec3 copy semantics yet).
+  - RotMatrix retired (old text in `#if 0`): 0x4b5760 is RawMatrix::FromAxisAngle (same address as the rotation set), so AIDriver::FUN_004a0420 has `RawMatrix rot; rot.FromAxisAngle(up, ..)` and `unkd4 * rot`. RawMatrix now derives from SceneTransform (which owns the floats), so no cast reaches Vec3::operator*(const SceneTransform&). Making RawMatrix a typedef of SceneTransform (the full merge, FromAxisAngle / FromEuler / SetIdentity / Multiply moved onto SceneTransform) flips FUN_004a2440, LoadSlot, SnowFall and LoadConfig at once (symbol count of the merged types, only that header pair flips them); not kept, the base-class form leaves all six reactors exact. The merge needs a residue plan (analysis/NOTES.md iteration 199 table).
+  - ShadowBody::pos is a `Vec3` (unk_4b9d30.h now includes vec3.h); V3E (w, av) retired to Vec3; `Vec3 r = w - cam->pos;`, `&body->pos.x`, `cam->pos.x/.z/.y`. ShadowUpdater::Update unchanged (NONMATCHING 1723 / 945 differing).
+  - TrackBody::m is a SceneTransform (`Vec3 pos(body->m.translation());`, `memcpy(&tp, &o->body->m, 0x40)`); AddPoint exact as before.
+  - TriCollector::Contact / ContactList take `Vec3* pos` (no callers in src; declaration in unk_418570.h): all `*(ScenePoint*)pos` / `*(Vec3*)pos` casts gone, `TriClosest4b(&pos->x, ..)`. Only those two functions edited in unk_418760.cpp (not Closest).
+- Not landed, with what moved:
+  - AVec / AnimVec (unk_416f30.cpp): `struct AVec : Vec3` (members pos / vec1384 / dir as Vec3, `-=` / `+=` from Vec3, only `*=` and the Length sum order kept) drops the `(const Vec3&)DIR` casts but FUN_00417540 goes 2334 -> 2339 bytes, 1802 -> 1829 differing (suspected: Vec3's user operator= against AVec's implicit int copy; not isolated). Reverted, dated line at AVec. The record casts `*(AVec*)&r[3]` need E24 typed as Vec3 members first.
+  - TrackPoint::pos as Vec3 (or TrackPoint as SceneTransform + distance + index): drops `*(Vec3*)p[i].pos` (AddPoint stays exact) but Stage::NearestCheckpoint 0x414dc0 (static `def` TrackPoint) goes 478 -> 488 bytes, 8 -> 251 differing: a member with a constructor changes the static initialisation; the original's TrackPoint has plain floats. Reverted, dated line in unk_414750.h. The cast `*(Vec3*)p[i].pos` stays at that one site.
+- Results: full run MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0, per-function lines identical to the iteration-230 baseline; reloccheck 105 / 0 definite; relocset 6; ehcheck 4 definite; phantoms 771 -> 770 (RotMatrix). Every `//` line of the previous versions of the changed files is present. Still cast at their use sites because the member needs a constructor-free or int-copying type: `(const Vec3&)DIR` (AVec), `*(Vec3*)p[i].pos` (TrackPoint), the record views `*(AVec*)&r[3]`.
+
+## Iteration 231 (EH definite) (2026-12-15)
+
+Rung 0b, the four EH-definite functions left after iteration 230 (src only; dated lines at each function).
+- BinkVideo::BinkVideo 0x4097a0 (unk_409690.cpp): states 0/16/19 jump to 0x430720, the out-of-line std::string destructor (folded; its
+  marker is ??1MenuLabel). The local stand-in was named `CStr`, so its funclet symbol ??1CStr resolved to the real CStr 0x4bc8b0 (a char*
+  wrapper). Renamed VidString, destructor declared out of line (alternatename to the basic_string dtor): exact, ehcheck identical. The real
+  `throw std::logic_error(std::string(...))` is 2300 vs 2203 bytes (first string expands _Eos, the original calls 0x402960), not kept.
+- TriCollector::Closest 0x4193a0 (unk_418760.cpp): the state-4 local has no reader, so VC6 gives it a frame slot by symbol-table order:
+  the slot depends on the variable's NAME, bytes do not (unused/tmp/c -0x28, a/best -0x20, zz/hitPt -0x48, n/normal -0x50, ...; `p` and
+  `hit3` give -0xc, the original's). Renamed `p` (fakematch-tagged, old line in `#if 0`). Block scope / reference-bound temporary / other
+  sizes move the slot elsewhere (-0x7c, -0x50, -0x20, -0x2c). General: an unreferenced destructible local's [ebp-X] in the unwind map is
+  name-steered; try names before layout.
+- Config::Validate 0x4079c0 (state 11, parent 0, no cleanup) and Game::CreateTextRenderers 0x430cf0 (states 5..10, parent -1, no cleanup):
+  the only no-cleanup unwind entries outside try blocks in the whole binary. Cause (scratch compiles, not kept): an EH construct in code
+  VC6 removes as dead (`if (0) { g = new T(1); }`, a `new` after a `return`, a dead call with a std::string temporary) leaves one entry with
+  the enclosing state as parent, no action and no state store. Probe: an `if (0)` block with six `new WrappedGlyphFont(...)` after the
+  `if (!bigText)` block makes CreateTextRenderers EH-identical with all bytes exact. Not landed in either function: the dead statements'
+  text is unknown (only five font pointers, no other font name in the exe) and invented dead code is not source. In Validate the dead
+  construct likely also spent the inline budget the two `m_entries.size()` fakematch calls stand in for (dead code does move the budget:
+  the size() pair moved after the throw gives 705 bytes); `return 0;`, `push_back(0)` after the throw make no state.
+- CreateTextRenderers: GameFont retired for the real WrappedGlyphFont (include/unk_4acd60.h now included by unk_4303e0.cpp; 50/50 with
+  FUN_00433bc0 1844/1297 as before); its phantom ctor row is gone (offsets the new VidString::~VidString std::string row). Header lead:
+  Game's five font members (include/unk_4303e0.h, bigText .. text at 0x1390b8..0x1390c8) are WrappedGlyphFont*; TextRenderer
+  (include/unk_481390.h) is a view of it (GetWidth 0x4aa430, Print 0x4a97a0, Printf 0x4a9740, DrawNameTag 0x4a9b00, color at 0x120).
+- Result (full run): MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 105 findings, 0 definite; relocset 6; ehcheck
+  500 identical / 2 definite (was 4: Validate and CreateTextRenderers left, cause recorded); phantoms 771 definite (unchanged). Every `//`
+  line of the main repo's versions of the four files present verbatim. ~45 single-file compiles + scratch compiles, 1 full run.
+- Merge review (iteration 231): both accepted. Tags added at merge: `RawMatrix : SceneTransform` (unk_46c2c0.h) is steering — the
+  two are one class; the typedef flips four reactors — and VidString (unk_409690.cpp) is a std::string stand-in; both now carry
+  fakematch: lines. TriCollector::Closest's local renamed `p` for its frame slot (tagged by w2). Research finding (w2): Config::Validate
+  and Game::CreateTextRenderers hold the binary's only no-cleanup unwind entries outside try blocks; VC6 makes exactly those from EH
+  constructs in code it removes as dead (`if (0) { new T(...); }`), so the original source had dead code there. Not landed: the
+  dead statements' text is unknown, and invented dead code is not source. Next header job: Game's five font members as
+  WrappedGlyphFont* (TextRenderer in unk_481390.h is a view of it).
+
+## Iteration 232 (real reactor residues) (2026-12-15)
+
+- Files: include/unk_43a390.h, unk_44b930.h, unk_43d770.h, unk_445e80.h, unk_439170.h, unk_43f9e0.h, unk_43c590.h, unk_441370.h,
+  scene_object.h, unk_46c2c0.h, unk_41b9e0.h, unk_40a7b0.h; src/unk_439170.cpp, unk_441370.cpp, unk_445e80.cpp (FUN_00438c40 calls are
+  AdjustValue), unk_4b5360.cpp, unk_452b20.cpp, unk_45e480.cpp, unk_45ad10.cpp (RawMatrix users). ~100 single-file compiles (k-probes in a
+  scratch copy, never kept), 2 full runs (baseline + final).
+- Weight model confirmed: a member function prototype is 1 + its parameter count (HitTest(Pair, int, int) = 4: removing the four HitTest
+  lines needs +16 typedefs to come back). FUN_004a2440's exact offsets from the iteration-231 state: {0..6, 8}; 7 and 48..63 are not exact
+  (9..47 not probed).
+- (1) The MenuScreen-method phantoms of the screen headers winmain.cpp includes are gone (in `#if 0` under dated lines): HitTest x4
+  (Screen1378, ReplayMenu, PlayerNameMenu, ServiceMenu), DeleteItemRects x6 (+ RaceOptionsMenu, MenuManager, TrackSelectMenu), AdjustValue /
+  FUN_00438c40 x4 (PlayerNameMenu, ServiceMenu, MenuScreenA48, TrackSelectMenu), DrawIconCell (PlayerNameMenu), DrawSelector
+  (TrackSelectMenu). Weight 16 + 6 + 20 + 9 + 10 = 61, i.e. +3 mod 64: FUN_004a2440 exact as predicted, no residue declaration needed. All
+  302 functions of the 15 TUs that include those headers identical. Calls now resolve to MenuScreen (same addresses).
+- (2) RawMatrix is `typedef SceneTransform RawMatrix;` (unk_46c2c0.h; the derived struct in `#if 0`). SceneTransform (scene_object.h) declares
+  SetIdentity (inline, RawMatrix's store order; Identity() keeps its own), FromAxisAngle 0x4b5760, FromEuler 0x4b5670 and Multiply(a, b)
+  0x4b5540 (next to Multiply(other) 0x4b55e0); src/unk_4b5360.cpp defines SceneTransform::FromEuler / FromAxisAngle (exact). 0x4b5540 stays
+  defined as Mat4Local::Multiply (unk_4b9d30.h; Mat4Local and ViewMat are further views of this matrix, a follow-up), so the RawMatrix::Multiply
+  phantom row now reads SceneTransform::Multiply. Users: unk_452b20.cpp H_Matrix retired (SceneTransform members/locals, Concat -> Multiply(&x):
+  the H_Matrix::Concat phantom is gone); casts dropped in unk_45e480.cpp (`RawMatrix& lm = so->local;`) and unk_45ad10.cpp (`mat14a8 =
+  b->local;`, `b->local = mat14a8;`). All functions of those TUs identical.
+- (3) PlainMat4 (unk_41b9e0.h, unused) retired. With (2): FUN_004a2440, LoadSlot, SnowFall, SunFactor and CheckTriangles exact; only
+  LoadConfig flips (6 bytes). The merge alone flips FUN_004a2440, LoadSlot, SnowFall and LoadConfig (as iteration 231).
+- LoadConfig: k-probe on that state, k = 0..12: exact only at +6. Against the iteration-199 table this fits one residue only (48), so its
+  exact offsets from there are +6, +16, +19..+21, ... and -3, -5, -7, -10, -11, -12, -14, ... The iteration-219 word split in unk_40a7b0.h
+  (U40A7B0Target `int unk04, unk08, unk0c; short unk10, unk12` for `char pad[0x10]`, U40A7B0Owner `short unk4c, unk4e` for `pad1`; no reader,
+  chosen for the count) is withdrawn: -5, exact as predicted. The pads are back (old lines kept under dated comments).
+- Net: no residue declaration was added. The four iteration-227 HitTest phantoms, RawMatrix's derived shape, PlainMat4 and the word split are
+  all gone; the old fakematch lines stay with dated "resolved" lines below them. The configuration is exact as a whole: any later declaration
+  change before a reactor still needs its count (table above, NOTES 199).
+- Result (full run): MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0, every per-function line identical to the iteration-231 baseline
+  (only the two renamed SceneTransform rows); reloccheck 105 findings, 0 definite; relocset 6; ehcheck output identical (2 definite:
+  Validate, CreateTextRenderers); phantoms 770 -> 753 definite (-16 screen rows, H_Matrix::Concat; the RawMatrix::Multiply row is now the
+  SceneTransform::Multiply row, the only changed text). Every `//` line of the main repo's versions of the changed files is present.
+- Left: Mat4Local (unk_4b9d30.h) and ViewMat (unk_47b4c0.h) as SceneTransform (0x4b5540 / 0x472c90 rows); the iteration-224 residues in
+  vec3.h (k * v placement) and model_triangle_cache.h (AsVec3) and the iteration-199/200/205/210 member sets are still count choices.
+
+## Iteration 232 (least-tried), 2026-12-15
+Rung 3 count of dated attempt lines under each `// NONMATCHING:` note (excluding the reserved files): fewest were
+`?SweepSphereEdge@@YADPAM0M0000@Z` 0x4b4090 (src/unk_4b3470.cpp, 8) and `RespBody::Respond` 0x41ef60
+(src/unk_41b9e0.cpp, 9). Both were already heavily probed (hundreds of compiles; the dated-line count undercounts).
+Budget used: 4 compiles, no gain, both still NONMATCHING (77 and 2692 differing bytes). Tried: SweepSphereEdge e/w subtracts
+interleaved after both copies (1037 bytes) and constructor forms (1028); Respond hidden-return Vec3 kept as a by-value copy
+or copied before the adds (3329/3339 bytes, both worse). Next count candidates: 0x4a97f0/0x433bc0 etc. at 11 lines.
+Note for the counter: attempts per note are better counted by "compiles" than dated lines.
+- Merge review (iteration 232): both accepted. w1 retired the bad residues without adding any: all MenuScreen-method phantoms in
+  winmain.cpp's screen headers (weight 61 = +3 mod 64, FUN_004a2440 stays exact), RawMatrix = SceneTransform (typedef), PlainMat4,
+  and the unk_40a7b0.h word split (back to `char pad`, LoadConfig exact at -5). Note: LoadConfig's tie now rests on the plain pad
+  form — the neutral spelling of unknown bytes, not a chosen residue; a future real typing of those words must re-settle it.
+  Weight model confirmed: a member-function prototype adds 1 + its parameter count. Open: Mat4Local (0x4b5540) and ViewMat as
+  SceneTransform; the older count choices in vec3.h / model_triangle_cache.h / GameView / Car member sets. w2: the dated-attempt-line
+  count undercounts effort (SweepSphereEdge: 8 lines, ~330 compiles) — rung 3 should weigh notes' compile counts, not line counts.
+
+## Iteration 233 (query class, fonts, matrices) (2026-12-15)
+
+- Files: include/unk_418570.h, unk_418b90.h, unk_41ca70.h, unk_45e480.h, unk_481390.h, unk_411170.h, unk_4654f0.h, unk_472c90.h,
+  scene_object.h, unk_47b4c0.h, unk_46eec0.h, unk_46fdf0.h; src/unk_418760.cpp, unk_41b9e0.cpp, unk_45e480.cpp, unk_45ad10.cpp,
+  unk_4563e0.cpp, unk_4581f0.cpp, unk_4654f0.cpp, unk_411170.cpp, unk_416f30.cpp, unk_472c90.cpp, unk_47b4c0.cpp, unk_46fdf0.cpp,
+  unk_46eec0.cpp. ~78 single-file compiles (k-probes included, never kept), 2 full runs (baseline + final). Old text in `#if 0` under dated lines.
+- (1) One sweep / collision query class, TriCollector (include/unk_418570.h, 0x34 bytes: hits, head, mn / mx, `SceneSphere* sphere` at 0x2c,
+  limit at 0x30, inline ctor `limit = 0x11`). Evidence: Cast 0x418b90 and ContactList 0x419be0 are called on Car+0x1430 / +0x1464 and on
+  ViewManager+0x220; Walk / Gather / Closest / Contact / ContactList / Cast all read the same fields; Car ctor and ViewManager ctor both
+  store 0x11 at +0x30 after the vector. Retired views: SweepQuery (Cast is TriCollector::Cast, the `((TriCollector*)this)` cast gone),
+  CarTrace (Car::vec1430 / vec1464), ViewTrace (ViewManager::buffer), W6_Query (5 casts in unk_45ad10.cpp now `vec1464.Cast` /
+  `q->ContactList`), G2_Trace (FUN_00456b10), S6Collector (unk_411170.h; its Add 0x418a70 is Gather, S6Item's first word is `TriMesh* mesh`),
+  StateQuery (unk_4654f0.h; FUN_00419770 is Contact, its `(float*)&world` cast gone), M2_Query (unk_4581f0.cpp). Tri and CTri are one
+  triangle record (Tri has CTri's c / r / n / d / e fields; ColBody::Collide's `(CTri**)q->hits.begin()` casts gone). The vector is
+  TriVector (std::vector<Tri*> with out-of-line Erase / Reserve, defined at the end of unk_418760.cpp like IntVector's); Rain's own
+  TriVector (unk_472c90.h, vector<CollTri*>) renamed CollTriVector. QuerySphere (unk_472c90.h) is SceneSphere (same members).
+  - FUN_00456b10 (NONMATCHING): member-wise `trace->mn[i] = lo.x` stores went 2074 -> 2498 differing; the inline helper
+    G2_CopyCorner(float*, const Vec3&) gives the Vec3-copy form back: 2068 (better than 2074). G2_Sphere derives SceneSphere and keeps its
+    empty ctor / dtor (the original local's EH state; SceneSphere itself has none in this decomp: a lead for the sphere class).
+  - ViewManager ctor: the real `buffer.hits.reserve(0x400)` is 329 bytes vs 355 (VC6 inlines _Construct); the G1_IntVec expansion view
+    stays (`((G1_IntVec*)&buffer.hits)->Reserve(0x400)`, the cast it had before).
+  - SweepQuery::Cast 1626, Closest / Contact / ContactList, Walk, Gather, PlaceAt 749, ColBody::Collide, Rain::Update unchanged.
+- (3) ViewMat (unk_47b4c0.h) and LightView (unk_46eec0.h) are SceneTransform: SceneTransform::SetInverseOf 0x472c90 (src/unk_472c90.cpp),
+  ViewMat::Multiply(float*, ViewMat&) calls are SceneTransform::Multiply(a, b) (`&obj->world`, `&DAT_00509640`), LightView::Concat is
+  Multiply(&tmp); LensMat / TmpLV / ShadowMat derive SceneTransform; the DAT_ externs and the RenderCaster members are SceneTransform.
+  ViewMat::Transform had no caller. Not done: Mat4Local (unk_4b9d30.h) and TraceMat (unk_4bb170.cpp): their SetInverseOf take raw float*
+  (ShadowBody::matB, `nf + 0x18`, and `a = &av.x` in ShadowUpdater::Update reads 16 floats from a Vec3 local); 0x4b5540 stays defined as
+  Mat4Local::Multiply. Needs ShadowBody::matB typed SceneTransform and the axes matrix of ShadowUpdater::Update as a real local.
+- (2) Fonts: not done. Game's members as WrappedGlyphFont* need TextRenderer (unk_481390.h) = WrappedGlyphFont first: ~190 uses of
+  lineHeight / SetColorObj / SetColor(ColorArg) 0x4243b0 / SetScale in 6 TUs, DrawNameTag's other signature (ViewPoint*, Player* vs
+  Camera*, const char*), color DWORD vs GlyphColor (dtor), loading_replay.h's own TextRenderer copy and TSG_Font / CaptionFont.
+- Reactors (k-probes with `typedef int` lines at the file top, scratch only): after the TriCollector headers FUN_004a2440 and LoadConfig
+  flipped (LoadSlot, SnowFall, SunFactor, CheckTriangles exact). LoadConfig: exact at +2 / +4 after the S6Collector retirement; FUN_004a2440
+  exact at +5 / +6. Settled by real changes only: the ViewMat retirement (unk_47b4c0.h, which winmain / LoadSlot / SunFactor include, plus
+  SetInverseOf on SceneTransform, weight 2, in every reactor) made FUN_004a2440 exact and kept the other four, and LoadConfig came back
+  exact at the S6Collector-only state (+2 from SetInverseOf, as its probe predicted). A tried S6Pos -> S414Sphere retirement (unk_414330.h
+  include) was exact before the SetInverseOf step and off after it, reverted (S6Pos stays; its Near is S414Sphere::Contains 0x414370).
+  The configuration is exact as a whole; any later declaration change before a reactor still needs its count.
+- Result (full run): MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; the only per-function change is FUN_00456b10 2074 -> 2068;
+  reloccheck 105 findings, 0 definite; relocset 6; ehcheck 500 identical / 2 definite (Validate, CreateTextRenderers, as before);
+  phantoms 753 -> 744 definite (SweepQuery-Cast / CarTrace::Reserve / G2_Trace x2 / W6_Query x2 / S6Collector / LightView::Concat /
+  ViewMat::Multiply rows gone; three rows only renamed their real class), no new finding. Every `//` line of the main repo's versions
+  of the changed files is present.
+- Leads: AnimTrace / AnimalTrace (unk_416f30.cpp, unk_417540.h, Stage+0x13b8) is the same query class but its AnimSphere (x, y, z, r) is
+  not SceneSphere: needs the one sphere class (SceneSphere, G2_Sphere with ctor / dtor, AnimSphere, S6Pos / S414Sphere). Rain's
+  TrackQuery (unk_472c90.h) is TriCollector too (its note: a derived vector type adds EH states to the Rain dtor; check before merging).
+  HitVec (Walk) and G1_IntVec (ViewManager ctor) are inline-expansion views of TriVector. ColTri (unk_419f00.h, with dtor) is Tri.
+- Merge review (iteration 233): accepted. One query class TriCollector (unk_418570.h) retires eight views and their casts;
+  ViewMat/LightView are SceneTransform; reactors settled by these real retirements, no count-only declarations; phantoms 753 -> 744.
+  Noted: G2_CopyCorner is an inline helper in a NONMATCHING function (FUN_00456b10 2074 -> 2068) — plain code, recorded as a lever
+  use, not steering in an exact function. Fonts (TextRenderer = WrappedGlyphFont, ~190 uses in 6 files) deferred — next header round.
+  The `((RaceScene*)this)->CollectInSphere(...)` view cast in Stage::FUN_00417540 (unk_416f30.cpp) predates this round (only the
+  collector type changed); it goes when Stage and RaceScene become one class (lead since iteration 228).
+
+## Iteration 234 (Stage = RaceScene) (2026-12-15)
+
+- Evidence that the views are the Stage (ctor 0x40c9b0, layout include/stage.h): every RaceScene offset is a Stage member (0x18 obj18,
+  0x88 signs, 0xd4 texCache, 0xf4 modelCache, 0x6ac sky, 0x6b0 the weather effect, 0x9e8 / 0x1374 / 0x13a4 zeroed by Stage::Stage /
+  Stage::Reset), and the callers (unk_464ab0, unk_459230, unk_491fb0, the RaceMode files) already called them as Stage:: (the phantom
+  rows "declared Stage::X, real RaceScene::X"). TrackOwner (0x9ec obj, 0x9f0 points), ZoneStage (0x7c/0x80 = the vector at 0x78, filled
+  with the type-3 camera parts of model 1 in Stage::Stage), StageResetLoader (raw 4/8/0xa00/0xa04/0xa08), SceneSetup (`*(Stage*)this`)
+  and StageSoundLoader (0x4/0x8/0x24c8..0x24d4) read only Stage offsets; their callers are Stage::Stage or Stage methods.
+- Done (all Stage members, declared in include/stage.h):
+  - src/unk_411170.cpp: CollectVisible / SyncElements / SetRace / StepElements / ReloadModels / RenderSky / UpdateWeather / UpdateSky /
+    CollectNearPoint / CollectInSphere are Stage:: with the signatures the partial Stage of unk_481390.h already declared
+    (ViewManager*, DrawContext*, RaceDeviceSlots*, RaceMode*). RaceScene and its member views (S6Sky = Sky, S6Device = RaceDeviceSlots,
+    S6Object = SceneNode, S6Hook = WeatherEffect, S6View = ViewManager, S6Handle = MeshSet, S6Ctx = DrawContext, S6Pos/S6Sphere =
+    S414Sphere, S6Elem = U40A850Prop, S6Cell = StageLoader) are in `#if 0` (include/unk_411170.h). Visit = CollectHandles, Cell = Stage::Cell,
+    Finish = Stage::Reset, Refresh = Stage::AddPoint. stage.h is included first there.
+  - Stage::signs is `StVecD<U40A7B0Owner*>` (SOwner40A7B0 retired; CollectHandles reads m_target).
+  - Stage::AddPoint 0x4149d0 (was TrackOwner::AddPoint, src/unk_414870.cpp, stage.h first): 0x9e8 trackRecording, 0x9ec trackObj,
+    0x9f0 trackPoints = `TrackPointVec : StRecVec<TrackPoint>` (the StRecord48 stand-in is TrackPoint; its Destroy 0x4147a0 and the
+    insert 0x416a40 moved with it: the same two phantom rows, renamed). TrackVec / TrackOwner in `#if 0`.
+  - Stage::FindCameraZone 0x414870 (was ZoneStage::FindZone; Stage::FindZone 0x416980 is the sound zone, so a new name):
+    Stage::cameraZones (was partObjs, `StVecD<ZoneInfo*>`); ZoneInfo gets `value` at 0x130. ViewManager::UpdateZone calls
+    `stage->FindCameraZone(&position.x)` (G1_Zone / G1_Stage retired, src/unk_4563e0.cpp includes stage.h first, unk_4843e0.h before it).
+    ViewManager::zone / prevZone are `ZoneInfo*` (include/unk_481390.h; the void* lines kept in `#if 0`).
+  - Stage::LoadReset 0x414b20 (StageResetLoader retired; ResetRec = StE48; raw offsets gone), Stage::LoadSoundFiles 0x416260
+    (StageSoundLoader of unk_416260.h retired; NpfRec moved to stage.h and Stage::npfRecs / npfCount replace StSign2c signs24c8 /
+    signCount; sounds24d4 is SoundSource*), Stage::InitEnvironment 0x4137c0 (was SceneSetup::FUN_004137c0 with `Stage& st = *(Stage*)this`;
+    "init environment" is the log line before its call; the local `sky` shadows the member, so the two member uses are `this->sky`).
+    Stage::Stage calls LoadReset / LoadSoundFiles / InitEnvironment / Load / Reset directly: StStageRaw::F414b20 / F416260 / SetTextures /
+    LoadAnimals / Finish in `#if 0` (include/unk_40c9b0.h).
+  - View casts removed: `((RaceScene*)this)->CollectInSphere` (Stage::FUN_00417540), `((G1_Stage*)stage)->FindZone`, G2_Grid (G2_View::stage
+    is Stage*), M2_Stage (M2_Car::stage is Stage*, src/unk_4581f0.cpp includes stage.h first).
+- Interim casts, tagged in the source: the sphere parameter is S414Sphere* (Contains 0x414370 is its method); M2 / G2 pass SceneSphere /
+  G2_Sphere and FUN_00417540 its AnimSphere through `(S414Sphere*)` (lead: one sphere class: SceneSphere + Contains(const float*, float)
+  0x414370, then the casts go); CollectVisible passes the DrawContext as CollectHandles' GrowArray view; Sky / WeatherEffect /
+  SceneNode::Render take the device and view under their view names (SkyDevice / RenderDevice, Camera); ReloadModels reaches
+  ModelCacheState::Reload through the ModelRoot stand-in (StModelCache is the ModelCacheState stand-in); CollectNearPoint / CollectInSphere
+  read the cell's lists.c through S6Inner (its volatile Item() keeps 0x411520 exact; std::vector<S6Item*> costs 3 insns, history file).
+- fakematch (exact function): Stage::RenderSky reads near / far / fov through three file-static float-returning helpers: the original's
+  fld/fstp argument pushes come from accessors (the retired S6View's Get124/128/12c); with plain member reads 239 vs 258 bytes. Delete them
+  when MirrorView gets real accessors (unk_481390.h: a reactor header).
+- Reactors: LoadConfig 0x411600 flipped with stage.h in its TU; probed (k typedefs, not kept): exact residues relative to the state then =
+  {2, 12, 15, 16, 17, 35, 36, 38, 41, 42, 46, 48, 49, 50, 53, 55, 57} (the iteration-199 table shifted by 52). Settled by real retirements
+  only: S6Cell (-3), StStageRaw::LoadAnimals / Finish (-2), Stage::LoadReset with StStageRaw::F414b20 and StageResetLoader gone (-2) = -7.
+  The later steps (InitEnvironment, LoadSoundFiles, ViewManager zone types) kept it exact. FUN_004a2440, LoadSlot, SnowFall, SunFactor,
+  CheckTriangles unchanged after the unk_481390.h zone change (measured). No residue declarations.
+- Per-function results identical in every touched TU (Stage::Stage 8646/4904, StageGrid::Build 1716/12, FillCells 2349/1693,
+  NearestCheckpoint 478/8, FUN_00417540 2334/1802, FUN_00456b10 2068, InitEnvironment 213, LoadSoundFiles 807, CollectNearbyGeometry 83).
+- Leads (not done): StageGrid (count48/records48 = checkpointCount/arra08, records2c/count2c = npfRecs/npfCount, objs/nodes/allRefs
+  = preloadObjs/gridEntries/objs144: the vector types must keep ~Stage's dtor code, Build/FillCells re-measured); StageSounds (unk_414fe0.h:
+  0x15f8/0x15fc/0x1600/0x24d0/0x24d4, the four SampleHolder tables): StSound88's sample word is at 0x70 where AmbientSound has SoundSource,
+  check that layout first, then PlayAll / StopAll / UpdateAmbient become real (their partial-Stage rows go); StageConfigLoader::LoadConfig
+  (its fields at Stage 0x1a0..0x6ac / 0x23c8.. overlap stage.h's StageScene / vec2s / e10 / names23c8: merge the layouts) and W7_Stage
+  (the same config fields + Collect); U40A850Stage (U40A850Query is a TriCollector view) and TrackGrid (WeatherEffect::Update's int
+  parameters are DrawContext* / Stage*); TrackObj / TrackBody are Car / CarBody views; the cell item list (TimedLists::c as S6Item*).
+- Merge review (iteration 234): accepted. RaceScene, ZoneStage, StageResetLoader, StageSoundLoader, SceneSetup, G1/G2/M2 stage views are
+  Stage (members in stage.h); `((RaceScene*)this)` cast and zone views gone; LoadConfig re-settled by real retirements only (-7);
+  phantoms 744 -> 715. New steering (tagged, exact function): RenderSky's three file-static float accessors (real fix: MirrorView
+  accessors in a reactor header). Remaining tagged casts are lead items (one sphere class with Contains 0x414370; DrawContext as
+  GrowArray; SkyDevice/RenderDevice/Camera view names; ModelRoot; S6Inner volatile Item()).
+
+## Iteration 235 (one font class) (2026-12-15)
+
+- Files: include/glyph_font.h (new), unk_481390.h, unk_4acd60.h, unk_4303e0.h, unk_450ee0.h, unk_43c590.h; src/unk_4aa430.cpp, unk_4243b0.cpp,
+  unk_4303e0.cpp, unk_4856e0.cpp, unk_441370.cpp, unk_445e80.cpp, unk_452530.cpp, unk_420490.cpp, unk_491fb0.cpp, unk_464ab0.cpp and the
+  font users renamed (unk_425d80, 4266c0, 427600, 4295c0, 42c2b0, 42e930, 437ea0, 439170, 43a390, 43c590, 43d770, 43f9e0, 44b930,
+  44ea60, 450ee0, 481390). ~140 single-file compiles (k-probes included, never kept), 2 full runs. Old text in `#if 0` under dated lines.
+- Evidence: TextRenderer (unk_481390.h) declared the font's own code (GetWidth 0x4aa430, Print 0x4a97a0, Printf 0x4a9740, DrawNameTag
+  0x4a9b00), its fields are the font's (scaleX / scaleY 0x1c / 0x20, lineHeight 0x2c = the lineH Load 0x4aa9c0 reads, colour 0x120), and
+  Game::CreateTextRenderers 0x430cf0 stores `new WrappedGlyphFont` into the five members.
+- Done:
+  - include/glyph_font.h: GlyphColor, GlyphTail, WrappedGlyphFont (moved from unk_4acd60.h), included by unk_481390.h where TextRenderer
+    was. From TextRenderer: SetScaleX / SetScale / SetColorObj inlines and SetColor 0x4243b0; lineH is lineHeight (font TU follows);
+    `unknown138[0x10]` is `float wrapLineHeight` (0x138) + unknown13c. Every TextRenderer* (Game / GameView / MenuGame members, the
+    MenuScreen Draw* parameters, LoadingLabel::font, locals) is WrappedGlyphFont*. GameView's `BYTE unk1390c0[4]` is `text1390c0`.
+  - CreateTextRenderers: the five `(TextRenderer*)` casts gone (ehcheck finding unchanged: maxState 11 vs 5). DeleteTextRenderers is
+    `delete bigText;` x5 (was `FUN_004a95d0(p); ::operator delete(p);` through a void*), exact; the FUN_004a9520 / FUN_004a95d0 externs retired.
+  - SetColor 0x4243b0 (`mov [ecx+0x120], arg; ret 4`): most callers build the argument in place (`mov [esp+x],esp`, e.g. 0x48cd8a: the
+    ColorArg copy-constructor form); TrackSelectMenu::DrawDetails / DrawDescription push the plain colour word. Two overloads with one body,
+    folded by the linker: SetColor(ColorArg) and SetColor(DWORD); the DWORD one replaces the TF_Text / TSG_Font declarations. The two calls
+    with an integer literal (unk_420490 0xff740000, unk_445e80 0xffd14a4f) now write `ColorArg(..)` (the DWORD overload would win). 0x4243b0
+    itself was MenuScreen8DC::SetValue120 (no caller, raw-offset view MenuScreen8DCValueView): it is WrappedGlyphFont::SetColor in
+    src/unk_4243b0.cpp (the TU whose copy the linker kept); the SetValue120 declaration (unk_43c590.h) in `#if 0`, winmain exact.
+  - GlyphColor: its inline operator= (returning a reference or void) moved stores in Game::FUN_00436250 (one xor), RaceMode::NameMenu
+    (ebx/ebp swap, not count-driven: k = 1..3 unchanged) and TrackSelectMenu::Run; with it removed every font colour store is
+    `->color.value = x` (what the DWORD member compiled to), SetColorObj stores `color.value = c.value`. operator unsigned stays: the font
+    TU reads through it (PrintWide 0x4a97f0: 9 differing with it, 35 with `color.value`).
+  - DrawNameTag is the font's (device, Camera*, Vec3Slot*, const char* name, scale): RaceMode::DrawNameTags takes `Camera*` and passes
+    `tagged[i]->name` (Player::name at 0); its two callers' `(ViewPoint*)` casts are `(Camera*)` (same count; lead below).
+  - Views retired: CaptionFont (unk_452530.cpp; `*(CaptionFont**)((char*)this + 0x1390c4 / 0x1390c0)` are GameView::smallText /
+    text1390c0), WrapTextView (unk_445e80.cpp, its static_cast gone), the SMH_FONT2 raw-offset macro (MenuGame::rankText), TSG_Font and
+    TF_Text (unk_441370.cpp, casts gone). shadow / shadowX / shadowY and wrap / wrapY / wrapW were wrapping 0x130 / wrapWidth 0x134 (the
+    width PrintWrapped 0x4aa690 reads; callers store width * sx) / wrapLineHeight 0x138 (callers store lineHeight * sy).
+- Reactors: after the header step LoadConfig 0x411600 flipped (FUN_004a2440, LoadSlot, SnowFall, SunFactor, CheckTriangles exact).
+  k-probes on unk_411170.cpp: exact at k = 1 and 10, off at 2..6; with the iteration-234 table that is a shift of -1, exact deltas
+  {+1, +10, +20, +23..+25, -1, -3, -6, -7, -8, -10, -14, -15, -18, -20, -21}. Settled by leaving out WrappedGlyphFont's explicit padding
+  `char unknown131[3]` (-1, layout unchanged), tagged `fakematch:` in glyph_font.h: all six exact. The SetValue120 retirement later kept
+  FUN_004a2440 exact.
+- Result (full run): per-function results identical to the baseline in all 2085 functions (MATCH 2024 / NONMATCHING 61 / DIFF 0 /
+  COMPILE FAILED 0; the only change is the name at 0x4243b0); reloccheck 105 findings, 0 definite; relocset 6; ehcheck 500 identical /
+  2 definite (Validate, CreateTextRenderers, as before); phantoms 715 -> 706 definite (TextRenderer GetWidth / Print / Printf /
+  DrawNameTag / SetColor, TF_Text / TSG_Font SetColor, CaptionFont GetWidth / Print gone), no new finding. Every `//` line of the main
+  repo's versions of the changed files is present.
+- Not done (leads):
+  - include/loading_replay.h's TextRenderer copy (phantom row: Print 0x4a97a0) and `(TextRenderer*)font` in src/unk_403230.cpp
+    (LoadScreen::font is `void*` in unk_403270.h). Those TUs cannot include unk_481390.h (NetRace / CarBody redefinitions), and glyph_font.h
+    needs Sprite (by value at 0x48) and Color / ColorArg from unk_481390.h. Step: give Sprite (+ SpriteColor / SpriteFlag) and Color /
+    ColorArg headers of their own, included by unk_481390.h at the same places (count-neutral), then loading_replay.h includes
+    glyph_font.h and LoadScreen::font is WrappedGlyphFont*. LoadingLabel (unk_481390.h, 5 definite rows) is LoadScreen.
+  - GlyphColor is Color (empty dtor 0x402c90); Color has no operator unsigned (PrintWide) and its DWORD ctor turns `color = x` into a temporary.
+  - ViewPoint / Camera / MirrorView / ViewManager are one camera class (DrawNameTags' callers cast a ViewManager / MirrorView).
+  - Game's font names (bigText = CounterFont, text1390bc = mpFont16, text1390c0 = mpfont20, smallText = mpFont32, text = mpfont32ariel)
+    differ from the views' (GameView / MenuGame call 0x1390bc rankText and MenuGame calls 0x1390c4 text).
+- Merge review (iteration 235): accepted. TextRenderer = WrappedGlyphFont (include/glyph_font.h), Game fonts typed, CaptionFont /
+  WrapTextView / SMH_FONT2 (raw offset) / TSG_Font / TF_Text retired, 0x4243b0 is WrappedGlyphFont::SetColor; phantoms 715 -> 706.
+  Count choice (tagged): the font's explicit `char unknown131[3]` padding left implicit for LoadConfig. Next: loading_replay.h's
+  TextRenderer copy (split Sprite and Color/ColorArg into own headers first), LoadingLabel = LoadScreen, GlyphColor = Color, one
+  camera class (ViewPoint/Camera/MirrorView/ViewManager).
+
+## Iteration 236 (camera classes) (2026-12-15)
+
+- One camera class: the former ViewObject (SceneNode type 3, ctor 0x4b77b0, dtor 0x4b78e0, vtable 0x4e29c8, 0x1cc bytes; created by
+  ModelFile::ReadCamera) is `class Camera : public SceneNode` in include/view_object.h (old class kept in `#if 0`). Fields: nearPlane
+  0x124, farPlane 0x128, fov 0x12c, autoFov 0x130, hasPrevious 0x134, previousPosition 0x138, previous 0x144, basis 0x184, frameTime
+  0x1c4, flag 0x1c8; UpdateBasis 0x4b78f0; inline Right / Up / Forward (world rows) and NearPlane / FarPlane / Fov.
+  - `class ViewManager : public Camera` (unk_481390.h; its `BYTE local` is localPlayer, it hid SceneNode::local). Retired views (all in
+    `#if 0` under dated mapping lines): ViewPoint, MirrorView (ctor + 6 slots), CameraName (SceneName: Assign/Grow/Eos moved there),
+    RaceCamera, ViewManager::FUN_004b78f0 (= UpdateBasis), unk_47c460.h's Camera field view, ZoneInfo (unk_414750.h: camera zones are
+    Cameras: radius = farPlane, value = autoFov, always = flag; Stage::cameraZones is StVecD<Camera*>, FindCameraZone returns Camera*),
+    EnvCamera / LightViewEnv / EnvBuf (unk_459230.h; LightViewEnv::Concat = SceneTransform::Multiply), G2_Zone / G2_Matrix (Concat) /
+    G2_View / G3CameraView (unk_4563e0.cpp), VirtualObject (unk_491fb0.cpp). Stage::CollectVisible / RenderSky / UpdateWeather /
+    UpdateSky and DrawSetup / DrawSetupExcept / DrawNameTags / DrawContext::Slot1 take Camera*. s_view (unk_464ab0.cpp) and the light
+    view in unk_459230.cpp are Cameras (all `(ViewManager*)` / `(ViewPoint*)` casts gone).
+  - Stage::RenderSky: the three file-static float accessors (fakematch) are retired: `view->Fov()`, `view->NearPlane()`,
+    `view->FarPlane()` (real inline getters) give the same fld/fstp; MATCH.
+  - Renderers (14 files): nearBits / right / up / forward / eyePosition / hasLens / lensPos / lensRot / lensW / lensScale / boxMin /
+    boxMax / radius are the Camera's names (nearPlane read as int where it was compared as bits, Right()/Up()/Forward(),
+    world.translation(), hasPrevious, previousPosition, previous.m, frameTime, boundsA.a/.b/.d).
+- Measurements (not count-driven unless said):
+  - CarRain::Render 0x46e430 / CityLight::Render: exact only when the axes are read as direct Vec3 members at 0x60 / 0x70 of the cast
+    struct. Inline accessors, cast float pointers, a nested rows struct and accessor helpers all give 4 bytes (k = 1..12 unchanged).
+    Kept as the interim view CameraAxes (include/view_object.h, tagged uses). Lead: SceneNode::world with Vec3 rows.
+  - FUN_00456b10: an inline StepCar accessor gives 2068 -> 2108; the cast stays a macro (STEP_CAR). FUN_004578c0: exact only with the
+    alias `ViewManager* v = this;` (5 bytes otherwise, k = 1..6 unchanged); tagged fakematch.
+- Reactors: after the header steps LoadConfig 0x411600 (6 bytes, the AppS-tail register pair) and SnowFall 0x474c50 (4 bytes) flipped
+  (FUN_004a2440, LoadSlot, SunFactor, CheckTriangles exact). k-probes on unk_411170.cpp (before the settle): exact at +1..+3, off at
+  +4..+8, 10, 12, 14, 16, 17 (the iteration-199 residue table fits no shift of these probes). Settled:
+  - LoadConfig: StageConfigLoader's pad6ac split into the two real Stage words it covers (`Sky* sky` 0x6ac, `WeatherEffect* weather`
+    0x6b0; +2), tagged fakematch in include/unk_411600.h (only unk_411170.cpp includes it).
+  - SnowFall: FillSnowVerts' loop back to `int j = n; while (j--)` (the iteration 177-180 tie); exact. (Moving the file's float
+    constants below the destructor did not help: 4 bytes.)
+- Result (full run): per-function results identical to the baseline in all 2085 functions (MATCH 2024 / NONMATCHING 61 / DIFF 0 /
+  COMPILE FAILED 0); reloccheck 105 findings, 0 definite; relocset 6; ehcheck 500 identical / 2 definite (as before); phantoms 706 ->
+  695 definite. Three rows are re-keyed, not new phantoms: CameraName::Grow / Eos are now SceneName::Grow / Eos (the same basic_string
+  _Grow / _Eos, the camera's name is its SceneName), and StVecD<ZoneInfo*>::Destroy is StVecD<Camera*>::Destroy. Every `//` line of the
+  main repo's versions of the changed files is present.
+- Not done (leads):
+  - SceneName::Assign could be `name = "Car camera"` (SceneName::operator=), retiring Grow / Eos; a declaration-count change in 47 TUs.
+  - CameraAxes: SceneNode::world rows as Vec3 members. G2_Car / G2_Body / G3CameraCar car views (STEP_CAR). UpdateBasis' raw offsets
+    (view_object.cpp); ViewMatrix = SceneTransform. scene_object.cpp's SceneViewBasis view (SceneNode::Slot1 takes the camera).
+  - Device views: SkyDevice / RenderDevice / RaceDeviceSlots are one renderer (casts at Sky / WeatherEffect / SceneNode::Render calls).
+  - EffectBase = SceneNode (8 phantom rows). ViewManager's eye / look names may be swapped semantically.
+- Merge review (iteration 236): accepted. One Camera : SceneNode class (view_object.h), ViewManager : Camera; ~15 camera views
+  retired (ViewPoint, MirrorView, CameraName, RaceCamera, ZoneInfo = Camera, EnvCamera, G2_Zone/Matrix/View, G3CameraView,
+  VirtualObject); RenderSky's accessor fakematch retired; phantoms 706 -> 695 (3 rows only renamed: CameraName -> SceneName
+  Grow/Eos, StVecD<Camera*>::Destroy). Steering kept, tagged: Stage pad 0x6ac split into sky/weather (LoadConfig), SnowFall
+  `int j = n; while (j--)`, FUN_004578c0's `ViewManager* v = this;` (replaces the old G2_View cast of this), interim CameraAxes view
+  in CarRain/CityLight::Render. Leads: SceneName::Assign + 47-TU recount, CameraAxes onto SceneNode::world, G2_Car/G3CameraCar,
+  UpdateBasis raw offsets, ViewMatrix = SceneTransform, one renderer class (SkyDevice/RenderDevice/RaceDeviceSlots),
+  EffectBase = SceneNode.
+
+## Iteration 237 (SceneNode, RaceMode, StageSounds, MeshList) - 2026-12-15
+
+- SceneNode views retired:
+  - Effect, Wheel, SkidMarks, CarRain and ParallelShadow derive SceneNode. The emitters use boundsA.a/b/c/d/flags and id. ExhaustSmoke's
+    centre stores go through `float* q = &boundsA.c.x` because three member stores were 6 bytes off.
+  - Wheel's TireObject is `ModelObject tire` (0x134). Its Axle/Up/Forward accessors are local.m rows. Car::UpdateSteering keeps direct
+    local.m indexing because the accessors moved its scheduling by 194 bytes.
+  - CarBodyObject::bounds is SceneBounds. CarModelView's ModelPart/ModelEffect views became SceneNode with AttachTo/Detach, and
+    ModelFile::Attach calls SceneNode::AttachTo.
+  - unk_469630's views are retired: SceneObject and RenderBody are SceneNode and CarBody (the shadow update passes boundsA.c / boundsA.d), and
+    RenderMesh/RenderMeshList/RenderMeshOwner are MeshModel/MeshList/ModelObject.
+  - In the Stage ctor, StShow is SceneNode::Detach and StModelNode is ModelObject.
+- MeshList and MeshModel:
+  - SnapMesh/SnapMeshList (unk_46bb90) are MeshModel::Save/Load on MeshList::At; the snapshot buffers are float*, and ReadArray and LoadSlot
+    are typed to match.
+  - MeshView::Link is MeshModel::SetDeformSource. ModelFilePart::FirstMesh returns MeshNode*.
+  - In unk_459890, DentMesh/DentMeshList are MeshModel::Push on MeshList.
+  - StMeshList is MeshList.
+- StageSounds is the Stage:
+  - Its methods are Stage members (AddStart, AddSplit, PlayAll/StopAll/UpdateAmbient, Get{Roll,Ground,Slide,Brake}Sound).
+  - StE48 is PlaceRec/PlaceVec (in stage.h).
+  - The 0x70 layout fits: AmbientSound = SoundSource (0x70) + `Sample* eventSample` at 0x70 (the sample ~Stage releases) + timer/min/max.
+    StSoundSrc is SoundSource (Stage::ambientTrack).
+- RaceMode (15 rows) is not a view. RaceMode::Lock 0x48e660 and IsJoined 0x4890c0 are linker-folded empty functions that many vtables share.
+  The rows are a tool limitation (identical-code folding), so nothing was changed.
+- EffectBase moved to include/effect_base.h. Only WindowRain and CityLight still derive it; the same rows now carry the new file name.
+- Reactors: after the steps, FUN_004a2440 (1973 bytes) and LoadConfig 0x411600 (3 bytes) were off.
+  - FUN_004a2440 k-probes: off at 0..4 and 54..60, exact at 8..48. It settled when EffectBase left unk_47c460.h.
+  - LoadConfig k-probes: exact at +1, +5, +7, -2 and -3. It settled by retiring the unused StSceneObj2 phantom (include/unk_40c9b0.h, tagged).
+  - LoadSlot, SnowFall, SunFactor and CheckTriangles stayed exact.
+- Result (full run): MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 105, 0 definite; relocset 6; ehcheck 500
+  identical / 2 definite (unchanged).
+  - Phantoms 695 -> 666 definite.
+  - No new rows: the 4 SoundStage rows now name Stage::Get*Sound, and the EffectBase rows only moved file.
+  - Every `//` line of the main repo's versions is present.
+- Leads:
+  - WindowRain and CityLight onto SceneNode would retire EffectBase (9 definite + 2 suspect). Both have hard-won int copies or fakematches in
+    Init/ctor. The SceneObject view is shared with CarRain::Init. vf6 and SceneNode::Draw have different signatures.
+  - SoundStage (unk_4666a0.h) as Stage needs the Get*Sound methods on the partial Stage of unk_481390.h.
+  - H_Part Show/SetParent and J_Effect::SetParent (unk_452b20): the emitter there is a WindowRain.
+  - PlaceObj (unk_414fe0.h) is a SceneNode view (position 0x14, name 0x114).
+  - Remaining MeshList views: SunMeshList (a reactor TU), CacheMeshList, BmfMeshes, TraceMeshOwner, MSMeshes.
+- Merge review (iteration 237): accepted. Effect/Wheel/SkidMarks/CarRain/ParallelShadow derive SceneNode (EffectBase moved to
+  effect_base.h, left only for WindowRain/CityLight), StageSounds = Stage, AmbientSound = SoundSource + eventSample, MeshList views
+  retired; reactors settled by real moves/retirements (StSceneObj2 retired for LoadConfig); phantoms 695 -> 666. Tag added at merge:
+  ExhaustSmoke ctor's pointer store (unk_478020.cpp) is a byte-matching spelling. Tool limitation: RaceMode's 15 rows are linker-folded
+  empty functions (0x48e660, 0x4890c0) shared by many vtables — phantoms.py should treat addresses with several class symbols as
+  folded (not definite); fix the tool before counting those.
+
+## Iteration 238 (loading screen, colour, Sprite/Color headers) (2026-12-15)
+
+- Files: include/color.h, sprite.h, load_screen.h (new), unk_481390.h, loading_replay.h, unk_403270.h, glyph_font.h, unk_40fcc0.h;
+  src/unk_403230.cpp, unk_4aa430.cpp, unk_491fb0.cpp, unk_40c790.cpp. ~40 single-file compiles, 2 full runs (baseline + final). Old text
+  in `#if 0` under dated lines.
+- Done:
+  - Header split: Color / ColorArg moved to include/color.h, Sprite (+ texture.h include, SpriteColor / SpriteBase / SpriteFlag) to
+    include/sprite.h; unk_481390.h includes both where the text was (token stream unchanged, every TU's declarations the same).
+  - loading_replay.h includes color.h, sprite.h and glyph_font.h; its TextRenderer copy is retired. LoadScreen::font is
+    WrappedGlyphFont* and LoadScreen::Draw writes `tr->color.value` etc. without the `(TextRenderer*)font` cast. The
+    local `WrappedGlyphFont* tr = font;` stays, tagged fakematch: `font->` directly is 7 bytes off (the text-pointer load moves after
+    sx / sy). Col403 is Color (`white.value`), exact.
+  - GlyphColor is Color: glyph_font.h's `Color color;` at 0x120; Color gets GlyphColor's `operator unsigned() const` (the font's quads
+    read the colour through it; PrintWide stays at 9 differing bytes). DrawNameTagWide reads `color.r / g / b` instead of the
+    `(const BYTE*)&color` cast (exact).
+  - LoadingLabel is LoadScreen: the class moved from unk_403270.h to include/load_screen.h (forward declarations of SpriteA / SpriteB /
+    WrappedGlyphFont), included by unk_403270.h where it was and by unk_481390.h in place of LoadingLabel. SetValue = Init 0x4033f0,
+    SetProgress = Draw 0x403890, x / y / size = offset / scale / mode. RaceSession::Run / RunAttract and the stage loader
+    (unk_40c790.cpp, unk_40fcc0.h's `label`) use the LoadScreen names.
+- Reactors: all six (FUN_004a2440, LoadConfig 0x411600, LoadSlot 0x44d6a0, SnowFall 0x474c50, SunFactor 0x45dac0, CheckTriangles 0x4a7920)
+  stayed exact after every step; no count settle needed.
+- Not landed (measured, reverted): SceneName::Assign as `view->name = "Car camera";` (SceneName::operator=, std::string's assign), with
+  Assign / Grow / Eos retired from scene_object.h. RaceSession::Run goes to 1620 differing bytes and RunAttract to 751, because VC6 expands
+  _Eos inline in std::string's assign, while the original calls _Eos 0x402960 out of line. This is a codegen difference, not a count
+  effect (calls.py: the 0x3cb `call _Eos` is missing). The stand-in stays.
+- Result (full run): per-function results identical to the baseline in all 2085 functions (MATCH 2024 / NONMATCHING 61 / DIFF 0 /
+  COMPILE FAILED 0). reloccheck 105 findings, 0 definite. relocset 6. ehcheck 500 identical / 2 definite (unchanged).
+  - Phantoms 666 -> 660 definite: TextRenderer::Print plus the five LoadingLabel rows. No new finding; the other diffs are line
+    shifts only.
+  - Every `//` line of the main repo's versions of the changed files is present (the moved blocks are in color.h / sprite.h /
+    load_screen.h).
+- Leads:
+  - SpriteA (unk_403270.h) is Sprite (ctor 0x4a8580 / dtor 0x4a86d0) and Res403 is Texture (0x4a8030, Upload 0x4a8350): 4 definite
+    rows. This needs names for Sprite's fields: unk18 / unk1c blend, unk20 / unk24 wrap, unk40 / unk60 colours, unk9c flags. Those
+    fields are used in unk_4aa430 / unk_481390 / unk_4856e0.
+  - SpriteB is LoadingScreen (include/loading_screen.h, which cannot be included in the loading TU).
+  - Stage::loadingLabel (stage.h, int at 0x1364) could be LoadScreen*. That would remove the five `(LoadScreen*)loadingLabel` casts in
+    unk_40c790.cpp and `(int)label` in CreateStage, but adds a forward declaration to every stage.h TU, so measure the reactors.
+  - Pt403 (unk_403230.cpp) is Vec2 (2 definite rows), which is in unk_481390.h.
+
+## Iteration 238 (phantoms.py folded detection) (2026-12-15)
+
+- Problem (iteration 237 merge review): RaceMode's 15 definite rows pointed at linker-folded empty functions (0x48e660 x14, 0x4890c0 x1)
+  that many classes' vtables share; a declaration whose "real" address is a folded body does not show the declaring class is wrong.
+- Rule (tools/phantoms.py `folded_addresses`): a row that would be `definite` becomes `folded` when its address is a folded body: the
+  markers at it define functions of two or more distinct classes (never fires in the current tree), or the original body in
+  build/v100.json is at most 6 bytes (`ret`, `xor eax,eax; ret`, `mov eax,1; ret n`). Suspect rows are not touched. Folded rows keep
+  every field and gain `; folded address: ...` in the reason; they form their own section ("# folded") of analysis/phantom-findings.txt,
+  after the suspect rows; the summary line ends with `, N folded`; exit status still counts definite only.
+- Before/after (same objects, one full match run: MATCH 2024 / NONMATCHING 61 / DIFF 0): 666 definite (text 610, objects 56) -> 595
+  definite (text 558, objects 37) + 71 folded; suspect unchanged (60). Diff of the findings: exactly the 71 rows left definite, each now
+  `[folded]` and otherwise identical. Addresses: 0x48e660 14, 0x403130 17, 0x402c90 9, 0x4414c0 8, 0x490ad0 7, 0x402aa0 6, 0x4243c0 3,
+  0x4031e0 2, 0x403c90 2, 0x4890c0 1, 0x414480 1, 0x4af1b0 1.
+- Caveat: the size rule is by body size, so small real template members (basic_string::max_size 0x402aa0, vector Destroy 0x403130) fold
+  as well; they are shared constant/empty bodies in the original too. Larger shared bodies (0x4013b0, 8 bytes) stay definite.
+- Merge review (iteration 238): both accepted. w1: color.h / sprite.h / load_screen.h split out at the old include positions (token
+  stream unchanged), loading_replay.h's TextRenderer copy retired, GlyphColor = Color, LoadingLabel = LoadScreen; no reactor moved;
+  steering kept, tagged: `WrappedGlyphFont* tr = font;` in unk_403230.cpp (was the TextRenderer cast local). SceneName::Assign reverted:
+  VC6 inlines _Eos in std::string assign where the original calls 0x402960 — codegen, not count. w2: phantoms.py now classifies rows
+  whose real address is a <= 6-byte shared stub (or carries several classes' markers) as `folded`, own section and count. Accepted
+  as is: a shared empty/tiny body cannot say which class owns a declaration, so folded is the honest label even for the
+  string/vector stand-in rows it catches (those stay tracked as tagged stand-ins). Rung 0c now counts definite only.
+
+## Iteration 239 (phantoms: top five files) (2026-12-15)
+
+- Files: include/model_cache.h, mesh_set.h (new), sprite.h, unk_45e480.h, unk_40c9b0.h, unk_4018f0.h, unk_4ade80.h, unk_4ade40.h, unk_4ae4b0.h,
+  unk_4b8b10.h, unk_419f00.h, unk_41b9e0.h, unk_44d260.h, unk_44ea60.h, unk_411600.h; src/unk_4ade40.cpp, unk_4ae4b0.cpp, unk_45e480.cpp,
+  unk_452b20.cpp, unk_40c790.cpp, unk_411170.cpp, unk_41b7f0.cpp, unk_44d260.cpp, unk_44ea60.cpp, unk_491fb0.cpp, unk_4303e0.cpp, unk_474c50.cpp.
+  ~165 single-file compiles (k-probes in scratch copies / restored headers, never kept), 2 full runs. Old text in `#if 0` under dated lines.
+- Done (all real classes; per-function results identical, only renamed symbols differ):
+  - ModelCacheState is one class (include/model_cache.h, moved from unk_4ade80.h, which includes it at the old place): its constructor
+    0x4ade40 (was CarModelCache::CarModelCache over the raw-field view unk_4ade40.h with a volatile store and two uninitialised chars) is
+    now `ModelCacheState::ModelCacheState() { device = 0; grouped = 0; }` with the inline List / vector member constructors: exact first
+    try. CarModelCache (Car) and StModelCache (Stage) are typedefs of it (Car's flag0 = grouped; Release takes ModelObject*, the Stage passes
+    blockObjs.first[n] and (ModelObject*)obj18, Preload a vector<ModelObject*>; Stage::ReloadModels calls modelCache.Reload, the ModelRoot cast
+    is gone). ModelCacheUpload (unk_4ae4b0.h) derives ModelCacheState (vertices / indices for &b1c / &b2c); unk_4ade40.h is disabled.
+    Note: model_cache.h must be included after the first code line of unk_45e480.h (next to the typedef): included among the header's
+    leading #includes, every Car TU hits VC6's C1001 (msc1.cpp 1794) at the first template, the /YX precompiled-header region limit.
+  - CarTextureCache is TextureCacheState (typedef, texture_cache.h included by unk_45e480.h; ModelFile's ctor takes TextureCacheState*).
+  - OwnedSet / J_WiperSet / LoadDriverMeshSet are MeshSet (moved to include/mesh_set.h, included by unk_4018f0.h at its old place and by
+    unk_45e480.h): Car::set1ff8 / set2080..set2094 are MeshSet*, LoadWipers uses wipers->owner (was the view's node).
+  - MeshHandleList is ChunkList (Car::meshes, AddFlagged); ChunkList declares the shared 22-byte vector constructor 0x405580 (Config::Config's
+    body; the row is re-keyed, see below).
+  - MaterialSprite::Assign is Sprite::Assign: sprite.h declares Assign for every TU (it was under SPRITE_EH_LAYOUT).
+  - StSceneObj::Place is ModelObject::TintVertices; the type-3 parts are Cameras (`part->autoFov = 1`, StObjVec = vector<Camera*>).
+  - StColModel / StColTree are ColHolder / ColModel (unk_40c790.cpp includes unk_419f00.h; `m->p->pad24` for the StColTreeStats view).
+    0x41b9e0 is ColHolder::Update (frees the model's local arrays, ColModel::FreeVerts 0x41b530); BodyAttachRef and BodyAttach
+    (unk_41b9e0.h, unused since iteration 218) are retired.
+  - SlotStore (a data-less view of SaveGame) is retired: LoadRelay / SaveRelay / SaveStats / GetSlotInfo are SaveGame members; the callers
+    (Game::StartRace, the career end in unk_491fb0.cpp, SlotMenu::RefreshSlots) call `save->...` directly; G7_SlotStore gone. SaveRelay is
+    `(int level, bool advance)`: (char, char) changes StartRace's argument pushes (1883 bytes), (int, int) changes SaveRelay's body (493 bytes);
+    int + bool is exact on both sides.
+- Reactors (measured after each step): the Sprite::Assign step flipped SnowFall 0x474c50; typedef k-probes (after the includes, at the end of
+  the last header, and before the includes) do not move it: it is the iteration 177-180 / 236 register tie, settled the known way:
+  FillSnowVerts back to `for (int j = n; j > 0; j--)` (tagged fakematch, dated). The ColHolder / BodyAttach step flipped FUN_004a2440
+  (k-probes on unk_41b9e0.h: off at +1..+16 and -1, exact at -2, -6, +20, +40) and LoadConfig 0x411600 (exact at +1 and -1 only, off at 0,
+  +2..+5, -2..-4). Settled: winmain by the SlotStore retirement (exact after it); LoadConfig by typing the Stage's first word in
+  StageConfigLoader's pad (unk_411600.h `SceneNode* obj18; char pad1c[0x184];`, +1, tagged fakematch like iteration 236's sky / weather).
+  Tried and not kept: SOwnedSet retirement in stage.h (-2: LoadConfig 9 bytes), retiring GameView::FUN_00432b00 (unk_491fb0.cpp calls it).
+- Result (full run): MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0, every per-function line identical to the baseline except seven
+  renames (ColHolder::Update, SaveGame::LoadRelay / SaveRelay / SaveStats / GetSlotInfo, ModelCacheState::ModelCacheState, the Car ctor's
+  SYMBOL with TextureCacheState); reloccheck 105 findings, 0 definite; relocset 6; ehcheck 500 identical / 2 definite (unchanged); phantoms
+  589 -> 562 definite (-30 rows; three re-keyed, not new: ChunkList::ChunkList 0x405580 is the old MeshHandleList::MeshHandleList row, and
+  ModelCacheState::BuildVertices / BuildIndices moved file with the class). Per file: unk_40c9b0.h 18 -> 10, unk_45e480.h 16 -> 5,
+  unk_452b20.cpp -4 (J_WiperSet, LoadDriverMeshSet), unk_4303e0.cpp -2 (G7_SlotStore), unk_41b9e0.h -2, unk_4ade40.h -1. Every `//` line
+  of the main repo's versions of the changed files is present (the one exception is the Car ctor's renamed SYMBOL line, kept as a dated line).
+- Not done (leads):
+  - unk_441370.cpp (6 non-string rows): untouched (budget). TSE_View::DrawRallyV needs RallyInfo's string arrays copied out of line; the
+    TSG_RectVector helpers are the protected std::vector helpers (as unk_4303e0.cpp's G10_RectVector and G6_RectLookup).
+  - unk_4303e0.cpp: GetTyreDynamicsId 0x48e800 sits between RaceMode methods (0x48e7b0, 0x48e820) and is called with the RaceMode in ecx
+    (ret 8): it is `int RaceMode::GetTyreDynamicsId(int rally, int stage)` (unk_481390.h: all six reactors). PlayVictoryVideo 0x452530 is
+    called with the Game in ecx: a Game member defined in unk_452530.cpp (+1 in unk_4303e0.h for winmain). G5_endFrame 0x432b00 likewise
+    (GameView::FUN_00432b00 is called from unk_491fb0.cpp).
+  - ModelCacheState::BuildVertices / BuildIndices are ModelCacheUpload::UploadVertices / UploadIndices (vector<void*>* vs vector<Mesh*>*):
+    define them as ModelCacheState members and retire ModelCacheUpload.
+  - unk_45e480.h: CarList (AddTail / RemoveNode) vs List (its inline dtor differs: the Car destructor); CarEventQueue = TrailQueue + the
+    U40B4E0 constructor 0x40b4e0 (one class with QueueId / QueueEntry-like element arrays: the Car's EH states depend on them).
+  - unk_40c9b0.h: StCityLight (CityLight's ctor takes the LightSource / TextureLoader views of SceneNode / TextureCacheState), StGridEntry
+    (StageDerived 0x4147f0), StSign (SceneXform ctor 0x40a680 + U40A7B0Owner::Sync: two classes for one object), StModelFile (ModelFile, its
+    materials lists), StStageRaw (LoadConfig / StageGrid / LoadSounds as Stage members, net 0 for LoadConfig). stage.h: SBodyAttach is
+    ColHolder, SOwnedSet unused (both move LoadConfig: re-settle together).
+  - unk_452b20.cpp: H_Part -> ModelObject (position / local / boundsA.a.z / b.z, Show = Detach, SetParent = AttachTo with H_Body -> CarBody),
+    J_Effect -> WindowRain (needs SceneNode base), LoadDriverObject (ModelFilePart is a ModelObject view).
+- Merge review (iteration 239): accepted. One ModelCacheState (model_cache.h; ctor 0x4ade40 natural, exact first try), CarTextureCache
+  = TextureCacheState, MeshSet (mesh_set.h) for OwnedSet/J_WiperSet/LoadDriverMeshSet, MeshHandleList = ChunkList, StColModel/StColTree
+  = ColHolder/ColModel, SlotStore's methods are SaveGame's (SaveRelay(int, bool)); phantoms 589 -> 562. Steering kept, tagged:
+  SnowFall's FillSnowVerts loop spelling (the iteration 177-180/236 tie, now `for (int j = n; j > 0; j--)`), LoadConfig settled by
+  typing StageConfigLoader's first padding word (SceneNode* obj18). Build quirk: model_cache.h after unk_45e480.h's first code line
+  (VC6 C1001 /YX limit otherwise).
+
+## Iteration 240 (phantom leads) (2026-12-15)
+
+- Files: include/unk_481390.h, unk_4303e0.h, unk_452530.h, model_cache.h, unk_4ae4b0.h, unk_414750.h, unk_40fcc0.h, unk_40c280.h, unk_40c9b0.h,
+  unk_40a7b0.h, unk_409690.h, unk_411600.h, unk_415370.h, stage.h; src/unk_4856e0.cpp, unk_4303e0.cpp, unk_452530.cpp, unk_4ae4b0.cpp, unk_4ade80.cpp,
+  unk_452b20.cpp, unk_4147f0.cpp, unk_416df0.cpp, unk_40c790.cpp, unk_40a640.cpp, unk_414fe0.cpp. ~80 single-file compiles (10 of them LoadConfig
+  k-probes on a restored copy), 2 full runs (baseline, final). Old text in `#if 0` under dated lines.
+- Done (all real classes; every function's bytes kept, renames only):
+  - RaceMode::GetTyreDynamicsId 0x48e800 (was the free `int __stdcall GetTyreDynamicsId(int, int)`; G7_RaceMode / G9_NetRace retired, the callers
+    use race / net directly). Game::StopMusic 0x432b00 (was `void __fastcall G5_endFrame(GameView*)` with `((Game*)self)->` and the extern "C"
+    FUN_00432b00 stand-in; Game's own callers call StopMusic()). Game::PlayVictoryVideo 0x452530 (was the free PlayVictoryVideo(); G7_VideoCaller
+    retired; unk_452530.cpp includes unk_4303e0.h with its prerequisite headers). GameView::FUN_00432b00 stays (unk_491fb0.cpp calls it through
+    DAT_0056b0c8): its row now names Game::StopMusic (rename only).
+  - ModelCacheState::UploadVertices / UploadIndices 0x4ae4b0 / 0x4ae910 (were BuildVertices / BuildIndices declared on ModelCacheState and
+    defined on the ModelCacheUpload view; the view is retired). They take `std::vector<void*>*` (Reload's batch of cache entries); the bodies
+    read each entry as `(Mesh*)`.
+  - unk_452b20.cpp: H_Part is ModelObject (pos / matrix / boxMin / boxMax = position / local / boundsA.a.z / boundsA.b.z, Show = Detach,
+    SetParent = AttachTo) and H_Body is CarBody (m = local.m, vel) in Car::UpdateVisuals's H_Car view and H_Slot; H_AddPos takes ScenePoint*.
+    Exact first try (the function reacts to its local-symbol count; no local changed).
+  - StageBase is {vptr, SceneNode* node} (was `int pad[0x10]`, a 0x44-byte class for an 8-byte object): GridRef (unk_40fcc0.h, ctor 0x416df0)
+    is StageBase, StGridEntry (unk_40c9b0.h, ctor 0x4147f0) is StageDerived; StEntryVec / GridRefVec hold them. The Stage constructor news
+    `StageDerived(blockObjs.first[n])` and reads `e->node` (was `(SceneNode*)e->d[1]`): Stage::Stage 0x40c9b0 (NONMATCHING) 4904 -> 4880
+    differing bytes, 8646 -> 8644 bytes (orig 8656), insdiff --norm 478 -> 434 lines.
+  - StSign / SceneXform are U40A7B0Owner (one 0x68-byte class: ctor 0x40a680, dtor 0x40a7b0, Sync 0x40a7f0, Set58 0x40a830; the ctor's inline
+    helpers take ScenePoint / SceneTransform, exact first try), and U40A7B0Target is the CarBody (m_target; Sync writes position / local and
+    calls CarBody::Reset 0x41be00). The word at 0x4c is `float unk4c` (1.45 for the stage's signs and checkpoints).
+  - StStageRaw::F415370 is Stage::LoadSounds 0x415370 (was StageSoundLoader::LoadSounds, a data-less view; the body keeps its FLD offsets).
+- Reactors (measured after each step): only the StSign / U40A7B0Target step flipped LoadConfig 0x411600 (3 bytes). k-probes (typedefs at the
+  file top): exact at +5, +8, +10, off at +1..+4, +6, +7, +9. Settled with +5 real declarations: four more Stage words typed in
+  StageConfigLoader's pad (unk_411600.h: unk130 0x130, gridCols 0x194, gridRows 0x198, cells19c 0x19c, plus the split pad; tagged fakematch,
+  dated, like iterations 236 / 239). The other steps kept all six reactors exact (winmain FUN_004a2440, LoadConfig, SaveGame::LoadSlot,
+  SnowFall, Car::SunFactor, ModelObject::CheckTriangles).
+- Result (full run): MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; every per-function line identical to the baseline except the
+  renames above and Stage::Stage (better); reloccheck 105 findings, 0 definite (finding set unchanged); relocset 6; ehcheck 500 identical / 2
+  definite (unchanged); phantoms 562 -> 549 definite (-13; no new row, one rename-only row: GameView::FUN_00432b00 -> Game::StopMusic). Every
+  `//` line of the main repo's versions of the changed files is present in the tree.
+- Not done (leads):
+  - J_Effect -> WindowRain: WindowRain derives EffectBase; making it a SceneNode needs Init's int copies (posX/Y/Z, MeshBounds words) over
+    SceneNode's float members and a slot-6 signature (EffectBase vf6(RenderDevice*, Camera*, int) vs SceneNode::Draw(DrawDevice*, void*,
+    DrawQueue*)) unified first. CarRain (already a SceneNode) could AttachTo directly, but the row stays until WindowRain moves.
+  - LoadDriverObject: needs ModelFile::parts (unk_45e480.h) as ModelObject* (ModelFilePart is a ModelObject view; FirstMesh 0x4649b0 would
+    become a ModelObject member: model_object.h, the CheckTriangles reactor).
+  - unk_40c9b0.h: StModelFile (blocked on the Stage's StList materials, iteration 229), StCityLight (CityLight's ctor reads LightSource /
+    TextureLoader views with a volatile fakematch), StStageRaw::LoadConfig / Build / Fill (definitions on the StageConfigLoader / StageGrid
+    views, whose members differ in type from the Stage's at the same offsets; LoadConfig is the reactor itself).
+  - unk_441370.cpp DrawRallyV: untouched (RallyInfo's by-value copy with the out-of-line string copy, the std::string stand-in topic).
+  - stage.h SOwner40A7B0 is unused (retiring it moves LoadConfig: re-settle with it).
+- Merge review (iteration 240): accepted. RaceMode::GetTyreDynamicsId, Game::PlayVictoryVideo, Game::StopMusic (was G5_endFrame),
+  ModelCacheUpload retired, H_Part = ModelObject, StageBase/StageDerived/U40A7B0Owner/CarBody for the unk_40c9b0.h views,
+  Stage::LoadSounds; Stage::Stage 4904 -> 4880; phantoms 562 -> 549. Steering kept, tagged: LoadConfig settled by +5 real Stage words
+  typed in StageConfigLoader's pad (unk_411600.h).
+  The `((GameView*)this)->SwitchMusic(0, 0)` view cast in Game (unk_4303e0.cpp) predates this round; GameView is a view of Game (lead).
+
+## Iteration 241 (GameView = Game) (2026-12-15)
+
+- Files: include/unk_481390.h, unk_4303e0.h, unk_450ee0.h, unk_411600.h, unk_452380.h, unk_452530.h, unk_441370.h (comment only); src/unk_4303e0.cpp,
+  unk_452380.cpp, unk_452530.cpp, unk_491fb0.cpp, unk_4856e0.cpp, unk_490950.cpp, unk_48f670.cpp, unk_481390.cpp, unk_40b0c0.cpp, unk_46a8a0.cpp,
+  unk_44d260.cpp, unk_42c2b0.cpp, unk_43d770.cpp, unk_437ea0.cpp, unk_441370.cpp, unk_425d80.cpp, unk_427600.cpp, unk_43a390.cpp, unk_44ea60.cpp,
+  unk_40c790.cpp, unk_403230.cpp (comment), unk_474c50.cpp. ~50 single-file compiles (k-probes on a restored copy, never kept), 2 full runs
+  (baseline, final). Old text in `#if 0` / dated `was` lines.
+- Evidence: GameView (unk_481390.h) had Game's layout (every member at Game's offset; DAT_0056b0c8 is set by the Game ctor to `this`), and its
+  methods were Game code (GetMenuItems 0x432a00 reads Game::menuItems, SwitchMusic 0x432b30 Game's music fields, FUN_00432b00 = Game::StopMusic,
+  ConfirmDialog / SaveHighscores / FUN_004360c0 already declared on Game).
+- Done:
+  - GameView (and its StageTable view) in `#if 0` in unk_481390.h; the header now has `class Game;` + `extern Game* DAT_0056b0c8;`. Game declares
+    GetMenuItems 0x432a00, StartMusic 0x432aa0 (was the free `__fastcall G5_beginFrame(GameView*)` with the extern "C" FUN_00432aa0 stand-in),
+    SwitchMusic 0x432b30, Update 0x432c00, UnlockCarsForRank / UnlockCarsForRankEach 0x452380 / 0x452470, ShowCountryVideo 0x4526e0; their
+    definitions are Game:: (bodies use members, the `Game* g = (Game*)this;` aliases gone). Game::text1390bc is rankText (the name both views use).
+  - 0x432c00 is defined as Game::Update (was MenuGame::Update with `Game* g = (Game*)this;`); Game's own calls drop `((GameView*)this)->` /
+    `((MenuGame*)this)->`. MenuGame::Update stays declared on the view (18 m_game callers).
+  - All 13 `((GameView*)this)->` casts in unk_4303e0.cpp gone; `DAT_0056b0c8 = this;`. GetStageTable() / StageTable is Game::trackSelect
+    (FUN_00443620 / FUN_00443580 = TrackSelectMenu::GetStageCount / GetRallyCount: unk_4856e0.cpp, unk_44d260.cpp), GetSlotMenu() is
+    Game::slots (DrawCaret), GameSound::FUN_0049b730 calls are SoundSource::Play, textures1 / textures2 are the typed caches (unk_490950.cpp:
+    `&DAT_0056b0c8->textures1`, its `(CarTextureCache*)` casts gone), offsetof(Game, torqueMultiplier) (unk_46a8a0.cpp).
+  - TUs that read Game members include unk_4303e0.h and its prerequisite headers (all compiled first try except two local clashes: unk_4856e0.cpp's
+    `extern char DAT_0057ba35` vs unk_43a390.h's unsigned char (local line retired), unk_40b0c0.cpp needed unk_4843e0.h before rallytrophy.h).
+    unk_44d260.cpp includes them after SaveGame::LoadSlot (its first Game read is in 0x44deb0).
+  - m_game (MenuGame*) sites: `m_game->rankText` (MenuGame has it); records / GetMenuItems / SwitchMusic go through `((Game*)m_game)`, tagged
+    interim view casts (unk_42c2b0, unk_43d770, unk_437ea0, unk_441370 TD_Records, unk_425d80): they go when MenuGame is Game.
+  - In TUs that include unk_4303e0.h, `((MenuGame*)DAT_0056b0c8)->DrawMenuFrame` and `((Game*)DAT_0056b0c8)->` are `DAT_0056b0c8->`; unk_4856e0.cpp
+    calls Game::FUN_00437770, and MenuGame::FUN_00437770 (its only caller gone; the iteration 206 lead) is in `#if 0`.
+  - Not done: unk_403230.cpp keeps its one-method GameView (FUN_00432c00): it cannot include unk_481390.h: include/loading_replay.h's own NetRace
+    copy (with `session`, read in that TU) is a C2011 redefinition (probed: the only 2 errors). GameCacheView (unk_491fb0.cpp), StageRecordGameView
+    (stage_record.h), FB1_GameView (unk_44d260.cpp), SMF_STR / GaugeTextures / SfxRec / Z6_GameData / C4_Icon raw views of DAT_0056b0c8 are other views.
+- Reactors (measured after the steps): winmain FUN_004a2440, SaveGame::LoadSlot, Car::SunFactor, ModelObject::CheckTriangles stayed exact.
+  LoadConfig 0x411600 (6 bytes) and SnowFall 0x474c50 (4 bytes) flipped with the unk_481390.h change.
+  - LoadConfig k-probes (typedefs at the top of unk_411600.h): exact at +2, +3, +6, off at +1, +4, +5, +7, +8. Settled with two real Stage words
+    typed at the end of StageConfigLoader's pad24b8 (pointCount 0x24d0, sounds24d4 0x24d4; +2), tagged fakematch like iterations 236 / 239 / 240.
+    Tried: SOwnedSet retirement in stage.h alone (6 bytes), and with four typed words (npfRecs..sounds24d4, 9 bytes): reverted.
+  - SnowFall: the iteration 177-180 / 236 / 239 tie: FillSnowVerts back to `int j = n; while (j--)` (tagged fakematch, dated).
+  - The later MenuGame::FUN_00437770 retirement kept winmain and LoadSlot exact.
+- Result (full run): MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; every per-function line identical to the baseline except seven
+  renames (Game::GetMenuItems, StartMusic, SwitchMusic, Update, UnlockCarsForRank, UnlockCarsForRankEach, ShowCountryVideo); reloccheck 105
+  findings, 0 definite (finding set unchanged); relocset 6; ehcheck 500 identical / 2 definite (unchanged); phantoms 549 -> 544 definite (the five
+  GameView rows of unk_481390.h and MenuGame::FUN_00437770 gone). Re-keyed, not new: the 0x432c00 rows: GameView::FUN_00432c00 (unk_403230.cpp)
+  now names real Game::Update, and the view declaration MenuGame::Update (unk_450ee0.h) is the row the GameView::FUN_00432c00 row of
+  unk_481390.h was (the definition moved to the real class). Every `//` line of the main repo's versions of the changed files is present.
+- Leads: MenuGame = Game (37 files; removes the `((Game*)m_game)` interim casts and the MenuGame rows; Game's prerequisites make it a header
+  round); loading_replay.h's NetRace copy (then unk_403230.cpp's GameView goes); GameCacheView (LoadTask view of the texture caches) and the raw
+  DAT_0056b0c8 offset views listed above; GameSound (MenuGame::Play) is SoundSource.
+- Merge review (iteration 241): accepted. GameView retired into Game (13 casts gone, 7 Game methods named); phantoms 549 -> 544.
+  Judgement accepted: 0x432c00 is defined as Game::Update; the MenuGame::Update declaration on the view stays (18 callers) and
+  replaces an equivalent phantom row — it goes with MenuGame = Game (next), as do the five tagged `((Game*)m_game)` interim casts.
+  Steering kept, tagged: LoadConfig +2 typed Stage words in StageConfigLoader's pad; SnowFall's loop spelling (the recurring tie).
+- 2026-12-15 (after iteration 241, user direction): the user's goal is 100% byte-exact as the base for a cross-platform Rust
+  rewrite. The loop now aims directly at the 61 NONMATCHING functions: type/structure work in their own TUs and classes (real types
+  move codegen — Vec3 operator=, Stage types), size-cause functions first (35 of 61; most likely to hide logic differences), one or
+  two Opus agents per round each owning one or two functions. Global phantom/stand-in cleanup only where it serves those functions.
+  tools/patch_exe.py (hooks our compiled copies into a runnable exe) is the later functional check — never launched visibly.
+
+## Iteration 242 (ProjectMeshes, ReadBatch) (2026-12-15)
+
+- **Real vertex types fixed ReadBatch's register swap.** ModelFile::ReadBatch 0x4b1af0: 969 / 970 bytes, 455 differing -> 970 / 970, 86.
+  The batch readers now allocate `new EffectVertex[n]` (include/unk_47c460.h; same 0x2c-byte vertex with empty ctor/dtor, relocset clean),
+  read each vertex record into a typed record temp (EffectVertex for BATCH, a new 0x24-byte Batch2Vertex for BATCH2: the EH state 2 the
+  original has) and copy fields (`v[i].position = rec.position; ... v[i].u2 = rec.u;`), and read the triangle record into a plain
+  function-scope `unsigned short tri[4]`. BmfVertex, TriBuf and TmpN are in `#if 0` (dated). The long-standing file=ebx / ntris=ebp swap
+  (all earlier notes) came from the raw `unsigned int* q/r` dword views: the typed copy gives the original's registers with no steering.
+- **TriBuf was not needed.** A function-scope `unsigned short tri[4]` keeps the loads after the `*p++` stores like the original (only a
+  block-scope array lets VC6 CSE them: 954 bytes), and has no EH state: ehcheck --nonmatching now reports the same structure (13 states).
+  Iteration 220's "601, worse" for a dtor-less TriBuf was the swap alone (insdiff showed no other difference).
+- ReadBatchSmall 0x4b1ec0 stays exact in the same typed form, and its volatile stores, `a` copy, TmpN<9> and word-5 cursor are gone. One
+  steering line is left, tagged `// fakematch:`: a named colour `DWORD c = rec.color | 0xff000000;` (without it, 86 bytes differ - the
+  same scratch-rotation hunk as ReadBatch's).
+- **Scratch rotation lever (observed):** a value held in a named local (or an inline helper's parameter) is register-allocated outside the
+  eax/ecx/edx rotation, so the NEXT temp reuses eax; the same value as an expression temp advances the rotation by one. In ReadBatch the
+  original's u load after the colour store gets eax (the named-colour behaviour), but in Big a named colour also flips file/ntris back
+  (969 / 601, the swap only) while in Small it does not. Big and Small are now the same source except the record type and Read sizes,
+  so the deciding difference is still unknown. Not a tie mechanism: 0..60 file-scope / 1..13 block-scope typedefs, renames of file /
+  ntris / i, record and Read sizes, and Small-before-Big order all leave the registers unchanged; an extra live `ReadModelInt(file)` does too
+  (not a close weight call). With the named colour, indexed tri stores (`idx[i * 3 + k]`) keep file=ebx but strength-reduce to one pointer
+  (447). Remaining in ReadBatch: that rotation hunk and its follow-ons (loop 2, tail, string block register names).
+- ParallelShadow::ProjectMeshes 0x471ab0: no change kept (~5 compiles). From the original listing: after the kind1c test it stores
+  table->records[i] to a slot before the count / triangleCount loads; i lives in ebp (homed in a slot) and that ebp is also the zero for
+  both At(i) calls and the `begin == 0` arm. Hoisting `faces = table->records[i]` there: 1789 / 1111 / insdiff 230 (was 1792 / 1059 / 224);
+  with `for (; i < count;)` 1779 / 1141 / 240. Lead: the zero-in-ebp is the i variable kept live from `unsigned i = 0` through the At()
+  calls; what makes VC6 give i (not obj) the callee-saved register is still open.
+
+## Iteration 242 (SlotMenu::Frame, ScanObstacles) - 2026-12-15
+
+- **SlotMenu::Frame 0x44ed90: 3384 -> 3386 B (original size), 223 -> 1 differing byte.** The AppendChar hunk (the -2 gap of ~10
+  rounds) was the inline depth/shape of the std::string stand-in, not the expression: C_Str::AppendChar is now the header's two
+  levels, `operator+=(c) { append(1, c); }` -> `AppendN(unsigned count, char ch)` with `0 < count &&` and the count in the memset
+  (either one as a literal 1: back to 3384 B), and _Eos as an inline helper through `char_traits::assign(ptr[len = n], char(0))`
+  (EosInline; the plain `ptr[len = n] = 0` leaves the movsx after the len load, 9 B). Lever for other stand-ins: model an
+  expanded std::string member with the header's own nesting and parameters; a hand-flattened body schedules differently.
+  Left: the _Eos store `mov [edi+ecx],0` (n base, ptr index) builds as `[ecx+edi]`. Every count-parameter form gives ptr base, the
+  literal-1 forms and the Erase sites give n base. Not a symbol-count tie (0-8, 12..60 typedefs before Frame; 1-8 unused locals:
+  no flip); ~30 Eos/append spellings listed at the function. Real `text += c` inlines _Grow (3448 B).
+- **AIDriver::ScanObstacles 0x49ffa0: 520 -> 511 differing bytes (1146 vs 1149 B).** Types: the bodies are the real CarBody
+  (position, `vel` Vec3 at 0x1cc, forward = local.m[8..10]) instead of the AiBody view (bytes identical). `obstacleCount = 0`
+  before the ownCar/own loads fixes the first hunk. The dead `unk0.y` copy and the original's ob base +8 come with
+  `ob->unk0 = ocb->position; obstacles[i].unk0.y = 0;` (or `obstacles[i].unk0 = ...`), but VC6 then merges the two `valid = 0`
+  exits (1138-1139 B) in every exit spelling tried; the open question for the size gap is what keeps those two blocks apart.
+  Left also: call-arg scratch registers of the Vec3 operator calls, the lea [ebp+0x1cc] CSE in the own-speed dot product, fcom.
+- **Header change for the next round (include/unk_481390.h, not done: include/ was owned by another agent):**
+  `void BuildObstacleCorners(Obstacle* ob, CarBody* src);` (src->boxMin/boxMax are CarBody's bounds at 0xa0/0xac (SceneNode::boundsA
+  fields), src->matrix is local.m); then the last `(AiBody*)ocb` cast in ScanObstacles and the AiBody view (with its Forward()
+  method) can go. Measure BuildObstacleCorners 0x4a1390 (exact today) and ScanObstacles after it.
+- Result (one full run): MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 105 findings, 0 definite; relocset 6;
+  ehcheck 500 identical / 2 definite (unchanged); phantoms 544 definite (unchanged). Only src/unk_44ea60.cpp and src/unk_49fee0.cpp
+  changed; every `//` line of their main-repo versions is present. ~140 single-file compiles.
+- Merge review (iteration 242, first round aimed at the 61): both accepted. SlotMenu::Frame 223 -> 1 differing byte at the original
+  size (the std::string stand-in shaped like VC6's own AppendChar -> AppendN(1, ch) nesting; last byte is the _Eos store's base/index
+  order). ModelFile::ReadBatch 455 -> 86 at the original size (typed EffectVertex records fixed the file/ntris register swap; EH now
+  matches); ReadBatchSmall stays exact with less steering (one tagged named colour). ScanObstacles 520 -> 511 on the real CarBody.
+  ProjectMeshes unchanged (1059). Next header step from w2: declare BuildObstacleCorners(Obstacle*, CarBody*) to retire AiBody.
+
+## Iteration 243 (SlotMenu::Frame, ScanObstacles) - 2026-12-15
+
+- **AiBody's users are gone; the struct stays for the count.** include/unk_481390.h declares `BuildObstacleCorners(Obstacle* ob, class
+  CarBody* src)`; src/unk_49fee0.cpp reads the real CarBody everywhere (CheckObstacles `body->vel`, ScanObstacles without the
+  `(AiBody*)ocb` cast, FUN_004a0e60 `vel.z / vel.x`, FUN_004a1050 and BuildObstacleCorners `boundsA.a` (min) / `boundsA.b` (max) at
+  0xa0 / 0xac, `local.m`, `position`). All six exact functions of the file stay exact (BuildObstacleCorners 0x4a1390 286 B);
+  ScanObstacles unchanged (1146 / 1149 B, 511). The parameter change alone is neutral for the six reactors.
+- **Removing the AiBody struct is about -21/-22 symbols** before the reactors: FUN_004a2440 (winmain.cpp, 1973 differing) and
+  StageConfigLoader::LoadConfig 0x411600 (9 differing) flip; SnowFall, LoadSlot, SunFactor, CheckTriangles stay exact. Typedef probes
+  after the removed struct: k = 21 and 22 restore all six, k = 23 flips LoadConfig and SnowFall::SnowFall 0x474c50 (4 B). No natural
+  21/22-weight real declaration was found for this header (the views it still holds - OverlayImage = LoadingScreen, SessionObject =
+  VidImage, LoadTask = TextureCacheState - are removals, and retiring them touches unk_4303e0/unk_4856e0/unk_445e80/unk_452530). So
+  AiBody stays defined but unused, tagged `fakematch:` (dated) in the header; retire it together with one of those view retirements
+  (combined delta -64) or with a real +21/22 set.
+- **SlotMenu::Frame 0x44ed90 (still 1 byte, the _Eos `[edi+ecx]` vs `[ecx+edi]`).** The stand-in already has VC6's <xstring> shape
+  (checked against toolchain/vc98/include/xstring: `operator+=(_E)` -> `append(1, _C)` -> `_Eos(_N)` = `_Tr::assign(_Ptr[_Len = _N],
+  _E(0))`). The real std::string does not give the n base either: `labels[m_selected].text += c` plus 8 trailing inline calls (probe)
+  calls _Grow like the original and stores `[ecx+edi]`. Standalone probes (/O2 /Oa /G6 /GX): the operand order of `ptr + len` (fill)
+  and `ptr + n` (_Eos) is decided per function, not per site: in a loop that appends a char, a std::string local with two `c_str()`
+  calls before the loop flips BOTH stores to len/n base; a local with only a destructor, a char buffer or the string alone does not.
+  In the original Frame only the _Eos store is n base (the fill keeps ptr base), so it is not that switch alone. No change from:
+  plain `ptr[len = n] = 0` in EosInline (9 B), ResizeB as the header's `resize(n)` -> `resize(n, char())` with `erase(pos, m = npos)`
+  parameters, 1-16 nested inline calls in an unused local at the top of Frame. Lead: what per-function state orders commutative
+  address operands (the c_str() probe is the only flip found; compare it with the original's other std::string expansions in Frame).
+- **AIDriver::ScanObstacles 0x49ffa0: 511 unchanged.** The u3 form (`ob->unk0 = ocb->position; obstacles[i].unk0.y = 0;`) gives
+  1139 B / 505 with the exits merged; with it the six unk4c store orders, the y = 0 store after `side = 0` and one combined condition
+  (1138 B, one exit) change nothing. The original's two exits differ only by register (ob loaded into ecx at exit 1, right after the
+  `cmp [edi+0x164],ecx` with ecx = 1, and eax at exit 2), so the merge is a register tie of the u3 build, not a source-shape question.
+- Result (one full run): MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 105 findings, 0 definite; relocset 6;
+  ehcheck 500 identical / 2 definite; phantoms 544 definite. Changed: include/unk_481390.h (parameter type + dated fakematch comment on
+  AiBody), src/unk_49fee0.cpp (CarBody reads, dated lines), src/unk_44ea60.cpp (dated line only). ~95 single-file and probe compiles.
+
+## Iteration 243 (FUN_00417540, FUN_00456b10) - 2026-12-15
+
+- **Stage::FUN_00417540 0x417540: 2334 -> 2338 B (orig 2332), 1802 -> 1548 differing; every frame slot now the original's.**
+  The 12-byte frame surplus (0x9c vs 0x90) was three 4-byte float locals (player x / z, record z) that cannot reuse a 12-byte
+  slot (a local reuses a dead slot only at >= half its size, "Stack slot sharing" above): read as 12-byte AVec copies `pp` / `q`,
+  member-wise, they land in n2's and down's slots as in the original (pp.x / pp.z at -0x18 / -0x10, q.z at -0x58) and VC6 drops the
+  dead member stores itself (the original's lone x / z or z copies). Lever: **a float local at a 12-byte object's member offset in
+  the original is a member of a dead-member-eliminated struct copy, not a scalar.**
+  Then: dv as `AnimVec dv(body->position)` (a converting ctor: the state store after the copy, x forwarded into the subtract),
+  `lo = POS; hi = POS; lo.x -= ..; rad = ..` (block exact, Erase args as the original), `a = POS; b = POS;` before both y adds
+  (the forwarded a.y, b.y reloaded: VC6 forwards a copied member into the next x87 op only when no other copy intervenes),
+  `SV->trace.sphere = &sph` through this, the f4 <= fade arm first, AVec::Length as one sqrt expression, a 1023.0f literal (a
+  named DAT keeps the constant first: fld const; fmul member), and the frontNormal / backNormal / ray names (n1 / n2 / down tie in
+  weight; the name decides, iteration 70's rule: 2 of ~14 name triples tried gave the original's order). int puns of POS / dv / sph
+  are gone; obj is the ModelObject (boundsA.a.z / b.z, local.m rows, position). Not kept: moving `dir.y = 0` after the subtract
+  (same bytes as written before, but our build then really zeroes y; the original's store sits between the y load and the
+  y store, probably (inference) the original source zeroed it after and /Oa reordered it against the pointer accesses: behaviour of the binary is
+  y = r4 - r1, kept as written). Left: DIR / ov copies store x direct before the `lea` (the original materialises the pointer
+  first; every reference / pointer / helper form fuses the copy into the subtract), ph `fst ph; fst member` order, POS += r0
+  operand order (VC6 normalises every spelling), register choices (scan loop, mode-2 path, ms in ebx).
+  Header lead (not done, include/ owned elsewhere): Car is incomplete in unk_416f30.cpp: including include/unk_45e480.h there
+  clashes (C2011 NetSession from unk_4843e0.h, ModelFile from unk_4af950.h, both also defined in unk_45e480.h's include chain).
+  Once those duplicate class definitions are unified, `int car` / `*(CarBody**)(car + 0x24)` become `player->car->body`.
+- **ViewManager::FUN_00456b10 0x456b10: 3485 -> 3491 B (orig 3489), 2068 -> 865 differing, insdiff --norm 319 -> 238.**
+  `TriCollector* trace = &buffer;` declared at the Erase with the Erase arguments read through it: VC6 folds the arguments to
+  [this+0x224 / 0x228] (the original's edi-based loads) and the late `lea` gives trace esi and the look pointer ebx, the cam/trace
+  register swap open since 2026-11-13. (Declaring trace early and assigning it there: no effect; Erase args via `buffer.`: no swap
+  fix.) The `cam` alias of look is dropped (identical bytes). Left: zoneFov fld/fstp, lo/hi loads hoisted into the radius sqrt,
+  view 6 / look-at row2 x87 forwarding, x-held inv in the normalises, `this` slot rank (-0x10 vs -0x1c).
+- Merge review (iteration 243): both accepted. FUN_00456b10 2068 -> 865 (trace pointer at the Erase call fixes the cam/trace
+  register swap open since 2026-11-13); FUN_00417540 1802 -> 1548 with the original's 0x90 frame (new lever: a float at a 12-byte
+  object's member offset is a member of a struct copy, not a scalar). Name tie noted: frontNormal/backNormal/ray were chosen among
+  descriptive names because VC6 breaks the slot-order tie by name — documented at the site; tag it `// fakematch:` if the function goes
+  exact. AiBody stays defined but unused (tagged residue): removing it is -21/-22 symbols and flips FUN_004a2440 and LoadConfig; retire it
+  together with OverlayImage/SessionObject/LoadTask (combined about -64) or with a real +21/22 set. All AI code reads the real CarBody.
+  Behaviour kept honest: dir.y = 0 was not moved (moving it changes what the build computes). Next header lead: unify the duplicate
+  NetSession/ModelFile definitions so unk_416f30.cpp can include unk_45e480.h (Car typed, raw +0x24 body offset goes).
+
+## Iteration 244 (duplicate classes, FUN_00417540) (2026-12-15)
+
+- **NetSession: one definition (include/unk_4843e0.h).** rallytrophy.h's opaque copy (`#ifndef UNK_4843E0_H`) is in `#if 0` under a dated
+  line and replaced by `class NetSession;`. Every TU that uses NetSession already included unk_4843e0.h, so unk_4843e0.h may now come after
+  rallytrophy.h (the C2011 that kept src/unk_416f30.cpp from including unk_45e480.h). Tried first: `#include "unk_4843e0.h"` in its place
+  (LoadConfig 3 bytes off, not exact either). Reactor: only LoadConfig 0x411600 flipped (6 bytes); k-probes (typedefs before unk_411600.h):
+  exact at +5, +8, off at +1..+4, +6, +7. Settled with four real Stage members typed in StageConfigLoader's pad6b4 (waterfallLoaded,
+  waterfallTex[2], river1Loaded, river1Tex[2] at 0x85c..0x874, names from include/stage.h; +4 members +1 pad = +5), tagged `fakematch:` (dated).
+- **ModelFile: one definition (include/unk_4af950.h).** unk_45e480.h's Car-side copy is in `#if 0` (dated) with `class ModelFile;`; the
+  members follow the users: `parts` is `std::vector<ModelFilePart*>` (the car, MeshSet::Load and the stage read the root nodes as model
+  parts; was `std::vector<EntryMesh*>`, which only served Attach's `(MeshVec*)&parts` cast, still there), `blocks` `std::vector<void*>`,
+  `objects` `std::vector<SceneNode*>` (Attach attaches them as SceneNodes; Car, LoadDriver and Stage::Load delete them through the virtual
+  destructor, as PolyObject* did; was `void*`). src/unk_45e480.cpp and src/unk_452b20.cpp include unk_4af950.h; the constructor's material
+  list is the loader's `List<Sprite*>*`, so the seven car call sites pass `(List<Sprite*>*)&materials`, tagged interim view casts (Car::materials
+  is CarList<MaterialSprite*>, same layout and AddTail 0x4aecf0: goes when CarList is List; LoadDriver read the LoadDriverView's BYTE[4] copy
+  before, now Car's own member). Both TUs byte-identical; no reactor moved (winmain, LoadSlot, SunFactor exact).
+- **NetRace: loading_replay.h's copy retired** (`#if 0`, dated): session is RaceMode::m_localPlayer, unk28 / unk2c RaceMode's, FUN_00485f60
+  RaceMode::AddPlayer, FUN_0048f600 ReplayRace::Load. src/unk_403230.cpp includes unk_481390.h (`*(int*)(session + 0x17ec) = v` is
+  `m_localPlayer->unk17ec = v`) and, with Game's prerequisite headers, unk_4303e0.h: its one-method GameView is in `#if 0` and LoadScreen::Draw
+  calls `DAT_0056b0c8->Update()` (Game::Update 0x432c00). All 9 functions exact. Not done: src/unk_403c90.cpp cannot include unk_481390.h
+  yet (probe: C2011 CarBody and Stage: its CarBody view is Car (recorder 0x1bed0, snapshot[1] 0x1c874), ReplayCar is Player, and a one-method
+  Stage stub), so the loading_replay.h lines moved verbatim into that TU as its local view (dated), until those three views go.
+- **Car typed in unk_416f30.cpp.** The TU includes unk_45e480.h; Stage::FUN_00417540's `car` is `Car*` and both body reads are `car->body`
+  (the `*(CarBody**)(car + 0x24)` offsets are gone, bytes identical; Stage::Load / Reset / NearSphere and the vector instances stay exact).
+- **Stage::FUN_00417540 0x417540: 1548 -> 1547 differing (2338 vs 2332 B), insdiff --norm 431 -> 426.** w139c / w13a0 are floats (the
+  AnimWord int/float union is in `#if 0`): one POS += operand order (y) became the original's. Byte-identical pun removals: dir.y = 0.0f,
+  `SV->cur = idx`, REC(i) as a typed index. The commutative fadd operand order of POS += r0 moves with unrelated type changes (union -> float
+  fixed y; float copies of pos from r[3..5] flip it back) but not with 1-5 block-scope typedefs or 0..hundreds of file-scope symbols (the
+  unk_45e480.h include left the function byte-identical): an internal tie, not the mod-64 count. Other tries (no effect / worse) listed at
+  the function. The ph block (`fstp ph; int copy to w13a0; fld ph` instead of `fst ph; fst w13a0`) is the +6-byte size gap; all three
+  spellings (compound, ph local + store, chained) compile identically.
+- Result (full run): MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; every per-function line identical to the baseline run except
+  FUN_00417540 (1548 -> 1547); reloccheck 105 findings, 0 definite (finding file unchanged); relocset 6; ehcheck 500 identical / 2 definite
+  (unchanged); phantoms 544 -> 543 definite (GameView::FUN_00432c00 of unk_403230.cpp gone; no new row). Every `//` line of the main repo's
+  versions of the 11 changed files is present. ~110 single-file compiles, 2 full runs (baseline, final).
+- Leads: unk_403c90.cpp's CarBody (= Car), ReplayCar (= Player) and Stage stub views, then its NetRace copy goes; ModelFilePart is ModelObject
+  (bits = id 0x08, pivot = position 0x14, matrix = local 0x20, name 0x114, meshes 0x124; FirstMesh 0x4649b0) and CarList is List: with both,
+  ModelFile::parts can be the real node type and the car-site casts go.
+
+## Iteration 244 (ApplyDetailSettings, FUN_0041d7d0) - 2026-12-15
+
+- **CarBody::FUN_0041d7d0 0x41d7d0: both cull loops now count up like the original, from a natural loop shape.** Written as
+  `i = 0; if (ntris > 0) do { ...; i++; } while (i < ntris);`, VC6 keeps the up-counting `inc ecx; cmp ecx,reg; jl` loop
+  with ntris spilled and reloaded each pass, instruction for instruction as the original (iteration 151 found only a dead
+  `&ntris` escape for this). `for` and `while` forms are reversed to count-down loops; the do-while is needed in BOTH loops
+  (loop 1 as `for` reverses again even with loop 2 as do-while). Lever: **a count-up loop whose bound the original reloads from a
+  stack slot is a guarded do-while, not an escaped bound.** insdiff raw lines 955 -> 789, --norm 810 -> 812, size 6018 = before;
+  differing bytes 3697 -> 4948 are positional (main-loop entry +3 instead of -9 against the original), judge by lines.
+- **Frame-top finding (same function).** The original's slots f1 -0x1c, this -0x20, hit -0x2c, A -0x30, bt -0x34, hits -0x38,
+  head+gen -0x3c appear as soon as the cull's mask variable `c` stops sharing gen's slot: then head (5 refs) joins gen instead
+  of hits and every top slot is the original's except an f2/this swap (probes: one-expression mask test, single-exit Mask,
+  `c = M0 & M1`). Ours c counts 5+ (its store is sunk into both arms of the inline Mask and `and [c],ecx` counts 2); the
+  original's c is stored once after a join in eax (`and ecx,0x3f; mov eax,ecx` in the else arm), 4 refs. Every Mask/caller
+  spelling tried that changes the join costs more in the mask code (raw 823-899), so none is kept. Lead: the source form of
+  that eax join (an inline whose return temp is not coalesced with c).
+- **MenuScreen2A8::ApplyDetailSettings 0x42a210: unchanged (161 / 38).** New data point: a local `DWORD* caps` plus a
+  union {DWORD; 3-bit bitfield} with `u.w = *caps & 0xff` reproduces the original's register choice and schedule (value in
+  ecx, `xor eax,eax` after the [6] load); only the `and ecx,0xff` is folded (159 B, one hunk). Adding a bitfield-struct copy
+  keeps the `and` but moves the value to eax (163). An 8-byte caps struct copy loads the dword but folds the mask and adds a
+  frame (`sub esp,8`). Header lead: none (GetCaps' DWORD* type is not the issue; the struct-copy forms need a frame).
+- ~45 single-file compiles.
+- Merge review (iteration 244): both accepted. One definition each for NetSession (unk_4843e0.h), ModelFile (unk_4af950.h) and
+  NetRace (unk_481390.h; one dated local copy left in unk_403c90.cpp until its CarBody/ReplayCar/Stage views go); FUN_00417540 on the
+  real Car (raw +0x24 gone), 1548 -> 1547; unk_403230.cpp's GameView retired; phantoms 544 -> 543. Steering kept, tagged: LoadConfig
+  +5 real Stage members in StageConfigLoader's pad6b4. Interim, tagged: seven `(List<Sprite*>*)&materials` car-site casts — next
+  round makes CarList = List so they go. FUN_0041d7d0: do-while cull loops accepted although differing bytes rose 3697 -> 4948 — the
+  loops now count up with the original's instructions (raw aligned lines 955 -> 789); the byte rise is the main-loop entry shifting
+  12 bytes; behaviour identical. The w1 agent reported one read-only `git status` in its workspace (no effect).
+
+## Iteration 245 (CarList, ModelFilePart, AiBody) (2026-12-15)
+
+- **CarList = List: refuted by the destructor, reverted (no change kept).** Tried: Car::materials/materials2/materials3 as `List<Sprite*>`
+  (the seven `(List<Sprite*>*)&materials` casts gone), `List<T>::Node::Next()` / `Data()` declared in rallytrophy.h (0x464990 / 0x4649a0 as
+  `?Next@Node@?$List@PAVSprite@@@@QAEPAU12@XZ` / `?Data@...`), MaterialIter on List<Sprite*>::Node. The Node declarations are neutral for all six
+  reactors, the Car ctor (8622) and unk_452b20.cpp are byte-identical; but ~Car 0x461a40 goes 2276 -> 2285 B / 373 differing: the three member
+  destructors expand List's `RemoveAll()` loop, which reloads m_head after the node stores (`mov eax,[edi]`), where the original keeps the next
+  node in a register (`cmp ecx,ebx; mov eax,ecx`), exactly CarList's `head`-local loop. With List's destructor written in CarList's form ~Car is
+  exact but the four other List destructor expansions flip: List<SoundSource*>::~List 0x49ad30 (101 / 102 B, 80), ModelCacheState::~ 0x4ade80
+  (203 / 205, 94), TextureCacheState::~ 0x4aee20 (150 / 151, 90), ~RenderPluginLoader 0x4bbe20 (319 / 320, 174): they reload m_head as the
+  original does. So the original has two list destructors (with ~Stage's out-of-line RemoveNode 0x414490 loop a third shape, iteration 230):
+  CarList is a template of its own (with the Next/Data accessors), not List. `delete node->data` in ~Car (the compiler's ??_GSprite for
+  0x462330) is inlined by our VC6 (2315 B / 1124) where the original calls 0x462330: MaterialSprite::ScalarDelete stays. Lead: the loader's
+  list parameter (ModelFile 0x4af950, inline AddTail only) may be the CarList template (Stage::list98 is the third shape): retyping
+  ModelFile::materials / the ctor parameter to CarList<Sprite*> would drop the car casts; needs CarList in a shared header (reactor count) and
+  the car lists as CarList<Sprite*> (then ~Car's ScalarDelete needs the MaterialSprite view or the real ??_G call, see above).
+- **ModelFilePart is ModelObject (landed).** include/unk_45e480.h's ModelFilePart is in `#if 0` (dated); ModelFile::parts is
+  `std::vector<ModelObject*>` (include/unk_4af950.h); `MeshNode* ModelObject::FirstMesh()` 0x4649b0 is declared on ModelObject
+  (include/model_object.h) and defined as such in src/unk_45e480.cpp. Car ctor: bits -> id, pivot -> position.x/y/z, matrix -> local,
+  name -> name.ptr; every `(const ModelObject*)part`, `(ModelObject*)part` and `((ModelFilePart*)body)->FirstMesh()` cast is gone (13661 / 8622
+  unchanged). src/unk_452b20.cpp: LoadDriverObject (a ModelObject view, ctor 0x4a6910) retired: `new ModelObject(part)`, LoadDriverView's
+  four driver members are ModelObject* (LoadDriver exact). Reactor: only LoadConfig 0x411600 flipped (6 B, the +1 FirstMesh declaration).
+- **AiBody, LoadTask, SessionObject retired from include/unk_481390.h (landed; OverlayImage not: its users include src/unk_4303e0.cpp, owned
+  by another agent this round).** LoadTask is TextureCacheState (unk_491fb0.cpp: the task locals, and Game::textures1 / textures2 directly:
+  the GameCacheView / ObjA views are in `#if 0`, `DAT_0056b0c8->models.Reload(...)` is ModelCacheState::Reload 0x4ae1f0); SessionObject is
+  VidImage (GrabFrame, RaceSession::m_unk28, the F12 screenshot `new VidImage(frame, 0)`); 0x4ac730 is `int VidImage::Save(const char*)`
+  (src/unk_4aaca0.cpp: the fastcall SaveImageTga(ImgW5*, int, name) with the unused edx was this thiscall member; same bytes; the old body is in
+  `#if 0`, its unk_4ab910.h prototype too). Reactors after both steps: LoadConfig (9 B) and SnowFall::SnowFall 0x474c50 (4 B) flipped;
+  FUN_004a2440, LoadSlot, SunFactor, CheckTriangles stayed exact.
+- **Settled with the known levers (tagged, dated):** SnowFall: FillSnowVerts' loop is `for (int j = n; j > 0; j--)` again (the iteration
+  177-241 tie). LoadConfig: four more real Stage members typed in StageConfigLoader's pad874 (river2Loaded, river2Tex[2], lakeLoaded,
+  lakeFrames[0x20] at 0x874..0x904, include/stage.h), +4 declarations; k-probes (typedefs before unk_411600.h) after the retirements: exact
+  at +2, +4, off at +1, +3, +5, +6 (+2 alone had settled the ModelFilePart step).
+- Not done: OverlayImage = LoadingScreen (needs three renames in src/unk_4303e0.cpp: lines with `new OverlayImage` x2 and
+  `OverlayImage* renderer = ((Game*)this)->background;`, plus unk_4303e0.h / unk_445e80.h member types and unk_4856e0 / unk_445e80 /
+  unk_452530 users; re-measure LoadConfig / SnowFall / FUN_004a2440 after it); unk_403c90.cpp's CarBody / ReplayCar / Stage views (budget;
+  ReplayFiles::Load 0x403ca0 is an inline-budget-sensitive 27-byte near miss, include unk_481390.h there only with a measured plan).
+- Result (full run): MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; every per-function line identical to the baseline run (sizes and
+  differing bytes); reloccheck 105 findings, 0 definite (finding file unchanged); relocset 6; ehcheck 500 identical / 2 definite (unchanged);
+  phantoms 543 -> 538 definite (LoadDriverObject ctor, LoadTask::Step, SessionObject ctor / dtor / Save gone; no new row). Every `//` line of
+  the main repo's versions of the changed files is present. Changed: include/unk_45e480.h, unk_4af950.h, model_object.h, unk_481390.h,
+  unk_4aaca0.h, unk_4ab910.h, unk_411600.h; src/unk_45e480.cpp, unk_452b20.cpp, unk_491fb0.cpp, unk_4aaca0.cpp, unk_474c50.cpp.
+  ~78 single-file compiles, 2 full runs (baseline, final).
+
+## Iteration 245 (FUN_00433bc0, Slot3) - 2026-12-15
+
+- **Screen1378::Slot3 0x43b1d0: frame 0xa4 -> 0xb4 (orig 0xb8) from `char buf[32]`.** The original's itoa buffer starts at
+  bottom+0x98 (`lea ecx,[esp+0xac]` with one push in flight) and the 16 bytes above it (0xa8..0xb8) are never addressed anywhere
+  in the function: one 32-byte buffer, not 16 + a phantom. EH states 1-3 (white, uv, pos) now sit at the original's frame offsets;
+  bytes unchanged (5008 / 3088). Lever (as iteration 70 said for slots): **an unaddressed hole at the top of the original frame is an
+  array that is bigger than ours; read the `lea` of the buffer and check whether anything addresses the bytes above it.**
+- **Slot3 button loop in the house idiom** (`int selected = (j == m_selected); Color col; if (selected) ... else ...`, the form of the
+  exact menus in unk_43c590 / unk_43f9e0 / unk_4266c0 / unk_43d770 / unk_427600 / unk_4295c0): the sel/col block is now the
+  original's (xor / sete / cmp eax,ebx / state-5 store). 5008 -> 5015 B, insdiff --norm changed lines 787 -> 778, differing
+  3088 -> 3101 (positional). The iteration-117 "one-use sel temp" rejection does not apply: it is the corpus's own form.
+- **Slot3, what is left is one allocation decision.** The last 4 frame bytes are slot sharing: the original's lobby `Color col` has
+  its own slot (bottom+0x50) and hh shares rowTop's (0x30); ours col shares rowTop and hh shares colD (0x34), because ours hoists
+  colD into ebx through the lobby loop where the original keeps big in ebx (loaded once after Unlock, through the loop and the
+  session rows). Probes: without the trailing `big->SetScale` big gets a loop register (its function-long live range is what
+  loses); with colD inlined, ebx takes the pooled 0xffffffff, not big. In the rows the original spills the append text (length
+  esi, total ebp, big ebx); the <xstring>-shaped two-level append (`append(s)` -> `append(s, n)` with `_Grow(_N = _Len + _M)`,
+  `_Eos(_N)`) gives the original's instruction shape but total takes ebx and big is spilled (4955 B / 885 / 2805, = the 12-13 form).
+- **Game::FUN_00433bc0 0x433bc0: state loop back to `for (;;) { switch ...; if (state >= limit) break; }` on control-flow
+  evidence.** The original's case 0 success path jumps straight to the switch dispatch (`jmp 0x433c20`), past the loop test; a
+  `continue` in `while (state < limit)` jumps to the test (VC6 does not thread 1 < limit; our while build shows it), so only a
+  loop whose top is the switch has the original's edge. This undoes iteration 147's metric gain (1844 -> 1840 B, 1297 -> 1355
+  differing, insdiff --norm 421 -> 426 lines); register map unchanged.
+- **FUN_00433bc0 lead: the loop skeleton is reachable.** With all three case-3 accesses through `GameScreen59E4* cars =
+  &screen59e4;` (probe, not kept) the build has the original's whole state-loop skeleton: entry `jmp` over a back-edge
+  `xor zero,zero`, `push 0; push 0` immediates in case 3, case 1's stage store not tail-merged, and the exact size 1848; but
+  SelectedValue is then read as [cars+0x22c] where the original reads [this+0x5c10], and with only Run/SelectedClass through the
+  pointer VC6 folds it back (identical bytes). So in the original the &screen59e4 CSE temp takes ebx in case 3 because esi (state)
+  is not free there, and the pooled zero is evicted and re-zeroed on the back edge. No source form found that keeps state live
+  across that call (`state++` folds: VC6 knows state == 3 inside the case). Register names of limit/rally are not a tie (five
+  renames, identical bytes); limit's scope, index-expression spellings, and defaulted Run arguments (header prototype in a scratch
+  copy) change nothing.
+- Header lead (not done, include/ owned elsewhere): GameScreen59E4 in include/unk_4303e0.h is a view of StageScreen
+  (include/unk_420490.h; same ctor 0x4205e0, dtor 0x420730, 0x421e30 = StageScreen::Start, `selected` = carSel[0], entries = list,
+  value = pairIndex 0x22c). calls.py names the case-3 target StageScreen::Start. Start ends `call 0x421fa0; pop esi; pop ebp;
+  ret 0xc`, i.e. `return Layout();` (int, -1 on back), while src/unk_420490.cpp defines it void: fix that return type, then
+  case 3 can call the real `screen59e4.Start(...)` and the view goes.
+- Result (one full run): MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 105 findings, 0 definite; relocset 6;
+  ehcheck 500 identical / 2 definite; phantoms 543 definite. Changed: src/unk_43a390.cpp (buf[32], button-loop idiom, dated line),
+  src/unk_4303e0.cpp (for(;;) state loop, dated line). Every `//` line of the main repo's versions is present. ~75 single-file
+  compiles (one with a scratch header prototype, reverted), 1 full run.
+- Merge review (iteration 245): both accepted. CarList = List disproved (the original has two list templates: List's RemoveAll
+  reloads m_head, CarList keeps the next node in a register; unifying breaks ~Car or four List destructors) — the seven tagged
+  `(List<Sprite*>*)&materials` casts stay until the loader's parameter takes the CarList template. ModelFilePart = ModelObject
+  (Car ctor casts gone, LoadDriverObject retired); AiBody, LoadTask (= TextureCacheState) and SessionObject (= VidImage, Save 0x4ac730)
+  retired; phantoms 543 -> 538. Steering kept, tagged: LoadConfig +4 real Stage members in pad874; SnowFall loop spelling (known tie).
+  Slot3 (buf[32] from the frame evidence; sibling-menu button idiom) and FUN_00433bc0 (for(;;) loop: the original's case-0 path jumps
+  to the dispatch past the test) accepted although differing bytes rose — both are evidence-backed structure with fewer differing
+  instructions in Slot3. Next: StageScreen::Start returns int (tail call to Layout) so FUN_00433bc0 case 3 calls the real Start and
+  GameScreen59E4 retires; OverlayImage needs unk_4303e0.cpp renames. Both agents reported an attempted read-only git command (one denied).
+  The two `(TextureCacheState*)((char*)stage + 0xd4)` lines in unk_491fb0.cpp predate this round (were LoadTask*); Stage::texCache (0x0d4) is that member — lead: `&stage->texCache`.
+
+## Iteration 246 (StageScreen::Start, CarList loader, texCache) (2026-12-16)
+
+- **StageScreen::Start 0x421e30 returns int (landed).** Its tail is `call 0x421fa0; pop esi; pop ebp; ret 0xc`: `return Layout();`. The
+  prototype is `int Start(MenuGame* game, int index, NetRace* race)` (was `void Start(DWORD game, int a, int b)`, kept in `#if 0`); the members
+  it stores are `int player` (0x238, was unk238: Layout prints "%s %i: %s" with it) and `NetRace* net` (0x248, was `int unk248`: Layout's
+  `((NetRace*)unk248)->ServiceNetwork()` cast is gone). src/unk_420490.cpp: all 22 functions exact, bytes unchanged.
+- **GameScreen59E4 retired (landed): Game::screen59e4 is StageScreen.** include/unk_4303e0.h includes unk_420490.h; the view is in `#if 0`
+  (dated). Run -> Start, numCars -> count (0x23c), SelectedClass / SelectedValue -> two inline StageScreen accessors `SelectedCar()`
+  (`list[carSel[0]].car`) and `SelectedPair()` (`pairIndex`). Game::StartRace 0x433220 needs the accessors: with direct member access it
+  goes 2456 -> 2444 B (DIFF; `this` takes edi instead of esi). Game::FUN_00433bc0 0x433bc0 case 3 uses direct member access
+  (`screen59e4.list[screen59e4.carSel[0]].car`, `screen59e4.pairIndex`): **1840 -> 1848 B (the original size), 1355 -> 1091 differing,
+  insdiff --norm changed lines 208 -> 159 (raw 406 -> 329)**; with the accessors there it stays 1840 / 1355. This is the iteration-245
+  probe's size honestly (no `&screen59e4` pointer temp), but not its skeleton: the entry `jmp` over the back-edge `xor ebx,ebx` is still
+  missing, the pooled zero is ebp (orig ebx) and limit stays in a register where the original stores it. Lead: the register map of the
+  state loop now (zero/limit/rally), not the case-3 calls. No reactor moved (the 22 includers of unk_4303e0.h and the six reactors
+  identical, although unk_420490.h adds ~100 declarations to them).
+- **OverlayImage = LoadingScreen (landed).** include/unk_481390.h's OverlayImage is in `#if 0` (dated); RaceMode::m_image,
+  Game::background (unk_4303e0.h) and the repair screen's overlay (unk_445e80.h) are LoadingScreen*; `new LoadingScreen(...)` and
+  `SetBlend` (0x4a9280, was SetGrid) in src/unk_4303e0.cpp (3 sites), unk_445e80.cpp, unk_452530.cpp, unk_4856e0.cpp; rallytrophy.h's opaque
+  LoadingScreen declares `void SetBlend(int source, int dest); // 0x4a9280`. Reactors: LoadConfig 0x411600 (9 B) and SnowFall 0x474c50 (4 B)
+  flipped (net -11 declarations in their TUs). Settled, tagged and dated: SnowFall: FillSnowVerts' loop is `int j = n; while (j--)` again (the
+  iteration 177-245 tie); LoadConfig: k-probes (typedefs at the top of unk_411600.h) exact at +3, off at +1, +2, +4; three more real Stage
+  members typed in StageConfigLoader: lakeTex 0x904 (pad904 -> pad908) and npfRecs / npfCount 0x24c8 / 0x24cc (pad24b8[0x18] -> [0x10]).
+- **CarList loader (landed): the seven `(List<Sprite*>*)&materials` casts are gone.** CarList moved verbatim (with its comment) to the new
+  include/car_list.h (unk_45e480.h includes it where it stood; unk_4af950.h includes it). ModelFile's constructor parameter and member
+  `materials` are `CarList<Sprite*>*` (the loader's ReadMaterial makes `new Sprite`; its four inline add-tail / scan node types in
+  src/unk_4af230.cpp are CarList<Sprite*>::Node); Car::materials / materials2 / materials3 are `CarList<Sprite*>`, vec1bcc4 / vec1bcd4
+  `std::vector<Sprite*>`, and src/unk_45e480.cpp's MaterialIter, PtrVec, ConstructPtr, PtrVectorOps, the ctor's material locals, the copy
+  loop and the Node accessors (0x464990 / 0x4649a0, SYMBOLs now `?Next@Node@?$CarList@PAVSprite@@@@...` / `?Data@...PAVSprite@@XZ`) take Sprite.
+  The stage passes `(CarList<Sprite*>*)&list98` (its StList stand-in cast, was `(List<Sprite*>*)`). MaterialSprite stays only for ~Car's
+  three `static_cast<MaterialSprite*>(node->data)->ScalarDelete(1)` (the original calls the compiler's ??_GSprite 0x462330 out of line;
+  our VC6 inlines `delete node->data`), tagged fakematch. Every function of unk_4af230 / unk_45e480 / unk_452b20 / unk_416f30 byte-identical.
+  Reactor: winmain's FUN_004a2440 flipped (1973 B) — not by a plain count: undoing any one of (header guard, list member types, vector
+  types) alone does not restore it; typedef k-probes right after the car_list.h include: exact at +1, +2, +3. Settled by moving the Car TU's
+  node typedef into the header (`typedef CarList<Sprite*>::Node CarMaterialNode;`, tagged fakematch; named CarMaterialNode because
+  src/unk_469630.cpp has its own MaterialNode view of the node — the first full run failed to compile that TU with the name MaterialNode).
+  LoadSlot, SunFactor, LoadConfig, SnowFall, CheckTriangles exact. Lead: unk_469630.cpp's MaterialNode / MaterialData view is
+  CarList<Sprite*>::Node / Sprite (Car+0xfac); retiring it lets the typedef return to the .cpp only if the count is re-settled.
+- **texCache (not done).** unk_491fb0.cpp's `stage` is the compact Stage of unk_481390.h (no STAGE_FULL_LAYOUT), which cannot hold a
+  TextureCacheState at 0xd4: texture_cache.h needs rallytrophy.h's List, included after unk_481390.h; adding the member to the compact Stage
+  would also touch 108 TUs. Including stage.h in unk_491fb0.cpp means renaming its 0x1a4..0x1cc / 0x24d8 reads into StageScene / vec24d8
+  members of other types (the context copies are int moves). Both `(TextureCacheState*)((char*)stage + 0xd4)` lines stay. Lead: give the
+  compact Stage the texture cache once its users include texture_cache.h first, or move unk_491fb0.cpp to the full Stage.
+- Result (full run + the failed TU and the 41 other unk_45e480.h includers recompiled after the typedef rename): MATCH 2024 / NONMATCHING 61 /
+  DIFF 0 / COMPILE FAILED 0; every per-function line identical to the baseline run except FUN_00433bc0 (1840 / 1355 -> 1848 / 1091) and the two
+  renamed CarList Node accessor SYMBOLs; reloccheck 105 findings, 0 definite (finding file unchanged); relocset 6; ehcheck 500 identical / 2
+  definite (unchanged); phantoms 538 -> 531 definite (GameScreen59E4 ctor / dtor / Run and OverlayImage ctor / dtor / SetGrid / Draw gone; the
+  two CarList AddTail / RemoveNode rows moved from unk_45e480.h to car_list.h, no new row). Every `//` line of the main repo's versions of the
+  changed files is present (moved CarList lines in car_list.h). Changed: include/car_list.h (new), unk_420490.h, unk_4303e0.h, unk_481390.h,
+  rallytrophy.h, unk_445e80.h, unk_411600.h, unk_45e480.h, unk_4af950.h; src/unk_420490.cpp, unk_4303e0.cpp, unk_474c50.cpp, unk_452530.cpp,
+  unk_4856e0.cpp, unk_445e80.cpp, unk_4af230.cpp, unk_416f30.cpp, unk_45e480.cpp, unk_452b20.cpp. ~130 single-file compiles, 2 full runs.
+
+## Iteration 246 (ApplyDetailSettings, ProjectMeshes) (2026-12-16)
+
+- **MenuScreen2A8::ApplyDetailSettings 0x42a210: unchanged (161 / 38).** Caps type audit: GetCaps() is `DWORD*` and the two other readers
+  (OpenWindowAndCreateSubsystems `[1] & 8`, AutoDetectDetail `caps & 2`, `caps & 4`) use plain DWORD tests, so there is no evidence
+  of a struct or BYTE member; a byte member would load `mov cl,[eax]`, not dword load + `and ecx,0xff`. No new spelling beyond the
+  recorded ~40 (iteration 244 union form remains the closest: original register and schedule, mask folded, 159 B).
+- **ParallelShadow::ProjectMeshes 0x471ab0: unchanged (1792 / 1059 / insdiff 222).** Head listing re-read: ebp is a shared zero
+  (`xor ebp,ebp`, pushed for both At() calls, `cmp ecx,ebp` for begin, count store, `cmp [count],ebp`, i slot store), obj edi, list
+  esi. A zero variable only stays a register when it IS the loop's i (zero out-ranks obj: i esi / obj ebx); a separate `z = 0` is
+  constant-propagated. Comparing begin against the zero variable (`begin() == (MeshChunk**)i ? i : size`) reproduces the original's
+  je/jmp arm order but folds the zero (1788 / 1085 / 222). ~9 single-file compiles; nothing kept.
+- Merge review (iteration 246, first round after the weekly-pacing pause): both accepted. StageScreen::Start returns int (tail
+  call to Layout), GameScreen59E4 retired, FUN_00433bc0 at the original size 1848 with 1355 -> 1091 differing; CarList moved to
+  car_list.h and the loader typed CarList<Sprite*> (the seven interim casts gone); OverlayImage = LoadingScreen retired; phantoms
+  538 -> 531. Steering kept, tagged: SnowFall loop spelling; LoadConfig +3 real Stage members; the CarMaterialNode typedef placement
+  (winmain FUN_004a2440); StageScreen's SelectedCar/SelectedPair inline accessors (tagged at merge: StartRace exact needs them).
+  texCache not done (unk_491fb0.cpp sees the compact Stage). The w1 agent's final full run was stitched (one TU recompiled after a
+  typedef rename); the merge's full run below is the authority. ApplyDetailSettings: caps is a plain DWORD everywhere — the kept
+  `and 0xff` is not a header type; ProjectMeshes: the shared-zero register only appears when the zero is the loop's own i.
+
+## Iteration 247 (unk_491fb0 Stage, unk_403c90 views) (2026-12-16)
+
+- **unk_491fb0.cpp sees the one Stage (landed).** The TU includes stage.h first (STAGE_FULL_LAYOUT); both `(TextureCacheState*)((char*)stage
+  + 0xd4)` lines are `&stage->texCache`, `FUN_004701b0(&stage->unk1c4)` is `&stage->scene.ambientColor`, the speech thresholds are
+  `StVec3* limits = &m_stage->vec24d8` (limits->x / ->y), and RaceSession::FUN_00493650's draw-context copies read Stage::scene members.
+  StageScene (include/unk_40c830.h) is named after StageConfigLoader's ini keys at the same Stage offsets: pad0[8] -> flareAlphaScale 0x1a0 +
+  fogMode 0x1a4, m08 -> fogColor (SceneDt4's member is the packed colour int, was float), m0c -> fog (near, far, density), m18 ->
+  skidMarkColor, m24 -> ambientColor (old lines in `#if 0`). The compact DrawContext of unk_481390.h types 0x178..0x180 / 0x188..0x190 as
+  float (copies, still integer moves: byte-identical, as iteration 153 measured). All 13 functions identical (FUN_00493650 5688 / 3496).
+  The compact Stage of unk_481390.h is NOT retired: 17 other TUs still use it (unk_464ab0 / unk_459230 through their MirrorStage view too).
+- Reactor: only LoadConfig 0x411600 flipped (6 B; +1 symbol from pad0 -> two members). k-probes (typedefs at the top of unk_411600.h): exact at
+  +2, +3, +4, off at +1, +5, +6, +7. Settled with +3 real Stage members typed in StageConfigLoader (pad908 -> pad908 / carEnvTex 0x9e4 /
+  trackRecording 0x9e8 / pad9ec), tagged `fakematch:` (dated).
+- **RecList = RecPool (landed).** include/unk_4018f0.h's RecList (and RecNode) is in `#if 0`: Stop / Reset / Alloc were RecPool's, Append
+  0x4018f0 is RecPool::Insert, and Save 0x401920 / WriteTo 0x4019e0 / Load 0x401a40 / ReadFrom 0x401b00 are declared on RecPool
+  (include/unk_401000.h) and defined as such in src/unk_401270.cpp (old bodies in `#if 0` under the markers, SYMBOL lines added; RecNode =
+  RecSlot, extra = lastTime). All five byte-identical. No reactor moved (winmain, LoadSlot, SunFactor see the +8 declarations).
+- **unk_403c90.cpp on the real classes (landed).** The TU includes stage.h (Stage::Save, unk_481390.h) and unk_45e480.h (Car); the local
+  NetRace copy, ReplayCar, the CarBody view and the one-method Stage stub are in `#if 0` (dated). ReplayFiles::Load 0x403ca0: `new Player(1, 0)`
+  / `new Player((int)"dummy")` (as SaveGame passes its ini path), SetName (0x490fb0), CreateCar (0x491130), RaceMode::AddPlayer, players'
+  splitTimes[j + 1] (0x1888) / results / resultCount / bestLapTime (0x1a14) / startSlot, `static_cast<ReplayRace*>(race)->Load(f)` with `race` a
+  RaceMode*; CarRecord::setup is `char name[0x20]`; H6Car::recorder is RecPool. **Inline budget:** with direct member access (`car->car`,
+  `&body->snapshot[2]`, `body->recorder`) Load goes 1117 / 27 -> 1155 / 708 (the three view accessors were inline sites the original spends);
+  three TU-local inline helpers PlayerCar / ReplaySnapshot / Recorder restore 1117 / 27 exactly. Other 6 functions exact.
+- Not done: the H6Race / H6Player / H6Car / H6Snapshot views and `DAT_00501450_` of the Write / WriteState group (exact functions, WriteState
+  has the raw-offset fakematch for the fld copy); ReplayRecorder (include/unk_4654f0.h) still re-declares RecPool's Start/Stop/Save/Load.
+  Task 3 (`(Game*)this` in src/unk_4303e0.cpp): the four casts are in MenuGame::GetScale / UpdateVideo / RenderVideo / DrawVideo (0x4329e0..
+  0x432a60), declared on the MenuGame view of include/unk_450ee0.h; moving them to Game needs the ~40 call sites in 16 menu TUs that call them
+  through MenuGame* (MenuScreen::Setup(MenuGame*)) to see Game: not done (budget).
+- Result (full run): MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; every per-function line identical to the baseline full run except
+  the five RecList -> RecPool SYMBOL renames; reloccheck 105 findings, 0 definite (finding file unchanged); relocset 6; ehcheck 500 identical /
+  2 definite (unchanged); phantoms 531 -> 522 definite (RecPool::Insert, RecList::Stop / Reset / Alloc, CarBody::RestoreSnapshot, ReplayCar x4
+  gone; the two ReplayRecorder::Save / Load rows now name RecPool as the real class; no new row). Every `//` line of the main repo's versions of
+  the changed files is present. Changed: include/unk_40c830.h, unk_411600.h, unk_481390.h, unk_401000.h, unk_4018f0.h, loading_replay.h (comment);
+  src/unk_491fb0.cpp, unk_403c90.cpp, unk_401270.cpp. ~62 single-file compiles, 2 full runs (baseline, final).
+
+## Iteration 247 (ReadBatch) (2026-12-16)
+
+- ModelFile::ReadBatch 0x4b1af0 stays 970 / 970, 86 differing; no source change kept (~30 single-file compiles, all recorded at the function).
+- The remaining hunk is an allocation-phase one: the six position/normal copies use eax, ecx, edx, eax, ecx, edx; the original's colour or-temp
+  uses eax and the next load (u) uses eax again, then ecx, edx, eax. Ours advances the rotation by one for the or temp (u = ecx). Only a named
+  colour local stops that, and with it file / the loop counter swap ebx / ebp (the swap is the whole remaining diff, insdiff --norm 42 lines).
+- Forms that neither fix the rotation nor flip the swap: in-place `|=`, comma / block statement joins, reference views of the colour, the record
+  or the destination, declaration orders. Forms that keep the swap flipped with a named colour: const, `c |= `, chained assignment, extra `ntris`
+  copy, `ntris > i`, Read size literal, 4 declaration orders. Lead left: the colour as a 4-byte struct field of the record and vertex (needs a
+  header type), or any change that gives `file` more weight than the loop counter when a named colour exists.
+- Merge review (iteration 247): both accepted. unk_491fb0.cpp on the real Stage (texCache, scene.ambientColor, vec24d8; StageScene
+  members named after StageConfigLoader's ini keys); unk_403c90.cpp on the real headers (local NetRace, ReplayCar = Player, CarBody
+  view = Car, Stage stub retired) with RecList = RecPool (Save/WriteTo/Load/ReadFrom on RecPool, Append = Insert); phantoms 531 -> 522.
+  Steering kept, tagged: LoadConfig +3 real Stage members (carEnvTex, trackRecording). ReplayFiles::Load's three TU-local inline
+  helpers stand in for the retired views' accessors (dated note added at merge; tag them if Load goes exact). ReadBatch unchanged (86):
+  the rotation comes from the colour `or` temp; the open lead is the colour as a 4-byte struct field (header). Next header lead:
+  MenuGame's GetScale/UpdateVideo/RenderVideo/DrawVideo (0x4329e0..0x432a60) are Game methods (~40 call sites in 16 menu TUs).
+
+## Iteration 248 (MenuGame video methods, ReadBatch colour) (2026-12-16)
+
+- **MenuGame = Game (landed).** include/unk_450ee0.h's MenuGame view is in `#if 0` (dated) and the name is `typedef Game MenuGame;` (the
+  ~100 `MenuGame*` signatures and their commented lines stay as they are; the mangled names become `PAVGame@@`, no SYMBOL line names
+  MenuGame). Evidence: GetScale / UpdateVideo / RenderVideo / DrawVideo (0x4329e0..0x432a60) read only Game members (scale, unk139890,
+  video, background), and every member of the view sat at Game's offset (slots 0x2008, save 0x2dcc, replayStore 0x2dd0, rankText
+  0x1390bc, text 0x1390c4 = Game::smallText, flags 0x1390f8, the four SoundSource members 0x70 apart from 0x139224); Update / DrawLineBox /
+  DrawLineLoadSave / DrawMenuFrame / DrawCursor were already Game's.
+  - Game (include/unk_4303e0.h) declares GetScale / UpdateVideo / RenderVideo / DrawVideo and an inline `Play(int index)` =
+    `(&soundMove)[index].Play()` (was MenuGame::Play through the GameSound view at a raw +0x139224 offset). src/unk_4303e0.cpp defines
+    the four as Game:: (the `Game* g = (Game*)this;` / `((Game*)this)->` casts gone; DrawVideo's MenuGame form kept in `#if 0`); Game's
+    own `(MenuGame*)this` arguments (40) are `this`, DrawMainMenu calls GetScale / UpdateVideo / RenderVideo / DrawVideo / DrawMenuFrame
+    directly (its `MenuGame* game = (MenuGame*)this;` alias gone).
+  - The 10 menu TUs that read the game's members without Game (unk_4266c0, 4243b0, 43c590, 43f9e0, 420490, 4295c0, 439170, 44b930,
+    450ee0, 42e930) include unk_4303e0.h with its prerequisite chain (the unk_445e80.cpp list) after their own headers: all compiled
+    first try except unk_420490.cpp's local `extern DWORD ... DAT_005014e0[]` vs unk_43a390.h's `int[]` (local name dropped, dated).
+  - The 20 `game->text` / `m_game->text` reads (0x1390c4) are `->smallText` (Game::text is 0x1390c8); `m_game->GetSlotMenu()` is
+    `m_game->slots`; the ten `((MenuGame*)DAT_0056b0c8)->DrawMenuFrame` are `DAT_0056b0c8->`; the iteration-241 interim casts
+    `((Game*)m_game)` / `((Game*)game)` are gone (unk_437ea0 x3, unk_43d770, unk_425d80, unk_441370 TD_Records, unk_42c2b0 x6, unk_43a390
+    x3, unk_44ea60 x2, unk_445e80 x2; the commented lines kept in `#if 0` or dated).
+  - Bytes: all 679 functions of the 33 unk_450ee0.h includers identical to the baseline full run (4 SYMBOL renames MenuGame:: -> Game::
+    for 0x4329e0 / 0x432a10 / 0x432a40 / 0x432a60). Reactors: winmain FUN_004a2440 and SaveGame::LoadSlot (the two reactor TUs that include
+    the changed headers) exact with no settling; LoadConfig, SnowFall, SunFactor, CheckTriangles TUs do not include them.
+  - Phantoms: the five MenuGame rows (Update, DrawLineBox, DrawLineLoadSave, DrawMenuFrame, DrawCursor) gone; text rows 490 -> 485,
+    object rows 32 -> 32; M2_Screen4::Run (unk_43c590.cpp) re-keyed (`PAVMenuGame@@` -> `PAVGame@@`), not new.
+  - Left: GameSound (include/unk_481390.h, the 0x70-byte SoundSource view) has no user now; retiring it touches unk_481390.h (108 TUs,
+    LoadConfig's tie). The MenuGame typedef could become plain `Game` in a rename round (the commented signature lines need `#if 0` copies).
+- **ReadBatch colour type (no change kept, ~12 single-file probes).** Other EffectVertex users write the colour whole (`v->color =
+  color.value`) and its alpha byte alone (`((BYTE*)&v[0].color)[3]` unk_47b4c0.cpp, `((BYTE*)&s->v[k].color)[3]` unk_4741a0.cpp), so a
+  union of DWORD and b/g/r/a bytes fits. Probed in unk_4af230.cpp with that union in EffectVertex (and Batch2Vertex): `.value | 0xff000000`
+  970 / 86 (unchanged); union-typed named local 969 / 601 (same as the DWORD named colour: rotation right, file / counter ebx / ebp swapped);
+  union only in EffectVertex with the named colour 601; byte alpha store 969 / 498; struct copy + `|=` 978 / 504; `register` file or c: 601.
+  ReadBatchSmall exact in every probe. The original Big and Small listings are identical except the ebx <-> ebp swap (file / the loop
+  counter, and the throw path's string length), so the colour's type is not the tie: the deciding difference between the two functions is
+  outside the colour statement. Not landed: the union would touch 16 EffectVertex TUs (SnowFall's among them) for no byte gain.
+
+## Iteration 248 (FUN_00417540 ph block) - 2026-12-16
+
+- **Stage::FUN_00417540 0x417540: 2338 -> 2332 B (= original), 1547 -> 1478 differing, insdiff --norm 241 -> 227.** The ph block is the
+  original's `fst ph; fst member; fstp qword; call floor; fsubr ph`. Lever: the original keeps the unrounded sum on the x87 stack for the floor
+  argument, so the sum must be CSE'd across the member store. `float step = (f5*phaseScale*rate)/speedA; float ph = w13a0 + step; w13a0 += step;
+  w13a0 = ph - floor(w13a0);` gives it (the second sum becomes the first; floor(w13a0) reads the stack). Any form with ph stored once and the
+  member copied from it (`w = ph`, `w = ph = ..`, `float*`, casts) emits `fstp ph; int copy; fld ph`; `ph = w + e; w = ph - floor(ph)` (228) has no
+  pre-floor member store; `w += e; ph = w` (229) stores the member before ph. Tagged `// fakematch:` (redundant second sum, same value).
+- POS += r0 operand order: scalar statement spellings all 233 (worse); DIR / ov copies untouched. Full run: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0.
+  ~35 single-file compiles, 1 full run.
+- Merge review (iteration 248): w1 accepted — MenuGame = Game (`typedef Game MenuGame;`, the view in `#if 0`), GetScale/UpdateVideo/
+  RenderVideo/DrawVideo defined on Game, every `((Game*)this)`/`((Game*)m_game)` interim cast gone, phantoms 522 -> 517. Lead: Game's
+  inline `Play(index)` indexes `(&soundMove)[index]` across neighbouring members — type the real sound array so it reads `sounds[index]`.
+  ReadBatch colour: the vertex colour is a DWORD/byte union (alpha written alone elsewhere) but no form moves the ebx/ebp swap; not
+  landed. w2 code NOT merged: FUN_00417540 reaches the original size (2332, 1547 -> 1478) only with a redundant second sum tagged
+  fakematch — steering is allowed only in exact functions, so only its attempt lines were merged; the form is recorded as the size lead.

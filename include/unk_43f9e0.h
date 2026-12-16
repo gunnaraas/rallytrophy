@@ -17,7 +17,11 @@ public:
     int Run(MenuGame* game, NetRace* net); // 0x43ffa0
     int Frame();                       // 0x43ffd0
     void LoadLayout();                 // 0x440890
+// 2026-12-15 (iteration 232): the phantom declaration of MenuScreen::DeleteItemRects removed; calls resolve to MenuScreen (include/unk_450ee0.h). Removing every MenuScreen-method phantom of the
+// screen headers winmain.cpp includes (-61 symbols) keeps FUN_004a2440 0x4a2440 exact (NOTES iteration 232). Old lines:
+#if 0
     void DeleteItemRects();               // 0x438d00 (MenuScreen: clear the item-rect vector)
+#endif
 
     std::string title;                 // 0x20: text 0x46 "RACE OPTIONS"
     int unk30;                         // 0x30
