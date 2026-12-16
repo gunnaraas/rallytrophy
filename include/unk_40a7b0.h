@@ -7,6 +7,9 @@ struct U40Vec3 {
     float x, y, z;
     U40Vec3& operator=(const U40Vec3& o) { x = o.x; y = o.y; z = o.z; return *this; }
 };
+// 2026-12-15 (iteration 240): U40A7B0Target is the CarBody (include/unk_41b9e0.h): pos / mat are SceneNode::position / local and Refresh
+// 0x41be00 is CarBody::Reset; the Stage constructor news the CarBody of each sign and checkpoint into U40A7B0Owner::m_target. Old text:
+#if 0
 struct U40A7B0Target {
     virtual ~U40A7B0Target() {}
     // fakematch: 2026-12-15 (iteration 219): the 0x10 unknown bytes as typed words (the symbol count before LoadConfig 0x411600 decides its tie, NOTES 199):
@@ -26,6 +29,8 @@ struct U40A7B0Target {
     SceneTransform mat;          // 0x20
     void Refresh(); // original: FUN_0041be00
 };
+#endif
+class CarBody;
 struct U40Empty { ~U40Empty() {} };
 // 2026-12-15 (iteration 219, EH findings B): the owner's pos/mat are ScenePoint / SceneTransform: the original's unwind states 0/1
 // destroy the members at this+0 and this+0xc with empty destructors (folded to 0x402c90). The old declarations:
@@ -41,13 +46,20 @@ struct U40A7B0Owner {
     // char pad1[0x50 - 0x4c];
     // 2026-12-15 (iteration 232): the two words are withdrawn (no reader; chosen for the count, see U40A7B0Target above). Old line:
     // short unk4c, unk4e;
+    // 2026-12-15 (iteration 240): the Stage constructor stores 1.45 here for its signs and checkpoints (was StSign::f4c, include/unk_40c9b0.h),
+    // the constructor 0x40a680 clears it; the body at 0x50 is the CarBody. Old lines:
+#if 0
     char pad1[0x50 - 0x4c];            // 0x4c: unknown
     U40A7B0Target* m_target;     // 0x50
+#endif
+    float unk4c;                 // 0x4c
+    CarBody* m_target;           // 0x50
     int m_54, m_58, m_5c, m_60, m_64;
 #if 0
     U40Empty m_unw;
     U40Empty m_unw2;
 #endif
+    U40A7B0Owner();              // original: FUN_0040a680 (2026-12-15, iteration 240: was SceneXform::SceneXform, include/unk_409690.h)
     ~U40A7B0Owner();             // original: FUN_0040a7b0
     void Sync();                 // original: FUN_0040a7f0
     void Set58(int a, int b);    // original: FUN_0040a830

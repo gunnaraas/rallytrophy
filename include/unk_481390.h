@@ -1198,6 +1198,8 @@ public:
     void StartSounds();
     void StopSounds();
     void UpdateSounds(int a);
+    // 2026-12-15 (iteration 240): 0x48e800 sits between RaceMode methods and is called with the RaceMode in ecx (ret 8; it never reads this).
+    int GetTyreDynamicsId(int rally, int stage); // 0x48e800
     int GetStageValue();               // 0x48e820
     int PauseMenu(int reset, int noRestart); // 0x48cf80
     int NameMenu(int reset);           // 0x48bd10
@@ -1228,7 +1230,10 @@ public:
     BYTE unk0[0x48];
 };
 
+// 2026-12-15 (iteration 240): GetTyreDynamicsId 0x48e800 is RaceMode::GetTyreDynamicsId (above). Old text:
+#if 0
 int __stdcall GetTyreDynamicsId(int a, int b);
+#endif
 int FormatHudText(const char* format, ...);
 void __stdcall DrawSplitDelta(int delta);      // 0x4884e0
 void FormatSplitTime(int time, char* text);   // 0x4885a0

@@ -98,6 +98,9 @@ public:
 };
 // Adds operations to the existing cache layout without changing its storage.
 class Mesh;
+// 2026-12-15 (iteration 240): ModelCacheUpload is retired: UploadVertices / UploadIndices are ModelCacheState members (include/model_cache.h;
+// ModelCacheState::Reload calls them with its batch of cache entries). Old text:
+#if 0
 #if 0 // 2026-12-15 (iteration 239)
 class ModelCacheUpload : public CarModelCache {
 #endif
@@ -106,6 +109,7 @@ public:
     void UploadVertices(int count, unsigned char flags, std::vector<Mesh*>* meshes);
     void UploadIndices(int count, std::vector<Mesh*>* meshes);
 };
+#endif
 // 0x24-byte upload format: first nine words of a ShadowVertex.
 struct ModelUploadVertex {
     int words[9];

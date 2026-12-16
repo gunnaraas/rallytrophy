@@ -89,13 +89,13 @@ void ModelCacheState::Reload(RenderDevice* renderer)
             batch.Insert(batch.end(), mesh);
             pending.PopHeadB();
         } else {
-            BuildVertices(count, (unsigned char)flags, &batch);
+            UploadVertices(count, (unsigned char)flags, &batch);
             batch.Resize(0);
             count = 0;
             flags = -1;
         }
     }
-    BuildVertices(count, (unsigned char)flags, &batch);
+    UploadVertices(count, (unsigned char)flags, &batch);
     unsigned count2 = 0;
     for (node = entries.m_head; node; node = node->next) { void* d = node->data; pending.AddTail(d); }
     batch.ResizeB(0);
@@ -108,11 +108,11 @@ void ModelCacheState::Reload(RenderDevice* renderer)
             batch.Insert(batch.end(), mesh);
             pending.PopHeadC();
         } else {
-            BuildIndices(count2, &batch);
+            UploadIndices(count2, &batch);
             batch.ResizeB(0);
             count2 = 0;
         }
     }
-    BuildIndices(count2, &batch);
+    UploadIndices(count2, &batch);
     ((CacheInsertList*)&entries)->Reset();
 }

@@ -341,7 +341,8 @@ void Stage::AddSplit(PlaceObj* o)
 // Surface sets are five SurfSlot[16] member arrays indexed `roll[k]`; scales use an inline V2::operator*=(const
 // float&).
 // History: analysis/history/unk_415370.md
-void StageSoundLoader::LoadSounds()
+// 2026-12-15 (iteration 240): a Stage member (was StageSoundLoader::LoadSounds, a data-less view; the raw FLD offsets are the Stage's).
+void Stage::LoadSounds()
 {
     FLD(int, 0x15f8) = 0;
     FLD(int, 0x15fc) = 0;

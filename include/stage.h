@@ -326,6 +326,7 @@ public:
     Camera* FindCameraZone(const float* p); // 0x414870: the camera zone whose view cone holds p (ZoneStage::FindZone, view retired)
     void LoadReset();                      // 0x414b20: data/reset<N>.bin into the checkpoint records (StageResetLoader view retired)
     void LoadSoundFiles();                 // 0x416260: stage<N>.npf speech records and stage<N>.spf positional sounds (StageSoundLoader view retired)
+    void LoadSounds();                     // 0x415370: ambient / event sounds and the surface sound sets (2026-12-15, iteration 240: was StageSoundLoader::LoadSounds)
     void InitEnvironment(const class FlareString& dir); // 0x4137c0: flares / sky, weather effect, skid sprite, car environment map (SceneSetup view retired)
     // 2026-12-15 (iteration 237): the StageSounds view (include/unk_414fe0.h) is retired: these were its methods (src/unk_414fe0.cpp), `this` is the Stage.
     void AddStart(PlaceObj* o);            // 0x414fe0: a "start" object's position into starts[digit]

@@ -50,14 +50,23 @@ public:
 #endif
 // 2026-12-15 (iteration 229): StageLoader is the grid cell (Stage::cells19c, was the StCell view of stage.h): origin x / y / z, the five timed lists (TimedLists, the base of
 // the cell's checkpoint / handle lists), the track-block entries at 0x60 and the collision models at 0x80. Old text above.
+#if 0 // 2026-12-15 (iteration 240): the track-block entries are StageDerived (include/unk_414750.h; StGridEntry retired)
 struct StGridEntry;
+#endif
+class StageDerived;
 struct StPtrVecIns : std::vector<void*> {
     void Ins(iterator pos, unsigned int n, void* const& x);           // 0x4bc680
     void PushBack(void* const& x) { Ins(end(), 1, x); }
 };
+#if 0 // 2026-12-15 (iteration 240): StageDerived (StGridEntry retired)
 struct StEntryVec : std::vector<StGridEntry*> {
     void Ins(iterator pos, unsigned int n, StGridEntry* const& x);    // 0x4bc680
     void PushBack(StGridEntry* const& x) { Ins(end(), 1, x); }
+};
+#endif
+struct StEntryVec : std::vector<StageDerived*> {
+    void Ins(iterator pos, unsigned int n, StageDerived* const& x);   // 0x4bc680
+    void PushBack(StageDerived* const& x) { Ins(end(), 1, x); }
 };
 struct StageHead { float x, y, z; ~StageHead() {} };   // the cell origin; the empty destructor is EH state 0
 class StageLoader : public StageHead {

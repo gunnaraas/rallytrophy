@@ -696,9 +696,10 @@ void RaceMode::UpdateSounds(int a)
 }
 
 // FUNCTION: RALLYTROPHY 0x48e800
-int __stdcall GetTyreDynamicsId(int a, int b)
+// 2026-12-15 (iteration 240): was the free `int __stdcall GetTyreDynamicsId(int a, int b)`; the callers pass the RaceMode in ecx.
+int RaceMode::GetTyreDynamicsId(int rally, int stage)
 {
-    return DAT_004ff068[a * 10 + b];
+    return DAT_004ff068[rally * 10 + stage];
 }
 
 // FUNCTION: RALLYTROPHY 0x48e820

@@ -7,6 +7,10 @@
 #include "scene_object.h"
 
 // Base of the 0x4e13d8 class: ctor 0x416df0, dtor 0x416e30 (other TU).
+// 2026-12-15 (iteration 240): an 8-byte reference to a scene node (vptr, node): StageGrid::Build news it for each loose object
+// (was GridRef, include/unk_40fcc0.h) and the Stage constructor the StageDerived of each track block (was StGridEntry,
+// include/unk_40c9b0.h); both allocate 8 bytes. Old text:
+#if 0
 class StageBase {
 public:
     StageBase(int a);
@@ -16,6 +20,18 @@ public:
 class StageDerived : public StageBase {   // vtable 0x4e13d8
 public:
     StageDerived(int a);                  // 0x4147f0
+    ~StageDerived();                      // 0x414830, scalar deleting 0x414810
+};
+#endif
+class StageBase {
+public:
+    StageBase(SceneNode* node);           // 0x416df0
+    virtual ~StageBase();                 // 0x416e30
+    SceneNode* node;                      // 0x04
+};
+class StageDerived : public StageBase {   // vtable 0x4e13d8
+public:
+    StageDerived(SceneNode* node);        // 0x4147f0
     ~StageDerived();                      // 0x414830, scalar deleting 0x414810
 };
 

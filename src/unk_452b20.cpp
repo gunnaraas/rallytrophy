@@ -478,6 +478,10 @@ struct H_Rgba {
     H_Rgba(float r_, float g_, float b_, float a_) { r = r_; g = g_; b = b_; a = a_; }
     float r, g, b, a;
 };
+// 2026-12-15 (iteration 240): H_Part is the ModelObject (0x12c bytes, include/model_object.h): pos / matrix / boxMin / boxMax are
+// SceneNode::position / local / boundsA.a.z / boundsA.b.z, Show 0x4b2b90 is SceneNode::Detach and SetParent 0x4b2b30 SceneNode::AttachTo
+// (the parent is the CarBody). Old text:
+#if 0
 struct H_Part {
     void Show();                       // 0x4b2b90
     void SetParent(void* parent);      // 0x4b2b30
@@ -489,11 +493,15 @@ struct H_Part {
     BYTE unkac[0xb4 - 0xac];
     float boxMax;                      // 0xb4
 };
+#endif
 
 // A coloured/model slot of the car (Car+0x2074..0x207c): the part object is at +0xc.
 struct H_Slot {
     BYTE unk0[0xc];
+#if 0 // 2026-12-15 (iteration 240): ModelObject (H_Part retired)
     H_Part* part;                      // 0x0c
+#endif
+    ModelObject* part;                 // 0x0c
     BYTE unk10[4];
     Vec3 pos;                          // 0x14
 };
@@ -515,12 +523,15 @@ struct H_Flap {
     BYTE unk0[0x20];
     SceneTransform matrix;                   // 0x20
 };
+// 2026-12-15 (iteration 240): H_Body is the CarBody (include/unk_41b9e0.h): m is SceneNode::local, vel CarBody::vel. Old text:
+#if 0
 struct H_Body {
     BYTE unk0[0x20];
     float m[11];                       // 0x20: rows 0x20/0x30/0x40
     BYTE unk4c[0x1cc - 0x4c];
     Vec3 vel;                          // 0x1cc
 };
+#endif
 struct H_Colours {
     BYTE unk0[0x65c];
     H_Rgba colour[4];                  // 0x65c
@@ -540,7 +551,10 @@ struct H_PtrVec {
 // The Car as 0x453940 sees it (raw view cast from this).
 struct H_Car {
     BYTE unk0[0x24];
+#if 0 // 2026-12-15 (iteration 240): CarBody (H_Body retired)
     H_Body* body;                      // 0x24
+#endif
+    CarBody* body;                     // 0x24
     BYTE unk28[0xdb8 - 0x28];
     Drivetrain drive;                  // 0xdb8 (0x1e8 bytes)
     BYTE unkfa0[0xfe8 - 0xfa0];
@@ -601,15 +615,28 @@ struct H_Car {
 #endif
     CarRain* rain;                     // 0x2008
     BYTE unk200c[0x2018 - 0x200c];
+#if 0 // 2026-12-15 (iteration 240): ModelObject (H_Part retired)
     H_Part* part2018;                  // 0x2018
     H_Part* part201c;                  // 0x201c
     H_Part* part2020;                  // 0x2020
     H_Part* part2024;                  // 0x2024
+#endif
+    ModelObject* part2018;             // 0x2018
+    ModelObject* part201c;             // 0x201c
+    ModelObject* part2020;             // 0x2020
+    ModelObject* part2024;             // 0x2024
     BYTE unk2028[0x2048 - 0x2028];
+#if 0 // 2026-12-15 (iteration 240): ModelObject (H_Part retired)
     H_Part* driver;                    // 0x2048
+#endif
+    ModelObject* driver;               // 0x2048
     BYTE unk204c[0x2054 - 0x204c];
+#if 0 // 2026-12-15 (iteration 240): ModelObject (H_Part retired)
     H_Part* indicatorSpeed;            // 0x2054
     H_Part* indicatorRpm;              // 0x2058
+#endif
+    ModelObject* indicatorSpeed;       // 0x2054
+    ModelObject* indicatorRpm;         // 0x2058
     Vec3 vec205c;                      // 0x205c
     Vec3 vec2068;                      // 0x2068
     H_Slot* slot2074;                  // 0x2074
@@ -634,7 +661,8 @@ struct H_Car {
 };
 
 // Adds the offset to a position (inline function with pointer arguments in the original).
-inline void H_AddPos(H_Vec* p, const Vec3* o)
+// 2026-12-15 (iteration 240): takes the part's SceneNode::position (was `inline void H_AddPos(H_Vec* p, const Vec3* o)`).
+inline void H_AddPos(ScenePoint* p, const Vec3* o)
 {
     float a = o->x; p->x = a + p->x;
     a = o->y; p->y = a + p->y;
@@ -809,24 +837,24 @@ void Car::UpdateVisuals(float k)
         steer = 1.0f;
     }
     if (V->driver) {
-        H_Part* o = V->driver;
-        basis.m[8] = o->matrix.m[8];
-        basis.m[9] = o->matrix.m[9];
-        basis.m[10] = o->matrix.m[10];
+        ModelObject* o = V->driver;
+        basis.m[8] = o->local.m[8];
+        basis.m[9] = o->local.m[9];
+        basis.m[10] = o->local.m[10];
         X87Cross(&basis.m[0], &up.x, &basis.m[8]);
         H_NormalizeDriver(&basis.m[0]);
         X87Cross(&basis.m[4], &basis.m[8], &basis.m[0]);
         float angle = steer * 1.5707964f;
         SceneTransform tmp;
         tmp.FromAxisAngle(fwd, angle);
-        tmp.m[12] = o->matrix.m[12];
-        tmp.m[13] = o->matrix.m[13];
-        tmp.m[14] = o->matrix.m[14];
-        o->matrix = tmp;
-        o->matrix.Multiply(&basis);
+        tmp.m[12] = o->local.m[12];
+        tmp.m[13] = o->local.m[13];
+        tmp.m[14] = o->local.m[14];
+        o->local = tmp;
+        o->local.Multiply(&basis);
     }
     if (V->indicatorRpm) {
-        H_Part* o = V->indicatorRpm;
+        ModelObject* o = V->indicatorRpm;
         basis.m[8] = V->vec2068.x;
         basis.m[9] = V->vec2068.y;
         basis.m[10] = V->vec2068.z;
@@ -838,11 +866,11 @@ void Car::UpdateVisuals(float k)
             r = 1.0f;
         }
         float angle = (r + r - 1.0f) * 2.3561945f;
-        o->matrix.FromAxisAngle(fwd, angle);
-        o->matrix.Multiply(&basis);
+        o->local.FromAxisAngle(fwd, angle);
+        o->local.Multiply(&basis);
     }
     if (V->indicatorSpeed) {
-        H_Part* o = V->indicatorSpeed;
+        ModelObject* o = V->indicatorSpeed;
         basis.m[8] = V->vec205c.x;
         basis.m[9] = V->vec205c.y;
         basis.m[10] = V->vec205c.z;
@@ -854,24 +882,24 @@ void Car::UpdateVisuals(float k)
             r = 1.0f;
         }
         float angle = (r + r - 1.0f) * 2.3561945f;
-        o->matrix.FromAxisAngle(fwd, angle);
-        o->matrix.Multiply(&basis);
+        o->local.FromAxisAngle(fwd, angle);
+        o->local.Multiply(&basis);
     }
     if (V->part2020) {
-        V->part2020->Show();
+        V->part2020->Detach();
     }
     if (V->part2024) {
-        V->part2024->Show();
+        V->part2024->Detach();
     }
     V->steerHalf = (steer + 1.0f) * 0.5f;
     if (V->slot2074) {
-        H_Part* p = V->slot2074->part;
+        ModelObject* p = V->slot2074->part;
         V->part2020 = p;
         if (p) {
-            p->pos.x = V->slot2074->pos.x;
-            p->pos.y = V->slot2074->pos.y;
-            p->pos.z = V->slot2074->pos.z;
-            p->SetParent(V->body);
+            p->position.x = V->slot2074->pos.x;
+            p->position.y = V->slot2074->pos.y;
+            p->position.z = V->slot2074->pos.z;
+            p->AttachTo(V->body);
         }
     }
     float level;
@@ -889,23 +917,23 @@ void Car::UpdateVisuals(float k)
         V->level209c = level;
         V->flag20a4 = 1;
         if (V->slot207c) {
-            H_Part* p = V->slot207c->part;
+            ModelObject* p = V->slot207c->part;
             V->part2024 = p;
             if (p) {
-                p->pos.x = V->slot207c->pos.x;
-                p->pos.y = V->slot207c->pos.y;
-                p->pos.z = V->slot207c->pos.z;
-                p->SetParent(V->body);
+                p->position.x = V->slot207c->pos.x;
+                p->position.y = V->slot207c->pos.y;
+                p->position.z = V->slot207c->pos.z;
+                p->AttachTo(V->body);
             }
         }
     } else if (V->slot2078) {
-        H_Part* p = V->slot2078->part;
+        ModelObject* p = V->slot2078->part;
         V->part2024 = p;
         if (p) {
-            p->pos.x = V->slot2078->pos.x;
-            p->pos.y = V->slot2078->pos.y;
-            p->pos.z = V->slot2078->pos.z;
-            p->SetParent(V->body);
+            p->position.x = V->slot2078->pos.x;
+            p->position.y = V->slot2078->pos.y;
+            p->position.z = V->slot2078->pos.z;
+            p->AttachTo(V->body);
         }
         V->level209c = V->steerHalf;
         V->flag20a4 = 0;
@@ -943,15 +971,15 @@ void Car::UpdateVisuals(float k)
         d.z *= scale;
     }
 scaled:
-    loc.x = d.z * V->body->m[2];
-    loc.x = d.y * V->body->m[1] + loc.x;
-    loc.x = d.x * V->body->m[0] + loc.x;
-    loc.y = d.z * V->body->m[6];
-    loc.y = d.y * V->body->m[5] + loc.y;
-    loc.y = d.x * V->body->m[4] + loc.y;
-    loc.z = d.z * V->body->m[10];
-    loc.z = d.y * V->body->m[9] + loc.z;
-    loc.z = d.x * V->body->m[8] + loc.z;
+    loc.x = d.z * V->body->local.m[2];
+    loc.x = d.y * V->body->local.m[1] + loc.x;
+    loc.x = d.x * V->body->local.m[0] + loc.x;
+    loc.y = d.z * V->body->local.m[6];
+    loc.y = d.y * V->body->local.m[5] + loc.y;
+    loc.y = d.x * V->body->local.m[4] + loc.y;
+    loc.z = d.z * V->body->local.m[10];
+    loc.z = d.y * V->body->local.m[9] + loc.z;
+    loc.z = d.x * V->body->local.m[8] + loc.z;
     V->vec20ac.x = (loc.x * gain1) + keep1 * V->vec20ac.x;
     V->vec20ac.y = (loc.y * gain1) + keep1 * V->vec20ac.y;
     V->vec20ac.z = (loc.z * gain1) + keep1 * V->vec20ac.z;
@@ -959,66 +987,66 @@ scaled:
     V->vec20b8.y = loc.y * gain2 + keep2 * V->vec20b8.y;
     V->vec20b8.z = loc.z * gain2 + keep2 * V->vec20b8.z;
     if (V->part201c) {
-        H_Part* p = V->part201c;
+        ModelObject* p = V->part201c;
         float t = loc.x * 0.024f;
-        p->pos.x = V->vec20d0.x - t;
-        p->pos.y = V->vec20d0.y - loc.y * 0.02f;
-        p->pos.z = V->vec20d0.z - loc.z * 0.02f;
-        H_AddPos(&p->pos, &V->iniOffset);
+        p->position.x = V->vec20d0.x - t;
+        p->position.y = V->vec20d0.y - loc.y * 0.02f;
+        p->position.z = V->vec20d0.z - loc.z * 0.02f;
+        H_AddPos(&p->position, &V->iniOffset);
         if (V->part2018) {
-            H_Part* q = V->part2018;
-            q->pos.x = V->vec20c4.x - t;
-            q->pos.y = V->vec20c4.y - loc.y * 0.024f;
-            q->pos.z = V->vec20c4.z - loc.z * 0.016f;
-            H_AddPos(&q->pos, &V->iniOffset);
+            ModelObject* q = V->part2018;
+            q->position.x = V->vec20c4.x - t;
+            q->position.y = V->vec20c4.y - loc.y * 0.024f;
+            q->position.z = V->vec20c4.z - loc.z * 0.016f;
+            H_AddPos(&q->position, &V->iniOffset);
         }
         if (V->part2020) {
-            H_Part* q = V->part2020;
+            ModelObject* q = V->part2020;
             Vec3 A;
             Vec3 B;
-            A.x = q->pos.x;
-            A.y = q->pos.y;
-            A.z = q->pos.z;
-            B.x = q->pos.x;
-            B.y = q->pos.y;
-            B.z = q->pos.z;
-            A.z = q->boxMin;
-            B.z = q->boxMax;
+            A.x = q->position.x;
+            A.y = q->position.y;
+            A.z = q->position.z;
+            B.x = q->position.x;
+            B.y = q->position.y;
+            B.z = q->position.z;
+            A.z = q->boundsA.a.z;
+            B.z = q->boundsA.b.z;
             A.x -= t;
             A.y = A.y - loc.y * 0.024f;
             Vec3 dir2 = B - A;
             H_NormalizeXZY(&dir2.x);
-            q->matrix.m[8] = dir2.x;
-            q->matrix.m[9] = dir2.y;
-            q->matrix.m[10] = dir2.z;
-            X87Cross(&q->matrix.m[0], &up.x, &dir2.x);
-            X87Cross(&V->part2020->matrix.m[4], &dir2.x, &V->part2020->matrix.m[0]);
-            V->part2020->pos.z = V->part2020->pos.z - loc.z * 0.008f;
-            H_AddPos(&V->part2020->pos, &V->iniOffset);
+            q->local.m[8] = dir2.x;
+            q->local.m[9] = dir2.y;
+            q->local.m[10] = dir2.z;
+            X87Cross(&q->local.m[0], &up.x, &dir2.x);
+            X87Cross(&V->part2020->local.m[4], &dir2.x, &V->part2020->local.m[0]);
+            V->part2020->position.z = V->part2020->position.z - loc.z * 0.008f;
+            H_AddPos(&V->part2020->position, &V->iniOffset);
         }
         if (V->part2024) {
-            H_Part* q = V->part2024;
+            ModelObject* q = V->part2024;
             Vec3 A;
             Vec3 B;
-            A.x = q->pos.x;
-            A.y = q->pos.y;
-            A.z = q->pos.z;
-            B.x = q->pos.x;
-            B.y = q->pos.y;
-            B.z = q->pos.z;
-            A.z = q->boxMin;
-            B.z = q->boxMax;
+            A.x = q->position.x;
+            A.y = q->position.y;
+            A.z = q->position.z;
+            B.x = q->position.x;
+            B.y = q->position.y;
+            B.z = q->position.z;
+            A.z = q->boundsA.a.z;
+            B.z = q->boundsA.b.z;
             A.x -= t;
             A.y = A.y - loc.y * 0.024f;
             Vec3 dir2 = B - A;
             H_NormalizeZYX(&dir2.x);
-            q->matrix.m[8] = dir2.x;
-            q->matrix.m[9] = dir2.y;
-            q->matrix.m[10] = dir2.z;
-            X87Cross(&q->matrix.m[0], &up.x, &dir2.x);
-            X87Cross(&V->part2024->matrix.m[4], &dir2.x, &V->part2024->matrix.m[0]);
-            V->part2024->pos.z = V->part2024->pos.z - loc.z * 0.008f;
-            H_AddPos(&V->part2024->pos, &V->iniOffset);
+            q->local.m[8] = dir2.x;
+            q->local.m[9] = dir2.y;
+            q->local.m[10] = dir2.z;
+            X87Cross(&q->local.m[0], &up.x, &dir2.x);
+            X87Cross(&V->part2024->local.m[4], &dir2.x, &V->part2024->local.m[0]);
+            V->part2024->position.z = V->part2024->position.z - loc.z * 0.008f;
+            H_AddPos(&V->part2024->position, &V->iniOffset);
         }
         H_Vec w;
         float wa = loc.x * -0.3f;
@@ -1035,8 +1063,8 @@ scaled:
         tmp.m[6] = w.z;
         X87Cross(&tmp.m[8], &tmp.m[0], &tmp.m[4]);
         float angle = V->steer * -0.2617994f;
-        p->matrix.FromAxisAngle(up, angle);
-        p->matrix.Multiply(&tmp);
+        p->local.FromAxisAngle(up, angle);
+        p->local.Multiply(&tmp);
     }
     this->UpdateDriverTilt();
     if (V->lamps.Size() != 0) {

@@ -3,10 +3,25 @@
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "unk_452530.h"
+// 2026-12-15 (iteration 240): the Game (include/unk_4303e0.h, with the headers it needs first) for Game::PlayVictoryVideo.
+#include "unk_450ee0.h"
+#include "unk_445e80.h"
+#include "unk_43f9e0.h"
+#include "unk_439170.h"
+#include "unk_43c590.h"
+#include "unk_43a390.h"
+#include "unk_43d770.h"
+#include "unk_44ea60.h"
+#include "unk_44b930.h"
+#include "unk_441370.h"
+#include "unk_45e480.h"
+#include "unk_4303e0.h"
 
 // original: FUN_00452530 (cdecl, no arguments)
 // FUNCTION: RALLYTROPHY 0x452530
-void PlayVictoryVideo()
+// 2026-12-15 (iteration 240): was the free `void PlayVictoryVideo()`: the callers (Game::StartRace, Game::FUN_00433bc0) pass the Game
+// in ecx; this is never read.
+void Game::PlayVictoryVideo()
 {
     BinkVideo* video = new BinkVideo("data/video/victory.bik", DAT_0056b0ac, 1);
     int skip = 0;

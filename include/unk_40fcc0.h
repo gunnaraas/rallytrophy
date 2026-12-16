@@ -7,9 +7,13 @@
 #include "scene_object.h"
 #include <windows.h>
 #include "unk_481390.h"
+#include "unk_414750.h"           // 2026-12-15 (iteration 240): StageBase (was GridRef)
 
 struct GridNodeRef { int pad; SceneNode* node; };  // element of the list at +0x134 and of the cell list at +0x64
+// 2026-12-15 (iteration 240): GridRef is StageBase (include/unk_414750.h: ctor 0x416df0, vptr + node). Old line:
+#if 0
 struct GridRef { GridRef(SceneNode* node); int pad[2]; };      // 0x416df0 (8-byte reference object)
+#endif
 
 // vector<T*> layout {alloc, first, last, end}; the size is the out-of-line helper 0x414460.
 struct GridPtrVec {
@@ -21,14 +25,23 @@ struct GridPtrVec {
     int* Ucopy(int* f, int* l, int* d);            // 0x424320
     void Ufill(int* d, unsigned int n, const int* x); // 0x424350
     void Destroy(int* f, int* l);                  // 0x403130
+#if 0 // 2026-12-15 (iteration 240): StageBase (GridRef retired)
     void Ins(GridRef** pos, int n, GridRef** x);   // 0x4bc680 (vector<GridRef*>::_Insert_n)
+#endif
+    void Ins(StageBase** pos, int n, StageBase** x); // 0x4bc680 (vector<StageBase*>::_Insert_n)
 };
 void __cdecl GridFree(void* p);                    // 0x4bd000
 
 // vector<GridRef*> with the out-of-line _Insert_n (0x4bc680) as a member.
+#if 0 // 2026-12-15 (iteration 240): StageBase (GridRef retired)
 class GridRefVec : public std::vector<GridRef*> {
 public:
     void Ins(iterator pos, int n, GridRef* const& x);  // 0x4bc680
+};
+#endif
+class GridRefVec : public std::vector<StageBase*> {
+public:
+    void Ins(iterator pos, int n, StageBase* const& x);  // 0x4bc680
 };
 
 struct GridCell {

@@ -105,7 +105,10 @@ void Game::SaveHighscores()
 
 // Private layout view used only by this source group; rallytrophy.h owns Game's declaration.
 extern "C" void __fastcall FUN_00432aa0(Game*);
+// 2026-12-15 (iteration 240): 0x432b00 is Game::StopMusic (G5_endFrame below; the callers pass the Game in ecx). Old text:
+#if 0
 extern "C" void __fastcall FUN_00432b00(Game*);
+#endif
 extern "C" void __fastcall FUN_004327d0(Game*);
 extern "C" void __fastcall FUN_00425e50(Game*);
 // 2026-12-15 (iteration 235): the font ctor / dtor stand-ins are WrappedGlyphFont::WrappedGlyphFont / ~WrappedGlyphFont (unused here now):
@@ -182,14 +185,14 @@ void Game::Run() {
                 FUN_004adf50(&models);
                 break;
             case 3: RunHighscores(); break;
-            case 5: FUN_00432b00(this); FUN_00425e50(this); ((GameView*)this)->SwitchMusic(0, 0); break;
+            case 5: StopMusic(); FUN_00425e50(this); ((GameView*)this)->SwitchMusic(0, 0); break;
             case 6: if (DAT_00508bdc) RunDemo(); else goto G2_cleanup; break;
             case 2: RunOptionsMenu(); break;
             }
         }
     }
 G2_cleanup:
-    FUN_00432b00(this);
+    StopMusic();
     records.Save("data/highscores/highscores.hs");
     FUN_004327d0(this);
     ReleaseFrontEnd();
@@ -739,12 +742,14 @@ void __fastcall G5_beginFrame(GameView* self)
 }
 
 // FUNCTION: RALLYTROPHY 0x432b00
-void __fastcall G5_endFrame(GameView* self)
+// 2026-12-15 (iteration 240): was `void __fastcall G5_endFrame(GameView* self)` (fields through `((Game*)self)->`): a Game member.
+// Closes the menu music stream; no set is playing or queued afterwards.
+void Game::StopMusic()
 {
     if (DAT_0056b0b0) {
         DAT_0056b0b0->CloseStream();
-        ((Game*)self)->musicSet = -1;
-        ((Game*)self)->nextMusicSet = -1;
+        musicSet = -1;
+        nextMusicSet = -1;
     }
 }
 
@@ -1025,10 +1030,13 @@ extern int DAT_00508f60;               // number of cars created so far
 extern int DAT_00501460;
 
 // Members called with this in ecx whose declarations elsewhere say otherwise.
+// 2026-12-15 (iteration 240): G7_RaceMode is retired: 0x48e800 is RaceMode::GetTyreDynamicsId (include/unk_481390.h). Old text:
+#if 0
 class G7_RaceMode {
 public:
     int GetTyreDynamicsId(int rally, int stage); // 0x48e800 (never reads this)
 };
+#endif
 // 2026-12-15 (iteration 239): G7_SlotStore is retired: LoadRelay / SaveRelay are SaveGame members (include/unk_44d260.h). Old text:
 #if 0
 class G7_SlotStore {
@@ -1046,10 +1054,13 @@ public:
 };
 // The victory video is the free function PlayVictoryVideo() (unk_452530.cpp, 0x452530) but the original calls it with
 // the Game in ecx (this is never read).
+// 2026-12-15 (iteration 240): it is Game::PlayVictoryVideo (include/unk_4303e0.h, defined in unk_452530.cpp). Old text:
+#if 0
 class G7_VideoCaller {
 public:
     void PlayVictoryVideo();           // 0x452530
 };
+#endif
 class G7_Session : public RaceSession {   // also the G8/G9 views (iteration 204)
 public:
     void FUN_0048e660();               // 0x48e660 (empty, folded)
@@ -1220,7 +1231,7 @@ int Game::StartRace()
             for (i = 0; i < (int)race.m_localPlayers.size(); i++) {
                 race.m_players[i]->car->RepairAll();
                 Car* car = race.m_players[i]->car;
-                car->LoadTyreDynamics(((G7_RaceMode*)&race)->GetTyreDynamicsId(rally, first));
+                car->LoadTyreDynamics(race.GetTyreDynamicsId(rally, first));
             }
             savedStages = stages;
             savedFirst = first;
@@ -1327,7 +1338,7 @@ int Game::StartRace()
                     for (i = 0; i < (int)race.m_localPlayers.size(); i++) {
                         race.m_players[i]->car->RepairAll();
                         Car* car = race.m_players[i]->car;
-                        car->LoadTyreDynamics(((G7_RaceMode*)&race)->GetTyreDynamicsId(rally, savedFirst));
+                        car->LoadTyreDynamics(race.GetTyreDynamicsId(rally, savedFirst));
                     }
                     break;
                 }
@@ -1346,8 +1357,8 @@ int Game::StartRace()
             }
         }
         if (best == 1) {
-            FUN_00432b00(this);
-            ((G7_VideoCaller*)this)->PlayVictoryVideo();
+            StopMusic();
+            PlayVictoryVideo();
             ((GameView*)this)->SwitchMusic(0, 0);
         }
     }
@@ -1662,8 +1673,8 @@ int Game::FUN_00433bc0()
         rally++;
     }
     if (DAT_00501464 == 0 && mode.m_localPlayer->rank == 1) {
-        FUN_00432b00(this);
-        ((G7_VideoCaller*)this)->PlayVictoryVideo();
+        StopMusic();
+        PlayVictoryVideo();
         ((GameView*)this)->SwitchMusic(0, 0);
     }
 done:
@@ -1704,10 +1715,13 @@ done:
 //     void FUN_0048e660();
 // };
 // The network race as the setup code sees it: 0x48e800 is a thiscall that never reads this.
+// 2026-12-15 (iteration 240): G9_NetRace is retired: 0x48e800 is RaceMode::GetTyreDynamicsId, NetRace's base. Old text:
+#if 0
 class G9_NetRace : public NetRace {
 public:
     int GetTyreDynamicsId(int a, int b);     // 0x48e800 (ret 8)
 };
+#endif
 // 2026-12-15 (iteration 204): G9_EmptyObject is gone: the video object is called as ((RaceMode*)video)->RaceMode::Lock() like Game::Run; the old text follows.
 // class G9_EmptyObject {                  // *(Game + 0x13910c)
 // public:
@@ -1894,7 +1908,7 @@ void Game::RunNetworkGame()
                             net.m_players[i]->car->RepairAll();
                         }
                         Car* car = net.m_players[i]->car;
-                        car->LoadTyreDynamics(((G9_NetRace&)net).GetTyreDynamicsId(rally, stageNo + offset));
+                        car->LoadTyreDynamics(net.GetTyreDynamicsId(rally, stageNo + offset));
                     }
                     while (stageCount > 0) {
                         int count = stageCount;
@@ -1951,7 +1965,7 @@ void Game::RunNetworkGame()
         }
     done:
         net.CloseSession();
-        FUN_00432b00(this);
+        StopMusic();
         records.Save("data/highscores/highscores.hs");
         FUN_004327d0(this);
         ReleaseFrontEnd();

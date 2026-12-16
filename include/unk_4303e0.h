@@ -89,6 +89,7 @@ public:
     void CreateTextRenderers();               // 0x430cf0: create the five TextRenderers
     void ReleaseFrontEnd();               // 0x431c50: release the UI/resource state
     void CreateUiResources();               // 0x431f40: create the sprites, hit rectangles and sounds
+    void StopMusic();                  // 0x432b00: close the menu music stream (2026-12-15, iteration 240: was G5_endFrame)
     void DrawCursor(HudPoint p);     // 0x435430: draw the mouse cursor
     void DrawMainLine(float x, float y); // 0x4355a0
     void DrawQuitLine(float x, float y); // 0x435710
@@ -115,6 +116,7 @@ public:
     int RunDemo();                     // 0x434ba0: demo ghost race
     int RunOptionsMenu();              // 0x434dd0
     int RunHighscores();               // 0x434df0
+    void PlayVictoryVideo();           // 0x452530: unk_452530.cpp (2026-12-15, iteration 240: was the free PlayVictoryVideo())
 
     int unk0;                          // 0x00
     ServiceMenu service;               // 0x04 (state 0x00)

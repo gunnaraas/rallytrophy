@@ -23,7 +23,13 @@ public:
     void Release(ModelObject* object);
     void Add(void* mesh);
     void Reload(RenderDevice* renderer);
+    // 2026-12-15 (iteration 240): BuildVertices / BuildIndices were ModelCacheUpload::UploadVertices / UploadIndices (include/unk_4ae4b0.h,
+    // a view deriving this class). Old text:
+#if 0
     void BuildVertices(unsigned count, unsigned char flags, std::vector<void*>* meshes);
     void BuildIndices(unsigned count, std::vector<void*>* meshes);
+#endif
+    void UploadVertices(int count, unsigned char flags, std::vector<void*>* meshes); // 0x4ae4b0
+    void UploadIndices(int count, std::vector<void*>* meshes); // 0x4ae910
 };
 #endif

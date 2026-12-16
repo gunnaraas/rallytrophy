@@ -7,7 +7,8 @@
 #include "unk_414750.h"
 
 // FUNCTION: RALLYTROPHY 0x4147f0
-StageDerived::StageDerived(int a) : StageBase(a)
+// 2026-12-15 (iteration 240): takes the node (was `StageDerived::StageDerived(int a) : StageBase(a)`).
+StageDerived::StageDerived(SceneNode* node) : StageBase(node)
 {
 }
 

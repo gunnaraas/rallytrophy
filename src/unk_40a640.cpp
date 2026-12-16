@@ -81,6 +81,8 @@ void Anchor40a650();
 U40A850Query U40A850Pool::Shared;
 
 // Inline free helpers pin their stores at source position (a flat store sinks below the EH-state store).
+// 2026-12-15 (iteration 240): on U40A7B0Owner's ScenePoint / SceneTransform (were XformVec / XformMat of SceneXform). Old text:
+#if 0
 static inline void SetX0(XformVec& v) { v.v[0] = 0; }
 static inline void SetZY(XformVec& v) { v.v[2] = 0; v.v[1] = 0; }
 static inline void Diag(XformMat& m) { m.m[0][0] = m.m[1][1] = m.m[2][2] = m.m[3][3] = 1.0f; }
@@ -91,15 +93,27 @@ static inline void Rest(XformMat& m)
     m.m[2][3] = 0; m.m[2][1] = 0; m.m[2][0] = 0;
     m.m[3][2] = 0; m.m[3][1] = 0; m.m[3][0] = 0;
 }
+#endif
+static inline void SetX0(ScenePoint& v) { v.x = 0; }
+static inline void SetZY(ScenePoint& v) { v.z = 0; v.y = 0; }
+static inline void Diag(SceneTransform& m) { m.m[0] = m.m[5] = m.m[10] = m.m[15] = 1.0f; }
+static inline void Rest(SceneTransform& m)
+{
+    m.m[3] = 0; m.m[2] = 0; m.m[1] = 0;
+    m.m[7] = 0; m.m[6] = 0; m.m[4] = 0;
+    m.m[11] = 0; m.m[9] = 0; m.m[8] = 0;
+    m.m[14] = 0; m.m[13] = 0; m.m[12] = 0;
+}
 
 // FUNCTION: RALLYTROPHY 0x40a680
-SceneXform::SceneXform()
+// 2026-12-15 (iteration 240): was SceneXform::SceneXform (a view of this class; unk50 = m_target, m = mat).
+U40A7B0Owner::U40A7B0Owner()
 {
     SetX0(pos);
-    Diag(m);
+    Diag(mat);
     SetZY(pos);
-    unk50 = 0;
-    Rest(m);
+    m_target = 0;
+    Rest(mat);
     unk4c = 0;
     U40A850Pool::Shared.v.reserve(0x200);
 }
@@ -116,9 +130,10 @@ U40A7B0Owner::~U40A7B0Owner()
 // History: analysis/history/unk_40a7b0.md
 void U40A7B0Owner::Sync()
 {
-    m_target->pos = pos;
-    for (int i = 0; i < 16; i++) m_target->mat.m[i] = mat.m[i];
-    m_target->Refresh();
+    // 2026-12-15 (iteration 240): the body is the CarBody (was U40A7B0Target: pos / mat / Refresh).
+    m_target->position = pos;
+    for (int i = 0; i < 16; i++) m_target->local.m[i] = mat.m[i];
+    m_target->Reset();
     m_54 = 0;
     m_60 = 0;
     m_64 = 0;

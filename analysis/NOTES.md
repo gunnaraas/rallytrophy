@@ -5917,3 +5917,55 @@ Note for the counter: attempts per note are better counted by "compiles" than da
   SnowFall's FillSnowVerts loop spelling (the iteration 177-180/236 tie, now `for (int j = n; j > 0; j--)`), LoadConfig settled by
   typing StageConfigLoader's first padding word (SceneNode* obj18). Build quirk: model_cache.h after unk_45e480.h's first code line
   (VC6 C1001 /YX limit otherwise).
+
+## Iteration 240 (phantom leads) (2026-12-15)
+
+- Files: include/unk_481390.h, unk_4303e0.h, unk_452530.h, model_cache.h, unk_4ae4b0.h, unk_414750.h, unk_40fcc0.h, unk_40c280.h, unk_40c9b0.h,
+  unk_40a7b0.h, unk_409690.h, unk_411600.h, unk_415370.h, stage.h; src/unk_4856e0.cpp, unk_4303e0.cpp, unk_452530.cpp, unk_4ae4b0.cpp, unk_4ade80.cpp,
+  unk_452b20.cpp, unk_4147f0.cpp, unk_416df0.cpp, unk_40c790.cpp, unk_40a640.cpp, unk_414fe0.cpp. ~80 single-file compiles (10 of them LoadConfig
+  k-probes on a restored copy), 2 full runs (baseline, final). Old text in `#if 0` under dated lines.
+- Done (all real classes; every function's bytes kept, renames only):
+  - RaceMode::GetTyreDynamicsId 0x48e800 (was the free `int __stdcall GetTyreDynamicsId(int, int)`; G7_RaceMode / G9_NetRace retired, the callers
+    use race / net directly). Game::StopMusic 0x432b00 (was `void __fastcall G5_endFrame(GameView*)` with `((Game*)self)->` and the extern "C"
+    FUN_00432b00 stand-in; Game's own callers call StopMusic()). Game::PlayVictoryVideo 0x452530 (was the free PlayVictoryVideo(); G7_VideoCaller
+    retired; unk_452530.cpp includes unk_4303e0.h with its prerequisite headers). GameView::FUN_00432b00 stays (unk_491fb0.cpp calls it through
+    DAT_0056b0c8): its row now names Game::StopMusic (rename only).
+  - ModelCacheState::UploadVertices / UploadIndices 0x4ae4b0 / 0x4ae910 (were BuildVertices / BuildIndices declared on ModelCacheState and
+    defined on the ModelCacheUpload view; the view is retired). They take `std::vector<void*>*` (Reload's batch of cache entries); the bodies
+    read each entry as `(Mesh*)`.
+  - unk_452b20.cpp: H_Part is ModelObject (pos / matrix / boxMin / boxMax = position / local / boundsA.a.z / boundsA.b.z, Show = Detach,
+    SetParent = AttachTo) and H_Body is CarBody (m = local.m, vel) in Car::UpdateVisuals's H_Car view and H_Slot; H_AddPos takes ScenePoint*.
+    Exact first try (the function reacts to its local-symbol count; no local changed).
+  - StageBase is {vptr, SceneNode* node} (was `int pad[0x10]`, a 0x44-byte class for an 8-byte object): GridRef (unk_40fcc0.h, ctor 0x416df0)
+    is StageBase, StGridEntry (unk_40c9b0.h, ctor 0x4147f0) is StageDerived; StEntryVec / GridRefVec hold them. The Stage constructor news
+    `StageDerived(blockObjs.first[n])` and reads `e->node` (was `(SceneNode*)e->d[1]`): Stage::Stage 0x40c9b0 (NONMATCHING) 4904 -> 4880
+    differing bytes, 8646 -> 8644 bytes (orig 8656), insdiff --norm 478 -> 434 lines.
+  - StSign / SceneXform are U40A7B0Owner (one 0x68-byte class: ctor 0x40a680, dtor 0x40a7b0, Sync 0x40a7f0, Set58 0x40a830; the ctor's inline
+    helpers take ScenePoint / SceneTransform, exact first try), and U40A7B0Target is the CarBody (m_target; Sync writes position / local and
+    calls CarBody::Reset 0x41be00). The word at 0x4c is `float unk4c` (1.45 for the stage's signs and checkpoints).
+  - StStageRaw::F415370 is Stage::LoadSounds 0x415370 (was StageSoundLoader::LoadSounds, a data-less view; the body keeps its FLD offsets).
+- Reactors (measured after each step): only the StSign / U40A7B0Target step flipped LoadConfig 0x411600 (3 bytes). k-probes (typedefs at the
+  file top): exact at +5, +8, +10, off at +1..+4, +6, +7, +9. Settled with +5 real declarations: four more Stage words typed in
+  StageConfigLoader's pad (unk_411600.h: unk130 0x130, gridCols 0x194, gridRows 0x198, cells19c 0x19c, plus the split pad; tagged fakematch,
+  dated, like iterations 236 / 239). The other steps kept all six reactors exact (winmain FUN_004a2440, LoadConfig, SaveGame::LoadSlot,
+  SnowFall, Car::SunFactor, ModelObject::CheckTriangles).
+- Result (full run): MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; every per-function line identical to the baseline except the
+  renames above and Stage::Stage (better); reloccheck 105 findings, 0 definite (finding set unchanged); relocset 6; ehcheck 500 identical / 2
+  definite (unchanged); phantoms 562 -> 549 definite (-13; no new row, one rename-only row: GameView::FUN_00432b00 -> Game::StopMusic). Every
+  `//` line of the main repo's versions of the changed files is present in the tree.
+- Not done (leads):
+  - J_Effect -> WindowRain: WindowRain derives EffectBase; making it a SceneNode needs Init's int copies (posX/Y/Z, MeshBounds words) over
+    SceneNode's float members and a slot-6 signature (EffectBase vf6(RenderDevice*, Camera*, int) vs SceneNode::Draw(DrawDevice*, void*,
+    DrawQueue*)) unified first. CarRain (already a SceneNode) could AttachTo directly, but the row stays until WindowRain moves.
+  - LoadDriverObject: needs ModelFile::parts (unk_45e480.h) as ModelObject* (ModelFilePart is a ModelObject view; FirstMesh 0x4649b0 would
+    become a ModelObject member: model_object.h, the CheckTriangles reactor).
+  - unk_40c9b0.h: StModelFile (blocked on the Stage's StList materials, iteration 229), StCityLight (CityLight's ctor reads LightSource /
+    TextureLoader views with a volatile fakematch), StStageRaw::LoadConfig / Build / Fill (definitions on the StageConfigLoader / StageGrid
+    views, whose members differ in type from the Stage's at the same offsets; LoadConfig is the reactor itself).
+  - unk_441370.cpp DrawRallyV: untouched (RallyInfo's by-value copy with the out-of-line string copy, the std::string stand-in topic).
+  - stage.h SOwner40A7B0 is unused (retiring it moves LoadConfig: re-settle with it).
+- Merge review (iteration 240): accepted. RaceMode::GetTyreDynamicsId, Game::PlayVictoryVideo, Game::StopMusic (was G5_endFrame),
+  ModelCacheUpload retired, H_Part = ModelObject, StageBase/StageDerived/U40A7B0Owner/CarBody for the unk_40c9b0.h views,
+  Stage::LoadSounds; Stage::Stage 4904 -> 4880; phantoms 562 -> 549. Steering kept, tagged: LoadConfig settled by +5 real Stage words
+  typed in StageConfigLoader's pad (unk_411600.h).
+  The `((GameView*)this)->SwitchMusic(0, 0)` view cast in Game (unk_4303e0.cpp) predates this round; GameView is a view of Game (lead).

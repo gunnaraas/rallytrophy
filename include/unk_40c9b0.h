@@ -70,6 +70,8 @@ struct StBody {                        // car rigid body (0x284 bytes)
     BYTE tail[0x284 - 0x20];
 };
 #endif
+// 2026-12-15 (iteration 240): StSign is U40A7B0Owner (include/unk_40a7b0.h: ctor 0x40a680, Sync 0x40a7f0; f4c = unk4c, body = m_target). Old text:
+#if 0
 struct StSign {                        // 0x68 bytes: sign / checkpoint-block object
     StSign();                          // 0x40a680
     void Sync();                       // 0x40a7f0
@@ -82,10 +84,14 @@ struct StSign {                        // 0x68 bytes: sign / checkpoint-block ob
     class CarBody* body;               // 0x50
     BYTE pad[0x68 - 0x54];
 };
+#endif
+// 2026-12-15 (iteration 240): StGridEntry is StageDerived (include/unk_414750.h: ctor 0x4147f0, d[1] = StageBase::node). Old text:
+#if 0
 struct StGridEntry {                   // 8 bytes
     StGridEntry(void* node);           // 0x4147f0
     int d[2];
 };
+#endif
 struct StVirt {                        // scene object: slot 0 dtor, slot 7 prepare
     virtual ~StVirt();
     virtual void s1(); virtual void s2(); virtual void s3(); virtual void s4();
@@ -125,7 +131,9 @@ struct StStageRaw {                    // Stage methods of other modules
 #if 0
     void ScanEffects();                // 0x410380
 #endif
+#if 0 // 2026-12-15 (iteration 240): Stage::LoadSounds 0x415370 (include/stage.h; StageSoundLoader view retired)
     void F415370();
+#endif
 #if 0 // 2026-12-15 (iteration 234): Stage::InitEnvironment 0x4137c0 (include/stage.h)
     void SetTextures(const std::string* dir); // 0x4137c0
 #endif

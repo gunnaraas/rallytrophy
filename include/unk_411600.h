@@ -17,7 +17,18 @@ public:
     // fakematch: 2026-12-15 (iteration 239): a real Stage word typed (LoadConfig does not read it): LoadConfig 0x411600 is the symbol-count
     // tie (the StColModel / StColTree retirement in include/unk_40c9b0.h flipped it; exact at +1 and -1, not at 0, +2..+5, -2..-4).
     SceneNode* obj18;                  // 0x18
+#if 0 // 2026-12-15 (iteration 240): four real Stage words typed (see the fakematch line below)
     char pad1c[0x184];
+#endif
+    // fakematch: 2026-12-15 (iteration 240): four more real Stage words typed (include/stage.h: unk130, gridCols, gridRows, cells19c; LoadConfig
+    // does not read them), +5 declarations: the StSign / U40A7B0Target retirement (include/unk_40c9b0.h, unk_40a7b0.h) flipped LoadConfig 0x411600;
+    // k-probes: exact at +5, +8, +10, off at +1..+4, +6, +7, +9.
+    char pad1c[0x130 - 0x1c];
+    float unk130;                      // 0x130
+    char pad134[0x194 - 0x134];
+    int gridCols;                      // 0x194
+    int gridRows;                      // 0x198
+    class StageLoader* cells19c;       // 0x19c: grid cells
     float flareAlphaScale; // 0x1a0
     int fogMode; // 0x1a4
     char fogB, fogG, fogR; unsigned char fogA; // 0x1a8: fog colour bytes (FogColor rounded, 0 at 0x1ab)
