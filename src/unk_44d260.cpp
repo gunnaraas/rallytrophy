@@ -462,6 +462,18 @@ fail:
     return 1;
 }
 
+// 2026-12-15 (iteration 241): DAT_0056b0c8 is the Game (was the GameView view): the Game class and its remaining prerequisite headers, included
+// after SaveGame::LoadSlot 0x44d6a0 (whose register tie follows the symbol count before it; the first Game member read is below).
+#include "unk_445e80.h"
+#include "unk_43f9e0.h"
+#include "unk_439170.h"
+#include "unk_43c590.h"
+#include "unk_43a390.h"
+#include "unk_43d770.h"
+#include "unk_44b930.h"
+#include "unk_441370.h"
+#include "unk_4303e0.h"
+
 // FUNCTION: RALLYTROPHY 0x44deb0
 // The target deletes the file (dtor 0x4a4d90 + operator delete, no Close call) on bad headers; it Closes only on success.
 // Scope decides the stack layout: the size/read/close/delete/decrypt steps and the cipher share one block, and the
@@ -507,7 +519,8 @@ int SaveGame::LoadRelay()
     DAT_0050132c = save->body.level;
     int rally = save->body.rally;
     int stage = save->body.stage;
-    if (((StageTable*)DAT_0056b0c8->stageTable)->FUN_00443620(rally) < stage) {
+    // 2026-12-15 (iteration 241): was `if (((StageTable*)DAT_0056b0c8->stageTable)->FUN_00443620(rally) < stage) {` (GameView view).
+    if (DAT_0056b0c8->trackSelect.GetStageCount(rally) < stage) {
         delete[] buffer;
         return false;
     }

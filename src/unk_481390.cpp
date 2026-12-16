@@ -4,6 +4,18 @@
 #include "gamespy.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
+// 2026-12-15 (iteration 241): DAT_0056b0c8 is the Game (was the GameView view): the Game class and its remaining prerequisite headers.
+#include "unk_450ee0.h"
+#include "unk_445e80.h"
+#include "unk_43f9e0.h"
+#include "unk_439170.h"
+#include "unk_43c590.h"
+#include "unk_43a390.h"
+#include "unk_43d770.h"
+#include "unk_44ea60.h"
+#include "unk_44b930.h"
+#include "unk_441370.h"
+#include "unk_4303e0.h"
 #include "dplay8.h"
 #include <stdlib.h>
 #include <string.h>

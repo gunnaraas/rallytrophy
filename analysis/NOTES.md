@@ -5969,3 +5969,60 @@ Note for the counter: attempts per note are better counted by "compiles" than da
   Stage::LoadSounds; Stage::Stage 4904 -> 4880; phantoms 562 -> 549. Steering kept, tagged: LoadConfig settled by +5 real Stage words
   typed in StageConfigLoader's pad (unk_411600.h).
   The `((GameView*)this)->SwitchMusic(0, 0)` view cast in Game (unk_4303e0.cpp) predates this round; GameView is a view of Game (lead).
+
+## Iteration 241 (GameView = Game) (2026-12-15)
+
+- Files: include/unk_481390.h, unk_4303e0.h, unk_450ee0.h, unk_411600.h, unk_452380.h, unk_452530.h, unk_441370.h (comment only); src/unk_4303e0.cpp,
+  unk_452380.cpp, unk_452530.cpp, unk_491fb0.cpp, unk_4856e0.cpp, unk_490950.cpp, unk_48f670.cpp, unk_481390.cpp, unk_40b0c0.cpp, unk_46a8a0.cpp,
+  unk_44d260.cpp, unk_42c2b0.cpp, unk_43d770.cpp, unk_437ea0.cpp, unk_441370.cpp, unk_425d80.cpp, unk_427600.cpp, unk_43a390.cpp, unk_44ea60.cpp,
+  unk_40c790.cpp, unk_403230.cpp (comment), unk_474c50.cpp. ~50 single-file compiles (k-probes on a restored copy, never kept), 2 full runs
+  (baseline, final). Old text in `#if 0` / dated `was` lines.
+- Evidence: GameView (unk_481390.h) had Game's layout (every member at Game's offset; DAT_0056b0c8 is set by the Game ctor to `this`), and its
+  methods were Game code (GetMenuItems 0x432a00 reads Game::menuItems, SwitchMusic 0x432b30 Game's music fields, FUN_00432b00 = Game::StopMusic,
+  ConfirmDialog / SaveHighscores / FUN_004360c0 already declared on Game).
+- Done:
+  - GameView (and its StageTable view) in `#if 0` in unk_481390.h; the header now has `class Game;` + `extern Game* DAT_0056b0c8;`. Game declares
+    GetMenuItems 0x432a00, StartMusic 0x432aa0 (was the free `__fastcall G5_beginFrame(GameView*)` with the extern "C" FUN_00432aa0 stand-in),
+    SwitchMusic 0x432b30, Update 0x432c00, UnlockCarsForRank / UnlockCarsForRankEach 0x452380 / 0x452470, ShowCountryVideo 0x4526e0; their
+    definitions are Game:: (bodies use members, the `Game* g = (Game*)this;` aliases gone). Game::text1390bc is rankText (the name both views use).
+  - 0x432c00 is defined as Game::Update (was MenuGame::Update with `Game* g = (Game*)this;`); Game's own calls drop `((GameView*)this)->` /
+    `((MenuGame*)this)->`. MenuGame::Update stays declared on the view (18 m_game callers).
+  - All 13 `((GameView*)this)->` casts in unk_4303e0.cpp gone; `DAT_0056b0c8 = this;`. GetStageTable() / StageTable is Game::trackSelect
+    (FUN_00443620 / FUN_00443580 = TrackSelectMenu::GetStageCount / GetRallyCount: unk_4856e0.cpp, unk_44d260.cpp), GetSlotMenu() is
+    Game::slots (DrawCaret), GameSound::FUN_0049b730 calls are SoundSource::Play, textures1 / textures2 are the typed caches (unk_490950.cpp:
+    `&DAT_0056b0c8->textures1`, its `(CarTextureCache*)` casts gone), offsetof(Game, torqueMultiplier) (unk_46a8a0.cpp).
+  - TUs that read Game members include unk_4303e0.h and its prerequisite headers (all compiled first try except two local clashes: unk_4856e0.cpp's
+    `extern char DAT_0057ba35` vs unk_43a390.h's unsigned char (local line retired), unk_40b0c0.cpp needed unk_4843e0.h before rallytrophy.h).
+    unk_44d260.cpp includes them after SaveGame::LoadSlot (its first Game read is in 0x44deb0).
+  - m_game (MenuGame*) sites: `m_game->rankText` (MenuGame has it); records / GetMenuItems / SwitchMusic go through `((Game*)m_game)`, tagged
+    interim view casts (unk_42c2b0, unk_43d770, unk_437ea0, unk_441370 TD_Records, unk_425d80): they go when MenuGame is Game.
+  - In TUs that include unk_4303e0.h, `((MenuGame*)DAT_0056b0c8)->DrawMenuFrame` and `((Game*)DAT_0056b0c8)->` are `DAT_0056b0c8->`; unk_4856e0.cpp
+    calls Game::FUN_00437770, and MenuGame::FUN_00437770 (its only caller gone; the iteration 206 lead) is in `#if 0`.
+  - Not done: unk_403230.cpp keeps its one-method GameView (FUN_00432c00): it cannot include unk_481390.h: include/loading_replay.h's own NetRace
+    copy (with `session`, read in that TU) is a C2011 redefinition (probed: the only 2 errors). GameCacheView (unk_491fb0.cpp), StageRecordGameView
+    (stage_record.h), FB1_GameView (unk_44d260.cpp), SMF_STR / GaugeTextures / SfxRec / Z6_GameData / C4_Icon raw views of DAT_0056b0c8 are other views.
+- Reactors (measured after the steps): winmain FUN_004a2440, SaveGame::LoadSlot, Car::SunFactor, ModelObject::CheckTriangles stayed exact.
+  LoadConfig 0x411600 (6 bytes) and SnowFall 0x474c50 (4 bytes) flipped with the unk_481390.h change.
+  - LoadConfig k-probes (typedefs at the top of unk_411600.h): exact at +2, +3, +6, off at +1, +4, +5, +7, +8. Settled with two real Stage words
+    typed at the end of StageConfigLoader's pad24b8 (pointCount 0x24d0, sounds24d4 0x24d4; +2), tagged fakematch like iterations 236 / 239 / 240.
+    Tried: SOwnedSet retirement in stage.h alone (6 bytes), and with four typed words (npfRecs..sounds24d4, 9 bytes): reverted.
+  - SnowFall: the iteration 177-180 / 236 / 239 tie: FillSnowVerts back to `int j = n; while (j--)` (tagged fakematch, dated).
+  - The later MenuGame::FUN_00437770 retirement kept winmain and LoadSlot exact.
+- Result (full run): MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; every per-function line identical to the baseline except seven
+  renames (Game::GetMenuItems, StartMusic, SwitchMusic, Update, UnlockCarsForRank, UnlockCarsForRankEach, ShowCountryVideo); reloccheck 105
+  findings, 0 definite (finding set unchanged); relocset 6; ehcheck 500 identical / 2 definite (unchanged); phantoms 549 -> 544 definite (the five
+  GameView rows of unk_481390.h and MenuGame::FUN_00437770 gone). Re-keyed, not new: the 0x432c00 rows: GameView::FUN_00432c00 (unk_403230.cpp)
+  now names real Game::Update, and the view declaration MenuGame::Update (unk_450ee0.h) is the row the GameView::FUN_00432c00 row of
+  unk_481390.h was (the definition moved to the real class). Every `//` line of the main repo's versions of the changed files is present.
+- Leads: MenuGame = Game (37 files; removes the `((Game*)m_game)` interim casts and the MenuGame rows; Game's prerequisites make it a header
+  round); loading_replay.h's NetRace copy (then unk_403230.cpp's GameView goes); GameCacheView (LoadTask view of the texture caches) and the raw
+  DAT_0056b0c8 offset views listed above; GameSound (MenuGame::Play) is SoundSource.
+- Merge review (iteration 241): accepted. GameView retired into Game (13 casts gone, 7 Game methods named); phantoms 549 -> 544.
+  Judgement accepted: 0x432c00 is defined as Game::Update; the MenuGame::Update declaration on the view stays (18 callers) and
+  replaces an equivalent phantom row — it goes with MenuGame = Game (next), as do the five tagged `((Game*)m_game)` interim casts.
+  Steering kept, tagged: LoadConfig +2 typed Stage words in StageConfigLoader's pad; SnowFall's loop spelling (the recurring tie).
+- 2026-12-15 (after iteration 241, user direction): the user's goal is 100% byte-exact as the base for a cross-platform Rust
+  rewrite. The loop now aims directly at the 61 NONMATCHING functions: type/structure work in their own TUs and classes (real types
+  move codegen — Vec3 operator=, Stage types), size-cause functions first (35 of 61; most likely to hide logic differences), one or
+  two Opus agents per round each owning one or two functions. Global phantom/stand-in cleanup only where it serves those functions.
+  tools/patch_exe.py (hooks our compiled copies into a runnable exe) is the later functional check — never launched visibly.

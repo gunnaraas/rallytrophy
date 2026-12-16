@@ -65,7 +65,8 @@ extern float DAT_005012f8, DAT_004e139c, DAT_004e13c8, DAT_004e1348, DAT_004e134
 extern float DAT_004e13c4, DAT_004e1390, DAT_004e138c;
 extern char DAT_00508440[];            // _itoa scratch buffer
 extern int DAT_0050141c, DAT_00501458;
-extern class GameView* DAT_0056b0c8;
+// 2026-12-15 (iteration 241): was `extern class GameView* DAT_0056b0c8;` (GameView is Game).
+extern class Game* DAT_0056b0c8;
 extern const char* GetText(int index);   // text by index
 extern void __cdecl FUN_004c11f4_vec(void* p, unsigned size, int count, void (*ctor)(), void (*dtor)());
 extern unsigned short __cdecl SaveSceneControlWord();            // original: FUN_004a7da0

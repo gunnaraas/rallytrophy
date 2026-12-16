@@ -58,7 +58,10 @@ public:
     void DrawCursor(HudPoint position); // 0x435430: draw the cursor at a point
     // 2026-12-15 (iteration 206 merge): stand-in: the body is Game::FUN_00437770; this MenuGame declaration (carried over from the old
     // file-local MenuGame in unk_4856e0.cpp) names no function of its own. Lead: call it through Game once unk_4856e0.cpp includes unk_4303e0.h.
+    // 2026-12-15 (iteration 241): its one caller (src/unk_4856e0.cpp) calls Game::FUN_00437770 now (that TU includes unk_4303e0.h). Old line:
+#if 0
     int FUN_00437770(int a);           // 0x437770: second confirmation dialog (Game::FUN_00437770; ConfirmDialog 0x437220 is on GameView)
+#endif
     SlotMenu* GetSlotMenu() { return (SlotMenu*)slotMenu; }
     BYTE unk0[0x2008];
     BYTE slotMenu[0x2dcc - 0x2008];    // 0x2008: SlotMenu (Game::slots)

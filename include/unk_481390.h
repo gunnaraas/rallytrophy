@@ -718,11 +718,19 @@ public:
     BYTE dirty;                        // 0x133440
     BYTE pad133441[3];                 // operator new size is 0x133444 (Game ctor 0x4306bf)
 };
-class StageTable;
 class SlotMenu;                        // include/unk_44ea60.h
 class SaveGame;                        // include/unk_44d260.h
 class ReplayFiles;                     // include/unk_404100.h
 // 2026-12-15 (iteration 206): was `class ReplayStore;                     // include/unk_44b930.h` (one replay store class now).
+// 2026-12-15 (iteration 241): GameView was a view of Game (include/unk_4303e0.h, the one definition; same layout, the global
+// DAT_0056b0c8 is the Game): its methods are Game's (GetMenuItems 0x432a00, SwitchMusic 0x432b30, StopMusic 0x432b00 = FUN_00432b00,
+// Update 0x432c00 = FUN_00432c00, UnlockCarsForRank / UnlockCarsForRankEach 0x452380 / 0x452470, ShowCountryVideo 0x4526e0, ConfirmDialog,
+// SaveHighscores, FUN_004360c0), GetSlotMenu() is Game::slots, GetStageTable() is Game::trackSelect (StageTable's FUN_00443620 /
+// FUN_00443580 are TrackSelectMenu::GetStageCount / GetRallyCount), the sounds are SoundSource, textures1 / textures2 / models the caches.
+// A TU that reads members includes unk_4303e0.h; this header only declares the class. Old text (with the `class StageTable;` line
+// that stood before `class SlotMenu;` above):
+#if 0
+class StageTable;
 class GameView {
 public:
     void* GetMenuItems();              // returns the field at 0x1390d4
@@ -795,6 +803,9 @@ public:
     int FUN_00443620(int rally);       // reference time of a rally stage
     int FUN_00443580();
 };
+#endif
+class Game;                            // include/unk_4303e0.h
+extern Game* DAT_0056b0c8;
 extern class NetRace* DAT_00501450;    // the network race mode
 
 // One network sample of a remote car (0x5c bytes; the first dword is its

@@ -1,4 +1,5 @@
 // Front-end video helpers (0x452530-0x452b1f). GameView::ShowCountryVideo is declared in unk_481390.h.
+// 2026-12-15 (iteration 241): it is Game::ShowCountryVideo (include/unk_4303e0.h; GameView is Game).
 #ifndef UNK_452530_H
 #define UNK_452530_H
 

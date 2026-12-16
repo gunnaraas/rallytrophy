@@ -303,7 +303,8 @@ int Screen1378::Frame()
             switch (m_selected) {
             case 0:
                 if (unk2c == 0) {
-                    ((Game*)DAT_0056b0c8)->menu.Run((MenuGame*)DAT_0056b0c8, net);
+                    // 2026-12-15 (iteration 241): was `((Game*)DAT_0056b0c8)->menu.Run((MenuGame*)DAT_0056b0c8, net);` (DAT_0056b0c8 is the Game; the `(Game*)` cast is gone, the argument stays the MenuGame view).
+                    DAT_0056b0c8->menu.Run((MenuGame*)DAT_0056b0c8, net);
                     DAT_0056b0bc->ClearKeys();
                 }
                 break;
@@ -380,7 +381,8 @@ int Screen1378::Frame()
             if (m_items[0]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
                 m_game->Play(1);
                 if (unk2c == 0) {
-                    ((Game*)DAT_0056b0c8)->menu.Run((MenuGame*)DAT_0056b0c8, net);
+                    // 2026-12-15 (iteration 241): was `((Game*)DAT_0056b0c8)->menu.Run((MenuGame*)DAT_0056b0c8, net);` (DAT_0056b0c8 is the Game; the `(Game*)` cast is gone, the argument stays the MenuGame view).
+                    DAT_0056b0c8->menu.Run((MenuGame*)DAT_0056b0c8, net);
                 }
             }
             if (m_items[1]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
@@ -690,7 +692,8 @@ void Screen1378::Slot3(int noPresent)
         // The three buttons.
         float bx = DAT_0056aea8 * 54.0f; // original: both read before FUN_00435b60, bx kept for all three rows
         float by = DAT_0056aeac * 262.0f;
-        ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, 2, 1, 1, 0, -1.0f);
+        // 2026-12-15 (iteration 241): was `((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, 2, 1, 1, 0, -1.0f);` (DAT_0056b0c8 is the Game; the view cast is gone).
+        DAT_0056b0c8->DrawMenuFrame(1, 2, 1, 1, 0, -1.0f);
         for (int j = 0; j < 3; j++) {
             Color col(0);
             col.value = (j == m_selected) ? DAT_00508c0c : DAT_00508c04;

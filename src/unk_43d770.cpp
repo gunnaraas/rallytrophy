@@ -9,6 +9,17 @@
 #include "unk_450ee0.h"
 #include "hud_prims.h"
 #include "unk_43d770.h"
+// 2026-12-15 (iteration 241): m_game is read as the Game (was the GameView view): the Game class and its remaining prerequisite headers.
+#include "unk_445e80.h"
+#include "unk_43f9e0.h"
+#include "unk_439170.h"
+#include "unk_43c590.h"
+#include "unk_43a390.h"
+#include "unk_44ea60.h"
+#include "unk_44b930.h"
+#include "unk_441370.h"
+#include "unk_45e480.h"
+#include "unk_4303e0.h"
 #include "profile_names.h"
 #include <math.h>
 #include <stdlib.h>
@@ -425,7 +436,8 @@ int PlayerNameMenu::Run()
             text->SetScale(DAT_0056aea8, DAT_0056aeac);
             DrawPlate(433.0f, 242.0f);
             int rows = rowCount + 1;
-            ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, rows, 1, 1, 1, -1.0f);
+            // 2026-12-15 (iteration 241): was `((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, rows, 1, 1, 1, -1.0f);` (DAT_0056b0c8 is the Game; the view cast is gone).
+            DAT_0056b0c8->DrawMenuFrame(1, rows, 1, 1, 1, -1.0f);
             for (int i = 0; i < 8; i++) {
                 if (i < 6 && i >= rowCount) {
                     continue;
@@ -569,7 +581,7 @@ void PlayerNameMenu::BuildRects()
 // original: FUN_0043f400 (thiscall that reads only this->game; the by-value Color parameter gives EH state 0)
 void PlayerNameMenu::DrawTextCursor(RenderDevice* device, float x, float y, Color color)
 {
-    void* material = ((GameView*)m_game)->GetMenuItems();
+    void* material = ((Game*)m_game)->GetMenuItems(); // 2026-12-15 (iteration 241): interim view cast: MenuGame (m_game) is a view of the Game; was `(GameView*)`
     HudPoint uv[4];
     HudPoint pos[4];
     uv[0].x = uv[3].x = 0.25f;

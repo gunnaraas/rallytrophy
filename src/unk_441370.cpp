@@ -8,6 +8,17 @@
 #include "rallytrophy.h"
 #include "unk_450ee0.h"
 #include "unk_441370.h"
+// 2026-12-15 (iteration 241): the record table is read through the Game (was the GameView view): the Game class and its remaining prerequisite headers.
+#include "unk_445e80.h"
+#include "unk_43f9e0.h"
+#include "unk_439170.h"
+#include "unk_43c590.h"
+#include "unk_43a390.h"
+#include "unk_43d770.h"
+#include "unk_44ea60.h"
+#include "unk_44b930.h"
+#include "unk_45e480.h"
+#include "unk_4303e0.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -149,7 +160,9 @@ extern char DAT_005070b0[];            // empty text buffer
 void TD_FloatToText(char* out, float value); // 0x401000: "123.4"
 
 // The records table inside the game object (Game+0x5c30).
-inline RecordTable* TD_Records(MenuGame* game) { return &((GameView*)game)->records; } // GameView (unk_481390.h) names the record table
+// 2026-12-15 (iteration 241): was `inline RecordTable* TD_Records(MenuGame* game) { return &((GameView*)game)->records; } // GameView (unk_481390.h) names the record table`
+// (interim view cast: MenuGame is a view of the Game; Game::records).
+inline RecordTable* TD_Records(MenuGame* game) { return &((Game*)game)->records; }
 const float TD_MsPerHour = 1.0f / 3600000.0f; // 0x4e18c4 (speed = km / (ms * this))
 
 // The record entry fields LoadRallyData reads beyond RecordEntry (same object, 0x60 bytes).
@@ -1338,8 +1351,10 @@ int TrackSelectMenu::Run()
             } else {
                 DrawDescription();
             }
-            ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, 2, 0, 0, 1, -1.0f);
-            ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(4, 1, 0, 1, 1, -1.0f);
+            // 2026-12-15 (iteration 241): was `((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, 2, 0, 0, 1, -1.0f);` (DAT_0056b0c8 is the Game; the view cast is gone).
+            DAT_0056b0c8->DrawMenuFrame(1, 2, 0, 0, 1, -1.0f);
+            // 2026-12-15 (iteration 241): was `((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(4, 1, 0, 1, 1, -1.0f);` (DAT_0056b0c8 is the Game; the view cast is gone).
+            DAT_0056b0c8->DrawMenuFrame(4, 1, 0, 1, 1, -1.0f);
             DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
             DAT_0056b0ac->EndScene();
             DAT_0056b0ac->Present();

@@ -74,7 +74,15 @@ public:
     class WeatherEffect* weather;      // 0x6b0: SnowFall / Rain
     char pad6b4[0x1d14];
     std::string sounds[15]; // 0x23c8: R0-R4, T0-T9 Sound
+#if 0 // 2026-12-15 (iteration 241): the last two words are the Stage's point sounds (see the fakematch line below)
     char pad24b8[0x20];
+#endif
+    // fakematch: 2026-12-15 (iteration 241): two real Stage words typed (include/stage.h: pointCount, sounds24d4; LoadConfig does not
+    // read them), +2 declarations: GameView / StageTable left include/unk_481390.h and flipped LoadConfig 0x411600; k-probes then:
+    // exact at +2, +3, +6, off at +1, +4, +5, +7, +8.
+    char pad24b8[0x18];
+    int pointCount;                    // 0x24d0
+    SoundSource* sounds24d4;           // 0x24d4: pointCount positional sounds (stage<N>.spf)
     float commentTimes[3]; // 0x24d8
     int cpuSplitMs[10]; // 0x24e4: CPUSplit0-9 for the difficulty level, in ms
     int cpuSplitScaledMs[10]; // 0x250c: same, times the per-level factor

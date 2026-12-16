@@ -20,6 +20,16 @@
 #include "unk_404100.h"
 #include "unk_450ee0.h"
 #include "unk_44ea60.h"
+// 2026-12-15 (iteration 241): DAT_0056b0c8 is the Game (was the GameView view): the Game class and its remaining prerequisite headers.
+#include "unk_445e80.h"
+#include "unk_43f9e0.h"
+#include "unk_439170.h"
+#include "unk_43c590.h"
+#include "unk_43a390.h"
+#include "unk_43d770.h"
+#include "unk_44b930.h"
+#include "unk_441370.h"
+#include "unk_4303e0.h"
 #include "stage_record.h"
 #include "model_triangle_cache.h"
 #include <math.h>
@@ -813,12 +823,12 @@ void RaceMode::AdjustVolume(int* value, int delta)
     *value += delta;
     if (*value < 0) {
         *value = 0;
-        DAT_0056b0c8->soundLimit.FUN_0049b730();
+        DAT_0056b0c8->soundLimit.Play();
     } else if (*value > 100) {
         *value = 100;
-        DAT_0056b0c8->soundLimit.FUN_0049b730();
+        DAT_0056b0c8->soundLimit.Play();
     } else {
-        DAT_0056b0c8->soundMove.FUN_0049b730();
+        DAT_0056b0c8->soundMove.Play();
     }
 }
 
@@ -932,7 +942,7 @@ void FormatSessionTime(int time, char* text)
     text[i] = 0;
 }
 
-extern char DAT_0057ba35;
+// 2026-12-15 (iteration 241): was `extern char DAT_0057ba35;` (declared unsigned char in include/unk_43a390.h, now included).
 extern DWORD DAT_00508bf4;             // colour of a positive split difference
 extern DWORD DAT_00508bf8;             // colour of a negative split difference
 
@@ -1732,7 +1742,7 @@ int RaceMode::PauseMenu(int reset, int noRestart)
     if (DAT_00501464 == 1 || DAT_00501464 == 0) {
         int stage = unk28;
         int time = unk2c;
-        int best = DAT_0056b0c8->GetStageTable()->FUN_00443620(stage);
+        int best = DAT_0056b0c8->trackSelect.GetStageCount(stage);
         if (DAT_00501458) {
             best = ((StageRecordBaseView*)DAT_0056b0c8)->records[stage].best;
             time -= ((StageRecordGameView*)DAT_0056b0c8)->records[unk28].best;
@@ -1858,13 +1868,13 @@ int RaceMode::PauseMenu(int reset, int noRestart)
                     if (DAT_00501464 == 0) {
                         int stage = unk28;
                         int time = unk2c;
-                        int best = DAT_0056b0c8->GetStageTable()->FUN_00443620(stage);
+                        int best = DAT_0056b0c8->trackSelect.GetStageCount(stage);
                         if (DAT_00501458) {
                             best = ((StageRecordBaseView*)DAT_0056b0c8)->records[stage].best;
                             time -= ((StageRecordGameView*)DAT_0056b0c8)->records[unk28].best;
                         }
                         if (time == best) {
-                            if (stage == DAT_0056b0c8->GetStageTable()->FUN_00443580()) {
+                            if (stage == DAT_0056b0c8->trackSelect.GetRallyCount()) {
                                 text.assign(GetText(0x17));
                             } else {
                                 text.assign(GetText(0x157));
@@ -1875,7 +1885,7 @@ int RaceMode::PauseMenu(int reset, int noRestart)
                     } else if (DAT_00501464 == 1) {
                         int stage = unk28;
                         int time = unk2c;
-                        int best = DAT_0056b0c8->GetStageTable()->FUN_00443620(stage);
+                        int best = DAT_0056b0c8->trackSelect.GetStageCount(stage);
                         if (DAT_00501458) {
                             best = ((StageRecordBaseView*)DAT_0056b0c8)->records[stage].best;
                             time -= ((StageRecordGameView*)DAT_0056b0c8)->records[unk28].best;
@@ -2178,7 +2188,7 @@ int RaceMode::NameMenu(int reset)
                 }
                 if (m_caret) {
                     float caretX = big->GetWidth(M_TEXT.c_str(), 0) + x;
-                    DAT_0056b0c8->GetSlotMenu()->DrawCaret(DAT_0056b0ac, caretX, y, rowColor);
+                    DAT_0056b0c8->slots.DrawCaret(DAT_0056b0ac, caretX, y, rowColor);
                 }
             } else {
                 if (m_slots[i - 2].empty)
@@ -2189,7 +2199,7 @@ int RaceMode::NameMenu(int reset)
         }
     }
     if (unk240) {
-        int answer = ((MenuGame*)DAT_0056b0c8)->FUN_00437770(0);
+        int answer = DAT_0056b0c8->FUN_00437770(0); // 2026-12-15 (iteration 241): was through `((MenuGame*)DAT_0056b0c8)`
         if (answer > -1) {
             unk240 = 0;
             if (answer == 0) {
@@ -2237,7 +2247,8 @@ ReplayHeader DAT_00565390;
 // read through GetStageTable()):
 //     StageTable stages;                 // 0x3aec
 // (StageRecordGameView is defined with the other views near the top of the file, iteration 205.)
-#define STAGES (DAT_0056b0c8->GetStageTable())
+// 2026-12-15 (iteration 241): was `#define STAGES (DAT_0056b0c8->GetStageTable())` (StageTable is Game::trackSelect, FUN_00443620 = GetStageCount).
+#define STAGES (&DAT_0056b0c8->trackSelect)
 
 // A std::string whose append(const char*, n) the original calls out of line (0x403ba0) at every site.
 typedef std::string StdString;
@@ -2383,7 +2394,7 @@ void RaceMode::SubmitRally()
         return;
     }
     int rally = unk28;
-    int stages = STAGES->FUN_00443620(rally);
+    int stages = STAGES->GetStageCount(rally);
     if (unk2c != stages) {
         return;
     }
@@ -3194,7 +3205,7 @@ int RaceMode::OptionsMenu(bool init)
         if (unk24c == 4) {
             result = minusOne;
         } else {
-            DAT_0056b0c8->soundSelect.FUN_0049b730();
+            DAT_0056b0c8->soundSelect.Play();
         }
     }
     int dir = 0;
@@ -3219,7 +3230,7 @@ int RaceMode::OptionsMenu(bool init)
         if (unk24c != i) {
             if (m_ui[i]->Contains(*((MouseHud*)DAT_0056b0c0)->GetPosition())) {
                 unk24c = i;
-                DAT_0056b0c8->soundMove.FUN_0049b730();
+                DAT_0056b0c8->soundMove.Play();
             }
         }
     }

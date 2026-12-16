@@ -18,6 +18,9 @@ extern int (*DAT_0059b2f8)();                 // Bink/clock import slot: millise
 
 class Game; // the one definition is include/unk_4303e0.h
 extern Game* DAT_0056b0c8;
+// 2026-12-15 (iteration 241): GameView is retired in include/unk_481390.h (it is Game; 0x432c00 is Game::Update). This TU cannot
+// include unk_481390.h / unk_4303e0.h: include/loading_replay.h's own NetRace copy (with `session`, read below) is a redefinition of
+// unk_481390.h's NetRace (C2011). The one-method view stays until that NetRace copy is merged.
 class GameView {                              // the game object seen as its view; see include/unk_481390.h
 public:
     void FUN_00432c00();                      // 0x432c00: per-frame update

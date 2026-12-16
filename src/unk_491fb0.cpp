@@ -12,6 +12,16 @@
 #include "unk_44d260.h"                 // 2026-12-15 (iteration 239): SaveGame (SaveStats)
 #include "unk_404100.h"
 #include "stage_record.h"
+// 2026-12-15 (iteration 241): DAT_0056b0c8 is the Game (was the GameView view): the Game class and its remaining prerequisite headers.
+#include "unk_445e80.h"
+#include "unk_43f9e0.h"
+#include "unk_439170.h"
+#include "unk_43c590.h"
+#include "unk_43a390.h"
+#include "unk_43d770.h"
+#include "unk_44b930.h"
+#include "unk_441370.h"
+#include "unk_4303e0.h"
 #include "debug_log.h"
 #include <math.h>
 #include <string.h>
@@ -383,7 +393,7 @@ int RaceSession::FUN_00493650(int demo)
                 m_mode->Reset(demo);
                 startPending = 0;
             }
-            DAT_0056b0c8->FUN_00432c00();
+            DAT_0056b0c8->Update();      // 2026-12-15 (iteration 241): was FUN_00432c00 (GameView)
             if (!DAT_0056b0ac->m_active) {
                 m_unk18 = 1;
                 DAT_0056b0b0->SetVolume(0);
@@ -1307,7 +1317,7 @@ int RaceSession::RunAttract(RaceMode* mode)
     mode->Slot10(0, 0);
     DAT_0056b0c8->SwitchMusic(step, 1);
     FUN_00493650(1);
-    DAT_0056b0c8->FUN_00432b00();
+    DAT_0056b0c8->StopMusic();   // 2026-12-15 (iteration 241): was FUN_00432b00 (GameView)
     if (DAT_0056b0b0) {
         for (int i = 0x20; i < 0x44; i++) {
             DAT_0056b0b0->ReleaseSpeech(i);
@@ -1561,7 +1571,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
             }
         }
     }
-    DAT_0056b0c8->FUN_00432b00();
+    DAT_0056b0c8->StopMusic();   // 2026-12-15 (iteration 241): was FUN_00432b00 (GameView)
     if (DAT_0056b0b0) {
         for (int i = 0x20; i < 0x44; i++) {
             DAT_0056b0b0->ReleaseSpeech(i);

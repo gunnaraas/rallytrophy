@@ -21,6 +21,17 @@ public:
 #include <string.h>
 #include <vector>
 #include "unk_43d770.h"
+// 2026-12-15 (iteration 241): m_game is read as the Game (was the GameView view): the Game class and its remaining prerequisite headers.
+#include "unk_445e80.h"
+#include "unk_43f9e0.h"
+#include "unk_439170.h"
+#include "unk_43c590.h"
+#include "unk_43a390.h"
+#include "unk_44ea60.h"
+#include "unk_44b930.h"
+#include "unk_441370.h"
+#include "unk_45e480.h"
+#include "unk_4303e0.h"
 
 // ---- Group A: static colours (original: 0x437ea0-0x4381b4) ----
 // Ten file-scope colour objects with an inline constructor and an empty destructor: each gives four `_$E` COMDATs
@@ -281,7 +292,7 @@ void MenuScreen::DrawCellA(float x, float y, float w, float h, Color color, int 
     pos[1].x = x + w; pos[1].y = y;
     pos[2].x = x + w; pos[2].y = y + h;
     pos[3].x = x; pos[3].y = y + h;
-    DAT_0056b0ac->vf35((Sprite*)((GameView*)m_game)->GetMenuItems());
+    DAT_0056b0ac->vf35((Sprite*)((Game*)m_game)->GetMenuItems()); // 2026-12-15 (iteration 241): interim view cast: MenuGame (m_game) is a view of the Game; was `(GameView*)`
     ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }
 
@@ -303,7 +314,7 @@ void MenuScreen::DrawCellB(float x, float y, float w, float h, Color color, int 
     pos[1].x = x + w; pos[1].y = y;
     pos[2].x = x + w; pos[2].y = y + h;
     pos[3].x = x; pos[3].y = y + h;
-    DAT_0056b0ac->vf35((Sprite*)((GameView*)m_game)->GetMenuItems());
+    DAT_0056b0ac->vf35((Sprite*)((Game*)m_game)->GetMenuItems()); // 2026-12-15 (iteration 241): interim view cast: MenuGame (m_game) is a view of the Game; was `(GameView*)`
     ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }
 
@@ -535,7 +546,7 @@ void MenuScreen::DrawBar(float x, float y, float w, float h, int value)
     pos[2].x = x + w; pos[2].y = y + h;
     pos[3].x = x; pos[3].y = y + h;
     color.value = -1;
-    DAT_0056b0ac->vf35((Sprite*)((GameView*)m_game)->GetMenuItems());
+    DAT_0056b0ac->vf35((Sprite*)((Game*)m_game)->GetMenuItems()); // 2026-12-15 (iteration 241): interim view cast: MenuGame (m_game) is a view of the Game; was `(GameView*)`
     ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
     float fill = (value * 2.24f + 16.0f) * 0.00390625f;
     uv[0].y = uv[1].y = 0.25f;

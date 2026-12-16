@@ -558,7 +558,8 @@ int GameScreen1E9C::Frame()
                     break;
                 }
             }
-            ((Game*)DAT_0056b0c8)->DrawMenuFrameLong(-1, 4, 0, 1, 1, 678.0f);
+            // 2026-12-15 (iteration 241): was `((Game*)DAT_0056b0c8)->DrawMenuFrameLong(-1, 4, 0, 1, 1, 678.0f);` (DAT_0056b0c8 is the Game; the view cast is gone).
+            DAT_0056b0c8->DrawMenuFrameLong(-1, 4, 0, 1, 1, 678.0f);
             DrawCursor(mouse);
             DAT_0056b0ac->EndScene();
             DAT_0056b0ac->Present();
@@ -681,7 +682,7 @@ void GameScreen1E9C::DrawRanking()
     Color color;
     char timeBuf[0x20];
     char buf[0x20];
-    WrappedGlyphFont* text = ((GameView*)m_game)->rankText;
+    WrappedGlyphFont* text = m_game->rankText; // 2026-12-15 (iteration 241): was `((GameView*)m_game)->rankText` (MenuGame names 0x1390bc too)
     pos[0].x = pos[3].x = DAT_004e15e4 * DAT_0056aea8;
     uv[0].x = uv[3].x = 0.0f;
     uv[0].y = uv[1].y = 0.0f;
@@ -732,16 +733,17 @@ void GameScreen1E9C::DrawRanking()
     color.value = DAT_00508c04;
     text->color.value = color.value;
     y = DAT_004e1618 * DAT_0056aeac;
+    // 2026-12-15 (iteration 241): the three record reads go through `((Game*)m_game)` (interim view cast: MenuGame (m_game) is a view of the Game; was `(GameView*)`).
     for (int i = 0; i < 10; i++) {
         RecordEntry* rec;
         if (mode == 0) {
             if (stage <= 3) {
-                rec = ((GameView*)m_game)->records.GetRecord(rally - 1, stage - 1, i, n);
+                rec = ((Game*)m_game)->records.GetRecord(rally - 1, stage - 1, i, n);
             } else {
-                rec = ((GameView*)m_game)->records.GetRecordSkip3(rally - 1, stage - 4, i, n);
+                rec = ((Game*)m_game)->records.GetRecordSkip3(rally - 1, stage - 4, i, n);
             }
         } else {
-            rec = ((GameView*)m_game)->records.GetRecordSkip3(rally - 1, limitA[rally - 1] + stage - 1, i, n);
+            rec = ((Game*)m_game)->records.GetRecordSkip3(rally - 1, limitA[rally - 1] + stage - 1, i, n);
         }
         x = DAT_004e15e8 * DAT_0056aea8;
         itoa(i + 1, buf, 10);

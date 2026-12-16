@@ -46,7 +46,7 @@ Game::Game()
     selection = 0;
     screensActive = 0;
     bigText = 0;
-    text1390bc = 0;
+    rankText = 0;
     text1390c0 = 0;
     smallText = 0;
     text = 0;
@@ -60,7 +60,7 @@ Game::Game()
     background = 0;
     video = 0;
     cursorWidth = cursorHeight = 24.0f;
-    DAT_0056b0c8 = (GameView*)this;
+    DAT_0056b0c8 = this;                // 2026-12-15 (iteration 241): was `DAT_0056b0c8 = (GameView*)this;`
     musicSet = 0;
     nextMusicSet = 0;
     fadeState = 2;
@@ -104,7 +104,10 @@ void Game::SaveHighscores()
 // ---- Group G2 ----
 
 // Private layout view used only by this source group; rallytrophy.h owns Game's declaration.
+// 2026-12-15 (iteration 241): 0x432aa0 is Game::StartMusic (G5_beginFrame below). Old text:
+#if 0
 extern "C" void __fastcall FUN_00432aa0(Game*);
+#endif
 // 2026-12-15 (iteration 240): 0x432b00 is Game::StopMusic (G5_endFrame below; the callers pass the Game in ecx). Old text:
 #if 0
 extern "C" void __fastcall FUN_00432b00(Game*);
@@ -156,7 +159,7 @@ void Game::Run() {
     if (video)
         ((RaceMode*)video)->RaceMode::Lock();
     menu.ApplyDetailSettings(0);
-    FUN_00432aa0(this);
+    StartMusic();
     while (1) {
         if (DAT_0057b9f4) goto G2_cleanup;
         int state = RunMainMenu();
@@ -185,7 +188,7 @@ void Game::Run() {
                 FUN_004adf50(&models);
                 break;
             case 3: RunHighscores(); break;
-            case 5: StopMusic(); FUN_00425e50(this); ((GameView*)this)->SwitchMusic(0, 0); break;
+            case 5: StopMusic(); FUN_00425e50(this); SwitchMusic(0, 0); break;
             case 6: if (DAT_00508bdc) RunDemo(); else goto G2_cleanup; break;
             case 2: RunOptionsMenu(); break;
             }
@@ -204,12 +207,12 @@ G2_cleanup:
 // `p = bigText; if (p) { FUN_004a95d0(p); ::operator delete(p); }` per font through a void* p).
 void Game::DeleteTextRenderers() {
     delete bigText;
-    delete text1390bc;
+    delete rankText;
     delete text1390c0;
     delete smallText;
     delete text;
     bigText = 0;
-    text1390bc = 0;
+    rankText = 0;
     text1390c0 = 0;
     smallText = 0;
     text = 0;
@@ -694,7 +697,8 @@ HudPoint* MenuGame::GetScale()
 }
 
 // FUNCTION: RALLYTROPHY 0x432a00
-void* GameView::GetMenuItems() { return ((Game*)this)->menuItems; }
+// 2026-12-15 (iteration 241): was `void* GameView::GetMenuItems() { return ((Game*)this)->menuItems; }` (GameView is this class).
+void* Game::GetMenuItems() { return menuItems; }
 
 // FUNCTION: RALLYTROPHY 0x432a10
 void MenuGame::UpdateVideo()
@@ -725,15 +729,16 @@ void MenuGame::DrawVideo(volatile int flag)
 
 // FUNCTION: RALLYTROPHY 0x432aa0
 // History: analysis/history/unk_4303e0.md
-void __fastcall G5_beginFrame(GameView* self)
+// 2026-12-15 (iteration 241): was `void __fastcall G5_beginFrame(GameView* self)` (fields through `Game* g = (Game*)self;`): a Game member,
+// called with the Game in ecx (the extern "C" FUN_00432aa0 stand-in). Starts the menu music: set 0, track 0, volume 0.
+void Game::StartMusic()
 {
-    Game* g = (Game*)self;
     int zero = 0;
-    g->musicSet = zero;
-    g->nextMusicSet = zero;
-    g->fadeState = zero;
-    g->fadeStart = DAT_0059b2f8();
-    g->musicVolume = zero;
+    musicSet = zero;
+    nextMusicSet = zero;
+    fadeState = zero;
+    fadeStart = DAT_0059b2f8();
+    musicVolume = zero;
     if (DAT_0056b0b0 != 0) {
         DAT_0056b0b0->OpenStream(DAT_004f7ae8[0].tracks[0]);
         DAT_0056b0b0->StartStream();
@@ -756,50 +761,51 @@ void Game::StopMusic()
 // original: FUN_00432b30
 // Switches the menu music to set `mode`; with `value` set and music already playing it fades out first.
 // FUNCTION: RALLYTROPHY 0x432b30
-void GameView::SwitchMusic(int mode, int value)
+// 2026-12-15 (iteration 241): was `void GameView::SwitchMusic(int mode, int value)` with `Game* g = (Game*)this;` (GameView is this class).
+void Game::SwitchMusic(int mode, int value)
 {
-    Game* g = (Game*)this;
-    if (g->musicSet != -1 && value) {
-        g->fadeStart = DAT_0059b2f8();
-        g->fadeState = 1;
-        g->nextMusicSet = mode;
+    if (musicSet != -1 && value) {
+        fadeStart = DAT_0059b2f8();
+        fadeState = 1;
+        nextMusicSet = mode;
         return;
     }
     DAT_0056b0b0->CloseStream();
     DAT_0056b0b0->OpenStream(DAT_004f7ae8[mode].tracks[0]);
     DAT_0056b0b0->StartStream();
-    g->musicSet = mode;
-    g->nextMusicSet = mode;
-    g->fadeState = 0;
+    musicSet = mode;
+    nextMusicSet = mode;
+    fadeState = 0;
     int volume = DAT_00501444 * 127 / 100;
     if (mode == 0 || mode == 3 || mode == 2) {
         volume = DAT_00501448;
     }
     DAT_0056b0b0->SetStreamVolume(volume);
-    g->musicVolume = volume;
+    musicVolume = volume;
 }
 
 // FUNCTION: RALLYTROPHY 0x432c00
 // Per-frame: runs the music crossfade (500 ms out, then 500 ms in) and applies the music and effect volumes.
-void MenuGame::Update()
+// 2026-12-15 (iteration 241): was `void MenuGame::Update()` with `Game* g = (Game*)this;`: defined on the real class (MenuGame::Update and
+// GameView::FUN_00432c00 declared it on the views).
+void Game::Update()
 {
-    Game* g = (Game*)this;
     int fade = 127;  // reused for the stream volume, then the effects volume
-    if (g->fadeState != 0) {
+    if (fadeState != 0) {
         int now = DAT_0059b2f8();
-        if (g->fadeState == 1) {
-            int dt = now - g->fadeStart;
+        if (fadeState == 1) {
+            int dt = now - fadeStart;
             if (dt >= 500) {
-                int next = g->nextMusicSet;
-                g->fadeStart += 500;
+                int next = nextMusicSet;
+                fadeStart += 500;
                 fade = 0;
-                g->fadeState = 2;
-                g->musicSet = next;
+                fadeState = 2;
+                musicSet = next;
                 if (DAT_0056b0b0) {
                     int track = DAT_004f7ae8[next].current;
                     DAT_0056b0b0->CloseStream();
                     DAT_0056b0b0->SetStreamVolume(fade);
-                    DAT_0056b0b0->OpenStream(DAT_004f7ae8[g->nextMusicSet].tracks[track]);
+                    DAT_0056b0b0->OpenStream(DAT_004f7ae8[nextMusicSet].tracks[track]);
                     DAT_0056b0b0->StartStream();
                     track++;
                     if (track >= DAT_004f7ae8[next].count) {
@@ -811,31 +817,31 @@ void MenuGame::Update()
                 fade = 127 - dt * 127 / 500;
             }
         }
-        if (g->fadeState == 2) {
-            int dt = now - g->fadeStart;
+        if (fadeState == 2) {
+            int dt = now - fadeStart;
             if (dt >= 500) {
                 fade = 127;
-                g->fadeState = 0;
+                fadeState = 0;
             } else {
                 fade = dt * 127 / 500;
             }
         }
     }
-    if (g->musicSet && g->nextMusicSet && g->musicSet != 3 && g->nextMusicSet != 3 && g->musicSet != 2 &&
-        g->nextMusicSet != 2) {
+    if (musicSet && nextMusicSet && musicSet != 3 && nextMusicSet != 3 && musicSet != 2 &&
+        nextMusicSet != 2) {
         fade = DAT_00501444 * fade / 100;
     } else {
         fade = DAT_00501448 * fade / 100;
     }
-    if (fade != g->musicVolume && DAT_0056b0b0) {
+    if (fade != musicVolume && DAT_0056b0b0) {
         DAT_0056b0b0->SetStreamVolume(fade);
     }
-    g->musicVolume = fade;
+    musicVolume = fade;
     fade = DAT_0050143c * 100 / 100;
-    g->soundMove.SetVolume(fade);
-    g->soundSelect.SetVolume(fade);
-    g->soundBack.SetVolume(fade);
-    g->soundLimit.SetVolume(fade);
+    soundMove.SetVolume(fade);
+    soundSelect.SetVolume(fade);
+    soundBack.SetVolume(fade);
+    soundLimit.SetVolume(fade);
 }
 
 
@@ -877,7 +883,7 @@ int Game::RunMainMenu()
             goto six;
         if (leave)
             break;
-        ((GameView*)this)->FUN_00432c00();
+        Update();
         if (!DAT_0056b0ac->m_active) {
             wait = DAT_0056b0ac;
             continue;
@@ -1262,7 +1268,7 @@ int Game::StartRace()
             }
         }
         if (DAT_00501464 == 0 && first == 1) {
-            ((GameView*)this)->ShowCountryVideo(rally);
+            ShowCountryVideo(rally);
         }
         while (stages > 0) {
             int batch = stages;
@@ -1286,7 +1292,7 @@ int Game::StartRace()
             }
             for (int j = 0; j < batch; j++) {
                 if (DAT_0057b9f4) {
-                    ((GameView*)this)->SwitchMusic(0, 0);
+                    SwitchMusic(0, 0);
                     return -1;
                 }
                 BYTE a = 0;
@@ -1323,7 +1329,7 @@ int Game::StartRace()
                 if (result != 1) {
                     if (result == -2) {
                         DEBUG_LOG("set sound track");
-                        ((GameView*)this)->SwitchMusic(0, 0);
+                        SwitchMusic(0, 0);
                         DEBUG_LOG("ok");
                         return -1;
                     }
@@ -1345,7 +1351,7 @@ int Game::StartRace()
                 first++;
                 stages--;
             }
-            ((GameView*)this)->SwitchMusic(0, 0);
+            SwitchMusic(0, 0);
         }
     }
     if (DAT_00501464 == 0) {
@@ -1359,7 +1365,7 @@ int Game::StartRace()
         if (best == 1) {
             StopMusic();
             PlayVictoryVideo();
-            ((GameView*)this)->SwitchMusic(0, 0);
+            SwitchMusic(0, 0);
         }
     }
     return -1;
@@ -1605,7 +1611,7 @@ int Game::FUN_00433bc0()
         n0 = n;
         s0 = s;
         if (DAT_00501464 == 0 && s == trackSelect.rally[rally - 1].firstArcade + 1) {
-            ((GameView*)this)->ShowCountryVideo(rally);
+            ShowCountryVideo(rally);
         }
         while (n > 0) {
             m = n;
@@ -1621,7 +1627,7 @@ int Game::FUN_00433bc0()
             }
             for (t = 0; t < m; t++) {
                 if (DAT_0057b9f4) {
-                    ((GameView*)this)->SwitchMusic(0, 0);
+                    SwitchMusic(0, 0);
                     goto done;
                 }
                 lastA = 0;
@@ -1654,7 +1660,7 @@ int Game::FUN_00433bc0()
                     s++;
                     n--;
                 } else if (r2 == -2) {
-                    ((GameView*)this)->SwitchMusic(0, 0);
+                    SwitchMusic(0, 0);
                     goto done;
                 } else {
                     for (k = 0; k < (int)mode.m_players.size(); k++) {
@@ -1667,7 +1673,7 @@ int Game::FUN_00433bc0()
                     break;
                 }
             }
-            ((GameView*)this)->SwitchMusic(0, 0);
+            SwitchMusic(0, 0);
         }
         count--;
         rally++;
@@ -1675,7 +1681,7 @@ int Game::FUN_00433bc0()
     if (DAT_00501464 == 0 && mode.m_localPlayer->rank == 1) {
         StopMusic();
         PlayVictoryVideo();
-        ((GameView*)this)->SwitchMusic(0, 0);
+        SwitchMusic(0, 0);
     }
 done:
     return -1;
@@ -1828,7 +1834,7 @@ void Game::RunNetworkGame()
             ((RaceMode*)video)->RaceMode::Lock();
         }
         menu.ApplyDetailSettings(0);
-        FUN_00432aa0(this);
+        StartMusic();
         // Front-end state machine: 0 = player names, 1 = stage data, 2 = lobby, 3 = start the races, 99 = quit.
         int state = 0;
         while (state < 3) {
@@ -1955,7 +1961,7 @@ void Game::RunNetworkGame()
                             stageNo++;
                             stageCount--;
                         }
-                        ((GameView*)this)->SwitchMusic(0, 0);
+                        SwitchMusic(0, 0);
                     }
                     tracks--;
                     rally++;
@@ -1987,7 +1993,7 @@ int Game::RunReplays()
         return -1;
     }
     if (DAT_0057b9f4) {
-        ((GameView*)this)->SwitchMusic(0, 0);
+        SwitchMusic(0, 0);
         return -1;
     }
     DAT_00501470 = 1;
@@ -1998,7 +2004,7 @@ int Game::RunReplays()
     session.RunAttract(&race);
     session.Shutdown();
     BuildFrontEnd();
-    ((GameView*)this)->SwitchMusic(0, 0);
+    SwitchMusic(0, 0);
     DAT_00501470 = 0;
     return -1;
 }
@@ -2404,7 +2410,7 @@ int Game::FUN_00436250(MenuScreen* screen)
         if (!PumpMessages(wait)) {
             break;
         }
-        ((MenuGame*)this)->Update();
+        Update();                       // 2026-12-15 (iteration 241): was `((MenuGame*)this)->Update();`
         if (!DAT_0056b0ac->m_active) {
             wait = (int)DAT_0056b0ac;
             continue;
@@ -2580,7 +2586,7 @@ int Game::ConfirmExit(MenuScreen* screen)
         if (!PumpMessages(wait)) {
             break;
         }
-        ((MenuGame*)this)->Update();
+        Update();                       // 2026-12-15 (iteration 241): was `((MenuGame*)this)->Update();`
         if (!DAT_0056b0ac->m_active) {
             wait = (int)DAT_0056b0ac;
             continue;
@@ -3016,7 +3022,7 @@ void Game::CreateTextRenderers()
 {
     if (!bigText) {
         bigText = new WrappedGlyphFont(DAT_0056b0ac, "data/global/fonts/CounterFont", DAT_0056aea8, DAT_0056aeac);
-        text1390bc = new WrappedGlyphFont(DAT_0056b0ac, "data/global/fonts/mpFont16", DAT_0056aea8, DAT_0056aeac);
+        rankText = new WrappedGlyphFont(DAT_0056b0ac, "data/global/fonts/mpFont16", DAT_0056aea8, DAT_0056aeac);
         text1390c0 = new WrappedGlyphFont(DAT_0056b0ac, "data/global/fonts/mpfont20", DAT_0056aea8, DAT_0056aeac);
         smallText = new WrappedGlyphFont(DAT_0056b0ac, "data/global/fonts/mpFont32", DAT_0056aea8, DAT_0056aeac);
         text = new WrappedGlyphFont(DAT_0056b0ac, "data/global/fonts/mpfont32ariel", DAT_0056aea8, DAT_0056aeac);

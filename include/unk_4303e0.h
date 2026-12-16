@@ -4,6 +4,7 @@
  * unwind entry). Other views of the same object: GameView (unk_481390.h) and MenuGame (unk_450ee0.h).
  * Include after unk_481390.h, unk_4843e0.h, rallytrophy.h, unk_450ee0.h, unk_445e80.h, unk_43f9e0.h, unk_439170.h,
  * unk_43c590.h, unk_43a390.h, unk_43d770.h, unk_44ea60.h, unk_44b930.h, unk_441370.h and unk_45e480.h. */
+// 2026-12-15 (iteration 241): GameView (unk_481390.h) is retired: it was this class (its methods are declared below); MenuGame stays a view.
 #ifndef UNK_4303E0_H
 #define UNK_4303E0_H
 #include "unk_404100.h"
@@ -117,6 +118,14 @@ public:
     int RunOptionsMenu();              // 0x434dd0
     int RunHighscores();               // 0x434df0
     void PlayVictoryVideo();           // 0x452530: unk_452530.cpp (2026-12-15, iteration 240: was the free PlayVictoryVideo())
+    // 2026-12-15 (iteration 241): the GameView view of include/unk_481390.h is this class; its methods are Game's:
+    void* GetMenuItems();              // 0x432a00: returns menuItems
+    void StartMusic();                 // 0x432aa0: starts music set 0 (was the free G5_beginFrame / FUN_00432aa0 stand-in)
+    void SwitchMusic(int mode, int value); // 0x432b30
+    void Update();                     // 0x432c00: per-frame update (music fade, effect volumes)
+    int UnlockCarsForRank(int rank, Player* player); // 0x452380: stores the stage result; bit 0/1 = new record
+    int UnlockCarsForRankEach(int rank, Player* player); // 0x452470
+    void ShowCountryVideo(int n);      // 0x4526e0: plays data/video/country<n>.bik with captions
 
     int unk0;                          // 0x00
     ServiceMenu service;               // 0x04 (state 0x00)
@@ -142,7 +151,8 @@ public:
     RaceSession session;               // 0x139080 (0x0d)
     // 2026-12-15 (iteration 235): the five fonts were declared TextRenderer* (the same class; include/glyph_font.h).
     WrappedGlyphFont* bigText;         // 0x1390b8
-    WrappedGlyphFont* text1390bc;      // 0x1390bc
+    // 2026-12-15 (iteration 241): was `WrappedGlyphFont* text1390bc;      // 0x1390bc` (the views GameView / MenuGame name it rankText).
+    WrappedGlyphFont* rankText;        // 0x1390bc: ranking / name text (mpFont16)
     WrappedGlyphFont* text1390c0;      // 0x1390c0
     WrappedGlyphFont* smallText;       // 0x1390c4
     WrappedGlyphFont* text;            // 0x1390c8

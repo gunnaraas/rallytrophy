@@ -94,7 +94,8 @@ struct CaptionFont {
 // FUNCTION: RALLYTROPHY 0x4526e0
 // Exact 1,040-byte match / 78 relocations. A volatile store through y2's address keeps the final caption-coordinate
 // store ahead of the first FUN_004b69f0(0) argument push without changing y2's type or the function's frame.
-void GameView::ShowCountryVideo(int n)
+// 2026-12-15 (iteration 241): was `void GameView::ShowCountryVideo(int n)` (GameView is Game).
+void Game::ShowCountryVideo(int n)
 {
     char path[24] = "data/video/country1.bik";
     path[18] = (char)(n + '0');
@@ -124,7 +125,7 @@ void GameView::ShowCountryVideo(int n)
     float y2;
     *(volatile float*)&y2 = DAT_0056aeac * 465.0f;
     while (PumpMessages(0) && !skip) {
-        DAT_0056b0c8->FUN_00432c00();
+        DAT_0056b0c8->Update();             // 2026-12-15 (iteration 241): was `DAT_0056b0c8->FUN_00432c00();`
         if (first) {
             DAT_0056b0bc->ClearKeys();
             DAT_0057ba20 = 0;

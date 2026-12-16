@@ -2,6 +2,8 @@
  * a MenuScreen subclass embedded in the Game object at +0x3aec (0x1ef8 bytes, vtable 0x4e18b4). Map:
  * analysis/range-441370.md section 1. Include after unk_481390.h, rallytrophy.h and unk_450ee0.h (MenuScreen,
  * MenuGame). The same object is seen as `StageTable` in unk_481390.h (GameView::stageTable); that view is left alone. */
+// 2026-12-15 (iteration 241): StageTable is retired with GameView: its FUN_00443620 / FUN_00443580 callers call Game::trackSelect's
+// GetStageCount / GetRallyCount (src/unk_4856e0.cpp, src/unk_44d260.cpp).
 #ifndef UNK_441370_H
 #define UNK_441370_H
 
