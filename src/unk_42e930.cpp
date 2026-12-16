@@ -15,6 +15,17 @@
 #include <string.h>
 #include <vector>
 #include "unk_44d260.h"
+// 2026-12-16 (iteration 248): MenuGame is Game: the game object's members are read through include/unk_4303e0.h (and its prerequisites).
+#include "unk_445e80.h"
+#include "unk_43f9e0.h"
+#include "unk_439170.h"
+#include "unk_43c590.h"
+#include "unk_43a390.h"
+#include "unk_43d770.h"
+#include "unk_44b930.h"
+#include "unk_441370.h"
+#include "unk_45e480.h"
+#include "unk_4303e0.h"
 
 // ---- Group H5a ----
 // Layout constants of the 1024x768 design space (the same values as SlotMenu's: 0x4e1678, 0x4e1664, 0x4e1674,

@@ -5,6 +5,7 @@
  * Include after unk_481390.h, unk_4843e0.h, rallytrophy.h, unk_450ee0.h, unk_445e80.h, unk_43f9e0.h, unk_439170.h,
  * unk_43c590.h, unk_43a390.h, unk_43d770.h, unk_44ea60.h, unk_44b930.h, unk_441370.h and unk_45e480.h. */
 // 2026-12-15 (iteration 241): GameView (unk_481390.h) is retired: it was this class (its methods are declared below); MenuGame stays a view.
+// 2026-12-16 (iteration 248): MenuGame (unk_450ee0.h) is retired too: `typedef Game MenuGame;` (its methods are declared below).
 #ifndef UNK_4303E0_H
 #define UNK_4303E0_H
 #include "unk_404100.h"
@@ -132,6 +133,13 @@ public:
     int UnlockCarsForRank(int rank, Player* player); // 0x452380: stores the stage result; bit 0/1 = new record
     int UnlockCarsForRankEach(int rank, Player* player); // 0x452470
     void ShowCountryVideo(int n);      // 0x4526e0: plays data/video/country<n>.bik with captions
+    // 2026-12-16 (iteration 248): the MenuGame view (include/unk_450ee0.h) is this class; its video methods and sound helper are Game's:
+    HudPoint* GetScale();              // 0x4329e0: sets and returns scale (1, 1)
+    void UpdateVideo();                // 0x432a10: advance the background video
+    void RenderVideo();                // 0x432a40: draw the background video frame (if one is loaded)
+    void DrawVideo(int flag);          // 0x432a60: draw the background image (flag 1: other blend)
+    // Plays menu sound index: 0 soundMove, 1 soundSelect, 2 soundBack, 3 soundLimit (consecutive members, 0x70 apart).
+    void Play(int index) { (&soundMove)[index].Play(); }
 
     int unk0;                          // 0x00
     ServiceMenu service;               // 0x04 (state 0x00)

@@ -242,7 +242,7 @@ static inline void G3_Quad(float* v, float f)
 
 static inline void G3_Setup(MenuScreen* screen, Game* game)
 {
-    screen->Setup((MenuGame*)game);
+    screen->Setup(game);
 }
 
 // FUNCTION: RALLYTROPHY 0x430f60
@@ -350,16 +350,16 @@ void Game::BuildFrontEnd()
     labels[6].y = G3_backY * ys;
     G3_Setup(&menu, this);
     if (!DAT_00501454) {
-        ((MenuScreen*)&screen2dd4)->Setup((MenuGame*)this);
+        ((MenuScreen*)&screen2dd4)->Setup(this);
     }
-    ((MenuScreen*)&lobby)->Setup((MenuGame*)this);
-    ((MenuScreen*)&playerName)->Setup((MenuGame*)this);
+    ((MenuScreen*)&lobby)->Setup(this);
+    ((MenuScreen*)&playerName)->Setup(this);
     if (!DAT_00501454) {
-        ((MenuScreen*)&screen11a4)->Setup((MenuGame*)this);
-        ((MenuScreen*)&screen1e9c)->Setup((MenuGame*)this);
-        ((MenuScreen*)&screen24fc)->Setup((MenuGame*)this);
-        ((MenuScreen*)&replays)->Setup((MenuGame*)this);
-        ((MenuScreen*)&slots)->Setup((MenuGame*)this);
+        ((MenuScreen*)&screen11a4)->Setup(this);
+        ((MenuScreen*)&screen1e9c)->Setup(this);
+        ((MenuScreen*)&screen24fc)->Setup(this);
+        ((MenuScreen*)&replays)->Setup(this);
+        ((MenuScreen*)&slots)->Setup(this);
     }
     std::string name("data/video/menu");
     char number[8];
@@ -602,8 +602,8 @@ void Game::CreateUiResources()
     source->SetSample(DAT_0056b0b0->LoadSample("data/soundfx/clickillegal.wav"));
     source->SetVolume(0);
 
-    ((MenuScreen*)&trackSelect)->Setup((MenuGame*)this);
-    ((MenuScreen*)&screen59e4)->Setup((MenuGame*)this);
+    ((MenuScreen*)&trackSelect)->Setup(this);
+    ((MenuScreen*)&screen59e4)->Setup(this);
 
     meters = new Sprite();
     meters->texture = new Texture("data/global/overlay/overlayMetersDis.tga", 0x45, 1);
@@ -641,7 +641,7 @@ void Game::CreateUiResources()
     G4_Quad(gearFonts->unk40, 1.0f);
     gearFonts->unk9c = 2;
 
-    service.LoadTextures((MenuGame*)this);
+    service.LoadTextures(this);
 }
 
 // ---- Group G5 ----
@@ -689,12 +689,12 @@ void __fastcall FUN_004327d0(Game* self)
 }
 
 // FUNCTION: RALLYTROPHY 0x4329e0
-HudPoint* MenuGame::GetScale()
+// 2026-12-16 (iteration 248): was `HudPoint* MenuGame::GetScale()` through `Game* g = (Game*)this;` (MenuGame is Game).
+HudPoint* Game::GetScale()
 {
-    Game* g = (Game*)this;
-    g->scale.x = 1.0f;
-    g->scale.y = 1.0f;
-    return &g->scale;
+    scale.x = 1.0f;
+    scale.y = 1.0f;
+    return &scale;
 }
 
 // FUNCTION: RALLYTROPHY 0x432a00
@@ -702,22 +702,33 @@ HudPoint* MenuGame::GetScale()
 void* Game::GetMenuItems() { return menuItems; }
 
 // FUNCTION: RALLYTROPHY 0x432a10
-void MenuGame::UpdateVideo()
+// 2026-12-16 (iteration 248): was `void MenuGame::UpdateVideo()` through `Game* g = (Game*)this;`.
+void Game::UpdateVideo()
 {
-    Game* g = (Game*)this;
-    if (g->unk139890 == 0 && g->video != 0 && g->video->Update() == -1)
-        g->unk139890 = 1;
+    if (unk139890 == 0 && video != 0 && video->Update() == -1)
+        unk139890 = 1;
 }
 
 // FUNCTION: RALLYTROPHY 0x432a40
-void MenuGame::RenderVideo()
+// 2026-12-16 (iteration 248): was `void MenuGame::RenderVideo()` with `BinkVideo* video = ((Game*)this)->video;`.
+void Game::RenderVideo()
 {
-    BinkVideo* video = ((Game*)this)->video;
     if (video) video->Render(DAT_0056b0ac);
 }
 
 // FUNCTION: RALLYTROPHY 0x432a60
 // fakematch: the volatile parameter forces the one reload of the argument the original does (steers the branch layout).
+void Game::DrawVideo(volatile int flag)
+{
+    int f = flag;
+    int a = 2, b = 1;
+    if (f) { a = 5; b = 6; }
+    LoadingScreen* renderer = background;
+    renderer->SetBlend(a, b);
+    renderer->Draw(DAT_0056b0ac, 0);
+}
+// 2026-12-16 (iteration 248): defined on Game (MenuGame is Game); the MenuGame form was:
+#if 0
 void MenuGame::DrawVideo(volatile int flag)
 {
     int f = flag;
@@ -727,6 +738,7 @@ void MenuGame::DrawVideo(volatile int flag)
     renderer->SetBlend(a, b);
     renderer->Draw(DAT_0056b0ac, 0);
 }
+#endif
 
 // FUNCTION: RALLYTROPHY 0x432aa0
 // History: analysis/history/unk_4303e0.md
@@ -1101,7 +1113,7 @@ int Game::StartRace()
     while (state < limit) {
         switch (state) {
         case 0: {
-            int r = screen2dd4.Run((MenuGame*)this);
+            int r = screen2dd4.Run(this);
             if (r == -1) {
                 state = 99;
                 break;
@@ -1121,13 +1133,13 @@ int Game::StartRace()
             break;
         }
         case 1: {
-            int r = screen11a4.Run((MenuGame*)this);
+            int r = screen11a4.Run(this);
             if (r == -1) {
                 state = 0;
             } else if (r == 4) {
                 state = 2;
             } else if (r == 3) {
-                if (screen24fc.Run((MenuGame*)this) == -1) {
+                if (screen24fc.Run(this) == -1) {
                     state = 1;
                 } else {
                     state = 5;
@@ -1139,7 +1151,7 @@ int Game::StartRace()
             break;
         }
         case 2:
-            if (playerName.Open((MenuGame*)this, 0) == -1) {
+            if (playerName.Open(this, 0) == -1) {
                 state = DAT_00501464 != 3;
             } else {
                 state = 3;
@@ -1149,7 +1161,7 @@ int Game::StartRace()
             int i;
             for (i = 0; i < DAT_00501334;) {
                 // 2026-12-16 (iteration 246): was `screen59e4.Run(...)` (StageScreen::Start 0x421e30)
-                if (screen59e4.Start((MenuGame*)this, i, 0) == -1) {
+                if (screen59e4.Start(this, i, 0) == -1) {
                     if (i == 0) {
                         state = 2;
                         break;
@@ -1168,7 +1180,7 @@ int Game::StartRace()
             break;
         }
         case 4:
-            if (trackSelect.Open((MenuGame*)this, 0) == -1) {
+            if (trackSelect.Open(this, 0) == -1) {
                 state = 3;
             } else {
                 rally = trackSelect.curRally + 1;
@@ -1279,12 +1291,12 @@ int Game::StartRace()
                 batch = 2;
             }
             service.Init(rally, first, batch);
-            ((MenuScreen*)&service)->Setup((MenuGame*)this);
+            ((MenuScreen*)&service)->Setup(this);
             race.Slot10(2, 1);
             for (int p = 0; p < DAT_00501334; p++) {
                 race.m_localPlayer = race.m_localPlayers[p];
                 Car* car = race.m_localPlayer->car;
-                if (service.Run((MenuGame*)this, p, car) == -1) {
+                if (service.Run(this, p, car) == -1) {
                     ((MenuScreen*)&service)->Release();
                     return -1;
                 }
@@ -1488,7 +1500,7 @@ int Game::FUN_00433bc0()
     for (;;) {
         switch (state) {
         case 0:
-            r = screen2dd4.Run((MenuGame*)this);
+            r = screen2dd4.Run(this);
             if (r == -1) {
                 state = 99;
                 break;
@@ -1498,13 +1510,13 @@ int Game::FUN_00433bc0()
             limit = (r != 0) + 4;
             continue;
         case 1:
-            r = screen11a4.Run((MenuGame*)this);
+            r = screen11a4.Run(this);
             if (r == -1) {
                 state = 0;
             } else if (r == 4) {
                 state = 2;
             } else if (r == 3) {
-                if (screen24fc.Run((MenuGame*)this) == -1) {
+                if (screen24fc.Run(this) == -1) {
                     state = 1;
                 } else {
                     rally = mode.unk28;
@@ -1515,12 +1527,12 @@ int Game::FUN_00433bc0()
             }
             break;
         case 2:
-            r = playerName.Open((MenuGame*)this, 0);
+            r = playerName.Open(this, 0);
             state = (r == -1) ? 1 : 3;
             break;
         case 3:
             // 2026-12-16 (iteration 246): was `screen59e4.Run(...)` (StageScreen::Start 0x421e30)
-            if (screen59e4.Start((MenuGame*)this, 0, 0) == -1) {
+            if (screen59e4.Start(this, 0, 0) == -1) {
                 state = 0;
             } else {
                 // 2026-12-16 (iteration 246): was `screen59e4.SelectedClass()` / `SelectedValue()` (entries[selected].carClass / value)
@@ -1530,7 +1542,7 @@ int Game::FUN_00433bc0()
             }
             break;
         case 4:
-            if (trackSelect.Open((MenuGame*)this, 1) == -1) {
+            if (trackSelect.Open(this, 1) == -1) {
                 state = 3;
             } else {
                 int cr = trackSelect.curRally;
@@ -1628,8 +1640,8 @@ int Game::FUN_00433bc0()
                 m = 2;
             }
             service.Init(rally, s, m);
-            service.Setup((MenuGame*)this);
-            r = service.Run((MenuGame*)this, 0, local->car);
+            service.Setup(this);
+            r = service.Run(this, 0, local->car);
             service.Release();
             if (r == -1) {
                 goto done;
@@ -1853,7 +1865,7 @@ void Game::RunNetworkGame()
                 if (DAT_0056b0b8->GetStatus() == 1) {
                     CopyWideToAnsi(DAT_00501338[0], DAT_0056b0b8->m_playerName, 0x1e);
                 }
-                if (playerName.Open((MenuGame*)this, &net) == -1) {
+                if (playerName.Open(this, &net) == -1) {
                     state = 99;
                 } else {
                     state = 1;
@@ -1861,14 +1873,14 @@ void Game::RunNetworkGame()
                 break;
             case 1:
                 // 2026-12-16 (iteration 246): was `screen59e4.Run(...)` (StageScreen::Start 0x421e30)
-                if (screen59e4.Start((MenuGame*)this, 0, &net) == -1) {
+                if (screen59e4.Start(this, 0, &net) == -1) {
                     state = 0;
                 } else {
                     state = 2;
                 }
                 break;
             case 2: {
-                int result = lobby.Open((MenuGame*)this, &net);
+                int result = lobby.Open(this, &net);
                 if (result == -1) {
                     state = 99;
                 } else if (result == 1) {
@@ -1934,9 +1946,9 @@ void Game::RunNetworkGame()
                         }
                         net.Slot10(2, 1);
                         service.Init(rally, stageNo + offset, count);
-                        service.Setup((MenuGame*)this);
+                        service.Setup(this);
                         Car* localCar = local->car;
-                        int result = service.Run((MenuGame*)this, 0, localCar);
+                        int result = service.Run(this, 0, localCar);
                         service.Release();
                         if (result == -1) {
                             goto done;
@@ -2000,7 +2012,7 @@ int Game::RunReplays()
     DAT_00508f60 = 0;
     DAT_00501468 = 1;
     ReplayRace race;
-    if (replays.Run((MenuGame*)this) == -1) {
+    if (replays.Run(this) == -1) {
         return -1;
     }
     if (DAT_0057b9f4) {
@@ -2081,7 +2093,7 @@ int Game::RunDemo()
 // FUNCTION: RALLYTROPHY 0x434dd0
 int Game::RunOptionsMenu()
 {
-    menu.Run((MenuGame*)this, 0);
+    menu.Run(this, 0);
     return -1;
 }
 
@@ -2089,7 +2101,7 @@ int Game::RunOptionsMenu()
 // FUNCTION: RALLYTROPHY 0x434df0
 int Game::RunHighscores()
 {
-    screen1e9c.Run((MenuGame*)this);
+    screen1e9c.Run(this);
     return -1;
 }
 
@@ -3110,15 +3122,15 @@ static float G17_titleY = 142.0f;      // 0x4f75e8
 // mouse cursor. Presents unless noPresent is 1.
 void Game::DrawMainMenu(int noPresent)
 {
-    MenuGame* game = (MenuGame*)this;
-    HudPoint scale = *game->GetScale();
+    // 2026-12-16 (iteration 248): was `MenuGame* game = (MenuGame*)this;` with the four video calls and DrawMenuFrame through `game->` (MenuGame is Game).
+    HudPoint scale = *GetScale();
     WrappedGlyphFont* t = smallText;
     int i = 0;
-    game->UpdateVideo();
+    UpdateVideo();
     if (DAT_0056b0ac->BeginScene()) {
         DAT_0056b0ac->vf38(0);
-        game->RenderVideo();
-        game->DrawVideo(1);
+        RenderVideo();
+        DrawVideo(1);
         t->SetColorObj(Color(DAT_00508bfc));
         t->scaleX = DAT_0056aea8 * 2.0f;
         t->scaleY = DAT_0056aeac * 2.0f;
@@ -3136,7 +3148,7 @@ void Game::DrawMainMenu(int noPresent)
             t->Print(DAT_0056b0ac, labels[i].x, labels[i].y, labels[i].text.c_str(), 0, one.x, one.y);
             i++;
         } while (i < 7);
-        game->DrawMenuFrame(1, 6, 1, 1, 0, -1.0f);
+        DrawMenuFrame(1, 6, 1, 1, 0, -1.0f);
         DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
         DAT_0056b0ac->EndScene();
         if (noPresent != 1) {

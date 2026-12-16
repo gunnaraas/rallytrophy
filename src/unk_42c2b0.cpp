@@ -329,10 +329,10 @@ void GameScreen1E9C::Setup(MenuGame* game)
     box->unk40[3] = 1.0f;
     box->unk1c = 6;
     box->unk24 = 2;
-    flags = ((Game*)m_game)->flags;
+    flags = m_game->flags;
     for (int i = 0; i < 5; i++) {
-        limitA[i] = ((Game*)m_game)->trackSelect.rally[i].numExpert;
-        limitB[i] = ((Game*)m_game)->trackSelect.rally[i].numArcade;
+        limitA[i] = m_game->trackSelect.rally[i].numExpert;
+        limitB[i] = m_game->trackSelect.rally[i].numArcade;
     }
     BuildRects();
 }
@@ -373,7 +373,7 @@ int GameScreen1E9C::Frame()
     DAT_0056b0ac->vf42(8);
     float s = DAT_0056b0ac->GetWidth() * 0.0009765625f;
     DAT_0056b0bc->ClearKeys();
-    WrappedGlyphFont* text = m_game->text;
+    WrappedGlyphFont* text = m_game->smallText;
     int first = 1;
     int wait = 0;
     while (PumpMessages(wait) && !done) {
@@ -734,16 +734,17 @@ void GameScreen1E9C::DrawRanking()
     text->color.value = color.value;
     y = DAT_004e1618 * DAT_0056aeac;
     // 2026-12-15 (iteration 241): the three record reads go through `((Game*)m_game)` (interim view cast: MenuGame (m_game) is a view of the Game; was `(GameView*)`).
+    // 2026-12-16 (iteration 248): MenuGame is Game: the interim view cast is gone (`m_game->records`).
     for (int i = 0; i < 10; i++) {
         RecordEntry* rec;
         if (mode == 0) {
             if (stage <= 3) {
-                rec = ((Game*)m_game)->records.GetRecord(rally - 1, stage - 1, i, n);
+                rec = m_game->records.GetRecord(rally - 1, stage - 1, i, n);
             } else {
-                rec = ((Game*)m_game)->records.GetRecordSkip3(rally - 1, stage - 4, i, n);
+                rec = m_game->records.GetRecordSkip3(rally - 1, stage - 4, i, n);
             }
         } else {
-            rec = ((Game*)m_game)->records.GetRecordSkip3(rally - 1, limitA[rally - 1] + stage - 1, i, n);
+            rec = m_game->records.GetRecordSkip3(rally - 1, limitA[rally - 1] + stage - 1, i, n);
         }
         x = DAT_004e15e8 * DAT_0056aea8;
         itoa(i + 1, buf, 10);

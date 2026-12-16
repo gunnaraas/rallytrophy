@@ -12,6 +12,17 @@
 #include <stdlib.h>
 #include <string.h>
 #include <vector>
+// 2026-12-16 (iteration 248): MenuGame is Game: the game object's members are read through include/unk_4303e0.h (and its prerequisites).
+#include "unk_445e80.h"
+#include "unk_44ea60.h"
+#include "unk_439170.h"
+#include "unk_43c590.h"
+#include "unk_43a390.h"
+#include "unk_43d770.h"
+#include "unk_44b930.h"
+#include "unk_441370.h"
+#include "unk_45e480.h"
+#include "unk_4303e0.h"
 
 
 static float B2_COLW = 400.0f;   // value column width (0x4e1834; plain static: the original multiplies const * scale)
@@ -218,7 +229,7 @@ int RaceOptionsMenu::Frame()
     float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
     float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
     DAT_0056b0bc->ClearKeys();
-    WrappedGlyphFont* text = m_game->text;
+    WrappedGlyphFont* text = m_game->smallText;
     int first = 1;
     int wait = 0;
     while (PumpMessages(wait) && !done && !clicked) {
@@ -361,7 +372,7 @@ int RaceOptionsMenu::Frame()
                     break;
                 }
             }
-            ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, 4, 0, 1, 1, -1.0f);
+            DAT_0056b0c8->DrawMenuFrame(1, 4, 0, 1, 1, -1.0f);
             DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
             DAT_0056b0ac->EndScene();
             DAT_0056b0ac->Present();

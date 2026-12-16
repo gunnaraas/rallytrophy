@@ -26,6 +26,7 @@
 
 // File-local view of the Game singleton: the slot screen embedded at +0x2008 (Game::slots in unk_4303e0.h).
 // 2026-12-15: the view is gone; MenuGame::GetSlotMenu() (include/unk_450ee0.h) returns it.
+// 2026-12-16 (iteration 248): MenuGame is Game: `m_game->slots` (was `m_game->GetSlotMenu()`).
 // ---- Group SM-A ----
 // The repairtimes.ini key table (12 integer keys).
 ConfigKey SMA_Keys[12] = {
@@ -830,7 +831,7 @@ int ServiceMenu::Frame()
             m_game->Play(0);
         }
         if (back) {
-            if (mode == 0 && ((Game*)m_game)->ConfirmExit(this)) {
+            if (mode == 0 && m_game->ConfirmExit(this)) {
                 done = 1;
             } else if (mode == 1) {
                 int idx = m_selected;
@@ -858,7 +859,7 @@ int ServiceMenu::Frame()
             if (mode == 0) {
                 switch (m_selected) {
                 case 3:
-                    m_game->GetSlotMenu()->Run(m_game);
+                    m_game->slots.Run(m_game);
                     DAT_0056b0bc->ClearKeys();
                     continue;
                 case 4:
@@ -866,7 +867,7 @@ int ServiceMenu::Frame()
                     picked = 1;
                     break;
                 case 5:
-                    if (((Game*)m_game)->ConfirmExit(this)) {
+                    if (m_game->ConfirmExit(this)) {
                         done = 1;
                     }
                     break;
@@ -1053,7 +1054,7 @@ void ServiceMenu::DrawInfo()
 {
     SMF_Str unused;
     float x = DAT_0056aea8 * 339.0f;
-    WrappedGlyphFont* text = m_game->text;
+    WrappedGlyphFont* text = m_game->smallText;
     float y = DAT_0056aeac * 262.0f;
     HudPoint uv[4];
     HudPoint pos[4];
@@ -1168,7 +1169,7 @@ struct WrapTextView : WrappedGlyphFont {
 void ServiceMenu::DrawTune()
 {
     std::string unused;
-    WrappedGlyphFont* lil = m_game->text;
+    WrappedGlyphFont* lil = m_game->smallText;
     float x = DAT_0056aea8 * 339.0f;
     float y = DAT_0056aeac * 262.0f;
     HudPoint uv[4];
@@ -1353,7 +1354,7 @@ void ServiceMenu::DrawTune()
 // History: analysis/history/unk_445e80.md
 void ServiceMenu::DrawRepair()
 {
-    WrappedGlyphFont* text = m_game->text;
+    WrappedGlyphFont* text = m_game->smallText;
     float x = DAT_0056aea8 * 339.0f;
     float y = DAT_0056aeac * 262.0f;
     HudPoint uv[4];
@@ -1598,7 +1599,7 @@ void ServiceMenu::BuildRects()
 // History: analysis/history/unk_445e80.md
 void ServiceMenu::Slot3(int skipPresent)
 {
-    WrappedGlyphFont* text = m_game->text;
+    WrappedGlyphFont* text = m_game->smallText;
     if (DAT_0056b0ac->BeginScene()) {
         DAT_0056b0ac->vf38(0);
         overlay->Draw(DAT_0056b0ac, 0);

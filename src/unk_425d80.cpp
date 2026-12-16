@@ -157,7 +157,10 @@ void __fastcall FUN_00425e50(MenuGame* game)
     DAT_0056b0bc->ClearKeys();
     DAT_0056b0ac->SetRenderState(5, 0);
     DAT_0056b0ac->vf42(8);
+#if 0 // 2026-12-16 (iteration 248): MenuGame is Game: the interim view cast is gone
     ((Game*)game)->SwitchMusic(2, 0);   // 2026-12-15 (iteration 241): interim view cast: MenuGame (game) is a view of the Game; was `(GameView*)`
+#endif
+    game->SwitchMusic(2, 0);
     Timer timer;
     timer.Reset();
     while (PumpMessages(0) && !done) {

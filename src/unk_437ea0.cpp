@@ -292,7 +292,10 @@ void MenuScreen::DrawCellA(float x, float y, float w, float h, Color color, int 
     pos[1].x = x + w; pos[1].y = y;
     pos[2].x = x + w; pos[2].y = y + h;
     pos[3].x = x; pos[3].y = y + h;
+#if 0 // 2026-12-16 (iteration 248): MenuGame is Game: the interim view cast is gone
     DAT_0056b0ac->vf35((Sprite*)((Game*)m_game)->GetMenuItems()); // 2026-12-15 (iteration 241): interim view cast: MenuGame (m_game) is a view of the Game; was `(GameView*)`
+#endif
+    DAT_0056b0ac->vf35((Sprite*)m_game->GetMenuItems());
     ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }
 
@@ -314,7 +317,10 @@ void MenuScreen::DrawCellB(float x, float y, float w, float h, Color color, int 
     pos[1].x = x + w; pos[1].y = y;
     pos[2].x = x + w; pos[2].y = y + h;
     pos[3].x = x; pos[3].y = y + h;
+#if 0 // 2026-12-16 (iteration 248): MenuGame is Game: the interim view cast is gone
     DAT_0056b0ac->vf35((Sprite*)((Game*)m_game)->GetMenuItems()); // 2026-12-15 (iteration 241): interim view cast: MenuGame (m_game) is a view of the Game; was `(GameView*)`
+#endif
+    DAT_0056b0ac->vf35((Sprite*)m_game->GetMenuItems());
     ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }
 
@@ -546,7 +552,10 @@ void MenuScreen::DrawBar(float x, float y, float w, float h, int value)
     pos[2].x = x + w; pos[2].y = y + h;
     pos[3].x = x; pos[3].y = y + h;
     color.value = -1;
+#if 0 // 2026-12-16 (iteration 248): MenuGame is Game: the interim view cast is gone
     DAT_0056b0ac->vf35((Sprite*)((Game*)m_game)->GetMenuItems()); // 2026-12-15 (iteration 241): interim view cast: MenuGame (m_game) is a view of the Game; was `(GameView*)`
+#endif
+    DAT_0056b0ac->vf35((Sprite*)m_game->GetMenuItems());
     ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
     float fill = (value * 2.24f + 16.0f) * 0.00390625f;
     uv[0].y = uv[1].y = 0.25f;

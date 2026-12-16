@@ -45,6 +45,13 @@ class SaveGame;                        // include/unk_44d260.h
 class ReplayFiles;                     // include/unk_404100.h
 // 2026-12-15 (iteration 206): was `class ReplayStore;                     // include/unk_44b930.h` (one replay store class now).
 // The game object (DAT_0056b0c8) as the menu screens use it (module-local view; methods of other modules).
+// 2026-12-16 (iteration 248): MenuGame is Game (include/unk_4303e0.h): GetScale / UpdateVideo / RenderVideo / DrawVideo (0x4329e0..0x432a60)
+// read Game members (scale, unk139890, video, background), and every member of the view sits at Game's offset (slots 0x2008, save
+// 0x2dcc, replayStore 0x2dd0, rankText 0x1390bc, text 0x1390c4 = Game::smallText, flags 0x1390f8, the four SoundSource members from
+// 0x139224 0x70 apart); its other methods were already declared on Game. The screens keep the MenuGame name for the game they are
+// set up with; the TUs that read its members include unk_4303e0.h. The view follows in `#if 0`.
+typedef Game MenuGame;
+#if 0
 class MenuGame {
 public:
     void Update();                     // 0x432c00: per-frame update
@@ -82,6 +89,7 @@ public:
     // The sound sources start at +0x139224 with a stride of 0x70: [0] move, [1] select, [2] back, [3] limit.
     void Play(int index) { ((GameSound*)((BYTE*)this + 0x139224 + index * 0x70))->FUN_0049b730(); }
 };
+#endif
 
 class SpriteCell;                      // include/unk_43d770.h
 

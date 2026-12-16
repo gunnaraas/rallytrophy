@@ -249,7 +249,7 @@ int PlayerNameMenu::Run()
     float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
     int picked = 0;
     DAT_0056b0bc->ClearKeys();
-    WrappedGlyphFont* text = m_game->text;
+    WrappedGlyphFont* text = m_game->smallText;
     WrappedGlyphFont* nameText = m_game->rankText;
     nameText->scaleX = DAT_0056aea8 * 1.5f;
     int first = 1;
@@ -581,7 +581,10 @@ void PlayerNameMenu::BuildRects()
 // original: FUN_0043f400 (thiscall that reads only this->game; the by-value Color parameter gives EH state 0)
 void PlayerNameMenu::DrawTextCursor(RenderDevice* device, float x, float y, Color color)
 {
+#if 0 // 2026-12-16 (iteration 248): MenuGame is Game: the interim view cast is gone
     void* material = ((Game*)m_game)->GetMenuItems(); // 2026-12-15 (iteration 241): interim view cast: MenuGame (m_game) is a view of the Game; was `(GameView*)`
+#endif
+    void* material = m_game->GetMenuItems();
     HudPoint uv[4];
     HudPoint pos[4];
     uv[0].x = uv[3].x = 0.25f;

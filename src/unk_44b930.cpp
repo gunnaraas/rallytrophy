@@ -13,6 +13,18 @@
 #include <stdlib.h>
 #include <string.h>
 #include <vector>
+// 2026-12-16 (iteration 248): MenuGame is Game: the game object's members are read through include/unk_4303e0.h (and its prerequisites).
+#include "unk_445e80.h"
+#include "unk_44ea60.h"
+#include "unk_43f9e0.h"
+#include "unk_439170.h"
+#include "unk_43c590.h"
+#include "unk_43a390.h"
+#include "unk_43d770.h"
+#include "unk_441370.h"
+#include "unk_45e480.h"
+#include "hud_prims.h"
+#include "unk_4303e0.h"
 
 // ---- Group FA-1 ----
 // A 2D point whose copy constructor is out of line (0x424300).
@@ -449,7 +461,7 @@ void ReplayMenu::RefreshRecords()
 void ReplayMenu::Slot3(int skipPresent)
 {
     MenuGame* game = m_game;
-    WrappedGlyphFont* text = game->text;
+    WrappedGlyphFont* text = game->smallText;
     game->UpdateVideo();
     if (DAT_0056b0ac->BeginScene()) {
         DAT_0056b0ac->vf38(0);
@@ -483,7 +495,7 @@ void ReplayMenu::Slot3(int skipPresent)
         if (m_selected > 1) {
             DrawField(m_selected - 2);
         }
-        ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, 1, 1, 1, 1, -1.0f);
+        DAT_0056b0c8->DrawMenuFrame(1, 1, 1, 1, 1, -1.0f);
         DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
         DAT_0056b0ac->EndScene();
         if (skipPresent != 1) {

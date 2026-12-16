@@ -162,7 +162,8 @@ void TD_FloatToText(char* out, float value); // 0x401000: "123.4"
 // The records table inside the game object (Game+0x5c30).
 // 2026-12-15 (iteration 241): was `inline RecordTable* TD_Records(MenuGame* game) { return &((GameView*)game)->records; } // GameView (unk_481390.h) names the record table`
 // (interim view cast: MenuGame is a view of the Game; Game::records).
-inline RecordTable* TD_Records(MenuGame* game) { return &((Game*)game)->records; }
+// 2026-12-16 (iteration 248): MenuGame is Game: the interim view cast is gone (was `&((Game*)game)->records`).
+inline RecordTable* TD_Records(MenuGame* game) { return &game->records; }
 const float TD_MsPerHour = 1.0f / 3600000.0f; // 0x4e18c4 (speed = km / (ms * this))
 
 // The record entry fields LoadRallyData reads beyond RecordEntry (same object, 0x60 bytes).
@@ -1101,7 +1102,7 @@ int TrackSelectMenu::Run()
     sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
     int picked = 0;
     DAT_0056b0bc->ClearKeys();
-    WrappedGlyphFont* text = m_game->text;
+    WrappedGlyphFont* text = m_game->smallText;
     animStartTick = timeGetTime();
     slideDir = 0;
     int lo = mode ? rally[curRally].firstArcade : 0;

@@ -6445,3 +6445,56 @@ Note for the counter: attempts per note are better counted by "compiles" than da
   helpers stand in for the retired views' accessors (dated note added at merge; tag them if Load goes exact). ReadBatch unchanged (86):
   the rotation comes from the colour `or` temp; the open lead is the colour as a 4-byte struct field (header). Next header lead:
   MenuGame's GetScale/UpdateVideo/RenderVideo/DrawVideo (0x4329e0..0x432a60) are Game methods (~40 call sites in 16 menu TUs).
+
+## Iteration 248 (MenuGame video methods, ReadBatch colour) (2026-12-16)
+
+- **MenuGame = Game (landed).** include/unk_450ee0.h's MenuGame view is in `#if 0` (dated) and the name is `typedef Game MenuGame;` (the
+  ~100 `MenuGame*` signatures and their commented lines stay as they are; the mangled names become `PAVGame@@`, no SYMBOL line names
+  MenuGame). Evidence: GetScale / UpdateVideo / RenderVideo / DrawVideo (0x4329e0..0x432a60) read only Game members (scale, unk139890,
+  video, background), and every member of the view sat at Game's offset (slots 0x2008, save 0x2dcc, replayStore 0x2dd0, rankText
+  0x1390bc, text 0x1390c4 = Game::smallText, flags 0x1390f8, the four SoundSource members 0x70 apart from 0x139224); Update / DrawLineBox /
+  DrawLineLoadSave / DrawMenuFrame / DrawCursor were already Game's.
+  - Game (include/unk_4303e0.h) declares GetScale / UpdateVideo / RenderVideo / DrawVideo and an inline `Play(int index)` =
+    `(&soundMove)[index].Play()` (was MenuGame::Play through the GameSound view at a raw +0x139224 offset). src/unk_4303e0.cpp defines
+    the four as Game:: (the `Game* g = (Game*)this;` / `((Game*)this)->` casts gone; DrawVideo's MenuGame form kept in `#if 0`); Game's
+    own `(MenuGame*)this` arguments (40) are `this`, DrawMainMenu calls GetScale / UpdateVideo / RenderVideo / DrawVideo / DrawMenuFrame
+    directly (its `MenuGame* game = (MenuGame*)this;` alias gone).
+  - The 10 menu TUs that read the game's members without Game (unk_4266c0, 4243b0, 43c590, 43f9e0, 420490, 4295c0, 439170, 44b930,
+    450ee0, 42e930) include unk_4303e0.h with its prerequisite chain (the unk_445e80.cpp list) after their own headers: all compiled
+    first try except unk_420490.cpp's local `extern DWORD ... DAT_005014e0[]` vs unk_43a390.h's `int[]` (local name dropped, dated).
+  - The 20 `game->text` / `m_game->text` reads (0x1390c4) are `->smallText` (Game::text is 0x1390c8); `m_game->GetSlotMenu()` is
+    `m_game->slots`; the ten `((MenuGame*)DAT_0056b0c8)->DrawMenuFrame` are `DAT_0056b0c8->`; the iteration-241 interim casts
+    `((Game*)m_game)` / `((Game*)game)` are gone (unk_437ea0 x3, unk_43d770, unk_425d80, unk_441370 TD_Records, unk_42c2b0 x6, unk_43a390
+    x3, unk_44ea60 x2, unk_445e80 x2; the commented lines kept in `#if 0` or dated).
+  - Bytes: all 679 functions of the 33 unk_450ee0.h includers identical to the baseline full run (4 SYMBOL renames MenuGame:: -> Game::
+    for 0x4329e0 / 0x432a10 / 0x432a40 / 0x432a60). Reactors: winmain FUN_004a2440 and SaveGame::LoadSlot (the two reactor TUs that include
+    the changed headers) exact with no settling; LoadConfig, SnowFall, SunFactor, CheckTriangles TUs do not include them.
+  - Phantoms: the five MenuGame rows (Update, DrawLineBox, DrawLineLoadSave, DrawMenuFrame, DrawCursor) gone; text rows 490 -> 485,
+    object rows 32 -> 32; M2_Screen4::Run (unk_43c590.cpp) re-keyed (`PAVMenuGame@@` -> `PAVGame@@`), not new.
+  - Left: GameSound (include/unk_481390.h, the 0x70-byte SoundSource view) has no user now; retiring it touches unk_481390.h (108 TUs,
+    LoadConfig's tie). The MenuGame typedef could become plain `Game` in a rename round (the commented signature lines need `#if 0` copies).
+- **ReadBatch colour type (no change kept, ~12 single-file probes).** Other EffectVertex users write the colour whole (`v->color =
+  color.value`) and its alpha byte alone (`((BYTE*)&v[0].color)[3]` unk_47b4c0.cpp, `((BYTE*)&s->v[k].color)[3]` unk_4741a0.cpp), so a
+  union of DWORD and b/g/r/a bytes fits. Probed in unk_4af230.cpp with that union in EffectVertex (and Batch2Vertex): `.value | 0xff000000`
+  970 / 86 (unchanged); union-typed named local 969 / 601 (same as the DWORD named colour: rotation right, file / counter ebx / ebp swapped);
+  union only in EffectVertex with the named colour 601; byte alpha store 969 / 498; struct copy + `|=` 978 / 504; `register` file or c: 601.
+  ReadBatchSmall exact in every probe. The original Big and Small listings are identical except the ebx <-> ebp swap (file / the loop
+  counter, and the throw path's string length), so the colour's type is not the tie: the deciding difference between the two functions is
+  outside the colour statement. Not landed: the union would touch 16 EffectVertex TUs (SnowFall's among them) for no byte gain.
+
+## Iteration 248 (FUN_00417540 ph block) - 2026-12-16
+
+- **Stage::FUN_00417540 0x417540: 2338 -> 2332 B (= original), 1547 -> 1478 differing, insdiff --norm 241 -> 227.** The ph block is the
+  original's `fst ph; fst member; fstp qword; call floor; fsubr ph`. Lever: the original keeps the unrounded sum on the x87 stack for the floor
+  argument, so the sum must be CSE'd across the member store. `float step = (f5*phaseScale*rate)/speedA; float ph = w13a0 + step; w13a0 += step;
+  w13a0 = ph - floor(w13a0);` gives it (the second sum becomes the first; floor(w13a0) reads the stack). Any form with ph stored once and the
+  member copied from it (`w = ph`, `w = ph = ..`, `float*`, casts) emits `fstp ph; int copy; fld ph`; `ph = w + e; w = ph - floor(ph)` (228) has no
+  pre-floor member store; `w += e; ph = w` (229) stores the member before ph. Tagged `// fakematch:` (redundant second sum, same value).
+- POS += r0 operand order: scalar statement spellings all 233 (worse); DIR / ov copies untouched. Full run: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0.
+  ~35 single-file compiles, 1 full run.
+- Merge review (iteration 248): w1 accepted — MenuGame = Game (`typedef Game MenuGame;`, the view in `#if 0`), GetScale/UpdateVideo/
+  RenderVideo/DrawVideo defined on Game, every `((Game*)this)`/`((Game*)m_game)` interim cast gone, phantoms 522 -> 517. Lead: Game's
+  inline `Play(index)` indexes `(&soundMove)[index]` across neighbouring members — type the real sound array so it reads `sounds[index]`.
+  ReadBatch colour: the vertex colour is a DWORD/byte union (alpha written alone elsewhere) but no form moves the ebx/ebp swap; not
+  landed. w2 code NOT merged: FUN_00417540 reaches the original size (2332, 1547 -> 1478) only with a redundant second sum tagged
+  fakematch — steering is allowed only in exact functions, so only its attempt lines were merged; the form is recorded as the size lead.

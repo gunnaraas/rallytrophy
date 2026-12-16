@@ -749,6 +749,15 @@ struct Batch2Vertex {
 // view for every record read. With a named colour (all give the swap only, 42): `const DWORD c`, `c = rec.color; c |= ...`, `v[i].color = c = ...`,
 // declaration order of rec / tri / i / p (4 orders, p hoisted), a `const int ntr = ntris` copy, `ntris > i`, Read(&rec, 0x2c); `c = rec.color;
 // v[i].color = c | 0xff000000` and `(c = rec.color) | ...` drop the named effect (80). Untried: the colour field as a 4-byte struct (needs a header type).
+// 2026-12-16 (iteration 248, ~12 single-file probes, no change kept): the colour as a 4-byte type. Evidence for its type: the other EffectVertex
+// users write it whole (`v->color = color.value` from a Color, 0xffffffff) and its alpha byte alone (`((BYTE*)&v[0].color)[3]` in unk_47b4c0.cpp,
+// `((BYTE*)&s->v[k].color)[3]` in unk_4741a0.cpp), so a `union { DWORD value; struct { BYTE b, g, r, a; }; }` fits. Measured with that union in
+// EffectVertex (and Batch2Vertex): `v[i].color.value = rec.color.value | 0xff000000` 970 / 86 (unchanged), a union-typed named local
+// (`VertexColor c; c.value = ...; v[i].color = c;`) 969 / 601 (= the DWORD named colour: rotation fixed, file / counter ebx / ebp swapped),
+// union in EffectVertex only (Small's record DWORD) with the named colour 969 / 601, `v[i].color = rec.color; v[i].color.a = 0xff` 969 / 498,
+// struct copy + `|= 0xff000000` 978 / 504; `register` on file or on c: 601. ReadBatchSmall stayed exact in every probe. So the colour's type
+// does not move the allocation: the original Big and Small listings are identical except ebx <-> ebp (file / the loop counter, the throw
+// path's string length too), so the tie that decides it is outside the colour statement.
 void ModelFile::ReadBatch(File* file, SceneEntry* out)
 {
     int mat = ReadModelInt(file);

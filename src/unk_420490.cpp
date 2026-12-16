@@ -7,6 +7,19 @@
 #include "unk_450ee0.h"
 #include "unk_420490.h"
 #include "profile_names.h"
+// 2026-12-16 (iteration 248): MenuGame is Game: the game object's members are read through include/unk_4303e0.h (and its prerequisites).
+#include "unk_445e80.h"
+#include "unk_44ea60.h"
+#include "unk_43f9e0.h"
+#include "unk_439170.h"
+#include "unk_43c590.h"
+#include "unk_43a390.h"
+#include "unk_43d770.h"
+#include "unk_44b930.h"
+#include "unk_441370.h"
+#include "unk_45e480.h"
+#include "hud_prims.h"
+#include "unk_4303e0.h"
 // 2026-12-15 (iteration 199): ProfileNamesView moved to include/profile_names.h (it was duplicated in unk_420490.cpp and unk_43d770.cpp).
 #include "unk_40c280.h"
 
@@ -195,7 +208,8 @@ void StageScreen::Free()
     DeleteItemRects();
 }
 
-extern DWORD DAT_005014cc, DAT_005014d0, DAT_005014d8, DAT_005014d4[], DAT_005014e0[];
+// 2026-12-16 (iteration 248): DAT_005014e0 (int[]) comes from include/unk_43a390.h now; was declared DWORD[] on the line below.
+extern DWORD DAT_005014cc, DAT_005014d0, DAT_005014d8, DAT_005014d4[];
 extern int DAT_00501458, DAT_00501454, DAT_00501464, DAT_0050132c, DAT_00501320;
 extern char DAT_005014c8;
 extern int DAT_004f6150[];
@@ -563,7 +577,7 @@ int StageScreen::Layout()
     int done = 0;
     DAT_0056b0bc->ClearKeys();
     WrappedGlyphFont* text2 = m_game->rankText;
-    WrappedGlyphFont* text = m_game->text;
+    WrappedGlyphFont* text = m_game->smallText;
     RefreshUnits();
     unk244 = DAT_0059b2f8();
     int first = 1;
@@ -814,8 +828,8 @@ int StageScreen::Layout()
                              player + 1, ((ProfileNamesView*)DAT_00501300)->name[player]); // 2026-12-16 (iteration 246): was unk238 (twice)
                 text->SetScale(DAT_0056aea8, DAT_0056aeac);
             }
-            ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, 2, 0, 0, 1, -1.0f);
-            ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(4, 1, 0, 1, 1, -1.0f);
+            DAT_0056b0c8->DrawMenuFrame(1, 2, 0, 0, 1, -1.0f);
+            DAT_0056b0c8->DrawMenuFrame(4, 1, 0, 1, 1, -1.0f);
             DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
             DAT_0056b0ac->EndScene();
             DAT_0056b0ac->Present();

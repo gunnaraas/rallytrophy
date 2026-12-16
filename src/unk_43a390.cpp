@@ -290,7 +290,7 @@ int Screen1378::Frame()
             }
         }
         if (DAT_0057ba43) {
-            if (((Game*)m_game)->ConfirmExit(this)) {
+            if (m_game->ConfirmExit(this)) {
                 quit = 1;
             }
         }
@@ -326,7 +326,7 @@ int Screen1378::Frame()
                 }
                 break;
             case 2:
-                if (((Game*)m_game)->ConfirmExit(this)) {
+                if (m_game->ConfirmExit(this)) {
                     quit = 1;
                 }
                 break;
@@ -374,7 +374,7 @@ int Screen1378::Frame()
         if (DAT_0057ba20) {
             if (m_items[2]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
                 m_game->Play(1);
-                if (((Game*)m_game)->ConfirmExit(this)) {
+                if (m_game->ConfirmExit(this)) {
                     quit = 1;
                 }
             }
@@ -536,7 +536,7 @@ void Screen1378::Slot3(int noPresent)
 {
     MenuGame* game = m_game;
     WrappedGlyphFont* big = game->rankText;
-    WrappedGlyphFont* text = game->text;
+    WrappedGlyphFont* text = game->smallText;
     float sx = DAT_0056aea8;
     big->scaleX = sx;
     float sy = DAT_0056aeac;

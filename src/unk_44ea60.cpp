@@ -403,7 +403,7 @@ int SlotMenu::Frame()
                     if (labels[m_selected].text.length() > 0) {
                         int ok = 0;
                         if (records[m_selected - 2].kind > 0) {
-                            ok = ((Game*)m_game)->FUN_00436250(this);
+                            ok = m_game->FUN_00436250(this);
                         } else {
                             ok = 1;
                         }
@@ -482,7 +482,7 @@ int SlotMenu::Frame()
                     if (labels[m_selected].text.length() > 0) {
                         int ok = 0;
                         if (records[m_selected - 2].kind > 0) {
-                            ok = ((Game*)m_game)->FUN_00436250(this);
+                            ok = m_game->FUN_00436250(this);
                         } else {
                             ok = 1;
                         }
@@ -782,7 +782,7 @@ void SlotMenu::DrawCaret(RenderDevice* device, float x, float y, Color color)
 void SlotMenu::Slot3(int skipPresent)
 {
     MenuGame* game = m_game;
-    WrappedGlyphFont* text = game->text;
+    WrappedGlyphFont* text = game->smallText;
     game->UpdateVideo();
     if (DAT_0056b0ac->BeginScene()) {
         DAT_0056b0ac->vf38(0);
