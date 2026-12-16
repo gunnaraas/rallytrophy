@@ -32,6 +32,15 @@ Two independent sources of evidence:
 Not covered: virtual-call slots, calls through pointers, declarations without an address comment (their class
 is only checkable by (b)), functions the original defines twice (same address in several files).
 
+Folded addresses (iteration 238): a definite row whose address is a linker-folded body is not evidence that the
+declaring class is wrong (identical-COMDAT folding makes one address serve many classes' empty/constant functions).
+Such rows are reported as `folded` (own section of the findings file, own count, not counted as definite). An address
+is folded when
+    - the markers at it define functions of two or more distinct classes, or
+    - the original body there is a trivial stub: at most FOLDED_STUB_SIZE bytes in build/v100.json (`ret`,
+      `xor eax,eax; ret`, `mov eax,1; ret n`).
+Only definite rows are reclassified; suspect rows and every other field stay as they were.
+
 usage: phantoms.py [--quiet] [--no-objs] [--no-write]
   --quiet     print only the summary line
   --no-objs   text evidence only (no build/obj needed)
@@ -248,6 +257,29 @@ def object_findings(markers, index):
     return found, len(unclassified)
 
 
+FOLDED_STUB_SIZE = 6
+
+
+def folded_addresses(findings, markers):
+    """Addresses whose body is shared by several classes (see the module docstring)."""
+    import json
+    sizes = {}
+    try:
+        with open(os.path.join(ROOT, "build", "v100.json")) as f:
+            sizes = json.load(f)
+    except (OSError, ValueError):
+        pass
+    out = {}
+    for address in {f[5] for f in findings}:
+        classes = {c for _, c, _, _ in markers.get(address, ()) if c}
+        size = sizes.get(hex(address), {}).get("size")
+        if len(classes) >= 2:
+            out[address] = f"{len(classes)} classes define it"
+        elif size is not None and size <= FOLDED_STUB_SIZE:
+            out[address] = f"{size}-byte stub"
+    return out
+
+
 def main(argv):
     quiet = "--quiet" in argv
     markers = marker_map()
@@ -260,9 +292,15 @@ def main(argv):
         findings += [e for e in extra if (e[3], e[4], e[5]) not in have]
     elif "--no-objs" not in argv:
         print("note: build/obj missing, text evidence only (run python3 -I tools/match.py --quiet first)")
-    findings.sort(key=lambda f: (f[0] != "definite", f[1], f[2]))
+    folded = folded_addresses(findings, markers)
+    findings = [(("folded" if f[0] == "definite" and f[5] in folded else f[0]),) + f[1:7] +
+                ((f[7] + f"; folded address: {folded[f[5]]}") if f[0] == "definite" and f[5] in folded else f[7],)
+                for f in findings]
+    findings.sort(key=lambda f: ({"definite": 0, "suspect": 1}.get(f[0], 2), f[1], f[2]))
     lines = []
     for kind, file, line, dcls, dname, address, defs, why in findings:
+        if kind == "folded" and not any(l.startswith("# folded") for l in lines):
+            lines.append("# folded: the address is a linker-folded shared body, not evidence of a phantom (see tools/phantoms.py)")
         real = " / ".join(f"{c + '::' if c else ''}{n}" for _, c, n, _ in defs)
         file = file if line else f"{file} (call site, declaration not located)"
         lines.append(f"{file}:{line or ''} [{kind}] declared {dcls}::{dname}, real {real} @0x{address:x} ({why})")
@@ -273,7 +311,8 @@ def main(argv):
     by = Counter((f[0], "objects" if f[7].startswith("undefined") else "text") for f in findings)
     summary = (f"phantoms: {counts['definite']} definite (text {by['definite', 'text']}, objects {by['definite', 'objects']}), "
                f"{counts['suspect']} suspect (text {by['suspect', 'text']}, objects {by['suspect', 'objects']}); "
-               f"{unclassified} undefined call targets unclassifiable; top files (definite): {top or 'none'}")
+               f"{unclassified} undefined call targets unclassifiable; top files (definite): {top or 'none'}, "
+               f"{counts['folded']} folded")
     if not quiet:
         print("\n".join(lines))
     print(summary)

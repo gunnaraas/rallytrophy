@@ -45,6 +45,8 @@ match, move up. After the top rung, start again at rung 1
    0c (2026-12-15): phantom declarations — `python3 -I tools/phantoms.py --quiet` (list: analysis/phantom-findings.txt):
    methods declared on a class they are not defined on (per-file views of a real class). Per file: call through the
    real class, retire the view's declarations; bytes, EH data and reactors unchanged; the definite count never rises.
+   2026-12-15 (iteration 238): rows whose real address is a shared stub of 6 bytes or less (or carries several classes' markers)
+   are `folded`, their own section and count: a linker-folded body says nothing about the owning class; count definite only.
 1. Near misses: NONMATCHING at the original size, fewest differing bytes first (`analysis/nonmatching-triage.md`,
    Built == Orig).
 2. Size gaps: smallest |Built - Orig| first. The agent brief adds the "Size gaps" section.

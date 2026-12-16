@@ -61,7 +61,10 @@ public:
     int count48;                                   // 0xa04
     BYTE* records48;                               // 0xa08
     BYTE pad_a0c[0x1364 - 0xa0c];
+#if 0 // 2026-12-15 (iteration 238): LoadingLabel is LoadScreen (include/load_screen.h)
     LoadingLabel* label;                           // 0x1364
+#endif
+    LoadScreen* label;                             // 0x1364
     BYTE pad1368[0x24c8 - 0x1368];
     BYTE* records2c;                               // 0x24c8
     int count2c;                                   // 0x24cc

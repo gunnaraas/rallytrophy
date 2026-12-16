@@ -1205,7 +1205,7 @@ int RaceSession::RunAttract(RaceMode* mode)
     DAT_00565508 = 0;
     m_unk19 = 0;
     m_unk1a = 0;
-    LoadingLabel* label = new LoadingLabel;
+    LoadScreen* label = new LoadScreen;
     TitleString text;
     TitleString title;
     char number[8];
@@ -1231,13 +1231,13 @@ int RaceSession::RunAttract(RaceMode* mode)
     text = title;
     text += GetText(0x136);
     WrappedGlyphFont* font = DAT_0056b0c8->text;
-    label->size = 0;
+    label->mode = 0;
     label->font = font;
     label->SetText(text.c_str());
-    label->SetValue(rally);
-    label->x = 0.0f;
-    label->y = 0.5f;
-    label->SetProgress(0.0f);
+    label->Init(rally);
+    label->offset = 0.0f;
+    label->scale = 0.5f;
+    label->Draw(0.0f);
     DAT_0056b0c8->SwitchMusic(3, 0);
     ViewManager* view = new ViewManager;
     m_view = view;
@@ -1265,16 +1265,16 @@ int RaceSession::RunAttract(RaceMode* mode)
     }
     text = title;
     static_cast<std::string&>(text) += GetText(0x138);
-    label->size = 50;
+    label->mode = 50;
     label->SetText(text.c_str());
-    label->y = label->x = 0.5f;
+    label->scale = label->offset = 0.5f;
     int done = 1;
     for (int t = 0; t < 3; t++) {
         LoadTask* task = tasks[t];
         for (int i = 0; i < task->Count(); i++) {
             float all = (float)total;
             task->Step(DAT_0056b0ac);
-            label->SetProgress((float)done / all);
+            label->Draw((float)done / all);
             done++;
         }
     }
@@ -1343,7 +1343,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     result = 1;
     m_unk19 = a;
     m_unk1a = b;
-    LoadingLabel* label = new LoadingLabel;
+    LoadScreen* label = new LoadScreen;
     TitleString text;
     TitleString title;
     char number[5]; // fakematch: declared size sets the slot weight (refs / size), which orders the frame like the original
@@ -1369,13 +1369,13 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     text = title;
     text += GetText(0x136);
     WrappedGlyphFont* font = DAT_0056b0c8->text;
-    label->size = 0;
+    label->mode = 0;
     label->font = font;
     label->SetText(text.c_str());
-    label->SetValue(rally);
-    label->x = 0.0f;
-    label->y = 0.5f;
-    label->SetProgress(0.0f);
+    label->Init(rally);
+    label->offset = 0.0f;
+    label->scale = 0.5f;
+    label->Draw(0.0f);
     DAT_0056b0c8->SwitchMusic(3, 0);
     ViewManager* view = new ViewManager;
     m_view = view;
@@ -1406,16 +1406,19 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     }
     text = title;
     text += GetText(0x138);
-    label->size = 50;
+    label->mode = 50;
     label->SetText(text.c_str());
+#if 0 // 2026-12-15 (iteration 238): LoadingLabel is LoadScreen (include/load_screen.h; y / x are scale / offset)
     label->y = label->x = 0.5f; // fakematch: this chain order is part of the frame recipe (slot weights)
+#endif
+    label->scale = label->offset = 0.5f; // fakematch: this chain order is part of the frame recipe (slot weights)
     int done = 1;
     for (int t = 0; t < 3; t++) {
         LoadTask* task = tasks[t];
         for (int i = 0; i < task->Count(); i++) {
             float all = (float)total;
             task->Step(DAT_0056b0ac);
-            label->SetProgress((float)done / all);
+            label->Draw((float)done / all);
             done++;
         }
     }

@@ -5787,3 +5787,66 @@ Note for the counter: attempts per note are better counted by "compiles" than da
   ExhaustSmoke ctor's pointer store (unk_478020.cpp) is a byte-matching spelling. Tool limitation: RaceMode's 15 rows are linker-folded
   empty functions (0x48e660, 0x4890c0) shared by many vtables — phantoms.py should treat addresses with several class symbols as
   folded (not definite); fix the tool before counting those.
+
+## Iteration 238 (loading screen, colour, Sprite/Color headers) (2026-12-15)
+
+- Files: include/color.h, sprite.h, load_screen.h (new), unk_481390.h, loading_replay.h, unk_403270.h, glyph_font.h, unk_40fcc0.h;
+  src/unk_403230.cpp, unk_4aa430.cpp, unk_491fb0.cpp, unk_40c790.cpp. ~40 single-file compiles, 2 full runs (baseline + final). Old text
+  in `#if 0` under dated lines.
+- Done:
+  - Header split: Color / ColorArg moved to include/color.h, Sprite (+ texture.h include, SpriteColor / SpriteBase / SpriteFlag) to
+    include/sprite.h; unk_481390.h includes both where the text was (token stream unchanged, every TU's declarations the same).
+  - loading_replay.h includes color.h, sprite.h and glyph_font.h; its TextRenderer copy is retired. LoadScreen::font is
+    WrappedGlyphFont* and LoadScreen::Draw writes `tr->color.value` etc. without the `(TextRenderer*)font` cast. The
+    local `WrappedGlyphFont* tr = font;` stays, tagged fakematch: `font->` directly is 7 bytes off (the text-pointer load moves after
+    sx / sy). Col403 is Color (`white.value`), exact.
+  - GlyphColor is Color: glyph_font.h's `Color color;` at 0x120; Color gets GlyphColor's `operator unsigned() const` (the font's quads
+    read the colour through it; PrintWide stays at 9 differing bytes). DrawNameTagWide reads `color.r / g / b` instead of the
+    `(const BYTE*)&color` cast (exact).
+  - LoadingLabel is LoadScreen: the class moved from unk_403270.h to include/load_screen.h (forward declarations of SpriteA / SpriteB /
+    WrappedGlyphFont), included by unk_403270.h where it was and by unk_481390.h in place of LoadingLabel. SetValue = Init 0x4033f0,
+    SetProgress = Draw 0x403890, x / y / size = offset / scale / mode. RaceSession::Run / RunAttract and the stage loader
+    (unk_40c790.cpp, unk_40fcc0.h's `label`) use the LoadScreen names.
+- Reactors: all six (FUN_004a2440, LoadConfig 0x411600, LoadSlot 0x44d6a0, SnowFall 0x474c50, SunFactor 0x45dac0, CheckTriangles 0x4a7920)
+  stayed exact after every step; no count settle needed.
+- Not landed (measured, reverted): SceneName::Assign as `view->name = "Car camera";` (SceneName::operator=, std::string's assign), with
+  Assign / Grow / Eos retired from scene_object.h. RaceSession::Run goes to 1620 differing bytes and RunAttract to 751, because VC6 expands
+  _Eos inline in std::string's assign, while the original calls _Eos 0x402960 out of line. This is a codegen difference, not a count
+  effect (calls.py: the 0x3cb `call _Eos` is missing). The stand-in stays.
+- Result (full run): per-function results identical to the baseline in all 2085 functions (MATCH 2024 / NONMATCHING 61 / DIFF 0 /
+  COMPILE FAILED 0). reloccheck 105 findings, 0 definite. relocset 6. ehcheck 500 identical / 2 definite (unchanged).
+  - Phantoms 666 -> 660 definite: TextRenderer::Print plus the five LoadingLabel rows. No new finding; the other diffs are line
+    shifts only.
+  - Every `//` line of the main repo's versions of the changed files is present (the moved blocks are in color.h / sprite.h /
+    load_screen.h).
+- Leads:
+  - SpriteA (unk_403270.h) is Sprite (ctor 0x4a8580 / dtor 0x4a86d0) and Res403 is Texture (0x4a8030, Upload 0x4a8350): 4 definite
+    rows. This needs names for Sprite's fields: unk18 / unk1c blend, unk20 / unk24 wrap, unk40 / unk60 colours, unk9c flags. Those
+    fields are used in unk_4aa430 / unk_481390 / unk_4856e0.
+  - SpriteB is LoadingScreen (include/loading_screen.h, which cannot be included in the loading TU).
+  - Stage::loadingLabel (stage.h, int at 0x1364) could be LoadScreen*. That would remove the five `(LoadScreen*)loadingLabel` casts in
+    unk_40c790.cpp and `(int)label` in CreateStage, but adds a forward declaration to every stage.h TU, so measure the reactors.
+  - Pt403 (unk_403230.cpp) is Vec2 (2 definite rows), which is in unk_481390.h.
+
+## Iteration 238 (phantoms.py folded detection) (2026-12-15)
+
+- Problem (iteration 237 merge review): RaceMode's 15 definite rows pointed at linker-folded empty functions (0x48e660 x14, 0x4890c0 x1)
+  that many classes' vtables share; a declaration whose "real" address is a folded body does not show the declaring class is wrong.
+- Rule (tools/phantoms.py `folded_addresses`): a row that would be `definite` becomes `folded` when its address is a folded body: the
+  markers at it define functions of two or more distinct classes (never fires in the current tree), or the original body in
+  build/v100.json is at most 6 bytes (`ret`, `xor eax,eax; ret`, `mov eax,1; ret n`). Suspect rows are not touched. Folded rows keep
+  every field and gain `; folded address: ...` in the reason; they form their own section ("# folded") of analysis/phantom-findings.txt,
+  after the suspect rows; the summary line ends with `, N folded`; exit status still counts definite only.
+- Before/after (same objects, one full match run: MATCH 2024 / NONMATCHING 61 / DIFF 0): 666 definite (text 610, objects 56) -> 595
+  definite (text 558, objects 37) + 71 folded; suspect unchanged (60). Diff of the findings: exactly the 71 rows left definite, each now
+  `[folded]` and otherwise identical. Addresses: 0x48e660 14, 0x403130 17, 0x402c90 9, 0x4414c0 8, 0x490ad0 7, 0x402aa0 6, 0x4243c0 3,
+  0x4031e0 2, 0x403c90 2, 0x4890c0 1, 0x414480 1, 0x4af1b0 1.
+- Caveat: the size rule is by body size, so small real template members (basic_string::max_size 0x402aa0, vector Destroy 0x403130) fold
+  as well; they are shared constant/empty bodies in the original too. Larger shared bodies (0x4013b0, 8 bytes) stay definite.
+- Merge review (iteration 238): both accepted. w1: color.h / sprite.h / load_screen.h split out at the old include positions (token
+  stream unchanged), loading_replay.h's TextRenderer copy retired, GlyphColor = Color, LoadingLabel = LoadScreen; no reactor moved;
+  steering kept, tagged: `WrappedGlyphFont* tr = font;` in unk_403230.cpp (was the TextRenderer cast local). SceneName::Assign reverted:
+  VC6 inlines _Eos in std::string assign where the original calls 0x402960 — codegen, not count. w2: phantoms.py now classifies rows
+  whose real address is a <= 6-byte shared stub (or carries several classes' markers) as `folded`, own section and count. Accepted
+  as is: a shared empty/tiny body cannot say which class owns a declaration, so folded is the honest label even for the
+  string/vector stand-in rows it catches (those stay tracked as tagged stand-ins). Rung 0c now counts definite only.

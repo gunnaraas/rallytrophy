@@ -13,11 +13,15 @@ class VidImage;
 class Vec2;
 class Vec3Slot;
 struct FontGlyph;
+// 2026-12-15 (iteration 238): GlyphColor is Color (include/color.h: the same ARGB word with the empty out-of-line dtor 0x402c90; its
+// operator unsigned moved there). Old text:
+#if 0
 struct GlyphColor { // empty out-of-line dtor (0x402c90) gives the original's EH unwind states
     unsigned value;
     ~GlyphColor() {}
     operator unsigned() const { return value; } // the font's own quads read the colour through it (PrintWide keeps 9 differing bytes)
 };
+#endif
 struct GlyphTail { char pad[8]; ~GlyphTail() {} };
 class WrappedGlyphFont {
 public:
@@ -70,7 +74,11 @@ public:
     void SetColor(DWORD argb);         // 0x4243b0
     // Inline colour setter taking a Color temporary; the menu frames' title blocks need this form (0x43cc50).
     void SetColorObj(const Color& c) { color.value = c.value; }
+    // 2026-12-15 (iteration 238): GlyphColor is Color; old text:
+#if 0
     GlyphColor color;           // 0x120
+#endif
+    Color color;                // 0x120 (empty dtor: an EH unwind state of the ctor 0x4a9520)
     char unknown124[0xc];
     // 2026-12-15 (iteration 235): fakematch: the explicit padding `char unknown131[3];` of the former declaration is left out (the float
     // at 0x134 aligns by itself, layout unchanged); chosen for its count: LoadConfig 0x411600 (symbol count mod 64) is exact with it

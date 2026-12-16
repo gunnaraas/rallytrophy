@@ -20,6 +20,9 @@ public:
     void FUN_0048f600(File* f);
 };
 extern NetRace* DAT_00501450;
+// 2026-12-15 (iteration 238): the loading screen's font is the game's WrappedGlyphFont (include/glyph_font.h, Print 0x4a97a0), now
+// that Sprite and Color / ColorArg have headers of their own. Old text:
+#if 0
 class TextRenderer {                          // see include/unk_481390.h
 public:
     BYTE unk0[0x1c];
@@ -28,6 +31,10 @@ public:
     int color;                                // 0x120
     void Print(RenderDevice* device, float x, float y, const char* text, int flags, float sx, float sy); // 0x4a97a0
 };
+#endif
+#include "color.h"
+#include "sprite.h"
+#include "glyph_font.h"
 
 // The path string as the original builds it (VC6 std::string layout): the constructor calls the out-of-line
 // _Tidy (0x402700) and the destructor is _Tidy(true) expanded inline. Each append/assign site is pinned either

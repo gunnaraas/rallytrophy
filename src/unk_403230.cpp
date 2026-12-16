@@ -129,11 +129,14 @@ void LoadScreen::SetText(const char* s)
     text = s;
 }
 
+// 2026-12-15 (iteration 238): Col403 is Color (include/color.h, through loading_replay.h). Old text:
+#if 0
 struct Col403 {                                      // packed ARGB colour with an empty destructor
     DWORD argb;
     Col403(DWORD c) : argb(c) {}
     ~Col403() {}
 };
+#endif
 
 struct Pt403 {
     float x, y;
@@ -163,7 +166,7 @@ void LoadScreen::Draw(float t)
         if ((char)DAT_0056b0ac->m_active) {
             Pt403 pos[4];
             Pt403 uv[4];
-            Col403 white(0xffffffff);
+            Color white(0xffffffff);
             float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
             float sy = DAT_0056b0ac->GetHeight() * 0.0013020833721384406f;
             uv[2].x = t;
@@ -193,9 +196,12 @@ void LoadScreen::Draw(float t)
                 ((float*)front)[0xf] = t * scale + offset;
                 front->Draw(DAT_0056b0ac, 0);
                 DAT_0056b0ac->vf35((Sprite*)quad);
-                DAT_0056b0ac->vf66((HudPoint*)pos, (HudPoint*)uv, white.argb, 1.0f, 1.0f);
-                TextRenderer* tr = (TextRenderer*)font;
-                tr->color = white.argb;
+                DAT_0056b0ac->vf66((HudPoint*)pos, (HudPoint*)uv, white.value, 1.0f, 1.0f);
+                // 2026-12-15 (iteration 238): was `TextRenderer* tr = (TextRenderer*)font;` (font is WrappedGlyphFont*).
+                // fakematch: 2026-12-15 (iteration 238): the local font pointer (the former cast's alias) keeps the text-pointer load ahead of
+                // sx / sy; writing font-> directly is 7 bytes off (one load moved).
+                WrappedGlyphFont* tr = font;
+                tr->color.value = white.value;
                 tr->scaleX = sx;
                 tr->scaleY = sy;
                 tr->Print(DAT_0056b0ac, DAT_005070d8 * sx, DAT_005070dc * sy, text.c_str(), 0, 1.0f, 1.0f);

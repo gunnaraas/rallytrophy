@@ -302,9 +302,9 @@ static inline void SetStart(StStart& s, float x, float y, float z)
 }
 
 // Loading-bar update of one phase: `done / total` of the phase's span.
-static inline void Progress(LoadingLabel* label, float done, float total, const LoadSpan& phase)
+static inline void Progress(LoadScreen* label, float done, float total, const LoadSpan& phase)
 {
-    label->SetProgress((done / total) * phase.span + phase.start);
+    label->Draw((done / total) * phase.span + phase.start);
 }
 
 // The scene-node subclasses of the stage models keep per-kind words behind the name (SceneNode ends at 0x124).
@@ -622,7 +622,7 @@ Stage::Stage(int a, int b, int c, int d)
     text += "\n";
     line.Assign(text, 0, std::string::npos);
     line += GetText(0x137);
-    ((LoadingLabel*)loadingLabel)->SetText(line.c_str());
+    ((LoadScreen*)loadingLabel)->SetText(line.c_str());
 
     // model file names
     StPath stageModel(root);
@@ -722,7 +722,7 @@ Stage::Stage(int a, int b, int c, int d)
             }
         }
         VEC(sceneObjs).PushBack(p);
-        Progress((LoadingLabel*)loadingLabel, i + 1, (int)mf1.v48.size(), DAT_00508490);
+        Progress((LoadScreen*)loadingLabel, i + 1, (int)mf1.v48.size(), DAT_00508490);
     }
 
     // model 1 list at +0x38
@@ -733,7 +733,7 @@ Stage::Stage(int a, int b, int c, int d)
         blockObjs.first[i]->SetFlag04(1);
         blockObjs.first[i]->RebuildTriangleCache();
         blockObjs.first[i]->id = 1;
-        Progress((LoadingLabel*)loadingLabel, i + 1, (int)mf1.v38.size(), DAT_00508488);
+        Progress((LoadScreen*)loadingLabel, i + 1, (int)mf1.v38.size(), DAT_00508488);
     }
 
     // model 1 parts (+0x28): splits, starts, signs, checkpoints, plain objects
@@ -849,7 +849,7 @@ Stage::Stage(int a, int b, int c, int d)
     for (i = 0; i < (int)mf3.v38.size(); i++) {
         void* t3 = mf3.v38[i]; VEC(colBlocks).PushBack(t3);
         ((StVirt*)VEC(colBlocks)[i])->Prepare(1);
-        Progress((LoadingLabel*)loadingLabel, i + 1, (int)mf3.v38.size(), DAT_00508480);
+        Progress((LoadScreen*)loadingLabel, i + 1, (int)mf3.v38.size(), DAT_00508480);
     }
     DEBUG_LOG("Create collision blocks");
     for (n = 0; n < VEC(colBlocks).size(); n++) {
@@ -862,7 +862,7 @@ Stage::Stage(int a, int b, int c, int d)
         cell->colModels.PushBack(m);
         if (o)
             delete (StVirt*)o;
-        Progress((LoadingLabel*)loadingLabel, (int)(n + 1), VEC(colBlocks).size(), DAT_00508478);
+        Progress((LoadScreen*)loadingLabel, (int)(n + 1), VEC(colBlocks).size(), DAT_00508478);
     }
     DEBUG_LOG("Create collision objects");
     for (i = 0; i < (int)mf3.v28.size(); i++) {
@@ -889,7 +889,7 @@ Stage::Stage(int a, int b, int c, int d)
         }
         if (p)
             delete (StVirt*)p;
-        Progress((LoadingLabel*)loadingLabel, i + 1, (int)mf3.v28.size(), DAT_00508470);
+        Progress((LoadScreen*)loadingLabel, i + 1, (int)mf3.v28.size(), DAT_00508470);
     }
 
     DEBUG_LOG("Load resetpoints");
@@ -1355,7 +1355,7 @@ void StageGrid::Build()
             GridRefVec* a = &allRefs;
             a->Ins(a->end(), 1, made);
         }
-        label->SetProgress((float)(int)(i + 1) / (float)objs.size() * DAT_00508468.span + DAT_00508468.start);
+        label->Draw((float)(int)(i + 1) / (float)objs.size() * DAT_00508468.span + DAT_00508468.start);
         }
         i++;
     }
@@ -1366,7 +1366,7 @@ void StageGrid::Build()
             break;
         nodes[i]->node->Slot3();
         unsigned int n = nodes.size();
-        label->SetProgress((float)(int)++i / (float)n * DAT_00508460.span + DAT_00508460.start);
+        label->Draw((float)(int)++i / (float)n * DAT_00508460.span + DAT_00508460.start);
     }
     for (k = 0; (int)k < count48; k++) {
         BYTE* rec = records48 + k * 0x48;

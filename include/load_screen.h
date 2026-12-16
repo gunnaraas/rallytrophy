@@ -1,0 +1,36 @@
+// The loading-screen object LoadScreen (moved from include/unk_403270.h, 2026-12-15, iteration 238, so that include/unk_481390.h
+// can declare it without the loading-screen TU's SpriteA / SpriteB / Res403 views; unk_403270.h includes this file where the class was).
+#ifndef LOAD_SCREEN_H
+#define LOAD_SCREEN_H
+#include <string>
+class SpriteA;
+class SpriteB;
+class WrappedGlyphFont;
+
+// The loading-screen object (size 0x34): ctor 0x403270, dtor 0x403380, init 0x4033f0, draw 0x403890.
+class LoadScreen {
+public:
+    SpriteA* quad;      // +0x00
+    SpriteB* back;      // +0x04
+    SpriteB* front;     // +0x08
+    int lastDraw;       // +0x0c
+    int lastLevel;      // +0x10
+    std::string text;   // +0x14
+    // 2026-12-15 (iteration 238): the font is WrappedGlyphFont*; old text:
+#if 0
+    void* font;         // +0x24 text renderer
+#endif
+    WrappedGlyphFont* font; // +0x24: the text font (include/glyph_font.h)
+    float offset;       // +0x28
+    float scale;        // +0x2c
+    int mode;           // +0x30
+    LoadScreen();
+    ~LoadScreen();
+    void Cleanup();
+    void Init(int level);
+    void SetText(const char* s);
+    void* Self();
+    void Draw(float t);
+};
+
+#endif

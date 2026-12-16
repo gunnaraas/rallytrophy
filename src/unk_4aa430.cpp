@@ -256,10 +256,10 @@ void WrappedGlyphFont::DrawNameTagWide(RenderDevice* device, Camera* camera, Vec
     Vec3 cursor = *(const Vec3*)position; // Vec3Slot has the layout of Vec3
     cursor -= *right * (width * 0.5f);
     cursor += *up * (height * 0.5f);
-    const BYTE* argb = (const BYTE*)&color;
-    sprite.unk60.v[0] = argb[2] * (1.0f / 255.0f);
-    sprite.unk60.v[1] = argb[1] * (1.0f / 255.0f);
-    sprite.unk60.v[2] = argb[0] * (1.0f / 255.0f);
+    // 2026-12-15 (iteration 238): was `const BYTE* argb = (const BYTE*)&color;` and argb[2] / argb[1] / argb[0] (color is Color).
+    sprite.unk60.v[0] = color.r * (1.0f / 255.0f);
+    sprite.unk60.v[1] = color.g * (1.0f / 255.0f);
+    sprite.unk60.v[2] = color.b * (1.0f / 255.0f);
     EffectVertex v[4];
     v[0].color = color;
     v[1].color = color;
