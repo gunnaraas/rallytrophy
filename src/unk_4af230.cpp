@@ -249,7 +249,8 @@ unsigned int __cdecl ModelPartFlagsFromName(const std::string& name)
 // FUNCTION: RALLYTROPHY 0x4af950
 // The a,b,c zero stores each go through the inline Zero3 helper, which pins their source position.
 // History: analysis/history/unk_4af960.md
-ModelFile::ModelFile(const char* filename, const char* dir, TextureCacheState* cache, List<Sprite*>* mats, int flags)
+// 2026-12-16 (iteration 246): `mats` is CarList<Sprite*>* (was List<Sprite*>*; ModelFile::materials, include/car_list.h).
+ModelFile::ModelFile(const char* filename, const char* dir, TextureCacheState* cache, CarList<Sprite*>* mats, int flags)
 {
     DAT_0057b95c = flags;
     Zero3(trackA);
@@ -338,7 +339,8 @@ Sprite* ModelFile::ReadMaterial(File* file)
     r = ReadModelString(file); ((ModelRecordString*)&texture)->Assign(*r, 0, std::string::npos);
     r = ReadModelString(file); ((ModelRecordString*)&texture2)->Assign(*r, 0, std::string::npos);
     r = ReadModelString(file); ((ModelRecordString*)&texture3)->Assign(*r, 0, std::string::npos);
-    for (List<Sprite*>::Node* scan = materials->m_head; scan; scan = scan->next)
+    // 2026-12-16 (iteration 246): the material list is CarList<Sprite*> (include/car_list.h); the four node types below were List<Sprite*>::Node.
+    for (CarList<Sprite*>::Node* scan = materials->m_head; scan; scan = scan->next)
     {
         Sprite* sp = scan->data;
         if (name == ((MatView*)sp)->name)
@@ -382,16 +384,16 @@ Sprite* ModelFile::ReadMaterial(File* file)
             result->unk08 = (int)textures->LoadSpecial(texture3.c_str(), 0x40);
         }
     }
-    List<Sprite*>::Node* node = materials->m_free;
+    CarList<Sprite*>::Node* node = materials->m_free;
     if (!node) {
-        node = new List<Sprite*>::Node;
+        node = new CarList<Sprite*>::Node;
         if (node) { node->prev = 0; node->next = 0; node->data = 0; }
         else node = 0;
     } else {
         materials->m_free = node->next;
         --materials->m_freeCount;
     }
-    List<Sprite*>::Node* tail = materials->m_tail;
+    CarList<Sprite*>::Node* tail = materials->m_tail;
     node->data = result;
     node->prev = tail;
     node->next = 0;

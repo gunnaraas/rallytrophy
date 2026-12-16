@@ -44,7 +44,11 @@ static __forceinline void FillSnowVerts(EffectVertex* v, int n)
     int j = n;
     while (j--) {
 #endif
+#if 0 // 2026-12-16 (iteration 246): the while form below (OverlayImage retired from unk_481390.h, LoadingScreen::SetBlend declared; see the dated lines above SnowFall::SnowFall)
     for (int j = n; j > 0; j--) {
+#endif
+    int j = n;
+    while (j--) {
         *pColor = -1;
         pColor += 11;
         pNormal[0] = 0;
@@ -125,6 +129,8 @@ static __forceinline void FillSnowVerts(EffectVertex* v, int n)
 // `int j = n; while (j--)` is the exact form again (the `for (j > 0)` form flips it, 4 bytes). Same tie as iterations 177-180.
 // fakematch: 2026-12-15 (iteration 245): AiBody, LoadTask and SessionObject left include/unk_481390.h (CarBody, TextureCacheState, VidImage);
 // `for (int j = n; j > 0; j--)` is the exact form again (`while (j--)` flips it, 4 bytes). Same tie as iterations 177-180.
+// fakematch: 2026-12-16 (iteration 246): OverlayImage left include/unk_481390.h (it is LoadingScreen, whose opaque rallytrophy.h view now declares
+// SetBlend 0x4a9280); `int j = n; while (j--)` is the exact form again (the `for (j > 0)` form flips it, 4 bytes). Same tie as iterations 177-180.
 SnowFall::SnowFall(TextureLoader* loader, int count_)
 // 2026-12-14 (iteration 180): Texture has one layout everywhere (more class definitions reach this TU); `for (int j = n; j > 0; j--)` is the exact form again (the `while (j--)` form flips it). Same tie as iterations 177-179.
 {

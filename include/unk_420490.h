@@ -156,7 +156,11 @@ public:
     virtual void Setup(MenuGame* game);
     virtual void Release();
     virtual void Slot3(int unused);
+#if 0 // 2026-12-16 (iteration 246): Start ends in a tail call to Layout (`call 0x421fa0; pop esi; pop ebp; ret 0xc`), so it returns Layout()'s result;
+      // Game::FUN_00433bc0 / RunNetworkGame pass the game, the player index and the network race (0 in the single-player front end)
     void Start(DWORD game, int a, int b); // 0x421e30: build the car list, then lay it out
+#endif
+    int Start(MenuGame* game, int index, NetRace* race); // 0x421e30: build the car list, then lay it out; -1 on back (Layout's result)
     int Layout();                      // 0x421fa0: 1 once a car is chosen, -1 on back/quit
     int Fun_004242a0(int car);          // 0x4242a0 (reads only its stack argument)
     void RefreshUnits();               // 0x423b90: rewrite the four car-info strings of every entry in the chosen units
@@ -180,11 +184,17 @@ public:
     int pairIndex;                     // 0x22c: index into pair[] (two-valued option of the chosen car)
     Holder1* carBookNo;                // 0x230: carbook_no.tga item
     Holder1* carNo;                    // 0x234: car_no.tga item
-    int unk238;                        // 0x238
+    // 2026-12-16 (iteration 246): was `int unk238;` (Start's player index; Layout prints "%s %i: %s" with it)
+    int player;                        // 0x238: the player choosing a car (Start)
     int count;                         // 0x23c
     StageEntry* entries;               // 0x240
     int unk244;
-    int unk248;                        // 0x248
+    // 2026-12-16 (iteration 246): was `int unk248;` (Layout cast it to NetRace* for ServiceNetwork)
+    NetRace* net;                      // 0x248: the network race (Start), serviced every frame by Layout
+    // 2026-12-16 (iteration 246): the chosen car and its two-valued option, read by Game after Start (were GameScreen59E4::SelectedClass / SelectedValue)
+    // fakematch: 2026-12-16 (iteration 246 merge): inline accessors kept because Game::StartRace (exact) goes 2456 -> 2444 B with direct member access; no out-of-line copy exists in the binary.
+    int SelectedCar() { return list[carSel[0]].car; }
+    int SelectedPair() { return pairIndex; }
 };
 
 

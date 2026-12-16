@@ -16,8 +16,13 @@
 #include "unk_42e930.h"
 #include "unk_4266c0.h"
 
+// 2026-12-16 (iteration 246): the screen at Game+0x59e4 is StageScreen (include/unk_420490.h: ctor 0x4205e0, dtor 0x420730, Start 0x421e30 = Run,
+// selected = carSel[0], entries = list, value = pairIndex 0x22c, numCars = count 0x23c); GameScreen59E4 below is retired.
+#include "unk_420490.h"
+
 // Embedded screens whose modules are not reconstructed yet (all MenuScreen subclasses: their ctors call 0x4381c0).
 // Only ctor/dtor are named; the rest is padding of the right size.
+#if 0 // 2026-12-16 (iteration 246): StageScreen (include/unk_420490.h)
 class GameScreen59E4 : public MenuScreen {  // 0x24c bytes at Game+0x59e4 (the StageTable view of unk_481390.h)
 public:
     GameScreen59E4();                  // 0x4205e0
@@ -37,6 +42,7 @@ public:
     int SelectedClass() { return entries[selected].carClass; }
     int SelectedValue() { return value; }
 };
+#endif
 
 // The two heap objects at Game+0x2dcc / +0x2dd0 (SaveGame / ReplayStore views elsewhere). Both have an empty
 // out-of-line ctor (folded to 0x403c90) and dtor (folded to 0x48e660).
@@ -143,7 +149,8 @@ public:
     GameScreen2DD4 screen2dd4;         // 0x2dd4 (0x08)
     MenuManager menu;                  // 0x2df4 (0x09)
     TrackSelectMenu trackSelect;       // 0x3aec (0x0a)
-    GameScreen59E4 screen59e4;         // 0x59e4 (0x0b)
+    // 2026-12-16 (iteration 246): was `GameScreen59E4 screen59e4;         // 0x59e4 (0x0b)`
+    StageScreen screen59e4;            // 0x59e4 (0x0b): the car selection screen
     RecordTable records;               // 0x5c30 (0x0c)
     RecordTable* remoteRecords;        // 0x139074: only when DAT_00501471
     int selection;                     // 0x139078: front-end state 0..6
@@ -170,7 +177,8 @@ public:
     Sprite* indicators;                // 0x1390fc: overlayIndicators.tga
     Sprite* gearFonts;                 // 0x139100: overlayGearFonts.tga
     Sprite* meters;                    // 0x139104: overlayMetersDis.tga
-    OverlayImage* background;          // 0x139108: data/menu/ImageMainMenu.tga
+    // 2026-12-16 (iteration 246): was `OverlayImage* background;` (OverlayImage is LoadingScreen)
+    LoadingScreen* background;         // 0x139108: data/menu/ImageMainMenu.tga
     BinkVideo* video;                  // 0x13910c: data/video/menu<1..11>.bik
     MenuLabel labels[7];               // 0x139110 (0x0f)
     int fadeState;                     // 0x13920c: music fade 0 = none, 1 = out, 2 = in (starts at 2)

@@ -100,8 +100,8 @@ void Game::ShowCountryVideo(int n)
     char path[24] = "data/video/country1.bik";
     path[18] = (char)(n + '0');
     BinkVideo* video = new BinkVideo(path, DAT_0056b0ac, 0);
-    OverlayImage* image = new OverlayImage(DAT_0056b0ac, "data/menu/ImageCountryVideo.tga", 1, 1);
-    image->SetGrid(5, 6);
+    LoadingScreen* image = new LoadingScreen(DAT_0056b0ac, "data/menu/ImageCountryVideo.tga", 1, 1); // 2026-12-16 (iteration 246): was OverlayImage / SetGrid
+    image->SetBlend(5, 6);
     WrappedGlyphFont* smallFont = smallText;
     WrappedGlyphFont* bigFont = text1390c0;
     smallFont->SetScale(DAT_0056aea8, DAT_0056aeac);

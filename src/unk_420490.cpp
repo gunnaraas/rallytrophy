@@ -204,11 +204,13 @@ extern int DAT_004f6150[];
 // Shift loop is a counted `for (k = 0; k < car; k++)` so sel stays in edx; the head reads the globals directly.
 // Head is an else-if chain with mode != 3 first.
 // History: analysis/history/unk_420490.md
-void StageScreen::Start(DWORD mask, int a, int b)
+// 2026-12-16 (iteration 246): returns Layout()'s result (the original's tail is `call 0x421fa0; pop esi; pop ebp; ret 0xc`); was
+// `void StageScreen::Start(DWORD mask, int a, int b)` with `unk238 = a; unk248 = b; Setup((MenuGame*)mask);` and a plain `Layout();` at the end.
+int StageScreen::Start(MenuGame* game, int index, NetRace* race)
 {
-    unk238 = a;
-    unk248 = b;
-    Setup((MenuGame*)mask);
+    player = index;
+    net = race;
+    Setup(game);
     int i = 0;
     DWORD sel = DAT_005014cc;
     if (DAT_00501458 != 0 && DAT_00501454 == 0) sel = DAT_005014d0;
@@ -243,7 +245,7 @@ void StageScreen::Start(DWORD mask, int a, int b)
     if (carSel[0] >= carSel[1]) {
         carSel[0] = carSel[1] - 1;
     }
-    Layout();
+    return Layout();
 }
 
 extern const char* __cdecl GetText(int id);              // string-table lookup
@@ -569,8 +571,8 @@ int StageScreen::Layout()
     int avail = list[carSel[0]].flag;
     RenderDevice* wait = 0;
     while (PumpMessages((int)wait) && !exitFlag && !done) {
-        if (unk248) {
-            ((NetRace*)unk248)->ServiceNetwork();
+        if (net) {   // 2026-12-16 (iteration 246): was `if (unk248) { ((NetRace*)unk248)->ServiceNetwork(); }`
+            net->ServiceNetwork();
         }
         if (first) {
             first = 0;
@@ -809,7 +811,7 @@ int StageScreen::Layout()
                 text->SetScale(DAT_0056aea8 * 0.75f, DAT_0056aeac * 0.75f);
                 text->SetColorObj(Color(0x99000000));
                 text->Printf(DAT_0056b0ac, DAT_0056aea8 * 58.0f, DAT_0056aeac * 184.0f, "%s %i: %s", GetText(0x94),
-                             unk238 + 1, ((ProfileNamesView*)DAT_00501300)->name[unk238]);
+                             player + 1, ((ProfileNamesView*)DAT_00501300)->name[player]); // 2026-12-16 (iteration 246): was unk238 (twice)
                 text->SetScale(DAT_0056aea8, DAT_0056aeac);
             }
             ((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, 2, 0, 0, 1, -1.0f);

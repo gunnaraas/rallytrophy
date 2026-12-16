@@ -66,7 +66,8 @@ public:
     float damage[7];                   // 0x17c
     int totalTime;                     // 0x198 (60 minutes)
     int timeLeft;                      // 0x19c
-    OverlayImage* overlay;             // 0x1a0: data/menu/ImageRepair.tga
+    // 2026-12-16 (iteration 246): was `OverlayImage* overlay;` (OverlayImage is LoadingScreen)
+    LoadingScreen* overlay;            // 0x1a0: data/menu/ImageRepair.tga
     Sprite damageIcons;                // 0x1a4
     Sprite damageBar;                  // 0x278
     Sprite tuneSelectors;              // 0x34c

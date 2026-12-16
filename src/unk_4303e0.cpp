@@ -139,7 +139,8 @@ void Game::Run() {
     Config config;
     config.Define(G9_GameIniKeys, 12);
     config.Load("data/settings/game.ini", true, false, 0);
-    screen59e4.numCars = config.GetInt("NumberOfCars");
+    // 2026-12-16 (iteration 246): was `screen59e4.numCars = ...` (GameScreen59E4 is StageScreen, numCars = count 0x23c)
+    screen59e4.count = config.GetInt("NumberOfCars");
     trackSelect.rallyCount = config.GetInt("NumberOfTracks");
     torqueMultiplier = config.GetFloat("TorqueMultiplier");
     defaultMusicVolume = config.GetInt("DefaultMusicVolume");
@@ -258,8 +259,8 @@ void Game::BuildFrontEnd()
     float xs = DAT_0056b0ac->GetWidth() * 0.0009765625f;
     screensActive = 1;
     float ys = DAT_0056b0ac->GetHeight() * 0.0013020834f;
-    background = new OverlayImage(DAT_0056b0ac, "data/menu/ImageMainMenu.tga", 1, 1);
-    background->SetGrid(5, 6);
+    background = new LoadingScreen(DAT_0056b0ac, "data/menu/ImageMainMenu.tga", 1, 1); // 2026-12-16 (iteration 246): was OverlayImage / SetGrid
+    background->SetBlend(5, 6);
     sprite1390dc = new Sprite("linemain");
     sprite1390e0 = new Sprite("linequit");
     sprite1390e4 = new Sprite("lineselect");
@@ -722,8 +723,8 @@ void MenuGame::DrawVideo(volatile int flag)
     int f = flag;
     int a = 2, b = 1;
     if (f) { a = 5; b = 6; }
-    OverlayImage* renderer = ((Game*)this)->background;
-    renderer->SetGrid(a, b);
+    LoadingScreen* renderer = ((Game*)this)->background; // 2026-12-16 (iteration 246): was OverlayImage / SetGrid
+    renderer->SetBlend(a, b);
     renderer->Draw(DAT_0056b0ac, 0);
 }
 
@@ -1147,15 +1148,17 @@ int Game::StartRace()
         case 3: {
             int i;
             for (i = 0; i < DAT_00501334;) {
-                if (screen59e4.Run((MenuGame*)this, i, 0) == -1) {
+                // 2026-12-16 (iteration 246): was `screen59e4.Run(...)` (StageScreen::Start 0x421e30)
+                if (screen59e4.Start((MenuGame*)this, i, 0) == -1) {
                     if (i == 0) {
                         state = 2;
                         break;
                     }
                     i--;
                 } else {
-                    carClass[i] = screen59e4.SelectedClass();
-                    carValue[i] = screen59e4.SelectedValue();
+                    // 2026-12-16 (iteration 246): was `screen59e4.SelectedClass()` / `SelectedValue()` (entries[selected].carClass / value)
+                    carClass[i] = screen59e4.SelectedCar();
+                    carValue[i] = screen59e4.SelectedPair();
                     i++;
                 }
             }
@@ -1516,12 +1519,14 @@ int Game::FUN_00433bc0()
             state = (r == -1) ? 1 : 3;
             break;
         case 3:
-            if (screen59e4.Run((MenuGame*)this, 0, 0) == -1) {
+            // 2026-12-16 (iteration 246): was `screen59e4.Run(...)` (StageScreen::Start 0x421e30)
+            if (screen59e4.Start((MenuGame*)this, 0, 0) == -1) {
                 state = 0;
             } else {
-                carClass = screen59e4.SelectedClass();
+                // 2026-12-16 (iteration 246): was `screen59e4.SelectedClass()` / `SelectedValue()` (entries[selected].carClass / value)
+                carClass = screen59e4.list[screen59e4.carSel[0]].car;
                 state = 4;
-                unk1c = screen59e4.SelectedValue();
+                unk1c = screen59e4.pairIndex;
             }
             break;
         case 4:
@@ -1794,7 +1799,7 @@ static const ConfigKey G9_DemoKeys[9] = {
 void Game::RunNetworkGame()
 {
     DAT_00508f60 = 0;
-    OverlayImage* image = new OverlayImage(DAT_0056b0ac, "data/menu/loading0.tga", 0, 1);
+    LoadingScreen* image = new LoadingScreen(DAT_0056b0ac, "data/menu/loading0.tga", 0, 1); // 2026-12-16 (iteration 246): was OverlayImage
     DAT_0056b0ac->SetRenderState(5, 0);
     DAT_0056b0ac->vf42(8);
     DAT_0056b0ac->BeginScene();
@@ -1811,7 +1816,8 @@ void Game::RunNetworkGame()
     Config config;
     config.Define(G9_GameIniKeys, 12);
     config.Load("data/settings/game.ini", 1, 0, 0);
-    screen59e4.numCars = config.GetInt("NumberOfCars");
+    // 2026-12-16 (iteration 246): was `screen59e4.numCars = ...` (numCars = count 0x23c)
+    screen59e4.count = config.GetInt("NumberOfCars");
     trackSelect.rallyCount = config.GetInt("NumberOfTracks");
     torqueMultiplier = config.GetFloat("TorqueMultiplier");
     defaultMusicVolume = config.GetInt("DefaultMusicVolume");
@@ -1854,7 +1860,8 @@ void Game::RunNetworkGame()
                 }
                 break;
             case 1:
-                if (screen59e4.Run((MenuGame*)this, 0, &net) == -1) {
+                // 2026-12-16 (iteration 246): was `screen59e4.Run(...)` (StageScreen::Start 0x421e30)
+                if (screen59e4.Start((MenuGame*)this, 0, &net) == -1) {
                     state = 0;
                 } else {
                     state = 2;

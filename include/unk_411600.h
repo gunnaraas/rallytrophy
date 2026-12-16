@@ -93,7 +93,14 @@ public:
     class Texture* river2Tex[2];       // 0x878
     int lakeLoaded;                    // 0x880
     class Texture* lakeFrames[0x20];   // 0x884: water_loop frames
+#if 0 // 2026-12-16 (iteration 246): the first word is the Stage's lakeTex (see the fakematch line below)
     char pad904[0x23c8 - 0x904];
+#endif
+    // fakematch: 2026-12-16 (iteration 246): three more real Stage members typed (include/stage.h: lakeTex 0x904, npfRecs 0x24c8, npfCount 0x24cc;
+    // LoadConfig does not read them), +3 declarations: OverlayImage left include/unk_481390.h and rallytrophy.h's LoadingScreen declares SetBlend
+    // (net -11 here) and flipped LoadConfig 0x411600; k-probes then: exact at +3, off at +1, +2, +4.
+    class Texture* lakeTex;            // 0x904: the first lake frame
+    char pad908[0x23c8 - 0x908];
     std::string sounds[15]; // 0x23c8: R0-R4, T0-T9 Sound
 #if 0 // 2026-12-15 (iteration 241): the last two words are the Stage's point sounds (see the fakematch line below)
     char pad24b8[0x20];
@@ -101,7 +108,12 @@ public:
     // fakematch: 2026-12-15 (iteration 241): two real Stage words typed (include/stage.h: pointCount, sounds24d4; LoadConfig does not
     // read them), +2 declarations: GameView / StageTable left include/unk_481390.h and flipped LoadConfig 0x411600; k-probes then:
     // exact at +2, +3, +6, off at +1, +4, +5, +7, +8.
+#if 0 // 2026-12-16 (iteration 246): the last two words before pointCount are the Stage's speech records (see the fakematch line at lakeTex)
     char pad24b8[0x18];
+#endif
+    char pad24b8[0x10];
+    NpfRec* npfRecs;                   // 0x24c8: speech records of stage<N>.npf
+    int npfCount;                      // 0x24cc
     int pointCount;                    // 0x24d0
     SoundSource* sounds24d4;           // 0x24d4: pointCount positional sounds (stage<N>.spf)
     float commentTimes[3]; // 0x24d8

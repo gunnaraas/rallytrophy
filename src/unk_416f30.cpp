@@ -264,7 +264,8 @@ void Stage::Load()
             // 2026-12-15 (iteration 228): the model file is ModelFile; list98 is the same 0x14-byte list as List<Sprite*> (the class's own member would be
             // List<Sprite*>, but ~Stage 0x40ebc0 then builds 1974 bytes instead of 1975: the StList stand-in stays until src/unk_40c790.cpp's loop is adapted).
             // fakematch: 2026-12-15 (iteration 228) StList<StNodeD> stand-in cast, see the note above and analysis/NOTES.md iteration 228.
-            ModelFile m(model.c_str(), tex.c_str(), &texCache, (List<Sprite*>*)&list98, 0);
+            // 2026-12-16 (iteration 246): ModelFile takes CarList<Sprite*>* (include/car_list.h); the stand-in cast was `(List<Sprite*>*)&list98`.
+            ModelFile m(model.c_str(), tex.c_str(), &texCache, (CarList<Sprite*>*)&list98, 0);
             MeshSet* a = new MeshSet;
             owned13a4 = a;
             a->Load(&m);

@@ -259,8 +259,8 @@ void RaceMode::LoadOverlays()
     m_replaySprite.unk24 = 2;
     m_replaySprite.unk20 = 2;
 
-    m_image = new OverlayImage(DAT_0056b0ac, "data/extras/ImageInGame.tga", 1, 1);
-    m_image->SetGrid(5, 6);
+    m_image = new LoadingScreen(DAT_0056b0ac, "data/extras/ImageInGame.tga", 1, 1); // 2026-12-16 (iteration 246): was OverlayImage / SetGrid
+    m_image->SetBlend(5, 6);
 }
 
 // FUNCTION: RALLYTROPHY 0x48ee60

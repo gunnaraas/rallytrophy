@@ -131,60 +131,13 @@ public:
 };
 #endif
 
-// Intrusive doubly linked list with a free list (the same layout and out-of-line AddTail 0x4aecf0 /
-// RemoveNode 0x414490 as List<T> in rallytrophy.h; dtor shape differs slightly: see ~CarObject).
-template <class T>
-class CarList {
-public:
-    struct Node {
-        ~Node() {}
-        Node* Next();  // 0x464990 (out of line: the constructor calls it)
-        T Data();      // 0x4649a0
-        Node* next; // 0x0
-        Node* prev; // 0x4
-        T data;     // 0x8
-    };
-    CarList()
-    {
-        m_head = m_tail = m_free = 0;
-        m_count = 0;
-        m_freeCount = 0;
-    }
-    ~CarList()
-    {
-        Node* head = m_head;
-        while (head) {
-            Node* node = head;
-            Node* next = node->next;
-            m_head = next;
-            if (node == m_tail) {
-                m_tail = node->prev;
-            } else {
-                next->prev = node->prev;
-            }
-            node->next = m_free;
-            node->prev = 0;
-            m_free = node;
-            m_freeCount++;
-            m_count--;
-            head = next;
-        }
-        Node* node = m_free;
-        while (node) {
-            Node* next = node->next;
-            delete node;
-            node = next;
-        }
-        m_free = 0;
-    }
-    void AddTail(T item);              // 0x4aecf0 (out of line)
-    void RemoveNode(Node* node);       // 0x414490 (out of line)
-    Node* m_head;    // 0x0
-    Node* m_tail;    // 0x4
-    Node* m_free;    // 0x8
-    int m_count;     // 0xc
-    int m_freeCount; // 0x10
-};
+// 2026-12-16 (iteration 246): CarList (and its comment) moved to include/car_list.h (the model loader's material list is the same template).
+#include "car_list.h"
+// fakematch: 2026-12-16 (iteration 246): the material node typedef of src/unk_45e480.cpp (its out-of-line Next 0x464990 / Data 0x4649a0 are defined through it;
+// named CarMaterialNode because src/unk_469630.cpp has its own MaterialNode view of the same node)
+// lives here, next to the Car's material lists: the lists' element type change (CarList<Sprite*>, std::vector<Sprite*>) flipped winmain's
+// FUN_004a2440 (1973 bytes, the declaration-count reactor); typedef k-probes at this point: exact at +1, +2, +3.
+typedef CarList<Sprite*>::Node CarMaterialNode;
 
 // A 0xd4-byte sprite/material held by the three model lists. It is destroyed through the
 // compiler-style scalar deleting destructor 0x462330 (a direct call, `push 1`), see the .cpp.
@@ -643,9 +596,14 @@ public:
     CarModelCache* modelCache;         // 0xfa0: borrowed (Game+0x139424) or new 0x3c
     CarTextureCache* textureCache;     // 0xfa4: borrowed (arg a) or new 0x20
     int ownsCaches;                    // 0xfa8
+#if 0 // 2026-12-16 (iteration 246): the lists hold the loader's Sprites (ModelFile::ReadMaterial `new Sprite`; ModelFile takes CarList<Sprite*>*)
     CarList<MaterialSprite*> materials;   // 0xfac: state 0x03 (dtor 0x49ad30)
     CarList<MaterialSprite*> materials2;  // 0xfc0: state 0x04
     CarList<MaterialSprite*> materials3;  // 0xfd4: state 0x05 (copies made by the constructor's last loop)
+#endif
+    CarList<Sprite*> materials;           // 0xfac: state 0x03 (dtor 0x49ad30)
+    CarList<Sprite*> materials2;          // 0xfc0: state 0x04
+    CarList<Sprite*> materials3;          // 0xfd4: state 0x05 (copies made by the constructor's last loop)
     Vec3 unkfe8;                       // 0xfe8: state 0x06 (first car.ini field, LoadCarIni writes 0xfe8..0x1430)
     RawVec3 interiorLoc;               // 0xff4: car.ini interior camera location (CarIniView, unk_45e480.cpp)
     RawVec3 bumperLoc;                 // 0x1000
@@ -903,8 +861,12 @@ public:
 #endif
     float mix[4];                      // 0x1bcac: cleared by Reset
     EmptyInts8 unk1bcbc;            // 0x1bcbc: state 0x32 (overlaps the mix floats written by Reset)
+#if 0 // 2026-12-16 (iteration 246): the elements are the material list's Sprites
     std::vector<MaterialSprite*> vec1bcc4; // 0x1bcc4: state 0x33 (vector of part pointers)
     std::vector<MaterialSprite*> vec1bcd4; // 0x1bcd4: state 0x34 (vector of objects, SetVectorValue)
+#endif
+    std::vector<Sprite*> vec1bcc4;     // 0x1bcc4: state 0x33 (vector of part pointers)
+    std::vector<Sprite*> vec1bcd4;     // 0x1bcd4: state 0x34 (vector of objects, SetVectorValue)
     PolyObject* obj1bce4;              // 0x1bce4
     int kind;                          // 0x1bce8: arg d
     int arg1bcec;                      // 0x1bcec: arg e

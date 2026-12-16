@@ -438,6 +438,7 @@ class LoadingScreen {
 public:
     LoadingScreen(RenderDevice* device, const char* image, int unk1, int unk2); // 0x4a8ae0
     ~LoadingScreen();                                    // 0x4a8bb0
+    void SetBlend(int source, int dest);                 // 0x4a9280 (2026-12-16 (iteration 246): was OverlayImage::SetGrid of unk_481390.h)
     void Draw(RenderDevice* device, int unk);            // 0x4a92c0
 
 private:

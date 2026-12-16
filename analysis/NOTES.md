@@ -6319,3 +6319,75 @@ Note for the counter: attempts per note are better counted by "compiles" than da
   instructions in Slot3. Next: StageScreen::Start returns int (tail call to Layout) so FUN_00433bc0 case 3 calls the real Start and
   GameScreen59E4 retires; OverlayImage needs unk_4303e0.cpp renames. Both agents reported an attempted read-only git command (one denied).
   The two `(TextureCacheState*)((char*)stage + 0xd4)` lines in unk_491fb0.cpp predate this round (were LoadTask*); Stage::texCache (0x0d4) is that member — lead: `&stage->texCache`.
+
+## Iteration 246 (StageScreen::Start, CarList loader, texCache) (2026-12-16)
+
+- **StageScreen::Start 0x421e30 returns int (landed).** Its tail is `call 0x421fa0; pop esi; pop ebp; ret 0xc`: `return Layout();`. The
+  prototype is `int Start(MenuGame* game, int index, NetRace* race)` (was `void Start(DWORD game, int a, int b)`, kept in `#if 0`); the members
+  it stores are `int player` (0x238, was unk238: Layout prints "%s %i: %s" with it) and `NetRace* net` (0x248, was `int unk248`: Layout's
+  `((NetRace*)unk248)->ServiceNetwork()` cast is gone). src/unk_420490.cpp: all 22 functions exact, bytes unchanged.
+- **GameScreen59E4 retired (landed): Game::screen59e4 is StageScreen.** include/unk_4303e0.h includes unk_420490.h; the view is in `#if 0`
+  (dated). Run -> Start, numCars -> count (0x23c), SelectedClass / SelectedValue -> two inline StageScreen accessors `SelectedCar()`
+  (`list[carSel[0]].car`) and `SelectedPair()` (`pairIndex`). Game::StartRace 0x433220 needs the accessors: with direct member access it
+  goes 2456 -> 2444 B (DIFF; `this` takes edi instead of esi). Game::FUN_00433bc0 0x433bc0 case 3 uses direct member access
+  (`screen59e4.list[screen59e4.carSel[0]].car`, `screen59e4.pairIndex`): **1840 -> 1848 B (the original size), 1355 -> 1091 differing,
+  insdiff --norm changed lines 208 -> 159 (raw 406 -> 329)**; with the accessors there it stays 1840 / 1355. This is the iteration-245
+  probe's size honestly (no `&screen59e4` pointer temp), but not its skeleton: the entry `jmp` over the back-edge `xor ebx,ebx` is still
+  missing, the pooled zero is ebp (orig ebx) and limit stays in a register where the original stores it. Lead: the register map of the
+  state loop now (zero/limit/rally), not the case-3 calls. No reactor moved (the 22 includers of unk_4303e0.h and the six reactors
+  identical, although unk_420490.h adds ~100 declarations to them).
+- **OverlayImage = LoadingScreen (landed).** include/unk_481390.h's OverlayImage is in `#if 0` (dated); RaceMode::m_image,
+  Game::background (unk_4303e0.h) and the repair screen's overlay (unk_445e80.h) are LoadingScreen*; `new LoadingScreen(...)` and
+  `SetBlend` (0x4a9280, was SetGrid) in src/unk_4303e0.cpp (3 sites), unk_445e80.cpp, unk_452530.cpp, unk_4856e0.cpp; rallytrophy.h's opaque
+  LoadingScreen declares `void SetBlend(int source, int dest); // 0x4a9280`. Reactors: LoadConfig 0x411600 (9 B) and SnowFall 0x474c50 (4 B)
+  flipped (net -11 declarations in their TUs). Settled, tagged and dated: SnowFall: FillSnowVerts' loop is `int j = n; while (j--)` again (the
+  iteration 177-245 tie); LoadConfig: k-probes (typedefs at the top of unk_411600.h) exact at +3, off at +1, +2, +4; three more real Stage
+  members typed in StageConfigLoader: lakeTex 0x904 (pad904 -> pad908) and npfRecs / npfCount 0x24c8 / 0x24cc (pad24b8[0x18] -> [0x10]).
+- **CarList loader (landed): the seven `(List<Sprite*>*)&materials` casts are gone.** CarList moved verbatim (with its comment) to the new
+  include/car_list.h (unk_45e480.h includes it where it stood; unk_4af950.h includes it). ModelFile's constructor parameter and member
+  `materials` are `CarList<Sprite*>*` (the loader's ReadMaterial makes `new Sprite`; its four inline add-tail / scan node types in
+  src/unk_4af230.cpp are CarList<Sprite*>::Node); Car::materials / materials2 / materials3 are `CarList<Sprite*>`, vec1bcc4 / vec1bcd4
+  `std::vector<Sprite*>`, and src/unk_45e480.cpp's MaterialIter, PtrVec, ConstructPtr, PtrVectorOps, the ctor's material locals, the copy
+  loop and the Node accessors (0x464990 / 0x4649a0, SYMBOLs now `?Next@Node@?$CarList@PAVSprite@@@@...` / `?Data@...PAVSprite@@XZ`) take Sprite.
+  The stage passes `(CarList<Sprite*>*)&list98` (its StList stand-in cast, was `(List<Sprite*>*)`). MaterialSprite stays only for ~Car's
+  three `static_cast<MaterialSprite*>(node->data)->ScalarDelete(1)` (the original calls the compiler's ??_GSprite 0x462330 out of line;
+  our VC6 inlines `delete node->data`), tagged fakematch. Every function of unk_4af230 / unk_45e480 / unk_452b20 / unk_416f30 byte-identical.
+  Reactor: winmain's FUN_004a2440 flipped (1973 B) — not by a plain count: undoing any one of (header guard, list member types, vector
+  types) alone does not restore it; typedef k-probes right after the car_list.h include: exact at +1, +2, +3. Settled by moving the Car TU's
+  node typedef into the header (`typedef CarList<Sprite*>::Node CarMaterialNode;`, tagged fakematch; named CarMaterialNode because
+  src/unk_469630.cpp has its own MaterialNode view of the node — the first full run failed to compile that TU with the name MaterialNode).
+  LoadSlot, SunFactor, LoadConfig, SnowFall, CheckTriangles exact. Lead: unk_469630.cpp's MaterialNode / MaterialData view is
+  CarList<Sprite*>::Node / Sprite (Car+0xfac); retiring it lets the typedef return to the .cpp only if the count is re-settled.
+- **texCache (not done).** unk_491fb0.cpp's `stage` is the compact Stage of unk_481390.h (no STAGE_FULL_LAYOUT), which cannot hold a
+  TextureCacheState at 0xd4: texture_cache.h needs rallytrophy.h's List, included after unk_481390.h; adding the member to the compact Stage
+  would also touch 108 TUs. Including stage.h in unk_491fb0.cpp means renaming its 0x1a4..0x1cc / 0x24d8 reads into StageScene / vec24d8
+  members of other types (the context copies are int moves). Both `(TextureCacheState*)((char*)stage + 0xd4)` lines stay. Lead: give the
+  compact Stage the texture cache once its users include texture_cache.h first, or move unk_491fb0.cpp to the full Stage.
+- Result (full run + the failed TU and the 41 other unk_45e480.h includers recompiled after the typedef rename): MATCH 2024 / NONMATCHING 61 /
+  DIFF 0 / COMPILE FAILED 0; every per-function line identical to the baseline run except FUN_00433bc0 (1840 / 1355 -> 1848 / 1091) and the two
+  renamed CarList Node accessor SYMBOLs; reloccheck 105 findings, 0 definite (finding file unchanged); relocset 6; ehcheck 500 identical / 2
+  definite (unchanged); phantoms 538 -> 531 definite (GameScreen59E4 ctor / dtor / Run and OverlayImage ctor / dtor / SetGrid / Draw gone; the
+  two CarList AddTail / RemoveNode rows moved from unk_45e480.h to car_list.h, no new row). Every `//` line of the main repo's versions of the
+  changed files is present (moved CarList lines in car_list.h). Changed: include/car_list.h (new), unk_420490.h, unk_4303e0.h, unk_481390.h,
+  rallytrophy.h, unk_445e80.h, unk_411600.h, unk_45e480.h, unk_4af950.h; src/unk_420490.cpp, unk_4303e0.cpp, unk_474c50.cpp, unk_452530.cpp,
+  unk_4856e0.cpp, unk_445e80.cpp, unk_4af230.cpp, unk_416f30.cpp, unk_45e480.cpp, unk_452b20.cpp. ~130 single-file compiles, 2 full runs.
+
+## Iteration 246 (ApplyDetailSettings, ProjectMeshes) (2026-12-16)
+
+- **MenuScreen2A8::ApplyDetailSettings 0x42a210: unchanged (161 / 38).** Caps type audit: GetCaps() is `DWORD*` and the two other readers
+  (OpenWindowAndCreateSubsystems `[1] & 8`, AutoDetectDetail `caps & 2`, `caps & 4`) use plain DWORD tests, so there is no evidence
+  of a struct or BYTE member; a byte member would load `mov cl,[eax]`, not dword load + `and ecx,0xff`. No new spelling beyond the
+  recorded ~40 (iteration 244 union form remains the closest: original register and schedule, mask folded, 159 B).
+- **ParallelShadow::ProjectMeshes 0x471ab0: unchanged (1792 / 1059 / insdiff 222).** Head listing re-read: ebp is a shared zero
+  (`xor ebp,ebp`, pushed for both At() calls, `cmp ecx,ebp` for begin, count store, `cmp [count],ebp`, i slot store), obj edi, list
+  esi. A zero variable only stays a register when it IS the loop's i (zero out-ranks obj: i esi / obj ebx); a separate `z = 0` is
+  constant-propagated. Comparing begin against the zero variable (`begin() == (MeshChunk**)i ? i : size`) reproduces the original's
+  je/jmp arm order but folds the zero (1788 / 1085 / 222). ~9 single-file compiles; nothing kept.
+- Merge review (iteration 246, first round after the weekly-pacing pause): both accepted. StageScreen::Start returns int (tail
+  call to Layout), GameScreen59E4 retired, FUN_00433bc0 at the original size 1848 with 1355 -> 1091 differing; CarList moved to
+  car_list.h and the loader typed CarList<Sprite*> (the seven interim casts gone); OverlayImage = LoadingScreen retired; phantoms
+  538 -> 531. Steering kept, tagged: SnowFall loop spelling; LoadConfig +3 real Stage members; the CarMaterialNode typedef placement
+  (winmain FUN_004a2440); StageScreen's SelectedCar/SelectedPair inline accessors (tagged at merge: StartRace exact needs them).
+  texCache not done (unk_491fb0.cpp sees the compact Stage). The w1 agent's final full run was stitched (one TU recompiled after a
+  typedef rename); the merge's full run below is the authority. ApplyDetailSettings: caps is a plain DWORD everywhere — the kept
+  `and 0xff` is not a header type; ProjectMeshes: the shared-zero register only appears when the zero is the loop's own i.

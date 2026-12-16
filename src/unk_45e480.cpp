@@ -200,29 +200,30 @@ struct EffectView {
     void SetParent(void* parent);      // 0x4b2b30: attach an effect to the car body
 };
 #endif
-void ConstructPtr(MaterialSprite** p, MaterialSprite* const& v); // 0x403140 (std::_Construct, cdecl)
+// 2026-12-16 (iteration 246): ConstructPtr, PtrVec and PtrVectorOps take Sprite (were MaterialSprite: the list and vector elements are the loader's Sprites).
+void ConstructPtr(Sprite** p, Sprite* const& v); // 0x403140 (std::_Construct, cdecl)
 // std::vector<MaterialSprite*> as the constructor uses it: insert(end(), 1, x) is expanded inline from the VC6 STL
 // source, with _Construct, _Ucopy and _Ufill left as calls (0x403140, 0x424320, 0x424350).
 struct PtrVec {
     BYTE alloc;
-    MaterialSprite** first;            // 0x04
-    MaterialSprite** last;             // 0x08
-    MaterialSprite** end;              // 0x0c
+    Sprite** first;            // 0x04
+    Sprite** last;             // 0x08
+    Sprite** end;              // 0x0c
     unsigned int Size() const { return first == 0 ? 0 : last - first; }
-    MaterialSprite** Ucopy(MaterialSprite** f, MaterialSprite** l, MaterialSprite** d); // 0x424320
+    Sprite** Ucopy(Sprite** f, Sprite** l, Sprite** d); // 0x424320
     // _Ucopy expanded inline (the reallocating insert), with _Construct left as a call.
-    MaterialSprite** UcopyInline(MaterialSprite* const* f, MaterialSprite* const* l, MaterialSprite** d)
+    Sprite** UcopyInline(Sprite* const* f, Sprite* const* l, Sprite** d)
     {
         for (; f != l; ++d, ++f) {
             ConstructPtr(d, *f);
         }
         return d;
     }
-    void Ufill(MaterialSprite** d, unsigned int n, MaterialSprite* const& x);            // 0x424350
+    void Ufill(Sprite** d, unsigned int n, Sprite* const& x);            // 0x424350
 };
 
 struct PtrVectorOps {
-    void Insert(MaterialSprite** pos, unsigned int n, MaterialSprite* const* value); // 0x4bc680 (vector::insert(pos, n, x))
+    void Insert(Sprite** pos, unsigned int n, Sprite* const* value); // 0x4bc680 (vector::insert(pos, n, x))
 };
 // 2026-12-15 (iteration 237): MeshView::Link is MeshModel::SetDeformSource 0x4b91c0 (include/unk_4b8b10.h); old text:
 #if 0
@@ -365,11 +366,12 @@ struct ObjectName : WheelNameString {
     }
 };
 // A position in the material list; the loop reads the material and steps through inline members.
+// 2026-12-16 (iteration 246): the list is CarList<Sprite*> (was CarList<MaterialSprite*>; Data returned MaterialSprite*).
 struct MaterialIter {
-    MaterialIter(CarList<MaterialSprite*>::Node* first) : node(first) {}
-    MaterialSprite* Data() const { return node->data; }
+    MaterialIter(CarList<Sprite*>::Node* first) : node(first) {}
+    Sprite* Data() const { return node->data; }
     void Advance() { node = node->Next(); }
-    CarList<MaterialSprite*>::Node* node;
+    CarList<Sprite*>::Node* node;
 };
 // 2026-12-15 (iteration 225): TexView retired: MatView::texture is the real Texture* (alphaBoost +0x60, EnableAlpha 0x4a82b0); old text:
 #if 0
@@ -596,8 +598,12 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     ModelFile modelFile(modelPath.c_str(), dir.c_str(), textureCache, &materials, loadFlag);
     ModelFile collisionFile(collisionPath.c_str(), dir.c_str(), textureCache, &materials, 0);
 #endif
+#if 0 // 2026-12-16 (iteration 246): the interim casts are gone: ModelFile takes CarList<Sprite*>* (include/unk_4af950.h), Car::materials is CarList<Sprite*>
     ModelFile modelFile(modelPath.c_str(), dir.c_str(), textureCache, (List<Sprite*>*)&materials, loadFlag);
     ModelFile collisionFile(collisionPath.c_str(), dir.c_str(), textureCache, (List<Sprite*>*)&materials, 0);
+#endif
+    ModelFile modelFile(modelPath.c_str(), dir.c_str(), textureCache, &materials, loadFlag);
+    ModelFile collisionFile(collisionPath.c_str(), dir.c_str(), textureCache, &materials, 0);
 
     // ---- phase E: sort the parts of the model by name ----
     // 2026-12-15 (iteration 245): ModelFilePart is ModelObject (ModelFile::parts are the root nodes): the part locals are ModelObject*, bits is
@@ -1053,7 +1059,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
         }
         if (m->name.len) {
             if (strstr(m->Name(), "#E")) {
-                MaterialSprite* tmp = (MaterialSprite*)m;
+                Sprite* tmp = (Sprite*)m; // 2026-12-16 (iteration 246): was MaterialSprite (twice)
                 ((PtrVectorOps*)&vec1bcd4)->Insert(vec1bcd4.end(), 1, &tmp);
             }
         }
@@ -1062,7 +1068,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             int fl = m->flags;
             m->f4c = lampB;
             m->flags = fl | c1c;
-            MaterialSprite* ms = it.Data();
+            Sprite* ms = it.Data(); // 2026-12-16 (iteration 246): was MaterialSprite* ms
             m->b87 = w;
             lightBrake[0].target = &ms->texture;
             lightBrake[0].off = ms->texture;
@@ -1076,7 +1082,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             int fl = m->flags;
             m->f4c = lampB;
             m->flags = fl | c1c;
-            MaterialSprite* ms = it.Data();
+            Sprite* ms = it.Data(); // 2026-12-16 (iteration 246): was MaterialSprite* ms
             m->b87 = w;
             lightBrake[1].target = &ms->texture;
             lightBrake[1].off = ms->texture;
@@ -1089,7 +1095,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             int fl = m->flags;
             m->f4c = lampB;
             m->flags = fl | c1c;
-            MaterialSprite* ms = it.Data();
+            Sprite* ms = it.Data(); // 2026-12-16 (iteration 246): was MaterialSprite* ms
             m->b87 = w;
             lightFrontLeft[0].target = &ms->texture;
             lightFrontLeft[0].off = ms->texture;
@@ -1102,7 +1108,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             int fl = m->flags;
             m->f4c = lampB;
             m->flags = fl | c1c;
-            MaterialSprite* ms = it.Data();
+            Sprite* ms = it.Data(); // 2026-12-16 (iteration 246): was MaterialSprite* ms
             m->b87 = w;
             lightFrontRight[0].target = &ms->texture;
             lightFrontRight[0].off = ms->texture;
@@ -1115,7 +1121,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             m->b87 = w;
             m->f18 = l5c;
             m->f38 = l64;
-            MaterialSprite* ms = it.Data();
+            Sprite* ms = it.Data(); // 2026-12-16 (iteration 246): was MaterialSprite* ms
             m->f1c = l60;
             m->flags = (m->flags & l58) | l68 | c1c;
             lamp0.target = &ms->texture;
@@ -1129,7 +1135,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             m->f1c = l60;
             m->f4c = lampOpacity;
             m->f18 = l5c;
-            MaterialSprite* ms = it.Data();
+            Sprite* ms = it.Data(); // 2026-12-16 (iteration 246): was MaterialSprite* ms
             lamp1.target = &ms->texture;
             m->flags = (m->flags & l58) | l68 | c1c;
             lamp1.off = ms->texture;
@@ -1143,7 +1149,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             m->f1c = l60;
             m->f18 = l5c;
             m->flags = (m->flags & l58) | l68 | c1c;
-            MaterialSprite* ms = it.Data();
+            Sprite* ms = it.Data(); // 2026-12-16 (iteration 246): was MaterialSprite* ms
             lamp2.target = &ms->texture;
             lamp2.off = ms->texture;
             if (v14 && m->texture) {
@@ -1154,7 +1160,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             m->b87 = w;
             m->f18 = l5c;
             m->f38 = l64;
-            MaterialSprite* ms = it.Data();
+            Sprite* ms = it.Data(); // 2026-12-16 (iteration 246): was MaterialSprite* ms
             m->f1c = l60;
             m->flags = (m->flags & l58) | l68 | c1c;
             lamp3.target = &ms->texture;
@@ -1212,16 +1218,17 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             m->f38 = lampTex;
             {
                 PtrVec* v = (PtrVec*)&vec1bcc4;
-                MaterialSprite* x = it.Data();
-                MaterialSprite** P = v->last;
+                // 2026-12-16 (iteration 246): x, P, S, Q, F, B, E were MaterialSprite (the vector holds the list's Sprites).
+                Sprite* x = it.Data();
+                Sprite** P = v->last;
                 if ((unsigned int)(v->end - v->last) < 1) {
                     unsigned int N = v->Size() + (1 < v->Size() ? v->Size() : 1);
                     int An = (int)N;
                     if (An < 0) {
                         An = 0;
                     }
-                    MaterialSprite** S = (MaterialSprite**)operator new(An * sizeof(MaterialSprite*));
-                    MaterialSprite** Q = v->UcopyInline(v->first, P, S);
+                    Sprite** S = (Sprite**)operator new(An * sizeof(Sprite*));
+                    Sprite** Q = v->UcopyInline(v->first, P, S);
                     ConstructPtr(Q, x);
                     v->UcopyInline(P, v->last, Q + 1);
                     operator delete(v->first);
@@ -1231,19 +1238,19 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
                 } else if ((unsigned int)(v->last - P) < 1) {
                     v->Ucopy(P, v->last, P + 1);
                     v->Ufill(v->last, 1 - (v->last - P), x);
-                    MaterialSprite** F;
+                    Sprite** F;
                     for (F = P; F != v->last; ++F) {
                         *F = x;
                     }
                     v->last += 1;
                 } else {
                     v->Ucopy(v->last - 1, v->last, v->last);
-                    MaterialSprite** B = v->last;
-                    MaterialSprite** E = v->last - 1;
+                    Sprite** B = v->last;
+                    Sprite** E = v->last - 1;
                     while (E != P) {
                         *--B = *--E;
                     }
-                    MaterialSprite** F;
+                    Sprite** F;
                     for (F = P; F != P + 1; ++F) {
                         *F = x;
                     }
@@ -1329,8 +1336,9 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     DEBUG_LOG("repair car");
     FUN_0048e660();
     RepairAll();
-    for (CarList<MaterialSprite*>::Node* node = ((CarList<MaterialSprite*>::Node*)&materials)->Next(); node; node = node->Next()) {
-        MaterialSprite* orig = node->Data();
+    // 2026-12-16 (iteration 246): was `for (CarList<MaterialSprite*>::Node* node = ((CarList<MaterialSprite*>::Node*)&materials)->Next(); ...` with `MaterialSprite* orig`.
+    for (CarList<Sprite*>::Node* node = ((CarList<Sprite*>::Node*)&materials)->Next(); node; node = node->Next()) {
+        Sprite* orig = node->Data();
         MaterialSprite* copy = new MaterialSprite;
         copy->Assign(orig);
         materials3.AddTail(copy);
@@ -1405,22 +1413,24 @@ Car::~Car()
     delete body;
     delete reflection;
     delete obj1bce4;
-    CarList<MaterialSprite*>::Node* node;
+    // fakematch: 2026-12-16 (iteration 246): the lists hold Sprites (CarList<Sprite*>); the original calls the compiler's scalar deleting destructor 0x462330
+    // out of line where our VC6 inlines `delete node->data`, so the three deletes go through the MaterialSprite view (static_cast; was a CarList<MaterialSprite*> node).
+    CarList<Sprite*>::Node* node;
     for (node = materials.m_head; node; node = materials.m_head) {
         if (node->data) {
-            node->data->ScalarDelete(1);
+            static_cast<MaterialSprite*>(node->data)->ScalarDelete(1);
         }
         materials.RemoveNode(node);
     }
     for (node = materials2.m_head; node; node = materials2.m_head) {
         if (node->data) {
-            node->data->ScalarDelete(1);
+            static_cast<MaterialSprite*>(node->data)->ScalarDelete(1);
         }
         materials2.RemoveNode(node);
     }
     for (node = materials3.m_head; node; node = materials3.m_head) {
         if (node->data) {
-            node->data->ScalarDelete(1);
+            static_cast<MaterialSprite*>(node->data)->ScalarDelete(1);
         }
         materials3.RemoveNode(node);
     }
@@ -2685,7 +2695,8 @@ void Car::SetObjectField(int value)
 }
 
 
-typedef CarList<MaterialSprite*>::Node MaterialNode;
+// 2026-12-16 (iteration 246): was `typedef CarList<MaterialSprite*>::Node MaterialNode;` (the material lists are CarList<Sprite*>)
+// 2026-12-16 (iteration 246): the typedef moved to include/unk_45e480.h as CarMaterialNode (see the fakematch line there); was `typedef CarList<Sprite*>::Node MaterialNode;` here.
 
 // FUNCTION: RALLYTROPHY 0x464980
 // SYMBOL: ?CStrOut@CarString@@QBEPBDXZ
@@ -2696,15 +2707,17 @@ const char* CarString::CStrOut() const
 }
 
 // FUNCTION: RALLYTROPHY 0x464990
-// SYMBOL: ?Next@Node@?$CarList@PAVMaterialSprite@@@@QAEPAU12@XZ
-MaterialNode* MaterialNode::Next()
+// 2026-12-16 (iteration 246): the list is CarList<Sprite*>; old line: // SYMBOL: ?Next@Node@?$CarList@PAVMaterialSprite@@@@QAEPAU12@XZ
+// SYMBOL: ?Next@Node@?$CarList@PAVSprite@@@@QAEPAU12@XZ
+CarMaterialNode* CarMaterialNode::Next()
 {
     return next;
 }
 
 // FUNCTION: RALLYTROPHY 0x4649a0
-// SYMBOL: ?Data@Node@?$CarList@PAVMaterialSprite@@@@QAEPAVMaterialSprite@@XZ
-MaterialSprite* MaterialNode::Data()
+// 2026-12-16 (iteration 246): the list is CarList<Sprite*>, Data returns Sprite* (was MaterialSprite*); old line: // SYMBOL: ?Data@Node@?$CarList@PAVMaterialSprite@@@@QAEPAVMaterialSprite@@XZ
+// SYMBOL: ?Data@Node@?$CarList@PAVSprite@@@@QAEPAVSprite@@XZ
+Sprite* CarMaterialNode::Data()
 {
     return data;
 }

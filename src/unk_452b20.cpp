@@ -1560,7 +1560,8 @@ void Car::LoadDriver(const char* dir)
 #if 0
     ModelFile driver(path.c_str(), dir, c->cache, c->materials, 0);
 #endif
-    ModelFile driver(path.c_str(), dir, c->cache, (List<Sprite*>*)&materials, 0);
+    // 2026-12-16 (iteration 246): the interim cast is gone (ModelFile takes CarList<Sprite*>*, Car::materials is CarList<Sprite*>); was `(List<Sprite*>*)&materials`.
+    ModelFile driver(path.c_str(), dir, c->cache, &materials, 0);
     for (i = 0; i < (int)driver.parts.size(); i++) {
         // 2026-12-15 (iteration 245): ModelFilePart is ModelObject (name is SceneNode::name); old lines:
 #if 0
@@ -1593,7 +1594,8 @@ void Car::LoadDriver(const char* dir)
 #if 0
     ModelFile coDriver(path.c_str(), dir, c->cache, c->materials, 0);
 #endif
-    ModelFile coDriver(path.c_str(), dir, c->cache, (List<Sprite*>*)&materials, 0);
+    // 2026-12-16 (iteration 246): the interim cast is gone (ModelFile takes CarList<Sprite*>*, Car::materials is CarList<Sprite*>); was `(List<Sprite*>*)&materials`.
+    ModelFile coDriver(path.c_str(), dir, c->cache, &materials, 0);
     for (i = 0; i < (int)coDriver.parts.size(); i++) {
         // 2026-12-15 (iteration 245): ModelFilePart is ModelObject (name is SceneNode::name); old lines:
 #if 0
@@ -1624,11 +1626,12 @@ void Car::LoadDriver(const char* dir)
 // 2026-12-15 (iteration 244): interim view cast: ModelFile is the one class of include/unk_4af950.h, whose constructor takes the List<Sprite*>
 // the loader fills; Car::materials (CarList<MaterialSprite*>, 0xfac) is that list (same layout, AddTail 0x4aecf0) until CarList is List.
 // Old macro line: `        ModelFile file(path.c_str(), dir, c->cache, c->materials, 0);`
+// 2026-12-16 (iteration 246): the macro's ModelFile line passes `&materials` (was `(List<Sprite*>*)&materials`: ModelFile takes CarList<Sprite*>*, Car::materials is CarList<Sprite*>).
 #define LOADDRIVER_OPTIONAL(FILE, SLOT)                                                              \
     ASSIGN(path, dir);                                                                               \
     APPEND(path, FILE);                                                                              \
     if (FileExists(path.c_str())) {                                                                \
-        ModelFile file(path.c_str(), dir, c->cache, (List<Sprite*>*)&materials, 0);                      \
+        ModelFile file(path.c_str(), dir, c->cache, &materials, 0);                                      \
         MeshSet* set = new MeshSet;                                                                  \
         c->SLOT = set;                                                                               \
         set->Load(&file);                                                                            \
@@ -1755,7 +1758,8 @@ void Car::LoadWipers(const std::string& dir)
 #if 0
     ModelFile file(path.c_str(), dir.c_str(), textureCache, &materials, 0);
 #endif
-    ModelFile file(path.c_str(), dir.c_str(), textureCache, (List<Sprite*>*)&materials, 0);
+    // 2026-12-16 (iteration 246): the interim cast is gone (ModelFile takes CarList<Sprite*>*, Car::materials is CarList<Sprite*>); was `(List<Sprite*>*)&materials`.
+    ModelFile file(path.c_str(), dir.c_str(), textureCache, &materials, 0);
     MeshSet* wipers = new MeshSet;     // 2026-12-15 (iteration 239): was `J_WiperSet* wipers = new J_WiperSet; set1ff8 = (OwnedSet*)wipers;`
     set1ff8 = wipers;
     wipers->Load(&file);
@@ -1854,7 +1858,8 @@ void Car::LoadRainDrops(const std::string& dir)
 #if 0
         ModelFile file(path.c_str(), dir.c_str(), textureCache, &materials, 0);
 #endif
-        ModelFile file(path.c_str(), dir.c_str(), textureCache, (List<Sprite*>*)&materials, 0);
+        // 2026-12-16 (iteration 246): the interim cast is gone (ModelFile takes CarList<Sprite*>*, Car::materials is CarList<Sprite*>); was `(List<Sprite*>*)&materials`.
+        ModelFile file(path.c_str(), dir.c_str(), textureCache, &materials, 0);
         WindowRain* rain = new WindowRain(0x80);
         obj2004 = (ModelObject*)rain;
         if (v->rainCount) {

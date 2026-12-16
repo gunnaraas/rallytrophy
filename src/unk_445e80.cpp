@@ -366,7 +366,7 @@ void ServiceMenu::Release()
 // FUNCTION: RALLYTROPHY 0x446b00
 void ServiceMenu::LoadTextures(MenuGame* game)
 {
-    overlay = new OverlayImage(DAT_0056b0ac, "data/menu/ImageRepair.tga", 1, 1);
+    overlay = new LoadingScreen(DAT_0056b0ac, "data/menu/ImageRepair.tga", 1, 1); // 2026-12-16 (iteration 246): was OverlayImage
     damageIcons.texture = new Texture("data/menu/damageicons.tga", 0x841, 1);
     damageIcons.texture->Upload(DAT_0056b0ac);
     damageBar.texture = new Texture("data/menu/damagebar.tga", 0x841, 1);

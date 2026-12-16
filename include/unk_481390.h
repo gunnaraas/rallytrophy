@@ -1140,7 +1140,8 @@ public:
     int unk54;                         // 0x54
     Sprite* m_bars;                    // 0x58: onscreenbars.tga
     Sprite* m_barsLeft;                // 0x5c: onscreenbarleft.tga
-    class OverlayImage* m_image;       // 0x60: ImageInGame.tga
+    // 2026-12-16 (iteration 246): was `class OverlayImage* m_image;` (OverlayImage is LoadingScreen)
+    class LoadingScreen* m_image;      // 0x60: ImageInGame.tga
     char m_playerName[0x1e];           // 0x64: results block (FUN_004866b0)
     char m_recordName[0x1e];           // 0x82: name on the record
     const char* m_carText;             // 0xa0: GetString(0x138 + player class)
@@ -1244,6 +1245,9 @@ public:
     void SetPosition(Vec2* position);  // 0x4b6d00
 };
 
+// 2026-12-16 (iteration 246): OverlayImage is LoadingScreen (rallytrophy.h / include/loading_screen.h: same ctor 0x4a8ae0, dtor 0x4a8bb0, SetBlend 0x4a9280 = SetGrid,
+// Draw 0x4a92c0, 0x48 bytes); its users (Game, the repair screen, the country video, the race mode) call LoadingScreen. Old text:
+#if 0
 // The 0x48-byte in-game overlay image of the race-mode base.
 class OverlayImage {
 public:
@@ -1253,6 +1257,7 @@ public:
     void Draw(class RenderDevice* device, int unused); // 0x4a92c0
     BYTE unk0[0x48];
 };
+#endif
 
 // 2026-12-15 (iteration 240): GetTyreDynamicsId 0x48e800 is RaceMode::GetTyreDynamicsId (above). Old text:
 #if 0
