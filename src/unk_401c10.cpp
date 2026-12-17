@@ -71,6 +71,8 @@ struct MsgError : std::exception {                   // std::logic_error layout:
     } str;
 };
 
+// 2026-12-17 (iteration 254): MeshPoint is Vec3 (include/mesh_set.h); Load copies with Vec3::operator=, CopyPoint retired. Old text:
+#if 0
 // A MeshPoint gets a vertex position or normal component by component (the shape of Vec3::operator=).
 static __forceinline void CopyPoint(MeshPoint& p, const Vec3& v)
 {
@@ -78,6 +80,7 @@ static __forceinline void CopyPoint(MeshPoint& p, const Vec3& v)
     p.f[1] = v.y;
     p.f[2] = v.z;
 }
+#endif
 
 // FUNCTION: RALLYTROPHY 0x401c10
 MeshSet::MeshSet()
@@ -123,6 +126,7 @@ MeshSet::~MeshSet()
 // Merge review 2026-12-14 (iteration 145): NOT merged (54 -> 33 bytes): the biased `float* v = (float*)vp + 5` with v[-4]..v[0] reads and the redundant `if (m > 0)` guard around the loop are code-shape steering, allowed only if the function goes exact. Saved as scratchpad leads/meshsetloader_biased_33bytes.cpp; with the one-use `char* d = ptr + len` in MsgStr::operator+= it reaches 12 bytes (leads/meshsetloader_12bytes_steer.cpp).
 // 2026-12-14 (iteration 155, rung 3b, ~50 compiles, no change kept: 1213 bytes, 54 differing, 36 insdiff --norm lines): vertex-loop reads: all 64 vp->v[k]/v[k] spellings and 72 statement orders of the a/b groups (with b declared between the groups) leave the base at v+2 floats (best 50 bytes); the induction base only moves with a declared biased init (`float* v = (float*)vp + B` inside an `if (m > 0)` guard, v[k-B] reads: B=3 51, B=4 45, B=5 35, with lead 12 bytes via `char* d = ptr + len`), so no natural spelling found; a walking `*v++` pointer (v+1, +=5/+=6) is worse (681); a MeshVec pos/nrm view is worse (506). With the lead (12 bytes / 8 lines) three hunks are left and none moved: parts[0] deref scratch (edx vs ecx; &parts[0], begin(), front-like and `void* src` temp forms: identical or 1206 bytes), idx/s slots [esp+0x20/0x24] (both count 2, tie breaks to s; reference alias for s.subs 1246 bytes, begin()[i], separate j index, declaring s before idx, idx unsigned, direct d->a[idx].f[k] stores 425: all identical or worse), lea ecx one slot before shl esi (for-init, vp->v + 5, &vp->v[5], add order of d/vp/v: identical or worse). Best steered variant saved at scratchpad leads/meshsetloader_12bytes_steer.cpp.
 // 2026-12-17 (iteration 253, ~50 compiles): 816 -> 6 differing at 1213 / 1213 (raw insdiff 2 hunks, 6 lines). (1) The 816 came from iteration 188's `if (name == 0) name = NullStr::Get();` (with `""` it was still 54): the c_str() ternary `p->name.ptr ? p->name.ptr : NullStr::Get()` gives 54 with the _Nullstr target. (2) Retyped on the real classes (ModelObject / MeshNode / MeshChunk / SceneVertex; the MSPart / MSSubList / MSSub / MSVert views of include/unk_401cf0.h are no longer used here). (3) The vertex copy is a component copy from a Vec3 reference (`CopyPoint(d->a[idx], vp->position)`, the shape of Vec3::operator=): the inlined reference gives the original's two induction pointers (ebx = vp, ecx = &vp->normal.z) with no biased pointer (54 -> 27). Header lead: MeshPoint and MV are Vec3 (same empty ctor/dtor); with MeshElem::a/b as Vec3* the plain `d->a[idx] = vp->position` gives the same bytes (probe). (4) MsgStr's copies are `std::char_traits<char>::copy(ptr + len, s, m)`, the <xstring> form: its parameter is the `char* d` temp iteration 145 found as steering (27 -> 6). Left: the `new ModelObject(file->parts[0])` argument is loaded into ecx (original edx; front(), *begin(), begin()[0], a split declaration, `if ((frames = ...) != 0)`, a const ModelFile* parameter (header probe): identical), and the reload order at the subs-loop latch (ours idx before i; a separate inner index in any scope 9, idx/i declaration orders and scopes identical, chunk reads without the sb local 453). Not kept: tint as a Vec3 / CopyPoint copy (12-15: the original stores x, z, owner, y; the int* t stores stay), `frames > 0` (7).
+// 2026-12-17 (iteration 254, ~16 compiles): MeshPoint and MV are Vec3 (include/mesh_set.h, unk_401cf0.h): `new Vec3[frames]` and `d->a[idx] = vp->position; d->b[idx] = vp->normal;` (Vec3::operator=), CopyPoint and the casts retired: same 6 bytes. Tried for the 2 hunks, no change: a non-const ModelObject* copy-ctor parameter and a `const ModelObject&` overload with `*file->parts[0]` (header probes: ecx still), 1..8 / 12 / 16 typedefs before the function (not a symbol-count tie: 6 throughout), `for (int m = ...)` vertex loop, a while form of the subs loop (6), a separate `unsigned j` subs index (9: the idx / s slots swap and the latch reloads s, idx, j; base reloads idx, i, s; the original i, idx, s).
 void MeshSet::Load(ModelFile* file)
 {
     frames = file->parts.size();
@@ -131,7 +135,10 @@ void MeshSet::Load(ModelFile* file)
         int* pv = (int*)&first->position;
         int px = pv[0];
         int py = pv[1];
+#if 0 // 2026-12-17 (iteration 254): tint is a Vec3
         int* t = (int*)tint.f;
+#endif
+        int* t = (int*)&tint.x;
         t[0] = px;
         t[2] = pv[2];
         owner = first;
@@ -145,8 +152,12 @@ void MeshSet::Load(ModelFile* file)
         if (count > 0) {
             MeshElem* q = el;
             for (int n = count; n != 0; n--) {
+#if 0 // 2026-12-17 (iteration 254): MeshPoint and MV are Vec3
                 q->a = (MeshPoint*)new MV[frames];
                 q->b = (MeshPoint*)new MV[frames];
+#endif
+                q->a = new Vec3[frames];
+                q->b = new Vec3[frames];
                 q++;
             }
         }
@@ -180,8 +191,12 @@ void MeshSet::Load(ModelFile* file)
                     SceneVertex* vp = sb->vertices;
                     int m = sb->count;
                     for (; m > 0; m--) {
+#if 0 // 2026-12-17 (iteration 254): MeshPoint is Vec3
                         CopyPoint(d->a[idx], vp->position);
                         CopyPoint(d->b[idx], vp->normal);
+#endif
+                        d->a[idx] = vp->position;
+                        d->b[idx] = vp->normal;
                         d++;
                         vp++;
                     }
@@ -274,6 +289,7 @@ void MeshSet::Interp(float t)
     MeshElem* e = elems;
     for (int k = count; k > 0; k--, e++) {
         // positions (a) then normals (b), each a Catmull-Rom spline over four keyframes
+#if 0 // 2026-12-17 (iteration 254): MeshPoint is Vec3 (f[0..2] = x / y / z). Old text:
         const MeshPoint& p0 = e->a[prev];
         const MeshPoint& p2 = e->a[nxt];
         const MeshPoint& p3 = e->a[nxt2];
@@ -294,6 +310,23 @@ void MeshSet::Interp(float t)
         d[3] = sp.Spline(q0.f[0], q1.f[0], q2.f[0], q3.f[0]);
         d[4] = sp.Spline(q0.f[1], q1.f[1], q2.f[1], q3.f[1]);
         d[5] = sp.Spline(q0.f[2], q1.f[2], q2.f[2], q3.f[2]);
+#endif
+        const Vec3& p0 = e->a[prev];
+        const Vec3& p2 = e->a[nxt];
+        const Vec3& p3 = e->a[nxt2];
+        const Vec3& p1 = e->a[idx];
+        float* d = e->dst;
+        d[0] = sp.Spline(p0.x, p1.x, p2.x, p3.x);
+        d[1] = sp.Spline(p0.y, p1.y, p2.y, p3.y);
+        d[2] = sp.Spline(p0.z, p1.z, p2.z, p3.z);
+        const Vec3& q0 = e->b[prev];
+        Vec3* nb = e->b; // fakematch: a pointer local read twice is not copy-propagated, so the idx term addresses [idx*12 + b]
+        const Vec3& q1 = nb[nb ? idx : idx]; // fakematch: second (folded) read of nb, see above
+        const Vec3& q2 = e->b[nxt];
+        const Vec3& q3 = e->b[nxt2];
+        d[3] = sp.Spline(q0.x, q1.x, q2.x, q3.x);
+        d[4] = sp.Spline(q0.y, q1.y, q2.y, q3.y);
+        d[5] = sp.Spline(q0.z, q1.z, q2.z, q3.z);
         float* e2 = e->dst; float q = e2[5]*e2[5] + e2[4]*e2[4] + e2[3]*e2[3];
         int bits = *(int*)&q;
         int r = DAT_00573bc0[(bits >> 12) & 0xfff] + 0x3f800000 + (-(int)((bits * 2 + 0x81000001U) & 0xfe000000) >> 2);

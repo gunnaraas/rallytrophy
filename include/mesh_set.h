@@ -10,8 +10,13 @@
 struct MeshVec { float f[3]; ~MeshVec() {} };      // empty dtor 0x402c90
 struct MeshElem { float* dst; MeshVec* a; MeshVec* b; }; // dst: 6 floats (position, normal) written by the spline
 #endif
+// 2026-12-17 (iteration 254): MeshPoint is Vec3 (12 bytes x / y / z with the empty destructor 0x402c90; MeshSet::Load allocates the keys
+// with `new Vec3[frames]` and copies vertex positions / normals with Vec3::operator=). Old lines:
+#if 0
 struct MeshPoint { float f[3]; ~MeshPoint() {} };  // empty dtor 0x402c90
 struct MeshElem { float* dst; MeshPoint* a; MeshPoint* b; }; // dst: 6 floats (position, normal) written by the spline
+#endif
+struct MeshElem { float* dst; Vec3* a; Vec3* b; }; // dst: 6 floats (position, normal) written by the spline; a / b: per-frame keys
 class MeshSet {
 public:
     MeshSet();                         // 0x401c10
@@ -31,6 +36,9 @@ public:
 #if 0
     MeshVec tint;                      // 0x14
 #endif
+#if 0 // 2026-12-17 (iteration 254): MeshPoint is Vec3
     MeshPoint tint;                      // 0x14
+#endif
+    Vec3 tint;                         // 0x14
 };
 #endif

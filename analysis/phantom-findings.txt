@@ -42,7 +42,6 @@ include/texture.h:15 [definite] declared TextureName::Set, real CStr::Set @0x4bc
 include/texture.h:16 [definite] declared TextureName::Get, real CStr::Get @0x4bc930 (other class)
 include/texture_loader.h:9 [definite] declared TextureLoader::Load, real TextureCacheState::Load @0x4aef30 (other class)
 include/unk_401cf0.h:10 [definite] declared MSMeshes::At, real MeshList::At @0x4a6800 (other class)
-include/unk_401cf0.h:12 [definite] declared MSPart::MSPart, real ModelObject::ModelObject @0x4a6910 (other class)
 include/unk_403270.h:9 [definite] declared Res403::Res403, real Texture::Texture @0x4a8030 (other class)
 include/unk_403270.h:10 [definite] declared Res403::Load, real Texture::Upload @0x4a8350 (other class)
 include/unk_403270.h:27 [definite] declared SpriteA::SpriteA, real Sprite::Sprite @0x4a8580 (undefined ??0SpriteA@@QAE@XZ, called from LoadScreen::Init)
@@ -478,8 +477,8 @@ src/unk_45e480.cpp:222 [definite] declared PtrVec::Ufill, real Fun_00424350 @0x4
 src/unk_45e480.cpp:226 [definite] declared PtrVectorOps::Insert, real vector::insert @0x4bc680 (other class)
 src/unk_45e480.cpp:275 [definite] declared ReflectionObject::ReflectionObject, real ParallelShadow::ParallelShadow @0x4703c0 (other class)
 src/unk_45e480.cpp:276 [definite] declared ReflectionObject::Create, real ParallelShadow::Create @0x470610 (other class)
-src/unk_45e480.cpp:2062 [definite] declared SpriteName::AssignN, real basic_string::assign @0x404ba0 (other class)
-src/unk_45e480.cpp:2466 [definite] declared StageWiring::Func414360, real Holder6b0::Func414360 @0x414360 (other class)
+src/unk_45e480.cpp:2063 [definite] declared SpriteName::AssignN, real basic_string::assign @0x404ba0 (other class)
+src/unk_45e480.cpp:2467 [definite] declared StageWiring::Func414360, real Holder6b0::Func414360 @0x414360 (other class)
 src/unk_4741a0.cpp:21 [definite] declared SkStr::Tidy, real basic_string::_Tidy @0x402700 (other class)
 src/unk_4741a0.cpp:22 [definite] declared SkStr::Copy, real basic_string::_Copy @0x402ab0 (other class)
 src/unk_4856e0.cpp:1533 [definite] declared LapString::Split, real basic_string::_Split @0x402bd0 (other class)
@@ -520,7 +519,6 @@ include/effect_base.h:20 [suspect] declared EffectBase::Render, real SceneNode::
 include/effect_base.h:24 [suspect] declared EffectBase::Clear, real Effect::Clear @0x4790e0 (address in free text)
 include/hud_pair.h:15 [suspect] declared Pair::Pair, real Pair::Assign @0x424300 (same class, other name)
 include/hud_pair.h:16 [suspect] declared Pair::Pair, real Pair::Assign @0x424300 (same class, other name)
-include/mesh_set.h:13 [suspect] declared MeshPoint::~MeshPoint, real DebugLogStub @0x402c90 (address in free text)
 include/sound.h:279 [suspect] declared ObjectList::RemoveNode, real List::RemoveNode @0x414490 (address in free text)
 include/stage.h:232 [suspect] declared StNodeD::Delete, real Node::~Node @0x49ada0 (address in free text)
 include/unk_40c830.h:107 [suspect] declared StageScene::~StageScene, real StageSceneOut::~StageSceneOut @0x40eb80 (address in free text)
@@ -647,4 +645,4 @@ src/unk_491fb0.cpp:264 [folded] declared DebugOverlay::FUN_004031e0, real Noop40
 src/unk_4b8b10.cpp:243 [folded] declared ChunkVec::Destroy, real Noop403130 @0x403130 (other class; folded address: 3-byte stub)
 src/unk_4b9b20.cpp:17 [folded] declared ChunkVec::Destroy, real Noop403130 @0x403130 (other class; folded address: 3-byte stub)
 
-phantoms: 517 definite (text 485, objects 32), 59 suspect (text 35, objects 24); 25 undefined call targets unclassifiable; top files (definite): src/unk_441370.cpp 27, src/unk_452b20.cpp 22, src/unk_4303e0.cpp 17, src/unk_40c790.cpp 16, include/stage.h 14, 70 folded
+phantoms: 516 definite (text 484, objects 32), 58 suspect (text 34, objects 24); 25 undefined call targets unclassifiable; top files (definite): src/unk_441370.cpp 27, src/unk_452b20.cpp 22, src/unk_4303e0.cpp 17, src/unk_40c790.cpp 16, include/stage.h 14, 70 folded

@@ -1822,6 +1822,9 @@ void Stage::CellCoords(float* pos, int* x, int* z)
 // Open (4 hunks, all scheduling): skid fstp 968/96c/970 placed right after the flds (original interleaves them with the 974/978/984/97c
 // int stores; `mov esi,2` and env's `push ebx; lea ecx` come later there), sprite9dc `push 0xd4` before the unk70 stores, b->texture
 // store before the first fstp, tail -1 stores 76c/840 and the env.ptr test after the 714..720 stores.
+// 2026-12-17 (iteration 254, 4 compiles): NullStr fallbacks (lead from MeshSet::Load): the ring layer name as `layer.c_str()` (the ternary;
+// was a one-use lp with an if-form fallback): identical bytes, kept. The error-path pp as a ternary 183 -> 186, as `path.c_str()` in the
+// MissingText2 call 1939 (2902 B): the original stores _Nullstr first and overwrites it (the kept default-first form). Still 183.
 void Stage::InitEnvironment(const FlareString& dir)
 {
 #if 0 // 2026-12-15 (iteration 234): `this` is the Stage
@@ -1866,8 +1869,9 @@ void Stage::InitEnvironment(const FlareString& dir)
             ConfigVector2 size = { s2.values[0], s2.values[1] };
             const ConfigVector3& l3 = config.GetVector3(locKey);
             ConfigVector3 loc = { l3.values[0], l3.values[1], l3.values[2] };
-            const char* lp = layer.ptr; if (lp == 0) lp = NullStr::Get();
-            this->sky->AddLayer(lp, (TextureLoader*)&texCache, size.values[0], size.values[1], loc.values[0], loc.values[1], loc.values[2]);
+            // 2026-12-17 (iteration 254): was `const char* lp = layer.ptr; if (lp == 0) lp = NullStr::Get();` passed as lp; layer.c_str() (the
+            // ternary) gives identical bytes. The pp fallback above stays in its default-first form (ternary 186, path.c_str() 1939 differing).
+            this->sky->AddLayer(layer.c_str(), (TextureLoader*)&texCache, size.values[0], size.values[1], loc.values[0], loc.values[1], loc.values[2]);
         }
     }
     if (Live(scene).weather != 0) switch (Live(scene).weather) {

@@ -6736,3 +6736,78 @@ differing bytes, raw insdiff 975 -> 365 lines. Still NONMATCHING; CarBody::FUN_0
   whole-Vec3 stores, RespContact members typed Vec3) and a BEHAVIOUR FIX: the friction step subtracts v*dot(v,n) on &ct->v (the old
   code passed ct->n as `this`; the original's `lea ecx,[edi-0x4]` before 0x40b0c0 shows v). Slot3 3101 -> 3097 with its frame mapped.
   Leads: the same if-form NullStr fallback in Stage::InitEnvironment (pp/lp) and the Car ctor — try the ternary; MeshPoint/MV = Vec3.
+
+## Iteration 254 (MeshPoint = Vec3, MeshSet::Load, NullStr ternary) (2026-12-17)
+
+- **MeshPoint / MV retired: they are Vec3.** include/mesh_set.h: `MeshElem { float* dst; Vec3* a; Vec3* b; }`, `Vec3 tint` (old struct in
+  `#if 0`); include/unk_401cf0.h: MV in `#if 0`. src/unk_401c10.cpp: MeshSet::Load allocates `new Vec3[frames]` and copies with
+  `d->a[idx] = vp->position; d->b[idx] = vp->normal;` (Vec3::operator=); the file-local __forceinline CopyPoint and the
+  `(MeshPoint*)new MV[...]` casts are in `#if 0`. MeshSet::Interp reads `.x / .y / .z` (was `.f[0..2]`; exact, the fakematch `nb` alias
+  kept with Vec3). MeshSet::Load stays 1213 / 1213, 6 differing (same two hunks).
+- **MSPart retired** (include/unk_401cf0.h, `#if 0`): an unused view of ModelObject whose `MSPart(void*)` was a definite phantom of
+  ModelObject's copy ctor 0x4a6910 (phantoms definite 517 -> 516; the MeshPoint::~MeshPoint suspect row is gone too, 59 -> 58).
+- **Reactor.** MeshPoint's removal alone (mesh_set.h, all 67 TUs that include it) kept FUN_004a2440, LoadSlot and SunFactor exact;
+  LoadConfig 0x411600 (the only reactor TU with unk_401cf0.h) flipped (6 differing). k-probes in unk_401cf0.h: with MSPart kept exact
+  at +2, +5, +7, +9 (off at +1, +3, +4, +6, +8, +10..+16); with MSPart retired exact at +6 only (off at +1..+5, +7..+12). Settled with
+  real declarations: four more Stage members typed in StageConfigLoader (include/unk_411600.h: unka00 0xa00, checkpointCount 0xa04,
+  arra08 0xa08, sectionCount 0x130c; the pad split into three; +6), tagged `fakematch:` with the probe line, as iterations 236-247 did.
+  SnowFall / CheckTriangles unaffected.
+- MeshSet::Load's 2 hunks (~16 compiles, nothing kept): `new ModelObject(file->parts[0])` loads the element into ecx (original edx):
+  a non-const copy-ctor parameter and a `const ModelObject&` overload with `*file->parts[0]` (header probes) identical; 1..8 / 12 / 16
+  typedefs before the function leave 6 (not a symbol-count tie). Subs-loop latch: ours reloads idx, i, s; the original i, idx, s.
+  `for (int m = ...)`, a while form of the subs loop: 6; a separate `unsigned j` index: 9 (idx / s slots swap, reloads s, idx, j).
+- **NullStr fallbacks** (lead from iteration 253): the original's form differs per site, judge each by bytes.
+  - Stage::InitEnvironment 0x4137c0: the ring-layer name as `layer.c_str()` (the ternary; was a one-use `lp` with an if-form fallback):
+    identical bytes, kept (183). The error-path `pp` stays default-first (`pp = NullStr::Get(); if (path.ptr) pp = path.ptr;`): ternary
+    186, `path.c_str()` in the MissingText2 call 1939 / 2902 B.
+  - Car::Car 0x45e480 (NONMATCHING 13661 / 13705, 8622 — not exact): ternary 8622 but the _Nullstr store moves after the test
+    (raw insdiff +6 lines); the original stores _Nullstr to [ebp+0x10] before the je, i.e. the kept default-first form. Not changed.
+  - Reading: VC6 emits `p ? p : NullStr::Get()` as test / jne / default store, and the default-first statement form as store / test /
+    overwrite; MeshSet::Load's original is the former, InitEnvironment's pp and the Car ctor's name the latter. The `if (x == 0) x = Get();`
+    form of iteration 188 is neither.
+- PartMatrix = SceneTransform: PartMatrix and HitPart are both file-local in src/unk_459890.cpp (the other agent's file); no header
+  side exists, so not done. Lead stays: replace PartMatrix with SceneTransform (identical bytes, iteration 252) and type HitPart::matrix
+  as SceneTransform* there.
+- Result (one full run): MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 105 findings, 0 definite; relocset 6;
+  ehcheck 500 identical / 2 definite; phantoms 516 definite, no new row; analysis/eh-nonmatching.txt untouched. The 23 TUs with NONMATCHING
+  functions that include mesh_set.h, plus the six reactor TUs, compared function by function before / after: identical. Changed:
+  include/mesh_set.h, include/unk_401cf0.h, include/unk_411600.h, src/unk_401c10.cpp, src/unk_40c790.cpp, src/unk_45e480.cpp (dated lines),
+  analysis/phantom-findings.txt (regenerated), this section. Every `//` line of the main repo's versions of the changed files is present.
+  ~65 single-file compiles (28 of them k-probes) + two 28-file comparison runs, 1 full run.
+
+## Iteration 254 (FUN_0041d7d0, ProcessContacts) (2026-12-17)
+
+- **CarBody::FUN_0041d7d0 0x41d7d0: frame top now the original's; raw insdiff -/+ lines 1278 -> 762** (--norm 454 unchanged: --norm masks
+  stack offsets, so it cannot see slot fixes; size 6018 -> 6023 of 6021, differing bytes 4948 -> 5249, both positional: the moved slots change
+  disp8/disp32 encodings). Two natural changes, same behaviour:
+  - Cull mask as an AND accumulator from all ones: `unsigned int c = ~0u; c &= M0; c &= M1; c &= M2;`. The constant folds away, but c is no
+    longer the plain copy of M0's inline return, so its first store comes after the Mask join (the original's single `mov [ebp-0x4c]`) instead
+    of being sunk into both arms; c counts 4 references like the original (was 5). Then head (5) shares gen's slot instead of hits', hits'
+    group drops from 19 to 14 references, and f1 -0x1c, hit -0x2c, A -0x30, bt -0x34, hits -0x38, head+gen -0x3c, c -0x4c, i -0x50 are the
+    original's (only f2/this stay swapped). Generic reading: **an accumulator that starts from its identity element keeps the first inline
+    result in a register and stores it once; `c = Inline(); c &= ...` sinks the store into each return of the inline.**
+  - RECORD velocity sums as `va.x = v1.x + va.x` (component form): VC6 loads the right operand of `a = b + a` first, giving the original's
+    `fld va; fadd v1` in all 36 sums; `va += v1` (operator+=, `x += o.x`) loads v1 first. Same idiom as AddWorldForce's `fa->x = f.x + fa->x`.
+  - Not changeable by operand order: the plane d products (`p.z * N.z` gives identical code; VC6 canonicalises the operands, so the plane
+    fld order is scheduling).
+  - Left: f2/this slot swap (final counts 19 / 18, creation order differs), the Mask join register (ours ecx, original eax: the original keeps
+    the inline's return temp apart from `m`), `and [c],ecx` vs the original's load/and/store, cull registers (other/t in ebx/esi, original
+    esi/ebx; t biased +4), a0/a1/a2 and the six dv Vec3 slots in the main loop, tm in a register (original memory).
+- **Car::ProcessContacts 0x459910: no kept change (3722 / 344).** Slot model measured with code-changing probes (/FAs frame symbols):
+  locals are packed by counted references, highest first, each into the **newest** compatible slot (FUN_0041d7d0's head/c/gen grouping fits
+  the same rule). b (7 refs: def, `+=` 2, clamp 3, final read) outranks the v/this spill (5: entry store + 4 reloads around the trunk/hood
+  rep movs), so b opens a slot first and v joins it. The original's v shares the a / wheel-1 d2 / lamp-s slot, so there v was ranked before b:
+  b at 4 or 5 refs (tie won by v) or v at 7 refs (a third PartMatrix block) reproduces the original's v at -0x14 and lo at -0x20; b at 6, a at
+  4 or b at 9 do not. The final instructions of both functions give v 5 and b 7, so the original's v had two more counted references that
+  are gone from the final code (reloads merged by cross-jumping?). No natural form found (16 tried, listed at the function); Clamp01(float&)
+  on b gives the original's fld/fstp def of b and the original's d2/r2 groups, but 3720 bytes.
+- Full run (one): MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 105 findings, 0 definite; relocset 6; ehcheck 2 definite;
+  phantoms 517 definite. Changed: src/unk_41b9e0.cpp (FUN_0041d7d0 + dated line), src/unk_459890.cpp (dated line), this section. Every `//` line
+  of the main repo's versions of both files is present. ~95 single-file compiles (each measurement also built a /FAs listing).
+- Merge review (iteration 254): both accepted. MeshPoint/MV = Vec3 (CopyPoint and casts retired), MSPart retired (phantoms
+  517 -> 516); LoadConfig re-settled with +6 real Stage members (tagged); MeshSet::Load still 6 (ModelObject argument register and the
+  subs-loop latch reload order; not a count tie). The Car ctor 0x45e480 is NONMATCHING (8622 differing) and its stored-then-overwritten
+  _Nullstr is the original form. FUN_0041d7d0: cull mask `c = ~0u; c &= ...` (stored once after the join) and component-form velocity
+  sums put most top-of-frame slots at the original offsets — raw insdiff 1278 -> 762; differing bytes 4948 -> 5249 rise only from
+  shifted slot-offset encodings (judge by instructions, as in iteration 244). ProcessContacts: the slot rule pinned down (counted
+  references, highest first, newest fitting slot); the original's v must have had two more counted references than its final code shows.
