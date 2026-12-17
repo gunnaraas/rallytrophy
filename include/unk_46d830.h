@@ -4,6 +4,9 @@
 #ifndef UNK_46D830_H
 #define UNK_46D830_H
 
+// 2026-12-17 (iteration 258): CarMatrix is SceneTransform (include/scene_object.h: the same empty ctor/dtor, each matrix member one
+// unwind state of CarRain; Multiply 0x4b55e0 is SceneTransform::Multiply). Old text:
+#if 0
 // A 4x4 float matrix (row vectors).
 struct CarMatrix {
     CarMatrix() {}                     // empty ctor/dtor: each matrix member is one unwind state of CarRain
@@ -11,6 +14,7 @@ struct CarMatrix {
     float m[16];
     void Multiply(const CarMatrix* other); // 0x4b55e0 (thiscall, callee pops the argument)
 };
+#endif
 
 // 2026-12-15 (iteration 237): CarBounds is SceneBounds (include/scene_object.h: min a, max b, centre c, radius d, e, flags; the same member-wise
 // operator=) and CarPoint its ScenePoint; CarRain's own copy is SceneNode::boundsA. Old text:
@@ -56,7 +60,7 @@ struct CarBounds {
 // A scene object as SetBounds and Render read it: the world matrix at +0x60, the bounds block at +0xa0.
 struct CarBodyObject {
     BYTE unk0[0x60];
-    CarMatrix world;                   // 0x60
+    SceneTransform world;              // 0x60
 #if 0 // 2026-12-15 (iteration 237): SceneBounds
     CarBounds bounds;                  // 0xa0
 #endif
@@ -70,7 +74,7 @@ struct CarDrop {
     float phase;                       // 0x00: 0..1, the drop respawns when it reaches 1
     float size;                        // 0x04
     Vec3 pos;                          // 0x08: vertex of one of the three rain meshes
-    CarMatrix* matrix;                 // 0x14: the live matrix that places the vertex
+    SceneTransform* matrix;            // 0x14: the live matrix that places the vertex
 };
 
 // 2026-12-15 (iteration 237): the base is SceneNode (EffectBase was its stand-in): unk8 is SceneNode::id, bounds (0xa0) is SceneNode::boundsA.
@@ -108,12 +112,12 @@ public:
     int totalCount;                    // 0x14c
     // Nine members with empty ctors/dtors: the nine unwind states of the ctor and dtor (separate
     // members, not arrays, which would use the vector iterators).
-    CarMatrix liveBody;                // 0x150: matrices of this frame
-    CarMatrix liveHood;                // 0x190
-    CarMatrix liveTrunk;               // 0x1d0
-    CarMatrix savedBody;               // 0x210: matrices of the rain meshes (hood and trunk start as identity)
-    CarMatrix savedHood;               // 0x250
-    CarMatrix savedTrunk;              // 0x290
+    SceneTransform liveBody;           // 0x150: matrices of this frame
+    SceneTransform liveHood;           // 0x190
+    SceneTransform liveTrunk;          // 0x1d0
+    SceneTransform savedBody;          // 0x210: matrices of the rain meshes (hood and trunk start as identity)
+    SceneTransform savedHood;          // 0x250
+    SceneTransform savedTrunk;         // 0x290
     Vec3 bodyPos;                      // 0x2d0: translations of the rain meshes
     Vec3 hoodPos;                      // 0x2dc
     Vec3 trunkPos;                     // 0x2e8

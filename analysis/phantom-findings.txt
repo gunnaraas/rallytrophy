@@ -172,7 +172,6 @@ include/unk_469630.h:152 [definite] declared CarRenderView::SunFactor, real Car:
 include/unk_46bb90.h:134 [definite] declared CarSnapView::ApplyWheel, real Car::ApplyWheel @0x45a7a0 (other class)
 include/unk_46c2c0.h:21 [definite] declared WheelNameString::Grow, real basic_string::_Grow @0x402980 (other class)
 include/unk_46c2c0.h:145 [definite] declared WheelBody::FUN_004204f0, real BodyAxis::PointVel @0x4204f0 (other class)
-include/unk_46d830.h:12 [definite] declared CarMatrix::Multiply, real SceneTransform::Multiply @0x4b55e0 (other class)
 include/unk_46fdf0.h:168 [definite] declared ShadowTexture::Lock, real Texture::Lock @0x4a84c0 (other class)
 include/unk_46fdf0.h:169 [definite] declared ShadowTexture::Unlock, real Texture::Unlock @0x4a8500 (other class)
 include/unk_46fdf0.h:170 [definite] declared ShadowTexture::CopyFrom, real Texture::SetState @0x4a8490 (other class)
@@ -495,7 +494,7 @@ src/unk_491fb0.cpp:1172 [definite] declared ReplayName::Tidy, real basic_string:
 src/unk_491fb0.cpp:1173 [definite] declared ReplayName::Grow, real basic_string::_Grow @0x402980 (other class)
 src/unk_491fb0.cpp:1174 [definite] declared ReplayName::Eos, real basic_string::_Eos @0x402960 (other class)
 src/unk_495640.cpp:1205 [definite] declared Bitmap::Bitmap, real Texture::Texture @0x4a7fd0 (other class)
-src/unk_49b8e0.cpp:532 [definite] declared PathSpline::Eval, real SplineCoefficients::Eval @0x4a7f30 (undefined ?Eval@PathSpline@@QAEMMMMM@Z, called from AIDriver::FUN_0049d970)
+src/unk_49b8e0.cpp:546 [definite] declared PathSpline::Eval, real SplineCoefficients::Eval @0x4a7f30 (undefined ?Eval@PathSpline@@QAEMMMMM@Z, called from AIDriver::FUN_0049d970)
 src/unk_4af230.cpp:65 [definite] declared BmfDirString::Tidy, real basic_string::_Tidy @0x402700 (other class)
 src/unk_4af230.cpp:66 [definite] declared BmfDirString::AssignText, real basic_string::assign @0x404ba0 (other class)
 src/unk_4af230.cpp:67 [definite] declared BmfDirString::Append, real basic_string::append @0x408d10 (other class)
@@ -645,4 +644,4 @@ src/unk_491fb0.cpp:264 [folded] declared DebugOverlay::FUN_004031e0, real Noop40
 src/unk_4b8b10.cpp:243 [folded] declared ChunkVec::Destroy, real Noop403130 @0x403130 (other class; folded address: 3-byte stub)
 src/unk_4b9b20.cpp:17 [folded] declared ChunkVec::Destroy, real Noop403130 @0x403130 (other class; folded address: 3-byte stub)
 
-phantoms: 516 definite (text 484, objects 32), 58 suspect (text 34, objects 24); 25 undefined call targets unclassifiable; top files (definite): src/unk_441370.cpp 27, src/unk_452b20.cpp 22, src/unk_4303e0.cpp 17, src/unk_40c790.cpp 16, include/stage.h 14, 70 folded
+phantoms: 515 definite (text 483, objects 32), 58 suspect (text 34, objects 24); 25 undefined call targets unclassifiable; top files (definite): src/unk_441370.cpp 27, src/unk_452b20.cpp 22, src/unk_4303e0.cpp 17, src/unk_40c790.cpp 16, include/stage.h 14, 70 folded

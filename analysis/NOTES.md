@@ -7019,3 +7019,63 @@ Untouched by this sweep: floor sites (445e80 tried before, worse), `double`-valu
   143's `s *= y`; allowed only once the function goes exact. Merged state measured 57 -> 47 (with the reuse: 33). Leads: Vec3 without
   its user-written operator= gives Sky::Update 27 (header change; iteration 226 lists the other users); UpdateForces' three asm blocks
   with per-call pointer homes (3565 B / 1861 but raw 748), lon-length compare constant DWORD vs QWORD, fabs(lonVel) computed three times.
+
+## Iteration 258 (CarRain, WindowRain) (2026-12-17)
+
+- **CarRain::CarRain 0x46d830: 431 -> 341 differing bytes (1073 vs 1048), raw insdiff 131 -> 127 lines.** Real-class changes only:
+  - CarMatrix (include/unk_46d830.h) is SceneTransform: the same empty ctor/dtor (one unwind state per member) and its Multiply is
+    SceneTransform::Multiply 0x4b55e0 (phantom row `CarMatrix::Multiply` gone). Old struct kept in `#if 0`.
+  - The hood/trunk resets are `ResetPart(SceneTransform& t, Vec3& p) { t.SetIdentity(); p.x = p.y = p.z = 0; }` (static forceinline,
+    the existing SceneTransform::SetIdentity) instead of hand-chained member stores. The vptr store is first again (as in the original)
+    and the 1.0 / zero order inside each matrix (m[0], m[15], m[10], m[5]; m[2], m[1]; m[3], m[7], m[6], m[4]; ...) comes out of the
+    scheduler by itself; it no longer depends on the chain spelling (the SetIdentity body and a hand-written body give identical bytes).
+- **Scheduling finding (stores through an inlined reference vs direct member stores).** Through a reference parameter of an inlined
+  helper, VC6 ranks the helper's stores ahead of the function's direct `this->member` stores whatever their source order (helper
+  before or after the member block: same bytes), issues the offset-0 store of each referenced object first (m[0], p.x), and pulls
+  offsets 4/8 (m[1], m[2], p.y, p.z) into the latency slots of the next `lea`s. A direct member call (`savedTrunk.SetIdentity()`)
+  or two helper calls back to back emit plain reversed-chain order instead (406 / 423). A `Vec3(0,0,0)` assignment (inline
+  operator= by reference) acts like the helper. Use: when a constructor's member stores come out in a "sorted" order no chain
+  spelling explains and the vptr store sinks, try routing the group through an inline function taking the member by reference.
+- CarRain residue: trunkPos.x is hoisted behind the trunk 1.0 stores and trunkPos z/y take the slots between the new-size leas that
+  the original gives hood m[2]/m[1]; i.e. the original's position stores are not in the early (reference) stream while both
+  matrices' are. Tried: position chains direct (after push), assign/chain mixes (368-376), helper param order, position first in
+  the helper, hood-first orders, member-initialiser positions (904). Loop unchanged (spill/RMW-increment shape): FillRainVerts helper
+  neutral; SnowFall's per-store increments 1065 / 333 / 156 lines; u2/v2 zeroed in a pass after the four vertices 1059 / 329 / 135
+  (u2/v2 stay spilled but VC6 does not hoist them, so the original's head-of-loop u2/v2 pairs are source order, not scheduling);
+  that pass before the vertices makes u/v the spilled cursors instead (355 / 172).
+- Full: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 0 definite (104); relocset 6; ehcheck 2 definite; phantoms 516 -> 515
+  definite. Changed: include/unk_46d830.h, src/unk_46d830.cpp, src/unk_4766d0.cpp (dated line), this section.
+- WindowRain::WindowRain 0x4766d0: unchanged (934 / 924, 338). Uniform per-vertex order normal, u2, v2, colour, u, v: 911 / 334 /
+  125 lines (under size, not kept); the vertex-0 colour store after vertex 1's normal/u2/v2 is an x87-latency fill.
+
+## Iteration 258 (RainEffect::Update, UpdatePathTarget) (2026-12-17)
+
+- RainEffect::Update 0x473470 (src/unk_472c90.cpp, ~60 compiles): 3274 -> 3304 B (orig 3324), 2835 -> 2747 differing, raw insdiff
+  763 -> 726, --norm 259 -> 256. EH tables already match (maxState 28); triage's "0,0" EH difference is the two bool BYTE stores.
+  - BEHAVIOUR FIX: the original's splash loop is `for (j = 0; j < splashDrawCount; j++)` with `s++` at the end of the body; its
+    `!found` jump goes to j++ (0x474115) past the s++ (0x47410c), so `continue` keeps the same splash. Ours advanced s every pass.
+  - Kept, each read off the original: r = 0 before the loop and &query.tris after CollectNear; a file-local SetProjection inline
+    (vf51's three float param homes, the original's 9 instructions; the same inline as src/unk_464ab0.cpp's); eyeDot through fwd;
+    rel computed and adjusted x, y, z; `const ScenePoint& n = tri->normal` ([ebp-0x128] home); Normalize(Vec3&) helper (exact
+    normalise schedule).
+  - Header lead (include owner): SetProjection is defined twice (unk_464ab0.cpp, unk_472c90.cpp); one inline in a header shared by
+    both would be the original's shape.
+  - Evidence, not kept: lo/hi as copies of camera->position reproduce the original's 45-instruction setup exactly (3338 B) but flip
+    camera/vertex esi/edi in the drop part (2774, raw 840); no tie lever found (renames, orders, helpers, whole copies). Left: `this`
+    spilled at entry to [ebp-0x124] with tri in ebx in the pick block (ours keeps this in ebx and spills tri; only 0x488880 shares
+    the `mov reg,ecx; mov [ebp-x],reg` entry), the A/B scale operand order, slot layout.
+- AIDriver::UpdatePathTarget 0x49c130 (src/unk_49b8e0.cpp, ~18 compiles): 3838 -> 3826 B (orig 3877), 3153 -> 3167 differing,
+  raw 933 -> 925, --norm 221 -> 227. Kept: d1/d2 as NLEN(n), the original's (z*z + x*x) + y*y tree (value unchanged, n.y is 0;
+  the iteration-156 remark that the original loads the y term second does not match the listing); AddV(n, unk140) so unk140 is
+  read through ebx ([ebx+4], [ebx+8]) as in the original. Not kept: dropping `n.y *= il1` (the original's missing y*il is VC6
+  folding 0*il with the store kept; without it 0*w folds as well, 3806 / 3139 / raw 722 but the y store and multiply vanish);
+  ScaleV(n, w) in any form (identical: the original's k home at [esp+0x10] does not appear); unk134 stores through a cast
+  pointer (identical). Left: w held on the FPU across the il normalise, la/lb fxch+fdiv, unk134 stores through the Spline
+  `this` (ecx), P/Q tail (segment 34, -13 instructions). Other functions in the file unchanged: 0x49d970 1318, 0x49e3d0 1526,
+  0x49f1f0 163.
+- Merge review (iteration 258): both accepted. CarRain 431 -> 341 (CarMatrix retired: it is the real SceneTransform; phantoms
+  516 -> 515; ResetPart helper; finding: stores through an inlined helper's reference parameter issue ahead of direct this->member
+  stores). RainEffect::Update 2835 -> 2747, 3274 -> 3304 B, and a BEHAVIOUR FIX: the splash loop's `continue` keeps the same splash
+  (s++ at the end of the body; the original's !found path jumps past it). UpdatePathTarget accepted on the listing evidence (NLEN
+  order, AddV reading unk140 through ebx; raw 933 -> 925) although differing bytes rose 3153 -> 3167 and size went 3838 -> 3826.
+  Header lead: SetProjection is now defined in unk_464ab0.cpp and unk_472c90.cpp — one shared inline in a header is the original's shape.

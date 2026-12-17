@@ -264,6 +264,14 @@ struct AiSpline : Vec3Slot {
     }
 };
 
+// v += s per component (s through a pointer register, as the original's [ebx], [ebx+4], [ebx+8]).
+static __forceinline void AddV(ScenePoint& v, const Vec3Slot& s)
+{
+    v.x += s.x;
+    v.y += s.y;
+    v.z += s.z;
+}
+
 // NONMATCHING: RALLYTROPHY 0x49c130
 // Target point and lateral offset along the AI path. Logic complete; instruction scheduling and stack slots
 // not matched.
@@ -286,6 +294,19 @@ struct AiSpline : Vec3Slot {
 // 2026-12-14 merge review: kept SetD (t^2 used by two stores, as `double width` in 0x49e3d0), double dA (two compares) and the z,y,x d1s/d2s order (the original loads the y term second). Dropped the one-use `double pz` / `double qy, qz` widening copies (steering: 3872 bytes / 3174 / 214 lines, saved as leads/aidriver_49c130_doublecopies_3872.cpp). Kept state: 3838 -> 3850 of 3877, 3151 -> 2728 differing, insdiff 236 -> 217.
 // 2026-12-14 (iteration 159) re-review: SetD reverted. In 0x49e3d0 the original's spline stores are exactly the plain Set sequence (SetD there makes every site worse), so the original had one Set; a double twin used only here is a context steer, not the source. Without SetD: 3838 bytes, 3153 differing, insdiff 221 (double dA and the z,y,x sums kept).
 // 2026-12-17 (iteration 256, math-level sweep): sqrtf at all sites 3153 -> 3159; not kept.
+// 2026-12-17 (iteration 258, ~18 compiles): kept: d1/d2 as NLEN(n) and AddV(n, unk140). The original sums the edge distances as
+// 2026-12-17 (iteration 258 merge): the replaced lines (the d1/d2 sums and `n.x += unk140.x` ...) are in git commit 0b745fb (iteration 257).
+// (z*z + x*x) + y*y (z on the stack, x from its slot, y = n.y + unk140.y kept on the stack: `fld st(2); fmul st,st(3)` last);
+// the chained d1s/d2s gave x*x + (y*y + z*z). Same value here (n.y is 0), but NLEN is the original's tree (the 2026-12-14 line's
+// `the original loads the y term second` is not what the listing shows). AddV: the original adds unk140 through ebx
+// ([ebx], [ebx+4], [ebx+8]); ours read y/z as [edi+0x144]/[edi+0x148] (12 bytes of disp32): 3838 -> 3826 bytes (orig 3877),
+// differing 3153 -> 3167, raw insdiff 933 -> 925, --norm 221 -> 227. Tried without gain: dropping `n.y *= il1` (the original
+// has no y*il instruction, but that is VC6 folding 0 * il while keeping the y store and the later y*w read; without it 0*w
+// folds too: 3806 / 3139 / raw 722 but the y store and multiply vanish, so not kept), ScaleV(n, w) helper (by value, by
+// forceinline or inline, k*v or v*k: identical; the original's w param home [esp+0x10] does not appear), ScaleV for il too
+// (3838 / 3150 / 933), `unk20 = w = ...` (identical), unk134.x/y/z through ((AiSpline*)&unk134) in the arms (identical; the
+// original stores them through the Spline `this` in ecx). Left: w kept on the FPU across the il normalise (original
+// `fst [w]; fst unk20` then the k home), x/y spill pattern in the edge blocks, la/lb fxch+fdiv, P/Q tail.
 #define POS (&car->body->position)
 // original sums |nearest|^2 as (x*x + z*z) + y*y
 #define NLEN(v) ((float)sqrt(((v).x * (v).x + (v).z * (v).z) + (v).y * (v).y))
@@ -437,13 +458,10 @@ float AIDriver::UpdatePathTarget()
     n.x *= w;
     n.y = n.y * w; // original multiplies the stored 0
     n.z *= w;
-    n.x += unk140.x;
-    n.y += unk140.y;
-    n.z += unk140.z;
+    AddV(n, unk140);
     n.x -= flat.x;
     n.z -= flat.z;
-    float d1s = n.z * n.z; d1s = n.y * n.y + d1s; d1s = n.x * n.x + d1s;
-    float d1 = (float)sqrt(d1s);
+    float d1 = NLEN(n);
     leftEdgeDist = d1;
     n.x = unk54.z; n.y = 0; n.z = -unk54.x;
     double s2 = sqrt(n.x * n.x + n.z * n.z); float il2 = DAT_004e1348 / s2; // unrounded sqrt stays on the FPU stack
@@ -453,13 +471,10 @@ float AIDriver::UpdatePathTarget()
     n.x *= w;
     n.y = n.y * w; // original multiplies the stored 0
     n.z *= w;
-    n.x += unk140.x;
-    n.y += unk140.y;
-    n.z += unk140.z;
+    AddV(n, unk140);
     n.x -= flat.x;
     n.z -= flat.z;
-    float d2s = n.z * n.z; d2s = n.y * n.y + d2s; d2s = n.x * n.x + d2s;
-    float d2 = (float)sqrt(d2s);
+    float d2 = NLEN(n);
     rightEdgeDist = d2;
     float w2 = w + w;
     if (d2 > w2 || d1 > w2) {

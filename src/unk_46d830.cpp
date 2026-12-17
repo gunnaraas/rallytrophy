@@ -45,6 +45,15 @@ inline void CopyBits(Vec3* dst, const Vec3& src)
     d[2] = *(const int*)&src.z;
 }
 
+// Resets one rain mesh's saved transform to identity and its translation to zero (hood and trunk in the constructor).
+// 2026-12-17 (iteration 258): through this reference helper VC6 schedules the identity stores as in the original (m[0]
+// first among the 1.0 stores, then m[2], m[1], m[3], m[7], m[6], m[4], ...) and keeps the vptr store first; the direct
+// member call `savedTrunk.SetIdentity()` emits the chain order instead (406 differing bytes).
+static __forceinline void ResetPart(SceneTransform& t, Vec3& p)
+{
+    t.SetIdentity();
+    p.x = p.y = p.z = 0.0f;
+}
 // NONMATCHING: RALLYTROPHY 0x46d830
 // 1117 vs 1048 bytes. The identity/zero store order of the ten-odd member matrices and vectors now equals the
 // original's (the hood's tail is deliberately written late), but VC6 hoists the operator new size arithmetic and
@@ -63,8 +72,21 @@ inline void CopyBits(Vec3* dst, const Vec3& src)
 // 2026-12-13 (iteration 143, rung 3b, ~130 compiles): drops/dropCount/unk8 moved first, new via local or dropCount, mesh via this, per-vertex pointer forms (p++, p[k], 155-170 lines), one-statement-per-line reorder.py (37 aligned but 70 insdiff lines, 1064 bytes) and a 250-step adjacent-swap hill climb on the loop (plateau 68 lines, 429 bytes at best): no natural gain, source unchanged.
 // 2026-12-14 (iteration 151, rung 3b, ~42 compiles): layout-order member init (6 orders), index loop forms (ix[k]/ix+=6, w counter, i*4, WORD v), u2/v2 increments placed right after their stores (A-D: 68-71 lines), new moved mid-way through the zero stores, dead initialised locals (no effect), dropCount for count, for(;j>0;j--), vertices read via m or inside the guard: none beat 68 insdiff lines / 431 bytes (layout-order L1 gives 450 bytes, index loop ix[k] gives 1063 bytes but 513 differ); source unchanged.
 // 2026-12-14 (iteration 159, rung 3b, ~12 compiles): vertices via a local pointer (1077 bytes, 199 lines), mesh stores via m / count (1062-1073 bytes, 142-147 lines), unk24/owner/material order, drops-new after mesh (1081, 178), unk8 moved early (874 differ), index loop on dropCount (same): none beat 1073 bytes / 431 differ / 123 insdiff lines; source unchanged.
+// 2026-12-17 (iteration 258, Opus, ~75 compiles): CarMatrix retired for the real SceneTransform (Multiply 0x4b55e0 is its member;
+// phantom row gone) and the hood/trunk resets written as ResetPart(matrix, position) = SceneTransform::SetIdentity + zero position
+// through references: 431 -> 341 differing bytes (1073 vs 1048), raw insdiff 131 -> 127 lines; the vptr store is first again and the
+// 1.0 / zero store order inside each matrix is now the scheduler's, not hand-chained. Left in the prologue: trunkPos.x is hoisted
+// after the trunk 1.0 stores and trunkPos z/y take the slot between the two new-size leas that the original gives hood m[2]/m[1]
+// (hood m[2]/m[1] land before the push). Tried (no better): direct member SetIdentity calls (406), Ident(t) helper + direct position
+// chains in 4 block orders (397-410), helper with position first / Vec3(0,0,0) assignment / z=y=x / separate stores (343-399),
+// hood-first or both-helpers-first orders (358-393), member-initialiser Vec3(0,0,0) positions (904), mixed direct/assign forms
+// (368-376), D3DX-style single zero chain (479), helper and members in either order (same bytes: helper stores rank before the
+// direct member stores whatever the source order). Loop (unchanged): FillRainVerts helper (neutral), U2/V2-first vertices (1079 /
+// 333 / 131 lines), SnowFall's per-store increments in a helper (1065 / 333 / 156 lines), u2/v2 zeroed in their own pass after the
+// four vertices (1059 / 329 / 135 lines: u2/v2 stay spilled but are not hoisted) or before them (u/v spill instead: 355 / 172).
 CarRain::CarRain(int count)
 {
+#if 0 // 2026-12-17 (iteration 258): the identity / zero stores are ResetPart (SceneTransform::SetIdentity) below. Old text:
     savedTrunk.m[5] = savedTrunk.m[10] = savedTrunk.m[15] = savedTrunk.m[0] = 1.0f;
     savedTrunk.m[1] = savedTrunk.m[2] = 0.0f;
     savedHood.m[5] = savedHood.m[10] = savedHood.m[15] = savedHood.m[0] = 1.0f;
@@ -73,6 +95,8 @@ CarRain::CarRain(int count)
     savedTrunk.m[8] = savedTrunk.m[9] = savedTrunk.m[11] = 0.0f;
     savedTrunk.m[12] = savedTrunk.m[13] = savedTrunk.m[14] = 0.0f;
     trunkPos.x = trunkPos.y = trunkPos.z = 0.0f;
+#endif
+    ResetPart(savedTrunk, trunkPos);
     texture = 0;
     mesh = 0;
     drops = 0;
@@ -86,10 +110,13 @@ CarRain::CarRain(int count)
     hoodCount = 0;
     trunkCount = 0;
     dropCount = count;
+#if 0 // 2026-12-17 (iteration 258): ResetPart below. Old text:
     savedHood.m[4] = savedHood.m[6] = savedHood.m[7] = savedHood.m[3] = 0.0f;
     savedHood.m[8] = savedHood.m[9] = savedHood.m[11] = 0.0f;
     savedHood.m[12] = savedHood.m[13] = savedHood.m[14] = 0.0f;
     hoodPos.x = hoodPos.y = hoodPos.z = 0.0f;
+#endif
+    ResetPart(savedHood, hoodPos);
     drops = new CarDrop[count];
     DynamicMesh* m = new DynamicMesh;
     mesh = m;
@@ -374,8 +401,8 @@ void CarRain::Render(RenderDevice* device, Camera* camera)
     if (texture == 0) {
         return;
     }
-    const CarMatrix& bodyWorld = bodyObject->world;
-    CarMatrix* body = &liveBody;
+    const SceneTransform& bodyWorld = bodyObject->world; // 2026-12-17 (iteration 258): CarMatrix is SceneTransform
+    SceneTransform* body = &liveBody;
     memcpy(body, &bodyWorld, sizeof(liveBody));
     CarBodyObject* hood = *(CarBodyObject* volatile*)&hoodObject;
     if (hood != 0) {
@@ -408,7 +435,7 @@ void CarRain::Render(RenderDevice* device, Camera* camera)
         float h = s * 0.5f;
         color.a = (BYTE)FloatToInt((1.0f - d->phase) * 255.0f);
         Vec3 pos;
-        const CarMatrix* matrix = d->matrix;
+        const SceneTransform* matrix = d->matrix;
         const Vec3* point = &d->pos;
         Vec3* result = &pos;
         CAR_TRANSFORM_POINT();
