@@ -6937,3 +6937,85 @@ Untouched by this sweep: floor sites (445e80 tried before, worse), `double`-valu
   363 -> 325, differing 1764 -> 1882 (positional); lever: VC6 bases a loop's record pointer on the last component of the first
   copy-constructed Vec3 whose argument is a record field — component copies do not count. Rule slips: the Sonnet agent ran one
   `git status` (workspace is not a repo; no effect).
+
+## Iteration 257 (Wheel::UpdateForces) (2026-12-17)
+
+- **Wheel::UpdateForces 0x46c790 (src/unk_46c2c0.cpp): 3536 -> 3553 bytes (orig 3573), 2845 -> 2280 differing, raw insdiff -/+ lines
+  577 -> 512, --norm 129 -> 108; frame 0xf0 -> 0xe4 (the original's).** Still NONMATCHING. Same values everywhere (old lines in dated
+  `#if 0` blocks); no header touched, so no reactor moved.
+  - **Frame: arm belongs to an add-force-at-point helper.** `WheelAddForceAt(body, F, contact)` (file-local, the shape of
+    W5_AddForceAt in unk_45ad10.cpp and AddWorldForce in unk_41b9e0.cpp: `Vec3 arm; force += f; arm = p - centre; torque += f x arm`).
+    With arm as the helper's local, VC6 packs it into the -0xcc group with the FUN_004204f0/CrossProduct return temporaries and the
+    stiction tmp, and r / axis / operator- temp land at the original's -0xe4 / -0xd8 / -0xf0 (all five Vec3 slots and the 0xe4 frame
+    now as the original). A bare `{ Vec3 arm; ... }` block gives the same bytes; F inside the block too gives 0xd8 (F then shares r's
+    slot: the original's F is function-level).
+  - **FloatBits at both float-bit tests.** `FloatBits(Load()) > *(const int*)&kMinLoad` and `FloatBits(spin) & 0x80000000` (by-value
+    helper, the one unk_4b5920.cpp has): the parameter home store plus register copy (`mov edx,[m]; mov ecx,edx; mov [ebp-0x24],edx`)
+    is the original's at both sites; the spin site is now exact including its [ebp-0x44] home. FloatBits(rest) is worse (rest is a
+    stored local in the original).
+  - **Stiction normalise as an inline `Normalize(Vec3&)` returning the length:** fixes the dir.y/dir.z `fld m; fmul st,st(1)` form and
+    the late `fstp st(0)` of inv (a Scale(v, k) helper or a DivideBy(v, len) helper does not); costs the slip.z `fst` (fstp/fld).
+  - **`contact` declared after localPos** (`Vec3 lat, lon;` ... `Vec3 localPos(position); Vec3 contact;`): ehcheck --nonmatching had
+    states 2/3 in swapped slots; the original constructs localPos (state 2, -0xc0) before contact (state 3, -0x98). Same bytes; the
+    one EH hint left is state 0 (lat at -0x2c, orig -0x30: the small-slot tie below).
+- **Evidence, not kept:**
+  - The original's three asm blocks have their own pointer homes (block 1 matrix/trans/point/result at -0x34/-0x24/-0x14/-0x20,
+    blocks 2/3 both at -0x20/-0x34/-0x24, sharing slots with float locals such as peakLat at -0x34): per-call homes (X87XformT for the
+    contact point plus a WheelRotate helper around WHEEL_XFORM, or scoped macro locals - identical bytes) give 3565 B / 1861 differing
+    with the same --norm 108, but the small-slot groups then tie differently (frame 0xe8, latStick at -0x21) and raw rises to 748.
+    The slot-group weights here are not plain references / size (the -0x34 group, 13 refs, sits below the lat Vec3).
+  - Lon length: `(double)lon.z * lon.z + (double)lon.y * lon.y + lon.x * lon.x < 0.0001f` (sqrt on float products) reproduces the
+    original's [z,y,z] x87 stack, the x*x CSE temp at [ebp-0x14] and the recomputed sqrt sum exactly (3554 B, 1786 differing), but
+    VC6 then compares with a QWORD constant; the original's is `fcomp DWORD [0x4e1ee0]`. VC6 testbed: a double compare never uses an
+    m32 operand (float literal -> __real@8; static/extern const float or a global -> fld + fcompp); float-typed spellings ((float)
+    casts, float or double Sq() helpers, `(t = ...) < k`, per-product casts) pop the conversion temps before the compare or merge
+    the products. Open.
+  - fabs(lonVel): VC6 testbed CSEs every spelling (fabsf, (float)fabs, double fabs, named local, inline Div/AbsF helpers, with the
+    address-taken xor test) to one fabs; the original computes it three times (blend, slip-ratio division, lat blend) and lets the
+    first die at the lat relax. Open; it also drives the lat-relax `fst` hold and the u-block schedule.
+  - 0x4e1edc 0.01 / 0x4e1ee0 0.0001 / 0x4e1ee4 0.001 are this TU's named constants in first-use order (0.0001 also exists as the
+    TU's literal 0x4e1f24, 0.001 as the shared literal 0x4e1398); relocset matches by value, so nothing changes until the lon block
+    is solved.
+- No gain: limLon assigned inside the compare (fcompp form), bool declaration order (latStick/lonStick bytes stay swapped: a slot
+  tie), SpinMomentum(this) getter for the final torque product (worse), sqrtf at the len site, WheelRotate parameter orders.
+
+## Iteration 257 (Sky::Update) (2026-12-17)
+
+- **Sky::Update 0x475eb0: 57 -> 33 differing bytes at the original size (1441), raw insdiff 62 -> 14 lines.** Still NONMATCHING.
+  Changed: src/unk_4758b0.cpp only (old lines in dated `#if 0` blocks). ~100 single-file compiles (incl. /FAs frame probes), 1 full run.
+  - **File-local `Normalize(Vec3&)`** (__forceinline, the same len / inv / three products) for the projected n: through the reference
+    the n.y product loads n.y first (`fld n.y; fmul inv`), the original's order; inline, every spelling gave `fld inv; fmul n.y`
+    (57 -> 55). A Vec3::Normalize member in include/vec3.h would be the header form (not tried: header out of scope).
+  - **Variable reuse sets the loop frame**: the y half-extent written into `v` (`v = y * s`; v is dead after FloatToInt), like the
+    existing prev -> x-scale reuse. With one name, v / s / extent share world's slot, y takes dt's, cs h's and color camera's, all as in
+    the original (55 -> 41, raw 58 -> 30). Reusing s instead (`s = y * s`, `s *= y`, iteration 143/157's steer) puts s's group in
+    camera's slot and color in world's (54). Splitting y in two (y0 / y) or the extent inlined twice: much worse (199 / 426).
+  - **Name-keyed frame ties**: point/d and vw/vh are equal-weight locals whose order VC6 breaks by the names (not by declaration
+    order or placement, not by unused typedefs in the function or at file scope: 1-3 and 1/5/17/32 tried). point -> sun (also p)
+    gives the original's slots (pos, zz/dir for d: no); vw/vh -> wide/high does (vw/vh, width/height, viewW/viewH, viewportW/H,
+    screenW/H, portW/H, cx/cy, w0/h0, vpw/vph, sw/sh: no). 41 -> 37 -> 33. The other locals' names (q/r/d/sc/n/P/A/B/quad/clip,
+    Normalize's) change nothing. Lesson: when two equal-weight frame locals are swapped, try a few natural renames first.
+  - Probes (code-changing, /FAs): +1 read of point or d lifts it above quad (weights look like references per byte); extra ProbeF(y)
+    reads outside or inside the loop do not move y into camera's slot monotonically (2 in-loop reads do, 6 do not): the param-slot
+    competition is not a plain reference count.
+  - No gain / worse: one-use temps inlined (hit 699, px/py 529, ar 551, sc 1026, len in Normalize 966; the original keeps each on the
+    x87 stack or in memory, so they are real variables), point as a temporary 1099, `const Vec3& d = r - q` (breaks _$E28),
+    `Color color(0xffffffff)` 60, `color.a <= 2` test (same), `(float)vh`, quad declared after `last` 582, direct-init r / d,
+    `Vec2 A; Vec2 B;` (same).
+  - Left (3 hunks): (1) the (r - q).Length() sum order: header-level, without Vec3's user-written operator= (include/vec3.h) it is the
+    original's (33 -> 27; probe in a scratch copy, see iteration 226 for the other users of that operator=); (2) the state-6 store one
+    `lea` late after `Vec3 r = q + direction` and (3) the quad[1].y store scheduled after the next call's leas (the original stores it
+    at once; quad[0]/[2] are delayed in both): scheduling, untouched by names, declarations and the header probe.
+  - Result (one full run): MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 105 findings, 0 definite; relocset 6;
+    ehcheck 500 identical / 2 definite; phantoms 516 definite; analysis/*.txt identical to main. Every `//` line of the main repo's
+    version of the file is present. Header lead (for the include/ owner): drop Vec3's user-written operator= (Sky::Update 33 -> 27 here;
+    iteration 226 lists what else that needs: SceneBounds / TriCollector member-wise copies, a form for SetBaked, the vec3.h residue).
+- Merge review (iteration 257): Wheel::UpdateForces accepted: 3536 -> 3553 B (orig 3573), 2845 -> 2280, raw 577 -> 512, frame now
+  0xe4 as the original (force/torque through a file-local WheelAddForceAt shaped like W5_AddForceAt / AddWorldForce, so `arm` is a
+  helper local; FloatBits at the load and spin tests; contact declared after localPos per ehcheck; stiction Normalize helper — same
+  values, threshold kept). Sky::Update accepted IN PART: the file-local Normalize(Vec3&) and the renames point -> sun, vw/vh ->
+  wide/high (name-keyed equal-weight slot ties) are merged; the `v = y * s` reuse (v given a second meaning only for the frame,
+  55 -> 41 in the agent's sequence) was NOT merged — a variable reused for a second meaning only for bytes is steering, as iteration
+  143's `s *= y`; allowed only once the function goes exact. Merged state measured 57 -> 47 (with the reuse: 33). Leads: Vec3 without
+  its user-written operator= gives Sky::Update 27 (header change; iteration 226 lists the other users); UpdateForces' three asm blocks
+  with per-call pointer homes (3565 B / 1861 but raw 748), lon-length compare constant DWORD vs QWORD, fabs(lonVel) computed three times.
