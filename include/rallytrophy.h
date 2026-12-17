@@ -63,8 +63,15 @@ public:
     virtual void vf20();
     virtual void vf21();
     virtual void vf22();
+    // 2026-12-17 (iteration 259): vf23 / vf24 / vf41 with their parameters, as the RaceDeviceSlots view calls them (Slot23(1.0f),
+    // Slot24(2), Slot41(5, 0.04f, 0.49f): unk_491fb0.cpp, unk_464ab0.cpp). fakematch: this set (+5 symbols) is the one that keeps the
+    // header reactors (LoadConfig 0x411600, FUN_004a2440, SnowFall) exact after SetProjection moved below; old lines in #if 0.
+#if 0
     virtual void vf23();
     virtual void vf24();
+#endif
+    virtual void vf23(float value); // 0x5c
+    virtual void vf24(int value);   // 0x60
     virtual void vf25();
     virtual void vf26();
     virtual int BeginScene(); // 0x6c
@@ -81,7 +88,10 @@ public:
     virtual void vf38(int value); // 0x98
     virtual void vf39();
     virtual void vf40();
+#if 0 // 2026-12-17 (iteration 259): see vf23 above
     virtual void vf41();
+#endif
+    virtual void vf41(int mode, float a, float b); // 0xa4
     virtual void vf42(int value); // 0xa8
     virtual void vf43();
     virtual void vf44(int value); // 0xb0
@@ -130,6 +140,14 @@ public:
     int resourceVersion; // 0x24: compared with the chunk resources' version
     char m_active;  // 0x28: rendering possible (window active)
 };
+
+// Programs the projection (field of view, aspect 1, near, far) through vf51. The original stores the three float
+// parameters to homes and pushes them from registers, which a direct vf51 call does not do (RainEffect::Update 0x473470,
+// the mirror 0x464ab0..). 2026-12-17 (iteration 259): one inline here for the copies of src/unk_464ab0.cpp and src/unk_472c90.cpp.
+inline void SetProjection(RenderDevice* device, float fov, float nearPlane, float farPlane)
+{
+    device->vf51(fov, 1.0f, nearPlane, farPlane, 1);
+}
 
 #ifdef RT_FILE_TYPED_LAYOUT
 class fstream;

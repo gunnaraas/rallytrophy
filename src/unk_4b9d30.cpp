@@ -2,6 +2,7 @@
 #include <math.h>
 #include "unk_4b9d30.h"
 #include "x87_cross.h"
+#include "x87_xform.h"
 #include "vec3.h"
 
 extern float DAT_004e1398;
@@ -26,6 +27,7 @@ struct V3Sub { float x, y, z; float* Sub(float* out, const float* o) const; }; /
 
 // Translation . row, written z, y, x as the original does (fixes the operand order of the inverse-matrix sums).
 static __forceinline float Dot3(const float* t, const float* r) { return t[2] * r[2] + t[1] * r[1] + t[0] * r[0]; }
+static __forceinline void Set3(float* d, const Vec3& v) { d[0] = v.x; d[1] = v.y; d[2] = v.z; }
 // NONMATCHING: RALLYTROPHY 0x4b9d30 (draft: the world-point transform (centre*matA + pos) is the Xform asm block (frame now ebp as original; 1563 vs 1750 bytes, ~1395 differ mostly from shifts). Remaining: EH state 3 and sub esp 0x224 (ours 2 / 0x210), the original reuses the arg slots [ebp+8..0x14] for temporaries (more asm), different dot-product order in the vertex loop)
 // Tried 2026-10-30 night: cam/body matrices via local pointers (cm), 4 early + 5 late dtor objects (V3E w/tmp/X5) gives sp 0x224, EH state 3 and 1748 bytes (326->316 insns; cm alone 308); operand order of the translation products ignores source order, matrix slots ignore declaration order (original: invBody -0x230, invProd -0x1f0, clip -0x1b0, invCam -0x170, invAxes -0x130, prod -0xf0); X5 candidates u/a/d/up all worse.
 // Tried 2026-11-01 re-pass: vertex loop and pre-loop scaling rewritten to the original's fadd association (clip scaled in place after the q copy; u=(g3+g1)+(f4+ang), v=(f8-g2)-g4; a rounding fix, 316->319 insns only because of slot cascade); matrix declaration order (6 orders, incl. original slot order) and q.m[16] position make no difference to slots; temps/volatile on g2/g4 and bm-sum temp variants worse; 313-331 insns differ, too far for permute.
@@ -44,6 +46,8 @@ static __forceinline float Dot3(const float* t, const float* r) { return t[2] * 
 // Merge review 2026-12-14 (iteration 151): kept the mesh iterator only. Writing the angle back into `z` (dropping `ang`) reuses a variable just to share the original's slot (steering while not exact).
 // 2026-12-14 (iteration 161, rung 3b, ~32 compiles): natural: the loop's u/v written as `v->u = g1 + g3 + f4; v->v = f8 - g2 - g4;` without the uu/vv temps: differing 1098 -> 1096, insdiff lines 162 -> 158 (size 1723 same). No gain: g1..g4 as accumulators/expressions in any mix, all four as inline Row3 helpers (1729), PutUV/PutU/PutV inline helpers, u stored through a separate float* (1102), raw float* vertex walk, f8 before f4 (1099, f4/f8 arg slots still swapped vs original +0xc/+8), second uses of g's (they stay on the x87 stack instead of spilling). The original computes g1, g2(spill), g3, g4(spill) BEFORE the v->u store; ours forwards g2/g4 past that store, so no VC6-natural source found that blocks the forward. Left as in iteration 151.
 // 2026-12-17 (iteration 256, math-level sweep): sqrtf at the first site 947 (worse); (float)sqrt at the d[] normalise kept (945 -> 942).
+// 2026-12-17 (iteration 259, structure, ~75 compiles): 942 -> 1195 differing (positional: frame now 0x224 = original, 1723 -> 1704 B), raw insdiff -/+ lines 463 -> 366, --norm 171 -> 94. BEHAVIOUR FIX: `av`, `up`/`u`, `d` and the c0..c2 camera copy are the rows of ONE Mat4Local `axes` (side, up, view direction, eye; the original's -0x4c..-0x10 block, EH state 5 = axes, not a Vec3): SetInverseOf(axes.m) reads the 3x3 rows at stride 4, so passing &av.x read unrelated stack floats as rows 1-2; and invAxes.m[13]/m[14] paired up/d's z with the camera's y (`u[2] * c1 + u[1] * c2`), now proper dots in the original's (y, z, x) order (m[12] keeps (x, z, y)). The second cross writes into the up row itself (re-orthogonalised up; the original's -0x3c). Also: Mat4Local declaration order axes, invAxes, clip, q (ehmap: state 6 = the SetInverseOf target, 7 = clip, 8 = q; bytes unchanged); the difference copied out of the operator- temporary through Set3 (no named Vec3: the original has no EH state for it; was state 9); the centre transform through the X87XformT inline (the original's param homes -0x58/-0x50 are shared with X87Cross's, i.e. an inline function, not hand-scheduled locals; the mA/mT/mO/mP one-use pointers are gone); x and z normalised in place (`x /= len; z /= len;`, the original spills len and divides from memory: fstp len; fdiv len; fld z; fdiv len); eye filled with Set3(eye, cam->pos) (reads [edi], [edi+8], [edi+4] off one &cam->pos base as the original). Old body: commit a150de8.
+// No gain (iteration 259): d normalise as double z/y holds in z, y, x order (norm 102-136), plain z*z + y*y + x*x (104), d/up as float[4] probe, c at function top, renames of invBody/invProd/invAxes for the slot ties (only toBody/toProd and swapped names flip invBody/invProd; none flips invCam/invAxes), Vec3 assignment through a cast for the temporary (same), header probe without ~Vec3 (same frame: the temporary stays at the frame bottom). Left: the operator- temporary sits at the frame bottom (orig -0x60 next to this, with the -0x58/-0x50 inline-param pool and len), so every slot below w is shifted by 0x10-0x1c; ang in a frame slot (orig cam's arg slot +0xc, as is f4; f8 at +8); z int copy hoisted into the invProd block; the X87Cross param homes are stored before the operator- call (orig after); dir normalise holds dir.z twice (fstp st(2) core); loop g2/g4 spills; Dot3 x-term operand ties.
 void ShadowUpdater::Update(ShadowBody* body, ShadowBody* cam, const float* centre, float radius)
 {
     Mat4Local invBody, invCam, prod, invProd;
@@ -74,101 +78,53 @@ void ShadowUpdater::Update(ShadowBody* body, ShadowBody* cam, const float* centr
         z = cam->matB[6];
     }
     Vec3 w;
-    float* mA = body->matA;
-    float* mT = &body->pos.x;
-    float* mO = &w.x;
-    const float* mP = centre;
     float len = (float)sqrt(x * x + z * z);
-    float ang = (float)((atan2(z / len, x / len) + DAT_004e2a20) * DAT_004e2a18);
+    x /= len;
+    z /= len;
+    float ang = (float)((atan2(z, x) + DAT_004e2a20) * DAT_004e2a18);
 
-    {
-        __asm {
-            mov ecx, mP
-            mov edx, mA
-            mov eax, mO
-            mov ebx, mT
-            fld dword ptr [ecx]
-            fmul dword ptr [edx]
-            fld dword ptr [ecx]
-            fmul dword ptr [edx+4]
-            fld dword ptr [ecx]
-            fmul dword ptr [edx+8]
-            fld dword ptr [ecx+4]
-            fmul dword ptr [edx+0x10]
-            fld dword ptr [ecx+4]
-            fmul dword ptr [edx+0x14]
-            fld dword ptr [ecx+4]
-            fmul dword ptr [edx+0x18]
-            fxch st(2)
-            faddp st(5), st
-            faddp st(3), st
-            faddp st(1), st
-            fld dword ptr [ecx+8]
-            fmul dword ptr [edx+0x20]
-            fld dword ptr [ecx+8]
-            fmul dword ptr [edx+0x24]
-            fld dword ptr [ecx+8]
-            fmul dword ptr [edx+0x28]
-            fxch st(2)
-            faddp st(5), st
-            faddp st(3), st
-            faddp st(1), st
-            fxch st(2)
-            fadd dword ptr [ebx]
-            fxch st(1)
-            fadd dword ptr [ebx+4]
-            fxch st(2)
-            fadd dword ptr [ebx+8]
-            fxch st(1)
-            fstp dword ptr [eax]
-            fstp dword ptr [eax+8]
-            fstp dword ptr [eax+4]
-        }
-    }
-    Vec3 av;
-    Mat4Local clip, q, invAxes;
-    float d[3];
-    float up[3];
-    float u[3];
-    float* a = &av.x;
-    Vec3 r = w - cam->pos;
-    d[0] = r.x;
-    d[1] = r.y;
-    d[2] = r.z;
+    X87XformT(&w.x, centre, body->matA, &body->pos.x);
+    Mat4Local axes, invAxes, clip, q;
+    // axes: the light's frame, rows side, up, view direction and eye position (inverted like the matrices above)
+    float* side = &axes.m[0];
+    float* up = &axes.m[4];
+    float* dir = &axes.m[8];
+    float* eye = &axes.m[12];
+    Set3(dir, w - cam->pos);
 #if 0 // 2026-12-17 (iteration 256, math-level sweep): back to (float)sqrt: 945 -> 942 differing. Old line:
     float s = DAT_004e1348 / sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
 #endif
-    float s = DAT_004e1348 / (float)sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
-    d[0] = s * d[0];
-    d[1] = d[1] * s;
-    d[2] = d[2] * s;
+    float s = DAT_004e1348 / (float)sqrt(dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]);
+    dir[0] = s * dir[0];
+    dir[1] = dir[1] * s;
+    dir[2] = dir[2] * s;
     up[0] = 0.0f; up[1] = 1.0f; up[2] = 0.0f;
-    X87Cross(a, up, d);
-    double az = a[2], ay = a[1];
-    double al = a[0] * a[0];
+    X87Cross(side, up, dir);
+    double az = side[2], ay = side[1];
+    double al = side[0] * side[0];
     al = al + ay * ay;
     al = al + az * az;
     az = sqrt(al);
     double ak = DAT_004e1348 / (float)az;
-    a[0] = a[0] * ak;
-    a[1] = a[1] * ak;
-    a[2] = a[2] * ak;
-    X87Cross(u, d, a);
-    float c0 = cam->pos.x, c2 = cam->pos.z, c1 = cam->pos.y;
-    double uy = u[1], uz = u[2];
-    double ul = u[0] * u[0];
+    side[0] = side[0] * ak;
+    side[1] = side[1] * ak;
+    side[2] = side[2] * ak;
+    X87Cross(up, dir, side);
+    Set3(eye, cam->pos);
+    double uy = up[1], uz = up[2];
+    double ul = up[0] * up[0];
     ul = ul + uz * uz;
     ul = ul + uy * uy;
     uy = sqrt(ul);
     double uk = DAT_004e1348 / (float)uy;
     float ukf = (float)uk;
-    u[0] = ukf * u[0];
-    u[1] = u[1] * uk;
-    u[2] = u[2] * uk;
-    invAxes.SetInverseOf(a);
-    invAxes.m[12] = -(a[0] * c0 + a[2] * c2 + a[1] * c1);
-    invAxes.m[13] = -(u[2] * c1 + u[1] * c2 + u[0] * c0);
-    invAxes.m[14] = -(d[2] * c1 + d[1] * c2 + d[0] * c0);
+    up[0] = ukf * up[0];
+    up[1] = up[1] * uk;
+    up[2] = up[2] * uk;
+    invAxes.SetInverseOf(axes.m);
+    invAxes.m[12] = -(eye[0] * side[0] + eye[2] * side[2] + eye[1] * side[1]);
+    invAxes.m[13] = -(eye[1] * up[1] + eye[2] * up[2] + eye[0] * up[0]);
+    invAxes.m[14] = -(eye[1] * dir[1] + eye[2] * dir[2] + eye[0] * dir[0]);
     clip.Multiply(bm, invAxes);
 
     float k = DAT_004e1be8 / radius;

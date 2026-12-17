@@ -40,11 +40,15 @@ inline float PassFloat(float v)
     return v;
 }
 
+// 2026-12-17 (iteration 259): SetProjection is the shared inline of include/rallytrophy.h (RenderDevice::vf51); the three call
+// sites pass DAT_0056b0ac itself (they passed `(RaceDeviceSlots*)DAT_0056b0ac`, commit a150de8). Old text:
+#if 0
 // Programs the projection (field of view, aspect 1, near, far) through the renderer's float slot.
 inline void SetProjection(RaceDeviceSlots* device, float fov, float nearPlane, float farPlane)
 {
     device->SetClear(fov, 1.0f, nearPlane, farPlane, 1);
 }
+#endif
 
 // Transforms *point by *matrix (row vectors, translation at +0x30) into *result.
 // asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
@@ -128,11 +132,11 @@ void Car::SetupMirrorCamera(ViewManager* view)
     s_view.world.m[14] = s_view.position.z;
     RaceDeviceSlots* device = (RaceDeviceSlots*)DAT_0056b0ac;
     device->SetMatrix(s_view.world.m, 1);
-    SetProjection((RaceDeviceSlots*)DAT_0056b0ac, s_view.fov, s_view.nearPlane, s_view.farPlane);
+    SetProjection(DAT_0056b0ac, s_view.fov, s_view.nearPlane, s_view.farPlane);
     ((SkidFrustum*)&s_frustum)->Init(DAT_0056b0ac);
     device = (RaceDeviceSlots*)DAT_0056b0ac;
     device->SetMatrix(view->world.m, 1);
-    SetProjection((RaceDeviceSlots*)DAT_0056b0ac, view->fov, view->nearPlane, view->farPlane);
+    SetProjection(DAT_0056b0ac, view->fov, view->nearPlane, view->farPlane);
 }
 
 // FUNCTION: RALLYTROPHY 0x464ea0
@@ -221,7 +225,7 @@ void Car::DrawMirror(float dt)
     device->SetRenderState(1, 1);
     device = (RaceDeviceSlots*)DAT_0056b0ac;
     device->SetMatrix(s_view.world.m, 1);
-    SetProjection((RaceDeviceSlots*)DAT_0056b0ac, s_view.fov, s_view.nearPlane, s_view.farPlane);
+    SetProjection(DAT_0056b0ac, s_view.fov, s_view.nearPlane, s_view.farPlane);
     s_context.FUN_004b7c80((RaceDeviceSlots*)DAT_0056b0ac, &s_view);
     DAT_00501450->DrawShadowsExcept((int)&s_context, (int)&s_view, (Car*)this);
     car->stage->RenderSky((RaceDeviceSlots*)DAT_0056b0ac, &s_view);

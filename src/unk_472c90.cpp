@@ -268,10 +268,13 @@ static __forceinline void Normalize(Vec3& v)
 // Programs the projection (field of view, aspect 1, near, far). The same inline as unk_464ab0.cpp's SetProjection: the
 // original stores the three float parameters to homes ([ebp-0x28], dead dt and camera parameter slots) and pushes them
 // from registers, which a direct vf51 call does not do (2026-12-17, iteration 258).
+// 2026-12-17 (iteration 259): now the shared inline of include/rallytrophy.h. Old text:
+#if 0
 static inline void SetProjection(RenderDevice* device, float fov, float nearPlane, float farPlane)
 {
     device->vf51(fov, 1.0f, nearPlane, farPlane, 1);
 }
+#endif
 
 // original: FUN_00473470
 // NONMATCHING: RALLYTROPHY 0x473470

@@ -1947,6 +1947,7 @@ static __forceinline void W7_Zero(Vec3& v)
 // 2026-12-14 (iteration 152, rung 3b, ~32 compiles): 3614 bytes (orig 3623), insdiff --norm 88 -> 84 lines, 838 -> 824 differing bytes. Kept (natural): `q->Erase(q->first, q->last)` (reads the range through q like the original; moves the `lea edi`/push order), query bounds stored in struct order minX,minY,minZ,maxX,maxY,maxZ (the original's 0x14..0x28 order). No gain: `k = -kRay; dir.x *= k` split (90), `double k` (211), dir built component-wise from up*k (131), mode/sphere store swap, mx before mn (102), mn/mx declaration swap, z20ac after the z1354 loop or after z20b8, asm-macro operand declaration permutations (6, worse or equal), hitNormal store permutations (84-89; y,z,x gives 777 bytes but 89 lines), spring-top reload clamp variants (3625/89 with `top = v->spring[i].top` in the then-branch; 3616-3621/93-99 with direct re-read), initialised dummy locals as symbol-count reactor (no effect or worse). Left: sqrt tree vs reload clamp, mode-store position after Erase, `dir *= k` fmul/push interleave, settle-loop `fld st(0); fmul [dir.x]` operand order.
 // 2026-12-15 (iteration 215): the preamble (maxStrength .. wheel Reset) writes Car members through W7_Zero (a __forceinline Vec3 clear): 824 -> 773 differing bytes, 3614 bytes as before; the middle part uses Car's spring, skid, frontStatic / rearStatic, tireWidth / tireRadius, hitPoint / hitDepth, tyreSurface members. W7_Car shrank to wheel / body / query / stage / hitNormal (ScenePoint wheel and body fields, CarTrace as the query class, Stage tables, Vec3 hitNormal).
 // 2026-12-17 (iteration 256, math-level sweep): sqrtf 749 -> 754; not kept.
+// 2026-12-17 (iteration 259, ~30 compiles): 749 -> 745 differing (3614 bytes), raw insdiff -/+ lines 86 -> 76: the asm operand homes declared in the original's store order (loop 1: point, matrix, result -> matrix home [ebp-0x3c] stored before result [ebp-0x40]; final loop's TRANSFORM_ADD: point before result -> lea order &u/&wp as the original). SIZE LEVER (header, not kept): the spring clamp is a member-accessor read twice, `if (f > w->local.y - spring[i].MinLength()) f = w->local.y - spring[i].MinLength();` with `float MinLength() const { return suspMin; }` on EmptyBlock<0x34> (include/unk_45e480.h, prototyped in a scratch copy): 3623 bytes = original, 143 differing, raw 54, --norm 50, and the sqrt tree no longer flips (the iteration-122/136/152 obstacle is gone after the iteration-215 Car-member rewrite); the file-local W6_Rd(&spring[i].suspMin) read (the accessor UpdateWheelContact uses for the same field and clamp) gives the same 143 but is a steering read here. Left at 143 (all scheduling): trans[1]/trans[2] zero stores one slot off around the pos.x fstp (pos/trans orders and chains: same), the query limit store after Erase (sinks; same as 0x4581f0), `dir *= k` push/fmul interleave in loops 1-2, b's home store after the fwd.y fsub, qp copy-ctor int loads, settle-loop `fld st(0); fmul dir.x` (k * dir.x / `(k = -len)`: same or worse). No gain: `body->pos = pos`, trans before pos, b declared after the fwd.z line or before W7_CROSS (3607 / 1662), plain re-read / ternary / swapped-compare clamp forms (CSE'd: 3612-3614).
 void Car::PlaceAt(StartPosition* start, void* world)
 {
     W7_Car* v = (W7_Car*)this;
@@ -2052,8 +2053,8 @@ void Car::PlaceAt(StartPosition* start, void* world)
             Vec3 wp;
             {
                 const float* point = &v->wheel[i].local.x;
-                float* result = (float*)&wp;
                 const float* matrix = (const float*)&body->right;
+                float* result = (float*)&wp;
                 W7_TRANSFORM();
             }
             wp.x += body->pos.x;
@@ -2215,8 +2216,8 @@ void Car::PlaceAt(StartPosition* start, void* world)
             {
                 const float* trans = (const float*)&v->body->pos;
                 const float* matrix = (const float*)&v->body->right;
-                float* result = (float*)&wp;
                 const float* point = (const float*)&u;
+                float* result = (float*)&wp;
                 W7_TRANSFORM_ADD();
             }
             if (!q->ContactList(rr + 0.01f, &wp, &v->hitNormal[i].x, &hitDepth[i].x, &hitPoint[i].x, &wheelSurface[i])) {

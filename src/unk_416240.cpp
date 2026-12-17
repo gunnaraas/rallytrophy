@@ -65,7 +65,8 @@ struct SndPath {
         }
         unsigned int n;
         if (0 < m && Grow(n = m + len, false)) {
-            memcpy(ptr + len, s, m);
+            // 2026-12-17 (iteration 259): xstring's _Tr::copy (was `memcpy(ptr + len, s, m);`): the original's count copy in eax.
+            std::char_traits<char>::copy(ptr + len, s, m);
             Eos(n);
         }
     }
@@ -98,7 +99,8 @@ struct SndPath {
         }
         unsigned int e;
         if (0 < n && Grow(e = n + len, false)) {
-            memcpy(len + ptr, x->ptr == 0 ? NullStr::Get() : x->ptr, n);
+            // 2026-12-17 (iteration 259): xstring's _Tr::copy (was `memcpy(len + ptr, x->ptr == 0 ? NullStr::Get() : x->ptr, n);`).
+            std::char_traits<char>::copy(ptr + len, x->ptr == 0 ? NullStr::Get() : x->ptr, n);
             ptr[len = e] = 0;
         }
     }
@@ -141,83 +143,96 @@ SampleHolder* Stage::SoundForRoll(int i)
 // 2026-12-14 (iteration 163, rung 3b, ~0 compiles): re-read all history, ehmap (no EH frame to compare) and sizegap: gap is the cloned early-return path dtor (+30) offset by -19/-5/-4/-3 in AppendA/AppendS; every remedy for that (nesting, goto, do-while, for(;;), ctor-before-Exists, 3-exit) is already recorded, so no new compiles were spent. No change kept.
 // 2026-12-15 (iteration 234): Stage member (was StageSoundLoader::LoadSoundFiles: number = stageCount, dir = name (the StString
 // stand-in of the std::string), npfRecs / npfCount, sfxCount = pointCount, sfx = sounds24d4).
+// 2026-12-17 (iteration 259, ~40 compiles): 1838 -> 1822 bytes (the original's size), 807 -> 10 differing, raw insdiff 224 -> 20 lines.
+// (1) Both phases inside one `do { ... } while (0)` with `break` for the missing .spf: f2 is then declared in a block that
+// encloses phase 1's `if (Exists) { File f; }`, so f and f2 keep separate slots (esp+0x4c / +0x40c4, frame 0x8138) AND the
+// early exit jumps straight into the single path-dtor tail (original `je 0x41692d`, epilogue duplicated after the inline
+// dtor's two arms). Wrapping only phase 2 (2026-11-16 / 2026-12-14 tries) shares f's slot. Same behaviour as the early return.
+// (2) num is ONE function-scope char[4] for both _itoa calls and magic/ver are separate ints: the original's small slots are
+// $T/tmp 0x20, count/i 0x24, num 0x28 (exactly 4 bytes: ver is at 0x30, magic 0x2c), count2 0x34, idx 0x38, this 0x3c. A
+// function-scope char[8] makes the frame 4 bytes larger (0x8130); block-scope char[8] shares tmp's slot (num at 0x20). Like
+// 0x487b50's buffer[4], the original's buffer overflows for stage numbers >= 1000 (stages are 1..N, single digits); kept as
+// the original has it, which reverses the 2026-11-01 num[8] ruling above. The struct header h costs 6 bytes (16 differing).
+// (3) SndPath::AppendA / AppendS copy through std::char_traits<char>::copy (xstring's _Tr::copy) instead of memcpy: the rep movs
+// count copy is in eax as in the original (809 -> 267 with AppendA, -> 10 with AppendS; AppendS also loses its 2-byte register
+// swap). Left (10 bytes): at all five append copies the original loads path.ptr before path.len (`lea edi,[len+ptr]`), ours
+// len before ptr. No effect: `len + ptr`, `&ptr[len]`, `ptr + size()`, two-level append(s) -> append(s, n), xstring's
+// `if (m > 0) { n = len + m; if (Grow(n)) ...}` form, SndPath as a class template, 1..12 typedefs before SndPath (not a
+// symbol-count tie), a real `std::string +=` at the .spf site (same len-first order). Previous body: commit a150de8.
 void Stage::LoadSoundFiles()
 {
     int idx, count2;
-    struct { int magic, ver; } h;
+    char num[4];
+    int magic, ver;
     npfRecs = 0;
     npfCount = 0;
     SndPath path(*(std::string*)&name);
-    path.AppendOut("data/stage", strlen("data/stage"));
-    {
-        char num[8];
+    do {
+        path.AppendOut("data/stage", strlen("data/stage"));
         _itoa(stageCount, num, 10);
         path.AppendOut(num, strlen(num));
-    }
-    path.AppendA(".npf");
-    if (File::Exists(path.c_str())) {
-        File f;
-        f.Open(path.c_str(), 0x81);
-        f.Read(&h.magic, 4);
-        f.Read(&h.ver, 4);
-        if (h.magic == 0x1234 && h.ver == 100) {
-            int count;
-            f.Read(&count, 4);
-            npfCount = count;
-            NpfRec* recs = new NpfRec[count];
-            npfRecs = recs;
-            for (int i = 0; i < count; i++) {
-                NpfRec* r = recs + i;
-                for (int j = 0; j < 4; j++) {
-                    int tmp;
-                    f.Read(&tmp, 4);
-                    r->id[j] = (char)tmp;
-                    if (tmp != -1)
-                        DAT_0056b0b0->LoadSpeech(tmp);
+        path.AppendA(".npf");
+        if (File::Exists(path.c_str())) {
+            File f;
+            f.Open(path.c_str(), 0x81);
+            f.Read(&magic, 4);
+            f.Read(&ver, 4);
+            if (magic == 0x1234 && ver == 100) {
+                int count;
+                f.Read(&count, 4);
+                npfCount = count;
+                NpfRec* recs = new NpfRec[count];
+                npfRecs = recs;
+                for (int i = 0; i < count; i++) {
+                    NpfRec* r = recs + i;
+                    for (int j = 0; j < 4; j++) {
+                        int tmp;
+                        f.Read(&tmp, 4);
+                        r->id[j] = (char)tmp;
+                        if (tmp != -1)
+                            DAT_0056b0b0->LoadSpeech(tmp);
+                    }
+                    f.Read(r->pointA, 0xc);
+                    f.Read(r->pointB, 0xc);
                 }
-                f.Read(r->pointA, 0xc);
-                f.Read(r->pointB, 0xc);
             }
+            f.Close();
         }
-        f.Close();
-    }
-    path.Assign(*(std::string*)&name, 0, std::string::npos);
-    path.AppendA("data/stage");
-    {
-        char num[8];
+        path.Assign(*(std::string*)&name, 0, std::string::npos);
+        path.AppendA("data/stage");
         _itoa(stageCount, num, 10);
         path.AppendA(num);
-    }
-    path.AppendA(".spf");
-    if (!File::Exists(path.c_str()))
-        return;
-    File f2;
-    f2.Open(path.c_str(), 0x81);
-    f2.Read(&h.magic, 4);
-    f2.Read(&h.ver, 4);
-    if (h.magic == 0x3100 && h.ver == 100) {
-        f2.Read(&count2, 4);
-        pointCount = count2;
-        SoundSource* src = new SoundSource[count2];
-        sounds24d4 = src;
-        for (int i = 0; i < pointCount; i++) {
-            Vector3 pos;
-            f2.Read(&pos, 0xc);
-            f2.Read(&idx, 4);
-            SfxRec* r = (SfxRec*)((char*)DAT_0056b0c8 + idx * 0x20 + 0x139490);
-            path.AssignB("data/soundfx/");
-            path.AppendS(r);
-            src[i].is3D = true;
-            src[i].loop = true;
-            src[i].SetSample(DAT_0056b0b0->LoadSample(path.c_str()));
-            src[i].SetVolume(r->volume * DAT_0050143c / 100);
-            src[i].SetRange(r->nearDist, r->farDist);
-            pos.y = pos.y + r->height;
-            src[i].SetPosition(&pos);
-            DAT_0056b0b0->AddSource(&src[i]);
+        path.AppendA(".spf");
+        if (!File::Exists(path.c_str()))
+            break;
+        File f2;
+        f2.Open(path.c_str(), 0x81);
+        f2.Read(&magic, 4);
+        f2.Read(&ver, 4);
+        if (magic == 0x3100 && ver == 100) {
+            f2.Read(&count2, 4);
+            pointCount = count2;
+            SoundSource* src = new SoundSource[count2];
+            sounds24d4 = src;
+            for (int i = 0; i < pointCount; i++) {
+                Vector3 pos;
+                f2.Read(&pos, 0xc);
+                f2.Read(&idx, 4);
+                SfxRec* r = (SfxRec*)((char*)DAT_0056b0c8 + idx * 0x20 + 0x139490);
+                path.AssignB("data/soundfx/");
+                path.AppendS(r);
+                src[i].is3D = true;
+                src[i].loop = true;
+                src[i].SetSample(DAT_0056b0b0->LoadSample(path.c_str()));
+                src[i].SetVolume(r->volume * DAT_0050143c / 100);
+                src[i].SetRange(r->nearDist, r->farDist);
+                pos.y = pos.y + r->height;
+                src[i].SetPosition(&pos);
+                DAT_0056b0b0->AddSource(&src[i]);
+            }
         }
-    }
-    f2.Close();
+        f2.Close();
+    } while (0);
 }
 
 

@@ -7079,3 +7079,93 @@ Untouched by this sweep: floor sites (445e80 tried before, worse), `double`-valu
   (s++ at the end of the body; the original's !found path jumps past it). UpdatePathTarget accepted on the listing evidence (NLEN
   order, AddV reading unk140 through ebx; raw 933 -> 925) although differing bytes rose 3153 -> 3167 and size went 3838 -> 3826.
   Header lead: SetProjection is now defined in unk_464ab0.cpp and unk_472c90.cpp — one shared inline in a header is the original's shape.
+
+## Iteration 259 (LoadSoundFiles, SetProjection) (2026-12-17)
+
+- **Stage::LoadSoundFiles 0x416260 (src/unk_416240.cpp, ~45 compiles): 1838 -> 1822 B (the original's size), 807 -> 10 differing,
+  raw insdiff 224 -> 20 lines.** Still NONMATCHING. Same behaviour (previous body: commit a150de8).
+  - **Scope lever: an enclosing block keeps two big locals apart.** Sibling blocks share slots, so `if (Exists) { File f; }` then
+    `if (Exists) { File f2; }` gives one 0x4078 slot; f2 at function scope after `if (!Exists) return;` keeps two slots but clones the
+    path destructor at the return (+30 B). The original has both: two slots and the missing-.spf exit jumping straight into the one
+    path-dtor tail (whose epilogue VC6 then duplicates after the inline dtor's two arms). Both phases inside one
+    `do { ... } while (0)` with `break` give exactly that, because f2's scope (the do block) encloses phase 1's block. Toy check
+    (VC6 testbed): sibling ifs, nested ifs, else, for, `goto` over a `{ File f2; }` block all share; only the enclosing block
+    (do/while + break, or equivalently a goto out of it) keeps 0x8004 vs 0x4004. Wrapping only phase 2 shares (the older tries).
+  - **Buffer size from the slot map:** the original's small slots are $T/tmp 0x20, count/i 0x24, num 0x28, magic 0x2c, ver 0x30,
+    count2 0x34, idx 0x38, this 0x3c: num has exactly 4 bytes. One function-scope `char num[4]` for both _itoa calls (and separate
+    magic/ver ints) reproduces the frame; char[8] at function scope makes it 4 bytes larger, char[8] per block shares tmp's slot.
+    This reverses the 2026-11-01 num[8] ruling of this function on the 0x487b50 precedent (buffer[4], "keep the bug"): the
+    original overflows for stage numbers >= 1000 (stages are single digits). Flagged for the merge review; without it the
+    function stays at 1819 B / ~830 differing.
+  - **`std::char_traits<char>::copy` in string stand-ins, not memcpy:** xstring's _Tr::copy puts the rep-movs count copy in eax as
+    the original (AppendA: 809 -> 267; AppendS: -> 10 and its 2-byte register swap gone). Same finding as iteration 39 (RunAttract).
+  - Left (10 B): at all five append copies the original loads path.ptr before path.len (lea base = len), ours len before ptr (base
+    = ptr). Not the expression (`len + ptr`, `&ptr[len]`, `ptr + size()` identical), not the stand-in (a real `std::string +=` at the
+    .spf site gives the same len-first order; SndPath as a class template, xstring's two-level append and `if (m > 0)` forms
+    identical), not a symbol-count tie (1..12 typedefs before SndPath: no change). Both orders occur in the original (Slot3 0x43ba03
+    len-first, 0x43ba6c ptr-first, both real-string code), so it is context; LoadReset 0x414c23 (exact, real string) is ptr-first.
+- **SetProjection (fov, aspect 1, near, far through RenderDevice::vf51) is one inline in include/rallytrophy.h** after RenderDevice;
+  the copies in src/unk_464ab0.cpp (on the RaceDeviceSlots view, SetClear) and src/unk_472c90.cpp are in dated `#if 0` blocks, and the
+  mirror's three calls pass DAT_0056b0ac (a RenderDevice*) instead of `(RaceDeviceSlots*)DAT_0056b0ac`. Both TUs identical per function
+  (RainEffect::Update 3304 / 2747). Reactors: the inline alone flipped LoadConfig 0x411600 (3 B), FUN_004a2440 (1973 B) and SnowFall
+  0x474c50 (4 B); typedef probe after it: LoadConfig exact at +5, +8, +10 (not 1-4, 6, 7, 9), the other five reactors exact at +5 and
+  +8. Settled with +5 real symbols: RenderDevice::vf23(float) / vf24(int) / vf41(int, float, float), the signatures the
+  RaceDeviceSlots view calls at the same slots (Slot23(1.0f), Slot24(2), Slot41(5, 0.04f, 0.49f)); tagged fakematch (residue) in the
+  header, old lines in `#if 0`. All six reactors exact.
+- Full: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; every NONMATCHING listing identical to main except LoadSoundFiles;
+  reloccheck 0 definite (104); relocset 6 of 61; ehcheck 2 definite; phantoms 515 definite (no new row).
+
+## Iteration 259 (PlaceAt, ShadowUpdater::Update) (2026-12-17)
+
+- **ShadowUpdater::Update 0x4b9d30 (src/unk_4b9d30.cpp): raw insdiff -/+ lines 463 -> 366, --norm 171 -> 94, frame 0x218 -> 0x224 (the
+  original's), EH structure now the original's (ehcheck --nonmatching: frame hints only; maxState 10 -> 9); 1723 -> 1704 B (orig 1750),
+  differing 942 -> 1195 (positional: every slot below w is still shifted).** Still NONMATCHING. ~75 compiles.
+  - **BEHAVIOUR FIX.** `av` (Vec3, EH state 5), `up` / `u`, `d` and the c0..c2 camera-position copy are the four rows of ONE Mat4Local
+    `axes` (side, up, view direction, eye: the original's -0x4c..-0x10 block, state 5 = its destructor). invAxes.SetInverseOf (0x472c90 =
+    SceneTransform::SetInverseOf, a 4x4 transpose at stride 4) was given &av.x and read unrelated stack floats as rows 1-2; and
+    invAxes.m[13] / m[14] paired up/d's z with the camera's y (`u[2] * c1 + u[1] * c2`). Now proper dots in the original's term order
+    (m[12] x, z, y; m[13] / m[14] y, z, x). The second X87Cross writes into the up row itself (the original's -0x3c; the up vector
+    re-orthogonalised, not a second variable).
+  - Also from the listing: Mat4Local declaration order axes, invAxes, clip, q (ehmap: state 6 is the SetInverseOf target at -0x1b0,
+    7 = clip, 8 = q; bytes identical, EH map now right); `Set3(float*, const Vec3&)` copies the operator- temporary into the dir row (no
+    named Vec3: the original has no EH state for it; ours had state 9) and the camera position into the eye row (one &cam->pos base:
+    `add edi,0x14; push edi` and [edi]/[edi+8]/[edi+4] as the original); the centre transform through X87XformT (the original's
+    param homes -0x58/-0x50 are shared with X87Cross's, so it was an inline function; the four one-use mA/mT/mO/mP pointers are gone);
+    the `a` alias of av dropped (norm 124 -> 96 alone); x and z normalised in place before atan2 (the original spills len and divides
+    from memory: `fstp len; fdiv len; fld z; fdiv len`).
+  - **Frame tie (name-keyed):** invBody/invProd (both 64 B, 4 refs each) swap slots with the names only (toBody/toProd or swapped names
+    flip them; invRel/relInv/prodInv/bodyInv/invProduct/worldToBody... do not). invCam/invAxes do not react to renames.
+  - Left: the operator- temporary sits at the frame bottom (orig -0x60 next to `this`, sharing a 16-byte pool with the inline-param homes
+    -0x58/-0x50 and len; header probe without ~Vec3 does not move it), so all slots below w are 0x10-0x1c off; ang in a frame slot (orig
+    cam's arg slot +0xc with z and f4; f8 at +8); z int copy hoisted into the invProd block; X87Cross homes stored before the operator-
+    call; dir normalise holds dir.z twice (fstp st(2) core; double z/y forms 102-136 norm, not kept); loop g2/g4 spills; Dot3 x-term
+    operand ties.
+  - Header lead (include owner): Mat4Local (include/unk_4b9d30.h) is SceneTransform (SetInverseOf 0x472c90 and Multiply 0x4b5540 are
+    SceneTransform members; empty ctor/dtor, 64 bytes): a retype would retire a view.
+- **Car::PlaceAt 0x45cc30 (src/unk_45ad10.cpp): 749 -> 745 differing (3614 B, orig 3623), raw 86 -> 76.** The asm operand homes declared
+  in the original's store order (loop 1 point, matrix, result; final loop's TRANSFORM_ADD point before result). ~30 compiles.
+  - **Size lever (header, not kept):** the spring clamp as a member accessor read twice — `if (f > w->local.y - spring[i].MinLength())
+    f = w->local.y - spring[i].MinLength();` with `float MinLength() const { return suspMin; }` on EmptyBlock<0x34>
+    (include/unk_45e480.h; prototyped in a scratch copy, restored): **3623 B = original, 143 differing, raw 54, --norm 50**, the other
+    functions of the file unchanged. VC6 CSEs every plain spelling (re-read, ternary, swapped compare: 3612-3614); an inline accessor
+    read is not CSE'd, giving the original's `fld top; fld ly; fsub st,st(1) ... fld top; fld ly; fsub st,st(1)` reload. The
+    iteration-122/136/152 obstacle (the sqrt tree flipping with the reload) is gone since the iteration-215 Car-member rewrite. The
+    file-local W6_Rd(&spring[i].suspMin) gives the same 143 (it is the read UpdateWheelContact already uses for the same field and the
+    same clamp), but is a steering read in a NONMATCHING function, so not kept. With the header accessor UpdateWheelContact's
+    W6_Rd(&r[-3]) reads could become the same member call.
+  - Left at 143 (scheduling only): trans[1]/[2] zero stores around the pos.x fstp, query limit store after Erase (as 0x4581f0), `dir *= k`
+    push/fmul interleave in loops 1-2, b's home store after the fwd.y fsub, qp copy int loads, settle-loop `fld st(0); fmul dir.x`.
+- Car::UpdateWheelContact 0x45c700: not attempted (budget); unchanged 1138 / 235.
+- Result (one full run): MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 104 findings, 0 definite; relocset 6;
+  ehcheck 2 definite; phantoms 515 definite; analysis/*.txt identical to main (phantom-findings.txt regenerated with only a stale
+  line number in src/unk_49b8e0.cpp, restored). Changed: src/unk_4b9d30.cpp, src/unk_45ad10.cpp (no header), this section. Every `//`
+  line of the main repo's versions of both files is present. ~105 single-file compiles + 1 full run.
+- Merge review (iteration 259): both accepted. LoadSoundFiles 807 -> 10 at the original size (one do { } while (0) around both
+  phases; char_traits::copy in the SndPath stand-in; `char num[4]` accepted: the original's frame leaves exactly 4 bytes, the overflow
+  for stage numbers >= 1000 is the original's and is documented at the declaration for the port — same ruling as 0x487b50 and
+  iteration 252's InitEnvironment). SetProjection is one inline in rallytrophy.h; reactors settled with real vf23/vf24/vf41
+  parameters (tagged). ShadowUpdater::Update: BEHAVIOUR FIX — av/up/d/eye are the four rows of one Mat4Local `axes` (SetInverseOf
+  read rows 1-2 from unrelated stack floats; invAxes m[13]/m[14] paired wrong components); frame and EH states now the original's;
+  differing 942 -> 1195 is positional (raw 463 -> 366). The in-place x/z normalise before atan2 keeps the same meaning (direction,
+  scaled) — not iteration 151's angle-into-z reuse. PlaceAt 749 -> 745. LEADS for the next header owner: EmptyBlock<0x34>::MinLength()
+  accessor (include/unk_45e480.h) gives PlaceAt 3623 B (original size) / 143 differing; Mat4Local = SceneTransform.
