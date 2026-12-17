@@ -298,6 +298,10 @@ int FUN_004a1fe0(HINSTANCE instance)
 // loop-top `{ result = 0; break; }` = the current 1-byte layout; break then `if (j < count)` 459; goto into the then arm, goto past an after-loop
 // `result = 0`, `for(;;){... break;}` / `while (found) {... break;}` wrappers, `return found && <forceinline helper>()`, `if (found) { found = false; for ... }
 // return found != 0;` (441, one exit), objbase `*GetGuid() == DAT_0056b8c8.adapter` (same 1 byte plus `mov edi,0` after the call): no gain.
+// 2026-12-17 (iteration 251, 2 compiles, no change): read HashMap::Find 0x402e40 and T_56b0b4::SetForceGain 0x497a90. Find's layout comes
+// from an outer loop whose natural exit IS the shared tail E (fall-through), an `if (match) { inner loop; break; }` whose inner guard jumps back
+// into E and whose inner bottom falls into a clone; here E is the fall-through of the `found` test, so the source needs a construct whose
+// fall-through exit (not a then arm) is the return-0 block. `if (!found) return found;` and the miss as `return found = false;` (same 1 byte).
 int FUN_004a2270(void)
 {
     bool found = false;

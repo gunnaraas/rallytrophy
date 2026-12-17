@@ -253,6 +253,20 @@ static inline float Length(const ScenePoint& v) { return (float)sqrt(v.x * v.x +
 // schedule flip); with the same form also for Length(f) the q * ratio hunk is right too (78; left: u.x hunk + that late block). The
 // implicit float->double conversion and the explicit cast give different IL; every combination of explicit casts over the five lengths tried
 // (ab, ab+f, ab+ac, ab+den+ratio, ab+f+ac, all five: 71-91) breaks the late block. sqrtf at f or ac alone changes the code (307-380).
+// 2026-12-17 (iteration 251, ~95 compiles, no change kept, still 16 bytes): CORRECTION to the iteration-250 lead: the explicit `(double)` cast
+// does NOT flip the dot-product hunks. Raw insdiff (no --norm; --norm masks the [esp+N] operands, so commutative load orders of two memory
+// operands are invisible there) still shows both dot hunks with the cast at ab, f, ab+f, ac (71-78); all 32 cast subsets over the five lengths
+// are 16 (den alone) or 59-91. Other honest length forms: uniform sqrtf 904/379, Sqrt(double) helper or double local 904/383, double products
+// 917/721 or 905/712, (double)(x*x)+... 902/100, double-returning Dot 16 (+ double Length 893/267). Inline dot sums at either/both sites
+// 71/78, block-scope typedefs 1..12 in the function, float declarations moved to the top (inv/q/ratio), ratio before r: all 16; C-style
+// `ScenePoint ab, u, ap, f, ac;` 882/735. Vec3::X()/Y()/Z() accessors in Dot/Length 199/677, in the normalise 16.
+// New observation: the original's x terms are oriented opposite to its y/z terms (dot1: ap.x first but u.y/u.z first; dot2: u.x first but
+// ac.y first; u.x = inv first but u.y/u.z the ab component first), ours uniform. Lever: the spelling of the u stores. With Vec3::operator[]
+// stores `u[0] = ab[0] * inv; u[1] = ...; u[2] = ...;` VC6 orders u's components the other way in later products: 12 bytes (left: u.x hunk,
+// dot1 x term, q * ratio); u.x as a member store with u[1]/u[2] indexed fixes dot1 completely but flips the dot2 x term (12). Written dot
+// argument order matters once u is indexed (14 for either swap; inv * ab[i] 14). Not kept: a reschedule-only spelling in a NONMATCHING
+// function. So the operand order follows how each component's node was first created, not symbol counts; the original needs u.x first
+// created between ac.x and ap.x and u.y/u.z after ap.y/ap.z (lead).
 // Barycentric weights (out->x, y, z for a, b, c) of the point p inside triangle (a, b, c).
 void __cdecl FUN_004b3470(float* a, float* b, float* c, float* p, Vec3Slot* out)
 {

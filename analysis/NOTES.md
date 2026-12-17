@@ -6576,3 +6576,44 @@ Note for the counter: attempts per note are better counted by "compiles" than da
   an explicit `(double)` cast inside Length(ab) and Length(f) fixes 2 of the 4 operand-order ties (78 B); start there. Game::Play's
   `(&soundMove)[index]` is the original's form (EH states 16..19 per member rule out an array; Play(0)/Play(1..3) sites compile to
   lea/add), evidence recorded at the line. NearestCheckpoint, FUN_004ad1d0, ServiceMenu::Init unchanged.
+
+## Iteration 251 (FUN_004b3470, ShadowMeshNodeRaw, FUN_004a2270) (2026-12-17)
+
+- FUN_004b3470 0x4b3470: no change kept, still 902/902 B, 16 differing (~95 single-file compiles; dated line at the function).
+  - **Correction to iteration 250:** the explicit `(double)` cast inside a length does NOT fix the dot-product ties. Use raw
+    `insdiff.py` (no `--norm`) for operand-order work: `--norm` masks `[esp+N]`, so a swapped load order of two stack operands
+    (`fld [a]; fmul [b]` vs `fld [b]; fmul [a]`) normalises to identical lines. With the cast at ab, f, ac or ab+f the two dot hunks are
+    still there (71-78 B); all 32 cast subsets over the five lengths: 16 (den only) or 59-91.
+  - Other honest helper forms, all worse or equal: uniform sqrtf 904/379, `Sqrt(double)` helper or double local 904/383, double
+    products 917/721, double-returning Dot 16, double Length 893/267, Vec3::X()/Y()/Z() accessors 199-677 (16 in the normalise only),
+    inline dot sums 71/78, C-style top declarations 882/735; float declaration placement (inv/q/ratio at the top, ratio before r) and
+    1..12 block-scope typedefs inside the function: 16 (not a count reactor at block scope either).
+  - New observation: the original orients x terms opposite to y/z terms (dot1 loads ap.x first but u.y/u.z first; dot2 u.x first but
+    ac.y first; u.x = `fld st(0); fmul ab.x` but u.y/u.z load ab first); ours is uniform. New lever: how u's components are stored.
+    `u[0] = ab[0] * inv; u[1] = ...; u[2] = ...;` (Vec3::operator[]) flips u's orientation in later products: 12 B (left: u.x hunk, dot1
+    x term, q * ratio). u.x as a member store with u[1]/u[2] indexed fixes dot1 completely but flips the dot2 x term (12). Once u is
+    indexed the written Dot argument order matters (14). Not kept (reschedule-only spelling in a NONMATCHING function). Reading: VC6
+    orders a commutative pair by when each operand's node was first created (newer first in our builds), so the original needs u.x's
+    node created between ac.x and ap.x and u.y/u.z after ap.y/ap.z. Lead: find the original statement shapes that create those nodes
+    in that order (ap/ac copy forms, where u is first read).
+- include/unk_46fdf0.h: ShadowMeshNodeRaw retired (`#if 0`, dated): no users since RasteriseObject reads the typed MeshNode (iteration
+  250). The header is included only by src/unk_46fdf0.cpp (unk_481390.h only names it in a comment), so none of the listed reactors sees
+  it; unk_46fdf0.cpp per-function results identical (66 marked, Prepare 404, ProjectMeshes 1792/1788 1059, RasteriseObject 29). No other
+  raw view in the header is unused (every DAT_/g_ extern has a reader or writer; ClipPlane is a typedef alias with no users, left).
+- FUN_004a2270 0x4a2270: no change, 461/461, 1 byte (2 compiles). HashMap::Find 0x402e40's layout comes from an outer loop whose natural
+  fall-through exit is the shared tail and an `if (match) { inner loop; break; }` whose inner guard jumps back into that tail; here the tail
+  is the fall-through of the `found` test. `if (!found) return found;` and the miss as `return found = false;`: same 1 byte.
+- Full: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0 (one full run); reloccheck 0 definite (105); relocset 6; ehcheck 2 definite; phantoms 517 definite. Changed: include/unk_46fdf0.h (struct under `#if 0` + dated lines), comments in src/unk_4b3470.cpp and src/winmain.cpp, this section.
+
+## Iteration 251 (2026-12-17): ReplayFiles::Load, Car::LoadTextures (rung 1, 4 compiles, no exact)
+
+- ReplayFiles::Load: 0x1d4 is the car record Read size ({int hdr; CarRecord}), not a separate allocation; the first hunk is the
+  known late `mov esi,eax` (copy sunk to the call, lea on ecx). rec/j before car: 27 (same); if/else with `!= 0` first: 54.
+- Car::LoadTextures: light sprite unka0 before color60[0]: 2923/1012; blend.src before the texture store: 2926/74. Unchanged at 35.
+- Both functions have 600+/1000+ recorded compiles; further single-store/arm reorders are exhausted. Source: only dated comment lines added.
+- Merge review (iteration 251): both accepted (comment lines plus the ShadowMeshNodeRaw retirement). Correction to the iteration
+  250 merge review: the `(double)` cast lead for FUN_004b3470 was an artefact of `insdiff --norm`, which masks [esp+N] and hides
+  swapped stack loads — judge operand-order work with raw insdiff. FUN_004b3470's real lead: the original orders x terms opposite
+  to y/z; component stores through Vec3::operator[] reach 12 (not kept: reschedule-only spelling in a NONMATCHING function).
+  ReplayFiles::Load and Car::LoadTextures: no single-store reorder left (~600 and ~1000 recorded compiles); they need structure.
+  Loop note: three Sonnet rounds on near misses at the original size (249-251) moved nothing; the gains came from types/structure.
