@@ -171,6 +171,7 @@ void U40A7B0Owner::Set58(int a, int b)
 // Merge review 2026-12-14 (iteration 148): NOT merged. The `*(ScenePoint*)c->force += ...` drag form adds two pun casts and moves away from the original (2090 -> 2076 bytes vs 2098, 1667 -> 1675 differing) for 5 fewer lines.
 // 2026-12-14 (iteration 160, rung 3b, ~24 compiles): do/while with `int i = 0` before the guard (one guard Size call like the original) and the loop bound read as `list->items.Size()` (this->list re-read, carList kept for the guard/Accept/items): this=esi/list=edi now as in the original, 2090 -> 2073 bytes (gap -8 -> -25), 1667 -> 1582 differing, insdiff 377 -> 184 lines. Variants: state test via `it` twice = 167 lines but 2065/1712 and i spills like the original (not kept); items[i]->state twice (original's form) = 2074/1657/187 because `it` then spills and i takes ebx (original: it=ebx, i/hits in slots; ref-count ranking, no natural extra `it` reference found); ++i / comma forms identical; list-> everywhere 274 lines. Left: original loads the sign word into ecx (`mov ecx,[ay]; test eax,ecx`, 9 sites, ~4 bytes each) where we emit `test [ay],eax`; XformT operand-pointer spill placement; i/hits slot homes.
 // 2026-12-14 merge review: kept the do/while loop under the existing size guard with the bound re-read through `list->` (the original has one guard Size call, re-reads this->list at the bound, and this=esi/list=edi now match), with the state test kept as `items[i]->state` twice (the `it->state` second test is a mixed spelling, not kept). 2090 -> 2074 (size further from 2098: the redundant for-guard was padding), 1667 -> 1657 differing, insdiff 193 -> 187 (merger count).
+// 2026-12-17 (iteration 256, math-level sweep): sqrtf(rq) kept (1657 -> 1656); sqrtf at the invLen site no change.
 void U40A850Prop::Fn(int dt)
 {
     int hits = 0;
@@ -242,7 +243,10 @@ void U40A850Prop::Fn(int dt)
         s.y *= 0.5f;
         s.z *= 0.5f;
         float rq = s.x * s.x; rq = s.z * s.z + rq; rq = s.y * s.y + rq;
+#if 0 // 2026-12-17 (iteration 256, math-level sweep): sqrtf (one inline level) 1657 -> 1656 differing. Old line:
         float rad = (float)sqrt(rq);
+#endif
+        float rad = sqrtf(rq);
         s.x += mn.x;
         s.y += mn.y;
         s.z += mn.z;

@@ -158,6 +158,7 @@ inline float ViewDepth(const float* m, const Vec3& p)
 // 2026-12-14 (iteration 145, rung 3b, ~45 compiles): no gain, 1759 / 1208 differing / 42 lines unchanged. Tried: ScaleVec for R too, all four ScaleVec operand spellings, split s/s2 locals for R/U (42 each); R scale through `double s` (135); 1-5 initialised float locals before quad (46, lever s); pointer loop for the quad init (139); 12 random group-order shuffles of the init loop body (47-66); nsn as double (69), second call `-sn, sn` (125) or `nsn, sn` (94). Finding: the original's -sn temp A sits at a normal slot [ebp-0x38] below c (-0x44..-0x3c), our nsn takes the dead device param slot [ebp+8], which is what makes the frame 4 bytes small and shifts every slot; nothing natural keeps it out of [ebp+8].
 // 2026-12-14 (iteration 152, rung 3b, ~75 compiles): no gain, 1759 / 1208 differing / 42 lines unchanged. Tried: R/U scale in 7 spellings (size direct, s local, ScaleVec for both: 75-124 insns), Dot operand order (2 argument orders x 14 term spellings in a file-local helper, const-ref/pointer/local -d and axis: Vec3 nd locals grow the frame to 1791-1809), ls in all 6 term orders as one expression and as accumulated sums (best q: x,z,y accumulated: 71 insns but 44 insdiff lines, worse), Vec3::Length/SquaredLength for the normalise, exponent/ang/col/depth spellings, second FlareUV call as (nsn, sn) (1728 bytes, 215). Left: inv popped via `fld mem; fmul st,st(1)` in the normalise (VC6 keeps `fld st(0)` for y/z without yy/zz copies), A spill slot, Dot loads the -d temp first.
 // 2026-12-14 (iteration 160, rung 3b, ~35 compiles): no gain, 1759 / 1208 differing / 42 lines unchanged. Tried: R/U scale with s/size/separate t locals and direct camera->up reads (42-138 lines; ScaleVec(U) form is still best), indexed/reference quad-init loops (42), Dot via `const Vec3& nd = -d` as inline sums in 4 term orders and double (45-49, frame grows 24 bytes), ang in 4 spellings (42-50), 5 orders of the eight quad[].position +=/-= statements (52-94). Left: unchanged from iteration 152.
+// 2026-12-17 (iteration 256, math-level sweep): cosf at the cos site kept (1208 -> 1204); sinf alone 1204; both 1207; powf: no change.
 void CityLight::Render(RenderDevice* device, Camera* camera)
 {
     Vec3 d;
@@ -248,7 +249,10 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
         float upAngle = (d.z * camera->Up().z + d.y * camera->Up().y + d.x * camera->Up().x) * 0.7f;
         float ang = rightAngle + upAngle;
         ang = ang * 3.1415927f;
+#if 0 // 2026-12-17 (iteration 256, math-level sweep): cosf 1208 -> 1204 differing. Old line:
         float cs = (float)cos(ang) * 0.5f;
+#endif
+        float cs = cosf(ang) * 0.5f;
         float sn = (float)sin(ang) * 0.5f;
         float nsn = -sn;
         FlareUV(quad, cs, sn, nsn);

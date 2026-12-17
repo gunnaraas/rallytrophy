@@ -285,6 +285,7 @@ struct AiSpline : Vec3Slot {
 // 2026-12-14 (iteration 156, rung 3b, ~34 compiles): AiSpline::SetD (t^2 held as a double across the y and z stores, as in 0x49e3d0) in the six arm sites, `double pz = P.z` for lp, `double qy, qz` for the Q norm, `double dA`, d1s/d2s summed z, y, x (n.y is 0 there, so the value is unchanged; the original loads the y term second): size 3838 -> 3872 (orig 3877), differing bytes 3151 -> 3174, insdiff --norm lines (match.py then insdiff, +/- count) 236 -> 214. No gain: NLEND unrounded divisor (268), tail Vec3Slot alias for unk140 (size 3857/3835, insdiff 212/230), Q built inside the if (330), one-expression qs (233), unrounded sqrt for iq (239), double dB (229), double t (590), unk78 operand swap (same), chained unk18 = d1 (same). Left: la/lb fxch+fdiv (needs a one-use double temp), zero held on the FPU stack from C.y, unk140 via ebx, ebp zero register, P/Q slot sharing.
 // 2026-12-14 merge review: kept SetD (t^2 used by two stores, as `double width` in 0x49e3d0), double dA (two compares) and the z,y,x d1s/d2s order (the original loads the y term second). Dropped the one-use `double pz` / `double qy, qz` widening copies (steering: 3872 bytes / 3174 / 214 lines, saved as leads/aidriver_49c130_doublecopies_3872.cpp). Kept state: 3838 -> 3850 of 3877, 3151 -> 2728 differing, insdiff 236 -> 217.
 // 2026-12-14 (iteration 159) re-review: SetD reverted. In 0x49e3d0 the original's spline stores are exactly the plain Set sequence (SetD there makes every site worse), so the original had one Set; a double twin used only here is a context steer, not the source. Without SetD: 3838 bytes, 3153 differing, insdiff 221 (double dA and the z,y,x sums kept).
+// 2026-12-17 (iteration 256, math-level sweep): sqrtf at all sites 3153 -> 3159; not kept.
 #define POS (&car->body->position)
 // original sums |nearest|^2 as (x*x + z*z) + y*y
 #define NLEN(v) ((float)sqrt(((v).x * (v).x + (v).z * (v).z) + (v).y * (v).y))
@@ -792,6 +793,7 @@ extern float DAT_004e1348, DAT_004e27c0;
 // 2026-12-14 (iteration 179): the two lines above refer to the CarBody `velocity` float[3] used through casts; since the single CarBody definition (include/unk_41b9e0.h) the member is typed (`vel`), the code was edited accordingly.
 // 2026-12-14 (iteration 155, rung 3b, ~34 compiles): u2 as one expression `(u - 1.0f) * segLen * f2` (same association): 2612 -> 2616 bytes (orig 2631), insdiff --norm 94 -> 92, differing 1287 -> 1319 (the 4-byte shift moves later code; the else arm now only differs in scheduling). Tried without gain: the join fold of the y*y terms is the whole size gap (-10 bytes each in sl and len2): it only breaks when ONE path stores y as an int (`*(int*)&dir.y = 0` in the loop alone keeps both sums, insdiff 99, but VC6 shares one `xor ecx,ecx` for the two int zeros where the original has immediates; volatile float, float*, forceinline ZeroY, zeros placed after acc/ls0, no zero on either path: all fold or worse); CopyXZ for the pre-loop dir2 (identical), lateral.z via double (identical), else-arm unk48.x operand orders/`m = unk80` first/pointer read (canonicalised or 123 lines), SetV in x,z,y order for unkc8 (identical), sideways.x = unk48.x - pos.x with z copied (2604/104: z stays on the FPU via fst, original int-copies it), `double segLen` (QWORD spill, 1881), (u-1)*(segLen*f2) (2620/1292/92, re-association), 1-3 initialised unused locals (lever s: no effect). Left: y*y terms, t dups (`fld st(0); fld st(1)`, fstp+fld before the compare), lateral.z fst vs fstp+fld, sideways z int copy, unkc8 store order x,z,y.
 // 2026-12-14 merge review: kept the one-expression u2 (same association as the two statements): size 2612 -> 2616 toward 2631, insdiff 94 -> 92; differing bytes 1287 -> 1319 only from the 4-byte shift. The loop-only int pun on dir.y/dir2.y (y*y terms back) is steering and was not kept.
+// 2026-12-17 (iteration 256, math-level sweep): sqrtf at the lateral/sideways lengths (963, 982) kept (1319 -> 1318); at 880/931 neutral; in the shared AiVec3 helpers 49e3d0 gets worse (1526 -> 2332).
 float AIDriver::FUN_0049d970()
 {
     Vec3Slot sideways;
@@ -960,7 +962,10 @@ float AIDriver::FUN_0049d970()
     lateral.z = -unk60.x;
     lateral.y = 0;
     unk48.y = 0;
+#if 0 // 2026-12-17 (iteration 256, math-level sweep): sqrtf at the two lateral/sideways lengths 1319 -> 1318 differing. Old line:
     float len1 = (float)sqrt(lateral.z * lateral.z + lateral.x * lateral.x);
+#endif
+    float len1 = sqrtf(lateral.z * lateral.z + lateral.x * lateral.x);
     float inv = 1.0f / len1;
     lateral.x = inv * lateral.x;
     lateral.z = inv * lateral.z;
@@ -979,7 +984,10 @@ float AIDriver::FUN_0049d970()
     sideways.x -= car->body->position.x;
     sideways.z -= car->body->position.z;
     float sx = sideways.x; sideways.x = sideways.z; sideways.z = -sx;
+#if 0 // 2026-12-17 (iteration 256, math-level sweep): sqrtf at the two lateral/sideways lengths 1319 -> 1318 differing. Old line:
     float inv2 = 1.0f / (float)sqrt(sideways.z * sideways.z + sideways.x * sideways.x);
+#endif
+    float inv2 = 1.0f / sqrtf(sideways.z * sideways.z + sideways.x * sideways.x);
     sideways.x = inv2 * sideways.x;
     sideways.y = inv2 * sideways.y;
     sideways.z = inv2 * sideways.z;

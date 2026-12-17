@@ -265,6 +265,7 @@ static inline void WheelAddTorque(float* t, const Vec3& v) { float x = t[0]; t[0
 // Merge review 2026-12-14 (iteration 149): NOT merged. Folding the lonLen2 assignment chain into one expression moves the size away from the original (3536 -> 3524 vs 3573) for 3 fewer lines.
 // 2026-12-14 (iteration 158, rung 3b, ~42 compiles): size gap -37 -> -20: double locals for the lon components the original keeps on the FPU (`double zz = lon.z; double yy = lon.y; double xx = lon.x`, used in the lonLen2 compare only; the sqrt/normalise keep float reads), and `matrix = body->rotation;` repeated before the forward-axis WHEEL_XFORM (the original re-stores its matrix home for each block): 3536 -> 3553 bytes (orig 3573), 2853 -> 2589 differing, insdiff --norm 179 -> 169 lines. No further XFORM blocks in the original (its 4 x87 blocks are the 3 macro uses + X87Xform). Not kept: double f4 for unk2f4 in the lat relax (3531, 163 lines), fabs(-lonVel) in the slip-ratio division (reproduces the re-fabs but adds an fchs: 3541), double xx also in the sqrt (3548, 2515 differing, 171), zz/yy in the sqrt/normalise (3538-3555, 170-207 lines), u-expression operand orders (canonicalised, no effect), const-ref/field-wise lon copies (EH state change). Left: z copy store before the compare (orig reads z straight from the call result), ld store at the load test, fabs(lonVel) re-reads in slip-ratio and lat relax, spin sign-test copy, u den-first order.
 // 2026-12-14 merge review: kept the per-block `matrix = body->rotation;` re-store (the original re-homes the matrix before each asm block, as the existing code already does for the second block): 3536 -> 3539, 2853 -> 2821, insdiff 179 -> 176. Dropped the one-use `double zz/yy/xx` widening copies (steering; 3553 / 2589 / 169 saved as leads/wheel_updateforces_doublecopies_3553.cpp).
+// 2026-12-17 (iteration 256, math-level sweep): the seven sqrtf sites back to (float)sqrt kept (2870 -> 2845, 3532 -> 3536 B); fabsf at the eleven (float)fabs sites: no change.
 void Wheel::UpdateForces()
 {
     rollRadius = tireRadius;
@@ -304,7 +305,10 @@ void Wheel::UpdateForces()
         if (lonLen2 < 0.0001f) {
             lon = forwardW;
         } else {
+#if 0 // 2026-12-17 (iteration 256, math-level sweep): back to (float)sqrt at the seven sqrtf sites (iteration 43 had sqrtf): 3532 -> 3536 B (orig 3573), 2870 -> 2845 differing. Old line:
             float inv = 1.0f / sqrtf(lon.y * lon.y + lon.z * lon.z + lx2);
+#endif
+            float inv = 1.0f / (float)sqrt(lon.y * lon.y + lon.z * lon.z + lx2);
             lon.x = inv * lon.x;
             lon.y = inv * lon.y;
             lon.z = inv * lon.z;
@@ -314,7 +318,10 @@ void Wheel::UpdateForces()
         if (latLen2 < 0.0001f) {
             lat = *(Vec3*)Up() * *(const SceneTransform*)body->rotation;
         } else {
+#if 0 // 2026-12-17 (iteration 256, math-level sweep): back to (float)sqrt at the seven sqrtf sites (iteration 43 had sqrtf): 3532 -> 3536 B (orig 3573), 2870 -> 2845 differing. Old line:
             float inv = 1.0f / sqrtf(latLen2);
+#endif
+            float inv = 1.0f / (float)sqrt(latLen2);
             lat.x = inv * lat.x;
             lat.y = inv * lat.y;
             lat.z = inv * lat.z;
@@ -326,7 +333,10 @@ void Wheel::UpdateForces()
         if (!(c < 1.0f)) {
             c = 1.0f;
         }
+#if 0 // 2026-12-17 (iteration 256, math-level sweep): back to (float)sqrt at the seven sqrtf sites (iteration 43 had sqrtf): 3532 -> 3536 B (orig 3573), 2870 -> 2845 differing. Old line:
         float camber = sqrtf(1.0f - c * c);
+#endif
+        float camber = (float)sqrt(1.0f - c * c);
         if (axleW.z * normal.z + axleW.y * normal.y + axleW.x * normal.x > 0.0f) {
             camber = -camber;
         }
@@ -406,7 +416,10 @@ void Wheel::UpdateForces()
         fy = Load() * S->latScale * fy * peakLat2;
 
         // Combined slip, friction circle.
+#if 0 // 2026-12-17 (iteration 256, math-level sweep): back to (float)sqrt at the seven sqrtf sites (iteration 43 had sqrtf): 3532 -> 3536 B (orig 3573), 2870 -> 2845 differing. Old line:
         float comb = sqrtf(latSlip * latSlip + slipRatioN * slipRatioN);
+#endif
+        float comb = (float)sqrt(latSlip * latSlip + slipRatioN * slipRatioN);
         combinedSlip = comb;
         float blend;
         if (comb > 6.2831855f) {
@@ -415,7 +428,10 @@ void Wheel::UpdateForces()
             blend = (ratio + 1.0f) * 0.5f - (0.5f - ratio * 0.5f) * cosf(comb * 0.5f);
         }
         float g = Pacejka(comb, 0.714f, 1.4f, 1.0f, -0.2f);
+#if 0 // 2026-12-17 (iteration 256, math-level sweep): back to (float)sqrt at the seven sqrtf sites (iteration 43 had sqrtf): 3532 -> 3536 B (orig 3573), 2870 -> 2845 differing. Old line:
         float h = sqrtf(blend * blend * slipTan * slipTan + slipRatio * slipRatio);
+#endif
+        float h = (float)sqrt(blend * blend * slipTan * slipTan + slipRatio * slipRatio);
         if (h < 0.001f) {
             h = 0.001f;
         }
@@ -425,7 +441,10 @@ void Wheel::UpdateForces()
         if ((*(int*)&rest & 0x80000000) != 0) {
             latN = 0.0f;
         } else {
+#if 0 // 2026-12-17 (iteration 256, math-level sweep): back to (float)sqrt at the seven sqrtf sites (iteration 43 had sqrtf): 3532 -> 3536 B (orig 3573), 2870 -> 2845 differing. Old line:
             latN = sqrtf(rest);
+#endif
+            latN = (float)sqrt(rest);
         }
         if (!(alpha < 0.0f)) {
             latN = -latN;
@@ -462,7 +481,10 @@ void Wheel::UpdateForces()
                 slip += slipSpeed0 * lon;
                 float lq = slip.z * slip.z; lq = slip.y * slip.y + lq; lq = slip.x * slip.x + lq;
                 dir = slip;
+#if 0 // 2026-12-17 (iteration 256, math-level sweep): back to (float)sqrt at the seven sqrtf sites (iteration 43 had sqrtf): 3532 -> 3536 B (orig 3573), 2870 -> 2845 differing. Old line:
                 float len = sqrtf(lq);
+#endif
+                float len = (float)sqrt(lq);
                 if (len > 0.00001f) {
                     float inv = 1.0f / len;
                     dir.x *= inv;

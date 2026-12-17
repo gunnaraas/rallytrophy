@@ -274,6 +274,7 @@ struct RainMatrix {
 // Merge review 2026-12-14 (iteration 148): kept only the camera->forward reads in eyeDot (3268 -> 3274 bytes, 263 -> 259 insdiff --norm lines, 2820 -> 2835 differing). The cross straight into s->axisA was NOT kept: dropping the axis temp and its Set copy shrinks the function by 24 bytes away from the original's 3324, so the original most likely has the temp and the copy.
 // 2026-12-14 (iteration 162, rung 3b, ~8 compiles): no gain (3274 vs 3324, 2835 differing, insdiff --norm 431 unchanged). Lens scale: original is dx held in st (double), wind.y/z stored, `fld scale; fld 0.05; fdiv st,st(1); fstp k(dead param slot)`, then x = dx*k, y/z `fld y; fmul k`: `double dx; float k = 0.05f/camera->lensScale; x = dx*k; y *= k; z *= k` 463 lines, with `double scale` 438 (const becomes QWORD, fdiv st,st(1) matches), `(float)scale` 441, k-first single expressions 467 (3286 bytes). Not kept (more lines). Also worse: counted splash loop 492, guarded do/while 850, eyeDot before the query stores 440.
 // 2026-12-15 (iteration 216, position-read lever, 1 compile): `RainMatrix world` as the real SceneTransform and its 12 reads of m[12..14] as world.translation().x/.y/.z: 3274 bytes / 2835 differing unchanged, insdiff --norm 431 -> 436 lines; not kept.
+// 2026-12-17 (iteration 256, math-level sweep): sqrtf: no change.
 void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, float dt)
 {
     if (DAT_00501428 == 0) {

@@ -6874,3 +6874,66 @@ differing bytes, raw insdiff 975 -> 365 lines. Still NONMATCHING; CarBody::FUN_0
   x,y,z; G2_PassFloat retired for zone->Fov()). FUN_00433bc0 and ScanObstacles unchanged; their first hunks are a register ranking
   (limit above rally) and the recorded dead unk0.y copy, not type errors. Rule slip: the w2 agent ran one `git status` in its workspace
   (no output, no effect) — repeat the no-git rule in briefs.
+
+## Iteration 256 (math-level sweep) (2026-12-17)
+
+Sweep of the math calls in NONMATCHING functions (not unk_41b9e0.cpp): `(float)sqrt/fabs/sin/cos/pow(..)` against the f-forms
+(`sqrtf` / `fabsf` / `sinf` / `cosf` / `powf`), which are one inline level. In the toolchain's math.h the C++ overloads (`sqrt(float)` ...)
+sit under `#ifndef _MSC_EXTENSIONS`; the f-forms are the inline `(float)f((double)x)` wrappers. About 70 single-file compiles; "differing" is
+the match.py differing-byte count. Kept entries are in the source with the old line in a dated `#if 0` block.
+
+| Function (file) | Site / form | Result |
+|---|---|---|
+| Sky::Update 0x475eb0 (unk_4758b0) | `fabsf(n.z)` -> `(float)fabs(n.z)` | 1443 -> 1441 B (= original), 786 -> 79 differing: kept |
+| same | `cosf(ang)`, then `sinf(ang)` | 79 -> 62 -> 57: kept |
+| same | `sqrtf` at the len site; `powf` at the pow site | 802 (worse); no change |
+| Wheel::UpdateForces 0x46c790 (unk_46c2c0) | seven `sqrtf` -> `(float)sqrt` (iteration 43 had sqrtf) | 2870 -> 2845, 3532 -> 3536 B (orig 3573): kept; the eleven fabs sites -> `fabsf`: no change |
+| ShadowUpdater::Update 0x4b9d30 | `sqrtf` -> `(float)sqrt` at the d[] normalise | 945 -> 942: kept; sqrtf at the first site 947 |
+| CityLight::Render 0x46f360 (unk_46eec0) | `cosf` at the cos site | 1208 -> 1204: kept; sinf alone 1204, both 1207; powf no change |
+| U40A850Prop::Fn 0x40a850 | `sqrtf(rq)` | 1657 -> 1656: kept; invLen site no change |
+| AIDriver::FUN_0049d970 | `sqrtf` at the two lateral/sideways lengths | 1319 -> 1318: kept; 880/931 neutral; the shared AiVec3 helpers (1005/1006) worsen FUN_0049e3d0 (1526 -> 2332) |
+| AIDriver::UpdatePathTarget 0x49c130 | `sqrtf` at all sites | 3153 -> 3159: not kept |
+| T_56b0b0::Update 0x499f80 (sound.cpp) | `sqrtf` at both / 918 / 890 | 60 -> 65 / 65 / no change: not kept |
+| ViewManager::FUN_00456b10 | `sqrtf`; `fabsf` | 861 -> 863 both: not kept |
+| Car::PlaceAt 0x45cc30 | `sqrtf` | 749 -> 754: not kept |
+| ParallelShadow::Prepare 0x470940 | `fabsf` at the four sites / the two `(float)fabs` / the two compares | 404 -> 719 / 756 / 759: not kept |
+| Stage ctor/FillCells, TriCollector::Cast, ColModel ctor, RainEffect::Update, FUN_004b3470, SweepSphereEdge, T_56b0b4::Poll, Car::UpdateWheelContact, FUN_004ad1d0 (24 fabs), TraceNodeSweep, ProcessContacts | the f-form of every site | no change (identical bytes) |
+
+Lessons: `fabsf(x)` is worse than `(float)fabs(x)` for a float where the original keeps the value on the x87 stack (Sky::Update: -700
+bytes of difference), and `cosf` / `sinf` with a float angle helped Sky::Update and CityLight::Render, so the f-form is a per-site
+question, not a global one. Iteration 43's sqrtf choices were wrong for Wheel::UpdateForces and ShadowUpdater::Update today.
+Untouched by this sweep: floor sites (445e80 tried before, worse), `double`-valued sqrt/fabs sites (unrounded results are deliberate).
+
+## Iteration 256 (RespBody::Respond) (2026-12-17)
+
+- **RespBody::Respond 0x41ef60: 3313 -> 3318 bytes (orig 3319), raw insdiff -/+ lines 363 -> 325, --norm 209 -> 205; differing bytes
+  1764 -> 1882** (positional: the size is closer and later slots/jumps shift). Still NONMATCHING; CarBody::FUN_0041d7d0 unchanged (raw 762).
+  Same values everywhere; old lines in dated `#if 0` blocks.
+  - **Loop-2 induction base now the original's ct+0x28** (was +0x38): `Vec3 a` copied per component (not the copy ctor) and the friction
+    step reading v through `const Vec3& cv = ct->v`. Alone each gives 0x44 / 0x2c; together 0x28.
+  - Loop 3: `m.x = m.x * d.x` (the original's `fld d; fmul m`), and `m.z = m2 * d.z; Scale(m, ct->f);` with the file-local Scale: ct->f is
+    loaded once and kept on the x87 stack across the m stores (`fld f; fld st0; fmul m.x; ...; fmul st,st(1); fstp m.z; fstp st0`), the
+    original's block exactly. A `float f = ct->f` local gets a memory home instead (381-393).
+- **IV-base lever (generic, measured in a 10-line testbed, 0.5 s per compile with tools/vc6.sh cl):** VC6's strength-reduced record pointer
+  is the last component of the first copy-constructed Vec3 whose reference argument is a field of the record (`Vec3 a = ct->imp` ->
+  &imp.z; then `V b = ct->v` -> v.z if it comes first). Component copies (`a.x = ct->imp.x; ...`) make no candidate. In big functions
+  other address uses shift it (Respond's loop 3 stays dir.y, its first copy is dir), so check the base after each copy change. A
+  `lea reg,[rec+K]` base mismatch adds a raw-diff line for every field access in the loop.
+- Ties: k typedefs (1..8) before the function or unused locals do nothing here; dead-initialised locals move +-4 lines. `float work =
+  grip[..]; ... work = work * w0;` gives 307 only by flipping commutative orders in loop 2 (friction dot, depth, q), its own hunk unchanged:
+  a tie effect, not kept. `float grip = ...` (one-use temp; it does give the original's grip-first load) 300, not kept.
+- Left: posS/negS zero store order, loop-1 store schedule, loop-2 a copy / vel copy schedules, sqrt `fcom; fst`, fp sums (`fld fp; fadd fv`
+  in the original; canonicalised in every spelling), bounce/F/arm/l schedules, depth `imp.x * n.x` operand order, hitImpulse/hitPos
+  schedule, work's grip load and d.z*m.z order, AddWorldForce force add order. Full list at the function.
+- Result (one full run): MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 105 findings, 0 definite; relocset 6;
+  ehcheck 500 identical / 2 definite; phantoms 516 definite; analysis/*.txt identical to main. Changed: src/unk_41b9e0.cpp only (no header,
+  so no reactor moved), this section. Every `//` line of the main repo's version is present. ~105 single-file compiles + ~45 probe compiles
+  (base / tie probes) + testbed compiles, 1 full run.
+- Merge review (iteration 256): both accepted, no headers touched. Math-level sweep: Sky::Update 786 -> 57 at the original size
+  (`(float)fabs` instead of iteration 43's fabsf, then cosf/sinf) — the iteration-43 f-wrapper sweep had regressed it; small gains in
+  five more (Wheel::UpdateForces 2870 -> 2845, ShadowUpdater 945 -> 942, CityLight::Render 1208 -> 1204, U40A850Prop 1657 -> 1656,
+  FUN_0049d970 1319 -> 1318). Correction to iteration 255: this math.h has no C++ float overloads (they are under #ifndef
+  _MSC_EXTENSIONS); f-form vs (float)f((double)x) is a per-site question. RespBody::Respond 3313 -> 3318 B (orig 3319), raw insdiff
+  363 -> 325, differing 1764 -> 1882 (positional); lever: VC6 bases a loop's record pointer on the last component of the first
+  copy-constructed Vec3 whose argument is a record field — component copies do not count. Rule slips: the Sonnet agent ran one
+  `git status` (workspace is not a repo; no effect).

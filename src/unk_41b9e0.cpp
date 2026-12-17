@@ -1265,6 +1265,9 @@ static __forceinline void AddWorldForce(RespBody* b, const Vec3& f, const Vec3& 
 // 2026-12-17 (iteration 253) kept: `Vec3 posS(0,0,0)` / `Vec3 negS(0,0,0)` through the 3-float constructor (2649 -> 1764: EH states 0/1 and the slot groups now line up; only the z,y,x store order of the zeroes is left); `ct->active` in loop 1 (original prologue: zero in edx, ebx = record, edi = record + 0x20, ebx/edi pushed after the c copy); `v += FUN_004204f0(ct->pt)` in the flag arm (no int-pun temps); `ct->v = v` as a whole-Vec3 store; `av = ct->n; av.x *= d ...`; a/F/tx temps dropped from the sign selects; workPos/workNormal as Vec3 copies; dot product spelled x,y,z; float literal 9.81f in grip and cap (puts the constant second like the original: fld grip; fmul K / fld mass; fmul K); p as natural x,y,z sums; RespContact pt/n/v/imp/dir typed as Vec3 (no byte change, removes the (Vec3*) casts).
 // 2026-12-17 (iteration 253) no gain: plain `v.y = ct->v[1]` stores in the else arm (+10..+16), `v = *(Vec3*)ct->v` (+73), `ct->imp = av` (-8 bytes but norm 211 -> 227), fp/fn via the 3-float constructor (2389), posS ctor + negS chain or the reverse (1766/1774), `(t2 = ..) > K` / `K < t2` (2302/2310), 1e-6f literal (no change), `*(Vec3*)ct->v * dot` spelled operator (1784), dot computed into its own local first (1848), q as natural sums (1785) or all three accumulated (1819), `*=` spellings of vel/F/g/a scaling (no change), hitNormal as Vec3 copy (+3), pen/depth natural sums (+1/+4), inlining `one` (1787) or `dk` (1783), tx/ty/tz removal undone, base[i].active (3320 bytes, 2816).
 // 2026-12-17 (iteration 253) finding: the never-stored Vec3 `unused3` (EH state 17, original -0x130) gets a frame offset beyond the frame that moves 4 bytes per named scalar local declared before it, and commutative operand order (torque2 += cross, depth terms) flips when the set of named locals changes: symbol-set ties, so removing or adding a named local moves unrelated hunks. Open: posS/negS zero stores z,y,x after the car compare (ours x,y,z before it), the per-axis sign sums `fld acc; fadd tmp` (ours hoists the tmp load), IV bases of loops 2/3 (orig +0x28/+0x44, ours +0x38/+0x48), F/arm scheduling (the 0x10c frame and the -0x118 temp now match).
+// 2026-12-17 (iteration 256, ~150 compiles incl. ~45 probes): 3313 -> 3318 bytes (orig 3319), raw insdiff -/+ lines 363 -> 325, --norm 209 -> 205; differing bytes 1764 -> 1882 (positional: the loop-2 slots and jumps shift with the size). Kept (natural, same values): loop-2 `a` copied per component and the friction step reading v through `const Vec3& cv = ct->v` (together they move the loop-2 induction base to the original's ct+0x28; alone 0x44 / 0x2c); loop 3 as `m.x = m.x * d.x` (the original's fld d; fmul m), `m.z = m2 * d.z; Scale(m, ct->f);` (f loaded once and kept on the x87 stack across the m stores, exactly the original's block).
+// 2026-12-17 (iteration 256) finding: the strength-reduced pointer of a loop is (in a small testbed) the last component of the first copy-constructed Vec3 whose reference argument is a field of the record (`Vec3 a = ct->imp` -> imp.z); component copies do not create one. In this function other address uses shift it (loop 3 stays dir.y), so probe the base after each loop-2 copy change.
+// 2026-12-17 (iteration 256) no gain: dot product term orders / `ct->v * dot` (canonicalised, 377), `fp.x = fv.x + fp.x` forms (canonicalised), k typedefs (1..8) or unused / dead-initialised locals before the body (no or +-4 lines), copy ctor a + cv (0x2c base), `Vec3 a(imp.x, imp.y, imp.z)` (930), `a = ct->imp` (409), float local f (381-393), `float work = grip[..]; ... work = work * w0;` (307, but only by flipping commutative operand orders in loop 2 (friction dot, depth, q products), the work hunk itself unchanged: a tie effect, not kept), float ternaries for m.x/m.y (identical before the Scale change, +4 after), m.z selected into m itself (318-322), `float grip` local (300: grip loaded before the dot as in the original, not kept: a one-use temp), file-local Dot(a, b) (313), grip * (sum) one-expression forms (canonicalised z,y,x: 304-331), fv via the 3-float ctor (650) or declared before dd (same). Left: posS/negS zero store order, the loop-1 imp.x / v.x store schedule, loop-2 a copy schedule (fld a.x before the a.z store), vel copy schedule, sqrt `fcom; fst` (ours fld st0; fst; fcomp), fp sums `fld fp; fadd fv` (ours fv first), bounce / F / arm / l schedules, depth `fld imp.x; fmul n.x` (ours n first since the base change), hitImpulse/hitPos schedule, d.z*m.z operand order and the grip load (orig first) in work, AddWorldForce force add operand order (orig fld force; fadd result).
 void RespBody::Respond(void* car, void* stage, int flag)
 {
     if (contactCount == 0) {
@@ -1328,7 +1331,11 @@ void RespBody::Respond(void* car, void* stage, int flag)
     ct = contacts;
     for (i = 0; i < contactCount; i++, ct++) {
         if (ct->active != 0) {
+#if 0 // 2026-12-17 (iteration 256): copy-constructed a (its reference argument made imp.z the loop's induction base, ours +0x38)
             Vec3 a = ct->imp;
+#endif
+            Vec3 a;
+            a.x = ct->imp.x; a.y = ct->imp.y; a.z = ct->imp.z;
             if (NEG(a.x)) a.x = a.x * negS.x; else a.x = a.x * posS.x;
             if (NEG(a.y)) a.y = a.y * negS.y; else a.y = a.y * posS.y;
             if (NEG(a.z)) a.z = a.z * negS.z; else a.z = a.z * posS.z;
@@ -1349,8 +1356,13 @@ void RespBody::Respond(void* car, void* stage, int flag)
                 float imp = k * pen;
 
                 // tangential (friction) direction: velocity minus its normal component
+#if 0 // 2026-12-17 (iteration 256): v read through ct (now through the reference cv; same values)
                 Vec3 vel = ct->v;
                 vel -= ct->v.operator*(ct->v.x * ct->n.x + ct->v.y * ct->n.y + ct->v.z * ct->n.z);
+#endif
+                const Vec3& cv = ct->v;
+                Vec3 vel = cv;
+                vel -= cv.operator*(cv.x * ct->n.x + cv.y * ct->n.y + cv.z * ct->n.z);
                 float t2 = vel.SquaredLength();
                 if (t2 > DAT_004e1444) {
                     float tl = vel.Length();
@@ -1439,11 +1451,17 @@ void RespBody::Respond(void* car, void* stage, int flag)
             *(int*)&m.x = NEG(d.x) != 0 ? *(int*)&fn.x : *(int*)&fp.x;
             *(int*)&m.y = NEG(d.y) != 0 ? *(int*)&fn.y : *(int*)&fp.y;
             float m2 = (NEG(d.z) != 0) ? fn.z : fp.z;
+#if 0 // 2026-12-17 (iteration 256): ct->f read three times (same values as below)
             m.x = d.x * m.x;
             m.y = d.y * m.y;
             m.x = ct->f * m.x;
             m.y = ct->f * m.y;
             m.z = ct->f * (m2 * d.z);
+#endif
+            m.x = m.x * d.x;
+            m.y = m.y * d.y;
+            m.z = m2 * d.z;
+            Scale(m, ct->f);
             float w0 = d.x * m.x; w0 = w0 + d.z * m.z; w0 = w0 + d.y * m.y; float work = w0 * ((ImpStage*)stage)->grip[SID(ct)];
             if (((ImpStage*)stage)->surfaceActive[SID(ct)] != 0 && ct->len > DAT_004e13dc && work > bestWork) {
                 bestWork = work;

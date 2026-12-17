@@ -234,6 +234,7 @@ void Sky::Render(SkyDevice* device, Camera* camera)
 // 2026-12-14 (iteration 157, rung 3b, ~48 compiles): no natural gain (stays 66 bytes, 24 lines). Steered variant (saved as scratch/best_steered.cpp in workspace w4): `s *= y;` instead of `ty` (fixes the y/s/cs frame slots) plus `float& ny = n.y;` used in the length and the scale (fixes the n.y operand order) = 64 bytes, 10 insdiff lines, left: A.x/pushes one op early and the state store (quad[0] and quad[1]). A one-use `float ny = n.y` also fixes n.y but moves an earlier EH state store; any extra initialised local = 1443 bytes. Reordering A/B/sin/cos, B before A: worse or same.
 // 2026-12-15 (iteration 225, 69 compiles): not count-sensitive: k = 0..63 unused typedefs at the TU top (64 compiles) and k = 1,9,17,33,50 right before the function all give 786 differing (1443 bytes); the 66 -> 786 jump of iteration 224 is structural (Vec3 = ScenePoint), not a tie. Left (insdiff --norm, 88 lines): Length sum is now x-first with z kept on the x87 stack (orig fsqrt via fstp st(3), fadd order z,y,x), s*prev operand order (fld/fmul slots swapped), tx/ty slot swap ([ebp+N] vs [ebp-N]) and the cos/sin store order around the quad temp.
 // 2026-12-15 (iteration 226, ~22 compiles incl. Cast's TU): operator forms are not the lever: calls.py gives the original's call sequence exactly (0x419f00 +, 0x414330 - x2, 0x420430 k*v, all out of line, none inline). The 66-byte build comes back byte-for-byte when Vec3's user-written operator= is removed from include/vec3.h (header probe, restored): the only class-level difference from the old separate Vec3. The `r = q + sc * d` copy itself is identical either way (dword movs into r); what moves is the Length sum order and the point/d, tx/ty slot ties. void-returning operator= (probe): 786. Needs a header decision (NOTES iteration 226), no source spelling in this file found.
+// 2026-12-17 (iteration 256, math-level sweep): (float)fabs for fabsf(n.z) kept (1443 -> 1441 B = original, 786 -> 79), cosf 79 -> 62, sinf 62 -> 57; sqrtf at the len site 802 (worse); powf: no change.
 void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
 {
     int hasLens = camera->hasPrevious;
@@ -264,7 +265,10 @@ void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
     Vec2 corner;
     corner.x = clip.x - half.x;
     corner.y = clip.y - half.y;
+#if 0 // 2026-12-17 (iteration 256, math-level sweep): back to (float)fabs (fabsf spills): 1443 -> 1441 B (= original), 786 -> 79 differing. Old line:
     float a = fabsf(n.z);
+#endif
+    float a = (float)fabs(n.z);
     Vec3 q = camera->world.translation();
     Vec3 r = q + direction;
     Vec3 d = r - q;
@@ -318,8 +322,14 @@ void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
         P.x = corner.x * l->params[SkyParams::Parallax] + half.x;
         P.y = corner.y * l->params[SkyParams::Parallax] + half.y;
         float ang = phase * l->params[SkyParams::RotationGain];
+#if 0 // 2026-12-17 (iteration 256, math-level sweep): cosf: 79 -> 62 differing. Old line:
         float cs = (float)cos(ang);
+#endif
+        float cs = cosf(ang);
+#if 0 // 2026-12-17 (iteration 256, math-level sweep): sinf: 62 -> 57 differing. Old line:
         float sn = (float)sin(ang);
+#endif
+        float sn = sinf(ang);
         Vec2 A, B;
         A.x = cs * tx;
         A.y = sn * ty;

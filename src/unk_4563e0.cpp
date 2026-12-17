@@ -603,6 +603,7 @@ inline float G2_NormLen(float* p)
 // probes: this stays at -0x10, so its rank is not count-marginal), zoneFov declared at the zone block top (2778), zone->fov read directly at both
 // uses (963: the compare reads the member, the original reads the [ebp+8] home), c += p0 as `c.y = p0.y + c.y` (identical: the fld p0.y; fadd c.y
 // order stays), Vec3 c(d.x * 0.5f, ...) (2233), f[3] initialised in its declaration (863) or declared earlier (861).
+// 2026-12-17 (iteration 256, math-level sweep): sqrtf 861 -> 863, fabsf 861 -> 863; not kept.
 void ViewManager::FUN_00456b10(float dt)
 {
     float* matrix = local.m;

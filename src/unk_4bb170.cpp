@@ -265,6 +265,7 @@ float __cdecl TriTestB(void* model, unsigned short* tri, void* verts, float* pt)
 // 2026-12-14 (iteration 166, rung 3b, ~6 compiles, new TU context): kept the natural cleanup of dropping the byte-identical TraceXform copy for the shared Xform (same bytes, 1645 / 917 / 205 lines unchanged); the file-static 0x581de8/e20/e24/e28 already address as the original does (no load-width or direct/indirect hunk in insdiff); `int i` (917/205) and signed loop test (925/204) no gain. Left as before: early i store, begin in ebx with tv spilled, s[13]+RAD operand order.
 // 2026-12-15 (iteration 216, position-read lever, 2 compiles): the inverse's translation sums read through `n->world.translation().x/.y/.z` (TraceNode is a SceneNode; with and without a const ScenePoint& local) instead of w[12..14]: 1645 -> 1672 bytes, 917 -> 1373 differing; the first 170 instructions already matched, so not kept.
 // 2026-12-15 (iteration 220, ehcheck --nonmatching, 2 compiles): the original's unwind state 0 is the 0x38-byte SegmentInfo `loc` (frame slot -0xec, the lowest) with an empty dtor, not a separate one-byte guard: `TraceGuard g` removed, `TraceSeg loc` (SegmentInfo with empty ctor/dtor, declared first) is state 0. EH slot order now equals the original's (frame offsets of states 2/4/5 still 4 bytes off); 1645 / 1635 bytes, 917 differing (unchanged). Declaring loc after list/set gave 935 differing.
+// 2026-12-17 (iteration 256, math-level sweep): fabsf: no change.
 float __cdecl TraceNodeSweep(TraceNode* n)
 {
     float* nf = (float*)n;
