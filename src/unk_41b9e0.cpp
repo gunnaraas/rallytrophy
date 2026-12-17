@@ -1258,11 +1258,18 @@ static __forceinline void AddWorldForce(RespBody* b, const Vec3& f, const Vec3& 
 // 2026-12-14 (iteration 149, rung 3b, ~32 compiles): 3295 -> 3319 bytes (size gap closed), 2721 -> 2696 differing, insdiff --norm 655 -> 655. Kept (natural): declaration order limit, c, posS, negS (the zero stores and Vec3 c copy now sit where the original has them in size). No gain: reusing r for the 0x208 cross (3232 bytes, 752 lines: the original recomputes arm), r built per component (759), arm without its brace scope (655, 3298), cap = K * mass / local K (canonicalised / 671), SurfaceGrip inline accessor for SF(0x42c..) at both or one site (665-674), float cf = ct->f in loop 3 (719; the original keeps f on the x87 stack across the m.* stores, ours reloads it), cf*(d*m) one-expression forms (660), double cf (683), posS/negS/limit other orders (656-659). Open: zero in edx (ours ebx pushed first), the fourth hidden Vec3 temp (orig -0x118, ours -0x10c), original's second fsqrt keeping tl on x87.
 // 2026-12-14 (iteration 159, rung 3b, ~30 compiles): 3319 bytes kept, 2696 -> 2695 differing, insdiff --norm lines 341 -> 337. Kept (natural): q.y/q.z written as one-expression sums (fld m; fmul n order like the original), `Vec3 arm` built before `V(0x1fc) += F`. No gain: zero stores before limit/c (3295 bytes), ct->imp[] instead of av in the sign sums (369), explicit vel component subtract through a pointer (360), cap = mass; cap *= K (349), per-loop counters (361), i = 0 at top (353), arm copy after the first force add (353), base pointer for active (488, 3307), double w0 / sg temp / SF*w0 (354-365), fz inline (402). Open: zero in edx (ours ebx), original loads fld mass; fmul K, ct->f held on x87 in loop 3, IV bases.
 // 2026-12-15 (iteration 232, rung 3, 2 compiles, no change): the FUN_004204f0 result as a by-value `Vec3 w2` copy (3329 bytes, 2958 differing) or copied into a `Vec3 hold` before the adds (3339, 2971) does not add the missing fourth hidden Vec3 frame temp; both worse than 3319 / 2692.
+// 2026-12-17 (iteration 253, ~100 compiles): 3319 -> 3313 bytes, 2692 -> 1764 differing, raw insdiff 975 -> 365 lines (--norm 351 -> 211). The iteration-232 body is in git (7fa64c6) for comparison.
+// 2026-12-17 (iteration 253) behaviour fix: the friction step now subtracts v * dot(v, n) (`ct->v.operator*(..)`); the old body passed ct->n as `this`, but the original calls 0x40b0c0 with ecx = &ct->v (lea ecx,[edi-0x4] at 0x41f4af).
+// 2026-12-17 (iteration 253) kept: `Vec3 posS(0,0,0)` / `Vec3 negS(0,0,0)` through the 3-float constructor (2649 -> 1764: EH states 0/1 and the slot groups now line up; only the z,y,x store order of the zeroes is left); `ct->active` in loop 1 (original prologue: zero in edx, ebx = record, edi = record + 0x20, ebx/edi pushed after the c copy); `v += FUN_004204f0(ct->pt)` in the flag arm (no int-pun temps); `ct->v = v` as a whole-Vec3 store; `av = ct->n; av.x *= d ...`; a/F/tx temps dropped from the sign selects; workPos/workNormal as Vec3 copies; dot product spelled x,y,z; float literal 9.81f in grip and cap (puts the constant second like the original: fld grip; fmul K / fld mass; fmul K); p as natural x,y,z sums; RespContact pt/n/v/imp/dir typed as Vec3 (no byte change, removes the (Vec3*) casts).
+// 2026-12-17 (iteration 253) no gain: plain `v.y = ct->v[1]` stores in the else arm (+10..+16), `v = *(Vec3*)ct->v` (+73), `ct->imp = av` (-8 bytes but norm 211 -> 227), fp/fn via the 3-float constructor (2389), posS ctor + negS chain or the reverse (1766/1774), `(t2 = ..) > K` / `K < t2` (2302/2310), 1e-6f literal (no change), `*(Vec3*)ct->v * dot` spelled operator (1784), dot computed into its own local first (1848), q as natural sums (1785) or all three accumulated (1819), `*=` spellings of vel/F/g/a scaling (no change), hitNormal as Vec3 copy (+3), pen/depth natural sums (+1/+4), inlining `one` (1787) or `dk` (1783), tx/ty/tz removal undone, base[i].active (3320 bytes, 2816).
+// 2026-12-17 (iteration 253) finding: the never-stored Vec3 `unused3` (EH state 17, original -0x130) gets a frame offset beyond the frame that moves 4 bytes per named scalar local declared before it, and commutative operand order (torque2 += cross, depth terms) flips when the set of named locals changes: symbol-set ties, so removing or adding a named local moves unrelated hunks. Open: posS/negS zero stores z,y,x after the car compare (ours x,y,z before it), the per-axis sign sums `fld acc; fadd tmp` (ours hoists the tmp load), IV bases of loops 2/3 (orig +0x28/+0x44, ours +0x38/+0x48), F/arm scheduling (the 0x10c frame and the -0x118 temp now match).
 void RespBody::Respond(void* car, void* stage, int flag)
 {
     if (contactCount == 0) {
         return;
     }
+    Vec3 posS(0.0f, 0.0f, 0.0f);
+    Vec3 negS(0.0f, 0.0f, 0.0f);
     float limit;
     if (car != 0) {
         limit = ((RespCar*)car)->limit;
@@ -1270,10 +1277,6 @@ void RespBody::Respond(void* car, void* stage, int flag)
         limit = 1000.0f;
     }
     Vec3 c = vel;
-    Vec3 posS;
-    posS.x = posS.y = posS.z = 0.0f;
-    Vec3 negS;
-    negS.x = negS.y = negS.z = 0.0f;
     unsigned int i;
     RespContact* ct = contacts;
     for (i = 0; i < contactCount; i++, ct++) {
@@ -1281,29 +1284,23 @@ void RespBody::Respond(void* car, void* stage, int flag)
         Vec3 av;
         if (flag != 0) {
             v = c;
-            Vec3* w = &FUN_004204f0(*(Vec3*)ct->pt);
-            v.x = c.x + w->x;
-            float ty = c.y + w->y;
-            *(int*)&v.y = *(int*)&ty;
-            float tz = c.z + w->z;
-            *(int*)&v.z = *(int*)&tz;
+            v += FUN_004204f0(ct->pt);
         } else {
-            v.x = ct->v[0];
-            *(int*)&v.y = *(int*)&ct->v[1];
-            *(int*)&v.z = *(int*)&ct->v[2];
+            v.x = ct->v.x;
+            *(int*)&v.y = *(int*)&ct->v.y;
+            *(int*)&v.z = *(int*)&ct->v.z;
         }
-        float d = v.x * ct->n[0]; d = v.y * ct->n[1] + d; d = v.z * ct->n[2] + d;
+        float d = v.x * ct->n.x; d = v.y * ct->n.y + d; d = v.z * ct->n.z + d;
         if (NEG(d) == 0) {
-            contacts[i].active = 0;
+            ct->active = 0;
         } else {
-            contacts[i].active = 1;
-            av.x = ct->n[0] * d; av.y = ct->n[1] * d; av.z = ct->n[2] * d;
-            ct->v[1] = v.y;
-            ct->v[2] = v.z;
-            ct->v[0] = v.x;
-            ct->imp[0] = av.x;
-            ct->imp[1] = av.y;
-            ct->imp[2] = av.z;
+            ct->active = 1;
+            av = ct->n;
+            av.x *= d; av.y *= d; av.z *= d;
+            ct->v = v;
+            ct->imp.x = av.x;
+            ct->imp.y = av.y;
+            ct->imp.z = av.z;
             if (NEG(av.x) != 0) negS.x = negS.x + av.x; else posS.x = posS.x + av.x;
             if (NEG(av.y) != 0) negS.y = negS.y + av.y; else posS.y = posS.y + av.y;
             if (NEG(av.z) != 0) negS.z = negS.z + av.z; else posS.z = posS.z + av.z;
@@ -1329,85 +1326,84 @@ void RespBody::Respond(void* car, void* stage, int flag)
     ct = contacts;
     for (i = 0; i < contactCount; i++, ct++) {
         if (ct->active != 0) {
-            Vec3 a = *(Vec3*)ct->imp;
-            float tx; if (NEG(a.x)) tx = a.x * negS.x; else tx = a.x * posS.x;
-            float ty; if (NEG(a.y)) ty = a.y * negS.y; else ty = a.y * posS.y;
-            float tz; if (NEG(a.z)) tz = a.z * negS.z; else tz = a.z * posS.z;
-            a.x = tx * ct->imp[0];
-            a.y = ty * ct->imp[1];
-            a.z = tz * ct->imp[2];
-            float pen = a.x * ct->n[0]; pen = a.z * ct->n[2] + pen; pen = -(a.y * ct->n[1] + pen);
+            Vec3 a = ct->imp;
+            if (NEG(a.x)) a.x = a.x * negS.x; else a.x = a.x * posS.x;
+            if (NEG(a.y)) a.y = a.y * negS.y; else a.y = a.y * posS.y;
+            if (NEG(a.z)) a.z = a.z * negS.z; else a.z = a.z * posS.z;
+            a.x = a.x * ct->imp.x;
+            a.y = a.y * ct->imp.y;
+            a.z = a.z * ct->imp.z;
+            float pen = a.x * ct->n.x; pen = a.z * ct->n.z + pen; pen = -(a.y * ct->n.y + pen);
             if (pen > DAT_004e134c) {
-                Vec3 r = *(Vec3*)ct->pt;
+                Vec3 r = ct->pt;
                 r -= centre;
                 Vec3 rn;
                 Vec3 bv;
-                rn = CrossProduct(r, *(Vec3*)ct->n);
+                rn = CrossProduct(r, ct->n);
                 Xform(&bv.x, &rn.x, inertia);
                 CrossAsm(&rn.x, &bv.x, &r.x);
-                float k = rn.x * ct->n[0]; k = rn.z * ct->n[2] + k; k = rn.y * ct->n[1] + k; k = k + invInertia;
+                float k = rn.x * ct->n.x; k = rn.z * ct->n.z + k; k = rn.y * ct->n.y + k; k = k + invInertia;
                 k = DAT_004e1348 / k;
                 float imp = k * pen;
 
                 // tangential (friction) direction: velocity minus its normal component
-                ScenePoint vel(*(ScenePoint*)ct->v);
-                vel -= ((ScenePoint*)ct->n)->operator*(ct->v[2] * ct->n[2] + ct->v[1] * ct->n[1] + ct->v[0] * ct->n[0]);
-                float t2 = vel.z * vel.z + vel.y * vel.y + vel.x * vel.x;
+                Vec3 vel = ct->v;
+                vel -= ct->v.operator*(ct->v.x * ct->n.x + ct->v.y * ct->n.y + ct->v.z * ct->n.z);
+                float t2 = vel.SquaredLength();
                 if (t2 > DAT_004e1444) {
-                    float tl = (float)sqrt(t2);
+                    float tl = vel.Length();
                     float inv = DAT_004e1348 / (float)sqrt(t2);
                     vel.x = inv * vel.x;
-                    ct->dir[0] = vel.x;
                     vel.y = vel.y * inv;
-                    ct->dir[1] = vel.y;
                     vel.z = inv * vel.z;
                     ct->len = tl;
-                    ct->dir[2] = vel.z;
-                    float grip = ((ImpStage*)stage)->grip[SID(ct)] * DAT_004e1440;
+                    ct->dir = vel;
+                    float grip = ((ImpStage*)stage)->grip[SID(ct)] * 9.81f;
                     float tg = tl * invDt;
                     float f = imp * invDt;
                     if (tg < grip) {
                         f = (tg / grip) * f;
                     }
                     ct->f = f;
-                    Vec3 dd = *(Vec3*)ct->dir;
-                    float fx = dd.x * f, fy = dd.y * f, fz = f * dd.z;
-                    if (NEG(dd.x) != 0) fn.x = fn.x - fx; else fp.x = fp.x + fx;
-                    if (NEG(dd.y) != 0) fn.y = fn.y - fy; else fp.y = fp.y + fy;
-                    if (NEG(dd.z) != 0) fn.z = fn.z - fz; else fp.z = fp.z + fz;
+                    Vec3 dd = ct->dir;
+                    Vec3 fv;
+                    fv.x = dd.x * f; fv.y = dd.y * f; fv.z = f * dd.z;
+                    if (NEG(dd.x) != 0) fn.x = fn.x - fv.x; else fp.x += fv.x;
+                    if (NEG(dd.y) != 0) fn.y = fn.y - fv.y; else fp.y += fv.y;
+                    if (NEG(dd.z) != 0) fn.z = fn.z - fv.z; else fp.z = fp.z + fv.z;
                 } else {
                     ct->active = 0;
                 }
-                float bounce = ((ImpStage*)stage)->bounce[SID(ct)] * imp;
-                Vec3 F = *(Vec3*)ct->n;
+                float bounce = imp * ((ImpStage*)stage)->bounce[SID(ct)];
+                Vec3 F = ct->n;
                 F.x = F.x * bounce;
                 F.y = F.y * bounce;
                 F.z = F.z * bounce;
                 {
-                    Vec3 arm(*(Vec3*)ct->pt);
+                    Vec3 arm(ct->pt);
                     force2 += F;
                     arm -= centre;
                     torque2 += CrossProduct(F, arm);
                 }
                 if (car != 0) {
-                    float depth = ct->imp[0] * ct->n[0]; depth = ct->imp[2] * ct->n[2] + depth; depth = -(ct->imp[1] * ct->n[1] + depth);
+                    float depth = ct->imp.x * ct->n.x; depth = ct->imp.z * ct->n.z + depth; depth = -(ct->imp.y * ct->n.y + depth);
                     if (depth > limit) {
-                        Vec3 l = *(Vec3*)ct->pt;
+                        Vec3 l = ct->pt;
                         l -= pos;
                         Vec3 p;
-                        p.x = l.z * m[2] + l.y * m[1] + l.x * m[0];
-                        p.y = l.z * m[6] + l.y * m[5] + l.x * m[4];
-                        p.z = l.z * m[10] + l.y * m[9] + l.x * m[8];
+                        p.x = l.x * m[0] + l.y * m[1] + l.z * m[2];
+                        p.y = l.x * m[4] + l.y * m[5] + l.z * m[6];
+                        p.z = l.x * m[8] + l.y * m[9] + l.z * m[10];
                         Vec3 q;
-                        q.x = m[2] * ct->n[2]; q.x = m[1] * ct->n[1] + q.x; q.x = ct->n[0] * m[0] + q.x;
-                        q.y = m[6] * ct->n[2] + m[5] * ct->n[1] + ct->n[0] * m[4];
-                        q.z = m[10] * ct->n[2] + m[9] * ct->n[1] + ct->n[0] * m[8];
+                        q.x = m[2] * ct->n.z; q.x = m[1] * ct->n.y + q.x; q.x = ct->n.x * m[0] + q.x;
+                        q.y = m[6] * ct->n.z + m[5] * ct->n.y + ct->n.x * m[4];
+                        q.z = m[10] * ct->n.z + m[9] * ct->n.y + ct->n.x * m[8];
                         ((Car*)car)->AddContact(&p, &q, depth);
                         float dk = depth * k;
                         if (dk > maxImpact) {
-                            hitNormal[0] = ct->n[0];
-                            hitNormal[1] = ct->n[1];
-                            hitNormal[2] = ct->n[2];
+                            hitNormal[0] = ct->n.x;
+                            hitNormal[1] = ct->n.y;
+                            hitNormal[2] = ct->n.z;
                             hitImpulse[0] = F.z * m[2] + F.y * m[1] + F.x * m[0];
                             hitImpulse[1] = F.z * m[6] + F.y * m[5] + F.x * m[4];
                             hitPos[2] = p.z;
@@ -1424,7 +1420,7 @@ void RespBody::Respond(void* car, void* stage, int flag)
         }
     }
 
-    float cap = mass * DAT_004e1440;
+    float cap = mass * 9.81f;
     if (*(int*)&fp.x > *(int*)&cap) fp.x = cap / fp.x; else fp.x = 1.0f;
     if (*(int*)&fp.y > *(int*)&cap) fp.y = cap / fp.y; else fp.y = 1.0f;
     if (*(int*)&fp.z > *(int*)&cap) fp.z = cap / fp.z; else fp.z = 1.0f;
@@ -1437,7 +1433,7 @@ void RespBody::Respond(void* car, void* stage, int flag)
         if (ct->active != 0) {
             Vec3 unused3;
             Vec3 m;
-            Vec3 d = *(Vec3*)ct->dir;
+            Vec3 d = ct->dir;
             *(int*)&m.x = NEG(d.x) != 0 ? *(int*)&fn.x : *(int*)&fp.x;
             *(int*)&m.y = NEG(d.y) != 0 ? *(int*)&fn.y : *(int*)&fp.y;
             float m2 = (NEG(d.z) != 0) ? fn.z : fp.z;
@@ -1449,18 +1445,14 @@ void RespBody::Respond(void* car, void* stage, int flag)
             float w0 = d.x * m.x; w0 = w0 + d.z * m.z; w0 = w0 + d.y * m.y; float work = w0 * ((ImpStage*)stage)->grip[SID(ct)];
             if (((ImpStage*)stage)->surfaceActive[SID(ct)] != 0 && ct->len > DAT_004e13dc && work > bestWork) {
                 bestWork = work;
-                workPos[0] = ct->pt[0];
-                workPos[1] = ct->pt[1];
-                workPos[2] = ct->pt[2];
-                workNormal[0] = ct->n[0];
-                workNormal[1] = ct->n[1];
-                workNormal[2] = ct->n[2];
+                *(Vec3*)workPos = ct->pt;
+                *(Vec3*)workNormal = ct->n;
             }
-            Vec3 g = *(Vec3*)ct->dir;
+            Vec3 g = ct->dir;
             g.x = g.x * work;
             g.y = g.y * work;
             g.z = g.z * work;
-            AddWorldForce(this, -g, *(Vec3*)ct->pt);
+            AddWorldForce(this, -g, ct->pt);
         }
     }
     FUN_0041c010();

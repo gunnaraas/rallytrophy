@@ -12,6 +12,7 @@
 #include <string.h>
 #include "unk_4af950.h"
 #include "unk_401cf0.h"
+#include "model_triangle_cache.h"
 #include "debug_log.h"
 bool FileExists(const char* name); /* file exists */
 
@@ -28,7 +29,7 @@ struct MsgStr {
     {
         unsigned int n = strlen(s);
         if (Grow(n, true)) {
-            memcpy(ptr, s, n);
+            std::char_traits<char>::copy(ptr, s, n);
             ptr[len = n] = 0;
         }
         return *this;
@@ -44,7 +45,7 @@ struct MsgStr {
         }
         unsigned int n;
         if (0 < m && Grow(n = m + len, false)) {
-            memcpy(ptr + len, s, m);
+            std::char_traits<char>::copy(ptr + len, s, m);
             ptr[len = n] = 0;
         }
         return *this;
@@ -69,6 +70,14 @@ struct MsgError : std::exception {                   // std::logic_error layout:
         unsigned int len, res;
     } str;
 };
+
+// A MeshPoint gets a vertex position or normal component by component (the shape of Vec3::operator=).
+static __forceinline void CopyPoint(MeshPoint& p, const Vec3& v)
+{
+    p.f[0] = v.x;
+    p.f[1] = v.y;
+    p.f[2] = v.z;
+}
 
 // FUNCTION: RALLYTROPHY 0x401c10
 MeshSet::MeshSet()
@@ -113,23 +122,24 @@ MeshSet::~MeshSet()
 // 2026-12-14 (iteration 145, rung 3b, ~55 compiles): vertex loop wrapped as `if (m > 0) { float* v = (float*)vp + 5; for (...) {... v[-4]..v[0] ...; d++; vp++; v += 11; } }`: the induction base is the declared init (VC6 otherwise picks the SECOND reference's address, v+2 floats; reversed ref order moved it to v+4), and the init inside the guard keeps the lea after the test; vp++ before v += 11 fixes the add order: 1213 bytes, 54 -> 33 differing, insdiff --norm 38 -> 30 lines (kept, natural-ish: biased pointer with negative indices). Steered (NOT kept, saved scratch/g.cpp): `char* d = ptr + len; memcpy(d, s, m);` in MsgStr::operator+= matches both append sites (33 -> 12 differing bytes, 10 lines). Left with it: file->parts[0] deref scratch (edx vs ecx; &/begin()+0/begin()[0] forms identical), idx vs sublist slots [esp+0x20/0x24] (idx count < s count; sl reuse, += idx forms identical; if(idx<0) else if(idx>=frames) split gives 1682 bytes, VC6 does not merge the throw blocks), lea ecx position (one slot before shl esi).
 // Merge review 2026-12-14 (iteration 145): NOT merged (54 -> 33 bytes): the biased `float* v = (float*)vp + 5` with v[-4]..v[0] reads and the redundant `if (m > 0)` guard around the loop are code-shape steering, allowed only if the function goes exact. Saved as scratchpad leads/meshsetloader_biased_33bytes.cpp; with the one-use `char* d = ptr + len` in MsgStr::operator+= it reaches 12 bytes (leads/meshsetloader_12bytes_steer.cpp).
 // 2026-12-14 (iteration 155, rung 3b, ~50 compiles, no change kept: 1213 bytes, 54 differing, 36 insdiff --norm lines): vertex-loop reads: all 64 vp->v[k]/v[k] spellings and 72 statement orders of the a/b groups (with b declared between the groups) leave the base at v+2 floats (best 50 bytes); the induction base only moves with a declared biased init (`float* v = (float*)vp + B` inside an `if (m > 0)` guard, v[k-B] reads: B=3 51, B=4 45, B=5 35, with lead 12 bytes via `char* d = ptr + len`), so no natural spelling found; a walking `*v++` pointer (v+1, +=5/+=6) is worse (681); a MeshVec pos/nrm view is worse (506). With the lead (12 bytes / 8 lines) three hunks are left and none moved: parts[0] deref scratch (edx vs ecx; &parts[0], begin(), front-like and `void* src` temp forms: identical or 1206 bytes), idx/s slots [esp+0x20/0x24] (both count 2, tie breaks to s; reference alias for s.subs 1246 bytes, begin()[i], separate j index, declaring s before idx, idx unsigned, direct d->a[idx].f[k] stores 425: all identical or worse), lea ecx one slot before shl esi (for-init, vp->v + 5, &vp->v[5], add order of d/vp/v: identical or worse). Best steered variant saved at scratchpad leads/meshsetloader_12bytes_steer.cpp.
+// 2026-12-17 (iteration 253, ~50 compiles): 816 -> 6 differing at 1213 / 1213 (raw insdiff 2 hunks, 6 lines). (1) The 816 came from iteration 188's `if (name == 0) name = NullStr::Get();` (with `""` it was still 54): the c_str() ternary `p->name.ptr ? p->name.ptr : NullStr::Get()` gives 54 with the _Nullstr target. (2) Retyped on the real classes (ModelObject / MeshNode / MeshChunk / SceneVertex; the MSPart / MSSubList / MSSub / MSVert views of include/unk_401cf0.h are no longer used here). (3) The vertex copy is a component copy from a Vec3 reference (`CopyPoint(d->a[idx], vp->position)`, the shape of Vec3::operator=): the inlined reference gives the original's two induction pointers (ebx = vp, ecx = &vp->normal.z) with no biased pointer (54 -> 27). Header lead: MeshPoint and MV are Vec3 (same empty ctor/dtor); with MeshElem::a/b as Vec3* the plain `d->a[idx] = vp->position` gives the same bytes (probe). (4) MsgStr's copies are `std::char_traits<char>::copy(ptr + len, s, m)`, the <xstring> form: its parameter is the `char* d` temp iteration 145 found as steering (27 -> 6). Left: the `new ModelObject(file->parts[0])` argument is loaded into ecx (original edx; front(), *begin(), begin()[0], a split declaration, `if ((frames = ...) != 0)`, a const ModelFile* parameter (header probe): identical), and the reload order at the subs-loop latch (ours idx before i; a separate inner index in any scope 9, idx/i declaration orders and scopes identical, chunk reads without the sb local 453). Not kept: tint as a Vec3 / CopyPoint copy (12-15: the original stores x, z, owner, y; the int* t stores stay), `frames > 0` (7).
 void MeshSet::Load(ModelFile* file)
 {
     frames = file->parts.size();
     if (frames != 0) {
-        MSPart* first = new MSPart(file->parts[0]);
-        int* pv = (int*)first->pivot;
+        ModelObject* first = new ModelObject(file->parts[0]);
+        int* pv = (int*)&first->position;
         int px = pv[0];
         int py = pv[1];
         int* t = (int*)tint.f;
         t[0] = px;
         t[2] = pv[2];
-        owner = (ModelObject*)first;
+        owner = first;
         t[1] = py;
-        MSSubList* sl = first->meshes.At(0);
+        MeshNode* sl = first->meshes.At(0);
         unsigned i;
-        for (i = 0; i < sl->subs.size(); i++)
-            count += sl->subs[i]->n;
+        for (i = 0; i < sl->chunks.size(); i++)
+            count += sl->chunks[i]->count;
         MeshElem* el = new MeshElem[count];
         elems = el;
         if (count > 0) {
@@ -141,23 +151,21 @@ void MeshSet::Load(ModelFile* file)
             }
         }
         MeshElem* e = el;
-        for (i = 0; i < sl->subs.size(); i++) {
-            MSSub* sb = sl->subs[i];
-            MSVert* v = sb->verts;
-            int m = sb->n;
+        for (i = 0; i < sl->chunks.size(); i++) {
+            MeshChunk* sb = sl->chunks[i];
+            SceneVertex* v = sb->vertices;
+            int m = sb->count;
             for (; m > 0; m--) {
-                e->dst = (float*)v;
+                e->dst = &v->position.x;
                 e++;
                 v++;
             }
         }
         for (int k = 0; k < frames; k++) {
-            MSPart* p = (MSPart*)file->parts[k];
-            const char* name = p->name;
-            if (name == 0)
-                name = NullStr::Get();
+            ModelObject* p = file->parts[k];
+            const char* name = p->name.ptr ? p->name.ptr : NullStr::Get();
             if (strnicmp(name, "frame", 5) == 0 && strlen(name) >= 7) {
-                int idx = name[5] * 10 + name[6] - 0x210;
+                int idx = (name[5] - '0') * 10 + (name[6] - '0');
                 if (idx < 0 || idx >= frames) {
                     MsgStr msg;
                     msg = "Invalid frame '";
@@ -165,26 +173,18 @@ void MeshSet::Load(ModelFile* file)
                     msg += "'";
                     throw MsgError(msg);
                 }
-                MSSubList* s = p->meshes.At(0);
+                MeshNode* s = p->meshes.At(0);
                 MeshElem* d = el;
-                for (i = 0; i < s->subs.size(); i++) {
-                    MSSub* sb = s->subs[i];
-                    MSVert* vp = sb->verts;
-                    float* v = (float*)vp;
-                    int m = sb->n;
+                for (i = 0; i < s->chunks.size(); i++) {
+                    MeshChunk* sb = s->chunks[i];
+                    SceneVertex* vp = sb->vertices;
+                    int m = sb->count;
                     for (; m > 0; m--) {
-                            MeshPoint* a = &d->a[idx];
-                            a->f[0] = vp->v[0];
-                            a->f[1] = v[1];
-                            a->f[2] = v[2];
-                            MeshPoint* b = &d->b[idx];
-                            b->f[0] = v[3];
-                            b->f[1] = v[4];
-                            b->f[2] = v[5];
-                            d++;
-                            v += 11;
-                            vp++;
-                        }
+                        CopyPoint(d->a[idx], vp->position);
+                        CopyPoint(d->b[idx], vp->normal);
+                        d++;
+                        vp++;
+                    }
                 }
             } else {
                 DEBUG_LOG("error in name");

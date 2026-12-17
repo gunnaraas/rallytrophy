@@ -6672,3 +6672,67 @@ Note for the counter: attempts per note are better counted by "compiles" than da
   (same bytes); the original keeps a by-value POD copy that natural forms let VC6 propagate away. ProcessContacts: slot tie is not a
   name tie; PartMatrix = SceneTransform gives identical bytes (retire it with HitPart's matrix). Slot-group finding: VC6 packs locals
   into slot groups laid out heaviest first (references / size) — array size and scope of a buffer move whole groups.
+
+## Iteration 253 (RespBody::Respond) (2026-12-17)
+
+RespBody::Respond 0x41ef60 (src/unk_41b9e0.cpp), rung 3, ~100 compiles: 3319 -> 3313 bytes (orig 3319), 2692 -> 1764
+differing bytes, raw insdiff 975 -> 365 lines. Still NONMATCHING; CarBody::FUN_0041d7d0 unchanged at 4948.
+- Behaviour fix: the friction step subtracts v * dot(v, n); the old body passed ct->n as `this` to 0x40b0c0, the original
+  passes &ct->v (lea ecx,[edi-0x4] at 0x41f4af).
+- Biggest lever: posS/negS built with the 3-float Vec3 constructor (2649 -> 1764): EH states and slot groups line up.
+  `ct->active` in loop 1 now gives the original prologue (zero in edx, ebx = record, edi = record + 0x20) once the other
+  loop-1 temps were gone; `v += FUN_004204f0(ct->pt)` replaces the int-pun temps of the flag arm.
+- Float literal 9.81f (not the extern DAT_004e1440) puts the constant second: `fld grip; fmul K`, `fld mass; fmul K`.
+  1.0f/0.0f cannot be literals (VC6 emits fld1/fldz), the other constants stay externs.
+- RespContact pt/n/v/imp/dir typed as Vec3 (only this TU includes include/unk_41ef60.h; same bytes, no casts).
+- Finding: a never-stored named Vec3 (state 17, orig -0x130) gets an offset past the frame that moves 4 bytes per named
+  scalar declared before it, and commutative operand order flips with the set of named locals (symbol-set tie-breaks):
+  adding/removing a named local moves unrelated hunks, so judge every local removal on the whole function.
+- Open: posS/negS zero stores z,y,x after the car compare (ours x,y,z before it), sign-sum arms `fld acc; fadd tmp`
+  (ours hoists the tmp), loop 2/3 IV bases (orig +0x28/+0x44, ours +0x38/+0x48), F/arm scheduling.
+
+## Iteration 253 (MeshSet::Load, Slot3) (2026-12-17)
+
+- **MeshSet::Load 0x401cf0: 1211 / 816 -> 1213 / 6 differing (size exact, raw insdiff 2 hunks / 6 lines).** Natural changes only:
+  - The 816 was a regression from iteration 188's NullStr change: `if (name == 0) name = NullStr::Get();` (the inline accessor in an if
+    arm reshuffles the whole allocation; with `""` it was still 54). The c_str() ternary `p->name.ptr ? p->name.ptr : NullStr::Get()` keeps
+    the _Nullstr target and gives back the iteration-144 state (54). **Lever: spell NullStr fallbacks as the c_str() ternary, not as an if.**
+    (Check the other iteration-188 `if (x == 0) x = NullStr::Get();` sites in NONMATCHING functions.)
+  - Retyped on the real classes: ModelObject (copy ctor 0x4a6910, position, name, meshes), MeshNode::chunks, MeshChunk::vertices / count,
+    SceneVertex::position / normal (`e->dst = &v->position.x`, no cast). The MSPart / MSMeshes / MSSubList / MSSub / MSVert views of
+    include/unk_401cf0.h are no longer used by Load (MSMeshes / MSSubList still serve src/unk_4ade80.cpp's CacheMeshList).
+  - Vertex loop: `CopyPoint(d->a[idx], vp->position); CopyPoint(d->b[idx], vp->normal);` with a file-local
+    `__forceinline void CopyPoint(MeshPoint& p, const Vec3& v)` (component copy, the shape of Vec3::operator=). The inlined reference is what
+    gives the original's two induction pointers (ebx = vp, ecx = &vp->normal.z): 54 -> 27 with no biased pointer or redundant guard
+    (iteration 145's steering is not needed).
+  - MsgStr's copies as `std::char_traits<char>::copy(ptr + len, s, m)` (the <xstring> form): its parameter is exactly the `char* d` temp
+    iteration 145 found as steering: 27 -> 6. Same lever as StageScreen::Layout's AppendCopy (iteration 119).
+  - Header lead (include/ owned elsewhere, probe measured): MeshPoint and MV are Vec3 (same empty ctor / dtor; 0x402c90 is ~Vec3). With
+    MeshElem::a / b typed Vec3*, `d->a[idx] = vp->position; d->b[idx] = vp->normal;` gives the same 6 bytes (probe through a cast); then
+    CopyPoint and the `(MeshPoint*)new MV[frames]` casts go (`new Vec3[frames]`). tint as a Vec3 copy is worse (12-15: the original stores
+    x, z, owner, y), so the `int* t` stores stay.
+  - Left (2 hunks): the `new ModelObject(file->parts[0])` argument is loaded into ecx (original edx; front(), *begin(), begin()[0], split
+    declaration, `if ((frames = ...) != 0)`, a const ModelFile* parameter (header probe): identical), and the reload order at the subs-loop
+    latch (ours idx before i; a separate inner index in any scope 9, idx / i declaration orders and scopes identical).
+- **Screen1378::Slot3 0x43b1d0: 5015 / 3101 -> 5017 / 3097, insdiff --norm 778 -> 757.** Kept: uv stores in the original's order
+  (uv[0], uv[2], uv[1], uv[3]) and the pos corners as chained assignments (`pos[0].x = pos[3].x = x0; ...`): the original stores the inner
+  target first and uses fst/fstp pairs; with both the uv / pos / DrawQuad block is the original's instruction stream. Frame map (orig vs ours,
+  bottom-relative) is in the function's dated line; the 4 missing frame bytes are the lobby col's own slot (orig 0x50), which follows from
+  ebx = big in the lobby loop and rows (ours colD in the loop, the row totals in the rows). Measured, not kept: per-arm
+  `const char* state = GetText(0x130 / 0x12f)` (the original's push imm / jmp / shared GetText call before the 1.0 pushes; the lobby loop
+  then matches except ebx, but the button loop takes j into ebx and loses the pooled zero: 5034 / 3378 / --norm 790); SetColorObj title
+  colour (5021 / 3005 / 804); <xstring> two-level append on this base (4962 / 2804 / 876); no trailing SetScale (5025 / 3443).
+- Lead (other agents' files, not measured): the same if-form NullStr fallback sits in NONMATCHING Stage::InitEnvironment 0x4137c0
+  (src/unk_40c790.cpp `pp` / `lp` lines near 1839 / 1869) and the Car constructor 0x45e480 (src/unk_45e480.cpp `name` near 630): try the
+  c_str() ternary there.
+- Result (one full run): MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 105 findings, 0 definite; relocset 6;
+  ehcheck 500 identical / 2 definite; phantoms 517 definite. Changed: src/unk_401c10.cpp, src/unk_43a390.cpp (dated lines), this section.
+  Every `//` line of the main repo's versions of both files is present. ~85 single-file compiles (two with a scratch header prototype,
+  reverted), 1 full run.
+- Merge review (iteration 253, structural): both accepted. MeshSet::Load 816 -> 6 at the original size (the iteration-188
+  `if (name == 0)` fallback was the regression — the c_str() ternary is the original; real ModelObject/MeshNode/MeshChunk/SceneVertex
+  types; <xstring>'s char_traits::copy form; a file-local __forceinline CopyPoint shaped like Vec3::operator= — goes when MeshPoint/MV
+  become Vec3 in the header). RespBody::Respond 2692 -> 1764 with the original 0x10c frame (Vec3 posS/negS via the 3-float ctor,
+  whole-Vec3 stores, RespContact members typed Vec3) and a BEHAVIOUR FIX: the friction step subtracts v*dot(v,n) on &ct->v (the old
+  code passed ct->n as `this`; the original's `lea ecx,[edi-0x4]` before 0x40b0c0 shows v). Slot3 3101 -> 3097 with its frame mapped.
+  Leads: the same if-form NullStr fallback in Stage::InitEnvironment (pp/lp) and the Car ctor — try the ternary; MeshPoint/MV = Vec3.

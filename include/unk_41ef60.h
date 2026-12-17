@@ -7,12 +7,19 @@ struct RespContact {            // 0x50-byte contact record
     int active;
     int u1;
     char* tri;                  // triangle record (surface id at +0x10)
+#if 0 // 2026-12-17 (iteration 253): these were float arrays; typed as Vec3 so RespBody::Respond needs no (Vec3*) casts
     float pt[3];                // 0x0c
     float n[3];                 // 0x18
     float v[3];                 // 0x24
     float imp[3];               // 0x30
-    float f;                    // 0x3c
     float dir[3];               // 0x40
+#endif
+    Vec3 pt;                    // 0x0c
+    Vec3 n;                     // 0x18
+    Vec3 v;                     // 0x24
+    Vec3 imp;                   // 0x30
+    float f;                    // 0x3c
+    Vec3 dir;                   // 0x40
     float len;                  // 0x4c
 };
 
