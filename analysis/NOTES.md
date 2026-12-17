@@ -6535,3 +6535,44 @@ Note for the counter: attempts per note are better counted by "compiles" than da
   layout but emits no bytes (shape of HashMap::Find 0x402e40 and SetForceGain 0x497a90); FUN_004b3470's four hunks are one commutative
   operand-order effect that does not follow the spelling — check the Vec3 operator/Length declarations it uses (member vs free, by
   value vs const&), a header question; Poll's back-edge reload order did not move with nine spellings.
+
+## Iteration 250 (FUN_004b3470 vector declarations, Game sounds) (2026-12-17)
+
+- FUN_004b3470 0x4b3470: no change kept, still 902/902 B, 16 differing (~105 single-file compiles; dated lines at the function).
+  - The vector type is already the original's: calls.py pairs every call (Vec3::operator*(float) 0x40b0c0 x2, k * v 0x420430 x4,
+    Vec3::operator+ x2, Vec3::operator- x2), so only the inline Length/Dot spellings are open.
+  - Not a symbol-count reactor: 1..63 file-scope typedefs before it, 1..17 dead float locals / dead inline calls at the top, nested
+    identity wrappers on Length(ab), and moving the function to the top of its TU (0x4b3470 is the segment's first function): all 16.
+    Also 16: Vec3::Length() members, `u = ab; u.x *= inv`, named len, float* Dot3 x,y,z (z,y,x: 392), sqrt(SquaredLength()).
+  - New lever: an EXPLICIT `(double)` conversion inside a length (`(float)sqrt((double)(sum))`, or sqrtf(), which is the same
+    inline) gives different IL from the implicit float->double conversion and flips commutative ties. At Length(ab) the two
+    dot-product hunks take the original order (71 B: the u.x hunk stays, the late va.y/va.z copy registers and the epilogue schedule
+    flip); also at Length(f) the q * ratio hunk is right too (78 B; left: u.x hunk + the late block). Explicit casts at ab, ab+f, ab+ac,
+    ab+den+ratio, ab+f+ac, all five: 71-91; none restores the late block. Lead for the next pass: search the other spellings (explicit
+    casts, sqrtf) for one that also keeps the late block, starting from ab+f (2 of 4 ties right, no steering).
+- Game::Play(int) (include/unk_4303e0.h): kept as `(&soundMove)[index].Play()`, dated comment at the line. `SoundSource sounds[4]`
+  contradicts Game::Game's unwind map: the four sounds have their own states 16..19 (SoundSource::~SoundSource at
+  0x139224/0x139294/0x139304/0x139374), while the real arrays labels[7] and sfx[32] are one state each through the eh vector
+  destructor iterator. The callers do index: Play(0) sites compile to `mov eax,game; lea ecx,[eax+0x139224]` and Play(1..3) to
+  `mov ecx,game; add ecx,K` (GameScreen2DD4::Frame 0x4267a0). Direct `m_game->soundMove.Play()` calls (unk_4266c0, unk_420490) give
+  `add` at the 0 sites and a switch over the four members gives `lea` at the 1..3 sites (both DIFF, reverted). So the original helper
+  indexed from the first of four separate members, as ours does. No header declaration changed: reactors untouched.
+- Full: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 0 definite (105); relocset 6; ehcheck 2 definite;
+  phantoms 517 definite. Changed files: comments only (src/unk_4b3470.cpp, include/unk_4303e0.h) plus this section.
+
+## Iteration 250 (NearestCheckpoint, FUN_004ad1d0) (2026-12-17)
+
+- Stage::NearestCheckpoint 0x414dc0 (478/8) and FUN_004ad1d0 (3131/21): both still NONMATCHING; only a handful of new compiles, since 100s of
+  variants are already recorded. NearestCheckpoint: the only diff is the guard count in eax (orig edi, loaded before `mov ecx,eax`); count as the
+  loop index declared before the guard: same 8. FUN_004ad1d0: the centre init without the centerA.x copy (x stored last, or sx first) loses the
+  12-byte x slot (3110/3119 bytes, ~2200 differing), so the x copy must stay; no new lever. Dated lines at both functions.
+
+## Iteration 250 (ServiceMenu::Init, RasteriseObject)
+- RasteriseObject 0x4721b0: 38 -> 29 differing bytes (still 1372/1372), insdiff --norm 22 -> 4 lines. Lever: read the node through the typed `MeshNode` (`node->chunks.size()`, `node->chunks[i]`) instead of the hand raw view `ShadowMeshNodeRaw` (include/unk_46fdf0.h; now unused by src, header left alone this iteration). The raw view had been rejected in earlier rungs only as a pun; swapping it out flipped the mesh edx / clear-pointer esi register map to the original's. Remaining: `push 0` / `lea ecx` of the At() call sit before the m12 fld instead of after the m12 store. Lever (k) (volatile m12 store) now leaves only lea vs `fadd [h]` order (2 lines); not kept (steering in a NONMATCHING function). Typed `chunks.size()` is the one that works: the ternary in the loop (51) and a count local (1395) do not.
+- ServiceMenu::Init 0x4470a0: 25 unchanged. New leads: the original keeps the IV in the stageNo home slot; stageNo = first / pointer-walked names: 1759 / 1795 bytes worse.
+- Merge review (iteration 250, after the 2026-12-16/17 stall): all three accepted. RasteriseObject 38 -> 29 on the typed MeshNode
+  (ShadowMeshNodeRaw now unused — retire it in the next header round); the volatile m12 store that would leave a 2-line diff was
+  rightly not kept (steering in a NONMATCHING function). FUN_004b3470: vector types confirmed by calls.py; new no-steering lever —
+  an explicit `(double)` cast inside Length(ab) and Length(f) fixes 2 of the 4 operand-order ties (78 B); start there. Game::Play's
+  `(&soundMove)[index]` is the original's form (EH states 16..19 per member rule out an array; Play(0)/Play(1..3) sites compile to
+  lea/add), evidence recorded at the line. NearestCheckpoint, FUN_004ad1d0, ServiceMenu::Init unchanged.

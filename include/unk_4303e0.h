@@ -139,6 +139,12 @@ public:
     void RenderVideo();                // 0x432a40: draw the background video frame (if one is loaded)
     void DrawVideo(int flag);          // 0x432a60: draw the background image (flag 1: other blend)
     // Plays menu sound index: 0 soundMove, 1 soundSelect, 2 soundBack, 3 soundLimit (consecutive members, 0x70 apart).
+    // 2026-12-17 (iteration 250): kept. Not an array: Game::Game's unwind map (ehmap.py 0x4303e0) gives the four sounds their own states
+    // 16..19 (SoundSource::~SoundSource at 0x139224/0x139294/0x139304/0x139374), while the real member arrays labels[7] and sfx[32] are
+    // one state each through the eh vector destructor iterator, so `SoundSource sounds[4]` would change the constructor. The callers'
+    // bytes do show indexed address arithmetic: Play(0) sites are `mov eax,game; lea ecx,[eax+0x139224]`, Play(1..3) sites
+    // `mov ecx,game; add ecx,0x139294` (GameScreen2DD4::Frame 0x4267a0); direct `soundMove.Play()` calls give `add` at the 0 sites and a
+    // switch over the four members gives `lea` at the 1..3 sites (both DIFF), so the original helper indexed from the first member.
     void Play(int index) { (&soundMove)[index].Play(); }
 
     int unk0;                          // 0x00
