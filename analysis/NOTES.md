@@ -6811,3 +6811,66 @@ differing bytes, raw insdiff 975 -> 365 lines. Still NONMATCHING; CarBody::FUN_0
   sums put most top-of-frame slots at the original offsets — raw insdiff 1278 -> 762; differing bytes 4948 -> 5249 rise only from
   shifted slot-offset encodings (judge by instructions, as in iteration 244). ProcessContacts: the slot rule pinned down (counted
   references, highest first, newest fitting slot); the original's v must have had two more counted references than its final code shows.
+
+## Iteration 255 (FUN_00456b10, ScanObstacles) (2026-12-17)
+
+- **ViewManager::FUN_00456b10 0x456b10: 865 -> 861 differing (3491 / 3489), raw insdiff 298 -> 290.** The first hunk ([ebx+0x18] vs
+  [ebx+0x1c]) was not a member offset: Camera is typed right; it was the previousPosition store order. Stored x, y, z (was x, z, y since
+  2026-10-30, when z-before-y helped an older body) the scheduler loads pos.y early and stores z first, as the original. G2_PassFloat
+  retired for the real accessor `zone->Fov()` (identical bytes; old helper in `#if 0`).
+- **Frame finding (this slot, not fixed).** /FAs with the ebp frame: ours keeps `this` alone at -0x10 because view 6's and the look-at's
+  row0 (copies of the local.m CSE, i.e. of matrix) share matrix's slot -0x20, which is live from the prologue, so no slot holds only
+  late-defined locals for the this home. The original has {view 6 row0, look-at row2} at -0x1c that the this home joins, look-at row0 with
+  pos (-0x30), and the row2 z temps in matrix's slot (-0x20). Probe: view 6 `float* row0 = row1 - 4;` (not a copy of the CSE) moves view 6 row0
+  to the original's -0x1c (848 / raw 262) but this stays at -0x10 (unnatural, not kept). Every spelling equal to this+0x20 is CSE'd back to
+  the matrix copy; removing this reads does not move it (not count-marginal). Lead: find the source shape in which row0 is not a copy of
+  the matrix value (or the matrix value is not a named / CSE web reaching view 6), then recheck the this home.
+- **AIDriver::ScanObstacles 0x49ffa0: unchanged (1146 / 1149, 511).** `lea eax,[edi+0x1b0]` vs 0x1ac is the ob induction pointer's base
+  field (&unk0.z vs &unk0.y), the known dead-unk0.y-copy hunk, not a typing error (Obstacle / obstacles 0x1a8 and valid +0x14 agree at every
+  exit). The call-argument scratch registers after the `diff` operator- call are rotated one step against the original although all code
+  before is identical: one int temp more or less in the original's IL there. Dead-copy forms (reference `Vec3& p = ob->unk0`) again merge
+  the two valid = 0 exits (1138 / 515).
+- Result (one full run): MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 105 findings, 0 definite; relocset 6; ehcheck
+  500 identical / 2 definite; phantoms 516 definite, no new row; analysis/*.txt identical to main. Changed: src/unk_4563e0.cpp, src/unk_49fee0.cpp
+  (dated lines), this section; no header touched, so no reactor moved. Every `//` line of the main repo's versions of both files is present.
+  ~45 single-file compiles, 1 full run.
+
+## Iteration 255 (FUN_00417540, FUN_00433bc0) (2026-12-17)
+
+- **Stage::FUN_00417540 0x417540: 2338 -> 2332 B (= original), 1547 -> 1480 differing, raw insdiff 307 -> 293 lines, 156 -> 148 insns.**
+  The honest form of the ph block is `w13a0 -= floorf(w13a0);` (<math.h>'s float floor). In VC6's math.h, C++ `floor(float)` is an inline
+  overload that calls the inline `floorf(float)` (`(float)floor((double)_X)`): two inline parameter levels, and the outer one spills the sum
+  (`fstp ph; int copy to the member; fld ph`, +6 bytes). `floorf` directly is one level: the sum stays on the x87 stack, `fst ph; fst member;
+  fstp qword; call floor; fsubr ph` exactly as the original. Iteration 248's redundant-second-sum fakematch is not needed. Lever (generic):
+  **`(float)floor(f)` on a float picks the inline floor(float) overload; when the original passes an unrounded st0 straight to floor, try
+  `floorf(f)` (or `floor((double)f)` / the other math.h float overloads) before reshaping the expression.** (`floor((double)w)` gives the old
+  spill; other math.h float overloads sqrtf / fabsf / ... have the same two-level shape — check NONMATCHING functions with float temps
+  spilled around a libm call; inference, not measured.)
+  Also kept: `(frontNormal.y + backNormal.y)` (fld backNormal.y; fadd frontNormal.y as the original, -2 insns) and the ov normalise as
+  `*ov *= 1 / ov->Length()` (identical bytes; the original's fld z / y / x reloads are AVec::Length, the same normalise as DIR's).
+  Measured, not kept: POS += in scalar spellings (2344 B), AVec::operator+= as `x = v.x + x` (identical), ov / o2 as AnimVec*, `up` after
+  `active = 1` (155 insns), DIR through an `AnimVec&` (copy fuses, 2303-2312 B), reorder.py on the DIR block and tail (one lo.z / hi.y swap:
+  147 insns but 1583 B). Reading of the DIR block: the original loads local30 first and stores ms before pos.y, so eax is free for
+  `lea eax,[esi+0x1390]` before the first dir store (the copy goes through the pointer, not fused); ours keeps local30 in eax until later and
+  stores dir.x through [esi+0x1390]. Left: that schedule, the edi = 1 CSE (original immediates), a one-register rotation in the ms update
+  and lo/hi int copies, the scan-loop base+off CSE, POS += x / y operand order, the ov copy's extra `mov edx,eax` and fst z.
+- **Game::FUN_00433bc0 0x433bc0: no byte change (1848 / 1091, 165 insns).** Kept: case 4 `rally = trackSelect.curRally + 1` (one-use temp
+  gone, identical). Lead: `carClass = screen59e4.SelectedCar();` (StageScreen's inline accessor) gives the original's case-3 shape exactly
+  (one `lea reg,[this+0x59e4]` for the Start call and the carSel / list reads, pairIndex read through this, zero pool in ebx) — the
+  iteration-245 "cars" probe without its wrong pairIndex base — but then limit takes edi, this ebp and rally stays in memory (1840 B, 1355,
+  204 insns). On that form limit renames (4), limit declared first and SelectedPair() are identical: not a tie; limit outweighs rally by
+  count. The original ranks zero (ebx) > state (esi) > this (edi) > rally (ebp) > limit (memory) in the state loop; find what gives rally
+  more (or limit fewer) counted references there, then take SelectedCar().
+- Header lead: none needed this round (no include/ change prototyped).
+- Result (one full run): MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 105 findings, 0 definite; relocset 6;
+  ehcheck 500 identical / 2 definite; phantoms 516 definite (analysis/phantom-findings.txt regenerated: line numbers of unk_4303e0.cpp
+  rows shift, no row added or removed); analysis/eh-nonmatching.txt untouched. Changed: src/unk_416f30.cpp, src/unk_4303e0.cpp (old lines in
+  dated `#if 0`, dated attempt lines at both functions), this section. Every `//` line of the main repo's versions of both files is present.
+  ~110 single-file compiles (try_variants / reorder.py), 1 full run.
+- Merge review (iteration 255): both accepted, no headers touched. FUN_00417540 reaches the original size honestly (2338 -> 2332,
+  1547 -> 1480): `x -= floorf(x)` — VC6 math.h's C++ `floor(float)` is an inline overload over the inline floorf, and the extra
+  inline parameter level spills the argument (+6 bytes); iteration 248's rejected redundant-sum steering is not needed. General lever:
+  check other float floor/ceil/fabs/sqrt overload calls in NONMATCHING functions. FUN_00456b10 865 -> 861 (previousPosition stored
+  x,y,z; G2_PassFloat retired for zone->Fov()). FUN_00433bc0 and ScanObstacles unchanged; their first hunks are a register ranking
+  (limit above rally) and the recorded dead unk0.y copy, not type errors. Rule slip: the w2 agent ran one `git status` in its workspace
+  (no output, no effect) — repeat the no-git rule in briefs.

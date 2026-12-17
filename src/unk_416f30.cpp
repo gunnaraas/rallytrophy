@@ -344,6 +344,7 @@ void Stage::Reset()
 // 2026-12-16 (iteration 248, ph block, ~25 compiles): 2338 -> 2332 bytes (= original), 1547 -> 1478 differing, insdiff --norm 241 -> 227. Kept (tagged fakematch at the site): `float step = ..; float ph = w + step; w += step; w = ph - floor(w);` gives the original's `fst ph; fst member; fstp qword; call floor; fsubr ph` (the second sum CSEs to the first, so the value stays on the x87 stack for the floor argument and the member store is `fst`). Same code with the sum written out twice instead of `step` (227). No effect (241, `fstp ph; int copy; fld ph`): `*pw` through a `float*` (245), `*(float*)&w` forms, `w -= floor(w)` after `ph = w + step` alone, `w = ph; w = ph - floor(ph)`, `w = ph; w = ph - floor(w)`, `double fl = floor(w = ph)`. Worse/other: `ph = w + e; w = ph - floor(ph)` with no member pre-store (228: fst ph; fstp w; fld ph), `w += e; float ph = w; w = ph - floor(ph)` (229: fst member before fst ph, order swapped), `w = (ph = ..) - floor(ph)` (235: fld st(0); fstp ph).
 // 2026-12-16 (iteration 248): POS += r0 operand order, 3 more spellings (all 233, worse than 227): `POS.x = r[0] + POS.x; POS.y += ..`, `POS.k = POS.k + r[k]` x3, `POS.k += r[k]` x3 (scalar statements instead of AVec::operator+=). Left: DIR / ov copies store x before the lea, edi = 1 CSE, scan-loop base+off CSE, register choices.
 // 2026-12-16 (iteration 248 merge): the redundant-second-sum form above was NOT merged — steering is allowed only in exact functions; it is recorded as the lead that reaches the original size (keep it in mind if the rest of the function goes exact).
+// 2026-12-17 (iteration 255, ~90 compiles): 2338 -> 2332 bytes (= original), 1547 -> 1480 differing, raw insdiff 307 -> 293 lines, 156 -> 148 insns. Kept (natural): `w13a0 -= floorf(w13a0)` (math.h's float floor, one inline level: VC6 keeps the sum on the x87 stack, `fst ph; fst w13a0; fstp qword; call floor; fsubr ph` exactly as the original; `floor(float)` is the C++ overload that calls floorf, a second inline level that spills and int-copies the sum; this replaces iteration 248's redundant-second-sum fakematch); `(frontNormal.y + backNormal.y)` (fld backNormal.y; fadd frontNormal.y as the original); the ov normalise as `*ov *= 1 / ov->Length()` (identical bytes, the original's fld z/y/x reloads are AVec::Length). No effect / worse: `floor((double)w)` and `(float)(w - floor((double)w))` (1547 / 1996), `w = w - floor(w)` (2328 B, 1997), `ph = w + e; w = ph; w = ph - floor((double)ph)` (1547); POS += as scalar statements in four spellings (2344 B, 159 insns: r reloaded) and AVec::operator+= as `x = v.x + x` (identical: VC6 normalises; after floorf the x and y adds load r first, the original POS first); ov / o2 as AnimVec* (identical or 2340 B); `up` declared after `active = 1` (155 insns), DIR through an `AnimVec& dir` reference with dir.y zeroed through SV or the reference, with and without that `up` move (2303-2312 B: the copy fuses into the subtract); `float len = ov->Length()` (identical); reorder.py over the DIR block (no reorderable change) and the tail (lo.z / hi.y swap: 147 insns but 1583 bytes, not kept). Left: pos / ms / DIR scheduling (the original loads local30 first and stores ms before pos.y, so eax is free for the `lea eax,[esi+0x1390]` before the first dir store; ours stores dir.x through [esi+0x1390]), edi = 1 CSE, register rotation (ms update ebx/edi, lo/hi int copies eax/ecx/edx shifted by one), scan-loop base+off CSE, POS += x / y operand order, ov copy via an extra edx copy and fst z instead of fstp / fld.
 void Stage::FUN_00417540(Player* player, int time, int dt)
 {
 #if 0 // 2026-12-15 (iteration 244): Car is complete here (include/unk_45e480.h); the body is Car::body. Old line:
@@ -468,7 +469,10 @@ tail:
         SV->w139c.f = f5;
 #endif
         SV->w13a0 += (f5 * SV->phaseScale * rate) / SV->speedA;
+#if 0 // 2026-12-17 (iteration 255): <math.h>'s floorf (the float overload floor(float) adds a second inline level: fstp ph / int copy / fld ph, +6 bytes). Old line:
         SV->w13a0 -= (float)floor(SV->w13a0);
+#endif
+        SV->w13a0 -= floorf(SV->w13a0);
         f5 = f5 * rate + SV->w139c;
         SV->w139c = f5;
         if (r[6] < f5) {
@@ -544,16 +548,22 @@ tail:
             AVec* o2 = (AVec*)&obj->local.m[0];
             *ov = frontNormal;
             *ov -= backNormal;
+#if 0 // 2026-12-17 (iteration 255): the same AVec::Length() normalise as DIR's (the original's fld z / y / x reloads); identical bytes. Old lines:
             float q = ov->x * ov->x;
             q = ov->y * ov->y + q;
             q = ov->z * ov->z + q;
             *ov *= DAT_004e1348 / (float)sqrt(q);
+#endif
+            *ov *= DAT_004e1348 / ov->Length();
             *o2 = SV->vec1384;
             X87Cross(&obj->local.m[4], &ov->x, &o2->x);
             obj->position.x = SV->pos.x;
             obj->position.y = SV->pos.y;
             obj->position.z = SV->pos.z;
+#if 0 // 2026-12-17 (iteration 255): operand order (the original loads backNormal.y first: fld [ebp-0x14]; fadd [ebp-0x74]). Old line:
             obj->position.y = (backNormal.y + frontNormal.y) * DAT_004e138c;
+#endif
+            obj->position.y = (frontNormal.y + backNormal.y) * DAT_004e138c;
             return;
         }
         AVec* ov = (AVec*)&obj->local.m[8];
