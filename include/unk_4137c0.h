@@ -62,6 +62,10 @@ public:
     FlareString() {}
     __forceinline FlareString(const char* s) { Assign(s); }
     __forceinline explicit FlareString(const TmpString& t) { AssignTmp(t, 0, std::string::npos); }
+    // 2026-12-17 (iteration 252): std::string(const string&): copies the source's allocator byte, Tidy(false), assign(s, 0, npos)
+    // (Stage::InitEnvironment's layer = path). AssignTmp is std::string::assign(const string&, pos, n) 0x4024f0; TmpString and
+    // FlareString are both stand-ins of that std::string, hence the view of s.
+    __forceinline FlareString(const FlareString& s) : FlareStringBase(s.alloc) { AssignTmp(*(const TmpString*)&s, 0, std::string::npos); }
     ~FlareString() { Tidy(true); }
 };
 // Same string, destructor expanded inline (the last local of the function).

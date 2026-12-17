@@ -6617,3 +6617,58 @@ Note for the counter: attempts per note are better counted by "compiles" than da
   to y/z; component stores through Vec3::operator[] reach 12 (not kept: reschedule-only spelling in a NONMATCHING function).
   ReplayFiles::Load and Car::LoadTextures: no single-store reorder left (~600 and ~1000 recorded compiles); they need structure.
   Loop note: three Sonnet rounds on near misses at the original size (249-251) moved nothing; the gains came from types/structure.
+
+## Iteration 252 (Stage::InitEnvironment) (2026-12-17)
+
+- **Stage::InitEnvironment 0x4137c0: 213 -> 183 differing (2914 / 2914), raw insdiff 94 -> 34 lines, frame layout now the original's.**
+  Two real source fixes, no steering:
+  - `char num[4]` at function scope (was `char num[20]` in its own `{ }`). The original has a 4-byte slot of its own for the itoa buffer
+    ([esp+0x5c] at the call, between the msg/loc group and `layer`). With num in the msg/loc group the CarBodyEnv temporary (EH state 15)
+    went to the layer group and the 4-byte rings group landed above the 16-byte statement-temporary group; both follow from num alone.
+  - `FlareString layer(path)` through a FlareString copy constructor (include/unk_4137c0.h: copies the source's allocator byte, Tidy(false),
+    assign(s, 0, npos) = std::string(const string&)). The original reads layer's allocator byte from [esp+0x28] = path, not from the
+    default-argument temporary at [esp+0x13]; the `(TmpString*)&path` cast at the call site is gone (the stand-in view moved into the
+    stand-in's constructor). The header is included only by src/unk_40c790.cpp; all 42 marked functions of that TU keep their results
+    (StageGrid::Build 12, Stage::Stage 4880, FillCells 1693, LoadEffect 1245).
+  - ehcheck --nonmatching: InitEnvironment now "same structure" with no [frame] hints (was 8 frame hints and one [order] hint).
+- **Slot-group probes (this function).** Locals are packed into slot groups and the groups are laid out heaviest first, where the
+  weight behaves like the group's reference count over its size: num[4] in its own block joins the rings / exception-temp group,
+  whose weight (8 refs / 4 bytes) then beats env (2896 B, frame order changes everywhere); num[8] joins the same group (227);
+  num[8] or num[20] at function scope gives 2905 B. Removing the glowSize local (2 refs, code changes) also flips the rings and
+  statement-temporary groups, so those two were a near tie that num's group membership decided. Renaming rings / glowSize / size
+  changes nothing (not a name tie). Reading: when a block-local buffer gives a frame with the right size but swapped groups, try the
+  real buffer size at function scope (cf. 0x495a60's function-scope `number`).
+- Left (all scheduling, unchanged by the frame fix): skid sprite fstp 968/96c/970 right after the flds in ours (the original
+  interleaves them with the 974/978/984/97c int stores and schedules `mov esi,2` and env's `push ebx; lea ecx` later), sprite9dc's
+  `push 0xd4` above its unk70 stores in the original, b->texture stored before the first fstp in the original, and the tail -1 stores
+  (76c/840) plus env's ptr test after the 714..720 stores in the original. Ours always hoists the x87 chain and register-freeing
+  stores; tried without gain: a 4-float setter with the w = 0 store, typed scene.skidMarkColor (955: shares this+0x1a0 with the
+  Live(scene) view), plain sprite9dc stores (183 / 199), a reference helper for b->texture, the tail in the original's emitted order
+  (220), chained `= -1` / `= 0xb` stores (220-232).
+
+## Iteration 252 (ProcessContacts, FUN_0049f1f0) (2026-12-17)
+
+- AIDriver::FUN_0049f1f0 0x49f1f0: 522 / 522, 163 differing, unchanged (~85 compiles). Kept, typing only (same bytes):
+  `Vec3 offset = theirs->body->position - mine->body->position;` (the real Vec3::operator- 0x414330 instead of the S414Vec3::Sub cast;
+  no EH state because no call happens while the named Vec3 is alive, as in CheckObstacles' `Vec3 v(body->vel)`) and
+  `const Vec3& va = me->car->body->vel` instead of a float* view. Frame reading: a is a memory struct at [0x30..0x38] with a.x never
+  written (POD a + `Len(a)` by value gives exactly that layout, 496 B), but speed1's y / z operands are scalar temps at [0x14] / [0x10]
+  (z below y, so not a struct): y forwarded from the vel.y fld (fst a.y; fstp tY), z reloaded from a.z, x*x the only CSE shared with q1.
+  So the by-value copy is materialised and not copy-propagated; every natural form tried propagates it (y*y / z*z CSE'd with q1, 471-499 B):
+  real Vec3 a/b copies with Length / SquaredLength (a fully on the FPU, no homes), Vec3(ax, ay, az).Length() temporaries, Len(a) by value
+  with five body spellings, Len3 scalar params, accessor reads (X()/Y()/Z(): no effect), Sq(const&) for q1, a component-wise copy ctor
+  (the forceinline by-value helper is then called out of line), Vec3 b (525 with the t hack). Open: what keeps the param copy alive.
+- Car::ProcessContacts 0x459910: 3722 / 3722, 344 differing, unchanged (~16 compiles). First hunk mapped: the original's [ebp-0x14] holds
+  the v spill (live to the hood loop) plus the wheel-1 d2, the a/b clamp temps and the lamp-loop s; ours puts v at -0x30, below the
+  trunk/hood pm slot (ours -0x1c, original -0x24) and the wheel-1 r2. Not a name tie: renaming v (6 names) or the wheel-1 d2 / r2 (6 pairs),
+  `ContactView* const v` and a `ContactView&` reference all give 344. Float stores for inv2.m[12] / m[13] grow the function (3734 B);
+  SceneTransform in place of PartMatrix is byte-identical (a later typing step can retire PartMatrix once HitPart's matrix is typed).
+- Full: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0 (one full run); reloccheck 0 definite (105); relocset 6; ehcheck 2 definite;
+  phantoms 517 definite. Changed: src/unk_49b8e0.cpp (offset / va typing + dated lines), src/unk_459890.cpp (dated line), this section.
+  Every `//` line of the main-repo versions of both files is present.
+- Merge review (iteration 252, first structural round after the near-miss rounds): both accepted. Stage::InitEnvironment 213 -> 183
+  with the original's frame (num[4] at function scope; FlareString copy-constructed from path — the pre-existing TmpString cast moved
+  into the stand-in's constructor, dated); 4 scheduling hunks left. FUN_0049f1f0: real Vec3::operator- and a typed `const Vec3& va`
+  (same bytes); the original keeps a by-value POD copy that natural forms let VC6 propagate away. ProcessContacts: slot tie is not a
+  name tie; PartMatrix = SceneTransform gives identical bytes (retire it with HitPart's matrix). Slot-group finding: VC6 packs locals
+  into slot groups laid out heaviest first (references / size) — array size and scope of a buffer move whole groups.

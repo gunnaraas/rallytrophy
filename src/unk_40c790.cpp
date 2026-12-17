@@ -1811,6 +1811,17 @@ void Stage::CellCoords(float* pos, int* x, int* z)
 // 2026-12-14 (iteration 187, Stage TU, ~2 compiles): re-measured in the merged TU (here since iteration 175): 213 differing, insdiff --norm 86 lines, same as before the merge. Plain skid stores instead of SetV3: 224 (worse, as pre-merge). Left (unchanged by the merge): frame slots (rings [esp+0x38] in the original vs ours 0x48; new-temp/glowSize/size copy 0x3c vs 0x38; num 0x5c vs 0x4c; the original packs rings below the shared temps), skid/sprite fstp/int interleave, tail -1/0xb scheduling.
 // 2026-12-15 (iteration 234): Stage member (was SceneSetup::FUN_004137c0 with `Stage& st = *(Stage*)this`; Stage::Stage calls it after its
 // "init environment" log line, the StStageRaw::SetTextures view is retired): flares / sky, weather, skid sprite, car environment map.
+// 2026-12-17 (iteration 252, ~55 compiles): frame layout now equal to the original: `char num[4]` at function scope (was `char num[20]`
+// in its own block) and `FlareString layer(path)` through a FlareString copy constructor (copies path's allocator byte, as the original
+// does at [esp+0x28]; include/unk_4137c0.h): 213 -> 183 differing, raw insdiff 94 -> 34 lines (--norm 86 -> 32), every [esp+N] operand and EH frame
+// offset equal (ehcheck --nonmatching: same structure, no frame hints). Probes: num[4] in its own block joins the rings slot group
+// (2896 B), num[8] joins it too (227), num[8]/[20] at function scope 2905 B; renaming rings/glowSize/size changes nothing (no name tie).
+// Tried, no gain (scheduling only): skid colour through a 4-float SetV4 helper with the w = 0 store, typed scene.skidMarkColor
+// (955: shares this+0x1a0 with the Live(scene) view), sprite9dc unk60[3]/unk70 as plain stores (183 / 199), b->texture through a
+// reference helper (no change), tail stores in the original's emitted order (220) and chained `= -1` / `= 0xb` stores (220-232).
+// Open (4 hunks, all scheduling): skid fstp 968/96c/970 placed right after the flds (original interleaves them with the 974/978/984/97c
+// int stores; `mov esi,2` and env's `push ebx; lea ecx` come later there), sprite9dc `push 0xd4` before the unk70 stores, b->texture
+// store before the first fstp, tail -1 stores 76c/840 and the env.ptr test after the 714..720 stores.
 void Stage::InitEnvironment(const FlareString& dir)
 {
 #if 0 // 2026-12-15 (iteration 234): `this` is the Stage
@@ -1836,7 +1847,9 @@ void Stage::InitEnvironment(const FlareString& dir)
         Bits(sky->direction.z) = Bits(vec1c.z);
         int rings = config.GetInt("NumberOfRings");
         path.Assign("data/global/flares/");
-        FlareString layer(*(TmpString*)&path);
+        // 2026-12-17 (iteration 252): was `FlareString layer(*(TmpString*)&path);` (default allocator temp at [esp+0x13]); the original
+        // copies path's allocator byte ([esp+0x28] = path) before Tidy(false) + assign: std::string's copy constructor.
+        FlareString layer(path);
         const char* glow = config.GetString("GlowMap");
         layer.Append(glow, strlen(glow));
         float glowSize = config.GetFloat("GlowSize");
@@ -1893,11 +1906,19 @@ void Stage::InitEnvironment(const FlareString& dir)
 
     FlareStringInl env;
     env.AssignTmp(MissingText2(dir, "CarBodyEnv"), 0, std::string::npos);
+#if 0 // 2026-12-17 (iteration 252): num in its own block, 20 bytes (shared the msg/loc slot group, so the CarBodyEnv temporary
+      // went to the layer slot and the rings / statement-temporary slot groups swapped)
     {
         char num[20];
         FUN_004c1902(stageCount, num, 10);
         env.Add(num);
     }
+#endif
+    // 2026-12-17 (iteration 252): the original's frame has a 4-byte slot of its own for num ([esp+0x5c], between the msg/loc
+    // group and layer): a 4-byte buffer at function scope (a block-local one joins another slot group).
+    char num[4];
+    FUN_004c1902(stageCount, num, 10);
+    env.Add(num);
     env.Add(".tga");
     carEnvTex = loader->Load(env.c_str(), 0x40);
     env.AssignTmp(*(TmpString*)&name, 0, std::string::npos);
