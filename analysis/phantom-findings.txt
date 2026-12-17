@@ -495,7 +495,7 @@ src/unk_48fe20.cpp:23 [definite] declared Cipher::Decrypt, real Cipher_::Decrypt
 src/unk_491fb0.cpp:1172 [definite] declared ReplayName::Tidy, real basic_string::_Tidy @0x402700 (other class)
 src/unk_491fb0.cpp:1173 [definite] declared ReplayName::Grow, real basic_string::_Grow @0x402980 (other class)
 src/unk_491fb0.cpp:1174 [definite] declared ReplayName::Eos, real basic_string::_Eos @0x402960 (other class)
-src/unk_495640.cpp:1203 [definite] declared Bitmap::Bitmap, real Texture::Texture @0x4a7fd0 (other class)
+src/unk_495640.cpp:1204 [definite] declared Bitmap::Bitmap, real Texture::Texture @0x4a7fd0 (other class)
 src/unk_49b8e0.cpp:531 [definite] declared PathSpline::Eval, real SplineCoefficients::Eval @0x4a7f30 (undefined ?Eval@PathSpline@@QAEMMMMM@Z, called from AIDriver::FUN_0049d970)
 src/unk_4af230.cpp:65 [definite] declared BmfDirString::Tidy, real basic_string::_Tidy @0x402700 (other class)
 src/unk_4af230.cpp:66 [definite] declared BmfDirString::AssignText, real basic_string::assign @0x404ba0 (other class)

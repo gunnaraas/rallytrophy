@@ -6498,3 +6498,81 @@ Note for the counter: attempts per note are better counted by "compiles" than da
   ReadBatch colour: the vertex colour is a DWORD/byte union (alpha written alone elsewhere) but no form moves the ebx/ebp swap; not
   landed. w2 code NOT merged: FUN_00417540 reaches the original size (2332, 1547 -> 1478) only with a redundant second sum tagged
   fakematch — steering is allowed only in exact functions, so only its attempt lines were merged; the form is recorded as the size lead.
+
+## Iteration 249 (FUN_004a2270, StageGrid::Build) - 2026-12-16
+
+- **FUN_004a2270 0x4a2270 (WinMain setup): still 461/461, 1 byte.** New evidence from the matched corpus (build/idiom/corpus.json, scan for
+  conditional jumps that go back to an epilogue block): the original's layout (inline early epilogue E, the adapter loop's rotated guard `jle`
+  back into E, the loop bottom falling into a clone of E) is the same block shape as HashMap::Find 0x402e40 (shared `hits--; return 0` tail after
+  an outer loop; the inner loop sits in an `if ... break` and its guard jumps back to the tail, its bottom gets a tail copy) and
+  T_56b0b4::SetForceGain 0x497a90 (if/else with the loop in the else arm: VC6 lays out then arm, join, else arm; the else loop's exits jump back to
+  the join). Probe (behaviour-changing, not kept): `if (!found) { DAT_0056b984 = 0; } else { for (j...) { ... return found != 0; } } return 0;`
+  reproduces the original layout exactly apart from the 10-byte store (471 B). So the source is most likely an if/else (or equivalent) whose then
+  arm reaches block layout but emits no bytes. Every then arm tried is dropped before layout (451): `{}`, `;`, `(void)0`, `found = false`, `i = 0`,
+  `it = begin()`, a self-assignment of a global; `return 0` in the then arm merges with the join (451, with or without a trailing return).
+  Result-variable forms: `if (!found) result = 0; else { result = 0; for {match: result = found != 0; break;} } return result;` 468 B (E inline,
+  bottom clone, but the else zero is hoisted into eax and the guard goes to the final join); `int result = 0` before the if 460, at function top
+  451 (constant-propagated); a loop-top `{ result = 0; break; }` gives today's 1-byte layout. Also no gain: search-then-`if (j < count)` (459),
+  goto into the then arm, goto past an after-loop `result = 0`, `for(;;)` / `while (found)` wrappers with break, `return found && helper()`
+  (forceinline, 464), `if (found) { found = false; for ... } return found != 0;` (441, one exit), objbase `GUID operator==` for the memcmp (same byte
+  plus a moved `mov edi,0`). Lead: find a then-arm statement that survives to layout and emits nothing, or a way to keep the else zero out of eax.
+- **StageGrid::Build 0x40fcc0: still 12 at 1716 (same four hunks).** Kept, neutral: plain `for` loops for loops 1 and 2 and `int i` / `int k` without
+  the `(int)` casts (same bytes as the while(1)/break + inner block + trailing `i++` form; old body in `#if 0`). The natural four-loop form (own
+  loop-2 counter `j`) is the iteration-228 q variant (371); loop-variable names change no byte here (unlike iteration 243's slot ties); the TU's
+  own `Progress()` inline for both draws 817 / 471; f / cell at body top no change. Stage-member conversion not attempted: Build's members are
+  typed differently in Stage (preloadObjs StVecD<int>, loadingLabel int, gridEntries/objs144 vector<SVirtual*>), and a Build declaration in
+  stage.h shifts LoadConfig's symbol count (unk_411170.cpp includes stage.h): needs a retyping pass plus a reactor balance.
+- Changed: src/winmain.cpp (dated attempt lines only), src/unk_40c790.cpp (Build loop cleanup + dated lines), analysis/NOTES.md. ~90 single-file
+  compiles.
+
+## Iteration 249 (Poll, FUN_004b3470) (2026-12-16)
+
+- T_56b0b4::Poll (8 bytes) and FUN_004b3470 (16 bytes): no change, ~22 compiles. Both stay NONMATCHING at the original size. New attempts are dated lines at each function.
+- Poll: the two reloads at the outer back edge restore eax = the hoisted player*20 temp and edx = this; the original loads the temp first. Loop-test spellings, a vector alias, an index local and `player--` either change the code (size or 600+ bytes) or leave the order as it is.
+- FUN_004b3470: the four hunks are one effect, a commutative operand order opposite to ours (inv left in u.x, q left of ratio, u left of ap/ac in both dots); the order does not follow the written spelling. The `(inv = ...)` form fixes hunk 1 but moves later register loads (66 bytes).
+- Merge review (iteration 249, near misses at the original size): no function went exact; attempt lines and the StageGrid::Build
+  loop readability change (identical bytes) merged. Leads: FUN_004a2270's guard target needs a then-arm that survives until block
+  layout but emits no bytes (shape of HashMap::Find 0x402e40 and SetForceGain 0x497a90); FUN_004b3470's four hunks are one commutative
+  operand-order effect that does not follow the spelling — check the Vec3 operator/Length declarations it uses (member vs free, by
+  value vs const&), a header question; Poll's back-edge reload order did not move with nine spellings.
+
+## Iteration 250 (FUN_004b3470 vector declarations, Game sounds) (2026-12-17)
+
+- FUN_004b3470 0x4b3470: no change kept, still 902/902 B, 16 differing (~105 single-file compiles; dated lines at the function).
+  - The vector type is already the original's: calls.py pairs every call (Vec3::operator*(float) 0x40b0c0 x2, k * v 0x420430 x4,
+    Vec3::operator+ x2, Vec3::operator- x2), so only the inline Length/Dot spellings are open.
+  - Not a symbol-count reactor: 1..63 file-scope typedefs before it, 1..17 dead float locals / dead inline calls at the top, nested
+    identity wrappers on Length(ab), and moving the function to the top of its TU (0x4b3470 is the segment's first function): all 16.
+    Also 16: Vec3::Length() members, `u = ab; u.x *= inv`, named len, float* Dot3 x,y,z (z,y,x: 392), sqrt(SquaredLength()).
+  - New lever: an EXPLICIT `(double)` conversion inside a length (`(float)sqrt((double)(sum))`, or sqrtf(), which is the same
+    inline) gives different IL from the implicit float->double conversion and flips commutative ties. At Length(ab) the two
+    dot-product hunks take the original order (71 B: the u.x hunk stays, the late va.y/va.z copy registers and the epilogue schedule
+    flip); also at Length(f) the q * ratio hunk is right too (78 B; left: u.x hunk + the late block). Explicit casts at ab, ab+f, ab+ac,
+    ab+den+ratio, ab+f+ac, all five: 71-91; none restores the late block. Lead for the next pass: search the other spellings (explicit
+    casts, sqrtf) for one that also keeps the late block, starting from ab+f (2 of 4 ties right, no steering).
+- Game::Play(int) (include/unk_4303e0.h): kept as `(&soundMove)[index].Play()`, dated comment at the line. `SoundSource sounds[4]`
+  contradicts Game::Game's unwind map: the four sounds have their own states 16..19 (SoundSource::~SoundSource at
+  0x139224/0x139294/0x139304/0x139374), while the real arrays labels[7] and sfx[32] are one state each through the eh vector
+  destructor iterator. The callers do index: Play(0) sites compile to `mov eax,game; lea ecx,[eax+0x139224]` and Play(1..3) to
+  `mov ecx,game; add ecx,K` (GameScreen2DD4::Frame 0x4267a0). Direct `m_game->soundMove.Play()` calls (unk_4266c0, unk_420490) give
+  `add` at the 0 sites and a switch over the four members gives `lea` at the 1..3 sites (both DIFF, reverted). So the original helper
+  indexed from the first of four separate members, as ours does. No header declaration changed: reactors untouched.
+- Full: MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; reloccheck 0 definite (105); relocset 6; ehcheck 2 definite;
+  phantoms 517 definite. Changed files: comments only (src/unk_4b3470.cpp, include/unk_4303e0.h) plus this section.
+
+## Iteration 250 (NearestCheckpoint, FUN_004ad1d0) (2026-12-17)
+
+- Stage::NearestCheckpoint 0x414dc0 (478/8) and FUN_004ad1d0 (3131/21): both still NONMATCHING; only a handful of new compiles, since 100s of
+  variants are already recorded. NearestCheckpoint: the only diff is the guard count in eax (orig edi, loaded before `mov ecx,eax`); count as the
+  loop index declared before the guard: same 8. FUN_004ad1d0: the centre init without the centerA.x copy (x stored last, or sx first) loses the
+  12-byte x slot (3110/3119 bytes, ~2200 differing), so the x copy must stay; no new lever. Dated lines at both functions.
+
+## Iteration 250 (ServiceMenu::Init, RasteriseObject)
+- RasteriseObject 0x4721b0: 38 -> 29 differing bytes (still 1372/1372), insdiff --norm 22 -> 4 lines. Lever: read the node through the typed `MeshNode` (`node->chunks.size()`, `node->chunks[i]`) instead of the hand raw view `ShadowMeshNodeRaw` (include/unk_46fdf0.h; now unused by src, header left alone this iteration). The raw view had been rejected in earlier rungs only as a pun; swapping it out flipped the mesh edx / clear-pointer esi register map to the original's. Remaining: `push 0` / `lea ecx` of the At() call sit before the m12 fld instead of after the m12 store. Lever (k) (volatile m12 store) now leaves only lea vs `fadd [h]` order (2 lines); not kept (steering in a NONMATCHING function). Typed `chunks.size()` is the one that works: the ternary in the loop (51) and a count local (1395) do not.
+- ServiceMenu::Init 0x4470a0: 25 unchanged. New leads: the original keeps the IV in the stageNo home slot; stageNo = first / pointer-walked names: 1759 / 1795 bytes worse.
+- Merge review (iteration 250, after the 2026-12-16/17 stall): all three accepted. RasteriseObject 38 -> 29 on the typed MeshNode
+  (ShadowMeshNodeRaw now unused — retire it in the next header round); the volatile m12 store that would leave a 2-line diff was
+  rightly not kept (steering in a NONMATCHING function). FUN_004b3470: vector types confirmed by calls.py; new no-steering lever —
+  an explicit `(double)` cast inside Length(ab) and Length(f) fixes 2 of the 4 operand-order ties (78 B); start there. Game::Play's
+  `(&soundMove)[index]` is the original's form (EH states 16..19 per member rule out an array; Play(0)/Play(1..3) sites compile to
+  lea/add), evidence recorded at the line. NearestCheckpoint, FUN_004ad1d0, ServiceMenu::Init unchanged.
