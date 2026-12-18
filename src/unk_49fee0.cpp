@@ -480,14 +480,15 @@ void AIDriver::FUN_004a0420()
     } else if (DAT_0050132c == 1) {
         limit = DAT_00500e98 + 0.03f;
     }
+    // 2026-12-18 (iteration 268): FUN_0049f1f0 -> CanOvertake in the two calls below (previous text: commit fcea41e).
     if (limit < unk110) {
-        if (!FUN_0049f1f0(listeners[scanIndex])) {
+        if (!CanOvertake(listeners[scanIndex])) {
             unk110 = 0.1f;
         } else if (!listeners[scanIndex]->local) {
             unk110 = 0.1f;
         }
     } else if (unk110 < -limit) {
-        if (!FUN_0049f1f0(listeners[scanIndex]) || !listeners[scanIndex]->local) {
+        if (!CanOvertake(listeners[scanIndex]) || !listeners[scanIndex]->local) {
             unk110 = -0.1f;
         }
     }

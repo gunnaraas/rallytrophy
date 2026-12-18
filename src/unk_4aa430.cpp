@@ -161,6 +161,13 @@ void WrappedGlyphFont::Printf(RenderDevice* device, float x, float y, const char
 // 2026-12-13 (iteration 142, rung 3b, ~10 compiles): still 782 bytes, 9 differing (slots only). No change: continue instead of `if (w != 0)`, split
 // clamp `if (index<0) ..; else if (index>=mapCount) ..`, size.x = size.x + .., (float)glyph->a, advance + left. w>0 / w<0 duplicated body: 968 bytes (767 differing).
 // 2026-12-14 (iteration 166, rung 3b, ~4 compiles): still 782 bytes, 9 differing (slots only), insdiff --norm 0 lines. New context (merged TU, typed Sprite, static buffers) changes nothing: pointer loop `for (p = text; count > 0; p++, count--)` 776 bytes/82 differing; vf35 before pen/baseY decls 40 differing; quad.scale/color store order swapped 9 (unchanged).
+// 2026-12-18 (iteration 268, ~9 compiles, levers of iterations 264-267): still 782 / 9 (slots only). Lever (d) probe: pen and left as
+// one variable (`pen += bearing; ... pen += advance;`) puts every slot where the original has them (pen in the text slot, baseY at
+// 0xc, bearing / advance in y) but pen leaves the x87 stack (768 / 345, as 2026-12-09), and `left += advance; pen = left;` is the
+// same 768 / 345: the original ranks pen's home above baseY while keeping pen an x87 variable in the loop. Probes (lever (a), count
+// ties): an extra read of pen after the loop is an x87 read (788 B, slots unchanged); baseY without its final store (3 refs, probe
+// only) keeps baseY in the text slot. Lever (b): bearing / advance written at each use (CSE) identical. Final stores swapped:
+// identical; newline `size.y` before `baseY`: 17.
 void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const unsigned short* text, int flags,
                                  float sx, float sy)
 {

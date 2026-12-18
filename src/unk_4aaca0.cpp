@@ -69,7 +69,8 @@ VidImage* VidImage::Init0()
 }
 
 // FUNCTION: RALLYTROPHY 0x4aacd0
-VidImage* VidImage::Init1(int a)
+// 2026-12-18 (iteration 268): the argument is the file name and the loader is VidImage::LoadTga (was `int a` / Sub4abf30(a); previous text: commit fcea41e).
+VidImage* VidImage::Init1(const char* fileName)
 {
     Base();
     bpp = 0;
@@ -80,7 +81,7 @@ VidImage* VidImage::Init1(int a)
     format = 0;
     data = 0;
     palette = 0;
-    Sub4abf30(a);
+    LoadTga(fileName);
     return this;
 }
 
@@ -414,6 +415,9 @@ extern char __fastcall FileReadByte(void* file); // 0x4a5ec0 (src/file.cpp)
 // case blocks before it flip a scheduler tie), and two row-end reload orders (case 1: original img, w, row; case 5: row, w, img; ours always w last).
 // Measured, not kept: case 6 declared b, r, g, a gives 31 (other registers, coincidental alignment); the other 22 orders 36-64; case 1 b/g/r orders 39-66;
 // case 6 walking `++s` 47; `*s++` in cases 1/5 129.
+// 2026-12-18 (iteration 268): include/unk_4ab910.h declares it as DecodeArgb32 now (the FUN_004ab910 line is retired there).
+// 2026-12-18 (iteration 268, 4 compiles, nothing kept, 1556 / 37): case 6's pack written (a | r | g | b), (g | r | a | b), (b | g | a | r) and
+// with the outer ORs as r | a | g | b: all 37 (VC6 canonicalises the OR chain; the (a | g) | r schedule is a tie, as iteration 267 found).
 unsigned int* __fastcall DecodeArgb32(ImgW5* img, int)
 {
     unsigned int* result = (unsigned int*)PoolAlloc(img->width*img->height*4);
@@ -532,7 +536,10 @@ unsigned int* __fastcall DecodeArgb32(ImgW5* img, int)
 // this file, as src/unk_4af230.cpp; every function of the file unchanged) and the real `char FileReadByte(void*)` 0x4a5ec0 replace the ImageFileOps view
 // (previous text: commit de55727); `char packet` because FileReadByte returns char (packet & 128 and (packet & 127) + 1 are the same for the sign-extended
 // value; `int packet = FileReadByte(...)` sign-extends first: 1910 bytes / 853). ImageFileOps is now unused everywhere (3 definite phantom rows to retire).
-int __fastcall LoadTga(ImgW5* img, int, const char* name)
+// 2026-12-18 (iteration 268): a VidImage member (the thiscall Init1 makes: image in ecx, name pushed, edx untouched; the fastcall form passed
+// an unused edx), as Save 0x4ac730: img->width/height/stride/bpp/bytesPerPixel/format/pixels/palette are width/height/pitch/bits/bpp/format/
+// data/palette (previous text, `int __fastcall LoadTga(ImgW5* img, int, const char* name)`: commit fcea41e).
+int VidImage::LoadTga(const char* name)
 {
     File file(name,0xa1);
     if (file.Error()) throw std::logic_error(std::string("Bitmap not loaded"));
@@ -541,11 +548,11 @@ int __fastcall LoadTga(ImgW5* img, int, const char* name)
     file.Read(header,18);
     file.Skip(header[0]);
     int count=header[5]|header[6]<<8;
-    if (header[16]==16) img->format=1; else if (header[16]==24) img->format=3; else if (header[16]==32) img->format=7; else img->format=0;
+    if (header[16]==16) format=1; else if (header[16]==24) format=3; else if (header[16]==32) format=7; else format=0;
     if (header[2]==1 || header[2]==9) {
-        img->palette=(unsigned char*)PoolAlloc(0x300);
-        if (!img->palette) throw std::logic_error(std::string(outOfMemory));
-        unsigned char* p=img->palette+(header[3]|header[4]<<8)*3;
+        palette=(unsigned char*)PoolAlloc(0x300);
+        if (!palette) throw std::logic_error(std::string(outOfMemory));
+        unsigned char* p=palette+(header[3]|header[4]<<8)*3;
         switch (header[7]) {
         case 16:
             for (; count>0; --count, p+=3) {
@@ -567,26 +574,26 @@ int __fastcall LoadTga(ImgW5* img, int, const char* name)
             }
         }
     }
-    img->width=header[12]|header[13]<<8;
-    img->height=header[15]<<8|header[14];
-    img->bpp=header[16]; img->bytesPerPixel=(img->bpp+7)>>3;
-    img->stride=img->width*img->bytesPerPixel;
-    img->pixels=(unsigned char*)PoolAlloc(img->bytesPerPixel*img->height*img->width);
-    if (!img->pixels) throw std::logic_error(std::string(outOfMemory));
+    width=header[12]|header[13]<<8;
+    height=header[15]<<8|header[14];
+    bits=header[16]; bpp=(bits+7)>>3;
+    pitch=width*bpp;
+    data=(unsigned char*)PoolAlloc(bpp*height*width);
+    if (!data) throw std::logic_error(std::string(outOfMemory));
     unsigned top=(header[17]>>5)&1;
     if (header[2]==1 || header[2]==2) {
-        if (top) file.Read(img->pixels,img->bytesPerPixel*img->height*img->width);
+        if (top) file.Read(data,bpp*height*width);
         else {
-            unsigned char* row=img->pixels+(img->height-1)*img->stride;
-            int stride=img->stride;
-            for (int y=0; y<img->height; row-=stride, ++y) file.Read(row,stride);
+            unsigned char* row=data+(height-1)*pitch;
+            int stride=pitch;
+            for (int y=0; y<height; row-=stride, ++y) file.Read(row,stride);
         }
     } else if (header[2]==9) {
-        int w=img->width; int h=img->height; int total=w*h;
+        int w=width; int h=height; int total=w*h;
         int x=0, done=0;
         unsigned char* row; int step;
-        if (top) { row=img->pixels; step=img->stride; }
-        else { row=img->pixels+(h-1)*img->stride; step=-img->stride; }
+        if (top) { row=data; step=pitch; }
+        else { row=data+(h-1)*pitch; step=-pitch; }
         while (done<total) {
             char packet=FileReadByte(&file);
             if (packet&128) {
@@ -595,40 +602,40 @@ int __fastcall LoadTga(ImgW5* img, int, const char* name)
                 unsigned char v=FileReadByte(&file);
                 for (; n>0; --n) {
                     row[x++]=v;
-                    if (x>=img->stride) { x=0; row+=step; }
+                    if (x>=pitch) { x=0; row+=step; }
                 }
             } else {
                 int n=(packet&127)+1;
                 done+=n;
                 for (; n>0; --n) {
                     row[x++]=FileReadByte(&file);
-                    if (x>=img->stride) { x=0; row+=step; }
+                    if (x>=pitch) { x=0; row+=step; }
                 }
             }
         }
     } else if (header[2]==10) {
-        int w=img->width; int h=img->height; int total=w*h;
+        int w=width; int h=height; int total=w*h;
         int x=0, done=0;
         unsigned char* row; int step;
-        if (top) { step=img->stride; row=img->pixels; }
-        else { step=-img->stride; row=img->pixels+(h-1)*img->stride; }
+        if (top) { step=pitch; row=data; }
+        else { step=-pitch; row=data+(h-1)*pitch; }
         while (done<total) {
             char packet=FileReadByte(&file);
             if (packet&128) {
                 int n=(packet&127)+1;
                 done+=n;
-                file.Read(pixel,img->bytesPerPixel);
-                for (; n>0; --n) for (int k=0; k<img->bytesPerPixel; ++k) {
+                file.Read(pixel,bpp);
+                for (; n>0; --n) for (int k=0; k<bpp; ++k) {
                     row[x++]=pixel[k];
-                    if (x>=img->stride) { x=0; row+=step; }
+                    if (x>=pitch) { x=0; row+=step; }
                 }
             } else {
                 int n=(packet&127)+1;
                 done+=n;
-                n*=img->bytesPerPixel;
+                n*=bpp;
                 for (; n>0; --n) {
                     row[x++]=FileReadByte(&file);
-                    if (x>=img->stride) { x=0; row+=step; }
+                    if (x>=pitch) { x=0; row+=step; }
                 }
             }
         }
@@ -750,32 +757,43 @@ static __forceinline void ClampChannel(float& v)
 // 2026-12-18 (iteration 267, 3 compiles, nothing kept, 1085 / 886): slot-tie probes on sy (the original's lowest slot; NOTES iteration 265: a tie follows
 // the order of last references): weights declared w2, w3, w0, w1 (900 differing) or w3, w2, w1, w0 (1078 B / 850 but 121 insns: the x87 weight block
 // reorders, the y-loop pad stays), sy computed just before the x loop (identical).
-void __fastcall ResizeBilinear(ImgW5* img, int edx, unsigned int width, unsigned int height, unsigned int format)
+// 2026-12-18 (iteration 268): defined as BitmapOps::Resize, the member LoadingScreen::Load calls (thiscall: image in ecx, the three arguments
+// pushed, edx untouched), like its neighbours Downsample / Blit; parameters unsigned (the div / jb code). Inside, img->width/height/stride/bpp/
+// bytesPerPixel/format/pixels/palette are the inherited width/height/pitch/bits/bpp/format/data/palette, the new size and format are newWidth /
+// newHeight / outputFormat, the decode is fun_004ab910(this) as in Copy / Downsample (the original: mov ecx,esi with no edx) and the conversions
+// are Convert() as in Save (previous text, `void __fastcall ResizeBilinear(ImgW5* img, int edx, unsigned int width, unsigned int height,
+// unsigned int format)`: commit fcea41e). Bytes: 1085 / 886 -> 1088 / 884 (raw insdiff 190 -> 199 lines: `this` reloads at the y / x loop heads
+// where the fastcall form, with its extra edx parameter, reloaded img like the original; int parameters, no casts on the members, int oldFormat,
+// src initialised from data: the same or worse). Declared on VidImage instead (the class, not the view), the +4 symbols of the new
+// prototype flip FUN_004a2440, LoadConfig and SnowFall::SnowFall; retiring the unused GameSound (include/unk_481390.h) and the unused
+// DisplayMode::GetRefresh / GetRefreshCount accessors (include/rallytrophy.h) in four combinations did not settle all three (best: LoadConfig
+// 9 bytes), so it stays on BitmapOps with no symbol change.
+void BitmapOps::Resize(unsigned int newWidth, unsigned int newHeight, unsigned int outputFormat)
 {
     struct PxQ { unsigned char b,g,r,a; };
-    if (width==(unsigned int)img->width && height==(unsigned int)img->height) return;
-    unsigned int oldFormat=img->format;
+    if (newWidth==(unsigned int)width && newHeight==(unsigned int)height) return;
+    unsigned int oldFormat=format;
     unsigned int* src;
-    if (img->bytesPerPixel!=4) {
-        src=DecodeArgb32(img,edx);
-        PoolFree(img->pixels); PoolFree(img->palette);
-    } else src=(unsigned int*)img->pixels;
-    img->format=7;
-    img->pixels=(unsigned char*)PoolAlloc(width*height*4); img->palette=0;
-    unsigned int* dst=(unsigned int*)img->pixels;
-    for (unsigned int y=0; y<height; ++y) {
-        unsigned int fy=((y<<16)/(height-1))*((unsigned int)img->height-1);
+    if (bpp!=4) {
+        src=fun_004ab910(this);
+        PoolFree(data); PoolFree(palette);
+    } else src=(unsigned int*)data;
+    format=7;
+    data=(unsigned char*)PoolAlloc(newWidth*newHeight*4); palette=0;
+    unsigned int* dst=(unsigned int*)data;
+    for (unsigned int y=0; y<newHeight; ++y) {
+        unsigned int fy=((y<<16)/(newHeight-1))*((unsigned int)height-1);
         unsigned int iy=fy>>16;
-        unsigned int* a=src+img->width*iy;
+        unsigned int* a=src+width*iy;
         unsigned int* b;
-        if (iy>=(unsigned int)img->height-1) b=a; else b=a+img->width;
+        if (iy>=(unsigned int)height-1) b=a; else b=a+width;
         float ty=(float)(fy&65535)*0.0000152587890625f;
         float sy=1.0f-ty;
-        for (unsigned int x=0; x<width; ++x) {
+        for (unsigned int x=0; x<newWidth; ++x) {
             float hi0=255.0f,lo0=0.0f,hi1=255.0f,lo1=0.0f,hi2=255.0f,lo2=0.0f,hi3=255.0f,lo3=0.0f;
-            unsigned int fx=((x<<16)/(width-1))*((unsigned int)img->width-1);
+            unsigned int fx=((x<<16)/(newWidth-1))*((unsigned int)width-1);
             unsigned int ix=fx>>16;
-            unsigned int one=1; if (ix>=(unsigned int)img->width-1) one=0; unsigned int j4=(ix+one)<<2;
+            unsigned int one=1; if (ix>=(unsigned int)width-1) one=0; unsigned int j4=(ix+one)<<2;
             PxQ c0=((PxQ*)a)[ix], c1=*(PxQ*)((char*)a+j4), c2=((PxQ*)b)[ix], c3=*(PxQ*)((char*)b+j4);
             float tx=(float)(fx&65535)*0.0000152587890625f;
             float w0=(1.0f-tx)*sy, w1=tx*sy, w2=(1.0f-tx)*ty, w3=tx*ty;
@@ -789,9 +807,9 @@ void __fastcall ResizeBilinear(ImgW5* img, int edx, unsigned int width, unsigned
         }
     }
     PoolFree(src);
-    img->width=width; img->height=height; img->stride=width*4; img->bpp=32; img->bytesPerPixel=4;
-    if (format!=0xffffffff) { ((ImageOps*)img)->Convert(format); return; }
-    ((ImageOps*)img)->Convert(oldFormat);
+    width=newWidth; height=newHeight; pitch=newWidth*4; bits=32; bpp=4;
+    if (outputFormat!=0xffffffff) { Convert(outputFormat); return; }
+    Convert(oldFormat);
 }
 
 struct TX { unsigned char b, g, r, a; };

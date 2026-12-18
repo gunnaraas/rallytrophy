@@ -77,7 +77,8 @@ public:
     float FUN_0049d720(Vec3* point, class AiSegment* segment);
     float ProportionalSteer(float unused);
     void UpdateStuck();
-    int FUN_0049f1f0(Player* other);
+    // 2026-12-18 (iteration 268): FUN_0049f1f0 is CanOvertake (previous line `int FUN_0049f1f0(Player* other);`: commit fcea41e).
+    int CanOvertake(Player* other);  // 0x49f1f0: 1 when our squared speed beats the other car's by 2.5x (1.5x: local player within 12 m); sets the overtake push unk9c
     void UpdateTractionLimits();
     void UpdateStuckState(float dt);
     void UpdateWander();

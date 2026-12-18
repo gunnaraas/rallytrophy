@@ -1,4 +1,8 @@
 // Game controller input and static init glue (0x4952e0-0x4982bf): DirectInput 8.
+// 2026-12-18 (iteration 268): name lead: T_56b0b4 is the game-controller manager (ControllerInput, beside MouseInput): DirectInput 8
+// action-mapped devices per player, force-feedback effects, buffered device data into the car controls, data/settings/input.ini,
+// the "input:" log prefix. The class is declared in include/unk_495640.h / rallytrophy.h, so the rename waits for the header
+// (sites listed in analysis/NOTES.md, iteration 268).
 #include "unk_495640.h"
 #include "rallytrophy.h"
 #include "dinput8.h"
@@ -625,6 +629,11 @@ void T_56b0b4::CreateEffects()
 // 2026-12-13 (iteration 139, rung 3b, ~32 compiles): no gain over 8. Scripted sweep of N = 1..16 INITIALISED unused `int padK = 0;` locals (lever s), at the function top and at the start of the outer loop body: every N stays 1128 bytes / 8 differing (back-edge reload order unchanged), so no period-8 reactor here.
 // 2026-12-16 (iteration 249, ~14 compiles, no change kept, still 8 bytes): `int reacquired = 0;` above the null check, count/data declaration swap (both byte-identical); loop test spelled `size() > i` (10 bytes), `i != size()` (687), a for(;;) with the test as an inner `break` (8), an `index` local for the m_devices subscript (8), a `std::vector<int>& list` alias for both m_players[player - 1] uses (794, size 1124), `.at(i)` (1160), `(unsigned)` cast on size() (8), `player--` with m_players[player] (778). The reload order at the back edges (eax = hoisted player*20 temp first, then edx = this) did not move.
 // 2026-12-17 (iteration 256, math-level sweep): fabsf back to (float)fabs at the five sites: no change.
+// 2026-12-18 (iteration 268, ~6 compiles, levers of iterations 264-267): still 8 (back-edge reload order). `this->DigitalSteering`
+// (a thiscall member: the original loads ecx from this's home before the call), `DAT_00569e5a != 0`, `SetThrottle(0)`, and
+// `if (device->Acquire() >= 0) reacquired = 1; continue;`: all identical. Lever (a) does not fit: the frame is exact and `this`
+// (0x2c) ranks above the player*20 temp (0x34) in both builds, yet the original reloads the temp first, so the back-edge order is
+// not the slot rank order. (b) / (c) / (d) are already in place (case-11 x shares 0x10 with case 1's steering; per-case blocks).
 int T_56b0b4::Poll(Controls* controls, int player)
 {
     if (!controls) {

@@ -7825,3 +7825,93 @@ identical or improves (lever: ModelFile::ReadBatch, iteration 261). ~70 single-f
   FUN_ names -> DecodeArgb32 / LoadTga / ResizeBilinear and retire ImageFileOps (3 phantom rows); VidImage::Sub4abf30(int) ->
   int LoadTga(const char*) (include/unk_4aaca0.h:22); BitmapOps::Resize (include/unk_4acd60.h:9, unsigned params);
   AIDriver::FUN_0049f1f0 -> CanOvertake (include/unk_481390.h:80, src/unk_49fee0.cpp:484/490).
+
+## Iteration 268 (image/AI renames, BarycentricWeights, DecodeArgb32) (2026-12-18)
+
+- **Header leads of iteration 267 done; phantoms 501 -> 495 definite, no new row.** Retired rows: VidImage::Sub4abf30, ImageFileOps::Error /
+  Skip / ReadByte, ImageOps::Convert, BitmapOps::Resize.
+  - include/unk_4ab910.h: ImageFileOps retired (no user since LoadTga calls the real File helpers); FUN_004ab910 -> `DecodeArgb32`;
+    FUN_004abf30 and FUN_004ac920 retired (now members, below); ImageOps retired (its only users were ResizeBilinear's two Convert calls).
+    Old text in dated `#if 0` blocks. This header is included only by src/unk_4aaca0.cpp.
+  - **LoadTga is a member.** VidImage::Init1 (0x4aacd0, the VidImage(const char*) constructor) calls 0x4abf30 with the image in ecx, the name
+    pushed and edx untouched: thiscall (a fastcall callee would take its second argument in edx). include/unk_4aaca0.h: `int LoadTga(const char*
+    name)` replaces Sub4abf30(int), Init1 takes `const char* fileName`; the definition is `int VidImage::LoadTga(const char*)` (the Save 0x4ac730
+    precedent: img->stride/bpp/bytesPerPixel/pixels are pitch/bits/bpp/data). Same symbol weight; bytes unchanged (2034 / 474); every reactor
+    identical.
+  - **Resize is BitmapOps::Resize(unsigned, unsigned, unsigned)**, defined in src/unk_4aaca0.cpp next to its exact siblings Downsample / Blit
+    (LoadingScreen::Load's call is thiscall too: three pushes, edx untouched). Inside: inherited members, `fun_004ab910(this)` as Copy /
+    Downsample (the original's `mov ecx,esi` without edx), Convert() as Save. Bytes 1085 / 886 -> 1088 / 884 (raw insdiff 190 -> 199: `this` is
+    reloaded at the loop heads where the fastcall form, with its extra edx parameter symbol, reloaded img like the original; int parameters,
+    uncast members, int oldFormat, src initialised from data: 884-885, no better).
+  - **Declaring it on VidImage was measured and not kept.** The prototype weighs +4 in every TU (BitmapOps' -4 only in the 12 that include
+    unk_4acd60.h): FUN_004a2440, LoadConfig and SnowFall::SnowFall flip (CheckTriangles 0x4a7920 stays exact at -4). Settling tried with real
+    retirements of genuinely unused declarations (GameSound in unk_481390.h: every user is in `#if 0`; DisplayMode::GetRefresh /
+    GetRefreshCount in rallytrophy.h: no caller): -GameSound fixes 4a2440 and SnowFall (LoadConfig 3), -GameSound -GetRefresh fixes LoadConfig
+    but not SnowFall, -GameSound -GetRefresh -GetRefreshCount leaves only LoadConfig (9 bytes), -GetRefreshCount alone changes nothing.
+    Typedef probes at -GameSound -GetRefresh: LoadConfig exact at k = 0, 2 (not 1, 3, 4, 5, 11), SnowFall exact at k = 3, 4, 5 (not 0, 1, 2, 11):
+    no common offset nearby, and the iteration-199 residue table no longer predicts these (k = 11 failed). Everything reverted; no residue
+    declarations added, nothing tagged. Lead: VidImage::Resize needs a -4 (mod 64) real change that also keeps SnowFall's window.
+  - AIDriver::FUN_0049f1f0 -> CanOvertake (include/unk_481390.h, src/unk_49b8e0.cpp, the two calls in src/unk_49fee0.cpp): rename only, all
+    six reactors identical, every function of both files identical (522 / 163 for it).
+- **BarycentricWeights 0x4b3470: 11 unchanged (902).** The 267 lever (named local vs CSE temp) cannot reach inv (Length is a call; unnamed
+  forms are not CSE'd): `const float inv`, declared-then-assigned, declared before `ScenePoint u` all 11; inv computed before u 898 / 636.
+- **DecodeArgb32 0x4ab910: 37 unchanged (1556).** Case 6's pack in four written OR orders: all 37 (canonicalised; the schedule is a tie).
+- Result (one full run): MATCH 2027 / NONMATCHING 58 / DIFF 0 / COMPILE FAILED 0. triage.py into a scratch table: every NONMATCHING function
+  identical to analysis/nonmatching-triage.md except the 265-267 values already noted (ColModel 18, UpdateWheelContact 1144 / 84,
+  DecodeArgb32 37, BarycentricWeights 11, SweepSphereEdge gone) and Resize 1088 / 884; the table is not rewritten. reloccheck 104 findings,
+  0 definite; relocset 6 of 58; ehcheck 2 definite (504 / 502 identical); phantoms 495 definite (analysis/phantom-findings.txt regenerated
+  whole: the six rows above gone, line numbers shifted). Changed: include/unk_4ab910.h, include/unk_4aaca0.h, include/unk_4acd60.h,
+  include/unk_481390.h, src/unk_4aaca0.cpp, src/unk_49b8e0.cpp, src/unk_49fee0.cpp, src/unk_4b3470.cpp, analysis/phantom-findings.txt, this
+  section. Every `//` line of the main repo's versions of the changed files is present. ~115 single-file compiles + 1 full run.
+
+## Iteration 268 (near-miss with new levers) (2026-12-18)
+
+The four near misses at the original size, each checked against the levers of iterations 264-267 ((a) a 4:4 slot tie follows the
+order of the last references, (b) a CSE temp and a named local rank differently in commutative operand order, (c) a block-scoped
+local gets its own slot, (d) one variable for two same-role quantities, plus the `int id = 0` jump-threading form and the exact
+sibling's spelling). No function moved; every try is a dated line at the function. ~45 single-file compiles + 1 full run.
+- **SlotMenu::Frame 0x44ed90 (src/unk_44ea60.cpp): 1 byte unchanged** (the _Eos store `[ecx+edi]`, original `[edi+ecx]`: ptr / n
+  base order, a commutative-operand question, so lever (b)). n unnamed (`Grow(len + count)` ... `EosInline(len + count)`): len is
+  reloaded after the fill store (3390 B / 201) and the store stays ptr base; `const unsigned&` parameters, the _Eos body written
+  directly in AppendN, `this->EosInline`, a parameter copy in EosInline: identical. Exe scan of every `mov [r+8],n; mov byte
+  [x+y],0` pair: Frame's three _Eos stores are all n base in the original (ours: the two Erase sites are); the only other expanded
+  append(1, c) in the exe (0x48c4b0) is ptr base with ptr loaded before len, so there is no exact sibling with this site's shape.
+- **Stage::NearestCheckpoint 0x414dc0 (src/unk_414870.cpp): 478 / 8 unchanged** (the guard's count loads into eax after `mov ecx,eax`;
+  original edi before it). /FAs: st is copy-propagated into `this` (edi in the first region, home -16); the count is a one-use temp
+  web. Lever (c) (sec in a block): identical. Jump threading (`unsigned n = 0; if (count != 0) n = cell->cps.size(); if (n != 0)`):
+  the exits thread but n is stored and the count still takes eax (479 / 250). Assigning cell in the guard after the count test (so
+  the count load precedes the cell copy in the IR): 475 / 268, the cell add folds into the offsets. No slot or operand-order hunk,
+  so (a) / (b) do not apply; (d) (count as i) was tried before.
+- **T_56b0b4::Poll 0x496b30 (src/unk_495640.cpp): 1128 / 8 unchanged** (back-edge reload order eax = player*20 temp, then edx =
+  this). Lever (a) does not fit: the frame is exact and `this` (0x2c) ranks above the temp (0x34) in both builds, so the reload
+  order is not the slot rank order. this->DigitalSteering (a thiscall member: the original loads ecx from this's home), `!= 0` on
+  the digital flag, SetThrottle(0), `if (Acquire() >= 0) reacquired = 1;`: identical.
+  - **Name lead (header, not done):** T_56b0b4 is the DirectInput 8 game-controller manager (`ControllerInput`, the counterpart of
+    MouseInput): per-player device lists through action mapping (EnumDevicesBySemantics), force-feedback effects, buffered device
+    data into the car controls, settings from data/settings/input.ini, the "input: ..." log prefix; one instance (DAT_0056b0b4,
+    `new T_56b0b4(window, 1)` in winmain). Rename sites: include/unk_495640.h (class, 5), include/rallytrophy.h (opaque class and
+    the extern, 4), include/unk_458700.h (CarInput::device and comments, 4), src/unk_495640.cpp (23), src/winmain.cpp (3),
+    src/unk_458700.cpp (2), src/unk_4303e0.cpp (2), src/unk_4243b0.cpp (1). Not renamed here: the definitions must follow the
+    header's class name.
+- **WrappedGlyphFont::PrintWide 0x4a97f0 (src/unk_4aa430.cpp): 782 / 9 unchanged** (slots only). Finding (lever (d) probe): pen and
+  left as one variable (`pen += bearing; ... pen += advance;`) puts EVERY slot where the original has them (pen in the dead text
+  slot, baseY in the new 0xc slot, bearing / advance in y, left shares pen's home) but pen leaves the x87 stack (768 / 345); `left
+  += advance; pen = left;` the same. So the original's slot order is the plain count order with pen ranked as a full memory
+  variable above baseY, while its code keeps pen on the x87 stack in the loop; ours defers the x87 pen's home (3 home refs: the
+  def, the loop-entry load, the count <= 0 exit load) below baseY (4). Probes: an extra read of pen after the loop is an x87 read
+  (788 B, slots unchanged); baseY without its final store (3 : 3, probe only) keeps baseY in the text slot. CSE bearing / advance
+  (lever (b)) and swapped final stores: identical; newline order swapped: 17. Lead: what makes VC6 rank an x87 loop variable's
+  home with its full count (the original) rather than last.
+- Result (one full run): MATCH 2027 / NONMATCHING 58 / DIFF 0 / COMPILE FAILED 0, the four functions at 1 / 8 / 8 / 9 as before;
+  reloccheck 104 findings, 0 definite; relocset 6 of 58; ehcheck 2 definite (504 / 502; eh-findings.txt unchanged); phantoms 501
+  definite, no new row (analysis/phantom-findings.txt regenerated whole: line shifts in unk_44ea60.cpp / unk_495640.cpp only).
+  Changed: src/unk_44ea60.cpp, src/unk_414870.cpp, src/unk_495640.cpp, src/unk_4aa430.cpp (dated lines only), analysis/phantom-findings.txt,
+  this section. Every `//` line of the main repo's versions of the changed files is present.
+- Merge review (iteration 268): both accepted. LoadTga is VidImage::LoadTga (thiscall from Init1) and ResizeBilinear is
+  BitmapOps::Resize(unsigned, unsigned, unsigned) (thiscall from LoadingScreen::Load); ImageFileOps / ImageOps / Sub4abf30 retired;
+  AIDriver::CanOvertake named. Phantoms 501 -> 495. Resize accepted at 1088 / 884 (was 1085 / 886, size gap 5 -> 8): the calling
+  convention is now the original's, which outranks the old fastcall form's closer reload points. The near-miss four did not move
+  with the new levers (records at each function). LEADS: the `fun_004ab910(VidImage*)` alias in src/unk_4aaca0.cpp is DecodeArgb32
+  under a second name — fold it (one declaration, the real image type); T_56b0b4 -> ControllerInput (DirectInput 8 controller manager;
+  rename sites listed in the iteration 268 near-miss section); WrappedGlyphFont::PrintWide: what makes VC6 rank an x87 loop
+  variable's home by its full reference count.

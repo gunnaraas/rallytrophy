@@ -6,7 +6,12 @@
 class BitmapOps : public VidImage {
 public:
     void Downsample(int xShift, int yShift, int outputFormat); // 0x4acd60
+    // 2026-12-18 (iteration 268): Resize is defined here now (src/unk_4aaca0.cpp, was the free ResizeBilinear / FUN_004ac920); parameters
+    // unsigned (the div / jb code). Old line:
+#if 0
     void Resize(int width, int height, int outputFormat);      // 0x4ac920
+#endif
+    void Resize(unsigned int newWidth, unsigned int newHeight, unsigned int outputFormat); // 0x4ac920: bilinear, outputFormat -1 keeps the format
     void Blit(VidImage* source, int x, int y, int sourceX, int sourceY, int w, int h); // 0x4ad110
 };
 #include "glyph_font.h"

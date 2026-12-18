@@ -287,6 +287,10 @@ void __cdecl FUN_004b3470(float* a, float* b, float* c, float* p, Vec3Slot* out)
 // __forceinline: 11, the parameter ranks as the named inv). Left: u.x (inv first in the original) and the u-first dot terms.
 // 2026-12-18 (iteration 267): named BarycentricWeights (was FUN_004b3470; Car::SunFactor's declaration already used the name;
 // SkySampleBit / SkySampleBilinear (src/unk_4bb170.cpp) interpolate the triangle's texture coordinates with the weights). Old lines: the `#if 0` block above the marker.
+// 2026-12-18 (iteration 268, 4 compiles, nothing kept, 902 / 11): the iteration-267 lever (named local vs CSE temp) on the u.x hunk through
+// inv's declaration only: `const float inv`, `float inv; inv = ...` (declared then assigned) and inv declared before `ScenePoint u;` with the
+// assignment after it: all 11; `float inv = ...` before `ScenePoint u;` 898 / 636. inv cannot become a CSE temp (Length is a call: the unnamed
+// form is not CSE'd, iteration 267), so the u.x / dot hunks stay.
 void __cdecl BarycentricWeights(float* a, float* b, float* c, float* p, Vec3Slot* out)
 {
     const ScenePoint& va = *(ScenePoint*)a;

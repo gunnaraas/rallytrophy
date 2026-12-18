@@ -1305,7 +1305,8 @@ static __forceinline float Len(AiVelocity v) { return (float)sqrt(v.z * v.z + v.
 // squared speed beats the other car's by 2.5x (1.5x when the other is the local player within 12 m), and stores in unk9c an overtake push of
 // (speed ratio * closeness + 1) * 2 when ratio >= 1 and (speed1 > 5, speed1 > 2 with unk114 == 1, or the other is local), x1.25 on a hit. Its caller
 // AIDriver::FUN_004a0420 (src/unk_49fee0.cpp) clamps unk110 to +-0.1 when it returns 0 or the other player is not local.
-int AIDriver::FUN_0049f1f0(Player* other)
+// 2026-12-18 (iteration 268): renamed FUN_0049f1f0 -> CanOvertake here, in include/unk_481390.h and at the two calls in src/unk_49fee0.cpp (previous text: commit fcea41e).
+int AIDriver::CanOvertake(Player* other)
 {
     int result = 0;
     Player* me = player;

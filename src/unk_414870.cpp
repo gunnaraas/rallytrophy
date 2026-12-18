@@ -137,6 +137,13 @@ struct CpStage {
 // 2026-12-13 (iteration 142, rung 3b, ~42 compiles): still 478/8 (2 insns). Orig reuses edi (`this`, dead after the load) for the count (`mov edi,[edi+a04]` straight after Find) and the loop index reuses edi; ours puts the count temp in eax. New tries, all 8 or worse: forceinline HasCps/NearImpl(st,...)/CellIfAny helpers (8/278/268), count local before/after best/const/`i` declared outside, single-exit result var (278), Find without sec local / cell reference / st declared after Find / best first (8-12), `& ` and ternary guards (312/253), `>0`/`>0u`/unsigned index (246/245/221), `first` pointer for cps (299), while loop, `++i`/`i += 1`, `-flag + index`, 1e9f. Lever (s)/(o)/(q)/(t) do not apply (no x87 order or slot hunk).
 // 2026-12-15 (iteration 228, rung 1, ~4 compiles): still 478/8. Type finding: the cell's checkpoint list is TimedLists::d (include/unk_40b560.h): Find is Stage::Cell 0x411080 (StCell*), `add ecx,0xc` is &cell->lists, d sits at lists+0x30 (filled as ints by TimedLists::PushD 0x40c0d0). CpCell -> TimedLists with `(Checkpoint*)d[i]`: same 8; the whole function on the real Stage (stage.h first, `&Cell(&position->x)->lists`, checkpointCount, the clamp through a CpTable view of &checkpointCount): same 8; plain clamp on checkpointCount/arra08: 480/273; a std::vector<int>* straight to d: 466/303. The guard count still loads into eax after `mov ecx,eax`.
 // 2026-12-17 (iteration 250, ~2 compiles): still 478/8. Orig disassembly: count goes into edi (`this`, spilled at [esp+0xc] before Find; the clamp re-reads this and the count from memory), then `mov ecx,eax`; tried the count as loop index declared before the guard (`int i = count; if (i != 0 ...) for (i = 0; ...)`): same 8.
+// 2026-12-18 (iteration 268, ~6 compiles, levers of iterations 264-267): still 478/8. Lever (c): sec in its own block
+// (`CpCell* cell; { CpSection* sec = st->Find(position); cell = &sec->cell; }`): identical. Jump-threading lever (`unsigned n = 0;
+// if (st->table.count != 0) n = cell->cps.size(); if (n != 0)`): VC6 threads the exits but stores n and keeps the count in eax
+// (479 / 250). `(cell = &sec->cell)->cps.size()` after the count test in the guard: 475 / 268 (with best first 473 / 267);
+// `CpCell* cell = &st->Find(position)->cell;`: 8. /FAs: st is copy-propagated into `this` (home -16, edi in the first region),
+// and the guard's count is a one-use temp web that takes eax once `mov ecx,eax` frees it. Levers (a) / (b) / (d): no slot hunk,
+// no commutative operand pair, and count / i as one variable was tried (the count def stays its own web).
 Checkpoint* Stage::NearestCheckpoint(Vec3* position, int flag)
 {
     static TrackPoint def;
