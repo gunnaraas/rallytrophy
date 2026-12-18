@@ -2,6 +2,7 @@
 // 2026-12-14 (TU merge): unk_419f30.cpp (ColModel ctor 0x419f30) and unk_41a890.cpp (ctor 0x41a890) merged in. Evidence: both sit between this file's 0x419f00 and 0x41b190 in the original's address order (interleave); no mutable object is shared. The two ColModel ctors now need `// SYMBOL:` markers; the duplicate V3D/LV/LT/LL definitions were dropped. Bytes identical (ColModel 0x419f30 still 2380 bytes / 761 differing).
 // 2026-12-14 (TU split, iteration 172): the tail 0x41b7f0..0x41b990 (ColHolder, ColPtr) is a different TU (pair 0x41b7c0 ends this one at 0x41b730): moved to unk_41b7f0.cpp. The interleave above (0x419f30/0x41a890 between this file's functions) is within one segment and still holds.
 #include <string>
+#include "xstring_rep.h"         // 2026-12-17 (iteration 261): CStr's shared std::string part
 #include "unk_419f00.h"
 #include <math.h>
 // Collision model constructor (0x419f30): filters triangles of a source mesh, welds vertices, builds the edge table.
@@ -18,16 +19,27 @@ extern float DAT_004e1348;
 struct ColSrc { int f[11]; char flag; };
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
+// 2026-12-17 (iteration 261): BEHAVIOUR FIX: the destructor is std::string's (`~basic_string() {_Tidy(true); }`, the shared
+// XStringRep's TidyIn): the empty one never freed the "missing collision model" temporary of the throw. Old lines:
+#if 0
 struct CStr {
     std::allocator<char> alloc; char* ptr; unsigned int len; unsigned int res;
+#endif
+struct CStr : XStringRep {
     bool Grow(unsigned int n, bool trim);
     void Eos(unsigned int n);
+#if 0 // 2026-12-17 (iteration 261): XStringRep base. Old line:
     CStr(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al) {
+#endif
+    CStr(const char* s, const std::allocator<char>& al = std::allocator<char>()) : XStringRep(al) {
         ptr = 0; len = 0; res = 0;
         unsigned int n = strlen(s);
         if (Grow(n, true)) { memcpy(ptr, s, n); Eos(n); }
     }
+#if 0 // 2026-12-17 (iteration 261): BEHAVIOUR FIX (above). Old line:
     ~CStr() {}
+#endif
+    ~CStr() { TidyIn(true); }
 };
 #pragma comment(linker, "/alternatename:?Grow@CStr@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
 #pragma comment(linker, "/alternatename:?Eos@CStr@@QAEXI@Z=?_Eos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")
@@ -77,12 +89,15 @@ struct LL { float x, y, z; LL() {} ~LL() {} };
 // tris[i] re-read through this->tris (the original reloads it after SetTriple/Sub/X87Cross).
 #define TR (((ColTriRaw*)tris)[i])
 // Edge-table insert, unrolled three times in the original (no k loop).
+// 2026-12-18 (iteration 264): the insert is the inline function EdgeId (below); the macro is unused. Old lines:
+#if 0
 #define EDGE(K, LO, HI) { \
             EdgeEnt* e = (EdgeEnt*)(table + remap[LO] * 3); \
             int id; \
             while (1) { if (e->id == 0) break; if (e->lo == LO && e->hi == HI) break; e++; } \
             id = e->id; if (id == 0) { id = next; e->id = id; e->lo = LO; next++; e->hi = HI; } \
             TR.e[K] = id; }
+#endif
 
 extern float DAT_004e1348, DAT_004e138c;
 struct P3 { float x, y, z; P3() {} ~P3() {} P3 operator-(const P3& o) const; }; // operator- is 0x414330
@@ -92,6 +107,21 @@ struct CT { char p0[0x28]; TVert* v[3]; int* e[3]; };
 #define VP(v) (*(ScenePoint*)&(v)->x)
 #define T(k) (((CT*)tris)[k])
 
+// 2026-12-18 (iteration 264): edge-table lookup/insert for one triangle edge (lo < hi), returns the edge id (1-based).
+// `id` is set only on the match path (0 otherwise), and the insert tests `id`: VC6 then threads the search loop's
+// empty-slot exit straight into the insert (the original's `je` past the found-path test) and reloads `next` on both
+// paths; the old `id = e->id; if (id == 0)` form joined both exits at the found test (5 bytes short, `next` hoisted).
+static inline int EdgeId(EdgeEnt* e, int lo, int hi, int& next)
+{
+    int id = 0;
+    while (1) {
+        if (e->id == 0) break;
+        if (e->lo == lo && e->hi == hi) { id = e->id; break; }
+        e++;
+    }
+    if (id == 0) { id = next; e->id = id; next++; e->lo = lo; e->hi = hi; }
+    return id;
+}
 static __forceinline float PlaneD(const ScenePoint& a, const ColVec& n) { return a.z * n.z + a.y * n.y + a.x * n.x; }
 
 // FUNCTION: RALLYTROPHY 0x419f00
@@ -118,6 +148,9 @@ ScenePoint ScenePoint::operator+(const ScenePoint& other) const
 // 2026-12-14 (iteration 146, rung 3b, ~30 compiles): 1268 -> 1242 differing, insdiff --norm 134 -> 124 lines, size 2389 (orig 2386). Natural change: the triOk cursor `to` replaced by `triOk[i] = 1` (drops the early ecx load of the cursor in the filter-loop preheader). No gain: `to` init in the for header / after st,tp / to++ at body end (128), triOk[i] store position, prefix-sum loop forms (while, cnt local, total-n), ey/ez int-copy interleave in the p3 block (scheduler output identical), W size via nVerts member / V via member / LW distinct type (2391, 216 lines) / forceinline NewV helper (138). Left: the -4 frame slot is the CSE'd `nv*16+4` of the second new[] (orig recomputes from edi, no spill); fsub vs int-copy scheduling in the p3/p1 distance blocks; *to-store scheduling after the remap stores.
 // 2026-12-14 (iteration 153, rung 3b, ~40 compiles): 2389 -> 2380 bytes (orig 2386), 1242 -> 761 differing, insdiff --norm 264 -> 251 lines (match.py count). Natural changes: the first verts new[] reads the nVerts member while W keeps the nv copy (the second size stops being CSE'd into a stack temp: the -16 hunk is gone), the prefix-sum loop indexes remap[i] instead of a cur pointer. No gain: member-store group reversed (1254), nt copy for the nTris news, nv in the prefix loop, iz read after ey -= (1130-1269), p3 block int-copy/ex order (identical), q via pa[] (1028), q operand order (identical), TR.e[] in the e fixup (identical), filter loop tp = st + i (1849). Left: orig computes the W size after `xor eax,eax` (scheduling), `*triOk = 1` right after nTris++ (orig keeps the cursor store there), fld vert before fmul n in the plane-distance sum, edge-loop register ranks.
 // 2026-12-14 (iteration 154, rung 3b, ~25 compiles): no byte gain (2380 vs 2386, 761 differing, insdiff --norm 251). Natural cleanup kept (identical output): ColTriRaw.v[] for the tris int stores/reads (no ti[k*16+N] raw offsets), `tr->n[1] = 1.0f`, ti2 alias dropped. No gain: `to` cursor with *to=1 after nTris++ (1637 differing), triOk[i]=1 reordered around nTris++/remap stores (identical or +3), q as const ColVert& (806), q operand order / single-expression sum (identical), wverts via &wverts[a] / reversed lea operands (identical), W local base (1238), table as EdgeEnt* (identical), nv after V (identical), while-form / swapped nVerts++ in the weld loop (identical / 767), iz read after ey -= in the first filter block (788). Left: cursor store timing, fld vert before fmul n, scratch register rotation (orig V size in edx, W size in eax; ours ecx/edx).
+// 2026-12-17 (iteration 256, math-level sweep): sqrtf: no change.
+// 2026-12-17 (iteration 262, ~25 compiles): 761 -> 645 differing (2380 -> 2381 bytes, orig 2386), raw insdiff 278 lines: the plane distance is `tris[i].d = PlaneD(VP(&verts[a]), tris[i].n);`, the sibling 0x41a890's own spelling (old q lines in `#if 0`): the original flds the vertex before the normal. Same 645: TR.d =, VP(verts + a), VP(a + verts), n.Dot(vertex). Worse: q with tr->n[k] (1042), tr->n + tr->d (800), PlaneD(*(ScenePoint*)pa, ..) (1025), the centre copy as the sibling's `*(ScenePoint*)&centers[i] = *(ScenePoint*)tris[i].c` (828, 2378 B) or from ((SceneSphere*)tr)->center (1014). Real `std::logic_error(std::string("missing collision model"))` message (ReadBatch lever): 2580/942, the logic_error copy expands fully inline (the original calls assign(str,0,npos)); with 10-16 trailing discarded inline calls (probe only) 2382/762 with the copy's assign a call but the temp's _Eos inline (original: _Eos call): CStr/ErrStr kept. Left: first EDGE (original reloads hi inside the search loop and next at the found-path join, jmp + 3-byte reload = the size gap), `add esi,0x18` before the first Sub, fsub/int-copy scheduling in the filter blocks, triOk cursor store, [a*16+verts] base/index order.
+// 2026-12-18 (iteration 264, ~110 compiles): 645 -> 55 differing, 2381 -> 2386 bytes (the original size), raw insdiff 276 -> 44 lines; EH structure unchanged. (1) Filter blocks: `Vec3 d = *p2; d -= *p1; if (d.SquaredLength() > eps)` (Vec3, not the POD S414Vec3: with S414Vec3 d.x is copied too and d gets its own slot, 1791): d shares the Sub temporary's slot at ebp-0x48 and every filter-loop slot (triOk cursor -0x18, iy/iz gone) is the original's (645 -> 471). (2) Edge insert as the inline function EdgeId with `int id = 0;` set only on the match break and `if (id == 0)` after the loop: the empty-slot exit threads into the insert, `next` is reloaded on both paths, hi reloaded inside the loop (the size gap; 471 -> 59). Insert order `id = next; e->id = id; next++; e->lo; e->hi` fixes the third edge's store order (59 -> 55, the old order 59). Identical bytes (kept, readability): ColTri-typed `tris[i].v[k] = &wverts[x]`, Vec3* pa/pb/pc (no casts in X87Cross/SetTriple), EdgeEnt* table, `tris[i].c` centre source. Not kept: `float* n = tr->n;` before X87Cross (the sibling 0x41a890's spelling; 55 -> 26, the `add esi,0x18` hunk; a one-use temp in a NONMATCHING function). No threading (tried, 2381-2406 B): `id = e->id; if (id == 0)` with `if (!e->id) break` / `||` / for(;;e++) / while(e->id) loops, `if ((id = e->id) == 0)`, `int id = e->id; if (e->id == 0)`, if/else id arms, id assigned at the loop top (threads but id in ecx: 571), `TR.e[K] = e->id` after an e->id-only insert (threads, 2386 B, 570-574: the join reloads e->id), return-based EdgeId/FindEdge splits (467-552), ternary with a NewEdge helper (2400). No change: 1-8 file-scope and 1-5 block-scope typedefs (not a symbol-count tie), `&wverts[a]` / `a * 0x10 + wverts`, centre copy as a Vec3 / ColLocal / ScenePoint assignment (589-605), z-first copy (27), PlaneD(*pa) (854). Left (55): lea base/index order at wverts[a], pa/pb/pc and the PlaneD vertex ([a*16 + verts] in the original), the centre copy (original: centers in eax, two loads ahead of the stores), the `add esi,0x18` n pointer.
 ColModel::ColModel(void* meshp, int)
 {
     ColSrcMesh* mesh = (ColSrcMesh*)meshp;
@@ -142,21 +175,21 @@ ColModel::ColModel(void* meshp, int)
         if (tp->obj->kind < 0x11) {
             int ic = tp->c, ia = tp->a, ib = tp->b;
             float* vb = VM->verts;
-            S414Vec3* p2 = (S414Vec3*)(vb + ib * 3);
-            int iy = ((int*)p2)[1], iz = ((int*)p2)[2];
-            float ey = *(float*)&iy, ez = *(float*)&iz;
-            S414Vec3* p1 = (S414Vec3*)(vb + ia * 3);
-            float ex = p2->x - p1->x; ey -= p1->y; ez -= p1->z;
-            if (ey * ey + ez * ez + ex * ex > DAT_004e134c) {
-                S414Vec3* p3 = (S414Vec3*)(vb + ic * 3);
-                iy = ((int*)p3)[1]; iz = ((int*)p3)[2];
-                ey = *(float*)&iy; ez = *(float*)&iz;
-                ex = p3->x - p2->x; ey -= p2->y; ez -= p2->z;
-                if (ey * ey + ez * ez + ex * ex > DAT_004e134c) {
-                    iy = ((int*)p1)[1]; iz = ((int*)p1)[2];
-                    ey = *(float*)&iy; ez = *(float*)&iz;
-                    ex = p1->x - p3->x; ey -= p3->y; ez -= p3->z;
-                    if (ey * ey + ez * ez + ex * ex > DAT_004e134c) {
+            // 2026-12-18 (iteration 264): the edge vectors are one Vec3 d (copy, -=, SquaredLength). d shares the first Sub
+            // temporary's 12-byte slot (ebp-0x48, y/z at -0x44/-0x40 as in the original), VC6 forwards d.x from p2 and copies
+            // y/z with integer moves: the int iy/iz bit copies are gone (645 -> 471). Previous lines: commit 26f2d14 (`int iy = ((int*)p2)[1]`).
+            Vec3* p2 = (Vec3*)(vb + ib * 3);
+            Vec3 d = *p2;
+            Vec3* p1 = (Vec3*)(vb + ia * 3);
+            d -= *p1;
+            if (d.SquaredLength() > DAT_004e134c) {
+                Vec3* p3 = (Vec3*)(vb + ic * 3);
+                d = *p3;
+                d -= *p2;
+                if (d.SquaredLength() > DAT_004e134c) {
+                    d = *p1;
+                    d -= *p3;
+                    if (d.SquaredLength() > DAT_004e134c) {
                         nTris++;
                         triOk[i] = 1;
                         remap[tp->a] = 1;
@@ -235,20 +268,23 @@ ColModel::ColModel(void* meshp, int)
     }
     }
     // the prefix sums stay in `remap` (original keeps the base pointer in a separate local)
-    int* table = new int[total * 3];
-    memset(table, 0, total * 12);
+    EdgeEnt* table = new EdgeEnt[total];
+    memset(table, 0, total * sizeof(EdgeEnt));
     next = 1;
     { int i;
     for (i = 0; i < nTris; i++) {
         int a = TR.v[0]; int c = TR.v[2]; int b = TR.v[1];
         ColTriRaw* tr = &TR;
-        tr->v[0] = (int)((char*)wverts + a * 0x10);
-        tr->v[1] = (int)((char*)wverts + b * 0x10);
-        tr->v[2] = (int)((char*)wverts + c * 0x10);
-        float* pb = &verts[b].x;
-        float* pc = &verts[c].x;
-        float* pa = &verts[a].x;
-        ((SceneSphere*)tr)->SetTriple((ScenePoint*)pa, (ScenePoint*)pb, (ScenePoint*)pc);
+        // 2026-12-18 (iteration 264): typed stores (ColTri::v are ColVert*), Vec3 vertex pointers, table as EdgeEnt[], the
+        // centre copy from tris[i].c, the edge inserts through EdgeId: identical bytes except EdgeId (see there). Previous
+        // lines: commit 26f2d14 (`tr->v[k] = (int)((char*)wverts + a * 0x10)`, float* pa/pb/pc, EDGE(K, LO, HI)).
+        tris[i].v[0] = &wverts[a];
+        tris[i].v[1] = &wverts[b];
+        tris[i].v[2] = &wverts[c];
+        Vec3* pb = &VP(&verts[b]);
+        Vec3* pc = &VP(&verts[c]);
+        Vec3* pa = &VP(&verts[a]);
+        ((SceneSphere*)tr)->SetTriple(pa, pb, pc);
         if (tr->radius == DAT_004e134c) {
             tr->id = 0x13;
             pad24 = 0;
@@ -256,28 +292,33 @@ ColModel::ColModel(void* meshp, int)
             tr->n[1] = 1.0f;
             tr->n[2] = 0;
         } else {
-            X87Cross(tr->n, &((const Vec3&)(*(Vec3*)pb - *(Vec3*)pa)).x, &((const Vec3&)(*(Vec3*)pc - *(Vec3*)pa)).x);
+            X87Cross(tr->n, &((const Vec3&)(*pb - *pa)).x, &((const Vec3&)(*pc - *pa)).x);
             float kk = DAT_004e1348 / (float)sqrt(TR.n[2] * TR.n[2] + TR.n[1] * TR.n[1] + TR.n[0] * TR.n[0]);
             TR.n[0] = kk * TR.n[0];
             TR.n[1] = kk * TR.n[1];
             TR.n[2] = kk * TR.n[2];
         }
+        // 2026-12-17 (iteration 262): the plane distance through PlaneD, as the sibling 0x41a890 writes it (the original flds the
+        // vertex before the normal: 761 -> 645 differing). Old lines:
+#if 0
         float q = verts[a].z * TR.n[2];
         q = verts[a].y * TR.n[1] + q;
         q = verts[a].x * TR.n[0] + q;
         TR.d = q;
-        centers[i].x = TR.center[0];
-        centers[i].y = TR.center[1];
-        centers[i].z = TR.center[2];
+#endif
+        tris[i].d = PlaneD(VP(&verts[a]), tris[i].n);
+        centers[i].x = tris[i].c[0];
+        centers[i].y = tris[i].c[1];
+        centers[i].z = tris[i].c[2];
         int e0lo, e0hi;
         if (a < b) { e0lo = a; e0hi = b; } else { e0lo = b; e0hi = a; }
         int e1lo, e1hi;
         if (b < c) { e1lo = b; e1hi = c; } else { e1lo = c; e1hi = b; }
         int e2lo, e2hi;
         if (c < a) { e2lo = c; e2hi = a; } else { e2lo = a; e2hi = c; }
-        EDGE(0, e0lo, e0hi)
-        EDGE(1, e1lo, e1hi)
-        EDGE(2, e2lo, e2hi)
+        TR.e[0] = EdgeId(&table[remap[e0lo]], e0lo, e0hi, next);
+        TR.e[1] = EdgeId(&table[remap[e1lo]], e1lo, e1hi, next);
+        TR.e[2] = EdgeId(&table[remap[e2lo]], e2lo, e2hi, next);
     }
     }
     nInts = next - 1;

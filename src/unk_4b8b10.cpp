@@ -2,6 +2,9 @@
 // (0x4b9b20/0x4b9b50, after that pair) moved to unk_4b9b20.cpp.
 // Mesh container / deformation model (0x4b8b10-0x4b9b50). Map: analysis/range-4b7a40.md
 #include <string>
+#if 0 // 2026-12-17 (iteration 262): DefStr is retired and nothing else here uses XStringRep (bytes unchanged without it)
+#include "xstring_rep.h"         // 2026-12-17 (iteration 261): DefStr's shared std::string part
+#endif
 #include <string.h>
 #include <math.h>
 #include <stdexcept>
@@ -248,18 +251,31 @@ void __cdecl StageConstruct(int* p, const int& v); // 0x403140
 
 static inline int BudgetId(int x) { return x; }   // discarded call: burns one inline expansion (see SetDeformSource)
 
+// 2026-12-17 (iteration 262): DefStr retired: SetDeformSource's two messages are real std::string temporaries (the first one's
+// assign stays out of line and the second expands _Grow / _Eos by the inline budget, as DefStr's two constructors modelled by hand).
+// Old text:
+#if 0
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
+// 2026-12-17 (iteration 261): the allocator/ptr/len/res members and the destructor's TidyIn are the shared XStringRep
+// (include/xstring_rep.h); the destructor is <xstring>'s `~basic_string() {_Tidy(true); }` shape instead of the real
+// destructor called through a cast.
+#if 0 // 2026-12-17 (iteration 261): XStringRep base. Old lines:
 struct DefStr {                            // std::string(const char*) as the original expands it: Tidy(false); assign(s, strlen(s))
     std::allocator<char> alloc;
     char* ptr;
     unsigned int len;
     unsigned int res;
+#endif
+struct DefStr : XStringRep {               // std::string(const char*) as the original expands it: Tidy(false); assign(s, strlen(s))
     void Tidy(bool built);                              // 0x402700
     void AssignCall(const char* s, unsigned int n);     // 0x404ba0
     bool Grow(unsigned int n, bool trim);               // 0x402980
     void Eos(unsigned int n);                           // 0x402960
+#if 0 // 2026-12-17 (iteration 261): XStringRep base. Old line:
     DefStr(const char* s, char, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
+#endif
+    DefStr(const char* s, char, const std::allocator<char>& al = std::allocator<char>()) : XStringRep(al)
     {
         Tidy(false);
         unsigned int n = strlen(s);
@@ -268,9 +284,14 @@ struct DefStr {                            // std::string(const char*) as the or
             Eos(n);
         }
     }
+#if 0 // 2026-12-17 (iteration 261): XStringRep base, xstring's destructor shape. Old lines:
     DefStr(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); AssignCall(s, strlen(s)); }
     ~DefStr() { std::string* p = (std::string*)this; p->~basic_string(); }
+#endif
+    DefStr(const char* s, const std::allocator<char>& al = std::allocator<char>()) : XStringRep(al) { Tidy(false); AssignCall(s, strlen(s)); }
+    ~DefStr() { TidyIn(true); }
 };
+#endif
 
 // FUNCTION: RALLYTROPHY 0x4b91c0
 // original: FUN_004b91c0
@@ -283,11 +304,18 @@ void MeshModel::SetDeformSource(MeshModel* other)
     if (!other) return;
     unsigned mine = chunks.size();
     unsigned theirs = other->chunks.size();
+    // 2026-12-17 (iteration 262): both messages are real std::string temporaries (were `*(std::string*)&DefStr(...)`, casts between
+    // unrelated types; the second through DefStr's hand-expanded constructor): bytes unchanged. BudgetId is still needed (without
+    // it: 918 B / 618 differing). Old lines:
+#if 0
     if (mine != theirs) throw std::logic_error(*(std::string*)&DefStr("deformation and visual model batch size doesn't match"));
+        if (a->count != b->count) throw std::logic_error(*(std::string*)&DefStr("deformation model has invalid vertex count", 'B'));
+#endif
+    if (mine != theirs) throw std::logic_error(std::string("deformation and visual model batch size doesn't match"));
     for (unsigned i = 0; i < chunks.size(); i++) {
         MeshChunk* a = chunks[i];
         MeshChunk* b = other->chunks[i];
-        if (a->count != b->count) throw std::logic_error(*(std::string*)&DefStr("deformation model has invalid vertex count", 'B'));
+        if (a->count != b->count) throw std::logic_error(std::string("deformation model has invalid vertex count"));
         DeformList* l = new DeformList;
         l->count = a->count;
         l->dirty = 1;

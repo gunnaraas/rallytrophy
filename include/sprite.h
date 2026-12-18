@@ -42,12 +42,24 @@ public:
     Sprite();                          // 0x4a8580
     Sprite(const char* name);          // 0x4a85e0
     ~Sprite();                         // 0x4a86d0
+    // 2026-12-18 (iteration 264): InitDefaults is declared for every user, like Assign (it was under SPRITE_EH_LAYOUT; the one real
+    // Sprite member left out of the shared declaration). fakematch: 2026-12-18 (iteration 264): residue choice (symbol count, NOTES
+    // iteration 199): with SetColor added and SetRect retired, StageConfigLoader::LoadConfig 0x411600 needs +1 symbol (typedef probe:
+    // exact at +1, +4, +6; the other five reactors exact at +1 and +4); this real declaration is that +1. Old text:
+#if 0
 #ifdef SPRITE_EH_LAYOUT
     void InitDefaults();               // 0x4a8710
 #endif
+#endif
+    void InitDefaults();               // 0x4a8710
     // 2026-12-15 (iteration 239): Assign is declared for every user (the Car's material copy loop calls it; was MaterialSprite::Assign);
     // it was under SPRITE_EH_LAYOUT with InitDefaults.
     void Assign(const Sprite* other);  // 0x4a87f0
+    // 2026-12-18 (iteration 264): one colour (r, g, b, a) of the sprite's material block, by-value floats (arguments loaded right
+    // to left). The engine's single inline setter: Sprite::InitDefaults, LoadingScreen (src/unk_4a8ae0.cpp), ParallelShadow::Create
+    // (src/unk_46fdf0.cpp) and Stage::InitEnvironment (src/unk_40c790.cpp) each had a file-local copy (SetColor / SetColour /
+    // SetColor4), retired. Static: it takes the colour (unk40 / unk50 / unk60 / unk70 / unk88, or a SpriteColor like LoadingScreen::tint).
+    static void SetColor(float* c, float r, float g, float b, float a) { c[0] = r; c[1] = g; c[2] = b; c[3] = a; }
     Texture* texture;                  // 0x00
     int unk04;                         // 0x04
     int unk08;                         // 0x08
@@ -64,6 +76,9 @@ public:
     int unk34;                         // 0x34
     int unk38;                         // 0x38
     int unk3c;                         // 0x3c
+    // 0x40..0x83: four float[4] colours and the float at 0x80 (inference: a D3DMATERIAL7-sized block; ModelFile's material reader
+    // (src/unk_4af230.cpp) fills the four colours from the BMF material's four RGB triples, 0x40's alpha from the record, and
+    // stores power * 100 at 0x80). Which colour is diffuse / ambient / specular / emissive is not settled, so the names stay.
 #ifdef SPRITE_EH_LAYOUT
     SpriteColor unk40;                 // 0x40
     SpriteColor unk50;                 // 0x50

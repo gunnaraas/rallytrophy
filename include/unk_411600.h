@@ -109,7 +109,19 @@ public:
     char pad908[0x9e4 - 0x908];
     class Texture* carEnvTex;          // 0x9e4: CarBodyEnv<stage>.tga
     int trackRecording;                // 0x9e8: Stage::CollectVisible adds a track point each frame while set
+#if 0 // 2026-12-17 (iteration 254): four real Stage words typed (see the fakematch line below)
     char pad9ec[0x23c8 - 0x9ec];
+#endif
+    // fakematch: 2026-12-17 (iteration 254): four more real Stage members typed (include/stage.h: unka00 0xa00, checkpointCount 0xa04, arra08
+    // 0xa08, sectionCount 0x130c; LoadConfig does not read them), +6 declarations: MeshPoint / MV became Vec3 and MSPart was retired
+    // (include/mesh_set.h, unk_401cf0.h) and flipped LoadConfig 0x411600; k-probes then: exact at +6, off at +1..+5, +7..+12.
+    char pad9ec[0xa00 - 0x9ec];
+    int unka00;                        // 0xa00
+    int checkpointCount;               // 0xa04
+    struct PlaceRec* arra08;           // 0xa08: checkpoint gates of data/reset<N>.bin
+    char pada0c[0x130c - 0xa0c];
+    int sectionCount;                  // 0x130c: splits per section
+    char pad1310[0x23c8 - 0x1310];
     std::string sounds[15]; // 0x23c8: R0-R4, T0-T9 Sound
 #if 0 // 2026-12-15 (iteration 241): the last two words are the Stage's point sounds (see the fakematch line below)
     char pad24b8[0x20];

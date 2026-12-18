@@ -12,6 +12,8 @@
 #include "unk_4acd60.h"
 #include "x87_xform.h"
 
+// 2026-12-18 (iteration 264): the colour setter is the shared Sprite::SetColor (include/sprite.h). Old text:
+#if 0
 // Same helper as in unk_4a8560.cpp (each TU's own copy).
 static __forceinline void SetColor(float* c, float r, float g, float b, float a)
 {
@@ -20,6 +22,7 @@ static __forceinline void SetColor(float* c, float r, float g, float b, float a)
     c[2] = b;
     c[3] = a;
 }
+#endif
 
 // FUNCTION: RALLYTROPHY 0x4a8bb0
 LoadingScreen::~LoadingScreen()
@@ -38,12 +41,13 @@ LoadingScreen::~LoadingScreen()
 }
 
 // FUNCTION: RALLYTROPHY 0x4a8ae0
+// 2026-12-18 (iteration 264): the file's SetColor is the shared Sprite::SetColor (include/sprite.h).
 // Tint goes through the file's SetColor setter first, zero stores before the argument stores,
 // screen size read into float locals at the top, both corners written last.
 // History: analysis/history/model_triangle_cache.md
 LoadingScreen::LoadingScreen(RenderDevice* screen, const char* image, int alphaTextures, int shrinkToDevice)
 {
-    SetColor(tint, 1.0f, 1.0f, 1.0f, 1.0f);
+    Sprite::SetColor(tint, 1.0f, 1.0f, 1.0f, 1.0f);
     device = screen;
     float w = (float)screen->m_width;
     float h = (float)screen->m_height;
@@ -117,9 +121,9 @@ void LoadingScreen::Load(const char* imageName)
             tiles[index].texture = textures->MakeTextureFromImage(texture, tile, textureFlags, 0);
             tiles[index].unk9c = 14;
             tiles[index].unk98 = 13;
-            SetColor(tiles[index].unk60, 1.0f, 1.0f, 1.0f, 1.0f);
-            SetColor(tiles[index].unk40, 1.0f, 1.0f, 1.0f, 1.0f);
-            SetColor(tiles[index].unk70, 0.0f, 0.0f, 0.0f, 0.0f);
+            Sprite::SetColor(tiles[index].unk60, 1.0f, 1.0f, 1.0f, 1.0f);
+            Sprite::SetColor(tiles[index].unk40, 1.0f, 1.0f, 1.0f, 1.0f);
+            Sprite::SetColor(tiles[index].unk70, 0.0f, 0.0f, 0.0f, 0.0f);
             tiles[index].unk24 = 4;
             tileUvEnd[index].x = (float)(columnWidth - 1) / (float)(tile->width - 1);
             tileUvEnd[index].y = (float)(rowHeight - 1) / (float)(tile->height - 1);

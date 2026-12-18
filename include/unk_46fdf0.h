@@ -193,6 +193,7 @@ struct ShadowVertex {
 // the material's kind1c is the old ShadowMeshInfo::type and the face table is MeshTriangleCache::records (TriangleRecord per triangle). The
 // partial classes ShadowCaster / ShadowMesh / ShadowMeshInfo / ShadowMeshNode / ShadowMeshList / ShadowFaceTable / ShadowFace follow, disabled
 // (ShadowCaster is now only the light class of include/unk_4ba440.h). ShadowMeshNodeRaw stays as the raw view RasteriseObject reads.
+// 2026-12-17 (iteration 251): ShadowMeshNodeRaw is retired too (no users since RasteriseObject reads the typed MeshNode, iteration 250).
 #if 0
 // A face record of the caster: normal, bounding sphere (0x20 bytes).
 struct ShadowFace {
@@ -266,12 +267,16 @@ public:
 };
 
 #endif
+// 2026-12-17 (iteration 251): retired: RasteriseObject reads the typed MeshNode since iteration 250 and nothing else used this
+// raw view of the mesh list node. Old definition:
+#if 0
 struct ShadowMeshNodeRaw {
     BYTE unk0[0x34];
     MeshChunk** begin;                 // 0x34
     MeshChunk** end;                   // 0x38
     unsigned Size() const { return begin ? end - begin : 0; }
 };
+#endif
 
 // The shadow plane state written by Prepare (0x470940) and read by the back ends and ProjectMeshes
 // (original statics at 0x509500-0x5096f8).

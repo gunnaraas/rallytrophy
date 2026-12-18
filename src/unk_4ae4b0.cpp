@@ -10,6 +10,8 @@
 
 #include <string>
 #include <stdexcept>
+// 2026-12-17 (iteration 262): AStr retired: UploadVertices' first message is a real std::string (see there). Old text:
+#if 0
 // First error string: ctor with out-of-line _Tidy and assign(const char*, n).
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
@@ -22,12 +24,14 @@ struct AStr {
 };
 #pragma comment(linker, "/alternatename:?Tidy@AStr@@QAEX_N@Z=?_Tidy@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEX_N@Z")
 #pragma comment(linker, "/alternatename:?Assign@AStr@@QAEXPBDI@Z=?assign@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@PBDI@Z")
+#endif
 
 static inline int Bal(int a) { return a + 1; }
 // FUNCTION: RALLYTROPHY 0x4ae4b0
 // `for (; n; n--)` in both vertex loops spends inline budget, so the first Bal group is 5 (not 6) to keep the
 // first logic_error copy inline.
 // History: analysis/history/unk_4ae4b0.md
+// 2026-12-17 (iteration 262): with the first message as a real std::string the first group is one Bal (see the throw).
 // 2026-12-15 (iteration 240): was ModelCacheUpload::UploadVertices with a std::vector<Mesh*>*; the batch holds the cache entries (void*).
 void ModelCacheState::UploadVertices(int count, unsigned char flags, std::vector<void*>* meshList)
 {
@@ -35,9 +39,17 @@ void ModelCacheState::UploadVertices(int count, unsigned char flags, std::vector
         int format = 13;
         if (flags & 2) format = 45;
         DebugLogStub("create vb: %i", count);
+        // 2026-12-17 (iteration 262): the first message is a real std::string temporary (was `*(std::string*)&AStr(...)`, a cast
+        // between unrelated types); the real constructor spends inline budget the AStr stand-in did not, so the first Bal group
+        // shrinks from five calls to one (1-4 are exact, 0 gives 1077 B / 851, 5 gives 1113 B / 829, 6 gives 1115 / 477). Old lines:
+#if 0
         Bal(1); Bal(1); Bal(1); Bal(1); Bal(1);
         ModelUploadBuffer* buffer = ((ModelUploadDevice*)device)->CreateVertices(format, count, 0, 2);
         if (!buffer) throw std::logic_error(*(std::string*)&AStr("failed to create vertexbuffer"));
+#endif
+        Bal(1); // fakematch: 2026-12-17 (iteration 262): inline-budget ballast (one call; was five with the AStr stand-in)
+        ModelUploadBuffer* buffer = ((ModelUploadDevice*)device)->CreateVertices(format, count, 0, 2);
+        if (!buffer) throw std::logic_error(std::string("failed to create vertexbuffer"));
         if (!buffer->Lock(0, 0, 0)) throw std::logic_error(std::string("failed to lock vertexbuffer"));
         int index = 0;
         for (unsigned int i = 0; i < meshList->size(); ++i) {

@@ -238,9 +238,17 @@ public:
 };
 __forceinline void AddTo(Vec3& a, const Vec3& b) { a.x = a.x + b.x; a.y = a.y + b.y; a.z = a.z + b.z; }
 __forceinline void Sub3(float* o, const float* a, const float* b) { o[0] = a[0] - b[0]; o[1] = a[1] - b[1]; o[2] = a[2] - b[2]; }
+#if 0 // 2026-12-18 (iteration 263): df / ef are Vec3 now (named members give the original x, z, y order of the squared sums)
 struct GV3 { float v[3]; GV3() {} ~GV3() {} };
+#endif
 // 2026-12-15 (iteration 220): `struct TraceGuard { ~TraceGuard() {} };` (an empty stand-in for EH state 0) retired: state 0 is the SegmentInfo local itself.
 // SegmentInfo locals are plain in the header; this function's local has an empty ctor/dtor (state 0 at the lowest frame slot, 0x38 bytes).
+// 2026-12-18 (iteration 263): one 0x20-byte triangle record of TraceNode::triData[i] (was read as raw float offsets tv[k] / p[k]).
+// Lead (header, not done here): triData is std::vector<TraceTri*>* and the record belongs in include/unk_4bb3a0.h; then the cast at the use goes.
+// 2026-12-18 (iteration 264): done: TraceTri is in include/unk_4bb3a0.h and triData is std::vector<TraceTri*>*. Old line:
+#if 0
+struct TraceTri { float normal[3]; float plane; float centre[3]; float radius; };
+#endif
 struct TraceSeg : SegmentInfo { TraceSeg() {} ~TraceSeg() {} };
 extern float DAT_004e134c, DAT_004e1348;
 extern double DAT_004e2a98; // 0.0001
@@ -265,11 +273,35 @@ float __cdecl TriTestB(void* model, unsigned short* tri, void* verts, float* pt)
 // 2026-12-14 (iteration 166, rung 3b, ~6 compiles, new TU context): kept the natural cleanup of dropping the byte-identical TraceXform copy for the shared Xform (same bytes, 1645 / 917 / 205 lines unchanged); the file-static 0x581de8/e20/e24/e28 already address as the original does (no load-width or direct/indirect hunk in insdiff); `int i` (917/205) and signed loop test (925/204) no gain. Left as before: early i store, begin in ebx with tv spilled, s[13]+RAD operand order.
 // 2026-12-15 (iteration 216, position-read lever, 2 compiles): the inverse's translation sums read through `n->world.translation().x/.y/.z` (TraceNode is a SceneNode; with and without a const ScenePoint& local) instead of w[12..14]: 1645 -> 1672 bytes, 917 -> 1373 differing; the first 170 instructions already matched, so not kept.
 // 2026-12-15 (iteration 220, ehcheck --nonmatching, 2 compiles): the original's unwind state 0 is the 0x38-byte SegmentInfo `loc` (frame slot -0xec, the lowest) with an empty dtor, not a separate one-byte guard: `TraceGuard g` removed, `TraceSeg loc` (SegmentInfo with empty ctor/dtor, declared first) is state 0. EH slot order now equals the original's (frame offsets of states 2/4/5 still 4 bytes off); 1645 / 1635 bytes, 917 differing (unchanged). Declaring loc after list/set gave 935 differing.
+// 2026-12-17 (iteration 256, math-level sweep): fabsf: no change.
+// 2026-12-18 (iteration 263, ~70 compiles): kept, 917 -> 745 differing (1645 -> 1630 B, orig 1635), raw insdiff -/+ lines 301 -> 172,
+// --norm 107 -> 77; previous body: commit 0795377. Same values everywhere. (1) The triangle records are typed (TraceTri, one pointer `rec`
+// stepped by rec++) and ef = w - rec->centre goes through Sub3(&ef.x, &w.x, rec->centre): VC6 then bases the strength-reduced record
+// pointer on &centre[2] (+0x18, edi) and keeps rec itself in its slot (the IV-base lever, iteration 256), so the old double load of
+// (*list)[i] for p / tv and the extra IV arithmetic are gone (1645 -> 1625 B). (2) `for (unsigned i = 0; ...)` again: with (1) the
+// i = 0 store lands at the loop head and i in [ebp-0x10] (orig), 922 -> 789. (3) the sphere dot as `sd[2] * c[2]` (sd for all three
+// terms, and AddTo(w, d * sd)): the original's `lea ecx,[esi+0x24]` base, best/rec slots now the original's (789 -> 755, 1632 B).
+// (4) model declared first (model, cnt, rec, verts, twoSided, tri; 8 of the 360 orders tried: begin now in ebx at the loop test, as
+// the original; 302145 gives 1635 B / 711 but rotates the i / begin slots, 198 lines). (5) the cnt loop as `for (; cnt != 0; cnt--,
+// rec++, tri += 3)` (same code as if + do-while, 171 -> 167 lines). (6) df / ef as Vec3 with named members and the squared sums inline
+// `y*y + (z*z + x*x) <= R*R`: VC6 emits the original x, z, y order at both sites and, at the ef site, the original `fld r; fmul r;
+// fcompp; test ah,1` (no fxch); GV3 retired (`#if 0`). Tried without gain: an index loop `for (j...) &tv[j]` (1624 B / 1006, no
+// countdown, rec+0x10 base), rec++ with plain field reads (no &centre[2] base: one IV, 1605 / 1304), ef by the 3-float ctor (IV base
+// moves, 559 lines), df by the 3-float ctor (kept on the x87 stack, 430 lines), inline eq as `r*r >= ...` (r*r first) or with the
+// array spelling (fst ef[2], z first), `r*r >= eq` (fcomp st(1) + fstp), the first loop dot's s[9]*n[0] operand order (5 spellings,
+// rec declared at 3 earlier spots: VC6 always loads [edx] first), the translation rows written x-first or through `t = w + 12`
+// (identical / re-associated), `continue` for the den test (den pop inline as the original, but cnt / verts and q / w / ef slots rotate:
+// 760 / 232; an `else continue;` too; the whole body in continue form 1413), `for (j = 0; j < cnt; j++...)` counters (1278 / 1291),
+// `dir` instead of sd (744 / 178). Left: the loop head (the original reloads parts[i] three times and keeps set->parts in eax),
+// the den-fail pop inline + near jmp (3 bytes; only the continue form gives it), the w copy / call push registers that follow,
+// the translation-row and s[13] + RAD operand orders, the final return's `mov ecx,[ebp-0xc]` placement.
+// 2026-12-18 (iteration 264): `std::vector<TraceTri*>* list` and `TraceTri* rec = (*list)[i];` (the header's real element type; the
+// `(TraceTri*)(*list)[i]` cast is gone; previous lines: commit 26f2d14).
 float __cdecl TraceNodeSweep(TraceNode* n)
 {
     float* nf = (float*)n;
     TraceSeg loc;
-    std::vector<float*>* list = n->triData;
+    std::vector<TraceTri*>* list = n->triData;
     TraceMeshSet* set = ((TraceMeshOwner*)&n->pad124)->At(0);
     if (list != 0 && set != 0) {
         SegmentInfo* seg = &DAT_00581de8;
@@ -293,73 +325,64 @@ float __cdecl TraceNodeSweep(TraceNode* n)
         float d;
         float* dir = s + 9; d = CC(2) * dir[2]; d = CC(1) * dir[1] + d; d = CC(0) * dir[0] + d; d = d - s[12]; // chained: VC6 re-associates the one-expression sum
         if (-RAD <= d && d <= s[13] + RAD) {
-        unsigned i = 0;
             Vec3 q = *(Vec3*)(s + 3);
             AddTo(q, d * *(Vec3*)(s + 9));
-            GV3 dfv; float* df = dfv.v;
-            Sub3(df, &q.x, &CC(0));
-            if (df[1] * df[1] + (df[2] * df[2] + df[0] * df[0]) <= RAD * RAD) {
+            Vec3 df;
+            Sub3(&df.x, &q.x, &CC(0));
+            if (df.y * df.y + (df.z * df.z + df.x * df.x) <= RAD * RAD) {
                 float best = 1.0f;
-                for (; i < list->size(); i++) {
-                    unsigned cnt = set->parts[i]->nTris;
-                    float* tv = (*list)[i];
-                    char* verts = (char*)set->parts[i]->verts;
+                for (unsigned i = 0; i < list->size(); i++) {
                     float* model = (float*)set->parts[i]->model;
+                    unsigned cnt = set->parts[i]->nTris;
+                    TraceTri* rec = (*list)[i];
+                    char* verts = (char*)set->parts[i]->verts;
                     unsigned twoSided = ((int*)model)[0x27] & 1;
                     unsigned short* tri = set->parts[i]->tris;
-                    if (cnt != 0) {
-                        float* p = (float*)((char*)(*list)[i] + 24);
-                        do {
-                            if (twoSided != 0 || (d = p[-4] * s[11], d = p[-5] * s[10] + d, d = s[9] * tv[0] + d, *(int*)&d <= 0)) {
-                                float r = p[1];
-                                float* sd = s + 9; d = s[11] * p[0]; d = sd[1] * p[-1] + d; d = sd[0] * p[-2] + d; d = d - s[12];
-                                if (-r <= d && d <= r + s[13]) {
-                                    Vec3 w = *(Vec3*)(s + 3);
-                                    AddTo(w, d * *(Vec3*)(s + 9));
-                                    GV3 efv; float* ef = efv.v;
-                                    ef[0] = w.x - p[-2]; ef[1] = w.y - p[-1]; ef[2] = w.z - p[0];
-                                    float t;
-                                    float den;
-                                    float eq = ef[0] * ef[0]; eq = ef[2] * ef[2] + eq; eq = ef[1] * ef[1] + eq;
-                                    float t2;
-                                    if (eq <= r * r
-                                        && (t = (s[5] * p[-4] + s[4] * p[-5] + tv[0] * s[3]) - p[-3],
-                                            t2 = s[8] * p[-4], t2 = s[7] * p[-5] + t2, t2 = s[6] * tv[0] + t2,
-                                            (t2 - p[-3]) * t <= DAT_004e134c)
-                                        ) {
-                                        den = s[2] * p[-4] + s[1] * p[-5] + s[0] * tv[0];
-                                        if (DAT_004e2a98 <= (float)fabs(den)) {
-                                            t = -(t / den);
-                                            if (t >= DAT_004e134c && t <= DAT_004e1348) {
-                                                Vec3 hit = *(Vec3*)(s + 3);
-                                                AddTo(hit, t * *(Vec3*)s);
-                                                if (PointInTri(&hit.x, tv, verts + tri[0] * 0x2c, verts + tri[1] * 0x2c, verts + tri[2] * 0x2c)) {
-                                                    switch (DAT_00581e28) {
-                                                    case 0:
-                                                        if (t < best)
-                                                            best = t;
-                                                        break;
-                                                    case 1:
-                                                        if (t < best && TriTestA(model, tri, verts, &hit.x))
-                                                            best = t;
-                                                        break;
-                                                    case 2:
-                                                        DAT_00581e20 = TriTestB(model, tri, verts, &hit.x) + DAT_00581e20;
-                                                        break;
-                                                    }
-                                                    if (DAT_00581e20 >= DAT_004e1348)
-                                                        return DAT_004e134c;
+                    for (; cnt != 0; cnt--, rec++, tri += 3) {
+                        if (twoSided != 0 || (d = rec->normal[2] * s[11], d = rec->normal[1] * s[10] + d, d = s[9] * rec->normal[0] + d, *(int*)&d <= 0)) {
+                            float r = rec->radius;
+                            float* sd = s + 9; d = sd[2] * rec->centre[2]; d = sd[1] * rec->centre[1] + d; d = sd[0] * rec->centre[0] + d; d = d - s[12];
+                            if (-r <= d && d <= r + s[13]) {
+                                Vec3 w = *(Vec3*)(s + 3);
+                                AddTo(w, d * *(Vec3*)sd);
+                                Vec3 ef;
+                                Sub3(&ef.x, &w.x, rec->centre);
+                                float t;
+                                float den;
+                                float t2;
+                                if (ef.y * ef.y + (ef.z * ef.z + ef.x * ef.x) <= r * r
+                                    && (t = (s[5] * rec->normal[2] + s[4] * rec->normal[1] + rec->normal[0] * s[3]) - rec->plane,
+                                        t2 = s[8] * rec->normal[2], t2 = s[7] * rec->normal[1] + t2, t2 = s[6] * rec->normal[0] + t2,
+                                        (t2 - rec->plane) * t <= DAT_004e134c)
+                                    ) {
+                                    den = s[2] * rec->normal[2] + s[1] * rec->normal[1] + s[0] * rec->normal[0];
+                                    if (DAT_004e2a98 <= (float)fabs(den)) {
+                                        t = -(t / den);
+                                        if (t >= DAT_004e134c && t <= DAT_004e1348) {
+                                            Vec3 hit = *(Vec3*)(s + 3);
+                                            AddTo(hit, t * *(Vec3*)s);
+                                            if (PointInTri(&hit.x, rec->normal, verts + tri[0] * 0x2c, verts + tri[1] * 0x2c, verts + tri[2] * 0x2c)) {
+                                                switch (DAT_00581e28) {
+                                                case 0:
+                                                    if (t < best)
+                                                        best = t;
+                                                    break;
+                                                case 1:
+                                                    if (t < best && TriTestA(model, tri, verts, &hit.x))
+                                                        best = t;
+                                                    break;
+                                                case 2:
+                                                    DAT_00581e20 = TriTestB(model, tri, verts, &hit.x) + DAT_00581e20;
+                                                    break;
                                                 }
+                                                if (DAT_00581e20 >= DAT_004e1348)
+                                                    return DAT_004e134c;
                                             }
                                         }
                                     }
                                 }
                             }
-                            cnt--;
-                            p += 8;
-                            tri += 3;
-                            tv += 8;
-                        } while (cnt != 0);
+                        }
                     }
                 }
                 return best;

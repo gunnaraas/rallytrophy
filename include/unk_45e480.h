@@ -388,6 +388,9 @@ template <>
 struct EmptyBlock<0x34> {
     EmptyBlock() {}
     ~EmptyBlock() {}
+    // 2026-12-17 (iteration 260): the minimum length as an inline accessor: Car::PlaceAt's spring clamp reads it twice
+    // (the original reloads suspMin for the clamped value: `fld top; fld ly; fsub st,st(1)` twice, which a plain re-read CSEs).
+    float MinLength() const { return suspMin; }
     float anchor[3];                   // 0x00: attachment point of the spring on the body
     float springConst;                 // 0x0c: frontConst/rearConst[setup[2]]
     float bump;                        // 0x10: frontBump/rearBump[setup[2]]

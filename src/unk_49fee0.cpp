@@ -151,6 +151,14 @@ static inline const ScenePoint& SP(const Vec3& v) { return v; }
 // the six unk4c store orders (the scheduler restores one order), the y = 0 store after `side = 0`, nor from one combined
 // `along && distance && (own > other || unk164 == 1)` condition (1138 B / 507, one exit). The merged exit is a register tie: the
 // original's two exits load ob into ecx (exit 1, after the `cmp [edi+0x164],ecx` with ecx = 1) and eax (exit 2), so they differ.
+// 2026-12-17 (iteration 255, ~8 compiles): no gain (1146 / 1149, 511). The first hunk (`lea eax,[edi+0x1b0]`, ours 0x1ac) is the ob induction
+// pointer's base field (original &obstacles[0].unk0.z, ours .y; Obstacle and AIDriver::obstacles 0x1a8 are typed right: valid +0x14 matches at
+// every exit), i.e. the dead unk0.y copy again. Second hunk family mapped: from the operator+ call at 0x4a00a5 on, the call-argument scratch
+// registers are rotated one step (original ecx/edx, eax/edx, ecx/edx where ours has eax/ecx, edx/eax, eax/ecx) although every instruction before
+// is identical: one int temp more (or less) between the `diff` call and r3's first operator+ in the original's IL. Tried: diff.y = 0 after r3
+// (1158 B / 950), `ScenePoint& diff = a - b;` (same 511 but the TU's static-init symbols renumber: _$E22 missing, rejected), `Vec3& p = ob->unk0;
+// p = ocb->position; ob->unk0.y = 0;` (keeps the dead y copy, exits merge again: 1138 B / 515), u3 form listing read (both exits merged into one
+// edx block; its success block also loads unk4c / unk40 in another register order than the original's eax, ecx, edx rotation).
 void AIDriver::ScanObstacles()
 {
     ScenePoint rel;

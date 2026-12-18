@@ -105,13 +105,18 @@ void SceneTransform::Mul(const SceneTransform& o)
     }
 }
 
+// 2026-12-17 (iteration 260): Mat4Local is SceneTransform (include/unk_4b9d30.h); a and b below are SceneTransform pointers. Old line:
+#if 0
+void Mat4Local::Multiply(const float* a, const Mat4Local& b)
+#endif
 // asm-kept: the original's hand-written inline assembly: asm-body frame (push ecx; push ebx; mov [ebp-4],ecx), a dec/jne
 // row loop counted in ebx and an fxch/faddp st(4) x87 schedule VC6 does not emit from C or C++.
 // FUNCTION: RALLYTROPHY 0x4b5540
 // this = a * b for affine matrices: rotation rows are the 3x3 products, translation row a[3] * R(b) + b[3].
 // Matches as the original's own __asm body; the compiler saves ebx because the block uses it.
 // History: analysis/history/unk_4b5140.md
-void Mat4Local::Multiply(const float* a, const Mat4Local& b)
+// SYMBOL: ?Multiply@SceneTransform@@QAEXPBU1@0@Z
+void SceneTransform::Multiply(const SceneTransform* a, const SceneTransform* b)
 {
     // Each row i: m row i [0..2] = a row i [0..2] * the 3x3 part of b (the fourth column is left alone);
     // then the translation row m[12..14] += b.m[12..14].
@@ -178,6 +183,7 @@ void Mat4Local::Multiply(const float* a, const Mat4Local& b)
 // this = this * other for affine matrices (see Mat4Local::Multiply), in place.
 // Matches as the original's own __asm body (same block as Mat4Local::Multiply with the output row in ecx).
 // History: analysis/history/unk_4b5140.md
+// SYMBOL: ?Multiply@SceneTransform@@QAEXPBU1@@Z
 void SceneTransform::Multiply(const SceneTransform* other)
 {
     // In place, each row i: m row i [0..2] = m row i [0..2] * the 3x3 part of other (fourth column left alone);

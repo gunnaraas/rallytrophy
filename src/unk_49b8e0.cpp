@@ -264,6 +264,14 @@ struct AiSpline : Vec3Slot {
     }
 };
 
+// v += s per component (s through a pointer register, as the original's [ebx], [ebx+4], [ebx+8]).
+static __forceinline void AddV(ScenePoint& v, const Vec3Slot& s)
+{
+    v.x += s.x;
+    v.y += s.y;
+    v.z += s.z;
+}
+
 // NONMATCHING: RALLYTROPHY 0x49c130
 // Target point and lateral offset along the AI path. Logic complete; instruction scheduling and stack slots
 // not matched.
@@ -285,6 +293,20 @@ struct AiSpline : Vec3Slot {
 // 2026-12-14 (iteration 156, rung 3b, ~34 compiles): AiSpline::SetD (t^2 held as a double across the y and z stores, as in 0x49e3d0) in the six arm sites, `double pz = P.z` for lp, `double qy, qz` for the Q norm, `double dA`, d1s/d2s summed z, y, x (n.y is 0 there, so the value is unchanged; the original loads the y term second): size 3838 -> 3872 (orig 3877), differing bytes 3151 -> 3174, insdiff --norm lines (match.py then insdiff, +/- count) 236 -> 214. No gain: NLEND unrounded divisor (268), tail Vec3Slot alias for unk140 (size 3857/3835, insdiff 212/230), Q built inside the if (330), one-expression qs (233), unrounded sqrt for iq (239), double dB (229), double t (590), unk78 operand swap (same), chained unk18 = d1 (same). Left: la/lb fxch+fdiv (needs a one-use double temp), zero held on the FPU stack from C.y, unk140 via ebx, ebp zero register, P/Q slot sharing.
 // 2026-12-14 merge review: kept SetD (t^2 used by two stores, as `double width` in 0x49e3d0), double dA (two compares) and the z,y,x d1s/d2s order (the original loads the y term second). Dropped the one-use `double pz` / `double qy, qz` widening copies (steering: 3872 bytes / 3174 / 214 lines, saved as leads/aidriver_49c130_doublecopies_3872.cpp). Kept state: 3838 -> 3850 of 3877, 3151 -> 2728 differing, insdiff 236 -> 217.
 // 2026-12-14 (iteration 159) re-review: SetD reverted. In 0x49e3d0 the original's spline stores are exactly the plain Set sequence (SetD there makes every site worse), so the original had one Set; a double twin used only here is a context steer, not the source. Without SetD: 3838 bytes, 3153 differing, insdiff 221 (double dA and the z,y,x sums kept).
+// 2026-12-17 (iteration 256, math-level sweep): sqrtf at all sites 3153 -> 3159; not kept.
+// 2026-12-17 (iteration 258, ~18 compiles): kept: d1/d2 as NLEN(n) and AddV(n, unk140). The original sums the edge distances as
+// 2026-12-17 (iteration 258 merge): the replaced lines (the d1/d2 sums and `n.x += unk140.x` ...) are in git commit 0b745fb (iteration 257).
+// (z*z + x*x) + y*y (z on the stack, x from its slot, y = n.y + unk140.y kept on the stack: `fld st(2); fmul st,st(3)` last);
+// the chained d1s/d2s gave x*x + (y*y + z*z). Same value here (n.y is 0), but NLEN is the original's tree (the 2026-12-14 line's
+// `the original loads the y term second` is not what the listing shows). AddV: the original adds unk140 through ebx
+// ([ebx], [ebx+4], [ebx+8]); ours read y/z as [edi+0x144]/[edi+0x148] (12 bytes of disp32): 3838 -> 3826 bytes (orig 3877),
+// differing 3153 -> 3167, raw insdiff 933 -> 925, --norm 221 -> 227. Tried without gain: dropping `n.y *= il1` (the original
+// has no y*il instruction, but that is VC6 folding 0 * il while keeping the y store and the later y*w read; without it 0*w
+// folds too: 3806 / 3139 / raw 722 but the y store and multiply vanish, so not kept), ScaleV(n, w) helper (by value, by
+// forceinline or inline, k*v or v*k: identical; the original's w param home [esp+0x10] does not appear), ScaleV for il too
+// (3838 / 3150 / 933), `unk20 = w = ...` (identical), unk134.x/y/z through ((AiSpline*)&unk134) in the arms (identical; the
+// original stores them through the Spline `this` in ecx). Left: w kept on the FPU across the il normalise (original
+// `fst [w]; fst unk20` then the k home), x/y spill pattern in the edge blocks, la/lb fxch+fdiv, P/Q tail.
 #define POS (&car->body->position)
 // original sums |nearest|^2 as (x*x + z*z) + y*y
 #define NLEN(v) ((float)sqrt(((v).x * (v).x + (v).z * (v).z) + (v).y * (v).y))
@@ -436,13 +458,10 @@ float AIDriver::UpdatePathTarget()
     n.x *= w;
     n.y = n.y * w; // original multiplies the stored 0
     n.z *= w;
-    n.x += unk140.x;
-    n.y += unk140.y;
-    n.z += unk140.z;
+    AddV(n, unk140);
     n.x -= flat.x;
     n.z -= flat.z;
-    float d1s = n.z * n.z; d1s = n.y * n.y + d1s; d1s = n.x * n.x + d1s;
-    float d1 = (float)sqrt(d1s);
+    float d1 = NLEN(n);
     leftEdgeDist = d1;
     n.x = unk54.z; n.y = 0; n.z = -unk54.x;
     double s2 = sqrt(n.x * n.x + n.z * n.z); float il2 = DAT_004e1348 / s2; // unrounded sqrt stays on the FPU stack
@@ -452,13 +471,10 @@ float AIDriver::UpdatePathTarget()
     n.x *= w;
     n.y = n.y * w; // original multiplies the stored 0
     n.z *= w;
-    n.x += unk140.x;
-    n.y += unk140.y;
-    n.z += unk140.z;
+    AddV(n, unk140);
     n.x -= flat.x;
     n.z -= flat.z;
-    float d2s = n.z * n.z; d2s = n.y * n.y + d2s; d2s = n.x * n.x + d2s;
-    float d2 = (float)sqrt(d2s);
+    float d2 = NLEN(n);
     rightEdgeDist = d2;
     float w2 = w + w;
     if (d2 > w2 || d1 > w2) {
@@ -792,6 +808,7 @@ extern float DAT_004e1348, DAT_004e27c0;
 // 2026-12-14 (iteration 179): the two lines above refer to the CarBody `velocity` float[3] used through casts; since the single CarBody definition (include/unk_41b9e0.h) the member is typed (`vel`), the code was edited accordingly.
 // 2026-12-14 (iteration 155, rung 3b, ~34 compiles): u2 as one expression `(u - 1.0f) * segLen * f2` (same association): 2612 -> 2616 bytes (orig 2631), insdiff --norm 94 -> 92, differing 1287 -> 1319 (the 4-byte shift moves later code; the else arm now only differs in scheduling). Tried without gain: the join fold of the y*y terms is the whole size gap (-10 bytes each in sl and len2): it only breaks when ONE path stores y as an int (`*(int*)&dir.y = 0` in the loop alone keeps both sums, insdiff 99, but VC6 shares one `xor ecx,ecx` for the two int zeros where the original has immediates; volatile float, float*, forceinline ZeroY, zeros placed after acc/ls0, no zero on either path: all fold or worse); CopyXZ for the pre-loop dir2 (identical), lateral.z via double (identical), else-arm unk48.x operand orders/`m = unk80` first/pointer read (canonicalised or 123 lines), SetV in x,z,y order for unkc8 (identical), sideways.x = unk48.x - pos.x with z copied (2604/104: z stays on the FPU via fst, original int-copies it), `double segLen` (QWORD spill, 1881), (u-1)*(segLen*f2) (2620/1292/92, re-association), 1-3 initialised unused locals (lever s: no effect). Left: y*y terms, t dups (`fld st(0); fld st(1)`, fstp+fld before the compare), lateral.z fst vs fstp+fld, sideways z int copy, unkc8 store order x,z,y.
 // 2026-12-14 merge review: kept the one-expression u2 (same association as the two statements): size 2612 -> 2616 toward 2631, insdiff 94 -> 92; differing bytes 1287 -> 1319 only from the 4-byte shift. The loop-only int pun on dir.y/dir2.y (y*y terms back) is steering and was not kept.
+// 2026-12-17 (iteration 256, math-level sweep): sqrtf at the lateral/sideways lengths (963, 982) kept (1319 -> 1318); at 880/931 neutral; in the shared AiVec3 helpers 49e3d0 gets worse (1526 -> 2332).
 float AIDriver::FUN_0049d970()
 {
     Vec3Slot sideways;
@@ -960,7 +977,10 @@ float AIDriver::FUN_0049d970()
     lateral.z = -unk60.x;
     lateral.y = 0;
     unk48.y = 0;
+#if 0 // 2026-12-17 (iteration 256, math-level sweep): sqrtf at the two lateral/sideways lengths 1319 -> 1318 differing. Old line:
     float len1 = (float)sqrt(lateral.z * lateral.z + lateral.x * lateral.x);
+#endif
+    float len1 = sqrtf(lateral.z * lateral.z + lateral.x * lateral.x);
     float inv = 1.0f / len1;
     lateral.x = inv * lateral.x;
     lateral.z = inv * lateral.z;
@@ -979,7 +999,10 @@ float AIDriver::FUN_0049d970()
     sideways.x -= car->body->position.x;
     sideways.z -= car->body->position.z;
     float sx = sideways.x; sideways.x = sideways.z; sideways.z = -sx;
+#if 0 // 2026-12-17 (iteration 256, math-level sweep): sqrtf at the two lateral/sideways lengths 1319 -> 1318 differing. Old line:
     float inv2 = 1.0f / (float)sqrt(sideways.z * sideways.z + sideways.x * sideways.x);
+#endif
+    float inv2 = 1.0f / sqrtf(sideways.z * sideways.z + sideways.x * sideways.x);
     sideways.x = inv2 * sideways.x;
     sideways.y = inv2 * sideways.y;
     sideways.z = inv2 * sideways.z;
@@ -1271,14 +1294,15 @@ static __forceinline float Len(AiVelocity v) { return (float)sqrt(v.z * v.z + v.
 // 2026-12-13 (iteration 139, rung 3b, ~45 compiles): lever (s) sweep, N = 1..12 initialised unused int locals at the top: 522 bytes / 163 differing / insdiff --norm 36 for every N (no reaction at all; also 9 more variants: before result, after me, float/int after ratio, N=3/8); same on the ctor variant Len(AiVelocity(ax, a.y = ay, a.z)) for N = 0..8 (519 bytes / 334 differing / 24 lines, constant). This function has no count-sensitive operand order; the gap is the y/z home and param slots, not an x87 order flip.
 // 2026-12-13 (iteration 142, rung 3b, ~85 compiles): 522 bytes / 163 differing / insdiff --norm 36 unchanged (nothing kept). Original frame read: a = [30..38] in memory with a.x never written, speed1's y/z operands are separate scalar temps [14]/[10] (not a struct: z sits below y; they share slots with q2/bxx and speed1), x stays on the FPU. Tried: scalar Len3(x,y,z) with a.y/a.z, `a.y = ay` chains or ay/az locals (a fully scalarised, y*y/z*z CSE'd with q1: 471 bytes); a 2x2x2x2x2 grid of ay/az local defs x order x Len3 vs memberwise t (471-520 bytes, 314-336 differing); a with a user ctor (non-POD) + ctor-built or memberwise temp, Len by value/const ref/member Length (499-522, 159-334; the temp keeps the y fst/fstp and no CSE but lands in offset's slot [40]/[44] as a struct); t = a; t.y = a.y = va[1] / = ay (522-528). Finding: a stays in memory only when a second struct temp exists (c1/k2 shapes); the missing piece is a temp that is scalarised (fields in [10]/[14]) yet not copy-propagated into a's homes.
 // 2026-12-14 (iteration 181, 2 compiles): 522 bytes / 163 differing / 36 unchanged baseline. q1 from va[1]/va[2] directly: 533 bytes / 324 differing; q1 from t.y/t.z/t.x: 521 bytes / 342 differing. Both worse, reverted; remaining levers are the ones listed above (y/z param slots).
+// 2026-12-17 (iteration 252, ~85 compiles): kept (typing only, bytes unchanged 522 / 163): `Vec3 offset = theirs->body->position - mine->body->position;` (the real Vec3::operator- 0x414330; no EH state: no call while it is alive) replaces the S414Vec3::Sub cast, and `const Vec3& va = me->car->body->vel` replaces the float* view. Tried without gain: real `Vec3 a(vel)` / `Vec3 b(vel)` copies with a.Length() / b.Length() / SquaredLength (477-499 bytes: a fully scalarised on the FPU, no a homes), Vec3 a with LenVec(Vec3 v) by value (570), Vec3(a).Length() (499), Vec3(ax, ay, az).Length() temporaries from float locals or POD members (471-497, y*y / z*z CSE'd with q1), accessor reads va.X()/Y()/Z() (no effect, 163 / 496), POD a + Len(a) by value in five body spellings (member Length, sqrt, local copy, `float r`, const param, plain inline: all 471, the param copy is propagated), AiVel with a component-wise copy ctor (LenV is then called out of line, 516-519), Len3(va.x, va.y, va.z) or va.Length() before / after the a copy (498), Sq(const AiVelocity&) for q1 (496), `t.y = va.y` instead of a.y (538: the aggregate t copy kills the vel.y load CSE), b as Vec3 or member-wise copy with the t hack (525).
+// Finding (iteration 252): the original's a is a memory struct (a.x slot 0x30 never written, as POD a + Len(a) by value gives: c01 shape, 496 bytes), but its speed1 operands y / z are scalar temps at [0x10] / [0x14] (z below y: not a struct), y forwarded from the vel.y fld and z reloaded from a.z, so the param copy is materialised and not copy-propagated; no source form found that keeps the by-value copy from being propagated.
 int AIDriver::FUN_0049f1f0(Player* other)
 {
     int result = 0;
-    AiVelocity offset;
     Player* me = player;
     Car* theirs = other->car;
     Car* mine = me->car;
-    ((S414Vec3*)&theirs->body->position)->Sub(&offset.x, (float*)&mine->body->position);
+    Vec3 offset = theirs->body->position - mine->body->position;
     offset.y = 0;
     double dz2 = (double)offset.z * offset.z;
     float distance = (float)sqrt(dz2 + offset.x * offset.x);
@@ -1286,8 +1310,8 @@ int AIDriver::FUN_0049f1f0(Player* other)
     if (closeness < DAT_004e1348) {
         closeness = 1.0f;
     }
-    float* va = &me->car->body->vel.x;
-    float ax = va[0]; AiVelocity a; a.y = va[1]; a.z = va[2];
+    const Vec3& va = me->car->body->vel;
+    float ax = va.x; AiVelocity a; a.y = va.y; a.z = va.z;
     AiVelocity b = *(AiVelocity*)&theirs->body->vel;
     AiVelocity t = a; t.x = ax; t.y = a.y; float speed1 = Len(t);
     float speed2 = b.Length();

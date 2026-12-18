@@ -253,6 +253,29 @@ struct RainMatrix {
     float m[16];
 };
 
+// Scales v to unit length.
+// 2026-12-17 (iteration 258): RainEffect::Update's tangent; through the reference the y and z products are the
+// original's `fld e.y; fmul st,st(1)` / `fxch st(1); fmul st,st(1)` (inline: `fld st(0); fmul e.y`).
+static __forceinline void Normalize(Vec3& v)
+{
+    float el; el = v.z * v.z; el = v.y * v.y + el; el = v.x * v.x + el;
+    float inv = 1.0f / (float)sqrt(el);
+    v.x *= inv;
+    v.y *= inv;
+    v.z *= inv;
+}
+
+// Programs the projection (field of view, aspect 1, near, far). The same inline as unk_464ab0.cpp's SetProjection: the
+// original stores the three float parameters to homes ([ebp-0x28], dead dt and camera parameter slots) and pushes them
+// from registers, which a direct vf51 call does not do (2026-12-17, iteration 258).
+// 2026-12-17 (iteration 259): now the shared inline of include/rallytrophy.h. Old text:
+#if 0
+static inline void SetProjection(RenderDevice* device, float fov, float nearPlane, float farPlane)
+{
+    device->vf51(fov, 1.0f, nearPlane, farPlane, 1);
+}
+#endif
+
 // original: FUN_00473470
 // NONMATCHING: RALLYTROPHY 0x473470
 // 3318 vs 3324 bytes; same calls, EH states and FPU code. Open: register assignment (original this=ebx saved to
@@ -274,6 +297,10 @@ struct RainMatrix {
 // Merge review 2026-12-14 (iteration 148): kept only the camera->forward reads in eyeDot (3268 -> 3274 bytes, 263 -> 259 insdiff --norm lines, 2820 -> 2835 differing). The cross straight into s->axisA was NOT kept: dropping the axis temp and its Set copy shrinks the function by 24 bytes away from the original's 3324, so the original most likely has the temp and the copy.
 // 2026-12-14 (iteration 162, rung 3b, ~8 compiles): no gain (3274 vs 3324, 2835 differing, insdiff --norm 431 unchanged). Lens scale: original is dx held in st (double), wind.y/z stored, `fld scale; fld 0.05; fdiv st,st(1); fstp k(dead param slot)`, then x = dx*k, y/z `fld y; fmul k`: `double dx; float k = 0.05f/camera->lensScale; x = dx*k; y *= k; z *= k` 463 lines, with `double scale` 438 (const becomes QWORD, fdiv st,st(1) matches), `(float)scale` 441, k-first single expressions 467 (3286 bytes). Not kept (more lines). Also worse: counted splash loop 492, guarded do/while 850, eyeDot before the query stores 440.
 // 2026-12-15 (iteration 216, position-read lever, 1 compile): `RainMatrix world` as the real SceneTransform and its 12 reads of m[12..14] as world.translation().x/.y/.z: 3274 bytes / 2835 differing unchanged, insdiff --norm 431 -> 436 lines; not kept.
+// 2026-12-17 (iteration 256, math-level sweep): sqrtf: no change.
+// 2026-12-17 (iteration 258, ~60 compiles): 3274 -> 3304 vs 3324 bytes, 2835 -> 2747 differing, raw insdiff 763 -> 726 lines, --norm 259 -> 256. The EH tables already match (maxState 28, same parents); the triage "0,0" EH difference is the two bool stores (`mov [ebp+0x1b],cl` in the original, immediates here). BEHAVIOUR FIX: the original's splash loop is `for (j = 0; j < splashDrawCount; j++)` with `s++` at the end of the body, so `continue` (no triangle found) does NOT advance s (its `je` goes to the j++ at 0x474115, past the s++ at 0x47410c); ours advanced s on every pass (old: `for (RainSplash* e = s + splashDrawCount; s < e; s++)`). Kept (each from the original's code): r starts at 0 and is set to &query.tris after CollectNear ([ebp-0x80] zeroed before the loop); the SetProjection inline (vf51's three float parameter homes, exactly the original's 9 instructions); eyeDot through fwd (`mov eax,[ebp-0xdc]`); rel computed and adjusted x, y, z (iteration 124's z-before-y is not the original's order); `const ScenePoint& n = tri->normal` (the [ebp-0x128] home, raw 812 -> 739); Normalize(Vec3&) (the original's normalise schedule exactly).
+// 2026-12-17 (iteration 258) evidence, not kept: lo/hi as `ScenePoint lo = camera->position; ... lo.x -= 20.0f` reproduce the original's 45-instruction setup block exactly (fld [cam+0x14]; int copies; adjust in memory) and size 3338, but flip camera/vertex registers in the drop part (camera=edi, 2774 differing, raw 840); every other spelling with camera reads (operator=, component copies, 3-float ctor) flips too, while lo/hi from world.m[12..14] keep camera=esi. No tie lever found: renames (camera, device, w, v), v/p and w/X87Cross order, fwd as the cross argument or in the drop test, qa/qb whole-Vec3 copies, Dot helper for eyeDot, sphere from world. The CROSS-macro form with ca/cb/cresult pointers set before the subtraction (as SnowFall's CROSS) moves the pointer stores before the normalise like the original (raw +20, not kept; it needs the asm duplicated). Tri pick forms (r->begin()[..], *(begin + ..), begin/count locals: identical or worse), a scope block around the pick, tri at function scope: identical. Scale(Vec3&, k) / spelled `size * A.y` for A, B: canonicalised (identical). Left: `this` spilled at entry ([ebp-0x124]) with tri/size in ebx in the pick block (ours: this stays in ebx, tri spilled at [ebp-0x14], 3 extra reloads), the A/B scale operand order, slot layout.
+// 2026-12-17 (iteration 258 merge): the replaced body lines (vf51 call, eyeDot, `r = &query.tris`, the splash for-loop header that advanced s on every pass, the el sums, X87Cross / normal adds) are in git commit 0b745fb (iteration 257).
 void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, float dt)
 {
     if (DAT_00501428 == 0) {
@@ -338,11 +365,11 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
         }
         ScenePoint rel;
         rel.x = (float)((p[0] - offX) & 0xffff) * unit;
-        rel.z = (float)((p[2] - offZ) & 0xffff) * unit;
         rel.y = (float)((p[1] - offY) & 0xffff) * unit;
+        rel.z = (float)((p[2] - offZ) & 0xffff) * unit;
         rel.x -= half;
-        rel.z -= half;
         rel.y -= half;
+        rel.z -= half;
         if (rel.z * fwd->z + rel.y * fwd->y + rel.x * fwd->x > threshold) {
             Set(v->position, rel + qa);
             v++;
@@ -359,7 +386,7 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
     dropMesh->vertexCount = drawn * 4;
     device->vf46(world.m, 1);
     device->vf48((const float*)&camera->Right(), 1);
-    device->vf51(camera->fov, 1.0f, camera->nearPlane, camera->farPlane, 1);
+    SetProjection(device, camera->fov, camera->nearPlane, camera->farPlane);
     device->SetRenderState(5, 0);
     device->vf42(4);
     device->vf35(material);
@@ -389,17 +416,18 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
     query.querySphere = &sphere;
     query.queryMax.z = hi.z;
     query.queryMin.y = lo.y;
-    float eyeDot = camera->world.translation().z * camera->Forward().z + camera->world.translation().y * camera->Forward().y + camera->world.translation().x * camera->Forward().x;
-    std::vector<CollTri*>* r = &query.tris;
+    float eyeDot = camera->world.translation().z * fwd->z + camera->world.translation().y * fwd->y + camera->world.translation().x * fwd->x;
+    std::vector<CollTri*>* r = 0;
     bool searched = false;
     bool found = false;
     int shown = 0;
-    for (RainSplash* e = s + splashDrawCount; s < e; s++) {
+    for (int j = 0; j < splashDrawCount; j++) {
         s->delay -= step;
         if (s->delay < 0) {
             if (!searched) {
                 searched = true;
                 ((TrackGrid*)b)->CollectNear(Tris(), &sphere);
+                r = &query.tris;
                 if (r->size() > 0) {
                     found = true;
                 }
@@ -409,26 +437,23 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
             }
             s->delay &= 0xff;
             CollTri* tri = (*r)[rand() % r->size()];
+            const ScenePoint& n = tri->normal;
             ScenePoint e = (const ScenePoint&)tri->v1->pos;
             e -= (const ScenePoint&)tri->v0->pos;
-            float el; el = e.z * e.z; el = e.y * e.y + el; el = e.x * e.x + el;
-            float inv = 1.0f / (float)sqrt(el);
-            e.x *= inv;
-            e.y *= inv;
-            e.z *= inv;
+            Normalize(e);
             ScenePoint axis;
-            X87Cross(&axis.x, &tri->normal.x, &e.x);
+            X87Cross(&axis.x, &n.x, &e.x);
             float u = (float)(rand() & 0x3ff) * (1.0f / 1024.0f);
             float f1 = 1.0f - u;
             float f2 = (float)(rand() & 0x3ff) * f1 * (1.0f / 1024.0f);
             float f3 = f1 - f2;
             ScenePoint pos;
             Set(pos, tri->v0->pos * u + tri->v1->pos * f2 + tri->v2->pos * f3);
-            pos += tri->normal * 0.02f;
+            pos += n * 0.02f;
             Set(s->pos, pos);
             Set(s->axisA, axis);
             Set(s->axisB, e);
-            Set(s->normal, tri->normal);
+            Set(s->normal, n);
         }
         if (s->pos.z * fwd->z + s->pos.y * fwd->y + s->pos.x * fwd->x >= eyeDot) {
             ScenePoint A = (const ScenePoint&)s->axisA;
@@ -457,6 +482,8 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
             sv += 4;
             shown++;
         }
+        // The original advances s here, so `continue` (no triangle found) keeps the same splash for the next count.
+        s++;
     }
     splashMesh->primitiveCount = shown * 2;
     splashMesh->vertexCount = shown * 4;

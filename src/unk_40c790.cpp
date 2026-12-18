@@ -446,7 +446,11 @@ struct StSceneState {
     FlareRect flareRect;               // 0x1f8
     BYTE pad68[0x78 - 0x68];
     int hasFlares;                     // 0x218
+    // 2026-12-18 (iteration 264): the flare-set name is a real std::string (Stage::InitEnvironment builds the path with operator+). Old line:
+#if 0
     FlareString flarePath;             // 0x21c
+#endif
+    std::string flarePath;             // 0x21c
     int weather;                       // 0x22c: 1 = rain, 2 = snow
 };
 static __forceinline StSceneState& Live(StageScene& scene) { return *(StSceneState*)&scene; }
@@ -455,9 +459,18 @@ static __forceinline StSceneState& Live(StageScene& scene) { return *(StSceneSta
 // The skid sprite's vector is read straight from this+offset: any struct view of it makes VC6 share this+0x1a0 across the function (213 -> 982 differing).
 #define SceneVec3(self, off) (*(float*)((char*)(self) + (off)))
 static __forceinline int& Bits(float& f) { return *(int*)&f; }   // the int bit pattern of a float member (the original copies them with integer moves)
+#if 0 // 2026-12-18 (iteration 263): Stage::InitEnvironment sets each sprite colour through SetColor4 and writes the int fields plainly
 static __forceinline void SetV3(float& x, float& y, float& z, float a, float b, float c) { x = a; y = b; z = c; }
 static __forceinline void SetI(int& d, int v) { d = v; }
 static __forceinline void SetF(float& d, float v) { d = v; }
+#endif
+// 2026-12-18 (iteration 263): a Sprite colour (r, g, b, a) through the engine's inline four-float setter, as Sprite::InitDefaults
+// (src/unk_4a8560.cpp SetColor) and ParallelShadow::Create (src/unk_46fdf0.cpp SetColour) write them; by-value floats, so the
+// arguments are loaded right to left (the original's fld 0x1c0 / 0x1bc / 0x1b8 order for the skid colour).
+// 2026-12-18 (iteration 264): SetColor4 is the shared Sprite::SetColor (include/sprite.h). Old text:
+#if 0
+static inline void SetColor4(float* c, float r, float g, float b, float a) { c[0] = r; c[1] = g; c[2] = b; c[3] = a; }
+#endif
 
 // FUNCTION: RALLYTROPHY 0x40c790
 // SYMBOL: _$E18
@@ -560,6 +573,7 @@ void Anchor40c990();
 // 2026-12-14 (iteration 153, rung 3b, ~85 compiles): insdiff --norm 617 -> 374 lines, 5131 -> 4901 differing, 8650 -> 8633 bytes (orig 8656; the gap grew because wrong extra reloads/temp stores were removed, see below). Kept (natural): `char num[6]` (an 8-byte array is 8-aligned and left a hole: frame layout now identical to the original, -245 bytes); objects and parts loops read the element as `SceneNode* node` with `void* p = node` as the pushed handle (the original keeps the node in edi across new/ctor/Show and reloads the address-taken p only after stores/calls; an address-taken p is always reloaded after a call, probe-checked), light ctor/Show take node, so light loses edi as in the original (objects-loop head, `mov eax,edx` copy and light code now identical); `float* f = (float*)p` taken right after the id store and used for the colour stores (one reload instead of three, as original); parts loop with one trailing i++, the == 1 push written first and the light branch ending in `i++; continue;` (no call sinking into the light push: the == 1 push is now cross-jumped into the plain-object push, the whole parts loop is identical); collision-object model as `void* m` like the collision-block loop (pushed from its own slot, no conversion temps: loop identical but the throw sites); StPathLate _Tidy stores back to ptr/len/res (bytes now match with the original frame). Not kept: signed sky counter in any form (for/while/header increment + continue/function i/int Count helper: never carries the counter in ecx, and the extra diamond temp shifts the scratch rotation of everything after: +63..+94 lines), StNodeVec view for the p pushes (+19 bytes, no cross-jump), node for the else-branch type test too (it follows a store, the original reloads p: +23), hoisted `int st` before the caption branch (+334), _itoa(net->stage - ...) without st (+338), real std::string::append / xstring-shaped append(s, length(s)) + _Eos for colModel (identical code), templated StPathLate, num[5] (same as 6), num[7..16]. Steered lead (not kept, one-use temp): `int st = net->stage; _itoa(st, num, 10);` in the first caption branch too: 374 -> 359 lines, 4896. Open (size -23): sky loop -15 (original: signed counter, `xor ecx,ecx` init and `mov ecx,eax` after both increments, i.e. the head's counter load hoisted into the predecessors; ours unsigned, `inc [mem]`), throw sites -12 (the original reloads [p+0x118] after StageLog; VC6 /Oa CSEs it across the call in ours and in probes), start-store scheduling, colModel ctor/first append and track-block loop scratch registers one step off (rotation), ai-path/colModel append lea operand order.
 // Merge review 2026-12-14 (iteration 153): merged without the collision-object `void* m` (a void* with a cast at every use is a pun; StColModel* m gives 8647 bytes / 4909 differing, closer in size than the agent's 8633 / 4901), and the parts-loop 0x124 tests read through node like the rest of the typed reads (byte-identical). Kept `float* f = (float*)p` (the raw view taken from the untyped handle; from node it is 51 insdiff lines worse).
 // 2026-12-14 (iteration 187, Stage TU, ~4 compiles, still 8647 bytes / 4909 differing, insdiff --norm 420 lines): no change from: StPathLate `len + m` and StPathFull `m + len` in the append Grow argument (the colModel/ai-path `lea [edi+ecx]` and `mov byte [eax+ecx],0` operand order is register-driven, not source order: identical code); NameOf reading a `const char*` field instead of IV (throw sites still CSE [p+0x118] across StageLog); StQuery `: mode(0x11)` initialiser (the 0x13e8 store still lands after the state-44 store). This function's TU context is unchanged by the 175/183 merges (it was always in this file).
+// 2026-12-17 (iteration 256, math-level sweep): sqrtf at both sites: no change.
 Stage::Stage(int a, int b, int c, int d)
 {
     char num[6];
@@ -1058,6 +1072,7 @@ Stage::~Stage()
 // Merge review 2026-12-14 (iteration 147): merged as reported. CellLists is a second view of the StageLoader cell layout (pad[0x60] + StageIntVec list[5]); it replaces ten raw IV(cell, 0x64..0xa8) offsets. The clean fix (StageLoader::w0..w4 as StageIntVec) breaks a matched ctor/dtor in unk_40c280.cpp.
 // 2026-12-14 (iteration 156, rung 3b, ~16 compiles): loop-2 arms written `if (obj->type == 2) { all-cells arm } else { transform arm }` (arm order swapped, same behaviour): size 2349 -> 2342 (gap +9 -> +2), differing 1694 -> 1682, insdiff --norm 644 -> 661 (arm layout now differs from the original, which has the != 2 arm first). Kept (natural). No gain: for-header i++ with no per-arm i++ (+20..+30 bytes), else loop as if(n>0)+do/while (+21), else loop with c in the for header (identical), named dist temp before InsertA (+12), `int ent = list[1].first[i]` local (626 lines but 2128 differing, not kept), cols*rows operand order. Left: i/cell/n register assignment in the list-2 loop (orig i edi, cell ebx, n spilled), InsertA arg evaluation order (orig loads obj then entry before the fsub).
 // 2026-12-14 merge review: NOT kept: the swapped arms invert the original's block layout (the original lays out the != 2 arm first) and insdiff rose 644 -> 661; size alone does not justify it.
+// 2026-12-17 (iteration 256, math-level sweep): sqrtf at all three sites: no change.
 void StageGrid::FillCells()
 {
     StageGrid* g = this;
@@ -1811,34 +1826,86 @@ void Stage::CellCoords(float* pos, int* x, int* z)
 // 2026-12-14 (iteration 187, Stage TU, ~2 compiles): re-measured in the merged TU (here since iteration 175): 213 differing, insdiff --norm 86 lines, same as before the merge. Plain skid stores instead of SetV3: 224 (worse, as pre-merge). Left (unchanged by the merge): frame slots (rings [esp+0x38] in the original vs ours 0x48; new-temp/glowSize/size copy 0x3c vs 0x38; num 0x5c vs 0x4c; the original packs rings below the shared temps), skid/sprite fstp/int interleave, tail -1/0xb scheduling.
 // 2026-12-15 (iteration 234): Stage member (was SceneSetup::FUN_004137c0 with `Stage& st = *(Stage*)this`; Stage::Stage calls it after its
 // "init environment" log line, the StStageRaw::SetTextures view is retired): flares / sky, weather, skid sprite, car environment map.
+// 2026-12-17 (iteration 252, ~55 compiles): frame layout now equal to the original: `char num[4]` at function scope (was `char num[20]`
+// in its own block) and `FlareString layer(path)` through a FlareString copy constructor (copies path's allocator byte, as the original
+// does at [esp+0x28]; include/unk_4137c0.h): 213 -> 183 differing, raw insdiff 94 -> 34 lines (--norm 86 -> 32), every [esp+N] operand and EH frame
+// offset equal (ehcheck --nonmatching: same structure, no frame hints). Probes: num[4] in its own block joins the rings slot group
+// (2896 B), num[8] joins it too (227), num[8]/[20] at function scope 2905 B; renaming rings/glowSize/size changes nothing (no name tie).
+// Tried, no gain (scheduling only): skid colour through a 4-float SetV4 helper with the w = 0 store, typed scene.skidMarkColor
+// (955: shares this+0x1a0 with the Live(scene) view), sprite9dc unk60[3]/unk70 as plain stores (183 / 199), b->texture through a
+// reference helper (no change), tail stores in the original's emitted order (220) and chained `= -1` / `= 0xb` stores (220-232).
+// Open (4 hunks, all scheduling): skid fstp 968/96c/970 placed right after the flds (original interleaves them with the 974/978/984/97c
+// int stores; `mov esi,2` and env's `push ebx; lea ecx` come later there), sprite9dc `push 0xd4` before the unk70 stores, b->texture
+// store before the first fstp, tail -1 stores 76c/840 and the env.ptr test after the 714..720 stores.
+// 2026-12-17 (iteration 254, 4 compiles): NullStr fallbacks (lead from MeshSet::Load): the ring layer name as `layer.c_str()` (the ternary;
+// was a one-use lp with an if-form fallback): identical bytes, kept. The error-path pp as a ternary 183 -> 186, as `path.c_str()` in the
+// MissingText2 call 1939 (2902 B): the original stores _Nullstr first and overwrites it (the kept default-first form). Still 183.
+// 2026-12-17 (iteration 262, ~12 compiles): the throw's message as a real std::string (`std::string msg(...); throw std::logic_error(msg + pp)`,
+// no `*(std::string*)&MissingText2(...)` cast): 2867 B / 1971 differing; the real constructor calls assign(s, n) where the original
+// expands it (around _Grow / _Eos calls) and the logic_error copy is called out of line. Inline budget: with the function cut after
+// the throw the assign expands (and _Eos too), so the code after the throw spends more expansions in ours. Whole function on real
+// std::string (dir / path / layer / skid / env, flarePath typed std::string, `"..." + flarePath`, `dir + "SkidMark1.tga"`, `+=`,
+// `throw std::logic_error(std::string("Invalid storage file: ") + path.c_str())`, the right-to-left argument order gives the
+// original's c_str-before-msg order): 2489 B / 2068, the original's call list except where ours calls and the original expands
+// (the throw's assign and logic_error string copy, the `path = "..."` assign, the late `env += ...` appends);
+// the same with the SetI / SetF / Bits sprite helpers as plain stores: 3361 B / 2388 (now everything expands, appends included);
+// with Sprite's SpriteColor members (SPRITE_EH_LAYOUT, inline operator float*) 2581 B / 2063. Ballast probe (Bal(1) x K at the
+// end, not kept): K = 20 gives the original's calls through the throw and the loop (2910 B / 802), the late appends then call
+// _Eos where the original expands it. So the original spends about 20 inline expansions after the throw that our sprite / scene
+// helpers do not reproduce; the lead is the original's real per-field accessors (Sprite colour members, scene fields), after
+// which the real strings can replace the FlareString stand-ins here. Stand-ins kept (183).
+// 2026-12-18 (iteration 263, ~95 compiles): 183 -> 63 differing (2914 B), raw insdiff 88 -> 72 lines, call list unchanged. Every
+// sprite colour goes through one inline four-float setter (SetColor4, the Sprite::InitDefaults / ParallelShadow::Create shape) and
+// the int fields are plain stores, per sprite texture -> ints (0x98, 0x9c, 0x18, 0x1c) -> colours; the two glow sprites (0x6b4 /
+// 0x788) get the same sequence (colour 0x60, 0xb8 = -1, 0x18, 0x1c, 0x98, colour 0x70, 0x9c, 0x3c). That fixes the env `push ebx;
+// lea ecx` placement, particles a's whole block and the tail store order. Inline budget: these are real expansions too; the 26
+// SetI / SetF sites and SetV3 cost more than the 12 setters (the setter with the old SetI sites kept: 2875 B, the logic_error
+// string copy becomes an out-of-line copy-ctor call). Not kept: skid colour from a typed scene member (scene.skidMarkColor.x 947,
+// an StSceneState float[3] view 1013: VC6 copies x as an int, mov edx), unk60[3] = 0 + SetV3 (70-107), other skid / particles-b
+// / glow orders (63-174), the glow sequence through an inline InitGlow(Sprite&) (2920 B / 275), sky->direction through
+// Vec3::operator= (only measured with the budget broken). Left (63): skid fstp 968/96c/970 one int store apart (original: two,
+// 974 first), particles b's 0x6c (w) store hoisted above 0x98 / 0x9c, the glow constants 0xb / 1 in ecx / edx (original edx / ecx,
+// 0xb loaded before the 0x724 stores).
+// 2026-12-18 (iteration 264, ~25 compiles): the colour setter is the shared Sprite::SetColor (include/sprite.h; same bytes). With the
+// budget spent by the 12 setters, the iteration-262 real-string retry now holds: the throw's message is a real std::string
+// (`std::string msg("Invalid storage file: "); throw std::logic_error(msg + pp);`, the MissingText2 cast gone), and the flare block is
+// real std::string (flarePath typed std::string in the StSceneState view, `path = "data/global/flares/" + flarePath`, `path = "..."`,
+// `std::string layer(path)`, `layer += glow / map`, `layer = path`, pp = path.c_str(); FlarePath and FlareString's Assign / Eos /
+// Append / const char* and copy ctors retired): identical bytes, 63, the original's call list (previous lines: commit 26f2d14). Not
+// kept: skid / env on std::string too (dir `const std::string&` in stage.h, `skid = dir + "SkidMark1.tga"`, `env += num`): 2911 B /
+// 799; with env.append(...) 2913 / 763: the first env append calls _Eos where the original expands it, and every lever that frees
+// budget (one setter fewer, Live() as casts, Sprite::SetColor __forceinline) expands the CarBodyEnv temporary's _Tidy (0x742) first
+// (2912 / 888, 2936 / 900, 2939 / 916); `=` vs `assign`, `+=` vs `append` at any of the sites: no change. So skid / env stay
+// FlareStringInl + MissingText2 for now. Scheduling: particles b colour before the ints, or 0x1c after it: no change (63).
 void Stage::InitEnvironment(const FlareString& dir)
 {
 #if 0 // 2026-12-15 (iteration 234): `this` is the Stage
     Stage& st = *(Stage*)this;                         // SceneSetup is Stage's own setup step (raw-offset view per iteration 175)
 #endif
+    // 2026-12-18 (iteration 264): path, layer and the throw message are real std::string (were FlareString stand-ins; commit 26f2d14).
     if (Live(scene).hasFlares != 0) {
         char mapKey[10] = "Ring00Map";
         char sizeKey[20] = "Ring00SizeSharpness";
         char locKey[18] = "Ring00ScaleLocRot";
-        FlareString path;
-        path.AssignTmp(FlarePath("data/global/flares/", Live(scene).flarePath), 0, std::string::npos);
+        std::string path;
+        path = "data/global/flares/" + Live(scene).flarePath;
         Config config;
         config.Define(FlareKeys, 0x33);
         if (!config.Load(path.c_str(), true, false, 0)) {
-            const char* pp = NullStr::Get(); if (path.ptr) pp = path.ptr;
-            FlareString msg("Invalid storage file: ");
-            throw std::logic_error(*(std::string*)&MissingText2(msg, pp));
+            const char* pp = path.c_str();
+            std::string msg("Invalid storage file: ");
+            throw std::logic_error(msg + pp);
         }
         Sky* sky = new Sky;
         this->sky = sky;   // the member (the local `sky` is the new Sky)
-        Bits(sky->direction.x) = Bits(vec1c.x);
-        Bits(sky->direction.y) = Bits(vec1c.y);
-        Bits(sky->direction.z) = Bits(vec1c.z);
+        sky->direction = *(Vec3*)&vec1c;
         int rings = config.GetInt("NumberOfRings");
-        path.Assign("data/global/flares/");
-        FlareString layer(*(TmpString*)&path);
+        path = "data/global/flares/";
+        // 2026-12-17 (iteration 252): was `FlareString layer(*(TmpString*)&path);` (default allocator temp at [esp+0x13]); the original
+        // copies path's allocator byte ([esp+0x28] = path) before Tidy(false) + assign: std::string's copy constructor.
+        std::string layer(path);
         const char* glow = config.GetString("GlowMap");
-        layer.Append(glow, strlen(glow));
+        layer += glow;
         float glowSize = config.GetFloat("GlowSize");
         sky->SetBase(layer.c_str(), (TextureLoader*)&texCache, glowSize);
         for (int i = 0; i < rings; i++) {
@@ -1846,15 +1913,16 @@ void Stage::InitEnvironment(const FlareString& dir)
             char o = "0123456789"[i % 10];
             mapKey[4] = t; sizeKey[4] = t; locKey[4] = t;
             mapKey[5] = o; sizeKey[5] = o; locKey[5] = o;
-            layer.AssignTmp(*(TmpString*)&path, 0, std::string::npos);
+            layer = path;
             const char* map = config.GetString(mapKey);
-            layer.Append(map, strlen(map));
+            layer += map;
             const ConfigVector2& s2 = config.GetVector2(sizeKey);
             ConfigVector2 size = { s2.values[0], s2.values[1] };
             const ConfigVector3& l3 = config.GetVector3(locKey);
             ConfigVector3 loc = { l3.values[0], l3.values[1], l3.values[2] };
-            const char* lp = layer.ptr; if (lp == 0) lp = NullStr::Get();
-            this->sky->AddLayer(lp, (TextureLoader*)&texCache, size.values[0], size.values[1], loc.values[0], loc.values[1], loc.values[2]);
+            // 2026-12-17 (iteration 254): was `const char* lp = layer.ptr; if (lp == 0) lp = NullStr::Get();` passed as lp; layer.c_str() (the
+            // ternary) gives identical bytes. The pp fallback above stays in its default-first form (ternary 186, path.c_str() 1939 differing).
+            this->sky->AddLayer(layer.c_str(), (TextureLoader*)&texCache, size.values[0], size.values[1], loc.values[0], loc.values[1], loc.values[2]);
         }
     }
     if (Live(scene).weather != 0) switch (Live(scene).weather) {
@@ -1869,35 +1937,36 @@ void Stage::InitEnvironment(const FlareString& dir)
     FlareStringInl skid;
     skid.AssignTmp(MissingText2(dir, "SkidMark1.tga"), 0, std::string::npos);
     Texture* sk = loader->Load(skid.c_str(), 0x40);
-    sprites908[0].unk60[3] = 0;
-    SetV3(sprites908[0].unk60[0], sprites908[0].unk60[1], sprites908[0].unk60[2], SceneVec3(this, 0x1b8), SceneVec3(this, 0x1bc), SceneVec3(this, 0x1c0));
-    sprites908[0].unk70[0] = 0;
-    sprites908[0].unk70[3] = 0;
-    sprites908[0].unk70[1] = 0;
-    sprites908[0].unk70[2] = 0;
-    sprites908[0].unk50[0] = 0;
-    sprites908[0].unk50[1] = 0;
-    sprites908[0].unk50[2] = 0;
-    sprites908[0].unk50[3] = 0;
+    // 2026-12-18 (iteration 263): the sprite blocks below (skid, particles a / b, the two glow sprites) are written per sprite as
+    // texture, int fields, then each colour through SetColor4; they were per-field SetI / SetF / SetV3 / Bits stores in a
+    // search-derived order (see src/unk_40c790.cpp at commit 0795377, lines 1905-2005 of that version): 183 -> 63 differing.
     sprites908[0].texture = sk;
     sprites908[0].unk24 = 4;
     sprites908[0].unk98 = 0xd;
     sprites908[0].unk9c = 2;
     sprites908[0].unk18 = 5;
     sprites908[0].unk1c = 6;
-    sprites908[0].unk40[0] = 0;
-    sprites908[0].unk40[1] = 0;
-    sprites908[0].unk40[2] = 0;
-    sprites908[0].unk40[3] = 1.0f;
+    Sprite::SetColor(sprites908[0].unk60, SceneVec3(this, 0x1b8), SceneVec3(this, 0x1bc), SceneVec3(this, 0x1c0), 0);
+    Sprite::SetColor(sprites908[0].unk70, 0, 0, 0, 0);
+    Sprite::SetColor(sprites908[0].unk50, 0, 0, 0, 0);
+    Sprite::SetColor(sprites908[0].unk40, 0, 0, 0, 1.0f);
     sprites908[0].unka0 = 0xf;
 
     FlareStringInl env;
     env.AssignTmp(MissingText2(dir, "CarBodyEnv"), 0, std::string::npos);
+#if 0 // 2026-12-17 (iteration 252): num in its own block, 20 bytes (shared the msg/loc slot group, so the CarBodyEnv temporary
+      // went to the layer slot and the rings / statement-temporary slot groups swapped)
     {
         char num[20];
         FUN_004c1902(stageCount, num, 10);
         env.Add(num);
     }
+#endif
+    // 2026-12-17 (iteration 252): the original's frame has a 4-byte slot of its own for num ([esp+0x5c], between the msg/loc
+    // group and layer): a 4-byte buffer at function scope (a block-local one joins another slot group).
+    char num[4];
+    FUN_004c1902(stageCount, num, 10);
+    env.Add(num);
     env.Add(".tga");
     carEnvTex = loader->Load(env.c_str(), 0x40);
     env.AssignTmp(*(TmpString*)&name, 0, std::string::npos);
@@ -1905,61 +1974,37 @@ void Stage::InitEnvironment(const FlareString& dir)
     FlareRect rc = Live(scene).flareRect;
     sprite9dc = new Sprite;
     sprite9dc->texture = loader->Load(env.c_str(), 0x40);
-    SetF(sprite9dc->unk60[0], rc.v[0]);
-    SetI(sprite9dc->unk98, 0xd);
-    SetI(sprite9dc->unk9c, 2);
-    SetF(sprite9dc->unk60[1], rc.v[1]);
-    SetI(sprite9dc->unk18, 5);
-    SetI(sprite9dc->unk1c, 2);
-    SetF(sprite9dc->unk60[2], rc.v[2]);
-    SetI(Bits(sprite9dc->unk60[3]), 0);
-    SetI(Bits(sprite9dc->unk70[0]), 0);
-    SetI(Bits(sprite9dc->unk70[1]), 0);
-    SetI(Bits(sprite9dc->unk70[2]), 0);
-    SetI(Bits(sprite9dc->unk70[3]), 0);
-    SetI(sprite9dc->unk24, 4);
+    sprite9dc->unk98 = 0xd;
+    sprite9dc->unk9c = 2;
+    sprite9dc->unk18 = 5;
+    sprite9dc->unk1c = 2;
+    Sprite::SetColor(sprite9dc->unk60, rc.v[0], rc.v[1], rc.v[2], 0);
+    Sprite::SetColor(sprite9dc->unk70, 0, 0, 0, 0);
+    sprite9dc->unk24 = 4;
     Sprite* b = new Sprite;
     b->texture = sprite9dc->texture;
-    SetF(b->unk60[0], rc.v[0]);
-    SetI(b->unk98, 0xd);
-    SetI(b->unk9c, 2);
-    SetF(b->unk60[1], rc.v[1]);
-    SetI(b->unk18, 5);
-    SetI(b->unk1c, 6);
-    SetI(Bits(b->unk60[3]), 0);
-    SetF(b->unk60[2], rc.v[2]);
+    b->unk98 = 0xd;
+    b->unk9c = 2;
+    b->unk18 = 5;
+    b->unk1c = 6;
+    Sprite::SetColor(b->unk60, rc.v[0], rc.v[1], rc.v[2], 0);
     sprite9e0 = b;
-    SetI(Bits(b->unk70[0]), 0);
-    SetI(Bits(b->unk70[1]), 0);
-    SetI(Bits(b->unk70[2]), 0);
-    SetI(Bits(b->unk70[3]), 0);
-    SetI(b->unk24, 4);
-    sprite6b4.unk60[0] = 0;
-    sprite6b4.unk60[1] = 0;
-    sprite6b4.unk60[2] = 0;
-    sprite6b4.unk60[3] = 0;
-    sprite788.unkb8 = -1;
-    sprite6b4.unk70[0] = 0;
-    sprite6b4.unk70[1] = 0;
-    sprite6b4.unk70[2] = 0;
-    sprite6b4.unk70[3] = 0;
-    sprite788.unk60[0] = 0;
-    sprite788.unk60[1] = 0;
-    sprite788.unk60[2] = 0;
-    sprite788.unk60[3] = 0;
+    Sprite::SetColor(b->unk70, 0, 0, 0, 0);
+    b->unk24 = 4;
+    Sprite::SetColor(sprite6b4.unk60, 0, 0, 0, 0);
+    sprite6b4.unkb8 = -1;
     sprite6b4.unk18 = 2;
     sprite6b4.unk1c = 2;
+    sprite6b4.unk98 = 0xb;
+    Sprite::SetColor(sprite6b4.unk70, 0, 0, 0, 0);
     sprite6b4.unk9c = 2;
     sprite6b4.unk3c = 1;
-    sprite6b4.unk98 = 0xb;
+    Sprite::SetColor(sprite788.unk60, 0, 0, 0, 0);
+    sprite788.unkb8 = -1;
     sprite788.unk18 = 2;
     sprite788.unk1c = 2;
     sprite788.unk98 = 0xb;
-    sprite788.unk70[0] = 0;
-    sprite6b4.unkb8 = -1;
-    sprite788.unk70[1] = 0;
-    sprite788.unk70[2] = 0;
-    sprite788.unk70[3] = 0;
+    Sprite::SetColor(sprite788.unk70, 0, 0, 0, 0);
     sprite788.unk9c = 2;
     sprite788.unk3c = 1;
 #undef loader

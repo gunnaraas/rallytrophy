@@ -35,6 +35,16 @@ extern "C" void fun_004c1998();
 // 2026-12-14 (iteration 152, rung 3b, ~14 compiles): separate for(j) loop var without guard (186 insdiff lines), u0/v0 computed after vertex-0 zero stores or after its colour store (165), %4 for &3 (83), i++ before while test, chained normal zeros, colour store moved after normal[2]: none below 79 lines / 338 bytes; unchanged.
 // 2026-12-14 (iteration 160, rung 3b, ~36 compiles): u1/v1 as accumulated sums (`v1 = v0; v1 += c; u1 = u0; u1 += c`, v first): 934 -> 927 bytes (+3 vs original), 338 -> 359 differing bytes, insdiff 79 -> 75 lines (kept, natural). Other forms: u1-only 933/73 lines, v1-only 933/69 lines (353 bytes), both u first 928/77, u0/v0 accumulated 928/103, u1/v1 at loop top or split 931-937/80-96, (float)(i%4) 944, count for dropCount in tail 929/133, int* colour, != loop test, u0/v0 operand commute, tail store reorders: no gain. Still the ebp zero lifetime and vertex 1-3 store interleave.
 // 2026-12-14 merge review: NOT kept: `float v1 = v0; v1 += 0.0624f;` (and u1) is an accumulator spelling that only reschedules (steering, lever c); differing bytes also rose 338 -> 359. Code unchanged.
+// 2026-12-17 (iteration 258, ~4 compiles, no source change): the CarRain finding (reference-helper stores rank before direct
+// member stores) does not reach this loop: the head is already exact. Uniform per-vertex order normal, u2, v2, colour, u, v with
+// u1/v1 after vertex 0: 911 bytes / 334 differing / insdiff 125 lines (vs 934 / 338 / 126; under size now, not kept); u1/v1 at
+// the loop top or after vertex 0's u2/v2: 919 / 363 / 135. The residue stays the ebp zero lifetime and the vertex-0 colour store,
+// which the original issues after vertex 1's normal / u2 / v2 (an x87-latency fill, not a source-order effect).
+// 2026-12-18 (iteration 264, ~4 compiles, no source change): the CarRain helper lever on the vertex loop, uniform per-vertex
+// order: forceinline SetFlat(normal, u2, v2) + direct colour/u/v with u1/v1 at the loop top: 919 bytes / 363 differing (x87 the
+// original's, but the colour stores go early, ebp zero shorter); colour inside the helper too: 919 / 360; that with u1/v1 after
+// vertex 0: 911 / 333 / 77 lines (under size: ebp keeps the zero longer than the original; x87 not the original's). Pointer-parameter
+// helper stores do not rank ahead of the cursor stores the way CarRain's reference-parameter member stores do. Unchanged (934 / 338).
 WindowRain::WindowRain(int count)
 {
     drops = 0;

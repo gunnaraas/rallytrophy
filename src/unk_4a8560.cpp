@@ -29,6 +29,8 @@ Sprite::Sprite(const char* text)
     InitDefaults();
 }
 
+// 2026-12-18 (iteration 264): the colour setter is the shared Sprite::SetColor (include/sprite.h). Old text:
+#if 0
 static __forceinline void SetColor(float* c, float r, float g, float b, float a)
 {
     c[0] = r;
@@ -36,6 +38,7 @@ static __forceinline void SetColor(float* c, float r, float g, float b, float a)
     c[2] = b;
     c[3] = a;
 }
+#endif
 
 // FUNCTION: RALLYTROPHY 0x4a8710
 // Members are written in plain address order (0x18..0x34 are four value/1 pairs); each colour goes through an inline

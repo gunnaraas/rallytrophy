@@ -1787,9 +1787,15 @@ void Car::ApplySuspensionForces()
 // 2026-12-14 (iteration 149, rung 3b, ~50 compiles): no kept change (1138/235, insdiff 62). Re-applied the iteration-146 steered set (type local before the normal copy, comp2/limit locals, W6_Pair::operator=) on top of the split `local.y += radius`: 1144/115, insdiff 34 -> 28. Further steers found: `float ls = c->loadScale; loadForce = ls * rot[5] * 9.81f` fixes the loadScale-first fld (115 -> 111; a `double lf` accumulator does the same but multiplies by a QWORD 9.81), and `r += 0x34/4` before `wp += 0x330/4` at the loop end gives 1144/104 (insdiff 30; alone on the natural file it is 66 lines, worse). Best steered file: scratchpad ws/w2/scratch/steered_best_104.cpp. Not fixed: matrix pointer (`mov edx,[body]; add edx,0x10`) is scheduled before the t fadd, orig after it (matrix decl before/after t/local.y, same bytes); prologue lea ebx/esi vs the fmul K order (wp/r decl order no change); dir.x fstp before the EH state 3 store (`float k = -t` 110/30, ScenePoint dir ctor and dir via matrix[4] much worse); the loop-end slot reload `add ecx; mov [slot],ecx; mov ecx,[slot]` (orig) vs ours; lever s (1-8 initialised dummy locals: no effect, they are eliminated). Not exact, so none of the steering is kept.
 // 2026-12-15 (iteration 215): Car members instead of the W6_Car view (tireWidth, tireMass, invTireMass, dt, invDt, body->rot / pos, vec1464, stageRef.stage, tyreSurface, hitNormal / hitDepth / hitPoint, wheelSurface), 1138 bytes / 235 differing as before. The r / wp float* walk over spring[0].vel / wheel[0].vec124.z stays: the typed `Wheel* w` / `CarSpring* sp` loops build 1132-1135 bytes / 561-571 differing (the base registers move). The hitNormal copy stays a ScenePoint copy (the Vec3 assignment: 1135 / 277); query, stage tables, CarBody::d230 (float depth) and the W6_Pair copy into Wheel::params (Vec3) keep their file-local views.
 // 2026-12-15 (iteration 215): the world -= up * dist line below was spelled over the W6_Car view; its old text:
+// 2026-12-17 (iteration 256, math-level sweep): fabsf: no change.
 #if 0
             world -= c->body->rotation[4] * dist; // original's vector class is ScenePoint (0x40b0c0)
 #endif
+// 2026-12-17 (iteration 260): the four W6_Rd(&r[-3]) suspMin reads as spring[i].MinLength() (the new CarSpring accessor): 1158 bytes / 919 differing (the i * 0x34 index replaces the r walk's [r-0xc]); not kept, W6_Rd stays (1138 / 235).
+// 2026-12-17 (iteration 261, ~4 compiles, no change kept; 1138 / 235): the pair copy through a pointer (`const W6_Pair* pr = &st->pair[...];
+// ... = *pr;`, one-use, not kept) gives the original's `lea eax,[eax+ecx*8+0x38c]; mov eax,[eax+4]` (1141 B, 239 differing): +3 of the 6-byte gap;
+// the rest is the wheelSurface walk pointer reloaded from its slot ([ebp-0x18]) in the surface block. Slots: the original puts pNew in t's slot
+// (-0x24) and vNew at -0x20, ours the reverse (4:4 count tie); `dt * vNew`, `pNew > t2`, `pNew = vNew * dt; pNew += prev`: no slot change.
 void Car::UpdateWheelContact()
 {
     float radius = tireWidth * 0.45f;
@@ -1945,6 +1951,16 @@ static __forceinline void W7_Zero(Vec3& v)
 // 2026-12-14 (iteration 145, rung 3b, ~85 compiles): 3613 -> 3614 bytes (orig 3623), insdiff --norm 137 -> 88 lines, 1152 -> 838 differing bytes. Kept (natural types): W7_Wheel pos/local as ScenePoint members (`ScenePoint qp(w->local)`, `ScenePoint u(w->pos)`) rebase the wheel IV at local.z like the original (edi=&localZ) and make u re-read pos.y after the `pos.y = f` store; hitNormal[4] and W7_Wheel::normal as ScenePoint with `w->normal = v->hitNormal[i]` rebase the normal IV at .z ([esi-8]/[eax-8]); `u.y -= v->rideHeight - rr` (orig fld [rideHeight], not rh); `len` declared before qp (after wp: EH order wp, qp). The spring-top reload clamp now costs only the sqrt hunk: on top of this it is 3625 bytes (+2: one fxch in the sqrt tree), insdiff 93; the sqrt tree flips with unrelated loop edits (wheel retype alone flips it bad, the hitNormal retype flips it back; not local counts, names, statement splits or sqrt spellings). Left: sqrt tree vs reload, top store schedule (v1408/z20ac after the z1354 rep stos setup), query-box store order, `dir *= k` fmul/push interleave in loops 1-3, qp int loads before `fstp a`. Lead: UpdateWheelContact has the same .z IV symptom; its hitNormal is float[4][3] (W6 view): a ScenePoint retype may help there too.
 // 2026-12-14 (iteration 152, rung 3b, ~32 compiles): 3614 bytes (orig 3623), insdiff --norm 88 -> 84 lines, 838 -> 824 differing bytes. Kept (natural): `q->Erase(q->first, q->last)` (reads the range through q like the original; moves the `lea edi`/push order), query bounds stored in struct order minX,minY,minZ,maxX,maxY,maxZ (the original's 0x14..0x28 order). No gain: `k = -kRay; dir.x *= k` split (90), `double k` (211), dir built component-wise from up*k (131), mode/sphere store swap, mx before mn (102), mn/mx declaration swap, z20ac after the z1354 loop or after z20b8, asm-macro operand declaration permutations (6, worse or equal), hitNormal store permutations (84-89; y,z,x gives 777 bytes but 89 lines), spring-top reload clamp variants (3625/89 with `top = v->spring[i].top` in the then-branch; 3616-3621/93-99 with direct re-read), initialised dummy locals as symbol-count reactor (no effect or worse). Left: sqrt tree vs reload clamp, mode-store position after Erase, `dir *= k` fmul/push interleave, settle-loop `fld st(0); fmul [dir.x]` operand order.
 // 2026-12-15 (iteration 215): the preamble (maxStrength .. wheel Reset) writes Car members through W7_Zero (a __forceinline Vec3 clear): 824 -> 773 differing bytes, 3614 bytes as before; the middle part uses Car's spring, skid, frontStatic / rearStatic, tireWidth / tireRadius, hitPoint / hitDepth, tyreSurface members. W7_Car shrank to wheel / body / query / stage / hitNormal (ScenePoint wheel and body fields, CarTrace as the query class, Stage tables, Vec3 hitNormal).
+// 2026-12-17 (iteration 256, math-level sweep): sqrtf 749 -> 754; not kept.
+// 2026-12-17 (iteration 259, ~30 compiles): 749 -> 745 differing (3614 bytes), raw insdiff -/+ lines 86 -> 76: the asm operand homes declared in the original's store order (loop 1: point, matrix, result -> matrix home [ebp-0x3c] stored before result [ebp-0x40]; final loop's TRANSFORM_ADD: point before result -> lea order &u/&wp as the original). SIZE LEVER (header, not kept): the spring clamp is a member-accessor read twice, `if (f > w->local.y - spring[i].MinLength()) f = w->local.y - spring[i].MinLength();` with `float MinLength() const { return suspMin; }` on EmptyBlock<0x34> (include/unk_45e480.h, prototyped in a scratch copy): 3623 bytes = original, 143 differing, raw 54, --norm 50, and the sqrt tree no longer flips (the iteration-122/136/152 obstacle is gone after the iteration-215 Car-member rewrite); the file-local W6_Rd(&spring[i].suspMin) read (the accessor UpdateWheelContact uses for the same field and clamp) gives the same 143 but is a steering read here. Left at 143 (all scheduling): trans[1]/trans[2] zero stores one slot off around the pos.x fstp (pos/trans orders and chains: same), the query limit store after Erase (sinks; same as 0x4581f0), `dir *= k` push/fmul interleave in loops 1-2, b's home store after the fwd.y fsub, qp copy-ctor int loads, settle-loop `fld st(0); fmul dir.x` (k * dir.x / `(k = -len)`: same or worse). No gain: `body->pos = pos`, trans before pos, b declared after the fwd.z line or before W7_CROSS (3607 / 1662), plain re-read / ternary / swapped-compare clamp forms (CSE'd: 3612-3614).
+// 2026-12-17 (iteration 260, ~12 compiles): 745 -> 143 differing at the original size (3614 -> 3623 bytes), raw insdiff -/+ lines 76 -> 54: the spring clamp reads the minimum length through the inline accessor CarSpring::MinLength() (EmptyBlock<0x34>, include/unk_45e480.h) twice, `if (f > w->local.y - spring[i].MinLength()) f = w->local.y - spring[i].MinLength();` (the original's two `fld top; fld ly; fsub st,st(1)` reads). No gain on top: sphere store before limit (143, same bytes), limit after the mn/mx copies (151) or sphere after them (162), qp copy before len (159, also with len declared first), `dir.x = k * dir.x` in the settle loop (143, VC6 commutes it), `(k = -len)` inline there (167), b declared before a or after `*a = 0` (143), `body->right.x = 1.0f` for `*b` (3607), `vec1430.limit` (3626) or `q->sphere` (3620) for the query stores. Left (scheduling only): trans[1]/[2] zero stores around the pos.x fstp, the limit store sunk below the mn/mx copies, `dir *= k` push/fmul interleave in loops 1-2, b's home store, qp int loads, settle-loop `fld st(0); fmul dir.x`.
+// 2026-12-17 (iteration 261, ~14 compiles + 4 VC6 toy probes, no change kept; 3623 / 143, raw insdiff 54): settle-loop `W4_Scale(dir, k)` / `W4_Scale(dir, -len)`
+// (143, same), loops 1-2 `W4_Scale(dir, -W7_kRay)` (3621 / 2014: k no longer stored), `float k = -len` before the dir copy (3621 / 926), `dir.x *=
+// -len` per component (258), `q->limit = 0x11` before Erase (208: the limit store moves above the call, the mn0-before-sphere order stays),
+// `TriCollector& q = vec1430` (143, identical), q through `((Car*)v)->vec1430` (143), the world copy as a SceneTransform assignment (143, identical).
+// Toy probes (VC6 /O2 /G6, the post-Erase block with q = &member, sphere through this, mn/mx locals): every spelling (sphere via this, via q, via a
+// cast view of this, type-punned; five store orders) schedules the immediate `limit` store last, as ours; it is not an alias barrier (stores through q
+// and this reorder freely). The original's early limit store (before the sphere store) has another cause, not found.
 void Car::PlaceAt(StartPosition* start, void* world)
 {
     W7_Car* v = (W7_Car*)this;
@@ -2050,8 +2066,8 @@ void Car::PlaceAt(StartPosition* start, void* world)
             Vec3 wp;
             {
                 const float* point = &v->wheel[i].local.x;
-                float* result = (float*)&wp;
                 const float* matrix = (const float*)&body->right;
+                float* result = (float*)&wp;
                 W7_TRANSFORM();
             }
             wp.x += body->pos.x;
@@ -2189,10 +2205,14 @@ void Car::PlaceAt(StartPosition* start, void* world)
                 e = 0.0f;
         }
         float f = w->local.y - e;
+#if 0 // 2026-12-17 (iteration 260): the clamp reads the minimum length through CarSpring::MinLength() (include/unk_45e480.h). Old lines:
         float top = spring[i].suspMin;
         float g = w->local.y - top;
         if (f > g)
             f = g;
+#endif
+        if (f > w->local.y - spring[i].MinLength())
+            f = w->local.y - spring[i].MinLength();
         spring[i].compress = w->local.y - f;
         spring[i].vel = 0;
         v->hitNormal[i].x = 0;
@@ -2213,8 +2233,8 @@ void Car::PlaceAt(StartPosition* start, void* world)
             {
                 const float* trans = (const float*)&v->body->pos;
                 const float* matrix = (const float*)&v->body->right;
-                float* result = (float*)&wp;
                 const float* point = (const float*)&u;
+                float* result = (float*)&wp;
                 W7_TRANSFORM_ADD();
             }
             if (!q->ContactList(rr + 0.01f, &wp, &v->hitNormal[i].x, &hitDepth[i].x, &hitPoint[i].x, &wheelSurface[i])) {

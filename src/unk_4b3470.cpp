@@ -253,7 +253,22 @@ static inline float Length(const ScenePoint& v) { return (float)sqrt(v.x * v.x +
 // schedule flip); with the same form also for Length(f) the q * ratio hunk is right too (78; left: u.x hunk + that late block). The
 // implicit float->double conversion and the explicit cast give different IL; every combination of explicit casts over the five lengths tried
 // (ab, ab+f, ab+ac, ab+den+ratio, ab+f+ac, all five: 71-91) breaks the late block. sqrtf at f or ac alone changes the code (307-380).
+// 2026-12-17 (iteration 251, ~95 compiles, no change kept, still 16 bytes): CORRECTION to the iteration-250 lead: the explicit `(double)` cast
+// does NOT flip the dot-product hunks. Raw insdiff (no --norm; --norm masks the [esp+N] operands, so commutative load orders of two memory
+// operands are invisible there) still shows both dot hunks with the cast at ab, f, ab+f, ac (71-78); all 32 cast subsets over the five lengths
+// are 16 (den alone) or 59-91. Other honest length forms: uniform sqrtf 904/379, Sqrt(double) helper or double local 904/383, double products
+// 917/721 or 905/712, (double)(x*x)+... 902/100, double-returning Dot 16 (+ double Length 893/267). Inline dot sums at either/both sites
+// 71/78, block-scope typedefs 1..12 in the function, float declarations moved to the top (inv/q/ratio), ratio before r: all 16; C-style
+// `ScenePoint ab, u, ap, f, ac;` 882/735. Vec3::X()/Y()/Z() accessors in Dot/Length 199/677, in the normalise 16.
+// New observation: the original's x terms are oriented opposite to its y/z terms (dot1: ap.x first but u.y/u.z first; dot2: u.x first but
+// ac.y first; u.x = inv first but u.y/u.z the ab component first), ours uniform. Lever: the spelling of the u stores. With Vec3::operator[]
+// stores `u[0] = ab[0] * inv; u[1] = ...; u[2] = ...;` VC6 orders u's components the other way in later products: 12 bytes (left: u.x hunk,
+// dot1 x term, q * ratio); u.x as a member store with u[1]/u[2] indexed fixes dot1 completely but flips the dot2 x term (12). Written dot
+// argument order matters once u is indexed (14 for either swap; inv * ab[i] 14). Not kept: a reschedule-only spelling in a NONMATCHING
+// function. So the operand order follows how each component's node was first created, not symbol counts; the original needs u.x first
+// created between ac.x and ap.x and u.y/u.z after ap.y/ap.z (lead).
 // Barycentric weights (out->x, y, z for a, b, c) of the point p inside triangle (a, b, c).
+// 2026-12-17 (iteration 256, math-level sweep): sqrtf: no change.
 void __cdecl FUN_004b3470(float* a, float* b, float* c, float* p, Vec3Slot* out)
 {
     const ScenePoint& va = *(ScenePoint*)a;
@@ -321,6 +336,7 @@ static __forceinline bool SmallestRoot(float a, float b, float c, float& u)
 // 2026-12-14 (iteration 163, rung 3b, ~14 compiles): 83 -> 77 differing bytes (size 1029 = original, insdiff --norm still 16 lines): kept per-field `e.x -= va.x; ...` / `w.x -= va.x; ...` after the member-wise copy (natural). No change: e copied after the va/vd bindings (b-first), t = 0 right after `side` (584 bytes), k temp for b2 (681), c2 factored as ee*(r*r-ww) (508), (1.0f/ee) multiply (342), dir[i] read through vd (101), x-first per-field e/w (844, size 1013). Slots ee/side/b2/t still 0x60/0x58/0x54/0x64 vs original 0x54/0x58/0x64/0x60 (b2 outranks ee by count); left: prologue schedule + those slots.
 // 2026-12-14 merge review: kept. e and w are already copied member-wise, so the per-field subtract keeps one spelling for the whole block (no operator mix), and it matches the original's per-field shape (x folded, y/z copied then subtracted); not a reschedule-only spelling.
 // 2026-12-15 (iteration 232, rung 3, 2 compiles, no change): e/w subtracts interleaved after both copies (1037 bytes, 817 differing), e/w built as `ScenePoint e(vb.x - va.x, ...)` constructor forms (1028 bytes, 894). Same as the earlier ctor/interleave probes; 77 stays.
+// 2026-12-17 (iteration 256, math-level sweep): sqrtf: no change.
 char __cdecl SweepSphereEdge(float* org, float* dir, float r, float* a, float* b, float* tBest, float* hit)
 {
     const ScenePoint& va = *(ScenePoint*)a;

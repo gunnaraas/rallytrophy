@@ -367,6 +367,8 @@ ParallelShadow::~ParallelShadow()
     delete spriteA.texture;
 }
 
+// 2026-12-18 (iteration 264): the colour setter is the shared Sprite::SetColor (include/sprite.h). Old text:
+#if 0
 // A Sprite colour (r, g, b, a) set through float arguments, as the engine's inline setter would.
 static inline void SetColour(float* c, float r, float g, float b, float a)
 {
@@ -375,10 +377,12 @@ static inline void SetColour(float* c, float r, float g, float b, float a)
     c[2] = b;
     c[3] = a;
 }
+#endif
 
 // original: FUN_00470610
 // FUNCTION: RALLYTROPHY 0x470610
 // The four colour quads go through an inline setter with float parameters (SetColour); no volatile stores.
+// 2026-12-18 (iteration 264): SetColour is the shared Sprite::SetColor (include/sprite.h).
 // unk18/unk24 = 1 are written before the first quad. Allocates the shadow texture: a render target when the device
 // can draw into textures, else a texture filled by the software rasteriser through a system-memory copy.
 // History: analysis/history/unk_46fdf0.md
@@ -392,15 +396,15 @@ void ParallelShadow::Create(ShadowEngine* engine, int size)
     if (DAT_005012e4) {
         spriteA.unk18 = 1;
         spriteA.unk24 = 1;
-        SetColour(spriteA.unk40, 0, 0, 0, 1.0f);
-        SetColour(spriteA.unk60, 0, 0, 0, 0);
-        SetColour(spriteA.unk70, 0, 0, 0, 0);
+        Sprite::SetColor(spriteA.unk40, 0, 0, 0, 1.0f);
+        Sprite::SetColor(spriteA.unk60, 0, 0, 0, 0);
+        Sprite::SetColor(spriteA.unk70, 0, 0, 0, 0);
         spriteA.unk1c = 3;
         spriteA.unk20 = 7;
         spriteA.unk9c = 0xe;
         spriteA.unka0 = 8;
         spriteA.unk98 = 0xb;
-        SetColour(spriteA.unk50, 0, 0, 0, 0);
+        Sprite::SetColor(spriteA.unk50, 0, 0, 0, 0);
         spriteA.unk3c = 2;
         spriteA.unk38 = 0;
         if (factory->CreateRenderTarget(tex, w, h, 0)) {
@@ -409,15 +413,15 @@ void ParallelShadow::Create(ShadowEngine* engine, int size)
     } else {
         spriteA.unk18 = 1;
         spriteA.unk24 = 1;
-        SetColour(spriteA.unk40, 0, 0, 0, 1.0f);
-        SetColour(spriteA.unk60, 0, 0, 0, 0);
-        SetColour(spriteA.unk70, 0, 0, 0, 0);
+        Sprite::SetColor(spriteA.unk40, 0, 0, 0, 1.0f);
+        Sprite::SetColor(spriteA.unk60, 0, 0, 0, 0);
+        Sprite::SetColor(spriteA.unk70, 0, 0, 0, 0);
         spriteA.unk1c = 3;
         spriteA.unk20 = 7;
         spriteA.unk9c = 0xe;
         spriteA.unka0 = 8;
         spriteA.unk98 = 0xb;
-        SetColour(spriteA.unk50, 0, 0, 0, 0);
+        Sprite::SetColor(spriteA.unk50, 0, 0, 0, 0);
         spriteA.unk3c = 2;
         spriteA.unk38 = 0;
         int fmt = factory->GetFormat(2, 2);
@@ -486,6 +490,7 @@ struct Quad4 { float a, b, c, d; };
 // 2026-12-13 (iteration 131, rung 3b, ~330 compiles): 388 unchanged. Lever (n) generator over the four sites (first dot, plane-0/1/2 sums) x 6 term orders x {one expression, `s=a; s+=b`, `s=b+s`} x x-term operand swap / all-term swap: every form gives 388 (best) or worse (389-412); operand swaps are canonicalised away. Also product temps first, double accumulators, `s=c.x*N.x; s+=z; s+=y` and two-term-then-x chains (q*: 390-1729). Left: fld operand order in 4 sums, push edi/pop esi, centre-transform arg interleave, tail chain interleave.
 // 2026-12-13 (iteration 143, rung 3b, ~35 compiles): 388 unchanged (insdiff --norm 60 lines). Lever (s): 1..8 initialised dummy int locals at the function top and before each of the three plane sections: 60-64 lines, never fewer, no x87 order flipped. Left: fld operand order in 4 sums, push edi/pop esi, centre-transform arg interleave, tail chain interleave.
 // 2026-12-14 (iteration 152, rung 3b, ~45 compiles): 388 unchanged (insdiff --norm 60 lines). Plane-0 sum: orig loads x,z,y terms local-first (ours z,y,x global-first, independent of written order); tried x,z,y chains/float+double accumulators/(a+b)+c, static Dot helpers (x,z,y and z,y,x; both arg orders; pointer form), sum duplicated in both arms (VC6 re-merges: 388), c as ScenePoint (388; init/assign/operator+ forms 390-1753), c via float* view (388), N/c copied into locals (446-449), fwd/up/right/dir hoisted above `flags |= 1` or the ready test to move push edi (1752, size 3333). Left: fld operand order in 4 sums, push edi/pop esi placement, centre-transform arg interleave, tail chain interleave.
+// 2026-12-17 (iteration 256, math-level sweep): fabsf at the four fabs sites 404 -> 719 (size 3328), fabsf at the (float)fabs pair 756, at the compare pair 759; not kept.
 void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* context, Camera* camera, int unused2)
 {
     __asm { }

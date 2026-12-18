@@ -50,7 +50,7 @@ Instruction-multiset view: 16 functions are pure register/scheduling permutation
 | 0x46f360 | src/unk_46eec0.cpp | CityLight::Render | size | 1759 | 1767 | 1208 | 14 | `jne    0x46fa0a` | `jne    0x46fa02` |  |
 | 0x470940 | src/unk_46fdf0.cpp | ParallelShadow::Prepare | other | 3336 | 3336 | 404 | 24 | `push   edi` | `mov    BYTE PTR [ebx+0xc],cl` |  |
 | 0x471ab0 | src/unk_46fdf0.cpp | ParallelShadow::ProjectMeshes | size | 1792 | 1788 | 1059 | 54 | `push   ebp` | `push   esi` |  |
-| 0x4721b0 | src/unk_46fdf0.cpp | ParallelShadow::RasteriseObject | order+registers | 1372 | 1372 | 38 | 0 | `fld    DWORD PTR ds:0x0` | `push   0x0` |  |
+| 0x4721b0 | src/unk_46fdf0.cpp | ParallelShadow::RasteriseObject | order+registers | 1372 | 1372 | 29 | 0 | `fld    DWORD PTR ds:0x0` | `push   0x0` |  |
 | 0x473470 | src/unk_472c90.cpp | RainEffect::Update | size | 3274 | 3324 | 2835 | 53 | `sub    esp,0x1c8` | `sub    esp,0x1c4` | eh 0,1,6,7,6,8,6,9,6,10,6,11,6,14,1,1,17,18,19,20,21,17,14,23,24,23,25,23,26,23,27,14 vs 0,1,6,7,6,8,6,9,6,10,6,11,6,14,0,0,1,1,17,18,19,20,21,17,14,23,24,23,25,23,26,23,27,14 |
 | 0x475030 | src/unk_474c50.cpp | ?InitParticles@SnowFall@@QAEXXZ | other | 372 | 372 | 15 | 0 | `mov    DWORD PTR [ebp-0x10],eax` | `mov    DWORD PTR [ebp-0x8],eax` |  |
 | 0x475eb0 | src/unk_4758b0.cpp | Sky::Update | size | 1443 | 1441 | 786 | 25 | `je     0x47643e` | `je     0x476440` |  |

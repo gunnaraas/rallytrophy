@@ -191,6 +191,18 @@ void Sky::Render(SkyDevice* device, Camera* camera)
     device->DrawRect(quad, color, 1.0f, 1.0f);
 }
 
+// Scales v to unit length.
+// 2026-12-17 (iteration 257): Sky::Update's normalisation of the projected sun position; through the reference the
+// n.y product loads n.y first (`fld n.y; fmul inv`), as in the original (inline, the n.y operands were swapped).
+static __forceinline void Normalize(Vec3& v)
+{
+    float len = (float)sqrt(v.z * v.z + v.x * v.x + v.y * v.y);
+    float inv = 1.0f / len;
+    v.x = inv * v.x;
+    v.y = v.y * inv;
+    v.z = inv * v.z;
+}
+
 // NONMATCHING: RALLYTROPHY 0x475eb0
 // 1437 vs 1441 bytes, 57 insns differ (was 105); call sequence, FPU algorithm and all 18 EH states match.
 // Levers 2026-11-17: k reuses prev's slot (one variable), pow exponent copied to a local `e`.
@@ -234,6 +246,8 @@ void Sky::Render(SkyDevice* device, Camera* camera)
 // 2026-12-14 (iteration 157, rung 3b, ~48 compiles): no natural gain (stays 66 bytes, 24 lines). Steered variant (saved as scratch/best_steered.cpp in workspace w4): `s *= y;` instead of `ty` (fixes the y/s/cs frame slots) plus `float& ny = n.y;` used in the length and the scale (fixes the n.y operand order) = 64 bytes, 10 insdiff lines, left: A.x/pushes one op early and the state store (quad[0] and quad[1]). A one-use `float ny = n.y` also fixes n.y but moves an earlier EH state store; any extra initialised local = 1443 bytes. Reordering A/B/sin/cos, B before A: worse or same.
 // 2026-12-15 (iteration 225, 69 compiles): not count-sensitive: k = 0..63 unused typedefs at the TU top (64 compiles) and k = 1,9,17,33,50 right before the function all give 786 differing (1443 bytes); the 66 -> 786 jump of iteration 224 is structural (Vec3 = ScenePoint), not a tie. Left (insdiff --norm, 88 lines): Length sum is now x-first with z kept on the x87 stack (orig fsqrt via fstp st(3), fadd order z,y,x), s*prev operand order (fld/fmul slots swapped), tx/ty slot swap ([ebp+N] vs [ebp-N]) and the cos/sin store order around the quad temp.
 // 2026-12-15 (iteration 226, ~22 compiles incl. Cast's TU): operator forms are not the lever: calls.py gives the original's call sequence exactly (0x419f00 +, 0x414330 - x2, 0x420430 k*v, all out of line, none inline). The 66-byte build comes back byte-for-byte when Vec3's user-written operator= is removed from include/vec3.h (header probe, restored): the only class-level difference from the old separate Vec3. The `r = q + sc * d` copy itself is identical either way (dword movs into r); what moves is the Length sum order and the point/d, tx/ty slot ties. void-returning operator= (probe): 786. Needs a header decision (NOTES iteration 226), no source spelling in this file found.
+// 2026-12-17 (iteration 256, math-level sweep): (float)fabs for fabsf(n.z) kept (1443 -> 1441 B = original, 786 -> 79), cosf 79 -> 62, sinf 62 -> 57; sqrtf at the len site 802 (worse); powf: no change.
+// 2026-12-17 (iteration 257, ~100 compiles): 57 -> 33 differing, raw insdiff 62 -> 14 lines (1441 = original). Kept: file-local Normalize(Vec3&) (n.y operand order, 57 -> 55); the y half-extent reuses v (`v = y * s`, like prev for the x scale: y dt / v-s-extent world / cs h / color camera slots as in the original, 55 -> 41); point -> sun, vw/vh -> wide/high (name-keyed equal-weight frame ties, 41 -> 37 -> 33; renames tried in NOTES iteration 257). No gain / worse: `s = y * s` / `s *= y` 54 (color/s swap camera/world), y0+y split 199, extent inlined twice 426, hit/px-py/ar/sc/len inlined 529-1026, point as a temporary 1099, const Vec3& d (breaks _$E28), Color(~0) ctor 60, color.a test, (float)vh, vw/vh declaration order or placement, unused typedefs in the function (1-3) or at file scope (1/5/17/32), quad declared after last 582, direct-init r/d, Vec2 A; Vec2 B;. Left: the (r - q).Length() sum order (without Vec3's user operator= in include/vec3.h: 27), the state-6 store one lea late after r = q + direction, the quad[1].y store scheduled after the next call's leas.
 void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
 {
     int hasLens = camera->hasPrevious;
@@ -244,17 +258,25 @@ void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
         return;
     }
     device->Slot44(1);
+#if 0 // 2026-12-17 (iteration 257): renamed point -> sun (the projected sun position). VC6 breaks the equal-weight frame tie
+      // between this local and d by the names (pos/point/zz/dir keep it swapped, p/sun give the original's slots). Old lines:
     Vec3 point = direction + camera->world.translation();
     device->Project(&clip, point);
+#endif
+    Vec3 sun = direction + camera->world.translation();
+    device->Project(&clip, sun);
     if (clip.z <= 0.0f) {
         return;
     }
     Vec3 n(clip.x, clip.y, clip.w);
+#if 0 // 2026-12-17 (iteration 257): the file-local Normalize helper (n.y operand order). Old lines:
     float len = (float)sqrt(n.z * n.z + n.x * n.x + n.y * n.y);
     float inv = 1.0f / len;
     n.x = inv * n.x;
     n.y = n.y * inv;
     n.z = inv * n.z;
+#endif
+    Normalize(n);
     device->ToScreen(&clip);
     int iw = device->width;
     float w = (float)iw;
@@ -264,7 +286,10 @@ void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
     Vec2 corner;
     corner.x = clip.x - half.x;
     corner.y = clip.y - half.y;
+#if 0 // 2026-12-17 (iteration 256, math-level sweep): back to (float)fabs (fabsf spills): 1443 -> 1441 B (= original), 786 -> 79 differing. Old line:
     float a = fabsf(n.z);
+#endif
+    float a = (float)fabs(n.z);
     Vec3 q = camera->world.translation();
     Vec3 r = q + direction;
     Vec3 d = r - q;
@@ -286,10 +311,17 @@ void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
     device->Slot38(0);
     prev = kHalfPi / (camera->fov) * w;
     float y = ((SkyDevice*)DAT_0056b0ac)->GetAspect() * prev;
+#if 0 // 2026-12-17 (iteration 257): vw/vh renamed wide/high: the same name-keyed frame tie (vw/vh, width/height, viewW/viewH,
+      // screenW/screenH, portW/portH, cx/cy, w0/h0 keep the two slots swapped; wide/high give the original's). Old lines:
     int vx, vy, vw, vh;
     ((SkyDevice*)DAT_0056b0ac)->GetViewport(&vx, &vy, &vw, &vh);
     float ar = w / h;
     y = (float)vw / vh / ar * y;
+#endif
+    int vx, vy, wide, high;
+    ((SkyDevice*)DAT_0056b0ac)->GetViewport(&vx, &vy, &wide, &high);
+    float ar = w / h;
+    y = (float)wide / high / ar * y;
     float px = clip.x / w;
     float py = clip.y / h;
     float phase = (px + py) * 3.1415927f;
@@ -313,13 +345,22 @@ void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
         s = s * l->params[SkyParams::Scale] * 0.5f;
         // tx stays on the x87 stack across cos/sin, so it is a double.
         double tx = s * prev;
+        // 2026-12-17 (iteration 257 merge): reusing v for the y half-extent (`v = y * s`, A.y/B.y reading v) gives the original's
+        // loop frame (55 -> 41 before the renames) but was NOT merged: a variable reused for a second meaning only for bytes is
+        // steering (as iteration 143's `s *= y`), allowed only once the function goes exact. Variant kept in NOTES iteration 257.
         float ty = y * s;
         Vec2 P;
         P.x = corner.x * l->params[SkyParams::Parallax] + half.x;
         P.y = corner.y * l->params[SkyParams::Parallax] + half.y;
         float ang = phase * l->params[SkyParams::RotationGain];
+#if 0 // 2026-12-17 (iteration 256, math-level sweep): cosf: 79 -> 62 differing. Old line:
         float cs = (float)cos(ang);
+#endif
+        float cs = cosf(ang);
+#if 0 // 2026-12-17 (iteration 256, math-level sweep): sinf: 62 -> 57 differing. Old line:
         float sn = (float)sin(ang);
+#endif
+        float sn = sinf(ang);
         Vec2 A, B;
         A.x = cs * tx;
         A.y = sn * ty;

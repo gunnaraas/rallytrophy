@@ -239,6 +239,10 @@ static __forceinline void AppS(std::string& d, const char* s)
 // A copy of the stage name: the constructor zeroes the members inline and calls assign(x, 0, npos) out of line.
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
+// 2026-12-17 (iteration 261): not converted to the shared XStringRep (include/xstring_rep.h, `~NameStr() { TidyIn(true); }`):
+// LoadConfig 0x411600 0 -> 6 differing (the reactor's AppS t.n / t.p tie); the base alone with the cast destructor also 6, the
+// include alone exact, so it is the symbol count (NameStr's own members go). Probe: 0..8 typedefs before LoadConfig on the
+// converted struct give 6, 9, 9, 6, 9, exact, 6, 6, exact (+5 / +8 settle); no evidenced declaration of that weight found.
 struct NameStr {
     std::allocator<char> al;
     char* p;

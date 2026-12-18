@@ -57,6 +57,7 @@ struct SceneTransform {
     void FromAxisAngle(const Vec3& axis, float angle); // 0x4b5760
     void FromEuler(float rx, float ry, float rz);      // 0x4b5670
     void Multiply(const SceneTransform* a, const SceneTransform* b); // 0x4b5540: this = a * b (defined as Mat4Local::Multiply, a view of this matrix)
+    // 2026-12-17 (iteration 260): Mat4Local (include/unk_4b9d30.h) is retired; 0x4b5540 is defined as this member (src/unk_4b5360.cpp).
     // 2026-12-15 (iteration 233): ViewMat (include/unk_47b4c0.h) is this class; its SetInverseOf (src/unk_472c90.cpp):
     void SetInverseOf(const SceneTransform& src); // 0x472c90: transposes the 3x3 part, copies the rest
     void Identity()

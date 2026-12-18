@@ -525,10 +525,13 @@ static const float G2_kNearRigid = 0.1f;   // 0x4e1b48
 static const float G2_kNearCockpit = 0.15f; // 0x4e1b4c
 static const float G2_kNearMount = 0.3f;   // 0x4e1b50
 
+// 2026-12-17 (iteration 255): retired; the zone's field of view is read through the real accessor Camera::Fov() (identical bytes). Old text:
+#if 0
 inline float G2_PassFloat(float v)
 {
     return v;
 }
+#endif
 
 inline void G2_NormalizeZXY(float* p)
 {
@@ -587,14 +590,30 @@ inline float G2_NormLen(float* p)
 // rows at 0x20, position, previousPosition / previous / hasPrevious / frameTime, the zone is a Camera, buffer = the trace); the followed
 // Car is read through the G2_Car view (STEP_CAR: Car is not restructured). Was `#define V ((G2_View*)this)`.
 // 2026-12-15 (iteration 243, ~12 compiles): 3485 -> 3491 bytes (orig 3489), 2068 -> 865 differing, insdiff --norm 319 -> 238 lines. Kept: `TriCollector* trace = &buffer;` declared at the Erase and the Erase arguments read through it (VC6 folds them to [this+0x224/0x228] as the original, and the late lea gives trace esi / cam ebx: the register swap is gone); the `cam` alias of look dropped (pure CSE, identical bytes). No effect: trace declared at the block top but assigned at the Erase. Left: zoneFov loaded by fld / stored after the look copies, d copy schedule, lo / hi loads hoisted into the radius sqrt (original loads them after), view 6 / look-at row2 x87 forwarding, x-held inv in the normalises, `this` slot rank.
+// 2026-12-17 (iteration 255, ~30 compiles): 865 -> 861 differing bytes (3491 / 3489), raw insdiff 298 -> 290 lines. Kept: previousPosition stored x, y, z
+// (the original's first hunk: pos.y loaded early, z stored first; the x, z, y order of 2026-10-30 is now one hunk worse); zone->Fov() (the real Camera
+// accessor) for G2_PassFloat (identical bytes). The first hunk's [ebx+0x18] / [ebx+0x1c] was this store order, not a member offset (Camera is typed right).
+// Frame finding (/FAs, ebp frame: the slot nearest ebp is created first): ours puts `this` alone at -0x10 because view 6's and the look-at's row0
+// (copies of the local.m CSE) merge into matrix's web (-0x20, live from the prologue), so no late-only slot is left for the this home; the original
+// has a slot {view 6 row0, look-at row2} that the this home joins (-0x1c), look-at row0 with pos (-0x30) and the row2 z temps in matrix's slot (-0x20).
+// Probe (not kept, unnatural): view 6 `float* row0 = row1 - 4;` (row0 no longer a copy of the CSE) puts view 6 row0 at the original's -0x1c and gives
+// 848 / raw 262, but `this` stays at -0x10; the same in the look-at 897, both 848. No effect or worse: row0 = matrix / local.m + 0 / &local.m[1] - 1 in
+// view 6 (CSE'd, 861-863), view 6 rows via &matrix[0/4/8] (1003), look-at row0 = matrix (909), look-at rows declared row2 first (860, slots unchanged),
+// view 6 row0 declared after the dot (942), STEP_CAR as a static inline accessor (864), fewer `this` reads (hasPrevious / reset / car->body->size
+// probes: this stays at -0x10, so its rank is not count-marginal), zoneFov declared at the zone block top (2778), zone->fov read directly at both
+// uses (963: the compare reads the member, the original reads the [ebp+8] home), c += p0 as `c.y = p0.y + c.y` (identical: the fld p0.y; fadd c.y
+// order stays), Vec3 c(d.x * 0.5f, ...) (2233), f[3] initialised in its declaration (863) or declared earlier (861).
+// 2026-12-17 (iteration 256, math-level sweep): sqrtf 861 -> 863, fabsf 861 -> 863; not kept.
 void ViewManager::FUN_00456b10(float dt)
 {
     float* matrix = local.m;
     frameTime = dt;
     float* pos = &position.x;
+    // 2026-12-17 (iteration 255): stored x, y, z (was x, z, y: `previousPosition[0] = pos[0]; previousPosition[2] = pos[2];
+    // previousPosition[1] = pos[1];`). The scheduler then loads pos.y early and stores z first, as the original.
     previousPosition[0] = pos[0];
-    previousPosition[2] = pos[2];
     previousPosition[1] = pos[1];
+    previousPosition[2] = pos[2];
     memcpy(previous.m, matrix, sizeof(local.m));
     if (reset) {
         hasPrevious = 0;
@@ -626,7 +645,8 @@ void ViewManager::FUN_00456b10(float dt)
             float* result = (float*)&eye;
             G2_TRANSFORM_ADD();
         }
-        float zoneFov = G2_PassFloat(zone->fov);
+        float zoneFov = zone->Fov(); // 2026-12-17 (iteration 255): was G2_PassFloat(zone->fov)
+
         look.x = zone->position.x;
         look.y = zone->position.y;
         look.z = zone->position.z;

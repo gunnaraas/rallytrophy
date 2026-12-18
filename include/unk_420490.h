@@ -89,6 +89,8 @@ public:
     unsigned int res;
 };
 
+// 2026-12-17 (iteration 262): OutStr and FullStr are no longer used (StageEntry's strings are std::string); retiring them flips
+// the reactor FUN_004a2440 (src/winmain.cpp, 0 -> 1973 differing: the symbol count before it), so they stay declared.
 // Inline constructor, out-of-line destructor (_Tidy(true), 0x402700).
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
@@ -139,11 +141,21 @@ class StageEntry {
 public:
     StageEntry();                      // 0x421a80
     ~StageEntry();                     // 0x421b80
+    // 2026-12-17 (iteration 262): the ten strings are real std::string members (were the StrT / OutStr / FullStr stand-ins, read
+    // through `*(std::string*)&e->f` casts in StageScreen::LoadCars / RefreshUnits); every function of src/unk_420490.cpp keeps its
+    // bytes (StageEntry's constructor 0x421a80 and destructor 0x421b80 included). Old lines:
+#if 0
     StrT s0, s1, s2, s3, s4, s5;       // 0x00..0x50
     OutStr a;                          // 0x60
     OutStr b;                          // 0x70
     FullStr c;                         // 0x80
     OutStr d;                          // 0x90
+#endif
+    std::string s0, s1, s2, s3, s4, s5; // 0x00..0x50
+    std::string a;                     // 0x60
+    std::string b;                     // 0x70
+    std::string c;                     // 0x80
+    std::string d;                     // 0x90
     Holder2* h0;                       // 0xa0
     Holder1* h1;                       // 0xa4
 };
