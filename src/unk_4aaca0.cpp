@@ -18,6 +18,7 @@
 // sizes and insdiff --norm counts are unchanged (ConvertImageFormat 1241 bytes/333 lines, FUN_004ab910 51/6, FUN_004abf30 474/104, FUN_004ac920 886/6, FUN_004ad1d0 21/8).
 #include <string.h>
 #include <string>
+#include "xstring_rep.h"         // 2026-12-17 (iteration 261): AStr / CStr's shared std::string part
 #include <stdexcept>
 #include "rallytrophy.h"
 #include "unk_4aaca0.h"
@@ -176,10 +177,17 @@ extern void __cdecl PoolFree(void* p);              // 0x4bd000 (operator delete
 
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
+// 2026-12-17 (iteration 261): the allocator/ptr/len/res members, Refcnt and TidyIn are the shared XStringRep (include/xstring_rep.h).
+#if 0 // 2026-12-17 (iteration 261): XStringRep base. Old lines:
 struct AStr {
     std::allocator<char> alloc; char* ptr; unsigned int len; unsigned int res;
+#endif
+struct AStr : XStringRep {
     void Assign(const char* s, unsigned int n);
+#if 0 // 2026-12-17 (iteration 261): XStringRep base. Old line:
     AStr(const char* const& s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { ptr = 0; len = 0; res = 0; Assign(s, strlen(s)); }
+#endif
+    AStr(const char* const& s, const std::allocator<char>& al = std::allocator<char>()) : XStringRep(al) { ptr = 0; len = 0; res = 0; Assign(s, strlen(s)); }
     // 2026-12-17 (iteration 260): BEHAVIOUR FIX: the destructor is std::string's (`~basic_string() {_Tidy(true); }`, _Tidy
     // expanded): the empty one never freed the throw's string temporary when the unwind funclet ran it (the original's funclets
     // jump to the std::string destructor 0x430720). Bytes of every function in the file unchanged; ehcheck --nonmatching: the
@@ -188,6 +196,7 @@ struct AStr {
     ~AStr() {}
 #endif
     ~AStr() { TidyIn(true); }
+#if 0 // 2026-12-17 (iteration 261): now XStringRep's (include/xstring_rep.h). Old lines:
     unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }   // xstring's _Refcnt
     void TidyIn(bool built)                                              // xstring's _Tidy, expanded
     {
@@ -199,15 +208,23 @@ struct AStr {
             --Refcnt(ptr);
         ptr = 0, len = 0, res = 0;
     }
+#endif
 };
 #pragma comment(linker, "/alternatename:?Assign@AStr@@QAEXPBDI@Z=?assign@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@PBDI@Z")
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
+// 2026-12-17 (iteration 261): the allocator/ptr/len/res members, Refcnt and TidyIn are the shared XStringRep (include/xstring_rep.h).
+#if 0 // 2026-12-17 (iteration 261): XStringRep base. Old lines:
 struct CStr {
     std::allocator<char> alloc; char* ptr; unsigned int len; unsigned int res;
+#endif
+struct CStr : XStringRep {
     bool Grow(unsigned int n, bool trim);
     void Eos(unsigned int n);
+#if 0 // 2026-12-17 (iteration 261): XStringRep base. Old line:
     CStr(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al) {
+#endif
+    CStr(const char* s, const std::allocator<char>& al = std::allocator<char>()) : XStringRep(al) {
         ptr = 0; len = 0; res = 0;
         unsigned int n = strlen(s);
         if (Grow(n, true)) { memcpy(ptr, s, n); Eos(n); }
@@ -220,6 +237,7 @@ struct CStr {
     ~CStr() {}
 #endif
     ~CStr() { TidyIn(true); }
+#if 0 // 2026-12-17 (iteration 261): now XStringRep's (include/xstring_rep.h). Old lines:
     unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }   // xstring's _Refcnt
     void TidyIn(bool built)                                              // xstring's _Tidy, expanded
     {
@@ -231,6 +249,7 @@ struct CStr {
             --Refcnt(ptr);
         ptr = 0, len = 0, res = 0;
     }
+#endif
 };
 #pragma comment(linker, "/alternatename:?Grow@CStr@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
 #pragma comment(linker, "/alternatename:?Eos@CStr@@QAEXI@Z=?_Eos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")

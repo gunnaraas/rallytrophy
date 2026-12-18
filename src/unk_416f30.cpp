@@ -6,6 +6,7 @@
 #include "stage.h"             // 2026-12-15 (iteration 228): the full Stage; Load / Reset / NearSphere are its members (the PropStage view is gone)
 #include "unk_416f30.h"
 #include <string>
+#include "xstring_rep.h"         // 2026-12-17 (iteration 261): PropPath's shared std::string part
 #include <stdlib.h>
 #include <math.h>
 #include "rallytrophy.h"
@@ -178,13 +179,20 @@ struct AnimStageView {
 // Path strings of PropStage::Load: assign (0x4024f0) and append (0x403ba0) out of line, destructor 0x430720.
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct PropPath {
+// 2026-12-17 (iteration 261): the allocator/ptr/len/res members and the destructor's TidyIn are the shared XStringRep
+// (include/xstring_rep.h); the destructor is <xstring>'s `~basic_string() {_Tidy(true); }` shape instead of the real
+// destructor called through a cast. Every function of this file identical (Stage::FUN_00417540 1480, raw insdiff unchanged).
+struct PropPath : XStringRep {
     // 2026-12-15 (iteration 228): the source is Stage::name (StString, same layout), no longer a std::string view of it; old line:
 #if 0
     PropPath(const std::string& x) : alloc(*(const std::allocator<char>*)&x) { Tidy(false); Assign(x, 0, std::string::npos); }
 #endif
+#if 0 // 2026-12-17 (iteration 261): XStringRep base, xstring's destructor shape. Old lines:
     PropPath(const StString& x) : alloc(x.alloc) { Tidy(false); Assign(x, 0, std::string::npos); }
     ~PropPath() { ((std::string*)this)->~basic_string(); }
+#endif
+    PropPath(const StString& x) : XStringRep(x.alloc) { Tidy(false); Assign(x, 0, std::string::npos); }
+    ~PropPath() { TidyIn(true); }
     void Tidy(bool built);                                               // 0x402700
 #if 0
     PropPath& Assign(const std::string& x, unsigned int pos, unsigned int n); // 0x4024f0
@@ -193,10 +201,12 @@ struct PropPath {
     PropPath& Append(const char* s, unsigned int n);                     // 0x403ba0
     PropPath& operator+=(const char* s) { return Append(s, strlen(s)); }
     const char* c_str() const { return ptr == 0 ? NullStr::Get() : ptr; }
+#if 0 // 2026-12-17 (iteration 261): XStringRep's. Old lines:
     std::allocator<char> alloc;
     char* ptr;
     unsigned int len;
     unsigned int res;
+#endif
 };
 
 // Loop locals of PropStage::Load (both have empty destructors: cleanup states 2 and 3).
@@ -345,6 +355,7 @@ void Stage::Reset()
 // 2026-12-16 (iteration 248): POS += r0 operand order, 3 more spellings (all 233, worse than 227): `POS.x = r[0] + POS.x; POS.y += ..`, `POS.k = POS.k + r[k]` x3, `POS.k += r[k]` x3 (scalar statements instead of AVec::operator+=). Left: DIR / ov copies store x before the lea, edi = 1 CSE, scan-loop base+off CSE, register choices.
 // 2026-12-16 (iteration 248 merge): the redundant-second-sum form above was NOT merged — steering is allowed only in exact functions; it is recorded as the lead that reaches the original size (keep it in mind if the rest of the function goes exact).
 // 2026-12-17 (iteration 255, ~90 compiles): 2338 -> 2332 bytes (= original), 1547 -> 1480 differing, raw insdiff 307 -> 293 lines, 156 -> 148 insns. Kept (natural): `w13a0 -= floorf(w13a0)` (math.h's float floor, one inline level: VC6 keeps the sum on the x87 stack, `fst ph; fst w13a0; fstp qword; call floor; fsubr ph` exactly as the original; `floor(float)` is the C++ overload that calls floorf, a second inline level that spills and int-copies the sum; this replaces iteration 248's redundant-second-sum fakematch); `(frontNormal.y + backNormal.y)` (fld backNormal.y; fadd frontNormal.y as the original); the ov normalise as `*ov *= 1 / ov->Length()` (identical bytes, the original's fld z/y/x reloads are AVec::Length). No effect / worse: `floor((double)w)` and `(float)(w - floor((double)w))` (1547 / 1996), `w = w - floor(w)` (2328 B, 1997), `ph = w + e; w = ph; w = ph - floor((double)ph)` (1547); POS += as scalar statements in four spellings (2344 B, 159 insns: r reloaded) and AVec::operator+= as `x = v.x + x` (identical: VC6 normalises; after floorf the x and y adds load r first, the original POS first); ov / o2 as AnimVec* (identical or 2340 B); `up` declared after `active = 1` (155 insns), DIR through an `AnimVec& dir` reference with dir.y zeroed through SV or the reference, with and without that `up` move (2303-2312 B: the copy fuses into the subtract); `float len = ov->Length()` (identical); reorder.py over the DIR block (no reorderable change) and the tail (lo.z / hi.y swap: 147 insns but 1583 bytes, not kept). Left: pos / ms / DIR scheduling (the original loads local30 first and stores ms before pos.y, so eax is free for the `lea eax,[esi+0x1390]` before the first dir store; ours stores dir.x through [esi+0x1390]), edi = 1 CSE, register rotation (ms update ebx/edi, lo/hi int copies eax/ecx/edx shifted by one), scan-loop base+off CSE, POS += x / y operand order, ov copy via an extra edx copy and fst z instead of fstp / fld.
+// 2026-12-17 (iteration 261): PropPath (Stage::Load's path string, same TU) given <xstring>'s destructor shape through the shared XStringRep: this function unchanged (2332 B, 1480 differing, raw insdiff identical); it has no string, so the iteration-260 append lever has nothing to act on here.
 void Stage::FUN_00417540(Player* player, int time, int dt)
 {
 #if 0 // 2026-12-15 (iteration 244): Car is complete here (include/unk_45e480.h); the body is Car::body. Old line:

@@ -29,6 +29,9 @@ struct Mat4Local {
     float m[16];
 };
 #endif
+// 2026-12-17 (iteration 261): ShadowBody is SceneNode (include/scene_object.h): pos = position 0x14, matA = local 0x20, matB = world
+// 0x60; the body is the car's CarBody (CarShadowTarget::Update, include/unk_469630.h). ShadowUpdater::Update takes SceneNodes. Old text:
+#if 0
 // Position and matrices of a body / caster (see RenderCaster in unk_469630.h).
 struct ShadowBody {
     unsigned char unk0[0x14];
@@ -42,8 +45,12 @@ struct ShadowBody {
     SceneTransform matA;           // 0x20
     SceneTransform matB;           // 0x60
 };
+#endif
 struct ShadowUpdater {
     std::vector<ShadowMesh*> meshes;   // 0x00 (allocator), begin 0x04, end 0x08
+#if 0 // 2026-12-17 (iteration 261): SceneNode. Old line:
     void Update(ShadowBody* body, ShadowBody* cam, const float* centre, float radius); // 0x4b9d30
+#endif
+    void Update(SceneNode* body, SceneNode* cam, const float* centre, float radius); // 0x4b9d30
 };
 #endif

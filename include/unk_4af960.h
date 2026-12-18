@@ -44,6 +44,11 @@ class BmfPointerVector : public std::vector<void*> {
 public:
     void Insert(iterator, unsigned int, void* const&); // 0x4bc680
 };
+// 2026-12-17 (iteration 261): not converted to the shared XStringRep (include/xstring_rep.h): with `~BmfTag() { TidyIn(true); }`
+// ModelFile::ModelFile 0x4af950 (src/unk_4af230.cpp) goes 0 -> 87 differing (1227 B): the original calls _Tidy(true) 0x402700
+// for the tag and expands the BmfString's, ours the reverse (slots swap); as `struct BmfTag : ModelRecordString` (ctor through
+// the base, the casts gone, implicit destructor) ModelFile::ModelFile 1235 B / 535 and ModelFile::ReadMesh 1334 B / 423.
+// The real type is a copy of ModelNamedValue (std::string name + value); the cast destructor keeps the original's call here.
 struct BmfTag {
     BmfTag(const ModelNamedValue& s) : alloc(*(const std::allocator<char>*)&s) {
         ((ModelRecordString*)this)->Tidy(false);

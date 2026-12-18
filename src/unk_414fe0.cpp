@@ -10,6 +10,7 @@
 #include "unk_414fe0.h"
 // Stage sound loader (0x415370). Map: analysis/range-409690.md. Offsets are raw (the Stage class is declared elsewhere).
 #include <string>
+#include "xstring_rep.h"         // 2026-12-17 (iteration 261): LoadSoundsPath's shared std::string part
 #include "unk_415370.h"
 #include "rallytrophy.h"
 #include "sound.h"
@@ -127,14 +128,22 @@ struct StageSurfaceSounds {
 // VC6 std::string layout twin for LoadSounds' mixed out-of-line and inline path operations.
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct LoadSoundsPath {
+// 2026-12-17 (iteration 261): the allocator/ptr/len/res members and the destructor's TidyIn are the shared XStringRep
+// (include/xstring_rep.h); the destructor is <xstring>'s `~basic_string() {_Tidy(true); }` shape instead of the real
+// destructor called through a cast.
+struct LoadSoundsPath : XStringRep {
+#if 0 // 2026-12-17 (iteration 261): XStringRep base, xstring's destructor shape. Old lines:
     LoadSoundsPath() : alloc(std::allocator<char>()) { Tidy(false); }
     LoadSoundsPath(const std::string& x) : alloc(*(const std::allocator<char>*)&x)
+    ~LoadSoundsPath() { ((std::string*)this)->~basic_string(); }
+#endif
+    LoadSoundsPath() : XStringRep(std::allocator<char>()) { Tidy(false); }
+    LoadSoundsPath(const std::string& x) : XStringRep(*(const std::allocator<char>*)&x)
     {
         Tidy(false);
         Assign(x, 0, std::string::npos);
     }
-    ~LoadSoundsPath() { ((std::string*)this)->~basic_string(); }
+    ~LoadSoundsPath() { TidyIn(true); }
     void Tidy(bool built);                                                        // 0x402700
     LoadSoundsPath& Assign(const std::string& x, unsigned int pos, unsigned int n); // 0x4024f0
     LoadSoundsPath& AppendOut(const char* s, unsigned int n);                     // 0x403ba0
@@ -154,9 +163,11 @@ struct LoadSoundsPath {
     void AppendString(const std::string& s) { AppendStringCall(s, 0, std::string::npos); }
     const char* c_str() const { return ptr == 0 ? NullStr::Get() : ptr; }
     std::string& Str() { return *(std::string*)this; }
+#if 0 // 2026-12-17 (iteration 261): XStringRep's. Old lines:
     std::allocator<char> alloc;
     char* ptr;
     unsigned int len, res;
+#endif
 };
 
 // FUNCTION: RALLYTROPHY 0x414fe0

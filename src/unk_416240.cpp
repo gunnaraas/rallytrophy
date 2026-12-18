@@ -10,6 +10,7 @@
 // Stage sound-point loader (0x416260): data/stage<N>.npf (0x2c-byte records at +0x24c8, count +0x24cc)
 // and data/stage<N>.spf (SoundSource array at +0x24d4, count +0x24d0).
 #include <string>
+#include "xstring_rep.h"         // 2026-12-17 (iteration 261): SndPath's shared std::string part
 #include <new>
 #include <stdlib.h>
 #include <string.h>
@@ -49,8 +50,12 @@ extern char DAT_00508440[];   // _itoa scratch buffer
 // in-loop assign/append expanded with _Eos inline.
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct SndPath {
+// 2026-12-17 (iteration 261): the allocator/ptr/len/res members, Refcnt and TidyIn are the shared XStringRep (include/xstring_rep.h).
+struct SndPath : XStringRep {
+#if 0 // 2026-12-17 (iteration 261): XStringRep base. Old line:
     SndPath(const std::string& x) : alloc(*(const std::allocator<char>*)&x) { Tidy(false); Assign(x, 0, std::string::npos); }
+#endif
+    SndPath(const std::string& x) : XStringRep(*(const std::allocator<char>*)&x) { Tidy(false); Assign(x, 0, std::string::npos); }
     // 2026-12-17 (iteration 260): the destructor is <xstring>'s `~basic_string() {_Tidy(true); }` with _Tidy's body inline
     // (TidyIn, the same function as the out-of-line Tidy 0x402700, as VC6 expands it here), not the real destructor called
     // through a cast: that extra inline level put path.len before path.ptr at all five append copies of LoadSoundFiles
@@ -59,6 +64,7 @@ struct SndPath {
     ~SndPath() { ((std::string*)this)->~basic_string(); }
 #endif
     ~SndPath() { TidyIn(true); }
+#if 0 // 2026-12-17 (iteration 261): now XStringRep's (include/xstring_rep.h). Old lines:
     unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }   // xstring's _Refcnt
     void TidyIn(bool built)                                              // xstring's _Tidy, expanded
     {
@@ -70,6 +76,7 @@ struct SndPath {
             --Refcnt(ptr);
         ptr = 0, len = 0, res = 0;
     }
+#endif
     void Tidy(bool built);                                               // 0x402700
     SndPath& Assign(const std::string& x, unsigned int pos, unsigned int n); // 0x4024f0
     SndPath& AppendOut(const char* s, unsigned int n);                   // 0x403ba0
@@ -123,10 +130,12 @@ struct SndPath {
         }
     }
     const char* c_str() const { return ptr == 0 ? NullStr::Get() : ptr; }
+#if 0 // 2026-12-17 (iteration 261): XStringRep's. Old lines:
     std::allocator<char> alloc;
     char* ptr;
     unsigned int len;
     unsigned int res;
+#endif
 };
 
 // FUNCTION: RALLYTROPHY 0x416240

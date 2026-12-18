@@ -7241,3 +7241,87 @@ Untouched by this sweep: floor sites (445e80 tried before, worse), `double`-valu
   unwind; the EH-sequence difference is the zero register (ebx vs ebp), not a different unwind order. Car::PlaceAt at the original
   size, 745 -> 143 (EmptyBlock<0x34>::MinLength accessor; no reactor moved). Mat4Local retired for SceneTransform (phantoms 515 ->
   513). Lead: ShadowBody has SceneNode's layout (position 0x14, local 0x20, world 0x60) — retype to retire another view.
+
+## Iteration 261 (string stand-in destructors, ShadowBody) (2026-12-17)
+
+- **Shared <xstring>-shaped stand-in part: include/xstring_rep.h `XStringRep`** (allocator, ptr, len, res; xstring's _Refcnt as
+  `Refcnt` and _Tidy expanded as `TidyIn(bool)`; ctor `XStringRep(const std::allocator<char>&)`). A stand-in derives from it and its
+  destructor is `~X() { TidyIn(true); }` = <xstring>'s `~basic_string() {_Tidy(true); }`, not the real destructor called through a
+  cast to std::string (iteration 260's lever). Each stand-in keeps its own out-of-line members (Tidy 0x402700, Assign, Grow, ...).
+  Per stand-in (single-file compiles of every including TU, per-function listing compared with the baseline):
+  - converted, every function identical: PropPath (src/unk_416f30.cpp: Stage::Load exact; Stage::FUN_00417540 2332 B / 1480, raw
+    insdiff identical: it has no string, the append lever has nothing to act on), LoadSoundsPath (src/unk_414fe0.cpp, 11/11),
+    DefStr (src/unk_4b8b10.cpp, 14/14, ehcheck 2 identical), ModelRecordString (include/unk_4af230.h; fields were size/capacity;
+    all 8 TUs through unk_4af960.h identical, including the other agent's src/unk_4af230.cpp), ModelUploadCreateMessage
+    (include/unk_4ae4b0.h; no function uses it), and the iteration-260 copies SndPath (src/unk_416240.cpp, LoadSoundFiles still
+    exact) and AStr / CStr (src/unk_4aaca0.cpp: 2282/1241, 51, 474, 886 unchanged) now share the base instead of their own copies.
+  - **BEHAVIOUR FIX: CStr in src/unk_419f00.cpp had an empty destructor** (the iteration-260 pattern): the "missing collision model"
+    temporary of ColModel::ColModel 0x419f30's throw was never freed. Now `~CStr() { TidyIn(true); }`; bytes unchanged (2380 / 761);
+    ehcheck --nonmatching: the state-0 funclet finding (orig jmp 0x430720, built ??1CStr) is gone (??1CStr is now the std::string
+    destructor's body). The scan over every struct with a std::allocator<char> member found no other owning stand-in with an empty
+    or missing destructor (SkStr, C4_LineLayout, FlareStringBase and the `int alloc` / `BYTE alloc[4]` structs are views of real strings).
+  - not converted: BmfTag (include/unk_4af960.h): with TidyIn ModelFile::ModelFile 0x4af950 (other agent's TU) 0 -> 87 differing (the
+    original calls _Tidy(true) for the tag and expands the BmfString's; ours the reverse); as `BmfTag : ModelRecordString` 1235 B / 535
+    and ModelFile::ReadMesh 1334 B / 423. NameStr (src/unk_411170.cpp, not in the brief, same cast destructor): LoadConfig 0x411600
+    0 -> 6 (reactor); the include alone is exact, the base with the cast destructor also 6, so it is the symbol count; typedef probe
+    k = 0..8 before LoadConfig: 6, 9, 9, 6, 9, exact, 6, 6, exact; no evidenced declaration of weight 5 / 8 found, reverted with a
+    dated note. BmfDirString (src/unk_4af230.cpp) is the other agent's file: not touched.
+  - Not swept: the ~20 stand-ins whose destructor already is xstring-shaped with their own copy (`Free(true)` / `Tidy(true)` /
+    the _Tidy body written in the destructor: PinnedString, SceneName, PathString, StrT, TS_Str, H4D_Str, ...): sharing XStringRep
+    there is dedup only and several reach the reactors (scene_object.h's SceneName reaches all six).
+- **ShadowBody retired: it is SceneNode** (include/unk_4b9d30.h, old struct in `#if 0`): ShadowUpdater::Update(SceneNode* body,
+  SceneNode* cam, ...), matB = world, matA = local, pos = position (ScenePoint, so `w` is a ScenePoint, Set3 takes one and
+  `w - cam->position` is ScenePoint::operator-, the same 0x414330). ShadowUpdater::Update unchanged (1704 B, 1195 differing, raw insdiff
+  366 identical); unk_4ae4b0 / unk_4b5140 / unk_4b5360 identical. Phantoms unchanged (ShadowBody had no methods).
+  - Lead: CarShadowTarget (include/unk_469630.h, Car+0x20f0) is a ShadowUpdater (phantom row CarShadowTarget::Update -> 0x4b9d30);
+    retiring it needs Car::UpdateShadowTarget's `int a` (the camera) typed as SceneNode* through UpdateLighting and the Car
+    prototypes in unk_45e480.h / unk_481390.h (the latter reaches the reactors); not done.
+- Reactors: no header step reached them (xstring_rep.h is included only by the converted TUs; unk_4af230.h / unk_4af960.h /
+  unk_4ae4b0.h / unk_4b9d30.h reach none of the six reactor TUs); NameStr's flip above was measured and reverted.
+- Result (one full run): MATCH 2025 / NONMATCHING 60 / DIFF 0 / COMPILE FAILED 0; reloccheck 104 findings, 0 definite; relocset 6;
+  ehcheck 2 definite; phantoms 513 definite (analysis/phantom-findings.txt regenerated whole: only line numbers moved in the converted
+  files). Changed: include/xstring_rep.h (new), include/unk_4af230.h, include/unk_4af960.h (note only), include/unk_4ae4b0.h,
+  include/unk_4b9d30.h, src/unk_416f30.cpp, src/unk_416240.cpp, src/unk_414fe0.cpp, src/unk_4b8b10.cpp, src/unk_4aaca0.cpp,
+  src/unk_419f00.cpp, src/unk_411170.cpp (note only), src/unk_4b9d30.cpp, analysis/phantom-findings.txt, this section. Every `//` line of
+  the main repo's versions of the changed files is present. ~50 single-file compiles + 1 full run.
+
+## Iteration 261 (ReadBatch, PlaceAt) (2026-12-17)
+
+- **ModelFile::ReadBatch 0x4b1af0 (src/unk_4af230.cpp): EXACT (970 B; was 86 differing).** Two changes together: the throw's message is a
+  real `std::string("BMF batch chunk failed ...")` temporary (was `*(std::string*)&BatchStr(...)`, a cast between unrelated types), and the
+  named colour `DWORD c = rec.color | 0xff000000;` that ReadBatchSmall already has (tagged `// fakematch:` the same way). Measured: real
+  string alone 970 / 86 (the rotation hunk), named colour with BatchStr 969 / 601 (file / ntris ebx / ebp swap), both 970 / 0. So the
+  long-standing "deciding difference between Big and Small outside the colour statement" (iterations 242-248) is the message string: the
+  original ReadBatch builds a real std::string there, ReadBatchSmall the stand-in shape (with std::string in Small: 964 / 963 B, 599,
+  the swap appears there instead). Same family as iteration 260's lever: the inline structure of the string construction decides a
+  register tie elsewhere in the function. Old lines in dated `#if 0`; attempt history moved verbatim to analysis/history/unk_4b1af0.md.
+  ehcheck: the file's 12 EH functions identical.
+- **String stand-in destructors in <xstring>'s shape (same file, bytes unchanged):** BmfDirString (`((std::string*)this)->~basic_string()`
+  cast, the brief's target), BStr and BatchStr (`Tidy(true)` out of line) now have `~X() { TidyIn(true); }` with _Tidy's body expanded
+  (Refcnt / TidyIn, as SndPath in src/unk_416240.cpp). The out-of-line ??1BmfDirString / ??1BStr / ??1BatchStr are byte-identical to the
+  original's 0x430720 (objcmp; BStr / BatchStr were `push 1; call _Tidy` bodies before). Every function of the file kept its bytes
+  (ModelFile::ModelFile, ReadMesh, ReadBatchSmall included); the BmfDirString change alone left ReadBatch at 86.
+- **Car::PlaceAt 0x45cc30 (src/unk_45ad10.cpp): no change kept (3623 / 143, raw insdiff 54), ~14 compiles + 4 VC6 toy probes.** No effect or
+  worse: W4_Scale(dir, k) helper in the settle loop (143) or loops 1-2 (2014: k no longer stored), k before the dir copy (926), per-component
+  `*= -len` (258), limit store before Erase (208), `TriCollector& q`, q through a cast view, the world copy as a SceneTransform assignment
+  (all 143, identical). Toy probes of the post-Erase block (q = &member, sphere through this, mn/mx locals): every spelling and five store
+  orders put the immediate limit store last, as ours; stores through q and this reorder freely (no alias barrier), so the original's early
+  limit store has another cause.
+- **Car::UpdateWheelContact 0x45c700: no change kept (1138 / 235), ~4 compiles.** Lead: the pair copy through a pointer (`const W6_Pair* pr =
+  &st->pair[...]; ... = *pr;`, one-use, not kept) gives the original's `lea eax,[eax+ecx*8+0x38c]; mov eax,[eax+4]` (1141 B, 239): 3 of
+  the 6-byte gap; the rest is the wheelSurface walk pointer reloaded from its slot in the surface block. Frame: the original puts pNew in
+  t's slot (-0x24) and vNew at -0x20, ours the reverse (a 4:4 count tie); operand/compare spellings and `pNew += prev` do not move it.
+- Result (one full run): MATCH 2026 / NONMATCHING 59 / DIFF 0 / COMPILE FAILED 0; reloccheck 104 findings, 0 definite; relocset 6 of 59;
+  ehcheck 2 definite (503 MATCH functions with EH, ReadBatch now among the identical); phantoms 513 definite (analysis/phantom-findings.txt
+  and eh-findings.txt regenerated whole: line-number shifts in src/unk_4af230.cpp and the EH counts only). Changed: src/unk_4af230.cpp,
+  src/unk_45ad10.cpp (attempt lines only), analysis/history/unk_4b1af0.md, analysis/phantom-findings.txt, analysis/eh-findings.txt, this
+  section (no header). Every `//` line of the main repo's versions of both files is present (ReadBatch's marker and notes in
+  analysis/history/unk_4b1af0.md). ~45 single-file compiles + ~4 toy probes + 1 full run.
+- Merge review (iteration 261): both accepted. ModelFile::ReadBatch EXACT (2026): the throw's message is a real std::string
+  temporary (was `*(std::string*)&BatchStr(...)`, a cast between unrelated types) plus ReadBatchSmall's named colour (tagged
+  fakematch; allowed as the function is exact) — the Big/Small difference iterations 242-248 could not find was the message string.
+  New include/xstring_rep.h: one XStringRep base (<xstring>'s _Tidy inline) shared by SndPath, AStr/CStr, PropPath, LoadSoundsPath,
+  DefStr, ModelRecordString, ModelUploadCreateMessage (same bytes everywhere); BmfDirString/BStr/BatchStr in unk_4af230.cpp got the
+  same shape in parallel (fold them onto XStringRep next). BEHAVIOUR FIX: ColModel's CStr had an empty destructor (the "missing
+  collision model" throw leaked its string). ShadowBody retired: it is SceneNode (same bytes). Not converted: BmfTag (ModelFile ctor
+  0 -> 87), NameStr (LoadConfig reactor flips 0 -> 6). Lead: CarShadowTarget (Car+0x20f0) is a ShadowUpdater.

@@ -2,6 +2,7 @@
 // 2026-12-14 (TU merge): unk_419f30.cpp (ColModel ctor 0x419f30) and unk_41a890.cpp (ctor 0x41a890) merged in. Evidence: both sit between this file's 0x419f00 and 0x41b190 in the original's address order (interleave); no mutable object is shared. The two ColModel ctors now need `// SYMBOL:` markers; the duplicate V3D/LV/LT/LL definitions were dropped. Bytes identical (ColModel 0x419f30 still 2380 bytes / 761 differing).
 // 2026-12-14 (TU split, iteration 172): the tail 0x41b7f0..0x41b990 (ColHolder, ColPtr) is a different TU (pair 0x41b7c0 ends this one at 0x41b730): moved to unk_41b7f0.cpp. The interleave above (0x419f30/0x41a890 between this file's functions) is within one segment and still holds.
 #include <string>
+#include "xstring_rep.h"         // 2026-12-17 (iteration 261): CStr's shared std::string part
 #include "unk_419f00.h"
 #include <math.h>
 // Collision model constructor (0x419f30): filters triangles of a source mesh, welds vertices, builds the edge table.
@@ -18,16 +19,27 @@ extern float DAT_004e1348;
 struct ColSrc { int f[11]; char flag; };
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
+// 2026-12-17 (iteration 261): BEHAVIOUR FIX: the destructor is std::string's (`~basic_string() {_Tidy(true); }`, the shared
+// XStringRep's TidyIn): the empty one never freed the "missing collision model" temporary of the throw. Old lines:
+#if 0
 struct CStr {
     std::allocator<char> alloc; char* ptr; unsigned int len; unsigned int res;
+#endif
+struct CStr : XStringRep {
     bool Grow(unsigned int n, bool trim);
     void Eos(unsigned int n);
+#if 0 // 2026-12-17 (iteration 261): XStringRep base. Old line:
     CStr(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al) {
+#endif
+    CStr(const char* s, const std::allocator<char>& al = std::allocator<char>()) : XStringRep(al) {
         ptr = 0; len = 0; res = 0;
         unsigned int n = strlen(s);
         if (Grow(n, true)) { memcpy(ptr, s, n); Eos(n); }
     }
+#if 0 // 2026-12-17 (iteration 261): BEHAVIOUR FIX (above). Old line:
     ~CStr() {}
+#endif
+    ~CStr() { TidyIn(true); }
 };
 #pragma comment(linker, "/alternatename:?Grow@CStr@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
 #pragma comment(linker, "/alternatename:?Eos@CStr@@QAEXI@Z=?_Eos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")

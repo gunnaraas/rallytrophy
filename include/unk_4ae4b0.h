@@ -6,6 +6,7 @@
 #endif
 #include "model_cache.h"
 #include "unk_4b9d30.h"
+#include "xstring_rep.h"         // 2026-12-17 (iteration 261): ModelUploadCreateMessage's shared std::string part
 // Plugin buffer interface shared by vertex and index buffers.
 class ModelUploadBuffer {
 public:
@@ -121,14 +122,24 @@ struct ModelUploadVertexUV {
 };
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
+// 2026-12-17 (iteration 261): the allocator/ptr/len/res members (were ptr, size, capacity) and the destructor's TidyIn are the
+// shared XStringRep (include/xstring_rep.h); the destructor is <xstring>'s `~basic_string() {_Tidy(true); }` shape instead of
+// the real destructor called through a cast. No function uses this stand-in at present (no bytes involved). Old lines:
+#if 0
 struct ModelUploadCreateMessage {
     ModelUploadCreateMessage(const char* s, const std::allocator<char>& a = std::allocator<char>()) : alloc(a) { Tidy(false); Assign(s, strlen(s)); }
     ~ModelUploadCreateMessage() { ((std::string*)this)->~basic_string(); }
+#endif
+struct ModelUploadCreateMessage : XStringRep {
+    ModelUploadCreateMessage(const char* s, const std::allocator<char>& a = std::allocator<char>()) : XStringRep(a) { Tidy(false); Assign(s, strlen(s)); }
+    ~ModelUploadCreateMessage() { TidyIn(true); }
     void Tidy(bool built); // 0x402700
     void Assign(const char* text, unsigned int count); // 0x404ba0
+#if 0 // 2026-12-17 (iteration 261): XStringRep's. Old lines:
     std::allocator<char> alloc;
     char* ptr;
     unsigned int size, capacity;
+#endif
 };
 // Mesh +0x28..+0x37: where the mesh's data landed in the shared vertex and index buffers.
 struct MeshBufferSlots {

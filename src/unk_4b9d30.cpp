@@ -27,7 +27,10 @@ struct V3Sub { float x, y, z; float* Sub(float* out, const float* o) const; }; /
 
 // Translation . row, written z, y, x as the original does (fixes the operand order of the inverse-matrix sums).
 static __forceinline float Dot3(const float* t, const float* r) { return t[2] * r[2] + t[1] * r[1] + t[0] * r[0]; }
+#if 0 // 2026-12-17 (iteration 261): ScenePoint (the SceneNode position and ScenePoint::operator-'s result). Old line:
 static __forceinline void Set3(float* d, const Vec3& v) { d[0] = v.x; d[1] = v.y; d[2] = v.z; }
+#endif
+static __forceinline void Set3(float* d, const ScenePoint& v) { d[0] = v.x; d[1] = v.y; d[2] = v.z; }
 // NONMATCHING: RALLYTROPHY 0x4b9d30 (draft: the world-point transform (centre*matA + pos) is the Xform asm block (frame now ebp as original; 1563 vs 1750 bytes, ~1395 differ mostly from shifts). Remaining: EH state 3 and sub esp 0x224 (ours 2 / 0x210), the original reuses the arg slots [ebp+8..0x14] for temporaries (more asm), different dot-product order in the vertex loop)
 // Tried 2026-10-30 night: cam/body matrices via local pointers (cm), 4 early + 5 late dtor objects (V3E w/tmp/X5) gives sp 0x224, EH state 3 and 1748 bytes (326->316 insns; cm alone 308); operand order of the translation products ignores source order, matrix slots ignore declaration order (original: invBody -0x230, invProd -0x1f0, clip -0x1b0, invCam -0x170, invAxes -0x130, prod -0xf0); X5 candidates u/a/d/up all worse.
 // Tried 2026-11-01 re-pass: vertex loop and pre-loop scaling rewritten to the original's fadd association (clip scaled in place after the q copy; u=(g3+g1)+(f4+ang), v=(f8-g2)-g4; a rounding fix, 316->319 insns only because of slot cascade); matrix declaration order (6 orders, incl. original slot order) and q.m[16] position make no difference to slots; temps/volatile on g2/g4 and bm-sum temp variants worse; 313-331 insns differ, too far for permute.
@@ -49,20 +52,22 @@ static __forceinline void Set3(float* d, const Vec3& v) { d[0] = v.x; d[1] = v.y
 // 2026-12-17 (iteration 259, structure, ~75 compiles): 942 -> 1195 differing (positional: frame now 0x224 = original, 1723 -> 1704 B), raw insdiff -/+ lines 463 -> 366, --norm 171 -> 94. BEHAVIOUR FIX: `av`, `up`/`u`, `d` and the c0..c2 camera copy are the rows of ONE Mat4Local `axes` (side, up, view direction, eye; the original's -0x4c..-0x10 block, EH state 5 = axes, not a Vec3): SetInverseOf(axes.m) reads the 3x3 rows at stride 4, so passing &av.x read unrelated stack floats as rows 1-2; and invAxes.m[13]/m[14] paired up/d's z with the camera's y (`u[2] * c1 + u[1] * c2`), now proper dots in the original's (y, z, x) order (m[12] keeps (x, z, y)). The second cross writes into the up row itself (re-orthogonalised up; the original's -0x3c). Also: Mat4Local declaration order axes, invAxes, clip, q (ehmap: state 6 = the SetInverseOf target, 7 = clip, 8 = q; bytes unchanged); the difference copied out of the operator- temporary through Set3 (no named Vec3: the original has no EH state for it; was state 9); the centre transform through the X87XformT inline (the original's param homes -0x58/-0x50 are shared with X87Cross's, i.e. an inline function, not hand-scheduled locals; the mA/mT/mO/mP one-use pointers are gone); x and z normalised in place (`x /= len; z /= len;`, the original spills len and divides from memory: fstp len; fdiv len; fld z; fdiv len); eye filled with Set3(eye, cam->pos) (reads [edi], [edi+8], [edi+4] off one &cam->pos base as the original). Old body: commit a150de8.
 // No gain (iteration 259): d normalise as double z/y holds in z, y, x order (norm 102-136), plain z*z + y*y + x*x (104), d/up as float[4] probe, c at function top, renames of invBody/invProd/invAxes for the slot ties (only toBody/toProd and swapped names flip invBody/invProd; none flips invCam/invAxes), Vec3 assignment through a cast for the temporary (same), header probe without ~Vec3 (same frame: the temporary stays at the frame bottom). Left: the operator- temporary sits at the frame bottom (orig -0x60 next to this, with the -0x58/-0x50 inline-param pool and len), so every slot below w is shifted by 0x10-0x1c; ang in a frame slot (orig cam's arg slot +0xc, as is f4; f8 at +8); z int copy hoisted into the invProd block; the X87Cross param homes are stored before the operator- call (orig after); dir normalise holds dir.z twice (fstp st(2) core); loop g2/g4 spills; Dot3 x-term operand ties.
 // 2026-12-17 (iteration 260): Mat4Local is SceneTransform and ShadowBody::matA / matB are SceneTransforms (include/unk_4b9d30.h): the matrix locals are SceneTransform, SetInverseOf takes the source matrix (body->matB, cam->matB, prod, axes) and Multiply its two operands by pointer (&body->matB, &invCam / &invAxes); bm / cm / matA reads go through .m. Same bytes (1704 B, 1195 differing, raw 366). Previous text: commit fe7f1da.
-void ShadowUpdater::Update(ShadowBody* body, ShadowBody* cam, const float* centre, float radius)
+// 2026-12-17 (iteration 261): ShadowBody is SceneNode (include/unk_4b9d30.h): body / cam are SceneNodes, matB = world, matA = local, pos = position (ScenePoint, so w is a ScenePoint and Set3 takes one; w - cam->position is ScenePoint::operator-, the same 0x414330). Same bytes (1704 B, 1195 differing, raw insdiff 366 identical); the other three TUs including unk_4b9d30.h identical per function.
+// 2026-12-18 (iteration 261 merge): ShadowBody retired for SceneNode (matB -> world, matA -> local, pos -> position, Vec3 w -> ScenePoint); the pre-retype lines are in git commit 52d9fe9.
+void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre, float radius)
 {
     SceneTransform invBody, invCam, prod, invProd;
-    float* bm = body->matB.m;
-    invBody.SetInverseOf(body->matB);
+    float* bm = body->world.m;
+    invBody.SetInverseOf(body->world);
     invBody.m[12] = -Dot3(bm + 12, bm);
     invBody.m[13] = -Dot3(bm + 12, bm + 4);
     invBody.m[14] = -Dot3(bm + 12, bm + 8);
-    float* cm = cam->matB.m;
-    invCam.SetInverseOf(cam->matB);
+    float* cm = cam->world.m;
+    invCam.SetInverseOf(cam->world);
     invCam.m[12] = -Dot3(cm + 12, cm);
     invCam.m[13] = -Dot3(cm + 12, cm + 4);
     invCam.m[14] = -Dot3(cm + 12, cm + 8);
-    prod.Multiply(&body->matB, &invCam);
+    prod.Multiply(&body->world, &invCam);
     invProd.SetInverseOf(prod);
     float* p = prod.m;
     invProd.m[12] = -Dot3(p + 12, p);
@@ -72,26 +77,26 @@ void ShadowUpdater::Update(ShadowBody* body, ShadowBody* cam, const float* centr
     p[14] = 0.0f;
     p[12] = 0.0f;
 
-    float z = cam->matB.m[10];
-    float x = cam->matB.m[8];
+    float z = cam->world.m[10];
+    float x = cam->world.m[8];
     if (x * x + z * z < DAT_004e1398) {
-        x = cam->matB.m[4];
-        z = cam->matB.m[6];
+        x = cam->world.m[4];
+        z = cam->world.m[6];
     }
-    Vec3 w;
+    ScenePoint w;
     float len = (float)sqrt(x * x + z * z);
     x /= len;
     z /= len;
     float ang = (float)((atan2(z, x) + DAT_004e2a20) * DAT_004e2a18);
 
-    X87XformT(&w.x, centre, body->matA.m, &body->pos.x);
+    X87XformT(&w.x, centre, body->local.m, &body->position.x);
     SceneTransform axes, invAxes, clip, q;
     // axes: the light's frame, rows side, up, view direction and eye position (inverted like the matrices above)
     float* side = &axes.m[0];
     float* up = &axes.m[4];
     float* dir = &axes.m[8];
     float* eye = &axes.m[12];
-    Set3(dir, w - cam->pos);
+    Set3(dir, w - cam->position);
 #if 0 // 2026-12-17 (iteration 256, math-level sweep): back to (float)sqrt: 945 -> 942 differing. Old line:
     float s = DAT_004e1348 / sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
 #endif
@@ -111,7 +116,7 @@ void ShadowUpdater::Update(ShadowBody* body, ShadowBody* cam, const float* centr
     side[1] = side[1] * ak;
     side[2] = side[2] * ak;
     X87Cross(up, dir, side);
-    Set3(eye, cam->pos);
+    Set3(eye, cam->position);
     double uy = up[1], uz = up[2];
     double ul = up[0] * up[0];
     ul = ul + uz * uz;
@@ -126,7 +131,7 @@ void ShadowUpdater::Update(ShadowBody* body, ShadowBody* cam, const float* centr
     invAxes.m[12] = -(eye[0] * side[0] + eye[2] * side[2] + eye[1] * side[1]);
     invAxes.m[13] = -(eye[1] * up[1] + eye[2] * up[2] + eye[0] * up[0]);
     invAxes.m[14] = -(eye[1] * dir[1] + eye[2] * dir[2] + eye[0] * dir[0]);
-    clip.Multiply(&body->matB, &invAxes);
+    clip.Multiply(&body->world, &invAxes);
 
     float k = DAT_004e1be8 / radius;
     for (int j = 0; j < 16; j++)
