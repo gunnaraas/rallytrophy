@@ -7325,3 +7325,87 @@ Untouched by this sweep: floor sites (445e80 tried before, worse), `double`-valu
   same shape in parallel (fold them onto XStringRep next). BEHAVIOUR FIX: ColModel's CStr had an empty destructor (the "missing
   collision model" throw leaked its string). ShadowBody retired: it is SceneNode (same bytes). Not converted: BmfTag (ModelFile ctor
   0 -> 87), NameStr (LoadConfig reactor flips 0 -> 6). Lead: CarShadowTarget (Car+0x20f0) is a ShadowUpdater.
+
+## Iteration 262 (real string messages) (2026-12-17)
+
+Task: replace the cast-built strings `*(std::string*)&X` with real std::string (or the real class) where every result stays
+identical or improves (lever: ModelFile::ReadBatch, iteration 261). ~70 single-file compiles + 2 full runs.
+
+| Site | Function | Change | Result |
+|---|---|---|---|
+| src/unk_40c790.cpp:1846 | Stage::InitEnvironment 0x4137c0 (NONMATCHING 183) | real message string / whole function on std::string | not kept (1971 / 2068 / 2388 / 2063; see below); stays 183 |
+| src/unk_4af230.cpp:319 | ModelFile::ModelFile 0x4af950 | `ModelNamedValue tag(*chunk); if (tag.name != "MAIN")` (was BmfTag through a cast) | kept, exact |
+| src/unk_4af230.cpp:600 | ModelFile::ReadMesh 0x4b0e90 | same, `"MODEL"` | kept, exact |
+| src/unk_4af230.cpp:602 | ReadMesh | `std::string message(...)` (was BStr through a cast) | not kept: 1282 B / 395 (orig 1328) |
+| src/unk_4af230.cpp:724/745 | ReadCamera 0x4b18b0 / ReadCamera2 0x4b19b0 | ModelPartRecord::name as std::string | not kept: ReadModelPart 487 B / 211 (orig 303), ModelPartRecord ctor 22 / 19 |
+| src/unk_4af230.cpp:857 | ReadBatchSmall 0x4b1ec0 | `std::string(...)` temporary | not kept: 964 B / 599 (as in 261) |
+| src/unk_4af230.cpp:891 | ReadPolylist 0x4b2330 | `std::string msg(...)` (was PStr through a cast); PStr retired | kept, exact |
+| src/unk_4af230.cpp (ModelFile ctor) | ModelFile::ModelFile | `std::string directory(dir)` + `append(1, '/')` (no BmfDirString / Str() cast) | not kept: 1219 B / 587 |
+| src/unk_4ae4b0.cpp:40 | ModelCacheState::UploadVertices 0x4ae4b0 | `std::string("failed to create vertexbuffer")` (was AStr through a cast); AStr retired; first Bal group 5 -> 1 (tagged fakematch) | kept, exact (Bal 1-4 exact, 0: 1077 / 851, 5: 1113 / 829) |
+| src/unk_4b8b10.cpp:300/304 | MeshModel::SetDeformSource 0x4b91c0 | both messages `std::string(...)` temporaries (were DefStr through casts, the second DefStr's hand-expanded ctor); DefStr retired | kept, exact (BudgetId still needed: without it 918 / 618) |
+| src/unk_414870.cpp:192 | Stage::LoadReset 0x414b20 | Stage::name as std::string (include/stage.h) | not kept: Stage::~Stage 0x40ebc0 2001 B / 237 (orig 1975) |
+| src/unk_416240.cpp:171/203 | Stage::LoadSoundFiles 0x416260 | `SndPath path(name)` / `path.Assign(name, 0, npos)`: SndPath takes the StString (PropPath's iteration-228 form) | kept, exact (casts of name and of the allocator gone) |
+| src/unk_420490.cpp:411/527 | StageScreen::LoadCars 0x420db0 / RefreshUnits 0x423b90 | StageEntry's ten strings are std::string (include/unk_420490.h), fields assigned directly (S() cast macro gone) | kept, all 22 functions exact (StageEntry ctor 0x421a80 / dtor 0x421b80 included) |
+| src/unk_420490.cpp (Layout) | StageScreen::Layout 0x421fa0 | `entry->s1.c_str()`, `std::string* v, u` (the `(OutStr*)&entry->c` cast gone) | kept, exact |
+| src/unk_420490.cpp:737 | Layout | `std::string s` with `+=` | not kept: 4100 B / 2614 (orig 4128) |
+
+- **Stage::InitEnvironment (inline budget measured, not fixed).** The real message string calls assign(s, n) where the
+  original expands it around _Grow / _Eos calls (with the function cut after the throw it expands, _Eos too). The whole function
+  on real std::string gives the original's call list except the throw's assign / logic_error copy, the `path = "..."` assign and the
+  late `env += ...` appends (ours calls, original expands): 2489 B / 2068. With the SetI / SetF / Bits sprite helpers as plain stores
+  everything expands (3361 / 2388); with Sprite's SpriteColor members (inline operator float*) 2581 / 2063. A Bal(1) x K probe
+  (measurement only) needs K ~ 20 at the end for the original's calls through the throw and the ring loop (2910 / 802). So the
+  original spends ~20 more inline expansions after the throw than our real-string form: find its real accessors (sprite colour
+  members, scene fields) first; then the FlareString stand-ins can go.
+- Unused now but kept: OutStr / FullStr (include/unk_420490.h): retiring them flips the reactor FUN_004a2440 (src/winmain.cpp,
+  0 -> 1973: symbol count). BmfTag (include/unk_4af960.h, reaches no reactor) is retired; BStr / BatchStr / BmfDirString
+  (src/unk_4af230.cpp) now derive from XStringRep (same bytes). The xstring_rep.h include of src/unk_4b8b10.cpp is in `#if 0`
+  (DefStr was its only user).
+- Reactors: unk_420490.h reaches all six (member retype only: all exact); stage.h unchanged; unk_4af960.h reaches none.
+- Result (one full run): MATCH 2026 / NONMATCHING 59 / DIFF 0 / COMPILE FAILED 0 (no function changed state); reloccheck 104 findings,
+  0 definite; relocset 6 of 59; ehcheck 2 definite (503 MATCH functions with EH, 501 identical; eh-findings.txt unchanged); phantoms
+  513 -> 508 definite (PStr::AssignCall and DefStr's four rows gone, no new row; AStr::Tidy's suspect row gone;
+  analysis/phantom-findings.txt regenerated whole). Changed: include/unk_420490.h, include/unk_4af960.h, src/unk_40c790.cpp (notes
+  only), src/unk_414870.cpp (note only), src/unk_416240.cpp, src/unk_420490.cpp, src/unk_4ae4b0.cpp, src/unk_4af230.cpp,
+  src/unk_4b8b10.cpp, analysis/phantom-findings.txt, this section. Every `//` line of the main repo's versions of the changed files
+  is present. ~70 single-file compiles + 1 full run.
+
+## Iteration 262 (ConvertImageFormat, ColModel) (2026-12-17)
+
+- **ColModel::ColModel 0x419f30 (src/unk_419f00.cpp): 761 -> 645 differing (2380 -> 2381 B, orig 2386), raw insdiff 278 lines.** Still
+  NONMATCHING. The plane distance is written as the exact sibling 0x41a890 writes it, `tris[i].d = PlaneD(VP(&verts[a]), tris[i].n);`
+  (old q-chain lines in a dated `#if 0`): the original flds the vertex before the normal (the PlaneD operand order). Same 645 with `TR.d =`,
+  `VP(verts + a)`, `VP(a + verts)`, `n.Dot(...)`. Worse: q through `tr->n[k]` (1042) / plus `tr->d` (800), PlaneD on the `pa` pointer (1025),
+  the sibling's centre copy `*(ScenePoint*)&centers[i] = *(ScenePoint*)tris[i].c` (828, 2378 B), from `((SceneSphere*)tr)->center` (1014).
+  - ReadBatch lever (real string message) does NOT transfer: `throw std::logic_error(std::string("missing collision model"))` gives
+    2580 / 942 (the logic_error copy expands fully inline; the original calls assign(str,0,npos)); with 10-16 trailing discarded inline
+    calls (probe only, not kept) 2382 / 762, the copy's assign a call but the temp's _Eos still inline (original: _Eos call). CStr/ErrStr kept.
+  - Left: the size gap is the first EDGE (the original reloads `hi` inside the search loop and `next` at the found-path join: jmp + 3-byte
+    reload), `add esi,0x18` before the first Sub, fsub/int-copy scheduling in the filter blocks, the triOk store, [a*16+verts] base/index.
+- **ConvertImageFormat 0x4ab010 (src/unk_4aaca0.cpp): no change kept (2282 / 1241, raw insdiff 415).** The real `std::string(outOfMemory)`
+  message makes it worse at every site subset (all 7: 2482/1816; sites 1-6: 2516/1844; site 1: 2317/1665; fmt0: 2241/1270), and the
+  src/zero ebx/ebp swap stays in all of them. calls.py shows why: the original's sites 1-6 are inline _Tidy (three zero stores) + an
+  out-of-line assign(s,n), fmt0 inline _Tidy + inline assign (_Grow/_Eos calls) — exactly the AStr/CStr shapes; a real std::string site in
+  this function compiles to the reverse (_Tidy CALL + inline assign) as soon as two or more sites are real, and 4 or 10 trailing discarded
+  inline calls (probe) do not move it. So the stand-ins stay, and in this function they are the right model of the original's shape.
+  - Not a symbol-count tie: 1-20 file-scope typedefs before the function and 1-9 block-scope typedefs at its top all give 1241.
+  - The OR-term order of the fmt5/fmt6 pixel packs is VC6's own (4 and 6 source orders, identical output); ours has fmt6 as
+    (>>12, >>8, >>4, >>16) where the original keeps (>>16, >>12, >>8, >>4).
+  - Lead (quality, measured, not kept): the function is the real member `void VidImage::Convert(int)` (declared at 0x4ab010 in
+    include/unk_4aaca0.h; thiscall, so no dummy `edx` parameter; `fun_004ab910(this)`; data/pitch/bits/bpp; CvtTwin aliased to
+    `?Convert@VidImage@@QAEXH@Z`). Registers identical (swap stays); only fmt5's OR order flips, 1243 (+2). It would retire the
+    VidImage::Convert phantom row; worth taking once the fmt5 tie is understood. Also identical: `int fmt`, a counted `for (i = 0; i < n; i++)`
+    loop in fmt1.
+- FUN_004ab910 (51), FUN_004abf30 (474), FUN_004ac920 (886) and every exact function of both files unchanged.
+- Result (one full run): MATCH 2026 / NONMATCHING 59 / DIFF 0 / COMPILE FAILED 0; reloccheck 104 findings, 0 definite; relocset 6 of 59;
+  ehcheck 2 definite; phantoms 513 definite (phantom-findings.txt / eh-findings.txt rewritten with identical content). Changed:
+  src/unk_419f00.cpp, src/unk_4aaca0.cpp (attempt line only), this section. Every `//` line of the main repo's versions of both files is
+  present. ~85 single-file compiles (most through try_variants) + 1 full run.
+- Merge review (iteration 262): both accepted; no state changes. Casts between unrelated types removed in exact code with identical
+  bytes: real std::string messages in UploadVertices / SetDeformSource / ReadPolylist; BmfTag, PStr, AStr (unk_4ae4b0), DefStr retired;
+  StageEntry's ten strings are real std::string members; SndPath takes the StString; BStr/BatchStr/BmfDirString on XStringRep;
+  phantoms 513 -> 508. UploadVertices' tagged ballast group shrank 5 -> 1 (less steering, still tagged). ColModel 761 -> 645 (PlaneD
+  as the exact sibling 0x41a890 writes it). The real-string lever does NOT carry to ConvertImageFormat (the original builds its
+  messages exactly as AStr/CStr: inline _Tidy + out-of-line assign; the stand-ins are the right model) nor to ColModel/InitEnvironment
+  (inline budget). Lead: Stage::InitEnvironment's original spends ~20 more inline expansions after the throw than ours — find the
+  real sprite-colour / scene accessors, then FlareString can become a real string.

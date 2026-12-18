@@ -1827,6 +1827,20 @@ void Stage::CellCoords(float* pos, int* x, int* z)
 // 2026-12-17 (iteration 254, 4 compiles): NullStr fallbacks (lead from MeshSet::Load): the ring layer name as `layer.c_str()` (the ternary;
 // was a one-use lp with an if-form fallback): identical bytes, kept. The error-path pp as a ternary 183 -> 186, as `path.c_str()` in the
 // MissingText2 call 1939 (2902 B): the original stores _Nullstr first and overwrites it (the kept default-first form). Still 183.
+// 2026-12-17 (iteration 262, ~12 compiles): the throw's message as a real std::string (`std::string msg(...); throw std::logic_error(msg + pp)`,
+// no `*(std::string*)&MissingText2(...)` cast): 2867 B / 1971 differing; the real constructor calls assign(s, n) where the original
+// expands it (around _Grow / _Eos calls) and the logic_error copy is called out of line. Inline budget: with the function cut after
+// the throw the assign expands (and _Eos too), so the code after the throw spends more expansions in ours. Whole function on real
+// std::string (dir / path / layer / skid / env, flarePath typed std::string, `"..." + flarePath`, `dir + "SkidMark1.tga"`, `+=`,
+// `throw std::logic_error(std::string("Invalid storage file: ") + path.c_str())`, the right-to-left argument order gives the
+// original's c_str-before-msg order): 2489 B / 2068, the original's call list except where ours calls and the original expands
+// (the throw's assign and logic_error string copy, the `path = "..."` assign, the late `env += ...` appends);
+// the same with the SetI / SetF / Bits sprite helpers as plain stores: 3361 B / 2388 (now everything expands, appends included);
+// with Sprite's SpriteColor members (SPRITE_EH_LAYOUT, inline operator float*) 2581 B / 2063. Ballast probe (Bal(1) x K at the
+// end, not kept): K = 20 gives the original's calls through the throw and the loop (2910 B / 802), the late appends then call
+// _Eos where the original expands it. So the original spends about 20 inline expansions after the throw that our sprite / scene
+// helpers do not reproduce; the lead is the original's real per-field accessors (Sprite colour members, scene fields), after
+// which the real strings can replace the FlareString stand-ins here. Stand-ins kept (183).
 void Stage::InitEnvironment(const FlareString& dir)
 {
 #if 0 // 2026-12-15 (iteration 234): `this` is the Stage

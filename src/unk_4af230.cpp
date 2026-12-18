@@ -21,6 +21,9 @@ struct BmfFileName { void* stream; std::string name; };
 static __forceinline const std::string& Name(File* f) { return ((BmfFileName*)f)->name; }
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
+// 2026-12-17 (iteration 262): BStr's data, Refcnt and TidyIn are the shared XStringRep (include/xstring_rep.h; same members and
+// _Tidy body); bytes unchanged. Old text:
+#if 0
 struct BStr {
     std::allocator<char> alloc; char* ptr; unsigned int len; unsigned int res;
     void Tidy(bool b);
@@ -50,6 +53,18 @@ struct BStr {
         ptr = 0, len = 0, res = 0;
     }
 };
+#endif
+struct BStr : XStringRep {
+    void Tidy(bool b);
+    bool Grow(unsigned int n, bool trim);
+    void Eos(unsigned int n);
+    BStr(const char* s, const std::allocator<char>& al = std::allocator<char>()) : XStringRep(al) {
+        Tidy(false);
+        unsigned int n = strlen(s);
+        if (Grow(n, true)) { memcpy(ptr, s, n); Eos(n); }
+    }
+    ~BStr() { TidyIn(true); }
+};
 #pragma comment(linker, "/alternatename:?Tidy@BStr@@QAEX_N@Z=?_Tidy@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEX_N@Z")
 #pragma comment(linker, "/alternatename:?Eos@BStr@@QAEXI@Z=?_Eos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")
 #pragma comment(linker, "/alternatename:?Grow@BStr@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
@@ -72,6 +87,9 @@ static __forceinline void Set4(float* d, float x, float y, float z, float w) { d
 // object's cleanup state set after the assign returns.
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
+// 2026-12-17 (iteration 262): BmfDirString's data (size / capacity were len / res), Refcnt and TidyIn are the shared XStringRep
+// (include/xstring_rep.h); bytes unchanged. Old text:
+#if 0
 struct BmfDirString {
     BmfDirString(const char* s, const std::allocator<char>& a = std::allocator<char>()) : alloc(a)
     {
@@ -102,6 +120,19 @@ struct BmfDirString {
     std::allocator<char> alloc;
     char* ptr;
     unsigned int size, capacity;
+};
+#endif
+struct BmfDirString : XStringRep {
+    BmfDirString(const char* s, const std::allocator<char>& a = std::allocator<char>()) : XStringRep(a)
+    {
+        Tidy(false);
+        AssignText(s, strlen(s));
+    }
+    ~BmfDirString() { TidyIn(true); }                // <xstring>'s `~basic_string() {_Tidy(true); }`
+    void Tidy(bool built);                       // 0x402700
+    void AssignText(const char*, unsigned int);  // 0x404ba0
+    void Append(unsigned int, char);             // 0x408d10
+    std::string& Str() { return *(std::string*)this; }
 };
 static __forceinline void Zero3(Vector3& v) { v.x = v.y = v.z = 0; }
 
@@ -144,6 +175,9 @@ template<int N> struct TmpN { TmpN() {} ~TmpN() {} unsigned int r[N]; };
 // ReadMesh (Eos inline: 1330 vs 1328), so the two contexts keep their own expansion (the inline-depth budget differs).
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
+// 2026-12-17 (iteration 262): BatchStr's data, Refcnt and TidyIn are the shared XStringRep (include/xstring_rep.h); bytes
+// unchanged. Old text:
+#if 0
 struct BatchStr {
     std::allocator<char> alloc; char* ptr; unsigned int len; unsigned int res;
     void Tidy(bool b);
@@ -172,9 +206,22 @@ struct BatchStr {
         ptr = 0, len = 0, res = 0;
     }
 };
+#endif
+struct BatchStr : XStringRep {
+    void Tidy(bool b);
+    bool Grow(unsigned int n, bool trim);
+    BatchStr(const char* s, const std::allocator<char>& al = std::allocator<char>()) : XStringRep(al) {
+        Tidy(false);
+        unsigned int n = strlen(s);
+        if (Grow(n, true)) { memcpy(ptr, s, n); len = n; ptr[n] = 0; }
+    }
+    ~BatchStr() { TidyIn(true); }
+};
 #pragma comment(linker, "/alternatename:?Tidy@BatchStr@@QAEX_N@Z=?_Tidy@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEX_N@Z")
 #pragma comment(linker, "/alternatename:?Grow@BatchStr@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
 
+// 2026-12-17 (iteration 262): PStr retired: ReadPolylist's message is a real std::string (same bytes). Old text:
+#if 0
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct PStr {
@@ -183,6 +230,7 @@ struct PStr {
     PStr(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { ptr = 0; len = 0; res = 0; AssignCall(s, strlen(s)); }
     ~PStr() { if (ptr != 0) { if (((unsigned char*)ptr)[-1] != 0 && ((unsigned char*)ptr)[-1] != 255) --((unsigned char*)ptr)[-1]; else alloc.deallocate(ptr - 1, res + 2); } }
 };
+#endif
 
 // FUNCTION: RALLYTROPHY 0x4af230
 int __cdecl ReadModelInt(File* file)
@@ -300,6 +348,8 @@ unsigned int __cdecl ModelPartFlagsFromName(const std::string& name)
 // The a,b,c zero stores each go through the inline Zero3 helper, which pins their source position.
 // History: analysis/history/unk_4af960.md
 // 2026-12-16 (iteration 246): `mats` is CarList<Sprite*>* (was List<Sprite*>*; ModelFile::materials, include/car_list.h).
+// 2026-12-17 (iteration 262): measured `std::string directory(dir)` with `directory.append(1, '/')` (no BmfDirString, no Str() cast):
+// 1219 B / 587 differing (orig 1227): the real constructor expands differently from the original's _Tidy + assign(s, n) calls. Kept.
 ModelFile::ModelFile(const char* filename, const char* dir, TextureCacheState* cache, CarList<Sprite*>* mats, int flags)
 {
     DAT_0057b95c = flags;
@@ -315,8 +365,17 @@ ModelFile::ModelFile(const char* filename, const char* dir, TextureCacheState* c
     if (!directory.Str().empty() && directory.Str()[directory.Str().size()-1] != '/')
         directory.Append(1, '/');
     ModelNamedValue* chunk = ReadModelNamedValue(&file);
+    // 2026-12-17 (iteration 262): the tag is a real ModelNamedValue copy (implicit copy constructor: std::string's, then value)
+    // tested through tag.name; was the BmfTag stand-in compared through a cast to std::string. Bytes unchanged. Old lines:
+#if 0
     BmfTag tag(*chunk);
     if ((*(std::string*)&tag) != "MAIN") {
+        std::string message("BMF main chunk loading failed");
+        throw file_error(Name(&file), message);
+    }
+#endif
+    ModelNamedValue tag(*chunk);
+    if (tag.name != "MAIN") {
         std::string message("BMF main chunk loading failed");
         throw file_error(Name(&file), message);
     }
@@ -596,8 +655,18 @@ void ModelFile::ReadMesh(File* file)
     Attach(object, record->value);
     int start = FUN_004a5fc0(file);
     ModelNamedValue* chunk = ReadModelNamedValue(file);
+    // 2026-12-17 (iteration 262): tag as a real ModelNamedValue copy tested through tag.name (was BmfTag through a cast): bytes
+    // unchanged. Measured, not kept: the message as a real `std::string message(...)` 1282 B / 395 differing (orig 1328): _Tidy()
+    // expands inline and assign(s, n) is called, the original calls _Tidy and expands assign (BStr's shape). Old lines:
+#if 0
     BmfTag tag(*chunk);
     if ((*(std::string*)&tag) != "MODEL") {
+        BStr message("BMF mesh chunk read failed");
+        throw file_error(Name(file), *(std::string*)&message);
+    }
+#endif
+    ModelNamedValue tag(*chunk);
+    if (tag.name != "MODEL") {
         BStr message("BMF mesh chunk read failed");
         throw file_error(Name(file), *(std::string*)&message);
     }
@@ -713,6 +782,9 @@ void ModelFile::ReadLight(File* file)
 // ReadLight form: translation cleared through a ScenePoint& after a plain memcpy; second position copy is field-wise,
 // the first an operator= copy.
 // History: analysis/history/unk_4b13c0.md
+// 2026-12-17 (iteration 262): `view->name.Assign(*(std::string*)&rec->name, ...)` here and in ReadCamera2 stays: typing
+// ModelPartRecord::name as std::string (include/unk_4af230.h) makes ReadModelPart 487 B / 211 (orig 303: the real assign expands
+// inline) and ModelPartRecord::ModelPartRecord 22 B / 19 (_Tidy inline; the original calls it); no other source of the view.
 void ModelFile::ReadCamera(File* file)
 {
     ModelPartRecord* rec = ReadModelPart(file);
@@ -825,6 +897,7 @@ void ModelFile::ReadBatch(File* file, SceneEntry* out)
 // are gone; the lines above describe the old form). Only the named colour is steering (tagged below).
 // 2026-12-17 (iteration 261): measured the real std::string message (ReadBatch's form): 964 / 963 B, 599 differing (file / ntris
 // swap ebx / ebp), so the BatchStr stand-in stays here.
+// 2026-12-17 (iteration 262): re-measured after ModelFile::ModelFile / ReadMesh took real ModelNamedValue tags: still 964 B / 599.
 void ModelFile::ReadBatchSmall(File* file, SceneEntry* out)
 {
     int mat = ReadModelInt(file);
@@ -886,9 +959,17 @@ void ModelFile::ReadPolylist(File* file, SceneEntry* out)
     int i = 0; unsigned int* q;
     if (i < n) for (q = p;;) {
         unsigned int k = *q;
+        // 2026-12-17 (iteration 262): the message is a real std::string (was the PStr stand-in passed through a cast): bytes
+        // unchanged. Old lines:
+#if 0
         if (k >= materialRefs.size()) {
             PStr msg("BMF polylist chunk failed: illegal material index");
             throw file_error(Name(file), *(std::string*)&msg);
+        }
+#endif
+        if (k >= materialRefs.size()) {
+            std::string msg("BMF polylist chunk failed: illegal material index");
+            throw file_error(Name(file), msg);
         }
         *q = (unsigned int)materialRefs[k];
         i++; q += 4; if (i >= n) break;

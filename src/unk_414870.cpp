@@ -187,6 +187,8 @@ struct ResetRec { char b[0x48]; ResetRec() {} ~ResetRec() {} };   // ctor/dtor a
 // FUNCTION: RALLYTROPHY 0x414b20
 // 2026-12-15 (iteration 234): Stage member (was StageResetLoader::LoadReset on raw offsets: 8 = name, 4 = stageCount, 0xa08 = arra08,
 // 0xa04 = checkpointCount, 0xa00 = unka00, the last record's word at 0x40). The track directory is the StString stand-in of a std::string.
+// 2026-12-17 (iteration 262): the `*(std::string*)&name` view stays: Stage::name as a real std::string (include/stage.h) breaks
+// Stage::~Stage 0x40ebc0 (2001 B / 237 differing, orig 1975: the member's destructor expands differently) in src/unk_40c790.cpp.
 void Stage::LoadReset()
 {
     std::string path = *(std::string*)&name + "data/reset";

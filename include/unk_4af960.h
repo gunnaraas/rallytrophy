@@ -44,6 +44,9 @@ class BmfPointerVector : public std::vector<void*> {
 public:
     void Insert(iterator, unsigned int, void* const&); // 0x4bc680
 };
+// 2026-12-17 (iteration 262): BmfTag retired: ModelFile::ModelFile and ModelFile::ReadMesh copy the chunk as a real ModelNamedValue
+// (include/unk_4af230.h) and test tag.name (were BmfTag compared through a cast to std::string); bytes unchanged. Old text:
+#if 0
 // 2026-12-17 (iteration 261): not converted to the shared XStringRep (include/xstring_rep.h): with `~BmfTag() { TidyIn(true); }`
 // ModelFile::ModelFile 0x4af950 (src/unk_4af230.cpp) goes 0 -> 87 differing (1227 B): the original calls _Tidy(true) 0x402700
 // for the tag and expands the BmfString's, ours the reverse (slots swap); as `struct BmfTag : ModelRecordString` (ctor through
@@ -61,5 +64,6 @@ struct BmfTag {
     unsigned int size, capacity;
     unsigned int value;
 };
+#endif
 // 2026-12-14 (iteration 175): BmfReader and BmfMaterialMethods are gone; the loader class is ModelFile (unk_4af950.h).
 #endif

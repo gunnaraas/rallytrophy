@@ -131,6 +131,7 @@ ScenePoint ScenePoint::operator+(const ScenePoint& other) const
 // 2026-12-14 (iteration 153, rung 3b, ~40 compiles): 2389 -> 2380 bytes (orig 2386), 1242 -> 761 differing, insdiff --norm 264 -> 251 lines (match.py count). Natural changes: the first verts new[] reads the nVerts member while W keeps the nv copy (the second size stops being CSE'd into a stack temp: the -16 hunk is gone), the prefix-sum loop indexes remap[i] instead of a cur pointer. No gain: member-store group reversed (1254), nt copy for the nTris news, nv in the prefix loop, iz read after ey -= (1130-1269), p3 block int-copy/ex order (identical), q via pa[] (1028), q operand order (identical), TR.e[] in the e fixup (identical), filter loop tp = st + i (1849). Left: orig computes the W size after `xor eax,eax` (scheduling), `*triOk = 1` right after nTris++ (orig keeps the cursor store there), fld vert before fmul n in the plane-distance sum, edge-loop register ranks.
 // 2026-12-14 (iteration 154, rung 3b, ~25 compiles): no byte gain (2380 vs 2386, 761 differing, insdiff --norm 251). Natural cleanup kept (identical output): ColTriRaw.v[] for the tris int stores/reads (no ti[k*16+N] raw offsets), `tr->n[1] = 1.0f`, ti2 alias dropped. No gain: `to` cursor with *to=1 after nTris++ (1637 differing), triOk[i]=1 reordered around nTris++/remap stores (identical or +3), q as const ColVert& (806), q operand order / single-expression sum (identical), wverts via &wverts[a] / reversed lea operands (identical), W local base (1238), table as EdgeEnt* (identical), nv after V (identical), while-form / swapped nVerts++ in the weld loop (identical / 767), iz read after ey -= in the first filter block (788). Left: cursor store timing, fld vert before fmul n, scratch register rotation (orig V size in edx, W size in eax; ours ecx/edx).
 // 2026-12-17 (iteration 256, math-level sweep): sqrtf: no change.
+// 2026-12-17 (iteration 262, ~25 compiles): 761 -> 645 differing (2380 -> 2381 bytes, orig 2386), raw insdiff 278 lines: the plane distance is `tris[i].d = PlaneD(VP(&verts[a]), tris[i].n);`, the sibling 0x41a890's own spelling (old q lines in `#if 0`): the original flds the vertex before the normal. Same 645: TR.d =, VP(verts + a), VP(a + verts), n.Dot(vertex). Worse: q with tr->n[k] (1042), tr->n + tr->d (800), PlaneD(*(ScenePoint*)pa, ..) (1025), the centre copy as the sibling's `*(ScenePoint*)&centers[i] = *(ScenePoint*)tris[i].c` (828, 2378 B) or from ((SceneSphere*)tr)->center (1014). Real `std::logic_error(std::string("missing collision model"))` message (ReadBatch lever): 2580/942, the logic_error copy expands fully inline (the original calls assign(str,0,npos)); with 10-16 trailing discarded inline calls (probe only) 2382/762 with the copy's assign a call but the temp's _Eos inline (original: _Eos call): CStr/ErrStr kept. Left: first EDGE (original reloads hi inside the search loop and next at the found-path join, jmp + 3-byte reload = the size gap), `add esi,0x18` before the first Sub, fsub/int-copy scheduling in the filter blocks, triOk cursor store, [a*16+verts] base/index order.
 ColModel::ColModel(void* meshp, int)
 {
     ColSrcMesh* mesh = (ColSrcMesh*)meshp;
@@ -275,10 +276,15 @@ ColModel::ColModel(void* meshp, int)
             TR.n[1] = kk * TR.n[1];
             TR.n[2] = kk * TR.n[2];
         }
+        // 2026-12-17 (iteration 262): the plane distance through PlaneD, as the sibling 0x41a890 writes it (the original flds the
+        // vertex before the normal: 761 -> 645 differing). Old lines:
+#if 0
         float q = verts[a].z * TR.n[2];
         q = verts[a].y * TR.n[1] + q;
         q = verts[a].x * TR.n[0] + q;
         TR.d = q;
+#endif
+        tris[i].d = PlaneD(VP(&verts[a]), tris[i].n);
         centers[i].x = TR.center[0];
         centers[i].y = TR.center[1];
         centers[i].z = TR.center[2];

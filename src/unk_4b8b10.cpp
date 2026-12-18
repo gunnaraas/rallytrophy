@@ -2,7 +2,9 @@
 // (0x4b9b20/0x4b9b50, after that pair) moved to unk_4b9b20.cpp.
 // Mesh container / deformation model (0x4b8b10-0x4b9b50). Map: analysis/range-4b7a40.md
 #include <string>
+#if 0 // 2026-12-17 (iteration 262): DefStr is retired and nothing else here uses XStringRep (bytes unchanged without it)
 #include "xstring_rep.h"         // 2026-12-17 (iteration 261): DefStr's shared std::string part
+#endif
 #include <string.h>
 #include <math.h>
 #include <stdexcept>
@@ -249,6 +251,10 @@ void __cdecl StageConstruct(int* p, const int& v); // 0x403140
 
 static inline int BudgetId(int x) { return x; }   // discarded call: burns one inline expansion (see SetDeformSource)
 
+// 2026-12-17 (iteration 262): DefStr retired: SetDeformSource's two messages are real std::string temporaries (the first one's
+// assign stays out of line and the second expands _Grow / _Eos by the inline budget, as DefStr's two constructors modelled by hand).
+// Old text:
+#if 0
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 // 2026-12-17 (iteration 261): the allocator/ptr/len/res members and the destructor's TidyIn are the shared XStringRep
@@ -285,6 +291,7 @@ struct DefStr : XStringRep {               // std::string(const char*) as the or
     DefStr(const char* s, const std::allocator<char>& al = std::allocator<char>()) : XStringRep(al) { Tidy(false); AssignCall(s, strlen(s)); }
     ~DefStr() { TidyIn(true); }
 };
+#endif
 
 // FUNCTION: RALLYTROPHY 0x4b91c0
 // original: FUN_004b91c0
@@ -297,11 +304,18 @@ void MeshModel::SetDeformSource(MeshModel* other)
     if (!other) return;
     unsigned mine = chunks.size();
     unsigned theirs = other->chunks.size();
+    // 2026-12-17 (iteration 262): both messages are real std::string temporaries (were `*(std::string*)&DefStr(...)`, casts between
+    // unrelated types; the second through DefStr's hand-expanded constructor): bytes unchanged. BudgetId is still needed (without
+    // it: 918 B / 618 differing). Old lines:
+#if 0
     if (mine != theirs) throw std::logic_error(*(std::string*)&DefStr("deformation and visual model batch size doesn't match"));
+        if (a->count != b->count) throw std::logic_error(*(std::string*)&DefStr("deformation model has invalid vertex count", 'B'));
+#endif
+    if (mine != theirs) throw std::logic_error(std::string("deformation and visual model batch size doesn't match"));
     for (unsigned i = 0; i < chunks.size(); i++) {
         MeshChunk* a = chunks[i];
         MeshChunk* b = other->chunks[i];
-        if (a->count != b->count) throw std::logic_error(*(std::string*)&DefStr("deformation model has invalid vertex count", 'B'));
+        if (a->count != b->count) throw std::logic_error(std::string("deformation model has invalid vertex count"));
         DeformList* l = new DeformList;
         l->count = a->count;
         l->dirty = 1;

@@ -55,7 +55,11 @@ struct SndPath : XStringRep {
 #if 0 // 2026-12-17 (iteration 261): XStringRep base. Old line:
     SndPath(const std::string& x) : alloc(*(const std::allocator<char>*)&x) { Tidy(false); Assign(x, 0, std::string::npos); }
 #endif
+#if 0 // 2026-12-17 (iteration 262): the source is Stage::name (StString, same layout; as PropPath in src/unk_416f30.cpp), no longer a
+      // std::string view of it (the casts at both LoadSoundFiles sites and of the allocator are gone). Old line:
     SndPath(const std::string& x) : XStringRep(*(const std::allocator<char>*)&x) { Tidy(false); Assign(x, 0, std::string::npos); }
+#endif
+    SndPath(const StString& x) : XStringRep(x.alloc) { Tidy(false); Assign(x, 0, std::string::npos); }
     // 2026-12-17 (iteration 260): the destructor is <xstring>'s `~basic_string() {_Tidy(true); }` with _Tidy's body inline
     // (TidyIn, the same function as the out-of-line Tidy 0x402700, as VC6 expands it here), not the real destructor called
     // through a cast: that extra inline level put path.len before path.ptr at all five append copies of LoadSoundFiles
@@ -78,7 +82,10 @@ struct SndPath : XStringRep {
     }
 #endif
     void Tidy(bool built);                                               // 0x402700
+#if 0 // 2026-12-17 (iteration 262): old line
     SndPath& Assign(const std::string& x, unsigned int pos, unsigned int n); // 0x4024f0
+#endif
+    SndPath& Assign(const StString& x, unsigned int pos, unsigned int n); // 0x4024f0
     SndPath& AppendOut(const char* s, unsigned int n);                   // 0x403ba0
     bool Grow(unsigned int n, bool trim);                                // 0x402980
     void Eos(unsigned int n);                                            // 0x402960
@@ -168,7 +175,10 @@ void Stage::LoadSoundFiles()
     int magic, ver;
     npfRecs = 0;
     npfCount = 0;
+#if 0 // 2026-12-17 (iteration 262): old line (Stage::name viewed as a std::string)
     SndPath path(*(std::string*)&name);
+#endif
+    SndPath path(name);
     do {
         path.AppendOut("data/stage", strlen("data/stage"));
         _itoa(stageCount, num, 10);
@@ -200,7 +210,10 @@ void Stage::LoadSoundFiles()
             }
             f.Close();
         }
+#if 0 // 2026-12-17 (iteration 262): old line
         path.Assign(*(std::string*)&name, 0, std::string::npos);
+#endif
+        path.Assign(name, 0, std::string::npos);
         path.AppendA("data/stage");
         _itoa(stageCount, num, 10);
         path.AppendA(num);

@@ -408,6 +408,10 @@ void StageScreen::LoadCars()
             ini.Load(path.c_str(), true, false, 0);
             path.c_str(); // fakematch: a second c_str() expansion (no code) gives the Weight append its `lea [n+len]` operand order
 
+            // 2026-12-17 (iteration 262): StageEntry's strings are real std::string members (include/unk_420490.h), so the fields are
+            // assigned directly; was the S(f) cast view `*(std::string*)&e->f` of the StrT / OutStr / FullStr stand-ins. Bytes
+            // unchanged (all 22 functions of the file, StageEntry's constructor and destructor included). Old lines:
+#if 0
 #define S(f) (*(std::string*)&e->f)
             S(s0) = ini.GetStr("Name");
             S(s1) = ini.GetStr("FullName");
@@ -442,6 +446,39 @@ void StageScreen::LoadCars()
             S(d) = buf;
             S(d) += " Kg";
 #undef S
+#endif
+            e->s0 = ini.GetStr("Name");
+            e->s1 = ini.GetStr("FullName");
+            FUN_004c1902(ini.Find("Year"), buf, 10);
+            e->s2 = buf;
+            FUN_004c1902(ini.Find("EngineCyl"), buf, 10);
+            e->s3 = buf;
+            e->s3 += GetText(0x6f);
+            e->s3 += " ";
+            FUN_004c1902(ini.Find("EngineCC"), buf, 10);
+            e->s3 += buf;
+            e->s3 += GetText(0x70);
+            FUN_004c1902(ini.Find("Power"), buf, 10);
+            e->s4 = buf;
+            e->s4 += " ";
+            e->s4 += GetText(0x14);
+            if (ini.Find("Transmission") == 0) {
+                e->s5 = GetText(0x6d);
+            } else {
+                e->s5 = GetText(0x6e);
+            }
+            FUN_004c1902(ini.Find("Length"), buf, 10);
+            e->a = buf;
+            e->a += " mm";
+            FUN_004c1902(ini.Find("Width"), buf, 10);
+            e->b = buf;
+            e->b += " mm";
+            FUN_004c1902(ini.Find("Height"), buf, 10);
+            e->c = buf;
+            e->c += " mm";
+            FUN_004c1902(ini.Find("Weight"), buf, 10);
+            e->d = buf;
+            e->d += " Kg";
             UiItem* wire = new UiItem;
             e->h0 = (Holder2*)wire;
             { path = dir + "/InfoPhotoWire.tga";
@@ -524,6 +561,8 @@ void StageScreen::RefreshUnits()
         std::string path(dir);
         path += "/info.ini";
         ini.Load(path.c_str(), true, false, 0);
+        // 2026-12-17 (iteration 262): e->field is a real std::string (include/unk_420490.h); was the S(f) cast view. Old lines:
+#if 0
 #define S(f) (*(std::string*)&e->f)
 #define UNIT(field, key, metric, imperial, K)                  \
         { v = ini.Find(key);                                  \
@@ -538,6 +577,19 @@ void StageScreen::RefreshUnits()
         UNIT(d, "Weight", 0x10, 0x11, 2.2046225f)
 #undef UNIT
 #undef S
+#endif
+#define UNIT(field, key, metric, imperial, K)                  \
+        { v = ini.Find(key);                                  \
+        if (DAT_00501300[0] != 0) v = (int)((float)v * K);    \
+        FUN_004c1902(v, buf, 10);                             \
+        SetText(e->field, buf);                               \
+        if (DAT_00501300[0] != 0) { AddText(e->field, " "); AddText(e->field, GetText(imperial)); } \
+        else AddText(e->field, GetText(metric)); }
+        UNIT(a, "Length", 0x12, 0x13, 0.0393701f)
+        UNIT(b, "Width", 0x12, 0x13, 0.0393701f)
+        UNIT(c, "Height", 0x12, 0x13, 0.0393701f)
+        UNIT(d, "Weight", 0x10, 0x11, 2.2046225f)
+#undef UNIT
     } while (++i < n);
     Bal(1); // fakematch: inline-budget ballast (no code): without it _Eos also expands in the Height assign
 }
@@ -734,6 +786,8 @@ int StageScreen::Layout()
                     one.y = 1.0f;
                 }
                 text->SetColorObj(rc);
+                // 2026-12-17 (iteration 262): measured `std::string s;` with `s += "/"; s += buf;`: Layout 4100 B / 2614 differing (the
+                // real constructor's _Tidy and the appends' _Eos expand inline; the original calls both), so the stand-in view stays.
                 StagePathText s0; std::string& s = *(std::string*)&s0;
                 switch (r4) {
                 case 0: {
@@ -784,8 +838,14 @@ int StageScreen::Layout()
             float ib = text->scaleY;
             text->scaleX = ia * 0.85f;
             text->scaleY = ib * 0.85f;
+            // 2026-12-17 (iteration 262): entry->s1 is a real std::string: c_str() (the same `ptr ? ptr : _Nullstr()` code). Old lines:
+#if 0
             if (avail) {
                 text->Print(DAT_0056b0ac, K576 * sx, K424 * sy, entry->s1.ptr ? entry->s1.ptr : NullStr::Get(), 0, 1.0f, 1.0f);
+            }
+#endif
+            if (avail) {
+                text->Print(DAT_0056b0ac, K576 * sx, K424 * sy, entry->s1.c_str(), 0, 1.0f, 1.0f);
             }
             if (avail0) {
                 text->SetColor(ColorArg(0xff740000));
@@ -798,8 +858,14 @@ int StageScreen::Layout()
             float sa = ia * 1.25f;
             float sb = ib * 1.25f;
             for (r4 = 0; r4 < 4; r4++) {
+                // 2026-12-17 (iteration 262): the entry strings are real std::string members (the `(OutStr*)&entry->c` cast and the
+                // `ptr ? ptr : NullStr::Get()` reads below became c_str()); bytes unchanged. Old lines:
+#if 0
                 StrT* v;
                 OutStr* u;
+#endif
+                std::string* v;
+                std::string* u;
                 x = K575 * sx;
                 text2->Print(DAT_0056b0ac, x, y, names[r4].c_str(), 0, 1.0f, 1.0f);
                 x = K798 * sx;
@@ -807,16 +873,24 @@ int StageScreen::Layout()
                 switch (r4) {
                 case 0: v = &entry->s2; u = &entry->a; break;
                 case 1: v = &entry->s3; u = &entry->b; break;
+#if 0 // 2026-12-17 (iteration 262): old line
                 case 2: v = &entry->s4; u = (OutStr*)&entry->c; break;
+#endif
+                case 2: v = &entry->s4; u = &entry->c; break;
                 case 3: v = &entry->s5; u = &entry->d; break;
                 }
                 text2->scaleX = sa;
                 text2->scaleY = sb;
                 float y2 = K15 * sy + y;
                 x = (K25 + K575) * sx;
+#if 0 // 2026-12-17 (iteration 262): old lines
                 text2->Print(DAT_0056b0ac, x, y2, v->ptr ? v->ptr : NullStr::Get(), 0, 1.0f, 1.0f);
                 x = (K25 + K798) * sx;
                 text2->Print(DAT_0056b0ac, x, y2, u->ptr ? u->ptr : NullStr::Get(), 0, 1.0f, 1.0f);
+#endif
+                text2->Print(DAT_0056b0ac, x, y2, v->c_str(), 0, 1.0f, 1.0f);
+                x = (K25 + K798) * sx;
+                text2->Print(DAT_0056b0ac, x, y2, u->c_str(), 0, 1.0f, 1.0f);
                 y = K48 * sy + y;
                 text2->scaleX = ia;
                 text2->scaleY = ib;
